@@ -19,6 +19,17 @@ all in `Unwired/`, and the theorem moved nowhere. See
 
 ## Where the bottom line is (keep this current)
 
+- **FOUND 2026-11-25 (OPEN): the `mario_process_interactions` row ranges over phantom handler
+  tables** (`NaSplit.na_open`, track 2). The real loop calls whatever handler it loads from
+  `sInteractionHandlers`, a writable global. GOAL 1's MWF R9 says only that each handler
+  pointer is one of the 29 `interact_*` functions, and it leaves the type words free. No
+  `fworld` clause pins the table. So the row allows entry 0 = {COIN, `&interact_star_or_key`},
+  where touching a red coin sets a star-grab action outside R_noA. Second phantom:
+  `gCurrCourseNum` is not in `fworld`. In 1..15, a 100th coin makes `interact_coin` spawn a
+  star. Not shown to break the row, but it breaks "Mario stores only on collided objects" (C4(ii)).
+  Both cells hold their real values at the start (boot init data; `StartSat.course_set`), and no
+  frame code writes them. Repair = pin both (design pending). The row stays open; 6 named rows.
+
 - **Entry coverage: m->input widened (2026-11-25, track 2):** `StartCarry.goal2_start_carried`
   covers every Mario field the entry never writes (any non-pointer value; since 11-25 also
   `m->input`: any u16 with 0x882 clear, `istore_keep` / `cs_input`) and 14 carried globals.
