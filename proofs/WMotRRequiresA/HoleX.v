@@ -69,7 +69,7 @@ Lemma lvl_w_unch_ww : forall (G : genv) m m',
      Mem.load Mint32 m' ab 8 = Mem.load Mint32 m ab 8) ->
   aud_w G m' -> warp_w G m' -> lvl_w G m -> lvl_w G m'.
 Proof.
-  intros G m m' U0 UA AD' WW' (L1 & L2 & _ & CW & AW & EW & CMW & _).
+  intros G m m' U0 UA AD' WW' ((L1 & LC) & L2 & _ & CW & AW & EW & CMW & _).
   assert (CM' : cam_w G m').
   { apply (cam_w_unch G m m'); [ | | exact UA | exact AW | exact CMW ].
     - intros ga Sg. apply U0.
@@ -96,7 +96,7 @@ Proof.
   clear CMW.
   Local Ltac uw U' H := rewrite (U' _ _ H ltac:(unfold lvl_ids; cbn [In]; auto 20) ltac:(vm_compute; reflexivity)).
   split; [| split; [| split; [ exact WW' | split]]].
-  - intros b Hs. uw U' Hs. exact (L1 b Hs).
+  - split; intros b Hs; uw U' Hs; [ exact (L1 b Hs) | exact (LC b Hs) ].
   - intros b Hs. uw U' Hs. exact (L2 b Hs).
   - intros bc bp Sc Sp.
     destruct (CW bc bp Sc Sp) as (L24 & B16 & PA & P1 & P3 & DM & MX).

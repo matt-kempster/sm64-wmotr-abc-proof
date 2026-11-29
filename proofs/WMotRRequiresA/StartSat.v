@@ -2298,9 +2298,20 @@ Section Witness.
       rewrite (ld_back _ bsp 0 V0) by (unt_tac Hsp). rewrite Hv, Ez. reflexivity.
     Qed.
 
+    (* gCurrCourseNum on m11: the S8 store of COURSE_WMOTR (23), the value
+       the real lvl_set_current_level stores (course_set below) *)
+    Lemma L_course : forall b, Genv.find_symbol (lp_ge lp) level_update._gCurrCourseNum = Some b ->
+        Mem.load Mint16signed m11 b 0 = Some (Vint (Int.repr WMOTR_COURSE)).
+    Proof.
+      intros b Hb. rewrite HcC in Hb. injection Hb as <-.
+      rewrite (Mem.load_store_other _ _ _ _ _ _ ZC) by (left; exact (symne lp _ _ _ _ HcC Hbc eq_refl)).
+      exact (Mem.load_store_same _ _ _ _ _ _ Z17).
+    Qed.
+
     Lemma lvl11 : lvl_w (lp_ge lp) m11.
     Proof.
-      split; [ | split; [ exact L_spis | split; [ exact warp11 | split; [ exact ctl11 | exact (conj area11 (conj (conj L_env L_dbg) (conj cam11 aud11))) ] ] ] ].
+      split; [ split; [ | exact L_course ]
+             | split; [ exact L_spis | split; [ exact warp11 | split; [ exact ctl11 | exact (conj area11 (conj (conj L_env L_dbg) (conj cam11 aud11))) ] ] ] ].
       intros b Hb. change (Genv.find_symbol (lp_ge lp) level_update._gCurrLevelNum = Some b) in Hb.
       rewrite HbL in Hb. injection Hb as <-. exact L_lvl.
     Qed.

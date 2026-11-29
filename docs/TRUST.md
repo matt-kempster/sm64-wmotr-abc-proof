@@ -1157,9 +1157,11 @@ without pressing A".*
   100-coin star is one of these open obligations: `interact_coin` (Mario
   side) calls `bhv_spawn_star_no_level_exit` when `gCurrCourseNum` is in
   1..15 and the coin count crosses 100, which spawns
-  `bhvSpawnedStarNoLevelExit`; this is closed only once track 2's pin of
-  `gCurrCourseNum` outside 1..15 lands as a proved invariant clause, and
-  until then it is open. No star-family spawn is closed. Still FOUND: red
+  `bhvSpawnedStarNoLevelExit`. The pin landed 2026-11-29: `FfWorld.lvl_w`
+  says `gCurrCourseNum` = 23 (`lvl_w_course`, `lvl_w_course_not_main`),
+  proved at the start (`StartSat.L_course`) and kept by every phase (the
+  `lvl_ids` footprint checks). The site stays open until a consumer
+  lemma uses the pin. No star-family spawn is closed. Still FOUND: red
   coin 7 -> 8, hidden-star init.
 - **Objects (2026-10-26): one real call.** `HeightFrame.play_frame_step` is now poll ; PRE ;
   `seg_objects_spec` ; POST ; render walk, and `seg_objects_spec` is `ObjPhase.objects_call`:
@@ -2601,6 +2603,9 @@ without pressing A".*
   (unconditional) and reads `gCurrCourseNum = 23` after it; `goal2_start_sat` concludes
   `course_set`: the witness carries that value. Its other stores (`gSavedCourseNum`,
   `gCurrCourseStarFlags`, ...) are not on the witness; no frame row reads them.
+  Since 2026-11-29 the frame world carries the value: `FfWorld.lvl_w` pins
+  the cell at 23 (`lvl_w_course`), proved at the start (`StartSat.L_course`)
+  and kept (no frame code writes it). No trust added or removed.
 - **Entry census, 2026-11-07** ([wmotr-entry-census.md](wmotr-entry-census.md), `tools/entry_census.py`).
   - **Ways in.** There is one real way into WMotR: castle area 2's warp node 0x0A, i.e. `initiate_warp(31, 1, 0x0A, 0)`. So Mario's spawn cells are the same on every entry.
   - **FOUND: act 0 has no execution.** Entries with `gCurrActNum` = 0 (power-on, no act select yet) are real. On them `level_cmd_place_object`'s `1 << (gCurrActNum - 1)` is UB and has no Clight execution. **Repaired 2026-11-07** by the approved 2.2 rewrite (`level_cmd_place_object` row): act 0 now runs and places the same objects. The witness still enters at act 1 (stand-in S2).

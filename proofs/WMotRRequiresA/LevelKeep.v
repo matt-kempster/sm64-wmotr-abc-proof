@@ -239,7 +239,7 @@ Section Link.
   Proof.
     intros m m' (Hmode & t & le' & out & Hx) Hphi Hf.
     pose proof Hphi as (_ & _ & _ & _ & _ & _ & _ & Hlvl).
-    pose proof Hlvl as (L1 & _ & (Pw & Pd & _ & _) & _).
+    pose proof Hlvl as ((L1 & _) & _ & (Pw & Pd & _ & _) & _).
     pose proof lv_plain as Hpl. repeat (apply andb_prop in Hpl as [Hpl ?]).
     destruct (lu_sym LU._gCurrDemoInput ltac:(vm_compute; discriminate)) as (bd & Hbd).
     unfold lv_pre in Hx.
@@ -455,7 +455,7 @@ Section Link.
   Lemma lvl_w_tail : forall m m', lvl_w G m -> fx lp bm level_gvars m m' -> warp_w G m' ->
     aud_w G m' -> lvl_w G m'.
   Proof.
-    intros m m' HLW Hfx Hw AU. pose proof HLW as (L1 & L2 & _ & CW & AW & EW & _).
+    intros m m' HLW Hfx Hw AU. pose proof HLW as ((L1 & LC) & L2 & _ & CW & AW & EW & _).
     assert (U' : forall id b, Genv.find_symbol G id = Some b ->
                existsb (Pos.eqb id) level_gvars = false -> id <> level_update._gMarioStates ->
                forall ch z, Mem.load ch m' b z = Mem.load ch m b z).
@@ -463,7 +463,7 @@ Section Link.
       intros i _ [Hb | (-> & _)];
         [ exact (not_lvl level_gvars _ _ Hs Hn Hb) | exact (Genv.global_addresses_distinct G Hne Hs Hbm_sym eq_refl) ]. }
     split; [| split; [| split; [ exact Hw | split ]]].
-    - intros b Hs. rewrite (U' _ b Hs ltac:(nb) ltac:(ne)). exact (L1 b Hs).
+    - split; intros b Hs; rewrite (U' _ b Hs ltac:(nb) ltac:(ne)); [ exact (L1 b Hs) | exact (LC b Hs) ].
     - intros b Hs. rewrite (U' _ b Hs ltac:(nb) ltac:(ne)). exact (L2 b Hs).
     - intros bc' bp Sc Sp.
       destruct (CW bc' bp Sc Sp) as (L24 & B16 & PA & P1 & P3 & DM & MX).
@@ -802,7 +802,7 @@ Section Link.
     (forall id, In id Xs -> existsb (Pos.eqb id) aud_ls_ids = false) ->
     lvl_w G m -> fx lp bm Xs m m' -> ctl_w G m' -> lvl_w G m'.
   Proof.
-    intros Xs m m' HX HXc HXa HLW Hfx Hcw. pose proof HLW as (L1 & L2 & (W1 & W2 & W3 & W4 & W5) & _ & AW & EW & _).
+    intros Xs m m' HX HXc HXa HLW Hfx Hcw. pose proof HLW as ((L1 & LC) & L2 & (W1 & W2 & W3 & W4 & W5) & _ & AW & EW & _).
     assert (U' : forall id b, Genv.find_symbol G id = Some b -> In id lvl_ids ->
                id <> mario._gControllers -> id <> game_init._gControllerPads ->
                id <> level_update._gMarioStates ->
@@ -813,8 +813,8 @@ Section Link.
       intros i _ [Hb | (-> & _)];
         [ exact (not_lvl Xs _ _ Hs E Hb) | exact (Genv.global_addresses_distinct G Ne Hs Hbm_sym eq_refl) ]. }
     split; [| split; [| split; [| split; [ exact Hcw | ]]]].
-    - intros b Hs. rewrite (U' _ b Hs ltac:(unfold lvl_ids; cbn [In]; auto 20) ltac:(ne) ltac:(ne) ltac:(ne)).
-      exact (L1 b Hs).
+    - split; intros b Hs; rewrite (U' _ b Hs ltac:(unfold lvl_ids; cbn [In]; auto 20) ltac:(ne) ltac:(ne) ltac:(ne));
+        [ exact (L1 b Hs) | exact (LC b Hs) ].
     - intros b Hs. rewrite (U' _ b Hs ltac:(unfold lvl_ids; cbn [In]; auto 20) ltac:(ne) ltac:(ne) ltac:(ne)).
       exact (L2 b Hs).
     - split; [| split; [| split; [| split]]].

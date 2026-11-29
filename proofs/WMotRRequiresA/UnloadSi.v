@@ -510,7 +510,7 @@ Section SI.
 
   Lemma lvl_w_si : lvl_w G m -> lvl_w G m2.
   Proof.
-    intros (L1 & L2 & (W1 & W2 & W3 & W4 & W5) & CW & AW & EW & CMW & AD).
+    intros ((L1 & LC) & L2 & (W1 & W2 & W3 & W4 & W5) & CW & AW & EW & CMW & AD).
     assert (CM' : cam_w G m2) by exact (cam_w_si AW CMW).
     assert (AD' : aud_w G m2).
     { apply (aud_w_unch G m m2); [ | exact AD ]. intros b ch z (g & _ & Hs). apply LU. exact (sym_ne _ _ Hs). }
@@ -519,7 +519,8 @@ Section SI.
       by (intros id b Hs _ ch z; apply LU; exact (sym_ne _ _ Hs)).
     clear CMW.
     split; [| split; [| split; [| split]]].
-    - intros b Hs. rewrite (U' _ b Hs ltac:(unfold lvl_ids; cbn [In]; auto 20)). exact (L1 b Hs).
+    - split; intros b Hs; rewrite (U' _ b Hs ltac:(unfold lvl_ids; cbn [In]; auto 20));
+        [ exact (L1 b Hs) | exact (LC b Hs) ].
     - intros b Hs. rewrite (U' _ b Hs ltac:(unfold lvl_ids; cbn [In]; auto 20)). exact (L2 b Hs).
     - split; [| split; [| split; [| split]]].
       + intros bp bw Hp Hw. rewrite (U' _ bp Hp ltac:(unfold lvl_ids; cbn [In]; auto 20)), (U' _ bw Hw ltac:(unfold lvl_ids; cbn [In]; auto 20)).
