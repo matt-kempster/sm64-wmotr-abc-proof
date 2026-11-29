@@ -1240,6 +1240,22 @@ without pressing A".*
   (needs the coordinator: it changes which split Hobj_cou_nt asks): add
   bhvRedCoin to `sp_bhvs` (BhvStep and ObjWorld), so its natives go to
   `native_res` (tied to the real callee), as the hidden star's did.
+  **C5 2026-11-29: FOUND + RESTATED (not discharged, no new premise).**
+  Correction: gsfr_keep is stated per generic STATE, not per native, so
+  it was false at every bhvRedCoin state of coin #2's slot; but its only
+  use (`sfr_keep` in `native_keep_of`) is at a bulk native, and none of
+  bhvRedCoin's three callees has a nullary SFR' entry, so words 5, 7, 10
+  were already `native_res` sites. bhvRedCoin is now in
+  `BhvStep.sp_bhvs` (ObjWorld's CLS list unchanged, so CLS is as
+  strong): its states leave gsfr_keep / sfr_keep / native_vals (the
+  false, unused instances); `native_res` keeps the same 79 sites.
+  `cn_census` (92, 35, 57, 16, 1 shared).
+  No other script has the flaw: every other slot obj_w reads outside XBn
+  runs a special script. Also C5: `rc_pend` is parent-blind (stronger,
+  true in the game), so bhv_red_coin_init's parentObj store no longer
+  moves the count (C3' gap, count half CLOSED). Still open at word 7:
+  coin #2's `coin2_par` after init in a phantom state with no hidden
+  star (parent := NULL).
 - **Objects (2026-10-26): one real call.** `HeightFrame.play_frame_step` is now poll ; PRE ;
   `seg_objects_spec` ; POST ; render walk, and `seg_objects_spec` is `ObjPhase.objects_call`:
   the generated `area_update_objects` as one `eval_funcall`. The old `seg_platform` / action /

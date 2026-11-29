@@ -487,7 +487,13 @@ Qed.
    (act_ok's oAction: the jumping / exclamation boxes and the cannon;
    red_ok's counter: the hidden red-coin star; kind_ok's pole / cannon pins
    and the collision objects' angle velocities: the pole, the cannon and
-   its lid), and Mario's (his natives run on his own object).  sp_scripts:
+   its lid), and Mario's (his natives run on his own object).  The red
+   coin (2026-11-29, C5): obj_w's ow_coin2 / rcount_ok read a bhvRedCoin
+   slot's activeFlags (116), oInteractStatus (308) and position, outside
+   ObjFrame.XBn, so sfr_keep (stated per generic STATE) was FALSE at its
+   states (any byte change there is SFR'-allowed).  Unused there: its
+   three natives have no nullary SFR' entry, so were native_res already;
+   now its states are out of sfr_keep's domain.  sp_scripts:
    every script a VM state reachable from a special behavior's entries
    runs in.  A CALL_NATIVE at a state OUTSIDE sp_scripts whose callee is
    in nat_bulk is discharged by the precise frame (ObjFrame 5b) plus one
@@ -495,7 +501,8 @@ Qed.
 Definition sp_bhvs : list ident :=
   [behavior_data._bhvPoleGrabbing; behavior_data._bhvCannon; behavior_data._bhvJumpingBox;
    behavior_data._bhvExclamationBox; behavior_data._bhvCannonClosed;
-   behavior_data._bhvHiddenRedCoinStar; behavior_data._bhvMario].
+   behavior_data._bhvHiddenRedCoinStar; behavior_data._bhvMario;
+   behavior_data._bhvRedCoin].
 Definition sp_states : list vst := opt_list (explore 100000 (flat_map entries sp_bhvs) []).
 Definition sp_scripts : list ident := map v_s sp_states.
 
@@ -522,11 +529,15 @@ Proof.
   destruct ks; [ exists i; exact Hin | discriminate E2 ].
 Qed.
 
-(* the census: 107 live natives = 94 called from generic states (35 bulk,
-   59 residual) + 13 from special states (residual), disjoint *)
+(* the census: 107 live natives = 92 called from generic states (35 bulk,
+   57 residual) + 16 from special states (residual), sharing ONE
+   (bhv_init_room: residual at generic scripts and at bhvRedCoin's word
+   5).  Before 2026-11-29 C5 (bhvRedCoin generic): 94 (35, 59) + 13,
+   disjoint; all three bhvRedCoin natives were residual (no nullary
+   SFR'-clean entry), so the bulk is unchanged. *)
 Lemma cn_census : (List.length cn_gen, List.length nat_bulk, List.length nat_res_gen, List.length cn_sp,
-                   forallb (fun x => negb (existsb (Pos.eqb x) cn_sp)) cn_gen)
-                  = (94%nat, 35%nat, 59%nat, 13%nat, true).
+                   List.length (filter (fun x => existsb (Pos.eqb x) cn_sp) cn_gen))
+                  = (92%nat, 35%nat, 57%nat, 16%nat, 1%nat).
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma bc_not_allow : existsb (Pos.eqb BS._gCurBhvCommand) ObjFrame.allow_n = false.

@@ -99,12 +99,18 @@ Lemma dead_sites_value : map sname dead_sites =
    ("bhvMetalCap", 5%nat, "bhv_metal_cap_loop")]%string.
 Proof. vm_compute. reflexivity. Qed.
 
-(* the special scripts' live sites: the 12 cases that need a transfer proof each *)
+(* the special scripts' live sites: the 15 cases that need a transfer proof each
+   (12 before 2026-11-29 C5; bhvRedCoin's three joined.  They were already
+   residual sites -- none of its callees has a nullary SFR' entry -- so
+   res_sites / live_sites did not move; only their class did) *)
 Lemma special_live_sites_value : map sname (filter (fun x => sp (fst (fst x))) live_sites) =
   [("bhvHiddenRedCoinStar", 5%nat, "bhv_hidden_red_coin_star_loop");
    ("bhvHiddenRedCoinStar", 2%nat, "bhv_hidden_red_coin_star_init");
    ("bhvPoleGrabbing", 9%nat, "bhv_pole_base_loop");
    ("bhvPoleGrabbing", 5%nat, "bhv_pole_init");
+   ("bhvRedCoin", 10%nat, "bhv_red_coin_loop");
+   ("bhvRedCoin", 7%nat, "bhv_red_coin_init");
+   ("bhvRedCoin", 5%nat, "bhv_init_room");
    ("bhvCannon", 12%nat, "bhv_cannon_base_loop");
    ("bhvCannonClosed", 10%nat, "load_object_collision_model");
    ("bhvCannonClosed", 8%nat, "bhv_cannon_closed_loop");

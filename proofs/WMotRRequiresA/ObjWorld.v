@@ -1679,8 +1679,12 @@ Definition par_ok (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Pr
 (*         any slot a partition surface points at, runs a VM state of     *)
 (*         sp_scripts: every script a VM state reachable from the special *)
 (*         behaviors runs in (sp_bhvs; the same computation as BhvStep's *)
-(*         sp_scripts).  So a slot running a generic script is read by no *)
-(*         pole / cannon pin (kind_ok) and no ANGV pin (surf_obj_at).     *)
+(*         sp_scripts, whose list is this one plus bhvRedCoin since       *)
+(*         2026-11-29 C5 -- kept out here, so CLS stays as strong: a      *)
+(*         POLE / CANNON slot runs one of these seven behaviors' scripts, *)
+(*         a subset of BhvStep's).  So a slot running a generic script   *)
+(*         is read by no pole / cannon pin (kind_ok) and no ANGV pin      *)
+(*         (surf_obj_at).                                                 *)
 (*         Reads the slots' VM cells and interactType, the partitions and *)
 (*         the surfaces' object words; no allow_n global.                 *)
 (*   PERF TRAP: sp_scripts runs the VM explorer; never unfold it in a     *)
@@ -1970,9 +1974,9 @@ Definition coin2_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
    another coin collectable steps to 8).  The real game keeps a COUNT:
    for every pool slot j running bhvHiddenRedCoinStar,
      oHiddenStarTriggerCounter(j) + #{listed slots pending for j} <= 8,
-   where k is PENDING for j (rc_pend) when k runs bhvRedCoin, its parentObj
-   is j or k itself (spawn_macro_objects' self-parent, before
-   bhv_red_coin_init repoints it), and k is not DONE: done = activeFlags
+   where k is PENDING (rc_pend) when k runs bhvRedCoin and k is not DONE
+   (C3' also asked parentObj = j or k itself; C5 dropped that, see
+   rc_pend): done = activeFlags
    bit 0 clear AND INTERACTED clear (what bhv_red_coin_loop leaves after
    counting: coin_collected stores activeFlags := 0, then
    oInteractStatus := 0).  Read from the generated Clight:
@@ -1980,26 +1984,31 @@ Definition coin2_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
      parent.rawData[27] += 1); coin_collected; oInteractStatus := 0: the
      coin leaves every pending set as its parent's counter gains 1;
    - bhv_red_coin_init: parentObj := nearest bhvHiddenRedCoinStar (or the
-     Bowser star, or NULL): a self-parented coin stays pending for the
-     chosen j and stops being pending for the others;
+     Bowser star, or NULL): no count reads parentObj (C5), so unchanged;
    - bhv_hidden_red_coin_star_init: counter := 8 - (s16)
      count_objects_with_behavior(bhvRedCoin) (oBehavior, in bhvRedCoin's
      list): <= 8 - #pending once every listed bhvRedCoin-running slot has
      oBehavior bhvRedCoin in that list (a tie, NOT stated here);
    - bhv_hidden_red_coin_star_loop: reads the counter only.
-   With coin #2 pending (active, INTERACTED clear, parent j or itself) the
-   count gives counter(j) <= 7 (rcount_lt8).  Boot: ow_chk (rcount_b). *)
-Definition par_is (pool : block) (m : mem) (k j : Z) : bool :=
-  match ld32 m pool (k * OSZ + O_PARENT) with Some v => veqb v (slot_v pool j) | None => false end.
-
+   With coin #2 pending (active, INTERACTED clear) the count gives
+   counter(j) <= 7 for every hidden star j (rcount_lt8).  Boot: ow_chk (rcount_b). *)
 Definition rc_done (pool : block) (m : mem) (k : Z) : bool :=
   match CM.load Mint16signed m pool (k * OSZ + O_FLAGS), ld32 m pool (k * OSZ + O_INTSTAT) with
   | Some (Vint f), Some (Vint s) => Int.eq (Int.and f Int.one) Int.zero && Int.eq (Int.and s INTERACTED) Int.zero
   | _, _ => false
   end.
 
+(* C5 (2026-11-29): PARENT-BLIND.  A coin counts for EVERY hidden star j,
+   whatever its parentObj (C3' counted it only for j or itself).  So no
+   parentObj store moves the count: bhv_red_coin_init's repoint (the
+   phantom gap of C3', a pre-init coin with a foreign parent becoming
+   pending) is no longer a count change.  Stronger (it counts at least as
+   many coins), and true in the game: WMotR has one hidden star, whose
+   counter plus its uncollected coins is 8.  The other cases above are
+   unchanged (the loop's coin leaves every count as its parent's counter
+   gains 1; the star's init still needs the tie). *)
 Definition rc_pend (ge : genv) (pool : block) (m : mem) (j k : Z) : bool :=
-  runs ge pool m k REDS && (par_is pool m k j || par_is pool m k k) && negb (rc_done pool m k).
+  runs ge pool m k REDS && negb (rc_done pool m k).
 
 Definition rc_cnt (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) (j : Z) : Z :=
   Z.of_nat (List.length (filter (rc_pend ge pool m j) (concat rs))).
@@ -2069,12 +2078,8 @@ Proof.
   split; [ exists b; rewrite Eb; exact (conj Hb Lb) | exact (Hn Hr) ].
 Qed.
 
-(* the count's keeps *)
-Lemma par_is_ext : forall pool m m' k j,
-  Mem.load Mint32 m' pool (k * OSZ + O_PARENT) = Mem.load Mint32 m pool (k * OSZ + O_PARENT) ->
-  par_is pool m' k j = par_is pool m k j.
-Proof. intros pool m m' k j P. unfold par_is, ld32. rewrite !CM.load_eq, P. reflexivity. Qed.
-
+(* the count's keeps (the parentObj premise of rc_pend_ext is unused
+   since C5, kept so the keepers' calls stand) *)
 Lemma rc_pend_ext : forall ge pool m m' j k,
   runs ge pool m' k REDS = runs ge pool m k REDS ->
   Mem.load Mint32 m' pool (k * OSZ + O_PARENT) = Mem.load Mint32 m pool (k * OSZ + O_PARENT) ->
@@ -2082,9 +2087,8 @@ Lemma rc_pend_ext : forall ge pool m m' j k,
   Mem.load Mint32 m' pool (k * OSZ + O_INTSTAT) = Mem.load Mint32 m pool (k * OSZ + O_INTSTAT) ->
   rc_pend ge pool m' j k = rc_pend ge pool m j k.
 Proof.
-  intros ge pool m m' j k R P F S. unfold rc_pend.
-  rewrite R, (par_is_ext pool m m' k j P), (par_is_ext pool m m' k k P).
-  unfold rc_done, ld32. rewrite !CM.load_eq, F, S. reflexivity.
+  intros ge pool m m' j k R _ F S. unfold rc_pend.
+  rewrite R. unfold rc_done, ld32. rewrite !CM.load_eq, F, S. reflexivity.
 Qed.
 
 Lemma filter_len_mono : forall (A : Type) (p p' : A -> bool) l,
@@ -2145,25 +2149,20 @@ Proof.
 Qed.
 
 (* (2) the count bounds the counter while a coin is pending: coin #2
-   (active, so not done) keeps its parent's counter < 8 *)
+   (active, so not done) keeps EVERY hidden star's counter < 8 (C5: the
+   count is parent-blind, so whichever star bhv_red_coin_init picks) *)
 Lemma rcount_lt8 : forall ge pool m rs k j c,
   rcount_ok ge pool m rs -> In k (concat rs) -> runs ge pool m k REDS = true ->
   (exists f, Mem.load Mint16signed m pool (k * OSZ + O_FLAGS) = Some (Vint f) /\ Int.and f Int.one = Int.one) ->
-  (Mem.load Mint32 m pool (k * OSZ + O_PARENT) = Some (slot_v pool j)
-   \/ Mem.load Mint32 m pool (k * OSZ + O_PARENT) = Some (slot_v pool k)) ->
   0 <= j < NSLOT -> runs ge pool m j HSTARS = true ->
   Mem.load Mint32 m pool (j * OSZ + O_HSCOUNT) = Some (Vint c) -> Int.signed c < 8.
 Proof.
-  intros ge pool m rs k j c C Hk Rk (f & Lf & Ef) Hp Hj Rj Lj.
+  intros ge pool m rs k j c C Hk Rk (f & Lf & Ef) Hj Rj Lj.
   assert (P : rc_pend ge pool m j k = true).
   { assert (Hd : rc_done pool m k = false).
     { unfold rc_done, ld32. rewrite CM.load_eq, Lf, Ef.
       destruct (CM.load Mint32 m pool (k * OSZ + O_INTSTAT)) as [[]|]; reflexivity. }
-    unfold rc_pend. rewrite Rk, Hd. cbn [andb negb]. rewrite andb_true_r.
-    unfold par_is, ld32. rewrite !CM.load_eq.
-    destruct Hp as [E | E]; rewrite E; unfold veqb.
-    - destruct (Val.eq (slot_v pool j) (slot_v pool j)) as [_ | N]; [ reflexivity | exfalso; exact (N eq_refl) ].
-    - destruct (Val.eq (slot_v pool k) (slot_v pool k)) as [_ | N]; [ apply orb_true_r | exfalso; exact (N eq_refl) ]. }
+    unfold rc_pend. rewrite Rk, Hd. reflexivity. }
   assert (L : (1 <= List.length (filter (rc_pend ge pool m j) (concat rs)))%nat).
   { assert (Hi : In k (filter (rc_pend ge pool m j) (concat rs))) by (apply filter_In; exact (conj Hk P)).
     destruct (filter (rc_pend ge pool m j) (concat rs)) as [| a l]; [ destruct Hi | cbn [List.length]; lia ]. }
@@ -2237,9 +2236,7 @@ Proof.
         destruct (Int.eq (Int.and f Int.one) Int.zero); [ | reflexivity ]. cbn [andb].
         destruct (Int.eq (Int.and s INTERACTED) Int.zero) eqn:E; [ | reflexivity ].
         exfalso. apply Es. exact (Int.same_if_eq _ _ E). }
-      unfold rc_pend. rewrite Rk, Hd. cbn [andb negb]. rewrite andb_true_r.
-      unfold par_is, ld32. rewrite !CM.load_eq, Lp. unfold veqb.
-      destruct (Val.eq (slot_v pool j0) (slot_v pool j0)) as [_ | N]; [ reflexivity | exfalso; exact (N eq_refl) ]. }
+      unfold rc_pend. rewrite Rk, Hd. reflexivity. }
     assert (Dr : (List.length (filter (rc_pend ge pool m1 j0) (concat rs)) + 1
                   <= List.length (filter (rc_pend ge pool m j0) (concat rs)))%nat).
     { apply (filter_len_drop Z _ _ (concat rs) k Nd Hk Pk (D1 j0)).
@@ -2257,13 +2254,11 @@ Qed.
 Lemma coin2_lt8 : forall ge pool m rs, coin2_ok ge pool m rs ->
   exists k, In k (concat rs) /\ coin2_at ge pool m k
     /\ forall j c, 0 <= j < NSLOT -> runs ge pool m j HSTARS = true ->
-         Mem.load Mint32 m pool (j * OSZ + O_HSCOUNT) = Some (Vint c) ->
-         (Mem.load Mint32 m pool (k * OSZ + O_PARENT) = Some (slot_v pool j)
-          \/ Mem.load Mint32 m pool (k * OSZ + O_PARENT) = Some (slot_v pool k)) -> Int.signed c < 8.
+         Mem.load Mint32 m pool (j * OSZ + O_HSCOUNT) = Some (Vint c) -> Int.signed c < 8.
 Proof.
   intros ge pool m rs ((k & Hk & Ck) & R & _). exists k. split; [ exact Hk | split; [ exact Ck | ] ].
-  intros j c Hj Rj Lj Hp. destruct Ck as (Rk & _ & _ & F & _).
-  exact (rcount_lt8 ge pool m rs k j c R Hk Rk F Hp Hj Rj Lj).
+  intros j c Hj Rj Lj. destruct Ck as (Rk & _ & _ & F & _).
+  exact (rcount_lt8 ge pool m rs k j c R Hk Rk F Hj Rj Lj).
 Qed.
 
 (* the position is the level's: WMotR's macro list holds eight bhvRedCoin

@@ -1295,12 +1295,32 @@ all in `Unwired/`, and the theorem moved nowhere. See
        C4(ii).  Phantom gap at bhv_red_coin_init (pre-init coin with a
        foreign parent): the "pre-init => self-parent" pin reads the VM
        cursor, which ObjVmSwap's family swap cannot keep.
-       FOUND (NOT repaired): gsfr_keep is FALSE at bhvRedCoin@5/@7 since C3
-       (SFR' frees the running slot's non-XBn bytes; coin2/count read its
-       flags 116, intstat 308, pos).  So Hobj_cou_nt is false in the game.
-       Proposed repair: bhvRedCoin into sp_bhvs (BhvStep + ObjWorld), its
-       natives to native_res; needs coordinator OK (changes Hobj_cou_nt's
-       split; cn_census disjointness, NativeSweep values move).
+       2026-11-29 C5: FOUND + RESTATED (NOT discharged; no new premise).
+       Precisely: gsfr_keep is stated per STATE (any generic st with Qk,
+       not per native), so it was false at EVERY bhvRedCoin state of coin
+       #2's slot (g1 = g with coin #2's oPosX changed is SFR'-allowed and
+       breaks coin2_at).  Its only consumer, sfr_keep -> native_keep_of,
+       applies it at a bulk native (has_null) of a generic state, and
+       bhvRedCoin has none: bhv_init_room, bhv_red_coin_init, _loop all
+       lack a nullary SFR' entry, so @5/@7/@10 were ALREADY native_res
+       sites (the "@5/@7 under gsfr_keep" above was wrong).  RESTATED:
+       bhvRedCoin joins BhvStep.sp_bhvs only (ObjWorld's CLS list keeps
+       its seven: CLS as strong), taking its states out of gsfr_keep /
+       sfr_keep / native_vals / ncn.  native_res's sites are unchanged
+       (same 79 res_sites); no instance anything used was dropped.
+       cn_census (92, 35, 57, 16; 1 shared = bhv_init_room);
+       NativeSweep special live sites 12 -> 15 (class only).
+       Same flaw elsewhere? No: every other slot obj_w reads outside XBn
+       runs a special script already (HSTARS counter/pos, MARIOS oPosY,
+       LIDS pos/home, BOXS byte, cannon/pole pins, act_ok oAction), and
+       parentObj (104) is inside XBn.
+       C5 also: rc_pend is PARENT-BLIND (counts every undone REDS-runner
+       for every hidden star): stronger, true in the game (one star, 8
+       coins), and bhv_red_coin_init's parentObj store no longer moves the
+       count -- the C3' phantom gap's count half is CLOSED (rcount_lt8 now
+       holds for every star).  STILL OPEN at @7: coin2_par after init
+       when NO listed hidden star exists (parent := NULL); needs an
+       existence pin for the star, not stated.
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.
