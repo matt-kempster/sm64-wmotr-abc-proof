@@ -37,13 +37,23 @@
 (* stores m->numCoins, m->healCounter and the coin's oInteractStatus, and *)
 (* its 100-coin star branch is dead because the course is 23 (Hlvl, the   *)
 (* frame invariant's pin; course_val).                                     *)
+(* PROVED handlers (2026-11-29, the handler walk hw_chk / hw_walk):       *)
+(* interact_cannon_base (cannon_hcon) and interact_pole (pole_hcon), with *)
+(* their callees walked from the generated bodies: mario_stop_riding_and_ *)
+(* holding (+ mario_drop_held_object, mario_stop_riding_object: dead, the *)
+(* held / ridden cells are NULL), reset_mario_pitch (its action tests are *)
+(* false on R_noA actions), and mario.c's set_mario_action for the six    *)
+(* actions they pass (sma_ks: its switch is empty for them or runs        *)
+(* set_mario_action_cutscene, which has no case for them).                *)
 (*                                                                         *)
 (* WHAT IS STILL A HYPOTHESIS (named, Section IF, premises of mpi_foot):  *)
-(*   - five handler contracts hcon (Hc_cannon, Hc_pole, Hc_breakable,     *)
-(*     Hc_cap, Hc_text): keep Inv and m's collided-types word; and Hckpw  *)
-(*     for check_kick_or_punch_wall;                                       *)
+(*   - three handler contracts hcon (Hc_breakable, Hc_cap, Hc_text): keep *)
+(*     Inv and m's collided-types word; and Hckpw for                      *)
+(*     check_kick_or_punch_wall (they reach audio / camera / wall code);  *)
 (*   - the world at the call: Hmo, Hcl, Hncoll, Htypes, Hitab, Hc0, Hcit, *)
-(*     Hlvl.                                                               *)
+(*     Hlvl, Hheld, Hridden, Hact0.  Section IFW (mpi_foot_w) discharges  *)
+(*     Hnb, Hitab, Hncoll, Htypes, Hheld, Hridden, Hact0, Hlvl from        *)
+(*     MWF_real and fworld's conjuncts; Hmo, Hcl, Hc0, Hcit stay.          *)
 (* The NaSplit row for mario_process_interactions is NOT discharged: the   *)
 (* row asks the whole frame world, this file proves a footprint.           *)
 (* Consumer: the objects invariant's open bhvMario@9 obligation (C3/C4).   *)
@@ -56,8 +66,8 @@ From SM64.Generated Require interaction mario level_update object_list_processor
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve MWFReal.
 From SM64.Proofs Require Import WMotRWorld NoAActions.
 From SM64.Proofs.WMotRRequiresA Require Import RenderAnim.
-From SM64.Proofs.WMotRRequiresA Require CollWalk FfWorld ObjLoop ObjPhase.
-From SM64.Proofs Require RealFrameValue.
+From SM64.Proofs.WMotRRequiresA Require CollWalk FfWorld ObjLoop ObjPhase PlatformWalk.
+From SM64.Proofs Require RealFrameValue ActionValueFrame.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -203,6 +213,365 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma dm_ckpw : (prog_defmap INT.prog) ! INT._check_kick_or_punch_wall
   = Some (Gfun (Internal INT.f_check_kick_or_punch_wall)).
 Proof. vm_compute. reflexivity. Qed.
+
+(* ---------------------------------------------------------------------- *)
+(* 1b. The handler walk's checker (2026-11-29), computed over the bodies.  *)
+(* ---------------------------------------------------------------------- *)
+
+Lemma dm_drop : (prog_defmap INT.prog) ! INT._mario_drop_held_object
+  = Some (Gfun (Internal INT.f_mario_drop_held_object)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_sro : (prog_defmap INT.prog) ! INT._mario_stop_riding_object
+  = Some (Gfun (Internal INT.f_mario_stop_riding_object)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_srh : (prog_defmap INT.prog) ! INT._mario_stop_riding_and_holding
+  = Some (Gfun (Internal INT.f_mario_stop_riding_and_holding)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_rmp : (prog_defmap INT.prog) ! INT._reset_mario_pitch
+  = Some (Gfun (Internal INT.f_reset_mario_pitch)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_sma : (prog_defmap mario.prog) ! mario._set_mario_action
+  = Some (Gfun (Internal mario.f_set_mario_action)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_smc : (prog_defmap mario.prog) ! mario._set_mario_action_cutscene
+  = Some (Gfun (Internal mario.f_set_mario_action_cutscene)).
+Proof. vm_compute. reflexivity. Qed.
+
+Definition teq (a b : type) : bool := if type_eq a b then true else false.
+Lemma teq_ok : forall a b, teq a b = true -> a = b.
+Proof. intros a b H. unfold teq in H. destruct (type_eq a b) as [E | _]; [ exact E | discriminate H ]. Qed.
+Definition tleq (a b : list type) : bool := if list_eq_dec type_eq a b then true else false.
+Lemma tleq_ok : forall a b, tleq a b = true -> a = b.
+Proof. intros a b H. unfold tleq in H. destruct (list_eq_dec type_eq a b) as [E | _]; [ exact E | discriminate H ]. Qed.
+
+Definition imem (x : ident) (l : list ident) : bool := existsb (Pos.eqb x) l.
+Lemma imem_in : forall x l, imem x l = true -> In x l.
+Proof. intros x l H. apply existsb_exists in H as (y & Hy & E). apply Pos.eqb_eq in E. subst y. exact Hy. Qed.
+Lemma imem_nin : forall x l, imem x l = false -> ~ In x l.
+Proof.
+  intros x l H Hin. assert (T : imem x l = true).
+  { apply existsb_exists. exists x. split; [ exact Hin | apply Pos.eqb_refl ]. }
+  congruence.
+Qed.
+Definition zmem (z : Z) (l : list Z) : bool := existsb (Z.eqb z) l.
+Lemma zmem_in : forall z l, zmem z l = true -> In z l.
+Proof. intros z l H. apply existsb_exists in H as (y & Hy & E). apply Z.eqb_eq in E. subst y. exact Hy. Qed.
+Lemma zmem_nin : forall z l, zmem z l = false -> ~ In z l.
+Proof.
+  intros z l H Hin. assert (T : zmem z l = true).
+  { apply existsb_exists. exists z. split; [ exact Hin | apply Z.eqb_refl ]. }
+  congruence.
+Qed.
+
+(* a field offset in interaction.c's composite env *)
+Definition fo_get_ce (ce : composite_env) (S f : ident) : option Z :=
+  match ce ! S with
+  | Some co =>
+      if complete_members ce (co_members co) then
+        match field_offset ce f (co_members co) with
+        | OK (d, Full) => Some d
+        | _ => None
+        end
+      else None
+  | None => None
+  end.
+(* a notation, not a Definition: kernel conversion must never unfold toward
+   the TU's composite env (whnf of the match would compute it) *)
+Notation fo_get := (fo_get_ce (prog_comp_env INT.prog)).
+
+Lemma fo_get_ce_ok : forall ce S f d, fo_get_ce ce S f = Some d -> fo_ok ce S f d = true.
+Proof.
+  intros ce S f d H. unfold fo_get_ce in H. unfold fo_ok.
+  destruct (ce ! S) as [co |]; [ | discriminate H ].
+  destruct (complete_members ce (co_members co)); [ | discriminate H ].
+  cbn [andb].
+  destruct (field_offset ce f (co_members co)) as [[d' []] | ]; try discriminate H.
+  injection H as <-. apply Z.eqb_refl.
+Qed.
+
+(* a byte range of Mario's state the handlers may write: off heldObj,
+   riddenObj / marioObj and collidedObjInteractTypes; off the action cell
+   (written only through act_rhs) *)
+Definition bm_ok (lo len : Z) : bool :=
+  (0 <=? lo) && (lo + len <=? 1024)
+  && ((lo + len <=? 12) || (16 <=? lo)) && ((lo + len <=? 124) || (128 <=? lo))
+  && ((lo + len <=? 132) || (140 <=? lo)) && ((lo + len <=? 164) || (168 <=? lo)).
+
+Lemma bm_ok_e : forall lo len, bm_ok lo len = true ->
+  0 <= lo /\ lo + len <= 1024 /\ (lo + len <= 12 \/ 16 <= lo)
+  /\ (lo + len <= 124 \/ 128 <= lo) /\ (lo + len <= 132 \/ 140 <= lo) /\ (lo + len <= 164 \/ 168 <= lo).
+Proof.
+  intros lo len H. unfold bm_ok in H.
+  repeat rewrite andb_true_iff in H. repeat rewrite orb_true_iff in H.
+  repeat rewrite Z.leb_le in H. tauto.
+Qed.
+
+Definition esz (ty : type) : Z :=
+  match ty with
+  | Tint I32 _ _ | Tfloat F32 _ => 4
+  | Tint I16 _ _ => 2
+  | _ => 0
+  end.
+
+Lemma sizeof_esz : forall (ce : composite_env) ty, 0 < esz ty -> sizeof ce ty = esz ty.
+Proof.
+  intros ce ty H. destruct ty; cbn in H |- *; try lia.
+  - destruct i; cbn in *; lia.
+  - destruct f; cbn in *; lia.
+Qed.
+
+Definition tMSx : type := Tstruct INT._MarioState noattr.
+Definition tObjx : type := tptr (Tstruct INT._Object noattr).
+
+(* m->f, m the parameter *)
+Definition mfld (a : expr) : option (ident * type) :=
+  match a with
+  | Efield (Ederef (Etempvar x t1) t2) f ty =>
+      if Pos.eqb x INT._m && teq t1 (tptr tMSx) && teq t2 tMSx then Some (f, ty) else None
+  | _ => None
+  end.
+
+(* x->rawData.fu[idx] *)
+Definition raw_shape (lv : expr) : option (ident * ident * type * Z) :=
+  match lv with
+  | Ederef (Ebinop Oadd (Efield (Efield (Ederef (Etempvar x t1) t2) rd tu) fu ta) (Econst_int i ti) pt) ety =>
+      if Pos.eqb rd INT._rawData && teq t1 tObjx && teq t2 (Tstruct INT._Object noattr)
+         && teq tu (Tunion INT.__764 noattr) && teq ta (tarray ety 80) && teq ti tint && teq pt (tptr ety)
+         && (Int.unsigned i <? 80)
+      then Some (x, fu, ety, Int.unsigned i) else None
+  | _ => None
+  end.
+
+Ltac shape_tac H :=
+  repeat match type of H with
+  | (match ?e with _ => _ end) = _ => is_var e; destruct e; cbn beta iota in H; try discriminate H
+  | (if ?c then _ else _) = _ => let E := fresh "E" in destruct c eqn:E; [ | discriminate H ]
+  end.
+
+Lemma mfld_ok : forall a f ty, mfld a = Some (f, ty) ->
+  a = Efield (Ederef (Etempvar INT._m (tptr tMSx)) tMSx) f ty.
+Proof.
+  intros a f ty H. unfold mfld in H. shape_tac H.
+  injection H as <- <-.
+  repeat match goal with Hb : (_ && _) = true |- _ => apply andb_prop in Hb as [? ?] end.
+  repeat match goal with Ht : teq _ _ = true |- _ => apply teq_ok in Ht; subst end.
+  repeat match goal with Hp : Pos.eqb _ _ = true |- _ => apply Pos.eqb_eq in Hp; subst end.
+  reflexivity.
+Qed.
+
+Lemma raw_shape_ok : forall lv x fu ety idx, raw_shape lv = Some (x, fu, ety, idx) ->
+  lv = Ederef (Ebinop Oadd (Efield (Efield (Ederef (Etempvar x tObjx) (Tstruct INT._Object noattr))
+          INT._rawData (Tunion INT.__764 noattr)) fu (tarray ety 80))
+          (Econst_int (Int.repr idx) tint) (tptr ety)) ety
+  /\ 0 <= idx < 80.
+Proof.
+  intros lv x fu ety idx H. unfold raw_shape in H. shape_tac H.
+  injection H as <- <- <- <-.
+  repeat match goal with Hb : (_ && _) = true |- _ => apply andb_prop in Hb as [? ?] end.
+  repeat match goal with Ht : teq _ _ = true |- _ => apply teq_ok in Ht; subst end.
+  repeat match goal with Hp : Pos.eqb _ _ = true |- _ => apply Pos.eqb_eq in Hp; subst end.
+  match goal with Hl : (_ <? 80) = true |- _ => apply Z.ltb_lt in Hl end.
+  rewrite Int.repr_unsigned. split; [ reflexivity | ].
+  match goal with |- 0 <= Int.unsigned ?j < 80 => pose proof (Int.unsigned_range j); lia end.
+Qed.
+
+(* the temp classes of a walked body *)
+Record HC : Type := mkHC {
+  h_mo : list ident;   (* hold m->marioObj: Mario's slot *)
+  h_nt : list ident;   (* hold m->heldObj / m->riddenObj: NULL *)
+  h_at : list ident;   (* hold m->action: an R_noA action *)
+  h_zt : list ident;   (* hold 0 (a false test of an h_at temp) *)
+  h_kt : list ident;   (* hold an mpi_acts action (set_mario_action's argument) *)
+  h_mf : list ident;   (* callees f(m) with a proved contract *)
+  h_sf : list ident    (* set_mario_action(m, A, _), A in sma_acts *)
+}.
+
+(* the actions the walked handlers pass to set_mario_action *)
+Definition sma_acts : list Z := [4977; 4872; 4874; 4925; 1049409; 1049410].
+
+Definition tracked (c : HC) (x : ident) : bool :=
+  Pos.eqb x INT._m || Pos.eqb x INT._o || imem x (h_mo c ++ h_nt c ++ h_at c ++ h_zt c ++ h_kt c).
+
+Definition mo_rhs (a : expr) : bool :=
+  match mfld a with Some (f, ty) => Pos.eqb f INT._marioObj && teq ty tObjx | None => false end.
+Definition nt_rhs (a : expr) : bool :=
+  match mfld a with
+  | Some (f, ty) => (Pos.eqb f INT._heldObj || Pos.eqb f INT._riddenObj) && teq ty tObjx
+  | None => false
+  end.
+Definition at_rhs (a : expr) : bool :=
+  match mfld a with Some (f, ty) => Pos.eqb f INT._action && teq ty tuint | None => false end.
+Definition zt_rhs (c : HC) (a : expr) : bool :=
+  match a with
+  | Econst_int z _ => Int.eq z Int.zero
+  | Ecast (Ebinop Oeq (Etempvar y ty) (Econst_int z tz) tb) tc =>
+      imem y (h_at c) && teq ty tuint && teq tz tint && teq tb tint && teq tc tbool
+      && negb (zmem (Int.unsigned z) R_noA_list)
+  | _ => false
+  end.
+
+Definition set_ok (c : HC) (x : ident) (a : expr) : bool :=
+  negb (Pos.eqb x INT._m) && negb (Pos.eqb x INT._o) && negb (imem x (h_kt c))
+  && (negb (imem x (h_mo c)) || mo_rhs a) && (negb (imem x (h_nt c)) || nt_rhs a)
+  && (negb (imem x (h_at c)) || at_rhs a) && (negb (imem x (h_zt c)) || zt_rhs c a).
+
+Definition act_rhs (c : HC) (rhs : expr) : bool :=
+  match rhs with
+  | Econst_int z t => teq t tint && zmem (Int.unsigned z) mpi_acts
+  | Etempvar x t => teq t tuint && imem x (h_kt c)
+  | _ => false
+  end.
+
+(* m->f := rhs *)
+Definition s_mf (c : HC) (lv rhs : expr) : bool :=
+  match mfld lv with
+  | Some (f, ty) =>
+      match access_mode ty, fo_get INT._MarioState f with
+      | By_value ch, Some d =>
+          bm_ok d (size_chunk ch) || (Z.eqb d 12 && teq ty tuint && act_rhs c rhs)
+      | _, _ => false
+      end
+  | None => false
+  end.
+
+(* m->f[i] := rhs *)
+Definition s_marr (lv : expr) : bool :=
+  match lv with
+  | Ederef (Ebinop Oadd b (Econst_int i ti) pt) ety =>
+      match mfld b with
+      | Some (f, Tarray ety' n a) =>
+          teq ety' ety && teq ti tint && (0 <? esz ety) && (0 <=? Int.signed i)
+          && match access_mode ety, fo_get INT._MarioState f with
+             | By_value ch, Some d =>
+                 Z.eqb (size_chunk ch) (esz ety) && (0 <=? d) && bm_ok (d + esz ety * Int.signed i) (size_chunk ch)
+             | _, _ => false
+             end
+      | _ => false
+      end
+  | _ => false
+  end.
+
+(* o->rawData.fu[idx] / marioObj->rawData.fu[idx] := rhs *)
+Definition raw_o_ok (idx : Z) : bool :=
+  let lo := 136 + 4 * idx in
+  ((lo + 4 <=? 304) || (308 <=? lo)) && ((lo + 4 <=? 460) || (464 <=? lo)) && ((lo + 4 <=? 524) || (528 <=? lo)).
+(* Mario's own slot may also be a collided one, so its interact-type cell is kept too *)
+Definition raw_mo_ok (idx : Z) : bool := raw_o_ok idx.
+Definition s_raw (c : HC) (lv : expr) : bool :=
+  match raw_shape lv with
+  | Some (x, fu, ety, idx) =>
+      (Pos.eqb fu INT._asS32 || Pos.eqb fu INT._asU32 || Pos.eqb fu INT._asF32)
+      && (teq ety tint || teq ety tuint || teq ety tfloat)
+      && ((Pos.eqb x INT._o && raw_o_ok idx) || (imem x (h_mo c) && raw_mo_ok idx))
+  | None => false
+  end.
+
+(* g := rhs, g a global the call need not keep *)
+Definition byval (ty : type) : bool := match access_mode ty with By_value _ => true | _ => false end.
+Definition s_glob (lv : expr) : bool :=
+  match lv with Evar g ty => negb (imem g mpi_kept) && byval ty | _ => false end.
+
+Definition store_ok (c : HC) (lv rhs : expr) : bool :=
+  s_mf c lv rhs || s_marr lv || s_raw c lv || s_glob lv.
+
+Definition al_m (al : list expr) : bool :=
+  match al with [Etempvar x t] => Pos.eqb x INT._m && teq t (tptr tMSx) | _ => false end.
+Definition al_s (al : list expr) : bool :=
+  match al with
+  | [Etempvar x t; Econst_int z t1; Econst_int _ t2] =>
+      Pos.eqb x INT._m && teq t (tptr tMSx) && zmem (Int.unsigned z) sma_acts && teq t1 tint && teq t2 tint
+  | _ => false
+  end.
+
+Definition call_ok (c : HC) (o : option ident) (a : expr) (al : list expr) : bool :=
+  match o with None => true | Some t => negb (tracked c t) end
+  && match a with
+     | Evar fid (Tfunction targs _ _) =>
+         (imem fid (h_mf c) && tleq targs [tptr tMSx] && al_m al)
+         || (imem fid (h_sf c) && tleq targs [tptr tMSx; tuint; tuint] && al_s al)
+     | _ => false
+     end.
+
+(* a test that is never true in the walked state: an h_nt temp != NULL,
+   an h_at temp == a non-R_noA action, an h_zt temp *)
+Definition dead_true (c : HC) (e : expr) : bool :=
+  match e with
+  | Ebinop One (Etempvar x tx) (Ecast (Econst_int z tz) tp) tc =>
+      imem x (h_nt c) && teq tx tObjx && Int.eq z Int.zero && teq tz tint && teq tp (tptr tvoid)
+      && teq tc tint
+  | Ebinop Oeq (Etempvar x tx) (Econst_int z tz) tc =>
+      imem x (h_at c) && teq tx tuint && teq tz tint && teq tc tint
+      && negb (zmem (Int.unsigned z) R_noA_list)
+  | Etempvar x tx => imem x (h_zt c) && teq tx tint
+  | _ => false
+  end.
+
+Fixpoint hw_chk (c : HC) (s : statement) : bool :=
+  match s with
+  | Sskip | Sbreak | Scontinue | Sreturn _ => true
+  | Sset x a => set_ok c x a
+  | Sassign lv rhs => store_ok c lv rhs
+  | Scall o a al => call_ok c o a al
+  | Ssequence s1 s2 => hw_chk c s1 && hw_chk c s2
+  | Sifthenelse e s1 s2 => (dead_true c e || hw_chk c s1) && hw_chk c s2
+  | Sloop s1 s2 => hw_chk c s1 && hw_chk c s2
+  | _ => false
+  end.
+
+(* the tracked temps are not the parameters *)
+Definition cls_ok (c : HC) : bool :=
+  forallb (fun x => negb (Pos.eqb x INT._m) && negb (Pos.eqb x INT._o) && negb (Pos.eqb x INT._interactType))
+          (h_mo c ++ h_nt c ++ h_at c ++ h_zt c ++ h_kt c).
+
+(* set_mario_action's switch, for the walked actions *)
+Definition sma_sl : labeled_statements :=
+  match fn_body mario.f_set_mario_action with Ssequence (Sswitch _ sl) _ => sl | _ => LSnil end.
+Definition sma_tail : statement :=
+  match fn_body mario.f_set_mario_action with Ssequence _ r => r | _ => Sskip end.
+Lemma sma_shape : fn_body mario.f_set_mario_action =
+  Ssequence (Sswitch (Ebinop Oand (Etempvar mario._action tuint) (Econst_int (Int.repr 448) tint) tuint) sma_sl)
+            sma_tail.
+Proof. reflexivity. Qed.
+Definition smc_arm : statement :=
+  match sma_sl with LScons _ _ (LScons _ _ (LScons _ _ (LScons _ s _))) => s | _ => Sskip end.
+Lemma sw_320 : seq_of_labeled_statement (select_switch 320 sma_sl) = Sskip.
+Proof. vm_compute. reflexivity. Qed.
+Lemma sw_256 : seq_of_labeled_statement (select_switch 256 sma_sl) = Ssequence smc_arm Sskip.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma sma_grp : forall w, In w sma_acts ->
+  Int.unsigned (Int.and (Int.repr w) (Int.repr 448)) = 320
+  \/ (Int.unsigned (Int.and (Int.repr w) (Int.repr 448)) = 256 /\ In w [4872; 4874; 4925]).
+Proof.
+  intros w H. unfold sma_acts in H. cbn [In] in H.
+  repeat (destruct H as [<- | H]; [ vm_compute; auto 8 | ]). destruct H.
+Qed.
+
+Lemma sma_mpi : forall w, In w sma_acts -> In w mpi_acts.
+Proof.
+  intros w H. unfold sma_acts in H. unfold mpi_acts. cbn [In] in H |- *.
+  repeat (destruct H as [<- | H]; [ auto 10 | ]). destruct H.
+Qed.
+
+Lemma u_of_in : forall w, In w sma_acts -> Int.unsigned (Int.repr w) = w.
+Proof.
+  intros w H. unfold sma_acts in H. cbn [In] in H.
+  repeat (destruct H as [<- | H]; [ vm_compute; reflexivity | ]). destruct H.
+Qed.
+
+Definition smc_sl : labeled_statements :=
+  match fn_body mario.f_set_mario_action_cutscene with Ssequence (Sswitch _ sl) _ => sl | _ => LSnil end.
+Lemma smc_shape : fn_body mario.f_set_mario_action_cutscene =
+  Ssequence (Sswitch (Etempvar mario._action tuint) smc_sl) (Sreturn (Some (Etempvar mario._action tuint))).
+Proof. reflexivity. Qed.
+Lemma smc_none : forall z, In z [4872; 4874; 4925] -> seq_of_labeled_statement (select_switch z smc_sl) = Sskip.
+Proof.
+  intros z H. cbn [In] in H.
+  repeat (destruct H as [<- | H]; [ vm_compute; reflexivity | ]). destruct H.
+Qed.
+
+Lemma int_of_in : forall z (l : list Z), In (Int.unsigned z) l -> exists w, In w l /\ z = Int.repr w.
+Proof. intros z l H. exists (Int.unsigned z). split; [ exact H | symmetry; apply Int.repr_unsigned ]. Qed.
 
 
 Section IF.
@@ -1123,8 +1492,785 @@ Section IF.
     split; [ exact HI5 | rewrite L5, L3, L1; reflexivity ].
   Qed.
 
-  Hypothesis Hc_cannon : hcon INT.f_interact_cannon_base.
-  Hypothesis Hc_pole : hcon INT.f_interact_pole.
+  (* ===================================================================== *)
+  (* THE HANDLER WALK (2026-11-29): interact_cannon_base and interact_pole  *)
+  (* keep the contract, walked from their generated bodies, with their      *)
+  (* callees walked too: mario_stop_riding_and_holding (and                 *)
+  (* mario_drop_held_object / mario_stop_riding_object), reset_mario_pitch, *)
+  (* and set_mario_action (mario.c) for the six actions the handlers pass   *)
+  (* (sma_acts; its switch runs set_mario_action_cutscene or nothing).      *)
+  (* ===================================================================== *)
+
+  (* the world at the call, for the handlers: Mario holds and rides nothing
+     and his action is a no-A one (FrameSplit.fworld: wmotr_world's
+     HELD_OFF / RIDDEN_OFF cells, action_sat R_noA) *)
+  Hypothesis Hheld : Mem.load Mint32 m0 bm 124 = Some Vnullptr.
+  Hypothesis Hridden : Mem.load Mint32 m0 bm 132 = Some Vnullptr.
+  Hypothesis Hact0 : forall a, Mem.load Mint32 m0 bm 12 = Some (Vint a) -> R_noA a.
+
+  Lemma act_now : forall m a, Inv m -> Mem.load Mint32 m bm 12 = Some (Vint a) ->
+    In (Int.unsigned a) R_noA_list.
+  Proof.
+    intros m a (_ & A) L. destruct (A a L) as [L0 | I]; [ exact (Hact0 a L0) | exact (mpi_acts_noA _ I) ].
+  Qed.
+
+  Lemma null_now : forall m d, Inv m -> (d = 124 \/ d = 132) ->
+    Mem.load Mint32 m bm d = Some (Vint Int.zero).
+  Proof.
+    intros m d HI Hd. destruct Hd as [-> | ->].
+    - apply (inv_load m _ _ _ _ HI Plt_bm); [ | exact Hheld ].
+      intros i Hi. apply nfp_bm. unfold bm_prot. cbn in Hi. lia.
+    - apply (inv_load m _ _ _ _ HI Plt_bm); [ | exact Hridden ].
+      intros i Hi. apply nfp_bm. unfold bm_prot. cbn in Hi. lia.
+  Qed.
+
+  Lemma fo_get_ok : forall S f d, fo_get S f = Some d -> FOK S f d.
+  Proof.
+    intros S f d H. unfold FOK. apply (fo_ok_lift (prog_comp_env INT.prog)); [ | exact cenv_int ].
+    exact (fo_get_ce_ok _ S f d H).
+  Qed.
+
+  Lemma fo_held : FOK INT._MarioState INT._heldObj 124.
+  Proof. apply fo_get_ok. vm_compute. reflexivity. Qed.
+  Lemma fo_ridden : FOK INT._MarioState INT._riddenObj 132.
+  Proof. apply fo_get_ok. vm_compute. reflexivity. Qed.
+  Lemma ufo_f : forall co, (genv_cenv ge) ! INT.__764 = Some co ->
+    union_field_offset ge INT._asF32 (co_members co) = OK (0, Full).
+  Proof. apply (PlatformWalk.ufo_ok_lift (prog_comp_env INT.prog)); [ vm_compute; reflexivity | exact cenv_int ]. Qed.
+
+  (* ---- the carried memory fact and the temp classes ---- *)
+  Definition QX (X : option val) (m : mem) : Prop := Inv m /\ Mem.load Mint32 m bm 164 = X.
+
+  Definition CL (L : list ident) (R : val -> Prop) (le : temp_env) : Prop :=
+    forall y w, In y L -> le ! y = Some w -> R w.
+  Definition R_mo (w : val) : Prop := w = Vundef \/ w = Vptr pb (Ptrofs.repr (km * SLOT)).
+  Definition R_nt (w : val) : Prop := w = Vundef \/ w = Vint Int.zero.
+  Definition R_at (w : val) : Prop := forall a, w = Vint a -> In (Int.unsigned a) R_noA_list.
+  Definition R_kt (w : val) : Prop := forall a, w = Vint a -> In (Int.unsigned a) mpi_acts.
+
+  Definition PT (c : HC) (k : Z) (le : temp_env) : Prop :=
+    le ! INT._m = Some (Vptr bm Ptrofs.zero)
+    /\ (forall v, le ! INT._o = Some v -> v = Vundef \/ (coll_at k /\ v = Vptr pb (Ptrofs.repr (k * SLOT))))
+    /\ CL (h_mo c) R_mo le /\ CL (h_nt c) R_nt le /\ CL (h_at c) R_at le
+    /\ CL (h_zt c) R_nt le /\ CL (h_kt c) R_kt le.
+
+  Lemma cl_upd : forall L R le x v, CL L R le -> (In x L -> R v) -> CL L R (PTree.set x v le).
+  Proof.
+    intros L R le x v H Hx y w Hy Hw. destruct (peq y x) as [-> | Ne].
+    - rewrite PTree.gss in Hw. injection Hw as <-. exact (Hx Hy).
+    - rewrite PTree.gso in Hw by exact Ne. exact (H _ _ Hy Hw).
+  Qed.
+
+  Lemma cl_un : forall L R le x v, CL L R le -> ~ In x L -> CL L R (PTree.set x v le).
+  Proof. intros L R le x v H N. apply cl_upd; [ exact H | intros I; contradiction ]. Qed.
+
+  Lemma pt_set_un : forall c k le x v, PT c k le -> tracked c x = false -> PT c k (PTree.set x v le).
+  Proof.
+    intros c k le x v (P1 & P2 & P3 & P4 & P5 & P6 & P7) Ht.
+    unfold tracked in Ht. apply orb_false_iff in Ht as [Ht H5]. apply orb_false_iff in Ht as [H1 H2].
+    apply Pos.eqb_neq in H1. apply Pos.eqb_neq in H2. apply imem_nin in H5.
+    repeat rewrite in_app_iff in H5.
+    split; [ rewrite PTree.gso by congruence; exact P1 | ].
+    split; [ intros w Hw; rewrite PTree.gso in Hw by congruence; exact (P2 _ Hw) | ].
+    split; [ apply cl_un; [ exact P3 | tauto ] | ].
+    split; [ apply cl_un; [ exact P4 | tauto ] | ].
+    split; [ apply cl_un; [ exact P5 | tauto ] | ].
+    split; [ apply cl_un; [ exact P6 | tauto ] | ].
+    apply cl_un; [ exact P7 | tauto ].
+  Qed.
+
+  (* ---- the stores ---- *)
+  Lemma q_store_bm : forall X m ch lo v m', QX X m -> Mem.store ch m bm lo v = Some m' ->
+    bm_ok lo (size_chunk ch) = true -> QX X m'.
+  Proof.
+    intros X m ch lo v m' (HI & HX) S Hok. apply bm_ok_e in Hok as (H0 & H1 & H2 & H3 & H4 & H5).
+    split.
+    - apply (inv_store m ch bm lo v m' HI S); [ | right; lia ].
+      intros i Hi. left. split; [ reflexivity | unfold bm_prot; lia ].
+    - rewrite <- HX. apply (Mem.load_store_other _ _ _ _ _ _ S). right. cbn [size_chunk]. lia.
+  Qed.
+
+  Lemma q_store_act : forall X m v m', QX X m -> Mem.store Mint32 m bm 12 v = Some m' ->
+    (forall a, v = Vint a -> In (Int.unsigned a) mpi_acts) -> QX X m'.
+  Proof.
+    intros X m v m' ((U & A) & HX) S Hv. split; [ split | ].
+    - refine (Mem.unchanged_on_trans _ _ _ _ U _).
+      apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros i Hi Hn. apply Hn.
+      left. split; [ reflexivity | unfold bm_prot; cbn [size_chunk] in Hi; lia ].
+    - intros a L. right. rewrite (Mem.load_store_same _ _ _ _ _ _ S) in L.
+      injection L as L. apply Hv. destruct v; cbn in L; congruence.
+    - rewrite <- HX. apply (Mem.load_store_other _ _ _ _ _ _ S). right. cbn [size_chunk]. lia.
+  Qed.
+
+  Lemma q_store_pool : forall X m ch kk d v m', QX X m -> act_slot kk -> 0 <= d ->
+    d + size_chunk ch <= SLOT -> (forall j, d <= j < d + size_chunk ch -> ~ slot_prot kk j) ->
+    Mem.store ch m pb (kk * SLOT + d) v = Some m' -> QX X m'.
+  Proof.
+    intros X m ch kk d v m' (HI & HX) Ha Hd Hs Hp S. split.
+    - apply (inv_store m ch pb _ v m' HI S); [ | left; exact (not_eq_sym bm_pb) ].
+      intros j Hj. right. left. split; [ reflexivity | ]. exists kk. split; [ exact Ha | ].
+      split; [ lia | ]. apply Hp. lia.
+    - rewrite <- HX. apply (Mem.load_store_other _ _ _ _ _ _ S). left. exact bm_pb.
+  Qed.
+
+  Lemma q_store_glob : forall X m ch g bg v m', QX X m -> Genv.find_symbol ge g = Some bg ->
+    ~ In g mpi_kept -> Mem.store ch m bg 0 v = Some m' -> QX X m'.
+  Proof.
+    intros X m ch g bg v m' (HI & HX) Hs Hk S.
+    assert (Nb : bg <> bm).
+    { intros ->. apply Hk. rewrite (sym_inj _ _ _ Hs Hbm). cbn [mpi_kept In]. tauto. }
+    split.
+    - apply (inv_store m _ bg 0 _ _ HI S); [ | left; exact Nb ].
+      intros j Hj. right. right. left. exists g. split; [ exact Hs | exact Hk ].
+    - rewrite <- HX. apply (Mem.load_store_other _ _ _ _ _ _ S). left. exact (not_eq_sym Nb).
+  Qed.
+
+  (* m->f[i] *)
+  Lemma ofs_mul : forall d E i, 0 <= d -> 0 < E -> 0 <= Int.signed i -> d + E * Int.signed i + E <= 1024 ->
+    Ptrofs.unsigned (Ptrofs.add (Ptrofs.add Ptrofs.zero (Ptrofs.repr d))
+                       (Ptrofs.mul (Ptrofs.repr E) (Ptrofs.of_ints i))) = d + E * Int.signed i.
+  Proof.
+    intros d E i Hd HE Hi Hb. unfold Ptrofs.of_ints, Ptrofs.add, Ptrofs.mul.
+    assert (Ei : Ptrofs.unsigned (Ptrofs.repr (Int.signed i)) = Int.signed i)
+      by (apply Ptrofs.unsigned_repr; rewrite CollWalk.maxu; nia).
+    rewrite Ei, Ptrofs.unsigned_zero.
+    rewrite (Ptrofs.unsigned_repr d) by (rewrite CollWalk.maxu; nia).
+    rewrite (Ptrofs.unsigned_repr E) by (rewrite CollWalk.maxu; nia).
+    rewrite (Ptrofs.unsigned_repr (0 + d)) by (rewrite CollWalk.maxu; nia).
+    rewrite (Ptrofs.unsigned_repr (E * Int.signed i)) by (rewrite CollWalk.maxu; nia).
+    apply Ptrofs.unsigned_repr. rewrite CollWalk.maxu. nia.
+  Qed.
+
+  Lemma lv_marr : forall le m f ety n a i pt b o bf d,
+    FOK INT._MarioState f d -> le ! INT._m = Some (Vptr bm Ptrofs.zero) ->
+    0 <= d -> 0 < esz ety -> 0 <= Int.signed i -> d + esz ety * Int.signed i + esz ety <= 1024 ->
+    eval_lvalue ge empty_env le m
+      (Ederef (Ebinop Oadd (Efield (Ederef (Etempvar INT._m (tptr tMSx)) tMSx) f (Tarray ety n a))
+                (Econst_int i tint) pt) ety) b o bf ->
+    b = bm /\ Ptrofs.unsigned o = d + esz ety * Int.signed i /\ bf = Full.
+  Proof.
+    intros le m f ety n a i pt b o bf d Hf Hm Hd He Hi Hb H.
+    inv H.
+    match goal with Hx : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ =>
+      apply ev_binop in Hx; destruct Hx as (v1 & v2 & E1 & E2 & E3) end.
+    apply ev_const in E2. subst v2.
+    apply RealFrameValue.eval_expr_Efield_load in E1 as (loc & ofs & bf' & L & D).
+    destruct (lv_fld ge empty_env m le INT._m INT._MarioState f _ loc ofs bf' d Hf L) as (o0 & Hm' & -> & ->).
+    rewrite Hm in Hm'. injection Hm' as <- <-.
+    inv D; try (match goal with Ham : access_mode _ = _ |- _ => cbn in Ham; discriminate Ham end).
+    cbn in E3. injection E3 as <- <-.
+    split; [ reflexivity | split; [ | reflexivity ] ].
+    rewrite (sizeof_esz _ _ He). exact (ofs_mul d (esz ety) i Hd He Hi Hb).
+  Qed.
+
+  (* x->rawData.fu[idx], x a slot *)
+  Lemma raw_k3 : forall b0 b k0 idx o m ety, 0 <= k0 < NSL -> 0 <= idx < 80 -> In ety [tint; tuint; tfloat] ->
+    sem_binary_operation ge Oadd (Vptr b0 (Ptrofs.add (Ptrofs.add (Ptrofs.repr (k0 * SLOT)) (Ptrofs.repr 136)) (Ptrofs.repr 0)))
+      (tarray ety 80) (Vint (Int.repr idx)) tint m = Some (Vptr b o) ->
+    b = b0 /\ Ptrofs.unsigned o = k0 * SLOT + (136 + 4 * idx).
+  Proof.
+    intros b0 b k0 idx o m ety Hk Hi Hty H.
+    assert (E : Ptrofs.add (Ptrofs.add (Ptrofs.repr (k0 * SLOT)) (Ptrofs.repr 136)) (Ptrofs.repr 0)
+                = Ptrofs.add (Ptrofs.repr (k0 * SLOT)) (Ptrofs.repr 136)) by apply Ptrofs.add_zero.
+    rewrite E in H.
+    assert (E2 : sem_binary_operation ge Oadd (Vptr b0 (Ptrofs.add (Ptrofs.repr (k0 * SLOT)) (Ptrofs.repr 136)))
+                   (tarray ety 80) (Vint (Int.repr idx)) tint m
+                 = Some (Vptr b0 (Ptrofs.add (Ptrofs.add (Ptrofs.repr (k0 * SLOT)) (Ptrofs.repr 136))
+                                   (Ptrofs.mul (Ptrofs.repr 4) (Ptrofs.of_ints (Int.repr idx)))))).
+    { destruct Hty as [<- | [<- | [<- | []]]]; reflexivity. }
+    rewrite E2 in H. injection H as <- <-. split; [ reflexivity | ].
+    rewrite CollWalk.ofs4 by exact Hi. unfold SLOT, NSL in *.
+    rewrite CollWalk.u3; rewrite ?CollWalk.maxu; lia.
+  Qed.
+
+  Lemma s_mf_sound : forall c k X le m lv rhs t le' m' out, s_mf c lv rhs = true -> PT c k le -> QX X m ->
+    exec_stmt function_entry2 ge empty_env le m (Sassign lv rhs) t le' m' out -> QX X m'.
+  Proof.
+    intros c k X le m lv rhs t le' m' out Hok Hp Hq Hx.
+    unfold s_mf in Hok.
+    destruct (mfld lv) as [[f ty] |] eqn:Em; [ | discriminate Hok ].
+    apply mfld_ok in Em. subst lv.
+    destruct (fo_get INT._MarioState f) as [d |] eqn:Ef;
+      destruct (access_mode ty) as [ch | | | ] eqn:Ea; try discriminate Hok.
+    apply fo_get_ok in Ef.
+    apply assign_inv in Hx as (b & o & bf & v2 & v & Hl & Er & Ec & As & _ & _).
+    destruct (lv_fld ge empty_env m le INT._m INT._MarioState f ty b o bf d Ef Hl) as (o0 & Hm & -> & ->).
+    rewrite (proj1 Hp) in Hm. injection Hm as <- <-.
+    cbn [typeof] in As, Ec.
+    apply (store_by_value ge ty _ _ _ _ _ _ ch Ea eq_refl) in As.
+    apply orb_true_iff in Hok as [Hb | Ha].
+    - pose proof (bm_ok_e _ _ Hb) as (H0 & H1 & _). pose proof (size_chunk_pos ch).
+      rewrite Ptrofs.add_zero_l, Ptrofs.unsigned_repr in As by (rewrite CollWalk.maxu; lia).
+      exact (q_store_bm X m ch d v m' Hq As Hb).
+    - apply andb_prop in Ha as [Ha Hr]. apply andb_prop in Ha as [Hd Ht].
+      apply Z.eqb_eq in Hd. subst d. apply teq_ok in Ht. subst ty.
+      cbn in Ea. injection Ea as <-.
+      rewrite Ptrofs.add_zero_l, Ptrofs.unsigned_repr in As by (rewrite CollWalk.maxu; lia).
+      apply (q_store_act X m v m' Hq As).
+      unfold act_rhs in Hr. destruct rhs; try discriminate Hr.
+      + apply andb_prop in Hr as [Ht Hz]. apply teq_ok in Ht. subst.
+        apply ev_const in Er. subst v2. cbn in Ec. injection Ec as <-.
+        intros a E. injection E as <-. exact (zmem_in _ _ Hz).
+      + apply andb_prop in Hr as [Ht Hk]. apply teq_ok in Ht. subst.
+        apply ev_temp in Er. intros a ->.
+        destruct v2; cbn in Ec; try discriminate Ec; injection Ec as Ec; try discriminate Ec; subst.
+        destruct Hp as (_ & _ & _ & _ & _ & _ & P7).
+        exact (P7 _ _ (imem_in _ _ Hk) Er a eq_refl).
+  Qed.
+
+  Lemma s_marr_sound : forall c k X le m lv rhs t le' m' out, s_marr lv = true -> PT c k le -> QX X m ->
+    exec_stmt function_entry2 ge empty_env le m (Sassign lv rhs) t le' m' out -> QX X m'.
+  Proof.
+    intros c k X le m lv rhs t le' m' out Hok Hp Hq Hx.
+    unfold s_marr in Hok. shape_tac Hok.
+    match type of Hok with context [mfld ?e] =>
+      destruct (mfld e) as [[f ty] |] eqn:Em; [ | discriminate Hok ] end.
+    destruct ty as [ | ? ? ? | ? ? | ? ? | ? ? | ety0 n0 a0 | ? ? ? | ? ? | ? ? ]; try discriminate Hok.
+    apply mfld_ok in Em. subst.
+    apply andb_prop in Hok as [Hok Hm]. apply andb_prop in Hok as [Hok Hs].
+    apply andb_prop in Hok as [Hok Hz]. apply andb_prop in Hok as [Ht1 Ht2].
+    apply teq_ok in Ht1. apply teq_ok in Ht2. subst. apply Z.ltb_lt in Hz. apply Z.leb_le in Hs.
+    destruct (fo_get INT._MarioState f) as [d |] eqn:Ef;
+      match type of Hm with context [access_mode ?t0] =>
+        destruct (access_mode t0) as [ch | | | ] eqn:Ea end; try discriminate Hm.
+    apply fo_get_ok in Ef. apply andb_prop in Hm as [Hc Hb]. apply andb_prop in Hc as [Hc Hd].
+    apply Z.eqb_eq in Hc. apply Z.leb_le in Hd.
+    pose proof (bm_ok_e _ _ Hb) as (H0 & H1 & _).
+    apply assign_inv in Hx as (b & o & bf & v2 & v & Hl & _ & _ & As & _ & _).
+    destruct (lv_marr _ _ _ _ _ _ _ _ b o bf d Ef (proj1 Hp) Hd Hz Hs ltac:(lia) Hl)
+      as (-> & Eo & ->).
+    cbn [typeof] in As.
+    apply (store_by_value ge _ _ _ _ _ _ _ ch Ea eq_refl) in As. rewrite Eo in As.
+    exact (q_store_bm X m ch _ v m' Hq As Hb).
+  Qed.
+
+  Lemma s_raw_sound : forall c k X le m lv rhs t le' m' out, s_raw c lv = true -> PT c k le -> QX X m ->
+    exec_stmt function_entry2 ge empty_env le m (Sassign lv rhs) t le' m' out -> QX X m'.
+  Proof.
+    intros c k X le m lv rhs t le' m' out Hok Hp Hq Hx.
+    unfold s_raw in Hok.
+    destruct (raw_shape lv) as [[[[x fu] ety] idx] |] eqn:Er; [ | discriminate Hok ].
+    apply raw_shape_ok in Er as (-> & Hidx).
+    apply andb_prop in Hok as [Hok Hw]. apply andb_prop in Hok as [Hfu Hty].
+    assert (Hu : forall co, (genv_cenv ge) ! INT.__764 = Some co ->
+                   union_field_offset ge fu (co_members co) = OK (0, Full)).
+    { repeat rewrite orb_true_iff in Hfu.
+      destruct Hfu as [[E | E] | E]; apply Pos.eqb_eq in E; subst fu;
+        [ exact ufo_s | exact ufo_u | exact ufo_f ]. }
+    assert (Hin : In ety [tint; tuint; tfloat]).
+    { repeat rewrite orb_true_iff in Hty.
+      destruct Hty as [[E | E] | E]; apply teq_ok in E; subst ety; cbn [In]; tauto. }
+    assert (Ham : access_mode ety = By_value (if teq ety tfloat then Mfloat32 else Mint32)).
+    { destruct Hin as [<- | [<- | [<- | []]]]; reflexivity. }
+    apply assign_inv in Hx as (b & o & bf & v2 & v & Hl & _ & _ & As & _ & _).
+    destruct (CollWalk.lv_rawk lp H12 m le x fu ety idx b o bf Hu Hl) as (b0 & o0 & Hxv & -> & Hs).
+    cbn [typeof] in As.
+    apply (store_by_value ge ety _ _ _ _ _ _ _ Ham eq_refl) in As.
+    set (ch := if teq ety tfloat then Mfloat32 else Mint32) in As.
+    assert (Hch : size_chunk ch = 4) by (unfold ch; destruct (teq ety tfloat); reflexivity).
+    destruct Hp as (_ & P2 & P3 & _).
+    apply orb_true_iff in Hw as [Hw | Hw]; apply andb_prop in Hw as [Hx Hr].
+    - apply Pos.eqb_eq in Hx. subst x.
+      destruct (P2 _ Hxv) as [E | (Hk & E)]; [ discriminate E | injection E as -> -> ].
+      destruct (raw_k3 pb b k idx o m ety (proj1 Hk) Hidx Hin Hs) as (-> & Eo).
+      rewrite Eo in As.
+      unfold raw_o_ok in Hr. repeat rewrite andb_true_iff in Hr. repeat rewrite orb_true_iff in Hr.
+      repeat rewrite Z.leb_le in Hr.
+      apply (q_store_pool X m ch k (136 + 4 * idx) v m' Hq (or_intror Hk)); [ lia | unfold SLOT; lia | | exact As ].
+      intros j Hj. unfold slot_prot. rewrite Hch in Hj. lia.
+    - apply imem_in in Hx.
+      destruct (P3 _ _ Hx Hxv) as [E | E]; [ discriminate E | injection E as -> -> ].
+      destruct (raw_k3 pb b km idx o m ety Hkm Hidx Hin Hs) as (-> & Eo).
+      rewrite Eo in As.
+      unfold raw_mo_ok, raw_o_ok in Hr. repeat rewrite andb_true_iff in Hr. repeat rewrite orb_true_iff in Hr.
+      repeat rewrite Z.leb_le in Hr.
+      apply (q_store_pool X m ch km (136 + 4 * idx) v m' Hq (or_introl eq_refl)); [ lia | unfold SLOT; lia | | exact As ].
+      intros j Hj. unfold slot_prot. rewrite Hch in Hj. lia.
+  Qed.
+
+  Lemma s_glob_sound : forall c k X le m lv rhs t le' m' out, s_glob lv = true -> PT c k le -> QX X m ->
+    exec_stmt function_entry2 ge empty_env le m (Sassign lv rhs) t le' m' out -> QX X m'.
+  Proof.
+    intros c k X le m lv rhs tr le' m' out Hok Hp Hq Hx.
+    unfold s_glob in Hok. destruct lv as [ | | | | g ty | | | | | | | | | ]; try discriminate Hok.
+    apply andb_prop in Hok as [Hk Hb]. apply negb_true_iff in Hk. apply imem_nin in Hk.
+    unfold byval in Hb. destruct (access_mode ty) as [ch | | | ] eqn:Ea; try discriminate Hb.
+    apply assign_inv in Hx as (b & o & bf & v2 & v & Hl & _ & _ & As & _ & _).
+    apply (lv_gvar ge empty_env m le) in Hl as (Hsy & -> & ->); [ | apply PTree.gempty ].
+    cbn [typeof] in As.
+    apply (store_by_value ge ty _ _ _ _ _ _ ch Ea eq_refl) in As. rewrite Ptrofs.unsigned_zero in As.
+    exact (q_store_glob X m ch g b v m' Hq Hsy Hk As).
+  Qed.
+
+  Lemma store_sound : forall c k X le m lv rhs t le' m' out, store_ok c lv rhs = true -> PT c k le -> QX X m ->
+    exec_stmt function_entry2 ge empty_env le m (Sassign lv rhs) t le' m' out -> QX X m'.
+  Proof.
+    intros c k X le m lv rhs t le' m' out Hok Hp Hq Hx. unfold store_ok in Hok.
+    repeat rewrite orb_true_iff in Hok. destruct Hok as [[[H | H] | H] | H].
+    - exact (s_mf_sound c k X le m lv rhs t le' m' out H Hp Hq Hx).
+    - exact (s_marr_sound c k X le m lv rhs t le' m' out H Hp Hq Hx).
+    - exact (s_raw_sound c k X le m lv rhs t le' m' out H Hp Hq Hx).
+    - exact (s_glob_sound c k X le m lv rhs t le' m' out H Hp Hq Hx).
+  Qed.
+
+  (* ---- the sets ---- *)
+  Lemma mo_rhs_ok : forall le m a v, mo_rhs a = true -> Inv m -> le ! INT._m = Some (Vptr bm Ptrofs.zero) ->
+    eval_expr ge empty_env le m a v -> v = Vptr pb (Ptrofs.repr (km * SLOT)).
+  Proof.
+    intros le m a v H HI Hm Hev. unfold mo_rhs in H.
+    destruct (mfld a) as [[f ty] |] eqn:E; [ | discriminate H ].
+    apply andb_prop in H as [H1 H2]. apply Pos.eqb_eq in H1. apply teq_ok in H2. subst f ty.
+    apply mfld_ok in E. subst a. exact (mo_val m le v HI Hm Hev).
+  Qed.
+
+  Lemma nt_rhs_ok : forall le m a v, nt_rhs a = true -> Inv m -> le ! INT._m = Some (Vptr bm Ptrofs.zero) ->
+    eval_expr ge empty_env le m a v -> v = Vint Int.zero.
+  Proof.
+    intros le m a v H HI Hm Hev. unfold nt_rhs in H.
+    destruct (mfld a) as [[f ty] |] eqn:E; [ | discriminate H ].
+    apply andb_prop in H as [H1 H2]. apply teq_ok in H2. subst ty.
+    apply mfld_ok in E. subst a.
+    apply orb_true_iff in H1 as [H1 | H1]; apply Pos.eqb_eq in H1; subst f.
+    - pose proof (ev_mf m le INT._m INT._heldObj tObjx Mint32 124 v fo_held eq_refl ltac:(lia) Hm Hev) as L.
+      rewrite (null_now m 124 HI (or_introl eq_refl)) in L. congruence.
+    - pose proof (ev_mf m le INT._m INT._riddenObj tObjx Mint32 132 v fo_ridden eq_refl ltac:(lia) Hm Hev) as L.
+      rewrite (null_now m 132 HI (or_intror eq_refl)) in L. congruence.
+  Qed.
+
+  Lemma at_rhs_ok : forall le m a v, at_rhs a = true -> Inv m -> le ! INT._m = Some (Vptr bm Ptrofs.zero) ->
+    eval_expr ge empty_env le m a v -> R_at v.
+  Proof.
+    intros le m a v H HI Hm Hev. unfold at_rhs in H.
+    destruct (mfld a) as [[f ty] |] eqn:E; [ | discriminate H ].
+    apply andb_prop in H as [H1 H2]. apply Pos.eqb_eq in H1. apply teq_ok in H2. subst f ty.
+    apply mfld_ok in E. subst a.
+    pose proof (ev_mf m le INT._m INT._action tuint Mint32 12 v fo_act eq_refl ltac:(lia) Hm Hev) as L.
+    intros a ->. exact (act_now m a HI L).
+  Qed.
+
+  Lemma zt_rhs_ok : forall c le m a v, zt_rhs c a = true -> CL (h_at c) R_at le ->
+    eval_expr ge empty_env le m a v -> v = Vint Int.zero.
+  Proof.
+    intros c le m a v H P5 Hev. unfold zt_rhs in H.
+    destruct a; cbn beta iota in H; try discriminate H.
+    - apply ev_const in Hev. subst v. f_equal. apply Int.same_if_eq. exact H.
+    - shape_tac H.
+      repeat match goal with Hb : (_ && _) = true |- _ => apply andb_prop in Hb as [? ?] end.
+      repeat match goal with Ht : teq _ _ = true |- _ => apply teq_ok in Ht; subst end.
+      match goal with Hn : negb _ = true |- _ => apply negb_true_iff in Hn; apply zmem_nin in Hn end.
+      match goal with Hy : imem _ _ = true |- _ => apply imem_in in Hy end.
+      apply ev_cast in Hev as (w & Ew & Cw).
+      apply ev_binop in Ew as (vy & vz & Ey & Ez & Es).
+      apply ev_temp in Ey. apply ev_const in Ez. subst vz.
+      destruct vy; cbn in Es; try discriminate Es.
+      match goal with Hy : In ?y (h_at c), Ey : _ ! ?y = Some (Vint ?a),
+                       Hn : ~ In (Int.unsigned ?z) R_noA_list |- _ =>
+        pose proof (P5 _ _ Hy Ey a eq_refl) as Ia;
+        assert (Ne : Int.eq a z = false) by (apply Int.eq_false; intros ->; exact (Hn Ia)) end.
+      unfold Int.cmpu in Es. rewrite ?Ne in Es. cbn in Es. rewrite ?Ne in Es. injection Es as <-.
+      cbn in Cw. injection Cw as <-. reflexivity.
+  Qed.
+
+  Lemma set_sound : forall c k le m x a v, set_ok c x a = true -> PT c k le -> Inv m ->
+    eval_expr ge empty_env le m a v -> PT c k (PTree.set x v le).
+  Proof.
+    intros c k le m x a v Hok Hp HI Hev.
+    pose proof Hp as (P1 & P2 & P3 & P4 & P5 & P6 & P7).
+    unfold set_ok in Hok. repeat rewrite andb_true_iff in Hok.
+    destruct Hok as ((((((N1 & N2) & N3) & C1) & C2) & C3) & C4).
+    apply negb_true_iff in N1, N2, N3. apply Pos.eqb_neq in N1, N2. apply imem_nin in N3.
+    split; [ rewrite PTree.gso by congruence; exact P1 | ].
+    split; [ intros w Hw; rewrite PTree.gso in Hw by congruence; exact (P2 _ Hw) | ].
+    split; [ apply (cl_upd _ _ _ _ _ P3); intros Hin; right;
+             apply orb_true_iff in C1 as [C1 | C1];
+             [ apply negb_true_iff, imem_nin in C1; contradiction | exact (mo_rhs_ok le m a v C1 HI P1 Hev) ] | ].
+    split; [ apply (cl_upd _ _ _ _ _ P4); intros Hin; right;
+             apply orb_true_iff in C2 as [C2 | C2];
+             [ apply negb_true_iff, imem_nin in C2; contradiction | exact (nt_rhs_ok le m a v C2 HI P1 Hev) ] | ].
+    split; [ apply (cl_upd _ _ _ _ _ P5); intros Hin;
+             apply orb_true_iff in C3 as [C3 | C3];
+             [ apply negb_true_iff, imem_nin in C3; contradiction | exact (at_rhs_ok le m a v C3 HI P1 Hev) ] | ].
+    split; [ apply (cl_upd _ _ _ _ _ P6); intros Hin; right;
+             apply orb_true_iff in C4 as [C4 | C4];
+             [ apply negb_true_iff, imem_nin in C4; contradiction | exact (zt_rhs_ok c le m a v C4 P5 Hev) ] | ].
+    apply cl_un; [ exact P7 | exact N3 ].
+  Qed.
+
+  (* ---- the dead tests ---- *)
+  Lemma dead_sound : forall c k le m e v b, dead_true c e = true -> PT c k le ->
+    eval_expr ge empty_env le m e v -> bool_val v (typeof e) m = Some b -> b = false.
+  Proof.
+    intros c k le m e v b H Hp Hev Hb.
+    destruct Hp as (_ & _ & _ & P4 & P5 & P6 & _).
+    unfold dead_true in H. destruct e; cbn beta iota in H; try discriminate H.
+    - (* x (an h_zt temp) *)
+      apply andb_prop in H as [Hx Ht]. apply teq_ok in Ht. subst. apply imem_in in Hx.
+      apply ev_temp in Hev. destruct (P6 _ _ Hx Hev) as [-> | ->]; cbn in Hb; [ discriminate Hb | ].
+      injection Hb as <-. reflexivity.
+    - shape_tac H.
+      + (* x == A, x an h_at temp, A not an R_noA action *)
+        repeat match goal with Hb : (_ && _) = true |- _ => apply andb_prop in Hb as [? ?] end.
+        repeat match goal with Ht : teq _ _ = true |- _ => apply teq_ok in Ht; subst end.
+        match goal with Hn : negb _ = true |- _ => apply negb_true_iff in Hn; apply zmem_nin in Hn end.
+        match goal with Hy : imem _ _ = true |- _ => apply imem_in in Hy end.
+        apply ev_binop in Hev as (v1 & v2 & E1 & E2 & Es).
+        apply ev_temp in E1. apply ev_const in E2. subst v2.
+        destruct v1; cbn in Es; try discriminate Es.
+        match goal with Hy : In ?y (h_at c), E1 : _ ! ?y = Some (Vint ?a),
+                         Hn : ~ In (Int.unsigned ?z) R_noA_list |- _ =>
+          pose proof (P5 _ _ Hy E1 a eq_refl) as Ia;
+          assert (Ne : Int.eq a z = false) by (apply Int.eq_false; intros ->; exact (Hn Ia)) end.
+        unfold Int.cmpu in Es. rewrite ?Ne in Es. cbn in Es. rewrite ?Ne in Es. injection Es as <-.
+        cbn in Hb. injection Hb as <-. reflexivity.
+      + (* x != NULL, x an h_nt temp *)
+        repeat match goal with Hb : (_ && _) = true |- _ => apply andb_prop in Hb as [? ?] end.
+        repeat match goal with Ht : teq _ _ = true |- _ => apply teq_ok in Ht; subst end.
+        match goal with Hz : Int.eq _ Int.zero = true |- _ => apply Int.same_if_eq in Hz; subst end.
+        match goal with Hy : imem _ _ = true |- _ => apply imem_in in Hy end.
+        apply ev_binop in Hev as (v1 & v2 & E1 & E2 & Es).
+        apply ev_temp in E1. apply ev_cast in E2 as (w & Ew & Cw). apply ev_const in Ew. subst w.
+        cbn in Cw. injection Cw as <-.
+        match goal with Hy : In _ (h_nt c) |- _ => destruct (P4 _ _ Hy E1) as [-> | ->] end;
+          cbn in Es; [ discriminate Es | ].
+        injection Es as <-. cbn in Hb. injection Hb as <-. reflexivity.
+  Qed.
+
+  (* ---- the calls ---- *)
+  Definition KM (fid : ident) : Prop :=
+    forall b fd, Genv.find_symbol ge fid = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
+      forall X m t m' vr, QX X m ->
+      eval_funcall function_entry2 ge m fd [Vptr bm Ptrofs.zero] t m' vr -> QX X m'.
+  Definition KS (fid : ident) : Prop :=
+    forall b fd, Genv.find_symbol ge fid = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
+      forall X m z z' t m' vr, In (Int.unsigned z) sma_acts -> QX X m ->
+      eval_funcall function_entry2 ge m fd [Vptr bm Ptrofs.zero; Vint z; Vint z'] t m' vr -> QX X m'.
+
+  Lemma call_sound : forall c k X le m o a al t le' m' out, call_ok c o a al = true ->
+    (forall g, In g (h_mf c) -> KM g) -> (forall g, In g (h_sf c) -> KS g) ->
+    PT c k le -> QX X m ->
+    exec_stmt function_entry2 ge empty_env le m (Scall o a al) t le' m' out -> QX X m' /\ PT c k le'.
+  Proof.
+    intros c k X le m o a al t le' m' out Hok HKM HKS Hp Hq Hx.
+    unfold call_ok in Hok. apply andb_prop in Hok as [Ho Hok].
+    destruct a; try discriminate Hok. destruct t0; try discriminate Hok.
+    apply call_inv in Hx as (tya & tyr & cco & vf & vargs & fd & vres & Hcf & Evf & Eal & Hff & _ & Hcall & -> & _).
+    cbn in Hcf. injection Hcf as <- <- <-.
+    destruct (CollWalk.evf ge m le i _ vf Evf eq_refl) as (bf & Hsf & ->).
+    assert (HQ' : QX X m').
+    { apply orb_true_iff in Hok as [H1 | H1];
+        apply andb_prop in H1 as [H1 Ha]; apply andb_prop in H1 as [Hi Ht];
+        apply tleq_ok in Ht; subst; apply imem_in in Hi.
+      - unfold al_m in Ha. shape_tac Ha.
+        apply andb_prop in Ha as [Ex Et]. apply Pos.eqb_eq in Ex. apply teq_ok in Et. subst.
+        destruct (ObjLoop.exl1 _ _ _ _ _ _ _ Eal) as (ty1 & w1 & u1 & E & -> & E1 & C1).
+        injection E as <-. apply ev_temp in E1. rewrite (proj1 Hp) in E1. injection E1 as <-.
+        cbn in C1. injection C1 as <-.
+        exact (HKM _ Hi bf fd Hsf Hff X m t m' vres Hq Hcall).
+      - unfold al_s in Ha. shape_tac Ha.
+        repeat match goal with Hb : (_ && _) = true |- _ => apply andb_prop in Hb as [? ?] end.
+        repeat match goal with Ht : teq _ _ = true |- _ => apply teq_ok in Ht; subst end.
+        repeat match goal with Hp : Pos.eqb _ _ = true |- _ => apply Pos.eqb_eq in Hp; subst end.
+        match goal with Hz : zmem _ sma_acts = true |- _ => apply zmem_in in Hz end.
+        destruct (CollWalk.exl3 _ _ _ _ _ _ _ _ _ Eal)
+          as (ty1 & ty2 & ty3 & w1 & w2 & w3 & u1 & u2 & u3 & E & -> & E1 & C1 & E2 & C2 & E3 & C3).
+        injection E as <- <- <-. apply ev_temp in E1. rewrite (proj1 Hp) in E1. injection E1 as <-.
+        apply ev_const in E2. apply ev_const in E3. subst w2 w3.
+        cbn in C1, C2, C3. injection C1 as <-. injection C2 as <-. injection C3 as <-.
+        eapply (HKS _ Hi bf fd Hsf Hff X m); eassumption. }
+    split; [ exact HQ' | ].
+    destruct o as [x |]; cbn [set_opttemp]; [ | exact Hp ].
+    apply pt_set_un; [ exact Hp | ]. apply negb_true_iff in Ho. exact Ho.
+  Qed.
+
+  (* ---- the walk ---- *)
+  Lemma hw_walk : forall c k X,
+    (forall g, In g (h_mf c) -> KM g) -> (forall g, In g (h_sf c) -> KS g) ->
+    forall e1 le m s t le' m' out,
+    exec_stmt function_entry2 ge e1 le m s t le' m' out -> e1 = empty_env ->
+    hw_chk c s = true -> PT c k le -> QX X m -> QX X m' /\ PT c k le'.
+  Proof.
+    intros c k X HKM HKS e1 le m s t le' m' out Hexec.
+    induction Hexec; intros He Hchk Hp Hq; subst; cbn [hw_chk] in Hchk; try discriminate Hchk.
+    - split; assumption.
+    - split; [ | exact Hp ].
+      refine (store_sound c k X le m a1 a2 E0 le m' Out_normal Hchk Hp Hq _).
+      econstructor; eassumption.
+    - split; [ exact Hq | ].
+      match goal with Hev : eval_expr _ _ _ _ _ _ |- _ =>
+        exact (set_sound c k le m id a v Hchk Hp (proj1 Hq) Hev) end.
+    - refine (call_sound c k X le m optid a al t (set_opttemp optid vres le) m' Out_normal Hchk HKM HKS Hp Hq _).
+      econstructor; eassumption.
+    - apply andb_prop in Hchk as [H1 H2].
+      destruct (IHHexec1 eq_refl H1 Hp Hq) as [Hq1 Hp1]. exact (IHHexec2 eq_refl H2 Hp1 Hq1).
+    - apply andb_prop in Hchk as [H1 _]. exact (IHHexec eq_refl H1 Hp Hq).
+    - apply andb_prop in Hchk as [H1 H2]. apply IHHexec; [ reflexivity | | exact Hp | exact Hq ].
+      destruct b; [ | exact H2 ].
+      apply orb_true_iff in H1 as [Hd | H1]; [ | exact H1 ].
+      exfalso.
+      match goal with Hev : eval_expr _ _ _ _ _ _, Hbv : bool_val _ _ _ = Some true |- _ =>
+        pose proof (dead_sound c k le m a _ true Hd Hp Hev Hbv) as E; discriminate E end.
+    - split; assumption.
+    - split; assumption.
+    - split; assumption.
+    - split; assumption.
+    - apply andb_prop in Hchk as [H1 _]. exact (IHHexec eq_refl H1 Hp Hq).
+    - apply andb_prop in Hchk as [H1 H2].
+      destruct (IHHexec1 eq_refl H1 Hp Hq) as [Hq1 Hp1]. exact (IHHexec2 eq_refl H2 Hp1 Hq1).
+    - pose proof Hchk as Hc0. apply andb_prop in Hchk as [H1 H2].
+      destruct (IHHexec1 eq_refl H1 Hp Hq) as [Hq1 Hp1].
+      destruct (IHHexec2 eq_refl H2 Hp1 Hq1) as [Hq2 Hp2].
+      exact (IHHexec3 eq_refl Hc0 Hp2 Hq2).
+  Qed.
+
+  Lemma hw_body : forall c k X f, fn_vars f = nil -> hw_chk c (fn_body f) = true ->
+    (forall g, In g (h_mf c) -> KM g) -> (forall g, In g (h_sf c) -> KS g) ->
+    forall m vargs t m' vr, eval_funcall function_entry2 ge m (Internal f) vargs t m' vr ->
+    (forall le1, bind_parameter_temps (fn_params f) vargs (create_undef_temps (fn_temps f)) = Some le1 ->
+       PT c k le1) ->
+    QX X m -> QX X m'.
+  Proof.
+    intros c k X f Hv Hc HKM HKS m vargs t m' vr H Hp Hq.
+    destruct (fentry_r _ _ _ _ _ _ H Hv) as (le & le' & out & Hb & Hx & _).
+    exact (proj1 (hw_walk c k X HKM HKS _ _ _ _ _ _ _ _ Hx eq_refl Hc (Hp _ Hb) Hq)).
+  Qed.
+
+  (* the parameters' temps *)
+  Lemma pt_base : forall c k le, cls_ok c = true -> le ! INT._m = Some (Vptr bm Ptrofs.zero) ->
+    (forall v, le ! INT._o = Some v -> v = Vundef \/ (coll_at k /\ v = Vptr pb (Ptrofs.repr (k * SLOT)))) ->
+    (forall y w, y <> INT._m -> y <> INT._o -> y <> INT._interactType -> le ! y = Some w -> w = Vundef) ->
+    PT c k le.
+  Proof.
+    intros c k le Hc H1 H2 H3. unfold cls_ok in Hc. rewrite forallb_forall in Hc.
+    assert (U : forall L R, R Vundef -> incl L (h_mo c ++ h_nt c ++ h_at c ++ h_zt c ++ h_kt c) -> CL L R le).
+    { intros L R HR Hi y w Hy Hw. specialize (Hc y (Hi y Hy)).
+      apply andb_prop in Hc as [Hc Hc3]. apply andb_prop in Hc as [Hc1 Hc2].
+      apply negb_true_iff, Pos.eqb_neq in Hc1, Hc2, Hc3.
+      rewrite (H3 y w Hc1 Hc2 Hc3 Hw). exact HR. }
+    split; [ exact H1 | split; [ exact H2 | ] ].
+    split; [ apply U; [ left; reflexivity | intros q Hq; repeat rewrite in_app_iff; tauto ] | ].
+    split; [ apply U; [ left; reflexivity | intros q Hq; repeat rewrite in_app_iff; tauto ] | ].
+    split; [ apply U; [ intros a E; discriminate E | intros q Hq; repeat rewrite in_app_iff; tauto ] | ].
+    split; [ apply U; [ left; reflexivity | intros q Hq; repeat rewrite in_app_iff; tauto ] | ].
+    apply U; [ intros a E; discriminate E | intros q Hq; repeat rewrite in_app_iff; tauto ].
+  Qed.
+
+  Lemma pt_m : forall c k temps, cls_ok c = true ->
+    PT c k (PTree.set INT._m (Vptr bm Ptrofs.zero) (create_undef_temps temps)).
+  Proof.
+    intros c k temps Hc. apply pt_base; [ exact Hc | apply PTree.gss | | ].
+    - intros v Hv. rewrite PTree.gso in Hv by (apply Pos.eqb_neq; vm_compute; reflexivity).
+      left. exact (MtxfBody.create_undef_temps_get _ _ _ Hv).
+    - intros y w N1 _ _ Hw. rewrite PTree.gso in Hw by exact N1.
+      exact (MtxfBody.create_undef_temps_get _ _ _ Hw).
+  Qed.
+
+  Lemma pt_h : forall c k temps vi, cls_ok c = true -> coll_at k ->
+    PT c k (PTree.set INT._o (Vptr pb (Ptrofs.repr (k * SLOT)))
+              (PTree.set INT._interactType vi
+                 (PTree.set INT._m (Vptr bm Ptrofs.zero) (create_undef_temps temps)))).
+  Proof.
+    intros c k temps vi Hc Hk. apply pt_base; [ exact Hc | le_simp; reflexivity | | ].
+    - intros v Hv. rewrite PTree.gss in Hv. injection Hv as <-. right. auto.
+    - intros y w N1 N2 N3 Hw.
+      rewrite PTree.gso in Hw by exact N2. rewrite PTree.gso in Hw by exact N3.
+      rewrite PTree.gso in Hw by exact N1. exact (MtxfBody.create_undef_temps_get _ _ _ Hw).
+  Qed.
+
+  (* ---- the callees ---- *)
+  Lemma fun_int : forall id f, (prog_defmap INT.prog) ! id = Some (Gfun (Internal f)) ->
+    forall b fd, Genv.find_symbol ge id = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
+    fd = Internal f.
+  Proof. intros id f Hdm. exact (ObjPhase.fun_of lp _ _ _ (linked12_LO_int lp H12) Hdm). Qed.
+
+  Lemma fun_mario : forall id f, (prog_defmap mario.prog) ! id = Some (Gfun (Internal f)) ->
+    forall b fd, Genv.find_symbol ge id = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
+    fd = Internal f.
+  Proof. intros id f Hdm. exact (ObjPhase.fun_of lp _ _ _ (linked12_LO_mario lp H12) Hdm). Qed.
+
+  (* bind the parameters without unfolding create_undef_temps *)
+  Ltac bind_tac f Hb :=
+    let p := eval cbv [f fn_params] in (fn_params f) in
+    change (fn_params f) with p in Hb; cbn [bind_parameter_temps] in Hb; injection Hb as <-;
+    (* refold the undef temps if anything reduced them *)
+    try match goal with
+    | |- context [PTree.set INT._m (Vptr bm Ptrofs.zero) ?L] =>
+        change L with (create_undef_temps (fn_temps f))
+    end.
+
+  Ltac km_tac dm f c :=
+    let b := fresh "b" in let fd := fresh "fd" in let Hs := fresh "Hs" in let Hf := fresh "Hf" in
+    let X := fresh "X" in let m := fresh "m" in let t := fresh "t" in let m' := fresh "m'" in
+    let vr := fresh "vr" in let HQ := fresh "HQ" in let H := fresh "H" in
+    intros b fd Hs Hf X m t m' vr HQ H;
+    rewrite (fun_int _ _ dm _ _ Hs Hf) in H;
+    refine (hw_body c km X f eq_refl ltac:(vm_compute; reflexivity) _ _ m _ t m' vr H _ HQ);
+    [ intros ? Hg; cbn [h_mf c In] in Hg; repeat (destruct Hg as [<- | Hg]; [ assumption | ]); destruct Hg
+    | intros ? Hg; cbn [h_sf c In] in Hg; repeat (destruct Hg as [<- | Hg]; [ assumption | ]); destruct Hg
+    | intros le1 Hb; bind_tac f Hb;
+      apply pt_m; vm_compute; reflexivity ].
+
+  Definition c_drop : HC := mkHC [] [INT._t'2] [] [] [] [] [].
+  Lemma km_drop : KM INT._mario_drop_held_object.
+  Proof. km_tac dm_drop INT.f_mario_drop_held_object c_drop. Qed.
+
+  Definition c_sro : HC := mkHC [] [INT._t'1] [] [] [] [] [].
+  Lemma km_sro : KM INT._mario_stop_riding_object.
+  Proof. km_tac dm_sro INT.f_mario_stop_riding_object c_sro. Qed.
+
+  Definition c_srh : HC := mkHC [] [] [INT._t'1] [] []
+                             [INT._mario_drop_held_object; INT._mario_stop_riding_object] [].
+  Lemma km_srh : KM INT._mario_stop_riding_and_holding.
+  Proof. pose proof km_drop. pose proof km_sro. km_tac dm_srh INT.f_mario_stop_riding_and_holding c_srh. Qed.
+
+  Definition c_rmp : HC := mkHC [] [] [INT._t'9; INT._t'10; INT._t'8] [INT._t'1; INT._t'2] [] [] [].
+  Lemma km_rmp : KM INT._reset_mario_pitch.
+  Proof. km_tac dm_rmp INT.f_reset_mario_pitch c_rmp. Qed.
+
+  (* set_mario_action_cutscene on a cutscene action it has no case for *)
+  Lemma smc_ok : forall m z z' t m' vr, In (Int.unsigned z) [4872; 4874; 4925] ->
+    eval_funcall function_entry2 ge m (Internal mario.f_set_mario_action_cutscene)
+      [Vptr bm Ptrofs.zero; Vint z; Vint z'] t m' vr ->
+    m' = m /\ vr = Vint z.
+  Proof.
+    intros m z z' t m' vr Hz H.
+    destruct (fentry_r _ _ _ _ _ _ H eq_refl) as (le & le' & out & Hb & Hx & Ho).
+    bind_tac mario.f_set_mario_action_cutscene Hb.
+    rewrite smc_shape in Hx.
+    assert (SW : forall t1 le1 m1 out1,
+              exec_stmt function_entry2 ge empty_env
+                (PTree.set mario._actionArg (Vint z') (PTree.set mario._action (Vint z)
+                   (PTree.set mario._m (Vptr bm Ptrofs.zero)
+                      (create_undef_temps (fn_temps mario.f_set_mario_action_cutscene)))))
+                m (Sswitch (Etempvar mario._action tuint) smc_sl) t1 le1 m1 out1 ->
+              m1 = m /\ le1 = PTree.set mario._actionArg (Vint z') (PTree.set mario._action (Vint z)
+                   (PTree.set mario._m (Vptr bm Ptrofs.zero)
+                      (create_undef_temps (fn_temps mario.f_set_mario_action_cutscene)))) /\ out1 = Out_normal).
+    { intros t1 le1 m1 out1 Hs. inv Hs.
+      match goal with Hev : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => apply ev_temp in Hev; le_simp end.
+      match goal with Hev : _ ! _ = Some _ |- _ => rewrite PTree.gso in Hev by (apply Pos.eqb_neq; vm_compute; reflexivity);
+        rewrite PTree.gss in Hev; injection Hev as <- end.
+      match goal with Ha : sem_switch_arg _ _ = Some _ |- _ => cbn in Ha; injection Ha as <- end.
+      match goal with Hx : exec_stmt _ _ _ _ _ (seq_of_labeled_statement _) _ _ _ _ |- _ =>
+        rewrite (smc_none _ Hz) in Hx; apply skip_inv in Hx as (-> & -> & ->) end.
+      auto. }
+    apply seq_inv in Hx as [(t1 & le1 & m1 & t2 & Hs & Hr) | (Hs & Hn)].
+    - destruct (SW _ _ _ _ Hs) as (-> & -> & _).
+      apply ret_inv in Hr as (-> & v & Ev & ->).
+      apply ev_temp in Ev.
+      rewrite PTree.gso in Ev by (apply Pos.eqb_neq; vm_compute; reflexivity).
+      rewrite PTree.gss in Ev. injection Ev as <-.
+      destruct Ho as (_ & Ho). cbn in Ho. injection Ho as <-. auto.
+    - exfalso. destruct (SW _ _ _ _ Hs) as (_ & _ & E). exact (Hn E).
+  Qed.
+
+  (* set_mario_action, for the six actions *)
+  Definition c_tail : HC := mkHC [] [] [] [] [mario._action] [] [].
+
+  Lemma sma_ks : KS INT._set_mario_action.
+  Proof.
+    intros b fd Hs Hf X m z z' t m' vr Hz HQ H.
+    rewrite (fun_mario _ _ dm_sma _ _ Hs Hf) in H.
+    destruct (fentry_r _ _ _ _ _ _ H eq_refl) as (le & le' & out & Hb & Hx & _).
+    bind_tac mario.f_set_mario_action Hb.
+    rewrite sma_shape in Hx.
+    destruct (int_of_in _ _ Hz) as (w & Hw & ->). clear Hz.
+    set (le0 := PTree.set mario._actionArg (Vint z') (PTree.set mario._action (Vint (Int.repr w))
+                  (PTree.set mario._m (Vptr bm Ptrofs.zero) (create_undef_temps (fn_temps mario.f_set_mario_action))))) in Hx.
+    assert (Hm0 : le0 ! INT._m = Some (Vptr bm Ptrofs.zero)) by (unfold le0; le_simp; reflexivity).
+    assert (Ha0 : le0 ! mario._action = Some (Vint (Int.repr w))) by (unfold le0; le_simp; reflexivity).
+    assert (Ho0 : le0 ! INT._o = None \/ le0 ! INT._o = Some Vundef).
+    { unfold le0. le_simp. cbn. auto. }
+    (* the switch: nothing, or set_mario_action_cutscene, which returns its action *)
+    assert (SW : forall t1 le1 m1 out1,
+              exec_stmt function_entry2 ge empty_env le0 m
+                (Sswitch (Ebinop Oand (Etempvar mario._action tuint) (Econst_int (Int.repr 448) tint) tuint) sma_sl)
+                t1 le1 m1 out1 ->
+              m1 = m /\ out1 = Out_normal /\ le1 ! INT._m = Some (Vptr bm Ptrofs.zero)
+              /\ le1 ! mario._action = Some (Vint (Int.repr w))
+              /\ (le1 ! INT._o = None \/ le1 ! INT._o = Some Vundef)).
+    { intros t1 le1 m1 out1 Hsw. inv Hsw.
+      match goal with Hev : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ =>
+        apply ev_binop in Hev as (v1 & v2 & E1 & E2 & E3) end.
+      apply ev_temp in E1. rewrite Ha0 in E1. injection E1 as <-. apply ev_const in E2. subst v2.
+      cbn in E3. injection E3 as <-.
+      match goal with Ha : sem_switch_arg _ _ = Some _ |- _ => cbn in Ha; injection Ha as <- end.
+      destruct (sma_grp w Hw) as [E | (E & Hw3)];
+        match goal with Hx : exec_stmt _ _ _ _ _ (seq_of_labeled_statement _) _ _ _ _ |- _ => rewrite E in Hx end.
+      - rewrite sw_320 in *.
+        match goal with Hx : exec_stmt _ _ _ _ _ Sskip _ _ _ _ |- _ => apply skip_inv in Hx as (-> & -> & ->) end.
+        auto 6.
+      - rewrite sw_256 in *.
+        match goal with Hx : exec_stmt _ _ _ _ _ (Ssequence smc_arm Sskip) _ _ _ _ |- _ => rename Hx into Hc end.
+        unfold smc_arm, sma_sl in Hc. cbn [mario.f_set_mario_action fn_body] in Hc.
+        apply seq_inv in Hc as [(ta & lea & ma & tb & Ha & _) | (Ha & _)].
+        { exfalso. apply seq_inv in Ha as [(? & ? & ? & ? & _ & Hbk) | (_ & Hn)];
+            [ apply brk_inv in Hbk as (_ & _ & E'); discriminate E' | ].
+          apply Hn. reflexivity. }
+        apply seq_inv in Ha as [(ta & lea & ma & tb & Ha & Hbk) | (Ha & Hn)].
+        2: { exfalso. apply seq_inv in Ha as [(? & ? & ? & ? & _ & Hst) | (Hc1 & Hn1)].
+             - exact (Hn (set_normal _ _ _ _ _ _ _ _ Hst)).
+             - apply call_inv in Hc1 as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & E'). exact (Hn1 E'). }
+        apply brk_inv in Hbk as (-> & -> & ->).
+        apply seq_inv in Ha as [(tc & lec & mc & td & Hc1 & Hst) | (Hc1 & Hn)].
+        2: { exfalso. apply call_inv in Hc1 as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & E'). exact (Hn E'). }
+        apply call_inv in Hc1 as (tya & tyr & cco & vf & vargs & fd' & vres & Hcf & Evf & Eal & Hff & _ & Hcall & -> & _).
+        cbn in Hcf. injection Hcf as <- <- <-.
+        destruct (CollWalk.evf ge m _ _ _ vf Evf eq_refl) as (bf & Hsf & ->).
+        rewrite (fun_mario _ _ dm_smc _ _ Hsf Hff) in Hcall.
+        destruct (CollWalk.exl3 _ _ _ _ _ _ _ _ _ Eal)
+          as (ty1 & ty2 & ty3 & w1 & w2 & w3 & u1 & u2 & u3 & E' & -> & E1 & C1 & E2 & C2 & E3 & C3).
+        injection E' as <- <- <-. apply ev_temp in E1. apply ev_temp in E2. apply ev_temp in E3.
+        change mario._m with INT._m in E1. rewrite Hm0 in E1. injection E1 as <-. rewrite Ha0 in E2. injection E2 as <-.
+        unfold le0 in E3. rewrite PTree.gss in E3. injection E3 as <-.
+        cbn in C1, C2, C3. injection C1 as <-. injection C2 as <-. injection C3 as <-.
+        destruct (smc_ok _ _ _ _ _ _ (ltac:(rewrite (u_of_in w Hw); exact Hw3)) Hcall)
+          as (-> & ->).
+        apply set_inv in Hst as (v' & Ev & -> & -> & _). apply ev_temp in Ev. cbn [set_opttemp] in Ev.
+        rewrite PTree.gss in Ev. injection Ev as <-.
+        split; [ reflexivity | split; [ reflexivity | ] ].
+        cbn [set_opttemp]. le_simp. split; [ exact Hm0 | split; [ reflexivity | ] ].
+        first [ exact Ho0
+              | (rewrite PTree.gso by (apply Pos.eqb_neq; vm_compute; reflexivity); exact Ho0)
+              | (unfold le0; le_simp; cbn; auto) ]. }
+    apply seq_inv in Hx as [(t1 & le1 & m1 & t2 & Hsw & Hx) | (Hsw & Hn)].
+    2: { exfalso. destruct (SW _ _ _ _ Hsw) as (_ & E & _). exact (Hn E). }
+    destruct (SW _ _ _ _ Hsw) as (-> & _ & Hm1 & Ha1 & Ho1).
+    refine (proj1 (hw_walk c_tail 0 X (fun g Hg => match Hg with end) (fun g Hg => match Hg with end)
+                     _ _ _ _ _ _ _ _ Hx eq_refl ltac:(vm_compute; reflexivity) _ HQ)).
+    split; [ exact Hm1 | split; [ intros v Hv; left; destruct Ho1 as [E | E]; congruence | ] ].
+    split; [ intros y w0 [] | ]. split; [ intros y w0 [] | ]. split; [ intros y w0 [] | ].
+    split; [ intros y w0 [] | ].
+    intros y w0 Hy Hw0. destruct Hy as [<- | []]. rewrite Ha1 in Hw0. injection Hw0 as <-.
+    intros a E. injection E as <-. rewrite (u_of_in w Hw).
+    exact (sma_mpi w Hw).
+  Qed.
+
+  (* ---- the two handlers ---- *)
+  Definition c_cannon : HC := mkHC [] [] [] [] [] [INT._mario_stop_riding_and_holding] [INT._set_mario_action].
+  Lemma cannon_hcon : hcon INT.f_interact_cannon_base.
+  Proof.
+    intros m k ty t m' vr HI Hk Lty H.
+    refine (hw_body c_cannon k (Mem.load Mint32 m bm 164) INT.f_interact_cannon_base eq_refl
+              ltac:(vm_compute; reflexivity) _ _ m _ t m' vr H _ (conj HI eq_refl)).
+    - intros g Hg. destruct Hg as [<- | []]. exact km_srh.
+    - intros g Hg. destruct Hg as [<- | []]. exact sma_ks.
+    - intros le1 Hb. bind_tac INT.f_interact_cannon_base Hb.
+      apply pt_h; [ vm_compute; reflexivity | exact Hk ].
+  Qed.
+
+  Definition c_pole : HC := mkHC [INT._marioObj] [] [] [] []
+                              [INT._mario_stop_riding_and_holding; INT._reset_mario_pitch] [INT._set_mario_action].
+  Lemma pole_hcon : hcon INT.f_interact_pole.
+  Proof.
+    intros m k ty t m' vr HI Hk Lty H.
+    refine (hw_body c_pole k (Mem.load Mint32 m bm 164) INT.f_interact_pole eq_refl
+              ltac:(vm_compute; reflexivity) _ _ m _ t m' vr H _ (conj HI eq_refl)).
+    - intros g Hg. destruct Hg as [<- | [<- | []]]; [ exact km_srh | exact km_rmp ].
+    - intros g Hg. destruct Hg as [<- | []]. exact sma_ks.
+    - intros le1 Hb. bind_tac INT.f_interact_pole Hb.
+      apply pt_h; [ vm_compute; reflexivity | exact Hk ].
+  Qed.
+
   Hypothesis Hc_breakable : hcon INT.f_interact_breakable.
   Hypothesis Hc_cap : hcon INT.f_interact_cap.
   Hypothesis Hc_text : hcon INT.f_interact_text.
@@ -1142,11 +2288,6 @@ Section IF.
   Lemma cit_ok0 : cit_ok m0.
   Proof. exists c0. split; [ exact Hc0 | ]. rewrite Int.and_not_self. reflexivity. Qed.
 
-  Lemma fun_int : forall id f, (prog_defmap INT.prog) ! id = Some (Gfun (Internal f)) ->
-    forall b fd, Genv.find_symbol ge id = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
-    fd = Internal f.
-  Proof. intros id f Hdm. exact (ObjPhase.fun_of lp _ _ _ (linked12_LO_int lp H12) Hdm). Qed.
-
   (* the live handler a WMotR type dispatches to keeps the contract *)
   Lemma live_call : forall m k t h hb fd t' m' vr,
     In (Int.unsigned t, h) live_h -> Genv.find_symbol ge h = Some hb ->
@@ -1159,8 +2300,8 @@ Section IF.
     unfold live_h in Hin. cbn [In] in Hin.
     destruct Hin as [E | [E | [E | [E | [E | [E | []]]]]]]; injection E as _ <-.
     - rewrite (fun_int _ _ dm_coin _ _ Hs Hf) in Hx. exact (coin_hcon _ _ _ _ _ _ HI Hk Lt Hx).
-    - rewrite (fun_int _ _ dm_cannon _ _ Hs Hf) in Hx. exact (Hc_cannon _ _ _ _ _ _ HI Hk Lt Hx).
-    - rewrite (fun_int _ _ dm_pole _ _ Hs Hf) in Hx. exact (Hc_pole _ _ _ _ _ _ HI Hk Lt Hx).
+    - rewrite (fun_int _ _ dm_cannon _ _ Hs Hf) in Hx. exact (cannon_hcon _ _ _ _ _ _ HI Hk Lt Hx).
+    - rewrite (fun_int _ _ dm_pole _ _ Hs Hf) in Hx. exact (pole_hcon _ _ _ _ _ _ HI Hk Lt Hx).
     - rewrite (fun_int _ _ dm_breakable _ _ Hs Hf) in Hx. exact (Hc_breakable _ _ _ _ _ _ HI Hk Lt Hx).
     - rewrite (fun_int _ _ dm_cap _ _ Hs Hf) in Hx. exact (Hc_cap _ _ _ _ _ _ HI Hk Lt Hx).
     - rewrite (fun_int _ _ dm_text _ _ Hs Hf) in Hx. exact (Hc_text _ _ _ _ _ _ HI Hk Lt Hx).
@@ -1491,3 +2632,109 @@ Section IF.
     right. exact (mpi_acts_noA _ E).
   Qed.
 End IF.
+
+(* ====================================================================== *)
+(* 4. THE WORLD AT THE CALL, FROM THE INVARIANTS (2026-11-29).             *)
+(* mpi_foot's world-at-call hypotheses Hnb, Hitab, Hncoll, Htypes, Hheld, *)
+(* Hridden, Hact0, Hlvl follow from the frame's own invariants: MWF_real   *)
+(* (R0-nextbound, R9) and FrameSplit.fworld's conjuncts action_sat R_noA,  *)
+(* wmotr_world, lvl_w -- once Mario's object is slot km of the pool (Hmo). *)
+(* Still assumed: Hmo / Hcl (slot alignment of marioObj and the collided   *)
+(* list: an object-world fact, ffw gives only pool membership), Hc0 (the   *)
+(* types word holds an int) and Hcit (each set bit names a collided object *)
+(* of that type: what the real detect_object_collisions establishes; the   *)
+(* object-world clause that would carry it is "bit t of collidedObjInter-  *)
+(* actTypes set -> some collided slot has oInteractType = t").             *)
+(* ====================================================================== *)
+
+Section IFW.
+  Variable lp : Clight.program.
+  Hypothesis H12 : linked12 lp.
+  Notation ge := (lp_ge lp).
+  Variables bm pb bc : block.
+  Variable oc0 : ptrofs.
+  Variable SafeB : block -> Prop.
+  Variable km : Z.
+  Variable m0 : mem.
+
+  Hypothesis Hbm : Genv.find_symbol ge LU._gMarioStates = Some bm.
+  Hypothesis Hpb : Genv.find_symbol ge OLP._gObjectPool = Some pb.
+  Hypothesis Hkm : 0 <= km < NSL.
+  Hypothesis Hmo : Mem.load Mint32 m0 bm 136 = Some (Vptr pb (Ptrofs.repr (km * SLOT))).
+  Hypothesis Hcl : forall i v, 0 <= i < 4 ->
+    Mem.load Mint32 m0 pb (km * SLOT + 120 + 4 * i) = Some v ->
+    v = Vint Int.zero \/ exists k, 0 <= k < NSL /\ k <> km /\ v = Vptr pb (Ptrofs.repr (k * SLOT)).
+
+  (* the invariants *)
+  Hypothesis HM : MWF_real lp bm bc oc0 SafeB m0.
+  Hypothesis Hact : ActionValueFrame.action_sat R_noA m0 bm.
+  Hypothesis Hww : wmotr_world bm m0.
+  Hypothesis Hlv : FfWorld.lvl_w ge m0.
+
+  Lemma w_nb : Ple (Genv.genv_next ge) (Mem.nextblock m0).
+  Proof. destruct HM as ((_ & _ & _ & _ & _ & _ & _ & N) & _). exact N. Qed.
+
+  Lemma w_itab : forall tb ofs v,
+    Genv.find_symbol ge INT._sInteractionHandlers = Some tb ->
+    Mem.load Mint32 m0 tb ofs = Some v -> itab_val ge ofs v.
+  Proof.
+    intros tb ofs v Hs L. destruct HM as (_ & _ & _ & _ & _ & _ & _ & _ & _ & R9 & _).
+    exact (R9 _ _ _ Hs L).
+  Qed.
+
+  Lemma w_held : Mem.load Mint32 m0 bm 124 = Some Vnullptr.
+  Proof. destruct Hww as (_ & _ & _ & H & _). exact H. Qed.
+  Lemma w_ridden : Mem.load Mint32 m0 bm 132 = Some Vnullptr.
+  Proof. destruct Hww as (_ & _ & _ & _ & H & _). exact H. Qed.
+
+  Lemma u_slot : forall k, 0 <= k < NSL -> Ptrofs.unsigned (Ptrofs.repr (k * SLOT)) = k * SLOT.
+  Proof. intros k Hk. apply Ptrofs.unsigned_repr. rewrite CollWalk.maxu. unfold NSL, SLOT in *. lia. Qed.
+
+  (* wmotr_objects, at Mario's slot *)
+  Lemma w_objs : exists n, Mem.load Mint16signed m0 pb (km * SLOT + 118) = Some (Vint n)
+    /\ 0 <= Int.signed n <= 4
+    /\ forall i v, 0 <= i < Int.signed n ->
+         Mem.load Mint32 m0 pb (km * SLOT + 120 + 4 * i) = Some v -> coll_obj_ok m0 v.
+  Proof.
+    destruct Hww as (_ & _ & _ & _ & _ & _ & (mb & mo & s & n & L & _ & _ & Ln & Hn & Hc)).
+    unfold MARIOOBJ_OFF in L. rewrite Hmo in L. injection L as <- <-.
+    rewrite (u_slot km Hkm) in Ln, Hc. exists n. split; [ exact Ln | split; [ exact Hn | ] ].
+    intros i v Hi Lv. apply (Hc i v Hi). exact Lv.
+  Qed.
+
+  Lemma w_ncoll : exists n, Mem.load Mint16signed m0 pb (km * SLOT + 118) = Some (Vint n)
+                            /\ 0 <= Int.signed n <= 4.
+  Proof. destruct w_objs as (n & Ln & Hn & _). exists n. auto. Qed.
+
+  Lemma w_types : forall k, coll_at pb km m0 k ->
+    exists t, Mem.load Mint32 m0 pb (k * SLOT + 304) = Some (Vint t)
+      /\ In (Int.unsigned t) wmotr_interact_types.
+  Proof.
+    intros k (Hk & n & i & Ln & Hi & Hi4 & Lk).
+    destruct w_objs as (n' & Ln' & _ & Hc).
+    rewrite Ln in Ln'. injection Ln' as <-.
+    destruct (Hc i _ Hi Lk) as (b & o & t & E & Lt & Ht & _). injection E as <- <-.
+    rewrite (u_slot k Hk) in Lt. exists t. split; [ exact Lt | exact Ht ].
+  Qed.
+
+  Hypothesis Hc_breakable : hcon lp bm pb km m0 INT.f_interact_breakable.
+  Hypothesis Hc_cap : hcon lp bm pb km m0 INT.f_interact_cap.
+  Hypothesis Hc_text : hcon lp bm pb km m0 INT.f_interact_text.
+  Variable c0 : int.
+  Hypothesis Hc0 : Mem.load Mint32 m0 bm 164 = Some (Vint c0).
+  Hypothesis Hcit : forall j t, nth_error itab_init (2 * j) = Some (Init_int32 t) ->
+    Int.and c0 t <> Int.zero ->
+    exists k, coll_at pb km m0 k /\ Mem.load Mint32 m0 pb (k * SLOT + 304) = Some (Vint t).
+  Hypothesis Hckpw : forall m t m' vr, Inv lp bm pb km m0 m ->
+    eval_funcall function_entry2 ge m (Internal INT.f_check_kick_or_punch_wall) [Vptr bm Ptrofs.zero] t m' vr ->
+    Inv lp bm pb km m0 m'.
+
+  (* THE LEMMA, at the frame's world *)
+  Theorem mpi_foot_w : forall t m' vr,
+    eval_funcall function_entry2 ge m0 (Internal INT.f_mario_process_interactions) [Vptr bm Ptrofs.zero] t m' vr ->
+    Inv lp bm pb km m0 m'.
+  Proof.
+    exact (mpi_foot lp H12 bm pb km m0 Hbm Hpb Hkm w_nb Hmo Hcl w_types w_itab w_ncoll Hlv
+             w_held w_ridden Hact Hc_breakable Hc_cap Hc_text c0 Hc0 Hcit Hckpw).
+  Qed.
+End IFW.
