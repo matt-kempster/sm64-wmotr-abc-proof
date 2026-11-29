@@ -267,7 +267,7 @@ Section PR.
     eval_funcall function_entry2 ge m (Internal SI.f_play_infinite_stairs_music) vargs t m' vr ->
     m' = m.
   Proof.
-    intros m vargs t m' vr (LV1 & LV2 & _) Hev.
+    intros m vargs t m' vr ((LV1 & _) & LV2 & _) Hev.
     destruct (fc_entry ge m SI.f_play_infinite_stairs_music vargs t m' vr eq_refl Hev) as (le0 & le' & t' & out & _ & H).
     unfold SI.f_play_infinite_stairs_music in H. cbn [fn_body] in H.
     apply seq_inv in H as [(t1 & le1 & m1 & t2 & H1 & H2) | (t1 & H1 & Hn)].

@@ -27,10 +27,12 @@ all in `Unwired/`, and the theorem moved nowhere. See
   REPAIRED: R9 now pins every 4-byte cell of the table to its boot value (`MWFReal.itab_val`, from the generated
   init data; accessor `mwf_real_itab_cell`). It is proved at boot (`BootMWF`) and kept by the
   transfer's existing table-block load preservation, so no caller changed and no assumption was
-  added. STILL OPEN: `gCurrCourseNum` is not in `fworld`. On a main course, a 100th coin makes
-  `interact_coin` spawn a star. That is not shown to break the row, but it breaks "Mario stores only
-  on collided objects" (C4(ii)). The start holds 23 (`StartSat.course_set`). The row stays open;
-  6 named rows.
+  added. The course half REPAIRED 2026-11-29: `FfWorld.lvl_w`'s first conjunct now also pins
+  `gCurrCourseNum` = 23 (`WMOTR_COURSE`; accessors `lvl_w_course`, `lvl_w_course_not_main`).
+  Start: `StartSat.L_course` (the S8 store, same cell as `course_set`). Keeps: the id is in
+  `lvl_ids`, so every phase's lvl_ids footprint check now covers it; all proved, none open.
+  Not closed: the 100-coin-star spawn site, until a consumer lemma uses the pin. The
+  `mario_process_interactions` row stays open; 6 named rows.
 
 - **Entry coverage: m->input widened (2026-11-25, track 2):** `StartCarry.goal2_start_carried`
   covers every Mario field the entry never writes (any non-pointer value; since 11-25 also
@@ -1238,9 +1240,10 @@ all in `Unwired/`, and the theorem moved nowhere. See
        - 100-COIN STAR, OPEN (not R_noA-gated): interact_coin (Mario side)
          calls bhv_spawn_star_no_level_exit(6) when gCurrCourseNum is in
          1..15 and numCoins crosses 100, spawning bhvSpawnedStarNoLevelExit
-         (generated/interaction.v, f_interact_coin).  Closed only once track
-         2's pin of gCurrCourseNum outside 1..15 lands as a proved invariant
-         clause; until then it is open.
+         (generated/interaction.v, f_interact_coin).  The pin landed
+         2026-11-29 (FfWorld.lvl_w_course = 23, lvl_w_course_not_main;
+         proved at start and kept).  Still OPEN: closed only once a
+         consumer lemma uses the pin at this site.
        - Still FOUND: red coin 7 -> 8, hidden-star init (now also: it spawns
          bhvStar, a cut script).  The star family is no longer a slot-kind
          case; it is the open spawn obligations above.  NO star-family spawn

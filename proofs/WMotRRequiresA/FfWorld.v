@@ -62,7 +62,10 @@ Definition lvl_ids : list ident :=
    level_update._gCurrentArea;
    (* gEnvironmentRegions and gShowDebugText (env_w, 2026-10-26:
       update_mario_inputs' find_water_level and debug print read them) *)
-   object_list_processor._gEnvironmentRegions; mario._gShowDebugText].
+   object_list_processor._gEnvironmentRegions; mario._gShowDebugText;
+   (* gCurrCourseNum (2026-11-29: interact_coin's 100-coin star is gated
+      on course 1..15; its only writers are level-entry code) *)
+   level_update._gCurrCourseNum].
 
 Definition lvl_sym (G : genv) (b : block) : Prop :=
   exists id, In id lvl_ids /\ Genv.find_symbol G id = Some b.
@@ -1406,9 +1409,18 @@ Proof.
   intros G m m' U A b ch z b' o Hb Hl. rewrite (U b ch z Hb) in Hl. exact (A b ch z b' o Hb Hl).
 Qed.
 
+(* COURSE_WMOTR (levels/course_defines.h: 23), the gCurrCourseNum the real
+   lvl_set_current_level(0, LEVEL_WMOTR) stores (StartSat.course_set,
+   which uses CourseRun.COURSE_WMOTR, the same 23) *)
+Definition WMOTR_COURSE : Z := 23.
+
+(* the level cells: the first conjunct pins gCurrLevelNum AND (2026-11-29)
+   gCurrCourseNum, in one conjunct so the positions below do not shift *)
 Definition lvl_w (G : genv) (m : mem) : Prop :=
-  (forall b, Genv.find_symbol G mario._gCurrLevelNum = Some b ->
+  ((forall b, Genv.find_symbol G mario._gCurrLevelNum = Some b ->
      Mem.load Mint16signed m b 0 = Some (Vint (Int.repr LEVEL_WMOTR)))
+   /\ (forall b, Genv.find_symbol G level_update._gCurrCourseNum = Some b ->
+     Mem.load Mint16signed m b 0 = Some (Vint (Int.repr WMOTR_COURSE))))
   /\ (forall b, Genv.find_symbol G sound_init._sPlayingInfiniteStairs = Some b ->
      Mem.load Mint8unsigned m b 0 = Some (Vint Int.zero))
   /\ warp_w G m
@@ -1458,10 +1470,36 @@ Qed.
 Lemma lvl_w_mk : forall (G : genv) m,
   (forall b, Genv.find_symbol G mario._gCurrLevelNum = Some b ->
      Mem.load Mint16signed m b 0 = Some (Vint (Int.repr LEVEL_WMOTR))) ->
+  (forall b, Genv.find_symbol G level_update._gCurrCourseNum = Some b ->
+     Mem.load Mint16signed m b 0 = Some (Vint (Int.repr WMOTR_COURSE))) ->
   (forall b, Genv.find_symbol G sound_init._sPlayingInfiniteStairs = Some b ->
      Mem.load Mint8unsigned m b 0 = Some (Vint Int.zero)) ->
   warp_w G m -> ctl_w G m -> area_w G m -> env_w G m -> cam_w G m -> aud_w G m -> lvl_w G m.
-Proof. intros G m A B C D E F H I. exact (conj A (conj B (conj C (conj D (conj E (conj F (conj H I))))))). Qed.
+Proof.
+  intros G m A A' B C D E F H I. exact (conj (conj A A') (conj B (conj C (conj D (conj E (conj F (conj H I))))))).
+Qed.
+
+(* the level and course pins (accessors: never destruct lvl_w's first
+   conjunct positionally) *)
+Lemma lvl_w_level : forall (G : genv) m, lvl_w G m ->
+  forall b, Genv.find_symbol G mario._gCurrLevelNum = Some b ->
+    Mem.load Mint16signed m b 0 = Some (Vint (Int.repr LEVEL_WMOTR)).
+Proof. intros G m H. exact (proj1 (proj1 H)). Qed.
+Lemma lvl_w_course : forall (G : genv) m, lvl_w G m ->
+  forall b, Genv.find_symbol G level_update._gCurrCourseNum = Some b ->
+    Mem.load Mint16signed m b 0 = Some (Vint (Int.repr WMOTR_COURSE)).
+Proof. intros G m H. exact (proj2 (proj1 H)). Qed.
+
+(* ... so the course is none of 1..15 (interact_coin's 100-coin-star gate
+   COURSE_IS_MAIN_COURSE) *)
+Lemma lvl_w_course_not_main : forall (G : genv) m b v, lvl_w G m ->
+  Genv.find_symbol G level_update._gCurrCourseNum = Some b ->
+  Mem.load Mint16signed m b 0 = Some (Vint v) ->
+  ~ (1 <= Int.signed v <= 15).
+Proof.
+  intros G m b v H Hs Hl. rewrite (lvl_w_course G m H b Hs) in Hl. injection Hl as <-.
+  unfold WMOTR_COURSE. rewrite Int.signed_repr by (cbn; lia). lia.
+Qed.
 
 (* the blocks lvl_w reads: the lvl_ids globals; sObjectCutscene, gAreaData,
    the two surface-pool pointers and the four pin cells (cam_w: cam_ids);
@@ -1693,7 +1731,7 @@ Lemma lvl_w_unch_na : forall (G : genv) m m',
      Mem.load Mint32 m' ab 8 = Mem.load Mint32 m ab 8) ->
   aud_w G m' -> lvl_w G m -> lvl_w G m'.
 Proof.
-  intros G m m' U0 UA AD' (L1 & L2 & (W1 & W2 & W3 & W4 & W5) & CW & AW & EW & CMW & _).
+  intros G m m' U0 UA AD' ((L1 & LC) & L2 & (W1 & W2 & W3 & W4 & W5) & CW & AW & EW & CMW & _).
   assert (CM' : cam_w G m').
   { apply (cam_w_unch G m m'); [ | | exact UA | exact AW | exact CMW ].
     - intros ga Sg. apply U0.
@@ -1714,7 +1752,9 @@ Proof.
         exact (U0 b ch z (or_introl (lvl_sym_of G id b Hin Hs)) (not_aud_sym G id b Hs (lvl_ids_not_aud id Hin)))).
   clear CMW.
   split; [| split; [| split; [| split]]].
-  - intros b Hs. rewrite (U' _ b Hs ltac:(unfold lvl_ids; cbn [In]; auto 20)). exact (L1 b Hs).
+  - split.
+    + intros b Hs. rewrite (U' _ b Hs ltac:(unfold lvl_ids; cbn [In]; auto 20)). exact (L1 b Hs).
+    + intros b Hs. rewrite (U' _ b Hs ltac:(unfold lvl_ids; cbn [In]; auto 20)). exact (LC b Hs).
   - intros b Hs. rewrite (U' _ b Hs ltac:(unfold lvl_ids; cbn [In]; auto 20)). exact (L2 b Hs).
   - split; [| split; [| split; [| split]]].
     + intros bp bw Hp Hw. rewrite (U' _ bp Hp ltac:(unfold lvl_ids; cbn [In]; auto 20)), (U' _ bw Hw ltac:(unfold lvl_ids; cbn [In]; auto 20)).
