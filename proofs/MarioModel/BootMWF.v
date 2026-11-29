@@ -249,7 +249,7 @@ Qed.
 (*  - gGlobalTimer / gMarioAnimsBuf are pointer-free (R8, R12, R13).       *)
 (* ---------------------------------------------------------------------- *)
 
-(* ---- the handler table (R9, 2026-11-25): a boot load from its block
+(* ---- the handler table (R9, 2026-11-29): a boot load from its block
    returns the cell's initializer value ---- *)
 Definition idata_eqb (a b : init_data) : bool :=
   match a, b with

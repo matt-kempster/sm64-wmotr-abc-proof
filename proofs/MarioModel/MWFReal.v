@@ -132,7 +132,7 @@ Lemma landtab_init_int32_untainted :
      ++ gvar_init mario_actions_moving.v_sBackflipLandAction) = true.
 Proof. vm_compute. reflexivity. Qed.
 
-(* THE HANDLER TABLE'S CELLS (R9, 2026-11-25).  sInteractionHandlers is a
+(* THE HANDLER TABLE'S CELLS (R9, 2026-11-29).  sInteractionHandlers is a
    writable static of 31 {u32 interactType; handler funptr} entries; its
    initializer (the generated gvar_init, not a hand-typed table) is a list
    of 4-byte Init_int32 / Init_addrof cells, so the cell at byte 4 k is the
@@ -308,7 +308,7 @@ Section MWFReal.
     (* R9: ANY Mint32 (= Mptr) load from the sInteractionHandlers table
        block returns that cell's BOOT value (itab_val: the k-th initializer
        of the generated v_sInteractionHandlers at byte 4 k: the interactType
-       int, or the handler's address).  Until 2026-11-25 the row said only
+       int, or the handler's address).  Until 2026-11-29 the row said only
        that a loaded POINTER is one of the censused handlers; it left the
        type words and the type -> handler pairing free (FOUND 2026-11-25:
        GOAL 2's mario_process_interactions row ranged over phantom tables).
