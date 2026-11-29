@@ -19,16 +19,18 @@ all in `Unwired/`, and the theorem moved nowhere. See
 
 ## Where the bottom line is (keep this current)
 
-- **FOUND 2026-11-25 (OPEN): the `mario_process_interactions` row ranges over phantom handler
-  tables** (`NaSplit.na_open`, track 2). The real loop calls whatever handler it loads from
-  `sInteractionHandlers`, a writable global. GOAL 1's MWF R9 says only that each handler
-  pointer is one of the 29 `interact_*` functions, and it leaves the type words free. No
-  `fworld` clause pins the table. So the row allows entry 0 = {COIN, `&interact_star_or_key`},
-  where touching a red coin sets a star-grab action outside R_noA. Second phantom:
-  `gCurrCourseNum` is not in `fworld`. In 1..15, a 100th coin makes `interact_coin` spawn a
-  star. Not shown to break the row, but it breaks "Mario stores only on collided objects" (C4(ii)).
-  Both cells hold their real values at the start (boot init data; `StartSat.course_set`), and no
-  frame code writes them. Repair = pin both (design pending). The row stays open; 6 named rows.
+- **FOUND 2026-11-25; the table half REPAIRED the same day: the `mario_process_interactions` row
+  ranged over phantom handler tables** (`NaSplit.na_open`, track 2). The real loop calls whatever
+  handler it loads from `sInteractionHandlers`, a writable global. GOAL 1's MWF R9 said only that
+  a loaded handler pointer is one of the 29 `interact_*` functions, so the row allowed
+  entry 0 = {COIN, `&interact_star_or_key`}: a red coin sets a star-grab action outside R_noA.
+  REPAIRED: R9 now pins every table cell to its boot value (`MWFReal.itab_val`, from the generated
+  init data; accessor `mwf_real_itab_cell`). It is proved at boot (`BootMWF`) and kept by the
+  transfer's existing table-block load preservation, so no caller changed and no assumption was
+  added. STILL OPEN: `gCurrCourseNum` is not in `fworld`. On a main course, a 100th coin makes
+  `interact_coin` spawn a star. That is not shown to break the row, but it breaks "Mario stores only
+  on collided objects" (C4(ii)). The start holds 23 (`StartSat.course_set`). The row stays open;
+  6 named rows.
 
 - **Entry coverage: m->input widened (2026-11-25, track 2):** `StartCarry.goal2_start_carried`
   covers every Mario field the entry never writes (any non-pointer value; since 11-25 also

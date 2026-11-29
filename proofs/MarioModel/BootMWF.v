@@ -249,6 +249,94 @@ Qed.
 (*  - gGlobalTimer / gMarioAnimsBuf are pointer-free (R8, R12, R13).       *)
 (* ---------------------------------------------------------------------- *)
 
+(* ---- the handler table (R9, 2026-11-25): a boot load from its block
+   returns the cell's initializer value ---- *)
+Definition idata_eqb (a b : init_data) : bool :=
+  match a, b with
+  | Init_int32 x, Init_int32 y => Int.eq x y
+  | Init_addrof i o, Init_addrof j p => Pos.eqb i j && Ptrofs.eq o p
+  | _, _ => false
+  end.
+
+Fixpoint ilist_eqb (l1 l2 : list init_data) : bool :=
+  match l1, l2 with
+  | [], [] => true
+  | a :: l1', b :: l2' => idata_eqb a b && ilist_eqb l1' l2'
+  | _, _ => false
+  end.
+
+Lemma ilist_eqb_sound : forall l1 l2, ilist_eqb l1 l2 = true -> l1 = l2.
+Proof.
+  induction l1 as [| a l1 IH]; intros [| b l2] H; cbn in H; try discriminate H; [ reflexivity | ].
+  apply andb_prop in H as [Hab H]. rewrite (IH _ H). f_equal.
+  destruct a, b; cbn in Hab; try discriminate Hab.
+  - rewrite (Int.same_if_eq _ _ Hab). reflexivity.
+  - apply andb_prop in Hab as [E1 E2]. apply Pos.eqb_eq in E1. subst.
+    rewrite (Ptrofs.same_if_eq _ _ E2). reflexivity.
+Qed.
+
+Lemma app_len_eq : forall {A : Type} (l1 l2 l3 l4 : list A),
+    length l1 = length l3 -> l1 ++ l2 = l3 ++ l4 -> l1 = l3 /\ l2 = l4.
+Proof.
+  induction l1 as [| a l1 IH]; intros l2 [| c l3] l4 Hl E; cbn in Hl; try discriminate Hl.
+  - split; [ reflexivity | exact E ].
+  - cbn in E. injection E as -> E. injection Hl as Hl.
+    destruct (IH _ _ _ Hl E) as (-> & ->). split; reflexivity.
+Qed.
+
+Lemma app_len_le : forall {A : Type} (l1 l2 l3 l4 : list A),
+    (length l1 <= length l3)%nat -> l1 ++ l2 = l3 ++ l4 -> l2 = skipn (length l1) l3 ++ l4.
+Proof.
+  induction l1 as [| a l1 IH]; intros l2 l3 l4 Hl E; [ exact E | ].
+  destruct l3 as [| c l3]; cbn in Hl; [ lia | ].
+  cbn in E |- *. injection E as -> E. apply IH; [ lia | exact E ].
+Qed.
+
+Section ITAB.
+Local Transparent Archi.ptr64.
+
+Lemma idata_len4 : forall {F V : Type} (ge : Genv.t F V) d, itab_cell_ok d = true ->
+    length (Genv.bytes_of_init_data ge d) = 4%nat.
+Proof.
+  intros F V ge d H. destruct d; cbn in H; try discriminate H; cbn.
+  - unfold inj_bytes. rewrite map_length. apply encode_int_length.
+  - destruct (Genv.find_symbol ge i); reflexivity.
+Qed.
+
+Lemma itab_window : forall {F V : Type} (ge : Genv.t F V) l n pre bytes post,
+    forallb itab_cell_ok l = true ->
+    Genv.bytes_of_init_data_list ge l = pre ++ bytes ++ post ->
+    length pre = (4 * n)%nat -> length bytes = 4%nat ->
+    exists d, nth_error l n = Some d /\ bytes = Genv.bytes_of_init_data ge d.
+Proof.
+  intros F V ge l. induction l as [| d l IH]; intros n pre bytes post Hok E Hp Hb.
+  - cbn in E. destruct pre; [ | discriminate E ]. destruct bytes; [ discriminate Hb | discriminate E ].
+  - cbn in Hok. apply andb_prop in Hok as [Hd Hok]. cbn [Genv.bytes_of_init_data_list] in E.
+    pose proof (idata_len4 ge d Hd) as L.
+    destruct n as [| n].
+    + destruct pre; [ | discriminate Hp ]. cbn [app] in E. exists d. split; [ reflexivity | ].
+      symmetry. refine (proj1 (app_len_eq _ _ _ _ _ E)). rewrite L, Hb. reflexivity.
+    + apply app_len_le in E; [ | rewrite L; lia ].
+      rewrite L in E.
+      destruct (IH n (skipn 4 pre) bytes post Hok E) as (d' & Hn & Ed);
+        [ rewrite skipn_length; lia | exact Hb | ].
+      exists d'. split; [ exact Hn | exact Ed ].
+Qed.
+
+Lemma itab_decode : forall (ge : Clight.genv) d,
+    itab_cell_ok d = true ->
+    (forall i o, d = Init_addrof i o -> exists b, Genv.find_symbol ge i = Some b) ->
+    idata_val ge d (decode_val Mint32 (Genv.bytes_of_init_data ge d)).
+Proof.
+  intros ge d H Hs. destruct d as [ | | n | | | | | i o ]; cbn in H; try discriminate H.
+  - cbn [Genv.bytes_of_init_data idata_val].
+    exact (decode_encode_val_general (Vint n) Mint32 Mint32).
+  - destruct (Hs i o eq_refl) as (b & Hb). cbn [Genv.bytes_of_init_data idata_val].
+    rewrite Hb. exists b. split; [ reflexivity | ].
+    exact (decode_encode_val_general (Vptr b o) Mint32 Mint32).
+Qed.
+End ITAB.
+
 Definition addrof_free (l : list init_data) : bool :=
   forallb (fun d => match d with Init_addrof _ _ => false | _ => true end) l.
 
@@ -278,8 +366,7 @@ Definition boot_gvar_ok (id : ident) (v : globvar type) : bool :=
       || addrof_all (fun i o => Pos.eqb i level_update._gMarioStates
                                 && Ptrofs.eq o Ptrofs.zero) il)
   && (negb (Pos.eqb id interaction._sInteractionHandlers)
-      || addrof_all (fun i o => mem_id i interaction_handler_ids
-                                && Ptrofs.eq o Ptrofs.zero) il)
+      || ilist_eqb il itab_init)
   && (negb (mem_id id knockback_table_ids)
       || (addrof_free il && win_ok (Genv.bytes_of_init_data_list boot_ge il)))
   && (negb (mem_id id [level_update._gMarioStates; mario._gControllers])
@@ -452,6 +539,21 @@ Section Boot.
     exists v. split; [ exact Hdm | exact (linked12_boot_gvar lp id v H12 Hdm) ].
   Qed.
 
+  (* every handler the table names has a symbol in the link *)
+  Lemma itab_syms_chk : forallb (fun d => match d with
+      | Init_addrof i _ => match (prog_defmap interaction.prog) ! i with Some _ => true | None => false end
+      | _ => true end) itab_init = true.
+  Proof. vm_compute. reflexivity. Qed.
+
+  Lemma itab_syms : forall i o, In (Init_addrof i o) itab_init ->
+      exists b, Genv.find_symbol (lp_ge lp) i = Some b.
+  Proof.
+    intros i o Hin.
+    pose proof (proj1 (forallb_forall _ _) itab_syms_chk _ Hin) as H. cbv beta iota in H.
+    destruct ((prog_defmap interaction.prog) ! i) as [gd |] eqn:E; [ | discriminate H ].
+    exact (linkorder_resolves_symbol lp interaction.prog i gd (linked12_LO_int lp H12) E).
+  Qed.
+
   Lemma boot_load_ptr : forall id b chunk ofs b' o',
       Genv.find_symbol (lp_ge lp) id = Some b ->
       Mem.load chunk m0 b ofs = Some (Vptr b' o') ->
@@ -589,13 +691,20 @@ Section Boot.
     - (* R8 *)
       intros gb v Hg Hld bb oo E. subst v. nonptr interaction._gGlobalTimer gb.
     - (* R9 *)
-      intros tb ofs b o Hg Hld.
-      destruct (boot_load_ptr _ _ _ _ _ _ Hg Hld) as (v & i & Hok & Hin & Hfi).
+      intros tb ofs v Hg Hld.
+      destruct (boot_load _ _ _ _ _ Hg Hld) as (gv & Hdm & Hok).
       boot_split Hok.
-      pose proof (addrof_all_in _ _ _ _ (impl_b _ _ H3 (Pos.eqb_refl _)) Hin) as Hio.
-      apply andb_prop in Hio as [Ei Eo].
-      exists i. split; [ exact (mem_id_true_in _ _ Ei) | ].
-      split; [ exact Hfi | exact (Ptrofs.same_if_eq _ _ Eo) ].
+      pose proof (ilist_eqb_sound _ _ (impl_b _ _ H3 (Pos.eqb_refl _))) as Ei.
+      destruct (init_mem_load_window lp m0 _ tb gv Mint32 ofs v Hinit Hg Hdm Hld)
+        as (pre & bytes & post & E & Hpre & Hlen & Hal & Hofs & Hval).
+      rewrite Ei in E. destruct Hal as (z & Hz). cbn [align_chunk] in Hz.
+      destruct (itab_window (Genv.globalenv lp) itab_init (Z.to_nat z) pre bytes post itab_shape E)
+        as (d & Hn & Ed);
+        [ rewrite Hpre, Hz, Z2Nat.inj_mul by lia; cbn [Z.to_nat Pos.to_nat]; lia | exact Hlen | ].
+      exists (Z.to_nat z), d. split; [ rewrite Hz, Z2Nat.id by lia; lia | split; [ exact Hn | ] ].
+      rewrite Hval, Ed.
+      apply itab_decode; [ exact (proj1 (forallb_forall _ _) itab_shape d (nth_error_In _ _ Hn)) | ].
+      intros i o ->. exact (itab_syms i o (nth_error_In _ _ Hn)).
     - (* R10 *)
       intros gid kb ofs v Hk Hg Hld.
       destruct (boot_load _ _ _ _ _ Hg Hld) as (gv & Hdm & Hok).
