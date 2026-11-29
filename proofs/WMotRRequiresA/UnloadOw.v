@@ -474,7 +474,26 @@ Proof.
       destruct Hoff as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]]]]]]; ks.
   - (* C3 (2026-11-29): coin #2 is active, so it is not k; its cells and its
        parent's (command pointer, counter) are fields from 118 on *)
-    apply (OW.coin2_ok_ext ge pool m m' rs rs'); [ | | | exact Cc2 ].
+    apply (OW.coin2_ok_ext ge pool m m' rs rs'); [ | | | | exact Cc2 ].
+    4: { (* C6: the hidden star is active, so it is not k; its cells, script
+            and ring 6 membership survive *)
+         apply (OW.hsl_ok_ext ge pool m m' rs rs').
+         - intros j Hj Cj.
+           assert (Nj : j <> k).
+           { intros ->. destruct Cj as (_ & _ & _ & (f & Lf & Ef)).
+             destruct Ina as (a & La & Ea). rewrite Lf in La. injection La as <-. rewrite Ef in Ea.
+             vm_compute in Ea. discriminate Ea. }
+           split.
+           + destruct (Nat.eq_dec i OW.HS_LIST) as [Ei | Ne].
+             * unfold rs'. rewrite <- Ei in Hj |- *. rewrite ObjRing.upd_nth_eq by exact Hlen'. rewrite El in Hj.
+               apply in_app_or in Hj as [H | [E | H]]; apply in_or_app;
+                 [ left; exact H | exfalso; exact (Nj (eq_sym E)) | right; exact H ].
+             * unfold rs'. rewrite ObjRing.upd_nth_ne by (intros E; apply Ne; symmetry; exact E). exact Hj.
+           + apply (OW.hsl_at_ext ge pool m m' j); [ exact (runs_u ge pool k m m' Ku j Nj OW.HSTARS) | | | | | | exact Cj ];
+               rewrite (SK pool k m m' Ku j Nj) by ks; reflexivity.
+         - apply (OW.hs_tie_ext ge pool m m' rs rs'). intros j Hj. pose proof (Nn j Hj) as Nj.
+           split; [ exact (Inw j Hj) | split; [ exact (runs_u ge pool k m m' Ku j Nj OW.HSTARS) | ] ].
+           rewrite (SK pool k m m' Ku j Nj) by ks. reflexivity. }
     3: { (* C3' (the tie): a surviving slot keeps its script, oBehavior and ring *)
          apply (OW.rc_tie_ext ge pool m m' rs rs'). intros j Hj. pose proof (Nn j Hj) as Nj.
          split; [ exact (Inw j Hj) | split; [ exact (runs_u ge pool k m m' Ku j Nj OW.REDS) | split ] ].

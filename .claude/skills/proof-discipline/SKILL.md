@@ -1321,6 +1321,36 @@ all in `Unwired/`, and the theorem moved nowhere. See
        holds for every star).  STILL OPEN at @7: coin2_par after init
        when NO listed hidden star exists (parent := NULL); needs an
        existence pin for the star, not stated.
+       2026-11-29 C6 hidden star: RESTATED (strengthened; boot-checked;
+       proved keepers keep it; nothing discharged; no premise).
+       ObjWorld.hsl_ok, 4th conjunct of coin2_ok: (1) a ring-6 slot runs
+       bhvHiddenRedCoinStar (script + oBehavior), at (-160, 1950, -470)
+       (its one OBJECT command, wmotr_script.v), activeFlags bit 0 set;
+       (2) hs_tie: a listed slot with oBehavior = the star runs its script.
+       Shaped on bhv_red_coin_init's search (find_nearest: list 6,
+       obj->behavior ==, activeFlags != 0, != cur, dist < 131072): it
+       finds a star (runs HSTARS, so rcount_lt8 gives counter < 8).
+       Unconditional (no "counter < 8 ->"): the star deactivates only at
+       counter 8 or init with 0 coins, both excluded while coin #2 is
+       pending.  Boot: ow_chk (hsl_b).  Keepers: PollKeep, ObjVmSwap (HMy
+       now MARIOS / REDS / HSTARS), UnloadOw (star active, not the freed
+       slot), CannonKeep.  NOT yet inductive inside native_res: the star's
+       @2/@5 and every residual native not clearing / moving it.  @7's
+       keep itself (sqrtf distance, nearest pick, the store) stays OPEN.
+       2026-11-29 C7 native_res PER SITE: premise SMALLER (no new premise,
+       no new axiom; HeightFrame.v text unchanged).  ObjRows.rest_keeps now
+       asks BhvStep.native_res_on .. NativeSweep.open_sites (53 sites)
+       instead of native_res (79).  NativeSweep.native_res_of_open
+       rebuilds native_res from open + done (res_cover: every native_res
+       state is a res_sites site) + dead_keep (24 dead sites, vacuous by
+       Qfam -- RESTATED out, not new semantics).  DISCHARGED (proved, no
+       hypothesis but linked12 + symbols; NativeDone.done_keep, passed by
+       ObjStep to rows_k): bhvMario@7 try_print_debug_mario_level_info
+       (sDebugPage = 0 via ow_debug, case 0 breaks: memory unchanged) and
+       bhvMario@11 try_do_mario_debug_object_spawn (guard page == 3 fails;
+       only its local filler is allocated and freed: PfrN, V kept).  Next
+       site candidates: closed_natives (bhv_init_room at a generic slot
+       stores oRoom := -1 in WMotR; needs a one-cell ghost keep).
        2026-11-29 C4(ii) InteractFoot.v (hooked via NaSplit; NOT on the
        capstone yet; closes nothing; no premise; na_open row stays OPEN).
        mpi_foot: run the generated mario_process_interactions from m0;

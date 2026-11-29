@@ -522,6 +522,10 @@ Definition has_null (x : ident) (t : list ObjFrame.s_cand) : bool :=
 Definition nat_bulk : list ident := filter (fun x => has_null x ObjFrame.self_tab_n) cn_gen.
 Definition nat_res_gen : list ident := filter (fun x => negb (has_null x ObjFrame.self_tab_n)) cn_gen.
 
+(* 2026-11-29 (C7): a native_res site (script, word, native) in a list *)
+Definition nsite_in (l : list (ident * nat * ident)) (s : ident) (i : nat) (f : ident) : bool :=
+  existsb (fun x => match x with (s', i', f') => Pos.eqb s' s && Nat.eqb i' i && Pos.eqb f' f end) l.
+
 Lemma has_null_in : forall x t, has_null x t = true -> exists i, In (x, i, @nil ObjSelf.skind) t.
 Proof.
   intros x t H. unfold has_null in H. apply existsb_exists in H as ([[f i] ks] & Hin & E).
@@ -7425,6 +7429,40 @@ Section Link.
     Genv.find_symbol G fid = Some bfn -> Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->
     eval_funcall function_entry2 G m fd [] t m1 vres ->
     (forall l st', succs st = Some l -> In st' l -> INV st' m1) /\ V m1 st.
+
+  (* 2026-11-29 (C7): THE ROW PER SITE.  native_res_on l is native_res
+     asked only at the (script, word, native) sites listed in l, so a
+     proved site can leave the premise (NativeSweep.native_res_of_open:
+     the capstones' rows ask it at NativeSweep.open_sites only) *)
+  Definition native_res_on (l : list (ident * nat * ident)) : Prop := forall m st w fid bfn fd t m1 vres,
+    nsite_in l (v_s st) (v_i st) fid = true ->
+    INV st m -> V m st -> In st vm_tab -> Qs st ->
+    word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 12 ->
+    nth_error (words (v_s st)) (v_i st + 1) = Some (Init_addrof fid Ptrofs.zero) ->
+    existsb (Pos.eqb (v_s st)) sp_scripts = true \/ has_null fid ObjFrame.self_tab_n = false ->
+    Genv.find_symbol G fid = Some bfn -> Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->
+    eval_funcall function_entry2 G m fd [] t m1 vres ->
+    (forall l st', succs st = Some l -> In st' l -> INV st' m1) /\ V m1 st.
+
+  Lemma native_res_of_on : forall l,
+    (forall st w fid, In st vm_tab -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 12 ->
+       nth_error (words (v_s st)) (v_i st + 1) = Some (Init_addrof fid Ptrofs.zero) ->
+       existsb (Pos.eqb (v_s st)) sp_scripts = true \/ has_null fid ObjFrame.self_tab_n = false ->
+       nsite_in l (v_s st) (v_i st) fid = true) ->
+    native_res_on l -> native_res.
+  Proof.
+    intros l Hc H m st w fid bfn fd t m1 vres HI HV Hst HQs Hw Ho Ha Hspx Hs Hff Hev.
+    exact (H m st w fid bfn fd t m1 vres (Hc st w fid Hst Hw Ho Ha Hspx) HI HV Hst HQs Hw Ho Ha Hspx Hs Hff Hev).
+  Qed.
+
+  Lemma native_res_on_split : forall l l1 l2,
+    (forall s i f, nsite_in l s i f = true -> nsite_in l1 s i f = true \/ nsite_in l2 s i f = true) ->
+    native_res_on l1 -> native_res_on l2 -> native_res_on l.
+  Proof.
+    intros l l1 l2 Hc H1 H2 m st w fid bfn fd t m1 vres Hn.
+    destruct (Hc _ _ _ Hn) as [E | E];
+      [ exact (H1 m st w fid bfn fd t m1 vres E) | exact (H2 m st w fid bfn fd t m1 vres E) ].
+  Qed.
 
   Lemma valid_of_load : forall ch m b z v, Mem.load ch m b z = Some v -> Plt b (Mem.nextblock m).
   Proof.

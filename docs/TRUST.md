@@ -1036,7 +1036,8 @@ without pressing A".*
   **SWEEP 2026-11-13 (`NativeSweep.v`, a vm census on the spine; nothing
   repaired, no row discharged): by reading, the capstones ARE vacuous until the
   FOUND cases below are repaired.** `native_res` has 79 (script, word,
-  native) sites.
+  native) sites (since C7, 2026-11-29, the rows ask only 53 of them:
+  24 dead, 2 proved, see C7 below).
   - 11 sites TRUE (premise false): the script is not in `live_bhvs` and the
     row's `Qs` is `Qfam`, which has it (`NativeSweep.dead_site_no_Q`). This
     is the jumping box and the 10 sites of cut box contents.
@@ -1256,6 +1257,24 @@ without pressing A".*
   moves the count (C3' gap, count half CLOSED). Still open at word 7:
   coin #2's `coin2_par` after init in a phantom state with no hidden
   star (parent := NULL).
+  **C6 2026-11-29: RESTATED (strengthened; nothing discharged, no premise).**
+  `ObjWorld.hsl_ok` (in `coin2_ok`): a ring-6 slot runs
+  bhvHiddenRedCoinStar (script and oBehavior) at its level position
+  (-160, 1950, -470), active; and every listed slot whose oBehavior is
+  the star runs its script. This is what bhv_red_coin_init's search
+  needs to return a star with counter < 8 rather than NULL. Checked at
+  boot (`ow_chk`); kept by PollKeep, ObjVmSwap, UnloadOw, CannonKeep.
+  Still open inside `native_res`: the star's own natives and the other
+  residual natives keeping it; the word-7 keep itself.
+  **C7 2026-11-29: `native_res` asked per site (premise smaller).**
+  `ObjRows.rest_keeps` asks `BhvStep.native_res_on` at
+  `NativeSweep.open_sites` (53 sites) instead of `native_res` (79).
+  The 24 dead sites are vacuous (`NativeSweep.dead_keep`). Two live
+  sites are PROVED from the generated code (`NativeDone.done_keep`):
+  bhvMario word 7 (`try_print_debug_mario_level_info`, no store at page
+  0) and word 11 (`try_do_mario_debug_object_spawn`, guard false at
+  page 0; only its local is allocated and freed).
+  `NativeSweep.native_res_of_open` rebuilds the full row.
 - **Objects (2026-10-26): one real call.** `HeightFrame.play_frame_step` is now poll ; PRE ;
   `seg_objects_spec` ; POST ; render walk, and `seg_objects_spec` is `ObjPhase.objects_call`:
   the generated `area_update_objects` as one `eval_funcall`. The old `seg_platform` / action /

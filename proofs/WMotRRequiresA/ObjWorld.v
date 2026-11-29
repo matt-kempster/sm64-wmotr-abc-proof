@@ -2030,8 +2030,93 @@ Definition rc_tie (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Pr
 Lemma rc_list_pinned : BhvVM.word_at REDS 0 = Some (Z.shiftl (Z.of_nat RC_LIST) 16).
 Proof. vm_compute. reflexivity. Qed.
 
+(* C6 (2026-11-29): THE HIDDEN STAR IS THERE.  bhv_red_coin_init (generated
+   obj_behaviors.v, f_bhv_red_coin_init) sets parentObj := cur_obj_nearest_
+   object_with_behavior(bhvHiddenRedCoinStar), else the Bowser-course star,
+   else NULL.  The search (object_helpers.v, f_cur_obj_find_nearest_object_
+   with_behavior) walks gObjectLists[list of the behavior] (BEGIN's list,
+   hs_list_pinned: 6) and keeps an obj with obj->behavior == the script,
+   activeFlags != 0, obj != gCurrentObject and dist_between_objects < the
+   running minimum (first 131072.0f).  Without a clause, obj_w admitted a
+   pool with no hidden star, where coin #2's init stores parent NULL and
+   coin2_par fails (the C5 "still open at word 7" phantom).  THE CLAUSE:
+   (1) a slot in ring 6 runs bhvHiddenRedCoinStar (script + oBehavior),
+   sits at the level's position (-160, 1950, -470) (hstar_pos: the one
+   OBJECT command for it in generated/wmotr_script.v) and is active
+   (activeFlags bit 0); (2) hs_tie: a listed slot whose oBehavior is the
+   hidden star runs its script (so whatever the search returns runs
+   HSTARS, and rcount_lt8 gives its counter < 8).  True in the game: the
+   star deactivates itself only at counter 8 (its loop) or at init with no
+   red coin (counter 8 - 0); coin #2 pending keeps every counter < 8
+   (rcount_lt8), and it counts itself at init.  So no "counter < 8 ->"
+   guard is needed: obj_w already says coin #2 is pending.  Boot: ow_chk
+   (hsl_b).  Kept by the proved keepers (cells unwritten; UnloadOw: the
+   star is active, so not the freed slot).  OPEN inside native_res: the
+   star's own natives (@2 init, @5 loop) and every other residual native
+   not clearing its flags / moving it. *)
+Definition HS_LIST : nat := 6.
+Definition HSX : Z := -160.
+Definition HSY : Z := 1950.
+Definition HSZ : Z := -470.
+
+Lemma hs_list_pinned : BhvVM.word_at HSTARS 0 = Some (Z.shiftl (Z.of_nat HS_LIST) 16).
+Proof. vm_compute. reflexivity. Qed.
+
+Definition hsl_at (ge : genv) (pool : block) (m : mem) (j : Z) : Prop :=
+  runs ge pool m j HSTARS = true /\ is_bhv ge pool m j HSTARS
+  /\ can_pos m pool (j * OSZ) HSX HSY HSZ
+  /\ (exists f, Mem.load Mint16signed m pool (j * OSZ + O_FLAGS) = Some (Vint f) /\ Int.and f Int.one = Int.one).
+
+Definition hs_tie (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Prop :=
+  forall j, In j (concat rs) -> is_bhv ge pool m j HSTARS -> runs ge pool m j HSTARS = true.
+
+Definition hsl_ok (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Prop :=
+  (exists j, In j (nth HS_LIST rs []) /\ hsl_at ge pool m j) /\ hs_tie ge pool m rs.
+
+Lemma hsl_at_ext : forall ge pool m m' j,
+  runs ge pool m' j HSTARS = runs ge pool m j HSTARS ->
+  Mem.load Mint32 m' pool (j * OSZ + O_BHV) = Mem.load Mint32 m pool (j * OSZ + O_BHV) ->
+  Mem.load Mfloat32 m' pool (j * OSZ + O_POSX) = Mem.load Mfloat32 m pool (j * OSZ + O_POSX) ->
+  Mem.load Mfloat32 m' pool (j * OSZ + O_POSY) = Mem.load Mfloat32 m pool (j * OSZ + O_POSY) ->
+  Mem.load Mfloat32 m' pool (j * OSZ + O_POSZ) = Mem.load Mfloat32 m pool (j * OSZ + O_POSZ) ->
+  Mem.load Mint16signed m' pool (j * OSZ + O_FLAGS) = Mem.load Mint16signed m pool (j * OSZ + O_FLAGS) ->
+  hsl_at ge pool m j -> hsl_at ge pool m' j.
+Proof.
+  intros ge pool m m' j Rr Lb Lx Ly Lz Lf (R & (b & Hb & B) & (Px & Py & Pz) & F).
+  split; [ rewrite Rr; exact R | split; [ exists b; rewrite Lb; exact (conj Hb B) | ] ].
+  split; [ unfold can_pos; rewrite Lx, Ly, Lz; exact (conj Px (conj Py Pz)) | rewrite Lf; exact F ].
+Qed.
+
+Lemma hs_tie_ext : forall ge pool m m' rs rs',
+  (forall j, In j (concat rs') -> In j (concat rs) /\ runs ge pool m' j HSTARS = runs ge pool m j HSTARS
+     /\ Mem.load Mint32 m' pool (j * OSZ + O_BHV) = Mem.load Mint32 m pool (j * OSZ + O_BHV)) ->
+  hs_tie ge pool m rs -> hs_tie ge pool m' rs'.
+Proof.
+  intros ge pool m m' rs rs' K T j Hj (b & Hb & Lb). destruct (K j Hj) as (Hj0 & Er & Eb).
+  rewrite Er. apply (T j Hj0). exists b. rewrite <- Eb. exact (conj Hb Lb).
+Qed.
+
+Lemma hs_tie_same : forall ge pool m m' rs,
+  (forall j, runs ge pool m' j HSTARS = runs ge pool m j HSTARS) ->
+  (forall j, In j (concat rs) ->
+     Mem.load Mint32 m' pool (j * OSZ + O_BHV) = Mem.load Mint32 m pool (j * OSZ + O_BHV)) ->
+  hs_tie ge pool m rs -> hs_tie ge pool m' rs.
+Proof.
+  intros ge pool m m' rs R B. apply hs_tie_ext. intros j Hj. exact (conj Hj (conj (R j) (B j Hj))).
+Qed.
+
+Lemma hsl_ok_ext : forall ge pool m m' rs rs',
+  (forall j, In j (nth HS_LIST rs []) -> hsl_at ge pool m j -> In j (nth HS_LIST rs' []) /\ hsl_at ge pool m' j) ->
+  (hs_tie ge pool m rs -> hs_tie ge pool m' rs') ->
+  hsl_ok ge pool m rs -> hsl_ok ge pool m' rs'.
+Proof.
+  intros ge pool m m' rs rs' K T ((j & Hj & C) & Tc).
+  split; [ exists j; exact (K j Hj C) | exact (T Tc) ].
+Qed.
+
 Definition coin2_ok (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Prop :=
-  (exists k, In k (concat rs) /\ coin2_at ge pool m k) /\ rcount_ok ge pool m rs /\ rc_tie ge pool m rs.
+  (exists k, In k (concat rs) /\ coin2_at ge pool m k) /\ rcount_ok ge pool m rs /\ rc_tie ge pool m rs
+  /\ hsl_ok ge pool m rs.
 
 (* the keep: the cells the clause reads, unwritten *)
 Lemma coin2_at_ext : forall ge pool m m' k,
@@ -2060,10 +2145,11 @@ Lemma coin2_ok_ext : forall ge pool m m' rs rs',
   (forall k, In k (concat rs) -> coin2_at ge pool m k -> In k (concat rs') /\ coin2_at ge pool m' k) ->
   (rcount_ok ge pool m rs -> rcount_ok ge pool m' rs') ->
   (rc_tie ge pool m rs -> rc_tie ge pool m' rs') ->
+  (hsl_ok ge pool m rs -> hsl_ok ge pool m' rs') ->
   coin2_ok ge pool m rs -> coin2_ok ge pool m' rs'.
 Proof.
-  intros ge pool m m' rs rs' K R T ((k & Hk & C) & Rc & Tc).
-  split; [ exists k; exact (K k Hk C) | exact (conj (R Rc) (T Tc)) ].
+  intros ge pool m m' rs rs' K R T H ((k & Hk & C) & Rc & Tc & Hc).
+  split; [ exists k; exact (K k Hk C) | exact (conj (R Rc) (conj (T Tc) (H Hc))) ].
 Qed.
 
 (* the tie's keep: scripts, oBehavior and ring 6 membership kept *)
@@ -3844,6 +3930,46 @@ Proof.
   - apply existsb_exists in Hn as (x & Hx & E). apply Z.eqb_eq in E. subst x. exact Hx.
 Qed.
 
+(* C6's checker: the hidden star *)
+Definition hsl_at_b (ge : genv) (pool : block) (m : mem) (j : Z) : bool :=
+  runs ge pool m j HSTARS && is_bhv_b ge pool m HSTARS j
+  && oveq (CM.load Mfloat32 m pool (j * OSZ + O_POSX)) (f32z HSX)
+  && oveq (CM.load Mfloat32 m pool (j * OSZ + O_POSY)) (f32z HSY)
+  && oveq (CM.load Mfloat32 m pool (j * OSZ + O_POSZ)) (f32z HSZ)
+  && match CM.load Mint16signed m pool (j * OSZ + O_FLAGS) with
+     | Some (Vint f) => Int.eq (Int.and f Int.one) Int.one | _ => false end.
+
+Definition hsl_b (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : bool :=
+  existsb (hsl_at_b ge pool m) (nth HS_LIST rs [])
+  && forallb (fun j => if is_bhv_b ge pool m HSTARS j then runs ge pool m j HSTARS else true) (concat rs).
+
+Lemma is_bhv_b_sound' : forall ge pool m bh j, is_bhv_b ge pool m bh j = true -> is_bhv ge pool m j bh.
+Proof.
+  intros ge pool m bh j H. unfold is_bhv_b, ld32 in H. rewrite CM.load_eq in H.
+  destruct (Genv.find_symbol ge bh) as [b|] eqn:Sb; [ | discriminate H ].
+  destruct (Mem.load Mint32 m pool (j * OSZ + O_BHV)) as [v|] eqn:Lv; [ | discriminate H ].
+  rewrite (veqb_eq _ _ H) in Lv. exists b. exact (conj Sb Lv).
+Qed.
+
+Lemma hsl_b_sound : forall ge pool m rs, hsl_b ge pool m rs = true -> hsl_ok ge pool m rs.
+Proof.
+  intros ge pool m rs H. unfold hsl_b in H. apply andb_prop in H as [He Ht]. split.
+  - apply existsb_exists in He as (j & Hj & C). exists j. split; [ exact Hj | ].
+    unfold hsl_at_b in C.
+    apply andb_prop in C as [C Hf]. apply andb_prop in C as [C Hz]. apply andb_prop in C as [C Hy].
+    apply andb_prop in C as [C Hx]. apply andb_prop in C as [Hr Hbh].
+    rewrite CM.load_eq in Hx, Hy, Hz, Hf.
+    split; [ exact Hr | split; [ exact (is_bhv_b_sound' _ _ _ _ _ Hbh) | split ] ].
+    + unfold can_pos. split; [ exact (oveq_eq _ _ Hx) | split; [ exact (oveq_eq _ _ Hy) | exact (oveq_eq _ _ Hz) ] ].
+    + destruct (Mem.load Mint16signed m pool (j * OSZ + O_FLAGS)) as [[| f | | | |]|]; try discriminate Hf.
+      exists f. split; [ reflexivity | exact (Int.same_if_eq _ _ Hf) ].
+  - intros j Hj Hb. pose proof (proj1 (forallb_forall _ _) Ht j Hj) as Hc. cbv beta in Hc.
+    destruct (is_bhv_b ge pool m HSTARS j) eqn:E; [ exact Hc | ].
+    exfalso. destruct Hb as (b & Sb & Lb). unfold is_bhv_b, ld32 in E. rewrite CM.load_eq, Sb, Lb in E.
+    unfold veqb in E. destruct (Val.eq (Vptr b Ptrofs.zero) (Vptr b Ptrofs.zero)) as [_ | N];
+      [ discriminate E | exact (N eq_refl) ].
+Qed.
+
 Definition ow_chk_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : mem) : bool :=
   match rings m pool la, free_list m pool fl, ld32 m gmo 0 with
   | Some rs, Some fs, Some (Vptr pb po) =>
@@ -3875,6 +4001,7 @@ Definition ow_chk_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : 
       && tie_b ge pool bm m BhvVM.vm_tab sp_scripts rs
       && forallb (pin_b ge pool m) (concat rs) && forallb (can_pin_b ge pool m) (concat rs)
       && existsb (coin2_b ge pool m) (concat rs) && rcount_b ge pool m rs && rc_tie_b ge pool m rs
+      && hsl_b ge pool m rs
       | None => false
       end
   | _, _, _ => false
@@ -3905,6 +4032,7 @@ Proof.
   destruct (ld32 m gmo 0) as [[| | | | | pb po]|] eqn:Hg;
     [ discriminate H .. | | discriminate H ].
   destruct (slot_of (Ptrofs.unsigned po)) as [k|] eqn:Hk; [ | discriminate H ].
+  apply andb_prop in H as [H Hhs].
   apply andb_prop in H as [H Hrt]. apply andb_prop in H as [H Hrc].
   apply andb_prop in H as [H Hc2].
   apply andb_prop in H as [H Hcpin]. apply andb_prop in H as [H Hpin].
@@ -3982,7 +4110,7 @@ Proof.
     apply veqb_eq in Hpo. rewrite <- Hpo. unfold ld32 in Hg. rewrite CM.load_eq in Hg. exact Hg.
   - exact (tie_b_sound _ _ _ _ _ Htie).
   - intros j Hj. exact (pin_b_sound _ _ _ j (proj1 (forallb_forall _ _) Hpin j Hj) (proj1 (forallb_forall _ _) Hcpin j Hj)).
-  - split; [ | exact (conj (rcount_b_sound _ _ _ _ Hrc) (rc_tie_b_sound _ _ _ _ Hrt)) ].
+  - split; [ | exact (conj (rcount_b_sound _ _ _ _ Hrc) (conj (rc_tie_b_sound _ _ _ _ Hrt) (hsl_b_sound _ _ _ _ Hhs))) ].
     apply existsb_exists in Hc2 as (j & Hj & Cj). exists j. exact (conj Hj (coin2_b_sound _ _ _ _ Cj)).
 Qed.
 

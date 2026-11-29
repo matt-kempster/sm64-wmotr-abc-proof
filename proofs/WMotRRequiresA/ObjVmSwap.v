@@ -452,7 +452,9 @@ Section VS.
     (OW.can_traj ge pool m k0 -> OW.can_traj ge pool m' k0) ->
     (OW.lid_at ge pool m k0 -> OW.lid_at ge pool m' k0) ->
     (* 2026-11-29 (C3): and at a bhvRedCoin k0 (ow_coin2 reads its oPosY) *)
-    (OW.runs ge pool m k0 OW.MARIOS = true \/ OW.runs ge pool m k0 OW.REDS = true ->
+    (* C6: and at a bhvHiddenRedCoinStar k0 (ow_coin2's hsl_ok reads its position) *)
+    (OW.runs ge pool m k0 OW.MARIOS = true \/ OW.runs ge pool m k0 OW.REDS = true
+       \/ OW.runs ge pool m k0 OW.HSTARS = true ->
        Mem.load Mfloat32 m' pool (k0 * OW.OSZ + O_POSY) = Mem.load Mfloat32 m pool (k0 * OW.OSZ + O_POSY)) ->
     (forall id b, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false -> Genv.find_symbol ge id = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
@@ -651,7 +653,21 @@ Section VS.
          caller's (HMy) *)
       assert (Rt : forall j id, In id OW.tab_scripts -> OW.runs ge pool m' j id = OW.runs ge pool m j id).
       { intros j id Hid. destruct (Z.eq_dec j k0) as [-> | Ne]; [ exact (runs_k0t id Hid) | exact (runs_ne j Ne id) ]. }
-      apply (OW.coin2_ok_ext ge pool m m' rs rs); [ | | | exact Cc2 ].
+      apply (OW.coin2_ok_ext ge pool m m' rs rs); [ | | | | exact Cc2 ].
+      4: { (* C6: the hidden star's script is a class bit, its cells off the VM
+            cells, its oPosY at k0 the caller's (HMy) *)
+           apply (OW.hsl_ok_ext ge pool m m' rs rs).
+           - intros j Hj Cj. split; [ exact Hj | ].
+             apply (OW.hsl_at_ext ge pool m m' j); [ | | | | | | exact Cj ].
+             + apply Rt. unfold OW.tab_scripts. left; reflexivity.
+             + apply Kv; sv.
+             + apply Kv; sv.
+             + destruct (Z.eq_dec j k0) as [-> | Ne]; [ apply HMy; right; right; exact (proj1 Cj) | apply Kv; sv ].
+             + apply Kv; sv.
+             + apply Kv; sv.
+           - apply (OW.hs_tie_same ge pool m m' rs).
+             + intros j. apply Rt. unfold OW.tab_scripts. left; reflexivity.
+             + intros j _. apply Kv; sv. }
       3: { (* C3' (the tie): scripts are class bits, oBehavior off the VM cells, same rings *)
            apply (OW.rc_tie_ext ge pool m m' rs rs). intros j Hj.
            split; [ exact Hj | split; [ | split; [ apply Kv; sv | exact (fun H => H) ] ] ].
@@ -670,7 +686,7 @@ Section VS.
       + intros j. apply Rt. unfold OW.tab_scripts. left; reflexivity.
       + apply Kv; sv.
       + apply Kv; sv.
-      + destruct (Z.eq_dec c k0) as [-> | Ne]; [ apply HMy; right; exact (proj1 Cc) | apply Kv; sv ].
+      + destruct (Z.eq_dec c k0) as [-> | Ne]; [ apply HMy; right; left; exact (proj1 Cc) | apply Kv; sv ].
       + apply Kv; sv.
       + apply Kv; sv.
       + unfold OW.O_INTSTAT. apply Kv; sv.

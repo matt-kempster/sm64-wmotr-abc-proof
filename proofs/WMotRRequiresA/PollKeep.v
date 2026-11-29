@@ -739,7 +739,14 @@ Section OWK.
           [ rewrite (ld32_sk pool Kp) by (unfold OW.O_CMD, OW.OSZ, OW.ccl, FieldWin.ucl_h; lia); reflexivity
           | apply Kp; sk_side ].
     - (* C3 (2026-11-29): coin #2's cells and its parent's are slot fields past 96 *)
-      apply (OW.coin2_ok_ext ge pool m m' rs rs); [ | | | exact Cc2 ].
+      apply (OW.coin2_ok_ext ge pool m m' rs rs); [ | | | | exact Cc2 ].
+      4: { (* C6: the hidden star's cells are slot fields past 96 *)
+           apply (OW.hsl_ok_ext ge pool m m' rs rs).
+           - intros j Hj Cj. split; [ exact Hj | ].
+             apply (OW.hsl_at_ext ge pool m m' j); [ apply (runs_eq ge pool Kp) | apply Kp; sk_side .. | exact Cj ].
+           - apply (OW.hs_tie_same ge pool m m' rs).
+             + intros j. apply (runs_eq ge pool Kp).
+             + intros j _. apply Kp; sk_side. }
       { intros c Hc Cc. split; [ exact Hc | ].
         apply (OW.coin2_at_ext ge pool m m' c); [ | | | | | | | | | | exact Cc ];
           try (intros j); try (apply (runs_eq ge pool Kp)); unfold OW.O_INTSTAT, OW.O_PARENT; apply Kp; sk_side. }
