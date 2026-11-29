@@ -355,7 +355,7 @@ Proof.
     cbn [Mem.loadv] in Hld |- *. exact (Htr _ _ _ _ (or_intror (or_introl Hfs)) Hld).
   - intros gb v Hfs Hld. apply (R8 gb v Hfs).
     exact (Htr _ _ _ _ (or_intror (or_intror (or_introl Hfs))) Hld).
-  - intros tb ofs b o Hfs Hld. apply (R9 tb ofs b o Hfs).
+  - intros tb ofs v Hfs Hld. apply (R9 tb ofs v Hfs).
     exact (Htr _ _ _ _ (or_intror (or_intror (or_intror (or_introl Hfs)))) Hld).
   - intros gid kb ofs v Hgid Hfs Hld. apply (R10 gid kb ofs v Hgid Hfs).
     exact (Htr _ _ _ _ (or_intror (or_intror (or_intror (or_intror (ex_intro _ gid (conj Hgid Hfs)))))) Hld).

@@ -132,6 +132,44 @@ Lemma landtab_init_int32_untainted :
      ++ gvar_init mario_actions_moving.v_sBackflipLandAction) = true.
 Proof. vm_compute. reflexivity. Qed.
 
+(* THE HANDLER TABLE'S CELLS (R9, 2026-11-29).  sInteractionHandlers is a
+   writable static of 31 {u32 interactType; handler funptr} entries; its
+   initializer (the generated gvar_init, not a hand-typed table) is a list
+   of 4-byte Init_int32 / Init_addrof cells, so the cell at byte 4 k is the
+   k-th initializer.  idata_val says what a load of such a cell returns:
+   the int, or the address of the named symbol. *)
+Definition itab_init : list init_data := gvar_init interaction.v_sInteractionHandlers.
+
+Definition idata_val (ge : genv) (d : init_data) (v : val) : Prop :=
+  match d with
+  | Init_int32 i => v = Vint i
+  | Init_addrof id o => exists b, Genv.find_symbol ge id = Some b /\ v = Vptr b o
+  | _ => False
+  end.
+
+Definition itab_val (ge : genv) (ofs : Z) (v : val) : Prop :=
+  exists k d, ofs = 4 * Z.of_nat k /\ nth_error itab_init k = Some d /\ idata_val ge d v.
+
+(* every cell is an int or a censused handler's address at offset 0 *)
+Definition itab_cell_ok (d : init_data) : bool :=
+  match d with
+  | Init_int32 _ => true
+  | Init_addrof i o => mem_id i interaction_handler_ids && Ptrofs.eq o Ptrofs.zero
+  | _ => false
+  end.
+
+Lemma itab_shape : forallb itab_cell_ok itab_init = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma itab_len : length itab_init = 62%nat.
+Proof. vm_compute. reflexivity. Qed.
+
+Section MPTR.
+Local Transparent Archi.ptr64.
+Lemma mptr_eq_m32 : Mptr = Mint32.
+Proof. reflexivity. Qed.
+End MPTR.
+
 (* nextblock monotonicity from valid-block preservation: if every block valid
    in m stays valid in m', nextblock does not decrease.  Feeds the R0
    nextblock-bound preservation in MWF_real_transfer -- every operation that
@@ -267,23 +305,23 @@ Section MWFReal.
            Genv.find_symbol (lp_ge lp) interaction._gGlobalTimer = Some gb ->
            Mem.load Mint32 m gb 0 = Some v ->
            forall bb oo, v <> Vptr bb oo)
-    (* R9: ANY pointer-valued Mptr load from the sInteractionHandlers table
-       block aims at a censused handler symbol (ofs 0).  Offset-free on
-       purpose: the table is 31 x 8-byte {u32 interactType; funptr handler}
-       entries, so every 4-aligned Mptr load hits either an Init_int32 slot
-       (a Vint, never matches) or an Init_addrof handler slot -- and the
-       offset-free form spares the walk from tracking the loop counter's
-       range.  Conditional like R2/R5/R6 -- monotone-safe, never a positive
-       load fact.  Consumer: the InterSurface indirect-call arm (find_funct
-       on the loaded value then resolves to a pinned internal body). *)
-    /\ (forall tb (ofs : Z) b o,
+    (* R9: ANY Mint32 (= Mptr) load from the sInteractionHandlers table
+       block returns that cell's BOOT value (itab_val: the k-th initializer
+       of the generated v_sInteractionHandlers at byte 4 k: the interactType
+       int, or the handler's address).  Until 2026-11-29 the row said only
+       that a loaded POINTER is one of the censused handlers; it left the
+       type words and the type -> handler pairing free (FOUND 2026-11-25:
+       GOAL 2's mario_process_interactions row ranged over phantom tables).
+       Conditional like R10 -- monotone-safe, never a positive load fact;
+       kept by the transfer's table-block load preservation (Htable_blk:
+       no store the run performs aims at the table).  Consumers: the
+       InterSurface indirect-call arm (mwf_real_itab, derived) and the
+       per-cell accessor mwf_real_itab_cell. *)
+    /\ (forall tb (ofs : Z) v,
            Genv.find_symbol (lp_ge lp) interaction._sInteractionHandlers
              = Some tb ->
-           Mem.load Mptr m tb ofs = Some (Vptr b o) ->
-           exists fid,
-             In fid interaction_handler_ids /\
-             Genv.find_symbol (lp_ge lp) fid = Some b /\
-             o = Ptrofs.zero)
+           Mem.load Mint32 m tb ofs = Some v ->
+           itab_val (lp_ge lp) ofs v)
     (* R10: any Mint32 load from a knockback-table block is an UNTAINTED
        scalar.  determine_knockback_action loads _bonkAction from these
        tables and the value reaches the action cell through
@@ -430,7 +468,29 @@ Section MWFReal.
         o = Ptrofs.zero.
   Proof.
     intros m tb ofs b o (_ & _ & _ & _ & _ & _ & _ & _ & _ & R9 & _) Hfs Hld.
-    exact (R9 _ _ _ _ Hfs Hld).
+    rewrite mptr_eq_m32 in Hld.
+    destruct (R9 _ _ _ Hfs Hld) as (k & d & _ & Hk & Hv).
+    pose proof (proj1 (forallb_forall _ _) itab_shape d (nth_error_In _ _ Hk)) as Hc.
+    destruct d as [ | | | | | | | i o' ]; cbn in Hv; cbv beta iota delta [itab_cell_ok] in Hc;
+      try contradiction; try discriminate Hv; try discriminate Hc.
+    destruct Hv as (b' & Hb' & E). injection E as <- <-.
+    apply andb_prop in Hc as [Hi Ho].
+    exists i. split; [ | split; [ exact Hb' | exact (Ptrofs.same_if_eq _ _ Ho) ] ].
+    unfold mem_id in Hi. apply existsb_exists in Hi as (x & Hx & Ex).
+    apply Pos.eqb_eq in Ex. subst x. exact Hx.
+  Qed.
+
+  (* the per-cell accessor: a load of cell k of the table returns the k-th
+     boot initializer's value (what discharges a table-at-boot premise) *)
+  Lemma mwf_real_itab_cell : forall m tb k d v, MWF_real m ->
+      Genv.find_symbol (lp_ge lp) interaction._sInteractionHandlers = Some tb ->
+      nth_error itab_init k = Some d ->
+      Mem.load Mint32 m tb (4 * Z.of_nat k) = Some v ->
+      idata_val (lp_ge lp) d v.
+  Proof.
+    intros m tb k d v (_ & _ & _ & _ & _ & _ & _ & _ & _ & R9 & _) Hfs Hk Hld.
+    destruct (R9 _ _ _ Hfs Hld) as (k' & d' & E & Hk' & Hv).
+    assert (k' = k) by lia. subst k'. rewrite Hk in Hk'. injection Hk' as <-. exact Hv.
   Qed.
 
   (* the R10 projection: the untainted knockback-table row the dka
@@ -750,9 +810,9 @@ Section MWFReal.
       apply (Htr Mint32 gb 0 v);
         [ right; right; right; left; exact Hfs | exact Hld ].
     - (* R9 *)
-      intros tb ofs b o Hfs Hld.
+      intros tb ofs v Hfs Hld.
       eapply R9; [ exact Hfs | ].
-      apply (Htr Mptr tb ofs (Vptr b o));
+      apply (Htr Mint32 tb ofs v);
         [ right; right; right; right; left; exact Hfs | exact Hld ].
     - (* R10 *)
       intros gid kb ofs v Hgid Hfs Hld.
@@ -1331,7 +1391,7 @@ Section MWFReal.
       eapply Mem.load_store_other;
         [ exact Hst | left; exact (proj1 (Hgtimer_blk _ Hfs)) ].
     - (* R9: the table block is not bm *)
-      intros tb ofs2 b o Hfs Hld.
+      intros tb ofs2 v Hfs Hld.
       eapply R9; [ exact Hfs | ].
       rewrite <- Hld. symmetry.
       eapply Mem.load_store_other;
@@ -1595,7 +1655,7 @@ Section MWFReal.
       eapply Mem.load_store_other;
         [ exact Hst | left; exact (proj1 (Hgtimer_blk _ Hfs)) ].
     - (* R9: the table block is not bm *)
-      intros tb ofs2 b o Hfs Hld.
+      intros tb ofs2 v Hfs Hld.
       eapply R9; [ exact Hfs | ].
       rewrite <- Hld. symmetry.
       eapply Mem.load_store_other;
@@ -1853,7 +1913,7 @@ Section MWFReal.
       eapply Mem.load_store_other;
         [ exact Hst | left; exact (proj1 (Hgtimer_blk _ Hfs)) ].
     - (* R9: the table block is not bm *)
-      intros tb ofs2 b o Hfs Hld.
+      intros tb ofs2 v Hfs Hld.
       eapply R9; [ exact Hfs | ].
       rewrite <- Hld. symmetry.
       eapply Mem.load_store_other;
@@ -1990,7 +2050,7 @@ Section MWFReal.
       intros gb v Hfs Hld. apply (R8 gb v Hfs).
       rewrite <- Hld. symmetry. apply Hoth. left. exact (proj1 (Hgtimer_blk _ Hfs)).
     - (* R9 *)
-      intros tb ofs b o Hfs Hld. apply (R9 tb ofs b o Hfs).
+      intros tb ofs v Hfs Hld. apply (R9 tb ofs v Hfs).
       rewrite <- Hld. symmetry. apply Hoth. left. exact (proj1 (Htable_blk _ Hfs)).
     - (* R10 *)
       intros gid kb ofs v Hgid Hfs Hld. apply (R10 gid kb ofs v Hgid Hfs).
