@@ -1232,6 +1232,24 @@ all in `Unwired/`, and the theorem moved nowhere. See
          bhvStar, a cut script).  The star family is no longer a slot-kind
          case; it is the open spawn obligations above.  NO star-family spawn
          is closed.
+       2026-11-29 C2 Mario's object oPosY: CLAUSE ADDED, boot-checked, keeps
+       OPEN (NOT repaired; closes nothing; no premise; non-vacuity window NOT
+       closed).  Slot table row 4 (ObjWorld: MARIOS = bhvMario, cell
+       (Mfloat32, O_POSY = 164), my_chk; flat, in tab_scripts / tab_cells):
+       a slot running bhvMario holds a finite f32 oPosY in [-11000, 2796]
+       (Phi's bounds on pos[1]; mario_y_at, mario_y_real).  Boot: ow_chk
+       (StartTerrain) passes.  Proved keepers keep it as an unwritten cell
+       (tab_at_scr / pin_at_eq'); where a cannon base's ADD_FLOAT moves k0's
+       oPosY, tab_at_scr_my asks the cell only at a bhvMario slot
+       (ObjVmSwap.tab_v's HMy; CannonKeep: k0 runs bhvCannon).  OPEN, inside
+       native_res: ("bhvMario", 9, "bhv_mario_update") -- the key keep,
+       copy_mario_state_to_object stores oPosY := pos[1] after
+       execute_mario_action (the hole gives Phi, Phi bounds pos[1]); bhvMario
+       words 7 (try_print_debug_mario_level_info) and 11
+       (try_do_mario_debug_object_spawn) not writing the cell; every live
+       residual native site not writing gMarioObject's oPosY.  dtf_keep
+       stays open; it asks nothing at Mario's slot (NativeSweep.mario_no_dtf).
+       TRUST.md row 0.3's "Mario object y = pos[1]" is still ASSUMED.
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.

@@ -306,14 +306,22 @@ Section VS.
 
   (* 2026-11-25: the lid row (OW.lid_at) reads k0's position and home,
      by its command offset: the caller's (HLt), as the trajectory's *)
+  (* 2026-11-29 (C2): row 4 (bhvMario's oPosY) reads k0's oPosY, which a
+     cannon base's ADD_FLOAT moves; the caller keeps it at a bhvMario k0 (HMy) *)
   Lemma tab_v : (OW.lid_at ge pool m k0 -> OW.lid_at ge pool m' k0) ->
+    (OW.runs ge pool m k0 OW.MARIOS = true ->
+       Mem.load Mfloat32 m' pool (k0 * OW.OSZ + O_POSY) = Mem.load Mfloat32 m pool (k0 * OW.OSZ + O_POSY)) ->
     forall k, OW.tab_at ge pool m k -> OW.tab_at ge pool m' k.
   Proof.
-    intros HLt k. apply (OW.tab_at_scr ge pool m m' k).
+    intros HLt HMy k. apply (OW.tab_at_scr_my ge pool m m' k).
     - intros id Hid. destruct (Z.eq_dec k k0) as [-> | Ne]; [ exact (runs_k0t id Hid) | exact (runs_ne k Ne id) ].
-    - intros c Hc. unfold OW.tab_cells in Hc. cbn [In] in Hc.
-      destruct (Z.eq_dec k k0) as [-> | Ne];
-        repeat (destruct Hc as [<- | Hc]; [ cbn [fst snd]; apply Kv; sv | ]); destruct Hc.
+    - intros c Hc Nc. unfold OW.tab_cells in Hc. cbn [In] in Hc.
+      destruct (Z.eq_dec k k0) as [-> | Ne].
+      + repeat (destruct Hc as [<- | Hc]; [ cbn [fst snd]; apply Kv; sv | ]).
+        destruct Hc as [<- | []]. exfalso. exact (Nc eq_refl).
+      + repeat (destruct Hc as [<- | Hc]; [ cbn [fst snd]; apply Kv; sv | ]); destruct Hc.
+    - destruct (Z.eq_dec k k0) as [-> | Ne]; [ exact HMy | ].
+      intros _. apply Kv; sv.
     - destruct (Z.eq_dec k k0) as [-> | Ne]; [ exact HLt | ].
       apply (OW.lid_at_eq ge pool m m' k); [ exact (ld32_v k OW.O_CMD ltac:(sv) ltac:(sv) ltac:(sv) ltac:(sv) (or_introl Ne)) | ].
       intros c Hc. unfold OW.lid_cells in Hc. cbn [In] in Hc.
@@ -443,6 +451,8 @@ Section VS.
     (v_s st' = OW.CANS -> (7 <= v_i st' /\ v_i st' < 1000)%nat) ->
     (OW.can_traj ge pool m k0 -> OW.can_traj ge pool m' k0) ->
     (OW.lid_at ge pool m k0 -> OW.lid_at ge pool m' k0) ->
+    (OW.runs ge pool m k0 OW.MARIOS = true ->
+       Mem.load Mfloat32 m' pool (k0 * OW.OSZ + O_POSY) = Mem.load Mfloat32 m pool (k0 * OW.OSZ + O_POSY)) ->
     (forall id b, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false -> Genv.find_symbol ge id = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     PK.surf_keep m m' ge ->
@@ -456,7 +466,7 @@ Section VS.
        OW.mcoll_ok pool gmo m -> OW.mcoll_ok pool gmo m') ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros bm HCn HCt HLt K KS KC Kbm KSc KNC KMC
+    intros bm HCn HCt HLt HMy K KS KC Kbm KSc KNC KMC
       (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     rewrite Hpool in S1. injection S1 as <-.
     assert (Kl := K object_list_processor._gObjectListArray la ltac:(iow) ltac:(vm_compute; reflexivity) S2).
@@ -606,7 +616,7 @@ Section VS.
       destruct (Z.eq_dec k k0) as [-> | Ne].
       + (* k0 *)
         destruct Hy0 as [E | (_ & Np & Hx)].
-        * apply (OW.pin_at_eq ge pool m m' k0 R); [ | | exact (fun _ => HCt (proj1 (proj2 (proj2 (proj2 (Cpin k0 Hk)))))) | exact (tab_v HLt k0) | exact (Cpin k0 Hk) ].
+        * apply (OW.pin_at_eq ge pool m m' k0 R); [ | | exact (fun _ => HCt (proj1 (proj2 (proj2 (proj2 (Cpin k0 Hk)))))) | exact (tab_v HLt HMy k0) | exact (Cpin k0 Hk) ].
           -- intros ch off Hoff Hch.
              assert (Hs : size_chunk ch = 4) by (destruct Hch as [-> | ->]; reflexivity).
              unfold OW.pin_offs0, OW.O_BPARAMS in Hoff. cbn [In] in Hoff.
@@ -616,12 +626,12 @@ Section VS.
              exact (E ch).
           -- intros _. exact (can_k0 HCn).
         * destruct (Cpin k0 Hk) as (T0 & _ & _).
-          split; [ | split; [ | split; [ exact (can_k0 HCn) | split; [ exact (HCt (proj1 (proj2 (proj2 (proj2 (Cpin k0 Hk)))))) | exact (tab_v HLt k0 (proj2 (proj2 (proj2 (proj2 (Cpin k0 Hk)))))) ] ] ] ].
+          split; [ | split; [ | split; [ exact (can_k0 HCn) | split; [ exact (HCt (proj1 (proj2 (proj2 (proj2 (Cpin k0 Hk)))))) | exact (tab_v HLt HMy k0 (proj2 (proj2 (proj2 (proj2 (Cpin k0 Hk)))))) ] ] ] ].
           -- intros t Lt. rewrite Kv in Lt by sv. destruct (T0 t Lt) as (T1 & T2 & _).
              rewrite (R OW.POLES ltac:(left; reflexivity)), (R OW.CANS ltac:(right; left; reflexivity)). split; [ exact T1 | split; [ exact T2 | ] ].
              intros Hc Ht. exact (Hx t Lt Hc Ht).
           -- rewrite (R OW.POLES ltac:(left; reflexivity)), Np. intros F; discriminate F.
-      + apply (OW.pin_at_eq ge pool m m' k R); [ | | | exact (tab_v HLt k) | exact (Cpin k Hk) ].
+      + apply (OW.pin_at_eq ge pool m m' k R); [ | | | exact (tab_v HLt HMy k) | exact (Cpin k Hk) ].
         * intros ch off Hoff Hch.
           assert (Hs : size_chunk ch = 4) by (destruct Hch as [-> | ->]; reflexivity).
           unfold OW.pin_offs0, OW.O_BPARAMS in Hoff. cbn [In] in Hoff.

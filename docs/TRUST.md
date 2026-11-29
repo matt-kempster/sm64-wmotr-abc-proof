@@ -1161,6 +1161,22 @@ without pressing A".*
   `gCurrCourseNum` outside 1..15 lands as a proved invariant clause, and
   until then it is open. No star-family spawn is closed. Still FOUND: red
   coin 7 -> 8, hidden-star init.
+  **MARIO'S OBJECT oPosY 2026-11-29 (C2: clause ADDED, boot-checked, keeps
+  OPEN; not a repair, closes nothing, no new premise, the non-vacuity
+  window is NOT closed).** Slot table row 4 (`ObjWorld.MARIOS`, flat): a
+  slot running bhvMario holds at oPosY a finite f32 in [-11000, 2796],
+  Φ's bounds on pos[1] (`mario_y_at`, `mario_y_real`). Without it a
+  phantom state put Mario's object at red coin #2 (y = 3140). `ow_chk`
+  passes at boot (`StartTerrain`). Proved keepers keep it as a cell they
+  do not write (`tab_at_scr`; `tab_at_scr_my` where a cannon base moves
+  oPosY: `ObjVmSwap.tab_v`, `CannonKeep`). OPEN, inside `native_res`:
+  `("bhvMario", 9, "bhv_mario_update")`, whose
+  `copy_mario_state_to_object` stores oPosY := pos[1] (the key keep);
+  bhvMario words 7 and 11 (`try_print_debug_mario_level_info`,
+  `try_do_mario_debug_object_spawn`) not writing it; every live residual
+  native site not writing gMarioObject's oPosY. `dtf_keep` stays open; it
+  asks nothing at Mario's slot (`NativeSweep.mario_no_dtf`). Row 0.3's
+  assumption (Mario object y = pos[1] at collision time) is NOT proved.
 - **Objects (2026-10-26): one real call.** `HeightFrame.play_frame_step` is now poll ; PRE ;
   `seg_objects_spec` ; POST ; render walk, and `seg_objects_spec` is `ObjPhase.objects_call`:
   the generated `area_update_objects` as one `eval_funcall`. The old `seg_platform` / action /

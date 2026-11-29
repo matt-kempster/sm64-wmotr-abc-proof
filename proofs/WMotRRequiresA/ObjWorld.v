@@ -1232,6 +1232,44 @@ Proof.
   rewrite Ec, (Hfr (Ptrofs.unsigned o') (Ptrofs.unsigned o2)). exact H.
 Qed.
 
+(* row 4's cell is read only at a slot running bhvMario: a keeper that may
+   move oPosY (a cannon base's ADD_FLOAT, ObjVmSwap's k0) keeps the table
+   when the cell is kept at a bhvMario slot *)
+Lemma tab_at_scr_my : forall ge pool m m' k,
+  (forall id, In id tab_scripts -> runs ge pool m' k id = runs ge pool m k id) ->
+  (forall c, In c tab_cells -> c <> (Mfloat32, O_POSY) ->
+     Mem.load (fst c) m' pool (k * OSZ + snd c) = Mem.load (fst c) m pool (k * OSZ + snd c)) ->
+  (runs ge pool m k MARIOS = true ->
+     Mem.load Mfloat32 m' pool (k * OSZ + O_POSY) = Mem.load Mfloat32 m pool (k * OSZ + O_POSY)) ->
+  (lid_at ge pool m k -> lid_at ge pool m' k) ->
+  tab_at ge pool m k -> tab_at ge pool m' k.
+Proof.
+  intros ge pool m m' k R L LY LL H. unfold tab_at in *. rewrite forallb_forall in *. intros r Hr.
+  specialize (H r Hr). destruct (tab_rows r Hr) as [-> | (Hsr & Hcr & Hfr)]; [ exact (LL H) | ].
+  assert (Ec : runs ge pool m k (tr_s r) = true ->
+            rd_cells m' pool (k * OSZ) (tr_cells r) = rd_cells m pool (k * OSZ) (tr_cells r)).
+  { intros Rm. unfold rd_cells. apply map_ext_in. intros [ch off] Hc. rewrite !CM.load_eq.
+    destruct (chunk_eq ch Mfloat32) as [-> | N1];
+      [ destruct (Z.eq_dec off O_POSY) as [-> | N2] | ].
+    2: exact (L _ (Hcr _ Hc) (fun E => N2 (f_equal snd E))).
+    2: exact (L _ (Hcr _ Hc) (fun E => N1 (f_equal fst E))).
+    cbn [fst snd]. apply LY. unfold slot_tab in Hr.
+    destruct Hr as [<- | [<- | [<- | [<- | []]]]].
+    - exfalso. cbn [tr_cells In] in Hc. repeat (destruct Hc as [Hc | Hc]; [ discriminate Hc | ]). exact Hc.
+    - exfalso. cbn [tr_cells In] in Hc. repeat (destruct Hc as [Hc | Hc]; [ discriminate Hc | ]). exact Hc.
+    - exfalso. unfold tab_scripts in Hsr. cbn [tr_s LID_ROW In] in Hsr.
+      repeat (destruct Hsr as [E | Hsr]; [ vm_compute in E; discriminate E | ]). exact Hsr.
+    - exact Rm. }
+  pose proof (R (tr_s r) Hsr) as Rr.
+  unfold row_b in *. unfold runs, sym_is in Rr, Ec.
+  destruct (Genv.find_symbol ge (tr_s r)) as [b |]; [ | reflexivity ].
+  destruct (ld32 m' pool (k * OSZ + O_CMD)) as [[| | | | | b' o'] |]; try reflexivity.
+  destruct (Pos.eqb b' b) eqn:Eb; [ cbn [negb orb] | reflexivity ].
+  destruct (ld32 m pool (k * OSZ + O_CMD)) as [[| | | | | b2 o2] |]; try discriminate Rr.
+  rewrite <- Rr in H, Ec. cbn [negb orb] in H.
+  rewrite (Ec eq_refl), (Hfr (Ptrofs.unsigned o') (Ptrofs.unsigned o2)). exact H.
+Qed.
+
 Definition pin_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   (forall t, Mem.load Mint32 m pool (k * OSZ + O_INTERACT_TYPE) = Some (Vint t) ->
      (Int.unsigned t = INTERACT_POLE -> runs ge pool m k POLES = true)
