@@ -543,7 +543,7 @@ Section EX.
       - unfold OW.ld32. rewrite !CM.load_eq. exact (LM' Mint32 _).
       - intros c _. exact (LM' (fst c) _). }
     exact (ObjVmSwap.obj_w_vm_swap g m2 G pool k0 Kv st0 st' H1 V0 (vm_at_cut st' V1) HQ (or_introl Hy0) Hpool
-             bm HCn HCt2 HLt2 K KS KC Kbm KSc KNC KMC How).
+             bm HCn HCt2 HLt2 (fun _ => Hy0 Mfloat32) K KS KC Kbm KSc KNC KMC How).
   Qed.
 
   (* ---- THE EXIT ---- *)

@@ -372,3 +372,18 @@ Proof.
   unfold can_pos. rewrite Ex, Ey, Ez. exact (conj Hx (conj Hy Hz)).
 Qed.
 End LidSpawn.
+
+(* ---------------------------------------------------------------------- *)
+(* 7. Slot table row 4 (C2, 2026-11-25): Mario's object oPosY.  The one   *)
+(*    script command that stores an object's oPosY is DROP_TO_FLOOR       *)
+(*    (0x1E; SET_FLOAT / ADD_FLOAT / SUM_FLOAT reach only the census      *)
+(*    windows, FieldWinCensus, which miss fields 6-8).  No reachable      *)
+(*    bhvMario state is a DROP_TO_FLOOR word, so the open residual        *)
+(*    BhvStep.dtf_keep asks nothing of row 4 at Mario's slot.  The row's  *)
+(*    keeping store is copy_mario_state_to_object, inside native_res at   *)
+(*    ("bhvMario", 9, "bhv_mario_update") (special_live_sites_value).     *)
+(* ---------------------------------------------------------------------- *)
+(* PERF TRAP: stated inline (see BhvStep.chk42_ok) *)
+Lemma mario_no_dtf :
+  forallb (fun st => implb (opc st =? 30) (negb (Pos.eqb (v_s st) ObjWorld.MARIOS))) vm_tab = true.
+Proof. vm_compute. reflexivity. Qed.

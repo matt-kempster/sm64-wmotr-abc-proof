@@ -1248,6 +1248,39 @@ all in `Unwired/`, and the theorem moved nowhere. See
          bhvStar, a cut script).  The star family is no longer a slot-kind
          case; it is the open spawn obligations above.  NO star-family spawn
          is closed.
+       2026-11-29 C2 Mario's object oPosY: CLAUSE ADDED, boot-checked, keeps
+       OPEN (NOT repaired; closes nothing; no premise; non-vacuity window NOT
+       closed).  Slot table row 4 (ObjWorld: MARIOS = bhvMario, cell
+       (Mfloat32, O_POSY = 164), my_chk; flat, in tab_scripts / tab_cells):
+       a slot running bhvMario holds a finite f32 oPosY in [-11000, 2796]
+       (Phi's bounds on pos[1]; mario_y_at, mario_y_real).  Boot: ow_chk
+       (StartTerrain) passes.  Proved keepers keep it as an unwritten cell
+       (tab_at_scr / pin_at_eq'); where a cannon base's ADD_FLOAT moves k0's
+       oPosY, tab_at_scr_my asks the cell only at a bhvMario slot
+       (ObjVmSwap.tab_v's HMy; CannonKeep: k0 runs bhvCannon).  OPEN, inside
+       native_res: ("bhvMario", 9, "bhv_mario_update") -- the key keep,
+       copy_mario_state_to_object stores oPosY := pos[1] after
+       execute_mario_action (the hole gives Phi, Phi bounds pos[1]); bhvMario
+       words 7 (try_print_debug_mario_level_info) and 11
+       (try_do_mario_debug_object_spawn) not writing the cell; every live
+       residual native site not writing gMarioObject's oPosY.  dtf_keep
+       stays open; it asks nothing at Mario's slot (NativeSweep.mario_no_dtf).
+       TRUST.md row 0.3's "Mario object y = pos[1]" is still ASSUMED.
+       2026-11-29 C3 red coin #2: CLAUSE ADDED, boot-checked, keeps OPEN
+       (NOT repaired; closes nothing; no premise; window NOT closed).
+       ObjWorld.ow_coin2 (coin2_ok; NOT a table row: it says a slot
+       EXISTS): a listed slot runs bhvRedCoin (script + oBehavior) at
+       (2735, 3140, -3085) (coin2_macro: 2nd of 8 red-coin macros), active,
+       INTERACTED (oInteractStatus bit 15) clear, parentObj = itself or a
+       bhvHiddenRedCoinStar slot with counter < 8.  Flat.  Boot: ow_chk
+       (coin2_b).  REDS joins tab_scripts (class bit only, no row).
+       Keepers (coin2_at_ext): PollKeep, ObjVmSwap (HMy now MARIOS or
+       REDS), UnloadOw.  OPEN: native_res bhvRedCoin@10 bhv_red_coin_loop
+       (needs the COUNT form counter + live coins <= 8 to keep "< 8");
+       bhvHiddenRedCoinStar@2 init, @5 loop; gsfr_keep at bhvRedCoin@5
+       bhv_init_room, @7 bhv_red_coin_init; Mario's INTERACTED store
+       (bhvMario@9, C4(ii)); other natives / open ghost rows.
+       Still FOUND: red coin 7 -> 8, hidden-star init.
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.

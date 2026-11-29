@@ -1163,6 +1163,45 @@ without pressing A".*
   `lvl_ids` footprint checks). The site stays open until a consumer
   lemma uses the pin. No star-family spawn is closed. Still FOUND: red
   coin 7 -> 8, hidden-star init.
+  **MARIO'S OBJECT oPosY 2026-11-29 (C2: clause ADDED, boot-checked, keeps
+  OPEN; not a repair, closes nothing, no new premise, the non-vacuity
+  window is NOT closed).** Slot table row 4 (`ObjWorld.MARIOS`, flat): a
+  slot running bhvMario holds at oPosY a finite f32 in [-11000, 2796],
+  Φ's bounds on pos[1] (`mario_y_at`, `mario_y_real`). Without it a
+  phantom state put Mario's object at red coin #2 (y = 3140). `ow_chk`
+  passes at boot (`StartTerrain`). Proved keepers keep it as a cell they
+  do not write (`tab_at_scr`; `tab_at_scr_my` where a cannon base moves
+  oPosY: `ObjVmSwap.tab_v`, `CannonKeep`). OPEN, inside `native_res`:
+  `("bhvMario", 9, "bhv_mario_update")`, whose
+  `copy_mario_state_to_object` stores oPosY := pos[1] (the key keep);
+  bhvMario words 7 and 11 (`try_print_debug_mario_level_info`,
+  `try_do_mario_debug_object_spawn`) not writing it; every live residual
+  native site not writing gMarioObject's oPosY. `dtf_keep` stays open; it
+  asks nothing at Mario's slot (`NativeSweep.mario_no_dtf`). Row 0.3's
+  assumption (Mario object y = pos[1] at collision time) is NOT proved.
+  **RED COIN #2 2026-11-29 (C3: clause ADDED, boot-checked, keeps OPEN;
+  not a repair, closes nothing, no new premise, the non-vacuity window is
+  NOT closed).** `ObjWorld.ow_coin2` (`coin2_ok`, flat): a listed slot
+  runs bhvRedCoin (script and oBehavior) at (2735, 3140, -3085), the
+  second of the level's eight bhvRedCoin macro objects (`coin2_macro`);
+  it is active, its INT_STATUS_INTERACTED bit (oInteractStatus bit 15) is
+  clear, and its parentObj is itself (spawn_macro_objects) or a slot
+  running bhvHiddenRedCoinStar whose oHiddenStarTriggerCounter is < 8
+  (bhv_red_coin_init). `ow_chk` checks it at boot (`coin2_b`,
+  `StartTerrain`). Proved keepers keep it as cells they do not write
+  (`coin2_at_ext`): `PollKeep.obj_w_slots_h`, `ObjVmSwap.obj_w_vm_swap`
+  (bhvRedCoin is a class bit; k0's oPosY is the caller's, `CannonKeep`),
+  `UnloadOw` (coin #2 is active, so not the freed slot). OPEN, by name:
+  `native_res` at ("bhvRedCoin", 10, "bhv_red_coin_loop") -- its
+  counter += 1 for another coin can break "< 8"; that keep needs the
+  count form (counter + live uncollected coins <= 8), not stated here;
+  ("bhvHiddenRedCoinStar", 2, init) and (.., 5, loop); `gsfr_keep`
+  (already open) at bhvRedCoin's self-clean natives bhv_init_room (word
+  5) and bhv_red_coin_init (word 7, the parentObj store); Mario's
+  interactions storing INTERACTED on coin #2, inside ("bhvMario", 9,
+  "bhv_mario_update"), owned by C4(ii); every other live residual native
+  and open ghost row not writing coin #2's cells. Still FOUND: red coin
+  7 -> 8, hidden-star init.
 - **Objects (2026-10-26): one real call.** `HeightFrame.play_frame_step` is now poll ; PRE ;
   `seg_objects_spec` ; POST ; render walk, and `seg_objects_spec` is `ObjPhase.objects_call`:
   the generated `area_update_objects` as one `eval_funcall`. The old `seg_platform` / action /

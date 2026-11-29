@@ -252,7 +252,7 @@ Proof.
   intros ge bm pool la fl gol gmo sdp gdi m m' rs fs i l1 k l2 S1 S2 S3 S4 S5 S6 S7 C Hi El Ina R' F' G' A'
     K KN Kbm KSc Ku.
   destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin].
+                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2].
   assert (Hpl : pool <> la).
   { intros E. subst la. refine (Genv.global_addresses_distinct ge _ S1 S2 eq_refl). vm_compute. discriminate. }
   pose proof (proj1 (ObjRing.rings_iff pool m la rs Hpl) Cr) as (Hlen & Henc).
@@ -472,4 +472,29 @@ Proof.
     unfold OW.pin_offs, OW.O_BPARAMS in Hoff. cbn [In] in Hoff.
     apply (SK pool k m m' Ku j Nj); try rewrite Hs;
       destruct Hoff as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]]]]]]; ks.
+  - (* C3 (2026-11-29): coin #2 is active, so it is not k; its cells and its
+       parent's (command pointer, counter) are fields from 118 on *)
+    apply (OW.coin2_ok_ext ge pool m m' rs rs'); [ | exact Cc2 ].
+    intros c Hc Cc.
+    assert (Nc : c <> k).
+    { intros ->. destruct Cc as (_ & _ & _ & (f & Lf & Ef) & _).
+      destruct Ina as (a & La & Ea). rewrite Lf in La. injection La as <-. rewrite Ef in Ea.
+      vm_compute in Ea. discriminate Ea. }
+    split.
+    { unfold rs'. rewrite (concat_new rs l1 l2 i Hlen'). rewrite (concat_old rs l1 l2 i k Hlen' El) in Hc.
+      apply in_app_or in Hc as [H | H]; apply in_or_app; [ left; exact H | right ].
+      apply in_app_or in H as [H | H]; [ | apply in_or_app; right; exact H ].
+      apply in_or_app; left. apply in_app_or in H as [H | [E | H]]; apply in_or_app;
+        [ left; exact H | exfalso; exact (Nc (eq_sym E)) | right; exact H ]. }
+    apply (OW.coin2_at_ext ge pool m m' c); [ | | | | | | | | | | exact Cc ].
+    + exact (runs_u ge pool k m m' Ku c Nc OW.REDS).
+    + intros j. unfold OW.runs, OW.ld32. rewrite !OW.CM.load_eq, (Ku Mint32 j OW.O_CMD) by ks. reflexivity.
+    + rewrite (SK pool k m m' Ku c Nc) by ks. reflexivity.
+    + rewrite (SK pool k m m' Ku c Nc) by ks. reflexivity.
+    + rewrite (SK pool k m m' Ku c Nc) by ks. reflexivity.
+    + rewrite (SK pool k m m' Ku c Nc) by ks. reflexivity.
+    + rewrite (SK pool k m m' Ku c Nc) by ks. reflexivity.
+    + rewrite (SK pool k m m' Ku c Nc) by (unfold OW.O_INTSTAT; ks). reflexivity.
+    + rewrite (SK pool k m m' Ku c Nc) by ks. reflexivity.
+    + intros j. apply Ku; ks.
 Qed.
