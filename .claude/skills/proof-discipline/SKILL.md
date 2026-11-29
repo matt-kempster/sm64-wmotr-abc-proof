@@ -1321,6 +1321,23 @@ all in `Unwired/`, and the theorem moved nowhere. See
        holds for every star).  STILL OPEN at @7: coin2_par after init
        when NO listed hidden star exists (parent := NULL); needs an
        existence pin for the star, not stated.
+       2026-11-29 C4(ii) InteractFoot.v (hooked via NaSplit; NOT on the
+       capstone yet; closes nothing; no premise; na_open row stays OPEN).
+       mpi_foot: run the generated mario_process_interactions from m0;
+       memory moves only in FP (Mario's state minus held/ridden/marioObj;
+       Mario's + collided slots minus 112..136 / oInteractType / script
+       cells; non-kept globals; new blocks); action stays or is in
+       mpi_acts (all R_noA).  PROVED: table dispatch (Hitab -> live_h, six
+       handlers), mgco walk (mgco_ok, never NULL under Hcit), the loop,
+       the straight-line rest (simp_ok), interact_coin (coin_hcon: the
+       100-coin star branch is dead, course 23 via Hlvl).  Corollaries
+       mpi_other_slot, mpi_script, mpi_kept_glob, mpi_action.  STILL
+       HYPOTHESES (Section IF): hcon of five handlers (Hc_cannon Hc_pole
+       Hc_breakable Hc_cap Hc_text), Hckpw, and the world at the call
+       (Hmo Hcl Hncoll Htypes Hitab Hc0 Hcit Hlvl).  Hcit (cit bits name a
+       collided object of that type) is new to the consumer: the copy in
+       update_mario_inputs + detect_object_collisions' OR.  Next: the
+       other handlers (need a set_mario_action contract), then wire it.
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.

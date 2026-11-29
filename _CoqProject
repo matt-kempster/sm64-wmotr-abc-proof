@@ -316,6 +316,7 @@ proofs/WMotRRequiresA/LtwAudio.v
 proofs/WMotRRequiresA/HitboxFrame.v
 proofs/WMotRRequiresA/HoleX.v
 proofs/WMotRRequiresA/SfRow.v
+proofs/WMotRRequiresA/InteractFoot.v
 proofs/WMotRRequiresA/NaSplit.v
 proofs/WMotRRequiresA/RenderAnim.v
 proofs/WMotRRequiresA/RenderSet.v
