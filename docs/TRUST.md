@@ -1127,6 +1127,40 @@ without pressing A".*
   cannon drop. The lid's own natives (`bhv_cannon_closed_init` / `_loop`)
   keep it inside `native_res` (open, as before). Still FOUND: the
   cannon-unlocked bit, red coin 7 -> 8, hidden-star init, the star family.
+  **CANNON-UNLOCKED BIT 2026-11-25 (NARROWED, no new clause, no new premise,
+  window still OPEN).** The bit is not 0 under no-A, read off the generated
+  Clight: B starts a bob-omb buddy talk (`check_npc_talk` tests A or B
+  pressed) and advances its dialog (`render_dialog_entries`: A or B), and
+  `bobomb_buddy_cannon_dialog` then calls `save_file_set_cannon_unlocked`.
+  So `obj_w` does not pin it. The state the lid produces with the bit set
+  (a bhvCannon slot at word 0, zeroed rawData, at the lid's home) satisfies
+  the cannon's existing pins (`NativeSweep.LidSpawn.lid_spawn_ok` /
+  `lid_cannon_ok`: kind_ok, act_ok, pin_at). Open, inside `native_res`: the
+  transfer proofs of `bhv_cannon_closed_init` (word 5) and
+  `bhv_cannon_closed_loop` (word 8) that the real runs produce that slot and
+  keep the rest of the invariant. Still FOUND: red coin 7 -> 8, hidden-star
+  init, the star family.
+  **STAR FAMILY 2026-11-25 (C1, RESTATED: a strengthening, closes nothing,
+  no new premise, window still OPEN).** The nine star-family scripts are
+  cut from `live_bhvs` (`ObjWorld.star_cut`), so `script_ok` no longer
+  admits a slot running one, and their 13 sites are dead sites
+  (`NativeSweep.star_fam_sites_value`, `star_site_no_Q`). `ow_chk` still
+  passes at boot. The false case moves into `native_res`: the four live
+  natives that can spawn a member (`NativeSweep.star_spawners_value`) must
+  now show they spawn none, undischarged: `bhv_hidden_red_coin_star_loop`,
+  `bhv_hidden_red_coin_star_init`, `bhv_exclamation_box_loop` (object
+  side) and `bhv_mario_update` (Mario side: through the referrers
+  `general_star_dance_handler`, `act_exit_land_save_dialog`,
+  `act_end_waving_cutscene`, `act_unlocking_key_door`,
+  `act_unlocking_star_door`, `end_peach_cutscene_spawn_peach` and
+  `bhv_spawn_star_no_level_exit`; `NativeSweep.star_fam_referrers`). The
+  100-coin star is one of these open obligations: `interact_coin` (Mario
+  side) calls `bhv_spawn_star_no_level_exit` when `gCurrCourseNum` is in
+  1..15 and the coin count crosses 100, which spawns
+  `bhvSpawnedStarNoLevelExit`; this is closed only once track 2's pin of
+  `gCurrCourseNum` outside 1..15 lands as a proved invariant clause, and
+  until then it is open. No star-family spawn is closed. Still FOUND: red
+  coin 7 -> 8, hidden-star init.
 - **Objects (2026-10-26): one real call.** `HeightFrame.play_frame_step` is now poll ; PRE ;
   `seg_objects_spec` ; POST ; render walk, and `seg_objects_spec` is `ObjPhase.objects_call`:
   the generated `area_update_objects` as one `eval_funcall`. The old `seg_platform` / action /

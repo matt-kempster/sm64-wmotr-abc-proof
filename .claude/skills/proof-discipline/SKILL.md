@@ -1202,6 +1202,49 @@ all in `Unwired/`, and the theorem moved nowhere. See
        natives keep the clause.
        - Still FOUND: cannon-unlocked bit, red coin 7 -> 8, hidden-star init, the
          star family.
+       2026-11-25 cannon-unlocked bit NARROWED (no new clause, no premise;
+       NativeSweep section 6, module LidSpawn).  The bit is NOT 0 under no-A
+       (generated Clight): check_npc_talk's READ_MASK is 0x2002 (A or B
+       pressed), B_BUTTON sets INPUT_B_PRESSED (update_mario_button_inputs),
+       render_dialog_entries advances on A or B, and bobomb_buddy_act_talk ->
+       bobomb_buddy_cannon_dialog calls save_file_set_cannon_unlocked.  So the
+       bit is not pinned.  The bit-set state is inside the EXISTING pins:
+       lid_spawn_ok / lid_cannon_ok prove a bhvCannon slot at word 0 with
+       zeroed oAction / oPrevAction / oTimer / oInteractType at a lid home
+       (row 3 / HLk) satisfies kind_ok, act_ok and pin_at (pin C via
+       cannon_xz_ok at jitter 0, rise step 68; can_pin; can_traj's can0).
+       OPEN, inside native_res: that the real runs of bhv_cannon_closed_init
+       (bhvCannonClosed word 5) and bhv_cannon_closed_loop (word 8, timer 80)
+       produce that slot and keep the rest (spawn's list / gfx / parent cells,
+       HLk, the lid's deactivation).
+       - Still FOUND: red coin 7 -> 8, hidden-star init, the star family.
+       2026-11-25 C1 star family RESTATED (a strengthening; closes nothing; no
+       premise): ObjWorld.cut_bhvs = box_cut ++ star_cut (the 9 family
+       scripts; star_cut_in_closure_b: they ARE reachable, cut by the
+       invariant; star_cut_not_live).  Boot: ow_chk (StartTerrain) passes.
+       Census now (NativeSweep): 79 sites = 24 dead + 55 live (51 natives);
+       the 13 family sites are dead (star_fam_sites_value, star_site_no_Q).
+       The false case MOVED into native_res: the natives that can spawn a
+       member (star_spawners_value) must show they spawn none, OPEN:
+       bhv_hidden_red_coin_star_loop (guard row 1), bhv_hidden_red_coin_star_
+       init (guard: red-coin count, FOUND), bhv_exclamation_box_loop
+       (bhvSpawnedStarNoLevelExit via the contents table; guard row 2), and
+       Mario side bhv_mario_update (referrers general_star_dance_handler,
+       act_exit_land_save_dialog, act_end_waving_cutscene,
+       act_unlocking_key_door, act_unlocking_star_door,
+       end_peach_cutscene_spawn_peach: guard R_noA; and
+       bhv_spawn_star_no_level_exit, see the 100-coin star).
+       reach_counts now (6, 38, 19).
+       - 100-COIN STAR, OPEN (not R_noA-gated): interact_coin (Mario side)
+         calls bhv_spawn_star_no_level_exit(6) when gCurrCourseNum is in
+         1..15 and numCoins crosses 100, spawning bhvSpawnedStarNoLevelExit
+         (generated/interaction.v, f_interact_coin).  Closed only once track
+         2's pin of gCurrCourseNum outside 1..15 lands as a proved invariant
+         clause; until then it is open.
+       - Still FOUND: red coin 7 -> 8, hidden-star init (now also: it spawns
+         bhvStar, a cut script).  The star family is no longer a slot-kind
+         case; it is the open spawn obligations above.  NO star-family spawn
+         is closed.
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.
