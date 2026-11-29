@@ -1202,6 +1202,22 @@ without pressing A".*
   "bhv_mario_update"), owned by C4(ii); every other live residual native
   and open ghost row not writing coin #2's cells. Still FOUND: red coin
   7 -> 8, hidden-star init.
+  **CONTACT 2026-11-29 (FOUND: the interaction row is false over `fworld`;
+  RESTATED as a clause, not claimed on the capstone; no trust added or
+  removed).** `coll_obj_ok` admits a collided HIGH pole (base >= 3154)
+  with no contact, and `interact_pole` checks no distance. Clause
+  `WMotRWorld.mario_contact`: each object on Mario's collided list passed
+  the generated `detect_object_hitbox_overlap`'s two binary32 height tests
+  (`obj_contact`; the XZ radius test is not carried, sqrtf's value is free).
+  PROVED after the real `detect_object_collisions`
+  (`CollWalk.detect_contact`); boot-checked vacuously
+  (`StartSat.contact11`, empty list). Payoff PROVED given Mario's hitbox
+  (`mario_hb`, a hypothesis: no world clause pins hitboxHeight /
+  hitboxDownOffset yet): only the low pole, y in [-2900, -1919]
+  (`PoleContact.collided_pole_low`). NOT in `fworld` / `PhiW` (false
+  all-frame); carrying it to Mario's update needs the object-owner files
+  (SKILL.md, 2026-11-29 CONTACT). The `na_open` interaction row stays
+  OPEN and FALSE as stated. Row 0.3's pos[1] = oPosY is still ASSUMED.
 - **Objects (2026-10-26): one real call.** `HeightFrame.play_frame_step` is now poll ; PRE ;
   `seg_objects_spec` ; POST ; render walk, and `seg_objects_spec` is `ObjPhase.objects_call`:
   the generated `area_update_objects` as one `eval_funcall`. The old `seg_platform` / action /

@@ -1411,6 +1411,19 @@ Section Witness.
       intros i v Hi. exfalso. rewrite Int.signed_zero in Hi. lia.
     Qed.
 
+    (* 2026-11-29 (contact clause, WMotRWorld.mario_contact): at the real
+       start Mario's collided list is EMPTY (numCollidedObjs = 0), so the
+       clause holds vacuously -- a weak check; the substantive one is
+       CollWalk.detect_contact, after the real detect_object_collisions *)
+    Lemma contact11 : mario_contact bm m11.
+    Proof.
+      intros mb mo n Lm Ln i cb co Hi _.
+      change MARIOOBJ_OFF with 136 in Lm. rewrite L_obj in Lm. injection Lm as <- <-.
+      rewrite mario_off_u in Ln. change NUMCOLL_OFF with 118 in Ln.
+      rewrite (bo_z Mint16signed 118) in Ln by (repeat (first [ left; reflexivity | right ])).
+      injection Ln as <-. rewrite Int.signed_zero in Hi. lia.
+    Qed.
+
     Lemma coll_noptr : forall i cb co, 0 <= i < 4
         -> Mem.load Mint32 m11 bo (Ptrofs.unsigned (Ptrofs.repr MARIO_OFF) + COLL_OFF + 4 * i)
            = Some (Vptr cb co) -> False.
