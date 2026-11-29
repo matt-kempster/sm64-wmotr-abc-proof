@@ -1943,7 +1943,9 @@ Definition tie_ok (ge : genv) (pool bm : block) (m : mem) (rs : list (list Z)) :
    Boot: ow_chk (coin2_b).  KEPT by every proved keeper as cells it does
    not write (coin2_at_ext).  OPEN (inside native_res and the open ghost
    rows): the red coin's and the hidden star's natives, and the store of
-   INTERACTED by Mario's interactions (C4(ii)); docs/TRUST.md row 0.7, C3. *)
+   INTERACTED by Mario's interactions (C4(ii)); docs/TRUST.md row 0.7, C3.
+   RESTATED 2026-11-29 (C3'): coin2_ok also carries the COUNT (rcount_ok)
+   and its tie (rc_tie), below; "< 8" alone was not inductive. *)
 Definition O_INTSTAT : Z := RAW_OFF + 4 * 43.   (* oInteractStatus, 0x134 *)
 Definition INTERACTED : int := Int.repr 32768.  (* INT_STATUS_INTERACTED, 1 << 15 *)
 Definition C2X : Z := 2735.
@@ -1963,8 +1965,64 @@ Definition coin2_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   /\ (exists s, Mem.load Mint32 m pool (k * OSZ + O_INTSTAT) = Some (Vint s) /\ Int.and s INTERACTED = Int.zero)
   /\ coin2_par ge pool m k.
 
+(* THE COUNT FORM (RESTATED 2026-11-29, C3'): "counter < 8" alone is not
+   inductive across bhv_red_coin_loop (a phantom state with counter 7 and
+   another coin collectable steps to 8).  The real game keeps a COUNT:
+   for every pool slot j running bhvHiddenRedCoinStar,
+     oHiddenStarTriggerCounter(j) + #{listed slots pending for j} <= 8,
+   where k is PENDING for j (rc_pend) when k runs bhvRedCoin, its parentObj
+   is j or k itself (spawn_macro_objects' self-parent, before
+   bhv_red_coin_init repoints it), and k is not DONE: done = activeFlags
+   bit 0 clear AND INTERACTED clear (what bhv_red_coin_loop leaves after
+   counting: coin_collected stores activeFlags := 0, then
+   oInteractStatus := 0).  Read from the generated Clight:
+   - bhv_red_coin_loop: INTERACTED set -> (parent != NULL ->
+     parent.rawData[27] += 1); coin_collected; oInteractStatus := 0: the
+     coin leaves every pending set as its parent's counter gains 1;
+   - bhv_red_coin_init: parentObj := nearest bhvHiddenRedCoinStar (or the
+     Bowser star, or NULL): a self-parented coin stays pending for the
+     chosen j and stops being pending for the others;
+   - bhv_hidden_red_coin_star_init: counter := 8 - (s16)
+     count_objects_with_behavior(bhvRedCoin) (oBehavior, in bhvRedCoin's
+     list): <= 8 - #pending once every listed bhvRedCoin-running slot has
+     oBehavior bhvRedCoin in that list (a tie, NOT stated here);
+   - bhv_hidden_red_coin_star_loop: reads the counter only.
+   With coin #2 pending (active, INTERACTED clear, parent j or itself) the
+   count gives counter(j) <= 7 (rcount_lt8).  Boot: ow_chk (rcount_b). *)
+Definition par_is (pool : block) (m : mem) (k j : Z) : bool :=
+  match ld32 m pool (k * OSZ + O_PARENT) with Some v => veqb v (slot_v pool j) | None => false end.
+
+Definition rc_done (pool : block) (m : mem) (k : Z) : bool :=
+  match CM.load Mint16signed m pool (k * OSZ + O_FLAGS), ld32 m pool (k * OSZ + O_INTSTAT) with
+  | Some (Vint f), Some (Vint s) => Int.eq (Int.and f Int.one) Int.zero && Int.eq (Int.and s INTERACTED) Int.zero
+  | _, _ => false
+  end.
+
+Definition rc_pend (ge : genv) (pool : block) (m : mem) (j k : Z) : bool :=
+  runs ge pool m k REDS && (par_is pool m k j || par_is pool m k k) && negb (rc_done pool m k).
+
+Definition rc_cnt (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) (j : Z) : Z :=
+  Z.of_nat (List.length (filter (rc_pend ge pool m j) (concat rs))).
+
+Definition rcount_ok (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Prop :=
+  forall j c, 0 <= j < NSLOT -> runs ge pool m j HSTARS = true ->
+    Mem.load Mint32 m pool (j * OSZ + O_HSCOUNT) = Some (Vint c) ->
+    Int.signed c + rc_cnt ge pool m rs j <= 8.
+
+(* the tie the hidden star's init needs (count_objects_with_behavior
+   counts oBehavior == bhvRedCoin in gObjectLists[OBJ_LIST_LEVEL = 6],
+   bhvRedCoin's BEGIN list, rc_list_pinned): a listed slot running
+   bhvRedCoin has oBehavior bhvRedCoin and sits in ring 6 *)
+Definition RC_LIST : nat := 6.
+
+Definition rc_tie (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Prop :=
+  forall k, In k (concat rs) -> runs ge pool m k REDS = true -> is_bhv ge pool m k REDS /\ In k (nth RC_LIST rs []).
+
+Lemma rc_list_pinned : BhvVM.word_at REDS 0 = Some (Z.shiftl (Z.of_nat RC_LIST) 16).
+Proof. vm_compute. reflexivity. Qed.
+
 Definition coin2_ok (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Prop :=
-  exists k, In k (concat rs) /\ coin2_at ge pool m k.
+  (exists k, In k (concat rs) /\ coin2_at ge pool m k) /\ rcount_ok ge pool m rs /\ rc_tie ge pool m rs.
 
 (* the keep: the cells the clause reads, unwritten *)
 Lemma coin2_at_ext : forall ge pool m m' k,
@@ -1991,9 +2049,221 @@ Qed.
 
 Lemma coin2_ok_ext : forall ge pool m m' rs rs',
   (forall k, In k (concat rs) -> coin2_at ge pool m k -> In k (concat rs') /\ coin2_at ge pool m' k) ->
+  (rcount_ok ge pool m rs -> rcount_ok ge pool m' rs') ->
+  (rc_tie ge pool m rs -> rc_tie ge pool m' rs') ->
   coin2_ok ge pool m rs -> coin2_ok ge pool m' rs'.
 Proof.
-  intros ge pool m m' rs rs' K (k & Hk & C). exists k. exact (K k Hk C).
+  intros ge pool m m' rs rs' K R T ((k & Hk & C) & Rc & Tc).
+  split; [ exists k; exact (K k Hk C) | exact (conj (R Rc) (T Tc)) ].
+Qed.
+
+(* the tie's keep: scripts, oBehavior and ring 6 membership kept *)
+Lemma rc_tie_ext : forall ge pool m m' rs rs',
+  (forall k, In k (concat rs') -> In k (concat rs) /\ runs ge pool m' k REDS = runs ge pool m k REDS
+     /\ Mem.load Mint32 m' pool (k * OSZ + O_BHV) = Mem.load Mint32 m pool (k * OSZ + O_BHV)
+     /\ (In k (nth RC_LIST rs []) -> In k (nth RC_LIST rs' []))) ->
+  rc_tie ge pool m rs -> rc_tie ge pool m' rs'.
+Proof.
+  intros ge pool m m' rs rs' K T k Hk Rk. destruct (K k Hk) as (Hk0 & Er & Eb & Hn).
+  rewrite Er in Rk. destruct (T k Hk0 Rk) as ((b & Hb & Lb) & Hr).
+  split; [ exists b; rewrite Eb; exact (conj Hb Lb) | exact (Hn Hr) ].
+Qed.
+
+(* the count's keeps *)
+Lemma par_is_ext : forall pool m m' k j,
+  Mem.load Mint32 m' pool (k * OSZ + O_PARENT) = Mem.load Mint32 m pool (k * OSZ + O_PARENT) ->
+  par_is pool m' k j = par_is pool m k j.
+Proof. intros pool m m' k j P. unfold par_is, ld32. rewrite !CM.load_eq, P. reflexivity. Qed.
+
+Lemma rc_pend_ext : forall ge pool m m' j k,
+  runs ge pool m' k REDS = runs ge pool m k REDS ->
+  Mem.load Mint32 m' pool (k * OSZ + O_PARENT) = Mem.load Mint32 m pool (k * OSZ + O_PARENT) ->
+  Mem.load Mint16signed m' pool (k * OSZ + O_FLAGS) = Mem.load Mint16signed m pool (k * OSZ + O_FLAGS) ->
+  Mem.load Mint32 m' pool (k * OSZ + O_INTSTAT) = Mem.load Mint32 m pool (k * OSZ + O_INTSTAT) ->
+  rc_pend ge pool m' j k = rc_pend ge pool m j k.
+Proof.
+  intros ge pool m m' j k R P F S. unfold rc_pend.
+  rewrite R, (par_is_ext pool m m' k j P), (par_is_ext pool m m' k k P).
+  unfold rc_done, ld32. rewrite !CM.load_eq, F, S. reflexivity.
+Qed.
+
+Lemma filter_len_mono : forall (A : Type) (p p' : A -> bool) l,
+  (forall x, In x l -> p' x = true -> p x = true) ->
+  (List.length (filter p' l) <= List.length (filter p l))%nat.
+Proof.
+  intros A p p' l. induction l as [| a l IH]; intros H; cbn [filter]; [ apply le_n | ].
+  pose proof (IH (fun x Hx => H x (or_intror Hx))) as IH'.
+  destruct (p' a) eqn:E'.
+  - rewrite (H a (or_introl eq_refl) E'). cbn [List.length]. lia.
+  - destruct (p a); cbn [List.length]; lia.
+Qed.
+
+(* a ring loses x (UnloadOw's shape: UnloadOw.concat_old / concat_new) *)
+Lemma filter_len_del : forall (A : Type) (p p' : A -> bool) X l1 x l2 Y,
+  (forall y, In y (X ++ (l1 ++ l2) ++ Y) -> p' y = true -> p y = true) ->
+  (List.length (filter p' (X ++ (l1 ++ l2) ++ Y)) <= List.length (filter p (X ++ (l1 ++ x :: l2) ++ Y)))%nat.
+Proof.
+  intros A p p' X l1 x l2 Y H.
+  assert (Hm : forall l, (forall y, In y l -> In y (X ++ (l1 ++ l2) ++ Y)) ->
+                 (List.length (filter p' l) <= List.length (filter p l))%nat).
+  { intros l Hl. apply filter_len_mono. intros y Hy. exact (H y (Hl y Hy)). }
+  pose proof (Hm X ltac:(intros y Hy; apply in_or_app; left; exact Hy)) as H1.
+  pose proof (Hm l1 ltac:(intros y Hy; apply in_or_app; right; apply in_or_app; left; apply in_or_app; left; exact Hy)) as H2.
+  pose proof (Hm l2 ltac:(intros y Hy; apply in_or_app; right; apply in_or_app; left; apply in_or_app; right; exact Hy)) as H3.
+  pose proof (Hm Y ltac:(intros y Hy; apply in_or_app; right; apply in_or_app; right; exact Hy)) as H4.
+  rewrite !filter_app. cbn [filter]. destruct (p x); rewrite !app_length; cbn [List.length]; lia.
+Qed.
+
+Lemma rcount_ext : forall ge pool m m' rs rs',
+  (forall j, runs ge pool m' j HSTARS = runs ge pool m j HSTARS) ->
+  (forall j, Mem.load Mint32 m' pool (j * OSZ + O_HSCOUNT) = Mem.load Mint32 m pool (j * OSZ + O_HSCOUNT)) ->
+  (forall j, (List.length (filter (rc_pend ge pool m' j) (concat rs'))
+              <= List.length (filter (rc_pend ge pool m j) (concat rs)))%nat) ->
+  rcount_ok ge pool m rs -> rcount_ok ge pool m' rs'.
+Proof.
+  intros ge pool m m' rs rs' Rh Lc Hl C j c Hj Rj Lj.
+  rewrite Rh in Rj. rewrite Lc in Lj. pose proof (C j c Hj Rj Lj) as Hc.
+  unfold rc_cnt in *. pose proof (Hl j) as L. lia.
+Qed.
+
+(* the keep of a frame that writes none of the count's cells (same rings) *)
+Lemma rcount_same : forall ge pool m m' rs,
+  (forall j, runs ge pool m' j HSTARS = runs ge pool m j HSTARS) ->
+  (forall j, Mem.load Mint32 m' pool (j * OSZ + O_HSCOUNT) = Mem.load Mint32 m pool (j * OSZ + O_HSCOUNT)) ->
+  (forall k, In k (concat rs) -> runs ge pool m' k REDS = runs ge pool m k REDS) ->
+  (forall k, In k (concat rs) ->
+     Mem.load Mint32 m' pool (k * OSZ + O_PARENT) = Mem.load Mint32 m pool (k * OSZ + O_PARENT)) ->
+  (forall k, In k (concat rs) ->
+     Mem.load Mint16signed m' pool (k * OSZ + O_FLAGS) = Mem.load Mint16signed m pool (k * OSZ + O_FLAGS)) ->
+  (forall k, In k (concat rs) ->
+     Mem.load Mint32 m' pool (k * OSZ + O_INTSTAT) = Mem.load Mint32 m pool (k * OSZ + O_INTSTAT)) ->
+  rcount_ok ge pool m rs -> rcount_ok ge pool m' rs.
+Proof.
+  intros ge pool m m' rs Rh Lc Rr Lp Lf Ls. apply (rcount_ext ge pool m m' rs rs Rh Lc).
+  intros j. apply filter_len_mono. intros k Hk E.
+  rewrite (rc_pend_ext ge pool m m' j k (Rr k Hk) (Lp k Hk) (Lf k Hk) (Ls k Hk)) in E. exact E.
+Qed.
+
+(* (2) the count bounds the counter while a coin is pending: coin #2
+   (active, so not done) keeps its parent's counter < 8 *)
+Lemma rcount_lt8 : forall ge pool m rs k j c,
+  rcount_ok ge pool m rs -> In k (concat rs) -> runs ge pool m k REDS = true ->
+  (exists f, Mem.load Mint16signed m pool (k * OSZ + O_FLAGS) = Some (Vint f) /\ Int.and f Int.one = Int.one) ->
+  (Mem.load Mint32 m pool (k * OSZ + O_PARENT) = Some (slot_v pool j)
+   \/ Mem.load Mint32 m pool (k * OSZ + O_PARENT) = Some (slot_v pool k)) ->
+  0 <= j < NSLOT -> runs ge pool m j HSTARS = true ->
+  Mem.load Mint32 m pool (j * OSZ + O_HSCOUNT) = Some (Vint c) -> Int.signed c < 8.
+Proof.
+  intros ge pool m rs k j c C Hk Rk (f & Lf & Ef) Hp Hj Rj Lj.
+  assert (P : rc_pend ge pool m j k = true).
+  { assert (Hd : rc_done pool m k = false).
+    { unfold rc_done, ld32. rewrite CM.load_eq, Lf, Ef.
+      destruct (CM.load Mint32 m pool (k * OSZ + O_INTSTAT)) as [[]|]; reflexivity. }
+    unfold rc_pend. rewrite Rk, Hd. cbn [andb negb]. rewrite andb_true_r.
+    unfold par_is, ld32. rewrite !CM.load_eq.
+    destruct Hp as [E | E]; rewrite E; unfold veqb.
+    - destruct (Val.eq (slot_v pool j) (slot_v pool j)) as [_ | N]; [ reflexivity | exfalso; exact (N eq_refl) ].
+    - destruct (Val.eq (slot_v pool k) (slot_v pool k)) as [_ | N]; [ apply orb_true_r | exfalso; exact (N eq_refl) ]. }
+  assert (L : (1 <= List.length (filter (rc_pend ge pool m j) (concat rs)))%nat).
+  { assert (Hi : In k (filter (rc_pend ge pool m j) (concat rs))) by (apply filter_In; exact (conj Hk P)).
+    destruct (filter (rc_pend ge pool m j) (concat rs)) as [| a l]; [ destruct Hi | cbn [List.length]; lia ]. }
+  pose proof (C j c Hj Rj Lj) as H. unfold rc_cnt in H. lia.
+Qed.
+
+Lemma filter_len_drop : forall (A : Type) (p p1 : A -> bool) l x,
+  NoDup l -> In x l -> p x = true -> p1 x = false ->
+  (forall y, In y l -> y <> x -> p1 y = true -> p y = true) ->
+  (List.length (filter p1 l) + 1 <= List.length (filter p l))%nat.
+Proof.
+  intros A p p1 l. induction l as [| a l IH]; intros x Nd Hx Px P1x H; [ destruct Hx | ].
+  inversion Nd as [| a' l' Na Nd' ]; subst a' l'.
+  cbn [filter]. destruct Hx as [<- | Hx].
+  - rewrite Px, P1x. cbn [List.length].
+    assert (M : (List.length (filter p1 l) <= List.length (filter p l))%nat).
+    { apply filter_len_mono. intros y Hy E. apply (H y (or_intror Hy)); [ | exact E ].
+      intros Q. subst. exact (Na Hy). }
+    lia.
+  - assert (Na' : a <> x) by (intros Q; subst; exact (Na Hx)).
+    pose proof (IH x Nd' Hx Px P1x (fun y Hy Ne E => H y (or_intror Hy) Ne E)) as IH'.
+    destruct (p1 a) eqn:E1.
+    + rewrite (H a (or_introl eq_refl) Na' E1). cbn [List.length]. lia.
+    + destruct (p a); cbn [List.length]; lia.
+Qed.
+
+(* THE COUNT IS INDUCTIVE ACROSS bhv_red_coin_loop's STORES (the FOUND
+   7 -> 8 case): coin k has INTERACTED set and parentObj slot j0; the
+   loop stores j0's counter := c0 + 1 (Oadd tint), coin_collected stores
+   k's activeFlags := 0 and the loop k's oInteractStatus := 0; nothing
+   else the count reads changes.  Then the count still holds.  This is
+   the arithmetic core only: the site's keep (native_res at ("bhvRedCoin",
+   10, "bhv_red_coin_loop"): every clause, through coin_collected's
+   spawn_object, spawn_orange_number, play_sound) stays OPEN. *)
+Lemma rc_loop_step : forall ge pool m m1 rs k j0 c0,
+  NoDup (concat rs) -> rcount_ok ge pool m rs -> In k (concat rs) -> runs ge pool m k REDS = true ->
+  (exists s, Mem.load Mint32 m pool (k * OSZ + O_INTSTAT) = Some (Vint s) /\ Int.and s INTERACTED <> Int.zero) ->
+  Mem.load Mint32 m pool (k * OSZ + O_PARENT) = Some (slot_v pool j0) ->
+  Mem.load Mint32 m pool (j0 * OSZ + O_HSCOUNT) = Some (Vint c0) ->
+  Mem.load Mint32 m1 pool (j0 * OSZ + O_HSCOUNT) = Some (Vint (Int.add c0 Int.one)) ->
+  (forall j, j <> j0 -> Mem.load Mint32 m1 pool (j * OSZ + O_HSCOUNT) = Mem.load Mint32 m pool (j * OSZ + O_HSCOUNT)) ->
+  Mem.load Mint16signed m1 pool (k * OSZ + O_FLAGS) = Some (Vint Int.zero) ->
+  Mem.load Mint32 m1 pool (k * OSZ + O_INTSTAT) = Some (Vint Int.zero) ->
+  (forall j, runs ge pool m1 j HSTARS = runs ge pool m j HSTARS) ->
+  (forall x, runs ge pool m1 x REDS = runs ge pool m x REDS) ->
+  (forall x, Mem.load Mint32 m1 pool (x * OSZ + O_PARENT) = Mem.load Mint32 m pool (x * OSZ + O_PARENT)) ->
+  (forall x, x <> k ->
+     Mem.load Mint16signed m1 pool (x * OSZ + O_FLAGS) = Mem.load Mint16signed m pool (x * OSZ + O_FLAGS)
+     /\ Mem.load Mint32 m1 pool (x * OSZ + O_INTSTAT) = Mem.load Mint32 m pool (x * OSZ + O_INTSTAT)) ->
+  rcount_ok ge pool m1 rs.
+Proof.
+  intros ge pool m m1 rs k j0 c0 Nd C Hk Rk (s & Ls & Es) Lp Lc0 Lc1 Lcj Lf1 Ls1 Rh Rr Lpx Lfx j c Hj Rj Lj.
+  (* k is done in m1, and the other slots' pending bits are m's *)
+  assert (D1 : forall j', rc_pend ge pool m1 j' k = false).
+  { intros j'. assert (Hd1 : rc_done pool m1 k = true).
+    { unfold rc_done, ld32. rewrite !CM.load_eq, Lf1, Ls1. reflexivity. }
+    unfold rc_pend. rewrite Hd1. cbn [negb]. rewrite andb_false_r. reflexivity. }
+  assert (Px : forall j' x, x <> k -> rc_pend ge pool m1 j' x = rc_pend ge pool m j' x).
+  { intros j' x Nx. destruct (Lfx x Nx) as (F & S). exact (rc_pend_ext ge pool m m1 j' x (Rr x) (Lpx x) F S). }
+  assert (Sub : forall j', (List.length (filter (rc_pend ge pool m1 j') (concat rs))
+                            <= List.length (filter (rc_pend ge pool m j') (concat rs)))%nat).
+  { intros j'. apply filter_len_mono. intros x _ E.
+    destruct (Z.eq_dec x k) as [-> | Nx]; [ rewrite D1 in E; discriminate E | rewrite <- (Px j' x Nx); exact E ]. }
+  rewrite Rh in Rj. unfold rc_cnt.
+  destruct (Z.eq_dec j j0) as [-> | Nj].
+  - rewrite Lc1 in Lj. injection Lj as <-.
+    assert (Pk : rc_pend ge pool m j0 k = true).
+    { assert (Hd : rc_done pool m k = false).
+      { unfold rc_done, ld32. rewrite !CM.load_eq, Ls.
+        destruct (Mem.load Mint16signed m pool (k * OSZ + O_FLAGS)) as [[| f | | | |] |]; try reflexivity.
+        destruct (Int.eq (Int.and f Int.one) Int.zero); [ | reflexivity ]. cbn [andb].
+        destruct (Int.eq (Int.and s INTERACTED) Int.zero) eqn:E; [ | reflexivity ].
+        exfalso. apply Es. exact (Int.same_if_eq _ _ E). }
+      unfold rc_pend. rewrite Rk, Hd. cbn [andb negb]. rewrite andb_true_r.
+      unfold par_is, ld32. rewrite !CM.load_eq, Lp. unfold veqb.
+      destruct (Val.eq (slot_v pool j0) (slot_v pool j0)) as [_ | N]; [ reflexivity | exfalso; exact (N eq_refl) ]. }
+    assert (Dr : (List.length (filter (rc_pend ge pool m1 j0) (concat rs)) + 1
+                  <= List.length (filter (rc_pend ge pool m j0) (concat rs)))%nat).
+    { apply (filter_len_drop Z _ _ (concat rs) k Nd Hk Pk (D1 j0)).
+      intros y _ Ny E. rewrite <- (Px j0 y Ny). exact E. }
+    pose proof (C j0 c0 Hj Rj Lc0) as B. unfold rc_cnt in B.
+    assert (Hs : Int.signed (Int.add c0 Int.one) = Int.signed c0 + 1).
+    { rewrite Int.add_signed. apply Int.signed_repr.
+      pose proof (Int.signed_range c0) as Rg. change (Int.signed Int.one) with 1.
+      assert (Int.signed c0 <= 7) by lia. change Int.max_signed with 2147483647 in *. lia. }
+    rewrite Hs. lia.
+  - rewrite (Lcj j Nj) in Lj. pose proof (C j c Hj Rj Lj) as B. unfold rc_cnt in B.
+    pose proof (Sub j) as S. lia.
+Qed.
+
+Lemma coin2_lt8 : forall ge pool m rs, coin2_ok ge pool m rs ->
+  exists k, In k (concat rs) /\ coin2_at ge pool m k
+    /\ forall j c, 0 <= j < NSLOT -> runs ge pool m j HSTARS = true ->
+         Mem.load Mint32 m pool (j * OSZ + O_HSCOUNT) = Some (Vint c) ->
+         (Mem.load Mint32 m pool (k * OSZ + O_PARENT) = Some (slot_v pool j)
+          \/ Mem.load Mint32 m pool (k * OSZ + O_PARENT) = Some (slot_v pool k)) -> Int.signed c < 8.
+Proof.
+  intros ge pool m rs ((k & Hk & Ck) & R & _). exists k. split; [ exact Hk | split; [ exact Ck | ] ].
+  intros j c Hj Rj Lj Hp. destruct Ck as (Rk & _ & _ & F & _).
+  exact (rcount_lt8 ge pool m rs k j c R Hk Rk F Hp Hj Rj Lj).
 Qed.
 
 (* the position is the level's: WMotR's macro list holds eight bhvRedCoin
@@ -3543,6 +3813,42 @@ Proof.
   unfold slot_v. rewrite <- Eo, Ptrofs.repr_unsigned. reflexivity.
 Qed.
 
+(* C3' the count's checker: every pool slot running bhvHiddenRedCoinStar *)
+Definition rcount_b (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : bool :=
+  forallb (fun j => if runs ge pool m j HSTARS then
+                      match CM.load Mint32 m pool (j * OSZ + O_HSCOUNT) with
+                      | Some (Vint c) => Int.signed c + rc_cnt ge pool m rs j <=? 8
+                      | _ => true
+                      end
+                    else true) (map Z.of_nat (seq 0 (Z.to_nat NSLOT))).
+
+Lemma rcount_b_sound : forall ge pool m rs, rcount_b ge pool m rs = true -> rcount_ok ge pool m rs.
+Proof.
+  intros ge pool m rs H j c Hj Rj Lj. unfold rcount_b in H.
+  assert (Hin : In j (map Z.of_nat (seq 0 (Z.to_nat NSLOT)))).
+  { apply in_map_iff. exists (Z.to_nat j). split; [ apply Z2Nat.id; lia | ].
+    apply in_seq. unfold NSLOT in *. lia. }
+  pose proof (proj1 (forallb_forall _ _) H j Hin) as Hc. cbv beta in Hc.
+  rewrite Rj, CM.load_eq, Lj in Hc. apply Z.leb_le. exact Hc.
+Qed.
+
+Definition rc_tie_b (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : bool :=
+  forallb (fun k => if runs ge pool m k REDS
+                    then is_bhv_b ge pool m REDS k && existsb (Z.eqb k) (nth RC_LIST rs [])
+                    else true) (concat rs).
+
+Lemma rc_tie_b_sound : forall ge pool m rs, rc_tie_b ge pool m rs = true -> rc_tie ge pool m rs.
+Proof.
+  intros ge pool m rs H k Hk Rk. unfold rc_tie_b in H.
+  pose proof (proj1 (forallb_forall _ _) H k Hk) as Hc. cbv beta in Hc. rewrite Rk in Hc.
+  apply andb_prop in Hc as [Hbh Hn]. split.
+  - unfold is_bhv_b, ld32 in Hbh. rewrite CM.load_eq in Hbh.
+    destruct (Genv.find_symbol ge REDS) as [b|] eqn:Sb; [ | discriminate Hbh ].
+    destruct (Mem.load Mint32 m pool (k * OSZ + O_BHV)) as [v|] eqn:Lv; [ | discriminate Hbh ].
+    rewrite (veqb_eq _ _ Hbh) in Lv. exists b. exact (conj Sb Lv).
+  - apply existsb_exists in Hn as (x & Hx & E). apply Z.eqb_eq in E. subst x. exact Hx.
+Qed.
+
 Definition ow_chk_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : mem) : bool :=
   match rings m pool la, free_list m pool fl, ld32 m gmo 0 with
   | Some rs, Some fs, Some (Vptr pb po) =>
@@ -3573,7 +3879,7 @@ Definition ow_chk_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : 
       && dp_b ge m && ncoll_b pool m rs && mcoll_b pool m k
       && tie_b ge pool bm m BhvVM.vm_tab sp_scripts rs
       && forallb (pin_b ge pool m) (concat rs) && forallb (can_pin_b ge pool m) (concat rs)
-      && existsb (coin2_b ge pool m) (concat rs)
+      && existsb (coin2_b ge pool m) (concat rs) && rcount_b ge pool m rs && rc_tie_b ge pool m rs
       | None => false
       end
   | _, _, _ => false
@@ -3604,6 +3910,7 @@ Proof.
   destruct (ld32 m gmo 0) as [[| | | | | pb po]|] eqn:Hg;
     [ discriminate H .. | | discriminate H ].
   destruct (slot_of (Ptrofs.unsigned po)) as [k|] eqn:Hk; [ | discriminate H ].
+  apply andb_prop in H as [H Hrt]. apply andb_prop in H as [H Hrc].
   apply andb_prop in H as [H Hc2].
   apply andb_prop in H as [H Hcpin]. apply andb_prop in H as [H Hpin].
   apply andb_prop in H as [H Htie].
@@ -3680,7 +3987,8 @@ Proof.
     apply veqb_eq in Hpo. rewrite <- Hpo. unfold ld32 in Hg. rewrite CM.load_eq in Hg. exact Hg.
   - exact (tie_b_sound _ _ _ _ _ Htie).
   - intros j Hj. exact (pin_b_sound _ _ _ j (proj1 (forallb_forall _ _) Hpin j Hj) (proj1 (forallb_forall _ _) Hcpin j Hj)).
-  - apply existsb_exists in Hc2 as (j & Hj & Cj). exists j. exact (conj Hj (coin2_b_sound _ _ _ _ Cj)).
+  - split; [ | exact (conj (rcount_b_sound _ _ _ _ Hrc) (rc_tie_b_sound _ _ _ _ Hrt)) ].
+    apply existsb_exists in Hc2 as (j & Hj & Cj). exists j. exact (conj Hj (coin2_b_sound _ _ _ _ Cj)).
 Qed.
 
 Definition ow_chk (ge : genv) (bm : block) (m : mem) : bool :=

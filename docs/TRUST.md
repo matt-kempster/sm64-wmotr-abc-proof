@@ -1200,6 +1200,44 @@ without pressing A".*
   "bhv_mario_update"), owned by C4(ii); every other live residual native
   and open ghost row not writing coin #2's cells. Still FOUND: red coin
   7 -> 8, hidden-star init.
+  **RED-COIN COUNT 2026-11-29 (C3': RESTATED to the count form,
+  boot-checked, keeps of the proved keepers PROVED; no site discharged, no
+  new premise, window NOT closed).** `coin2_ok` is now coin #2 AND
+  `rcount_ok` AND `rc_tie`. `rcount_ok`: for every pool slot j running
+  bhvHiddenRedCoinStar, counter(j) + #{listed slots pending for j} <= 8;
+  k is pending (`rc_pend`) if it runs bhvRedCoin, its parentObj is j or k
+  itself, and it is not done (done = activeFlags bit 0 clear AND
+  INTERACTED clear: what bhv_red_coin_loop leaves). `rc_tie`: a listed
+  bhvRedCoin-running slot has oBehavior bhvRedCoin and sits in ring 6
+  (bhvRedCoin's BEGIN list, `rc_list_pinned`), what the hidden star's
+  init (counter := 8 - count_objects_with_behavior) needs. Coin #2 is
+  pending, so its parent's counter is < 8 (`rcount_lt8`, `coin2_lt8`).
+  The 7 -> 8 case is gone at the level of the clause: `rc_loop_step`
+  proves the count survives the loop's stores (counter += 1, coin done).
+  Boot: `ow_chk` (`rcount_b`, `rc_tie_b`; StartTerrain at m11, m3, m4).
+  Keepers (`rcount_same` / `rcount_ext`, `rc_tie_ext`): PollKeep,
+  ObjVmSwap, UnloadOw (the freed slot leaves the rings:
+  `filter_len_del`). STILL OPEN, by name (nothing discharged):
+  `native_res` at ("bhvRedCoin", 10, loop) (the whole invariant through
+  coin_collected's spawn_object, spawn_orange_number, play_sound; spawn
+  keeps are open), ("bhvHiddenRedCoinStar", 2, init) and (.., 5, loop);
+  Mario's INTERACTED stores (C4(ii)). Not inductive in phantom states at
+  bhv_red_coin_init: a bhvRedCoin slot at word 7 whose parent is neither
+  itself nor the chosen star becomes pending; the real game has every
+  pre-init coin self-parented, but that pin reads the VM cursor, which
+  ObjVmSwap's family-wide swap cannot keep without a caller obligation.
+  **FOUND 2026-11-29 (NOT repaired): `ObjRows.gsfr_keep` is FALSE at
+  bhvRedCoin's bulk natives (word 5 bhv_init_room, word 7
+  bhv_red_coin_init), since C3.** gsfr_keep (inside `ghost_keeps_r`,
+  i.e. inside HeightFrame's `Hobj_cou_nt`) asks obj_w after ANY change
+  SFR' allows, and SFR' leaves the running slot's own bytes outside
+  `ObjFrame.XBn` free; coin #2's activeFlags (116), oInteractStatus
+  (308) and position are outside XBn. At coin #2's own first update (a
+  real state) a g1 setting its INTERACTED bit breaks `coin2_at`. So
+  Hobj_cou_nt is false in the real game until repaired. Proposed repair
+  (needs the coordinator: it changes which split Hobj_cou_nt asks): add
+  bhvRedCoin to `sp_bhvs` (BhvStep and ObjWorld), so its natives go to
+  `native_res` (tied to the real callee), as the hidden star's did.
 - **Objects (2026-10-26): one real call.** `HeightFrame.play_frame_step` is now poll ; PRE ;
   `seg_objects_spec` ; POST ; render walk, and `seg_objects_spec` is `ObjPhase.objects_call`:
   the generated `area_update_objects` as one `eval_funcall`. The old `seg_platform` / action /

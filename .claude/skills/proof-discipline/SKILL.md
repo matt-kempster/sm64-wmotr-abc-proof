@@ -1278,6 +1278,26 @@ all in `Unwired/`, and the theorem moved nowhere. See
        bhv_init_room, @7 bhv_red_coin_init; Mario's INTERACTED store
        (bhvMario@9, C4(ii)); other natives / open ghost rows.
        Still FOUND: red coin 7 -> 8, hidden-star init.
+       2026-11-29 C3' red-coin COUNT: RESTATED (ow_coin2 = coin #2 /\
+       rcount_ok /\ rc_tie), boot-checked, proved keepers keep it; NO site
+       discharged; no premise; window NOT closed.  rcount_ok: for each pool
+       slot j running HSTARS, counter(j) + #pending(j) <= 8 (rc_pend: runs
+       REDS, parent j or itself, not done = flags bit0 or INTERACTED set).
+       rc_tie: a listed REDS-runner has oBehavior REDS, in ring 6.
+       rcount_lt8 / coin2_lt8: coin #2 pending -> parent counter < 8.
+       rc_loop_step: the count survives bhv_red_coin_loop's stores (core
+       only).  Keepers: rcount_same (PollKeep, ObjVmSwap), rcount_ext +
+       filter_len_del (UnloadOw), rc_tie_ext.  OPEN: native_res at
+       bhvRedCoin@10, bhvHiddenRedCoinStar@2/@5 (spawn keeps open);
+       C4(ii).  Phantom gap at bhv_red_coin_init (pre-init coin with a
+       foreign parent): the "pre-init => self-parent" pin reads the VM
+       cursor, which ObjVmSwap's family swap cannot keep.
+       FOUND (NOT repaired): gsfr_keep is FALSE at bhvRedCoin@5/@7 since C3
+       (SFR' frees the running slot's non-XBn bytes; coin2/count read its
+       flags 116, intstat 308, pos).  So Hobj_cou_nt is false in the game.
+       Proposed repair: bhvRedCoin into sp_bhvs (BhvStep + ObjWorld), its
+       natives to native_res; needs coordinator OK (changes Hobj_cou_nt's
+       split; cn_census disjointness, NativeSweep values move).
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.

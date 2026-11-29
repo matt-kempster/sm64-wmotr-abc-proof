@@ -649,10 +649,22 @@ Section VS.
     - (* C3 (2026-11-29): coin #2's cells are off the VM cells; at k0 its
          script and its parent's are class bits (runs_k0t), its oPosY the
          caller's (HMy) *)
-      apply (OW.coin2_ok_ext ge pool m m' rs rs); [ | exact Cc2 ].
-      intros c Hc Cc. split; [ exact Hc | ].
       assert (Rt : forall j id, In id OW.tab_scripts -> OW.runs ge pool m' j id = OW.runs ge pool m j id).
       { intros j id Hid. destruct (Z.eq_dec j k0) as [-> | Ne]; [ exact (runs_k0t id Hid) | exact (runs_ne j Ne id) ]. }
+      apply (OW.coin2_ok_ext ge pool m m' rs rs); [ | | | exact Cc2 ].
+      3: { (* C3' (the tie): scripts are class bits, oBehavior off the VM cells, same rings *)
+           apply (OW.rc_tie_ext ge pool m m' rs rs). intros j Hj.
+           split; [ exact Hj | split; [ | split; [ apply Kv; sv | exact (fun H => H) ] ] ].
+           apply Rt. unfold OW.tab_scripts. right; right; right; left; reflexivity. }
+      2: { (* C3' (the count form): scripts are class bits, the other cells off the VM cells *)
+           apply (OW.rcount_same ge pool m m' rs).
+           - intros j. apply Rt. unfold OW.tab_scripts. left; reflexivity.
+           - intros j. apply Kv; sv.
+           - intros j _. apply Rt. unfold OW.tab_scripts. right; right; right; left; reflexivity.
+           - intros j _. apply Kv; sv.
+           - intros j _. apply Kv; sv.
+           - intros j _. unfold OW.O_INTSTAT. apply Kv; sv. }
+      intros c Hc Cc. split; [ exact Hc | ].
       apply (OW.coin2_at_ext ge pool m m' c); [ | | | | | | | | | | exact Cc ].
       + apply Rt. unfold OW.tab_scripts. right; right; right; left; reflexivity.
       + intros j. apply Rt. unfold OW.tab_scripts. left; reflexivity.
