@@ -597,7 +597,7 @@ Section OWK.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj S1 (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2].
     assert (KG : forall id, In id ow_ids -> existsb (Pos.eqb id) ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -738,6 +738,11 @@ Section OWK.
       + apply (OW.can_pin_eq ge pool m m' k);
           [ rewrite (ld32_sk pool Kp) by (unfold OW.O_CMD, OW.OSZ, OW.ccl, FieldWin.ucl_h; lia); reflexivity
           | apply Kp; sk_side ].
+    - (* C3 (2026-11-29): coin #2's cells and its parent's are slot fields past 96 *)
+      apply (OW.coin2_ok_ext ge pool m m' rs rs); [ | exact Cc2 ].
+      intros c Hc Cc. split; [ exact Hc | ].
+      apply (OW.coin2_at_ext ge pool m m' c); [ | | | | | | | | | | exact Cc ];
+        try (intros j); try (apply (runs_eq ge pool Kp)); unfold OW.O_INTSTAT, OW.O_PARENT; apply Kp; sk_side.
   Qed.
 
   Theorem obj_w_slots_c : forall (ge : genv) bm,

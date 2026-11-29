@@ -616,9 +616,11 @@ Section CK.
       unfold OW.ld32 in L. rewrite CM.load_eq, L1 in L. injection L as <- _.
       rewrite Ecs' in Hb1. assert (E := Genv.genv_vars_inj _ _ _ Hb1 Hs). vm_compute in E. discriminate E. }
     (* obj_w's row 4 (bhvMario's oPosY, C2): slot k0 runs bhvCannon, not bhvMario *)
-    assert (HMy : OW.runs G pool g k0 OW.MARIOS = true ->
+    (* and ow_coin2 (C3): k0 runs bhvCannon, not bhvRedCoin *)
+    assert (HMy : OW.runs G pool g k0 OW.MARIOS = true \/ OW.runs G pool g k0 OW.REDS = true ->
               Mem.load Mfloat32 m1 pool (k0 * OW.OSZ + O_POSY) = Mem.load Mfloat32 g pool (k0 * OW.OSZ + O_POSY)).
-    { rewrite (ObjVmSwap.runs_vm_at G pool g k0 st OW.MARIOS V0), Ecs. intros F. vm_compute in F. discriminate F. }
+    { rewrite (ObjVmSwap.runs_vm_at G pool g k0 st OW.MARIOS V0), (ObjVmSwap.runs_vm_at G pool g k0 st OW.REDS V0), Ecs.
+      intros [F | F]; vm_compute in F; discriminate F. }
     exact (ObjVmSwap.obj_w_vm_swap g m1 G pool k0 Kv st st' Hst' V0 V1 HQ Hy0 Hpool
              bm HCn HCt HLt HMy K KS KC Kbm KSc KNC KMC How).
   Qed.

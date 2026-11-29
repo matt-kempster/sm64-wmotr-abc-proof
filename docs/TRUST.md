@@ -1177,6 +1177,29 @@ without pressing A".*
   native site not writing gMarioObject's oPosY. `dtf_keep` stays open; it
   asks nothing at Mario's slot (`NativeSweep.mario_no_dtf`). Row 0.3's
   assumption (Mario object y = pos[1] at collision time) is NOT proved.
+  **RED COIN #2 2026-11-29 (C3: clause ADDED, boot-checked, keeps OPEN;
+  not a repair, closes nothing, no new premise, the non-vacuity window is
+  NOT closed).** `ObjWorld.ow_coin2` (`coin2_ok`, flat): a listed slot
+  runs bhvRedCoin (script and oBehavior) at (2735, 3140, -3085), the
+  second of the level's eight bhvRedCoin macro objects (`coin2_macro`);
+  it is active, its INT_STATUS_INTERACTED bit (oInteractStatus bit 15) is
+  clear, and its parentObj is itself (spawn_macro_objects) or a slot
+  running bhvHiddenRedCoinStar whose oHiddenStarTriggerCounter is < 8
+  (bhv_red_coin_init). `ow_chk` checks it at boot (`coin2_b`,
+  `StartTerrain`). Proved keepers keep it as cells they do not write
+  (`coin2_at_ext`): `PollKeep.obj_w_slots_h`, `ObjVmSwap.obj_w_vm_swap`
+  (bhvRedCoin is a class bit; k0's oPosY is the caller's, `CannonKeep`),
+  `UnloadOw` (coin #2 is active, so not the freed slot). OPEN, by name:
+  `native_res` at ("bhvRedCoin", 10, "bhv_red_coin_loop") -- its
+  counter += 1 for another coin can break "< 8"; that keep needs the
+  count form (counter + live uncollected coins <= 8), not stated here;
+  ("bhvHiddenRedCoinStar", 2, init) and (.., 5, loop); `gsfr_keep`
+  (already open) at bhvRedCoin's self-clean natives bhv_init_room (word
+  5) and bhv_red_coin_init (word 7, the parentObj store); Mario's
+  interactions storing INTERACTED on coin #2, inside ("bhvMario", 9,
+  "bhv_mario_update"), owned by C4(ii); every other live residual native
+  and open ghost row not writing coin #2's cells. Still FOUND: red coin
+  7 -> 8, hidden-star init.
 - **Objects (2026-10-26): one real call.** `HeightFrame.play_frame_step` is now poll ; PRE ;
   `seg_objects_spec` ; POST ; render walk, and `seg_objects_spec` is `ObjPhase.objects_call`:
   the generated `area_update_objects` as one `eval_funcall`. The old `seg_platform` / action /

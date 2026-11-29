@@ -451,7 +451,8 @@ Section VS.
     (v_s st' = OW.CANS -> (7 <= v_i st' /\ v_i st' < 1000)%nat) ->
     (OW.can_traj ge pool m k0 -> OW.can_traj ge pool m' k0) ->
     (OW.lid_at ge pool m k0 -> OW.lid_at ge pool m' k0) ->
-    (OW.runs ge pool m k0 OW.MARIOS = true ->
+    (* 2026-11-29 (C3): and at a bhvRedCoin k0 (ow_coin2 reads its oPosY) *)
+    (OW.runs ge pool m k0 OW.MARIOS = true \/ OW.runs ge pool m k0 OW.REDS = true ->
        Mem.load Mfloat32 m' pool (k0 * OW.OSZ + O_POSY) = Mem.load Mfloat32 m pool (k0 * OW.OSZ + O_POSY)) ->
     (forall id b, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false -> Genv.find_symbol ge id = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
@@ -478,7 +479,8 @@ Section VS.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2].
+    assert (HMy1 := fun R => HMy (or_introl R)).
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -616,7 +618,7 @@ Section VS.
       destruct (Z.eq_dec k k0) as [-> | Ne].
       + (* k0 *)
         destruct Hy0 as [E | (_ & Np & Hx)].
-        * apply (OW.pin_at_eq ge pool m m' k0 R); [ | | exact (fun _ => HCt (proj1 (proj2 (proj2 (proj2 (Cpin k0 Hk)))))) | exact (tab_v HLt HMy k0) | exact (Cpin k0 Hk) ].
+        * apply (OW.pin_at_eq ge pool m m' k0 R); [ | | exact (fun _ => HCt (proj1 (proj2 (proj2 (proj2 (Cpin k0 Hk)))))) | exact (tab_v HLt HMy1 k0) | exact (Cpin k0 Hk) ].
           -- intros ch off Hoff Hch.
              assert (Hs : size_chunk ch = 4) by (destruct Hch as [-> | ->]; reflexivity).
              unfold OW.pin_offs0, OW.O_BPARAMS in Hoff. cbn [In] in Hoff.
@@ -626,12 +628,12 @@ Section VS.
              exact (E ch).
           -- intros _. exact (can_k0 HCn).
         * destruct (Cpin k0 Hk) as (T0 & _ & _).
-          split; [ | split; [ | split; [ exact (can_k0 HCn) | split; [ exact (HCt (proj1 (proj2 (proj2 (proj2 (Cpin k0 Hk)))))) | exact (tab_v HLt HMy k0 (proj2 (proj2 (proj2 (proj2 (Cpin k0 Hk)))))) ] ] ] ].
+          split; [ | split; [ | split; [ exact (can_k0 HCn) | split; [ exact (HCt (proj1 (proj2 (proj2 (proj2 (Cpin k0 Hk)))))) | exact (tab_v HLt HMy1 k0 (proj2 (proj2 (proj2 (proj2 (Cpin k0 Hk)))))) ] ] ] ].
           -- intros t Lt. rewrite Kv in Lt by sv. destruct (T0 t Lt) as (T1 & T2 & _).
              rewrite (R OW.POLES ltac:(left; reflexivity)), (R OW.CANS ltac:(right; left; reflexivity)). split; [ exact T1 | split; [ exact T2 | ] ].
              intros Hc Ht. exact (Hx t Lt Hc Ht).
           -- rewrite (R OW.POLES ltac:(left; reflexivity)), Np. intros F; discriminate F.
-      + apply (OW.pin_at_eq ge pool m m' k R); [ | | | exact (tab_v HLt HMy k) | exact (Cpin k Hk) ].
+      + apply (OW.pin_at_eq ge pool m m' k R); [ | | | exact (tab_v HLt HMy1 k) | exact (Cpin k Hk) ].
         * intros ch off Hoff Hch.
           assert (Hs : size_chunk ch = 4) by (destruct Hch as [-> | ->]; reflexivity).
           unfold OW.pin_offs0, OW.O_BPARAMS in Hoff. cbn [In] in Hoff.
@@ -644,5 +646,23 @@ Section VS.
              unfold OW.traj_offs in Hoff. cbn [In] in Hoff.
              apply Kv; rewrite Hs; destruct Hoff as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]; sv.
           -- unfold OW.ld32. rewrite !CM.load_eq. apply Kv; sv.
+    - (* C3 (2026-11-29): coin #2's cells are off the VM cells; at k0 its
+         script and its parent's are class bits (runs_k0t), its oPosY the
+         caller's (HMy) *)
+      apply (OW.coin2_ok_ext ge pool m m' rs rs); [ | exact Cc2 ].
+      intros c Hc Cc. split; [ exact Hc | ].
+      assert (Rt : forall j id, In id OW.tab_scripts -> OW.runs ge pool m' j id = OW.runs ge pool m j id).
+      { intros j id Hid. destruct (Z.eq_dec j k0) as [-> | Ne]; [ exact (runs_k0t id Hid) | exact (runs_ne j Ne id) ]. }
+      apply (OW.coin2_at_ext ge pool m m' c); [ | | | | | | | | | | exact Cc ].
+      + apply Rt. unfold OW.tab_scripts. right; right; right; left; reflexivity.
+      + intros j. apply Rt. unfold OW.tab_scripts. left; reflexivity.
+      + apply Kv; sv.
+      + apply Kv; sv.
+      + destruct (Z.eq_dec c k0) as [-> | Ne]; [ apply HMy; right; exact (proj1 Cc) | apply Kv; sv ].
+      + apply Kv; sv.
+      + apply Kv; sv.
+      + unfold OW.O_INTSTAT. apply Kv; sv.
+      + apply Kv; sv.
+      + intros j. apply Kv; sv.
   Qed.
 End VS.
