@@ -1562,6 +1562,34 @@ all in `Unwired/`, and the theorem moved nowhere. See
        So at execute_mario_action's start NOTHING new is proved about
        mario_contact (only CollWalk.detect_contact, right after
        detect_object_collisions).
+       2026-11-30 M16 OPEN-SITE TRIAGE (nothing discharged; still 52; no
+       file but this one changed).  Every one of the 52 open natives
+       (list: Eval vm_compute in map NativeSweep.sname NativeSweep.open_sites,
+       ~60 s in a probe) needs a store keep that is itself still an OPEN
+       row: a spawn (allocate_object: sc_keep's kind), a deactivation
+       (activeFlags @116: deact_keep, needs an SKc variant with a hole),
+       random_float/u16 (gRandomSeed16: srf_keep), or a non-window cell
+       (oPos 160..172, oInteractStatus 308, oVelX 172, hitbox 504..512).
+       The only generic store keep proved is ObjStep.fld_g / fld_win_g
+       (non-pointer, inside FieldWin's UWIN windows, any slot).  No open
+       native writes only window fields.  Per site:
+       - bhvPoleGrabbing@5 bhv_pole_init (one f32 store @508, the window's
+         designed close): NOT provable from INV_k as stated.  PPk keeps
+         g = g0 only OFF Rc, so the ghost's 304 / 504..512 contents are
+         free (any memval, even a pointer: MWF_real's chase), and PhiW's
+         footprint (RenderKeep.owinc, Q = every slot) reads every slot's
+         304 / 504..512.  Needs PPk to record SET_HITBOX's values AND a
+         PhiW keep for a hitbox change of a slot (or the pole not in
+         Mario's collided list) -- the collided-object clause's area.
+       - bhvRedCoin@5 bhv_init_room: the else-branch is oRoom := -1 (@416,
+         no window), and the branch test reads sLevelsWithRooms + gCurrLevelNum,
+         which no Pobjc clause pins (MISSING facts).
+       - bhv_1up_hidden_in_pole_trigger_loop: no store unless collided with
+         Mario; that branch deactivates + bumps another slot's non-window field.
+       - bhv_idle_water_wave_loop (3 sites, one native): own oPos + deact.
+       NEXT (cheapest first): prove deact_keep's store (unlocks the
+       deactivate-only branches), then a hitbox-cell keep (pole@5, hb_keep),
+       then srf_keep (gRandomSeed16).  Each also shrinks a VM row.
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.
