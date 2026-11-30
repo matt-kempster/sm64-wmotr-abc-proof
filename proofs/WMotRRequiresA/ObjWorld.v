@@ -1015,9 +1015,9 @@ Definition MY_LO : float32 := Float32.of_int (Int.repr (-11000)).
    (bhv_pole_init, the warps, flamethrower, beta anchor, ddd pole,
    cur_obj_set_hitbox_radius_and_height, obj_set_hitbox(o, ..)) store into
    gCurrentObject / its o only, so at Mario's slot only bhvMario's own
-   SET_HITBOX(37, 160) could, and no reachable bhvMario VM state is one
-   (NativeSweep.mario_no_hb).  hitboxDownOffset has no writer at a live
-   bhvMario slot.  Read by detect_object_hitbox_overlap (the collision
+   pre-loop SET_HITBOX(37, 160) could: it stores 160.0f, and no bhvMario
+   state is SET_HITBOX_WITH_OFFSET (NativeSweep.mario_hb_cmds).
+   hitboxDownOffset has no writer at a live bhvMario slot.  Read by detect_object_hitbox_overlap (the collision
    pass): WMotRWorld.mario_hb, PoleContact's premise, follows (mario_hb_at,
    at the end of the file). *)
 Definition MH_100 : float32 := Float32.of_bits (Int.repr 1120403456).

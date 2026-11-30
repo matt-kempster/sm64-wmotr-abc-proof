@@ -471,7 +471,7 @@ Proof.
     assert (Hs : size_chunk ch = 4) by (destruct Hch as [-> | ->]; reflexivity).
     unfold OW.pin_offs, OW.O_BPARAMS in Hoff. cbn [In] in Hoff.
     apply (SK pool k m m' Ku j Nj); try rewrite Hs;
-      destruct Hoff as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]]]]]]; ks.
+      destruct Hoff as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]]]]]]]; ks.
   - (* C3 (2026-11-29): coin #2 is active, so it is not k; its cells and its
        parent's (command pointer, counter) are fields from 118 on *)
     apply (OW.coin2_ok_ext ge pool m m' rs rs'); [ | | | | exact Cc2 ].

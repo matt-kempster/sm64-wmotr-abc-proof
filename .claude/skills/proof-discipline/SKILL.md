@@ -1431,6 +1431,41 @@ all in `Unwired/`, and the theorem moved nowhere. See
        fo_get a Notation over a ce-generic fo_get_ce, destruct fo_get
        BEFORE any discriminate.  cbn [fn_params f ...] reduces
        create_undef_temps: use InteractFoot.bind_tac (refolds it).
+       2026-11-30 C9 = CONTACT (v) (clause strengthened, boot-checked,
+       closes nothing, no new premise).  Slot-table row 4 (ObjWorld.MARIOS,
+       my_cells / my_chk) now also reads Mario's hitboxDownOffset (= +0) and
+       hitboxHeight (= 100.0f or 160.0f, bit for bit: mario.c's two stores).
+       WRITERS (generated Clight, every store to the fields):
+       mario_update_hitbox_and_cap_model (100 / 160, via m->marioObj; inside
+       bhvMario@9, the C2 open native_res site); allocate_object (fresh
+       slot); SET_HITBOX(_WITH_OFFSET) and every behavior native (pole init,
+       warps, flamethrower, beta anchor, ddd pole, cur_obj_set_hitbox_*,
+       obj_set_hitbox(o, ..)) write gCurrentObject only; bhvMario's own
+       pre-loop SET_HITBOX(37, 160) IS in vm_tab (stores 160.0f) and no
+       bhvMario state is SET_HITBOX_WITH_OFFSET (NativeSweep.mario_hb_cmds),
+       so the open hb_keep asks only a true thing there.  So the naive row
+       is TRUE; stated tighter (a value set).  Boot: ow_chk recomputed.
+       Keepers: tab_cells / pin_offs grew (PollKeep, UnloadOw, ObjVmSwap
+       tab_v k0).  Payoff: ObjWorld.mario_hb_at, CollWalk.obj_w_mario_hb
+       (obj_w -> mario_hb at gMarioStates.marioObj), collided_pole_low_w
+       (PoleContact without the mario_hb hypothesis; still needs
+       mario_contact at the call).  (ii) WINDOW: mario_contact holds from
+       detect_object_collisions' return through update_non_terrain_objects'
+       POLELIKE list (poles: loop words BEGIN_LOOP / CALL_NATIVE
+       bhv_pole_base_loop / END_LOOP; the native writes only
+       gMarioStates[0].pos[0/2] via cur_obj_push_mario_away), bhvMario@7
+       (memory unchanged), and execute_mario_action's prefix
+       (reset_bodystate, update_mario_inputs, special floors: no object
+       store) to the mario_process_interactions call.  It ENDS inside
+       execute_mario_action at mario_update_hitbox_and_cap_model (160 -> 100
+       can break the second test) and copy_mario_state_to_object (oPosY :=
+       pos[1]).  To carry it, each step between must keep: bm's marioObj
+       cell; Mario's slot cells 164 (oPosY), 508, 520, 118 (s16 count),
+       120..136 (list); each partner's 164 / 508 / 520.  VM row keeps at a
+       pole slot: none store them (SET_HITBOX only in the first update, the
+       pole window).  OPEN: the POLELIKE native sites (bhv_pole_base_loop)
+       and cou_real's pre/post (MOVE_* flag paths) keeping those cells --
+       an obligation on open native sites, so NOT attempted.
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.

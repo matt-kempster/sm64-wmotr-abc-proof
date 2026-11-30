@@ -395,6 +395,27 @@ Lemma mario_no_dtf :
   forallb (fun st => implb (opc st =? 30) (negb (Pos.eqb (v_s st) ObjWorld.MARIOS))) vm_tab = true.
 Proof. vm_compute. reflexivity. Qed.
 
+(* C9 (2026-11-30): row 4's hitbox cells (hitboxDownOffset @520,
+   hitboxHeight @508).  The script commands that store them are
+   SET_HITBOX (0x23) and SET_HITBOX_WITH_OFFSET (0x2B), at the CURRENT
+   slot.  vm_tab DOES list bhvMario's pre-loop SET_HITBOX(37, 160) (its
+   first update); no bhvMario state is SET_HITBOX_WITH_OFFSET, and its
+   SET_HITBOX's height half is 160, so the store there is 160.0f (one of
+   the row's two values) and leaves hitboxDownOffset alone: the open
+   BhvStep.hb_keep asks at Mario's slot only what is true.  The loop's
+   keeping store is mario_update_hitbox_and_cap_model (100.0f / 160.0f),
+   inside native_res at ("bhvMario", 9, "bhv_mario_update"), the C2
+   site. *)
+Lemma mario_hb_cmds :
+  forallb (fun st => implb (Pos.eqb (v_s st) ObjWorld.MARIOS)
+                       (negb (opc st =? 43)
+                        && implb (opc st =? 35)
+                             (match word_at (v_s st) (v_i st + 1) with
+                              | Some z => Z.land z 65535 =? 160
+                              | None => false
+                              end))) vm_tab = true.
+Proof. vm_compute. reflexivity. Qed.
+
 (* ---------------------------------------------------------------------- *)
 (* 8. THE PREMISE PER SITE (2026-11-29, C7).  The capstones' objects rows *)
 (*    (ObjRows.rest_keeps) ask native_res only at open_sites: res_sites   *)
