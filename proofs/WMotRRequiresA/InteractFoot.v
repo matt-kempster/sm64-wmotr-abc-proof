@@ -46,10 +46,25 @@
 (* actions they pass (sma_ks: its switch is empty for them or runs        *)
 (* set_mario_action_cutscene, which has no case for them).                *)
 (*                                                                         *)
+(* PROVED handler (2026-11-30): interact_breakable (breakable_hcon).  The *)
+(* walk gained switches, pattern callees (KA: m / o / any argument) and   *)
+(* global-only callees (KG, AudioBodies.lw_walk: every store rooted at a  *)
+(* global outside mpi_kept).  Walked from the generated bodies:           *)
+(* determine_interaction (+ mario_obj_angle_to_object, atan2s,            *)
+(* atan2_lookup: no store), attack_object (o->oInteractStatus),           *)
+(* bounce_back_from_attack (m->action := ACT_MOVE_PUNCHING, in mpi_acts), *)
+(* mario_set_forward_vel, bounce_off_object, hit_object_from_below,       *)
+(* play_sound (the request queue), set_camera_shake_from_hit (+ the       *)
+(* pitch / yaw / roll / fov shakes, random_float, random_u16).            *)
 (* WHAT IS STILL A HYPOTHESIS (named, Section IF, premises of mpi_foot):  *)
-(*   - three handler contracts hcon (Hc_breakable, Hc_cap, Hc_text): keep *)
-(*     Inv and m's collided-types word; and Hckpw for                      *)
-(*     check_kick_or_punch_wall (they reach audio / camera / wall code);  *)
+(*   - two handler contracts hcon (Hc_cap, Hc_text): keep Inv and m's     *)
+(*     collided-types word.  Hc_cap: play_cap_music -> play_music ->      *)
+(*     seq_player_play_sequence -> load_sequence, NOT linked (an external *)
+(*     call, any memory effect; TRUST 4.1's Hls is about MWF, not this    *)
+(*     footprint).  Hc_text: push_mario_out_of_object has address-taken   *)
+(*     locals and calls f32_find_wall_collision / find_floor (the walk    *)
+(*     takes no-locals bodies).  And Hckpw for check_kick_or_punch_wall   *)
+(*     (wall code);                                                        *)
 (*   - the world at the call: Hmo, Hcl, Hncoll, Htypes, Hitab, Hc0, Hcit, *)
 (*     Hlvl, Hheld, Hridden, Hact0.  Section IFW (mpi_foot_w) discharges  *)
 (*     Hnb, Hitab, Hncoll, Htypes, Hheld, Hridden, Hact0, Hlvl from        *)
@@ -63,6 +78,8 @@ From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors Linking.
 From SM64.Generated Require interaction mario level_update object_list_processor.
+From SM64.Generated Require camera audio_external math_util behavior_script.
+From SM64.Proofs Require AudioBodies SaveFileBody.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve MWFReal.
 From SM64.Proofs Require Import WMotRWorld NoAActions.
 From SM64.Proofs.WMotRRequiresA Require Import RenderAnim.
@@ -237,6 +254,57 @@ Lemma dm_smc : (prog_defmap mario.prog) ! mario._set_mario_action_cutscene
   = Some (Gfun (Internal mario.f_set_mario_action_cutscene)).
 Proof. vm_compute. reflexivity. Qed.
 
+(* interact_breakable's callees *)
+Lemma dm_detint : (prog_defmap INT.prog) ! INT._determine_interaction
+  = Some (Gfun (Internal INT.f_determine_interaction)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_moa : (prog_defmap INT.prog) ! INT._mario_obj_angle_to_object
+  = Some (Gfun (Internal INT.f_mario_obj_angle_to_object)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_atk : (prog_defmap INT.prog) ! INT._attack_object = Some (Gfun (Internal INT.f_attack_object)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_bba : (prog_defmap INT.prog) ! INT._bounce_back_from_attack
+  = Some (Gfun (Internal INT.f_bounce_back_from_attack)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_boo : (prog_defmap INT.prog) ! INT._bounce_off_object
+  = Some (Gfun (Internal INT.f_bounce_off_object)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_hob : (prog_defmap INT.prog) ! INT._hit_object_from_below
+  = Some (Gfun (Internal INT.f_hit_object_from_below)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_msfv : (prog_defmap mario.prog) ! mario._mario_set_forward_vel
+  = Some (Gfun (Internal mario.f_mario_set_forward_vel)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_ps : (prog_defmap audio_external.prog) ! audio_external._play_sound
+  = Some (Gfun (Internal audio_external.f_play_sound)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_a2l : (prog_defmap math_util.prog) ! math_util._atan2_lookup
+  = Some (Gfun (Internal math_util.f_atan2_lookup)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_a2s : (prog_defmap math_util.prog) ! math_util._atan2s = Some (Gfun (Internal math_util.f_atan2s)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_ru16 : (prog_defmap behavior_script.prog) ! behavior_script._random_u16
+  = Some (Gfun (Internal behavior_script.f_random_u16)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_rf : (prog_defmap behavior_script.prog) ! behavior_script._random_float
+  = Some (Gfun (Internal behavior_script.f_random_float)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_csh : (prog_defmap camera.prog) ! camera._set_camera_shake_from_hit
+  = Some (Gfun (Internal camera.f_set_camera_shake_from_hit)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_cps : (prog_defmap camera.prog) ! camera._set_camera_pitch_shake
+  = Some (Gfun (Internal camera.f_set_camera_pitch_shake)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_cys : (prog_defmap camera.prog) ! camera._set_camera_yaw_shake
+  = Some (Gfun (Internal camera.f_set_camera_yaw_shake)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_crs : (prog_defmap camera.prog) ! camera._set_camera_roll_shake
+  = Some (Gfun (Internal camera.f_set_camera_roll_shake)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_fov : (prog_defmap camera.prog) ! camera._set_fov_shake
+  = Some (Gfun (Internal camera.f_set_fov_shake)).
+Proof. vm_compute. reflexivity. Qed.
+
 Definition teq (a b : type) : bool := if type_eq a b then true else false.
 Lemma teq_ok : forall a b, teq a b = true -> a = b.
 Proof. intros a b H. unfold teq in H. destruct (type_eq a b) as [E | _]; [ exact E | discriminate H ]. Qed.
@@ -383,8 +451,23 @@ Record HC : Type := mkHC {
   h_zt : list ident;   (* hold 0 (a false test of an h_at temp) *)
   h_kt : list ident;   (* hold an mpi_acts action (set_mario_action's argument) *)
   h_mf : list ident;   (* callees f(m) with a proved contract *)
-  h_sf : list ident    (* set_mario_action(m, A, _), A in sma_acts *)
+  h_sf : list ident;   (* set_mario_action(m, A, _), A in sma_acts *)
+  h_af : list ident;   (* callees with an argument pattern (pat_of) and a proved contract *)
+  h_gf : list ident    (* callees that store only into globals the call need not keep
+                          (any arguments), with a proved contract *)
 }.
+
+(* the argument kinds of a pattern callee: m, o, or anything *)
+Inductive AK : Type := AM | AO | AX.
+
+(* the pattern callees (interact_breakable's) and their argument patterns *)
+Definition pat_of (f : ident) : option (list AK) :=
+  if Pos.eqb f INT._attack_object then Some [AO; AX]
+  else if Pos.eqb f INT._bounce_back_from_attack then Some [AM; AX]
+  else if Pos.eqb f INT._mario_set_forward_vel then Some [AM; AX]
+  else if Pos.eqb f INT._bounce_off_object then Some [AM; AO; AX]
+  else if Pos.eqb f INT._hit_object_from_below then Some [AM; AO]
+  else None.
 
 (* the actions the walked handlers pass to set_mario_action *)
 Definition sma_acts : list Z := [4977; 4872; 4874; 4925; 1049409; 1049410].
@@ -483,12 +566,31 @@ Definition al_s (al : list expr) : bool :=
   | _ => false
   end.
 
+(* an argument of kind k: m / o passed unchanged (same pointer type), or anything *)
+Definition ak_arg (k : AK) (t : type) (a : expr) : bool :=
+  match k with
+  | AM => teq t (tptr tMSx)
+          && match a with Etempvar x ta => Pos.eqb x INT._m && teq ta (tptr tMSx) | _ => false end
+  | AO => teq t tObjx
+          && match a with Etempvar x ta => Pos.eqb x INT._o && teq ta tObjx | _ => false end
+  | AX => true
+  end.
+
+Fixpoint al_pat (p : list AK) (tl : list type) (al : list expr) : bool :=
+  match p, tl, al with
+  | nil, nil, nil => true
+  | k :: p', t :: tl', a :: al' => ak_arg k t a && al_pat p' tl' al'
+  | _, _, _ => false
+  end.
+
 Definition call_ok (c : HC) (o : option ident) (a : expr) (al : list expr) : bool :=
   match o with None => true | Some t => negb (tracked c t) end
   && match a with
      | Evar fid (Tfunction targs _ _) =>
          (imem fid (h_mf c) && tleq targs [tptr tMSx] && al_m al)
          || (imem fid (h_sf c) && tleq targs [tptr tMSx; tuint; tuint] && al_s al)
+         || (imem fid (h_af c) && match pat_of fid with Some p => al_pat p targs al | None => false end)
+         || imem fid (h_gf c)
      | _ => false
      end.
 
@@ -515,13 +617,77 @@ Fixpoint hw_chk (c : HC) (s : statement) : bool :=
   | Ssequence s1 s2 => hw_chk c s1 && hw_chk c s2
   | Sifthenelse e s1 s2 => (dead_true c e || hw_chk c s1) && hw_chk c s2
   | Sloop s1 s2 => hw_chk c s1 && hw_chk c s2
+  | Sswitch _ sl => hw_chk_ls c sl
   | _ => false
+  end
+with hw_chk_ls (c : HC) (sl : labeled_statements) : bool :=
+  match sl with
+  | LSnil => true
+  | LScons _ s sl' => hw_chk c s && hw_chk_ls c sl'
   end.
+
+(* a switch runs a suffix of its cases (AudioBodies.lw_chk_select's argument) *)
+Lemma hw_ls_seq : forall c sl, hw_chk_ls c sl = true -> hw_chk c (seq_of_labeled_statement sl) = true.
+Proof.
+  intros c. induction sl as [| o s sl0 IH]; intros H; [ reflexivity | ].
+  cbn in H. apply andb_prop in H as [H1 H2]. cbn. rewrite H1. exact (IH H2).
+Qed.
+
+Lemma hw_ls_case : forall c n sl sl', hw_chk_ls c sl = true -> select_switch_case n sl = Some sl' ->
+  hw_chk_ls c sl' = true.
+Proof.
+  intros c n sl; induction sl as [| o s sl0 IH]; intros sl' H Hsel; [ discriminate Hsel | ].
+  cbn in H. apply andb_prop in H as [H1 H2].
+  destruct o as [z |]; cbn in Hsel.
+  - destruct (zeq z n).
+    + injection Hsel as <-. cbn. rewrite H1, H2. reflexivity.
+    + exact (IH sl' H2 Hsel).
+  - exact (IH sl' H2 Hsel).
+Qed.
+
+Lemma hw_ls_default : forall c sl, hw_chk_ls c sl = true -> hw_chk_ls c (select_switch_default sl) = true.
+Proof.
+  intros c. induction sl as [| o s sl0 IH]; intros H; [ exact H | ].
+  cbn in H. apply andb_prop in H as [H1 H2].
+  destruct o as [z |]; cbn; [ exact (IH H2) | rewrite H1, H2; reflexivity ].
+Qed.
+
+Lemma hw_select : forall c n sl, hw_chk_ls c sl = true ->
+  hw_chk c (seq_of_labeled_statement (select_switch n sl)) = true.
+Proof.
+  intros c n sl H. apply hw_ls_seq. unfold select_switch.
+  destruct (select_switch_case n sl) eqn:E.
+  - exact (hw_ls_case _ _ _ _ H E).
+  - exact (hw_ls_default _ _ H).
+Qed.
 
 (* the tracked temps are not the parameters *)
 Definition cls_ok (c : HC) : bool :=
   forallb (fun x => negb (Pos.eqb x INT._m) && negb (Pos.eqb x INT._o) && negb (Pos.eqb x INT._interactType))
           (h_mo c ++ h_nt c ++ h_at c ++ h_zt c ++ h_kt c).
+
+(* the global walk (AudioBodies.lw_chk): a by-value store rooted at a global
+   the call need not keep (any offset), and calls to listed callees *)
+Definition gw_store_ok (lv rhs : expr) : bool :=
+  match SaveFileBody.groot_l lv with
+  | Some g => negb (imem g mpi_kept) && byval (typeof lv)
+  | None => false
+  end.
+Definition gw_call_ok (ids : list ident) (o : option ident) (a : expr) (al : list expr) : bool :=
+  match a with Evar fid (Tfunction _ _ _) => imem fid ids | _ => false end.
+Definition gw_chk (ids : list ident) (f : function) : bool :=
+  AudioBodies.lw_chk (fun _ _ => true) gw_store_ok (gw_call_ok ids) (fn_body f).
+
+(* attack_object's walk: o is never set, and the one store is o->rawData *)
+Definition ao_store_ok (lv rhs : expr) : bool :=
+  match raw_shape lv with
+  | Some (x, fu, ety, idx) =>
+      (Pos.eqb fu INT._asS32 || Pos.eqb fu INT._asU32 || Pos.eqb fu INT._asF32)
+      && (teq ety tint || teq ety tuint || teq ety tfloat)
+      && Pos.eqb x INT._o && raw_o_ok idx
+  | None => false
+  end.
+Definition ao_set_ok (x : ident) (a : expr) : bool := negb (Pos.eqb x INT._o).
 
 (* set_mario_action's switch, for the walked actions *)
 Definition sma_sl : labeled_statements :=
@@ -1945,19 +2111,66 @@ Section IF.
       forall X m z z' t m' vr, In (Int.unsigned z) sma_acts -> QX X m ->
       eval_funcall function_entry2 ge m fd [Vptr bm Ptrofs.zero; Vint z; Vint z'] t m' vr -> QX X m'.
 
+  (* the pattern callees and the global-only callees *)
+  Definition ak_val (k : AK) (v : val) : Prop :=
+    match k with
+    | AM => v = Vptr bm Ptrofs.zero
+    | AO => v = Vundef \/ exists k', coll_at k' /\ v = Vptr pb (Ptrofs.repr (k' * SLOT))
+    | AX => True
+    end.
+  Definition KA (fid : ident) : Prop :=
+    forall p, pat_of fid = Some p ->
+    forall b fd, Genv.find_symbol ge fid = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
+      forall X m vargs t m' vr, Forall2 ak_val p vargs -> QX X m ->
+      eval_funcall function_entry2 ge m fd vargs t m' vr -> QX X m'.
+  Definition KG (fid : ident) : Prop :=
+    forall b fd, Genv.find_symbol ge fid = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
+      forall X m vargs t m' vr, QX X m ->
+      eval_funcall function_entry2 ge m fd vargs t m' vr -> QX X m'.
+
+  Lemma al_pat_sound : forall c k le m p tl al vargs, PT c k le -> al_pat p tl al = true ->
+    eval_exprlist ge empty_env le m al tl vargs -> Forall2 ak_val p vargs.
+  Proof.
+    intros c k le m p tl al vargs Hp Ha Hev. revert p Ha.
+    induction Hev as [ | a bl ty tl v1 v2 vl Ea Ca Hl IH ]; intros p Ha.
+    - destruct p; [ constructor | discriminate Ha ].
+    - destruct p as [ | kk p ]; [ discriminate Ha | ]. cbn [al_pat] in Ha.
+      apply andb_prop in Ha as [Hk Ha]. constructor; [ | exact (IH p Ha) ].
+      destruct kk; cbn [ak_arg ak_val] in Hk |- *; [ | | exact I ].
+      + apply andb_prop in Hk as [Ht Hk]. apply teq_ok in Ht. subst ty.
+        destruct a; try discriminate Hk. apply andb_prop in Hk as [Hx Ht].
+        apply Pos.eqb_eq in Hx. apply teq_ok in Ht. subst.
+        apply ev_temp in Ea. rewrite (proj1 Hp) in Ea. injection Ea as <-.
+        cbn in Ca. injection Ca as <-. reflexivity.
+      + apply andb_prop in Hk as [Ht Hk]. apply teq_ok in Ht. subst ty.
+        destruct a; try discriminate Hk. apply andb_prop in Hk as [Hx Ht].
+        apply Pos.eqb_eq in Hx. apply teq_ok in Ht. subst.
+        apply ev_temp in Ea. destruct (proj1 (proj2 Hp) _ Ea) as [-> | (Hk' & ->)].
+        * cbn in Ca. discriminate Ca.
+        * cbn in Ca. injection Ca as <-. right. exists k. auto.
+  Qed.
+
   Lemma call_sound : forall c k X le m o a al t le' m' out, call_ok c o a al = true ->
     (forall g, In g (h_mf c) -> KM g) -> (forall g, In g (h_sf c) -> KS g) ->
+    (forall g, In g (h_af c) -> KA g) -> (forall g, In g (h_gf c) -> KG g) ->
     PT c k le -> QX X m ->
     exec_stmt function_entry2 ge empty_env le m (Scall o a al) t le' m' out -> QX X m' /\ PT c k le'.
   Proof.
-    intros c k X le m o a al t le' m' out Hok HKM HKS Hp Hq Hx.
+    intros c k X le m o a al t le' m' out Hok HKM HKS HKA HKG Hp Hq Hx.
     unfold call_ok in Hok. apply andb_prop in Hok as [Ho Hok].
     destruct a; try discriminate Hok. destruct t0; try discriminate Hok.
     apply call_inv in Hx as (tya & tyr & cco & vf & vargs & fd & vres & Hcf & Evf & Eal & Hff & _ & Hcall & -> & _).
     cbn in Hcf. injection Hcf as <- <- <-.
     destruct (CollWalk.evf ge m le i _ vf Evf eq_refl) as (bf & Hsf & ->).
     assert (HQ' : QX X m').
-    { apply orb_true_iff in Hok as [H1 | H1];
+    { apply orb_true_iff in Hok as [Hok | H4].
+      2: { apply imem_in in H4. exact (HKG _ H4 bf fd Hsf Hff X m vargs t m' vres Hq Hcall). }
+      apply orb_true_iff in Hok as [Hok | H3].
+      2: { apply andb_prop in H3 as [Hi Hpt]. apply imem_in in Hi.
+           destruct (pat_of i) as [p |] eqn:Ep; [ | discriminate Hpt ].
+           exact (HKA _ Hi p Ep bf fd Hsf Hff X m vargs t m' vres
+                    (al_pat_sound c k le m p _ al vargs Hp Hpt Eal) Hq Hcall). }
+      apply orb_true_iff in Hok as [H1 | H1];
         apply andb_prop in H1 as [H1 Ha]; apply andb_prop in H1 as [Hi Ht];
         apply tleq_ok in Ht; subst; apply imem_in in Hi.
       - unfold al_m in Ha. shape_tac Ha.
@@ -1985,11 +2198,12 @@ Section IF.
   (* ---- the walk ---- *)
   Lemma hw_walk : forall c k X,
     (forall g, In g (h_mf c) -> KM g) -> (forall g, In g (h_sf c) -> KS g) ->
+    (forall g, In g (h_af c) -> KA g) -> (forall g, In g (h_gf c) -> KG g) ->
     forall e1 le m s t le' m' out,
     exec_stmt function_entry2 ge e1 le m s t le' m' out -> e1 = empty_env ->
     hw_chk c s = true -> PT c k le -> QX X m -> QX X m' /\ PT c k le'.
   Proof.
-    intros c k X HKM HKS e1 le m s t le' m' out Hexec.
+    intros c k X HKM HKS HKA HKG e1 le m s t le' m' out Hexec.
     induction Hexec; intros He Hchk Hp Hq; subst; cbn [hw_chk] in Hchk; try discriminate Hchk.
     - split; assumption.
     - split; [ | exact Hp ].
@@ -1998,7 +2212,8 @@ Section IF.
     - split; [ exact Hq | ].
       match goal with Hev : eval_expr _ _ _ _ _ _ |- _ =>
         exact (set_sound c k le m id a v Hchk Hp (proj1 Hq) Hev) end.
-    - refine (call_sound c k X le m optid a al t (set_opttemp optid vres le) m' Out_normal Hchk HKM HKS Hp Hq _).
+    - refine (call_sound c k X le m optid a al t (set_opttemp optid vres le) m' Out_normal Hchk HKM HKS HKA HKG
+                Hp Hq _).
       econstructor; eassumption.
     - apply andb_prop in Hchk as [H1 H2].
       destruct (IHHexec1 eq_refl H1 Hp Hq) as [Hq1 Hp1]. exact (IHHexec2 eq_refl H2 Hp1 Hq1).
@@ -2020,18 +2235,38 @@ Section IF.
       destruct (IHHexec1 eq_refl H1 Hp Hq) as [Hq1 Hp1].
       destruct (IHHexec2 eq_refl H2 Hp1 Hq1) as [Hq2 Hp2].
       exact (IHHexec3 eq_refl Hc0 Hp2 Hq2).
+    - (* a switch: the selected suffix of its cases *)
+      exact (IHHexec eq_refl (hw_select c _ _ Hchk) Hp Hq).
   Qed.
 
   Lemma hw_body : forall c k X f, fn_vars f = nil -> hw_chk c (fn_body f) = true ->
     (forall g, In g (h_mf c) -> KM g) -> (forall g, In g (h_sf c) -> KS g) ->
+    (forall g, In g (h_af c) -> KA g) -> (forall g, In g (h_gf c) -> KG g) ->
     forall m vargs t m' vr, eval_funcall function_entry2 ge m (Internal f) vargs t m' vr ->
     (forall le1, bind_parameter_temps (fn_params f) vargs (create_undef_temps (fn_temps f)) = Some le1 ->
        PT c k le1) ->
     QX X m -> QX X m'.
   Proof.
-    intros c k X f Hv Hc HKM HKS m vargs t m' vr H Hp Hq.
+    intros c k X f Hv Hc HKM HKS HKA HKG m vargs t m' vr H Hp Hq.
     destruct (fentry_r _ _ _ _ _ _ H Hv) as (le & le' & out & Hb & Hx & _).
-    exact (proj1 (hw_walk c k X HKM HKS _ _ _ _ _ _ _ _ Hx eq_refl Hc (Hp _ Hb) Hq)).
+    exact (proj1 (hw_walk c k X HKM HKS HKA HKG _ _ _ _ _ _ _ _ Hx eq_refl Hc (Hp _ Hb) Hq)).
+  Qed.
+
+  (* the parameters' temps, any parameters: only the tracked temps must start undefined *)
+  Lemma pt_gen : forall c k le, le ! INT._m = Some (Vptr bm Ptrofs.zero) ->
+    (forall v, le ! INT._o = Some v -> v = Vundef \/ (coll_at k /\ v = Vptr pb (Ptrofs.repr (k * SLOT)))) ->
+    (forall y w, In y (h_mo c ++ h_nt c ++ h_at c ++ h_zt c ++ h_kt c) -> le ! y = Some w -> w = Vundef) ->
+    PT c k le.
+  Proof.
+    intros c k le H1 H2 H3.
+    assert (U : forall L R, R Vundef -> incl L (h_mo c ++ h_nt c ++ h_at c ++ h_zt c ++ h_kt c) -> CL L R le).
+    { intros L R HR Hi y w Hy Hw. rewrite (H3 y w (Hi y Hy) Hw). exact HR. }
+    split; [ exact H1 | split; [ exact H2 | ] ].
+    split; [ apply U; [ left; reflexivity | intros q Hq; repeat rewrite in_app_iff; tauto ] | ].
+    split; [ apply U; [ left; reflexivity | intros q Hq; repeat rewrite in_app_iff; tauto ] | ].
+    split; [ apply U; [ intros a E; discriminate E | intros q Hq; repeat rewrite in_app_iff; tauto ] | ].
+    split; [ apply U; [ left; reflexivity | intros q Hq; repeat rewrite in_app_iff; tauto ] | ].
+    apply U; [ intros a E; discriminate E | intros q Hq; repeat rewrite in_app_iff; tauto ].
   Qed.
 
   (* the parameters' temps *)
@@ -2103,26 +2338,28 @@ Section IF.
     let vr := fresh "vr" in let HQ := fresh "HQ" in let H := fresh "H" in
     intros b fd Hs Hf X m t m' vr HQ H;
     rewrite (fun_int _ _ dm _ _ Hs Hf) in H;
-    refine (hw_body c km X f eq_refl ltac:(vm_compute; reflexivity) _ _ m _ t m' vr H _ HQ);
+    refine (hw_body c km X f eq_refl ltac:(vm_compute; reflexivity) _ _ _ _ m _ t m' vr H _ HQ);
     [ intros ? Hg; cbn [h_mf c In] in Hg; repeat (destruct Hg as [<- | Hg]; [ assumption | ]); destruct Hg
     | intros ? Hg; cbn [h_sf c In] in Hg; repeat (destruct Hg as [<- | Hg]; [ assumption | ]); destruct Hg
+    | intros ? Hg; cbn [h_af c In] in Hg; repeat (destruct Hg as [<- | Hg]; [ assumption | ]); destruct Hg
+    | intros ? Hg; cbn [h_gf c In] in Hg; repeat (destruct Hg as [<- | Hg]; [ assumption | ]); destruct Hg
     | intros le1 Hb; bind_tac f Hb;
       apply pt_m; vm_compute; reflexivity ].
 
-  Definition c_drop : HC := mkHC [] [INT._t'2] [] [] [] [] [].
+  Definition c_drop : HC := mkHC [] [INT._t'2] [] [] [] [] [] [] [].
   Lemma km_drop : KM INT._mario_drop_held_object.
   Proof. km_tac dm_drop INT.f_mario_drop_held_object c_drop. Qed.
 
-  Definition c_sro : HC := mkHC [] [INT._t'1] [] [] [] [] [].
+  Definition c_sro : HC := mkHC [] [INT._t'1] [] [] [] [] [] [] [].
   Lemma km_sro : KM INT._mario_stop_riding_object.
   Proof. km_tac dm_sro INT.f_mario_stop_riding_object c_sro. Qed.
 
   Definition c_srh : HC := mkHC [] [] [INT._t'1] [] []
-                             [INT._mario_drop_held_object; INT._mario_stop_riding_object] [].
+                             [INT._mario_drop_held_object; INT._mario_stop_riding_object] [] [] [].
   Lemma km_srh : KM INT._mario_stop_riding_and_holding.
   Proof. pose proof km_drop. pose proof km_sro. km_tac dm_srh INT.f_mario_stop_riding_and_holding c_srh. Qed.
 
-  Definition c_rmp : HC := mkHC [] [] [INT._t'9; INT._t'10; INT._t'8] [INT._t'1; INT._t'2] [] [] [].
+  Definition c_rmp : HC := mkHC [] [] [INT._t'9; INT._t'10; INT._t'8] [INT._t'1; INT._t'2] [] [] [] [] [].
   Lemma km_rmp : KM INT._reset_mario_pitch.
   Proof. km_tac dm_rmp INT.f_reset_mario_pitch c_rmp. Qed.
 
@@ -2164,7 +2401,7 @@ Section IF.
   Qed.
 
   (* set_mario_action, for the six actions *)
-  Definition c_tail : HC := mkHC [] [] [] [] [mario._action] [] [].
+  Definition c_tail : HC := mkHC [] [] [] [] [mario._action] [] [] [] [].
 
   Lemma sma_ks : KS INT._set_mario_action.
   Proof.
@@ -2236,6 +2473,7 @@ Section IF.
     2: { exfalso. destruct (SW _ _ _ _ Hsw) as (_ & E & _). exact (Hn E). }
     destruct (SW _ _ _ _ Hsw) as (-> & _ & Hm1 & Ha1 & Ho1).
     refine (proj1 (hw_walk c_tail 0 X (fun g Hg => match Hg with end) (fun g Hg => match Hg with end)
+                     (fun g Hg => match Hg with end) (fun g Hg => match Hg with end)
                      _ _ _ _ _ _ _ _ Hx eq_refl ltac:(vm_compute; reflexivity) _ HQ)).
     split; [ exact Hm1 | split; [ intros v Hv; left; destruct Ho1 as [E | E]; congruence | ] ].
     split; [ intros y w0 [] | ]. split; [ intros y w0 [] | ]. split; [ intros y w0 [] | ].
@@ -2246,32 +2484,306 @@ Section IF.
   Qed.
 
   (* ---- the two handlers ---- *)
-  Definition c_cannon : HC := mkHC [] [] [] [] [] [INT._mario_stop_riding_and_holding] [INT._set_mario_action].
+  Definition c_cannon : HC := mkHC [] [] [] [] [] [INT._mario_stop_riding_and_holding] [INT._set_mario_action] [] [].
   Lemma cannon_hcon : hcon INT.f_interact_cannon_base.
   Proof.
     intros m k ty t m' vr HI Hk Lty H.
     refine (hw_body c_cannon k (Mem.load Mint32 m bm 164) INT.f_interact_cannon_base eq_refl
-              ltac:(vm_compute; reflexivity) _ _ m _ t m' vr H _ (conj HI eq_refl)).
+              ltac:(vm_compute; reflexivity) _ _ _ _ m _ t m' vr H _ (conj HI eq_refl)).
     - intros g Hg. destruct Hg as [<- | []]. exact km_srh.
     - intros g Hg. destruct Hg as [<- | []]. exact sma_ks.
+    - intros g [].
+    - intros g [].
     - intros le1 Hb. bind_tac INT.f_interact_cannon_base Hb.
       apply pt_h; [ vm_compute; reflexivity | exact Hk ].
   Qed.
 
   Definition c_pole : HC := mkHC [INT._marioObj] [] [] [] []
-                              [INT._mario_stop_riding_and_holding; INT._reset_mario_pitch] [INT._set_mario_action].
+                              [INT._mario_stop_riding_and_holding; INT._reset_mario_pitch] [INT._set_mario_action] [] [].
   Lemma pole_hcon : hcon INT.f_interact_pole.
   Proof.
     intros m k ty t m' vr HI Hk Lty H.
     refine (hw_body c_pole k (Mem.load Mint32 m bm 164) INT.f_interact_pole eq_refl
-              ltac:(vm_compute; reflexivity) _ _ m _ t m' vr H _ (conj HI eq_refl)).
+              ltac:(vm_compute; reflexivity) _ _ _ _ m _ t m' vr H _ (conj HI eq_refl)).
     - intros g Hg. destruct Hg as [<- | [<- | []]]; [ exact km_srh | exact km_rmp ].
     - intros g Hg. destruct Hg as [<- | []]. exact sma_ks.
+    - intros g [].
+    - intros g [].
     - intros le1 Hb. bind_tac INT.f_interact_pole Hb.
       apply pt_h; [ vm_compute; reflexivity | exact Hk ].
   Qed.
 
-  Hypothesis Hc_breakable : hcon INT.f_interact_breakable.
+  (* ---- the global walk: callees whose stores land only in globals the call
+     need not keep (any arguments); AudioBodies.lw_walk with QX carried ---- *)
+  Lemma q_store_gany : forall X m ch g bg ofs v m', QX X m -> Genv.find_symbol ge g = Some bg ->
+    ~ In g mpi_kept -> Mem.store ch m bg ofs v = Some m' -> QX X m'.
+  Proof.
+    intros X m ch g bg ofs v m' (HI & HX) Hs Hk S.
+    assert (Nb : bg <> bm).
+    { intros ->. apply Hk. rewrite (sym_inj _ _ _ Hs Hbm). cbn [mpi_kept In]. tauto. }
+    split.
+    - apply (inv_store m _ bg ofs _ _ HI S); [ | left; exact Nb ].
+      intros j Hj. right. right. left. exists g. split; [ exact Hs | exact Hk ].
+    - rewrite <- HX. apply (Mem.load_store_other _ _ _ _ _ _ S). left. exact (not_eq_sym Nb).
+  Qed.
+
+  Lemma gw_store_sound : forall X lv rhs le m t le' m' out, gw_store_ok lv rhs = true ->
+    exec_stmt function_entry2 ge empty_env le m (Sassign lv rhs) t le' m' out -> QX X m -> QX X m'.
+  Proof.
+    intros X lv rhs le m t le' m' out Hok Hx Hq.
+    unfold gw_store_ok in Hok. destruct (SaveFileBody.groot_l lv) as [g |] eqn:Eg; [ | discriminate Hok ].
+    apply andb_prop in Hok as [Hk Hb]. apply negb_true_iff, imem_nin in Hk.
+    apply assign_inv in Hx as (b & o & bf & v2 & v & Hl & _ & _ & As & _ & _).
+    pose proof (SaveFileBody.groot_l_blk _ _ _ _ _ _ _ _ Eg Hl) as Hs.
+    unfold byval in Hb. destruct (access_mode (typeof lv)) as [ch | | | ] eqn:Ea; try discriminate Hb.
+    inv As.
+    - match goal with St : Mem.storev _ _ _ _ = Some _ |- _ =>
+        unfold Mem.storev in St; exact (q_store_gany X m _ g b _ _ m' Hq Hs Hk St) end.
+    - congruence.
+    - match goal with Hbf : store_bitfield _ _ _ _ _ _ _ _ _ _ |- _ => inv Hbf end.
+      match goal with St : Mem.storev _ _ _ _ = Some _ |- _ =>
+        unfold Mem.storev in St; exact (q_store_gany X m _ g b _ _ m' Hq Hs Hk St) end.
+  Qed.
+
+  Definition KGs (ids : list ident) : Prop := forall g, In g ids -> KG g.
+
+  Lemma gw_call_sound : forall ids X, KGs ids ->
+    forall o a al le m t le' m' out, gw_call_ok ids o a al = true ->
+    exec_stmt function_entry2 ge empty_env le m (Scall o a al) t le' m' out -> QX X m -> QX X m'.
+  Proof.
+    intros ids X HK o a al le m t le' m' out Hok Hx Hq.
+    unfold gw_call_ok in Hok. destruct a; try discriminate Hok. destruct t0; try discriminate Hok.
+    apply call_inv in Hx as (tya & tyr & cco & vf & vargs & fd & vres & _ & Evf & _ & Hff & _ & Hcall & _ & _).
+    destruct (CollWalk.evf ge m le i _ vf Evf eq_refl) as (bf & Hsf & ->).
+    exact (HK _ (imem_in _ _ Hok) bf fd Hsf Hff X m vargs t m' vres Hq Hcall).
+  Qed.
+
+  Lemma gw_body : forall ids f, fn_vars f = nil -> gw_chk ids f = true -> KGs ids ->
+    forall X m vargs t m' vr, QX X m -> eval_funcall function_entry2 ge m (Internal f) vargs t m' vr -> QX X m'.
+  Proof.
+    intros ids f Hv Hc HK X m vargs t m' vr Hq H.
+    refine (AudioBodies.lw_body_frame ge (QX X) f (fun _ => True) _ _ _ Hv Hc _ _ _
+              m vargs t m' vr H (fun _ _ => I) Hq).
+    - intros; exact I.
+    - intros lv rhs le m1 t1 le' m1' out Hok _ Hx Hq1. exact (gw_store_sound X lv rhs le m1 t1 le' m1' out Hok Hx Hq1).
+    - intros o a al le m1 t1 le' m1' out Hok _ Hx Hq1.
+      exact (conj (gw_call_sound ids X HK o a al le m1 t1 le' m1' out Hok Hx Hq1) I).
+  Qed.
+
+  Lemma fun_tu : forall q id f, linkorder q lp -> (prog_defmap q) ! id = Some (Gfun (Internal f)) ->
+    forall b fd, Genv.find_symbol ge id = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
+    fd = Internal f.
+  Proof. intros q id f Hl Hdm. exact (ObjPhase.fun_of lp _ _ _ Hl Hdm). Qed.
+
+  Ltac kg_tac lo dm f ids :=
+    let b := fresh "b" in let fd := fresh "fd" in let Hs := fresh "Hs" in let Hf := fresh "Hf" in
+    let X := fresh "X" in let m := fresh "m" in let va := fresh "va" in let t := fresh "t" in
+    let m' := fresh "m'" in let vr := fresh "vr" in let HQ := fresh "HQ" in let H := fresh "H" in
+    intros b fd Hs Hf X m va t m' vr HQ H;
+    rewrite (fun_tu _ _ _ lo dm _ _ Hs Hf) in H;
+    refine (gw_body ids f eq_refl ltac:(vm_compute; reflexivity) _ X m va t m' vr HQ H);
+    let g := fresh "g" in let Hg := fresh "Hg" in
+    intros g Hg; cbn [In] in Hg; repeat (destruct Hg as [<- | Hg]; [ assumption | ]); destruct Hg.
+
+  (* audio: play_sound queues a request (sSoundRequests / sSoundRequestCount) *)
+  Lemma kg_ps : KG audio_external._play_sound.
+  Proof. kg_tac (linked12_LO_audio_external lp H12) dm_ps audio_external.f_play_sound (@nil ident). Qed.
+  (* the RNG: gRandomSeed16 *)
+  Lemma kg_ru16 : KG behavior_script._random_u16.
+  Proof. kg_tac (linked12_LO_behavior_script lp H12) dm_ru16 behavior_script.f_random_u16 (@nil ident). Qed.
+  Lemma kg_rf : KG behavior_script._random_float.
+  Proof.
+    pose proof kg_ru16.
+    kg_tac (linked12_LO_behavior_script lp H12) dm_rf behavior_script.f_random_float [behavior_script._random_u16].
+  Qed.
+  (* the camera shake: gLakituState / sFOVState *)
+  Lemma kg_cps : KG camera._set_camera_pitch_shake.
+  Proof. kg_tac (linked12_LO_camera lp H12) dm_cps camera.f_set_camera_pitch_shake (@nil ident). Qed.
+  Lemma kg_cys : KG camera._set_camera_yaw_shake.
+  Proof. kg_tac (linked12_LO_camera lp H12) dm_cys camera.f_set_camera_yaw_shake (@nil ident). Qed.
+  Lemma kg_crs : KG camera._set_camera_roll_shake.
+  Proof. kg_tac (linked12_LO_camera lp H12) dm_crs camera.f_set_camera_roll_shake (@nil ident). Qed.
+  Lemma kg_fov : KG camera._set_fov_shake.
+  Proof. kg_tac (linked12_LO_camera lp H12) dm_fov camera.f_set_fov_shake (@nil ident). Qed.
+  Lemma kg_csh : KG camera._set_camera_shake_from_hit.
+  Proof.
+    pose proof kg_cps. pose proof kg_cys. pose proof kg_crs. pose proof kg_fov. pose proof kg_rf.
+    kg_tac (linked12_LO_camera lp H12) dm_csh camera.f_set_camera_shake_from_hit
+      [camera._set_camera_pitch_shake; camera._set_camera_yaw_shake; camera._set_camera_roll_shake;
+       camera._set_fov_shake; camera._random_float].
+  Qed.
+  (* the angle helpers and determine_interaction: no store at all *)
+  Lemma kg_a2l : KG math_util._atan2_lookup.
+  Proof. kg_tac (linked12_LO_math lp H12) dm_a2l math_util.f_atan2_lookup (@nil ident). Qed.
+  Lemma kg_a2s : KG math_util._atan2s.
+  Proof. pose proof kg_a2l. kg_tac (linked12_LO_math lp H12) dm_a2s math_util.f_atan2s [math_util._atan2_lookup]. Qed.
+  Lemma kg_moa : KG INT._mario_obj_angle_to_object.
+  Proof. pose proof kg_a2s. kg_tac (linked12_LO_int lp H12) dm_moa INT.f_mario_obj_angle_to_object [INT._atan2s]. Qed.
+  Lemma kg_di : KG INT._determine_interaction.
+  Proof.
+    pose proof kg_moa.
+    kg_tac (linked12_LO_int lp H12) dm_detint INT.f_determine_interaction [INT._mario_obj_angle_to_object].
+  Qed.
+
+  (* ---- attack_object: o->oInteractStatus, through o only ---- *)
+  Definition ofact (k : Z) (le : temp_env) : Prop :=
+    forall v, le ! INT._o = Some v -> v = Vundef \/ (coll_at k /\ v = Vptr pb (Ptrofs.repr (k * SLOT))).
+
+  Lemma ao_store_sound : forall k X lv rhs le m t le' m' out, ao_store_ok lv rhs = true -> ofact k le ->
+    exec_stmt function_entry2 ge empty_env le m (Sassign lv rhs) t le' m' out -> QX X m -> QX X m'.
+  Proof.
+    intros k X lv rhs le m t le' m' out Hok P2 Hx Hq.
+    unfold ao_store_ok in Hok.
+    destruct (raw_shape lv) as [[[[x fu] ety] idx] |] eqn:Er; [ | discriminate Hok ].
+    apply raw_shape_ok in Er as (-> & Hidx).
+    apply andb_prop in Hok as [Hok Hr]. apply andb_prop in Hok as [Hok Hx0].
+    apply andb_prop in Hok as [Hfu Hty]. apply Pos.eqb_eq in Hx0. subst x.
+    assert (Hu : forall co, (genv_cenv ge) ! INT.__764 = Some co ->
+                   union_field_offset ge fu (co_members co) = OK (0, Full)).
+    { repeat rewrite orb_true_iff in Hfu.
+      destruct Hfu as [[E | E] | E]; apply Pos.eqb_eq in E; subst fu;
+        [ exact ufo_s | exact ufo_u | exact ufo_f ]. }
+    assert (Hin : In ety [tint; tuint; tfloat]).
+    { repeat rewrite orb_true_iff in Hty.
+      destruct Hty as [[E | E] | E]; apply teq_ok in E; subst ety; cbn [In]; tauto. }
+    assert (Ham : access_mode ety = By_value (if teq ety tfloat then Mfloat32 else Mint32)).
+    { destruct Hin as [<- | [<- | [<- | []]]]; reflexivity. }
+    apply assign_inv in Hx as (b & o & bf & v2 & v & Hl & _ & _ & As & _ & _).
+    destruct (CollWalk.lv_rawk lp H12 m le INT._o fu ety idx b o bf Hu Hl) as (b0 & o0 & Hxv & -> & Hs).
+    cbn [typeof] in As.
+    apply (store_by_value ge ety _ _ _ _ _ _ _ Ham eq_refl) in As.
+    set (ch := if teq ety tfloat then Mfloat32 else Mint32) in As.
+    assert (Hch : size_chunk ch = 4) by (unfold ch; destruct (teq ety tfloat); reflexivity).
+    destruct (P2 _ Hxv) as [E | (Hk & E)]; [ discriminate E | injection E as -> -> ].
+    destruct (raw_k3 pb b k idx o m ety (proj1 Hk) Hidx Hin Hs) as (-> & Eo).
+    rewrite Eo in As.
+    unfold raw_o_ok in Hr. repeat rewrite andb_true_iff in Hr. repeat rewrite orb_true_iff in Hr.
+    repeat rewrite Z.leb_le in Hr.
+    apply (q_store_pool X m ch k (136 + 4 * idx) v m' Hq (or_intror Hk)); [ lia | unfold SLOT; lia | | exact As ].
+    intros j Hj. unfold slot_prot. rewrite Hch in Hj. lia.
+  Qed.
+
+  Lemma fa2 : forall (A B : Type) (R : A -> B -> Prop) a1 a2 vs, Forall2 R [a1; a2] vs ->
+    exists v1 v2, vs = [v1; v2] /\ R a1 v1 /\ R a2 v2.
+  Proof.
+    intros A B R a1 a2 vs H. inversion H as [ | ? v1 ? l1 H1 H2 ]; subst.
+    inversion H2 as [ | ? v2 ? l2 H3 H4 ]; subst. inversion H4; subst. eauto.
+  Qed.
+  Lemma fa3 : forall (A B : Type) (R : A -> B -> Prop) a1 a2 a3 vs, Forall2 R [a1; a2; a3] vs ->
+    exists v1 v2 v3, vs = [v1; v2; v3] /\ R a1 v1 /\ R a2 v2 /\ R a3 v3.
+  Proof.
+    intros A B R a1 a2 a3 vs H. inversion H as [ | ? v1 ? l1 H1 H2 ]; subst.
+    inversion H2 as [ | ? v2 ? l2 H3 H4 ]; subst.
+    inversion H4 as [ | ? v3 ? l3 H5 H6 ]; subst. inversion H6; subst. eauto 7.
+  Qed.
+
+  Lemma ao_k : forall v, ak_val AO v ->
+    exists k, v = Vundef \/ (coll_at k /\ v = Vptr pb (Ptrofs.repr (k * SLOT))).
+  Proof. intros v [-> | (k & Hk & ->)]; [ exists 0; left; reflexivity | exists k; right; auto ]. Qed.
+
+  Lemma ka_atk : KA INT._attack_object.
+  Proof.
+    intros p Ep b fd Hs Hf X m vargs t m' vr Ha HQ H.
+    vm_compute in Ep. injection Ep as <-.
+    rewrite (fun_int _ _ dm_atk _ _ Hs Hf) in H.
+    destruct (fa2 _ _ _ _ _ _ Ha) as (v1 & v2 & -> & H1 & _).
+    destruct (ao_k _ H1) as (k & Hk).
+    refine (AudioBodies.lw_body_frame ge (QX X) INT.f_attack_object (ofact k) ao_set_ok ao_store_ok
+              (fun _ _ _ => false) eq_refl ltac:(vm_compute; reflexivity) _ _ _ m _ t m' vr H _ HQ).
+    - intros x a le m1 v Hok P _ _ w Hw. unfold ao_set_ok in Hok. apply negb_true_iff, Pos.eqb_neq in Hok.
+      rewrite PTree.gso in Hw by congruence. exact (P _ Hw).
+    - intros lv rhs le m1 t1 le' m1' out Hok P Hx Hq1. exact (ao_store_sound k X lv rhs le m1 t1 le' m1' out Hok P Hx Hq1).
+    - intros o a al le m1 t1 le' m1' out Hok. discriminate Hok.
+    - intros le1 Hb. bind_tac INT.f_attack_object Hb. intros w Hw.
+      rewrite PTree.gso in Hw by (apply Pos.eqb_neq; vm_compute; reflexivity).
+      rewrite PTree.gss in Hw. injection Hw as <-. exact Hk.
+  Qed.
+
+  (* ---- the Mario-side pattern callees, by the handler walk ---- *)
+  Definition c_msfv : HC := mkHC [] [] [] [] [] [] [] [] [].
+  Lemma ka_msfv : KA INT._mario_set_forward_vel.
+  Proof.
+    intros p Ep b fd Hs Hf X m vargs t m' vr Ha HQ H.
+    vm_compute in Ep. injection Ep as <-.
+    rewrite (fun_mario _ _ dm_msfv _ _ Hs Hf) in H.
+    destruct (fa2 _ _ _ _ _ _ Ha) as (v1 & v2 & -> & H1 & _). cbn [ak_val] in H1. subst v1.
+    refine (hw_body c_msfv 0 X mario.f_mario_set_forward_vel eq_refl ltac:(vm_compute; reflexivity)
+              _ _ _ _ m _ t m' vr H _ HQ); [ intros ? [] | intros ? [] | intros ? [] | intros ? [] | ].
+    intros le1 Hb. bind_tac mario.f_mario_set_forward_vel Hb.
+    apply pt_gen; [ le_simp; reflexivity | | intros y w Hy; cbn in Hy; destruct Hy ].
+    intros w Hw. left. rewrite !PTree.gso in Hw by (apply Pos.eqb_neq; vm_compute; reflexivity).
+    first [ exact (MtxfBody.create_undef_temps_get _ _ _ Hw) | rewrite PTree.gempty in Hw; discriminate Hw ].
+  Qed.
+
+  Definition c_bba : HC := mkHC [] [] [] [] [] [] [] [INT._mario_set_forward_vel]
+                             [INT._set_camera_shake_from_hit; INT._play_sound].
+  Lemma ka_bba : KA INT._bounce_back_from_attack.
+  Proof.
+    intros p Ep b fd Hs Hf X m vargs t m' vr Ha HQ H.
+    vm_compute in Ep. injection Ep as <-.
+    rewrite (fun_int _ _ dm_bba _ _ Hs Hf) in H.
+    destruct (fa2 _ _ _ _ _ _ Ha) as (v1 & v2 & -> & H1 & _). cbn [ak_val] in H1. subst v1.
+    refine (hw_body c_bba 0 X INT.f_bounce_back_from_attack eq_refl ltac:(vm_compute; reflexivity)
+              _ _ _ _ m _ t m' vr H _ HQ); [ intros ? [] | intros ? [] | | | ].
+    - intros g Hg. destruct Hg as [<- | []]. exact ka_msfv.
+    - intros g Hg. destruct Hg as [<- | [<- | []]]; [ exact kg_csh | exact kg_ps ].
+    - intros le1 Hb. bind_tac INT.f_bounce_back_from_attack Hb.
+      apply pt_gen; [ le_simp; reflexivity | | intros y w Hy; cbn in Hy; destruct Hy ].
+      intros w Hw. left. rewrite !PTree.gso in Hw by (apply Pos.eqb_neq; vm_compute; reflexivity).
+      first [ exact (MtxfBody.create_undef_temps_get _ _ _ Hw) | rewrite PTree.gempty in Hw; discriminate Hw ].
+  Qed.
+
+  Definition c_boo : HC := mkHC [] [] [] [] [] [] [] [] [INT._play_sound].
+  Lemma ka_boo : KA INT._bounce_off_object.
+  Proof.
+    intros p Ep b fd Hs Hf X m vargs t m' vr Ha HQ H.
+    vm_compute in Ep. injection Ep as <-.
+    rewrite (fun_int _ _ dm_boo _ _ Hs Hf) in H.
+    destruct (fa3 _ _ _ _ _ _ _ Ha) as (v1 & v2 & v3 & -> & H1 & H2 & _). cbn [ak_val] in H1. subst v1.
+    destruct (ao_k _ H2) as (k & Hk).
+    refine (hw_body c_boo k X INT.f_bounce_off_object eq_refl ltac:(vm_compute; reflexivity)
+              _ _ _ _ m _ t m' vr H _ HQ); [ intros ? [] | intros ? [] | intros ? [] | | ].
+    - intros g Hg. destruct Hg as [<- | []]. exact kg_ps.
+    - intros le1 Hb. bind_tac INT.f_bounce_off_object Hb.
+      apply pt_gen; [ le_simp; reflexivity | | intros y w Hy; cbn in Hy; destruct Hy ].
+      intros w Hw. rewrite PTree.gso in Hw by (apply Pos.eqb_neq; vm_compute; reflexivity).
+      rewrite PTree.gss in Hw. injection Hw as <-. exact Hk.
+  Qed.
+
+  Definition c_hob : HC := mkHC [] [] [] [] [] [] [] [] [INT._set_camera_shake_from_hit].
+  Lemma ka_hob : KA INT._hit_object_from_below.
+  Proof.
+    intros p Ep b fd Hs Hf X m vargs t m' vr Ha HQ H.
+    vm_compute in Ep. injection Ep as <-.
+    rewrite (fun_int _ _ dm_hob _ _ Hs Hf) in H.
+    destruct (fa2 _ _ _ _ _ _ Ha) as (v1 & v2 & -> & H1 & H2). cbn [ak_val] in H1. subst v1.
+    destruct (ao_k _ H2) as (k & Hk).
+    refine (hw_body c_hob k X INT.f_hit_object_from_below eq_refl ltac:(vm_compute; reflexivity)
+              _ _ _ _ m _ t m' vr H _ HQ); [ intros ? [] | intros ? [] | intros ? [] | | ].
+    - intros g Hg. destruct Hg as [<- | []]. exact kg_csh.
+    - intros le1 Hb. bind_tac INT.f_hit_object_from_below Hb.
+      apply pt_gen; [ le_simp; reflexivity | | intros y w Hy; cbn in Hy; destruct Hy ].
+      intros w Hw. rewrite PTree.gss in Hw. injection Hw as <-. exact Hk.
+  Qed.
+
+  (* ---- interact_breakable keeps the contract: PROVED ---- *)
+  Definition c_brk : HC := mkHC [] [] [] [] [] [] []
+    [INT._attack_object; INT._bounce_back_from_attack; INT._bounce_off_object; INT._hit_object_from_below]
+    [INT._determine_interaction].
+  Lemma breakable_hcon : hcon INT.f_interact_breakable.
+  Proof.
+    intros m k ty t m' vr HI Hk Lty H.
+    refine (hw_body c_brk k (Mem.load Mint32 m bm 164) INT.f_interact_breakable eq_refl
+              ltac:(vm_compute; reflexivity) _ _ _ _ m _ t m' vr H _ (conj HI eq_refl)).
+    - intros g [].
+    - intros g [].
+    - intros g Hg. destruct Hg as [<- | [<- | [<- | [<- | []]]]];
+        [ exact ka_atk | exact ka_bba | exact ka_boo | exact ka_hob ].
+    - intros g Hg. destruct Hg as [<- | []]. exact kg_di.
+    - intros le1 Hb. bind_tac INT.f_interact_breakable Hb.
+      apply pt_h; [ vm_compute; reflexivity | exact Hk ].
+  Qed.
+
   Hypothesis Hc_cap : hcon INT.f_interact_cap.
   Hypothesis Hc_text : hcon INT.f_interact_text.
 
@@ -2302,7 +2814,7 @@ Section IF.
     - rewrite (fun_int _ _ dm_coin _ _ Hs Hf) in Hx. exact (coin_hcon _ _ _ _ _ _ HI Hk Lt Hx).
     - rewrite (fun_int _ _ dm_cannon _ _ Hs Hf) in Hx. exact (cannon_hcon _ _ _ _ _ _ HI Hk Lt Hx).
     - rewrite (fun_int _ _ dm_pole _ _ Hs Hf) in Hx. exact (pole_hcon _ _ _ _ _ _ HI Hk Lt Hx).
-    - rewrite (fun_int _ _ dm_breakable _ _ Hs Hf) in Hx. exact (Hc_breakable _ _ _ _ _ _ HI Hk Lt Hx).
+    - rewrite (fun_int _ _ dm_breakable _ _ Hs Hf) in Hx. exact (breakable_hcon _ _ _ _ _ _ HI Hk Lt Hx).
     - rewrite (fun_int _ _ dm_cap _ _ Hs Hf) in Hx. exact (Hc_cap _ _ _ _ _ _ HI Hk Lt Hx).
     - rewrite (fun_int _ _ dm_text _ _ Hs Hf) in Hx. exact (Hc_text _ _ _ _ _ _ HI Hk Lt Hx).
   Qed.
@@ -2717,7 +3229,6 @@ Section IFW.
     rewrite (u_slot k Hk) in Lt. exists t. split; [ exact Lt | exact Ht ].
   Qed.
 
-  Hypothesis Hc_breakable : hcon lp bm pb km m0 INT.f_interact_breakable.
   Hypothesis Hc_cap : hcon lp bm pb km m0 INT.f_interact_cap.
   Hypothesis Hc_text : hcon lp bm pb km m0 INT.f_interact_text.
   Variable c0 : int.
@@ -2735,6 +3246,6 @@ Section IFW.
     Inv lp bm pb km m0 m'.
   Proof.
     exact (mpi_foot lp H12 bm pb km m0 Hbm Hpb Hkm w_nb Hmo Hcl w_types w_itab w_ncoll Hlv
-             w_held w_ridden Hact Hc_breakable Hc_cap Hc_text c0 Hc0 Hcit Hckpw).
+             w_held w_ridden Hact Hc_cap Hc_text c0 Hc0 Hcit Hckpw).
   Qed.
 End IFW.
