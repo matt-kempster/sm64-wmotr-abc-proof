@@ -1352,7 +1352,8 @@ all in `Unwired/`, and the theorem moved nowhere. See
        keep itself (sqrtf distance, nearest pick, the store) stays OPEN.
        2026-11-29 C7 native_res PER SITE: premise SMALLER (no new premise,
        no new axiom; HeightFrame.v text unchanged).  ObjRows.rest_keeps now
-       asks BhvStep.native_res_on .. NativeSweep.open_sites (53 sites)
+       asks BhvStep.native_res_on .. NativeSweep.open_sites (53 sites;
+       52 since C11, the pole's @9)
        instead of native_res (79).  NativeSweep.native_res_of_open
        rebuilds native_res from open + done (res_cover: every native_res
        state is a res_sites site) + dead_keep (24 dead sites, vacuous by
@@ -1494,6 +1495,36 @@ all in `Unwired/`, and the theorem moved nowhere. See
        pole window).  OPEN: the POLELIKE native sites (bhv_pole_base_loop)
        and cou_real's pre/post (MOVE_* flag paths) keeping those cells --
        an obligation on open native sites, so NOT attempted.
+       2026-11-30 C11 (native site DISCHARGED; open sites 53 -> 52; no new
+       premise, no trust change).  bhvPoleGrabbing@9 bhv_pole_base_loop is
+       PROVED (NativeDone.pole_keep, in done_sites = done_mario ++
+       done_pole): PoleNative.pole_eff walks it with
+       cur_obj_push_mario_away on the link -- no store, or exactly two
+       Mfloat32 stores of Vsingle into bm@60 / bm@68 (sqrtf: MtxfBody.
+       sqrtf_memid, the capstones' existing Hsqrtf); the ghost takes the
+       same stores (ObjRows.gr_store); PoleNative.push2_keep: such stores
+       keep Pobjc (mem_ok via MWF_real_transfer, PhiW via RenderKeep.
+       k_all_w with Xs = [], a_down, plat_still, obj_w via PollKeep.
+       obj_w_unch); the ghost fact X across a gMarioStates-only change is
+       NativeDone's section hypothesis HXbm, discharged in ObjStep.xf_bm
+       from xf_st (pool, list heads, gTimeStopState unchanged).
+       CONTACT (ii) carry: NOT done, STOPPED.  INV_k's ghost g is tied to
+       the update's START memory only through Pobjl, Vo st0 and X, so
+       mario_contact survives a pole / Mario update only as part of X (or
+       an INV_k real-memory clause like HLk).  Either makes still-open
+       rows ask more: native_res_on open_sites at bhvPoleGrabbing@5
+       (bhv_pole_init writes the pole's hitboxHeight @508, a partner
+       cell; true only if a pole on Mario's list is past its prologue or
+       its height grows -- not in INV), the ghost rows in
+       ObjRows.ghost_keeps_r at pole / Mario slots (hb_keep: Mario's
+       first-update SET_HITBOX(37,160) @508; set42 / sumf / gsfr ...), and
+       xf_st no longer holds for such an X (the proved set_g .. scale_g
+       keeps would need re-proof).  Also needed: ObjLoop's nonterrain
+       list walk carrying "list index <= PLAYER and Mario not yet
+       updated -> mario_contact", and Mario first in the PLAYER ring.
+       So at execute_mario_action's start NOTHING new is proved about
+       mario_contact (only CollWalk.detect_contact, right after
+       detect_object_collisions).
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.

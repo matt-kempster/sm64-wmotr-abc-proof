@@ -1037,7 +1037,7 @@ without pressing A".*
   repaired, no row discharged): by reading, the capstones ARE vacuous until the
   FOUND cases below are repaired.** `native_res` has 79 (script, word,
   native) sites (since C7, 2026-11-29, the rows ask only 53 of them:
-  24 dead, 2 proved, see C7 below).
+  24 dead, 2 proved, see C7 below; since C11, 2026-11-30, 52: 3 proved).
   - 11 sites TRUE (premise false): the script is not in `live_bhvs` and the
     row's `Qs` is `Qfam`, which has it (`NativeSweep.dead_site_no_Q`). This
     is the jumping box and the 10 sites of cut box contents.
@@ -1275,6 +1275,14 @@ without pressing A".*
   0) and word 11 (`try_do_mario_debug_object_spawn`, guard false at
   page 0; only its local is allocated and freed).
   `NativeSweep.native_res_of_open` rebuilds the full row.
+  **C11 2026-11-30: a third site PROVED (52 open).** bhvPoleGrabbing
+  word 9, `bhv_pole_base_loop` (`NativeDone.pole_keep`): walked on the
+  link with `cur_obj_push_mario_away` (`PoleNative.pole_eff`), it stores
+  nothing or exactly two binary32 values into `gMarioStates[0].pos[0]` /
+  `pos[2]`; Pobjc survives such stores (`PoleNative.push2_keep`). Its
+  only extra input is sqrtf's memory (row 4.1's `sqrtf_spec`, already on
+  the capstones); the step's ghost fact surviving a gMarioStates-only
+  change is PROVED in `ObjStep.xf_bm`. No trust added or removed.
   **CONTACT 2026-11-29 (FOUND: the interaction row is false over `fworld`;
   RESTATED as a clause, not claimed on the capstone; no trust added or
   removed).** `coll_obj_ok` admits a collided HIGH pole (base >= 3154)

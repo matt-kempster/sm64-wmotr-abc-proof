@@ -1100,6 +1100,29 @@ Section STEP.
              ltac:(cbn [size_chunk]; lia) I HG2 S3).
   Qed.
 
+  (* the ghost fact survives a change confined to gMarioStates' block
+     (NativeDone.pole_keep's HXbm: the pole's push stores Mario's pos[0] /
+     pos[2]): xf_st, the pool, the list heads and gTimeStopState unchanged *)
+  Lemma xf_bm : forall XF, xf_st XF -> forall pool hd k, Genv.find_symbol G OLP._gObjectPool = Some pool ->
+    forall g g1, Pobjl g -> Pobjl g1 -> Mem.unchanged_on (fun b _ => b <> bm) g g1 -> XF hd pool k g -> XF hd pool k g1.
+  Proof.
+    intros XF Hxs pool hd k Hp g g1 HP HP1 U HX.
+    assert (Hpb : pool <> bm) by (apply (SNE _ _ _ _ Hp Hbm_sym); idne).
+    assert (LP : forall z, OW.ld32 g1 pool z = OW.ld32 g pool z).
+    { intros z. rewrite !ld32_load. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sym_valid_P g _ _ HP Hp)).
+      intros; exact Hpb. }
+    apply (Hxs pool hd k g g1 Hp HP HP1); [ | intros j; exact (LP _) | | exact HX ].
+    - intros la Sl. apply rings_link; [ intros j _; split; apply LP | ].
+      assert (Hlb : la <> bm) by (apply (SNE _ _ _ _ Sl Hbm_sym); idne).
+      intros z. rewrite !ld32_load. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sym_valid_P g _ _ HP Sl)).
+      intros; exact Hlb.
+    - unfold OW.tsa.
+      match goal with |- match Genv.find_symbol ?ge ?id with _ => _ end = _ =>
+        destruct (Genv.find_symbol ge id) as [bt |] eqn:Et; [ | reflexivity ] end.
+      assert (Htb : bt <> bm) by (apply (SNE _ _ _ _ Et Hbm_sym); idne).
+      rewrite (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sym_valid_P g _ _ HP Et)); [ reflexivity | intros; exact Htb ].
+  Qed.
+
   (* ---- cur_obj_update on slot k: entry, cou_real, exit ---- *)
   Theorem cou_step_g : forall XF, xf_cou XF -> xf_st XF -> xf_ring XF -> xf_mix XF -> cou_keeps_g XF ->
     forall ls go pool hd k m t m' vr,
@@ -1203,7 +1226,7 @@ Section STEP.
                   (XF hd pool k) Hsp Hsc Hsg Hoc (PK.vm_depth st0 Hst0) Hst0 GK
                   (fun E => ObjRows.gk_8 lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb st0 (XF hd pool k) E GK8) ANC HOME LIDP RK
                   (NativeDone.done_keep lp H12 bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hbcc Hp Hpg Hbg st0 (Mem.nextblock m)
-                     (XF hd pool k))) as KR.
+                     (XF hd pool k) Hsq Hbm_sym Hbc_sym Hoc0 Hgo (xf_bm XF Hxs pool hd k Hp))) as KR.
     destruct (BhvStep.cou_real lp H12 go pool (k * OW.OSZ) Hgo Hoc Hpg bcc Hbcc Hbp Hbg Hps sb Hsb
                 (fun E => Hsp (eq_sym E))
                 (INV go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
