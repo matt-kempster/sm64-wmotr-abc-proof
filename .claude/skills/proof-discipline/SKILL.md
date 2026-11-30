@@ -1454,6 +1454,28 @@ all in `Unwired/`, and the theorem moved nowhere. See
        ObjPhase's Hobj_collisions as a call_rel Pobj -> Pobj /\
        mario_contact; it shrinks nothing until (ii) carries mario_contact
        through the nonterrain loop (owner files).
+       2026-11-30 update_mario_inputs (UmiFoot.v + UmiSplit.v, Required by
+       NaSplit; closes nothing on the capstone, na_open row still OPEN, no
+       premise added).  PROVED umi_shape: every run of the generated body
+       is prefix (footprint pre_cells on Mario: input, flags, particleFlags,
+       intendedMag/Yaw, framesSinceA/B, cit; input then free of 0x8C2 given
+       ctl_ok = controller ptr != Mario and A clear in buttonPressed /
+       buttonDown) ; one real update_mario_geometry_inputs run ; suffix
+       (given gShowDebugText = 0: footprint input / wallKickTimer /
+       doubleJumpTimer + gCameraMovementFlags, ORs neither 0x882 nor 0x40).
+       Walks: ib_walk (input bits), fpx_walk (fp + named globals), checked
+       once on ge12 (umi_chk12, ~220 s vm_compute; keep it in UmiFoot so
+       UmiSplit iterates fast).
+       FOUND (argued from mario.c, not mechanized): the row's post
+       (floor_null \/ fresh, fresh -> inputs_ok -> INPUT_SQUISHED clear) is
+       FALSE over fworld: update_mario_geometry_inputs sets 0x40 when floor
+       or ceiling is SURFACE_FLAG_DYNAMIC and 0 <= ceil - floor <= 150;
+       neither fworld nor Wff / floor_data constrains flags or ceilings, and
+       WMotR has dynamic object surfaces.  umi_shape localizes it to the
+       geometry call.  To shrink the row to a geometry-call row: ctl_ok
+       from NoA_real + a_down_real; dbg_off at m2 (env_w after geometry);
+       fworld rebuilt across prefix / suffix (cells 8, 32-43, 164 are
+       outside HoleX's hz; ffw's input value changes).  Not attempted.
        TRAP: a match on (prog_comp_env INT.prog) ! S under a Definition
        makes Qed / discriminate whnf the whole composite env (hang): keep
        fo_get a Notation over a ce-generic fo_get_ce, destruct fo_get
