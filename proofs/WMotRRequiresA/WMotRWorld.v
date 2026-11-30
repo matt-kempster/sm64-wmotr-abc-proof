@@ -474,16 +474,23 @@ Definition POLEPOS_OFF : Z := RAW_OFF + 4 * 34.   (* 0x110 *)
 (* the pole facts set_pole_position's height needs (2026-10-22, the pole
    walks): the used pole lies in Mario's object's block (both are
    gObjectPool slots) and fits in it, and Mario's oMarioPolePos is a finite
-   float >= -1000.  In the game interact_pole sets it to pos[1] - oPosY with
-   Mario's hitbox (160 high) overlapping the pole's, so >= -160, and every
-   pole frame that keeps a pole action leaves it >= 0 (set_pole_position
-   drops Mario off the pole below 0).  -1000 keeps the s16 casts of
-   find_ceil / find_floor away from their wrap. *)
+   float >= -8261.  C14 (2026-11-30) RESTATED from >= -1000: the real
+   interact_pole stores pos[1] - oPosY with no distance check, and the
+   invariant bounds pos[1] only by -11000 (InRange) while the used pole is
+   the low pole (oPosY = -2739), so -11000 - -2739 = -8261 is exactly what
+   the invariant itself guarantees after that store (the old -1000 needed
+   hitbox contact at the call, a fact not carried).  Every pole frame that
+   keeps a pole action leaves it >= 0 or the entry's (PoleClass.ppb);
+   set_pole_position computes oPosY + polePos with no clamp below, and the
+   walks bound the resulting pos[1] from below by the find_floor test that
+   follows (PoleClass.flr: !(pos[1] < floorHeight), floorHeight >= -11000).
+   -8261 still keeps the s16 casts of find_ceil / find_floor away from
+   their wrap. *)
 Definition pole_pos_ok (bm : block) (m : mem) (ub : block) (uo : ptrofs) : Prop :=
   Ptrofs.unsigned uo + OBJ_SPAN <= Ptrofs.modulus
   /\ forall mb mo, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr mb mo) ->
        ub = mb /\ exists p, Mem.load Mfloat32 m mb (Ptrofs.unsigned mo + POLEPOS_OFF) = Some (Vsingle p)
-                    /\ F32 p = true /\ (-1000 <= R2 p)%R.
+                    /\ F32 p = true /\ (-8261 <= R2 p)%R.
 
 (* the cannon facts the cannon walk needs (2026-10-22, CannonRow): the
    cannon lies in Mario's object's block (both are gObjectPool slots) and

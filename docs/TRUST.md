@@ -313,7 +313,7 @@ without pressing A".*
     consumer `PoleXc.c_fc_height` gets both validities from the walker's state, so
     `c_fc2_sound` has no premise left. `Hauto_rest` is strictly narrower than `Hauto_case`.
   - `WMotRWorld.used_ok` now also carries `pole_pos_ok`: usedObj's slot fits, and
-    `oMarioPolePos` is a finite float ≥ −1000. The grabs' outcomes keep it: the walk checks
+    `oMarioPolePos` is a finite float ≥ −8261 (≥ −1000 until C14, 2026-11-30). The grabs' outcomes keep it: the walk checks
     `PoleClass.pole_keep` on every POLE_ACTS3 outcome.
   - The walk merges `set_pole_position`'s branches, so facts the merge loses are re-derived
     per outcome by `PoleClass.pole_ok` (sound by `PoleSound.pole_sound`).
@@ -1307,6 +1307,14 @@ without pressing A".*
   FALSE over `fworld` for one reason: `interact_pole` sets oMarioPolePos =
   pos[1] - oPosY, and `used_ok` wants it >= -1000, but `fworld` bounds pos[1]
   only by -11000 (SKILL.md, C13).
+  **C14 2026-11-30 (invariant relaxed; no trust added or removed):**
+  `pole_pos_ok` now asks oMarioPolePos >= -8261 (= -11000 - -2739, what
+  `fworld` itself guarantees after that store). The pole walks still give
+  pos[1] >= -11000: `set_pole_position` has no clamp below, and the walks
+  take an unclamped height only with find_floor's test `!(pos[1] <
+  floorHeight)` (`PoleClass.flr`, `PoleSound.flr_sound`). The row is now
+  TRUE over `fworld` but still OPEN: the `interact_pole` value walk and
+  "no handler writes a collided pole's oPosY / hitbox cells" are unproved.
 - **Objects (2026-10-26): one real call.** `HeightFrame.play_frame_step` is now poll ; PRE ;
   `seg_objects_spec` ; POST ; render walk, and `seg_objects_spec` is `ObjPhase.objects_call`:
   the generated `area_update_objects` as one `eval_funcall`. The old `seg_platform` / action /

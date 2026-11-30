@@ -12,7 +12,12 @@
 (* the path facts that bound it (posb), that gfx.pos[1] = pos[1], vel[1]  *)
 (* and floorHeight are the entry's, the action is one set_pole_position / *)
 (* the handler can set, and, in a pole action, that usedObj and the pole  *)
-(* are untouched and oMarioPolePos stays a finite float >= -1000 (ppb).   *)
+(* are untouched and oMarioPolePos stays a finite float >= -8261 (ppb).   *)
+(* C14 (2026-11-30): the entry's polePos is only >= -8261 (what           *)
+(* interact_pole's store leaves under the invariant), so Y0 and C - 160   *)
+(* may lie below -11000; set_pole_position has no clamp there, and posb   *)
+(* takes them only with find_floor's test !(pos[1] < floorHeight) (flr),  *)
+(* floorHeight being -11000 or a WMotR floor.                              *)
 (* pole_sound turns it into read_cells + a RangedMove + those facts.      *)
 (* ====================================================================== *)
 
@@ -132,7 +137,16 @@ Definition ppt (pc : list fact) (a : sval) : bool :=
      end
   || climb pc a.
 
-(* tight: in [-3760, -1840] *)
+(* polePos clamped to 720: oPosY + 720.0f folded to a constant *)
+Definition tbk (pc : list fact) (s : sval) : bool :=
+  match s with
+  | Sbinop Oadd kc t1 kz t2 =>
+      cfin kc (-3759) (-2014) && kzok pc kz && is_tf t1 && is_tf t2
+  | _ => false
+  end.
+
+(* in [-11017, -1840] (C14; was the tight [-3760, -1840] while polePos
+   was >= -1000) *)
 Definition tb (pc : list fact) (s : sval) : bool :=
   cfin s (-3760) (-1840)
   || match s with
@@ -142,12 +156,7 @@ Definition tb (pc : list fact) (s : sval) : bool :=
          && hasf pc (Fuser kP [sP]) && le720 pc a
      | _ => false
      end
-  (* polePos clamped to 720: oPosY + 720.0f folded to a constant *)
-  || match s with
-     | Sbinop Oadd kc t1 kz t2 =>
-         cfin kc (-3759) (-2014) && kzok pc kz && is_tf t1 && is_tf t2
-     | _ => false
-     end.
+  || tbk pc s.
 
 (* vec3f_find_ceil's search height pos[1] + 80.0f, as the walker builds it
    (SymExec2.mk_bin folds a constant pos[1]) *)
@@ -179,8 +188,17 @@ Definition db (pc : list fact) (s : sval) : bool :=
         && (hasf pc (Fuser kH [s; y]) || hasf pc (Fuser kL [s; y]))
     | _ => false end) pc.
 
+(* the fact "!(s < F)", F find_floor's height at s (C14): set_pole_position
+   keeps pos[1] = s past `if (m->pos[1] < floorHeight)` *)
+Definition flr (pc : list fact) (s : sval) : bool :=
+  existsb (fun f => match f with
+    | Fbool (Sbinop Olt y t1 x t2) ty false =>
+        sveqb y s && is_tf t1 && is_tf t2 && tyeqb ty ti32
+        && (hasf pc (Fuser kH [x; s]) || hasf pc (Fuser kL [x; s]))
+    | _ => false end) pc.
+
 Definition posb (pc : list fact) (s : sval) : bool :=
-  cfin s (-11000) (-1759) || tb pc s || cb pc s || db pc s.
+  cfin s (-11000) (-1759) || tbk pc s || ((tb pc s || cb pc s) && flr pc s) || db pc s.
 
 (* the fact "!(s < 0)" *)
 Definition nneg (pc : list fact) (s : sval) : bool :=

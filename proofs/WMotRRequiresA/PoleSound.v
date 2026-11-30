@@ -2,14 +2,17 @@
 (* PoleSound (GOAL 2): PoleClass's terms denote what they say.             *)
 (*                                                                        *)
 (* From the path facts (Fbool comparisons, and the consumer facts kP:     *)
-(* oMarioPolePos finite >= -1000, kC: a find_ceil height, kH / kL: a      *)
+(* oMarioPolePos finite >= -8261, kC: a find_ceil height, kH / kL: a      *)
 (* find_floor height HPi) and floor_data:                                  *)
-(*   ppt  -> a finite float in [-1016, 720]    (polePos, maybe slid)      *)
-(*   tb   -> a finite float in [-3760, -1840]  (oPosY + polePos + offY)    *)
-(*   cb   -> a finite float in [-3921, -1840]  (ceilHeight - 160)          *)
-(*   db   -> a finite float in [-3921, -1760]  (a floor above pos[1])      *)
+(*   ppt  -> a finite float in [-8277, 720]    (polePos, maybe slid)      *)
+(*   tb   -> a finite float in [-11017, -1840] (oPosY + polePos + offY)    *)
+(*   cb   -> a finite float in [-11178, -1840] (ceilHeight - 160)          *)
+(*   db   -> a finite float in [-11000, -1760] (a floor above pos[1])      *)
+(*   flr  -> >= -11000                          (kept past find_floor)     *)
 (*   posb -> a finite float in [-11000, -1759]                             *)
-(*   ppb  -> a finite float >= -1000            (oMarioPolePos after)      *)
+(*   ppb  -> a finite float >= -8261            (oMarioPolePos after)      *)
+(* (C14, 2026-11-30: the kP bound was -1000; the wider windows below      *)
+(* -11000 are cut by find_floor's test, flr.)                             *)
 (* ====================================================================== *)
 
 From Coq Require Import ZArith Reals List Lia Lra Bool.
@@ -89,7 +92,7 @@ Variables (ge : genv) (R0 : list (positive * Z)) (m0 : mem) (uf : positive -> li
 Variables (kv : list (positive * Z * memory_chunk * sval)) (rO kP kC kH kL : positive).
 Variable pc : list fact.
 Hypothesis PC : forall f, In f pc -> fact_holds ge R0 m0 uf E f.
-Hypothesis HUP : forall vs, uf kP vs -> exists p, vs = [Some (Vsingle p)] /\ F32 p = true /\ -1000 <= R2 p.
+Hypothesis HUP : forall vs, uf kP vs -> exists p, vs = [Some (Vsingle p)] /\ F32 p = true /\ -8261 <= R2 p.
 Hypothesis HUC : forall vs, uf kC vs -> exists h yv, vs = [Some (Vsingle h); Some yv] /\ ceil_ok yv h.
 Hypothesis HUH : forall vs, uf kH vs -> exists h yv, vs = [Some (Vsingle h); Some yv]
                                               /\ HPi (Hit_at ge m0) (ycast yv) h.
@@ -123,7 +126,7 @@ Proof.
 Qed.
 
 Lemma kP_sound : hasf pc (Fuser kP [sP]) = true ->
-  exists p, den sP = Some (Vsingle p) /\ F32 p = true /\ -1000 <= R2 p.
+  exists p, den sP = Some (Vsingle p) /\ F32 p = true /\ -8261 <= R2 p.
 Proof.
   intros H. pose proof (PC _ (hasf_in _ _ H)) as U. cbn [fact_holds map] in U.
   destruct (HUP _ U) as (p & E1 & F & L). injection E1 as E1. exists p. auto.
@@ -225,9 +228,9 @@ Proof. unfold f8. vm_compute (Float32.of_bits _). unfold Binary.B2R, F2R. simpl.
 Lemma F32_f80c : F32 f80c = true.  Proof. vm_compute. reflexivity. Qed.
 
 (* act_climbing_pole's climb polePos + stickY / 8.0f *)
-Lemma climb_sound : forall a p, den sP = Some (Vsingle p) -> F32 p = true -> -1000 <= R2 p ->
+Lemma climb_sound : forall a p, den sP = Some (Vsingle p) -> F32 p = true -> -8261 <= R2 p ->
   climb kv rO kC pc a = true -> le720 pc a = true ->
-  exists q, den a = Some (Vsingle q) /\ F32 q = true /\ -1016 <= R2 q <= 720.
+  exists q, den a = Some (Vsingle q) /\ F32 q = true /\ -8277 <= R2 q <= 720.
 Proof.
   intros a p Dp Fp Lp H L. unfold climb in H. crush H. norm.
   match goal with G : ge8 _ _ = true |- _ => unfold ge8 in G; apply existsb_exists in G as (f & I & Hm) end.
@@ -263,7 +266,7 @@ Qed.
 
 (* oMarioPolePos before set_pole_position: the entry's, or slid *)
 Lemma ppt_sound : forall a, hasf pc (Fuser kP [sP]) = true -> ppt kv rO kC pc a = true -> le720 pc a = true ->
-  exists p, den a = Some (Vsingle p) /\ F32 p = true /\ -1016 <= R2 p <= 720.
+  exists p, den a = Some (Vsingle p) /\ F32 p = true /\ -8277 <= R2 p <= 720.
 Proof.
   intros a HP H L. destruct (kP_sound HP) as (p & Dp & Fp & Lp).
   unfold ppt in H. apply orb_true_iff in H as [H | CL]; [| exact (climb_sound a p Dp Fp Lp CL L)].
@@ -305,20 +308,28 @@ Proof.
       lra.
 Qed.
 
-Lemma tb_sound : forall s, tb kv rO kP kC pc s = true ->
+(* polePos clamped to 720, folded *)
+Lemma tbk_sound : forall s, tbk pc s = true ->
   exists y, den s = Some (Vsingle y) /\ F32 y = true /\ -3760 <= R2 y <= -1840.
 Proof.
+  intros s K. unfold tbk in K.
+  destruct s; try discriminate K. destruct op; try discriminate K. band K.
+  destruct K as (((Ka & Kz) & T1) & T2). apply is_tf_eq in T1. apply is_tf_eq in T2. subst.
+  destruct (cfin_sound _ (-3759) (-2014) ltac:(lia) ltac:(lia) ltac:(lia) Ka) as (kc & -> & Fk & Rk).
+  destruct (kzok_sound _ Kz) as (z & Dz & Fz & Rz).
+  destruct (y0_bound_kc kc z Fk Rk Fz Rz) as (F & B).
+  exists (Float32.add kc z). split; [| exact (conj F B)].
+  cbn [SymExec2.den]. rewrite Dz. reflexivity.
+Qed.
+
+Lemma tb_sound : forall s, tb kv rO kP kC pc s = true ->
+  exists y, den s = Some (Vsingle y) /\ F32 y = true /\ -11017 <= R2 y <= -1840.
+Proof.
   intros s H. unfold tb in H. apply orb_true_iff in H as [H | K].
-  2:{ destruct s; try discriminate K. destruct op; try discriminate K. band K.
-      destruct K as (((Ka & Kz) & T1) & T2). apply is_tf_eq in T1. apply is_tf_eq in T2. subst.
-      destruct (cfin_sound _ (-3759) (-2014) ltac:(lia) ltac:(lia) ltac:(lia) Ka) as (kc & -> & Fk & Rk).
-      destruct (kzok_sound _ Kz) as (z & Dz & Fz & Rz).
-      destruct (y0_bound_kc kc z Fk Rk Fz Rz) as (F & B).
-      exists (Float32.add kc z). split; [| exact (conj F B)].
-      cbn [SymExec2.den]. rewrite Dz. reflexivity. }
+  2:{ destruct (tbk_sound s K) as (y & D & F & R). exists y. split; [exact D |]. split; [exact F | lra]. }
   apply orb_true_iff in H as [C | H].
   - destruct (cfin_sound s (-3760) (-1840) ltac:(lia) ltac:(lia) ltac:(lia) C) as (k & -> & Fk & Rk).
-    exists k. split; [reflexivity |]. split; [exact Fk | exact Rk].
+    exists k. split; [reflexivity |]. split; [exact Fk | lra].
   - crush H. norm.
     match goal with Ka : cfin _ _ _ = true |- _ =>
       destruct (cfin_sound _ (-2739) (-2739) ltac:(lia) ltac:(lia) ltac:(lia) Ka) as (ka & -> & Fa & Ra) end.
@@ -337,20 +348,20 @@ Proof.
   all: cbn [plus80 SymExec2.den] in D |- *; first [discriminate D | rewrite D; reflexivity].
 Qed.
 
-Lemma plus80_cast : forall Y, F32 Y = true -> -3760 <= R2 Y <= -1840 ->
-  exists yi, ycast (Vsingle (Float32.add Y f80)) = Vint yi /\ (-3681 <= Int.signed yi <= -1)%Z.
+Lemma plus80_cast : forall Y, F32 Y = true -> -11017 <= R2 Y <= -1840 ->
+  exists yi, ycast (Vsingle (Float32.add Y f80)) = Vint yi /\ (-10938 <= Int.signed yi <= -1)%Z.
 Proof.
   intros Y FY RY.
   destruct (f32_add_val Y f80 FY F32_f80) as (A & F).
-  { rewrite B2R_f80. eapply Rle_trans; [| apply (bpow_le radix2 12 100); lia]. simpl. apply Rabs_le. lra. }
+  { rewrite B2R_f80. eapply Rle_trans; [| apply (bpow_le radix2 14 100); lia]. simpl. apply Rabs_le. lra. }
   rewrite B2R_f80 in A.
-  assert (L1 : -3680 <= R2 (Float32.add Y f80)).
-  { rewrite A. apply (rnd_ge_int _ (-3680)); [lia | lra]. }
+  assert (L1 : -10937 <= R2 (Float32.add Y f80)).
+  { rewrite A. apply (rnd_ge_int _ (-10937)); [lia | lra]. }
   assert (L2 : R2 (Float32.add Y f80) <= -1760).
   { rewrite A. apply (rnd_le_int _ (-1760)); [lia | lra]. }
   destruct (ycast_val _ F ltac:(apply Rabs_le; lra)) as (yi & Ey & B1 & B2).
   exists yi. split; [exact Ey |].
-  assert (Q1 : IZR (-3682) < IZR (Int.signed yi)) by lra.
+  assert (Q1 : IZR (-10939) < IZR (Int.signed yi)) by lra.
   assert (Q2 : IZR (Int.signed yi) < IZR 0) by lra.
   apply lt_IZR in Q1, Q2. lia.
 Qed.
@@ -368,7 +379,7 @@ Qed.
 
 (* below a ceiling: ceilHeight - 160 *)
 Lemma cb_sound : forall s, cb kv rO kP kC pc s = true ->
-  exists y, den s = Some (Vsingle y) /\ F32 y = true /\ -3921 <= R2 y <= -1840.
+  exists y, den s = Some (Vsingle y) /\ F32 y = true /\ -11178 <= R2 y <= -1840.
 Proof.
   intros s H. unfold cb in H. crush H. norm.
   match goal with H : existsb _ _ = true |- _ => apply existsb_exists in H as (f & I & Hm) end.
@@ -386,11 +397,11 @@ Proof.
   - destruct (plus80_cast Y FY RY) as (yi' & Ey' & Byi). rewrite Ey' in Ey. injection Ey as <-.
     destruct (ceil_clamp Y C yi' FY ltac:(lra) ltac:(lia) Hc G) as (Fs & B1 & B2).
     exists (Float32.sub C c160). split; [exact Ds |]. split; [exact Fs |].
-    pose proof (IZR_le (-3681) (Int.signed yi') ltac:(lia)). lra.
+    pose proof (IZR_le (-10938) (Int.signed yi') ltac:(lia)). lra.
 Qed.
 
 Lemma yb_sound : forall y, tb kv rO kP kC pc y || cb kv rO kP kC pc y = true ->
-  exists Y, den y = Some (Vsingle Y) /\ F32 Y = true /\ -3921 <= R2 Y <= -1840.
+  exists Y, den y = Some (Vsingle Y) /\ F32 Y = true /\ -11178 <= R2 Y <= -1840.
 Proof.
   intros y H. apply orb_true_iff in H as [H | H];
     [destruct (tb_sound _ H) as (Y & D & F & R) | destruct (cb_sound _ H) as (Y & D & F & R)];
@@ -409,9 +420,10 @@ Qed.
 Lemma hitb : HitB (Hit_at ge m0).
 Proof. intros x H. destruct (FD x H) as (A & B & _). exact (conj A B). Qed.
 
-(* a floor above pos[1], found by find_floor at pos[1] *)
+(* a floor above pos[1], found by find_floor at pos[1] (C14: -11000 or a
+   WMotR floor, so >= -11000) *)
 Lemma db_sound : forall s, db kv rO kP kC kH kL pc s = true ->
-  exists y, den s = Some (Vsingle y) /\ F32 y = true /\ -3921 <= R2 y <= -1760.
+  exists y, den s = Some (Vsingle y) /\ F32 y = true /\ -11000 <= R2 y <= -1760.
 Proof.
   intros s H. unfold db in H. apply existsb_exists in H as (f & I & Hm). crush Hm. norm.
   match goal with Hy : tb _ _ _ _ _ _ || cb _ _ _ _ _ _ = true |- _ =>
@@ -421,11 +433,26 @@ Proof.
   rewrite DY in Dyv. injection Dyv as <-.
   pose proof (fbool_cmp _ _ Y h Olt Clt true I DY Dh (or_intror (conj eq_refl eq_refl))) as G.
   destruct (ff_height_bound _ Y h hitb FY ltac:(lra) P) as [-> | (Hh & Le)].
-  - pose proof (cmp_lt_true _ _ FY F32_c11000 G). rewrite B2R_c11000 in H. lra.
-  - destruct (FD h Hh) as (Fh & _ & _).
-    pose proof (cmp_lt_true _ _ FY Fh G).
-    rewrite Rmax_left in Le by lra.
+  - exists c11000. split; [exact Dh |]. split; [exact F32_c11000 | rewrite B2R_c11000; lra].
+  - destruct (FD h Hh) as (Fh & _ & Wh).
+    pose proof (wmotr_floor_low _ Wh).
+    assert (Rmax (R2 Y) (-11000) <= -1840) by (apply Rmax_lub; lra).
     exists h. split; [exact Dh |]. split; [exact Fh | lra].
+Qed.
+
+(* C14: find_floor's test !(s < F) passed, so s >= F >= -11000 *)
+Lemma flr_sound : forall s Y, flr kH kL pc s = true -> den s = Some (Vsingle Y) -> F32 Y = true ->
+  -16000 <= R2 Y <= 16000 -> -11000 <= R2 Y.
+Proof.
+  intros s Y H DY FY RY. unfold flr in H. apply existsb_exists in H as (f & I & Hm). crush Hm. norm.
+  match goal with Hl : hasf _ _ || hasf _ _ = true |- _ =>
+    destruct (hl_sound _ _ Hl) as (h & yv & Dh & Dyv & P) end.
+  rewrite DY in Dyv. injection Dyv as <-.
+  pose proof (fbool_cmp _ _ Y h Olt Clt false I DY Dh (or_intror (conj eq_refl eq_refl))) as G.
+  destruct (ff_height_bound _ Y h hitb FY RY P) as [-> | (Hh & _)].
+  - pose proof (cmp_lt_false _ _ FY F32_c11000 G) as Lc. rewrite B2R_c11000 in Lc. lra.
+  - destruct (FD h Hh) as (Fh & _ & Wh). pose proof (cmp_lt_false _ _ FY Fh G) as Lh.
+    pose proof (wmotr_floor_low _ Wh) as Lw. lra.
 Qed.
 
 Theorem posb_sound : forall s, posb kv rO kP kC kH kL pc s = true ->
@@ -435,13 +462,20 @@ Proof.
   destruct H as [[[H | H] | H] | H].
   - destruct (cfin_sound s (-11000) (-1759) ltac:(lia) ltac:(lia) ltac:(lia) H) as (k & -> & F & R).
     exists k. split; [reflexivity |]. split; [exact F | lra].
-  - destruct (tb_sound _ H) as (y & D & F & R). exists y. split; [exact D |]. split; [exact F | lra].
-  - destruct (cb_sound _ H) as (y & D & F & R). exists y. split; [exact D |]. split; [exact F | lra].
+  - destruct (tbk_sound _ H) as (y & D & F & R). exists y. split; [exact D |]. split; [exact F | lra].
+  - apply andb_true_iff in H as [H Fl].
+    assert (Y : exists y, den s = Some (Vsingle y) /\ F32 y = true /\ -11178 <= R2 y <= -1840).
+    { apply orb_true_iff in H as [H | H];
+        [destruct (tb_sound _ H) as (y & D & F & R) | destruct (cb_sound _ H) as (y & D & F & R)];
+        exists y; split; [exact D | | exact D |]; split; [exact F | lra | exact F | lra]. }
+    destruct Y as (y & D & F & R).
+    pose proof (flr_sound s y Fl D F ltac:(lra)).
+    exists y. split; [exact D |]. split; [exact F | lra].
   - destruct (db_sound _ H) as (y & D & F & R). exists y. split; [exact D |]. split; [exact F | lra].
 Qed.
 
 Theorem ppb_sound : forall s, ppb kv rO kP kC pc s = true ->
-  exists p, den s = Some (Vsingle p) /\ F32 p = true /\ -1000 <= R2 p.
+  exists p, den s = Some (Vsingle p) /\ F32 p = true /\ -8261 <= R2 p.
 Proof.
   intros s H. unfold ppb in H. repeat rewrite orb_true_iff in H. destruct H as [[[H | H] | H] | H].
   - apply andb_true_iff in H as [E1 H]. apply sveqb_eq in E1. subst s. exact (kP_sound H).
@@ -523,7 +557,7 @@ Variables (ge : genv) (nbase : positive) (R0 : list (positive * Z)) (gtab : list
   (uf : positive -> list (option val) -> Prop) (gp : meminj).
 Hypothesis gp_old : forall b x, gp b = Some x -> Plt b (Mem.nextblock m0).
 Variables (rM rO rU kP kC kH kL : positive).
-Hypothesis HUP : forall vs, uf kP vs -> exists p, vs = [Some (Vsingle p)] /\ F32 p = true /\ -1000 <= R2 p.
+Hypothesis HUP : forall vs, uf kP vs -> exists p, vs = [Some (Vsingle p)] /\ F32 p = true /\ -8261 <= R2 p.
 Hypothesis HUC : forall vs, uf kC vs -> exists h yv, vs = [Some (Vsingle h); Some yv] /\ ceil_ok yv h.
 Hypothesis HUH : forall vs, uf kH vs -> exists h yv, vs = [Some (Vsingle h); Some yv]
                                               /\ HPi (Hit_at ge m0) (ycast yv) h.
@@ -571,7 +605,7 @@ Theorem pole_keep_sound : pole_keep nbase R0 kv rM rO rU kP kC g = true ->
   /\ (forall z, z = O_POSY \/ z = HITBOX_DOWN_OFF \/ z = HITBOX_H_OFF ->
         Mem.load Mfloat32 m (e_blk E rU) (addr E rU z) = Mem.load Mfloat32 m0 (e_blk E rU) (addr E rU z))
   /\ exists p, Mem.load Mfloat32 m (e_blk E rO) (addr E rO POLEPOS_OFF) = Some (Vsingle p)
-       /\ F32 p = true /\ -1000 <= R2 p.
+       /\ F32 p = true /\ -8261 <= R2 p.
 Proof.
   intros H. unfold pole_keep in H. cbv zeta in H. repeat rewrite andb_true_iff in H.
   destruct H as ((((U & P1) & P2) & P3) & PP).

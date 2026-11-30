@@ -6,7 +6,8 @@
 (*               (oPosY = -2739, polePos in [-1016, 720]) is in            *)
 (*               [-3757, -2018].                                           *)
 (*   dec_val     act_holding_pole's slide polePos - (yawVel / 0x100),      *)
-(*               yawVel <= 0x1000, is finite and >= -1016.                 *)
+(*               yawVel <= 0x1000, polePos >= -8261, is finite and         *)
+(*               >= -8277 (C14; was -1000 / -1016).                        *)
 (*   ceil_clamp  pos[1] = ceilHeight - 160.0f, taken only when it is below *)
 (*               the old pos[1], with ceilHeight a height find_ceil can    *)
 (*               return (PoleXc.ceil_ok: 20000 or one that passed          *)
@@ -146,23 +147,26 @@ Proof.
 Qed.
 
 (* the top-of-pole actions' offset: the animation's y translation, an int
-   in [-1, 174] (2026-10-23); the window widens to [-3760, -1840] *)
-Lemma y0_bound_ry : forall ka P z, F32 ka = true -> R2 ka = -2739 -> F32 P = true -> -1016 <= R2 P <= 720 ->
+   in [-1, 174] (2026-10-23); the window widens to [-3760, -1840].  C14
+   (2026-11-30): polePos >= -8277 (the invariant's -8261 less a slide), so
+   the window is [-11017, -1840]; the walks bound pos[1] >= -11000 by the
+   find_floor test after it (PoleClass.flr) *)
+Lemma y0_bound_ry : forall ka P z, F32 ka = true -> R2 ka = -2739 -> F32 P = true -> -8277 <= R2 P <= 720 ->
   F32 z = true -> -1 <= R2 z <= 174 ->
   F32 (Float32.add (Float32.add ka P) z) = true
-  /\ -3760 <= R2 (Float32.add (Float32.add ka P) z) <= -1840.
+  /\ -11017 <= R2 (Float32.add (Float32.add ka P) z) <= -1840.
 Proof.
   intros ka P z Fk Rk FP RP Fz Rz.
   destruct (f32_add_val ka P Fk FP) as (A1 & F1).
-  { rewrite Rk. eapply Rle_trans; [| apply (bpow_le radix2 12 100); lia]. simpl. apply Rabs_le. lra. }
+  { rewrite Rk. eapply Rle_trans; [| apply (bpow_le radix2 14 100); lia]. simpl. apply Rabs_le. lra. }
   rewrite Rk in A1.
-  assert (X1 : -3755 <= R2 (Float32.add ka P) <= -2019).
-  { rewrite A1. split; [apply (rnd_ge_int _ (-3755)) | apply (rnd_le_int _ (-2019))]; (lia || lra). }
+  assert (X1 : -11016 <= R2 (Float32.add ka P) <= -2019).
+  { rewrite A1. split; [apply (rnd_ge_int _ (-11016)) | apply (rnd_le_int _ (-2019))]; (lia || lra). }
   set (x := Float32.add ka P) in *.
   destruct (f32_add_val x z F1 Fz) as (A2 & F2).
-  { eapply Rle_trans; [| apply (bpow_le radix2 12 100); lia]. simpl. apply Rabs_le. lra. }
+  { eapply Rle_trans; [| apply (bpow_le radix2 14 100); lia]. simpl. apply Rabs_le. lra. }
   split; [exact F2 | rewrite A2].
-  split; [apply (rnd_ge_int _ (-3760)) | apply (rnd_le_int _ (-1840))]; (lia || lra).
+  split; [apply (rnd_ge_int _ (-11017)) | apply (rnd_le_int _ (-1840))]; (lia || lra).
 Qed.
 
 (* the clamped polePos case: the walker folds oPosY + 720.0f to a constant
@@ -191,11 +195,11 @@ Proof.
     unfold F2R in *. cbn in *. lra.
 Qed.
 
-Lemma dec_val : forall p q k, F32 p = true -> -1000 <= R2 p ->
+Lemma dec_val : forall p q k, F32 p = true -> -8261 <= R2 p ->
   (-8388608 <= Int.signed q <= 16)%Z -> F32 k = true -> R2 k <= 720 ->
   Float32.cmp Cgt (Float32.sub p (Float32.of_int q)) k = false ->
   F32 (Float32.sub p (Float32.of_int q)) = true
-  /\ -1016 <= R2 (Float32.sub p (Float32.of_int q)) <= 720.
+  /\ -8277 <= R2 (Float32.sub p (Float32.of_int q)) <= 720.
 Proof.
   intros p q k Fp Rp Hq Fk Rk G.
   pose proof (IZR_le (-8388608) (Int.signed q) ltac:(lia)) as Q1.
@@ -209,7 +213,7 @@ Proof.
     { rewrite Iv, Cv. rewrite (Rabs_right (IZR 16777216)) by (apply Rle_ge; apply IZR_le; lia).
       apply Rabs_le. split; lra. }
     split; [exact Sf |]. split.
-    + rewrite Sv, Iv. apply (rnd_ge_int _ (-1016)); [lia | lra].
+    + rewrite Sv, Iv. apply (rnd_ge_int _ (-8277)); [lia | lra].
     + pose proof (cmp_gt_false _ _ Sf Fk G). lra.
   - exfalso.
     unfold Float32.sub in G.

@@ -12,7 +12,7 @@
 (*   - globals bhvTree, bhvGiantPole (compared against usedObj->behavior)  *)
 (*     and gCurrLevelNum (a world cell);                                   *)
 (*   - find_floor / find_ceil with the height facts kL / kC (PoleXc);      *)
-(*   - the start fact kP: oMarioPolePos finite >= -1000 (pole_pos_ok);    *)
+(*   - the start fact kP: oMarioPolePos finite >= -8261 (pole_pos_ok);    *)
 (*   - is_anim_at_end (memory unchanged, an int); play_sound and         *)
 (*     set_sound_moving_speed (SndXc: clobbers proved from the real      *)
 (*     audio/external.c bodies, regions RSR / RSRC / RSMS).                *)
@@ -116,7 +116,7 @@ Definition ufP (m0 : mem) (gp : meminj) : positive -> list (option val) -> Prop 
       end
     else if Pos.eqb k kP then
       match vs with
-      | [Some (Vsingle p)] => F32 p = true /\ (-1000 <= R2 p)%R
+      | [Some (Vsingle p)] => F32 p = true /\ (-8261 <= R2 p)%R
       | _ => False
       end
     else if Pos.eqb k kX then
@@ -189,7 +189,7 @@ Lemma ufP_kC_in : forall h yv, ceil_ok yv h -> uf kC [Some (Vsingle h); Some yv]
 Proof. intros h yv A. exact A. Qed.
 
 Lemma ufP_kP_out : forall vs, uf kP vs ->
-  exists p, vs = [Some (Vsingle p)] /\ F32 p = true /\ (-1000 <= R2 p)%R.
+  exists p, vs = [Some (Vsingle p)] /\ F32 p = true /\ (-8261 <= R2 p)%R.
 Proof.
   intros vs H. cbn in H.
   destruct vs as [| [[| | | | p |]|] [| o r]]; try contradiction.
@@ -306,7 +306,7 @@ Qed.
 (* THE THEOREM: every execution of the pole handler from a memory the
    start state describes keeps the world (fkp_ok) and moves Phi's cells
    by one RangedMove; in a pole action it keeps usedObj and the pole, and
-   oMarioPolePos stays a finite float >= -1000 *)
+   oMarioPolePos stays a finite float >= -8261 *)
 Theorem pole_final : forall E t m' vres c0,
   env_ok G NBP (R0P G) gtabP (kvP acn G) m0 gp E ->
   (forall f, In f (pc0P acn G) -> fact_holds G (R0P G) m0 uf E f) ->
@@ -326,7 +326,7 @@ Theorem pole_final : forall E t m' vres c0,
                    Mem.load Mfloat32 m' (e_blk E RU) (addr E RU z)
                    = Mem.load Mfloat32 m0 (e_blk E RU) (addr E RU z))
              /\ exists p, Mem.load Mfloat32 m' (e_blk E RO) (addr E RO POLEPOS_OFF) = Some (Vsingle p)
-                  /\ F32 p = true /\ (-1000 <= R2 p)%R).
+                  /\ F32 p = true /\ (-8261 <= R2 p)%R).
 Proof.
   intros E t m' vres c0 EO PC EV RC IR.
   destruct polecheck_lp as (cs & RUN & W).
@@ -395,7 +395,7 @@ Definition pfinal (lp : Clight.program) (acn : Z) (fK : function) : Prop :=
                    Mem.load Mfloat32 m' (e_blk E RU) (addr E RU z)
                    = Mem.load Mfloat32 m0 (e_blk E RU) (addr E RU z))
              /\ exists p, Mem.load Mfloat32 m' (e_blk E RO) (addr E RO POLEPOS_OFF) = Some (Vsingle p)
-                  /\ F32 p = true /\ (-1000 <= R2 p)%R).
+                  /\ F32 p = true /\ (-8261 <= R2 p)%R).
 
 Lemma pole_pfinal : forall lp, linked12 lp -> os_dma_floor ->
   forall acn fK, pole_walk acn fK = true -> pfinal lp acn fK.
