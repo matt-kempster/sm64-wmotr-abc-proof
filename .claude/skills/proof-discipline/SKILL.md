@@ -34,6 +34,19 @@ all in `Unwired/`, and the theorem moved nowhere. See
   Not closed: the 100-coin-star spawn site, until a consumer lemma uses the pin. The
   `mario_process_interactions` row stays open; 6 named rows.
 
+- **FOUND 2026-11-29: the `mario_process_interactions` row is false over `fworld` (a collided
+  HIGH pole, no contact).** `coll_obj_ok` / `pole_obj_ok` allow any WMotR pole (bases up to
+  4048), nothing ties a collided object to Mario's hitbox, and the real `interact_pole` checks no
+  distance: grabbing a high pole puts Mario above K. **RESTATED, not repaired on the capstone:**
+  the contact clause `WMotRWorld.mario_contact` (each object on Mario's collided list passed
+  `detect_object_hitbox_overlap`'s two binary32 height tests, `obj_contact`) is PROVED after the
+  real `detect_object_collisions` (`CollWalk.detect_contact`) and boot-checked vacuously
+  (`StartSat.contact11`: the list is empty). The payoff is PROVED with Mario's hitbox
+  (`mario_hb`) as a hypothesis: contact ⇒ the pole is the low one, y ∈ [-2900, -1919]
+  (`WMotRWorld.PoleContact.contact_pole_low` / `contact_pole_window` / `collided_pole_low`). Not claimed on
+  the frame: it is false all-frame, and carrying it to Mario's update needs owner-file work (below,
+  2026-11-29 contact entry). The row stays open AND false as stated; 6 named rows.
+
 - **Entry coverage: m->input widened (2026-11-25, track 2):** `StartCarry.goal2_start_carried`
   covers every Mario field the entry never writes (any non-pointer value; since 11-25 also
   `m->input`: any u16 with 0x882 clear, `istore_keep` / `cs_input`) and 14 carried globals.
@@ -1381,6 +1394,38 @@ all in `Unwired/`, and the theorem moved nowhere. See
        Hc0, Hcit (needs an object-world clause: cit bit t set -> some
        collided slot has oInteractType t).  The row needs the full post
        world, not a footprint: not attempted.
+       2026-11-29 CONTACT.  FOUND: na_open's interaction row is FALSE over
+       fworld: pole_obj_ok admits the five high poles (base >= 3154),
+       nothing ties a collided object to Mario, interact_pole checks no
+       distance.  Clause (WMotRWorld): obj_contact = the two height tests
+       of the generated detect_object_hitbox_overlap, false (binary32;
+       sp3C > sp1C, sp20 < sp38 via Float32.cmp_swap); mario_contact = every
+       entry of Mario's collided list is in contact.  XZ radius NOT carried
+       (sqrtf value free).  PROVED: CollWalk.detect_contact (Pc m ->
+       detect_object_collisions -> Pc m' /\ mario_contact; ghost Rp Pk:
+       "Pk km \/ mct km" at gMarioObject's slot, a clear of list i drops i's
+       slots from Pk, Mario is in list 0, every store keeps mct --
+       hit_ok's two n++ add a contact partner).  Boot: StartSat.contact11
+       (n = 0: VACUOUS, weak).  Payoff PROVED (WMotRWorld.PoleContact),
+       mario_hb a HYPOTHESIS: contact_pole_low (high base >= 3154 > Mario
+       top rnd(2796 + 160) = 2956), contact_pole_window (y in [base - 161,
+       top] = [-2900, -1919]), collided_pole_low (world level).
+       NOT CLAIMED ON THE FRAME (fworld/PhiW unchanged): false all-frame
+       (copy_mario_state_to_object moves Mario's object after detection).
+       The row stays OPEN and FALSE as stated.  To claim it at the
+       mario_process_interactions call (owner files, NOT touched):
+       (i) HeightFrame Hobj_collisions -> Pobj /\ mario_contact out
+       (detect_contact supplies it); (ii) ObjInv INV_k / ObjStep / BhvStep
+       carry mario_contact from the loop start to Mario's slot: the
+       POLELIKE updates must not write Mario's oPosY / hitbox cells, his
+       list cells, or a partner's oPosY / hitbox cells; (iii) mario_hole,
+       Hseg_action_phi, Hobj_cou_nt, Hobj_step_act_nonterrain take the
+       antecedent; (iv) FrameSplit xpre of mario_process_interactions gets
+       mario_contact through mario_reset_bodystate (proved),
+       update_mario_inputs (open row: its post would carry it) and the
+       special floors (proved); (v) an ObjWorld table row for Mario's
+       hitboxHeight in [0, 160] and hitboxDownOffset = +0 (mario_hb);
+       (vi) TRUST 0.3's pos[1] = oPosY to move the window to m->pos.
        TRAP: a match on (prog_comp_env INT.prog) ! S under a Definition
        makes Qed / discriminate whnf the whole composite env (hang): keep
        fo_get a Notation over a ce-generic fo_get_ce, destruct fo_get

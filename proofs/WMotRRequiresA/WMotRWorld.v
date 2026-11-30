@@ -278,6 +278,63 @@ Definition wmotr_objects (bm : block) (m : mem) : Prop :=
          Mem.load Mint32 m mb (Ptrofs.unsigned mo + COLL_OFF + 4 * i) = Some v ->
          coll_obj_ok m v.
 
+(* ---- CONTACT (2026-11-29).  FOUND: the mario_process_interactions row
+   (NaSplit.na_open) was false over fworld -- coll_obj_ok lets a collided
+   object be ANY WMotR pole (a high one too) and nothing ties it to Mario's
+   hitbox, while the real interact_pole checks no distance.  In the game a
+   collided object is one detect_object_hitbox_overlap(a, b)
+   (object_collision.c) registered, and it registers only past its two
+   vertical tests, in binary32:
+     sp3C = a->oPosY - a->hitboxDownOffset   sp20 = a->hitboxHeight + sp3C
+     sp38 = b->oPosY - b->hitboxDownOffset   sp1C = b->hitboxHeight + sp38
+     if (sp3C > sp1C) return 0;   if (sp20 < sp38) return 0;
+   obj_contact is those two tests, false, over the two objects' fields
+   (symmetric: sp20 < sp38 is sp38 > sp20, Float32.cmp_swap).  The
+   horizontal test (radius sum > sqrtf(dx*dx + dz*dz)) is NOT carried:
+   sqrtf's result is unconstrained (TRUST 4.1 pins only its memory).
+   mario_contact: every object in Mario's object's collided list is in
+   contact with it.  PROVED after the real detect_object_collisions
+   (CollWalk.detect_contact); NOT a conjunct of wmotr_world -- it is false
+   between Mario's update and the next detection (copy_mario_state_to_object
+   moves his object; mario_update_hitbox_and_cap_model changes its height),
+   so the honest place is the world at Mario's update (see SKILL.md). *)
+Definition hb_obj (m : mem) (b : block) (o : Z) (y d h : float32) : Prop :=
+  Mem.load Mfloat32 m b (o + O_POSY) = Some (Vsingle y)
+  /\ Mem.load Mfloat32 m b (o + HITBOX_DOWN_OFF) = Some (Vsingle d)
+  /\ Mem.load Mfloat32 m b (o + HITBOX_H_OFF) = Some (Vsingle h).
+
+Definition obj_contact (m : mem) (b1 : block) (o1 : Z) (b2 : block) (o2 : Z) : Prop :=
+  exists y1 d1 h1 y2 d2 h2, hb_obj m b1 o1 y1 d1 h1 /\ hb_obj m b2 o2 y2 d2 h2
+    /\ Float32.cmp Cgt (Float32.sub y1 d1) (Float32.add h2 (Float32.sub y2 d2)) = false
+    /\ Float32.cmp Cgt (Float32.sub y2 d2) (Float32.add h1 (Float32.sub y1 d1)) = false.
+
+Lemma obj_contact_sym : forall m b1 o1 b2 o2, obj_contact m b1 o1 b2 o2 -> obj_contact m b2 o2 b1 o1.
+Proof.
+  intros m b1 o1 b2 o2 (y1 & d1 & h1 & y2 & d2 & h2 & H1 & H2 & C1 & C2).
+  exists y2, d2, h2, y1, d1, h1. auto.
+Qed.
+
+(* the fields obj_contact reads survive a change that keeps them *)
+Lemma obj_contact_eq : forall m m' b1 o1 b2 o2,
+  (forall b o, (b = b1 /\ o = o1) \/ (b = b2 /\ o = o2) ->
+     forall z, z = O_POSY \/ z = HITBOX_DOWN_OFF \/ z = HITBOX_H_OFF ->
+     Mem.load Mfloat32 m' b (o + z) = Mem.load Mfloat32 m b (o + z)) ->
+  obj_contact m b1 o1 b2 o2 -> obj_contact m' b1 o1 b2 o2.
+Proof.
+  intros m m' b1 o1 b2 o2 K (y1 & d1 & h1 & y2 & d2 & h2 & (A1 & A2 & A3) & (B1 & B2 & B3) & C1 & C2).
+  exists y1, d1, h1, y2, d2, h2.
+  split; [ | split; [ | exact (conj C1 C2) ] ].
+  - split; [ | split ]; (rewrite K; [ assumption | left; auto | auto ]).
+  - split; [ | split ]; (rewrite K; [ assumption | right; auto | auto ]).
+Qed.
+
+Definition mario_contact (bm : block) (m : mem) : Prop :=
+  forall mb mo n, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr mb mo) ->
+    Mem.load Mint16signed m mb (Ptrofs.unsigned mo + NUMCOLL_OFF) = Some (Vint n) ->
+    forall i cb co, 0 <= i < Int.signed n ->
+      Mem.load Mint32 m mb (Ptrofs.unsigned mo + COLL_OFF + 4 * i) = Some (Vptr cb co) ->
+      obj_contact m mb (Ptrofs.unsigned mo) cb (Ptrofs.unsigned co).
+
 (* m->wall / m->ceil: NO constraint (2026-11-08, coverage track).
    On a real entry both hold the castle's last values: stale pointers into
    the castle's surface pool (docs/wmotr-entry-census.md §3), which the
@@ -457,3 +514,164 @@ Proof.
       destruct (CP mb mo Hl) as (Eu & CC). split; [exact Eu |].
       intros i cb co Hi Hl2. rewrite (Hcl mb mo Hl i Hi) in Hl2. exact (CC i cb co Hi Hl2).
 Qed.
+
+(* ---- THE CONTACT PAYOFF (2026-11-29).  With Mario's object's hitbox as
+   the game keeps it (mario_hb: oPosY finite in [-11000, 2796] -- the C2
+   row's range, ObjWorld; hitboxDownOffset +0, never written for Mario;
+   hitboxHeight finite in [0, 160] -- mario_update_hitbox_and_cap_model
+   stores 160 or 100), contact with a WMotR pole forces:
+     - the pole is LOW (contact_pole_low): a high pole's base is >= 3154,
+       Mario's top is <= rnd(2796 + 160) = 2956;
+     - Mario's object's y is in the low pole's window
+       (contact_pole_window): base - 161 <= y <= top, i.e. y in
+       [-2900, -1919] for WMotR's one low pole (-2739, -1919), far below
+       K = 2424 (the moat).
+   mario_hb is NOT pinned by any world clause yet (the hitbox cells of
+   Mario's object would be an ObjWorld table row, like C2's oPosY). ---- *)
+Definition mario_hb (m : mem) (b : block) (o : Z) : Prop :=
+  exists y h, Mem.load Mfloat32 m b (o + O_POSY) = Some (Vsingle y) /\ F32 y = true
+    /\ (-11000 <= R2 y <= 2796)%R
+    /\ Mem.load Mfloat32 m b (o + HITBOX_DOWN_OFF) = Some (Vsingle Float32.zero)
+    /\ Mem.load Mfloat32 m b (o + HITBOX_H_OFF) = Some (Vsingle h) /\ F32 h = true
+    /\ (0 <= R2 h <= 160)%R.
+
+Module PoleContact.
+From Coq Require Import Lra Lia.
+From Flocq Require Import Binary Raux Zaux Defs Generic_fmt.
+From SM64.Proofs Require Import HeightFloatSteps.
+Local Open Scope R_scope.
+Local Transparent Float32.cmp Float32.compare Float32.of_int.
+
+Lemma f32_ofint : forall z, (- 16777216 <= z <= 16777216)%Z ->
+  R2 (Float32.of_int (Int.repr z)) = IZR z /\ F32 (Float32.of_int (Int.repr z)) = true.
+Proof.
+  intros z Hz. unfold Float32.of_int.
+  rewrite Int.signed_repr by (cbn; lia).
+  destruct (IEEE754_extra.BofZ_exact 24 128 eq_refl eq_refl z ltac:(cbn; lia)) as (A & B & _).
+  split; [ exact A | exact B ].
+Qed.
+
+Lemma sub_zero_r : forall x, F32 x = true -> Float32.sub x Float32.zero = x.
+Proof.
+  intros [s | s | s pl Hpl | s mx ex Hx] Fx; try discriminate Fx; [destruct s |]; reflexivity.
+Qed.
+
+Lemma cmp_gt_true : forall x y, F32 x = true -> F32 y = true -> R2 y < R2 x -> Float32.cmp Cgt x y = true.
+Proof.
+  intros x y Fx Fy H. unfold Float32.cmp, Float32.compare.
+  rewrite Binary.Bcompare_correct by assumption.
+  destruct (Rcompare_spec (R2 x) (R2 y)) as [E | E | E]; [ lra | lra | reflexivity ].
+Qed.
+
+Lemma cmp_gt_false : forall x y, F32 x = true -> F32 y = true -> Float32.cmp Cgt x y = false -> R2 x <= R2 y.
+Proof.
+  intros x y Fx Fy H. unfold Float32.cmp, Float32.compare in H.
+  rewrite Binary.Bcompare_correct in H by assumption.
+  destruct (Rcompare_spec (R2 x) (R2 y)) as [E | E | E]; [ lra | lra | discriminate H ].
+Qed.
+
+(* Mario's top, add h y, is finite and its value is rnd(h + y) *)
+Lemma mario_top : forall y h, F32 y = true -> F32 h = true -> -11000 <= R2 y <= 2796 -> 0 <= R2 h <= 160 ->
+  R2 (Float32.add h y) = rnd (R2 h + R2 y) /\ F32 (Float32.add h y) = true
+  /\ Rabs (rnd (R2 h + R2 y) - (R2 h + R2 y)) <= / 1024.
+Proof.
+  intros y h Fy Fh Hy Hh.
+  assert (S : Rabs (R2 h + R2 y) <= bpow radix2 14) by (simpl; apply Rabs_le; lra).
+  destruct (f32_add_val h y Fh Fy (small_le_bpow100 _ S)) as [V F].
+  split; [ exact V | split; [ exact F | ] ].
+  pose proof (rnd_err _ 14 ltac:(lia) S) as E.
+  replace (bpow radix2 (14 - 24)) with (/ 1024) in E by (simpl; lra). exact E.
+Qed.
+
+(* a pole based at b >= 3154 is above Mario's top: the second test fires *)
+Lemma high_apart : forall y h b, F32 y = true -> F32 h = true -> -11000 <= R2 y <= 2796 -> 0 <= R2 h <= 160 ->
+  (3154 <= b <= 16777216)%Z ->
+  Float32.cmp Cgt (Float32.sub (Float32.of_int (Int.repr b)) Float32.zero)
+    (Float32.add h (Float32.sub y Float32.zero)) = true.
+Proof.
+  intros y h b Fy Fh Hy Hh Hb.
+  destruct (f32_ofint b ltac:(lia)) as (Vb & Fb).
+  rewrite (sub_zero_r _ Fb), (sub_zero_r _ Fy).
+  destruct (mario_top y h Fy Fh Hy Hh) as (V & F & _).
+  apply cmp_gt_true; [ exact Fb | exact F | ].
+  destruct (f32_ofint 2956 ltac:(lia)) as (V2 & _).
+  assert (R : rnd (R2 h + R2 y) <= 2956).
+  { rewrite <- V2, <- (rnd_B2R (Float32.of_int (Int.repr 2956))). apply rnd_mono. rewrite V2. lra. }
+  rewrite V, Vb.
+  assert (B : 3154 <= IZR b) by (apply IZR_le; lia). lra.
+Qed.
+
+Lemma contact_pole_low : forall m mb mo cb co,
+  obj_contact m mb mo cb co -> mario_hb m mb mo -> pole_obj_ok m cb co -> low_pole_obj m cb co.
+Proof.
+  intros m mb mo cb co (y1 & d1 & h1 & y2 & d2 & h2 & (A1 & A2 & A3) & (B1 & B2 & B3) & C1 & C2)
+    (y & h & Ly & Fy & Hy & Ld & Lh & Fh & Hh) (base & top & Hin & Py & Pd & Ph).
+  rewrite A1 in Ly. injection Ly as <-. rewrite A2 in Ld. injection Ld as ->.
+  rewrite A3 in Lh. injection Lh as <-.
+  rewrite B1 in Py. injection Py as ->. rewrite B2 in Pd. injection Pd as ->.
+  pose proof Hin as Hin'. rewrite pole_list_value in Hin'. cbn [In] in Hin'.
+  destruct Hin' as [E | [E | [E | [E | [E | [E | []]]]]]]; injection E as <- <-.
+  1: exists (-2739)%Z, (-1919)%Z; split; [ exact Hin | split; [ lia | exact (conj B1 (conj B2 Ph)) ] ].
+  all: exfalso; rewrite (high_apart y1 h1 _ Fy Fh Hy Hh) in C2; [ discriminate C2 | lia ].
+Qed.
+
+Lemma contact_pole_window : forall m mb mo cb co,
+  obj_contact m mb mo cb co -> mario_hb m mb mo -> pole_obj_ok m cb co ->
+  exists base top y, In (base, top) wmotr_pole_list /\ (top + 160 <= 2424)%Z
+    /\ Mem.load Mfloat32 m mb (mo + O_POSY) = Some (Vsingle y)
+    /\ IZR base - 161 <= R2 y <= IZR top.
+Proof.
+  intros m mb mo cb co Hc Hm Hp.
+  destruct (contact_pole_low m mb mo cb co Hc Hm Hp) as (base & top & Hin & Ht & Py & Pd & Ph).
+  destruct Hc as (y1 & d1 & h1 & y2 & d2 & h2 & (A1 & A2 & A3) & (B1 & B2 & B3) & C1 & C2).
+  destruct Hm as (y & h & Ly & Fy & Hy & Ld & Lh & Fh & Hh).
+  rewrite A1 in Ly. injection Ly as <-. rewrite A2 in Ld. injection Ld as ->.
+  rewrite A3 in Lh. injection Lh as <-.
+  rewrite B1 in Py. injection Py as ->. rewrite B2 in Pd. injection Pd as ->.
+  rewrite B3 in Ph. injection Ph as ->.
+  pose proof Hin as Hin'. rewrite pole_list_value in Hin'. cbn [In] in Hin'.
+  destruct Hin' as [E | [E | [E | [E | [E | [E | []]]]]]]; injection E as <- <-;
+    try (cbn in Ht; lia).
+  exists (-2739)%Z, (-1919)%Z, y1. split; [ exact Hin | split; [ lia | split; [ exact A1 | ] ] ].
+  destruct (f32_ofint (-2739) ltac:(lia)) as (Vb & Fb).
+  destruct (f32_ofint (-1919) ltac:(lia)) as (Vt & Ft).
+  change (-1919 - -2739)%Z with 820%Z in *.
+  destruct (f32_ofint 820 ltac:(lia)) as (Vh & Fh2).
+  rewrite (sub_zero_r _ Fb), (sub_zero_r _ Fy) in *.
+  destruct (f32_add_val _ _ Fh2 Fb) as (Va & Fa).
+  { rewrite Vh, Vb. apply small_le_bpow100. simpl. apply Rabs_le. lra. }
+  assert (Et : R2 (Float32.add (Float32.of_int (Int.repr 820)) (Float32.of_int (Int.repr (-2739)))) = -1919).
+  { rewrite Va, Vh, Vb. replace (IZR 820 + IZR (-2739)) with (R2 (Float32.of_int (Int.repr (-1919))))
+      by (rewrite Vt; lra).
+    rewrite rnd_B2R. exact Vt. }
+  destruct (mario_top y1 h1 Fy Fh Hy Hh) as (V & F & Er).
+  split.
+  - apply (cmp_gt_false _ _ Fb F) in C2. rewrite Vb, V in C2.
+    apply Rabs_le_inv in Er. lra.
+  - apply (cmp_gt_false _ _ Fy Fa) in C1. rewrite Et in C1. lra.
+Qed.
+
+(* the world level: every POLE in Mario's collided list is the low pole, and
+   Mario's object's y is in its window *)
+Lemma collided_pole_low : forall bm m mb mo n i cb co t,
+  mario_contact bm m -> wmotr_objects bm m ->
+  Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr mb mo) -> mario_hb m mb (Ptrofs.unsigned mo) ->
+  Mem.load Mint16signed m mb (Ptrofs.unsigned mo + NUMCOLL_OFF)%Z = Some (Vint n) -> (0 <= i < Int.signed n)%Z ->
+  Mem.load Mint32 m mb (Ptrofs.unsigned mo + COLL_OFF + 4 * i)%Z = Some (Vptr cb co) ->
+  Mem.load Mint32 m cb (Ptrofs.unsigned co + O_INTERACT_TYPE)%Z = Some (Vint t) -> Int.unsigned t = INTERACT_POLE ->
+  low_pole_obj m cb (Ptrofs.unsigned co)
+  /\ exists base top y, In (base, top) wmotr_pole_list /\ (top + 160 <= 2424)%Z
+       /\ Mem.load Mfloat32 m mb (Ptrofs.unsigned mo + O_POSY)%Z = Some (Vsingle y)
+       /\ IZR base - 161 <= R2 y <= IZR top.
+Proof.
+  intros bm m mb mo n i cb co t Hct Hob Lm Hhb Ln Hi Le Lt Ht.
+  pose proof (Hct mb mo n Lm Ln i cb co Hi Le) as Hc.
+  destruct Hob as (mb' & mo' & s & n' & Lm' & _ & _ & Ln' & _ & Hall).
+  rewrite Lm in Lm'. injection Lm' as <- <-. rewrite Ln in Ln'. injection Ln' as <-.
+  destruct (Hall i (Vptr cb co) Hi Le) as (b & o & t' & E & Lt' & _ & Hpole & _).
+  injection E as <- <-. rewrite Lt in Lt'. injection Lt' as <-.
+  pose proof (Hpole Ht) as Hp.
+  split; [ exact (contact_pole_low m mb _ cb _ Hc Hhb Hp) | exact (contact_pole_window m mb _ cb _ Hc Hhb Hp) ].
+Qed.
+
+End PoleContact.
