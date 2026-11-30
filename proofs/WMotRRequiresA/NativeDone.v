@@ -18,6 +18,15 @@
 (* bhvMario word 11: try_do_mario_debug_object_spawn: its guard          *)
 (*   sDebugPage == 3 fails at page 0; the call only allocates and frees   *)
 (*   its local filler (sp_af), so nothing old changes (af_pfrn, af_V).    *)
+(* bhvPoleGrabbing word 9 (2026-11-30, C11): bhv_pole_base_loop either     *)
+(*   stores nothing or exactly two binary32 values into gMarioStates[0].  *)
+(*   pos[0] / pos[2] (PoleNative.pole_eff; sqrtf's memory is TRUST 4.1).  *)
+(*   The ghost takes the same two stores (ObjRows.gr_store), Pobjc        *)
+(*   survives them (PoleNative.push2_keep), the step's ghost fact X does  *)
+(*   (HXbm: X survives any change confined to gMarioStates' block --      *)
+(*   discharged by ObjStep for its ring fact), and the successor state    *)
+(*   (word 11) is outside the pole window, the cannon prologue and the    *)
+(*   lid clause (inv_pole).                                               *)
 (* ======================================================================= *)
 From Coq Require Import ZArith List Lia Bool.
 From compcert Require Import Coqlib Maps AST Integers Values Memory Globalenvs Ctypes Clight ClightBigstep.
@@ -25,7 +34,8 @@ From SM64.Proofs Require Import RealFrameLinked LinkedTwelve MWFReal.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Generated Require debug behavior_data object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require BhvStep ClearKeep ObjWorld ObjFamily ObjInv ObjPhase NativeSweep.
-From SM64.Proofs.WMotRRequiresA Require CollWalk RenderAnim DebugKeep.
+From SM64.Proofs.WMotRRequiresA Require CollWalk RenderAnim DebugKeep PoleNative ObjRows FpuFloor.
+From SM64.Generated Require behavior_actions level_update mario.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -233,10 +243,10 @@ Section ND.
   Qed.
 
   (* THE SITES: bhvMario words 7 and 11 *)
-  Theorem done_keep : BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_sites.
+  Theorem mario_keep : BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_mario.
   Proof.
     intros m st w fid bfn fd t m1 vres Hn HI HV Hst HQ Hw Ho Ha _ Hs Hff Hev.
-    unfold BhvStep.nsite_in, NativeSweep.done_sites in Hn. cbn [existsb] in Hn.
+    unfold BhvStep.nsite_in, NativeSweep.done_mario in Hn. cbn [existsb] in Hn.
     rewrite orb_false_r in Hn. apply orb_true_iff in Hn as [Hn | Hn];
       apply andb_prop in Hn as [Hn Hf]; apply andb_prop in Hn as [Hs0 _];
       apply Pos.eqb_eq in Hs0; apply Pos.eqb_eq in Hf; subst fid;
@@ -251,5 +261,137 @@ Section ND.
       pose proof (ObjInv.inv_frame lp bm bc0 oc0 SafeB go pool oc bcc Hbcc Hpool Hpg Hbg st0 nb0 X st m m1 HI
                     (af_pfrn m m0 b m1 A F)) as HI1.
       split; [ intros l st' Hl Hin; exact (inv_mario_succ st l st' m1 Hst Es HQ Hl Hin HI1) | exact (af_V m m0 b m1 st A F HV) ].
+  Qed.
+  (* ---- bhvPoleGrabbing word 9: bhv_pole_base_loop ---- *)
+  Hypothesis Hsq : FpuFloor.sqrtf_spec.
+  Hypothesis Hbm_sym : Genv.find_symbol G level_update._gMarioStates = Some bm.
+  Hypothesis Hbc_sym : Genv.find_symbol G mario._gControllers = Some bc0.
+  Hypothesis Hoc0 : oc0 = Ptrofs.zero.
+  Hypothesis Hgo : Genv.find_symbol G BhvStep.BS._gCurrentObject = Some go.
+  (* the step's ghost fact survives a change confined to gMarioStates'
+     block between two Pobjc memories (ObjStep: its ring fact reads the
+     pool, the list heads and gTimeStopState only) *)
+  Hypothesis HXbm : forall g g1, Pobjl g -> Pobjl g1 -> Mem.unchanged_on (fun b _ => b <> bm) g g1 -> X g -> X g1.
+
+  Lemma pool_bm : pool <> bm.
+  Proof. exact (ClearKeep.symne_b _ _ _ _ _ Hbm_sym Hpool ltac:(vm_compute; reflexivity)). Qed.
+  Lemma bcc_bm : bcc <> bm.
+  Proof. exact (ClearKeep.symne_b _ _ _ _ _ Hbm_sym Hbcc ltac:(vm_compute; reflexivity)). Qed.
+  Lemma go_bm : go <> bm.
+  Proof. exact (ClearKeep.symne_b _ _ _ _ _ Hbm_sym Hgo ltac:(vm_compute; reflexivity)). Qed.
+  Lemma poles_cans : OW.POLES <> OW.CANS.
+  Proof. intro E. vm_compute in E. discriminate E. Qed.
+  Lemma poles_lids : OW.POLES <> OW.LIDS.
+  Proof. intro E. vm_compute in E. discriminate E. Qed.
+
+  Lemma push2_unch : forall g g1, PoleNative.push2 bm g g1 ->
+    Mem.unchanged_on (fun b _ => b <> bm) g g1 /\ Mem.nextblock g1 = Mem.nextblock g.
+  Proof.
+    intros g g1 (x & z & gm & S1 & S2). split.
+    - apply Mem.unchanged_on_trans with gm;
+        [ apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S1) | apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S2) ];
+        intros i _ H; exact (H eq_refl).
+    - rewrite (Mem.nextblock_store _ _ _ _ _ _ S2), (Mem.nextblock_store _ _ _ _ _ _ S1). reflexivity.
+  Qed.
+
+  (* the ghost follows: the same two stores *)
+  Lemma push2_gr : forall g m m1, Mem.valid_block g bm ->
+    Mem.unchanged_on (BhvStep.Pfr pool oc bcc) g m -> BhvStep.nvB (BhvStep.scr_b lp) g m ->
+    PoleNative.push2 bm m m1 ->
+    exists g1, PoleNative.push2 bm g g1 /\ Mem.unchanged_on (BhvStep.Pfr pool oc bcc) g1 m1
+      /\ BhvStep.nvB (BhvStep.scr_b lp) g1 m1.
+  Proof.
+    intros g m m1 Hv U NV (x & z & mm & S1 & S2).
+    destruct (ObjRows.gr_store _ _ g m _ _ _ _ mm U NV Hv S1) as (gm & Sg1 & U1 & NV1).
+    destruct (ObjRows.gr_store _ _ gm mm _ _ _ _ m1 U1 NV1 (Mem.store_valid_block_1 _ _ _ _ _ _ Sg1 _ Hv) S2)
+      as (g1 & Sg2 & U2 & NV2).
+    exists g1. split; [ exists x, z, gm; split; assumption | split; assumption ].
+  Qed.
+
+  (* the pole at word 9: only the start-state ghost applies *)
+  Lemma gps_pole : forall st g, v_s st = OW.POLES -> v_i st = 9%nat -> Qk st ->
+    ObjInv.GPs lp bm bc0 oc0 SafeB pool oc st0 X st g -> ObjInv.GPo lp bm bc0 oc0 SafeB pool oc st0 X g.
+  Proof.
+    intros st g Es Ei HQ Hg.
+    destruct Hg as [(_ & Hg) | [((_ & Hw) & _) | [(E & _) | [(E & _) | (E & _)]]]]; [ exact Hg | | | | ].
+    - exfalso. rewrite Ei in Hw. cbn [In] in Hw. lia.
+    - exfalso. pose proof (qk_can st HQ E) as Ec. rewrite Es in Ec. exact (poles_cans Ec).
+    - exfalso. pose proof (qk_can st HQ E) as Ec. rewrite Es in Ec. exact (poles_cans Ec).
+    - exfalso. pose proof (qk_can st HQ E) as Ec. rewrite Es in Ec. exact (poles_cans Ec).
+  Qed.
+
+  Lemma inv_pole : forall st l st' m m1 g1, In st vm_tab -> v_s st = OW.POLES -> Qk st ->
+    succs st = Some l -> In st' l -> Ple nb0 (Mem.nextblock m) -> Mem.nextblock m1 = Mem.nextblock m ->
+    BhvStep.cur go pool oc m1 -> ObjInv.GPo lp bm bc0 oc0 SafeB pool oc st0 X g1 -> Ple (Mem.nextblock g1) nb0 ->
+    Mem.unchanged_on (BhvStep.Pfr pool oc bcc) g1 m1 -> BhvStep.nvB (BhvStep.scr_b lp) g1 m1 -> INV st' m1.
+  Proof.
+    intros st l st' m m1 g1 Hst Es HQ Hl Hin Hn Nb Hc HG Hgn U NV.
+    split; [ rewrite Nb; exact Hn | split; [ exact Hc | split ] ].
+    { intros Hp'. exfalso. destruct (ObjInv.P_back st l st' Hst Hl Hin Hp') as (E & _).
+      rewrite Es in E. exact (poles_cans E). }
+    split.
+    { apply ObjInv.hl_vac. intros E. pose proof (ObjInv.hl_lid st0 st HQ E) as El. rewrite Es in El. exact (poles_lids El). }
+    exists g1. split; [ | exact (conj Hgn (conj U NV)) ].
+    left. split; [ | exact HG ].
+    intros E. exfalso. pose proof (qk_can st HQ E) as Ec. rewrite Es in Ec. exact (poles_cans Ec).
+  Qed.
+
+  Lemma vmc_unch : forall m m1 st, Mem.unchanged_on (fun b _ => b <> bm) m m1 ->
+    BhvStep.vmc G bcc pool oc m st -> BhvStep.vmc G bcc pool oc m1 st.
+  Proof.
+    intros m m1 st U ((b & Hb & L) & L2 & K).
+    assert (Lb : forall z, Mem.load Mint32 m1 bcc z = Mem.load Mint32 m bcc z).
+    { intros z. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (BhvStep.valid_of_load _ _ _ _ _ L)).
+      intros; exact bcc_bm. }
+    assert (Lp : forall z, Mem.load Mint32 m1 pool z = Mem.load Mint32 m pool z).
+    { intros z. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (BhvStep.valid_of_load _ _ _ _ _ L2)).
+      intros; exact pool_bm. }
+    split; [ exists b; rewrite Lb; exact (conj Hb L) | split; [ rewrite Lp; exact L2 | ] ].
+    intros n f Hn. rewrite Lp. exact (K n f Hn).
+  Qed.
+
+  Lemma cur_unch : forall m m1, Mem.unchanged_on (fun b _ => b <> bm) m m1 ->
+    BhvStep.cur go pool oc m -> BhvStep.cur go pool oc m1.
+  Proof.
+    unfold BhvStep.cur. intros m m1 U Hc.
+    apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ intros; exact go_bm | exact Hc ].
+  Qed.
+
+  Theorem pole_keep : BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_pole.
+  Proof.
+    intros m st w fid bfn fd t m1 vres Hn HI HV Hst HQ Hw Ho Ha _ Hs Hff Hev.
+    unfold BhvStep.nsite_in, NativeSweep.done_pole in Hn. cbn [existsb] in Hn. rewrite orb_false_r in Hn.
+    apply andb_prop in Hn as [Hn Hf]; apply andb_prop in Hn as [Hs0 Hi0].
+    apply Pos.eqb_eq in Hs0; apply Nat.eqb_eq in Hi0; apply Pos.eqb_eq in Hf; subst fid.
+    assert (Es : v_s st = OW.POLES) by exact (eq_sym Hs0).
+    assert (Ei : v_i st = 9%nat) by exact (eq_sym Hi0).
+    rewrite (ObjPhase.fun_of lp _ _ _ (linked12_LO_beh lp H12) PoleNative.dm_pole bfn fd Hs Hff) in Hev.
+    destruct HI as (Hn0 & Hc & _ & _ & g & HGs & Hgn & U & NV).
+    pose proof (gps_pole st g Es Ei HQ HGs) as HG.
+    assert (Hvb : Mem.valid_block g bm) by exact (ObjInv.sym_valid lp bm bc0 oc0 SafeB g _ bm (proj1 HG) Hbm_sym).
+    destruct (PoleNative.pole_eff lp H12 Hsq bm Hbm_sym m [] t m1 vres Hev) as [-> | Hp].
+    - split; [ intros l st' Hl Hin; exact (inv_pole st l st' m m g Hst Es HQ Hl Hin Hn0 eq_refl Hc HG Hgn U NV) | exact HV ].
+    - destruct (push2_unch m m1 Hp) as (Um & Nm).
+      destruct (push2_gr g m m1 Hvb U NV Hp) as (g1 & Pg & U1 & NV1).
+      destruct (push2_unch g g1 Pg) as (Ug & Ng).
+      destruct HG as (HP & HVo & HX).
+      pose proof (PoleNative.push2_keep lp H12 bm Hbm_sym bc0 oc0 SafeB Hbc_sym Hoc0 g g1 Pg HP) as HP1.
+      assert (HG1 : ObjInv.GPo lp bm bc0 oc0 SafeB pool oc st0 X g1).
+      { split; [ exact HP1 | split ].
+        - eapply BhvStep.Vo_unch; [ exact Ug | intros; exact pool_bm | exact HVo ].
+        - exact (HXbm g g1 HP HP1 Ug HX). }
+      assert (Hgn1 : Ple (Mem.nextblock g1) nb0) by (rewrite Ng; exact Hgn).
+      split; [ intros l st' Hl Hin;
+               exact (inv_pole st l st' m m1 g1 Hst Es HQ Hl Hin Hn0 Nm (cur_unch m m1 Um Hc) HG1 Hgn1 U1 NV1)
+             | exact (vmc_unch m m1 st Um HV) ].
+  Qed.
+
+  (* THE DONE SITES: bhvMario words 7 and 11, bhvPoleGrabbing word 9 *)
+  Theorem done_keep : BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_sites.
+  Proof.
+    apply (BhvStep.native_res_on_split lp pool oc bcc INV Qk NativeSweep.done_sites
+             NativeSweep.done_mario NativeSweep.done_pole); [ | exact mario_keep | exact pole_keep ].
+    intros s i f H. unfold NativeSweep.done_sites in H. rewrite NativeSweep.nsite_in_app in H.
+    apply orb_true_iff in H. exact H.
   Qed.
 End ND.

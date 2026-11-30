@@ -42,7 +42,7 @@ From compcert Require Import Integers AST Ctypesdefs.
 From compcert Require Coqlib Values Memory Globalenvs Clight.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM BehaviorScripts.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvStep ObjFamily ObjFrame BoxCensus WMotRLevel WMotRWorld.
-From SM64.Generated Require debug.
+From SM64.Generated Require debug behavior_actions.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -421,24 +421,31 @@ Proof. vm_compute. reflexivity. Qed.
 (*    (ObjRows.rest_keeps) ask native_res only at open_sites: res_sites   *)
 (*    minus the 24 dead sites (dead_keep: vacuous, the state is outside   *)
 (*    Qfam) and minus done_sites, each PROVED with no hypothesis but the  *)
-(*    link and the symbols (NativeDone.done_keep).  native_res_of_open    *)
+(*    link, the symbols, sqrtf's memory (TRUST 4.1, the pole's push) and  *)
+(*    the step's ghost fact surviving a store into gMarioStates           *)
+(*    (NativeDone.done_keep).  native_res_of_open                         *)
 (*    rebuilds the full row; res_cover: every state native_res asks at is *)
 (*    one of res_sites.                                                   *)
 (* ---------------------------------------------------------------------- *)
-Definition done_sites : list site :=
+Definition done_mario : list site :=
   [(ObjWorld.MARIOS, 7%nat, debug._try_print_debug_mario_level_info);
    (ObjWorld.MARIOS, 11%nat, debug._try_do_mario_debug_object_spawn)].
+(* 2026-11-30 (C11): the pole's loop native (PoleNative / NativeDone.pole_keep) *)
+Definition done_pole : list site :=
+  [(ObjWorld.POLES, 9%nat, behavior_actions._bhv_pole_base_loop)].
+Definition done_sites : list site := done_mario ++ done_pole.
 
 Definition open_sites : list site :=
   filter (fun x => match x with (s, i, f) =>
             negb (BhvStep.nsite_in dead_sites s i f || BhvStep.nsite_in done_sites s i f) end) res_sites.
 
-(* 79 = 24 dead + 2 done + 53 open; the done sites are live special sites *)
+(* 79 = 24 dead + 3 done + 52 open; the done sites are live special sites *)
 Lemma open_counts :
   (List.length open_sites, map sname done_sites,
    forallb (fun x => existsb (site_eqb x) (filter (fun x => sp (fst (fst x))) live_sites)) done_sites)
-  = (53%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
-              ("bhvMario", 11%nat, "try_do_mario_debug_object_spawn")]%string, true).
+  = (52%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
+              ("bhvMario", 11%nat, "try_do_mario_debug_object_spawn");
+              ("bhvPoleGrabbing", 9%nat, "bhv_pole_base_loop")]%string, true).
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma site_eqb_eq : forall x y, site_eqb x y = true -> x = y.
