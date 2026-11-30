@@ -1442,6 +1442,18 @@ all in `Unwired/`, and the theorem moved nowhere. See
        special floors (proved); (v) an ObjWorld table row for Mario's
        hitboxHeight in [0, 160] and hitboxDownOffset = +0 (mario_hb);
        (vi) TRUST 0.3's pos[1] = oPosY to move the window to m->pos.
+       2026-11-30 NOTE (nothing changed): "hook CoinLink.overlap_no_contact
+       into CollWalk.hit_ok" is NOT a task.  hit_ok has no hypothesis of its
+       own (Section CW: linked12, symbols, sqrtf_spec = TRUST 4.1); it walks
+       detect_object_hitbox_overlap's body itself and derives the exact
+       binary32 obj_contact, which implies overlap_no_contact's conclusion
+       with no |.| <= 8192 / finiteness premises.  CoinLink stays a
+       spine-root (nothing imports it); its only extra content is cmp_below
+       (real-valued gap -> binary32 test fires), the analogue of
+       PoleContact.high_apart.  C4(i) as listed means HeightFrame /
+       ObjPhase's Hobj_collisions as a call_rel Pobj -> Pobj /\
+       mario_contact; it shrinks nothing until (ii) carries mario_contact
+       through the nonterrain loop (owner files).
        TRAP: a match on (prog_comp_env INT.prog) ! S under a Definition
        makes Qed / discriminate whnf the whole composite env (hang): keep
        fo_get a Notation over a ce-generic fo_get_ce, destruct fo_get
