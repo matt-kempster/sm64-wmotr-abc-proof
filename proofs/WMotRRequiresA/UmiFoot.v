@@ -36,11 +36,12 @@
 
 From Coq Require Import ZArith List Lia Bool.
 From compcert Require Import Coqlib Errors Maps AST Integers Floats Values Memory Events
-  Globalenvs Ctypes Cop Clight ClightBigstep Linking.
-From SM64.Generated Require mario math_util mario_step camera.
+  Globalenvs Ctypes Cop Clight ClightBigstep Linking Ctypesdefs.
+From SM64.Generated Require mario math_util mario_step camera level_update.
 From SM64.Proofs Require Import MarioModel.LinkedTwelve Interp.LinkGenv MarioModel.MathGeomGated
-  MarioModel.MathBodies MarioModel.RealFrameValue WMotRRequiresA.AirXc WMotRRequiresA.FpWalk.
-From SM64.Proofs.WMotRRequiresA Require BodyFrame.
+  MarioModel.MathBodies MarioModel.RealFrameValue MarioModel.RealFrameLinked
+  WMotRRequiresA.AirXc WMotRRequiresA.FpWalk.
+From SM64.Proofs.WMotRRequiresA Require BodyFrame FrameSplit ProRows RenderAnim.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -347,3 +348,308 @@ Proof.
 Qed.
 
 End IB.
+
+Lemma ib_weak : forall bm K1 K2 m,
+  Int.and (Int.not K2) (Int.not K1) = Int.not K2 -> ib bm K1 m -> ib bm K2 m.
+Proof.
+  intros bm K1 K2 m E H i L. rewrite <- E, (Int.and_commut (Int.not K2)), <- Int.and_assoc, (H i L).
+  rewrite Int.and_commut. apply Int.and_zero.
+Qed.
+
+(* ---------------------------------------------------------------------- *)
+(* 3. The footprint walk with listed globals (FpWalk.fp, plus whole       *)
+(*    global blocks).                                                      *)
+(* ---------------------------------------------------------------------- *)
+
+Section FPX.
+Variable ge : genv.
+Variable g : ident.
+Variable bm : block.
+Variable cells : list (Z * Z).
+Variable gl : list ident.
+
+Definition gblk (b : block) : Prop := exists x, In x gl /\ Genv.find_symbol ge x = Some b.
+
+Definition fpx (m m' : mem) : Prop :=
+  Mem.unchanged_on (fun b z => ~ incell bm Ptrofs.zero cells b z /\ ~ gblk b) m m'
+  /\ Mem.nextblock m' = Mem.nextblock m
+  /\ (forall b z k p, Mem.perm m' b z k p <-> Mem.perm m b z k p).
+
+Lemma fpx_refl : forall m, fpx m m.
+Proof. intros m. split; [apply Mem.unchanged_on_refl | split; [reflexivity | tauto]]. Qed.
+
+Lemma fpx_trans : forall m1 m2 m3, fpx m1 m2 -> fpx m2 m3 -> fpx m1 m3.
+Proof.
+  intros m1 m2 m3 (U1 & N1 & P1) (U2 & N2 & P2).
+  split; [eapply Mem.unchanged_on_trans; eauto |].
+  split; [congruence | intros b z k p; rewrite P2; apply P1].
+Qed.
+
+Lemma fp_fpx : forall m m', fp bm Ptrofs.zero cells m m' -> fpx m m'.
+Proof.
+  intros m m' (U & N & P). split; [| exact (conj N P)].
+  eapply Mem.unchanged_on_implies; [exact U |]. intros b z (H & _) _. exact H.
+Qed.
+
+Definition gvar (lv : expr) : bool :=
+  match lv with Evar x _ => existsb (Pos.eqb x) gl | _ => false end.
+
+Variable call_ok : expr -> list expr -> bool.
+Hypothesis Hcall : forall optid a al le m t le' m' out,
+  call_ok a al = true -> le ! g = Some (Vptr bm Ptrofs.zero) ->
+  exec_stmt function_entry2 ge empty_env le m (Scall optid a al) t le' m' out -> fpx m m'.
+
+Fixpoint fpx_chk (s : statement) : bool :=
+  match s with
+  | Sskip | Sbreak | Scontinue | Sreturn _ => true
+  | Sset id _ => negb (Pos.eqb id g)
+  | Sassign lv _ => store_ok ge g cells lv || gvar lv
+  | Scall optid a al =>
+      call_ok a al && match optid with Some ti => negb (Pos.eqb ti g) | None => true end
+  | Ssequence s1 s2 => fpx_chk s1 && fpx_chk s2
+  | Sifthenelse _ s1 s2 => fpx_chk s1 && fpx_chk s2
+  | Sloop s1 s2 => fpx_chk s1 && fpx_chk s2
+  | _ => false
+  end.
+
+Lemma gstore_fpx : forall le m lv rhs t le' m' out,
+  gvar lv = true ->
+  exec_stmt function_entry2 ge empty_env le m (Sassign lv rhs) t le' m' out -> fpx m m'.
+Proof.
+  intros le m lv rhs t le' m' out Hv Hx.
+  destruct lv; try discriminate Hv. apply existsb_exists in Hv as (x & Hin & Ex).
+  apply Pos.eqb_eq in Ex. subst x.
+  inv Hx.
+  match goal with H : eval_lvalue _ _ _ _ (Evar _ _) _ _ _ |- _ => inv H end;
+    [match goal with H : empty_env ! _ = Some _ |- _ => rewrite PTree.gempty in H; discriminate H end |].
+  match goal with H : assign_loc _ _ _ _ _ _ _ _ |- _ =>
+    destruct (BodyFrame.al_gen _ _ _ _ _ _ _ _ H) as (U & N & P) end.
+  split; [| exact (conj N P)].
+  eapply Mem.unchanged_on_implies; [exact U |].
+  intros b z (_ & Ng) _ E. subst b. apply Ng. eexists. split; eassumption.
+Qed.
+
+Lemma fpx_walk : forall e0 le m s t le' m' out,
+  exec_stmt function_entry2 ge e0 le m s t le' m' out -> e0 = empty_env ->
+  fpx_chk s = true -> le ! g = Some (Vptr bm Ptrofs.zero) ->
+  fpx m m' /\ le' ! g = Some (Vptr bm Ptrofs.zero).
+Proof.
+  intros e0 le m s t le' m' out Hexec.
+  induction Hexec; intros He Hchk Hg; subst; cbn [fpx_chk] in Hchk; try discriminate Hchk.
+  - split; [apply fpx_refl | exact Hg].
+  - split; [| exact Hg]. apply orb_true_iff in Hchk as [Hs | Hs].
+    + apply fp_fpx. eapply store_fp; [exact Hs | exact Hg | econstructor; eassumption].
+    + eapply gstore_fpx; [exact Hs | econstructor; eassumption].
+  - split; [apply fpx_refl |].
+    rewrite PTree.gso; [exact Hg |].
+    intro E; subst; rewrite Pos.eqb_refl in Hchk; discriminate Hchk.
+  - apply andb_prop in Hchk as [Hc Ho].
+    split; [eapply (Hcall optid); [exact Hc | exact Hg | eapply exec_Scall; eassumption] |].
+    destruct optid as [ti |]; cbn [set_opttemp]; [| exact Hg].
+    rewrite PTree.gso; [exact Hg |].
+    intro E; subst; rewrite Pos.eqb_refl in Ho; discriminate Ho.
+  - apply andb_prop in Hchk as [H1 H2].
+    destruct (IHHexec1 eq_refl H1 Hg) as [F1 G1].
+    destruct (IHHexec2 eq_refl H2 G1) as [F2 G2].
+    split; [exact (fpx_trans _ _ _ F1 F2) | exact G2].
+  - apply andb_prop in Hchk as [H1 _]. exact (IHHexec eq_refl H1 Hg).
+  - apply andb_prop in Hchk as [H1 H2].
+    apply IHHexec; [reflexivity | destruct b; assumption | exact Hg].
+  - split; [apply fpx_refl | exact Hg].
+  - split; [apply fpx_refl | exact Hg].
+  - split; [apply fpx_refl | exact Hg].
+  - split; [apply fpx_refl | exact Hg].
+  - apply andb_prop in Hchk as [H1 _]. exact (IHHexec eq_refl H1 Hg).
+  - apply andb_prop in Hchk as [H1 H2].
+    destruct (IHHexec1 eq_refl H1 Hg) as [F1 G1].
+    destruct (IHHexec2 eq_refl H2 G1) as [F2 G2].
+    split; [exact (fpx_trans _ _ _ F1 F2) | exact G2].
+  - pose proof Hchk as Hchk0. apply andb_prop in Hchk as [H1 H2].
+    destruct (IHHexec1 eq_refl H1 Hg) as [F1 G1].
+    destruct (IHHexec2 eq_refl H2 G1) as [F2 G2].
+    destruct (IHHexec3 eq_refl Hchk0 G2) as [F3 G3].
+    split; [exact (fpx_trans _ _ _ F1 (fpx_trans _ _ _ F2 F3)) | exact G3].
+Qed.
+End FPX.
+
+Lemma fpx_mono : forall ge bm c1 c2 gl1 gl2 m m',
+  incl c1 c2 -> incl gl1 gl2 -> fpx ge bm c1 gl1 m m' -> fpx ge bm c2 gl2 m m'.
+Proof.
+  intros ge bm c1 c2 gl1 gl2 m m' I1 I2 (U & N & P). split; [| exact (conj N P)].
+  eapply Mem.unchanged_on_implies; [exact U |].
+  intros b z (N1 & N2) _. split.
+  - intros (Eb & d & s & Hin & R). apply N1. split; [exact Eb |]. exists d, s. auto.
+  - intros (x & Hx & Hs). apply N2. exists x. auto.
+Qed.
+
+(* ---------------------------------------------------------------------- *)
+(* 4. The real bodies, cut into their pieces (read off the generated AST). *)
+(* ---------------------------------------------------------------------- *)
+
+Module M := mario.
+
+(* a call f(m), f one of ids, m the MarioState parameter *)
+Definition mcall (ids : list ident) (a : expr) (al : list expr) : bool :=
+  match a, al with
+  | Evar fid (Tfunction [Tpointer (Tstruct s1 _) _] _ _), [Etempvar x (Tpointer (Tstruct s2 _) _)] =>
+      existsb (Pos.eqb fid) ids && Pos.eqb x M._m && Pos.eqb s1 M._MarioState && Pos.eqb s2 M._MarioState
+  | _, _ => false
+  end.
+Definition mcall_s (ids : list ident) (s : statement) : bool :=
+  match s with Scall None a al => mcall ids a al | _ => false end.
+Definition atan_ok (a : expr) (al : list expr) : bool := is_call [M._atan2s] a.
+Definition no_call (a : expr) (al : list expr) : bool := false.
+
+(* the cells each piece may write (MarioState offsets, size) *)
+Definition btn_cells : list (Z * Z) := [(2, 2); (40, 1); (41, 1)].          (* input, framesSinceA/B *)
+Definition joy_cells : list (Z * Z) := [(32, 4); (36, 2); (2, 2)].          (* intendedMag/Yaw, input *)
+Definition pre_cells : list (Z * Z) :=
+  [(8, 4); (2, 2); (164, 4); (4, 4); (40, 1); (41, 1); (32, 4); (36, 2)].   (* + particleFlags, cit, flags *)
+Definition suf_cells : list (Z * Z) := [(2, 2); (42, 1); (43, 1)].          (* input, wallKick/doubleJump timers *)
+
+(* input bits: KM none of A_PRESSED | SQUISHED | A_DOWN | GRABBABLE (0x8C2);
+   KA none of 0x882 (ffw's ff_Ai); KS no SQUISHED (inputs_ok) *)
+Definition KM : int := Int.not (Int.repr 2242).
+Definition KA : int := Int.not (Int.repr 2178).
+Definition KS : int := Int.not (Int.repr 64).
+
+Lemma KM_KA : Int.and (Int.not KA) (Int.not KM) = Int.not KA.
+Proof. vm_compute. reflexivity. Qed.
+Lemma KM_KS : Int.and (Int.not KS) (Int.not KM) = Int.not KS.
+Proof. vm_compute. reflexivity. Qed.
+
+Definition umi_pieces : list statement :=
+  match fn_body M.f_update_mario_inputs with
+  | Ssequence p1 (Ssequence p2 (Ssequence p3 (Ssequence p4 (Ssequence cb (Ssequence cj (Ssequence cg sf)))))) =>
+      [p1; p2; p3; p4; cb; cj; cg; sf]
+  | _ => []
+  end.
+Definition upc (n : nat) : statement := nth n umi_pieces Sskip.
+
+Lemma umi_body_eq : fn_body M.f_update_mario_inputs =
+  Ssequence (upc 0) (Ssequence (upc 1) (Ssequence (upc 2) (Ssequence (upc 3)
+    (Ssequence (upc 4) (Ssequence (upc 5) (Ssequence (upc 6) (upc 7))))))).
+Proof. reflexivity. Qed.
+
+Definition suf_pieces : list statement :=
+  match upc 7 with Ssequence d r => [d; r] | _ => [] end.
+Definition spc (n : nat) : statement := nth n suf_pieces Sskip.
+Lemma suf_eq : upc 7 = Ssequence (spc 0) (spc 1).
+Proof. reflexivity. Qed.
+
+Definition btn_pieces : list statement :=
+  match fn_body M.f_update_mario_button_inputs with
+  | Ssequence a (Ssequence b r) => [a; b; r] | _ => [] end.
+Definition bpc (n : nat) : statement := nth n btn_pieces Sskip.
+Lemma btn_body_eq : fn_body M.f_update_mario_button_inputs = Ssequence (bpc 0) (Ssequence (bpc 1) (bpc 2)).
+Proof. reflexivity. Qed.
+
+(* the A-button tests of update_mario_button_inputs *)
+Definition ctl_blk (t1 t2 fld : ident) (s : statement) : statement :=
+  Ssequence
+    (Sset t1 (Efield (Ederef (Etempvar M._m (tptr (Tstruct M._MarioState noattr))) (Tstruct M._MarioState noattr))
+                M._controller (tptr (Tstruct M._Controller noattr))))
+    (Ssequence
+       (Sset t2 (Efield (Ederef (Etempvar t1 (tptr (Tstruct M._Controller noattr))) (Tstruct M._Controller noattr))
+                   fld tushort))
+       (Sifthenelse (Ebinop Oand (Etempvar t2 tushort) (Econst_int (Int.repr 32768) tint) tint) s Sskip)).
+
+Lemma bpc0_eq : exists s, bpc 0 = ctl_blk M._t'20 M._t'21 M._buttonPressed s.
+Proof. eexists. reflexivity. Qed.
+Lemma bpc1_eq : exists s, bpc 1 = ctl_blk M._t'17 M._t'18 M._buttonDown s.
+Proof. eexists. reflexivity. Qed.
+
+Definition dbg_big : statement :=
+  match fn_body M.f_debug_print_speed_action_normal with
+  | Ssequence _ (Sifthenelse _ b _) => b | _ => Sskip end.
+Lemma dbg_body_eq : fn_body M.f_debug_print_speed_action_normal =
+  Ssequence (Sset M._t'3 (Evar M._gShowDebugText tschar))
+    (Sifthenelse (Etempvar M._t'3 tschar) dbg_big Sskip).
+Proof. reflexivity. Qed.
+
+(* straight-line pieces end normally *)
+Fixpoint strt (s : statement) : bool :=
+  match s with
+  | Sskip | Sassign _ _ | Sset _ _ | Scall _ _ _ => true
+  | Ssequence a b => strt a && strt b
+  | _ => false
+  end.
+
+Lemma strt_normal : forall ge e le m s t le' m' out,
+  exec_stmt function_entry2 ge e le m s t le' m' out -> strt s = true -> out = Out_normal.
+Proof.
+  intros ge e le m s t le' m' out H. induction H; intros Hs; cbn [strt] in Hs; try discriminate Hs; auto.
+  - apply andb_true_iff in Hs as [_ H2]. auto.
+  - apply andb_true_iff in Hs as [H1 _]. exfalso.
+    match goal with IH : strt _ = true -> ?o = Out_normal, N : ?o <> Out_normal |- _ => exact (N (IH H1)) end.
+Qed.
+
+Lemma seq_n : forall ge e le m s1 s2 t le' m' out,
+  exec_stmt function_entry2 ge e le m (Ssequence s1 s2) t le' m' out -> strt s1 = true ->
+  exists t1 le1 m1 t2, exec_stmt function_entry2 ge e le m s1 t1 le1 m1 Out_normal
+    /\ exec_stmt function_entry2 ge e le1 m1 s2 t2 le' m' out.
+Proof.
+  intros ge e le m s1 s2 t le' m' out H Hs. inv H.
+  - do 4 eexists. split; eassumption.
+  - exfalso. match goal with H1 : exec_stmt _ _ _ _ _ s1 _ _ _ ?o, N : ?o <> Out_normal |- _ =>
+      exact (N (strt_normal _ _ _ _ _ _ _ _ _ H1 Hs)) end.
+Qed.
+
+Lemma strt_chk : forallb strt [upc 0; upc 1; upc 2; upc 3; upc 4; upc 5; upc 6; spc 0] = true.
+Proof. vm_compute. reflexivity. Qed.
+
+(* the composite-env offsets the walk reads *)
+Lemma fo_chk :
+  FrameSplit.fo_of (prog_comp_env mario.prog) M._MarioState M._controller = Some (156, Full)
+  /\ FrameSplit.fo_of (prog_comp_env mario.prog) M._Controller M._buttonPressed = Some (18, Full)
+  /\ FrameSplit.fo_of (prog_comp_env mario.prog) M._Controller M._buttonDown = Some (16, Full).
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+Lemma ids_chk : Pos.eqb M._t'20 M._m = false /\ Pos.eqb M._t'21 M._m = false
+  /\ Pos.eqb M._t'17 M._m = false /\ Pos.eqb M._t'18 M._m = false
+  /\ Pos.eqb M._gCameraMovementFlags level_update._gMarioStates = false.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+
+(* the defmap entries *)
+Lemma dm_btn : (prog_defmap mario.prog) ! M._update_mario_button_inputs
+  = Some (Gfun (Internal M.f_update_mario_button_inputs)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_joy : (prog_defmap mario.prog) ! M._update_mario_joystick_inputs
+  = Some (Gfun (Internal M.f_update_mario_joystick_inputs)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_geo : (prog_defmap mario.prog) ! M._update_mario_geometry_inputs
+  = Some (Gfun (Internal M.f_update_mario_geometry_inputs)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_dbg : (prog_defmap mario.prog) ! M._debug_print_speed_action_normal
+  = Some (Gfun (Internal M.f_debug_print_speed_action_normal)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_umi : (prog_defmap mario.prog) ! M._update_mario_inputs
+  = Some (Gfun (Internal M.f_update_mario_inputs)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_stub : (prog_defmap mario_step.prog) ! M._stub_mario_step_1
+  = Some (Gfun (Internal mario_step.f_stub_mario_step_1)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_atan : (prog_defmap math_util.prog) ! M._atan2s = Some (Gfun (Internal math_util.f_atan2s)).
+Proof. vm_compute. reflexivity. Qed.
+
+(* the walks, checked on the real link (one vm_compute of ge12) *)
+Definition umi_walks (ge : genv) : bool :=
+  fp_chk ge M._m btn_cells no_call (fn_body M.f_update_mario_button_inputs)
+  && fp_chk ge M._m joy_cells atan_ok (fn_body M.f_update_mario_joystick_inputs)
+  && ib_chk ge M._m KM [] no_call (bpc 2)
+  && ib_chk ge M._m KM [] atan_ok (fn_body M.f_update_mario_joystick_inputs)
+  && forallb (fpx_chk ge M._m pre_cells [] (mcall [M._update_mario_button_inputs; M._update_mario_joystick_inputs]))
+       [upc 0; upc 1; upc 2; upc 3; upc 4; upc 5]
+  && inp_lv ge M._m (match upc 1 with Sassign lv _ => lv | _ => Evar 1%positive tint end)
+  && match upc 1 with Sassign _ (Econst_int c tc) => bits_ok KM c && is_ti tc | _ => false end
+  && forallb (ib_chk ge M._m KM [] no_call) [upc 2; upc 3]
+  && fpx_chk ge M._m suf_cells [M._gCameraMovementFlags] (mcall [M._stub_mario_step_1]) (spc 1)
+  && ib_chk ge M._m KA [M._gCameraMovementFlags] (mcall [M._stub_mario_step_1]) (spc 1)
+  && ib_chk ge M._m KS [M._gCameraMovementFlags] (mcall [M._stub_mario_step_1]) (spc 1)
+  && mcall_s [M._update_mario_button_inputs] (upc 4)
+  && mcall_s [M._update_mario_joystick_inputs] (upc 5)
+  && mcall_s [M._update_mario_geometry_inputs] (upc 6)
+  && mcall_s [M._debug_print_speed_action_normal] (spc 0).
+
+Lemma umi_chk12 : match ge12 with Some ge => umi_walks ge | None => false end = true.
+Proof. vm_compute. reflexivity. Qed.
