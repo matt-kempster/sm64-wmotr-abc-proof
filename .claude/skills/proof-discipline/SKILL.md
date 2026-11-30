@@ -1603,6 +1603,36 @@ all in `Unwired/`, and the theorem moved nowhere. See
        handler writes a collided pole's 164 / 508 / 520"; with those,
        low_pole_obj (collided_pole_low_inv), used_apart (Hcl: another
        slot) and pole_pos_ok's first half (pool block, slot fits) follow.
+       2026-11-30 C14 = pole_pos_ok RESTATED (invariant RELAXED, no new
+       premise, no trust change, capstone conclusion unchanged): oMarioPolePos
+       is a finite float >= -8261 (was >= -1000).  -8261 = -11000 - -2739
+       is exactly what fworld guarantees after interact_pole's store
+       pos[1] - o->oPosY (InRange's pos[1] >= -11000, o the low pole;
+       f32 sub is monotone and -8261 representable).  Checked first in the
+       C: set_pole_position does NOT clamp a negative polePos; it sets
+       pos[1] = oPosY + polePos + offY (clamp only ABOVE, to hitboxHeight
+       - 100 = 720), then ceil clamp, then `if (pos[1] < floorHeight)`
+       -> floor / else `if (polePos < -hitboxDownOffset)` (= 0 on the low
+       pole) -> pos[1] = base, FREEFALL.  Consumers changed (all arithmetic
+       + one classifier clause): PoleFloat.dec_val / y0_bound_ry (ppt in
+       [-8277, 720], Y0 in [-11017, -1840]); PoleSound tb/cb/yb/db windows
+       ([-11017|-11178, -1840], db [-11000, -1760], db's h = -11000 case now
+       allowed), plus80_cast (yi >= -10938, still far from the s16 wrap);
+       NEW PoleClass.flr + PoleSound.flr_sound: posb takes a tb / cb
+       height only with find_floor's path fact !(pos[1] < floorHeight)
+       (floorHeight = -11000 or a WMotR floor, wmotr_floor_low), so posb
+       still gives pos[1] in [-11000, -1759]; tbk (the folded 720 clamp)
+       is split out of tb and stays unguarded.  PoleRun / PoleRunT uf kP
+       and statements -1000 -> -8261.  All nine pole walks re-checked.
+       INTERACTION ROW after C14: TRUE over the frame invariant (no reason
+       left that it fails), still OPEN.  Unproved for discharging it: the
+       interact_pole value walk (usedObj := o, vel[1] := 0, action :=
+       GRAB_POLE_SLOW/FAST, oMarioPolePos := pos[1] - o->oPosY, read at the
+       call: needs pos[1] >= -11000 still holding after the earlier
+       handlers of the loop, i.e. InRange of pos[1] through them); "no
+       handler writes a collided pole's 164 / 508 / 520"; then
+       low_pole_obj (collided_pole_low_inv), used_apart, pole_pos_ok's
+       pool-block half as listed in C13.
 
        2026-11-30 M16 OPEN-SITE TRIAGE (nothing discharged; still 52; no
        file but this one changed).  Every one of the 52 open natives

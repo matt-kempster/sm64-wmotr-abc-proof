@@ -138,7 +138,7 @@ Definition ufT (m0 : mem) (gp : meminj) : positive -> list (option val) -> Prop 
       end
     else if Pos.eqb k kP then
       match vs with
-      | [Some (Vsingle p)] => F32 p = true /\ (-1000 <= R2 p)%R
+      | [Some (Vsingle p)] => F32 p = true /\ (-8261 <= R2 p)%R
       | _ => False
       end
     else if Pos.eqb k kF then
@@ -218,7 +218,7 @@ Proof. intros h yv A. exact A. Qed.
 Lemma ufT_kC_in : forall h yv, ceil_ok yv h -> uf kC [Some (Vsingle h); Some yv].
 Proof. intros h yv A. exact A. Qed.
 Lemma ufT_kP_out : forall vs, uf kP vs ->
-  exists p, vs = [Some (Vsingle p)] /\ F32 p = true /\ (-1000 <= R2 p)%R.
+  exists p, vs = [Some (Vsingle p)] /\ F32 p = true /\ (-8261 <= R2 p)%R.
 Proof.
   intros vs H. cbn in H.
   destruct vs as [| [[| | | | p |]|] [| o r]]; try contradiction.
@@ -369,7 +369,7 @@ Theorem pole_finalT : forall E t m' vres c0,
                    Mem.load Mfloat32 m' (e_blk E RU) (addr E RU z)
                    = Mem.load Mfloat32 m0 (e_blk E RU) (addr E RU z))
              /\ exists p, Mem.load Mfloat32 m' (e_blk E RO) (addr E RO POLEPOS_OFF) = Some (Vsingle p)
-                  /\ F32 p = true /\ (-1000 <= R2 p)%R).
+                  /\ F32 p = true /\ (-8261 <= R2 p)%R).
 Proof.
   intros E t m' vres c0 EO PC ST EV RC IR.
   destruct polecheckT_lp as (cs & RUN & W).
@@ -453,7 +453,7 @@ Definition pfinalT (lp : Clight.program) (acn : Z) (v : avar) (fK : function) : 
                    Mem.load Mfloat32 m' (e_blk E RU) (addr E RU z)
                    = Mem.load Mfloat32 m0 (e_blk E RU) (addr E RU z))
              /\ exists p, Mem.load Mfloat32 m' (e_blk E RO) (addr E RO POLEPOS_OFF) = Some (Vsingle p)
-                  /\ F32 p = true /\ (-1000 <= R2 p)%R).
+                  /\ F32 p = true /\ (-8261 <= R2 p)%R).
 
 Lemma pole_pfinalT : forall lp, linked12 lp -> os_dma_floor -> pi_dma_anim_spec ->
   forall acn v fK, pole_walkT acn v fK = true -> pfinalT lp acn v fK.
