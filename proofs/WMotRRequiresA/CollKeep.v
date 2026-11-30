@@ -11,7 +11,9 @@
 (*   - collidedObjs[i] := another slot (detect_object_hitbox_overlap      *)
 (*     stores b into a and a into b, two objects of walked lists), and    *)
 (*     when k is Mario's slot, a slot that is not his and whose kind      *)
-(*     obj_w pins (ow_mario's kind_ok: every listed object but Mario);    *)
+(*     obj_w pins (ow_mario's kind_ok: every listed object but Mario),    *)
+(*     and, if a pole, a LOW pole (kind_low, C13 2026-11-30: CollWalk     *)
+(*     gets it from the passed hitbox test and Mario's hitbox);           *)
 (*   - numCollidedObjs := a value in [0, 4] (the code tests >= 4 first),  *)
 (*     and for Mario's slot each entry below it old or such a slot;       *)
 (*   - the other three cells: any int.                                    *)
@@ -83,13 +85,21 @@ Proof.
           | destruct (Z.eq_dec i i') as [<- | Ne]; [ left; auto | right; lia ] ].
 Qed.
 
-(* a WMotR object kind of a slot is a collided object's fact *)
-Lemma kind_coll : forall pool m j, 0 <= j < OW.NSLOT -> OW.kind_ok pool m j -> coll_obj_ok m (OW.slot_v pool j).
+(* C13 (2026-11-30): a new partner of Mario's has its kind pinned and, if
+   it is a pole, is a LOW pole (CollWalk derives the second part from the
+   hitbox test the code just passed and Mario's hitbox, PoleContact) *)
+Definition kind_low (pool : block) (m : mem) (j : Z) : Prop :=
+  OW.kind_ok pool m j /\ (pole_obj_ok m pool (j * OW.OSZ) -> low_pole_obj m pool (j * OW.OSZ)).
+
+(* such a slot is a collided object's fact *)
+Lemma kind_coll : forall pool m j, 0 <= j < OW.NSLOT -> kind_low pool m j -> coll_obj_ok m (OW.slot_v pool j).
 Proof.
-  intros pool m j Hj (t & Lt & Hin & Hp & Hc & _ & _).
+  intros pool m j Hj ((t & Lt & Hin & Hp & Hc & _ & _) & Hl).
   assert (U : Ptrofs.unsigned (Ptrofs.repr (j * OW.OSZ)) = j * OW.OSZ)
     by (apply Ptrofs.unsigned_repr; unfold OW.OSZ, OW.NSLOT in *; change Ptrofs.max_unsigned with 4294967295; lia).
-  exists pool, (Ptrofs.repr (j * OW.OSZ)), t. rewrite U. split; [ reflexivity | exact (conj Lt (conj Hin (conj Hp Hc))) ].
+  exists pool, (Ptrofs.repr (j * OW.OSZ)), t. rewrite U. split; [ reflexivity | ].
+  refine (conj Lt (conj Hin (conj _ Hc))).
+  intros Et. exact (proj2 (coll_pole_iff _ _ _) (Hl (Hp Et))).
 Qed.
 
 (* ---------------------------------------------------------------------- *)
@@ -122,10 +132,10 @@ Section CS.
     (off = 118 -> exists x, v = Vint x /\ Int.sign_ext 16 x = x /\ 0 <= Int.signed x <= 4
        /\ (mario_at pool gmo m k -> forall i, 0 <= i < Int.signed x ->
              (exists n, Mem.load Mint16signed m pool (k * OW.OSZ + 118) = Some (Vint n) /\ i < Int.signed n)
-             \/ (exists j, 0 <= j < OW.NSLOT /\ j <> k /\ OW.kind_ok pool m j
+             \/ (exists j, 0 <= j < OW.NSLOT /\ j <> k /\ kind_low pool m j
                   /\ Mem.load Mint32 m pool (k * OW.OSZ + 120 + 4 * i) = Some (OW.slot_v pool j))))
     /\ (120 <= off < 136 -> exists j, v = OW.slot_v pool j /\ 0 <= j < OW.NSLOT
-          /\ (mario_at pool gmo m k -> j <> k /\ OW.kind_ok pool m j))
+          /\ (mario_at pool gmo m k -> j <> k /\ kind_low pool m j))
     /\ (off = 112 \/ off = 156 \/ off = 400 -> exists x, v = Vint x).
 
   Theorem coll_store_pc : forall m m2 pool gmo k off ch v,
@@ -199,7 +209,7 @@ Section CS.
     { intros uo Lu. destruct (OW.ow_stale _ _ _ _ _ _ _ _ _ _ _ _ C 128 ltac:(cbn; auto)) as (v0 & Lv & Sv).
       unfold USED_OFF in Lu. rewrite Lu in Lv. injection Lv as <-. exact (SQ _ uo Sv eq_refl). }
     (* a new collided object of Mario's *)
-    assert (NEW : forall j, 0 <= j < OW.NSLOT -> j <> km -> OW.kind_ok pool m j ->
+    assert (NEW : forall j, 0 <= j < OW.NSLOT -> j <> km -> kind_low pool m j ->
               coll_new bm m pool (Ptrofs.repr (km * OW.OSZ)) Q (Ptrofs.repr (j * OW.OSZ))).
     { intros j Hj Nj Kj. unfold coll_new. rewrite Ukm, (Uj j Hj).
       split; [ exists j; split; [ exact Hj | exact (Uj j Hj) ] | ].
@@ -213,7 +223,7 @@ Section CS.
     (* Mario's collided-object cells after: old, or a new such object *)
     assert (CE : forall i v0, 0 <= i < 4 -> Mem.load Mint32 m2 pool (km * OW.OSZ + 120 + 4 * i) = Some v0 ->
               Mem.load Mint32 m pool (km * OW.OSZ + 120 + 4 * i) = Some v0
-              \/ exists j, v0 = OW.slot_v pool j /\ 0 <= j < OW.NSLOT /\ j <> km /\ OW.kind_ok pool m j).
+              \/ exists j, v0 = OW.slot_v pool j /\ 0 <= j < OW.NSLOT /\ j <> km /\ kind_low pool m j).
     { intros i v0 Hi Hl. rewrite <- Z.add_assoc in Hl |- *.
       destruct (LPc km (120 + 4 * i) Mint32 ltac:(right; right; left; exists i; split; [ exact Hi | split; reflexivity ]))
         as [(Ek & Eo & Ech & L2) | L2].
