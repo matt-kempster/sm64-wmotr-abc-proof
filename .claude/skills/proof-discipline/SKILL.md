@@ -1324,6 +1324,22 @@ all in `Unwired/`, and the theorem moved nowhere. See
        Hc0, Hcit (needs an object-world clause: cit bit t set -> some
        collided slot has oInteractType t).  The row needs the full post
        world, not a footprint: not attempted.
+       2026-11-30 C4(ii) handler walk, breakable (InteractFoot.v; closes
+       nothing on the capstone, na_open row still OPEN, no premise added).
+       PROVED: breakable_hcon (Hc_breakable gone).  hw_chk gained switches,
+       pattern callees KA (args m / o / any: attack_object by its own
+       o-only lw walk, bounce_back_from_attack [m->action := 0x00800457 in
+       mpi_acts], mario_set_forward_vel, bounce_off_object,
+       hit_object_from_below) and global-only callees KG (AudioBodies.
+       lw_walk, stores rooted at a non-mpi_kept global: play_sound,
+       set_camera_shake_from_hit + shakes + random_float/u16,
+       determine_interaction / mario_obj_angle_to_object / atan2s: no
+       store).  STILL HYPOTHESES: Hc_cap (play_cap_music -> play_music ->
+       seq_player_play_sequence -> load_sequence, NOT linked: an external
+       with any memory effect; needs a premise, not attempted), Hc_text
+       (push_mario_out_of_object: sqrtf = FPU premise TRUST 3.5 not in
+       Section IF, address-taken locals, f32_find_wall_collision /
+       find_floor), Hckpw, Hmo Hcl Hc0 Hcit.
        2026-11-29 CONTACT.  FOUND: na_open's interaction row is FALSE over
        fworld: pole_obj_ok admits the five high poles (base >= 3154),
        nothing ties a collided object to Mario, interact_pole checks no
