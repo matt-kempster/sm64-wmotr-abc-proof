@@ -1152,7 +1152,7 @@ Section Rows.
 
   Definition ghost_keeps_r : Prop :=
     set42_keep /\ BhvStep.addf_keep pool oc GPc Qk /\ BhvStep.sumf_keep pool oc GPi Qk
-    /\ BhvStep.deact_keep pool oc GPi Qk /\ BhvStep.sit_keep pool oc GPi Qk /\ BhvStep.srf_keep pool oc sb GPi Qk
+    /\ BhvStep.sit_keep pool oc GPi Qk /\ BhvStep.srf_keep pool oc sb GPi Qk
     /\ BhvStep.sri_keep pool oc sb GPi Qk /\ BhvStep.sir_keep pool oc sb GPi Qk /\ BhvStep.par51_ok pool oc GPi Qk
     /\ BhvStep.hb_keep pool oc GPn Qk /\ BhvStep.hbo_keep pool oc GPi Qk
     /\ BhvStep.la_keep lp pool oc GPi Qk
@@ -1161,17 +1161,18 @@ Section Rows.
 
   (* the keeps PROVED in ObjStep (bb / dr: ObjGfl; setf / addi / ori /
      atex / home / phys: ObjFld + FieldWinCensus; scale: ObjFldLo, the
-     slot is not Mario's) are this lemma's
+     slot is not Mario's; deact (M17): StoreKeeps, the slot runs none of
+     bhvMario / bhvRedCoin / bhvHiddenRedCoinStar) are this lemma's
      arguments; ghost_keeps_r is what is still asked *)
   Lemma ghost_keeps_of : BhvStep.set_keep pool oc GPn Qk ->
     BhvStep.bb_keep pool oc GPi Qk -> BhvStep.dr_keep pool oc GPi Qk ->
     BhvStep.setf_keep pool oc GPi Qk -> BhvStep.addi_keep pool oc GPi Qk -> BhvStep.ori_keep pool oc GPi Qk ->
     BhvStep.atex_keep pool oc GPi Qk -> BhvStep.pbc_keep pool oc GPi Qk -> (v_s st0 <> OW.CANS -> (v_s st0 = OW.LIDS -> (v_i st0 <= 4)%nat) -> BhvStep.home_keep pool oc GPi Qk) -> BhvStep.phys_keep pool oc GPi Qk ->
-    BhvStep.scale_keep pool oc GPi Qk ->
+    BhvStep.scale_keep pool oc GPi Qk -> BhvStep.deact_keep pool oc GPi Qk ->
     ghost_keeps_r -> ghost_keeps.
   Proof.
-    intros K16 K33 K53 K14 K15 K17 K52 K51 K45 K48 K50
-      (_ & K13 & K31 & K29 & K47 & K20 & K21 & K19 & K51p & K35 & K43 & K39 & K42 & K0 & Ksfr).
+    intros K16 K33 K53 K14 K15 K17 K52 K51 K45 K48 K50 K29
+      (_ & K13 & K31 & K47 & K20 & K21 & K19 & K51p & K35 & K43 & K39 & K42 & K0 & Ksfr).
     repeat (apply conj; [ eassumption | ]). exact Ksfr.
   Qed.
 
