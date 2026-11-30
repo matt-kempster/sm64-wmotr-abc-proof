@@ -1366,8 +1366,26 @@ all in `Unwired/`, and the theorem moved nowhere. See
        Hc_breakable Hc_cap Hc_text), Hckpw, and the world at the call
        (Hmo Hcl Hncoll Htypes Hitab Hc0 Hcit Hlvl).  Hcit (cit bits name a
        collided object of that type) is new to the consumer: the copy in
-       update_mario_inputs + detect_object_collisions' OR.  Next: the
-       other handlers (need a set_mario_action contract), then wire it.
+       update_mario_inputs + detect_object_collisions' OR.
+       2026-11-29 C4(ii) handler walk (InteractFoot.v; still closes nothing,
+       na_open row still OPEN).  PROVED: cannon_hcon, pole_hcon (Hc_cannon /
+       Hc_pole gone) by a computed checker hw_chk + hw_walk over the bodies;
+       callees KM: srh/drop/sro (held/ridden NULL: dead), reset_mario_pitch
+       (action tests false on R_noA); KS sma_ks = mario.c set_mario_action
+       for sma_acts (switch empty / set_mario_action_cutscene no-case).
+       New Section IF premises Hheld Hridden Hact0 (fworld facts).
+       mpi_foot_w (Section IFW) discharges Hnb Hitab (MWF_real R0/R9),
+       Hncoll Htypes Hheld Hridden (wmotr_world), Hact0 (action_sat),
+       Hlvl (lvl_w).  STILL: Hc_breakable Hc_cap Hc_text Hckpw (audio /
+       camera / wall callees), Hmo Hcl (slot alignment: object world),
+       Hc0, Hcit (needs an object-world clause: cit bit t set -> some
+       collided slot has oInteractType t).  The row needs the full post
+       world, not a footprint: not attempted.
+       TRAP: a match on (prog_comp_env INT.prog) ! S under a Definition
+       makes Qed / discriminate whnf the whole composite env (hang): keep
+       fo_get a Notation over a ce-generic fo_get_ce, destruct fo_get
+       BEFORE any discriminate.  cbn [fn_params f ...] reduces
+       create_undef_temps: use InteractFoot.bind_tac (refolds it).
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.
