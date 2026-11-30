@@ -317,8 +317,9 @@ Section VS.
     - intros id Hid. destruct (Z.eq_dec k k0) as [-> | Ne]; [ exact (runs_k0t id Hid) | exact (runs_ne k Ne id) ].
     - intros c Hc Nc. unfold OW.tab_cells in Hc. cbn [In] in Hc.
       destruct (Z.eq_dec k k0) as [-> | Ne].
-      + repeat (destruct Hc as [<- | Hc]; [ cbn [fst snd]; apply Kv; sv | ]).
-        destruct Hc as [<- | []]. exfalso. exact (Nc eq_refl).
+      + (* C9: the hitbox cells after oPosY are off vmc: Kv keeps them *)
+        repeat (destruct Hc as [<- | Hc];
+                [ first [ exfalso; exact (Nc eq_refl) | cbn [fst snd]; apply Kv; sv ] | ]); destruct Hc.
       + repeat (destruct Hc as [<- | Hc]; [ cbn [fst snd]; apply Kv; sv | ]); destruct Hc.
     - destruct (Z.eq_dec k k0) as [-> | Ne]; [ exact HMy | ].
       intros _. apply Kv; sv.

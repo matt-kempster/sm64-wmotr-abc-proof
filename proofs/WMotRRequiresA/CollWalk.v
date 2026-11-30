@@ -1994,3 +1994,43 @@ Section CW.
     eapply detect_mc; first [ exact Hev | exact (conj HP (conj Hr (fun _ _ _ => or_introl I))) | eassumption ].
   Qed.
 End CW.
+
+(* ---- 14. (C9, 2026-11-30) Mario's hitbox from the object world: obj_w's
+   slot-table row 4 (ObjWorld.my_chk: oPosY in [-11000, 2796],
+   hitboxDownOffset +0, hitboxHeight 100.0f or 160.0f) gives
+   WMotRWorld.mario_hb at Mario's object, so the contact payoff
+   (PoleContact.collided_pole_low) needs no hitbox premise ---- *)
+Lemma obj_w_mario_hb : forall ge bm m mb mo, OW.obj_w ge bm m ->
+  Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr mb mo) -> mario_hb m mb (Ptrofs.unsigned mo).
+Proof.
+  intros ge bm m mb mo (pool & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C) Lm.
+  destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (k & Hk & Lg & Lb & _).
+  rewrite Lm in Lb. unfold OW.slot_v in Lb. injection Lb as -> ->.
+  assert (Hr : 0 <= k < OW.NSLOT).
+  { destruct (ObjLoop.ring_i_spec _ _ _ _ _
+                (ObjLoop.rings_nth _ _ _ _ (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) 0%nat
+                   ltac:(unfold OW.NLIST; lia))) as (_ & Hall).
+    exact (proj1 (Hall k Hk)). }
+  destruct (OW.ow_mact _ _ _ _ _ _ _ _ _ _ _ _ C k Hr Lg) as (_ & (b & Hs & (o & Lc) & _)).
+  destruct (OW.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ C k (in_nth_concat rs 0 k Hk)) as (_ & _ & _ & _ & T).
+  rewrite (u_slot k Hr).
+  apply (OW.mario_hb_at ge pool m k b o T Hs). unfold OW.ld32. rewrite OW.CM.load_eq. exact Lc.
+Qed.
+
+From Coq Require Import Reals.
+
+Lemma collided_pole_low_w : forall ge bm m mb mo n i cb co t,
+  OW.obj_w ge bm m -> mario_contact bm m -> wmotr_objects bm m ->
+  Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr mb mo) ->
+  Mem.load Mint16signed m mb (Ptrofs.unsigned mo + NUMCOLL_OFF)%Z = Some (Vint n) -> (0 <= i < Int.signed n)%Z ->
+  Mem.load Mint32 m mb (Ptrofs.unsigned mo + COLL_OFF + 4 * i)%Z = Some (Vptr cb co) ->
+  Mem.load Mint32 m cb (Ptrofs.unsigned co + O_INTERACT_TYPE)%Z = Some (Vint t) -> Int.unsigned t = INTERACT_POLE ->
+  low_pole_obj m cb (Ptrofs.unsigned co)
+  /\ exists base top y, In (base, top) WMotRLevel.wmotr_pole_list /\ (top + 160 <= 2424)%Z
+       /\ Mem.load Mfloat32 m mb (Ptrofs.unsigned mo + O_POSY)%Z = Some (Vsingle y)
+       /\ (IZR base - 161 <= R2 y <= IZR top)%R.
+Proof.
+  intros ge bm m mb mo n i cb co t Hw Hct Hob Lm Ln Hi Le Lt Ht.
+  exact (PoleContact.collided_pole_low bm m mb mo n i cb co t Hct Hob Lm
+           (obj_w_mario_hb ge bm m mb mo Hw Lm) Ln Hi Le Lt Ht).
+Qed.
