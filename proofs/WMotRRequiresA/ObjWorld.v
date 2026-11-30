@@ -1002,17 +1002,43 @@ Definition MARIOS : ident := behavior_data._bhvMario.
 Definition MY_HI : float32 := Float32.of_int (Int.repr 2796).
 Definition MY_LO : float32 := Float32.of_int (Int.repr (-11000)).
 
+(* Row 4, second half (2026-11-30, C9 = CONTACT step (v)): Mario's
+   object's HITBOX.  hitboxDownOffset (offset 520) is +0 and hitboxHeight
+   (offset 508) is 100.0f or 160.0f, bit for bit.  THE WRITERS in the
+   generated Clight (every store to the two fields): mario.c
+   mario_update_hitbox_and_cap_model stores m->marioObj->hitboxHeight :=
+   of_bits 0x42C80000 (100.0f, ACT_FLAG_SHORT_HITBOX) or of_bits
+   0x43200000 (160.0f) -- inside bhv_mario_update, bhvMario word 9, the
+   OPEN native_res site that also keeps oPosY; allocate_object stores
+   100.0f / +0 (a fresh slot, not Mario's live one); the script commands
+   SET_HITBOX / SET_HITBOX_WITH_OFFSET and every behavior native
+   (bhv_pole_init, the warps, flamethrower, beta anchor, ddd pole,
+   cur_obj_set_hitbox_radius_and_height, obj_set_hitbox(o, ..)) store into
+   gCurrentObject / its o only, so at Mario's slot only bhvMario's own
+   SET_HITBOX(37, 160) could, and no reachable bhvMario VM state is one
+   (NativeSweep.mario_no_hb).  hitboxDownOffset has no writer at a live
+   bhvMario slot.  Read by detect_object_hitbox_overlap (the collision
+   pass): WMotRWorld.mario_hb, PoleContact's premise, follows (mario_hb_at,
+   at the end of the file). *)
+Definition MH_100 : float32 := Float32.of_bits (Int.repr 1120403456).
+Definition MH_160 : float32 := Float32.of_bits (Int.repr 1126170624).
+
 Definition my_chk (_ : Z) (vs : list (option val)) : bool :=
   match vs with
-  | [Some (Vsingle f)] => Binary.is_finite 24 128 f && Float32.cmp Cle f MY_HI && Float32.cmp Cle MY_LO f
+  | [Some (Vsingle f); d; h] =>
+      Binary.is_finite 24 128 f && Float32.cmp Cle f MY_HI && Float32.cmp Cle MY_LO f
+      && oveq d (Vsingle Float32.zero) && (oveq h (Vsingle MH_100) || oveq h (Vsingle MH_160))
   | _ => false
   end.
+
+Definition my_cells : list (memory_chunk * Z) :=
+  [(Mfloat32, O_POSY); (Mfloat32, HITBOX_DOWN_OFF); (Mfloat32, HITBOX_H_OFF)].
 
 Definition slot_tab : list trow :=
   [ {| tr_s := HSTARS; tr_cells := [(Mint32, O_ACTION); (Mint32, O_HSCOUNT)]; tr_chk := hstar_chk |};
     {| tr_s := BOXS; tr_cells := [(Mint32, O_BP2)]; tr_chk := box_chk |};
     LID_ROW;
-    {| tr_s := MARIOS; tr_cells := [(Mfloat32, O_POSY)]; tr_chk := my_chk |} ].
+    {| tr_s := MARIOS; tr_cells := my_cells; tr_chk := my_chk |} ].
 
 (* C3 (2026-11-29): the red coin's script; obj_w's ow_coin2 reads a slot
    running it (and its parent running HSTARS), so it is a class bit too *)
@@ -1023,7 +1049,8 @@ Definition REDS : ident := behavior_data._bhvRedCoin.
    keeps "runs REDS" (ObjVmSwap.runs_k0t) *)
 Definition tab_scripts : list ident := [HSTARS; BOXS; MARIOS; REDS].
 Definition tab_cells : list (memory_chunk * Z) :=
-  [(Mint32, O_ACTION); (Mint32, O_HSCOUNT); (Mint32, O_BP2); (Mfloat32, O_POSY)].
+  [(Mint32, O_ACTION); (Mint32, O_HSCOUNT); (Mint32, O_BP2); (Mfloat32, O_POSY);
+   (Mfloat32, HITBOX_DOWN_OFF); (Mfloat32, HITBOX_H_OFF)].
 
 (* a row is the lid's, or flat: its script and cells listed, its check
    ignoring the command offset *)
@@ -1038,7 +1065,8 @@ Proof.
     intros c [<- | []]. right; right; left; reflexivity.
   - left. reflexivity.
   - right. split; [ right; right; left; reflexivity | split; [ | reflexivity ] ].
-    intros c [<- | []]. right; right; right; left; reflexivity.
+    intros c Hc. unfold my_cells in Hc. unfold tab_cells. cbn [In] in Hc |- *.
+    destruct Hc as [<- | [<- | [<- | []]]]; repeat (first [ left; reflexivity | right ]).
 Qed.
 
 Definition rd_cells (m : mem) (pool : block) (o : Z) (cs : list (memory_chunk * Z)) : list (option val) :=
@@ -1100,10 +1128,37 @@ Lemma mario_y_at : forall ge pool m k b o, tab_at ge pool m k ->
 Proof.
   intros ge pool m k b o H Hs L.
   pose proof (tab_at_row ge pool m k _ b o H (or_intror (or_intror (or_intror (or_introl eq_refl)))) Hs L) as C.
-  cbn [tr_chk tr_cells rd_cells map fst snd my_chk] in C. rewrite !CM.load_eq in C.
+  cbn [tr_chk tr_cells my_cells rd_cells map fst snd my_chk] in C. rewrite !CM.load_eq in C.
   destruct (Mem.load Mfloat32 m pool (k * OSZ + O_POSY)) as [[| | | | f |] |]; try discriminate C.
+  apply andb_prop in C as [C _]. apply andb_prop in C as [C _].
   apply andb_prop in C as [C C3]. apply andb_prop in C as [C1 C2].
   exists f. exact (conj eq_refl (conj C1 (conj C2 C3))).
+Qed.
+
+Lemma oveq_eq : forall a v, oveq a v = true -> a = Some v.
+Proof.
+  intros [u |] v H; [ | discriminate H ]. unfold oveq, veqb in H.
+  destruct (Val.eq u v) as [-> | _]; [ reflexivity | discriminate H ].
+Qed.
+
+Lemma oveq_refl : forall v, oveq (Some v) v = true.
+Proof. intros v. unfold oveq, veqb. destruct (Val.eq v v) as [_ | N]; [ reflexivity | exfalso; exact (N eq_refl) ]. Qed.
+
+(* row 4's second half, unfolded: Mario's slot's hitboxDownOffset is +0
+   and its hitboxHeight is 100.0f or 160.0f *)
+Lemma mario_hbox_at : forall ge pool m k b o, tab_at ge pool m k ->
+  Genv.find_symbol ge MARIOS = Some b -> ld32 m pool (k * OSZ + O_CMD) = Some (Vptr b o) ->
+  Mem.load Mfloat32 m pool (k * OSZ + HITBOX_DOWN_OFF) = Some (Vsingle Float32.zero)
+  /\ (Mem.load Mfloat32 m pool (k * OSZ + HITBOX_H_OFF) = Some (Vsingle MH_100)
+      \/ Mem.load Mfloat32 m pool (k * OSZ + HITBOX_H_OFF) = Some (Vsingle MH_160)).
+Proof.
+  intros ge pool m k b o H Hs L.
+  pose proof (tab_at_row ge pool m k _ b o H (or_intror (or_intror (or_intror (or_introl eq_refl)))) Hs L) as C.
+  cbn [tr_chk tr_cells my_cells rd_cells map fst snd my_chk] in C. rewrite !CM.load_eq in C.
+  destruct (Mem.load Mfloat32 m pool (k * OSZ + O_POSY)) as [[| | | | f |] |]; try discriminate C.
+  apply andb_prop in C as [C Ch]. apply andb_prop in C as [_ Cd].
+  split; [ exact (oveq_eq _ _ Cd) | ].
+  apply orb_prop in Ch as [E | E]; [ left | right ]; exact (oveq_eq _ _ E).
 Qed.
 
 (* ROW 3, the lid: its own clause, and its keepers *)
@@ -1119,15 +1174,6 @@ Proof.
   intros ge pool m k H. unfold tab_at in H. rewrite forallb_forall in H. unfold lid_at.
   apply H. unfold slot_tab. right; right; left; reflexivity.
 Qed.
-
-Lemma oveq_eq : forall a v, oveq a v = true -> a = Some v.
-Proof.
-  intros [u |] v H; [ | discriminate H ]. unfold oveq, veqb in H.
-  destruct (Val.eq u v) as [-> | _]; [ reflexivity | discriminate H ].
-Qed.
-
-Lemma oveq_refl : forall v, oveq (Some v) v = true.
-Proof. intros v. unfold oveq, veqb. destruct (Val.eq v v) as [_ | N]; [ reflexivity | exfalso; exact (N eq_refl) ]. Qed.
 
 Lemma lid3_iff : forall m pool o a b c,
   lid3 (CM.load Mfloat32 m pool (o + a)) (CM.load Mfloat32 m pool (o + b)) (CM.load Mfloat32 m pool (o + c)) = true
@@ -1295,7 +1341,7 @@ Definition pin_offs0 : list Z :=
   [O_INTERACT_TYPE; O_POSX; O_POSY; O_POSZ; HITBOX_DOWN_OFF; O_BPARAMS].
 Definition pin_offs : list Z :=
   [O_INTERACT_TYPE; O_POSX; O_POSY; O_POSZ; HITBOX_DOWN_OFF; O_BPARAMS;
-   O_ACTION; O_PREVACT; O_TIMER; O_HOMEX; O_HOMEY; O_HOMEZ; O_HSCOUNT; O_BP2].
+   O_ACTION; O_PREVACT; O_TIMER; O_HOMEX; O_HOMEY; O_HOMEZ; O_HSCOUNT; O_BP2; HITBOX_H_OFF].
 
 (* the table's cells are pin_offs cells, int or float *)
 Lemma tab_cells_pin : forall c, In c tab_cells ->
@@ -4184,4 +4230,42 @@ Proof.
   exists f. split; [ exact Lf | split; [ exact Ff | split ] ].
   - rewrite <- Hl. exact (cle_real _ _ Fl Ff C2).
   - rewrite <- Hh. exact (cle_real _ _ Ff Fh C1).
+Qed.
+
+(* ---------------------------------------------------------------------- *)
+(* 7. Row 4 whole (C9, 2026-11-30) as WMotRWorld.mario_hb, the premise of *)
+(*    the contact payoff (WMotRWorld.PoleContact): at a slot running      *)
+(*    bhvMario, oPosY in [-11000, 2796], hitboxDownOffset +0, and         *)
+(*    hitboxHeight (100.0f or 160.0f) finite in [0, 160].                 *)
+(* ---------------------------------------------------------------------- *)
+Lemma hb_bounds : forall h, h = MH_100 \/ h = MH_160 ->
+  Binary.is_finite 24 128 h = true /\ (0 <= Binary.B2R 24 128 h <= 160)%R.
+Proof.
+  intros h Hh.
+  assert (F : Binary.is_finite 24 128 h = true) by (destruct Hh as [-> | ->]; vm_compute; reflexivity).
+  assert (Fz : Binary.is_finite 24 128 Float32.zero = true) by reflexivity.
+  assert (C0 : Float32.cmp Cle Float32.zero h = true) by (destruct Hh as [-> | ->]; vm_compute; reflexivity).
+  assert (C1 : Float32.cmp Cle h (Float32.of_int (Int.repr 160)) = true)
+    by (destruct Hh as [-> | ->]; vm_compute; reflexivity).
+  unfold Float32.of_int in C1.
+  destruct (IEEE754_extra.BofZ_exact 24 128 eq_refl eq_refl (Int.signed (Int.repr 160))) as (A & B & _);
+    [ vm_compute; first [ discriminate | split; discriminate ] | ].
+  split; [ exact F | split ].
+  - pose proof (cle_real _ _ Fz F C0) as R. exact R.
+  - pose proof (cle_real _ _ F B C1) as R.
+    refine (Rle_trans _ _ _ R (Req_le _ _ (eq_trans A _))). reflexivity.
+Qed.
+
+Lemma mario_hb_at : forall ge pool m k b o, tab_at ge pool m k ->
+  Genv.find_symbol ge MARIOS = Some b -> ld32 m pool (k * OSZ + O_CMD) = Some (Vptr b o) ->
+  mario_hb m pool (k * OSZ).
+Proof.
+  intros ge pool m k b o H Hs L.
+  destruct (mario_y_real ge pool m k b o H Hs L) as (f & Lf & Ff & Hf).
+  destruct (mario_hbox_at ge pool m k b o H Hs L) as (Ld & Lh).
+  assert (Hh : exists h, Mem.load Mfloat32 m pool (k * OSZ + HITBOX_H_OFF) = Some (Vsingle h)
+                         /\ (h = MH_100 \/ h = MH_160))
+    by (destruct Lh as [Lh | Lh]; [ exists MH_100 | exists MH_160 ]; auto).
+  destruct Hh as (h & Lh' & Eh). destruct (hb_bounds h Eh) as (Fh & Bh).
+  exists f, h. exact (conj Lf (conj Ff (conj Hf (conj Ld (conj Lh' (conj Fh Bh)))))).
 Qed.
