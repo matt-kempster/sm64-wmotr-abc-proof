@@ -474,7 +474,50 @@ Proof.
       destruct Hoff as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]]]]]]; ks.
   - (* C3 (2026-11-29): coin #2 is active, so it is not k; its cells and its
        parent's (command pointer, counter) are fields from 118 on *)
-    apply (OW.coin2_ok_ext ge pool m m' rs rs'); [ | exact Cc2 ].
+    apply (OW.coin2_ok_ext ge pool m m' rs rs'); [ | | | | exact Cc2 ].
+    4: { (* C6: the hidden star is active, so it is not k; its cells, script
+            and ring 6 membership survive *)
+         apply (OW.hsl_ok_ext ge pool m m' rs rs').
+         - intros j Hj Cj.
+           assert (Nj : j <> k).
+           { intros ->. destruct Cj as (_ & _ & _ & (f & Lf & Ef)).
+             destruct Ina as (a & La & Ea). rewrite Lf in La. injection La as <-. rewrite Ef in Ea.
+             vm_compute in Ea. discriminate Ea. }
+           split.
+           + destruct (Nat.eq_dec i OW.HS_LIST) as [Ei | Ne].
+             * unfold rs'. rewrite <- Ei in Hj |- *. rewrite ObjRing.upd_nth_eq by exact Hlen'. rewrite El in Hj.
+               apply in_app_or in Hj as [H | [E | H]]; apply in_or_app;
+                 [ left; exact H | exfalso; exact (Nj (eq_sym E)) | right; exact H ].
+             * unfold rs'. rewrite ObjRing.upd_nth_ne by (intros E; apply Ne; symmetry; exact E). exact Hj.
+           + apply (OW.hsl_at_ext ge pool m m' j); [ exact (runs_u ge pool k m m' Ku j Nj OW.HSTARS) | | | | | | exact Cj ];
+               rewrite (SK pool k m m' Ku j Nj) by ks; reflexivity.
+         - apply (OW.hs_tie_ext ge pool m m' rs rs'). intros j Hj. pose proof (Nn j Hj) as Nj.
+           split; [ exact (Inw j Hj) | split; [ exact (runs_u ge pool k m m' Ku j Nj OW.HSTARS) | ] ].
+           rewrite (SK pool k m m' Ku j Nj) by ks. reflexivity. }
+    3: { (* C3' (the tie): a surviving slot keeps its script, oBehavior and ring *)
+         apply (OW.rc_tie_ext ge pool m m' rs rs'). intros j Hj. pose proof (Nn j Hj) as Nj.
+         split; [ exact (Inw j Hj) | split; [ exact (runs_u ge pool k m m' Ku j Nj OW.REDS) | split ] ].
+         - rewrite (SK pool k m m' Ku j Nj) by ks. reflexivity.
+         - intros H. destruct (Nat.eq_dec i OW.RC_LIST) as [Ei | Ne].
+           + unfold rs'. rewrite <- Ei in H |- *. rewrite ObjRing.upd_nth_eq by exact Hlen'. rewrite El in H.
+             apply in_app_or in H as [H | [E | H]]; apply in_or_app; [ left; exact H | congruence | right; exact H ].
+           + unfold rs'. rewrite ObjRing.upd_nth_ne by (intros E; apply Ne; symmetry; exact E). exact H. }
+    2: { (* C3' (the count form): the counters and scripts are kept; a
+            surviving slot's cells are kept; the freed slot leaves the rings *)
+         apply (OW.rcount_ext ge pool m m' rs rs').
+         - intros j. unfold OW.runs, OW.ld32. rewrite !OW.CM.load_eq, (Ku Mint32 j OW.O_CMD) by ks. reflexivity.
+         - intros j. apply Ku; ks.
+         - intros j.
+           assert (Ep : forall y, In y (concat rs') -> OW.rc_pend ge pool m' j y = true -> OW.rc_pend ge pool m j y = true).
+           { intros y Hy E. pose proof (Nn y Hy) as Ny.
+             rewrite (OW.rc_pend_ext ge pool m m' j y) in E; [ exact E | | | | ].
+             + exact (runs_u ge pool k m m' Ku y Ny OW.REDS).
+             + rewrite (SK pool k m m' Ku y Ny) by ks. reflexivity.
+             + rewrite (SK pool k m m' Ku y Ny) by ks. reflexivity.
+             + rewrite (SK pool k m m' Ku y Ny) by (unfold OW.O_INTSTAT; ks). reflexivity. }
+           unfold rs' in Ep |- *. rewrite (concat_new rs l1 l2 i Hlen') in Ep |- *.
+           rewrite (concat_old rs l1 l2 i k Hlen' El).
+           exact (OW.filter_len_del _ _ _ _ _ k _ _ Ep). }
     intros c Hc Cc.
     assert (Nc : c <> k).
     { intros ->. destruct Cc as (_ & _ & _ & (f & Lf & Ef) & _).

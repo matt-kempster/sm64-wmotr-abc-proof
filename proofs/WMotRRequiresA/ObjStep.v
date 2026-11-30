@@ -41,7 +41,7 @@ From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ClearKeep BhvStep ObjFamily ObjLoop
   ObjStepSplit UnloadRows RenderAnim RenderKeep FpuFloor ObjSelf.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit ObjRows ObjGfl ObjFld ObjFldLo FieldWin FieldWinCensus.
-From SM64.Proofs.WMotRRequiresA Require ObjAnchor.
+From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -1201,7 +1201,9 @@ Section STEP.
       exact U4. }
     pose proof (ObjRows.rows_k lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc sb Hbcc Hp Hpg Hbp st0 (Mem.nextblock m)
                   (XF hd pool k) Hsp Hsc Hsg Hoc (PK.vm_depth st0 Hst0) Hst0 GK
-                  (fun E => ObjRows.gk_8 lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb st0 (XF hd pool k) E GK8) ANC HOME LIDP RK) as KR.
+                  (fun E => ObjRows.gk_8 lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb st0 (XF hd pool k) E GK8) ANC HOME LIDP RK
+                  (NativeDone.done_keep lp H12 bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hbcc Hp Hpg Hbg st0 (Mem.nextblock m)
+                     (XF hd pool k))) as KR.
     destruct (BhvStep.cou_real lp H12 go pool (k * OW.OSZ) Hgo Hoc Hpg bcc Hbcc Hbp Hbg Hps sb Hsb
                 (fun E => Hsp (eq_sym E))
                 (INV go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))

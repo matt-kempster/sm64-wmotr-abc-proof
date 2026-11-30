@@ -29,6 +29,7 @@ From SM64.Generated Require behavior_script behavior_data.
 From SM64.Proofs.WMotRRequiresA Require WMotRLevel WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require BhvStep ClearKeep ObjWorld ObjFamily ObjSelf ObjFrame.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit.
+From SM64.Proofs.WMotRRequiresA Require NativeSweep.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -1099,8 +1100,12 @@ Section Rows.
     /\ BhvStep.phys_keep pool oc GP8i Qk /\ BhvStep.la_keep lp pool oc GP8i Qk
     /\ BhvStep.lcd_keep lp pool oc GP8i Qk /\ BhvStep.scale_keep pool oc GP8i Qk /\ BhvStep.begin_ok lp pool oc GP8i Qk.
 
+  (* 2026-11-29 (C7): native_res is asked at NativeSweep.open_sites only
+     (53 of its 79 sites): the 24 dead sites are vacuous and the done
+     sites are PROVED (NativeDone.done_keep), rows_k's argument Kd *)
   Definition rest_keeps : Prop :=
-    BhvStep.native_vals lp pool oc bcc INV Qk (fun _ => SafeB) /\ BhvStep.native_res lp pool oc bcc INV Qk
+    BhvStep.native_vals lp pool oc bcc INV Qk (fun _ => SafeB)
+    /\ BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.open_sites
     /\ BhvStep.sc_pre lp pool oc INV Qk /\ BhvStep.sc_free lp pool INV Qk
     /\ BhvStep.sc_keep lp pool oc bcc INV Qk /\ BhvStep.wd_pre lp pool oc INV Qk
     /\ BhvStep.wd_free lp pool INV Qk /\ BhvStep.wd_dp lp INV
@@ -1171,11 +1176,13 @@ Section Rows.
   Qed.
 
   Theorem rows_k : In st0 vm_tab -> ghost_keeps -> (v_s st0 = OW.CANS -> ghost_keeps_8) -> anc_keep -> home8_keep ->
-    lidp_keep -> rest_keeps -> BhvStep.row_keeps lp go pool oc bcc sb INV Qk (fun _ => SafeB).
+    lidp_keep -> rest_keeps -> BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_sites ->
+    BhvStep.row_keeps lp go pool oc bcc sb INV Qk (fun _ => SafeB).
   Proof.
     intros H0 (K16 & K14 & K15 & K17 & K13 & K31 & K29 & K47 & K20 & K21 & K19 & K51p & K51 & K52 & K33 & K53
             & K35 & K43 & K45 & K48 & K39 & K42 & K50 & K0 & Ksfr) K8 Kanc Khome Klid
-           (Kv & Kr & Kc1 & Kc2 & Kc3 & Kw1 & Kw2 & Kw3 & Kw4 & Kan & Kd1 & Kd2).
+           (Kv & Kro & Kc1 & Kc2 & Kc3 & Kw1 & Kw2 & Kw3 & Kw4 & Kan & Kd1 & Kd2) Kd.
+    pose proof (NativeSweep.native_res_of_open lp pool oc bcc INV (v_s st0) Kro Kd) as Kr.
     (* the keeps at GPx / GPxn *)
     assert (X16 : BhvStep.set_keep pool oc GPxn Qk).
     { intros m st w m1 (Hnw & HG) Hst HQ Hw Hop S. split; [ exact Hnw | ].

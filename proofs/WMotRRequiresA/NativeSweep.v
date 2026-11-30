@@ -42,6 +42,7 @@ From compcert Require Import Integers AST Ctypesdefs.
 From compcert Require Coqlib Values Memory Globalenvs Clight.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM BehaviorScripts.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvStep ObjFamily ObjFrame BoxCensus WMotRLevel WMotRWorld.
+From SM64.Generated Require debug.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -99,12 +100,18 @@ Lemma dead_sites_value : map sname dead_sites =
    ("bhvMetalCap", 5%nat, "bhv_metal_cap_loop")]%string.
 Proof. vm_compute. reflexivity. Qed.
 
-(* the special scripts' live sites: the 12 cases that need a transfer proof each *)
+(* the special scripts' live sites: the 15 cases that need a transfer proof each
+   (12 before 2026-11-29 C5; bhvRedCoin's three joined.  They were already
+   residual sites -- none of its callees has a nullary SFR' entry -- so
+   res_sites / live_sites did not move; only their class did) *)
 Lemma special_live_sites_value : map sname (filter (fun x => sp (fst (fst x))) live_sites) =
   [("bhvHiddenRedCoinStar", 5%nat, "bhv_hidden_red_coin_star_loop");
    ("bhvHiddenRedCoinStar", 2%nat, "bhv_hidden_red_coin_star_init");
    ("bhvPoleGrabbing", 9%nat, "bhv_pole_base_loop");
    ("bhvPoleGrabbing", 5%nat, "bhv_pole_init");
+   ("bhvRedCoin", 10%nat, "bhv_red_coin_loop");
+   ("bhvRedCoin", 7%nat, "bhv_red_coin_init");
+   ("bhvRedCoin", 5%nat, "bhv_init_room");
    ("bhvCannon", 12%nat, "bhv_cannon_base_loop");
    ("bhvCannonClosed", 10%nat, "load_object_collision_model");
    ("bhvCannonClosed", 8%nat, "bhv_cannon_closed_loop");
@@ -387,3 +394,121 @@ End LidSpawn.
 Lemma mario_no_dtf :
   forallb (fun st => implb (opc st =? 30) (negb (Pos.eqb (v_s st) ObjWorld.MARIOS))) vm_tab = true.
 Proof. vm_compute. reflexivity. Qed.
+
+(* ---------------------------------------------------------------------- *)
+(* 8. THE PREMISE PER SITE (2026-11-29, C7).  The capstones' objects rows *)
+(*    (ObjRows.rest_keeps) ask native_res only at open_sites: res_sites   *)
+(*    minus the 24 dead sites (dead_keep: vacuous, the state is outside   *)
+(*    Qfam) and minus done_sites, each PROVED with no hypothesis but the  *)
+(*    link and the symbols (NativeDone.done_keep).  native_res_of_open    *)
+(*    rebuilds the full row; res_cover: every state native_res asks at is *)
+(*    one of res_sites.                                                   *)
+(* ---------------------------------------------------------------------- *)
+Definition done_sites : list site :=
+  [(ObjWorld.MARIOS, 7%nat, debug._try_print_debug_mario_level_info);
+   (ObjWorld.MARIOS, 11%nat, debug._try_do_mario_debug_object_spawn)].
+
+Definition open_sites : list site :=
+  filter (fun x => match x with (s, i, f) =>
+            negb (BhvStep.nsite_in dead_sites s i f || BhvStep.nsite_in done_sites s i f) end) res_sites.
+
+(* 79 = 24 dead + 2 done + 53 open; the done sites are live special sites *)
+Lemma open_counts :
+  (List.length open_sites, map sname done_sites,
+   forallb (fun x => existsb (site_eqb x) (filter (fun x => sp (fst (fst x))) live_sites)) done_sites)
+  = (53%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
+              ("bhvMario", 11%nat, "try_do_mario_debug_object_spawn")]%string, true).
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma site_eqb_eq : forall x y, site_eqb x y = true -> x = y.
+Proof.
+  intros [[s i] f] [[s' i'] f'] H. unfold site_eqb in H.
+  apply andb_prop in H as [H H3]. apply andb_prop in H as [H1 H2].
+  apply Pos.eqb_eq in H1. apply Nat.eqb_eq in H2. apply Pos.eqb_eq in H3. subst. reflexivity.
+Qed.
+
+Lemma sdd_in : forall x l, In x l -> In x (sdd l).
+Proof.
+  intros x l. induction l as [| a l IH]; intros H; [ destruct H | ].
+  cbn [sdd]. destruct (existsb (site_eqb a) l) eqn:E.
+  - destruct H as [Ea | H]; [ subst a | exact (IH H) ].
+    apply existsb_exists in E as (y & Hy & Ey). apply IH. rewrite (site_eqb_eq x y Ey). exact Hy.
+  - destruct H as [<- | H]; [ left; reflexivity | right; exact (IH H) ].
+Qed.
+
+Lemma nsite_in_of : forall l s i f, In (s, i, f) l -> BhvStep.nsite_in l s i f = true.
+Proof.
+  intros l s i f H. unfold BhvStep.nsite_in. apply existsb_exists. exists (s, i, f).
+  split; [ exact H | ]. rewrite !Pos.eqb_refl, Nat.eqb_refl. reflexivity.
+Qed.
+
+Lemma nsite_in_ex : forall l s i f, BhvStep.nsite_in l s i f = true -> In (s, i, f) l.
+Proof.
+  intros l s i f H. unfold BhvStep.nsite_in in H. apply existsb_exists in H as ([[s' i'] f'] & Hx & E).
+  apply andb_prop in E as [E E3]. apply andb_prop in E as [E1 E2].
+  apply Pos.eqb_eq in E1. apply Nat.eqb_eq in E2. apply Pos.eqb_eq in E3. subst. exact Hx.
+Qed.
+
+Lemma nsite_in_app : forall l1 l2 s i f,
+  BhvStep.nsite_in (l1 ++ l2) s i f = BhvStep.nsite_in l1 s i f || BhvStep.nsite_in l2 s i f.
+Proof. intros l1 l2 s i f. unfold BhvStep.nsite_in. apply existsb_app. Qed.
+
+Lemma res_cover : forall st w fid, In st vm_tab -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 12 ->
+  nth_error (words (v_s st)) (v_i st + 1) = Some (Init_addrof fid Ptrofs.zero) ->
+  existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = true \/ BhvStep.has_null fid ObjFrame.self_tab_n = false ->
+  In (v_s st, v_i st, fid) res_sites.
+Proof.
+  intros st w fid Hst Hw Ho Ha Hsp.
+  assert (Ec : BhvStep.cn_st st = [fid]).
+  { assert (Eo : opc st = 12) by (unfold opc, w0; rewrite Hw; exact Ho).
+    unfold BhvStep.cn_st. rewrite Eo, Z.eqb_refl, Ha. reflexivity. }
+  assert (Ef : (fun f => sp (v_s st) || negb (BhvStep.has_null f ObjFrame.self_tab_n)) fid = true).
+  { cbv beta. unfold sp. destruct Hsp as [E | E]; [ rewrite E; reflexivity | rewrite E, orb_true_r; reflexivity ]. }
+  apply (sdd_in (v_s st, v_i st, fid)).
+  apply (proj2 (in_flat_map (fun st => map (fun f => (v_s st, v_i st, f))
+             (filter (fun f => sp (v_s st) || negb (BhvStep.has_null f ObjFrame.self_tab_n)) (BhvStep.cn_st st)))
+             vm_tab (v_s st, v_i st, fid))).
+  exists st. split; [ exact Hst | ]. rewrite Ec.
+  change (filter (fun f => sp (v_s st) || negb (BhvStep.has_null f ObjFrame.self_tab_n)) [fid])
+    with (if (fun f => sp (v_s st) || negb (BhvStep.has_null f ObjFrame.self_tab_n)) fid then [fid] else []).
+  cbv beta. rewrite Ef. left. reflexivity.
+Qed.
+
+(* the dead sites: the row's Qfam premise is false there *)
+Lemma dead_keep : forall lp pool oc bcc INV s0,
+  BhvStep.native_res_on lp pool oc bcc INV (ObjFamily.Qfam s0) dead_sites.
+Proof.
+  intros lp pool oc bcc INV s0 m st w fid bfn fd t m1 vres Hn _ _ _ HQ.
+  exfalso. apply (dead_site_no_Q s0 st); [ | exact HQ ].
+  apply nsite_in_ex in Hn.
+  pose proof (proj1 (forallb_forall _ _) dead_sites_dead _ Hn) as Hl. cbv beta in Hl. cbn [fst] in Hl.
+  apply negb_true_iff in Hl. exact Hl.
+Qed.
+
+(* every res_sites site is dead, done or open (closed vm equation: the
+   kernel never unfolds res_sites / open_sites) *)
+Lemma res_split : forallb (fun x => match x with (s, i, f) =>
+    BhvStep.nsite_in dead_sites s i f || BhvStep.nsite_in open_sites s i f
+    || BhvStep.nsite_in done_sites s i f end) res_sites = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Theorem native_res_of_open : forall lp pool oc bcc INV s0,
+  BhvStep.native_res_on lp pool oc bcc INV (ObjFamily.Qfam s0) open_sites ->
+  BhvStep.native_res_on lp pool oc bcc INV (ObjFamily.Qfam s0) done_sites ->
+  BhvStep.native_res lp pool oc bcc INV (ObjFamily.Qfam s0).
+Proof.
+  intros lp pool oc bcc INV s0 Ho Hd.
+  apply (BhvStep.native_res_of_on lp pool oc bcc INV (ObjFamily.Qfam s0) res_sites).
+  { intros st w fid Hst Hw Hop Ha Hsp. apply nsite_in_of. exact (res_cover st w fid Hst Hw Hop Ha Hsp). }
+  apply (BhvStep.native_res_on_split lp pool oc bcc INV (ObjFamily.Qfam s0) res_sites dead_sites
+           (open_sites ++ done_sites)); [ | exact (dead_keep lp pool oc bcc INV s0) | ].
+  - intros s i f H. rewrite nsite_in_app.
+    pose proof (proj1 (forallb_forall _ _) res_split _ (nsite_in_ex _ _ _ _ H)) as Hs. cbv beta iota in Hs.
+    apply orb_true_iff in Hs as [Hs | Hs]; [ apply orb_true_iff in Hs as [Hs | Hs] | ].
+    + left. exact Hs.
+    + right. rewrite Hs. reflexivity.
+    + right. rewrite Hs. apply orb_true_r.
+  - apply (BhvStep.native_res_on_split lp pool oc bcc INV (ObjFamily.Qfam s0) (open_sites ++ done_sites)
+             open_sites done_sites); [ | exact Ho | exact Hd ].
+    intros s i f H. rewrite nsite_in_app in H. apply orb_true_iff in H. exact H.
+Qed.

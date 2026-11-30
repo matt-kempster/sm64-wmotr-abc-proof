@@ -1036,7 +1036,8 @@ without pressing A".*
   **SWEEP 2026-11-13 (`NativeSweep.v`, a vm census on the spine; nothing
   repaired, no row discharged): by reading, the capstones ARE vacuous until the
   FOUND cases below are repaired.** `native_res` has 79 (script, word,
-  native) sites.
+  native) sites (since C7, 2026-11-29, the rows ask only 53 of them:
+  24 dead, 2 proved, see C7 below).
   - 11 sites TRUE (premise false): the script is not in `live_bhvs` and the
     row's `Qs` is `Qfam`, which has it (`NativeSweep.dead_site_no_Q`). This
     is the jumping box and the 10 sites of cut box contents.
@@ -1202,6 +1203,78 @@ without pressing A".*
   "bhv_mario_update"), owned by C4(ii); every other live residual native
   and open ghost row not writing coin #2's cells. Still FOUND: red coin
   7 -> 8, hidden-star init.
+  **RED-COIN COUNT 2026-11-29 (C3': RESTATED to the count form,
+  boot-checked, keeps of the proved keepers PROVED; no site discharged, no
+  new premise, window NOT closed).** `coin2_ok` is now coin #2 AND
+  `rcount_ok` AND `rc_tie`. `rcount_ok`: for every pool slot j running
+  bhvHiddenRedCoinStar, counter(j) + #{listed slots pending for j} <= 8;
+  k is pending (`rc_pend`) if it runs bhvRedCoin, its parentObj is j or k
+  itself, and it is not done (done = activeFlags bit 0 clear AND
+  INTERACTED clear: what bhv_red_coin_loop leaves). `rc_tie`: a listed
+  bhvRedCoin-running slot has oBehavior bhvRedCoin and sits in ring 6
+  (bhvRedCoin's BEGIN list, `rc_list_pinned`), what the hidden star's
+  init (counter := 8 - count_objects_with_behavior) needs. Coin #2 is
+  pending, so its parent's counter is < 8 (`rcount_lt8`, `coin2_lt8`).
+  The 7 -> 8 case is gone at the level of the clause: `rc_loop_step`
+  proves the count survives the loop's stores (counter += 1, coin done).
+  Boot: `ow_chk` (`rcount_b`, `rc_tie_b`; StartTerrain at m11, m3, m4).
+  Keepers (`rcount_same` / `rcount_ext`, `rc_tie_ext`): PollKeep,
+  ObjVmSwap, UnloadOw (the freed slot leaves the rings:
+  `filter_len_del`). STILL OPEN, by name (nothing discharged):
+  `native_res` at ("bhvRedCoin", 10, loop) (the whole invariant through
+  coin_collected's spawn_object, spawn_orange_number, play_sound; spawn
+  keeps are open), ("bhvHiddenRedCoinStar", 2, init) and (.., 5, loop);
+  Mario's INTERACTED stores (C4(ii)). Not inductive in phantom states at
+  bhv_red_coin_init: a bhvRedCoin slot at word 7 whose parent is neither
+  itself nor the chosen star becomes pending; the real game has every
+  pre-init coin self-parented, but that pin reads the VM cursor, which
+  ObjVmSwap's family-wide swap cannot keep without a caller obligation.
+  **FOUND 2026-11-29 (NOT repaired): `ObjRows.gsfr_keep` is FALSE at
+  bhvRedCoin's bulk natives (word 5 bhv_init_room, word 7
+  bhv_red_coin_init), since C3.** gsfr_keep (inside `ghost_keeps_r`,
+  i.e. inside HeightFrame's `Hobj_cou_nt`) asks obj_w after ANY change
+  SFR' allows, and SFR' leaves the running slot's own bytes outside
+  `ObjFrame.XBn` free; coin #2's activeFlags (116), oInteractStatus
+  (308) and position are outside XBn. At coin #2's own first update (a
+  real state) a g1 setting its INTERACTED bit breaks `coin2_at`. So
+  Hobj_cou_nt is false in the real game until repaired. Proposed repair
+  (needs the coordinator: it changes which split Hobj_cou_nt asks): add
+  bhvRedCoin to `sp_bhvs` (BhvStep and ObjWorld), so its natives go to
+  `native_res` (tied to the real callee), as the hidden star's did.
+  **C5 2026-11-29: FOUND + RESTATED (not discharged, no new premise).**
+  Correction: gsfr_keep is stated per generic STATE, not per native, so
+  it was false at every bhvRedCoin state of coin #2's slot; but its only
+  use (`sfr_keep` in `native_keep_of`) is at a bulk native, and none of
+  bhvRedCoin's three callees has a nullary SFR' entry, so words 5, 7, 10
+  were already `native_res` sites. bhvRedCoin is now in
+  `BhvStep.sp_bhvs` (ObjWorld's CLS list unchanged, so CLS is as
+  strong): its states leave gsfr_keep / sfr_keep / native_vals (the
+  false, unused instances); `native_res` keeps the same 79 sites.
+  `cn_census` (92, 35, 57, 16, 1 shared).
+  No other script has the flaw: every other slot obj_w reads outside XBn
+  runs a special script. Also C5: `rc_pend` is parent-blind (stronger,
+  true in the game), so bhv_red_coin_init's parentObj store no longer
+  moves the count (C3' gap, count half CLOSED). Still open at word 7:
+  coin #2's `coin2_par` after init in a phantom state with no hidden
+  star (parent := NULL).
+  **C6 2026-11-29: RESTATED (strengthened; nothing discharged, no premise).**
+  `ObjWorld.hsl_ok` (in `coin2_ok`): a ring-6 slot runs
+  bhvHiddenRedCoinStar (script and oBehavior) at its level position
+  (-160, 1950, -470), active; and every listed slot whose oBehavior is
+  the star runs its script. This is what bhv_red_coin_init's search
+  needs to return a star with counter < 8 rather than NULL. Checked at
+  boot (`ow_chk`); kept by PollKeep, ObjVmSwap, UnloadOw, CannonKeep.
+  Still open inside `native_res`: the star's own natives and the other
+  residual natives keeping it; the word-7 keep itself.
+  **C7 2026-11-29: `native_res` asked per site (premise smaller).**
+  `ObjRows.rest_keeps` asks `BhvStep.native_res_on` at
+  `NativeSweep.open_sites` (53 sites) instead of `native_res` (79).
+  The 24 dead sites are vacuous (`NativeSweep.dead_keep`). Two live
+  sites are PROVED from the generated code (`NativeDone.done_keep`):
+  bhvMario word 7 (`try_print_debug_mario_level_info`, no store at page
+  0) and word 11 (`try_do_mario_debug_object_spawn`, guard false at
+  page 0; only its local is allocated and freed).
+  `NativeSweep.native_res_of_open` rebuilds the full row.
   **CONTACT 2026-11-29 (FOUND: the interaction row is false over `fworld`;
   RESTATED as a clause, not claimed on the capstone; no trust added or
   removed).** `coll_obj_ok` admits a collided HIGH pole (base >= 3154)

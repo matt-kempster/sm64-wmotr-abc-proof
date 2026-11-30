@@ -1294,6 +1294,76 @@ all in `Unwired/`, and the theorem moved nowhere. See
        bhv_init_room, @7 bhv_red_coin_init; Mario's INTERACTED store
        (bhvMario@9, C4(ii)); other natives / open ghost rows.
        Still FOUND: red coin 7 -> 8, hidden-star init.
+       2026-11-29 C3' red-coin COUNT: RESTATED (ow_coin2 = coin #2 /\
+       rcount_ok /\ rc_tie), boot-checked, proved keepers keep it; NO site
+       discharged; no premise; window NOT closed.  rcount_ok: for each pool
+       slot j running HSTARS, counter(j) + #pending(j) <= 8 (rc_pend: runs
+       REDS, parent j or itself, not done = flags bit0 or INTERACTED set).
+       rc_tie: a listed REDS-runner has oBehavior REDS, in ring 6.
+       rcount_lt8 / coin2_lt8: coin #2 pending -> parent counter < 8.
+       rc_loop_step: the count survives bhv_red_coin_loop's stores (core
+       only).  Keepers: rcount_same (PollKeep, ObjVmSwap), rcount_ext +
+       filter_len_del (UnloadOw), rc_tie_ext.  OPEN: native_res at
+       bhvRedCoin@10, bhvHiddenRedCoinStar@2/@5 (spawn keeps open);
+       C4(ii).  Phantom gap at bhv_red_coin_init (pre-init coin with a
+       foreign parent): the "pre-init => self-parent" pin reads the VM
+       cursor, which ObjVmSwap's family swap cannot keep.
+       2026-11-29 C5: FOUND + RESTATED (NOT discharged; no new premise).
+       Precisely: gsfr_keep is stated per STATE (any generic st with Qk,
+       not per native), so it was false at EVERY bhvRedCoin state of coin
+       #2's slot (g1 = g with coin #2's oPosX changed is SFR'-allowed and
+       breaks coin2_at).  Its only consumer, sfr_keep -> native_keep_of,
+       applies it at a bulk native (has_null) of a generic state, and
+       bhvRedCoin has none: bhv_init_room, bhv_red_coin_init, _loop all
+       lack a nullary SFR' entry, so @5/@7/@10 were ALREADY native_res
+       sites (the "@5/@7 under gsfr_keep" above was wrong).  RESTATED:
+       bhvRedCoin joins BhvStep.sp_bhvs only (ObjWorld's CLS list keeps
+       its seven: CLS as strong), taking its states out of gsfr_keep /
+       sfr_keep / native_vals / ncn.  native_res's sites are unchanged
+       (same 79 res_sites); no instance anything used was dropped.
+       cn_census (92, 35, 57, 16; 1 shared = bhv_init_room);
+       NativeSweep special live sites 12 -> 15 (class only).
+       Same flaw elsewhere? No: every other slot obj_w reads outside XBn
+       runs a special script already (HSTARS counter/pos, MARIOS oPosY,
+       LIDS pos/home, BOXS byte, cannon/pole pins, act_ok oAction), and
+       parentObj (104) is inside XBn.
+       C5 also: rc_pend is PARENT-BLIND (counts every undone REDS-runner
+       for every hidden star): stronger, true in the game (one star, 8
+       coins), and bhv_red_coin_init's parentObj store no longer moves the
+       count -- the C3' phantom gap's count half is CLOSED (rcount_lt8 now
+       holds for every star).  STILL OPEN at @7: coin2_par after init
+       when NO listed hidden star exists (parent := NULL); needs an
+       existence pin for the star, not stated.
+       2026-11-29 C6 hidden star: RESTATED (strengthened; boot-checked;
+       proved keepers keep it; nothing discharged; no premise).
+       ObjWorld.hsl_ok, 4th conjunct of coin2_ok: (1) a ring-6 slot runs
+       bhvHiddenRedCoinStar (script + oBehavior), at (-160, 1950, -470)
+       (its one OBJECT command, wmotr_script.v), activeFlags bit 0 set;
+       (2) hs_tie: a listed slot with oBehavior = the star runs its script.
+       Shaped on bhv_red_coin_init's search (find_nearest: list 6,
+       obj->behavior ==, activeFlags != 0, != cur, dist < 131072): it
+       finds a star (runs HSTARS, so rcount_lt8 gives counter < 8).
+       Unconditional (no "counter < 8 ->"): the star deactivates only at
+       counter 8 or init with 0 coins, both excluded while coin #2 is
+       pending.  Boot: ow_chk (hsl_b).  Keepers: PollKeep, ObjVmSwap (HMy
+       now MARIOS / REDS / HSTARS), UnloadOw (star active, not the freed
+       slot), CannonKeep.  NOT yet inductive inside native_res: the star's
+       @2/@5 and every residual native not clearing / moving it.  @7's
+       keep itself (sqrtf distance, nearest pick, the store) stays OPEN.
+       2026-11-29 C7 native_res PER SITE: premise SMALLER (no new premise,
+       no new axiom; HeightFrame.v text unchanged).  ObjRows.rest_keeps now
+       asks BhvStep.native_res_on .. NativeSweep.open_sites (53 sites)
+       instead of native_res (79).  NativeSweep.native_res_of_open
+       rebuilds native_res from open + done (res_cover: every native_res
+       state is a res_sites site) + dead_keep (24 dead sites, vacuous by
+       Qfam -- RESTATED out, not new semantics).  DISCHARGED (proved, no
+       hypothesis but linked12 + symbols; NativeDone.done_keep, passed by
+       ObjStep to rows_k): bhvMario@7 try_print_debug_mario_level_info
+       (sDebugPage = 0 via ow_debug, case 0 breaks: memory unchanged) and
+       bhvMario@11 try_do_mario_debug_object_spawn (guard page == 3 fails;
+       only its local filler is allocated and freed: PfrN, V kept).  Next
+       site candidates: closed_natives (bhv_init_room at a generic slot
+       stores oRoom := -1 in WMotR; needs a one-cell ghost keep).
        2026-11-29 C4(ii) InteractFoot.v (hooked via NaSplit; NOT on the
        capstone yet; closes nothing; no premise; na_open row stays OPEN).
        mpi_foot: run the generated mario_process_interactions from m0;

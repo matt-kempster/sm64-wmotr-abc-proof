@@ -487,7 +487,13 @@ Qed.
    (act_ok's oAction: the jumping / exclamation boxes and the cannon;
    red_ok's counter: the hidden red-coin star; kind_ok's pole / cannon pins
    and the collision objects' angle velocities: the pole, the cannon and
-   its lid), and Mario's (his natives run on his own object).  sp_scripts:
+   its lid), and Mario's (his natives run on his own object).  The red
+   coin (2026-11-29, C5): obj_w's ow_coin2 / rcount_ok read a bhvRedCoin
+   slot's activeFlags (116), oInteractStatus (308) and position, outside
+   ObjFrame.XBn, so sfr_keep (stated per generic STATE) was FALSE at its
+   states (any byte change there is SFR'-allowed).  Unused there: its
+   three natives have no nullary SFR' entry, so were native_res already;
+   now its states are out of sfr_keep's domain.  sp_scripts:
    every script a VM state reachable from a special behavior's entries
    runs in.  A CALL_NATIVE at a state OUTSIDE sp_scripts whose callee is
    in nat_bulk is discharged by the precise frame (ObjFrame 5b) plus one
@@ -495,7 +501,8 @@ Qed.
 Definition sp_bhvs : list ident :=
   [behavior_data._bhvPoleGrabbing; behavior_data._bhvCannon; behavior_data._bhvJumpingBox;
    behavior_data._bhvExclamationBox; behavior_data._bhvCannonClosed;
-   behavior_data._bhvHiddenRedCoinStar; behavior_data._bhvMario].
+   behavior_data._bhvHiddenRedCoinStar; behavior_data._bhvMario;
+   behavior_data._bhvRedCoin].
 Definition sp_states : list vst := opt_list (explore 100000 (flat_map entries sp_bhvs) []).
 Definition sp_scripts : list ident := map v_s sp_states.
 
@@ -515,6 +522,10 @@ Definition has_null (x : ident) (t : list ObjFrame.s_cand) : bool :=
 Definition nat_bulk : list ident := filter (fun x => has_null x ObjFrame.self_tab_n) cn_gen.
 Definition nat_res_gen : list ident := filter (fun x => negb (has_null x ObjFrame.self_tab_n)) cn_gen.
 
+(* 2026-11-29 (C7): a native_res site (script, word, native) in a list *)
+Definition nsite_in (l : list (ident * nat * ident)) (s : ident) (i : nat) (f : ident) : bool :=
+  existsb (fun x => match x with (s', i', f') => Pos.eqb s' s && Nat.eqb i' i && Pos.eqb f' f end) l.
+
 Lemma has_null_in : forall x t, has_null x t = true -> exists i, In (x, i, @nil ObjSelf.skind) t.
 Proof.
   intros x t H. unfold has_null in H. apply existsb_exists in H as ([[f i] ks] & Hin & E).
@@ -522,11 +533,15 @@ Proof.
   destruct ks; [ exists i; exact Hin | discriminate E2 ].
 Qed.
 
-(* the census: 107 live natives = 94 called from generic states (35 bulk,
-   59 residual) + 13 from special states (residual), disjoint *)
+(* the census: 107 live natives = 92 called from generic states (35 bulk,
+   57 residual) + 16 from special states (residual), sharing ONE
+   (bhv_init_room: residual at generic scripts and at bhvRedCoin's word
+   5).  Before 2026-11-29 C5 (bhvRedCoin generic): 94 (35, 59) + 13,
+   disjoint; all three bhvRedCoin natives were residual (no nullary
+   SFR'-clean entry), so the bulk is unchanged. *)
 Lemma cn_census : (List.length cn_gen, List.length nat_bulk, List.length nat_res_gen, List.length cn_sp,
-                   forallb (fun x => negb (existsb (Pos.eqb x) cn_sp)) cn_gen)
-                  = (94%nat, 35%nat, 59%nat, 13%nat, true).
+                   List.length (filter (fun x => existsb (Pos.eqb x) cn_sp) cn_gen))
+                  = (92%nat, 35%nat, 57%nat, 16%nat, 1%nat).
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma bc_not_allow : existsb (Pos.eqb BS._gCurBhvCommand) ObjFrame.allow_n = false.
@@ -7414,6 +7429,40 @@ Section Link.
     Genv.find_symbol G fid = Some bfn -> Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->
     eval_funcall function_entry2 G m fd [] t m1 vres ->
     (forall l st', succs st = Some l -> In st' l -> INV st' m1) /\ V m1 st.
+
+  (* 2026-11-29 (C7): THE ROW PER SITE.  native_res_on l is native_res
+     asked only at the (script, word, native) sites listed in l, so a
+     proved site can leave the premise (NativeSweep.native_res_of_open:
+     the capstones' rows ask it at NativeSweep.open_sites only) *)
+  Definition native_res_on (l : list (ident * nat * ident)) : Prop := forall m st w fid bfn fd t m1 vres,
+    nsite_in l (v_s st) (v_i st) fid = true ->
+    INV st m -> V m st -> In st vm_tab -> Qs st ->
+    word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 12 ->
+    nth_error (words (v_s st)) (v_i st + 1) = Some (Init_addrof fid Ptrofs.zero) ->
+    existsb (Pos.eqb (v_s st)) sp_scripts = true \/ has_null fid ObjFrame.self_tab_n = false ->
+    Genv.find_symbol G fid = Some bfn -> Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->
+    eval_funcall function_entry2 G m fd [] t m1 vres ->
+    (forall l st', succs st = Some l -> In st' l -> INV st' m1) /\ V m1 st.
+
+  Lemma native_res_of_on : forall l,
+    (forall st w fid, In st vm_tab -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 12 ->
+       nth_error (words (v_s st)) (v_i st + 1) = Some (Init_addrof fid Ptrofs.zero) ->
+       existsb (Pos.eqb (v_s st)) sp_scripts = true \/ has_null fid ObjFrame.self_tab_n = false ->
+       nsite_in l (v_s st) (v_i st) fid = true) ->
+    native_res_on l -> native_res.
+  Proof.
+    intros l Hc H m st w fid bfn fd t m1 vres HI HV Hst HQs Hw Ho Ha Hspx Hs Hff Hev.
+    exact (H m st w fid bfn fd t m1 vres (Hc st w fid Hst Hw Ho Ha Hspx) HI HV Hst HQs Hw Ho Ha Hspx Hs Hff Hev).
+  Qed.
+
+  Lemma native_res_on_split : forall l l1 l2,
+    (forall s i f, nsite_in l s i f = true -> nsite_in l1 s i f = true \/ nsite_in l2 s i f = true) ->
+    native_res_on l1 -> native_res_on l2 -> native_res_on l.
+  Proof.
+    intros l l1 l2 Hc H1 H2 m st w fid bfn fd t m1 vres Hn.
+    destruct (Hc _ _ _ Hn) as [E | E];
+      [ exact (H1 m st w fid bfn fd t m1 vres E) | exact (H2 m st w fid bfn fd t m1 vres E) ].
+  Qed.
 
   Lemma valid_of_load : forall ch m b z v, Mem.load ch m b z = Some v -> Plt b (Mem.nextblock m).
   Proof.
