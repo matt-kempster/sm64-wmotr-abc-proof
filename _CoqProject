@@ -317,6 +317,7 @@ proofs/WMotRRequiresA/HitboxFrame.v
 proofs/WMotRRequiresA/HoleX.v
 proofs/WMotRRequiresA/SfRow.v
 proofs/WMotRRequiresA/InteractFoot.v
+proofs/WMotRRequiresA/InteractPole.v
 proofs/WMotRRequiresA/UmiFoot.v
 proofs/WMotRRequiresA/SquishGap.v
 proofs/WMotRRequiresA/SquishFlags.v
