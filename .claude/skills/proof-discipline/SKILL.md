@@ -1394,6 +1394,22 @@ all in `Unwired/`, and the theorem moved nowhere. See
        Hc0, Hcit (needs an object-world clause: cit bit t set -> some
        collided slot has oInteractType t).  The row needs the full post
        world, not a footprint: not attempted.
+       2026-11-30 C4(ii) handler walk, breakable (InteractFoot.v; closes
+       nothing on the capstone, na_open row still OPEN, no premise added).
+       PROVED: breakable_hcon (Hc_breakable gone).  hw_chk gained switches,
+       pattern callees KA (args m / o / any: attack_object by its own
+       o-only lw walk, bounce_back_from_attack [m->action := 0x00800457 in
+       mpi_acts], mario_set_forward_vel, bounce_off_object,
+       hit_object_from_below) and global-only callees KG (AudioBodies.
+       lw_walk, stores rooted at a non-mpi_kept global: play_sound,
+       set_camera_shake_from_hit + shakes + random_float/u16,
+       determine_interaction / mario_obj_angle_to_object / atan2s: no
+       store).  STILL HYPOTHESES: Hc_cap (play_cap_music -> play_music ->
+       seq_player_play_sequence -> load_sequence, NOT linked: an external
+       with any memory effect; needs a premise, not attempted), Hc_text
+       (push_mario_out_of_object: sqrtf = FPU premise TRUST 3.5 not in
+       Section IF, address-taken locals, f32_find_wall_collision /
+       find_floor), Hckpw, Hmo Hcl Hc0 Hcit.
        2026-11-29 CONTACT.  FOUND: na_open's interaction row is FALSE over
        fworld: pole_obj_ok admits the five high poles (base >= 3154),
        nothing ties a collided object to Mario, interact_pole checks no
@@ -1426,6 +1442,18 @@ all in `Unwired/`, and the theorem moved nowhere. See
        special floors (proved); (v) an ObjWorld table row for Mario's
        hitboxHeight in [0, 160] and hitboxDownOffset = +0 (mario_hb);
        (vi) TRUST 0.3's pos[1] = oPosY to move the window to m->pos.
+       2026-11-30 NOTE (nothing changed): "hook CoinLink.overlap_no_contact
+       into CollWalk.hit_ok" is NOT a task.  hit_ok has no hypothesis of its
+       own (Section CW: linked12, symbols, sqrtf_spec = TRUST 4.1); it walks
+       detect_object_hitbox_overlap's body itself and derives the exact
+       binary32 obj_contact, which implies overlap_no_contact's conclusion
+       with no |.| <= 8192 / finiteness premises.  CoinLink stays a
+       spine-root (nothing imports it); its only extra content is cmp_below
+       (real-valued gap -> binary32 test fires), the analogue of
+       PoleContact.high_apart.  C4(i) as listed means HeightFrame /
+       ObjPhase's Hobj_collisions as a call_rel Pobj -> Pobj /\
+       mario_contact; it shrinks nothing until (ii) carries mario_contact
+       through the nonterrain loop (owner files).
        TRAP: a match on (prog_comp_env INT.prog) ! S under a Definition
        makes Qed / discriminate whnf the whole composite env (hang): keep
        fo_get a Notation over a ce-generic fo_get_ce, destruct fo_get
