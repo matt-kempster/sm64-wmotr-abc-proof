@@ -1590,6 +1590,33 @@ all in `Unwired/`, and the theorem moved nowhere. See
        NEXT (cheapest first): prove deact_keep's store (unlocks the
        deactivate-only branches), then a hitbox-cell keep (pole@5, hb_keep),
        then srf_keep (gRandomSeed16).  Each also shrinks a VM row.
+       2026-11-30 M17 DEACT_KEEP PROVED (TRUE as stated, nothing restated).
+       StoreKeeps.v (spine, before ObjStep): obj_w_deact = obj_w across any
+       change confined to slot k0's activeFlags [116,118) leaving 0 there,
+       given k0 runs none of bhvMario / bhvRedCoin / bhvHiddenRedCoinStar
+       (the only obj_w clauses reading flags: ow_free_off, ow_mact, coin2_at,
+       hsl_at -- each names a slot running one of the three -- and rcount,
+       which only DROPS, rc_pend_drop).  PhiW's owinc misses [116,118).
+       deact_pc: ClearKeep.Pc across the store.  deact_ne (vm): no state of
+       the three scripts is at a DEACTIVATE word (32 scripts hold one, all
+       particles / sparkles / spawners).  ObjStep.deact_g supplies
+       BhvStep.deact_keep like bb_g (Qfam_tab carries "not the three" from
+       st to st0; runs_Vo).  ObjRows.ghost_keeps_r drops it (14 left);
+       ghost_keeps_of takes it.  REUSE: obj_w_deact for native deactivation
+       sites (obj_mark_for_deletion stores the same 0); a native that also
+       writes window fields composes fld_g then deact.
+       TRAP: `congruence` with section hypotheses `runs .. = false` in context
+       took 113 s per call (nth_error_Some side goal); use rewrite; discriminate.
+       NEXT srf_keep (NOT started): SET_RANDOM_FLOAT's reachable words write
+       field 27 (bhvSparkleParticleSpawner, bhvSmallWaterWave(398)), 28, 29
+       (bhvSmallWaterWave(398)) and 10 (bhvObjectBubble) (vm probe).  28/29/10
+       are windows (fld_win_g).  27 = O_HSCOUNT is read only for HSTARS slots
+       (red_ok via is_bhv + hs_tie, rcount, tab rows): an obj_w_deact-style
+       hole lemma "slot k0 is not HSTARS" covers it.  The other half: the
+       row's m1 is ANY memory unchanged off gRandomSeed16's block (Psd), so
+       first check whether Pobjc (MWF_real) reads that block; if it does,
+       the row is FALSE over phantom seed contents and hd_set_random_float
+       must hand over the real s16 seed store instead.
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.

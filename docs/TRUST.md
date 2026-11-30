@@ -1602,7 +1602,7 @@ without pressing A".*
   (`row_add_float`: ONE store of old + f32_of w to field 7 = oPosY, which obj_w reads -- the
   premise is pinned to that value). SUM_FLOAT's from `sumf_keep` (`row_sum_float`: two
   float reads at byte3 / byte4, ONE store of their sum at byte2 -- fields 6/7/8 = pos, which
-  obj_w reads; pinned). DEACTIVATE's from `deact_keep` (`row_deactivate`: ONE s16 store of 0
+  obj_w reads; pinned). DEACTIVATE's from `deact_keep` (PROVED since 2026-11-30, `ObjStep.deact_g`; `row_deactivate`: ONE s16 store of 0
   to the CURRENT slot's activeFlags @116, return 1, the command stays; only 32
   particle/spawner scripts hold it, never bhvMario -- so Mario's ACTIVE bit needs obj_w to
   keep Mario's slot inside bhvMario). SET_INTERACT_TYPE's from `sit_keep`
@@ -1873,6 +1873,20 @@ without pressing A".*
   only for Mario's object. Slot k is not Mario's: Mario's slot runs a bhvMario
   state (`ow_mvm`), the family keeps bhvMario (`Qfam_mario`), and no reachable
   bhvMario word is SCALE (`scl_ops_ok`, vm). `ghost_keeps_r` now asks 15.
+  **DEACTIVATE proved (2026-11-30, M17): `deact_keep` is no longer asked.**
+  The one s16 store of 0 to slot k's activeFlags (@116) keeps the ghost
+  (`ObjStep.deact_g` over `StoreKeeps.deact_pc`). PhiW's pool footprint
+  (`owinc`) misses [116, 118); of obj_w only five clauses read the flags:
+  free slots are 0 (kept), and Mario's slot, coin #2 and the hidden star are
+  ACTIVE. Those three run bhvMario / bhvRedCoin / bhvHiddenRedCoinStar, and no
+  reachable state of those scripts is at a DEACTIVATE word
+  (`StoreKeeps.deact_ne`, vm: 32 scripts hold DEACTIVATE, all
+  particles / sparkles / spawners). The family keeps the three
+  (`Qfam_tab`), so slot k is none of them. The red-coin count can only drop
+  (`rc_pend_drop`). The row was TRUE as stated, so nothing was restated.
+  `obj_w_deact` (obj_w across any change confined to one slot's
+  activeFlags that leaves 0 there) is reusable by native deactivation sites
+  (obj_mark_for_deletion stores the same 0). `ghost_keeps_r` now asks 14.
   **FOUND FALSE (2026-11-09): `set42_keep`, so `Hobj_cou_nt` / `Hobj_cou_t`
   and both capstones that take them are VACUOUS.** bhvPoleGrabbing's word 2 is
   SET_INT(oInteractType, POLE); words 3-4 SET_HITBOX(80, 1500); word 5 calls

@@ -41,7 +41,7 @@ From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ClearKeep BhvStep ObjFamily ObjLoop
   ObjStepSplit UnloadRows RenderAnim RenderKeep FpuFloor ObjSelf.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit ObjRows ObjGfl ObjFld ObjFldLo FieldWin FieldWinCensus.
-From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone.
+From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone StoreKeeps.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -685,6 +685,48 @@ Section STEP.
     exact (gfl_g XF Hxs pool hd k st0 m m1 _ Hp Hk (PK.vm_depth st0 H0) HG S).
   Qed.
 
+  (* ---- DEACTIVATE (M17, StoreKeeps): activeFlags := 0 at slot k keeps
+     the ghost.  The clauses reading activeFlags name a slot running
+     bhvMario / bhvRedCoin / bhvHiddenRedCoinStar (Mario ACTIVE, coin #2
+     ACTIVE, the hidden star ACTIVE) or only drop (the red-coin count);
+     slot k runs none of the three: no state of those scripts is at a
+     DEACTIVATE word (StoreKeeps.deact_ne, computed), and st's family
+     keeps them (Qfam_tab) ---- *)
+  Lemma deact_g : forall XF, xf_st XF -> forall pool hd k st0,
+    Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT -> In st0 vm_tab ->
+    BhvStep.deact_keep pool (k * OW.OSZ) (fun _ : vst => ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k))
+      (ObjFamily.Qfam (v_s st0)).
+  Proof.
+    intros XF Hxs pool hd k st0 Hp Hk H0 m st w m1 (HP & HV & HX) Hst HQ Hw Ho S.
+    pose proof (StoreKeeps.deact_ne st w Hst Hw Ho) as N.
+    assert (R : forall x, In x OW.tab_scripts -> In x [OW.MARIOS; OW.REDS; OW.HSTARS] ->
+                  OW.runs G pool m k x = false).
+    { intros x Ht Hx. destruct (OW.runs G pool m k x) eqn:E; [ exfalso | reflexivity ].
+      apply (proj1 (runs_Vo lp pool k m st0 x HV)) in E.
+      apply (proj2 (ObjFamily.Qfam_tab (v_s st0) st x Ht HQ)) in E.
+      apply N. rewrite E. exact Hx. }
+    pose proof StoreKeeps.in_mrh as (I1 & I2 & I3).
+    pose proof (StoreKeeps.deact_pc lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool k Hp m m1 S (pc_of_P _ HP)
+                  (R OW.MARIOS ltac:(right; right; left; reflexivity) I1)
+                  (R OW.REDS ltac:(right; right; right; left; reflexivity) I2)
+                  (R OW.HSTARS ltac:(left; reflexivity) I3)) as Hpc1.
+    assert (HP1 : Pobjl m1) by exact (P_of_pc _ Hpc1).
+    split; [ exact HP1 | split ].
+    - apply (vo_unch lp pool (k * OW.OSZ) m m1 st0 (PK.vm_depth st0 H0)); [ | exact HV ].
+      apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros z Hz' (_ & Hz2).
+      unfold OW.O_CMD, OW.O_FLAGS in *. cbn [size_chunk] in Hz'. lia.
+    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | exact HX ].
+      + intros la Sl. apply rings_link.
+        * intros j _. rewrite !ld32_load.
+          split; apply (Mem.load_store_other _ _ _ _ _ _ S); right;
+            unfold OW.O_PREV, OW.O_NEXT, OW.O_FLAGS, OW.OSZ; cbn [size_chunk]; lia.
+        * intros z. rewrite !ld32_load. apply (Mem.load_store_other _ _ _ _ _ _ S). left.
+          apply (SNE _ _ _ _ Sl Hp); idne.
+      + intros j. rewrite !ld32_load. apply (Mem.load_store_other _ _ _ _ _ _ S). right.
+        unfold OW.OSZ, OW.O_CMD, OW.O_FLAGS. cbn [size_chunk]. lia.
+      + apply tsa_ld. intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ S). left. apply (SNE _ _ _ _ Sb Hp); idne.
+  Qed.
+
   (* ---- the field form (ObjFld, 2026-11-08): a non-pointer store into
      slot k's bytes [d, n), off every frame read (the census windows of
      FieldWinCensus), keeps the ghost ---- *)
@@ -1179,7 +1221,7 @@ Section STEP.
                   (ori_g XF Hxs pool hd k st0 Hp Hk Hst0) (atex_g XF Hxs pool hd k st0 Hp Hk Hst0)
                   (pbc_g XF Hxs pool hd k st0 Hp Hk Hst0)
                   (home_g XF Hxs pool hd k st0 Hp Hk Hst0) (phys_g XF Hxs pool hd k st0 Hp Hk Hst0)
-                  (scale_g XF Hxs pool hd k st0 Hp Hk Hst0) GKr) as GK.
+                  (scale_g XF Hxs pool hd k st0 Hp Hk Hst0) (deact_g XF Hxs pool hd k st0 Hp Hk Hst0) GKr) as GK.
     (* the same keeps at start state s8: the re-anchored ghost's (ObjRows.gk_8) *)
     destruct (K go pool bcc sb hd k ObjInv.s8 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hk ObjInv.s8_tab) as (GKr8 & _).
     pose proof (ObjRows.ghost_keeps_of lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb ObjInv.s8 (XF hd pool k)
@@ -1189,7 +1231,8 @@ Section STEP.
                   (ori_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab) (atex_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
                   (pbc_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
                   (fun N _ => False_ind _ (N eq_refl)) (phys_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
-                  (scale_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab) GKr8) as GK8.
+                  (scale_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
+                  (deact_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab) GKr8) as GK8.
     (* the re-anchors (ObjAnchor, PROVED): at the cannon's word 6 (to sL),
        and at its SET_HOME (to s8) *)
     pose proof (ObjAnchor.anchor lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool bcc k Hp HSafeB_scr Hk st0 (Mem.nextblock m)
