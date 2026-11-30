@@ -1562,6 +1562,47 @@ all in `Unwired/`, and the theorem moved nowhere. See
        So at execute_mario_action's start NOTHING new is proved about
        mario_contact (only CollWalk.detect_contact, right after
        detect_object_collisions).
+       2026-11-30 C13 = CONTACT, RESTATED (invariant STRENGTHENED, no new
+       premise, no trust change).  coll_obj_ok's INTERACT_POLE clause is
+       now coll_pole_ok = low_pole_obj (coll_pole_iff; pole_obj_ok over the
+       filtered wmotr_low_pole_list, so every keeper's destruct is
+       unchanged): a COLLIDED pole is the LOW pole, all frame long.
+       Checked first (generated Clight): writers of numCollidedObjs /
+       collidedObjs are object_collision.c (clear, hitbox overlap),
+       allocate_object (fresh slot) and heave_ho_act_3 (gCurrentObject,
+       not WMotR); the only place a list entry is MADE is CollKeep.NEW
+       (kind_coll), reached only from CollWalk.hit_ok, where Pc's obj_w gives
+       Mario's hitbox (obj_w_mario_hb, moved above Section CW) and the test
+       just passed gives obj_contact.  PROVED there: CollWalk.mario_hb_k,
+       partner_low (PoleContact.contact_pole_low), partner_kl ->
+       CollKeep.kind_low (kind_ok + "pole -> low pole") in coll_val.  Kept:
+       low_pole_obj reads the same 3 cells as pole_obj_ok (only CannonKeep
+       QyK touched: coll_pole_pole).  Boot: empty list (unchanged).  Open
+       rows whose pre/post carry fworld / PhiW: row inherits strengthened
+       invariant (statements unchanged textually).  Payoff:
+       PoleContact.collided_pole_low_inv (wmotr_objects alone -> a
+       collided pole is low_pole_obj; no mario_contact, no mario_hb).
+       INTERACTION ROW (na_open, mario_process_interactions) after C13:
+       still OPEN and still FALSE over fworld, now for ONE reason only:
+       pole_pos_ok's oMarioPolePos >= -1000.  interact_pole stores
+       oMarioPolePos := pos[1] - o->oPosY (o = the low pole, base -2739),
+       so the row needs pos[1] >= -3739 (less rounding) whenever an airborne
+       Mario has a collided pole; fworld bounds pos[1] only by InRange's
+       -11000 (mario_hb's oPosY likewise), so Mario at pos[1] = -10000 with
+       the pole on his list meets every premise and the real call leaves
+       oMarioPolePos ~ -7261 (used_ok fails).  The real fact is contact:
+       Mario's object y in [base - 161, top] at detection
+       (contact_pole_window) plus pos[1] vs oPosY at the call (TRUST 0.3,
+       and update_mario_platform's displacement in between) -- the
+       abandoned C11 carry.  Alternative to weigh: relax -1000 to the
+       -11000-derived bound (~ -8262) if PoleRun's walks survive it.
+       TRUE over the invariant but NOT PROVED (pole_hcon is a footprint
+       only, Inv = unchanged_on ~FP, which leaves a collided slot's cells
+       other than 304/460/524 free): the value walk of interact_pole
+       (usedObj := o, vel[1] := 0, action GRAB_POLE_SLOW/FAST) and "no
+       handler writes a collided pole's 164 / 508 / 520"; with those,
+       low_pole_obj (collided_pole_low_inv), used_apart (Hcl: another
+       slot) and pole_pos_ok's first half (pool block, slot fits) follow.
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.
