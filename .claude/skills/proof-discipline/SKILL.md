@@ -1481,6 +1481,21 @@ all in `Unwired/`, and the theorem moved nowhere. See
        fo_get a Notation over a ce-generic fo_get_ce, destruct fo_get
        BEFORE any discriminate.  cbn [fn_params f ...] reduces
        create_undef_temps: use InteractFoot.bind_tac (refolds it).
+       2026-11-30 SQUISH (SquishFlags.v + SquishGap.v, Required by UmiSplit;
+       closes nothing, no premise).  0x40 is set iff floor != NULL, (floor
+       or ceil has flags bit 0), 0.0f <= ceilH - floorH <= 150.0f (f32).
+       PROVED: only load_object_surfaces sets bit 0 (flag_bit0_value; caller
+       only load_object_collision_model) -> in WMotR only box / lid meshes
+       (CollisionCensus); wmotr_squish_gap: every (object floor, any ceiling)
+       / (object ceiling, any floor) pair over one x/z is < -1 or > 151 apart
+       (static +-1, objects any yaw, +-2, lid drop 15 / slide +200; real
+       minimum 315).  So the real game CANNOT squish in WMotR.  PLAN: (1) new
+       world clause sq_data next to floor_data: each partition surface's hits
+       lie in a slab of st_* (flags bit 0 clear) or dyn_* (bit 0 set);
+       (2) boot: static_agree + flags on StartTerrain's m11; (3) keepers:
+       clear_dynamic_surfaces, the box / lid load (needs a box x/z pin: ObjWorld
+       has none, act 3 uses oForwardVel), no other Surface store (flag census);
+       (4) row: umi_shape + ff_height / fc_height at one s16 x/z -> 0x40 clear.
        2026-11-30 C9 = CONTACT (v) (clause strengthened, boot-checked,
        closes nothing, no new premise).  Slot-table row 4 (ObjWorld.MARIOS,
        my_cells / my_chk) now also reads Mario's hitboxDownOffset (= +0) and

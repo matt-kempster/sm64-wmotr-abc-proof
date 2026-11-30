@@ -19,6 +19,9 @@ From SM64.Proofs Require Import MarioModel.LinkedTwelve Interp.LinkGenv MarioMod
   MarioModel.MathBodies MarioModel.RealFrameValue MarioModel.RealFrameLinked
   WMotRRequiresA.AirXc WMotRRequiresA.FpWalk WMotRRequiresA.UmiFoot.
 From SM64.Proofs.WMotRRequiresA Require BodyFrame FrameSplit ProRows RenderAnim.
+(* the INPUT_SQUISHED repair's proved pieces (SKILL.md 2026-11-30 SQUISH):
+   who sets SURFACE_FLAG_DYNAMIC, and the level's dynamic-surface gaps *)
+From SM64.Proofs.WMotRRequiresA Require SquishFlags SquishGap.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
