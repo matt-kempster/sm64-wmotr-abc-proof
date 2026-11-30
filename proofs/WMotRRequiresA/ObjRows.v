@@ -8,7 +8,9 @@
 (* nvB scr_b g m).  A row's change of m is FOLLOWED on the ghost:          *)
 (*   - a store into m: the same store into g (gr_store: both memories take *)
 (*     the same bytes, so GR is kept);                                     *)
-(*   - a footprint-only change m -> m1 (the RNG call's Psd, SFR'): the     *)
+(*   - the RNG call (u16 int stores into gRandomSeed16, BhvStep.seed_ch,   *)
+(*     M18): the same stores into g (gr_seed);                             *)
+(*   - a footprint-only change m -> m1 (SFR'): the                         *)
 (*     ghost fol g m1 -- m1 with g's bytes at the cursor and slot k's VM   *)
 (*     cells, g's nextblock (fol_gr).                                      *)
 (* So each row keep at INV := INV_k follows from the SAME keep at the      *)
@@ -759,13 +761,10 @@ Section Rows.
       exists bs. split; [ exact Hbs | split; [ exact Ne | exact (vp_gr g m _ _ Hgr Vs) ] ].
   Qed.
 
-  (* ---- the RNG keeps: the call changes only gRandomSeed16 (Psd); the
-     ghost follows by fol (g's cursor and VM cells, m1's rest) ---- *)
-  Hypothesis Hsp : sb <> pool.
-  Hypothesis Hsc : sb <> bcc.
+  (* ---- the RNG keeps (M18): the call is u16 int stores into
+     gRandomSeed16 (BhvStep.seed_ch); the ghost takes the same stores
+     (gr_seed).  fol (g's cursor and VM cells, m1's rest) is SFR''s ---- *)
   Hypothesis Hsg : sb <> go.
-
-  Notation folk g m1 := (fol g m1 pool bcc (oc + OW.O_CMD) 42).
 
   Lemma fol_gr_n : forall n g m m1, Z.of_nat n <= 42 -> GR g m -> Ple (Mem.nextblock m) (Mem.nextblock m1) ->
     (forall b o, b = bcc \/ (b = pool /\ oc + OW.O_CMD <= o < oc + OW.O_CMD + Z.of_nat n) ->
@@ -800,85 +799,58 @@ Section Rows.
           -- exfalso. apply Hne. rewrite (fol_other g m1 pool bcc (oc + OW.O_CMD) n b o Hnp Hnb). reflexivity.
   Qed.
 
-  Lemma psd_hh : forall g m m1, GR g m -> Mem.valid_block g pool -> Mem.valid_block g bcc ->
-    Mem.unchanged_on Psd m m1 ->
-    forall b o, b = bcc \/ (b = pool /\ oc + OW.O_CMD <= o < oc + OW.O_CMD + Z.of_nat 42) ->
-      Mem.perm m1 b o Cur Readable ->
-      Mem.perm m b o Cur Readable /\ ZMap.get o ((Mem.mem_contents m1) !! b) = ZMap.get o ((Mem.mem_contents m) !! b).
-  Proof.
-    intros g m m1 (_ & U & _) Hv Hvc P b o Hb Hr.
-    assert (Hs : Psd b o) by (unfold BhvStep.Psd; destruct Hb as [-> | (-> & _)]; [ exact (fun E => Hsc (eq_sym E)) | exact (fun E => Hsp (eq_sym E)) ]).
-    assert (Vm : Mem.valid_block m b).
-    { destruct Hb as [-> | (-> & _)]; eapply Mem.valid_block_unchanged_on; eassumption. }
-    pose proof (proj2 (Mem.unchanged_on_perm _ _ _ P b o Cur Readable Hs Vm) Hr) as Hr0.
-    exact (conj Hr0 (Mem.unchanged_on_contents _ _ _ P b o Hs Hr0)).
-  Qed.
-
-  Lemma psd_fol : forall g m m1, GR g m -> Mem.unchanged_on Psd m m1 -> Mem.unchanged_on Psd g (folk g m1).
-  Proof.
-    intros g m m1 (_ & U & PB & _) P.
-    assert (Hpb : pool <> bcc) by exact (fun E => Hbp (eq_sym E)).
-    constructor.
-    - rewrite fol_nb. apply Ple_refl.
-    - intros b o k p Hs Hv'. rewrite fol_perm. unfold Mem.valid_block in Hv'.
-      assert (Vm : Mem.valid_block m b) by (eapply Mem.valid_block_unchanged_on; eassumption).
-      rewrite <- (Mem.unchanged_on_perm _ _ _ P b o k p Hs Vm). rewrite (PB b o k p Hv'). tauto.
-    - intros b o Hs Hr. pose proof (Mem.perm_valid_block _ _ _ _ _ Hr) as Vg.
-      assert (Vm : Mem.valid_block m b) by (eapply Mem.valid_block_unchanged_on; eassumption).
-      destruct (peq b bcc) as [-> | Hnb]; [ exact (fol_bc g m1 pool bcc (oc + OW.O_CMD) 42 Hpb o) | ].
-      assert (Hr' : Mem.perm m b o Cur Readable) by exact (proj2 (PB b o Cur Readable Vg) Hr).
-      destruct (peq b pool) as [-> | Hnp].
-      + destruct (zle (oc + OW.O_CMD) o) as [L1 | L1];
-          [ destruct (zlt o (oc + OW.O_CMD + 42)) as [L2 | L2] | ].
-        * exact (fol_pool_in g m1 pool bcc (oc + OW.O_CMD) 42 o ltac:(cbn; lia)).
-        * rewrite (fol_pool_out g m1 pool bcc (oc + OW.O_CMD) 42) by (cbn; lia).
-          rewrite (Mem.unchanged_on_contents _ _ _ P _ _ Hs Hr').
-          apply (Mem.unchanged_on_contents _ _ _ U); [ | exact Hr ].
-          unfold BhvStep.Pfr. split; [ exact Hpb | intros (_ & Ho); unfold OW.O_CMD, OW.O_STK in *; lia ].
-        * rewrite (fol_pool_out g m1 pool bcc (oc + OW.O_CMD) 42) by (cbn; lia).
-          rewrite (Mem.unchanged_on_contents _ _ _ P _ _ Hs Hr').
-          apply (Mem.unchanged_on_contents _ _ _ U); [ | exact Hr ].
-          unfold BhvStep.Pfr. split; [ exact Hpb | intros (_ & Ho); unfold OW.O_CMD, OW.O_STK in *; lia ].
-      + rewrite (fol_other g m1 pool bcc (oc + OW.O_CMD) 42 b o Hnp Hnb).
-        rewrite (Mem.unchanged_on_contents _ _ _ P _ _ Hs Hr').
-        apply (Mem.unchanged_on_contents _ _ _ U); [ | exact Hr ].
-        unfold BhvStep.Pfr. split; [ exact Hnb | intros (E & _); exact (Hnp E) ].
-  Qed.
-
   Lemma cur_psd : forall m m1, cur m -> Mem.unchanged_on Psd m m1 -> cur m1.
   Proof.
     unfold BhvStep.cur. intros m m1 Hc P. eapply Mem.load_unchanged_on; [ exact P | | exact Hc ].
     intros i _. unfold BhvStep.Psd. exact (fun E => Hsg (eq_sym E)).
   Qed.
 
-  Ltac gpsd P m1 g HG Hgr Hv :=
-    pose proof (gx_valid _ g _ _ HG Hbcc) as Hvc;
-    pose proof (psd_fol g _ _ Hgr P) as Pg;
-    pose proof (fol_gr_n 42 g _ _ ltac:(cbn; lia) Hgr (Mem.unchanged_on_nextblock _ _ _ P) (psd_hh g _ _ Hgr Hv Hvc P)) as Hgr1;
-    assert (Hv1 : Mem.valid_block (folk g m1) pool) by (unfold Mem.valid_block; rewrite fol_nb; exact Hv).
+
+  (* M18: the RNG call is u16 int stores into gRandomSeed16 (BhvStep.seed_ch);
+     the ghost takes the same stores (gr_store), so GR is kept *)
+  Lemma gr_seed : forall m m1, BhvStep.seed_ch sb m m1 -> forall g, GR g m -> Mem.valid_block g sb ->
+    exists g1, BhvStep.seed_ch sb g g1 /\ GR g1 m1 /\ Mem.nextblock g1 = Mem.nextblock g.
+  Proof.
+    intros m m1 H. induction H as [| m1 i m2 _ IH S]; intros g Hgr Hv.
+    - exists g. split; [ apply BhvStep.sch_refl | exact (conj Hgr eq_refl) ].
+    - destruct (IH g Hgr Hv) as (g1 & C1 & (Hn & U & NV) & E1).
+      assert (Hv1 : Mem.valid_block g1 sb) by (unfold Mem.valid_block in *; rewrite E1; exact Hv).
+      destruct (gr_store _ _ g1 m1 Mint16unsigned sb 0 (Vint i) m2 U NV Hv1 S) as (g2 & Sg & U2 & NV2).
+      exists g2. split; [ eapply BhvStep.sch_step; [ exact C1 | exact Sg ] | ].
+      rewrite (Mem.nextblock_store _ _ _ _ _ _ Sg). split; [ | exact E1 ].
+      unfold GR. rewrite (Mem.nextblock_store _ _ _ _ _ _ Sg). exact (conj Hn (conj U2 NV2)).
+  Qed.
+
+  Ltac gseed P g Hgr HG st :=
+    destruct (gr_seed _ _ P g Hgr (gx_valid st g _ _ HG Hsb)) as (g1 & Pg & Hgr1 & Eg1);
+    assert (Hv1 : Mem.valid_block g1 pool) by (unfold Mem.valid_block in *; rewrite Eg1; assumption);
+    pose proof (BhvStep.seed_ch_psd sb _ _ P) as Pu.
 
   Lemma t_srf : BhvStep.srf_keep pool oc sb GPx Qk -> BhvStep.srf_keep pool oc sb INV Qk.
   Proof.
-    intros K m st w z u m1 m2 HI Hst HQ Hw Ho Hz Hu P S. ginv HI m. ghl st w m Hst HQ Hw Ho Hhl. gout_ HGs g st w Hst Hw Ho. gpsd P m1 g HG Hgr Hv.
+    intros K m st w z u m1 m2 HI Hst HQ Hw Ho Hz Hu P S. ginv HI m. ghl st w m Hst HQ Hw Ho Hhl. gout_ HGs g st w Hst Hw Ho.
+    gseed P g Hgr HG st.
     destruct (gr_st _ _ _ _ _ _ Hgr1 Hv1 S) as (g2 & Sg & Hgr2 & _).
-    exact (inv_finx st Hcp m m2 g2 Hn (Ple_trans _ _ _ (Mem.unchanged_on_nextblock _ _ _ P) (nb_st _ _ _ _ _ S))
-             (cur_st _ _ _ _ _ (cur_psd _ _ Hc P) S) (K g st w z u _ g2 HG Hst HQ Hw Ho Hz Hu Pg Sg) Hgr2 (Hh _)).
+    exact (inv_finx st Hcp m m2 g2 Hn (Ple_trans _ _ _ (Mem.unchanged_on_nextblock _ _ _ Pu) (nb_st _ _ _ _ _ S))
+             (cur_st _ _ _ _ _ (cur_psd _ _ Hc Pu) S) (K g st w z u g1 g2 HG Hst HQ Hw Ho Hz Hu Pg Sg) Hgr2 (Hh _)).
   Qed.
 
   Lemma t_sri : BhvStep.sri_keep pool oc sb GPx Qk -> BhvStep.sri_keep pool oc sb INV Qk.
   Proof.
-    intros K m st w z u ri m1 m2 HI Hst HQ Hw Ho Hz Hu Hri P S. ginv HI m. ghl st w m Hst HQ Hw Ho Hhl. gout_ HGs g st w Hst Hw Ho. gpsd P m1 g HG Hgr Hv.
+    intros K m st w z u ri m1 m2 HI Hst HQ Hw Ho Hz Hu Hri P S. ginv HI m. ghl st w m Hst HQ Hw Ho Hhl. gout_ HGs g st w Hst Hw Ho.
+    gseed P g Hgr HG st.
     destruct (gr_st _ _ _ _ _ _ Hgr1 Hv1 S) as (g2 & Sg & Hgr2 & _).
-    exact (inv_finx st Hcp m m2 g2 Hn (Ple_trans _ _ _ (Mem.unchanged_on_nextblock _ _ _ P) (nb_st _ _ _ _ _ S))
-             (cur_st _ _ _ _ _ (cur_psd _ _ Hc P) S) (K g st w z u ri _ g2 HG Hst HQ Hw Ho Hz Hu Hri Pg Sg) Hgr2 (Hh _)).
+    exact (inv_finx st Hcp m m2 g2 Hn (Ple_trans _ _ _ (Mem.unchanged_on_nextblock _ _ _ Pu) (nb_st _ _ _ _ _ S))
+             (cur_st _ _ _ _ _ (cur_psd _ _ Hc Pu) S) (K g st w z u ri g1 g2 HG Hst HQ Hw Ho Hz Hu Hri Pg Sg) Hgr2 (Hh _)).
   Qed.
 
   Lemma t_sir : BhvStep.sir_keep pool oc sb GPx Qk -> BhvStep.sir_keep pool oc sb INV Qk.
   Proof.
-    intros K m st w z u ri m1 m2 HI Hst HQ Hw Ho Hz Hu Hri P S. ginv HI m. ghl st w m Hst HQ Hw Ho Hhl. gout_ HGs g st w Hst Hw Ho. gpsd P m1 g HG Hgr Hv.
+    intros K m st w z u ri m1 m2 HI Hst HQ Hw Ho Hz Hu Hri P S. ginv HI m. ghl st w m Hst HQ Hw Ho Hhl. gout_ HGs g st w Hst Hw Ho.
+    gseed P g Hgr HG st.
     destruct (gr_st _ _ _ _ _ _ Hgr1 Hv1 S) as (g2 & Sg & Hgr2 & _).
-    exact (inv_finx st Hcp m m2 g2 Hn (Ple_trans _ _ _ (Mem.unchanged_on_nextblock _ _ _ P) (nb_st _ _ _ _ _ S))
-             (cur_st _ _ _ _ _ (cur_psd _ _ Hc P) S) (K g st w z u ri _ g2 HG Hst HQ Hw Ho Hz Hu Hri Pg Sg) Hgr2 (Hh _)).
+    exact (inv_finx st Hcp m m2 g2 Hn (Ple_trans _ _ _ (Mem.unchanged_on_nextblock _ _ _ Pu) (nb_st _ _ _ _ _ S))
+             (cur_st _ _ _ _ _ (cur_psd _ _ Hc Pu) S) (K g st w z u ri g1 g2 HG Hst HQ Hw Ho Hz Hu Hri Pg Sg) Hgr2 (Hh _)).
   Qed.
   (* ---- SFR' (sfr_keep): a bulk native at a generic state.  The ghost
      follows by fol with g's bytes at the cursor and slot k's Vo cells
@@ -1150,10 +1122,25 @@ Section Rows.
     /\ forallb (fun bt => negb ((snd bt - fst bt =? 100) || (snd bt - fst bt =? 1500))) WMotRLevel.wmotr_pole_list = true.
   Proof. split; vm_compute; reflexivity. Qed.
 
+  (* M18: SET_RANDOM_FLOAT's keep at its one non-window field, 27
+     (oHiddenStarTriggerCounter; the words of bhvSparkleParticleSpawner and
+     two water-wave scripts).  Its window fields 10 / 28 / 29 are PROVED
+     (ObjStep.srf_g).  Field 27 is read by obj_w (the hidden star's clauses,
+     red_ok / tab rows / hs_tie: only at a bhvHiddenRedCoinStar slot) and by
+     PhiW's footprint (RenderKeep.owinc: every non-window byte of Mario's
+     slot and of his collided / used objects) *)
+  Definition srf27_keep : Prop := forall m st w z u m1 m2, GP m -> In st vm_tab -> Qk st ->
+    word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 20 -> byte2 w = 27 ->
+    word_at (v_s st) (v_i st + 1) = Some z -> 0 <= Int.unsigned u < 65536 ->
+    BhvStep.seed_ch sb m m1 ->
+    Mem.store Mfloat32 m1 pool (oc + 136 + 4 * byte2 w)
+      (Vsingle (Float32.add (Float32.mul (BhvStep.rng_of z) (BhvStep.rf_of u)) (BhvStep.f32_of w))) = Some m2 ->
+    GP m2.
+
   Definition ghost_keeps_r : Prop :=
     set42_keep /\ BhvStep.addf_keep pool oc GPc Qk /\ BhvStep.sumf_keep pool oc GPi Qk
-    /\ BhvStep.sit_keep pool oc GPi Qk /\ BhvStep.srf_keep pool oc sb GPi Qk
-    /\ BhvStep.sri_keep pool oc sb GPi Qk /\ BhvStep.sir_keep pool oc sb GPi Qk /\ BhvStep.par51_ok pool oc GPi Qk
+    /\ BhvStep.sit_keep pool oc GPi Qk /\ srf27_keep
+    /\ BhvStep.sri_keep pool oc sb GPi Qk /\ BhvStep.par51_ok pool oc GPi Qk
     /\ BhvStep.hb_keep pool oc GPn Qk /\ BhvStep.hbo_keep pool oc GPi Qk
     /\ BhvStep.la_keep lp pool oc GPi Qk
     /\ BhvStep.lcd_keep lp pool oc GPi Qk /\ BhvStep.begin_ok lp pool oc GPi Qk
@@ -1162,17 +1149,21 @@ Section Rows.
   (* the keeps PROVED in ObjStep (bb / dr: ObjGfl; setf / addi / ori /
      atex / home / phys: ObjFld + FieldWinCensus; scale: ObjFldLo, the
      slot is not Mario's; deact (M17): StoreKeeps, the slot runs none of
-     bhvMario / bhvRedCoin / bhvHiddenRedCoinStar) are this lemma's
-     arguments; ghost_keeps_r is what is still asked *)
+     bhvMario / bhvRedCoin / bhvHiddenRedCoinStar; sir and srf's window
+     fields (M18): the RNG's seed stores (ClearKeep.gstore_keep) then a
+     window store) are this lemma's arguments; ghost_keeps_r is what is
+     still asked *)
   Lemma ghost_keeps_of : BhvStep.set_keep pool oc GPn Qk ->
     BhvStep.bb_keep pool oc GPi Qk -> BhvStep.dr_keep pool oc GPi Qk ->
     BhvStep.setf_keep pool oc GPi Qk -> BhvStep.addi_keep pool oc GPi Qk -> BhvStep.ori_keep pool oc GPi Qk ->
     BhvStep.atex_keep pool oc GPi Qk -> BhvStep.pbc_keep pool oc GPi Qk -> (v_s st0 <> OW.CANS -> (v_s st0 = OW.LIDS -> (v_i st0 <= 4)%nat) -> BhvStep.home_keep pool oc GPi Qk) -> BhvStep.phys_keep pool oc GPi Qk ->
     BhvStep.scale_keep pool oc GPi Qk -> BhvStep.deact_keep pool oc GPi Qk ->
+    BhvStep.sir_keep pool oc sb GPi Qk -> (srf27_keep -> BhvStep.srf_keep pool oc sb GPi Qk) ->
     ghost_keeps_r -> ghost_keeps.
   Proof.
-    intros K16 K33 K53 K14 K15 K17 K52 K51 K45 K48 K50 K29
-      (_ & K13 & K31 & K47 & K20 & K21 & K19 & K51p & K35 & K43 & K39 & K42 & K0 & Ksfr).
+    intros K16 K33 K53 K14 K15 K17 K52 K51 K45 K48 K50 K29 K19 K20f
+      (_ & K13 & K31 & K47 & K20r & K21 & K51p & K35 & K43 & K39 & K42 & K0 & Ksfr).
+    pose proof (K20f K20r) as K20.
     repeat (apply conj; [ eassumption | ]). exact Ksfr.
   Qed.
 
