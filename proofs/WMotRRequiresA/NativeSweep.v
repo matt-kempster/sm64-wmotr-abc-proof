@@ -431,7 +431,7 @@ Lemma sdd_in : forall x l, In x l -> In x (sdd l).
 Proof.
   intros x l. induction l as [| a l IH]; intros H; [ destruct H | ].
   cbn [sdd]. destruct (existsb (site_eqb a) l) eqn:E.
-  - destruct H as [<- | H]; [ | exact (IH H) ].
+  - destruct H as [Ea | H]; [ subst a | exact (IH H) ].
     apply existsb_exists in E as (y & Hy & Ey). apply IH. rewrite (site_eqb_eq x y Ey). exact Hy.
   - destruct H as [<- | H]; [ left; reflexivity | right; exact (IH H) ].
 Qed.
@@ -458,12 +458,20 @@ Lemma res_cover : forall st w fid, In st vm_tab -> word_at (v_s st) (v_i st) = S
   existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = true \/ BhvStep.has_null fid ObjFrame.self_tab_n = false ->
   In (v_s st, v_i st, fid) res_sites.
 Proof.
-  intros st w fid Hst Hw Ho Ha Hsp. unfold res_sites. apply sdd_in. apply in_flat_map.
-  exists st. split; [ exact Hst | ]. apply in_map_iff. exists fid. split; [ reflexivity | ].
-  apply filter_In. split.
-  - assert (Eo : opc st = 12) by (unfold opc, w0; rewrite Hw; exact Ho).
-    unfold BhvStep.cn_st. rewrite Eo, Z.eqb_refl, Ha. cbn. left. reflexivity.
-  - cbv beta. unfold sp. destruct Hsp as [E | E]; [ rewrite E; reflexivity | rewrite E, orb_true_r; reflexivity ].
+  intros st w fid Hst Hw Ho Ha Hsp.
+  assert (Ec : BhvStep.cn_st st = [fid]).
+  { assert (Eo : opc st = 12) by (unfold opc, w0; rewrite Hw; exact Ho).
+    unfold BhvStep.cn_st. rewrite Eo, Z.eqb_refl, Ha. reflexivity. }
+  assert (Ef : (fun f => sp (v_s st) || negb (BhvStep.has_null f ObjFrame.self_tab_n)) fid = true).
+  { cbv beta. unfold sp. destruct Hsp as [E | E]; [ rewrite E; reflexivity | rewrite E, orb_true_r; reflexivity ]. }
+  apply (sdd_in (v_s st, v_i st, fid)).
+  apply (proj2 (in_flat_map (fun st => map (fun f => (v_s st, v_i st, f))
+             (filter (fun f => sp (v_s st) || negb (BhvStep.has_null f ObjFrame.self_tab_n)) (BhvStep.cn_st st)))
+             vm_tab (v_s st, v_i st, fid))).
+  exists st. split; [ exact Hst | ]. rewrite Ec.
+  change (filter (fun f => sp (v_s st) || negb (BhvStep.has_null f ObjFrame.self_tab_n)) [fid])
+    with (if (fun f => sp (v_s st) || negb (BhvStep.has_null f ObjFrame.self_tab_n)) fid then [fid] else []).
+  cbv beta. rewrite Ef. left. reflexivity.
 Qed.
 
 (* the dead sites: the row's Qfam premise is false there *)
@@ -472,9 +480,17 @@ Lemma dead_keep : forall lp pool oc bcc INV s0,
 Proof.
   intros lp pool oc bcc INV s0 m st w fid bfn fd t m1 vres Hn _ _ _ HQ.
   exfalso. apply (dead_site_no_Q s0 st); [ | exact HQ ].
-  apply nsite_in_ex in Hn. unfold dead_sites in Hn. apply filter_In in Hn as (_ & Hl).
-  cbn [fst] in Hl. apply negb_true_iff in Hl. exact Hl.
+  apply nsite_in_ex in Hn.
+  pose proof (proj1 (forallb_forall _ _) dead_sites_dead _ Hn) as Hl. cbv beta in Hl. cbn [fst] in Hl.
+  apply negb_true_iff in Hl. exact Hl.
 Qed.
+
+(* every res_sites site is dead, done or open (closed vm equation: the
+   kernel never unfolds res_sites / open_sites) *)
+Lemma res_split : forallb (fun x => match x with (s, i, f) =>
+    BhvStep.nsite_in dead_sites s i f || BhvStep.nsite_in open_sites s i f
+    || BhvStep.nsite_in done_sites s i f end) res_sites = true.
+Proof. vm_compute. reflexivity. Qed.
 
 Theorem native_res_of_open : forall lp pool oc bcc INV s0,
   BhvStep.native_res_on lp pool oc bcc INV (ObjFamily.Qfam s0) open_sites ->
@@ -487,10 +503,11 @@ Proof.
   apply (BhvStep.native_res_on_split lp pool oc bcc INV (ObjFamily.Qfam s0) res_sites dead_sites
            (open_sites ++ done_sites)); [ | exact (dead_keep lp pool oc bcc INV s0) | ].
   - intros s i f H. rewrite nsite_in_app.
-    destruct (BhvStep.nsite_in dead_sites s i f) eqn:Ed; [ left; reflexivity | right ].
-    destruct (BhvStep.nsite_in done_sites s i f) eqn:Edn; [ apply orb_true_r | rewrite orb_false_r ].
-    apply nsite_in_of. unfold open_sites. apply filter_In. split; [ exact (nsite_in_ex _ _ _ _ H) | ].
-    cbv beta iota. rewrite Ed, Edn. reflexivity.
+    pose proof (proj1 (forallb_forall _ _) res_split _ (nsite_in_ex _ _ _ _ H)) as Hs. cbv beta iota in Hs.
+    apply orb_true_iff in Hs as [Hs | Hs]; [ apply orb_true_iff in Hs as [Hs | Hs] | ].
+    + left. exact Hs.
+    + right. rewrite Hs. reflexivity.
+    + right. rewrite Hs. apply orb_true_r.
   - apply (BhvStep.native_res_on_split lp pool oc bcc INV (ObjFamily.Qfam s0) (open_sites ++ done_sites)
              open_sites done_sites); [ | exact Ho | exact Hd ].
     intros s i f H. rewrite nsite_in_app in H. apply orb_true_iff in H. exact H.

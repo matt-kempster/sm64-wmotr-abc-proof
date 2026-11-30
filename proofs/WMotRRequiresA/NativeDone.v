@@ -76,15 +76,16 @@ Proof.
   { apply RenderAnim.seq_inv in H1 as [(t3 & le3 & m3 & t4 & H3 & H4) | (H3 & Hn)].
     2: { apply RenderAnim.set_inv in H3 as (_ & _ & _ & _ & E). exfalso. exact (Hn E). }
     apply RenderAnim.set_inv in H3 as (v & Ev & -> & -> & _).
-    destruct (RenderAnim.ev_gvar _ _ _ _ _ _ _ _ He eq_refl Ev) as (bp & Hs & Hl).
+    pose proof (fun Ha => RenderAnim.ev_gvar _ _ _ _ _ _ _ Mint8signed He Ha Ev) as Gv.
+    destruct (Gv eq_refl) as (bp & Hs & Hl).
     cbn [Mem.loadv] in Hl. rewrite Ptrofs.unsigned_zero, (Hp bp Hs) in Hl. injection Hl as <-.
     apply RenderAnim.if_inv in H4 as (vc & c & Ec & Hb & H4).
     apply RenderAnim.ev_binop in Ec as (v1 & v2 & E1 & E2 & Hop).
     apply RenderAnim.ev_temp in E1. rewrite PTree.gss in E1. injection E1 as <-.
     apply RenderAnim.ev_const in E2. subst v2.
     cbn in Hop. injection Hop as <-. cbn in Hb. injection Hb as <-.
-    apply RenderAnim.set_inv in H4 as (v & Ev & -> & -> & _).
-    apply RenderAnim.ev_const in Ev. subst v. apply PTree.gss. }
+    apply RenderAnim.set_inv in H4 as (v' & Ev' & -> & _ & _).
+    apply RenderAnim.ev_const in Ev'. subst v'. apply PTree.gss. }
   apply RenderAnim.if_inv in H as (vc & c & Ec & Hb & H).
   apply RenderAnim.ev_temp in Ec. rewrite Ht in Ec. injection Ec as <-.
   cbn in Hb. injection Hb as <-.
@@ -108,11 +109,11 @@ Proof.
     by (intros x; reflexivity).
   rewrite Eb in Hfr. cbn [block_of_binding Mem.free_list] in Hfr.
   match goal with A : Mem.alloc _ 0 _ = (?ma, ?ba) |- _ =>
-    destruct (Mem.free mm2 ba 0 (sizeof G (tarray tuchar 4))) as [m''|] eqn:F; [ injection Hfr as <- | discriminate Hfr ];
+    destruct (Mem.free mm2 ba 0 (sizeof G (Ctypesdefs.tarray Ctypesdefs.tuchar 4))) as [m''|] eqn:F; [ injection Hfr as <- | discriminate Hfr ];
     assert (Hp1 : forall b, Genv.find_symbol G DB._sDebugPage = Some b ->
                     Mem.load Mint8signed ma b 0 = Some (Vint Int.zero))
       by (intros b Hb; exact (Mem.load_alloc_other _ _ _ _ _ A _ _ _ _ (Hp b Hb)));
-    pose proof (sp_body G _ _ _ _ _ _ _ eq_refl Hp1 Hx) as Ez; subst mm2;
+    pose proof (fun He => sp_body G _ _ _ _ _ _ _ He Hp1 Hx) as Ez; specialize (Ez eq_refl); subst mm2;
     exists ma, ba; split; [ exact A | exact F ]
   end.
 Qed.
