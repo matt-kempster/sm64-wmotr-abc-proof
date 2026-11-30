@@ -317,6 +317,10 @@ proofs/WMotRRequiresA/HitboxFrame.v
 proofs/WMotRRequiresA/HoleX.v
 proofs/WMotRRequiresA/SfRow.v
 proofs/WMotRRequiresA/InteractFoot.v
+proofs/WMotRRequiresA/UmiFoot.v
+proofs/WMotRRequiresA/SquishGap.v
+proofs/WMotRRequiresA/SquishFlags.v
+proofs/WMotRRequiresA/UmiSplit.v
 proofs/WMotRRequiresA/NaSplit.v
 proofs/WMotRRequiresA/RenderAnim.v
 proofs/WMotRRequiresA/RenderSet.v
