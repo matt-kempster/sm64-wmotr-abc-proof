@@ -260,11 +260,61 @@ Proof.
   exists x, z, y, d. rewrite !K. exact (conj Hin (conj Hd (conj Lx (conj Ly Lz)))).
 Qed.
 
+(* a low pole of the level script: top + POLE_UP <= K (WMotRLevel.POLE_UP_val) *)
+Definition low_pole_obj (m : mem) (b : block) (o : Z) : Prop :=
+  exists base top, In (base, top) wmotr_pole_list /\ top + 160 <= 2424
+    /\ Mem.load Mfloat32 m b (o + O_POSY) = Some (f32z base)
+    /\ Mem.load Mfloat32 m b (o + HITBOX_DOWN_OFF) = Some (Vsingle Float32.zero)
+    /\ Mem.load Mfloat32 m b (o + HITBOX_H_OFF) = Some (f32z (top - base)).
+
+(* ---- C13 (2026-11-30): a COLLIDED pole is a LOW pole.  RESTATED: the
+   pole clause of coll_obj_ok was pole_obj_ok (any of the six poles), and
+   with it NaSplit.na_open's mario_process_interactions row was false over
+   fworld (a collided high pole, base >= 3154, and the real interact_pole
+   checks no distance, so usedObj would be a high pole: used_ok fails).  In
+   the game Mario's collided list is written only by object_collision.c
+   (clear_object_collision empties it at the start of
+   detect_object_collisions; detect_object_hitbox_overlap appends a partner
+   after its two height tests), by allocate_object (a fresh slot) and by
+   heave_ho_act_3 (gCurrentObject, not in WMotR).  At detection Mario's
+   object has oPosY <= 2796 and hitboxHeight <= 160 (ObjWorld's slot-table
+   row 4, CollWalk.obj_w_mario_hb), so a pole based at >= 3154 fails the
+   second test (PoleContact.contact_pole_low).  PROVED where the clause is
+   made: CollWalk.cv_partner / cv_inc -> CollKeep.kind_low.  Kept like the
+   old clause: low_pole_obj reads the same three cells as pole_obj_ok.
+   coll_pole_ok is low_pole_obj over the filtered list (coll_pole_iff), the
+   same destruct shape as pole_obj_ok, so the keepers' proofs are unchanged. *)
+Definition wmotr_low_pole_list : list (Z * Z) :=
+  filter (fun p => Z.leb (snd p + 160) 2424) wmotr_pole_list.
+
+Definition coll_pole_ok (m : mem) (b : block) (o : Z) : Prop :=
+  exists base top, In (base, top) wmotr_low_pole_list
+    /\ Mem.load Mfloat32 m b (o + O_POSY) = Some (f32z base)
+    /\ Mem.load Mfloat32 m b (o + HITBOX_DOWN_OFF) = Some (Vsingle Float32.zero)
+    /\ Mem.load Mfloat32 m b (o + HITBOX_H_OFF) = Some (f32z (top - base)).
+
+Lemma coll_pole_iff : forall m b o, coll_pole_ok m b o <-> low_pole_obj m b o.
+Proof.
+  intros m b o. split.
+  - intros (base & top & Hin & L1 & L2 & L3). unfold wmotr_low_pole_list in Hin.
+    apply filter_In in Hin as (Hin & Ht). cbn [snd] in Ht. apply Z.leb_le in Ht.
+    exists base, top. auto.
+  - intros (base & top & Hin & Ht & L1 & L2 & L3). exists base, top.
+    split; [ | auto ]. unfold wmotr_low_pole_list. apply filter_In.
+    split; [ exact Hin | cbn [snd]; apply Z.leb_le; exact Ht ].
+Qed.
+
+Lemma low_pole_pole : forall m b o, low_pole_obj m b o -> pole_obj_ok m b o.
+Proof. intros m b o (base & top & Hin & _ & L1 & L2 & L3). exists base, top. auto. Qed.
+
+Lemma coll_pole_pole : forall m b o, coll_pole_ok m b o -> pole_obj_ok m b o.
+Proof. intros m b o H. exact (low_pole_pole m b o (proj1 (coll_pole_iff m b o) H)). Qed.
+
 Definition coll_obj_ok (m : mem) (v : val) : Prop :=
   exists b o t, v = Vptr b o
     /\ Mem.load Mint32 m b (Ptrofs.unsigned o + O_INTERACT_TYPE) = Some (Vint t)
     /\ In (Int.unsigned t) wmotr_interact_types
-    /\ (Int.unsigned t = INTERACT_POLE -> pole_obj_ok m b (Ptrofs.unsigned o))
+    /\ (Int.unsigned t = INTERACT_POLE -> coll_pole_ok m b (Ptrofs.unsigned o))
     /\ (Int.unsigned t = INTERACT_CANNON_BASE -> cannon_obj_ok m b (Ptrofs.unsigned o)).
 
 Definition wmotr_objects (bm : block) (m : mem) : Prop :=
@@ -415,12 +465,8 @@ Definition used_apart (bm : block) (m : mem) (ub : block) (uo : ptrofs) : Prop :
     ub <> mb \/ Ptrofs.unsigned uo + OBJ_SPAN <= Ptrofs.unsigned mo
     \/ Ptrofs.unsigned mo + OBJ_SPAN <= Ptrofs.unsigned uo.
 
-(* a low pole of the level script: top + POLE_UP <= K (WMotRLevel.POLE_UP_val) *)
-Definition low_pole_obj (m : mem) (b : block) (o : Z) : Prop :=
-  exists base top, In (base, top) wmotr_pole_list /\ top + 160 <= 2424
-    /\ Mem.load Mfloat32 m b (o + O_POSY) = Some (f32z base)
-    /\ Mem.load Mfloat32 m b (o + HITBOX_DOWN_OFF) = Some (Vsingle Float32.zero)
-    /\ Mem.load Mfloat32 m b (o + HITBOX_H_OFF) = Some (f32z (top - base)).
+(* low_pole_obj (a low pole of the level script) is defined above
+   coll_obj_ok since C13 *)
 
 (* Mario's object's oMarioPolePos (object_fields.h: OBJECT_FIELD_F32(0x22)) *)
 Definition POLEPOS_OFF : Z := RAW_OFF + 4 * 34.   (* 0x110 *)
@@ -671,7 +717,26 @@ Proof.
   destruct (Hall i (Vptr cb co) Hi Le) as (b & o & t' & E & Lt' & _ & Hpole & _).
   injection E as <- <-. rewrite Lt in Lt'. injection Lt' as <-.
   pose proof (Hpole Ht) as Hp.
-  split; [ exact (contact_pole_low m mb _ cb _ Hc Hhb Hp) | exact (contact_pole_window m mb _ cb _ Hc Hhb Hp) ].
+  split; [ exact (proj1 (coll_pole_iff _ _ _) Hp)
+         | exact (contact_pole_window m mb _ cb _ Hc Hhb (coll_pole_pole _ _ _ Hp)) ].
+Qed.
+
+(* C13: since the pole clause is coll_pole_ok, the LOW part needs neither
+   mario_contact nor mario_hb: wmotr_objects alone *)
+Lemma collided_pole_low_inv : forall bm m mb mo n i cb co t,
+  wmotr_objects bm m ->
+  Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr mb mo) ->
+  Mem.load Mint16signed m mb (Ptrofs.unsigned mo + NUMCOLL_OFF)%Z = Some (Vint n) -> (0 <= i < Int.signed n)%Z ->
+  Mem.load Mint32 m mb (Ptrofs.unsigned mo + COLL_OFF + 4 * i)%Z = Some (Vptr cb co) ->
+  Mem.load Mint32 m cb (Ptrofs.unsigned co + O_INTERACT_TYPE)%Z = Some (Vint t) -> Int.unsigned t = INTERACT_POLE ->
+  low_pole_obj m cb (Ptrofs.unsigned co).
+Proof.
+  intros bm m mb mo n i cb co t Hob Lm Ln Hi Le Lt Ht.
+  destruct Hob as (mb' & mo' & s & n' & Lm' & _ & _ & Ln' & _ & Hall).
+  rewrite Lm in Lm'. injection Lm' as <- <-. rewrite Ln in Ln'. injection Ln' as <-.
+  destruct (Hall i (Vptr cb co) Hi Le) as (b & o & t' & E & Lt' & _ & Hpole & _).
+  injection E as <- <-. rewrite Lt in Lt'. injection Lt' as <-.
+  exact (proj1 (coll_pole_iff _ _ _) (Hpole Ht)).
 Qed.
 
 End PoleContact.

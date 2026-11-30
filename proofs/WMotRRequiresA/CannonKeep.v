@@ -499,7 +499,7 @@ Section CK.
       unfold Qy in Eq. rewrite Eq in *.
       exists pool, co, t. split; [ reflexivity | ]. rewrite Eq.
       split; [ rewrite Lt1; exact Lt | split; [ exact Hin | split ] ].
-      - intros Et. exfalso. exact (no_pole _ eq_refl (Hp Et)).
+      - intros Et. exfalso. exact (no_pole _ eq_refl (coll_pole_pole _ _ _ (Hp Et))).
       - intros _. exact can1. }
     assert (QyP : forall co, Qy co -> (u co + 608 <= u (Ptrofs.repr (km * OW.OSZ)) \/ u (Ptrofs.repr (km * OW.OSZ)) + 608 <= u co) ->
               low_pole_obj g pool (u co) -> low_pole_obj m1 pool (u co)).

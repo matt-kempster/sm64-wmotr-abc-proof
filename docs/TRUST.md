@@ -1299,6 +1299,14 @@ without pressing A".*
   all-frame); carrying it to Mario's update needs the object-owner files
   (SKILL.md, 2026-11-29 CONTACT). The `na_open` interaction row stays
   OPEN and FALSE as stated. Row 0.3's pos[1] = oPosY is still ASSUMED.
+  **C13 2026-11-30 (invariant strengthened; no trust added or removed):**
+  `coll_obj_ok`'s pole clause is now the LOW pole (`coll_pole_ok` =
+  `low_pole_obj`), proved where a list entry is made (`CollWalk.partner_low`,
+  from the passed height test and Mario's hitbox row) and kept like the old
+  clause. The high-pole half of the FOUND is repaired. The row is still
+  FALSE over `fworld` for one reason: `interact_pole` sets oMarioPolePos =
+  pos[1] - oPosY, and `used_ok` wants it >= -1000, but `fworld` bounds pos[1]
+  only by -11000 (SKILL.md, C13).
 - **Objects (2026-10-26): one real call.** `HeightFrame.play_frame_step` is now poll ; PRE ;
   `seg_objects_spec` ; POST ; render walk, and `seg_objects_spec` is `ObjPhase.objects_call`:
   the generated `area_update_objects` as one `eval_funcall`. The old `seg_platform` / action /

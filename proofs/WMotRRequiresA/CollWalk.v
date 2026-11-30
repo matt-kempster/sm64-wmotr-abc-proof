@@ -390,6 +390,28 @@ Lemma evg : forall (G : genv) m le id ty v ch, eval_expr G empty_env le m (Evar 
   access_mode ty = By_value ch -> exists b, Genv.find_symbol G id = Some b /\ Mem.loadv ch m (Vptr b Ptrofs.zero) = Some v.
 Proof. intros G m le id ty v ch H A. exact (ev_gvar G empty_env m le id ty v ch (PTree.gempty _ _) A H). Qed.
 
+(* ---- 14. (C9, 2026-11-30) Mario's hitbox from the object world: obj_w's
+   slot-table row 4 (ObjWorld.my_chk: oPosY in [-11000, 2796],
+   hitboxDownOffset +0, hitboxHeight 100.0f or 160.0f) gives
+   WMotRWorld.mario_hb at Mario's object, so the contact payoff
+   (PoleContact.collided_pole_low) needs no hitbox premise ---- *)
+Lemma obj_w_mario_hb : forall ge bm m mb mo, OW.obj_w ge bm m ->
+  Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr mb mo) -> mario_hb m mb (Ptrofs.unsigned mo).
+Proof.
+  intros ge bm m mb mo (pool & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C) Lm.
+  destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (k & Hk & Lg & Lb & _).
+  rewrite Lm in Lb. unfold OW.slot_v in Lb. injection Lb as -> ->.
+  assert (Hr : 0 <= k < OW.NSLOT).
+  { destruct (ObjLoop.ring_i_spec _ _ _ _ _
+                (ObjLoop.rings_nth _ _ _ _ (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) 0%nat
+                   ltac:(unfold OW.NLIST; lia))) as (_ & Hall).
+    exact (proj1 (Hall k Hk)). }
+  destruct (OW.ow_mact _ _ _ _ _ _ _ _ _ _ _ _ C k Hr Lg) as (_ & (b & Hs & (o & Lc) & _)).
+  destruct (OW.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ C k (in_nth_concat rs 0 k Hk)) as (_ & _ & _ & _ & T).
+  rewrite (u_slot k Hr).
+  apply (OW.mario_hb_at ge pool m k b o T Hs). unfold OW.ld32. rewrite OW.CM.load_eq. exact Lc.
+Qed.
+
 Section CW.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
@@ -760,6 +782,40 @@ Section CW.
     exact (Hko j Hj Ne).
   Qed.
 
+  (* C13: Mario's slot has Mario's hitbox (obj_w's slot-table row 4) *)
+  Lemma mario_hb_k : forall m k, R m -> In k (concat rs) -> CollKeep.mario_at pool gmo m k ->
+    mario_hb m pool (k * OW.OSZ).
+  Proof.
+    intros m k HR Hk Hma. pose proof (R_range m k HR Hk) as Rk.
+    destruct (R_core m HR) as (fl & sdp & gdi & fs & Hc).
+    destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ Hc) as (km & Hin & Hg & Hb & _).
+    unfold CollKeep.mario_at in Hma. rewrite Hg in Hma.
+    assert (Hs : OW.slot_v pool km = OW.slot_v pool k) by congruence.
+    apply slot_inj in Hs; [ subst km | exact (R_range m _ HR (in_nth_concat _ _ _ Hin)) | exact Rk ].
+    destruct HR as ((_ & _ & _ & _ & How) & _ & _).
+    pose proof (obj_w_mario_hb G bm m pool (Ptrofs.repr (k * OW.OSZ)) How Hb) as H.
+    rewrite (u_slot k Rk) in H. exact H.
+  Qed.
+
+  (* C13: a partner in vertical contact with Mario is, if a pole, a LOW pole
+     (PoleContact.contact_pole_low: a high pole's base >= 3154 is above
+     Mario's top <= rnd(2796 + 160)) *)
+  Lemma partner_low : forall m k j, R m -> In k (concat rs) ->
+    obj_contact m pool (k * OW.OSZ) pool (j * OW.OSZ) -> CollKeep.mario_at pool gmo m k ->
+    pole_obj_ok m pool (j * OW.OSZ) -> low_pole_obj m pool (j * OW.OSZ).
+  Proof.
+    intros m k j HR Hk Ct Hma Hp.
+    exact (PoleContact.contact_pole_low m pool (k * OW.OSZ) pool (j * OW.OSZ) Ct (mario_hb_k m k HR Hk Hma) Hp).
+  Qed.
+
+  Lemma partner_kl : forall m k j, R m -> In k (concat rs) -> In j (concat rs) -> j <> k ->
+    obj_contact m pool (k * OW.OSZ) pool (j * OW.OSZ) ->
+    CollKeep.mario_at pool gmo m k -> j <> k /\ CollKeep.kind_low pool m j.
+  Proof.
+    intros m k j HR Hk Hj Ne Ct Hma. destruct (partner m k j HR Hk Hj Ne Hma) as (Nj & Kj).
+    split; [ exact Nj | split; [ exact Kj | exact (partner_low m k j HR Hk Ct Hma) ] ].
+  Qed.
+
   Lemma gmo_st : forall ch m m2 z v, Mem.store ch m pool z v = Some m2 ->
     Mem.load Mint32 m2 gmo 0 = Mem.load Mint32 m gmo 0.
   Proof. intros ch m m2 z v St. eapply Mem.load_store_other; [ exact St | left; exact pool_gmo ]. Qed.
@@ -794,7 +850,7 @@ Section CW.
   Qed.
 
   Lemma cv_ptr : forall m k off j, 120 <= off < 136 -> 0 <= j < OW.NSLOT ->
-    (CollKeep.mario_at pool gmo m k -> j <> k /\ OW.kind_ok pool m j) ->
+    (CollKeep.mario_at pool gmo m k -> j <> k /\ CollKeep.kind_low pool m j) ->
     CollKeep.coll_val pool gmo m k off (OW.slot_v pool j).
   Proof.
     intros m k off j H Hj Hm. split; [ intros E; exfalso; lia | split; [ intros _; eauto | intros E; exfalso; lia ] ].
@@ -803,7 +859,7 @@ Section CW.
   Lemma cv_n : forall m k x, Int.sign_ext 16 x = x -> 0 <= Int.signed x <= 4 ->
     (CollKeep.mario_at pool gmo m k -> forall i, 0 <= i < Int.signed x ->
        (exists n, Mem.load Mint16signed m pool (k * OW.OSZ + 118) = Some (Vint n) /\ i < Int.signed n)
-       \/ (exists j, 0 <= j < OW.NSLOT /\ j <> k /\ OW.kind_ok pool m j
+       \/ (exists j, 0 <= j < OW.NSLOT /\ j <> k /\ CollKeep.kind_low pool m j
             /\ Mem.load Mint32 m pool (k * OW.OSZ + 120 + 4 * i) = Some (OW.slot_v pool j))) ->
     CollKeep.coll_val pool gmo m k 118 (Vint x).
   Proof.
@@ -1218,26 +1274,27 @@ Section CW.
 
   (* ---- 7. detect_object_hitbox_overlap(a, b), two distinct listed objects ---- *)
   Lemma cv_partner : forall m k j off, R m -> In k (concat rs) -> In j (concat rs) -> j <> k -> 120 <= off < 136 ->
+    obj_contact m pool (k * OW.OSZ) pool (j * OW.OSZ) ->
     CollKeep.coll_val pool gmo m k off (OW.slot_v pool j).
   Proof.
-    intros m k j off HR Hk Hj Ne Ho.
-    apply cv_ptr; [ exact Ho | exact (R_range m j HR Hj) | intros Hma; exact (partner m k j HR Hk Hj Ne Hma) ].
+    intros m k j off HR Hk Hj Ne Ho Ct.
+    apply cv_ptr; [ exact Ho | exact (R_range m j HR Hj) | intros Hma; exact (partner_kl m k j HR Hk Hj Ne Ct Hma) ].
   Qed.
 
   (* n++ after collidedObjs[n] = j *)
   Lemma cv_inc : forall m k j n, R m -> In k (concat rs) -> In j (concat rs) -> j <> k ->
-    0 <= Int.signed n < 4 ->
+    0 <= Int.signed n < 4 -> obj_contact m pool (k * OW.OSZ) pool (j * OW.OSZ) ->
     Mem.load Mint16signed m pool (k * OW.OSZ + 118) = Some (Vint n) ->
     Mem.load Mint32 m pool (k * OW.OSZ + (120 + 4 * Int.signed n)) = Some (OW.slot_v pool j) ->
     CollKeep.coll_val pool gmo m k 118 (Vint (Int.sign_ext 16 (Int.add n (Int.repr 1)))).
   Proof.
-    intros m k j n HR Hk Hj Ne Hn Ln Lc.
+    intros m k j n HR Hk Hj Ne Hn Ct Ln Lc.
     assert (Es : Int.signed (Int.sign_ext 16 (Int.add n (Int.repr 1))) = Int.signed n + 1) by (apply sx_add1; lia).
     apply cv_n; [ apply sext16_idem | lia | ].
     intros Hma i Hi. rewrite Es in Hi.
     destruct (Z.eq_dec i (Int.signed n)) as [-> | Ne'].
     - right. exists j. split; [ exact (R_range m j HR Hj) | ].
-      destruct (partner m k j HR Hk Hj Ne Hma) as (Nj & Kj). split; [ exact Nj | split; [ exact Kj | ] ].
+      destruct (partner_kl m k j HR Hk Hj Ne Ct Hma) as (Nj & Kj). split; [ exact Nj | split; [ exact Kj | ] ].
       replace (k * OW.OSZ + 120 + 4 * Int.signed n) with (k * OW.OSZ + (120 + 4 * Int.signed n)) by lia. exact Lc.
     - left. exists n. split; [ exact Ln | lia ].
   Qed.
@@ -1327,7 +1384,7 @@ Section CW.
     destruct (asg_coll _ _ _ _ _ _ _ _ _ ka na (OW.slot_v pool kb) A1 ltac:(lk) Hka ltac:(lk) ltac:(lk) ltac:(lia))
       as (St1 & -> & _).
     pose proof (cstore m m1 ka (120 + 4 * Int.signed na) Mint32 _ HR Hka (cc_c (Int.signed na) ltac:(lia))
-                  (cv_partner m ka kb (120 + 4 * Int.signed na) HR Ha Hb (not_eq_sym Nab) ltac:(lia)) St1
+                  (cv_partner m ka kb (120 + 4 * Int.signed na) HR Ha Hb (not_eq_sym Nab) ltac:(lia) Ct) St1
                   (mk_e m m1 ka na _ St1 Hka ltac:(lia) Lna)) as R1.
     pose proof (oc_store _ _ _ _ _ _ ka kb St1 (cc_c (Int.signed na) ltac:(lia)) ltac:(lia) ltac:(lia) ltac:(lia) Ct) as Ct1.
     (* b->collidedObjs[b->numCollidedObjs] = a *)
@@ -1339,7 +1396,7 @@ Section CW.
     destruct (asg_coll _ _ _ _ _ _ _ _ _ kb nb (OW.slot_v pool ka) A2 ltac:(lk) Hkb ltac:(lk) ltac:(lk) ltac:(lia))
       as (St2 & -> & _).
     pose proof (cstore m1 m2 kb (120 + 4 * Int.signed nb) Mint32 _ R1 Hkb (cc_c (Int.signed nb) ltac:(lia))
-                  (cv_partner m1 kb ka (120 + 4 * Int.signed nb) R1 Hb Ha Nab ltac:(lia)) St2
+                  (cv_partner m1 kb ka (120 + 4 * Int.signed nb) R1 Hb Ha Nab ltac:(lia) (obj_contact_sym _ _ _ _ _ Ct1)) St2
                   (mk_e m1 m2 kb nb _ St2 Hkb ltac:(lia) Lnb1)) as R2.
     pose proof (oc_store _ _ _ _ _ _ ka kb St2 (cc_c (Int.signed nb) ltac:(lia)) ltac:(lia) ltac:(lia) ltac:(lia) Ct1) as Ct2.
     (* the two type ORs *)
@@ -1379,7 +1436,7 @@ Section CW.
     getnorm E1. injection E1 as <-. cbn [typeof] in E3, Hc. rewrite op_add_s in E3. injection E3 as <-.
     rewrite cast_i_s in Hc. injection Hc as <-.
     pose proof (cstore m4 m5 ka 118 Mint16signed _ R4 Hka cc_n
-                  (cv_inc m4 ka kb na R4 Ha Hb (not_eq_sym Nab) ltac:(lia) L4 C4) St5
+                  (cv_inc m4 ka kb na R4 Ha Hb (not_eq_sym Nab) ltac:(lia) Ct4 L4 C4) St5
                   (mk_inc m4 m5 ka _ na kb St5 Hka Hkb L4 ltac:(rewrite sext16_idem; apply sx_add1; lia) ltac:(lia) C4 Ct4))
       as R5.
     pose proof (oc_store _ _ _ _ _ _ ka kb St5 cc_n ltac:(lia) ltac:(lia) ltac:(lia) Ct4) as Ct5.
@@ -1399,7 +1456,7 @@ Section CW.
     getnorm E1. injection E1 as <-. cbn [typeof] in E3, Hc. rewrite op_add_s in E3. injection E3 as <-.
     rewrite cast_i_s in Hc. injection Hc as <-.
     pose proof (cstore m5 m6 kb 118 Mint16signed _ R5 Hkb cc_n
-                  (cv_inc m5 kb ka nb R5 Hb Ha Nab ltac:(lia) L5 C5) St6
+                  (cv_inc m5 kb ka nb R5 Hb Ha Nab ltac:(lia) (obj_contact_sym _ _ _ _ _ Ct5) L5 C5) St6
                   (mk_inc m5 m6 kb _ nb ka St6 Hkb Hka L5 ltac:(rewrite sext16_idem; apply sx_add1; lia) ltac:(lia) C5
                      (obj_contact_sym _ _ _ _ _ Ct5)))
       as R6.
@@ -1994,28 +2051,6 @@ Section CW.
     eapply detect_mc; first [ exact Hev | exact (conj HP (conj Hr (fun _ _ _ => or_introl I))) | eassumption ].
   Qed.
 End CW.
-
-(* ---- 14. (C9, 2026-11-30) Mario's hitbox from the object world: obj_w's
-   slot-table row 4 (ObjWorld.my_chk: oPosY in [-11000, 2796],
-   hitboxDownOffset +0, hitboxHeight 100.0f or 160.0f) gives
-   WMotRWorld.mario_hb at Mario's object, so the contact payoff
-   (PoleContact.collided_pole_low) needs no hitbox premise ---- *)
-Lemma obj_w_mario_hb : forall ge bm m mb mo, OW.obj_w ge bm m ->
-  Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr mb mo) -> mario_hb m mb (Ptrofs.unsigned mo).
-Proof.
-  intros ge bm m mb mo (pool & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C) Lm.
-  destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (k & Hk & Lg & Lb & _).
-  rewrite Lm in Lb. unfold OW.slot_v in Lb. injection Lb as -> ->.
-  assert (Hr : 0 <= k < OW.NSLOT).
-  { destruct (ObjLoop.ring_i_spec _ _ _ _ _
-                (ObjLoop.rings_nth _ _ _ _ (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) 0%nat
-                   ltac:(unfold OW.NLIST; lia))) as (_ & Hall).
-    exact (proj1 (Hall k Hk)). }
-  destruct (OW.ow_mact _ _ _ _ _ _ _ _ _ _ _ _ C k Hr Lg) as (_ & (b & Hs & (o & Lc) & _)).
-  destruct (OW.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ C k (in_nth_concat rs 0 k Hk)) as (_ & _ & _ & _ & T).
-  rewrite (u_slot k Hr).
-  apply (OW.mario_hb_at ge pool m k b o T Hs). unfold OW.ld32. rewrite OW.CM.load_eq. exact Lc.
-Qed.
 
 From Coq Require Import Reals.
 
