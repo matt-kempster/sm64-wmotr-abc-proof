@@ -1214,7 +1214,7 @@ without pressing A".*
   (`StartSat.contact11`, empty list). Payoff PROVED given Mario's hitbox
   (`mario_hb`, a hypothesis: no world clause pins hitboxHeight /
   hitboxDownOffset yet): only the low pole, y in [-2900, -1919]
-  (`PoleContact.collided_pole_low`). NOT in `fworld` / `PhiW` (false
+  (`WMotRWorld.PoleContact.collided_pole_low`). NOT in `fworld` / `PhiW` (false
   all-frame); carrying it to Mario's update needs the object-owner files
   (SKILL.md, 2026-11-29 CONTACT). The `na_open` interaction row stays
   OPEN and FALSE as stated. Row 0.3's pos[1] = oPosY is still ASSUMED.

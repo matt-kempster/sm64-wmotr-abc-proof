@@ -43,7 +43,7 @@ all in `Unwired/`, and the theorem moved nowhere. See
   real `detect_object_collisions` (`CollWalk.detect_contact`) and boot-checked vacuously
   (`StartSat.contact11`: the list is empty). The payoff is PROVED with Mario's hitbox
   (`mario_hb`) as a hypothesis: contact ⇒ the pole is the low one, y ∈ [-2900, -1919]
-  (`PoleContact.contact_pole_low` / `contact_pole_window` / `collided_pole_low`). Not claimed on
+  (`WMotRWorld.PoleContact.contact_pole_low` / `contact_pole_window` / `collided_pole_low`). Not claimed on
   the frame: it is false all-frame, and carrying it to Mario's update needs owner-file work (below,
   2026-11-29 contact entry). The row stays open AND false as stated; 6 named rows.
 
