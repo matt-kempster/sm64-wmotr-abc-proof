@@ -1633,6 +1633,60 @@ all in `Unwired/`, and the theorem moved nowhere. See
        handler writes a collided pole's 164 / 508 / 520"; then
        low_pole_obj (collided_pole_low_inv), used_apart, pole_pos_ok's
        pool-block half as listed in C13.
+       2026-12-06 C15 = interact_pole VALUE WALK + pole cells kept (no new
+       premise, no trust change, capstone unchanged); the interaction row
+       FOUND FALSE over the invariant on its CELLS conjunct (below).
+       PROVED (InteractPole.v, new on the spine via NaSplit's Require):
+       pole_val -- the real interact_pole on Mario and a collided slot k
+       (InteractFoot's world at the call) either returns 0 with memory
+       UNCHANGED, or returns 1 with grab_post: action = GRAB_POLE_SLOW/FAST,
+       usedObj = slot k, vel[1] = +0, oMarioPolePos (Mario's slot @272) =
+       pos[1] -f o->oPosY (both read at the call), and nothing changed
+       outside Mario's state block and his slot's [264,276) (callees walked:
+       srh / drop / sro / rmp identities, set_mario_action by value, sma_val).
+       grab_used -- grab_post + the pole coll_pole_ok + pos[1] at the call
+       finite in [-11000, 1000000] give: pole action, usedObj = the pole,
+       low_pole_obj still, used_apart, pole_pos_ok (pp_sub: pos[1] -f -2739
+       is finite and >= -8261, C14's bound now proved for the real store),
+       vel[1] <= 0 -- i.e. used_ok's pole clause for the grab.
+       PROVED (InteractFoot.v): slot_prot now protects oPosY 164,
+       hitboxHeight 508, hitboxDownOffset 520 in every slot (raw_o_ok
+       excludes rawData[7]; all walked handlers still pass); inv_pcell,
+       inv_coll_pole, mpi_coll_pole: through the real
+       mario_process_interactions a coll_pole_ok slot stays coll_pole_ok.
+       Hc_cap / Hc_text (existing section hypotheses, not capstone premises)
+       now read against this stronger Inv (their generated bodies store no
+       such cell: cap o-store is rawData[43]; text stores m fields, locals).
+       FOUND FALSE: the na_open row for mario_process_interactions, on its
+       MoveChain conjunct (seg_okR: exists c', read_cells m' c' /\ MC c c').
+       A grab changes the action to GRAB_POLE_* with pos[1] unchanged; the
+       only Move that changes to a non-air action is S_attach, whose pole
+       clause needs pos[1] <= top + POLE_UP = -1759 (the low pole), its floor
+       clause a WMotR floor h with pos[1] <= h <= pos[1] + 241 (none for
+       pos[1] in (2424, 2796]: wmotr_gap), cannon h <= 837.  After any such
+       step pos[1] and gfx.pos[1] stay <= 2424, so no chain returns to the
+       start height.  Witness allowed by fworld + budget_ok + pre: Mario
+       airborne (ACT_FREEFALL, id 0x8C) at pos[1] = 2500, vel[1] <= 0, the
+       low pole on his collided list with its type bit set, prevAction not
+       on a pole: the real call grabs (pole_val), MC fails.  The real fact
+       is CONTACT (CollWalk.detect_contact: Mario's y in the pole's window
+       at detection) carried to Mario's update -- the CONTACT / C11 carry,
+       which needs the object-owner files.  NOT patched.
+       REMAINING to discharge the row (each by name), besides that repair:
+       InteractFoot's open hypotheses Hc_cap, Hc_text, Hckpw and the world
+       at the call Hmo, Hcl, Hc0, Hcit (Section IFW does not discharge
+       them); a value walk of mpi_loop (mi_iter carries only Inv / cit_ok):
+       a handler returning 1 breaks, so the grab is the last handler and
+       pos[1] at the pole call is m0's (coin / cannon_base return-0 paths do
+       not store pos) -- with it, grab_used's premises come from InRange
+       (>= -11000) and budget_ok (<= 2796); the post-loop tail (Hckpw,
+       invincTimer, flags) keeping action / usedObj / polePos / vel[1];
+       the same value walk for interact_cannon_base (used_ok's cannon
+       clause) and for the no-grab case (used_ok of m0 kept: bm 128 is not
+       in Inv's protected cells); fworld's other conjuncts at m'
+       (wmotr_world with mpi_coll_pole for poles, anim_apart, mobj_apart,
+       a_down_real, ffw, AnimWorld.anim_w for the new pole action, lvl_w via
+       mpi_kept_glob, action_sat via mpi_action).
 
        2026-11-30 M16 OPEN-SITE TRIAGE (nothing discharged; still 52; no
        file but this one changed).  Every one of the 52 open natives

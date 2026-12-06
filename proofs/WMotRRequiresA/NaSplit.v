@@ -91,6 +91,10 @@ From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep LsContract CapAudio H
 (* InteractFoot: mario_process_interactions' footprint (C4(ii)); its row
    below stays in na_open *)
 From SM64.Proofs.WMotRRequiresA Require InteractFoot.
+(* InteractPole (C15): the value walk of the real interact_pole (pole_val)
+   and the grab meeting used_ok's pole clauses (grab_used); toward the
+   same row, which stays in na_open *)
+From SM64.Proofs.WMotRRequiresA Require InteractPole.
 (* UmiSplit: update_mario_inputs = footprinted prefix ; the real
    update_mario_geometry_inputs ; footprinted suffix (umi_shape).  Its row
    below stays in na_open: fworld across the prefix / suffix is not yet

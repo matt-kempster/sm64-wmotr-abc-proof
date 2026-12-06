@@ -1315,6 +1315,17 @@ without pressing A".*
   floorHeight)` (`PoleClass.flr`, `PoleSound.flr_sound`). The row is now
   TRUE over `fworld` but still OPEN: the `interact_pole` value walk and
   "no handler writes a collided pole's oPosY / hitbox cells" are unproved.
+  **C15 2026-12-06 (FOUND: the row is FALSE over the invariant on its
+  cells conjunct; no trust added or removed; not patched).** Both missing
+  pieces are now PROVED: the value walk (`InteractPole.pole_val`, and
+  `grab_used`: the grab meets `used_ok`'s pole clause, `pole_pos_ok`
+  included) and the kept pole cells (`InteractFoot.mpi_coll_pole`). But
+  the row also asks `MoveChain c c'`, and a grab (action := GRAB_POLE_*,
+  pos[1] unchanged) is a Move only via `S_attach`, which needs pos[1] <=
+  -1759 on the low pole (or a floor within 241 above, none for pos[1] in
+  (2424, 2796]). `fworld` lets Mario be airborne at 2500 with the low pole
+  on his list; the real call grabs there. The missing fact is contact
+  (Mario's y in the pole window) carried to Mario's update (SKILL.md, C15).
 - **Objects (2026-10-26): one real call.** `HeightFrame.play_frame_step` is now poll ; PRE ;
   `seg_objects_spec` ; POST ; render walk, and `seg_objects_spec` is `ObjPhase.objects_call`:
   the generated `area_update_objects` as one `eval_funcall`. The old `seg_platform` / action /

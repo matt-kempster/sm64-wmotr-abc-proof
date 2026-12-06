@@ -69,6 +69,14 @@
 (*     Hlvl, Hheld, Hridden, Hact0.  Section IFW (mpi_foot_w) discharges  *)
 (*     Hnb, Hitab, Hncoll, Htypes, Hheld, Hridden, Hact0, Hlvl from        *)
 (*     MWF_real and fworld's conjuncts; Hmo, Hcl, Hc0, Hcit stay.          *)
+(* C15 (2026-12-06): slot_prot also protects, in EVERY slot, oPosY 164,    *)
+(* hitboxHeight 508 and hitboxDownOffset 520 (raw_o_ok excludes rawData[7] *)
+(* from the walked o / marioObj stores; the walks still pass), so          *)
+(* mpi_coll_pole: a collided pole that is coll_pole_ok (a LOW pole) at the *)
+(* call still is after it.  Hc_cap / Hc_text are read against this         *)
+(* stronger Inv (checked in the generated bodies: interact_cap's one o    *)
+(* store is rawData[43]; interact_text / push_mario_out_of_object store   *)
+(* m fields and locals; their callees are what keeps them hypotheses).   *)
 (* The NaSplit row for mario_process_interactions is NOT discharged: the   *)
 (* row asks the whole frame world, this file proves a footprint.           *)
 (* Consumer: the objects invariant's open bhvMario@9 obligation (C3/C4).   *)
@@ -537,7 +545,9 @@ Definition s_marr (lv : expr) : bool :=
 (* o->rawData.fu[idx] / marioObj->rawData.fu[idx] := rhs *)
 Definition raw_o_ok (idx : Z) : bool :=
   let lo := 136 + 4 * idx in
-  ((lo + 4 <=? 304) || (308 <=? lo)) && ((lo + 4 <=? 460) || (464 <=? lo)) && ((lo + 4 <=? 524) || (528 <=? lo)).
+  ((lo + 4 <=? 304) || (308 <=? lo)) && ((lo + 4 <=? 460) || (464 <=? lo)) && ((lo + 4 <=? 524) || (528 <=? lo))
+  (* C15: oPosY [164,168) is kept too (a collided pole's base) *)
+  && ((lo + 4 <=? 164) || (168 <=? lo)).
 (* Mario's own slot may also be a collided one, so its interact-type cell is kept too *)
 Definition raw_mo_ok (idx : Z) : bool := raw_o_ok idx.
 Definition s_raw (c : HC) (lv : expr) : bool :=
@@ -777,7 +787,10 @@ Section IF.
   Definition slot_prot (k d : Z) : Prop :=
     (k = km /\ 112 <= d < 136)
     \/ (coll_at k /\ 304 <= d < 308)
-    \/ (460 <= d < 464) \/ (524 <= d < 528).
+    \/ (460 <= d < 464) \/ (524 <= d < 528)
+    (* C15: in every slot oPosY, hitboxHeight, hitboxDownOffset (a collided
+       pole's coll_pole_ok cells: no handler writes them) *)
+    \/ (164 <= d < 168) \/ (508 <= d < 512) \/ (520 <= d < 524).
   Definition act_slot (k : Z) : Prop := k = km \/ coll_at k.
 
   Definition FP (b : block) (ofs : Z) : Prop :=
@@ -922,6 +935,26 @@ Section IF.
     intros m ch k d v H Hd Hs Hp L. apply (inv_load m _ _ _ _ H Plt_pb); [ | exact L ].
     intros i Hi. replace i with (k * SLOT + (i - k * SLOT)) by lia.
     apply nfp_slot; [ lia | apply Hp; lia ].
+  Qed.
+
+  (* C15: through Inv every slot keeps oPosY, hitboxDownOffset, hitboxHeight
+     (the three cells coll_pole_ok / low_pole_obj read) *)
+  Lemma inv_pcell : forall m k d v, Inv m -> (d = O_POSY \/ d = HITBOX_DOWN_OFF \/ d = HITBOX_H_OFF) ->
+    Mem.load Mfloat32 m0 pb (k * SLOT + d) = Some v -> Mem.load Mfloat32 m pb (k * SLOT + d) = Some v.
+  Proof.
+    intros m k d v H Hd L.
+    unfold O_POSY, HITBOX_DOWN_OFF, HITBOX_H_OFF, RAW_OFF in Hd.
+    apply (inv_slot m Mfloat32 k d v H); [ lia | cbn [size_chunk]; unfold SLOT; lia | | exact L ].
+    intros j Hj. cbn [size_chunk] in Hj. unfold slot_prot. lia.
+  Qed.
+
+  Lemma inv_coll_pole : forall m k, Inv m -> coll_pole_ok m0 pb (k * SLOT) -> coll_pole_ok m pb (k * SLOT).
+  Proof.
+    intros m k H (base & top & Hin & L1 & L2 & L3).
+    exists base, top. split; [ exact Hin | ].
+    split; [ exact (inv_pcell m k O_POSY _ H ltac:(tauto) L1) | ].
+    split; [ exact (inv_pcell m k HITBOX_DOWN_OFF _ H ltac:(tauto) L2)
+           | exact (inv_pcell m k HITBOX_H_OFF _ H ltac:(tauto) L3) ].
   Qed.
 
   (* ---- interaction.c's layout in the linked program ---- *)
@@ -1607,7 +1640,7 @@ Section IF.
       intros j Hj. cbv [size_chunk] in Hj. right. left. split; [ reflexivity | ].
       exists k. split; [ right; exact Hk | ].
       unfold CollWalk.OW.OSZ, SLOT in *. split; [ lia | ].
-      unfold slot_prot. intros [[_ X] | [[_ X] | [X | X]]]; lia. }
+      unfold slot_prot. intros [[_ X] | [[_ X] | [X | [X | [X | [X | X]]]]]]; lia. }
     assert (L5 : Mem.load Mint32 m5 bm 164 = Mem.load Mint32 m3 bm 164).
     { apply (Mem.load_store_other _ _ _ _ _ _ As). left. exact bm_pb. }
     (* the 100-coin star: dead, the course is 23 *)
@@ -3143,6 +3176,13 @@ Section IF.
     intros t m' vr a H L. destruct (proj2 (mpi_foot _ _ _ H) a L) as [E | E]; [ left; exact E | ].
     right. exact (mpi_acts_noA _ E).
   Qed.
+
+  (* C15: no handler writes a slot's oPosY / hitboxDownOffset / hitboxHeight,
+     so a collided pole that was a LOW pole (coll_pole_ok) still is one *)
+  Corollary mpi_coll_pole : forall t m' vr k,
+    eval_funcall function_entry2 ge m0 (Internal INT.f_mario_process_interactions) [Vptr bm Ptrofs.zero] t m' vr ->
+    coll_pole_ok m0 pb (k * SLOT) -> coll_pole_ok m' pb (k * SLOT).
+  Proof. intros t m' vr k H. exact (inv_coll_pole m' k (mpi_foot _ _ _ H)). Qed.
 End IF.
 
 (* ====================================================================== *)
