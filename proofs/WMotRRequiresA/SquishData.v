@@ -46,8 +46,8 @@ From Flocq Require Import Binary Bits Defs Raux Zaux Generic_fmt FLT.
 From SM64.Generated Require mario surface_collision.
 From SM64.Proofs Require Import HeightInvariant.
 From SM64.Proofs.WMotRRequiresA Require Import HeightFloatSteps FloorList FloorHeight FloorBound
-  FloorExec SquishGap.
-From SM64.Proofs.WMotRRequiresA Require CeilHeight FfWorld.
+  FloorExec SquishGap CeilPair.
+From SM64.Proofs.WMotRRequiresA Require CeilHeight CeilFind FfWorld.
 Import ListNotations.
 
 Local Transparent Float32.sub Float32.cmp Float32.compare.
@@ -72,48 +72,8 @@ Definition dyn_bit (i : int) : bool := negb (Int.eq (Int.and i Int.one) Int.zero
 (* a surface whose flags, when read, have bit 0 clear *)
 Definition stat_flag (m : mem) (s : val) : Prop := forall i, sflag m s i -> dyn_bit i = false.
 
-(* a ceiling list head: slot 1 (SPATIAL_PARTITION_CEILS) of a partition
-   cell -- generated find_ceil indexes [cellZ][cellX][1] (offset 8 of the
-   24-byte cell, SurfaceNode = 8 bytes, .next at 0) *)
-Definition ceil_head (ge : genv) (m : mem) (hd : val) : Prop :=
-  exists id bp z x, In id part_ids /\ Genv.find_symbol ge id = Some bp
-    /\ (0 <= z < 16)%Z /\ (0 <= x < 16)%Z
-    /\ Mem.loadv Mint32 m (Vptr bp (Ptrofs.repr (384 * z + 24 * x + 8))) = Some hd.
-
-Lemma ceil_head_part : forall ge m hd, ceil_head ge m hd -> part_head ge m hd.
-Proof.
-  intros ge m hd (id & bp & z & x & Hin & Hs & _ & _ & Hl).
-  exists id, bp, (Ptrofs.repr (384 * z + 24 * x + 8)). auto.
-Qed.
-
-(* find_ceil_from_list's edge tests: `edge > 0` continues, so a hit has
-   every edge value <= 0 (the floor's are >= 0: FloorList.edge_ok) *)
-Definition cedge_ok (x z xi zi xj zj : int) : bool :=
-  negb (Int.lt Int.zero (Int.sub (Int.mul (Int.sub zi z) (Int.sub xj xi))
-                                 (Int.mul (Int.sub xi x) (Int.sub zj zi)))).
-
-(* a ceiling hit: FloorList.ffl_hit with the ceiling's edge tests (same
-   vertex and normal offsets, same plane height, ny <> 0) *)
-Definition fcl_hit (m : mem) (s xv zv : val) (h : float32) : Prop :=
-  exists bs os X Z x1 z1 x2 z2 x3 z3 nx ny nz oo,
-    s = Vptr bs os /\ xv = Vint X /\ zv = Vint Z
-    /\ Mem.loadv Mint16signed m (Vptr bs (Ptrofs.add os (Ptrofs.repr 10))) = Some (Vint x1)
-    /\ Mem.loadv Mint16signed m (Vptr bs (Ptrofs.add os (Ptrofs.repr 14))) = Some (Vint z1)
-    /\ Mem.loadv Mint16signed m (Vptr bs (Ptrofs.add os (Ptrofs.repr 16))) = Some (Vint x2)
-    /\ Mem.loadv Mint16signed m (Vptr bs (Ptrofs.add os (Ptrofs.repr 20))) = Some (Vint z2)
-    /\ Mem.loadv Mint16signed m (Vptr bs (Ptrofs.add os (Ptrofs.repr 22))) = Some (Vint x3)
-    /\ Mem.loadv Mint16signed m (Vptr bs (Ptrofs.add os (Ptrofs.repr 26))) = Some (Vint z3)
-    /\ Mem.loadv Mfloat32 m (Vptr bs (Ptrofs.add os (Ptrofs.repr 28))) = Some (Vsingle nx)
-    /\ Mem.loadv Mfloat32 m (Vptr bs (Ptrofs.add os (Ptrofs.repr 32))) = Some (Vsingle ny)
-    /\ Mem.loadv Mfloat32 m (Vptr bs (Ptrofs.add os (Ptrofs.repr 36))) = Some (Vsingle nz)
-    /\ Mem.loadv Mfloat32 m (Vptr bs (Ptrofs.add os (Ptrofs.repr 40))) = Some (Vsingle oo)
-    /\ cedge_ok X Z x1 z1 x2 z2 = true /\ cedge_ok X Z x2 z2 x3 z3 = true
-    /\ cedge_ok X Z x3 z3 x1 z1 = true
-    /\ Float32.cmp Ceq ny (Float32.of_bits (Int.repr 0)) = false
-    /\ h = plane_h X Z nx ny nz oo.
-
-Definition fcl_hit16 (m : mem) (s xv zv : val) (h : float32) : Prop :=
-  fcl_hit m s xv zv h /\ s16v xv /\ s16v zv.
+(* ceil_head, cedge_ok, fcl_hit, fcl_hit16, fcl_hit_transfer: CeilPair.v
+   (where the generated find_ceil is walked to produce them: CeilFind.fc_pair) *)
 
 (* ---------------------------------------------------------------------- *)
 (* 2. THE CLAUSE.                                                          *)
@@ -332,15 +292,6 @@ End GUARD.
 (* 6. Keeping it: lists that are old lists (or emptied) over unchanged     *)
 (*    surfaces.                                                            *)
 (* ---------------------------------------------------------------------- *)
-
-Lemma fcl_hit_transfer : forall M mb b o xv zv h,
-    (forall ch z, Mem.load ch M b z = Mem.load ch mb b z) ->
-    fcl_hit16 M (Vptr b o) xv zv h -> fcl_hit16 mb (Vptr b o) xv zv h.
-Proof.
-  intros M mb b o xv zv h F ((bs & os & X & Z & x1 & z1 & x2 & z2 & x3 & z3 & nx & ny & nz & oo & Es & R) & S).
-  injection Es as <- <-. cbn [Mem.loadv] in R. rewrite !F in R. split; [| exact S].
-  exists b, o, X, Z, x1, z1, x2, z2, x3, z3, nx, ny, nz, oo. split; [reflexivity |]. exact R.
-Qed.
 
 Lemma stat_flag_transfer : forall M mb b o,
     (forall ch z, Mem.load ch M b z = Mem.load ch mb b z) ->
