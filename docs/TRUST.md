@@ -1748,7 +1748,12 @@ without pressing A".*
   bhvRedCoinStarMarker, bhvRotatingExclamationMark -- not Mario). BEGIN (0) from `begin_ok`,
   POSITIVE: the current slot's behavior @524 is a valid pointer, and bhvHauntedChair /
   bhvMadPiano / bhvMessagePanel are linked, valid and in other blocks. The three real
-  cur_obj_has_behavior calls then return 0, and only the cursor moves (Pfr). Its 95 states
+  cur_obj_has_behavior calls then return 0, and only the cursor moves (Pfr).
+  **FOUND (2026-12-06 M22/M23): `begin_ok` ranges over phantom oBehavior values** -- true of
+  real states (@524 holds the spawned script's address) but obj_w pins nothing at @524, so
+  it is not derivable. Fix designed (an `ow_bhv` clause: every listed slot's @524 is a
+  `live_bhvs` symbol at offset 0), NOT threaded: in obj_w it would make 12 open rows ask
+  more (SKILL M23); still open. Its 95 states
   include bhvMario's head: at the start witness Mario is at bhvMario[0], so frame 1 really
   runs his init chain (SET_INT, OR_INT x2, SET_HITBOX 37/160 into @504/508, inside PhiW's
   Mario window). Those keeps are discharged against bhvMario's real VM states (clause sent

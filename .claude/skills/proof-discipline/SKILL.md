@@ -1963,6 +1963,33 @@ all in `Unwired/`, and the theorem moved nowhere. See
        NEXT cheapest (unverified): sit_keep (field 42; sole reachable user
        bhvKoopaShellFlame, off WMotR's spawn graph -- needs a Qfam / closure
        fact).  sumf_keep writes oPos (obj_w reads it): not cheap.
+       2026-12-06 M23 begin_ok: FOUND (phantom forall), fix DESIGNED, NOT
+       threaded (STOP rule: > 3 open rows would newly ask more).  begin_ok
+       asks @524 (oBehavior) of the current slot to be a valid pointer off
+       bhvHauntedChair / bhvMadPiano / bhvMessagePanel's blocks; obj_w pins
+       nothing at @524 (only is_bhv PREMISES read it), so the row ranges over
+       made-up oBehavior values.  Fix: ow_core field ow_bhv : forall k, In k
+       (concat rs) -> exists id b, In id live_bhvs /\ find_symbol id = Some
+       b /\ load Mint32 @k*OSZ+524 = Some (Vptr b 0) (create_object stores
+       the same pointer at @460 and @524; ObjOrigin.create_facts records
+       both); valid_pointer from scr_ok's word-0 load; the three symbols
+       outside live_bhvs (vm, unchecked).  COST OF THE NAIVE THREADING: obj_w
+       sits in Pobjc, hence in GP / INVk, so every open row CONCLUDING INV /
+       GP asks the new clause, at both XR (Hobj_cou_nt) and XT (Hobj_cou_t):
+       ghost_keeps_r's set42, addf, sumf, sit, gsfr (5); rest_keeps'
+       native_res_on (open_sites), sc_keep, wd_keep, an_keep, dtf_keep (5);
+       pre_keep, post_keep (2) = 12.  (native_vals, sc_pre/free, wd_pre/free/
+       dp, dtf_ff take INV as premise only; Hobj_ter_ctr / step_act rows read
+       Pobjl as premise only; Hcam_ow_res is a footprint row.)
+       CHEAPER DESIGN (multi-session): split obj_w = core /\ bhv_w and state
+       the open rows over core; prove bhv_w across each row from the
+       footprint its statement already gives (set42/addf/sumf/sit/an:
+       explicit stores below @456; dtf: those plus a find_floor_height run,
+       whose footprint must come from a proved body; gsfr: SFPn, (524,528) is
+       an XBn window so no slot's @524 moves; sc/wd: unchanged_on off the new
+       slot + create_facts' @524).  Then only native_res_on, pre_keep,
+       post_keep (3) ask more.  Needs GP / INVk / BhvStep's row dispatch
+       (Hinv_frame) restated around core: est. 2-3 sessions.
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.
