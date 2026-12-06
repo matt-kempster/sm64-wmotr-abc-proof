@@ -1727,6 +1727,30 @@ all in `Unwired/`, and the theorem moved nowhere. See
        tab_at needs a tab_at_scr_my variant excluding (Mint32, O_HSCOUNT);
        coin2_par's / rcount's HSTARS slot j is not k0.  Then an sri_g and
        srf_g's 27 case drop srf27_keep and sri_keep (-> 11).
+       2026-12-06 M19 FIELD 27 PROVED (srf27_keep, sri_keep: both TRUE as
+       stated, nothing restated; ghost_keeps_r 13 -> 11).  NEW HsKeep.v (spine,
+       between StoreKeeps and ObjStep): obj_w_hs = obj_w across any change
+       confined to slot k0's [244, 248) given runs k0 HSTARS = false (red_ok
+       reads the counter by oBehavior: hs_tie, from coin2_ok's hsl_ok, turns
+       that into runs; tab row 1 via the new tab_at_hs, a tab_at_scr_my
+       variant; coin2_par's / rcount's star j runs HSTARS, so j <> k0 --
+       coin2_at_d / rcount_d restate those keeps inline).  hs_pc: Pc across
+       a non-pointer 4-byte store there, given also runs k0 MARIOS = false
+       (Mario's slot is not k0, from ow_mvm); PhiW by k_all_wc with Q = the
+       other slots, Qy = k0 re-pinned (coll1 / lowp1 / can1: cells 164, 304,
+       508, 520 off the store).  rnd_ne (vm): no bhvMario /
+       bhvHiddenRedCoinStar state is at a SET_RANDOM_FLOAT / SET_RANDOM_INT
+       word; sri_fld (vm): SET_RANDOM_INT's one field is 27.  ObjStep.hs_g
+       (Qfam_tab carries "neither" from st to st0) -> srf27_g (srf_g now
+       proves all of srf_keep) and sri_g; ghost_keeps_of takes srf_keep and
+       sri_keep.  REUSE for natives: bhv_1up_hidden_in_pole_trigger_loop's
+       bump is o1UpHiddenTimesTriggered = rawData[27] of the nearest
+       bhvHidden1upInPole (hs_pc + StoreKeeps.deact_pc), but it needs a walk
+       of obj_check_if_collided_with_object + cur_obj_nearest_object_with_
+       behavior first.
+       TRAP: `unfold OW.O_HSCOUNT, RAW_OFF` order matters (unfold is
+       sequential: RAW_OFF first leaves O_HSCOUNT's RAW_OFF folded; lia then
+       fails with "Cannot find witness").
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.
