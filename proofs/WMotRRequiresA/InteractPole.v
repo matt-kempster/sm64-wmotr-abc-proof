@@ -786,4 +786,85 @@ Section IP.
       + exfalso. apply skip_inv in HIF as (_ & _ & E). exact (Hn E).
   Qed.
 
+  Lemma ip_X_spec : forall m k le t le' m' out, Inv m -> 0 <= k < IF.NSL -> k <> km ->
+    le ! INT._m = Some (Vptr bm Ptrofs.zero) -> le ! INT._o = Some (Vptr pb (Ptrofs.repr (k * IF.SLOT))) ->
+    exec_stmt function_entry2 ge empty_env le m ip_X t le' m' out ->
+    (out = Out_normal /\ m' = m) \/ (out = Out_return (Some (Vint Int.one, tuint)) /\ grab_post m m' k).
+  Proof.
+    intros m k le t le' m' out HI Hk Nk Lm Lo Hx.
+    cbv [ip_X INT.f_interact_pole fn_body] in Hx.
+    apply seq_inv in Hx as [(t1 & le1 & m1 & t2 & HB1 & Hx) | (HB1 & Hn)];
+      [ | exfalso; exact (Hn (proj2 (so_mem _ _ _ _ _ _ _ _ _ HB1 eq_refl))) ].
+    destruct (so_mem _ _ _ _ _ _ _ _ _ HB1 eq_refl) as [-> _].
+    assert (Lm1 : le1 ! INT._m = Some (Vptr bm Ptrofs.zero))
+      by (rewrite (so_keep _ _ _ _ _ _ _ _ _ INT._m HB1 eq_refl ltac:(vm_compute; reflexivity)); exact Lm).
+    assert (Lo1 : le1 ! INT._o = Some (Vptr pb (Ptrofs.repr (k * IF.SLOT))))
+      by (rewrite (so_keep _ _ _ _ _ _ _ _ _ INT._o HB1 eq_refl ltac:(vm_compute; reflexivity)); exact Lo).
+    clear HB1.
+    apply if_inv in Hx as (v & b & _ & _ & Hx). destruct b.
+    2: { apply skip_inv in Hx as (-> & _ & ->). left. auto. }
+    apply seq_inv in Hx as [(t3 & le2 & m2 & t4 & HC1 & Hx) | (HC1 & Hn)];
+      [ | exfalso; exact (Hn (proj2 (so_mem _ _ _ _ _ _ _ _ _ HC1 eq_refl))) ].
+    destruct (so_mem _ _ _ _ _ _ _ _ _ HC1 eq_refl) as [-> _].
+    assert (Lm2 : le2 ! INT._m = Some (Vptr bm Ptrofs.zero))
+      by (rewrite (so_keep _ _ _ _ _ _ _ _ _ INT._m HC1 eq_refl ltac:(vm_compute; reflexivity)); exact Lm1).
+    assert (Lo2 : le2 ! INT._o = Some (Vptr pb (Ptrofs.repr (k * IF.SLOT))))
+      by (rewrite (so_keep _ _ _ _ _ _ _ _ _ INT._o HC1 eq_refl ltac:(vm_compute; reflexivity)); exact Lo1).
+    clear HC1.
+    apply if_inv in Hx as (v' & b' & _ & _ & Hx). destruct b'.
+    2: { apply skip_inv in Hx as (-> & _ & ->). left. auto. }
+    right. exact (sg_spec m k le2 t4 le' m' out HI Hk Nk Lm2 Lo2 Hx).
+  Qed.
+
+  (* a collided slot is not Mario's (Hcl, InteractFoot's world at the call) *)
+  Hypothesis Hcl : forall i v, 0 <= i < 4 ->
+    Mem.load Mint32 m0 pb (km * IF.SLOT + 120 + 4 * i) = Some v ->
+    v = Vint Int.zero \/ exists k, 0 <= k < IF.NSL /\ k <> km /\ v = Vptr pb (Ptrofs.repr (k * IF.SLOT)).
+
+  Lemma coll_ne : forall k, IF.coll_at pb km m0 k -> k <> km.
+  Proof.
+    intros k (Hk & n & i & Ln & Hi & Hi4 & Li) E. subst k.
+    destruct (Hcl i _ ltac:(lia) Li) as [E | (k' & Hk' & N & E)]; [ discriminate E | ].
+    assert (E2 : Ptrofs.repr (km * IF.SLOT) = Ptrofs.repr (k' * IF.SLOT)) by congruence.
+    clear E. rename E2 into E. apply N. apply (f_equal Ptrofs.unsigned) in E.
+    rewrite !Ptrofs.unsigned_repr in E by (unfold IF.SLOT, IF.NSL in *; rewrite CollWalk.maxu; lia).
+    unfold IF.SLOT in E. lia.
+  Qed.
+
+  (* ==================================================================== *)
+  (* THE VALUE LEMMA: the real interact_pole on Mario and a collided slot  *)
+  (* ==================================================================== *)
+  Theorem pole_val : forall m k ty t m' vr, Inv m -> IF.coll_at pb km m0 k ->
+    eval_funcall function_entry2 ge m (Internal INT.f_interact_pole)
+      [Vptr bm Ptrofs.zero; Vint ty; Vptr pb (Ptrofs.repr (k * IF.SLOT))] t m' vr ->
+    (m' = m /\ vr = Vint Int.zero) \/ (vr = Vint Int.one /\ grab_post m m' k).
+  Proof.
+    intros m k ty t m' vr HI Hk H.
+    pose proof (coll_ne k Hk) as Nk. pose proof (proj1 Hk) as Hkr.
+    destruct (IF.fentry_r lp _ _ _ _ _ _ H eq_refl) as (le & le' & out & Hb & Hx & Ho).
+    let p := eval cbv [INT.f_interact_pole fn_params] in (fn_params INT.f_interact_pole) in
+    change (fn_params INT.f_interact_pole) with p in Hb.
+    cbn [bind_parameter_temps] in Hb. injection Hb as <-.
+    match type of Hx with exec_stmt _ _ _ ?L _ _ _ _ _ _ =>
+      assert (Lm : L ! INT._m = Some (Vptr bm Ptrofs.zero)) by (le_simp; reflexivity);
+      assert (Lo : L ! INT._o = Some (Vptr pb (Ptrofs.repr (k * IF.SLOT)))) by (le_simp; reflexivity) end.
+    rewrite ip_shape in Hx.
+    apply seq_inv in Hx as [(t1 & le1 & m1 & t2 & HA & Hx) | (HA & Hn)];
+      [ | exfalso; exact (Hn (proj2 (so_mem _ _ _ _ _ _ _ _ _ HA ltac:(vm_compute; reflexivity)))) ].
+    destruct (so_mem _ _ _ _ _ _ _ _ _ HA ltac:(vm_compute; reflexivity)) as [-> _].
+    assert (Lm1 : le1 ! INT._m = Some (Vptr bm Ptrofs.zero))
+      by (rewrite (so_keep _ _ _ _ _ _ _ _ _ INT._m HA ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity)); exact Lm).
+    assert (Lo1 : le1 ! INT._o = Some (Vptr pb (Ptrofs.repr (k * IF.SLOT))))
+      by (rewrite (so_keep _ _ _ _ _ _ _ _ _ INT._o HA ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity)); exact Lo).
+    clear HA Lm Lo.
+    apply seq_inv in Hx as [(t3 & le2 & m2 & t4 & HX & Hr) | (HX & Hn)].
+    - destruct (ip_X_spec m k le1 t3 le2 m2 Out_normal HI Hkr Nk Lm1 Lo1 HX) as [(_ & ->) | (E & _)];
+        [ | discriminate E ].
+      apply ret_inv in Hr as (-> & rv & Erv & ->). apply ev_const in Erv. subst rv.
+      destruct Ho as (_ & Ho). cbn in Ho. injection Ho as <-. left. auto.
+    - destruct (ip_X_spec m k le1 t2 le' m' out HI Hkr Nk Lm1 Lo1 HX) as [(E & _) | (-> & G)];
+        [ exfalso; exact (Hn E) | ].
+      destruct Ho as (_ & Ho). cbn in Ho. injection Ho as <-. right. auto.
+  Qed.
+
 End IP.
