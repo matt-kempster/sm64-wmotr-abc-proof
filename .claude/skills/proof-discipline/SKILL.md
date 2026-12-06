@@ -1932,11 +1932,37 @@ all in `Unwired/`, and the theorem moved nowhere. See
        block is SafeB (HSafeB_scr), obj_w's scr_ok makes its word i+1 that
        pointer, mwf_real_chase_step.  ghost_keeps_of now takes par51 / la.
        TRAP: in ObjStep (Z scope) write `(v_i st + 1)%nat`.
-       NEXT cheapest (unverified): hbo_keep (SET_HITBOX_WITH_OFFSET: hb_pc's
-       machinery plus @520 downOffset; census its users first, as hb_cls)
-       or sit_keep (field 42; sole reachable user bhvKoopaShellFlame, off
-       WMotR's spawn graph -- needs a Qfam / closure fact).  sumf_keep writes
-       oPos (obj_w reads it): not cheap.
+       2026-12-06 M22: two keeps TRUE as stated and PROVED; ghost_keeps_r
+       8 -> 6 (left: set42, addf, sumf, sit, begin_ok, gsfr).
+       (1) hbo_keep (SET_HITBOX_WITH_OFFSET): census (playground/ProbeHbo.v)
+       -- only bhv1Up / bhv1UpWalking / bhv1UpRunningAway /
+       bhvHidden1UpInPole word 3, (30, 30, 0); no bhvMario / pole / sp
+       state (HbKeep.hbo_cls, vm).  HbKeep's hole WIDENED [504,512) ->
+       [504,524) in DB (Kd) and HB (Hz0): @520 is read by pole_pin (new
+       HbKeep.pin_at_eq_hd: 520 kept only at a POLES slot) and row 4
+       (tab_at_hbm now also excludes 520, kept at MARIOS slots); DB's new
+       HD hypothesis = "520 kept at MARIOS or POLES slots" (hb case: k0 runs
+       neither; hbm case: the store is at 504/508, Hz0M).  ObjStep.hb_gp's
+       bound is 524 too; ObjStep.hbo_g = three hb_gp stores.
+       (2) lcd_keep (LOAD_COLLISION_DATA): NEW LcdKeep.v (spine, between
+       HbKeep and ObjStep): obj_w_lc (DB's copy with the hole at k0's
+       [536,540) and coll_pin at k0 supplied, Hcp), lcd_pc (Pc across a
+       cvok-Pv pointer store at @536: PhiW keeps EVERY slot whole -- owinc
+       stops at 532 -- so k_all_wc with Qt = Qy = False, as ObjFld).
+       ObjStep.lcd_ops_ok (vm: opc 42 -> LIDS + LIDM or BOXS + BOXM at
+       offset 0, script in behavior_data) and lcd_g (SafeB as la_g; coll_pin
+       via Qfam_id + runs_Vo).
+       OPEN begin_ok: TRUE of real states but NOT derivable from GP: obj_w
+       pins nothing at oBehavior @524 (only is_bhv tests read it), so the
+       row quantifies over phantom oBehavior.  Discharge = new obj_w clause
+       (in rings -> @524 = Vptr (live script block) 0; boolean form for the
+       boot witness), carried by every obj_w keeper (~7 record sites +
+       PK.obj_w_slots_h users), the spawn row (create_object's store) and
+       unload, plus a Mem.perm fact for bhvHauntedChair / bhvMadPiano /
+       bhvMessagePanel's blocks (valid_pointer at 0): multi-session.
+       NEXT cheapest (unverified): sit_keep (field 42; sole reachable user
+       bhvKoopaShellFlame, off WMotR's spawn graph -- needs a Qfam / closure
+       fact).  sumf_keep writes oPos (obj_w reads it): not cheap.
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.

@@ -22,8 +22,12 @@
 (*     oPosY is a cannon seat, can_not_low; any other k0 runs no special   *)
 (*     script, and usedObj does, ObjWorld.tie_ok) and Mario's slot (not    *)
 (*     k0, Rm).                                                            *)
-(* obj_w_hb: obj_w across any change confined to k0's [504, 512).          *)
+(* obj_w_hb: obj_w across any change confined to k0's [504, 524).          *)
 (* hb_pc: ClearKeep.Pc across one such store.                              *)
+(* M22: the hole is [504, 524) so that SET_HITBOX_WITH_OFFSET's down       *)
+(* offset (@520, BhvStep.hbo_keep) is one more such store: @520 is read by *)
+(* pole_pin (a bhvPoleGrabbing slot), row 4 (a bhvMario slot) and PhiW's   *)
+(* pole / Mario cells, none of them at a 1-Up slot (hbo_cls).             *)
 (* ======================================================================= *)
 
 From Coq Require Import ZArith Lia List Bool.
@@ -101,49 +105,49 @@ Proof.
 Qed.
 
 (* the same with a bhvMario slot's height cell kept OR set to 160.0f
-   (M21, SET_HITBOX at Mario's slot) *)
+   (M21, SET_HITBOX at Mario's slot); M22: the down-offset cell (520) too
+   is read only at a bhvMario slot (row 4) *)
 Lemma tab_at_hbm : forall ge pool m m' k,
   (forall id, In id OW.tab_scripts -> OW.runs ge pool m' k id = OW.runs ge pool m k id) ->
-  (forall c, In c OW.tab_cells -> c <> (Mfloat32, HITBOX_H_OFF) ->
+  (forall c, In c OW.tab_cells -> c <> (Mfloat32, HITBOX_H_OFF) -> c <> (Mfloat32, HITBOX_DOWN_OFF) ->
      Mem.load (fst c) m' pool (k * OW.OSZ + snd c) = Mem.load (fst c) m pool (k * OW.OSZ + snd c)) ->
+  (OW.runs ge pool m k OW.MARIOS = true ->
+     Mem.load Mfloat32 m' pool (k * OW.OSZ + HITBOX_DOWN_OFF) = Mem.load Mfloat32 m pool (k * OW.OSZ + HITBOX_DOWN_OFF)) ->
   (OW.runs ge pool m k OW.MARIOS = true ->
      Mem.load Mfloat32 m' pool (k * OW.OSZ + HITBOX_H_OFF) = Mem.load Mfloat32 m pool (k * OW.OSZ + HITBOX_H_OFF)
      \/ Mem.load Mfloat32 m' pool (k * OW.OSZ + HITBOX_H_OFF) = Some (Vsingle OW.MH_160)) ->
   (OW.lid_at ge pool m k -> OW.lid_at ge pool m' k) ->
   OW.tab_at ge pool m k -> OW.tab_at ge pool m' k.
 Proof.
-  intros ge pool m m' k R L LY LL H. unfold OW.tab_at in *. rewrite forallb_forall in *. intros r Hr.
+  intros ge pool m m' k R L LD LY LL H. unfold OW.tab_at in *. rewrite forallb_forall in *. intros r Hr.
   specialize (H r Hr). destruct (OW.tab_rows r Hr) as [-> | (Hsr & Hcr & Hfr)]; [ exact (LL H) | ].
   assert (Ec : OW.runs ge pool m k (OW.tr_s r) = true -> forall o,
             OW.tr_chk r o (OW.rd_cells m pool (k * OW.OSZ) (OW.tr_cells r)) = true ->
             OW.tr_chk r o (OW.rd_cells m' pool (k * OW.OSZ) (OW.tr_cells r)) = true).
   { intros Rm o Hc.
-    assert (Erd : forall cs, (forall c, In c cs -> In c OW.tab_cells /\ c <> (Mfloat32, HITBOX_H_OFF)) ->
+    assert (Erd : forall cs, (forall c, In c cs -> In c OW.tab_cells /\ c <> (Mfloat32, HITBOX_H_OFF)
+                                 /\ c <> (Mfloat32, HITBOX_DOWN_OFF)) ->
               OW.rd_cells m' pool (k * OW.OSZ) cs = OW.rd_cells m pool (k * OW.OSZ) cs).
     { intros cs Hcs. unfold OW.rd_cells. apply map_ext_in. intros c Hc'. rewrite !CM.load_eq.
-      destruct (Hcs c Hc') as (A & B). exact (L c A B). }
+      destruct (Hcs c Hc') as (A & B & B2). exact (L c A B B2). }
     unfold OW.slot_tab in Hr.
     destruct Hr as [<- | [<- | [<- | [<- | []]]]].
     - rewrite Erd; [ exact Hc | ]. intros c Hc'. split; [ exact (Hcr c Hc') | ].
-      cbn [OW.tr_cells In] in Hc'. intros E; subst c.
-      repeat (destruct Hc' as [Hc' | Hc']; [ discriminate Hc' | ]). exact Hc'.
+      cbn [OW.tr_cells In] in Hc'. split; intros E; subst c;
+      repeat (destruct Hc' as [Hc' | Hc']; [ discriminate Hc' | ]); exact Hc'.
     - rewrite Erd; [ exact Hc | ]. intros c Hc'. split; [ exact (Hcr c Hc') | ].
-      cbn [OW.tr_cells In] in Hc'. intros E; subst c.
-      repeat (destruct Hc' as [Hc' | Hc']; [ discriminate Hc' | ]). exact Hc'.
+      cbn [OW.tr_cells In] in Hc'. split; intros E; subst c;
+      repeat (destruct Hc' as [Hc' | Hc']; [ discriminate Hc' | ]); exact Hc'.
     - exfalso. unfold OW.tab_scripts in Hsr. cbn [OW.tr_s OW.LID_ROW In] in Hsr.
       repeat (destruct Hsr as [E | Hsr]; [ vm_compute in E; discriminate E | ]). exact Hsr.
     - cbn [OW.tr_s OW.tr_chk OW.tr_cells] in *. unfold OW.my_cells, OW.rd_cells in *. cbn [map fst snd] in *.
       rewrite !CM.load_eq in *.
       assert (E1 : Mem.load Mfloat32 m' pool (k * OW.OSZ + O_POSY) = Mem.load Mfloat32 m pool (k * OW.OSZ + O_POSY)).
-      { refine (L (Mfloat32, O_POSY) _ _);
+      { refine (L (Mfloat32, O_POSY) _ _ _);
           [ unfold OW.tab_cells; cbn [In]; repeat (first [ left; reflexivity | right ])
-          | intros E; injection E as E; unfold O_POSY, RAW_OFF, HITBOX_H_OFF in E; lia ]. }
-      assert (E2 : Mem.load Mfloat32 m' pool (k * OW.OSZ + HITBOX_DOWN_OFF)
-                   = Mem.load Mfloat32 m pool (k * OW.OSZ + HITBOX_DOWN_OFF)).
-      { refine (L (Mfloat32, HITBOX_DOWN_OFF) _ _);
-          [ unfold OW.tab_cells; cbn [In]; repeat (first [ left; reflexivity | right ])
-          | intros E; injection E as E; unfold HITBOX_DOWN_OFF, HITBOX_H_OFF in E; lia ]. }
-      rewrite E1, E2.
+          | intros E; injection E as E; unfold O_POSY, RAW_OFF, HITBOX_H_OFF in E; lia
+          | intros E; injection E as E; unfold O_POSY, RAW_OFF, HITBOX_DOWN_OFF in E; lia ]. }
+      rewrite E1, (LD Rm).
       destruct (LY Rm) as [E | E]; rewrite E; [ exact Hc | exact (my_chk_160 _ _ _ _ Hc) ]. }
   pose proof (R (OW.tr_s r) Hsr) as Rr.
   unfold OW.row_b in *. unfold OW.runs, OW.sym_is in Rr, Ec.
@@ -155,16 +159,57 @@ Proof.
   rewrite (Hfr (Ptrofs.unsigned o') (Ptrofs.unsigned o2)). exact (Ec eq_refl _ H).
 Qed.
 
+(* M22: ObjWorld.pin_at_eq with the down-offset cell (520) kept only at a
+   bhvPoleGrabbing slot (pole_pin, its one reader in the identity pins) *)
+Lemma pin_at_eq_hd : forall ge pool m m' k,
+  (forall id, In id [OW.POLES; OW.CANS] -> OW.runs ge pool m' k id = OW.runs ge pool m k id) ->
+  (forall ch off, In off OW.pin_offs0 -> off <> HITBOX_DOWN_OFF -> ch = Mint32 \/ ch = Mfloat32 ->
+     Mem.load ch m' pool (k * OW.OSZ + off) = Mem.load ch m pool (k * OW.OSZ + off)) ->
+  (OW.runs ge pool m k OW.POLES = true ->
+     Mem.load Mfloat32 m' pool (k * OW.OSZ + HITBOX_DOWN_OFF) = Mem.load Mfloat32 m pool (k * OW.OSZ + HITBOX_DOWN_OFF)) ->
+  (OW.can_pin ge pool m k -> OW.can_pin ge pool m' k) ->
+  (OW.can_traj ge pool m k -> OW.can_traj ge pool m' k) ->
+  (OW.tab_at ge pool m k -> OW.tab_at ge pool m' k) ->
+  OW.pin_at ge pool m k -> OW.pin_at ge pool m' k.
+Proof.
+  intros ge pool m m' k R L LD Dk Ct Tk (T & P & D & Tr & Tb).
+  assert (Lt0 := L Mint32 O_INTERACT_TYPE ltac:(unfold OW.pin_offs0; cbn [In]; tauto)
+                   ltac:(unfold O_INTERACT_TYPE, RAW_OFF, HITBOX_DOWN_OFF; lia) ltac:(tauto)).
+  assert (Lx0 := L Mfloat32 O_POSX ltac:(unfold OW.pin_offs0; cbn [In]; tauto)
+                   ltac:(unfold O_POSX, RAW_OFF, HITBOX_DOWN_OFF; lia) ltac:(tauto)).
+  assert (Ly0 := L Mfloat32 O_POSY ltac:(unfold OW.pin_offs0; cbn [In]; tauto)
+                   ltac:(unfold O_POSY, RAW_OFF, HITBOX_DOWN_OFF; lia) ltac:(tauto)).
+  assert (Lz0 := L Mfloat32 O_POSZ ltac:(unfold OW.pin_offs0; cbn [In]; tauto)
+                   ltac:(unfold O_POSZ, RAW_OFF, HITBOX_DOWN_OFF; lia) ltac:(tauto)).
+  assert (Lp0 := L Mint32 OW.O_BPARAMS ltac:(unfold OW.pin_offs0; cbn [In]; tauto)
+                   ltac:(unfold OW.O_BPARAMS, RAW_OFF, HITBOX_DOWN_OFF; lia) ltac:(tauto)).
+  split; [ | split; [ | split; [ exact (Dk D) | split; [ exact (Ct Tr) | exact (Tk Tb) ] ] ] ].
+  - intros t Lt. rewrite Lt0 in Lt. destruct (T t Lt) as (T1 & T2 & T3).
+    rewrite (R OW.POLES (or_introl eq_refl)), (R OW.CANS (or_intror (or_introl eq_refl))).
+    split; [ exact T1 | split; [ exact T2 | ] ].
+    intros Hc Ht. destruct (T3 Hc Ht) as (x & z & y & dj & Hin & Hdj & Lx & Ly & Lz).
+    exists x, z, y, dj. rewrite Lx0, Ly0, Lz0. exact (conj Hin (conj Hdj (conj Lx (conj Ly Lz)))).
+  - intros Hp. rewrite (R OW.POLES (or_introl eq_refl)) in Hp.
+    destruct (P Hp) as (x & z & base & top & p & Hin & Lx & Ly & Lz & Ld & Lp & Ep).
+    exists x, z, base, top, p. rewrite Lx0, Ly0, Lz0, (LD Hp), Lp0.
+    exact (conj Hin (conj Lx (conj Ly (conj Lz (conj Ld (conj Lp Ep)))))).
+Qed.
+
 (* ---------------------------------------------------------------------- *)
-(* 1. obj_w across a change of slot k0's [504, 512)                       *)
+(* 1. obj_w across a change of slot k0's [504, 524) (M22: was [504, 512); *)
+(*    the down offset @520 is read at a pole or bhvMario slot only, HD)   *)
 (* ---------------------------------------------------------------------- *)
 Section DB.
   Variables (m m' : mem) (ge : genv) (pool : block) (k0 : Z).
 
-  (* the pool unchanged at every slot's bytes, except k0's [504, 512) *)
+  (* the pool unchanged at every slot's bytes, except k0's [504, 524) *)
   Hypothesis Kd : forall ch k off, 0 <= off -> off + size_chunk ch <= OW.OSZ ->
-    (k <> k0 \/ off + size_chunk ch <= 504 \/ 512 <= off) ->
+    (k <> k0 \/ off + size_chunk ch <= 504 \/ 524 <= off) ->
     Mem.load ch m' pool (k * OW.OSZ + off) = Mem.load ch m pool (k * OW.OSZ + off).
+  (* M22: the down offset (520) kept at a bhvMario or bhvPoleGrabbing slot
+     (row 4 and pole_pin, its readers) *)
+  Hypothesis HD : forall k, OW.runs ge pool m k OW.MARIOS = true \/ OW.runs ge pool m k OW.POLES = true ->
+    Mem.load Mfloat32 m' pool (k * OW.OSZ + HITBOX_DOWN_OFF) = Mem.load Mfloat32 m pool (k * OW.OSZ + HITBOX_DOWN_OFF).
   (* a bhvMario slot's hitbox height (row 4) kept or 160.0f after (M21:
      this replaced "k0 runs no bhvMario"), and k0's interact type is not
      POLE *)
@@ -181,7 +226,7 @@ Section DB.
     OW.O_NCOLL, OW.O_COLLS, OW.O_BPARAMS, RAW_OFF in *; cbn [size_chunk]; lia.
 
   Lemma ld32_d : forall k off, 0 <= off -> off + 4 <= OW.OSZ ->
-    (k <> k0 \/ off + 4 <= 504 \/ 512 <= off) ->
+    (k <> k0 \/ off + 4 <= 504 \/ 524 <= off) ->
     OW.ld32 m' pool (k * OW.OSZ + off) = OW.ld32 m pool (k * OW.OSZ + off).
   Proof. intros k off A B C. unfold OW.ld32. rewrite !CM.load_eq. apply Kd; assumption. Qed.
 
@@ -495,17 +540,21 @@ Section DB.
         * erewrite Kbm; [ exact Lu | right; cbn [In]; repeat (first [ left; reflexivity | right ]) ].
         * exact (sp_vm_d k Sk).
     - intros k Hk.
-      apply (OW.pin_at_eq ge pool m m' k (fun id _ => runs_d k id)); [ | | exact (can_traj_d k) | | exact (Cpin k Hk) ].
-      3: { apply (tab_at_hbm ge pool m m' k (fun id _ => runs_d k id)).
-           - intros c Hc Nc. unfold OW.tab_cells in Hc. cbn [In] in Hc.
-             repeat (destruct Hc as [<- | Hc]; [ first [ exfalso; exact (Nc eq_refl) | cbn [fst snd]; apply Kd; sd ] | ]).
+      apply (pin_at_eq_hd ge pool m m' k (fun id _ => runs_d k id)); [ | | | exact (can_traj_d k) | | exact (Cpin k Hk) ].
+      4: { apply (tab_at_hbm ge pool m m' k (fun id _ => runs_d k id)).
+           - intros c Hc Nc Nd. unfold OW.tab_cells in Hc. cbn [In] in Hc.
+             repeat (destruct Hc as [<- | Hc]; [ first [ exfalso; exact (Nc eq_refl) | exfalso; exact (Nd eq_refl)
+                                                       | cbn [fst snd]; apply Kd; sd ] | ]).
              destruct Hc.
+           - exact (fun R => HD k (or_introl R)).
            - exact (HY k).
            - exact (lid_at_d k). }
-      + intros ch off Hoff Hch.
+      + intros ch off Hoff Nd Hch.
         assert (Hs : size_chunk ch = 4) by (destruct Hch as [-> | ->]; reflexivity).
         unfold OW.pin_offs0 in Hoff. cbn [In] in Hoff.
-        apply Kd; rewrite ?Hs; destruct Hoff as [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]; sd.
+        destruct Hoff as [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]];
+          first [ exfalso; exact (Nd eq_refl) | apply Kd; rewrite ?Hs; sd ].
+      + exact (fun R => HD k (or_intror R)).
       + apply (OW.can_pin_eq ge pool m m' k); [ apply ld32_d; sd | apply Kd; sd ].
     - (* coin #2 (its parent's counter: a hidden-star slot), the count (hidden-star
          slots), the tie, the hidden star (off the hole) *)
@@ -853,7 +902,8 @@ Section HB.
   Hypothesis Hch : size_chunk ch = 4.
   Hypothesis Hv : BhvStep.cvok (fun _ => False) ch v.
   Variable z0 : Z.
-  Hypothesis Hz0 : k0 * OW.OSZ + 504 <= z0 /\ z0 + 4 <= k0 * OW.OSZ + 512.
+  (* M22: [504, 524) (was [504, 512)): SET_HITBOX_WITH_OFFSET's down offset @520 too *)
+  Hypothesis Hz0 : k0 * OW.OSZ + 504 <= z0 /\ z0 + 4 <= k0 * OW.OSZ + 524.
   Hypothesis S : Mem.store ch g pool z0 v = Some m1.
 
   Lemma LO : forall ch' b z, b <> pool -> Mem.load ch' m1 b z = Mem.load ch' g b z.
@@ -863,9 +913,9 @@ Section HB.
     Mem.load ch' m1 b z = Mem.load ch' g b z.
   Proof. intros id b ch' z Hs N. apply LO. exact (ObjExit.SNE lp _ _ _ _ Hs Hpool N). Qed.
 
-  (* a cell of slot j, off k0's [504, 512) *)
+  (* a cell of slot j, off k0's [504, 524) *)
   Lemma LPw : forall ch' z j, j * OW.OSZ <= z -> z + size_chunk ch' <= j * OW.OSZ + OW.OSZ ->
-    (j <> k0 \/ z + size_chunk ch' <= k0 * OW.OSZ + 504 \/ k0 * OW.OSZ + 512 <= z) ->
+    (j <> k0 \/ z + size_chunk ch' <= k0 * OW.OSZ + 504 \/ k0 * OW.OSZ + 524 <= z) ->
     Mem.load ch' m1 pool z = Mem.load ch' g pool z.
   Proof.
     intros ch' z j A B C. apply (Mem.load_store_other _ _ _ _ _ _ S). right. rewrite Hch.
@@ -875,7 +925,7 @@ Section HB.
   Qed.
 
   Lemma LPs : forall ch' k off, 0 <= off -> off + size_chunk ch' <= OW.OSZ ->
-    (k <> k0 \/ off + size_chunk ch' <= 504 \/ 512 <= off) ->
+    (k <> k0 \/ off + size_chunk ch' <= 504 \/ 524 <= off) ->
     Mem.load ch' m1 pool (k * OW.OSZ + off) = Mem.load ch' g pool (k * OW.OSZ + off).
   Proof.
     intros ch' k off A B C. apply (LPw ch' _ k); [ lia | lia | ].
@@ -1228,14 +1278,16 @@ Section HB.
 
   (* M21: obj_w given row 4's height cell kept or 160.0f after, and k0's
      type not POLE (ow1 below, and ow1M at a bhvMario slot) *)
-  Lemma ow1g : (forall k, OW.runs G pool g k OW.MARIOS = true ->
+  Lemma ow1g : (forall k, OW.runs G pool g k OW.MARIOS = true \/ OW.runs G pool g k OW.POLES = true ->
+      Mem.load Mfloat32 m1 pool (k * OW.OSZ + HITBOX_DOWN_OFF) = Mem.load Mfloat32 g pool (k * OW.OSZ + HITBOX_DOWN_OFF)) ->
+    (forall k, OW.runs G pool g k OW.MARIOS = true ->
       Mem.load Mfloat32 m1 pool (k * OW.OSZ + HITBOX_H_OFF) = Mem.load Mfloat32 g pool (k * OW.OSZ + HITBOX_H_OFF)
       \/ Mem.load Mfloat32 m1 pool (k * OW.OSZ + HITBOX_H_OFF) = Some (Vsingle OW.MH_160)) ->
     (forall t, Mem.load Mint32 g pool (k0 * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t) ->
        Int.unsigned t <> INTERACT_POLE) ->
     OW.obj_w G bm m1.
   Proof.
-    intros HY Htp.
+    intros HD HY Htp.
     destruct Hg as (_ & _ & _ & _ & How).
     assert (K : forall id b, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false -> Genv.find_symbol G id = Some b ->
               forall ch' z, Mem.load ch' m1 b z = Mem.load ch' g b z).
@@ -1268,12 +1320,15 @@ Section HB.
     assert (KSc : forall s b, In s (map v_s vm_tab) -> Genv.find_symbol G s = Some b ->
               forall ch' z, Mem.load ch' m1 b z = Mem.load ch' g b z).
     { intros s b Hin Hs ch' z. destruct (ObjExit.scr_ids_ne s Hin) as (_ & N2). exact (LOs s b ch' z Hs N2). }
-    exact (obj_w_hb g m1 G pool k0 LPs HY Htp Hpool bm K KS KC Kbm KSc How).
+    exact (obj_w_hb g m1 G pool k0 LPs HD HY Htp Hpool bm K KS KC Kbm KSc How).
   Qed.
 
   Lemma ow1 : OW.obj_w G bm m1.
   Proof.
-    apply ow1g; [ | exact Ht_g ]. intros k R. left.
+    apply ow1g; [ | | exact Ht_g ].
+    { intros k R. apply LPs; [ unfold HITBOX_DOWN_OFF; lia | unfold HITBOX_DOWN_OFF, OW.OSZ; cbn [size_chunk]; lia | ].
+      left. intros ->. rewrite Rm, Rp in R. destruct R as [R | R]; discriminate R. }
+    intros k R. left.
     apply LPs; [ unfold HITBOX_H_OFF; lia | unfold HITBOX_H_OFF, OW.OSZ; cbn [size_chunk]; lia | ].
     left. intros ->. rewrite Rm in R. discriminate R.
   Qed.
@@ -1315,8 +1370,20 @@ Section HB.
       left. exact Nk.
   Qed.
 
+  Lemma Hz0M : z0 + 4 <= k0 * OW.OSZ + 512.
+  Proof. rewrite <- Hch. destruct Hval as [E | (E & -> & _)]; rewrite E; cbn [size_chunk]; lia. Qed.
+
+  Lemma HDM : forall k, OW.runs G pool g k OW.MARIOS = true \/ OW.runs G pool g k OW.POLES = true ->
+    Mem.load Mfloat32 m1 pool (k * OW.OSZ + HITBOX_DOWN_OFF) = Mem.load Mfloat32 g pool (k * OW.OSZ + HITBOX_DOWN_OFF).
+  Proof.
+    intros k _. destruct (Z.eq_dec k k0) as [-> | Nk].
+    - apply (Mem.load_store_other _ _ _ _ _ _ S). right. right. rewrite Hch. pose proof Hz0M. unfold HITBOX_DOWN_OFF. lia.
+    - apply LPs; [ unfold HITBOX_DOWN_OFF; lia | unfold HITBOX_DOWN_OFF, OW.OSZ; cbn [size_chunk]; lia | ].
+      left. exact Nk.
+  Qed.
+
   Lemma ow1M : OW.obj_w G bm m1.
-  Proof. exact (ow1g HYM HtM). Qed.
+  Proof. exact (ow1g HDM HYM HtM). Qed.
 
   Lemma nlp_mario : low_pole_obj g pool (k0 * OW.OSZ) -> False.
   Proof.
@@ -1361,7 +1428,7 @@ Section HB.
                 Mem.load ch' m1 b z' = Mem.load ch' g b z').
       { intros ch' b z' H. destruct (eq_block b pool) as [-> | Np]; [ | exact (LO _ _ _ Np) ].
         rewrite Ukm in H. destruct H as [N | H]; [ exfalso; exact (N eq_refl) | ].
-        apply (Mem.load_store_other _ _ _ _ _ _ S). right. rewrite Hch. pose proof Hz0. lia. }
+        apply (Mem.load_store_other _ _ _ _ _ _ S). right. rewrite Hch. pose proof Hz0. pose proof Hz0M. lia. }
       assert (CLm' : forall gp, closed_by gp g -> gp pool <> None ->
                 (forall id b, Genv.find_symbol G id = Some b -> gp b <> None) ->
                 exists gp', (forall b, gp b <> None -> gp' b <> None) /\ closed_by gp' m1).
@@ -1533,4 +1600,31 @@ Proof.
   cbn beta in H. unfold opc, w0 in H. rewrite Hw, Ho, Hz, Es, Pos.eqb_refl in H. change (35 =? 35) with true in H. cbn [andb implb] in H.
   apply andb_prop in H as [H1 H2].
   exact (conj (Int.same_if_eq _ _ H1) (Int.same_if_eq _ _ H2)).
+Qed.
+
+(* M22: SET_HITBOX_WITH_OFFSET's reachable words (vm): bhv1Up,
+   bhv1UpWalking, bhv1UpRunningAway, bhvHidden1UpInPole, each word 3,
+   (30, 30, down offset 0) -- none runs bhvMario, bhvPoleGrabbing or a
+   special script, none in the pole window *)
+Definition hbo_cls_b (st : vst) : bool :=
+  implb (opc st =? 43)
+    (negb (Pos.eqb (v_s st) OW.POLES) && negb (Pos.eqb (v_s st) OW.MARIOS)
+     && negb (existsb (Pos.eqb (v_s st)) OW.sp_scripts)).
+
+Lemma hbo_cls_ok : forallb hbo_cls_b vm_tab = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma hbo_cls : forall st w, In st vm_tab -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 43 ->
+  v_s st <> OW.POLES /\ v_s st <> OW.MARIOS /\ ~ In (v_s st) OW.sp_scripts.
+Proof.
+  intros st w Hst Hw Ho. pose proof (proj1 (forallb_forall _ _) hbo_cls_ok st Hst) as H.
+  unfold hbo_cls_b, opc, w0 in H. rewrite Hw, Ho in H. change (43 =? 43) with true in H. cbn [implb] in H.
+  apply andb_prop in H as [H H3]. apply andb_prop in H as [H1 H2].
+  apply negb_true_iff in H1, H2, H3.
+  split; [ intros E; rewrite E, Pos.eqb_refl in H1; discriminate H1 | ].
+  split; [ intros E; rewrite E, Pos.eqb_refl in H2; discriminate H2 | ].
+  intros Hin.
+  assert (E : existsb (Pos.eqb (v_s st)) OW.sp_scripts = true)
+    by (apply existsb_exists; exists (v_s st); split; [ exact Hin | apply Pos.eqb_refl ]).
+  rewrite E in H3. discriminate H3.
 Qed.

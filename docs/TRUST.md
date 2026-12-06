@@ -1718,7 +1718,13 @@ without pressing A".*
   4's values), **PROVED (2026-12-06 M21, true as stated)**: `HbKeep.hbm_pc` (PhiW across
   Mario's own [504, 512) by `HbKeep.m_all`, a sibling of `k_all_wc`; Mario's type is not
   POLE; no pole's height is 100 / 160, `pole_hb_ne`), supplied to `ObjStep.hb_g`.
-  `hbo_keep` open.
+  **`hbo_keep` PROVED (2026-12-06 M22, true as stated)** (`ObjStep.hbo_g`): its only
+  reachable words are bhv1Up / bhv1UpWalking / bhv1UpRunningAway / bhvHidden1UpInPole
+  word 3, (30, 30, down offset 0) (`HbKeep.hbo_cls`, vm), none running bhvMario,
+  bhvPoleGrabbing or a special script; HbKeep's hole was widened from [504, 512) to
+  [504, 524), @520 being read only by pole_pin (a bhvPoleGrabbing slot) and table row 4
+  (a bhvMario slot) on the obj_w side (`pin_at_eq_hd`, `tab_at_hbm`) and by pole / Mario
+  cells on the PhiW side (k0 is type-only there).
   SET_HOME (45) from `home_keep`: the three real pos -> home copies (fields 6-8 ->
   55-57), home not read by obj_w. SET_OBJ_PHYSICS (48) from `phys_keep`: six f32 stores of
   the script's real s16 halves (field 40 = hi(w1); 23 / 52 / 41 / 58 / 59 = the next halves
@@ -1732,7 +1738,11 @@ without pressing A".*
   store of word 1 (through the identity `segmented_to_virtual`, 2.2) into collisionData @536.
   obj_w DOES read @536 (`coll_pin`), and the only users are bhvCannonClosed /
   bhvExclamationBox, the LIDS / BOXS of coll_pin, so the discharge is the vm fact that their
-  word 1 is that mesh at offset 0. SCALE (50) from `scale_keep`: the real cur_obj_scale
+  word 1 is that mesh at offset 0. **`lcd_keep` PROVED (2026-12-06 M22, true as stated)**
+  (`ObjStep.lcd_g`, `LcdKeep.lcd_pc`): `lcd_ops_ok` (vm) is that fact; the family carries
+  LIDS / BOXS from st to st0, so coll_pin holds after at the slot; no other obj_w clause and
+  no PhiW frame (owinc stops at 532) reads @536; the stored block is SafeB by R7 as for
+  `la_keep`. SCALE (50) from `scale_keep`: the real cur_obj_scale
   (object_helpers, linked) stores (s16)(w) / 100.0f into the current slot's
   header.gfx.scale @44/48/52; obj_w reads only the node links @4/8/12 (users:
   bhvRedCoinStarMarker, bhvRotatingExclamationMark -- not Mario). BEGIN (0) from `begin_ok`,
@@ -1957,7 +1967,12 @@ without pressing A".*
   (obj_mark_for_deletion stores the same 0). `ghost_keeps_r` now asks 14
   (13 after M18: `sir_keep` proved, `srf_keep` narrowed to `srf27_keep`;
   11 after M19: `srf27_keep` and `sri_keep` proved, HsKeep; 8 after M21: `hbm_keep`,
-  `par51_ok`, `la_keep` proved).
+  `par51_ok`, `la_keep` proved; 6 after M22: `hbo_keep`, `lcd_keep` proved. `begin_ok`
+  stays open: TRUE of real states (oBehavior is the spawned script's address) but obj_w
+  pins nothing at @524 (only `is_bhv` tests read it), so over GP it quantifies over
+  phantom oBehavior values; discharging it needs a new obj_w clause (oBehavior = a live
+  script's block at offset 0) carried through every keeper and the spawn row, plus a
+  permission fact for the three compared symbols' blocks).
   **FOUND FALSE (2026-11-09): `set42_keep`, so `Hobj_cou_nt` / `Hobj_cou_t`
   and both capstones that take them are VACUOUS.** bhvPoleGrabbing's word 2 is
   SET_INT(oInteractType, POLE); words 3-4 SET_HITBOX(80, 1500); word 5 calls
