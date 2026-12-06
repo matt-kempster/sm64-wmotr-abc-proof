@@ -432,7 +432,8 @@ Section AN.
     { unfold OW.ld32. rewrite !CM.load_eq.
       apply (Mem.load_store_other _ _ _ _ _ _ S). right. right. unfold OW.O_CMD. cbn [size_chunk]. lia. }
     split; [ | split ].
-    - refine (ObjFld.fld_pc_t lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool k Hpool 356 368 _ ltac:(right; lia) g ga Mfloat32 _ _ Hg _ I S
+    - refine (ObjFld.fld_pc_t lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool k Hpool 356 368 _ ltac:(right; lia) g ga Mfloat32 _ _ Hg _
+                (fun _ => False) (fun b F => False_ind _ F) (fun b F => False_ind _ F) I S
                 (kt_home g ga Mfloat32 _ _ S ltac:(lia) ltac:(cbn [size_chunk]; lia) H28)
                 (kl_home g ga Mfloat32 _ _ S ltac:(lia) ltac:(cbn [size_chunk]; lia) NL)).
       + split; [ lia | split; [ lia | ] ]. intros off e _ _ Hu. unfold FieldWin.ucl in Hu. lia.

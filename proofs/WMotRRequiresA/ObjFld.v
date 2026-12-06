@@ -3,13 +3,15 @@
 (* keeps the objects phase's invariant ClearKeep.Pc (GOAL 2 objects,       *)
 (* 2026-11-08).  The field form of ObjGfl.                                  *)
 (*                                                                         *)
-(* A store of a non-pointer value (cvok: an int / float) into slot k0's    *)
+(* A store of a value (cvok Pv: an int / float, or (M21) a pointer to a   *)
+(* SafeB symbol's block) into slot k0's                                   *)
 (* bytes [k0*OSZ + d, k0*OSZ + n), where [d, n) misses every byte the      *)
 (* frames read: d >= 136, n <= 460, and every range off the frames'         *)
 (* common exclusions (156..160, 400..404, FieldWin's windows) misses       *)
 (* [d, n) (Hdn).  The windows are the census's (FieldWinCensus): the       *)
 (* fields the reachable script commands write and no clause reads.         *)
-(*   - MWF_real: an int store into the (SafeB) pool forges no pointer;     *)
+(*   - MWF_real: the store into the (SafeB) pool forges no pointer but to  *)
+(*     a SafeB symbol's block (PS, PG);                                    *)
 (*   - PhiW: RenderKeep.owinc (ccl_at) reads none of [d, n);               *)
 (*   - obj_w: PollKeep.SKc (ccl) reads none of it; the collision cells     *)
 (*     (118..136) lie below d;                                             *)
@@ -114,7 +116,11 @@ Section FLD.
   Variables (g m1 : mem) (ch : memory_chunk) (z0 : Z) (v0 : val).
   Hypothesis Hg : Pc g.
   Hypothesis Hz : k0 * OW.OSZ + d <= z0 /\ z0 + size_chunk ch <= k0 * OW.OSZ + n.
-  Hypothesis Hv : BhvStep.cvok (fun _ => False) ch v0.
+  (* the stored value: an int / float, or a pointer to a symbol's (SafeB) block (M21: Pv) *)
+  Variable Pv : block -> Prop.
+  Hypothesis PS : forall b, Pv b -> SafeB b.
+  Hypothesis PG : forall b, Pv b -> exists id, Genv.find_symbol G id = Some b.
+  Hypothesis Hv : BhvStep.cvok Pv ch v0.
   Hypothesis S : Mem.store ch g pool z0 v0 = Some m1.
 
   Lemma Dw : forall off e, (e <= 156 \/ 160 <= off) -> (e <= 400 \/ 404 <= off) -> FieldWin.ucl off e ->
@@ -156,7 +162,7 @@ Section FLD.
     intros ch' k off A B. destruct Hdn as (D1 & _). apply LPs; [ lia | unfold OW.OSZ; lia | right; left; lia ].
   Qed.
 
-  Lemma NV : BhvStep.nvB (fun _ => False) g m1.
+  Lemma NV : BhvStep.nvB Pv g m1.
   Proof. exact (BhvStep.nvB_store_c _ _ _ _ _ _ _ S Hv). Qed.
 
   Lemma NB : Mem.nextblock m1 = Mem.nextblock g.
@@ -186,7 +192,7 @@ Section FLD.
         * assert (A2 : gid <> OLP._gObjectPool) by (intros ->; vm_compute in Hk; discriminate Hk).
           rewrite (LOs _ _ _ _ H A2) in L. exact L.
         * rewrite (LOs _ _ _ _ H) in L by (vm_compute; discriminate). exact L.
-      + apply (BhvStep.closed_nvB SafeB (fun _ => False) g m1 NV (fun b F => False_ind _ F)).
+      + apply (BhvStep.closed_nvB SafeB Pv g m1 NV PS).
         * intros b Hb. exact (mwf_real_safe_valid lp bm bc oc0 SafeB g M b Hb).
         * intros b ofs b' o' Hb L. exact (mwf_real_chase_step lp bm bc oc0 SafeB g b ofs b' o' M Hb L).
   Qed.
@@ -227,8 +233,12 @@ Section FLD.
     rewrite LPs; [ exact Hk0 | lia | unfold OW.OSZ; cbn [size_chunk]; lia | right; cbn [size_chunk]; lia ].
   Qed.
 
-  Lemma CLm : forall gp, closed_by gp g -> closed_by gp m1.
-  Proof. intros gp Hc. exact (ObjExit.nvB_closed _ gp g m1 Hc NV NB (fun b F => False_ind _ F)). Qed.
+  Lemma CLm : forall gp, closed_by gp g -> (forall id b, Genv.find_symbol G id = Some b -> gp b <> None) ->
+    closed_by gp m1.
+  Proof.
+    intros gp Hc HS. apply (ObjExit.nvB_closed _ gp g m1 Hc NV NB).
+    intros b Pb. destruct (PG b Pb) as (id & Hid). exact (HS id b Hid).
+  Qed.
 
   Lemma phi1 : phiw lp bm m1.
   Proof.
@@ -287,7 +297,7 @@ Section FLD.
     assert (CL : forall gp, closed_by gp g -> gp pool <> None ->
               (forall id b, Genv.find_symbol G id = Some b -> gp b <> None) ->
               exists gp', (forall b, gp b <> None -> gp' b <> None) /\ closed_by gp' m1).
-    { intros gp HC _ _. exists gp. split; [ intros b H; exact H | exact (CLm gp HC) ]. }
+    { intros gp HC _ HS. exists gp. split; [ intros b H; exact H | exact (CLm gp HC HS) ]. }
     assert (FR : forall bt0 ot0 kk, In kk hs_ids ->
               Mem.load Mint32 g pool (u (Ptrofs.repr (km * OW.OSZ)) + 60) = Some (Vptr bt0 ot0) ->
               Mem.load Mint32 g pool (u (Ptrofs.repr (km * OW.OSZ)) + 72) = Some (Vint Int.zero) ->
