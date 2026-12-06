@@ -464,6 +464,8 @@ proofs/WMotRRequiresA/StartTerrain.v
 proofs/WMotRRequiresA/FloorExec.v
 proofs/WMotRRequiresA/CeilList.v
 proofs/WMotRRequiresA/CeilHeight.v
+proofs/WMotRRequiresA/CeilPair.v
+proofs/WMotRRequiresA/CeilFind.v
 proofs/WMotRRequiresA/CeilExec.v
 proofs/WMotRRequiresA/TerrainSound.v
 proofs/WMotRRequiresA/WallList.v
