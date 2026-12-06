@@ -1706,8 +1706,15 @@ without pressing A".*
   store of flags | 4 / flags & ~1 into the current slot's header.gfx.node.flags (@2), which
   obj_w does not read (ow_gfx reads the node links @4/@8/@12). SET_HITBOX (35) /
   SET_HITBOX_WITH_OFFSET (43) from `hb_keep` / `hbo_keep`: the f32 stores of the script's
-  real s16 halves into hitboxRadius / Height / DownOffset (@504/@508/@520), not read by
-  obj_w. SET_HOME (45) from `home_keep`: the three real pos -> home copies (fields 6-8 ->
+  real s16 halves into hitboxRadius / Height / DownOffset (@504/@508/@520). **`hb_keep`
+  PROVED (2026-12-06 M20, true as stated) at every slot not running bhvMario**
+  (`HbKeep.hb_pc`, `ObjStep.hb_g`): obj_w reads @508 only for a POLE-typed slot (kind_ok)
+  and a bhvMario slot (table row 4), PhiW only for collided / used poles and Mario's own
+  object; the writers (bhvCannon w8, bhvHidden1UpInPoleTrigger w2,
+  bhvBobombBuddyOpensCannon w7) are none of them (pin_at, `can_not_low`, `tie_ok`). Left
+  open: the narrower `ObjRows.hbm_keep`, bhvMario's word 4 (stores 37.0f / 160.0f; 160 is
+  one of row 4's values; PhiW's frame reads Mario's own object whole). `hbo_keep` open.
+  SET_HOME (45) from `home_keep`: the three real pos -> home copies (fields 6-8 ->
   55-57), home not read by obj_w. SET_OBJ_PHYSICS (48) from `phys_keep`: six f32 stores of
   the script's real s16 halves (field 40 = hi(w1); 23 / 52 / 41 / 58 / 59 = the next halves
   / 100.0f) into the current slot; obj_w reads none (users: bhvJumpingBox, bhvKoopaShell,

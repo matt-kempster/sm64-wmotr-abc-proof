@@ -1138,10 +1138,23 @@ Section Rows.
       (Vsingle (Float32.add (Float32.mul (BhvStep.rng_of z) (BhvStep.rf_of u)) (BhvStep.f32_of w))) = Some m2 ->
     GP m2.
 
+  (* M20: SET_HITBOX's keep at a bhvMario slot only.  Every reachable
+     SET_HITBOX word outside the pole window is bhvMario's word 4 (37, 160:
+     HbKeep.mario_hb_val), bhvCannon's word 8 or a word of a script running
+     no special state (HbKeep.hb_cls); all but bhvMario's are PROVED
+     (ObjStep.hb_g, by HbKeep: no clause reads a non-Mario slot's hitbox
+     but a pole's, and no such slot is a pole, Mario's slot or a used
+     pole).  Left: the two stores at a bhvMario slot, the one obj_w's row 4
+     reads (160.0f is one of its two values) and, when it is Mario's own
+     object, PhiW's frame (RenderKeep.owinc) reads whole *)
+  Definition hbm_keep : Prop := forall m m1 m2, v_s st0 = OW.MARIOS -> GP m ->
+    Mem.store Mfloat32 m pool (oc + 504) (Vsingle (Float32.of_int (Int.repr 37))) = Some m1 ->
+    Mem.store Mfloat32 m1 pool (oc + 508) (Vsingle (Float32.of_int (Int.repr 160))) = Some m2 -> GP m2.
+
   Definition ghost_keeps_r : Prop :=
     set42_keep /\ BhvStep.addf_keep pool oc GPc Qk /\ BhvStep.sumf_keep pool oc GPi Qk
     /\ BhvStep.sit_keep pool oc GPi Qk /\ BhvStep.par51_ok pool oc GPi Qk
-    /\ BhvStep.hb_keep pool oc GPn Qk /\ BhvStep.hbo_keep pool oc GPi Qk
+    /\ hbm_keep /\ BhvStep.hbo_keep pool oc GPi Qk
     /\ BhvStep.la_keep lp pool oc GPi Qk
     /\ BhvStep.lcd_keep lp pool oc GPi Qk /\ BhvStep.begin_ok lp pool oc GPi Qk
     /\ gsfr_keep.
@@ -1153,18 +1166,23 @@ Section Rows.
      fields (M18): the RNG's seed stores (ClearKeep.gstore_keep) then a
      window store; srf's field 27 (srf27_keep) and sri (M19): HsKeep, a
      store at field 27 of a slot running neither bhvMario nor
-     bhvHiddenRedCoinStar) are this lemma's arguments; ghost_keeps_r is
-     what is still asked *)
+     bhvHiddenRedCoinStar; hb (M20): HbKeep, every slot not running
+     bhvMario) are this lemma's arguments; ghost_keeps_r is what is still
+     asked *)
+  Lemma gkr_hbm : ghost_keeps_r -> hbm_keep.
+  Proof. intros (_ & _ & _ & _ & _ & H & _). exact H. Qed.
+
   Lemma ghost_keeps_of : BhvStep.set_keep pool oc GPn Qk ->
     BhvStep.bb_keep pool oc GPi Qk -> BhvStep.dr_keep pool oc GPi Qk ->
     BhvStep.setf_keep pool oc GPi Qk -> BhvStep.addi_keep pool oc GPi Qk -> BhvStep.ori_keep pool oc GPi Qk ->
     BhvStep.atex_keep pool oc GPi Qk -> BhvStep.pbc_keep pool oc GPi Qk -> (v_s st0 <> OW.CANS -> (v_s st0 = OW.LIDS -> (v_i st0 <= 4)%nat) -> BhvStep.home_keep pool oc GPi Qk) -> BhvStep.phys_keep pool oc GPi Qk ->
     BhvStep.scale_keep pool oc GPi Qk -> BhvStep.deact_keep pool oc GPi Qk ->
     BhvStep.sir_keep pool oc sb GPi Qk -> BhvStep.srf_keep pool oc sb GPi Qk -> BhvStep.sri_keep pool oc sb GPi Qk ->
+    BhvStep.hb_keep pool oc GPn Qk ->
     ghost_keeps_r -> ghost_keeps.
   Proof.
-    intros K16 K33 K53 K14 K15 K17 K52 K51 K45 K48 K50 K29 K19 K20 K21
-      (_ & K13 & K31 & K47 & K51p & K35 & K43 & K39 & K42 & K0 & Ksfr).
+    intros K16 K33 K53 K14 K15 K17 K52 K51 K45 K48 K50 K29 K19 K20 K21 K35
+      (_ & K13 & K31 & K47 & K51p & _ & K43 & K39 & K42 & K0 & Ksfr).
     repeat (apply conj; [ eassumption | ]). exact Ksfr.
   Qed.
 

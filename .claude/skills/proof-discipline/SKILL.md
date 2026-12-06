@@ -1882,6 +1882,35 @@ all in `Unwired/`, and the theorem moved nowhere. See
        TRAP: `unfold OW.O_HSCOUNT, RAW_OFF` order matters (unfold is
        sequential: RAW_OFF first leaves O_HSCOUNT's RAW_OFF folded; lia then
        fails with "Cannot find witness").
+       2026-12-06 M20 SET_HITBOX (hb_keep): TRUE as stated off bhvMario and
+       PROVED there; the bhvMario case NARROWED to ObjRows.hbm_keep (stores
+       37.0f / 160.0f at a bhvMario slot; ghost_keeps_r still 11, its hitbox
+       row strictly smaller).  Reachable SET_HITBOX words (vm, HbKeep.hb_cls /
+       mario_hb_val): bhvMario w4 (37, 160), bhvCannon w8 (150, 150),
+       bhvHidden1UpInPoleTrigger w2 (100, 100), bhvBobombBuddyOpensCannon w7
+       (100, 60), bhvPoleGrabbing w3 (Wp window, t_hb).  NEW HbKeep.v (spine,
+       between HsKeep and ObjStep): obj_w_hb (obj_w across a change confined
+       to slot k0's [504, 512): readers are kind_ok's pole clause -- k0's
+       type is not POLE, pin_at -- and table row 4 -- k0 runs no bhvMario;
+       tab_at_hb); hb_pc (Pc across one non-pointer 4-byte store there, k0
+       listed, running neither bhvMario nor bhvPoleGrabbing, and bhvCannon or
+       no sp script).  PhiW by k_all_wc, Q = other slots: a cannon k0 is
+       RE-PINNED (Qy; it is no low pole: can_not_low, vm -- no cannon seat
+       height is the low pole's base; kind_ok / pin_at give the seat), any
+       other k0 TYPE-ONLY (Qt: not POLE / CANNON_BASE by pin_at, never
+       usedObj since tie_ok's usedObj runs an sp state: nouse_sp).
+       ObjStep.hb_gp (one store, needs xf_ring) / hb_g (Qfam_tab / _id2 / _sp
+       carry the class to st0); ghost_keeps_of takes hb_keep; accessor
+       ObjRows.gkr_hbm.  OPEN hbm_keep (believed TRUE, not proved): obj_w
+       row 4 accepts 160.0f; a bhvMario slot that is not Mario's object is
+       no used pole (row 4: H in {100, 160}, the low pole's is 780), so a Qy
+       re-pin works; the blocker is Mario's OWN slot: k_all_wc's LD frames
+       Mario's object's [136, 532) minus windows (owinc), [504, 512)
+       included, though no PhiW clause reads those bytes of Mario's object
+       except coll_keep's co = mo branch (pole cells; Mario's type is not
+       POLE).  NEXT for it: a sibling of k_all_wc (do not change k_all_wc:
+       19 callers) whose LD leaves Mario's [504, 512) out, with hypothesis
+       "Mario's object's type is not POLE" for the co = mo branch.
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.
