@@ -51,7 +51,7 @@ Definition POLE_ACTS3 : list Z := [1049409; 1049410; 135267136; 1049411; 1049412
    act_holding_pole's Z / low-health) ACT_IDLE / ACT_FREEFALL / ACT_SOFT_BONK *)
 Definition POLE_OUT : list Z := POLE_ACTS3 ++ [205521409; 16779404; 16910518].
 (* the pole actions an outcome may leave pos[1] untouched from: not the two
-   grabs (2026-12-06 C16: their credit is 0, HeightInvariant.is_grab, and
+   grabs (2026-12-06 C16: their credit is 0, HeightInvariant.is_pend, and
    their handlers always run set_pole_position) *)
 Definition POLE_HOLD0 : list Z := [135267136; 1049411; 1049412; 1049413].
 Definition zin (z : Z) (l : list Z) : bool := existsb (Z.eqb z) l.

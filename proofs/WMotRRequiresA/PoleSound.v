@@ -517,7 +517,7 @@ Proof.
   repeat (destruct H as [H | H]; [rewrite <- H;
     first [ replace (mode_of_action _ st) with M_Ground
               by (unfold mode_of_action, roll_prep; vm_compute; reflexivity); exact I
-          | replace (mode_of_action _ st) with M_Grab
+          | replace (mode_of_action _ st) with M_Pend
               by (unfold mode_of_action, roll_prep; vm_compute; reflexivity); exact I
           | replace (mode_of_action _ st) with M_Freefall
               by (unfold mode_of_action, roll_prep; vm_compute; reflexivity); cbn; lra

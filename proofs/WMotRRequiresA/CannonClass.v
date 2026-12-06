@@ -1,7 +1,8 @@
 (* ====================================================================== *)
 (* CannonClass (GOAL 2): each outcome of a walk of the real act_in_cannon  *)
-(* (no A: the shot is pruned) is ONE HeightMoveCatalog S_attach of Phi's   *)
-(* cells, and keeps the cannon.                                            *)
+(* (no A: the shot is pruned) is ONE HeightMoveCatalog move of Phi's      *)
+(* cells (the seat: S_attach; aiming, pos untouched: S_pend, C16), and    *)
+(* keeps the cannon.                                                       *)
 (*                                                                        *)
 (* act_in_cannon (mario_actions_automatic.c) in state 0 seats Mario at     *)
 (* usedObj->oPosY + 350 (the walk knows the cannon's oPosY, so the seat is *)
@@ -56,7 +57,8 @@ Definition cannon_ok (g : gst) : bool :=
   end.
 End CLS.
 
-Lemma in_cannon_ground : forall st, mode_of_action (Int.repr ACT_IN_CANNON_Z) st = M_Ground.
+(* ACT_IN_CANNON is a pending action (HeightInvariant.is_pend, C16): credit 0 *)
+Lemma in_cannon_pend : forall st, mode_of_action (Int.repr ACT_IN_CANNON_Z) st = M_Pend.
 Proof.
   intros st. unfold mode_of_action, roll_prep, ACT_IN_CANNON_Z.
   destruct (Z.eqb st 0); vm_compute; reflexivity.
@@ -141,8 +143,6 @@ Proof.
   assert (DA : den (init_cell kv rM oA Mint32) = Mem.load Mint32 m0 bm oA) by (rewrite cic, cAM; reflexivity).
   rewrite IA in DA. cbn [SymExec2.den] in DA. change OFS_ACTION with oA in A0.
   rewrite A0 in DA. injection DA as Ea0.
-  assert (MG : mode_of c0 = M_Ground).
-  { unfold mode_of. rewrite <- Ea0. apply in_cannon_ground. }
   assert (DS0 : den (init_cell kv rM oS Mint16unsigned) = Some (Vint (c_state c0)))
     by (rewrite cic, cAM; exact S0).
   assert (DT0 : den (init_cell kv rM oT Mint16unsigned) = Some (Vint (c_timer c0)))
@@ -175,12 +175,18 @@ Proof.
   assert (MV : exists y, Mem.load Mfloat32 m bm oY = Some (Vsingle y)
              /\ Mem.load Mfloat32 m (e_blk E rO) (addr E rO oG) = Some (Vsingle y)
              /\ F32 y = true /\ -11000 <= R2 y
-             /\ exists h, AttachOK wmotr_floor wmotr_pole wmotr_cannon c0 h /\ R2 y <= h).
+             /\ forall c2, c_posy c2 = y -> c_gfxy c2 = y -> c_action c2 = Int.repr ACT_IN_CANNON_Z ->
+                  c_floorh c2 = c_floorh c0 -> Move wmotr_floor wmotr_pole wmotr_cannon c0 c2).
   { apply orb_true_iff in YB as [YB | YB].
     - apply sveqb_eq in YB. subst.
       rewrite cic, cAM in LY, LG. change OFS_POSY with oY in Y0. rewrite Y0 in LY, LG.
       exists (c_posy c0). split; [exact LY |]. split; [exact LG |]. split; [exact FY0 |]. split; [lra |].
-      exists (R2 (c_posy c0)). split; [left; split; [exact MG | lra] | lra].
+      (* the aiming states (or a cannon entry at its own height): S_pend *)
+      intros c2 E1 E2 E3 E4. apply S_pend.
+      + rewrite E3. vm_compute. reflexivity.
+      + exact E1.
+      + right. congruence.
+      + exact E4.
     - assert (Hb : (-16777216 <= yc <= 16777216)%Z).
       { pose proof (cannon_list_range yc Hyc). lia. }
       destruct (cfin_sound _ yc yc ltac:(lia) ltac:(lia) ltac:(lia) YB) as (k & -> & Fk & Rk).
@@ -189,9 +195,13 @@ Proof.
       split.
       + pose proof (cannon_list_range yc Hyc) as (Hyl & _).
         apply IZR_le in Hyl. lra.
-      + exists (IZR yc). split; [| lra].
-        right; right; right; right; left. exists yc. split; [exact Hyc | reflexivity]. }
-  destruct MV as (y & LY' & LG' & Fy & Ry & h & AO & Hh).
+      + intros c2 E1 E2 E3 E4. apply S_attach with (h := IZR yc).
+        * right; right; right; right; left. exists yc. split; [exact Hyc | reflexivity].
+        * rewrite E1. lra.
+        * left. congruence.
+        * unfold mode_of. rewrite E3, in_cannon_pend. exact I.
+        * rewrite E3. intros H. exfalso. exact (in_cannon_not_ledge H). }
+  destruct MV as (y & LY' & LG' & Fy & Ry & MV).
   set (c2 := mkCells (Int.repr ACT_IN_CANNON_Z) js jt y v2 (c_floorh c0) y).
   exists c2.
   split.
@@ -207,12 +217,7 @@ Proof.
   { split.
     - unfold InRange. cbn [c2 c_posy c_vely c_gfxy c_floorh].
       repeat split; try assumption; lra.
-    - apply S_attach with (h := h).
-      + exact AO.
-      + cbn [c2 c_posy]. exact Hh.
-      + left. reflexivity.
-      + unfold mode_of. cbn [c2 c_action]. rewrite in_cannon_ground. exact I.
-      + cbn [c2 c_action]. intros H. exfalso. exact (in_cannon_not_ledge H). }
+    - apply MV; reflexivity. }
   split; [reflexivity | exact KP].
 Qed.
 End CS.

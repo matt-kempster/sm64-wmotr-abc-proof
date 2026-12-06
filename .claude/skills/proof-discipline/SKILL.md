@@ -1687,6 +1687,44 @@ all in `Unwired/`, and the theorem moved nowhere. See
        (wmotr_world with mpi_coll_pole for poles, anim_apart, mobj_apart,
        a_down_real, ffw, AnimWorld.anim_w for the new pole action, lvl_w via
        mpi_kept_glob, action_sat via mpi_action).
+       2026-12-06 C16 = PENDING CREDIT, RESTATED (potential RELAXED, no new
+       premise, no trust change; capstone conclusion y <= YMAX unchanged,
+       its premise Phi init only weaker).  Option (a) of the C15 repair:
+       contact is NOT carried; instead a grab at any allowed height is made
+       harmless.  Why a new Move alone could not work: budget_ok is what
+       MoveChain preserves, and a grab at an unchanged pos[1] = 2500 had
+       credit PHI_A (ground), 2500 + 372 > YMAX, so NO chain reached it.
+       RESTATED: HeightInvariant.credit gives the "pending" actions
+       is_pend = ACT_GRAB_POLE_SLOW / _FAST / ACT_IN_CANNON credit 0 (was
+       PHI_A); HeightMoveCatalog mode M_Pend (credit 0, launch_cap True);
+       new Move S_pend: target is_pend, pos[1] and floorHeight unchanged,
+       gfx.pos[1] unchanged or := pos[1] (budget: pos + 0 <= pos + credit).
+       Sound because the handlers re-seat: a grab's first height act is
+       set_pole_position (S_attach, pole clause; on the low pole it needs no
+       entry height: top + POLE_UP <= K), act_in_cannon state 0 seats Mario
+       (S_attach, cannon clause), states 1 / 2 aim and leave only by A.
+       Consumers changed: move_keeps_budget (S_pend case, credit_nonneg,
+       mode_rollprep / mode_of_action_inv / launch_cap_credit for M_Pend);
+       PoleClass.ground0 (the pos-untouched outcome) now only from
+       POLE_HOLD0 = pole actions minus the grabs (their handlers always run
+       set_pole_position; every pole walk re-checked by vm), PoleSound
+       pole_out_cap / acts3_ground; CannonClass: the aiming outcome is now
+       S_pend (was S_attach clause 1, M_Ground), the seat unchanged.
+       ALSO FOUND (same shape, same repair): the CANNON clause of the
+       interaction row.  Generated interact_cannon_base guards only on
+       action != ACT_IN_CANNON and leaves pos[1]; fworld pins a collided
+       cannon base's y, not Mario's, so Mario airborne at 2500 with a cannon
+       base collided went to IN_CANNON (ground, credit 372) at 2500: no
+       MoveChain.  Now S_pend.
+       INTERACTION ROW after C16: no falsity left that I found.  Checked:
+       grab / cannon entry (S_pend); text / cap handlers set READING_SIGN /
+       WAITING_FOR_DIALOG / PUTTING_ON_CAP only from ACT_FLAG_IDLE or
+       WALKING sources (ground, pos <= K: S_attach clause 1), never from a
+       pending action; ACT_PUNCHING -> MOVE_PUNCHING ground->ground; vel:
+       grab +0, hit_object_from_below 0, the breakable bounce (vel 30) is
+       dead (INT_HIT_FROM_ABOVE not in the 0x8F mask); all mpi_acts in
+       R_noA.  Still OPEN, unproved, as listed in C15 (mpi_loop value walk,
+       post-loop tail, cannon value walk, fworld's other conjuncts at m').
 
        2026-11-30 M16 OPEN-SITE TRIAGE (nothing discharged; still 52; no
        file but this one changed).  Every one of the 52 open natives
