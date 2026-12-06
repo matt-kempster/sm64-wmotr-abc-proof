@@ -1675,8 +1675,15 @@ without pressing A".*
   `Hsp`/`Hsc` section hypotheses are gone (ObjRows follows the seed via `gr_seed`).
   `sir_keep` is now PROVED (`ObjStep.sir_g`: seed stores keep GP via
   `ClearKeep.gstore_keep`; field 16 is a window). `srf_keep` is PROVED for the window
-  fields 10/28/29 (`ObjStep.srf_g`). Only field 27 (HSCOUNT) is left, as the
-  narrower row `srf27_keep`; `sri_keep` (field 27 only) stays a row.
+  fields 10/28/29 (`ObjStep.srf_g`). Field 27 (HSCOUNT) was left as the
+  narrower row `srf27_keep`, with `sri_keep` (field 27 only).
+  **Both PROVED (2026-12-06 M19, true as stated):** `HsKeep.hs_pc` keeps Pc
+  across a non-pointer store at a slot's rawData[27] when the slot runs
+  neither bhvMario nor bhvHiddenRedCoinStar (obj_w reads the counter only at
+  a hidden-star slot; PhiW re-pins the slot). No reachable state of those two
+  scripts is at a SET_RANDOM_FLOAT / SET_RANDOM_INT word (`HsKeep.rnd_ne`,
+  vm), and the family keeps the two (`Qfam_tab`). See `ObjStep.srf27_g`,
+  `ObjStep.sri_g`.
   PARENT_BIT_CLEAR (51) is PROVED from `par51_ok` + `pbc_keep`: ONE store of old & ~mask
   into the PARENT's field 22 (oActiveParticleFlags, which obj_w does not read). `par51_ok`
   is POSITIVE (a stuck NULL deref would silently drop a run): at reachable 0x33 words the
@@ -1933,7 +1940,8 @@ without pressing A".*
   `obj_w_deact` (obj_w across any change confined to one slot's
   activeFlags that leaves 0 there) is reusable by native deactivation sites
   (obj_mark_for_deletion stores the same 0). `ghost_keeps_r` now asks 14
-  (13 after M18: `sir_keep` proved, `srf_keep` narrowed to `srf27_keep`).
+  (13 after M18: `sir_keep` proved, `srf_keep` narrowed to `srf27_keep`;
+  11 after M19: `srf27_keep` and `sri_keep` proved, HsKeep).
   **FOUND FALSE (2026-11-09): `set42_keep`, so `Hobj_cou_nt` / `Hobj_cou_t`
   and both capstones that take them are VACUOUS.** bhvPoleGrabbing's word 2 is
   SET_INT(oInteractType, POLE); words 3-4 SET_HITBOX(80, 1500); word 5 calls
