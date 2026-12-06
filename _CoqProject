@@ -445,6 +445,7 @@ proofs/WMotRRequiresA/ObjFldLo.v
 proofs/WMotRRequiresA/StoreKeeps.v
 proofs/WMotRRequiresA/HsKeep.v
 proofs/WMotRRequiresA/HbKeep.v
+proofs/WMotRRequiresA/LcdKeep.v
 proofs/WMotRRequiresA/ObjStep.v
 proofs/WMotRRequiresA/TerCtrCensus.v
 proofs/WMotRRequiresA/NativeVmCensus.v

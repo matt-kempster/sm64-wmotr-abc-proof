@@ -41,7 +41,7 @@ From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ClearKeep BhvStep ObjFamily ObjLoop
   ObjStepSplit UnloadRows RenderAnim RenderKeep FpuFloor ObjSelf.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit ObjRows ObjGfl ObjFld ObjFldLo FieldWin FieldWinCensus.
-From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone StoreKeeps HsKeep HbKeep.
+From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone StoreKeeps HsKeep HbKeep LcdKeep.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -1055,7 +1055,7 @@ Section STEP.
     Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT -> In st0 vm_tab ->
     v_s st0 <> OW.MARIOS -> v_s st0 <> OW.POLES -> (v_s st0 = OW.CANS \/ ~ In (v_s st0) OW.sp_scripts) ->
     size_chunk ch = 4 -> BhvStep.cvok (fun _ => False) ch v ->
-    k * OW.OSZ + 504 <= z0 /\ z0 + 4 <= k * OW.OSZ + 512 ->
+    k * OW.OSZ + 504 <= z0 /\ z0 + 4 <= k * OW.OSZ + 524 ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m ->
     Mem.store ch m pool z0 v = Some m1 ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m1.
@@ -1123,6 +1123,33 @@ Section STEP.
                eq_refl I ltac:(lia) HG1 S2).
   Qed.
 
+  (* M22: SET_HITBOX_WITH_OFFSET (opcode 43, BhvStep.hbo_keep): its
+     reachable words are the 1-Up scripts' (HbKeep.hbo_cls: no bhvMario,
+     no bhvPoleGrabbing, no special script; st's family carries that to
+     st0), and its three stores (radius @504, height @508, down offset
+     @520) are hb_gp's, the hole widened to [504, 524) *)
+  Lemma hbo_g : forall XF, xf_st XF -> xf_ring XF -> forall pool hd k st0,
+    Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT -> In st0 vm_tab ->
+    BhvStep.hbo_keep pool (k * OW.OSZ) (fun _ : vst => ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k))
+      (ObjFamily.Qfam (v_s st0)).
+  Proof.
+    intros XF Hxs Hxr pool hd k st0 Hp Hk H0 m st w z z2 m1 m2 m3 HG Hst HQ Hw Ho Hz Hz2 S1 S2 S3.
+    destruct (HbKeep.hbo_cls st w Hst Hw Ho) as (Np & Nm & Ns).
+    assert (EM : v_s st = OW.MARIOS <-> v_s st0 = OW.MARIOS)
+      by (apply (ObjFamily.Qfam_tab (v_s st0) st OW.MARIOS); [ right; right; left; reflexivity | exact HQ ]).
+    assert (Nm0 : v_s st0 <> OW.MARIOS) by (intros E; exact (Nm (proj2 EM E))).
+    assert (Np0 : v_s st0 <> OW.POLES)
+      by (intros E; exact (Np (proj2 (ObjFamily.Qfam_id2 (v_s st0) st OW.POLES ltac:(left; reflexivity) HQ) E))).
+    assert (Hc0 : v_s st0 = OW.CANS \/ ~ In (v_s st0) OW.sp_scripts).
+    { right. intros Hin. apply Ns. exact (proj2 (ObjFamily.Qfam_sp (v_s st0) st HQ) Hin). }
+    assert (HG1 := hb_gp XF Hxs Hxr pool hd k st0 m m1 Mfloat32 _ (k * OW.OSZ + 504) Hp Hk H0 Nm0 Np0 Hc0
+                     eq_refl I ltac:(lia) HG S1).
+    assert (HG2 := hb_gp XF Hxs Hxr pool hd k st0 m1 m2 Mfloat32 _ (k * OW.OSZ + 508) Hp Hk H0 Nm0 Np0 Hc0
+                     eq_refl I ltac:(lia) HG1 S2).
+    exact (hb_gp XF Hxs Hxr pool hd k st0 m2 m3 Mfloat32 _ (k * OW.OSZ + 520) Hp Hk H0 Nm0 Np0 Hc0
+             eq_refl I ltac:(lia) HG2 S3).
+  Qed.
+
   (* M21: SET_HITBOX(37, 160) at a bhvMario slot (ObjRows.hbm_keep):
      HbKeep.hbm_pc, one store at a time -- the radius (504, unread) and
      the height 160.0f (508, = ObjWorld.MH_160, which row 4 and ffw_hh
@@ -1136,7 +1163,7 @@ Section STEP.
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m1.
   Proof.
     intros XF Hxs Hxr pool hd k st0 m m1 ch v z0 Hp Hk H0 Em Hch Hv Hval (HP & HV & HX) S.
-    assert (Hz : k * OW.OSZ + 504 <= z0 /\ z0 + 4 <= k * OW.OSZ + 512)
+    assert (Hz : k * OW.OSZ + 504 <= z0 /\ z0 + 4 <= k * OW.OSZ + 524)
       by (destruct Hval as [-> | (-> & _)]; lia).
     assert (RmM : OW.runs G pool m k OW.MARIOS = true) by exact (proj2 (runs_Vo lp pool k m st0 OW.MARIOS HV) Em).
     assert (RpM : OW.runs G pool m k OW.POLES = false).
@@ -1356,6 +1383,93 @@ Section STEP.
              XF Hxs pool hd k k st0 m m1 Mint32 (k * OW.OSZ + 136 + 4 * 38) (Vptr bt oa) (136 + 4 * 38) (140 + 4 * 38)
              Hp Hk Hk (PK.vm_depth st0 H0) (ObjFld.field_dn 38 ltac:(wf_side)));
       [ cbn [size_chunk]; lia | reflexivity | exact HG | exact S ].
+  Qed.
+
+  (* M22: LOAD_COLLISION_DATA (BhvStep.lcd_keep).  Every reachable 0x2A
+     word is bhvCannonClosed's (next word &cannon_lid collision, offset 0)
+     or bhvExclamationBox's (&exclamation_box_outline collision, offset
+     0), its script a behavior_data global (lcd_ops_ok, vm).  The stored
+     pointer is SafeB as la_g's (R7 chases it out of the SafeB script
+     block) and is exactly the slot's own mesh, so obj_w's coll_pin holds
+     after; LcdKeep.lcd_pc does the rest *)
+  Lemma lcd_ops_ok : forallb (fun st => implb (opc st =? 42)
+      (match (prog_defmap behavior_data.prog) ! (v_s st) with Some _ => true | None => false end
+       && match nth_error (words (v_s st)) (v_i st + 1)%nat with
+          | Some (Init_addrof id o) =>
+              Z.eqb (Ptrofs.unsigned o) 0
+              && ((Pos.eqb (v_s st) OW.LIDS && Pos.eqb id OW.LIDM) || (Pos.eqb (v_s st) OW.BOXS && Pos.eqb id OW.BOXM))
+          | _ => false end)) vm_tab = true.
+  Proof. vm_compute. reflexivity. Qed.
+
+  Lemma lcd_g : forall XF, xf_st XF -> forall pool hd k st0,
+    Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT -> In st0 vm_tab ->
+    BhvStep.lcd_keep lp pool (k * OW.OSZ) (fun _ : vst => ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k))
+      (ObjFamily.Qfam (v_s st0)).
+  Proof.
+    intros XF Hxs pool hd k st0 Hp Hk H0 m st w ta oa bt m1 (HP & HV & HX) Hst HQ Hw Ho Hn Hbt S.
+    pose proof (proj1 (forallb_forall _ _) lcd_ops_ok st Hst) as A. cbv beta in A.
+    unfold opc, w0 in A. rewrite Hw, Ho in A. change (42 =? 42) with true in A. cbn [implb] in A.
+    apply andb_prop in A as (Dm & A). rewrite Hn in A.
+    apply andb_prop in A as (Eo & Ec). apply Z.eqb_eq in Eo.
+    assert (Eoa : oa = Ptrofs.zero) by (rewrite <- (Ptrofs.repr_unsigned oa), Eo; reflexivity).
+    subst oa.
+    destruct ((prog_defmap behavior_data.prog) ! (v_s st)) as [gd |] eqn:Hdm; [ clear Dm | discriminate Dm ].
+    destruct (SymbolicLinking.linkorder_resolves_symbol lp behavior_data.prog _ _ (linked12_LO_behavior_data lp H12) Hdm)
+      as (bs & Hbs).
+    pose proof (pc_of_P _ HP) as Hpc.
+    pose proof Hpc as ((_ & _ & M) & _ & _ & _ & How).
+    pose proof How as (pool' & la & fl & gol & gmo' & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
+    assert (Hin : In (v_s st) (map v_s vm_tab)) by (apply in_map; exact Hst).
+    destruct (OW.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ C (v_s st) bs (v_i st + 1)%nat _ Hbs Hin Hn) as (v & Lv & Iv).
+    cbn [OW.init_val] in Iv. destruct Iv as (bt' & Hbt' & ->).
+    rewrite Hbt in Hbt'. injection Hbt' as <-.
+    assert (Sbs : SafeB bs) by (apply HSafeB_scr; exists (v_s st); split; [ exact Hin | exact Hbs ]).
+    assert (Hlt : (v_i st + 1 < List.length (words (v_s st)))%nat)
+      by (apply nth_error_Some; rewrite Hn; discriminate).
+    pose proof (proj1 (BhvStep.st_facts st Hst)) as Hl4.
+    assert (Sbt : SafeB bt).
+    { apply (mwf_real_chase_step lp bm bc oc0 SafeB m bs (Ptrofs.repr (4 * Z.of_nat (v_i st + 1)%nat)) bt Ptrofs.zero M Sbs).
+      cbn [Mem.loadv]. change Mptr with Mint32.
+      rewrite Ptrofs.unsigned_repr; [ exact Lv | ].
+      change Ptrofs.max_unsigned with 4294967295. lia. }
+    assert (S' : Mem.store Mint32 m pool (k * OW.OSZ + OW.O_COLL) (Vptr bt Ptrofs.zero) = Some m1) by exact S.
+    (* the command cell is off the store: slot k runs what it ran *)
+    assert (Rk : forall x, OW.runs G pool m1 k x = OW.runs G pool m k x).
+    { intros x. apply runs_ld. rewrite !ld32_load. apply (Mem.load_store_other _ _ _ _ _ _ S'). right.
+      unfold OW.O_CMD, OW.O_COLL. cbn [size_chunk]. lia. }
+    assert (Lm1 : Mem.load Mint32 m1 pool (k * OW.OSZ + OW.O_COLL) = Some (Vptr bt Ptrofs.zero))
+      by exact (Mem.load_store_same _ _ _ _ _ _ S').
+    (* coll_pin at k: the stored pointer is the slot's own mesh *)
+    assert (Hcp : OW.coll_pin G pool m1 k).
+    { split; intros R; rewrite Rk in R; apply (runs_Vo lp pool k m st0 _ HV) in R;
+        right; exists bt; (split; [ | exact Lm1 ]).
+      - apply (proj2 (ObjFamily.Qfam_id (v_s st0) st OW.BOXS ltac:(left; reflexivity) HQ)) in R.
+        rewrite R in Ec. change (Pos.eqb OW.BOXS OW.LIDS) with false in Ec. rewrite Pos.eqb_refl in Ec.
+        cbn [andb orb] in Ec. apply Pos.eqb_eq in Ec. subst ta. exact Hbt.
+      - apply (proj2 (ObjFamily.Qfam_id (v_s st0) st OW.LIDS ltac:(right; left; reflexivity) HQ)) in R.
+        rewrite R, Pos.eqb_refl in Ec. cbn [andb orb] in Ec.
+        destruct (Pos.eqb ta OW.LIDM) eqn:E; [ apply Pos.eqb_eq in E; subst ta; exact Hbt | ].
+        change (Pos.eqb OW.LIDS OW.BOXS) with false in Ec. discriminate Ec. }
+    pose proof (LcdKeep.lcd_pc lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool k Hp Hk m m1 (Vptr bt Ptrofs.zero) (fun b => b = bt)
+                  (fun b (E : b = bt) => eq_ind_r SafeB Sbt E)
+                  (fun b (E : b = bt) => ex_intro (fun id => Genv.find_symbol G id = Some b) ta
+                                          (eq_ind_r (fun x => Genv.find_symbol G ta = Some x) Hbt E))
+                  (eq_refl bt) S' Hpc Hcp) as Hpc1.
+    assert (HP1 : Pobjl m1) by exact (P_of_pc _ Hpc1).
+    split; [ exact HP1 | split ].
+    - apply (vo_unch lp pool (k * OW.OSZ) m m1 st0 (PK.vm_depth st0 H0)); [ | exact HV ].
+      apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S'). intros z Hz' (_ & Hz2).
+      cbn [size_chunk] in Hz'. unfold OW.O_CMD, OW.O_COLL in *. lia.
+    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | exact HX ].
+      + intros la' Sl. apply rings_link.
+        * intros j _. rewrite !ld32_load.
+          split; apply (Mem.load_store_other _ _ _ _ _ _ S'); right;
+            unfold OW.O_PREV, OW.O_NEXT, OW.OSZ, OW.O_COLL in *; cbn [size_chunk]; lia.
+        * intros z. rewrite !ld32_load. apply (Mem.load_store_other _ _ _ _ _ _ S'). left.
+          apply (SNE _ _ _ _ Sl Hp); idne.
+      + intros j. rewrite !ld32_load. apply (Mem.load_store_other _ _ _ _ _ _ S'). right.
+        unfold OW.OSZ, OW.O_CMD, OW.O_COLL in *. cbn [size_chunk]. lia.
+      + apply tsa_ld. intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ S'). left. apply (SNE _ _ _ _ Sb Hp); idne.
   Qed.
 
   (* a store into slot k's home cells (356..368), slot k running a script
@@ -1629,7 +1743,8 @@ Section STEP.
                   (sir_g XF Hxs pool hd k st0 sb Hp Hsb Hk Hst0) (srf_g XF Hxs pool hd k st0 sb Hp Hsb Hk Hst0)
                   (sri_g XF Hxs pool hd k st0 sb Hp Hsb Hk Hst0)
                   (hb_g XF Hxs Hxr pool hd k st0 Hp Hk Hst0 (hbm_g XF Hxs Hxr pool hd k st0 Hp Hk Hst0))
-                  (par51_g XF Hxr pool hd k st0 Hp Hk) (la_g XF Hxs pool hd k st0 Hp Hk Hst0) GKr) as GK.
+                  (par51_g XF Hxr pool hd k st0 Hp Hk) (la_g XF Hxs pool hd k st0 Hp Hk Hst0)
+                  (hbo_g XF Hxs Hxr pool hd k st0 Hp Hk Hst0) (lcd_g XF Hxs pool hd k st0 Hp Hk Hst0) GKr) as GK.
     (* the same keeps at start state s8: the re-anchored ghost's (ObjRows.gk_8) *)
     destruct (K go pool bcc sb hd k ObjInv.s8 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hk ObjInv.s8_tab) as (GKr8 & _).
     pose proof (ObjRows.ghost_keeps_of lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb ObjInv.s8 (XF hd pool k)
@@ -1645,7 +1760,9 @@ Section STEP.
                   (srf_g XF Hxs pool hd k ObjInv.s8 sb Hp Hsb Hk ObjInv.s8_tab)
                   (sri_g XF Hxs pool hd k ObjInv.s8 sb Hp Hsb Hk ObjInv.s8_tab)
                   (hb_g XF Hxs Hxr pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab (hbm_g XF Hxs Hxr pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab))
-                  (par51_g XF Hxr pool hd k ObjInv.s8 Hp Hk) (la_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab) GKr8) as GK8.
+                  (par51_g XF Hxr pool hd k ObjInv.s8 Hp Hk) (la_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
+                  (hbo_g XF Hxs Hxr pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
+                  (lcd_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab) GKr8) as GK8.
     (* the re-anchors (ObjAnchor, PROVED): at the cannon's word 6 (to sL),
        and at its SET_HOME (to s8) *)
     pose proof (ObjAnchor.anchor lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool bcc k Hp HSafeB_scr Hk st0 (Mem.nextblock m)

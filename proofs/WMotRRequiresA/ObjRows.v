@@ -1155,8 +1155,7 @@ Section Rows.
   Definition ghost_keeps_r : Prop :=
     set42_keep /\ BhvStep.addf_keep pool oc GPc Qk /\ BhvStep.sumf_keep pool oc GPi Qk
     /\ BhvStep.sit_keep pool oc GPi Qk
-    /\ BhvStep.hbo_keep pool oc GPi Qk
-    /\ BhvStep.lcd_keep lp pool oc GPi Qk /\ BhvStep.begin_ok lp pool oc GPi Qk
+    /\ BhvStep.begin_ok lp pool oc GPi Qk
     /\ gsfr_keep.
 
   (* the keeps PROVED in ObjStep (bb / dr: ObjGfl; setf / addi / ori /
@@ -1168,9 +1167,11 @@ Section Rows.
      store at field 27 of a slot running neither bhvMario nor
      bhvHiddenRedCoinStar; hb (M20): HbKeep, every slot not running
      bhvMario; M21: at a bhvMario slot too, hbm_keep by HbKeep.hbm_pc),
-     par51 (M21: obj_w's par_ok) and la (M21: a SafeB symbol's address
-     into window field 38) are this lemma's arguments; ghost_keeps_r is
-     what is still asked *)
+     par51 (M21: obj_w's par_ok), la (M21: a SafeB symbol's address
+     into window field 38), hbo (M22: HbKeep's hole widened to
+     [504, 524), the 1-Up scripts' slots run no special script) and lcd
+     (M22: LcdKeep, the lid's / box's own mesh into @536) are this
+     lemma's arguments; ghost_keeps_r is what is still asked *)
 
   Lemma ghost_keeps_of : BhvStep.set_keep pool oc GPn Qk ->
     BhvStep.bb_keep pool oc GPi Qk -> BhvStep.dr_keep pool oc GPi Qk ->
@@ -1180,10 +1181,11 @@ Section Rows.
     BhvStep.sir_keep pool oc sb GPi Qk -> BhvStep.srf_keep pool oc sb GPi Qk -> BhvStep.sri_keep pool oc sb GPi Qk ->
     BhvStep.hb_keep pool oc GPn Qk ->
     BhvStep.par51_ok pool oc GPi Qk -> BhvStep.la_keep lp pool oc GPi Qk ->
+    BhvStep.hbo_keep pool oc GPi Qk -> BhvStep.lcd_keep lp pool oc GPi Qk ->
     ghost_keeps_r -> ghost_keeps.
   Proof.
-    intros K16 K33 K53 K14 K15 K17 K52 K51 K45 K48 K50 K29 K19 K20 K21 K35 K51p K39
-      (_ & K13 & K31 & K47 & K43 & K42 & K0 & Ksfr).
+    intros K16 K33 K53 K14 K15 K17 K52 K51 K45 K48 K50 K29 K19 K20 K21 K35 K51p K39 K43 K42
+      (_ & K13 & K31 & K47 & K0 & Ksfr).
     repeat (apply conj; [ eassumption | ]). exact Ksfr.
   Qed.
 
