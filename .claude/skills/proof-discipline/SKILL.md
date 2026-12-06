@@ -1872,6 +1872,32 @@ all in `Unwired/`, and the theorem moved nowhere. See
        POLE).  NEXT for it: a sibling of k_all_wc (do not change k_all_wc:
        19 callers) whose LD leaves Mario's [504, 512) out, with hypothesis
        "Mario's object's type is not POLE" for the co = mo branch.
+       2026-12-06 M21: three keeps TRUE as stated and PROVED; ghost_keeps_r
+       11 -> 8 (left: set42, addf, sumf, sit, hbo, lcd, begin_ok, gsfr).
+       (1) hbm_keep: HbKeep Section MK (m_all: phiw across a change confined
+       to Mario's own [504, 512), given ffw_hh m' and Mario's type not POLE
+       -- k_all_wc's sibling, k_all_wc untouched); obj_w_hb's Rm generalised
+       to HY (HH kept or = 160.0f at bhvMario slots: my_chk_160 /
+       tab_at_hbm); pole_hb_ne (vm: no pole's height is 100 / 160, so a
+       non-Mario bhvMario slot is no used pole and is re-pinned by Qy);
+       hbm_pc; ObjStep.hbm_gp / hbm_g (f160: of_int 160 = MH_160 via
+       to_bits), supplied to hb_g.  (2) par51_ok: ObjStep.par51_g --
+       pbc_ids_ok (vm: every 0x33 word's script is in OW.pbc_ids), Qfam_pbc
+       carries it to st0, obj_w's ow_par gives a slot parent.  (3) la_keep
+       (LOAD_ANIMATIONS, a POINTER store at window field 38): ObjFld's Hv
+       generalised from cvok (fun _ => False) to cvok Pv with PS (Pv ->
+       SafeB) / PG (Pv -> a symbol's block); ObjStep.fld_gtP / fld_gP (old
+       fld_gt / fld_g are their False instances); la_ops_ok (vm: opc 39 ->
+       byte2 38 and the script is in behavior_data's defmap, so it has a
+       block by linkorder); SafeB of the stored block by R7: the script
+       block is SafeB (HSafeB_scr), obj_w's scr_ok makes its word i+1 that
+       pointer, mwf_real_chase_step.  ghost_keeps_of now takes par51 / la.
+       TRAP: in ObjStep (Z scope) write `(v_i st + 1)%nat`.
+       NEXT cheapest (unverified): hbo_keep (SET_HITBOX_WITH_OFFSET: hb_pc's
+       machinery plus @520 downOffset; census its users first, as hb_cls)
+       or sit_keep (field 42; sole reachable user bhvKoopaShellFlame, off
+       WMotR's spawn graph -- needs a Qfam / closure fact).  sumf_keep writes
+       oPos (obj_w reads it): not cheap.
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.

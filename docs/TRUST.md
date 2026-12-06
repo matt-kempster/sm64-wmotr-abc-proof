@@ -1694,7 +1694,9 @@ without pressing A".*
   SPAWN_CHILD (bhvWhitePuff1 from bhvMistParticleSpawner) -- and none of the 20 parentObj
   writers targets them. Discharge needs two obj_w clauses: (1) every slot's parentObj is
   NULL or a slot (red_coin.inc.c may store NULL, so "always a slot" is false); (2) a slot
-  running a pbc behavior has a slot parent. ANIMATE_TEXTURE (52) is PROVED from `atex_keep` (ONE store old + 1, or no
+  running a pbc behavior has a slot parent. **`par51_ok` PROVED (2026-12-06 M21, true as
+  stated)** from exactly that clause, obj_w's `ow_par` (`ObjStep.par51_g`; `pbc_ids_ok`, vm:
+  every 0x33 word's script is in `OW.pbc_ids`). ANIMATE_TEXTURE (52) is PROVED from `atex_keep` (ONE store old + 1, or no
   store; the timer branch is not analysed). Computed (`BhvVM.atex_states`): its only
   reachable state is bhvKoopaShellFlame's (field 26, rate 2, nonzero), outside
   `wmotr_closure_b`, so the premise is vacuous once SCRIPT is narrowed.
@@ -1711,16 +1713,22 @@ without pressing A".*
   (`HbKeep.hb_pc`, `ObjStep.hb_g`): obj_w reads @508 only for a POLE-typed slot (kind_ok)
   and a bhvMario slot (table row 4), PhiW only for collided / used poles and Mario's own
   object; the writers (bhvCannon w8, bhvHidden1UpInPoleTrigger w2,
-  bhvBobombBuddyOpensCannon w7) are none of them (pin_at, `can_not_low`, `tie_ok`). Left
-  open: the narrower `ObjRows.hbm_keep`, bhvMario's word 4 (stores 37.0f / 160.0f; 160 is
-  one of row 4's values; PhiW's frame reads Mario's own object whole). `hbo_keep` open.
+  bhvBobombBuddyOpensCannon w7) are none of them (pin_at, `can_not_low`, `tie_ok`). The
+  narrower `ObjRows.hbm_keep`, bhvMario's word 4 (stores 37.0f / 160.0f; 160 is one of row
+  4's values), **PROVED (2026-12-06 M21, true as stated)**: `HbKeep.hbm_pc` (PhiW across
+  Mario's own [504, 512) by `HbKeep.m_all`, a sibling of `k_all_wc`; Mario's type is not
+  POLE; no pole's height is 100 / 160, `pole_hb_ne`), supplied to `ObjStep.hb_g`.
+  `hbo_keep` open.
   SET_HOME (45) from `home_keep`: the three real pos -> home copies (fields 6-8 ->
   55-57), home not read by obj_w. SET_OBJ_PHYSICS (48) from `phys_keep`: six f32 stores of
   the script's real s16 halves (field 40 = hi(w1); 23 / 52 / 41 / 58 / 59 = the next halves
   / 100.0f) into the current slot; obj_w reads none (users: bhvJumpingBox, bhvKoopaShell,
   bhvSingleCoinGetsSpawned). LOAD_ANIMATIONS (39) from `la_keep`: ONE pointer store of the
   script's own word 1 (vm: an `Init_addrof`, the anim table) into field byte2 w (38,
-  oAnimations; five non-Mario users). LOAD_COLLISION_DATA (42) from `lcd_keep`: ONE pointer
+  oAnimations; five non-Mario users). **`la_keep` PROVED (2026-12-06 M21, true as stated)**
+  (`ObjStep.la_g`): field 38 is a census window; the stored block is SafeB by MWF_real's
+  R7 (the script's block is SafeB, obj_w's `scr_ok` makes its word 1 that very pointer),
+  so `ObjFld` (now over `cvok Pv`, Pv a SafeB symbol's block) applies. LOAD_COLLISION_DATA (42) from `lcd_keep`: ONE pointer
   store of word 1 (through the identity `segmented_to_virtual`, 2.2) into collisionData @536.
   obj_w DOES read @536 (`coll_pin`), and the only users are bhvCannonClosed /
   bhvExclamationBox, the LIDS / BOXS of coll_pin, so the discharge is the vm fact that their
@@ -1948,7 +1956,8 @@ without pressing A".*
   activeFlags that leaves 0 there) is reusable by native deactivation sites
   (obj_mark_for_deletion stores the same 0). `ghost_keeps_r` now asks 14
   (13 after M18: `sir_keep` proved, `srf_keep` narrowed to `srf27_keep`;
-  11 after M19: `srf27_keep` and `sri_keep` proved, HsKeep).
+  11 after M19: `srf27_keep` and `sri_keep` proved, HsKeep; 8 after M21: `hbm_keep`,
+  `par51_ok`, `la_keep` proved).
   **FOUND FALSE (2026-11-09): `set42_keep`, so `Hobj_cou_nt` / `Hobj_cou_t`
   and both capstones that take them are VACUOUS.** bhvPoleGrabbing's word 2 is
   SET_INT(oInteractType, POLE); words 3-4 SET_HITBOX(80, 1500); word 5 calls
