@@ -1513,11 +1513,16 @@ all in `Unwired/`, and the theorem moved nowhere. See
        agreement off rl, Wff) + sq_data_clear (ClearKeep K3: NULL heads).
        NOT on ffw: 8 open NON-writer rows would newly keep it (6 na_open,
        Hcam_phi, Hobj_cou_nt) besides the writer row Hobj_cou_t -> stopped
-       per the slice rule.  REMAINING (cost): (a) pairing walks -- find_floor
-       returns NULL/-11000 or (floor-list surface, its ffl_hit16 at the s16
-       cast of xPos/zPos) [extend FloorHeight's HHF/RHF, ~400 lines];
-       find_ceil the same with fcl_hit16 [CeilList tracks no hit today,
-       ~500]; (b) the update_mario_geometry_inputs walk to the guard: wall
+       per the slice rule.  2026-12-06 (a) DONE (pairing walks, spine via
+       SquishData): FloorHeight.ff_pair (find_floor's *pfloor is NULL or a
+       floor_head-list surface whose ffl_hit16 at the s16 casts of xPos/zPos
+       is the returned height; ff_height now its corollary, x/z pinned in
+       SLp); CeilPair.fclx_value (find_ceil_from_list: NULL, or an on-list
+       fcl_hit at x/z whose height it stores); CeilFind.fc_pair (find_ceil's
+       *pceil is NULL with height c20000, or a ceil_head-list surface whose
+       fcl_hit16 at the s16 casts of xPos/zPos is the returned height).
+       Ceiling defs moved SquishData -> CeilPair.  REMAINING (cost):
+       (b) the update_mario_geometry_inputs walk to the guard: wall
        collisions x2, find_floor (+NULL branch), vec3f_find_ceil, gas/water
        level, atan2s, terrain sound, slippery keep lists/surfaces/floor/ceil
        cells, only the guarded OR sets 0x40 -> sq_guard_false [~800];
