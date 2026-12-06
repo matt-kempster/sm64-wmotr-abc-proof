@@ -1645,8 +1645,17 @@ without pressing A".*
   the real computed value (`(u >> rshift) + min`, `range * rf_of u + min`,
   `(s32)(range * rf_of u) + min`). Fields: 19:{16} 20:{10,27-29} 21:{27}; 27 is the HSCOUNT
   cell obj_w reads for bhvHiddenRedCoinStar slots, so the premise is pinned to the value.
-  New section hypothesis `Hsp : pool <> gRandomSeed16's block`, discharged at
-  instantiation from global_addresses_distinct.
+  **FOUND FALSE + RESTATED (2026-11-30 M18):** `Mem.unchanged_on Psd` leaves the seed
+  block's own bytes and permissions free, so the three rows quantified over phantom seed
+  contents (a pointer byte in gRandomSeed16 breaks nvB/Pc). They now take `seed_ch`: the
+  memory change is a chain of `Mint16unsigned` Vint stores at gRandomSeed16, which is what
+  `ru16_call` / `rf_call` prove of the real random_u16 body (`seed_store` from its
+  assignments). The consumers took the row as given, so no premise was added. The old
+  `Hsp`/`Hsc` section hypotheses are gone (ObjRows follows the seed via `gr_seed`).
+  `sir_keep` is now PROVED (`ObjStep.sir_g`: seed stores keep GP via
+  `ClearKeep.gstore_keep`; field 16 is a window). `srf_keep` is PROVED for the window
+  fields 10/28/29 (`ObjStep.srf_g`). Only field 27 (HSCOUNT) is left, as the
+  narrower row `srf27_keep`; `sri_keep` (field 27 only) stays a row.
   PARENT_BIT_CLEAR (51) is PROVED from `par51_ok` + `pbc_keep`: ONE store of old & ~mask
   into the PARENT's field 22 (oActiveParticleFlags, which obj_w does not read). `par51_ok`
   is POSITIVE (a stuck NULL deref would silently drop a run): at reachable 0x33 words the
@@ -1902,7 +1911,8 @@ without pressing A".*
   (`rc_pend_drop`). The row was TRUE as stated, so nothing was restated.
   `obj_w_deact` (obj_w across any change confined to one slot's
   activeFlags that leaves 0 there) is reusable by native deactivation sites
-  (obj_mark_for_deletion stores the same 0). `ghost_keeps_r` now asks 14.
+  (obj_mark_for_deletion stores the same 0). `ghost_keeps_r` now asks 14
+  (13 after M18: `sir_keep` proved, `srf_keep` narrowed to `srf27_keep`).
   **FOUND FALSE (2026-11-09): `set42_keep`, so `Hobj_cou_nt` / `Hobj_cou_t`
   and both capstones that take them are VACUOUS.** bhvPoleGrabbing's word 2 is
   SET_INT(oInteractType, POLE); words 3-4 SET_HITBOX(80, 1500); word 5 calls

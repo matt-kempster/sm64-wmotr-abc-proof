@@ -1689,6 +1689,44 @@ all in `Unwired/`, and the theorem moved nowhere. See
        first check whether Pobjc (MWF_real) reads that block; if it does,
        the row is FALSE over phantom seed contents and hd_set_random_float
        must hand over the real s16 seed store instead.
+       2026-11-30 M18 RNG ROWS: FOUND + RESTATED, sir PROVED, srf SHARPENED.
+       FOUND: srf_keep / sri_keep / sir_keep took ANY m1 with
+       Mem.unchanged_on Psd m m1 (Psd = off gRandomSeed16's block): the seed
+       block could hold any bytes (a pointer fragment into bm) and any
+       permissions.  MWF_real's R7 (SafeB load-closed) reads it whenever
+       SafeB sb -- and SafeB_syms_ok does NOT keep gRandomSeed16 out of SafeB
+       (it is no non_safeb_syms) -- and PhiW's closedness reads every block:
+       FALSE over phantom seed contents.  RESTATED to the real effect:
+       BhvStep.seed_ch sb m m1 = a chain of Mint16unsigned INT stores at
+       (sb, 0) -- random_u16's assignments, proved from its generated body
+       (seed_store now returns the store; cast_u16 makes the value an int);
+       ru16 / ru16_call / rflt / rf_call / the three hd_ lemmas carry it.
+       No consumer needed a new hypothesis: the ghost (ObjRows.t_srf / t_sri /
+       t_sir) now takes the SAME stores (gr_seed, gr_store) instead of fol;
+       psd_hh / psd_fol / gpsd and ObjRows' Hsp / Hsc are gone (rows_k lost
+       two arguments).  PROVED (ObjStep): seed_pc (Pc across seed_ch, by
+       ClearKeep.gstore_keep: an int into a global no clause reads),
+       seed_gp (the whole ghost GP), sir_g (SET_INT_RAND_RSHIFT: field 16 is
+       a window, win_op) and srf_g (SET_RANDOM_FLOAT at fields 10 / 28 / 29,
+       windows; srf_op, vm).  ghost_keeps_r: sir_keep dropped, srf_keep
+       replaced by ObjRows.srf27_keep (field 27 only) -- 13 left.
+       FIELD 27 (srf27_keep, and sri_keep whose one field is 27) -- NEXT, the
+       plan: the writers (bhvSparkleParticleSpawner words 7 / 10 / 13, two
+       water-wave scripts' word 2 / 5, SET_RANDOM_INT's one word) are all in
+       live_bhvs (vm probe), so not vacuous.  Readers: obj_w only at a
+       bhvHiddenRedCoinStar slot (red_ok, tab row 1, coin2_par, rcount --
+       rcount_ext asks HSCOUNT equal at EVERY slot: restate inline for
+       HSTARS slots); PhiW's owinc reads ALL non-window bytes of Mario's slot
+       and of Q slots (Mario's collided / used objects).  Simplest: Q :=
+       slots other than k0, Qt := False, Qy := {co | u co = k0*OSZ} (the
+       re-pinned class): QyK / QyP / QyN unfold coll_obj_ok / low_pole_obj /
+       cannon_obj_ok, whose cells (304, 164, 508, 520) the store at 244
+       does not touch.  k0 is not Mario's slot (Qfam_tab MARIOS).  obj_w
+       side: copy StoreKeeps' DK section with the hole [244,248) at k0 and
+       Rh (k0 not HSTARS): red_ok / hs_tie at k0 contradict via runs HSTARS;
+       tab_at needs a tab_at_scr_my variant excluding (Mint32, O_HSCOUNT);
+       coin2_par's / rcount's HSTARS slot j is not k0.  Then an sri_g and
+       srf_g's 27 case drop srf27_keep and sri_keep (-> 11).
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.

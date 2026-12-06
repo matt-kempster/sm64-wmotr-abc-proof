@@ -2523,42 +2523,72 @@ Section Link.
     end.
   Definition Psd (b : block) (z : Z) : Prop := b <> sb.
 
+  (* M18 (2026-11-30, FOUND + RESTATED): the RNG call's REAL effect, a
+     chain of u16 INT stores into gRandomSeed16 (random_u16's assignments).
+     The random rows used to take any m1 with Mem.unchanged_on Psd m m1:
+     that let gRandomSeed16's block hold any bytes (a pointer fragment) and
+     any permissions after the call, and MWF_real's R7 (SafeB is
+     load-closed; SafeB_syms_ok does not keep gRandomSeed16 out of SafeB)
+     and PhiW's closedness read that block -- so the rows were FALSE over
+     phantom seed contents.  seed_ch is what the generated random_u16 does
+     (ru16 below, from its body) *)
+  Inductive seed_ch (m : mem) : mem -> Prop :=
+  | sch_refl : seed_ch m m
+  | sch_step : forall m1 i m2, seed_ch m m1 ->
+      Mem.store Mint16unsigned m1 sb 0 (Vint i) = Some m2 -> seed_ch m m2.
+
+  Lemma seed_ch_psd : forall m m1, seed_ch m m1 -> Mem.unchanged_on Psd m m1.
+  Proof.
+    intros m m1 H. induction H as [| m1 i m2 _ IH S].
+    - apply Mem.unchanged_on_refl.
+    - eapply Mem.unchanged_on_trans; [ exact IH | ].
+      apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros o _ Hp. apply Hp. reflexivity.
+  Qed.
+
   Lemma seed_store : forall lv rhs le m t le' m' out, seed_st lv rhs = true ->
     exec_stmt function_entry2 G empty_env le m (Sassign lv rhs) t le' m' out ->
-    Mem.unchanged_on Psd m m'.
+    exists i, Mem.store Mint16unsigned m sb 0 (Vint i) = Some m'.
   Proof.
     intros lv rhs le m t le' m' out Hc H.
     destruct lv; try discriminate Hc. cbn [seed_st] in Hc.
     apply andb_prop in Hc as [Hx Ht]. apply Pos.eqb_eq in Hx. subst i.
     destruct (type_eq t0 tushort) as [->|]; [ | discriminate Ht ].
-    apply RA.assign_inv in H as (b2 & o2 & bf2 & v2 & v3 & Hlv & _ & _ & Has & _ & _).
+    apply RA.assign_inv in H as (b2 & o2 & bf2 & v2 & v3 & Hlv & _ & Hcs & Has & _ & _).
     inversion Hlv; subst.
     - match goal with Hl : empty_env ! _ = Some _ |- _ => rewrite PTree.gempty in Hl; discriminate Hl end.
     - match goal with Hf : Genv.find_symbol _ _ = Some _ |- _ => rewrite HsbR in Hf; injection Hf as <- end.
       pose proof (RA.store_by_value _ tushort _ _ _ _ _ _ Mint16unsigned eq_refl eq_refl Has) as Hs.
-      apply (Mem.store_unchanged_on _ _ _ _ _ _ _ Hs). intros i _ Hp. apply Hp. reflexivity.
+      cbn [typeof] in Hcs. destruct (cast_u16 _ _ _ _ Hcs) as (n & -> & _).
+      exists n. rewrite Ptrofs.unsigned_zero in Hs. exact Hs.
   Qed.
 
   Lemma no_call : forall optid a al le m t le' m' out,
     (fun (_ : option ident) (_ : expr) (_ : list expr) => false) optid a al = true -> True ->
     exec_stmt function_entry2 G empty_env le m (Scall optid a al) t le' m' out ->
-    forall m0, Mem.unchanged_on Psd m0 m -> Mem.unchanged_on Psd m0 m' /\ True.
+    forall m0, seed_ch m0 m -> seed_ch m0 m' /\ True.
   Proof. intros optid a al le m t le' m' out Hok. discriminate Hok. Qed.
+
+  Lemma seed_step : forall lv rhs le m0 t0 le' m0' out m, seed_st lv rhs = true ->
+    exec_stmt function_entry2 G empty_env le m0 (Sassign lv rhs) t0 le' m0' out ->
+    seed_ch m m0 -> seed_ch m m0'.
+  Proof.
+    intros lv rhs le m0 t0 le' m0' out m Hok Hx Hf.
+    destruct (seed_store _ _ _ _ _ _ _ _ Hok Hx) as (i & S). exact (sch_step m m0 i m0' Hf S).
+  Qed.
 
   Lemma ru16 : forall m t m' vr,
     eval_funcall function_entry2 G m (Internal BS.f_random_u16) [] t m' vr ->
-    Mem.unchanged_on Psd m m' /\ exists n, vr = Vint n /\ 0 <= Int.unsigned n < 65536.
+    seed_ch m m' /\ exists n, vr = Vint n /\ 0 <= Int.unsigned n < 65536.
   Proof.
     intros m t m' vr H.
     apply fcall_inv in H as (le1 & le2 & out1 & Hb & X & Hor); [ | reflexivity ].
-    destruct (SpawnBodies.sw_walk G empty_env (Mem.unchanged_on Psd m) (fun _ => True) (fun _ => True)
+    destruct (SpawnBodies.sw_walk G empty_env (seed_ch m) (fun _ => True) (fun _ => True)
       (fun _ _ => true) seed_st (fun _ _ _ => false) (fun _ => true)
       (fun _ _ _ _ _ _ _ _ _ => I)
-      (fun lv rhs le m0 t0 le' m0' out Hok _ Hx Hf =>
-         Mem.unchanged_on_trans _ _ _ _ Hf (seed_store _ _ _ _ _ _ _ _ Hok Hx))
+      (fun lv rhs le m0 t0 le' m0' out Hok _ Hx Hf => seed_step lv rhs le m0 t0 le' m0' out m Hok Hx Hf)
       (fun optid a al le m0 t0 le' m0' out Hok Hp Hx Hf => no_call optid a al le m0 t0 le' m0' out Hok Hp Hx m Hf)
       (fun _ _ _ _ _ _ _ _ => I)
-      _ _ _ _ _ _ _ _ X eq_refl ltac:(vm_compute; reflexivity) I (Mem.unchanged_on_refl _ _)) as (U & _ & _).
+      _ _ _ _ _ _ _ _ X eq_refl ltac:(vm_compute; reflexivity) I (sch_refl m)) as (U & _ & _).
     split; [ exact U | ].
     cbn [fn_return BS.f_random_u16] in Hor.
     destruct out1 as [| | | [[v ty]|]]; cbn in Hor; try contradiction.
@@ -2572,7 +2602,7 @@ Section Link.
   Lemma ru16_call : forall le m tmp t le' m' out,
     exec_stmt function_entry2 G empty_env le m
       (Scall (Some tmp) (Evar BS._random_u16 (Tfunction [] tushort cc_default)) []) t le' m' out ->
-    out = Out_normal /\ Mem.unchanged_on Psd m m'
+    out = Out_normal /\ seed_ch m m'
     /\ exists n, le' = PTree.set tmp (Vint n) le /\ 0 <= Int.unsigned n < 65536.
   Proof.
     intros le m tmp t le' m' out H.
@@ -2592,7 +2622,7 @@ Section Link.
 
   Lemma rflt : forall m t m' vr,
     eval_funcall function_entry2 G m (Internal BS.f_random_float) [] t m' vr ->
-    Mem.unchanged_on Psd m m' /\ exists n, 0 <= Int.unsigned n < 65536 /\ vr = Vsingle (rf_of n).
+    seed_ch m m' /\ exists n, 0 <= Int.unsigned n < 65536 /\ vr = Vsingle (rf_of n).
   Proof.
     intros m t m' vr H.
     apply fcall_inv in H as (le1 & le2 & out1 & Hb & X & Hor); [ | reflexivity ].
@@ -2622,7 +2652,7 @@ Section Link.
   Lemma rf_call : forall le m tmp t le' m' out,
     exec_stmt function_entry2 G empty_env le m
       (Scall (Some tmp) (Evar BS._random_float (Tfunction [] tfloat cc_default)) []) t le' m' out ->
-    out = Out_normal /\ Mem.unchanged_on Psd m m'
+    out = Out_normal /\ seed_ch m m'
     /\ exists n, le' = PTree.set tmp (Vsingle (rf_of n)) le /\ 0 <= Int.unsigned n < 65536.
   Proof.
     intros le m tmp t le' m' out H.
@@ -4099,7 +4129,7 @@ Section Link.
     eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_set_random_float) [] t m' vr ->
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m' /\ vr = Vint (Int.repr 0)
       /\ exists z u m1 m2, word_at (v_s st) (v_i st + 1) = Some z /\ 0 <= Int.unsigned u < 65536
-         /\ Mem.unchanged_on Psd m m1
+         /\ seed_ch m m1
          /\ Mem.store Mfloat32 m1 pool (oc + 136 + 4 * byte2 w)
               (Vsingle (Float32.add (Float32.mul (rng_of z) (rf_of u)) (f32_of w))) = Some m2
          /\ PfrN m2 m'.
@@ -4174,9 +4204,9 @@ Section Link.
     apply RA.seq_inv in Z2 as [(q1 & qe1 & qm1 & q2 & D3 & E1) | (D3 & Xn)]; [ | kill_sq D3 Xn ].
     apply RA.seq_inv in D3 as [(r1 & re1 & rm1 & r2 & W1 & W2) | (W1 & Xn)]; [ | kill_sq W1 Xn ].
     destruct (rf_call _ _ _ _ _ _ _ W1) as (_ & Ur & u & -> & Hu).
-    pose proof (seed_cur _ _ Ur Hc) as Hc1.
+    pose proof (seed_cur _ _ (seed_ch_psd _ _ Ur) Hc) as Hc1.
     assert (HVr : V rm1 st)
-      by (apply (seed_V m); [ exact Ur | apply V_iff; split; [ exists b; split; [ exact Hsbs | subst I4; exact Hcm ] | exact HS ] ]).
+      by (apply (seed_V m); [ exact (seed_ch_psd _ _ Ur) | apply V_iff; split; [ exists b; split; [ exact Hsbs | subst I4; exact Hcm ] | exact HS ] ]).
     apply V_iff in HVr as ((b' & Hsbs' & Hcm1) & HSr).
     rewrite Hsbs in Hsbs'. injection Hsbs' as <-. rewrite <- EI in Hcm1.
     apply RA.seq_inv in W2 as [(s3 & se3 & sm3 & s4 & W3 & W4) | (W3 & Xn)]; [ | kill_sq W3 Xn ].
@@ -4248,7 +4278,7 @@ Section Link.
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m' /\ vr = Vint (Int.repr 0)
       /\ exists z u ri m1 m2, word_at (v_s st) (v_i st + 1) = Some z /\ 0 <= Int.unsigned u < 65536
          /\ Float32.to_int (Float32.mul (Float32.of_int (rngi_of z)) (rf_of u)) = Some ri
-         /\ Mem.unchanged_on Psd m m1
+         /\ seed_ch m m1
          /\ Mem.store Mint32 m1 pool (oc + 136 + 4 * byte2 w) (Vint (Int.add ri (s16_of w))) = Some m2
          /\ PfrN m2 m'.
   Proof.
@@ -4320,9 +4350,9 @@ Section Link.
     apply RA.seq_inv in Z2 as [(q1 & qe1 & qm1 & q2 & D3 & E1) | (D3 & Xn)]; [ | kill_sq D3 Xn ].
     apply RA.seq_inv in D3 as [(r1 & re1 & rm1 & r2 & W1 & W2) | (W1 & Xn)]; [ | kill_sq W1 Xn ].
     destruct (rf_call _ _ _ _ _ _ _ W1) as (_ & Ur & u & -> & Hu).
-    pose proof (seed_cur _ _ Ur Hc) as Hc1.
+    pose proof (seed_cur _ _ (seed_ch_psd _ _ Ur) Hc) as Hc1.
     assert (HVr : V rm1 st)
-      by (apply (seed_V m); [ exact Ur | apply V_iff; split; [ exists b; split; [ exact Hsbs | subst I4; exact Hcm ] | exact HS ] ]).
+      by (apply (seed_V m); [ exact (seed_ch_psd _ _ Ur) | apply V_iff; split; [ exists b; split; [ exact Hsbs | subst I4; exact Hcm ] | exact HS ] ]).
     apply V_iff in HVr as ((b' & Hsbs' & Hcm1) & HSr).
     rewrite Hsbs in Hsbs'. injection Hsbs' as <-. rewrite <- EI in Hcm1.
     apply RA.seq_inv in W2 as [(s3 & se3 & sm3 & s4 & W3 & W4) | (W3 & Xn)]; [ | kill_sq W3 Xn ].
@@ -4399,7 +4429,7 @@ Section Link.
     exists l st', succs st = Some l /\ In st' l /\ V m' st' /\ cur m' /\ vr = Vint (Int.repr 0)
       /\ exists z u ri m1 m2, word_at (v_s st) (v_i st + 1) = Some z /\ 0 <= Int.unsigned u < 65536
          /\ Int.ltu (rngi_of z) Int.iwordsize = true /\ ri = Int.shr u (rngi_of z)
-         /\ Mem.unchanged_on Psd m m1
+         /\ seed_ch m m1
          /\ Mem.store Mint32 m1 pool (oc + 136 + 4 * byte2 w) (Vint (Int.add ri (s16_of w))) = Some m2
          /\ PfrN m2 m'.
   Proof.
@@ -4471,9 +4501,9 @@ Section Link.
     apply RA.seq_inv in Z2 as [(q1 & qe1 & qm1 & q2 & D3 & E1) | (D3 & Xn)]; [ | kill_sq D3 Xn ].
     apply RA.seq_inv in D3 as [(r1 & re1 & rm1 & r2 & W1 & W2) | (W1 & Xn)]; [ | kill_sq W1 Xn ].
     destruct (ru16_call _ _ _ _ _ _ _ W1) as (_ & Ur & u & -> & Hu).
-    pose proof (seed_cur _ _ Ur Hc) as Hc1.
+    pose proof (seed_cur _ _ (seed_ch_psd _ _ Ur) Hc) as Hc1.
     assert (HVr : V rm1 st)
-      by (apply (seed_V m); [ exact Ur | apply V_iff; split; [ exists b; split; [ exact Hsbs | subst I4; exact Hcm ] | exact HS ] ]).
+      by (apply (seed_V m); [ exact (seed_ch_psd _ _ Ur) | apply V_iff; split; [ exists b; split; [ exact Hsbs | subst I4; exact Hcm ] | exact HS ] ]).
     apply V_iff in HVr as ((b' & Hsbs' & Hcm1) & HSr).
     rewrite Hsbs in Hsbs'. injection Hsbs' as <-. rewrite <- EI in Hcm1.
     apply RA.seq_inv in W2 as [(s3 & se3 & sm3 & s4 & W3 & W4) | (W3 & Xn)]; [ | kill_sq W3 Xn ].
@@ -6940,13 +6970,14 @@ Section Link.
 
   (* SET_RANDOM_FLOAT's row (opcode 20 = 0x14).  Its reachable fields are
      10 and 27-29; 27 is the cell obj_w's RED clause reads for a
-     bhvHiddenRedCoinStar slot (oHiddenStarTriggerCounter).  Pinned: the RNG call changes only gRandomSeed16
-     (Psd), then ONE store of range * r + min, r = rf_of u the real
+     bhvHiddenRedCoinStar slot (oHiddenStarTriggerCounter).  Pinned: the RNG call is u16 int stores
+     into gRandomSeed16 (seed_ch; M18: was "any change off its block",
+     FALSE over phantom seed bytes), then ONE store of range * r + min, r = rf_of u the real
      random_float value of a 16-bit u, range / min the script's *)
   Definition srf_keep : Prop := forall m st w z u m1 m2, INV st m -> In st vm_tab -> Qs st ->
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 20 ->
     word_at (v_s st) (v_i st + 1) = Some z -> 0 <= Int.unsigned u < 65536 ->
-    Mem.unchanged_on Psd m m1 ->
+    seed_ch m m1 ->
     Mem.store Mfloat32 m1 pool (oc + 136 + 4 * byte2 w)
       (Vsingle (Float32.add (Float32.mul (rng_of z) (rf_of u)) (f32_of w))) = Some m2 -> INV st m2.
 
@@ -6967,13 +6998,13 @@ Section Link.
   Qed.
 
   (* SET_RANDOM_INT's row (opcode 21).  Its one reachable field is 27, the cell obj_w's RED clause reads
-     for a bhvHiddenRedCoinStar slot.  Pinned: the RNG call changes only
-     gRandomSeed16 (Psd), then ONE store of the real computed value *)
+     for a bhvHiddenRedCoinStar slot.  Pinned: the RNG call is u16 int
+     stores into gRandomSeed16 (seed_ch, M18), then ONE store of the real computed value *)
   Definition sri_keep : Prop := forall m st w z u ri m1 m2, INV st m -> In st vm_tab -> Qs st ->
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 21 ->
     word_at (v_s st) (v_i st + 1) = Some z -> 0 <= Int.unsigned u < 65536 ->
     Float32.to_int (Float32.mul (Float32.of_int (rngi_of z)) (rf_of u)) = Some ri ->
-    Mem.unchanged_on Psd m m1 ->
+    seed_ch m m1 ->
     Mem.store Mint32 m1 pool (oc + 136 + 4 * byte2 w) (Vint (Int.add ri (s16_of w))) = Some m2 -> INV st m2.
 
   Lemma row_set_random_int : sri_keep -> cmd_row_op 21.
@@ -6992,13 +7023,13 @@ Section Link.
     - left. reflexivity.
   Qed.
 
-  (* SET_INT_RAND_RSHIFT's row (opcode 19).  Its one reachable field is 16, which obj_w does not read.  Pinned: the RNG call changes only
-     gRandomSeed16 (Psd), then ONE store of the real computed value *)
+  (* SET_INT_RAND_RSHIFT's row (opcode 19).  Its one reachable field is 16, which obj_w does not read.  Pinned: the RNG call is u16 int
+     stores into gRandomSeed16 (seed_ch, M18), then ONE store of the real computed value *)
   Definition sir_keep : Prop := forall m st w z u ri m1 m2, INV st m -> In st vm_tab -> Qs st ->
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 19 ->
     word_at (v_s st) (v_i st + 1) = Some z -> 0 <= Int.unsigned u < 65536 ->
     Int.ltu (rngi_of z) Int.iwordsize = true /\ ri = Int.shr u (rngi_of z) ->
-    Mem.unchanged_on Psd m m1 ->
+    seed_ch m m1 ->
     Mem.store Mint32 m1 pool (oc + 136 + 4 * byte2 w) (Vint (Int.add ri (s16_of w))) = Some m2 -> INV st m2.
 
   Lemma row_set_int_rand_rshift : sir_keep -> cmd_row_op 19.
