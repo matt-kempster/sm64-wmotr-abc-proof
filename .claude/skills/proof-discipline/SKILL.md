@@ -1497,6 +1497,45 @@ all in `Unwired/`, and the theorem moved nowhere. See
        clear_dynamic_surfaces, the box / lid load (needs a box x/z pin: ObjWorld
        has none, act 3 uses oForwardVel), no other Surface store (flag census);
        (4) row: umi_shape + ff_height / fc_height at one s16 x/z -> 0x40 clear.
+       2026-12-06 SQ_DATA (SquishData.v, Required by UmiSplit; closes
+       nothing, no premise, no trust, row NOT restated).  DEFINED sq_data
+       (same read set as floor_data): every ffl_hit16 of a floor-list surface
+       (either partition) at s16 (X, Z) is [flags bit 0 clear (stat_flag)
+       and (X, Z, h) in an st_floors slab] or in a dyn_floors slab; same for
+       ceiling lists (ceil_head = slot 1, +8; fcl_hit16 = find_ceil_from_list's
+       edge tests, edge <= 0) with st_ceils / dyn_ceils.  The gap fact is NOT
+       x/z-independent (object slabs clear only ceilings over their own box),
+       so no y-only clause.  PROVED: squish_test_false (real gap outside
+       [-1, 151] fails `0 <= d && d <= 150` in binary32, monotone rounding);
+       sq_guard_false (under sq_data, floor hit + ceiling hit at the same
+       (X, Z) or NULL/20000, dynamic flag either side -> test false);
+       sq_data_back (generic keeper) + sq_data_keep2 (FfWorld KEEP2 shape:
+       agreement off rl, Wff) + sq_data_clear (ClearKeep K3: NULL heads).
+       NOT on ffw: 8 open NON-writer rows would newly keep it (6 na_open,
+       Hcam_phi, Hobj_cou_nt) besides the writer row Hobj_cou_t -> stopped
+       per the slice rule.  REMAINING (cost): (a) pairing walks -- find_floor
+       returns NULL/-11000 or (floor-list surface, its ffl_hit16 at the s16
+       cast of xPos/zPos) [extend FloorHeight's HHF/RHF, ~400 lines];
+       find_ceil the same with fcl_hit16 [CeilList tracks no hit today,
+       ~500]; (b) the update_mario_geometry_inputs walk to the guard: wall
+       collisions x2, find_floor (+NULL branch), vec3f_find_ceil, gas/water
+       level, atan2s, terrain sound, slippery keep lists/surfaces/floor/ceil
+       cells, only the guarded OR sets 0x40 -> sq_guard_false [~800];
+       (c) boot: on the terrain run, every list surface flag bit 0 clear,
+       ceiling static_agree, hit-in-slab for floors (TerrainBound + edge
+       tests -> x/z box) and ceilings (ceiling TerrainBound) [~500 + a
+       StartTerrain-sized vm run]; (d) ffw conjunct + plumbing: proved
+       floor_data keepers get one line each (FfWorld keep/keep2, RenderKeep,
+       HoleX, NewKeep, StartCarry, UnloadSi, BlindKeep, ClearKeep) [~10
+       files]; (e) the WRITER keeper inside Hobj_cou_t (box / lid natives ->
+       load_object_collision_model): new surfaces' hits in dyn slabs.  Needs
+       ObjWorld pins (owner files): box oPosX/oPosZ = macro home (act 3
+       moves by oForwardVel, so pin oForwardVel = 0), oPosY = home in act 2,
+       gfx.scale = 2 (cur_obj_scale before the action), throwMatrix NULL or
+       &transform built from that pos (transform_object_vertices reuses a
+       stale transform otherwise); lid x in [home, home + 200], drop <= 15;
+       plus transform_object_vertices / read_surface_data float math [large,
+       multi-slice]; (f) then restate the umi row from umi_shape + (b).
        2026-11-30 C9 = CONTACT (v) (clause strengthened, boot-checked,
        closes nothing, no new premise).  Slot-table row 4 (ObjWorld.MARIOS,
        my_cells / my_chk) now also reads Mario's hitboxDownOffset (= +0) and
