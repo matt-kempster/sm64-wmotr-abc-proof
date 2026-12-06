@@ -517,6 +517,8 @@ Proof.
   repeat (destruct H as [H | H]; [rewrite <- H;
     first [ replace (mode_of_action _ st) with M_Ground
               by (unfold mode_of_action, roll_prep; vm_compute; reflexivity); exact I
+          | replace (mode_of_action _ st) with M_Grab
+              by (unfold mode_of_action, roll_prep; vm_compute; reflexivity); exact I
           | replace (mode_of_action _ st) with M_Freefall
               by (unfold mode_of_action, roll_prep; vm_compute; reflexivity); cbn; lra
           | replace (mode_of_action _ st) with M_Air
@@ -530,9 +532,9 @@ Proof.
   repeat (destruct H as [H | H]; [discriminate H |]). exact H.
 Qed.
 
-Lemma acts3_ground : forall a st, In (Int.unsigned a) POLE_ACTS3 -> mode_of_action a st = M_Ground.
+Lemma acts3_ground : forall a st, In (Int.unsigned a) POLE_HOLD0 -> mode_of_action a st = M_Ground.
 Proof.
-  intros a st H. rewrite <- (Int.repr_unsigned a). unfold POLE_ACTS3 in H.
+  intros a st H. rewrite <- (Int.repr_unsigned a). unfold POLE_HOLD0 in H.
   repeat (destruct H as [H | H]; [rewrite <- H; unfold mode_of_action, roll_prep; vm_compute; reflexivity |]).
   destruct H.
 Qed.

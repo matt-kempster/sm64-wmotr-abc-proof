@@ -215,6 +215,17 @@ Definition windup_left (tm : Z) : R :=
 (* the Z -> ground-pound reserve: windup_left 0 = 110 + 10/64 <= 111        *)
 Definition GP_RESERVE : R := 111.
 
+(* the pole grabs, ACT_GRAB_POLE_SLOW / _FAST (0x00100341 / 0x00100342).
+   interact_pole enters them with pos[1] UNCHANGED (oMarioPolePos :=
+   pos[1] - pole.oPosY), and their handlers' first height act is
+   set_pole_position, which puts pos[1] at the pole's oPosY + clamped
+   polePos (<= top + POLE_UP) or at a floor / the pole's base.  So a grab
+   carries no headroom of its own: credit 0 (2026-12-06 C16; it was PHI_A,
+   ground, which made a grab at an unchanged pos[1] in (K, YMAX] leave the
+   budget -- the C15 falsity of the interaction row). *)
+Definition is_grab (a : int) : bool :=
+  Int.eq a (Int.repr 1049409) || Int.eq a (Int.repr 1049410).
+
 Definition credit (a : int) (st tm : Z) (v : R) : R :=
   if Int.eq a ACT_FREEFALL then rise_credit 4 v + GP_RESERVE
   else if Int.eq a ACT_BUTT_SLIDE_AIR then rise_credit 4 v + GP_RESERVE
@@ -227,6 +238,7 @@ Definition credit (a : int) (st tm : Z) (v : R) : R :=
      up and slow pass Phi, and the handler's launch then broke it) *)
   else if roll_prep a st then rise_credit 4 (Rmax v 30)
   else if is_air a then rise_credit 4 v
+  else if is_grab a then 0         (* a pole grab, set_pole_position to come *)
   else PHI_A.                      (* grounded / anchored: y <= K *)
 
 (* ---- nonnegativity: every credit is headroom, never debt -------------   *)
@@ -276,7 +288,7 @@ Proof.
   destruct (Int.eq a ACT_SLIDE_KICK); [ destruct (Z.eqb st 0); lra | ].
   destruct (Int.eq a ACT_GROUND_POUND); [ destruct (Z.eqb st 0); lra | ].
   destruct (roll_prep a st); [ pose proof (rise_credit_nonneg 4 (Rmax v 30) ltac:(lra)); lra | ].
-  destruct (is_air a); lra.
+  destruct (is_air a); [ lra | destruct (is_grab a); lra ].
 Qed.
 
 (* -----------------------------------------------------------------------  *)

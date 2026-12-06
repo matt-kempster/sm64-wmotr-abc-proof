@@ -32,7 +32,8 @@ Local Open Scope R_scope.
 (* 1. The credit, by mode.                                                  *)
 (* -----------------------------------------------------------------------  *)
 Inductive mode := M_Freefall | M_SlideKick | M_Air | M_SlideKickBounced | M_PoundWindup | M_PoundFall | M_Ground
-  | M_RollPrep.   (* a rollout at state 0, its launch to come *)
+  | M_RollPrep    (* a rollout at state 0, its launch to come *)
+  | M_Grab.       (* a pole grab, its set_pole_position to come (credit 0) *)
 
 Definition mode_of_action (a : int) (st : Z) : mode :=
   if Int.eq a ACT_FREEFALL then M_Freefall
@@ -40,7 +41,7 @@ Definition mode_of_action (a : int) (st : Z) : mode :=
   else if Int.eq a ACT_SLIDE_KICK then (if Z.eqb st 0 then M_SlideKick else M_SlideKickBounced)
   else if Int.eq a ACT_GROUND_POUND then (if Z.eqb st 0 then M_PoundWindup else M_PoundFall)
   else if roll_prep a st then M_RollPrep
-  else if is_air a then M_Air else M_Ground.
+  else if is_air a then M_Air else if is_grab a then M_Grab else M_Ground.
 
 Definition mode_credit (k : mode) (tm : Z) (v : R) : R :=
   match k with
@@ -52,6 +53,7 @@ Definition mode_credit (k : mode) (tm : Z) (v : R) : R :=
   | M_PoundFall => 0
   | M_Ground => PHI_A
   | M_RollPrep => rise_credit 4 (Rmax v 30)
+  | M_Grab => 0
   end.
 
 Lemma credit_by_mode : forall a st tm v, credit a st tm v = mode_credit (mode_of_action a st) tm v.
@@ -219,7 +221,10 @@ Proof.
       destruct (is_air a) eqn:E5.
       * repeat split; intros; try (intuition congruence).
         subst. vm_compute in E5. discriminate.
-      * repeat split; intros; intuition congruence.
+      * destruct (is_grab a) eqn:E7.
+        -- repeat split; intros; try (intuition congruence).
+           subst. vm_compute in E7. discriminate.
+        -- repeat split; intros; intuition congruence.
 Qed.
 
 Lemma mode_slide_kick : forall a st, a = ACT_SLIDE_KICK ->
@@ -229,6 +234,19 @@ Proof. intros a st H. apply (proj1 (mode_of_action_inv a st)). exact H. Qed.
 Lemma mode_ground_pound : forall a st, a = ACT_GROUND_POUND ->
   mode_of_action a st = M_PoundWindup \/ mode_of_action a st = M_PoundFall.
 Proof. intros a st H. apply (proj1 (proj2 (mode_of_action_inv a st))). exact H. Qed.
+
+(* the pole grabs (HeightInvariant.is_grab): mode M_Grab, credit 0 *)
+Lemma grab_cases : forall a, is_grab a = true -> a = Int.repr 1049409 \/ a = Int.repr 1049410.
+Proof.
+  intros a H. unfold is_grab in H. apply Bool.orb_true_iff in H as [H | H]; apply Int.same_if_eq in H; auto.
+Qed.
+
+Lemma grab_mode : forall a st, is_grab a = true -> mode_of_action a st = M_Grab.
+Proof. intros a st H. destruct (grab_cases a H) as [-> | ->]; vm_compute; reflexivity. Qed.
+
+Lemma grab_not : forall a, is_grab a = true ->
+  a <> ACT_SLIDE_KICK /\ a <> ACT_GROUND_POUND /\ a <> ACT_LEDGE_GRAB.
+Proof. intros a H. repeat split; intros ->; vm_compute in H; discriminate H. Qed.
 
 (* -----------------------------------------------------------------------  *)
 (* 2. Arithmetic the moves need (reals).                                    *)
@@ -297,6 +315,7 @@ Definition launch_cap (k : mode) (tm : Z) (v : R) : Prop :=
   | M_PoundFall => v <= 0
   | M_Ground => True
   | M_RollPrep => v <= 52
+  | M_Grab => True
   end.
 
 Lemma windup_left_le : forall tm, (0 <= tm)%Z -> windup_left tm <= windup_left 0.
@@ -339,6 +358,7 @@ Proof.
     pose proof (Rmax_l v 30). pose proof (Rmax_r v 30).
     assert (Rmax v 30 <= 52) by (apply Rmax_lub; lra).
     unfold energy, EPS. assert ((Rmax v 30 + 4 / 2) ^ 2 <= 2916) by nra. lra.
+  - lra.
 Qed.
 
 Lemma mode_rollprep : forall a st, mode_of_action a st = M_RollPrep ->
@@ -349,7 +369,7 @@ Proof.
   destruct (Int.eq a ACT_BUTT_SLIDE_AIR); [ discriminate | ].
   destruct (Int.eq a ACT_SLIDE_KICK); [ destruct (Z.eqb st 0); discriminate | ].
   destruct (Int.eq a ACT_GROUND_POUND); [ destruct (Z.eqb st 0); discriminate | ].
-  destruct (roll_prep a st) eqn:E; [ | destruct (is_air a); discriminate ].
+  destruct (roll_prep a st) eqn:E; [ | destruct (is_air a); [ discriminate | destruct (is_grab a); discriminate ] ].
   unfold roll_prep in E. apply Bool.andb_true_iff in E as [E1 E2]. apply Z.eqb_eq in E2.
   split; [ | exact E2 ].
   apply Bool.orb_true_iff in E1 as [E1 | E1]; apply Int.same_if_eq in E1; auto.
@@ -526,6 +546,16 @@ Section Moves.
       c_action c' = c_action c -> c_state c' = c_state c -> c_timer c' = c_timer c ->
       c_vely c' = c_vely c -> c_posy c' = c_gfxy c -> c_gfxy c' = c_gfxy c ->
       FloorRefreshOK (R2 (c_gfxy c)) (R2 (c_floorh c')) ->
+      Move c c'
+  (* interact_pole's grab (interaction.c; InteractPole.pole_val): action :=
+     ACT_GRAB_POLE_SLOW / _FAST, vel[1] := +0, pos[1], gfx.pos[1] and
+     floorHeight untouched.  interact_pole checks no distance, so this holds
+     at ANY height the frame allows; the grab's credit is 0 (its handler's
+     set_pole_position is what moves pos[1], an S_attach to the pole) *)
+  | S_grab :
+      is_grab (c_action c') = true ->
+      c_posy c' = c_posy c -> c_gfxy c' = c_gfxy c -> c_floorh c' = c_floorh c ->
+      R2 (c_vely c') = 0 ->
       Move c c'.
 
   Definition RangedMove (c c' : cells) : Prop := InRange c' /\ Move c c'.
@@ -750,7 +780,8 @@ Section Moves.
       | Ha Hst Htmc Hy' Hv' Hgy' Hrf
       | Hk Ha Hst' Hv' Hy' Hgy' Hfh'
       | Ha Hst Hnsk Hngp Hy' Hv' Hgy' Hfh'
-      | Ha Hst Htmc Hv' Hy' Hgy' Hrf ].
+      | Ha Hst Htmc Hv' Hy' Hgy' Hrf
+      | Hgr Hy' Hgy' Hfh' Hv' ].
     - (* S_air *)
       assert (Hk' : mode_of c' = mode_of c) by (apply mode_of_same; auto).
       assert (Hg4 : R2 gf = 2 \/ R2 gf = 4)
@@ -935,6 +966,14 @@ Section Moves.
       + intros Ha' Hst'. unfold timer_of. rewrite Htmc. rewrite Ha in Ha'. unfold state_of in Hst'.
         rewrite Hst in Hst'. exact (Hgw Ha' Hst').
       + intros _. exact (floor_refresh_ledge c _ _ Hc0 Hgb Hrf).
+    - (* S_grab: credit 0 at the same pos / gfx *)
+      assert (Hcr : credit_of c' = 0).
+      { rewrite credit_of_mode. unfold mode_of. rewrite (grab_mode _ _ Hgr). reflexivity. }
+      pose proof (credit_nonneg (c_action c) (state_of c) (timer_of c) (R2 (c_vely c))) as Hcn.
+      fold (credit_of c) in Hcn.
+      destruct (grab_not _ Hgr) as (N1 & N2 & N3).
+      split; [ rewrite Hcr, Hy'; lra | split; [ rewrite Hcr, Hgy'; lra | ] ].
+      split; [ intros H; contradiction | split; [ intros H; contradiction | split; [ intros H; contradiction | intros H; contradiction ] ] ].
   Qed.
 
   Theorem chain_keeps_budget : forall c c', budget_ok c -> MoveChain c c' -> budget_ok c'.
