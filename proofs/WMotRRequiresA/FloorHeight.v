@@ -408,25 +408,37 @@ Hypothesis Hwf : forall hd, part_head ge mb hd -> wf_list mb Wr hd.
 Hypothesis Hsurf : forall hd s, part_head ge mb hd -> on_list mb hd s ->
   exists b o, s = Vptr b o /\ ~ Wr b.
 Variable ys : val.
+(* the xPos / zPos arguments (2026-12-06 SQ pairing: the x / z find_floor
+   passes to find_floor_from_list are THEIR s16 casts) *)
+Variables xa za : val.
 Local Notation e := (ffe bH bD).
 Local Notation HP := (HPi (Hit_at ge mb) ys).
 
-(* the list head read so far is a floor head; the cell indices are in range *)
+(* which argument a coordinate local is cast from *)
+Definition xzp (c p : ident) : Prop :=
+  (c = surface_collision._x /\ p = surface_collision._xPos)
+  \/ (c = surface_collision._z /\ p = surface_collision._zPos).
+Definition xzv (p : ident) : val := if peq p surface_collision._xPos then xa else za.
+
+(* the list head read so far is a floor head; the cell indices are in range;
+   x / z are unset or the s16 casts of xPos / zPos, which never change *)
 Definition SLp (le : temp_env) : Prop :=
   (forall sl, le ! surface_collision._surfaceList = Some sl -> sl = Vundef \/ floor_head ge mb sl)
   /\ (forall c v, (c = surface_collision._cellX \/ c = surface_collision._cellZ) -> le ! c = Some v ->
        v = Vundef \/ exists i, v = Vint i /\ (0 <= Int.signed i < 16)%Z)
-  /\ (forall c v, (c = surface_collision._x \/ c = surface_collision._z) -> le ! c = Some v ->
-       v = Vundef \/ s16v v).
+  /\ ((forall c p v, xzp c p -> le ! c = Some v -> v = Vundef \/ (s16v v /\ v = ycast (xzv p)))
+      /\ le ! surface_collision._xPos = Some xa /\ le ! surface_collision._zPos = Some za).
 
 Lemma SLp_set : forall le x v, SLp le -> x <> surface_collision._surfaceList ->
     x <> surface_collision._cellX -> x <> surface_collision._cellZ ->
-    x <> surface_collision._x -> x <> surface_collision._z -> SLp (PTree.set x v le).
+    x <> surface_collision._x -> x <> surface_collision._z ->
+    x <> surface_collision._xPos -> x <> surface_collision._zPos -> SLp (PTree.set x v le).
 Proof.
-  intros le x v (S1 & S2 & S3) H1 H2 H3 H4 H5. split; [| split].
+  intros le x v (S1 & S2 & S3 & S4 & S5) H1 H2 H3 H4 H5 H6 H7. split; [| split].
   - intros sl Hl. rewrite PTree.gso in Hl by congruence. eauto.
   - intros c w Hc Hl. rewrite PTree.gso in Hl by (destruct Hc as [-> | ->]; congruence). eauto.
-  - intros c w Hc Hl. rewrite PTree.gso in Hl by (destruct Hc as [-> | ->]; congruence). eauto.
+  - split; [| split; rewrite PTree.gso by congruence; assumption].
+    intros c p w Hc Hl. rewrite PTree.gso in Hl by (destruct Hc as [(-> & _) | (-> & _)]; congruence). eauto.
 Qed.
 
 Definition HH (le : temp_env) (M : mem) : Prop :=
@@ -453,9 +465,10 @@ Lemma HH_set_other : forall le M x v, HH le M ->
     x <> surface_collision._pfloor -> x <> surface_collision._surfaceList ->
     x <> surface_collision._cellX -> x <> surface_collision._cellZ ->
     x <> surface_collision._x -> x <> surface_collision._z ->
+    x <> surface_collision._xPos -> x <> surface_collision._zPos ->
     HH (PTree.set x v le) M.
 Proof.
-  intros le M x v (Y & YP & T & CH & CD & PF & SL & MF) Hx Hy Hyp Hpf Hsl Hcx Hcz Hxx Hzz.
+  intros le M x v (Y & YP & T & CH & CD & PF & SL & MF) Hx Hy Hyp Hpf Hsl Hcx Hcz Hxx Hzz Hxp Hzp.
   split; [rewrite PTree.gso by congruence; exact Y |].
   split; [rewrite PTree.gso by congruence; exact YP |].
   split; [intros id h Hin Hl; rewrite PTree.gso in Hl by (intros ->; contradiction); eauto |].
@@ -507,7 +520,7 @@ Proof.
   split; [exact CH | split; [exact CD |]].
   split; [rewrite PTree.gso by idne; exact PF |].
   split; [| exact MF].
-  apply SLp_set; [exact SL | idne | idne | idne | idne | idne].
+  apply SLp_set; [exact SL | idne | idne | idne | idne | idne | idne | idne].
 Qed.
 
 (* s16 x = (s16) xPos; s16 z = (s16) zPos: an s16 value (or no value) *)
@@ -522,10 +535,15 @@ Proof.
   rewrite !Int.sign_ext_idem by (cbn; lia). reflexivity.
 Qed.
 
-Lemma HH_set_xz : forall c p R, (c = surface_collision._x \/ c = surface_collision._z) ->
+Lemma HH_set_xz : forall c p R, xzp c p ->
   trh ge e HH (Sset c (Ecast (Ecast (Etempvar p tfloat) tshort) tshort)) HH R.
 Proof.
-  intros c p R Hc. apply trh_set. intros le M v (Y & YP & T & CH & CD & PF & (S1 & S2 & S3) & MF) Hev.
+  intros c p R Hcp. apply trh_set.
+  intros le M v (Y & YP & T & CH & CD & PF & (S1 & S2 & S3 & S4 & S5) & MF) Hev.
+  assert (Hc : c = surface_collision._x \/ c = surface_collision._z)
+    by (destruct Hcp as [(-> & _) | (-> & _)]; [left | right]; reflexivity).
+  assert (Hp : le ! p = Some (xzv p))
+    by (destruct Hcp as [(_ & ->) | (_ & ->)]; [exact S4 | exact S5]).
   inv Hev; [| match goal with Hl : eval_lvalue _ _ _ _ (Ecast _ _) _ _ _ |- _ => inv Hl end].
   match goal with Hk : eval_expr _ _ _ _ (Ecast _ _) _ |- _ =>
     inv Hk; [| match goal with Hl : eval_lvalue _ _ _ _ (Ecast _ _) _ _ _ |- _ => inv Hl end] end.
@@ -534,9 +552,17 @@ Proof.
     by (match goal with H1 : sem_cast _ tfloat tshort _ = Some ?v1,
                         H2 : sem_cast ?v1 tshort tshort _ = Some _ |- _ =>
           exact (s16_cast _ _ _ _ _ H1 H2) end).
+  assert (Ev : v = ycast (xzv p)).
+  { match goal with Ht : eval_expr _ _ _ _ (Etempvar p _) _ |- _ =>
+      inv Ht; [| match goal with Hl : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv Hl end] end.
+    match goal with Hx : le ! p = Some ?w |- _ => rewrite Hp in Hx; injection Hx as <- end.
+    match goal with H1 : sem_cast _ tfloat tshort _ = Some ?v1,
+                    H2 : sem_cast ?v1 tshort tshort _ = Some _ |- _ =>
+      exact (ycast_ok _ _ _ _ _ H1 H2) end. }
   assert (N : forall x, x = surface_collision._y \/ x = surface_collision._yPos
                 \/ x = surface_collision._pfloor \/ x = surface_collision._surfaceList
                 \/ x = surface_collision._cellX \/ x = surface_collision._cellZ
+                \/ x = surface_collision._xPos \/ x = surface_collision._zPos
                 \/ In x hts -> x <> c).
   { intros x Hx <-. destruct Hc as [-> | ->]; cbv in Hx;
       repeat (destruct Hx as [Hx | Hx]; [discriminate Hx |]); try discriminate Hx; exact Hx. }
@@ -544,28 +570,44 @@ Proof.
   split; [destruct YP as (yp & ? & ?); exists yp;
           rewrite PTree.gso by (apply N; right; left; reflexivity); auto |].
   split; [intros id h Hin Hl;
-          rewrite PTree.gso in Hl by (apply N; do 6 right; exact Hin); eauto |].
+          rewrite PTree.gso in Hl by (apply N; do 8 right; exact Hin); eauto |].
   split; [exact CH | split; [exact CD |]].
   split; [rewrite PTree.gso by (apply N; right; right; left; reflexivity); exact PF |].
   split; [| exact MF]. split; [| split].
   - intros sl Hl. rewrite PTree.gso in Hl by (apply N; right; right; right; left; reflexivity). eauto.
   - intros c' w Hc' Hl. rewrite PTree.gso in Hl
       by (destruct Hc' as [-> | ->]; apply N; do 4 right; [left | right; left]; reflexivity). eauto.
-  - intros c' w Hc' Hl. destruct (peq c' c) as [-> | Hne].
-    + rewrite PTree.gss in Hl. injection Hl as <-. right. exact Sv.
+  - split; [| split; [rewrite PTree.gso by (apply N; do 6 right; left; reflexivity); assumption
+                     | rewrite PTree.gso by (apply N; do 7 right; left; reflexivity); assumption]].
+    intros c' p' w Hc' Hl. destruct (peq c' c) as [-> | Hne].
+    + rewrite PTree.gss in Hl. injection Hl as <-. right. split; [exact Sv |].
+      rewrite Ev. destruct Hcp as [(-> & ->) | (-> & ->)];
+        destruct Hc' as [(E & ->) | (E & ->)]; try discriminate E; reflexivity.
     + rewrite PTree.gso in Hl by exact Hne. eauto.
 Qed.
 
-(* the x / z argument of a find_floor_from_list call: s16 *)
+(* the x / z argument of a find_floor_from_list call: the s16 cast of
+   xPos / zPos *)
+Lemma xz_arg_pin : forall c p, xzp c p ->
+    forall le M v x, HH le M -> eval_expr ge e le M (Etempvar c tshort) v ->
+    sem_cast v (typeof (Etempvar c tshort)) tint M = Some x -> s16v x /\ x = ycast (xzv p).
+Proof.
+  intros c p Hc le M v x (_ & _ & _ & _ & _ & _ & (_ & _ & S3 & _) & _) Hev Hcst.
+  inv Hev; [| match goal with Hl : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv Hl end].
+  match goal with Hx : le ! c = Some ?w |- _ =>
+    destruct (S3 _ _ _ Hc Hx) as [-> | ((i & -> & Hi) & E)] end.
+  - cbn in Hcst. discriminate Hcst.
+  - cbn in Hcst. injection Hcst as <-. split; [exists i; auto | exact E].
+Qed.
+
 Lemma xz_arg_ok : forall c, (c = surface_collision._x \/ c = surface_collision._z) ->
     forall le M v x, HH le M -> eval_expr ge e le M (Etempvar c tshort) v ->
     sem_cast v (typeof (Etempvar c tshort)) tint M = Some x -> s16v x.
 Proof.
-  intros c Hc le M v x (_ & _ & _ & _ & _ & _ & (_ & _ & S3) & _) Hev Hcst.
-  inv Hev; [| match goal with Hl : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv Hl end].
-  match goal with Hx : le ! c = Some ?w |- _ => destruct (S3 _ _ Hc Hx) as [-> | (i & -> & Hi)] end.
-  - cbn in Hcst. discriminate Hcst.
-  - cbn in Hcst. injection Hcst as <-. exists i. auto.
+  intros c Hc le M v x HI Hev Hcst.
+  destruct Hc as [-> | ->].
+  - exact (proj1 (xz_arg_pin _ surface_collision._xPos (or_introl (conj eq_refl eq_refl)) _ _ _ _ HI Hev Hcst)).
+  - exact (proj1 (xz_arg_pin _ surface_collision._zPos (or_intror (conj eq_refl eq_refl)) _ _ _ _ HI Hev Hcst)).
 Qed.
 
 Lemma HH_set_ht : forall tk x R, In tk hts ->
@@ -589,6 +631,7 @@ Proof.
   - split; [rewrite PTree.gso by exact (not_eq_sym Hpf); exact PF |].
     split; [| exact MF].
     apply SLp_set; [exact SL | exact Hsl | intros ->; revert Hk; nin | intros ->; revert Hk; nin
+                   | intros ->; revert Hk; nin | intros ->; revert Hk; nin
                    | intros ->; revert Hk; nin | intros ->; revert Hk; nin].
 Qed.
 
@@ -599,7 +642,7 @@ Lemma HH_set_cell : forall c t R,
 Proof.
   intros c t R Hc. apply trh_set. intros le M v HI Hev.
   destruct (ev_cellidx _ _ _ _ _ _ Hev) as (i & -> & Ri).
-  destruct HI as (Y & YP & T & CH & CD & PF & (S1 & S2 & S3) & MF).
+  destruct HI as (Y & YP & T & CH & CD & PF & (S1 & S2 & S3 & S4 & S5) & MF).
   assert (N : forall x, x = surface_collision._y \/ x = surface_collision._yPos
                 \/ x = surface_collision._pfloor \/ x = surface_collision._surfaceList
                 \/ In x hts -> x <> c).
@@ -617,8 +660,9 @@ Proof.
   - intros c' w Hc' Hl. destruct (peq c' c) as [-> | Hne].
     + rewrite PTree.gss in Hl. injection Hl as <-. right. exists i. auto.
     + rewrite PTree.gso in Hl by exact Hne. eauto.
-  - intros c' w Hc' Hl. rewrite PTree.gso in Hl
-      by (destruct Hc as [-> | ->]; destruct Hc' as [-> | ->]; idne). eauto.
+  - split; [| split; rewrite PTree.gso by (destruct Hc as [-> | ->]; idne); assumption].
+    intros c' p' w Hc' Hl. rewrite PTree.gso in Hl
+      by (destruct Hc as [-> | ->]; destruct Hc' as [(-> & _) | (-> & _)]; idne). eauto.
 Qed.
 
 Ltac base_id A :=
@@ -635,7 +679,7 @@ Lemma HH_set_sl : forall pid R, In pid part_ids ->
             surface_collision._next (tptr (Tstruct surface_collision._SurfaceNode noattr)))) HH R.
 Proof.
   intros pid R Hin. apply trh_set. intros le M v HI Hev.
-  destruct HI as (Y & YP & T & CH & CD & PF & (S1 & S2 & S3) & MF).
+  destruct HI as (Y & YP & T & CH & CD & PF & (S1 & S2 & S3 & S4 & S5) & MF).
   destruct (deref_field ge e le M (part_e pid) surface_collision._SurfaceNode surface_collision._next
               (tptr (Tstruct surface_collision._SurfaceNode noattr)) v SN_NEXT
               (fun co Hc => proj1 (sn_offsets_ge ge co HC Hc)) eq_refl Hev) as (l & ofs & HA & Hld).
@@ -659,7 +703,8 @@ Proof.
     split; [exact Hin | split; [exact Hs | split; [lia | split; [lia |]]]].
     cbn [Mem.loadv] in *. rewrite <- (MF _ _ _ Nw). exact Hld.
   - intros c w Hc Hl. rewrite PTree.gso in Hl by (destruct Hc as [-> | ->]; idne). eauto.
-  - intros c w Hc Hl. rewrite PTree.gso in Hl by (destruct Hc as [-> | ->]; idne). eauto.
+  - split; [| split; rewrite PTree.gso by idne; assumption].
+    intros c p w Hc Hl. rewrite PTree.gso in Hl by (destruct Hc as [(-> & _) | (-> & _)]; idne). eauto.
 Qed.
 
 Lemma HH_assign_cell : forall x rhs R,
@@ -832,6 +877,7 @@ Lemma HH_call : forall tk tres cc loc bL a1 a2 a3 R,
     tk <> surface_collision._pfloor -> tk <> surface_collision._surfaceList ->
     tk <> surface_collision._cellX -> tk <> surface_collision._cellZ ->
     tk <> surface_collision._x -> tk <> surface_collision._z ->
+    tk <> surface_collision._xPos -> tk <> surface_collision._zPos ->
     (forall le M v y h, HH le M -> eval_expr ge e le M a2 v ->
        sem_cast v (typeof a2) tint M = Some y -> hok y h -> Hit_at ge mb h -> HP h) ->
     (forall le M v x, HH le M -> eval_expr ge e le M a1 v ->
@@ -848,13 +894,13 @@ Lemma HH_call : forall tk tres cc loc bL a1 a2 a3 R,
           a1; a2; a3; Eaddrof (Evar loc tfloat) (tptr tfloat)])
       HH R.
 Proof.
-  intros tk tres cc loc bL a1 a2 a3 R Hloc Hn1 Hn2 Hn3 Hn4 Hn5 Hn6 Hn7 Hn8 Hn9 Ha2 Ha1 Ha3.
+  intros tk tres cc loc bL a1 a2 a3 R Hloc Hn1 Hn2 Hn3 Hn4 Hn5 Hn6 Hn7 Hn8 Hn9 Hn10 Hn11 Ha2 Ha1 Ha3.
   intros le M t le' M' out HI H.
   assert (Hn : e ! surface_collision._find_floor_from_list = None) by (apply ffe_other; idne).
   destruct (ffl_call _ _ _ _ _ _ _ _ _ _ _ _ _ HC Hpin Hn H)
     as (node & x & y & z & ph & fl0 & Hargs & -> & -> & Hres).
   left; split; [reflexivity |].
-  pose proof (HH_set_other _ _ tk fl0 HI Hn1 Hn2 Hn3 Hn4 Hn5 Hn6 Hn7 Hn8 Hn9) as HI'.
+  pose proof (HH_set_other _ _ tk fl0 HI Hn1 Hn2 Hn3 Hn4 Hn5 Hn6 Hn7 Hn8 Hn9 Hn10 Hn11) as HI'.
   destruct Hres as [(-> & _) | (Hon & h & Hstv & Hk & Hhit)]; [exact HI' |].
   pose proof HI as (_ & _ & _ & _ & _ & _ & SL & MF).
   repeat match goal with Hl : eval_exprlist _ _ _ _ (_ :: _) _ _ |- _ => inv Hl end.
@@ -932,11 +978,12 @@ Ltac solve_trh :=
   | |- trh _ _ _ (Sreturn _) _ _ => apply HH_ret; inh
   | |- trh _ _ _ (Scall _ _ _) _ _ =>
       eapply HH_call; [locok | nin | idne | idne | idne | idne | idne | idne | idne | idne
+                      | idne | idne
                       | first [exact ya_ok | exact yre_ok]
                       | apply xz_arg_ok; left; reflexivity | apply xz_arg_ok; right; reflexivity]
   | |- trh _ _ _ (Sset surface_collision._y _) _ _ => apply HH_set_y
-  | |- trh _ _ _ (Sset surface_collision._x _) _ _ => apply HH_set_xz; left; reflexivity
-  | |- trh _ _ _ (Sset surface_collision._z _) _ _ => apply HH_set_xz; right; reflexivity
+  | |- trh _ _ _ (Sset surface_collision._x _) _ _ => apply HH_set_xz; left; split; reflexivity
+  | |- trh _ _ _ (Sset surface_collision._z _) _ _ => apply HH_set_xz; right; split; reflexivity
   | |- trh _ _ _ (Sset surface_collision._surfaceList (Efield (Ederef ?A _) _ _)) _ _ =>
       let pid := base_id A in apply (HH_set_sl pid); inh
   | |- trh _ _ _ (Sset surface_collision._cellX _) _ _ => apply HH_set_cell; left; reflexivity
@@ -945,7 +992,7 @@ Ltac solve_trh :=
       first [ apply HH_set_ht; [inh | cellok]
             | apply trh_set; let HI := fresh in intros ? ? ? HI _;
               apply HH_set_other; [exact HI | nin | idne | idne | idne | idne | idne | idne
-                                  | idne | idne] ]
+                                  | idne | idne | idne | idne] ]
   | |- trh _ _ _ (Sassign (Ederef (Etempvar surface_collision._pfloor _) _) _) _ _ =>
       apply HH_assign_other; apply lv_pf
   | |- trh _ _ _ (Sassign (Efield _ _ _) _) _ _ =>
@@ -961,30 +1008,43 @@ Proof. cbn [fn_body surface_collision.f_find_floor]. solve_trh. Qed.
 (* ---- the floor find_floor reports is NULL, or the height is a hit ---- *)
 
 Definition nn (v : val) : Prop := v = Vundef \/ v = Vint Int.zero.
-Definition HitC (b : block) (M : mem) : Prop :=
-  exists h, Mem.load Mfloat32 M b 0 = Some (Vsingle h) /\ Hit_at ge mb h.
+(* a PAIRED hit (2026-12-06): the surface s is on a floor list of mb and h
+   is its hit at the s16 casts of xPos / zPos *)
+Definition HitS (s : val) (h : float32) : Prop :=
+  exists hd, floor_head ge mb hd /\ on_list mb hd s
+    /\ ffl_hit16 mb s (ycast xa) (ycast za) h.
+Lemma HitS_at : forall s h, HitS s h -> Hit_at ge mb h.
+Proof. intros s h (hd & F & O & Hh). exists hd, s, (ycast xa), (ycast za). auto. Qed.
+Definition HitC (s : val) (b : block) (M : mem) : Prop :=
+  exists h, Mem.load Mfloat32 M b 0 = Some (Vsingle h) /\ HitS s h.
 Definition fr_ids : list ident := [surface_collision._floor; surface_collision._dynamicFloor].
 
 (* floor / dynamicFloor are NULL, or their height cell holds a hit *)
 Definition FR (le : temp_env) (M : mem) : Prop :=
-  (forall v, le ! surface_collision._dynamicFloor = Some v -> nn v \/ HitC bD M)
-  /\ (forall v, le ! surface_collision._floor = Some v -> nn v \/ HitC bH M).
+  (forall v, le ! surface_collision._dynamicFloor = Some v -> nn v \/ HitC v bD M)
+  /\ (forall v, le ! surface_collision._floor = Some v -> nn v \/ HitC v bH M).
 (* before the final store *pfloor is NULL; after it, NULL or height is a hit *)
 Definition PF0 (M : mem) : Prop :=
   forall f, Mem.load Mint32 M bpf (Ptrofs.unsigned opf) = Some f -> nn f.
 Definition PF1 (M : mem) : Prop :=
-  forall f, Mem.load Mint32 M bpf (Ptrofs.unsigned opf) = Some f -> nn f \/ HitC bH M.
+  forall f, Mem.load Mint32 M bpf (Ptrofs.unsigned opf) = Some f -> nn f \/ HitC f bH M.
 Definition HH0 (le : temp_env) (M : mem) : Prop :=
   HH le M /\ le ! surface_collision._floor = Some Vundef
   /\ le ! surface_collision._dynamicFloor = Some Vundef.
 Definition HHF (le : temp_env) (M : mem) : Prop := HH le M /\ FR le M /\ PF0 M.
 Definition HH1 (le : temp_env) (M : mem) : Prop := HH le M /\ PF1 M.
+(* FR for the variable the pending call does NOT write (its cell bL holds
+   the new result's height, so the old pairing of that variable is void
+   until the take overwrites it) *)
+Definition FRo (bL : block) (le : temp_env) (M : mem) : Prop :=
+  (bD <> bL -> forall v, le ! surface_collision._dynamicFloor = Some v -> nn v \/ HitC v bD M)
+  /\ (bH <> bL -> forall v, le ! surface_collision._floor = Some v -> nn v \/ HitC v bH M).
 Definition HHk (tk : ident) (bL : block) (le : temp_env) (M : mem) : Prop :=
-  HHF le M /\ forall v, le ! tk = Some v -> nn v \/ HitC bL M.
+  (HH le M /\ FRo bL le M /\ PF0 M) /\ forall v, le ! tk = Some v -> nn v \/ HitC v bL M.
 Definition RHF (out : outcome) (M : mem) : Prop :=
   RH out M /\ forall v ty, out = Out_return (Some (v, ty)) ->
     forall f, Mem.load Mint32 M bpf (Ptrofs.unsigned opf) = Some f ->
-      nn f \/ exists h, v = Vsingle h /\ Hit_at ge mb h.
+      nn f \/ exists h, v = Vsingle h /\ HitS f h.
 
 Definition TT (out : outcome) (M : mem) : Prop := True.
 
@@ -998,9 +1058,9 @@ Proof.
     eapply Mem.load_store_other; [eassumption | left; exact Hn].
 Qed.
 
-Lemma HitC_same : forall b M M', Mem.load Mfloat32 M' b 0 = Mem.load Mfloat32 M b 0 ->
-  HitC b M -> HitC b M'.
-Proof. intros b M M' E (h & Hl & Hh). exists h. rewrite E. auto. Qed.
+Lemma HitC_same : forall s b M M', Mem.load Mfloat32 M' b 0 = Mem.load Mfloat32 M b 0 ->
+  HitC s b M -> HitC s b M'.
+Proof. intros s b M M' E (h & Hl & Hh). exists h. rewrite E. auto. Qed.
 
 Lemma static_ne : forall b, is_static ge b -> b <> bH /\ b <> bD /\ b <> bpf.
 Proof.
@@ -1121,9 +1181,9 @@ Lemma HHF_call : forall tk tres cc loc bL a1 a2 a3 R,
           a1; a2; a3; Eaddrof (Evar loc tfloat) (tptr tfloat)])
       HH TT ->
     (forall le M v x, HH le M -> eval_expr ge e le M a1 v ->
-       sem_cast v (typeof a1) tint M = Some x -> s16v x) ->
+       sem_cast v (typeof a1) tint M = Some x -> s16v x /\ x = ycast xa) ->
     (forall le M v x, HH le M -> eval_expr ge e le M a3 v ->
-       sem_cast v (typeof a3) tint M = Some x -> s16v x) ->
+       sem_cast v (typeof a3) tint M = Some x -> s16v x /\ x = ycast za) ->
     trh ge e HHF
       (Scall (Some tk)
          (Evar surface_collision._find_floor_from_list
@@ -1143,11 +1203,11 @@ Proof.
     as (node & x & y & z & ph & fl0 & Hargs & -> & -> & Hres).
   left; split; [reflexivity |].
   assert (Ntk : forall i, In i fr_ids -> i <> tk) by (intros i Hi E; subst; contradiction).
-  assert (FRset : forall M1, FR le M1 -> FR (PTree.set tk fl0 le) M1).
-  { intros M1 (G1 & G2). split; intros w Hl;
+  assert (FRset : forall M1, FRo bL le M1 -> FRo bL (PTree.set tk fl0 le) M1).
+  { intros M1 (G1 & G2). split; intros Hb w Hl;
       rewrite PTree.gso in Hl by (apply Ntk; inh); eauto. }
   destruct Hres as [(-> & ->) | (Hon & h & Hstv & Hk & Hhit)].
-  { split; [split; [exact HQ | split; [exact (FRset _ (conj F1 F2)) | exact P]] |].
+  { split; [split; [exact HQ | split; [exact (FRset _ (conj (fun _ => F1) (fun _ => F2))) | exact P]] |].
     intros w Hl. rewrite PTree.gss in Hl. injection Hl as <-. left; right; reflexivity. }
   pose proof HI as (_ & _ & _ & _ & _ & _ & SL & MF).
   repeat match goal with Hl : eval_exprlist _ _ _ _ (_ :: _) _ _ |- _ => inv Hl end.
@@ -1162,14 +1222,15 @@ Proof.
   pose proof (ol_transfer _ _ _ (Hwf _ PH) M _ (fun b z Nw => MF Mint32 b z Nw) Hon) as OL.
   destruct (Hsurf _ _ PH OL) as (bs & os & -> & Nws).
   pose proof (hit_transfer M mb bs os _ _ _ (fun ch z => MF ch bs z Nws) Hhit) as Hhit'.
-  assert (Sx : s16v x)
+  assert (Sx : s16v x /\ x = ycast xa)
     by (match goal with He : eval_expr _ _ _ _ a1 ?v, Hc : sem_cast ?v (typeof a1) tint _ = Some x |- _ =>
           exact (Ha1 _ _ _ _ HI He Hc) end).
-  assert (Sz : s16v z)
+  assert (Sz : s16v z /\ z = ycast za)
     by (match goal with He : eval_expr _ _ _ _ a3 ?v, Hc : sem_cast ?v (typeof a3) tint _ = Some z |- _ =>
           exact (Ha3 _ _ _ _ HI He Hc) end).
-  assert (Ht : Hit_at ge mb h)
-    by (do 4 eexists; split; [exact FH | split; [exact OL | exact (conj Hhit' (conj Sx Sz))]]).
+  destruct Sx as (Sx & Ex). destruct Sz as (Sz & Ez). subst x z.
+  assert (Ht : HitS (Vptr bs os) h)
+    by (eexists; split; [exact FH | split; [exact OL | exact (conj Hhit' (conj Sx Sz))]]).
   match goal with Ha : eval_expr _ _ _ _ (Eaddrof _ _) _ |- _ =>
     inv Ha; [| match goal with Hl : eval_lvalue _ _ _ _ (Eaddrof _ _) _ _ _ |- _ => inv Hl end] end.
   match goal with Hl : eval_lvalue _ _ _ _ (Evar _ _) _ _ _ |- _ => inv Hl end;
@@ -1183,17 +1244,16 @@ Proof.
   match goal with Hc : sem_cast _ (typeof (Eaddrof _ _)) _ _ = Some _ |- _ =>
     cbn [typeof] in Hc; apply cast_ptr_same in Hc; subst end.
   cbn [Mem.storev] in Hstv. rewrite Ptrofs.unsigned_zero in Hstv.
-  assert (Cnew : HitC bL M').
+  assert (Cnew : HitC (Vptr bs os) bL M').
   { exists h. split; [| exact Ht]. rewrite (Mem.load_store_same _ _ _ _ _ _ Hstv). reflexivity. }
   assert (K : forall ch b zz, b <> bL -> Mem.load ch M' b zz = Mem.load ch M b zz)
     by (intros ch b zz Hb; eapply Mem.load_store_other; [exact Hstv | left; exact Hb]).
-  assert (Keep : forall b, b = bH \/ b = bD -> HitC b M -> HitC b M').
-  { intros b Hb Hc. destruct (peq b bL) as [-> | Hne'];
-      [exact Cnew | eapply HitC_same; [exact (K _ _ _ Hne') | exact Hc]]. }
+  assert (Keep : forall s b, b <> bL -> HitC s b M -> HitC s b M').
+  { intros s b Hne' Hc. eapply HitC_same; [exact (K _ _ _ Hne') | exact Hc]. }
   assert (NpL : bpf <> bL) by (destruct Hloc as [(_ & ->) | (_ & ->)]; assumption).
   split.
   - split; [exact HQ |]. split.
-    + apply FRset. split; intros w Hl.
+    + apply FRset. split; intros Hb w Hl.
       * destruct (F1 w Hl) as [? | Hc]; [left; assumption | right; apply Keep; auto].
       * destruct (F2 w Hl) as [? | Hc]; [left; assumption | right; apply Keep; auto].
     + intros f Hl. apply P. rewrite <- (K _ _ _ NpL). exact Hl.
@@ -1215,8 +1275,8 @@ Proof.
   left. split; [reflexivity |]. split; [exact HQ |]. split; [| exact P].
   destruct Hd as [(-> & ->) | (-> & ->)]; split; intros w Hl.
   - rewrite PTree.gss in Hl. injection Hl as <-. auto.
-  - rewrite PTree.gso in Hl by idne. eauto.
-  - rewrite PTree.gso in Hl by idne. eauto.
+  - rewrite PTree.gso in Hl by idne. exact (F2 HHD w Hl).
+  - rewrite PTree.gso in Hl by idne. exact (F1 (not_eq_sym HHD) w Hl).
   - rewrite PTree.gss in Hl. injection Hl as <-. auto.
 Qed.
 
@@ -1353,8 +1413,10 @@ Proof.
   intros f Hl. rewrite (Mem.load_store_same _ _ _ _ _ _ Hs) in Hl. injection Hl as <-.
   match goal with Hx : le ! surface_collision._floor = Some _ |- _ => destruct (F2 _ Hx) as [N | Hc] end.
   - left. destruct N as [-> | ->]; [left | right]; reflexivity.
-  - right. eapply HitC_same; [| exact Hc].
-    eapply Mem.load_store_other; [exact Hs | left; exact (not_eq_sym HpH)].
+  - right. destruct Hc as (h & Lh & Hh).
+    pose proof Hh as (_ & _ & _ & ((bs & os & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Ev & _) & _)).
+    subst v. cbn [Val.load_result]. exists h. split; [| exact Hh].
+    rewrite <- Lh. eapply Mem.load_store_other; [exact Hs | left; exact (not_eq_sym HpH)].
 Qed.
 
 Definition ret_blk (tk : ident) : statement :=
@@ -1409,6 +1471,25 @@ Proof. intros. apply lift_static; assumption. Qed.
 
 Ltac lvF := first [exact lv_ncf' | apply lv_st'; inh].
 
+Lemma x_arg_pin : forall le M v x, HH le M ->
+    eval_expr ge e le M (Etempvar surface_collision._x tshort) v ->
+    sem_cast v (typeof (Etempvar surface_collision._x tshort)) tint M = Some x ->
+    s16v x /\ x = ycast xa.
+Proof.
+  intros le M v x HI Hev Hc.
+  pose proof (xz_arg_pin _ surface_collision._xPos (or_introl (conj eq_refl eq_refl)) _ _ _ _ HI Hev Hc) as R.
+  unfold xzv in R. destruct (peq _ _) as [_ | n]; [exact R | congruence].
+Qed.
+Lemma z_arg_pin : forall le M v x, HH le M ->
+    eval_expr ge e le M (Etempvar surface_collision._z tshort) v ->
+    sem_cast v (typeof (Etempvar surface_collision._z tshort)) tint M = Some x ->
+    s16v x /\ x = ycast za.
+Proof.
+  intros le M v x HI Hev Hc.
+  pose proof (xz_arg_pin _ surface_collision._zPos (or_intror (conj eq_refl eq_refl)) _ _ _ _ HI Hev Hc) as R.
+  unfold xzv in R. destruct (peq _ _) as [E | _]; [discriminate E | exact R].
+Qed.
+
 Ltac solve_1 :=
   lazymatch goal with
   | |- trh _ _ _ (Ssequence (Sset ?tk (Evar surface_collision._height _)) (Sreturn _)) _ _ =>
@@ -1429,14 +1510,14 @@ Ltac solve_F :=
       apply (ret_F tk); unfold ret_blk; solve_trh
   | |- trh _ _ _ (Ssequence (Scall (Some _) _ _) (Sset _ _)) _ _ =>
       eapply trh_seq; [eapply HHF_call; [locok | nin | solve_trh
-                                         | apply xz_arg_ok; left; reflexivity
-                                         | apply xz_arg_ok; right; reflexivity]
+                                         | exact x_arg_pin
+                                         | exact z_arg_pin]
                       | eapply HHF_take; [locok | solve_trh]]
   | |- trh _ _ _ (Ssequence (Ssequence _ (Scall (Some _) _ _)) (Sset _ _)) _ _ =>
       eapply trh_seq;
         [eapply trh_seq; [solve_F | eapply HHF_call; [locok | nin | solve_trh
-                                         | apply xz_arg_ok; left; reflexivity
-                                         | apply xz_arg_ok; right; reflexivity]]
+                                         | exact x_arg_pin
+                                         | exact z_arg_pin]]
         | eapply HHF_take; [locok | solve_trh]]
   | |- trh _ _ _ (Ssequence _ _) _ _ => eapply (trh_seq _ _ _ _ HHF); [solve_F | solve_F]
   | |- trh _ _ _ (Sifthenelse _ _ _) _ _ => eapply trh_ite; [solve_F | solve_F]
@@ -1462,10 +1543,12 @@ Qed.
 
 End FH.
 
-(* THE VALUE: whatever find_floor returns is in HPi for the s16 cast of its
-   yPos argument, where every stored height is a hit on a surface of a
-   partition list of the entry memory. *)
-Theorem ff_height : forall (ge : genv), cenv_has ge -> ffl_pinned ge ->
+(* THE VALUE, PAIRED (2026-12-06): whatever find_floor returns is in HPi for
+   the s16 cast of its yPos argument, and the floor it stores into *pfloor is
+   NULL or a surface on a FLOOR list (slot 0 of a partition cell) of the
+   entry memory whose hit at the s16 casts of xPos / zPos (the x / z
+   find_floor_from_list tests at) is exactly the returned height. *)
+Theorem ff_pair : forall (ge : genv), cenv_has ge -> ffl_pinned ge ->
     forall m xv yv zv bpf opf t m' vres,
       Mem.valid_block m bpf ->
       (forall id b, In id ff_statics -> Genv.find_symbol ge id = Some b -> Mem.valid_block m b) ->
@@ -1478,7 +1561,9 @@ Theorem ff_height : forall (ge : genv), cenv_has ge -> ffl_pinned ge ->
       eval_funcall function_entry2 ge m (Internal surface_collision.f_find_floor)
         [xv; yv; zv; Vptr bpf opf] t m' vres ->
       exists h, vres = Vsingle h /\ HPi (Hit_at ge m) (ycast yv) h
-        /\ forall f, Mem.loadv Mint32 m' (Vptr bpf opf) = Some f -> nn f \/ Hit_at ge m h.
+        /\ forall f, Mem.loadv Mint32 m' (Vptr bpf opf) = Some f -> nn f
+             \/ exists hd, floor_head ge m hd /\ on_list m hd f
+                  /\ ffl_hit16 m f (ycast xv) (ycast zv) h.
 Proof.
   intros ge HC Hpin m xv yv zv bpf opf t m' vres Hpv Hsv Hpt Hwfm Hsm Hsp H.
   inv H.
@@ -1530,6 +1615,14 @@ Proof.
     destruct (Hsm _ _ P OL') as (b & o & -> & Vb & _ & _).
     exists hd, (Vptr b o), x, z. split; [exact F | split; [exact OL' |]].
     exact (hit16_transfer mB m b o x z h (fun ch z' => LU ch b z' Vb) Ht). }
+  assert (HitS_back : forall s h, HitS ge mB xv zv s h ->
+            exists hd, floor_head ge m hd /\ on_list m hd s /\ ffl_hit16 m s (ycast xv) (ycast zv) h).
+  { intros s h (hd & F & OL & Ht).
+    apply FHm in F. pose proof (floor_head_part _ _ _ F) as P.
+    pose proof (OLm _ _ P OL) as OL'.
+    destruct (Hsm _ _ P OL') as (b & o & -> & Vb & _ & _).
+    exists hd. split; [exact F | split; [exact OL' |]].
+    exact (hit16_transfer mB m b o _ _ h (fun ch z' => LU ch b z' Vb) Ht). }
   (* the section's hypotheses, at mb := mB *)
   assert (Hpart : forall id bp, In id part_ids -> Genv.find_symbol ge id = Some bp -> ~ Wr0 bp).
   { intros id bp Hin Hs. destruct (Hpt id bp Hin Hs) as (Vb & Ns & Np).
@@ -1553,7 +1646,7 @@ Proof.
     intros [E | [E | [E | E]]]; [exact (N1 E) | exact (N2 E) | exact (Np E) | exact (Ns E)]. }
   destruct (Vne _ Hpv) as (HpH & HpD).
   match goal with Hb : bind_parameter_temps _ _ _ = Some ?L |- _ =>
-    assert (HI : HH ge bH bD bpf opf mB (ycast yv) L mB);
+    assert (HI : HH ge bH bD bpf opf mB (ycast yv) xv zv L mB);
     [cbn [bind_parameter_temps surface_collision.f_find_floor fn_params] in Hb; injection Hb as <- |]
   end.
   { split; [right; reflexivity |].
@@ -1569,18 +1662,21 @@ Proof.
     { intros h Hl. apply (Mem.load_alloc_same _ _ _ _ _ HA2) in Hl. discriminate Hl. }
     split; [reflexivity |].
     split; [split; [intros sl Hl; left; cbv in Hl; injection Hl as <-; reflexivity
-                   | split; intros c v Hc Hl; left; destruct Hc as [-> | ->]; cbv in Hl;
-                     injection Hl as <-; reflexivity] |].
+                   | split; [intros c v Hc Hl; left; destruct Hc as [-> | ->]; cbv in Hl;
+                             injection Hl as <-; reflexivity |]] |].
+    { split; [| split; reflexivity].
+      intros c p v Hc Hl; left; destruct Hc as [(-> & _) | (-> & _)]; cbv in Hl;
+        injection Hl as <-; reflexivity. }
     intros; reflexivity. }
   match goal with Hb : bind_parameter_temps _ _ _ = Some ?L |- _ =>
-    assert (HI0 : HH0 ge bH bD bpf opf mB (ycast yv) L mB);
+    assert (HI0 : HH0 ge bH bD bpf opf mB (ycast yv) xv zv L mB);
     [split; [exact HI |];
      cbn [bind_parameter_temps surface_collision.f_find_floor fn_params] in Hb; injection Hb as <-;
      split; reflexivity |]
   end.
   match goal with Hx : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ =>
     destruct (ff_body_trhF ge bH bD bpf opf mB HC Hpin HHD HpH HpD Hgl Hsp Hpart Hwf Hsurf (ycast yv)
-                _ _ _ _ _ _ HI0 Hx)
+                xv zv _ _ _ _ _ _ HI0 Hx)
       as [(-> & _) | (_ & HR & HF)] end.
   { match goal with Ho : outcome_result_value _ _ _ _ |- _ => cbn in Ho; contradiction end. }
   match goal with Ho : outcome_result_value _ _ _ _ |- _ =>
@@ -1606,5 +1702,28 @@ Proof.
   erewrite (Mem.load_free _ _ _ _ _ F2) in Hl by (left; congruence).
   erewrite (Mem.load_free _ _ _ _ _ F1) in Hl by (left; congruence).
   destruct (HF' fl Hl) as [N | (h' & Eh & Hh)]; [left; exact N | right].
-  injection Eh as <-. exact (Hit_back _ Hh).
+  injection Eh as <-. exact (HitS_back _ _ Hh).
+Qed.
+
+(* the unpaired form the GOAL-2 consumers use *)
+Theorem ff_height : forall (ge : genv), cenv_has ge -> ffl_pinned ge ->
+    forall m xv yv zv bpf opf t m' vres,
+      Mem.valid_block m bpf ->
+      (forall id b, In id ff_statics -> Genv.find_symbol ge id = Some b -> Mem.valid_block m b) ->
+      (forall id bp, In id part_ids -> Genv.find_symbol ge id = Some bp ->
+         Mem.valid_block m bp /\ ~ is_static ge bp /\ bp <> bpf) ->
+      (forall hd, part_head ge m hd -> wf_list m (fun b => is_static ge b \/ b = bpf) hd) ->
+      (forall hd s, part_head ge m hd -> on_list m hd s ->
+         exists b o, s = Vptr b o /\ Mem.valid_block m b /\ ~ is_static ge b /\ b <> bpf) ->
+      (forall id b, In id ff_statics -> Genv.find_symbol ge id = Some b -> b <> bpf) ->
+      eval_funcall function_entry2 ge m (Internal surface_collision.f_find_floor)
+        [xv; yv; zv; Vptr bpf opf] t m' vres ->
+      exists h, vres = Vsingle h /\ HPi (Hit_at ge m) (ycast yv) h
+        /\ forall f, Mem.loadv Mint32 m' (Vptr bpf opf) = Some f -> nn f \/ Hit_at ge m h.
+Proof.
+  intros ge HC Hpin m xv yv zv bpf opf t m' vres A1 A2 A3 A4 A5 A6 H.
+  destruct (ff_pair ge HC Hpin m xv yv zv bpf opf t m' vres A1 A2 A3 A4 A5 A6 H) as (h & E & Hp & F).
+  exists h. split; [exact E | split; [exact Hp |]].
+  intros f Hl. destruct (F f Hl) as [N | (hd & Fh & O & Hh)]; [left; exact N | right].
+  exists hd, f, (ycast xv), (ycast zv). auto.
 Qed.
