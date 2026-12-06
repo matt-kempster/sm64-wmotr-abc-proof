@@ -320,6 +320,7 @@ proofs/WMotRRequiresA/InteractFoot.v
 proofs/WMotRRequiresA/InteractPole.v
 proofs/WMotRRequiresA/UmiFoot.v
 proofs/WMotRRequiresA/SquishGap.v
+proofs/WMotRRequiresA/SquishData.v
 proofs/WMotRRequiresA/SquishFlags.v
 proofs/WMotRRequiresA/UmiSplit.v
 proofs/WMotRRequiresA/NaSplit.v
