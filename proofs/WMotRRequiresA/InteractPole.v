@@ -868,3 +868,94 @@ Section IP.
   Qed.
 
 End IP.
+
+(* ======================================================================= *)
+(* 3. THE GRAB MEETS THE INVARIANT'S POLE CLAUSES (C15).                    *)
+(* After pole_val's grab branch, with the pole a LOW pole (coll_pole_ok,    *)
+(* C13) and pos[1] read at the call in [-11000, 1000000] (InRange's lower   *)
+(* bound; the budget bounds it above): the action is GRAB_POLE_SLOW/FAST,   *)
+(* usedObj = the pole, the pole is still low_pole_obj, used_apart,          *)
+(* pole_pos_ok (oMarioPolePos = pos[1] -f -2739 is finite and >= -8261:     *)
+(* C14's bound, now PROVED for the real store) and vel[1] = +0 <= 0.        *)
+(* ======================================================================= *)
+From Coq Require Import Reals Lra.
+From Flocq Require Binary.
+From SM64.Proofs Require Import WMotRWorld.
+From SM64.Proofs Require WMotRLevel.
+From SM64.Proofs.WMotRRequiresA Require HeightFloatSteps FloorBound PoleFloat.
+
+Lemma low_pole_base : forall base top, In (base, top) wmotr_low_pole_list -> base = -2739.
+Proof.
+  intros base top H. unfold wmotr_low_pole_list in H. rewrite WMotRLevel.pole_list_value in H.
+  cbn in H. destruct H as [H | []]. injection H as <- _. reflexivity.
+Qed.
+
+Lemma pp_sub : forall p1, Binary.is_finite 24 128 p1 = true ->
+  (-11000 <= Binary.B2R 24 128 p1 <= 1000000)%R ->
+  Binary.is_finite 24 128 (Float32.sub p1 (Float32.of_int (Int.repr (-2739)))) = true
+  /\ (-8261 <= Binary.B2R 24 128 (Float32.sub p1 (Float32.of_int (Int.repr (-2739)))))%R.
+Proof.
+  intros p1 F B.
+  destruct (FloorBound.of_int_val (Int.repr (-2739))) as (Vb & Fb).
+  { rewrite Int.signed_repr by (cbn; lia). apply Rabs_le. split; lra. }
+  destruct (FloorBound.of_int_val (Int.repr 2000000)) as (Vc & Fc).
+  { rewrite Int.signed_repr by (cbn; lia). apply Rabs_le. split; lra. }
+  rewrite Int.signed_repr in Vb by (cbn; lia). rewrite Int.signed_repr in Vc by (cbn; lia).
+  destruct (PoleFloat.f32_sub_dom p1 _ (Float32.of_int (Int.repr 2000000)) F Fb) as (V & Fq).
+  { rewrite Vb, Vc. rewrite (Rabs_pos_eq (IZR 2000000)) by lra. apply Rabs_le. split; lra. }
+  split; [ exact Fq | ]. rewrite V, Vb.
+  pose proof (PoleFloat.rnd_ge_int (Binary.B2R 24 128 p1 - IZR (-2739)) (-8261) ltac:(lia) ltac:(lra)).
+  lra.
+Qed.
+
+Theorem grab_used : forall bm pb km m m' k,
+  pb <> bm -> 0 <= km < IF.NSL -> 0 <= k < IF.NSL -> k <> km ->
+  grab_post bm pb km m m' k ->
+  coll_pole_ok m pb (k * IF.SLOT) ->
+  (forall p1, Mem.load Mfloat32 m bm 64 = Some (Vsingle p1) ->
+     Binary.is_finite 24 128 p1 = true /\ (-11000 <= Binary.B2R 24 128 p1 <= 1000000)%R) ->
+  Mem.load Mint32 m' bm MARIOOBJ_OFF = Some (Vptr pb (Ptrofs.repr (km * IF.SLOT))) ->
+  (exists w, (w = 1049409 \/ w = 1049410) /\ Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr w)))
+  /\ Mem.load Mint32 m' bm USED_OFF = Some (Vptr pb (Ptrofs.repr (k * IF.SLOT)))
+  /\ low_pole_obj m' pb (Ptrofs.unsigned (Ptrofs.repr (k * IF.SLOT)))
+  /\ used_apart bm m' pb (Ptrofs.repr (k * IF.SLOT))
+  /\ pole_pos_ok bm m' pb (Ptrofs.repr (k * IF.SLOT))
+  /\ (forall v, Mem.load Mfloat32 m' bm 76 = Some (Vsingle v) -> (Binary.B2R 24 128 v <= 0)%R).
+Proof.
+  intros bm pb km m m' k Npb Hkm Hk Nk (w & Hw & LA & LU & LV & (p1 & oy & P1 & P2 & P3) & U) Hcp Hp1 Lmo.
+  pose proof CollWalk.maxu as MX.
+  assert (Uk : Ptrofs.unsigned (Ptrofs.repr (k * IF.SLOT)) = k * IF.SLOT)
+    by (apply Ptrofs.unsigned_repr; rewrite MX; unfold IF.SLOT, IF.NSL in *; lia).
+  assert (Ukm : Ptrofs.unsigned (Ptrofs.repr (km * IF.SLOT)) = km * IF.SLOT)
+    by (apply Ptrofs.unsigned_repr; rewrite MX; unfold IF.SLOT, IF.NSL in *; lia).
+  (* the pole's cells survive the grab: it writes only Mario's state and
+     Mario's object's rawData[32..34] (k <> km) *)
+  assert (Keep : forall d v, (d = O_POSY \/ d = HITBOX_DOWN_OFF \/ d = HITBOX_H_OFF) ->
+      Mem.load Mfloat32 m pb (k * IF.SLOT + d) = Some v -> Mem.load Mfloat32 m' pb (k * IF.SLOT + d) = Some v).
+  { intros d v Hd L. refine (Mem.load_unchanged_on _ _ _ _ _ _ _ U _ L).
+    intros i Hi. unfold UP. split; [ exact Npb | ]. intros (_ & Hr).
+    unfold O_POSY, HITBOX_DOWN_OFF, HITBOX_H_OFF, RAW_OFF, IF.SLOT, IF.NSL in *.
+    cbn [size_chunk] in Hi. lia. }
+  destruct Hcp as (base & top & Hin & C1 & C2 & C3).
+  pose proof (low_pole_base _ _ Hin) as Eb. subst base.
+  assert (Eoy : oy = Float32.of_int (Int.repr (-2739))).
+  { unfold O_POSY, RAW_OFF in C1. replace (k * IF.SLOT + (136 + 4 * 7)) with (k * IF.SLOT + 164) in C1 by lia.
+    rewrite P2 in C1. unfold f32z in C1. congruence. }
+  subst oy.
+  split; [ exists w; split; [ exact Hw | exact LA ] | ].
+  split; [ exact LU | ].
+  split.
+  { rewrite Uk. apply coll_pole_iff. exists (-2739), top. split; [ exact Hin | ].
+    split; [ exact (Keep O_POSY _ ltac:(tauto) C1) | ].
+    split; [ exact (Keep HITBOX_DOWN_OFF _ ltac:(tauto) C2) | exact (Keep HITBOX_H_OFF _ ltac:(tauto) C3) ]. }
+  split.
+  { split; [ exact Npb | ]. intros mb mo L. rewrite Lmo in L. injection L as <- <-.
+    right. rewrite Uk, Ukm. unfold OBJ_SPAN, IF.SLOT in *. lia. }
+  split.
+  { split; [ rewrite Uk; unfold Ptrofs.max_unsigned in MX; unfold OBJ_SPAN, IF.SLOT, IF.NSL in *; lia | ].
+    intros mb mo L. rewrite Lmo in L. injection L as <- <-. split; [ reflexivity | ].
+    exists (Float32.sub p1 (Float32.of_int (Int.repr (-2739)))). rewrite Ukm.
+    unfold POLEPOS_OFF, RAW_OFF. replace (km * IF.SLOT + (136 + 4 * 34)) with (km * IF.SLOT + 272) by lia.
+    split; [ exact P3 | ]. destruct (Hp1 p1 P1) as (F & B). exact (pp_sub p1 F B). }
+  intros v L. rewrite LV in L. injection L as <-. change (Binary.B2R 24 128 Float32.zero) with 0%R. lra.
+Qed.
