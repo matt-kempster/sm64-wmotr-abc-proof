@@ -1326,6 +1326,16 @@ without pressing A".*
   (2424, 2796]). `fworld` lets Mario be airborne at 2500 with the low pole
   on his list; the real call grabs there. The missing fact is contact
   (Mario's y in the pole window) carried to Mario's update (SKILL.md, C15).
+  **C16 2026-12-06 (RESTATED: invariant relaxed; no trust added or
+  removed; the capstone's conclusion is unchanged).** Contact is not
+  carried. Instead the "pending" actions (`HeightInvariant.is_pend`:
+  GRAB_POLE_SLOW / _FAST, IN_CANNON) now have credit 0 (was PHI_A). Their
+  handlers re-seat Mario: `set_pole_position` on the low pole, the cannon
+  seat. A new Move `S_pend` enters or keeps such an action at the same
+  pos[1]. So the C15 witness (a grab at 2500) is now a MoveChain. The same
+  falsity was FOUND for the cannon (`interact_cannon_base` guards only on
+  the action and keeps pos[1]) and is repaired the same way. The row is
+  TRUE over the invariant as far as checked (SKILL.md, C16), still OPEN.
 - **Objects (2026-10-26): one real call.** `HeightFrame.play_frame_step` is now poll ; PRE ;
   `seg_objects_spec` ; POST ; render walk, and `seg_objects_spec` is `ObjPhase.objects_call`:
   the generated `area_update_objects` as one `eval_funcall`. The old `seg_platform` / action /

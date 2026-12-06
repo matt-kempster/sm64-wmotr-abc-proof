@@ -50,6 +50,10 @@ Definition POLE_ACTS3 : list Z := [1049409; 1049410; 135267136; 1049411; 1049412
 (* the actions an outcome may end in: those, and set_pole_position's (or
    act_holding_pole's Z / low-health) ACT_IDLE / ACT_FREEFALL / ACT_SOFT_BONK *)
 Definition POLE_OUT : list Z := POLE_ACTS3 ++ [205521409; 16779404; 16910518].
+(* the pole actions an outcome may leave pos[1] untouched from: not the two
+   grabs (2026-12-06 C16: their credit is 0, HeightInvariant.is_pend, and
+   their handlers always run set_pole_position) *)
+Definition POLE_HOLD0 : list Z := [135267136; 1049411; 1049412; 1049413].
 Definition zin (z : Z) (l : list Z) : bool := existsb (Z.eqb z) l.
 
 Section CLS.
@@ -236,9 +240,10 @@ Definition pole_keep (g : gst) : bool :=
      | Some a3 => sveqb a3 (ic rU HITBOX_H_OFF Mfloat32) | None => false end
   && match LD rO POLEPOS_OFF Mfloat32 with Some p => ppb (g_pc g) p | None => false end.
 
-(* the entry action is a pole action (so Mario is in ground mode) *)
+(* the entry action is a pole action other than a grab (so Mario is in
+   ground mode) *)
 Definition ground0 : bool :=
-  match ic rM oA Mint32 with Sconst (Vint a0) => zin (Int.unsigned a0) POLE_ACTS3 | _ => false end
+  match ic rM oA Mint32 with Sconst (Vint a0) => zin (Int.unsigned a0) POLE_HOLD0 | _ => false end
   && sveqb (ic rM oMO Mint32) (Sptr rO Ptrofs.zero).
 
 Definition pole_ok (g : gst) : bool :=
