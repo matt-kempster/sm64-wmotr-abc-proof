@@ -1,0 +1,16 @@
+-R ../../SSL-Coq/less-than-one-a-press/generated LessThanOneAPress.Generated
+-R generated PSS.Generated
+-R proofs PSS.Proofs
+
+generated/us_pss_collision.v
+generated/jp_pss_collision.v
+proofs/Mesh.v
+proofs/FloorWindow.v
+proofs/Source.v
+proofs/RailGate.v
+proofs/AxisSpeed.v
+proofs/GroundSource.v
+proofs/FrontData.v
+proofs/GroundSpeed.v
+proofs/SlideSpeed.v
+proofs/MainTheorem.v

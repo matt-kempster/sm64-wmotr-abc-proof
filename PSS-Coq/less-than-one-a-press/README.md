@@ -2,6 +2,12 @@
 
 Can Mario break the box and take its star with less than one A press?
 
+## Speed available for the route
+
+The [speed report](docs/speed.md) records four controller-reached charging spots, seven working prepared landings and the [Coq limits](proofs/MainTheorem.v) for ten surveyed cases. The strongest freefall release in the verified runs is −401.375183 on floor 1131. A dive reaches +373.625092 for one update. A different route keeps positive speed for four updates starting at +358.924561. The global speed maximum and minimum approach speeds are open. See the [build and replay guide](docs/guide.md).
+
+## Route status
+
 **Mario can reach both rail entrances at Z ≈ −2760 from normal PSS entry, charge to about 200 speed, and hit wall 1044 at the exact reference position from the east side. Kieran’s lower buildup gives a separate route to 1044 in the correct action. Neither tested approach has the required motion to reach nim’s T11 spot without changing the game state. The controller-only box-star route remains open.**
 
 ## Two more upper charging spots and a direct entry at wall 1044

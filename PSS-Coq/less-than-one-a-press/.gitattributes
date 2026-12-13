@@ -1,6 +1,8 @@
 *.sh text eol=lf
 *.py text eol=lf
 *.v text eol=lf
+# Preserve clightgen's exact map output. The pipeline checks it with cmp.
+generated/*_pss_collision.v whitespace=-blank-at-eol,-blank-at-eof
 *.c text eol=lf
 Makefile text eol=lf
 _CoqProject text eol=lf

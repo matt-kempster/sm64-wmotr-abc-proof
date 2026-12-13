@@ -1,0 +1,89 @@
+(** What can be concluded about charge speed at the surveyed PSS edges?
+    See docs/speed.md for scope, physical units and the ten concrete rows.
+    No reachability or completeness hypothesis is hidden in this statement. *)
+From Coq Require Import List Bool ZArith Reals Lra Lia.
+From compcert Require Import AST Floats Integers.
+From PSS.Proofs Require Import Mesh FloorWindow Source RailGate AxisSpeed
+  GroundSource GroundSpeed SlideSpeed FrontData.
+Import PSSGround.
+Local Open Scope R_scope.
+
+(** For the four upper sites and 981, test the first ground probe no
+    farther than the leading Z of the adjacent side. The other five
+    rows allow the full 100 units across the front-wall slab. *)
+Definition shallow (c : section) := negb (Z.eqb (boundary c) (-1728)).
+Definition shallow_test (r : PSSMesh.site * section) :=
+  let c := snd r in
+  negb (shallow c) || Float32.cmp Clt (candidate c) (single_int 202).
+
+Lemma short_z s c v : In (s,c) rows -> shallow c = true ->
+  finite32 v -> 0 <= real32 v -> within c (grade s) v ->
+  -202 <= real32 (dir c v) <= 202.
+Proof.
+  intros H S F V W.
+  assert (T : forallb shallow_test rows = true) by (vm_compute; reflexivity).
+  rewrite forallb_forall in T. specialize (T _ H).
+  change (negb (shallow c) || Float32.cmp Clt (candidate c) (single_int 202) = true) in T.
+  rewrite S in T. apply orb_true_iff in T as [T|T]; [discriminate|].
+  destruct (exact_int 202 ltac:(lia)) as [R202 F202].
+  pose proof (proj2 bounds _ H) as D. unfold row_bound in D.
+  destruct D as [Fc [_ [_ [_ U]]]].
+  apply (proj1 (lt_float _ _ Fc F202)) in T. rewrite R202 in T.
+  specialize (U _ F W). unfold dir. destruct (increasing c); try rewrite neg_value; lra.
+Qed.
+
+Lemma component_limit x z a k :
+  finite32 x -> finite32 z -> -202 <= real32 z <= 202 ->
+  (0 <= a <= 512)%Z -> (-8192 <= k <= 8192)%Z ->
+  finite32 (speed32 (single_int a) (single_int 202)) ->
+  Float32.cmp Clt (speed32 (single_int a) (single_int 202)) (single_int k) = true ->
+  IZR k <= real32 (speed32 x z) -> IZR a < Rabs (real32 x).
+Proof.
+  intros Fx Fz Zs A K F C L.
+  destruct (exact_int _ K) as [Rk Fk].
+  destruct (exact_int a ltac:(lia)) as [Ra Fa].
+  destruct (exact_int 202 ltac:(lia)) as [Rz F202].
+  apply (proj1 (lt_float _ _ F Fk)) in C.
+  assert (A' : 0 <= IZR a <= 512) by (split; apply IZR_le; lia).
+  apply Rnot_le_lt. intro H. pose proof (Rle_abs (real32 x)) as Hpos.
+  pose proof (Rle_abs (-real32 x)) as Hneg. rewrite Rabs_Ropp in Hneg.
+  assert (U : real32 (speed32 x z) <= real32 (speed32 (single_int a) (single_int 202))).
+  { apply box_max; try assumption; try (unfold small_speed; split; [assumption|lra]); lra. }
+  lra.
+Qed.
+
+Definition target_requirements : Prop :=
+  forall s c x v, In (s,c) rows -> shallow c = true ->
+    finite32 x -> finite32 v -> 0 <= real32 v -> within c (grade s) v ->
+    let m := real32 (speed32 x (dir c v)) in
+    (345 <= m -> 279 < Rabs (real32 x)) /\
+    (360 <= m -> 297 < Rabs (real32 x)).
+
+Lemma target_requirements_checked : target_requirements.
+Proof.
+  intros s c x v H S X F V W. pose proof (short_z _ _ _ H S F V W) as Zs.
+  assert (Fz : finite32 (dir c v))
+    by (unfold dir; destruct (increasing c); auto using neg_finite).
+  split.
+  - exact (component_limit _ _ 279 345 X Fz Zs ltac:(lia) ltac:(lia)
+      ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity)).
+  - exact (component_limit _ _ 297 360 X Fz Zs ltac:(lia) ltac:(lia)
+      ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity)).
+Qed.
+
+Theorem pss_speed_boundary :
+  FrontData.boundary_checks /\ pss_mesh_boundary /\ pss_floor_window_boundary /\
+  probe_source (single_int 4) (single_int 50) = true /\
+  ground_source = true /\ speed_source = true /\
+  (forall s, finite32 (AxisSpeed.last s) /\ passes s (AxisSpeed.last s) = true /\
+    real32 (AxisSpeed.last s) = ceiling s /\
+    forall v, finite32 v -> passes s v = true -> real32 v <= ceiling s) /\
+  (length rows = length PSSMesh.sites /\ forall r, In r rows -> row_bound r) /\
+  (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
+  target_requirements.
+Proof.
+  split; [exact FrontData.checked|].
+  exact (conj pss_mesh_checked (conj pss_floor_window_checked
+    (conj pss_source_checked (conj ground_source_checked (conj speed_source_checked
+      (conj axis_speed_maximum (conj bounds (conj narrow_extrema target_requirements_checked)))))))).
+Qed.

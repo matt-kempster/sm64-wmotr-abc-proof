@@ -11,6 +11,9 @@ import struct
 
 HERE = Path(__file__).resolve().parent
 MOVIE_HASH = "4c23be7497b889dc065f0beea0704d1cff5a4ffddeaa2e5d843219a9fdf44a8c"
+# This study consumes only inputs 34 through 809. The exact-incoming-room
+# variant preserves the original first 1987 inputs and changes the return.
+ROOM_HASH = "bea431f29a32cfbc78a149496851577d98dc35bd2188186816ca555cbfd347de"
 FREEFALL = 0x0100088C
 FREEFALL_LAND = 0x04000471
 
@@ -51,7 +54,7 @@ def uphill_return(game, advance):
 
 def run(movie):
     raw = movie.read_bytes()
-    assert hashlib.sha256(raw).hexdigest() == MOVIE_HASH
+    assert hashlib.sha256(raw).hexdigest() in (MOVIE_HASH, ROOM_HASH)
     pads = list(struct.iter_unpack(">Hbb", raw[1024:]))
     startup = runpy.run_path(str(HERE.parent / "normal-entry" / "replay.py"))
     game = startup["enter_slide"]()

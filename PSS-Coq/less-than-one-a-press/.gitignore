@@ -11,3 +11,12 @@ __pycache__/
 *.exe
 *.pyd
 *.o
+/CoqMakefile
+/CoqMakefile.conf
+/.CoqMakefile.d
+*.vo
+*.vok
+*.vos
+*.glob
+*.aux
+*.cache
