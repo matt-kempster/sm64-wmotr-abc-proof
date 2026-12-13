@@ -1,0 +1,17 @@
+# The two reflections before T11
+
+nim found T11 earlier. Kieran developed the US reference movie and savestate. At the saved start Mario is decelerating with C-up active. His position is (2025.08020, −2185.33008, −4746.60205), forward speed is +342.845001, signed facing yaw is −20290, and his horizontal velocity is (−318.91614, −125.83794). The road at those coordinates is stock collision triangle 1621.
+
+| US movie sample | Last wall | Position X, Z | Facing yaw | Forward speed |
+| --- | --- | --- | --- | --- |
+| 3 | Inner face 1041 | 1352.472, −5180.561 | −7734 | −339.845 |
+| 6 | Opposite face 1189 | 1881.908, −5831.687 | −13916 | +336.845 |
+| 9 | T11 faces 903 then 1034 | 919.297, −5598.276 | −13916 | +333.845 |
+
+The original speed and position were held fixed for the heading tests. Each integer facing-yaw offset from −4 through +1 collected at sample 181. The adjacent offsets −5 and +2 missed the T11 departure. The lateral tests kept the original heading, with offsets measured perpendicular to the initial velocity along (+0.367, −0.930) in X/Z. Offsets −0.1875 and zero collected; −0.21875 and +0.00390625 missed. These are local measured cases. The complete tests ran through movie sample 299. [Derived US measurements](upstream-line-tests.csv)
+
+Reversing the sign of forward speed and turning Mario’s facing by 180° preserves the actual travel direction. From that synthetic start the US game reproduced the original XYZ through sample 9, including entry into the same overlap. Mario landed at sample 11, one update later, and missed the box. Clearing only the original camera’s C-up flag made the game select butt slide on update 1 and reduce forward speed to +98.707 on update 2. Substituting walking, dive slide or freefall landing on the original sloped ground also missed the box.
+
+An independent zero-A Japanese-ROM replay reached (2025.11987, −2185.33008, −4746.58594) on the same road triangle, 0.04282 horizontal units from the saved point. Mario was butt sliding at +66.26309, with a horizontal velocity heading 23.11° away from the reference. The [controller input](upstream-position-inputs.csv) uses the same stationary starting-room alignment and run-length format as the [other JP replays](../normal-entry/replay.py).
+
+The slope rules matter before reaching that point. The stock walking handler checks for the forced slide before attempting braking. On eligible flat ground its braking transition selects braking when forward speed is at least +16 and selects decelerating for negative speed. In JP simulation, starting on the pre-bend road at (1880.851, −1479.157, 179.886) with an explicitly supplied backward walking state at −343, then pressing C-up once with neutral stick, gave decelerating at −342 on update 1. It remained in that action down the steep drop at −331 on update 12. Positive +343 selected braking there. No normal-input route to that assumed −343 walking state has been demonstrated. A literal one-update extension backward along Kieran’s saved ray starts atop rail triangle 1181; a US test from that top at (2341.769, −2063.990, −4621.643) went airborne over a 106.96-unit drop before finishing its first update. [Walking and braking](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_moving.c#L501) · [Decelerating](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_moving.c#L1072)

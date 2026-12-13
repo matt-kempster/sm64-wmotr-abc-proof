@@ -1,0 +1,8 @@
+*.sh text eol=lf
+*.py text eol=lf
+*.v text eol=lf
+*.c text eol=lf
+Makefile text eol=lf
+_CoqProject text eol=lf
+*.csv -text whitespace=cr-at-eol
+*.png binary

@@ -1,0 +1,13 @@
+/build/
+__pycache__/
+*.pyc
+*.m64
+*.st
+*.z64
+*.n64
+*.v64
+*.dll
+*.so
+*.exe
+*.pyd
+*.o
