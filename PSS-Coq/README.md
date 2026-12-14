@@ -1,5 +1,7 @@
 # Princess’s Secret Slide
 
+**[Guide to all known T11 routes](less-than-one-a-press/docs/t11-routes.md)** — Compare the controller approaches, assisted finishes and proof requirements for each route. The [offline chart generator](less-than-one-a-press/docs/t11-map.py) uses the recorded wall positions and speeds.
+
 The [active study](less-than-one-a-press/README.md) asks whether Mario can break the box and collect its own star with zero new A presses. A can be released or already held when Mario enters the slide. The route remains open.
 
 - [Speed limits and entry conditions](less-than-one-a-press/docs/speed.md) gives the ten surveyed cases and the scope of the Coq proof. The global maximum remains open.
