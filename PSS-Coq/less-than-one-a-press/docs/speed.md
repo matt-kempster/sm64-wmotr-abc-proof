@@ -80,6 +80,19 @@ The separate `target_requirements` result drops the lateral allowance. At the fo
 
 These arithmetic results require the slide components to be the ones used for the ground step, ordinary single-precision square root for `sqrtf`, and the indicated start and query conditions. Clight expression checks establish the source operations. The proof does not execute the entire game, prove that every reached state follows these expressions, or link JP and US compiled ROM behavior to those Clight executions. The ground and air limits apply at different times. Kieran’s −401.375183 departure is compatible with the lower air limit because the next air-control update can change velocity or leave the loop altogether.
 
+## The last ground quarter-step into nim’s T11
+
+[The direct approach check](../proofs/T11Ground.v) asks what horizontal velocity can reach wall 903 on the final quarter-step from floor 1510. It checks the X and Z expressions and the upper wall call in the generated US and JP code. Both generated maps give a Y normal of **0.9835166335105896** for 1510 and the same wall plane for 903, using correctly rounded square root. The check requires the pre-push X to be at most 919 and the signed plane offset to be at least −50. Those are the outer triangle’s right edge and the far side of the radius-50 band.
+
+| Position immediately before this quarter-step | Required westward velocity −vx | Required horizontal magnitude |
+| --- | ---: | ---: |
+| X ≥ 993 and Z ≤ −5614 | > 300.95 | **> 305.88** |
+| X ≥ 995.24603271484375 and Z ≤ −5615.865234375, including the reached `corner` point | > 310.09 | **> 316.28** |
+
+The magnitude is the Euclidean length of the two velocity components **used for the step**, after any speed change. The proof bounds the binary32 rounding at each operation, then bounds a projection of that vector. It assumes finite X and Z with absolute values at most 7,000, finite velocity components of absolute value at most 512 and no intervening displacement before the upper query. A direct step from (993, −5614) with components approximately (−300.962, +54.698) passes these two tests at magnitude 305.89214. That example checks the arithmetic only.
+
+These lower bounds do not establish the minimum signed `forwardVel`, a landing, or a controller route. They leave the wall height, other triangle edges, collision order, subsequent push on 1034 and return to the rail open. Approaches starting outside these position ranges, airborne steps and steps assisted by an earlier push can differ.
+
 ## Carrying speed to the upper reflections
 
 **[The 1192 bypass](../instrumentation/bypass-1192/README.md) reaches floor 1510 one quarter-step from T11.** The controller has −270.074 at (995.246, −2368.881, −5615.865). The next step covers at most 66.160 units before corrections. A direct upper query needs at least 77.769, or about 317.288 starting magnitude under the local real-coordinate calculation. Supplying +317.469 and yaw −14288 gives a launch at +316.469, landing on 1033 and a JP box-star pickup. A faster controller route carries −318.163 at 1192 but heads almost entirely toward positive Z. The fastest of four nearby controller freefalls retains −279.818 before a Z recovery that erases the speed. These are different routes. The local calculation places no global lower bound on T11 speed.

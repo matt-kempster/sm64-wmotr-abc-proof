@@ -7,7 +7,8 @@ From PSS.Proofs Require Import Source Mesh.
 Import ListNotations.
 Local Open Scope Z_scope.
 
-Definition ground_store (pos vel intended floor normal y : ident) (s : statement) :=
+Definition ground_store_at (test : int -> bool)
+    (pos vel intended floor normal y : ident) (s : statement) :=
   match s with
   | Ssequence (Sset a p)
     (Ssequence (Sset b (Efield _ f _))
@@ -17,12 +18,14 @@ Definition ground_store (pos vel intended floor normal y : ident) (s : statement
         (Ebinop Oadd (Etempvar a' _)
           (Ebinop Omul (Etempvar c' _)
             (Ebinop Odiv (Etempvar d' _) (Econst_single k _) _) _) _))))) =>
-    reads_z pos p && reads_z vel v && Pos.eqb intended out && idx2 i &&
+    reads_axis test pos p && reads_axis test vel v && Pos.eqb intended out && test i &&
     Pos.eqb floor f && Pos.eqb n normal && Pos.eqb y yy &&
     Pos.eqb a a' && Pos.eqb b b' && Pos.eqb c c' && Pos.eqb d d' &&
     Int.eq (Float32.to_bits k) (Float32.to_bits (single_int 4))
   | _ => false
   end.
+
+Definition ground_store := ground_store_at idx2.
 
 Definition square_of (i : ident) (e : expr) :=
   match e with

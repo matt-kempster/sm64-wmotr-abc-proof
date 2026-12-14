@@ -17,12 +17,13 @@ Fixpoint occurs (test : statement -> bool) (s : statement) : bool :=
   end.
 
 Definition idx2 (n : int) := Int.eq n (Int.repr 2).
-Definition reads_z (field : ident) (e : expr) :=
+Definition reads_axis (test : int -> bool) (field : ident) (e : expr) :=
   match e with
   | Ederef (Ebinop Oadd (Efield _ f _) (Econst_int i _) _) _ =>
-      Pos.eqb f field && idx2 i
+      Pos.eqb f field && test i
   | _ => false
   end.
+Definition reads_z := reads_axis idx2.
 
 (** Match the two Z reads AND the store fed directly from their temporaries. *)
 Definition air_store (pos vel intended : ident) (d : float32) (s : statement) :=
