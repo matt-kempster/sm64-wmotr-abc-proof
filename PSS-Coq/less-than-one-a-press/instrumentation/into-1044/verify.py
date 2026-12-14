@@ -80,11 +80,11 @@ def replay(movie, held, logs):
         assert events == {'box': 61, 'child': 70, 'pickup': 173}, events
         assert rd('action') == 0x1904 and rd('usedObj') == child
 
-    def continuation(case, n0, offset, trial, expect):
+    def continuation(case, n0, offset, trial, expect, magnitude=-SPEED):
         for j in range(offset+1, 14):
             v = rd('forwardVel')
             tick()
-            if trial in ('both', 'long') or j == 13:
+            if trial in ('both', 'long') or trial.startswith('lower') or j == 13:
                 save(case, trial, n0+j)
             assert ENTRY['pair'](g) == (expect and j == 13), (case, trial, j)
             if not expect:
@@ -99,8 +99,11 @@ def replay(movie, held, logs):
             assert rd('action') == (ALT['AIR'] if j == 13 else ALT['DECEL'])
         if expect:
             assert V['walls'](g) == [903, 1034] and rd('floorHeight') == -8191
-            assert V['quarters'](g) == 1 and rd('forwardVel') == 308.97589111328125
-            assert rd('pos[0]') == 921.36907958984375
+            assert V['quarters'](g) == 1 and rd('forwardVel') == magnitude-13
+            if magnitude == -SPEED:
+                assert rd('pos[0]') == 921.36907958984375
+            else:
+                assert rd('pos[0]') >= 919
             finish(case, n0+13, trial)
 
     for n, q in E['inputs'](E['pads'](movie)[:3584], held):
@@ -109,7 +112,9 @@ def replay(movie, held, logs):
             compare(log, n)
     assert rd('forwardVel') == E['PEAK']
     start = g.save_state()
+    assert PADS.keys() == EXPECTED.keys()
     for case, seq in PADS.items():
+        assert len(seq) == 43
         g.load_state(start)
         n0, speed, yaw = EXPECTED[case]
         track = {}
@@ -126,7 +131,12 @@ def replay(movie, held, logs):
                 track[n] = list(map(Fraction, rd('pos'))), abs(Fraction(rd('forwardVel')))
                 if n > 3626:
                     assert rd('action') == ALT['DECEL']
+            if n == n0-4:
+                assert turn and V['walls'](g)[-1] == 1188 and rd('vel[2]') > 0
             if n == n0:
+                if case == 'exact44':
+                    assert V['walls'](g) == [1044, 1049, 1044, 1049, 1044]
+                assert rd('vel[2]') > 0
                 assert turn and V['walls'](g)[-1] == 1044 and floors[rd('floor')] == 1518
                 assert (rd('forwardVel'), rd('faceAngle[1]')) == (speed, yaw)
                 if case != 'fast44':
@@ -135,7 +145,7 @@ def replay(movie, held, logs):
                 checkpoint = g.save_state()
         print(case, speed, yaw, flush=True)
         # Start the first chord where it crosses Z=4067. The full displacement
-        # for sample 3627 on near44 slightly exceeds the scalar speed.
+        # for sample 3627 on near44 includes a push beyond the scalar speed.
         p, v = track[3626]
         q, _ = track[3627]
         assert p[2] >= 4067 > q[2]
@@ -170,6 +180,24 @@ def replay(movie, held, logs):
             g.write('gMarioState.faceAngle[1]', angle)
             continuation(case, n0, 0, 'both' if angle == YAW else str(angle), -11692 <= angle <= -11684)
         print(case, 'assisted pickups from', -11692 if case == 'exact44' else -11688, 'through -11684')
+
+        if case == 'exact44':
+            # Test both ends of the speed bands found in the static screen,
+            # plus the immediately adjacent smaller and larger magnitudes.
+            for lo, hi, angles in [
+                    (321.841644287109375, 321.855987548828125, (-11683, -11682, -11681)),
+                    (321.956298828125, 321.976165771484375, (YAW,))]:
+                for angle in angles:
+                    for v in (lo-2**-15, lo, hi, hi+2**-15):
+                        g.load_state(checkpoint)
+                        g.write('gMarioState.forwardVel', -v)
+                        g.write('gMarioState.faceAngle[1]', angle)
+                        ok = lo <= v <= hi
+                        label = 'lower' if ok else 'outside'
+                        trial = f'{label} {angle} {v}'
+                        save(case, trial, n0)
+                        continuation(case, n0, 0, trial, ok, v)
+            print('Both assisted speed bands checked at the endpoints and adjacent floats')
 
     if held:
         # Separate upstream preparation. Supply position and motion once, 15 updates

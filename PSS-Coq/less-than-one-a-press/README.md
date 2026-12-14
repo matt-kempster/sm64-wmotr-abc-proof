@@ -8,7 +8,7 @@ The [speed report](docs/speed.md) records five controller-reached charging spots
 
 ## Route status
 
-**[From floor 982 Mario reaches the exact 1044 position](instrumentation/into-1044/README.md) at −278.016602 and yaw −23795.** A faster approach is one X float step away at −284.619263. Neither reaches the required motion by controller. Supplying just −321.975891 and yaw −11687 once at either position carries Mario through 1186, 1041, 1189 and nim’s T11 to the box star. Nine consecutive supplied headings finish from the exact position.
+**[From floor 982 Mario reaches the exact 1044 position](instrumentation/into-1044/README.md) at −278.016602 and yaw −23795.** A faster approach is one X float step away at −284.619263. Neither reaches the required motion by controller. Supplying just −321.975891 and yaw −11687 once at either position carries Mario through 1186, 1041, 1189 and nim’s T11 to the box star. Nine consecutive supplied headings finish from the exact position. A separate assisted finish works at −321.841644 and yaw −11682. [Rocq](proofs/Transport1044.v) gives conditional chute-mouth requirements of 366.975891 for the original target and 366.841644 for the slower one. The fast rear route exceeds both but reaches its sample 3649 too late for the tested approach through 1185.
 
 **[A prepared 1185 → 1044 → 1186 → 1041 → 1189 route collects the box star](instrumentation/transfer-1042/README.md#a-slower-working-approach-through-1041).** It leaves 1044 at −321.975891, launches at T11 at +308.975891 and needs no new A press. It still requires a supplied approach before 1185. Four verified starts and the [controller comparisons](instrumentation/transfer-1042/assisted.csv) separate that setup from the earlier 1042 route.
 
