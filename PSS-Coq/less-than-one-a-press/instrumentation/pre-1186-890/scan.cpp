@@ -78,7 +78,9 @@ struct Counts {
     }
 };
 
-int main() {
+int main(int argc, char** argv) {
+    bool dash=argc==2 && string(argv[1])=="dash";
+    assert(argc==1 || dash);
     init();
     vector<M> history;
     M m;
@@ -103,7 +105,8 @@ int main() {
     for(string prefix:{"neg","pos","aligned"})
         for(string field:{"key","x","z","yaw","distance"}) cout<<','<<prefix<<'_'<<field;
     cout<<endl;
-    constexpr int rooms=20, angles=57;
+    int rooms=dash ? 0 : 20, last=dash ? 62 : 56, angles=last+1;
+    assert(fabsf(history[last].s)==goal);
     vector<string> rows(rooms+angles);
     #pragma omp parallel for schedule(dynamic)
     for(int k=0;k<rooms+angles;k++) {
@@ -118,7 +121,7 @@ int main() {
             for(int i=-32768;i<=32767;i++) {
                 M r=history[a];
                 r.a=i;
-                c.trial(r,56-a,i,false);
+                c.trial(r,last-a,i,false);
             }
             rows[k]=c.line("facing",3608+a);
         }

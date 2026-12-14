@@ -28,6 +28,8 @@ V, EAST, ENTRY = BASE["V"], BASE["EAST"], BASE["ENTRY"]
 f32, undo, contains = BASE["f32"], BASE["undo"], BASE["contains"]
 X, Y = 2050.531982421875, -2175.08544921875
 SPEED, YAW = 320.2113037109375, -11646
+SHIFTED = ((1802,-4154.47509765625),(1822,-4155.6201171875),
+                (1842,-4156.765625),(1852,-4157.337890625),(1872,-4158.4833984375))
 DX, DZ = PRIOR["dyaw"](YAW, -1)
 TARGETS = {(X, -4662-k/2048) for k in range(2271,3161)}
 
@@ -146,8 +148,8 @@ def replay(movie,pairs):
         pushes = ENTRY["pushes"](g)
         return pushes[-1]["surface"]+683 if pushes else None
 
-    # Reproduce the assisted upper start. All subsequent interventions
-    # are single Z substitutions just before 1044, keeping the reached Y.
+    # Reproduce the assisted upper start. The first sweep changes only Z
+    # just before 1044. A separate test changes X and Z one update earlier.
     for _,pad in EAST["inputs"](EAST["pads"](movie)[:3584], True):
         EAST["advance"](g, True, pad)
     assert read("forwardVel") == EAST["PEAK"]
@@ -161,6 +163,8 @@ def replay(movie,pairs):
     put("forwardVel",337.2113)
     for n in range(1,15):
         step()
+        if n == 13:
+            earlier_state = g.save_state()
         if n % 3 == 0:
             assert last_wall() == (1050,890,1048,1185)[n//3-1]
             assert xz() == BASE["position"](n)
@@ -172,6 +176,9 @@ def replay(movie,pairs):
         g.load_state(before)
         z = -4267-k/2048
         put("pos[2]",z)
+        return continuation(k,z)
+
+    def continuation(k,z):
         step()
         if last_wall() not in (1044,1049):
             return
@@ -228,6 +235,23 @@ def replay(movie,pairs):
     print("Exact targets among the original 890")
     for r in exact:
         print(r)
+
+    # Start two whole updates before 1044. Supplied X/Z, retained Y,
+    # camera, floor and action. These start farther west, allowing more
+    # of the final movement to be spent pushing against the rail.
+    for x,z in SHIFTED:
+        g.load_state(earlier_state)
+        assert read("forwardVel") == SPEED+4 and read("faceAngle[1]") == -19922
+        assert read("pos[1]") == -2114.735595703125
+        put("pos[0]",x)
+        put("pos[2]",z)
+        step()
+        assert not ENTRY["pushes"](g)
+        p = xz()
+        assert read("forwardVel") == SPEED+3 and read("faceAngle[1]") == -19922
+        r = continuation(None,p[1])
+        assert r[2:] == (BASE["position"](15),(X,-4663.193359375))
+        print("Earlier X/Z, before 1044, exact entry with pickup", (x,z),p,r[3])
 
 
 if __name__ == "__main__":
