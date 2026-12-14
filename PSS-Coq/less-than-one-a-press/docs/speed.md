@@ -8,6 +8,8 @@ nim identified T11. Kieran made the high-speed and T11 reference recordings. The
 
 ## Speeds reached with the controller
 
+The [release replay check](../instrumentation/charge-conditions/README.md) confirms that both lower records satisfy the tighter numerical conditions of the [release theorem](charging-limit.md). The [nearby search at 310](../instrumentation/near-charge/README.md) found close returns only on 982 and 1131 in the sampled backward movements. A separate geometric check of 21 closer rail tops leaves no candidate for the specified same-height landing even with several simultaneous walls. A [new 982 replay](../instrumentation/into-1042/README.md) brings Mario within 0.000782 horizontal units of the prepared 1042 exit with a 48.638 speed deficit.
+
 “Entry” in this table is the signed speed on the first freefall landing used to start charging. It is a sufficient example with the accompanying position, action, velocity and heading. It does not show that approaching any more slowly must fail. Sample numbers count completed inputs.
 
 | Floor and front | First landing | Entry | Departure | Freefall speed |

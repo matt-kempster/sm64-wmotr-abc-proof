@@ -44,6 +44,8 @@ $python = "$fork/SSL-Coq/less-than-one-a-press/build/wafel-pilot/python/python.e
 $pss = "$fork/PSS-Coq/less-than-one-a-press"
 $movie = 'build/pss-tyler/hsg/private-cases/exact-incoming-room.m64'
 & $python -B "$pss/instrumentation/normal-speeds.py" $movie
+& $python -B "$pss/instrumentation/charge-conditions/verify.py" $movie
+& $python -B "$pss/instrumentation/into-1042/verify.py" $movie
 & $python -B "$pss/instrumentation/positive/verify.py" $movie --all-sticks
 & $python -B "$pss/instrumentation/entry/probe.py" $movie
 & $python -B "$pss/instrumentation/entry/sweep.py" $movie
