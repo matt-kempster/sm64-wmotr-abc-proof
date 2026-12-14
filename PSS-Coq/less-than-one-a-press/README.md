@@ -8,6 +8,8 @@ The [speed report](docs/speed.md) records five controller-reached charging spots
 
 ## Route status
 
+**[Floor 1023 after the Z recovery](instrumentation/rail-1023/README.md)** leads into a butt slide on 1033 after five or six updates in all 1,172 steering trials. A Rocq check rules out the standard final single-wall reset within its geometry bounds on these floors and on 1032 and 1029. The best measured speed leaving the four floors was 57.477. Sustained charging by another method remains open.
+
 **[Wall 1192 can bypass 1041 and 1189](instrumentation/bypass-1192/README.md).** The controller route reaches the corner at −270.074, then falls east of nim’s T11 overlap. Tapping Z on the next update lands Mario on 1023 with zero forward speed. From that same corner, supplying +317.469 and yaw −14288 once gives the T11 launch and pickup of the box’s own star in JP. At the reached speed, none of 65,536 facings gives the pair on the next update. Three other controller routes bypass 1041 on the way to 1189. The full controller route remains open.
 
 **[Wall 1008 can feed 1041](instrumentation/feed-1041/README.md).** Mario gets within 1.611 horizontal units of the working 1041 departure at −262.635. Another route leaves 1041 at −291.651. A faster path touching 1008 and ending its reflection on 1009 gets there at +306.150. All three leave toward positive Z. On the direct −333.126923 return at 1008, even freely choosing the heading there takes at least 20 neutral deceleration updates to reflect from 1041. The retimed assisted pickup allows 17. It supplies speed and yaw at a position reached on a separate controller route.

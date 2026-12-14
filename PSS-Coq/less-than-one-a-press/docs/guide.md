@@ -13,7 +13,7 @@ bash pipeline/discipline-check.sh --full-build --build-timeout 600 --assumption-
 
 The pipeline uses the SSL-Coq toolchain, memory cap, generated movement and surface modules and audit implementation. The local inputs and generation script produce the two PSS maps. The audit verifies them byte for byte against SM64 revision `9921382a68bb0c865e5e45eb594d9c64db59b1af` in the sibling decomp repository. Set `SM64_SOURCE` to its checkout path if needed. Run `bash pipeline/build.sh verify-generated` to check just the maps or `bash pipeline/build.sh generated` to regenerate them.
 
-The full build and discipline audit passed with the `sm64-item-proof` switch, Coq 8.16.1 and CompCert 3.15. All ten proof modules feed the capstone. Its four foundations are classical logic, dependent functional extensionality and the two classical Dedekind real decision principles. There are no project-local axioms.
+The full build and discipline audit passed with the `sm64-item-proof` switch, Coq 8.16.1 and CompCert 3.15. All eleven proof modules feed the capstone. Its four foundations are classical logic, dependent functional extensionality and the two classical Dedekind real decision principles. There are no project-local axioms.
 
 ## Replaying the study
 
@@ -65,6 +65,7 @@ $movie = 'build/pss-tyler/hsg/private-cases/exact-incoming-room.m64'
 & $python -B "$pss/instrumentation/bypass-1192/verify.py" $movie
 & $python -B "$pss/instrumentation/bypass-1192/geometry.py"
 & $python -B "$pss/instrumentation/bypass-1192/taps.py" $movie
+& $python -B "$pss/instrumentation/rail-1023/verify.py" $movie --steer --sweep
 & $python -B "$pss/instrumentation/east-rail/verify.py" --pillar $movie
 & $python -B "$pss/instrumentation/east-ledge/verify.py" $movie
 & $python -B "$pss/hsg/replay-alternate-seams.py" $movie
@@ -81,6 +82,8 @@ The [early east turn](../instrumentation/early-east/README.md) checks four route
 The [lower-speed T11 verifier](../instrumentation/lower-t11/README.md) checks three controller routes through sample 3724 and five assisted JP pickups. Add `--stock build/pss-tyler/direct-low` for the three released-A US traces named `rearfast-us.csv`, `positivefast-us.csv` and `matched-us.csv`. Omit `--sweeps` to skip the 12,288 departure headings. The separate calculation uses the PSS mesh and retained observations.
 
 The [incoming 1189 verifier](../instrumentation/incoming-1189/README.md) checks three controller returns through 3720 and three assisted JP pickups. Add `--stock build/pss-tyler/newin` to compare the released-A US traces `turn-us.csv`, `near-us.csv` and `angle-us.csv`. The optional `--controls` tests single inputs and `--yaws` tries every facing at the fast return’s sample 3670. The separate `approach.py` checks 255 prepared positions through the T11 launch and computes how long the 1041 target still passes a straight-line travel check.
+
+The [1023 replay](../instrumentation/rail-1023/README.md) follows the four ground-pound recoveries. Omit both options for the recorded examples. Add `--steer` for the longer steering trials and `--sweep` to check every raw stick on each first poll.
 
 The [1192 verifier](../instrumentation/bypass-1192/README.md) checks ten routes through 3755 in both A histories, two assisted JP pickups and their unchanged comparisons. Add `--stock build/pss-tyler/via1192` for the ten released-A US logs named `<route>-us.csv`. The optional `--yaws` enumerates facings at the fast 1192 departure and the direct corner. The optional `--sticks` checks both first-air button choices for every raw stick on two falls. The geometry script reads the saved observations and the local PSS collision mesh.
 

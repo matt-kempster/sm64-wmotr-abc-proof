@@ -11,6 +11,7 @@ proofs/RailGate.v
 proofs/AxisSpeed.v
 proofs/GroundSource.v
 proofs/FrontData.v
+proofs/InsideRail.v
 proofs/GroundSpeed.v
 proofs/SlideSpeed.v
 proofs/MainTheorem.v

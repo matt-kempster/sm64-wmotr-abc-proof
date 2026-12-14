@@ -53,6 +53,8 @@ The inner east cycle on 981 crosses over floor 1409 about 103 units lower. The o
 
 ## What the Coq proof bounds
 
+**[The upper rail by T11](../instrumentation/rail-1023/README.md)** has a separate geometric exclusion. [InsideRail.v](../proofs/InsideRail.v) checks all 1,126 triangles in each generated PSS map. None of the 28 local walls has a post-push window meeting the integer floor test for 1023, 1033, 1032 or 1029 under the single-wall assumptions. The same test admits the working 982/768 point. From the four actual 1023 recoveries all 262,144 first-stick checks started a butt slide. In 1,172 longer steering tests Mario reached 1033 within six updates with speed at most 12.968. Other mechanisms remain open.
+
 [MainTheorem.v](../proofs/MainTheorem.v) connects the two generated PSS collision arrays, the shared US and JP game code and the following statements. Every numerical maximum below uses single-precision operations and includes the endpoint. Decimal display is rounded. The exact bit patterns are in [GroundSpeed.v](../proofs/GroundSpeed.v) and [SlideSpeed.v](../proofs/SlideSpeed.v).
 
 1. **Geometry.** [Mesh.v](../proofs/Mesh.v) verifies the floor normals, paired fronts and projection tests for all ten rows. [FloorWindow.v](../proofs/FloorWindow.v) computes the exact integer X ranges for the floor determinants at fixed Z. Requiring the same integer X inside either front triangle’s horizontal span leaves no X on 1408. On 1133 it removes the easternmost floor X of −6868. On the upper road it leaves X = 1456 on the west and X = 2275 on the east. These are truncated coordinates. Multiple pushes or a different Z can change the answer.
