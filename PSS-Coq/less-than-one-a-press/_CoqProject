@@ -16,9 +16,11 @@ proofs/GroundSpeed.v
 proofs/SlideSpeed.v
 proofs/ChargeLimit.v
 proofs/Oblique982.v
+proofs/Delayed982.v
 proofs/Transport1042.v
 proofs/T11Ground.v
 proofs/T11Pair.v
 proofs/T11Post.v
 proofs/T11Facing.v
+proofs/Direct1042.v
 proofs/MainTheorem.v

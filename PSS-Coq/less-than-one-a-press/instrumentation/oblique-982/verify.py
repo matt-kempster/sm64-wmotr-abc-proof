@@ -44,7 +44,7 @@ def sweep(g):
     print('Released A at 3587, AIR count and best releases', counts[AIR], best)
 
 
-def replay(pads, held, do_sweep):
+def replay(pads, held, do_sweep, stock=None):
     g = E['STAGE']['enter_slide'](held)
     surfaces = {g.address('sSurfacePool[299]'): 982, g.address('sSurfacePool[969]'): 1653}
     rows = []
@@ -54,6 +54,9 @@ def replay(pads, held, do_sweep):
 
     for n, q in E['inputs'](pads, held):
         E['advance'](g, held, q)
+        if stock is not None:
+            E['check_stock'](stock[n], n, read('action'), read('pos'), read('vel'),
+                             read('forwardVel'), read('faceAngle[1]'))
         if n < 3580:
             continue
         pos, vel, act = read('pos'), read('vel'), read('action')
@@ -92,9 +95,17 @@ if __name__ == '__main__':
     parser.add_argument('movie', type=Path)
     parser.add_argument('--all-sticks', action='store_true')
     parser.add_argument('--write', action='store_true')
+    parser.add_argument('--stock', type=Path)
     args = parser.parse_args()
     pads = inputs(args.movie)
-    rows = replay(pads, False, args.all_sticks)
+    stock = None
+    if args.stock:
+        with args.stock.open(newline='') as f:
+            stock = list(csv.DictReader(f))
+        assert len(stock) == len(pads) + 1
+    rows = replay(pads, False, args.all_sticks, stock)
+    if stock:
+        print("US comparisons", len(stock) - 35)
     assert rows == replay(pads, True, False)
     obs = HERE / 'observations.csv'
     if args.write:

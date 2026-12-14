@@ -8,6 +8,8 @@ The [speed report](docs/speed.md) records five controller-reached charging spots
 
 ## Route status
 
+**[An uninterrupted prepared 1042 → 1189 turn works at +329.107208](instrumentation/direct-1042/README.md).** One setup before 1042 gives both turns, the landing and pickup of the box's own star. The [projection proof](docs/transport-1042.md#why-the-low-speed-finish-does-not-fit-the-direct-turn) rules out launches at 310 or below for the specified direct 1510 approach and travel assumptions. The [delayed 982 return](instrumentation/delayed-limit/README.md) permits enough sideways speed but limits the next release to below 400.678 in magnitude under the checked conditions.
+
 **[A controller-only charge on 982 reaches +8.454833 sideways](instrumentation/oblique-982/README.md)** with both A histories. It takes a second air update. The best release at that landing is −399.817322. On the ordinary westward return, the [Rocq steering bound](instrumentation/oblique-limit/README.md) instead limits the next eastward release to below 400.52 in magnitude if the westward component is at least 8.45.
 
 **[Three assisted approaches after 1042](instrumentation/alternate-1042/README.md)** reach T11 at +308.730 to +308.976 and collect the box star with A inherited. All need a speed and yaw change one or two updates after the controller reflection.

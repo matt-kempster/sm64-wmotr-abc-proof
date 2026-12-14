@@ -58,3 +58,22 @@ The theorem `rear_requirements` works backward from the targets. It keeps the or
 | Reach the exit region with at least 335.896 | >401.214 | >8.45 |
 
 The [last-stick sweep](../instrumentation/charge-conditions/README.md#varying-the-last-air-stick) tested all 65,536 ordinary sticks after sample 3582 on the released-A controller route. Of the 9,525 that returned to 982 at Z = −1828, none exceeded 4.197 sideways. A change to that one air stick cannot supply the required lateral speed. An earlier change to the charge, a different flight, added travel from wall contact or a slower turn can fall outside this conclusion.
+
+## Why the low-speed finish does not fit the direct turn
+
+The [new prepared turn](../instrumentation/direct-1042/README.md) uses +336.107208 before 1042 and launches at +329.107208. That saves 0.788818 compared with the earlier +329.896027. The [new Rocq calculation](../proofs/Direct1042.v) still requires **more than 478 extra travel units** to reach X ≥ 1576, Z ≥ −5507 with speed at least 336.107 from a mouth magnitude at most 376.808 in the nine-section model. With zero extra travel, it requires at least 378.107 at the mouth. Combining this with the earlier rear-flight cost above 24.318 requires a 982 release above 402.425 for this particular setup.
+
+Could the [306.045898 launch](t11-facing.md) replace it? Rocq excludes **positive launch speeds through 310 inclusive** under the following direct-route conditions. It does not exclude every T11 route at those speeds.
+
+1. Mario leaves 1042 at Z ≤ −5272 and a signed plane distance at most 50.1. His next reflection finishes at a signed distance of 49.9 to 50.1 on the shared plane of 1189 and 1190. The proof checks the triangle data and binary32 plane coefficients in both generated maps.
+2. There is a whole number of updates to the 1189 departure. The last leg can end on any quarter-step. Each quarter contributes one fourth of speed magnitude times floor normal Y in [0.97, 1]. No quarter is slower than launch. The first leg has magnitude at most 360. The second permits one additional speed unit per preceding update.
+3. Use the intended unit travel directions before and after the reflection. Along the 1189 plane, the incoming direction component may exceed the outgoing one by at most 0.003. The components normal to that wall are bounded in the respective travel directions by 1.001. Net movement toward the wall on the first leg, or away from it on the second, can exceed the corresponding projected travel by at most one unit each. Combined movement along the positive tangent may exceed the projected total by up to ten units. These are explicit assumptions permitting rounding and some push effects.
+4. The last step is the [direct 1510 target](t11-facing.md) with X ≥ 993, Z ≤ −5614 beforehand, velocity from the facing table, squared direction length at most 1.0001 and corrected X ≥ 919. The proof uses the actual facing-table entry for the launch and the same finite position limits as the T11 calculation.
+
+### Where the distance goes
+
+Measure first **across** wall 1189. Its plane offset at the 1042 exit exceeds 796. Getting down to about 50 needs at least three full updates. Getting back out beyond 996 for the T11 query at the lower speeds needs at least 13 more quarters. Thus the two legs take at least 25 quarters together.
+
+Now measure **along** the same wall. The tangent is approximately (+0.508346, +0.861153) in X/Z. A sufficiently westward launch at 310 or less has tangent component at most −0.285. The incoming component must be at most −0.282. Over those 25 quarters this takes Mario farther along the wall than the available separation of less than 502 units, even allowing the ten extra units in his favor.
+
+The faster example uses only 12 quarters after 1189 and has tangent components −0.227126 and −0.229018. Its net displacement along the tangent is −447.195. A separate turn, sufficiently large extra displacement or a different final step can evade the low-speed exclusion. The [three assisted slow finishes](../instrumentation/alternate-1042/README.md) change direction between 1042 and 1189.

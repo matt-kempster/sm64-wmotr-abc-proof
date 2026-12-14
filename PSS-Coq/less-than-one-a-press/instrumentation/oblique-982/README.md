@@ -39,3 +39,5 @@ From the workspace root, use the [guide's PowerShell variables](../../docs/guide
 ```
 
 Omit `--all-sticks` to replay the two A histories and alternate departure without repeating the 65,536-stick check.
+
+For the released-A controller route, the stock US movie agreed with JP on position, velocity, action, signed speed and facing at all 3,567 samples from 35 through 3601. To check the local observer trace, append `--stock build/pss-tyler/side982/oblique982-us.csv`. The [delayed return proof](../delayed-limit/README.md) now bounds this branch below 400.678 in magnitude under its stated conditions.
