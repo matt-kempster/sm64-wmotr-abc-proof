@@ -8,6 +8,8 @@ The [speed report](docs/speed.md) records five controller-reached charging spots
 
 ## Route status
 
+**[From floor 982 Mario reaches the exact 1044 position](instrumentation/into-1044/README.md) at −278.016602 and yaw −23795.** A faster approach is one X float step away at −284.619263. Neither reaches the required motion by controller. Supplying just −321.975891 and yaw −11687 once at either position carries Mario through 1186, 1041, 1189 and nim’s T11 to the box star. Nine consecutive supplied headings finish from the exact position.
+
 **[A prepared 1185 → 1044 → 1186 → 1041 → 1189 route collects the box star](instrumentation/transfer-1042/README.md#a-slower-working-approach-through-1041).** It leaves 1044 at −321.975891, launches at T11 at +308.975891 and needs no new A press. It still requires a supplied approach before 1185. Four verified starts and the [controller comparisons](instrumentation/transfer-1042/assisted.csv) separate that setup from the earlier 1042 route.
 
 **[No extra wall or action corrected the tested 1042 transfer](instrumentation/transfer-1042/README.md).** The two updates before the assisted `near` finish stay in deceleration with the C-up flag set. The [Rocq result](proofs/Transfer1042.v) rules out an intervening static wall in the specified sector. In the two deceleration updates even allowing either sign after each update leaves exactly 292.392120 speed magnitude. Controller button and stick sweeps preserved the original motion.
