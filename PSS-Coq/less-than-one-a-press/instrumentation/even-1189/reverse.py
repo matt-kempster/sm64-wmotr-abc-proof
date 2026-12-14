@@ -48,6 +48,12 @@ def coarse(walls, targets):
             return ((Q(lo_x)-x-1, Q(hi_x)-slope*x+1),
                     (Q(lo_z)-slope*z-1, Q(hi_z)-z+1))
 
+        # The exact-speed controller position also works if granted the
+        # facing and a small positive Z correction. Enclose all 1247
+        # successful Z substitutions at this X in a single rectangle.
+        rx, rz = Q(1811.275390625), Q(-5658.0029296875)
+        extra = {rx: rz+Q(1859,2048), rx+Q(1,2048): rz+Q(3105,2048)}
+        assert not list(WALLS["candidates"](outward, *box(extra)))
         possible = {i: outward[i] for i in WALLS["candidates"](outward, *box(targets))}
         good = {}
         for tx, tz in targets.items():
@@ -61,6 +67,7 @@ def coarse(walls, targets):
         else:
             assert not good, (k, good)
     print("Coarse screen: only 1041 or 1045 two updates earlier, X 1759 through 1776")
+    print("No departure for the 1247 assisted Z offsets under the coarse assumptions")
     return shortlist
 
 

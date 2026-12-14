@@ -2,7 +2,7 @@
 
 **Open from normal entry.** Several prepared approaches carry Mario through T11 and into the box star without a new A press. No recorded controller-only run from the PSS window warp completes that connection. No proof rules out every route. nim found the overlap. Kieran made the T11 and high-speed reference recordings.
 
-**Best lead for a controller solution** — [the last turn before 1189](#1-the-last-turn-before-1189). One controller replay already has enough speed at a usable position. Changing only facing there completes the pickup. **Best lead for a route exclusion** — [the 1185 approach](#5-the-new-1185-approach). Its remaining alternatives can be stated as specific changes to the usual road, turn and speed assumptions.
+**Best lead for the even-yaw finish** — [approach 1041](#7-enter-at-1041) by a different turn before 1008. The controller can supply the exact target speed near 1189, but a usable direction is missing. The working 1041 rebound leads to fractional X near 1769.07. **Best lead for a route exclusion** — [the 1185 approach](#5-the-new-1185-approach). Its remaining alternatives can be stated as specific changes to the usual road, turn and speed assumptions.
 
 This inventory groups variants by the wall sequence or movement that brings Mario to T11. The same finish can have multiple starting points. The numbers below describe particular replays unless explicitly identified as bounds. A slower successful replay supersedes a proposed minimum, but never invalidates a measured cutoff on a different fixed line.
 
@@ -17,7 +17,7 @@ This inventory groups variants by the wall sequence or movement that brings Mari
 
 | Route or join | What has worked with supplied state | What the controller is missing |
 | --- | --- | --- |
-| [1 · Last turn](#1-the-last-turn-before-1189) | One heading change before 1189 gives +309.473 at T11 and pickup | A legal change of direction or a different approach with even yaw |
+| [1 · Last turn](#1-the-last-turn-before-1189) | One heading change gives +309.473. All 255 prepared even-yaw starts give +309.211 and pickup | The −314.211304 controller run has yaw −24158 and misses even if granted −7554 alone |
 | [2 · Short 1189 returns](#2-short-returns-to-1189) | Several reached 1189 positions support pickups, including +309.211 at T11 | Leave 1189 fast enough and pointing west with the right Z component |
 | [3 · Original eight](#3-eight-reflections-through-1183) | 1050 → 890 → 1048 → 1183 → 1044 → 1186 → 1041 → 1189 → T11 at +333.845 | Obtain the upper-road action and speed or join later |
 | [4 · Lower-speed eight](#4-eight-reflections-through-1185) | Replace 1183 with 1185 for +309.211 or +308.976 at T11 | A high-speed approach to the upper road or a shorter entry |
@@ -41,7 +41,9 @@ The [charging options](#where-the-speed-can-come-from) are inputs to these route
 
 **To connect it**, generate the negative-Z approach by controller. Only −7553 of 65,536 facings worked at that state in the five-update neutral test. Starting from yaw zero, reflections of the form twice wall yaw minus old yaw preserve even parity. Ordinary first-person deceleration also prevents normal stick steering. This excludes that exact yaw under those rules. The slower `near` branch comes close to the even-yaw position at −281.019 but has the original facing. The `angle` branch reaches 1189 at a more useful angle but hits 1038 and 1034 without 903.
 
-**To rule out the family**, cover neighboring states too. At −314.2113 and even yaw −7554 there is a prepared launch for every integer X from 1686 through 1940, with individual adjustments of up to 0.411 to Z ≈ −5602.562 − (X − 1720) × 402 / 681. That is a set of 255 examples through launch, not a continuous tolerance. One preparation at X = 1720, Z = −5602.562 gives a full pickup. At the original 3670 state, −7554 fails. The useful next search intersects controller arrivals with this sloped set of positions.
+**To rule out the family**, cover neighboring states too. At −314.2113 and even yaw −7554 there is a prepared launch for every integer X from 1686 through 1940, with individual adjustments of up to 0.411 to Z ≈ −5602.562 − (X − 1720) × 402 / 681. [All 255 preparations now collect](../instrumentation/even-1189/README.md) with the same inherited-A continuation. The A-up tests all land and miss the box. The discrete X/Z pairs do not fit the ordinary final wall and eight unpushed quarters in the conditional reverse calculation. Nearby fractional coordinates do work.
+
+**Exact-speed controller run** — Two stick changes give −314.211304 at (1811.275391, −2262.014404, −5658.002930) on 3670 with either A history, 1.124839 horizontally from the nearest of the 255. Mario faces −24158. Granting −7554 alone clips 1038. Granting both that yaw and +1 Z gives the pickup. None of 53,121,035 hypothetical yaw-zero rear departures or 4,128,768 single facing changes gives the requested five-update finish in the static model. The faster attempt to leave 1008 at −333.211304 instead ends on 1007. The model’s X interval for 1008 is blocked by wall 1650 at the tested earlier checkpoint.
 
 [Controller, facing sweep and position search](../instrumentation/incoming-1189/README.md) · [Even-yaw pickup](../instrumentation/lower-t11/README.md)
 
@@ -122,6 +124,8 @@ The [charging options](#where-the-speed-can-come-from) are inputs to these route
 **1041 → 1189 → T11.** Via 1008 → 1198 → 1188, `approach` and `retimed` reach the positions at sample 3694 with +288.130 and +288.096 at yaw −9467. They next hit 1045. At those same positions, supplying +317.211304 or +317.126923 respectively, yaw −20470, gives 1041 at −316.211 or −316.127 and yaw −7554. Each reaches 1189 three updates later, then T11 four updates later at +309.211 or +309.127 and completes the pickup. A different preparation at +316.975891, yaw −20438 gives +308.976.
 
 **Controller** — One line actually hits 1041 at −291.651. The 1009 → 1200 → 1192 → 1037 → 1188 return reaches it at +306.150. Neither produces the working departure. A separate fast 1008 state has −333.126923, leaving 17 updates to the retimed 1041 target. The all-facing neutral test from that fixed start takes at least 20 to hit 1041.
+
+**Even-yaw target** — [896 consecutive binary32 Z values](../instrumentation/even-1189/README.md#a-more-useful-target-before-1041) from −5041.17431640625 to −5040.7373046875 work at X = 1622.335449, Y = −2234.055420 with +317.211304, yaw −20470 and the approach camera. The reached Z is one of them. Its assisted rebound produces (1769.071655, −5631.665527) with exactly −314.211304 and −7554 before 1189. The new exact-speed return is already 100.701 horizontal units short on 1008 under the six-crossing and seven-clear-quarter assumptions.
 
 **To connect or exclude**, resolve the three-update shortfall or show a lower bound on travel time for all allowed 1008/1009 starts and headings. Include different intermediate pushes, the later retimed target and direct approaches to 1041 that omit 1008. A speed from one branch and a position from another must occur on a single trajectory.
 

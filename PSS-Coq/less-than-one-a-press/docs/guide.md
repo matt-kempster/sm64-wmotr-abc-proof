@@ -17,6 +17,8 @@ The full build and discipline audit passed with the `sm64-item-proof` switch, Co
 
 ## Replaying the study
 
+The [even-yaw 1189 study](../instrumentation/even-1189/README.md) includes the controller replay, both A histories on all 255 prepared finishes, a 1041 approach sweep, reverse geometry checks and the static rear-turn and heading scans. Use the Wafel variables below and the reproduction commands in that study.
+
 The former `experiments/pss-box-star` study now lives directly in `PSS-Coq/less-than-one-a-press`. Its relative paths stay together. Run the following commands from the active directory.
 
 ```sh
