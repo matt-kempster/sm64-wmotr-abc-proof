@@ -66,6 +66,7 @@ $movie = 'build/pss-tyler/hsg/private-cases/exact-incoming-room.m64'
 & $python -B "$pss/instrumentation/bypass-1192/geometry.py"
 & $python -B "$pss/instrumentation/bypass-1192/taps.py" $movie
 & $python -B "$pss/instrumentation/rail-1023/verify.py" $movie --steer --sweep
+& $python -B "$pss/instrumentation/late-1042/verify.py" $movie --sweep
 & $python -B "$pss/instrumentation/east-rail/verify.py" --pillar $movie
 & $python -B "$pss/instrumentation/east-ledge/verify.py" $movie
 & $python -B "$pss/hsg/replay-alternate-seams.py" $movie

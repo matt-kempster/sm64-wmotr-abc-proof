@@ -8,6 +8,8 @@ The [speed report](docs/speed.md) records five controller-reached charging spots
 
 ## Route status
 
+**[A late 1042 → 1189 turn works in a prepared JP replay](instrumentation/late-1042/README.md).** The game supplies both reflections, a +329.896 T11 launch and collection of the box’s own star with A inherited. Two other assisted pickups keep the exact controller positions after 1042. At sample 3700 the gap is 47.297 speed units and 1.44° of facing. The same finish inputs with A released reach the rail and miss the box. Producing the approach with controller inputs remains open.
+
 **[Floor 1023 after the Z recovery](instrumentation/rail-1023/README.md)** leads into a butt slide on 1033 after five or six updates in all 1,172 steering trials. A Rocq check rules out the standard final single-wall reset within its geometry bounds on these floors and on 1032 and 1029. The best measured speed leaving the four floors was 57.477. Sustained charging by another method remains open.
 
 **[Wall 1192 can bypass 1041 and 1189](instrumentation/bypass-1192/README.md).** The controller route reaches the corner at −270.074, then falls east of nim’s T11 overlap. Tapping Z on the next update lands Mario on 1023 with zero forward speed. From that same corner, supplying +317.469 and yaw −14288 once gives the T11 launch and pickup of the box’s own star in JP. At the reached speed, none of 65,536 facings gives the pair on the next update. Three other controller routes bypass 1041 on the way to 1189. The full controller route remains open.
