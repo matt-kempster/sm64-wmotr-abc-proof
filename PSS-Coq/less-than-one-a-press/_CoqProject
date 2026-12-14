@@ -23,4 +23,5 @@ proofs/T11Pair.v
 proofs/T11Post.v
 proofs/T11Facing.v
 proofs/Direct1042.v
+proofs/Transfer1042.v
 proofs/MainTheorem.v
