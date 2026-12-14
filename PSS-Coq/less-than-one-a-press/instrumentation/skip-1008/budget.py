@@ -89,12 +89,18 @@ def check(movie):
     early = ENTRY['controls'](ROOT/'early-east/inputs.csv',3585)
     high = ENTRY['controls'](ROOT/'bypass-1192/inputs.csv',3585)['high']
     seq = R['sequences']()
+    skip = runpy.run_path(str(ROOT / 'skip-1008/verify.py'))['sequences']()
+    failures = {'fork': (3652,3648), 'high': (3662,3654), 'west': (3663,3656)}
     for route, pads, end in [('side',seq['side'],3671),
                              ('bypass',early['bypass'],3671),
                              ('positive',early['positive'],3671),
                              ('close',early['close'],3662),
                              ('fork',seq['fork'],3673),
-                             ('high',high,3672)]:
+                             ('high',high,3672),
+                             ('west',skip['west'],3673),
+                             ('turn',skip['turn'],3671),
+                             ('fast',skip['fast'],3670),
+                             ('near',skip['near'],3666)]:
         engine.load_state(cp)
         rows = {}
         mouth = None
@@ -116,12 +122,12 @@ def check(movie):
         m = int(mouth[1]-TARGET)+1
         extra = float(length(DIRECT)) - (m*mouth[1]-m*(m-1)/2)
         print(route, 'mouth',mouth,'through',end,'direct shortfall %.6f' % extra)
-        if route not in ('fork','high'):
+        if route not in failures:
             assert extra > 0
             continue
         # Report the first failure of each budget after reaching the bend.
         # Passing a budget only means this distance test does not rule it out.
-        first = (3652,3648) if route == 'fork' else (3662,3654)
+        first = failures[route]
         for endpoint, n in zip((DIRECT,TAIL), first):
             for j in range(3638 if route=='fork' else 3647,n+1):
                 pt,v,w = rows[j]
@@ -129,10 +135,10 @@ def check(movie):
                 assert (room < 0) == (j == n), (route,j,room)
                 if j >= n-1:
                     print(' ',endpoint,j,pt,v,'margin %.6f' % room,w)
-        if route == 'high':
+        if route in ('high','west'):
             pt,v,w = rows[3657]
             assert w == [1009]
-            for s in (v,float(TARGET)+16,float(TARGET)+17):
+            for s in sorted({v,float(TARGET)+16,float(TARGET)+17}):
                 short = -margin(pt,s,TAIL)
                 print('  1009', pt, s, 'seven-quarter shortfall %.6f' % short)
                 assert (short > 0) == (s < TARGET+17)

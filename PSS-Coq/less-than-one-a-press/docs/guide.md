@@ -17,6 +17,8 @@ The full build and discipline audit passed with the `sm64-item-proof` switch, Co
 
 ## Replaying the study
 
+The [1008 bypass study](../instrumentation/skip-1008/README.md) separates six controller returns, two assisted finishes from reached positions, nearby approaches through 1186 and the conditional travel bounds. Its replay, stick comparisons and model checks are outside the Rocq result.
+
 The [even-yaw 1189 study](../instrumentation/even-1189/README.md) includes the controller replay, both A histories on all 255 prepared finishes, a 1041 approach sweep, reverse geometry checks and the static rear-turn and heading scans. Use the Wafel variables below and the reproduction commands in that study.
 
 The former `experiments/pss-box-star` study now lives directly in `PSS-Coq/less-than-one-a-press`. Its relative paths stay together. Run the following commands from the active directory.
@@ -82,6 +84,7 @@ $movie = 'build/pss-tyler/hsg/private-cases/exact-incoming-room.m64'
 & $python -B "$pss/instrumentation/transfer-1042/assisted.py" $movie
 & $python -B "$pss/instrumentation/into-1044/verify.py" $movie
 & $python -B "$pss/instrumentation/into-1185/verify.py" $movie
+& $python -B "$pss/instrumentation/skip-1008/verify.py" $movie
 & $python -B "$pss/instrumentation/east-rail/verify.py" --pillar $movie
 & $python -B "$pss/instrumentation/east-ledge/verify.py" $movie
 & $python -B "$pss/hsg/replay-alternate-seams.py" $movie

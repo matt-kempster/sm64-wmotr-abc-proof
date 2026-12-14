@@ -2,7 +2,7 @@
 
 **Open from normal entry.** Several prepared approaches carry Mario through T11 and into the box star without a new A press. No recorded controller-only run from the PSS window warp completes that connection. No proof rules out every route. nim found the overlap. Kieran made the T11 and high-speed reference recordings.
 
-**Best lead for the even-yaw finish** — [approach 1041](#7-enter-at-1041) by a different turn before 1008. The controller can supply the exact target speed near 1189, but a usable direction is missing. The working 1041 rebound leads to fractional X near 1769.07. **Best lead for a route exclusion** — [the 1185 approach](#5-the-new-1185-approach). Its remaining alternatives can be stated as specific changes to the usual road, turn and speed assumptions.
+**Best lead for the even-yaw finish** — [enter 1041 from 1186](#7-enter-at-1041) near X = 1617.82. A normal 1186 push moves Mario too far west for the original X = 1622.335 strip. The nearby line gives 890 assisted pickups. The new 1009 bypass runs out of travel distance before the turn under the seven-quarter bound. **Best lead for a route exclusion** — [the 1185 approach](#5-the-new-1185-approach). Its remaining alternatives can be stated as specific changes to the usual road, turn and speed assumptions.
 
 This inventory groups variants by the wall sequence or movement that brings Mario to T11. The same finish can have multiple starting points. The numbers below describe particular replays unless explicitly identified as bounds. A slower successful replay supersedes a proposed minimum, but never invalidates a measured cutoff on a different fixed line.
 
@@ -23,7 +23,7 @@ This inventory groups variants by the wall sequence or movement that brings Mari
 | [4 · Lower-speed eight](#4-eight-reflections-through-1185) | Replace 1183 with 1185 for +309.211 or +308.976 at T11 | A high-speed approach to the upper road or a shorter entry |
 | [5 · Enter at 1185](#5-the-new-1185-approach) | +324.841644 at 1185 gives +308.841644 at T11 | Arrive earlier and toward decreasing Z |
 | [6 · Enter at 1044 or 1186](#6-enter-at-1044-or-1186) | Exact 1044 XYZ can support a pickup after changing motion | Enough speed and the correct side of approach |
-| [7 · Enter at 1041](#7-enter-at-1041) | Two pre-1041 positions give +309.211 and +309.127 launches | A shorter line from 1008 or a different preceding turn |
+| [7 · Enter at 1041](#7-enter-at-1041) | 890 prepared approaches through 1186 and two positions reached without 1008 support +309.211 | Reach 1186 in the right direction or change the bypass earlier |
 | [8 · Direct 1042](#8-uninterrupted-1042-to-1189) | 1042 → 1189 gives +329.107, +329.474 and +329.896 | Transport more speed or find a cheaper uninterrupted turn |
 | [9 · Change after 1042](#9-change-motion-after-1042) | Three late changes give +308.730 to +308.976 | A mechanism for the required acceleration and redirection |
 | [10 · Via 1192](#10-the-1192-bypass) | Direct corner gives +316.469 without 1041 or 1189. Other returns rejoin 1189 | Retain westward velocity around 1038 |
@@ -123,11 +123,15 @@ The [charging options](#where-the-speed-can-come-from) are inputs to these route
 
 **1041 → 1189 → T11.** Via 1008 → 1198 → 1188, `approach` and `retimed` reach the positions at sample 3694 with +288.130 and +288.096 at yaw −9467. They next hit 1045. At those same positions, supplying +317.211304 or +317.126923 respectively, yaw −20470, gives 1041 at −316.211 or −316.127 and yaw −7554. Each reaches 1189 three updates later, then T11 four updates later at +309.211 or +309.127 and completes the pickup. A different preparation at +316.975891, yaw −20438 gives +308.976.
 
-**Controller** — One line actually hits 1041 at −291.651. The 1009 → 1200 → 1192 → 1037 → 1188 return reaches it at +306.150. Neither produces the working departure. A separate fast 1008 state has −333.126923, leaving 17 updates to the retimed 1041 target. The all-facing neutral test from that fixed start takes at least 20 to hit 1041.
+**Controller** — One line actually hits 1041 at −291.651. The earlier return via 1009 → 1200 → 1192 → 1037 → 1188 also touched 1008 and reaches 1041 at +306.150. Neither produces the working departure. A separate fast 1008 state has −333.126923, leaving 17 updates to the retimed 1041 target. The all-facing neutral test from that fixed start takes at least 20 to hit 1041.
 
 **Even-yaw target** — [896 consecutive binary32 Z values](../instrumentation/even-1189/README.md#a-more-useful-target-before-1041) from −5041.17431640625 to −5040.7373046875 work at X = 1622.335449, Y = −2234.055420 with +317.211304, yaw −20470 and the approach camera. The reached Z is one of them. Its assisted rebound produces (1769.071655, −5631.665527) with exactly −314.211304 and −7554 before 1189. The new exact-speed return is already 100.701 horizontal units short on 1008 under the six-crossing and seven-clear-quarter assumptions.
 
-**To connect or exclude**, resolve the three-update shortfall or show a lower bound on travel time for all allowed 1008/1009 starts and headings. Include different intermediate pushes, the later retimed target and direct approaches to 1041 that omit 1008. A speed from one branch and a position from another must occur on a single trajectory.
+**[Bypassing 1008](../instrumentation/skip-1008/README.md)** — Six controller returns avoid all 1008 pushes in both A histories. Via 1009, `west` arrives one update before 1041 at −308.211304, yaw 21556. It leaves 1041 at +307.211304, yaw 15956 and goes to 1187. Another route via 1007 skips 1009 as well and leaves 1041 at −289.211304, yaw −17863. Two other 1007 routes reach positions outside the 896 that give the box star with inherited A when supplied **both** +317.211304 and yaw −20470. The faster arrives at +286.838867, yaw −11076. The separate +317.211304 controller example is 4748.642 units away.
+
+**Why change the target** — For the original 896, reversing an ordinary two-update approach from 1186 places Mario about 4.55 units inside the 50-unit push radius. The JP check pushes him west before movement. On the prepared upper route, 890 consecutive starting Z values before 1186 give 889 distinct positions near X = 1617.82 before 1041. All collect at launch +173. This is a different set of working positions with the same target motion.
+
+**To connect or exclude**, try reaching (2050.532, −2175.085, Z) with Z in the tested range −4663.543 to −4663.109, −320.211304 and yaw −11646 before 1186. The recorded upper approach leaves 1044 two updates before this checkpoint at −322.211304, yaw −11646. On `west` the ordinary travel bound for the original 896 with seven clear final quarters fails on 3656, one update before 1009. Change the movement into 3656 or earlier, or look for extra displacement. The bounds leave open other pushes, actions, routes and target positions.
 
 [Feeding 1041](../instrumentation/feed-1041/README.md) · [Other entry times](../instrumentation/transfer-1042/README.md)
 
