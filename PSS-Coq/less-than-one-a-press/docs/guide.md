@@ -17,6 +17,8 @@ The full build and discipline audit passed with the `sm64-item-proof` switch, Co
 
 ## Replaying the study
 
+The [pre-1186 study](../instrumentation/pre-1186-890/README.md) checks the 890 original targets, twelve controller arrivals on 1044, four additional routes, assisted pickups, earlier approaches and conditional distance bounds. See its reproduction section for the static tests and the optional controller stick search.
+
 The [1008 bypass study](../instrumentation/skip-1008/README.md) separates six controller returns, two assisted finishes from reached positions, nearby approaches through 1186 and the conditional travel bounds. Its replay, stick comparisons and model checks are outside the Rocq result.
 
 The [even-yaw 1189 study](../instrumentation/even-1189/README.md) includes the controller replay, both A histories on all 255 prepared finishes, a 1041 approach sweep, reverse geometry checks and the static rear-turn and heading scans. Use the Wafel variables below and the reproduction commands in that study.
@@ -85,6 +87,7 @@ $movie = 'build/pss-tyler/hsg/private-cases/exact-incoming-room.m64'
 & $python -B "$pss/instrumentation/into-1044/verify.py" $movie
 & $python -B "$pss/instrumentation/into-1185/verify.py" $movie
 & $python -B "$pss/instrumentation/skip-1008/verify.py" $movie
+& $python -B "$pss/instrumentation/pre-1186-890/verify.py" $movie --limits
 & $python -B "$pss/instrumentation/east-rail/verify.py" --pillar $movie
 & $python -B "$pss/instrumentation/east-ledge/verify.py" $movie
 & $python -B "$pss/hsg/replay-alternate-seams.py" $movie
