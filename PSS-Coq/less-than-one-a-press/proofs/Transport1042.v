@@ -37,7 +37,11 @@ Definition cuts := [
   Cut false (-2003) (-3440) (-2800) (-4217) (-1);
   Cut false (-31) (-3200) (-2100) (-5634) 1;
   Cut false 308 (-3200) (-2100) (-5717) 1;
-  Cut false 620 (-3200) (-2100) (-5702) 1 ].
+  Cut false 620 (-3200) (-2100) (-5702) 1;
+  (* Optional upper-road cuts used for the direct approach to 1185.
+     The original on_road predicate below still uses just the first nine. *)
+  Cut false 919 (-2700) (-1800) (-5544) 1;
+  Cut false 1184 (-2700) (-1800) (-5235) 1 ].
 
 (** A rational separator through the boundary of the slice. The
     numerator/denominator are chosen separately for each triangle. *)

@@ -55,6 +55,33 @@ The new 1185 XYZ is (2224.043945, −2102.030518, −4072.885254) with velocity 
 
 With A released, the same preparation and inputs also reach the pair and land on 1033 but leave the box intact through +173. This difference concerns the tested finish controls only.
 
+## What Rocq checks
+
+[Direct1185.v](../../proofs/Direct1185.v) is part of the [PSS capstone](../../proofs/MainTheorem.v) for both US and JP. It bounds paths with arbitrary intervening turns, including ones that never visit 1008 or 1048. The endpoint for most bounds is **two movements before leaving 1185**. Working backward matters because Mario has to move toward decreasing Z on those two movements, after first travelling a long way toward increasing Z.
+
+Take T between 321.841644287109375 and 321.97589111328125, inclusive. The two working lines leave 1044 at the endpoints. Assume magnitude at least T + 3 at 1185 and a loss of at least one per update. Then two movements earlier Mario needs at least T + 5. The [step allowance](../../proofs/Transport1042.v) counts the first future movement at the stated cap and bounds how many movements fit before speed runs out. Extra travel is the sum of positive allowances for horizontal displacement beyond a movement's speed magnitude.
+
+The geometric assumption for the final two movements is **0.4 ΔX + ΔZ ≤ 1** in total. The original incoming yaw −12235 and the new −12230 with negative speed use the same direction (+0.922109, −0.386931). Motion in this direction and pushes along the normals of 890, 1183, 1185 and 1186 each have nonpositive projection, allowing one unit of error. The proof takes the projection bound as a premise. [prior.py](prior.py) and [budget.py](budget.py) separately check the table direction and push coefficients.
+
+| Starting point and allowed route | Required distance | Maximum before extras | Extra travel proved necessary |
+| --- | ---: | ---: | ---: |
+| Quick after 3637, three cuts, broad 1185 area | 8945.260 | 8847.384 | >97 |
+| Rear after 3608, variable bend time, six cuts, broad area | 19529.787 | 19514.440 | >15 |
+| Same rear family to the recorded 1185 area | 19574.907 | 19514.440 | >60 |
+
+Distances are rounded from the rational projections in [budget.py](budget.py). The last column gives the strict Rocq conclusions. The broad departure region is X ≥ 2180, Z ≥ −4104. The recorded region is X ≥ 2224, Z ≥ −4073. Both actual assisted departures lie in the latter.
+
+* **After 3637** start at X ≤ −5807 with next magnitude ≤352.784. Cross X = −2003, −31 and 620 in order on the [projected road](../../docs/transport-1042.md). At most 26 movements fit before the final two. A separate result without the projection assumption needs over 17 extra units to reach X ≥ 2180, Z ≥ −4000 one update before the exit at magnitude ≥ T + 4.
+* **After 3608** start at Z ≥ 6092 with next magnitude ≤381.808. Allow any bend point satisfying X + Z ≤ −10187, then cross X = −2003, −31, 308, 620, 919 and 1184 in order. At most 55 movements fit before the final two. The last two cuts are new. The proof checks upper Z bounds of −5544 and −5235 for projected upward-facing triangles spanning or overlapping the height band −2700 to −1800. The earlier nine-cut theorem still uses its original nine cuts. Quick at 1135 has X + Z = −10196.439 and fork at 1139 has −10188.048. The verifier checks no excess chord length on quick through 3652. No claim is made that every continuation obeys the same assumptions.
+
+### Can an ordinary wall replace 1048?
+
+The separate [preceding-wall calculation](prior.py) works backward from X in [2224,2225], Z in [−4073,−4072], yaw −19887 through −19876 and the two target speeds or any intermediate magnitude. It filters 606 static walls without requiring alternating rails. Assume the previous turn leaves the wall outward at plane distance 49–51 with nine units of projected span slack. The approach stays in X = 620–2275 with unchanged heading, unit losses, floor normal Y in [0.97,1], at most one unit of coordinate error and only final-update right-wall pushes with Z correction between zero and 0.032 times the opposing X correction. These hypotheses leave only **1048 or 1050**, three updates earlier, X between 1499 and 1502 and Z between −3719 and −3692. At wall-test height ≥ −2024 only 1048 remains. This finite screen does not exclude a turn in the road interior or establish that every wall contact meets the assumptions.
+
+### Where the result leaves the search
+
+Retiming the same bend with ordinary movement cannot pay the travel deficit. The next useful test is a **shallower bend before 1135** that keeps the speed of the rear return. For the recorded 1185 area the [previous nine-cut bound](../into-1044/README.md#what-rocq-checks) requires at least 371.841644 at the chute for the slower finish with no extra travel. A turn with X + Z > −10187 would leave the new family of excluded bends. Neither condition guarantees success. Skipped cuts, additional displacement, less speed loss or a different approach to T11 remain open.
+
 ## Reproducing the tests
 
 Use the [guide](../../docs/guide.md) variables from the workspace root. The optional stock comparison takes `--stock build/pss-tyler/into1185/checked` for the two released-A logs. Keep local movies, ROMs, logs and surface data outside Git.

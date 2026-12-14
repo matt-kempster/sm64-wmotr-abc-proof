@@ -13,7 +13,7 @@ bash pipeline/discipline-check.sh --full-build --build-timeout 600 --assumption-
 
 The pipeline uses the SSL-Coq toolchain, memory cap, generated movement and surface modules and audit implementation. The local inputs and generation script produce the two PSS maps. The audit verifies them byte for byte against SM64 revision `9921382a68bb0c865e5e45eb594d9c64db59b1af` in the sibling decomp repository. Set `SM64_SOURCE` to its checkout path if needed. Run `bash pipeline/build.sh verify-generated` to check just the maps or `bash pipeline/build.sh generated` to regenerate them.
 
-The full build and discipline audit passed with the `sm64-item-proof` switch, Coq 8.16.1 and CompCert 3.15. All 22 proof modules feed the capstone, including the [1044 transport bounds](../instrumentation/into-1044/README.md#what-rocq-checks), the [1042 transfer](../instrumentation/transfer-1042/README.md#what-rocq-checks), the [ordinary](../instrumentation/oblique-limit/README.md) and [delayed](../instrumentation/delayed-limit/README.md) 982 limits, the [direct 1042 calculation](../proofs/Direct1042.v), the [facing-table minima and correction bound](t11-facing.md), the [direct T11 ground-step bounds](speed.md#the-last-ground-quarter-step-into-nims-t11), [both projected T11 triangles](../proofs/T11Pair.v), [rail release bounds](charging-limit.md) and [1042 transport calculation](transport-1042.md). Its four foundations are classical logic, dependent functional extensionality and the two classical Dedekind real decision principles. There are no project-local axioms.
+The full build and discipline audit passed with the `sm64-item-proof` switch, Coq 8.16.1 and CompCert 3.15. All 23 proof modules feed the capstone, including the [approach to 1185](../instrumentation/into-1185/README.md#what-rocq-checks), the [1044 transport bounds](../instrumentation/into-1044/README.md#what-rocq-checks), the [1042 transfer](../instrumentation/transfer-1042/README.md#what-rocq-checks), the [ordinary](../instrumentation/oblique-limit/README.md) and [delayed](../instrumentation/delayed-limit/README.md) 982 limits, the [direct 1042 calculation](../proofs/Direct1042.v), the [facing-table minima and correction bound](t11-facing.md), the [direct T11 ground-step bounds](speed.md#the-last-ground-quarter-step-into-nims-t11), [both projected T11 triangles](../proofs/T11Pair.v), [rail release bounds](charging-limit.md) and [1042 transport calculation](transport-1042.md). Its four foundations are classical logic, dependent functional extensionality and the two classical Dedekind real decision principles. There are no project-local axioms.
 
 ## Replaying the study
 
@@ -79,6 +79,7 @@ $movie = 'build/pss-tyler/hsg/private-cases/exact-incoming-room.m64'
 & $python -B "$pss/instrumentation/transfer-1042/verify.py" $movie
 & $python -B "$pss/instrumentation/transfer-1042/assisted.py" $movie
 & $python -B "$pss/instrumentation/into-1044/verify.py" $movie
+& $python -B "$pss/instrumentation/into-1185/verify.py" $movie
 & $python -B "$pss/instrumentation/east-rail/verify.py" --pillar $movie
 & $python -B "$pss/instrumentation/east-ledge/verify.py" $movie
 & $python -B "$pss/hsg/replay-alternate-seams.py" $movie
