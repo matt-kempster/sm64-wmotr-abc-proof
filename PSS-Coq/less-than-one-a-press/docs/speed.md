@@ -84,14 +84,16 @@ These arithmetic results require the slide components to be the ones used for th
 
 [The direct approach check](../proofs/T11Ground.v) asks what horizontal velocity can reach wall 903 on the final quarter-step from floor 1510. It checks the X and Z expressions and the upper wall call in the generated US and JP code. Both generated maps give a Y normal of **0.9835166335105896** for 1510 and the same wall plane for 903, using correctly rounded square root. The check requires the pre-push X to be at most 919 and the signed plane offset to be at least −50. Those are the outer triangle’s right edge and the far side of the radius-50 band.
 
-| Position immediately before this quarter-step | Required westward velocity −vx | Required horizontal magnitude |
+Rocq proves **exact minima for these two tests together** over the indicated domain of finite binary32 states. Both tests accept a pair attaining each minimum. The values displayed below are rounded.
+
+| Position immediately before this quarter-step | Minimum westward velocity −vx | Minimum horizontal magnitude |
 | --- | ---: | ---: |
-| X ≥ 993 and Z ≤ −5614 | > 300.95 | **> 305.88** |
-| X ≥ 995.24603271484375 and Z ≤ −5615.865234375, including the reached `corner` point | > 310.09 | **> 316.28** |
+| X ≥ 993 and Z ≤ −5614 | 300.960723877 | **305.890077048** |
+| X ≥ 995.24603271484375 and Z ≤ −5615.865234375, including the reached `corner` point | 310.095428467 | **316.287704011** |
 
-The magnitude is the Euclidean length of the two velocity components **used for the step**, after any speed change. The proof bounds the binary32 rounding at each operation, then bounds a projection of that vector. It assumes finite X and Z with absolute values at most 7,000, finite velocity components of absolute value at most 512 and no intervening displacement before the upper query. A direct step from (993, −5614) with components approximately (−300.962, +54.698) passes these two tests at magnitude 305.89214. That example checks the arithmetic only.
+At the limiting X and Z, the first vector is (−9861881/32768, 14337580/262144) and the second is (−10161207/32768, 16326199/262144). Both pre-push queries give X = 919, Z = −5600.5517578125 and a plane value of −50. The magnitude is the Euclidean length of the two binary32 velocity components **used for this step**, after any speed change. The proof checks the adjacent float at each threshold. Monotonicity bounds a narrow interval of westward velocities. Farther west a projection argument accounts for rounding and excludes any improvement.
 
-These lower bounds do not establish the minimum signed `forwardVel`, a landing, or a controller route. They leave the wall height, other triangle edges, collision order, subsequent push on 1034 and return to the rail open. Approaches starting outside these position ranges, airborne steps and steps assisted by an earlier push can differ.
+These are conditional results. They assume finite X and Z with absolute values at most 7,000, finite velocity components of absolute value at most 512 and no intervening displacement before the upper query. Neither witness establishes a reachable state, a minimum signed `forwardVel`, or even a landing. The wall height, other triangle edges, collision order, subsequent push on 1034 and return to the rail remain separate tests. Air steps, earlier pushes and approaches outside the position ranges can differ.
 
 ## Carrying speed to the upper reflections
 

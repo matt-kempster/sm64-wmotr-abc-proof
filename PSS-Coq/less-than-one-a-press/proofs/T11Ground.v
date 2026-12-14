@@ -128,6 +128,7 @@ Definition scalar_value x z :=
 Lemma mul13 a b : finite32 a -> finite32 b ->
   -8192 <= real32 a * real32 b <= 8192 ->
   finite32 (Float32.mul a b) /\
+  real32 (Float32.mul a b) = rn (real32 a * real32 b) /\
   real32 a * real32 b - /2048 <= real32 (Float32.mul a b) <= real32 a * real32 b + /2048.
 Proof.
   intros Fa Fb B. pose proof (round13 _ B) as E.
@@ -139,22 +140,26 @@ Proof.
   destruct M as [R [F _]]. unfold finite32 in Fa, Fb. rewrite Fa, Fb in F.
   split; [exact F|].
   change (real32 (Float32.mul a b) = rn (real32 a * real32 b)) in R.
-  now rewrite R.
+  split; [exact R|now rewrite R].
 Qed.
 
 Lemma plus13 a b : finite32 a -> finite32 b ->
   -8192 <= real32 a + real32 b <= 8192 ->
   finite32 (Float32.add a b) /\
+  real32 (Float32.add a b) = rn (real32 a + real32 b) /\
   real32 a + real32 b - /2048 <= real32 (Float32.add a b) <= real32 a + real32 b + /2048.
 Proof.
   intros Fa Fb B. pose proof huge_size.
   destruct (add_small _ _ 1 Fa Fb ltac:(lia) ltac:(lra)) as [F [R _]].
-  split; [exact F|]. rewrite R. now apply round13.
+  split; [exact F|]. split; [exact R|]. rewrite R. now apply round13.
 Qed.
 
 Lemma plane x z : finite32 x -> finite32 z ->
   800 <= real32 x <= 919 -> -7200 <= real32 z <= -5400 ->
-  finite32 (distance x z) /\ real32 (distance x z) <= scalar_value x z + /512.
+  finite32 (distance x z) /\ real32 (distance x z) <= scalar_value x z + /512 /\
+  real32 (distance x z) =
+    rn (rn (rn (-15676908 / 33554432 * real32 x) +
+            rn (14833530 / 16777216 * real32 z)) + 10918045 / 2048).
 Proof.
   intros Fx Fz X Zs.
   assert (N : real32 nx = -15676908 / 33554432).
@@ -163,12 +168,13 @@ Proof.
   { change (14833530 * /16777216 = 14833530 / 16777216). reflexivity. }
   assert (O : real32 origin = 10918045 / 2048).
   { change (10918045 * /2048 = 10918045 / 2048). reflexivity. }
-  destruct (mul13 nx x ltac:(vm_compute; reflexivity) Fx ltac:(rewrite N; lra)) as [Fa A].
-  destruct (mul13 nz z ltac:(vm_compute; reflexivity) Fz ltac:(rewrite P; lra)) as [Fb B].
+  destruct (mul13 nx x ltac:(vm_compute; reflexivity) Fx ltac:(rewrite N; lra)) as [Fa [Ea A]].
+  destruct (mul13 nz z ltac:(vm_compute; reflexivity) Fz ltac:(rewrite P; lra)) as [Fb [Eb B]].
   rewrite N in A. rewrite P in B.
-  destruct (plus13 _ _ Fa Fb ltac:(lra)) as [Fc C].
-  destruct (plus13 _ origin Fc ltac:(vm_compute; reflexivity) ltac:(lra)) as [Fd D].
-  unfold distance, scalar_value. split; [exact Fd|lra].
+  destruct (plus13 _ _ Fa Fb ltac:(lra)) as [Fc [Ec C]].
+  destruct (plus13 _ origin Fc ltac:(vm_compute; reflexivity) ltac:(lra)) as [Fd [Ed D]].
+  unfold distance, scalar_value. split; [exact Fd|]. split; [lra|].
+  now rewrite Ed, Ec, Ea, Eb, N, P, O.
 Qed.
 (** These are only two necessary tests. In particular the Y range,
     other edges, list order and subsequent return are not asserted. *)
@@ -199,7 +205,7 @@ Proof.
   split; [exact (conj (proj1 Qx) U)|]. split; [exact (proj2 Qz)|].
   unfold expected, rate, err in Qx, Qz.
   destruct V as [_ V]. destruct W as [_ W]. destruct Zs as [_ Zs].
-  destruct (plane _ _ Fx Fz ltac:(lra) ltac:(lra)) as [Fd D].
+  destruct (plane _ _ Fx Fz ltac:(lra) ltac:(lra)) as [Fd [D _]].
   eapply Rle_trans; [|exact D]. rewrite <- R5.
   apply Rnot_lt_le. intro B. apply (proj2 (lt_float _ _ Fd F5)) in B. congruence.
 Qed.
@@ -255,13 +261,202 @@ Proof.
   apply project with (k:=1/5) (v:=322546/1000); lra.
 Qed.
 
+(** For a tight lower bound, refine the narrow interval where rounding
+    can change which component is limiting. The same calculation works
+    for both the full road quadrant and the recorded corner. *)
+Lemma coord_value p v : finite_position p -> finite32 v ->
+  finite32 (coord p v) /\
+  real32 (coord p v) = rn (real32 p + rn (real32 grade * rn (real32 v / 4))).
+Proof.
+  intros [Fp P] Fv.
+  pose proof huge_size. pose proof grade_value.
+  assert (Fg : finite32 grade) by (vm_compute; reflexivity).
+  destruct (quarter _ Fv) as [Fq [Q B]].
+  destruct (PSSGround.product _ _ Fg ltac:(lra) Fq B) as [Fm [M Bm]].
+  destruct (add_small _ _ 2 Fp Fm ltac:(lia) ltac:(lra)) as [Fa [A _]].
+  split; [exact Fa|]. unfold coord. now rewrite A, M, Q.
+Qed.
+
+Lemma coord_order p q v w : finite_position p -> finite_position q ->
+  finite32 v -> finite32 w -> real32 p <= real32 q -> real32 v <= real32 w ->
+  real32 (coord p v) <= real32 (coord q w).
+Proof.
+  intros P Q V W B C.
+  rewrite (proj2 (coord_value _ _ P V)), (proj2 (coord_value _ _ Q W)).
+  apply rn_le, Rplus_le_compat; [exact B|]. apply rn_le, Rmult_le_compat_l.
+  - rewrite grade_value. lra.
+  - apply rn_le. lra.
+Qed.
+
+Lemma plane_order x z u w : finite32 x -> finite32 z -> finite32 u -> finite32 w ->
+  800 <= real32 u -> real32 x <= 919 -> -7200 <= real32 z -> real32 w <= -5400 ->
+  real32 u <= real32 x -> real32 z <= real32 w ->
+  finite32 (distance x z) /\ finite32 (distance u w) /\
+  real32 (distance x z) <= real32 (distance u w).
+Proof.
+  intros Fx Fz Fu Fw U X Zs W L H.
+  destruct (plane _ _ Fx Fz ltac:(lra) ltac:(lra)) as [F [_ A]].
+  destruct (plane _ _ Fu Fw ltac:(lra) ltac:(lra)) as [G [_ B]].
+  split; [exact F|]. split; [exact G|]. rewrite A, B.
+  apply rn_le, Rplus_le_compat_r, rn_le, Rplus_le_compat; apply rn_le; lra.
+Qed.
+
+Lemma west p a px vx : finite_position p -> finite32 a ->
+  finite32 (PSSGround.following a) ->
+  Float32.cmp Clt (single_int 919) (coord p (PSSGround.following a)) = true ->
+  finite_position px -> finite32 vx -> real32 p <= real32 px ->
+  real32 (coord px vx) <= 919 -> real32 vx <= real32 a.
+Proof.
+  intros P A Fa B X V E C.
+  destruct (exact_int 919 ltac:(lia)) as [R9 F9].
+  apply (proj1 (lt_float _ _ F9 (proj1 (coord_value _ _ P Fa)))) in B.
+  rewrite R9 in B. apply Rnot_lt_le. intro L.
+  pose proof (coord_order _ _ _ _ P X Fa V E (PSSGround.successor _ _ A Fa L)).
+  lra.
+Qed.
+
+Lemma north p q d e px pz vx vz :
+  finite_position p -> finite_position q -> small_speed d -> small_speed e ->
+  993 <= real32 p -> real32 q <= -5614 ->
+  Float32.cmp Clt (distance (coord p d) (coord q e)) (single_int (-50)) = true ->
+  finite_position px -> finite_position pz -> small_speed vx -> small_speed vz ->
+  real32 p <= real32 px -> real32 pz <= real32 q ->
+  gate px pz vx vz = true -> real32 (coord px vx) <= 919 ->
+  real32 d <= real32 vx -> real32 e < real32 vz.
+Proof.
+  intros P Q D E X Zs C U W V T B G H R I.
+  apply Rnot_le_lt. intro J.
+  pose proof (coord_order _ _ _ _ P U (proj1 D) (proj1 V) B I) as L.
+  pose proof (coord_order _ _ _ _ W Q (proj1 T) (proj1 E) G J) as M.
+  destruct (coordinate _ _ P D) as [Fd Ad].
+  destruct (coordinate _ _ Q E) as [Fe Ae].
+  destruct (coordinate _ _ W T) as [Fz Az].
+  pose proof (proj1 (coordinate _ _ U V)) as Fx.
+  unfold expected, rate, err in Ad, Ae, Az.
+  destruct D as [_ D]. destruct E as [_ E]. destruct W as [_ W]. destruct T as [_ T].
+  destruct (plane_order _ _ _ _ Fx Fz Fd Fe ltac:(lra) R ltac:(lra) ltac:(lra) L M)
+    as [F [F' K]].
+  destruct (exact_int (-50) ltac:(lia)) as [_ F5].
+  apply (proj1 (lt_float _ _ F' F5)) in C.
+  assert (A := Rle_lt_trans _ _ _ K C).
+  apply (proj2 (lt_float _ _ F F5)) in A.
+  unfold gate in H. rewrite A, orb_true_r in H. discriminate.
+Qed.
+
+Definition cost a b := real32 a * real32 a + real32 b * real32 b.
+Definition support a b x z := real32 a * x + real32 b * z.
+
+Lemma support_bound a b vx vz :
+  cost a b <= support a b (real32 vx) (real32 vz) ->
+  magnitude a b <= magnitude vx vz.
+Proof.
+  unfold cost, support, magnitude. intro H.
+  pose proof (Rle_0_sqr (real32 vx - real32 a)) as X.
+  pose proof (Rle_0_sqr (real32 vz - real32 b)) as Zs.
+  unfold Rsqr in X, Zs. apply sqrt_le_1_alt. nra.
+Qed.
+
+(** A supporting line away from the discrete threshold. The gate need
+    only provide the same two inequalities as in [limits]. *)
+Definition far p q a b d :=
+  forall x z vx vz : R,
+    real32 p + rate * vx - err <= x <= 919 ->
+    z <= real32 q + rate * vz + err ->
+    -50 <= -15676908/33554432*x + 14833530/16777216*z + 10918045/2048 + /512 ->
+    vx < real32 d -> cost a b <= support a b vx vz.
+
+Definition minimum p q a b :=
+  finite_position p /\ finite_position q /\ small_speed a /\ small_speed b /\
+  gate p q a b = true /\
+  forall px pz vx vz, finite_position px -> finite_position pz ->
+  small_speed vx -> small_speed vz -> real32 p <= real32 px -> real32 pz <= real32 q ->
+  gate px pz vx vz = true ->
+  real32 vx <= real32 a /\ magnitude a b <= magnitude vx vz.
+
+Lemma establish p q a b d e :
+  finite_position p -> finite_position q -> small_speed a -> small_speed b ->
+  small_speed d -> small_speed e ->
+  993 <= real32 p -> real32 q <= -5614 -> real32 a <= 0 -> 0 <= real32 b ->
+  finite32 (PSSGround.following a) -> finite32 (PSSGround.following e) ->
+  real32 (PSSGround.following e) = real32 b ->
+  gate p q a b = true ->
+  Float32.cmp Clt (single_int 919) (coord p (PSSGround.following a)) = true ->
+  Float32.cmp Clt (distance (coord p d) (coord q e)) (single_int (-50)) = true ->
+  far p q a b d -> minimum p q a b.
+Proof.
+  intros P Q A B D E X Zs Ax Bz Fa Fe Eb C I J K.
+  refine (conj P (conj Q (conj A (conj B (conj C _))))).
+  intros px pz vx vz U W V T S L H.
+  destruct (limits _ _ _ _ U W V T ltac:(lra) ltac:(lra) H) as [[O R] [N Y]].
+  pose proof (west _ _ _ _ P (proj1 A) Fa I U (proj1 V) S R) as M.
+  split; [exact M|]. apply support_bound.
+  destruct (Rle_lt_dec (real32 d) (real32 vx)) as [G|G].
+  - pose proof (north _ _ _ _ _ _ _ _ P Q D E X Zs J U W V T S L H R G) as Hn.
+    pose proof (PSSGround.successor _ _ (proj1 E) Fe Hn) as F.
+    rewrite Eb in F. unfold cost, support. nra.
+  - unfold expected in O, N. unfold scalar_value in Y.
+    exact (K (real32 (coord px vx)) (real32 (coord pz vz)) (real32 vx) (real32 vz)
+      ltac:(lra) ltac:(lra) Y G).
+Qed.
+
+(** In each case d extends 113 binary32 values farther west than the
+    selected X velocity. Within this interval even the most westerly
+    point fails the plane at the predecessor e of the selected Z
+    velocity. Farther west the projection already forces a higher cost. *)
+Ltac certify xcut zcut P Q A B D E :=
+  apply establish with (d:=xcut) (e:=zcut);
+    [ split; [vm_compute; reflexivity|rewrite P; lra]
+    | split; [vm_compute; reflexivity|rewrite Q; lra]
+    | split; [vm_compute; reflexivity|rewrite A; lra]
+    | split; [vm_compute; reflexivity|rewrite B; lra]
+    | split; [vm_compute; reflexivity|rewrite D; lra]
+    | split; [vm_compute; reflexivity|rewrite E; lra]
+    | rewrite P; lra | rewrite Q; lra | rewrite A; lra | rewrite B; lra
+    | vm_compute; reflexivity | vm_compute; reflexivity
+    | apply f_equal; match goal with |- ?l = ?r =>
+        rewrite <- (Float32.of_to_bits l), <- (Float32.of_to_bits r);
+        apply f_equal; vm_compute; reflexivity end
+    | vm_compute; reflexivity | vm_compute; reflexivity | vm_compute; reflexivity
+    | unfold far, cost, support, rate, err; rewrite P, Q, A, B, D; intros; lra ].
+
+Definition road_minimum :=
+  minimum (single_int 993) (single_int (-5614)) (word 3281419001) (word 1113245228).
+Definition corner_minimum :=
+  minimum (word 1148768191) (word 3316612844) (word 3281718327) (word 1115233847).
+
+Lemma road_exact : road_minimum.
+Proof.
+  unfold road_minimum.
+  pose proof (proj1 (exact_int 993 ltac:(lia))) as P.
+  pose proof (proj1 (exact_int (-5614) ltac:(lia))) as Q.
+  assert (A : real32 (word 3281419001) = -9861881/32768) by reflexivity.
+  assert (B : real32 (word 1113245228) = 14337580/262144) by reflexivity.
+  assert (D : real32 (word 3281419114) = -9861994/32768) by reflexivity.
+  assert (E : real32 (word 1113245227) = 14337579/262144) by reflexivity.
+  certify (word 3281419114) (word 1113245227) P Q A B D E.
+Qed.
+
+Lemma corner_exact : corner_minimum.
+Proof.
+  unfold corner_minimum.
+  assert (P : real32 (word 1148768191) = 16306111/16384) by reflexivity.
+  assert (Q : real32 (word 3316612844) = -11501292/2048) by reflexivity.
+  assert (A : real32 (word 3281718327) = -10161207/32768) by reflexivity.
+  assert (B : real32 (word 1115233847) = 16326199/262144) by reflexivity.
+  assert (D : real32 (word 3281718440) = -10161320/32768) by reflexivity.
+  assert (E : real32 (word 1115233846) = 16326198/262144) by reflexivity.
+  certify (word 3281718440) (word 1115233846) P Q A B D E.
+Qed.
+
 Definition boundary :=
+  road_minimum /\ corner_minimum /\
   source = true /\ road_bound /\ corner_bound /\
   gate (single_int 993) (single_int (-5614)) (word 3281419043) (word 1113246401) = true /\
   gate (word 1148768191) (word 3316612844) (word 3281718477) (word 1115466760) = true.
 
 Theorem checked : boundary.
 Proof.
+  split; [exact road_exact|]. split; [exact corner_exact|].
   refine (conj source_checked (conj road (conj corner _))).
   split; vm_compute; reflexivity.
 Qed.
