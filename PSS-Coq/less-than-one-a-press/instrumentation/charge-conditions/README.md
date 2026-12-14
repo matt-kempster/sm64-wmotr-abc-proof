@@ -25,3 +25,17 @@ This is a replay validation of two instances. It does not prove that every charg
 ```powershell
 & $python -B "$pss/instrumentation/charge-conditions/verify.py" $movie
 ```
+
+## Varying the last air stick
+
+[The sideways check](sideways.py) replays the released-A JP controller line through completed sample 3582. At position (−5741.950684, −3925.243164, −1828), signed speed −400.850464 and yaw −32758, it tries every raw stick pair for sample 3583 with no buttons. It keeps freefall landings on 982 at Z = −1828. Of 65,536 inputs, 9,525 qualify.
+
+- The greatest absolute returning slide X was **4.196091651916504** at (−36, 55). The corresponding rounded horizontal speed was 397.490540.
+- The greatest rounded horizontal speed was **400.000244140625**. The recorded air stick already attains this value. Another stick (−8, −124) gives the same components.
+- None reaches the sideways requirement of **more than 8.45** for the [conditional 1042 exit](../../docs/transport-1042.md). The enumeration is a replay result for this input only. It does not cover changing previous inputs, buttons, landing position requirements or A history.
+
+Run with the same PowerShell variables as above.
+
+```powershell
+& $python -B "$pss/instrumentation/charge-conditions/sideways.py" $movie
+```

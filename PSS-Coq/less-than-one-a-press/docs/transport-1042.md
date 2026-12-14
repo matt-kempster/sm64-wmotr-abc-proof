@@ -47,3 +47,14 @@ V ≤ M − 19 × 2.35 + 1.5 × (√((15 × 1.0001)² − 1.2²) + 4 × 1.0001) 
 ```
 
 Rocq proves that M < 401.126 then gives **V < 376.808**. In the exit region X ≥ 1325 and Z ≥ −5296, any final magnitude above **335.808** requires more than 279 extra units of travel. Thus the whole narrow charge class still falls short of the assisted exit with this schedule and zero excess travel. The proof does not establish the flight inequality from the controller inputs. It leaves open wider lateral returns, other flight schedules and approaches that depart from the corridor.
+
+## How different would the last return on 982 have to be?
+
+The theorem `rear_requirements` works backward from the targets. It keeps the ordinary 982 reset and steering conditions, the stated 19-update flight inequality, ordered crossings, unit loss and **zero excess travel**. It makes no initial assumption that sideways speed is small. The flight costs more than 24.318 speed units. With the air return's Z limited by the front plane, the required release implies a minimum magnitude for the air X component.
+
+| Target | Required 982 release magnitude | Required sideways magnitude on the preceding air return |
+| --- | ---: | ---: |
+| Reach the pre-turn region with at least 336.896 | >403.214 | >28.27 |
+| Reach the exit region with at least 335.896 | >401.214 | >8.45 |
+
+The [last-stick sweep](../instrumentation/charge-conditions/README.md#varying-the-last-air-stick) tested all 65,536 ordinary sticks after sample 3582 on the released-A controller route. Of the 9,525 that returned to 982 at Z = −1828, none exceeded 4.197 sideways. A change to that one air stick cannot supply the required lateral speed. An earlier change to the charge, a different flight, added travel from wall contact or a slower turn can fall outside this conclusion.

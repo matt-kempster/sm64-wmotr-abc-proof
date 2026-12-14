@@ -2,9 +2,10 @@
     corridor. The geometry below is continuous. A quarter-step jump
     across a cut need not itself expose an intermediate floor. *)
 From Coq Require Import List Bool ZArith Reals Lra Lia.
+From Flocq Require Import Core.
 From compcert Require Import AST Clight Floats Integers.
 From LessThanOneAPress.Generated Require us_mario_actions_moving jp_mario_actions_moving.
-From PSS.Proofs Require Import Mesh Source RailGate FrontData InsideRail ChargeLimit.
+From PSS.Proofs Require Import Mesh Source RailGate FrontData InsideRail ChargeLimit AxisSpeed SlideSpeed.
 Import ListNotations PSSMesh.
 
 Module Transport1042.
@@ -316,16 +317,19 @@ Definition rear_budget m :=
   (3/2) * (sqrt ((15*10001/10000)*(15*10001/10000) - (6/5)*(6/5))
              + 4*10001/10000) - 8099/1000.
 
-Lemma rear_cap m : m < ChargeLimit.narrow ChargeLimit.East ->
-  rear_budget m < 376808/1000.
+Lemma rear_cost m : rear_budget m < m - 24318/1000.
 Proof.
-  unfold ChargeLimit.narrow, rear_budget. intro M.
+  unfold rear_budget.
   set (k := (15*10001/10000)*(15*10001/10000) - (6/5)*(6/5)).
   pose proof (Rsqr_sqrt k ltac:(unfold k; lra)) as K.
   unfold Rsqr in K.
   assert (B : sqrt k < 14953428/1000000) by (unfold k in *; nra).
   lra.
 Qed.
+
+Lemma rear_cap m : m < ChargeLimit.narrow ChargeLimit.East ->
+  rear_budget m < 376808/1000.
+Proof. unfold ChargeLimit.narrow. pose proof (rear_cost m). lra. Qed.
 
 Definition from_982 d :=
   forall rx rz a b si co loss mx x z v s l e,
@@ -348,17 +352,68 @@ Proof.
   pose proof (at_most _ _ _ _ 40 _ S V ltac:(lra) ltac:(lra)). lra.
 Qed.
 
+(** Inverting the travel and release limits gives a necessary
+    sideways component at the preceding air return. *)
+Lemma sideways rx rz a b si co loss :
+    ChargeLimit.reset rx rz -> ChargeLimit.regular rx rz a b si co loss ->
+    let m := real32 (ChargeLimit.release ChargeLimit.East rx rz a b si co loss) in
+    (Rabs (real32 rx) <= 2827/100 -> m < 402124/1000) /\
+    (Rabs (real32 rx) <= 845/100 -> m < 401214/1000).
+Proof.
+  intros [Fx [Fz [N P]]] G m.
+  destruct (axis_speed_maximum Lower) as [_ [_ [_ U]]].
+  specialize (U _ Fz P). unfold ceiling in U.
+  assert (W : Rabs (real32 rx) <= 2827/100 ->
+    m < 402124/1000 /\ (Rabs (real32 rx) <= 845/100 -> m < 401214/1000)).
+  { intro R. apply Rabs_le_inv in R.
+    assert (X : small_speed rx) by (split; [exact Fx|lra]).
+    assert (Zs : small_speed rz) by (split; [exact Fz|lra]).
+    pose proof (ChargeLimit.speed_err _ _ X Zs) as E.
+    cbn zeta in E. unfold ChargeLimit.squares in E.
+    assert (B : real32 (speed32 rx rz) <= 401) by nra.
+    pose proof (ChargeLimit.final_bound ChargeLimit.East _ _ _ _ _ _ _ G B) as L.
+    fold m in L. unfold ChargeLimit.gain_cap in L. split; [lra|].
+    intro T. apply Rabs_le_inv in T.
+    assert (C : real32 (speed32 rx rz) <= 40009/100) by nra. lra. }
+  split; intro X; [exact (proj1 (W X))|exact (proj2 (W ltac:(lra)) X)].
+Qed.
+
+Definition rear_requirements d :=
+  forall rx rz a b si co loss mx x z v s l,
+    ChargeLimit.reset rx rz -> ChargeLimit.regular rx rz a b si co loss ->
+    let m := real32 (ChargeLimit.release ChargeLimit.East rx rz a b si co loss) in
+    v <= rear_budget m -> on_road d mx x z l -> steps v s l 0 ->
+    (1590 <= x -> -5486 <= z -> 336896/1000 <= s ->
+       403214/1000 < m /\ 2827/100 < Rabs (real32 rx)) /\
+    (1325 <= x -> -5296 <= z -> 335896/1000 <= s ->
+       401214/1000 < m /\ 845/100 < Rabs (real32 rx)).
+
+Lemma rear_checked d : data d = true -> rear_requirements d.
+Proof.
+  intros H rx rz a b si co loss mx x z v s l A G m V R S.
+  destruct (route _ H _ _ _ _ _ _ _ R S) as [P [Q _]].
+  pose proof (rear_cost m) as C.
+  pose proof (sideways _ _ _ _ _ _ _ A G) as T. fold m in T.
+  destruct T as [T U]. split; intros X Zs B.
+  - pose proof (proj2 (P X Zs B) eq_refl).
+    split; [lra|]. apply Rnot_le_lt. intro K. specialize (T K). lra.
+  - pose proof (proj2 (Q X Zs B) eq_refl).
+    split; [lra|]. apply Rnot_le_lt. intro K. specialize (U K). lra.
+Qed.
+
 Definition boundary := code = true /\ maps = true /\
                        transport InsideRail.us /\ transport InsideRail.jp /\
                        close42 InsideRail.us /\ close42 InsideRail.jp /\
-                       from_982 InsideRail.us /\ from_982 InsideRail.jp.
+                       from_982 InsideRail.us /\ from_982 InsideRail.jp /\
+                       rear_requirements InsideRail.us /\ rear_requirements InsideRail.jp.
 Theorem checked : boundary.
 Proof.
   pose proof maps_checked as M. refine (conj code_checked (conj M _)).
   unfold maps in M. apply andb_true_iff in M as [U J].
   exact (conj (route _ U) (conj (route _ J)
          (conj (close42_bound _ U) (conj (close42_bound _ J)
-         (conj (east_bound _ U) (east_bound _ J)))))).
+         (conj (east_bound _ U) (conj (east_bound _ J)
+         (conj (rear_checked _ U) (rear_checked _ J)))))))).
 Qed.
 
 End Transport1042.
