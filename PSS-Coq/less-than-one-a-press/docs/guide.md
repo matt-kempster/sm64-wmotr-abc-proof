@@ -46,6 +46,7 @@ $movie = 'build/pss-tyler/hsg/private-cases/exact-incoming-room.m64'
 & $python -B "$pss/instrumentation/normal-speeds.py" $movie
 & $python -B "$pss/instrumentation/charge-conditions/verify.py" $movie
 & $python -B "$pss/instrumentation/into-1042/verify.py" $movie
+& $python -B "$pss/instrumentation/contact-306/verify.py" $movie --all-sticks
 & $python -B "$pss/instrumentation/positive/verify.py" $movie --all-sticks
 & $python -B "$pss/instrumentation/entry/probe.py" $movie
 & $python -B "$pss/instrumentation/entry/sweep.py" $movie
