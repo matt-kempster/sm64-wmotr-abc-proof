@@ -84,4 +84,5 @@ int main(int argc,char**argv){
   }
  }
  for(auto &[k,v]:best){printf("%s %ld %g",k.c_str(),cnt[k],score[k]);for(auto &e:v){printf(" : %d",e.frames);e.m.print();}puts("");}
+ return 0;
 }
