@@ -14,5 +14,7 @@ proofs/FrontData.v
 proofs/InsideRail.v
 proofs/GroundSpeed.v
 proofs/SlideSpeed.v
+proofs/ChargeLimit.v
+proofs/Transport1042.v
 proofs/T11Ground.v
 proofs/MainTheorem.v

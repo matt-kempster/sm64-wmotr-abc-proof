@@ -53,6 +53,8 @@ The inner east cycle on 981 crosses over floor 1409 about 103 units lower. The o
 
 ## What the Coq proof bounds
 
+The [next-release theorem](charging-limit.md) tightens the speed limit on the lower rails by following an ordinary air return through steering, slope acceleration and friction. For a returning sideways speed of at most 1, it gives **below 401.126 on 982** and **below 401.406 on 1131** under the listed conditions. On the five short ground tests a magnitude of at least 309 needs over 234 sideways speed.
+
 **[The upper rail by T11](../instrumentation/rail-1023/README.md)** has a separate geometric exclusion. [InsideRail.v](../proofs/InsideRail.v) checks all 1,126 triangles in each generated PSS map. None of the 28 local walls has a post-push window meeting the integer floor test for 1023, 1033, 1032 or 1029 under the single-wall assumptions. The same test admits the working 982/768 point. From the four actual 1023 recoveries all 262,144 first-stick checks started a butt slide. In 1,172 longer steering tests Mario reached 1033 within six updates with speed at most 12.968. Other mechanisms remain open.
 
 [MainTheorem.v](../proofs/MainTheorem.v) connects the two generated PSS collision arrays, the shared US and JP game code and the following statements. Every numerical maximum below uses single-precision operations and includes the endpoint. Decimal display is rounded. The exact bit patterns are in [GroundSpeed.v](../proofs/GroundSpeed.v) and [SlideSpeed.v](../proofs/SlideSpeed.v).
@@ -96,6 +98,8 @@ At the limiting X and Z, the first vector is (−9861881/32768, 14337580/262144)
 These are conditional results. They assume finite X and Z with absolute values at most 7,000, finite velocity components of absolute value at most 512 and no intervening displacement before the upper query. Neither witness establishes a reachable state, a minimum signed `forwardVel`, or even a landing. The wall height, other triangle edges, collision order, subsequent push on 1034 and return to the rail remain separate tests. Air steps, earlier pushes and approaches outside the position ranges can differ.
 
 ## Carrying speed to the upper reflections
+
+The [nine-section transport proof](transport-1042.md) shows why the measured 982 return does not supply the prepared late 1042 approach under the stated travel assumptions. The path to the setup requires more than 833 extra travel units. Even targeting just the departure after the turn needs more than 279 extra units.
 
 **[The 1192 bypass](../instrumentation/bypass-1192/README.md) reaches floor 1510 one quarter-step from T11.** The controller has −270.074 at (995.246, −2368.881, −5615.865). The next step covers at most 66.160 units before corrections. A direct upper query needs at least 77.769, or about 317.288 starting magnitude under the local real-coordinate calculation. Supplying +317.469 and yaw −14288 gives a launch at +316.469, landing on 1033 and a JP box-star pickup. A faster controller route carries −318.163 at 1192 but heads almost entirely toward positive Z. The fastest of four nearby controller freefalls retains −279.818 before a Z recovery that erases the speed. These are different routes. The local calculation places no global lower bound on T11 speed.
 
