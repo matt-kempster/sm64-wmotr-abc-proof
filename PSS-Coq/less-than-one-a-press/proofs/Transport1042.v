@@ -4,7 +4,7 @@
 From Coq Require Import List Bool ZArith Reals Lra Lia.
 From compcert Require Import AST Clight Floats Integers.
 From LessThanOneAPress.Generated Require us_mario_actions_moving jp_mario_actions_moving.
-From PSS.Proofs Require Import Mesh Source RailGate FrontData InsideRail.
+From PSS.Proofs Require Import Mesh Source RailGate FrontData InsideRail ChargeLimit.
 Import ListNotations PSSMesh.
 
 Module Transport1042.
@@ -289,12 +289,76 @@ Proof.
            ++ pose proof (at_most _ _ _ _ 39 _ S V ltac:(lra) ltac:(lra)). lra.
 Qed.
 
+(** Exact dyadic observations for the close42 route. Allow any path
+    satisfying the nine sections, including one shorter than the replay.
+    This takes the measured mouth speed as a ceiling, independently of
+    how Mario got there. The last number compares with the supplied exit. *)
+Definition close42 d :=
+  forall mx v s l, on_road d mx (1357269/1024) (-10845415/2048) l ->
+    steps v s l 0 -> v <= 5886085/16384 ->
+    s <= 5165189/16384 /\ 676263/32768 <= 11006641/32768 - s.
+
+Lemma close42_bound d : data d = true -> close42 d.
+Proof.
+  intros H mx v s l R S V.
+  pose proof (length_bound _ _ _ _ _ H R) as B.
+  assert (M : s <= 5165189/16384).
+  { apply Rnot_lt_le. intro U.
+    pose proof (at_most _ _ _ _ 43 _ S V ltac:(lra) ltac:(lra)). lra. }
+  split; lra.
+Qed.
+
+(** The schedule inequality is a hypothesis, taken from the 19-update
+    rear flight in instrumentation/early-east/budget.py. Neither the
+    flight schedule nor the steering estimates are derived from Clight. *)
+Definition rear_budget m :=
+  m - 19 * (235/100) +
+  (3/2) * (sqrt ((15*10001/10000)*(15*10001/10000) - (6/5)*(6/5))
+             + 4*10001/10000) - 8099/1000.
+
+Lemma rear_cap m : m < ChargeLimit.narrow ChargeLimit.East ->
+  rear_budget m < 376808/1000.
+Proof.
+  unfold ChargeLimit.narrow, rear_budget. intro M.
+  set (k := (15*10001/10000)*(15*10001/10000) - (6/5)*(6/5)).
+  pose proof (Rsqr_sqrt k ltac:(unfold k; lra)) as K.
+  unfold Rsqr in K.
+  assert (B : sqrt k < 14953428/1000000) by (unfold k in *; nra).
+  lra.
+Qed.
+
+Definition from_982 d :=
+  forall rx rz a b si co loss mx x z v s l e,
+    ChargeLimit.reset rx rz -> Rabs (real32 rx) <= 1 ->
+    ChargeLimit.regular rx rz a b si co loss ->
+    v <= rear_budget (real32 (ChargeLimit.release ChargeLimit.East rx rz a b si co loss)) ->
+    on_road d mx x z l -> steps v s l e ->
+    v < 376808/1000 /\
+    (1325 <= x -> -5296 <= z -> 335808/1000 < s -> 279 < e).
+
+Lemma east_bound d : data d = true -> from_982 d.
+Proof.
+  intros H rx rz a b si co loss mx x z v s l e A X G F R S.
+  pose proof (ChargeLimit.release_checked ChargeLimit.East rx rz a b si co loss
+                A ltac:(lra) G) as T.
+  pose proof (rear_cap _ (proj2 T X)) as U.
+  assert (V : v <= 376808/1000) by lra.
+  split; [lra|]. intros P Q L.
+  pose proof (length_bound _ _ _ _ _ H R) as B.
+  pose proof (at_most _ _ _ _ 40 _ S V ltac:(lra) ltac:(lra)). lra.
+Qed.
+
 Definition boundary := code = true /\ maps = true /\
-                       transport InsideRail.us /\ transport InsideRail.jp.
+                       transport InsideRail.us /\ transport InsideRail.jp /\
+                       close42 InsideRail.us /\ close42 InsideRail.jp /\
+                       from_982 InsideRail.us /\ from_982 InsideRail.jp.
 Theorem checked : boundary.
 Proof.
   pose proof maps_checked as M. refine (conj code_checked (conj M _)).
-  unfold maps in M. apply andb_true_iff in M as [U J]. split; now apply route.
+  unfold maps in M. apply andb_true_iff in M as [U J].
+  exact (conj (route _ U) (conj (route _ J)
+         (conj (close42_bound _ U) (conj (close42_bound _ J)
+         (conj (east_bound _ U) (east_bound _ J)))))).
 Qed.
 
 End Transport1042.

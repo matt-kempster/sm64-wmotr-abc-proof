@@ -17,4 +17,5 @@ proofs/SlideSpeed.v
 proofs/ChargeLimit.v
 proofs/Transport1042.v
 proofs/T11Ground.v
+proofs/T11Pair.v
 proofs/MainTheorem.v
