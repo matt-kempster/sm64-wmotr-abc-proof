@@ -1,0 +1,15 @@
+# How the 1042 approach was found
+
+This directory preserves the exploratory search code as run. Use the [replay verifier](../verify.py) for the measured results. The C++ model filters candidates using static surfaces, single precision, quarter-step movement and wall reflections in first-person deceleration. It omits dynamic actors, general action transitions and ceiling interactions. Its air routine is an approximate landing screen. The comparison against ten known 1192 approaches matched all 935 tested single updates in position, signed speed, yaw and floor. This does not establish general equivalence.
+
+- Four samples of the first uphill bend with hypothetical speeds and headings in `scan.cpp` (14 million trajectories combined) did not find the paired T11 launch. These were sampled initial conditions, without a proof of controller access or coverage.
+- `reverse.cpp` instead works backward from points in the overlap to candidate departures from 1189 and nearby triangles, then simulates forward. The slower examples with 13 quarter-steps from 1189 pointed back to 1041 in `back.cpp`. A faster family using 12 quarter-steps pointed to the plane shared by 1037 and 1042. The plane alone cannot tell us which triangle Mario touches.
+- `via37.cpp` and `trace42.cpp` test the preceding turn and the return after launch. The successful prepared replay actually turns on 1042. `fixed.cpp` searches motion at fixed positions from the recorded route. Its heading and landing filters are heuristic. Negative results cannot exclude other headings or landings.
+
+## Local inputs
+
+Run `dump.py` and `states.py` from the workspace root with the [guide’s Wafel runtime and local movie](../../../docs/guide.md). The scripts expect the existing working directory `build/pss-tyler/corner-study` and write local inputs there. Compile the C++ programs separately with C++17, OpenMP, `-O3 -ffp-contract=off` and the decomp include directory on the include path. Run the programs in that working directory. The comparator uses `compare`, all of the programs use `surfaces`, and `fixed` reads `snaps` on standard input. Send the output of `reverse` to `back 9 13 322 1`, `back 4 12 348 1` or `trace42` on standard input. The input data, compiled programs and private recordings stay local.
+
+## Preliminary travel budget
+
+The last calculation before this checkpoint used the [ordinary uphill corridor](../../../hsg/pre-1186/budget.py) and the [conditional rear-turn mouth speed estimate](../../early-east/budget.py). The favorable X/Z points are (−5740, 4067), (−5740, −1778), (−4000, −3560), (−2000, −4225), (0, −5640) and the prepared point (1590.64, −5485) before 1042. The projected path length is about 14,491.38. Starting with a generous 376.803 speed, losing one per update and still reaching 336.896 allows 40 movements including the first at full speed. Their total is at most 14,292.12. The resulting shortfall of about **199 units** applies to this target under the assumed corridor and no added travel from pushes. This is a preliminary hand calculation, outside the proof. It leaves different approaches, other speeds and other targets open.

@@ -20,6 +20,8 @@ A different supplied approach into 1042 at +336.092 and yaw −9790 gives the sa
 
 ## Checking the finish
 
+The [search notes and source](search/README.md) explain how the 12-quarter approach from 1189 was found and why the ordinary uphill return looks too long for the prepared 1042 setup.
+
 All three positive trials use the same [stick inputs](finish.csv) after the pair, then neutral. With A held before the warp and no new press, Mario lands on 1033 on update 2, starts an airborne butt slide on 3, and starts a ground pound on 58. The box reacts on 60, its star appears on 69 and Mario uses that same star on 175 (sample 3880). The check follows the child’s parent and verifies the exact object used. With A released throughout, all three still launch and land. On update 39 the vertical velocity after the finish-chute bounce is +9.375 instead of +33.5. The box stays intact with these inputs. These are JP replay checks, outside the Rocq proof. They establish neither a minimum speed nor impossibility of an unassisted finish.
 
 Use the Wafel Python and local movie in the [guide](../../docs/guide.md) with `instrumentation/late-1042/verify.py` and `--sweep`. No movie or emulator state is distributed.
