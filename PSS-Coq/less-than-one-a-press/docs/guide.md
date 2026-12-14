@@ -13,7 +13,7 @@ bash pipeline/discipline-check.sh --full-build --build-timeout 600 --assumption-
 
 The pipeline uses the SSL-Coq toolchain, memory cap, generated movement and surface modules and audit implementation. The local inputs and generation script produce the two PSS maps. The audit verifies them byte for byte against SM64 revision `9921382a68bb0c865e5e45eb594d9c64db59b1af` in the sibling decomp repository. Set `SM64_SOURCE` to its checkout path if needed. Run `bash pipeline/build.sh verify-generated` to check just the maps or `bash pipeline/build.sh generated` to regenerate them.
 
-The full build and discipline audit passed with the `sm64-item-proof` switch, Coq 8.16.1 and CompCert 3.15. All seventeen proof modules feed the capstone, including the [facing-table minima and correction bound](t11-facing.md), the [direct T11 ground-step bounds](speed.md#the-last-ground-quarter-step-into-nims-t11), [both projected T11 triangles](../proofs/T11Pair.v), [rail release bounds](charging-limit.md) and [1042 transport calculation](transport-1042.md). Its four foundations are classical logic, dependent functional extensionality and the two classical Dedekind real decision principles. There are no project-local axioms.
+The full build and discipline audit passed with the `sm64-item-proof` switch, Coq 8.16.1 and CompCert 3.15. All eighteen proof modules feed the capstone, including the [facing-table minima and correction bound](t11-facing.md), the [direct T11 ground-step bounds](speed.md#the-last-ground-quarter-step-into-nims-t11), [both projected T11 triangles](../proofs/T11Pair.v), [rail release bounds](charging-limit.md) and [1042 transport calculation](transport-1042.md). Its four foundations are classical logic, dependent functional extensionality and the two classical Dedekind real decision principles. There are no project-local axioms.
 
 ## Replaying the study
 
@@ -46,6 +46,9 @@ $movie = 'build/pss-tyler/hsg/private-cases/exact-incoming-room.m64'
 & $python -B "$pss/instrumentation/normal-speeds.py" $movie
 & $python -B "$pss/instrumentation/charge-conditions/verify.py" $movie
 & $python -B "$pss/instrumentation/charge-conditions/sideways.py" $movie
+& $python -B "$pss/instrumentation/oblique-982/verify.py" $movie --all-sticks
+& $python -B "$pss/instrumentation/oblique-limit/verify.py" $movie
+& $python -B "$pss/instrumentation/alternate-1042/verify.py" $movie
 & $python -B "$pss/instrumentation/into-1042/verify.py" $movie
 & $python -B "$pss/instrumentation/contact-306/verify.py" $movie --all-sticks
 & $python -B "$pss/instrumentation/positive/verify.py" $movie --all-sticks

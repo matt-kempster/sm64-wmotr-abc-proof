@@ -15,6 +15,7 @@ proofs/InsideRail.v
 proofs/GroundSpeed.v
 proofs/SlideSpeed.v
 proofs/ChargeLimit.v
+proofs/Oblique982.v
 proofs/Transport1042.v
 proofs/T11Ground.v
 proofs/T11Pair.v

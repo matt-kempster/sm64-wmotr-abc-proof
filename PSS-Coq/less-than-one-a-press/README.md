@@ -8,6 +8,10 @@ The [speed report](docs/speed.md) records five controller-reached charging spots
 
 ## Route status
 
+**[A controller-only charge on 982 reaches +8.454833 sideways](instrumentation/oblique-982/README.md)** with both A histories. It takes a second air update. The best release at that landing is −399.817322. On the ordinary westward return, the [Rocq steering bound](instrumentation/oblique-limit/README.md) instead limits the next eastward release to below 400.52 in magnitude if the westward component is at least 8.45.
+
+**[Three assisted approaches after 1042](instrumentation/alternate-1042/README.md)** reach T11 at +308.730 to +308.976 and collect the box star with A inherited. All need a speed and yaw change one or two updates after the controller reflection.
+
 **[Controller inputs from 982 reach the 1042 exit within 0.000782 horizontal units](instrumentation/into-1042/README.md).** Mario leaves at −287.258 and yaw −8029. Supplying −335.896 and yaw −8306 at this same position gives a box-star pickup with A inherited. The [Rocq corridor bound](docs/transport-1042.md) limits the ordinary return to at most 335.803 there under the stated travel conditions. A [search for closer charging above 309](instrumentation/near-charge/README.md) found no new repeatable spot.
 
 **[A late 1042 → 1189 turn works in a prepared JP replay](instrumentation/late-1042/README.md).** The game supplies both reflections, a +329.896 T11 launch and collection of the box’s own star with A inherited. Two other assisted pickups keep the exact controller positions after 1042. At sample 3700 the gap is 47.297 speed units and 1.44° of facing. The same finish inputs with A released reach the rail and miss the box. Producing the approach with controller inputs remains open.

@@ -21,3 +21,9 @@ The source checks locate the speed assignments, the slope magnitude, the multipl
 ## The other five, shorter ground tests
 
 For the four upper sites and 981, staying within the existing [short ground-step limits](speed.md) at magnitude **309 or more requires over 234 sideways speed**. This additional result uses the sign of travel for each section and its computed ground Z limit. It drops both air-return restrictions. An approach that crosses the specified side's leading Z or takes other wall pushes could evade the test.
+
+## Can more sideways motion help on 982?
+
+The [steering theorem](../instrumentation/oblique-limit/README.md) follows the usual westward return and eastward departure. With returning X from −28 through 0, the ordinary front test, high-speed ground slide, the stated stick and slope bounds and positive outgoing X, the next magnitude is below 401.126. At X ≤ −8.45 it is below **400.52**. The stick must turn Mario back toward the edge, sacrificing more speed to friction than the lateral motion adds. The verifier checks 372 high-speed instances on the released-A east charge.
+
+[Changing several inputs](../instrumentation/oblique-982/README.md) produces a different return with **positive** X. The ordinary westward bound does not cover it. The delayed landing at 3586 has +8.454833 sideways speed. The best freefall release is −399.817322 over all 65,536 ordinary stick pairs, so this example misses the [conditional 1042 exit requirement](transport-1042.md#how-different-would-the-last-return-on-982-have-to-be).
