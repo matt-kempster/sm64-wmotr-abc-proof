@@ -18,4 +18,6 @@ proofs/ChargeLimit.v
 proofs/Transport1042.v
 proofs/T11Ground.v
 proofs/T11Pair.v
+proofs/T11Post.v
+proofs/T11Facing.v
 proofs/MainTheorem.v

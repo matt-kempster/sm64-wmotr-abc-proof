@@ -5,7 +5,7 @@ From Coq Require Import List Bool ZArith Reals Lra Lia.
 From compcert Require Import AST Floats Integers.
 From PSS.Proofs Require Import Mesh FloorWindow Source RailGate AxisSpeed
   GroundSource GroundSpeed SlideSpeed FrontData InsideRail T11Ground
-  T11Pair ChargeLimit Transport1042.
+  T11Pair T11Facing ChargeLimit Transport1042.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -74,7 +74,7 @@ Qed.
 
 Theorem pss_speed_boundary :
   ChargeLimit.boundary /\ Transport1042.boundary /\
-  T11Pair.boundary /\ T11Ground.boundary /\
+  T11Facing.boundary /\ T11Pair.boundary /\ T11Ground.boundary /\
   InsideRail.boundary /\
   FrontData.boundary_checks /\ pss_mesh_boundary /\ pss_floor_window_boundary /\
   probe_source (single_int 4) (single_int 50) = true /\
@@ -88,6 +88,7 @@ Theorem pss_speed_boundary :
 Proof.
   split; [exact ChargeLimit.checked|].
   split; [exact Transport1042.checked|].
+  split; [exact T11Facing.checked|].
   split; [exact T11Pair.checked|].
   split; [exact T11Ground.checked|].
   split; [exact InsideRail.checked|].

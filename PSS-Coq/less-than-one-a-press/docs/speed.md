@@ -86,6 +86,10 @@ These arithmetic results require the slide components to be the ones used for th
 
 ## The last ground quarter-step into nim’s T11
 
+**[The facing table changes the answer](t11-facing.md).** From X > 993 and Z < −5614 on the direct ground step, the minimum absolute forward speed is **305.9595947265625** to touch both walls and **306.0458984375** to do so with corrected X ≥ 919. A [prepared JP finish](../instrumentation/contact-306/README.md) takes the box star at the second threshold. From the controller corner by 1192, the corresponding minima are **316.3651123046875** and **316.463592529296875**.
+
+### Allowing independent velocity components
+
 [The direct approach check](../proofs/T11Ground.v) asks what horizontal velocity can reach wall 903 on the final quarter-step from floor 1510. It checks the X and Z expressions and the upper wall call in the generated US and JP code. Both generated maps give a Y normal of **0.9835166335105896** for 1510 and the same wall plane for 903, using correctly rounded square root. The check requires the pre-push X to be at most 919 and the signed plane offset to be at least −50. Those are the outer triangle’s right edge and the far side of the radius-50 band.
 
 Rocq proves **exact minima for simultaneous geometric contact with both walls** over the indicated domain of finite binary32 states. The [pair check](../proofs/T11Pair.v) tests all six projected triangle edges, both radius bands, the explicit X edge and both vertical ranges. The threshold vectors meet every test. Both generated maps supply the vertices, and the US and JP Clight checks locate the six rejection tests and both correction expressions. The values displayed below are rounded.
@@ -99,7 +103,7 @@ At the limiting X and Z, the first vector is (−9861881/32768, 14337580/262144)
 
 At starting Y = −2369 and −2368.881103515625 respectively, the upper query at Y + 60 also has offset −47.265625 on 1034. Applying just 903 then 1034, with both offsets evaluated at the same original point, gives **X = 918.8905029296875 and Z = −5597.5068359375** in both cases. This X lies west of the edge, as in a [known missed return](../instrumentation/late-1042/README.md). That comparison alone does not settle the next update.
 
-The minima assume finite X and Z with absolute values at most 7,000, finite velocity components of absolute value at most 512, the floor 1510 normal, the upper query without intervening displacement and XY projection. The Y test uses the raw vertex ranges. Neither witness establishes controller reachability, a minimum signed `forwardVel`, execution of both pushes in the game, or a successful launch and landing. Air steps, earlier pushes and approaches outside the position ranges can differ. A [prepared JP replay at +306.048](../instrumentation/lower-t11/README.md) completes the pickup. Its signed speed and the geometry's velocity magnitude are distinct quantities.
+The minima assume finite X and Z with absolute values at most 7,000, finite velocity components of absolute value at most 512, the floor 1510 normal, the upper query without intervening displacement and XY projection. The Y test uses the raw vertex ranges. Neither witness establishes controller reachability, a minimum signed `forwardVel`, execution of both pushes in the game, or a successful launch and landing. Air steps, earlier pushes and approaches outside the position ranges can differ. The speed field and the horizontal length of two independently chosen components are distinct quantities.
 
 ## Carrying speed to the upper reflections
 

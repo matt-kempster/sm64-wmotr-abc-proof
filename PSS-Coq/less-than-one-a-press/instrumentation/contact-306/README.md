@@ -17,7 +17,7 @@ At the same supplied one-update position, yaw −14496 and initial speed +306.95
 
 Even the preceding quarter matters. A separate two-update setup at X = 1511.6585693359375, Z = −5709.74267578125, speed +308.045654296875 and yaw −14480 aims at exactly X = 993 and Z = −5614 on quarter three. Walls 1037 and 1038 already push there, preventing the hoped-for direct final step.
 
-The adjacent-speed failures concern fixed preparations. They do not prove a global minimum for the launch or pickup.
+The [Rocq facing-table proof](../../docs/t11-facing.md) gives exact minima for this one-update position in the direct-step model. The slower test attains the threshold for both contacts. The successful test attains the threshold when the two pushes must also leave X ≥ 919. The actual pickup is replay evidence. The global minimum for a launch or pickup remains open.
 
 ## Reproduce
 
