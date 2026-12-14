@@ -47,7 +47,43 @@ $movie = 'build/pss-tyler/hsg/private-cases/exact-incoming-room.m64'
 & $python -B "$pss/instrumentation/positive/verify.py" $movie --all-sticks
 & $python -B "$pss/instrumentation/entry/probe.py" $movie
 & $python -B "$pss/instrumentation/entry/sweep.py" $movie
+& $python -B "$pss/instrumentation/east-charge/verify.py" $movie --all-sticks
+& $python -B "$pss/instrumentation/early-turn/verify.py" $movie --all-sticks
+& $python -B "$pss/instrumentation/early-turn/budget.py"
+& $python -B "$pss/instrumentation/sequence-entry/verify.py" $movie --all-yaws
+& $python -B "$pss/instrumentation/sequence-entry/budget.py" $movie
+& $python -B "$pss/instrumentation/sequence-entry/speeds.py" $movie
+& $python -B "$pss/instrumentation/early-east/verify.py" $movie --sweeps
+& $python -B "$pss/instrumentation/early-east/budget.py"
+& $python -B "$pss/instrumentation/lower-t11/verify.py" $movie --sweeps
+& $python -B "$pss/instrumentation/lower-t11/budget.py"
+& $python -B "$pss/instrumentation/incoming-1189/verify.py" $movie --controls --yaws
+& $python -B "$pss/instrumentation/incoming-1189/approach.py" $movie
+& $python -B "$pss/instrumentation/feed-1041/verify.py" $movie --yaws
+& $python -B "$pss/instrumentation/feed-1041/distance.py"
+& $python -B "$pss/instrumentation/feed-1041/survey.py" $movie --headings --room --corners
+& $python -B "$pss/instrumentation/bypass-1192/verify.py" $movie
+& $python -B "$pss/instrumentation/bypass-1192/geometry.py"
+& $python -B "$pss/instrumentation/bypass-1192/taps.py" $movie
+& $python -B "$pss/instrumentation/east-rail/verify.py" --pillar $movie
+& $python -B "$pss/instrumentation/east-ledge/verify.py" $movie
 & $python -B "$pss/hsg/replay-alternate-seams.py" $movie
 ```
+
+The [982 charge](../instrumentation/east-charge/README.md) is the controller route. Its verifier accepts the original first 482 inputs and checks the released-A and inherited-A lines. Use `--stock` and `--gate-stock` with the local US traces to repeat the cross-version comparisons. The [butt-slide comparison](../instrumentation/east-rail/README.md) uses an independent opening. The [shorter ledge test](../instrumentation/east-ledge/README.md) supplies a freefall near the lower rail.
+
+The [finish-room turn verifier](../instrumentation/early-turn/README.md) branches after sample 3584. It checks seven continuations in both A histories. Its `--all-sticks` option repeats the sample 3603 landing sweep. Use `--stock build/pss-tyler/earlier` with the five local released-A traces. The separate budget check reads the recorded states and the PSS collision mesh.
+
+The [sequence entry study](../instrumentation/sequence-entry/README.md) checks eight controller routes, then runs five distinct diagnostics that supply motion after a reached wall contact. Its `--stock build/pss-tyler/earlier` option checks the seven released-A US returns. Omit `--all-yaws` to skip the facing sweeps. The distance calculation and the speed sweep on the prepared eight-reflection line run separately.
+
+The [early east turn](../instrumentation/early-east/README.md) checks four routes through sample 3710 and two separate inherited-A finishes with supplied motion. Add `--stock build/pss-tyler/shortcut` to compare all four released-A US logs. Omit `--sweeps` to skip the single-input and departure-heading grids. The separate budget check uses the PSS mesh, saved observations and eight-reflection trace.
+
+The [lower-speed T11 verifier](../instrumentation/lower-t11/README.md) checks three controller routes through sample 3724 and five assisted JP pickups. Add `--stock build/pss-tyler/direct-low` for the three released-A US traces named `rearfast-us.csv`, `positivefast-us.csv` and `matched-us.csv`. Omit `--sweeps` to skip the 12,288 departure headings. The separate calculation uses the PSS mesh and retained observations.
+
+The [incoming 1189 verifier](../instrumentation/incoming-1189/README.md) checks three controller returns through 3720 and three assisted JP pickups. Add `--stock build/pss-tyler/newin` to compare the released-A US traces `turn-us.csv`, `near-us.csv` and `angle-us.csv`. The optional `--controls` tests single inputs and `--yaws` tries every facing at the fast return’s sample 3670. The separate `approach.py` checks 255 prepared positions through the T11 launch and computes how long the 1041 target still passes a straight-line travel check.
+
+The [1192 verifier](../instrumentation/bypass-1192/README.md) checks ten routes through 3755 in both A histories, two assisted JP pickups and their unchanged comparisons. Add `--stock build/pss-tyler/via1192` for the ten released-A US logs named `<route>-us.csv`. The optional `--yaws` enumerates facings at the fast 1192 departure and the direct corner. The optional `--sticks` checks both first-air button choices for every raw stick on two falls. The geometry script reads the saved observations and the local PSS collision mesh.
+
+The [1008 to 1041 verifier](../instrumentation/feed-1041/README.md) checks seven controller routes through 3720 and two assisted JP pickups. Add `--stock build/pss-tyler/feed1008` to check the released-A US logs named after the routes with the suffix `-us.csv`. The optional `--yaws` checks every facing near 1041 on two routes. The distance check accounts for the bend. The separate survey tests every facing at the direct 1008 exit with `--headings`, a prepared finish-room grid with `--room` and sampled headings near the corner with `--corners`.
 
 The alternate-seam verifier accepts either the original movie or the local variant by full SHA-256. It uses only controller indices 34 through 809. The positive test can additionally compare the stock US observations with `--stock` as described in the [replay notes](../instrumentation/positive/README.md).

@@ -26,7 +26,9 @@ On the stock US ROM the inherited-A variant also reproduced the climb to −401.
 
 The [two rail entrances and wall 1044 study](upper-alternatives/README.md) found controller routes to both ends at Z ≈ −2760, an exact position match on 1044, and two conditional finishes through T11. The tested entries still lack the required speed and direction at 1044.
 
-In JP Wafel, a second lower-rail spot at (−5742, −3925.24, −1828) builds enough speed to enter the finish room along a different line. The test supplies a freefall landing on floor 982 against wall 768 with signed speed −100. After 1,787 controller inputs Mario reaches −333.155457. After 2,293 he reaches −401.057251. One analog input (0, −117) carries him past the wall. Twenty neutral inputs later he is on the finish-room floor at (−5806.9443, −4587, 6122.5156), moving at −357.907135. Normal access to this starting action, heading and speed remains open.
+The [lower east rail on 982](../instrumentation/east-charge/README.md) is accessible from normal entry with either A history. A slow climb on 895 starts a backward stomach slide. Mario reaches the first freefall landing at −42.048725 and leaves at −401.120728. The stock US game agrees with the released-A JP replay through the return to 1186 and the later exit from the road.
+
+The earlier JP test supplied a freefall landing near (−5742, −3925.24, −1828) on floor 982 against wall 768 with signed speed −100. After 1,787 controller inputs Mario reached −333.155457. After 2,293 he reached −401.057251. One analog input (0, −117) carried him past the wall. Twenty neutral inputs later he was on the finish-room floor at (−5806.9443, −4587, 6122.5156), moving at −357.907135.
 
 The [upper-rail follow-up](upper-charge/README.md) enters the charging loop from normal PSS entry. Mario can crouch-slide off the crossbeam facing uphill, land backward on floor 1541 at −9.252 and build about 201 speed. The side wall then sends him to X = 2225, where a stomach slide costs him the speed he needs.
 
