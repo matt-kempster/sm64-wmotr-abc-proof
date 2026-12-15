@@ -26,4 +26,5 @@ proofs/Direct1042.v
 proofs/Transfer1042.v
 proofs/Transport1044.v
 proofs/Direct1185.v
+proofs/Before1190.v
 proofs/MainTheorem.v
