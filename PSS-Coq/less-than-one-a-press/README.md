@@ -10,6 +10,8 @@ The [speed report](docs/speed.md) records five controller-reached charging spots
 
 ## Route status
 
+**[Earlier takeoff via 1190](instrumentation/air-1190/README.md)** gives a controller-reached position two updates after 1042. The unmodified run hits 1190 and 1189 but returns to 1041. Supplying yaw −7505 and any of 4,552 consecutive speed magnitudes from 314.696167 to 314.835052 in the negative direction produces an earlier T11 launch, a 1033 landing without Z and a box-star pickup with inherited A. The reached state is −293.660492 at yaw −11479. The smallest gap in that interval is 21.035675 speed and 21.830°. The controller connection is open.
+
 **[Airborne approaches to 1044](instrumentation/air-1044/README.md)** leave the controller connection open. From a prepared rail 888 drop, a delayed dive reaches 1044 at yaw −11646 and only −48.75 speed. Landing at the exact X = 1802 setup triggers a butt slide. The next move stores 100 speed and the turn leaves 88.62. A separate controller return from floor 982 gets airborne near T11 at +272.603. It hits 903 alone or can ground-pound onto 1033 at zero speed. No tested route collects the star.
 
 **[Changing bends before 1008](instrumentation/bend-1802/README.md)** gives three controller routes at +324.211304 away from the target and five usable positions with the wrong motion. At X = 1802 and yaw −19922, 891 prepared Z values lead to nim’s T11 and pickup with inherited A. All require a 105.522-unit drop from rail 888 when reversing the last seven ordinary ground quarters. That drop interrupts the approach. Other actions, earlier landings and different approaches to 1044 remain open.

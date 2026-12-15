@@ -129,6 +129,8 @@ The [charging options](#where-the-speed-can-come-from) are inputs to these route
 
 ## 7. Enter at 1041
 
+**[Controller position after 1041](../instrumentation/air-1190/README.md#other-working-approaches)** — Start 22450 turns on 1041 at 3700 with −283.619263 and yaw −17962. At that exact position, supplying −316.366486 and yaw −7538 gives 1189/1190 three updates later, T11 at +309.366486, a 1033 landing at +307.393890 and the box star at 3880 with inherited A.
+
 **1041 → 1189 → T11.** Via 1008 → 1198 → 1188, `approach` and `retimed` reach the positions at sample 3694 with +288.130 and +288.096 at yaw −9467. They next hit 1045. At those same positions, supplying +317.211304 or +317.126923 respectively, yaw −20470, gives 1041 at −316.211 or −316.127 and yaw −7554. Each reaches 1189 three updates later, then T11 four updates later at +309.211 or +309.127 and completes the pickup. A different preparation at +316.975891, yaw −20438 gives +308.976.
 
 **Controller** — One line actually hits 1041 at −291.651. The earlier return via 1009 → 1200 → 1192 → 1037 → 1188 also touched 1008 and reaches 1041 at +306.150. Neither produces the working departure. A separate fast 1008 state has −333.126923, leaving 17 updates to the retimed 1041 target. The all-facing neutral test from that fixed start takes at least 20 to hit 1041.
@@ -154,6 +156,8 @@ The [charging options](#where-the-speed-can-come-from) are inputs to these route
 [Uninterrupted turns](../instrumentation/direct-1042/README.md) · [Controller approaches](../instrumentation/into-1042/README.md) · [Travel and projection hypotheses](transport-1042.md)
 
 ## 9. Change motion after 1042
+
+**[Earlier takeoff through 1190 and 1189](../instrumentation/air-1190/README.md)** — Start 30480 reaches (1781.313110, −2262.933350, −5630.579590) at sample 3695 with −293.660492 and yaw −11479. Centered inputs already give the same wall order as the assisted pickup but send Mario back to 1041. At yaw −7505 every binary32 speed from −314.835052490234375 to −314.6961669921875 gives the paired launch on 3700, a 1033 landing without Z on 3702 and pickup with inherited A on 3873. The slow endpoint needs **21.035675 more speed magnitude and 3974 yaw units (21.830°)**. Relative to `near`, the speed gap shrinks and the angular gap grows. The local sweep gives no global minimum.
 
 **1042 → changed motion → 1189 → T11.** Older assisted lines give +330.120 and +330.440. The later `low`, `near` and `first` experiments supply motion one or two updates after the reflection and finish at +308.740, +308.976 and +308.730 respectively. These are separate from an uninterrupted two-wall turn.
 
@@ -211,7 +215,7 @@ These are reasons to keep other movement types in the search. None of the runs i
 | --- | --- | --- |
 | Normal road descent | +64.693 within 0.01474 horizontally of Kieran’s last grounded point. The tested next sticks hit 1038 only | Build enough displacement before the inner wall push, or bound it for the entire reachable approach |
 | Dive, roll out, ride the rail | +81.175 within 0.01343 horizontally of the intended point, 91.888 above it | Lose height at the right time while keeping useful motion, or prove the rail support prevents this |
-| [Floor 982 via 1190](../instrumentation/air-1044/README.md) | Freefall at X = 935.076 and +272.603. With no button, every first stick gives 903 alone. Z lands on 1033 at zero speed | Change the approach to 1190 to recover onto the rail with speed |
+| [Floor 982 via 1190](../instrumentation/air-1190/README.md) | Controller freefall misses the inner wall by 0.000488. Just inside, 1038 keeps Mario grounded. A different controller position supports an assisted T11 launch 14 updates earlier and a fast 1033 landing | Reach the [post-1042 motion](#9-change-motion-after-1042) by controller or develop another approach from 1041 |
 | Rise from below | Supplied freefall at 54.233 horizontal and +45.922 vertical contacts the pair on update 5 and lands downstream on 18 | Generate the upward state, then reach the box. A ground-quarter minimum cannot exclude it |
 | Uphill from the finish room | Replacing +8.162 by +466 gives a −421 pair, then a fall | Show how to produce the return and survive it, or exclude its entire landing region |
 | Reverse direction after 1189 | At a +293.182 controller position, supplying +362.417 and yaw 24290 gives −358.417 at T11 and a landing at −356.067 | Find a post-landing continuation and legal incoming motion. The 17,000 sampled continuations are a finite negative result |

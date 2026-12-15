@@ -72,7 +72,7 @@ Two updates after first contact, 152 trials show positive X velocity and a forwa
 
 Each maximum is over all 65,536 first sticks after that prepared positive freefall landing with A held and no other button. Each sample enters butt slide. At X = 1802, neutral gives actual stored speed 100 then 88.622 after the wall. At X = 1500.088 every stick hits 1044. Separate tests of reversed motion sign and facing, dive, and combinations of B, Z and C-up also lose the needed motion. The three landing checks fix the prior camera history, slide yaw and vertical speed. They give no universal limit on all approaches.
 
-**Next test.** Change the incoming turn on 1190 before the controller `corner` freefall. Seek an earlier airborne approach that can land with speed on 1033 or a faster direct ground launch. The [direct ground minimum](../../docs/t11-facing.md) applies under its own 1510 conditions. The current +272.603 line cannot simply substitute for that launch.
+**[Follow-up on 1190](../air-1190/README.md).** Two controller approaches bracket the contact cutoff. Just outside, Mario overshoots the rail. Just inside, 1038 keeps him grounded. A different controller position supports a T11 launch at sample 3700 and a fast landing on 1033 when supplied speed and facing. The [direct ground minimum](../../docs/t11-facing.md) still applies under its own 1510 conditions. The missing step is reaching the working motion.
 
 ## Reproduction
 

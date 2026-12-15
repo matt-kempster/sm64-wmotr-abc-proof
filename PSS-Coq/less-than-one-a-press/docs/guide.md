@@ -17,6 +17,8 @@ The full build and discipline audit passed with the `sm64-item-proof` switch, Co
 
 ## Replaying the study
 
+The [1190 return](../instrumentation/air-1190/README.md) separates the controller arrivals from four assisted pickups at those positions. Use `arrivals.py` for the held and released A comparisons, `sweep.py` for the single-variable checks and `window.py --all` with the movie for all 4,552 successful speeds at the fixed 30480 position. The JP and static checks leave the Rocq boundary unchanged.
+
 The [airborne 1044 study](../instrumentation/air-1044/README.md) separates controller-only changes before 1044 and near T11 from the prepared drop, landing and descent checks. The reproduction instructions include the JP controller trials and static filter. These experiments do not change the Rocq boundary.
 
 The [bend study](../instrumentation/bend-1802/README.md) compares eight floor 982 returns, the prepared pickup interval at X = 1802, the drop from rail 888 and an approach via 1185. Its JP replays and conditional movement checks are outside the Rocq result.
