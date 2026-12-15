@@ -23,6 +23,39 @@ def stick(angle):
     return axis(math.sin(radians)), axis(-math.cos(radians))
 
 
+def check_flight(rows):
+    # Row 0 is the transition, 1..89 are full air updates, 90 lands.
+    # Use the integer XZ queries for the two triangle projections.
+    def projected(index, x, z):
+        points = (runpy.run_path(str(HERE.parent / "access-868/access.py"))["TARGET"]
+                  if index == 868 else
+                  ((1375,-2280,-5309),(1142,-2369,-5755),(993,-2369,-5614)))
+        weights = [(az-z)*(bx-ax)-(ax-x)*(bz-az)
+                   for (ax,_,az),(bx,_,bz) in zip(points,points[1:]+points[:1])]
+        assert min(weights) >= 0 and sum(weights) > 0
+        h = sum(w*p[1] for w,p in zip(weights,points[2:]+points[:2])) / sum(weights)
+        return x,h,z
+
+    start = projected(868,-3945,1861)
+    end = projected(1510,int(rows[-1][0]),int(rows[-1][2]))
+    assert abs(rows[0][1]-start[1]) < 1 and abs(rows[-1][1]-end[1]) < 1
+    assert start[1]-end[1] <= 2+684+75*(89-18)
+    assert rows[0][1]-rows[19][1] == 684
+    assert all(rows[k][1]-rows[k+1][1] <= 75 for k in range(90))
+    yaw = rows[-1][4]
+    angle = yaw*math.pi/32768
+    def dot(p):
+        return p[0]*math.sin(angle)+p[2]*math.cos(angle)
+    assert all(row[4]==yaw for row in rows[31:])
+    assert max(rows[i][3]-rows[i-1][3] for i in range(31,91)) <= 0.16
+    assert max(rows[i][3]-dot(rows[i])+dot(rows[i-1]) for i in range(31,90)) <= 1
+    travel = dot(rows[89])-dot(rows[32])
+    assert travel <= dot(end)-dot(start)+300
+    assert travel <= dot(end)-dot(rows[32])+200
+    assert max(abs(rows[32][k]) for k in (0,2)) <= 8192
+    print("last 57 full updates, projected travel",travel,"yaw",yaw)
+
+
 def verify(held):
     g = R["enter_slide"](held)
     floors = {g.address(f"sSurfacePool[{i}]"):683+i+sum(i>=c for c in (968,970,972,974,1094))
@@ -68,12 +101,19 @@ def verify(held):
             tick(0x4000 if n==1 else 0)
             assert read("action")==(AIR_SLIDE if n==launch else SLIDE)
         show("launch")
+        def row():
+            return (*read("pos"),read("forwardVel"),read("faceAngle[1]"))
+        rows = [row()]
         for t in range(1,landing+6):
             if wait==88 and 2<=t<=8:
                 tick()
             else:
                 offset = -16384 if wait==40 else -6200 if wait==88 and t==1 else 0
                 tick(0,*stick(read("faceAngle[1]")+offset-read("area.camera.yaw")))
+            if wait==88:
+                rows.append(row())
+                if t==landing:
+                    check_flight(rows)
             if t<landing:
                 assert read("action")==(AIR_SLIDE if wait==40 or t<=30 else FALL)
             if wait==40 and t==24:

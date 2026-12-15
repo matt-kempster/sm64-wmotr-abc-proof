@@ -238,13 +238,142 @@ Proof.
     unfold reach in *. nra.
 Qed.
 
+(** A separate conditional estimate for a direct descent to the T11
+    launch floor. The hypotheses describe a flight trace and are not a
+    claim about every execution of the airborne actions. *)
+Definition landing : triangle :=
+  ((1375,-2280,-5309),(1142,-2369,-5755),(993,-2369,-5614))%Z.
+
+Lemma axis_limit dx dz u v :
+  -5432 <= dx <= 5432 -> -9067 <= dz <= 9067 ->
+  u*u+v*v <= 1 -> u*dx+v*dz <= 10600.
+Proof.
+  intros X Z0 H.
+  assert (A : dx*dx+dz*dz <= 10600*10600) by nra.
+  assert (B : (u*u+v*v)*(dx*dx+dz*dz) <= 1*(10600*10600)).
+  { apply Rmult_le_compat; nra. }
+  pose proof (Rle_0_sqr (v*dx-u*dz)) as T. unfold Rsqr in T. nra.
+Qed.
+
+Lemma flight_box x1 y1 z1 x2 y2 z2 u v :
+  E.projected target x1 y1 z1 -> E.projected landing x2 y2 z2 ->
+  u*u+v*v <= 1 -> 5803 <= y1-y2 /\ u*(x2-x1)+v*(z2-z1) <= 10600.
+Proof.
+  intros (a&b&c&A&B&C&S&X&Y&Z0) (r&s&h&D&F&G&T&X'&Y'&Z') N.
+  assert (L : forall f, IZR (low f target) <= E.mix f target a b c <= IZR (high f target))
+    by (intro f; exact (linear_bounds _ _ _ _ _ A B C S)).
+  assert (U0 : forall f, IZR (low f landing) <= E.mix f landing r s h <= IZR (high f landing))
+    by (intro f; exact (linear_bounds _ _ _ _ _ D F G T)).
+  fold px in X,X'. fold y in Y,Y'. fold z in Z0,Z'.
+  split.
+  - specialize (L y). specialize (U0 y). rewrite Y in L. rewrite Y' in U0.
+    change (3523 <= y1 <= 4137) in L. change (-2369 <= y2 <= -2280) in U0. lra.
+  - apply axis_limit; [| | exact N].
+    + specialize (L px). specialize (U0 px). rewrite X in L. rewrite X' in U0.
+      change (-4057 <= x1 <= -3930) in L. change (993 <= x2 <= 1375) in U0. lra.
+    + specialize (L z). specialize (U0 z). rewrite Z0 in L. rewrite Z' in U0.
+      change (1059 <= z1 <= 3312) in L. change (-5755 <= z2 <= -5309) in U0. lra.
+Qed.
+
+Definition count (n : nat) := IZR (Z.of_nat n).
+Lemma next_count n : count (S n) = count n + 1.
+Proof. unfold count. rewrite Nat2Z.inj_succ. unfold Z.succ. rewrite plus_IZR. reflexivity. Qed.
+
+(** Index zero is arrival. Speed k is k updates before arrival.
+    Travel k is the cumulative projection of those k full preceding
+    steps on the same axis. The landing step itself is not counted. *)
+Definition tail_bounds (speed travel : nat -> R) (n : nat) :=
+  travel O = 0 /\
+  forall k, (k<n)%nat ->
+   (100 <= speed k -> speed k <= speed (S k) + 16/100) /\
+   speed (S k) - 1 <= travel (S k) - travel k.
+
+Lemma tail_min speed travel n goal :
+  197 <= goal ->
+  count n <= 57 -> tail_bounds speed travel n ->
+  goal <= speed O ->
+  goal - count n * (16/100) <= speed n /\
+  count n * (goal-1) - (8/100)*count n*(count n+1) <= travel n.
+Proof.
+  intro Floor. induction n as [|n IH].
+  - change (count O) with 0. intros _ [H _] V. split; lra.
+  - rewrite next_count. intros C [H F] V.
+    destruct IH as [A B]; [lra|split; [exact H|intros k K;apply F;lia]|exact V|].
+    destruct (F n ltac:(lia)) as [G M].
+    specialize (G ltac:(lra)). split; nra.
+Qed.
+
+(** The first two inequalities allow 2 units of vertical slack, 75 per
+    update, and at most 684 descent over the first 19 updates. The final
+    inequality gives 300 units to all adverse projection outside the tail. *)
+Definition direct :=
+  forall x1 y1 z1 x2 y2 z2 u v full speed travel,
+  E.projected target x1 y1 z1 -> E.projected landing x2 y2 z2 ->
+  u*u+v*v <= 1 ->
+  y1-y2 <= 2+75*(count full+1) ->
+  (18 <= count full -> y1-y2 <= 2+684+75*(count full-18)) ->
+  tail_bounds speed travel (full-30)%nat ->
+  travel 57%nat <= u*(x2-x1)+v*(z2-z1)+300 ->
+  (87<=full)%nat /\ speed O < 197.
+
+Lemma flight : direct.
+Proof.
+  intros x1 y1 z1 x2 y2 z2 u v n s d P Q U Fall First Bounds Limit.
+  destruct (flight_box _ _ _ _ _ _ _ _ P Q U) as [DY DX].
+  specialize (First ltac:(lra)).
+  assert (N : (87<=n)%nat).
+  { destruct (le_dec 87 n) as [K|K]; [exact K|].
+    assert (B : count n <= 86) by (apply IZR_le; lia). lra. }
+  split; [exact N|].
+  destruct (Rlt_le_dec (s O) 197) as [V|V]; [exact V|].
+  assert (T : tail_bounds s d 57).
+  { destruct Bounds as [H F]. split; [exact H|intros k K; apply F; lia]. }
+  pose proof (proj2 (tail_min s d 57%nat 197 ltac:(lra) ltac:(change (57<=57); lra) T V)) as L.
+  change (count 57) with 57 in L. lra.
+Qed.
+
+(** Even an arbitrary start to the last 57 steps within map bounds
+    cannot deliver +306 to this face with these travel and speed limits.
+    This variant needs no restriction on the first part of the flight.
+    Up to 200 units can be lost in the final partial step and corrections. *)
+Definition map_tail :=
+  forall x z0 x2 y2 z2 u v speed travel,
+    -8192 <= x <= 8192 -> -8192 <= z0 <= 8192 ->
+    E.projected landing x2 y2 z2 -> u*u+v*v <= 1 ->
+    tail_bounds speed travel 57 ->
+    travel 57%nat <= u*(x2-x)+v*(z2-z0)+200 ->
+    speed O < 306.
+
+Lemma map_limit : map_tail.
+Proof.
+  intros x z0 x2 y2 z2 u v s d X Z0 (a&b&c&A&B&C&S&X'&Y'&Z') N T L.
+  fold px in X'. fold z in Z'.
+  pose proof (linear_bounds px landing _ _ _ A B C S) as RX.
+  pose proof (linear_bounds z landing _ _ _ A B C S) as RZ.
+  unfold value in RX,RZ. rewrite X' in RX. rewrite Z' in RZ.
+  change (993 <= x2 <= 1375) in RX. change (-5755 <= z2 <= -5309) in RZ.
+  assert (H : u*(x2-x)+v*(z2-z0) <= 16914).
+  { set (p := x2-x). set (q := z2-z0).
+    assert (P : -9567 <= p <= 9567) by (unfold p;lra).
+    assert (Q : -13947 <= q <= 13947) by (unfold q;lra).
+    assert (K : p*p+q*q <= 16914*16914) by nra.
+    assert (M : (u*u+v*v)*(p*p+q*q) <= 1*(16914*16914)).
+    { apply Rmult_le_compat; nra. }
+    pose proof (Rle_0_sqr (v*p-u*q)) as G. unfold Rsqr in G. nra. }
+  destruct (Rlt_le_dec (s O) 306) as [V|V]; [exact V|].
+  pose proof (proj2 (tail_min s d 57%nat 306 ltac:(lra) ltac:(change (57<=57); lra) T V)) as D.
+  change (count 57) with 57 in D. lra.
+Qed.
+
 Definition boundary :=
   threshold /\ inventory E.jp = true /\ inventory E.us = true /\
-  transfers E.jp /\ transfers E.us.
+  transfers E.jp /\ transfers E.us /\
+  face E.jp 1510 = Some landing /\ face E.us 1510 = Some landing /\ direct /\ map_tail.
 
 Theorem checked : boundary.
 Proof.
-  exact (conj threshold_ok (conj jp_ok (conj us_ok
-    (conj (separate _ jp_ok) (separate _ us_ok))))).
+  unfold boundary. refine (conj threshold_ok (conj jp_ok (conj us_ok
+    (conj (separate _ jp_ok) (conj (separate _ us_ok) (conj _ (conj _ (conj flight map_limit))))))));
+    vm_compute; reflexivity.
 Qed.
 End Brake868.
