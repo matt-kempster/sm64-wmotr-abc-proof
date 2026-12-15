@@ -2,6 +2,8 @@
 
 A controller-only run reaches **+131.335876** in the upper tunnel. A separate, deliberately placed state on collision triangle 868 reaches **+333.387573 after 61 updates** from +35. Reaching that triangle in the braking action from a normal entrance and carrying its speed to the lower rail remain open.
 
+**[Access, higher charges and returns to the road](access-and-transfer.md)** — The JP controller route passes directly under 868. New prepared tests raise the freefall departure to +617.100464. A different test lands on 1510 at +107.998787. The report gives the conditional Rocq bounds and reproduction commands. The original stock ROM comparisons and limited searches follow.
+
 ## Reproduce on the stock JP ROM
 
 From Ubuntu-24.04 with the repository’s Mupen64Plus development headers, Rice video, HLE RSP, GCC and Xvfb installed, supply a JP ROM and a new output directory.

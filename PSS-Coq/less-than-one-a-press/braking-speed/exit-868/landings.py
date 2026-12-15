@@ -36,6 +36,10 @@ def check_flight(rows):
         h = sum(w*p[1] for w,p in zip(weights,points[2:]+points[:2])) / sum(weights)
         return x,h,z
 
+    assert len(rows) == 91
+    assert rows[0][3] == 105.25799560546875
+    assert rows[-1] == (1184.9512939453125,-2347.401611328125,-5633.658203125,
+                        107.99878692626953,26528)
     start = projected(868,-3945,1861)
     end = projected(1510,int(rows[-1][0]),int(rows[-1][2]))
     assert abs(rows[0][1]-start[1]) < 1 and abs(rows[-1][1]-end[1]) < 1
@@ -96,6 +100,8 @@ def verify(held):
         for _ in range(wait):
             tick()
             assert read("action")==BRAKE and floor()==868
+        assert read("forwardVel")=={40:230.6639404296875,88:465.4608154296875,
+                                    91:480.1356201171875}[wait]
         show("last-brake")
         for n in range(1,launch+1):
             tick(0x4000 if n==1 else 0)
@@ -124,10 +130,11 @@ def verify(held):
                 assert read("pos[1]")==read("floorHeight") and floor() not in (1652,1653)
             if t==landing:
                 assert floor()==target
-                if wait!=40:
-                    assert read("forwardVel")>107
+                expected = {40:38.924564361572266 if held else 51.090660095214844,
+                            88:107.99878692626953,91:118.9999771118164}
+                assert read("forwardVel")==expected[wait]
             if t==landing+1 and wait!=40:
-                assert 30<read("forwardVel")<33
+                assert read("forwardVel")=={88:32.95833206176758,91:31.18994140625}[wait]
             if t in (landing-1,landing,landing+1,landing+5):
                 show(t)
 

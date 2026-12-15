@@ -6,6 +6,10 @@
 
 nim identified T11. Kieran made the high-speed and T11 reference recordings. The zero-A replays use the ordinary PSS spawn after preparing the castle window approach. No Mario state is supplied inside the slide in these runs. The [guide](guide.md) describes the separate half-press convention.
 
+## Braking above the tunnel exit
+
+The [floor 868 study](../braking-speed/access-and-transfer.md) reached +617.100464 from a supplied +35 pose. Rocq gives an upper bound of +626.88481 for straight charges under the stated acceleration and progress conditions. The controller reaches a road 533.28 units below 868. A separate prepared descent reaches 1510 at +107.998787 in knockback. Neither speed changes the controller records above.
+
 ## Speed needed to leave 1186
 
 [Exit1186.v](../proofs/Exit1186.v) gives a required chute-mouth magnitude of **365.696167** for the +319.696167 departure under the nine-cut unit-loss model with at most 157 extra units of travel. The [refined controller run](../instrumentation/exit-1186/README.md) crosses at −360.112274 and reaches the right strip at +290.112274 with yaw −13765. Supplying the target speed and yaw −20519 completes the box-star pickup. Another assisted exit works at +318.760315 and yaw −20422. The fast rear turn clears the mouth requirement, but reaching the earlier 1048 turn from the measured 1135 bend requires over 547 extra units under the stated conditions.
