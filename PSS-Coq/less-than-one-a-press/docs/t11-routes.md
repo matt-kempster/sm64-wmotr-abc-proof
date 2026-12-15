@@ -2,6 +2,8 @@
 
 **Open from normal entry.** Several prepared approaches carry Mario through T11 and into the box star without a new A press. No recorded controller-only run from the PSS window warp completes that connection. No proof rules out every route. nim found the overlap. Kieran made the T11 and high-speed reference recordings.
 
+**[What the controller can change](../instrumentation/controller-routing/README.md)** — The flight into the finish room affects how much speed survives. Camera timing and the last walking step set the direction before first-person deceleration. In the tested 982 return a single C button changes heading at fixed speed magnitude. A later stick sweep after 1008 gave identical movement. The [angle and distance checks](../instrumentation/controller-routing/README.md#which-reflections-can-change-the-result) give two conditional limits on short turn sequences.
+
 **Best lead for the even-yaw finish** — [reach the 1044 exit with decreasing Z](#6-enter-at-1044-or-1186). Twelve controller runs reach usable positions there. Supplying speed and yaw gives five exact pre-1186 targets and a full pickup on each run. The shifted approach at X = 1802 fails the ordinary ground check on rail 888. The [air and landing tests](#6-enter-at-1044-or-1186) lose the required motion. A grounded approach at a different X remains open. **Best lead for a route exclusion** — [the 1185 approach](#5-the-new-1185-approach). Its remaining alternatives can be stated as specific changes to the usual road, turn and speed assumptions.
 
 This inventory groups variants by the wall sequence or movement that brings Mario to T11. The same finish can have multiple starting points. The numbers below describe particular replays unless explicitly identified as bounds. A slower successful replay supersedes a proposed minimum, but never invalidates a measured cutoff on a different fixed line.
@@ -19,7 +21,7 @@ This inventory groups variants by the wall sequence or movement that brings Mari
 | --- | --- | --- |
 | [1 · Last turn](#1-the-last-turn-before-1189) | One heading change gives +309.473. All 255 prepared even-yaw starts give +309.211 and pickup | The −314.211304 controller run has yaw −24158 and misses even if granted −7554 alone |
 | [2 · Short 1189 returns](#2-short-returns-to-1189) | Several reached 1189 positions support pickups, including +309.211 at T11 | Leave 1189 fast enough and pointing west with the right Z component |
-| [3 · Original eight](#3-eight-reflections-through-1183) | 1050 → 890 → 1048 → 1183 → 1044 → 1186 → 1041 → 1189 → T11 at +333.845 | Obtain the upper-road action and speed or join later |
+| [3 · Eight through 1183](#3-eight-reflections-through-1183) | 1050 → 890 → 1048 → 1183 → 1044 → 1186 → 1041 → 1189 → T11 at +333.845 or +309.696167 | Obtain the upper-road action and speed or join later |
 | [4 · Lower-speed eight](#4-eight-reflections-through-1185) | Replace 1183 with 1185 for +309.211 or +308.976 at T11 | A high-speed approach to the upper road or a shorter entry |
 | [5 · Enter at 1185](#5-the-new-1185-approach) | +324.841644 at 1185 gives +308.841644 at T11 | Arrive earlier and toward decreasing Z |
 | [6 · Enter at 1044 or 1186](#6-enter-at-1044-or-1186) | Controller positions give assisted pickups on both walls. The faster 1186 approach arrives at +290.112274 | Leave 1186 at +319.696167 and yaw −20519, or use the lower +318.760315 exit at yaw −20422 |
@@ -30,6 +32,8 @@ This inventory groups variants by the wall sequence or movement that brings Mari
 | [11 · Direct corner](#11-direct-ground-entry-on-1510) | +306.045898 with a second-update landing | Reach the exact quarter-step setup in the right action |
 | [12 · Butt slide](#12-grounded-or-airborne-butt-slide) | Grounded and airborne setups give pickups, including +328.270 and +333.824 | Carry speed on the road or land with it just before launch |
 | [13 · Other approaches](#13-contact-landing-and-near-misses) | Rising from below, reverse motion and a very fast uphill return reach at most contact or landing in the listed tests | A legal approach and a continuation that actually reaches the box |
+
+**Verdict key** — Rows 1–12 each contain a working continuation from a supplied state. None has an input-only connection from the warp. Some individual tests in these families end at contact or landing. Row 13 also includes paths that have no demonstrated pickup from the tested launch. A result that excludes a particular starting region, movement or timing leaves the route family open.
 
 The [interactive comparison script](t11-map.py) plots the two eight-wall families, the late 1185 entry and the controller route through the last four walls. From this directory, run `python t11-map.py` and open the generated `build/pss-tyler/t11-routes.html` under the workspace root. It reads only the guide and checked-in CSVs.
 
@@ -44,6 +48,8 @@ The [charging options](#where-the-speed-can-come-from) are inputs to these route
 **To rule out the family**, cover neighboring states too. At −314.2113 and even yaw −7554 there is a prepared launch for every integer X from 1686 through 1940, with individual adjustments of up to 0.411 to Z ≈ −5602.562 − (X − 1720) × 402 / 681. [All 255 preparations now collect](../instrumentation/even-1189/README.md) with the same inherited-A continuation. The A-up tests all land and miss the box. The discrete X/Z pairs do not fit the ordinary final wall and eight unpushed quarters in the conditional reverse calculation. Nearby fractional coordinates do work.
 
 **Exact-speed controller run** — Two stick changes give −314.211304 at (1811.275391, −2262.014404, −5658.002930) on 3670 with either A history, 1.124839 horizontally from the nearest of the 255. Mario faces −24158. Granting −7554 alone clips 1038. Granting both that yaw and +1 Z gives the pickup. None of 53,121,035 hypothetical yaw-zero rear departures or 4,128,768 single facing changes gives the requested five-update finish in the static model. The faster attempt to leave 1008 at −333.211304 instead ends on 1007. The model’s X interval for 1008 is blocked by wall 1650 at the tested earlier checkpoint.
+
+**[Why one different wall is insufficient](../instrumentation/controller-routing/README.md#which-reflections-can-change-the-result)** — From yaw zero, substituting any one of the four sign-changing walls with any of 606 static wall triangles never gives −7554. After 1135, under the stated movement and wall-position bounds, the even approach needs at least five further reflections or another way of changing heading.
 
 [Controller, facing sweep and position search](../instrumentation/incoming-1189/README.md) · [Even-yaw pickup](../instrumentation/lower-t11/README.md)
 
@@ -61,7 +67,7 @@ The [charging options](#where-the-speed-can-come-from) are inputs to these route
 
 ## 3. Eight reflections through 1183
 
-**[A new eight-turn pickup](../instrumentation/before-1190/README.md#bypassing-the-obstruction)** starts from a prepared +335.696167 at yaw −19727 before 1050. The line through 890, 1048, 1183, 1044, 1186 and 1041 gives −314.696167 at yaw −7505 on sample 3695, about 13.18 horizontal units from the 30480 target. Mario turns on 1189 and 1190, reaches nim’s T11 at 3700, lands on 1033 without Z and collects at 3873 with inherited A.
+**[A new eight-turn pickup](../instrumentation/before-1190/README.md#bypassing-the-obstruction)** starts from a prepared +335.696167 at yaw −19727 before 1050. The line through 890, 1048, 1183, 1044, 1186 and 1041 gives −314.696167 at yaw −7505 on sample 3695, about 13.18 horizontal units from the 30480 target. Mario turns on 1189 and 1190, reaches nim’s T11 at 3700, lands on 1033 without Z and collects at 3873 with inherited A. The [controller position on 1050](../instrumentation/exit-1186/README.md#joining-earlier) from start 16633 supports the +309.696167 T11 launch after supplying −334.696167 at yaw −12919. Its actual motion is −245.212799 at yaw −17322.
 
 **1050 → 890 → 1048 → 1183 → 1044 → 1186 → 1041 → 1189 → T11.** Begin in first-person deceleration on 1541 with +360.845 and yaw −19498. Each reflection takes three updates. The pair occurs on update 27 and the landing on 28. A controller exit from the upper charge comes within 0.00779 units of that start, moving at (+0.605, −87.554) in X/Z. The working first movement is (−343.866, −106.041). The held-A upper-charge preparation verifies pickup after supplying action, camera, speed and facing. The separate released-A geometry run verifies landing. Kieran’s supplied recording starts later, with +342.845 at yaw −20290, before 1041. The original movie presses A after the rail event. A separate held-history replay verifies the finish without a new A edge.
 
@@ -128,6 +134,8 @@ The [charging options](#where-the-speed-can-come-from) are inputs to these route
 **The final turn into X = 1802** — At the actual deck height, 891 consecutive prepared Z values work with +324.211304 and yaw −19922 two moves before 1044. All 891 collect with inherited A. Reversing seven grounded quarters leads to a 105.522-unit drop from rail 888 that forces freefall under the tested assumptions. Even the last quarter in the required direction leaves the fast `dash` route 122.440 units short after the 1008/1007 turn. The separate prepared approach through 1185 reaches X = 1921.786 without the drop. Under the ordered crossing and unit-loss assumptions, dash is already 74.052 units short of the tested pre-1185 inputs when it turns on 1135.
 
 **[Airborne and action changes](../instrumentation/air-1044/README.md)** — From a prepared 888 drop Mario sails over 1044. A third-update dive hits 1044 at yaw −11646 but gives −48.75 followed by −16. Landing in freefall at the exact X = 1802 state triggers a butt slide, capping stored speed at 100 before the turn. Of 2,736 supplied descent variants, 195 land on the first 1044/1049 contact quarter. None gives a fast eastward return. With controller inputs alone, a new line leaves 1044 at −242.072, goes through 1186 and 1041 and turns on 1188. Late B, Z, shoulder and camera controls did not change the tested ground movements.
+
+**[The even-yaw alternative](../instrumentation/controller-routing/README.md#which-reflections-can-change-the-result)** — At sample 3652 on 1007, the fast `dash` replay has the correct fractional speed for +323.211304 fifteen updates later. A single ordinary turn cannot generate the target yaw −19922 from +9468. Even three such turns would need over 3,290 extra units of travel under the stated bounds. Change the approach earlier or use a different action.
 
 **To connect**, retain speed and come from the correct direction, possibly without 1185. Under the nine-crossing unit-loss model with no extra travel the 1044 targets require at least 366.975891 and 366.841644 at the chute mouth. The fast rear return clears both. The `exact44` and `fast44` mouths of 351.017 and 361.884 do not.
 
@@ -219,7 +227,7 @@ The [charging options](#where-the-speed-can-come-from) are inputs to these route
 
 ## 13. Contact, landing and near misses
 
-These are reasons to keep other movement types in the search. None of the runs in this table demonstrates pickup.
+These approaches illustrate other movement types and places where reachable motion falls short. None of the listed runs collects the box star from normal entry using controller input alone. Two rows link to separate assisted pickups.
 
 | Approach | Furthest result | Required next result or exclusion |
 | --- | --- | --- |
@@ -242,8 +250,8 @@ These are reasons to keep other movement types in the search. None of the runs i
 | Oblique 982 | A delayed return achieves +8.454833 sideways with either A history and releases at −399.817322 | Preserve both sideways and total speed. The 8.45 goal belongs to an older 1042 calculation |
 | Upper east 1541 / 1667 and 1541 / 881, west 1220 / 894 | Controller −200.874, −200.853 and −200.340 respectively | A different acceleration or transfer into a viable setup. The measured loops fall well short |
 | 981 / 768 and 1220 / 1687 | Prepared backward landings build to about −201. No loop on 1133, 1408 or 1409 in two trials each | Prove access, sustain a faster cycle, or bound all candidate landings |
-| Near-vertical floor 868 | Prepared braking at +35 passes +333.388. A B departure reaches airborne butt slide at +355.647 | Reach the braking state by controller and deliver the exit to the corner |
-| After 1192, rail floors 1023, 1033, 1032, 1029 | Z recovery stops Mario. Best measured exit 57.477. Rocq excludes the specified final single-wall reset | Investigate multiple pushes or a different action. A nearby sustained charge above 309 remains open |
+| Near-vertical floor 868 | Prepared braking from +35 reaches a +602.425659 freefall exit. The controller braking example in the upper tunnel reaches +131.335876 | Reach 868 in the right action and convert that speed into a useful landing |
+| After 1192, rail floors 1023, 1033, 1032, 1029 | Z recovery stops Mario. Best measured exit 57.477. Rocq excludes the specified single-wall reset. A separate same-height screen also tested multiple walls | Vary height, movement after the last wall query or the action. A nearby sustained charge above 309 remains open |
 | Dive conversion | +373.625 for one update, then −16 | Preserve the motion in a usable action and location |
 
 The established release limits below 401.126 east and 401.406 west assume the specified ordinary charge, including at most one unit of sideways speed on the preceding air return. The delayed and angled calculations have their own hypotheses. No result here gives a global maximum over all PSS movement.

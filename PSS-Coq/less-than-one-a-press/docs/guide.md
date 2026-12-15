@@ -17,6 +17,8 @@ The full build and discipline audit passed with the `sm64-item-proof` switch, Co
 
 ## Replaying the study
 
+The [controller study](../instrumentation/controller-routing/README.md) follows the movement code from the 982 release through the rear turn. Its JP checks replay the steering inputs and its separate geometry script tests short wall sequences. The [route inventory](t11-routes.md) distinguishes assisted finishes, local exclusions and the open controller problem.
+
 The [1186 departure study](../instrumentation/exit-1186/README.md) includes JP replays from controller positions on six walls, the 648-point assisted finish band, a lower-speed alternative and the conditional Rocq results for the 1135 bend. Its [reproduction commands](../instrumentation/exit-1186/README.md#reproduction) use the same local files as the other JP tests.
 
 The [approach before 1190](../instrumentation/before-1190/README.md) includes the improved 982 controller run, the reverse test over 4,552 speeds, the isolated 1040 drop in JP, and three assisted approaches through 1041. The report gives reproduction commands and separates the conditional Rocq results from the movement search.

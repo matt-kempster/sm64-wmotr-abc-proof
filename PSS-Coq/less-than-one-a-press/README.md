@@ -10,6 +10,8 @@ The [speed report](docs/speed.md) records five controller-reached charging spots
 
 ## Route status
 
+**[What controls the uphill return](instrumentation/controller-routing/README.md)** — Early stick and camera input can tune speed and facing. A controller run reaches +319.696167 with odd yaw +3111, far from 1186. On the even-yaw route all 65,536 sticks immediately after 1008 give the same movement for that update. New conditional checks narrow the short reflection paths to 1189 and 1044. The complete input-only route remains open.
+
 **[Leaving 1186 for 1041 and 1189](instrumentation/exit-1186/README.md)** works with +319.696167 and yaw −20519 supplied once. Controller input from 982 reaches the strip at +290.112274 and yaw −13765, then returns to 1044. Supplying the missing motion yields a pickup at 3880 with inherited A. Controller positions also allow assisted pickups from all five earlier walls. The [Rocq bounds](proofs/Exit1186.v) show why the usual return via 1135 struggles to reach the 1048 and 1183 departures in time.
 
 **[Changing the approach before 1190](instrumentation/before-1190/README.md)** leaves the controller route open. The last nine ordinary ground quarters into the exact 3695 position require a drop of at least 108.3259 units across the known pickup interval at yaw −7505. JP enters freefall above a 100-unit drop. A nearby assisted route through 1041 reaches −314.696167 and yaw −7505 on time, 13.172 horizontal units away, and collects at 3873 with inherited A. The Rocq capstone checks conditional speed and wall bounds and the two floor-height comparisons. The full reverse search is separate.
