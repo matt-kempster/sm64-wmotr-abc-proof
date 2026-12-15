@@ -74,6 +74,12 @@ For the last 57 full updates, use a common horizontal axis of length at most one
 
 These results bound arrival before further acceleration. They leave open an intermediate landing, a speed-preserving redirection, a delayed action change, lower-speed T11 setups and other paths to the star. For a further 868 attempt the most useful new evidence would be a controller input sequence that gains height or interrupts the fall near the tunnel exit. Additional straight braking time alone cannot fix either end of the route.
 
+## Gameplay recordings
+
+Six A-released replays on the JP ROM in Mupen64Plus matched the Wafel traces for action, forward speed, position, floor height and facing at every compared update. The emulator used level select for the ordinary PSS spawn. The controller-only approach starts its recorded inputs after 41 neutral updates. Its comparison covers inputs from that point through the follow-through. The five prepared comparisons start at stage update 41 and include the supplied braking pose at update 160. All six include 60 neutral updates after the original checks.
+
+The local recordings in `build/pss-tyler/gameplay-868/videos/` start at the PSS entrance and retain consecutive game frames at 30 fps, the original camera and stereo game sound. Clip 01 reaches the road beneath 868. Clips 02 and 06 show the +617 and +607 departures. Clips 03, 04 and 05 land on 1510, 1577 and 1507 respectively. The visible change of position about 5.3 seconds into clips 02–06 is the prepared placement. None shows a controller route onto 868 or a star pickup.
+
 ## Reproduction
 
 Use the [project guide](../docs/guide.md) for the Rocq pipeline and Wafel runtime. From the workspace root in PowerShell, the four verifiers use the local JP build. The optional `--survey` consumes the [existing surface dump](../instrumentation/late-1042/search/README.md#local-inputs). Omit that option and its argument for the controller-only check alone.
