@@ -66,7 +66,7 @@ The eight reflections are **1050 → 890 → 1048 → 1183 → 1044 → 1186 →
 
 **Start 1961** reaches (1825.460083, −2202.131104, −4886.706055) with +304.625183 and yaw −4196. Supply +318.696167 and yaw −20519. Changing either field alone fails. The 14.070984 speed gap is smaller, but the facing change is almost 90°. At this exact point the lowest supplied speed has no binary32 inverse across X = 2048 on the fourth reverse quarter. Over the 4,552 magnitudes shifted up by four, the surviving six-quarter inverses all require a drop over 106.75 from 1180 to 1621. This is a conditional static check. Only the lower endpoint was used for this pickup.
 
-**Next target.** Try entering the 1041 departure region from 1186 at positive speed near +319.696 and yaw −20519. Vary the contact position along 1186. The earlier 1041 departure permits the correct motion and timing while avoiding the drop on the exact 30480 line. The tested controller approach to 1044 still has the wrong sign, heading and magnitude.
+**[Follow-up at 1186](../exit-1186/README.md).** Controller input reached the usable departure strip at +290.112274, yaw −13765. The +319.696167 and yaw −20519 continuation collected the box star after a one-time motion change. The next candidate is the approach between 1183 and 1044 on a faster schedule.
 
 ## Search scope
 

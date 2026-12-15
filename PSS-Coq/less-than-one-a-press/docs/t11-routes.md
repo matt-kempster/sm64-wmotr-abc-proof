@@ -22,7 +22,7 @@ This inventory groups variants by the wall sequence or movement that brings Mari
 | [3 · Original eight](#3-eight-reflections-through-1183) | 1050 → 890 → 1048 → 1183 → 1044 → 1186 → 1041 → 1189 → T11 at +333.845 | Obtain the upper-road action and speed or join later |
 | [4 · Lower-speed eight](#4-eight-reflections-through-1185) | Replace 1183 with 1185 for +309.211 or +308.976 at T11 | A high-speed approach to the upper road or a shorter entry |
 | [5 · Enter at 1185](#5-the-new-1185-approach) | +324.841644 at 1185 gives +308.841644 at T11 | Arrive earlier and toward decreasing Z |
-| [6 · Enter at 1044 or 1186](#6-enter-at-1044-or-1186) | Twelve 1044 arrivals feed five exact pre-1186 targets with supplied motion | Get −322.211304 and yaw −11646 together on 1044 |
+| [6 · Enter at 1044 or 1186](#6-enter-at-1044-or-1186) | Controller positions give assisted pickups on both walls. The faster 1186 approach arrives at +290.112274 | Leave 1186 at +319.696167 and yaw −20519, or use the lower +318.760315 exit at yaw −20422 |
 | [7 · Enter at 1041](#7-enter-at-1041) | 890 prepared approaches through 1186 and two positions reached without 1008 support +309.211 | Reach 1186 in the right direction or change the bypass earlier |
 | [8 · Direct 1042](#8-uninterrupted-1042-to-1189) | 1042 → 1189 gives +329.107, +329.474 and +329.896 | Transport more speed or find a cheaper uninterrupted turn |
 | [9 · Change after 1042](#9-change-motion-after-1042) | Three late changes give +308.730 to +308.976 | A mechanism for the required acceleration and redirection |
@@ -110,6 +110,10 @@ The [charging options](#where-the-speed-can-come-from) are inputs to these route
 [1185 trials, trace and precise hypotheses](../instrumentation/into-1185/README.md) · [Rocq](../proofs/Direct1185.v)
 
 ## 6. Enter at 1044 or 1186
+
+**[The 1186 departure](../instrumentation/exit-1186/README.md)** — Controller input from 982 reaches (2201.919922, −2187.041504, −4782.699707) at +290.112274 and yaw −13765. Mario turns back to 1044. Supplying +319.696167 and yaw −20519 once sends him through 1041, 1189 and T11 to the box star at 3880 with inherited A. Another assisted exit works at +318.760315 and yaw −20422. These are sufficient examples.
+
+**[Earlier controller positions](../instrumentation/exit-1186/README.md#joining-earlier)** — Changing motion once yields 100 pickups from 1044, three from 1183, 47 from 1048, five from 890 and four from 1050. The fast return through 1135 would need over 547 extra units of travel to join at 1048 under the [Rocq conditions](../instrumentation/exit-1186/README.md#what-rocq-checks). An entry between 1183 and 1044 remains open. On the fast 25131 loss schedule the following 3686 motion would need to occur by 3667.
 
 **[Joining at 3686](../instrumentation/before-1190/README.md#bypassing-the-obstruction)** — Start 1630 reaches (1487.043213, −2126.255615, −4239.213379) at −301.388733 and yaw 29856. Supplying +323.696167 at yaw −19971 gives 1044 at −322.696167, 1186 at +319.696167 and yaw −20519, then 1041 at −316.696167 and yaw −7505. The signed speed and heading match the requested sample 3695 motion 13.172 horizontal units from the original point. The route collects the star at 3873 with inherited A.
 
@@ -221,6 +225,7 @@ These are reasons to keep other movement types in the search. None of the runs i
 | --- | --- | --- |
 | Normal road descent | +64.693 within 0.01474 horizontally of Kieran’s last grounded point. The tested next sticks hit 1038 only | Build enough displacement before the inner wall push, or bound it for the entire reachable approach |
 | Dive, roll out, ride the rail | +81.175 within 0.01343 horizontally of the intended point, 91.888 above it | Lose height at the right time while keeping useful motion, or prove the rail support prevents this |
+| [Floor 982 to 1186](../instrumentation/exit-1186/README.md) | Arrives in the working strip 29.584 speed short and 37.10° away. All 648 prepared strip positions collect with A inherited | Try a faster entry between 1183 and 1044, avoiding the full 1183 crossing |
 | [Floor 982 via 1190](../instrumentation/before-1190/README.md) | Controller inputs reach the exact point with insufficient speed. The ground route at the requested motion meets a 108.473-unit drop. An assisted 1041 departure bypasses the point and collects the star | Reach the [shifted departure through 1186](#6-enter-at-1044-or-1186) or change movement before the drop |
 | Rise from below | Supplied freefall at 54.233 horizontal and +45.922 vertical contacts the pair on update 5 and lands downstream on 18 | Generate the upward state, then reach the box. A ground-quarter minimum cannot exclude it |
 | Uphill from the finish room | Replacing +8.162 by +466 gives a −421 pair, then a fall | Show how to produce the return and survive it, or exclude its entire landing region |

@@ -6,6 +6,10 @@
 
 nim identified T11. Kieran made the high-speed and T11 reference recordings. The zero-A replays use the ordinary PSS spawn after preparing the castle window approach. No Mario state is supplied inside the slide in these runs. The [guide](guide.md) describes the separate half-press convention.
 
+## Speed needed to leave 1186
+
+[Exit1186.v](../proofs/Exit1186.v) gives a required chute-mouth magnitude of **365.696167** for the +319.696167 departure under the nine-cut unit-loss model with at most 157 extra units of travel. The [refined controller run](../instrumentation/exit-1186/README.md) crosses at −360.112274 and reaches the right strip at +290.112274 with yaw −13765. Supplying the target speed and yaw −20519 completes the box-star pickup. Another assisted exit works at +318.760315 and yaw −20422. The fast rear turn clears the mouth requirement, but reaching the earlier 1048 turn from the measured 1135 bend requires over 547 extra units under the stated conditions.
+
 ## Speed remaining at sample 3695
 
 [Before1190.v](../proofs/Before1190.v) combines the East release result with a particular movement schedule. With at most one unit of sideways reset speed, 19 backward air moves losing at least 0.849 each, three holds, 20 walking moves losing at least 1.099 each and 69 unit losses, the remaining magnitude is below 294.02. At most 48 unit losses fit the −314.696167 target. The faster [controller approach](../instrumentation/before-1190/README.md) reaches −293.883850. An independent ground-step obstruction at the exact target survives a larger starting speed. These constraints leave different schedules and nearby positions open.
