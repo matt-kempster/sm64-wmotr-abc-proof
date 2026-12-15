@@ -17,6 +17,8 @@ The full build and discipline audit passed with the `sm64-item-proof` switch, Co
 
 ## Replaying the study
 
+The [bend study](../instrumentation/bend-1802/README.md) compares eight floor 982 returns, the prepared pickup interval at X = 1802, the drop from rail 888 and an approach via 1185. Its JP replays and conditional movement checks are outside the Rocq result.
+
 The [pre-1186 study](../instrumentation/pre-1186-890/README.md) checks the 890 original targets, twelve controller arrivals on 1044, four additional routes, assisted pickups, earlier approaches and conditional distance bounds. See its reproduction section for the static tests and the optional controller stick search.
 
 The [1008 bypass study](../instrumentation/skip-1008/README.md) separates six controller returns, two assisted finishes from reached positions, nearby approaches through 1186 and the conditional travel bounds. Its replay, stick comparisons and model checks are outside the Rocq result.

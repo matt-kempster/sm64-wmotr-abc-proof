@@ -8,6 +8,7 @@ travel and cutting across a gap in the projected mesh can escape these tests.
 Run from the workspace root using Wafel JP Python and the private movie.
 """
 import argparse
+import csv
 from fractions import Fraction as F
 from math import isqrt
 from pathlib import Path
@@ -156,6 +157,68 @@ FAILURES = {
 }
 
 
+def flat_grid():
+    # Projection onto +X until the first gate and then the retained
+    # segments. At the first gate Z >= -4217, the incoming Z coefficient
+    # is zero and the outgoing one negative. This only raises the bound.
+    pre = (F(2098.158447265625), F(-3930.559814453125)-F(11,4096))
+    road = required(LOW[0],pre,[],RAIL)
+    assert all(x>LOW[0][0] and z<LOW[0][1] for x,z in RAIL)
+    groups,total = {},0
+    with Path(__file__).with_name("first.csv").open() as f:
+        for r in csv.DictReader(f):
+            w,k = int(r["wall"]),int(r["remaining"])
+            # first.cpp prints 14 significant digits. Recover the exact
+            # binary32 X from the 2^-11 lattice at these magnitudes.
+            x = F(round(F(r["max_x"])*2048),2048)
+            assert -8192<x<-4096 and abs(x-F(r["max_x"]))<F(1,10**9)
+            assert 2<=k<=int(r["losses"])
+            cap = (k-2)*(SPEED+k)-F((k-2)*(k-1),2)
+            gap = LOW[0][0]-x+road-cap
+            total += int(r["count"])
+            groups.setdefault(w,[]).append(gap)
+    assert total==11997076 and set(groups)=={1135,1136,1139}
+    for w,gs in groups.items():
+        print('Flat first bend',w,'minimum missing to pre-1185',float(min(gs)))
+        assert min(gs)>70
+
+
+def bends(g,cp):
+    """Compare real bends to the western start and the intact 1185 route.
+
+    All 18 prepared 1185 inputs share X. The smallest Z gives a valid
+    lower bound on all distances since the last supporting leg points
+    toward increasing Z. Discard fractional speed slack at the end only.
+    """
+    pre = (F(2098.158447265625), F(-3930.559814453125)-F(11,4096))
+    runs = runpy.run_path(str(Path(__file__).with_name('verify.py')))['controls']()
+    runs['dash'] = V['controls']()['dash']
+    watch = {'via1135':3637,'via1136':3641,'via1139':3645,'tight':3637,
+             'east':3659,'inner':3655,'outer':3649,'short':3659,'dash':3637}
+    for name,pads in runs.items():
+        g.load_state(cp)
+        table = {}
+        for n in range(3585,watch[name]+1):
+            b,x,y = pads[n-3585] if n-3585<len(pads) else (0,0,0)
+            assert not b&A
+            E['advance'](g,True,(b|A,x,y))
+            if n<watch[name] and (name!='dash' or n<3608):
+                continue
+            x,_,z = map(F,g.read('gMarioState.pos'))
+            s = abs(F(g.read('gMarioState.forwardVel')))
+            gaps = []
+            for end,extra in [(GOAL,0),(PREV,1),(pre,2)]:
+                k = int(s-SPEED-extra)
+                assert k>=0
+                gaps.append(required((x,z),end) - (k*s - F(k*(k+1),2)))
+            table[n] = gaps
+        print(name,n,'missing to 1802, one update before, pre-1185',
+              [round(float(v),4) for v in gaps])
+        assert gaps[2]>74
+        if name=='dash':
+            print('dash first pre-1185 deficit', next(i for i,v in table.items() if v[2]>0))
+
+
 def trials(movie):
     g = E['STAGE']['enter_slide'](True)
     for _,pad in E['inputs'](E['pads'](movie)[:3584],True):
@@ -163,6 +226,7 @@ def trials(movie):
     read = lambda field:g.read('gMarioState.'+field)
     assert read('forwardVel') == E['PEAK']
     cp = g.save_state()
+    bends(g,cp)
     routes = runpy.run_path(str(ROOT/'into-1185/verify.py'))['sequences']()
     routes['west'] = runpy.run_path(str(ROOT/'skip-1008/verify.py'))['sequences']()['west']
     routes['exact'] = runpy.run_path(str(ROOT/'even-1189/verify.py'))['PADS']
@@ -208,4 +272,6 @@ def trials(movie):
 if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('movie',type=Path)
-    trials(parser.parse_args().movie)
+    args = parser.parse_args()
+    flat_grid()
+    trials(args.movie)

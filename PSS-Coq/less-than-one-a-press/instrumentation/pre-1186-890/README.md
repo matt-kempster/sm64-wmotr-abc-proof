@@ -83,6 +83,8 @@ Moving the prepared start west can satisfy this last requirement. Two updates be
 | 1852 | −4157.337891 | 1550.088 | −2.590 |
 | 1872 | −4158.483398 | 1570.088 | −12.275 |
 
+**[Follow-up on X = 1802](../bend-1802/README.md)** — The copied Y is 0.672607 below the deck there. All five pickups also work at their actual floor heights. The +20.541 margin leaves the final direction unrestricted. Reserving even the final unpushed quarter leaves dash 122.440 units short at 3652. Working back seven quarters from X = 1802 leads to a drop from rail 888 that forces Mario airborne.
+
 [An additional diagnostic](eight.cpp) grants one arbitrary facing after any completed dash sample from 3608 through 3666. At 3666, keep the position and signed speed and grant yaw −19922. Of 3,866,624 trials, 1,353,042 remain in the model with +324.211304. None turns on 1044/1049 on the required second update after a clear first update. The nearest positive arrival to the X = 1802 example is 1452.087 units away. This leaves a specific problem of turning and travelling toward decreasing Z much earlier. Another facing adjustment at the end of this return alone is insufficient.
 
 ## Static search at the target speed
