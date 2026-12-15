@@ -53,6 +53,8 @@ With smaller corrections than the respective limits, **at least five further sig
 
 ## Next controller search
 
+The [follow-up on the last two walking inputs](../rear-walk/README.md) found 478 combinations including camera yaw and contact for 446 walking headings at 3625. The same C-up stick can produce opposite outcomes after identical position, velocity and facing. None of the tested returns reached T11. The [conditional rear-turn limit](../rear-walk/README.md#what-rocq-checks) favors retaining the fast rear sidestep while changing the next bend.
+
 Prioritize the even target. Vary the flight, camera and final walking contact before the 1135 bend. Keep the full yaw, speed sign and fraction, position, action, camera flag, slide yaw and wall order. Score the actual X and Z components together. A different first reflection or an early transition out of deceleration can change what is possible. Check a promising approach through the 903/1034 pair, landing, box break and use of that box's child star. The [1192 bypass](../bypass-1192/README.md) remains an independent alternative.
 
 ## Reproduction

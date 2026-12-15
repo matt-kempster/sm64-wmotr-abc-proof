@@ -10,6 +10,8 @@ The [speed report](docs/speed.md) records five controller-reached charging spots
 
 ## Route status
 
+**[The last backward walk before C-up](instrumentation/rear-walk/README.md)** can change the camera while leaving Mario's movement unchanged. The same next input then takes him through the chute or sends him back into the room. Across 1,207 retained returns neither A history reached T11. The fast −376.783966 exit faces straight up the chute. The conditional Rocq ceiling of 364.671 for an ordinary turn falls short of both tested 1186 departures under the road bounds.
+
 **[What controls the uphill return](instrumentation/controller-routing/README.md)** — Early stick and camera input can tune speed and facing. A controller run reaches +319.696167 with odd yaw +3111, far from 1186. On the even-yaw route all 65,536 sticks immediately after 1008 give the same movement for that update. New conditional checks narrow the short reflection paths to 1189 and 1044. The complete input-only route remains open.
 
 **[Leaving 1186 for 1041 and 1189](instrumentation/exit-1186/README.md)** works with +319.696167 and yaw −20519 supplied once. Controller input from 982 reaches the strip at +290.112274 and yaw −13765, then returns to 1044. Supplying the missing motion yields a pickup at 3880 with inherited A. Controller positions also allow assisted pickups from all five earlier walls. The [Rocq bounds](proofs/Exit1186.v) show why the usual return via 1135 struggles to reach the 1048 and 1183 departures in time.

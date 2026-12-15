@@ -19,6 +19,7 @@ def run(movie,walks,held):
         tick(pad)
     records = Counter()
     best = {}
+    straight = []
     for line in walks.read_text().splitlines():
         c = line.split()
         assert c[0]=="west"
@@ -48,6 +49,8 @@ def run(movie,walks,held):
             if v*before>=0:
                 continue
             w = ENTRY["pushes"](g)[-1]["surface"]+683
+            if (n,x,y)==(3607,-128,-128) and j<=3683:
+                straight.append(w)
             if w not in (1007,1008,1044,1186,1041,1189,1190,1192,1135):
                 continue
             if w not in seen:
@@ -59,11 +62,13 @@ def run(movie,walks,held):
             if w==1186 and v>0 and -32768<yaw<-16384:
                 scores.append(("1186_SW",-v))
             if w in (1189,1190) and v>0 and -16384<yaw<0:
-                scores.append(("1189_NW",-v))
+                scores.append((f"{w}_decreasing_X_increasing_Z",-v))
             for name,score in scores:
                 key = (n,name)
                 item = (score,x,y,j,v,yaw,px,pz)
                 best[key] = min(best.get(key,item),item)
+    print("straight",straight)
+    assert straight==[1135,1007,1204,1015,1201,1026,1184,1186,1048]
     print("held",held,"counts",sorted(records.items(),key=str))
     assert [records[n,"mouth"] for n in (3607,3608,3611,3626)]==[327,163,363,354]
     assert not any(m=="pair" for n,m in records)
