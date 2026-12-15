@@ -35,4 +35,5 @@ proofs/FastReset.v
 proofs/CameraRequest.v
 proofs/FlagPoll.v
 proofs/EarlyGround.v
+proofs/Brake868.v
 proofs/MainTheorem.v
