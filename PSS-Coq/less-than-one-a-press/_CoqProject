@@ -32,4 +32,6 @@ proofs/Before1190.v
 proofs/Exit1186.v
 proofs/RearWalk.v
 proofs/FastReset.v
+proofs/CameraRequest.v
+proofs/FlagPoll.v
 proofs/MainTheorem.v
