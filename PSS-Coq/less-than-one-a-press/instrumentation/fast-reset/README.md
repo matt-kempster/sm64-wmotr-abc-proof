@@ -56,6 +56,8 @@ Of 841,788 retained returns, none reported a sign-changing turn on 1189 or even 
 
 ## Decision
 
+[The early freefall check](early-ground.md) found a continuous road underneath the observed straight lane. On the 26 surveyed road faces, a quarter step with nonincreasing Z can lose at most 28.53 units of exact height. Leaving the road near the 1129 and 1136 corner would take a different approach. The modeled exits there send Mario west.
+
 For this fast setup, further stick changes during uninterrupted deceleration have little promise. A change of action or terrain outcome would need to intervene. An independent lead with enough speed on the upper road is the [1192 route](../bypass-1192/README.md). It has −318.163 but only 32.642 units of westward motion. The question there is whether a late turn can point Mario west near 1038 without sending him back toward 1041.
 
 ## Reproduction

@@ -77,17 +77,24 @@ struct First {
     void step(int,float,float,float,int,float,float) {}
     void touch(int,float,int w,float,float,float) { corner |= bend(w); }
 };
-// Diagnostic only: grant all 2047 negative-Z sine bins at the mouth,
+// Diagnostic only: grant all 2047 negative-Z movement bins at the mouth,
 // keep low four yaw bits zero, use the same ground approximation.
-// Count flight only before contact and before passing the near end of 1136.
-int yawTrial(M m, int yaw) {
+// Check for flight on every update from 3615 until the first push by the
+// bend, passing the far end of 1135, or losing the original speed budget.
+int yawTrial(M m, int yaw, int index, ofstream& air) {
     m.a=yaw;
-    for(int i=1;i<=70;i++) {
+    for(int i=1;i<=77;i++) {
         First obs;
+        M prev=m;
         int w=frame(m,obs);
         if(obs.corner) return 0;
-        if(m.z<=-3761) return 1;
-        if(w==-1) return 2;
+        if(w==-1) {
+            #pragma omp critical
+            air<<index<<' '<<yaw<<' '<<i<<' '<<m.s<<' '<<m.a<<' '<<m.x<<' '<<m.y<<' '<<m.z
+               <<' '<<prev.f<<' '<<m.f<<'\n';
+            return 2;
+        }
+        if(m.z<=-4473) return 1;
         if(w<0 || m.z>4067) return 3;
     }
     return 4;
@@ -128,11 +135,12 @@ int main() {
     obs.before.show("before");
     obs.through.show("through");
     // cos(yaw)>0 exactly at table indices -1023 through 1023.
+    ofstream air("corridor-air.txt"); air<<setprecision(16);
     long long counts[5]={};
     #pragma omp parallel for schedule(dynamic) reduction(+:counts[:5])
     for(int i=0;i<int(starts.size());i++)
         for(int j=-1023;j<=1023;j++)
-            counts[yawTrial(starts[i],16*j)]++;
+            counts[yawTrial(starts[i],16*j,i,air)]++;
     cout<<"yaw grid corner/depth/air/other-exit/timeout";
     for(auto c:counts) cout<<' '<<c;
     cout<<'\n';

@@ -46,6 +46,12 @@ def replay(movie, held):
             v = read("forwardVel")
             if n==mouth:
                 assert v==mouth_v and -6869<=x<=-5845 and y>-4600 and z<=4067
+            if stick==(-38,-128):
+                if n==3657:
+                    assert 1139 in walls and walls[-1]==1140
+                    assert v==331.88385009765625 and read("faceAngle[1]")==13013
+                if n==3670:
+                    assert 997 in walls and y<TARGET[1]-652
             if prior*v<0:
                 turns.append((n,walls[-1]))
             if bend is None and z<=-4200:

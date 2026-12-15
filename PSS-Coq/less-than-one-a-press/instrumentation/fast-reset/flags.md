@@ -55,7 +55,7 @@ Holding (0, 127) from 3689 gives +302.931793 immediately and +306.194519 on 3711
 | `update_mario_sound_and_camera` | 1 |
 | `update_mario_inputs` | 1 |
 
-**Remaining proof obligation.** For the moving 3614 crossing through the poll before first contact with 1135, show that every allowed controller history stays on the eligible action path, avoids the clearing sites, and carries the polled field to the guard. Include pauses and camera transitions. The write model does not by itself prove that every intervening store is covered, that no indirect or other translation-unit write intervenes, or that a geometric event cannot change the action. For example, a [separate intro routine](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_cutscene.c#L1764-L1769) also clears the request. A full gameplay proof must justify excluding such paths. The observed freefall makes an earlier ground exit worth looking for. It would have to occur while Mario still has a useful heading.
+**Remaining proof obligation.** For the moving 3614 crossing through the poll before first contact with 1135, show that every allowed controller history stays on the eligible action path, avoids the clearing sites, and carries the polled field to the guard. Include pauses and camera transitions. The write model does not by itself prove that every intervening store is covered, that no indirect or other translation-unit write intervenes, or that a geometric event cannot change the action. For example, a [separate intro routine](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_cutscene.c#L1764-L1769) also clears the request. A full gameplay proof must justify excluding such paths. The [early freefall study](early-ground.md) now bounds the drop on the ordinary road and checks the corner at 1136. A departure from that road with a useful heading remains open.
 
 ## Reproduction
 
@@ -67,4 +67,4 @@ $study = "$pss/instrumentation/fast-reset"
 & $python -B "$study/moving_flags.py" $movie
 ```
 
-Run the [full project audit](../../docs/guide.md#checking-the-speed-proof) in Ubuntu. Both modules feed [pss_speed_boundary](../../proofs/MainTheorem.v). The 29-module audit passes with six allowed foundations. The replay observations and absence of a known controller-only pickup remain separate from the formal results.
+Run the [full project audit](../../docs/guide.md#checking-the-speed-proof) in Ubuntu. Both modules feed [pss_speed_boundary](../../proofs/MainTheorem.v). The 30-module audit passes with six allowed foundations. The replay observations and absence of a known controller-only pickup remain separate from the formal results.
