@@ -9,7 +9,7 @@ Test whether the final wall query with contact could end at each reversed
 point, including a pre-movement correction at the boundary of the updates.
 This covers regular lower (24) and upper (50) pushes in either order,
 including multiple simultaneous triangle hits in a static query. The
-query assumptions are listed in last_contact(). Air, action changes,
+query assumptions are listed in exclude_last_contact(). Air, action changes,
 footing on another layer, a different velocity or query height, dynamic
 walls, canceled steps, extra displacements and altered collision rules
 are outside this check. It does not exclude other approaches to 1044.
@@ -134,7 +134,7 @@ def overlaps(box,ys):
     return {i for i in INITIAL[ys] if contact_box(box,i,ys)}
 
 
-def last_contact(p,ys):
+def exclude_last_contact(p,ys,z_slack=0):
     # Static wall query, center inside the level, test Y in either HEIGHTS
     # interval. These cover base Y in [-2120,-2070] or [-2000,-1960]
     # at offsets 30 and 60. Further assume the projected triangle and
@@ -145,7 +145,7 @@ def last_contact(p,ys):
     # including a correction before the first quarter. Do not limit this
     # to sign-changing reflections or to a single wall.
     x,z = map(F,p)
-    survivors = set()
+    isolated = set()
     for i,box in INITIAL[ys].items():
         # Require an i hit. Bound the possible total contributions of
         # every simultaneous hit, narrow the input box, repeat.
@@ -155,8 +155,9 @@ def last_contact(p,ys):
                 break
             def back(value,axis):
                 ns = [WALLS[j][0][axis] for j in hits]
-                return (value-1-100*sum(max(n,0) for n in ns),
-                        value+1-100*sum(min(n,0) for n in ns))
+                slack = 1 + (z_slack if axis==2 else 0)
+                return (value-slack-100*sum(max(n,0) for n in ns),
+                        value+slack-100*sum(min(n,0) for n in ns))
             xl,xh = back(x,0)
             zl,zh = back(z,2)
             a,b,h,k = box
@@ -172,8 +173,9 @@ def last_contact(p,ys):
             assert overlaps(box,ys)=={i} and i==1183
             assert WALLS[i][0]==(-1,0,0,2275)
             assert min(abs(2275-x-r) for r in (24,50))>1
-            survivors.add(i)
-    return survivors
+            isolated.add(i)
+    # Report planes rejected only by the final 24/50 separation check.
+    return isolated
 
 
 def reverse():
@@ -181,8 +183,8 @@ def reverse():
         points = {dest}
         for q in range(7):
             for p in points:
-                assert last_contact(p,HEIGHTS[0])==({1183} if q in (5,6) else set())
-                assert not last_contact(p,HEIGHTS[1])
+                assert exclude_last_contact(p,HEIGHTS[0])==({1183} if q in (5,6) else set())
+                assert not exclude_last_contact(p,HEIGHTS[1])
             points = quarter(points,SPEED+q//4)
             if dest==TARGET:
                 print("1802",q+1,"quarters earlier",sorted(points))
@@ -208,7 +210,50 @@ def reverse():
             # The other four points fail on the third reversed quarter.
             assert not points
 
-def replay(movie):
+def other_arrivals():
+    # Three reached positions at which the assisted motion fails to have
+    # even one complete incoming ground update. This checks only the
+    # exact coordinates and supplied motion from verify.py.
+    for line in (HERE/"arrivals.txt").read_text().splitlines():
+        name,x,y,z,*_ = line.split()
+        if name not in ("inner","tight","short"):
+            continue
+        points = {(float(x),float(z))}
+        for q in range(2 if name=="inner" else 4):
+            assert points
+            for p in points:
+                for ys in HEIGHTS:
+                    exclude_last_contact(p,ys)
+            points = quarter(points,SPEED)
+        assert not points
+        print(name,"no predecessor after",q+1,"reverse quarters")
+
+
+def deck_strip():
+    # angles.cpp gives this entire consecutive strip. Group the possible
+    # endpoints by X and allow every Z between their extremes in the last
+    # contact test. Keep the reverse additions themselves discrete.
+    points = {(1802,-4154-k/2048) for k in range(800,1691)}
+    for q in range(7):
+        for x in {x for x,z in points}:
+            zs = [F(z) for a,z in points if x==a]
+            center = (min(zs)+max(zs))/2
+            spread = (max(zs)-min(zs))/2
+            for ys in HEIGHTS:
+                exclude_last_contact((x,center),ys,spread)
+        points = quarter(points,SPEED+q//4)
+        print("Strip",q+1,"quarters earlier",len(points),"predecessors")
+        if q==5:
+            highest_deck = max(floor_y(*p,1583) for p in points)
+    assert {x for x,z in points}=={2332.990234375}
+    rail = min(floor_y(*p,888) for p in points)
+    assert rail-highest_deck>100
+    print("Minimum drop from 888 to 1583",rail-highest_deck)
+    assert len(points)==1782 and not quarter(points,SPEED+1)
+    return points
+
+
+def replay(movie,rail):
     g = PRIOR["game"]
     pool = [f"gObjectPool[{i}]" for i in range(240)]
     box, = [p for p in pool if g.read(p+".behavior") == g.address("bhvExclamationBox")
@@ -317,6 +362,50 @@ def replay(movie):
             assert xz()==(R["X"],-4663.193359375) and finish()
             print("Pickup at corrected height, from",pos,y,"via",dest)
 
+    # All static hits at X = 1802, plus a one-float miss at each end.
+    # Recompute the height on 1518 before each prepared trial.
+    exact,won = [],[]
+    for k in range(799,1692):
+        g.load_state(at)
+        z = -4154-k/2048
+        y = floor_y(1802,z)
+        for j,v in enumerate((1802.,y,z)):
+            put(f"pos[{j}]",v)
+        put("floorHeight",y)
+        assert read("floor")==g.address("sSurfacePool[835]")
+        step()
+        step()
+        assert last_wall() in (1044,1049)
+        step()
+        step()
+        if xz() in R["TARGETS"]:
+            assert read("pos[1]")==R["Y"] and read("faceAngle[1]")==R["YAW"]
+            assert read("forwardVel")==-R["SPEED"]
+            exact.append(k)
+        if finish():
+            won.append(k)
+    print("JP pickups at X 1802",len(won),"exact",exact)
+    assert won==list(range(800,1691)) and exact==list(range(970,979))
+
+    # Standalone first-quarter experiment. The reversed rail point is
+    # normally mid-update. Start an update there with one extra unit of
+    # speed to reproduce the next quarter after deceleration.
+    for x,z in sorted(rail):
+        g.load_state(before)
+        y = floor_y(x,z,888)
+        for j,v in enumerate((x,y,z)):
+            put(f"pos[{j}]",v)
+        put("floor",g.address("sSurfacePool[205]"))
+        put("floorHeight",y)
+        put("forwardVel",SPEED+2)
+        step()
+        assert not ENTRY["pushes"](g) and read("forwardVel")==SPEED+1
+        assert read("pos[0]")==2256.947265625 and read("pos[1]")==y
+        assert read("floor")==g.address("sSurfacePool[900]")
+        assert read("floorHeight")==floor_y(*xz(),1583)
+        assert read("action")==V["AIR"] and y-read("floorHeight")>100
+    print("Isolated rail quarters leaving ground",len(rail))
+
     # Vary only Z before 1185. Count the trajectories that reflect on
     # 1185/1186, turn on 1044, enter the original 890 exactly and collect.
     hits=[]
@@ -358,4 +447,5 @@ if __name__=="__main__":
     ap.add_argument("movie",type=Path)
     args = ap.parse_args()
     reverse()
-    replay(args.movie)
+    other_arrivals()
+    replay(args.movie,deck_strip())

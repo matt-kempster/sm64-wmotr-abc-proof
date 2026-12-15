@@ -1,0 +1,19 @@
+888832 on deck, 888832 on 1044, 9 exact, 891 paired, 9 both, 9 distinct targets
+-4154.82519531 to -4154.390625, span 891 values, paired
+-4154.47753906 to -4154.47363281, span 9 values, exact
+tight at -308.486663818
+turns 736 pairs 0 air 0 ordered 0
+1 speed band 10623507..10623508 324.203704834 324.203735352
+1 speed band 10623511..10624825 324.203826904 324.243927002
+1317 / 541110 speeds
+-1 speed band 10623507..10623508 324.203704834 324.203735352
+-1 speed band 10623511..10624825 324.203826904 324.243927002
+1317 / 541110 speeds
+east at 277.529937744
+turns 1283 pairs 0 air 0 ordered 0
+inner at 273.092468262
+turns 1156 pairs 0 air 0 ordered 0
+outer at -235.169250488
+turns 1196 pairs 0 air 0 ordered 0
+short at 206.761810303
+turns 1292 pairs 0 air 0 ordered 0
