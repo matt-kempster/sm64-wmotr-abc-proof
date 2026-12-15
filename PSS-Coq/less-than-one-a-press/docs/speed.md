@@ -6,6 +6,10 @@
 
 nim identified T11. Kieran made the high-speed and T11 reference recordings. The zero-A replays use the ordinary PSS spawn after preparing the castle window approach. No Mario state is supplied inside the slide in these runs. The [guide](guide.md) describes the separate half-press convention.
 
+## Speed remaining at sample 3695
+
+[Before1190.v](../proofs/Before1190.v) combines the East release result with a particular movement schedule. With at most one unit of sideways reset speed, 19 backward air moves losing at least 0.849 each, three holds, 20 walking moves losing at least 1.099 each and 69 unit losses, the remaining magnitude is below 294.02. At most 48 unit losses fit the −314.696167 target. The faster [controller approach](../instrumentation/before-1190/README.md) reaches −293.883850. An independent ground-step obstruction at the exact target survives a larger starting speed. These constraints leave different schedules and nearby positions open.
+
 ## Speeds reached with the controller
 
 The [release replay check](../instrumentation/charge-conditions/README.md) confirms that both lower records satisfy the tighter numerical conditions of the [release theorem](charging-limit.md). The [nearby search at 310](../instrumentation/near-charge/README.md) found close returns only on 982 and 1131 in the sampled backward movements. A separate geometric check of 21 closer rail tops leaves no candidate for the specified same-height landing even with several simultaneous walls. A [new 982 replay](../instrumentation/into-1042/README.md) brings Mario within 0.000782 horizontal units of the prepared 1042 exit with a 48.638 speed deficit.

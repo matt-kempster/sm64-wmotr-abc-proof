@@ -10,6 +10,8 @@ The [speed report](docs/speed.md) records five controller-reached charging spots
 
 ## Route status
 
+**[Changing the approach before 1190](instrumentation/before-1190/README.md)** leaves the controller route open. The last nine ordinary ground quarters into the exact 3695 position require a drop of at least 108.3259 units across the known pickup interval at yaw −7505. JP enters freefall above a 100-unit drop. A nearby assisted route through 1041 reaches −314.696167 and yaw −7505 on time, 13.172 horizontal units away, and collects at 3873 with inherited A. The Rocq capstone checks conditional speed and wall bounds and the two floor-height comparisons. The full reverse search is separate.
+
 **[Earlier takeoff via 1190](instrumentation/air-1190/README.md)** gives a controller-reached position two updates after 1042. The unmodified run hits 1190 and 1189 but returns to 1041. Supplying yaw −7505 and any of 4,552 consecutive speed magnitudes from 314.696167 to 314.835052 in the negative direction produces an earlier T11 launch, a 1033 landing without Z and a box-star pickup with inherited A. The reached state is −293.660492 at yaw −11479. The smallest gap in that interval is 21.035675 speed and 21.830°. The controller connection is open.
 
 **[Airborne approaches to 1044](instrumentation/air-1044/README.md)** leave the controller connection open. From a prepared rail 888 drop, a delayed dive reaches 1044 at yaw −11646 and only −48.75 speed. Landing at the exact X = 1802 setup triggers a butt slide. The next move stores 100 speed and the turn leaves 88.62. A separate controller return from floor 982 gets airborne near T11 at +272.603. It hits 903 alone or can ground-pound onto 1033 at zero speed. No tested route collects the star.
