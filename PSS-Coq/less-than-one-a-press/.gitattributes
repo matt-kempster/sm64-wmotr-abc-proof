@@ -1,7 +1,8 @@
 *.sh text eol=lf
 *.py text eol=lf
 *.v text eol=lf
-# Preserve clightgen's exact map output. The pipeline checks it with cmp.
+# Preserve clightgen output. The pipeline compares it byte for byte.
+generated/*_pss_camera.v whitespace=-blank-at-eol,-blank-at-eof
 generated/*_pss_collision.v whitespace=-blank-at-eol,-blank-at-eof
 *.c text eol=lf
 Makefile text eol=lf

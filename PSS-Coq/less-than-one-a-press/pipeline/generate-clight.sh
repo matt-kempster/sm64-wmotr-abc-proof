@@ -16,7 +16,10 @@ export CLIGHTGEN_SOURCE_ROOT="$work/pinned-sm64"
 export CLIGHTGEN_PROJECT_ROOT="$PWD"
 mkdir -p "$CLIGHTGEN_SOURCE_ROOT"
 git -c "safe.directory=$repo" -C "$repo" archive --format=tar "$revision" \
-    include levels/pss/areas/1/collision.inc.c | tar -xf - -C "$CLIGHTGEN_SOURCE_ROOT"
+    include levels/pss/areas/1/collision.inc.c 'levels/*.h' 'src/*.h' \
+    src/game/camera.c src/game/behaviors/intro_peach.inc.c src/game/behaviors/intro_lakitu.inc.c \
+    src/game/behaviors/end_birds_1.inc.c src/game/behaviors/end_birds_2.inc.c \
+    src/game/behaviors/intro_scene.inc.c | tar -xf - -C "$CLIGHTGEN_SOURCE_ROOT"
 
 common=(
   -nostdinc -fstruct-passing
@@ -34,9 +37,14 @@ for version in us jp; do
   bash "$SSL_ROOT/pipeline/clightgen.sh" "$PWD/inputs/pss_collision.c" \
     "levels/pss/areas/1/collision.inc.c (project wrapper)" "VERSION_${version^^}" \
     "$work/$file" "${common[@]}" "${flags[@]}"
-  if [[ "${1:-}" == --check ]]; then
-    cmp "$work/$file" "generated/$file"
-  else
-    cp "$work/$file" "generated/$file"
-  fi
+  camera="${version}_pss_camera.v"
+  bash "$SSL_ROOT/pipeline/clightgen.sh" "$CLIGHTGEN_SOURCE_ROOT/src/game/camera.c" \
+    "src/game/camera.c" "VERSION_${version^^}" "$work/$camera" "${common[@]}" "${flags[@]}"
+  for unit in "$file" "$camera"; do
+    if [[ "${1:-}" == --check ]]; then
+      cmp "$work/$unit" "generated/$unit"
+    elif ! cmp -s "$work/$unit" "generated/$unit"; then
+      cp "$work/$unit" "generated/$unit"
+    fi
+  done
 done

@@ -4,6 +4,8 @@
 
 generated/us_pss_collision.v
 generated/jp_pss_collision.v
+generated/us_pss_camera.v
+generated/jp_pss_camera.v
 proofs/Mesh.v
 proofs/FloorWindow.v
 proofs/Source.v
