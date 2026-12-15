@@ -2,7 +2,7 @@
     the JP continuations. The projected road cuts are checked on the two
     generated maps. As in Transport1042, crossing the cuts, the initial
     speed ceilings and the per-step travel conditions are hypotheses. *)
-From Coq Require Import Bool Reals Lra.
+From Coq Require Import List Bool Reals Lra.
 From PSS.Proofs Require Import InsideRail Transport1042 Transport1044 Direct1185.
 Import Transport1042.
 
@@ -73,13 +73,49 @@ Proof.
   pose proof (at_most _ _ _ _ 54 _ S V ltac:(lra) ltac:(lra)). lra.
 Qed.
 
+(** Start with the movement after the measured turn at 1135. The
+    1048 test ends at its departure. The 1183 test ends two updates
+    before its departure and uses the same projection as via_1183. *)
+Definition after_bend d :=
+  forall wx wz x z v s l e,
+    wx <= -5807 -> Direct1185.short_road d wx wz x z l ->
+    steps v s l e -> v <= 352784/1000 ->
+    (1500 <= x -> -3703 <= z -> fast+9 <= s -> 547 < e) /\
+    (forall tx tz, 2224 <= tx -> -4030 <= tz ->
+      2/5*(tx-x)+(tz-z) <= 34 -> fast+8 <= s -> 152 < e).
+
+Lemma bend d : data d = true -> after_bend d.
+Proof.
+  intros H wx wz x z v s l e X (z6&z7&z9&G6&G7&G9&L) S V.
+  unfold fast.
+  unfold data in H. apply andb_true_iff in H as [_ T].
+  pose proof (gate_bound d (slice 5) _ T ltac:(cbn [slice cuts nth In]; tauto) G6) as K6.
+  change ((-1) * (z6 - (-4217)) <= 0) in K6.
+  pose proof (gate_bound d (slice 6) _ T ltac:(cbn [slice cuts nth In]; tauto) G7) as K7.
+  change (1 * (z7 - (-5634)) <= 0) in K7.
+  pose proof (gate_bound d (slice 8) _ T ltac:(cbn [slice cuts nth In]; tauto) G9) as K9.
+  change (1 * (z9 - (-5702)) <= 0) in K9.
+  pose proof (project (-2003-wx) (z6-wz) 100000 0 ltac:(lra)).
+  pose proof (project 1972 (z7-z6) 81208 (-58353) ltac:(lra)).
+  pose proof (project 651 (z9-z7) 100000 0 ltac:(lra)).
+  split.
+  - intros A B U.
+    pose proof (project (x-620) (z-z9) 40290 91524 ltac:(lra)).
+    pose proof (at_most _ _ _ _ 24 _ S V ltac:(lra) ltac:(lra)). lra.
+  - intros tx tz A B D U.
+    pose proof (project (x-620) (z-z9) 37136 92840 ltac:(lra)).
+    pose proof (at_most _ _ _ _ 25 _ S V ltac:(lra) ltac:(lra)). lra.
+Qed.
+
 Definition boundary := limits InsideRail.us /\ limits InsideRail.jp /\
-                       via_1183 InsideRail.us /\ via_1183 InsideRail.jp.
+                       via_1183 InsideRail.us /\ via_1183 InsideRail.jp /\
+                       after_bend InsideRail.us /\ after_bend InsideRail.jp.
 
 Theorem checked : boundary.
 Proof.
   pose proof maps_checked as M. unfold maps in M. apply andb_true_iff in M as [U J].
-  exact (conj (travel _ U) (conj (travel _ J) (conj (rear _ U) (rear _ J)))).
+  exact (conj (travel _ U) (conj (travel _ J) (conj (rear _ U) (conj (rear _ J)
+         (conj (bend _ U) (bend _ J)))))).
 Qed.
 
 End Exit1186.

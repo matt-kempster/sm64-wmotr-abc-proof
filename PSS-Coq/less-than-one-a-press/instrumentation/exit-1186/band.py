@@ -94,4 +94,10 @@ def verify(movie):
 if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("movie",type=Path)
-    verify(parser.parse_args().movie)
+    parser.add_argument("--planes",type=Path)
+    args = parser.parse_args()
+    if args.planes:
+        out = [tuple(map(int,row.split()[:2])) for row in args.planes.read_text().splitlines()]
+        assert sorted(out)==([(1044,i) for i in range(-8938542,-8937895)] +
+                             [(1186,i) for i in range(LO,HI+1)])
+    verify(args.movie)

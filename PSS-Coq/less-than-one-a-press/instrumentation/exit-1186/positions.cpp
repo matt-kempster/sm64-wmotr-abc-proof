@@ -1,4 +1,4 @@
-// Record every ground push involving the 1186 plane on the sampled approaches.
+// Record pushes near 1186 and turns off the upstream planes.
 #include "../late-1042/search/motion.h"
 struct Hit {
     bool a=false,b=false;
@@ -15,7 +15,8 @@ int main(){
             M before=m;
             Hit h;
             int w=frame(m,h);
-            if(h.a || h.b || (fabs(m.x-2201.92f)<100 && fabs(m.z+4782.8f)<100)){
+            if(w==1044 || w==1049 || w==1048 || w==1050 || w==1183 || w==890 ||
+               h.a || h.b || (fabs(m.x-2201.92f)<100 && fabs(m.z+4782.8f)<100)){
                 printf("%d %d %d %d %d",id,k,w,h.a,h.b);
                 before.print();m.print();puts("");
             }
