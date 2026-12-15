@@ -20,7 +20,7 @@ def movement(g,floors):
             g.read("gCameraMovementFlags")&0x2000,read("area.camera.mode"))
 
 
-def replay(movie,held,sweep):
+def replay(movie,held,sweep,alternate=False):
     g,floors = S["start"](movie,held)
     def tick(pad=N,keep=held):
         S["tick"](g,pad,keep)
@@ -29,26 +29,30 @@ def replay(movie,held,sweep):
 
     for pad in S["paths"]()["fast44"][:22]:
         tick(pad)
-    tick(FIRST)
+    tick((8,11,-39) if alternate else FIRST)
+    bend = 3638 if alternate else 3637
+    wall = 1139 if alternate else 1135
     assert g.read("gMarioState.actionState")==1 and g.read("gMarioState.actionArg")==0
     assert g.read("gCameraMovementFlags")&0x2000
     before = {}
     log = {}
-    for n in range(3608,3638):
+    for n in range(3608,bend+1):
         before[n] = g.save_state()
         tick(MOVE if n==3608 else N)
         row = log[n] = state()
         assert row[4]==E["DECEL"] and row[6:]==(16,0x2000,9)
-        if n<3637:
-            assert row[0][0]==-5900.7216796875 and row[3]==0
-        if n in (3608,3614,3636,3637):
+        if n<bend:
+            assert row[3]==0
+            if not alternate:
+                assert row[0][0]==-5900.7216796875
+        if n in (3608,3614,bend-1,bend):
             print("ordinary",held,n,row,flush=True)
     assert log[3614][2]==-376.783966064453125
-    assert log[3637][2:4]==(353.783966064453125,15514)
-    assert ENTRY["pushes"](g)[-1]["surface"]+683==1135
+    assert log[bend][2:4]==((352.783966064453125,6614) if alternate else (353.783966064453125,15514))
+    assert ENTRY["pushes"](g)[-1]["surface"]+683==wall
 
     # Start pauses after movement. Resume using Start alone, never A.
-    for start in range(3608,3637):
+    for start in range(3608,bend):
         g.load_state(before[start])
         tick((0x1000,0,-120))
         assert state()==log[start] and g.read("sCurrPlayMode")==2
@@ -56,10 +60,10 @@ def replay(movie,held,sweep):
             tick((0x1000 if i==16 else 0,96 if i==11 else 0,-96 if i in (6,8) else 0))
             assert state()==log[start] and g.read("gMenuLineNum")==1
         assert g.read("sCurrPlayMode")==0
-        for n in range(start+1,3638):
+        for n in range(start+1,bend+1):
             tick()
             assert state()==log[n]
-    print("pause",held,29,flush=True)
+    print("pause",held,bend-3608,flush=True)
     if not sweep:
         return
 
@@ -91,7 +95,7 @@ def replay(movie,held,sweep):
         for mask in MASKS:
             for mode in range(3):
                 g.load_state(before[3608])
-                for n in range(3608,3638):
+                for n in range(3608,bend+1):
                     phase = n%2
                     b = mask if not phase or mode==0 else (0 if mode==1 else mask^0x603f)
                     tick((b,127 if phase else -128,127 if n%4<2 else -128),keep)
@@ -101,7 +105,7 @@ def replay(movie,held,sweep):
 
     # One full unbuttoned raw stick screen at the actual reset, a second
     # on the next flat update, and a third on the mouth crossing.
-    if held:
+    if held and not alternate:
         for n in (3608,3609,3614):
             counts = Counter()
             for x in range(-128,128):
@@ -122,6 +126,7 @@ if __name__=="__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("movie",type=Path)
     ap.add_argument("--sweep",action="store_true")
+    ap.add_argument("--alternate",action="store_true",help="test the 1139 line without the three full stick screens")
     args = ap.parse_args()
     for held in (False,True):
-        replay(args.movie,held,args.sweep)
+        replay(args.movie,held,args.sweep,args.alternate)

@@ -31,30 +31,36 @@ def explore(movie):
                         continue
                     assert read("actionArg")==0 and read("forwardVel")==-383.7839660644531
                     key = (*read("pos"),read("faceAngle[1]"),read("area.camera.yaw"))
-                    if key not in carried:
-                        carried[key] = [(x,y),0]
-                    carried[key][1]+=1
+                    carried.setdefault(key,[]).append((x,y))
             print("raw other",stopped,"representatives",len(carried),flush=True)
-            assert stopped+sum(n for _,n in carried.values())==65536
+            assert stopped+sum(map(len,carried.values()))==65536
 
         count = Counter()
         weight = Counter()
         positions = {}
         east = (-10000,)
         seen = set()
-        for stick,multiplicity in [*carried.values(),((11,-39),0),((-128,-128),0)]:
+        alternate = Counter()
+        # Also replay every remaining stick in the groups whose representative
+        # left on 1139, so the alternate result needs no grouping assumption.
+        trials = [(group[0],len(group),group[1:]) for group in carried.values()]
+        for stick,multiplicity,more in trials:
+            sample = stick in [(11,-39),(-128,-128)]
             g.load_state(cp)
             tick((8,*stick))
             x0 = read("pos[0]")
             turns = []
             maximum = (-10000,)
+            touched = set()
             for n in range(3608,3801):
                 tick(MOVE if n==3608 else N)
                 v = read("forwardVel")
                 a = read("faceAngle[1]")
                 hits = [w["surface"]+683 for w in ENTRY["pushes"](g)]
                 assert not ENTRY["pair"](g),(stick,n)
-                if not multiplicity and n in (3608,3614,3636,3637,3638,3683,3684):
+                if n<=3638:
+                    touched.update(hits)
+                if sample and n in (3608,3614,3636,3637,3638,3683,3684):
                     print("example",held,stick,n,*read("pos"),v,a,hits)
                 if read("action")!=E["DECEL"] or v==0:
                     break
@@ -72,16 +78,22 @@ def explore(movie):
             if turns:
                 branch = turns[0]
                 assert branch in ((3637,1135,15514),(3638,1139,6614))
+                if not multiplicity:
+                    assert branch[1]==1139
                 if branch[1]==1139:
+                    trials.extend((other,0,[]) for other in more)
+                    alternate[(1135 in touched,1136 in touched)]+=1
                     east = max(east,maximum)
                     seen.add(tuple(t for t in turns if t[0]<=3684))
             else:
-                assert n==3614 and v==0
+                assert n==3614 and v==0 and multiplicity
                 branch = (n,0,a)
             if multiplicity:
                 count[branch]+=1
                 weight[branch]+=multiplicity
                 positions.setdefault(branch,[]).append(x0)
+        assert sum(alternate.values())==weight[3638,1139,6614]==242
+        print("1139 contacts with 1135 and 1136",alternate)
         print("held",held,count,"weighted",weight)
         for k,q in positions.items():
             print(k,len(set(q)),min(q),max(q))

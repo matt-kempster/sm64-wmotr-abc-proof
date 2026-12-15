@@ -10,6 +10,8 @@ The [speed report](docs/speed.md) records five controller-reached charging spots
 
 ## Route status
 
+**[After the fast yaw reset](instrumentation/fast-reset/README.md)** — No tested input turned Mario early at −376.783966. Changing the stick one update before the reset can select 1139 as the turning wall. All 242 such sticks still touched 1135 first. The alternate spends too much time crossing between rails. Rocq verifies the local branch that skips action choices while the first-person input bit is set.
+
 **[The last backward walk before C-up](instrumentation/rear-walk/README.md)** can change the camera while leaving Mario's movement unchanged. The same next input then takes him through the chute or sends him back into the room. Across 1,207 retained returns neither A history reached T11. The fast −376.783966 exit faces straight up the chute. The conditional Rocq ceiling of 364.671 for an ordinary turn falls short of both tested 1186 departures under the road bounds.
 
 **[What controls the uphill return](instrumentation/controller-routing/README.md)** — Early stick and camera input can tune speed and facing. A controller run reaches +319.696167 with odd yaw +3111, far from 1186. On the even-yaw route all 65,536 sticks immediately after 1008 give the same movement for that update. New conditional checks narrow the short reflection paths to 1189 and 1044. The complete input-only route remains open.

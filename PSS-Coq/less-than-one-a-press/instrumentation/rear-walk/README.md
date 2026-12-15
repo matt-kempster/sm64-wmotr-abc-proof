@@ -59,7 +59,7 @@ The [1186 travel theorem](../exit-1186/README.md#what-rocq-checks) starts with t
 
 ## Where to look next
 
-The yaw-zero sidestep already beats both speed requirements. Prioritize a change of movement or wall direction after that reset, before 1135. Keep the camera yaw even when movement matches. The [reflection checks](../controller-routing/README.md#which-reflections-can-change-the-result) constrain which ordinary turns can reach the even finish. A separate possibility is to redirect the [fast 1192 return](../bypass-1192/README.md) westward near 1038.
+The yaw-zero sidestep already beats both speed requirements. The [follow-up](../fast-reset/README.md) found no steering after that reset. An earlier input can make 1139 determine the reflection after contact with 1135. The resulting turns lose too much time. The [reflection checks](../controller-routing/README.md#which-reflections-can-change-the-result) constrain which ordinary turns can reach the even finish. A separate possibility is to redirect the [fast 1192 return](../bypass-1192/README.md) westward near 1038.
 
 ## Reproduction
 
