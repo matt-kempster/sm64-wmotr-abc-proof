@@ -1,6 +1,6 @@
-"""Compare three unmodified controller arrivals with their JP assisted finishes.
+"""Compare four unmodified controller arrivals with their JP assisted finishes.
 
-The same controller prefixes as air-1044/starts.py put Mario on 1508.
+The same controller prefixes as air-1044/starts.py put Mario on 1508 or 1516.
 Only forwardVel and faceAngle[1] may be supplied at that point. Verify
 the single-variable controls and the box's specific child object.
 """
@@ -18,6 +18,8 @@ E, ENTRY, N = S["E"], S["ENTRY"], S["N"]
 CASES = {
     30480: ("positive",3621,(-119,111),(-14,-41),3695,-293.6604919433594,-11479,
             -314.7265930175781,-7505,3700,2),
+    22450: ("near44",3626,(-23,-75),(-23,-75),3700,-283.6192626953125,-17962,
+            -316.3664855957031,-7538,3707,2),
     9284: ("tight",3603,(-55,48),(99,80),3716,-271.453369140625,28208,
            -313.9797668457031,-7601,3721,2),
     10860: ("east",3603,(80,-14),(-31,-76),3689,-297.66046142578125,-18701,
@@ -61,7 +63,9 @@ def verify(movie,held,rows):
             if n>=end-5 or n==3584+len(pads):
                 record("prefix",n)
         assert read("forwardVel")==s and read("faceAngle[1]")==yaw
-        assert read("action")==E["DECEL"] and floors[read("floor")]==1508
+        assert read("action")==E["DECEL"] and floors[read("floor")]==(1516 if i==22450 else 1508)
+        if i==22450:
+            assert ENTRY["pushes"](g)[-1]["surface"]+683==1041
         point = g.save_state()
         for variant in ("unchanged","speed","yaw","both"):
             g.load_state(point)
@@ -72,7 +76,7 @@ def verify(movie,held,rows):
             for n in range(end+1,pair+1):
                 tick()
                 w = record(variant,n)
-                if variant=="both" and n==end+1:
+                if variant=="both" and n==end+(3 if i==22450 else 1):
                     assert 1190 in w and w[-1]==(1190 if i==10860 else 1189)
                 assert ENTRY["pair"](g)==(variant=="both" and n==pair)
         assert w==[903,1034] and read("action")==E["AIR"]
