@@ -10,6 +10,8 @@ The [speed report](docs/speed.md) records five controller-reached charging spots
 
 ## Route status
 
+**[When does C-up stop blocking control?](instrumentation/fast-reset/flags.md)** On the ordinary fast return, freefall restores stick control at 3689. Mario still has over 300 speed but moves away from T11. Centering the stick on 3608 lets him clear the request earlier at the cost of all his speed. Rocq classifies the input check for every action word. Whether a controller can clear it while carrying the fast departure into the first bend remains open.
+
 **[After the fast yaw reset](instrumentation/fast-reset/README.md)** — No tested input turned Mario early at −376.783966. Changing the stick one update before the reset can select 1139 as the turning wall. All 242 such sticks still touched 1135 first. The alternate spends too much time crossing between rails. Rocq verifies the local branch that skips action choices while the first-person input bit is set.
 
 **[The last backward walk before C-up](instrumentation/rear-walk/README.md)** can change the camera while leaving Mario's movement unchanged. The same next input then takes him through the chute or sends him back into the room. Across 1,207 retained returns neither A history reached T11. The fast −376.783966 exit faces straight up the chute. The conditional Rocq ceiling of 364.671 for an ordinary turn falls short of both tested 1186 departures under the road bounds.

@@ -10,7 +10,7 @@ DECEL = E["DECEL"]
 LOOK, IDLE, AIR = 0x0c000227, 0x0c400201, 0x0100088c
 
 
-def run(movie,held):
+def run(movie,held,sweep):
     g,floors = S["start"](movie,held)
     def tick(pad=N):
         S["tick"](g,pad,held)
@@ -81,6 +81,30 @@ def run(movie,held):
             assert bits()==(False,False)
         assert controls[0]==controls[1]
 
+    for b,action,speed in ((0x4000,0x0188088a,46.650001525878906),
+                           (0x2000,0x008008a9,0.0)):
+        g.load_state(flight)
+        tick((b,0,0))
+        assert bits()==(False,False)
+        assert read("action")==action and read("forwardVel")==speed
+        show("action"+hex(b),3689)
+
+    if sweep:
+        ranges = {}
+        for x in range(-128,128):
+            for y in range(-128,128):
+                g.load_state(flight)
+                tick((0,x,y))
+                assert bits()==(False,False)
+                assert read("action")==AIR and read("faceAngle[1]")==7978
+                dx,_,dz = read("vel")
+                assert dx>0 and dz>0
+                for key,v in (("speed",read("forwardVel")),("vx",dx),("vz",dz)):
+                    t = (v,x,y)
+                    lo,hi = ranges.get(key,(t,t))
+                    ranges[key] = min(lo,t),max(hi,t)
+        print("3689 raw sticks",held,ranges,flush=True)
+
     g.load_state(flight)
     for n in range(3689,3717):
         tick((0,0,127))
@@ -94,6 +118,7 @@ def run(movie,held):
 if __name__=="__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("movie",type=Path)
+    ap.add_argument("--sweep",action="store_true",help="all raw sticks on 3689")
     args = ap.parse_args()
     for held in (False,True):
-        run(args.movie,held)
+        run(args.movie,held,args.sweep)

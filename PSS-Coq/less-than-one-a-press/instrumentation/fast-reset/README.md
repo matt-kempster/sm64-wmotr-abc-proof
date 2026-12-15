@@ -39,7 +39,7 @@ The original line stays at X −5900.721680 from 3608 through 3636. Its turn on 
 
 The proof then uses CompCert's Clight small-step semantics on the **actual generated deceleration bodies**. Start after the floor-class query, with the Mario pointer in its parameter, the input field at offset 2 and a successful unsigned 16-bit load whose value has bit 0x10 set. The remaining input bits are arbitrary. The proof reads the field, takes the false branch of the negated test, and reaches the call to update deceleration speed with unchanged memory. It checks that the skipped branch includes the slide check, jump from landing, attack check, walking and crouch slide. Only the input temporary is set along this execution. The call itself and later movement are outside this result.
 
-[The slide camera](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/camera.c#L2507-L2518) sets the request. [Mario's input logic](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario.c#L1385-L1390) keeps honoring it on eligible actions. In these moving trials the game stays in slide camera mode 9. The [ordinary first-person exit buttons](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/camera.c#L2764-L2767) concern mode 6. Releasing C-up alone leaves the request set. An [eligible wall result or ground exit](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_moving.c#L1072-L1116) can still change movement. Persistence across the entire run is observed in gameplay and supported by source review. The proof does not establish it for every input history.
+[The slide camera](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/camera.c#L2507-L2518) sets the request. [Mario's input logic](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario.c#L1385-L1390) keeps honoring it on eligible actions. In these moving trials the game stays in slide camera mode 9. The [ordinary first-person exit buttons](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/camera.c#L2764-L2767) concern mode 6. Releasing C-up alone leaves the request set. An [eligible wall result or ground exit](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_moving.c#L1072-L1116) can still change movement. **Correction on persistence.** The request survives to the first bend in these moving trials. [It clears on freefall at 3689](flags.md) on the ordinary line. Centering the stick on 3608 also permits an early exit at zero speed. [CameraRequest.v](../../proofs/CameraRequest.v) characterizes uninterrupted persistence for histories of direct writes. [FlagPoll.v](../../proofs/FlagPoll.v) executes the request check for every action and input word. The connection from every possible controller history to those writes and actions before the bend is still open.
 
 ## How much freedom does changing X buy?
 
@@ -67,6 +67,8 @@ $study = "$pss/instrumentation/fast-reset"
 & $python -B "$study/controls.py" $movie --sweep
 & $python -B "$study/controls.py" $movie --alternate --sweep
 & $python -B "$study/lines.py" $movie
+& $python -B "$study/flags.py" $movie --sweep
+& $python -B "$study/moving_flags.py" $movie
 ```
 
 For the static calculation, use the existing [surface dump](../late-1042/search/README.md) in Ubuntu-24.04 from the workspace root.
