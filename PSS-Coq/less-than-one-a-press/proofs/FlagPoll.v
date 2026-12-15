@@ -94,8 +94,9 @@ Proof.
   destruct (zeq (i-13) 0); [assert (i=13) by lia; subst i; rewrite andb_true_r; exact H|apply andb_false_r].
 Qed.
 
+Definition denied (act : int) := Int.eq (Int.and act allow) Int.zero.
 Definition chosen (act : int) :=
-  if Int.eq (Int.and act allow) Int.zero then clear_request else record_input.
+  if denied act then clear_request else record_input.
 
 Definition temps le c a :=
   PTree.set M._t'11 (Vint a) (PTree.set M._t'10 (Vint c) le).
@@ -130,7 +131,7 @@ Proof.
                 [constructor|constructor|reflexivity].
            ++ reflexivity.
         -- reflexivity.
-        -- unfold chosen, temps in Y. destruct (Int.eq (Int.and a allow) Int.zero); exact Y.
+        -- unfold chosen, denied, temps in Y. destruct (Int.eq (Int.and a allow) Int.zero); exact Y.
 Qed.
 
 Lemma short_input raw :
@@ -214,43 +215,81 @@ Record poll (ge : genv) (le : temp_env) (m : mem) (b g : block)
 Definition operation f ge le m le' m' :=
   exec_stmt function_entry2 ge empty_env le m (fragment f) E0 le' m' Out_normal.
 
-Definition active table f :=
-  forall history start ge le m b g raw,
-    C.valid table history -> C.on start ->
-    poll ge le m b g (C.run history start) decel raw ->
+(** At the later movement guard, allow any further OR of other input
+    bits. This includes both conditional ORs after the poll. We require
+    the field to be carried to the guard, without assuming its bit value. *)
+Definition delivers (ge : genv) b (after : mem) f :=
+  exists pre tmp choices ret test tail,
+    fn_body f = Ssequence pre (Ssequence (F.guarded tmp choices)
+      (Ssequence (Ssequence (F.speed ret) test) tail)) /\
+    F.bypassed choices = true /\
+    forall le m k word more,
+      le ! M._m = Some (Vptr b Ptrofs.zero) ->
+      Mem.load Mint16unsigned after b 2 = Some (Vint word) ->
+      Mem.load Mint16unsigned m b 2 = Some (Vint (Int.or word more)) ->
+      @Smallstep.star _ _ Clight.step2 ge
+        (State f (Ssequence (F.guarded tmp choices)
+          (Ssequence (Ssequence (F.speed ret) test) tail)) k empty_env le m) E0
+        (State f (F.speed ret) (Kseq test (Kseq tail k)) empty_env
+          (PTree.set tmp (Vint (Int.or word more)) le) m).
+
+Lemma deliver ge b after f raw :
+  F.actual f -> offsets ge ->
+  Mem.load Mint16unsigned after b 2 = Some (Vint (Int.or raw F.bit)) ->
+  delivers ge b after f.
+Proof.
+  intros (pre&tmp&choices&ret&test&tail&B&R&Steps) (co&T&I&A) V.
+  exists pre,tmp,choices,ret,test,tail. split; [exact B|]. split; [exact R|].
+  intros le m k word more P H L. rewrite V in H. injection H as E. subst word.
+  assert (Q : Int.or (Int.or raw F.bit) more = Int.or (Int.or raw more) F.bit).
+  { rewrite !Int.or_assoc. now rewrite (Int.or_commut F.bit more). }
+  rewrite Q in L |- *. apply Steps with (block:=b); [exists co; auto|exact P|exact L].
+Qed.
+
+(** Any eligible action records the bit. The last conjunct applies only
+    if execution subsequently reaches the deceleration guard. *)
+Definition active table f movement :=
+  forall history start ge le m b g a raw,
+    C.valid table history -> C.on start -> denied a = false ->
+    poll ge le m b g (C.run history start) a raw ->
     Mem.valid_access m Mint16unsigned b 2 Writable ->
     exists le' m',
       operation f ge le m le' m' /\
       Mem.load Mint16signed m' g 0 = Some (Vint (C.run history start)) /\
       C.on (C.run history start) /\
       Mem.load Mint16unsigned m' b 2 =
-        Some (Vint (Int.or (Int.zero_ext 16 raw) F.bit)).
+        Some (Vint (Int.or (Int.zero_ext 16 raw) F.bit)) /\
+      delivers ge b m' movement.
 
-Lemma moving table f : C.screen table = true -> fragment f = clause -> active table f.
+Lemma moving table f movement : C.screen table = true -> fragment f = clause ->
+  F.actual movement -> active table f movement.
 Proof.
-  intros Screen Body history start ge le m b g raw V H [L P G D Flag A I] W.
+  intros Screen Body Guard history start ge le m b g a raw V H Yes [L P G D Flag A I] W.
   pose proof (C.arbitrary _ _ _ Screen V H) as On.
   set (c := C.run history start) in *.
   destruct (Mem.valid_access_store _ _ _ _ (Vint (Int.zero_ext 16 (Int.or raw F.bit))) W)
     as [m' Store].
-  assert (T : (temps le c decel) ! M._m = Some (Vptr b Ptrofs.zero)).
+  assert (T : (temps le c a) ! M._m = Some (Vptr b Ptrofs.zero)).
   { unfold temps. rewrite !PTree.gso by discriminate. exact P. }
   destruct (record _ _ _ _ _ _ L T I Store) as [le' X].
   exists le',m'. split.
   - unfold operation. rewrite Body. eapply branches; [exact L|exact P|exact G|exact Flag|exact A|exact On|].
-    exact X.
+    unfold chosen. rewrite Yes. exact X.
   - split.
     + rewrite (Mem.load_store_other _ _ _ _ _ _ Store) by (left; exact D). exact Flag.
     + split; [assumption|].
-      rewrite (Mem.load_store_same _ _ _ _ _ _ Store).
-      change (Some (Vint (Int.zero_ext 16 (Int.zero_ext 16 (Int.or raw F.bit)))) =
+      assert (Output : Mem.load Mint16unsigned m' b 2 =
         Some (Vint (Int.or (Int.zero_ext 16 raw) F.bit))).
-      rewrite Int.zero_ext_idem by lia. now rewrite short_input.
+      { rewrite (Mem.load_store_same _ _ _ _ _ _ Store).
+        change (Some (Vint (Int.zero_ext 16 (Int.zero_ext 16 (Int.or raw F.bit)))) =
+          Some (Vint (Int.or (Int.zero_ext 16 raw) F.bit))).
+        rewrite Int.zero_ext_idem by lia. now rewrite short_input. }
+      split; [exact Output|]. eapply deliver; eassumption.
 Qed.
 
-Definition airborne f :=
-  forall ge le m b g c raw,
-    C.on c -> poll ge le m b g c air raw ->
+Definition ineligible f :=
+  forall ge le m b g c a raw,
+    C.on c -> denied a = true -> poll ge le m b g c a raw ->
     Mem.valid_access m Mint16signed g 0 Writable ->
     exists le' m' c',
       operation f ge le m le' m' /\
@@ -258,14 +297,14 @@ Definition airborne f :=
       Int.testbit c' 13 = false /\
       Mem.load Mint16unsigned m' b 2 = Some (Vint raw).
 
-Lemma falling f : fragment f = clause -> airborne f.
+Lemma reject f : fragment f = clause -> ineligible f.
 Proof.
-  intros Body ge le m b g c raw On [L P G D Flag A I] W.
+  intros Body ge le m b g c a raw On No [L P G D Flag A I] W.
   destruct (Mem.valid_access_store _ _ _ _ (Vint (cleared c)) W) as [m' Store].
-  destruct (clear ge (temps le c air) m g c m' G Flag Store) as [le' X].
+  destruct (clear ge (temps le c a) m g c m' G Flag Store) as [le' X].
   exists le', m', (Int.sign_ext 16 (cleared c)). split.
   - unfold operation. rewrite Body. eapply branches; [exact L|exact P|exact G|exact Flag|exact A|exact On|].
-    exact X.
+    unfold chosen. rewrite No. exact X.
   - split.
     + exact (Mem.load_store_same _ _ _ _ _ _ Store).
     + split.
@@ -274,6 +313,26 @@ Proof.
         rewrite Int.bits_and by (unfold Int.zwordsize; simpl; lia).
         change (Int.testbit c 13 && false = false). apply andb_false_r.
       * rewrite (Mem.load_store_other _ _ _ _ _ _ Store) by (left; congruence). exact I.
+Qed.
+
+Definition no_request f :=
+  forall (ge : genv) le m g c, Genv.find_symbol ge M._gCameraMovementFlags = Some g ->
+    Mem.load Mint16signed m g 0 = Some (Vint c) ->
+    Int.and c mask = Int.zero ->
+    operation f ge le m (PTree.set M._t'10 (Vint c) le) m.
+
+Lemma idle_poll f : fragment f = clause -> no_request f.
+Proof.
+  intros Body ge le m g c G L B. unfold operation. rewrite Body. unfold clause.
+  eapply exec_Sseq_1 with (t1:=E0) (t2:=E0).
+  - apply exec_Sset. eapply camera_read; eassumption.
+  - eapply exec_Sifthenelse with (v1:=Vint Int.zero) (b:=false).
+    + eapply eval_Ebinop with (v1:=Vint c) (v2:=Vint mask).
+      * apply eval_Etempvar. apply PTree.gss.
+      * constructor.
+      * change (Some (Vint (Int.and c mask)) = Some (Vint Int.zero)). now rewrite B.
+    + reflexivity.
+    + constructor.
 Qed.
 
 (** Check both action words on the generated transitions. *)
@@ -285,6 +344,7 @@ Definition left_ground (s : statement) :=
   end.
 
 Definition tags :=
+  negb (denied decel) && denied air &&
   Source.occurs (F.changes_to 67109962) (fn_body jp_mario_actions_moving.f_begin_braking_action) &&
   Source.occurs (F.changes_to 67109962) (fn_body us_mario_actions_moving.f_begin_braking_action) &&
   Source.occurs left_ground (fn_body jp_mario_actions_moving.f_act_decelerating) &&
@@ -292,13 +352,17 @@ Definition tags :=
 
 Definition boundary :=
   C.boundary /\ tags = true /\
-  active C.us us_mario.f_update_mario_inputs /\ active C.jp M.f_update_mario_inputs /\
-  airborne us_mario.f_update_mario_inputs /\ airborne M.f_update_mario_inputs.
+  active C.us us_mario.f_update_mario_inputs us_mario_actions_moving.f_act_decelerating /\
+  active C.jp M.f_update_mario_inputs jp_mario_actions_moving.f_act_decelerating /\
+  ineligible us_mario.f_update_mario_inputs /\ ineligible M.f_update_mario_inputs /\
+  no_request us_mario.f_update_mario_inputs /\ no_request M.f_update_mario_inputs.
 
 Theorem checked : boundary.
 Proof.
   split; [exact C.checked|]. split; [vm_compute; reflexivity|].
-  exact (conj (moving _ _ C.us_checked us)
-    (conj (moving _ _ C.jp_checked jp) (conj (falling _ us) (falling _ jp)))).
+  destruct F.checked as [_ [US JP]].
+  exact (conj (moving _ _ _ C.us_checked us US)
+    (conj (moving _ _ _ C.jp_checked jp JP) (conj (reject _ us)
+      (conj (reject _ jp) (conj (idle_poll _ us) (idle_poll _ jp)))))).
 Qed.
 End FlagPoll.

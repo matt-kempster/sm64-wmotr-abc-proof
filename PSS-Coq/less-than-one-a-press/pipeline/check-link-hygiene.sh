@@ -24,5 +24,6 @@ for version in us jp; do
     exit 1
   fi
 done
+python3 -B pipeline/check-camera-writes.py
 echo "US and JP camera units reproduce with the expected functions"
 echo "US and JP PSS collision units reproduce with no private literals or function bodies"

@@ -1,11 +1,12 @@
 (** The camera request and Mario's per-poll input are different bits.
     Collect direct read/modify/write sites from individual generated bodies.
     A selected history is a sequence of these sites, in arbitrary order.
-    It excludes C-up exits, resets, Peach's intro, Mario's eligibility
-    check (handled separately), and indirect or unlisted writes. *)
+    First handle the writers outside the six exceptional routines.
+    Then classify the exceptional writes too and characterize persistence
+    through every prefix. No claim about indirect or unlisted writes. *)
 From Coq Require Import List Bool ZArith Lia.
 From compcert Require Import AST Clight Cop Ctypes Integers.
-From LessThanOneAPress.Generated Require jp_level_update us_level_update.
+From LessThanOneAPress.Generated Require jp_level_update us_level_update jp_mario us_mario.
 From PSS.Generated Require jp_pss_camera us_pss_camera.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -32,7 +33,7 @@ Fixpoint constant (e : expr) : option int :=
   | _ => None
   end.
 
-Inductive edit := add (mask : int) | keep (mask : int) | unknown.
+Inductive edit := add (mask : int) | keep (mask : int) | reset | unknown.
 
 Definition parse (t : ident) (e : expr) :=
   match e with
@@ -58,6 +59,9 @@ Fixpoint writes (s : statement) : list edit :=
           else []
       | _,_ => writes a ++ writes b
       end
+  | Sassign (Evar dst (Tint I16 Signed _)) (Econst_int i (Tint I32 Signed _)) =>
+      if Pos.eqb dst J._gCameraMovementFlags
+      then [if Int.eq i Int.zero then reset else unknown] else []
   | Sassign (Evar dst _) _ =>
       if Pos.eqb dst J._gCameraMovementFlags then [unknown] else []
   | Sifthenelse _ a b | Sloop a b => writes a ++ writes b
@@ -99,7 +103,7 @@ Definition preserves e :=
   match e with
   | add _ => true
   | keep mask => Int.testbit mask 13
-  | unknown => false
+  | reset | unknown => false
   end.
 
 Definition screen xs := Nat.eqb (length xs) 55 && forallb preserves xs.
@@ -115,7 +119,7 @@ Definition apply_edit e (c : int) :=
     (match e with
      | add mask => Int.or c mask
      | keep mask => Int.and c mask
-     | unknown => Int.zero
+     | reset | unknown => Int.zero
      end).
 
 Lemma one e c : preserves e = true -> on c -> on (apply_edit e c).
@@ -123,7 +127,7 @@ Proof.
   unfold apply_edit, on. intros H C.
   rewrite Int.bits_sign_ext by (unfold Int.zwordsize; simpl; lia).
   change (Int.testbit
-    (match e with add m => Int.or c m | keep m => Int.and c m | unknown => Int.zero end)
+    (match e with add m => Int.or c m | keep m => Int.and c m | reset | unknown => Int.zero end)
     13 = true).
   destruct e; cbn [preserves] in H; try discriminate.
   - rewrite Int.bits_or by (unfold Int.zwordsize; simpl; lia). now rewrite C.
@@ -142,13 +146,81 @@ Proof.
   apply IHS. apply one; [apply H; assumption|assumption].
 Qed.
 
+(** Include every directly assigned site in the six remaining functions
+    of the three translation units. Keep the groups separate so each
+    clearing site has a checked location, even when masks coincide. *)
+Definition groups (fs : list function) := map (fun f => writes (fn_body f)) fs.
+Definition jp_other := groups [
+  J.f_exit_c_up; J.f_mode_c_up_camera; J.f_reset_camera;
+  J.f_cutscene_intro_peach_start_to_pipe_spline;
+  jp_mario.f_update_mario_sound_and_camera; jp_mario.f_update_mario_inputs ].
+Definition us_other := groups [
+  U.f_exit_c_up; U.f_mode_c_up_camera; U.f_reset_camera;
+  U.f_cutscene_intro_peach_start_to_pipe_spline;
+  us_mario.f_update_mario_sound_and_camera; us_mario.f_update_mario_inputs ].
+
+Definition known e := match e with unknown => false | _ => true end.
+Definition inventory table extra :=
+  forallb known (table ++ concat extra) = true /\
+  map (map preserves) extra =
+    [[true;false];[true;false];[false;false;true];[false];[false];[false]].
+
+Lemma loss e c : known e = true -> preserves e = false ->
+  Int.testbit (apply_edit e c) 13 = false.
+Proof.
+  destruct e; cbn [known preserves]; intros K P; try discriminate.
+  - unfold apply_edit. rewrite Int.bits_sign_ext by (unfold Int.zwordsize; simpl; lia).
+    change (Int.testbit (Int.and c mask) 13 = false).
+    rewrite Int.bits_and by (unfold Int.zwordsize; simpl; lia).
+    now rewrite P, andb_false_r.
+  - reflexivity.
+Qed.
+
+(** This tests every intermediate value. A later reassertion of the
+    request does not undo a previous loss. *)
+Definition continuous xs c := forall a b, xs = a ++ b -> on (run a c).
+
+Lemma prefixes xs c :
+  forallb known xs = true -> on c ->
+  (continuous xs c <-> forallb preserves xs = true).
+Proof.
+  revert c. induction xs as [|e xs IH]; intros c K C.
+  - split; [reflexivity|]. intros _ [|a r] b E; [exact C|discriminate].
+  - simpl in K. apply andb_true_iff in K as [K Ks].
+    change (continuous (e::xs) c <-> preserves e && forallb preserves xs = true).
+    rewrite andb_true_iff. split.
+    + intro P. assert (O : on (apply_edit e c)) by (exact (P [e] xs eq_refl)).
+      split.
+      * destruct (preserves e) eqn:D; [reflexivity|].
+        unfold on in O. rewrite (loss _ _ K D) in O. discriminate.
+      * apply (proj1 (IH _ Ks O)). intros a b E. apply (P (e::a) b). now rewrite E.
+    + intros [H T] [|a r] b E; [exact C|].
+      injection E as A B. subst a. exact (proj2 (IH _ Ks (one e c H C)) T r b B).
+Qed.
+
+Definition characterization table extra :=
+  inventory table extra /\
+  forall xs c, valid (table ++ concat extra) xs -> on c ->
+    (continuous xs c <-> forallb preserves xs = true).
+
+Lemma characterize table extra :
+  inventory table extra -> characterization table extra.
+Proof.
+  intro I. split; [exact I|]. intros xs c V.
+  apply prefixes. destruct I as [K _]. rewrite forallb_forall in *.
+  unfold valid in V. rewrite Forall_forall in V. intros e E. now apply K, V.
+Qed.
+
 Definition boundary :=
   screen us = true /\ screen jp = true /\
+  characterization us us_other /\ characterization jp jp_other /\
   forall xs c, valid us xs \/ valid jp xs -> on c -> on (run xs c).
 
 Theorem checked : boundary.
 Proof.
   split; [exact us_checked|]. split; [exact jp_checked|].
+  split; [apply characterize; vm_compute; split; reflexivity|].
+  split; [apply characterize; vm_compute; split; reflexivity|].
   intros xs c [U0|J0].
   - eapply arbitrary; [exact us_checked|exact U0].
   - eapply arbitrary; [exact jp_checked|exact J0].
