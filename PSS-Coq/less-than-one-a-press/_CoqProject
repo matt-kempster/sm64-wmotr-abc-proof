@@ -29,4 +29,5 @@ proofs/Direct1185.v
 proofs/Before1190.v
 proofs/Exit1186.v
 proofs/RearWalk.v
+proofs/FastReset.v
 proofs/MainTheorem.v
