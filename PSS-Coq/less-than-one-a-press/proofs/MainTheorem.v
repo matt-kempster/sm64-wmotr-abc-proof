@@ -5,7 +5,7 @@ From Coq Require Import List Bool ZArith Reals Lra Lia.
 From compcert Require Import AST Floats Integers.
 From PSS.Proofs Require Import Mesh FloorWindow Source RailGate AxisSpeed
   GroundSource GroundSpeed SlideSpeed FrontData InsideRail T11Ground
-  T11Pair T11Facing ChargeLimit Transport1042 Oblique982 Delayed982 Direct1042 Transfer1042 Transport1044 Direct1185 Before1190 Exit1186 RearWalk FastReset FlagPoll.
+  T11Pair T11Facing ChargeLimit Transport1042 Oblique982 Delayed982 Direct1042 Transfer1042 Transport1044 Direct1185 Before1190 Exit1186 RearWalk FastReset FlagPoll EarlyGround.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -73,7 +73,7 @@ Proof.
 Qed.
 
 Theorem pss_speed_boundary :
-  FlagPoll.boundary /\ FastReset.boundary /\
+  EarlyGround.boundary /\ FlagPoll.boundary /\ FastReset.boundary /\
   RearWalk.boundary /\ Exit1186.boundary /\
   Before1190.boundary /\ Direct1185.boundary /\ Transport1044.boundary /\
   Transfer1042.boundary /\ Direct1042.boundary /\ Delayed982.boundary /\
@@ -90,6 +90,7 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
+  split; [exact EarlyGround.checked|].
   split; [exact FlagPoll.checked|].
   split; [exact FastReset.checked|].
   split; [exact RearWalk.checked|].
