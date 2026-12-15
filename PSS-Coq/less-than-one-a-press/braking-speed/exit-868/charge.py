@@ -1,5 +1,6 @@
 """JP Wafel, two prepared +35 braking poses near opposite ends of 868."""
 import csv
+import math
 import runpy
 from pathlib import Path
 
@@ -49,17 +50,26 @@ def verify(held):
         g.write("gMarioState.forwardVel", 35.)
         g.write("gMarioState.faceAngle[1]", yaw)
         print("prepared", held, read("pos"), yaw)
+        angle = yaw*math.pi/32768
         for n in range(1, leave + 24):
+            x0, _, z0 = read("pos")
+            v0 = read("forwardVel")
             tick()
             action = read("action")
             speed = read("forwardVel")
+            if n <= leave:
+                assert 4.89 <= speed-v0 <= 4.89161
             if n < leave:
+                dx = read("pos[0]")-x0
+                dz = read("pos[2]")-z0
+                assert dx*math.sin(angle)+dz*math.cos(angle) >= 0.0562*speed-0.01
                 assert action == BRAKE and read("floor") == face
                 assert read("pos[1]") == read("floorHeight")
             if n == leave - 1:
-                assert speed == last
+                assert speed == last and n <= 120
+                assert plane(int(read('pos[0]')), int(read('pos[2]'))) is not None
             if n == leave:
-                assert action == FALL and speed == departure
+                assert action == FALL and speed == departure <= 626.88481
                 assert read("floorHeight") == -8191.
             if n >= leave:
                 assert read("pos[1]") > read("floorHeight")

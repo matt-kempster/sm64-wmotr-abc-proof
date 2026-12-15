@@ -46,13 +46,27 @@ Definition far dz distance t :=
   existsb (fun q => (0 <=? q) &&
     (high (tilt q) t + q*dz + 5*distance <=? low (tilt q) target))
     [19;20;29].
+
+(** For a fall from rest, the support must also pay for the height lost
+    during travel. Each row supplies a horizontal direction of length at
+    most 5*k, with k one of two slopes under the descent curve. *)
+Definition score a b p := a*px p + b*z p + 800*y p.
+Definition ray t a b k intercept :=
+  (a*a+b*b <=? 5*k*(5*k)) &&
+  (high (score a b) t + 800*(80+intercept) + 5*k*360 <? low (score a b) target).
+Definition separated t :=
+  (high y t + 80 <? low y target) ||
+  existsb (fun w =>
+    let '(a,b) := w in ray t (40*a) (40*b) 40 221 || ray t (75*a) (75*b) 75 741)
+    [(4,3);(3,4);(0,5);(-3,4);(-4,3)].
+
 Definition check_one d n :=
   let i := Z.of_nat n in
   match decode d i with
   | None => false
   | Some t =>
     (i =? 185) || (y (normal t) <=? 0) ||
-    (far 80 1911 t && far 102 1820 t)
+    ((far 80 1911 t && far 102 1820 t) && separated t)
   end.
 
 Definition inventory d :=
@@ -65,12 +79,12 @@ Lemma us_ok : inventory E.us = true. Proof. vm_compute. reflexivity. Qed.
 Lemma select_row d i t :
   inventory d = true -> 0 <= i < 1126 -> i <> 185 ->
   decode d i = Some t -> 0 < y (normal t) ->
-  far 80 1911 t = true /\ far 102 1820 t = true.
+  (far 80 1911 t = true /\ far 102 1820 t = true) /\ separated t = true.
 Proof.
   unfold inventory. rewrite andb_true_iff. intros [_ H] Range Other T F.
   rewrite forallb_forall in H. specialize (H (Z.to_nat i) ltac:(apply in_seq;lia)).
   unfold check_one in H. rewrite Z2Nat.id in H by lia. rewrite T in H.
-  rewrite !orb_true_iff, andb_true_iff, Z.eqb_eq, Z.leb_le in H. intuition lia.
+  rewrite !orb_true_iff, !andb_true_iff, Z.eqb_eq, Z.leb_le in H. intuition lia.
 Qed.
 
 (** Locate the float constants on the floor acceptance and braking
@@ -231,11 +245,90 @@ Definition transfers data :=
 Lemma separate data : inventory data = true -> transfers data.
 Proof.
   intros H i t x1 y1 z1 x2 y2 z2 I N T F P Q.
-  destruct (select_row _ _ _ H I N T F) as [A B].
+  destruct (select_row _ _ _ H I N T F) as [[A B] _].
   split; intro D; apply budget.
   - exact (from_pair _ _ _ _ _ _ _ _ _ A ltac:(lia) P Q D).
   - pose proof (from_pair _ _ _ _ _ _ _ _ _ B ltac:(lia) P Q D) as R0.
     unfold reach in *. nra.
+Qed.
+
+(** Direct access from another static floor by a fall from rest.
+    The budget adds 200 units for all corrections, as well as one
+    complete 160-unit movement beyond the n full updates. *)
+Definition descent n :=
+  if Rle_dec n 19 then 2*n*(n-1) else 75*n-741.
+Lemma lines n : 0 <= n ->
+  40*n-221 <= descent n /\ 75*n-741 <= descent n.
+Proof.
+  unfold descent. intros H. destruct Rle_dec; [|split; lra].
+  pose proof (Rle_0_sqr (2*n-21)) as S. unfold Rsqr in S.
+  assert (T : 0 <= (19-n)*(39-2*n)) by (apply Rmult_le_pos;lra).
+  split; nra.
+Qed.
+
+Lemma score_value a b t r s h :
+  value (score a b) t r s h =
+    IZR a * value px t r s h + IZR b * value z t r s h + 800 * value y t r s h.
+Proof.
+  destruct t as [[p q] u]. unfold value,E.mix,score.
+  rewrite !plus_IZR,!mult_IZR. ring.
+Qed.
+
+Lemma axis a b k dx dz d :
+  0 <= k -> a*a+b*b <= k*k ->
+  length_at_most dx dz d -> a*dx+b*dz <= k*d.
+Proof.
+  intros K A [D L].
+  assert (M : (a*a+b*b)*(dx*dx+dz*dz) <= k*k*(d*d)).
+  { apply Rmult_le_compat; nra. }
+  assert (N : 0 <= k*d) by (apply Rmult_le_pos;auto).
+  pose proof (Rle_0_sqr (a*dz-b*dx)) as T. unfold Rsqr in T. nra.
+Qed.
+
+Definition blocked t :=
+  forall x1 y1 z1 x2 y2 z2 n,
+  E.projected t x1 y1 z1 -> E.projected target x2 y2 z2 ->
+  0 <= n -> y2-y1 <= 80 -> descent n <= y1-y2+80 ->
+  ~ length_at_most (x2-x1) (z2-z1) (160*(n+1)+200).
+
+Lemma access_limit t : separated t = true -> blocked t.
+Proof.
+  unfold separated,blocked. rewrite orb_true_iff,Z.ltb_lt.
+  intros Cert x1 y1 z1 x2 y2 z2 n
+    (a&b&c&A&B&C&S&X&Y&Z0) (r&s&h&D&F&G&T&X'&Y'&Z') N Gap Fall Len.
+  assert (L : forall f, value f t a b c <= IZR (high f t))
+    by (intro f; exact (proj2 (linear_bounds _ _ _ _ _ A B C S))).
+  assert (U0 : forall f, IZR (low f target) <= value f target r s h)
+    by (intro f; exact (proj1 (linear_bounds _ _ _ _ _ D F G T))).
+  change (value px t a b c = x1) in X. change (value px target r s h = x2) in X'.
+  change (value y t a b c = y1) in Y. change (value y target r s h = y2) in Y'.
+  change (value z t a b c = z1) in Z0. change (value z target r s h = z2) in Z'.
+  destruct Cert as [H | H].
+  - apply IZR_lt in H. rewrite plus_IZR in H.
+    specialize (L y). specialize (U0 y). lra.
+  - apply existsb_exists in H as [[u v] [_ H]]. rewrite orb_true_iff in H.
+    assert (Q : forall i j k m, (0<=k)%Z -> ray t i j k m = true ->
+               IZR k*n-IZR m <= descent n -> False).
+    { intros i j k m K R0 M.
+      unfold ray in R0. rewrite andb_true_iff,Z.leb_le,Z.ltb_lt in R0.
+      destruct R0 as [R0 B0]. apply IZR_le in R0,K. apply IZR_lt in B0.
+      rewrite !plus_IZR,!mult_IZR in R0. rewrite !plus_IZR,!mult_IZR,!plus_IZR in B0.
+      specialize (L (score i j)). specialize (U0 (score i j)).
+      rewrite score_value,X,Y,Z0 in L. rewrite score_value,X',Y',Z' in U0.
+      pose proof (axis _ _ _ _ _ _ ltac:(exact (Rmult_le_pos 5 _ ltac:(lra) K)) R0 Len).
+      nra. }
+    destruct (lines _ N) as [M1 M2]. destruct H as [H|H].
+    + exact (Q _ _ 40%Z 221%Z ltac:(lia) H M1).
+    + exact (Q _ _ 75%Z 741%Z ltac:(lia) H M2).
+Qed.
+
+Definition inbound data :=
+  forall i t, (0 <= i < 1126)%Z -> i <> 185%Z ->
+    decode data i = Some t -> (0 < y (normal t))%Z -> blocked t.
+Lemma inbound_ok data : inventory data = true -> inbound data.
+Proof.
+  intros H i t I N T F. apply access_limit.
+  exact (proj2 (select_row _ _ _ H I N T F)).
 Qed.
 
 (** A separate conditional estimate for a direct descent to the T11
@@ -278,6 +371,58 @@ Qed.
 Definition count (n : nat) := IZR (Z.of_nat n).
 Lemma next_count n : count (S n) = count n + 1.
 Proof. unfold count. rewrite Nat2Z.inj_succ. unfold Z.succ. rewrite plus_IZR. reflexivity. Qed.
+
+(** From a supplied +35, a straight run has limited room to accelerate.
+    Speed zero is the initial sample, and sample S n is the exit. *)
+Definition run (speed travel : nat -> R) n :=
+  speed O = 35 /\ travel O = 0 /\
+  forall j, (j < n)%nat ->
+    489/100 <= speed (S j)-speed j <= 489161/100000 /\
+    (562/10000)*speed (S j)-1/100 <= travel (S j)-travel j.
+
+Lemma progress s d n : run s d n ->
+  35+(489/100)*count n <= s n <= 35+(489161/100000)*count n /\
+  (562/10000)*(35*count n + (489/200)*count n*(count n+1))-count n/100 <= d n.
+Proof.
+  induction n as [|n IH].
+  - change (count O) with 0. intros [A [B _]]. repeat split; lra.
+  - rewrite next_count. intros [A [B F]].
+    destruct IH as [[P Q] D].
+    { split; [exact A|split; [exact B|intros j J; apply F; lia]]. }
+    destruct (F n ltac:(lia)) as [[M N] T]. repeat split; nra.
+Qed.
+
+Definition charge :=
+  forall x1 y1 z1 x2 y2 z2 u v s d n,
+    E.projected target x1 y1 z1 -> E.projected target x2 y2 z2 ->
+    u*u+v*v <= 1 -> run s d n ->
+    d n <= u*(x2-x1)+v*(z2-z1)+3 ->
+    s (S n)-s n <= 489161/100000 ->
+    (n <= 120)%nat /\ s (S n) <= 62688481/100000.
+
+Lemma extent x0 y0 z0 : E.projected target x0 y0 z0 ->
+  -4057 <= x0 <= -3930 /\ 1059 <= z0 <= 3312.
+Proof.
+  intros (a&b&c&A&B&C&S&X&Y&Z0).
+  pose proof (linear_bounds px target a b c A B C S) as RX.
+  pose proof (linear_bounds z target a b c A B C S) as RZ.
+  unfold value in RX,RZ. fold px in X. fold z in Z0. rewrite X in RX. rewrite Z0 in RZ.
+  split; [exact RX|exact RZ].
+Qed.
+
+Lemma charge_limit : charge.
+Proof.
+  intros x1 y1 z1 x2 y2 z2 u v s d n P Q N R0 Bound Exit.
+  destruct (extent _ _ _ P) as [X Z0]. destruct (extent _ _ _ Q) as [X' Z'].
+  assert (K : length_at_most (x2-x1) (z2-z1) 2257) by (split; nra).
+  pose proof (axis u v 1 _ _ _ ltac:(lra) ltac:(lra) K) as M.
+  destruct (progress _ _ _ R0) as [[V V'] D].
+  assert (L : (n <= 120)%nat).
+  { destruct (le_dec n 120) as [H|H]; [exact H|].
+    assert (B : 121 <= count n) by (apply IZR_le; lia). nra. }
+  assert (U0 : count n <= 120) by (apply IZR_le; lia).
+  split; [exact L|lra].
+Qed.
 
 (** Index zero is arrival. Speed k is k updates before arrival.
     Travel k is the cumulative projection of those k full preceding
@@ -367,13 +512,13 @@ Qed.
 
 Definition boundary :=
   threshold /\ inventory E.jp = true /\ inventory E.us = true /\
-  transfers E.jp /\ transfers E.us /\
-  face E.jp 1510 = Some landing /\ face E.us 1510 = Some landing /\ direct /\ map_tail.
+  transfers E.jp /\ transfers E.us /\ inbound E.jp /\ inbound E.us /\
+  face E.jp 1510 = Some landing /\ face E.us 1510 = Some landing /\ direct /\ map_tail /\ charge.
 
 Theorem checked : boundary.
 Proof.
   unfold boundary. refine (conj threshold_ok (conj jp_ok (conj us_ok
-    (conj (separate _ jp_ok) (conj (separate _ us_ok) (conj _ (conj _ (conj flight map_limit))))))));
+    (conj (separate _ jp_ok) (conj (separate _ us_ok) (conj (inbound_ok _ jp_ok) (conj (inbound_ok _ us_ok) (conj _ (conj _ (conj flight (conj map_limit charge_limit)))))))))));
     vm_compute; reflexivity.
 Qed.
 End Brake868.
