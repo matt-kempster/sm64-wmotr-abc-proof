@@ -75,7 +75,7 @@ On the prepared upper history one update before 1185, fix X = 2098.158447265625,
 
 The fast dash branch at 1135 on sample 3637 is already **74.052** units short of the pre-1185 strip under the travel assumptions. All eight new controller bends also fall short. [The first-turn scan](first.cpp) records [maximum X by wall and speed](first.csv) across the flat rear sweep. Grant free direction from each bend, count only X travel to the first crossing at −2003 and use a lower bound of 5427.801 from there. The minimum deficits across those bends are 70.014 on 1135, 71.570 on 1136 and 382.149 on 1139. This limits the 18 specified inputs under the stated crossings and speed losses.
 
-**Next test.** Search for a different transition into 1044 with decreasing Z, especially a landing or change of action in the last two updates. Score the paired airborne exit and actual pickup directly. Requiring one of the original 890 positions discards most of the working X = 1802 finishes.
+**[Follow-up on airborne transitions](../air-1044/README.md).** Neutral freefall overshoots 1044. An assisted delayed dive reaches the correct yaw but loses speed. Even a prepared landing with matching position, signed speed and facing loses the required motion to sliding. Requiring one of the original 890 positions still discards most of the working X = 1802 finishes.
 
 ## Reproduction
 

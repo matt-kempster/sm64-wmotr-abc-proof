@@ -10,6 +10,8 @@ The [speed report](docs/speed.md) records five controller-reached charging spots
 
 ## Route status
 
+**[Airborne approaches to 1044](instrumentation/air-1044/README.md)** leave the controller connection open. From a prepared rail 888 drop, a delayed dive reaches 1044 at yaw −11646 and only −48.75 speed. Landing at the exact X = 1802 setup triggers a butt slide. The next move stores 100 speed and the turn leaves 88.62. A separate controller return from floor 982 gets airborne near T11 at +272.603. It hits 903 alone or can ground-pound onto 1033 at zero speed. No tested route collects the star.
+
 **[Changing bends before 1008](instrumentation/bend-1802/README.md)** gives three controller routes at +324.211304 away from the target and five usable positions with the wrong motion. At X = 1802 and yaw −19922, 891 prepared Z values lead to nim’s T11 and pickup with inherited A. All require a 105.522-unit drop from rail 888 when reversing the last seven ordinary ground quarters. That drop interrupts the approach. Other actions, earlier landings and different approaches to 1044 remain open.
 
 **[Twelve floor 982 routes reach usable positions on 1044](instrumentation/pre-1186-890/README.md).** Supplying speed −322.211304 and yaw −11646 once there gives five distinct exact members of the 890 pre-1186 positions and twelve box-star pickups with inherited A. The fastest of these controller arrivals has −285.559570 and yaw −23756. With that motion Mario goes to 1183. A different controller line gets −320.211304 at the wrong position. The full controller-only connection remains open.

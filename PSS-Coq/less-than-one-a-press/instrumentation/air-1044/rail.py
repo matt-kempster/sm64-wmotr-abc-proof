@@ -6,6 +6,7 @@ input-only with a fixed A history. No Rocq claim.
 """
 import argparse
 from fractions import Fraction as Q
+from collections import Counter
 from itertools import product
 from pathlib import Path
 import runpy
@@ -74,7 +75,7 @@ def envelope():
     return boxes
 
 
-def replay(movie,held,rail,boxes):
+def replay(movie,held,rail,boxes,descent=False):
     g = E["STAGE"]["enter_slide"](held)
 
     def read(key):
@@ -134,6 +135,65 @@ def replay(movie,held,rail,boxes):
         step()
         assert read("action")==AIR and read("forwardVel")==sign*(S+1)
         check_air(0)
+
+    if descent:
+        # The actual drop has zero vertical speed. Vary just this field
+        # after departure to test a possible earlier fall at the same X/Z.
+        counts = Counter()
+        for sign in (1,-1):
+            depart(EXAMPLE,sign)
+            cp=g.save_state()
+            for vy,button,x,z in product(range(0,-76,-1),(0,B),(-110,0,110),(-110,0,110)):
+                g.load_state(cp)
+                put("vel[1]",float(vy))
+                first=None
+                simultaneous=False
+                reached=False
+                counts["trials"]+=1
+                for j in range(1,19):
+                    was_air=bool(read("action") & 0x800)
+                    step(button if j==1 else 0,x,z)
+                    assert not ENTRY["pair"](g)
+                    vx,_,vz=read("vel")
+                    effective=vx*vx+vz*vz>=300**2
+                    if first is not None and not reached and 1186 in walls():
+                        reached=True
+                        counts["later 1186"]+=1
+                        if effective:
+                            counts["at 1186 with 300"]+=1
+                    if j<=8 and first is None and {1044,1049}.intersection(walls()):
+                        first=j
+                        counts["hit"]+=1
+                        q=0
+                        last=-1
+                        for ev in g.frame_log():
+                            if ev["type"]=="FLT_BEGIN_MOVEMENT_STEP":
+                                q+=1
+                            elif ev["type"]=="FLT_WALL_PUSH" and ev["surface"]+683 in (1044,1049):
+                                last=q
+                        simultaneous=was_air and read("action") in (V["LAND"],0x00880456) and last==q
+                        if simultaneous:
+                            counts["simultaneous landing"]+=1
+                        if read("faceAngle[1]")==-11646:
+                            counts["required facing"]+=1
+                    if first is not None and j<=first+2 and effective and vx>0:
+                        counts["fast reflected updates"]+=1
+                    if first and j==first+2:
+                        fast=abs(read("forwardVel"))>=300
+                        if fast:
+                            counts["large forward field"]+=1
+                            if vx>0:
+                                counts["large forward field and positive vx"]+=1
+                                if effective:
+                                    counts["still fast east"]+=1
+                        if simultaneous:
+                            assert not fast
+                    if vy==-47 and sign==1 and not button and not x and not z and 3<=j<=5:
+                        print("Downward speed 47",j,state())
+        print("Descent comparison",counts)
+        assert counts=={"trials":2736,"hit":1420,"later 1186":476,"large forward field":409,
+                        "simultaneous landing":195,"large forward field and positive vx":152}
+        return
 
     trace = []
     for sign in (1,-1):
@@ -208,8 +268,12 @@ def replay(movie,held,rail,boxes):
 if __name__=="__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("movie",type=Path)
+    ap.add_argument("--descent",action="store_true")
     args = ap.parse_args()
     boxes = envelope()
+    if args.descent:
+        replay(args.movie,True,None,boxes,True)
+        raise SystemExit
     rail = R["deck_strip"]()
     up = replay(args.movie,False,rail,boxes)
     held = replay(args.movie,True,rail,boxes)
