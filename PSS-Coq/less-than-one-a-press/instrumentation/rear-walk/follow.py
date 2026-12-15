@@ -35,15 +35,15 @@ def run(movie,walks,held):
         assert floors[read("floor")]==int(c[13])
         records[n,"mouth"]+=1
         seen = set()
-        for j in range(t+1,3751):
+        for j in range(t+1,3801):
             before = read("forwardVel")
             tick()
             v = read("forwardVel")
+            if ENTRY["pair"](g):
+                print("Pair",held,n,x,y,j,read("pos"),v,flush=True)
+                records[n,"pair"]+=1
             if read("action")!=E["DECEL"]:
                 records[n,"leave"]+=1
-                if ENTRY["pair"](g):
-                    print("Pair",held,n,x,y,j,read("pos"),v,flush=True)
-                    records[n,"pair"]+=1
                 break
             if v*before>=0:
                 continue
