@@ -60,6 +60,19 @@ There is a **controller example with a different slide action**. On 3584 the [98
 
 **Next route decision.** The two late approaches run along 1128/1129 before trying to turn. Their normal yaw is 13468. On a final upper contact there, [ordinary ground movement](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_step.c#L295-L313) needs a wall-to-facing difference of at least 10922 to treat that contact as glancing. For a positive yaw approaching from below 13468, that leaves at most 2546. The revised approach already has 2478. An earlier change would have to avoid that last contact, deliver substantially more westward displacement, or reach a different gap. A westward exit also points away from T11. The [turn near 1139/1140](early-ground.md#controller-alternatives) that carries speed east remains a better transport target than another last-stick sweep here.
 
+## More routes from the room and a different edge
+
+[The expanded controller test](bend-actions.py) tries the west walk from fast44 through 3622 and the east walk via the first 20 EAST sticks through 3629. It branches on the earlier walking direction, the stick on the C-up or Z+C-up update and the slide input. During braking it tries a fresh B press at every tested position with Z below −3000. Each slide poll tries center and 16 full-stick directions, then neutral. The script keeps the first representative of matching position, speed, yaw and camera yaw per approach. The counts below are per A history. A held from before entry and A up gave the same results.
+
+| Approach | Distinct walk groups | Delayed C-up slide polls | Braking crossings | B slide polls | Largest XZ speed after neutral |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| East | 115 | 7,548 | 136 | 1,139 | 97.495621 |
+| West | 166 | 5,865 | 133 | 10,183 | 97.462258 |
+
+All 24,735 slide trials per history remained grounded on their first slide movement. The best post-neutral XZ speeds among just the B branches were 96.408182 and 96.765634 respectively. No change to input before the bend on these grids put the slide into air. Across both histories there were 49,470 first slides.
+
+**The mechanism works at a different edge with supplied motion.** On [rail 1177](../near-charge/approach.md), braking into B gives butt-slide air over 1507. With B and (10,73) Mario is still moving at 314.749 horizontally one update later. The missing parts are getting onto that rail in braking with enough speed and descending in time. The [two controller exits](west-gap.md) through the 1136 gap use ordinary freefall from deceleration.
+
 ## Reproduction
 
 Use the [guide's PowerShell variables](../../docs/guide.md). The tests use the local movie prefix through 3584. Omit `--sweep` for individual replays.
@@ -71,6 +84,7 @@ $movie = "build/pss-tyler/into1044/fast44.m64"
 & $python -B "$study/brake-bend.py" $movie --sweep
 & $python -B "$study/east-brake.py" $movie --sweep
 & $python -B "$study/east-brake.py" $movie --late --sweep
+& $python -B "$study/bend-actions.py" $movie
 ```
 
 For the static comparison use the existing local [surface dump](../late-1042/search/README.md#local-inputs) and run from the workspace root in Ubuntu-24.04.

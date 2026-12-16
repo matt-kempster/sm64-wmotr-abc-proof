@@ -1,6 +1,6 @@
 # Nearby charge search at speed 310
 
-**No new repeatable charge above 309 emerged in this search.** The closer rail tops failed a same-height landing test even allowing multiple walls. A separate search at ground speed 310 found close returns only at the two known lower rails, 982 and 1131. The question for other mechanisms remains open.
+**No new repeatable charge above 309 emerged in this search.** The closer rail tops failed a same-height landing test even allowing multiple walls. A separate search at ground speed 310 found close returns only at the two known lower rails, 982 and 1131. [Local braking](brake-local.md) can amplify ±305 to ±312.807, and two other supplied 1507 starts lead to the box star with inherited A. The [controller approach, drop and action tests](approach.md) narrow what could reach those starts.
 
 nim identified T11. Kieran developed the reference recordings. The [1023 replay](../rail-1023/README.md) and its Rocq result cover a controller approach and a single-wall geometry test. The independent calculations below are outside that formal result.
 

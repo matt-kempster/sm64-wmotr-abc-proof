@@ -256,7 +256,55 @@ Proof.
   all: split; [reflexivity|]; split; [reflexivity|]; split; [apply brake_guard|apply brake_attack].
 Qed.
 
+(** Two tempting ways to start braking on the T11 road. With ABOVE_SLIDE
+    already set the generated handlers reach the earlier slide setter.
+    The call itself and generation of the input bit are outside this step. *)
+Definition early_slide (f:function) (n:Z) :=
+  exists tail,
+    occurs (F.changes_to 67109957) tail = true /\
+    forall ge le m b raw k,
+      F.layout ge -> le ! M._m = Some (Vptr b Ptrofs.zero) ->
+      Mem.load Mint16unsigned m b 2 = Some (Vint raw) ->
+      Int.and raw (Int.repr 8) = Int.repr 8 ->
+      exists le', @Smallstep.star _ _ Clight.step2 ge
+        (State f (fn_body f) k empty_env le m) E0
+        (State f (setter M._t'1 n)
+          (Kseq (Sreturn (Some (Etempvar M._t'1 tuint))) (Kseq tail k))
+          empty_env le' m).
+Lemma before_brake f t n tail :
+  fn_body f = Ssequence
+    (Ssequence (Sset t F.input)
+      (Sifthenelse (bit t 8) (branch M._t'1 n) Sskip)) tail ->
+  occurs (F.changes_to 67109957) tail = true -> early_slide f n.
+Proof.
+  intros H B. exists tail. split; [exact B|].
+  intros ge le m b raw k L R I Above.
+  eexists. rewrite H. seqs. seqs.
+  eapply star_left; [eapply step_set; eapply F.read_input; eassumption| |reflexivity].
+  next_seq. eapply star_left.
+  - eapply step_ifthenelse with (v1:=Vint (Int.repr 8)) (b:=true).
+    + eapply eval_Ebinop with (v1:=Vint raw) (v2:=Vint (Int.repr 8)).
+      * apply eval_Etempvar. apply PTree.gss.
+      * constructor.
+      * change (Some (Vint (Int.and raw (Int.repr 8))) = Some (Vint (Int.repr 8))).
+        now rewrite Above.
+    + reflexivity.
+  - unfold branch. seqs. apply star_refl.
+  - reflexivity.
+Qed.
+
+Definition entries :=
+  early_slide M.f_act_turning_around 80 /\ early_slide U.f_act_turning_around 80 /\
+  early_slide M.f_act_crouch_slide 8651858 /\ early_slide U.f_act_crouch_slide 8651858.
+Lemma slide_first : entries.
+Proof.
+  unfold entries. split; [eapply before_brake;reflexivity|].
+  split; [eapply before_brake;reflexivity|].
+  split; eapply before_brake;reflexivity.
+Qed.
+
 Definition boundary :=
+  entries /\
   (braking M.f_act_braking /\ braking U.f_act_braking) /\
   classified = true /\
   clears jp_mario.f_update_mario_inputs /\ clears us_mario.f_update_mario_inputs /\
@@ -265,7 +313,7 @@ Definition boundary :=
   punching M.f_act_move_punching /\ punching U.f_act_move_punching.
 Theorem checked : boundary.
 Proof.
-  split; [exact brake_paths|].
+  split; [exact slide_first|]. split; [exact brake_paths|].
   destruct G.checked as (_&_&_&_&_&A&B).
   split; [reflexivity|]. split; [exact (rejects _ A)|]. split; [exact (rejects _ B)|].
   split; [eapply slide_path;reflexivity|].

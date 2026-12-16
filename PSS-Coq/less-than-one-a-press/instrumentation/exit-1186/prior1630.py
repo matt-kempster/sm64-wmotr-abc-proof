@@ -25,7 +25,7 @@ REGIONS = (
 YAW = -19971
 
 
-def probes(rect, yaw, sign, q):
+def probes(rect, yaw, sign, q, slow=SLOW, fast=FAST):
     """Enclose all prior integer floor probes for the given travel only."""
     x, X, z, Z = rect
     dx, dz = P["dyaw"](yaw, sign)
@@ -33,7 +33,7 @@ def probes(rect, yaw, sign, q):
     err = F(1,1024)
     for i, ((a,h,c,k), vs) in R["GROUND"].items():
         def dist(d):
-            return [F(f32(f32(d*(s+q//4))*h/4)) for s in (SLOW,FAST)]
+            return [F(f32(f32(d*(s+q//4))*h/4)) for s in (slow,fast)]
         vx, vz = dist(dx), dist(dz)
         old = (x-max(vx)-err, X-min(vx)+err, z-max(vz)-err, Z-min(vz)+err)
         u,U,v,V = map(int,old)
