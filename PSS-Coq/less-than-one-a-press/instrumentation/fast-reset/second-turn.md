@@ -68,7 +68,33 @@ The [separate JP geometry calculation](second-legs.py) allows every first depart
 * After 1000 → 1019, 1000 → 1193 or 1000 → 1019 → 1198, zero or one more turn fails the necessary heading or travel checks up to launch magnitude 334. Equal-normal triangle partners with the same projected bounds are included.
 * Straight from 1000 to one last wall, only 975/976 and 1189/1190 survive at 334. At magnitude ≤325 leaving 1000, allow up to 325 horizontal travel per update plus the stated errors. Even the easier wall requires at least 3277 east and 2144 toward decreasing Z, over 3916 in total distance. That takes at least 13 updates. The return to the raw X edge needs at least 464 west, two more updates including launch. With unit loss the remaining ceiling is 310. No final wall survives the check at 310.
 
-**Next experiment.** Look for an earlier eastward turn that avoids the trip to Z below −6693. Vary the approach to 1018/1010 before the contact window so that Mario leaves deceleration there or reaches a different wall before 1193. Keep X velocity positive until Mario is east of the target. At the measured speed, a useful continuation has to turn west near the launch region before sample 3682. The direct 1189 shortcut and the measured trip to 1193 both have specific obstacles. The full controller-only box-star route is still open.
+### Can the bend at 1018 give the missing reflection?
+
+[SecondTurn.bend_checked](../../proofs/SecondTurn.v) uses the JP and US normal angles of eight further triangles. Keep the same two ordinary turns on 1139/1140 and 1000/1002. Until another heading change, the facing b after the second is between −9715 and −4200. The ground test treats absolute differences from 10922 through 21845 as glancing.
+
+| Next deciding upper triangle | Normal yaw | Absolute difference from b | Result of the ordinary test |
+| --- | ---: | ---: | --- |
+| 1018 or 1010 | −21643 | 11928–17443 | Always glances |
+| 1022 or 1026 | −24858 | 15143–20658 | Always glances |
+| 1027 or 1031 | −30222 | 20507–26022 | Can turn exactly when the first departure yaw a ≤ 10790 |
+
+The skip replay has a = 10499 and b = −8085. On a deciding 1027/1031 contact it would turn to +13177 at positive speed. The angle is eligible. Actual contact and height remain unestablished. If this turn occurs, an ordinary 1034/1038 contact immediately afterward glances. The glancing rule allows position changes from pushes. The result does not cover an early ground-step exit that bypasses this test, an intervening heading change or a new action.
+
+**Any two more turns.** The separate [JP screen](second-legs.py) also tries the full set of 606 possible third walls. It permits any fourth wall that can still approach X ≥ 993 and Z ≤ −5614 with the 300-unit allowances above, requiring at least one vertex at Y ≤ 0 on that fourth wall. This leaves 24 possible fourth walls. Grant up to 334 launch speed magnitude for the direct probe. The only surviving third and fourth wall pairs are 701 followed by 971, 972, 1193 or 1194. But even the lowest vertex of 701 is at Y = +7035. Requiring the same height condition on the third wall eliminates all four. This finite calculation covers exactly two more ordinary turns after 1000/1002 under those assumptions. It is outside Rocq.
+
+### When the skip line runs out of room
+
+The [replay](second-turn.py) reports the following for both A histories. For each completed sample, allow the entire remaining speed along an ideal straight line to one of the two [306 preparations](../contact-306/README.md). Subtract one unit before each movement, with no extra displacement. Stop at the last update retaining **at least** the preparation speed. Each entry is available horizontal travel minus straight-line X/Z distance. A positive entry only leaves room to investigate. The calculation ignores turning, height, fractional speed mismatch and approach history.
+
+| Sample | Event | One-update start by 3681 | Two-update start by 3680 |
+| ---: | --- | ---: | ---: |
+| 3673 | 1019 then 1018 | +871.352 | +37.554 |
+| 3674 | 1010 | +746.904 | −87.489 |
+| 3675 | 1022 | +650.940 | −174.646 |
+| 3678 | Still heading toward decreasing Z | +18.102 | −631.078 |
+| 3679 | Last sample before 1193 | −371.817 | −897.044 |
+
+**Next experiment.** Start earlier than the 3672–3676 contact tests. Vary the walk and C-up timing that select the second wall, then check whether an earlier departure from the road or a different approach to this bend changes the action or the deciding wall. Retain glancing pushes when they change the next quarter-step. A search that requires an ordinary reflection on 1018 or 1010 itself after those first two turns cannot work. For the separate 1044 approach, keep the [cut between 1183 and 1044](../exit-1186/README.md#best-next-test) in view.
 
 ## Reproduction
 

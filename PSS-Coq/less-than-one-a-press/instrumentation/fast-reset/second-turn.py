@@ -15,7 +15,26 @@ FINISH = 306.0458984375
 FAST = S["paths"]()["fast44"]
 
 
-def follow(g, held, first, last, trace=False):
+def travel_window(samples):
+    """Distances to two prepared X/Z points, assuming unit losses and no extra travel."""
+    # Compare only positions and the remaining speed budget. The fractional
+    # speed, direction and other state fields need not match either setup.
+    for n, (x, z, speed) in samples.items():
+        def margin(point, minimum):
+            moves = int(abs(speed) - minimum)
+            assert moves >= 0
+            distance = hypot(x - point[0], z - point[1])
+            travel = sum(abs(speed)-k for k in range(1, moves+1))
+            return moves, distance, travel, travel-distance
+        one = margin(TARGET, FINISH + 1)
+        two = margin((1511.658935546875, -5709.74462890625), 308.045928955078125)
+        print("skip budget", n, "one update", one, "two updates", two)
+        assert n+one[0] == 3681 and n+two[0] == 3680
+        assert (one[-1] >= 0) == (n <= 3678)
+        assert (two[-1] >= 0) == (n <= 3673)
+
+
+def follow(g, held, first, last, trace=False, window=None):
     """Follow the centered continuation until deceleration ends, or through last."""
     def read(k):
         return g.read("gMarioState." + k)
@@ -28,6 +47,8 @@ def follow(g, held, first, last, trace=False):
         S["tick"](g, N, held)
         speed = read("forwardVel")
         x, y, z = read("pos")
+        if window is not None and 3672 <= n <= 3680:
+            window[n] = x, z, speed
         turn = before * speed < 0
         if ENTRY["pair"](g):
             pairs.append(n)
@@ -222,7 +243,11 @@ def replay(movie, held, trace):
             S["tick"](g, pad, held)
         print(name, held, g.read("gMarioState.faceAngle[1]"), g.read("gMarioState.forwardVel"))
         assert g.read("gMarioState.forwardVel") == -360.7838439941406
-        result = follow(g, held, 3629, 3710, trace)
+        window = {} if name == "skip" else None
+        result = follow(g, held, 3629, 3710, trace, window)
+        if window is not None:
+            assert len(window) == 9
+            travel_window(window)
         turns, near, pairs, end = result
         assert not pairs
         assert [(n, w, h) for n, w, _, h in turns[:3]] == checks[name]

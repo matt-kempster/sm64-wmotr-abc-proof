@@ -28,8 +28,10 @@ Definition guards :=
   occurs (negative jp_mario_step._wallDYaw) (fn_body jp_mario_step.f_perform_ground_quarter_step) &&
   occurs (negative us_mario_step._wallDYaw) (fn_body us_mario_step.f_perform_ground_quarter_step).
 Definition faces data table :=
-  map (yaw data table) [1000;1002;1015;1019;1193;1194] =
-  map (@Some Z) [-31561;-31561;-18776;-18776;-1297;-1297].
+  map (yaw data table) [1000;1002;1015;1019;1193;1194;
+    1018;1010;1022;1026;1027;1031;1034;1038] =
+  map (@Some Z) [-31561;-31561;-18776;-18776;-1297;-1297;
+    -21643;-21643;-24858;-24858;-30222;-30222;27556;27556].
 
 Definition short z := (z + 32768) mod 65536 - 32768.
 Definition passes n a := ~ (10922 <= Z.abs (short (n-a)) <= 21845).
@@ -72,6 +74,41 @@ Proof.
   rewrite (small (-18776-second h)) by lia.
   rewrite (small (-1297-(second h - -1297))) by lia.
   rewrite small by lia. rewrite !Z.abs_neq by lia. lia.
+Qed.
+
+(** 1018/1010 and then 1022/1026 are glancing over the entire
+    second-heading interval. 1027/1031 has a different normal and a
+    real angle window. Even there the next 1034/1038 contact glances.
+    No assertion of contact, last-wall selection or continued grounding. *)
+Definition bend h :=
+  ~ passes (-21643) (second h) /\
+  ~ passes (-24858) (second h) /\
+  (passes (-30222) (second h) <-> first h <= 10790) /\
+  (passes (-30222) (second h) ->
+    third h (-30222) = first h + 2678 /\
+    ~ passes 27556 (third h (-30222))).
+
+Lemma bend_checked h : start h -> bend h.
+Proof.
+  intro H. destruct (second_range _ H) as [A [B C]].
+  unfold bend, passes.
+  rewrite (small (-21643-second h)), (small (-24858-second h)),
+          (small (-30222-second h)) by lia.
+  rewrite !Z.abs_neq by lia.
+  split; [lia|]. split; [lia|]. split; [lia|]. intro T.
+  assert (D : third h (-30222) = first h + 2678).
+  { unfold third, bounce, turn.
+    destruct (short_spec (-30222-(second h - -30222))) as [J [q Q]]. lia. }
+  rewrite D. rewrite small by lia. rewrite Z.abs_eq by lia. lia.
+Qed.
+
+(** The replay heading after 1140 does fall inside that angle window.
+    This witnesses the arithmetic hypotheses, not access to 1027. *)
+Lemma skip_angle : start (-3885) /\ first (-3885) = 10499 /\
+  passes (-30222) (second (-3885)) /\ third (-3885) (-30222) = 13177.
+Proof.
+  unfold start, approach, passes, third, second, first, bounce, turn, short.
+  vm_compute; intuition discriminate.
 Qed.
 
 (** Whichever normal n is used, a turn changes the facing by at most
@@ -192,6 +229,9 @@ Definition boundary :=
   guards = true /\
   faces EarlyGround.jp (gvar_init jp_math_util.v_gArctanTable) /\
   faces EarlyGround.us (gvar_init us_math_util.v_gArctanTable) /\
+  (forall h, start h -> bend h) /\
+  (start (-3885)%Z /\ first (-3885) = 10499%Z /\
+   passes (-30222) (second (-3885)) /\ third (-3885) (-30222) = 13177%Z) /\
   (forall h, start h ->
     (passes (-18776) (second h) <-> (10269 <= first h)%Z) /\
     third h (-1297) = (first h - 5008)%Z /\
@@ -202,6 +242,7 @@ Theorem checked : boundary.
 Proof.
   split; [vm_compute; reflexivity|]. split; [vm_compute; reflexivity|].
   split; [vm_compute; reflexivity|].
+  split; [exact bend_checked|]. split; [exact skip_angle|].
   destruct T11Facing.checked as [_ [U [J [US JP]]]].
   exact (conj branches (conj (exclude _ arcs_jp) (conj (exclude _ arcs_us)
     (conj (return_bound _ J JP) (return_bound _ U US))))).

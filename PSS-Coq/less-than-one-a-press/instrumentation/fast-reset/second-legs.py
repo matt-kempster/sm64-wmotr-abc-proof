@@ -32,6 +32,38 @@ def screen(seq, speed):
     return possible
 
 
+def two_more():
+    """Allow any two further ordinary turns below the start tunnel.
+
+    The same 300-unit allowance applies independently on each leg.
+    Grant every third wall, then check the height of each survivor.
+    """
+    walls = D["WALLS"]
+    def low(w):
+        return min(y for x, y, z in walls[w][1]) <= 0
+
+    endings = [w for w, ((_, x1), (z0, _)) in BOX.items()
+               if low(w) and x1 >= 993-PAD and z0 <= -5614+PAD]
+    # After the second turn the sign is negative. Two more turns
+    # restore that sign. Only westward final motion passes candidates().
+    final = set(candidates(334, -1))
+    possible = {}
+    for w in walls:
+        for a in range(6614, 12130):
+            b = 2414 - a
+            c = turn(b, [w])
+            if c is None or not leg(1000, w, b, -1, PAD):
+                continue
+            for last in endings:
+                if turn(c, [last]) in final and leg(w, last, c, 1, PAD):
+                    possible.setdefault((w, last), []).append(a)
+    print("two more turns", len(walls), len(endings),
+          {k: (min(v), max(v)) for k, v in possible.items()})
+    assert set(possible) == {(701, w) for w in (971, 972, 1193, 1194)}
+    assert min(y for x, y, z in walls[701][1]) == 7035
+    assert not any(low(w) for w, last in possible)
+
+
 def test():
     assert len(BOX) == 606
     for i, j in ((1139, 1140), (1000, 1002), (1015, 1019), (1193, 1194), (1197, 1198)):
@@ -53,6 +85,7 @@ def test():
     # At least 13 updates out and 2 back, including the launch update.
     # Unit loss per update then gives a ceiling of 310 at the probe.
     assert screen([1000], 325-13-2) == {}
+    two_more()
 
 
 if __name__ == "__main__":
