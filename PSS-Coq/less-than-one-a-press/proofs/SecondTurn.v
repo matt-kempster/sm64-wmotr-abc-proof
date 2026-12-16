@@ -225,7 +225,83 @@ Proof.
   split; [exact J|]. split; lra.
 Qed.
 
+(** The inner rail bends at the common end of 1022/1026 and 1027/1031.
+    The angle window alone overestimates access to its second segment.
+    Use the table direction times any nonnegative distance t. Allow a
+    net error (u,v), including pushes and rounding up to the query.
+    No assumption that every route has the stated clearance or error. *)
+Local Open Scope Z_scope.
+Definition joint d :=
+  face d 1022 = Some ((-365,-2742,-5453),(-365,-2640,-5453),(-78,-2542,-5725)) /\
+  face d 1026 = Some ((-365,-2742,-5453),(-78,-2542,-5725),(-78,-2644,-5725)) /\
+  face d 1027 = Some ((-78,-2644,-5725),(-78,-2542,-5725),(300,-2457,-5819)) /\
+  face d 1031 = Some ((-78,-2644,-5725),(300,-2457,-5819),(300,-2559,-5819)).
+Definition inbin h := (second h mod 65536) / 16.
+Definition lower c e :=
+  match e with
+  | Init_float32 a => T11Facing.bounded a && negb (Float32.cmp Clt a c)
+  | _ => false end.
+Definition window d :=
+  (4858 <= length d)%nat /\
+  forallb (lower (word 3208183808)) (firstn 262 (skipn 3572 d)) = true /\
+  forallb (lower (word 1060175872)) (firstn 262 (skipn 4596 d)) = true.
+Lemma window_jp : joint EarlyGround.jp /\ window T11Facing.jp.
+Proof. split; [vm_compute; repeat split; reflexivity|].
+  split; [vm_compute; lia|]. split; vm_compute; reflexivity. Qed.
+Lemma window_us : joint EarlyGround.us /\ window T11Facing.us.
+Proof. split; [vm_compute; repeat split; reflexivity|].
+  split; [vm_compute; lia|]. split; vm_compute; reflexivity. Qed.
+
+Local Open Scope R_scope.
+Definition clearance d :=
+  forall h, start h -> passes (-30222) (second h) ->
+  exists a b,
+    nth_error d (Z.to_nat (inbin h)) = Some (Init_float32 a) /\
+    nth_error d (Z.to_nat (1024 + inbin h)) = Some (Init_float32 b) /\
+    forall x z X Zp t u v,
+    x <= -78 -> -272*(x+78) - 287*(z+5725) >= 19000 ->
+    -78 <= X -> 0 <= t ->
+    X = x - t*real32 a + u -> Zp = z - t*real32 b + v ->
+    19*u + 20*v <= 260 ->
+    20000 < -94*(X+78) - 378*(Zp+5725).
+Lemma rail_bound d : window d -> clearance d.
+Proof.
+  intros [Len [A B]] h H P.
+  destruct (second_range _ H) as [F [D R]].
+  destruct (bend_checked _ H) as [_ [_ [G _]]]. apply G in P.
+  assert (I : (3572 <= inbin h <= 3833)%Z).
+  { unfold inbin.
+    replace (second h mod 65536)%Z with (second h + 65536)%Z.
+    - split; [apply Z.div_le_lower_bound|apply Z.lt_succ_r; apply Z.div_lt_upper_bound]; lia.
+    - rewrite <- (Z.mod_add (second h) 1 65536) by lia.
+      rewrite Z.mod_small by lia. lia. }
+  assert (J : nth_error d (Z.to_nat (inbin h)) <> None) by (apply nth_error_Some; lia).
+  assert (K : nth_error d (Z.to_nat (1024 + inbin h)) <> None) by (apply nth_error_Some; lia).
+  destruct (nth_error d (Z.to_nat (inbin h))) as [i|] eqn:E; [|contradiction].
+  destruct (nth_error d (Z.to_nat (1024 + inbin h))) as [j|] eqn:Q; [|contradiction].
+  apply forallb_forall with (x:=i) in A. 2: { eapply member; [|exact E]. lia. }
+  apply forallb_forall with (x:=j) in B. 2: { eapply member; [|exact Q]. lia. }
+  destruct i; try discriminate. destruct j; try discriminate.
+  eexists; eexists; split; [reflexivity|]. split; [reflexivity|].
+  unfold lower in A,B. rewrite andb_true_iff, negb_true_iff in A,B.
+  destruct A as [U L]. destruct B as [V M].
+  apply T11Facing.unit in U as [Fa _]. apply T11Facing.unit in V as [Fb _].
+  apply T11Facing.no_lt in L; [|exact Fa|vm_compute; reflexivity].
+  apply T11Facing.no_lt in M; [|exact Fb|vm_compute; reflexivity].
+  assert (S : real32 (word 3208183808) = -185/256).
+  { change (-12124160 * /16777216 = -185/256). lra. }
+  assert (C : real32 (word 1060175872) = 177/256).
+  { change (11599872 * /16777216 = 177/256). lra. }
+  rewrite S in L. rewrite C in M.
+  intros x z X Zp t u v W T Y N R1 R2 Err.
+  assert (L1 := Rmult_le_compat_l t _ _ N L).
+  assert (L2 := Rmult_le_compat_l t _ _ N M).
+  lra.
+Qed.
+
 Definition boundary :=
+  joint EarlyGround.jp /\ joint EarlyGround.us /\
+  clearance T11Facing.jp /\ clearance T11Facing.us /\
   guards = true /\
   faces EarlyGround.jp (gvar_init jp_math_util.v_gArctanTable) /\
   faces EarlyGround.us (gvar_init us_math_util.v_gArctanTable) /\
@@ -240,6 +316,9 @@ Definition boundary :=
   return_cost T11Facing.jp /\ return_cost T11Facing.us.
 Theorem checked : boundary.
 Proof.
+  split; [exact (proj1 window_jp)|]. split; [exact (proj1 window_us)|].
+  split; [exact (rail_bound _ (proj2 window_jp))|].
+  split; [exact (rail_bound _ (proj2 window_us))|].
   split; [vm_compute; reflexivity|]. split; [vm_compute; reflexivity|].
   split; [vm_compute; reflexivity|].
   split; [exact bend_checked|]. split; [exact skip_angle|].
