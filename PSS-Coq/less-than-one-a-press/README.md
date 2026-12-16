@@ -4,6 +4,8 @@ Can Mario break the box and take its star with less than one A press?
 
 **[All routes to nim’s T11](docs/t11-routes.md)** covers the two eight-wall sequences, shorter joins, bypasses, direct approaches and near misses. It separates controller progress from assisted pickups and lists what would establish or exclude each route. The [interactive comparison](docs/t11-map.py) plots the recorded turns. A complete controller route and a global impossibility proof remain open.
 
+The [second-turn comparison](instrumentation/fast-reset/second-turn.md) shows how to replace 1001 with a turn on 1000 that gives equal eastward and uphill speed. A one-unit stick change can avoid the early westward turn. The [return bound](proofs/SecondTurn.v) explains why arriving at 1193 at +308.784 still leaves too little time for the direct T11 setup under unit deceleration.
+
 ## Speed available for the route
 
 The [speed report](docs/speed.md) records five controller-reached charging spots, seven working prepared landings and the [Coq limits](proofs/MainTheorem.v) for ten surveyed cases. The strongest freefall release in the verified runs is −401.375183 on floor 1131. A dive reaches +373.625092 for one update. A different route keeps positive speed for four updates starting at +358.924561. The global speed maximum and minimum approach speeds are open. See the [build and replay guide](docs/guide.md).

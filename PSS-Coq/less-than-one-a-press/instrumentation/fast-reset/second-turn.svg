@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="730" viewBox="0 0 1120 730" role="img" aria-labelledby="title desc">
+<title id="title">Three controller returns from the second reflection</title>
+<desc id="desc">JP playback viewed from above, east to the right and decreasing Z toward the top. The balanced route turns at 1019. Two paths avoid that turn, but reach the T11 area after the direct launch speed window.</desc>
+<rect width="1120" height="730" fill="#f8f9fc"/>
+<g font-family="Segoe UI,Arial,sans-serif" fill="#182e44">
+<text x="35" y="45" font-size="28" font-weight="700">After the second reflection</text>
+<text x="35" y="77" font-size="17" fill="#43576b">Princess’s Secret Slide   /   JP controller replays   /   A up or held throughout</text>
+<rect x="60" y="110" width="630" height="575" rx="9" fill="white" stroke="#d9e2ec"/>
+<path d="M60 250h630" stroke="#e7eef4"/>
+<text x="53" y="255" fill="#5b6b80" font-size="13" font-weight="400" text-anchor="end">−6000</text>
+<path d="M60 390h630" stroke="#e7eef4"/>
+<text x="53" y="395" fill="#5b6b80" font-size="13" font-weight="400" text-anchor="end">−5000</text>
+<path d="M60 530h630" stroke="#e7eef4"/>
+<text x="53" y="535" fill="#5b6b80" font-size="13" font-weight="400" text-anchor="end">−4000</text>
+<path d="M144 110v575" stroke="#e7eef4"/>
+<text x="144" y="706" fill="#5b6b80" font-size="13" font-weight="400" text-anchor="middle">−2000</text>
+<path d="M284 110v575" stroke="#e7eef4"/>
+<text x="284" y="706" fill="#5b6b80" font-size="13" font-weight="400" text-anchor="middle">−1000</text>
+<path d="M424 110v575" stroke="#e7eef4"/>
+<text x="424" y="706" fill="#5b6b80" font-size="13" font-weight="400" text-anchor="middle">0</text>
+<path d="M564 110v575" stroke="#e7eef4"/>
+<text x="564" y="706" fill="#5b6b80" font-size="13" font-weight="400" text-anchor="middle">1000</text>
+<text x="84" y="137" fill="#364b60" font-size="15" font-weight="500" text-anchor="start">↑  Decreasing Z</text>
+<text x="667" y="671" fill="#364b60" font-size="15" font-weight="500" text-anchor="end">East  →</text>
+<path d="M74.7 659.9L158.8 650.1" fill="none" stroke="#b8c6d5" stroke-width="6" stroke-linecap="round"/>
+<path d="M326.7 456.4L345.3 376.6" fill="none" stroke="#b8c6d5" stroke-width="6" stroke-linecap="round"/>
+<path d="M345.3 376.6L372.9 326.6" fill="none" stroke="#b8c6d5" stroke-width="6" stroke-linecap="round"/>
+<path d="M372.9 326.6L413.1 288.5" fill="none" stroke="#b8c6d5" stroke-width="6" stroke-linecap="round"/>
+<path d="M413.1 288.5L466 275.3" fill="none" stroke="#b8c6d5" stroke-width="6" stroke-linecap="round"/>
+<path d="M466 275.3L515.8 278.3" fill="none" stroke="#b8c6d5" stroke-width="6" stroke-linecap="round"/>
+<path d="M515.8 278.3L563 304" fill="none" stroke="#b8c6d5" stroke-width="6" stroke-linecap="round"/>
+<path d="M563 304L603.2 351.9" fill="none" stroke="#b8c6d5" stroke-width="6" stroke-linecap="round"/>
+<path d="M454.8 135.2L563.9 148.8" fill="none" stroke="#b8c6d5" stroke-width="6" stroke-linecap="round"/>
+<path d="M261.3 236.4L349.4 166" fill="none" stroke="#b8c6d5" stroke-width="6" stroke-linecap="round"/>
+<polyline points="102.8,649.6 133.5,618.9 164.4,587.9 195.4,557 226.5,525.9 257.6,494.8 288.8,463.5 319.9,432.5 333.2,397.5 319.4,356.3 305.6,315.5 291.9,274.8 278.2,234.3 288.4,223.7 324.7,245.8 360.9,267.9 396.9,289.9" fill="none" stroke="#6550a3" stroke-width="3" stroke-linejoin="round" />
+<polyline points="396.9,289.9 411.3,281.7 432.2,245 453.4,209.4 474.6,173.9 494.5,147.2 506.1,186.6 517.6,225.8 529,264.9 549.1,288.5 588.2,277.1" fill="none" stroke="#6550a3" stroke-width="3" stroke-linejoin="round" stroke-dasharray="7 5"/>
+<circle cx="102.8" cy="649.6" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3665 · speed -323.784 · yaw -8181</title></circle>
+<circle cx="133.5" cy="618.9" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3666 · speed -322.784 · yaw -8181</title></circle>
+<circle cx="164.4" cy="587.9" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3667 · speed -321.784 · yaw -8181</title></circle>
+<circle cx="195.4" cy="557" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3668 · speed -320.784 · yaw -8181</title></circle>
+<circle cx="226.5" cy="525.9" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3669 · speed -319.784 · yaw -8181</title></circle>
+<circle cx="257.6" cy="494.8" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3670 · speed -318.784 · yaw -8181</title></circle>
+<circle cx="288.8" cy="463.5" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3671 · speed -317.784 · yaw -8181</title></circle>
+<circle cx="319.9" cy="432.5" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3672 · speed -316.784 · yaw -8181</title></circle>
+<circle cx="333.2" cy="397.5" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3673 · speed 315.784 · yaw -29371</title></circle>
+<circle cx="319.4" cy="356.3" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3674 · speed 314.784 · yaw -29371</title></circle>
+<circle cx="305.6" cy="315.5" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3675 · speed 313.784 · yaw -29371</title></circle>
+<circle cx="291.9" cy="274.8" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3676 · speed 312.784 · yaw -29371</title></circle>
+<circle cx="278.2" cy="234.3" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3677 · speed 311.784 · yaw -29371</title></circle>
+<circle cx="288.4" cy="223.7" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3678 · speed -310.784 · yaw -22091</title></circle>
+<circle cx="324.7" cy="245.8" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3679 · speed -309.784 · yaw -22091</title></circle>
+<circle cx="360.9" cy="267.9" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3680 · speed -308.784 · yaw -22091</title></circle>
+<circle cx="396.9" cy="289.9" r="6" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3681 · speed -307.784 · yaw -22091</title></circle>
+<circle cx="411.3" cy="281.7" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3682 · speed 306.784 · yaw 27183</title></circle>
+<circle cx="432.2" cy="245" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3683 · speed 305.784 · yaw 27183</title></circle>
+<circle cx="453.4" cy="209.4" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3684 · speed 304.784 · yaw 27183</title></circle>
+<circle cx="474.6" cy="173.9" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3685 · speed 303.784 · yaw 27183</title></circle>
+<circle cx="494.5" cy="147.2" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3686 · speed -302.784 · yaw -29777</title></circle>
+<circle cx="506.1" cy="186.6" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3687 · speed -301.784 · yaw -29777</title></circle>
+<circle cx="517.6" cy="225.8" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3688 · speed -300.784 · yaw -29777</title></circle>
+<circle cx="529" cy="264.9" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3689 · speed -299.784 · yaw -29777</title></circle>
+<circle cx="549.1" cy="288.5" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3690 · speed 298.784 · yaw 19353</title></circle>
+<circle cx="588.2" cy="277.1" r="3" fill="#6550a3" stroke="white" stroke-width="1"><title>balanced · sample 3691 · speed 297.784 · yaw 19353</title></circle>
+<polyline points="86.1,651.5 116.6,620.4 147,589.5 177.6,558.4 208.3,527.1 239.1,495.7 270.1,464.1 301,432.6 331.7,401.4 344.4,363.8 364.4,327.5 393.7,296.2 423.5,265.8 453.4,235.3 482.9,205.3 512.4,175.3 540.9,153 562,189.3" fill="none" stroke="#c45014" stroke-width="3" stroke-linejoin="round" />
+<polyline points="562,189.3 583.2,225.9 604.3,262.1 625.3,298.3 646.3,334.5" fill="none" stroke="#c45014" stroke-width="3" stroke-linejoin="round" stroke-dasharray="7 5"/>
+<circle cx="86.1" cy="651.5" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3664 · speed -324.784 · yaw -8085</title></circle>
+<circle cx="116.6" cy="620.4" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3665 · speed -323.784 · yaw -8085</title></circle>
+<circle cx="147" cy="589.5" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3666 · speed -322.784 · yaw -8085</title></circle>
+<circle cx="177.6" cy="558.4" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3667 · speed -321.784 · yaw -8085</title></circle>
+<circle cx="208.3" cy="527.1" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3668 · speed -320.784 · yaw -8085</title></circle>
+<circle cx="239.1" cy="495.7" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3669 · speed -319.784 · yaw -8085</title></circle>
+<circle cx="270.1" cy="464.1" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3670 · speed -318.784 · yaw -8085</title></circle>
+<circle cx="301" cy="432.6" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3671 · speed -317.784 · yaw -8085</title></circle>
+<circle cx="331.7" cy="401.4" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3672 · speed -316.784 · yaw -8085</title></circle>
+<circle cx="344.4" cy="363.8" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3673 · speed -315.784 · yaw -8085</title></circle>
+<circle cx="364.4" cy="327.5" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3674 · speed -314.784 · yaw -8085</title></circle>
+<circle cx="393.7" cy="296.2" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3675 · speed -313.784 · yaw -8085</title></circle>
+<circle cx="423.5" cy="265.8" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3676 · speed -312.784 · yaw -8085</title></circle>
+<circle cx="453.4" cy="235.3" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3677 · speed -311.784 · yaw -8085</title></circle>
+<circle cx="482.9" cy="205.3" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3678 · speed -310.784 · yaw -8085</title></circle>
+<circle cx="512.4" cy="175.3" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3679 · speed -309.784 · yaw -8085</title></circle>
+<circle cx="540.9" cy="153" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3680 · speed 308.784 · yaw 5491</title></circle>
+<circle cx="562" cy="189.3" r="6" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3681 · speed 307.784 · yaw 5491</title></circle>
+<circle cx="583.2" cy="225.9" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3682 · speed 306.784 · yaw 5491</title></circle>
+<circle cx="604.3" cy="262.1" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3683 · speed 305.784 · yaw 5491</title></circle>
+<circle cx="625.3" cy="298.3" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3684 · speed 304.784 · yaw 5491</title></circle>
+<circle cx="646.3" cy="334.5" r="3" fill="#c45014" stroke="white" stroke-width="1"><title>skip · sample 3685 · speed 303.784 · yaw 5491</title></circle>
+<polyline points="104.2,649.4 131.1,615.3 158,581 184.8,546.9 211.9,512.4 239,477.9 266.2,443.2 293.3,408.7 320.3,374.4 347,340.3 373.5,306.6 399.9,272.9 426.2,239.5 452.3,206.3 478.3,173.1 503.2,148.3 520.1,186.6" fill="none" stroke="#047976" stroke-width="3" stroke-linejoin="round" />
+<polyline points="520.1,186.6 537,224.8 553.8,262.9 570.7,301.1 595.9,332.4" fill="none" stroke="#047976" stroke-width="3" stroke-linejoin="round" stroke-dasharray="7 5"/>
+<circle cx="104.2" cy="649.4" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3665 · speed -323.784 · yaw -6932</title></circle>
+<circle cx="131.1" cy="615.3" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3666 · speed -322.784 · yaw -6932</title></circle>
+<circle cx="158" cy="581" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3667 · speed -321.784 · yaw -6932</title></circle>
+<circle cx="184.8" cy="546.9" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3668 · speed -320.784 · yaw -6932</title></circle>
+<circle cx="211.9" cy="512.4" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3669 · speed -319.784 · yaw -6932</title></circle>
+<circle cx="239" cy="477.9" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3670 · speed -318.784 · yaw -6932</title></circle>
+<circle cx="266.2" cy="443.2" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3671 · speed -317.784 · yaw -6932</title></circle>
+<circle cx="293.3" cy="408.7" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3672 · speed -316.784 · yaw -6932</title></circle>
+<circle cx="320.3" cy="374.4" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3673 · speed -315.784 · yaw -6932</title></circle>
+<circle cx="347" cy="340.3" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3674 · speed -314.784 · yaw -6932</title></circle>
+<circle cx="373.5" cy="306.6" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3675 · speed -313.784 · yaw -6932</title></circle>
+<circle cx="399.9" cy="272.9" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3676 · speed -312.784 · yaw -6932</title></circle>
+<circle cx="426.2" cy="239.5" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3677 · speed -311.784 · yaw -6932</title></circle>
+<circle cx="452.3" cy="206.3" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3678 · speed -310.784 · yaw -6932</title></circle>
+<circle cx="478.3" cy="173.1" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3679 · speed -309.784 · yaw -6932</title></circle>
+<circle cx="503.2" cy="148.3" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3680 · speed 308.784 · yaw 4338</title></circle>
+<circle cx="520.1" cy="186.6" r="6" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3681 · speed 307.784 · yaw 4338</title></circle>
+<circle cx="537" cy="224.8" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3682 · speed 306.784 · yaw 4338</title></circle>
+<circle cx="553.8" cy="262.9" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3683 · speed 305.784 · yaw 4338</title></circle>
+<circle cx="570.7" cy="301.1" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3684 · speed 304.784 · yaw 4338</title></circle>
+<circle cx="595.9" cy="332.4" r="3" fill="#047976" stroke="white" stroke-width="1"><title>shallow · sample 3685 · speed 303.784 · yaw 4338</title></circle>
+<path d="M564 294l10 10-10 10-10-10Z" fill="#10263f" stroke="#fff" stroke-width="2"/><path d="M564 316v34h-43" fill="none" stroke="#10263f" stroke-width="1.3"/>
+<text x="514" y="355" fill="#10263f" font-size="16" font-weight="700" text-anchor="end">T11 start</text>
+<text x="212" y="636" fill="#364b60" font-size="15" font-weight="500" text-anchor="start">1000 / 1002</text>
+<text x="368" y="417" fill="#364b60" font-size="15" font-weight="500" text-anchor="start">1019</text>
+<text x="219" y="217" fill="#364b60" font-size="15" font-weight="500" text-anchor="start">1198</text>
+<text x="581" y="151" fill="#364b60" font-size="15" font-weight="500" text-anchor="start">1193 / 1194</text>
+<text x="541" y="471" fill="#55677a" font-size="14" font-weight="500" text-anchor="start">Each dot is one</text>
+<text x="541" y="491" fill="#55677a" font-size="14" font-weight="500" text-anchor="start">completed update.</text>
+<text x="727" y="138" fill="#152f4a" font-size="22" font-weight="700" text-anchor="start">Where the routes split</text>
+<path d="M728 182h27" stroke="#6550a3" stroke-width="5" stroke-linecap="round"/>
+<text x="769" y="188" fill="#6550a3" font-size="18" font-weight="700" text-anchor="start">Balanced turn</text>
+<text x="727" y="217" fill="#31465c" font-size="16" font-weight="500" text-anchor="start">Equal X and Z magnitudes at 1000.</text>
+<text x="727" y="240" fill="#31465c" font-size="16" font-weight="500" text-anchor="start">1019 sends Mario west on 3673.</text>
+<path d="M728 292h27" stroke="#c45014" stroke-width="5" stroke-linecap="round"/>
+<text x="769" y="298" fill="#c45014" font-size="18" font-weight="700" text-anchor="start">Through to 1193</text>
+<text x="727" y="327" fill="#31465c" font-size="16" font-weight="500" text-anchor="start">Mario passes 1019 without turning.</text>
+<text x="727" y="350" fill="#31465c" font-size="16" font-weight="500" text-anchor="start">He leaves 1193 at +308.784.</text>
+<path d="M728 402h27" stroke="#047976" stroke-width="5" stroke-linecap="round"/>
+<text x="769" y="408" fill="#047976" font-size="18" font-weight="700" text-anchor="start">Shallower turn to 1194</text>
+<text x="727" y="437" fill="#31465c" font-size="16" font-weight="500" text-anchor="start">At sample 3684 he passes 58.57 units</text>
+<text x="727" y="460" fill="#31465c" font-size="16" font-weight="500" text-anchor="start">from the target, moving east at +304.784.</text>
+<path d="M728 502h355" stroke="#d6dfeb"/><path d="M729 543h49" stroke="#31465c" stroke-width="3"/><circle cx="778" cy="543" r="6" fill="#31465c"/><path d="M787 543h48" stroke="#31465c" stroke-width="3" stroke-dasharray="7 5"/>
+<text x="727" y="581" fill="#152f4a" font-size="18" font-weight="700" text-anchor="start">Last chance at the reference speed</text>
+<text x="727" y="610" fill="#31465c" font-size="16" font-weight="500" text-anchor="start">Large dots mark sample 3681. After that,</text>
+<text x="727" y="634" fill="#31465c" font-size="16" font-weight="500" text-anchor="start">losing one unit on the next update leaves</text>
+<text x="727" y="658" fill="#31465c" font-size="16" font-weight="500" text-anchor="start">less than 306.046 for the direct launch.</text>
+<text x="727" y="699" fill="#536477" font-size="14" font-weight="500" text-anchor="start">Selected walls shown in gray. Distances use X and Z.</text>
+</g>
+</svg>

@@ -2,11 +2,11 @@
     then 1189/1190. These are conditions on turns, not an assertion
     that these contacts occur, that all hits turn or that no other
     action, push or trajectory is possible. *)
-From Coq Require Import List Bool ZArith Lia Reals.
+From Coq Require Import List Bool ZArith Lia Reals Lra.
 From compcert Require Import AST Clight Cop Floats Integers.
 From LessThanOneAPress.Generated Require jp_mario_step us_mario_step jp_math_util us_math_util.
 From PSS.Proofs Require Import Mesh Source RailGate AxisSpeed GroundSource GroundSpeed
-  EarlyGround T11Ground T11Facing EastTurn.
+  EarlyGround SlideSpeed T11Ground T11Facing EastTurn.
 Import ListNotations PSSMesh T11Ground EastTurn.
 Module SecondTurn.
 Local Open Scope Z_scope.
@@ -137,6 +137,57 @@ Proof.
   intros s p. apply miss_entry. exact C.
 Qed.
 
+(** Distance left after 1193 or 1194. Count n complete movements
+    before the launch and charge one further loss for the launch itself.
+    Grant 309 per completed movement along Z, plus an aggregate allowance
+    extra. No restriction on the intervening headings or wall identities. *)
+Definition return_cost d := forall (n:Z) extra p q h a b s,
+  (0 <= n)%Z -> In (Init_float32 a, Init_float32 b) (T11Facing.dirs d) ->
+  finite_position p -> finite_position q -> small_speed s ->
+  993 <= real32 p -> real32 q <= -5614 ->
+  Rabs (real32 s) + IZR n + 1 <= 3089/10 ->
+  real32 q <= -6693 + 309*IZR n + extra ->
+  T11Facing.target false p q (Float32.mul a s) (Float32.mul b s) h ->
+  (n <= 1)%Z /\ -5680 < real32 q /\ 704 < extra.
+
+Lemma return_bound d : T11Facing.complete d = true -> T11Facing.cases d -> return_cost d.
+Proof.
+  intros D [[_ [_ [_ [_ [_ [_ [_ Min]]]]]]] _] n extra p q h a b s N I P Q S X Zs V T H.
+  destruct (exact_int 993 ltac:(lia)) as [R9 _].
+  destruct (exact_int (-5614) ltac:(lia)) as [R5 _].
+  change (real32 (single_int 993) = 993) in R9.
+  change (real32 (single_int (-5614)) = -5614) in R5.
+  specialize (Min _ _ _ _ _ _ I P Q S ltac:(lra) ltac:(lra) H).
+  assert (K : 3059/10 < real32 (word 1134099148)).
+  { change (3059/10 < 10025676 * /32768). lra. }
+  assert (J : (n <= 1)%Z).
+  { destruct (Z_le_gt_dec n 1); [assumption|].
+    assert (2 <= IZR n) by (apply IZR_le; lia). lra. }
+  assert (B : 0 <= IZR n <= 1) by (split; apply IZR_le; lia).
+  destruct (T11Facing.entry_data T11Facing.road_boxes _ _ _ D I (or_introl eq_refl))
+    as [A [C _]].
+  apply T11Facing.unit in A as [Fa U]. apply T11Facing.unit in C as [Fb W].
+  destruct (T11Facing.product _ _ Fa U S) as [L La].
+  destruct (T11Facing.product _ _ Fb W S) as [M Mb].
+  pose proof (proj1 (T11Facing.needs_z _ _ _ _ _ _ P Q L M X Zs H)) as G.
+  destruct (limits _ _ _ _ P Q L M X Zs G) as [[F _] [Y R]].
+  assert (SV : -309 <= real32 s <= 309).
+  { pose proof (Rle_abs (real32 s)). pose proof (Rle_abs (-real32 s)).
+    rewrite Rabs_Ropp in *. lra. }
+  destruct (exact_int (-309) ltac:(lia)) as [Rm _].
+  destruct (exact_int 309 ltac:(lia)) as [Rp _].
+  change (real32 (single_int (-309)) = -309) in Rm.
+  change (real32 (single_int 309) = 309) in Rp.
+  assert (VX : -309 <= real32 (Float32.mul a s)).
+  { rewrite La, <- Rm. rewrite <- (rn_repr (single_int (-309))). apply rn_le.
+    destruct (Rle_dec 0 (real32 s)); nra. }
+  assert (VZ : real32 (Float32.mul b s) <= 309).
+  { rewrite Mb, <- Rp. rewrite <- (rn_repr (single_int 309)). apply rn_le.
+    destruct (Rle_dec 0 (real32 s)); nra. }
+  unfold scalar_value in R. unfold expected, rate, err in F, Y.
+  split; [exact J|]. split; lra.
+Qed.
+
 Definition boundary :=
   guards = true /\
   faces EarlyGround.jp (gvar_init jp_math_util.v_gArctanTable) /\
@@ -145,11 +196,14 @@ Definition boundary :=
     (passes (-18776) (second h) <-> (10269 <= first h)%Z) /\
     third h (-1297) = (first h - 5008)%Z /\
     ~ passes (-10825) (third h (-1297))) /\
-  exclusion T11Facing.jp /\ exclusion T11Facing.us.
+  exclusion T11Facing.jp /\ exclusion T11Facing.us /\
+  return_cost T11Facing.jp /\ return_cost T11Facing.us.
 Theorem checked : boundary.
 Proof.
   split; [vm_compute; reflexivity|]. split; [vm_compute; reflexivity|].
   split; [vm_compute; reflexivity|].
-  exact (conj branches (conj (exclude _ arcs_jp) (exclude _ arcs_us))).
+  destruct T11Facing.checked as [_ [U [J [US JP]]]].
+  exact (conj branches (conj (exclude _ arcs_jp) (conj (exclude _ arcs_us)
+    (conj (return_bound _ J JP) (return_bound _ U US))))).
 Qed.
 End SecondTurn.

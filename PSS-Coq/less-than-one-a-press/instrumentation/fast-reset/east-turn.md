@@ -29,7 +29,7 @@ There is a useful distance check even before 1189. On 3676 Mario has X −1061.8
 3. Suppose the next three sign-changing turns have the normals of 997/1001, 1197/1198 and 1189/1190, in that order, with no intervening heading changes. The unsigned final facing is 40204 − a. Its sine index is between 1623 and 2099. The largest westward factor at negative speed is about **0.606731**.
 4. For every finite binary32 final signed speed from −496 through 0 and starting X in [993, 7000], the intended quarter-step on the 1510 grade has **X strictly greater than 919**. This misses the projected X edge of 903. The extreme corner of this bound computes to X 919.005493. The result concerns the unmodified probe. An intervening lower push, a different movement formula or a different sequence needs a separate argument.
 
-The 496 is a generous bound for this calculation. It is neither a measured PSS charge nor a threshold that guarantees success above it. The PSS audit passed with all 38 modules integrated, six allowed foundations and no project-local axioms.
+The 496 is a generous bound for this calculation. It is neither a measured PSS charge nor a threshold that guarantees success above it. At this stage the PSS audit passed with all 38 then-current modules integrated, six allowed foundations and no project-local axioms.
 
 ## First controls on the 997 exit
 
@@ -56,7 +56,7 @@ With a final speed cap of 310, no possibilities remain. At 334, four faces pass 
 | Replace 1189 by 966 or 978 | 12429–12509 | +0.9714 to +0.9733 |
 | Insert 907 or 908 between 1198 and 1189 | 9577–9746 | +0.5002 to +0.5149 |
 
-**All four are moving away from the proposed face along its normal.** A conventional approach from the road side would have a negative dot product. A push while moving away, a large displacement from other contacts, a different action, or changing more of the sequence would need separate treatment. This check is outside Rocq. For a controller search, change the route before 1001 so that the turn sends substantial speed both east and toward decreasing Z. The measured 1001 departure has just +37.07 in X.
+**All four are moving away from the proposed face along its normal.** A conventional approach from the road side would have a negative dot product. A push while moving away, a large displacement from other contacts, a different action, or changing more of the sequence would need separate treatment. This check is outside Rocq. The [follow-up controller replays](second-turn.md) replace the +37.07 eastward velocity at 1001 with +228.950 on the balanced 1000 turn and +259.343 on one 1054 turn.
 
 ## Reproduction
 
