@@ -8,7 +8,7 @@ nim identified T11. Kieran made the high-speed and T11 reference recordings. The
 
 ## Braking above the tunnel exit
 
-The [floor 868 study](../braking-speed/access-and-transfer.md) reached +617.100464 from a supplied +35 pose. Rocq gives an upper bound of +626.88481 for straight charges under the stated acceleration and progress conditions. The [controller climbs](../braking-speed/access-and-transfer.md#climbing-beneath-868) gain 151.792 uphill or 9.676 under 868. The improved approach is still 532.302 units below 868 on floor 1571. A separate prepared descent reaches 1510 at +107.998787 in knockback. Neither speed changes the controller records above.
+The [floor 868 study](../braking-speed/access-and-transfer.md) reached +617.100464 from a supplied +35 pose. Rocq gives an upper bound of +626.88481 for straight charges under the stated acceleration and progress conditions. The [controller climbs](../braking-speed/access-and-transfer.md#climbing-beneath-868) gain 151.792 uphill or 9.676 under 868. The [high rollout](../braking-speed/access-and-transfer.md#earlier-airborne-approaches) reaches 1571 at +99.623 after landing on 853, still 532.302 units below 868. Rocq excludes direct falls from sloped static supports with travel bounded by 200 units per update plus the stated allowances and height assumptions. A separate prepared descent reaches 1510 at +107.998787 in knockback. Neither speed changes the controller records above.
 
 ## Speed needed to leave 1186
 

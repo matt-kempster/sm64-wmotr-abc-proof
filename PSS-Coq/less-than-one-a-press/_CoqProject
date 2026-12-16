@@ -37,4 +37,5 @@ proofs/FlagPoll.v
 proofs/EarlyGround.v
 proofs/Brake868.v
 proofs/Height868.v
+proofs/Tunnel868.v
 proofs/MainTheorem.v

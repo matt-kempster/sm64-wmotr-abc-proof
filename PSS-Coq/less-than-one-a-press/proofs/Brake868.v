@@ -49,16 +49,42 @@ Definition far dz distance t :=
 
 (** For a fall from rest, the support must also pay for the height lost
     during travel. Each row supplies a horizontal direction of length at
-    most 5*k, with k one of two slopes under the descent curve. *)
+    most 5*k at rate 160 or 4*k at rate 200, with k one of two slopes
+    under the descent curve. In each case the product is 800*k. *)
 Definition score a b p := a*px p + b*z p + 800*y p.
-Definition ray t a b k intercept :=
-  (a*a+b*b <=? 5*k*(5*k)) &&
-  (high (score a b) t + 800*(80+intercept) + 5*k*360 <? low (score a b) target).
-Definition separated t :=
+Definition scale (fast : bool) : Z := if fast then 4 else 5.
+Definition rate (fast : bool) : Z := if fast then 200 else 160.
+Definition ray fast t a b k intercept :=
+  let w := scale fast * k in
+  (a*a+b*b <=? w*w) &&
+  (high (score a b) t + 800*(80+intercept) + w*(rate fast+200) <? low (score a b) target).
+Definition directions (fast : bool) :=
+  if fast then
+    [(197,226);(236,185);(137,82);(254,159);(159,254);(151,52);
+     (149,-57);(124,101);(219,205);(159,-17);(-185,236);(159,14)]
+  else flat_map (fun p => let '(a,b) := p in [(40*a,40*b);(75*a,75*b)])
+                [(4,3);(3,4);(0,5);(-3,4);(-4,3)].
+Definition separated_at fast t :=
   (high y t + 80 <? low y target) ||
   existsb (fun w =>
-    let '(a,b) := w in ray t (40*a) (40*b) 40 221 || ray t (75*a) (75*b) 75 741)
-    [(4,3);(3,4);(0,5);(-3,4);(-4,3)].
+    let '(a,b) := w in ray fast t a b 40 221 || ray fast t a b 75 741)
+    (directions fast).
+Definition separated := separated_at false.
+
+(** The high flat surfaces in the entrance room keep the old rate.
+    For a nonhorizontal support, the tighter rate also applies. *)
+Definition sloping t :=
+  negb ((px (normal t) =? 0) && (z (normal t) =? 0)).
+Definition fast_row d n :=
+  let i := Z.of_nat n in
+  match decode d i with
+  | Some t => (i =? 185) || (y (normal t) <=? 0) ||
+              negb (sloping t) || separated_at true t
+  | None => false
+  end.
+Definition fast_map d := forallb (fast_row d) (seq 0 1126).
+Lemma fast_jp : fast_map E.jp = true. Proof. vm_compute. reflexivity. Qed.
+Lemma fast_us : fast_map E.us = true. Proof. vm_compute. reflexivity. Qed.
 
 Definition check_one d n :=
   let i := Z.of_nat n in
@@ -285,15 +311,16 @@ Proof.
   pose proof (Rle_0_sqr (a*dz-b*dx)) as T. unfold Rsqr in T. nra.
 Qed.
 
-Definition blocked t :=
+Definition blocked_at fast t :=
   forall x1 y1 z1 x2 y2 z2 n,
   E.projected t x1 y1 z1 -> E.projected target x2 y2 z2 ->
   0 <= n -> y2-y1 <= 80 -> descent n <= y1-y2+80 ->
-  ~ length_at_most (x2-x1) (z2-z1) (160*(n+1)+200).
+  ~ length_at_most (x2-x1) (z2-z1) (IZR (rate fast)*(n+1)+200).
+Definition blocked := blocked_at false.
 
-Lemma access_limit t : separated t = true -> blocked t.
+Lemma access_limit fast t : separated_at fast t = true -> blocked_at fast t.
 Proof.
-  unfold separated,blocked. rewrite orb_true_iff,Z.ltb_lt.
+  unfold separated_at,blocked_at. rewrite orb_true_iff,Z.ltb_lt.
   intros Cert x1 y1 z1 x2 y2 z2 n
     (a&b&c&A&B&C&S&X&Y&Z0) (r&s&h&D&F&G&T&X'&Y'&Z') N Gap Fall Len.
   assert (L : forall f, value f t a b c <= IZR (high f t))
@@ -307,7 +334,7 @@ Proof.
   - apply IZR_lt in H. rewrite plus_IZR in H.
     specialize (L y). specialize (U0 y). lra.
   - apply existsb_exists in H as [[u v] [_ H]]. rewrite orb_true_iff in H.
-    assert (Q : forall i j k m, (0<=k)%Z -> ray t i j k m = true ->
+    assert (Q : forall i j k m, (0<=k)%Z -> ray fast t i j k m = true ->
                IZR k*n-IZR m <= descent n -> False).
     { intros i j k m K R0 M.
       unfold ray in R0. rewrite andb_true_iff,Z.leb_le,Z.ltb_lt in R0.
@@ -315,8 +342,9 @@ Proof.
       rewrite !plus_IZR,!mult_IZR in R0. rewrite !plus_IZR,!mult_IZR,!plus_IZR in B0.
       specialize (L (score i j)). specialize (U0 (score i j)).
       rewrite score_value,X,Y,Z0 in L. rewrite score_value,X',Y',Z' in U0.
-      pose proof (axis _ _ _ _ _ _ ltac:(exact (Rmult_le_pos 5 _ ltac:(lra) K)) R0 Len).
-      nra. }
+      assert (P : 0 <= IZR (scale fast)) by (destruct fast; cbn [scale]; lra).
+      pose proof (axis _ _ _ _ _ _ (Rmult_le_pos _ _ P K) R0 Len).
+      destruct fast; cbn [scale rate] in *; nra. }
     destruct (lines _ N) as [M1 M2]. destruct H as [H|H].
     + exact (Q _ _ 40%Z 221%Z ltac:(lia) H M1).
     + exact (Q _ _ 75%Z 741%Z ltac:(lia) H M2).
@@ -329,6 +357,19 @@ Lemma inbound_ok data : inventory data = true -> inbound data.
 Proof.
   intros H i t I N T F. apply access_limit.
   exact (proj2 (select_row _ _ _ H I N T F)).
+Qed.
+
+Definition faster_inbound data :=
+  forall i t, (0 <= i < 1126)%Z -> i <> 185%Z ->
+    decode data i = Some t -> (0 < y (normal t))%Z ->
+    sloping t = true -> blocked_at true t.
+Lemma faster_ok data : fast_map data = true -> faster_inbound data.
+Proof.
+  unfold fast_map. rewrite forallb_forall.
+  intros H i t I N T F S. apply access_limit.
+  specialize (H (Z.to_nat i) ltac:(apply in_seq; lia)).
+  unfold fast_row in H. rewrite Z2Nat.id in H by lia. rewrite T,S in H.
+  rewrite !orb_true_iff, Z.eqb_eq, Z.leb_le in H. intuition (lia || discriminate).
 Qed.
 
 (** A separate conditional estimate for a direct descent to the T11
@@ -512,13 +553,15 @@ Qed.
 
 Definition boundary :=
   threshold /\ inventory E.jp = true /\ inventory E.us = true /\
+  faster_inbound E.jp /\ faster_inbound E.us /\
   transfers E.jp /\ transfers E.us /\ inbound E.jp /\ inbound E.us /\
   face E.jp 1510 = Some landing /\ face E.us 1510 = Some landing /\ direct /\ map_tail /\ charge.
 
 Theorem checked : boundary.
 Proof.
   unfold boundary. refine (conj threshold_ok (conj jp_ok (conj us_ok
-    (conj (separate _ jp_ok) (conj (separate _ us_ok) (conj (inbound_ok _ jp_ok) (conj (inbound_ok _ us_ok) (conj _ (conj _ (conj flight (conj map_limit charge_limit)))))))))));
+    (conj (faster_ok _ fast_jp) (conj (faster_ok _ fast_us)
+    (conj (separate _ jp_ok) (conj (separate _ us_ok) (conj (inbound_ok _ jp_ok) (conj (inbound_ok _ us_ok) (conj _ (conj _ (conj flight (conj map_limit charge_limit)))))))))))));
     vm_compute; reflexivity.
 Qed.
 End Brake868.

@@ -10,7 +10,7 @@ The [speed report](docs/speed.md) records five controller-reached charging spots
 
 ## Route status
 
-**[Floor 868](braking-speed/access-and-transfer.md)** — Controller inputs gain 151.792 units uphill or 9.676 while staying under 868. The improved approach on 1571 is still 532.302 units below 868. A prepared +35 braking start leaves at **+617.100464** and runs out of room. A separate prepared run lands on the T11 approach floor 1510 at **+107.998787** in knockback. Rocq bounds the straight charge and excludes specified direct approaches and high-speed landings. Controller access, useful transport and the pickup remain open.
+**[Floor 868](braking-speed/access-and-transfer.md)** — Controller inputs gain 151.792 units uphill or 9.676 while staying under 868. An [early rollout](braking-speed/access-and-transfer.md#earlier-airborne-approaches) clears the road by 231.639 but lands on 853. It later reaches 1571 at +99.623, still 532.302 units below 868. A prepared +35 braking start leaves at **+617.100464** and runs out of room. A separate prepared run lands on the T11 approach floor 1510 at **+107.998787** in knockback. Rocq bounds the straight charge and excludes specified direct approaches and high-speed landings. Controller access, useful transport and the pickup remain open.
 
 **[Freefall before 1135](instrumentation/fast-reset/early-ground.md)** — All 327 tested −376.783966 departures stayed grounded through the first bend contact. Rocq bounds the height loss on 26 road triangles. A separate heading search found a gap near 1136, but required supplied headings and sent Mario west. A controller bypass at −361.883850 regained control after turning on 1140. It was already below the T11 launch and moving toward increasing Z.
 
