@@ -36,6 +36,7 @@ proofs/CameraRequest.v
 proofs/FlagPoll.v
 proofs/GroundFlags.v
 proofs/GroundChoice.v
+proofs/InputNeutral.v
 proofs/EarlyGround.v
 proofs/Brake868.v
 proofs/Height868.v

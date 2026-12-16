@@ -2,13 +2,52 @@
 
 **Unrestricted persistence is false.** From the −376.783966 departure, Mario can regain stick control with over 300 speed remaining. On the ordinary fast return this first happens on 3689, **52 updates after the first turn on 1135**. He is already east of nim's T11 and moving away. Clearing the request while keeping the fast line **before** that turn remains open.
 
-nim found T11. Kieran made the reference movies. These are JP Wafel controller replays from the prepared castle approach, window warp, ordinary PSS spawn and [floor 982 charge](../east-charge/README.md). Each branch works with A up throughout and with A held from before entry. No new A press or in-stage state edits are used. The Rocq results below concern both JP and US.
+nim found T11. Kieran made the reference movies. These are JP Wafel controller replays from the prepared castle approach, window warp, ordinary PSS spawn and [floor 982 charge](../east-charge/README.md). Except where marked, the branches work with A up throughout and with A held from before entry. No new A press or in-stage state edits are used. The Rocq results below concern both JP and US.
+
+**[Grounded alternatives](#grounded-steering-after-the-982-charge)** on a different rear departure allow a steerable update at −354.738495 or a moving punch with both bits off at −347.983856. Each loses the extra speed shortly afterward.
 
 ## Two different bits
 
 The camera remembers the C-up request in `gCameraMovementFlags & 0x2000`. Mario clears his input word and [rebuilds it at each poll](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario.c#L1373-L1392). The request can then give him `INPUT_FIRST_PERSON` (0x10). That input bit makes [deceleration skip the normal action choices](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_moving.c#L1072-L1100). This can happen in slide camera mode 9, even though Mario never entered the stationary first-person action.
 
 [Objects update before the camera](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/level_update.c#L980-L985). On 3607, the slide camera sets the request after Mario's poll. At the end of the update the request is on and the input bit is off. The check that matters to movement is the one inside Mario's update.
+
+## Grounded steering after the 982 charge
+
+**A one-update delay in C-up gives a steerable slide above 350 speed.** The request and first-person input can both be on during that steering update. They can also both be off while the stick has no effect. The deciding factor is which action handles the input. This changes the departure before Mario settles into deceleration. An exit from the uninterrupted −376.783966 return before 1135 remains open.
+
+The [JP controller comparisons](grounded.py) follow the same floor 982 buildup and the [fast44 inputs](../air-1044/starts.py) through 3625. Mario is walking at −363.983856 there. Only the part from this checkpoint through the tests below is required to remain grounded. These are different prefixes from the 3607 sidestep below. Sample numbers count from PSS entry. Stick pairs are raw X and Y. Unless specified, keep A up throughout or hold A continuously from before entry. Add no other buttons.
+
+### One update of steering
+
+Use (−34, −128) on both 3626 and 3627. Tap C-up on just one of those two samples. On 3628 compare (−120, 0) with (120, 0), then center on 3629. For **both timings**, Mario reads 0x19 on 3628, or 0x99 with inherited A. These mean nonzero analog, above slide and first person, with the extra A-down bit in the second case.
+
+| C-up tap | Action going into 3628 | Result with left stick | Result with right stick | On 3629 |
+| --- | --- | --- | --- | --- |
+| 3626 | Decelerating | −360.883850, yaw −5503 | Identical motion | Both bits on |
+| 3627 | Walking | Butt slide at −354.738495, yaw −7039 | Butt slide at −352.850433, yaw −6036 | Both bits off, speed magnitude below 98 |
+
+The delayed pair ends 3628 about 35 units apart in XZ. [Walking checks for a slide first](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_moving.c#L777-L789). [Deceleration](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_moving.c#L1072-L1100) skips that choice with first person set. The [geometry check](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario.c#L1335-L1342) supplies `INPUT_ABOVE_SLIDE` (0x08) with a floor, a slippery surface and Y above water level minus 40. On slide terrain this suffices for [the slide decision](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_moving.c#L467-L477).
+
+[All 65,536 stick pairs](slide-edge.py) tried on 3628 for each A history gave grounded butt slide on 778. Speed ranged from −361.013123 to −346.572479, facing from −7039 to −6036. Every endpoint was at least 386.986572 inside the outer edges of the 778/782 strip (X −6869 to −5845 and Z 3251 to 4067). The next **neutral** update always ended on 782 at −97.275932 to −97.220520 with both bits off. The [slide code](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_moving.c#L198-L216) copies this update's velocity before reducing the stored slide vector to magnitude 100 for the next update. This is the cost of staying on that strip. The sweep fixes the earlier prefix, excludes extra buttons and fixes 3629.
+
+### A grounded way to clear the request
+
+With **A up**, press **B and C-up together** on 3626 at (−34, −128). Use (0, −120) without buttons on 3627. Mario stays in moving punch. The camera request goes from on to off while the first-person input stays off. Speed is still **−347.983856**. All 392 tested stick and button combinations on 3627 produced identical motion. With neutral input on 3628 and 3629 Mario enters butt slide at −340.249207 and slows to −97.226830. Varying the two sticks independently over a 7 by 7 grid each gave at most 99.233162 speed magnitude at 3629 in 2,401 trials. With A held the initial punch attempt gives a jump kick, outside this grounded case.
+
+**Braking gives a different opening.** Press Z and C-up together on 3626 at (−35, −104), then center on 3627. Test the same left and right sticks on 3628. Without B both give −354.399872 and identical movement. A fresh B press gives butt slide at −347.203613 or −345.873383 with facing −6654 or −5649. Both bits are on, then both clear on the neutral 3629 below 98 speed magnitude. This works under both A histories. The [braking handler](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_moving.c#L1037-L1052) still tests B after the speed check. [Moving punch](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_moving.c#L840-L849) checks for a slide before the held-A jump kick.
+
+### The independent neutral input
+
+[Walking has two tests that can start braking](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_moving.c#L777-L803). One is first person. The other is `INPUT_UNKNOWN_5` (0x20), set when neither nonzero analog nor a new A press is present. Inherited A sets A-down (0x80), which leaves this test unchanged. With no new A press, positive intended magnitude supplies the [analog bit](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario.c#L1293-L1308) that prevents 0x20 from returning.
+
+On the same 3625 prefix with **no C-up**, (7, 0) on 3626 gives standing against the wall at zero speed. (8, 0) keeps Mario walking at −362.883850. Both camera-related bits are off in both cases. Switching to (−34, −128) on 3627 clears 0x20 on the stopped branch but gives only +6, compared with −361.783844 on the moving branch. This pair works with A up and with inherited A.
+
+### Independent tunnel check
+
+In the [upper tunnel replay](../../braking-speed/access-868/grounded.py) follow the braking inputs through 247. B with (−100, 0) or (100, 0) on 248 produces two different butt slides at +117.223969 and +115.425850 while both bits are on. Both bits clear on 249. A fresh C-up on 249 restores only the request after Mario moves. Holding it through 250 leaves both bits off again. In a separate continuation of the original inputs through 272, a wall gives backward ground knockback at −131.736053 on 273. Both bits clear on 274 at −32.805939, with identical movement for the centered stick and the two side inputs. Both tests work with either A history.
+
+**Route implication.** Change the approach before 3626 so that the first steerable slide update can reach a lip or a useful wall. With the measured prefix, changing only the 3628 stick leaves Mario deep inside the strip. A grounded flag change alone has yet to deliver sustained speed and steering into nim's T11.
 
 ## Three ways to observe a loss
 
@@ -46,6 +85,21 @@ Holding (0, 127) from 3689 gives +302.931793 immediately and +306.194519 on 3711
 * **Input poll.** [FlagPoll.v](../../proofs/FlagPoll.v) uses CompCert's Clight execution semantics on the actual generated request clause in both editions. With the request present, action bit 26 determines the outcome for **every** action word and raw input word. An eligible action such as deceleration ORs 0x10 into Mario's input and preserves the request. An ineligible action such as freefall clears the request and leaves the incoming input unchanged. The earlier input rebuild explains why that bit starts clear in the freefall replay. With the request absent the clause leaves memory unchanged.
 * **Movement guard.** If the input reaches the deceleration guard unchanged or with any additional bits ORed in, the [guard execution](../../proofs/FastReset.v) skips the ordinary action choices and reaches the speed call. The connection uses the actual post-poll field load. These local executions require the specified Mario pointer, field layout, separate blocks and successful memory accesses. The proof does not execute intervening functions or the speed call.
 
+* **Reset and rebuild.** [GroundFlags.v](../../proofs/GroundFlags.v) executes the input reset for arbitrary old input and checks the direct OR masks in the button, joystick and geometry helpers and the remaining input code. Given any sequence of the listed pre-poll masks from zero, the request clause and any sequence of the listed later input masks, both output bits equal **incoming request AND action bit 26**. This concerns the camera word immediately after the clause and the resulting input word, before later camera logic. The proof also recognizes the fresh C-up test and request setter in the generated slide camera and proves the effect of that mask.
+* **Neutral input.** [InputNeutral.v](../../proofs/InputNeutral.v) executes the next clause. None of the earlier listed masks, including 0x10, can set bit 5 from zero. The clause sets it precisely when bits 0 and 1 are both absent on that rebuilt word, preserving bit 4. The generated walking code has separate braking tests for bits 4 and 5. The proof checks the two test sites syntactically. The raw stick boundary in the replay is empirical.
+* **Action order.** [GroundChoice.v](../../proofs/GroundChoice.v) proves that the four listed ineligible actions below leave both bits off at the poll. With bit 3 set and terrain masked to 6, it steps through `should_begin_sliding` to the `return 1` statement for any loaded speed. It checks where the calls occur and steps from that result to the slide setter in walking and moving punch. During braking, first person skips the common exits. Given a still-moving result from the speed call and the B-pressed bit, the next check reaches the moving-punch setter. These executions stop before the setters. They assume the stated field reads, temporaries, memory layout and access conditions. They do not execute the intervening calls, determine the concrete slide action, integrate movement or prove the controller reaches these states.
+
+| Action at Mario's poll | Effect of an incoming request |
+| --- | --- |
+| Walking, braking, decelerating, crouch slide, braking stop, idle | Keeps request and sets first-person input |
+| Butt slide, stomach slide, moving punch, backward ground knockback | Clears request and leaves first-person input off |
+
+The action property `ACT_FLAG_ALLOW_FIRST_PERSON` belongs to the action word. Changing action selects a new set of properties. Crouch slide and butt slide give different results. Changing action **during** movement can leave the old input visible through that sample.
+
+**Other camera exits from source review.** In [slide mode](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/camera.c#L2533-L2543), a fresh C-up press can put the request back after Mario has cleared it. Releasing the button does not itself clear the request. In [actual C-up mode](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/camera.c#L2752-L2795), zooming in returns before the exit test. Once that ends, a fresh B, C-down, C-left or C-right press can call [the exit routine](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/camera.c#L2589-L2667) without pressing A. It needs a pending request with no exit already in progress. Returning to slide mode clears the request immediately. Some other modes defer clearing until the outgoing transition finishes. [Leaving the stationary first-person action](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario.c#L718-L728) has another clear. These source paths have no demonstrated fast mode-6 entry at the rear turn.
+
+The direct camera writes classified by the existing proof include these clearing sites.
+
 | Function containing a clearing site | Sites per edition |
 | --- | ---: |
 | `exit_c_up` | 1 |
@@ -59,12 +113,16 @@ Holding (0, 127) from 3689 gives +302.931793 immediately and +306.194519 on 3711
 
 ## Reproduction
 
-Use the [guide's PowerShell variables](../../docs/guide.md) and the local movie. The scripts save and reload controller prefixes to repeat trials.
+Use the [guide's PowerShell variables](../../docs/guide.md) and the local movie. For the two 982 grounded scripts the checked run used `'build/pss-tyler/into1044/fast44.m64'` for the first 3584 inputs. The scripts save and reload controller prefixes to repeat trials.
 
 ```powershell
 $study = "$pss/instrumentation/fast-reset"
 & $python -B "$study/flags.py" $movie --sweep
 & $python -B "$study/moving_flags.py" $movie
+$groundMovie = 'build/pss-tyler/into1044/fast44.m64'
+& $python -B "$study/grounded.py" $groundMovie --sweep
+& $python -B "$study/slide-edge.py" $groundMovie
+& $python -B "$pss/braking-speed/access-868/grounded.py"
 ```
 
-Run the [full project audit](../../docs/guide.md#checking-the-speed-proof) in Ubuntu. Both modules feed [pss_speed_boundary](../../proofs/MainTheorem.v). The 30-module audit passes with six allowed foundations. The replay observations and absence of a known controller-only pickup remain separate from the formal results.
+Run the [full project audit](../../docs/guide.md#checking-the-speed-proof) in Ubuntu. The flag and action modules feed [pss_speed_boundary](../../proofs/MainTheorem.v). The 36-module audit passes with six allowed foundations. The replay observations and absence of a known controller-only pickup remain separate from the formal results.

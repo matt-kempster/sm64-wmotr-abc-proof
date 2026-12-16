@@ -49,6 +49,21 @@ def verify(S, movie, held, sweep):
             tick(pad)
         return g.save_state()
 
+    # The walking code has a second, independent braking request. One
+    # raw stick unit distinguishes it here, even with inherited A.
+    for x in (0, 7, 8):
+        prefix([(0, x, 0)])
+        show("dead zone " + str(x), 3626)
+        quiet = x < 8
+        assert bits() == (False, False)
+        assert read("input") == (32 if quiet else 1) | (128 if held else 0)
+        assert read("action") == (0x0C400209 if quiet else WALK)
+        assert read("forwardVel") == (0.0 if quiet else -362.88385009765625)
+        tick(W)
+        assert read("input") == 1 | (128 if held else 0)
+        assert read("action") == WALK
+        assert read("forwardVel") == (6.0 if quiet else -361.7838439941406)
+
     for label, pads, action, mask in (
         ("early", [C, W], DECEL, 0),
         ("late", [W, C], WALK, 0),
