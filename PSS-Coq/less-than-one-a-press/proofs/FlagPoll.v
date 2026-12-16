@@ -3,7 +3,8 @@
 From Coq Require Import List Bool ZArith Lia.
 From compcert Require Import AST Clight Clightdefs ClightBigstep Cop Ctypes Errors
   Events Coqlib Globalenvs Integers Maps Memory Smallstep Values.
-From LessThanOneAPress.Generated Require jp_mario us_mario jp_mario_actions_moving us_mario_actions_moving.
+From LessThanOneAPress.Generated Require jp_mario us_mario jp_mario_actions_moving us_mario_actions_moving
+  jp_mario_actions_cutscene us_mario_actions_cutscene.
 From PSS.Proofs Require Import Source CameraRequest FastReset.
 Import ListNotations Clightdefs.ClightNotations.
 Local Open Scope Z_scope.
@@ -32,10 +33,11 @@ Definition record_input :=
   Ssequence (Sset M._t'13 F.input)
     (Sassign F.input (Ebinop Oor (Etempvar M._t'13 tushort)
       (Econst_int F.bit tint) tint)).
-Definition clear_request :=
-  Ssequence (Sset M._t'12 camera)
-    (Sassign camera (Ebinop Oand (Etempvar M._t'12 tshort)
+Definition clear_with tmp :=
+  Ssequence (Sset tmp camera)
+    (Sassign camera (Ebinop Oand (Etempvar tmp tshort)
       (Eunop Onotint (Econst_int mask tint) tint) tint)).
+Definition clear_request := clear_with M._t'12.
 Definition clause :=
   Ssequence (Sset M._t'10 camera)
    (Sifthenelse (Ebinop Oand (Etempvar M._t'10 tshort) (Econst_int mask tint) tint)
@@ -178,13 +180,13 @@ Qed.
 
 Definition cleared c := Int.sign_ext 16 (Int.and c (Int.not mask)).
 
-Lemma clear (ge : genv) le m g c m' :
+Lemma clear_at tmp (ge : genv) le m g c m' :
   Genv.find_symbol ge M._gCameraMovementFlags = Some g ->
   Mem.load Mint16signed m g 0 = Some (Vint c) ->
   Mem.store Mint16signed m g 0 (Vint (cleared c)) = Some m' ->
-  exists le', exec_stmt function_entry2 ge empty_env le m clear_request E0 le' m' Out_normal.
+  exists le', exec_stmt function_entry2 ge empty_env le m (clear_with tmp) E0 le' m' Out_normal.
 Proof.
-  intros G L W. unfold clear_request. eexists.
+  intros G L W. unfold clear_with. eexists.
   eapply exec_Sseq_1 with (t1:=E0) (t2:=E0).
   - apply exec_Sset. eapply camera_read; eassumption.
   - eapply exec_Sassign with (loc:=g) (bf:=Full) (ofs:=Ptrofs.zero)
@@ -301,7 +303,7 @@ Lemma reject f : fragment f = clause -> ineligible f.
 Proof.
   intros Body ge le m b g c a raw On No [L P G D Flag A I] W.
   destruct (Mem.valid_access_store _ _ _ _ (Vint (cleared c)) W) as [m' Store].
-  destruct (clear ge (temps le c a) m g c m' G Flag Store) as [le' X].
+  destruct (clear_at M._t'12 ge (temps le c a) m g c m' G Flag Store) as [le' X].
   exists le', m', (Int.sign_ext 16 (cleared c)). split.
   - unfold operation. rewrite Body. eapply branches; [exact L|exact P|exact G|exact Flag|exact A|exact On|].
     unfold chosen. rewrite No. exact X.
@@ -350,8 +352,123 @@ Definition tags :=
   Source.occurs left_ground (fn_body jp_mario_actions_moving.f_act_decelerating) &&
   Source.occurs left_ground (fn_body us_mario_actions_moving.f_act_decelerating).
 
+(** Direct intro clear, distinct from the one in update_mario_inputs.
+    Check the two switch cases and the guard in the generated bodies.
+    The execution below stops before the call requesting idle. *)
+Module JI := jp_mario_actions_cutscene.
+Module UI := us_mario_actions_cutscene.
+
+Fixpoint case_calls (label : Z) callee ls :=
+  match ls with
+  | LSnil => false
+  | LScons (Some k) body rest =>
+      if Z.eqb k label then Source.occurs (F.calls callee) body
+      else case_calls label callee rest
+  | LScons None _ rest => case_calls label callee rest
+  end.
+Definition group_dispatch s :=
+  match s with
+  | Ssequence (Sset t (Evar g _))
+      (Ssequence (Sset u (Efield (Ederef (Etempvar p _) _) field _))
+        (Sswitch (Ebinop Oand (Etempvar r _) (Econst_int bits _) _) ls)) =>
+      Pos.eqb g M._gMarioState && Pos.eqb p t && Pos.eqb field M._action &&
+      Pos.eqb r u && Int.eq bits (Int.repr 448) &&
+      case_calls 64 M._mario_execute_moving_action ls &&
+      case_calls 256 M._mario_execute_cutscene_action ls
+  | _ => false
+  end.
+Definition group_checks :=
+  Source.occurs group_dispatch (fn_body M.f_execute_mario_action) &&
+  Source.occurs group_dispatch (fn_body us_mario.f_execute_mario_action) &&
+  Int.eq (Int.and decel (Int.repr 448)) (Int.repr 64) &&
+  Int.eq (Int.and (Int.repr 67113729) (Int.repr 448)) (Int.repr 256).
+
+Definition dispatch field label callee s :=
+  match s with
+  | Ssequence (Sset t src) (Sswitch (Etempvar u _) ls) =>
+      F.field_on_m field src && Pos.eqb t u && case_calls label callee ls
+  | _ => false
+  end.
+Definition intro_path handler intro :=
+  Source.occurs (dispatch M._action 67113729 JI._act_intro_cutscene) (fn_body handler) &&
+  Source.occurs (dispatch M._actionArg 6 JI._intro_cutscene_set_mario_to_idle) (fn_body intro).
+Definition intro_guard :=
+  Ebinop Oeq (Etempvar JI._t'2 tuchar) (Econst_int Int.zero tint) tint.
+Definition intro_body idle stop :=
+  let pt := tptr (Tstruct JI._Camera noattr) in
+  Ssequence
+    (Ssequence (Sset JI._t'1 (Evar JI._gCamera pt))
+      (Ssequence (Sset JI._t'2
+          (Efield (Ederef (Etempvar JI._t'1 pt) (Tstruct JI._Camera noattr))
+            JI._cutscene tuchar))
+        (Sifthenelse intro_guard (Ssequence (clear_with JI._t'3) idle) Sskip)))
+    stop.
+Definition intro_site f :=
+  exists idle stop, fn_body f = intro_body idle stop /\
+    F.changes_to 205521409 idle = true /\ F.calls JI._stop_and_set_height_to_floor stop = true /\
+    C.writes (fn_body f) = [C.keep (Int.not mask)].
+
+(** With the camera byte already loaded, the guard is true exactly
+    at zero. In the other branch the generated statement is Sskip. *)
+Definition intro_condition :=
+  forall (ge : genv) le m k, le ! JI._t'2 = Some (Vint k) ->
+    eval_expr ge empty_env le m intro_guard (Val.of_bool (Int.eq k Int.zero)) /\
+    (k <> Int.zero -> forall yes,
+      exec_stmt function_entry2 ge empty_env le m
+        (Sifthenelse intro_guard yes Sskip) E0 le m Out_normal).
+Lemma test_intro : intro_condition.
+Proof.
+  intros ge le m k L.
+  assert (E : eval_expr ge empty_env le m intro_guard (Val.of_bool (Int.eq k Int.zero))).
+  { unfold intro_guard. eapply eval_Ebinop with (v1:=Vint k) (v2:=Vint Int.zero).
+    - apply eval_Etempvar. exact L.
+    - constructor.
+    - reflexivity. }
+  split; [exact E|]. intros NE yes.
+  pose proof (Int.eq_spec k Int.zero) as H.
+  destruct (Int.eq k Int.zero); [contradiction|].
+  eapply exec_Sifthenelse with (v1:=Vint Int.zero) (b:=false);
+    [exact E|reflexivity|constructor].
+Qed.
+
+Definition intro_effect :=
+  forall (ge : genv) le m g c,
+    Genv.find_symbol ge M._gCameraMovementFlags = Some g ->
+    Mem.load Mint16signed m g 0 = Some (Vint c) ->
+    Mem.valid_access m Mint16signed g 0 Writable ->
+    exists le' m' c',
+      exec_stmt function_entry2 ge empty_env le m (clear_with JI._t'3) E0 le' m' Out_normal /\
+      Mem.load Mint16signed m' g 0 = Some (Vint c') /\
+      c' = C.apply_edit (C.keep (Int.not mask)) c /\ Int.testbit c' 13 = false.
+Lemma intro_exec : intro_effect.
+Proof.
+  intros ge le m g c G L W.
+  destruct (Mem.valid_access_store _ _ _ _ (Vint (cleared c)) W) as [m' Store].
+  destruct (clear_at JI._t'3 ge le m g c m' G L Store) as [le' X].
+  exists le', m', (cleared c). split; [exact X|]. split.
+  - pose proof (Mem.load_store_same _ _ _ _ _ _ Store) as E.
+    change (Mem.load Mint16signed m' g 0 = Some (Vint (Int.sign_ext 16 (cleared c)))) in E.
+    unfold cleared in *. rewrite Int.sign_ext_idem in E by (unfold Int.zwordsize; simpl; lia).
+    exact E.
+  - split; [reflexivity|]. apply (C.loss (C.keep (Int.not mask)) c); reflexivity.
+Qed.
+
+Definition intro_coverage :=
+  group_checks = true /\ intro_condition /\
+  intro_path JI.f_mario_execute_cutscene_action JI.f_act_intro_cutscene = true /\
+  intro_path UI.f_mario_execute_cutscene_action UI.f_act_intro_cutscene = true /\
+  intro_site JI.f_intro_cutscene_set_mario_to_idle /\
+  intro_site UI.f_intro_cutscene_set_mario_to_idle /\ intro_effect.
+Lemma intro_checked : intro_coverage.
+Proof.
+  split; [vm_compute; reflexivity|]. split; [exact test_intro|].
+  split; [vm_compute; reflexivity|]. split; [vm_compute; reflexivity|].
+  split; [eexists; eexists; repeat split; reflexivity|].
+  split; [eexists; eexists; repeat split; reflexivity|]. exact intro_exec.
+Qed.
+
 Definition boundary :=
-  C.boundary /\ tags = true /\
+  C.boundary /\ intro_coverage /\ tags = true /\
   active C.us us_mario.f_update_mario_inputs us_mario_actions_moving.f_act_decelerating /\
   active C.jp M.f_update_mario_inputs jp_mario_actions_moving.f_act_decelerating /\
   ineligible us_mario.f_update_mario_inputs /\ ineligible M.f_update_mario_inputs /\
@@ -359,7 +476,7 @@ Definition boundary :=
 
 Theorem checked : boundary.
 Proof.
-  split; [exact C.checked|]. split; [vm_compute; reflexivity|].
+  split; [exact C.checked|]. split; [exact intro_checked|]. split; [vm_compute; reflexivity|].
   destruct F.checked as [_ [US JP]].
   exact (conj (moving _ _ _ C.us_checked us US)
     (conj (moving _ _ _ C.jp_checked jp JP) (conj (reject _ us)

@@ -2,7 +2,7 @@ COQMAKEFILE := CoqMakefile
 COQBIN ?=
 COQMAKEFILE_CMD ?= $(COQBIN)coq_makefile
 SSL := ../../SSL-Coq/less-than-one-a-press
-UNITS := mario_step surface_collision surface_load mario_actions_moving mario_actions_airborne mario math_util level_update
+UNITS := mario_step surface_collision surface_load mario_actions_moving mario_actions_cutscene mario_actions_airborne mario math_util level_update
 SHARED := $(foreach version,us jp,$(foreach unit,$(UNITS),generated/$(version)_$(unit).vo))
 AUDIT_VO_TARGETS ?= proofs/MainTheorem.vo
 

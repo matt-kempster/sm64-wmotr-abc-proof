@@ -31,8 +31,18 @@ def writers(prefix, unit, expected):
 
 def check(version, prefix):
     functions = writers(prefix, ROOT / f"generated/{version}_pss_camera.v", 57)
-    functions += writers(prefix + "L", SHARED / f"{version}_level_update.v", 6)
-    functions += writers(version + "_mario", SHARED / f"{version}_mario.v", 2)
+    # Check every unit the PSS Makefile builds through SSL. Any new
+    # direct writer has to be reviewed even in a previously silent unit.
+    counts = {"level_update": 6, "mario": 2, "mario_actions_cutscene": 1}
+    make = (ROOT / "Makefile").read_text(encoding="utf8")
+    units = re.findall(r"^UNITS := (.+)$", make, flags=re.M)
+    if len(units) != 1 or not set(counts).issubset(units[0].split()):
+        raise ValueError("Expected the shared movement and cutscene units in UNITS")
+    for unit in units[0].split():
+        name = f"{version}_{unit}"
+        alias = prefix + "L" if unit == "level_update" else name
+        functions += writers(alias, SHARED / f"{name}.v", counts.get(unit, 0))
+    functions += writers(prefix, ROOT / f"generated/{version}_pss_collision.v", 0)
     listed = []
     for suffix, operator in (("", "sites"), ("_other", "groups")):
         match = re.search(r"Definition " + version + suffix + " := " + operator +
@@ -42,7 +52,7 @@ def check(version, prefix):
         listed.extend(item.strip() for item in match[1].split(";"))
     if sorted(functions) != sorted(listed):
         raise ValueError(f"{version} mismatched or duplicated writers {set(functions) ^ set(listed)}")
-    print(f"{version} camera request inventory matches {len(functions)} functions, 65 direct writes")
+    print(f"{version} camera request inventory matches {len(functions)} functions, 66 direct writes")
 
 
 if __name__ == "__main__":

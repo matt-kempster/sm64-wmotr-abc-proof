@@ -1,12 +1,13 @@
 (** The camera request and Mario's per-poll input are different bits.
     Collect direct read/modify/write sites from individual generated bodies.
     A selected history is a sequence of these sites, in arbitrary order.
-    First handle the writers outside the six exceptional routines.
+    First handle the writers outside the seven exceptional routines.
     Then classify the exceptional writes too and characterize persistence
     through every prefix. No claim about indirect or unlisted writes. *)
 From Coq Require Import List Bool ZArith Lia.
 From compcert Require Import AST Clight Cop Ctypes Integers.
-From LessThanOneAPress.Generated Require jp_level_update us_level_update jp_mario us_mario.
+From LessThanOneAPress.Generated Require jp_level_update us_level_update jp_mario us_mario
+  jp_mario_actions_cutscene us_mario_actions_cutscene.
 From PSS.Generated Require jp_pss_camera us_pss_camera.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -146,24 +147,26 @@ Proof.
   apply IHS. apply one; [apply H; assumption|assumption].
 Qed.
 
-(** Include every directly assigned site in the six remaining functions
-    of the three translation units. Keep the groups separate so each
+(** Include every directly assigned site in the seven remaining functions
+    of the four translation units. Keep the groups separate so each
     clearing site has a checked location, even when masks coincide. *)
 Definition groups (fs : list function) := map (fun f => writes (fn_body f)) fs.
 Definition jp_other := groups [
   J.f_exit_c_up; J.f_mode_c_up_camera; J.f_reset_camera;
   J.f_cutscene_intro_peach_start_to_pipe_spline;
-  jp_mario.f_update_mario_sound_and_camera; jp_mario.f_update_mario_inputs ].
+  jp_mario.f_update_mario_sound_and_camera; jp_mario.f_update_mario_inputs;
+  jp_mario_actions_cutscene.f_intro_cutscene_set_mario_to_idle ].
 Definition us_other := groups [
   U.f_exit_c_up; U.f_mode_c_up_camera; U.f_reset_camera;
   U.f_cutscene_intro_peach_start_to_pipe_spline;
-  us_mario.f_update_mario_sound_and_camera; us_mario.f_update_mario_inputs ].
+  us_mario.f_update_mario_sound_and_camera; us_mario.f_update_mario_inputs;
+  us_mario_actions_cutscene.f_intro_cutscene_set_mario_to_idle ].
 
 Definition known e := match e with unknown => false | _ => true end.
 Definition inventory table extra :=
   forallb known (table ++ concat extra) = true /\
   map (map preserves) extra =
-    [[true;false];[true;false];[false;false;true];[false];[false];[false]].
+    [[true;false];[true;false];[false;false;true];[false];[false];[false];[false]].
 
 Lemma loss e c : known e = true -> preserves e = false ->
   Int.testbit (apply_edit e c) 13 = false.

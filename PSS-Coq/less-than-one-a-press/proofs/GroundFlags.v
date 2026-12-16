@@ -188,7 +188,7 @@ Definition boundary :=
   result M.f_update_mario_inputs /\ result us_mario.f_update_mario_inputs.
 Theorem checked : boundary.
 Proof.
-  destruct P.checked as (_&_&Au&Aj&Iu&Ij&Nu&Nj).
+  destruct P.checked as (_&_&_&Au&Aj&Iu&Ij&Nu&Nj).
   split; [exact inventory|]. split; [vm_compute;reflexivity|].
   split; [exact reassert|]. split; [apply wipe;reflexivity|].
   split; [apply wipe;reflexivity|]. split; eapply decide; eassumption.
