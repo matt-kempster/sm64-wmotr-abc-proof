@@ -1,6 +1,6 @@
 # Can Mario leave the ground before 1135?
 
-**No tested controller input got the −376.783966 return airborne before the bend.** The observed lane climbs continuously. We found a possible way off the west edge in the static model by supplying a different yaw. It sends Mario away from nim's T11. Three slower controller approaches avoid 1135 and regain control later. None completes the pickup.
+**No tested controller input got the −376.783966 return airborne before the bend.** The observed lane climbs continuously. [Two slower controller routes](west-gap.md) now reproduce the west exit first found with supplied motion. It sends Mario away from nim's T11. Three slower controller approaches avoid 1135 and regain control later. None completes the pickup.
 
 nim identified the T11 overlap. Kieran made the reference movies. All JP Wafel replays below use the prepared castle window approach, normal slide spawn and [982 charge](../east-charge/README.md). Both A up and A held from before entry work without a new A press. The separate static calculations use the local JP geometry. Supplied headings in those calculations are not controller results.
 

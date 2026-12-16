@@ -1,6 +1,6 @@
 # Can Mario steer the first fast slide off the road?
 
-**He can reach the west wall before sliding and can delay the first butt slide until the 1129/1136 corner. He still hits the rail.** Changing the rear approach cuts the closest measured miss at that corner from 16.531 to **8.608 units**. A separate release on 982 demonstrates speed retention in freefall. The controller route to nim's T11 and the box star remains open.
+**He can reach the west wall before sliding and can delay the first butt slide until the 1129/1136 corner. Both braking setups still hit the rail. [Two controller routes in deceleration](west-gap.md) now leave through that gap.** Changing the rear approach cuts the closest measured miss at that corner from 16.531 to **8.608 units**. A separate release on 982 demonstrates speed retention in freefall. The controller route to nim's T11 and the box star remains open.
 
 These are JP Wafel replays from the prepared castle window approach, ordinary PSS spawn and [floor 982 charge](../east-charge/README.md). The in-level inputs use A released throughout or A held from before entry, with no new press. Saves repeat controller prefixes. The common route uses the opening of Kieran's high-speed recording. nim found the T11 overlap. Sample numbers are completed updates on the aligned movie timeline.
 
