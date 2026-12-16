@@ -51,6 +51,26 @@ For each launch heading, [the calculation](limit-downhill.py) reverses the 1190 
 
 Values are rounded. Even the largest bound falls over 32 units short of the necessary starting band. The faster downhill crossings in the empirical table have headings outside the required set. Changing the approach to 1192 alone cannot fix the direct launch under these conditions. A useful different test would change the heading **after** 1190, or look for a simultaneous push that violates the projection bounds. A different launch floor or an intervening action also falls outside the calculation.
 
+## What Rocq now establishes
+
+[SecondTurn.v](../../proofs/SecondTurn.v) is part of the audited PSS theorem. It checks the wall normal yaws and the two sine table entries in both JP and US. It also checks these reflection calculations given the listed choices of turning walls.
+
+- From yaw zero, 1136 → 1009 → 1200 → 1192 → 1038 → 1190 gives 15514 → 1532 → 21564 → 31702 → 23410 → **20476**. Either coplanar partner with the checked normal has the same yaw effect.
+- From yaw 28606 leaving 1192, 1038 → 1191 gives 26506 → **26760**.
+
+For the floor 1510 quarter-step, take X ≥ 993 and the project's finite position and speed ranges. At yaw 20476, **−325.551055908203125** (binary32 word 3282224777) reaches exactly X = 919 from X = 993. Every greater signed speed in the range, including all slower backward speeds, leaves X > 919. This uses the next representable speed and monotonicity of rounded multiplication and displacement. At yaw 26760 **every signed speed in [−512,512]** leaves X > 919. These are raw X tests before any wall correction. Passing one does not establish the full pair or an attainable setup.
+
+### Allowing another heading
+
+The next two results use **actual horizontal velocity magnitude** ≤ 323. The previous paragraph instead uses signed forward speed. For a direct 1510 probe from X ≥ 993, Z ≤ −5614, require the raw X and 903 plane tests in [T11Ground](../../proofs/T11Ground.v). The checked inequalities force VX < −300, VZ < 120 and starting Z > −5640. Write the displacement from the last turn to this start as a nonnegative multiple of (VX,VZ) plus (u,v). The residual includes all changes of direction, shifts due to walls and rounding.
+
+1. From any point with X ≤ 1683 and Z ≤ −6206, including the [observed exit from 1191](angled-downhill.md), `last_leg` requires **v + 0.4u > 290**.
+2. For the return via 1190, let (x,z) be the earlier departure near 1038 and (a,b) the turn near 1190. In `two_legs`, assume z + 0.8(x − 1041) ≤ −5644, (b − z) + 0.8(a − x) ≤ 128 and b ≤ −6168 + (227/134)(a − 1683). The last leg requires **v + 0.4u > 135**. An allowance of 128 on that leg therefore fails.
+
+These are explicit linear conditions. The second condition limits how much the approach to 1190 can stray downhill from a line losing 0.8 Z per eastward X. The final inequality for (a,b) approximates the 1190 wall with room for an ordinary push. The theorem assumes these bounds. The preceding heading-specific calculation uses different projections and stays outside Rocq. Neither result establishes the conditions on arbitrary play, including repeated pushes or a change of action.
+
+The full PSS discipline check passed on Coq 8.16.1 and CompCert 3.15. All 39 modules are in the import closure of `pss_speed_boundary`, with six permitted foundations and no additional project axioms.
+
 ## Reproduction
 
 From the workspace in PowerShell run

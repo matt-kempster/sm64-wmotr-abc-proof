@@ -299,7 +299,144 @@ Proof.
   lra.
 Qed.
 
+(** The yaw-zero rear departure and the later return via 1191.
+    These are ordinary reflection calculations conditional on the
+    selected walls. Additional contacts can change the calculation. *)
+Local Open Scope Z_scope.
+Definition planes data table :=
+  map (yaw data table) [1135;1136;1008;1009;1200;1192;1191;1038;1034;1189;1190] =
+  map (@Some Z) [7757;7757;-24245;-24245;11548;-6135;-6135;27556;27556;-10825;-10825].
+Definition turns n a b := passes n a /\ bounce n a = b.
+Definition return_angles :=
+  turns 7757 0 15514 /\ turns (-24245) 15514 1532 /\
+  turns 11548 1532 21564 /\ turns (-6135) 21564 31702 /\
+  turns 27556 31702 23410 /\ turns (-10825) 23410 20476 /\
+  turns 27556 28606 26506 /\ turns (-6135) 26506 26760.
+Lemma angles_checked : return_angles.
+Proof. unfold return_angles, turns, passes, bounce, turn, short.
+  vm_compute; intuition discriminate. Qed.
+
+(** Only the westward coordinate of a direct grade-1510 quarter.
+    Even equality at 919 says nothing about Z or collision resolution. *)
+Local Open Scope R_scope.
+Definition along (d:list init_data) h a :=
+  nth_error d (Z.to_nat (h / 16)) = Some (Init_float32 a).
+Definition fast := word 1064085957.
+Definition steep := word 1057725035.
+Definition cutoff := word 3282224777.
+Definition return_bins d := along d 20476 fast /\ along d 26760 steep.
+Definition west_test a b :=
+  forall s p, small_speed s -> finite_position p -> 993 <= real32 p ->
+    real32 b <= real32 s -> 919 < real32 (coord p (Float32.mul a s)).
+Lemma test_bound a b :
+  T11Facing.bounded a = true -> Float32.cmp Clt a (single_int 0) = false ->
+  small_speed b ->
+  Float32.cmp Clt (single_int 919)
+      (coord (single_int 993) (Float32.mul a b)) = true ->
+  west_test a b.
+Proof.
+  intros D N B C s p S P X L.
+  apply T11Facing.unit in D as [Fa U].
+  apply (T11Facing.above _ 0 ltac:(lia) Fa) in N.
+  destruct (exact_int 993 ltac:(lia)) as [R9 F9].
+  destruct (exact_int 919 ltac:(lia)) as [R1 F1].
+  change (real32 (single_int 993) = 993) in R9.
+  change (real32 (single_int 919) = 919) in R1.
+  assert (P9 : finite_position (single_int 993)) by (split; [exact F9|lra]).
+  destruct (T11Facing.product _ s Fa U S) as [[Fx _] M].
+  destruct (T11Facing.product _ b Fa U B) as [[Fy _] W].
+  apply (proj1 (lt_float _ _ F1 (proj1 (coord_value _ _ P9 Fy)))) in C.
+  rewrite <- R1. eapply Rlt_le_trans; [exact C|].
+  apply coord_order; try assumption; [lra|].
+  rewrite W,M. apply rn_le, Rmult_le_compat_l; assumption.
+Qed.
+Definition return_limit :=
+  small_speed cutoff /\
+  coord (single_int 993) (Float32.mul fast cutoff) = single_int 919 /\
+  (forall s p, small_speed s -> finite_position p -> 993 <= real32 p ->
+    real32 cutoff < real32 s -> 919 < real32 (coord p (Float32.mul fast s))) /\
+  (forall s p, small_speed s -> finite_position p -> 993 <= real32 p ->
+    919 < real32 (coord p (Float32.mul steep s))).
+Lemma return_checked : return_limit.
+Proof.
+  assert (S : small_speed cutoff) by (apply T11Facing.small; vm_compute; reflexivity).
+  split; [exact S|]. split.
+  { rewrite <- (Float32.of_to_bits (coord _ _)), <- (Float32.of_to_bits (single_int 919)).
+    f_equal. }
+  split.
+  - set (b := PSSGround.following cutoff).
+    assert (B : small_speed b) by (apply T11Facing.small; vm_compute; reflexivity).
+    assert (T : west_test fast b) by (apply test_bound; [| |exact B|]; vm_compute; reflexivity).
+    intros s p V P X H. apply (T _ _ V P X).
+    exact (PSSGround.successor _ _ (proj1 S) (proj1 B) H).
+  - assert (T : west_test steep (single_int (-512))).
+    { apply test_bound; [| |apply T11Facing.small|]; vm_compute; reflexivity. }
+    intros s p V P X. apply (T _ _ V P X).
+    rewrite (proj1 (exact_int (-512) ltac:(lia))). exact (proj1 (proj2 V)).
+Qed.
+
+(** A different last reflection, including the observed exit on 1191.
+    Bound the magnitude of the two actual probe components together.
+    Grant a nonnegative distance along this direction and net corrections
+    (u,v) from the departure to the probe start, including all pushes. *)
+Definition last_leg :=
+  forall p q vx vz, finite_position p -> finite_position q ->
+  small_speed vx -> small_speed vz ->
+  993 <= real32 p -> real32 q <= -5614 ->
+  real32 vx * real32 vx + real32 vz * real32 vz <= 323 * 323 ->
+  gate p q vx vz = true ->
+  real32 vx < -300 /\ real32 vz < 120 /\ -5640 < real32 q /\
+  forall x z t u v, x <= 1683 -> z <= -6206 -> 0 <= t ->
+    real32 p = x + t * real32 vx + u ->
+    real32 q = z + t * real32 vz + v ->
+    290 < v + 2/5*u.
+Lemma last_checked : last_leg.
+Proof.
+  intros p q vx vz P Q V W X Zs C G.
+  destruct (limits _ _ _ _ P Q V W X Zs G) as [[F L] [Y R]].
+  unfold scalar_value in R. unfold expected, rate, err in F,Y.
+  assert (A : real32 vx < -300) by lra.
+  assert (B : -323 <= real32 vx) by nra.
+  assert (D : real32 vz < 120) by nra.
+  assert (K : -5640 < real32 q) by lra.
+  split; [exact A|]. split; [exact D|]. split; [exact K|].
+  intros x z t u v I J T H M.
+  assert (E : t * real32 vz <= - (2/5) * (t * real32 vx)).
+  { pose proof (Rmult_le_compat_l _ (real32 vz) (-(2/5)*real32 vx) T ltac:(lra)).
+    lra. }
+  lra.
+Qed.
+
+(** The 1038 to 1190 return. Explicit bounds on the starting
+    projection, the two displacements, and the location of the last
+    turning contact. No requirement on how the first point was reached.
+    On the last leg measure departure from the direct probe direction. *)
+Definition two_legs :=
+  forall p q vx vz, finite_position p -> finite_position q ->
+  small_speed vx -> small_speed vz ->
+  993 <= real32 p -> real32 q <= -5614 ->
+  real32 vx * real32 vx + real32 vz * real32 vz <= 323 * 323 ->
+  gate p q vx vz = true ->
+  forall x z a b t u v,
+    z + 4/5*(x-1041) <= -5644 ->
+    b-z + 4/5*(a-x) <= 128 ->
+    b <= -6168 + 227/134*(a-1683) ->
+    0 <= t -> real32 p = a + t * real32 vx + u ->
+    real32 q = b + t * real32 vz + v ->
+    135 < v + 2/5*u.
+Lemma two_checked : two_legs.
+Proof.
+  intros p q vx vz P Q V W X Zs C G x z a b t u v I J L T H M.
+  destruct (last_checked _ _ _ _ P Q V W X Zs C G) as [A [D [K _]]].
+  pose proof (Rmult_le_compat_l _ (real32 vz) (-(2/5)*real32 vx) T ltac:(lra)).
+  lra.
+Qed.
+
 Definition boundary :=
+  two_legs /\ last_leg /\
+  planes EarlyGround.jp (gvar_init jp_math_util.v_gArctanTable) /\
+  planes EarlyGround.us (gvar_init us_math_util.v_gArctanTable) /\
+  return_angles /\ return_bins T11Facing.jp /\ return_bins T11Facing.us /\ return_limit /\
   joint EarlyGround.jp /\ joint EarlyGround.us /\
   clearance T11Facing.jp /\ clearance T11Facing.us /\
   guards = true /\
@@ -316,6 +453,11 @@ Definition boundary :=
   return_cost T11Facing.jp /\ return_cost T11Facing.us.
 Theorem checked : boundary.
 Proof.
+  split; [exact two_checked|]. split; [exact last_checked|].
+  split; [vm_compute; reflexivity|]. split; [vm_compute; reflexivity|].
+  split; [exact angles_checked|].
+  split; [split; vm_compute; reflexivity|]. split; [split; vm_compute; reflexivity|].
+  split; [exact return_checked|].
   split; [exact (proj1 window_jp)|]. split; [exact (proj1 window_us)|].
   split; [exact (rail_bound _ (proj2 window_jp))|].
   split; [exact (rail_bound _ (proj2 window_us))|].
