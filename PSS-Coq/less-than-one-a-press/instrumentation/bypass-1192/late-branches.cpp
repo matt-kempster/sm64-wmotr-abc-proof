@@ -37,6 +37,42 @@ struct Source {
     bool had1192=false;
 };
 
+#ifdef CHECK_FACINGS
+// Supply one facing after the turn or after one more neutral update.
+// Keep the observed sign, speed and position. Run only through the
+// updates with >=306 speed left. Select one heading per trig bin.
+using Key=tuple<float,float,float,float>;
+map<pair<int,int>,map<Key,M>> exits;
+void checkFacings(){
+    for(auto &[label,states]:exits){
+        vector<M> points;
+        for(auto &[key,m]:states)points.push_back(m);
+        long long tries=0,hits=0,drops=0,steps=0;
+        double best=1e9;
+        #pragma omp parallel for schedule(dynamic,4) reduction(+:tries,hits,drops,steps) reduction(min:best)
+        for(size_t i=0;i<points.size();++i){
+            for(int h=-32768;h<32768;h+=16){
+                M m=points[i];
+                m.a=h;
+                tries++;
+                while(fabs(m.s)>=307){
+                    Follow f;
+                    int w=frame(m,f);
+                    steps++;
+                    if(f.pair)hits++;
+                    if(w==-1)drops++;
+                    best=min(best,f.near);
+                    if(w<0)break;
+                }
+            }
+        }
+        cout<<"facings "<<label.first<<" delay "<<label.second<<" states "<<points.size()
+            <<" trials "<<tries<<" updates "<<steps<<" pairs "<<hits<<" drops "<<drops
+            <<" nearest "<<setprecision(10)<<best<<"\n";
+    }
+}
+#endif
+
 void run(string name,int id,M m,int start){
     Source first[2];
     bool had1192=false;
@@ -64,6 +100,10 @@ void run(string name,int id,M m,int start){
                     s.row=o.str();
                 }
             };
+            #ifdef CHECK_FACINGS
+            if(speed>=307 && w>=0 && k-a.n<=1)
+                exits[{1190+i,k-a.n}][{m.x,m.y,m.z,m.s}]=m;
+            #endif
             if(root){
                 take("first",speed);
                 if(!had1192)take("skip1192",speed);
@@ -143,6 +183,9 @@ int main(int argc,char** argv){
         }
         cout<<"batch "<<file<<" "<<i<<endl;
     }
+    #ifdef CHECK_FACINGS
+    checkFacings();
+    #endif
     for(auto& [key,v]:stats)
         cout<<key<<" "<<v.count<<" "<<v.fast<<" "<<setprecision(10)<<v.best<<" "<<v.row<<"\n";
 }

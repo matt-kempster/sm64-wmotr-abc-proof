@@ -22,6 +22,19 @@ Both fastest turns use the [two-poll earlier 982 release](charge-downhill.md). U
 * **1190** with `(-20,-128,83,62,-78,27,85,110)` gives −308.985321, yaw +20476. The first subsequent quarter-step pushes come on 1034 and 1035 at 3681, already west of the corner, at −304.985321. The return turns on 1201 at 3689, then west on 1014 at 3693. This is the fastest later westward turn after 1190 in the sample, −292.985321 with yaw +17608. It happens at X = −850.598, Z = −4265.960.
 * **1191** with `(-25,92,42,-97,111,26,99,-45)` gives −308.556366, yaw +29856. Mario heads mostly downhill. At 3681 walls 1045 and 1041 push him at −304.556366. He keeps the same yaw, slides along the rails and reaches freefall on 3690 at −295.556366, X = 1445.224 and Z = −2607.206.
 
+## Grant one heading change
+
+Keep each eligible position and signed speed. Set the facing immediately after the first sign change on the named wall or wait one neutral update. Require a starting magnitude ≥307 so the next movement retains at least 306. Deduplicate X, Y, Z and speed within each row, then test all 4,096 multiples of 16 for the new yaw. Continue neutral ground motion through speed 306 or the first drop or unsupported step. This samples every sine-table index with low bits zero. Other low bits can affect later reflections.
+
+| Wall | Delay | Positions and speeds | Trials | Freefalls | 903 → 1034 or 1038 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1190 | 0 | 4,981 | 20,402,176 | 1,673,051 | 0 |
+| 1190 | 1 | 4,436 | 18,169,856 | 0 | 0 |
+| 1191 | 0 | 6,112 | 25,034,752 | 397,257 | 0 |
+| 1191 | 1 | 4,019 | 16,461,824 | 0 | 0 |
+
+These **80,068,608 trials** cover 112,954,032 modeled updates. The first change is supplied. None of the freefalls establishes controller access or rules out later airborne control. For a comparison with two supplied headings and greater speed, see the [working JP finishes](late-aim.md).
+
 ## Slower approaches
 
 Use the [short template](../air-1044/starts.py) at 3585 with the indicated changes, (0, −120) on 3627 and centered input afterward.
@@ -63,5 +76,7 @@ cd build/pss-tyler/corner-study
     ../angled-downhill/all.starts ../charge-downhill/combined ../downhill/triple \
     ../downhill/walk ../before1190/variants ../late-branches/short
 ```
+
+Add `-DCHECK_FACINGS -fopenmp` to the compiler command and set `OMP_NUM_THREADS=4` when running the same eight batches to include the optional heading sweep.
 
 The sample extrema refer to rows 14113 and 39909 in `combined`, 590 in `short` and 632 and 351 in `all.starts`. Each result line gives wall, metric, count, count at ≥306, maximum metric (negative distance for proximity), source file and one-based row, starting turn sample and motion, prior 1192 turn indicator, current sample and turn, last contact, number of later turns, resulting X/Z, speed, yaw, velocity X/Z, the estimated push contribution ΔZ + 0.4ΔX and the closest qualifying raw X/Z within that update.

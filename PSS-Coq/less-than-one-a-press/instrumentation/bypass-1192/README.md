@@ -1,5 +1,7 @@
 # From wall 1192 to nim’s T11 corner
 
+[Two updates after 1191](late-aim.md), a single prepared X, Z, speed and yaw change gives a JP box-star pickup with inherited A via 903 → 1038. The [controller trials](late-controls.md), [later westward turns](late-branches.md) and [wall-angle tests](late-planes.md) leave the connection open.
+
 [Changing the approach before 1192](downhill.md) moves the fast crossing about 0.10 downhill. It remains 312.245 units uphill of the T11 corner. On the [angled route](angled-downhill.md), 1191 brings Mario closer but leaves only 151.058 westward speed. [Rocq checks](limit-downhill.md#what-rocq-now-establishes) the direct step at both headings and the additional displacement needed with other headings.
 
 [Later inputs and turn geometry](late-west.md) test the direction after 1192. Another [controller return](../near-charge/approach.md) turns west on 1190 after 1038, too far uphill.
