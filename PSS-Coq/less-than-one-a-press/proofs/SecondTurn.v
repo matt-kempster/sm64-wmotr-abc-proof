@@ -1,0 +1,155 @@
+(** A second turn on 1000/1002. Allow any ordinary third wall,
+    then 1189/1190. These are conditions on turns, not an assertion
+    that these contacts occur, that all hits turn or that no other
+    action, push or trajectory is possible. *)
+From Coq Require Import List Bool ZArith Lia Reals.
+From compcert Require Import AST Clight Cop Floats Integers.
+From LessThanOneAPress.Generated Require jp_mario_step us_mario_step jp_math_util us_math_util.
+From PSS.Proofs Require Import Mesh Source RailGate AxisSpeed GroundSource GroundSpeed
+  EarlyGround T11Ground T11Facing EastTurn.
+Import ListNotations PSSMesh T11Ground EastTurn.
+Module SecondTurn.
+Local Open Scope Z_scope.
+
+(** The positive test and the facing assignment are checked by EastTurn.
+    Also locate the negative glancing interval in both ground routines. *)
+Definition negative d s :=
+  match s with
+  | Ssequence
+      (Sifthenelse (Ebinop Ole (Etempvar p _) (Eunop Oneg (Econst_int lo _) _) _)
+        (Sset t (Ecast (Ebinop Oge (Etempvar q _) (Eunop Oneg (Econst_int hi _) _) _) _))
+        (Sset u (Econst_int zero _)))
+      (Sifthenelse (Etempvar v _) (Sreturn (Some (Econst_int k _))) Sskip) =>
+      Pos.eqb p d && Pos.eqb q d && Pos.eqb t u && Pos.eqb u v &&
+      Int.eq lo (Int.repr 10922) && Int.eq hi (Int.repr 21845) &&
+      Int.eq zero Int.zero && Int.eq k Int.one
+  | _ => false end.
+Definition guards :=
+  occurs (negative jp_mario_step._wallDYaw) (fn_body jp_mario_step.f_perform_ground_quarter_step) &&
+  occurs (negative us_mario_step._wallDYaw) (fn_body us_mario_step.f_perform_ground_quarter_step).
+Definition faces data table :=
+  map (yaw data table) [1000;1002;1015;1019;1193;1194] =
+  map (@Some Z) [-31561;-31561;-18776;-18776;-1297;-1297].
+
+Definition short z := (z + 32768) mod 65536 - 32768.
+Definition passes n a := ~ (10922 <= Z.abs (short (n-a)) <= 21845).
+Definition bounce n a := short (turn n a).
+Definition second h := bounce (-31561) (first h).
+Definition start h := approach h /\ passes (-31561) (first h).
+Definition third h n := bounce n (second h).
+Definition finish h n := turn (-10825) (third h n) mod 65536.
+
+Lemma short_spec z : -32768 <= short z <= 32767 /\ exists q, short z = z + 65536*q.
+Proof.
+  unfold short. pose proof (Z.mod_pos_bound (z+32768) 65536 ltac:(lia)).
+  split; [lia|]. exists (-((z+32768)/65536)).
+  pose proof (Z.div_mod (z+32768) 65536 ltac:(lia)). lia.
+Qed.
+Lemma small z : -32768 <= z <= 32767 -> short z = z.
+Proof. intro Zs. unfold short. rewrite Z.mod_small by lia. lia. Qed.
+Lemma second_range h : start h ->
+  6614 <= first h <= 12129 /\ second h = 2414 - first h /\
+  -9715 <= second h <= -4200.
+Proof.
+  intros [H G]. destruct (directions h H) as [_ [A _]].
+  unfold passes in G.
+  destruct (short_spec (-31561-first h)) as [I [k K]].
+  assert (D : short (-31561-first h) = 33975-first h) by lia.
+  rewrite D, Z.abs_eq in G by lia.
+  unfold second, bounce, turn.
+  destruct (short_spec (-31561-(first h - -31561))) as [J [m M]]. lia.
+Qed.
+
+(** A last upper-wall contact on 1015/1019 can only turn above the
+    cutoff. A turn instead on 1193/1194 cannot turn next on 1189. *)
+Lemma branches h : start h ->
+  (passes (-18776) (second h) <-> 10269 <= first h) /\
+  third h (-1297) = first h - 5008 /\
+  ~ passes (-10825) (third h (-1297)).
+Proof.
+  intro H. destruct (second_range _ H) as [A [B C]].
+  unfold third, bounce, turn, passes.
+  rewrite (small (-18776-second h)) by lia.
+  rewrite (small (-1297-(second h - -1297))) by lia.
+  rewrite small by lia. rewrite !Z.abs_neq by lia. lia.
+Qed.
+
+(** Whichever normal n is used, a turn changes the facing by at most
+    21844 modulo 65536. At the second heading there is room on both
+    sides without crossing the signed boundary. *)
+Lemma one_more h n : start h -> passes n (second h) ->
+  -31559 <= third h n <= 17644.
+Proof.
+  intros H G. destruct (second_range _ H) as [_ [_ B]].
+  unfold passes in G. unfold third, bounce, turn.
+  destruct (short_spec (n-second h)) as [I [k K]].
+  destruct (short_spec (n-(second h-n))) as [J [m M]].
+  remember (short (n-second h)) as d. remember (short (n-(second h-n))) as c.
+  assert (L : c = second h + 2*d + 65536*(m-2*k)) by lia.
+  generalize (m-2*k) L. clear K M k m L. intros q E.
+  destruct (Z.abs_spec d); lia.
+Qed.
+
+Lemma bins h n : start h -> passes n (second h) -> passes (-10825) (third h n) ->
+  (0 <= finish h n / 16 <= 6) \/ (1640 <= finish h n / 16 < 4096).
+Proof.
+  intros H G P. pose proof (one_more h n H G) as C.
+  unfold passes in P. rewrite small in P by lia.
+  unfold finish, turn. set (c := third h n) in *.
+  destruct (Z_le_gt_dec c (-21650)).
+  - rewrite Z.mod_small by lia. rewrite Z.abs_eq in P by lia.
+    left. split; [apply Z.div_pos|apply Z.lt_succ_r; apply Z.div_lt_upper_bound]; lia.
+  - replace (-10825 - (c - -10825)) with (43886 - c + (-1)*65536) by lia.
+    rewrite Z.mod_add by lia. rewrite Z.mod_small by lia.
+    right. split; [apply Z.div_le_lower_bound|apply Z.div_lt_upper_bound]; lia.
+Qed.
+
+Definition arcs (d:list init_data) :=
+  (4096 <= length d)%nat /\
+  forallb check (firstn 7 d) = true /\
+  forallb check (firstn 2456 (skipn 1640 d)) = true.
+Lemma arcs_jp : arcs T11Facing.jp.
+Proof. split; [vm_compute; lia|]. split; vm_compute; reflexivity. Qed.
+Lemma arcs_us : arcs T11Facing.us.
+Proof. split; [vm_compute; lia|]. split; vm_compute; reflexivity. Qed.
+
+Local Open Scope R_scope.
+Definition exclusion d := forall h n,
+  start h -> passes n (second h) -> passes (-10825) (third h n) ->
+  exists a,
+    nth_error d (Z.to_nat (finish h n / 16)) = Some (Init_float32 a) /\
+    forall s p, finite32 s -> -496 <= real32 s <= 0 ->
+      finite_position p -> 993 <= real32 p ->
+      919 < real32 (coord p (Float32.mul a s)).
+Lemma exclude d : arcs d -> exclusion d.
+Proof.
+  intros [Len [L U]] h n H G P. pose proof (bins _ _ H G P) as J.
+  set (i := Z.to_nat (finish h n / 16)).
+  assert (A : nth_error d i <> None) by (apply nth_error_Some; unfold i; lia).
+  destruct (nth_error d i) as [e|] eqn:E; [|contradiction].
+  assert (C : check e = true).
+  { destruct J as [J|J].
+    - apply forallb_forall with (x:=e) in L; [exact L|].
+      apply (member d 0 7 i e); [unfold i; lia|exact E].
+    - apply forallb_forall with (x:=e) in U; [exact U|].
+      apply (member d 1640 2456 i e); [unfold i; lia|exact E]. }
+  destruct e; try discriminate. eexists. split; [reflexivity|].
+  intros s p. apply miss_entry. exact C.
+Qed.
+
+Definition boundary :=
+  guards = true /\
+  faces EarlyGround.jp (gvar_init jp_math_util.v_gArctanTable) /\
+  faces EarlyGround.us (gvar_init us_math_util.v_gArctanTable) /\
+  (forall h, start h ->
+    (passes (-18776) (second h) <-> (10269 <= first h)%Z) /\
+    third h (-1297) = (first h - 5008)%Z /\
+    ~ passes (-10825) (third h (-1297))) /\
+  exclusion T11Facing.jp /\ exclusion T11Facing.us.
+Theorem checked : boundary.
+Proof.
+  split; [vm_compute; reflexivity|]. split; [vm_compute; reflexivity|].
+  split; [vm_compute; reflexivity|].
+  exact (conj branches (conj (exclude _ arcs_jp) (exclude _ arcs_us))).
+Qed.
+End SecondTurn.

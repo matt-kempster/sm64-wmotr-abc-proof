@@ -134,12 +134,13 @@ Definition exclusion d := forall h a s p,
   finite32 s -> -496 <= real32 s <= 0 ->
   finite_position p -> 993 <= real32 p ->
   919 < real32 (coord p (Float32.mul a s)).
-Lemma miss d : sector d = true -> exclusion d.
+Lemma miss_entry a s p :
+  check (Init_float32 a) = true ->
+  finite32 s -> -496 <= real32 s <= 0 ->
+  finite_position p -> 993 <= real32 p ->
+  919 < real32 (coord p (Float32.mul a s)).
 Proof.
-  intros D h a s p H A F V P X.
-  destruct (directions h H) as [_ [_ [_ J]]].
-  unfold sector in D. apply forallb_forall with (x:=Init_float32 a) in D.
-  2: { apply member with (i:=Z.to_nat (last h / 16)); [lia|exact A]. }
+  intros D F V P X.
   change (T11Facing.bounded a && negb (Float32.cmp Clt factor a) = true) in D.
   rewrite andb_true_iff, negb_true_iff in D. destruct D as [U L].
   apply T11Facing.unit in U as [Fa U].
@@ -164,6 +165,15 @@ Proof.
   rewrite <- R1. eapply Rlt_le_trans; [exact C|].
   apply coord_order; try assumption; [lra|].
   rewrite W,M,R4. apply rn_le. nra.
+Qed.
+
+Lemma miss d : sector d = true -> exclusion d.
+Proof.
+  intros D h a s p H A F V P X.
+  destruct (directions h H) as [_ [_ [_ J]]].
+  unfold sector in D. apply forallb_forall with (x:=Init_float32 a) in D.
+  2: { apply member with (i:=Z.to_nat (last h / 16)); [lia|exact A]. }
+  exact (miss_entry _ _ _ D F V P X).
 Qed.
 
 (** Check that the table actually supplies an entry in both sectors.
