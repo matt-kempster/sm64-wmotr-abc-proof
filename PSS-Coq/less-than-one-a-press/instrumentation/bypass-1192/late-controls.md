@@ -46,6 +46,12 @@ Use the necessary [direct query region](../../docs/t11-facing.md) X ≤ 919 and 
 
 Ordinary updates lose one speed unit before moving. The third update is already below 306 on both lines. Keeping all the speed and steering would still require a fourth update or help from another source of displacement. The bound concerns these exits and these movement budgets. It permits neither an inference about all turns on these walls nor a global speed minimum.
 
+### What Rocq checks
+
+[SecondTurn.after_checked](../../proofs/SecondTurn.v) is included in the JP and US speed boundary. Start at X ≥ 1654 and Z ≤ −6197. Allow arbitrary intermediate headings. Count the launch update in the total n. Assume net horizontal displacement to the raw query is at most 310n + 16. The direct [903 → 1034 target](../../docs/t11-facing.md) with corrected X ≥ 919 requires **at least four updates**. Even three updates allow just 946 units, while the necessary displacement has components of at least 735 and 596.56. If the exit magnitude also covers the launch magnitude plus n, the exit must have **at least 310.045654296875** speed magnitude.
+
+The target uses the modeled grade, table directions, finite coordinate and speed bounds, X ≥ 993 and Z ≤ −5614 at the start of the quarter. The travel and loss hypotheses are conditional. The proof does not characterize every wall push, an alternate grade or the newly observed 903 → 1038 contact.
+
 ## Where control actually returns
 
 The [slower angled approaches](angled-downhill.md) do reach freefall near the corner. For each approach and both A histories, 256 alternating button sequences starting one update after the last westward turn give the same movement through the drop. The first subsequent air poll responds to the stick. Altering the stick changes the velocity without changing the facing. C-up with neutral stick restores the camera request on that poll while Mario’s sampled first-person bit stays clear.

@@ -2,7 +2,8 @@
 #include "../late-1042/search/motion.h"
 
 struct Follow {
-    bool outer=false, pair=false;
+    bool outer=false;
+    int pair=0;
     int touches=0, last=0, quarters=0;
     float delta=0, rawX=0, rawZ=0, amount=0;
     double near=1e9;
@@ -14,7 +15,7 @@ struct Follow {
         }
     }
     void touch(int q,float r,int w,float x,float z,float y){
-        if(q && r==50 && outer && w==1034)pair=true;
+        if(q && r==50 && outer && (w==1034 || w==1038))pair=w;
         outer=q && r==50 && w==903;
         touches++;last=w;quarters+=q!=0;
         const auto& t=ts[w];
@@ -43,7 +44,7 @@ void run(string name,int id,M m,int start){
         M prev=m;
         Follow f;
         int w=frame(m,f);
-        if(f.pair)printf("PAIR %s %d %d\n",name.c_str(),id,k);
+        if(f.pair)printf("PAIR %s %d %d 903-%d\n",name.c_str(),id,k,f.pair);
         for(int i=0;i<2;i++){
             auto &a=first[i];
             bool root=w==1190+i && a.n<0;

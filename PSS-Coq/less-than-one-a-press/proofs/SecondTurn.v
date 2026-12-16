@@ -433,7 +433,57 @@ Proof.
   lra.
 Qed.
 
+(** Travel from the two fast exits, regardless of intervening headings.
+    Count n updates through the direct quarter, including the launch
+    update. Bound net displacement to the raw query point, before the
+    two pushes. Both the distance budget and the speed losses are
+    hypotheses. No claim about all exits or all actions. *)
+Definition after_turn d := forall (n:Z) x z speed p q h a b s,
+  (0 <= n)%Z -> 1654 <= x -> z <= -6197 ->
+  In (Init_float32 a, Init_float32 b) (T11Facing.dirs d) ->
+  finite_position p -> finite_position q -> small_speed s ->
+  993 <= real32 p -> real32 q <= -5614 ->
+  let vx := Float32.mul a s in let vz := Float32.mul b s in
+  let dx := x - real32 (coord p vx) in let dz := real32 (coord q vz) - z in
+  dx*dx + dz*dz <= (310*IZR n+16)*(310*IZR n+16) ->
+  T11Facing.target true p q vx vz h ->
+  (4 <= n)%Z /\
+  (Rabs (real32 s) + IZR n <= speed -> 310 + 1496/32768 <= speed).
+
+Lemma after_checked d :
+  T11Facing.complete d = true -> T11Facing.cases d -> after_turn d.
+Proof.
+  intros D [_ [_ [_ [[_ [_ [_ [_ [_ [_ [_ Min]]]]]]] _]]]]
+    n x z speed p q h a b s N X Zs I P Q S L R vx vz dx dz B H.
+  destruct (T11Facing.entry_data T11Facing.road_boxes _ _ _ D I (or_introl eq_refl))
+    as [A [C _]].
+  apply T11Facing.unit in A as [Fa U]. apply T11Facing.unit in C as [Fb W].
+  pose proof (proj1 (T11Facing.product _ _ Fa U S)) as V.
+  pose proof (proj1 (T11Facing.product _ _ Fb W S)) as T.
+  destruct (T11Facing.needs_z _ _ _ _ _ _ P Q V T L R H) as [G K].
+  specialize (K eq_refl).
+  destruct (limits _ _ _ _ P Q V T L R G) as [[_ J] _].
+  assert (E : 735 <= dx) by (unfold dx,vx; lra).
+  assert (F : 59656/100 <= dz) by (unfold dz,vz; lra).
+  assert (Count : (4 <= n)%Z).
+  { destruct (Z_le_gt_dec 4 n); [assumption|].
+    assert (Y : 0 <= IZR n <= 3) by (split; apply IZR_le; lia).
+    assert (DX : 735*735 <= dx*dx) by nra.
+    assert (DZ : (59656/100)*(59656/100) <= dz*dz) by nra.
+    assert (DM : (310*IZR n+16)*(310*IZR n+16) <= 946*946) by nra.
+    lra. }
+  split; [exact Count|]. intro Loss.
+  destruct (exact_int 993 ltac:(lia)) as [R9 _].
+  destruct (exact_int (-5614) ltac:(lia)) as [R5 _].
+  change (real32 (single_int 993) = 993) in R9.
+  change (real32 (single_int (-5614)) = -5614) in R5.
+  specialize (Min _ _ _ _ _ _ I P Q S ltac:(lra) ltac:(lra) H).
+  assert (D4 : 4 <= IZR n) by (apply IZR_le; lia).
+  change (10028504 * /32768 <= Rabs (real32 s)) in Min. lra.
+Qed.
+
 Definition boundary :=
+  after_turn T11Facing.jp /\ after_turn T11Facing.us /\
   two_legs /\ last_leg /\
   planes EarlyGround.jp (gvar_init jp_math_util.v_gArctanTable) /\
   planes EarlyGround.us (gvar_init us_math_util.v_gArctanTable) /\
@@ -454,6 +504,8 @@ Definition boundary :=
   return_cost T11Facing.jp /\ return_cost T11Facing.us.
 Theorem checked : boundary.
 Proof.
+  destruct T11Facing.checked as [_ [U [J [US JP]]]].
+  split; [exact (after_checked _ J JP)|]. split; [exact (after_checked _ U US)|].
   split; [exact two_checked|]. split; [exact last_checked|].
   split; [vm_compute; reflexivity|]. split; [vm_compute; reflexivity|].
   split; [exact angles_checked|].
@@ -465,7 +517,6 @@ Proof.
   split; [vm_compute; reflexivity|]. split; [vm_compute; reflexivity|].
   split; [vm_compute; reflexivity|].
   split; [exact bend_checked|]. split; [exact skip_angle|].
-  destruct T11Facing.checked as [_ [U [J [US JP]]]].
   exact (conj branches (conj (exclude _ arcs_jp) (conj (exclude _ arcs_us)
     (conj (return_bound _ J JP) (return_bound _ U US))))).
 Qed.

@@ -15,6 +15,8 @@ The [static screen](late-branches.cpp) records the first sign-changing turn on e
 
 At those speeds, the only subsequent contacts in the model are 5,691 updates with pre-movement contacts after 1190. The largest sum of absolute push coefficients in any of them is 0.00048828125. No later quarter-step contact, sign-changing turn or freefall occurs while retaining 306. Among observations with no earlier sign-changing 1192 turn, the largest first-turn magnitudes are 298.883850 on 1190 and 302.883850 on 1191. This distinction concerns turns. Earlier corrections without turns can still touch 1192.
 
+The screen also logged consecutive radius-50 pushes from 903 followed by either 1034 or 1038 on one movement quarter. Neither pair appeared in the checked continuations. Both pairs can lead to pickups with supplied changes of motion.
+
 Both fastest turns use the [two-poll earlier 982 release](charge-downhill.md). Use its `pads` function with the arguments below and then center the stick. Both first turn at sample 3677.
 
 * **1190** with `(-20,-128,83,62,-78,27,85,110)` gives −308.985321, yaw +20476. The first subsequent quarter-step pushes come on 1034 and 1035 at 3681, already west of the corner, at −304.985321. The return turns on 1201 at 3689, then west on 1014 at 3693. This is the fastest later westward turn after 1190 in the sample, −292.985321 with yaw +17608. It happens at X = −850.598, Z = −4265.960.
