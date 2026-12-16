@@ -39,6 +39,8 @@ The [interactive comparison](t11-map.py) lets you filter the index, inspect indi
 
 **Judge all three against the box star.** Prefer a continuously inherited A hold for the primary search and test A up separately. A release may help an action but prevents later use of A without a new press. In the [255 paired trials](../instrumentation/even-1189/README.md), both histories reach the pair and land on 1033. At launch +39 vertical speed is +33.5 with inherited A and +9.375 with A up. All 255 held trials collect. The 255 A-up trials miss the box with those sticks. This leaves different 0× continuations open.
 
+**[Why inherited A helps on the 1191 finish](../instrumentation/bypass-1192/late-aim.md#why-holding-a-helps).** Both runs automatically rebound at +37.5 on the slide. The airborne butt slide uses the variable jump-height rule. Holding A keeps 195 units of rise, enough to enter freefall and ground pound. A up gives 53.625 and Mario lands before Z. Releasing inherited A on sample 3724 misses, while releasing on 3725 still collects. This comparison uses the same prepared 3679 start.
+
 ## How to read the evidence
 
 - **Controller** means inputs alone inside PSS after an ordinary window entry and idle spawn. The castle approach can be prepared. A separate stage-select replay checks movement from the spawn only. For 0× keep A up. For 0.5× inherit a hold from before entry. Record the previous A bit and all polls so a release followed by a new press cannot slip in.

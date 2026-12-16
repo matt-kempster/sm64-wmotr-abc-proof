@@ -17,6 +17,28 @@ This needs **193.238 farther west and 75.031 less downhill** than the current 11
 
 With A held across entry there is no fresh press. With A up the same preparation lands but the box stays intact. All 15 proper subsets of the four field changes miss 903 at 3681 under each A history. This tests only the listed values and timing. On the 1190 line, supplying the analogous four fields at 3679 gives the same launch position and speed as the working two-stage preparation below. It also lands on 1033 but misses the box with the same sticks even with A held. The approach history can matter after the landing.
 
+## Why holding A helps
+
+**The automatic butt-slide bounce is higher with inherited A.** The [JP comparison](rebound.py) uses the same four-field preparation at 3679, the same sticks and the same Z input. Both runs launch at +313.683746, land on 1033 and leave the rail. At 3719, 38 updates after T11, Mario hits the slide in an airborne butt slide. The first qualifying landing reverses and halves his −75 vertical velocity. He bounces up at +37.5 in both runs.
+
+The [button code](../../../../../reference-sm64-decomp/src/game/mario.c#L1253-L1260) distinguishes A currently down from a new press. [The floor bounce](../../../../../reference-sm64-decomp/src/game/mario_actions_airborne.c#L1435-L1449) keeps the airborne butt-slide action, which has the [variable jump height flag](../../../../../reference-sm64-decomp/include/sm64.h#L268). With Mario’s 0x100 flag set here, the [gravity check](../../../../../reference-sm64-decomp/src/game/mario_step.c#L519-L579) cuts upward speed to one quarter when A is up and vertical speed exceeds 20. Holding A keeps the ordinary subtraction of 4. Neither run presses A in PSS.
+
+| Event | 0.5× inherited | 0× A up |
+| --- | ---: | ---: |
+| 3720, rise so far | 37.5 | 37.5 |
+| 3720, vertical velocity after gravity | +33.5 | +9.375 |
+| Maximum rise above the bounce point | 195 | 53.625 |
+| 3732, distance above the floor below Mario | 513.327 | 223.827 |
+| 3733, next action | Freefall | Airborne butt slide |
+| 3740, same Z input | Ground pound | Grounded butt slide |
+| 3854 | Uses the box’s child | Box intact |
+
+Movement precedes gravity, so height first differs at 3721. Once the airborne butt-slide timer exceeds 30, a gap greater than 500 switches Mario to freefall. The held line meets that condition and can ground pound. The A-up line lands at 3737.
+
+**Release check.** Release inherited A once and leave it up. All releases from 3710 through 3724 miss, including the 154.25-unit bounce on a 3724 release. All releases from 3725 through 3732 collect. The five critical gravity checks on this finish occur on 3720–3724. After the fifth, upward speed has fallen to +17.5, below the cutoff. Different sticks, landing points or actions could still give a 0× finish.
+
+Run `& $python -B "$study/rebound.py" $movie` with the variables below.
+
 ## What the controller and geometry tests found
 
 - [JP inputs](late-controls.md) preserved the fast neutral paths in 38,400 trials and 12 pause tests. First-person deceleration stays active. The [intro cutscene clear](../fast-reset/flags.md#the-intro-cutscene-clear) requires its own action path.
