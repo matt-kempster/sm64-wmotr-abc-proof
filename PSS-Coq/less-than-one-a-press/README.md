@@ -10,6 +10,8 @@ The [speed report](docs/speed.md) records five controller-reached charging spots
 
 ## Route status
 
+**[Eastward reflection](instrumentation/fast-reset/east-turn.md)** The revised 1140 → 1001 → 1198 → 1189 controller path reaches −302.884 at the last turn. Rocq excludes direct entry through 903 on that ordinary four-turn sequence under the stated heading, floor and speed conditions. [Two controller exits](instrumentation/fast-reset/west-gap.md) also reach freefall at the west gap, both moving away from T11.
+
 **[First slide at the bend](instrumentation/fast-reset/slide-corner.md)** Mario can stay in braking through the return and start a butt slide beside 1136 without pressing A. The best crossing probe misses the west end by 8.608 units. A wall reflection leaves 90 horizontal speed even when signed speed still reads −315.161. The report separates controller tests, the Rocq corner bound and the supplied-direction comparison.
 
 **[Floor 868](braking-speed/access-and-transfer.md)** — Controller inputs gain 151.792 units uphill or 9.676 while staying under 868. An [early rollout](braking-speed/access-and-transfer.md#earlier-airborne-approaches) clears the road by 231.639 but lands on 853. It later reaches 1571 at +99.623, still 532.302 units below 868. A prepared +35 braking start leaves at **+617.100464** and runs out of room. A separate prepared run lands on the T11 approach floor 1510 at **+107.998787** in knockback. Rocq bounds the straight charge and excludes specified direct approaches and high-speed landings. Controller access, useful transport and the pickup remain open.

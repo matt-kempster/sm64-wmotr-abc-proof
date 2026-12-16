@@ -42,4 +42,5 @@ proofs/SlideCorner.v
 proofs/Brake868.v
 proofs/Height868.v
 proofs/Tunnel868.v
+proofs/EastTurn.v
 proofs/MainTheorem.v

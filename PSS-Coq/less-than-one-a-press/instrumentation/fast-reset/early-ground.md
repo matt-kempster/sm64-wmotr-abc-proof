@@ -65,7 +65,7 @@ None of the 427 crossings went airborne in this window. In a separate [geometry 
 
 The first follows 770 → 779 → 770 → 1130 → 1140. On 3657 wall 1140 turns Mario to yaw +13013 with +331.883850 speed. He leaves the road at 997 on 3670. The first controllable update reaches up to +319.014435 but increases Z by at least 139.60 in the tested inputs. Mario is already 653 units below the [direct launch](../contact-306/README.md). Each bypass used nine stick choices for three updates and nine for the next 17. All 486 trials across the two A histories missed the shared 903 and 1034 contact.
 
-**Decision.** [Two braking approaches](slide-corner.md) reach the vertex area while a first butt slide is still available. The closest measured probe on crossing Z −3761 misses the vertex by 8.608 along X. The west edge is a poor target for a direct approach. On the controller line with speed to spare, investigate changing the collision on 1139 and 1140 before Mario heads toward 997. A useful turn must carry him farther toward negative Z and uphill while he is still on the road.
+**Follow-up.** The [braking approaches](slide-corner.md) come within 8.608 units along X of the vertex. Two [decelerating routes](west-gap.md) now get through the gap from the other side of the road. The [revised turn at 1140](east-turn.md) stays grounded past 997 and uses 1001 to regain decreasing Z, but its final approach is too shallow in X.
 
 ## Reproduction
 

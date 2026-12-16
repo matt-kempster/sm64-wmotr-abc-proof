@@ -26,7 +26,7 @@ All five have controller tests. The remaining question is how to join a fast, re
 
 **[Steering off an edge](../instrumentation/fast-reset/slide-corner.md)** now reaches wall 779 on the first fast slide. Two other controller approaches carry braking to the 1129/1136 corner. The closest pre-push miss is 8.608 units on the fourth quarter-step. Both prefixes stay grounded for every raw stick with B, across both A histories. The reflected velocity has magnitude 90. Rocq gives a conditional bound on the missing westward movement.
 
-**Next controller test.** Use the angled west departure with C-up at 3626 and stick (−38, −128) as the baseline. Vary the earlier approach to the 1139 and 1140 walls. At 3657 the baseline leaves 1140 with +331.883850. Look for a turn that keeps Mario uphill and moving toward decreasing Z before he leaves the road at 997. This tests priorities 2 and 4 together. Keep the even-yaw finish as a separate target, since the speed fraction here differs. Defer further 868 trials until there is a new way to reach the face or retain speed on the way out.
+**Next controller test.** Change the path before 1001. The [eastward turns](../instrumentation/fast-reset/east-turn.md) reach 1189 but cannot point far enough west on the ordinary four-turn route. Target a different second turn that moves Mario both east and uphill, and evaluate the departure by its X velocity as well as the remaining speed. The two [west gap exits](../instrumentation/fast-reset/west-gap.md) restore input near 1136 but send Mario away from T11.
 
 ## How to read the evidence
 
@@ -77,7 +77,7 @@ The [charging options](#where-the-speed-can-come-from) are inputs to these route
 
 **Working entries** include both a fast three-update finish and a slower four-update finish. At the slower `matched` point (1891.897, −2253.747, −5814.765), changing +297.537, yaw −5792 to +313.211, yaw −14096 gives the pair at +309.211. A faster controller reading of −307.537 elsewhere on 1189 has just 97.81 units of westward velocity. Another positive arrival gives +300.315 at the wrong angle.
 
-**Earlier east turns** avoid 1135. The line 1140 → 1001 → 1198 → 1189 leaves at −302.689. Other returns use 1128 or 1129. At the reached `bypass` and `close` positions, supplying +343.125 at −14502 or +336.875 at −13895 gives pickups. The separate `single` position takes +338.125 at −14016. These are wall departures, not T11 speeds.
+**Earlier east turns** avoid 1135. The line 1140 → 1001 → 1198 → 1189 leaves at −302.689 on `bypass` and −302.884 on the [revised controller approach](../instrumentation/fast-reset/east-turn.md). [Rocq](../proofs/EastTurn.v) excludes the direct 1510 launch along those four ordinary reflections for the specified negative-speed approach and final magnitude up to 496. Other returns use 1128 or 1129. At the reached `bypass` and `close` positions, supplying +343.125 at −14502 or +336.875 at −13895 gives pickups. The separate `single` position takes +338.125 at −14016. These are wall departures, not T11 speeds.
 
 **Kieran’s line** uses −337.845 and yaw −7734 one update before 1189. The velocity is (+228.415, −248.930). It reflects to +336.845 at yaw −13916. The west buildup reproduced those incoming components elsewhere at the chute but lost speed two updates later. Another controller run reached the wall within 0.0072 at +262.475. A separate early westward reflection off 1007 gives −334.505, but 1204 turns Mario east again at +331.505 three updates later. That line needs a different second turn.
 

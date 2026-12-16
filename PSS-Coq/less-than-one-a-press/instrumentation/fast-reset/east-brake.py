@@ -70,6 +70,26 @@ def run(movie, held, sweep, late):
     example(*stick)
     if not sweep:
         return
+    # The old direction grid used the first position. Check the other
+    # branch at this exact braking prefix, and sample simultaneous buttons.
+    if not late:
+        masks = runpy.run_path(str(HERE / "controls.py"))["MASKS"]
+        assert tuple(initial) == (-6551.490234375, -3762.90185546875, -3623.48681640625)
+        def one(buttons, x, y):
+            g.load_state(cp)
+            tick((buttons, x, y))
+            assert grounded()
+            if buttons & B:
+                assert read("action") == SLIDE and floors[read("floor")] == 1414
+            else:
+                assert read("forwardVel") == 0
+            return read("action"), floors[read("floor")], tuple(read("pos")), read("vel[0]"), read("vel[2]")
+        stop = one(0, 0, 0)
+        for x, y in product(range(-128, 128), repeat=2):
+            assert one(0, x, y) == stop
+        for buttons, x, y in product(masks, (-120, 0, 120), (-120, 0, 120)):
+            one(buttons, x, y)
+        print("65536 unbuttoned stops", stop, "mask trials", len(masks)*9, flush=True)
     outcomes = Counter()
     fastest = closest = west = None
     vals = {}
