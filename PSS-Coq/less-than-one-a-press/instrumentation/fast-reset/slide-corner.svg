@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 650" width="1180" height="650" role="img" aria-labelledby="title desc">
+  <title id="title">The fourth quarter-step at wall 1136</title>
+  <desc id="desc">At sample 3660, the expected movement ends 8.608 units east of the corner. Three wall pushes return Mario to the road. All positions are from the JP replay using B and stick (73, 26).</desc>
+  <defs>
+    <pattern id="grid" x="10" y="37" width="50" height="50" patternUnits="userSpaceOnUse">
+      <path d="M 0 50 V 0 H 50" fill="none" stroke="#cfdbdf" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <g font-family="DejaVu Sans,sans-serif" fill="#142e43">
+    <rect width="1180" height="650" fill="#f5f9fa"/>
+    <rect width="670" height="650" fill="url(#grid)"/>
+    <path d="M0 0 H413.29 L210 187 L76.96 650 H0Z" fill="#d7e3e7"/>
+    <path d="M413.29 0 L210 187 L76.96 650" fill="none" stroke="#425b6c" stroke-width="5"/>
+    <text x="41" y="52" font-size="16" letter-spacing="2" font-weight="bold">TOP VIEW</text>
+    <g font-size="17" font-weight="bold" fill="#425b6c">
+      <text transform="translate(125 408) rotate(-74)">1129</text>
+      <text transform="translate(361 84) rotate(-42.6)">1136</text>
+    </g>
+    <path d="M210 111 V173 M253.04 111 V173 M210 120 H253.04" stroke="#142e43" stroke-width="2" fill="none"/>
+    <text x="196" y="126" text-anchor="end" font-size="21" font-weight="bold">8.608</text>
+    <text x="188" y="189" text-anchor="end" font-size="16">Corner</text>
+    <circle cx="210" cy="187" r="6" fill="#142e43"/>
+    <path d="M363.018 559.725 L253.04 187" stroke="#006aa0" stroke-width="5" fill="none"/>
+    <circle cx="363.018" cy="559.725" r="7" fill="#006aa0"/>
+    <path d="M299 343 l18 24 -12 -2 -9 8 Z" fill="#006aa0"/>
+    <path d="M253.04 187 L314.556 253.871 L440.503 290.062 L528.516 385.738" stroke="#bd4a1c" stroke-width="5" fill="none"/>
+    <g fill="#bd4a1c">
+      <path d="M396 277 l-25 -16 2 12 -9 8 Z"/>
+      <circle cx="314.556" cy="253.871" r="6"/>
+      <circle cx="440.503" cy="290.062" r="6"/>
+      <circle cx="528.516" cy="385.738" r="8"/>
+    </g>
+    <circle cx="253.04" cy="187" r="8" fill="#006aa0" stroke="white" stroke-width="2"/>
+    <path d="M267 184 L313 156 H358" stroke="#006aa0" stroke-width="1.5" fill="none"/>
+    <g font-size="18" font-weight="bold">
+      <text x="370" y="161" fill="#006aa0">Before wall pushes</text>
+      <text x="381" y="566" fill="#006aa0">Start of step 4</text>
+      <text x="531" y="425" fill="#a13812" text-anchor="middle">End of step 4</text>
+    </g>
+    <path d="M188 597 v10 h100 v-10" stroke="#425b6c" stroke-width="2" fill="none"/>
+    <text x="238" y="632" font-size="15" text-anchor="middle">20 units</text>
+    <rect x="670" width="510" height="650" fill="#122b3e"/>
+    <g fill="#ffffff">
+      <text x="713" y="60" font-size="16" font-weight="bold" letter-spacing="2" fill="#81d8e6">PSS    /    SAMPLE 3660    /    JP</text>
+      <text x="710" y="122" font-size="34" font-weight="bold">The last quarter-step</text>
+      <text x="713" y="165" font-size="21">B + stick (73, 26) with A released</text>
+      <path d="M713 200 H1138 M713 447 H1138" stroke="#426276"/>
+      <text x="713" y="243" font-size="16" font-weight="bold" letter-spacing="1" fill="#81d8e6">WESTWARD MOVEMENT</text>
+      <g font-size="21">
+        <text x="713" y="293">To the corner’s X</text><text x="1138" y="293" text-anchor="end">30.604</text>
+        <text x="713" y="339">Before wall contact</text><text x="1138" y="339" text-anchor="end">21.996</text>
+        <text x="713" y="398" font-weight="bold">Shortfall</text>
+        <text x="1138" y="398" font-size="32" fill="#ffb28a" font-weight="bold" text-anchor="end">8.608</text>
+      </g>
+      <g font-size="20">
+        <text x="713" y="499">The probe crosses Z = −3761.</text>
+        <text x="713" y="535">Walls 1136, 1129 and 1136 push</text>
+        <text x="713" y="571">Mario back onto the road.</text>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -38,6 +38,7 @@ proofs/GroundFlags.v
 proofs/GroundChoice.v
 proofs/InputNeutral.v
 proofs/EarlyGround.v
+proofs/SlideCorner.v
 proofs/Brake868.v
 proofs/Height868.v
 proofs/Tunnel868.v

@@ -14,7 +14,7 @@ B, BRAKE, SLIDE = 0x4000, 0x04000445, 0x00840452
 TURN = ((96, -78), (88, -87), (80, -94), (71, -101), (61, -107), (32, -118))
 
 
-def run(movie, held, sweep):
+def run(movie, held, sweep, late):
     g, floors = S["start"](movie, held)
 
     def tick(pad=N):
@@ -39,34 +39,42 @@ def run(movie, held, sweep):
 
     prefix = S["paths"]()["fast44"][:25] + [(0, x, y) for x, y in R["EAST"][:20]]
     assert len(prefix) == 3629 - 3584
-    for pad in prefix + [(0, x, y) for x, y in TURN]:
+    turn = ((99,-74), (94,-80), (87,-88), (75,-98), (53,-111)) if late else TURN
+    zstick = (38,-117) if late else (21,-120)
+    zsample = 3629 + len(turn) + 1
+    press = zsample + 25
+    for pad in prefix + [(0, x, y) for x, y in turn]:
         tick(pad)
-    tick((0x2008, 21, -120))
+    tick((0x2008, *zstick))
     print("A held" if held else "A up")
-    show(3636, (21, -120))
-    for n in range(3637, 3661):
+    show(zsample, zstick)
+    for n in range(zsample+1, press):
         tick()
         assert read("action") == BRAKE and grounded()
-        if n in (3637, 3660):
+        if n in (zsample+1, press-1):
             show(n, (0, 0))
-    assert floors[read("floor")] == 1416 and read("faceAngle[1]") == 1507
+    assert read("faceAngle[1]") == (2478 if late else 1507)
+    initial = read("pos")
     cp = g.save_state()
 
     def example(x, y, button=B):
         g.load_state(cp)
         tick((button, x, y))
         print("B" if button else "no B")
-        show(3661, (x, y))
+        show(press, (x, y))
         tick()
-        show(3662, (0, 0))
+        show(press+1, (0, 0))
 
-    example(42, -115, 0)
-    example(42, -115)
+    stick = (73,26) if late else (42,-115)
+    example(*stick, button=0)
+    example(*stick)
     if not sweep:
         return
     outcomes = Counter()
     fastest = closest = west = None
     vals = {}
+    probes = Counter()
+    nearest = None
     def span(key, value):
         lo, hi = vals.get(key, (value, value))
         vals[key] = min(lo, value), max(hi, value)
@@ -86,6 +94,36 @@ def run(movie, held, sweep):
             closest = distance, tag
         if pz <= -3761 and (west is None or px < west[2]):
             west = tag
+        # Compare each intended probe with the first wall push. Wafel
+        # records the Y of the wall query, so only X and Z are used.
+        steps = {}
+        q = 0
+        for e in g.frame_log():
+            if e["type"] == "FLT_BEGIN_MOVEMENT_STEP":
+                q = e["stepNum"]
+                steps[q] = []
+            if e["type"] == "FLT_WALL_PUSH" and q:
+                steps[q].append(e)
+        assert len(steps) == 4 and all(steps.values())
+        last_x, _, last_z = initial
+        passed = False
+        for q, writes in steps.items():
+            x0, _, z0 = writes[0]["from"]
+            span("dx", x0-last_x)
+            span("dz", z0-last_z)
+            if not passed:
+                span("entry support",964*(last_x+6564)+277*(last_z+3761))
+                if z0 <= -3761:
+                    passed = True
+                    span("first across X", x0)
+                    span("first across Z", z0)
+                    probes[q, writes[0]["surface"]+683] += 1
+                    pt = (x0+6564, x, y, q, last_x, last_z, x0, z0)
+                    if nearest is None or pt < nearest:
+                        nearest = pt
+            last_x, _, last_z = writes[-1]["to"]
+        if not passed:
+            probes[0, 0] += 1
         span("speed", speed)
         span("yaw", face)
         span("x", px)
@@ -96,13 +134,25 @@ def run(movie, held, sweep):
         outcomes[f, hex(read("action")), floors[read("floor")], grounded()] += 1
         span("next speed", read("forwardVel"))
         span("next horizontal", hypot(read("vel[0]"), read("vel[2]")))
+    print("first probes", probes, "closest", nearest, flush=True)
     print("outcomes", outcomes, "fastest", fastest, "closest", closest, "west", west,
           "ranges", vals, flush=True)
+    assert sum(outcomes.values()) == sum(probes.values()) == 65536
+    assert vals["entry support"][0] >= 50150
+    if late:
+        assert vals["dx"][0] >= -22 and vals["dz"][0] >= -78
+        assert probes == {(4, 1136): 52064, (0, 0): 13472}
+        assert nearest[:3] == (8.60791015625, 73, 26)
+        assert vals["yaw"] == (1966, 2990)
+    else:
+        assert probes == {(2, 1136): 65536}
+        assert nearest[:3] == (16.53076171875, 67, 27)
+        assert vals["dx"][0] >= -16 and vals["dz"][0] >= -80
+        assert vals["yaw"] == (995, 2019)
     assert outcomes == {(1414, hex(SLIDE), 1414, True): 65536}
-    assert vals["yaw"] == (995, 2019)
     assert 89.999 < vals["horizontal"][0] <= vals["horizontal"][1] < 90.001
     assert vals["next horizontal"][1] < 89
-    for pair in dict.fromkeys(row[:2] for row in (fastest, closest[1], west) if row):
+    for pair in dict.fromkeys(row[:2] for row in (fastest, closest[1], west, nearest[1:]) if row):
         example(*pair)
 
 
@@ -110,6 +160,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("movie", type=Path)
     ap.add_argument("--sweep", action="store_true")
+    ap.add_argument("--late", action="store_true", help="aim for crossing on quarter four")
     args = ap.parse_args()
     for held in (False, True):
-        run(args.movie, held, args.sweep)
+        run(args.movie, held, args.sweep, args.late)

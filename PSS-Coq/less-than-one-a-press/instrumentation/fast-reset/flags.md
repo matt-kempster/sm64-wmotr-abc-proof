@@ -63,7 +63,7 @@ The local comparison file `build/pss-tyler/flag-3626/PSS-3626-comparison.mp4` sh
 
 In the [upper tunnel replay](../../braking-speed/access-868/grounded.py) follow the braking inputs through 247. B with (−100, 0) or (100, 0) on 248 produces two different butt slides at +117.223969 and +115.425850 while both bits are on. Both bits clear on 249. A fresh C-up on 249 restores only the request after Mario moves. Holding it through 250 leaves both bits off again. In a separate continuation of the original inputs through 272, a wall gives backward ground knockback at −131.736053 on 273. Both bits clear on 274 at −32.805939, with identical movement for the centered stick and the two side inputs. Both tests work with either A history.
 
-**Route implication.** Change the approach before 3626 so that the first steerable slide update can reach a lip or a useful wall. With the measured prefix, changing only the 3628 stick leaves Mario deep inside the strip. A grounded flag change alone has yet to deliver sustained speed and steering into nim's T11.
+**[Follow-up at the wall and the bend](slide-corner.md).** Moving the approach earlier reaches the west wall on 778. Delaying B while braking reaches 1129/1136 above 320 speed, with a closest pre-push miss of 8.608 units in the revised approach. Neither prefix gives a high-speed airborne exit.
 
 ## Three ways to observe a loss
 
@@ -141,4 +141,4 @@ $groundMovie = 'build/pss-tyler/into1044/fast44.m64'
 & $python -B "$pss/braking-speed/access-868/grounded.py"
 ```
 
-Run the [full project audit](../../docs/guide.md#checking-the-speed-proof) in Ubuntu. The flag and action modules feed [pss_speed_boundary](../../proofs/MainTheorem.v). The 36-module audit passes with six allowed foundations. The replay observations and absence of a known controller-only pickup remain separate from the formal results.
+Run the [full project audit](../../docs/guide.md#checking-the-speed-proof) in Ubuntu. The flag and action modules feed [pss_speed_boundary](../../proofs/MainTheorem.v). The 37-module audit passes with six allowed foundations. The replay observations and absence of a known controller-only pickup remain separate from the formal results.
