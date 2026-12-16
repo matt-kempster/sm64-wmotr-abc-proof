@@ -1,5 +1,7 @@
 # From wall 1192 to nim’s T11 corner
 
+[Later inputs and turn geometry](late-west.md) test the direction after 1192. Another [controller return](../near-charge/approach.md) turns west on 1190 after 1038, too far uphill.
+
 **Mario can bypass 1041 from floor 982 with no new A press.** He can reach a usable point one update before nim’s T11 launch without touching 1189 either. The controller route falls through the gap east of the overlap. The successful launch and pickup from that point still require a one-time change to speed and facing in the JP model. The 0× and 0.5× box-star question remains open.
 
 nim identified the T11 spot. Kieran developed the T11 and high-speed reference movies. The released-A routes use the first 482 inputs of Kieran’s high-speed opening, then the [floor 982 route](../east-charge/README.md) to −401.120728 on sample 3584. Mario enters through the castle window after the usual test placement outside the level. The held-A replay starts with A already down before the warp and uses aligned sample numbers.

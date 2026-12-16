@@ -2,6 +2,8 @@
 
 **The game supplies both turns, the launch at +329.107208 and the box-star pickup.** The speed at the pair is 0.788818 below the earlier [prepared 1042 line](../late-1042/README.md). This is a prepared JP replay with A held across the warp. nim identified T11. Kieran developed the reference recordings.
 
+[Refinement](refined.md) lowers the launch to +329.102448 on a nearby prepared line. An interval check bounds the remaining improvement under the stated road assumptions.
+
 ## Setup and result
 
 Follow the [angle controller route](../incoming-1189/README.md) from the window approach until sample 3698. The controller puts Mario at (1471.727783, −2280.373779, −5399.064941), signed speed +289.823303 and yaw −10199. The experiment supplies a different starting position, speed and facing **once before 1042**. The floor, action history and camera are retained. The next seven inputs use neutral stick and inherited A. There are no changes during or after the turn.

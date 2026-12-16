@@ -1,5 +1,7 @@
 # Replacing wall 1001 on the eastward return
 
+[The next controller tests](inner-bend.md) obtain turns on 1010, 1018, 1027 and 1031 with different preceding walls. The direct third turn faces an additional Rocq clearance bound.
+
 **Mario can move east and uphill together.** In a JP controller replay he leaves wall 1000 at **(+228.950, −228.950)** in X and Z. The [1001 approach](east-turn.md) gave (+37.07, −320.75). Another input avoids the early westward turn and gets to 1193 at +308.784. The speed runs out before Mario gets back into position for the direct T11 launch. No replay here obtains the 903 → 1034 pair at a shared point or collects the star.
 
 nim identified T11. Kieran made the reference recordings. The [controller replays](second-turn.py) use the prepared castle approach, ordinary window warp and floor 982 release on 3584. They work with A up throughout and with A held from before the warp. No in-stage positions, velocities, angles or actions are supplied. Sample numbers refer to completed updates. A turn below means the speed sign changed, with the wall named by the last push on that update. Touching a wall need not turn Mario.

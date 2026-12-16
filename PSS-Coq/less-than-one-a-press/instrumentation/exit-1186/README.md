@@ -1,5 +1,7 @@
 # From floor 982 to the wall 1186 departure
 
+[The 1183 to 1044 shortcut study](shortcut.md) finds 33 positions for the assisted pickup and checks the rail crossing before them.
+
 **Mario reaches the right part of 1186 by controller. The requested motion remains open.** The fastest arrival found in the working strip leaves at **+290.112274, yaw −13765**. He needs **+319.696167, yaw −20519** for the tested continuation. Supplying those two fields once is enough to collect the box star. Keeping the controller motion leads back to 1044.
 
 nim identified T11. Kieran made the T11 and high-speed recordings. JP Wafel uses the [982 controller route](../east-charge/README.md) from the window warp and ordinary PSS spawn. The initial castle approach is prepared. All sample numbers count completed inputs on the aligned movie timeline. In the half-press trials A is already held before the warp. There is no fresh A press. No input-only pickup or general impossibility proof follows from these tests.
