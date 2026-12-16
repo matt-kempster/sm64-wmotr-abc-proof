@@ -67,6 +67,29 @@ Travel headings are sampled every 256 game angle units, with steps of 16 near ca
 
 A close edge departure requires a front push, unchanged Y, X within one unit and Z within 0.03 of the original position. In the 981 example wall 770 pushes Mario to X = −5895, so freefall does not mean the charge can repeat. On the upper edges all trials give a stomach slide. The one-update sweep and the two-update examples cover 458,752 first sticks and seven continuations. They leave other landing angles, speeds, coordinates and buttons open.
 
+## What if the drop or landing occurs later in the update?
+
+[The multi-quarter screen](quarters.cpp) permits the drop on any of four ground quarters and the landing on any of four air quarters. It uses the same 21 rail tops above, plus separate controls on 982 and 1131. A return within three XZ units could be worth testing as a repeating charge. None of the nearby rail trials returned that closely.
+
+| Ground travel speed and air change | Rail faces with starts | Sampled starts | Ground drops | Air landing candidates | Returns under 3 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 310, −0.85 | 17 | 12,265,888 | 10,653,442 | 0 | 0 |
+| 335, −0.85 | 17 | 12,265,888 | 10,801,713 | 0 | 0 |
+| 310, +0.15 | 21 | 44,352,512 | 34,551,040 | 715,733 | 0 |
+
+The two backward screens require a downhill normal projection of at least 0.065. This omits 1175–1178. The positive-speed comparison admits every sampled direction. Its closest landing moved **152.249573** units from 1032 onto 1023. Even the 167,762 candidates landing on the same triangle did not give a short return. The controls at 310 and −0.85 found 52 close returns on 982 and 179 on 1131. At 335 those counts were 36 and 160.
+
+This is a static search with supplied travel speed. Sample the integer neighborhood within one X and Z unit of each triangle edge raster point, with optional 0.98 offsets away from zero on each axis. Recheck the floor after initial wall correction. Use a travel yaw every 256 angle units. Each drop tries 15 air deviations from −896 to +896 by 128, at constant Y, allowing 0.001 for landing. This can continue through contacts where real actions would stop. The counts include repeated coordinates and multiple air choices. The search leaves room for a moving charge along the rail, other height changes, speeds, headings and actions. It does not establish a speed maximum.
+
+With the same local surface table and directories as below, build and run in Ubuntu-24.04.
+
+```sh
+g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -Ireference-sm64-decomp/include "$src/quarters.cpp" -o "$work/quarters"
+(cd "$work" && ./quarters 310 256 0 && ./quarters 335 256 0 && ./quarters 310 256 1)
+```
+
+Rows give floor, starts, four drop counts, four landing counts, same-floor count and close count. When a landing exists the remaining fields give closest distance, both quarter numbers and the initial and final records (X, pre-landing Y, Z, travel speed, yaw, floor).
+
 ## Reproduction
 
 Use the [guide](../../docs/guide.md) for the Wafel Python runtime and movie. Run `rail.py` with standard Python. Run `land.py` in Wafel Python with the local movie as positional argument. The optional `--samples-only` checks the seven shorter continuations. For the C++ screen use `dump.py` from the [1042 search](../late-1042/search/README.md) to prepare the local surface table. From the workspace root in Ubuntu-24.04, run
