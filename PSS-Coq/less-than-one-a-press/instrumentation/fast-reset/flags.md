@@ -43,6 +43,22 @@ With **A up**, press **B and C-up together** on 3626 at (−34, −128). Use (0,
 
 On the same 3625 prefix with **no C-up**, (7, 0) on 3626 gives standing against the wall at zero speed. (8, 0) keeps Mario walking at −362.883850. Both camera-related bits are off in both cases. Switching to (−34, −128) on 3627 clears 0x20 on the stopped branch but gives only +6, compared with −361.783844 on the moving branch. This pair works with A up and with inherited A.
 
+### Matched gameplay at sample 3626
+
+Both JP Mupen64Plus recordings use level select to start PSS and keep A released. After entry the runs use only controller inputs. Replay the A-up `fast44` prefix through 3625, use (7, 0) or (8, 0) without buttons on 3626, then hold (−34, −128) without buttons through 3710. The single differing input tests whether Mario retains the [speed already built on 982](../east-charge/README.md).
+
+| Completed sample | (7, 0) branch | (8, 0) branch |
+| ---: | --- | --- |
+| 3625 | Walking, 0x20 off, −363.983856 | Same |
+| 3626 | Standing against wall, 0x20 on, 0 | Walking, 0x20 off, −362.883850 |
+| 3627 | Walking, 0x20 off, +6 | Walking, 0x20 off, −361.783844 |
+| 3628 | Walking, +6 | Butt slide, −360.859558 |
+| 3629 | Walking, +6 | Butt slide, −95.303726 |
+
+In each recording, speed, position, floor height, action and facing matched the JP Wafel replay on all 3,676 completed samples from 35 through 3710. The first differing game image was render 4050, corresponding to sample 3626. The flag display uses the synchronized Wafel input word, masked with 0x20. This comparison checks the replay timing and movement. The Rocq result for the input test is unchanged.
+
+The local comparison file `build/pss-tyler/flag-3626/PSS-3626-comparison.mp4` shows sample 3626 at 11.8 seconds. In the same directory, `PSS-3626-run.mp4` follows the (8, 0) branch in real time from sample 35 through 3710. The charge peaks at −401.120728 on 3584. `PSS-3626-inputs.csv` lists the paired controls, input word, neutral bit, speed and action. The recordings and input table remain local.
+
 ### Independent tunnel check
 
 In the [upper tunnel replay](../../braking-speed/access-868/grounded.py) follow the braking inputs through 247. B with (−100, 0) or (100, 0) on 248 produces two different butt slides at +117.223969 and +115.425850 while both bits are on. Both bits clear on 249. A fresh C-up on 249 restores only the request after Mario moves. Holding it through 250 leaves both bits off again. In a separate continuation of the original inputs through 272, a wall gives backward ground knockback at −131.736053 on 273. Both bits clear on 274 at −32.805939, with identical movement for the centered stick and the two side inputs. Both tests work with either A history.
