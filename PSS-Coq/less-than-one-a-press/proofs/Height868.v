@@ -2,10 +2,10 @@
     for 868. Every static face comes from the JP or US initializer. *)
 From Coq Require Import List Bool ZArith Lia Reals Lra.
 From compcert Require Import AST Clight Clightdefs ClightBigstep Cop Ctypes Events
-  Floats Integers Maps Memory Values.
-From LessThanOneAPress.Generated Require jp_mario us_mario jp_surface_collision
+  Floats Integers Maps Memory Values Smallstep.
+From LessThanOneAPress.Generated Require jp_mario us_mario jp_mario_actions_moving us_mario_actions_moving jp_surface_collision
   us_surface_collision jp_surface_load us_surface_load jp_mario_step us_mario_step.
-From PSS.Proofs Require Import Source Mesh RailGate GroundSource EarlyGround Brake868.
+From PSS.Proofs Require Import Source Mesh RailGate GroundSource EarlyGround Brake868 FastReset.
 Import PSSMesh ListNotations Clightdefs.ClightNotations.
 Local Open Scope Z_scope.
 
@@ -315,7 +315,119 @@ Proof.
           12829101 * /4096 - 12207359 * /4096 = 621742/4096). split; lra.
 Qed.
 
-Definition boundary := guards = true /\ supports E.jp /\ supports E.us /\
+(** On the two braking paths that bypass the walking normal test,
+    execute the first guard from the true function body up to the
+    earlier call to set_mario_action. Includes every other input bit. *)
+Module F := FastReset.
+Module J := jp_mario_actions_moving.
+Definition above := Int.repr 8.
+Definition test tmp :=
+  Ebinop Oand (Etempvar tmp tushort) (Econst_int above tint) tint.
+Definition choose tmp ret code :=
+  Ssequence (Sset tmp F.input)
+    (Sifthenelse (test tmp)
+      (Ssequence
+         (Scall (Some ret)
+             (Evar J._set_mario_action (Tfunction [F.ptr;tuint;tuint] tuint cc_default))
+             [F.mario; Econst_int (Int.repr code) tint; Econst_int Int.zero tint])
+         (Sreturn (Some (Etempvar ret tuint)))) Sskip).
+
+Lemma masked raw : Int.and (Int.or raw above) above = above.
+Proof.
+  apply Int.same_bits_eq. intros i Hi.
+  rewrite Int.bits_and, Int.bits_or by assumption.
+  destruct (Int.testbit above i), (Int.testbit raw i);reflexivity.
+Qed.
+
+Definition earlier f code :=
+  exists tmp ret tail,
+  fn_body f = Ssequence (choose tmp ret code) tail /\
+  occurs (F.changes_to 67109957) tail = true /\
+  forall ge le m b raw k,
+    F.layout ge -> le ! J._m = Some (Vptr b Ptrofs.zero) ->
+    Mem.load Mint16unsigned m b 2 = Some (Vint (Int.or raw above)) ->
+    @Smallstep.star _ _ Clight.step2 ge
+      (State f (fn_body f) k empty_env le m) E0
+      (State f
+         (Scall (Some ret)
+           (Evar J._set_mario_action (Tfunction [F.ptr;tuint;tuint] tuint cc_default))
+           [F.mario; Econst_int (Int.repr code) tint; Econst_int Int.zero tint])
+         (Kseq (Sreturn (Some (Etempvar ret tuint))) (Kseq tail k))
+         empty_env (PTree.set tmp (Vint (Int.or raw above)) le) m).
+
+Lemma first_guard f code tmp ret tail :
+  fn_body f = Ssequence (choose tmp ret code) tail ->
+  occurs (F.changes_to 67109957) tail = true -> earlier f code.
+Proof.
+  intros H T. exists tmp,ret,tail. split; [exact H|]. split; [exact T|].
+  intros ge le m b raw k L P V. rewrite H. unfold choose.
+  eapply star_left; [apply step_seq| |reflexivity].
+  eapply star_left; [apply step_seq| |reflexivity].
+  eapply star_left; [apply step_set; eapply F.read_input; eassumption| |reflexivity].
+  eapply star_left; [apply step_skip_seq| |reflexivity].
+  eapply star_left.
+  - eapply step_ifthenelse with (v1:=Vint above) (b:=true).
+    + unfold test. eapply eval_Ebinop with (v1:=Vint (Int.or raw above)) (v2:=Vint above).
+      * apply eval_Etempvar. apply PTree.gss.
+      * constructor.
+      * change (Some (Vint (Int.and (Int.or raw above) above)) = Some (Vint above)).
+        now rewrite masked.
+    + reflexivity.
+  - eapply star_left; [apply step_seq|apply star_refl|reflexivity].
+  - reflexivity.
+Qed.
+
+Definition paths :=
+  earlier J.f_act_turning_around 80 /\ earlier us_mario_actions_moving.f_act_turning_around 80 /\
+  earlier J.f_act_crouch_slide 8651858 /\ earlier us_mario_actions_moving.f_act_crouch_slide 8651858.
+Lemma paths_ok : paths.
+Proof.
+  unfold paths. split; [|split;[|split]].
+  all: eapply first_guard; [reflexivity|vm_compute;reflexivity].
+Qed.
+
+
+(** The slide update sets vertical velocity to zero. The separate
+    position store in the ground quarter can still gain height. *)
+Definition zero_y s :=
+  match s with
+  | Sassign (Ederef (Ebinop Oadd (Efield (Ederef (Etempvar m _) _) v _)
+                          (Econst_int idx _) _) _) (Econst_single k _) =>
+      Pos.eqb m J._m && Pos.eqb v J._vel && Int.eq idx Int.one &&
+      Int.eq (Float32.to_bits k) Int.zero
+  | _ => false end.
+Definition slide_stores :=
+  occurs zero_y (fn_body J.f_update_sliding_angle) &&
+  occurs zero_y (fn_body us_mario_actions_moving.f_update_sliding_angle).
+Lemma stores_ok : slide_stores = true. Proof. vm_compute. reflexivity. Qed.
+
+Local Open Scope R_scope.
+(** The 78-unit floor test plus two units of slack on the projected
+    heights. No claim that a vertical impulse can actually be obtained. *)
+Definition required_lift d :=
+  (forall i t x y z X Y Z0 q,
+     (0 <= i < 1126)%Z -> i <> 185%Z ->
+     B.decode d i = Some t -> (0 < B.y (normal t))%Z ->
+     E.projected t x y z -> E.projected B.target X Y Z0 ->
+     (X-x)*(X-x)+(Z0-z)*(Z0-z) < 530*530 ->
+     Y <= q+80 -> 330 <= q-y) /\
+  (forall x y z X Y Z0 q,
+     under d x y z -> E.projected B.target X Y Z0 ->
+     Y <= q+80 -> 42565/100 <= q-y).
+Lemma lift d : supports d -> matched d -> required_lift d.
+Proof.
+  intros H R0. split.
+  - intros i t x y z X Y Z0 q I N T F P Q D L.
+    pose proof (proj2 (H _ _ I T F) N _ _ _ _ _ _ P Q D). lra.
+  - intros x y z X Y Z0 q U (a&b&c&A&D&C&T&G&K&Z1) L0.
+    pose proof (road_band _ R0 _ _ _ U).
+    pose proof (proj1 (B.linear_bounds B.y B.target a b c A D C T)) as L1.
+    change (B.value B.y B.target a b c = Y) in K. rewrite K in L1.
+    change (3523 <= Y) in L1. lra.
+Qed.
+
+Definition boundary := slide_stores = true /\ required_lift E.jp /\ required_lift E.us /\
+  paths /\ guards = true /\ supports E.jp /\ supports E.us /\
   execution S.f_find_floor_from_list /\ execution us_surface_collision.f_find_floor_from_list /\
   wiring = true /\ probes E.jp = true /\ probes E.us = true /\
   spread E.jp /\ spread E.us /\ gains S.f_find_floor_from_list E.jp /\
@@ -323,7 +435,10 @@ Definition boundary := guards = true /\ supports E.jp /\ supports E.us /\
 Theorem checked : boundary.
 Proof.
   pose proof (execute _ jp_height) as J. pose proof (execute _ us_height) as U.
-  unfold boundary.
+  unfold boundary. split; [exact stores_ok|].
+  split; [exact (lift _ (inspect _ jp_ok) road_jp)|].
+  split; [exact (lift _ (inspect _ us_ok) road_us)|].
+  split; [exact paths_ok|].
   exact (conj guards_ok (conj (inspect _ jp_ok) (conj (inspect _ us_ok)
     (conj J (conj U (conj wiring_ok (conj jp_probes (conj us_probes
      (conj (width _ road_jp) (conj (width _ road_us)

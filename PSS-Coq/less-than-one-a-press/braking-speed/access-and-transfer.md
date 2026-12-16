@@ -2,7 +2,7 @@
 
 **The speed exists in a prepared test. Controller access and a useful exit remain open.** The fastest measured departure is **+617.100464**. Another prepared run reaches **1510**, the floor of the [direct T11 setup](../docs/t11-routes.md#11-direct-ground-entry-on-1510), at **+107.998787** in hard knockback. These are separate runs. Neither gives a box-star pickup.
 
-nim identified T11. Kieran made the reference recordings. These tests use the JP Wafel build with A released throughout PSS and with A held from before the warp. Each replay checks for a fresh A press. The common [entry script](../normal-entry/replay.py) prepares the castle window approach and lets the game warp Mario into the ordinary PSS idle spawn. Only the approach below uses controller input alone throughout the slide. The charging and exit tests also supply an in-stage braking pose.
+nim identified T11. Kieran made the reference recordings. These tests use the JP Wafel build with A released throughout PSS and with A held from before the warp. Each replay checks for a fresh A press. The common [entry script](../normal-entry/replay.py) prepares the castle window approach and lets the game warp Mario into the ordinary PSS idle spawn. The tunnel approaches and climbs use controller input alone throughout the slide. The charging and exit tests also supply an in-stage braking pose.
 
 ## Approaching from the tunnel
 
@@ -17,11 +17,37 @@ At (−3934, 1724) the game’s binary32 plane gives Y = 3543.927490 on 868. Mar
 
 The optional JP survey evaluates the 39,362 integer XZ columns covered by 868. At (−3930, 1674) the smallest vertical gap to any lower static floor is **410.001953**, to rail 1088. The smallest gap to any of the seven surveyed road faces is **512.001953**, to road 819 under that rail. Considering only road that is the highest underlying face would give 517.810547. The survey checks projected triangles and their plane heights independently of the order of surface queries. Same-column height and three-dimensional distance to the nearest point answer different questions.
 
+## Climbing beneath 868
+
+**Mario can gain height without a new A press.** The [five JP replays](access-868/rise.py) start at the ordinary slide entrance with no in-stage placement. Each works both with A released and with A held through the warp. In every climbing segment below, each successive update ends higher than the previous one. Mario stays in butt slide with Y equal to the road height and vertical velocity zero. The ground step moves him up the slope. He gets no upward launch from these climbs.
+
+| Replay | Completed input polls | Rise | Where the climb goes |
+| --- | --- | ---: | --- |
+| `climb` | 380–432 | 151.792480 | From 1580 at Y 2980.312256 to 1523 at Y 3132.104736. Mario passes beneath 868 at polls 393 and 394, then climbs away to the west. |
+| `under` | 306–319 | 9.676025 | All 14 integer XZ samples lie under 868. Mario climbs from 1581 through 1571 to 820. The overhead face rises faster, from Y 3819.746 to 4136.387. |
+| `return` | 305–318 | 3.789307 | Still underneath. The gap closes on each of the last eight updates, ending 533.280273 below 868. |
+| `same` | 381–395 | 33.731445 | A different uphill approach ends at the original (−3934, 1724) column on 1571. The gap there is the same as before. |
+| `narrow` | 276 | — | Changing the final four polls of the original approach to (60, −35) gives (−3934, 1725) on 1571, 532.302246 below 868. |
+
+The large climb uses the first 272 polls of [braking-inputs.csv](braking-inputs.csv). Tap B with the stick centered at +131.335876. This **leaves braking** for butt slide. Steering uphill then spends speed, from +83.949 to +9.805 over the 52 rising updates. The climb entirely under 868 uses the first 247 polls of [corner-inputs.csv](../normal-entry/corner-inputs.csv) followed by five stick holds without extra buttons. The replay file gives all stick values and durations. No route ends an update on 868.
+
+At the improved column Mario is at Y 3010.627441 and 868 is at Y 3542.929688. With the 78-unit allowance the integer query must be at least 3465. That is **454.372559 more height** just to pass this test at this column. Passing it would still leave floor selection and the braking action to resolve.
+
+### What the height proof establishes
+
+[Height868.v](../proofs/Height868.v) feeds [pss_speed_boundary](../proofs/MainTheorem.v) for JP and US.
+
+* **Two exact increases.** At the four replay endpoint queries, Rocq checks triangle membership and executes the extracted Clight height assignment in `find_floor_from_list` with constructed local variables. The binary32 floor heights differ by exactly 621742/4096 and 39633/4096. The normal calculation uses the [project square-root convention](../proofs/GroundSource.v). Source checks also locate the origin calculation, the slide’s zero vertical velocity assignment and the ground step’s use of floor height for Y. The input histories, surface choices and intermediate states come from replay.
+* **Room under 868.** Wherever the horizontal projection of 868 overlaps road faces 819, 820, 1519, 1523, 1571, 1580 or 1581, their exact plane heights lie between 3003.66 and 3017.35. This gives at most **13.69 units** of net gain between any two such road points, however often Mario turns around. The 151.792-unit climb leaves that region.
+* **Required height.** Across all 1,126 static triangles, any point on another upward-facing triangle less than 530 horizontal units from a point on 868 lies at least **410** below that target point. Even allowing the target to be 80 above the query (78 plus two units of slack), the query must rise at least **330** above that support. From one of the seven road faces beneath 868, the bound is **425.65**, since the lowest point of 868 is at Y 3523. These are exact geometric implications. Applying them to game states requires the projected points and the stated height allowance. They do not bound every rounded collision result or rule out an airborne approach from farther away.
+
 ### Getting into braking
 
 On 868, normal Y is about **0.05628225**. The ordinary walking branch of [begin_braking_action](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_moving.c#L501-L515) requires at least 0.17364818. Pressing C-up after reaching this floor in a walk cannot satisfy that comparison.
 
 Turning around and crouch sliding have other branches into braking. Both check for sliding first. On dry slide terrain the [slipperiness test](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario.c#L573-L581) and [input update](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario.c#L1340-L1343) normally set that input here. The [landing code](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_moving.c#L1758-L1780) also checks steepness before first person. The earlier prepared freefall landing left 868 again on the next update. This source review leaves open transitions within the same update or cases where Mario’s height and the cached floor diverge.
+
+[Height868.v](../proofs/Height868.v) checks the slide-terrain comparison in both generated versions. Among upward-facing PSS triangles with a vertex above Y 0, all pass that slippery test except 688, 689, 1797 and 1798, well away from the exit. The proof also steps through the generated turning-around and crouch-slide function bodies. Given the input field and memory layout hypotheses, if `INPUT_ABOVE_SLIDE` is set, every combination of the other bits, including C-up, reaches the earlier call for begin sliding or butt slide respectively. The execution stops at that call. Whether every reachable history sets the bit at the relevant instant remains open.
 
 ## Measuring the charge
 
@@ -72,7 +98,7 @@ For the last 57 full updates, use a common horizontal axis of length at most one
 | The last 57 full updates cover at most the total projected separation of 868 and 1510 plus 300 units. | Arrival speed is **below +197**. The separation is at most 10,600. Reaching +197 would require 10,907.52 projected units. |
 | Start the last 57 full updates anywhere in the ±8,192 map square. Grant 200 units of extra travel over the projection from there to 1510. No assumption on the earlier path is needed. | Arrival speed is **below +306**. The maximum budget is 16,914 + 200. Reaching +306 would require 17,120.52 projected units. |
 
-These results bound arrival before further acceleration. They leave open an intermediate landing, a speed-preserving redirection, a delayed action change, lower-speed T11 setups and other paths to the star. For a further 868 attempt the most useful new evidence would be a controller input sequence that gains height or interrupts the fall near the tunnel exit. Additional straight braking time alone cannot fix either end of the route.
+These results bound arrival before further acceleration. They leave open an intermediate landing, a speed-preserving redirection, a delayed action change, lower-speed T11 setups and other paths to the star. The uphill routes show that gaining road height alone leaves too large a gap. The next test is whether a launch before the low corner can put Mario above the road long enough to enter the floor query window while preserving or recovering braking. Additional straight braking time alone cannot fix either end of the route.
 
 ## Gameplay recordings
 
@@ -80,15 +106,18 @@ Six A-released replays on the JP ROM in Mupen64Plus matched the Wafel traces for
 
 The local recordings in `build/pss-tyler/gameplay-868/videos/` start at the PSS entrance and retain consecutive game frames at 30 fps, the original camera and stereo game sound. Clip 01 reaches the road beneath 868. Clips 02 and 06 show the +617 and +607 departures. Clips 03, 04 and 05 land on 1510, 1577 and 1507 respectively. The visible change of position about 5.3 seconds into clips 02–06 is the prepared placement. None shows a controller route onto 868 or a star pickup.
 
+Two additional A-released recordings in `build/pss-tyler/films-height868/videos/` show the new climbs with continuous gameplay and stereo game audio. Both start from JP level select without any in-stage placement. In `01-pss-868-climb.mp4` the initial drop differs from the Wafel idle start. The compared state fields match for all 440 ticks from 28 through 467, including the entire climb. In `02-pss-868-under.mp4` all 355 states match after 41 entrance polls. Both include 35 neutral polls after the measured segment. Use the optional `--export` directory argument to `rise.py` for these two Wafel input sequences and traces.
+
 ## Reproduction
 
-Use the [project guide](../docs/guide.md) for the Rocq pipeline and Wafel runtime. From the workspace root in PowerShell, the four verifiers use the local JP build. The optional `--survey` consumes the [existing surface dump](../instrumentation/late-1042/search/README.md#local-inputs). Omit that option and its argument for the controller-only check alone.
+Use the [project guide](../docs/guide.md) for the Rocq pipeline and Wafel runtime. From the workspace root in PowerShell, the five verifiers use the local JP build. The optional `--survey` consumes the [existing surface dump](../instrumentation/late-1042/search/README.md#local-inputs). Omit that option and its argument for the controller-only check alone.
 
 ```powershell
 $fork = 'reference-sm64-wmotr-abc-proof'
 $python = "$fork/SSL-Coq/less-than-one-a-press/build/wafel-pilot/python/python.exe"
 $brake = "$fork/PSS-Coq/less-than-one-a-press/braking-speed"
 & $python -B "$brake/access-868/access.py" --survey build/pss-tyler/corner-study/surfaces
+& $python -B "$brake/access-868/rise.py"
 & $python -B "$brake/exit-868/charge.py"
 & $python -B "$brake/exit-868/neutral.py"
 & $python -B "$brake/exit-868/landings.py"
