@@ -51,24 +51,109 @@ summary{font-size:19px;cursor:pointer;font-weight:600;padding:17px 0;color:#075c
 details[open]{padding-bottom:18px}
 details[open] summary{border-bottom:1px solid #c5d1d0}
 details:target{box-shadow:0 0 0 2px #006856}
-#controls{margin:18px 0}
+#controls{margin:20px 0 12px}
+.filter{display:flex;flex-wrap:wrap;align-items:end;gap:10px}
+.filter label{display:grid;gap:6px;padding:0;background:none;cursor:auto;border:0;flex:auto;font-size:13px}
+.filter label:first-child{flex:2 1 230px}
+.filter input,.filter select{min-width:0;width:100%;font:400 15px system-ui;padding:8px 10px;height:40px;border:1px solid #a9b6b2;border-radius:7px;background:white;color:inherit}
+.filter button{height:40px}
+#matches{display:block;font-size:14px;color:#375760;margin:12px 0 6px}
+#route-index td:first-child{width:17%}
+#route-index td:nth-child(2){width:24%}
+#route-index td:nth-child(3){width:24%}
+#route-index td:first-child a{display:block}
+#detail-controls{margin:14px 0}
+details img{height:auto;max-width:100%;margin-top:16px}
+@media(max-width:700px){
+  .scroll:has(#route-index){overflow:visible}
+  #route-index,#route-index tbody,#route-index tr:not([hidden]),#route-index td{display:block}
+  .scroll #route-index{min-width:0;background:none}
+  #route-index tr:first-child{display:none}
+  #route-index tr{margin:10px 0;border-radius:10px;background:white}
+  #route-index tr td:nth-child(n){width:100%;border:none;padding:7px 13px}
+  #route-index td:first-child{font-size:17px;background:#e3ebe7;border-radius:10px 10px 0 0}
+  #route-index td:before{font-size:12px;font-weight:700;color:#46656f;display:block}
+  #route-index td:nth-child(2):before{content:"Controller"}
+  #route-index td:nth-child(3):before{content:"Supplied state"}
+  #route-index td:nth-child(4):before{content:"Limits and next steps"}
+}
 @media(max-width:760px){.panel{grid-template-columns:100%;padding:10px}svg{max-height:470px}details{padding:0 12px}}
-@media print{label,button,nav,#controls{display:none}.panel{break-inside:avoid}summary{break-after:avoid}body{background:white}}
+@media print{label,button,nav,#controls,#detail-controls{display:none}#route-index tr[hidden]{display:table-row}.panel{break-inside:avoid}summary{break-after:avoid}body{background:white}}
 </style>
 <main>
 <header>
 <p>Princess’s Secret Slide &nbsp; / &nbsp; Less than one A press</p>
 <h1>Routes to nim’s T11</h1>
-<nav><a href="#the-route-map">13 route families</a><a href="#where-the-speed-can-come-from">Speed sources</a><a href="#what-would-settle-the-question">Proof requirements</a></nav>
+<nav><a href="#the-route-map">Route index</a><a href="#which-approach-to-test-next">Next tests</a><a href="#movement-options-to-keep-in-the-search">Movement options</a><a href="#compare">Compare turns</a><a href="#where-the-speed-can-come-from">Speed sources</a><a href="#what-would-settle-the-question">Proof requirements</a></nav>
 </header>
-<h2>Compare the last turns</h2>
+<!-- CHART TEMPLATE -->
+<h2 id="compare">Compare the last turns</h2>
 <p>Choose a prepared line by its fourth wall or entry wall and launch speed. The solid line connects measured checkpoints. The dashed line shows controller play starting at 1044. The axes use game coordinates, with more negative Z lower on the page. The segments between points omit individual quarter steps.</p>
 <!-- CHARTS -->
 <p>The original 1183 plot uses the US landing trace. A separate held-A preparation verifies collection. Hover over a marker for coordinates. Elapsed updates start at the first displayed point of each line.</p>
-<!-- GUIDE -->
+<!-- FILTER TEMPLATE -->
+<div id="controls" hidden>
+<div class="filter">
+<label>Find a wall, action or route
+<input type="search" id="search" placeholder="Try 1018, 1190 or butt slide" aria-controls="route-index"></label>
+<label>Outcome in this group
+<select id="outcome" aria-controls="route-index">
+<option value="">All outcomes</option>
+<option value="pickup">Prepared pickup</option>
+<option value="partial">Contact or landing only</option>
+<option value="approach">Approach only</option>
+</select></label>
+<label>Limit cited in the index
+<select id="evidence" aria-controls="route-index">
+<option value="">All evidence</option><option>Rocq</option><option>Model</option><option>Replay</option>
+</select></label>
+<button id="reset">Reset</button>
+</div>
+<output id="matches" aria-live="polite"></output>
+</div>
+<!-- END TEMPLATES -->
 </main>
 <script>
+const byId = id => document.getElementById(id);
 const routes = [...document.querySelectorAll("details")];
+const search = byId("search");
+const outcome = byId("outcome");
+const evidence = byId("evidence");
+const entries = [...byId("route-index").rows].slice(1).map((row, i) => ({
+  row,
+  text: ([...row.cells].map(c => c.textContent).join(" ") + " " + routes[i].textContent).toLowerCase(),
+  result: row.cells[2].textContent.split(/[ .]/)[0].toLowerCase(),
+  limit: row.cells[3].textContent.split(".")[0].toLowerCase()
+}));
+function filterIndex() {
+  const terms = search.value.trim().toLowerCase().split(/\s+/);
+  // Keep wall numbers distinct from longer coordinates such as −10187.
+  function contains(text, term) {
+    return /^\d+$/.test(term)
+      ? new RegExp("\\b" + term + "\\b").test(text)
+      : text.includes(term);
+  }
+  let count = 0;
+  for (const item of entries) {
+    const show = terms.every(t => contains(item.text, t)) &&
+      (!outcome.value || outcome.value === item.result) &&
+      item.limit.includes(evidence.value.toLowerCase());
+    item.row.hidden = !show;
+    if (show) count++;
+  }
+  byId("matches").textContent = count
+    ? count + " of " + entries.length + " entries · Select a route name for the evidence."
+    : "No matches in the route notes. Reset the filters or try a different wall or action.";
+}
+byId("reset").onclick = () => {
+  search.value = outcome.value = evidence.value = "";
+  filterIndex();
+  search.focus();
+};
+search.oninput = outcome.onchange = evidence.onchange = filterIndex;
+filterIndex();
+byId("controls").hidden = false;
+byId("detail-controls").hidden = false;
 function reveal() {
   const target = document.getElementById(location.hash.slice(1));
   if (target && target.tagName === "DETAILS") {
@@ -76,7 +161,7 @@ function reveal() {
     target.scrollIntoView();
   }
 }
-document.getElementById("controls").hidden = false;
+
 document.getElementById("expand").onclick = () => routes.forEach(r => r.open = true);
 document.getElementById("fold").onclick = () => routes.forEach(r => r.open = false);
 window.addEventListener("hashchange", reveal);

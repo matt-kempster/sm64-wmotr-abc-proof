@@ -2,9 +2,9 @@
 
 Can Mario break the box and take its star with less than one A press?
 
-**[All routes to nim’s T11](docs/t11-routes.md)** covers the two eight-wall sequences, shorter joins, bypasses, direct approaches and near misses. It separates controller progress from assisted pickups and lists what would establish or exclude each route. The [interactive comparison](docs/t11-map.py) plots the recorded turns. A complete controller route and a global impossibility proof remain open.
+**[Route inventory for nim’s T11](docs/t11-routes.md)** compares 14 overlapping approaches and entry points. Twelve include a verified box-star pickup after supplying state. No continuous controller replay connects the ordinary warp to the pickup, and no proof rules out the whole task. The [interactive comparison](docs/t11-map.py) filters routes by wall, action, outcome and type of evidence. The [movement checklist](docs/t11-routes.md#movement-options-to-keep-in-the-search) records which controls require an earlier change of action.
 
-The [second-turn comparison](instrumentation/fast-reset/second-turn.md) shows how to replace 1001 with a turn on 1000 that gives equal eastward and uphill speed. A one-unit stick change can avoid the early westward turn. The [return bound](proofs/SecondTurn.v) explains why arriving at 1193 at +308.784 still leaves too little time for the direct T11 setup under unit deceleration.
+The [second-turn comparison](instrumentation/fast-reset/second-turn.md) shows how to replace 1001 with a turn on 1000 that gives equal eastward and uphill speed. A one-unit stick change can avoid the early westward turn. The [return bound](proofs/SecondTurn.v) explains why arriving at 1193 at +308.784 still leaves too little time for the direct T11 setup under unit deceleration. [Rocq also checks the 1018 bend](instrumentation/fast-reset/second-turn.md#can-the-bend-at-1018-give-the-missing-reflection). After the two ordinary turns, 1018/1010 and 1022/1026 can push Mario without supplying the next ordinary turn.
 
 ## Speed available for the route
 
@@ -257,6 +257,8 @@ The box is centered at (−6385, −4200, 5770). A B-button recovery from a dive
 The star stays over the box and becomes tangible after its appearance cutscene. A rollout has no Z transition into ground pound. Holding A from before entry can produce a jump kick from a punch, but the ordinary kick gains 60 units and also has no Z transition. Reaching the one-Z finish requires the right action as well as the right height. Here 0x means no A use and 0.5x allows an A hold carried from before entry with no fresh A press in the stage.
 
 ## What to explore next
+
+For the current ranking, see the [three controller investigations](docs/t11-routes.md#which-approach-to-test-next). The following finish options are worth checking whenever a new route reaches the vicinity of the box.
 
 1. **Find a late westward turn near the [east end of 1038](instrumentation/bypass-1192/README.md#why-the-faster-return-missed).** The fast 1192 return carries −318.163 with only 32.64 going west. The successful supplied movement goes 310.10 west and 63.17 toward positive Z. Look for a different final reflection and measure both coordinates before the first wall push. A straight return from 1192 at up to 320 speed has too little westward motion to round the east end in the last quarter.
 

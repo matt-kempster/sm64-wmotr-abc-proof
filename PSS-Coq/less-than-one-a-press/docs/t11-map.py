@@ -31,11 +31,14 @@ def inline(text):
     return re.sub(r"\x60([^\x60]+)\x60", r"<code>\1</code>", text)
 
 
-def section_body(lines):
+def section_body(lines, index=False):
     for block in "\n".join(lines).strip().split("\n\n"):
         rows = block.splitlines()
         if block.startswith("|"):
-            yield '<div class="scroll"><table>'
+            table_id = ' id="route-index"' if index else ''
+            if index:
+                yield '<!-- FILTERS -->'
+            yield f'<div class="scroll"><table{table_id}>'
             for i, row in enumerate(rows):
                 if i == 1:
                     continue
@@ -59,14 +62,22 @@ def guide():
         title, *lines = section.splitlines()
         slug = re.sub("[^a-z0-9 -]", "", title.lower()).replace(" ", "-")
         if re.match(r"^\d+\.", title):
+            if title.startswith("1."):
+                yield ('<h2 id="route-evidence">Evidence by route</h2><div id="detail-controls" hidden>'
+                       '<button id="expand">Expand all</button> <button id="fold">Collapse all</button></div>')
             yield f'<details id="{slug}"><summary>{escape(title)}</summary>'
+            if title.startswith("14."):
+                image = PSS / "instrumentation/fast-reset/second-turn.svg"
+                src = Path(os.path.relpath(image, OUTPUT.parent)).as_posix()
+                yield (f'<a href="{src}"><img src="{src}" width="1120" height="730" '
+                       'alt="Three returns on 1000. The 1193 and 1194 paths miss the speed window."></a>')
             yield from section_body(lines)
             yield '<a href="#the-route-map">Back to route index</a></details>'
         else:
             yield f'<h2 id="{slug}">{escape(title)}</h2>'
-            yield from section_body(lines)
+            yield from section_body(lines, index=title == "The route map")
             if title == "The route map":
-                yield '<div id="controls" hidden><button id="expand">Expand all</button> <button id="fold">Collapse all</button></div>'
+                yield '<!-- COMPARISON -->'
 
 
 def read_rows(path):
@@ -184,10 +195,21 @@ def main():
     for slug in re.findall(r'<details id="([^"]+)"', content):
         figure = figure.replace(f'#route{slug.split("-")[0]}"', f'#{slug}"')
     page = (DOCS / "t11-template.html").read_text(encoding="utf-8")
-    page = page.replace("<!-- CHARTS -->", figure).replace("<!-- GUIDE -->", content)
+    # Keep the controls next to their table, ahead of the longer route notes.
+    frame, tail = page.split("<!-- CHART TEMPLATE -->")
+    comparison, tail = tail.split("<!-- FILTER TEMPLATE -->")
+    filters, footer = tail.split("<!-- END TEMPLATES -->")
+    content = content.replace("<!-- FILTERS -->", filters.strip())
+    content = content.replace("<!-- COMPARISON -->", comparison.strip().replace("<!-- CHARTS -->", figure))
+    page = frame + content + footer
     ids = re.findall(r' id="([^"]+)"', page)
     missing = set(re.findall(r'href="#([^"]+)"', page)) - set(ids)
-    if missing or len(ids) != len(set(ids)) or page.count("<details ") != 13:
+    index = page.split('id="route-index">', 1)[1].split('</table>', 1)[0]
+    entries = re.findall(r'<td><a href="#([^"]+)">(\d+) · ', index)
+    sections = re.findall(r'<details id="([^"]+)">', page)
+    if entries != [(slug, str(i)) for i, slug in enumerate(sections, 1)] or len(entries) != 14:
+        raise ValueError("Route index and evidence sections disagree")
+    if missing or len(ids) != len(set(ids)):
         raise ValueError(f"Check route headings and anchors {missing}")
     OUTPUT.parent.mkdir(exist_ok=True, parents=True)
     OUTPUT.write_text(page, encoding="utf-8")
