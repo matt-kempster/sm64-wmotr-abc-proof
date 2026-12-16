@@ -96,6 +96,10 @@ $movie = 'build/pss-tyler/hsg/private-cases/exact-incoming-room.m64'
 & $python -B "$pss/instrumentation/bypass-1192/verify.py" $movie
 & $python -B "$pss/instrumentation/bypass-1192/geometry.py"
 & $python -B "$pss/instrumentation/bypass-1192/taps.py" $movie
+& $python -B "$pss/instrumentation/bypass-1192/downhill.py" $movie
+& $python -B "$pss/instrumentation/bypass-1192/charge-downhill.py" $movie
+& $python -B "$pss/instrumentation/bypass-1192/angled-downhill.py" $movie
+& $python -B "$pss/instrumentation/bypass-1192/limit-downhill.py" $movie
 & $python -B "$pss/instrumentation/rail-1023/verify.py" $movie --steer --sweep
 & $python -B "$pss/instrumentation/late-1042/verify.py" $movie --sweep
 & $python -B "$pss/instrumentation/transfer-1042/verify.py" $movie
@@ -124,6 +128,8 @@ The [incoming 1189 verifier](../instrumentation/incoming-1189/README.md) checks 
 The [1023 replay](../instrumentation/rail-1023/README.md) follows the four ground-pound recoveries. Omit both options for the recorded examples. Add `--steer` for the longer steering trials and `--sweep` to check every raw stick on each first poll.
 
 The [1192 verifier](../instrumentation/bypass-1192/README.md) checks ten routes through 3755 in both A histories, two assisted JP pickups and their unchanged comparisons. Add `--stock build/pss-tyler/via1192` for the ten released-A US logs named `<route>-us.csv`. The optional `--yaws` enumerates facings at the fast 1192 departure and the direct corner. The optional `--sticks` checks both first-air button choices for every raw stick on two falls. The geometry script reads the saved observations and the local PSS collision mesh.
+
+The [downhill study](../instrumentation/bypass-1192/downhill.md) replays the walking-stick split at 1037, the earlier 982 release and the angled branches. The limit script also compares supplied states one update before 1192. The report separates those preparations, the static search, the JP controller histories and the audited Rocq bounds.
 
 The [1008 to 1041 verifier](../instrumentation/feed-1041/README.md) checks seven controller routes through 3720 and two assisted JP pickups. Add `--stock build/pss-tyler/feed1008` to check the released-A US logs named after the routes with the suffix `-us.csv`. The optional `--yaws` checks every facing near 1041 on two routes. The distance check accounts for the bend. The separate survey tests every facing at the direct 1008 exit with `--headings`, a prepared finish-room grid with `--room` and sampled headings near the corner with `--corners`.
 

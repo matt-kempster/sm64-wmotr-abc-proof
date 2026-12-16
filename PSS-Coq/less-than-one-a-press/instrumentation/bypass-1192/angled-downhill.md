@@ -17,7 +17,7 @@ Start with the named [input templates](../air-1044/starts.py) at sample 3585. Ke
 
 **Using 1192.** On `east`, Mario leaves 1192 at −289.004700 and yaw +28606 on 3698, turns at 1038 on 3702 and 1191 on 3705, then gets further pushes from 1037 and 1038 on 3709. On 3710 he moves at −277.004700, yaw +26760, horizontal velocity (−151.058, +232.192). The second quarter crosses X = 993 at interpolated Z = **−5601.443379** with no push. The next neutral update touches only 900.
 
-The first quarter endpoints use the observed initial floor normal, JP velocity and binary32 movement. The second endpoints and the absence of pushes are from the JP replay. The interpolation locates the path between probes. The game checks discrete points.
+The first quarter endpoints use the observed initial floor normal, JP velocity and binary32 movement. The second endpoints and absence of pushes come from the JP replay. The 1510 coefficient reproduces both second endpoints. Their heights are −2368.881 on `short` and −2367.996 on `east`. The interpolation locates the path between probes. The game checks discrete points. See the [direct probe bounds](limit-downhill.md#what-rocq-now-establishes) for what the two headings after 1192 can achieve.
 
 ## Turning farther west after 1192
 

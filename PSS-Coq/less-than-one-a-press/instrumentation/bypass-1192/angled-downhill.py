@@ -151,6 +151,8 @@ def replay(movie,held):
                 assert r("action")==S["E"]["DECEL"] and r("faceAngle[1]")!=0
             if 3627<=k<last:
                 seen1192 |= 1192 in walls
+                if name == "east" and 3705 <= k <= 3709:
+                    print("1191 return",k,*r("pos"),r("forwardVel"),r("faceAngle[1]"),walls)
                 if prev*r("forwardVel")<0:
                     turns.append((k,walls[-1]))
                     if walls[-1]==1192:
@@ -166,6 +168,11 @@ def replay(movie,held):
                     # Reconstruct the first quarter with its starting floor.
                     qx,qz = f(a+f(h*vx/4)),f(b+f(h*vz/4))
                     assert qx>993>xx
+                    # Does the 1510 coefficient reproduce the unpushed
+                    # second endpoint, even if the update began on 1511?
+                    grade = 0.9835166335105896
+                    assert (f(qx+f(grade*vx/4)),f(qz+f(grade*vz/4))) == (xx,zz)
+                    print("fall XYZ",r("pos"),"velocity",r("vel"))
                     print("quarter 1",qx,qz,"Z at X=993",qz+(993-qx)*(zz-qz)/(xx-qx))
                 else:
                     assert r("action")==S["E"]["DECEL"] and 1038 in walls

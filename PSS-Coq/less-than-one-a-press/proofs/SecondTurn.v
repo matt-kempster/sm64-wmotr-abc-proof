@@ -386,10 +386,11 @@ Definition last_leg :=
   real32 vx * real32 vx + real32 vz * real32 vz <= 323 * 323 ->
   gate p q vx vz = true ->
   real32 vx < -300 /\ real32 vz < 120 /\ -5640 < real32 q /\
-  forall x z t u v, x <= 1683 -> z <= -6206 -> 0 <= t ->
+  forall x z t u v, 0 <= t ->
     real32 p = x + t * real32 vx + u ->
     real32 q = z + t * real32 vz + v ->
-    290 < v + 2/5*u.
+    -5640 - z - 2/5*(x-993) < v + 2/5*u /\
+    (x <= 1683 -> z <= -6206 -> 290 < v + 2/5*u).
 Lemma last_checked : last_leg.
 Proof.
   intros p q vx vz P Q V W X Zs C G.
@@ -400,7 +401,7 @@ Proof.
   assert (D : real32 vz < 120) by nra.
   assert (K : -5640 < real32 q) by lra.
   split; [exact A|]. split; [exact D|]. split; [exact K|].
-  intros x z t u v I J T H M.
+  intros x z t u v T H M.
   assert (E : t * real32 vz <= - (2/5) * (t * real32 vx)).
   { pose proof (Rmult_le_compat_l _ (real32 vz) (-(2/5)*real32 vx) T ltac:(lra)).
     lra. }
@@ -427,8 +428,8 @@ Definition two_legs :=
 Lemma two_checked : two_legs.
 Proof.
   intros p q vx vz P Q V W X Zs C G x z a b t u v I J L T H M.
-  destruct (last_checked _ _ _ _ P Q V W X Zs C G) as [A [D [K _]]].
-  pose proof (Rmult_le_compat_l _ (real32 vz) (-(2/5)*real32 vx) T ltac:(lra)).
+  destruct (last_checked _ _ _ _ P Q V W X Zs C G) as [_ [_ [_ bound]]].
+  specialize (bound a b t u v T H M).
   lra.
 Qed.
 

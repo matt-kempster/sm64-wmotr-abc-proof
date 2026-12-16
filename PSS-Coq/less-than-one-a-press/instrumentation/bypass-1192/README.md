@@ -1,5 +1,7 @@
 # From wall 1192 to nim’s T11 corner
 
+[Changing the approach before 1192](downhill.md) moves the fast crossing about 0.10 downhill. It remains 312.245 units uphill of the T11 corner. On the [angled route](angled-downhill.md), 1191 brings Mario closer but leaves only 151.058 westward speed. [Rocq checks](limit-downhill.md#what-rocq-now-establishes) the direct step at both headings and the additional displacement needed with other headings.
+
 [Later inputs and turn geometry](late-west.md) test the direction after 1192. Another [controller return](../near-charge/approach.md) turns west on 1190 after 1038, too far uphill.
 
 **Mario can bypass 1041 from floor 982 with no new A press.** He can reach a usable point one update before nim’s T11 launch without touching 1189 either. The controller route falls through the gap east of the overlap. The successful launch and pickup from that point still require a one-time change to speed and facing in the JP model. The 0× and 0.5× box-star question remains open.

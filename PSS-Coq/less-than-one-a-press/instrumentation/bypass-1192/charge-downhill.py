@@ -95,6 +95,9 @@ def replay(movie, held):
             assert pos[0] == -6805.31689453125 and speed == -374.982818603515625 and yaw == 0
         if k in (3611,3670,3674,3677,3679,3680):
             print(held,k,*pos,speed,yaw,walls)
+        if k == 3677:
+            assert (pos[0],pos[2]) == (1662.9798583984375,-6202.55712890625)
+            assert yaw == 20476 and speed == -308.982818603515625
         if k == 3679:
             x0,_,z0 = pos
         if k == 3680:
