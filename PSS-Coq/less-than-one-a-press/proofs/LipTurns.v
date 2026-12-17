@@ -7,7 +7,7 @@ From compcert Require Import AST Floats Integers.
 From LessThanOneAPress.Generated Require jp_math_util us_math_util.
 From PSS.Proofs Require Import Mesh Source RailGate AxisSpeed GroundSource GroundSpeed
   EarlyGround FrontData SlideSpeed T11Ground T11Pair T11Post T11Facing EastTurn
-  SecondTurn Shortcut1194.
+  SecondTurn Shortcut1194 InsideRail.
 Import ListNotations PSSMesh T11Ground T11Pair EastTurn SecondTurn.
 Module LipTurns.
 Local Open Scope Z_scope.
@@ -51,11 +51,11 @@ Qed.
 Definition bend_geometry data table :=
   map (yaw data table)
     [1201;1022;1026;1027;1031;1184;1196;1185;1186;1187;1188;1041;1045;1189;1190;1191;1192;
-     1135;1007;1204;1015;1008;1205;1014] =
+     1135;1007;1204;1015;1008;1205;1014;1009;1195;1202] =
   map (@Some Z)
     [13925;-24858;-24858;-30222;-30222;2963;2963;-16058;-16058;
      -14177;-14177;18756;18756;-10825;-10825;-6135;-6135;
-     7757;-20277;14002;-18776;-24245;9784;-20277].
+     7757;-20277;14002;-18776;-24245;9784;-20277;-24245;9784;13925].
 
 (** Any number of successful sign-changing turns from a reset.
     A different yaw assignment during this interval is outside the claim. *)
@@ -165,11 +165,156 @@ Proof.
   destruct (short_spec (13925-(a-13925))) as [_ [i I]]. lia.
 Qed.
 
+(** Can one extra ordinary turn bring the 1191 departure back to
+    the two tested outgoing bins via a real turn on 1041? Retain
+    every wall in the six generated groups, regardless of location. *)
+Definition all_faces d := flat_map (InsideRail.at_index d) InsideRail.all_offsets.
+Definition all_walls d := filter InsideRail.wall (all_faces d).
+Definition away table t :=
+  match surface_yaw table t with
+  | Some n => negb ((5900 <=? n mod 32768) && (n mod 32768 <=? 7000))
+  | None => false
+  end.
+Definition survey d table :=
+  headers d && Nat.eqb (length (all_faces d)) 1126 &&
+  Nat.eqb (length (all_walls d)) 606 && forallb (away table) (all_walls d).
+
+Lemma extra_angle f n q r :
+  32256 <= f <= 34304 -> turns n (short f) q -> turns 18756 q r ->
+  -7632 <= r <= -7601 -> 5900 <= n mod 32768 <= 7000.
+Proof.
+  intros F [_ H] [_ K] R.
+  unfold bounce, turn in H,K.
+  destruct (short_spec f) as [_ [i I]].
+  destruct (short_spec (n-(short f-n))) as [_ [j J]].
+  destruct (short_spec (18756-(q-18756))) as [_ [k L]].
+  pose proof (Z.div_mod n 32768 ltac:(lia)).
+  pose proof (Z.mod_pos_bound n 32768 ltac:(lia)).
+  assert (A : 2*(n mod 32768) = 37512 + f - r +
+    65536*(k+i-j-n/32768)) by lia.
+  lia.
+Qed.
+
+Definition one_extra d table :=
+  survey d table = true /\
+  forall t, In t (all_walls d) ->
+    exists n, surface_yaw table t = Some n /\
+    forall f q r, 32256 <= f <= 34304 -> turns n (short f) q ->
+      turns 18756 q r -> ~ (-7632 <= r <= -7601).
+
+Lemma extra_checked d table : survey d table = true -> one_extra d table.
+Proof.
+  intro H. split; [exact H|].
+  unfold survey in H. apply andb_true_iff in H as [_ A].
+  intros t T. apply (proj1 (forallb_forall _ _) A) in T.
+  unfold away in T.
+  destruct (surface_yaw table t) as [n|] eqn:E; [|discriminate].
+  exists n. split; [reflexivity|].
+  intros f q r F X Y R. apply negb_true_iff in T.
+  apply andb_false_iff in T.
+  pose proof (extra_angle _ _ _ _ F X Y R).
+  destruct T as [T|T]; apply Z.leb_gt in T; lia.
+Qed.
+
 Definition sectors d :=
   Shortcut1194.sector d (lower (word 3210739712)) 3414 682 /\
   Shortcut1194.sector d (lower (word 1056964608)) 4438 682.
 
 Local Open Scope R_scope.
+
+(** 1205/1195, then 1014, then 1201/1202. Work back from the
+    prepared 1201 headings before asking whether 1008/1009 can
+    supply enough sideways travel. All headings are signed. *)
+Definition approach1205 :=
+  forall h j k r, (-32768 <= h <= 32767)%Z ->
+    turns 9784 h j -> turns (-20277) j k -> turns 13925 k r ->
+    (20452 <= r <= 20560)%Z ->
+    h = (22436-r)%Z /\ (1876 <= h <= 1984)%Z /\
+    forall i, (-32768 <= i <= 32767)%Z -> turns (-24245) i h ->
+      i = (17046-h)%Z.
+
+Lemma approach_checked : approach1205.
+Proof.
+  intros h j k r H [_ J] [_ K] [_ Rr] B.
+  unfold bounce, turn in J,K,Rr.
+  destruct (short_spec (9784-(h-9784))) as [_ [a A]].
+  destruct (short_spec (-20277-(j- -20277))) as [_ [b D]].
+  destruct (short_spec (13925-(k-13925))) as [_ [c C]].
+  assert (F : (h+r = 22436+65536*(a-b+c+1))%Z) by lia.
+  assert (E : (h = 22436-r)%Z) by lia.
+  split; [exact E|]. split; [lia|].
+  intros i I [_ U]. unfold bounce, turn in U.
+  destruct (short_spec (-24245-(i- -24245))) as [_ [m M]]. lia.
+Qed.
+
+Definition tables1205 d :=
+  Shortcut1194.sector d (Shortcut1194.upper (word 1044643840)) 117 8 /\
+  Shortcut1194.sector d (lower (word 1065025536)) 1141 8.
+
+(** A box around the two radius-50 offset segments. The box bounds
+    are assumptions. The signed residuals u,v include all additional
+    displacement, including intervening contacts and rounding. *)
+Definition reach1205 (d:list init_data) := forall h a b (x z X Zp t u v:R),
+  (1876 <= h <= 1984)%Z ->
+  nth_error d (Z.to_nat (h/16)) = Some (Init_float32 a) ->
+  nth_error d (Z.to_nat (1024+h/16)) = Some (Init_float32 b) ->
+  -1454 <= x -> z <= -3419 -> X <= -1672 -> -4417 <= Zp ->
+  0 <= t -> X = x - t*real32 a + u -> Zp = z - t*real32 b + v ->
+  23 < 25/128*v-u.
+
+Lemma reach_checked d : tables1205 d -> reach1205 d.
+Proof.
+  intros [U L] h a b x z X Zp t u v H A B I J K M T P Q.
+  assert (G : (117 <= h/16 <= 124)%Z) by (split;
+      [apply Z.div_le_lower_bound|apply Z.lt_succ_r; apply Z.div_lt_upper_bound]; lia).
+  pose proof (Shortcut1194.high _ _ (Shortcut1194.use_sector _ _ _ _ _ _ U A ltac:(lia))
+      ltac:(vm_compute; reflexivity)) as F.
+  pose proof (Shortcut1194.low _ _ (Shortcut1194.use_sector _ _ _ _ _ _ L B ltac:(lia))
+      ltac:(vm_compute; reflexivity)) as W.
+  change (real32 a <= 12845056 * /67108864) in F.
+  change (16449536 * /16777216 <= real32 b) in W.
+  pose proof (Rmult_le_compat_l _ _ _ T F).
+  pose proof (Rmult_le_compat_l _ _ _ T W). lra.
+Qed.
+
+(** Final Z component for a negative-speed departure from 1041:
+    either a true reflection of a positive approach, or an unchanged
+    negative heading on the last update. Include pushes and rounding
+    across all four updates in the signed residual e. *)
+Definition last_tables d :=
+  Shortcut1194.sector d (Shortcut1194.upper (word 3200253952)) 3843 3 /\
+  Shortcut1194.sector d (lower (word 1052770304)) 4643 2.
+
+Definition four_updates d := forall k a b (t prev dz e:R),
+  (-7632 <= k <= -7601)%Z ->
+  ((exists q, (-32768 <= q <= 32767)%Z /\ turns 18756 q k /\
+      Shortcut1194.lookup d q a b /\ dz = prev + t*real32 b + e) \/
+   (Shortcut1194.lookup d k a b /\ dz = prev - t*real32 b + e)) ->
+  0 <= t -> prev <= 9534/10 -> 1248 <= dz ->
+  2946/10 + 3/8*t <= e.
+
+Lemma four_checked d : last_tables d -> four_updates d.
+Proof.
+  intros [U L] k a b t prev dz e K P T M D.
+  destruct P as [[q [Q [[_ B] [[_ F] G]]]]|[[_ F] G]].
+  - unfold bounce, turn in B.
+    destruct (short_spec (18756-(q-18756))) as [_ [i I]].
+    assert (Y : (-20423 <= q <= -20392)%Z) by lia.
+    assert (A : (2819 <= Shortcut1194.index q <= 2821)%Z)
+      by (unfold Shortcut1194.index; split;
+        [apply Z.div_le_lower_bound|apply Z.lt_succ_r; apply Z.div_lt_upper_bound]; lia).
+    pose proof (Shortcut1194.high _ _ (Shortcut1194.use_sector _ _ _ _ _ _ U F ltac:(lia))
+      ltac:(vm_compute; reflexivity)) as H.
+    change (real32 b <= -12582912 * /33554432) in H.
+    pose proof (Rmult_le_compat_l _ _ _ T H). lra.
+  - assert (A : (3619 <= Shortcut1194.index k <= 3620)%Z)
+      by (unfold Shortcut1194.index; split;
+        [apply Z.div_le_lower_bound|apply Z.lt_succ_r; apply Z.div_lt_upper_bound]; lia).
+    pose proof (Shortcut1194.low _ _ (Shortcut1194.use_sector _ _ _ _ _ _ L F ltac:(lia))
+      ltac:(vm_compute; reflexivity)) as H.
+    change (12582912 * /33554432 <= real32 b) in H.
+    pose proof (Rmult_le_compat_l _ _ _ T H). lra.
+Qed.
 
 (** A raw projected hit on the 1037/1042 plane is no farther than
     50*sqrt(342^2+287^2) in the unnormalized equation. Allow 51*447.
@@ -294,7 +439,11 @@ Definition boundary :=
   geometry EarlyGround.us (gvar_init us_math_util.v_gArctanTable) /\
   bend_geometry EarlyGround.jp (gvar_init jp_math_util.v_gArctanTable) /\
   bend_geometry EarlyGround.us (gvar_init us_math_util.v_gArctanTable) /\
+  one_extra InsideRail.jp (gvar_init jp_math_util.v_gArctanTable) /\
+  one_extra InsideRail.us (gvar_init us_math_util.v_gArctanTable) /\
   bend_bins /\ bend_skip /\ bend_shortcut /\ bend_146 /\
+  approach1205 /\ reach1205 T11Facing.jp /\ reach1205 T11Facing.us /\
+  four_updates T11Facing.jp /\ four_updates T11Facing.us /\
   angles /\ from_inner T11Facing.jp /\ from_inner T11Facing.us /\
   direct T11Facing.jp /\ direct T11Facing.us /\
   shallow T11Facing.jp /\ shallow T11Facing.us.
@@ -305,8 +454,15 @@ Proof.
   split; [unfold geometry; vm_compute; intuition reflexivity|].
   split; [unfold bend_geometry; vm_compute; reflexivity|].
   split; [unfold bend_geometry; vm_compute; reflexivity|].
+  split; [apply extra_checked; vm_compute; reflexivity|].
+  split; [apply extra_checked; vm_compute; reflexivity|].
   split; [exact bins_checked|]. split; [exact skip_checked|].
   split; [exact shortcut_checked|]. split; [exact route_checked|].
+  split; [exact approach_checked|].
+  split; [apply reach_checked; split; vm_compute; reflexivity|].
+  split; [apply reach_checked; split; vm_compute; reflexivity|].
+  split; [apply four_checked; split; vm_compute; reflexivity|].
+  split; [apply four_checked; split; vm_compute; reflexivity|].
   split; [exact angles_checked|].
   split; [exact (inner_checked _ Shortcut1194.jp_table)|].
   split; [exact (inner_checked _ Shortcut1194.us_table)|].

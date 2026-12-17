@@ -107,7 +107,7 @@ def check(held):
             mouth = g.save_state()
         if n>=3649:
             approach.append(obs())
-        if n in (3653,3655):
+        if n in (3650,3653,3655):
             saved[n] = g.save_state()
         if n>=3614:
             assert 1014 not in walls() and r("action")==E["DECEL"]
@@ -162,13 +162,17 @@ def check(held):
     # Earlier comparisons keep signed speed. After the earlier
     # preparation, only the facing on 3675 is supplied.
     for at,pos,fl,a,v,pads,expected in [
+        (3650,[-1877.625,-3100.08496,-3569],1455,8472,340.7767333984375,EARLY[:7]+[(81,-82)]+EARLY[8:],
+         [(3651,997,1920),(3654,1205,17648),(3657,1014,7334),(3661,1201,20516),(3671,1191,32750)]),
+        (3650,[-1910.875,-3105.58643,-3549.875],1455,8503,340.7767333984375,EARLY[:7]+[(64,-82)]+EARLY[8:],
+         [(3651,997,1889),(3654,1195,17679),(3657,1014,7303),(3661,1201,20547),(3671,1191,32719)]),
         (3655,[-1432,-2996.15112,-4267.0654296875],1468,17692,335.7767333984375,MID,
          [(3657,1014,7290),(3661,1201,20560),(3671,1191,32706)]),
         (3653,[-1720,-3077.16064,-3962.75],1462,1920,-337.7767333984375,EARLY,
          [(3654,1205,17648),(3657,1014,7334),(3661,1201,20516),(3671,1191,32750)])]:
         g.load_state(saved[at])
         assert r("forwardVel")==v
-        print("controller",held,at,state())
+        print("controller",held,at,state(),"supplied",pos,a)
         g.write("gMarioState.pos",pos)
         g.write("gMarioState.floorHeight",pos[1])
         g.write("gMarioState.floor",next(x for x,i in floors.items() if i==fl))
@@ -183,9 +187,22 @@ def check(held):
                 assert walls()==[1041] and r("faceAngle[1]")==expected[-1][-1]
                 assert r("forwardVel")==-315.7767333984375
                 print("glance",held,at,state())
+                if at==3650:
+                    # Same prepared approach without the final yaw change.
+                    glance = g.save_state()
+                    for step in range(7):
+                        tick()
+                        assert not any(u==903 and w in (1034,1038)
+                                       for u,w in zip(walls(),walls()[1:]))
+                    print("unchanged",held,a,state())
+                    g.load_state(glance)
                 g.write("gMarioState.faceAngle[1]",-7602)
         assert turns==expected+[(3678,1189,-14048)]
         assert walls()==[903,1034] and r("action")==E["AIR"]
+        if at==3650 and held:
+            launch = g.save_state()
+            assert finish(3682,EARLY,1)=={}
+            g.load_state(launch)
         events = finish(3682,pads,1)
         assert events==({"break":3743,"child":3752,"pickup":3855} if held else {})
 

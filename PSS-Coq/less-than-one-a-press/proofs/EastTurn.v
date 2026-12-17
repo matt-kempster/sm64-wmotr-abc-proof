@@ -49,15 +49,12 @@ Definition code :=
   occurs (reflect _m _faceAngle _wallAngle) (fn_body f_mario_bonk_reflection).
 End US.
 
-(** Calculate the four normal yaws from the generated collision and
-    arctangent data. Only vertical faces with a nonzero normal qualify. *)
-Definition yaw data table i :=
-  match face data i with
-  | None => None
-  | Some tri =>
+(** The horizontal heading of a wall. Keep the small Y component in
+    the normalization, including on nonvertical walls in the mesh scan. *)
+Definition surface_yaw table tri :=
     let '(x,y,z) := normal tri in
     let sq := fun n => Float32.mul (single_int n) (single_int n) in
-    let mag := Float32.sqrt (Float32.add (sq x) (sq z)) in
+    let mag := Float32.sqrt (Float32.add (Float32.add (sq x) (sq y)) (sq z)) in
     let scale := Float.to_single (Float.div (Float.of_single (single_int 1)) (Float.of_single mag)) in
     let unit := fun n => Float32.mul (single_int n) scale in
     let u := Z.abs x in let v := Z.abs z in
@@ -69,9 +66,17 @@ Definition yaw data table i :=
       | Some (Init_int16 t) =>
         let a := if u <=? v then Int.signed t else 16384 - Int.signed t in
         let b := if z <? 0 then 32768 - a else a in
-        if (y =? 0) && (0 <? u+v) then Some (if x <? 0 then -b else b) else None
+        if 0 <? u+v then Some (if x <? 0 then -b else b) else None
       | _ => None end
-    | _ => None end
+    | _ => None end.
+
+(** The named turns below additionally require vertical faces. *)
+Definition yaw data table i :=
+  match face data i with
+  | None => None
+  | Some tri =>
+    let '(_,y,_) := normal tri in
+    if y =? 0 then surface_yaw table tri else None
   end.
 Definition normals data table :=
   map (yaw data table) [1139;1140;997;1001;1197;1198;1189;1190] =
