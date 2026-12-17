@@ -1,5 +1,7 @@
 # From wall 1192 to nim’s T11 corner
 
+[The 1194 → 1038 → 1189 shortcut](shortcut1194.md) is reachable via 1000 or 1054. The [controller inputs](../fast-reset/into-1194.md) reproduce the three turns. [Two supplied heading changes](early1194.md) produce 160 pickups. Rocq checks the heading and displacement conflict on the unsteered return. A [different approach through 1041](alternate1194.md) gets the right heading, but a rail drop interrupts the tested arrival before 1044.
+
 [New road-side returns](road-west.md) turn west on 1189. At the two actual controller positions, supplying just speed and yaw gives inherited-A pickups. Both still need about 15 more speed and 45° of steering. The [Rocq results](../../docs/rail-1177.md) give three ground exclusions and check the residual double-contact heights.
 
 [Skipping the 1191 turn](positive-join.md) gives two other ways to finish with inherited A after supplying a single field. The controller has enough speed after 1184 but faces east. A return through 1189 has the right heading but needs another 64.400 speed in the tested example. A reverse calculation and JP rail crossings explain why uninterrupted grounded approaches to three narrow targets fail.
