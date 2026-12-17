@@ -31,6 +31,8 @@ proofs/Direct1185.v
 proofs/Before1190.v
 proofs/Rail1177.v
 proofs/Rail1177Contacts.v
+proofs/Rail1181.v
+proofs/AirSteering.v
 proofs/Exit1186.v
 proofs/RearWalk.v
 proofs/FastReset.v

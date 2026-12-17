@@ -100,7 +100,8 @@ Definition backwards a q dx dz b g :=
 
 (** Each predecessor has to be on a projected floor, including at the
     start of the segment. Only the last two sets of probes need heights. *)
-Fixpoint reject (fs : list triangle) a dx dz (k : nat) q b (u : triangle) :=
+Definition test_pair := triangle -> (Z * Z)%type -> triangle -> (Z * Z)%type -> bool.
+Fixpoint reject_for (accept : test_pair) (fs : list triangle) a dx dz (k : nat) q b (u : triangle) :=
   match k with
   | O => false
   | S n =>
@@ -112,13 +113,14 @@ Fixpoint reject (fs : list triangle) a dx dz (k : nat) q b (u : triangle) :=
         match probes old t with
         | [] => true
         | ps => match n with
-          | O => forallb (fun p => forallb (drops a t p u) (probes b u)) ps
-          | S _ => reject fs a dx dz n (q+1) old t
+          | O => forallb (fun p => forallb (accept t p u) (probes b u)) ps
+          | S _ => reject_for accept fs a dx dz n (q+1) old t
           end
         end
       end) fs
   end.
 
+Definition reject fs a := reject_for (drops a) fs a.
 Definition verify fs table a :=
   match dir table a with
   | Some (Init_float32 x, Init_float32 z) =>
@@ -254,15 +256,15 @@ Fixpoint suffix (stop : observation) fs a ax az (k : nat) (q : Z) x z (u : trian
     end
   end.
 
-Lemma sound fs a ax az dx dz (stop : observation) :
-  (forall t p u r, drops a t p u r = true -> ~ stop t p u r) ->
+Lemma sound_for (accept : test_pair) fs a ax az dx dz (stop : observation) :
+  (forall t p u r, accept t p u r = true -> ~ stop t p u r) ->
   scaled ax = Some dx -> scaled az = Some dz ->
-  forall k q b u x z, reject fs a dx dz k q b u = true ->
+  forall k q b u x z, reject_for accept fs a dx dz k q b u = true ->
   inside b x z -> ~ suffix stop fs a ax az k q x z u.
 Proof.
   intros Bad A D k. induction k as [|n IH]; intros q b u x z Check I H.
   - discriminate.
-  - cbn [reject] in Check. cbn [suffix] in H.
+  - cbn [reject_for] in Check. cbn [suffix] in H.
     destruct H as [t [p [i [j [v [T [P [V [X [Zs L]]]]]]]]]].
     rewrite forallb_forall in Check. specialize (Check _ T).
     destruct (scaled (grade t)) as [g|] eqn:G; [|discriminate].
@@ -309,7 +311,7 @@ Proof.
   { intros test N ax az E x z I. rewrite E in H.
     destruct (scaled ax) as [dx|] eqn:X; [|discriminate].
     destruct (scaled az) as [dz|] eqn:Zs; [|discriminate].
-    exact (sound _ _ _ _ _ _ test N X Zs _ _ _ _ _ _ H I). }
+    exact (sound_for (drops a) _ _ _ _ _ _ test N X Zs _ _ _ _ _ _ H I). }
   split; apply K; intros t p u r C G;
     unfold drops in C; repeat rewrite andb_true_iff in C;
     destruct C as [[[Guard T] U] L].
