@@ -50,4 +50,5 @@ proofs/EastTurn.v
 proofs/SecondTurn.v
 proofs/Shortcut1194.v
 proofs/Lip1189.v
+proofs/LipTurns.v
 proofs/MainTheorem.v
