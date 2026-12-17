@@ -2,6 +2,8 @@
 
 **A prepared JP pickup works at +329.102447509765625.** This saves 0.0047607421875 from the [previous replay](README.md). For the uninterrupted road crossing defined below, a separate Python interval check excludes positive launch speeds from 306 through 329.098 inclusive. That leaves less than 0.004448 between the check and the replay. The check is conditional and has no Rocq certificate.
 
+**[The neighboring 1038 triangle](../fast-reset/window1190.md#a-prepared-49-movement-finish-via-1042)** allows an assisted +325.783966 launch via 1042 and 1190. The interval below uses the 1034 edge and distance band. Its bound applies only under the stated conditions.
+
 The main obstacle is still the approach to 1042. The unassisted `angle` controller route at sample 3698 has +289.823303 at yaw −10199 and a different position. This example supplies 46.279144 more speed as well as changing position and facing. For a substantial speed saving, look for a different crossing, such as an intervening collision or a change of action. The [slower pickups prepared after 1042](../alternate-1042/README.md) illustrate how changing direction during the first leg can help.
 
 nim identified T11. Kieran developed the reference recordings.

@@ -2,6 +2,8 @@
 
 **The first positive turn on 1190 comes in 62 movements at +299.783844.** It saves 12 movements over the [prepared pickup location](lip-turns.md#a-second-position-with-a-verified-pickup) but faces too far toward increasing Z. On the same route, two more turns on 1042 bring the heading closer. They cost six updates each including their return trips. The controller-only pickup remains open.
 
+**[What saving 25 movements buys](window1190.md#would-saving-25-movements-solve-it).** This walk would have 312.783844 magnitude after 49 movements. A separate fast sidestep actually has +328.783966 then, and a prepared continuation at that speed works after moving the start along 1190.
+
 ## Save a walk before entering the chute
 
 The [JP replay](short1190.py) starts at the ordinary window warp after the usual prepared castle approach. It uses Kieran’s opening, the floor 982 charge, and controller inputs throughout PSS. nim identified T11. Both inherited A and A up give the same road measurements on the non-kick routes here. The replay checks position, signed speed, facing, action and ordered wall IDs after the mouth. Neither history adds an A press.
@@ -15,7 +17,7 @@ For the `near` route follow [fast44](../air-1044/starts.py) through sample 3606.
 | 3695 | 68 | 1189 | 1937.875 | −5736.877 | +293.783844 | −10344 |
 | 3701 | 74 | 1190 | 1827.652 | −5923.598 | +287.783844 | −13786 |
 
-The sign-changing walls are 1139 → 1061 → 1209 → 1055 → 1014 → 1200 → **1190** → 1042 → **1189** → 1042 → **1190**. Each of the last two round trips changes facing by −3442. The first 1190 exit would need a further −5882 yaw units to match −12784. The second trip overshoots by 1002 units. At movement 74 the new route is 1.100311 faster and 2.162 XZ units from the old location. The comparison speed +328.3994140625 is still 40.615570 higher. That value works at X 1826.552490, Z −5925.459473 with the supplied facing. The cost of a pickup at any different position is unknown.
+The sign-changing walls are 1139 → 1061 → 1209 → 1055 → 1014 → 1200 → **1190** → 1042 → **1189** → 1042 → **1190**. Each of the last two round trips changes facing by −3442. The first 1190 exit would need a further −5882 yaw units to match −12784. The second trip overshoots by 1002 units. At movement 74 the new route is 1.100311 faster and 2.162 XZ units from the old location. The comparison speed +328.3994140625 is still 40.615570 higher. That value works at X 1826.552490, Z −5925.459473 with the supplied facing. The cost of a pickup at the new walk’s exact 3701 position remains open.
 
 ## Earlier ways of reaching the same walls
 
