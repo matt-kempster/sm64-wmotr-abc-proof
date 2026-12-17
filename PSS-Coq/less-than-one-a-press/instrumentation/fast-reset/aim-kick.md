@@ -17,7 +17,7 @@ The kick keeps −6144 facing through landing. At 3627 Mario is at X −6671.017
 
 ## Testing three westward travel directions
 
-The [walking lookup](aim-control.md) distinguishes facing and signed travel. We tested distinct pad prefixes for each of the following nominal directions, retaining the integer angle before the trigonometry table drops the low four bits.
+The [walking lookup](../../docs/heading-control.md) distinguishes facing and signed travel. We tested distinct pad prefixes for each of the following nominal directions, retaining the integer angle before the trigonometry table drops the low four bits.
 
 | Travel | Facing with negative speed | Walk prefixes | Greatest net westward displacement through landing |
 | ---: | ---: | ---: | ---: |

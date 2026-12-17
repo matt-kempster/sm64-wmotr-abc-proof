@@ -30,7 +30,7 @@ In [mario_actions_moving.c](https://github.com/n64decomp/sm64/blob/9921382a68bb0
 * Waiting until 3624 and using B+C-up with stick (−62, 93) and inherited A gives a jump kick at −365.333740. The camera request clears by 3625. Mario keeps −14033 through landing on 3634 at −356.821472 and through 3637, still against X −5178 at Z 5227.803. A up gives a moving punch at −358.183868 and −254.183868 by 3637.
 * Z+C-up on 3624 stops the charge immediately. Continuing to steer without those buttons reaches floor 778 walking at −354.083801 facing +8495 on 3634, then butt slides at −94.783104 on 3637.
 
-These are finite controller results outside the [flag proofs](flags.md). They establish coverage of walking bins, leaving open other ways to preserve a heading to the road, the full set of 65536 integer yaws and a controller connection to nim’s T11 and Kieran’s finish.
+These finite controller tests are outside the [flag proofs](flags.md). A [follow-up test](../../docs/heading-control.md) reaches all 65,536 integer facings and checks actual travel separately. Other ways to preserve a heading to the road and a controller connection to nim’s T11 and Kieran’s finish remain open.
 
 ## Reproduction
 
