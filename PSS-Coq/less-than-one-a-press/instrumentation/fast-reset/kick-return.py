@@ -1,6 +1,7 @@
 """Controller-only jump kick, another C-up press on the walk, then a return."""
 from pathlib import Path
 from math import cos, sin, tau
+from random import Random
 from collections import Counter
 import argparse
 import runpy
@@ -59,6 +60,18 @@ def replay(movie):
         print(row,turns,n,actual)
         assert all(abs(x-y)<0.001 for x,y in zip(actual,expected))
 
+    # Nearest row in the separate varied-walk batch.
+    assert prepare(g,cp,(-20,-114))
+    for n in range(3622,3690):
+        pad = {3622:(0,-127,91),3623:(8,-14,115),3624:(0,0,-120)}.get(n,N)
+        S["tick"](g,pad,True)
+        if n>=3624:
+            assert r("action")==G["DECEL"]
+        if n==3688:
+            assert S["ENTRY"]["pushes"](g)[-1]["surface"]+683==1038
+    assert (r("pos[0]"),r("pos[2]"),r("forwardVel"),r("faceAngle[1]"))==(
+        1219.63720703125,-5861.17431640625,306.2236022949219,23410)
+
 
 def screen(movie,out):
     g,floors = S["start"](movie,True)
@@ -107,11 +120,54 @@ def screen(movie,out):
     print(counts)
 
 
+def vary_walk(movie,out):
+    """One to four independently aimed walk updates after the first kick."""
+    g,floors = S["start"](movie,True)
+    r = lambda k:g.read("gMarioState."+k)
+    tick = lambda p=N:S["tick"](g,p,True)
+    for pad in S["paths"]()["fast44"][:22]:
+        tick(pad)
+    before = g.save_state()
+    a,cam = r("faceAngle[1]"),r("area.camera.yaw")
+    angles = W["sticks"](g)
+    reps = {max(-2048,min(2048,wrap(h+cam-a))):xy for h,xy in angles.items()}
+    rng = Random(11843674)
+    sticks = list(angles.values())
+    seen = set()
+    count = 0
+    with out.open("w") as f:
+        for raw in reps.values():
+            if not prepare(g,before,raw):
+                continue
+            land = g.save_state()
+            for j in range(96):
+                g.load_state(land)
+                walk = [rng.choice(sticks) for _ in range(j%4+1)]
+                for x,y in walk[:-1]:
+                    tick((0,x,y))
+                    if r("action")!=G["WALK"]:
+                        break
+                else:
+                    tick((8,*walk[-1]))
+                    tick((0,0,-120))
+                    count += 1
+                    if r("action")==G["DECEL"] and r("forwardVel")<-345:
+                        state = (*r("pos"),r("forwardVel"),r("faceAngle[1]"),floors[r("floor")])
+                        if state not in seen:
+                            seen.add(state)
+                            seq = ":".join(f"{x},{y}" for x,y in walk)
+                            print(len(seen),seq,3607,*raw,*walk[-1],3622+len(walk),*state,file=f)
+    print("varied walk",count,len(seen))
+
+
 if __name__=="__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("movie",type=Path)
     ap.add_argument("--out",type=Path)
+    ap.add_argument("--varied",type=Path)
     args = ap.parse_args()
     replay(args.movie)
     if args.out:
         screen(args.movie,args.out)
+    if args.varied:
+        vary_walk(args.movie,args.varied)

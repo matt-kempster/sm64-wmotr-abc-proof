@@ -4,7 +4,7 @@
 
 ## The route map
 
-**Fourteen entries, covering overlapping paths and ways to join them.** Rows 1–12 each include a replay that collects the box star after supplying state. Row 13 groups partial outcomes. Row 14 tracks the latest controller approach. None has a continuous input-only pickup from the warp or a proof excluding its entire family. These are the routes studied so far. They do not exhaust possible inputs.
+**Fourteen entries, covering overlapping paths and ways to join them.** Rows 1–12 each include a replay that collects the box star after supplying state. Row 13 groups partial outcomes. Row 14 tracks the 1018/1010 bend. None has a continuous input-only pickup from the warp or a proof excluding its entire family. These are the routes studied so far. They do not exhaust possible inputs.
 
 The last column identifies the strongest relevant limitation. **Rocq** means a checked theorem with the conditions in the linked section. **Model** means a separate geometry or arithmetic check. **Replay** means a measured outcome or finite input sweep. A row can use several kinds of evidence. Speeds are signed. A speed at a wall is usually higher in magnitude than at launch.
 
@@ -19,10 +19,10 @@ The last column identifies the strongest relevant limitation. **Rocq** means a c
 | [7 · Enter at 1041 or skip 1008](#7-enter-at-1041) | Reached usable positions before and after 1041. Avoiding 1008 still gives the wrong heading. | Pickup via +317.211 before 1041 or −316.366 after it. | Model and replay. The original reverse approach to 896 points meets an early push. Other points work. Change the preceding wall or action. |
 | [8 · Direct 1042](#8-uninterrupted-1042-to-1189) | Within 0.000782 of a working 1042 exit at −287.258. | Pickup at +329.102448 with inherited A. | Rocq excludes the specified positive direct launch at ≤310. A separate interval model excludes +306 through +329.098 with its road and wall assumptions. |
 | [9 · After 1042 or via 1190](#9-change-motion-after-1042) | Exact position and wall order at start 30480. Short by 21.036 speed and 21.83°. | Pickup after supplying motion, including +308.730 at T11. | Rocq and model. Two ordinary losses cannot supply the missing speed. The exact 30480 approach also has a drop. Shift the approach. |
-| [10 · Via 1192](#10-the-1192-bypass) | Turns on 1190 at −308.985 or 1191 at −308.556. Two more updates at ≥306. | Pickup via 903 → 1038 after supplying X, Z, speed +315.684 and yaw −13952 two updates after 1191. | Rocq, model and replay. At least four updates under the direct 1510 travel bound. No single sampled heading reaches either pair at ≥306. The 1511 finish needs a different arrival. |
+| [10 · Via 1192](#10-the-1192-bypass) | Turns on 1190 or 1191 above 308 magnitude. Skipping 1191 via 1184 gives +316.330 facing east. | Pickup after changing only yaw following 1184 or only speed following 1189. A separate 1191 preparation also collects. | Rocq, model and replay. The 1510 travel bound needs four updates. Rail 1177 blocks three specific grounded arrivals. Late inputs left yaw at +8508 on the two 1184 lines. |
 | [11 · Direct corner](#11-direct-ground-entry-on-1510) | Reached 1507 at −316.214 moving east in deceleration. | Pickup after braking from +304.305908 to +306.045929. | Rocq and model. The launch minima are local. Rail 1177 blocks the straight ground approach to both tested braking starts. |
-| [12 · Butt slide](#12-grounded-or-airborne-butt-slide) | Grounded steering above 350. The 1136 gap gives freefall. | Pickup at +328.270 or +333.824. A separate 1177 slide keeps 314.749 in air. | Replay. Get to an edge in braking with useful speed and match the height at T11. |
-| [13 · Other approaches](#13-contact-landing-and-near-misses) | Road and rail passes near the target, at the wrong speed or height. | Partial. Rising, uphill and reverse examples reach contact or landing. | Replay. These examples still need both a legal incoming state and a route to the box. |
+| [12 · Butt slide](#12-grounded-or-airborne-butt-slide) | Steering above 350. Inherited A allows a jump kick and walking again at −373.331. | Pickup at +328.270 or +333.824. A separate 1177 slide keeps 314.749 in air. | Replay and model. The 1136 flight hits 942/943. Find an edge with room for the following update. |
+| [13 · Other approaches](#13-contact-landing-and-near-misses) | Freefall at +306.864 from 1481, already 331.612 below the reference launch. | Partial. Rising, uphill and reverse examples reach contact or landing. | Model and replay. An approach needs useful direction at launch height. Ground-pounding onto 1176 loses the speed. |
 | [14 · The 1018/1010 bend](#14-the-bend-at-1018-and-1010) | Turns on 1010, 1018, 1027 and 1031 on different approaches. | Approach only. A 1027 turn at +306.784 feeds 1038 and 1189 too late. | Rocq and model. The two-turn approach glances off four faces. With clearance it also passes beyond 1027. |
 
 **Score the actual pickup.** Of the [891 successful preparations at X = 1802](../instrumentation/bend-1802/README.md), only nine passed through the older 890-point set before 1186. Restricting the search to that set would discard 882 working examples. Reversing speed and adding half a turn can even preserve the positions through the pair but change the landing from +306.502 to −303.355 and lose the box.
@@ -31,7 +31,7 @@ The [interactive comparison](t11-map.py) lets you filter the index, inspect indi
 
 ## Which approach to test next
 
-**1. Reach the [later 1191 target](#10-the-1192-bypass) by changing the approach before 1038.** Aim for X = 1294.105, Z = −5689.021 at +315.684 and yaw −13952. Try to reach it from the positive-speed side before the sign flip on 1191, or skip that turn. Allow either 1038 or 1034 after 903. Score the actual child pickup. A matching launch and landing can still miss the box.
+**1. Change the approach to [1184](#10-the-1192-bypass) using the [jump-kick recovery](#12-grounded-or-airborne-butt-slide).** Vary sample 3602 and the kick timing on the two fork lines. The controller already delivers over +316 at two positions where a change of facing alone collects. Seek a westward reflection on the road side of 1177, or an earlier air exit that reaches 1033 descending. The last grounded quarters into the three tested combinations of position, speed and yaw would drop over 100 units. Score both 903 → 1034 and 903 → 1038 through the actual pickup.
 
 **2. Find a different entry into [braking near 1507](#11-direct-ground-entry-on-1510).** It now takes only +304.306 at one prepared start. The last straight grounded update would cross a drop greater than 104 units. Look for a later start on the road, a different line or a way of keeping useful speed after recontact. Track the above-slide bit, camera request and slide yaw before changing actions.
 
@@ -246,6 +246,10 @@ All five have controller tests. The remaining question is how to join a fast, re
 
 ## 10. The 1192 bypass
 
+**[Skipping 1191](../instrumentation/bypass-1192/positive-join.md).** The 1192 line is negative just before 1038 and positive immediately after it. Among 102,720 overlapping starts, the closest positive-speed return at 3679 without a 1191 turn misses by 67.284 and heads east. Two other controller lines turn on 1184 and reach 1509 at +316.330 and +316.332 on 3674. Changing only yaw from +8508 to −14000 through −13985 yields 32 inherited-A pickups via 903 → 1034 or 903 → 1038. All A-up comparisons land and miss. None of 56,832 late controller trials changes the motion.
+
+**[Supplying speed instead](../instrumentation/bypass-1192/positive-join.md#a-pickup-by-supplying-only-speed).** The second 1189 turn delivers the right yaw at 3704. Raising +281.646545 to +346.046875 gives a pickup. A [conditional reverse check](../instrumentation/bypass-1192/positive-join.md#can-the-last-grounded-updates-reach-those-states) finds drops of at least 104.808 units from 1177 to 1507 for the three narrow joint targets at 3679, 3674 and 3704. The isolated JP flights pass over 1033 by more than 113. This check concerns ordinary ground motion under the stated assumptions and is outside Rocq.
+
 **[A pickup through the neighboring triangle](../instrumentation/bypass-1192/late-aim.md).** Two neutral updates after 1191, the controller is at (1487.344, −5613.990) with −306.556366 and yaw +29856. Supplying only X, Z, speed and yaw together after 3679 gives a working 0.5× finish at (1294.105, −5689.021), +315.683746 and yaw −13952. It leaves 1511 via 903 → 1038, lands on 1033 and uses the box’s own star at 3854. A up lands and misses. Separate two-stage preparations from the actual 1190 and 1191 exit positions collect with inherited A using either 1034 or 1038 as the second contact. Both need extra speed and two supplied headings.
 
 **[Controller and model limits](../instrumentation/bypass-1192/late-controls.md).** All 38,400 multi-poll JP trials kept the fast neutral motion. The [later turns](../instrumentation/bypass-1192/late-branches.md) that go west again are too slow in the sampled returns. A separate model gave 80,068,608 trials one heading change and found no pair while keeping 306. The [ordinary wall check](../instrumentation/bypass-1192/late-planes.md) also constrains an extra reflection. Under the [Rocq displacement and loss hypotheses](../instrumentation/bypass-1192/late-controls.md#what-rocq-checks), the direct 1510 approach needs at least four updates and 310.045654 magnitude at these exits. This bound does not cover the new 1511 launches.
@@ -288,6 +292,10 @@ All five have controller tests. The remaining question is how to join a fast, re
 
 ## 12. Grounded or airborne butt slide
 
+**[First slide at 1136](../instrumentation/fast-reset/slide-flight.md).** The controller line stays grounded with horizontal speed 90. Supplying facing +8832 gives 319.654 in butt-slide air and 317.304 on the next update, but walls 942 and 943 put Mario in knockback. All 65,536 stick choices without extra buttons on that update give −16 after centering, in each A history.
+
+**[Jump kick before deceleration](../instrumentation/fast-reset/other-actions.md).** With inherited A, B and C-up together on 3608 clear the new request by 3609 at −382.082. Centering after landing recovers walking at −373.331. A second line has both camera bits off at −355.717 with two different headings on 778. The [3,393 cardinal-walk returns and 6,615 varied-walk returns](../instrumentation/bypass-1192/positive-join.md#can-the-jump-kick-connect-the-two-investigations) after a second C-up tap miss both pairs in the ground model.
+
 **[Delayed C-up and braking-B](../instrumentation/fast-reset/slide-corner.md).** All 49,470 new controller trials remained grounded on the first slide. [Supplied braking on rail 1177](../instrumentation/near-charge/approach.md) does give butt-slide air. At the faster prepared position, 28,356 sticks per A history retain over 309 on the following neutral update. The fastest example flies over T11. Entering that state by controller and matching the height remain open.
 
 **Road corner** — Inputs alone reach (997.48450, −2369.03833, −5618.12109) at +40.926998. Scaling the motion to +333 and using stick (−85, +82) gives +333.824, next-update landing and pickup. A separate +357 trial collects. Changing the last two approach sticks gives +42.001 naturally. Supplying +327.75 at that point gives +328.270 and pickup. On another line, scaling +66.471 to +307 gives paired contact with 1,824 next sticks. That test stopped at contact.
@@ -299,6 +307,8 @@ All five have controller tests. The remaining question is how to join a fast, re
 [Controller corners and air delivery](../README.md#building-speed-and-bringing-it-to-t11) · [Slower slide](../instrumentation/lower-t11/README.md) · [Corner inputs](../rail-entry/aligned-box.py)
 
 ## 13. Contact, landing and near misses
+
+**[Other freefalls](../instrumentation/fast-reset/target-falls.md).** Of 48,799 modeled drops, all 429 with speed magnitude ≥306 are below Y −2699. The controller departure from 1541 starts high at +303.214 but passes the target height before it reaches 306 in the speed-building test. From 1502, Z gets Mario onto [rail 1176](../instrumentation/fast-reset/rail1176.md) at zero. All 198 tested continuations leave the rail group below 18 speed.
 
 These approaches illustrate other movement types and places where reachable motion falls short. None of the listed runs collects the box star from normal entry using controller input alone. Two rows link to separate assisted pickups.
 

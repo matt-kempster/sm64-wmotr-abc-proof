@@ -125,6 +125,7 @@ void run(string name,int id,M m,int start){
                if(m.s>=S)take("highwest",-d);
                if(d<200)take("closewest",m.s);
            }
+           if(last==1184)take("after84",-d);
            if(w==1038)take("turn38",m.s);
            if(via38&&m.s>306)take("after38",-d);
            if(!via38)take("before38",-d);

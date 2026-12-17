@@ -6,6 +6,8 @@ nim found T11. Kieran made the reference movies. These are JP Wafel controller r
 
 **[Grounded alternatives](#grounded-steering-after-the-982-charge)** on a different rear departure allow a steerable update at −354.738495 or a moving punch with both bits off at −347.983856. Each loses the extra speed shortly afterward.
 
+**[Jump kick and landing](other-actions.md)** with inherited A give another choice before entering the fast deceleration. B and C-up together on 3608 set the request while starting a jump kick. The next poll clears the request at −382.082 and leaves the first-person input off. Three centered landing updates preserve speed and Mario resumes walking at −373.331 with a new C-up tap. A different approach allows walking at −355.717 with both bits still off. These cases change the action before the lock begins.
+
 ## Two different bits
 
 The camera remembers the C-up request in `gCameraMovementFlags & 0x2000`. Mario clears his input word and [rebuilds it at each poll](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario.c#L1373-L1392). The request can then give him `INPUT_FIRST_PERSON` (0x10). That input bit makes [deceleration skip the normal action choices](https://github.com/n64decomp/sm64/blob/9921382a68bb0c865e5e45eb594d9c64db59b1af/src/game/mario_actions_moving.c#L1072-L1100). This can happen in slide camera mode 9, even though Mario never entered the stationary first-person action.
