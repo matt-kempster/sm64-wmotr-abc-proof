@@ -51,4 +51,5 @@ proofs/SecondTurn.v
 proofs/Shortcut1194.v
 proofs/Lip1189.v
 proofs/LipTurns.v
+proofs/WallOrders.v
 proofs/MainTheorem.v

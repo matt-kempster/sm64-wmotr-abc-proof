@@ -1,4 +1,5 @@
 /build/
+/proofs/WallOrders.table.out
 __pycache__/
 *.pyc
 *.m64
