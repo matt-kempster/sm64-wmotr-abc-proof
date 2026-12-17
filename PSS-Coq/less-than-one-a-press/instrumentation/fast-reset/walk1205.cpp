@@ -19,7 +19,7 @@ struct Best {
 map<string,Best> records;
 int main(int argc,char **argv){
     init();
-    for(int id:{997,1008,1009,1007,1205,1195,1014,1201,1135,1139,1140})cout<<"wall "<<id<<" "<<ts[id].ang<<"\n";
+    for(int id:{997,1008,1009,1007,1205,1195,1014,1201,1202,1135,1139,1140})cout<<"wall "<<id<<" "<<ts[id].ang<<"\n";
     map<string,int> counts;
     for(int i=1;i<argc;i++){
         string file=argv[i];
@@ -47,6 +47,7 @@ int main(int argc,char **argv){
             ++counts[key];
             vector<int> route;
             int last=0,prior=0,turn=0,gap=0;
+            float speed1205=0;
             for(int t=2;t<=90&&abs(m.s)>=280;t++){
                 Trace obs;
                 int w=frame(m,obs);
@@ -85,6 +86,7 @@ int main(int argc,char **argv){
                 }
                 if(obs.bend)take("contact",abs(m.s));
                 if((w==1205||w==1195)&&m.s>0){
+                    speed1205=m.s;
                     take("turn",m.s);
                     take("heading",-dh);
                     take("pos",-p);
@@ -93,6 +95,11 @@ int main(int argc,char **argv){
                     if(last==997)take("via997",m.s);
                 }
                 if(m.s>0&&p<=200)take("toward",-dh);
+                if(w && route.size()>=4 && last==1014 && prior==1205 && route[route.size()-4]==1009 && m.s>0){
+                    take("after1014_"+to_string(w),m.s);
+                    take("after1014Yaw",-abs(int(s16(m.a-20516))));
+                    if(speed1205>=316.88385009765625f)take("fast1014Yaw",-abs(int(s16(m.a-20516))));
+                }
                 if(w==1201&&last==1014&&(prior==1205||prior==1195)){
                     take("sequence",-abs(int(s16(m.a-20516))));
                     take("sequenceSpeed",m.s);

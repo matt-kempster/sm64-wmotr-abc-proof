@@ -114,6 +114,77 @@ def attack(first,raw,delay,last):
     add((0,0,-120))
     return seq
 
+def local(out):
+    seen=set()
+    side=S["paths"]()["side"][:40]
+    with open(out,"w") as f:
+        for cam in (0,3604,3612,3621,3623,3624):
+            g.load_state(start)
+            for i,p in enumerate(side,3585):tick((2,*p[1:]) if i==cam else p)
+            if r("action")!=G["WALK"]:continue
+            cp=g.save_state()
+            for angle in range(-6144,-3880,14):
+                g.load_state(cp)
+                pen=steer(angle-r("faceAngle[1]"))
+                tick(pen)
+                if r("action")!=G["WALK"]:continue
+                wp=g.save_state()
+                heading=r("faceAngle[1]")
+                camera=r("area.camera.yaw")
+                for a in angles:
+                    h=wrap(a+camera)
+                    if abs(wrap(h-heading))>2048 or not -6100<=h<=-5650:continue
+                    p=(8,*sticks[a])
+                    g.load_state(wp)
+                    tick(p)
+                    if r("action")!=G["WALK"]:continue
+                    tick((0,0,-120))
+                    if r("action")!=G["DECEL"] or r("faceAngle[1]")!=h:continue
+                    key=K["state"](r,floors)
+                    if key in seen or key[2]>4067:continue
+                    seen.add(key)
+                    print(len(seen),"near",cam,*pen[1:],*p[1:],3627,*key,file=f)
+            f.flush()
+            print(cam,len(seen),flush=True)
+
+def other(out,outer=False):
+    rng=Random(12011009)
+    seen=set()
+    side=S["paths"]()["outer" if outer else "side"][:40]
+    targets=range(-5970,-5865,11) if outer else range(-6110,-5670,18)
+    pen_range=(-6420,-5320) if outer else (-6530,-4620)
+    defaults=(side[17][1:],side[18][1:]) if outer else ((-17,-118),(-28,-117))
+    g.load_state(start)
+    for p in side[:17]:tick(p)
+    start2=g.save_state()
+    with open(out,"w") as f:
+        for i in range(880 if outer else 980):
+            g.load_state(start2)
+            a,b=(rng.randrange(-124,125),rng.randrange(-127,128)) if i%2 else defaults[0]
+            c,d=(rng.randrange(-124,125),rng.randrange(-127,128)) if i%3 else defaults[1]
+            tick((0,a,b))
+            tick((0,c,d))
+            for p in side[19:]:tick(p)
+            if r("action")!=G["WALK"]:continue
+            pen=steer(rng.randrange(*pen_range)-r("faceAngle[1]"))
+            tick(pen)
+            if r("action")!=G["WALK"]:continue
+            wp=g.save_state()
+            heading=r("faceAngle[1]")
+            for target in targets:
+                g.load_state(wp)
+                last=steer(target-heading,8)
+                tick(last)
+                if r("action")!=G["WALK"]:continue
+                tick((0,0,-120))
+                if r("action")!=G["DECEL"]:continue
+                key=K["state"](r,floors)
+                if key in seen or key[2]>4067:continue
+                seen.add(key)
+                print(len(seen),"other",a,b,c,d,0,3627,*key,*pen[1:],*last[1:],file=f)
+            if not i%200:f.flush()
+    print(len(seen))
+
 def replay():
     J=runpy.run_path(str(D/"into-1194.py"))
     def walk(name,x,y,cam,u,v):
@@ -121,7 +192,16 @@ def replay():
         p[18]=(0,x,y)
         p[19]=(cam,*p[19][1:])
         return p+[(8,u,v),(0,0,-120)]
+    def focused(template,a,b,pen,last,cam=0):
+        p=S["paths"]()[template][:40]
+        if a is not None:p[17]=(0,*a)
+        if b is not None:p[18]=(0,*b)
+        if cam:p[cam-3585]=(2,*p[cam-3585][1:])
+        return p+[(0,*pen),(8,*last),(0,0,-120)]
     cases=[
+        ("focusSpeed",focused("side",None,None,(-60,-127),(-43,-127),3621),53,309.883850,18461,1202),
+        ("focusYaw",focused("side",(108,-71),(-58,-80),(-79,-122),(-57,-121)),54,307.935730,18490,1202),
+        ("focusZ",focused("outer",(-109,-76),(72,-114),(-72,-118),(-58,-124)),54,307.947968,18485,1202),
         ("fast",J["from_air"]("side",3625,(-63,-83),(-37,-77)),46,316.883850,15573,1205),
         ("via",J["walk"](40,(-56,-125),(-43,-126),(-7,-128)),61,300.783844,10744,1205),
         ("close",walk("bypass",-17,111,0,-58,-122),53,-306.756439,2280,0),
@@ -179,6 +259,7 @@ def replay():
                     assert old*v<0 and walls[-1]=={58:1008,61:1205,64:1008}[t]
                 if t==n:
                     assert abs(v-velocity)<.001 and h==yaw and (not wall or old*v<0 and walls[-1]==wall)
+                    if name.startswith("focus"):assert turns[-4:]==[1009,1205,1014,1202]
                     found=True
                 if act!=G["DECEL"] or abs(v)<280 or t==90:break
             if held:print(name,turns)
@@ -190,6 +271,12 @@ def replay():
 if __name__=="__main__":
     if len(sys.argv)==2:
         replay()
+    elif len(sys.argv)==4 and sys.argv[3]=="focus":
+        out=Path(sys.argv[2])
+        out.mkdir(parents=True,exist_ok=True)
+        local(out/"neighborhood")
+        other(out/"other")
+        other(out/"outer",True)
     elif len(sys.argv)==3:
         out=Path(sys.argv[2])
         out.mkdir(parents=True,exist_ok=True)
@@ -197,4 +284,4 @@ if __name__=="__main__":
         generate(out/"zoom",True)
         kicks(out/"lip-attack")
     else:
-        raise ValueError("Expected movie and optionally an output directory.")
+        raise ValueError("Expected movie and optionally an output directory and focus.")
