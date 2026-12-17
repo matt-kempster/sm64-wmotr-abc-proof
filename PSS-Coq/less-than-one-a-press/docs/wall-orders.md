@@ -2,7 +2,38 @@
 
 **Start with the required exit and work backward.** The new [JP route](../instrumentation/fast-reset/reset-bypass.md) uses 1135 → 1009 → 1205 → 1014 → 1201 → 1191 → 1189. It skips 1041 and 1045. Six controller prefixes, two early facings and two late facings give 24 assisted pickups with inherited A. With A up the same inputs land on 1033 and miss the box. Mario generates the positions and speeds. The two supplied changes of facing remain open. nim identified T11 and Kieran developed the reference recordings.
 
-[WallOrders.v](../proofs/WallOrders.v) checks the wall inventory, speed bounds, turning rules and specific exclusions below for JP and US. The [calculator](wall-orders.py) exports the table, checks a requested wall order backward, and finds single walls and pairs that give a requested facing. It runs locally. It does not simulate contact or certify new routes.
+[WallOrders.v](../proofs/WallOrders.v) checks the wall inventory, speed bounds, turning rules and specific exclusions below for JP and US. The [offline calculator](wall-orders.py) combines [regional searches and ground replay](#searching-longer-orders) with that table. Its [latest experiment](#results-after-1191) tries every heading from the prepared 1191 exit. The search adds no new Rocq theorem.
+
+## Searching longer orders
+
+Open `build/pss-tyler/wall-orders.html` under the workspace root. The first example runs automatically. Select another example, edit the states or bounds, then choose **Search routes**. The table shows the first timing found per order. A turn must change the speed sign. A push or glance does not count. The old backward angle check, one- and two-turn search and six speed ceilings remain below.
+
+- **Ground replay** samples X and Z on the chosen grid around the center at fixed initial Y, and tries each signed facing in the selected circular range. A radius smaller than one grid step uses only the center. The [static model](wall-ground.js) follows the [road calculation](../instrumentation/late-1042/search/motion.h) with binary32 motion, floor queries, wall pushes and four quarters per movement. A missing floor, a drop or an unsupported turn ends that start. It counts horizontal distances between completed updates. It tests the final X, Y and Z separately. It assumes continued ground deceleration and never changes input, action or camera.
+- **Wall regions** enumerates orders and the number of movements to each turn, including repeats. It admits a continuous start rectangle. It filters triangles by overlap with the optional wall Y interval, then uses padded XZ bounds. It does not determine the floor or simulate height. The displayed distances and corrections are lower bounds. Successive rectangles may be incompatible with one another. Use **Replay from center at this heading** to test the center on the actual static mesh. Replay chooses its own order.
+- Enter signed speeds and facings at completed samples. Each movement loses one unit of magnitude. The final speed must have the requested sign and fit its tolerance. The search tries all eligible elapsed times from 1 through the update cap while magnitude remains at least 1. Facing ±32768 tries all headings. **Final wall IDs** means one of those walls must turn on the exit movement. Clear that box to allow a coast. The pool restricts turning walls only.
+- The limits are 64 turns and 256 movements. The page shows the first 100 orders, with partial results marked when stopped manually, at the adjustable work cap or at 10,000 orders. An unfinished search gives no exclusion. The near misses in a failed replay already meet the time, travel, turn, wall and speed requirements. One minimizes XZ error and the other minimizes circular facing error. Neither ranking uses Y.
+
+**How the regional calculation works.** From magnitude s after an update, d more movements allow scalar displacement from zero to U = d·s − d(d+1)/2 before corrections. The direction is the signed game sine and cosine of the incoming facing. The [search](wall-search.js) tests whether the leg can meet the next rectangle along this segment. It measures the least correction in the maximum of the two absolute axis errors, checking X, Z and the perpendicular to the direction. Each leg spends at least that much of the shared allowance. The next rectangle encloses the possible endpoints with the remaining allowance. Separately it adds minimum Euclidean gaps between rectangles and checks the remaining chord to the goal. Backward facing sets prune short suffixes. The search uses small numerical margins and ordinary JavaScript arithmetic. Its correction budget differs from the extra path length in the Rocq speed table.
+
+**How much does replay narrow the search?** From the prepared 1205 exit at sample 3654 the comparison example has 17 movements, up to five turns and 15 allowed walls. There are 2,128 regional candidates across 80 distinct orders. The single starting state in ground replay gives 1014 → 1201 → 1191. On the longer examples, sweeps of 513 initial headings recover the six-turn prepared run through 1009 and the fourteen-turn controller run through 997. Each has one matching start. The latter ends at 1191 with −287.837341, yaw −32413. It does not reach the box. The [JP checkpoints](wall-checkpoints.json) test 21 turns and 105 ordered movement pushes across four cases. The assisted reference requires explicitly applying its recorded edit in the test harness. Neither search applies that edit.
+
+## Results after 1191
+
+**Five updates to the working exit.** Start at the prepared row 5057 state on 3671, (1515.406250, −2290.690674, −6318.636719), speed −319.780701 and facing −32044. Reach the 3676 target (1899.430420, −2252.885498, −5802.002930), +314.780701 and −14242 on 1189 or 1190. With ±0.05 on each horizontal coordinate, 100 wall padding, 200 total correction and 1,784 XZ travel, the regional screen retains **zero orders** over all 606 walls. The allowed counts are one, three or five turns including the last. The unchanged JP run coasts to X 1623.366943 and Z −4757.131836 with negative speed. The original pickup needs a supplied −7408 on 3674.
+
+**Wider regions.** Keep the two speed magnitudes and five movements. Enlarge the start to X 1295…1595, Z −6500…−6200 and the exit to X 1740…2040, Z −6000…−5700. The sector example tries −32076…−32012 into the search and −14592…−13984 out with positive speed. The [regression tests](check-wall-orders.cjs) separately cover all 137 earlier facings from the four bands below, both exit signs and the same physical sector, adding a half-turn to the requested facing for negative speed. They find zero orders with the 60 local walls, and zero with all 208 walls whose vertex Y ranges intersect −2750…−1700. This covers up to four intervening turns under these assumptions. It is a finite model check, separate from the Rocq theorem for at most two intervening turns.
+
+Wall height matters. With the 65 example headings, negative exit speed and the unrestricted 606-wall pool, 64 orders survive the XZ screen. All start on 789 or 790, whose lowest vertices are at Y 5120 and 4608 respectively. Filtering for late-road height removes them all.
+
+**All 65,536 headings at the exact 3671 position.** The ground sweep keeps −319.780701, tries up to 13 movements, allows all turning walls and requires a positive exit on 1189 or 1190 at +306.780701…+318.780701. The 4,267 XZ travel budget never binds. Of 826,896 attempted movements, 10,254 end a start on an unsupported step. Among supported prefixes 13,091 exits meet the wall, speed, timing and travel tests. They occur on movements 1 (7,074), 7 (4,545) and 13 (1,472). **None faces −14592…−13984**, even before testing the final position. Counts are exits, so a start can contribute more than once.
+
+| Prepared heading on 3671 | Turning walls through exit | Exit sample | Speed | Facing | XZ error from working exit |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| −6817 | 1191 → 1037 → 1189 | 3678 | +312.780701 | −8895 | 0.157120 |
+| −6829 | 1191 → 1037 → 1189 | 3678 | +312.780701 | −8883 | 0.157120 |
+| −14769 | 1190 → 1037 → 1189 → 1042 → 1190 | 3684 | +306.780701 | −13765 | 320.829397 |
+
+The first two tie in position and separate after the 1041 turn. The last is closest in angle, **219 yaw units outside the sector**. This speed is measured on 1190. It cannot be compared directly with speed at a later T11 launch. [JP replays](../instrumentation/fast-reset/search-routes.py) confirm all three coordinates, speeds and facings, with identical results for both A histories through 3705. The first two enter freefall on 3700. The last stays grounded. None touches 903 through 3705. These are supplied headings after the earlier +1130 preparation. Controller access, action changes, airborne continuations, different approach positions and other exit sectors remain open.
 
 ## Why a wall has several possible exits
 
@@ -74,7 +105,7 @@ For row 5057 the [full input log](../instrumentation/fast-reset/reset-bypass.md#
 
 For the exact reset at yaw zero, ordinary turns preserve even parity, so +1129 also fails by [parity](../instrumentation/fast-reset/before1184.md#what-rocq-rules-out) for any number of those turns. All 2,304 tested constant pads at each of the two windows per A history leave the measured motion unchanged. This JP test covers four updates in each window. It does not prove that no changing controller history could do better.
 
-**Next investigation.** Prioritize the late change. Work backward from a different entry to 1189 or a direct T11 launch that avoids the 1191 exit range above. On 3674 Mario has speed but is in first-person deceleration away from a turning wall. A controller-accessible change of action before that point could enable steering, provided it preserves enough speed. Separately try shifting the delayed +1148 walking approach along 1136 toward the 1135 end so it avoids 1063/1064. Solving only the early direction still leaves the late change.
+**Next investigation.** Change the approach before 1191 to move the 3671 position while keeping speed. From the fixed point, changing only facing missed the tested exit sector. Search for a faster, shorter return than the five-turn −14769 line. Also test an action change before the open-road sample 3674. Separately try shifting the delayed +1148 walking approach along 1136 toward the 1135 end so it avoids 1063/1064. Solving only the early direction still leaves the late change.
 
 ## Reproduce the proof and calculator
 
@@ -94,3 +125,12 @@ node docs/check-wall-orders.cjs
 ```
 
 The outputs are `build/pss-tyler/wall-orders.html` and `build/pss-tyler/wall-caps.csv` under the workspace root. The script checks the integer speed calculation for each exported row. The calculator is a search aid. Only the orders and hypotheses in the Rocq boundary are certified. The [997 controller tests](../instrumentation/fast-reset/to997.md#reproduction), [bypass screens](../instrumentation/fast-reset/skip1041.md#other-screens-and-reproduction) and [paired pickups](../instrumentation/fast-reset/reset-bypass.md#reproduction) have separate reproduction steps.
+
+The [mesh reader](wall_geometry.py) compares JP and US collision and sine initializers. The page embeds 1,126 triangles and the game sine table and can be opened offline. The Node test runs the generated script, exercises the controls in a DOM stub and repeats the searches above. The JP comparison uses the local Python, project and movie variables from the [guide](guide.md). Run these from the workspace root.
+
+```powershell
+& $python -B "$pss/instrumentation/fast-reset/search-checkpoints.py" $movie
+& $python -B "$pss/instrumentation/fast-reset/search-routes.py" $movie
+```
+
+The first script checks both A histories against the committed checkpoint data. Its optional `--write` regenerates those data. The second checks 102 updates across three prepared continuations per A history.

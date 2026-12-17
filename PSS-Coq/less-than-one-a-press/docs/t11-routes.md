@@ -31,7 +31,7 @@ The [interactive comparison](t11-map.py) lets you filter the index, inspect indi
 
 ## Which approach to test next
 
-**1. Find another entry to 1189 or launch at T11 after the [1041 bypass](../instrumentation/fast-reset/reset-bypass.md).** It collects with only two supplied facings. The harder one is on open road at 3674. Try changing the action or the angle before 1191 to leave the [excluded ranges](wall-orders.md#which-orders-fail). For the earlier turn, try shifting the +1148 delayed walk on 1136 toward 1135 and avoiding 1063/1064. Use the [wall calculator](wall-orders.md#reproduce-the-proof-and-calculator) to check the required headings first.
+**1. Shift the 1191 exit position on the [1041 bypass](../instrumentation/fast-reset/reset-bypass.md).** The pickup requires two supplied facings. From the prepared position after 1191, [all 65,536 headings](wall-orders.md#results-after-1191) missed the 1189/1190 sector on supported positive-speed returns within 13 movements. Change the position or action earlier. Target a shorter return than the five-turn route at +306.781. For the earlier change, try shifting the +1148 delayed walk on 1136 toward 1135 and avoiding 1063/1064. The [wall calculator](wall-orders.md#searching-longer-orders) can search and replay these orders.
 
 **2. Find a different entry into [braking near 1507](#11-direct-ground-entry-on-1510).** It now takes only +304.306 at one prepared start. The last straight grounded update would cross a drop greater than 104 units. Look for a later start on the road, a different line or a way of keeping useful speed after recontact. Track the above-slide bit, camera request and slide yaw before changing actions.
 
@@ -282,6 +282,8 @@ All five have controller tests. The remaining question is how to join a fast, re
 ## 10. The 1192 bypass
 
 **[No 1041 or 1045](../instrumentation/fast-reset/reset-bypass.md).** On six fast prefixes, supply +1129 or +1130 at 3629. Mario turns on 1135 → 1009 → 1205 → 1014 → 1201 → 1191. Supply −7408 or −7394 at 3674 on floor 1512. The 1189 turn reaches T11, then 1033 and the box star on 3853 with inherited A in all 24 tests. A-up runs land but miss the box. [Other prepared runs](../instrumentation/fast-reset/skip1041.md) also work. [Rocq](wall-orders.md) rules out specific ordinary-turn replacements. No continuous controller history has supplied both changes.
+
+**[Longer returns after 1191](wall-orders.md#results-after-1191).** A prepared 1191 → 1037 → 1189 return misses the working exit by 0.157120 XZ units at +312.780701 and yaw −8895. Another goes through 1190 → 1037 → 1189 → 1042 → 1190 and exits at +306.780701, yaw −13765, still 219 yaw units outside the sector. Both miss T11 through sample 3705 in JP with centered controls and either A history. These tests supply the initial headings.
 
 **[The 1201 shortcut](../instrumentation/fast-reset/before1184.md#the-two-facing-changes).** The 1192 pushes end in a 1191 turn at −319.776733 in the assisted replay. The contact on 1041 four updates later leaves yaw unchanged. For ordinary turns alone 1191 or 1192 → 1041 or 1045 → 1189 or 1190 cannot give final yaw from −18967 through −11806. This excludes those contact sequences under the reflection assumptions. It does not exclude the whole 1192 family.
 
