@@ -5,7 +5,7 @@ From Coq Require Import List Bool ZArith Reals Lra Lia.
 From compcert Require Import AST Floats Integers.
 From PSS.Proofs Require Import Mesh FloorWindow Source RailGate AxisSpeed
   GroundSource GroundSpeed SlideSpeed FrontData InsideRail T11Ground
-  T11Pair T11Facing ChargeLimit Transport1042 Oblique982 Delayed982 Direct1042 Transfer1042 Transport1044 Direct1185 Before1190 Rail1177 Rail1177Contacts Exit1186 RearWalk FastReset FlagPoll GroundFlags GroundChoice InputNeutral EarlyGround SlideCorner Brake868 Height868 Tunnel868 EastTurn SecondTurn.
+  T11Pair T11Facing ChargeLimit Transport1042 Oblique982 Delayed982 Direct1042 Transfer1042 Transport1044 Direct1185 Before1190 Rail1177 Rail1177Contacts Exit1186 RearWalk FastReset FlagPoll GroundFlags GroundChoice InputNeutral EarlyGround SlideCorner Brake868 Height868 Tunnel868 EastTurn SecondTurn Shortcut1194.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -73,6 +73,7 @@ Proof.
 Qed.
 
 Theorem pss_speed_boundary :
+  Shortcut1194.boundary /\
   SecondTurn.boundary /\ EastTurn.boundary /\ Tunnel868.boundary /\ Height868.boundary /\ Brake868.boundary /\ SlideCorner.boundary /\ EarlyGround.boundary /\
   InputNeutral.boundary /\ GroundChoice.boundary /\ GroundFlags.boundary /\ FlagPoll.boundary /\ FastReset.boundary /\
   RearWalk.boundary /\ Exit1186.boundary /\
@@ -91,6 +92,7 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
+  split; [exact shortcut1194_checked|].
   split; [exact SecondTurn.checked|].
   split; [exact EastTurn.checked|].
   split; [exact Tunnel868.checked|].

@@ -46,4 +46,5 @@ proofs/Height868.v
 proofs/Tunnel868.v
 proofs/EastTurn.v
 proofs/SecondTurn.v
+proofs/Shortcut1194.v
 proofs/MainTheorem.v
