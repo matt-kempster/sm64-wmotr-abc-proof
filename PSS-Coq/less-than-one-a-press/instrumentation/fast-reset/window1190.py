@@ -50,6 +50,26 @@ EARLY41 = [
     (-57,-94),(-52,-97),(-47,-99),(-82,-74),(-88,-66),(-88,-66),(-74,-82),
     (-78,-78),(-82,-74),(-78,-78),(-85,-70),(-82,-74),(-82,-74),(-82,-74),
     (-85,-70),(-85,-70)]
+CLOSE = [
+    (-42,102),(-47,99),(-70,85),(88,66),(88,66),(82,74),(70,85),
+    (102,42),(42,102),(47,99),(-70,85),(-97,52),(-97,52),(-104,37),
+    (-99,47),(-102,42),(-104,37),(-97,52),(-104,37),(-105,32),(-102,42),
+    (-104,37),(-78,78),(-70,85),(-74,82),(-70,85),(-70,85),(-74,82),
+    (-78,78),(-78,78),(-78,78),(-85,70),(-85,70),(-85,70),(-97,52),
+    (-91,61),(-82,74),(-85,70),(-102,42),(-52,-97),(-57,-94),(-52,-97),
+    (-52,-97),(-57,-94),(-47,-99),(-82,-74),(-88,-66),(-88,-66),(-74,-82),
+    (-82,74),(-85,-70),(-61,-91),(-70,-85),(-70,-85),(-74,-82),(-74,-82),
+    (-74,-82),(-78,-78)]
+BEFORE = [
+    (94,57),(97,52),(-42,-102),(66,-88),(70,-85),(78,-78),(85,-70),
+    (47,-99),(104,-37),(99,-47),(82,74),(42,102),(52,97),(21,108),
+    (21,108),(-16,109),(-32,105),(-32,105),(-61,91),(-70,85),(-78,78),
+    (-91,61),(-66,88),(-66,88),(-74,82),(-74,82),(-70,85),(-74,82),
+    (-78,78),(-74,82),(-82,74),(-82,74),(-88,66),(-85,70),(-94,57),
+    (-91,61),(-85,70),(-82,74),(-102,42),(-52,-97),(-57,-94),(-52,-97),
+    (-57,-94),(-52,-97),(-47,-99),(-82,-74),(-88,-66),(-88,-66),(-74,-82),
+    (-78,-78),(-88,66),(-70,-85),(-85,-70),(-82,-74),(-82,-74),(-78,-78),
+    (-78,-78),(-78,-78)]
 
 
 def check(held):
@@ -99,6 +119,7 @@ def check(held):
         print("events",held,at,events)
         return events
 
+    base = g.save_state()
     saved = {}
     for k in range(3585,3683):
         tick(PATH[k-3585] if k<=3608 else N)
@@ -172,6 +193,76 @@ def check(held):
             assert positions==path
         events = finish(3682,STICKS41,1)
         assert events==({"break":3743,"child":3752,"pickup":3855} if held and neg else {})
+
+    # The independent fast line produces a matching magnitude on time.
+    g.load_state(base)
+    altered = PATH.copy()
+    altered[3602-3585] = (0,-58,-117)
+    for k in range(3585,3679):
+        tick(altered[k-3585] if k<=3608 else N)
+        assert 1014 not in walls()
+        if k in (3614,3669,3673,3674,3675,3678):
+            print("schedule",held,k,state(),walls())
+        if k>=3614:
+            assert r("action")==E["DECEL"] and abs(r("forwardVel"))==376.69781494140625-(k-3614)
+        if k==3674:
+            approach = g.save_state()
+        if k==3675:
+            assert r("forwardVel")==315.69781494140625
+
+    for x,y,z,fl in [(1620,-2235.354,-5054.0048828125,1512),
+                     (1490,-2235.38696,-5024.1796875,1514),
+                     (1450,-2234.62378,-5014.978515625,1514),
+                     (1410,-2234.00977,-5005.72607421875,1514)]:
+        g.load_state(approach)
+        assert r("forwardVel")==316.69781494140625
+        supply([x,y,z],fl,-20407)
+        for j in range(3675,3683):
+            tick()
+            if j==3675:
+                print("predecessor",x,held,state(),walls())
+                assert (walls()[0]==1045)==(x==1410)
+                assert walls()[-1]==1041 and state()==(
+                    1353.2864990234375,-2261.86669921875,-5177.03857421875,
+                    -315.69781494140625,-7617,1516)
+            if j==3678:
+                assert walls()[-1]==1189 and r("faceAngle[1]")==-14033
+        assert walls()==[903,1034] and r("action")==E["AIR"]
+        events = finish(3682,BEFORE,1)
+        assert events==({"break":3743,"child":3752,"pickup":3855} if held else {})
+
+    # The close controller route reaches this precise point itself.
+    g.load_state(base)
+    q = runpy.run_path(str(D/"join1041.py"))["A"]["prefix"]("side",0,3626)
+    q[3603-3585] = (q[3603-3585][0],90,112)
+    q.extend([(8,-26,-54),(0,0,-120)])
+    for k in range(3585,3722):
+        tick(q[k-3585] if k-3585<len(q) else N)
+        assert 1014 not in walls()
+    print("close",held,state(),walls())
+    assert walls()[-1]==1041 and state()==(
+        1353.2864990234375,-2261.86669921875,-5177.03857421875,-265.049224853515625,-12184,1516)
+    cp = g.save_state()
+    for v,h in [(None,None),(None,-7617),(-315.69781494140625,None),
+                (-315.692230224609375,-7617),(-315.783966064453125,-7617),
+                (-315.69781494140625,-7617)]:
+        g.load_state(cp)
+        if v is not None:
+            g.write("gMarioState.forwardVel",v)
+        if h is not None:
+            g.write("gMarioState.faceAngle[1]",h)
+        success = v==-315.69781494140625 and h==-7617
+        for j in range(1,8):
+            tick()
+            if j==3 and success:
+                print("exit",state(),walls())
+                assert walls()[-1]==1189 and r("faceAngle[1]")==-14033
+            assert (walls()==[903,1034] or walls()==[903,1038])==(success and j==7)
+        print("supply",v,h,state(),walls())
+        if success:
+            assert walls()==[903,1034] and r("action")==E["AIR"]
+            events = finish(3728,CLOSE,1)
+            assert events==({"break":3789,"child":3798,"pickup":3901} if held else {})
 
 
 if __name__=="__main__":

@@ -100,21 +100,30 @@ Proof.
   - pose proof (at_most _ _ _ _ 42 _ Moves V ltac:(lra) ltac:(lra)). lra.
 Qed.
 
-(** Two tests from intermediate positions. Here the first step is the
+(** Tests from intermediate positions. Here the first step is the
     NEXT movement. No cut or heading premise is needed. dx,dz are the
     differences of endpoint coordinates, with signs. *)
 Definition remaining :=
   forall dx dz v s l e, chord dx dz <= l -> steps v s l e ->
     (2801 <= dx -> dz <= -1977 -> v <= 337784/1000 -> 3287/10 <= s -> 93 < e) /\
-    (2254 <= dx -> 1046 <= dz -> v <= 324784/1000 -> 3197/10 <= s -> 551 < e).
+    (2254 <= dx -> 1046 <= dz -> v <= 324784/1000 -> 3197/10 <= s -> 551 < e) /\
+    (1255 <= dx -> 1555 <= dz -> v <= 320698/1000 -> 31569/100 <= s -> 88 < e) /\
+    (1311 <= dx -> 1678 <= dz -> v <= 320698/1000 -> 31669/100 <= s -> 535 < e) /\
+    (127 <= dx -> 491 <= dz -> v <= 315698/1000 -> 31569/100 <= s -> 191 < e).
 
 Lemma remaining_checked : remaining.
 Proof.
-  intros dx dz v s l e L Moves. split; intros X Z V S.
+  intros dx dz v s l e L Moves. repeat split; intros X Z V S.
   - pose proof (project dx dz 81600 (-57700) ltac:(lra)).
     pose proof (at_most _ _ _ _ 9 _ Moves V ltac:(lra) ltac:(lra)). lra.
   - pose proof (project dx dz 90700 42100 ltac:(lra)).
     pose proof (at_most _ _ _ _ 5 _ Moves V ltac:(lra) ltac:(lra)). lra.
+  - pose proof (project dx dz 62800 77800 ltac:(lra)).
+    pose proof (at_most _ _ _ _ 5 _ Moves V ltac:(lra) ltac:(lra)). lra.
+  - pose proof (project dx dz 61500 78800 ltac:(lra)).
+    pose proof (at_most _ _ _ _ 4 _ Moves V ltac:(lra) ltac:(lra)). lra.
+  - pose proof (project dx dz 25000 96800 ltac:(lra)).
+    pose proof (at_most _ _ _ _ 0 _ Moves V ltac:(lra) ltac:(lra)). lra.
 Qed.
 
 Definition boundary :=
