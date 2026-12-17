@@ -427,7 +427,75 @@ Proof.
 Qed.
 Local Open Scope Z_scope.
 
+(** The two corrections used by the new 5057 comparison. Include
+    every static wall, with repetitions and no travel restrictions.
+    Missing normals would add a zero candidate, never drop a wall. *)
+Definition headings d table :=
+  nodup Z.eq_dec (map (fun p =>
+    match surface_yaw table (snd p) with Some n => n | None => 0 end)
+    (walls d)).
+Definition avoids a b (result:option Z) :=
+  match result with
+  | None => true
+  | Some y => negb ((y =? a) || (y =? b))
+  end.
+Definition skip_two ns h a b :=
+  forallb (fun n => avoids a b (forward [n] h) &&
+    forallb (fun m => avoids a b (forward [n;m] h)) ns) ns.
+Definition unavailable ns h a b :=
+  forall n, In n ns ->
+    (forall r, sequence [n] h r -> r <> a /\ r <> b) /\
+    forall m, In m ns -> forall r, sequence [n;m] h r -> r <> a /\ r <> b.
+Lemma avoided ns h r a b : avoids a b (forward ns h) = true ->
+  sequence ns h r -> r <> a /\ r <> b.
+Proof.
+  intros H S. apply forward_checked in S.
+  rewrite S in H. unfold avoids in H.
+  now rewrite negb_true_iff, orb_false_iff, !Z.eqb_neq in H.
+Qed.
+Lemma skip_ok ns h a b : skip_two ns h a b = true -> unavailable ns h a b.
+Proof.
+  intros S n N. unfold skip_two in S. apply (proj1 (forallb_forall _ _) S) in N.
+  apply andb_true_iff in N as [A B].
+  split; [intro r; exact (avoided _ _ _ _ _ A)|].
+  intros m M r. apply (proj1 (forallb_forall _ _) B) in M.
+  exact (avoided _ _ _ _ _ M).
+Qed.
+Definition corrections d table :=
+  let ns := headings d table in
+  length ns = 150%nat /\
+  (forall i t n, In (i,t) (walls d) -> surface_yaw table t = Some n -> In n ns) /\
+  unavailable ns 0 1129 1130 /\
+  unavailable ns (-32044) (-7408) (-7394) /\
+  unavailable ns (-32045) (-7408) (-7394).
+Definition checked_pairs ns :=
+  Nat.eqb (length ns) 150 &&
+  skip_two ns 0 1129 1130 &&
+  skip_two ns (-32044) (-7408) (-7394) &&
+  skip_two ns (-32045) (-7408) (-7394).
+Lemma from_pairs d table :
+  checked_pairs (headings d table) = true -> corrections d table.
+Proof.
+  unfold checked_pairs. rewrite !andb_true_iff, Nat.eqb_eq.
+  intros [[[C A] B] D]. split; [exact C|]. split.
+  - intros i t n I E. unfold headings. apply nodup_In.
+    apply in_map_iff. exists (i,t). cbn [snd]. rewrite E. auto.
+  - exact (conj (skip_ok _ _ _ _ A)
+          (conj (skip_ok _ _ _ _ B) (skip_ok _ _ _ _ D))).
+Qed.
+Lemma corrections_checked : corrections InsideRail.jp jp_atan /\
+                            corrections InsideRail.us us_atan.
+Proof.
+  assert (J : checked_pairs (headings InsideRail.jp jp_atan) = true)
+    by (vm_compute; reflexivity).
+  split; apply from_pairs; [exact J|].
+  destruct both_checked as [_ [_ [W T]]].
+  unfold headings. rewrite <- W, <- T. exact J.
+Qed.
+
 Definition examples :=
+  forward [7757;-24245;9784;-20277;13925;-6135] 1130 = Some (-32044) /\
+  forward [7757;-24245;9784;-20277;13925;-6135] 1129 = Some (-32045) /\
   forward [7757;-24245;9784;-20277;13925;-6135] 1140 = Some (-32034) /\
   forward [7757;-24245;9784;-20277;13925;-6135] 1141 = Some (-32033) /\
   forward [30854;367;-27572;9784;-20277;13925;-6135] 3910 = Some 32750 /\
@@ -439,6 +507,7 @@ Definition boundary :=
   both /\ normals InsideRail.jp jp_atan /\ normals InsideRail.us us_atan /\
   nearby InsideRail.jp jp_atan /\ nearby InsideRail.us us_atan /\
   (forall ns h r, forward ns h = Some r <-> sequence ns h r) /\
+  corrections InsideRail.jp jp_atan /\ corrections InsideRail.us us_atan /\
   direct_order /\ walking_order /\ bypass /\ feed /\ via1009 /\ examples /\ local_orders /\
   exit997 InsideRail.jp /\ exit997 InsideRail.us.
 
@@ -448,7 +517,9 @@ Proof.
   split; [vm_compute; reflexivity|]. split; [vm_compute; reflexivity|].
   split; [apply local_checked; vm_compute; reflexivity|].
   split; [apply local_checked; vm_compute; reflexivity|].
-  split; [exact forward_checked|]. split; [exact direct_checked|].
+  split; [exact forward_checked|].
+  destruct corrections_checked as [C D]. split; [exact C|]. split; [exact D|].
+  split; [exact direct_checked|].
   split; [exact walking_checked|]. split; [exact bypass_checked|].
   split; [exact feed_checked|]. split; [exact via_checked|].
   split; [vm_compute; intuition reflexivity|]. split; [exact orders_checked|].

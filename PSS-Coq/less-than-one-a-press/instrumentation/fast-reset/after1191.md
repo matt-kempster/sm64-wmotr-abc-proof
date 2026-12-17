@@ -62,6 +62,8 @@ The [ground model](after1191.cpp) allows 15 movements, stopping on air or an uns
 
 ## Next test
 
+**[Follow-up results](../../docs/wall-orders.md).** The [controller comparison](to997.md) now reaches the 997 exit within 0.005 XZ units on a slower run. The alternative [through 1009](reset-bypass.md) skips 1041 and 1045 and collects after two supplied heading changes.
+
 Use the controller [997 line](walk1205.md#reaching-1195--1014--1201--1191) as a comparison. At 3677 it leaves 997 at (−1613.848, −3351.384) in XZ with −309.837341 and +2293. The prepared 1205 branch at 3651 leaves at (−1635.765, −3339.457) with −339.776733 and +1920. The difference is **24.952 horizontal units, 29.939392 speed magnitude and 373 yaw units (2.05°)**. These differences compare two runs. They give no minimum speed. At the measured −359.837341 on 3627, reaching −339.776733 with unit losses allows at most 20 more movements. This controller line uses 50. The fast row 146 already has the right speed one step before the target turn, but at 3650 it is 497.723 horizontal units from the preparation and faces +15514. Test an earlier, faster line into 997 at incoming +8472. At the same time a useful finish still needs to avoid the 1041 glance or change heading after moving. Reproducing the early half alone would not solve the course.
 
 ## Reproduction
