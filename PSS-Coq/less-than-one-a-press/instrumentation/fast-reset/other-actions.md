@@ -22,6 +22,10 @@ The [two input streams](kick-comparison.py) differ **only in the B press at 3608
 
 The kick lets Mario stay near the rear wall and delay his departure. The alternate line moves out earlier at X = −5741.882, reaches the wall beside the chute opening and stops. This comparison holds the later inputs fixed. A different no-kick setup can retain speed, including the [ordinary fast departure](README.md).
 
+**What does C-up add?** With A already held, pressing B alone at 3608 also starts a jump kick. The [moving punch check](../../../../../reference-sm64-decomp/src/game/mario_actions_moving.c#L840-L849) reads A down. When B and C-up are pressed together, the kick disallows first person and the new request clears on the next poll. Omitting the first C-up tap means the request stays off. Keeping the second tap at 3622, the B-only comparison lands at −374.431000, X = −5770.911133, about 0.293 farther east than with both buttons. Omitting both B and the first C-up tap gives freefall at −7.185 on 3618. These last two branches are JP replay checks outside the video.
+
+The [airborne kick](../../../../../reference-sm64-decomp/src/game/mario_actions_airborne.c) uses `update_air_without_turn`. In the paired example Mario's signed speed loses about 0.85 in magnitude per update through landing. The rear wall limits displacement while the speed value stays large. A centered stick on the three landing updates keeps −374.431061 unchanged. The speed display reports `forwardVel`, so a large negative number can coincide with very little visible displacement.
+
 The two local gameplay captures use the JP ROM and the level selector with A already held. A separate JP Wafel replay starts at the castle warp. For each branch the captured game's action, signed speed, position, floor height and facing match that replay on every sample from 34 through 3711. The first visible difference occurs at 3608. The real-time comparison has audio from the kick side. The silent replay shows each game frame eight times. Both show signed forward speed, recorded inputs and the C-up request from the synchronized replay.
 
 ### Attack with A held or released

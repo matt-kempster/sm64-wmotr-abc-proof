@@ -44,6 +44,33 @@ def replay(movie,out,kick):
     return states
 
 
+def isolate_c_up(movie):
+    """Omit the first C-up tap, keeping the second tap on 3622."""
+    g,_ = S["start"](movie,True)
+    for pad in S["paths"]()["fast44"][:22]:
+        S["tick"](g,pad,True)
+    S["tick"](g,(0,8,-56),True)
+    cp = g.save_state()
+    r = lambda k:g.read("gMarioState."+k)
+    for buttons in (0,0x4000):
+        g.load_state(cp)
+        for n in range(3608,3630):
+            b = buttons if n==3608 else 8 if n==3622 else 0
+            y = 127 if n<=3618 or n==3622 else -120 if n==3623 else 0
+            S["tick"](g,(b,0,y),True)
+            if n==3608:
+                assert not g.read("gCameraMovementFlags")&8192
+                assert r("action")== (0x018008ac if buttons else 0x04000440)
+            if n==3618:
+                if buttons:
+                    assert r("action")==0x04000471 and r("pos[0]")==-5770.9111328125
+                    assert r("forwardVel")==-374.430999755859375
+                else:
+                    assert r("action")==0x0100088c and abs(r("forwardVel"))<8
+            if n in (3608,3618,3622,3629):
+                print("omit first C-up",buttons,n,r("pos"),r("forwardVel"),hex(r("action")))
+
+
 if __name__=="__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("movie",type=Path)
@@ -59,3 +86,5 @@ if __name__=="__main__":
     assert p[3614][5]==-376.6839599609375 and p[3615][5]==0
     assert p[3616][4]=="0c000227" and all(p[n][5]==0 for n in range(3616,3712))
     assert p[3609][12]==1 and p[3609][11]&16 and not k[3609][11]&16
+    assert k[3618][6]==-5771.2041015625
+    isolate_c_up(args.movie)

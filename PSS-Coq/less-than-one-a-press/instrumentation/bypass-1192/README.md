@@ -1,5 +1,7 @@
 # From wall 1192 to nim’s T11 corner
 
+[New road-side returns](road-west.md) turn west on 1189. At the two actual controller positions, supplying just speed and yaw gives inherited-A pickups. Both still need about 15 more speed and 45° of steering. The [Rocq results](../../docs/rail-1177.md) give three ground exclusions and check the residual double-contact heights.
+
 [Skipping the 1191 turn](positive-join.md) gives two other ways to finish with inherited A after supplying a single field. The controller has enough speed after 1184 but faces east. A return through 1189 has the right heading but needs another 64.400 speed in the tested example. A reverse calculation and JP rail crossings explain why uninterrupted grounded approaches to three narrow targets fail.
 
 [Two updates after 1191](late-aim.md), a single prepared X, Z, speed and yaw change gives a JP box-star pickup with inherited A via 903 → 1038. The [controller trials](late-controls.md), [later westward turns](late-branches.md) and [wall-angle tests](late-planes.md) leave the connection open.
