@@ -28,7 +28,19 @@ On the **−1884** line, Mario crosses onto 778 at X −6770.657, Z 3789.716 on 
 | 3702 | 1190 | 1826.552 | −5925.459 | +286.684 | −13786 |
 | 3706 | 1034 | 810.314 | −5770.713 | −282.684 | +3362 |
 
-The last 1190 angle is only 247 units from −14033. The turn is still 123.448 XZ units from the [6249 comparison](../bypass-1192/road-west.md) and 26.008 short of its demonstrated speed. The **−1209** line instead reaches 1189 at X 1891.015, Z −5816.258, just 3.360 away with a 9,938-unit facing error. These are separate routes.
+The last 1190 angle is only 247 units from −14033. The turn is still 123.448 XZ units from the [6249 comparison](../bypass-1192/road-west.md) and 26.008 short of its demonstrated speed. The **−1209** line instead reaches 1189 at X 1891.015, Z −5816.258, just 3.360 away with a 9,938-unit facing error. These are separate routes. The [new pickup test](lip-turns.md#a-second-position-with-a-verified-pickup) uses the actual 1190 position with +328.399414 and −12784 supplied.
+
+## Steering in midair at the mouth
+
+The [airborne check](mouth-kick.py) keeps the 3624 kick timing of the flat-lip example and changes the walk angle. It crosses the chute **in the kick**. To reproduce it, use fast44 through 3606 and 17 maximum turns in the negative direction to yaw −2048. With A inherited use B and C-up at (35, 106) on 3624 followed by (26, 109), (16, 111), (6, 112), (−4, 112), (−14, 111), (−23, 110), (−32, 107). At 3631 Mario is at (−6801.390, −4539, 3974.079) over 778, speed **−359.373352**. With A up the same pads give moving punch at −358.184 on 3624 and −302.184 on 3631.
+
+| Stick on 3632 | Landing speed | X velocity | Z velocity |
+| --- | ---: | ---: | ---: |
+| (47, 102) | −358.111 | +76.616 | −349.887 |
+| (−39, 105) | −358.522 | +70.290 | −351.565 |
+| (−102, 47) | −358.056 | +62.740 | −352.591 |
+
+The three landings retain facing −2048. The stick changes sideways motion by 13.876 between the two extremes. At each landing try all 256 subsets of B, Z, L, R and the four C buttons with each of nine sticks from {−120, 0, 120}² on 3633. Center on 3634. **All 6,912** start a butt slide at magnitude ≥310 then drop below 310. This is brief steering. The earlier flat-landed kicks below address longer transport.
 
 ## What the earlier kick costs
 
@@ -54,6 +66,7 @@ $study = "$pss/instrumentation/fast-reset/earlier-kick.py"
 & $python -B $study $movie
 & $python -B $study $movie kick
 & $python -B $study $movie walk
+& $python -B "$pss/instrumentation/fast-reset/mouth-kick.py" $movie
 ```
 
 Use Ubuntu-24.04 with the existing [surface dump](../late-1042/search/README.md).

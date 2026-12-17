@@ -55,7 +55,7 @@ An alternative (`angle`) uses −1637 on the first decelerating update. It leave
 
 The [JP CSV calculation](lip-cuts.py) joins completed update positions with straight segments. It finds projected supports on all nine cuts, a sum of cut-to-cut distances of 16,701.478, and 21,142.793 total horizontal movement over 69 updates. Summing positive overruns gives 4.160008. This replay check is outside Rocq. The theorem does not establish that all input histories follow those cuts, obey the loss rate, or share this finish requirement.
 
-**Next target.** Retain the measured approach to 1055 as a comparison and look for a faster entry to the 1190 → 1037 → 1189 portion from earlier in the charge. The new mouth speed would allow only 43 movements including the crossing to keep the demonstrated pickup speed. Even ideal steering on the checked corridor with small excess cannot do this. A faster mouth crossing would still need a shorter path or fewer speed losses. Keep an independent search for a cheaper finish at another position.
+**[Follow-up on the faster entry](lip-turns.md).** A longer walk carries −359.684 through the chute and −323.684 through 1055. Retaining 1014 and the next four turns excludes the known +312.692230 pickup headings. A separate 1190 exit has a working higher-speed preparation. Joining the last turns through 1041 or 1045 remains open.
 
 ## Test coverage and reproduction
 

@@ -37,31 +37,48 @@ def distance(a,b):
 
 points = []
 length = excess = total = 0
-with (HERE/"lip-1189.csv").open() as f:
-    for k,row in enumerate(csv.DictReader(f),3585):
-        buttons = int(row["buttons_with_inherited_A"],16)
-        assert k==int(row["sample"]) and buttons & 0x8000
-        a = tuple(read("pos"))
-        S["tick"](g,(buttons^0x8000,int(row["stick_x"]),int(row["stick_y"])),True)
-        if k<3639:continue
-        b = tuple(read("pos"))
-        speed = abs(read("forwardVel"))
-        assert read("action")==S["E"]["DECEL"] and speed==354.725433349609375-(k-3639)
-        length += distance(a,b)
-        total += speed
-        excess += max(0,distance(a,b)-speed)
-        while len(points)<len(cuts):
-            axis,c,lo,hi = cuts[len(points)]
-            if (a[axis]-c)*(b[axis]-c)>0 or b[axis]==a[axis]:break
-            t = (c-a[axis])/(b[axis]-a[axis])
-            p = tuple(a[i]+t*(b[i]-a[i]) for i in range(3))
-            ids = list(supports(p[0],p[2],lo,hi))
-            print(k,axis,c,p,ids)
-            assert ids
-            points.append(p)
-assert k==3707 and len(points)==len(cuts)
-assert floors[read("floor")]==1507 and read("faceAngle[1]")==-10503
-assert b==(1889.306640625,-2253.903564453125,-5819.15185546875)
+
+def csv_inputs():
+    with (HERE/"lip-1189.csv").open() as f:
+        for k,row in enumerate(csv.DictReader(f),3585):
+            buttons = int(row["buttons_with_inherited_A"],16)
+            assert k==int(row["sample"]) and buttons & 0x8000
+            yield (buttons^0x8000,int(row["stick_x"]),int(row["stick_y"]))
+
+
+if "--walk" in sys.argv:
+    pads = runpy.run_path(str(HERE/"offset1189.py"))["route"]()
+    start,finish,v,h = 3629,3702,359.68353271484375,-13786
+    target = (1826.552490234375,-2260.350341796875,-5925.45947265625)
+    bound = 15261.134
+else:
+    pads = csv_inputs()
+    start,finish,v,h = 3639,3707,354.725433349609375,-10503
+    target = (1889.306640625,-2253.903564453125,-5819.15185546875)
+    bound = 15345.494
+
+for k,pad in enumerate(pads,3585):
+    a = tuple(read("pos"))
+    S["tick"](g,pad,True)
+    if k<start:continue
+    b = tuple(read("pos"))
+    speed = abs(read("forwardVel"))
+    assert read("action")==S["E"]["DECEL"] and speed==v-(k-start)
+    length += distance(a,b)
+    total += speed
+    excess += max(0,distance(a,b)-speed)
+    while len(points)<len(cuts):
+        axis,c,lo,hi = cuts[len(points)]
+        if (a[axis]-c)*(b[axis]-c)>0 or b[axis]==a[axis]:break
+        t = (c-a[axis])/(b[axis]-a[axis])
+        p = tuple(a[i]+t*(b[i]-a[i]) for i in range(3))
+        ids = list(supports(p[0],p[2],lo,hi))
+        print(k,axis,c,p,ids)
+        assert ids
+        points.append(p)
+assert k==finish and len(points)==len(cuts)
+assert floors[read("floor")]==1507 and read("faceAngle[1]")==h
+assert b==target
 chords=sum(distance(u,v) for u,v in zip(points,points[1:]+[b]))
 print("cut path",chords,"total XZ",length,"sum of speeds",total,"excess",excess)
-assert 15345.494<chords<=length<=total+excess+1e-5
+assert bound<chords<=length<=total+excess+1e-5
