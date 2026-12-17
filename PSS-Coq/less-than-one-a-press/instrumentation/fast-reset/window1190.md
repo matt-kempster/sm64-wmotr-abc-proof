@@ -120,6 +120,8 @@ The [single change of facing test](pivot.cpp) gives the original −376.783966 l
 
 **Next controller target.** Change the route before 1184, preferably before the 1026 turn through 1201, to arrive from the upper road moving toward decreasing X and Z on 1512 or 1514. Target +316.697815 at yaw −20407, or work back from the 1048 alternative. For the much tighter 49-movement line, change the approach before 1007 or find extra displacement. The tests do not exhaust actions, earlier turns or other T11 pickups.
 
+**[Follow-up before 1184](before1184.md).** The inputs now reach 1201 at +329.776733. Two supplied directions suffice to collect. Ordinary reflections from yaw zero cannot match both movement bins of the four old approaches. The even-yaw line still needs a change of direction at a glancing 1041 contact.
+
 ## Reproduction
 
 Use the [guide variables](../../docs/guide.md) and existing JP replay environment from the workspace root. No recording or game asset is included.
