@@ -1,10 +1,13 @@
-"""Build the offline wall calculator and CSV from Rocq's computed report."""
+"""Build the offline PSS search from the Rocq report, static mesh and JP checks."""
 import csv
 import json
 import re
 from pathlib import Path
 
+from wall_geometry import read_mesh, read_sines
+
 PSS = Path(__file__).resolve().parents[1]
+DOCS = PSS / "docs"
 OUT = PSS.parents[2] / "build" / "pss-tyler"
 REPORT = PSS / "proofs" / "WallOrders.table.out"
 COLUMNS = ["wall", "normal_yaw", "min_x", "min_z", "max_z"] + [
@@ -60,10 +63,29 @@ td,th{text-align:right;padding:9px 12px;border-bottom:1px solid #e2eaea}
 th{position:sticky;top:0;background:#1f414e;color:white}td:first-child,th:first-child{text-align:left}
 .fail{background:#fff1e4;color:#98360c}.route{background:#e3f3f0}
 @media(max-width:650px){.grid{grid-template-columns:1fr}section{padding:14px}}
+#explore [hidden]{display:none}
+.pair,.triple,.presets,.limits{display:grid;gap:8px 12px;align-items:end}
+.pair{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.triple{grid-template-columns:repeat(3,minmax(0,1fr))}
+.presets{grid-template-columns:1.3fr 1fr auto}
+.limits{grid-template-columns:1fr 1fr 1.35fr 1.5fr 1.45fr;margin:12px 0 6px}
+#explore label,#explore fieldset{min-width:0}
+#explore input,#explore select{min-width:0;font-variant-numeric:tabular-nums;font-weight:400}
+fieldset{margin:0;padding:10px 14px;border:1px solid #d5e1df;border-radius:9px}
+legend{font-weight:650;padding:0 5px;color:#195c57}
+#explore details{background:#f3f7f7;border-radius:8px;padding:8px 12px;font-size:14px}
+summary{cursor:pointer;color:#145e55;font-weight:600}
+#explore details p{margin:10px 0}.runbar{margin-top:12px}
+button.primary{background:#146455;color:white;padding-inline:20px}
+button:disabled{cursor:default;opacity:.55}
+#plot svg{background:#f4f8f8;border:1px solid #d5e1df;border-radius:9px;width:100%;height:250px}
+#matches select{max-width:100%}#sendOrder{margin-top:12px}
+@media(max-width:760px){.pair,.presets{grid-template-columns:1fr}.limits{grid-template-columns:1fr 1fr}.triple{grid-template-columns:repeat(2,minmax(0,1fr))}#explore input,#explore select{padding:7px}.presets button{justify-self:start}}
 </style><main>
 <p class="tag">PRINCESS’S SECRET SLIDE &nbsp; / &nbsp; JP + US</p>
 <h1>Which walls can make the turn?</h1>
-<p>Work backward from a desired facing. The calculator treats each listed wall as a sign-changing ground reflection. Omit pushes that leave Mario’s facing alone.</p>
+<p>Search routes across the slide or work backward from an exit. A turn reverses the sign of Mario’s speed. A wall push that leaves his heading alone does not count as a turn.</p>
+__PLANNER__
 <section><h2>Check a wall order</h2>
 <button id="example0">997 approach</button><button id="example1">1009 approach</button><button id="example2">1037 bypass</button><button id="example3">Last turn</button>
 <div class="grid"><label>Turning walls in travel order<input id="order" value="1201 1191 1037 1189" spellcheck="false"></label>
@@ -162,6 +184,10 @@ function draw(){
 });
 for(const id of ["order","yaw","find","speed"])el(id).oninput=draw;
 draw();
+__KERNEL__
+const mesh=__MESH__, sines=__SINES__, records=__RECORDS__;
+const planner = makePlanner(mesh,rows,sines,records);
+__INTERFACE__
 </script></html>"""
 
 
@@ -172,6 +198,20 @@ if __name__ == "__main__":
         writer = csv.writer(f)
         writer.writerow(COLUMNS)
         writer.writerows([i, *r] for i, r in walls.items())
-    (OUT/"wall-orders.html").write_text(
-        PAGE.replace("__WALLS__", json.dumps(walls, separators=(",", ":"))), encoding="utf8")
+    mesh = read_mesh()
+    if {k for k, t in mesh.items() if abs(t[1]) <= 0.01} != set(walls):
+        raise ValueError("Mesh disagrees with Rocq wall inventory")
+    for i, (_, lo, z0, z1, *_) in walls.items():
+        v = mesh[i][4]
+        if [min(p[0] for p in v)-100, min(p[2] for p in v)-100, max(p[2] for p in v)+100] != [lo, z0, z1]:
+            raise ValueError(f"Mesh bounds disagree on {i}")
+    page = PAGE
+    for key, data in (("WALLS", walls), ("MESH", mesh), ("SINES", read_sines()),
+                      ("RECORDS", json.loads((DOCS/"wall-checkpoints.json").read_text(encoding="utf8")))):
+        page = page.replace(f"__{key}__", json.dumps(data, separators=(",", ":"), allow_nan=False))
+    for key, files in (("KERNEL", ["wall-ground.js", "wall-search.js"]),
+                       ("PLANNER", ["wall-search.html"]), ("INTERFACE", ["wall-panel.js"])):
+        page = page.replace(f"__{key}__", "\n".join((DOCS/f).read_text(encoding="utf8") for f in files))
+    (OUT/"wall-orders.html").write_text(page, encoding="utf8")
+
     print(f"{len(walls)} walls in {OUT}")

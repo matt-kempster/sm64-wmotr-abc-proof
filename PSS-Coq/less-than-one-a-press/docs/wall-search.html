@@ -1,0 +1,79 @@
+<section id="explore">
+<div class="tag">ROUTE SEARCH &nbsp; / &nbsp; UP TO 64 TURNS</div>
+<h2>Find a sequence between two states</h2>
+<div class="presets">
+<label>Example<select id="scenario">
+<option value="natural-997">Controller · 14 turns via 997</option>
+<option value="5057-1130">Prepared · 6 turns via 1009</option>
+<option value="window">Compare · search from 1205 to 1191</option>
+<option value="5057-unchanged">Unchanged · coast after 1191</option>
+<option value="bypass-target">Challenge · reach 1189 without the second edit</option>
+<option value="sector">Challenge · wider 1189 exit sector</option>
+<option value="sweep">Explore · all 65,536 post-1191 headings</option>
+</select></label>
+<label>Method<select id="method"><option value="ground">Ground replay · sample starts</option>
+<option value="boxes">Wall regions · enumerate orders</option></select></label>
+<button id="resetPlan">Reload example</button>
+</div>
+<p class="hint" id="provenance"></p>
+<div id="searchInputs">
+<div class="pair">
+<fieldset><legend>Start after movement</legend>
+<div class="triple">
+<label>X<input type="number" step="any" id="sx"></label>
+<label class="vertical">Y<input type="number" step="any" id="sy"></label>
+<label>Z<input type="number" step="any" id="sz"></label>
+<label>Speed<input type="number" step="any" id="sspeed"></label>
+<label>Facing<input type="number" id="syaw"></label>
+<label>Sample<input type="number" id="ssample"></label>
+<label>X, Z ±<input type="number" step="any" id="radius"></label>
+<label>Facing ±<input type="number" id="spread"></label>
+<label class="vertical">Grid step<input type="number" step="any" id="grid"></label>
+</div></fieldset>
+<fieldset><legend>Required exit</legend>
+<div class="triple">
+<label>X<input type="number" step="any" id="ex"></label>
+<label class="vertical">Y<input type="number" step="any" id="ey"></label>
+<label>Z<input type="number" step="any" id="ez"></label>
+<label>Speed<input type="number" step="any" id="espeed"></label>
+<label>Facing<input type="number" id="eyaw"></label>
+<label>Updates ≤<input type="number" id="ticks"></label>
+<label>X, Z ±<input type="number" step="any" id="tolXZ"></label>
+<label>Facing ±<input type="number" id="yawTol"></label>
+<label>Speed ±<input type="number" step="any" id="speedTol"></label>
+<label class="vertical">Y ±<input type="number" step="any" id="tolY"></label>
+</div></fieldset>
+</div>
+<div class="limits">
+<label>Turns ≥<input type="number" id="minTurns"></label>
+<label>Turns ≤<input type="number" id="maxTurns"></label>
+<label>XZ travel ≤<input type="number" step="any" id="distance"></label>
+<label>Final wall IDs<input id="last" placeholder="Any or coast"></label>
+<label>Turn pool<select id="which"><option value="all">All 606</option><option value="local">60 near T11</option><option value="custom">My list</option></select></label>
+</div>
+<label id="listed" hidden>Allowed wall IDs, including the final turn<input id="custom" placeholder="1135 1009 1205 1014 1201 1191"></label>
+<div id="boxTools" class="pair" hidden>
+<label>Wall padding per X, Z side<input type="number" step="any" id="pad"></label>
+<label>Total correction allowance<input type="number" step="any" id="extra"></label>
+<label>Wall Y ≥<input type="number" step="any" id="wallLow"></label>
+<label>Wall Y ≤<input type="number" step="any" id="wallHigh"></label>
+</div>
+<p class="hint" id="modelNote"></p>
+<details><summary>Search limits and assumptions</summary>
+<p class="hint">Both methods lose one unit of speed magnitude per update. Enter signed speed and signed 16-bit facing. A negative speed moves opposite the facing. A range of ±32768 tries every yaw. A final wall list requires a turn on one of those walls on the exit update. Clear it to allow coasting. Repeated turns on the same wall are allowed. The pool only restricts turns.</p>
+<p class="hint">Regional search uses expanded XZ rectangles and a distance lower bound. Only triangles whose vertical span overlaps the wall Y interval can turn. Floor heights and actual collisions are unknown. Replay checks four quarters per movement on static geometry, stops on unsupported steps and counts XZ distances between completed updates. Neither tests controller access, action changes or the pickup.</p>
+<label>Work limit per run, up to 50 million<input id="limit" type="number"></label>
+<p class="hint">One unit is a movement in replay, or a wall and timing test or final check in regional search. The search also stops at 10,000 distinct orders. If a search stops early, narrow the wall pool, the starting range or the number of turns. The local pool uses the 60 triangles in the report.</p>
+</details>
+</div>
+<div class="runbar"><button id="go" class="primary">Search routes</button><button id="cancel" disabled>Stop</button><span class="hint" id="runInfo"></span></div>
+<div id="summary" role="status" aria-live="polite"></div>
+<div id="matches" hidden>
+<label>Inspect a route<select id="choice"></select></label>
+<p class="hint" id="explainTrace"></p>
+<div id="plot"></div>
+<div class="scroll"><table><thead id="traceHead"></thead><tbody id="trace"></tbody></table></div>
+<button id="replayOne">Replay from center at this heading</button>
+<button id="sendOrder">Check this order backward ↓</button>
+</div>
+</section>
