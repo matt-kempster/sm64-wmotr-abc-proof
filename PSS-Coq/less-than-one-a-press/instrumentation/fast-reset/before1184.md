@@ -73,7 +73,7 @@ The full build and assumption audit passed. All 46 modules feed the capstone. Ro
 
 ## Next controller test
 
-The 1041 contact already has enough speed. Repeating the same 1191 → 1041 reflections cannot give the desired exit direction. Look for a different action or extra contact **between 1191 and 1041** that changes the sign or heading while retaining speed. Compare against the four-update path from (1358.295, −6423.378) at −319.776733 to the glancing contact on 1516. Only four units of speed are available to lose on that timing. A separate issue is reaching the earlier 1205 preparation from the 1008 side.
+**[Follow-up on both leads](after1191.md).** Controller inputs reach 1205 from 1008 and 1009. The alternative through 997 feeds two prepared pickups. A single extra ordinary reflection before 1041 is excluded for the tested headings. The [next test](after1191.md#next-test) compares the controller turn on 997 with the faster prepared exit while keeping the unresolved late change separate.
 
 ## Finite searches and reproduction
 
