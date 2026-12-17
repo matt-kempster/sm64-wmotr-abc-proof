@@ -78,16 +78,57 @@ Proof.
         apply IZR_le. lia.
 Qed.
 
+(** Earlier targets on the schedule starting at 376.783966...
+    Each row is independent. Use a slightly higher crossing cap and
+    round the requested final magnitudes down. *)
+Definition fast_bound d :=
+  forall mx x z v s l e,
+    on_road d mx x z l -> steps v s l e -> v <= 376784/1000 ->
+    (1004 <= x -> -5514 <= z -> 3377/10 <= s -> 256 < e) /\
+    (1309 <= x -> -5639 <= z -> 3367/10 <= s -> 190 < e) /\
+    (1615 <= x -> -5765 <= z -> 3357/10 <= s -> 125 < e) /\
+    (1866 <= x -> -5858 <= z -> 3347/10 <= s -> 15 < e).
+
+Lemma fast_checked d : data d = true -> fast_bound d.
+Proof.
+  intros H mx x z v s l e Road Moves V.
+  pose proof (length_bound _ _ _ _ _ H Road).
+  repeat split; intros X Z S.
+  - pose proof (at_most _ _ _ _ 39 _ Moves V ltac:(lra) ltac:(lra)). lra.
+  - pose proof (at_most _ _ _ _ 40 _ Moves V ltac:(lra) ltac:(lra)). lra.
+  - pose proof (at_most _ _ _ _ 41 _ Moves V ltac:(lra) ltac:(lra)). lra.
+  - pose proof (at_most _ _ _ _ 42 _ Moves V ltac:(lra) ltac:(lra)). lra.
+Qed.
+
+(** Two tests from intermediate positions. Here the first step is the
+    NEXT movement. No cut or heading premise is needed. dx,dz are the
+    differences of endpoint coordinates, with signs. *)
+Definition remaining :=
+  forall dx dz v s l e, chord dx dz <= l -> steps v s l e ->
+    (2801 <= dx -> dz <= -1977 -> v <= 337784/1000 -> 3287/10 <= s -> 93 < e) /\
+    (2254 <= dx -> 1046 <= dz -> v <= 324784/1000 -> 3197/10 <= s -> 551 < e).
+
+Lemma remaining_checked : remaining.
+Proof.
+  intros dx dz v s l e L Moves. split; intros X Z V S.
+  - pose proof (project dx dz 81600 (-57700) ltac:(lra)).
+    pose proof (at_most _ _ _ _ 9 _ Moves V ltac:(lra) ltac:(lra)). lra.
+  - pose proof (project dx dz 90700 42100 ltac:(lra)).
+    pose proof (at_most _ _ _ _ 5 _ Moves V ltac:(lra) ltac:(lra)). lra.
+Qed.
+
 Definition boundary :=
   code = true /\ maps = true /\ route_bound InsideRail.jp /\ route_bound InsideRail.us /\
-  later_bound InsideRail.jp /\ later_bound InsideRail.us.
+  later_bound InsideRail.jp /\ later_bound InsideRail.us /\
+  fast_bound InsideRail.jp /\ fast_bound InsideRail.us /\ remaining.
 Theorem checked : boundary.
 Proof.
   pose proof maps_checked as M.
   split; [exact code_checked|]. split; [exact M|].
   unfold maps in M. apply andb_true_iff in M as [U J].
   exact (conj (estimate _ J) (conj (estimate _ U)
-    (conj (later_checked _ J) (later_checked _ U)))).
+    (conj (later_checked _ J) (conj (later_checked _ U)
+    (conj (fast_checked _ J) (conj (fast_checked _ U) remaining_checked)))))).
 Qed.
 End Lip1189.
 
