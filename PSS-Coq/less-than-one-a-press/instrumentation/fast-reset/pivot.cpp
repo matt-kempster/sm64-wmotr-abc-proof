@@ -58,7 +58,7 @@ void report(int k,const Count& c){
 }
 int main(int argc,char** argv){
     init();
-    if(argc==2){
+    if(argc==2&&string(argv[1])=="reset"){
         const int west[]={int(-6946.51416015625*2048),int(-5972.99951171875*2048)};
         const int east[]={int(-6741.00048828125*2048),int(-5767.48486328125*2048)};
         for(int i=0;i<2;i++){
@@ -77,6 +77,12 @@ int main(int argc,char** argv){
         return 0;
     }
     M m{-5900.7216796875f,-4563.10302734375f,3817.371826171875f,-376.783966064453125f,0,782};
+    if(argc==2){
+        assert(string(argv[1])=="146");
+        m={-5782.5517578125f,-4587,6475,-383.7767333984375f,0,1795};
+        for(int k=3608;k<=3614;k++)if(frame(m)<0)return 1;
+        m.print();puts("");
+    }
     vector<M> path;
     for(int k=3614;k<=3684;k++){
         path.push_back(m);

@@ -109,7 +109,9 @@ Definition remaining :=
     (2254 <= dx -> 1046 <= dz -> v <= 324784/1000 -> 3197/10 <= s -> 551 < e) /\
     (1255 <= dx -> 1555 <= dz -> v <= 320698/1000 -> 31569/100 <= s -> 88 < e) /\
     (1311 <= dx -> 1678 <= dz -> v <= 320698/1000 -> 31669/100 <= s -> 535 < e) /\
-    (127 <= dx -> 491 <= dz -> v <= 315698/1000 -> 31569/100 <= s -> 191 < e).
+    (127 <= dx -> 491 <= dz -> v <= 315698/1000 -> 31569/100 <= s -> 191 < e) /\
+    (3638 <= dx -> 0 <= dz -> v <= 328784/1000 -> 31869/100 <= s -> 76 < e) /\
+    (2276 <= dx -> 700 <= dz -> v <= 324784/1000 -> 31869/100 <= s -> 126 < e).
 
 Lemma remaining_checked : remaining.
 Proof.
@@ -124,6 +126,10 @@ Proof.
     pose proof (at_most _ _ _ _ 4 _ Moves V ltac:(lra) ltac:(lra)). lra.
   - pose proof (project dx dz 25000 96800 ltac:(lra)).
     pose proof (at_most _ _ _ _ 0 _ Moves V ltac:(lra) ltac:(lra)). lra.
+  - pose proof (project dx dz 100000 0 ltac:(lra)).
+    pose proof (at_most _ _ _ _ 10 _ Moves V ltac:(lra) ltac:(lra)). lra.
+  - pose proof (project dx dz 95500 29300 ltac:(lra)).
+    pose proof (at_most _ _ _ _ 6 _ Moves V ltac:(lra) ltac:(lra)). lra.
 Qed.
 
 Definition boundary :=

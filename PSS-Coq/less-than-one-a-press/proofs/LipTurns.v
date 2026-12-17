@@ -46,6 +46,125 @@ Proof.
   rewrite (SecondTurn.small (-20277-f)) in G by lia. lia.
 Qed.
 
+(** The bend before 1184. The normals and the table index operation
+    belong to the same JP/US data as the preceding tests. *)
+Definition bend_geometry data table :=
+  map (yaw data table)
+    [1201;1022;1026;1027;1031;1184;1196;1185;1186;1187;1188;1041;1045;1189;1190;1191;1192;
+     1135;1007;1204;1015;1008;1205;1014] =
+  map (@Some Z)
+    [13925;-24858;-24858;-30222;-30222;2963;2963;-16058;-16058;
+     -14177;-14177;18756;18756;-10825;-10825;-6135;-6135;
+     7757;-20277;14002;-18776;-24245;9784;-20277].
+
+(** Any number of successful sign-changing turns from a reset.
+    A different yaw assignment during this interval is outside the claim. *)
+Inductive reset_turns : Z -> Prop :=
+| zero : reset_turns 0
+| reflect : forall n a b, reset_turns a -> turns n a b -> reset_turns b.
+
+Lemma even_after f : reset_turns f -> exists j, f = 2*j.
+Proof.
+  intros H. induction H as [|n a b H [j J] [G B]].
+  - exists 0. reflexivity.
+  - unfold bounce, turn in B.
+    destruct (short_spec (n-(a-n))) as [_ [q Q]].
+    exists (n-j+32768*q). lia.
+Qed.
+
+Lemma same_bin a b :
+  Shortcut1194.index a = Shortcut1194.index b ->
+  16*Shortcut1194.index b-65536 <= a <= 16*Shortcut1194.index b-65521.
+Proof.
+  intro H. unfold Shortcut1194.index in *.
+  pose proof (Z.div_mod (65536+a) 16 ltac:(lia)).
+  pose proof (Z.mod_pos_bound (65536+a) 16 ltac:(lia)). lia.
+Qed.
+
+Definition bend_bins :=
+  (forall k h, turns (-10825) k h ->
+    Shortcut1194.index k = Shortcut1194.index (-7617) ->
+    Shortcut1194.index h = Shortcut1194.index (-14033) ->
+    k = -7617 /\ h = -14033 /\ ~ reset_turns k) /\
+  turns 13925 9448 18402 /\ turns (-24858) 18402 (-2582) /\
+  turns 2963 (-2582) 8508 /\
+  turns 18756 (-20422) (-7602) /\ turns (-10825) (-7602) (-14048).
+
+Lemma bins_checked : bend_bins.
+Proof.
+  split; [|unfold turns, passes, bounce, turn, short; vm_compute; intuition discriminate].
+  intros k h [_ B] A C.
+  pose proof (same_bin _ _ A) as X. pose proof (same_bin _ _ C) as Y.
+  change (-7632 <= k <= -7617) in X. change (-14048 <= h <= -14033) in Y.
+  unfold bounce, turn in B. rewrite (SecondTurn.small _) in B by lia.
+  repeat split; try lia. intros P. destruct (even_after _ P). lia.
+Qed.
+
+(** The guard checks the incoming difference. Reflection negates it
+    modulo 65536, so an outgoing glancing direction is also excluded. *)
+Lemma outgoing n a b : turns n a b ->
+  ~ (10922 <= Z.abs (n-b) <= 21845).
+Proof.
+  intros [G B] A. unfold passes in G. apply G.
+  unfold bounce, turn in B.
+  destruct (short_spec (n-(a-n))) as [_ [i I]].
+  destruct (short_spec (n-a)) as [D [j J]].
+  assert (F : short (n-a) + (n-b) = 65536*(j-i)) by lia.
+  lia.
+Qed.
+
+Definition bend_skip :=
+  forall a c g k h n, (n = -16058 \/ n = -14177) ->
+    turns (-24858) a c -> turns n c g -> turns 18756 g k ->
+    turns (-10825) k h -> -18967 <= h <= -11806 -> False.
+
+Lemma skip_checked : bend_skip.
+Proof.
+  intros a c g k h n N A [_ B] [_ C] [_ D] H.
+  apply (outgoing _ _ _ A).
+  unfold bounce, turn in B,C,D.
+  destruct (short_spec (-10825-(k - -10825))) as [_ [i I]].
+  destruct (short_spec (18756-(g-18756))) as [_ [j J]].
+  destruct (short_spec (n-(c-n))) as [_ [l L]].
+  destruct A as [_ E]. unfold bounce, turn in E.
+  destruct (short_spec (-24858-(a - -24858))) as [W _].
+  assert (F : c+h = 2*n-37512-21650+65536*(i-j+l)) by lia.
+  destruct N; lia.
+Qed.
+
+Definition bend_shortcut :=
+  forall a g k h, turns (-6135) a g -> turns 18756 g k ->
+    turns (-10825) k h -> -18967 <= h <= -11806 -> False.
+
+Lemma shortcut_checked : bend_shortcut.
+Proof.
+  intros a g k h A [_ B] [_ C] H.
+  apply (outgoing _ _ _ A). destruct A as [_ E].
+  unfold bounce, turn in B,C,E.
+  destruct (short_spec (-10825-(k - -10825))) as [_ [i I]].
+  destruct (short_spec (18756-(g-18756))) as [_ [j J]].
+  destruct (short_spec (-6135-(a - -6135))) as [G _].
+  assert (F : g-h = 37512+21650+65536*(j-i)) by lia. lia.
+Qed.
+
+(** Controller turn 146, the alternative approach through 1014 and
+    the glancing 1041 contact after the supplied direction on 1201. *)
+Definition bend_146 :=
+  turns 7757 0 15514 /\ turns (-20277) 15514 9468 /\
+  turns 14002 9468 18536 /\ turns (-18776) 18536 9448 /\
+  turns 9784 1876 17692 /\ turns (-20277) 17692 7290 /\
+  turns 13925 7290 20560 /\ turns (-6135) 20560 32706 /\
+  ~ passes 18756 32706 /\
+  (forall a, -32768 <= a <= 32767 -> turns 13925 a 20560 -> a = 7290).
+
+Lemma route_checked : bend_146.
+Proof.
+  unfold bend_146. do 9 (split; [unfold turns, passes, bounce, turn, short;
+    vm_compute; intuition discriminate|]).
+  intros a H [_ B]. unfold bounce, turn in B.
+  destruct (short_spec (13925-(a-13925))) as [_ [i I]]. lia.
+Qed.
+
 Definition sectors d :=
   Shortcut1194.sector d (lower (word 3210739712)) 3414 682 /\
   Shortcut1194.sector d (lower (word 1056964608)) 4438 682.
@@ -173,6 +292,9 @@ Qed.
 Definition boundary :=
   geometry EarlyGround.jp (gvar_init jp_math_util.v_gArctanTable) /\
   geometry EarlyGround.us (gvar_init us_math_util.v_gArctanTable) /\
+  bend_geometry EarlyGround.jp (gvar_init jp_math_util.v_gArctanTable) /\
+  bend_geometry EarlyGround.us (gvar_init us_math_util.v_gArctanTable) /\
+  bend_bins /\ bend_skip /\ bend_shortcut /\ bend_146 /\
   angles /\ from_inner T11Facing.jp /\ from_inner T11Facing.us /\
   direct T11Facing.jp /\ direct T11Facing.us /\
   shallow T11Facing.jp /\ shallow T11Facing.us.
@@ -181,6 +303,10 @@ Theorem checked : boundary.
 Proof.
   split; [unfold geometry; vm_compute; intuition reflexivity|].
   split; [unfold geometry; vm_compute; intuition reflexivity|].
+  split; [unfold bend_geometry; vm_compute; reflexivity|].
+  split; [unfold bend_geometry; vm_compute; reflexivity|].
+  split; [exact bins_checked|]. split; [exact skip_checked|].
+  split; [exact shortcut_checked|]. split; [exact route_checked|].
   split; [exact angles_checked|].
   split; [exact (inner_checked _ Shortcut1194.jp_table)|].
   split; [exact (inner_checked _ Shortcut1194.us_table)|].
