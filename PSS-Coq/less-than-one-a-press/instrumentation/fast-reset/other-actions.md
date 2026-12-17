@@ -6,6 +6,26 @@ The [JP checks](other-actions.py) use controller input only in PSS after the usu
 
 ## Rear wall
 
+### Matched inherited-A comparison
+
+The [two input streams](kick-comparison.py) differ **only in the B press at 3608**. A is held in both before entering PSS. Both use the same raw stick and C-up taps. At 3607 both have −383.783966. A negative value means backward movement relative to Mario's facing.
+
+| Sample | Add B to C-up | C-up alone |
+| --- | --- | --- |
+| 3608 | Jump kick −382.933014 | Walking −382.683960 |
+| 3609 | Request clears at −382.082367 | Request stays on, decelerating at −381.683960 |
+| 3614 | In the air | −376.683960 |
+| 3615 | In the air | Stops at Z = 4168 |
+| 3616 | In the air | Stationary first person |
+| 3618–3621 | Landing at −374.431061 | Zero |
+| 3622 | Walking at −373.331055 | Zero |
+
+The kick lets Mario stay near the rear wall and delay his departure. The alternate line moves out earlier at X = −5741.882, reaches the wall beside the chute opening and stops. This comparison holds the later inputs fixed. A different no-kick setup can retain speed, including the [ordinary fast departure](README.md).
+
+The two local gameplay captures use the JP ROM and the level selector with A already held. A separate JP Wafel replay starts at the castle warp. For each branch the captured game's action, signed speed, position, floor height and facing match that replay on every sample from 34 through 3711. The first visible difference occurs at 3608. The real-time comparison has audio from the kick side. The silent replay shows each game frame eight times. Both show signed forward speed, recorded inputs and the C-up request from the synchronized replay.
+
+### Attack with A held or released
+
 Use fast44 through 3606, then (8, −56) on 3607. On 3608 press B and C-up together with (0, 127). Keep that stick through 3618 with no additional buttons. Center on 3619–3621, then tap C-up at (0, 127) on 3622, use (0, −120) on 3623 and center.
 
 | Sample | Inherited A | A up |
@@ -39,4 +59,5 @@ Use the [guide variables](../../docs/guide.md) from the workspace root with the 
 
 ```powershell
 & $python -B "$pss/instrumentation/fast-reset/other-actions.py" 'build/pss-tyler/into1044/fast44.m64' --scan
+& $python -B "$pss/instrumentation/fast-reset/kick-comparison.py" $movie build/pss-tyler/kick-film
 ```
