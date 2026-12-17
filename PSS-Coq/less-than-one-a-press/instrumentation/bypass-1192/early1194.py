@@ -126,7 +126,8 @@ def check(movie,held):
     # A separate comparison with the earlier -6858 shortcut.
     turns(-6858)
     base = g.save_state()
-    for speed,b in [(None,-14033),(338.09375,None),(338.09375,-14064),(338.25,-14048)]:
+    for speed,b in [(None,-14033),(338.09375,None),(338.09375,-14064),
+                    (338.08819580078125,-14064),(338.25,-14048)]:
         g.load_state(base)
         if speed is not None:
             g.write("gMarioState.forwardVel",speed)
@@ -136,6 +137,11 @@ def check(movie,held):
         for j in range(1,4 if success else 5):
             tick()
             show(3671+j)
+            if speed==338.08819580078125:
+                if j<3:
+                    assert not walls()
+                else:
+                    assert ENTRY["pushes"](g)[0]["from"]==[918.999755859375,-2308.776123046875,-5600.24365234375]
             assert pair()==(success and j==3)
         if success:
             assert walls()==[903,1034] and read("action")==E["AIR"]
