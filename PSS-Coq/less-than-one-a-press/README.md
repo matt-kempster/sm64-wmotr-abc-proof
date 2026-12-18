@@ -2,6 +2,8 @@
 
 Can Mario break the box and take its star with less than one A press?
 
+**[Which steering actions keep speed?](docs/yaw-costs.md)** A single ordinary ground slide cannot produce exactly +20560 on the fixed 13-turn return from −7498. Twelve other angles in the movement bin pass a table check. New JP comparisons show how the last airborne stick can shift a neutral landing by 70.719 X units without changing facing, although wall 735 still blocks Z travel. The [angle calculator](docs/yaw-costs.py) checks other fixed orders.
+
 **[Movement techniques](docs/techniques.md) and [which headings can reach wall 1201](docs/yaw1201.md).** The new Rocq checks invert ordinary turns and bound steering through an entire wall order. JP inputs reach travel yaw +20560 there while facing −12208 and moving backward at −265.358. The prepared pickup uses positive +329.777 and facing +20560 there, then another supplied change by 1041. The [source index](docs/technique-index.md) and two newly tested slide exits broaden the search.
 
 **[Route inventory for nim’s T11](docs/t11-routes.md)** compares 14 overlapping approaches and entry points. Twelve include a verified box-star pickup after supplying state. No continuous controller replay connects the ordinary warp to the pickup, and no proof rules out the whole task. The [interactive comparison](docs/t11-map.py) filters routes by wall, action, outcome and type of evidence. The [movement checklist](docs/t11-routes.md#movement-options-to-keep-in-the-search) records which controls require an earlier change of action.

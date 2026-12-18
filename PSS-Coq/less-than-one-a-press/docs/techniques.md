@@ -14,6 +14,8 @@ This is a source inventory and a set of tested combinations. The scan cannot enu
 
 ## Controller techniques to carry forward
 
+The [speed and access reference](yaw-costs.md) classifies the direct writers, sets out conditional exclusions and explains when changing only the last airborne input is useful.
+
 | Situation | Control and effect | Constraint or diagnostic |
 | --- | --- | --- |
 | [Ledge setup](../instrumentation/east-charge/README.md) | B rollout onto the beam, grab floor 895 by 1050 and climb slowly. Select backward stomach sliding by the angle relative to downhill. | A freefall return and a butt-slide return at the same position can charge differently. |
@@ -56,13 +58,16 @@ The [rollout sweep](../instrumentation/fast-reset/rollout20560.py) tested every 
 
 On the other line Z plus C-up with (−100, −3) turns −1646 into −2158 at −347.102 on 3628. Centering gives braking at −345.702, still −320.575 at 3654. Wall 1139 stops the route. All 65,536 B sticks tested with inherited A on 3655 give a butt slide and at most 90.001 horizontal velocity. That last result is specific to one saved state.
 
+## Neutral landing attack confirmed
+
+Fresh neutral B after the backward rollout gives a jump kick with inherited A and a +10 stationary punch with A up. On a subsequent moving landing, neutral input preserves the last air vector instead of stopping Mario. See the [two landing comparisons](yaw-costs.md#neutral-input-can-preserve-or-destroy-a-charge) and stationary 839–901, object 146–169.
+
 ## Candidates from source that still need a route
 
 Line numbers below refer to `reference-sm64-decomp/src/game`. These are reasons to test a state, with no assumption that it is reachable at high speed.
 
 * **Positive crouch slide to slide kick.** Check B while the signed speed meets the positive threshold of 10. The slide kick can retain forward speed, set vertical velocity to 12 and bounce on a first descent. See `mario_actions_moving.c` 1452–1486, `mario.c` 875–880 and `mario_actions_airborne.c` 1580–1628. The negative-speed kick above uses a different branch.
 * **Ledge redirects.** The walk-off climb-down test uses signed speed below 10 and a drop exceeding 160. Large backward speed therefore merits a test. Fast climbing can also occur without pressing A if clearance and the floor behind the ledge qualify. Check `mario_actions_moving.c` 100–135 and `mario_actions_automatic.c` 543–595. Recheck speed after the grab.
-* **Neutral landing attack.** Try B during freefall-land stop and check the held-A kick branch while neutral. See `mario_actions_stationary.c` 839–901 and `mario_actions_object.c` 146–169. A landing stop may already cost the speed.
 * **Sign alignment and object contact.** Test B while eligible near the sign at (3580, 6140, −5180). The reading action turns toward the sign over 11 updates. See `interaction.c` 1669–1720 and `mario_actions_cutscene.c` 496–533. This is an early setup possibility. The switch and box also require separate object collision checks.
 * **Slope reset.** The steep-floor push in `mario_step.c` 158–169 assigns a floor-relative facing with speed magnitude 16. It could prepare a later charge. It cannot retain a 300-speed approach on that branch.
 

@@ -60,6 +60,43 @@ def inspect():
     return sources,acts,switches,hits
 
 
+# Classify the site that actually writes yaw. A function may have other
+# reachable branches. New writer names must be reviewed before publication.
+YAW_GROUPS = (
+    ("Walking", "Flat high-speed walk retains backward speed less about 1.1. Positive speed is capped at 48 before slope effects.", "update_walking_speed"),
+    ("Ground slide", "Requires a slide update. Facing turns by at most 512. The stored vector can be capped on that update.", "update_sliding_angle"),
+    ("Air turn", "Airborne butt slide or its holding variant, with analog input and no horizontal wind. Speed and yaw draw on the same stick.", "update_air_with_turn"),
+    ("Wall response", "Read the caller and last wall. Very slippery deceleration can keep magnitude. A hard air collision normally leads to a stop or knockback.", "mario_bonk_reflection common_air_action_step"),
+    ("Saved wall angle", "Sidestep then braking entry with action state 1. Movement on the next dispatch decides whether the speed survives.", "begin_braking_action"),
+    ("Idle copy", "An eligible idle analog exit assigns intended yaw. The usual stationary step zeroes speed if executed first.", "check_common_idle_cancels"),
+    ("Sign alignment", "B with a readable sign and eligible pose. Alignment over 11 updates. High-speed access remains open.", "act_reading_sign"),
+    ("Slow reset", "Turnaround copy at 8 or magnitude below 18. Steep-floor push at magnitude 16. Ledge hang normally stops or drops at −8.", "begin_walking_action mario_push_off_steep_floor check_ledge_climb_down check_ledge_grab"),
+    ("New A edge", "The facing writes on these jump and wall-kick paths require a fresh press on the ordinary approaches. The non-kick wall response is separate.", "set_steep_jump_action set_mario_action_airborne check_wall_kick act_air_hit_wall"),
+    ("Object dependency", "Needs the corresponding held object, attacker, shell, grabbable target, NPC, cannon, pole or rotating surface. No applicable ordinary PSS trigger identified.", "mario_check_object_grab bully_knock_back_mario unused_determine_knockback_action determine_knockback_action check_object_grab_mario act_riding_hoot act_holding_pole act_climbing_pole act_grab_pole_fast act_top_of_pole act_grabbed act_in_cannon act_reading_npc_dialog update_shell_speed act_holding_bowser check_common_hold_idle_cancels apply_platform_displacement"),
+    ("Other environment or ability", "Requires wind, lava, burning, twirling, flight, hanging, water or a related ability without a known normal PSS entry.", "interact_strong_wind lava_boost_on_wall update_lava_boost_or_twirling update_flying_yaw update_hang_moving act_burning_ground act_twirl_land update_swimming_yaw act_caught_in_whirlpool update_metal_water_walking_speed update_metal_water_jump_speed act_metal_water_falling act_hold_metal_water_falling"),
+    ("Outside the approach", "Initialization, debug, door, different course, save menu or already collecting a star.", "init_mario handle_save_menu act_debug_free_move act_star_dance act_star_dance_water act_unlocking_key_door act_unlocking_star_door act_entering_star_door act_going_through_door act_bbh_enter_spin act_bbh_enter_jump jumbo_star_cutscene_falling jumbo_star_cutscene_flying"),
+)
+
+
+def yaw_index(hits):
+    writers = {fn: len(fields.get("faceAngle[1]", ())) + len(fields.get("faceAngle[*]", ()))
+               for (_, fn), fields in hits.items()
+               if "faceAngle[1]" in fields or "faceAngle[*]" in fields}
+    names = [fn for _, _, group in YAW_GROUPS for fn in group.split()]
+    if len(set(names)) != len(names) or set(names) != set(writers):
+        raise ValueError(f"Review yaw writer groups. Difference: {set(names) ^ set(writers)}")
+    result = ["", "## Facing changes by access condition", "",
+              f"{sum(writers.values())} direct writes in {len(writers)} functions, including the whole-array copy. "
+              "The groups summarize a manual source review. The generator checks coverage of the writer names. "
+              "See [speed costs and evidence](yaw-costs.md) before excluding a route.", "",
+              "| Group | Sites | Access and cost | Functions |", "| --- | ---: | --- | --- |"]
+    for label, note, group in YAW_GROUPS:
+        funcs = group.split()
+        count = sum(writers[fn] for fn in funcs)
+        result.append(f"| {label} | {count} | {note} | " + ", ".join(f"`{fn}`" for fn in funcs) + " |")
+    return result
+
+
 def generate():
     src,acts,dispatch,hits=inspect()
     counts=Counter(g for g in acts.values())
@@ -82,6 +119,7 @@ def generate():
     unexpected=sorted(dispatch.keys()-acts.keys())
     if unexpected:
         out.extend(["","Additional labels in dispatch include "+", ".join(unexpected)+"."])
+    out.extend(yaw_index(hits))
     out.extend(["","## Direct writes","",
                 "The scan includes "+", ".join(f"`{n}`" for n in sorted(src))+". "
                 "It counts assignments to the named fields and calls to the forward speed helper. "

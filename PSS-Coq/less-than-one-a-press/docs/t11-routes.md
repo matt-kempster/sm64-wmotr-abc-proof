@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Steering costs and access](yaw-costs.md).** All 76 direct facing writes in the source index now have an access classification. The [slide proof](../proofs/YawCosts.v) excludes four angles including exact +20560 for one ordinary slide on the 13-turn order. The [air proof](../proofs/YawDynamics.v) separates a sideways push from a facing change. The tested 420 substitutions around 783 and 1201 produced no movement or action change. On a different prefix, a neutral landing retained −323.819 for three updates. Wall 735 absorbed the Z component.
+
 **[Which yaws are possible at 1201?](yaw1201.md)** The controller produces the exact travel direction +20560 at −265.358 with facing −12208. Positive-speed facing +20560 remains open. The Rocq inverse gives +7290 just before an ordinary turn there. Two controller approaches can select every required starting yaw, but their wall orders change. See the [technique guide](techniques.md) for the first steered dive slide into a backward rollout, the crouch slide into a jump kick and the remaining source candidates.
 
 **[Changing the 1026 crossing](../instrumentation/fast-reset/air1026.md).** Controller inputs reach 1184 at +321.783966 and 1509 at +316.783966. All 25,446 modeled crossings from the new stick tests climbed on every quarter. [Rocq](../proofs/Crossing1026.v) excludes the two known pickup heading bins after five ordinary movements from yaw +8508 within the checked position and travel bounds. A supplied glancing approach restores steering by 3673 but exits east.
@@ -39,7 +41,7 @@ The [interactive comparison](t11-map.py) lets you filter the index, inspect indi
 
 ## Which approach to test next
 
-**1. Preserve position and speed while aiming for positive +20560 at [1201](yaw1201.md).** A single ordinary walk anywhere on the five-turn order from zero falls short by at least 110 yaw units. The 997 approach needs only 404 units of correction, but applying it at the mouth changes the fifth turn from 783 to 770. The [prepared return](../instrumentation/fast-reset/before1184.md) still needs a second change near 1041.
+**1. Check the [action and speed costs](yaw-costs.md) before requiring positive +20560 at 1201.** Immediately after 783 a positive ordinary walk is capped at 48. One ground slide in the original order cannot supply +404, although +406, +412 and +418 survive the angle test there. The tested substitutions cannot activate these changes at that checkpoint. The [prepared return](../instrumentation/fast-reset/before1184.md) still needs another change near 1041.
 
 **Keep [1041 → 1189](#7-enter-at-1041) as a second entry into the finish.** The [six-quarter check](../instrumentation/fast-reset/yaw1512.md) excludes ordinary grounded deceleration into the exact assisted 3679 state. The [new action checks](../instrumentation/fast-reset/movement1512.md) regain air steering after passing the target. Test nearby positions or the [1186 approach](../instrumentation/fast-reset/feed1191.md#targets-for-controller-searches). Rank position errors separately along and across the wall. In the [inverse search](../instrumentation/fast-reset/inverse1041.md), starts hundreds of units apart worked with under one unit of variation along 1041 in the clear grid.
 

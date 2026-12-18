@@ -6,6 +6,8 @@
 
 ## Searching controller inputs
 
+For a fixed order, the [steering check](yaw-costs.md#reproduction) uses the Rocq wall table and both regional arctangent tables. It reports the sign and required correction at each placement, including positive walk caps. The controller panel includes the two landing-stick comparisons and the −405 crouch slide.
+
 Run `build/pss-tyler/start-wall-search.cmd` in the workspace and open the address it prints. The [runner](wall-live.py) serves this calculator on this computer only at `http://127.0.0.1:8741/`. It stops after 60 idle minutes or Ctrl+C. The standalone HTML can inspect saved JP results, export a job and run all three geometry tools offline. New controller searches need the JP Wafel runtime and local opening movie. The controller calculator uses no US replays.
 
 **Controller inputs** starts from [one of thirteen checkpoints](../instrumentation/fast-reset/controller_starts.py). Twelve use only controller inputs from the normal PSS window warp after the prepared castle approach. Choose inherited A, A up or both. An optional release applies before the specified relative update and stays released. A fresh A press is excluded. The remaining checkpoint is a separately labeled **prepared comparison** after +1130 on 3629 and −7408 on 3674. Extending a prepared branch retains that history. It cannot establish controller access to the launch.
@@ -138,7 +140,7 @@ The first two tie in position and separate after the 1041 turn. The last is clos
 
 Yaw is cyclic. +32767 and −32768 are neighbors. A maximum numeric yaw would tell us little. A wall’s normal, the incoming facing and the speed sign are all important.
 
-1. At a proposed ordinary sign-changing reflection, take the signed 16-bit difference between normal and facing. An absolute difference of **10922 through 21845 inclusive** makes a glancing contact. A push can still move Mario.
+1. At a proposed ordinary sign-changing reflection, take the signed 16-bit difference between normal and facing. An absolute difference of **10922 through 21845 inclusive** makes a glancing contact. A push can still move Mario. Missing floors and insufficient clearance can return a wall code earlier. Keep [these cases](yaw-costs.md#cases-to-keep-outside-the-ordinary-reflection-model) outside this rule.
 2. For a true turn, the new facing is twice the normal minus the old facing, wrapped to signed 16 bits. The speed changes sign. The same calculation recovers the required incoming facing from the desired exit. The game uses the facing for the guard. Negative forward speed reverses the nominal travel direction.
 3. A turn order lists only the walls that change facing. On the new route seven pushes on 997 can precede a turn on 1009 in the same update. Treating 997 as a turn in that update gives the wrong prediction.
 4. Check speed and position separately. A passing order might require a wall behind Mario, a floor he cannot stand on, or more travel than his speed permits. An airborne or action-driven heading change needs a different analysis.
