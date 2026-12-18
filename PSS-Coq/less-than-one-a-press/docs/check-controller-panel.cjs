@@ -20,7 +20,7 @@ function panel(live,fetch) {
 function change(field,value) {field.value=value;field.onchange();}
 const {controllerCases,controllerDemos,studies,studyResults,fields:f}=panel(false);
 assert.equal(Object.keys(controllerCases).length,13);
-assert.equal(Object.keys(studies).length,30);
+assert.equal(Object.keys(studies).length,36);
 assert.equal(f.jpGo.disabled,true);
 assert.equal(f.jpLab.hidden,false);
 assert.equal(f.explore.hidden,true);
@@ -152,6 +152,25 @@ for (const [id,times,order] of [
       assert.equal(path.at(-1).speed,-299.67633056640625);
       assert.equal(path.at(-1).yaw,-28977);
     }
+  }
+}
+for(const [id,t,speed,yaw,floor,order] of [
+  ["east-3605",3608,-380.0985412597656,-24576,1652,[]],
+  ["west-1128",3678,297.88385009765625,7753,1507,[770,779,770,1128,1209,1055,1007,1201,1193]],
+  ["west-1001-38",3678,-295.4716491699219,-28809,1508,[770,779,770,1130,1139,1001,1198,1191]],
+  ["direct-14485",3674,316.58746337890625,8508,1509,[1135,1007,1204,1015,1201,1026,1184]],
+  ["side-588",3687,301.88385009765625,-58,1501,[770,779,770,772,1212,1059,1007,1202,1191]],
+  ["repeat-41481",3678,311.72174072265625,-4196,1513,[1136,1008,1200,1193,1188]]
+]){
+  change(f.jpStudy,id);
+  if(!studyResults[id])continue;
+  assert.equal(studyResults[id].runs.length,2);
+  for(const branch of studyResults[id].runs) {
+    assert.equal(branch.hits,1);
+    const trace=branch.rows[0].trace;
+    const p=trace.at(-1);
+    assert.deepEqual([p.sample,p.speed,p.yaw,p.floor],[t,speed,yaw,floor]);
+    assert.deepEqual(trace.filter(q=>q.events.includes("reverse")).map(q=>q.wall),order);
   }
 }
 for (const [id,speed,yaw,order] of [

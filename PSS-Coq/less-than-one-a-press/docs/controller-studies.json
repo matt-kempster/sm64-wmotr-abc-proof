@@ -67,6 +67,96 @@
       "rank": "earliest"
     }
   },
+  "east-3605": {
+    "title": "Start the rear turn on 3605",
+    "description": "Release a cycle early. Walking begins at −383.399, then Mario falls through the east corner at −380.099.",
+    "query": {
+      "start": "charge-982",
+      "program": "1 - 9 -83\n1 - -14 -120\n14 - -20 -118\n4 - 0 -120\n3 - 0 0\n1 - 19 -65\n1 - 38 -31\n1 - 36 -25\n1 - 121 -64",
+      "ticks": 27,
+      "after": 27,
+      "yaw": -24576,
+      "angle": 0,
+      "history": "both",
+      "tail": "center",
+      "rank": "earliest"
+    }
+  },
+  "west-1128": {
+    "title": "Turn west and leave through 1128",
+    "description": "The earlier C-up preserves −357.884 at yaw −5673. Watch the fourth turn change to 1128 and the approach to 1193.",
+    "query": {
+      "start": "early-770",
+      "program": "1 - -17 -118\n1 - -28 -117\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -114 -120\n1 - -123 -107\n1 - -128 -92\n1 - -124 -73\n1 - -123 -58\n1 - -127 -46\n1 CL -117 -31\n1 - -127 -119\n1 - -100 -68\n1 - -120 -66\n1 - -124 -54\n1 - -124 -41\n1 - -115 -27\n1 - -119 -127\n1 - -123 -109\n1 - -120 -88\n1 - -125 -75\n1 - -118 -57\n1 - -126 -47\n1 CU -73 -126\n1 - 0 -120",
+      "ticks": 90,
+      "after": 30,
+      "yaw": -5673,
+      "angle": 0,
+      "history": "both",
+      "tail": "center",
+      "rank": "earliest"
+    }
+  },
+  "west-1001-38": {
+    "title": "Keep all eight turns at −355.472",
+    "description": "The 3594 west walk reaches the desired yaw and all eight walls. The approach is still five movements late.",
+    "query": {
+      "start": "early-770",
+      "program": "1 - -17 -118\n1 - 87 38\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -94 32\n1 - -76 24\n1 - -90 38\n2 - -94 32\n1 - -93 2\n1 - -95 6\n1 - -99 36\n1 - -95 32\n1 - -127 61\n1 - -128 54\n1 - -128 57\n1 - -97 37\n1 - -16 127\n1 - -53 47\n1 - -18 76\n1 - -115 19\n1 - -44 81\n1 - -46 -126\n1 - -31 -107\n1 CU -43 -128\n1 - 0 -120",
+      "ticks": 90,
+      "after": 30,
+      "yaw": -5673,
+      "angle": 0,
+      "history": "both",
+      "tail": "center",
+      "rank": "earliest"
+    }
+  },
+  "direct-14485": {
+    "title": "Skip 1191 on the way to 1509",
+    "description": "After 1184, Mario has +316.587 at yaw +8508. This trace keeps the controller yaw. Only the separate prepared test supplies −14032.",
+    "query": {
+      "start": "charge-982",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 - -32 -106\n1 - -71 -85\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 CU 9 -31\n1 - 0 -120",
+      "ticks": 93,
+      "after": 93,
+      "yaw": 8508,
+      "angle": 0,
+      "history": "both",
+      "tail": "center",
+      "rank": "earliest"
+    }
+  },
+  "side-588": {
+    "title": "Reach 1191 through wall 1202",
+    "description": "Reach a positive departure from 1191 at +301.884. Compare the resulting yaw −58 with the desired −7438.",
+    "query": {
+      "start": "charge-982",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 - -17 -118\n1 - -28 -117\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -94 32\n1 - -76 24\n1 - -90 38\n2 - -94 32\n1 - -93 2\n1 - -95 6\n1 - -99 36\n1 - -95 32\n1 - -127 61\n1 - -128 54\n1 - -128 57\n1 - -97 37\n1 - -16 127\n1 - -53 47\n1 - -18 76\n1 - -115 19\n1 - -44 81\n1 - -74 -125\n1 CU -62 -128\n1 - 0 -120",
+      "ticks": 106,
+      "after": 106,
+      "yaw": -58,
+      "angle": 0,
+      "history": "both",
+      "tail": "center",
+      "rank": "earliest"
+    }
+  },
+  "repeat-41481": {
+    "title": "Approach 1191 from wall 1193",
+    "description": "The controller reaches 1507 at −314.722. At that point the prepared test changes −24158 to −4832. This replay shows the unchanged approach.",
+    "query": {
+      "start": "charge-982",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n1 - 0 -117\n1 - 11 -124\n1 - -116 -78\n1 - -28 -117\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -10 -128\n1 - -128 -128\n1 - -127 -105\n1 - -126 -86\n1 - -128 -71\n1 CU -69 -122\n1 - 0 -120",
+      "ticks": 97,
+      "after": 94,
+      "yaw": -24158,
+      "angle": 0,
+      "history": "both",
+      "tail": "center",
+      "rank": "earliest"
+    }
+  },
   "fast-1001": {
     "title": "Keep the speed on row 13292",
     "description": "The fast sidestep reaches −371.642700 at yaw 0 on 3618. Mario goes to 1135 with centered input. Compare the separate prepared wall search with supplied yaw −5673.",
