@@ -67,6 +67,34 @@
       "rank": "earliest"
     }
   },
+  "fast-1001": {
+    "title": "Keep the speed on row 13292",
+    "description": "The fast sidestep reaches −371.642700 at yaw 0 on 3618. Mario goes to 1135 with centered input. Compare the separate prepared wall search with supplied yaw −5673.",
+    "query": {
+      "start": "charge-982",
+      "program": "19 base\n1 - 5 -122\n1 - -51 -121\n1 - -100 -14\n3 base\n1 CU -112 -124\n1 - 0 -120",
+      "ticks": 56,
+      "after": 37,
+      "yaw": 0,
+      "angle": 0,
+      "history": "both",
+      "rank": "earliest"
+    }
+  },
+  "west-1001": {
+    "title": "Reach 1001 at the requested −5664 approach",
+    "description": "The west walk sets yaw −5664 on 3618 and turns on 1001, 1198 and 1191. Inspect the speed lost before each turn.",
+    "query": {
+      "start": "early-770",
+      "program": "1 base\n1 - 100 40\n23 base\n1 CU -42 -125\n1 - 0 -120",
+      "ticks": 90,
+      "after": 30,
+      "yaw": -5664,
+      "angle": 0,
+      "history": "both",
+      "rank": "earliest"
+    }
+  },
   "1136": {
     "title": "Recover from the 1136 drop",
     "description": "Vary the first two freefall controls. Look for any landing within ten updates.",

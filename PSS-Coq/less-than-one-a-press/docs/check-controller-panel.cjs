@@ -20,7 +20,7 @@ function panel(live,fetch) {
 function change(field,value) {field.value=value;field.onchange();}
 const {controllerCases,controllerDemos,studies,studyResults,fields:f}=panel(false);
 assert.equal(Object.keys(controllerCases).length,13);
-assert.equal(Object.keys(studies).length,26);
+assert.equal(Object.keys(studies).length,28);
 assert.equal(f.jpGo.disabled,true);
 assert.equal(f.jpLab.hidden,false);
 assert.equal(f.explore.hidden,true);
@@ -152,6 +152,22 @@ for (const [id,times,order] of [
       assert.equal(path.at(-1).speed,-299.67633056640625);
       assert.equal(path.at(-1).yaw,-28977);
     }
+  }
+}
+for (const [id,speed,yaw,order] of [
+  ["fast-1001",-371.6427001953125,0,[1135]],
+  ["west-1001",-355.5087585449219,-5664,[770,779,770,1130,1139,1001,1198,1191]]
+]) {
+  change(f.jpStudy,id);
+  if(!studyResults[id])continue;
+  assert.equal(studyResults[id].runs.length,2);
+  for(const branch of studyResults[id].runs) {
+    assert.equal(branch.hits,1);
+    const trace=branch.rows[0].trace;
+    const start=trace.find(p=>p.sample===3618);
+    assert.equal(start.speed,speed);
+    assert.equal(start.yaw,yaw);
+    assert.deepEqual(trace.filter(p=>p.events.includes("reverse")).map(p=>p.wall),order);
   }
 }
 change(f.jpStudy,"side-1508");

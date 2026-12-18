@@ -82,8 +82,8 @@ for(const c of records.cases) {
     console.log(c.name,s.starts,"starts, one matching order",s.shown[0].order.join(" ")||"coast");
   }
 }
-assert.equal(pushes,472);
-assert.equal(turns,101);
+assert.equal(pushes,561);
+assert.equal(turns,119);
 for (const key of ["aim-4949","aim-14966"]) {
   const route=records.cases.find(r=>r.name===key);
   const target=records.cases.find(r=>r.name==="carry-48");
@@ -107,6 +107,18 @@ for (const id of [997,1001]) {
   assert.equal(arrival.speed,P.preset("late-"+id).start.speed);
   assert.equal(run("late-"+id,{start:arrival}).hits,0);
 }
+const actual13292=P.preset("actual-13292"), first13292=P.preset("carry-13292");
+sameState({...actual13292.start,yaw:-5673},first13292.start);
+assert.equal(actual13292.start.yaw,0);
+assert.equal(actual13292.start.speed,-371.6427001953125);
+assert.equal(run("carry-13292",{start:actual13292.start}).hits,0);
+sameState({...first13292.end,yaw:-7328},P.preset("exit-13292").start);
+assert.equal(run("exit-13292",{start:first13292.end}).hits,0);
+const west1001=P.preset("west-1001");
+assert.equal(west1001.start.yaw,-5664);
+assert.equal(west1001.end.yaw,-28800);
+assert.equal(west1001.end.sample,3678);
+assert.equal(west1001.end.speed,-295.5087585449219);
 const real=P.preset("side-1198"), changed=P.preset("turn-1508");
 for(const k of ["sample","x","y","z","floor"]) assert.equal(real.end[k],changed.start[k]);
 assert.equal(run("turn-1508",{start:real.end}).hits,0);

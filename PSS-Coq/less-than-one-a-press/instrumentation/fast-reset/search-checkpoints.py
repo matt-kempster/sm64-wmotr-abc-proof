@@ -155,6 +155,21 @@ def replay(movie,held):
         g.write("gMarioState.faceAngle[1]",late)
         leaving=leg(f"exit-{key}","prepared-start",end,end+1,[1189])
         cases.extend([incoming,leaving])
+    # The fast sidestep gets the speed but resets yaw to zero. Compare
+    # the unchanged line with separate turns from the same 3618 state.
+    from fast1001 import controls as sidestep, ROUTES, TURNS as FAST_TURNS
+    x, z, speed, first, late_yaw = ROUTES[13292]
+    advance(sidestep(13292), 3618)
+    actual = state(3618)
+    assert (actual["x"], actual["z"], actual["speed"], actual["yaw"]) == (x, z, speed, 0)
+    unedited = g.save_state()
+    sidestep_legs = [leg("actual-13292", "controller", 3618, 3637, [1135])]
+    g.load_state(unedited)
+    g.write("gMarioState.faceAngle[1]", first)
+    path1001 = [w for _, w in FAST_TURNS]
+    sidestep_legs.append(leg("carry-13292", "prepared-start", 3618, 3673, path1001))
+    g.write("gMarioState.faceAngle[1]", late_yaw)
+    sidestep_legs.append(leg("exit-13292", "prepared-start", 3673, 3674, [1189]))
     # The earlier charge reaches the first required heading with pads alone.
     from heading3618 import start, approach, WALLS, YAWS
     g, surfaces = start(movie, held)
@@ -207,6 +222,15 @@ def replay(movie,held):
         cases.append(line)
         g.write("gMarioState.faceAngle[1]", late)
         cases.append(leg(f"late-{middle}", "prepared-start", 3673, 3674, [1189]))
+    cases.extend(sidestep_legs)
+    # Reach yaw -5664 through the earlier charge and the west walk.
+    g.load_state(before_walk)
+    from west1001 import controls as west_walk
+    seq = west_walk("order")
+    for t in range(3572, 3619):
+        S["tick"](g, seq[t-3572] if t-3572 < len(seq) else CENTER, held)
+    assert state(3618)["yaw"] == -5664
+    cases.append(leg("west-1001", "controller", 3618, 3678, path1001))
     return dict(version=1,cases=cases)
 
 

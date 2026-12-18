@@ -75,7 +75,7 @@ def prepare(g, step, held, movie):
     assert g.read("gMarioState.action") == E["DECEL"]
 
 
-def replay(held, movie):
+def replay(held, movie, aimed=False):
     g = E["STAGE"]["enter_slide"](held)
     surfaces = {g.address(f"sSurfacePool[{i}]"): 683+i for i in range(968)}
 
@@ -93,19 +93,22 @@ def replay(held, movie):
         assert (p["act"], p["floor"], p["speed"], p["yaw"]) == (BUTT, 1511, 42.00053024291992, -14109)
     cp = g.save_state()
 
-    def trial(xword, zword):
+    def trial(xword, zword, speed=311.25, yaw=None, pad=NEUTRAL):
         g.load_state(cp)
         for i, value in enumerate(REF["CORNER"]):
             g.write(f"gMarioState.pos[{i}]", value)
         g.write("gMarioState.floorHeight", REF["CORNER"][1])
         g.write("gMarioState.floor", g.address("sSurfacePool[827]"))
-        g.write("gMarioState.forwardVel", 311.25)
+        g.write("gMarioState.forwardVel", speed)
+        if yaw is not None:
+            g.write("gMarioState.faceAngle[1]", yaw)
+            g.write("gMarioState.slideYaw", yaw)
         g.write("gMarioState.slideVelX", f32(xword))
         g.write("gMarioState.slideVelZ", f32(zword))
         if not butt:
             g.write("gMarioState.action", STOMACH)
             assert g.read("gMarioState.faceAngle[1]") == -14480
-        step()
+        step(pad)
         p = observe(g, surfaces)
         print("launch", p["pushes"], p["action"], p["speed"], p["yaw"],
               [bits(p[k]) for k in ("vx", "vz", "speed")], p["x"], p["z"])
@@ -116,20 +119,30 @@ def replay(held, movie):
     print("neutral", p["pushes"], p["action"], p["speed"])
     if butt:
         assert p["pushes"] == [1038]*4 and p["speed"] == 42.41360092163086
-    weak_x = trial(3281579547, 1114026082)
-    assert weak_x["pushes"][0] == 1034 and "pair" not in weak_x["events"]
-    weak_z = trial(3281579548, 1114026081)
-    assert weak_z["pushes"] == [903, 1034] and weak_z["x"] == 918.99981689453125
-    assert [bits(weak_z[k]) for k in ("vx", "vz", "speed")] == [3281419009, 1113386304, 1134100054]
-    step(LOW["TAILS"]["delayed"][0])
-    wrong_side = observe(g, surfaces)
-    assert (wrong_side["pushes"], wrong_side["floorHeight"]) == ([903], -8191)
-    p = trial(3281579548, 1114026082)
+    if aimed:
+        # Same products as mario_set_forward_vel at the supplied speed
+        # and yaw. slideYaw is supplied separately. Use a non-neutral stick.
+        assert butt
+        yaw, speed = -14224, 307.640472412109375
+        index = (yaw & 0xFFFF) >> 4
+        xword, zword = [bits(speed * g.read(f"gSineTable[{i}]"))
+                        for i in (index, index+1024)]
+        p = trial(xword, zword, speed, yaw, (0, 15, 59))
+    else:
+        weak_x = trial(3281579547, 1114026082)
+        assert weak_x["pushes"][0] == 1034 and "pair" not in weak_x["events"]
+        weak_z = trial(3281579548, 1114026081)
+        assert weak_z["pushes"] == [903, 1034] and weak_z["x"] == 918.99981689453125
+        assert [bits(weak_z[k]) for k in ("vx", "vz", "speed")] == [3281419009, 1113386304, 1134100054]
+        step(LOW["TAILS"]["delayed"][0])
+        wrong_side = observe(g, surfaces)
+        assert (wrong_side["pushes"], wrong_side["floorHeight"]) == ([903], -8191)
+        p = trial(3281579548, 1114026082)
     assert p["pushes"] == [903, 1034] and "pair" in p["events"]
     assert p["yaw"] == -14490 and p["speed"] == 305.98699951171875
     assert sum(e["type"] == "FLT_BEGIN_MOVEMENT_STEP" for e in g.frame_log()) == 1
     assert (p["act"], p["floorHeight"]) == (AIR_BUTT if butt else E["AIR"], -8191)
-    assert [bits(p[k]) for k in ("vx", "vz", "speed")] == [3281419009, 1113386305, 1134100054]
+    assert [bits(p[k]) for k in ("vx", "vz", "speed")] == [3281419009, 1113386312 if aimed else 1113386305, 1134100054]
     assert ENTRY["pushes"](g)[0]["from"] == [919., -2309.000244140625, -5600.419921875]
     assert (p["x"], p["z"]) == (919.00030517578125, -5597.5791015625)
 
@@ -162,3 +175,5 @@ if __name__ == "__main__":
     for which in ([None, args.movie] if args.movie else [None]):
         for held in (True, False):
             replay(held, which)
+            if which is None:
+                replay(held, which, aimed=True)

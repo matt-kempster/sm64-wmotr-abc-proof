@@ -14,6 +14,7 @@ function eventPanel() {
     return1197:"Row 8866 took two five-movement crossings with controller inputs. Supply speed −314.378357 and yaw −7536 on 1508 after 3676.",
     raise997:"After the prepared first turn at Z 2038.775, supply yaw −7392 on 1508 and keep −316.",
     raise1001:"After the prepared first turn at Z 1942.549, supply yaw −7616 on 1508 and keep −313.75.",
+    carry13292:"Two supplied headings on row 13292, −5673 on 3618 and −7328 on 3673. Position and speed come from the movement replay.",
     via1038:"Prepared position shifted along 1190. The +328.783966 speed is from the fast return. Look for the neighboring triangle on movement three.",
     miss:"Same speed and heading at the original 1190 position. Compare the 1038 contacts on movement three.",
     bypass:"Prepared 5057 at sample 3674 after the second heading change. The replay must turn on 1189 before reaching the pair.",

@@ -1,4 +1,4 @@
-# Two prepared slide pickups below +306
+# Prepared slide pickups below +306
 
 **The JP game launched Mario through nim’s T11 overlap at +305.98699951171875 and he collected the box star 174 updates later.** This worked with both a butt slide and a stomach slide, each with A inherited. The [replay](slide-components.py) supplies position and slide velocity inside PSS. No controller-only route to that state is known. nim identified the overlap and Kieran made the reference recordings.
 
@@ -22,17 +22,23 @@ For both, supply floor 1510 at **X 993.00006103515625, Y −2369.000244140625, Z
 
 The two exact components have Euclidean length about 305.987000069. The speed field is rounded. Both actions give yaw −14490. The first and only movement quarter reaches the upper query at **X 919, Y −2309.000244140625, Z −5600.419921875**. Wall 903 pushes first and 1034 immediately follows. Mario leaves at X 919.00030517578125, Z −5597.5791015625 over the death floor. The butt slide enters airborne butt slide. The stomach slide enters freefall.
 
+## Can the incoming slide velocity come from a single speed and heading?
+
+**Yes, at the same rounded launch speed.** A third prepared pickup keeps the controller butt-slide action and camera on sample 656. Supply the same strict position and floor, then +307.640472412109375 with facing and slide yaw both −14224. Use the corresponding binary32 sine and cosine products from the JP table for the incoming slide components, as in `mario_set_forward_vel`. On launch use stick **(15, 59)** instead of neutral.
+
+The resulting movement X and rounded speed equal the values in the table. The movement Z word rises from 1113386305 to **1113386312**. Rounding gives the same pre-push coordinates, corrected position and launch yaw. The same butt-slide continuation collects the star with inherited A. This demonstrates that selecting arbitrary components separately is unnecessary for *this rounded launch speed*. How to generate the supplied starting position, speed, facing and slide yaw together from controller input remains open.
+
 ## The finish and adjacent controls
 
-Both routes land on floor 1033 two updates later. Use the first 59 sticks in the verifier for the butt slide, then the remaining [delayed inputs](../lower-t11/finishes.csv). The stomach slide uses the delayed inputs with the third stick changed to (−98, −61). With A inherited the box breaks on update 62, the box’s child appears on 71 and the [observer](../fast-reset/controller_observe.py) identifies that same star as Mario’s used object in action 0x1904 on 174. With A up both approaches still land but miss the box with the same sticks.
+All three preparations land on floor 1033 two updates later. Use the first 59 sticks in the verifier for the butt slide, then the remaining [delayed inputs](../lower-t11/finishes.csv). The stomach slide uses the delayed inputs with the third stick changed to (−98, −61). With A inherited the box breaks on update 62, the box’s child appears on 71 and the [observer](../fast-reset/controller_observe.py) identifies that same star as Mario’s used object in action 0x1904 on 174. With A up all three approaches still land but miss the box with the same sticks.
 
 Reducing the magnitude of the supplied X component by one binary32 step loses the 903 contact. Reducing the supplied Z component by one step gives movement Z word **1113386304** instead of **1113386305**. The two contacts still occur and the rounded speed remains identical. They leave X **918.99981689453125**. The next update has a single push on 903 over the death floor. The comparison uses the same first stick in both cases. It does not rule out other ways of recovering from X below 919.
 
-The replays demonstrate two attainable continuations from supplied game states. They cannot establish an unrestricted speed minimum or prove that every successful path needs these starting coordinates, contacts or corrections.
+The replays demonstrate attainable continuations from supplied game states. They cannot establish an unrestricted speed minimum or prove that every successful path needs these starting coordinates, contacts or corrections.
 
 ## Reproduction
 
-Run the first command for the butt slide alone. The second also tests the stomach slide with Kieran’s local opening. Both use the [guide’s PowerShell variables](../../docs/guide.md) and compare inherited A with A up.
+Run the first command for both butt-slide preparations. The second also tests the stomach slide with Kieran’s local opening. Both use the [guide’s PowerShell variables](../../docs/guide.md) and compare inherited A with A up.
 
 ```powershell
 & $python -B "$pss/instrumentation/contact-306/slide-components.py"
