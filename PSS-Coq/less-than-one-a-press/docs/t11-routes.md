@@ -50,7 +50,9 @@ The [interactive comparison](t11-map.py) lets you filter the index, inspect indi
 
 ## Movement options to keep in the search
 
-The [controller calculator](wall-orders.md#searching-controller-inputs) can search these transitions from eleven controller checkpoints and one prepared T11 comparison. The [new repeated kick](wall-orders.md#results-from-the-controller-searches) starts a third jump kick on 3653 after the earlier flat-lip landing. On 3654 the horizontal speed is 327.455 but Mario moves only 29.596 units.
+The [controller calculator](wall-orders.md#searching-controller-inputs) can search these transitions from twelve controller checkpoints and one prepared T11 comparison. The [new repeated kick](wall-orders.md#results-from-the-controller-searches) starts a third jump kick on 3653 after the earlier flat-lip landing. On 3654 the horizontal speed is 327.455 but Mario moves only 29.596 units.
+
+**Which searches try action changes?** The JP controller search plays the specified input schedules and follows the resulting actions. The fast wall-order search assumes continued ground deceleration and stops at loss of support. The [1191 investigation](../instrumentation/fast-reset/front1191.md#the-direct-finish) separately tested 36,864 single-update choices at eight states across both A histories. The [1,540 prepared finishes](../instrumentation/fast-reset/feed1191.md#using-the-earlier-1189-turn-to-collect) replay fixed continuations. Neither test covers all multi-update transitions before the turns.
 
 **[Redirecting the second kick](../instrumentation/fast-reset/second-kick.md).** Two raw stick units on 3638 clear 698 on the kick. The direct route slides and slows. Landing flat gives 349.337 units of travel at −344.268 on 3654 and a +280.268 return at 1190. Another line avoids 698 by kicking along 696. A faster east walk skips that kick, reaching 1037 at +287.123 or 1189 at +275.123 on separate lines. None of the 4,515 sampled chute continuations touched 903 in the checked window. The earlier single-kick approach retains more speed for the long west return.
 
