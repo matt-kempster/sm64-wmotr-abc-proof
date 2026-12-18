@@ -1,0 +1,290 @@
+"""Bounded controller search over complete JP Wafel states. No A in the input alphabet."""
+import itertools
+import math
+import re
+import time
+from collections import Counter
+
+from controller_starts import STARTS, begin, tick
+from controller_observe import observe
+
+BUTTONS = {"B":0x4000, "Z":0x2000, "L":0x20, "R":0x10,
+           "CU":8, "CD":4, "CL":2, "CR":1}
+EVENTS = ("air", "takeoff", "landing", "pair", "launch", "box", "child", "pickup",
+          "clear", "unlock", "neutral", "push", "reverse", "change", "request", "first")
+MAX_UPDATES = 500000
+MAX_LENGTH = 256
+
+
+def check(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def number(value, lo, hi, label, integer=False):
+    check(type(value) in (int, float) and lo <= value <= hi and
+          (not integer or value == int(value)), f"{label} must be in {lo}…{hi}.")
+    return int(value) if integer else float(value)
+
+
+def values(token, lo, hi):
+    """Comma-separated integers and inclusive min:max[:step] ranges."""
+    result = {}
+    for segment in token.split(","):
+        fields = segment.split(":")
+        check(1 <= len(fields) <= 3 and all(re.fullmatch(r"-?[0-9]{1,4}", s) for s in fields),
+              "Use integers, comma lists or ranges such as -128:127:16.")
+        a = int(fields[0])
+        b = int(fields[1]) if len(fields)>1 else a
+        step = int(fields[2]) if len(fields)==3 else 1
+        check(lo <= a <= b <= hi and step > 0, f"Use ascending {lo}…{hi} with positive step.")
+        result.update(dict.fromkeys(range(a,b+1,step)))
+    return tuple(result)
+
+
+def buttons(token):
+    if token == "-":
+        return 0
+    result = 0
+    for name in token.upper().split("+"):
+        check(name in BUTTONS, "Use -, B, Z, L, R or CU/CD/CL/CR. Set A only via the history option.")
+        result |= BUTTONS[name]
+    return result
+
+
+def parse_program(program, horizon):
+    check(isinstance(program,str) and len(program)<=8192, "Input schedule must fit 8,192 characters.")
+    blocks = []
+    combinations = 1
+    for line in program.splitlines():
+        items = line.partition("#")[0].split()
+        if not items:
+            continue
+        durations = values(items[0],1,MAX_LENGTH)
+        if len(items)==2 and items[1].lower()=="base":
+            options = (durations,(None,),(0,),(0,))
+        else:
+            check(len(items)==4, "Each line needs duration buttons X Y, or duration base.")
+            keys = tuple(dict.fromkeys(buttons(s) for s in items[1].split(",")))
+            options = (durations,keys,values(items[2],-128,127),values(items[3],-128,127))
+        combinations *= math.prod(map(len,options))
+        blocks.append(options)
+    check(sum(any(len(axis)>1 for axis in block) for block in blocks)<=32,
+          "Use at most 32 variable blocks. Fixed input histories can fill the replay.")
+    check(sum(max(opts[0]) for opts in blocks)<=horizon, "Longest schedule exceeds the replay length.")
+    return blocks,combinations
+
+
+def pad_string(pad):
+    b,x,y = pad
+    return " ".join(["+".join(name for name,mask in BUTTONS.items() if b&mask) or "-",str(x),str(y)])
+
+
+def schedule(trace):
+    return "\n".join(f"{sum(1 for _ in group)} {pad_string(pad)}"
+                     for pad,group in itertools.groupby(row["pad"] for row in trace))
+
+
+def settings(raw):
+    check(isinstance(raw,dict), "Expected a search object.")
+    limits = {"ticks":(1,MAX_LENGTH), "after":(1,MAX_LENGTH), "release":(0,MAX_LENGTH),
+              "limit":(1,131072), "keep":(1,12)}
+    q = dict(ticks=4, after=1, release=0, limit=4096, keep=5, history="held", program="",
+             event="", action="", order="", tail="base", rank="physical")
+    optional = {"floor":(0,2048), "min":(-65536,65536), "max":(-65536,65536),
+                "physical":(0,65536), "yaw":(-32768,32767), "angle":(0,32768),
+                "x":(-32768,32768), "z":(-32768,32768), "radius":(0,65536)}
+    check(set(raw).issubset(set(q)|set(optional)|{"start"}),"Unknown search field.")
+    q.update(raw)
+    for k in ("start","history","event","action","order","tail","rank"):
+        check(isinstance(q.get(k),str) and len(q[k])<=256, "Invalid "+k)
+    check(q["start"] in STARTS, "Select a replay prefix.")
+    check(q["history"] in ("held","up","both"), "Select an A history.")
+    check(q["tail"] in ("base","center"), "Choose baseline or center for the remaining updates.")
+    check(q["event"] in ("",)+EVENTS, "Unknown event.")
+    check(q["rank"] in ("physical","magnitude","position","angle","earliest"), "Choose a ranking.")
+    for k,(lo,hi) in limits.items():
+        q[k]=number(q[k],lo,hi,k,True)
+    for k,(lo,hi) in optional.items():
+        if q.get(k) is not None:
+            q[k]=number(q[k],lo,hi,k,k in ("floor","yaw","angle"))
+        else:
+            q.pop(k,None)
+    check(q["after"]<=q["ticks"] and q["release"]<=q["ticks"],"First scored update and A release must fit the length.")
+    check(q["history"]!="up" or not q["release"], "A is already up.")
+    check(("x" in q)==("z" in q), "Enter both X and Z.")
+    check(("radius" not in q and q["rank"]!="position") or "x" in q, "Enter a target X and Z.")
+    check(("angle" not in q and q["rank"]!="angle") or "yaw" in q, "Enter a target facing.")
+    check(q.get("min",-65536)<=q.get("max",65536),"Speed limits are reversed.")
+    order = q["order"].replace(","," ").replace("→"," ").split()
+    check(all(s.isdecimal() and 683<=int(s)<=1813 for s in order), "Use ordered PSS wall numbers.")
+    q["walls"] = list(map(int,order))
+    q["action"]=q["action"].strip().lower()
+    q["blocks"],q["size"]=parse_program(q["program"],q["ticks"])
+    return q
+
+
+def state(g, surfaces, before, index, sample, pad=None, held=False):
+    row = observe(g,surfaces)
+    row.update(index=index,sample=sample,held=held,pad=pad,
+               horizontal=math.hypot(row["vx"],row["vz"]))
+    tags = list(row["events"])
+    if before is not None:
+        for key,tag in (("request","clear"),("first","unlock")):
+            if before[key] and not row[key]:
+                tags.append(tag)
+        if before["act"]!=row["act"]:
+            tags.append("change")
+        if before["speed"]*row["speed"]<0:
+            tags.append("reverse")
+        if "air" in tags and "air" not in before["events"]:
+            tags.append("takeoff")
+        if "air" not in tags and "air" in before["events"]:
+            tags.append("landing")
+        if "air" in tags and "pair" in tags:
+            tags.append("launch")
+    for key,tag in (("neutral","neutral"),("request","request"),("first","first"),("pushes","push")):
+        if row[key]:
+            tags.append(tag)
+    row["events"]=list(dict.fromkeys(tags))
+    return row
+
+
+def evaluate(q, row, matched):
+    if row["index"]<q["after"] or matched!=len(q["walls"]):
+        return None
+    if q["event"] and q["event"] not in row["events"]:
+        return None
+    if q["action"] and row["action"].lower()!=q["action"]:
+        return None
+    if "floor" in q and row["floor"]!=q["floor"]:
+        return None
+    if not q.get("min",-math.inf)<=row["speed"]<=q.get("max",math.inf):
+        return None
+    if row["horizontal"]<q.get("physical",0):
+        return None
+    distance = math.hypot(row["x"]-q["x"],row["z"]-q["z"]) if "x" in q else 0
+    delta = abs((row["yaw"]-q.get("yaw",row["yaw"])+32768)%65536-32768)
+    if distance>q.get("radius",math.inf) or delta>q.get("angle",32768):
+        return None
+    metric = {"physical":-row["horizontal"], "magnitude":-abs(row["speed"]),
+              "position":distance, "angle":delta, "earliest":row["index"]}[q["rank"]]
+    return (metric,distance,delta,-row["horizontal"],row["index"])
+
+def search(movie,raw):
+    """Yield incremental counts followed by one complete, serializable result.
+
+    Split only where the user varies an input. Prefixes are full Wafel
+    snapshots. No two different states are merged when extending schedules.
+    """
+    q=settings(raw)
+    meta=STARTS[q["start"]]
+    histories={"held":[True],"up":[False],"both":[True,False]}[q["history"]]
+    count=min(q["limit"],q["size"],MAX_UPDATES//(len(histories)*q["ticks"]))
+    output={"type":"result","query":raw,"prefix":meta,"size":str(q["size"]),
+            "perHistory":count,"partial":count<q["size"],"runs":[]}
+    yield {"type":"progress","size":str(q["size"]),"perHistory":count,"done":0,
+           "total":count*len(histories),"phase":"Building JP prefix"}
+    started=time.monotonic()
+    for branch,held in enumerate(histories):
+        g,surfaces,base=begin(movie,held,q["start"])
+        first=meta["sample"]
+        initial=state(g,surfaces,None,0,first,held=held)
+        stats={"held":held,"initial":initial,"tested":0,"hits":0,"updates":0,"ended":0,
+               "events":Counter(),"actions":Counter()}
+        top={}
+        path=[]
+        last=time.monotonic()
+        yield {"type":"progress","done":branch*count,"total":count*len(histories),
+               "phase":"Inherited A" if held else "A up","hits":0}
+
+        def advance(pad):
+            i=len(path)+1
+            keep_a=held and (not q["release"] or i<q["release"])
+            # A failed route can unload PSS during the requested tail. Do
+            # not poll the old camera or simulate a second level entry.
+            try:
+                tick(g,pad,keep_a)
+            except AssertionError:
+                if g.read("gCurrLevelNum")!=27:
+                    return False
+                raise
+            if g.read("gCurrentArea").is_null():
+                return False
+            row=state(g,surfaces,path[-1] if path else initial,i,first+i,pad,keep_a)
+            stats["updates"]+=1
+            path.append(row)
+            return True
+
+        def score():
+            if len(path)<q["ticks"]:
+                stats["ended"]+=1
+            stats["tested"]+=1
+            matched=0
+            tags=set()
+            best=None
+            for row in path:
+                tags.update(row["events"])
+                for wall in row["pushes"]:
+                    if matched<len(q["walls"]) and q["walls"][matched]==wall:
+                        matched+=1
+                rank=evaluate(q,row,matched)
+                if rank is not None and (best is None or rank<best):
+                    best=rank
+            stats["events"].update(sorted(tags))
+            stats["actions"][path[-1]["action"] if len(path)==q["ticks"] else "area ended"]+=1
+            if best is None:
+                return
+            stats["hits"]+=1
+            i=best[-1]
+            row=path[i-1]
+            # Collapse tied display rows only. Keep exploring every branch.
+            key=tuple(row[k] for k in ("index","act","x","y","z","speed","yaw","vx","vy","vz",
+                                        "floor","request","first","neutral"))+(tuple(row["pushes"]),)
+            if key in top or (len(top)>=q["keep"] and best>=max(t[0] for t in top.values())):
+                return
+            top[key]=(best,{"match":i,"trace":path[:],"program":schedule(path),
+                            "number":stats["tested"]})
+            if len(top)>q["keep"]:
+                del top[max(top,key=lambda k:top[k][0])]
+
+        def walk(depth):
+            nonlocal last
+            if depth==len(q["blocks"]):
+                n=len(path)
+                while len(path)<q["ticks"]:
+                    if not advance(base(first+len(path)+1) if q["tail"]=="base" else (0,0,0)):
+                        break
+                score()
+                del path[n:]
+                if time.monotonic()-last>=0.25:
+                    yield {"type":"progress","done":branch*count+stats["tested"],
+                           "total":count*len(histories),"phase":"Inherited A" if held else "A up",
+                           "hits":stats["hits"]}
+                    last=time.monotonic()
+                return
+            options=q["blocks"][depth]
+            n=len(path)
+            saved=g.save_state() if any(len(axis)>1 for axis in options) else None
+            for j,(duration,b,x,y) in enumerate(itertools.product(*options)):
+                if j:
+                    g.load_state(saved)
+                for _ in range(duration):
+                    if not advance(base(first+len(path)+1) if b is None else (b,x,y)):
+                        # The rest of this branch can no longer affect play.
+                        multiplicity=math.prod(len(a) for opts in q["blocks"][depth+1:] for a in opts)
+                        for _ in range(min(count-stats["tested"],multiplicity)):
+                            score()
+                        break
+                else:
+                    yield from walk(depth+1)
+                del path[n:]
+                if stats["tested"]>=count:
+                    return
+
+        yield from walk(0)
+        stats["rows"]=[v for k,v in sorted(top.values(),key=lambda t:t[0])]
+        output["runs"].append(stats)
+        del g
+    output["seconds"]=round(time.monotonic()-started,3)
+    yield output
