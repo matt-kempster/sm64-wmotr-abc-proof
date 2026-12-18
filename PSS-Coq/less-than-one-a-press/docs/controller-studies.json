@@ -128,6 +128,19 @@
       "keep": 4
     }
   },
+  "side-1508": {
+    "title": "Reach 1508 via 997 and 1191",
+    "description": "Follow the actual controller approach to 3691 and compare four button choices on 3692. The prepared pickup requires a supplied direction and extra speed.",
+    "query": {
+      "start": "charge-982",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 - -8 107\n1 - 31 -6\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -94 32\n1 - -76 24\n1 - -90 38\n2 - -94 32\n1 - -93 2\n1 - -95 6\n1 - -99 36\n1 - -95 32\n1 - -127 61\n1 - -128 54\n1 - -128 57\n1 - -97 37\n1 - -16 127\n1 - -53 47\n1 - -18 76\n1 - -115 19\n1 - -44 81\n1 - -67 -127\n1 CU -57 -125\n1 - 0 -120\n64 - 0 0\n1 -,B,Z,CU 0 0",
+      "ticks": 115,
+      "after": 111,
+      "rank": "earliest",
+      "tail": "center",
+      "history": "both"
+    }
+  },
   "air-1512": {
     "title": "Cross 1512 and regain air control",
     "description": "Compare the two sticks on 3694 while grounded, then again on 3704 after the fall. The air steering comes too late for the working return.",

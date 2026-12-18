@@ -31,7 +31,7 @@ The [interactive comparison](t11-map.py) lets you filter the index, inspect indi
 
 ## Which approach to test next
 
-**1. Delay the turn toward 1135 and regain steering after 1191 on the [1041 bypass](../instrumentation/fast-reset/position1136.md#connecting-the-two-searches).** Row 5057 needs +1129 or +1130 after 3629 and −7408…−7394 after 3674 in the tested window. All 30 prepared combinations collect with inherited A. Try to leave the yaw-zero line near X −5895, Z −1575 with control and about −361.781 speed. From the actual 1191 turn on that preparation, seek another action on the open road before 3674. Changing just the position of the 1191 return gave no positive 1189/1190 exit in 18,325 modeled turns. Static sectors and controller access remain distinct.
+**1. Bring more speed into 1191 and change the arrival on [floor 1508](../instrumentation/fast-reset/steering-window.md#the-1508-alternative-from-an-actual-controller-position).** The controller route via 997 and 1198 reaches 1508 at −293.377, yaw −28883. Supplying −7408 there reproduces the −14242 turn on 1189 within 0.00836 XZ units of the working exit. Supplying +314.576599 at that exit and changing two later sticks collects with inherited A. Find a faster approach to 1191 that also moves the departure point. Adding the speed before the wall at the current position failed the local angle and speed grid. A separate [prepared line](../instrumentation/fast-reset/short1191.md) makes the return from 1191 to 1189 in just three movements.
 
 **2. Find a different entry into [braking near 1507](#11-direct-ground-entry-on-1510).** It now takes only +304.306 at one prepared start. The last straight grounded update would cross a drop greater than 104 units. Look for a later start on the road, a different line or a way of keeping useful speed after recontact. Track the above-slide bit, camera request and slide yaw before changing actions.
 
@@ -55,6 +55,8 @@ The [controller calculator](wall-orders.md#searching-controller-inputs) can sear
 **[Redirecting the second kick](../instrumentation/fast-reset/second-kick.md).** Two raw stick units on 3638 clear 698 on the kick. The direct route slides and slows. Landing flat gives 349.337 units of travel at −344.268 on 3654 and a +280.268 return at 1190. Another line avoids 698 by kicking along 696. A faster east walk skips that kick, reaching 1037 at +287.123 or 1189 at +275.123 on separate lines. None of the 4,515 sampled chute continuations touched 903 in the checked window. The earlier single-kick approach retains more speed for the long west return.
 
 **[The earlier +1098 walk](../instrumentation/fast-reset/position1136.md).** On 3662 Mario touches 1063 and 1064 but his facing survives. He turns on 1062 next, reaching 1191 at +288.084 and 1189 at +281.084, yaw −8212. Both A histories miss T11. The +671 shortcut via 1200 requires a different starting angle from the longer 1205 → 1014 → 1201 order. The 425-unit gap compared those two orders. Neither tested band gave the desired direct connection from the chute.
+
+**[Improving the 1062 detour](../instrumentation/fast-reset/detour1062.md).** The +1114 departure misses the 1189 reference position by 10.651 at +281.084, yaw −8228. The +606 alternative goes via 997 and reaches 1190 two samples earlier at +282.884. It ends 431.296 units from the reference. The +604 example goes through 1009 instead. These controller lines miss T11.
 
 | When | What the controller can change | What to measure or avoid |
 | --- | --- | --- |
@@ -288,6 +290,8 @@ All five have controller tests. The remaining question is how to join a fast, re
 ## 10. The 1192 bypass
 
 **[No 1041 or 1045](../instrumentation/fast-reset/reset-bypass.md).** On six fast prefixes, supply +1129 or +1130 at 3629. Mario turns on 1135 → 1009 → 1205 → 1014 → 1201 → 1191. Supply −7408 or −7394 at 3674 on floor 1512. The 1189 turn reaches T11, then 1033 and the box star on 3853 with inherited A in all 24 tests. A-up runs land but miss the box. [Other prepared runs](../instrumentation/fast-reset/skip1041.md) also work. [Rocq](wall-orders.md) rules out specific ordinary-turn replacements. No continuous controller history has supplied both changes.
+
+**[Testing the two steering windows](../instrumentation/fast-reset/steering-window.md).** B during [braking on 1410](../instrumentation/fast-reset/regain3629.md) restores a steering update 0.013794 units from the early target, 16 updates later at −339.142. The next centered update leaves at most 97.245 in the tested slides. Two controller approaches cross 1512 above +295. One regains air steering after ten more movements and the next poll, too late to make the turn. Artificially clearing the camera request on the prepared 1512 point sent all 65,536 raw sticks toward increasing Z. The prepared return needs decreasing Z.
 
 **[Longer returns after 1191](wall-orders.md#results-after-1191).** A prepared 1191 → 1037 → 1189 return misses the working exit by 0.157120 XZ units at +312.780701 and yaw −8895. Another goes through 1190 → 1037 → 1189 → 1042 → 1190 and exits at +306.780701, yaw −13765, still 219 yaw units outside the sector. Both miss T11 through sample 3705 in JP with centered controls and either A history. These tests supply the initial headings.
 
