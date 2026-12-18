@@ -172,6 +172,41 @@ def replay(movie,held):
     g.write("gMarioState.forwardVel",-316.4140625)
     g.write("gMarioState.faceAngle[1]",-7312)
     cases.append(leg("exit-14966","prepared-start",3678,3679,[1189]))
+    # Same incoming yaw, two different first contacts. Only the final
+    # 1189 example supplies a new velocity after the controller arrival.
+    from walk5841 import pads as walk
+    from join5841 import controls as via1197, TURNS, SPEED, YAW
+    for name, seq, end, order in [
+            ("order-5841", walk("order"), 3677, WALLS),
+            ("aim-8866", via1197(), 3676, [wall for _, wall in TURNS])]:
+        g.load_state(before_walk)
+        for t in range(3572, 3619):
+            S["tick"](g, seq[t-3572] if t-3572 < len(seq) else CENTER, held)
+        assert state(3618)["yaw"] == -5841
+        line = leg(name, "controller", 3618, end, order)
+        assert line["end"]["floor"] == 1508
+        cases.append(line)
+    g.write("gMarioState.forwardVel", SPEED)
+    g.write("gMarioState.faceAngle[1]", YAW)
+    cases.append(leg("exit-8866", "prepared-start", 3676, 3677, [1189]))
+    # Higher-speed comparisons. At 3618 the stored floor is unchanged.
+    # The first ground update queries the floor at the supplied point.
+    from raise5841 import CASES
+    for xyz, speed, yaw, z, middle, late, _ in CASES:
+        g.load_state(before_walk)
+        seq = via1197()
+        for t in range(3572, 3619):
+            S["tick"](g, seq[t-3572] if t-3572 < len(seq) else CENTER, held)
+        for axis, value in enumerate(xyz):
+            g.write(f"gMarioState.pos[{axis}]", value)
+        g.write("gMarioState.forwardVel", speed)
+        g.write("gMarioState.faceAngle[1]", yaw)
+        line = leg(f"raise-{middle}", "prepared-start", 3618, 3673,
+                   [770, 779, 770, 1130, 1139, middle, 1198, 1191])
+        assert line["turns"][0]["z"] == z and line["end"]["floor"] == 1508
+        cases.append(line)
+        g.write("gMarioState.faceAngle[1]", late)
+        cases.append(leg(f"late-{middle}", "prepared-start", 3673, 3674, [1189]))
     return dict(version=1,cases=cases)
 
 

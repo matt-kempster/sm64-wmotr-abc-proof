@@ -20,7 +20,7 @@ function panel(live,fetch) {
 function change(field,value) {field.value=value;field.onchange();}
 const {controllerCases,controllerDemos,studies,studyResults,fields:f}=panel(false);
 assert.equal(Object.keys(controllerCases).length,13);
-assert.equal(Object.keys(studies).length,23);
+assert.equal(Object.keys(studies).length,26);
 assert.equal(f.jpGo.disabled,true);
 assert.equal(f.jpLab.hidden,false);
 assert.equal(f.explore.hidden,true);
@@ -130,6 +130,28 @@ for (const [id,speed,end] of [["aim-770",-357.7838439941406,3677],["near-1508",-
     assert.equal(path.at(-1).floor,1508);
     assert.equal(path.at(-1).sample,end);
     assert.equal(path.at(-1).yaw,-28856);
+  }
+}
+for (const [id,times,order] of [
+  ["turn-5841",[3619,3624,3629,3635,3645],[770,779,770,785,1212]],
+  ["order-5841",[3620,3625,3631,3637,3644,3657,3667,3675],[770,779,770,1130,1139,997,1198,1191]],
+  ["via-1197",[3619,3624,3629,3635,3644,3656,3666,3673],[770,779,770,785,1140,997,1197,1191]]
+]) {
+  change(f.jpStudy,id);
+  if(!studyResults[id])continue;
+  assert.equal(studyResults[id].runs.length,2);
+  for (const run of studyResults[id].runs) {
+    assert.equal(run.hits,1);
+    const path=run.rows[0].trace;
+    assert.equal(path[29].yaw,-5841);
+    const turns=path.filter(p=>p.events.includes("reverse"));
+    assert.deepEqual(turns.map(p=>p.wall),order);
+    assert.deepEqual(turns.map(p=>p.sample),times);
+    if(id==="via-1197") {
+      assert.equal(path.at(-1).floor,1508);
+      assert.equal(path.at(-1).speed,-299.67633056640625);
+      assert.equal(path.at(-1).yaw,-28977);
+    }
   }
 }
 change(f.jpStudy,"side-1508");

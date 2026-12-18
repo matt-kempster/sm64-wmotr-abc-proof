@@ -25,6 +25,48 @@
       "history": "both"
     }
   },
+  "order-5841": {
+    "title": "Keep the eight turns at −5841",
+    "description": "Use the last two walks to move 770 to Z 2307.916. The later start and six movements on the return cost both savings.",
+    "query": {
+      "start": "early-770",
+      "program": "23 base\n1 - -26 -127\n1 - -30 -105\n1 CU -43 -121\n1 - 0 -120",
+      "ticks": 89,
+      "after": 30,
+      "yaw": -5841,
+      "angle": 0,
+      "history": "both",
+      "rank": "earliest"
+    }
+  },
+  "via-1197": {
+    "title": "Save two movements via 1197",
+    "description": "Row 8866 reaches −5841 on 3618. Compare the two five-movement crossings, the turn on 1191 at 3673 and the real velocity on 1508 before the prepared T11 example.",
+    "query": {
+      "start": "early-770",
+      "program": "1 base\n1 - -79 -88\n21 base\n1 - -57 -118\n1 CU -58 -126\n1 - 0 -120",
+      "ticks": 88,
+      "after": 30,
+      "yaw": -5841,
+      "angle": 0,
+      "history": "both",
+      "rank": "earliest"
+    }
+  },
+  "turn-5841": {
+    "title": "Change only the C-up stick to −5841",
+    "description": "Change the last stick to (−43, −121) with row 4949. Both crossings take five movements, but 785 and 1212 send Mario away from the intended turn sequence.",
+    "query": {
+      "start": "early-770",
+      "program": "25 base\n1 CU -43 -121\n1 - 0 -120",
+      "ticks": 57,
+      "after": 30,
+      "yaw": -5841,
+      "angle": 0,
+      "history": "both",
+      "rank": "earliest"
+    }
+  },
   "1136": {
     "title": "Recover from the 1136 drop",
     "description": "Vary the first two freefall controls. Look for any landing within ten updates.",

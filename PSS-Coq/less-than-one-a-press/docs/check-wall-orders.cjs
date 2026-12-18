@@ -82,8 +82,8 @@ for(const c of records.cases) {
     console.log(c.name,s.starts,"starts, one matching order",s.shown[0].order.join(" ")||"coast");
   }
 }
-assert.equal(pushes,336);
-assert.equal(turns,66);
+assert.equal(pushes,472);
+assert.equal(turns,101);
 for (const key of ["aim-4949","aim-14966"]) {
   const route=records.cases.find(r=>r.name===key);
   const target=records.cases.find(r=>r.name==="carry-48");
@@ -94,6 +94,19 @@ for (const key of ["aim-4949","aim-14966"]) {
   assert.deepEqual(route.turns.map(t=>[t.wall,t.yaw]),target.turns.map(t=>[t.wall,t.yaw]));
 }
 assert.equal(run("exit-14966",{start:P.preset("aim-14966").end}).hits,0);
+const by1197=P.preset("aim-8866"), by1198=P.preset("order-5841");
+assert.equal(by1197.start.yaw,-5841);
+assert.equal(by1198.start.yaw,-5841);
+assert.equal(by1197.end.sample,3676);
+assert.equal(by1197.end.speed,-299.67633056640625);
+assert.equal(by1197.end.yaw,-28977);
+assert.equal(run("exit-8866",{start:by1197.end}).hits,0);
+for (const id of [997,1001]) {
+  const arrival=P.preset("raise-"+id).end;
+  assert.equal(arrival.sample,3673);
+  assert.equal(arrival.speed,P.preset("late-"+id).start.speed);
+  assert.equal(run("late-"+id,{start:arrival}).hits,0);
+}
 const real=P.preset("side-1198"), changed=P.preset("turn-1508");
 for(const k of ["sample","x","y","z","floor"]) assert.equal(real.end[k],changed.start[k]);
 assert.equal(run("turn-1508",{start:real.end}).hits,0);
