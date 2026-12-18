@@ -20,7 +20,7 @@ function panel(live,fetch) {
 function change(field,value) {field.value=value;field.onchange();}
 const {controllerCases,controllerDemos,studies,studyResults,fields:f}=panel(false);
 assert.equal(Object.keys(controllerCases).length,13);
-assert.equal(Object.keys(studies).length,59);
+assert.equal(Object.keys(studies).length,62);
 assert.equal(f.jpGo.disabled,true);
 assert.equal(f.jpLab.hidden,false);
 assert.equal(f.explore.hidden,true);
@@ -133,6 +133,9 @@ for(const [key,hits,alternates] of [["air-speed-762",441,102],["air-travel-762",
   }
 }
 for(const [id,t,wall,speed,yaw,x,z] of [
+  ["rail-fast",3669,1184,321.783966,8508,99.182167,-6732.611816],
+  ["rail-single",3669,1184,321.763733,8508,97.305855,-6732.062988],
+  ["rail-wide",3675,1196,312.813904,4600,-258.509064,-6628.105957],
   ["exit-20945",3679,null,310.614502,-4196,1828.857178,-4838.272461],
   ["exit-mirror",3715,1041,-273.183807,-18292,1366.644897,-5119.289063],
   ["exit-delay",3700,1189,285.416321,-6880,1903.334961,-5795.388184],

@@ -1,4 +1,49 @@
 {
+  "rail-fast": {
+    "title": "1026 · row 779",
+    "description": "Use the faster 1201 approach. Compare 1026 on 3665, 1184 on 3669 and the eastward motion five updates later.",
+    "query": {
+      "start": "charge-982",
+      "history": "both",
+      "tail": "center",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n1 - 0 -117\n1 - -5 -118\n1 - -17 -118\n1 - -28 -117\n1 CL -6 -5\n1 - -7 -3\n1 - -4 -6\n1 CU -102 -128\n1 - 0 -120",
+      "ticks": 103,
+      "after": 88,
+      "through": 88,
+      "rank": "earliest",
+      "windows": "20,22,26,27,80,84,88,92"
+    }
+  },
+  "rail-single": {
+    "title": "1026 · one stick",
+    "description": "Change only the stick at 3603 on row 14485. Check the 1026 crossing and locked camera on 3674.",
+    "query": {
+      "start": "charge-982",
+      "history": "both",
+      "tail": "center",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 - -32 -106\n1 - -36 -125\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 CU 9 -31\n1 - 0 -120",
+      "ticks": 103,
+      "after": 88,
+      "through": 88,
+      "rank": "earliest",
+      "windows": "20,22,26,27,80,84,88,92"
+    }
+  },
+  "rail-wide": {
+    "title": "1026 · west via 1196",
+    "description": "Compare the westward 1026 turn on 3672 and the return via 1196, 1031, 1184, 1034 and 1189.",
+    "query": {
+      "start": "charge-982",
+      "history": "both",
+      "tail": "center",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 - -32 -106\n1 - 17 68\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 CU 9 -31\n1 - 0 -120",
+      "ticks": 109,
+      "after": 94,
+      "through": 94,
+      "rank": "earliest",
+      "windows": "20,22,26,27,80,84,88,92"
+    }
+  },
   "bend-1": {
     "title": "1512 · row 1",
     "description": "Check the first freefall after passing 1512 and when the camera bits clear.",
