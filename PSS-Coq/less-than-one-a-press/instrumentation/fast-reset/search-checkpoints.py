@@ -155,6 +155,23 @@ def replay(movie,held):
         g.write("gMarioState.faceAngle[1]",late)
         leaving=leg(f"exit-{key}","prepared-start",end,end+1,[1189])
         cases.extend([incoming,leaving])
+    # The earlier charge reaches the first required heading with pads alone.
+    from heading3618 import start, approach, WALLS, YAWS
+    g, surfaces = start(movie, held)
+    before_walk = g.save_state()
+    for key,end in ((4949,3677),(14966,3678)):
+        g.load_state(before_walk)
+        seq = approach(key)
+        for t in range(3572,3619):
+            S["tick"](g,seq[t-3572] if t-3572<len(seq) else CENTER,held)
+        assert state(3618)["yaw"] == -5720
+        line = leg(f"aim-{key}","controller",3618,end,WALLS)
+        assert [t["yaw"] for t in line["turns"]] == YAWS
+        assert line["end"]["floor"] == 1508
+        cases.append(line)
+    g.write("gMarioState.forwardVel",-316.4140625)
+    g.write("gMarioState.faceAngle[1]",-7312)
+    cases.append(leg("exit-14966","prepared-start",3678,3679,[1189]))
     return dict(version=1,cases=cases)
 
 

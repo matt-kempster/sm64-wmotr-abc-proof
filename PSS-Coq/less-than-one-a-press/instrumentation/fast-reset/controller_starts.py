@@ -43,6 +43,9 @@ STARTS = {
         "The controller route via 997 reaches −287.837 at yaw −32413. Check which inputs still matter."),
     "fast-5057": _start("Row 5057 after the reset", 3628,
         "Use the original controller prefix. Centering on 3629 keeps yaw zero. No headings are supplied."),
+    "early-770": _start("Aim at 770 with the earlier charge", 3588,
+        "Leave 982 on 3571 and take the west walk. The baseline reaches yaw −5720 on 3618 "
+        "and follows all eight turns to 1191 without any supplied state."),
     "prepared-t11": _start("Prepared T11 drop", 3679,
         "Row 5057 with supplied yaw +1130 after 3629 and −7408 after 3674. "
         "The baseline reaches the box star on 3853 with inherited A. A up misses the box.",
@@ -108,6 +111,13 @@ def begin(movie: Path, held: bool, key: str):
     start = STARTS[key]
     last = start["sample"]
     driver = _driver()
+    if key == "early-770":
+        from heading3618 import start as earlier_charge, approach
+        g, surfaces = earlier_charge(movie, held)
+        pads = dict(enumerate(approach(4949), 3572))
+        for sample in range(3572, last + 1):
+            tick(g, pads[sample], held)
+        return g, surfaces, lambda sample: pads.get(sample, CENTER)
     suffix = _suffix(key)
     pads = dict(enumerate(suffix, 3585))
     if last < 3584:

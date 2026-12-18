@@ -20,7 +20,7 @@ def pads(side, key):
     return side[:17]+altered[:2]+side[19:38]+altered[2:-1]+[(8,*altered[-1][1:]),MOVE]
 
 
-def finish(g,s,held,arrival):
+def finish(g,s,held,arrival,shift=0):
     """Separate comparisons after the unmodified controller arrival."""
     tail = _suffix("fast-5057")
     for speed,yaw in ((False,False),(True,False),(False,True),(True,True)):
@@ -37,11 +37,11 @@ def finish(g,s,held,arrival):
             if g.read("gCurrLevelNum")!=27 or g.read("gCurrentArea").is_null():break
             p = observe(g,s)
             if speed and yaw and t in (3692,3696,3698):
-                print(t,p["floor"],p["x"],p["z"],p["speed"],p["yaw"],p["wall"])
+                print(t+shift,p["floor"],p["x"],p["z"],p["speed"],p["yaw"],p["wall"])
                 if t==3698:assert p["floor"]==1033
             for tag in ("pair","box","child","pickup"):
                 if tag in p["events"]:events.setdefault(tag,t)
-        print("comparison",held,speed,yaw,events)
+        print("comparison",held,speed,yaw,{k:t+shift for k,t in events.items()})
         expected={"pair":3696} if speed and yaw else {}
         if speed and yaw and held:expected.update(box=3757,child=3766,pickup=3869)
         assert events==expected

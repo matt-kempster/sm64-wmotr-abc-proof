@@ -1,4 +1,30 @@
 {
+  "aim-770": {
+    "title": "Select −5720 on 3618",
+    "description": "On the earlier floor 982 charge, vary the last C-up stick. Require −5720 on 3618, then inspect all eight turns through 1191.",
+    "query": {
+      "start": "early-770",
+      "program": "25 base\n1 CU -46:-40 -126\n1 - 0 -120",
+      "ticks": 89,
+      "after": 30,
+      "yaw": -5720,
+      "angle": 0,
+      "history": "both",
+      "rank": "earliest"
+    }
+  },
+  "near-1508": {
+    "title": "Reach 1508 from −5720",
+    "description": "Change two air sticks and the end of the walk. Compare this controller arrival with the prepared turn on 1508.",
+    "query": {
+      "start": "early-770",
+      "program": "1 - -127 84\n1 - 44 85\n19 base\n1 - -115 19\n1 - -64 -128\n1 - -58 -126\n1 - -65 -126\n1 CU -53 -124\n1 - 0 -120",
+      "ticks": 90,
+      "after": 90,
+      "floor": 1508,
+      "history": "both"
+    }
+  },
   "1136": {
     "title": "Recover from the 1136 drop",
     "description": "Vary the first two freefall controls. Look for any landing within ten updates.",

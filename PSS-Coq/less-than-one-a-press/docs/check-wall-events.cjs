@@ -39,15 +39,15 @@ for(const c of api.records.cases) {
     if(change) p.yaw=change.yaw;
   }
 }
-assert.equal(pushes,247);
-assert.equal(turns,49);
+assert.equal(pushes,336);
+assert.equal(turns,66);
 console.log("Ground observer matched all",pushes,"JP movement pushes and",turns,"turns.");
 
-for(const [demo,prior] of [["carry48","carry-48"],["carry5766","carry-5766"],["simultaneous","side-1198"]]){
+for(const [demo,prior] of [["carry48","carry-48"],["carry5766","carry-5766"],["simultaneous","side-1198"],["return770","aim-14966"]]){
   const original=api.records.cases.find(r=>r.name===prior).end;
   const q=E.preset(demo);
   for(const key of ["x","y","z","sample"])assert.equal(original[key],q[key]);
-  if(demo!=="simultaneous")assert.equal(original.speed,q.speed);
+  if(demo.startsWith("carry"))assert.equal(original.speed,q.speed);
   assert.equal(run(demo).best[0].tick,5);
   assert.equal(run(demo,{yaw:original.yaw,speed:original.speed,until:original.speed}).best.length,0);
 }

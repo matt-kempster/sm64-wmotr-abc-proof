@@ -17,6 +17,7 @@ def cases():
         demo("approach-1191",74,"1 CU -62:-58 -128",order="997 1191",rank="earliest",keep=2),
         demo("natural-1191",5,"1 -,CU,B,Z -100,0,100 0",after=5),
         demo("fast-5057",4,"1 -,B,CU,B+CU -100,0,100 0",after=4),
+        demo("early-770",89,"89 base",after=89),
         demo("prepared-t11",174,rank="earliest",after=174),
     ]
     assert {q["start"] for q in queries}==set(STARTS)

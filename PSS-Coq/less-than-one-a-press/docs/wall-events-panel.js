@@ -10,6 +10,7 @@ function eventPanel() {
     carry48:"After supplying yaw −5720 on 3618 and −7344 on 3673. All speed comes from the controller route and the ground updates.",
     carry5766:"After supplying yaw −5472 on 3614 and −7168 on 3672. Turn on 1189, then drop on movement five.",
     simultaneous:"Controller row 34004 reaches this point on 1508. Speed −315.84375 and yaw −7376 are supplied together.",
+    return770:"The controller obtained −5720 on 3618. At the 3678 arrival on 1508, supply speed −316.4140625 and yaw −7312 together.",
     via1038:"Prepared position shifted along 1190. The +328.783966 speed is from the fast return. Look for the neighboring triangle on movement three.",
     miss:"Same speed and heading at the original 1190 position. Compare the 1038 contacts on movement three.",
     bypass:"Prepared 5057 at sample 3674 after the second heading change. The replay must turn on 1189 before reaching the pair.",

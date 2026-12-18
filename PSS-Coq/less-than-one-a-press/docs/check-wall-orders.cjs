@@ -82,8 +82,18 @@ for(const c of records.cases) {
     console.log(c.name,s.starts,"starts, one matching order",s.shown[0].order.join(" ")||"coast");
   }
 }
-assert.equal(pushes,247);
-assert.equal(turns,49);
+assert.equal(pushes,336);
+assert.equal(turns,66);
+for (const key of ["aim-4949","aim-14966"]) {
+  const route=records.cases.find(r=>r.name===key);
+  const target=records.cases.find(r=>r.name==="carry-48");
+  assert.equal(route.kind,"controller");
+  assert.equal(route.start.yaw,-5720);
+  assert.equal(route.start.sample,3618);
+  assert.equal(route.turns[0].sample,3619);
+  assert.deepEqual(route.turns.map(t=>[t.wall,t.yaw]),target.turns.map(t=>[t.wall,t.yaw]));
+}
+assert.equal(run("exit-14966",{start:P.preset("aim-14966").end}).hits,0);
 const real=P.preset("side-1198"), changed=P.preset("turn-1508");
 for(const k of ["sample","x","y","z","floor"]) assert.equal(real.end[k],changed.start[k]);
 assert.equal(run("turn-1508",{start:real.end}).hits,0);

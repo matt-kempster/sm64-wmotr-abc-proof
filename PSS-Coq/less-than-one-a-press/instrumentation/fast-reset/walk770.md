@@ -2,6 +2,8 @@
 
 **The exact heading works through all eight turns at a later time and lower speed.** On 3618 the fast44 walk still faces +8192 at X −7536, Z 5788.836. The controller sets −5720 on 3627 and keeps it into deceleration on 3628. The [faster prepared departure](link1198.md) instead starts on 1410 facing −5720 on 3618 at −371.393738. Matching that state remains open.
 
+**[Earlier charge follow-up](heading3618.md).** Rows 4949 and 14966 now reach the same heading on 3618 using a different approach to 982 and the original peak speed 13 samples earlier. The samples below refer to the original charge.
+
 The [calculator](walk770.cjs) checks the [side tables](side1198.md) for −5720. Of 27 entries and 156 delayed rows at that exact heading, six delayed rows match **770 → 779 → 770 → 1130 → 1139 → 997 → 1198 → 1191** with the exact eight outgoing facings of row 48. Within 70 ground movements we require these as the first eight turns, then two movements without a turn for the comparison on 1508.
 
 The [JP check](walk770.py) starts from the ordinary window warp after the prepared castle approach, using Kieran’s opening and the floor 982 charge. It confirms the following delayed rows in both A histories. No new A press occurs. Follow side through 3622 with the indicated changes on 3602 and 3603. Tap C-up on the last listed stick, use (0, −120) on 3628, then center.
