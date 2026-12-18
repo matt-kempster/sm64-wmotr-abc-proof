@@ -70,15 +70,19 @@ def generate(movie,out):
             if n%500==0: print(n,counts,flush=True)
     print("unique",len(seen),counts,flush=True)
 
-def verify(movie):
-    driver=_driver()["S"]
-    fast=driver["paths"]()["fast44"]
+def replay_inputs(fast):
     first=list(fast[:22])+[(0,-78,-124),(0,-81,-105),(0,-117,-126),
                           (0,-122,-109),(8,-123,-91),MOVE]
     close=[(0,-30,-120)]*14 + list(fast[14:16]) + [
         (0,19,-75),(0,-59,-73),(0,-1,-115),*fast[19:22],
         (0,-7,-128),(0,-82,-126),(0,-95,-120),(0,-106,-111),
         (0,-122,-106),(8,-121,-87),MOVE]
+    return first,close
+
+
+def verify(movie):
+    driver=_driver()["S"]
+    first,close=replay_inputs(driver["paths"]()["fast44"])
     g,floors=driver["start"](movie,True)
     root=g.save_state()
     for row,path,x,z,v in [
