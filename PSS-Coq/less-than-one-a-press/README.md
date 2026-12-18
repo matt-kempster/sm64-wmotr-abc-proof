@@ -2,6 +2,8 @@
 
 Can Mario break the box and take its star with less than one A press?
 
+**[Movement techniques](docs/techniques.md) and [which headings can reach wall 1201](docs/yaw1201.md).** The new Rocq checks invert ordinary turns and bound steering through an entire wall order. JP inputs reach travel yaw +20560 there while facing −12208 and moving backward at −265.358. The prepared pickup uses positive +329.777 and facing +20560 there, then another supplied change by 1041. The [source index](docs/technique-index.md) and two newly tested slide exits broaden the search.
+
 **[Route inventory for nim’s T11](docs/t11-routes.md)** compares 14 overlapping approaches and entry points. Twelve include a verified box-star pickup after supplying state. No continuous controller replay connects the ordinary warp to the pickup, and no proof rules out the whole task. The [interactive comparison](docs/t11-map.py) filters routes by wall, action, outcome and type of evidence. The [movement checklist](docs/t11-routes.md#movement-options-to-keep-in-the-search) records which controls require an earlier change of action.
 
 **[Crossing from 1026 to 1184](instrumentation/fast-reset/air1026.md).** JP controller inputs retain +316.784 on 1509 but still head east. [Rocq](proofs/Crossing1026.v) excludes both known pickup heading bins for the five ordinary movements after the +8508 turn within the measured corridor and stated bounds. A separate supplied heading restores steering near 1191 on 3673 and carries Mario east off the road.
