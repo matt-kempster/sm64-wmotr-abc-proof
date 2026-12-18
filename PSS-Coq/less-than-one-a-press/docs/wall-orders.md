@@ -35,6 +35,8 @@ The [JP observer](../instrumentation/fast-reset/controller_observe.py) tracks th
 
 ## Results from the controller searches
 
+**[Kicks from the 1512 and 1184 approaches](../instrumentation/fast-reset/movement1512.md).** The two **1512** studies show when steering returns on the original routes. Compare **Kick · 1511 from row 1** and **Kick · 1511 from 14485** on 3686–3687. Both keep more than 307 speed magnitude but turn east on 1038. **Kick · return to 1184** and **Kick · 1184 to 1189** reproduce slower returns. All six examples hold inherited A and include eight movement windows each.
+
 **[Targeting the 1189 departure](../instrumentation/fast-reset/exit1041.md).** The **1512 · two updates before 1041** example shows the controller point at +310.614502, yaw −4196. The working comparison uses +320.642700 and −20696 there. The mirror and delayed walks show actual positions on 1041 and 1189, each with the wrong speed and heading. The fast reset study keeps +315.642700 and misses the target by 708.754. The other three comparisons reach 1041 after 1188, approach from 1193 or turn on 1189 through 1034. The studies rank the specified intermediate goals. The [prepared finishes](../instrumentation/fast-reset/inverse1041.md) use separate starting poses.
 
 **[Walk on 3637](../instrumentation/fast-reset/walk3637.md).** The west study now keeps both air speed and travel above 313 on 3651, nine updates beyond the previous last fast movement. Inspect the next update to see the stop. The east study shows a glance on 1041 at 3720. It scores the 1189 target, so the original miss is available for inspection.

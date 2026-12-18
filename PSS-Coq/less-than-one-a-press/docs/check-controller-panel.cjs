@@ -20,7 +20,7 @@ function panel(live,fetch) {
 function change(field,value) {field.value=value;field.onchange();}
 const {controllerCases,controllerDemos,studies,studyResults,fields:f}=panel(false);
 assert.equal(Object.keys(controllerCases).length,13);
-assert.equal(Object.keys(studies).length,53);
+assert.equal(Object.keys(studies).length,59);
 assert.equal(f.jpGo.disabled,true);
 assert.equal(f.jpLab.hidden,false);
 assert.equal(f.explore.hidden,true);
@@ -153,6 +153,25 @@ for(const [id,t,wall,speed,yaw,x,z] of [
     assert.equal(run.transitions.tested,192);
     assert(!run.transitions.events.pair && !run.events.pair);
   }
+}
+for (const [id,t,wall,speed,yaw] of [
+  ["bend-1",3678,null,312.383942,-4196],
+  ["bend-9043",3679,null,310.614197,-4196],
+  ["west1511",3687,1038,308.328094,23410],
+  ["fork1511",3687,1038,307.251038,23410],
+  ["coast1184",3691,1184,288.273712,8508],
+  ["coast1189",3713,1189,267.394196,-5792],
+]){
+  change(f.jpStudy,id);
+  const saved=studyResults[id];
+  if(!saved)continue;
+  assert.equal(saved.prefix.kind,"controller");
+  assert.deepEqual(saved.runs.map(r=>r.held),[true]);
+  const run=saved.runs[0], p=run.rows[0].trace[t-3582];
+  assert.deepEqual([p.sample,p.wall,p.yaw],[t,wall,yaw]);
+  assert(Math.abs(p.speed-speed)<1e-5);
+  assert.equal(run.transitions.tested,192);
+  assert(!run.transitions.events.pair && !run.events.pair);
 }
 for(const id of ["west-3637","east-3637"]){
   change(f.jpStudy,id);

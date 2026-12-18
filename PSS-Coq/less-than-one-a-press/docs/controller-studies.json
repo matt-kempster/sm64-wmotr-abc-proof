@@ -1,4 +1,94 @@
 {
+  "bend-1": {
+    "title": "1512 · row 1",
+    "description": "Check the first freefall after passing 1512 and when the camera bits clear.",
+    "query": {
+      "start": "charge-982",
+      "history": "held",
+      "tail": "center",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 - -17 -118\n1 - -28 -117\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -78 -124\n1 - -81 -105\n1 - -117 -126\n1 - -122 -109\n1 CU -123 -91\n1 - 0 -120",
+      "ticks": 112,
+      "after": 97,
+      "through": 97,
+      "rank": "earliest",
+      "windows": "21,26,30,31,32,95,97,103"
+    }
+  },
+  "bend-9043": {
+    "title": "1512 · row 9043",
+    "description": "Check the first freefall after passing 1512 and when the camera bits clear.",
+    "query": {
+      "start": "charge-982",
+      "history": "held",
+      "tail": "center",
+      "program": "3 base\n14 - -30 -120\n1 - -18 -128\n1 - 0 -117\n1 - 19 -75\n1 - -59 -73\n1 - -1 -115\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -7 -128\n1 - -82 -126\n1 - -95 -120\n1 - -106 -111\n1 - -122 -106\n1 CU -121 -87\n1 - 0 -120",
+      "ticks": 113,
+      "after": 98,
+      "through": 98,
+      "rank": "earliest",
+      "windows": "21,26,30,31,32,96,98,104"
+    }
+  },
+  "west1511": {
+    "title": "Kick · 1511 from row 1",
+    "description": "Keep A held. Compare the jump kick on 3608, the flat landing on 3618 and the turn on 1038 at 3687. Inspect signed speed and actual travel.",
+    "query": {
+      "start": "charge-982",
+      "history": "held",
+      "tail": "center",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 - -17 -118\n1 - -28 -117\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -78 -124\n1 B+CU 5 110\n1 - -5 110\n1 - -15 109\n1 - -25 107\n1 - -34 105\n1 - -42 102\n1 - -50 98\n1 - -56 94\n1 - -62 91\n1 - -68 86\n1 - -73 82\n3 - 0 0\n1 CU 120 0\n1 - 0 -120",
+      "ticks": 121,
+      "after": 106,
+      "through": 106,
+      "rank": "earliest",
+      "windows": "26,27,37,41,42,103,105,106"
+    }
+  },
+  "fork1511": {
+    "title": "Kick · 1511 from 14485",
+    "description": "Keep A held. Compare the jump kick on 3608, the flat landing on 3618 and the turn on 1038 at 3687. Inspect signed speed and actual travel.",
+    "query": {
+      "start": "charge-982",
+      "history": "held",
+      "tail": "center",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 - -32 -106\n1 - -71 -85\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -78 -124\n1 B+CU -30 106\n1 - -40 103\n1 - -48 99\n1 - -57 94\n1 - -64 89\n1 - -71 84\n1 - -77 79\n1 - -82 74\n1 - -86 68\n1 - -90 63\n1 - -94 57\n3 - 0 0\n1 CU 120 0\n1 - 0 -120",
+      "ticks": 121,
+      "after": 106,
+      "through": 106,
+      "rank": "earliest",
+      "windows": "26,27,37,41,42,103,105,106"
+    }
+  },
+  "coast1184": {
+    "title": "Kick · return to 1184",
+    "description": "Keep A held. Compare the jump kick on 3607, the flat landing on 3617 and the turn on 1184 at 3691. Inspect signed speed and actual travel.",
+    "query": {
+      "start": "charge-982",
+      "history": "held",
+      "tail": "center",
+      "program": "3 base\n14 - -30 -120\n1 - -18 -128\n1 - 0 -117\n1 - 19 -75\n1 - 36 -73\n1 - -1 -115\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 B+CU 0 0\n9 - 0 0\n1 - 0 60\n3 - 0 0\n1 - 120 0\n1 CU -120 0\n1 - 0 -120",
+      "ticks": 125,
+      "after": 110,
+      "through": 110,
+      "rank": "earliest",
+      "windows": "25,26,36,40,42,107,109,110"
+    }
+  },
+  "coast1189": {
+    "title": "Kick · 1184 to 1189",
+    "description": "Keep A held. Compare the jump kick on 3607, the flat landing on 3617 and the turn on 1189 at 3713. Inspect signed speed and actual travel.",
+    "query": {
+      "start": "charge-982",
+      "history": "held",
+      "tail": "center",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 - -44 -118\n1 - -28 -117\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 B+CU 0 0\n9 - 0 0\n1 - 0 72\n3 - 0 0\n1 CU -34 -128\n1 - 0 -120",
+      "ticks": 147,
+      "after": 132,
+      "through": 132,
+      "rank": "earliest",
+      "windows": "25,26,36,40,41,129,131,132"
+    }
+  },
   "exit-20945": {
     "title": "1512 · two updates before 1041",
     "description": "Reach the prepared approach position on 1512. Check actual speed and facing on 3679. The working comparison supplies both.",
