@@ -35,7 +35,7 @@ Change the C-up stick on 3607 to (+127, 0) for **both** paths. Keep the rest ide
 | (+126, −70) | 1007 on 3654 | −322.939545, +9468 | 1135 → 1007 → 1204 → 1019 → 1200 → 1018 → 1199 → 1188 |
 | (−128, +71) | 1008 on 3653 | −323.939545, +1532 | 1135 → 1008 → 1200 → 1194 → 1188 |
 
-The first line receives pushes from 1008 before the 1007 turn. Counting every push as a reflection would miss the distinction. Both A histories reproduce the split. Neither gets the pair or the box through the earlier of leaving deceleration and sample 3684. The useful next test is to vary the last air vector and the 3607 walk jointly to seek a shorter return while keeping the 1135 departure speed.
+The first line receives pushes from 1008 before the 1007 turn. Counting every push as a reflection would miss the distinction. Both A histories reproduce the split. Neither gets the pair or the box through the earlier of leaving deceleration and sample 3684. The [joint air and C-up search](joint-landing.md) improved the 1135 departure by 1.5 and reached a usable 1189 position on an adjusted approach. The necessary speed and yaw for that finish remain unresolved.
 
 ## A smaller change at the chute decides the action
 

@@ -92,7 +92,18 @@ def check(walls, angles):
     assert slide(9448,-24576) == (8936,True) and -24576 in angles
     assert turn(0,10922) is None and turn(0,21845) is None
     assert turn(0,10921) is not None and turn(0,21846) is not None
-    print("Checked both wall orders, signed slide vectors and guard endpoints.")
+    # The joint 3603/3607 search hits the position of the 6249 exit.
+    # Ordinary reflections preserve the size of an inserted angular edit.
+    order = FAST[:-1] + [1200,1018,1199,1026,1196,1031,1184,1034,1189]
+    exits = list(evaluate(walls, angles, order, 0, range(-14048,-14032), True))
+    assert len(exits) == 14 and exits[-1][1] == -5792
+    assert walls[1189][0] == -10825 and turn(-7617, -10825) == -14033
+    assert turn(-24158, -10825) is None
+    for i, _, _, options in exits:
+        assert options[-14033][0] == (-8241 if i % 2 else 8241)
+        assert all(abs(delta) > 4*2048 and not walk and vector is None
+                   for delta, walk, vector in options.values())
+    print("Checked three wall orders, signed slide vectors and guard endpoints.")
 
 
 if __name__ == "__main__":
