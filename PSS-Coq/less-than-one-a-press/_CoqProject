@@ -57,4 +57,6 @@ proofs/T11Sharp.v
 proofs/T11Neighbors.v
 proofs/Turn1001.v
 proofs/Aim1001.v
+proofs/Return1191.v
+proofs/RearTiming.v
 proofs/MainTheorem.v
