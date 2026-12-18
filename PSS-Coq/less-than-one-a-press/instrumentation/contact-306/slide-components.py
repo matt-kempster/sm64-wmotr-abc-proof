@@ -75,7 +75,7 @@ def prepare(g, step, held, movie):
     assert g.read("gMarioState.action") == E["DECEL"]
 
 
-def replay(held, movie, aimed=False):
+def replay(held, movie, aimed=False, sweep=False):
     g = E["STAGE"]["enter_slide"](held)
     surfaces = {g.address(f"sSurfacePool[{i}]"): 683+i for i in range(968)}
 
@@ -134,6 +134,16 @@ def replay(held, movie, aimed=False):
         weak_z = trial(3281579548, 1114026081)
         assert weak_z["pushes"] == [903, 1034] and weak_z["x"] == 918.99981689453125
         assert [bits(weak_z[k]) for k in ("vx", "vz", "speed")] == [3281419009, 1113386304, 1134100054]
+        if sweep and held:
+            weak = g.save_state()
+            for x in range(-128, 128):
+                for y in range(-128, 128):
+                    g.load_state(weak)
+                    step((0, x, y))
+                    walls = [e["surface"] + 683 for e in g.frame_log() if e["type"] == "FLT_WALL_PUSH"]
+                    assert walls == [903] and g.read("gMarioState.floorHeight") == -8191, (x, y, walls)
+            print("Below 919 with inherited A, 903 alone over the death floor for 65536 sticks")
+            g.load_state(weak)
         step(LOW["TAILS"]["delayed"][0])
         wrong_side = observe(g, surfaces)
         assert (wrong_side["pushes"], wrong_side["floorHeight"]) == ([903], -8191)
@@ -171,9 +181,10 @@ def replay(held, movie, aimed=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("movie", nargs="?", type=Path, help="Also verify the prepared stomach slide")
+    parser.add_argument("--sweep", action="store_true", help="Check every raw first stick below X 919 with inherited A")
     args = parser.parse_args()
     for which in ([None, args.movie] if args.movie else [None]):
         for held in (True, False):
-            replay(held, which)
+            replay(held, which, sweep=args.sweep)
             if which is None:
                 replay(held, which, aimed=True)

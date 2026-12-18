@@ -1,5 +1,7 @@
 # How slowly can Mario enter nim’s T11 overlap?
 
+**This page covers the ordinary signed-speed and facing calculation.** The [independent-component slide proof](t11-minimum.md) gives a lower clear-start minimum of +305.98699951171875 and a prepared pickup. Both results assume a direct final quarter and corrected X ≥ 919 for the exit.
+
 **+306.0458984375 works in a prepared JP box-star pickup.** From that supplied point on floor 1510 it is also the exact minimum magnitude of the signed speed field for the two wall contacts with corrected X at least 919, under the direct approach conditions below. The [replay](../instrumentation/contact-306/README.md) reaches that minimum at yaw −14480. The game supplies both pushes, the landing two updates later, and the pickup of the box’s own star 174 updates after the pair. A was held across entry. The approach still needs controller access.
 
 nim identified T11. Kieran developed the reference recordings.

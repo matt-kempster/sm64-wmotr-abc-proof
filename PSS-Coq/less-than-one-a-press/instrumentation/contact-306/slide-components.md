@@ -32,7 +32,7 @@ The resulting movement X and rounded speed equal the values in the table. The mo
 
 All three preparations land on floor 1033 two updates later. Use the first 59 sticks in the verifier for the butt slide, then the remaining [delayed inputs](../lower-t11/finishes.csv). The stomach slide uses the delayed inputs with the third stick changed to (−98, −61). With A inherited the box breaks on update 62, the box’s child appears on 71 and the [observer](../fast-reset/controller_observe.py) identifies that same star as Mario’s used object in action 0x1904 on 174. With A up all three approaches still land but miss the box with the same sticks.
 
-Reducing the magnitude of the supplied X component by one binary32 step loses the 903 contact. Reducing the supplied Z component by one step gives movement Z word **1113386304** instead of **1113386305**. The two contacts still occur and the rounded speed remains identical. They leave X **918.99981689453125**. The next update has a single push on 903 over the death floor. The comparison uses the same first stick in both cases. It does not rule out other ways of recovering from X below 919.
+Reducing the magnitude of the supplied X component by one binary32 step loses the 903 contact. Reducing the supplied Z component by one step gives movement Z word **1113386304** instead of **1113386305**. The two contacts still occur and the rounded speed remains identical. They leave X **918.99981689453125**. The next update has a single push on 903 over the death floor. With inherited A and no other buttons, the next update gave that same single push over the death floor for **all 65,536 raw stick pairs in each slide case**. This checks one update at these two supplied arrivals. It leaves other button choices, approaches and later recovery open.
 
 The replays demonstrate attainable continuations from supplied game states. They cannot establish an unrestricted speed minimum or prove that every successful path needs these starting coordinates, contacts or corrections.
 
@@ -42,5 +42,5 @@ Run the first command for both butt-slide preparations. The second also tests th
 
 ```powershell
 & $python -B "$pss/instrumentation/contact-306/slide-components.py"
-& $python -B "$pss/instrumentation/contact-306/slide-components.py" $movie
+& $python -B "$pss/instrumentation/contact-306/slide-components.py" $movie --sweep
 ```

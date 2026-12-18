@@ -54,5 +54,6 @@ proofs/LipTurns.v
 proofs/WallOrders.v
 proofs/T11Floor.v
 proofs/T11Sharp.v
+proofs/T11Neighbors.v
 proofs/Turn1001.v
 proofs/MainTheorem.v

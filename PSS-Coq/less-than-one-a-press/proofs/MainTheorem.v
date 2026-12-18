@@ -5,7 +5,7 @@ From Coq Require Import List Bool ZArith Reals Lra Lia.
 From compcert Require Import AST Floats Integers.
 From PSS.Proofs Require Import Mesh FloorWindow Source RailGate AxisSpeed
   GroundSource GroundSpeed SlideSpeed FrontData InsideRail T11Ground
-  T11Pair T11Facing T11Floor T11Sharp Turn1001 ChargeLimit Transport1042 Oblique982 Delayed982 Direct1042 Transfer1042 Transport1044 Direct1185 Before1190 Rail1177 Rail1177Contacts Rail1181 AirSteering Exit1186 RearWalk FastReset FlagPoll GroundFlags GroundChoice InputNeutral EarlyGround SlideCorner Brake868 Height868 Tunnel868 EastTurn SecondTurn Shortcut1194 Lip1189 LipTurns WallOrders.
+  T11Pair T11Facing T11Floor T11Sharp T11Neighbors Turn1001 ChargeLimit Transport1042 Oblique982 Delayed982 Direct1042 Transfer1042 Transport1044 Direct1185 Before1190 Rail1177 Rail1177Contacts Rail1181 AirSteering Exit1186 RearWalk FastReset FlagPoll GroundFlags GroundChoice InputNeutral EarlyGround SlideCorner Brake868 Height868 Tunnel868 EastTurn SecondTurn Shortcut1194 Lip1189 LipTurns WallOrders.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -85,6 +85,7 @@ Theorem pss_speed_boundary :
   Transfer1042.boundary /\ Direct1042.boundary /\ Delayed982.boundary /\
   Oblique982.boundary /\ ChargeLimit.boundary /\ Transport1042.boundary /\
   Turn1001.boundary /\
+  T11Neighbors.boundary /\
   T11Sharp.boundary /\
   T11Floor.boundary /\
   T11Facing.boundary /\ T11Pair.boundary /\ T11Ground.boundary /\
@@ -131,6 +132,7 @@ Proof.
   split; [exact ChargeLimit.checked|].
   split; [exact Transport1042.checked|].
   split; [exact Turn1001.checked|].
+  split; [exact T11Neighbors.checked|].
   split; [exact T11Sharp.checked|].
   split; [exact T11Floor.checked|].
   split; [exact T11Facing.checked|].
