@@ -52,6 +52,7 @@ proofs/Shortcut1194.v
 proofs/Lip1189.v
 proofs/LipTurns.v
 proofs/WallOrders.v
+proofs/Crossing1026.v
 proofs/T11Floor.v
 proofs/T11Sharp.v
 proofs/T11Neighbors.v
