@@ -1,4 +1,49 @@
 {
+  "cost-land-7": {
+    "title": "Landing · stick 7",
+    "description": "Compare the last air stick and three grounded updates on 3632–34. B on 3635 starts a second kick with inherited A.",
+    "query": {
+      "start": "charge-982",
+      "history": "both",
+      "tail": "center",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 B 0 127\n1 - 0 127\n1 - -124 18\n1 B 0 127\n14 - 0 127\n1 - -127 0\n1 B 0 0\n9 - 0 127\n1 - -127 0\n3 - 7 0\n1 B 0 0",
+      "ticks": 65,
+      "after": 53,
+      "through": 53,
+      "rank": "earliest",
+      "windows": "39,40,49,50,51,52,53,54"
+    }
+  },
+  "cost-land-8": {
+    "title": "Landing · stick 8",
+    "description": "Compare the last air stick and three grounded updates on 3632–34. B on 3635 starts a second kick with inherited A.",
+    "query": {
+      "start": "charge-982",
+      "history": "both",
+      "tail": "center",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 B 0 127\n1 - 0 127\n1 - -124 18\n1 B 0 127\n14 - 0 127\n1 - -127 0\n1 B 0 0\n9 - 0 127\n1 - -127 0\n3 - 8 0\n1 B 0 0",
+      "ticks": 65,
+      "after": 53,
+      "through": 53,
+      "rank": "earliest",
+      "windows": "39,40,49,50,51,52,53,54"
+    }
+  },
+  "cost-405": {
+    "title": "Crouch slide · −405",
+    "description": "Steer on 3628, then center into braking. Compare actual travel with signed speed through the following two updates.",
+    "query": {
+      "start": "charge-982",
+      "history": "both",
+      "tail": "center",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 - -17 -118\n1 - -28 -117\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -94 32\n1 - -76 24\n1 - -90 38\n2 - -94 32\n1 - -93 2\n1 - -95 6\n1 - -99 36\n1 - -95 32\n1 - -127 61\n1 - -128 54\n1 - -128 57\n1 - -97 37\n1 - -16 127\n1 CR -53 47\n1 - -18 76\n1 - -115 19\n1 CL -61 -92\n1 - -63 -90\n1 - -34 -104\n1 - -14 -120\n1 Z+CU -127 -116",
+      "ticks": 60,
+      "after": 48,
+      "through": 48,
+      "rank": "earliest",
+      "windows": "44,45,46,47,48,49,50,51"
+    }
+  },
   "yaw-exact": {
     "title": "1201 · exact travel",
     "description": "Compare facing −12208 at negative speed with travel +20560. See the following movement and 1192.",

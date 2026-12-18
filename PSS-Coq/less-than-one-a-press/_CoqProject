@@ -62,4 +62,6 @@ proofs/Return1191.v
 proofs/RearTiming.v
 proofs/YawControl.v
 proofs/Yaw1201.v
+proofs/YawCosts.v
+proofs/YawDynamics.v
 proofs/MainTheorem.v

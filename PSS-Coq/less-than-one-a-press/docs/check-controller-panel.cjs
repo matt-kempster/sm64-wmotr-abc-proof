@@ -20,7 +20,7 @@ function panel(live,fetch) {
 function change(field,value) {field.value=value;field.onchange();}
 const {controllerCases,controllerDemos,studies,studyResults,fields:f}=panel(false);
 assert.equal(Object.keys(controllerCases).length,13);
-assert.equal(Object.keys(studies).length,67);
+assert.equal(Object.keys(studies).length,70);
 assert.equal(f.jpGo.disabled,true);
 assert.equal(f.jpLab.hidden,false);
 assert.equal(f.explore.hidden,true);
@@ -133,6 +133,9 @@ for(const [key,hits,alternates] of [["air-speed-762",441,102],["air-travel-762",
   }
 }
 for (const [id,t,wall,speed,yaw,action,up] of [
+  ["cost-land-7",3634,735,-323.819427,-32269,"freefall land","braking"],
+  ["cost-land-8",3634,735,-304.776276,-32269,"freefall land","turning around"],
+  ["cost-405",3629,null,-350.621796,-2051,"braking"],
   ["yaw-exact",3728,1201,-265.358429,-12208,"decelerating","first person"],
   ["yaw-short",3688,1201,298.125092,20156,"decelerating"],
   ["yaw-roll",3605,null,-352.534607,-32269,"backward rollout"],
@@ -153,6 +156,19 @@ for (const [id,t,wall,speed,yaw,action,up] of [
     if (!run.held && up) { assert.equal(p.action,up); continue; }
     assert.deepEqual([p.action,p.yaw,p.wall],[action,yaw,wall]);
     assert(Math.abs(p.speed-speed)<1e-5);
+    if (id.startsWith("cost-land-")) {
+      const landing=row.trace.slice(row.match-4,row.match);
+      assert.equal(landing[0].sample,3631);
+      assert(landing.every(q=>q.z===6475 && q.yaw===p.yaw));
+      assert.equal(landing.every(q=>q.speed===p.speed),id==="cost-land-7");
+      assert.equal(row.trace[row.match].action,"jump kick");
+    }
+    if (id==="cost-405") {
+      const slide=row.trace[row.match-2], walk=row.trace[row.match-3];
+      assert.equal(slide.yaw-walk.yaw,-405);
+      assert.equal(slide.action,"crouch slide");
+      assert(Math.hypot(p.x-slide.x,p.z-slide.z)>350);
+    }
     if (id==="yaw-exact") {
       const next=row.trace[row.match];
       assert.equal(p.yaw+32768,20560);
