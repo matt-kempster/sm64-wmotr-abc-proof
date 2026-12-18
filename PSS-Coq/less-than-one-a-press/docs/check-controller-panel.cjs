@@ -20,7 +20,7 @@ function panel(live,fetch) {
 function change(field,value) {field.value=value;field.onchange();}
 const {controllerCases,controllerDemos,studies,studyResults,fields:f}=panel(false);
 assert.equal(Object.keys(controllerCases).length,12);
-assert.equal(Object.keys(studies).length,7);
+assert.equal(Object.keys(studies).length,11);
 assert.equal(f.jpGo.disabled,true);
 assert.equal(f.jpLab.hidden,false);
 assert.equal(f.explore.hidden,true);
@@ -63,6 +63,36 @@ if (studyResults.third) {
   assert.equal(studyResults["1136"].runs[0].hits,0);
   assert.deepEqual(studyResults.pickup.runs.map(r=>[r.tested,r.hits,r.ended]),[[135,15,9],[135,0,9]]);
   assert(studyResults.exit.runs.every(r=>r.tested===1296 && r.rows.length===1));
+}
+change(f.jpStudy,"clear-698");
+assert.match(f.jpProgram.value,/12,13,14 -18/);
+assert.equal(f.jpHistory.value,"both");
+if (studyResults["clear-698"]) {
+  assert.match(f.jpTrace.innerHTML,/359.969/);
+  assert.match(f.jpTrace.innerHTML,/97.068/);
+  change(f.jpPick,"1");
+  assert.match(f.jpTrace.innerHTML,/40.488/);
+  assert.equal(studyResults["clear-698"].runs[1].rows[0].trace[1].action,"walking");
+}
+for(const [key,t,wall,yaw] of [["second-fast",3718,1190,-6958],["second-close",3726,1189,-10708]]) {
+  change(f.jpStudy,key);
+  if (studyResults[key]) {
+    const {trace,match}=studyResults[key].runs[0].rows[0];
+    const p=trace[match-1];
+    assert.deepEqual([p.sample,p.wall,p.yaw],[t,wall,yaw]);
+    assert.equal(f.jpTransfer.disabled,false);
+  }
+}
+change(f.jpStudy,"second-east");
+assert.equal(f.jpStart.value,"rear-aim");
+if (studyResults["second-east"]) {
+  const [held,up]=studyResults["second-east"].runs;
+  const [kick,skip]=held.rows;
+  assert(kick.trace.every(p=>!p.pushes.includes(698)));
+  assert.equal(kick.trace.at(-1).wall,1189);
+  assert.equal(kick.trace[48].speed,-343.157470703125);
+  assert.equal(skip.trace[48].speed,0);
+  assert.equal(up.rows.find(r=>r.number===1).trace[33].action,"move punching");
 }
 f.jpOptions.oninput();
 assert.equal(f.jpStudy.value,"");

@@ -35,6 +35,60 @@
       "history": "held"
     }
   },
+  "clear-698": {
+    "title": "Redirect the second kick",
+    "description": "Change raw X before the second kick. Compare displacement on 3639 and the slide on 3642 with the original and A-up controls.",
+    "query": {
+      "start": "lip-landing",
+      "program": "1 - 12,13,14 -18\n1 B -120 0",
+      "ticks": 5,
+      "after": 2,
+      "rank": "earliest",
+      "tail": "center",
+      "history": "both"
+    }
+  },
+  "second-fast": {
+    "title": "Land flat and leave for 1190",
+    "description": "Land the second kick on 1790. Use one walk with C-up to leave 698 and follow the turns through 1055 to 1190.",
+    "query": {
+      "start": "lip-landing",
+      "program": "1 - 17 -26\n1 B -57 99\n2 - -57 99\n4 - -56 99\n4 - -56 100\n3 - 0 0\n1 CU 10 -19\n1 - 0 -120",
+      "ticks": 81,
+      "after": 81,
+      "tail": "center",
+      "history": "held"
+    }
+  },
+  "second-close": {
+    "title": "Approach the working 1189 exit",
+    "description": "Rank distance to row 5057 at sample 3726. Compare facing and speed with the prepared exit at −14242 and +314.781.",
+    "query": {
+      "start": "lip-landing",
+      "program": "1 - 35 -59\n1 B -57 99\n9 - -57 99\n1 - -66 94\n3 - 0 0\n1 CU 25 -59\n1 - 0 -120",
+      "ticks": 96,
+      "after": 89,
+      "x": 1899.43042,
+      "z": -5802.00293,
+      "yaw": -14242,
+      "rank": "position",
+      "tail": "center",
+      "history": "held"
+    }
+  },
+  "second-east": {
+    "title": "Avoid 698 on the east side",
+    "description": "Compare the 3640 kick with C-up alone. Inspect the chute at 3655, then follow the successful departure to 1189 at 3730.",
+    "query": {
+      "start": "rear-aim",
+      "program": "1 - -22 -123\n1 B+CU 6 112\n1 - -3 112\n1 - -11 111\n1 - -20 110\n1 - -28 108\n1 - -35 106\n1 - -43 104\n1 - -49 101\n1 - -55 97\n1 - -61 94\n1 - -66 91\n3 - 0 0\n1 - 60 8\n1 - 19 9\n1 - 49 22\n1 - 51 25\n1 - 67 24\n1 - 72 -8\n1 - 25 -13\n1 - 67 -38\n1 - 118 -51\n1 - 49 -16\n1 - 60 -13\n1 - 95 -17\n1 - 47 -15\n1 - 55 -24\n1 - 56 -19\n1 - 61 -37\n1 - 31 -17\n1 - 53 -116\n1 B+CU,CU -34 107\n1 - -29 108\n1 - -24 109\n1 - -19 110\n1 - -14 111\n1 - -9 112\n1 - -4 112\n1 - 1 112\n1 - 6 112\n1 - 11 111\n1 - 16 111\n3 - 0 0\n1 CU -44 -122\n1 - 0 -120",
+      "ticks": 124,
+      "after": 49,
+      "rank": "earliest",
+      "tail": "center",
+      "history": "both"
+    }
+  },
   "third-grid": {
     "title": "Vary the third kick",
     "description": "At sample 3653 vary the stick, B and C-up. Count branches with horizontal speed at least 300 on 3654.",
