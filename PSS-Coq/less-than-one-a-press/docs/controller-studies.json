@@ -89,6 +89,18 @@
       "history": "both"
     }
   },
+  "east-walk": {
+    "title": "Walk along 696 instead of kicking",
+    "description": "Follow the east route through 3638. Change the next walk and skip the second kick. Compare the 3645 departure with the later 1189 turn.",
+    "query": {
+      "start": "rear-aim",
+      "program": "1 - -22 -123\n1 B+CU 6 112\n1 - -3 112\n1 - -11 111\n1 - -20 110\n1 - -28 108\n1 - -35 106\n1 - -43 104\n1 - -49 101\n1 - -55 97\n1 - -61 94\n1 - -66 91\n3 - 0 0\n1 - 60 8\n1 - 19 9\n1 - 49 22\n1 - 51 25\n1 - 67 24\n1 - 72 -8\n1 - 25 -13\n1 - 67 -38\n1 - 118 -51\n1 - 49 -16\n1 - 60 -13\n1 - 95 -17\n1 - 47 -15\n1 - 55 -24\n1 - 56 -19\n1 - 61 -37\n1 - 31 -17\n1 - 79 -116\n1 - 23 -27\n1 - 35 -55\n1 - 31 -89\n1 - 13 -61\n1 CU -19 -127\n1 - 0 -120",
+      "ticks": 112,
+      "after": 112,
+      "tail": "center",
+      "history": "both"
+    }
+  },
   "third-grid": {
     "title": "Vary the third kick",
     "description": "At sample 3653 vary the stick, B and C-up. Count branches with horizontal speed at least 300 on 3654.",

@@ -20,7 +20,7 @@ function panel(live,fetch) {
 function change(field,value) {field.value=value;field.onchange();}
 const {controllerCases,controllerDemos,studies,studyResults,fields:f}=panel(false);
 assert.equal(Object.keys(controllerCases).length,12);
-assert.equal(Object.keys(studies).length,11);
+assert.equal(Object.keys(studies).length,12);
 assert.equal(f.jpGo.disabled,true);
 assert.equal(f.jpLab.hidden,false);
 assert.equal(f.explore.hidden,true);
@@ -93,6 +93,15 @@ if (studyResults["second-east"]) {
   assert.equal(kick.trace[48].speed,-343.157470703125);
   assert.equal(skip.trace[48].speed,0);
   assert.equal(up.rows.find(r=>r.number===1).trace[33].action,"move punching");
+}
+change(f.jpStudy,"east-walk");
+if (studyResults["east-walk"]) {
+  const [held,up]=studyResults["east-walk"].runs;
+  const trace=held.rows[0].trace;
+  assert(trace.every(p=>!p.pushes.includes(698)));
+  assert.equal(trace[38].speed,-348.1227111816406);
+  assert.equal(trace.at(-1).speed,275.1227111816406);
+  assert.equal(up.rows[0].trace.at(-1).speed,0);
 }
 f.jpOptions.oninput();
 assert.equal(f.jpStudy.value,"");

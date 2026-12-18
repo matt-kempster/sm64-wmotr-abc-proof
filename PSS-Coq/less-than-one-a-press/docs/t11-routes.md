@@ -31,7 +31,7 @@ The [interactive comparison](t11-map.py) lets you filter the index, inspect indi
 
 ## Which approach to test next
 
-**1. Shift the 1191 exit position on the [1041 bypass](../instrumentation/fast-reset/reset-bypass.md).** The pickup requires two supplied facings. From the prepared position after 1191, [all 65,536 headings](wall-orders.md#results-after-1191) missed the 1189/1190 sector on supported positive-speed returns within 13 movements. Change the position or action earlier. Target a shorter return than the five-turn route at +306.781. For the earlier change, try shifting the +1148 delayed walk on 1136 toward 1135 and avoiding 1063/1064. The [wall calculator](wall-orders.md#searching-longer-orders) can search and replay these orders.
+**1. Shift the 1191 exit position on the [1041 bypass](../instrumentation/fast-reset/reset-bypass.md).** The pickup requires two supplied facings. From the prepared position after 1191, [all 65,536 headings](wall-orders.md#results-after-1191) missed the 1189/1190 sector on supported positive-speed returns within 13 movements. Change the position or action earlier. Target a shorter return than the five-turn route at +306.781. For the earlier change, try shifting the +1148 delayed walk on 1136 toward 1135 and avoiding 1063/1064. The [east walk at +671](../instrumentation/fast-reset/second-kick.md#a-target-for-a-shorter-route) already gets 1136 → 1009, but is 425 yaw units below the required band. Vary the entry position at 1136 while keeping +1096…+1160 into that turn. The [wall calculator](wall-orders.md#searching-longer-orders) can search and replay these orders.
 
 **2. Find a different entry into [braking near 1507](#11-direct-ground-entry-on-1510).** It now takes only +304.306 at one prepared start. The last straight grounded update would cross a drop greater than 104 units. Look for a later start on the road, a different line or a way of keeping useful speed after recontact. Track the above-slide bit, camera request and slide yaw before changing actions.
 
@@ -50,7 +50,9 @@ The [interactive comparison](t11-map.py) lets you filter the index, inspect indi
 
 ## Movement options to keep in the search
 
-The [controller calculator](wall-orders.md#searching-controller-inputs) can search these transitions from eleven controller checkpoints and one prepared T11 comparison. The [new repeated kick](wall-orders.md#results-from-the-controller-searches) starts a third jump kick on 3653 after the earlier flat-lip landing. On 3654 the horizontal speed is 327.455 but Mario moves only 29.596 units. Test an earlier change to the second kick to get clear of wall 698.
+The [controller calculator](wall-orders.md#searching-controller-inputs) can search these transitions from eleven controller checkpoints and one prepared T11 comparison. The [new repeated kick](wall-orders.md#results-from-the-controller-searches) starts a third jump kick on 3653 after the earlier flat-lip landing. On 3654 the horizontal speed is 327.455 but Mario moves only 29.596 units.
+
+**[Redirecting the second kick](../instrumentation/fast-reset/second-kick.md).** Two raw stick units on 3638 clear 698 on the kick. The direct route slides and slows. Landing flat gives 349.337 units of travel at −344.268 on 3654 and a +280.268 return at 1190. Another line avoids 698 by kicking along 696. A faster east walk skips that kick, reaching 1037 at +287.123 or 1189 at +275.123 on separate lines. None of the 4,515 sampled chute continuations touched 903 in the checked window. The earlier single-kick approach retains more speed for the long west return.
 
 | When | What the controller can change | What to measure or avoid |
 | --- | --- | --- |

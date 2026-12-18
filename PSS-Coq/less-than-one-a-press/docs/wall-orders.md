@@ -36,13 +36,18 @@ The walk on 3638 selects yaw +950. B on 3639 starts the second kick at −354.15
 | Editable study | Measured JP result |
 | --- | --- |
 | Air after a second kick | Out of 2,352 inherited-A schedules, 657 became airborne, 604 landed within the six updates and 53 were still in jump kick on 3643. |
+| Redirect the second kick | Change (14, −18) to (12, −18) on 3638 and keep B with (−120, 0) on 3639. Travel on the kick rises from 40.488 to 359.969 units. The slope costs most of the speed by 3642. |
+| Land flat and leave for 1190 | After a flat second landing the C-up walk gives **349.337 units of travel** on 3654 at −344.268280. Wall 1190 leaves +280.268280 on 3718. |
+| Approach the working 1189 exit | One return gets within 1.530358 XZ units of the row 5057 exit. It is 42.519654 speed and 3,534 yaw units short of matching it. |
+| Avoid 698 on the east side | Kick by 696 on 3640, land flat and enter 782 at −343.157471. Omitting just B on 3640 gives zero speed by 3655. |
+| Walk along 696 instead of kicking | Change the walk from 3639. Enter 782 at −348.122711 on 3645 and arrive at 1189 at +275.122711, facing −7996. |
 | Vary the third kick | On 3653 a 25 × 25 grid crossed with no button, C-up, B and B + C-up gives 2,500 schedules. All 1,250 with B have a jump kick above 300 horizontal speed at 3654. Neither remaining button choice meets that threshold on this grid. |
 | Two inputs after 1191 | On the controller arrival at 3699, 1,296 changing two-pad choices per A history all end in deceleration at −274.837341 and yaw −32413 on 3712. This is a slower start than the prepared 3671 sweep. |
 | All slide sticks | All 65,536 held-A sticks give butt slide on 3628. The maximum forward speed magnitude in this set is 361.013123. This reproduces the [earlier slide test](../instrumentation/fast-reset/flags.md#one-update-of-steering). |
 | Recover from the 1136 drop | None of 1,764 two-pad schedules with inherited A lands within ten updates. Other input histories and longer flights remain open. |
 | Prepared pickup | Override one of 3681–3685 with one of 27 pads, then resume the original tail. Of 135 schedules per A history, 15 collect with A held and zero with A up through 3853. Nine per history unload the area. Every trial uses the two supplied headings. |
 
-A useful next test is to steer the second kick away from 698 or change its landing before the third kick. Judge the result by post-push displacement toward the chute, departure facing and surviving speed. The controller-only box-star route remains open.
+**[Wall 698 can be cleared](../instrumentation/fast-reset/second-kick.md).** Out of 65,536 sticks before the fixed second B input, 110 end the kick update airborne over 778 with no 698 push. For sustained travel, the flat approaches work better. In 2,082 west and 68 east second-kick entries, plus 2,365 east walking comparisons, no JP replay touched 903 in the next 120 centered updates or through the first departure from deceleration, whichever came first. The controller-only box-star route remains open.
 
 ## Searching longer orders
 
@@ -107,7 +112,7 @@ The [ordinary reflection](../proofs/EastTurn.v) and [glancing tests](../proofs/S
 
 The [controller screen](../instrumentation/fast-reset/to997.md) found no target-speed turn and no target-range facing into 997 in 284,561 retained rows. The fastest turn entered at +320.883850, yaw +13061. The closest measured exit by position was within 0.005 units, short by 32.221954 speed and off by 402 yaw units. These are different runs.
 
-**The 1009 alternative.** The newer [assisted bypass](../instrumentation/fast-reset/skip1041.md) uses a different 1201 sector, +19744…+19808. This requires +14354…+14418 into 1008/1009 and +2628…+2692 out. A preceding turn on 1139 or 1140 cannot provide it. A preceding turn on 1135 or 1136 requires +1096…+1160 going in. A [delayed walking route](../instrumentation/fast-reset/to997.md#the-separate-1009-shortcut) actually gets +1148 and leaves 1136 at +14366, but then turns on 1063. The 82 sampled starts in this heading range all turn on 1063 or 1064 next. This is a position and speed problem as well as a heading problem.
+**The 1009 alternative.** The newer [assisted bypass](../instrumentation/fast-reset/skip1041.md) uses a different 1201 sector, +19744…+19808. This requires +14354…+14418 into 1008/1009 and +2628…+2692 out. A preceding turn on 1139 or 1140 cannot provide it. A preceding turn on 1135 or 1136 requires +1096…+1160 going in. A [delayed walking route](../instrumentation/fast-reset/to997.md#the-separate-1009-shortcut) actually gets +1148 and leaves 1136 at +14366, but then turns on 1063. The 82 sampled starts in this heading range all turn on 1063 or 1064 next. This is a position and speed problem as well as a heading problem. In the [new east-side tests](../instrumentation/fast-reset/second-kick.md#a-target-for-a-shorter-route) seven second-kick and 64 walking entries in that band turn on 1063 and 1064 respectively. The 93 entries turning directly from 1135/1136 to 1008/1009 have initial facings of +671 or below.
 
 **The late turn after 1191.** For a first turning wall in 1199–1202, followed by 1191/1192, the following results allow either speed sign. Compare the final facing for positive speed with h, and for negative speed with h + 32768.
 
