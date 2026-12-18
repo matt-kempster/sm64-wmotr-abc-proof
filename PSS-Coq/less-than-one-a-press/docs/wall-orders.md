@@ -2,11 +2,51 @@
 
 **Start with the required exit and work backward.** The new [JP route](../instrumentation/fast-reset/reset-bypass.md) uses 1135 → 1009 → 1205 → 1014 → 1201 → 1191 → 1189. It skips 1041 and 1045. Six controller prefixes, two early facings and two late facings give 24 assisted pickups with inherited A. With A up the same inputs land on 1033 and miss the box. Mario generates the positions and speeds. The two supplied changes of facing remain open. nim identified T11 and Kieran developed the reference recordings.
 
-[WallOrders.v](../proofs/WallOrders.v) checks the wall inventory, speed bounds, turning rules and specific exclusions below for JP and US. The [offline calculator](wall-orders.py) combines [regional searches and ground replay](#searching-longer-orders) with that table. Its [latest experiment](#results-after-1191) tries every heading from the prepared 1191 exit. The search adds no new Rocq theorem.
+[WallOrders.v](../proofs/WallOrders.v) checks the wall inventory, speed bounds, turning rules and specific exclusions below for JP and US. The [calculator](wall-orders.py) now includes [controller searches](#searching-controller-inputs), [quarter-step events](#which-movement-tricks-does-the-calculator-cover), [wall orders](#searching-longer-orders) and backward angle checks. These finite searches add no new Rocq theorem.
+
+## Searching controller inputs
+
+Run `build/pss-tyler/start-wall-search.cmd` in the workspace and open the address it prints. The [runner](wall-live.py) serves this calculator on this computer only at `http://127.0.0.1:8741/`. It stops after 60 idle minutes or Ctrl+C. The standalone HTML can inspect saved JP results, export a job and run all three geometry tools offline. New controller searches need the JP Wafel runtime and local opening movie. The controller calculator uses no US replays.
+
+**Controller inputs** starts from [one of twelve checkpoints](../instrumentation/fast-reset/controller_starts.py). Eleven use only controller inputs from the normal PSS window warp after the prepared castle approach. Choose inherited A, A up or both. An optional release applies before the specified relative update and stays released. A fresh A press is excluded. The twelfth checkpoint is a separately labeled **prepared comparison** after +1130 on 3629 and −7408 on 3674. Extending a prepared branch retains that history. It cannot establish controller access to the launch.
+
+Pick a starting point or a [brute-force example](controller-studies.json), then choose **Run JP search**. The [searcher](../instrumentation/fast-reset/controller_search.py) branches full JP states at the points where inputs vary. It preserves camera, action, objects and earlier button holds. It checks every completed update in the scoring window. A route that unloads the area ends there. No later polls from the next level are scored.
+
+- Each line gives duration, buttons, raw X and raw Y. A comma separates alternatives, `+` combines buttons and `-` adds none. Use CU, CD, CL and CR for C buttons. Use `1 base` to take the baseline input for that sample. Remaining updates use the selected tail.
+- `1 - -128:127 -128:127` tries all 65,536 sticks in a single update. The rightmost choice varies fastest. A range can take a positive step. A duration of `1:3` tries holding that block's pad for one, two or three updates. Separate lines vary independently.
+- Filter by action, event, floor, speed, XZ radius, circular yaw tolerance or a sequence of pushes. Pushes are an ordered subsequence through that update. A push need not turn Mario. Position and heading without tolerances can be used for ranking. Compare signed forward speed, horizontal velocity magnitude and XZ displacement after wall corrections.
+- The search keeps one best match per input schedule. It groups identical displayed states and keeps up to 12 examples per history. Counts include all matching schedules. Only the display groups states. A search covers at most 256 updates, 32 variable input blocks, 131,072 schedules per history and 500,000 scheduled updates overall. Both histories get the same trial budget. The page flags partial searches.
+- Inspect a result and choose **Keep inputs through here** to fix the exact pads through a sample and append another variable block. **Inspect ground contacts** copies a first-person deceleration state to the quarter-step finder. Varying that state in geometry does not supply a way to reach it. Export the job to reproduce a search or save results to keep the ranked traces.
+
+The [JP observer](../instrumentation/fast-reset/controller_observe.py) tracks the camera request, first-person and neutral bits separately. The JP pair tag checks consecutive logged pushes with matching endpoints. The launch tag adds an airborne action in that update. Use the quarter-step finder to check same-query timing on grounded starts. The pickup test requires the box's spawned child as the used object in action 0x1904. The timer star does not qualify.
+
+## Results from the controller searches
+
+**A second and third jump kick are possible with inherited A.** Start at the [flat-lip checkpoint](../instrumentation/fast-reset/lip-timing.md) after 3637. The first jump kick has already landed on 1790. Choose the **Three kicks at the rear wall** example. Its next inputs are
+
+```text
+1 - 14 -18
+1 B -120 0
+13 base
+1 B+CU -10 120
+```
+
+The walk on 3638 selects yaw +950. B on 3639 starts the second kick at −354.155243. Mario lands on 1790 on 3649 at −330.655182. The third kick starts on 3653. At 3654 horizontal velocity magnitude is 327.455, but wall 698 keeps Z at 4168 and the actual displacement is only 29.596 units. At 3659 the magnitude is 315.705 and XZ displacement is zero. This is a way to keep speed on the lip. It has not transported that speed to T11.
+
+| Editable study | Measured JP result |
+| --- | --- |
+| Air after a second kick | Out of 2,352 inherited-A schedules, 657 became airborne, 604 landed within the six updates and 53 were still in jump kick on 3643. |
+| Vary the third kick | On 3653 a 25 × 25 grid crossed with no button, C-up, B and B + C-up gives 2,500 schedules. All 1,250 with B have a jump kick above 300 horizontal speed at 3654. Neither remaining button choice meets that threshold on this grid. |
+| Two inputs after 1191 | On the controller arrival at 3699, 1,296 changing two-pad choices per A history all end in deceleration at −274.837341 and yaw −32413 on 3712. This is a slower start than the prepared 3671 sweep. |
+| All slide sticks | All 65,536 held-A sticks give butt slide on 3628. The maximum forward speed magnitude in this set is 361.013123. This reproduces the [earlier slide test](../instrumentation/fast-reset/flags.md#one-update-of-steering). |
+| Recover from the 1136 drop | None of 1,764 two-pad schedules with inherited A lands within ten updates. Other input histories and longer flights remain open. |
+| Prepared pickup | Override one of 3681–3685 with one of 27 pads, then resume the original tail. Of 135 schedules per A history, 15 collect with A held and zero with A up through 3853. Nine per history unload the area. Every trial uses the two supplied headings. |
+
+A useful next test is to steer the second kick away from 698 or change its landing before the third kick. Judge the result by post-push displacement toward the chute, departure facing and surviving speed. The controller-only box-star route remains open.
 
 ## Searching longer orders
 
-Open `build/pss-tyler/wall-orders.html` under the workspace root. The first example runs automatically. Select another example, edit the states or bounds, then choose **Search routes**. The table shows the first timing found per order. A turn must change the speed sign. A push or glance does not count. The old backward angle check, one- and two-turn search and six speed ceilings remain below.
+Open `build/pss-tyler/wall-orders.html` under the workspace root. Select **Wall orders**. The first example runs automatically. Select another example, edit the states or bounds, then choose **Search routes**. The table shows the first timing found per order. A turn must change the speed sign. A push or glance does not count. The old backward angle check, one- and two-turn search and six speed ceilings remain below.
 
 - **Ground replay** samples X and Z on the chosen grid around the center at fixed initial Y, and tries each signed facing in the selected circular range. A radius smaller than one grid step uses only the center. The [static model](wall-ground.js) follows the [road calculation](../instrumentation/late-1042/search/motion.h) with binary32 motion, floor queries, wall pushes and four quarters per movement. A missing floor, a drop or an unsupported turn ends that start. It counts horizontal distances between completed updates. It tests the final X, Y and Z separately. It assumes continued ground deceleration and never changes input, action or camera.
 - **Wall regions** enumerates orders and the number of movements to each turn, including repeats. It admits a continuous start rectangle. It filters triangles by overlap with the optional wall Y interval, then uses padded XZ bounds. It does not determine the floor or simulate height. The displayed distances and corrections are lower bounds. Successive rectangles may be incompatible with one another. Use **Replay from center at this heading** to test the center on the actual static mesh. Replay chooses its own order.
@@ -19,11 +59,11 @@ Open `build/pss-tyler/wall-orders.html` under the workspace root. The first exam
 
 ## Which movement tricks does the calculator cover?
 
-The ground replay models quarter-step movement, ordered wall pushes, glances and ordinary reflections during uninterrupted deceleration. It accepts an initial position, speed and facing. The [movement options](t11-routes.md#movement-options-to-keep-in-the-search) that produce or change them are separate. Neither method simulates the 982 charge, neutral-stick threshold, camera flags, sidestep reset, jump kick, braking or slide steering, or regaining control in freefall. Trying every initial facing on 3671 still leaves a change **during** the path untested. The [working preparation](../instrumentation/fast-reset/reset-bypass.md#two-comparison-points) changes facing on 3674.
+**Controller inputs** runs the [movement options](t11-routes.md#movement-options-to-keep-in-the-search) in JP, including the last 982 returns, dead zone, first-person request, walking, wall resets, jump kicks, braking, delayed slide steering and freefall. It can continue after a drop through landing and pickup. **Wall orders** assumes uninterrupted ground deceleration. Its heading sweep at 3671 still leaves a change during the path untested. The [working preparation](../instrumentation/fast-reset/reset-bypass.md#two-comparison-points) changes facing on 3674.
 
-**The ground search stops at the very event we want at T11.** Starting at the prepared 3676 exit, the [diagnostic test](check-wall-orders.cjs) reproduces the 903 → 1034 movement pushes on 3680 at +310.780701. The ground step reports a drop over floor 1653 and the search stops before testing the exit. In JP that line goes airborne, lands on 1033 and collects with inherited A and the recorded continuation. The [other two preparations](../instrumentation/contact-306/README.md) at +306.045898 and +305.959595 also give the same push IDs and drop code. Their corrected X coordinates are 919.066589 and 918.968811. Only the first has the demonstrated landing and pickup in that comparison. The optional movement log flattens queries across quarters. A pair in that log alone does not establish a particular upper-wall query, a landing or a star.
+**Contacts & drops** uses the [quarter-step finder](wall-events.js) to search signed speed and yaw grids. It groups pushes by setup or movement quarter and collision radius. A pair requires 903 immediately followed by 1034 or 1038 within one upper query. The launch filter additionally requires a drop in that same quarter. Compare glances, turns, ordinary drops and coast updates. A candidate is a geometry result. The static model ends at loss of ground support. The prepared exit on 1189 gives 903 → 1034 on 3680 Q1 at +310.780701. The shifted 1190 example gives 903 → 1038 on 3665 Q4. In the [two speed examples](../instrumentation/contact-306/README.md) at +306.045898 and +305.959595 the corrected X coordinates are 919.066589 and 918.968811. Only the first has the demonstrated landing and pickup in that comparison.
 
-For the exact 13-update sweep below, all 10,254 unsupported stops were drops over floor 1653. **No movement query pushed on 903** in the 826,896 attempted updates, including the stopping steps. The diagnostic excludes initial position corrections and ends at the first drop. This narrows the grounded approach only. Airborne continuations and other actions remain untested by the calculator.
+For the exact 13-update sweep below, all 10,254 unsupported stops were drops over floor 1653. **No movement query pushed on 903** in the 826,896 attempted updates, including the stopping steps. The diagnostic excludes initial position corrections and ends at the first drop. This narrows the grounded approach only. The swept headings are hypothetical. The JP controller search can follow airborne branches reached from its own checkpoints.
 
 ## Results after 1191
 
@@ -130,6 +170,8 @@ Building the module writes the computed table to `proofs/WallOrders.table.out`. 
 ```sh
 python3 -B docs/wall-orders.py
 node docs/check-wall-orders.cjs
+node docs/check-wall-events.cjs
+node docs/check-controller-panel.cjs
 ```
 
 The outputs are `build/pss-tyler/wall-orders.html` and `build/pss-tyler/wall-caps.csv` under the workspace root. The script checks the integer speed calculation for each exported row. The calculator is a search aid. Only the orders and hypotheses in the Rocq boundary are certified. The [997 controller tests](../instrumentation/fast-reset/to997.md#reproduction), [bypass screens](../instrumentation/fast-reset/skip1041.md#other-screens-and-reproduction) and [paired pickups](../instrumentation/fast-reset/reset-bypass.md#reproduction) have separate reproduction steps.
@@ -142,3 +184,15 @@ The [mesh reader](wall_geometry.py) compares JP and US collision and sine initia
 ```
 
 The first script checks both A histories against the committed checkpoint data. Its optional `--write` regenerates those data. The second checks 102 updates across three prepared continuations per A history.
+
+To record the optional offline examples, run the following from the workspace root. Use the same guide variables. The longer studies include a full stick sweep. Regenerate the HTML after changing the recordings. For a saved job pass `--job` and the path to the exported JSON in place of `--demos`. The result is printed as JSON.
+
+```powershell
+& $python -B "$pss/docs/wall-live.py" --demos
+& $python -B "$pss/docs/wall-live.py" --studies
+& $python -B "$pss/instrumentation/fast-reset/check_controller_search.py" --demos
+python -B "$pss/docs/wall-orders.py"
+node "$pss/docs/check-controller-panel.cjs"
+```
+
+The launcher uses the workspace copy of the floor 982 opening movie from the guide. The generated page embeds recorded traces when present. The tracked sources contain the queries and tests. The live runner and the calculator do not include the ROM or input movie.

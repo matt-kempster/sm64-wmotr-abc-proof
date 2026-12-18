@@ -50,6 +50,8 @@ The [interactive comparison](t11-map.py) lets you filter the index, inspect indi
 
 ## Movement options to keep in the search
 
+The [controller calculator](wall-orders.md#searching-controller-inputs) can search these transitions from eleven controller checkpoints and one prepared T11 comparison. The [new repeated kick](wall-orders.md#results-from-the-controller-searches) starts a third jump kick on 3653 after the earlier flat-lip landing. On 3654 the horizontal speed is 327.455 but Mario moves only 29.596 units. Test an earlier change to the second kick to get clear of wall 698.
+
 | When | What the controller can change | What to measure or avoid |
 | --- | --- | --- |
 | [Ledge and climb](../instrumentation/east-charge/README.md) | B rollout to the beam, grab floor 895 by 1050 and climb slowly. The heading is just 61 yaw units beyond a right angle to downhill. This starts a backward stomach slide. | A freefall return on 982 takes one airborne update. A butt slide at matching position and facing takes three and charges differently. |
