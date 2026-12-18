@@ -1,4 +1,167 @@
 {
+  "exit-20945": {
+    "title": "1512 · two updates before 1041",
+    "description": "Reach the prepared approach position on 1512. Check actual speed and facing on 3679. The working comparison supplies both.",
+    "query": {
+      "start": "charge-982",
+      "history": "both",
+      "tail": "center",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n1 - 0 -117\n1 - -20 -125\n1 - 88 -74\n1 - -28 -117\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -10 -107\n1 - -123 -121\n1 - -119 -97\n1 - -128 -86\n1 - -113 -62\n1 CU 23 -48\n1 - 0 -120",
+      "ticks": 119,
+      "after": 98,
+      "through": 98,
+      "x": 1828.857178,
+      "z": -4838.272461,
+      "rank": "position",
+      "windows": "21,22,30,31,32,96,97,98"
+    }
+  },
+  "exit-tuned": {
+    "title": "Fast reset · keep +315.642700",
+    "description": "Choose the best tested reset X on the fixed 3608 line. Compare the actual 3674 position with the desired 1189 departure.",
+    "query": {
+      "start": "charge-982",
+      "history": "both",
+      "tail": "center",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n1 - 0 -117\n1 - -128 -127\n1 - -52 -41\n1 - -55 -125\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 CU -18 -128\n1 - 0 -120",
+      "ticks": 104,
+      "after": 93,
+      "through": 93,
+      "min": 315.6427,
+      "max": 315.64271,
+      "x": 1903.3,
+      "z": -5795.4,
+      "rank": "position",
+      "windows": "20,21,22,26,27,53,90,93"
+    }
+  },
+  "west-3637": {
+    "title": "Walk on 3637 · steer west in freefall",
+    "description": "Keep both air speed and actual XZ travel above 306 through 3651. Inspect the stop on 3652.",
+    "query": {
+      "start": "charge-982",
+      "history": "both",
+      "tail": "center",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 - -17 -118\n1 - -28 -117\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -94 32\n1 - -76 24\n1 - -90 38\n2 - -94 32\n1 - -93 2\n1 - -95 6\n1 - -99 36\n1 - -95 32\n1 - -127 61\n1 - -128 54\n1 - -128 57\n1 - -97 37\n1 - -16 127\n1 - -53 47\n1 - -18 76\n1 B 120 0\n1 - 120 0\n1 - 0 0\n1 CU -62 -128\n1 - 0 -120\n9 - 0 0\n2 - -13 -126\n14 - 120 45",
+      "ticks": 164,
+      "after": 70,
+      "through": 70,
+      "action": "freefall",
+      "physical": 306,
+      "travel": 306,
+      "windows": "55,56,57,58,59,62,67,70"
+    }
+  },
+  "east-3637": {
+    "title": "Walk on 3637 · east toward 1041",
+    "description": "Check whether the east exit turns on 1041 and reaches the intended 1189 departure. Inspect sample 3720 in the original trace.",
+    "query": {
+      "start": "charge-982",
+      "history": "both",
+      "tail": "center",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 - -17 -118\n1 - -28 -117\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -94 32\n1 - -76 24\n1 - -90 38\n2 - -94 32\n1 - -93 2\n1 - -95 6\n1 - -99 36\n1 - -95 32\n1 - -127 61\n1 - -128 54\n1 - -128 57\n1 - -97 37\n1 - -16 127\n1 - -53 47\n1 - -18 76\n1 B 120 0\n1 - 120 0\n1 - 0 0\n1 CU -62 -128\n1 - 0 -120\n9 - 0 0\n3 - -120 0\n1 CU -120 0\n1 - 0 -120",
+      "ticks": 164,
+      "after": 60,
+      "order": "1041 1189",
+      "x": 1903.3,
+      "z": -5795.4,
+      "radius": 1,
+      "min": 315.642,
+      "max": 315.644,
+      "yaw": -14322,
+      "angle": 0,
+      "windows": "56,57,58,59,60,132,138,139"
+    }
+  },
+  "exit-mirror": {
+    "title": "Mirror walk · 1041 position",
+    "description": "Rank XZ on 3715. Check sign, facing, action and ordered pushes independently. All inputs from the ordinary PSS warp are controller polls.",
+    "query": {
+      "start": "charge-982",
+      "history": "both",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 - -17 -118\n1 - -28 -117\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -94 32\n1 - -76 24\n1 - -90 38\n1 - -17 -128\n1 - 50 -96\n1 - 75 -77\n1 - 95 -52\n1 - 106 -22\n1 - 108 -4\n1 - 108 4\n1 - 108 -5\n1 - 101 -37\n1 - 105 -27\n1 - 67 -85\n1 - 75 -78\n1 - 85 -67\n1 - 92 -57\n1 - 97 -47\n1 - 101 -38\n1 - 104 -28\n1 - 70 -82\n1 - 78 -75\n1 - 85 -67\n1 - 91 -58\n1 - 96 -49\n1 - 101 -39\n1 CU 57 -38\n1 - 0 -120",
+      "tail": "center",
+      "after": 134,
+      "through": 134,
+      "ticks": 144,
+      "rank": "position",
+      "x": 1366.56,
+      "z": -5119.64,
+      "windows": "22,50,51,52,53,130,133,134",
+      "order": "1041"
+    }
+  },
+  "exit-delay": {
+    "title": "Delay · 1189 position",
+    "description": "Rank XZ on 3700. Check sign, facing, action and ordered pushes independently. All inputs from the ordinary PSS warp are controller polls.",
+    "query": {
+      "start": "charge-982",
+      "history": "both",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 - -17 -118\n1 - -80 84\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -94 32\n1 - -76 24\n1 - -90 38\n2 - -94 32\n1 - -93 2\n1 - -95 6\n1 - -99 36\n1 - -95 32\n1 - -127 61\n1 - -128 54\n1 - -128 57\n1 - -97 37\n1 - -16 127\n1 - -53 47\n1 - -18 76\n1 - -51 -126\n1 - -37 -122\n1 - -31 -122\n1 - -26 -128\n1 - -20 -128\n1 - -13 -117\n1 - -8 -128\n1 - 8 -62\n1 - 10 -53\n1 - 11 -44\n1 - 17 -67\n1 - 14 -41\n1 - 11 -24\n1 - 18 -43\n1 CU 22 -85\n1 - 0 -120",
+      "tail": "center",
+      "after": 119,
+      "through": 119,
+      "ticks": 129,
+      "rank": "position",
+      "x": 1903.3,
+      "z": -5795.4,
+      "windows": "22,54,55,56,57,115,118,119",
+      "order": "1189"
+    }
+  },
+  "exit-6828": {
+    "title": "Fast 1041 after 1188",
+    "description": "Rank XZ on 3683. Check sign, facing, action and ordered pushes independently. All inputs from the ordinary PSS warp are controller polls.",
+    "query": {
+      "start": "charge-982",
+      "history": "both",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n1 - 0 -117\n1 - -7 -125\n1 - -17 -126\n1 - -28 -117\n1 CL -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - 8 -41\n1 - -97 -125\n1 - -119 -127\n1 - -123 -109\n1 - -120 -88\n1 CU -54 -122\n1 - 0 -120",
+      "tail": "center",
+      "after": 102,
+      "through": 102,
+      "ticks": 112,
+      "rank": "position",
+      "x": 1366.56,
+      "z": -5119.64,
+      "windows": "22,29,30,31,32,98,101,102",
+      "order": "1041"
+    }
+  },
+  "exit-791": {
+    "title": "Approach from 1193 at high speed",
+    "description": "Rank XZ on 3674. Check sign, facing, action and ordered pushes independently. All inputs from the ordinary PSS warp are controller polls.",
+    "query": {
+      "start": "charge-982",
+      "history": "both",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n1 - 0 -117\n1 - -5 -118\n1 - -17 -118\n1 - -28 -117\n1 CL -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -102 -128\n1 - -105 -109\n1 - -123 -106\n1 - -125 -89\n1 CU -27 -126\n1 - 0 -120",
+      "tail": "center",
+      "after": 93,
+      "through": 93,
+      "ticks": 103,
+      "rank": "position",
+      "x": 1903.3,
+      "z": -5795.4,
+      "windows": "22,28,29,30,31,89,92,93"
+    }
+  },
+  "exit-10360": {
+    "title": "Faster 1189 via 1034",
+    "description": "Rank XZ on 3690. Check sign, facing, action and ordered pushes independently. All inputs from the ordinary PSS warp are controller polls.",
+    "query": {
+      "start": "charge-982",
+      "history": "both",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n1 - 0 -117\n1 - -95 -107\n1 - -8 -85\n1 - -28 -117\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -19 -124\n1 CU 10 -39\n1 - 0 -120",
+      "tail": "center",
+      "after": 109,
+      "through": 109,
+      "ticks": 119,
+      "rank": "position",
+      "x": 1903.3,
+      "z": -5795.4,
+      "windows": "22,25,26,27,28,105,108,109",
+      "order": "1189"
+    }
+  },
   "aim-770": {
     "title": "Select −5720 on 3618",
     "description": "On the earlier floor 982 charge, vary the last C-up stick. Require −5720 on 3618, then inspect all eight turns through 1191.",

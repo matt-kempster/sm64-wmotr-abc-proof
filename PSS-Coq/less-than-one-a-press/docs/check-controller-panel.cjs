@@ -20,7 +20,7 @@ function panel(live,fetch) {
 function change(field,value) {field.value=value;field.onchange();}
 const {controllerCases,controllerDemos,studies,studyResults,fields:f}=panel(false);
 assert.equal(Object.keys(controllerCases).length,13);
-assert.equal(Object.keys(studies).length,44);
+assert.equal(Object.keys(studies).length,53);
 assert.equal(f.jpGo.disabled,true);
 assert.equal(f.jpLab.hidden,false);
 assert.equal(f.explore.hidden,true);
@@ -130,6 +130,48 @@ for(const [key,hits,alternates] of [["air-speed-762",441,102],["air-travel-762",
     assert.equal(path[61].action,"backward air kb");
     assert.deepEqual([path[61].x,path[61].z],[path[60].x,path[60].z]);
     assert.equal(path[62].speed,-16);
+  }
+}
+for(const [id,t,wall,speed,yaw,x,z] of [
+  ["exit-20945",3679,null,310.614502,-4196,1828.857178,-4838.272461],
+  ["exit-mirror",3715,1041,-273.183807,-18292,1366.644897,-5119.289063],
+  ["exit-delay",3700,1189,285.416321,-6880,1903.334961,-5795.388184],
+  ["exit-6828",3683,1041,307.283905,15956,1391.419556,-5012.185547],
+  ["exit-791",3674,null,-316.383942,-24158,1751.959351,-5845.389648],
+  ["exit-10360",3690,1189,300.305267,-5792,1870.574951,-5850.884766],
+  ["exit-tuned",3674,null,315.642700,8508,1206.262695,-5667.058594]
+]){
+  change(f.jpStudy,id);
+  const saved=studyResults[id];
+  if(!saved)continue;
+  assert.equal(saved.prefix.kind,"controller");
+  assert.deepEqual(saved.runs.map(r=>r.held),[true,false]);
+  for(const run of saved.runs){
+    const row=run.rows[0],p=row.trace[row.match-1];
+    assert.deepEqual([p.sample,p.yaw,p.wall],[t,yaw,wall]);
+    assert(Math.abs(p.speed-speed)<1e-5 && Math.hypot(x-p.x,z-p.z)<1e-5);
+    assert.equal(run.transitions.tested,192);
+    assert(!run.transitions.events.pair && !run.events.pair);
+  }
+}
+for(const id of ["west-3637","east-3637"]){
+  change(f.jpStudy,id);
+  const saved=studyResults[id];
+  if(!saved)continue;
+  const west=id==="west-3637";
+  assert.deepEqual(saved.runs.map(r=>r.transitions.hits),[west?13:0,0]);
+  const held=saved.runs[0];
+  const trace=(held.rows[0]||held.transitions.rows.find(r=>r.reference)).trace;
+  const at=t=>trace[t-3582];
+  if(west){
+    assert.equal(at(3638).yaw,1568);
+    assert.equal(at(3651).action,"freefall");
+    assert(Math.abs(at(3651).speed+313.623)<.001);
+    assert.equal(at(3652).speed,0);
+  }else{
+    assert(at(3720).pushes.includes(1041));
+    assert.equal(at(3720).yaw,1148);
+    assert(!at(3720).events.includes("reverse"));
   }
 }
 change(f.jpStudy,"third");
