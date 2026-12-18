@@ -39,6 +39,22 @@ For each A history, test all **330 binary32 speeds** from +312.68994140625 throu
 
 At the low end, Mario needs **15.11083984375 more speed and a yaw change of −8241 units (−45.269°)** relative to this controller exit. The [yaw calculator](yaw-costs.py) explains why refining position alone has limited value here. Starting from yaw 0, the 13 ordinary reflections end at −5792. Each maps facing `h` to `2 × normal − h` modulo 65536. That reverses the sign of any intervening angle change and preserves its magnitude. Changing position with the same turns cannot fix the yaw. Even four ordinary walk adjustments of at most 2048 each fall 49 short. The whole sine bin −14048…−14033 needs at least as much correction. The calculator also finds no single sign-preserving ordinary slide adjustment to that bin at any of the 14 placements. These are fixed-order calculations, outside Rocq.
 
+## Gameplay comparison at 3690
+
+The local recordings use the JP ROM in Mupen64Plus with level select for entry and A already held. The [reference replay and capture check](../instrumentation/fast-reset/joint_record.py) use the ordinary castle window warp for the simulation. From the first controlled sample (34), the emulator matches its action, signed speed, XYZ, floor height and facing on all 3764 unmodified samples and all 3950 prepared samples. The two captures have identical pictures across the recorded overlap from 3540 to 3690. The first different picture is 3691. Both branches use the same stick and button sequence, including the Z press on 3753.
+
+| Sample | Controller only | Prepared after 3690 |
+| ---: | --- | --- |
+| 3694 | Turns on 1045 | Freefall at T11 after 903 → 1034 |
+| 3696–3697 | Still decelerating | Lands on 1033, then airborne butt slide |
+| 3710 | Leaves the slide in freefall | Steers in the airborne butt slide |
+| 3741–3742 | Hits wall 763 and enters backward air knockback | Still moving toward the box |
+| 3753–3755 | Knockback continues despite Z | Ground pound breaks the box |
+| 3797 | Fades out with zero stars | Waiting for the box star |
+| 3867 | Already out of the course | Star count increases from zero to one |
+
+The full recording includes the 1334 completed freefall and landing cycles starting at 916. The release reaches −401.120728 at 3584. The 3607 C-up walk leaves −380.581299 before yaw resets to zero on 3608. In the 2m21s recording, the release starts near 1m59s, the prepared departure at 2m03s, and the unmodified replay at 2m13s. The separate 47-second slow comparison splits at 22 seconds. The local files are `PSS-3690-gameplay.mp4` and `PSS-3690-slow-comparison.mp4` in `build/pss-tyler/joint-film` under the workspace root.
+
 ## Other controller results
 
 | Approach | 3603 | 3607 with C-up | Turn and sample | Speed | Facing |
