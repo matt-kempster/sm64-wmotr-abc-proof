@@ -41,6 +41,7 @@ The walk on 3638 selects yaw +950. B on 3639 starts the second kick at −354.15
 | Approach the working 1189 exit | One return gets within 1.530358 XZ units of the row 5057 exit. It is 42.519654 speed and 3,534 yaw units short of matching it. |
 | Avoid 698 on the east side | Kick by 696 on 3640, land flat and enter 782 at −343.157471. Omitting just B on 3640 gives zero speed by 3655. |
 | Walk along 696 instead of kicking | Change the walk from 3639. Enter 782 at −348.122711 on 3645 and arrive at 1189 at +275.122711, facing −7996. |
+| Delay the turn after 1136 | On 3634 C-up with (−40, −112) gives +1098. The next turn after 1136 is on 1062. A C-up stick of (−42, −119) instead turns on 1063 one update earlier. The 1062 route reaches 1189 at +281.083801 in both A histories. |
 | Vary the third kick | On 3653 a 25 × 25 grid crossed with no button, C-up, B and B + C-up gives 2,500 schedules. All 1,250 with B have a jump kick above 300 horizontal speed at 3654. Neither remaining button choice meets that threshold on this grid. |
 | Two inputs after 1191 | On the controller arrival at 3699, 1,296 changing two-pad choices per A history all end in deceleration at −274.837341 and yaw −32413 on 3712. This is a slower start than the prepared 3671 sweep. |
 | All slide sticks | All 65,536 held-A sticks give butt slide on 3628. The maximum forward speed magnitude in this set is 361.013123. This reproduces the [earlier slide test](../instrumentation/fast-reset/flags.md#one-update-of-steering). |
@@ -88,6 +89,8 @@ Wall height matters. With the 65 example headings, negative exit speed and the u
 
 The first two tie in position and separate after the 1041 turn. The last is closest in angle, **219 yaw units outside the sector**. This speed is measured on 1190. It cannot be compared directly with speed at a later T11 launch. [JP replays](../instrumentation/fast-reset/search-routes.py) confirm all three coordinates, speeds and facings, with identical results for both A histories through 3705. The first two enter freefall on 3700. The last stays grounded. None touches 903 through 3705. These are supplied headings after the earlier +1130 preparation. Controller access, action changes, airborne continuations, different approach positions and other exit sectors remain open.
 
+**[Moving the 1191 exit](../instrumentation/fast-reset/position1136.md#should-we-still-move-the-1191-exit).** In the [shifted starts](../instrumentation/fast-reset/shift1191.cjs), keeping the original +19774 before contact and −32044 after gave no positive return on 1189/1190 in 18,325 modeled turns. Changing both position and departure heading did open the sector. The 32 exact −14242 exits in the focused 226 × 609 grid were all on movement 13 and missed the working point by at least 397.558 units. JP confirms a prepared +24 X, +16 Z change before the turn and −14292 after it gives the exact heading 468.970 units from the target.
+
 ## Why a wall has several possible exits
 
 Yaw is cyclic. +32767 and −32768 are neighbors. A maximum numeric yaw would tell us little. A wall’s normal, the incoming facing and the speed sign are all important.
@@ -113,6 +116,8 @@ The [ordinary reflection](../proofs/EastTurn.v) and [glancing tests](../proofs/S
 The [controller screen](../instrumentation/fast-reset/to997.md) found no target-speed turn and no target-range facing into 997 in 284,561 retained rows. The fastest turn entered at +320.883850, yaw +13061. The closest measured exit by position was within 0.005 units, short by 32.221954 speed and off by 402 yaw units. These are different runs.
 
 **The 1009 alternative.** The newer [assisted bypass](../instrumentation/fast-reset/skip1041.md) uses a different 1201 sector, +19744…+19808. This requires +14354…+14418 into 1008/1009 and +2628…+2692 out. A preceding turn on 1139 or 1140 cannot provide it. A preceding turn on 1135 or 1136 requires +1096…+1160 going in. A [delayed walking route](../instrumentation/fast-reset/to997.md#the-separate-1009-shortcut) actually gets +1148 and leaves 1136 at +14366, but then turns on 1063. The 82 sampled starts in this heading range all turn on 1063 or 1064 next. This is a position and speed problem as well as a heading problem. In the [new east-side tests](../instrumentation/fast-reset/second-kick.md#a-target-for-a-shorter-route) seven second-kick and 64 walking entries in that band turn on 1063 and 1064 respectively. The 93 entries turning directly from 1135/1136 to 1008/1009 have initial facings of +671 or below.
+
+**[The two orders after 1009](../instrumentation/fast-reset/position1136.md).** The +671 controller example goes to 1200. That shorter chain needs +1756…+1820 before 1136 to get +19744…+19808 after 1200. The +1096…+1160 band instead assumes 1205 → 1014 → 1201. The new east walk goes through 1062 rather than 1009, despite preserving the +14416 heading through the pushes on 1063 and 1064. Of 1,105,650 supplied post-turn starts for each band, the longer order reaches 1191 on 6,592, the shorter on zero.
 
 **The late turn after 1191.** For a first turning wall in 1199–1202, followed by 1191/1192, the following results allow either speed sign. Compare the final facing for positive speed with h, and for negative speed with h + 32768.
 
@@ -158,7 +163,9 @@ For row 5057 the [full input log](../instrumentation/fast-reset/reset-bypass.md#
 
 For the exact reset at yaw zero, ordinary turns preserve even parity, so +1129 also fails by [parity](../instrumentation/fast-reset/before1184.md#what-rocq-rules-out) for any number of those turns. All 2,304 tested constant pads at each of the two windows per A history leave the measured motion unchanged. This JP test covers four updates in each window. It does not prove that no changing controller history could do better.
 
-**Next investigation.** Change the approach before 1191 to move the 3671 position while keeping speed. From the fixed point, changing only facing missed the tested exit sector. Search for a faster, shorter return than the five-turn −14769 line. Also test an action change before the open-road sample 3674. Separately try shifting the delayed +1148 walking approach along 1136 toward the 1135 end so it avoids 1063/1064. Solving only the early direction still leaves the late change.
+**[When to change direction](../instrumentation/fast-reset/position1136.md#connecting-the-two-searches).** With the controller state on 3628, try one early correction after a sample from 3628 through 3636 in +1096…+1160. The 11 full chains use 3629 and +1120…+1130. From each, try every second heading after 3671 through 3674. The 30 pair hits in 2,883,584 trials all use +1129 or +1130 then −7408…−7394 on 3674. All 30 supplied combinations collect in JP with A held and miss with A up. The original 1191 position works for this later change. The prior theorem covers the two named late endpoints only.
+
+**Next investigation.** Find a way to retain or regain control near the fast line at X −5895 and Z −1575 before 1135. Then test for another controllable action near floor 1512 after 1191. Two independently varied pads in the tested windows matched centered movement in all 124,416 comparisons. Look earlier in the action history.
 
 ## Reproduce the proof and calculator
 

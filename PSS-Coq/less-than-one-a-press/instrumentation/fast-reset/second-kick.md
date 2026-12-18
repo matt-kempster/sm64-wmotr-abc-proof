@@ -89,14 +89,14 @@ The walk search samples two or three additional walking sticks after 3640, then 
 
 ## A target for a shorter route
 
-The [1009 shortcut](../../docs/wall-orders.md#which-orders-fail) needs yaw +1096 through +1160 before 1135 or 1136 to produce the desired next direction in this turn order. Compare the first two **turns**, ignoring pushes that do not reverse the sign of speed.
+The [longer 1009 shortcut](../../docs/wall-orders.md#which-orders-fail) needs yaw +1096 through +1160 before 1135 or 1136 for the sequence through 1205, 1014 and 1201. Compare the first two **turns**, ignoring pushes that do not reverse the sign of speed.
 
 | East-side route | Starts in that yaw range | First two turns for those starts | Starts turning directly from 1135/1136 to 1008/1009 | Yaws of those direct starts |
 | --- | ---: | --- | ---: | ---: |
 | Second kick | 7 | 1136 → 1063 | 21 | +355…+527 |
 | Walk | 64 | 1136 → 1064 | 72 | +531…+671 |
 
-The ranges only give extrema. The +671 walk reaches the desired wall order but its initial facing is still 425 units (2.33°) below the lower edge. The +1097 kick gets the desired facing but hits 1063 next. The most useful next test is to change the approach **before** the final C-up walk, shifting X and Z at 1136 while keeping the +1096…+1160 facing into it. Check the 1063/1064 clearance and the remaining speed on 1009 together. Reaching that order alone would still leave the later T11 turn unresolved.
+The ranges only give extrema. The +671 walk turns from 1009 toward 1200. Its gap of 425 yaw units to +1096 compares it with the start of a **different** order through 1205. The [follow-up](position1136.md) tests both bands. A faster east walk reaches the +1098 angle but turns on 1062 after 1136. Connecting 1009 still leaves the later T11 turn open.
 
 ## Reproduce
 
