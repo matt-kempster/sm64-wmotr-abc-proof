@@ -115,6 +115,57 @@
       "history": "both"
     }
   },
+  "brake-1410": {
+    "title": "Steer on 1410 near the 3629 target",
+    "description": "Reach braking at sample 3645. Compare the two B sticks with continued braking on 3646 and check how much speed survives 3647.",
+    "query": {
+      "start": "rear-aim",
+      "program": "16 base\n1 - -71 -84\n1 - -63 -90\n1 - -54 -96\n1 - -45 -104\n1 Z+CU -29 -62\n18 - 0 0\n1 -,B -120,120 0",
+      "ticks": 41,
+      "after": 40,
+      "tail": "center",
+      "history": "both",
+      "keep": 4
+    }
+  },
+  "air-1512": {
+    "title": "Cross 1512 and regain air control",
+    "description": "Compare the two sticks on 3694 while grounded, then again on 3704 after the fall. The air steering comes too late for the working return.",
+    "query": {
+      "start": "rear-aim",
+      "program": "19 base\n1 CU -8 -11\n1 - 0 -120\n66 - 0 0\n1 - -120,120 0\n9 - 0 0\n1 - -120,120 0",
+      "ticks": 98,
+      "after": 98,
+      "tail": "center",
+      "history": "both",
+      "keep": 4
+    }
+  },
+  "closer-1062": {
+    "title": "Move the 1062 return closer to 1189",
+    "description": "Inspect the 1062 turn and compare position, speed and facing on sample 3707 with the prepared exit.",
+    "query": {
+      "start": "rear-aim",
+      "program": "1 - -94 32\n1 - -76 24\n1 - -90 38\n1 - 8 -49\n1 - 40 -63\n1 - 73 -67\n1 - 67 -35\n1 - 24 -11\n1 - 59 -16\n1 - 41 -14\n1 - 29 -17\n1 - 65 -62\n1 - 15 -13\n1 - 46 -55\n1 - 32 -27\n1 - 55 -37\n1 - 121 -64\n1 - 19 -11\n1 - 95 -84\n1 - 80 -59\n1 - 39 -25\n1 - 48 -25\n1 - 62 -25\n1 - 25 -11\n1 - 35 -55\n1 - 18 -31\n1 - 8 -19\n1 CU -33 -86\n1 - 0 -120",
+      "ticks": 101,
+      "after": 101,
+      "tail": "center",
+      "history": "both"
+    }
+  },
+  "shorter-997": {
+    "title": "Skip 1062 via 997",
+    "description": "Take two extra walks to turn on 997 after 1136. Check the exit on 1190 at 3705 and the next turn.",
+    "query": {
+      "start": "rear-aim",
+      "program": "1 - -94 32\n1 - -76 24\n1 - -90 38\n1 - 8 -49\n1 - 40 -63\n1 - 73 -67\n1 - 67 -35\n1 - 24 -11\n1 - 59 -16\n1 - 41 -14\n1 - 29 -17\n1 - 65 -62\n1 - 15 -13\n1 - 46 -55\n1 - 32 -27\n1 - 55 -37\n1 - 121 -64\n1 - 19 -11\n1 - 95 -84\n1 - 80 -59\n1 - 39 -25\n1 - 48 -25\n1 - 62 -25\n1 - 25 -11\n1 - 35 -55\n1 - 13 -54\n1 - 8 -50\n1 - -12 -123\n1 - -24 -125\n1 CU -50 -123\n1 - 0 -120",
+      "ticks": 104,
+      "after": 99,
+      "rank": "earliest",
+      "tail": "center",
+      "history": "both"
+    }
+  },
   "third-grid": {
     "title": "Vary the third kick",
     "description": "At sample 3653 vary the stick, B and C-up. Count branches with horizontal speed at least 300 on 3654.",

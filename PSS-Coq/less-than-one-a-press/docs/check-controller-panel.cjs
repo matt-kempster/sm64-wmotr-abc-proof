@@ -20,7 +20,7 @@ function panel(live,fetch) {
 function change(field,value) {field.value=value;field.onchange();}
 const {controllerCases,controllerDemos,studies,studyResults,fields:f}=panel(false);
 assert.equal(Object.keys(controllerCases).length,12);
-assert.equal(Object.keys(studies).length,13);
+assert.equal(Object.keys(studies).length,17);
 assert.equal(f.jpGo.disabled,true);
 assert.equal(f.jpLab.hidden,false);
 assert.equal(f.explore.hidden,true);
@@ -102,6 +102,38 @@ if (studyResults["east-walk"]) {
   assert.equal(trace[38].speed,-348.1227111816406);
   assert.equal(trace.at(-1).speed,275.1227111816406);
   assert.equal(up.rows[0].trace.at(-1).speed,0);
+}
+for(const key of ["brake-1410","air-1512","closer-1062","shorter-997"]){
+  change(f.jpStudy,key);
+  if(!studyResults[key]) continue;
+  assert.deepEqual(studyResults[key].runs.map(r=>r.held),[true,false]);
+  for(const {rows} of studyResults[key].runs){
+    const at=(row,n)=>row.trace[n-3607];
+    if(key==="brake-1410"){
+      assert.deepEqual(rows.map(r=>at(r,3646).yaw).sort((a,b)=>a-b),[-4966,-4471,-4034]);
+      for(const row of rows){
+        assert.equal(at(row,3645).floor,1410);
+        assert.equal(at(row,3645).speed,-339.1416320800781);
+        assert.equal(Math.abs(at(row,3647).speed)<98,at(row,3646).action==="butt slide");
+      }
+    }else if(key==="air-1512"){
+      assert.equal(rows.length,2);
+      for(const row of rows){
+        assert.equal(at(row,3689).wall,1191);
+        assert.equal(at(row,3693).floor,1512);
+        assert.equal(at(row,3703).action,"freefall");
+        assert.equal(at(row,3704).first,false);
+      }
+      assert.notEqual(at(rows[0],3704).vx,at(rows[1],3704).vx);
+    }else if(key==="closer-1062"){
+      assert.equal(at(rows[0],3707).wall,1189);
+      assert.equal(at(rows[0],3707).yaw,-8228);
+    }else{
+      assert.equal(at(rows[0],3676).wall,997);
+      assert.equal(at(rows[0],3705).wall,1190);
+      assert.equal(at(rows[0],3705).yaw,-10678);
+    }
+  }
 }
 change(f.jpStudy,"early-1136");
 if (studyResults["early-1136"]) {
