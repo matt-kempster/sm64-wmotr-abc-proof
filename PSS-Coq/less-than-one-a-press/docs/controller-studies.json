@@ -101,6 +101,20 @@
       "history": "both"
     }
   },
+  "early-1136": {
+    "title": "Delay the turn after 1136",
+    "description": "Vary the 3634 C-up walk. Compare the wall pushes and facing on 3662 with the turn on 3663, then inspect the 1191 and 1189 returns.",
+    "query": {
+      "start": "rear-aim",
+      "program": "1 - -94 32\n1 - -76 24\n1 - -90 38\n1 - 8 -49\n1 - 40 -63\n1 - 73 -67\n1 - 67 -35\n1 - 24 -11\n1 - 59 -16\n1 - 41 -14\n1 - 29 -17\n1 - 65 -62\n1 - 15 -13\n1 - 46 -55\n1 - 32 -27\n1 - 55 -37\n1 - 121 -64\n1 - 19 -11\n1 - 95 -84\n1 - 80 -59\n1 - 39 -25\n1 - 48 -25\n1 - 62 -25\n1 - 25 -11\n1 - 35 -55\n1 - 13 -21\n1 - -8 -128\n1 CU -40,-42 -112,-119\n1 - 0 -120",
+      "ticks": 101,
+      "after": 56,
+      "rank": "angle",
+      "yaw": 14416,
+      "tail": "center",
+      "history": "both"
+    }
+  },
   "third-grid": {
     "title": "Vary the third kick",
     "description": "At sample 3653 vary the stick, B and C-up. Count branches with horizontal speed at least 300 on 3654.",

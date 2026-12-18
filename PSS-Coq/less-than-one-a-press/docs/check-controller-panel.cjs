@@ -20,7 +20,7 @@ function panel(live,fetch) {
 function change(field,value) {field.value=value;field.onchange();}
 const {controllerCases,controllerDemos,studies,studyResults,fields:f}=panel(false);
 assert.equal(Object.keys(controllerCases).length,12);
-assert.equal(Object.keys(studies).length,12);
+assert.equal(Object.keys(studies).length,13);
 assert.equal(f.jpGo.disabled,true);
 assert.equal(f.jpLab.hidden,false);
 assert.equal(f.explore.hidden,true);
@@ -102,6 +102,21 @@ if (studyResults["east-walk"]) {
   assert.equal(trace[38].speed,-348.1227111816406);
   assert.equal(trace.at(-1).speed,275.1227111816406);
   assert.equal(up.rows[0].trace.at(-1).speed,0);
+}
+change(f.jpStudy,"early-1136");
+if (studyResults["early-1136"]) {
+  for (const r of studyResults["early-1136"].runs) {
+    assert.equal(r.tested,4);
+    const trace=r.rows[0].trace;
+    assert.deepEqual(trace[27].pad,[8,-40,-112]);
+    assert.equal(trace[51].wall,1136);
+    assert.deepEqual(trace[55].pushes,[1063,1064]);
+    assert.equal(trace[55].yaw,14416);
+    assert.equal(trace[56].wall,1062);
+    assert.equal(trace[93].wall,1191);
+    assert.equal(trace[100].wall,1189);
+    assert.equal(trace[100].speed,281.08380126953125);
+  }
 }
 f.jpOptions.oninput();
 assert.equal(f.jpStudy.value,"");
