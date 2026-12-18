@@ -68,7 +68,7 @@ Line numbers below refer to `reference-sm64-decomp/src/game`. These are reasons 
 
 * **Positive crouch slide to slide kick.** Check B while the signed speed meets the positive threshold of 10. The slide kick can retain forward speed, set vertical velocity to 12 and bounce on a first descent. See `mario_actions_moving.c` 1452–1486, `mario.c` 875–880 and `mario_actions_airborne.c` 1580–1628. The negative-speed kick above uses a different branch.
 * **Ledge redirects.** The walk-off climb-down test uses signed speed below 10 and a drop exceeding 160. Large backward speed therefore merits a test. Fast climbing can also occur without pressing A if clearance and the floor behind the ledge qualify. Check `mario_actions_moving.c` 100–135 and `mario_actions_automatic.c` 543–595. Recheck speed after the grab.
-* **Sign alignment and object contact.** Test B while eligible near the sign at (3580, 6140, −5180). The reading action turns toward the sign over 11 updates. See `interaction.c` 1669–1720 and `mario_actions_cutscene.c` 496–533. This is an early setup possibility. The switch and box also require separate object collision checks.
+* **[Sign alignment and object contact](sign-access.md).** Read with B while pushing from the front. The controller replay reads at +6. Supplying −350 before B keeps the speed through dialog and enables four different walking headings on exit. The fast approach is still open. The switch and box require separate object collision checks.
 * **Slope reset.** The steep-floor push in `mario_step.c` 158–169 assigns a floor-relative facing with speed magnitude 16. It could prepare a later charge. It cannot retain a 300-speed approach on that branch.
 
 ## Repeating the checks
