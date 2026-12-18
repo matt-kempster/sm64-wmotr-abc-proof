@@ -160,6 +160,48 @@ console.log("All yaws",sweep.work,"movements,",sweep.eligible,"eligible exits,",
 for(const r of [sweep.nearXZ,sweep.nearYaw])
   console.log("Near miss",r.start.yaw,"->",r.steps.at(-1).yaw,"XZ",r.miss,"speed",r.steps.at(-1).speed);
 
+// What happens at a known T11 launch? The ground search stops before
+// scoring a drop. Inspect the optional movement contacts separately.
+const prepared={...P.preset("bypass-target").end};
+const touched=[];
+for(let i=1;i<=4;i++) {
+  touched.length=0;
+  assert.equal(P.stepGround(prepared,touched),i===4?-1:0);
+}
+assert.deepEqual(touched,[903,1034]);
+assert.equal(prepared.speed,310.78070068359375);
+assert.equal(prepared.floor,1653);
+for(const [speed,yaw,x] of [[307.0458984375,-14480,919.06658935546875],
+                             [306.9595947265625,-14496,918.96881103515625]]) {
+  const p={x:993.00006103515625,y:-2369.000244140625,z:-5614.00048828125,speed,yaw};
+  touched.length=0;
+  assert.equal(P.stepGround(p,touched),-1);
+  assert.deepEqual(touched,[903,1034]);
+  assert.equal(p.x,x);
+}
+// Diagnose the same sweep through the first unsupported movement, including
+// that movement's pushes. The flat log omits initial position corrections.
+const query=P.preset("sweep");
+let drops=0, movements=0;
+for(let yaw=-32768;yaw<=32767;yaw++) {
+  const p={...query.start,yaw};
+  for(let i=1;i<=query.ticks;i++) {
+    touched.length=0;
+    const wall=P.stepGround(p,touched);
+    movements++;
+    assert(!touched.includes(903));
+    if(wall<0) {
+      assert.equal(wall,-1);
+      assert.equal(p.floor,1653);
+      drops++;
+      break;
+    }
+  }
+}
+assert.equal(movements,sweep.work);
+assert.equal(drops,sweep.unsupported);
+console.log("Known T11 pair reproduced. All",drops,"stops are drops, no 903 movement pushes in the sweep.");
+
 // Drive the real panel and its cancellable batches with an offline DOM stub.
 function flush(){while(queue.length) queue.shift()();}
 function example(name) {
