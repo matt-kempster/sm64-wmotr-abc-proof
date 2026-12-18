@@ -55,6 +55,8 @@ The walk on 3638 selects yaw +950. B on 3639 starts the second kick at −354.15
 | [Keep the eight turns at −5841](../instrumentation/fast-reset/walk5841.md) | Move the first 770 turn to Z 2307.916. It comes one movement later and the return takes six. |
 | [Save two movements via 1197](../instrumentation/fast-reset/join5841.md) | Controller row 8866 turns on 770 → 779 → 770 on 3619, 3624 and 3629. It reaches 1191 on 3673 and 1508 on 3676. |
 | [Keep the speed on row 13292](../instrumentation/fast-reset/fast1001.md) | The rear sidestep resets yaw to 0. On 3618 Mario has −371.642700 and goes straight to 1135. |
+| [Change the last air stick](../instrumentation/fast-reset/reset5673.md) | (−30, −128) on 3603 keeps −372.727142 at 3618. The sidestep still resets the heading. |
+| [Aim at −5673 with the earlier walk](../instrumentation/fast-reset/alt5673.md) | (87, 64) on 3590 and the revised C-left and C-up inputs reproduce all eight wall yaws. At 3678 Mario reaches 1508 at −295.189575 and yaw −28809. |
 | [Reach 1001 at the requested −5664 approach](../instrumentation/fast-reset/west1001.md) | The west walk reaches −355.508759 on 3618. All eight walls match through 1001 → 1198 → 1191. |
 | [Cross 1512](../instrumentation/fast-reset/steering-window.md#what-the-controller-can-do) | Compare the two sticks on 3694 and 3704. Steering returns only in the latter comparison after freefall. |
 | [Closer 1062 and shorter 997 alternatives](../instrumentation/fast-reset/detour1062.md) | The first reaches 1189 at +281.084. The second reaches 1190 two samples earlier at +282.884. Neither reaches T11. |
@@ -189,7 +191,7 @@ For the exact reset at yaw zero, ordinary turns preserve even parity, so +1129 a
 
 **[Compare the two approaches to 1001](../instrumentation/fast-reset/fast1001.md).** On 3618 the [west walk](../instrumentation/fast-reset/west1001.md) has yaw −5664 and 13.241241 less speed magnitude than the −368.75 target. It reaches 1191 five movements later. The fast row 13292 has 2.892700 more speed magnitude than the target, at yaw 0. The two prepared 13292 examples keep position and speed throughout. Supply yaw −5673 on 3618 and −7328 on 3673. The 9-unit difference is between two proposed headings. The controller still needs the full 5,673-unit turn from 0. The separate drop example begins after the second change. JP verifies the pickup on 3851 with inherited A.
 
-**Next investigation.** Look for a way to retain steering before the fast sidestep on 735 or change the first contact at the mouth. The 13292 controller reaches the needed speed near the right place. Changing a stick after the sidestep has yet to produce the first turn on 770. Steering on 1508 remains a second requirement.
+**Next investigation.** Replace 1198 on the approach to 1191. The [1037 repeat](../instrumentation/fast-reset/late7328.md) reaches −7328 at the wrong X and Z. Score the position near X 1852, Z −5646 together with speed, direction and timing. [Rocq](../proofs/Aim1001.v) excludes feeding the repeat with an ordinary 1198 turn and excludes up to three local turns into the required bin from the existing −28809 departure. Earlier action changes remain open.
 
 ## Reproduce the proof and calculator
 

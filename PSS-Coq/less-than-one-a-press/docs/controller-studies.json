@@ -81,6 +81,34 @@
       "rank": "earliest"
     }
   },
+  "west-5673": {
+    "title": "Match all eight turns at yaw −5673",
+    "description": "The earlier floor-982 release reaches the exact heading by controller. Follow the west walk to floor 1508 at −295.190. The prepared velocity change is excluded.",
+    "query": {
+      "start": "early-770",
+      "program": "1 base\n1 - 87 64\n20 base\n1 CL -44 81\n1 - -50 -122\n1 - -31 -127\n1 CU -37 -128\n1 - 0 -120",
+      "ticks": 90,
+      "after": 30,
+      "yaw": -5673,
+      "angle": 0,
+      "history": "both",
+      "rank": "earliest"
+    }
+  },
+  "reset-5673": {
+    "title": "Change the landing before the fast sidestep",
+    "description": "Change the final airborne stick on 3603 to (−30, −128). Mario keeps −372.727 at 3618 and the sidestep sets yaw zero. Compare the west walk at −5673.",
+    "query": {
+      "start": "charge-982",
+      "program": "19 base\n1 - 5 -122\n1 - -51 -121\n1 - -30 -128\n3 base\n1 CU -112 -124\n1 - 0 -120",
+      "ticks": 56,
+      "after": 37,
+      "yaw": 0,
+      "angle": 0,
+      "history": "both",
+      "rank": "earliest"
+    }
+  },
   "west-1001": {
     "title": "Reach 1001 at the requested −5664 approach",
     "description": "The west walk sets yaw −5664 on 3618 and turns on 1001, 1198 and 1191. Inspect the speed lost before each turn.",

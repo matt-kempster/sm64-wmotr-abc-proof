@@ -203,7 +203,106 @@ Proof.
   apply sqrt_le_1_alt. lra.
 Qed.
 
+(** Separate the two neighbors even if the start is inside a wall.
+    At X >= 993 the first two integer floor columns require different
+    lower bounds on the Z component. *)
+Lemma west_start p q g a b :
+  finite_position p -> finite_position q -> neighbor (index p) (index q) g ->
+  finite32 a -> finite32 b -> exit (move g p a) (move g q b) ->
+  cost a b <= (30753/100)*(30753/100) -> real32 p < 993.
+Proof.
+  intros P Q H A B [C [_ E]] M.
+  apply Rnot_le_lt. intro X.
+  unfold cost in M.
+  assert (Va : -308 <= real32 a <= 308) by nra.
+  assert (Vb : -308 <= real32 b <= 308) by nra.
+  destruct (where_start _ _ _ H) as [_ [Zs [U _]]].
+  assert (G : g = g2 \/ g = g3) by (destruct H as [[_ H]|[_ H]]; auto).
+  destruct (step g p a G P ltac:(split; [assumption|lra])) as [Fx R].
+  destruct (step g q b G Q ltac:(split; [assumption|lra])) as [Fz S].
+  unfold err in R,S.
+  assert (Y : real32 g = 16290045/16777216 \/ real32 g = 16417491/16777216)
+    by (destruct G; subst; [left|right]; reflexivity).
+  assert (T : real32 p < 995 /\ 800 <= real32 (move g p a) /\ -7200 <= real32 (move g q b)).
+  { destruct Y as [D|D]; rewrite D in R,S; repeat split; lra. }
+  destruct T as [I [L N]]. specialize (U I).
+  pose proof (T11Sharp.z_needed _ _ Fx Fz (conj L C) N E) as Lz.
+  assert (D : real32 T11Sharp.cut = -11469661/2048) by reflexivity.
+  destruct (Rle_dec 994 (real32 p)) as [W|W].
+  - assert (K : real32 a <= -306 /\ 51 <= real32 b)
+      by (destruct Y as [J|J]; rewrite J in R,S; split; lra).
+    clear - K M. nra.
+  - assert (J : (index p <= 993)%Z).
+    { assert (F : IZR (index p) <= real32 p).
+      { unfold index. rewrite Ztrunc_floor by lra. apply Zfloor_lb. }
+      assert (F' : (index p < 994)%Z) by (apply lt_IZR; lra). lia. }
+    destruct (footprint _ _ _ H) as [_ [_ [_ V]]]. specialize (V J).
+    assert (Z0 : real32 q <= -5614).
+    { assert (K : (index q <= -5614)%Z) by lia.
+      apply IZR_le in K. unfold index in K. rewrite Ztrunc_ceil in K by lra.
+      pose proof (Zceil_ub (real32 q)). lra. }
+    assert (K : real32 a <= -302483/1000 /\ 55506/1000 <= real32 b)
+      by (destruct Y as [F|F]; rewrite F in R,S; split; lra).
+    clear - K M. nra.
+Qed.
+
+Lemma display1515 a b : small_speed a -> small_speed b ->
+  (30753/100)*(30753/100) < cost a b -> 615/2 <= real32 (speed32 a b).
+Proof.
+  intros A B L. unfold cost in L. rewrite (speed_formula _ _ A B).
+  destruct A as [_ V]. destruct B as [_ W].
+  pose proof (wide (real32 a * real32 a) ltac:(nra)) as X.
+  pose proof (wide (real32 b * real32 b) ltac:(nra)) as Zs.
+  pose proof (wide (rn (real32 a * real32 a) + rn (real32 b * real32 b))
+    ltac:(nra)) as R.
+  apply Rle_trans with (rn (sqrt ((30753/100)*(30753/100) - 3))).
+  - pose proof (round13 (sqrt ((30753/100)*(30753/100) - 3))) as H.
+    pose proof (sqrt_pos ((30753/100)*(30753/100) - 3)).
+    pose proof (Rsqr_sqrt ((30753/100)*(30753/100) - 3) ltac:(lra)) as E.
+    unfold Rsqr in E. specialize (H ltac:(nra)). nra.
+  - apply rn_le, sqrt_le_1_alt. lra.
+Qed.
+
+Definition by_floor :=
+  (forall p q a b, finite_position p -> finite_position q ->
+    PSSWindow.passes (index p) (index q) road3 -> finite32 a -> finite32 b ->
+    exit (move g3 p a) (move g3 q b) ->
+    (30753/100)*(30753/100) < cost a b /\
+    (small_speed a -> small_speed b -> 615/2 <= real32 (speed32 a b))) /\
+  (forall p q a b, finite_position p -> finite_position q ->
+    PSSWindow.passes (index p) (index q) road2 -> finite32 a -> finite32 b ->
+    exit (move g2 p a) (move g2 q b) -> cost a b <= 307*307 ->
+    real32 p < 993 /\ in_radius (inner_distance p q) = true).
+
+Lemma floor_checked : by_floor.
+Proof.
+  split; intros p q a b P Q H A B E.
+  - assert (L : (30753/100)*(30753/100) < cost a b).
+    { apply Rnot_le_lt. intro M.
+      pose proof (west_start _ _ _ _ _ P Q (or_intror (conj H eq_refl)) A B E M) as X.
+      assert (J : (993 <= index p)%Z)
+        by (cbv [PSSWindow.passes road3 PSSWindow.det] in H; lia).
+      assert (D : (index p <= 993)%Z).
+      { pose proof (Ztrunc_le _ (IZR 993) (Rlt_le _ _ X)) as F.
+        rewrite Ztrunc_IZR in F. exact F. }
+      assert (U : index p = 993%Z) by lia. unfold index in U.
+      assert (0 <= real32 p).
+      { apply Rnot_lt_le. intro T.
+        pose proof (Ztrunc_le _ (IZR 0) (Rlt_le _ _ T)) as F.
+        rewrite Ztrunc_IZR in F. lia. }
+      rewrite Ztrunc_floor in U by assumption.
+      pose proof (Zfloor_lb (real32 p)) as T. rewrite U in T. lra. }
+    split; [exact L|]. intros V W. exact (display1515 _ _ V W L).
+  - intro M.
+    assert (D : neighbor (index p) (index q) g2) by (left; auto).
+    pose proof (west_start _ _ _ _ _ P Q D A B E ltac:(lra)) as X.
+    split; [exact X|]. destruct (obstruct _ _ _ _ _ P Q D A B E M) as [[_ F]|[L _]].
+    + exact F.
+    + destruct (where_start _ _ _ D) as [_ [_ [_ V]]]. specialize (V ltac:(lra)). lra.
+Qed.
+
 Definition boundary :=
+  by_floor /\
   geometry (gvar_init jp_pss_collision.v_pss_seg7_collision) /\
   geometry (gvar_init us_pss_collision.v_pss_seg7_collision) /\
   (forall p q, finite_position p -> finite_position q ->
@@ -218,6 +317,7 @@ Definition boundary :=
 
 Theorem checked : boundary.
 Proof.
+  split; [exact floor_checked|].
   split; [unfold geometry; repeat split; vm_compute; reflexivity|].
   split; [unfold geometry; repeat split; vm_compute; reflexivity|].
   split; [intros p q P Q; exact (fit _ _ (index_bounds _ P) (index_bounds _ Q))|].

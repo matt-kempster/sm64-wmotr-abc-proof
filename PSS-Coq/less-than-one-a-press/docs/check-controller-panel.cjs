@@ -20,7 +20,7 @@ function panel(live,fetch) {
 function change(field,value) {field.value=value;field.onchange();}
 const {controllerCases,controllerDemos,studies,studyResults,fields:f}=panel(false);
 assert.equal(Object.keys(controllerCases).length,13);
-assert.equal(Object.keys(studies).length,28);
+assert.equal(Object.keys(studies).length,30);
 assert.equal(f.jpGo.disabled,true);
 assert.equal(f.jpLab.hidden,false);
 assert.equal(f.explore.hidden,true);
@@ -156,6 +156,8 @@ for (const [id,times,order] of [
 }
 for (const [id,speed,yaw,order] of [
   ["fast-1001",-371.6427001953125,0,[1135]],
+  ["reset-5673",-372.7271423339844,0,[1135]],
+  ["west-5673",-355.1895751953125,-5673,[770,779,770,1130,1139,1001,1198,1191]],
   ["west-1001",-355.5087585449219,-5664,[770,779,770,1130,1139,1001,1198,1191]]
 ]) {
   change(f.jpStudy,id);

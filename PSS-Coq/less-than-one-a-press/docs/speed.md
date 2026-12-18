@@ -100,7 +100,7 @@ These arithmetic results require the slide components to be the ones used for th
 
 ## The last ground quarter-step into nim’s T11
 
-**[A slide can launch below 306](t11-minimum.md).** On floor 1510 the exact minimum rounded slide speed for the direct pair with corrected X ≥ 919 is 305.98638916015625 including initially obstructed seams, or **305.98699951171875** when the starting upper probe misses 1037 and 1038. Three prepared JP pickups attain the latter. On 1511 and 1515 the proof identifies the initial horizontal overlaps required for a competitive exit. The unrestricted minimum remains open.
+**[A slide can launch below 306](t11-minimum.md).** On floor 1510 the exact minimum rounded slide speed for the direct pair with corrected X ≥ 919 is 305.98638916015625 including initially obstructed seams, or **305.98699951171875** when the starting upper probe misses 1037 and 1038. Three prepared JP pickups attain the latter. A comparable exit on 1515 needs horizontal length above 307.53 even with overlap. On 1511 any length ≤ 307 requires an initial overlap. [Prepared lower starts](../instrumentation/contact-306/neighbor.md) produce much cheaper drops but fail the return to 1033. The unrestricted minimum remains open.
 
 **[The facing table changes the answer](t11-facing.md).** With velocity generated from facing and signed speed, from X > 993 and Z < −5614 on the direct ground step, the minimum absolute forward speed is **305.9595947265625** to touch both walls and **306.0458984375** to do so with corrected X ≥ 919. A [prepared JP finish](../instrumentation/contact-306/README.md) takes the box star at the second threshold. From the controller corner by 1192, the corresponding minima are **316.3651123046875** and **316.463592529296875**.
 
