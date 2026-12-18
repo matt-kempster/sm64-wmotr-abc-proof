@@ -45,7 +45,7 @@ The two **Freefall near 762** studies keep this prefix through 3638. On 3639 use
 - **Speed** finds 441 schedules at or above 306 horizontal velocity magnitude on 3643. In the top example, B with (−40, 120) then (0, 120) gives a dive. Backward air knockback shows +313.19 on 3643 with **zero XZ travel**. On 3644 forward speed is −16.
 - **Actual travel** adds the requirement to move at least 306 units on 3643. Zero schedules satisfy both. The automatic pass adds 120 attempts on the first missed schedule and also finds zero. The speed-only pass uses a different parent because it has matches. Clearing the velocity requirement and testing displacement alone also gives zero of 1,323.
 
-The next useful input to vary here is the walk **on 3637–3638**, aiming to leave 1790 with less westward velocity. Check the position after 762, actual travel and the following action before ranking that exit by speed.
+The [revised 3637–3638 walk](walk3637.md) reduces the westward component at takeoff from −128.945 to −50.463. With continued air steering Mario now retains −313.623 through 3651. The boundary still stops this trajectory on 3652.
 
 ## Reproduction
 
