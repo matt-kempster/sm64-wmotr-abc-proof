@@ -5,7 +5,7 @@ From Coq Require Import List Bool ZArith Reals Lra Lia.
 From compcert Require Import AST Floats Integers.
 From PSS.Proofs Require Import Mesh FloorWindow Source RailGate AxisSpeed
   GroundSource GroundSpeed SlideSpeed FrontData InsideRail T11Ground
-  T11Pair T11Facing T11Floor T11Sharp T11Neighbors Turn1001 ChargeLimit Transport1042 Oblique982 Delayed982 Direct1042 Transfer1042 Transport1044 Direct1185 Before1190 Rail1177 Rail1177Contacts Rail1181 AirSteering Exit1186 RearWalk FastReset FlagPoll GroundFlags GroundChoice InputNeutral EarlyGround SlideCorner Brake868 Height868 Tunnel868 EastTurn SecondTurn Shortcut1194 Lip1189 LipTurns WallOrders Crossing1026 Aim1001 Return1191 RearTiming.
+  T11Pair T11Facing T11Floor T11Sharp T11Neighbors Turn1001 ChargeLimit Transport1042 Oblique982 Delayed982 Direct1042 Transfer1042 Transport1044 Direct1185 Before1190 Rail1177 Rail1177Contacts Rail1181 AirSteering Exit1186 RearWalk FastReset FlagPoll GroundFlags GroundChoice InputNeutral EarlyGround SlideCorner Brake868 Height868 Tunnel868 EastTurn SecondTurn Shortcut1194 Lip1189 LipTurns WallOrders Crossing1026 Aim1001 Return1191 RearTiming YawControl Yaw1201.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -73,6 +73,7 @@ Proof.
 Qed.
 
 Theorem pss_speed_boundary :
+  YawControl.boundary /\ Yaw1201.boundary /\
   Return1191.boundary /\ RearTiming.boundary /\
   Aim1001.boundary /\
   Crossing1026.boundary /\
@@ -103,6 +104,8 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
+  split; [exact yaw_control_checked|].
+  split; [exact yaw1201_checked|].
   split; [exact Return1191.checked|].
   split; [exact RearTiming.checked|].
   split; [exact Aim1001.checked|].
