@@ -42,7 +42,7 @@ Use these distinctions before rejecting a heading. Source references are relativ
 | Slippery slide collision, moving 1385–1406 | For a wall with normal yaw n and incoming slide yaw s, the outgoing slide yaw is 2n − s + 32768 modulo 65536. The stored vector magnitude becomes the larger of 4 and 0.9 times its previous magnitude. | This turns the **slide vector**. Treating it as an ordinary facing reflection would predict the wrong yaw and speed. At magnitude 100 it gives 90. |
 | Wall bonk, step 89–104 and airborne 388–400 | With a wall the helper reflects facing, then either negates speed or adds a half turn. The common positive-speed air-wall path adds another half turn after the helper. | Identify the caller, whether a wall is referenced, and the following air-hit or knockback action. Never infer the outgoing speed sign from contact alone. |
 | Ledge climb down and grab, moving 127 and step 384 | Facing becomes wall normal plus 32768. | This overwrites the previous facing. Check the grab, drop and climb state before transporting speed. |
-| Airborne butt slide, airborne 186–213 and 1435–1440 | Without wind and with analog input, the air-turn helper adds 512 × sin(intended yaw − facing) × intended magnitude / 32 to facing before integer conversion. | This is a separate steering rule. It can rotate facing in air. The ground-slide proof does not cover this float computation. |
+| Airborne butt slide, airborne 186–213 and 1435–1440 | Without wind and with analog input, the air-turn helper adds 512 × sin(intended yaw − facing) × intended magnitude / 32 to facing before integer conversion. | The [controller tests](air-butt-access.md) steer in air above 100 and reach 888 or 889 after a bounce. The ground-slide proof does not cover this float computation. |
 | Dive, jump kick and backward rollout, airborne 215–249, 741, 1402 and 1649 | The air helper without turn adds lateral velocity using a coefficient of 10 and forward adjustment using 1.5. It preserves facing within that helper. | A stick can alter where the next wall is hit even with the same stored yaw. A later collision or action can still overwrite it. |
 | Other direct writers | Initial spawn, side flip, damage, object alignment, pole, hang, swimming, flight, rotating platform and cutscene code have their own sources. | Check a concrete PSS trigger before assuming access. A change after collection cannot help reach the box. |
 
@@ -61,6 +61,10 @@ On the other line Z plus C-up with (−100, −3) turns −1646 into −2158 at 
 ## Neutral landing attack confirmed
 
 Fresh neutral B after the backward rollout gives a jump kick with inherited A and a +10 stationary punch with A up. On a subsequent moving landing, neutral input preserves the last air vector instead of stopping Mario. See the [two landing comparisons](yaw-costs.md#neutral-input-can-preserve-or-destroy-a-charge) and stationary 839–901, object 146–169.
+
+[Matched landing tests](neutral-position.md) give a 75-unit position choice at −371.040 with identical facing. Choose the lateral component on the last air poll, then stay below the analog threshold for the three moving landing updates. The fourth can accept a walking stick. Recheck position and camera heading before choosing it.
+
+[Three arch tests](exceptional-ground.md) reproduce an early ground-step return that allows a turn even at glancing incidence. These examples require prepared height. Keep that branch distinct from an ordinary reflection.
 
 ## Candidates from source that still need a route
 

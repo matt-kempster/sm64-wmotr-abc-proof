@@ -8,6 +8,7 @@ From PSS.Proofs Require Import Mesh FloorWindow Source RailGate AxisSpeed
   T11Pair T11Facing T11Floor T11Sharp T11Neighbors Turn1001 ChargeLimit Transport1042 Oblique982 Delayed982 Direct1042 Transfer1042 Transport1044 Direct1185 Before1190 Rail1177 Rail1177Contacts Rail1181 AirSteering Exit1186 RearWalk FastReset FlagPoll GroundFlags GroundChoice InputNeutral EarlyGround SlideCorner Brake868 Height868 Tunnel868 EastTurn SecondTurn Shortcut1194 Lip1189 LipTurns WallOrders Crossing1026 Aim1001 Return1191 RearTiming YawControl Yaw1201.
 From PSS.Proofs Require Import YawCosts YawDynamics.
 From PSS.Proofs Require Import SignAccess.
+From PSS.Proofs Require Import NeutralLanding.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -75,6 +76,7 @@ Proof.
 Qed.
 
 Theorem pss_speed_boundary :
+  NeutralLanding.boundary /\
   SignAccess.boundary /\
   YawCosts.boundary /\
   YawDynamics.boundary /\
@@ -109,6 +111,7 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
+  split; [exact neutral_landing_checked|].
   split; [exact sign_access_checked|].
   split; [exact yaw_costs_checked|].
   split; [exact yaw_dynamics_checked|].
