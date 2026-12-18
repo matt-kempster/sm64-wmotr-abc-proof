@@ -7,6 +7,7 @@ from collections import Counter
 
 from controller_starts import STARTS, begin, tick
 from controller_observe import observe
+import controller_transitions as moves
 
 BUTTONS = {"B":0x4000, "Z":0x2000, "L":0x20, "R":0x10,
            "CU":8, "CD":4, "CL":2, "CR":1}
@@ -89,14 +90,14 @@ def settings(raw):
     check(isinstance(raw,dict), "Expected a search object.")
     limits = {"ticks":(1,MAX_LENGTH), "after":(1,MAX_LENGTH), "release":(0,MAX_LENGTH),
               "limit":(1,131072), "keep":(1,12)}
-    q = dict(ticks=4, after=1, release=0, limit=4096, keep=5, history="held", program="",
+    q = dict(ticks=4, after=1, release=0, limit=4096, keep=5, history="held", program="", windows="",
              event="", action="", order="", tail="base", rank="physical")
-    optional = {"floor":(0,2048), "min":(-65536,65536), "max":(-65536,65536),
+    optional = {"through":(1,MAX_LENGTH), "floor":(0,2048), "min":(-65536,65536), "max":(-65536,65536),
                 "physical":(0,65536), "yaw":(-32768,32767), "angle":(0,32768),
                 "x":(-32768,32768), "z":(-32768,32768), "radius":(0,65536)}
     check(set(raw).issubset(set(q)|set(optional)|{"start"}),"Unknown search field.")
     q.update(raw)
-    for k in ("start","history","event","action","order","tail","rank"):
+    for k in ("start","history","event","action","order","tail","rank","windows"):
         check(isinstance(q.get(k),str) and len(q[k])<=256, "Invalid "+k)
     check(q["start"] in STARTS, "Select a replay prefix.")
     check(q["history"] in ("held","up","both"), "Select an A history.")
@@ -107,10 +108,14 @@ def settings(raw):
         q[k]=number(q[k],lo,hi,k,True)
     for k,(lo,hi) in optional.items():
         if q.get(k) is not None:
-            q[k]=number(q[k],lo,hi,k,k in ("floor","yaw","angle"))
+            q[k]=number(q[k],lo,hi,k,k in ("floor","yaw","angle","through"))
         else:
             q.pop(k,None)
     check(q["after"]<=q["ticks"] and q["release"]<=q["ticks"],"First scored update and A release must fit the length.")
+    q.setdefault("through",q["ticks"])
+    check(q["after"]<=q["through"]<=q["ticks"],"Last scored update must be between the first and the replay length.")
+    q["starts"]=values(q["windows"].strip(),1,q["ticks"]) if q["windows"].strip() else ()
+    check(len(q["starts"])<=moves.MAX_WINDOWS,"Choose up to eight transition start updates.")
     check(q["history"]!="up" or not q["release"], "A is already up.")
     check(("x" in q)==("z" in q), "Enter both X and Z.")
     check(("radius" not in q and q["rank"]!="position") or "x" in q, "Enter a target X and Z.")
@@ -151,7 +156,7 @@ def state(g, surfaces, before, index, sample, pad=None, held=False):
 
 
 def evaluate(q, row, matched):
-    if row["index"]<q["after"] or matched!=len(q["walls"]):
+    if not q["after"]<=row["index"]<=q["through"] or matched!=len(q["walls"]):
         return None
     if q["event"] and q["event"] not in row["events"]:
         return None
@@ -171,16 +176,40 @@ def evaluate(q, row, matched):
               "position":distance, "angle":delta, "earliest":row["index"]}[q["rank"]]
     return (metric,distance,delta,-row["horizontal"],row["index"])
 
+def parent_pads(q, number, first, base):
+    """Decode a one-based schedule number, including inputs after an area exit."""
+    index=number-1
+    choices=[]
+    for options in reversed(q["blocks"]):
+        values=[]
+        for axis in reversed(options):
+            index,j=divmod(index,len(axis))
+            values.append(axis[j])
+        choices.append(tuple(reversed(values)))
+    assert index==0
+    pads=[]
+    for duration,b,x,y in reversed(choices):
+        for _ in range(duration):
+            pads.append(base(first+1+len(pads)) if b is None else (b,x,y))
+    while len(pads)<q["ticks"]:
+        pads.append(base(first+1+len(pads)) if q["tail"]=="base" else (0,0,0))
+    return pads
+
+
 def search(movie,raw):
     """Yield incremental counts followed by one complete, serializable result.
 
-    Split only where the user varies an input. Prefixes are full Wafel
+    Split at variable inputs, then test movement changes. Prefixes are full JP
     snapshots. No two different states are merged when extending schedules.
     """
     q=settings(raw)
     meta=STARTS[q["start"]]
     histories={"held":[True],"up":[False],"both":[True,False]}[q["history"]]
-    count=min(q["limit"],q["size"],MAX_UPDATES//(len(histories)*q["ticks"]))
+    # Reserve a bounded companion pass, including replay of its parent.
+    # Charge even the shared prefix to each trial for a conservative bound.
+    slots=len(q["starts"]) or min(moves.MAX_WINDOWS,max(1,q["ticks"]-3))
+    reserve=1+slots*moves.WIDTH
+    count=min(q["limit"],q["size"],MAX_UPDATES//(len(histories)*q["ticks"])-reserve)
     output={"type":"result","query":raw,"prefix":meta,"size":str(q["size"]),
             "perHistory":count,"partial":count<q["size"],"runs":[]}
     yield {"type":"progress","size":str(q["size"]),"perHistory":count,"done":0,
@@ -192,13 +221,15 @@ def search(movie,raw):
         initial=state(g,surfaces,None,0,first,held=held)
         stats={"held":held,"initial":initial,"tested":0,"hits":0,"updates":0,"ended":0,
                "events":Counter(),"actions":Counter()}
+        root=g.save_state()
+        parent=None
         top={}
         path=[]
         last=time.monotonic()
         yield {"type":"progress","done":branch*count,"total":count*len(histories),
                "phase":"Inherited A" if held else "A up","hits":0}
 
-        def advance(pad):
+        def advance(pad, counters=stats):
             i=len(path)+1
             keep_a=held and (not q["release"] or i<q["release"])
             # A failed route can unload PSS during the requested tail. Do
@@ -212,41 +243,51 @@ def search(movie,raw):
             if g.read("gCurrentArea").is_null():
                 return False
             row=state(g,surfaces,path[-1] if path else initial,i,first+i,pad,keep_a)
-            stats["updates"]+=1
+            counters["updates"]+=1
             path.append(row)
             return True
 
-        def score():
-            if len(path)<q["ticks"]:
-                stats["ended"]+=1
-            stats["tested"]+=1
+        def rank_path(start):
             matched=0
-            tags=set()
             best=None
             for row in path:
-                tags.update(row["events"])
                 for wall in row["pushes"]:
                     if matched<len(q["walls"]) and q["walls"][matched]==wall:
                         matched+=1
-                rank=evaluate(q,row,matched)
-                if rank is not None and (best is None or rank<best):
-                    best=rank
-            stats["events"].update(sorted(tags))
-            stats["actions"][path[-1]["action"] if len(path)==q["ticks"] else "area ended"]+=1
-            if best is None:
-                return
-            stats["hits"]+=1
+                if row["index"]>=start:
+                    rank=evaluate(q,row,matched)
+                    if rank is not None and (best is None or rank<best):
+                        best=rank
+            return best
+
+        def retain(table,best,number,**info):
             i=best[-1]
             row=path[i-1]
             # Collapse tied display rows only. Keep exploring every branch.
             key=tuple(row[k] for k in ("index","act","x","y","z","speed","yaw","vx","vy","vz",
                                         "floor","request","first","neutral"))+(tuple(row["pushes"]),)
-            if key in top or (len(top)>=q["keep"] and best>=max(t[0] for t in top.values())):
+            if key in table or (len(table)>=q["keep"] and best>=max(t[0] for t in table.values())):
                 return
-            top[key]=(best,{"match":i,"trace":path[:],"program":schedule(path),
-                            "number":stats["tested"]})
-            if len(top)>q["keep"]:
-                del top[max(top,key=lambda k:top[k][0])]
+            table[key]=(best,dict(match=i,trace=path[:],program=schedule(path),number=number,**info))
+            if len(table)>q["keep"]:
+                del table[max(table,key=lambda k:table[k][0])]
+
+        def score():
+            nonlocal parent
+            if len(path)<q["ticks"]:
+                stats["ended"]+=1
+            stats["tested"]+=1
+            best=rank_path(1)
+            # Keep the top match, or the first longest attempted schedule on
+            # a miss. Selection never requires success at the target.
+            priority=(best is None,best,-len(path))
+            if parent is None or priority<parent[0]:
+                parent=(priority,stats["tested"],path[:])
+            stats["events"].update(sorted({tag for row in path for tag in row["events"]}))
+            stats["actions"][path[-1]["action"] if len(path)==q["ticks"] else "area ended"]+=1
+            if best is not None:
+                stats["hits"]+=1
+                retain(top,best,stats["tested"])
 
         def walk(depth):
             nonlocal last
@@ -284,7 +325,69 @@ def search(movie,raw):
 
         yield from walk(0)
         stats["rows"]=[v for k,v in sorted(top.values(),key=lambda t:t[0])]
+        # Rebuild one parent from the same complete JP checkpoint, saving
+        # only one intervention state at a time. Keep all original counts.
+        _,number,original=parent
+        recipe=parent_pads(q,number,first,base)
+        assert recipe[:len(original)]==[p["pad"] for p in original]
+        starts=sorted(moves.windows(original,q))
+        alt=stats["transitions"]=dict(moves.counts(), parent=number, samples=[],
+            families={}, rows=[], updates=0, skipped=sorted(set(q["starts"])-set(starts)))
+        variants={}
+        example=None
+        g.load_state(root)
+        phase="Movement transitions · "+("inherited A" if held else "A up")
+        total=len(starts)*moves.WIDTH
+        yield dict(type="progress",done=0,total=total,phase=phase)
+        for start in starts:
+            while len(path)<start-1:
+                ref=original[len(path)]
+                if not advance(ref["pad"],alt) or path[-1]!=ref:
+                    raise AssertionError("JP prefix changed during transition replay")
+            snap=g.save_state()
+            entry=dict(moves.counts(),sample=first+start,index=start)
+            alt["samples"].append(entry)
+            signatures=set()
+            for family,label,pads in moves.alternatives(recipe[start-1]):
+                g.load_state(snap)
+                trial=recipe[:]
+                trial[start-1:start-1+len(pads)]=pads[:q["ticks"]-start+1]
+                signatures.add(tuple(trial))
+                for pad in trial[start-1:]:
+                    if not advance(pad,alt):
+                        break
+                best=rank_path(start)
+                obs=moves.compare(path,original,start,best is not None,q["ticks"],q["through"])
+                obs["shortened"]=int(len(path)<start-1+len(pads))
+                bucket=alt["families"].setdefault(family,moves.counts())
+                for dest in (entry,bucket,alt):
+                    moves.add(dest,obs)
+                info=dict(family=family,variant=label,start=start)
+                if best is not None:
+                    retain(variants,best,alt["tested"],**info)
+                # A failed search can still show useful action changes.
+                if obs["actions"] and best is None:
+                    i=next(i for i in range(start-1,min(len(path),len(original)))
+                           if path[i]["act"]!=original[i]["act"])
+                    strength=path[i]["horizontal"]
+                    if example is None or strength>example[0]:
+                        example=(strength,dict(match=i+1,trace=path[:],program=schedule(path),
+                                              number=alt["tested"],diagnostic=True,**info))
+                del path[start-1:]
+                if time.monotonic()-last>=0.25:
+                    yield dict(type="progress",done=alt["tested"],total=total,phase=phase)
+                    last=time.monotonic()
+            entry["distinct"]=len(signatures)
+            g.load_state(snap)
+            del snap
+        alt["rows"]=[v for k,v in sorted(variants.values(),key=lambda t:t[0])]
+        if not stats["hits"] and original:
+            alt["rows"].append(dict(match=min(q["through"],len(original)),trace=original,
+                                    program=schedule(original),number=number,reference=True))
+        if example is not None:
+            alt["rows"].append(example[1])
         output["runs"].append(stats)
+        del root
         del g
     output["seconds"]=round(time.monotonic()-started,3)
     yield output

@@ -43,6 +43,7 @@ function eventPanel() {
     e("Stop").disabled=true;
     e("Progress").textContent="Ready to search";
     e("Result").hidden=true;
+    e("JP").hidden=true;
     e("Summary").innerHTML="";
     const mode=e("mode").value;
     e("Filter").hidden=!["turn","glance","push"].includes(mode);
@@ -117,7 +118,10 @@ function eventPanel() {
         count(s.low)+" below the speed range.");
     lines.push("Counts cover tested movement through the first match or stop.");
     if(s.hits) lines.push("Showing the best "+s.best.length+" by the selected ranking.");
+    lines.push("Ground replay only. Check movement transitions with JP controller inputs "+
+      (s.hits?"to test access.":"before ruling out this route."));
     e("Summary").innerHTML=(s.hits&&!partial?"<aside>":'<aside class="bad">')+lines.join(" ")+"</aside>";
+    offerJP("evJP",config);
     shown=s.best.length?s.best:(s.first?[{start:s.first,tested:Math.min(s.work,config.ticks)}]:[]);
     if(!shown.length) return;
     e("Result").hidden=false;

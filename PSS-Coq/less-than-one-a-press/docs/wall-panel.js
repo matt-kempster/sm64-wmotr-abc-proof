@@ -1,3 +1,50 @@
+// The two geometry panels can refer back to an actual pad history. Match
+// the input center only. Never construct a JP state from a geometry result.
+function controllerAt(start) {
+  let best;
+  for(const [field,cache] of [["jpStudy",studyResults],["jpStart",controllerDemos]]) {
+    for(const [key,data] of Object.entries(cache)) {
+      if(data.prefix.kind!=="controller" || controllerCases[data.query.start]?.kind!=="controller") continue;
+      let index=-1;
+      for(const run of data.runs) for(const row of run.rows) {
+        index++;
+        const i=start.sample-run.initial.sample;
+        const p=i===0?run.initial:row.trace[i-1];
+        if(!p || p.sample!==start.sample || p.x!==start.x || p.y!==start.y || p.z!==start.z) continue;
+        const same=p.yaw===start.yaw && p.speed===start.speed;
+        const score=(same?2:0)+(run.held?1:0);
+        if(!best || score>best.score) best={field,key,index,i,p,same,score};
+      }
+    }
+  }
+  return best;
+}
+
+function offerJP(id,start) {
+  const ref=start && controllerAt(start);
+  const open=()=>{
+    switchTool("jpLab");
+    el("jpLab").scrollIntoView?.({block:"start"});
+  };
+  el(id).hidden=false;
+  el(id+"Open").onclick=open;
+  el(id+"Load").hidden=!ref;
+  el(id+"Hint").textContent=ref?
+    "Saved controller replay at the center position on "+ref.p.sample+
+      (ref.same?" with the same speed and facing.":" differs in speed or facing (recorded "+ref.p.speed.toFixed(6)+", "+fmt(ref.p.yaw)+").")+
+      " Loading replaces the JP form with the original inputs.":
+    "Choose an earlier controller start in JP. Geometry inputs stay here.";
+  el(id+"Load").onclick=ref?()=>{
+    el(ref.field).value=ref.key;
+    el(ref.field).onchange();
+    el("jpPick").value=String(ref.index);
+    el("jpPick").onchange();
+    el("jpMoment").value=String(ref.i);
+    el("jpMoment").onchange();
+    open();
+  }:null;
+}
+
 // Interactive view of the finite wall planner.
 function wallPanel() {
   const labels = {
@@ -41,6 +88,7 @@ function wallPanel() {
     current=null;
     el("cancel").disabled=true;
     el("matches").hidden=true;
+    el("wallJP").hidden=true;
     el("summary").innerHTML="";
     el("runInfo").textContent="Ready to search";
     const ground=el("method").value==="ground";
@@ -112,8 +160,11 @@ function wallPanel() {
         count(stats.skip.position)+" position failures and "+count(stats.skip.distance)+" travel failures.");
       text.push("Passing regions can still fail in gameplay.");
     }
+    text.push("Geometry only. Check movement transitions with JP controller inputs "+
+      (stats.orders?"to test access.":"before ruling out this route."));
     el("summary").innerHTML='<aside class="'+(!stats.orders||partial?"bad":"")+'"><b>'+title+
       '</b><br>'+text.filter(Boolean).join(" ")+'</aside>';
+    offerJP("wallJP",ground?config.start:null);
     routes=stats.shown;
     if (!routes.length && stats.eligible) {
       routes=[{...stats.nearXZ,label:"Closest XZ miss"}, {...stats.nearYaw,label:"Closest facing miss"}];

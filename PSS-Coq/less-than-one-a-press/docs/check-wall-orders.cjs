@@ -9,7 +9,7 @@ const elements = Object.fromEntries(Array.from(html.matchAll(/ id="([^"]+)"/g),(
 elements.speed.value="377";
 const code=html.match(/<script>([\s\S]+?)<\/script>/)[1];
 const queue=[];
-const calc = Function("document","setTimeout",code+"; return {orderOf,search,rows,draw,planner,records,mesh};")(
+const calc = Function("document","setTimeout",code+"; return {orderOf,search,rows,draw,planner,records,mesh,controllerDemos,studyResults,controllerAt};")(
   {getElementById:k=>elements[k]},callback=>queue.push(callback));
 assert.equal(Object.keys(calc.rows).length,606);
 for(const [id,expected] of [[0,3910],[1,1130],[3,-7408]]) {
@@ -254,8 +254,23 @@ function example(name) {
 flush();
 assert.match(elements.trace.innerHTML,/997/);
 assert.match(elements.plot.innerHTML,/polyline/);
+assert.match(elements.summary.innerHTML,/movement transitions/);
+assert.equal(elements.wallJP.hidden,false);
+if(calc.controllerDemos["approach-1191"]) {
+  assert.equal(elements.wallJPLoad.hidden,false);
+  assert.match(elements.wallJPHint.textContent,/same speed and facing/);
+  elements.wallJPLoad.onclick();
+  assert.equal(elements.jpLab.hidden,false);
+  assert.equal(elements.jpStart.value,"approach-1191");
+  assert.equal(elements.jpMoment.value,"2");
+}
+if(calc.controllerDemos["prepared-t11"]) {
+  const prepared=calc.controllerDemos["prepared-t11"].runs[0].initial;
+  assert.equal(calc.controllerAt(prepared),undefined);
+}
 example("window");flush();
 assert.match(elements.summary.innerHTML,/80 candidate/);
+assert.equal(elements.wallJPLoad.hidden,true);
 elements.replayOne.onclick();flush();
 assert.match(elements.summary.innerHTML,/1 matching/);
 elements.order.scrollIntoView=()=>{};
@@ -264,6 +279,25 @@ assert.equal(elements.order.value,"1014 1201 1191");
 assert.match(elements.verdict.innerHTML,/Passes/);
 example("sector");flush();
 assert.equal(elements.matches.hidden,true);
+assert.match(elements.summary.innerHTML,/movement transitions.*before ruling out/);
+const prior=elements.jpProgram.value;
+elements.wallJPOpen.onclick();
+assert.equal(elements.jpLab.hidden,false);
+assert.equal(elements.jpProgram.value,prior);
+if(calc.studyResults["fast-1001"]) {
+  example("carry-13292");flush();
+  assert.match(elements.wallJPHint.textContent,/differs.*-371\.642700, 0/);
+  elements.wallJPLoad.onclick();
+  assert.equal(elements.jpStudy.value,"fast-1001");
+  assert.equal(elements.jpMoment.value,"37");
+  assert.equal(elements.jpYaw.value,"0");
+  assert.equal(elements.syaw.value,"-5673");
+  elements.sx.value=String(Number(elements.sx.value)+0.01);
+  elements.searchInputs.oninput();
+  assert.equal(elements.wallJP.hidden,true);
+  elements.go.onclick();flush();
+  assert.equal(elements.wallJPLoad.hidden,true);
+}
 example("sweep");elements.cancel.onclick();flush();
 assert.match(elements.summary.innerHTML,/Stopped early/);
 elements.limit.value="1";
@@ -272,4 +306,5 @@ assert.match(elements.summary.innerHTML,/Limit reached/);
 elements.ticks.value="";
 elements.go.onclick();flush();
 assert.match(elements.summary.innerHTML,/Fill all/);
+assert.equal(elements.wallJP.hidden,true);
 console.log("OK: calculator controls, plots, backward link, cancellation, partial output and validation.");

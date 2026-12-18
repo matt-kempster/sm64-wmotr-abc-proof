@@ -15,6 +15,7 @@ sys.path.insert(0, str(HERE))
 from controller_cases import cases
 from controller_search import evaluate, parse_program, search, settings, state
 from controller_starts import STARTS, begin, tick
+from controller_transitions import MAX_WINDOWS, WIDTH
 
 
 def grammar():
@@ -22,7 +23,9 @@ def grammar():
     assert count == 12 and blocks[0] == ((1, 2), (0, 0x4008), (-10, 0, 10), (0,))
     for bad in (dict(program="1 A 0 0"), dict(program="1 B+A 0 0"),
                 dict(program="1 - 128 0"), dict(program="5 base"),
-                dict(release=5), dict(history="up", release=1)):
+                dict(release=5), dict(history="up", release=1),
+                dict(through=5), dict(after=3, through=2), dict(windows="0"),
+                dict(windows="1:9", ticks=9), dict(windows="5"), dict(windows=False)):
         try:
             settings(dict(start="rear-aim", **bad))
         except ValueError:
@@ -42,7 +45,16 @@ def run(movie, query):
     assert result["query"] == query and result["prefix"] == STARTS[query["start"]]
     for branch in result["runs"]:
         assert branch["tested"] == result["perHistory"]
-        for row in branch["rows"]:
+        alt = branch["transitions"]
+        assert alt["tested"] == len(alt["samples"]) * WIDTH
+        assert len(alt["samples"]) <= MAX_WINDOWS
+        for k in ("tested", "hits", "motion", "atTarget", "actions", "flags", "shortened", "ended"):
+            assert alt[k] == sum(s[k] for s in alt["samples"])
+            assert alt[k] == sum(s[k] for s in alt["families"].values())
+        for row in branch["rows"] + alt["rows"]:
+            for p in row["trace"]:
+                assert p["held"] == (branch["held"] and (not query.get("release") or p["index"] < query["release"]))
+                assert not p["pad"][0] & 0x8000
             blocks, count = parse_program(row["program"], query["ticks"])
             assert count == 1
             pads = [(b[0], x[0], y[0]) for d, b, x, y in blocks for _ in range(d[0])]
@@ -76,6 +88,31 @@ def restore(movie):
             assert before == row["trace"][i - 1], (num, i)
             assert bool(before["input"] & 0x80) == (i == 1)
         assert {"clear", "unlock"} <= set(row["trace"][1]["events"])
+
+
+def transitions(movie):
+    # A deliberately unsuccessful schedule must still find the kick.
+    key = "kick-punch"
+    q = dict(start=key, ticks=4, history="both", program="1 CU -34 -128",
+             action="jump kick", through=1)
+    held, up = run(movie, q)["runs"]
+    assert held["hits"] == up["hits"] == 0
+    h, u = (r["transitions"] for r in (held, up))
+    assert h["hits"] and not u["hits"]
+    assert h["observed"]["jump kick"] and u["observed"]["move punching"]
+    assert h["samples"][0]["sample"] == 3626 and h["atTarget"] > 0
+    assert h["families"]["Delayed C-up"]["motion"] and h["families"]["Braking with B"]["motion"]
+    assert any(row.get("reference") for row in u["rows"])
+    assert any(row.get("diagnostic") for row in u["rows"])
+    # Replay a saved alternate as an ordinary program, without saved states.
+    kick = next(row for row in h["rows"] if row.get("family") == "Kick or punch")
+    assert kick["match"] == 1 and "landing" in kick["trace"][3]["events"]
+    again, = run(movie, dict(q, history="held", program=kick["program"], windows="2,4"))["runs"]
+    assert again["rows"][0]["trace"] == kick["trace"]
+    late = again["transitions"]
+    assert late["hits"] == late["atTarget"] == 0 and late["shortened"] > 0
+    assert [s["sample"] for s in late["samples"]] == [3627, 3629]
+    assert late["samples"][-1]["distinct"] < WIDTH
 
 
 def comparisons(results):
@@ -134,6 +171,8 @@ def main():
     args = parser.parse_args()
     grammar()
     restore(args.movie)
+    transitions(args.movie)
+    print("Movement checks, miss recovery, separate A histories and scored window passed", flush=True)
     print("Parser, nested restoration and A release passed", flush=True)
     presets = cases()
     results = {}

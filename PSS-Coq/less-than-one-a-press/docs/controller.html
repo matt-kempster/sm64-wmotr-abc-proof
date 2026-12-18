@@ -24,6 +24,8 @@
 <label>Release A at<input type="number" id="jpRelease" min="0" max="256" placeholder="Never"></label>
 <label>Tail<select id="jpTail"><option value="base">Baseline</option><option value="center">Center</option></select></label>
 </div>
+<label>Movement checks · start updates<input id="jpWindows" placeholder="Automatic · or enter 1,5,12:15"></label>
+<p class="hint">Each search tries changes to walking, slide steering, C-up timing, braking, kicks, punches, airborne controls and camera turns. Leave blank to choose up to eight moments, or enter up to eight update numbers. Update 1 is the first input after the checkpoint.</p>
 <details><summary>Input notation and examples</summary>
 <p>Use <code>-</code> for no added buttons. B, Z, L, R, CU, CD, CL and CR are available. CU is C-up. A follows the selected history. Leave release blank or zero to keep it. A release is permanent from that update onward.</p>
 <p><code>1 CU,B+CU -34 -128</code> tries C-up alone and together with B. <code>1 base</code> replays the reference input for that sample. <code>1:3 - -8:8:2 0</code> varies duration and X in steps of two. A block repeats a single choice. Put two lines to choose independently.</p>
@@ -45,8 +47,9 @@
 <label>Rank by<select id="jpRank"><option value="physical">Horizontal speed</option><option value="magnitude">|Forward speed|</option>
 <option value="position">Nearest XZ</option><option value="angle">Nearest yaw</option><option value="earliest">Earliest match</option></select></label>
 <label>First scored update<input type="number" id="jpAfter"></label>
-<label>Ordered pushes<input id="jpOrder" placeholder="e.g. 997 1191"></label>
+<label>Last scored update<input type="number" id="jpThrough" placeholder="End of replay"></label>
 </div>
+<label>Ordered pushes<input id="jpOrder" placeholder="e.g. 997 1191"></label>
 <details id="jpExtra"><summary>Action, floor, speed, position and yaw</summary>
 <div class="pair"><label>Exact action<input id="jpAction" placeholder="e.g. jump kick"></label><label>Floor ID<input type="number" id="jpFloor"></label></div>
 <div class="triple">
@@ -59,10 +62,10 @@
 <p class="hint">Forward speed is signed. Targets rank results. Supply a radius or facing tolerance for a cutoff. All filters apply at the same update. Pushes must occur in order by then, allowing other walls in between.</p>
 </details>
 <div class="pair">
-<label>Trials per history<input type="number" id="jpLimit" min="1" max="131072"></label>
+<label>Original trials per history<input type="number" id="jpLimit" min="1" max="131072"></label>
 <label>Keep best<input type="number" id="jpKeep" min="1" max="12"></label>
 </div>
-<p class="hint">Up to 256 updates per trial and 500,000 total scheduled updates. The runner shares common prefixes. It marks capped searches as partial.</p>
+<p class="hint">Up to 256 updates per trial and 500,000 total scheduled updates. The budget includes automatic movement checks on one schedule per A history, even if the original search misses. Set a later replay end to observe what happens after scoring.</p>
 </fieldset>
 </div>
 </div>
@@ -77,7 +80,7 @@
 <div id="jpTimeline" class="hint"></div>
 <div class="scroll"><table><thead><tr><th>Sample</th><th>Buttons</th><th>Stick</th><th>Action</th><th>Speed</th><th>XZ speed</th><th>XZ moved</th><th>Facing</th><th>Floor</th><th>Pushes</th><th>Flags</th><th>X</th><th>Y</th><th>Z</th><th>VX</th><th>VY</th><th>VZ</th><th>Camera yaw</th><th>Events</th></tr></thead>
 <tbody id="jpTrace"></tbody></table></div>
-<p class="hint">Green marks the ranked update. XZ moved measures actual displacement between updates, including wall pushes. R = camera request (0x2000), F = first person (0x10), N = neutral (0x20). The pair marker uses successive logged pushes. A pickup requires the box’s own child.</p>
+<p class="hint">The highlighted update marks the match or the labeled comparison. XZ moved measures actual displacement between updates, including wall pushes. R = camera request (0x2000), F = first person (0x10), N = neutral (0x20). The pair marker uses successive logged pushes. A pickup requires the box’s own child.</p>
 <div class="presets">
 <label>Resume from<select id="jpMoment"></select></label>
 <button id="jpExtend">Keep inputs through here</button>

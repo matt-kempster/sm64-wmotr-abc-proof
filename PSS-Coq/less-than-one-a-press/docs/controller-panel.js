@@ -8,9 +8,9 @@ function switchTool(which) {
 }
 function controllerPanel() {
   const get=k=>el("jp"+k);
-  const formFields=["History","Program","After","Ticks","Release","Tail","Event","Rank","Order",
+  const formFields=["History","Program","After","Through","Windows","Ticks","Release","Tail","Event","Rank","Order",
     "Action","Floor","Min","Max","Physical","X","Z","Radius","Yaw","Angle","Limit","Keep"];
-  const strings=["History","Program","Tail","Event","Rank","Order","Action"];
+  const strings=["History","Program","Windows","Tail","Event","Rank","Order","Action"];
   const names=["B","Z","L","R","CU","CD","CL","CR"];
   const masks=[16384,8192,32,16,8,4,2,1];
   const pad=b=>names.filter((key,i)=>b&masks[i]).join("+")||"-";
@@ -63,6 +63,34 @@ function controllerPanel() {
     get("Prefix").innerHTML+="<br><b>Study</b> · "+html(studies[key].description);
     if(studyResults[key]) render(studyResults[key],true);
   }
+  function coverage(run,q) {
+    const t=run.transitions;
+    if(!t) return '<p>Movement checks unavailable in this saved example. Run a live JP search to test transitions.</p>';
+    const observed=Object.keys(t.observed).map(html).join(", ")||"none";
+    const table=(title,entries)=>{
+      const head=[title,"Tried","Matches","Motion Δ","At target Δ","Action Δ","Flags Δ","Takeoff","Unlock","Pair","Pickup"];
+      const rows=entries.map(([name,v])=>{
+        const cells=[html(name),v.tested,v.hits,v.motion,v.atTarget,v.actions,v.flags,
+          ...["takeoff","unlock","pair","pickup"].map(k=>v.events[k]||0)];
+        return "<tr>"+cells.map(c=>"<td>"+c+"</td>").join("")+"</tr>";
+      });
+      return '<div class="scroll"><table><thead><tr>'+head.map(c=>"<th>"+c+"</th>").join("")+
+        "</tr></thead><tbody>"+rows.join("")+"</tbody></table></div>";
+    };
+    const target=run.initial.sample+(q.through||q.ticks||4);
+    const detail=t.samples.map(s=>[s.sample+" · "+s.distinct,s]);
+    const skipped=t.skipped.length?" Parent ended before requested updates "+t.skipped.join(", ")+".":"";
+    return '<details><summary>Movement checks · '+mode(run.held,q)+" · "+cap(t.hits)+" of "+cap(t.tested)+
+      " matched · "+cap(t.motion)+" changed motion · "+cap(t.actions)+" changed action</summary>"+
+      "<p>Starting from original schedule #"+t.parent+". Each trial replaces up to four inputs, then resumes those pads. "+
+      "Δ compares against the original at any shared update from the intervention onward. At target compares motion on sample "+target+
+      ". Matches must occur at or after the intervention, inside the scoring window.</p>"+
+      table("Input family",Object.entries(t.families))+table("First sample · distinct schedules",detail)+
+      "<p>Actions entered during trials · "+observed+". Flags cover camera request, first person and neutral. "+
+      "Event columns count trials where the event occurred, including events shared with the original.</p>"+
+      "<p>"+t.shortened+" attempts ended before all replacement inputs ran. "+t.ended+" ended before the replay limit."+skipped+
+      " Several attempts can produce the same pads. Counts include these repeats.</p></details>";
+  }
   function render(data,stored) {
     result=data;
     const q=data.query;
@@ -79,14 +107,23 @@ function controllerPanel() {
         " schedules matched</b><br>Final actions · "+actions+(outcomes?"<br>"+outcomes:""));
       for(const row of run.rows) branches.push({run,row});
     }
+    // Retain stable indices for the original traces and geometry handoff.
+    const originals=branches.length;
+    for(const run of data.runs) for(const row of run.transitions?.rows||[]) branches.push({run,row});
+    const tested=data.runs.some(r=>r.transitions?.tested);
+    const hits=data.runs.some(r=>r.transitions?.hits);
     const suffix=data.partial?"Stopped at "+cap(data.perHistory)+" of "+html(data.size)+" schedules per history. Untested inputs remain.":"";
-    get("Outcome").innerHTML='<aside class="'+(data.partial||!branches.length?"bad":"")+'">'+lines.join("<br><br>")+
-      (suffix?"<br>"+suffix:"")+'</aside>';
+    get("Outcome").innerHTML='<aside class="'+(data.partial||(!originals&&!hits)?"bad":"")+'">'+lines.join("<br><br>")+
+      (suffix?"<br>"+suffix:"")+'</aside>'+data.runs.map(run=>coverage(run,q)).join("")+
+      (tested?'<p class="hint">Movement checks sample one original schedule per history. A miss leaves other timings, inputs and routes open.</p>':"");
     get("Rows").hidden=!branches.length;
     if(!branches.length) return;
     get("Pick").innerHTML=branches.map(({run,row},i)=>{
       const p=row.trace[row.match-1], first=row.trace[0];
-      const label=mode(run.held,q)+" #"+row.number+" · "+pad(first.pad[0])+" ("+first.pad.slice(1).join(", ")+") → "+
+      const title=row.reference?"Original miss":row.diagnostic?"Changed action · miss":row.family?"Movement match":"Original match";
+      const trial=row.family?row.family+" "+row.variant+" at "+(run.initial.sample+row.start):
+        pad(first.pad[0])+" ("+first.pad.slice(1).join(", ")+")";
+      const label=mode(run.held,q)+" · "+title+" #"+row.number+" · "+trial+" → "+
         p.action+" · "+fixed(p.speed)+" at "+p.sample;
       return '<option value="'+i+'">'+html(label)+'</option>';
     }).join("");
@@ -106,7 +143,7 @@ function controllerPanel() {
       const cells=[p.sample,keys,p.pad?p.pad.slice(1).join(", "):"–",p.action,fixed(p.speed),fixed(p.horizontal),moved,
         fmt(p.yaw),p.floor??"–",p.pushes.join(" → ")||"–",flags,...[p.x,p.y,p.z,p.vx,p.vy,p.vz].map(fixed),
         fmt(p.cam),p.events.join(", ")];
-      return '<tr class="'+(p.index===row.match?"route":"")+'">'+cells.map(c=>"<td>"+html(c)+"</td>").join("")+"</tr>";
+      return '<tr class="'+(p.index===row.match?(row.diagnostic||row.reference?"fail":"route"):"")+'">'+cells.map(c=>"<td>"+html(c)+"</td>").join("")+"</tr>";
     }).join("");
     get("Timeline").textContent=Object.entries(events).map(([k,v])=>k+" "+v).join(" · ")||"No tagged event.";
     get("Moment").innerHTML=trace.map(p=>'<option value="'+p.index+'">'+p.sample+" · "+html(p.action)+" · "+fixed(p.speed)+'</option>').join("");
@@ -134,10 +171,10 @@ function controllerPanel() {
       else blocks.push({n:1,controls});
     }
     const program=blocks.map(b=>b.n+" "+b.controls).concat("1 - 0 0").join("\n");
-    const q={start:result.query.start,history:run.held?"held":"up",program,after:i+1,ticks:i+1};
+    const q={start:result.query.start,history:run.held?"held":"up",program,after:i+1,ticks:i+1,windows:String(i+1)};
     if(run.held && result.query.release && result.query.release<=i+1) q.release=result.query.release;
     clear();input(q);get("Study").value="";
-    get("Progress").textContent="Fixed the first "+i+" updates. Edit the final line to branch.";
+    get("Progress").textContent="Fixed the first "+i+" updates. Edit the final line to branch. Add three more updates for full movement checks.";
     get("Program").focus();
     get("Program").scrollTop=get("Program").scrollHeight;
   }

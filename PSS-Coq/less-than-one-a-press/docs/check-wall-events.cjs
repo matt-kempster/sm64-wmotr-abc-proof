@@ -7,7 +7,7 @@ const fields=Object.fromEntries(Array.from(html.matchAll(/ id="([^"]+)"/g),([,id
 const code=html.match(/<script>([\s\S]+?)<\/script>/)[1];
 const pending=[];
 const api=Function("document","setTimeout",code+
-  ";return {records,planner,eventFinder,makeEventFinder,rows};")(
+  ";return {records,planner,eventFinder,makeEventFinder,rows,studyResults};")(
     {getElementById:id=>fields[id]},fn=>pending.push(fn));
 const E=api.eventFinder, drain=()=>{while(pending.length) pending.shift()();};
 function run(name,patch={},finder=E) {
@@ -140,8 +140,25 @@ function start(name) {
 }
 start("via1038");drain();
 assert.match(fields.evTrace.innerHTML,/903 → 1038/);
+assert.match(fields.evSummary.innerHTML,/movement transitions/);
+if (api.studyResults["via-1198"]) {
+  start("simultaneous");drain();
+  assert.equal(fields.evJPLoad.hidden,false);
+  assert.match(fields.evJPHint.textContent,/differs.*-295\.125946, -28959/);
+  fields.evJPLoad.onclick();
+  assert.equal(fields.jpLab.hidden,false);
+  assert.equal(fields.jpStudy.value,"via-1198");
+  assert.equal(fields.jpMoment.value,"110");
+  assert.equal(fields.evyaw.value,"-7376");
+}
 start("miss");drain();
 assert.match(fields.evSummary.innerHTML,/0 matching/);
+assert.match(fields.evSummary.innerHTML,/movement transitions.*before ruling out/);
+assert.equal(fields.evJP.hidden,false);
+assert.equal(fields.evJPLoad.hidden,true);
+fields.naveventSearch.onclick();
+fields.evJPOpen.onclick();
+assert.equal(fields.jpLab.hidden,false);
 assert.match(fields.evTrace.innerHTML,/Turn 1038/);
 start("sweep1191");
 fields.evStop.onclick();
@@ -155,4 +172,5 @@ assert.equal(fields.evspread.value,fields.spread.value);
 fields.evspeed.value="";
 fields.evRun.onclick();
 assert.match(fields.evProgress.textContent,/Fill in/);
+assert.equal(fields.evJP.hidden,true);
 console.log("Event controls, trace selection, copy, cancellation and cap passed.");

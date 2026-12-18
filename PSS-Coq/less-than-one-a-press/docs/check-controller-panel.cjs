@@ -24,6 +24,26 @@ assert.equal(Object.keys(studies).length,36);
 assert.equal(f.jpGo.disabled,true);
 assert.equal(f.jpLab.hidden,false);
 assert.equal(f.explore.hidden,true);
+assert.equal(f.jpWindows.value,"");
+assert.equal(f.jpThrough.value,"");
+if (controllerDemos["kick-punch"]?.runs[0].transitions) {
+  assert.match(f.jpOutcome.innerHTML,/Movement checks · Inherited A/);
+  assert.match(f.jpOutcome.innerHTML,/Delayed C-up/);
+  assert.match(f.jpOutcome.innerHTML,/Braking with B/);
+  assert.match(f.jpOutcome.innerHTML,/3626 · /);
+  assert.match(f.jpPick.innerHTML,/Movement match/);
+  const rows=controllerDemos["kick-punch"].runs;
+  const offset=rows.reduce((total,r)=>total+r.rows.length,0);
+  change(f.jpPick,String(offset));
+  assert.match(f.jpTrace.innerHTML,/3626/);
+  change(f.jpMoment,"2");
+  f.jpExtend.onclick();
+  assert.equal(f.jpWindows.value,"3");
+  assert.equal(f.jpAfter.value,"3");
+  assert.equal(f.jpTicks.value,"3");
+} else if(controllerDemos["kick-punch"]) {
+  assert.match(f.jpOutcome.innerHTML,/Movement checks unavailable/);
+}
 change(f.jpStart,"prepared-t11");
 assert.match(f.jpPrefix.innerHTML,/supplied headings/);
 assert.equal(f.jpTicks.value,"174");
@@ -61,6 +81,11 @@ if (studyResults.third) {
   assert.equal(studyResults["third-grid"].runs[0].hits,1250);
   assert.equal(studyResults.slide.runs[0].tested,65536);
   assert.equal(studyResults["1136"].runs[0].hits,0);
+  if(studyResults["1136"].runs[0].transitions) {
+    change(f.jpStudy,"1136");
+    assert.match(f.jpPick.innerHTML,/Original miss/);
+    assert.match(f.jpOutcome.innerHTML,/Movement checks/);
+  }
   assert.deepEqual(studyResults.pickup.runs.map(r=>[r.tested,r.hits,r.ended]),[[135,15,9],[135,0,9]]);
   assert(studyResults.exit.runs.every(r=>r.tested===1296 && r.rows.length===1));
 }
@@ -279,6 +304,11 @@ async function streamTest() {
     change(l.jpPick,"1");
     assert.match(l.jpTrace.innerHTML,/jump kick/);
   }
+  l.jpThrough.value="3";
+  l.jpWindows.value="1,2";
+  await l.jpGo.onclick();
+  assert.equal(requested.windows,"1,2");
+  assert.equal(requested.through,3);
   const job=l.jpGo.onclick();
   l.jpStop.onclick();
   await job;
