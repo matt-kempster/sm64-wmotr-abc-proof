@@ -9,7 +9,7 @@ function switchTool(which) {
 function controllerPanel() {
   const get=k=>el("jp"+k);
   const formFields=["History","Program","After","Through","Windows","Ticks","Release","Tail","Event","Rank","Order",
-    "Action","Floor","Min","Max","Physical","X","Z","Radius","Yaw","Angle","Limit","Keep"];
+    "Action","Floor","Min","Max","Physical","Travel","X","Z","Radius","Yaw","Angle","Limit","Keep"];
   const strings=["History","Program","Windows","Tail","Event","Rank","Order","Action"];
   const names=["B","Z","L","R","CU","CD","CL","CR"];
   const masks=[16384,8192,32,16,8,4,2,1];
@@ -37,7 +37,7 @@ function controllerPanel() {
     get("Prefix").className=c.kind==="prepared"?"bad":"";
     get("Prefix").innerHTML="<b>"+(c.kind==="prepared"?"Prepared comparison · two supplied headings":"Controller only from the window warp")+
       " · after sample "+c.sample+"</b><br>"+html(c.description);
-    get("Extra").open=!!(q.action||q.floor||q.yaw!=null||q.x!=null);
+    get("Extra").open=!!(q.action||q.physical||q.travel||q.floor||q.yaw!=null||q.x!=null);
   }
   function settings() {
     const q={start:get("Start").value};

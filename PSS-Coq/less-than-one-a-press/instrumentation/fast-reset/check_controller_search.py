@@ -24,6 +24,7 @@ def grammar():
     for bad in (dict(program="1 A 0 0"), dict(program="1 B+A 0 0"),
                 dict(program="1 - 128 0"), dict(program="5 base"),
                 dict(release=5), dict(history="up", release=1),
+                dict(travel=-1), dict(travel=65537),
                 dict(through=5), dict(after=3, through=2), dict(windows="0"),
                 dict(windows="1:9", ticks=9), dict(windows="5"), dict(windows=False)):
         try:
@@ -134,6 +135,10 @@ def comparisons(results):
         row = branch["rows"][0]["trace"][0]
         assert abs(row["speed"]) < 324.3 < row["horizontal"]
         assert evaluate(q, row, 0)[0] == -row["horizontal"]
+        assert evaluate(dict(q, travel=1), row, 0, row) is None
+        prior = dict(row, x=row["x"]-3, z=row["z"]-4)
+        assert evaluate(dict(q, travel=5), row, 0, prior) is not None
+        assert evaluate(dict(q, travel=5.01), row, 0, prior) is None
         assert evaluate(dict(q, rank="magnitude"), row, 0)[0] == -abs(row["speed"])
         for override in (dict(physical=325), dict(min=0), dict(event="landing")):
             assert evaluate(dict(q, **override), row, 0) is None

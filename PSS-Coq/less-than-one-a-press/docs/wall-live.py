@@ -11,6 +11,7 @@ ROOT=DOCS.parents[3]
 OUT=ROOT/"build/pss-tyler"
 sys.path.insert(0,str(DOCS.parent/"instrumentation/fast-reset"))
 from controller_cases import cases
+from transition_routes import studies as study_catalog
 from controller_search import search, settings
 
 DEFAULT_MOVIE=OUT/"hsg/private-cases/exact-incoming-room.m64"
@@ -28,7 +29,7 @@ def run(movie,q):
 
 def demos(movie,studies=False):
     data={}
-    catalog=json.loads((DOCS/"controller-studies.json").read_text(encoding="utf8")) if studies else cases()
+    catalog=study_catalog() if studies else cases()
     for name,case in catalog.items():
         print(name,flush=True)
         data[name]=run(movie,case["query"])

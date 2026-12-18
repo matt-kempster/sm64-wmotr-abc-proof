@@ -11,6 +11,7 @@ PSS = Path(__file__).resolve().parents[1]
 DOCS = PSS / "docs"
 sys.path.insert(0, str(PSS/"instrumentation/fast-reset"))
 from controller_cases import cases
+from transition_routes import studies as study_catalog
 OUT = PSS.parents[2] / "build" / "pss-tyler"
 REPORT = PSS / "proofs" / "WallOrders.table.out"
 COLUMNS = ["wall", "normal_yaw", "min_x", "min_z", "max_z"] + [
@@ -229,7 +230,7 @@ if __name__ == "__main__":
         v = mesh[i][4]
         if [min(p[0] for p in v)-100, min(p[2] for p in v)-100, max(p[2] for p in v)+100] != [lo, z0, z1]:
             raise ValueError(f"Mesh bounds disagree on {i}")
-    studies = json.loads((DOCS/"controller-studies.json").read_text(encoding="utf8"))
+    studies = study_catalog()
     examples = cases()
     cache = OUT/"controller-demos.json"
     demos = json.loads(cache.read_text(encoding="utf8")) if cache.exists() else {}

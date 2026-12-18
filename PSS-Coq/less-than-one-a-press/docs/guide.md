@@ -2,6 +2,16 @@
 
 The [route report](../README.md) distinguishes controller replays, trials that supply a game state, and collision geometry. A normal PSS entry here starts with the castle window warp and the ordinary idle spawn. The castle approach itself can be prepared. For the half-press case A is held before the warp. A fresh press within PSS would invalidate either case.
 
+## Standard route search
+
+Include [movement checks](wall-orders.md#automatic-movement-checks) in every route investigation. Begin with inherited A and compare A up separately. Keep a legal controller prefix for each history. If only a supplied state or a ground calculation exists, record the missing controller check and keep the route open.
+
+1. Run the original inputs with the [JP searcher](../instrumentation/fast-reset/controller_search.py). Its automatic pass tries alternative actions on one schedule per history, including when all the original inputs miss. For standalone scripts use the same runner or [input sequences](../instrumentation/fast-reset/controller_transitions.py) from a full JP checkpoint.
+2. Before drawing a conclusion from lost speed, heading or control, check starts before the action change or wall reset and repeat after any useful landing. Test earlier timings explicitly if the automatic selection missed them. Extend through at least the next action to detect a speed cap, knockback or a stalled wall contact.
+3. Score position, heading, signed speed, XZ velocity and actual travel together where relevant. Report which inputs, starts, A histories and updates were covered. Keep untested actions open. Confirm the box's own child on a continuous replay before calling a route solved.
+
+The [worked examples](../instrumentation/fast-reset/transition_routes.md) follow three approaches through an initial miss, a second action change and an airborne speed comparison.
+
 ## Checking the speed proof
 
 The [speed report](speed.md) explains which parts of the slide are covered. The [capstone](../proofs/MainTheorem.v) is `PSS.Proofs.MainTheorem.pss_speed_boundary`. Run the following commands in `PSS-Coq/less-than-one-a-press` in Ubuntu WSL.

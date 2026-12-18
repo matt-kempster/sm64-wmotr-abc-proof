@@ -93,7 +93,7 @@ def settings(raw):
     q = dict(ticks=4, after=1, release=0, limit=4096, keep=5, history="held", program="", windows="",
              event="", action="", order="", tail="base", rank="physical")
     optional = {"through":(1,MAX_LENGTH), "floor":(0,2048), "min":(-65536,65536), "max":(-65536,65536),
-                "physical":(0,65536), "yaw":(-32768,32767), "angle":(0,32768),
+                "physical":(0,65536), "travel":(0,65536), "yaw":(-32768,32767), "angle":(0,32768),
                 "x":(-32768,32768), "z":(-32768,32768), "radius":(0,65536)}
     check(set(raw).issubset(set(q)|set(optional)|{"start"}),"Unknown search field.")
     q.update(raw)
@@ -155,7 +155,7 @@ def state(g, surfaces, before, index, sample, pad=None, held=False):
     return row
 
 
-def evaluate(q, row, matched):
+def evaluate(q, row, matched, previous=None):
     if not q["after"]<=row["index"]<=q["through"] or matched!=len(q["walls"]):
         return None
     if q["event"] and q["event"] not in row["events"]:
@@ -167,6 +167,8 @@ def evaluate(q, row, matched):
     if not q.get("min",-math.inf)<=row["speed"]<=q.get("max",math.inf):
         return None
     if row["horizontal"]<q.get("physical",0):
+        return None
+    if "travel" in q and math.hypot(row["x"]-previous["x"],row["z"]-previous["z"])<q["travel"]:
         return None
     distance = math.hypot(row["x"]-q["x"],row["z"]-q["z"]) if "x" in q else 0
     delta = abs((row["yaw"]-q.get("yaw",row["yaw"])+32768)%65536-32768)
@@ -250,14 +252,16 @@ def search(movie,raw):
         def rank_path(start):
             matched=0
             best=None
+            previous=initial
             for row in path:
                 for wall in row["pushes"]:
                     if matched<len(q["walls"]) and q["walls"][matched]==wall:
                         matched+=1
                 if row["index"]>=start:
-                    rank=evaluate(q,row,matched)
+                    rank=evaluate(q,row,matched,previous)
                     if rank is not None and (best is None or rank<best):
                         best=rank
+                previous=row
             return best
 
         def retain(table,best,number,**info):

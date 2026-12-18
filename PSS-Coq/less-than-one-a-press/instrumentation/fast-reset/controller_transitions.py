@@ -43,7 +43,7 @@ def windows(path, q):
     if not last:
         return []
     # Prefer a full four-poll observation, including at the end of short jobs.
-    end = max(1, last - 3)
+    end = min(q["through"], max(1, last - 3))
     cu = [p["index"] for p in path if p["pad"][0] & UP]
     turns = [p["index"] for p in path if "reverse" in p["events"]]
     changes = [p["index"] for p in path if "change" in p["events"]]

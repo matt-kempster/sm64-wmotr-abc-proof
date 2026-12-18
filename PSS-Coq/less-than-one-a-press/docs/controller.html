@@ -55,11 +55,12 @@
 <div class="triple">
 <label>Speed ≥<input id="jpMin" type="number" step="any"></label><label>Speed ≤<input id="jpMax" type="number" step="any"></label>
 <label>XZ speed ≥<input id="jpPhysical" type="number" step="any"></label>
+<label>XZ moved ≥<input id="jpTravel" type="number" step="any"></label>
 <label>Target X<input id="jpX" type="number" step="any"></label><label>Target Z<input id="jpZ" type="number" step="any"></label>
 <label>XZ radius<input id="jpRadius" type="number" step="any"></label>
 <label>Facing<input id="jpYaw" type="number"></label><label>Yaw ±<input id="jpAngle" type="number"></label>
 </div>
-<p class="hint">Forward speed is signed. Targets rank results. Supply a radius or facing tolerance for a cutoff. All filters apply at the same update. Pushes must occur in order by then, allowing other walls in between.</p>
+<p class="hint">Forward speed is signed. XZ moved measures displacement after wall pushes. Targets rank results. Supply a radius or facing tolerance for a cutoff. All filters apply at the same update. Pushes must occur in order by then, allowing other walls in between.</p>
 </details>
 <div class="pair">
 <label>Original trials per history<input type="number" id="jpLimit" min="1" max="131072"></label>

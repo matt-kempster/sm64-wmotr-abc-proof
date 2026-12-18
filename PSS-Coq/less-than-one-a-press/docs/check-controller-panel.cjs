@@ -20,7 +20,7 @@ function panel(live,fetch) {
 function change(field,value) {field.value=value;field.onchange();}
 const {controllerCases,controllerDemos,studies,studyResults,fields:f}=panel(false);
 assert.equal(Object.keys(controllerCases).length,13);
-assert.equal(Object.keys(studies).length,36);
+assert.equal(Object.keys(studies).length,44);
 assert.equal(f.jpGo.disabled,true);
 assert.equal(f.jpLab.hidden,false);
 assert.equal(f.explore.hidden,true);
@@ -69,6 +69,68 @@ if (controllerDemos["prepared-t11"]) {
   assert.equal(f.jpRows.hidden,true);
   assert.match(f.jpProgram.value,/1 - 0 0$/);
   assert.match(f.jpPrefix.innerHTML,/supplied headings/);
+}
+for (const [key,t,cu] of [["direct-14485",3674,3607],["repeat-41481",3675,3612],["side-588",3687,3626]]) {
+  change(f.jpStudy,"check-"+key);
+  assert.equal(f.jpStart.value,"charge-982");
+  assert.equal(f.jpAfter.value,String(t-3581));
+  assert.equal(f.jpThrough.value,f.jpAfter.value);
+  assert.equal(f.jpTicks.value,String(t-3581+12));
+  assert.equal(f.jpWindows.value.split(",").length,8);
+  const saved=studyResults["check-"+key];
+  if(!saved) continue;
+  assert.equal(saved.prefix.kind,"controller");
+  assert.match(f.jpPick.innerHTML,/Original miss/);
+  assert.match(f.jpPick.innerHTML,/Changed action · miss/);
+  for (const run of saved.runs) {
+    const alt=run.transitions;
+    assert.deepEqual([run.hits,alt.tested,alt.hits],[0,192,0]);
+    assert.equal(alt.events.pair,undefined);
+    assert.equal(alt.samples.find(p=>p.sample===cu).motion,24);
+    assert.equal(alt.samples.find(p=>p.sample===cu+1).motion,key==="side-588"?0:1);
+    assert.equal(alt.samples.find(p=>p.sample===t).motion,0);
+  }
+  change(f.jpPick,"1");
+  assert.match(f.jpTrace.innerHTML,/class="fail"/);
+  f.jpExtend.onclick();
+  assert.equal(f.jpThrough.value,"");
+  assert.equal(f.jpWindows.value,f.jpTicks.value);
+}
+for (const [key,landing,hits] of [["direct-14485",3617,17],["repeat-41481",3619,21],["side-588",3633,21]]) {
+  change(f.jpStudy,"land-"+key);
+  assert.equal(f.jpHistory.value,"held");
+  const saved=studyResults["land-"+key];
+  if(!saved) continue;
+  const run=saved.runs[0], a=run.transitions;
+  assert.deepEqual([run.hits,a.tested,a.hits],[0,144,hits]);
+  const trace=a.rows[0].trace;
+  assert(trace[landing-3582].events.includes("landing"));
+  assert(trace[landing+6-3582].horizontal>=306);
+  assert.equal(a.events.pair,undefined);
+  if(key==="side-588") {
+    const row=a.rows.find(r=>r.family==="Sustained stick" && r.variant==="120");
+    const p=row.trace[3639-3582];
+    assert.equal(p.action,"freefall");
+    assert.equal(p.yaw,4096);
+    assert(Math.abs(p.speed+334.352)<0.001);
+    assert(p.pushes.includes(762));
+  }
+}
+for(const [key,hits,alternates] of [["air-speed-762",441,102],["air-travel-762",0,0]]) {
+  change(f.jpStudy,key);
+  assert.equal(f.jpThrough.value,"62");
+  assert.equal(f.jpTravel.value,hits?"":"306");
+  assert.equal(f.jpPhysical.value,"306");
+  assert.equal(f.jpExtra.open,true);
+  if(!studyResults[key]) continue;
+  const [r]=studyResults[key].runs;
+  assert.deepEqual([r.tested,r.hits,r.transitions.tested,r.transitions.hits],[1323,hits,120,alternates]);
+  if(hits) {
+    const path=r.rows[0].trace;
+    assert.equal(path[61].action,"backward air kb");
+    assert.deepEqual([path[61].x,path[61].z],[path[60].x,path[60].z]);
+    assert.equal(path[62].speed,-16);
+  }
 }
 change(f.jpStudy,"third");
 assert.equal(f.jpStart.value,"lip-landing");
@@ -304,11 +366,13 @@ async function streamTest() {
     change(l.jpPick,"1");
     assert.match(l.jpTrace.innerHTML,/jump kick/);
   }
+  l.jpTravel.value="4.5";
   l.jpThrough.value="3";
   l.jpWindows.value="1,2";
   await l.jpGo.onclick();
   assert.equal(requested.windows,"1,2");
   assert.equal(requested.through,3);
+  assert.equal(requested.travel,4.5);
   const job=l.jpGo.onclick();
   l.jpStop.onclick();
   await job;
