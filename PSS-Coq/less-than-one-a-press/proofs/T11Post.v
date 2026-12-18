@@ -10,8 +10,9 @@ Import T11Ground T11Pair.
 Local Open Scope R_scope.
 Local Transparent Float32.sub.
 
-Lemma radius13 d : finite32 d -> -2049 <= real32 d <= 2049 ->
+Lemma radius_value d : finite32 d -> -2049 <= real32 d <= 2049 ->
   finite32 (Float32.sub (single_int 50) d) /\
+  real32 (Float32.sub (single_int 50) d) = rn (50 - real32 d) /\
   50 - real32 d - /2048 <= real32 (Float32.sub (single_int 50) d)
                       <= 50 - real32 d + /2048.
 Proof.
@@ -25,7 +26,15 @@ Proof.
   destruct H as [A [F _]].
   change (real32 (Float32.sub (single_int 50) d) =
           rn (real32 (single_int 50) - real32 d)) in A.
-  split; [exact F|]. rewrite A. lra.
+  split; [exact F|]. rewrite A. split; [now rewrite P|lra].
+Qed.
+
+Lemma radius13 d : finite32 d -> -2049 <= real32 d <= 2049 ->
+  finite32 (Float32.sub (single_int 50) d) /\
+  50 - real32 d - /2048 <= real32 (Float32.sub (single_int 50) d)
+                      <= 50 - real32 d + /2048.
+Proof.
+  intros F D. destruct (radius_value d F D) as [A [_ H]]. auto.
 Qed.
 
 Lemma offset13 a b o x z :
@@ -45,8 +54,9 @@ Proof.
   split; [exact Fd|]. unfold d. lra.
 Qed.
 
-Lemma west_of_edge x z : finite32 x -> finite32 z ->
-  800 <= real32 x <= 919 -> -7200 <= real32 z <= -560044/100 ->
+Lemma west_both x z : finite32 x -> finite32 z ->
+  800 <= real32 x <= 919 -> -7200 <= real32 z <= -11469661/2048 ->
+  (real32 z <= -560044/100 \/ real32 x <= 15056711/16384) ->
   real32 (push x nx ix (distance x z) (inner_distance x z)) < 919.
 Proof.
   intros Fx Fz X Zs.
@@ -73,6 +83,13 @@ Proof.
   rewrite N in A. rewrite I in B.
   destruct (plus13 _ _ Fx Fa ltac:(lra)) as [Fc [_ C]].
   destruct (plus13 _ _ Fc Fb ltac:(lra)) as [_ [_ L]].
-  unfold push. lra.
+  unfold push. intros [H|H]; lra.
+Qed.
+
+Lemma west_of_edge x z : finite32 x -> finite32 z ->
+  800 <= real32 x <= 919 -> -7200 <= real32 z <= -560044/100 ->
+  real32 (push x nx ix (distance x z) (inner_distance x z)) < 919.
+Proof.
+  intros Fx Fz X Zs. apply west_both; auto; lra.
 Qed.
 End T11Post.

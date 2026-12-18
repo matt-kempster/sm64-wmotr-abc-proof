@@ -52,4 +52,7 @@ proofs/Shortcut1194.v
 proofs/Lip1189.v
 proofs/LipTurns.v
 proofs/WallOrders.v
+proofs/T11Floor.v
+proofs/T11Sharp.v
+proofs/Turn1001.v
 proofs/MainTheorem.v
