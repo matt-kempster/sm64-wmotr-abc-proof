@@ -2,6 +2,14 @@
 function wallPanel() {
   const labels = {
     "natural-997":"The center start follows a controller replay from 3627 to 3699. Nearby headings are hypothetical. The target here is the 1191 exit.",
+    "side-1198":"Controller row 34004 reaches floor 1508 on 3691 at −295.126, facing −28959. Compare with the next example to see the missing velocity change.",
+    "turn-1508":"Same controller position on 3691. Supply −315.84375 and yaw −7376 together. The resulting 1189 exit leads to a prepared pickup with inherited A.",
+    "side-1001":"Controller row 14755 at +317.390 before contact. The turn on 1001 leads to 1198 and 1191.",
+    "speed-997":"Same position and facing as row 14755. Supplying +336.625 changes the first turn to 997 and saves one movement. A later turn on 1508 is still required.",
+    "carry-48":"Row 48 uses actual controller speed and position. Supply yaw −5720 after 3618. Follow eight turns through 997, 1198 and 1191 to 1508.",
+    "exit-48":"From the preceding 1508 arrival, supply yaw −7344. Look for T11 under the matching drop example.",
+    "carry-5766":"Row 5766 uses actual controller speed and position. Supply yaw −5472 after 3614. The fourth and fifth turns move to 785 and 1140.",
+    "exit-5766":"From row 5766 on 1508 supply yaw −7168 after 3672. The exit is one movement earlier than on row 48.",
     "5057-1130":"This prepared run begins at 3629 with a supplied +1130 heading. Look for six turns through 1009 to 1191.",
     "window":"From the prepared 1205 exit, search 15 candidate walls and up to five turns. Compare a surviving order with ground replay from that same start.",
     "5057-unchanged":"Five updates after the prepared 1191 exit, with no further change of facing. The unchanged run coasts.",

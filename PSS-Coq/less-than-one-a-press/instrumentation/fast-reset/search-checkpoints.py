@@ -18,8 +18,10 @@ from ctypes import c_float
 import json
 from pathlib import Path
 import runpy
+import sys
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE))
 OUTPUT = HERE.parents[1]/"docs/wall-checkpoints.json"
 S = runpy.run_path(str(HERE.parent/"air-1044/starts.py"))
 CENTER = (0,0,0)
@@ -116,7 +118,44 @@ def replay(movie,held):
     chain = leg("natural-997","controller",3627,3699,
                 [770,779,770,779,783,1129,1209,1054,1156,997,1195,1014,1201,1191])
     assert chain["end"]["yaw"]==-32413 and chain["end"]["speed"]==-287.83734130859375
-    return dict(version=1,cases=[early,ordinary,goal,chain])
+    # Compare identical controller inputs through 3669 on delayed row
+    # 14755, then the same position and facing with supplied speed.
+    from link1198 import approach
+    advance(approach(paths["side"],14755),3669)
+    start997 = g.save_state()
+    default = leg("side-1001","controller",3669,3689,[1001,1198,1191])
+    g.load_state(start997)
+    g.write("gMarioState.forwardVel",336.625)
+    fast997 = leg("speed-997","prepared-start",3669,3688,[997,1198,1191])
+
+    # Row 34004 needs just one supplied state change after the controller leg.
+    from side1198 import CHECKS, PREPARED
+    raw = CHECKS["gap"]
+    branch = paths["side"][:38]
+    edits = [(0,x,y) for x,y in zip(raw[::2],raw[1::2])]
+    branch[17:19] = edits[:2]
+    branch += edits[2:-1]+[(8,*edits[-1][1:]),(0,0,-120)]
+    advance(branch,3669)
+    through = leg("side-1198","controller",3669,3691,[997,1198,1191])
+    assert through["end"]["floor"]==1508
+    speed,yaw = PREPARED["gap"]
+    g.write("gMarioState.forwardVel",speed)
+    g.write("gMarioState.faceAngle[1]",yaw)
+    exit1189 = leg("turn-1508","prepared-start",3691,3692,[1189])
+    from fast1198 import SETUPS, controls
+    cases=[early,ordinary,goal,chain,default,fast997,through,exit1189]
+    for key,end,middle in [(48,3673,[1130,1139]),(5766,3672,[785,1140])]:
+        _,_,early_t,h,late=SETUPS[key]
+        advance(controls(key,paths["fast44"]),early_t)
+        assert state(early_t)["yaw"]==0
+        g.write("gMarioState.faceAngle[1]",h)
+        incoming=leg(f"carry-{key}","prepared-start",early_t,end,
+                     [770,779,770,*middle,997,1198,1191])
+        assert incoming["end"]["floor"]==1508
+        g.write("gMarioState.faceAngle[1]",late)
+        leaving=leg(f"exit-{key}","prepared-start",end,end+1,[1189])
+        cases.extend([incoming,leaving])
+    return dict(version=1,cases=cases)
 
 
 def render(data):

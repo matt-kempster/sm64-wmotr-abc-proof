@@ -6,6 +6,9 @@ function makeEventFinder(step, rows, records) {
   const modes = ["launch","pair","drop","otherDrop","push","turn","glance","coast"];
   const presets = {
     via1034: [start1191.end, "launch", 4],
+    carry48: [records.cases.find(r=>r.name==="exit-48").start,"launch",5],
+    carry5766: [records.cases.find(r=>r.name==="exit-5766").start,"launch",5],
+    simultaneous: [records.cases.find(r=>r.name==="turn-1508").start,"launch",5],
     via1038: [{sample:3662,x:1827.20556640625,y:-2260.227783203125,z:-5924.353515625,
                speed:328.783966064453125,yaw:-12784}, "launch", 3],
     miss: [{sample:3662,x:1826.552490234375,y:-2260.350341796875,z:-5925.45947265625,

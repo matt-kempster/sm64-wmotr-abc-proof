@@ -82,8 +82,15 @@ for(const c of records.cases) {
     console.log(c.name,s.starts,"starts, one matching order",s.shown[0].order.join(" ")||"coast");
   }
 }
-assert.equal(pushes,105);
-assert.equal(turns,21);
+assert.equal(pushes,247);
+assert.equal(turns,49);
+const real=P.preset("side-1198"), changed=P.preset("turn-1508");
+for(const k of ["sample","x","y","z","floor"]) assert.equal(real.end[k],changed.start[k]);
+assert.equal(run("turn-1508",{start:real.end}).hits,0);
+const slow=P.preset("side-1001"), fast=P.preset("speed-997");
+sameState({...slow.start,speed:336.625},fast.start);
+assert.equal(slow.ticks-fast.ticks,1);
+assert.equal(run("speed-997",{start:slow.start}).hits,0);
 const direct=P.preset("5057-unchanged");
 for (const mode of ["ground","boxes"]) {
   assert.equal(run("5057-unchanged",{mode,maxTurns:0}).hits,1);

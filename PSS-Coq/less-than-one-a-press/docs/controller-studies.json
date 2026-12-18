@@ -128,6 +128,45 @@
       "keep": 4
     }
   },
+  "speed-1198": {
+    "title": "Carry more speed via 1198",
+    "description": "Replay the extra walk before C-up and compare 997, 1198 and the −300.784 departure from 1191. No velocity changes are supplied.",
+    "query": {
+      "start": "charge-982",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 - -17 -118\n1 - -28 -117\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -94 32\n1 - -76 24\n1 - -90 38\n2 - -94 32\n1 - -93 2\n1 - -95 6\n1 - -99 36\n1 - -95 32\n1 - -127 61\n1 - -128 54\n1 - -128 57\n1 - -97 37\n1 - -16 127\n1 - -53 47\n1 - -18 76\n1 - -115 19\n1 - -44 81\n1 - -45 -128\n1 - -28 -113\n1 CU -46 -127\n1 - 0 -120",
+      "ticks": 109,
+      "after": 107,
+      "rank": "earliest",
+      "tail": "center",
+      "history": "both"
+    }
+  },
+  "via-1198": {
+    "title": "Reach the new turn on 1508",
+    "description": "Row 34004 reaches floor 1508 on 3691. Compare what the next controller poll can do with the prepared velocity in the 1508 drop example.",
+    "query": {
+      "start": "charge-982",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n2 - 0 -117\n1 - -104 -19\n1 - 2 -4\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 - -94 32\n1 - -76 24\n1 - -90 38\n2 - -94 32\n1 - -93 2\n1 - -95 6\n1 - -99 36\n1 - -95 32\n1 - -127 61\n1 - -128 54\n1 - -128 57\n1 - -97 37\n1 - -16 127\n1 - -53 47\n1 - -18 76\n1 - -57 -120\n1 - -44 81\n1 - -52 -127\n1 - -55 -126\n1 CU -47 -124\n1 - 0 -120\n63 - 0 0\n1 -,B,Z,CU 0 0",
+      "ticks": 115,
+      "after": 111,
+      "rank": "earliest",
+      "tail": "center",
+      "history": "both"
+    }
+  },
+  "fast-3618": {
+    "title": "Check the fast departure on 3618",
+    "description": "Reach −371.394 naturally. Test a stick and B or Z immediately after 3618. The prepared route instead supplies yaw −5720 before this movement.",
+    "query": {
+      "start": "charge-982",
+      "program": "3 base\n1 - -15 -120\n5 - -15 -119\n4 - -16 -120\n3 - -17 -127\n1 - -17 -121\n1 - -18 -128\n1 - 0 -117\n1 - -56 -124\n1 - -25 -108\n1 - 50 -28\n1 - -6 -5\n1 - -7 -3\n1 - -4 -6\n1 CU -123 -126\n1 - 0 -120\n10 - 0 0\n1 -,B,Z -120,0,120 0",
+      "ticks": 42,
+      "after": 38,
+      "rank": "earliest",
+      "tail": "center",
+      "history": "both"
+    }
+  },
   "side-1508": {
     "title": "Reach 1508 via 997 and 1191",
     "description": "Follow the actual controller approach to 3691 and compare four button choices on 3692. The prepared pickup requires a supplied direction and extra speed.",

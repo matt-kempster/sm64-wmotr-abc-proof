@@ -20,7 +20,7 @@ function panel(live,fetch) {
 function change(field,value) {field.value=value;field.onchange();}
 const {controllerCases,controllerDemos,studies,studyResults,fields:f}=panel(false);
 assert.equal(Object.keys(controllerCases).length,12);
-assert.equal(Object.keys(studies).length,18);
+assert.equal(Object.keys(studies).length,21);
 assert.equal(f.jpGo.disabled,true);
 assert.equal(f.jpLab.hidden,false);
 assert.equal(f.explore.hidden,true);
@@ -102,6 +102,19 @@ if (studyResults["east-walk"]) {
   assert.equal(trace[38].speed,-348.1227111816406);
   assert.equal(trace.at(-1).speed,275.1227111816406);
   assert.equal(up.rows[0].trace.at(-1).speed,0);
+}
+for(const [key,checks] of [
+  ["speed-1198",[[3670,"wall",997],[3680,"wall",1198],[3688,"speed",-300.7838439941406]]],
+  ["via-1198",[[3689,"wall",1191],[3691,"floor",1508],[3691,"speed",-295.1259460449219],[3692,"yaw",-28959]]],
+  ["fast-3618",[[3618,"speed",-371.39373779296875],[3619,"yaw",0]]]
+]){
+  change(f.jpStudy,key);
+  if(!studyResults[key]) continue;
+  for(const r of studyResults[key].runs){
+    assert(r.rows.length);
+    for(const row of r.rows) for(const [sample,field,value] of checks)
+      assert.equal(row.trace[sample-3582][field],value);
+  }
 }
 change(f.jpStudy,"side-1508");
 if(studyResults["side-1508"]){

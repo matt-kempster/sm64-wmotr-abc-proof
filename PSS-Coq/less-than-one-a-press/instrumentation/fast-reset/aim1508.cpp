@@ -1,19 +1,6 @@
 // How much can a single supplied direction do at the true signed speed?
 // Use side1198.cpp's .1508 rows, without any later changes.
-#include "../late-1042/search/motion.h"
-
-
-
-struct Pair {
-    bool prev=false, pair=false;
-    void step(int,float,float,float,int,float,float){prev=false;}
-    void touch(int q,float r,int id,float,float,float) {
-        if(q && r==50 && prev && (id==1034 || id==1038)) pair=true;
-        prev=q && r==50 && id==903;
-    }
-};
-
-
+#include "pair1198.h"
 
 int main(int argc,char **argv) {
     init();
