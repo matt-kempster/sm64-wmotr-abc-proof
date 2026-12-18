@@ -3,11 +3,14 @@ import csv
 import json
 import re
 from pathlib import Path
+import sys
 
 from wall_geometry import read_mesh, read_sines
 
 PSS = Path(__file__).resolve().parents[1]
 DOCS = PSS / "docs"
+sys.path.insert(0, str(PSS/"instrumentation/fast-reset"))
+from controller_cases import cases
 OUT = PSS.parents[2] / "build" / "pss-tyler"
 REPORT = PSS / "proofs" / "WallOrders.table.out"
 COLUMNS = ["wall", "normal_yaw", "min_x", "min_z", "max_z"] + [
@@ -45,7 +48,7 @@ def read_table():
 
 PAGE = r"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PSS · Wall orders</title>
+<title>PSS · Controller and wall searches</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f5f4;color:#182d39;font:16px/1.5 system-ui,sans-serif}
 main{max-width:1070px;margin:auto;padding:32px 18px}h1,h2,p{margin:0 0 12px}
@@ -81,12 +84,30 @@ button:disabled{cursor:default;opacity:.55}
 #plot svg{background:#f4f8f8;border:1px solid #d5e1df;border-radius:9px;width:100%;height:250px}
 #matches select{max-width:100%}#sendOrder{margin-top:12px}
 @media(max-width:760px){.pair,.presets{grid-template-columns:1fr}.limits{grid-template-columns:1fr 1fr}.triple{grid-template-columns:repeat(2,minmax(0,1fr))}#explore input,#explore select{padding:7px}.presets button{justify-self:start}}
+[hidden]{display:none!important}
+nav{display:flex;flex-wrap:wrap;gap:4px;margin-top:18px}
+nav button{font-weight:600;margin:0;padding:10px 15px}
+#jpLab label,#jpLab fieldset,#eventSearch label,#eventSearch fieldset{min-width:0}
+#jpLab input,#jpLab select,#eventSearch input,#eventSearch select{font-size:14px;font-weight:400;min-width:0;max-width:100%}
+#jpLab details{margin:8px 0;background:#f3f7f7;border-radius:8px;padding:9px 12px;font-size:14px}
+#jpLab details p{margin:8px 0}#jpLab aside{font-size:14px}#jpLab .presets{margin-top:12px}
+#jpLab textarea{font:15px/1.55 Consolas,monospace;color:#12384a;background:#f8fafb;resize:vertical;padding:10px;border:1px solid #a8babf;border-radius:7px;width:100%;display:block;margin:6px 0}
+#jpTimeline{padding:6px 0 12px}#jpTrace tr.route{font-weight:600}#jpProgress{display:inline-block}
+#jpLab td:nth-child(4){text-align:left}
+#jpLab .scroll{max-height:360px}
+@media(max-width:760px){nav button{flex:1 1 40%}#jpLab .triple{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style><main>
-<p class="tag">PRINCESS’S SECRET SLIDE &nbsp; / &nbsp; JP + US</p>
-<h1>Which walls can make the turn?</h1>
-<p>Search routes across the slide or work backward from an exit. A turn reverses the sign of Mario’s speed. A wall push that leaves his heading alone does not count as a turn.</p>
+<p class="tag">PRINCESS’S SECRET SLIDE &nbsp; / &nbsp; T11 RESEARCH</p>
+<h1>Find a route to T11</h1>
+<p>Try controller inputs in JP, inspect quarter-frame contacts or search for a sequence of wall turns. The wall searches use geometry shared by JP and US.</p>
+<nav aria-label="Search tools">
+<button id="navjpLab">Controller inputs</button>
+<button id="naveventSearch">Contacts &amp; drops</button>
+<button id="navexplore">Wall orders</button>
+<button id="navangles">Angles &amp; speed caps</button>
+</nav>
 __PLANNER__
-<section><h2>Check a wall order</h2>
+<div id="angles"><section><h2>Check a wall order</h2>
 <button id="example0">997 approach</button><button id="example1">1009 approach</button><button id="example2">1037 bypass</button><button id="example3">Last turn</button>
 <div class="grid"><label>Turning walls in travel order<input id="order" value="1201 1191 1037 1189" spellcheck="false"></label>
 <label>Final signed facing<input id="yaw" value="-14048" type="number" min="-32768" max="32767"></label></div>
@@ -108,7 +129,7 @@ __PLANNER__
 <div class="scroll"><table><thead><tr><th>Wall</th><th>Normal</th><th>Direct bound</th><th>Five cuts</th><th>Nine cuts</th></tr></thead><tbody id="walls"></tbody></table></div>
 <p class="hint">Highlighted walls belong to the order above. Each bound counts the first movement across Z = 4067, assumes at least one unit of loss per subsequent movement, and permits up to 200 units of total extra travel. The endpoint must satisfy the mesh limits in the CSV. Direct assumes a crossing at X ≤ −5740. The other columns require the indicated road sections in order. Nine cuts generally cannot be assumed near 997.</p>
 <a href="wall-caps.csv" download>Download all 606 rows as CSV</a></section>
-<p class="hint">Derived from PSS.Proofs.WallOrders. The offline interface is separate from the proof. nim identified T11. Kieran developed the reference recordings.</p></main>
+</div><p class="hint">nim identified T11. Kieran developed the reference recordings. The finite searches are separate from the conditional Rocq results in PSS.Proofs.WallOrders.</p></main>
 <script>
 "use strict";
 const rows=__WALLS__;
@@ -187,6 +208,9 @@ draw();
 __KERNEL__
 const mesh=__MESH__, sines=__SINES__, records=__RECORDS__;
 const planner = makePlanner(mesh,rows,sines,records);
+const jpLive=false;
+const controllerCases=__CASES__,controllerDemos=__DEMOS__;
+const studies=__STUDIES__, studyResults=__STUDY_RESULTS__;
 __INTERFACE__
 </script></html>"""
 
@@ -205,13 +229,29 @@ if __name__ == "__main__":
         v = mesh[i][4]
         if [min(p[0] for p in v)-100, min(p[2] for p in v)-100, max(p[2] for p in v)+100] != [lo, z0, z1]:
             raise ValueError(f"Mesh bounds disagree on {i}")
+    studies = json.loads((DOCS/"controller-studies.json").read_text(encoding="utf8"))
+    examples = cases()
+    cache = OUT/"controller-demos.json"
+    demos = json.loads(cache.read_text(encoding="utf8")) if cache.exists() else {}
+    study_cache = OUT/"controller-studies.json"
+    saved = json.loads(study_cache.read_text(encoding="utf8")) if study_cache.exists() else {}
+    study_results = {key: item for key, item in saved.items()
+                     if key in studies and item["query"] == studies[key]["query"]}
+    # Only attach replay results whose input recipe still matches this version.
+    demos = {key: record for key, record in demos.items()
+             if key in examples and record["query"] == examples[key]["query"]}
     page = PAGE
-    for key, data in (("WALLS", walls), ("MESH", mesh), ("SINES", read_sines()),
+    for key, data in (("CASES", examples), ("DEMOS", demos),
+                      ("STUDIES", studies), ("STUDY_RESULTS", study_results),
+                      ("WALLS", walls), ("MESH", mesh), ("SINES", read_sines()),
                       ("RECORDS", json.loads((DOCS/"wall-checkpoints.json").read_text(encoding="utf8")))):
-        page = page.replace(f"__{key}__", json.dumps(data, separators=(",", ":"), allow_nan=False))
-    for key, files in (("KERNEL", ["wall-ground.js", "wall-search.js"]),
-                       ("PLANNER", ["wall-search.html"]), ("INTERFACE", ["wall-panel.js"])):
+        page = page.replace(f"__{key}__", json.dumps(data, separators=(",", ":"), allow_nan=False).replace("<","\\u003c"))
+    for key, files in (("KERNEL", ["wall-ground.js", "wall-events.js", "wall-search.js"]),
+                       ("PLANNER", ["controller.html", "wall-events.html", "wall-search.html"]),
+                       ("INTERFACE", ["wall-panel.js", "wall-events-panel.js", "controller-panel.js"])):
         page = page.replace(f"__{key}__", "\n".join((DOCS/f).read_text(encoding="utf8") for f in files))
     (OUT/"wall-orders.html").write_text(page, encoding="utf8")
 
-    print(f"{len(walls)} walls in {OUT}")
+    launcher = (DOCS/"start-wall-search.cmd").read_text(encoding="ascii")
+    (OUT/"start-wall-search.cmd").write_bytes(launcher.replace("\n","\r\n").encode("ascii"))
+    print(f"{len(walls)} walls, {len(demos)} JP examples and {len(study_results)} studies in {OUT}")

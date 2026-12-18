@@ -1,0 +1,105 @@
+// Unit tests of the generated controller panel. No browser or listener.
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const fs = require("node:fs");
+const source = fs.readFileSync(path.resolve(__dirname,"../../../../build/pss-tyler/wall-orders.html"),"utf8");
+const ids = Array.from(source.matchAll(/ id="([^"]+)"/g),m=>m[1]);
+assert.equal(ids.length,new Set(ids).size);
+const code=source.match(/<script>([\s\S]+?)<\/script>/)[1];
+
+function panel(live,fetch) {
+  const queue=[];
+  const fields=Object.fromEntries(ids.map(k=>[k,{value:"",focus(){},scrollIntoView(){}}]));
+  const api=Function("document","setTimeout","fetch",
+    code.replace("const jpLive=false;","const jpLive="+live+";")+
+    ";return {controllerCases,controllerDemos,studies,studyResults}")(
+      {getElementById:k=>fields[k]},cb=>queue.push(cb),fetch);
+  while(queue.length)queue.shift()();
+  return {...api,fields};
+}
+function change(field,value) {field.value=value;field.onchange();}
+const {controllerCases,controllerDemos,studies,studyResults,fields:f}=panel(false);
+assert.equal(Object.keys(controllerCases).length,12);
+assert.equal(Object.keys(studies).length,7);
+assert.equal(f.jpGo.disabled,true);
+assert.equal(f.jpLab.hidden,false);
+assert.equal(f.explore.hidden,true);
+change(f.jpStart,"prepared-t11");
+assert.match(f.jpPrefix.innerHTML,/supplied headings/);
+assert.equal(f.jpTicks.value,"174");
+if (controllerDemos["prepared-t11"]) {
+  assert.match(f.jpOutcome.innerHTML,/pickup 1/);
+  assert.match(f.jpTrace.innerHTML,/903 → 1034/);
+  assert.match(f.jpTimeline.textContent,/pickup 3853/);
+  change(f.jpPick,"1");
+  assert.doesNotMatch(f.jpTimeline.textContent,/pickup/);
+  change(f.jpPick,"0");
+  change(f.jpMoment,"0");
+  assert.equal(f.jpTransfer.disabled,false);
+  f.jpTransfer.onclick();
+  assert.equal(f.eventSearch.hidden,false);
+  assert.equal(f.evsample.value,"3679");
+  assert.equal(f.evspeed.value,"311.78070068359375");
+  f.navjpLab.onclick();
+  change(f.jpMoment,"4");
+  f.jpExtend.onclick();
+  assert.equal(f.jpHistory.value,"held");
+  assert.equal(f.jpTicks.value,"5");
+  assert.equal(f.jpAfter.value,"5");
+  assert.equal(f.jpRows.hidden,true);
+  assert.match(f.jpProgram.value,/1 - 0 0$/);
+  assert.match(f.jpPrefix.innerHTML,/supplied headings/);
+}
+change(f.jpStudy,"third");
+assert.equal(f.jpStart.value,"lip-landing");
+assert.equal(f.jpAfter.value,"17");
+assert.match(f.jpProgram.value,/B\+CU -10 120/);
+if (studyResults.third) {
+  assert.match(f.jpTrace.innerHTML,/29.596/);
+  assert.match(f.jpTrace.innerHTML,/327.455/);
+  assert.equal(studyResults["lip-rise"].runs[0].hits,53);
+  assert.equal(studyResults["third-grid"].runs[0].hits,1250);
+  assert.equal(studyResults.slide.runs[0].tested,65536);
+  assert.equal(studyResults["1136"].runs[0].hits,0);
+  assert.deepEqual(studyResults.pickup.runs.map(r=>[r.tested,r.hits,r.ended]),[[135,15,9],[135,0,9]]);
+  assert(studyResults.exit.runs.every(r=>r.tested===1296 && r.rows.length===1));
+}
+f.jpOptions.oninput();
+assert.equal(f.jpStudy.value,"");
+assert.equal(f.jpRows.hidden,true);
+f.navexplore.onclick();
+assert.equal(f.explore.hidden,false);
+assert.equal(f.jpLab.hidden,true);
+console.log("Offline examples, study selection, histories, branching and ground handoff passed.");
+
+// Split a recorded response across arbitrary stream boundaries.
+async function streamTest() {
+  let requested;
+  const l=panel(true,async (url,init)=>{
+    assert.equal(url,"/search");
+    requested=JSON.parse(init.body);
+    const lines=[{type:"progress",done:0,total:4,phase:"Replaying"},
+      controllerDemos["kick-punch"]||{type:"error",error:"Expected sample"}];
+    const data=Buffer.from(lines.map(row=>JSON.stringify(row)+"\n").join(""));
+    const chunks=[data.subarray(0,5),data.subarray(5,100),data.subarray(100)];
+    return {ok:true,body:{getReader:()=>({read:async()=>({done:!chunks.length,value:chunks.shift()})})}};
+  }).fields;
+  assert.equal(l.jpGo.disabled,false);
+  await l.jpGo.onclick();
+  assert.equal(requested.program,"1 CU,B+CU -34 -128");
+  assert.equal(requested.history,"both");
+  if (controllerDemos["kick-punch"]) {
+    assert.match(l.jpProgress.textContent,/Live JP result/);
+    change(l.jpPick,"1");
+    assert.match(l.jpTrace.innerHTML,/jump kick/);
+  }
+  const job=l.jpGo.onclick();
+  l.jpStop.onclick();
+  await job;
+  assert.match(l.jpProgress.textContent,/Stopped/);
+  l.jpTicks.value="";
+  await l.jpGo.onclick();
+  assert.match(l.jpOutcome.innerHTML,/Fill/);
+  console.log("Streaming, cancellation and input validation passed.");
+}
+streamTest().catch(e=>{console.error(e);process.exitCode=1;});

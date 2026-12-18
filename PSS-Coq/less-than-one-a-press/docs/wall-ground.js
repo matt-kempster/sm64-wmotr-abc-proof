@@ -71,13 +71,13 @@ function makeGround(mesh, rows, sines) {
     return null;
   }
 
-  function push(pos, y, radius, contacts) {
+  function push(pos, y, radius, contacts, observe, quarter) {
     // All candidates see the same input point. Accumulate displacements
     // separately, even for pushes beyond the four remembered by the game.
     const x = pos.x, z = pos.z;
     const xp = Math.trunc(x), zp = Math.trunc(z);
     if (!inRange(xp) || !inRange(zp)) return 0;
-    let count = 0, wall = 0;
+    let count = 0, wall = 0, ids;
     candidates: for (const t of walls[box(xp, zp)]) {
       if (y < t.low || y > t.high) continue;
       const dot = f(f(f(t.nx * x) + f(t.ny * y)) + f(t.nz * z));
@@ -90,17 +90,23 @@ function makeGround(mesh, rows, sines) {
         if (t.positive ? a > b : a < b) continue candidates;
       }
       if (contacts) contacts.push(t.id);
+      if (observe) (ids ||= []).push(t.id);
       const d = f(radius - distance);
       pos.x = f(pos.x + f(t.nx * d));
       pos.z = f(pos.z + f(t.nz * d));
       if (++count <= 4) wall = t.id;
     }
+    if (ids) observe({kind:"push", quarter, radius, y, ids, wall,
+                      rawX:x, rawZ:z, x:pos.x, z:pos.z});
     return wall;
   }
 
   // Return the deciding turning wall, 0 for coasting or glancing,
   // -1 for a drop, -2 for missing floor, -3 for an unsupported turn.
-  return function step(state, contacts) {
+  // The optional observer receives nonempty queries separately, then the
+  // floor result after both radii. Quarter 0 is setup, 1–4 are movement.
+  // A floor below a drop is queried but Mario does not land on it here.
+  return function step(state, contacts, observe) {
     // Typed decimal starting points enter the same binary32 fields as a
     // replayed state. Subsequent steps already have this precision.
     state.x = f(state.x);
@@ -109,9 +115,11 @@ function makeGround(mesh, rows, sines) {
     state.speed = f(state.speed);
     // The JP FLT_WALL_PUSH log covers the four movement queries only.
     // Apply both initial position corrections without adding to that log.
-    push(state, f(state.y + 60), 50, null);
-    push(state, f(state.y + 30), 24, null);
+    push(state, f(state.y + 60), 50, null, observe, 0);
+    push(state, f(state.y + 30), 24, null, observe, 0);
     let floor = floorAt(state.x, state.y, state.z);
+    if (observe) observe({kind:"floor", quarter:0, x:state.x, y:state.y, z:state.z,
+                          floor:floor?.id, height:floor ? height : null, drop:false});
     if (!floor) return -2;
     state.speed = f(state.speed + (state.speed < 0 ? 1 : -1));
     const i = (state.yaw & 65535) >> 4;
@@ -121,14 +129,17 @@ function makeGround(mesh, rows, sines) {
     for (let q = 0; q < 4; ++q) {
       probe.x = f(state.x + f(floor.ny * vx));
       probe.z = f(state.z + f(floor.ny * vz));
-      push(probe, f(state.y + 30), 24, contacts);
-      wall = push(probe, f(state.y + 60), 50, contacts);
+      push(probe, f(state.y + 30), 24, contacts, observe, q+1);
+      wall = push(probe, f(state.y + 60), 50, contacts, observe, q+1);
       floor = floorAt(probe.x, state.y, probe.z);
+      const drop = !!floor && state.y > f(height + 100);
+      if (observe) observe({kind:"floor", quarter:q+1, x:probe.x, y:state.y, z:probe.z,
+                            floor:floor?.id, height:floor ? height : null, drop});
       if (!floor) return -2;
       state.x = probe.x;
       state.z = probe.z;
       state.floor = floor.id;
-      if (state.y > f(height + 100)) return -1;
+      if (drop) return -1;
       state.y = height;
     }
     if (!wall) return 0;

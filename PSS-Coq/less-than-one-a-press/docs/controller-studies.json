@@ -1,0 +1,88 @@
+{
+  "1136": {
+    "title": "Recover from the 1136 drop",
+    "description": "Vary the first two freefall controls. Look for any landing within ten updates.",
+    "query": {
+      "start": "freefall-1136",
+      "program": "1 -,CU,B,Z -120:120:40 -120:120:40\n1 -,B,Z -120,0,120 0",
+      "ticks": 10,
+      "history": "held",
+      "keep": 3,
+      "event": "landing"
+    }
+  },
+  "lip-rise": {
+    "title": "Air after a second kick",
+    "description": "Record branches that are still airborne six updates after the flat-lip checkpoint.",
+    "query": {
+      "start": "lip-landing",
+      "program": "1 -,CU,B+CU,Z+CU 10:16 -24:-18\n1 -,CU,B,Z -120,0,120 0",
+      "ticks": 6,
+      "after": 6,
+      "event": "air",
+      "history": "held",
+      "keep": 4
+    }
+  },
+  "third": {
+    "title": "Three kicks at the rear wall",
+    "description": "The checkpoint follows the first kick. The next two reach wall 698. Compare XZ speed with the distance actually moved.",
+    "query": {
+      "start": "lip-landing",
+      "ticks": 27,
+      "after": 17,
+      "program": "1 - 14 -18\n1 B -120 0\n13 base\n1 B+CU -10 120",
+      "history": "held"
+    }
+  },
+  "third-grid": {
+    "title": "Vary the third kick",
+    "description": "At sample 3653 vary the stick, B and C-up. Count branches with horizontal speed at least 300 on 3654.",
+    "query": {
+      "start": "lip-landing",
+      "ticks": 17,
+      "after": 17,
+      "program": "1 - 14 -18\n1 B -120 0\n13 base\n1 -,CU,B,B+CU -120:120:10 -120:120:10",
+      "history": "held",
+      "physical": 300,
+      "keep": 3
+    }
+  },
+  "exit": {
+    "title": "Two inputs after 1191",
+    "description": "From the controller arrival at 1191, change two consecutive pads and compare the thirteenth update.",
+    "query": {
+      "start": "natural-1191",
+      "program": "1 -,CU,B,Z -100,0,100 -100,0,100\n1 -,CU,B,Z -100,0,100 -100,0,100",
+      "ticks": 13,
+      "after": 13,
+      "history": "both",
+      "keep": 6
+    }
+  },
+  "slide": {
+    "title": "All 65,536 slide sticks",
+    "description": "Rank the first slide update by forward speed magnitude. Only the first poll varies.",
+    "query": {
+      "start": "delayed-slide",
+      "program": "1 - -128:127 -128:127",
+      "ticks": 1,
+      "history": "held",
+      "keep": 3,
+      "rank": "magnitude",
+      "limit": 65536
+    }
+  },
+  "pickup": {
+    "title": "Prepared · vary one input after T11",
+    "description": "Override one of samples 3681–3685 and check for use of the box’s own star. The starting route still requires two supplied headings.",
+    "query": {
+      "start": "prepared-t11",
+      "program": "1:5 base\n1 -,B,Z -120,0,120 -120,0,120",
+      "ticks": 174,
+      "event": "pickup",
+      "history": "both",
+      "keep": 3
+    }
+  }
+}

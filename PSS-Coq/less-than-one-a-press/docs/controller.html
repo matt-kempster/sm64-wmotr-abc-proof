@@ -1,0 +1,88 @@
+<section id="jpLab">
+<div class="tag" id="jpStatus">JP CONTROLLER REPLAY</div>
+<h2>Search controller inputs</h2>
+<p id="jpOffline" class="hint" hidden>These examples show recorded JP replays. For new searches, launch <b>start-wall-search.cmd</b> beside this file and open the local address it prints. You can also export a job for the command line.</p>
+<div class="presets">
+<label>Starting point<select id="jpStart"></select></label>
+<label>A history<select id="jpHistory">
+<option value="held">Inherited A · 0.5×</option>
+<option value="up">A up · 0×</option>
+<option value="both">Compare both</option>
+</select></label>
+<button id="jpExample">Load example</button>
+</div>
+<label>Brute-force examples<select id="jpStudy"></select></label>
+<aside id="jpPrefix"></aside>
+<div id="jpOptions">
+<div class="pair">
+<fieldset><legend>1 &nbsp; Vary the inputs</legend>
+<label>Updates &nbsp; Buttons &nbsp; Stick X &nbsp; Stick Y
+<textarea id="jpProgram" spellcheck="false" rows="4" placeholder="Leave blank to follow the selected tail"></textarea></label>
+<p class="hint">One block per line. Commas try alternatives. A plus sign holds buttons together. The first input follows the starting sample.</p>
+<div class="triple">
+<label>Updates<input type="number" id="jpTicks" min="1" max="256"></label>
+<label>Release A at<input type="number" id="jpRelease" min="0" max="256" placeholder="Never"></label>
+<label>Tail<select id="jpTail"><option value="base">Baseline</option><option value="center">Center</option></select></label>
+</div>
+<details><summary>Input notation and examples</summary>
+<p>Use <code>-</code> for no added buttons. B, Z, L, R, CU, CD, CL and CR are available. CU is C-up. A follows the selected history. Leave release blank or zero to keep it. A release is permanent from that update onward.</p>
+<p><code>1 CU,B+CU -34 -128</code> tries C-up alone and together with B. <code>1 base</code> replays the reference input for that sample. <code>1:3 - -8:8:2 0</code> varies duration and X in steps of two. A block repeats a single choice. Put two lines to choose independently.</p>
+<p><code>1 - -128:127 -128:127</code> tries all 65,536 sticks. Set the budget to 65536 and use a short horizon. Blocks run in order with the last field changing fastest. The tail fills remaining updates.</p>
+</details>
+</fieldset>
+<fieldset><legend>2 &nbsp; Choose what to find</legend>
+<div class="pair">
+<label>Event<select id="jpEvent">
+<option value="">Any event or state</option><option value="takeoff">Became airborne</option>
+<option value="air">Airborne</option><option value="landing">Landed</option>
+<option value="pair">903 → 1034 or 1038</option><option value="launch">Pair and airborne</option>
+<option value="clear">Camera request cleared</option><option value="unlock">First-person bit cleared</option>
+<option value="neutral">Neutral flag active</option><option value="first">First-person bit active</option>
+<option value="request">Camera request active</option><option value="push">Wall push</option>
+<option value="reverse">Speed changed sign</option><option value="change">Changed action</option>
+<option value="box">Box break</option><option value="child">Child star present</option>
+<option value="pickup">Used box’s own star</option></select></label>
+<label>Rank by<select id="jpRank"><option value="physical">Horizontal speed</option><option value="magnitude">|Forward speed|</option>
+<option value="position">Nearest XZ</option><option value="angle">Nearest yaw</option><option value="earliest">Earliest match</option></select></label>
+<label>First scored update<input type="number" id="jpAfter"></label>
+<label>Ordered pushes<input id="jpOrder" placeholder="e.g. 997 1191"></label>
+</div>
+<details id="jpExtra"><summary>Action, floor, speed, position and yaw</summary>
+<div class="pair"><label>Exact action<input id="jpAction" placeholder="e.g. jump kick"></label><label>Floor ID<input type="number" id="jpFloor"></label></div>
+<div class="triple">
+<label>Speed ≥<input id="jpMin" type="number" step="any"></label><label>Speed ≤<input id="jpMax" type="number" step="any"></label>
+<label>XZ speed ≥<input id="jpPhysical" type="number" step="any"></label>
+<label>Target X<input id="jpX" type="number" step="any"></label><label>Target Z<input id="jpZ" type="number" step="any"></label>
+<label>XZ radius<input id="jpRadius" type="number" step="any"></label>
+<label>Facing<input id="jpYaw" type="number"></label><label>Yaw ±<input id="jpAngle" type="number"></label>
+</div>
+<p class="hint">Forward speed is signed. Targets rank results. Supply a radius or facing tolerance for a cutoff. All filters apply at the same update. Pushes must occur in order by then, allowing other walls in between.</p>
+</details>
+<div class="pair">
+<label>Trials per history<input type="number" id="jpLimit" min="1" max="131072"></label>
+<label>Keep best<input type="number" id="jpKeep" min="1" max="12"></label>
+</div>
+<p class="hint">Up to 256 updates per trial and 500,000 total scheduled updates. The runner shares common prefixes. It marks capped searches as partial.</p>
+</fieldset>
+</div>
+</div>
+<div class="runbar">
+<button class="primary" id="jpGo">Run JP search</button><button id="jpStop" disabled>Stop</button>
+<button id="jpSave">Export job</button><button id="jpResults" disabled>Save results</button>
+<span id="jpProgress" role="status" class="hint"></span>
+</div>
+<div id="jpOutcome"></div>
+<div id="jpRows" hidden>
+<label>Inspect a branch<select id="jpPick"></select></label>
+<div id="jpTimeline" class="hint"></div>
+<div class="scroll"><table><thead><tr><th>Sample</th><th>Buttons</th><th>Stick</th><th>Action</th><th>Speed</th><th>XZ speed</th><th>XZ moved</th><th>Facing</th><th>Floor</th><th>Pushes</th><th>Flags</th><th>X</th><th>Y</th><th>Z</th><th>VX</th><th>VY</th><th>VZ</th><th>Camera yaw</th><th>Events</th></tr></thead>
+<tbody id="jpTrace"></tbody></table></div>
+<p class="hint">Green marks the ranked update. XZ moved measures actual displacement between updates, including wall pushes. R = camera request (0x2000), F = first person (0x10), N = neutral (0x20). The pair marker uses successive logged pushes. A pickup requires the box’s own child.</p>
+<div class="presets">
+<label>Resume from<select id="jpMoment"></select></label>
+<button id="jpExtend">Keep inputs through here</button>
+<button id="jpTransfer">Inspect ground contacts →</button>
+</div>
+<p id="jpHelp" class="hint"></p>
+</div>
+</section>

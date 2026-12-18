@@ -1,0 +1,82 @@
+<section id="eventSearch">
+<div class="tag">QUARTER STEPS &nbsp; / &nbsp; STATIC GROUND REPLAY</div>
+<h2>Find a T11 contact or a drop</h2>
+<p>Start from a grounded state in first-person deceleration. The search stops at the first matching movement or the end of ground support. A T11 candidate still needs an airborne replay, a landing and the box’s own star.</p>
+<div class="presets">
+<label>Example<select id="evCase">
+<option value="via1034">1189 exit · 903 → 1034</option>
+<option value="via1038">Shifted 1190 exit · 903 → 1038</option>
+<option value="miss">Original 1190 position · miss</option>
+<option value="bypass">Before 1189 · turn then drop</option>
+<option value="sweep1191">After 1191 · all headings</option>
+<option value="glance">After 1191 · glance on 1041</option>
+<option value="freefall">Ordinary drop · no pair</option>
+</select></label>
+<button id="evReload">Reload example</button>
+<button id="evCopy">Copy start from route search</button>
+</div>
+<p class="hint" id="evNote"></p>
+<div id="evFields">
+<div class="pair">
+<fieldset><legend>Start after movement</legend>
+<div class="triple">
+<label>X<input type="number" step="any" id="evx"></label>
+<label>Y<input type="number" step="any" id="evy"></label>
+<label>Z<input type="number" step="any" id="evz"></label>
+<label>First speed<input type="number" step="any" id="evspeed"></label>
+<label>Last speed<input type="number" step="any" id="evuntil"></label>
+<label>Speed step<input type="number" step="any" id="evspeedStep"></label>
+<label>Facing<input type="number" id="evyaw"></label>
+<label>Facing ±<input type="number" id="evspread"></label>
+<label>Facing step<input type="number" id="evyawStep"></label>
+</div>
+<p class="hint">Use equal speeds for a single value. Sweeps move toward the last signed speed in positive step sizes. Repeated binary32 values and magnitudes below 2 are skipped. Facing starts at the center and wraps in both directions. ±32768 with step 1 tries every yaw.</p>
+</fieldset>
+<fieldset><legend>Match a ground event</legend>
+<label>Required event<select id="evmode">
+<option value="launch">T11 pair + drop in the same quarter</option>
+<option value="pair">T11 pair with or without a drop</option>
+<option value="drop">Any drop</option>
+<option value="otherDrop">Drop without the pair on that quarter</option>
+<option value="push">Ordered pushes in one query</option>
+<option value="turn">Sign-changing turn</option>
+<option value="glance">Final upper contact without turning</option>
+<option value="coast">Coast with no movement pushes</option>
+</select></label>
+<div id="evFilter">
+<label>Wall IDs · blank for any<input type="text" id="evids" spellcheck="false"></label>
+<label>Push radius<select id="evradius"><option value="0">Either</option><option value="24">Lower · 24</option><option value="50">Upper · 50</option></select></label>
+</div>
+<p class="hint" id="evMeaning"></p>
+<label>Minimum corrected X · optional<input type="number" step="any" id="evminX" placeholder="No cutoff"></label>
+<label>Rank matches<select id="evrank">
+<option value="early">Earliest movement and quarter</option>
+<option value="slow">Lowest speed magnitude at event</option>
+<option value="fast">Highest speed magnitude at event</option>
+</select></label>
+</fieldset>
+</div>
+<div class="triple">
+<label>Start sample<input type="number" id="evsample"></label>
+<div class="pair">
+<label>From move<input type="number" id="evearliest"></label>
+<label>To move<input type="number" id="evticks"></label>
+</div>
+<label>Work limit · movements<input type="number" id="evlimit"></label>
+</div>
+</div>
+<p class="hint">Record the first match per start, within movements 1–256. A drop means Mario is over 100 units above the queried floor after correction. The model cannot simulate a new action, controller response, airborne steering or collection.</p>
+<div class="runbar"><button class="primary" id="evRun">Find events</button>
+<button id="evStop" disabled>Stop</button>
+<span class="hint" id="evProgress" aria-live="polite"></span></div>
+<div id="evSummary"></div>
+<div id="evResult" hidden>
+<label>Inspect a start<select id="evPick"></select></label>
+<p id="evHit" class="hint"></p>
+<div class="scroll">
+<table><thead><tr><th>Sample · quarter</th><th>Radius 24</th><th>Radius 50</th><th>Outcome</th><th>Corrected X</th><th>Mario Y</th><th>Corrected Z</th><th>Floor</th><th>Floor height</th><th>Speed</th><th>Facing</th></tr></thead>
+<tbody id="evTrace"></tbody></table>
+</div>
+<p class="hint">Each quarter shows pushes in test order at each radius. Setup rows appear only for initial corrections or a missing initial floor. Setup uses radius 50 before 24 and does not count for matching. Coordinates follow both corrections. At a drop, the floor below has only been queried. Speed and facing change sign or direction at the end of a turning movement.</p>
+</div>
+</section>

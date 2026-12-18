@@ -196,6 +196,7 @@ function wallPanel() {
     el("order").value=chosen.order.join(" ");
     el("yaw").value=String(chosen.steps.at(-1).yaw);
     draw();
+    switchTool("angles");
     el("order").scrollIntoView({block:"center"});
   };
   el("replayOne").onclick=()=>{
