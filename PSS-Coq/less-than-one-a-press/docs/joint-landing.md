@@ -73,6 +73,49 @@ On the original approach this gains **1.5** at 1135 over +338.939545. The short 
 
 **Next test.** Change the approach before 1193 or replace that turn. For the demonstrated departure yaw, an ordinary turn on 1189 needs incoming facing −7617 at negative speed. The delayed line needs both an earlier direction change and more speed to reproduce this finish. A change of wall order can address the yaw gap even when the rear wall forces yaw 0.
 
+## Changing the approach to 1193
+
+**Mario can skip 1193 via 1192.** He can also keep 1193 and retain more than 314 speed on the next turn, but that turn is on 1188. None of the controller examples launches from T11. The comparison uses Kieran’s opening and nim’s T11. The [JP replays](../instrumentation/fast-reset/west1193.py) start from the normal window warp after the prepared castle approach. Inherited A and A up give the same results here.
+
+Use fast44 through 3602, the listed stick on 3603 and center on 3604–3606. From 3607, W means (−128, 0) and E means (+127, 0). Press C-up with the last walk only. Use (0, −120) once and center thereafter. The first four return via 1136 → 1009 → 1200.
+
+| Stick at 3603 | Walks | Departure after 1200 | Later result |
+| --- | --- | --- | --- |
+| (−30, −128) | WWWWW | 1193 at −320.383942 on 3670 | 1188 at +314.383942 and −4196 on 3676 |
+| (−45, −25) | WWWWEE | 1192 at −317.200409 on 3672 | 1037 at +312.200409 and +15626 on 3677, then 1188 |
+| (−118, +112) | WWWWEE | 1192 at −315.985321 on 3672 | 1038 at +311.985321, then 1190 at −308.985321 and +20476 on 3679 |
+| (+34, +61) | WWEWEWWW | 1193 at −312.241272 on 3675 | Glances off 1189 at −308.241272 on 3679 |
+
+On the 1193 route the ordinary turns from yaw 0 give +15514, +1532, +21564 and −24158. Incidence on 1189 is 13333. Escaping the glancing range takes at least 2412 yaw units, exceeding one ordinary walking adjustment of 2048. Reproducing the demonstrated −14033 exit needs incoming −7617. At negative speed this would carry Mario east and uphill. From 1193 he is still uphill of the entire 1189 triangle and has to travel downhill to reach it. In particular, from Z −6693.217 on the first example a straight move at −7617 decreases Z, while the projection of 1189 starts at Z −6267. Keeping that heading from 1193 cannot work without additional displacements. An intervening change of direction or a different approach is needed.
+
+### Separate tests with one supplied facing
+
+The [calculator](../instrumentation/fast-reset/west1193.cpp) tried all 65,536 facings once at each of 65 controller positions, keeping speed. The positions span the update before the 1200 turn through the endpoint shown for each example. It follows up to 24 updates while starting magnitude is at least 306, stopping at a drop or unsupported step. Among 4,259,840 trials there were 129,349 westward downhill positive 1189 turns at +306 or above. Only 32 fell in the desired 16-unit yaw bin. No T11 pair appeared.
+
+JP confirms two ways to obtain the exact −14033 exit by supplying −7617 for one update. On the first example, supply it after 3675. Mario leaves 1189 at +314.383942, X 1946.409, Z −5722.419. He is 112.330 units from the working exit and turns on 1037 on 3679. On the fourth example, supply it after 3679. He leaves at +307.241272, X 1831.633, Z −5916.853 and turns on 1034 on 3684. Neither produces the pair.
+
+### Matching the speed on the wrong wall
+
+The controller can produce **+312.6922607421875**, one binary32 step above the low end of the working speed interval at the 3690 position. Use **(−62, −35)** on 3603 and **WWWWEE** as above, with C-up on 3612. The route turns on 1136, 1009, 1200 and 1193. At sample 3676 it reaches X 1953.435547, Z −5642.047363 at −313.692261 and yaw −24158.
+
+| After 3676 | Turn on 3677 | Speed | Facing | X | Z |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Controller only | 1188 | +312.692261 | −4196 | 2072.191 | −5407.509 |
+| Supply yaw −7617 | 1189 | +312.692261 | −14033 | 1936.054 | −5739.961 |
+| Supply yaw −7616 | 1189 | +312.692261 | −14034 | 1935.824 | −5740.351 |
+
+Both supplied cases turn on 1037 on 3680. The exact-heading exit is 46.747 units east and 79.190 units downhill of the successful 3690 position, a gap of **91.959**. The 3690 speed interval is position-specific. The next target is a different approach to 1200 that changes the departure angle toward 1193, or avoids that turn. Repeating the same ordinary wall order from yaw 0 cannot repair the heading.
+
+### Search limits and reproduction
+
+The walk screen starts with 16,325 fast44 landing representatives from the [joint search](#search-limits-and-checks). It projects four through nine walks on 735 with ±2048 turns, X within [−7200, −5690], cumulative yaw offsets within [−12288, +6144] and final X below −6200. The projection assumes full turns, flat motion and the yaw reset. It follows 4,242,334 walks to a drop, unsupported step, speed magnitude below 286 or sample 3705. It records 436,587 transitions from 1200 to 1193 and 435,416 to 1192. The latter split into 77,517 next turns on 1037 and 357,899 on 1038. There was no modeled T11 pair on the original runs.
+
+For ordinary returns via 1200 and 1193 at −24158, a separate check supplied −7617 or −7616 at magnitude ≥307 before the next step. These represent the two incoming sine bins that can produce the desired 16 outgoing yaws on 1189. Each gave 437,683 immediate 1189 turns. None gave the pair in up to four further steps before another turn or unsupported step. The closest result at speed ≥312.692138671875 was the −7616 case above. A slower example, (31, 76) on 3603 then EWWWWWEEE, reaches 1188 at +306.000153 on 3681 via 1136 → 1008 → 1200 → 1193. Supplying −7616 after 3680 gives 1189 instead at X 1909.855, Z −5784.342 and the same speed.
+
+All six controller lines were replayed under both A histories. For each history 184 of 1620 movement alternatives changed motion. All 1260 alternatives starting from one update before 1200 or later left the tested motion unchanged. None produced the pair through eight samples after the respective endpoint. These are bounded checks outside Rocq.
+
+In PowerShell with the variables below, run `& $python -B "$study/west1193.py" $movie --menu --states build/pss-tyler/joint3603/west.rows`. After generating the fast44 table as below, compile `west1193.cpp` with the same flags as `joint3603.cpp`, naming the executable `west1193`. From the same corner-study directory run `$d/west1193 < $d/fast.starts` for the walk and two-heading screens and `$d/west1193 angles < $d/west.rows` for the 65-position screen.
+
 ## Search limits and checks
 
 The [original](../instrumentation/fast-reset/joint3603.py) and [fast44](../instrumentation/fast-reset/joint_fast.py) searches each run all 65,536 raw 3603 sticks in JP with A inherited. For the original, group by XYZ, speed, camera yaw and floor after three (7, 0) polls. For fast44, group by XYZ, speed, X velocity and camera yaw at touchdown and follow each representative through three centered polls. Both give 16,325 rows. The adjusted approach (n, k) uses (k, −127) for 14 − n polls from 3585, then n polls of (0, 127), then follows the table from 3599 until choosing the air stick. Try n = 0…4 and k = −20…−84 by twos with 72 air directions. Keep 6336 distinct eligible rows. The above pickup position uses (0, −62).
