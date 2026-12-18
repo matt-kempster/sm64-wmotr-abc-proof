@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Floor 1512 follow-up](../instrumentation/fast-reset/yaw1512.md).** The 33,862 new controller starts gave no T11 pair in the ground model. An exact approach to the assisted sample-3679 state would require a 106.872-unit drop over the preceding six ground quarters under the stated assumptions. Nearby positions and action changes remain open.
+
 **Open from normal entry.** Several prepared approaches carry Mario through T11 and into the box star without a new A press. No recorded controller-only run from the PSS window warp completes that connection. No proof rules out every route. nim found the overlap. Kieran made the T11 and high-speed reference recordings.
 
 ## The route map
