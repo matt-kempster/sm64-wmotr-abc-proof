@@ -6,7 +6,7 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from movement1512 import advance, baseline, _driver, paths, observe
 from controller_starts import B, UP, CENTER, tick
-from controller_transitions import alternatives, MOTION
+from controller_transitions import original_alternatives as alternatives, MOTION
 from kick1512 import keyframe, steer
 from kickturns import branch, kicks, exits
 

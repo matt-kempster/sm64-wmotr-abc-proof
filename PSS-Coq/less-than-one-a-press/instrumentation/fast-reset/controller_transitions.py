@@ -8,7 +8,7 @@ AIM = (-34, -128)
 MOTION = ("x", "y", "z", "vx", "vy", "vz", "speed", "yaw", "floor", "pushes")
 
 
-def alternatives(pad):
+def original_alternatives(pad):
     """Return named pad sequences. No action, facing or A bit is assigned."""
     _, x, y = pad
     yield "Neutral threshold", "7", [(0, 7, 0), (0, *AIM)]
@@ -30,6 +30,22 @@ def alternatives(pad):
         yield "Z steering", side, [(Z, dx, 0), steer, CENTER]
         yield "Camera turn", side, [(2 if dx < 0 else 1, x, y), steer, (UP, dx, 0), MOVE]
         yield "Sustained stick", side, [steer] * 4
+
+
+# Preserve the earlier 24-way comparisons in the archived studies.
+ORIGINAL_WIDTH = len(list(original_alternatives(CENTER)))
+
+
+def alternatives(pad):
+    """Current search menu, including first-slide redirection and rollout timing."""
+    yield from original_alternatives(pad)
+    dive, released = (B, 0, 127), (0, 0, 127)
+    yield "Dive rollout", "immediate", [dive, released, dive, released]
+    yield "Dive rollout", "steer left", [dive, released, (0, -124, 18), dive]
+    yield "Dive rollout", "steer right", [dive, released, (0, 124, 18), dive]
+    yield "Crouch redirect", "brake", [(Z | UP, -100, -3), CENTER, CENTER, CENTER]
+    yield "Crouch redirect", "immediate B", [(Z | UP, -100, -3), (B, 0, 0), CENTER, CENTER]
+    yield "Crouch redirect", "west B", [(Z | UP, -97, -126), (B, 0, 0), CENTER, CENTER]
 
 
 WIDTH = len(list(alternatives(CENTER)))

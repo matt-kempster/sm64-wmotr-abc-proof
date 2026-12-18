@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from controller_observe import observe
 from controller_starts import CENTER, _driver, tick
-from controller_transitions import alternatives, MOTION, WIDTH
+from controller_transitions import original_alternatives as alternatives, MOTION, ORIGINAL_WIDTH as WIDTH
 from front1191 import routes
 from yaw1512 import replay_inputs
 

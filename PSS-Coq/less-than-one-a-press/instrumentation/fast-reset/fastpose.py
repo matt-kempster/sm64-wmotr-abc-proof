@@ -10,7 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from fast1001 import controls
 from controller_starts import _driver,tick,CENTER,MOVE
 from controller_observe import observe
-from controller_transitions import alternatives
+from controller_transitions import original_alternatives as alternatives
 
 SPEED = 315.6427001953125
 GOAL = (1903.3, -5795.4)

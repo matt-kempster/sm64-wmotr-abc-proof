@@ -128,6 +128,54 @@ Proof.
   - destruct IHE as [p P]. destruct (sliding_limit y s) as [q Q].
     exists (p+q). lia.
 Qed.
+(** Allow steering before, between and after any fixed list of turns.
+    A common reflection negates the signed yaw difference modulo 65536.
+    Bounds therefore add even when the reference uses no steering. *)
+Inductive mixed : list Z -> Z -> Z -> Z -> Prop :=
+| finish h r k : edits h r k -> mixed [] h r k
+| via n ns h x y r p q : edits h x p -> turns n x y ->
+    mixed ns y r q -> mixed (n::ns) h r (p+q).
+Lemma interleaved ns h r k : mixed ns h r k ->
+  forall a b t, forward ns a = Some b -> budget a h t -> budget b r (t+k).
+Proof.
+  intro P. induction P as [h r k E|n ns h x y r p q E T M IH];
+    intros a b t F [u U].
+  - simpl in F. injection F as H. subst b.
+    destruct (sum_edits _ _ _ E) as [v V]. exists (u+v). lia.
+  - simpl in F. destruct (accepted n a); [|discriminate].
+    replace (t+(p+q)) with (t+p+q) by lia.
+    apply (IH _ _ _ F).
+    destruct (sum_edits _ _ _ E) as [v V].
+    destruct T as [_ D]. unfold bounce,turn in *.
+    destruct (short_spec (n-(x-n))) as [_ [i I]].
+    destruct (short_spec (n-(a-n))) as [_ [j J]].
+    exists (j-i-u-v). lia.
+Qed.
+
+Definition positive_ids := [770;779;770;779;783;1129;1209;1054;1156;997;1195;1014;1201].
+Definition positive_line := [-16384;16384;-16384;16384;-16669;13468;-4605;
+                             30854;367;-27572;9784;-20277;13925].
+Definition steering :=
+  (forall ns h r k, mixed ns h r k ->
+    forall a b t, forward ns a = Some b -> budget a h t -> budget b r (t+k)) /\
+  map (yaw InsideRail.jp jp_atan) positive_ids = map (@Some Z) positive_line /\
+  map (yaw InsideRail.us us_atan) positive_ids = map (@Some Z) positive_line /\
+  forward positive_line (-7498) = Some 20156 /\
+  query positive_line 20560 = Some (-7902) /\
+  (forall r k, mixed line 0 r k -> bin r -> 2158 <= k) /\
+  (forall r k, mixed positive_line (-7498) r k -> bin r -> 404 <= k).
+Lemma steering_checked : steering.
+Proof.
+  split; [exact interleaved|].
+  split; [vm_compute; reflexivity|]. split; [vm_compute; reflexivity|].
+  split; [vm_compute; reflexivity|]. split; [vm_compute; reflexivity|].
+  split; intros r k P B; unfold bin in B.
+  - destruct (interleaved _ _ _ _ P 0 18402 0 ltac:(vm_compute; reflexivity)
+              ltac:(exists 0; lia)) as [j J]. lia.
+  - destruct (interleaved _ _ _ _ P (-7498) 20156 0 ltac:(vm_compute; reflexivity)
+              ltac:(exists 0; lia)) as [j J]. lia.
+Qed.
+
 Definition techniques :=
   (forall e r k, edits 9448 e k -> signed_yaw e -> turns 13925 e r ->
     bin r -> 2158 <= k) /\
@@ -264,7 +312,7 @@ Definition boundary :=
   forward line (-2158) = Some 20560 /\
   (forall e r, signed_yaw e -> turns 13925 e r -> bin r ->
     e=27850-r /\ 7275 <= e <= 7290) /\
-  inverse /\ techniques /\
+  inverse /\ techniques /\ steering /\
   local_turn InsideRail.jp jp_atan /\ local_turn InsideRail.us us_atan /\
   (extra (headings InsideRail.jp jp_atan) /\ extra (headings InsideRail.us us_atan)) /\
   (start_leg T11Facing.jp /\ last_leg T11Facing.jp) /\
@@ -277,6 +325,7 @@ Proof.
   split; [vm_compute; reflexivity|]. split; [vm_compute; reflexivity|].
   split; [exact input1201|]. split; [exact inverse_checked|].
   split; [exact techniques_checked|].
+  split; [exact steering_checked|].
   split; [apply local_turn_ok; vm_compute; reflexivity|].
   split; [apply local_turn_ok; vm_compute; reflexivity|].
   split; [exact extra_checked|].

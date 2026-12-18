@@ -103,6 +103,10 @@ def transitions(movie):
     assert h["observed"]["jump kick"] and u["observed"]["move punching"]
     assert h["samples"][0]["sample"] == 3626 and h["atTarget"] > 0
     assert h["families"]["Delayed C-up"]["motion"] and h["families"]["Braking with B"]["motion"]
+    assert WIDTH == 30
+    for trial in (h,u):
+        assert trial["families"]["Dive rollout"]["tested"] == 3
+        assert trial["families"]["Crouch redirect"]["tested"] == 3
     assert any(row.get("reference") for row in u["rows"])
     assert any(row.get("diagnostic") for row in u["rows"])
     # Replay a saved alternate as an ordinary program, without saved states.

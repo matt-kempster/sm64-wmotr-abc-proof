@@ -20,7 +20,7 @@ function panel(live,fetch) {
 function change(field,value) {field.value=value;field.onchange();}
 const {controllerCases,controllerDemos,studies,studyResults,fields:f}=panel(false);
 assert.equal(Object.keys(controllerCases).length,13);
-assert.equal(Object.keys(studies).length,62);
+assert.equal(Object.keys(studies).length,67);
 assert.equal(f.jpGo.disabled,true);
 assert.equal(f.jpLab.hidden,false);
 assert.equal(f.explore.hidden,true);
@@ -130,6 +130,34 @@ for(const [key,hits,alternates] of [["air-speed-762",441,102],["air-travel-762",
     assert.equal(path[61].action,"backward air kb");
     assert.deepEqual([path[61].x,path[61].z],[path[60].x,path[60].z]);
     assert.equal(path[62].speed,-16);
+  }
+}
+for (const [id,t,wall,speed,yaw,action,up] of [
+  ["yaw-exact",3728,1201,-265.358429,-12208,"decelerating","first person"],
+  ["yaw-short",3688,1201,298.125092,20156,"decelerating"],
+  ["yaw-roll",3605,null,-352.534607,-32269,"backward rollout"],
+  ["yaw-crouch",3627,null,-352.991730,-5723,"jump kick","move punching"],
+  ["yaw-mouth",3629,null,-359.683838,-2158,"decelerating"]
+]) {
+  change(f.jpStudy,id);
+  assert.equal(f.jpAfter.value,String(t-3581));
+  const saved=studyResults[id];
+  if (!saved) continue;
+  assert.equal(saved.prefix.kind,"controller");
+  assert.deepEqual(saved.runs.map(r=>r.held),[true,false]);
+  for (const run of saved.runs) {
+    const row=run.rows[0],p=row.trace[row.match-1];
+    assert.equal(run.transitions.tested,240);
+    assert(!run.transitions.events.pair && !run.events.pair);
+    assert.equal(p.sample,t);
+    if (!run.held && up) { assert.equal(p.action,up); continue; }
+    assert.deepEqual([p.action,p.yaw,p.wall],[action,yaw,wall]);
+    assert(Math.abs(p.speed-speed)<1e-5);
+    if (id==="yaw-exact") {
+      const next=row.trace[row.match];
+      assert.equal(p.yaw+32768,20560);
+      assert(Math.abs(next.x-p.x-239.375488)<1e-5 && Math.abs(next.z-p.z+101.310547)<1e-5);
+    }
   }
 }
 for(const [id,t,wall,speed,yaw,x,z] of [

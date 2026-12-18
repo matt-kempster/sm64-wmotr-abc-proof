@@ -6,7 +6,7 @@ import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from movement1512 import advance, paths, in_goal, _driver, observe
 from controller_starts import B, UP, CENTER
-from controller_transitions import alternatives
+from controller_transitions import original_alternatives as alternatives
 
 def steer(p,offset=0,buttons=0):
     # Intended direction follows physical travel. The air kick has negative speed.
