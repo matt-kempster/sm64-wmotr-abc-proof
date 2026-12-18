@@ -42,6 +42,15 @@ def trace(movie, key, held, compare):
             print(key,held,t,p["wall"],p["floor"],p["x"],p["y"],p["z"],p["speed"],
                   p["yaw"],p["action"],p["first"],p["request"],flush=True)
     assert all(original[t]["first"] and original[t]["request"] for t in range(3658,3675))
+    if key=="wide":
+        assert [(t,original[t]["wall"]) for t in range(3672,3691) if original[t]["wall"]] == [
+            (3672,1026),(3675,1196),(3678,1031),(3682,1184),(3686,1034),(3690,1189)]
+        assert (original[3690]["speed"],original[3690]["yaw"])==(297.81390380859375,-5792)
+    else:
+        assert drop==3688 and not original[3689]["first"] and not original[3689]["request"]
+        assert original[3665]["wall"]==1026 and original[3669]["wall"]==1184
+        assert original[3665]["yaw"]==-2582 and original[3674]["yaw"]==8508
+        assert original[3669]["speed"]=={"fast":321.7839660644531,"single":321.76373291015625}[key]
     if not compare:
         return
     counts, last = Counter(), {}
@@ -79,6 +88,7 @@ def trace(movie, key, held, compare):
             counts["tested"]+=1
             last.update({k:start for k in tags})
     assert counts["tested"]==len(WINDOWS)*WIDTH
+    assert last["motion"]==3608 and not any(counts[k] for k in EVENTS | {"goal","fastAir","unlocked"})
     print(key,held,sorted(counts.items()),sorted(last.items()),flush=True)
 
 

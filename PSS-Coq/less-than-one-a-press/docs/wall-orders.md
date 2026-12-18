@@ -35,6 +35,8 @@ The [JP observer](../instrumentation/fast-reset/controller_observe.py) tracks th
 
 ## Results from the controller searches
 
+**[1026 and the 1184 crossing](../instrumentation/fast-reset/air1026.md).** Choose **1026 · row 779** for the +321.784 turn on 1184 or **1026 · one stick** for the +321.764 turn after changing just 3603. Try **1026 · west via 1196** to see 1031 → 1184 → 1034 → 1189. All three compare both A histories. The [five-update proof](../proofs/Crossing1026.v) uses position bounds to remove remote walls from each successive turn choice.
+
 **[Kicks from the 1512 and 1184 approaches](../instrumentation/fast-reset/movement1512.md).** The two **1512** studies show when steering returns on the original routes. Compare **Kick · 1511 from row 1** and **Kick · 1511 from 14485** on 3686–3687. Both keep more than 307 speed magnitude but turn east on 1038. **Kick · return to 1184** and **Kick · 1184 to 1189** reproduce slower returns. All six examples hold inherited A and include eight movement windows each.
 
 **[Targeting the 1189 departure](../instrumentation/fast-reset/exit1041.md).** The **1512 · two updates before 1041** example shows the controller point at +310.614502, yaw −4196. The working comparison uses +320.642700 and −20696 there. The mirror and delayed walks show actual positions on 1041 and 1189, each with the wrong speed and heading. The fast reset study keeps +315.642700 and misses the target by 708.754. The other three comparisons reach 1041 after 1188, approach from 1193 or turn on 1189 through 1034. The studies rank the specified intermediate goals. The [prepared finishes](../instrumentation/fast-reset/inverse1041.md) use separate starting poses.
