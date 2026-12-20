@@ -152,6 +152,76 @@ Proof.
     exists (j-i-u-v). lia.
 Qed.
 
+(** Work backward without reducing intermediate facings modulo 65536.
+    Each ordinary reflection reverses the sign of any later error. The
+    accumulated walk/slide allowance still bounds the difference. *)
+Fixpoint unwind (ns : list Z) (r : Z) :=
+  match ns with
+  | [] => r
+  | n :: rest => 2*n - unwind rest r
+  end.
+Lemma unwind_budget ns h r k : mixed ns h r k -> budget h (unwind ns r) k.
+Proof.
+  intro M. induction M as [h r k E|n ns h x y r p q E T M IH].
+  - exact (sum_edits _ _ _ E).
+  - destruct (sum_edits _ _ _ E) as [i I]. destruct IH as [j J].
+    destruct T as [_ B]. unfold bounce, turn in B.
+    destruct (short_spec (n-(x-n))) as [_ [l L]].
+    cbn [unwind]. exists (l+i-j). lia.
+Qed.
+Lemma unsteered ns h r : sequence ns h r -> mixed ns h r 0.
+Proof.
+  intro P. induction P as [|n ns a b c T S IH].
+  - constructor. constructor.
+  - exact (via n ns a a b c 0 0 (keep a) T IH).
+Qed.
+
+(** Start at the final 770 turn. Two distinct observed orders then
+    traverse the same normals and both turn twice at 1042 and 1189. *)
+Definition twice_tail := [13468;-4605;27308;-20277;11548;-10825;23664;-10825;23664;-10825].
+Definition twice := -16384 :: twice_tail.
+Definition twice_geometry d table :=
+  map (yaw d table) [770;1128;1209;1055;1014;1200;1190;1042;1189;1042;1189] =
+    map (@Some Z) twice /\
+  map (yaw d table) [770;1128;1210;1056;1014;1199;1190;1042;1189;1042;1189] =
+    map (@Some Z) twice.
+
+(** The limiting guard is on 770, not the last turn on 1189. Permit
+    arbitrary steering before 770 and charge only edits after that turn.
+    The other excluded sector is relevant when the speed sign flips. *)
+Definition twice_limit := forall a h r k,
+  turns (-16384) a h -> mixed twice_tail h r k ->
+  Z.min (r+24568) (-13643-r) <= k /\ Z.min (r-8199) (19124-r) <= k.
+Lemma twice_limit_checked : twice_limit.
+Proof.
+  intros a h r k [G B] M.
+  destruct (unwind_budget _ _ _ _ M) as [i I].
+  cbn [twice_tail unwind] in I.
+  unfold bounce, turn in B. unfold passes in G.
+  destruct (short_spec (-16384-(a- -16384))) as [_ [j J]].
+  destruct (short_spec (-16384-a)) as [A [l L]].
+  assert (H : -k <= r+2722-short (-16384-a)+65536*(5+i-j+l) <= k) by lia.
+  split; lia.
+Qed.
+Definition twice_result :=
+  twice_geometry InsideRail.jp jp_atan /\ twice_geometry InsideRail.us us_atan /\
+  forward twice (-5463) = Some (-13643) /\
+  twice_limit /\
+  (forall a r, sequence twice a r ->
+     ~ (-24567 <= r <= -13644) /\ ~ (8200 <= r <= 19123)) /\
+  (forall a h k, turns (-16384) a h -> mixed twice_tail h (-14033) k -> 390 <= k).
+Lemma twice_checked : twice_result.
+Proof.
+  split; [vm_compute; split; reflexivity|].
+  split; [vm_compute; split; reflexivity|].
+  split; [vm_compute; reflexivity|].
+  split; [exact twice_limit_checked|]. split.
+  - intros a r S. unfold twice in S.
+    inversion S as [|n ns x y z T P]; subst.
+    destruct (twice_limit_checked _ _ _ _ T (unsteered _ _ _ P)). lia.
+  - intros a h k T M. exact (proj1 (twice_limit_checked _ _ _ _ T M)).
+Qed.
+
 Definition positive_ids := [770;779;770;779;783;1129;1209;1054;1156;997;1195;1014;1201].
 Definition positive_line := [-16384;16384;-16384;16384;-16669;13468;-4605;
                              30854;367;-27572;9784;-20277;13925].
@@ -312,7 +382,7 @@ Definition boundary :=
   forward line (-2158) = Some 20560 /\
   (forall e r, signed_yaw e -> turns 13925 e r -> bin r ->
     e=27850-r /\ 7275 <= e <= 7290) /\
-  inverse /\ techniques /\ steering /\
+  inverse /\ techniques /\ steering /\ twice_result /\
   local_turn InsideRail.jp jp_atan /\ local_turn InsideRail.us us_atan /\
   (extra (headings InsideRail.jp jp_atan) /\ extra (headings InsideRail.us us_atan)) /\
   (start_leg T11Facing.jp /\ last_leg T11Facing.jp) /\
@@ -326,6 +396,7 @@ Proof.
   split; [exact input1201|]. split; [exact inverse_checked|].
   split; [exact techniques_checked|].
   split; [exact steering_checked|].
+  split; [exact twice_checked|].
   split; [apply local_turn_ok; vm_compute; reflexivity|].
   split; [apply local_turn_ok; vm_compute; reflexivity|].
   split; [exact extra_checked|].
