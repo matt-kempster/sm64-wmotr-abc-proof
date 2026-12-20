@@ -166,6 +166,22 @@ def replay(movie, held, out):
                  "lip-landing", "freefall-1136", "natural-1191", "fast-5057"):
         run(name, root, dict(enumerate(_suffix(name), 3585)), 3740)
 
+    # Steering comparisons end before subsequent wall orders. The last air
+    # stick and first slide stick jointly determine the resulting facing.
+    from air_turn_390 import kick_cases
+    from rollout20560 import schedule
+    for name, pads in kick_cases():
+        run(name, root, pads, 3631)
+    for sign, air, slide in (("plus", (-113, 40), (-65, 101)),
+                             ("minus", (94, 75), (60, 104))):
+        pads = schedule() | {3603:(0,*air), 3604:(0,*slide)}
+        run("roll-"+sign+"512", root, pads, 3606)
+    for sign, walk, slide in (("plus", (-71,-128), (40,-68)),
+                              ("minus", (-35,47), (-123,-70))):
+        pads = dict(late_choices())["batch2-1181"]
+        pads[3625], pads[3626], pads[3627] = (0,*walk), (0x2008,*slide), CENTER
+        run("brake-"+sign+"390", root, pads, 3632)
+
     # Branch only from a controller history. Resume its inputs after the menu.
     fast = dict(enumerate(_suffix("rear-aim"), 3585))
     checks = (3603, 3607, 3626)
@@ -174,6 +190,26 @@ def replay(movie, held, out):
         for family, label, seq in alternatives(fast.get(t, CENTER)):
             name = f"{t}-{family}-{label}".replace(" ", "_").lower()
             run(name, starts[t-1], fast | dict(enumerate(seq, t)), t + 23)
+
+    # Fixed Camera is selected in the pause menu before the opening. The
+    # 13 setup polls are omitted from the movie-aligned sample numbers.
+    from fixed_r import MENU, R
+    g.load_state(entry[0])
+    for pad in MENU:
+        advance(g, floors, pad, held)
+    assert not g.read("sSelectionFlags") & 4
+    for t in sorted(opening):
+        p = advance(g, floors, opening[t], held)
+    assert p["speed"] == east["PEAK"]
+    fixed = (g.save_state(), 3584, p, opening[3584])
+    for sign, first, xy in (("plus",3608,(-124,-15)),("minus",3616,(-125,-79))):
+        pads = dict(late_choices())["batch2-1181"]
+        for t in range(first,3626):
+            b,x,y = pads[t]
+            pads[t] = (b|R,x,y)
+        pads[3626] = (UP,*xy)
+        turn = run("fixed-"+sign+"390",fixed,pads,3650,checkpoints=(3626,))[3626][2]
+        assert turn["yaw"] == (-5754 if sign=="plus" else -6534)
 
 
 if __name__ == "__main__":
