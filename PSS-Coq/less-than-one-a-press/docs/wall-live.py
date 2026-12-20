@@ -65,6 +65,13 @@ class Calculator(BaseHTTPRequestHandler):
         if self.path in ("/","/wall-orders.html"):
             page=(OUT/"wall-orders.html").read_bytes()
             self.respond("text/html; charset=utf-8",page.replace(b"const jpLive=false;",b"const jpLive=true;"))
+        elif self.path in ("/wall-ranges/index.html", "/wall-ranges/walls.csv",
+                           "/wall-ranges/transitions.csv"):
+            path = OUT / self.path[1:]
+            if not path.is_file():
+                return self.send_error(404)
+            media = "text/html" if path.suffix == ".html" else "text/csv"
+            self.respond(media + "; charset=utf-8", path.read_bytes())
         elif self.path=="/wall-caps.csv":
             self.respond("text/csv",(OUT/"wall-caps.csv").read_bytes())
         else:

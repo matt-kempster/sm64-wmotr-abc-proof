@@ -1,4 +1,4 @@
-"""Test controller alternatives on the closest two-pass 1042 lines."""
+"""Test controller alternatives before and during selected returns to 1189."""
 from collections import Counter
 from pathlib import Path
 import argparse
@@ -7,25 +7,27 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from controller_starts import _driver, CENTER
 from controller_transitions import MOTION, WIDTH, alternatives
-from heading_replays import late_choices
+from heading_replays import late_choices, remaining_choices
 from movement1512 import advance
 
 
 def compare(movie, held):
     g, floors = _driver()["S"]["start"](movie, held)
     initial = g.save_state()
-    for name, pads in late_choices():
-        if name not in ("batch2-1181", "batch2-2927", "batch10-5570"):
-            continue
-        cu = 3627 if name.startswith("batch10") else 3626
-        last = cu + 76
+    targets = {"batch2-1181": -13643, "batch2-2927": -13641,
+               "batch10-5570": -13638, "batch10-6916": -13618}
+    cases = [(name, pads, max(pads)+75, targets[name])
+             for name, pads in late_choices() if name in targets]
+    for name, pads, last, yaw in cases + list(remaining_choices()):
+        cu = max(pads)-1
+        assert pads[cu][0] & 8
         g.load_state(initial)
         rows, seeds = {}, {}
         for t in range(3585, last + 8):
             if cu-2 <= t <= last:
                 seeds[t] = g.save_state()
             rows[t] = advance(g, floors, pads.get(t, CENTER), held)
-        assert rows[last]["wall"] == 1189 and -13643 <= rows[last]["yaw"] <= -13638
+        assert rows[last]["wall"] == 1189 and rows[last]["yaw"] == yaw
         counts = {"setup": Counter(), "road": Counter()}
         seen = set()
         for t, seed in seeds.items():
@@ -62,7 +64,7 @@ def compare(movie, held):
                                   p["speed"], p["yaw"], p["x"], p["z"])
                             c["positive"] += 1
                         prev = p["speed"]
-        assert counts["road"]["tested"] == WIDTH*75
+        assert counts["road"]["tested"] == WIDTH*(last-cu-1)
         print(held, name, counts, "events", sorted(seen), flush=True)
 
 

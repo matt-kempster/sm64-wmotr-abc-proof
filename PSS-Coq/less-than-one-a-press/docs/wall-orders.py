@@ -101,6 +101,7 @@ nav button{font-weight:600;margin:0;padding:10px 15px}
 <p class="tag">PRINCESS’S SECRET SLIDE &nbsp; / &nbsp; T11 RESEARCH</p>
 <h1>Find a route to T11</h1>
 <p>Try controller inputs in JP, inspect quarter-frame contacts or search for a sequence of wall turns. The wall searches use geometry shared by JP and US.</p>
+__RANGES__
 <nav aria-label="Search tools">
 <button id="navjpLab">Controller inputs</button>
 <button id="naveventSearch">Contacts &amp; drops</button>
@@ -241,7 +242,8 @@ if __name__ == "__main__":
     # Only attach replay results whose input recipe still matches this version.
     demos = {key: record for key, record in demos.items()
              if key in examples and record["query"] == examples[key]["query"]}
-    page = PAGE
+    atlas = '<a href="wall-ranges/index.html">Facing and travel by wall · JP replays and turn limits</a>'
+    page = PAGE.replace("__RANGES__", atlas if (OUT/"wall-ranges/index.html").is_file() else "")
     for key, data in (("CASES", examples), ("DEMOS", demos),
                       ("STUDIES", studies), ("STUDY_RESULTS", study_results),
                       ("WALLS", walls), ("MESH", mesh), ("SINES", read_sines()),

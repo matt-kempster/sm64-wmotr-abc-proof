@@ -67,6 +67,19 @@ def late_choices():
         yield f"batch2-{index}", pads
 
 
+def remaining_choices():
+    """One walk candidate and one ordinary survivor through 1027."""
+    routes = _driver()["S"]["paths"]()
+    pads = dict(enumerate(routes["fast44"][:41], 3585))
+    pads[3604] = (1, *pads[3604][1:])
+    pads[3626], pads[3627] = (UP, -27, -71), MOVE
+    yield "batch1-243", pads, 3709, -12092
+    pads = dict(enumerate(routes["via1135"], 3585))
+    pads[3602] = (pads[3602][0], 31, 28)
+    pads[3607] = (UP, -9, 79)
+    yield "batch0-4828", pads, 3690, -5792
+
+
 def replay(movie, held, out):
     east = _driver()["S"]["E"]
     g = east["STAGE"]["enter_slide"](held)
@@ -131,6 +144,10 @@ def replay(movie, held, out):
             "batch10-5570": -13638, "batch10-6916": -13618, "batch10-6917": -13636,
             "batch2-1181": -13643, "batch2-2927": -13641,
         }[name]
+
+    for name, pads, t, yaw in remaining_choices():
+        turn = run(name, root, pads, 3740, t, (t,))[t][2]
+        assert turn["wall"] == 1189 and turn["yaw"] == yaw
 
     # Only the unchanged trial of joint_finish.py, including its late inputs.
     tail = runpy.run_path(str(HERE.parent / "bypass-1192/road-west.py"))["TAIL"]

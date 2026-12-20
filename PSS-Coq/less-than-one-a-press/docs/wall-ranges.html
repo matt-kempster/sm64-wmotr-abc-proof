@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PSS · Facing and travel at each wall</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6f5;color:#193342;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1140px;margin:auto;padding:32px 18px}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(32px,5vw,46px);letter-spacing:-.04em;line-height:1.14}
+h2{font-size:23px;letter-spacing:-.02em}.tag{font-size:12px;font-weight:750;letter-spacing:.13em;color:#11675c}
+section{background:white;border:1px solid #d5e1df;padding:21px;margin-top:18px;border-radius:14px}
+aside{padding:12px 14px;border-left:4px solid #24736a;background:#e6f5ee;margin:14px 0}
+.bad{border-color:#ad4a22;background:#fff0e5}.filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+label{font-size:14px;font-weight:600;flex:1 1 116px;min-width:0}input,select,button{font:inherit;color:inherit;padding:8px;border:1px solid #a8babf;border-radius:7px;background:white}
+input,select{display:block;width:100%;margin:4px 0 0}button{font-size:14px;cursor:pointer;background:#f5faf9}button:hover{background:#deeee9}
+button.primary{background:#146455;color:white;padding-inline:20px}a,summary{color:#12605b}summary{cursor:pointer}
+small,.hint{color:#486070;font-size:14px}.scroll{overflow:auto;max-height:390px;margin:10px 0}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
+td,th{text-align:right;padding:8px 10px;border-bottom:1px solid #e2eaea}th{position:sticky;top:0;background:#1f414e;color:white}
+td:first-child,th:first-child{text-align:left}tr.chosen{background:#fff1d9}
+#facts{display:flex;gap:22px;flex-wrap:wrap;margin:12px 0}#facts div{flex:1 1 200px}#facts strong{display:block}
+#facts span{font-size:14px;font-variant-numeric:tabular-nums}#turns{flex:5 1 480px}#selected{overflow-wrap:anywhere}
+#pager{display:flex;align-items:center;gap:10px}button:disabled{opacity:.5}details{margin:12px 0}footer{padding:22px 0}
+</style>
+<main>
+<p class="tag">PRINCESS’S SECRET SLIDE &nbsp; / &nbsp; T11</p>
+<h1>Facing and travel at each wall</h1>
+<p>Check a controller history or test a required departure. A heading here measures the stored horizontal velocity. Facing is Mario’s yaw. A wall push can make the direction he actually moves different from both.</p>
+<a href="../wall-orders.html">Wall search</a> · <a href="walls.csv">606 wall ranges</a> · <a href="transitions.csv">JP observations</a> · <a href="#test">Test an order</a>
+<section>
+<h2>Controller observations</h2>
+<div class="filters">
+<label>Wall<select id="wall"></select></label>
+<label>A history<select id="held"><option value="held">Inherited</option><option value="up">A up</option><option value="both">Both</option></select></label>
+<label>Update<select id="kind"><option value="turn">Turn match</option><option value="all">All updates</option><option value="change">Change</option></select></label>
+<label style="flex-grow:1.6">Action<select id="action"></select></label>
+<label>Min |speed|<input type="number" min="0" value="0" id="speed"></label>
+<label>Yaw<input type="number" min="-32768" max="32767" placeholder="Any" id="yaw"></label>
+<label>Heading<input type="number" min="-32768" max="32767" placeholder="Any" id="heading"></label>
+</div>
+<div id="facts"></div>
+<p class="hint" id="rule"></p>
+<div class="filters"><button id="reset">1189 turns</button><button id="kick">Jump kick</button><button id="land">Freefall landing</button><button id="air">Airborne butt slide</button><button id="walk">Fast walking</button></div>
+<aside id="status"></aside>
+<div id="results" class="scroll"></div>
+<div id="pager"><button id="prev">Previous</button><small id="count"></small><button id="next">Next</button></div>
+<div id="selected"></div>
+<details><summary>How to read these measurements</summary>
+<p>Each row is one completed JP update. Selecting a wall requires a push on that wall anywhere in the update. A turn match additionally requires two deceleration states, a speed sign reversal and the exact reflection on that final wall. A change means a new facing, velocity direction or action. No match leaves access open.</p>
+<p>The first value of each pair is from the preceding completed sample. Angles use signed units with 65536 per turn, zero along +Z and +16384 along +X. Heading rounds atan2(vx,vz) to one unit. Displacement uses the positions instead. A dash means stationary for that measurement. Stick values are raw. Buttons are hexadecimal without A. Upper routes count polls from entry, other samples follow Kieran’s opening. Some histories share a prefix.</p>
+</details></section>
+<section id="test">
+<h2>Which exits survive the turns?</h2>
+<p>Enter required ordinary reflections in order, omitting glances. The goal only filters the answers. It never changes Mario’s state.</p>
+<div class="filters"><label id="turns">Turning walls<input id="order" value="770 779 770 1128 1209 1055 1014 1200 1190 1042 1189 1042 1189"></label>
+<label>Exit yaw<input type="number" id="goal" value="-14033" min="-32768" max="32767"></label>
+<label>Exit speed<select id="sign"><option value="+">Positive</option><option value="-">Negative</option></select></label>
+<button id="check" class="primary">Check</button></div>
+<aside id="answer"></aside><div id="edits"></div>
+<p class="hint">Only ordinary final upper-wall returns on very slippery deceleration are covered. Early stops, sidestep resets, sliding wall responses and air collisions require separate checks. An angle that survives still needs the right position, speed, action, timing and inputs.</p>
+</section>
+<section id="catalog">
+<h2>Projected turns on 1189</h2>
+<p>Choose an order to check it above. Each example uses the projected visit closest in facing to −14033 at positive speed or +18735 at negative speed. These share a travel direction. The speed and XZ distance to the 3690 position come from that same visit.</p>
+<aside id="screen"></aside>
+<p class="hint">JP shows a controller example with the same turn order and speed sign. Its other values can differ from the projection. Walk, slide and air count distinct projected facings that could meet the angle test with one sign-preserving change between turns. Walk requires negative speed. Slide checks the vector table. Air allows 514 units for a turning airborne butt slide. Counts overlap. A zero leaves other techniques open.</p>
+<div id="list" class="scroll"></div><small>Repeated visits and overlapping start batches count separately. A projected turn needs JP replay confirmation. Each goal uses the selected exit yaw, rotated by half a turn when the speed signs differ. This compares directions only.</small>
+</section>
+<footer class="hint">nim identified the T11 spot. Kieran made the reference recordings. The castle approach can be prepared before the normal PSS warp. A is fixed throughout each in-level history.</footer>
+</main>
+<script>
+"use strict";
+const data=__DATA__;
+__LOGIC__
+const $=id=>document.getElementById(id), val=id=>$(id).value, optional=id=>val(id)===""?null:Number(val(id));
+const signed=h=>h==null?"—":h>0?"+"+h:String(h), num=n=>n.toFixed(3);
+const runs=a=>a.map(([l,u])=>signed(l)+(l===u?"":"…"+signed(u))).join(", ")||"None";
+const table=(titles,rows)=>"<table><thead><tr>"+titles.map(t=>"<th>"+t+"</th>").join("")+"</tr></thead><tbody>"+rows.join("")+"</tbody></table>";
+const tr=(cells,active=false)=>'<tr class="'+(active?"chosen":"")+'">'+cells.map(c=>"<td>"+c+"</td>").join("")+"</tr>";
+const pair=(a,b)=>signed(a)+" → "+signed(b);
+const walls=data.walls, all=Object.values(data.traces).flat(), touched=new Set(all.flatMap(p=>p[1]));
+$("wall").add(new Option("Any","0"));
+for(const k of Object.keys(walls)) $("wall").add(new Option(k+(touched.has(+k)?" •":""),k));
+$("action").add(new Option("Any",""));
+for(const a of [...new Set(all.map(p=>p[3]))].sort()) $("action").add(new Option(a,a));
+const examples=new Map();
+for(const item of lookup(data,1189,"held","turn",0)){
+    const h=history(data.traces[item.name],item.i,walls);
+    const key=(item.p[4]<0)+"/"+h.order.join(" ");
+    if(!examples.has(key)) examples.set(key,item);
+}
+let matches=[],offset=0,source=null;
+function render(){
+    const k=+val("wall"), row=walls[k];
+    $("facts").innerHTML=row?[["Normal yaw",signed(row[0])],["Ordinary facing",runs(row[1])],["Heading at +speed",runs(row[2])],["Heading at −speed",runs(row[3])]].map(([a,b])=>"<div><strong>"+a+"</strong><span>"+b+"</span></div>").join(""):"";
+    $("rule").textContent=row?"These conditional limits apply before or after an ordinary turn. Heading ranges step by 16 and require aligned velocity. A dot marks walls with JP pushes.":"Select a wall to show its ordinary angular limits.";
+    matches=lookup(data,k,val("held"),val("kind"),+val("speed"),optional("yaw"),optional("heading"),val("action"));
+    offset=0;
+    const pairs=new Set(matches.filter(r=>r.p[6]!=null).map(r=>r.p[5]+"/"+r.p[6]));
+    $("status").textContent=matches.length?matches.length+" matching updates · "+pairs.size+" distinct facing and moving heading pairs · "+new Set(matches.map(r=>r.name)).size+" replay segments":"No matching JP update in this sample. Reachability is open.";
+    $("selected").innerHTML="";
+    show();
+}
+function show(){
+    const rows=matches.slice(offset,offset+40).map(({name,p},j)=>tr(['<button data-pick="'+(offset+j)+'">'+name+"</button>",p[0],p[3],num(p[4]),pair(p[12],p[5]),pair(p[13],p[6]),signed(p[7]),p[2]||"—"]));
+    $("results").innerHTML=table(["Inspect replay","Sample","Action","Speed","Facing","Heading","Displacement","Turn"],rows);
+    $("results").scrollTop=0;
+    $("prev").disabled=!offset;$("next").disabled=offset+40>=matches.length;
+    $("count").textContent=matches.length?(offset+1)+"–"+(offset+rows.length)+" of "+matches.length:"0";
+}
+function inspect(i){
+    const {name,i:at,p}=matches[i], path=data.traces[name];
+    const rows=path.slice(Math.max(0,at-5),at+6).map(q=>tr([q[0],q[3],q[16].toString(16)+" ("+q[17]+", "+q[18]+")",num(q[4]),signed(q[5]),signed(q[6]),num(q[8]),num(q[9]),num(q[10]),q[11],q[1].join(" ")],q===p));
+    $("selected").innerHTML="<h3>"+name+"</h3><div class=scroll>"+table(["Sample","Action","Pad","Speed","Facing","Heading","X","Y","Z","Floor","Pushes"],rows)+"</div>";
+    if(p[2]){
+        const h=history(path,at,walls);
+        source={...h,name:name+" at "+p[0]};
+        $("order").value=h.order.join(" "); $("sign").value=p[4]<0?"-":"+"; check();
+        $("selected").innerHTML+='<a href="#test">Inspect this ordinary turn sequence and interleaved changes</a>';
+    }
+}
+function check(){
+    const order=val("order").trim().split(/[\s,→]+/).map(Number), target=optional("goal");
+    const a=$("answer"); $("edits").textContent=""; a.className="bad";
+    if(order.length>100 || order.some(k=>!walls[k]) || !Number.isInteger(target) || target< -32768 || target>32767){
+        a.textContent="Choose 1 to 100 known walls and a signed 16-bit exit yaw.";return;
+    }
+    const {need,block}=reverseOrder(order,walls,target);
+    const limit=runs(exits(order,walls));
+    const text=block>=0?"Excluded at turn "+(block+1)+" on "+order[block]+". Required post-turn yaw "+signed(need[block+1])+" is in its glancing range.":"Passes the ordinary angle test with entry yaw "+signed(need[0])+".";
+    if(block<0)a.className="";
+    const back=val("sign")==="-", startBack=back!==Boolean(order.length%2);
+    const joint=block<0?" Entry speed must be "+(startBack?"negative":"positive")+
+        ". Aligned heading changes from "+signed(bin(need[0],startBack))+" to "+signed(bin(target,back))+".":"";
+    a.textContent=text+joint+" All ordinary exit yaws for unrestricted entry are "+limit+".";
+    if(source && source.order.join(" ")===order.join(" ") && source.negative!==startBack){
+        $("edits").textContent=source.name+" has the wrong entry speed sign for this exit with sign-preserving edits.";
+    } else if(source && source.order.join(" ")===order.join(" ")){
+        const rows=corrections(order,walls,data.angles,target,source.entry,source.negative);
+        $("edits").innerHTML="<strong>"+source.name+" · entry yaw "+signed(source.entry)+"</strong><p>Single changes between turns that pass at least the ±2048 walking bound are shown below. The sign must stay fixed during the change.</p>"+
+            (rows.length?'<div class="scroll">'+table(["After turn","Required Δ","Ordinary walk","Ground slide vector","Air slide bound"],rows.map(r=>tr([(r.gap+1)+" · "+order[r.gap],signed(r.delta),r.negative?"Within bound":"Positive cap 48",r.vector==null?"No":signed(r.vector),r.airBound?"Within bound":"No"])))+"</div>":"<p>No nonzero single change fits these limits.</p>")+
+            "<small>Ground slides use the arctangent table. The air filter allows 512 plus two units of rounding tolerance. These are angular tests. They do not grant an action, preserve its speed or predict another contact.</small>";
+    }
+    let allowed=0,edited=0,total=0,exact=0;
+    $("list").innerHTML=table(["Load","Visits","Yaw","Speed","XZ gap","Goal","Ordinary","Walk","Slide","Air","JP","Wall order"],data.orders.map((q,i)=>{
+        const aim=wrap(target+(q.negative===back?0:32768));
+        const r=q.nearest,b=reverseOrder(q.order,walls,aim);
+        const opts=options(q,walls,data.angles,aim);
+        total+=opts.total; exact+=opts.exact;
+        if (b.block<0) allowed++;
+        if (opts.walk || opts.slide || opts.air) edited++;
+        const example=examples.get(q.negative+"/"+q.order.join(" "));
+        const jp=example?'<button data-jp="'+i+'">'+example.name+" · "+example.p[0]+"</button>":"—";
+        return tr(['<button data-order="'+i+'">'+r.batch+" / "+r.row+"</button>",q.count,signed(r.yaw),num(r.speed),num(r.distance),signed(aim),b.block<0?"Needs "+signed(b.need[0]):"Blocked on "+q.order[b.block],opts.walk,opts.slide,opts.air,jp,q.order.join(" → ")]);
+    }));
+    $("screen").textContent=exact+" of "+total+" order and yaw combinations match the chosen goal directly. "+
+        allowed+" of "+data.orders.length+" orders pass for unrestricted entry. "+
+        edited+" orders have at least one candidate for a single steering change from a projected start.";
+}
+function preset(k,kind,action="",speed=0){
+    for(const [id,v] of Object.entries({wall:k,kind,held:"held",action,speed,yaw:"",heading:""})) $(id).value=v;
+    render();
+}
+for(const id of ["wall","held","kind","action","speed","yaw","heading"]) $(id).oninput=render;
+$("reset").onclick=()=>preset(1189,"turn"); $("kick").onclick=()=>preset(0,"all","jump kick",300);
+$("land").onclick=()=>preset(0,"all","freefall land",300); $("air").onclick=()=>preset(0,"all","butt slide air");
+$("walk").onclick=()=>preset(0,"all","walking",300);
+$("prev").onclick=()=>{offset-=40;show()};$("next").onclick=()=>{offset+=40;show()};
+$("results").onclick=e=>{if(e.target.dataset.pick!=null) inspect(+e.target.dataset.pick)};
+$("list").onclick=e=>{
+    const {order,jp}=e.target.dataset;
+    if(order==null && jp==null)return;
+    const q=data.orders[+(order??jp)];
+    source=null;
+    if(q.negative!==(val("sign")==="-")) $("goal").value=wrap(+val("goal")+32768);
+    if(jp!=null){
+        const item=examples.get(q.negative+"/"+q.order.join(" "));
+        preset(1189,"turn");
+        inspect(matches.findIndex(r=>r.name===item.name && r.i===item.i));
+        $("selected").scrollIntoView();
+        return;
+    }
+    $("sign").value=q.negative?"-":"+";
+    $("order").value=q.order.join(" ");
+    check(); $("test").scrollIntoView();
+};
+$("check").onclick=check;$("goal").onchange=check;$("order").onchange=check;$("sign").onchange=check;
+$("catalog").hidden=!data.orders.length;
+preset(1189,"turn");
+const preferred=matches.findIndex(r=>r.name==="batch2-1181-held" && r.p[0]===3702);
+if(preferred>=0) inspect(preferred); else check();
+</script></html>

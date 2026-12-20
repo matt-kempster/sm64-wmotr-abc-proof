@@ -1,5 +1,7 @@
 # Which wall orders can still work?
 
+**[Check facing and travel together](wall-ranges.md).** The companion calculator reads the same 606 wall normals. It keeps actual JP trajectories separate from angular possibilities, checks the glancing guard backward and tests changes between turns. Select an observed turn to inspect its complete ordinary sequence and the controller inputs around it.
+
 **Start with the required exit and work backward.** The new [JP route](../instrumentation/fast-reset/reset-bypass.md) uses 1135 → 1009 → 1205 → 1014 → 1201 → 1191 → 1189. It skips 1041 and 1045. Six controller prefixes, two early facings and two late facings give 24 assisted pickups with inherited A. With A up the same inputs land on 1033 and miss the box. Mario generates the positions and speeds. The two supplied changes of facing remain open. nim identified T11 and Kieran developed the reference recordings.
 
 [WallOrders.v](../proofs/WallOrders.v) checks the wall inventory, speed bounds, turning rules and specific exclusions below for JP and US. The [calculator](wall-orders.py) now includes [controller searches](#searching-controller-inputs), [quarter-step events](#which-movement-tricks-does-the-calculator-cover), [wall orders](#searching-longer-orders) and backward angle checks. These finite searches add no new Rocq theorem.
