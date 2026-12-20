@@ -80,7 +80,7 @@ Of 589,824 raw stick and poll combinations in the nine windows, **2,996** would 
 
 Crawling also uses the ±2048 walk adjustment but its usual stationary entry stops Mario. Twirling and lava controls lack a demonstrated PSS trigger. No new controller action has been established that turns during the uninterrupted deceleration itself.
 
-**Next test.** Search for a real drop or landing after the last 770 and before 1014. In particular, test the last airborne stick and first grounded stick together. For any high-speed turn, require a second fast update and measure XZ travel as well as stored velocity. The 390 requirement applies to the specified turn sequence. A different sequence needs its own calculation.
+**[Follow-up on the slide and the drop](slide-gate.md).** A paired controller test isolates the C-up request. Even granting the slide, all 2,996 exact turns stay grounded. On other routes we verified freefall and restored stick control above 306 speed, but the heading is unfavorable. Prioritize a different reflection before takeoff. The 390 requirement applies to the specified turn sequence. A different sequence needs its own calculation.
 
 ## Reproduction
 
