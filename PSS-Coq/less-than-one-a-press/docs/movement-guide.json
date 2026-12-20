@@ -1161,6 +1161,26 @@
     ]
   },
   {
+    "id": "pound1033",
+    "group": "wall",
+    "evidence": "replay",
+    "a": "b",
+    "fast": false,
+    "precise": false,
+    "name": "Ground pound onto 1033 near T11",
+    "setup": "1190 → 1037 → 1190 · Z on 3715",
+    "yaw": "−12126 at takeoff and landing",
+    "pace": "+272.949 → 0 → +44.235",
+    "how": "Use the inner 982 return, (13, −15) on 3603 and C-up (−35, −116) on 3626. Use (0, −120) once, then center. Tap Z on 3715, one update after entering freefall 18.342 XZ units from T11. Center through 3730.",
+    "turn": "The pound holds X and Z while raising Mario 110 units. This clears rail 1033 by 13.625. On landing, use (0, 127) until 3915 and (23, 127) through 3977 to reach the box platform.",
+    "speed": "The pound eliminates the charge. Sliding starts at +2.386. Mario launches off the rail at +44.235 on 3752, then slides down the road and passes under the box at +66.599.",
+    "limit": "Only 3715 returned to 1033 among 17 centered single-Z timings. Mario never triggers the T11 wall pair here. On 3977 he is 8.097 horizontal units from the box and his hitbox is 114 units below it. No pickup.",
+    "refs": [
+      "../instrumentation/fast-reset/near-pound.md",
+      "drop-direction.md"
+    ]
+  },
+  {
     "id": "recover",
     "group": "wall",
     "evidence": "replay",

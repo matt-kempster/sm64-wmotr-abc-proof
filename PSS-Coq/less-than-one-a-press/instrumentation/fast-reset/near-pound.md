@@ -21,6 +21,16 @@ The drop is close to nim’s spot. The replay never recorded the consecutive 903
 
 The horizontal distances on 3976–3978 are 74.123, 8.097 and 56.563. All are within the combined hitbox radius of 117. The game also checks vertical overlap in `detect_object_hitbox_overlap` in `src/game/object_collision.c`. Mario's hitbox reaches −4484 + 160 = −4324. The box's bottom is −4200 − 10 = −4210. Closing the 114-unit gap would still require a suitable attacking action.
 
+## Watching the two branches
+
+The three local videos in `build/pss-tyler/near-film` show the inherited-A line. JP Mupen64Plus uses level select to enter PSS for recording. The [pad export and check](near_record.py) use the ordinary window warp in the simulation. From the first controlled sample on 34, action, signed speed, XYZ, floor height and facing agree on every captured update, 3,762 through 3795 on the original and 4,017 through 4050 with the Z tap. Each video uses the identical recorded opening from the 982 charge study. The inputs and positions agree through 3584 with that opening. The overlapping images at the joins agree exactly.
+
+* `PSS-1190-1037-1190-original.mp4` follows the original centered inputs through the fall. After 3714 Mario gets a push from 903 on 3715 and moves out to 299.742 XZ units from the reference. He hits 1374 on 3738 and falls away.
+* `PSS-1190-1037-1190-ground-pound.mp4` follows the same route through 3714, then the Z input and return above. The close pass occurs at 2:04.067 and the landing at 2:04.600. Sliding on 1033, Mario comes within **4.472 XZ units** of the reference on 3734 at only +8.987. The closest pass under the box is at 2:12.833. Both real-time videos retain game audio.
+* `PSS-1190-T11-slow-comparison.mp4` starts just before release and slows down the final turns. The two endings appear side by side at 0:22, then the video follows the rail branch to the box. This comparison is silent.
+
+To repeat the checks, run `near_record.py <fast44.m64> <capture directory> pass 3795` or `near_record.py <fast44.m64> <capture directory> pound 4050` with the workspace JP Python runtime. Add `--verify` with the corresponding original recorder log at `pass/states.csv` or `pound/states.csv`. The first pad after the entry sequence applies to sample 34. The last pad row holds A with a centered stick as padding after the capture.
+
 ## Checks and limits
 
 * With the stick centered, a single Z tap on each sample 3709–3725 gave only one landing on 1033, from 3715. Earlier taps gave no ground pound. Taps on 3716–3720 stayed airborne through the 3770 cutoff. Taps on 3721–3725 landed on 1012, 1475, 1473, 1471 and 1471 respectively.
