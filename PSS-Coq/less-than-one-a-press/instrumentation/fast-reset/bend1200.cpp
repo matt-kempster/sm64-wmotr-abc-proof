@@ -91,6 +91,7 @@ int main(int argc,char** argv){
     cin.tie(nullptr);
     init();
     if(argc==2 && string(argv[1])=="angles"){angles();return 0;}
+    const bool positions=argc==2 && string(argv[1])=="positions";
     Seed s;
     cout<<setprecision(9);
     while(cin>>s.batch>>s.id>>s.t>>s.m.x>>s.m.y>>s.m.z>>s.m.s>>s.m.a>>s.m.f){
@@ -101,7 +102,11 @@ int main(int argc,char** argv){
             int w=frame(m,hit);
             if(hit.pair)cout<<" pair";
             if(w<0)break;
-            if(w)cout<<" "<<w<<","<<t<<","<<m.a<<","<<m.s;
+            if(w){
+                cout<<" "<<w<<","<<t<<","<<m.a<<","<<m.s;
+                if(positions)
+                    cout<<","<<m.x<<","<<m.y<<","<<m.z<<","<<m.f;
+            }
         }
         cout<<"\n";
     }
