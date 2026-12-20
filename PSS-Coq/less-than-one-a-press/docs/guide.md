@@ -2,6 +2,22 @@
 
 The [route report](../README.md) distinguishes controller replays, trials that supply a game state, and collision geometry. A normal PSS entry here starts with the castle window warp and the ordinary idle spawn. The castle approach itself can be prepared. For the half-press case A is held before the warp. A fresh press within PSS would invalidate either case.
 
+## Offline movement reference
+
+Open `build/pss-tyler/techniques.html` from the workspace. The page is a single portable file with its own floor diagram, 58 embedded study texts and a searchable 233-action index. No server, game data or network connection is needed to read it. Select a technique for its inputs, direction changes, speed and limitations. Check up to three entries to compare them. Print includes all currently filtered entries. The unfiltered list remains readable without JavaScript.
+
+The page covers the [techniques](techniques.md) used or considered in this project, including local tests that failed to connect. A controller badge covers the described movement. A prepared badge marks an in-stage intervention. Calculations and source rules have separate labels. In particular the +390 facing correction after 770, the speed at a 1189 exit and the launch speed at T11 are three different requirements. The [route report](t11-routes.md) tracks the remaining connections.
+
+To rebuild and check from the workspace, run the following in PowerShell.
+
+```powershell
+$docs = 'reference-sm64-wmotr-abc-proof/PSS-Coq/less-than-one-a-press/docs'
+python -B "$docs/movement-guide.py"
+node "$docs/check-movement-guide.cjs"
+```
+
+The [catalogue](movement-guide.json) supplies the summaries and report paths. The [builder](movement-guide.py) combines the [template](movement-template.html), the named studies and the local collision tables. A-history values h, u, b and x indicate inherited, released, compared and unspecified. The speed flag marks a high reading in the example even if brief. The precision flag identifies controller techniques with a demonstrated 390 or 512 adjustment. These flags are search aids. No new Rocq result follows from the catalogue.
+
 ## Standard route search
 
 Use the [technique inventory](techniques.md) to check which action can change facing, velocity or position. The [wall 1201 example](yaw1201.md) works backward from a target and tests the inferred angles in JP. Review [which steering actions preserve speed](yaw-costs.md) before using a walk, a slide correction or a hard air-wall hit.

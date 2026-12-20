@@ -193,7 +193,7 @@
     "pace": "−359.099",
     "how": "At idle after the warp, use Start, three centers, down, center, down, center, right, two centers, Start, center. Down is (0, −100) and right is (100, 0). This selects Fixed Camera. Exclude these menu polls from movie numbering.",
     "turn": "On batch2-1181 hold R on 3608–3625 then release and use C-up (−124, −15) on 3626 for +390. For −390 hold R on 3616–3625 then C-up (−125, −79). Follow with (0, −120) and center. The available last-walk facings grew from 427 to 3,866.",
-    "speed": "Both turns leave −359.099. The +390 line leaves its last 770 turn at +341.099 and yaw −27014. One different R timing produces the added 1056 → 1014 → 1200 order.",
+    "speed": "Both walks start at yaw −6144 and leave −359.099 at −5754 or −6534. The +390 line leaves its last 770 at +341.099 and −27014. A different R timing produces 1056 → 1014 → 1200.",
     "limit": "These turns occur before the last 770. With deceleration already locked, R from 3630–3670 changed the camera by 8004 at 3665 while motion stayed identical.",
     "refs": [
       "steering-390.md"
@@ -270,7 +270,7 @@
     "yaw": "Four distinct exits",
     "pace": "−350 → −348.900",
     "how": "Start already eligible to read the sign at high speed. Keep negative speed through the dialog and aim the first walking update immediately.",
-    "turn": "Four cardinal sticks gave −13743, +19025, +2641 and −30127 after the sign alignment. This avoids the usual limit on a single walk from the old facing.",
+    "turn": "Four cardinal sticks from the negative-speed preparation gave −13743, +19025, +2641 and −30127 after the sign alignment. This avoids the usual limit on a single walk from the old facing.",
     "speed": "A prepared −350 read leaves −348.900 after walking. Centering loses the charge.",
     "limit": "None of 69,444 tested fast approaches triggered the read. At movement length 350 the model with the sign loaded requires more than 102 units of correction. High-speed entry remains open.",
     "refs": [
@@ -363,7 +363,7 @@
     "id": "buttloop",
     "group": "charge",
     "evidence": "replay",
-    "a": "x",
+    "a": "b",
     "fast": false,
     "precise": false,
     "name": "Butt-slide rail return",
@@ -403,7 +403,7 @@
     "id": "brake",
     "group": "charge",
     "evidence": "replay",
-    "a": "x",
+    "a": "b",
     "fast": false,
     "precise": false,
     "name": "Downhill braking charge",
@@ -423,7 +423,7 @@
     "id": "climb",
     "group": "charge",
     "evidence": "replay",
-    "a": "x",
+    "a": "b",
     "fast": false,
     "precise": false,
     "name": "Uphill conversion",
@@ -511,7 +511,7 @@
     "how": "Start a slide while already fast. The game turns the slide vector with the stick, adds slope effects, computes velocity for this movement, then limits the stored vector. When predicting the stick response, use the old slide yaw as well as the current facing.",
     "turn": "Facing can move up to 512 units relative to the updated vector. A partial turn must line up with an available arctangent direction or its opposite. A chosen integer inside that interval may be unavailable.",
     "speed": "The current movement can exceed 300 even though the stored vector has length 100. Leave the slide immediately, roll out, or find an edge that carries the uncapped movement into a suitable next action.",
-    "limit": "A grounded second slide often runs near 97. The 1201 calculation in yaw-costs excludes exactly +20560 for one ordinary slide on its specified 13-turn route, while 12 nearby facings in the same movement bin survive.",
+    "limit": "A grounded second slide often runs near 97. The 1201 calculation excludes exactly +20560 for one ordinary slide on its specified 13-turn route, while 12 nearby facings in the same movement bin survive.",
     "refs": [
       "steering-390.md",
       "yaw-costs.md",
@@ -923,7 +923,7 @@
     "id": "westgap",
     "group": "air",
     "evidence": "replay",
-    "a": "x",
+    "a": "b",
     "fast": true,
     "precise": false,
     "name": "West-gap freefall",
@@ -1072,7 +1072,7 @@
     "pace": "No added speed",
     "how": "Move the incoming point across the wall normal. The wall correction can return displaced inputs to nearly the same exit. Compare positions parallel to the wall separately.",
     "turn": "In the prepared collection set, points before 1041 were up to 251.543 apart but spanned only 0.905 parallel to the wall. Before 1189 the figures were 294.124 and 1.089.",
-    "speed": "Ordinary deceleration still pays the per-update cost. One working 1189 departure has +315.642700, yaw −14322 near (1903.3, −5795.4) in XZ.",
+    "speed": "Ordinary deceleration still pays the per-update cost. One working 1189 departure has +315.642700, yaw −14322 near (1903.539, −5795.043) in XZ.",
     "limit": "The narrow parallel direction still matters. Nearly coincident positions do not fix a speed or heading gap. The spread comes from prepared finishes.",
     "refs": [
       "../instrumentation/fast-reset/exit1041.md"
@@ -1103,7 +1103,7 @@
     "id": "recover",
     "group": "wall",
     "evidence": "replay",
-    "a": "x",
+    "a": "h",
     "fast": false,
     "precise": false,
     "name": "Ground-pound rail recovery",
@@ -1246,7 +1246,7 @@
     "id": "rail1033",
     "group": "finish",
     "evidence": "replay",
-    "a": "x",
+    "a": "b",
     "fast": false,
     "precise": false,
     "name": "Ground pound onto 1033",
@@ -1276,7 +1276,7 @@
     "how": "Keep A held from before entry through the airborne butt-slide rebound. With the same approach and no fresh jump, the rise lasts much longer. Time the later Z press for freefall.",
     "turn": "On a prepared line at about +313.684 after T11 the first eligible landing changes vertical speed −75 to +37.5. Next poll gives +33.5 held versus +9.375 up. The extra time permits more airborne steering.",
     "speed": "The measured heights above the bounce are 195 and 53.625. At the same Z timing the held branch ground-pounds and the released branch is already grounded.",
-    "limit": "Holding A changes jump and bounce behavior, not the speed of every action. On a separate 1189 test all 62 supplied launches around +312.692 at −14033 collected held, while all 62 A-up runs landed and missed.",
+    "limit": "The benefit here comes from the rebound height. On a separate 1189 test all 62 supplied launches around +312.692 at −14033 collected held, while all 62 A-up runs landed and missed.",
     "refs": [
       "../instrumentation/bypass-1192/late-aim.md",
       "joint-landing.md"
@@ -1376,6 +1376,66 @@
     "limit": "This is a conditional height calculation. It needs a much longer unobstructed descent and access to the star. It has no demonstrated controller-only pickup.",
     "refs": [
       "../README.md"
+    ]
+  },
+  {
+    "id": "crawl",
+    "group": "aim",
+    "evidence": "source",
+    "a": "x",
+    "fast": false,
+    "precise": false,
+    "name": "Crawling turn",
+    "setup": "Hold Z · nonzero stick",
+    "yaw": "Up to ±2,048",
+    "pace": "10% intended magnitude",
+    "how": "Enter crawling on a suitable flat surface and keep Z down with a nonzero stick. The action checks the slide, first-person, jump and attack paths before normal movement.",
+    "turn": "The crawl scales intended magnitude to one tenth, then uses the walking update and its 2048-unit turn limit. A walk off an edge can enter freefall.",
+    "speed": "The usual stationary entry stops the earlier charge. On a wall hit a positive speed above 10 is reduced to 10.",
+    "limit": "The scaling applies to intended input magnitude. The walking update separately adjusts stored velocity. No high-speed crawl transition was demonstrated on the route.",
+    "refs": [
+      "steering-390.md",
+      "yaw-costs.md"
+    ]
+  },
+  {
+    "id": "ledgeflip",
+    "group": "wall",
+    "evidence": "source",
+    "a": "x",
+    "fast": false,
+    "precise": false,
+    "name": "Climb down from a walk",
+    "setup": "Ledge · drop over 160",
+    "yaw": "Wall normal + 32,768",
+    "pace": "Hang 0 · drop −8",
+    "how": "Walking off an edge can select a ledge climb down at signed speed below +10. A nearby wall and a floor over 160 lower must qualify. A large negative speed satisfies the signed test.",
+    "turn": "The wall normal must be less than a quarter turn from facing. The action places Mario against the lip and turns him to face back toward the wall. Qualifying clearance can also allow a climb without a fresh A press.",
+    "speed": "The grab can overwrite yaw, but the ordinary hang stops Mario and letting go sets −8. This is more relevant to staging a charge than transporting one.",
+    "limit": "The compatible speed comparison alone gives no guarantee of grabbing a particular PSS ledge before the slide or another action takes over.",
+    "refs": [
+      "techniques.md",
+      "yaw-costs.md"
+    ]
+  },
+  {
+    "id": "earlycu",
+    "group": "camera",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Enter deceleration one poll early",
+    "setup": "1193 approach · C-up on 3611",
+    "yaw": "Keep the wall headings",
+    "pace": "+313.792 at 1188",
+    "how": "On the 1193 reference use C-up with (−34, −128) on 3611. Follow with (0, −120), (−120, 0), then center. End the walking sequence one poll earlier.",
+    "turn": "The ordinary reflection headings stay the same on this comparison. The timing changes the start of low-loss transport, while giving up later stick turns.",
+    "speed": "Mario reaches 1200 on 3662 at +327.792267 and leaves 1188 at +313.792267. The earlier tap gains about 1.1 on this line.",
+    "limit": "An earlier C-up can also prevent the next useful walk or slide. The benefit depends on retaining the required sequence and collision positions.",
+    "refs": [
+      "bend1200.md",
+      "slide-gate.md"
     ]
   }
 ]

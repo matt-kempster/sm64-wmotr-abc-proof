@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Movement techniques · Princess’s Secret Slide</title>
+<style>
+:root{--bg:#f5f7f6;--ink:#142d35;--sub:#51666e;--muted:#61747a;--line:#dce4e3;--green:#006d61;--focus:#db742e;--mono:Consolas,'SFMono-Regular','Liberation Mono',monospace;--columns:minmax(235px,1.65fr) minmax(140px,1fr) minmax(138px,1fr) 119px 34px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Segoe UI',-apple-system,BlinkMacSystemFont,Arial,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button,select,label:has(input){cursor:pointer}
+button{background:none;border:0;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:disabled{cursor:default}
+input[type=checkbox],input[type=radio]{width:16px;height:16px;flex-shrink:0;accent-color:var(--green);margin:0}
+h1,h2,h3,h4,p{margin:0}
+a{color:var(--green)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+button:hover:not(:disabled){color:var(--green)}
+svg.ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;vertical-align:middle}
+[hidden]{display:none!important}
+.wrap{width:min(1420px,92%);margin:0 auto}
+header{background:white;border-bottom:1px solid #e8eceb}
+.bar{min-height:66px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.brand,.tools{display:flex;align-items:center}
+.brand{font-size:16px;letter-spacing:-.3px;gap:13px;font-weight:600}
+.brand b{font-size:20px;letter-spacing:-.8px}
+.brand span{border-left:1px solid #ced9d8;padding-left:15px}
+.brand svg{width:35px;height:35px}
+.tools{gap:23px;font-size:14px;font-weight:600}
+.tools button{min-height:38px}
+.tools button:last-child{border:1px solid #ced9d8;border-radius:7px;padding:0 13px}
+.hero{overflow:hidden;position:relative;background:linear-gradient(105deg,#102c36 30%,#123844 85%,#13404a);color:white}
+.hero:before{content:"";position:absolute;inset:0;background:radial-gradient(#78abb05c .8px,transparent 1px) 0 0/16px 16px;mask-image:linear-gradient(90deg,transparent 31%,black)}
+.intro{display:flex;align-items:center;position:relative;min-height:219px}
+.intro>div:first-child{z-index:1;max-width:59%;padding:30px 0 32px}
+.kicker,.aside-title,.eyebrow,.labels,.kind,.tag{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:1.25px}
+.kicker{display:flex;align-items:center;gap:10px;color:#9de6d8}
+.kicker:before{content:"";width:26px;height:3px;background:#ffb266}
+h1{font-weight:700;letter-spacing:-1.9px;line-height:1.08;font-size:clamp(37px,3.7vw,56px);margin:12px 0}
+.intro p{color:#d3e4e8;font-size:16px;max-width:565px;line-height:1.58}
+.map{position:absolute;top:0;right:-1%;height:100%;width:45%}
+.map svg{height:100%;width:100%;overflow:visible}
+.map text{fill:white;stroke:#153c45;paint-order:stroke;stroke-width:4px;letter-spacing:.2px;font-size:14px;font-weight:600}
+#track{filter:drop-shadow(0px 6px 0px #0c202a)}
+.h0,.h1,.h2,.h3,.h4{stroke:#7cd1c4;stroke-width:.42;stroke-linejoin:round}
+.h0{fill:#246664}.h1{fill:#2d807a}.h2{fill:#32908a}.h3{fill:#47a297}.h4{fill:#69bdac}
+.layout{display:grid;grid-template-columns:224px minmax(0,1fr);gap:36px;padding-top:30px;padding-bottom:45px;align-items:start}
+aside{position:sticky;top:15px;max-height:calc(100vh - 20px);overflow:auto;scrollbar-width:thin}
+.aside-title{color:var(--muted);margin:4px 0 12px 10px;letter-spacing:1.5px}
+#groups{display:grid;gap:3px}
+.group{justify-content:flex-start;gap:11px;border-radius:7px;padding:9px 10px;font-size:14px;font-weight:550;color:#34515a;text-align:left}
+.group .ico{color:#557179}
+.group:hover{background:#e7efed}
+.group b{margin-left:auto;font-size:12px;color:var(--muted);font-weight:550;font-variant-numeric:tabular-nums}
+.group[aria-pressed=true]{background:#dcefe9;color:#075f54;font-weight:650}
+.group[aria-pressed=true] .ico,.group[aria-pressed=true] b{color:var(--green)}
+.refine{border-top:1px solid #d7e0df;margin:20px 4px 0;padding:18px 6px 3px}
+.refine .aside-title{margin:0 0 12px}
+.refine label{display:flex;gap:10px;align-items:center;color:#365059;font-size:14px;padding:5px 0}
+.refine small{color:var(--muted);line-height:1.45;display:block;margin-top:6px}
+.sidebar-reset{color:var(--green);font-size:14px;font-weight:600;margin:14px 0 0 10px}
+.filters{display:flex;gap:10px;align-items:stretch}
+.search,.select,.btn{min-height:44px;background:white;border:1px solid #ccd9d8;border-radius:8px;padding:0 13px;box-shadow:0 1px 2px #102c3605}
+.search,.select{display:flex;align-items:center;gap:10px;position:relative}
+.search{flex:1;min-width:140px}
+.search svg{color:var(--muted)}
+.search input{flex:1;min-width:0;width:100%;background:transparent;border:0;outline:0;height:41px;font-size:14px}
+.search input:focus-visible{outline:0}
+.search input::placeholder{color:#677c83}
+.search:focus-within{outline:2px solid var(--green);outline-offset:1px}
+kbd{font:13px var(--mono);color:var(--sub);min-width:22px;display:inline-block;text-align:center;border:1px solid var(--line);border-radius:4px;background:#f6f8f8;padding:3px}
+.select{padding:0;gap:0;min-width:157px}
+.select>svg{pointer-events:none;position:absolute;right:12px}
+select{appearance:none;-webkit-appearance:none;border:none;width:100%;background:transparent;padding:0 34px 0 14px;height:100%;min-height:40px;font-size:14px;font-weight:550}
+.btn{font-size:14px;font-weight:600}
+.btn:hover:not(:disabled){border-color:var(--green)}
+.btn.primary,.btn.primary:hover:not(:disabled){background:#006b5e;border-color:#006b5e;color:#fff}
+.btn.primary:hover:not(:disabled){background:#04584f}
+.btn:disabled{opacity:.52}
+.status{display:flex;justify-content:space-between;align-items:center;margin:18px 1px 12px;gap:10px;color:var(--sub);font-size:13px}
+.status strong{color:var(--ink);font-size:15px}
+.status button,.textbtn{font-size:13px;font-weight:600;color:var(--green);gap:5px}
+.status button .ico{width:16px}
+.rowactions{display:flex;gap:18px}
+.list{border:1px solid #d5dfde;background:#fff;border-radius:12px;box-shadow:0 3px 8px rgba(16,44,54,.025)}
+.labels,.itemhead{display:grid;grid-template-columns:var(--columns);align-items:center;gap:12px;padding:0 19px}
+.labels{color:#526970;background:#eaf0ef;border-radius:11px 11px 0 0;line-height:1.4;min-height:42px;letter-spacing:.95px;font-size:11px}
+.labels span:first-child{padding-left:27px}
+.labels span:last-child{text-align:center}
+.labels svg.ico{width:16px}
+.item{border-top:1px solid var(--line);scroll-margin-top:12px}
+.item:last-child{border-radius:0 0 11px 11px}
+.itemhead{min-height:76px;position:relative;padding-block:13px;cursor:pointer}
+.itemhead:hover{background:#f6faf9}
+.item.open>.itemhead{background:#edf7f4}
+.item.open{box-shadow:inset 3px 0 var(--green)}
+.item.open>.itemhead{box-shadow:inset 3px 0 var(--green)}
+.itemhead button{text-align:left;justify-content:flex-start;font-weight:650;line-height:1.3;gap:10px;letter-spacing:-.19px}
+.itemhead button:after{content:"";position:absolute;inset:0}
+.itemhead button:focus-visible{outline:0}
+.itemhead button:focus-visible:after{outline:3px solid var(--focus);outline-offset:-4px}
+.itemhead button .ico{width:17px;transition:transform .15s ease;color:var(--muted)}
+.item.open .itemhead button .ico{transform:rotate(90deg);color:var(--green)}
+.itemhead small{font-size:12.5px;display:block;margin:4px 0 0;color:var(--muted);font-weight:400;letter-spacing:0;line-height:1.35}
+.reading{font-size:14px;font-weight:550;line-height:1.4;font-variant-numeric:tabular-nums}
+.pace{font-family:var(--mono);font-size:13.5px;letter-spacing:-.35px;font-weight:600}
+.badge{display:inline-flex;align-items:center;border-radius:5px;padding:4px 8px;font-size:12px;line-height:1.3;font-weight:600;width:fit-content;gap:5px}
+.badge .ico{width:14px;height:14px;stroke-width:2.2}
+.replay{background:#e1f3eb;color:#146249}
+.prepared{background:#fff0d8;color:#8a500e}
+.model{background:#e6edff;color:#354e92}
+.source{background:#f0eafa;color:#71509a}
+.pick{position:relative;z-index:1;display:grid;place-items:center;width:34px;height:36px}
+.pick input{width:17px;height:17px;cursor:pointer}
+.picked .itemhead{background:#f1f9f7}
+.detail{padding:18px 27px 23px 46px}
+.meta{display:flex;align-items:center;flex-wrap:wrap;gap:9px 18px;font-size:13px;margin-bottom:16px;color:var(--green);font-weight:600}
+.meta .ico{margin-right:6px;width:16px}
+.meta button{margin-left:auto;font-size:13px}
+.detailgrid{display:grid;grid-template-columns:1fr 1fr;gap:15px 27px}
+.detailgrid h4,.compare h4{font-size:14px;margin-bottom:4px}
+.detailgrid p,.compare p{font-size:14px;line-height:1.58;color:#354f59}
+.limit h4{color:#9c510e}
+.refs{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:baseline;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--sub)}
+.refs button{color:var(--green);font-size:13px;display:inline;text-align:left;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#94bab3}
+.refs button:hover{text-decoration-color:currentColor}
+.notice{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 14px;background:#e5f3ef;color:#194e49;border-radius:8px;margin-top:12px;font-size:13px}
+.notice button{font-weight:600;text-decoration:underline}
+.notice button:last-child{margin-left:auto}
+.blank{text-align:center;padding:36px 15px;color:var(--sub)}
+.blank .btn{margin-top:15px}
+footer{border-top:1px solid var(--line);padding:22px 0 32px;color:var(--sub);font-size:13px}
+footer .wrap{display:flex;justify-content:space-between;gap:24px}
+footer strong{font-weight:600;color:var(--ink)}
+dialog{width:min(820px,94vw);max-height:88vh;max-height:88dvh;border:0;border-radius:16px;box-shadow:0 20px 65px #0c222e30;padding:0;color:inherit;overscroll-behavior:contain}
+dialog::backdrop{background:#061d29a1}
+body:has(dialog[open]){overflow:hidden}
+dialog.wide{width:min(1140px,94vw)}
+.modalhead{display:flex;justify-content:space-between;align-items:center;gap:15px;background:white;position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line);padding:18px 24px}
+h2{font-size:22px;letter-spacing:-.6px;line-height:1.25}
+.modalhead button{flex-shrink:0;width:32px;height:32px;background:#edf2f1;border-radius:50%}
+.modalbody{padding:22px 26px 27px}
+.modalbody h3{font-size:17px;letter-spacing:-.2px;margin:18px 0 6px}
+.modalbody p{margin-bottom:11px}
+.modalbody>p{color:#3e555d}
+.modalbody .badge{margin:0 6px 0 0}
+.modalbody .search{margin:18px 0 10px}
+.reader{font-size:14.5px;overflow-wrap:anywhere;line-height:1.62}
+.reader .path{font:12px/1.5 var(--mono);margin-bottom:20px}
+.reader .paper{max-width:100%;overflow:auto;margin:13px 0}
+table{width:100%;border-collapse:collapse;font-size:13.5px;line-height:1.45}
+td,th{padding:9px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{background:#eaf2f0}
+code{font:13px var(--mono);background:#f1f4f3;border-radius:4px;padding:1px 3px;overflow-wrap:anywhere}
+.compare{display:grid;gap:18px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.compare>div{border:1px solid var(--line);padding:16px;border-radius:10px}
+.compare h3{margin-top:10px}
+.compare h4{margin-top:14px}
+.compare .meta{margin:12px 0 0}
+.compare .metric{font:600 14px var(--mono);color:var(--green);margin:0 0 5px}
+.actions td:first-child{font-family:var(--mono);overflow-wrap:anywhere}
+.mini{font-size:13px;color:var(--sub)}
+#filterButton{display:none}
+@media(max-width:1220px){.layout{grid-template-columns:200px 1fr;gap:24px}.labels,.itemhead{grid-template-columns:minmax(192px,1.6fr) minmax(118px,1fr) minmax(112px,1fr) 103px 28px;padding-inline:12px;gap:8px}.wrap{width:94%}.detail{padding-left:39px}.group{gap:8px;padding-inline:8px}.intro p{max-width:480px}}
+@media(max-width:1000px){.layout{display:flex;flex-direction:column;align-items:stretch;gap:14px;padding-top:20px}aside{display:none;position:static;max-height:none;order:1;background:#fff;padding:16px;border:1px solid var(--line);border-radius:10px}aside.visible{display:block}#groups{grid-template-columns:repeat(2,1fr)}.refine{display:inline-grid;vertical-align:top;min-width:39%;max-width:50%}main,.layout{min-width:0}main{display:contents}#filterButton{display:inline-flex}.filters{order:0}.results{order:2}.status{margin-top:2px}.intro p{font-size:15px}.tools{gap:14px}.intro>div:first-child{max-width:54%}.map{width:46%}.intro{min-height:190px}}
+@media(max-width:760px){.bar{min-height:56px}.brand{gap:8px}.brand span{font-size:13px;padding-left:10px}.tools{gap:8px}.tools button{width:34px;padding:0!important;border:0!important}.tools span{display:none}
+.wrap{width:92%}.intro>div:first-child{padding:24px 0 23px;max-width:100%}.map{position:static;width:100%;height:140px;max-width:400px;margin:-11px auto 12px}.intro{display:block}.intro p{font-size:14px}.hero:before{mask-image:linear-gradient(0deg,black,transparent)}.map text{font-size:18px}h1{font-size:34px;letter-spacing:-1.3px}
+.filters{flex-wrap:wrap;gap:8px}.filters .search{flex-basis:100%}.select{flex:1;min-width:110px}.filters .btn{padding-inline:10px;gap:5px;font-size:13px;min-height:40px}.filters select{font-size:13px;padding-left:10px}.labels{display:none}.list{background:transparent;border:0;box-shadow:none}
+.item{background:white;border:1px solid var(--line);border-radius:9px;margin-bottom:10px;overflow:hidden}
+.itemhead{grid-template-columns:1fr 1fr 30px;gap:11px 6px;padding:14px}.itemhead button{grid-column:1/3;font-size:16px}.itemhead .badge{grid-column:1/3;grid-row:3;margin-left:26px}.pick{grid-row:1;grid-column:3}.itemhead .reading{grid-row:2;padding-left:26px;font-size:13px}.itemhead .pace{grid-column:2/4;padding-left:5px}.reading:before{display:block;content:"Steering";font:600 11px/1.6 'Segoe UI',sans-serif;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}.pace:before{content:"Speed / effect"}
+.detail{padding:16px}.detailgrid,.compare{grid-template-columns:1fr}.meta button{margin-left:0}.modalhead,.modalbody{padding:17px}h2{font-size:19px}.modalbody{font-size:14px}footer .wrap{display:block}footer p{margin-bottom:8px}.refine{display:block;max-width:100%}
+}
+@media(max-width:480px){.brand span{display:none}.brand b:after{content:"  /  Field guide";font-size:14px;font-weight:500;letter-spacing:-.2px}.brand b{font-size:18px}.brand svg{width:28px;height:28px}.group{font-size:13px;padding-inline:5px;gap:6px}.group svg{display:none}.filters .btn{padding-inline:9px}.filters .btn svg{display:none}.status .rowactions{gap:10px}.intro>div:first-child{padding-bottom:17px}.map{height:125px}.kicker{font-size:10px}.status strong{font-size:14px}aside{padding:9px}.filters select{padding-right:23px}.select>svg{right:5px}.modalbody .actions{font-size:12px}td,th{padding:7px}}
+@media print{
+body,.hero{background:#fff;color:#111}.hero:before,.map,.tools,aside,.filters,.rowactions,.notice,.labels,.pick,.meta button,.refs,.itemhead .ico,dialog{display:none!important}.intro,.intro>div:first-child{min-height:0;max-width:100%;padding:8px 0}.intro p,.kicker{color:#333;max-width:none}.layout,main{display:block;padding-top:0}.wrap{width:100%}.item{break-inside:avoid;border-top:1px solid #aaa}.itemhead{padding:12px 0!important;min-height:0;display:flex;justify-content:space-between}.itemhead button{max-width:40%}.itemhead .reading:before{display:none}.list{border:0;box-shadow:none}.detail[hidden],.detail{display:block!important;padding:0 0 14px}.detailgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}.detailgrid p{font-size:11px}.detailgrid h4{font-size:12px;margin:0}.meta{font-size:11px;margin-bottom:6px}h1{font-size:28px}}
+body.basicmode .filters,body.basicmode .labels,body.basicmode aside,body.basicmode .tools,body.basicmode .status{display:none}
+body.basicmode .layout{display:block;max-width:880px}
+.basic{padding:24px;break-inside:avoid;border-top:1px solid var(--line)}
+.basic h4{margin:12px 0 3px}
+.basic .meta{margin:6px 0 12px}
+.meta a{margin-left:auto;text-decoration:underline;text-underline-offset:3px}
+@media print{.meta a{display:none}}
+</style></head>
+<body class="basicmode">
+<header><div class="wrap bar">
+<div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#0c625b"/><path d="M25 8h-9c-7 0-9 8-2 10l8 2c6 2 4 8-2 8h-9" stroke="#a2e3ce" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="25" cy="8" r="4" fill="#ffb05a" stroke="#0c625b" stroke-width="1.5"/><circle cx="11" cy="28" r="3.6" fill="#fff" stroke="#0c625b" stroke-width="1.5"/></svg><b>PSS</b><span>Princess’s Secret Slide</span></div>
+<div class="tools">
+<button id="guide" aria-label="Reading guide" title="Reading guide" data-icon="book"><span>Reading guide</span></button>
+<button id="code" aria-label="Action index" title="Action index" data-icon="code"><span>Action index</span></button>
+<button id="print" aria-label="Print filtered techniques" title="Print filtered techniques" data-icon="printer"><span>Print</span></button>
+</div></div></header>
+<section class="hero"><div class="wrap intro">
+<div><div class="kicker">Super Mario 64 &nbsp; / &nbsp; Box star research</div>
+<h1>Movement techniques</h1>
+<p>Compare @@total@@ techniques and setups for the box star without a new A press. The full controller-only route through nim’s T11 remains open.</p></div>
+<div class="map">@@map@@</div>
+</div></section>
+<div class="wrap layout">
+<aside aria-label="Technique filters" id="sidebar">
+<h2 class="aside-title">Browse by movement</h2><div id="groups"></div>
+<div class="refine"><h2 class="aside-title">A button</h2>
+<label><input type="radio" name="history" value="all" checked> All histories</label>
+<label><input type="radio" name="history" value="h"> 0.5× · Inherited A</label>
+<label><input type="radio" name="history" value="u"> 0× · A up</label>
+</div>
+<div class="refine"><h2 class="aside-title">Focus</h2>
+<label><input id="fast" type="checkbox"> Speed magnitude ≥300</label>
+<label><input id="precise" type="checkbox"> Exact ±390 or ±512</label>
+<small>Speed can be brief. Open an entry to see how much carries through.</small></div>
+<button class="sidebar-reset" data-reset hidden>Reset filters</button></aside>
+<main>
+<div class="filters">
+<label class="search" data-icon="search"><input type="search" placeholder="Search techniques, buttons, walls…" id="q" aria-label="Search techniques, buttons and walls" autocomplete="off"><kbd>/</kbd></label>
+<button class="btn" id="filterButton" aria-expanded="false" aria-controls="sidebar" data-icon="filter">Filters</button>
+<label class="select"><select id="evidence" aria-label="Filter by evidence" title="Evidence for the movement shown"><option value="all">All evidence</option><option value="replay">Controller</option><option value="prepared">Prepared</option><option value="model">Calculation</option><option value="source">Source only</option></select></label>
+<button class="btn primary" id="compare" data-icon="compare">Compare<span id="count"></span></button>
+</div>
+<div class="results">
+<div id="picked" class="notice" hidden></div>
+<div class="status"><div id="found" role="status"></div><div class="rowactions">
+<button data-reset hidden>Reset</button><button id="toggle"></button></div></div>
+<div class="list">
+<div class="labels" aria-hidden="true"><span>Technique</span><span>Steering</span><span>Speed / effect</span><span>Evidence</span><span data-icon="compare" title="Select to compare"></span></div>
+<div id="items">@@basic@@</div></div>
+</div>
+</main></div>
+<footer><div class="wrap"><p><strong>Route status · Open</strong> &nbsp; No continuous controller-only pickup or general impossibility proof yet.</p><p>nim identified T11. Kieran created the reference recordings.</p></div></footer>
+<dialog id="modal" aria-labelledby="title"><div class="modalhead"><h2 id="title"></h2><button aria-label="Close" id="close" data-icon="close"></button></div><div class="modalbody" id="content"></div></dialog>
+<template id="instructions">
+<p><strong>The goal is to break the box and collect its own star without a new A press in PSS.</strong> The timer reward is separate. No continuous input-only route from the window has been confirmed. Several prepared finishes work.</p>
+<h3>Inputs and timing</h3>
+<p><strong>0.5×</strong> starts with A already held before the warp. <strong>0×</strong> keeps A up. B, Z and camera presses remain available. Holding A can produce a jump kick or extend a bounce without sending a new A press. An entry can show both outcomes. The A filters include comparisons and exclude examples without a specified history.</p>
+<p>Stick pairs are raw signed movie bytes (X, Y). Some pairs may be difficult on a physical controller. A poll is an input update. Lower-road samples follow Kieran’s opening. Upper-road counts and prepared ticks can start elsewhere. Read the linked study before combining two recipes.</p>
+<h3>Three different measurements</h3>
+<p><strong>Facing</strong> is a signed 16-bit angle. A full turn is 65,536 units. A change of 390 is 2.14°, 512 is 2.81° and 2,048 is 11.25°. The movement table uses bins of 16. Keep the lower bits for wall reflections.</p>
+<p><strong>Velocity</strong> has horizontal XZ and vertical Y components. A negative signed speed usually means moving backward. Sliding, lateral air steering and contact can change the vector independently. <strong>Travel</strong> is the actual change in position after collision.</p>
+<p>The speed filter marks examples reaching at least 300 in magnitude at some point, including supplied and calculated cases. It makes no claim about retained speed. The exact-turn filter marks demonstrated controller adjustments of 390 or 512 in either direction. The late 390 target only applies to particular wall orders after 770. The roughly 306 launch benchmark is local to specified T11 approaches.</p>
+<h3>Evidence labels</h3>
+<div id="legend"></div>
+<h3>Using the guide offline</h3>
+<p>Search the full entries with one or more terms. Select a row to read it. Check up to three rows to compare them, even across filters. Print includes details for all filtered results. Use / to search and Esc to close a dialog. Each entry links to local study text included in this file. The action index lists named actions in the reviewed code, including ones with no normal PSS trigger.</p>
+</template>
+<script id="card-data" type="application/json">@@rows@@</script>
+<script id="reports" type="application/json">@@notes@@</script>
+<script id="action-data" type="application/json">@@actions@@</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const data=id=>JSON.parse($(id).textContent);
+const rows=data("card-data"), reports=data("reports"), actions=data("action-data");
+const icons={
+book:'M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14',
+code:'m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
+printer:'M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1',
+search:'M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5',
+right:'m9 6 6 6-6 6',down:'m6 9 6 6 6-6',close:'m6 6 12 12M6 18 18 6',
+compare:'M3 5h7v14H3zM14 5h7v14h-7z', expand:'M7 8l5-5 5 5M7 16l5 5 5-5',collapse:'m7 3 5 5 5-5M7 21l5-5 5 5',
+filter:'M3 6h18M6 12h12M9 18h6', all:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+aim:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 2v5m0 10v5M2 12h5m10 0h5M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+charge:'M14 2 4 14h7l-1 8 10-12h-7z',camera:'M3 7h4l2-3h6l2 3h4v13H3zM15.5 13a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+slide:'M3 16 21 8M3 21l18-8M4 4h5m-7 4h4m5 2 5-4-5-2',
+air:'M3 18C6 2 18 2 21 18m-5-3 5 3 1-5M2 21h5',
+wall:'M20 3v18M4 4l12 8L4 20m1-6-1 6 6 .5',
+finish:'M12 2l3 6.5L22 10l-5.2 5 .9 7-5.7-3.6L5.5 22l1.4-7L2 10l7-1.5z',
+replay:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6',
+prepared:'M9 3h6M10 3v6l-7 11h18L14 9V3M7 14h10',
+model:'M4 2h16v20H4zM8 7h8M8 12h1m6 0h1M8 17h1m6 0h1',
+game:'M8 6h8q4 0 5 6l1 6q-1 4-5-1l-1-1H8l-1 1q-4 5-5 1l1-6Q4 6 8 6M6 11h4M8 9v4m7-1h.1m2-2h.1'
+};
+const icon=id=>'<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[id==='source'?'code':id]+'"/></svg>';
+const groups={all:'All techniques',aim:'Walking & setups',charge:'Speed building',camera:'Camera & inputs',slide:'Ground slides',air:'Air & landings',wall:'Walls & rails',finish:'T11 & the box'};
+const evidence={replay:'Controller',prepared:'Prepared',model:'Calculation',source:'Source only'};
+const meanings={replay:'JP replay from normal stage entry using only controller inputs inside PSS. The castle approach can be prepared. This confirms the named movement only.',prepared:'The game demonstration starts with at least one supplied in-stage condition. Reaching it through controller input is separate.',model:'A finite geometry test or conditional arithmetic result. The text specifies any formal Rocq result and the assumptions it needs.',source:'An action branch or interaction rule from code review. A useful route to the required state has not been demonstrated here.'};
+const histories={h:'0.5× · Inherited A',u:'0× · A up',b:'0.5× and 0× compared',x:'A history unspecified'};
+const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const badge=id=>'<span class="badge '+id+'">'+icon(id)+evidence[id]+'</span>';
+const fieldNames={how:'How it works',turn:'Steering',speed:'Speed and travel',limit:'Limitations'};
+const normalize=s=>s.toLowerCase().replace(/[−–—]/g,'-').replace(/\bc[ _-]?(up|left|right|down)\b/g,'c$1').replace(/(\d),(?=\d{3}\b)/g,'$1').replace(/[_(),]/g,' ').replace(/\s+/g,' ').trim();
+const byID=new Map(rows.map(r=>[r.id,r]));
+const searchable=new Map(rows.map(r=>[r.id,normalize([groups[r.group],evidence[r.evidence],r.name,r.setup,r.yaw,r.pace,r.how,r.turn,r.speed,r.limit].join(' '))]));
+const selected=new Set(),openIDs=new Set();
+let active='all',visible=[];
+const categories=Object.keys(groups);
+const rowOrder=r=>categories.indexOf(r.group);
+rows.sort((a,b)=>rowOrder(a)-rowOrder(b));
+const queryParts=()=>normalize($('q').value).split(' ').filter(s=>s&&s!=='+');
+function filterRows(){
+  const parts=queryParts(),history=document.querySelector('input[name=history]:checked').value;
+  return rows.filter(r=>($('evidence').value==='all'||r.evidence===$('evidence').value)
+    &&(history==='all'||r.a==='b'||r.a===history)
+    &&(!$('fast').checked||r.fast)&&(!$('precise').checked||r.precise)
+    &&parts.every(s=>searchable.get(r.id).includes(s)));
+}
+function metadata(r,link=false){
+  return '<div class="meta"><span>'+icon(r.group)+groups[r.group]+'</span><span>'+icon('game')+histories[r.a]+'</span>'
+     +(link?'<a href="#'+r.id+'">Link to entry</a>':'')+'</div>';
+}
+function refs(r){
+  return '<div class="refs">Study notes '+r.refs.map((key,i)=>'<button data-ref="'+r.id+'" data-study="'+i+'">'+escape(reports[key][1])+'</button>').join('')+'</div>';
+}
+function detail(r){
+  return metadata(r,true)+'<div class="detailgrid">'+Object.entries(fieldNames).map(([key,title])=>
+    '<div class="'+key+'"><h4>'+title+'</h4><p>'+escape(r[key])+'</p></div>').join('')+'</div>'+refs(r);
+}
+function card(r){
+  const shown=openIDs.has(r.id), name=escape(r.name);
+  return '<article id="'+r.id+'" class="item'+(shown?' open':'')+'"><div class="itemhead">'
+    +'<button aria-expanded="'+shown+'" data-open="'+r.id+'" aria-controls="d-'+r.id+'">'+icon('right')+'<span>'+name+'<small>'+escape(r.setup)+'</small></span></button>'
+    +'<span class="reading">'+escape(r.yaw)+'</span><span class="reading pace">'+escape(r.pace)+'</span>'+badge(r.evidence)
+    +'<label class="pick" title="Compare '+name+'"><input type="checkbox" value="'+r.id+'" aria-label="Compare '+name+'"></label></div>'
+    +'<div class="detail" id="d-'+r.id+'" '+(shown?'':'hidden')+'>'+detail(r)+'</div></article>';
+}
+function toggleState(){
+  const any=visible.length>0,all=any&&visible.every(r=>openIDs.has(r.id));
+  $('toggle').hidden=!any;
+  $('toggle').innerHTML=icon(all?'collapse':'expand')+(all?'Collapse all':'Expand all');
+}
+function setExpanded(id,show){
+  if(show) openIDs.add(id); else openIDs.delete(id);
+  $(id).classList.toggle('open',show);
+  $(id).querySelector('button').setAttribute('aria-expanded',String(show));
+  $('d-'+id).hidden=!show;
+}
+function syncPicks(){
+  const n=selected.size;
+  document.querySelectorAll('.pick input').forEach(el=>{
+    el.checked=selected.has(el.value);
+    el.disabled=n>=3&&!el.checked;
+    el.closest('.item').classList.toggle('picked',el.checked);
+  });
+  $('count').textContent=n?'('+n+')':'';
+  $('picked').hidden=n===0;
+  $('picked').innerHTML=Array.from(selected,id=>'<button data-remove="'+id+'" title="Remove from comparison">'+escape(byID.get(id).name)+' ×</button>').join('')+'<button data-clear>Clear all</button>';
+}
+function render(){
+  const available=filterRows();
+  visible=available.filter(r=>active==='all'||r.group===active);
+  document.querySelectorAll('[data-group]').forEach(el=>{
+    const g=el.dataset.group;
+    el.setAttribute('aria-pressed',String(g===active));
+    el.querySelector('b').textContent=available.filter(r=>g==='all'||r.group===g).length;
+  });
+  $('items').innerHTML=visible.map(card).join('')||'<div class="blank"><h3>No matching techniques</h3><p>Try a different term or remove a filter.</p><button class="btn" data-reset>Show all techniques</button></div>';
+  $('found').innerHTML='<strong>'+visible.length+(visible.length===1?' technique':' techniques')+'</strong>'+(visible.length===rows.length?'':' of '+rows.length);
+  const clean=active==='all'&&!$('q').value&&!$('precise').checked&&!$('fast').checked&&$('evidence').value==='all'&&document.querySelector('input[name=history]:checked').value==='all';
+  document.querySelectorAll('.rowactions [data-reset],aside [data-reset]').forEach(el=>el.hidden=clean);
+  toggleState();syncPicks();
+}
+function reset(){
+  active='all';$('q').value='';$('evidence').value='all';
+  $('fast').checked=$('precise').checked=false;
+  document.querySelector('input[name=history][value=all]').checked=true;
+  render();
+}
+function show(title,body,wide=false){
+  $('title').textContent=title;
+  $('content').innerHTML=body;
+  $('modal').classList.toggle('wide',wide);
+  if(!$('modal').open)$('modal').showModal();
+  $('modal').scrollTop=0;
+}
+function compare(){
+  if(selected.size<2){
+    show("Compare techniques",'<p>Check two or three rows to compare inputs, steering, speed and limitations side by side. Selections stay in place when you change a filter.</p><h3>Try a comparison</h3><p>See which high-speed turns last into the next movement.</p><button class="btn primary" data-demo>Compare three fast turns</button>');
+    return;
+  }
+  const columns=Array.from(selected,id=>{
+    const r=byID.get(id);
+    const metric=k=>k==='turn'?r.yaw:k==='speed'?r.pace:'';
+    return '<div>'+badge(r.evidence)+'<h3>'+escape(r.name)+'</h3>'+metadata(r)+Object.entries(fieldNames).map(([k,t])=>'<div class="'+k+'"><h4>'+t+'</h4>'+(metric(k)?'<p class="metric">'+escape(metric(k))+'</p>':'')+'<p>'+escape(r[k])+'</p></div>').join('')+'</div>';
+  }).join('');
+  show("Compare techniques",'<div class="compare" style="--n:'+selected.size+'">'+columns+'</div>',true);
+}
+function index(){
+  show('Action index','<p>The code review lists 233 named actions across seven groups and 229 dispatcher labels. Two slide requests are resolved before dispatch. Two other identifiers have no corresponding case.</p>'
+    +'<p class="mini">A code label does not show controller access. Normal PSS has no placed shell, pole, swimming area, rotating platform, enemy, lava, wind or hangable ceiling to trigger those moves. A fresh A press for a wall kick or new jump is outside both histories.</p>'
+    +'<label class="search">'+icon('search')+'<input type="search" id="lookup" placeholder="Search action or group…" aria-label="Find an action"></label><p id="actionCount" class="mini" role="status"></p><table class="actions"><thead><tr><th>Action</th><th>Group</th><th>Case line</th></tr></thead><tbody id="actionList"></tbody></table>');
+  function list(){
+    const needle=normalize($('lookup').value),matches=Object.entries(actions).filter(([n,[group]])=>normalize(n+' '+group).includes(needle));
+    $('actionCount').textContent=matches.length+' of 233 · Case lines refer to src/game/mario_actions_[group].c';
+    $('actionList').innerHTML=matches.map(([name,[group,line]])=>'<tr><td>'+escape(name)+'</td><td>'+escape(group)+'</td><td>'+escape(line)+'</td></tr>').join('');
+  }
+  list();$('lookup').oninput=list;$('lookup').focus();
+}
+function study(key){
+  const [path,title,body]=reports[key];
+  const inline=line=>escape(line).replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>');
+  const content=body.split(/\n\s*\n/).map(block=>{
+    if(block.startsWith('##'))return '<h3>'+inline(block.replace(/^#+ /,''))+'</h3>';
+    if(block.startsWith('|')&&block.includes('---')){
+      const table=block.split('\n').filter(line=>line.startsWith('|')).map((line,i)=>{
+        if(i===1)return '';
+        const tag=i?'td':'th';
+        return '<tr>'+line.trim().slice(1,-1).split('|').map(cell=>'<'+tag+'>'+inline(cell.trim())+'</'+tag+'>').join('')+'</tr>';
+      }).join('');
+      return '<div class="paper"><table>'+table+'</table></div>';
+    }
+    return '<p>'+inline(block).replaceAll('\n','<br>')+'</p>';
+  }).join('');
+  show(title.replaceAll('`',''),'<div class="reader"><p class="path">'+escape(path)+'</p><p class="mini">Offline study text · Original study scope and figures. Newer comparisons may extend earlier results. Links and command blocks omitted.</p>'+content+'</div>');
+}
+document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon)));
+document.querySelector('.select').insertAdjacentHTML('beforeend',icon('down'));
+$('groups').innerHTML=categories.map(g=>'<button class="group" data-group="'+g+'">'+icon(g)+groups[g]+'<b></b></button>').join('');
+$('guide').onclick=()=>{
+  show('Reading guide',$('instructions').innerHTML);
+  $('legend').innerHTML=Object.entries(meanings).map(([e,text])=>'<p>'+badge(e)+text+'</p>').join('');
+};
+$('code').onclick=index;
+$('close').onclick=()=>$('modal').close();
+$('modal').onclick=e=>{
+  if(e.target!==$('modal'))return;
+  const rect=$('modal').getBoundingClientRect();
+  if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)$('modal').close();
+};
+$('print').onclick=()=>window.print();
+$('filterButton').onclick=()=>$('filterButton').setAttribute('aria-expanded',String($('sidebar').classList.toggle('visible')));
+$('compare').onclick=compare;
+$('toggle').onclick=()=>{
+  const showSome=visible.some(r=>!openIDs.has(r.id));
+  visible.forEach(r=>setExpanded(r.id,showSome));toggleState();
+};
+document.addEventListener('keydown',e=>{
+  if(e.key==='/'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!$('modal').open&&e.target.tagName!=='INPUT'){
+    e.preventDefault();$('q').focus();
+  }
+});
+document.addEventListener('click',e=>{
+  const button=e.target.closest('button');
+  if(!button)return;
+  const a=button.dataset;
+  if(a.group){active=a.group;render()}
+  if(a.open){setExpanded(a.open,!openIDs.has(a.open));toggleState()}
+  if(a.reset!==undefined)reset();
+  if(a.ref)study(byID.get(a.ref).refs[Number(a.study)]);
+  if(a.remove){selected.delete(a.remove);syncPicks()}
+  if(a.clear!==undefined){selected.clear();syncPicks()}
+  if(a.demo!==undefined){selected.clear();['fixed','crouch','paired'].forEach(id=>selected.add(id));syncPicks();compare()}
+});
+$('q').oninput=render;
+document.addEventListener('change',e=>{
+  if(e.target.matches('.pick input')){
+    if(e.target.checked&&selected.size<3)selected.add(e.target.value);
+    else selected.delete(e.target.value);
+    syncPicks();
+  }else if(e.target.matches('#evidence,aside input'))render();
+});
+render();
+document.body.classList.remove("basicmode");
+function deepLink(){
+  const id=location.hash.slice(1);
+  if(!byID.has(id))return;
+  if(!$(id))reset();
+  setExpanded(id,true);toggleState();$(id).scrollIntoView({block:'start'});
+}
+window.addEventListener('hashchange',deepLink);deepLink();
+</script>
+</body></html>
