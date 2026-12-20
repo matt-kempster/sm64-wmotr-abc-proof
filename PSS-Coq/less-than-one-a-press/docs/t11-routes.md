@@ -1,6 +1,8 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
-**[Approach to 1193](joint-landing.md#changing-the-approach-to-1193).** The controller can skip 1193 via 1192 → 1037 or 1192 → 1038 → 1190. Keeping 1193 can deliver +312.692261 on 1188. Supplying yaw −7617 after 3676 moves the turn to 1189 with that speed and the demonstrated −14033 facing, but 91.959 units from the working exit. Mario turns on 1037 before T11. Changing the approach to 1200 is the next candidate.
+**[Changing the approach to 1200](bend1200.md).** Controller inputs via 1015 give +327.314 at 1200 with yaw +13648. The 1203 bypass reaches 1193 at −303.884. One C-left input on 3604 changes the 3626 walking heading by 591 units and reroutes Mario to 1202. The extra turn 1200 → 1027 → 1193 required a supplied heading. A separate supplied shortcut via 1194 reaches 1189 within 0.106 XZ units of the working exit but misses the heading by 2532 and turns on 1037. No controller-only T11 launch or pickup here.
+
+**[Approach to 1193](joint-landing.md#changing-the-approach-to-1193).** The controller can skip 1193 via 1192 → 1037 or 1192 → 1038 → 1190. Keeping 1193 can deliver +312.692261 on 1188. Supplying yaw −7617 after 3676 moves the turn to 1189 with that speed and the demonstrated −14033 facing, but 91.959 units from the working exit. Mario turns on 1037 before T11.
 
 **[Gameplay comparison at 3690](joint-landing.md#gameplay-comparison-at-3690).** The same inherited-A inputs lead to a turn on 1045, a collision with 763 and a fall with zero stars on the controller branch. With speed and facing supplied once after 3690, Mario lands on 1033, steers an airborne butt slide, ground-pounds the box and collects its star on 3867. Both JP level-select captures match the window-entry replay from sample 34 through their respective fade-outs.
 

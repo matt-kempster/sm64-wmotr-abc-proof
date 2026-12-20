@@ -104,7 +104,7 @@ The controller can produce **+312.6922607421875**, one binary32 step above the l
 | Supply yaw −7617 | 1189 | +312.692261 | −14033 | 1936.054 | −5739.961 |
 | Supply yaw −7616 | 1189 | +312.692261 | −14034 | 1935.824 | −5740.351 |
 
-Both supplied cases turn on 1037 on 3680. The exact-heading exit is 46.747 units east and 79.190 units downhill of the successful 3690 position, a gap of **91.959**. The 3690 speed interval is position-specific. The next target is a different approach to 1200 that changes the departure angle toward 1193, or avoids that turn. Repeating the same ordinary wall order from yaw 0 cannot repair the heading.
+Both supplied cases turn on 1037 on 3680. The exact-heading exit is 46.747 units east and 79.190 units downhill of the successful 3690 position, a gap of **91.959**. The 3690 speed interval is position-specific. The [1200 follow-up](bend1200.md) tests different incoming walls, neighboring walls, inserted reflections and heading changes from the controller.
 
 ### Search limits and reproduction
 
