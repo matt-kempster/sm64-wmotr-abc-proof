@@ -4,7 +4,7 @@ The [route report](../README.md) distinguishes controller replays, trials that s
 
 ## Offline movement reference
 
-Open `build/pss-tyler/techniques.html` from the workspace. The page is a single portable file with its own floor diagram, 58 embedded study texts and a searchable 233-action index. No server, game data or network connection is needed to read it. Select a technique for its inputs, direction changes, speed and limitations. Check up to three entries to compare them. Print includes all currently filtered entries. The unfiltered list remains readable without JavaScript.
+Open `build/pss-tyler/techniques.html` from the workspace. The page is a single portable file with its own floor diagram, 61 embedded study texts and a searchable 233-action index. No server, game data or network connection is needed to read it. Select a technique for its inputs, direction changes, speed and limitations. Check up to three entries to compare them. Print includes all currently filtered entries. The unfiltered list remains readable without JavaScript.
 
 The page covers the [techniques](techniques.md) used or considered in this project, including local tests that failed to connect. A controller badge covers the described movement. A prepared badge marks an in-stage intervention. Calculations and source rules have separate labels. In particular the +390 facing correction after 770, the speed at a 1189 exit and the launch speed at T11 are three different requirements. The [route report](t11-routes.md) tracks the remaining connections.
 

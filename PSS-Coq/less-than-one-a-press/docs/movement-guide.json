@@ -698,6 +698,66 @@
     ]
   },
   {
+    "id": "chutereturn",
+    "group": "air",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Return to the chute after freefall",
+    "setup": "Tight 7716 · steer on 3615",
+    "yaw": "Fixed facing · shift sideways",
+    "pace": "−373.751 → −372.887",
+    "how": "On the tight 982 return use (123, 18) on 3603, tap C-up with (0, −120) on 3607 and repeat that stick without C-up once. Center until freefall on 3614. Aim (−23, 118) on 3615.",
+    "turn": "The stick changes X velocity by only −1.361. That is enough to get the wall correction and land on 782. A separate return on the other side reaches 778.",
+    "speed": "The fastest immediate return kept −372.887. A second air update also works. From the same drop use center then (−15, −35) to land at −368.731, or add B on the second poll for dive slide at −353.731.",
+    "limit": "The slope forces a slide. None of the 82 immediate returns allowed a walk in the tested inputs. In 7,790 follow-ups per A history the second butt-slide update was always below 100 speed magnitude.",
+    "refs": [
+      "../instrumentation/fast-reset/air-landing.md",
+      "drop-direction.md"
+    ]
+  },
+  {
+    "id": "eastflight",
+    "group": "air",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "East exit without C-up",
+    "setup": "Walk past 696 · hold (0, 110)",
+    "yaw": "−5879 facing · sideways control",
+    "pace": "−356.284 → −321.284",
+    "how": "Use the east walking approach in the finish room. End with (−29, −128) on 3632 to enter freefall. Use (0, 110) for 41 updates. The first-person request and input stay clear.",
+    "turn": "The last walking stick chooses the facing. Ordinary air inputs then alter velocity. Changing the stick to (−120, 0) or (120, 0) on 3633 gives X velocities +181.018 and +197.689 respectively.",
+    "speed": "Net horizontal travel stayed above 321 each update after launch. Changing the last walk to (−23, −124) and holding (60, 110) passes 175.344 horizontal units from T11 at −322.501.",
+    "limit": "That close pass is at Y −6396, over 4,000 below the road. None of the 994 tested flights per A history landed through 3667.",
+    "refs": [
+      "../instrumentation/fast-reset/unlocked_chain.md",
+      "drop-direction.md"
+    ]
+  },
+  {
+    "id": "cornerwalk",
+    "group": "air",
+    "evidence": "replay",
+    "a": "h",
+    "fast": true,
+    "precise": false,
+    "name": "Jump kick and pinned walk on 1787",
+    "setup": "B twice · three neutral polls · aim",
+    "yaw": "−5984 → −6392 → −4344",
+    "pace": "−348.129 → −345.929",
+    "how": "From the east approach through 3630 hold (0, 127) on 3631–3634, with B only on 3631 and 3633. Use (0, 110) through the landing on 3641, then center for three updates. Hold inherited A throughout.",
+    "turn": "Aim (−58, −127) on 3645. The walk turns 408 units while 696 and 732 hold Mario still. Use (120, 0) on 3646 to turn 2,048 more in the opposite direction and enter freefall.",
+    "speed": "Mario retains −348.129 through the neutral inputs and walks at −347.029. The next turn leaves at −345.929. B with (0, 110) on 3645 instead gives another jump kick at −347.179.",
+    "limit": "A fourth neutral poll stops Mario. Of 456 representative aims, 75 walked with zero displacement and 381 left the ledge immediately. Both continuations are too low for the tested return to T11.",
+    "refs": [
+      "../instrumentation/fast-reset/unlocked_chain.md",
+      "drop-direction.md"
+    ]
+  },
+  {
     "id": "aircontrol",
     "group": "air",
     "evidence": "replay",
@@ -711,8 +771,9 @@
     "how": "Aim across the facing axis while using ordinary air control. The game rebuilds velocity from the current forward speed and the stick each update. Aim forward or backward instead to change the speed term.",
     "turn": "Sideways speed is 10 × stick fraction × sin(relative yaw). At forward speed at least 306 this tilts the velocity by less than 1.88°. Repeating the input does not accumulate a facing turn.",
     "speed": "The longitudinal stick term is up to ±1.5. At high speed, speed first approaches zero by 0.35, then gets the stick term, then loses 1 forward or gains 2 toward zero backward. Sideways and longitudinal maxima compete.",
-    "limit": "A wall can absorb the displacement. Of 243 simulated fast drops after 770 → 779 → 770, the best initial heading was still 61.994° from T11. That diagnostic excludes later collisions.",
+    "limit": "After 1188, aiming forward raises speed from +304.311 to +306.079 while still above T11. Mario travels farther away every update. The 785 → 1140 drop starts at +312.456 but 654 below the road.",
     "refs": [
+      "drop-direction.md",
       "slide-gate.md",
       "yaw-costs.md"
     ]
