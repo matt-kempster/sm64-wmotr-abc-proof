@@ -1,5 +1,7 @@
 # Steering at speed in Princess’s Secret Slide
 
+The [390-unit comparison](steering-390.md) adds controller-confirmed walking, braking, kick and rollout examples. The earlier +499 result holds for a fixed dive landing. Changing the landing stick as well gives +512. The new Fixed Camera setting expands the exact angles available from one position within the existing walking bound.
+
 **Classify the action before searching the walls.** A missed heading can mean an unavailable action, an impossible integer angle, insufficient speed on the next update, or good velocity absorbed by a wall. Check the action flags and final collision result before applying an angle or speed exclusion.
 
 The [writer inventory](technique-index.md#facing-changes-by-access-condition) classifies 76 direct writes across 59 functions. The [controller guide](techniques.md) gives the inputs, and the [1201 study](yaw1201.md) defines the two example orders. The 0.5× comparison inherits A before the normal PSS window warp. The 0× comparison keeps A up. Both can use fresh B and Z. A castle approach can be prepared. Nothing in the controller checks assigns Mario an in-stage position, action, velocity or yaw.

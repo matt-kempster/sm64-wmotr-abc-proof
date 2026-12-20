@@ -1,5 +1,7 @@
 # Movement techniques in Princess’s Secret Slide
 
+**[New steering comparisons](steering-390.md).** Test Fixed Camera with R before the last walk, the last air stick together with the first slide stick, and Z with C-up to brake after a crouch-slide turn. The paired dive inputs reach both ±512 endpoints with speed magnitude above 356 on rollout. For a first slide after a wall turn, use the stored slide yaw as well as the current facing and velocity.
+
 **There are three separate questions.** Can the player choose a facing? Will Mario actually travel that way? Can he keep that movement until the next useful contact? The [1201 test](yaw1201.md) gives different answers to all three. Use the [route inventory](t11-routes.md) for the outcomes at nim’s T11, first identified by nim. Kieran provided the T11 and speed-building recordings that informed this work.
 
 The route starts at the normal window warp after a possibly prepared castle approach. Keep A held from before entry for 0.5× or up for 0×. A release is permanent. Controller results below are JP replays. A supplied position, angle or action is a separate experiment. Only collecting the star spawned by the target box completes the task.

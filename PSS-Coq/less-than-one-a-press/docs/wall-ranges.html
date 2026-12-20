@@ -29,13 +29,14 @@ td:first-child,th:first-child{text-align:left}tr.chosen{background:#fff1d9}
 <div class="filters">
 <label>Wall<select id="wall"></select></label>
 <label>A history<select id="held"><option value="held">Inherited</option><option value="up">A up</option><option value="both">Both</option></select></label>
-<label>Update<select id="kind"><option value="turn">Turn match</option><option value="all">All updates</option><option value="change">Change</option></select></label>
+<label>Update<select id="kind"><option value="turn">Turn match</option><option value="all">All updates</option><option value="change">Change</option><option value="technique">Steering examples</option></select></label>
 <label style="flex-grow:1.6">Action<select id="action"></select></label>
 <label>Min |speed|<input type="number" min="0" value="0" id="speed"></label>
 <label>Yaw<input type="number" min="-32768" max="32767" placeholder="Any" id="yaw"></label>
 <label>Heading<input type="number" min="-32768" max="32767" placeholder="Any" id="heading"></label>
 </div>
 <div id="facts"></div>
+<button id="steer" class="primary">Inspect ±390 and ±512 steering</button>
 <p class="hint" id="rule"></p>
 <div class="filters"><button id="reset">1189 turns</button><button id="kick">Jump kick</button><button id="land">Freefall landing</button><button id="air">Airborne butt slide</button><button id="walk">Fast walking</button></div>
 <aside id="status"></aside>
@@ -92,6 +93,12 @@ function render(){
     $("facts").innerHTML=row?[["Normal yaw",signed(row[0])],["Ordinary facing",runs(row[1])],["Heading at +speed",runs(row[2])],["Heading at −speed",runs(row[3])]].map(([a,b])=>"<div><strong>"+a+"</strong><span>"+b+"</span></div>").join(""):"";
     $("rule").textContent=row?"These conditional limits apply before or after an ordinary turn. Heading ranges step by 16 and require aligned velocity. A dot marks walls with JP pushes.":"Select a wall to show its ordinary angular limits.";
     matches=lookup(data,k,val("held"),val("kind"),+val("speed"),optional("yaw"),optional("heading"),val("action"));
+    if(val("kind")==="technique"){
+        const sample={kick:3630,roll:3604,brake:3626,fixed:3626};
+        matches=matches.filter(({name,p})=>/^(kick|roll|brake|fixed)-(plus|minus)(390|512)-/.test(name)
+            && sample[name.split("-")[0]]===p[0]);
+        $("rule").textContent="The labels give the inherited-A facing changes. Choose A up to compare the same inputs. Fixed uses the Fixed Camera pause setting from entry. Select a row to see the sticks and following speed.";
+    }
     offset=0;
     const pairs=new Set(matches.filter(r=>r.p[6]!=null).map(r=>r.p[5]+"/"+r.p[6]));
     $("status").textContent=matches.length?matches.length+" matching updates · "+pairs.size+" distinct facing and moving heading pairs · "+new Set(matches.map(r=>r.name)).size+" replay segments":"No matching JP update in this sample. Reachability is open.";
@@ -99,8 +106,8 @@ function render(){
     show();
 }
 function show(){
-    const rows=matches.slice(offset,offset+40).map(({name,p},j)=>tr(['<button data-pick="'+(offset+j)+'">'+name+"</button>",p[0],p[3],num(p[4]),pair(p[12],p[5]),pair(p[13],p[6]),signed(p[7]),p[2]||"—"]));
-    $("results").innerHTML=table(["Inspect replay","Sample","Action","Speed","Facing","Heading","Displacement","Turn"],rows);
+    const rows=matches.slice(offset,offset+40).map(({name,p},j)=>tr(['<button data-pick="'+(offset+j)+'">'+name+"</button>",p[0],p[3],num(p[4]),signed(wrap(p[5]-p[12])),pair(p[12],p[5]),pair(p[13],p[6]),signed(p[7]),p[2]||"—"]));
+    $("results").innerHTML=table(["Inspect replay","Sample","Action","Speed","Δ yaw","Facing","Heading","Displacement","Turn"],rows);
     $("results").scrollTop=0;
     $("prev").disabled=!offset;$("next").disabled=offset+40>=matches.length;
     $("count").textContent=matches.length?(offset+1)+"–"+(offset+rows.length)+" of "+matches.length:"0";
@@ -162,6 +169,7 @@ for(const id of ["wall","held","kind","action","speed","yaw","heading"]) $(id).o
 $("reset").onclick=()=>preset(1189,"turn"); $("kick").onclick=()=>preset(0,"all","jump kick",300);
 $("land").onclick=()=>preset(0,"all","freefall land",300); $("air").onclick=()=>preset(0,"all","butt slide air");
 $("walk").onclick=()=>preset(0,"all","walking",300);
+$("steer").onclick=()=>preset(0,"technique");
 $("prev").onclick=()=>{offset-=40;show()};$("next").onclick=()=>{offset+=40;show()};
 $("results").onclick=e=>{if(e.target.dataset.pick!=null) inspect(+e.target.dataset.pick)};
 $("list").onclick=e=>{

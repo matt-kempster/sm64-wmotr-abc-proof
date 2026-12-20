@@ -59,6 +59,15 @@ f.held.value="up";page.render();
 assert.equal(page.get()[0].name,"batch2-1181-up");
 f.kick.onclick();assert(page.get().some(({p})=>p[5]!==p[12] || p[6]!==p[13]));
 f.air.onclick();assert(page.get().some(({p})=>p[5]!==p[12]));
+f.steer.onclick();
+assert.equal(page.get().length,8);
+for(const {name,p} of page.get()){
+    const [,dir,units]=name.match(/(plus|minus)(390|512)/);
+    assert.equal(g.wrap(p[5]-p[12]),(dir==="plus"?1:-1)*Number(units));
+    assert(p[4] < -350);
+}
+f.held.value="up";page.render();
+assert.equal(page.get().filter(({p})=>Math.abs(p[4])<100).length,2);
 f.reset.onclick();page.inspect(0);
 assert(f.answer.textContent.includes("+8241"));
 f.sign.value="-";page.check();assert(f.edits.textContent.includes("wrong entry speed sign"));
