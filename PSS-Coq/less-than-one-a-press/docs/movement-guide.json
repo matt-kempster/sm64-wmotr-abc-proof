@@ -1,0 +1,1381 @@
+[
+  {
+    "id": "walk",
+    "group": "aim",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": true,
+    "name": "Charged backward walk",
+    "setup": "Analog stick · flat ground",
+    "yaw": "±2,048 per update",
+    "pace": "−384 to −352",
+    "how": "After the 982 charge, reach the flat landing at 3606. Aim over several walking updates, then choose a final stick relative to the current camera. The game takes the shortest signed turn toward the intended yaw.",
+    "turn": "The stick table offers 7,784 nonzero directions before camera rotation. Across different prefixes ending on 3607–3636, JP replays reached every one of the 65,536 facings with each A history. A single walk turns at most 11.25°.",
+    "speed": "At high negative speed a flat walk costs about 1.1 magnitude per update. Positive walking speed is capped at +48 before slope effects. A backward walk moves roughly opposite the facing.",
+    "limit": "The final positions and timings vary. In 39 selected examples the last walk had zero net XZ travel. On a separate 4,096-bin test only 128 selected walkers retained their exact yaw through the chute mouth.",
+    "refs": [
+      "heading-control.md",
+      "yaw-costs.md"
+    ]
+  },
+  {
+    "id": "deadzone",
+    "group": "aim",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Neutral stick threshold",
+    "setup": "Stick 7 vs 8 · walk",
+    "yaw": "Stop or keep aiming",
+    "pace": "0 vs −362.884",
+    "how": "At fast44 sample 3626 compare (7, 0) and (8, 0). With no new A press and no analog input above the dead zone, Mario sets INPUT_UNKNOWN_5 (0x20). Holding A from before entry still allows this.",
+    "turn": "At 7, Mario follows the neutral branch into standing against the wall here. At 8, the analog branch preserves walking and its camera-relative aim.",
+    "speed": "The nonzero input preserves an existing charge at −362.884. The neutral branch stops Mario on this particular walk.",
+    "limit": "On a moving landing, neutral can instead preserve velocity. Identify the current action, wall state and first-person bit before applying the 7/8 rule.",
+    "refs": [
+      "../instrumentation/fast-reset/flags.md",
+      "yaw-costs.md"
+    ]
+  },
+  {
+    "id": "neutral",
+    "group": "aim",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Neutral landing drift",
+    "setup": "Last air stick → three neutral polls",
+    "yaw": "75 X units · fixed yaw",
+    "pace": "−371.040",
+    "how": "On the alternate 982 return, aim (126, −70) or (−128, 71) on the final air update 3603. Use (7, 0) for 3604–3606 to keep the lateral component through the moving landing. Aim again on 3607.",
+    "turn": "The two endings are 75 X units apart at the same −32768 facing. C-up with (127, 0) then splits the later approach between walls 1007 and 1008. At the chute, 11.4375 units separated walking from sliding on a different line.",
+    "speed": "Both retain −371.039551. Using (8, 0) instead costs about 21.82 on this setup. A separate wall landing retained 19.043 more magnitude with neutral, but only traveled 24.266 per poll along the wall.",
+    "limit": "A fourth neutral poll can stop Mario. The number of moving landing updates and the wall pushes determine how long this works.",
+    "refs": [
+      "neutral-position.md",
+      "yaw-costs.md"
+    ]
+  },
+  {
+    "id": "sidestep",
+    "group": "aim",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Sidestep and rear-wall reset",
+    "setup": "Wall 735 · braking entry",
+    "yaw": "Wall normal + 32,768",
+    "pace": "−376.784 at chute",
+    "how": "While walking against a wall, the sidestep can save the wall-relative facing. When the action state is 1, beginning braking restores the saved value. On the fast rear return, keep a nonzero stick on the following update.",
+    "turn": "Wall 735 sets facing to zero. C-up on 3607 with (−128, −128) or (11, −39), then (0, −120) and center, changes position enough to turn on 1135 or 1139. The resulting facings are +15514 and +6614.",
+    "speed": "Both reach the chute at −376.783966. The two turns yield +353.784 and +352.784. The wall push can cap a positive speed at +6.",
+    "limit": "Centering on 3608 stops this example. A chosen pre-wall heading can disappear when braking restores the saved facing.",
+    "refs": [
+      "../instrumentation/fast-reset/README.md",
+      "yaw-costs.md"
+    ]
+  },
+  {
+    "id": "front",
+    "group": "aim",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Front platform turnaround",
+    "setup": "Finish room · Z = 5271",
+    "yaw": "Earlier reversal",
+    "pace": "−358.168 at chute",
+    "how": "Use the platform front for the turnaround instead of traveling all the way to the back wall. Vary the final airborne stick to land against its front and pass through the neutral update.",
+    "turn": "4,148 of 65,536 sampled final sticks kept this front alignment. A separate westward turn had four positive updates starting at +358.882.",
+    "speed": "This saves three updates to the chute mouth but arrives at −358.168 versus −376.782 via the back. At the bend the comparison is −341.168 versus −360.782.",
+    "limit": "The shorter path pays a larger speed cost during the turnaround. The conditional mouth bound below 360.51 covers the stated timing and lateral assumptions only.",
+    "refs": [
+      "speed.md",
+      "../instrumentation/early-turn/README.md"
+    ]
+  },
+  {
+    "id": "earlywalk",
+    "group": "aim",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Earlier walking turn",
+    "setup": "Release one charge cycle early",
+    "yaw": "More walks before chute",
+    "pace": "−383.399 on 3605",
+    "how": "Move the release earlier and shorten the rear approach to be walking by 3605. Spend several walking updates turning before the last C-up input.",
+    "turn": "A direct turn from −32768 toward −5673 needs at least 14 ordinary walking adjustments at 2048 each. The earlier release gives time to start that turn. Starting on 3594 and turning west reached −5673 on the road at −357.884.",
+    "speed": "The early walk reached about −383.399. Each ordinary negative walk spends about 1.1. Under the stated rear-position and speed assumptions the ordinary backward turn is bounded by 364.671 at the mouth.",
+    "limit": "On the tested shortest turn Mario leaves the usable floor. Extra steering time alone does not provide enough width for the turn.",
+    "refs": [
+      "../instrumentation/fast-reset/walk3605.md",
+      "../instrumentation/fast-reset/walk5841.md",
+      "speed.md"
+    ]
+  },
+  {
+    "id": "idle",
+    "group": "aim",
+    "evidence": "source",
+    "a": "x",
+    "fast": false,
+    "precise": false,
+    "name": "Idle and turnaround resets",
+    "setup": "Analog exit · slow setup",
+    "yaw": "Copy intended yaw",
+    "pace": "+8 or below 18",
+    "how": "On an eligible idle exit, move the stick to copy intended yaw directly. The turnaround helper also assigns an intended facing at particular stages of the turn.",
+    "turn": "An immediate copy can exceed the ordinary 2048-unit walking adjustment. This is useful for setting up a new approach after stopping.",
+    "speed": "The normal stationary step zeroes speed. The documented turnaround branches set +8 or reverse a positive speed below 18.",
+    "limit": "A high-speed arrival does not establish that the copy executes before speed is lost. A sign-dialog exit is a separate case.",
+    "refs": [
+      "techniques.md",
+      "yaw-costs.md"
+    ]
+  },
+  {
+    "id": "steep",
+    "group": "aim",
+    "evidence": "source",
+    "a": "x",
+    "fast": false,
+    "precise": false,
+    "name": "Steep-floor push",
+    "setup": "Steep slope · automatic",
+    "yaw": "Floor-relative reset",
+    "pace": "±16",
+    "how": "When the steep-floor push runs, the floor angle determines which way Mario faces and which sign the speed takes.",
+    "turn": "A floor-relative assignment can replace the old heading in one step. It depends on the local normal and the incoming orientation.",
+    "speed": "The push assigns magnitude 16 on the reviewed branches.",
+    "limit": "This can set up a later charge. It cannot carry a speed of 300 through that assignment. No useful fast PSS transfer is known from it.",
+    "refs": [
+      "techniques.md",
+      "yaw-costs.md"
+    ]
+  },
+  {
+    "id": "cturn",
+    "group": "camera",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "C-button camera offset",
+    "setup": "C-left or C-right before aiming",
+    "yaw": "−591 or +767 in test",
+    "pace": "−362.884",
+    "how": "Change the camera before the final walking stick. On the bend example, vary the C-left or C-right tap at 3604 and compare the walk on 3626.",
+    "turn": "No tap gives −5919. C-left gives −6510 and C-right gives −5152. C-left changes the subsequent turn from 1009 → 1203 to 1007 → 1202.",
+    "speed": "All three walks read −362.884 on this comparison. The C-left branch reaches 1202 at −312.884.",
+    "limit": "A camera turn changes the input reference. An action must still use the stick. The C-right route later stops at 698.",
+    "refs": [
+      "bend1200.md",
+      "heading-control.md"
+    ]
+  },
+  {
+    "id": "fixed",
+    "group": "camera",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": true,
+    "name": "Fixed Camera with R",
+    "setup": "Pause setup → R → C-up",
+    "yaw": "Exact ±390",
+    "pace": "−359.099",
+    "how": "At idle after the warp, use Start, three centers, down, center, down, center, right, two centers, Start, center. Down is (0, −100) and right is (100, 0). This selects Fixed Camera. Exclude these menu polls from movie numbering.",
+    "turn": "On batch2-1181 hold R on 3608–3625 then release and use C-up (−124, −15) on 3626 for +390. For −390 hold R on 3616–3625 then C-up (−125, −79). Follow with (0, −120) and center. The available last-walk facings grew from 427 to 3,866.",
+    "speed": "Both turns leave −359.099. The +390 line leaves its last 770 turn at +341.099 and yaw −27014. One different R timing produces the added 1056 → 1014 → 1200 order.",
+    "limit": "These turns occur before the last 770. With deceleration already locked, R from 3630–3670 changed the camera by 8004 at 3665 while motion stayed identical.",
+    "refs": [
+      "steering-390.md"
+    ]
+  },
+  {
+    "id": "lock",
+    "group": "camera",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "C-up deceleration",
+    "setup": "C-up tap · negative walk",
+    "yaw": "No stick turn",
+    "pace": "−1 magnitude / poll",
+    "how": "Tap C-up on the final backward walk. The camera sets CAM_MOVE_C_UP_MODE (0x2000) after Mario moves. On the next input poll, an eligible action rebuilds INPUT_FIRST_PERSON (0x10). Negative speed on this branch selects deceleration.",
+    "turn": "While the bit is on, deceleration skips sliding, jumping, B, walking and Z checks. On 3667, (71, −13) sets intended yaw +1887 but actual facing stays −13005. Slippery walls still reflect him.",
+    "speed": "With the tap on 3626, center on 3627 and (71, −13) on 3628, speed is −356.099 by 3629. Without the tap the same motion through 3627 leads to a slide and −97.173 by 3629.",
+    "limit": "Releasing C-up leaves the request pending. All 3,072 button trials and 96 menu trials on this approach preserved the lock. Slide camera mode 9 can coexist with the input bit.",
+    "refs": [
+      "slide-gate.md",
+      "../instrumentation/fast-reset/flags.md"
+    ]
+  },
+  {
+    "id": "clear",
+    "group": "camera",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Leaving first-person input",
+    "setup": "Action change · next poll",
+    "yaw": "Restores eligible controls",
+    "pace": "+318.884 → +317.534",
+    "how": "Reach an action that disallows first person. The next Mario input poll clears the pending request. Freefall, a jump kick and some attack transitions provide examples. An ordinary stationary mode 6 exit can use B or C-down, C-left or C-right after zoom.",
+    "turn": "There is a one-poll distinction between changing action and rebuilding input. The new action decides what the stick can do. Ordinary freefall restores lateral control and keeps facing.",
+    "speed": "Via 1130 → 1140 Mario drops at +318.884 and clears at +317.534 centered. Via 1212 → 1054 → 1019 he drops at +308.884 and clears at +307.534.",
+    "limit": "The stationary exit comes too late on the measured route. The intro cutscene has a separate clearing branch tied to its action argument. Pausing alone did not clear 0x2000.",
+    "refs": [
+      "../instrumentation/fast-reset/flags.md",
+      "slide-gate.md"
+    ]
+  },
+  {
+    "id": "sign",
+    "group": "camera",
+    "evidence": "replay",
+    "a": "b",
+    "fast": false,
+    "precise": false,
+    "name": "Read the entrance sign",
+    "setup": "Front approach + B",
+    "yaw": "Align to −16380",
+    "pace": "+6 in replay",
+    "how": "Push against the solid sign from the readable side in the eligible idle or walking pose. Press B. Both A histories read the sign at low speed. From the standing start use (−18, 127) for 77 polls, then center and tap B on 78 and every fourth poll through the dialog.",
+    "turn": "The interaction aligns Mario over 11 updates toward a fixed facing. The first eligible analog exit can then copy the camera-relative intended yaw.",
+    "speed": "The controller check reads at +6. A separate supplied fast pose demonstrates the speed-preserving dialog branch.",
+    "limit": "The text hitbox extends beyond the space where the required push registers. A fast approach must satisfy both the pose and the solid-contact check.",
+    "refs": [
+      "sign-access.md"
+    ]
+  },
+  {
+    "id": "signfast",
+    "group": "camera",
+    "evidence": "prepared",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "High-speed dialog exit",
+    "setup": "Prepared sign contact · B",
+    "yaw": "Four distinct exits",
+    "pace": "−350 → −348.900",
+    "how": "Start already eligible to read the sign at high speed. Keep negative speed through the dialog and aim the first walking update immediately.",
+    "turn": "Four cardinal sticks gave −13743, +19025, +2641 and −30127 after the sign alignment. This avoids the usual limit on a single walk from the old facing.",
+    "speed": "A prepared −350 read leaves −348.900 after walking. Centering loses the charge.",
+    "limit": "None of 69,444 tested fast approaches triggered the read. At movement length 350 the model with the sign loaded requires more than 102 units of correction. High-speed entry remains open.",
+    "refs": [
+      "sign-access.md"
+    ]
+  },
+  {
+    "id": "ledge",
+    "group": "charge",
+    "evidence": "replay",
+    "a": "b",
+    "fast": false,
+    "precise": false,
+    "name": "Beam rollout and ledge climb",
+    "setup": "Floor 895 · wall 1050",
+    "yaw": "Align to the ledge",
+    "pace": "Stop, then −42.049",
+    "how": "Use B to roll onto the beam at 502 with (−15, 127). Catch the side of 895 near 1050, climb slowly, and set up the backward slide at 571.",
+    "turn": "The grab aligns Mario to the wall. At −16323 he faces 61 yaw units beyond perpendicular to downhill. This selects stomach sliding instead of butt sliding on this approach.",
+    "speed": "The climb stops Mario. He first reaches 982 at −32.998 and begins the repeated landings 12 updates later at −42.049.",
+    "limit": "This sets up a charge. The ordinary hang stops speed and a let-go sets −8. The angle relative to downhill matters even at the same position.",
+    "refs": [
+      "../instrumentation/east-charge/README.md",
+      "techniques.md"
+    ]
+  },
+  {
+    "id": "east",
+    "group": "charge",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "East rail charge",
+    "setup": "Floor 982 · wall 768",
+    "yaw": "Steer out and back",
+    "pace": "−401.121",
+    "how": "On a backward stomach slide, cross the edge near X −5742, Z −1828. Let the front wall push Mario back during one freefall update, then repeat. The next air movement rebuilds horizontal speed from the signed value before another grounded slide can consume the cap.",
+    "turn": "Vary the ground stick outward and the return stick inward to control the lateral component. Choose the release cycle, stick and speed fraction together.",
+    "speed": "The example enters at −42.048725 on 917, makes 1,334 returns and leaves in freefall at −401.120728 on 3584. The signed speed corresponds to motion toward positive Z.",
+    "limit": "For ordinary returns satisfying the charge theorem, including at most 1 sideways speed, magnitude is below 401.126. With up to 10 sideways it is below 401.250. Neither bound covers all actions or every PSS history.",
+    "refs": [
+      "../instrumentation/east-charge/README.md",
+      "charging-limit.md",
+      "speed.md"
+    ]
+  },
+  {
+    "id": "west",
+    "group": "charge",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "West rail charge",
+    "setup": "Floor 1131 · wall 767",
+    "yaw": "Aim each edge return",
+    "pace": "−401.375 A up",
+    "how": "Follow Kieran’s dive, B rollout, second dive and ledge climb. Repeat the lower west backward slide with a short freefall return off the rail front. This is the original high-speed setup.",
+    "turn": "The angle and timing must bring Mario back onto the rail. The front spans triangles 766 and 767. Kieran’s departure uses 767.",
+    "speed": "The recorded −85.883 landing on 796 suffices. Leaving on 1987 gives −401.375183 with A up. The inherited-A variant reaches −401.168152.",
+    "limit": "The conditional limits are below 401.406 at up to 1 sideways and 401.530 at up to 10, under the stated return hypotheses. A fast release still has to reverse and travel back uphill.",
+    "refs": [
+      "../hsg/README.md",
+      "speed.md",
+      "charging-limit.md"
+    ]
+  },
+  {
+    "id": "oblique",
+    "group": "charge",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Oblique rail charge",
+    "setup": "Floor 982 · two earlier cycles",
+    "yaw": "+8.455 X velocity",
+    "pace": "−399.817",
+    "how": "Vary the charge before release. From 3581 use (−18, −69), (24, −124), (−22, −74), (25, −127), (−42, −64), (109, −104), then (0, −128). The second air update delays the landing.",
+    "turn": "By 3586 Mario lands with X velocity +8.454833 and Z velocity +398.606781. The departure keeps +8.412 in X.",
+    "speed": "The best freefall release in the final 65,536-stick sweep was −399.817322. The extra sideways component costs longitudinal speed.",
+    "limit": "This clears the 8.45 sideways target but falls short of the 401.214 magnitude for one specific 1042 transfer. Other transfer geometries remain open.",
+    "refs": [
+      "../instrumentation/oblique-982/README.md",
+      "transport-1042.md"
+    ]
+  },
+  {
+    "id": "buttloop",
+    "group": "charge",
+    "evidence": "replay",
+    "a": "x",
+    "fast": false,
+    "precise": false,
+    "name": "Butt-slide rail return",
+    "setup": "Floor 982 · bounce cycle",
+    "yaw": "Three air updates",
+    "pace": "−14.037 → −16.972",
+    "how": "From the beam approach, land in a backward butt slide and alternate edge departures with bounced returns. Compare with the single freefall return of the stomach-slide charge.",
+    "turn": "The bounce uses three airborne steps with vertical velocities +2, −2 and −6. Extra air control can move the landing along the rail.",
+    "speed": "Twelve returns increased magnitude from about 14.037 to 16.972. At high backward speed three ordinary air updates would cost at least 2.55 versus about 1.12 slope gain.",
+    "limit": "A repeatable low-speed loop does not imply that it will continue gaining at high speed. Switching to stomach slide changes the return timing.",
+    "refs": [
+      "../instrumentation/east-rail/README.md",
+      "../instrumentation/east-charge/README.md"
+    ]
+  },
+  {
+    "id": "upper",
+    "group": "charge",
+    "evidence": "replay",
+    "a": "u",
+    "fast": false,
+    "precise": false,
+    "name": "Upper rail charges",
+    "setup": "1541 and 1220 · crossbeam",
+    "yaw": "Choose a rail front",
+    "pace": "−200.967 peak",
+    "how": "Use the repeated landing technique at the east crossbeam 1541/1667, east entrance 1541/881 or west entrance 1220/894. Each floor and front pair has a distinct approach.",
+    "turn": "The approach alignment decides which front wall supplies the return. Each of the three release locations requires its own approach.",
+    "speed": "Recorded first landings are −9.252, −99.254 and −45.990. The best listed departures are −200.967, −200.853 and −200.340 respectively.",
+    "limit": "The examples at 981/768 and 1220/1687 near −201 used supplied starts. The entry values here are sufficient examples, with no claim that slower entry must fail.",
+    "refs": [
+      "speed.md",
+      "../hsg/upper-charge/README.md"
+    ]
+  },
+  {
+    "id": "brake",
+    "group": "charge",
+    "evidence": "replay",
+    "a": "x",
+    "fast": false,
+    "precise": false,
+    "name": "Downhill braking charge",
+    "setup": "Upper tunnel · C-up",
+    "yaw": "Choose yaw on entry",
+    "pace": "+131.336",
+    "how": "Enter braking with positive speed using a centered C-up tap and continue centered. On the downhill half of the slope the ground acceleration can exceed braking drag even on a shallow crossing angle.",
+    "turn": "Choose the entry direction so the slope keeps accelerating Mario. Braking does not continuously aim toward a new stick. The branch uses slope steepness and which half of the slope Mario faces.",
+    "speed": "The tunnel replay reaches +131.335876. Downhill acceleration is approximately 5.3 times the horizontal normal length against 0.4 drag on the studied branch.",
+    "limit": "Wall contact produced backward ground knockback at −131.736 then −32.806. Ordinary entry from walking requires at least +16 and a floor normal Y of at least 0.17364818, absent a saved wall state.",
+    "refs": [
+      "../braking-speed/README.md",
+      "../braking-speed/access-and-transfer.md"
+    ]
+  },
+  {
+    "id": "climb",
+    "group": "charge",
+    "evidence": "replay",
+    "a": "x",
+    "fast": false,
+    "precise": false,
+    "name": "Uphill conversion",
+    "setup": "Tunnel exit · B from braking",
+    "yaw": "Aim up the slope",
+    "pace": "+83.949 → +9.805",
+    "how": "Take the tunnel braking line to about +131.336. Use B to transition into a grounded butt slide. Aim across the grade and then uphill.",
+    "turn": "Steer along the supported slope to exchange horizontal motion for elevation. This is a climb with zero vertical velocity while grounded.",
+    "speed": "The measured uphill segment gained 151.792 units of height while slowing from +83.949 to +9.805. Under 868 another climb gained 9.676.",
+    "limit": "The road directly beneath 868 offers little height difference. The larger climb happened elsewhere. Neither route supplied a fast braking entry on top.",
+    "refs": [
+      "../braking-speed/access-and-transfer.md"
+    ]
+  },
+  {
+    "id": "steepbrake",
+    "group": "charge",
+    "evidence": "prepared",
+    "a": "x",
+    "fast": true,
+    "precise": false,
+    "name": "Steep braking charge",
+    "setup": "Floor 868 · supplied braking",
+    "yaw": "Hold a downhill line",
+    "pace": "+35 → +617.100",
+    "how": "Begin already braking on 868. Its normal Y is about 0.05628, so forward progress along the ground is small while the steep surface adds speed each update.",
+    "turn": "The tested straight line starts at yaw +32176. The heading must allow enough time on the floor to build the charge. There is no free yaw choice afterward.",
+    "speed": "The prepared line gains about 4.89 per update and leaves at +617.100464. A conditional straight-line upper bound is +626.88481. A separate prepared descent reaches 1510 at +107.999.",
+    "limit": "A normal walking transition cannot start braking on this steep face. The best tested earlier rollout passed 532.302 below it. Both entry and useful transport remain open.",
+    "refs": [
+      "../braking-speed/access-and-transfer.md",
+      "speed.md"
+    ]
+  },
+  {
+    "id": "local",
+    "group": "charge",
+    "evidence": "prepared",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Short braking boost",
+    "setup": "Floor 1507 · near T11",
+    "yaw": "Fixed −14480",
+    "pace": "+304.306 → +306.046",
+    "how": "Begin at (1880.672, −2256.506, −5777.863) in braking with the C-up request. Center for four polls to gain speed right before the overlap.",
+    "turn": "The supplied heading −14480 stays aligned through the acceleration. This tests a smaller required entry speed by building the last few units locally.",
+    "speed": "+304.305908 reaches +306.045929 on the launch. The inherited-A version collected the box star. Other supplied local braking starts amplified magnitude 305 to 312.807.",
+    "limit": "The A-up counterpart landed on 1033 but missed the box. The fast braking pose is unconnected and no new repeatable nearby charge above 309 emerged in the sampled search.",
+    "refs": [
+      "../instrumentation/near-charge/brake-local.md",
+      "../instrumentation/near-charge/README.md"
+    ]
+  },
+  {
+    "id": "positive",
+    "group": "charge",
+    "evidence": "replay",
+    "a": "u",
+    "fast": true,
+    "precise": false,
+    "name": "Positive-speed reversal",
+    "setup": "Wall 698 · dive or deceleration",
+    "yaw": "Reverse travel sign",
+    "pace": "+373.625 briefly",
+    "how": "Use the lower west release and change the action approaching the wall. Compare the B dive contact with an alternative deceleration return.",
+    "turn": "The collision and follow-up action determine whether a positive speed can be used. The positive reading by itself gives no choice of facing.",
+    "speed": "The dive gives +373.625092 at wall 698 in backward air knockback and −16 one update later. A different return retains positive speed for four updates starting at +358.924561.",
+    "limit": "The peak and the longer carry occur on different lines. Neither demonstrates a +360 transfer to the required wall sequence.",
+    "refs": [
+      "speed.md"
+    ]
+  },
+  {
+    "id": "first",
+    "group": "slide",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "First fast slide update",
+    "setup": "Butt, stomach, crouch or dive slide",
+    "yaw": "Up to ±512",
+    "pace": "300+ for one step",
+    "how": "Start a slide while already fast. The game turns the slide vector with the stick, adds slope effects, computes velocity for this movement, then limits the stored vector. When predicting the stick response, use the old slide yaw as well as the current facing.",
+    "turn": "Facing can move up to 512 units relative to the updated vector. A partial turn must line up with an available arctangent direction or its opposite. A chosen integer inside that interval may be unavailable.",
+    "speed": "The current movement can exceed 300 even though the stored vector has length 100. Leave the slide immediately, roll out, or find an edge that carries the uncapped movement into a suitable next action.",
+    "limit": "A grounded second slide often runs near 97. The 1201 calculation in yaw-costs excludes exactly +20560 for one ordinary slide on its specified 13-turn route, while 12 nearby facings in the same movement bin survive.",
+    "refs": [
+      "steering-390.md",
+      "yaw-costs.md",
+      "../instrumentation/fast-reset/slide-corner.md"
+    ]
+  },
+  {
+    "id": "delay",
+    "group": "slide",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Delayed C-up into butt slide",
+    "setup": "Move C-up back by one poll",
+    "yaw": "−7039 to −6036 yaw",
+    "pace": "−361.013 to −346.572",
+    "how": "On the fast44 walk delay C-up from 3626 to 3627. Walk until the slippery ground qualifies, then steer the slide on 3628. Walking tests sliding before first person. Deceleration would skip the slide check.",
+    "turn": "A full raw-stick sweep found the stated range of final facings. On another prefix, changing just the tap determines whether two identical deceleration poses diverge into slide and continued deceleration.",
+    "speed": "The first slide retains high speed. Every neutral follow-up on fast44 finishes on 782 around −97.25.",
+    "limit": "All 65,536 initial sticks stayed on 778 at least 386.986 units inside the outer edges of the strip. Leaving the ground there needs a different approach.",
+    "refs": [
+      "../instrumentation/fast-reset/flags.md",
+      "slide-gate.md"
+    ]
+  },
+  {
+    "id": "crouch",
+    "group": "slide",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": true,
+    "name": "Crouch slide into braking",
+    "setup": "Z + C-up → center",
+    "yaw": "Exact ±390",
+    "pace": "−350 → −349",
+    "how": "On batch2-1181 walk (−71, −128) on 3625 then Z + C-up (40, −68) on 3626 for +390. For −390 use (−35, 47) then Z + C-up (−123, −70). Center immediately.",
+    "turn": "The first turn takes −6084 to −5694 or −6144 to −6534. The following braking action keeps the new facing. On a different setup Z + C-up also gave a full −512 change.",
+    "speed": "The +390 case goes −350.309 → −348.909. The −390 case goes −350.726 → −349.326. Without C-up, Z alone gives about −96 on the second step.",
+    "limit": "Wall 770 stops both on 3632 or 3631. The braking collision uses a positive signed-speed test. Negative 350 fails that test, so ordinary deceleration reflection rules do not apply.",
+    "refs": [
+      "steering-390.md",
+      "yaw-costs.md"
+    ]
+  },
+  {
+    "id": "crouchb",
+    "group": "slide",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Crouch slide into immediate B",
+    "setup": "Z + C-up → B",
+    "yaw": "Keeps slide aim",
+    "pace": "−352.992 or −347.342",
+    "how": "On the west approach press Z + C-up (−97, −126) on 3626 and fresh B with a centered stick on 3627. This depends on the slope check allowing the B branch and signed speed being below 10.",
+    "turn": "After the slide adjustment, the negative-speed branch requests a punch. Inherited A can turn that request into a jump kick. A up takes the moving punch.",
+    "speed": "The slide reads −355.342 with about 100 stored. The kick travels 352.992 at −352.992. A up gives a punch at −347.342.",
+    "limit": "The kick lands the following update and then slides. On another setup A up preserved all 28 tested fast offsets through the punch while only four held-A examples met the same movement thresholds.",
+    "refs": [
+      "techniques.md",
+      "yaw-costs.md"
+    ]
+  },
+  {
+    "id": "brakeb",
+    "group": "slide",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Steer with B during braking",
+    "setup": "Brake → fresh B + stick",
+    "yaw": "1,005 yaw apart",
+    "pace": "−347.204 or −345.873",
+    "how": "Use Z + C-up (−35, −104) on 3626, center on 3627, then B with (−120, 0) or (120, 0) on 3628. Braking still checks B after its speed update even with first-person input set.",
+    "turn": "The punch request checks the slope first, giving butt slide at −6654 or −5649 with both camera bits still on. Without B the two sticks gave identical movement.",
+    "speed": "The two B outcomes read −347.204 and −345.873. Without B speed was −354.400. Both slide continuations fell below 98 on the next neutral input.",
+    "limit": "Delaying the B press changes where the slide starts. A later bend trial missed the gap by 8.608 and displayed −315.161 with only 90 horizontal velocity.",
+    "refs": [
+      "../instrumentation/fast-reset/flags.md",
+      "../instrumentation/fast-reset/slide-corner.md"
+    ]
+  },
+  {
+    "id": "dive",
+    "group": "slide",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Dive slide to backward rollout",
+    "setup": "B → release → steer → B",
+    "yaw": "101 offsets · fixed landing",
+    "pace": "−353.389 → −352.535",
+    "how": "On row 14485 use B (0, 127) on 3602, release B and keep the stick on 3603. Aim (−124, 18) on 3604, then fresh B (0, 127) on 3605. A dive slide with the slope bit clear can roll out backward at nonpositive speed.",
+    "turn": "The example turns from −32768 to −32269. With the air stick fixed, the 3604 sweep gave 101 distinct offsets from −512 to +499 with gaps. A selected stick per offset produced at least 306 rollout travel.",
+    "speed": "The example reaches −353.389 on the slide and −352.535 on rollout, traveling 352.536. Later walking can reach +20560 facing at −331.907.",
+    "limit": "Pressing B one poll early skips the turn. Waiting until 3606 on the straight test leaves −97.148. A stomach-slide rollout has a separate timer-5 and floor requirement.",
+    "refs": [
+      "techniques.md",
+      "yaw-costs.md"
+    ]
+  },
+  {
+    "id": "paired",
+    "group": "slide",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": true,
+    "name": "Two-stick dive adjustment",
+    "setup": "Last air stick + first slide stick",
+    "yaw": "Exact ±512",
+    "pace": "≈ −356.99",
+    "how": "On the same 14485 line press B (0, 127) on 3602 and 3605. Between them use (−113, 40) then (−65, 101) for +512, or (94, 75) then (60, 104) for −512. Release B for both steering inputs.",
+    "turn": "The last airborne stick sets lateral velocity. The next stick rotates the landing vector. On the positive pair the first alone gave +234 and the second alone +224. Together they hit +512.",
+    "speed": "The backward rollout reads −356.987 or −356.992 and travels about 356.99. This preserves both adjustment and displacement through the next movement.",
+    "limit": "Wall 735 interferes on 3606. Achieving both extremes on this landing does not imply all intermediate values, or that a later road section permits the same actions.",
+    "refs": [
+      "steering-390.md",
+      "techniques.md"
+    ]
+  },
+  {
+    "id": "kickslide",
+    "group": "slide",
+    "evidence": "replay",
+    "a": "h",
+    "fast": true,
+    "precise": true,
+    "name": "Two-stick kick landing",
+    "setup": "B + C-up → air → slide",
+    "yaw": "Exact ±390",
+    "pace": "−351 → about −97",
+    "how": "On the kick-punch prefix walk (−75, −126) or (−35, 47) on 3625. Use B + C-up (−34, −128) on 3626, (0, −120) on 3627 and center on 3628. Steer the last air poll and the first butt slide.",
+    "turn": "On 3629–3630 use (−85, 85) then (44, −124) for +390. For −390 use (115, 25) then (−18, −114). The two sticks act on the same landing vector at different stages.",
+    "speed": "The two turns have −351.471 or −351.140 speed and over 349 travel. The centered follow-up gives −97.220 or −97.265.",
+    "limit": "All 21 tested follow-ups per case end below 100 magnitude. With A up the punch replaces the kick and speed is already below 94 by 3630.",
+    "refs": [
+      "steering-390.md"
+    ]
+  },
+  {
+    "id": "punch",
+    "group": "slide",
+    "evidence": "replay",
+    "a": "u",
+    "fast": true,
+    "precise": false,
+    "name": "Moving punch without A",
+    "setup": "B + C-up · A up",
+    "yaw": "Keeps facing in test",
+    "pace": "−347.984",
+    "how": "While walking backward on the fast44 approach, press B + C-up (−34, −128) on 3626, then (0, −120) on 3627. The positive walking-dive threshold fails and the punch proceeds with A up.",
+    "turn": "The request clears. All 392 tested inputs on 3627 gave identical motion, even though both camera bits were off. A cleared bit alone need not give a steerable action.",
+    "speed": "A negative moving punch adds 8 toward zero before slope effects. This example reads −347.984, then centered inputs lead to a butt slide at −340.249 and −97.227.",
+    "limit": "Inherited A gives a kick on this approach. On slippery ground a slide can take priority over either attack. Distinguish this from the stationary punch after a landing.",
+    "refs": [
+      "../instrumentation/fast-reset/flags.md",
+      "yaw-costs.md"
+    ]
+  },
+  {
+    "id": "late390",
+    "group": "slide",
+    "evidence": "model",
+    "a": "x",
+    "fast": true,
+    "precise": false,
+    "name": "Late slide after 1055",
+    "setup": "Samples 3666–3674 · before 1014",
+    "yaw": "+390 if sliding",
+    "pace": "−316.552 calculated",
+    "how": "Use the observed batch2-1181 pose and calculate a first slide for each sample separately. At 3667, (71, −13) would use stored slide yaw −5463 even though Mario faces −13005.",
+    "turn": "The proposed change gives facing −12615 and vector yaw +20153. There were 2,996 exact +390 results among 589,824 sample and stick pairs. The player remains in deceleration on the actual replay.",
+    "speed": "The 3667 calculation predicts −316.552 before collision. All sampled first steps rise at every quarter. The next slide uses the capped vector. On 3674 the 1014 wall would leave about 90.",
+    "limit": "This is a conditional calculation. The 3626 C-up request prevents the slide from executing. Even granting it, no tested stick leaves the ground on that update.",
+    "refs": [
+      "slide-gate.md",
+      "steering-390.md"
+    ]
+  },
+  {
+    "id": "aircontrol",
+    "group": "air",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Lateral air steering",
+    "setup": "Freefall, kick, dive or rollout",
+    "yaw": "±10 sideways · fixed yaw",
+    "pace": "Up to +1.5 boost",
+    "how": "Aim across the facing axis while using ordinary air control. The game rebuilds velocity from the current forward speed and the stick each update. Aim forward or backward instead to change the speed term.",
+    "turn": "Sideways speed is 10 × stick fraction × sin(relative yaw). At forward speed at least 306 this tilts the velocity by less than 1.88°. Repeating the input does not accumulate a facing turn.",
+    "speed": "The longitudinal stick term is up to ±1.5. At high speed, speed first approaches zero by 0.35, then gets the stick term, then loses 1 forward or gains 2 toward zero backward. Sideways and longitudinal maxima compete.",
+    "limit": "A wall can absorb the displacement. Of 243 simulated fast drops after 770 → 779 → 770, the best initial heading was still 61.994° from T11. That diagnostic excludes later collisions.",
+    "refs": [
+      "slide-gate.md",
+      "yaw-costs.md"
+    ]
+  },
+  {
+    "id": "kick",
+    "group": "air",
+    "evidence": "replay",
+    "a": "h",
+    "fast": true,
+    "precise": false,
+    "name": "Jump kick with inherited A",
+    "setup": "B while walking · optional C-up",
+    "yaw": "Holds launch yaw",
+    "pace": "−382.933 → −373.331",
+    "how": "On a qualifying backward walk, press B with A already held. The moving-punch request tests A down, so there is no new A press. The example uses B + C-up on 3608. B alone can also kick.",
+    "turn": "The kick starts with vertical speed +20. It keeps facing through ordinary air control and allows lateral movement. The B-only route landed 0.293 units east of the paired C-up route.",
+    "speed": "The kick reads about −382.933. The camera request clears on the next poll at −382.082. A flat landing at −374.431 allows a walk at −373.331.",
+    "limit": "C-up controls camera timing. A up can give a moving punch. An automatic slope slide may preempt the kick and a hard wall hit can zero the speed. The ordinary kick rises 60 and cannot start a ground pound directly.",
+    "refs": [
+      "../instrumentation/fast-reset/other-actions.md",
+      "../instrumentation/fast-reset/aim-kick.md",
+      "techniques.md"
+    ]
+  },
+  {
+    "id": "flat",
+    "group": "air",
+    "evidence": "replay",
+    "a": "h",
+    "fast": true,
+    "precise": false,
+    "name": "Flat-lip kick and second walk",
+    "setup": "1790 → 1783 → 778",
+    "yaw": "−1058 → −1725",
+    "pace": "−355.725 → −354.725",
+    "how": "Use the flat-lip prefix with R on 3614, C-down on 3623 and B + C-up (7, 112) on 3624. Land on flat 1790. Wait through the three neutral landing updates, then aim C-up (83, −64) on the walk.",
+    "turn": "Preserve −1058 through the air. The extra walk gives −1725 and lets Mario enter 778 in deceleration without a rear-wall yaw reset.",
+    "speed": "The walk retains −355.725. The next update has −354.725. The resulting route reaches the exact XYZ and floor of one prepared 1189 departure.",
+    "limit": "It is still 25.967 speed units and 3530 yaw units short at 1189. Landing a little farther into the slope can spend the walk on an automatic slide.",
+    "refs": [
+      "../instrumentation/fast-reset/lip-walk.md",
+      "../instrumentation/fast-reset/lip-timing.md"
+    ]
+  },
+  {
+    "id": "repeat",
+    "group": "air",
+    "evidence": "replay",
+    "a": "h",
+    "fast": true,
+    "precise": false,
+    "name": "Repeated kick around 698",
+    "setup": "Walk 3638 → B on 3639",
+    "yaw": "+950 vs −345 yaw",
+    "pace": "−354.219",
+    "how": "On the flat-lip line change the 3638 walking stick from (14, −18) to (12, −18). Press B (−120, 0) on 3639 and center. The walk shifts which wall contacts the second kick.",
+    "turn": "The first case faces +950 and gets pinned by 698. The second faces −345, touches 779 twice during the kick and travels across the chute.",
+    "speed": "Signed speed changes little, from −354.155 to −354.219. Actual travel changes from 40.488 to 359.969. The earlier 29.596 travel example was a third kick on 3654.",
+    "limit": "The later sloped landing spends most of the speed. With A up these comparisons give a moving punch and walking instead.",
+    "refs": [
+      "../instrumentation/fast-reset/second-kick.md"
+    ]
+  },
+  {
+    "id": "pin",
+    "group": "air",
+    "evidence": "replay",
+    "a": "h",
+    "fast": true,
+    "precise": false,
+    "name": "Hold the wall for a walk",
+    "setup": "Second kick · wall 698",
+    "yaw": "774 tested exit facings",
+    "pace": "−344.268",
+    "how": "Let the second kick stay against 698 at Z 4168. Aim against facing in air to reduce backward speed loss, center on 3650–3652, walk with C-up on 3653 and use (0, −120) on 3654.",
+    "turn": "The wall fixes depth while the landing stick changes X. Of 19,907 walk trials, 2,082 distinct chute entries spanned 774 preserved facings between −1994 and −39, with gaps.",
+    "speed": "A fast case enters 778 at −344.268 and yaw −1828 and travels 349.337 on 3654. This replaces the stalled third kick.",
+    "limit": "Requires the right side of 698 and three neutral updates. Pushing off the wrong face or landing on the slope changes the action.",
+    "refs": [
+      "../instrumentation/fast-reset/second-kick.md",
+      "neutral-position.md"
+    ]
+  },
+  {
+    "id": "landb",
+    "group": "air",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Neutral B on landing",
+    "setup": "Rollout → landing stop → B",
+    "yaw": "Kick or stationary punch",
+    "pace": "−335.447 vs +10",
+    "how": "On the backward rollout through 3619 use (−127, 0) on 3620, then fresh B with a neutral stick on 3621. This tests the landing stop rather than a moving-punch entry from the walk.",
+    "turn": "Inherited A can produce another fixed-facing jump kick. With A up the stationary punch behaves differently. At the same landing (8, 0) allows a walking turn and (7, 0) stops.",
+    "speed": "The held kick gives −335.447 versus +10 for the stationary punch. Walking instead gives approximately −336.7. A later neutral landing can give another kick near −321.469.",
+    "limit": "Use the correct landing action and a fresh B press. Neutral during an earlier moving landing has a different effect.",
+    "refs": [
+      "yaw-costs.md",
+      "techniques.md"
+    ]
+  },
+  {
+    "id": "diveair",
+    "group": "air",
+    "evidence": "replay",
+    "a": "b",
+    "fast": false,
+    "precise": false,
+    "name": "Dive and forward rollout",
+    "setup": "B in air → B on dive slide",
+    "yaw": "Lateral air control",
+    "pace": "+52.112 landing",
+    "how": "From walking, B selects dive at signed speed ≥29 and stick magnitude above 48. In freefall B can dive before the Z check. On the eligible positive dive slide use a second fresh B to roll forward.",
+    "turn": "Ordinary air control keeps facing and can add up to 10 sideways. In the upper approach use (0, 100) and B on 68 and 79 for the first example, or B on 77 and 88 for more height.",
+    "speed": "Dive setup is min(v + 15, 48). The first rollout lands at +52.112. The second rises 128 above spawn, clears the falling road by 231.639 and lands at +51.481. A simple B dive on 91 lands at +48.588.",
+    "limit": "The setup erases a large positive charge. A rollout cannot ground pound directly. On the flat box platform its 128 rise still leaves Mario 31 short of the settled star.",
+    "refs": [
+      "yaw-costs.md",
+      "../braking-speed/access-and-transfer.md",
+      "../README.md"
+    ]
+  },
+  {
+    "id": "slidekick",
+    "group": "air",
+    "evidence": "replay",
+    "a": "b",
+    "fast": false,
+    "precise": false,
+    "name": "Slide kick and bounce",
+    "setup": "Positive crouch slide · Z then B",
+    "yaw": "Launch along facing",
+    "pace": "+38.900 landing",
+    "how": "On the upper approach hold (0, 100), press Z on poll 91 and B on 92. When the slope check permits it and signed speed is at least +10, B from crouch slide gives a slide kick.",
+    "turn": "The kick starts with vertical speed +12. On the first descending landing it can rebound. This replay touches 853 on 112, rebounds with +15 vertical speed and gains 64 height.",
+    "speed": "Setup gives at least +32 forward and can preserve a larger positive speed. The measured landing on poll 137 gives +38.900.",
+    "limit": "The later slide-kick-slide rollout requires a fresh A press. The slide-kick attack type cannot break the target box. Fast transport from a high positive start remains unconfirmed.",
+    "refs": [
+      "../braking-speed/access-and-transfer.md",
+      "yaw-costs.md",
+      "../README.md"
+    ]
+  },
+  {
+    "id": "buttair",
+    "group": "air",
+    "evidence": "replay",
+    "a": "b",
+    "fast": false,
+    "precise": true,
+    "name": "Airborne butt-slide steering",
+    "setup": "Upper road · poll 522",
+    "yaw": "Every integer ±512",
+    "pace": "About +106",
+    "how": "Take the upper corner inputs through poll 494 and use (−36, 109) for 27 updates. Leave at +106.344 facing −29618. On poll 522, (−128, 110) gives +390 and (60, 52) gives −390.",
+    "turn": "Unlike ordinary freefall, this action turns facing each update. All 1,025 integer differences from −512 to +512 occurred on this pose. The term is 512 × stick fraction × sin(relative yaw) before conversion.",
+    "speed": "The two turns give +105.968 and +105.965. Another flight accelerated from +106.388 to +110.888 over 30 air updates before switching to freefall over the void.",
+    "limit": "Turning and acceleration share the same stick. Under the verified expression, speed magnitude 290–1000 and at most two units of turn error, a turn of at least 404 costs over 0.4 positive or 1.4 backward speed. Controller access here above 300 is open.",
+    "refs": [
+      "air-butt-access.md",
+      "steering-390.md",
+      "yaw-costs.md"
+    ]
+  },
+  {
+    "id": "bounce",
+    "group": "air",
+    "evidence": "replay",
+    "a": "b",
+    "fast": false,
+    "precise": false,
+    "name": "Held-A butt-slide bounce",
+    "setup": "Floor 1220 → 888 or 889",
+    "yaw": "Continue air turns",
+    "pace": "+97.384 or +87.936",
+    "how": "After the same 521 launch, use (109, 45) for 13 polls then (66, 98) for 19 to reach 888. Alternatively use (111, 46) for 31 to reach 889. The first descending bounce needs a sufficiently flat floor, normal Y at least 0.9848077.",
+    "turn": "Both histories can steer in butt-slide air. Inherited A lets the rise last longer. On 1220 both start at +28 vertical, then +24 with A held versus +7 with A up. The height gap reaches 170.",
+    "speed": "Inherited A lands on 888 at +97.384 or 889 at +87.936. With A up both examples land earlier on 1583.",
+    "limit": "The bounce is conditional on the action, first descending landing and floor. After 30 air updates and more than 500 height above the floor, butt-slide air can switch to freefall.",
+    "refs": [
+      "air-butt-access.md",
+      "../instrumentation/bypass-1192/late-aim.md"
+    ]
+  },
+  {
+    "id": "raillaunch",
+    "group": "air",
+    "evidence": "prepared",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Fast butt slide off a rail",
+    "setup": "1177 · braking + B",
+    "yaw": "−14992 to −13983 yaw",
+    "pace": "+316.099 → 314.749 XZ",
+    "how": "Start in braking on 1177 at +316.135345. Press B with (10, 73) as Mario leaves the rail, then center. The first fast slide reaches the edge before another grounded update uses the capped vector.",
+    "turn": "Across all raw sticks the second-update facing spanned −14992 to −13983. The action remained airborne for both updates in all 65,536 cases per A history.",
+    "speed": "The example gives +316.098602 at takeoff and horizontal magnitude 314.748608 one update later. In 28,356 cases that magnitude stayed above 309.",
+    "limit": "The braking position and speed are supplied. Four representatives per history were continued to update eleven and missed the pair. This is a useful carry mechanism with no known controller approach yet.",
+    "refs": [
+      "../instrumentation/near-charge/approach.md"
+    ]
+  },
+  {
+    "id": "westgap",
+    "group": "air",
+    "evidence": "replay",
+    "a": "x",
+    "fast": true,
+    "precise": false,
+    "name": "West-gap freefall",
+    "setup": "783 or 1066 → 1129 / 1136",
+    "yaw": "Lateral only",
+    "pace": "−326.084 or −308.384",
+    "how": "Cross from the opposite wall in deceleration and use the gap at the end of the bend. A long drop switches the action to freefall, which clears the camera request next poll.",
+    "turn": "The freefall stick can shift the velocity sideways. It gives no ordinary air facing change. Steering before the gap determines how the next wall receives Mario.",
+    "speed": "The controller examples reach −326.084 or −308.384. Z can recover onto rail 1137 at a stop. B or B + Z can reverse the sign briefly and collapse to −16.",
+    "limit": "The observed drops enter ordinary freefall. A butt-slide departure through the same gap requires a different setup.",
+    "refs": [
+      "../instrumentation/fast-reset/west-gap.md",
+      "../instrumentation/fast-reset/slide-corner.md"
+    ]
+  },
+  {
+    "id": "westair",
+    "group": "air",
+    "evidence": "prepared",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Butt slide through 1136",
+    "setup": "Supply yaw +8832 · B",
+    "yaw": "Air control for one step",
+    "pace": "319.654 XZ → −16",
+    "how": "At the real braking position after 3660, replace facing +1507 with +8832. Use B (94, −58) on 3661 and center. This isolates what would happen with a different incoming heading.",
+    "turn": "The changed facing makes the slide leave through the gap. The original controller line remains grounded with its direction constrained by the wall.",
+    "speed": "The hypothetical flight has 319.654 horizontal speed, then about 317.304 at knockback, then −16. The original reads −317.704 while horizontal magnitude is only 90.",
+    "limit": "All 65,536 tested next sticks hit the knockback problem. Supplying the heading does not demonstrate how to reach it from input.",
+    "refs": [
+      "../instrumentation/fast-reset/slide-flight.md"
+    ]
+  },
+  {
+    "id": "glance",
+    "group": "wall",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Glancing push and wall order",
+    "setup": "Four ground substeps",
+    "yaw": "Position without a turn",
+    "pace": "Usual loss of 1",
+    "how": "Aim the previous movement so a different wall is last on the final ground step. Track both wall probes and the intermediate pushes. An earlier push can change XZ without selecting the turning wall.",
+    "turn": "For an ordinary upper wall, absolute wrapped normal-to-facing difference 10922 through 21845 inclusive is a glance. The facing survives that test. Earlier pushes can line up a different normal.",
+    "speed": "Grounded first-person deceleration normally spends one magnitude per update here. A push may absorb much of the actual travel even with a large stored velocity.",
+    "limit": "A wall in the push log is insufficient to infer a turn. Record the signed-speed change and the final result. Low ceilings and missing floors can return earlier.",
+    "refs": [
+      "wall-ranges.md",
+      "wall-orders.md"
+    ]
+  },
+  {
+    "id": "reflection",
+    "group": "wall",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Slippery ground reflection",
+    "setup": "Deceleration · final wall",
+    "yaw": "Yaw = 2n − f",
+    "pace": "Sign flips after loss",
+    "how": "On very slippery ground, reach an ordinary wall result outside the glancing interval. Use wall normal n and incoming facing f. Wrap the reflected yaw to 16 bits.",
+    "turn": "The turn reverses the sign of any previous steering correction. It preserves yaw parity. On the 770 example −5463 becomes −27305. The quantized outgoing velocity points at −27312 while actual displacement points at +30462.",
+    "speed": "Magnitude normally falls by one per deceleration update, including a turning update. The sign change reverses the relationship between facing and motion.",
+    "limit": "A different floor can stop Mario. For the two specific repeated 1042 orders, the −14033 target needs at least 390 units of correction after the last 770. That bound does not cover every order.",
+    "refs": [
+      "wall-ranges.md",
+      "yaw1201.md"
+    ]
+  },
+  {
+    "id": "slidewall",
+    "group": "wall",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Slippery slide-wall rebound",
+    "setup": "Slide vector · wall response",
+    "yaw": "2n − s + 32,768",
+    "pace": "100 stored → 90 XZ",
+    "how": "When a sliding action hits a slippery wall, use the incoming slide yaw s and wall normal n. Compute the outgoing vector separately from Mario’s facing.",
+    "turn": "The new slide yaw is twice the normal minus incoming slide yaw plus a half turn. The wall can redirect motion while leaving facing unchanged. A new slide also depends on the previously stored slide yaw.",
+    "speed": "Outgoing horizontal magnitude is the larger of 4 and 0.9 times the stored vector length. A capped vector of 100 therefore gives about 90, even when displayed forward speed still exceeds 300.",
+    "limit": "This response cannot be modeled by the deceleration sign flip. The conditional +390 line at 1014 would point toward −27939 with only about 90 horizontal speed.",
+    "refs": [
+      "../instrumentation/fast-reset/slide-flight.md",
+      "yaw-costs.md",
+      "slide-gate.md"
+    ]
+  },
+  {
+    "id": "airwall",
+    "group": "wall",
+    "evidence": "replay",
+    "a": "x",
+    "fast": true,
+    "precise": false,
+    "name": "Air-wall reflection and knockback",
+    "setup": "Hard wall vs landing",
+    "yaw": "Caller-dependent turn",
+    "pace": "+313.19 → −16",
+    "how": "In air, distinguish a glancing push from a final hard wall hit. A landing on the same update can also change the movement result. Check which action called the wall helper.",
+    "turn": "The helper can reflect facing and either negate speed or add a half turn. The common positive air-wall branch adds a further half turn. A wall kick needs a new A edge.",
+    "speed": "One dive displayed +313.19 at zero travel, then backward air knockback set −16. Ground knockback normally clamps near ±32 before slope effects. Jump-kick and rollout hard hits can stop movement.",
+    "limit": "A high reading on the collision frame cannot establish transport through the wall. Test the next action and displacement as well.",
+    "refs": [
+      "yaw-costs.md",
+      "../instrumentation/fast-reset/transition_routes.md",
+      "speed.md"
+    ]
+  },
+  {
+    "id": "blocked",
+    "group": "wall",
+    "evidence": "prepared",
+    "a": "x",
+    "fast": true,
+    "precise": false,
+    "name": "Early ground-step wall return",
+    "setup": "Arches 1679, 1719, 1760",
+    "yaw": "Turns despite a glance",
+    "pace": "−350 → +349",
+    "how": "With a sufficiently high prepared approach under a low ceiling, a drop leaves less than 160 room. The ground step can report a wall before checking the usual angle. A missing floor offers a separate early return in the code.",
+    "turn": "At incidence 17768 the tested yaw −15000 becomes +15000. If the upper wall is absent, a different early result can reverse speed with facing unchanged.",
+    "speed": "The three supplied examples change −350 to +349 while the action itself travels zero horizontally. This preserves a reading while changing direction.",
+    "limit": "They require approximately 379–382 extra height above the road. Local ground snapping cannot reach those starts. A controller route is unknown.",
+    "refs": [
+      "exceptional-ground.md"
+    ]
+  },
+  {
+    "id": "focus",
+    "group": "wall",
+    "evidence": "prepared",
+    "a": "h",
+    "fast": true,
+    "precise": false,
+    "name": "Convergence on a wall",
+    "setup": "1041 or 1189 · contact offset",
+    "yaw": "Compress normal error",
+    "pace": "No added speed",
+    "how": "Move the incoming point across the wall normal. The wall correction can return displaced inputs to nearly the same exit. Compare positions parallel to the wall separately.",
+    "turn": "In the prepared collection set, points before 1041 were up to 251.543 apart but spanned only 0.905 parallel to the wall. Before 1189 the figures were 294.124 and 1.089.",
+    "speed": "Ordinary deceleration still pays the per-update cost. One working 1189 departure has +315.642700, yaw −14322 near (1903.3, −5795.4) in XZ.",
+    "limit": "The narrow parallel direction still matters. Nearly coincident positions do not fix a speed or heading gap. The spread comes from prepared finishes.",
+    "refs": [
+      "../instrumentation/fast-reset/exit1041.md"
+    ]
+  },
+  {
+    "id": "drop",
+    "group": "wall",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Rail drop and action change",
+    "setup": "Ground quarter-step · edge",
+    "yaw": "Freefall unlock next poll",
+    "pace": "Can retain 300+",
+    "how": "After wall corrections on a ground quarter-step, a supporting floor more than 100 below Mario can trigger an airborne transition if there is ceiling room. Choose the prior position to cross that edge.",
+    "turn": "Leaving deceleration gives ordinary freefall. Leaving a butt slide can give turning butt-slide air. The previous action determines the new kind of steering.",
+    "speed": "Real deceleration drops include +318.884 and +308.884 on different approaches. Three bounded 1177 segments force at least 104.808 drop and a fixed 1181 approach at least 104.898.",
+    "limit": "A forced drop can also spoil a reflection. On a supplied vertical-speed comparison the 1044 landing matched the desired ground state in several fields but slid to −88.767 instead of reflecting at −320.896.",
+    "refs": [
+      "rail-1177.md",
+      "../instrumentation/bypass-1192/rail1181.md",
+      "slide-gate.md"
+    ]
+  },
+  {
+    "id": "recover",
+    "group": "wall",
+    "evidence": "replay",
+    "a": "x",
+    "fast": false,
+    "precise": false,
+    "name": "Ground-pound rail recovery",
+    "setup": "Z after 1192 or 1038",
+    "yaw": "Choose landing before Z",
+    "pace": "+57.477 later",
+    "how": "After falling from the 1192 bypass, press Z on the first suitable freefall update. The startup arrests horizontal motion and can recover Mario onto rail 1023 or, on another approach via 1038, onto 1176.",
+    "turn": "The incoming XZ fixes the landing. After recovery on 1023 the first raw sticks all led to automatic butt sliding. The player can aim along the slope afterward.",
+    "speed": "Z stops the charge. First slide readings on 1023 were +2.096 to +2.161, with a best tested exit of +57.477. The 198 tested 1176 continuations stayed below 18.",
+    "limit": "The ordinary single-wall reset fails the local geometry test on 1023 and the next three rail floors. Other actions and multiple-wall approaches are separate questions.",
+    "refs": [
+      "../instrumentation/rail-1023/README.md",
+      "../instrumentation/fast-reset/target-falls.md",
+      "../instrumentation/fast-reset/rail1176.md"
+    ]
+  },
+  {
+    "id": "road",
+    "group": "wall",
+    "evidence": "replay",
+    "a": "b",
+    "fast": false,
+    "precise": false,
+    "name": "Road alignment and rail-top entry",
+    "setup": "B dive → B rollout",
+    "yaw": "Reach either side of rail",
+    "pace": "+64.693 or +81.175",
+    "how": "Use analog alone for the ordinary road approach. To reach the rail top instead, dive before the first slope, stay in dive slide through the bends, then use B on the flatter straight and aim the rollout at the inner rail.",
+    "turn": "The road case gets within 0.01474 XZ of Kieran’s previous point at the right height. The rail case comes within 0.01343 XZ of the intended corner while on floor 1033.",
+    "speed": "The road case has +64.693 and advances 15.81 horizontally before the wall correction. The top approach has +81.175 but stands 91.888 too high.",
+    "limit": "Every tested unbuttoned stick at the road checkpoint hit only 1038. On top the rail is treated as a floor. Neither close alignment is the required overlap.",
+    "refs": [
+      "../README.md"
+    ]
+  },
+  {
+    "id": "pair",
+    "group": "finish",
+    "evidence": "prepared",
+    "a": "h",
+    "fast": true,
+    "precise": false,
+    "name": "nim’s T11 overlap",
+    "setup": "903 → 1034 or 1038",
+    "yaw": "Opposing wall pushes",
+    "pace": "+332.614 on original",
+    "how": "Near X 919, Z −5600, aim a ground quarter-step so the upper probe reaches the outer and inner walls together. Both pushes use the same proposed point. They nearly cancel, letting Mario leave the road momentarily. A later correction can put him back on the slide.",
+    "turn": "On Kieran’s line the two faces overlap in a narrow band. The corrected X moves from about 918.582 to 919.297 and the next query can meet only the inner wall. A nearby variant uses 1038 in place of 1034.",
+    "speed": "With the final position and heading fixed, the pair starts at +332.097931. The original pickup works at +332.613892. Starting earlier at the saved state requires +342.744354 for that input sequence.",
+    "limit": "The speed figures belong to different checkpoints. A pair alone guarantees neither a useful landing nor a pickup. nim identified the spot and Kieran developed the reference recordings.",
+    "refs": [
+      "../README.md",
+      "t11-routes.md",
+      "../instrumentation/bypass-1192/late-aim.md"
+    ]
+  },
+  {
+    "id": "twoair",
+    "group": "finish",
+    "evidence": "prepared",
+    "a": "h",
+    "fast": true,
+    "precise": false,
+    "name": "Delayed recovery onto 1033",
+    "setup": "One extra freefall update",
+    "yaw": "Re-aim the landing",
+    "pace": "+306.048 launch",
+    "how": "Change the incoming alignment and allow a second airborne update before landing on 1033. On the delayed comparison the successive sticks include (−18, −101), (−27, −100) and (−33, 98).",
+    "turn": "Ordinary lateral air control changes the return point. The first sliding stick then sets up a steerable airborne butt slide, enabling a different post-landing line.",
+    "speed": "The delayed prepared finish launches at +306.048 and collects 174 updates later. One prepared 1189 continuation uses +313.211 and −14096 in place of the observed +297.537 and −5792.",
+    "limit": "The earlier single-update landing threshold does not apply. This example still depends on a supplied approach. Do not compare the speed at 1189 directly to the launch speed.",
+    "refs": [
+      "../instrumentation/lower-t11/README.md",
+      "t11-facing.md"
+    ]
+  },
+  {
+    "id": "decelmin",
+    "group": "finish",
+    "evidence": "prepared",
+    "a": "h",
+    "fast": true,
+    "precise": false,
+    "name": "Direct deceleration launch",
+    "setup": "Floor 1510 · clear approach",
+    "yaw": "Yaw −14480",
+    "pace": "+306.045898",
+    "how": "Use the direct clear-start position over floor 1510. Obtain the velocity from signed speed and the facing table. The last quarter must contact both faces and correct X to at least 919.",
+    "turn": "The example uses −14480. Integer yaw selects a quantized sine and cosine pair. The launch then lands on 1033 two updates later.",
+    "speed": "+306.0458984375 is the exact Rocq minimum under this direct facing-table model. A prepared JP replay collects the box star 174 updates after contact.",
+    "limit": "This is a local lower bound on the launch, with a particular start region, clearance and exit test. It leaves other starting supports, actions and approaches open.",
+    "refs": [
+      "t11-facing.md",
+      "t11-minimum.md",
+      "../instrumentation/contact-306/README.md"
+    ]
+  },
+  {
+    "id": "slidemin",
+    "group": "finish",
+    "evidence": "prepared",
+    "a": "h",
+    "fast": true,
+    "precise": false,
+    "name": "Direct slide launch",
+    "setup": "1510 · butt or stomach slide",
+    "yaw": "Independent XZ vector",
+    "pace": "+305.987 launch",
+    "how": "At the prepared clear start near (993.000061, −2369.000244, −5614.000488), use the supplied slide components with +311.25 and center. Alternatively set the incoming facing and slide yaw to −14224 at +307.640472 and steer (15, 59).",
+    "turn": "On the neutral example the resulting movement components are about (−300.960968, +55.231693). Sliding can realize a vector that the quantized facing table alone cannot match at the same speed.",
+    "speed": "+305.98699951171875 is the sharp clear-start slide minimum in the direct 1510 model with corrected X ≥919. All three supplied JP starts gave a box-star pickup with inherited A.",
+    "limit": "The smaller closed-seam arithmetic example +305.986389 has no such demonstrated pickup. No unrestricted minimum or controller route to these fast poses is known.",
+    "refs": [
+      "t11-minimum.md",
+      "../instrumentation/contact-306/slide-components.md"
+    ]
+  },
+  {
+    "id": "low",
+    "group": "finish",
+    "evidence": "prepared",
+    "a": "x",
+    "fast": false,
+    "precise": false,
+    "name": "Low and rising overlap entries",
+    "setup": "Floor 1511 or below road",
+    "yaw": "Different contact height",
+    "pace": "+195.948 or 54.233 XZ",
+    "how": "Start about 60 below 1511 at +195.947723 facing −5280 to contact 903 and 1038. A separate rising freefall from about 302 below the road has initial vertical speed +45.922 and reaches the pair on update five.",
+    "turn": "Height changes which faces are queried. All 65,536 stick-only returns on the low 1511 example landed back on 1511. The rising example lands on a different rail on update 18.",
+    "speed": "The rising contact uses just 54.233 horizontal speed. A prepared slide at +305.986938 starting over 54 below the road can match the XZ location and still be over 70 too low.",
+    "limit": "These cases show that contact and recovery are distinct. Both starts require supplied states. The direct clear-start minimum does not apply to them.",
+    "refs": [
+      "../instrumentation/contact-306/neighbor.md",
+      "../README.md",
+      "t11-minimum.md"
+    ]
+  },
+  {
+    "id": "rail1033",
+    "group": "finish",
+    "evidence": "replay",
+    "a": "x",
+    "fast": false,
+    "precise": false,
+    "name": "Ground pound onto 1033",
+    "setup": "1190 → 1037 → 1190",
+    "yaw": "Stop over rail",
+    "pace": "+272.603 → 0",
+    "how": "Use the 982 approach and leave the road at yaw −12116. Press Z on 3715. The startup lift changes the descent and Mario lands on 1033 on 3730 without the T11 pair.",
+    "turn": "Pre-position over the target before pressing Z. The action arrests the forward motion, so it offers placement without the fast return vector.",
+    "speed": "The departure has +272.603. The successful rail landing is stopped. Comparable no-Z approaches either overshoot or remain on the road.",
+    "limit": "None of the 293 tested continuations from the rail or the separate 293 from freefall broke the box. Touching 1033 is only one part of the finish.",
+    "refs": [
+      "../instrumentation/air-1044/README.md",
+      "../instrumentation/air-1190/README.md"
+    ]
+  },
+  {
+    "id": "carrya",
+    "group": "finish",
+    "evidence": "prepared",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Keep the bounce with A held",
+    "setup": "Post-T11 · inherited A",
+    "yaw": "Longer steering window",
+    "pace": "195 vs 53.625 rise",
+    "how": "Keep A held from before entry through the airborne butt-slide rebound. With the same approach and no fresh jump, the rise lasts much longer. Time the later Z press for freefall.",
+    "turn": "On a prepared line at about +313.684 after T11 the first eligible landing changes vertical speed −75 to +37.5. Next poll gives +33.5 held versus +9.375 up. The extra time permits more airborne steering.",
+    "speed": "The measured heights above the bounce are 195 and 53.625. At the same Z timing the held branch ground-pounds and the released branch is already grounded.",
+    "limit": "Holding A changes jump and bounce behavior, not the speed of every action. On a separate 1189 test all 62 supplied launches around +312.692 at −14033 collected held, while all 62 A-up runs landed and missed.",
+    "refs": [
+      "../instrumentation/bypass-1192/late-aim.md",
+      "joint-landing.md"
+    ]
+  },
+  {
+    "id": "attack",
+    "group": "finish",
+    "evidence": "source",
+    "a": "x",
+    "fast": false,
+    "precise": false,
+    "name": "Box attack selection",
+    "setup": "Strike, rising hit or Z",
+    "yaw": "Aim before impact",
+    "pace": "−16 or −48 recoil",
+    "how": "Break the target box with an eligible active punch, kick or trip in range, a qualified rising hit from below or a ground pound. Identify the attack classification on the actual contact poll.",
+    "turn": "Place Mario in range and check the attack direction. A classified fast attack cannot also rely on a fallback hit from below on that same poll.",
+    "speed": "Eligible punch, kick or trip recoil gives −16 airborne or −48 grounded. A B rollout rises 128 on level ground and can reach the active box, but still falls 31 short of the settled star.",
+    "limit": "The breakable mask 0x8F excludes slide kick 0x10 and fast attack 0x20. A broken box alone does not finish the challenge. Check the star’s parent and the exact object Mario used.",
+    "refs": [
+      "yaw-costs.md",
+      "../README.md"
+    ]
+  },
+  {
+    "id": "onez",
+    "group": "finish",
+    "evidence": "prepared",
+    "a": "x",
+    "fast": false,
+    "precise": false,
+    "name": "Single ground-pound pickup",
+    "setup": "Freefall beside box · Z",
+    "yaw": "Freeze at offset 85",
+    "pace": "0 XZ · up to +110 Y",
+    "how": "Start in freefall 85 units east of the intact box with feet 60 above the platform, zero horizontal speed and vertical speed −16. Press Z once. Startup lifts Mario and the appearance cutscene can pause him in range.",
+    "turn": "Position the freefall before Z. With standard hitbox the settled child needs horizontal distance below 117 and feet between Y −4325 and −4115.",
+    "speed": "The startup can raise Mario up to 110. At the prepared +60 height Mario used the box’s own star on tick 157. At +59 he broke the box but was too low when the child became tangible.",
+    "limit": "The one-unit split is specific to this pose and timing. Jump kick and ordinary rollout cannot directly transition to the required ground pound.",
+    "refs": [
+      "../README.md"
+    ]
+  },
+  {
+    "id": "twoz",
+    "group": "finish",
+    "evidence": "prepared",
+    "a": "x",
+    "fast": false,
+    "precise": false,
+    "name": "Double ground-pound pickup",
+    "setup": "Above box · Z then Z again",
+    "yaw": "Align to box center",
+    "pace": "Stops horizontal speed",
+    "how": "Start in freefall centered above the box at Y −3950, descending at −16. Ground pound onto the solid top at Y −4096. Press Z again on tick 62 as the support disappears.",
+    "turn": "Center the approach before the first pound. The second startup changes the vertical timing relative to the newly appearing star.",
+    "speed": "The box breaks on the first pound. The second gives a verified child pickup on tick 181 in this preparation. Centering without the second press lets Mario fall away.",
+    "limit": "Requires access above the box. A direct descent through the middle of the room meets the exterior roof. These are supplied Japanese-ROM comparisons.",
+    "refs": [
+      "../README.md"
+    ]
+  },
+  {
+    "id": "stored",
+    "group": "finish",
+    "evidence": "model",
+    "a": "x",
+    "fast": false,
+    "precise": false,
+    "name": "Stored upward velocity",
+    "setup": "Rising landing → punch off edge",
+    "yaw": "Needs inward travel",
+    "pace": "+26 Y hypothesis",
+    "how": "A landing during a rising dive recovery may retain upward velocity. A walking punch off an edge could release it into ordinary freefall, where a ground pound is allowed. This is a proposed application to the finish platform.",
+    "turn": "The nearest platform lip is 319 from center. After leaving it, Mario still needs more than 202 horizontal units inward to get inside the settled star radius.",
+    "speed": "With stored vertical speed +26, an unobstructed arc stays at least 60 above launch height only on air frames 3–11.",
+    "limit": "There is no demonstrated PSS path that stores, releases and redirects this velocity in range of the box. A different release point or inward momentum is needed.",
+    "refs": [
+      "../README.md"
+    ]
+  },
+  {
+    "id": "postkick",
+    "group": "finish",
+    "evidence": "model",
+    "a": "x",
+    "fast": false,
+    "precise": false,
+    "name": "Slide-kick rebound after break",
+    "setup": "First descent · broken box",
+    "yaw": "Aim before bounce",
+    "pace": "+156 or +169 rise",
+    "how": "With the box already broken, consider a first slide-kick landing that converts half the downward speed to upward velocity. The required height depends on the full-height pickup hitbox.",
+    "turn": "The kick must bounce close enough to the child. Sideways travel and vertical rise both matter. The slide kick itself does not break the box.",
+    "speed": "A post-gravity landing at −48 gives 156 rise, three short. At −50 it gives 169, ten to spare. The ordinary platform edge drops only 103.",
+    "limit": "This is a conditional height calculation. It needs a much longer unobstructed descent and access to the star. It has no demonstrated controller-only pickup.",
+    "refs": [
+      "../README.md"
+    ]
+  }
+]
