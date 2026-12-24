@@ -1094,7 +1094,7 @@ Section Rows.
     Mem.unchanged_on (fun b z => ObjAlloc.AKEEP pool la fl bpg b z /\ ObjCreate.KP pool (k * OW.OSZ) b z /\ b <> bcc) m m' ->
     ObjCreate.facts m' pool (k * OW.OSZ) (OW.slot_v pool k)
       (ObjCopy.cpa_facts (ObjOrigin.origin_facts (ObjMake.bhv_list n) (Vptr bsc Ptrofs.zero) (Vptr pool (Ptrofs.repr oc)))) ->
-    BhvStep.Vcmd lp m' (v_s st) (v_i st + 3) -> INV st m'.
+    BhvStep.Vcmd lp bcc m' (v_s st) (v_i st + 3) -> INV st m'.
   Definition wd_w : Prop := forall m st w la fl bpg bwd n rs k fs' m', BW m' ->
     INV st m -> In st vm_tab -> Qk st -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 55 ->
     Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
@@ -1111,7 +1111,7 @@ Section Rows.
     ObjCreate.facts m' pool (k * OW.OSZ) (OW.slot_v pool k)
       (ObjDroplet.dtail (ObjCopy.cpa_facts (ObjOrigin.origin_facts (ObjMake.bhv_list n) (Vptr bwd Ptrofs.zero)
                                                                    (Vptr pool (Ptrofs.repr oc))))) ->
-    BhvStep.Vcmd lp m' (v_s st) (v_i st + 2) -> INV st m'.
+    BhvStep.Vcmd lp bcc m' (v_s st) (v_i st + 2) -> INV st m'.
   (* the slot is slot kk *)
   Hypothesis Hock : exists kk, 0 <= kk < OW.NSLOT /\ oc = kk * OW.OSZ.
 
