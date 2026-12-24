@@ -441,7 +441,7 @@ Proof.
   apply vtx_is_eq in T1 as (T1x & T1z). apply vtx_is_eq in T2 as (T2x & T2z).
   apply vtx_is_eq in T3 as (T3x & T3z).
   exists (tslab t). split.
-  - unfold st_floors. apply in_map. apply filter_In. split; assumption.
+  - unfold st_floors. apply in_map. exact (proj2 (filter_In is_floor t static_tris) (conj Hin Hfl)).
   - exact (in_tslab t _ _ _ _ _ _ _ _ _ T1x T1z T2x T2z T3x T3z Bx Bz Rh).
 Qed.
 
@@ -480,7 +480,7 @@ Proof.
   apply vtx_is_eq in T1 as (T1x & T1z). apply vtx_is_eq in T2 as (T2x & T2z).
   apply vtx_is_eq in T3 as (T3x & T3z).
   exists (tslab t). split.
-  - unfold st_ceils. apply in_map. apply filter_In. split; assumption.
+  - unfold st_ceils. apply in_map. exact (proj2 (filter_In is_ceil t static_tris) (conj Hin Hfl)).
   - exact (in_tslab t _ _ _ _ _ _ _ _ _ T1x T1z T2x T2z T3x T3z Bx Bz Rh).
 Qed.
 

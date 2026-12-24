@@ -623,7 +623,9 @@ Proof.
         inv L. match goal with Ht : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ =>
           apply eval_expr_Etempvar_val in Ht; rewrite Lx in Ht; injection Ht as <- <- end.
         cbn [typeof] in A.
-        pose proof (RA.store_by_value ge _ _ _ _ _ _ _ Mfloat32 eq_refl eq_refl A) as St.
+        assert (St : Mem.store Mfloat32 mm bm (Ptrofs.unsigned (Ptrofs.repr d)) v = Some mm')
+          by (inv A; match goal with Hm : access_mode _ = _ |- _ => cbn in Hm; try discriminate Hm end;
+              match goal with Hm : By_value _ = By_value _ |- _ => injection Hm as <- end; assumption).
         replace (Ptrofs.unsigned (Ptrofs.repr d)) with d in St
           by (destruct Hd as [-> | [-> | ->]]; reflexivity).
         refine (st_stp _ _ _ _ _ _ _ S _ St). destruct Hd as [-> | [-> | ->]]; reflexivity.
@@ -687,7 +689,7 @@ Proof.
         intros b z (Vb & (Ns & _)) Vb'. split; [exact Vb' |].
         intros [(-> & _) | (Hs & _)]; [exact (NF Vb) |].
         apply Ns, stc_st. exists SC._gNumCalls. split; [left; reflexivity | exact Hs].
-      + intros b i k p Vb. exact (Pm b i k p (stp_valid _ _ _ _ S Vb)). }
+      + intros b9 i9 k9 p9 Vb. exact (Pm b9 i9 k9 p9 (stp_valid _ _ _ _ S Vb)). }
   (* the local is freed *)
   change (blocks_of_env ge e) with [(bF, 0, sizeof ge (Tstruct SC._WallCollisionData noattr))] in HF.
   cbn [Mem.free_list] in HF.
