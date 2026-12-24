@@ -2039,6 +2039,9 @@ all in `Unwired/`, and the theorem moved nowhere. See
        that second post.  Beware ObjCensus: the freed slot can be the RUNNING
        one (list-12 spawners), so sc_keep's INV at slot k would then be false.
        NEXT: sc_keep / wd_keep (ObjWorld across create_object's facts).
+       TRAP: a Qed over `existsb _ OW.sp_scripts` rewritten under vm_tab does not
+       end (the kernel unfolds the table); prove it over variables and
+       instantiate (RestKeep.cls_gen).
        TRAP: `build.sh X.vo` without `-f CoqMakefile` says "Nothing to be done"
        and rc=0 (the top Makefile has no .vo rule): nothing was checked.  Use
        `build.sh CoqMakefile` (after a _CoqProject change), then

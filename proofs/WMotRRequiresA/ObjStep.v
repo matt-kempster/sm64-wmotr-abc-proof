@@ -1863,7 +1863,7 @@ Section STEP.
               Mem.load Mint32 m pool (j * OW.OSZ + z) = Mem.load Mint32 g0 pool (j * OW.OSZ + z)).
     { intros j z Hj Z0 Z1. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sym_valid_P g0 _ _ HP Hp)).
       intros i Hi. cbn [size_chunk] in Hi.
-      unfold BhvStep.Pfr, RestKeep.Rx, ObjInv.Rc, ObjInv.Rt, OW.O_CMD, OW.O_STK, OW.O_TIMER, OW.O_PREVACT, OW.RAW_OFF, OW.OSZ, OW.NSLOT in *.
+      clear - Hbp Hj Z0 Z1 Hi. unfold BhvStep.Pfr, RestKeep.Rx, ObjInv.Rc, ObjInv.Rt, OW.O_CMD, OW.O_STK, OW.O_TIMER, OW.O_PREVACT, WMotRWorld.RAW_OFF, OW.OSZ, OW.NSLOT in *.
       split; [ split; [ exact Hbp | intros (_ & H); lia ] | intros [(_ & H) | (_ & H)]; lia ]. }
     assert (LS : forall id b, Genv.find_symbol G id = Some b -> b <> pool -> b <> bcc ->
               forall z, Mem.load Mint32 m b z = Mem.load Mint32 g0 b z)
@@ -1973,10 +1973,12 @@ Section STEP.
       by (intros E; exact (Nr (proj2 (ObjFamily.Qfam_tab (v_s st0) st OW.REDS ltac:(right; right; right; left; reflexivity) HQ) E))).
     assert (Nm : v_s st0 <> OW.MARIOS) by (intros E; apply Ns0; rewrite E; exact TyPosKeep.mario_sp).
     pose proof (ss_gp XF Hxs pool hd k st0 g g1 Hp H0 HG Hss) as HG1.
+    assert (Z1 : k * OW.OSZ + 160 <= k * OW.OSZ + 136 + 4 * 7 /\ k * OW.OSZ + 136 + 4 * 7 + 4 <= k * OW.OSZ + 172) by lia.
+    assert (Z2 : k * OW.OSZ + 136 + 4 * 25 = k * OW.OSZ + 236) by lia.
     assert (HG2 := tp_gp XF Hxs Hxr pool hd k st0 g1 g2 Mfloat32 (Vsingle h) (k * OW.OSZ + 136 + 4 * 7) Hp Hk H0 Nm eq_refl I
-                     (or_intror (conj (or_introl ltac:(lia)) (conj Ns0 Nr0))) HG1 S1).
+                     (or_intror (conj (or_introl Z1) (conj Ns0 Nr0))) HG1 S1).
     exact (tp_gp XF Hxs Hxr pool hd k st0 g2 g3 Mint32 (Vint i) (k * OW.OSZ + 136 + 4 * 25) Hp Hk H0 Nm eq_refl I
-             (or_intror (conj (or_intror ltac:(lia)) (conj Ns0 Nr0))) HG2 S2).
+             (or_intror (conj (or_intror Z2) (conj Ns0 Nr0))) HG2 S2).
   Qed.
 
   Lemma rest_g : forall XF, xf_st XF -> xf_ring XF -> forall go pool bcc hd k st0 nb0,
