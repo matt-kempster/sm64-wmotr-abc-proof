@@ -122,7 +122,7 @@ Section FG.
     destruct (A le M b ofs bf v v' HI Hl Hr Hc) as [Nb | (-> & -> & id & ch & i & Hin & Hs & Ham & ->)];
       destruct HI as (Hp & T); split; try exact Hp.
     - exact (trk_new M M' b Nb (assign_loc_frame _ _ _ _ _ _ _ _ Ha) T).
-    - inv Ha; [ | congruence ].
+    - inv Ha; try congruence.
       match goal with H : access_mode _ = By_value ?c |- _ => rewrite Ham in H; injection H as <- end.
       match goal with H : Mem.storev _ _ _ _ = Some _ |- _ =>
         cbn [Mem.storev] in H; rewrite Ptrofs.unsigned_zero in H; exact (trk_static M M' id b ch i Hin Hs H T) end.
@@ -268,7 +268,7 @@ Proof.
     assert (HI : IG ge P Q g bpf opf L mB)
       by (cbn [bind_parameter_temps SC.f_find_floor fn_params] in Hb; injection Hb as <-;
           split; [ ptg; reflexivity | exact TB ]) end.
-  match goal with Hx : exec_stmt _ _ _ _ _ _ _ ?M3 _ |- _ =>
+  match goal with Hx : exec_stmt _ _ _ _ _ _ _ _ ?M3 _ |- _ =>
     assert (T3 : trk ge P Q g M3)
       by (destruct (ff_tri ge HC Hpin P Q g Vs bpf opf bH bD Nf NH ND _ _ _ _ _ _ HI Hx) as [(_ & (_ & T3)) | (_ & T3)]; exact T3) end.
   match goal with Hf : Mem.free_list ?M _ = Some ?R |- _ =>
