@@ -25,7 +25,7 @@ From SM64.Proofs Require Import SymbolicLinking ActionValueFrame Taint
   RealFrameLinked AGates CensusV2 RestSurface MWFReal SpawnInit MathGeomBodies
   MathGeomGated OutParamSurface MathBodies LinkedTwelve LocalVarsSurface SurfaceBodies SpawnBodies.
 From SM64.Proofs Require MtxfBody Generic.PermWalk RetSurface ObjHelpersBodies.
-From SM64.Proofs.WMotRRequiresA Require BhvStep.
+From SM64.Proofs.WMotRRequiresA Require BhvStep PollKeep UnloadPc.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -607,3 +607,89 @@ Section TREE.
     sr1 sr_spawn.
   Qed.
 End TREE.
+
+(* ---------------------------------------------------------------------- *)
+(* 4. The same tree keeps every old permission (PermWalk).                 *)
+(* ---------------------------------------------------------------------- *)
+Section PERM.
+  Variable lp : Clight.program.
+  Hypothesis H12 : linked12 lp.
+  Notation G := (lp_ge lp).
+  Notation nil0 := (PollKeep.psym_nil lp).
+  Notation cons0 := (PollKeep.psym_cons lp _ _).
+  Let LO_mu := linked12_LO_math lp H12.
+  Let LO_so := linked12_LO_spawn_object lp H12.
+  Let LO_oh := linked12_LO_object_helpers lp H12.
+  Let LO_gn := linked12_LO_graph_node lp H12.
+  Let LO_mem := linked12_LO_memory lp H12.
+  Let LO_sc := linked12_LO_surf lp H12.
+  Tactic Notation "pk" constr(ids) constr(p) := refine (PW.pk_body G ids p _ _); vm_compute; reflexivity.
+  Ltac pi LO := refine (PollKeep.ps_int lp _ _ _ LO _ _); [ vm_compute; reflexivity | ].
+
+  Lemma ps_v3fset : PollKeep.ps_id lp math_util._vec3f_set. Proof. pi LO_mu. pk (@nil ident) (nil0). Qed.
+  Lemma ps_v3fcopy : PollKeep.ps_id lp math_util._vec3f_copy. Proof. pi LO_mu. pk (@nil ident) (nil0). Qed.
+  Lemma ps_v3scopy : PollKeep.ps_id lp math_util._vec3s_copy. Proof. pi LO_mu. pk (@nil ident) (nil0). Qed.
+  Lemma ps_mid : PollKeep.ps_id lp SO._mtxf_identity. Proof. pi LO_mu. pk (@nil ident) (nil0). Qed.
+  Lemma ps_s2v : PollKeep.ps_id lp OH._segmented_to_virtual. Proof. pi LO_mem. pk (@nil ident) (nil0). Qed.
+  Lemma ps_ffl : PollKeep.ps_id lp SC._find_floor_from_list. Proof. pi LO_sc. pk (@nil ident) (nil0). Qed.
+  Lemma ps_ff : PollKeep.ps_id lp SC._find_floor. Proof. pi LO_sc. pk [SC._find_floor_from_list] (cons0 ps_ffl nil0). Qed.
+  Lemma ps_snap : PollKeep.ps_id lp SO._snap_object_to_floor. Proof. pi LO_so. pk [SC._find_floor] (cons0 ps_ff nil0). Qed.
+  Lemma ps_fuo : PollKeep.ps_id lp SO._find_unimportant_object. Proof. pi LO_oh. pk (@nil ident) (nil0). Qed.
+  Lemma ps_ocp : PollKeep.ps_id lp OH._obj_copy_pos. Proof. pi LO_oh. pk (@nil ident) (nil0). Qed.
+  Lemma ps_oca : PollKeep.ps_id lp OH._obj_copy_angle. Proof. pi LO_oh. pk (@nil ident) (nil0). Qed.
+  Lemma ps_ocpa : PollKeep.ps_id lp OH._obj_copy_pos_and_angle.
+  Proof. pi LO_oh. pk [OH._obj_copy_pos; OH._obj_copy_angle] (cons0 ps_ocp (cons0 ps_oca nil0)). Qed.
+  Lemma ps_goi : PollKeep.ps_id lp OH._geo_obj_init.
+  Proof.
+    pi LO_gn. pk [math_util._vec3f_set; math_util._vec3f_copy; math_util._vec3s_copy]
+      (cons0 ps_v3fset (cons0 ps_v3fcopy (cons0 ps_v3scopy nil0))).
+  Qed.
+  Lemma ps_tao : PollKeep.ps_id lp SO._try_allocate_object.
+  Proof.
+    pi LO_so. pk [SO._geo_remove_child; SO._geo_add_child]
+      (cons0 (UnloadPc.ps_grc lp H12) (cons0 (UnloadPc.ps_gac lp H12) nil0)).
+  Qed.
+  Lemma ps_uo : PollKeep.ps_id lp SO._unload_object.
+  Proof. pi LO_so. exact (UnloadPc.PS_uo lp H12). Qed.
+  Lemma ps_alloc : PollKeep.ps_id lp SO._allocate_object.
+  Proof.
+    pi LO_so. pk [SO._try_allocate_object; SO._find_unimportant_object; SO._unload_object; SO._mtxf_identity]
+      (cons0 ps_tao (cons0 ps_fuo (cons0 ps_uo (cons0 ps_mid nil0)))).
+  Qed.
+  (* create_object has a switch, which pk_body does not take: sw_walk *)
+  Lemma create_chk : fn_vars SO.f_create_object = []
+    /\ sw_chk (fun _ _ => true) (fun _ _ => true) (np_call [] [SO._allocate_object; SO._snap_object_to_floor])
+         (fun _ => true) (fn_body SO.f_create_object) = true.
+  Proof. split; vm_compute; reflexivity. Qed.
+  Lemma ps_create : PollKeep.ps_id lp OH._create_object.
+  Proof.
+    pi LO_so. intros m vargs t m' vres Hev. inv Hev.
+    match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
+    match goal with Hav : alloc_variables ?a ?b ?c _ ?d ?e |- _ => change (alloc_variables a b c [] d e) in Hav; inversion Hav; subst; clear Hav end.
+    match goal with Hfree : Mem.free_list _ _ = Some _ |- _ => cbn in Hfree; injection Hfree as <- end.
+    assert (HL : LV [] 1%positive empty_env).
+    { split; [ intros x _; apply PTree.gempty | split ]; intros x; [ intros b ty Hx; rewrite PTree.gempty in Hx; discriminate Hx | discriminate ]. }
+    pose proof (cons0 ps_alloc (cons0 ps_snap nil0)) as Hids.
+    match goal with Hb : exec_stmt _ _ ?E _ ?M _ _ _ _ _ |- _ =>
+      refine (proj1 (sw_walk G E (PW.PK M) (fun _ => True) (fun _ => True) (fun _ _ => true)
+                (fun _ _ => true) (np_call [] [SO._allocate_object; SO._snap_object_to_floor]) (fun _ => true)
+                _ _ _ _ _ _ _ _ _ _ _ _ Hb eq_refl (proj2 create_chk) I (PW.PK_refl _))) end.
+    - intros; exact I.
+    - intros l r leA mA tA leB mB outA _ _ Hx C2. inv Hx. refine (PW.PK_trans _ _ _ C2 _).
+      eapply PW.PK_assign; eassumption.
+    - intros optid a al leA mA tA leB mB outA Hs _ Hx C2. split; [ | exact I ].
+      destruct a as [ | | | | fid fty | | | | | | | | | ]; try discriminate Hs.
+      destruct fty as [ | | | | | | targs tres tcc | | ]; try discriminate Hs.
+      cbn [np_call] in Hs. apply andb_prop in Hs as [Hn Hi]. apply negb_true_iff in Hn.
+      destruct (call_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ HL Hn Hx) as (b & fd & va & vr & S1 & S2 & _ & S3).
+      exact (PW.PK_trans _ _ _ C2 (Hids _ b fd Hi S1 S2 _ _ _ _ _ S3)).
+    - intros; exact I.
+  Qed.
+  Lemma ps_soao : PollKeep.ps_id lp OH._spawn_object_at_origin.
+  Proof.
+    pi LO_oh. pk [OH._segmented_to_virtual; OH._create_object; OH._geo_obj_init]
+      (cons0 ps_s2v (cons0 ps_create (cons0 ps_goi nil0))).
+  Qed.
+  Lemma ps_spawn : PollKeep.ps_id lp OH._spawn_object.
+  Proof. pi LO_oh. pk [OH._spawn_object_at_origin; OH._obj_copy_pos_and_angle] (cons0 ps_soao (cons0 ps_ocpa nil0)). Qed.
+End PERM.
