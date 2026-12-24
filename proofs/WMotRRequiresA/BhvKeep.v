@@ -295,7 +295,7 @@ Section INV.
     - exact (bw_P g HP).
     - exact (bw_P g HP).
     - apply (bw_slot (ObjInv.Rt pool oc) g1 g (ObjInv.gpr8_P _ _ _ _ _ _ _ _ _ g1 H1) U).
-      intros b o (E & Ho). split; [ exact E | unfold OW.O_TIMER, OW.O_PREVACT in Ho; lia ].
+      intros b o (E & Ho). split; [ exact E | unfold OW.O_TIMER, OW.O_PREVACT, OW.RAW_OFF in Ho; lia ].
   Qed.
 
   Lemma inv_valid : forall s m id b, INV s m -> Genv.find_symbol G id = Some b -> Mem.valid_block m b.
