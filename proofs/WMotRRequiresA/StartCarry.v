@@ -284,7 +284,7 @@ Section CARRY.
       repeat (destruct Hz' as [<- | Hz']; [ lia | ]). destruct Hz'.
     - intros s b Hin Hs ch' z'. apply LO.
       exact (symne_b G _ _ _ _ Hbm_sym Hs
-               (eqb_of_notin level_update._gMarioStates (map BhvVM.v_s BhvVM.vm_tab) s
+               (eqb_of_notin level_update._gMarioStates (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) s
                   ltac:(vm_compute; reflexivity) Hin)).
   Qed.
 
@@ -305,7 +305,7 @@ Section CARRY.
 
   Lemma carried_gids_ok : forallb (fun id => gs_ok id
       && negb (existsb (Pos.eqb id) PollKeep.ow_ids)
-      && negb (existsb (Pos.eqb id) (map BhvVM.v_s BhvVM.vm_tab))) carried_gids = true.
+      && negb (existsb (Pos.eqb id) (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3))) carried_gids = true.
   Proof. vm_compute. reflexivity. Qed.
 
   (* a_down_real is a consequence of the premise: m->controller is
@@ -640,7 +640,7 @@ Section CARRY.
         repeat (destruct Hz' as [<- | Hz']; [ cbn [size_chunk]; lia | ]). destruct Hz'.
       - intros s b Hin Hs ch' z'. apply LO.
         exact (symne_b G _ _ _ _ Hbm_sym Hs
-                 (eqb_of_notin level_update._gMarioStates (map BhvVM.v_s BhvVM.vm_tab) s
+                 (eqb_of_notin level_update._gMarioStates (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) s
                     ltac:(vm_compute; reflexivity) Hin)).
     Qed.
   End INP.

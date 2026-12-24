@@ -73,7 +73,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 (* no script block (ObjWorld.scr_ok, ow_scr) is a footprint global or a pin *)
 Lemma scr_not_fp : forallb (fun g => negb (mem_idf g cf_FP) && negb (mem_idf g cf_XP)
-                                    && negb (mem_idf g (map fst cf_pins))) (map BhvVM.v_s BhvVM.vm_tab) = true.
+                                    && negb (mem_idf g (map fst cf_pins))) (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Section CR.
@@ -213,9 +213,9 @@ Section CR.
   (* THE SCRIPTS (ow_scr, 2026-11-03): no script block is written *)
   Theorem cam_scr_globals : forall m m', cam_fp m m' ->
       Ple (Genv.genv_next G) (Mem.nextblock m) ->
-      forall id b, In id (map BhvVM.v_s BhvVM.vm_tab) -> Genv.find_symbol G id = Some b ->
+      forall id b, In id (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol G id = Some b ->
       forall ch z, Mem.load ch m' b z = Mem.load ch m b z.
-  Proof. exact (cam_globals_of (map BhvVM.v_s BhvVM.vm_tab) scr_not_fp). Qed.
+  Proof. exact (cam_globals_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) scr_not_fp). Qed.
 
   (* a load off the changed cells is unchanged (an invalid block stays
      without permissions, PK) *)

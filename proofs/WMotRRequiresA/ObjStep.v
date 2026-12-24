@@ -39,7 +39,7 @@ From SM64.Proofs Require Interp.CMem.
 From SM64.Proofs Require CensusV2 SpawnInit ActionValueFrame Taint.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ClearKeep BhvStep ObjFamily ObjLoop
-  ObjStepSplit UnloadRows RenderAnim RenderKeep FpuFloor ObjSelf.
+  ObjStepSplit UnloadRows RenderAnim RenderKeep FpuFloor ObjSelf BhvKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit ObjRows ObjGfl ObjFld ObjFldLo FieldWin FieldWinCensus.
 From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone StoreKeeps HsKeep HbKeep LcdKeep.
 Import ListNotations.
@@ -134,44 +134,8 @@ Proof. vm_compute. reflexivity. Qed.
 (* ---------------------------------------------------------------------- *)
 (* 3. The rings read only the list links (96 / 100) and the list heads.   *)
 (* ---------------------------------------------------------------------- *)
-Section RL.
-  Variables (m m' : mem) (pool hb : block).
-  Hypothesis Kp : forall k, 0 <= k < OW.NSLOT ->
-    OW.ld32 m' pool (k * OW.OSZ + OW.O_PREV) = OW.ld32 m pool (k * OW.OSZ + OW.O_PREV)
-    /\ OW.ld32 m' pool (k * OW.OSZ + OW.O_NEXT) = OW.ld32 m pool (k * OW.OSZ + OW.O_NEXT).
-  Hypothesis Kh : forall z, OW.ld32 m' hb z = OW.ld32 m hb z.
-
-  Lemma ring_from_link : forall n ho prev cur,
-    OW.ring_from m' pool hb ho prev cur n = OW.ring_from m pool hb ho prev cur n.
-  Proof.
-    intros n. induction n as [| n IH]; intros ho prev cur; cbn [OW.ring_from]; [ reflexivity | ].
-    destruct cur; try reflexivity.
-    destruct (eq_block b hb && Z.eqb (Ptrofs.unsigned i) ho); [ rewrite Kh; reflexivity | ].
-    destruct (eq_block b pool); [ | reflexivity ].
-    destruct (OW.slot_of (Ptrofs.unsigned i)) eqn:E; [ | reflexivity ].
-    destruct (PK.slot_of_eq _ _ E) as (Eo & Hz). rewrite Eo.
-    destruct (Kp z Hz) as (K1 & K2). rewrite K1, K2.
-    destruct (OW.ld32 m pool (z * OW.OSZ + OW.O_PREV)); [ | reflexivity ].
-    destruct (OW.ld32 m pool (z * OW.OSZ + OW.O_NEXT)); [ | reflexivity ].
-    destruct (OW.veqb v prev); [ | reflexivity ].
-    rewrite IH. reflexivity.
-  Qed.
-End RL.
-
-Lemma rings_link : forall m m' pool la,
-  (forall k, 0 <= k < OW.NSLOT ->
-    OW.ld32 m' pool (k * OW.OSZ + OW.O_PREV) = OW.ld32 m pool (k * OW.OSZ + OW.O_PREV)
-    /\ OW.ld32 m' pool (k * OW.OSZ + OW.O_NEXT) = OW.ld32 m pool (k * OW.OSZ + OW.O_NEXT)) ->
-  (forall z, OW.ld32 m' la z = OW.ld32 m la z) ->
-  OW.rings m' pool la = OW.rings m pool la.
-Proof.
-  intros m m' pool la Kp Kl. unfold OW.rings.
-  assert (E : map (OW.ring_i m' pool la) (seq 0 OW.NLIST) = map (OW.ring_i m pool la) (seq 0 OW.NLIST)).
-  { apply map_ext. intros i. unfold OW.ring_i. rewrite Kl.
-    destruct (OW.ld32 m la (Z.of_nat i * OW.NODESZ + OW.O_NEXT)); [ | reflexivity ].
-    apply ring_from_link; assumption. }
-  rewrite E. reflexivity.
-Qed.
+(* moved to BhvKeep (2026-12-24), which ObjRows reads *)
+Definition rings_link := BhvKeep.rings_link.
 
 (* ring membership carries to a memory with the same rings and an object world *)
 Lemma in_ring_tr : forall (G : genv) bm ls g m' hd v,

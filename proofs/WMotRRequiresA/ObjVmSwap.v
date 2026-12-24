@@ -463,7 +463,7 @@ Section VS.
     (OW.ctr_s_ok ge m -> OW.ctr_s_ok ge m') ->
     (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
        Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
-    (forall s b, In s (map v_s vm_tab) -> Genv.find_symbol ge s = Some b ->
+    (forall s b, In s (map v_s vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     (forall rs, OW.ncoll_ok pool m rs -> OW.ncoll_ok pool m' rs) ->
     (forall gmo, Genv.find_symbol ge object_list_processor._gMarioObject = Some gmo ->
@@ -482,7 +482,7 @@ Section VS.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh].
     assert (HMy1 := fun R => HMy (or_introl R)).
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
@@ -539,7 +539,7 @@ Section VS.
       + intros k Hk. exact (coll_pin_all k (T4 k Hk)).
       + apply Kme; [ iow | vm_compute; reflexivity | exact T5 ].
       + apply Kme; [ iow | vm_compute; reflexivity | exact T6 ].
-    - exact (OW.scr_ok_ext ge m m' KSc Cscr).
+    - exact (OW.scr_ok_ext ge m m' (fun s b H => KSc s b (in_or_app _ _ _ (or_introl H))) Cscr).
     - (* Mario's flags, command and stack *)
       intros k Hk Lg. rewrite Km in Lg.
       destruct (Cmact k Hk Lg) as ((f & Lf & Ef) & (b & Sb & (o & Lc) & Lst)).
@@ -693,5 +693,9 @@ Section VS.
       + unfold OW.O_INTSTAT. apply Kv; sv.
       + apply Kv; sv.
       + intros j. apply Kv; sv.
+    - (* BHV (2026-12-24): oBehavior, field 524 *)
+      apply (OW.bhv_w_ext ge pool m m' rs rs); [ | | exact Cbh ].
+      + intros j Hj. split; [ exact Hj | apply Kv; sv ].
+      + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
   Qed.
 End VS.

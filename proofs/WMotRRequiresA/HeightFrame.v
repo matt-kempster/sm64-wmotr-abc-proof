@@ -1771,7 +1771,7 @@ Section HeightLinked12.
        Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z)
     /\ PollKeep.surf_keep m m' (lp_ge lp)
     (* 2026-11-03: the script blocks (ow_scr) *)
-    /\ (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab) -> Genv.find_symbol (lp_ge lp) s = Some b ->
+    /\ (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol (lp_ge lp) s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z).
   Proof.
     intros m m' Hc Hok Hphi.
@@ -1810,7 +1810,7 @@ Section HeightLinked12.
       exact (PollKeep.fx_obj_w lp bm Hbm_sym LevelGvars.lvl_safe_gvars m m'
                (RenderKeep.avoid_of PollKeep.ow_ids LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity))
                ltac:(vm_compute; reflexivity)
-               (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab) LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity)) Hfx How).
+               (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity)) Hfx How).
     - pose proof (RenderKeep.phiw_surf_apart lp bm LevelGvars.level_gvars m Hphi) as Hsa.
       destruct (LevelKeep.post_split lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hdma_floor
                   m m' update_camera_ok_linked12 Hcam_phi Hc Hsa Hok Hphi)
@@ -1818,12 +1818,12 @@ Section HeightLinked12.
       apply (PollKeep.fx_obj_w lp bm Hbm_sym LevelGvars.level_gvars m2 m'
                (RenderKeep.avoid_of PollKeep.ow_ids LevelGvars.level_gvars ltac:(vm_compute; reflexivity))
                ltac:(vm_compute; reflexivity)
-               (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab) LevelGvars.level_gvars ltac:(vm_compute; reflexivity)) F2).
+               (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) LevelGvars.level_gvars ltac:(vm_compute; reflexivity)) F2).
       apply (Hcam_ow m1 m2 Cs Ok1 Ph1).
       exact (PollKeep.fx_obj_w lp bm Hbm_sym LevelGvars.lvl_safe_gvars m m1
                (RenderKeep.avoid_of PollKeep.ow_ids LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity))
                ltac:(vm_compute; reflexivity)
-               (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab) LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity)) F1 How).
+               (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity)) F1 How).
   Qed.
   Notation Hlvl_ow := lvl_ow_linked12.
   (* PROVED (2026-10-26): Mario's render call keeps the object world.  By
@@ -1880,7 +1880,7 @@ Section HeightLinked12.
     - (* the scripts (ow_scr): no render global, not the pool *)
       intros s b Hin Hs ch z. apply LD.
       + apply (render_sym_apart s b Hs).
-        exact (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab) RenderAnim.render_gvars
+        exact (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) RenderAnim.render_gvars
                  ltac:(vm_compute; reflexivity) s Hin).
       + left. intro E. subst b.
         assert (Es : s = object_list_processor._gObjectPool)

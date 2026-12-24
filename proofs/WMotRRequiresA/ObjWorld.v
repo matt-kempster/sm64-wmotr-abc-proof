@@ -2401,6 +2401,88 @@ Definition red_macros : list (Z * Z * Z) :=
 Lemma coin2_macro : List.length red_macros = 8%nat /\ nth 1 red_macros (0, 0, 0) = (C2X, C2Y, C2Z).
 Proof. split; vm_compute; reflexivity. Qed.
 
+(* ---------------------------------------------------------------------- *)
+(* 3k. BHV (2026-12-24): a listed slot's oBehavior (@524) is the address  *)
+(*     of a live script, and bhvHauntedChair / bhvMadPiano /              *)
+(*     bhvMessagePanel (the three bhv_cmd_begin compares it with) are     *)
+(*     linked blocks whose first word is there.  Boot: ow_chk (bhv_b,     *)
+(*     bh3_b).  create_object stores the pointer; cur_obj_set_behavior    *)
+(*     only sets bhvYellowCoin here (live).  Read by BhvStep.begin_ok     *)
+(*     (ObjStep.begin_g).  The open rows of the dispatch loop get the     *)
+(*     fact at their end memory as a premise (ObjRows.BW): it is PROVED   *)
+(*     from their footprints, not asked.                                  *)
+(* ---------------------------------------------------------------------- *)
+Definition BH3 : list ident :=
+  [behavior_data._bhvHauntedChair; behavior_data._bhvMadPiano; behavior_data._bhvMessagePanel].
+
+Lemma bh3_not_live : forallb (fun x => negb (existsb (Pos.eqb x) live_bhvs)) BH3 = true.
+Proof. vm_compute. reflexivity. Qed.
+
+(* the live scripts proper: live_bhvs also holds a few data symbols the
+   closure walked over (two meshes, five animation tables), no behavior *)
+Definition bhv_ids : list ident :=
+  filter (fun x => match BhvVM.words x with Init_int32 _ :: _ => true | _ => false end) live_bhvs.
+
+Lemma bhv_ids_scr_b : forallb (fun x => existsb (Pos.eqb x) (map BhvVM.v_s BhvVM.vm_tab)) bhv_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma bhv_ids_ok : forall x, In x bhv_ids -> In x (map BhvVM.v_s BhvVM.vm_tab)
+  /\ exists n, nth_error (BhvVM.words x) 0 = Some (Init_int32 n).
+Proof.
+  intros x Hx. split; [ exact (forallb_existsb_incl _ _ bhv_ids_scr_b x Hx) | ].
+  apply filter_In in Hx as (_ & H). destruct (BhvVM.words x) as [| d l]; [ discriminate H | ].
+  destruct d; try discriminate H. eexists. reflexivity.
+Qed.
+
+(* the three are not among them *)
+Lemma bhv_ids_n3 : forall x y, In x bhv_ids -> In y BH3 -> y <> x.
+Proof.
+  intros x y Hx Hy ->. apply filter_In in Hx as (Hx & _).
+  pose proof (proj1 (forallb_forall _ _) bh3_not_live x Hy) as A. cbv beta in A.
+  apply negb_true_iff in A.
+  assert (B : existsb (Pos.eqb x) live_bhvs = true) by (apply existsb_exists; exists x; split; [ exact Hx | apply Pos.eqb_refl ]).
+  rewrite B in A. discriminate A.
+Qed.
+
+(* cur_obj_set_behavior's one argument here is one of them *)
+Lemma ycoin_bhv : existsb (Pos.eqb behavior_data._bhvYellowCoin) bhv_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Definition bhv_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
+  exists id, In id bhv_ids /\ is_bhv ge pool m k id.
+
+Definition bh3_ok (ge : genv) (m : mem) : Prop :=
+  forall id, In id BH3 -> exists b v, Genv.find_symbol ge id = Some b /\ Mem.load Mint32 m b 0 = Some v.
+
+Definition bhv_w (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Prop :=
+  (forall k, In k (concat rs) -> bhv_at ge pool m k) /\ bh3_ok ge m.
+
+Lemma bhv_at_eq : forall ge pool m m' k,
+  Mem.load Mint32 m' pool (k * OSZ + O_BHV) = Mem.load Mint32 m pool (k * OSZ + O_BHV) ->
+  bhv_at ge pool m k -> bhv_at ge pool m' k.
+Proof.
+  intros ge pool m m' k L (id & Hin & b & Hs & H). exists id. split; [ exact Hin | ].
+  exists b. split; [ exact Hs | rewrite L; exact H ].
+Qed.
+
+Lemma bh3_ok_ext : forall ge m m',
+  (forall s b, In s BH3 -> Genv.find_symbol ge s = Some b -> Mem.load Mint32 m' b 0 = Mem.load Mint32 m b 0) ->
+  bh3_ok ge m -> bh3_ok ge m'.
+Proof.
+  intros ge m m' K H id Hin. destruct (H id Hin) as (b & v & Hs & L). exists b, v.
+  split; [ exact Hs | rewrite (K id b Hin Hs); exact L ].
+Qed.
+
+Lemma bhv_w_ext : forall ge pool m m' rs rs',
+  (forall k, In k (concat rs') -> In k (concat rs)
+     /\ Mem.load Mint32 m' pool (k * OSZ + O_BHV) = Mem.load Mint32 m pool (k * OSZ + O_BHV)) ->
+  (forall s b, In s BH3 -> Genv.find_symbol ge s = Some b -> Mem.load Mint32 m' b 0 = Mem.load Mint32 m b 0) ->
+  bhv_w ge pool m rs -> bhv_w ge pool m' rs'.
+Proof.
+  intros ge pool m m' rs rs' K K3 (H & H3). split; [ | exact (bh3_ok_ext ge m m' K3 H3) ].
+  intros k Hk. destruct (K k Hk) as (Hk0 & L). exact (bhv_at_eq ge pool m m' k L (H k Hk0)).
+Qed.
+
 Record ow_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : mem)
     (rs : list (list Z)) (fs : list Z) : Prop := {
   ow_gol : Mem.load Mint32 m gol 0 = Some (Vptr la Ptrofs.zero);
@@ -2457,7 +2539,9 @@ Record ow_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : mem)
   (* 2026-11-09 *)
   ow_pin : pin_ok ge pool m rs;
   (* 2026-11-29 (C3): red coin #2 live, not collected *)
-  ow_coin2 : coin2_ok ge pool m rs
+  ow_coin2 : coin2_ok ge pool m rs;
+  (* 2026-12-24: oBehavior is a live script's address *)
+  ow_bhv : bhv_w ge pool m rs
 }.
 
 Definition obj_w (ge : genv) (bm : block) (m : mem) : Prop :=
@@ -4016,6 +4100,38 @@ Proof.
       [ discriminate E | exact (N eq_refl) ].
 Qed.
 
+Definition bhv_b (ge : genv) (pool : block) (m : mem) (k : Z) : bool :=
+  match ld32 m pool (k * OSZ + O_BHV) with
+  | Some (Vptr b o) => Ptrofs.eq o Ptrofs.zero
+      && existsb (fun id => match Genv.find_symbol ge id with Some b' => Pos.eqb b b' | None => false end) bhv_ids
+  | _ => false
+  end.
+
+Lemma bhv_b_sound : forall ge pool m k, bhv_b ge pool m k = true -> bhv_at ge pool m k.
+Proof.
+  intros ge pool m k H. unfold bhv_b, ld32 in H. rewrite CM.load_eq in H.
+  destruct (Mem.load Mint32 m pool (k * OSZ + O_BHV)) as [[| | | | | b o]|] eqn:Hl;
+    [ discriminate H .. | | discriminate H ].
+  apply andb_prop in H as [Ho H].
+  apply existsb_exists in H as (id & Hin & Hb).
+  destruct (Genv.find_symbol ge id) as [b'|] eqn:Hs; [ | discriminate Hb ].
+  apply Pos.eqb_eq in Hb. subst b'. exists id. split; [ exact Hin | ]. exists b. split; [ exact Hs | ].
+  pose proof (Ptrofs.eq_spec o Ptrofs.zero) as E. rewrite Ho in E. rewrite Hl, E. reflexivity.
+Qed.
+
+Definition bh3_b (ge : genv) (m : mem) : bool :=
+  forallb (fun id => match Genv.find_symbol ge id with
+                     | Some b => match ld32 m b 0 with Some _ => true | None => false end
+                     | None => false end) BH3.
+
+Lemma bh3_b_sound : forall ge m, bh3_b ge m = true -> bh3_ok ge m.
+Proof.
+  intros ge m H id Hin. pose proof (proj1 (forallb_forall _ _) H id Hin) as A. cbv beta in A.
+  destruct (Genv.find_symbol ge id) as [b|] eqn:Hs; [ | discriminate A ].
+  unfold ld32 in A. rewrite CM.load_eq in A.
+  destruct (Mem.load Mint32 m b 0) as [v|] eqn:L; [ | discriminate A ]. exists b, v. exact (conj eq_refl L).
+Qed.
+
 Definition ow_chk_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : mem) : bool :=
   match rings m pool la, free_list m pool fl, ld32 m gmo 0 with
   | Some rs, Some fs, Some (Vptr pb po) =>
@@ -4048,6 +4164,7 @@ Definition ow_chk_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : 
       && forallb (pin_b ge pool m) (concat rs) && forallb (can_pin_b ge pool m) (concat rs)
       && existsb (coin2_b ge pool m) (concat rs) && rcount_b ge pool m rs && rc_tie_b ge pool m rs
       && hsl_b ge pool m rs
+      && forallb (bhv_b ge pool m) (concat rs) && bh3_b ge m
       | None => false
       end
   | _, _, _ => false
@@ -4078,6 +4195,7 @@ Proof.
   destruct (ld32 m gmo 0) as [[| | | | | pb po]|] eqn:Hg;
     [ discriminate H .. | | discriminate H ].
   destruct (slot_of (Ptrofs.unsigned po)) as [k|] eqn:Hk; [ | discriminate H ].
+  apply andb_prop in H as [H Hbh3]. apply andb_prop in H as [H Hbh].
   apply andb_prop in H as [H Hhs].
   apply andb_prop in H as [H Hrt]. apply andb_prop in H as [H Hrc].
   apply andb_prop in H as [H Hc2].
@@ -4158,6 +4276,8 @@ Proof.
   - intros j Hj. exact (pin_b_sound _ _ _ j (proj1 (forallb_forall _ _) Hpin j Hj) (proj1 (forallb_forall _ _) Hcpin j Hj)).
   - split; [ | exact (conj (rcount_b_sound _ _ _ _ Hrc) (conj (rc_tie_b_sound _ _ _ _ Hrt) (hsl_b_sound _ _ _ _ Hhs))) ].
     apply existsb_exists in Hc2 as (j & Hj & Cj). exists j. exact (conj Hj (coin2_b_sound _ _ _ _ Cj)).
+  - split; [ | exact (bh3_b_sound _ _ Hbh3) ].
+    intros j Hj. exact (bhv_b_sound _ _ _ j (proj1 (forallb_forall _ _) Hbh j Hj)).
 Qed.
 
 Definition ow_chk (ge : genv) (bm : block) (m : mem) : bool :=

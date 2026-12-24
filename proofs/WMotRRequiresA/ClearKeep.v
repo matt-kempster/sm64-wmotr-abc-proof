@@ -701,11 +701,11 @@ Lemma dm_csp : (prog_defmap SL.prog) ! SL._clear_spatial_partition
   = Some (Gfun (Internal SL.f_clear_spatial_partition)).
 Proof. vm_compute. reflexivity. Qed.
 
-Lemma scr_nx : forall s, In s (map BhvVM.v_s BhvVM.vm_tab) -> Pos.eqb s SC._gDynamicSurfacePartition = false.
+Lemma scr_nx : forall s, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Pos.eqb s SC._gDynamicSurfacePartition = false.
 Proof.
   intros s Hin. destruct (Pos.eqb s SC._gDynamicSurfacePartition) eqn:E; [ | reflexivity ].
   apply Pos.eqb_eq in E. subst s. exfalso.
-  exact (PollKeep.not_in_of_existsb SC._gDynamicSurfacePartition (map BhvVM.v_s BhvVM.vm_tab)
+  exact (PollKeep.not_in_of_existsb SC._gDynamicSurfacePartition (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3)
            ltac:(vm_compute; reflexivity) Hin).
 Qed.
 
@@ -862,7 +862,7 @@ Section CK.
         rewrite ns_signed. exact ns_ctr.
       - intros z _. apply LO1. exact (NA _ _ Hbm_sym eq_refl).
       - intros s b Hin Hs ch z. apply LO1. apply (NA s b Hs).
-        exact (eqb_of_notin SL._gSurfacesAllocated (map BhvVM.v_s BhvVM.vm_tab) s ltac:(vm_compute; reflexivity) Hin). }
+        exact (eqb_of_notin SL._gSurfacesAllocated (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) s ltac:(vm_compute; reflexivity) Hin). }
     (* ---- gSurfaceNodesAllocated = NN ---- *)
     assert (Nnn : bnn <> bsa) by exact (NA _ _ Snn eq_refl).
     rewrite (LO1 _ _ _ Nnn), L5 in L2. injection L2 as <-. rewrite sc_int in C2. injection C2 as <-.
@@ -878,7 +878,7 @@ Section CK.
       - intros b Hb ch z. apply LO2. exact (glob_ne_dyn G _ _ b Sna Hb).
       - intros z _. apply LO2. exact (NN _ _ Hbm_sym eq_refl).
       - intros s b Hin Hs ch z. apply LO2. apply (NN s b Hs).
-        exact (eqb_of_notin SL._gSurfaceNodesAllocated (map BhvVM.v_s BhvVM.vm_tab) s ltac:(vm_compute; reflexivity) Hin). }
+        exact (eqb_of_notin SL._gSurfaceNodesAllocated (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) s ltac:(vm_compute; reflexivity) Hin). }
     assert (Lsa2 : Mem.load Mint32 m2 bsa 0 = Some (Vint (Int.repr OW.NS)))
       by (rewrite LO2; [ exact Lsa1 | exact (NN _ _ Ssa eq_refl) ]).
     (* ---- the 768 NULL heads ---- *)
@@ -896,7 +896,7 @@ Section CK.
   Theorem gstore_keep : forall id bg ch z i m m2,
     Genv.find_symbol G id = Some bg -> gs_ok id = true ->
     existsb (Pos.eqb id) PollKeep.ow_ids = false ->
-    existsb (Pos.eqb id) (map BhvVM.v_s BhvVM.vm_tab) = false ->
+    existsb (Pos.eqb id) (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) = false ->
     Mem.store ch m bg z (Vint i) = Some m2 -> Pc m -> Pc m2.
   Proof.
     intros id bg ch z i m m2 Hs Hok Hw Hsc St (Ok & Hphi & HD & Hst & How).

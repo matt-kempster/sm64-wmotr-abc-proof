@@ -244,7 +244,7 @@ Theorem obj_w_unload : forall (ge : genv) bm pool la fl gol gmo sdp gdi m m' rs 
   (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
      Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
   (* the scripts *)
-  (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab) -> Genv.find_symbol ge s = Some b ->
+  (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
      forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
   KPu pool k m m' ->
   OW.ow_core ge pool la fl gol gmo sdp gdi bm m' (ObjRing.upd rs i (l1 ++ l2)) (k :: fs).
@@ -252,7 +252,7 @@ Proof.
   intros ge bm pool la fl gol gmo sdp gdi m m' rs fs i l1 k l2 S1 S2 S3 S4 S5 S6 S7 C Hi El Ina R' F' G' A'
     K KN Kbm KSc Ku.
   destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2].
+                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh].
   assert (Hpl : pool <> la).
   { intros E. subst la. refine (Genv.global_addresses_distinct ge _ S1 S2 eq_refl). vm_compute. discriminate. }
   pose proof (proj1 (ObjRing.rings_iff pool m la rs Hpl) Cr) as (Hlen & Henc).
@@ -381,7 +381,7 @@ Proof.
     + intros j Hj. exact (coll_pin_u ge pool k m m' Ku j (Nn j Hj) (T4 j (Inw j Hj))).
     + apply Kme; [ unfold PollKeep.ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity | exact T5 ].
     + apply Kme; [ unfold PollKeep.ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity | exact T6 ].
-  - exact (OW.scr_ok_ext ge m m' KSc Cscr).
+  - exact (OW.scr_ok_ext ge m m' (fun s b H => KSc s b (in_or_app _ _ _ (or_introl H))) Cscr).
   - intros j Hj Lg'. rewrite Km in Lg'.
     destruct (Cmact j Hj Lg') as ((f & Lf & Ef) & (b & Sb & (o & Lc) & Lst)).
     assert (Ejk : j = km).
@@ -540,4 +540,8 @@ Proof.
     + rewrite (SK pool k m m' Ku c Nc) by (unfold OW.O_INTSTAT; ks). reflexivity.
     + rewrite (SK pool k m m' Ku c Nc) by ks. reflexivity.
     + intros j. apply Ku; ks.
+  - (* BHV (2026-12-24): oBehavior, field 524 *)
+    apply (OW.bhv_w_ext ge pool m m' rs rs'); [ | | exact Cbh ].
+    + intros j Hj. split; [ exact (Inw j Hj) | apply (SK pool k m m' Ku j (Nn j Hj)); ks ].
+    + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
 Qed.

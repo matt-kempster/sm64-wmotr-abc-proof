@@ -678,7 +678,7 @@ Section MK.
       + left. intros ->. pose proof (Genv.genv_symb_range _ _ S1). unfold Plt, Ple in *. lia.
     - intros z _. apply LBM.
     - intros s b Hin Hs ch z. apply (ES s b Hs).
-      + exact (avoid_of (map BhvVM.v_s BhvVM.vm_tab) mp_gvars ltac:(vm_compute; reflexivity) s Hin).
+      + exact (avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) mp_gvars ltac:(vm_compute; reflexivity) s Hin).
       + intros ->.
         assert (Es : s = OLP._gObjectPool) by (eapply Genv.genv_vars_inj; [ exact Hs | exact S1 ]).
         subst s. refine (PollKeep.not_in_of_existsb _ _ _ Hin); vm_compute; reflexivity.

@@ -328,7 +328,7 @@ Section LINK.
       exact (PollKeep.lvl_w_fx0 lp bm Hbm_sym FP _ _ (avoid_of FP lvl_rd_ids ltac:(vmr)) Hfx Hl)
     | exact (LevelKeep.fx_plat_still lp bm Hbm_sym FP _ _ ltac:(vmr) ltac:(vmr) Hfx)
     | exact (PollKeep.fx_obj_w lp bm Hbm_sym FP _ _ (avoid_of PollKeep.ow_ids FP ltac:(vmr)) ltac:(vmr)
-               (avoid_of (map BhvVM.v_s BhvVM.vm_tab) FP ltac:(vmr)) Hfx) ].
+               (avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) FP ltac:(vmr)) Hfx) ].
 
   Theorem agt_keeps : forall m i, agt_call lp m i ->
     ow_facts bm MWF m -> phiw lp bm m ->

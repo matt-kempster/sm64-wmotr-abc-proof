@@ -126,7 +126,7 @@ Definition cc_ok (a : expr) : bool :=
 (* a global no invariant reads *)
 Definition gok (g : ident) : bool :=
   ClearKeep.gs_ok g && negb (existsb (Pos.eqb g) PollKeep.ow_ids)
-  && negb (existsb (Pos.eqb g) (map BhvVM.v_s BhvVM.vm_tab)) && negb (Pos.eqb g OLP._cycleCounts).
+  && negb (existsb (Pos.eqb g) (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3)) && negb (Pos.eqb g OLP._cycleCounts).
 
 (* the stored value is an int *)
 Definition rv_ok (ty : type) (a : expr) : bool :=
@@ -198,7 +198,7 @@ Section ST.
   Variable R : mem -> Prop.
   Hypothesis RG : forall id bg ch z i m m2, Genv.find_symbol G id = Some bg -> ClearKeep.gs_ok id = true ->
     existsb (Pos.eqb id) PollKeep.ow_ids = false ->
-    existsb (Pos.eqb id) (map BhvVM.v_s BhvVM.vm_tab) = false ->
+    existsb (Pos.eqb id) (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) = false ->
     Mem.store ch m bg z (Vint i) = Some m2 -> R m -> R m2.
   Hypothesis RL : forall gol la m m2, Genv.find_symbol G OLP._gObjectLists = Some gol ->
     Genv.find_symbol G OLP._gObjectListArray = Some la ->
