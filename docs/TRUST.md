@@ -1833,7 +1833,7 @@ without pressing A".*
   the three RNG keeps, and `sfr_keep` as `gsfr_keep` (the ghost changes only what SFR'
   allows at g; every changed readable byte holds no pointer but into a script or a
   SafeB block; PV := SafeB). Still at INV_k (`rest_keeps`): `native_vals`,
-  `native_res`, the spawn keeps (sc_*, wd_*), `an_keep`, `dtf_ff`, `dtf_keep`
+  `native_res`, `sc_free` (`sc_keep`, `wd_free`, `wd_keep` PROVED M26, SpawnRow), `an_keep`, `dtf_ff`, `dtf_keep`
   (M25: `sc_pre`, `wd_pre`, `wd_dp` and the last three PROVED, `ObjRows.rest_done`; they
   read cells through loaded pointers or run code the ghost does not follow by one
   store / one footprint). No new trust row: premises are restated about Pobjl
@@ -2136,7 +2136,10 @@ without pressing A".*
     state. No computed bound on live objects yet, and INV admits the empty list.
     CORRECTED (M25): with it empty the real `allocate_object` unloads the first object
     of list 12 and reuses its slot (or loops forever if list 12 is empty). Not modeled.
-  - `sc_keep`: INV survives the post-state child_real proves.
+    STRONGER since M26: the list's head slot must also be `SpawnOw.fresh` (no
+    partition surface, no pole / cannon usedObj, not coin #2's parentObj names it).
+  - `sc_keep`: INV survives the handler's run. PROVED (M26, `SpawnRow.sc_k`). It was
+    false as stated before (m' was not tied to the run); restated with the run.
   No new trust row; the link symbols come from the linked program (`sc_syms`).
   **Row 55 SPAWN_WATER_DROPLET (2026-11-03): `row_spawn_water_droplet`, on the REAL
   handler.** `ObjDroplet.wd_real` walks bhv_cmd_spawn_water_droplet -> spawn_water_droplet
@@ -2145,11 +2148,15 @@ without pressing A".*
   random_f32_around_zero / find_water_level change only gRandomSeed16. The slot callees
   obj_scale / obj_translate_xz_random / obj_translate_xyz_random write only the new slot.
   Four pinned premises are added to `row_keeps`:
-  - `wd_pre`, `wd_free` (POOL EXHAUSTION, NAMED) and `wd_keep`, as for row 28.
+  - `wd_pre`, `wd_free` and `wd_keep`, as for row 28. PROVED VACUOUS (M26, `SpawnRow.wd_k`,
+    `wd_free_k`): the two 0x37 scripts are cut from the live scripts (`ObjWorld.water_cut`).
   - `wd_dp`: both reachable params (gShallowWaterSplash/WaveDropletParams) hold
     &bhvWaterDroplet at byte 4. The initializer says so (`dparams_init`) and no code
     writes them. It is batched for the StartTerrain recheck, like `ow_anim`.
-  NOTE, believed unreachable in WMotR (not used by the proof): the only 0x37 scripts are
+  NOTE, believed unreachable in WMotR. FOUND (M26): with them live, `wd_keep` was false
+  (the droplet is a water mover, barred from ring 12 by DRY12), as was `sc_keep` at
+  bhvBubbleParticleSpawner. `obj_w` now excludes all three scripts, so the open native
+  `bhv_mario_update` must prove the claim below. The only 0x37 scripts are
   bhvShallowWaterSplash / bhvShallowWaterWave. Their only spawn path is sParticleTypes,
   from Mario's particleFlags bits 8 / 12. Only play_sound_and_spawn_particles sets those
   bits, and only under `terrainSoundAddend == SOUND_TERRAIN_WATER << 16`.
@@ -2157,7 +2164,6 @@ without pressing A".*
   - The guard therefore needs floorHeight < -11010, but WMotR static vertex y lies in
     [-8191, 4542].
   - The other way to meet it is an sTerrainSounds entry of 2, and there is none.
-  Proving the row on the real code instead makes it hold either way.
   **Row 40 ANIMATE (2026-11-07): `row_animate`, on the REAL handler.** `hd_animate`
   walks bhv_cmd_animate. `ObjAnimate.goia_real` walks geo_obj_init_animation, including
   segmented_to_virtual's real body (the identity, TRUST 2.2). The run does one of two

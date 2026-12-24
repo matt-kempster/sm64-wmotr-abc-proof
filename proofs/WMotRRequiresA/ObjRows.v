@@ -1078,13 +1078,14 @@ Section Rows.
   Definition rest_keeps : Prop :=
     BhvStep.native_vals lp pool oc bcc INV Qk (fun _ => SafeB)
     /\ BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.open_sites
-    /\ BhvStep.sc_free lp pool INV Qk /\ BhvStep.wd_free lp pool INV Qk.
+    /\ BhvStep.sc_free lp pool INV Qk.
 
   (* M25: dropped from rest_keeps, PROVED (RestKeep; ObjStep.rest_g):
      the spawns' entry facts, the droplet's params, ANIMATE,
-     DROP_TO_FLOOR.  2026-12-24: the spawns' keeps too (SpawnRow) *)
+     DROP_TO_FLOOR.  2026-12-24: the spawns' keeps too, and wd_free (SpawnRow) *)
   Definition rest_done : Prop :=
-    BhvStep.sc_keep lp pool oc bcc INV Qk /\ BhvStep.wd_keep lp pool oc bcc sb INV Qk /\
+    BhvStep.sc_keep lp pool oc bcc INV Qk /\ BhvStep.wd_keep lp pool oc bcc sb INV Qk
+    /\ BhvStep.wd_free lp pool INV Qk /\
     BhvStep.sc_pre lp pool oc INV Qk /\ BhvStep.wd_pre lp pool oc INV Qk /\ BhvStep.wd_dp lp INV
     /\ BhvStep.an_keep pool oc INV Qk /\ BhvStep.dtf_ff lp INV /\ BhvStep.dtf_keep lp pool oc INV Qk.
 
@@ -1199,7 +1200,7 @@ Section Rows.
   Proof.
     intros H0 (K16 & K14 & K15 & K17 & K13 & K31 & K29 & K47 & K20 & K21 & K19 & K51p & K51 & K52 & K33 & K53
             & K35 & K43 & K45 & K48 & K39 & K42 & K50 & K0 & Ksfr) K8 Kanc Khome Klid
-           (Kv & Kro & Kc2 & Kw2) (Kc3 & Kw4 & Kc1 & Kw1 & Kw3 & Kan & Kd1 & Kd2) Kd.
+           (Kv & Kro & Kc2) (Kc3 & Kw4 & Kw2 & Kc1 & Kw1 & Kw3 & Kan & Kd1 & Kd2) Kd.
     pose proof (NativeSweep.native_res_of_open lp pool oc bcc INV (v_s st0) Kro Kd) as Kr.
     (* the keeps at GPx / GPxn *)
     assert (X16 : BhvStep.set_keep pool oc GPxn Qk).

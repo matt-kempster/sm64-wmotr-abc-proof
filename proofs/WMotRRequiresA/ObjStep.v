@@ -2046,8 +2046,8 @@ Section STEP.
     pose proof (fun g g1 U HV => vo_unch lp pool (k * OW.OSZ) g g1 st0 (PK.vm_depth st0 H0) U HV) as HVo.
     split; [ exact (SpawnRow.sc_k lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gs go pool bcc sb k Hgo Hp Hbcc Hsb Hk
                       st0 nb0 (XF hd pool k) (Hxp pool hd k Hp Hk) Hin HVo) | ].
-    split; [ exact (SpawnRow.wd_k lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gs go pool bcc sb k Hgo Hp Hbcc Hsb Hk
-                      st0 nb0 (XF hd pool k) (Hxp pool hd k Hp Hk) Hin HVo) | ].
+    split; [ exact (SpawnRow.wd_k lp pool (k * OW.OSZ) bcc sb st0 _) | ].
+    split; [ exact (SpawnRow.wd_free_k lp pool st0 _) | ].
     split; [ | split; [ | split; [ | split; [ | split ] ] ] ].
     - intros m st w la fl gol HI _ _ _ _. exact (pre_g XF Hxr go pool bcc hd k st0 nb0 m st la fl gol Hp Hbcc Hk HI).
     - intros m st w la fl gol HI _ _ _ _. exact (pre_g XF Hxr go pool bcc hd k st0 nb0 m st la fl gol Hp Hbcc Hk HI).
