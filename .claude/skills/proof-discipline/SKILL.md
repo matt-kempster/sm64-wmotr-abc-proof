@@ -2015,6 +2015,8 @@ all in `Unwired/`, and the theorem moved nowhere. See
        off the prologue by ObjInv.P_back.  ObjRows' set42_keep stays as set_g's
        argument.  REUSE for natives: a position store at a non-special slot is
        tp_pc's caseP.
+       GREEN (full build, audit clean, unwired OK).  NEXT: begin_ok (M23's
+       design), gsfr_keep (the natives' footprint, big).
        TRAP: `build.sh X.vo` without `-f CoqMakefile` says "Nothing to be done"
        and rc=0 (the top Makefile has no .vo rule): nothing was checked.  Use
        `build.sh CoqMakefile` (after a _CoqProject change), then
