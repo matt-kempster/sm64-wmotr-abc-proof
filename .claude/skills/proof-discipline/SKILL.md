@@ -2015,6 +2015,10 @@ all in `Unwired/`, and the theorem moved nowhere. See
        off the prologue by ObjInv.P_back.  ObjRows' set42_keep stays as set_g's
        argument.  REUSE for natives: a position store at a non-special slot is
        tp_pc's caseP.
+       TRAP: `build.sh X.vo` without `-f CoqMakefile` says "Nothing to be done"
+       and rc=0 (the top Makefile has no .vo rule): nothing was checked.  Use
+       `build.sh CoqMakefile` (after a _CoqProject change), then
+       `build.sh -j4 -f CoqMakefile proofs/.../X.vo`.
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.
