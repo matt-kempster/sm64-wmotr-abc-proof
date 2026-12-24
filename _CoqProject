@@ -383,6 +383,7 @@ proofs/WMotRRequiresA/UnloadRows.v
 proofs/WMotRRequiresA/UnloadOw.v
 proofs/WMotRRequiresA/SpawnOw.v
 proofs/WMotRRequiresA/SpawnNv.v
+proofs/WMotRRequiresA/SpawnPc.v
 proofs/WMotRRequiresA/UnloadPc.v
 proofs/WMotRRequiresA/UnloadSi.v
 proofs/WMotRRequiresA/CollKeep.v
