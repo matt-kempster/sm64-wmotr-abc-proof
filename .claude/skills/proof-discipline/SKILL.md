@@ -1995,6 +1995,26 @@ all in `Unwired/`, and the theorem moved nowhere. See
        slot + create_facts' @524).  Then only native_res_on, pre_keep,
        post_keep (3) ask more.  Needs GP / INVk / BhvStep's row dispatch
        (Hinv_frame) restated around core: est. 2-3 sessions.
+       2026-12-24 M24: four keeps TRUE as stated and PROVED (nothing restated);
+       ghost_keeps_r 6 -> 2 (left: begin_ok, gsfr_keep).  NEW TyPosKeep.v (spine,
+       between LcdKeep and ObjStep): obj_w_tp = obj_w across any change confined
+       to slot k0's type @304 and position [160, 172), given (HPOS) the position
+       kept at slots running pos_scripts (POLES / CANS / LIDS / MARIOS / REDS / HSTARS: the
+       only scripts whose clauses read it) and (HTY) the type kept or a new WMotR
+       type, not POLE, CANNON_BASE iff the slot runs bhvCannon.  tp_pc: Pc across
+       one such store.  PhiW by k_all_wc, Q = other slots: a type store re-pins
+       k0 (Qy; a cannon's seat comes from pin_at's T3 or kind_ok, seat_k0), a
+       position store leaves it type-only (Qt; k0 runs no special script).
+       Census (vm, playground/ProbePos.v): set42_val (outside the pole window
+       only bhvCannon's CANNON_BASE), sit_val (only bhvBobombBuddyOpensCannon;
+       bhvKoopaShellFlame's INTERACT_FLAME is no live script: flame_dead +
+       Qfam_live), pos_cls (ADD_FLOAT outside the cannon's prologue and
+       SUM_FLOAT: fields 6 / 7 / 8, no special script, no bhvRedCoin), so sumf
+       was as cheap as the others.  ObjStep: tp_gp (one store), ty_gp / pos_gp
+       (Qfam to st0), set42_g / sit_g / addf_g / sumf_g; addf's successor stays
+       off the prologue by ObjInv.P_back.  ObjRows' set42_keep stays as set_g's
+       argument.  REUSE for natives: a position store at a non-special slot is
+       tp_pc's caseP.
        Probe tools: playground/Sweep2.v, Sweep3.v, decode_ident.py, native_scan.py.
        TRAP: `tauto` in a section with a Qfam hypothesis hangs (ObjInv / ObjVmSwap);
        prove `In CANS [POLES; CANS]` by `right; left; reflexivity`.
