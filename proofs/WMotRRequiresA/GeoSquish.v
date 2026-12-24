@@ -150,7 +150,8 @@ Lemma adr : forall a ty d s le m v, cell_is G a d s = true -> le ! M._m = Some V
   eval_expr G empty_env le m (Eaddrof a ty) v -> v = Vptr bm (Ptrofs.repr d).
 Proof.
   intros a ty d s le m v C Hg E. inv E; [| inv H].
-  destruct (cell_lv _ _ _ _ _ _ _ _ C Hg H3) as (-> & -> & _). reflexivity.
+  match goal with L : eval_lvalue _ _ _ _ a _ _ _ |- _ => rename L into L0 end.
+  destruct (cell_lv _ _ _ _ _ _ _ _ C Hg L0) as (-> & -> & _). reflexivity.
 Qed.
 
 (* m->pos *)
@@ -247,9 +248,12 @@ Lemma J0 : J m0.
 Proof. split; [apply stp_refl | apply ib_refl]. Qed.
 
 (* a store of a listed 4-byte cell *)
-Lemma st4 : forall m d v m', existsb (fun c => (fst c <=? d) && (d + 4 <=? fst c + snd c)) [(d, 4)] = true ->
+Lemma st4 : forall m d v m',
   Mem.store Mfloat32 m bm d v = Some m' -> Stp G bm [(d, 4)] m m'.
-Proof. intros m d v m' H S. exact (st_stp G bm _ _ _ Mfloat32 d v m' (stp_refl G bm _ m) H S). Qed.
+Proof.
+  intros m d v m' S. refine (st_stp G bm _ _ _ Mfloat32 d v m' (stp_refl G bm _ m) _ S).
+  cbn [existsb fst snd size_chunk]. rewrite !Z.leb_refl. reflexivity.
+Qed.
 
 (* the floor pair: m->floor is a floor hit (of m0) at the s16 casts of
    m->pos's x / z, at m->floorHeight -- or a NULL / unread cell *)
@@ -300,7 +304,7 @@ Proof.
   repeat match goal with He : eval_expr _ _ _ _ (mposp 1) _ |- _ => apply (pel _ _ _ _ _ _ C1 Hg) in He; subst end.
   repeat match goal with He : eval_expr _ _ _ _ (mposp 2) _ |- _ => apply (pel _ _ _ _ _ _ C2 Hg) in He; subst end.
   repeat match goal with Hc : sem_cast (Vptr _ _) _ _ _ = Some _ |- _ => cbn in Hc; injection Hc as <- end.
-  pose proof (wall_stp G bm gp rl Hsr Hbr Nbm HC Rfw Rwl m _ _ _ m' _ (J_w _ HJ) (J_v _ HJ) Hcall) as S.
+  pose proof (wall_stp G bm gp rl Hsr Hbr HC Rfw Rwl m _ _ _ m' _ (J_w _ HJ) (J_v _ HJ) Hcall) as S.
   split; [exact (J_step _ _ _ HJ S eq_refl eq_refl) | split; reflexivity].
 Qed.
 
@@ -352,7 +356,7 @@ Proof.
   apply (st _ _ _ Mfloat32 _ _ _ _ _ _ _ Cfh ltac:(lia) eq_refl G4) in X2 as (v2 & v & E2 & Cv & Sv & -> & ->).
   apply eval_expr_Etempvar_val in E2. rewrite PTree.gss in E2. injection E2 as <-.
   cbn [typeof] in Cv. apply cast_f in Cv. subst v.
-  pose proof (st4 _ _ _ _ eq_refl Sv) as S2.
+  pose proof (st4 _ _ _ _ Sv) as S2.
   pose proof (J_step _ _ _ J1 S2 eq_refl eq_refl) as J2. pose proof (J_v _ J1) as V1.
   split; [exact J2 |]. split; [exact G4 |]. split; [reflexivity |].
   exists xv, zv, h. split; [| split; [| split]].
@@ -423,7 +427,7 @@ Proof.
   apply (st _ _ _ Mfloat32 _ _ _ _ _ _ _ Cch ltac:(lia) eq_refl G4) in X2 as (v2 & v & E2 & Cv & Sv & -> & ->).
   apply eval_expr_Etempvar_val in E2. rewrite PTree.gss in E2. injection E2 as <-.
   cbn [typeof] in Cv. apply cast_f in Cv. subst v.
-  pose proof (st4 _ _ _ _ eq_refl Sv) as S2.
+  pose proof (st4 _ _ _ _ Sv) as S2.
   pose proof (J_step _ _ _ J1 S2 eq_refl eq_refl) as J2. pose proof (J_v _ J1) as V1.
   split; [exact J2 |]. split; [exact G4 |]. split; [reflexivity |]. split.
   - exact (PF_keep _ _ _ _ _ _ S2 V1 eq_refl (PF_keep _ _ _ _ _ _ S1 Vv eq_refl (conj Px (conj Pz P3)))).
@@ -513,6 +517,10 @@ Proof.
   exists (Vptr b o). split; [exact A |]. exists b, o. auto.
 Qed.
 
+Lemma sb_shl_1_0 : forall (ce : composite_env) m,
+  sem_binary_operation ce Oshl (Vint (Int.repr 1)) tint (Vint (Int.repr 0)) tint m = Some (Vint Int.one).
+Proof. reflexivity. Qed.
+
 (* `flags & (1 << 0)` *)
 Lemma ev_and0 : forall le m x v, eval_expr G empty_env le m (Ebinop Oand (Etempvar x tschar) bit0 tint) v ->
   exists i, le ! x = Some (Vint i) /\ v = Vint (Int.and i Int.one).
@@ -521,9 +529,9 @@ Proof.
   apply eval_expr_Etempvar_val in E1.
   unfold bit0 in E2. apply RA.ev_binop in E2 as (w1 & w2 & D1 & D2 & Sc).
   apply eval_expr_Econst_int_val in D1. apply eval_expr_Econst_int_val in D2. subst w1 w2.
-  cbn in Sc. injection Sc as <-.
+  cbn [typeof] in Sc. rewrite sb_shl_1_0 in Sc. injection Sc as <-.
   destruct v1; try (cbn in Sb; discriminate Sb). cbn in Sb. injection Sb as <-.
-  exists i. split; [exact E1 |]. do 2 f_equal.
+  exists i. split; [exact E1 | reflexivity].
 Qed.
 
 (* some flag read by the test has bit 0 *)
@@ -678,7 +686,7 @@ Proof.
   destruct Hw as [-> | (s & i & Hor & Sf & Db)].
   { cbn in X2. apply RA.skip_inv in X2 as (-> & -> & ->). auto. }
   destruct (negb (Int.eq w Int.zero)); [| apply RA.skip_inv in X2 as (-> & -> & ->); auto].
-  apply (gap_run _ _ _ _ _ _ hf hc G1 Lh Lc); [| exact X2].
+  eapply (gap_run le1 m); [exact G1 | exact Lh | exact Lc | | exact X2].
   (* the floor is a hit: its flags were read *)
   destruct (HF sF LF) as [N | (hdF & A1 & A2 & A3)].
   { exfalso. destruct SF as (bs & os & -> & _). destruct N as [N | N]; discriminate N. }
