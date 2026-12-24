@@ -135,11 +135,12 @@ Definition np_ch (ty : type) : bool :=
   | By_value _ => true
   | _ => false
   end.
-Definition is_int (ty : type) : bool := match ty with Tint _ _ _ => true | _ => false end.
+Definition is_ar (ty : type) : bool := match ty with Tint _ _ _ | Tfloat _ _ | Tlong _ _ => true | _ => false end.
 Fixpoint np_rhs (a : expr) : bool :=
   match a with
   | Econst_int _ _ => true
-  | Ebinop Oadd a1 a2 _ => is_int (typeof a1) && is_int (typeof a2)
+  | Ebinop (Oadd | Osub) a1 a2 _ => is_ar (typeof a1) && is_ar (typeof a2)
+  | Ebinop (Omul | Odiv | Omod) _ _ _ => true
   | Ebinop op _ _ _ => RetSurface.vint_binop op
   | Ecast a1 _ => np_rhs a1
   | _ => false
@@ -149,16 +150,26 @@ Definition np_store (lv : list ident) (l r : expr) : bool :=
   && (np_ch (typeof l) || np_rhs r
       || match l with Evar x _ => PW.inl_id x lv | _ => false end).
 
-Lemma add_int_np : forall cenv v1 t1 v2 t2 m v, is_int t1 && is_int t2 = true ->
-  sem_binary_operation cenv Oadd v1 t1 v2 t2 m = Some v -> forall b o, v <> Vptr b o.
+Ltac ba_ := intros until r; intros Hr;
+  repeat (match type of Hr with context [ if ?c then _ else _ ] => destruct c end);
+  try discriminate Hr; injection Hr as <-; intros bb oo HH; discriminate HH.
+Lemma add_ar_np : forall cenv op v1 t1 v2 t2 m v, op = Oadd \/ op = Osub -> is_ar t1 && is_ar t2 = true ->
+  sem_binary_operation cenv op v1 t1 v2 t2 m = Some v -> forall b o, v <> Vptr b o.
 Proof.
-  intros cenv v1 t1 v2 t2 m v Hc H. apply andb_prop in Hc as [H1 H2].
-  destruct t1; try discriminate H1. destruct t2; try discriminate H2.
-  cbn [sem_binary_operation] in H. unfold sem_add in H.
-  assert (E : classify_add (Tint i s a) (Tint i0 s0 a0) = add_default) by (destruct i, s, i0, s0; reflexivity).
-  rewrite E in H.
-  refine (RetSurface.sem_binarith_not_vptr _ _ _ _ _ _ _ _ _ _ H _ _ _ _);
-    intros until r; intros Hr; injection Hr as <-; intros bb oo HH; discriminate HH.
+  intros cenv op v1 t1 v2 t2 m v Hop Hc H. apply andb_prop in Hc as [H1 H2].
+  assert (E : classify_add t1 t2 = add_default /\ classify_sub t1 t2 = sub_default).
+  { destruct t1 as [ | [] [] ? | [] ? | [] ? | | | | | ]; try discriminate H1;
+      destruct t2 as [ | [] [] ? | [] ? | [] ? | | | | | ]; try discriminate H2; split; reflexivity. }
+  destruct E as (E1 & E2).
+  destruct Hop as [-> | ->]; cbn [sem_binary_operation] in H; unfold sem_add, sem_sub in H; rewrite ?E1, ?E2 in H;
+    (refine (RetSurface.sem_binarith_not_vptr _ _ _ _ _ _ _ _ _ _ H _ _ _ _); ba_).
+Qed.
+Lemma mul_np : forall cenv op v1 t1 v2 t2 m v, op = Omul \/ op = Odiv \/ op = Omod ->
+  sem_binary_operation cenv op v1 t1 v2 t2 m = Some v -> forall b o, v <> Vptr b o.
+Proof.
+  intros cenv op v1 t1 v2 t2 m v Hop H.
+  destruct Hop as [-> | [-> | ->]]; cbn [sem_binary_operation] in H; unfold sem_mul, sem_div, sem_mod in H;
+    (refine (RetSurface.sem_binarith_not_vptr _ _ _ _ _ _ _ _ _ _ H _ _ _ _); ba_).
 Qed.
 
 Lemma np_rhs_ok : forall ge e le m a v, eval_expr ge e le m a v -> np_rhs a = true ->
@@ -168,8 +179,13 @@ Proof.
   - inv Hv; [ discriminate | match goal with H : eval_lvalue _ _ _ _ (Econst_int _ _) _ _ _ |- _ => inv H end ].
   - inv Hv; [ | match goal with H : eval_lvalue _ _ _ _ (Ebinop _ _ _ _) _ _ _ |- _ => inv H end ].
     intros b1 o1. match goal with Hs : sem_binary_operation _ _ _ _ _ _ _ = Some _ |- _ =>
-      destruct b; try (exact (add_int_np _ _ _ _ _ _ _ Hc Hs b1 o1));
-      exact (vint_binop_sound _ _ _ _ _ _ _ _ Hc Hs b1 o1) end.
+      destruct b;
+        first [ exact (add_ar_np _ _ _ _ _ _ _ _ (or_introl eq_refl) Hc Hs b1 o1)
+              | exact (add_ar_np _ _ _ _ _ _ _ _ (or_intror eq_refl) Hc Hs b1 o1)
+              | exact (mul_np _ _ _ _ _ _ _ _ (or_introl eq_refl) Hs b1 o1)
+              | exact (mul_np _ _ _ _ _ _ _ _ (or_intror (or_introl eq_refl)) Hs b1 o1)
+              | exact (mul_np _ _ _ _ _ _ _ _ (or_intror (or_intror eq_refl)) Hs b1 o1)
+              | exact (vint_binop_sound _ _ _ _ _ _ _ _ Hc Hs b1 o1) ] end.
   - inv Hv; [ | match goal with H : eval_lvalue _ _ _ _ (Ecast _ _) _ _ _ |- _ => inv H end ].
     intros b1 o1 ->. match goal with Hc1 : sem_cast ?v1 _ _ _ = Some _, Hx : eval_expr _ _ _ _ a ?v1 |- _ =>
       exact (IHa _ Hx Hc _ _ (sem_cast_vptr_inv _ _ _ _ _ _ Hc1)) end.
@@ -484,6 +500,31 @@ Proof.
   destruct (PW.boe_inv ge _ _ _ _ Hin) as (id & ty & E). exact (HL _ _ _ E Hb).
 Qed.
 
+(* one cell through the walk *)
+Lemma NI_cell : forall S m0 m b z v, NI S m0 m -> Plt b (Mem.nextblock m0) ->
+  (forall v0, Mem.load Mint32 m0 b z = Some v0 -> safev S v0) -> Mem.load Mint32 m b z = Some v -> safev S v.
+Proof.
+  intros S m0 m b z v N Hb H0 L b1 o1 ->.
+  pose proof (Mem.load_result _ _ _ _ _ L) as D.
+  pose proof (Mem.load_valid_access _ _ _ _ _ L) as (Rp & Al).
+  destruct (BhvStep.range_eq_or ((Mem.mem_contents m) !! b) ((Mem.mem_contents m0) !! b) (size_chunk_nat Mint32) z)
+    as [A | (i & Hi & Ne)].
+  - assert (Vg : Mem.valid_access m0 Mint32 b z Readable).
+    { split; [ | exact Al ]. intros j Hj. exact (proj1 (proj2 N b j Cur Readable Hb) (Rp j Hj)). }
+    destruct (Mem.valid_access_load _ _ _ _ Vg) as (v0 & Lg).
+    pose proof (Mem.load_result _ _ _ _ _ Lg) as Dg.
+    rewrite (Mem.getN_exten _ _ _ _ A) in D. apply (H0 v0 Lg b1 o1). congruence.
+  - assert (Hr : Mem.perm m b i Cur Readable) by (apply Rp; rewrite size_chunk_conv; lia).
+    pose proof (proj2 (proj1 N) b i Hb Hr Ne) as Ok.
+    assert (Hin : In (ZMap.get i ((Mem.mem_contents m) !! b))
+                     (Mem.getN (size_chunk_nat Mint32) z ((Mem.mem_contents m) !! b)))
+      by (apply Mem.getN_in; exact Hi).
+    destruct (BhvStep.decode_ptr_frag _ _ _ _ _ (eq_sym D) Hin) as (q' & n' & E).
+    rewrite E in Ok. exact Ok.
+Qed.
+
+Definition CUR : ident := BhvStep.BS._gCurBhvCommand.
+
 Section TREE.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
@@ -491,9 +532,14 @@ Section TREE.
   Notation G := (lp_ge lp).
   Hypothesis HS : forall x b, mem_id x sb_gs = true -> Genv.find_symbol G x = Some b -> S b.
 
+  (* the entry of a run: S closed, the script cursor S-if-pointer *)
+  Definition RC (m : mem) : Prop :=
+    R7 S m /\ forall b, Genv.find_symbol G CUR = Some b ->
+      Plt b (Mem.nextblock m) /\ forall v, Mem.load Mint32 m b 0 = Some v -> safev S v.
+
   Definition sfun2 (fd : Clight.fundef) : Prop :=
     forall m0 m vargs t m' vres, eval_funcall function_entry2 G m fd vargs t m' vres ->
-      Forall (safev S) vargs -> R7 S m0 -> NI S m0 m -> NI S m0 m' /\ safev S vres.
+      Forall (safev S) vargs -> RC m0 -> NI S m0 m -> NI S m0 m' /\ safev S vres.
   Definition sres2 (fid : ident) : Prop :=
     forall b fd, Genv.find_symbol G fid = Some b ->
       Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> sfun2 fd.
@@ -549,6 +595,28 @@ Section TREE.
     exact (NI_PK _ _ _ _ N (H1 b fd Hs Hf _ _ _ _ _ _ _ Hev (proj1 N)) (H2 b fd Hs Hf _ _ _ _ _ Hev)).
   Qed.
 
+  (* the recognizer: SpawnBodies.sb_chk's, plus arithmetic values, stores
+     to any block, and reads of the script cursor (all vm-checked on the
+     generated bodies) *)
+  Definition nx (lv : list ident) (a : expr) : bool :=
+    sx lv sb_gs a || np_rhs a
+    || match a with Evar x (Tpointer _ _) => Pos.eqb x CUR && negb (PW.inl_id x lv) | _ => false end.
+  Definition n_store (lv : list ident) (l r : expr) : bool :=
+    MtxfBody.is_byval (typeof l) && (np_ch (typeof l) || nx lv r).
+  Definition n_call (lv vt : list ident) (optid : option ident) (a : expr) (al : list expr) : bool :=
+    match a with
+    | Evar fid (Tfunction targs _ _) =>
+        negb (mem_id fid lv) &&
+        ((mem_id fid vt && forallb (nx lv) al)
+         || (mem_id fid vec_ids && match optid with None => true | _ => false end)
+         || (Pos.eqb fid SC._find_floor && ff_ok lv targs al)
+         || Pos.eqb fid SO._stop_sounds_from_source)
+    | _ => false
+    end.
+  Definition nv_chk (vt : list ident) (f : Clight.function) : bool :=
+    let lv := map fst (fn_vars f) in
+    sw_chk (fun _ a => nx lv a) (n_store lv) (n_call lv vt) (nx lv) (fn_body f).
+
   (* one statement of a body the recognizer accepts *)
   Section FN2.
     Variables lv vt : list ident.
@@ -556,7 +624,7 @@ Section TREE.
     Variable m0 : mem.
     Hypothesis HLV : LV lv (Mem.nextblock m0) e.
     Hypothesis Hvt : forall fid, mem_id fid vt = true -> sres2 fid.
-    Hypothesis R0 : R7 S m0.
+    Hypothesis R0 : RC m0.
 
     Lemma He : forall x b ty, e ! x = Some (b, ty) -> mem_id x lv = true.
     Proof.
@@ -564,7 +632,7 @@ Section TREE.
       rewrite (proj1 HLV x E) in Hx. discriminate Hx.
     Qed.
     Lemma sv : forall a le m v, sx lv sb_gs a = true -> TP S le -> NI S m0 m -> eval_expr G e le m a v -> safev S v.
-    Proof. intros a le m v Hok HP N Hev. exact (sx_sound G e le m S lv sb_gs HP He HS (proj2 (NI_R7 _ _ _ N R0)) a v Hev Hok). Qed.
+    Proof. intros a le m v Hok HP N Hev. exact (sx_sound G e le m S lv sb_gs HP He HS (proj2 (NI_R7 _ _ _ N (proj1 R0))) a v Hev Hok). Qed.
     Lemma tp_set : forall le id v, TP S le -> safev S v -> TP S (PTree.set id v le).
     Proof.
       intros le id v HP Hv t v' Hg. destruct (peq t id) as [-> | Hne].
@@ -572,31 +640,59 @@ Section TREE.
       - rewrite PTree.gso in Hg by exact Hne. exact (HP _ _ Hg).
     Qed.
 
+    Lemma sv2 : forall a le m v, nx lv a = true -> TP S le -> NI S m0 m -> eval_expr G e le m a v -> safev S v.
+    Proof.
+      intros a le m v Hok HP N Hev. unfold nx in Hok. apply orb_true_iff in Hok as [Hok | Hok];
+        [ apply orb_true_iff in Hok as [Hok | Hok] | ].
+      - exact (sv _ _ _ _ Hok HP N Hev).
+      - intros b o ->. exfalso. exact (np_rhs_ok _ _ _ _ _ _ Hev Hok _ _ eq_refl).
+      - destruct a as [ | | | | x ty | | | | | | | | | ]; try discriminate Hok.
+        destruct ty; try discriminate Hok. apply andb_prop in Hok as [Hx Hl].
+        apply Pos.eqb_eq in Hx. subst x. apply negb_true_iff in Hl.
+        inv Hev. match goal with Hl0 : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv Hl0 end.
+        + match goal with He0 : e ! _ = Some _ |- _ => rewrite (proj1 HLV _ Hl) in He0; discriminate He0 end.
+        + match goal with Hd : deref_loc _ _ _ _ _ _ |- _ => inv Hd end;
+            try (match goal with Ha : access_mode _ = _ |- _ => cbn in Ha; discriminate Ha end).
+          match goal with Ha : access_mode _ = By_value _, Hs : Genv.find_symbol _ _ = Some ?b, Hl1 : Mem.loadv _ _ _ = Some _ |- _ =>
+            cbn in Ha; injection Ha as <-; destruct (proj2 R0 b Hs) as (Pb & Hc);
+            exact (NI_cell _ _ _ _ _ _ N Pb Hc Hl1) end.
+    Qed.
+    Lemma sv2_list : forall al tyl vl le m, eval_exprlist G e le m al tyl vl -> TP S le -> NI S m0 m ->
+      forallb (nx lv) al = true -> Forall (safev S) vl.
+    Proof.
+      intros al tyl vl le m Hel HP N. induction Hel; intros Hok; [ constructor | ].
+      cbn [forallb] in Hok. apply andb_prop in Hok as [H1 H2]. constructor; [ | exact (IHHel H2) ].
+      intros bb oo ->.
+      match goal with Hc : sem_cast ?v1 _ _ _ = Some (Vptr bb oo), Hx : eval_expr _ _ _ _ ?a ?v1 |- _ =>
+        exact (sv2 _ _ _ _ H1 HP N Hx _ _ (sem_cast_vptr_inv _ _ _ _ _ _ Hc)) end.
+    Qed.
+
     Lemma nv_store : forall l r le m t le' m' out,
-      s_store lv sb_gs l r = true -> TP S le ->
+      n_store lv l r = true -> TP S le ->
       exec_stmt function_entry2 G e le m (Sassign l r) t le' m' out ->
       NI S m0 m -> NI S m0 m'.
     Proof.
       intros l r le m t le' m' out Hok HP Hx N.
-      unfold s_store in Hok. apply andb_prop in Hok as [Hok Hr]. apply andb_prop in Hok as [_ Hbv].
+      unfold n_store in Hok. apply andb_prop in Hok as [Hbv Hr].
       refine (NI_PK _ _ _ _ N (assign_CV _ _ _ _ _ _ _ _ _ _ _ _ Hx Hbv _ (proj1 N)) _).
-      - intros loc ofs bf v2 v ch _ Hre Hc _. right.
+      - intros loc ofs bf v2 v ch _ Hre Hc Ha. right. apply orb_true_iff in Hr as [Hr | Hr].
+        { unfold np_ch in Hr. rewrite Ha in Hr. destruct ch; try discriminate Hr; exact I. }
         assert (V : BhvStep.pvok S v).
         { destruct v as [ | | | | | b o ]; try exact I.
-          exact (sv _ _ _ _ Hr HP N Hre _ _ (sem_cast_vptr_inv _ _ _ _ _ _ Hc)). }
+          exact (sv2 _ _ _ _ Hr HP N Hre _ _ (sem_cast_vptr_inv _ _ _ _ _ _ Hc)). }
         destruct ch; cbn [BhvStep.cvok]; try exact I; exact V.
       - inv Hx. eapply PW.PK_assign; eassumption.
     Qed.
 
     Lemma nv_call : forall optid a al le m t le' m' out,
-      s_call lv sb_gs vt optid a al = true -> TP S le ->
+      n_call lv vt optid a al = true -> TP S le ->
       exec_stmt function_entry2 G e le m (Scall optid a al) t le' m' out ->
       NI S m0 m -> NI S m0 m' /\ TP S le'.
     Proof.
       intros optid a al le m t le' m' out Hok HP Hx N. pose proof (proj1 N) as C.
       destruct a as [ | | | | fid fty | | | | | | | | | ]; try discriminate Hok.
       destruct fty as [ | | | | | | targs tres tcc | | ]; try discriminate Hok.
-      cbn [s_call] in Hok. apply andb_prop in Hok as [Hnl Hok]. apply negb_true_iff in Hnl.
+      cbn [n_call] in Hok. apply andb_prop in Hok as [Hnl Hok]. apply negb_true_iff in Hnl.
       destruct (call_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ HLV Hnl Hx) as (b & fd & va & vr & S1 & S2 & Hel & S3 & ->).
       assert (Ht : safev S vr -> TP S (set_opttemp optid vr le))
         by (intros Hv; destruct optid as [i |]; [ exact (tp_set _ _ _ HP Hv) | exact HP ]).
@@ -605,9 +701,9 @@ Section TREE.
       apply orb_true_iff in Hok as [Hvtc | Hvec].
       - apply andb_prop in Hvtc as [Hm Hal].
         destruct (Hvt fid Hm b fd S1 S2 _ _ _ _ _ _ S3
-                 (sx_list G e le m S lv sb_gs HP He HS (proj2 (NI_R7 _ _ _ N R0)) _ _ _ Hel Hal) R0 N) as (J1 & J2).
+                 (sv2_list _ _ _ _ _ Hel HP N Hal) R0 N) as (J1 & J2).
         exact (conj J1 (Ht J2)).
-      - apply andb_prop in Hvec as [Hm Hv]. unfold vec_ok in Hv.
+      - apply andb_prop in Hvec as [Hm Hv].
         destruct optid as [i |]; [ discriminate Hv | ]. split; [ | exact HP ].
         assert (J : nps G fid /\ PollKeep.ps_id lp fid).
         { unfold vec_ids in Hm. cbn [mem_id existsb] in Hm.
@@ -643,7 +739,7 @@ Section TREE.
     Qed.
   End FN2.
 
-  Theorem nv_body : forall f vt, sb_chk sb_gs vt f = true ->
+  Theorem nv_body : forall f vt, nv_chk vt f = true ->
     (forall fid, mem_id fid vt = true -> sres2 fid) -> sfun2 (Internal f).
   Proof.
     intros f vt Hchk Hvt m0 m vargs t m' vres Hevf Hva R0 N. inv Hevf.
@@ -658,13 +754,13 @@ Section TREE.
     match goal with Hb : exec_stmt _ _ ?E ?LE ?M1 _ _ ?LE2 ?M2 ?O |- _ =>
       assert (W : NI S m0 M2 /\ TP S LE2 /\ out_ok (safev S) O);
       [ refine (sw_walk G E (NI S m0) (TP S) (safev S)
-                (s_set (var_names (fn_vars f)) sb_gs) (s_store (var_names (fn_vars f)) sb_gs)
-                (s_call (var_names (fn_vars f)) sb_gs vt) (s_ret (var_names (fn_vars f)) sb_gs)
+                (fun _ a => nx (var_names (fn_vars f)) a) (n_store (var_names (fn_vars f)))
+                (n_call (var_names (fn_vars f)) vt) (nx (var_names (fn_vars f)))
                 _ _ _ _ _ _ _ _ _ _ _ _ Hb eq_refl Hchk HP1 N1) | ] end.
-    - intros id a leA mA v Y1 Y2 Y3 Y4. apply tp_set; [ exact Y2 | ]. eapply sv; eassumption.
+    - intros id a leA mA v Y1 Y2 Y3 Y4. apply tp_set; [ exact Y2 | ]. eapply sv2; eassumption.
     - intros l r leA mA tA leB mB outA Y1 Y2 Y3 Y4. eapply nv_store; eassumption.
     - intros optid a al leA mA tA leB mB outA Y1 Y2 Y3 Y4. eapply nv_call; eassumption.
-    - intros a leA mA v Y1 Y2 Y3 Y4. eapply sv; eassumption.
+    - intros a leA mA v Y1 Y2 Y3 Y4. eapply sv2; eassumption.
     - destruct W as (N2 & _ & Hout). split; [ exact (NI_free _ _ _ _ _ _ _ HL Hfree N2) | ].
       intros bb oo Ev. subst vres.
       destruct out as [ | | | [[v' t']|] ]; cbn in Hor.
@@ -685,60 +781,60 @@ Section TREE.
   Let LO_mem := linked12_LO_memory lp H12.
 
   Lemma s2_s2v : sres2 OH._segmented_to_virtual.
-  Proof. exact (sres2_of _ _ _ LO_mem ObjHelpersBodies.mem_dm_s2v (nv_body _ _ chk_s2v vn)). Qed.
+  Proof. refine (sres2_of _ _ _ LO_mem ObjHelpersBodies.mem_dm_s2v (nv_body _ _ _ vn)); vm_compute; reflexivity. Qed.
   Lemma s2_gac : sres2 SO._geo_add_child.
-  Proof. exact (sres2_of _ _ _ LO_gn dm_gac (nv_body _ _ chk_gac vn)). Qed.
+  Proof. refine (sres2_of _ _ _ LO_gn dm_gac (nv_body _ _ _ vn)); vm_compute; reflexivity. Qed.
   Lemma s2_grc : sres2 SO._geo_remove_child.
-  Proof. exact (sres2_of _ _ _ LO_gn dm_grc (nv_body _ _ chk_grc vn)). Qed.
+  Proof. refine (sres2_of _ _ _ LO_gn dm_grc (nv_body _ _ _ vn)); vm_compute; reflexivity. Qed.
   Lemma s2_goi : sres2 OH._geo_obj_init.
-  Proof. exact (sres2_of _ _ _ LO_gn dm_goi (nv_body _ _ chk_goi vn)). Qed.
+  Proof. refine (sres2_of _ _ _ LO_gn dm_goi (nv_body _ _ _ vn)); vm_compute; reflexivity. Qed.
   Lemma s2_dealloc : sres2 SO._deallocate_object.
-  Proof. exact (sres2_of _ _ _ LO_so dm_dealloc (nv_body _ _ chk_dealloc vn)). Qed.
+  Proof. refine (sres2_of _ _ _ LO_so dm_dealloc (nv_body _ _ _ vn)); vm_compute; reflexivity. Qed.
   Lemma s2_snap : sres2 SO._snap_object_to_floor.
-  Proof. exact (sres2_of _ _ _ LO_so dm_snap (nv_body _ _ chk_snap vn)). Qed.
+  Proof. refine (sres2_of _ _ _ LO_so dm_snap (nv_body _ _ _ vn)); vm_compute; reflexivity. Qed.
   Lemma s2_fuo : sres2 SO._find_unimportant_object.
-  Proof. exact (sres2_of _ _ _ LO_oh dm_fuo (nv_body _ _ chk_fuo vn)). Qed.
+  Proof. refine (sres2_of _ _ _ LO_oh dm_fuo (nv_body _ _ _ vn)); vm_compute; reflexivity. Qed.
   Lemma s2_ocp : sres2 OH._obj_copy_pos.
-  Proof. exact (sres2_of _ _ _ LO_oh dm_ocp (nv_body _ _ chk_ocp vn)). Qed.
+  Proof. refine (sres2_of _ _ _ LO_oh dm_ocp (nv_body _ _ _ vn)); vm_compute; reflexivity. Qed.
   Lemma s2_oca : sres2 OH._obj_copy_angle.
-  Proof. exact (sres2_of _ _ _ LO_oh dm_oca (nv_body _ _ chk_oca vn)). Qed.
+  Proof. refine (sres2_of _ _ _ LO_oh dm_oca (nv_body _ _ _ vn)); vm_compute; reflexivity. Qed.
   Lemma s2_mid : sres2 SO._mtxf_identity.
-  Proof. exact (sres2_of _ _ _ LO_mu dm_mid (nv_body _ _ chk_mid vn)). Qed.
+  Proof. refine (sres2_of _ _ _ LO_mu dm_mid (nv_body _ _ _ vn)); vm_compute; reflexivity. Qed.
   Lemma s2_ocpa : sres2 OH._obj_copy_pos_and_angle.
   Proof.
-    exact (sres2_of _ _ _ LO_oh dm_ocpa (nv_body _ _ chk_ocpa
-             (vt2_of _ (Forall_cons _ s2_ocp (Forall_cons _ s2_oca (Forall_nil _)))))).
+    refine (sres2_of _ _ _ LO_oh dm_ocpa (nv_body _ _ _
+             (vt2_of _ (Forall_cons _ s2_ocp (Forall_cons _ s2_oca (Forall_nil _)))))); vm_compute; reflexivity.
   Qed.
   Lemma s2_tao : sres2 SO._try_allocate_object.
   Proof.
-    exact (sres2_of _ _ _ LO_so dm_tao (nv_body _ _ chk_tao
-             (vt2_of _ (Forall_cons _ s2_grc (Forall_cons _ s2_gac (Forall_nil _)))))).
+    refine (sres2_of _ _ _ LO_so dm_tao (nv_body _ _ _
+             (vt2_of _ (Forall_cons _ s2_grc (Forall_cons _ s2_gac (Forall_nil _)))))); vm_compute; reflexivity.
   Qed.
   Lemma s2_unload : sres2 SO._unload_object.
   Proof.
-    exact (sres2_of _ _ _ LO_so dm_unload (nv_body _ _ chk_unload
-             (vt2_of _ (Forall_cons _ s2_grc (Forall_cons _ s2_gac (Forall_cons _ s2_dealloc (Forall_nil _))))))).
+    refine (sres2_of _ _ _ LO_so dm_unload (nv_body _ _ _
+             (vt2_of _ (Forall_cons _ s2_grc (Forall_cons _ s2_gac (Forall_cons _ s2_dealloc (Forall_nil _))))))); vm_compute; reflexivity.
   Qed.
   Lemma s2_alloc : sres2 SO._allocate_object.
   Proof.
-    exact (sres2_of _ _ _ LO_so dm_alloc (nv_body _ _ chk_alloc
+    refine (sres2_of _ _ _ LO_so dm_alloc (nv_body _ _ _
              (vt2_of _ (Forall_cons _ s2_tao (Forall_cons _ s2_fuo (Forall_cons _ s2_unload
-                (Forall_cons _ s2_mid (Forall_nil _)))))))).
+                (Forall_cons _ s2_mid (Forall_nil _)))))))); vm_compute; reflexivity.
   Qed.
   Lemma s2_create : sres2 OH._create_object.
   Proof.
-    exact (sres2_of _ _ _ LO_so dm_create (nv_body _ _ chk_create
-             (vt2_of _ (Forall_cons _ s2_alloc (Forall_cons _ s2_snap (Forall_nil _)))))).
+    refine (sres2_of _ _ _ LO_so dm_create (nv_body _ _ _
+             (vt2_of _ (Forall_cons _ s2_alloc (Forall_cons _ s2_snap (Forall_nil _)))))); vm_compute; reflexivity.
   Qed.
   Lemma s2_soao : sres2 OH._spawn_object_at_origin.
   Proof.
-    exact (sres2_of _ _ _ LO_oh dm_soao (nv_body _ _ chk_soao
-             (vt2_of _ (Forall_cons _ s2_s2v (Forall_cons _ s2_create (Forall_cons _ s2_goi (Forall_nil _))))))).
+    refine (sres2_of _ _ _ LO_oh dm_soao (nv_body _ _ _
+             (vt2_of _ (Forall_cons _ s2_s2v (Forall_cons _ s2_create (Forall_cons _ s2_goi (Forall_nil _))))))); vm_compute; reflexivity.
   Qed.
   Lemma s2_spawn : sres2 OH._spawn_object.
   Proof.
-    exact (sres2_of _ _ _ LO_oh dm_spawn (nv_body _ _ chk_spawn
-             (vt2_of _ (Forall_cons _ s2_soao (Forall_cons _ s2_ocpa (Forall_nil _)))))).
+    refine (sres2_of _ _ _ LO_oh dm_spawn (nv_body _ _ _
+             (vt2_of _ (Forall_cons _ s2_soao (Forall_cons _ s2_ocpa (Forall_nil _)))))); vm_compute; reflexivity.
   Qed.
 End TREE.
 
