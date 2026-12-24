@@ -537,3 +537,134 @@ Section SPAWN.
       + apply (NE s b Hs). revert Hin. unfold OW.BH3. cbn [In]. intros [<- | [<- | [<- | []]]]; vm_compute; reflexivity.
   Qed.
 End SPAWN.
+
+(* ---------------------------------------------------------------------- *)
+(* 5. The clause at the end memory of the rows asked at INV_k.             *)
+(* ---------------------------------------------------------------------- *)
+Section ROWS.
+  Variable lp : Clight.program.
+  Notation G := (lp_ge lp).
+  Variables (bm bc0 : block) (oc0 : ptrofs) (SafeB : block -> Prop).
+  Variables (go pool bcc sb : block) (k : Z).
+  Notation oc := (k * OW.OSZ).
+  Hypothesis Hpool : Genv.find_symbol G OLP._gObjectPool = Some pool.
+  Hypothesis Hbcc : Genv.find_symbol G BhvStep.BS._gCurBhvCommand = Some bcc.
+  Hypothesis Hsb : Genv.find_symbol G BhvStep.BS._gRandomSeed16 = Some sb.
+  Hypothesis Hk : 0 <= k < OW.NSLOT.
+  Variables (st0 : vst) (nb0 : block) (X : mem -> Prop).
+  Notation INV := (ObjInv.INVk lp bm bc0 oc0 SafeB go pool oc bcc st0 nb0 X).
+  Notation Pobjl := (ClearKeep.Pobjc lp bm bc0 oc0 SafeB).
+  Notation Qk := (ObjFamily.Qfam (v_s st0)).
+
+  Lemma pobj_la : forall g, Pobjl g -> exists la, Genv.find_symbol G OLP._gObjectListArray = Some la.
+  Proof.
+    intros g (_ & _ & _ & _ & _ & (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & _ & S2 & _)).
+    exists la. exact S2.
+  Qed.
+
+  Lemma inv_la : forall s m, INV s m -> exists la, Genv.find_symbol G OLP._gObjectListArray = Some la.
+  Proof.
+    intros s m (_ & _ & _ & _ & g & HG & _).
+    destruct (ObjInv.gps_g0 lp bm bc0 oc0 SafeB pool oc st0 X s g HG) as (g0 & HP & _). exact (pobj_la g0 HP).
+  Qed.
+
+  (* one store at a field below 81 of slot k of a Pobjl memory *)
+  Lemma bw_fld : forall g ch f v g1, Pobjl g -> 0 <= f <= 80 -> size_chunk ch <= 4 ->
+    Mem.store ch g pool (oc + 136 + 4 * f) v = Some g1 -> BW lp g1.
+  Proof.
+    intros g ch f v g1 HP Hf Hc S. destruct (pobj_la g HP) as (la & Hla).
+    replace (oc + 136 + 4 * f) with (oc + (136 + 4 * f)) in S by lia.
+    apply (bw_off lp pool la Hpool Hla ch g k _ v g1 S (ObjInv.sym_valid lp bm bc0 oc0 SafeB g _ _ HP Hpool)
+             (ObjInv.sym_valid lp bm bc0 oc0 SafeB g _ _ HP Hla)); try (unfold OW.OSZ; lia).
+    exact (bw_P lp bm bc0 oc0 SafeB g HP).
+  Qed.
+
+  Lemma st_vb : forall ch m b z v m1 b', Mem.store ch m b z v = Some m1 -> Mem.valid_block m b' -> Mem.valid_block m1 b'.
+  Proof. intros ch m b z v m1 b' S V. exact (Mem.store_valid_block_1 _ _ _ _ _ _ S _ V). Qed.
+
+  Lemma bw_an : forall s m m1 w, INV s m -> BhvStep.an_post pool oc m m1 w -> BW lp m1.
+  Proof.
+    intros s m m1 w HI Hp. destruct (inv_la s m HI) as (la & Hla).
+    pose proof (bw_inv lp bm bc0 oc0 SafeB go pool la bcc k Hpool Hla Hbcc Hk st0 nb0 X s m HI) as B.
+    destruct Hp as [-> | (bt & ot & va & v1 & v2 & v3 & ma & mb & mc & _ & _ & S1 & S2 & S3 & S4)]; [ exact B | ].
+    pose proof (inv_valid lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X s m _ _ HI Hpool) as Vp.
+    pose proof (inv_valid lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X s m _ _ HI Hla) as Vl.
+    rewrite <- Z.add_assoc in S1, S2, S3, S4.
+    pose proof (st_vb _ _ _ _ _ _ _ S1 Vp) as Vpa. pose proof (st_vb _ _ _ _ _ _ _ S1 Vl) as Vla.
+    pose proof (st_vb _ _ _ _ _ _ _ S2 Vpa) as Vpb. pose proof (st_vb _ _ _ _ _ _ _ S2 Vla) as Vlb.
+    pose proof (st_vb _ _ _ _ _ _ _ S3 Vpb) as Vpc. pose proof (st_vb _ _ _ _ _ _ _ S3 Vlb) as Vlc.
+    apply (bw_off lp pool la Hpool Hla _ _ k _ _ _ S4 Vpc Vlc); try (unfold OW.OSZ; cbn [size_chunk]; lia).
+    apply (bw_off lp pool la Hpool Hla _ _ k _ _ _ S3 Vpb Vlb); try (unfold OW.OSZ; cbn [size_chunk]; lia).
+    apply (bw_off lp pool la Hpool Hla _ _ k _ _ _ S2 Vpa Vla); try (unfold OW.OSZ; cbn [size_chunk]; lia).
+    apply (bw_off lp pool la Hpool Hla _ _ k _ _ _ S1 Vp Vl); try (unfold OW.OSZ; cbn [size_chunk]; lia).
+    exact B.
+  Qed.
+
+  Lemma ns_sym : forall m id b, Genv.find_symbol G id = Some b -> Mem.valid_block m b ->
+    existsb (Pos.eqb id) FloorList.ff_statics = false -> forall z, ObjFloorH.ns G m b z.
+  Proof.
+    intros m id b Hs V Hn z. split; [ exact V | ]. intros (id' & Hin & Hs').
+    assert (E : id' = id) by (eapply Genv.genv_vars_inj; [ exact Hs' | exact Hs ]). subst id'.
+    rewrite (eqb_ex _ _ Hin) in Hn. discriminate Hn.
+  Qed.
+
+  Lemma bw_dtf : forall s m m1, INV s m -> BhvStep.dtf_post lp pool oc m m1 -> BW lp m1.
+  Proof.
+    intros s m m1 HI (fx & fy & fz & tc & mA & h & mB & fl & _ & _ & _ & _ & U & _ & S1 & _ & S2).
+    destruct (inv_la s m HI) as (la & Hla).
+    pose proof (bw_inv lp bm bc0 oc0 SafeB go pool la bcc k Hpool Hla Hbcc Hk st0 nb0 X s m HI) as B.
+    pose proof (fun id b => inv_valid lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X s m id b HI) as VS.
+    pose proof (Mem.valid_block_unchanged_on _ _ _ _ U (VS _ _ Hpool)) as Vp.
+    pose proof (Mem.valid_block_unchanged_on _ _ _ _ U (VS _ _ Hla)) as Vl.
+    rewrite <- Z.add_assoc in S1, S2.
+    apply (bw_off lp pool la Hpool Hla _ _ k _ _ _ S2 (st_vb _ _ _ _ _ _ _ S1 Vp) (st_vb _ _ _ _ _ _ _ S1 Vl));
+      try (unfold OW.OSZ; cbn [size_chunk]; lia).
+    apply (bw_off lp pool la Hpool Hla _ _ k _ _ _ S1 Vp Vl); try (unfold OW.OSZ; cbn [size_chunk]; lia).
+    apply (bw_unch lp pool la Hpool Hla _ m mA U (VS _ _ Hpool) (VS _ _ Hla)); [ | | | exact B ].
+    - intros j z _ _. apply (ns_sym m _ _ Hpool (VS _ _ Hpool)). vm_compute. reflexivity.
+    - apply (ns_sym m _ _ Hla (VS _ _ Hla)). vm_compute. reflexivity.
+    - intros s' b Hin Hs. apply (ns_sym m _ _ Hs (VS _ _ Hs)). revert Hin. unfold OW.BH3. cbn [In].
+      intros [<- | [<- | [<- | []]]]; vm_compute; reflexivity.
+  Qed.
+
+  Lemma bw_sc : forall m st w la fl bpg c bsc i rs j m' li pv, INV st m -> In st vm_tab -> Qk st ->
+    word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 28 ->
+    Genv.find_symbol G OLP._gObjectListArray = Some la -> Genv.find_symbol G OLP._gFreeObjectList = Some fl ->
+    Genv.find_symbol G area._gObjParentGraphNode = Some bpg ->
+    nth_error (words (v_s st)) (v_i st + 2) = Some (Init_addrof c Ptrofs.zero) -> Genv.find_symbol G c = Some bsc ->
+    OW.rings m pool la = Some rs -> 0 <= j < OW.NSLOT ->
+    OW.rings m' pool la = Some (ObjRing.upd rs i (nth i rs [] ++ [j])) ->
+    Mem.unchanged_on (fun b z => ObjAlloc.AKEEP pool la fl bpg b z /\ ObjCreate.KP pool (j * OW.OSZ) b z /\ b <> bcc) m m' ->
+    ObjCreate.facts m' pool (j * OW.OSZ) (OW.slot_v pool j)
+      (ObjCopy.cpa_facts (ObjOrigin.origin_facts li (Vptr bsc Ptrofs.zero) pv)) -> BW lp m'.
+  Proof.
+    intros m st w la fl bpg c bsc i rs j m' li pv HI Hst HQ Hw Ho Hla Hfl Hbpg Hc Hbsc R Hj R' U HF.
+    refine (bw_spawn lp pool la fl bpg Hpool Hla Hfl Hbpg (fun b => b = bcc) m m' rs i j c bsc _ _
+              (bw_inv lp bm bc0 oc0 SafeB go pool la bcc k Hpool Hla Hbcc Hk st0 nb0 X st m HI)
+              R Hj R' U HF (cpa_y _ _ (origin_y _ _ _)) _ Hbsc).
+    - intros b ->. exists BhvStep.BS._gCurBhvCommand. split; [ left; reflexivity | exact Hbcc ].
+    - exact (sc_live st w c _ Hst (ObjFamily.Qfam_live _ _ HQ) Hw Ho Hc).
+  Qed.
+
+  Lemma bw_wd : forall m st la fl bpg bwd i rs j m' li pv, INV st m ->
+    Genv.find_symbol G OLP._gObjectListArray = Some la -> Genv.find_symbol G OLP._gFreeObjectList = Some fl ->
+    Genv.find_symbol G area._gObjParentGraphNode = Some bpg ->
+    Genv.find_symbol G behavior_data._bhvWaterDroplet = Some bwd ->
+    OW.rings m pool la = Some rs -> 0 <= j < OW.NSLOT ->
+    OW.rings m' pool la = Some (ObjRing.upd rs i (nth i rs [] ++ [j])) ->
+    Mem.unchanged_on (fun b z => ObjAlloc.AKEEP pool la fl bpg b z /\ ObjCreate.KP pool (j * OW.OSZ) b z
+                                 /\ b <> bcc /\ b <> sb) m m' ->
+    ObjCreate.facts m' pool (j * OW.OSZ) (OW.slot_v pool j)
+      (ObjDroplet.dtail (ObjCopy.cpa_facts (ObjOrigin.origin_facts li (Vptr bwd Ptrofs.zero) pv))) -> BW lp m'.
+  Proof.
+    intros m st la fl bpg bwd i rs j m' li pv HI Hla Hfl Hbpg Hbwd R Hj R' U HF.
+    refine (bw_spawn lp pool la fl bpg Hpool Hla Hfl Hbpg (fun b => b = bcc \/ b = sb) m m' rs i j
+              behavior_data._bhvWaterDroplet bwd _ _
+              (bw_inv lp bm bc0 oc0 SafeB go pool la bcc k Hpool Hla Hbcc Hk st0 nb0 X st m HI)
+              R Hj R' _ HF (dtail_y _ _ (cpa_y _ _ (origin_y _ _ _))) (ex_eqb _ _ droplet_live) Hbwd).
+    - intros b [-> | ->]; [ exists BhvStep.BS._gCurBhvCommand; split; [ left; reflexivity | exact Hbcc ]
+                          | exists BhvStep.BS._gRandomSeed16; split; [ right; left; reflexivity | exact Hsb ] ].
+    - refine (Mem.unchanged_on_implies _ _ _ _ U _). intros b z (A & B & C) _.
+      split; [ exact A | split; [ exact B | split ] ]; intros E; apply C; [ left | right ]; exact E.
+  Qed.
+End ROWS.

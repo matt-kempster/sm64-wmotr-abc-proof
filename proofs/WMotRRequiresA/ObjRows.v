@@ -27,10 +27,11 @@ From Coq Require Import ZArith List Lia Bool.
 From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Globalenvs Ctypes Clight.
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve MWFReal.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
-From SM64.Generated Require behavior_script behavior_data.
+From SM64.Generated Require behavior_script behavior_data object_list_processor area.
 From SM64.Proofs.WMotRRequiresA Require WMotRLevel WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require BhvStep ClearKeep ObjWorld ObjFamily ObjSelf ObjFrame.
-From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit.
+From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit BhvKeep.
+From SM64.Proofs.WMotRRequiresA Require ObjRing ObjMake ObjAlloc ObjCreate ObjOrigin ObjCopy ObjDroplet.
 From SM64.Proofs.WMotRRequiresA Require NativeSweep.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -185,6 +186,11 @@ Proof.
   intros st w Hst Hw. pose proof fld_chk as A. rewrite forallb_forall in A. specialize (A st Hst).
   unfold opc, w0 in A. rewrite Hw in A. exact A.
 Qed.
+
+(* ADD_FLOAT's and SUM_FLOAT's stored field (PERF TRAP: stated inline) *)
+Lemma fld80_chk : forallb (fun st =>
+    if existsb (Z.eqb (opc st)) [13; 31] then byte2 (w0 st) <=? 80 else true) vm_tab = true.
+Proof. vm_compute. reflexivity. Qed.
 
 Lemma byte_nn : forall w k, 0 <= Z.land (Z.shiftr w k) 255.
 Proof. intros w k. apply Z.land_nonneg. right. lia. Qed.
@@ -1072,6 +1078,82 @@ Section Rows.
     /\ BhvStep.phys_keep pool oc GP8i Qk /\ BhvStep.la_keep lp pool oc GP8i Qk
     /\ BhvStep.lcd_keep lp pool oc GP8i Qk /\ BhvStep.scale_keep pool oc GP8i Qk /\ BhvStep.begin_ok lp pool oc GP8i Qk.
 
+  (* 2026-12-24: obj_w's oBehavior clause (ObjWorld.bhv_w, ow_bhv) at a
+     row's END memory is PROVED from the row's own footprint (BhvKeep.BW)
+     and handed to the row as a premise, so the clause adds nothing to
+     these four rows' conclusions, nor to ghost_keeps_r's: each _w form is
+     the BhvStep / set42_keep / gsfr_keep form with that premise, and the
+     *_of_w lemmas give those forms back *)
+  Notation BW := (BhvKeep.BW lp).
+  Definition sc_w : Prop := forall m st w la fl bpg c bsc n rs k fs' m', BW m' ->
+    INV st m -> In st vm_tab -> Qk st -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 28 ->
+    Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
+    Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl ->
+    Genv.find_symbol G area._gObjParentGraphNode = Some bpg ->
+    nth_error (words (v_s st)) (v_i st + 2) = Some (Init_addrof c Ptrofs.zero) ->
+    Genv.find_symbol G c = Some bsc -> nth_error (words c) 0 = Some (Init_int32 n) ->
+    OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some (k :: fs') -> 0 <= k < OW.NSLOT ->
+    OW.rings m' pool la
+      = Some (ObjRing.upd rs (Z.to_nat (ObjMake.bhv_list n)) (nth (Z.to_nat (ObjMake.bhv_list n)) rs [] ++ [k])) ->
+    OW.free_list m' pool fl = Some fs' -> OW.gfx_ok G pool m' ->
+    Mem.unchanged_on (fun b z => ObjAlloc.AKEEP pool la fl bpg b z /\ ObjCreate.KP pool (k * OW.OSZ) b z /\ b <> bcc) m m' ->
+    ObjCreate.facts m' pool (k * OW.OSZ) (OW.slot_v pool k)
+      (ObjCopy.cpa_facts (ObjOrigin.origin_facts (ObjMake.bhv_list n) (Vptr bsc Ptrofs.zero) (Vptr pool (Ptrofs.repr oc)))) ->
+    BhvStep.Vcmd lp m' (v_s st) (v_i st + 3) -> INV st m'.
+  Definition wd_w : Prop := forall m st w la fl bpg bwd n rs k fs' m', BW m' ->
+    INV st m -> In st vm_tab -> Qk st -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 55 ->
+    Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
+    Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl ->
+    Genv.find_symbol G area._gObjParentGraphNode = Some bpg ->
+    Genv.find_symbol G behavior_data._bhvWaterDroplet = Some bwd ->
+    nth_error (words behavior_data._bhvWaterDroplet) 0 = Some (Init_int32 n) ->
+    OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some (k :: fs') -> 0 <= k < OW.NSLOT ->
+    OW.rings m' pool la
+      = Some (ObjRing.upd rs (Z.to_nat (ObjMake.bhv_list n)) (nth (Z.to_nat (ObjMake.bhv_list n)) rs [] ++ [k])) ->
+    OW.free_list m' pool fl = Some fs' -> OW.gfx_ok G pool m' ->
+    Mem.unchanged_on (fun b z => ObjAlloc.AKEEP pool la fl bpg b z /\ ObjCreate.KP pool (k * OW.OSZ) b z
+                                 /\ b <> bcc /\ b <> sb) m m' ->
+    ObjCreate.facts m' pool (k * OW.OSZ) (OW.slot_v pool k)
+      (ObjDroplet.dtail (ObjCopy.cpa_facts (ObjOrigin.origin_facts (ObjMake.bhv_list n) (Vptr bwd Ptrofs.zero)
+                                                                   (Vptr pool (Ptrofs.repr oc))))) ->
+    BhvStep.Vcmd lp m' (v_s st) (v_i st + 2) -> INV st m'.
+  Definition an_w : Prop := forall m st w m1, BW m1 -> INV st m -> In st vm_tab -> Qk st ->
+    word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 40 -> BhvStep.an_post pool oc m m1 w -> INV st m1.
+  Definition dtf_w : Prop := forall m st w m1, BW m1 -> INV st m -> In st vm_tab -> Qk st ->
+    word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 30 -> BhvStep.dtf_post lp pool oc m m1 -> INV st m1.
+
+  (* the slot is slot kk *)
+  Hypothesis Hock : exists kk, 0 <= kk < OW.NSLOT /\ oc = kk * OW.OSZ.
+
+  Lemma sc_of_w : sc_w -> BhvStep.sc_keep lp pool oc bcc INV Qk.
+  Proof.
+    intros K m st w la fl bpg c bsc n rs k fs' m' HI Hst HQ Hw Ho Hla Hfl Hbpg Hc Hbsc Hn R F Hk R' F' GX U HF HV.
+    refine (K m st w la fl bpg c bsc n rs k fs' m' _ HI Hst HQ Hw Ho Hla Hfl Hbpg Hc Hbsc Hn R F Hk R' F' GX U HF HV).
+    destruct Hock as (kk & Hkk & E). rewrite E in HI.
+    exact (BhvKeep.bw_sc lp bm bc0 oc0 SafeB go pool bcc kk Hpool Hbcc Hkk st0 nb0 X m st w la fl bpg c bsc _ rs k m' _ _
+             HI Hst HQ Hw Ho Hla Hfl Hbpg Hc Hbsc R Hk R' U HF).
+  Qed.
+  Lemma wd_of_w : wd_w -> BhvStep.wd_keep lp pool oc bcc sb INV Qk.
+  Proof.
+    intros K m st w la fl bpg bwd n rs k fs' m' HI Hst HQ Hw Ho Hla Hfl Hbpg Hbwd Hn R F Hk R' F' GX U HF HV.
+    refine (K m st w la fl bpg bwd n rs k fs' m' _ HI Hst HQ Hw Ho Hla Hfl Hbpg Hbwd Hn R F Hk R' F' GX U HF HV).
+    destruct Hock as (kk & Hkk & E). rewrite E in HI.
+    exact (BhvKeep.bw_wd lp bm bc0 oc0 SafeB go pool bcc sb kk Hpool Hbcc Hsb Hkk st0 nb0 X m st la fl bpg bwd _ rs k m' _ _
+             HI Hla Hfl Hbpg Hbwd R Hk R' U HF).
+  Qed.
+  Lemma an_of_w : an_w -> BhvStep.an_keep pool oc INV Qk.
+  Proof.
+    intros K m st w m1 HI Hst HQ Hw Ho Hp. refine (K m st w m1 _ HI Hst HQ Hw Ho Hp).
+    destruct Hock as (kk & Hkk & E). rewrite E in HI, Hp.
+    exact (BhvKeep.bw_an lp bm bc0 oc0 SafeB go pool bcc kk Hpool Hbcc Hkk st0 nb0 X st m m1 w HI Hp).
+  Qed.
+  Lemma dtf_of_w : dtf_w -> BhvStep.dtf_keep lp pool oc INV Qk.
+  Proof.
+    intros K m st w m1 HI Hst HQ Hw Ho Hp. refine (K m st w m1 _ HI Hst HQ Hw Ho Hp).
+    destruct Hock as (kk & Hkk & E). rewrite E in HI, Hp.
+    exact (BhvKeep.bw_dtf lp bm bc0 oc0 SafeB go pool bcc kk Hpool Hbcc Hkk st0 nb0 X st m m1 HI Hp).
+  Qed.
+
   (* 2026-11-29 (C7): native_res is asked at NativeSweep.open_sites only
      (53 of its 79 sites): the 24 dead sites are vacuous and the done
      sites are PROVED (NativeDone.done_keep), rows_k's argument Kd *)
@@ -1079,10 +1161,10 @@ Section Rows.
     BhvStep.native_vals lp pool oc bcc INV Qk (fun _ => SafeB)
     /\ BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.open_sites
     /\ BhvStep.sc_pre lp pool oc INV Qk /\ BhvStep.sc_free lp pool INV Qk
-    /\ BhvStep.sc_keep lp pool oc bcc INV Qk /\ BhvStep.wd_pre lp pool oc INV Qk
+    /\ sc_w /\ BhvStep.wd_pre lp pool oc INV Qk
     /\ BhvStep.wd_free lp pool INV Qk /\ BhvStep.wd_dp lp INV
-    /\ BhvStep.wd_keep lp pool oc bcc sb INV Qk /\ BhvStep.an_keep pool oc INV Qk
-    /\ BhvStep.dtf_ff lp INV /\ BhvStep.dtf_keep lp pool oc INV Qk.
+    /\ wd_w /\ an_w
+    /\ BhvStep.dtf_ff lp INV /\ dtf_w.
 
   (* the residual ghost keeps (2026-11-08): BILLBOARD's and
      DISABLE_RENDERING's (the s16 store into the slot's graph-node flags,
@@ -1152,11 +1234,77 @@ Section Rows.
     Mem.store Mfloat32 m pool (oc + 504) (Vsingle (Float32.of_int (Int.repr 37))) = Some m1 ->
     Mem.store Mfloat32 m1 pool (oc + 508) (Vsingle (Float32.of_int (Int.repr 160))) = Some m2 -> GP m2.
 
-  Definition ghost_keeps_r : Prop :=
-    set42_keep /\ BhvStep.addf_keep pool oc GPc Qk /\ BhvStep.sumf_keep pool oc GPi Qk
-    /\ BhvStep.sit_keep pool oc GPi Qk
-    /\ BhvStep.begin_ok lp pool oc GPi Qk
-    /\ gsfr_keep.
+  (* the _w forms of the residual keeps (BW at the end memory, see sc_w) *)
+  Definition set42_w : Prop := forall m st w m1, BW m1 -> ~ ObjInv.Wp st -> GP m -> In st vm_tab -> Qk st ->
+    word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 16 -> byte2 w = 42 ->
+    Mem.store Mint32 m pool (oc + 136 + 4 * 42) (Vint (BhvStep.s16_of w)) = Some m1 -> GP m1.
+  Definition addf_w : Prop := forall m st w old m1, BW m1 -> GPc st m -> In st vm_tab -> Qk st ->
+    word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 13 ->
+    Mem.load Mfloat32 m pool (oc + 136 + 4 * byte2 w) = Some (Vsingle old) ->
+    Mem.store Mfloat32 m pool (oc + 136 + 4 * byte2 w) (Vsingle (Float32.add old (BhvStep.f32_of w))) = Some m1 ->
+    forall l st', succs st = Some l -> In st' l -> GPc st' m1.
+  Definition sumf_w : Prop := forall m st w a1 a2 m1, BW m1 -> GP m -> In st vm_tab -> Qk st ->
+    word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 31 ->
+    Mem.load Mfloat32 m pool (oc + 136 + 4 * byte3 w) = Some (Vsingle a1) ->
+    Mem.load Mfloat32 m pool (oc + 136 + 4 * byte4 w) = Some (Vsingle a2) ->
+    Mem.store Mfloat32 m pool (oc + 136 + 4 * byte2 w) (Vsingle (Float32.add a1 a2)) = Some m1 -> GP m1.
+  Definition sit_w : Prop := forall m st w a m1, BW m1 -> GP m -> In st vm_tab -> Qk st ->
+    word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 47 ->
+    word_at (v_s st) (v_i st + 1) = Some (Int.unsigned a) ->
+    Mem.store Mint32 m pool (oc + 136 + 4 * 42) (Vint a) = Some m1 -> GP m1.
+  Definition gsfr_w : Prop := forall g g1 st, BW g1 -> GP g -> In st vm_tab -> Qk st ->
+    existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = false ->
+    Mem.unchanged_on (SFPn g) g g1 -> BhvStep.nvB (fun b => scr b \/ SafeB b) g g1 ->
+    Mem.nextblock g1 = Mem.nextblock g -> Pobjl g1 /\ X g1.
+
+  Lemma bw_g : forall g f v g1 ch, GP g -> 0 <= f <= 80 -> size_chunk ch <= 4 ->
+    Mem.store ch g pool (oc + 136 + 4 * f) v = Some g1 -> BW g1.
+  Proof.
+    intros g f v g1 ch (HP & _) Hf Hc S. destruct Hock as (kk & Hkk & E). rewrite E in S.
+    exact (BhvKeep.bw_fld lp bm bc0 oc0 SafeB pool kk Hpool g ch f v g1 HP Hf Hc S).
+  Qed.
+
+  Lemma fld2_80 : forall st w, In st vm_tab -> word_at (v_s st) (v_i st) = Some w ->
+    Z.shiftr w 24 = 13 \/ Z.shiftr w 24 = 31 -> 0 <= byte2 w <= 80.
+  Proof.
+    intros st w Hst Hw Ho. split; [ apply byte_nn | ].
+    pose proof (proj1 (forallb_forall _ _) fld80_chk st Hst) as A. cbv beta in A.
+    unfold opc, w0 in A. rewrite Hw in A. apply Z.leb_le.
+    destruct Ho as [Ho | Ho]; rewrite Ho in A; exact A.
+  Qed.
+
+  Lemma set42_of_w : set42_w -> set42_keep.
+  Proof.
+    intros K m st w m1 Hn HG Hst HQ Hw Ho E S.
+    exact (K m st w m1 (bw_g m 42 _ m1 Mint32 HG ltac:(lia) ltac:(cbn; lia) S) Hn HG Hst HQ Hw Ho E S).
+  Qed.
+  Lemma addf_of_w : addf_w -> BhvStep.addf_keep pool oc GPc Qk.
+  Proof.
+    intros K m st w old m1 HG Hst HQ Hw Ho L S.
+    exact (K m st w old m1 (bw_g m _ _ m1 Mfloat32 (proj2 HG) (fld2_80 st w Hst Hw (or_introl Ho)) ltac:(cbn; lia) S)
+             HG Hst HQ Hw Ho L S).
+  Qed.
+  Lemma sumf_of_w : sumf_w -> BhvStep.sumf_keep pool oc GPi Qk.
+  Proof.
+    intros K m st w a1 a2 m1 HG Hst HQ Hw Ho L1 L2 S.
+    exact (K m st w a1 a2 m1 (bw_g m _ _ m1 Mfloat32 HG (fld2_80 st w Hst Hw (or_intror Ho)) ltac:(cbn; lia) S)
+             HG Hst HQ Hw Ho L1 L2 S).
+  Qed.
+  Lemma sit_of_w : sit_w -> BhvStep.sit_keep pool oc GPi Qk.
+  Proof.
+    intros K m st w a m1 HG Hst HQ Hw Ho Hz S.
+    exact (K m st w a m1 (bw_g m 42 _ m1 Mint32 HG ltac:(lia) ltac:(cbn; lia) S) HG Hst HQ Hw Ho Hz S).
+  Qed.
+  Lemma gsfr_of_w : gsfr_w -> gsfr_keep.
+  Proof.
+    intros K g g1 st HG Hst HQ Hsp U Hnv Hnb. refine (K g g1 st _ HG Hst HQ Hsp U Hnv Hnb).
+    pose proof HG as (HP & _). destruct Hock as (kk & Hkk & E). rewrite E in U.
+    destruct (BhvKeep.pobj_la lp bm bc0 oc0 SafeB g HP) as (la & Hla).
+    exact (BhvKeep.bw_sfp lp pool la Hpool Hla go kk g g1 Hkk U (sym_v g _ _ HG Hpool) (sym_v g _ _ HG Hla)
+             (BhvKeep.bw_P lp bm bc0 oc0 SafeB g HP)).
+  Qed.
+
+  Definition ghost_keeps_r : Prop := set42_w /\ addf_w /\ sumf_w /\ sit_w /\ gsfr_w.
 
   (* the keeps PROVED in ObjStep (bb / dr: ObjGfl; setf / addi / ori /
      atex / home / phys: ObjFld + FieldWinCensus; scale: ObjFldLo, the
@@ -1170,7 +1318,8 @@ Section Rows.
      par51 (M21: obj_w's par_ok), la (M21: a SafeB symbol's address
      into window field 38), hbo (M22: HbKeep's hole widened to
      [504, 524), the 1-Up scripts' slots run no special script) and lcd
-     (M22: LcdKeep, the lid's / box's own mesh into @536) are this
+     (M22: LcdKeep, the lid's / box's own mesh into @536) and begin
+     (2026-12-24: obj_w's bhv_w, BhvKeep / ObjStep.begin_g) are this
      lemma's arguments; ghost_keeps_r is what is still asked *)
 
   Lemma ghost_keeps_of : BhvStep.set_keep pool oc GPn Qk ->
@@ -1182,10 +1331,13 @@ Section Rows.
     BhvStep.hb_keep pool oc GPn Qk ->
     BhvStep.par51_ok pool oc GPi Qk -> BhvStep.la_keep lp pool oc GPi Qk ->
     BhvStep.hbo_keep pool oc GPi Qk -> BhvStep.lcd_keep lp pool oc GPi Qk ->
+    BhvStep.begin_ok lp pool oc GPi Qk ->
     ghost_keeps_r -> ghost_keeps.
   Proof.
-    intros K16 K33 K53 K14 K15 K17 K52 K51 K45 K48 K50 K29 K19 K20 K21 K35 K51p K39 K43 K42
-      (_ & K13 & K31 & K47 & K0 & Ksfr).
+    intros K16 K33 K53 K14 K15 K17 K52 K51 K45 K48 K50 K29 K19 K20 K21 K35 K51p K39 K43 K42 K0
+      (_ & K13w & K31w & K47w & Ksfrw).
+    pose proof (addf_of_w K13w) as K13. pose proof (sumf_of_w K31w) as K31.
+    pose proof (sit_of_w K47w) as K47. pose proof (gsfr_of_w Ksfrw) as Ksfr.
     repeat (apply conj; [ eassumption | ]). exact Ksfr.
   Qed.
 
@@ -1318,14 +1470,14 @@ Section Rows.
     refine (conj (Kr) _).
     refine (conj (Kc1) _).
     refine (conj (Kc2) _).
-    refine (conj (Kc3) _).
+    refine (conj (sc_of_w Kc3) _).
     refine (conj (Kw1) _).
     refine (conj (Kw2) _).
     refine (conj (Kw3) _).
-    refine (conj (Kw4) _).
-    refine (conj (Kan) _).
+    refine (conj (wd_of_w Kw4) _).
+    refine (conj (an_of_w Kan) _).
     refine (conj (Kd1) _).
-    exact Kd2.
+    exact (dtf_of_w Kd2).
   Qed.
 End Rows.
 

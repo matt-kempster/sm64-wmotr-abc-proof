@@ -1301,6 +1301,37 @@ Section STEP.
     destruct (Z.lt_trichotomy j k) as [L | [-> | L]]; [ right; left; lia | left; reflexivity | right; right; lia ].
   Qed.
 
+  (* 2026-12-24: BEGIN's reads (BhvStep.begin_ok).  Slot k is listed (xf_ring),
+     so obj_w's bhv_w (ow_bhv) makes its oBehavior a live script's block at
+     offset 0: that block's word 0 loads (scr_ok), so the pointer is valid;
+     the three scripts BEGIN compares it with load their word 0 (bh3_ok) and
+     are no live script (bhv_ids_n3), so none is that block *)
+  Lemma ld_vp : forall m b v, Mem.load Mint32 m b 0 = Some v -> Mem.valid_pointer m b 0 = true.
+  Proof.
+    intros m b v L. apply Mem.valid_pointer_nonempty_perm. apply (Mem.perm_implies m b 0 Cur Readable); [ | constructor ].
+    apply (proj1 (Mem.load_valid_access _ _ _ _ _ L)). cbn [size_chunk]. lia.
+  Qed.
+
+  Lemma begin_g : forall XF, xf_ring XF -> forall pool hd k st0,
+    Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT ->
+    BhvStep.begin_ok lp pool (k * OW.OSZ) (fun _ : vst => ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k))
+      (ObjFamily.Qfam (v_s st0)).
+  Proof.
+    intros XF Hxr pool hd k st0 Hp Hk m st w (HP & _ & HX) _ _ _ _.
+    pose proof HP as (_ & _ & _ & _ & _ & How).
+    pose proof How as (pool' & la & fl & gol & gmo' & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
+    rewrite Hp in S1. injection S1 as <-.
+    pose proof (Hxr pool hd k m Hp Hk HX la rs S2 (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C)) as Hkr.
+    destruct (OW.ow_bhv _ _ _ _ _ _ _ _ _ _ _ _ C) as (B & B3).
+    destruct (B k Hkr) as (id & Hid & b & Hb & L).
+    destruct (OW.bhv_ids_ok id Hid) as (Hs & n & Hn).
+    destruct (OW.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ C id b 0%nat _ Hb Hs Hn) as (v & Lv & _).
+    exists b, Ptrofs.zero. split; [ exact L | split; [ exact (ld_vp m b v Lv) | ] ].
+    intros id3 H3. destruct (B3 id3 H3) as (b3 & v3 & Hb3 & L3).
+    exists b3. split; [ exact Hb3 | split; [ | exact (ld_vp m b3 v3 L3) ] ].
+    exact (SNE _ _ _ _ Hb3 Hb (OW.bhv_ids_n3 id id3 Hid H3)).
+  Qed.
+
   (* M21: LOAD_ANIMATIONS (BhvStep.la_keep).  Every reachable 0x27 word
      stores at field 38 (oAnimations, a census window: no clause reads
      it), and its script is a behavior_data global (la_ops_ok, vm).  The
@@ -1695,9 +1726,11 @@ Section STEP.
       pose proof HV0 as ((b0 & Hb0 & L0) & _).
       rewrite Lb in L0. injection L0 as Eb _. subst b0.
       assert (Ei : v_s st0 = id) by (eapply Genv.genv_vars_inj; [ exact Hb0 | exact Hb ]). rewrite Ei. exact Hid. }
+    assert (HOCK : exists kk, 0 <= kk < OW.NSLOT /\ k * OW.OSZ = kk * OW.OSZ) by (exists k; split; [ exact Hk | reflexivity ]).
     destruct (K go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hk Hst0) as (GKr & RK & KPRE & KPOST).
-    pose proof (ObjRows.ghost_keeps_of lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb st0 (XF hd pool k)
-                  (set_g XF Hxs pool hd k st0 Hp Hk Hst0 (proj1 GKr))
+    pose proof (ObjRows.ghost_keeps_of lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb Hp st0 (XF hd pool k) HOCK
+                  (set_g XF Hxs pool hd k st0 Hp Hk Hst0
+                     (ObjRows.set42_of_w lp bm bc oc0 SafeB pool (k * OW.OSZ) Hp st0 (XF hd pool k) HOCK (proj1 GKr)))
                   (bb_g XF Hxs pool hd k st0 Hp Hk Hst0) (dr_g XF Hxs pool hd k st0 Hp Hk Hst0)
                   (setf_g XF Hxs pool hd k st0 Hp Hk Hst0) (addi_g XF Hxs pool hd k st0 Hp Hk Hst0)
                   (ori_g XF Hxs pool hd k st0 Hp Hk Hst0) (atex_g XF Hxs pool hd k st0 Hp Hk Hst0)
@@ -1708,11 +1741,13 @@ Section STEP.
                   (sri_g XF Hxs pool hd k st0 sb Hp Hsb Hk Hst0)
                   (hb_g XF Hxs Hxr pool hd k st0 Hp Hk Hst0 (hbm_g XF Hxs Hxr pool hd k st0 Hp Hk Hst0))
                   (par51_g XF Hxr pool hd k st0 Hp Hk) (la_g XF Hxs pool hd k st0 Hp Hk Hst0)
-                  (hbo_g XF Hxs Hxr pool hd k st0 Hp Hk Hst0) (lcd_g XF Hxs pool hd k st0 Hp Hk Hst0) GKr) as GK.
+                  (hbo_g XF Hxs Hxr pool hd k st0 Hp Hk Hst0) (lcd_g XF Hxs pool hd k st0 Hp Hk Hst0)
+                  (begin_g XF Hxr pool hd k st0 Hp Hk) GKr) as GK.
     (* the same keeps at start state s8: the re-anchored ghost's (ObjRows.gk_8) *)
     destruct (K go pool bcc sb hd k ObjInv.s8 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hk ObjInv.s8_tab) as (GKr8 & _).
-    pose proof (ObjRows.ghost_keeps_of lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb ObjInv.s8 (XF hd pool k)
-                  (set_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab (proj1 GKr8))
+    pose proof (ObjRows.ghost_keeps_of lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb Hp ObjInv.s8 (XF hd pool k) HOCK
+                  (set_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab
+                     (ObjRows.set42_of_w lp bm bc oc0 SafeB pool (k * OW.OSZ) Hp ObjInv.s8 (XF hd pool k) HOCK (proj1 GKr8)))
                   (bb_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab) (dr_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
                   (setf_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab) (addi_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
                   (ori_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab) (atex_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
@@ -1726,7 +1761,8 @@ Section STEP.
                   (hb_g XF Hxs Hxr pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab (hbm_g XF Hxs Hxr pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab))
                   (par51_g XF Hxr pool hd k ObjInv.s8 Hp Hk) (la_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
                   (hbo_g XF Hxs Hxr pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
-                  (lcd_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab) GKr8) as GK8.
+                  (lcd_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
+                  (begin_g XF Hxr pool hd k ObjInv.s8 Hp Hk) GKr8) as GK8.
     (* the re-anchors (ObjAnchor, PROVED): at the cannon's word 6 (to sL),
        and at its SET_HOME (to s8) *)
     pose proof (ObjAnchor.anchor lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool bcc k Hp HSafeB_scr Hk st0 (Mem.nextblock m)
@@ -1760,7 +1796,7 @@ Section STEP.
         by (rewrite Ptrofs.unsigned_repr; [ lia | change Ptrofs.max_unsigned with 4294967295; lia ]).
       exact U4. }
     pose proof (ObjRows.rows_k lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc sb Hbcc Hp Hsb Hpg Hbp st0 (Mem.nextblock m)
-                  (XF hd pool k) Hsg Hoc (PK.vm_depth st0 Hst0) Hst0 GK
+                  (XF hd pool k) Hsg Hoc (PK.vm_depth st0 Hst0) HOCK Hst0 GK
                   (fun E => ObjRows.gk_8 lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb st0 (XF hd pool k) E GK8) ANC HOME LIDP RK
                   (NativeDone.done_keep lp H12 bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hbcc Hp Hpg Hbg st0 (Mem.nextblock m)
                      (XF hd pool k) Hsq Hbm_sym Hbc_sym Hoc0 Hgo (xf_bm XF Hxs pool hd k Hp))) as KR.
