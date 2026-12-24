@@ -82,14 +82,15 @@ Lemma mario_sp : In OW.MARIOS OW.sp_scripts.
 Proof. destruct (ps_sp _ ps_mario) as [X | X]; [ vm_compute in X; discriminate X | exact X ]. Qed.
 
 (* ---------------------------------------------------------------------- *)
-(* 1. obj_w across a change of slot k0's [160, 172) and [304, 308)        *)
+(* 1. obj_w across a change of slot k0's [160,172), [236,240), [304,308)   *)
 (* ---------------------------------------------------------------------- *)
 Section TPB.
   Variables (m m' : mem) (ge : genv) (pool : block) (k0 : Z).
 
-  (* the pool unchanged at every slot's bytes, except k0's [160, 172) and [304, 308) *)
+  (* the pool unchanged at every slot's bytes, except k0's [160, 172), [236, 240) and [304, 308) *)
   Hypothesis Kd : forall ch k off, 0 <= off -> off + size_chunk ch <= OW.OSZ ->
-    (k <> k0 \/ ((off + size_chunk ch <= 160 \/ 172 <= off) /\ (off + size_chunk ch <= 304 \/ 308 <= off))) ->
+    (k <> k0 \/ ((off + size_chunk ch <= 160 \/ 172 <= off) /\ (off + size_chunk ch <= 304 \/ 308 <= off)
+                 /\ (off + size_chunk ch <= 236 \/ 240 <= off))) ->
     Mem.load ch m' pool (k * OW.OSZ + off) = Mem.load ch m pool (k * OW.OSZ + off).
   (* the position is kept at a slot running a script whose clauses read it *)
   Hypothesis HPOS : forall k x ch off, In x pos_scripts -> OW.runs ge pool m k x = true ->
@@ -109,7 +110,7 @@ Section TPB.
     OW.O_NCOLL, OW.O_COLLS, OW.O_BPARAMS, RAW_OFF in *; cbn [size_chunk]; lia.
 
   Lemma ld32_d : forall k off, 0 <= off -> off + 4 <= OW.OSZ ->
-    (k <> k0 \/ ((off + 4 <= 160 \/ 172 <= off) /\ (off + 4 <= 304 \/ 308 <= off))) ->
+    (k <> k0 \/ ((off + 4 <= 160 \/ 172 <= off) /\ (off + 4 <= 304 \/ 308 <= off) /\ (off + 4 <= 236 \/ 240 <= off))) ->
     OW.ld32 m' pool (k * OW.OSZ + off) = OW.ld32 m pool (k * OW.OSZ + off).
   Proof. intros k off A B C. unfold OW.ld32. rewrite !CM.load_eq. apply Kd; assumption. Qed.
 
@@ -555,8 +556,10 @@ Section TP.
   Hypothesis Hch : size_chunk ch = 4.
   Hypothesis Hv : BhvStep.cvok (fun _ => False) ch v.
   Variable z0 : Z.
-  (* the type's cell, or one of the three position cells *)
-  Hypothesis Hz0 : z0 = k0 * OW.OSZ + 304 \/ (k0 * OW.OSZ + 160 <= z0 /\ z0 + 4 <= k0 * OW.OSZ + 172).
+  (* the type's cell, one of the three position cells, or oMoveFlags (@236,
+     field 25: DROP_TO_FLOOR; no clause names it, but PhiW frames Mario's and
+     his objects' bytes there) *)
+  Hypothesis Hz0 : z0 = k0 * OW.OSZ + 304 \/ ((k0 * OW.OSZ + 160 <= z0 /\ z0 + 4 <= k0 * OW.OSZ + 172) \/ z0 = k0 * OW.OSZ + 236).
   Hypothesis S : Mem.store ch g pool z0 v = Some m1.
 
   Lemma LO : forall ch' b z, b <> pool -> Mem.load ch' m1 b z = Mem.load ch' g b z.
@@ -569,7 +572,8 @@ Section TP.
   (* a cell of slot j, off k0's holes *)
   Lemma LPw : forall ch' z j, j * OW.OSZ <= z -> z + size_chunk ch' <= j * OW.OSZ + OW.OSZ ->
     (j <> k0 \/ ((z + size_chunk ch' <= k0 * OW.OSZ + 160 \/ k0 * OW.OSZ + 172 <= z)
-                 /\ (z + size_chunk ch' <= k0 * OW.OSZ + 304 \/ k0 * OW.OSZ + 308 <= z))) ->
+                 /\ (z + size_chunk ch' <= k0 * OW.OSZ + 304 \/ k0 * OW.OSZ + 308 <= z)
+                 /\ (z + size_chunk ch' <= k0 * OW.OSZ + 236 \/ k0 * OW.OSZ + 240 <= z))) ->
     Mem.load ch' m1 pool z = Mem.load ch' g pool z.
   Proof.
     intros ch' z j A B C. apply (Mem.load_store_other _ _ _ _ _ _ S). right. rewrite Hch.
@@ -579,7 +583,8 @@ Section TP.
   Qed.
 
   Lemma LPs : forall ch' k off, 0 <= off -> off + size_chunk ch' <= OW.OSZ ->
-    (k <> k0 \/ ((off + size_chunk ch' <= 160 \/ 172 <= off) /\ (off + size_chunk ch' <= 304 \/ 308 <= off))) ->
+    (k <> k0 \/ ((off + size_chunk ch' <= 160 \/ 172 <= off) /\ (off + size_chunk ch' <= 304 \/ 308 <= off)
+                 /\ (off + size_chunk ch' <= 236 \/ 240 <= off))) ->
     Mem.load ch' m1 pool (k * OW.OSZ + off) = Mem.load ch' g pool (k * OW.OSZ + off).
   Proof.
     intros ch' k off A B C. apply (LPw ch' _ k); [ lia | lia | ].
@@ -613,8 +618,8 @@ Section TP.
     intros E ch' off A B C. apply (Mem.load_store_other _ _ _ _ _ _ S). right. rewrite Hch, E. lia.
   Qed.
 
-  Lemma LP : k0 * OW.OSZ + 160 <= z0 /\ z0 + 4 <= k0 * OW.OSZ + 172 -> forall ch' off, 0 <= off -> off + size_chunk ch' <= OW.OSZ ->
-    off + size_chunk ch' <= 160 \/ 172 <= off ->
+  Lemma LP : (k0 * OW.OSZ + 160 <= z0 /\ z0 + 4 <= k0 * OW.OSZ + 172) \/ z0 = k0 * OW.OSZ + 236 -> forall ch' off, 0 <= off -> off + size_chunk ch' <= OW.OSZ ->
+    (off + size_chunk ch' <= 160 \/ 172 <= off) /\ (off + size_chunk ch' <= 236 \/ 240 <= off) ->
     Mem.load ch' m1 pool (k0 * OW.OSZ + off) = Mem.load ch' g pool (k0 * OW.OSZ + off).
   Proof.
     intros E ch' off A B C. apply (Mem.load_store_other _ _ _ _ _ _ S). right. rewrite Hch. lia.
@@ -693,7 +698,7 @@ Section TP.
       (exists tv, z0 = k0 * OW.OSZ + 304 /\ ch = Mint32 /\ v = Vint tv
          /\ In (Int.unsigned tv) wmotr_interact_types /\ Int.unsigned tv <> INTERACT_POLE
          /\ (Int.unsigned tv = INTERACT_CANNON_BASE <-> OW.runs G pool g k0 OW.CANS = true))
-      \/ ((k0 * OW.OSZ + 160 <= z0 /\ z0 + 4 <= k0 * OW.OSZ + 172)
+      \/ (((k0 * OW.OSZ + 160 <= z0 /\ z0 + 4 <= k0 * OW.OSZ + 172) \/ z0 = k0 * OW.OSZ + 236)
           /\ (forall s, In s OW.sp_scripts -> OW.runs G pool g k0 s = false)
           /\ OW.runs G pool g k0 OW.REDS = false).
 

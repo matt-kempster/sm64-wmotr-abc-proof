@@ -10,9 +10,8 @@
 (* BW lp m is the clause read off m alone (its own rings).  It is PROVED   *)
 (* here across each still-open row of the dispatch loop from the footprint *)
 (* the row's own statement gives, and handed to the row as a premise at    *)
-(* its end memory (ObjRows: gsfr_w; sc_w, wd_w, an_w, dtf_w), so none of   *)
+(* its end memory (ObjRows: gsfr_w, sc_w, wd_w), so none of              *)
 (* those rows asks anything new:                                           *)
-(*   bw_off     stores into a slot off the links and @524;                 *)
 (*   bw_unch    any change off the links, the heads, @524, the 3 scripts;  *)
 (*   bw_sfp     a bulk native's SFR' (@524 is an XBn window);              *)
 (*   bw_spawn   a spawn: the new slot's @524 is the child's script;        *)
@@ -25,8 +24,7 @@ From SM64.Generated Require object_list_processor behavior_script behavior_data 
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve MWFReal.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require WMotRWorld BhvStep ClearKeep ObjWorld ObjFamily ObjSelf ObjFrame
-  ObjInv ObjExit ObjLoop ObjRing PollKeep UnloadRows ObjMake ObjAlloc ObjCreate ObjOrigin ObjCopy ObjGeo ObjDroplet
-  ObjFloorH FloorList.
+  ObjInv ObjExit ObjLoop ObjRing PollKeep UnloadRows ObjMake ObjAlloc ObjCreate ObjOrigin ObjCopy ObjGeo ObjDroplet.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -177,33 +175,6 @@ Section BW.
     intros z Hz. exact (HP j z (ring_rng _ _ _ _ _ pl_ne R Hj) (or_intror Hz)).
   Qed.
 
-  (* a store into the pool off those cells *)
-  Lemma bw_store : forall ch m z v m', Mem.store ch m pool z v = Some m' ->
-    Mem.valid_block m pool -> Mem.valid_block m la ->
-    (forall j, 0 <= j < OW.NSLOT ->
-       (z + size_chunk ch <= j * OW.OSZ + 96 \/ j * OW.OSZ + 104 <= z)
-       /\ (z + size_chunk ch <= j * OW.OSZ + 524 \/ j * OW.OSZ + 528 <= z)) ->
-    BW m -> BW m'.
-  Proof.
-    intros ch m z v m' S Vp Vl H.
-    apply (bw_unch (fun b o => b <> pool \/ ~ (z <= o < z + size_chunk ch)) m m'); [ | exact Vp | exact Vl | | | ].
-    - apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros i Hi [N | N]; [ exact (N eq_refl) | exact (N Hi) ].
-    - intros j o Hj Ho. right. destruct (H j Hj). lia.
-    - intros o. left. exact (fun E => pl_ne (eq_sym E)).
-    - intros s b Hin Hs o. left. exact (bh3_ne s b _ _ Hin Hs Hpool eq_refl).
-  Qed.
-
-  (* the slot form: at offset off of slot k, off [96, 104) and [524, 528) *)
-  Lemma bw_off : forall ch m k off v m', Mem.store ch m pool (k * OW.OSZ + off) v = Some m' ->
-    Mem.valid_block m pool -> Mem.valid_block m la ->
-    0 <= off -> off + size_chunk ch <= OW.OSZ -> (off + size_chunk ch <= 96 \/ 104 <= off) ->
-    (off + size_chunk ch <= 524 \/ 528 <= off) -> BW m -> BW m'.
-  Proof.
-    intros ch m k off v m' S Vp Vl H0 H1 H2 H3. apply (bw_store ch m _ v m' S Vp Vl).
-    intros j _. unfold OW.OSZ in *. pose proof (size_chunk_pos ch).
-    destruct (Z.lt_trichotomy j k) as [L | [-> | L]]; lia.
-  Qed.
-
   (* a bulk native's footprint: @524 and the links are XBn windows *)
   Variable go : block.
   Hypothesis Hgo : Genv.find_symbol G BhvStep.BS._gCurrentObject = Some go.
@@ -295,7 +266,7 @@ Section INV.
     - exact (bw_P g HP).
     - exact (bw_P g HP).
     - apply (bw_slot (ObjInv.Rt pool oc) g1 g (ObjInv.gpr8_P _ _ _ _ _ _ _ _ _ g1 H1) U).
-      intros b o (E & Ho). split; [ exact E | unfold OW.O_TIMER, OW.O_PREVACT, OW.RAW_OFF in Ho; lia ].
+      intros b o (E & Ho). split; [ exact E | unfold OW.O_TIMER, OW.O_PREVACT, WMotRWorld.RAW_OFF in Ho; lia ].
   Qed.
 
   Lemma inv_valid : forall s m id b, INV s m -> Genv.find_symbol G id = Some b -> Mem.valid_block m b.
@@ -566,54 +537,6 @@ Section ROWS.
   Proof.
     intros s m (_ & _ & _ & _ & g & HG & _).
     destruct (ObjInv.gps_g0 lp bm bc0 oc0 SafeB pool oc st0 X s g HG) as (g0 & HP & _). exact (pobj_la g0 HP).
-  Qed.
-
-  Lemma st_vb : forall ch m b z v m1 b', Mem.store ch m b z v = Some m1 -> Mem.valid_block m b' -> Mem.valid_block m1 b'.
-  Proof. intros ch m b z v m1 b' S V. exact (Mem.store_valid_block_1 _ _ _ _ _ _ S _ V). Qed.
-
-  Lemma bw_an : forall s m m1 w, INV s m -> BhvStep.an_post pool oc m m1 w -> BW lp m1.
-  Proof.
-    intros s m m1 w HI Hp. destruct (inv_la s m HI) as (la & Hla).
-    pose proof (bw_inv lp bm bc0 oc0 SafeB go pool la bcc k Hpool Hla Hbcc Hk st0 nb0 X s m HI) as B.
-    destruct Hp as [-> | (bt & ot & va & v1 & v2 & v3 & ma & mb & mc & _ & _ & S1 & S2 & S3 & S4)]; [ exact B | ].
-    pose proof (inv_valid lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X s m _ _ HI Hpool) as Vp.
-    pose proof (inv_valid lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X s m _ _ HI Hla) as Vl.
-    rewrite <- Z.add_assoc in S1, S2, S3, S4.
-    pose proof (st_vb _ _ _ _ _ _ _ S1 Vp) as Vpa. pose proof (st_vb _ _ _ _ _ _ _ S1 Vl) as Vla.
-    pose proof (st_vb _ _ _ _ _ _ _ S2 Vpa) as Vpb. pose proof (st_vb _ _ _ _ _ _ _ S2 Vla) as Vlb.
-    pose proof (st_vb _ _ _ _ _ _ _ S3 Vpb) as Vpc. pose proof (st_vb _ _ _ _ _ _ _ S3 Vlb) as Vlc.
-    apply (bw_off lp pool la Hpool Hla _ _ k _ _ _ S4 Vpc Vlc); try (unfold OW.OSZ; cbn [size_chunk]; lia).
-    apply (bw_off lp pool la Hpool Hla _ _ k _ _ _ S3 Vpb Vlb); try (unfold OW.OSZ; cbn [size_chunk]; lia).
-    apply (bw_off lp pool la Hpool Hla _ _ k _ _ _ S2 Vpa Vla); try (unfold OW.OSZ; cbn [size_chunk]; lia).
-    apply (bw_off lp pool la Hpool Hla _ _ k _ _ _ S1 Vp Vl); try (unfold OW.OSZ; cbn [size_chunk]; lia).
-    exact B.
-  Qed.
-
-  Lemma ns_sym : forall m id b, Genv.find_symbol G id = Some b -> Mem.valid_block m b ->
-    existsb (Pos.eqb id) FloorList.ff_statics = false -> forall z, ObjFloorH.ns G m b z.
-  Proof.
-    intros m id b Hs V Hn z. split; [ exact V | ]. intros (id' & Hin & Hs').
-    assert (E : id' = id) by (eapply Genv.genv_vars_inj; [ exact Hs' | exact Hs ]). subst id'.
-    rewrite (eqb_ex _ _ Hin) in Hn. discriminate Hn.
-  Qed.
-
-  Lemma bw_dtf : forall s m m1, INV s m -> BhvStep.dtf_post lp pool oc m m1 -> BW lp m1.
-  Proof.
-    intros s m m1 HI (fx & fy & fz & tc & mA & h & mB & fl & _ & _ & _ & _ & U & _ & S1 & _ & S2).
-    destruct (inv_la s m HI) as (la & Hla).
-    pose proof (bw_inv lp bm bc0 oc0 SafeB go pool la bcc k Hpool Hla Hbcc Hk st0 nb0 X s m HI) as B.
-    pose proof (fun id b => inv_valid lp bm bc0 oc0 SafeB go pool bcc k st0 nb0 X s m id b HI) as VS.
-    pose proof (Mem.valid_block_unchanged_on _ _ _ _ U (VS _ _ Hpool)) as Vp.
-    pose proof (Mem.valid_block_unchanged_on _ _ _ _ U (VS _ _ Hla)) as Vl.
-    rewrite <- Z.add_assoc in S1, S2.
-    apply (bw_off lp pool la Hpool Hla _ _ k _ _ _ S2 (st_vb _ _ _ _ _ _ _ S1 Vp) (st_vb _ _ _ _ _ _ _ S1 Vl));
-      try (unfold OW.OSZ; cbn [size_chunk]; lia).
-    apply (bw_off lp pool la Hpool Hla _ _ k _ _ _ S1 Vp Vl); try (unfold OW.OSZ; cbn [size_chunk]; lia).
-    apply (bw_unch lp pool la Hpool Hla _ m mA U (VS _ _ Hpool) (VS _ _ Hla)); [ | | | exact B ].
-    - intros j z _ _. apply (ns_sym m _ _ Hpool (VS _ _ Hpool)). vm_compute. reflexivity.
-    - apply (ns_sym m _ _ Hla (VS _ _ Hla)). vm_compute. reflexivity.
-    - intros s' b Hin Hs. apply (ns_sym m _ _ Hs (VS _ _ Hs)). revert Hin. unfold OW.BH3. cbn [In].
-      intros [<- | [<- | [<- | []]]]; vm_compute; reflexivity.
   Qed.
 
   Lemma bw_sc : forall m st w la fl bpg c bsc i rs j m' li pv, INV st m -> In st vm_tab -> Qk st ->

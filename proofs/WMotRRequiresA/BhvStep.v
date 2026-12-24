@@ -8013,13 +8013,13 @@ Section Link.
 
   Definition an_post (m m1 : mem) (w : Z) : Prop :=
     m1 = m
-    \/ exists bt ot va v1 v2 v3 ma mb mc,
+    \/ exists bt ot va v1 v3 ma mb mc,
          Mem.load Mint32 m pool (oc + 136 + 4 * 38) = Some (Vptr bt ot)
          /\ Mem.loadv Mint32 m (Vptr bt (Ptrofs.add ot (Ptrofs.mul (Ptrofs.repr 4)
                                                        (Ptrofs.of_ints (Int.repr (byte2 w)))))) = Some va
          /\ Mem.store Mint32 m pool (oc + 56 + 4) va = Some ma
          /\ Mem.store Mint16signed ma pool (oc + 56 + 8) v1 = Some mb
-         /\ Mem.store Mint32 mb pool (oc + 56 + 16) v2 = Some mc
+         /\ Mem.store Mint32 mb pool (oc + 56 + 16) (Vint Int.zero) = Some mc
          /\ Mem.store Mint16signed mc pool (oc + 56 + 2) v3 = Some m1.
 
   Lemma hd_animate : forall m st w t m' vr,
@@ -8110,10 +8110,10 @@ Section Link.
     apply RA.seq_inv in Y11 as [(u13 & ke13 & n13 & u14 & Y13 & Y14) | (Y13 & Xn)]; [ | kill_sq Y13 Xn ].
     assert (Hpost : an_post m mm5 (Int.unsigned n) /\ (cur mm5) /\ Mem.load Mint32 mm5 bc 0 = Mem.load Mint32 m bc 0
                     /\ forall z, oc + 460 <= z -> Mem.load Mint32 mm5 pool z = Mem.load Mint32 m pool z).
-    { destruct Hgi as [-> | (va' & w1 & w2' & w3 & ma & mb & mc & Lva' & S1 & S2 & S3 & S4)].
+    { destruct Hgi as [-> | (va' & w1 & w3 & ma & mb & mc & Lva' & S1 & S2 & S3 & S4)].
       - split; [ left; reflexivity | split; [ exact Hc | split; [ reflexivity | intros; reflexivity ] ] ].
       - destruct (an_stores _ _ _ _ _ _ _ _ _ S1 S2 S3 S4) as (Hc1 & Hb1 & Hp1).
-        split; [ right; exists bt, ot, va', w1, w2', w3, ma, mb, mc | split; [ exact (Hc1 Hc) | split; [ exact Hb1 | exact Hp1 ] ] ].
+        split; [ right; exists bt, ot, va', w1, w3, ma, mb, mc | split; [ exact (Hc1 Hc) | split; [ exact Hb1 | exact Hp1 ] ] ].
         exact (conj Lva (conj Lva' (conj S1 (conj S2 (conj S3 S4))))). }
     destruct Hpost as (Hpost & Hc5 & Hb5 & Hp5).
     assert (Lc : Mem.load Mint32 mm5 bc 0 = Some (Vptr b (Ptrofs.repr (4 * Z.of_nat (v_i st))))) by (rewrite Hb5; exact Hcm).

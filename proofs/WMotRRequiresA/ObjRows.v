@@ -1076,7 +1076,7 @@ Section Rows.
   (* 2026-12-24: obj_w's oBehavior clause (ObjWorld.bhv_w, ow_bhv) at a
      row's END memory is PROVED from the row's own footprint (BhvKeep.BW)
      and handed to the row as a premise, so the clause adds nothing to
-     these four rows' conclusions, nor to gsfr_keep's: each _w form is the
+     these two rows' conclusions, nor to gsfr_keep's: each _w form is the
      BhvStep / gsfr_keep form with that premise, and the *_of_w lemmas give
      those forms back *)
   Notation BW := (BhvKeep.BW lp).
@@ -1112,11 +1112,6 @@ Section Rows.
       (ObjDroplet.dtail (ObjCopy.cpa_facts (ObjOrigin.origin_facts (ObjMake.bhv_list n) (Vptr bwd Ptrofs.zero)
                                                                    (Vptr pool (Ptrofs.repr oc))))) ->
     BhvStep.Vcmd lp m' (v_s st) (v_i st + 2) -> INV st m'.
-  Definition an_w : Prop := forall m st w m1, BW m1 -> INV st m -> In st vm_tab -> Qk st ->
-    word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 40 -> BhvStep.an_post pool oc m m1 w -> INV st m1.
-  Definition dtf_w : Prop := forall m st w m1, BW m1 -> INV st m -> In st vm_tab -> Qk st ->
-    word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 30 -> BhvStep.dtf_post lp pool oc m m1 -> INV st m1.
-
   (* the slot is slot kk *)
   Hypothesis Hock : exists kk, 0 <= kk < OW.NSLOT /\ oc = kk * OW.OSZ.
 
@@ -1136,30 +1131,21 @@ Section Rows.
     exact (BhvKeep.bw_wd lp bm bc0 oc0 SafeB go pool bcc sb kk Hpool Hbcc Hsb Hkk st0 nb0 X m st la fl bpg bwd _ rs k m' _ _
              HI Hla Hfl Hbpg Hbwd R Hk R' U HF).
   Qed.
-  Lemma an_of_w : an_w -> BhvStep.an_keep pool oc INV Qk.
-  Proof.
-    intros K m st w m1 HI Hst HQ Hw Ho Hp. refine (K m st w m1 _ HI Hst HQ Hw Ho Hp).
-    destruct Hock as (kk & Hkk & E). rewrite E in HI, Hp.
-    exact (BhvKeep.bw_an lp bm bc0 oc0 SafeB go pool bcc kk Hpool Hbcc Hkk st0 nb0 X st m m1 w HI Hp).
-  Qed.
-  Lemma dtf_of_w : dtf_w -> BhvStep.dtf_keep lp pool oc INV Qk.
-  Proof.
-    intros K m st w m1 HI Hst HQ Hw Ho Hp. refine (K m st w m1 _ HI Hst HQ Hw Ho Hp).
-    destruct Hock as (kk & Hkk & E). rewrite E in HI, Hp.
-    exact (BhvKeep.bw_dtf lp bm bc0 oc0 SafeB go pool bcc kk Hpool Hbcc Hkk st0 nb0 X st m m1 HI Hp).
-  Qed.
-
   (* 2026-11-29 (C7): native_res is asked at NativeSweep.open_sites only
      (53 of its 79 sites): the 24 dead sites are vacuous and the done
      sites are PROVED (NativeDone.done_keep), rows_k's argument Kd *)
   Definition rest_keeps : Prop :=
     BhvStep.native_vals lp pool oc bcc INV Qk (fun _ => SafeB)
     /\ BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.open_sites
-    /\ BhvStep.sc_pre lp pool oc INV Qk /\ BhvStep.sc_free lp pool INV Qk
-    /\ sc_w /\ BhvStep.wd_pre lp pool oc INV Qk
-    /\ BhvStep.wd_free lp pool INV Qk /\ BhvStep.wd_dp lp INV
-    /\ wd_w /\ an_w
-    /\ BhvStep.dtf_ff lp INV /\ dtf_w.
+    /\ BhvStep.sc_free lp pool INV Qk /\ sc_w
+    /\ BhvStep.wd_free lp pool INV Qk /\ wd_w.
+
+  (* M25: dropped from rest_keeps, PROVED (RestKeep; ObjStep.rest_g):
+     the spawns' entry facts, the droplet's params, ANIMATE,
+     DROP_TO_FLOOR *)
+  Definition rest_done : Prop :=
+    BhvStep.sc_pre lp pool oc INV Qk /\ BhvStep.wd_pre lp pool oc INV Qk /\ BhvStep.wd_dp lp INV
+    /\ BhvStep.an_keep pool oc INV Qk /\ BhvStep.dtf_ff lp INV /\ BhvStep.dtf_keep lp pool oc INV Qk.
 
   (* the residual ghost keeps (2026-11-08): BILLBOARD's and
      DISABLE_RENDERING's (the s16 store into the slot's graph-node flags,
@@ -1283,12 +1269,12 @@ Section Rows.
   Qed.
 
   Theorem rows_k : In st0 vm_tab -> ghost_keeps -> (v_s st0 = OW.CANS -> ghost_keeps_8) -> anc_keep -> home8_keep ->
-    lidp_keep -> rest_keeps -> BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_sites ->
+    lidp_keep -> rest_keeps -> rest_done -> BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_sites ->
     BhvStep.row_keeps lp go pool oc bcc sb INV Qk (fun _ => SafeB).
   Proof.
     intros H0 (K16 & K14 & K15 & K17 & K13 & K31 & K29 & K47 & K20 & K21 & K19 & K51p & K51 & K52 & K33 & K53
             & K35 & K43 & K45 & K48 & K39 & K42 & K50 & K0 & Ksfr) K8 Kanc Khome Klid
-           (Kv & Kro & Kc1 & Kc2 & Kc3 & Kw1 & Kw2 & Kw3 & Kw4 & Kan & Kd1 & Kd2) Kd.
+           (Kv & Kro & Kc2 & Kc3 & Kw2 & Kw4) (Kc1 & Kw1 & Kw3 & Kan & Kd1 & Kd2) Kd.
     pose proof (NativeSweep.native_res_of_open lp pool oc bcc INV (v_s st0) Kro Kd) as Kr.
     (* the keeps at GPx / GPxn *)
     assert (X16 : BhvStep.set_keep pool oc GPxn Qk).
@@ -1416,9 +1402,9 @@ Section Rows.
     refine (conj (Kw2) _).
     refine (conj (Kw3) _).
     refine (conj (wd_of_w Kw4) _).
-    refine (conj (an_of_w Kan) _).
+    refine (conj (Kan) _).
     refine (conj (Kd1) _).
-    exact (dtf_of_w Kd2).
+    exact (Kd2).
   Qed.
 End Rows.
 
