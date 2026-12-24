@@ -472,7 +472,7 @@ Section PR.
 
   Lemma ccac_row : forall v,
     seg_okR lp bm MWF (Internal AUT.f_check_common_automatic_cancels) [v]
-      (fun m => marg_ok bm [v] /\ fresh_at bm m) (fun m' _ => fresh_at bm m').
+      (fun m => marg_ok bm [v] /\ fresh bm m) (fun m' _ => fresh bm m').
   Proof.
     intros v m t m' vr c Hok Hw (Hmarg & Hfr) Hok' Hc Hb Hev.
     destruct (fc_entry ge m AUT.f_check_common_automatic_cancels [v] t m' vr eq_refl Hev) as (le0 & le' & t' & out & Hbind & H).
@@ -497,7 +497,7 @@ Section PR.
 
   Lemma ccairc_row : forall v,
     seg_okR lp bm MWF (Internal AIR.f_check_common_airborne_cancels) [v]
-      (fun m => marg_ok bm [v] /\ fresh_at bm m) (fun m' _ => fresh_at bm m').
+      (fun m => marg_ok bm [v] /\ fresh bm m) (fun m' _ => fresh bm m').
   Proof.
     intros v m t m' vr c Hok Hw (Hmarg & Hfr) Hok' Hc Hb Hev.
     destruct (fc_entry ge m AIR.f_check_common_airborne_cancels [v] t m' vr eq_refl Hev) as (le0 & le' & t' & out & Hbind & H).
@@ -549,7 +549,7 @@ Section PR.
       all: destruct (ev_fld AIR._m le m _ mario._floor (tptr (Tstruct mario._Surface noattr)) Mint32 104 vf Hl0
                        (conj eq_refl eq_refl) fo_floor ltac:(lia) eq_refl Ef) as (_ & Lf).
       all: destruct HW as (_ & _ & Hfl & _).
-      (* non-NULL from the dispatch's floor refresh (fresh_at's floor_nn) *)
+      (* non-NULL from the dispatch's floor refresh (fresh's floor_nn) *)
       all: destruct (proj2 (proj2 Hfr)) as (fnb & fno & Lfn).
       all: assert (Efn : vf = Vptr fnb fno)
              by (try change FFW_FLOOR with 104 in Lfn; try change FLOOR_OFF with 104 in Lf; congruence).
@@ -587,7 +587,7 @@ Section PR.
     rewrite (x_ret _ _ _ _ _ _ _ _ _ H8).
     split; [exact (qsd_fworld lp bm _ _ Hst Hw) |].
     split; [exists c; split; [exact (qsd_cells lp bm _ _ Hst c Hf Hc) | apply rt_refl] |].
-    exact (qsd_fresh_at bm _ _ Hst Hfr).
+    exact (qsd_fresh bm _ _ Hst Hfr).
   Qed.
 
   (* ==================================================================== *)
@@ -764,11 +764,11 @@ Section PR.
       unfold OFS_GFXY. cbn [size_chunk]. lia.
     Qed.
 
-    Lemma hole_fresh_at : fresh_at bm m -> fresh_at bm m'.
+    Lemma hole_fresh : fresh bm m -> fresh bm m'.
     Proof.
       intros (H & I & N). split.
-      - intros a La Hg. hm_in La. intros y fh Ly Lf. hm_in Ly. hm_in Lf.
-        destruct (H a La Hg y fh Ly Lf) as (A & [B | B]); (split; [exact A |]);
+      - intros y fh Ly Lf. hm_in Ly. hm_in Lf.
+        destruct (H y fh Ly Lf) as (A & [B | B]); (split; [exact A |]);
           [left; hm; exact B | right; exact B].
       - split; [apply (inputs_ok_keep bm m m'); [hm; reflexivity | hm; reflexivity | exact I] |].
         apply (floor_nn_keep bm m m'); [hm; reflexivity | exact N].
@@ -1071,8 +1071,8 @@ Section PR.
     Proof. intros Hw. eapply hole_fworld with (m := m) (m' := m') (bsr := bsr) (bsrc := bsrc) (ob := bsr) (oz := 0) (ow := 44) (wl := 12); h2. Qed.
     Lemma hole2_cells : forall c, ffw ge bm m -> read_cells bm m c -> read_cells bm m' c.
     Proof. intros c Hf Hc. eapply hole_cells with (m := m) (m' := m') (bsr := bsr) (bsrc := bsrc) (ob := bsr) (oz := 0) (ow := 44) (wl := 12); h2. Qed.
-    Lemma hole2_fresh_at : fresh_at bm m -> fresh_at bm m'.
-    Proof. intros Hfr. eapply hole_fresh_at with (m := m) (m' := m') (bsr := bsr) (bsrc := bsrc) (ob := bsr) (oz := 0) (ow := 44) (wl := 12); h2. Qed.
+    Lemma hole2_fresh : fresh bm m -> fresh bm m'.
+    Proof. intros Hfr. eapply hole_fresh with (m := m) (m' := m') (bsr := bsr) (bsrc := bsrc) (ob := bsr) (oz := 0) (ow := 44) (wl := 12); h2. Qed.
   End HOLE2.
 
   (* the walk's store: m->flags *)
@@ -1154,7 +1154,7 @@ Section PR.
 
   Lemma pffs_row : forall v,
     seg_okR lp bm MWF (Internal AIR.f_play_far_fall_sound) [v]
-      (fun m => marg_ok bm [v] /\ fresh_at bm m) (fun m' _ => fresh_at bm m').
+      (fun m => marg_ok bm [v] /\ fresh bm m) (fun m' _ => fresh bm m').
   Proof.
     intros v m t m' vr c Hok Hw (Hmarg & Hfr) Hok' Hc Hb Hev.
     pose proof Hw as (_ & _ & _ & _ & _ & Hf & _ & Haw & _).
@@ -1208,7 +1208,7 @@ Section PR.
     assert (NBle : Ple (Mem.nextblock m) (Mem.nextblock m')) by (rewrite NB; apply Ple_refl).
     split; [eapply hole2_fworld with (bsr := bsr) (bsrc := bsrc); eassumption |].
     split; [exists c; split; [eapply hole2_cells with (bsr := bsr) (bsrc := bsrc); eassumption | apply rt_refl] |].
-    eapply hole2_fresh_at with (bsr := bsr) (bsrc := bsrc); eassumption.
+    eapply hole2_fresh with (bsr := bsr) (bsrc := bsrc); eassumption.
   Qed.
 
   (* ==================================================================== *)

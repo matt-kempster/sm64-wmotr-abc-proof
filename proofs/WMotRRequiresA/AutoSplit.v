@@ -10,12 +10,12 @@
 (*   - the store m->quicksandDepth = 0.0f, PROVED here: it keeps GOAL 1's *)
 (*     mem_ok (MWF's window, NoAImpliesNoFlyTwelve.mwf_window_linked12),  *)
 (*     the frame world (in particular WMotRWorld's quicksandDepth = 0     *)
-(*     conjunct, which it re-establishes), Phi's cells and fresh_at;      *)
+(*     conjunct, which it re-establishes), Phi's cells and fresh;         *)
 (*   - one row per case whose label is a no-A action (aut_case_list,      *)
 (*     computed from the generated switch: 12 cases, 6 pole, 5 ledge and  *)
 (*     IN_CANNON), each handler called with the action cell EQUAL to its   *)
 (*     label and the floor fresh (its label is in the automatic group,    *)
-(*     which FfWorld.fresh_at covers): aut_case_rows.                     *)
+(*     fresh in every group since 2026-12-24): aut_case_rows.             *)
 (* The other 5 cases (the 3 hang actions, GRABBED, TORNADO_TWIRLING) are   *)
 (* dead: the frame world keeps the action in R_noA, and the switch reads   *)
 (* that cell.  GOAL 1's per-handler result (auto_leaves_linked12) gives    *)
@@ -320,12 +320,6 @@ Section AutSplitS.
     Lemma qsd_fresh : fresh bm m -> fresh bm m'.
     Proof. intros (F & I & N). exact (conj (qsd_fresh_fl F) (conj (qsd_inputs I) (qsd_nn N))). Qed.
 
-    Lemma qsd_fresh_at : fresh_at bm m -> fresh_at bm m'.
-    Proof.
-      intros (H & I & N). split; [| exact (conj (qsd_inputs I) (qsd_nn N))].
-      intros a La Hg. lqm_in La. exact (qsd_fresh_fl (H a La Hg)).
-    Qed.
-
     Lemma qsd_nb : Mem.nextblock m' = Mem.nextblock m.
     Proof. exact (Mem.nextblock_store _ _ _ _ _ _ Hst). Qed.
 
@@ -579,8 +573,8 @@ Section AutSplitS.
   Qed.
 
   (* ---- THE ROWS: each no-A case's handler, called with the action cell =
-     its label and the floor fresh (its label is automatic, which fresh_at
-     covers); it returns FALSE or leaves the floor fresh ---- *)
+     its label and the floor fresh (fresh in every
+     action group); it returns FALSE or leaves the floor fresh ---- *)
   Definition aut_case_rows : Prop :=
     forall n f fd v, In (n, f) aut_case_list -> resolves lp f fd ->
       seg_okR lp bm MWF fd [v]
@@ -589,12 +583,12 @@ Section AutSplitS.
         (fun m' vr => vr = Vint Int.zero \/ fresh bm m').
 
   Lemma aut_sw_part : forall c v le m t le' m' out,
-    aut_case_rows -> budget_ok c -> FSc c m -> fresh_at bm m -> le ! AUT._m = Some v -> marg_ok bm [v] ->
+    aut_case_rows -> budget_ok c -> FSc c m -> fresh bm m -> le ! AUT._m = Some v -> marg_ok bm [v] ->
     exec_stmt function_entry2 ge empty_env le m
       (Ssequence (Sset AUT._t'19 (Efield (Ederef (Etempvar AUT._m tyMSp) (Tstruct mario._MarioState noattr))
                                     AUT._action tuint))
                  (Sswitch (Etempvar AUT._t'19 tuint) aut_ls)) t le' m' out ->
-    FSc c m' /\ (fresh_at bm m' \/ (out = Out_normal /\ le' ! AUT._cancel = Some (Vint Int.zero))).
+    FSc c m' /\ (fresh bm m' \/ (out = Out_normal /\ le' ! AUT._cancel = Some (Vint Int.zero))).
   Proof.
     intros c v le m t le' m' out Hcase Hb HF HFr Hle Hmarg H.
     destruct (seq_inv _ _ _ _ _ _ _ _ _ _ H) as [(t1 & le1 & m1 & t2 & K1 & K2) | (t1 & K1 & Hn)].
@@ -622,7 +616,7 @@ Section AutSplitS.
       assert (Hle1 : (PTree.set AUT._t'19 (Vint i) le) ! AUT._m = Some (Vptr bm Ptrofs.zero))
         by (rewrite PTree.gso by (apply Pos.eqb_neq; vm_compute; reflexivity); exact Hle).
       assert (Hfr : fresh bm mF).
-      { apply (fresh_at_auto bm mF i HFr Hld). rewrite <- (Int.repr_unsigned i). exact (aut_case_auto _ _ Hin). }
+      { exact HFr. }
       assert (Hrow : forall fd, resolves lp f fd ->
                 seg_okR lp bm MWF fd [Vptr bm Ptrofs.zero]
                   (fun m0 => Vptr bm Ptrofs.zero = Vptr bm Ptrofs.zero
@@ -646,7 +640,7 @@ Section AutSplitS.
             apply eval_expr_Etempvar_val in He; cbn [set_opttemp] in He;
             rewrite PTree.gss in He; injection He as -> end.
           split; [exact HF7 |].
-          destruct Hpost as [-> | Hf7]; [right | left; exact (fresh_at_of _ _ Hf7)].
+          destruct Hpost as [-> | Hf7]; [right | left; exact Hf7].
           split; [reflexivity | apply PTree.gss].
         * congruence.
       + destruct (seq_inv _ _ _ _ _ _ _ _ _ _ K5) as [(t7 & le7 & m7 & t8 & K7 & K8) | (t7 & K7 & Hn7)].
@@ -661,12 +655,12 @@ Section AutSplitS.
      returns nonzero, out *)
   Theorem aut_seg : forall v,
     air_pro_rows lp bm MWF -> aut_case_rows -> marg_ok bm [v] ->
-    seg_okR lp bm MWF (Internal f_aut) [v] (fun m => fresh_at bm m)
-      (fun m' vr => vr = Vint Int.zero \/ fresh_at bm m').
+    seg_okR lp bm MWF (Internal f_aut) [v] (fun m => fresh bm m)
+      (fun m' vr => vr = Vint Int.zero \/ fresh bm m').
   Proof.
     intros v Hpro Hcase Hmarg m t m' vr c Hok Hw Hfr Hok' Hc Hb Hev.
     assert (HF0 : FSc c m) by exact (conj Hok (conj Hw (ex_intro _ c (conj Hc (rt_refl _ _ c))))).
-    enough (HF : FSc c m' /\ (vr = Vint Int.zero \/ fresh_at bm m'))
+    enough (HF : FSc c m' /\ (vr = Vint Int.zero \/ fresh bm m'))
       by (destruct HF as ((_ & Hw' & HC) & HP); exact (conj Hw' (conj HC HP))).
     inv Hev.
     match goal with Hfe : function_entry2 _ _ _ _ _ _ _ |- _ => inv Hfe end.
@@ -684,11 +678,11 @@ Section AutSplitS.
     assert (Hle0 : le0 ! AUT._m = Some v) by apply PTree.gss.
     clearbody le0.
     assert (Hpro1 : forall fd, resolves lp AUT._check_common_automatic_cancels fd ->
-                seg_okR lp bm MWF fd [v] (fun m => marg_ok bm [v] /\ fresh_at bm m) (fun m' _ => fresh_at bm m'))
+                seg_okR lp bm MWF fd [v] (fun m => marg_ok bm [v] /\ fresh bm m) (fun m' _ => fresh bm m'))
       by (intros fd Hr; exact (Hpro _ fd v (or_intror (or_intror eq_refl)) Hr)).
-    (* the body ends with fresh_at, or returns `cancel` = 0 *)
+    (* the body ends with fresh, or returns `cancel` = 0 *)
     match goal with |- FSc c ?M /\ _ => match type of Hres with outcome_result_value ?O _ _ _ =>
-    enough (HB' : FSc c M /\ (fresh_at bm M \/ O = Out_return (Some (Vint Int.zero, tint)))) end end.
+    enough (HB' : FSc c M /\ (fresh bm M \/ O = Out_return (Some (Vint Int.zero, tint)))) end end.
     { destruct HB' as (HF & [Hf | ->]); [exact (conj HF (or_intror Hf)) |].
       split; [exact HF | left]. destruct Hres as [_ Hc0]. cbn in Hc0. injection Hc0 as <-. reflexivity. }
     (* prologue: the cancels; if it says cancel, return *)
@@ -713,7 +707,7 @@ Section AutSplitS.
     2: { destruct (qsd_eff _ _ _ _ _ _ _ Hle1 Hmarg J3) as (_ & -> & _). congruence. }
     destruct (qsd_eff _ _ _ _ _ _ _ Hle1 Hmarg J3) as (-> & _ & Hst3).
     pose proof (qsd_FS _ _ Hst3 c HFa) as HF3.
-    pose proof (qsd_fresh_at _ _ Hst3 Hfa) as Hf3.
+    pose proof (qsd_fresh _ _ Hst3 Hfa) as Hf3.
     clear J2 J3.
     (* the switch, then return *)
     destruct (seq_inv _ _ _ _ _ _ _ _ _ _ J4) as [(t5 & le5 & m5 & t6 & J5 & J6) | (t5 & J5 & Hout)].

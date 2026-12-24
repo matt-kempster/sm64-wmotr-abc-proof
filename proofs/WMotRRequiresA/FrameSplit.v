@@ -20,7 +20,7 @@
 (* flags, reset_bodystate, update_mario_inputs, handle_special_floors,     *)
 (* process_interactions, the floor-NULL return, the dispatch loop, the     *)
 (* post-action calls.  The rows (seg_call_rows_fr) carry the dispatch's    *)
-(* floor refresh (FfWorld.fresh / fresh_at): update_mario_inputs leaves it *)
+(* floor refresh (FfWorld.fresh): update_mario_inputs leaves it           *)
 (* fresh, the two calls after it keep it, and each dispatcher, entered     *)
 (* fresh-when-airborne, returns 0 (inLoop = 0: the loop ends) or leaves it *)
 (* fresh-when-airborne (the loop goes on, with no new refresh).  The loop  *)
@@ -1516,9 +1516,11 @@ Section FrameSplit.
   (* THE STAGED SPLIT: the dispatch's floor refresh.  update_mario_inputs    *)
   (* leaves Mario's floorHeight a floor refresh of his height (fresh);       *)
   (* mario_handle_special_floors and mario_process_interactions keep it;    *)
-  (* each dispatch case gets it when its action is airborne (fresh_at) and, *)
+  (* each dispatch case gets it (in every action group since 2026-12-24: the *)
+  (* airborne / automatic condition left a stale floorHeight in the other   *)
+  (* groups, whose handlers set pos[1] := floorHeight; MovSplit) and,       *)
   (* when it returns nonzero (the loop goes on), leaves it so again.  The   *)
-  (* loop's invariant: inLoop = 0, or fresh_at.                              *)
+  (* loop's invariant: inLoop = 0, or fresh.                                 *)
   (* ======================================================================= *)
 
   (* the extra precondition and the postcondition of each call's row *)
@@ -1531,13 +1533,13 @@ Section FrameSplit.
       /\ Int.unsigned (Int.and a (Int.repr 448)) = disp_grp f.
   Definition xpre (f : ident) (m : mem) : Prop :=
     if is_fk f then (floor_null bm m \/ fresh bm m)
-    else if is_disp f then (fresh_at bm m /\ grp_ok f m) else True.
+    else if is_disp f then (fresh bm m /\ grp_ok f m) else True.
   (* update_mario_inputs leaves the floor NULL (out of bounds: its second
      find_floor missed; the DEATH warp is set) or fresh; the two calls
      after it keep that *)
   Definition post_of (f : ident) (m' : mem) (vr : val) : Prop :=
     if is_umi f || is_fk f then (floor_null bm m' \/ fresh bm m')
-    else if is_disp f then (vr = Vint Int.zero \/ fresh_at bm m') else True.
+    else if is_disp f then (vr = Vint Int.zero \/ fresh bm m') else True.
   Definition pre_of (f : ident) (v : val) (m : mem) : Prop := gms_val v m /\ xpre f m.
 
   (* THE ROWS: every `f(gMarioState)` call of the body *)
@@ -1712,7 +1714,7 @@ Section FrameSplit.
 
   (* ---- the dispatch loop ---- *)
   Definition J (c0 : cells) (le : temp_env) (m : mem) : Prop :=
-    FS c0 m /\ (le ! mario._inLoop = Some (Vint Int.zero) \/ fresh_at bm m).
+    FS c0 m /\ (le ! mario._inLoop = Some (Vint Int.zero) \/ fresh bm m).
 
   Lemma disp_case_spec : forall s f, disp_case s = Some f ->
     exists tv o rt cc y ty,
@@ -1770,7 +1772,7 @@ Section FrameSplit.
     apply in_or_app. right. apply in_or_app. left. apply in_map. exact H.
   Qed.
 
-  Lemma disp_post : forall f m vr, In f disps -> post_of f m vr -> vr = Vint Int.zero \/ fresh_at bm m.
+  Lemma disp_post : forall f m vr, In f disps -> post_of f m vr -> vr = Vint Int.zero \/ fresh bm m.
   Proof.
     intros f m vr H P. unfold post_of in P.
     pose proof (proj1 (proj2 (proj2 specials_distinct))) as D. rewrite forallb_forall in D.
@@ -1779,7 +1781,7 @@ Section FrameSplit.
     rewrite Hd in P. exact P.
   Qed.
 
-  Lemma disp_xpre : forall f m, In f disps -> fresh_at bm m -> grp_ok f m -> xpre f m.
+  Lemma disp_xpre : forall f m, In f disps -> fresh bm m -> grp_ok f m -> xpre f m.
   Proof.
     intros f m H F G. unfold xpre.
     pose proof (proj1 (proj2 (proj2 specials_distinct))) as D. rewrite forallb_forall in D.
@@ -1791,7 +1793,7 @@ Section FrameSplit.
   (* one case of the dispatch *)
   Lemma case_J : forall c0 s f le m t le' m' out,
     budget_ok c0 -> seg_call_rows_fr -> disp_case s = Some f -> In f disps ->
-    FS c0 m -> fresh_at bm m -> grp_ok f m ->
+    FS c0 m -> fresh bm m -> grp_ok f m ->
     exec_stmt function_entry2 ge empty_env le m s t le' m' out -> J c0 le' m'.
   Proof.
     intros c0 s f le m t le' m' out Hb Hrc Hd Hf HF Hfr Hgr H.
@@ -1802,7 +1804,7 @@ Section FrameSplit.
                    (Scall (Some y) (Evar f (Tfunction [tyMSp] rt cc)) [Etempvar tv tyMSp])) t1 le2 m2 out1 ->
               m1 = m ->
               FS c0 m2 /\ out1 = Out_normal
-              /\ exists vr, le2 ! y = Some vr /\ (vr = Vint Int.zero \/ fresh_at bm m2)).
+              /\ exists vr, le2 ! y = Some vr /\ (vr = Vint Int.zero \/ fresh bm m2)).
     { intros le1 m1 t1 le2 m2 out1 H1 ->.
       destruct (ocall_stepR c0 _ f le1 m t1 le2 m2 out1 Hb Eg (in_disp_obls f Hf)
                   (fun fd v Hr => Hrc f fd v (in_disp_obls f Hf) Hr) HF (disp_xpre f m Hf Hfr Hgr) H1)
@@ -1866,7 +1868,7 @@ Section FrameSplit.
       destruct b; inv Hx; rename Hbv into Hbool end.
     match goal with He : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ =>
       apply eval_expr_Etempvar_val in He; rename He into Hil end.
-    match goal with HJ0 : J c0 _ ?M |- _ => assert (Hfr : fresh_at bm M) end.
+    match goal with HJ0 : J c0 _ ?M |- _ => assert (Hfr : fresh bm M) end.
     { destruct HJ as (_ & [Hz | Hf]); [| exact Hf]. rewrite Hz in Hil. injection Hil as <-.
       cbn in Hbool. discriminate Hbool. }
     pose proof (proj1 HJ) as HF.
@@ -2024,7 +2026,7 @@ Section FrameSplit.
     { intros le m0 t0 le' m1 out H0 Hx. rewrite pieces_test in Hx.
       destruct H0 as (HF0 & Hf0).
       exact (proj1 (loop_J c0 _ _ le m0 t0 le' m1 out Hb Hrc eq_refl eq_refl
-                      (conj HF0 (or_intror (fresh_at_of _ _ Hf0))) Hx)). }
+                      (conj HF0 (or_intror Hf0)) Hx)). }
     assert (Ithen : hs (FS c0) (FS c0)
       (Ssequence (p_fl EP) (Ssequence (p_rs EP) (Ssequence (p_u EP) (Ssequence (p_h EP)
         (Ssequence (p_mp EP) (Ssequence (p_fc EP)

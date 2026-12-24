@@ -370,11 +370,11 @@ Section HX.
       apply ozx_k. unfold ohz, OFS_GFXY. cbn [size_chunk]. pose proof OWL. lia.
     Qed.
 
-    Lemma hx_fresh_at : fresh_at bm m -> fresh_at bm m'.
+    Lemma hx_fresh : fresh bm m -> fresh bm m'.
     Proof.
       intros (H & I & N). split.
-      - intros a La Hg. hxm_in La. intros y fh Ly Lf. hxm_in Ly. hxm_in Lf.
-        destruct (H a La Hg y fh Ly Lf) as (A & [B | B]); (split; [exact A |]);
+      - intros y fh Ly Lf. hxm_in Ly. hxm_in Lf.
+        destruct (H y fh Ly Lf) as (A & [B | B]); (split; [exact A |]);
           [left; hxm; exact B | right; exact B].
       - split; [apply (inputs_ok_keep bm m m'); [hxm; reflexivity | hxm; reflexivity | exact I] |].
         apply (floor_nn_keep bm m m'); [hxm; reflexivity | exact N].

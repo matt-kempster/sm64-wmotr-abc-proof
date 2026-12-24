@@ -308,6 +308,8 @@ proofs/WMotRRequiresA/FrameSplit.v
 proofs/WMotRRequiresA/AirSplit.v
 proofs/WMotRRequiresA/AutoSplit.v
 proofs/WMotRRequiresA/ProRows.v
+proofs/WMotRRequiresA/MovLeaves.v
+proofs/WMotRRequiresA/MovSplit.v
 proofs/WMotRRequiresA/BodyFrame.v
 proofs/WMotRRequiresA/LsContract.v
 proofs/WMotRRequiresA/CapAudio.v

@@ -15,11 +15,11 @@
 (* is what FfRun.ff_move discharges next.                                  *)
 (*                                                                         *)
 (* The dispatch's floor refresh (2026-10-21): the row is FrameSplit's      *)
-(* staged one, entered with FfWorld.fresh_at (fresh when the action is     *)
-(* airborne).  The prologue keeps fresh_at (air_pro_rows); a case's        *)
+(* staged one, entered with FfWorld.fresh (in every action group since       *)
+(* 2026-12-24, MovSplit).  The prologue keeps it (air_pro_rows); a case's  *)
 (* handler is entered fresh (its label is airborne, air_case_air) and      *)
 (* returns FALSE or leaves the floor fresh (air_case_rows); so the         *)
-(* dispatcher returns 0 or leaves fresh_at (air_seg).                      *)
+(* dispatcher returns 0 or leaves the floor fresh (air_seg).               *)
 (* ======================================================================= *)
 
 From Coq Require Import ZArith List Lia Relations.
@@ -256,7 +256,7 @@ Section AirSplitS.
 
   (* ---- THE ROWS: the two prologue calls, and each no-A case's handler,
      called with the action cell = its label.  The dispatch's floor
-     refresh (FfWorld.fresh_at: fresh when the action is airborne) holds at
+     refresh (FfWorld.fresh) holds at
      the call (FrameStage); the prologue keeps it, a case's handler gets
      it (its label is airborne) and returns FALSE or leaves it fresh.
      Since 2026-10-21 the prologue row also covers the automatic
@@ -266,7 +266,7 @@ Section AirSplitS.
     forall f fd v, (f = AIR._check_common_airborne_cancels \/ f = AIR._play_far_fall_sound
                     \/ f = mario_actions_automatic._check_common_automatic_cancels) ->
       resolves lp f fd ->
-      seg_okR lp bm MWF fd [v] (fun m => marg_ok bm [v] /\ fresh_at bm m) (fun m' _ => fresh_at bm m').
+      seg_okR lp bm MWF fd [v] (fun m => marg_ok bm [v] /\ fresh bm m) (fun m' _ => fresh bm m').
 
   Definition air_case_rows : Prop :=
     forall n f fd v, In (n, f) air_case_list -> resolves lp f fd ->
@@ -344,11 +344,11 @@ Section AirSplitS.
   Qed.
 
   Lemma sw_part : forall c v le m t le' m' out,
-    air_case_rows -> budget_ok c -> FSc c m -> fresh_at bm m -> le ! AIR._m = Some v -> marg_ok bm [v] ->
+    air_case_rows -> budget_ok c -> FSc c m -> fresh bm m -> le ! AIR._m = Some v -> marg_ok bm [v] ->
     exec_stmt function_entry2 ge empty_env le m
       (Ssequence (Sset AIR._t'46 (Efield (Ederef (Etempvar AIR._m tyMSp) tyMS) AIR._action tuint))
                  (Sswitch (Etempvar AIR._t'46 tuint) air_ls)) t le' m' out ->
-    FSc c m' /\ (fresh_at bm m' \/ (out = Out_normal /\ le' ! AIR._cancel = Some (Vint Int.zero))).
+    FSc c m' /\ (fresh bm m' \/ (out = Out_normal /\ le' ! AIR._cancel = Some (Vint Int.zero))).
   Proof.
     intros c v le m t le' m' out Hcase Hb HF HFr Hle Hmarg H.
     destruct (seq_inv _ _ _ _ _ _ _ _ _ _ H) as [(t1 & le1 & m1 & t2 & K1 & K2) | (t1 & K1 & Hn)].
@@ -376,7 +376,7 @@ Section AirSplitS.
       assert (Hle1 : (PTree.set AIR._t'46 (Vint i) le) ! AIR._m = Some (Vptr bm Ptrofs.zero))
         by (rewrite PTree.gso by (apply Pos.eqb_neq; vm_compute; reflexivity); exact Hle).
       assert (Hfr : fresh bm mF).
-      { apply (fresh_at_air bm mF i HFr Hld). rewrite <- (Int.repr_unsigned i). exact (air_case_air _ _ Hin). }
+      { exact HFr. }
       assert (Hrow : forall fd, resolves lp f fd ->
                 seg_okR lp bm MWF fd [Vptr bm Ptrofs.zero]
                   (fun m0 => Vptr bm Ptrofs.zero = Vptr bm Ptrofs.zero
@@ -400,7 +400,7 @@ Section AirSplitS.
             apply eval_expr_Etempvar_val in He; cbn [set_opttemp] in He;
             rewrite PTree.gss in He; injection He as -> end.
           split; [exact HF7 |].
-          destruct Hpost as [-> | Hf7]; [right | left; exact (fresh_at_of _ _ Hf7)].
+          destruct Hpost as [-> | Hf7]; [right | left; exact Hf7].
           split; [reflexivity | apply PTree.gss].
         * congruence.
       + destruct (seq_inv _ _ _ _ _ _ _ _ _ _ K5) as [(t7 & le7 & m7 & t8 & K7 & K8) | (t7 & K7 & Hn7)].
@@ -414,12 +414,12 @@ Section AirSplitS.
      dispatch's floor refresh in and, when it returns nonzero, out *)
   Theorem air_seg : forall v,
     air_pro_rows -> air_case_rows -> marg_ok bm [v] ->
-    seg_okR lp bm MWF (Internal f_air) [v] (fun m => fresh_at bm m)
-      (fun m' vr => vr = Vint Int.zero \/ fresh_at bm m').
+    seg_okR lp bm MWF (Internal f_air) [v] (fun m => fresh bm m)
+      (fun m' vr => vr = Vint Int.zero \/ fresh bm m').
   Proof.
     intros v Hpro Hcase Hmarg m t m' vr c Hok Hw Hfr Hok' Hc Hb Hev.
     assert (HF0 : FSc c m) by exact (conj Hok (conj Hw (ex_intro _ c (conj Hc (rt_refl _ _ c))))).
-    enough (HF : FSc c m' /\ (vr = Vint Int.zero \/ fresh_at bm m'))
+    enough (HF : FSc c m' /\ (vr = Vint Int.zero \/ fresh bm m'))
       by (destruct HF as ((_ & Hw' & HC) & HP); exact (conj Hw' (conj HC HP))).
     inv Hev.
     match goal with Hfe : function_entry2 _ _ _ _ _ _ _ |- _ => inv Hfe end.
@@ -438,11 +438,11 @@ Section AirSplitS.
     clearbody le0.
     assert (Hpro1 : forall f, (f = AIR._check_common_airborne_cancels \/ f = AIR._play_far_fall_sound) ->
               forall fd, resolves lp f fd ->
-                seg_okR lp bm MWF fd [v] (fun m => marg_ok bm [v] /\ fresh_at bm m) (fun m' _ => fresh_at bm m'))
+                seg_okR lp bm MWF fd [v] (fun m => marg_ok bm [v] /\ fresh bm m) (fun m' _ => fresh bm m'))
       by (intros f Hf fd Hr; apply (Hpro f fd v); [destruct Hf as [Hf | Hf]; auto | exact Hr]).
-    (* the body ends with fresh_at, or returns `cancel` = 0 *)
+    (* the body ends with fresh, or returns `cancel` = 0 *)
     match goal with |- FSc c ?M /\ _ => match type of Hres with outcome_result_value ?O _ _ _ =>
-    enough (HB' : FSc c M /\ (fresh_at bm M \/ O = Out_return (Some (Vint Int.zero, tuint)))) end end.
+    enough (HB' : FSc c M /\ (fresh bm M \/ O = Out_return (Some (Vint Int.zero, tuint)))) end end.
     { destruct HB' as (HF & [Hf | ->]); [exact (conj HF (or_intror Hf)) |].
       split; [exact HF | left]. destruct Hres as [_ Hc0]. cbn in Hc0. injection Hc0 as <-. reflexivity. }
     (* prologue 1: cancels; if it says cancel, return *)
