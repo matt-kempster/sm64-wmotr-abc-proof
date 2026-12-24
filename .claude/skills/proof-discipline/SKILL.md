@@ -2038,7 +2038,8 @@ all in `Unwired/`, and the theorem moved nowhere. See
        disjunct (unload_object walk, then the pop) and give sc_keep / wd_keep
        that second post.  Beware ObjCensus: the freed slot can be the RUNNING
        one (list-12 spawners), so sc_keep's INV at slot k would then be false.
-       NEXT: sc_keep / wd_keep (ObjWorld across create_object's facts).
+       GREEN (full build, audit clean, unwired OK).  NEXT: sc_keep / wd_keep
+       (ObjWorld across create_object's facts).
        TRAP: a Qed over `existsb _ OW.sp_scripts` rewritten under vm_tab does not
        end (the kernel unfolds the table); prove it over variables and
        instantiate (RestKeep.cls_gen).
