@@ -511,7 +511,7 @@ Proof.
       * exact (coll_pin_u ge pool m m' j (SK j (Nn j Hj)) (T4 j Hj)).
     + apply Kme; [ unfold PollKeep.ow_ids; cbn [In]; inl | vm_compute; reflexivity | exact T5 ].
     + apply Kme; [ unfold PollKeep.ow_ids; cbn [In]; inl | vm_compute; reflexivity | exact T6 ].
-  - exact (OW.scr_ok_ext ge m m' KSc Cscr).
+  - exact (OW.scr_ok_ext ge m m' (fun s b H => KSc s b (in_or_app _ _ _ (or_introl H))) Cscr).
   - intros j Hj Lg'. rewrite Km in Lg'.
     destruct (Cmact j Hj Lg') as ((f & Lf & Ef) & (b & Sb & (o & Lc) & Lst)).
     assert (Ejk : j = km).

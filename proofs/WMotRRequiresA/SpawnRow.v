@@ -27,14 +27,14 @@ From Coq Require Import ZArith Lia List Bool Permutation.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors Linking.
 From SM64.Generated Require surface_load object_list_processor level_update mario
-  area behavior_script behavior_data platform_displacement.
+  area behavior_script behavior_data platform_displacement graph_node object_helpers.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 MWFReal
   SpawnInit.
 From SM64.Proofs Require Import Generic.ClosedMem.
 From SM64.Proofs Require Import WMotRWorld.
 From SM64.Proofs Require SpawnBodies.
 From SM64.Proofs.WMotRRequiresA Require Import RenderKeep BhvVM.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjAlloc ObjCreate ObjMake ObjOrigin ObjCopy
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjAlloc ObjCreate ObjMake ObjOrigin ObjCopy ObjGeo ObjSelf
   ObjCensus FloorList PollKeep ClearKeep BhvStep CannonKeep ObjFamily ObjInv ObjExit ObjRows SpawnOw SpawnNv SpawnPc.
 From SM64.Proofs Require Interp.CMem.
 Import ListNotations.
@@ -546,7 +546,7 @@ Section SR.
 
   Lemma sdyn_g1 : OW.sdyn G pool g1 k = 0.
   Proof.
-    pose proof spawned_g1 as (L & _). pose proof Hc as (_ & _ & Np & _).
+    pose proof spawned_g1 as (L & _). pose proof Hc as (_ & _ & _ & Np & _).
     unfold OW.sdyn.
     rewrite (SpawnOw.runs_child G pool g1 k c bsc OW.BOXS Hbsc L), (SpawnOw.runs_child G pool g1 k c bsc OW.LIDS Hbsc L); [ reflexivity | | ];
       intros <-; apply Np; unfold SpawnOw.pinned_scripts; cbn [In]; SpawnOw.inl.
@@ -627,15 +627,99 @@ Proof.
   destruct Hop as [-> | ->]; discriminate A.
 Qed.
 
-(* one known cell of a fact list, by position (vm over open values) *)
-Definition lk (ch : memory_chunk) (d : Z) (F : list ObjCreate.fact) : option ObjCreate.sv :=
-  match find (fun f => match f with (c, d', _) => (if chunk_eq c ch then true else false) && Z.eqb d' d end) F with
-  | Some (_, _, s) => Some s | None => None end.
-Lemma lk_in : forall ch d F s, lk ch d F = Some s -> In (ch, d, s) F.
+(* one cell's fact survives create_object's later stores (ObjCreate.fx's
+   walker over the real bodies: no store hits the cell, decided by vm on
+   the statement alone; vm on the fact lists themselves would compare open
+   values in ObjCreate.inter) *)
+Definition kp (c : memory_chunk) (dd d n : Z) : bool := ObjCreate.disj d n (c, dd, ObjCreate.SSelf).
+
+Lemma kill_y : forall c dd s d n F, kp c dd d n = true -> In (c, dd, s) F -> In (c, dd, s) (ObjCreate.kill d n F).
+Proof. intros c dd s d n F H Hin. apply filter_In. split; [ exact Hin | exact H ]. Qed.
+
+Lemma fact_eqb_refl : forall x, ObjCreate.fact_eqb x x = true.
 Proof.
-  intros ch d F s H. unfold lk in H. destruct (find _ F) as [[[c d'] s'] |] eqn:E; [ | discriminate H ].
-  injection H as ->. apply find_some in E as (Hin & T). apply andb_prop in T as [T1 T2]. apply Z.eqb_eq in T2. subst d'.
-  destruct (chunk_eq c ch) as [-> | ]; [ exact Hin | discriminate T1 ].
+  intros [[c d] s]. unfold ObjCreate.fact_eqb. destruct (chunk_eq c c) as [_ | N]; [ | contradiction ].
+  rewrite Z.eqb_refl. cbn [andb]. unfold ObjCreate.sv_eqb. destruct s as [v |]; [ | reflexivity ].
+  destruct (Val.eq v v) as [_ | N]; [ reflexivity | contradiction ].
+Qed.
+
+Lemma inter_y : forall F H y, In y F -> In y H -> In y (ObjCreate.inter F H).
+Proof.
+  intros F H y H1 H2. apply filter_In. split; [ exact H1 | ].
+  apply existsb_exists. exists y. split; [ exact H2 | apply fact_eqb_refl ].
+Qed.
+
+Fixpoint offy (ce : composite_env) (x : ident) (c : memory_chunk) (dd : Z) (s : statement) : bool :=
+  match s with
+  | Sassign l _ =>
+      match ObjSelf.lad ce [x] l, access_mode (typeof l) with
+      | Some d, By_value ch => kp c dd d (size_chunk ch)
+      | _, _ => true
+      end
+  | Ssequence a b | Sifthenelse _ a b => offy ce x c dd a && offy ce x c dd b
+  | _ => true
+  end.
+
+Lemma fx_y : forall ce x c dd v s F F', offy ce x c dd s = true -> ObjCreate.fx ce x s F = Some F' ->
+  In (c, dd, v) F -> In (c, dd, v) F'.
+Proof.
+  intros ce x c dd v s. induction s; intros F F' O H Hin; cbn [ObjCreate.fx offy] in O, H; try discriminate H.
+  - injection H as <-. exact Hin.
+  - destruct (ObjSelf.lad ce [x] e) as [d |]; [ | discriminate H ].
+    destruct (access_mode (typeof e)) as [ch | | |]; try discriminate H.
+    destruct (ObjCreate.wr_ok d (size_chunk ch)); [ | discriminate H ]. injection H as <-.
+    destruct (ObjCreate.sval x e0 (typeof e) ch); [ right | ]; exact (kill_y _ _ _ _ _ _ O Hin).
+  - destruct (Pos.eqb i x); [ discriminate H | injection H as <-; exact Hin ].
+  - apply andb_prop in O as (O1 & O2).
+    destruct (ObjCreate.fx ce x s1 F) as [F1 |] eqn:E1; [ | discriminate H ].
+    exact (IHs2 F1 F' O2 H (IHs1 F F1 O1 E1 Hin)).
+  - apply andb_prop in O as (O1 & O2).
+    destruct (ObjCreate.fx ce x s1 F) as [F1 |] eqn:E1; [ | discriminate H ].
+    destruct (ObjCreate.fx ce x s2 F) as [F2 |] eqn:E2; [ | discriminate H ]. injection H as <-.
+    exact (inter_y _ _ _ (IHs1 F F1 O1 E1 Hin) (IHs2 F F2 O2 E2 Hin)).
+Qed.
+
+(* the later stores' offsets: the parent-cell stores' neighbours, geo's, the
+   two copies' *)
+Definition kp3 (c : memory_chunk) (dd : Z) : bool :=
+  kp c dd ObjOrigin.D_AI 1 && kp c dd ObjOrigin.D_AAI 1
+  && (kp c dd ObjGeo.D_SC 12 && kp c dd ObjGeo.D_PS 12 && kp c dd ObjGeo.D_AN 12
+      && offy ObjGeo.CEG graph_node._graphNode c dd ObjGeo.GTAIL
+      && offy ObjCopy.CEH object_helpers._dst c dd (fn_body object_helpers.f_obj_copy_pos)
+      && offy ObjCopy.CEH object_helpers._dst c dd (fn_body object_helpers.f_obj_copy_angle)).
+Definition kp4 (c : memory_chunk) (dd : Z) : bool :=
+  kp3 c dd && kp c dd OW.O_PARENT 4 && kp c dd OW.O_FLAGS 2.
+
+Lemma later_y : forall c dd v F0, kp3 c dd = true -> In (c, dd, v) F0 ->
+  In (c, dd, v) (ObjCopy.cpa_facts (ObjGeo.geo_facts (ObjCreate.kill ObjOrigin.D_AAI 1 (ObjCreate.kill ObjOrigin.D_AI 1 F0)))).
+Proof.
+  intros c dd v F0 K H. unfold kp3 in K.
+  apply andb_prop in K as [K K3]. apply andb_prop in K as [K1 K2].
+  apply andb_prop in K3 as [K3 K8]. apply andb_prop in K3 as [K3 K7]. apply andb_prop in K3 as [K3 K6].
+  apply andb_prop in K3 as [K3 K5]. apply andb_prop in K3 as [K3 K4].
+  unfold ObjCopy.cpa_facts.
+  refine (fx_y ObjCopy.CEH _ c dd v _ _ _ K8 (ObjCopy.cfx_ok _ _ ObjCopy.ca_some) _).
+  refine (fx_y ObjCopy.CEH _ c dd v _ _ _ K7 (ObjCopy.cfx_ok _ _ ObjCopy.cp_some) _).
+  unfold ObjGeo.geo_facts. refine (fx_y ObjGeo.CEG _ c dd v _ _ _ K6 (ObjGeo.ffx_ok _) _).
+  apply kill_y; [ exact K5 | ]. apply kill_y; [ exact K4 | ]. apply kill_y; [ exact K3 | ].
+  apply kill_y; [ exact K2 | ]. apply kill_y; [ exact K1 | ]. exact H.
+Qed.
+
+Lemma create_y : forall c dd v l bv pv, kp4 c dd = true -> In (c, dd, v) (ObjMake.cf0 bv) ->
+  In (c, dd, v) (ObjCopy.cpa_facts (ObjOrigin.origin_facts l bv pv)).
+Proof.
+  intros c dd v l bv pv K H. unfold kp4 in K. apply andb_prop in K as [K K2]. apply andb_prop in K as [K K1].
+  unfold ObjOrigin.origin_facts. apply later_y; [ exact K | ]. right. apply kill_y; [ exact K1 | ].
+  unfold ObjMake.create_facts. destruct (Z.eqb l 12); [ right; apply kill_y; [ exact K2 | exact H ] | exact H ].
+Qed.
+
+Lemma alloc_y : forall c dd v l bv pv,
+  kp4 c dd && kp c dd OW.O_CMD 4 && kp c dd OW.O_BHV 4
+    && existsb (ObjCreate.fact_eqb (c, dd, v)) ObjCreate.alloc_facts = true ->
+  In (c, dd, v) (ObjCopy.cpa_facts (ObjOrigin.origin_facts l bv pv)).
+Proof.
+  intros c dd v l bv pv K. apply andb_prop in K as [K A]. apply andb_prop in K as [K K2]. apply andb_prop in K as [K K1].
+  apply create_y; [ exact K | ]. exact (ObjMake.cf_gen bv _ _ (ObjMake.inb_ok _ _ A) K1 K2).
 Qed.
 
 Definition fcells (F : list ObjCreate.fact) (bv pv : val) : Prop :=
@@ -648,11 +732,18 @@ Definition fcells (F : list ObjCreate.fact) (bv pv : val) : Prop :=
   /\ In (Mint32, (136 + 4 * 36), ObjCreate.SC (Vint Int.zero)) F
   /\ In (Mint32, (136 + 4 * 37), ObjCreate.SC (Vint Int.zero)) F.
 
-(* create_object's facts read the list number only at 12 *)
 Lemma sc_cells : forall l bv pv, fcells (ObjCopy.cpa_facts (ObjOrigin.origin_facts l bv pv)) bv pv.
 Proof.
-  intros l bv pv. unfold ObjOrigin.origin_facts, ObjMake.create_facts.
-  destruct (Z.eqb l 12); unfold fcells; repeat (apply conj); apply lk_in; vm_compute; reflexivity.
+  intros l bv pv. unfold fcells.
+  (* syntactic split: apply conj would unfold In over the whole fact list *)
+  repeat match goal with |- _ /\ _ => refine (conj _ _) end;
+    lazymatch goal with
+    | |- In (_, OW.O_CMD, _) _ =>
+        apply create_y; [ vm_compute; reflexivity | right; apply kill_y; [ vm_compute; reflexivity | left; reflexivity ] ]
+    | |- In (_, OW.O_BHV, _) _ => apply create_y; [ vm_compute; reflexivity | left; reflexivity ]
+    | |- In (_, OW.O_PARENT, _) _ => apply later_y; [ vm_compute; reflexivity | left; reflexivity ]
+    | |- _ => apply alloc_y; vm_compute; reflexivity
+    end.
 Qed.
 Lemma it0 : In 0 wmotr_interact_types.
 Proof.
