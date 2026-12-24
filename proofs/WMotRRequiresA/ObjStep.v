@@ -1913,11 +1913,11 @@ Section STEP.
   (* int stores into find_floor's statics *)
   Lemma ffs_ids : forall id, In id FloorList.ff_statics ->
     ClearKeep.gs_ok id = true /\ existsb (Pos.eqb id) PK.ow_ids = false
-    /\ existsb (Pos.eqb id) (map v_s vm_tab) = false
+    /\ existsb (Pos.eqb id) (map v_s vm_tab ++ ObjWorld.BH3) = false
     /\ existsb (Pos.eqb id) [OLP._gObjectPool; OLP._gObjectListArray; surface_load._gTimeStopState] = false.
   Proof.
     assert (A : forallb (fun id => ClearKeep.gs_ok id && negb (existsb (Pos.eqb id) PK.ow_ids)
-                  && negb (existsb (Pos.eqb id) (map v_s vm_tab))
+                  && negb (existsb (Pos.eqb id) (map v_s vm_tab ++ ObjWorld.BH3))
                   && negb (existsb (Pos.eqb id) [OLP._gObjectPool; OLP._gObjectListArray; surface_load._gTimeStopState]))
                   FloorList.ff_statics = true) by (vm_compute; reflexivity).
     intros id Hin. pose proof (proj1 (forallb_forall _ _) A id Hin) as B. cbv beta in B.
@@ -2067,7 +2067,7 @@ Section STEP.
       assert (Ei : v_s st0 = id) by (eapply Genv.genv_vars_inj; [ exact Hb0 | exact Hb ]). rewrite Ei. exact Hid. }
     assert (HOCK : exists kk, 0 <= kk < OW.NSLOT /\ k * OW.OSZ = kk * OW.OSZ) by (exists k; split; [ exact Hk | reflexivity ]).
     destruct (K go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hk Hst0) as (GKr & RK & KPRE & KPOST).
-    pose proof (ObjRows.ghost_keeps_of lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb Hp st0 (XF hd pool k) HOCK
+    pose proof (ObjRows.ghost_keeps_of lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc sb Hp Hpg Hbp st0 (XF hd pool k) HOCK
                   (set_g XF Hxs pool hd k st0 Hp Hk Hst0 (set42_g XF Hxs Hxr pool hd k st0 Hp Hk Hst0))
                   (bb_g XF Hxs pool hd k st0 Hp Hk Hst0) (dr_g XF Hxs pool hd k st0 Hp Hk Hst0)
                   (setf_g XF Hxs pool hd k st0 Hp Hk Hst0) (addi_g XF Hxs pool hd k st0 Hp Hk Hst0)
@@ -2085,7 +2085,7 @@ Section STEP.
                   (begin_g XF Hxr pool hd k st0 Hp Hk) GKr) as GK.
     (* the same keeps at start state s8: the re-anchored ghost's (ObjRows.gk_8) *)
     destruct (K go pool bcc sb hd k ObjInv.s8 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hk ObjInv.s8_tab) as (GKr8 & _).
-    pose proof (ObjRows.ghost_keeps_of lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb Hp ObjInv.s8 (XF hd pool k) HOCK
+    pose proof (ObjRows.ghost_keeps_of lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc sb Hp Hpg Hbp ObjInv.s8 (XF hd pool k) HOCK
                   (set_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab (set42_g XF Hxs Hxr pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab))
                   (bb_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab) (dr_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
                   (setf_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab) (addi_g XF Hxs pool hd k ObjInv.s8 Hp Hk ObjInv.s8_tab)
