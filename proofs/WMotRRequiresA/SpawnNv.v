@@ -240,7 +240,8 @@ Section NP.
     LV lv N e -> PW.inl_id fid lv = false ->
     exec_stmt function_entry2 ge e le m (Scall optid (Evar fid (Tfunction targs tres tcc)) al) t le' m' out ->
     exists b fd vargs vres, Genv.find_symbol ge fid = Some b /\ Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd
-      /\ eval_exprlist ge e le m al targs vargs /\ eval_funcall function_entry2 ge m fd vargs t m' vres.
+      /\ eval_exprlist ge e le m al targs vargs /\ eval_funcall function_entry2 ge m fd vargs t m' vres
+      /\ le' = set_opttemp optid vres le.
   Proof.
     intros lv N e fid targs tres tcc optid al le m t le' m' out (HL & _) Hn Hx. inv Hx.
     match goal with Hcf : classify_fun _ = fun_case_f _ _ _ |- _ => cbn in Hcf; injection Hcf as <- <- <- end.
@@ -249,7 +250,7 @@ Section NP.
     - match goal with He : e ! fid = Some _ |- _ => rewrite (HL fid Hn) in He; discriminate He end.
     - match goal with Hd : deref_loc _ _ _ _ _ _ |- _ => inv Hd end;
         try (match goal with Ha : access_mode _ = _ |- _ => cbn in Ha; discriminate Ha end).
-      do 4 eexists. split; [ eassumption | split; [ eassumption | split; eassumption ] ].
+      do 4 eexists. split; [ eassumption | split; [ eassumption | split; [ eassumption | split; [ eassumption | reflexivity ] ] ] ].
   Qed.
 
   Definition np_chk (ids : list ident) (f : Clight.function) : bool :=
@@ -277,7 +278,7 @@ Section NP.
       destruct a as [ | | | | fid fty | | | | | | | | | ]; try discriminate Hs.
       destruct fty as [ | | | | | | targs tres tcc | | ]; try discriminate Hs.
       cbn [np_call] in Hs. apply andb_prop in Hs as [Hn Hi]. apply negb_true_iff in Hn.
-      destruct (call_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ HL Hn Hx) as (b & fd & va & vr & S1 & S2 & _ & S3).
+      destruct (call_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ HL Hn Hx) as (b & fd & va & vr & S1 & S2 & _ & S3 & _).
       exact (Hids _ Hi b fd S1 S2 _ _ _ _ _ _ _ S3 C2).
     - intros; exact I.
   Qed.
@@ -344,7 +345,7 @@ Section NP.
       + destruct a as [ | | | | fid fty | | | | | | | | | ]; try discriminate Hs.
         destruct fty as [ | | | | | | targs tres tcc | | ]; try discriminate Hs.
         cbn [np_call] in Hs. apply andb_prop in Hs as [Hn1 Hi]. apply negb_true_iff in Hn1.
-        destruct (call_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ HL Hn1 Hx) as (b1 & fd & va & vr & S1 & S2 & _ & S3).
+        destruct (call_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ HL Hn1 Hx) as (b1 & fd & va & vr & S1 & S2 & _ & S3 & _).
         exact (nps_cons _ _ Hffl nps_nil _ Hi b1 fd S1 S2 _ _ _ _ _ _ _ S3 C2).
       + inv Hx. destruct optid as [id |]; cbn [set_opttemp]; [ | exact HP1 ].
         apply negb_true_iff, Pos.eqb_neq in Ho. rewrite PTree.gso by congruence. exact HP1.
@@ -353,263 +354,7 @@ Section NP.
 End NP.
 
 (* ---------------------------------------------------------------------- *)
-(* 3. The spawn tree: SafeB-if-pointer arguments, SafeB-only stores.       *)
-(* ---------------------------------------------------------------------- *)
-Section TREE.
-  Variable lp : Clight.program.
-  Hypothesis H12 : linked12 lp.
-  Variables bm bc : block.
-  Variable oc0 : ptrofs.
-  Variable SafeB : block -> Prop.
-  Hypothesis HSafeB_syms : SafeB_syms_ok lp SafeB.
-  Hypothesis Hspawn : exists init, spawn_ok lp init bm bc oc0.
-  Notation G := (lp_ge lp).
-  Notation OF := (ow_facts bm (MWF_real lp bm bc oc0 SafeB)).
-  Notation sres1 := (sres lp bm bc oc0 SafeB).
-
-  Definition sfun2 (fd : Clight.fundef) : Prop :=
-    forall m0 m vargs t m' vres, eval_funcall function_entry2 G m fd vargs t m' vres ->
-      Forall (safev SafeB) vargs -> OF m -> CV SafeB m0 m -> CV SafeB m0 m'.
-  Definition sres2 (fid : ident) : Prop :=
-    sres1 fid /\ forall b fd, Genv.find_symbol G fid = Some b ->
-      Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> sfun2 fd.
-
-  (* linked names resolve to the bodies *)
-  Lemma nps_of : forall q fid f, linkorder q lp -> (prog_defmap q) ! fid = Some (Gfun (Internal f)) ->
-    NPS G (Internal f) -> nps G fid.
-  Proof.
-    intros q fid f LO Hdm Hs b fd Hsy Hff.
-    destruct (linkorder_resolves_funct lp _ _ _ LO Hdm) as (b' & Hs' & Hff').
-    unfold lp_ge in Hsy, Hff. rewrite Hsy in Hs'. injection Hs' as <-.
-    rewrite Hff' in Hff. injection Hff as <-. exact Hs.
-  Qed.
-  Lemma sres2_of : forall q fid f, linkorder q lp -> (prog_defmap q) ! fid = Some (Gfun (Internal f)) ->
-    sres1 fid -> sfun2 (Internal f) -> sres2 fid.
-  Proof.
-    intros q fid f LO Hdm H1 Hs. split; [ exact H1 | ]. intros b fd Hsy Hff.
-    destruct (linkorder_resolves_funct lp _ _ _ LO Hdm) as (b' & Hs' & Hff').
-    unfold lp_ge in Hsy, Hff. rewrite Hsy in Hs'. injection Hs' as <-.
-    rewrite Hff' in Hff. injection Hff as <-. exact Hs.
-  Qed.
-  Lemma sres2_np : forall fid, sres1 fid -> nps G fid -> sres2 fid.
-  Proof.
-    intros fid H1 H2. split; [ exact H1 | ]. intros b fd Hs Hf m0 m vargs t m' vres Hev _ _ C.
-    exact (H2 b fd Hs Hf _ _ _ _ _ _ _ Hev C).
-  Qed.
-
-  Let LO_mu := linked12_LO_math lp H12.
-  Let LO_ax := linked12_LO_audio_external lp H12.
-  Let LO_sc := linked12_LO_surf lp H12.
-
-  Ltac np0 LO := refine (nps_of _ _ _ LO _ (np_body G [] _ (nps_nil G) _)); vm_compute; reflexivity.
-  Lemma np_v3fset : nps G math_util._vec3f_set. Proof. np0 LO_mu. Qed.
-  Lemma np_v3fcopy : nps G math_util._vec3f_copy. Proof. np0 LO_mu. Qed.
-  Lemma np_v3scopy : nps G math_util._vec3s_copy. Proof. np0 LO_mu. Qed.
-  Lemma np_ffl : nps G SC._find_floor_from_list. Proof. np0 LO_sc. Qed.
-  Lemma np_tv : nps G AX._seq_player_fade_to_target_volume. Proof. np0 LO_ax. Qed.
-  Lemma np_nv : nps G AX._seq_player_fade_to_normal_volume. Proof. np0 LO_ax. Qed.
-  Lemma np_bbmf : nps G AX._begin_background_music_fade.
-  Proof.
-    refine (nps_of _ _ _ LO_ax _ (np_body G _ _ (nps_cons G _ _ np_tv (nps_cons G _ _ np_nv (nps_nil G))) _));
-      vm_compute; reflexivity.
-  Qed.
-  Lemma np_ubmas : nps G AX._update_background_music_after_sound.
-  Proof.
-    refine (nps_of _ _ _ LO_ax _ (np_body G _ _ (nps_cons G _ _ np_bbmf (nps_nil G)) _)); vm_compute; reflexivity.
-  Qed.
-  Lemma np_sss : nps G spawn_object._stop_sounds_from_source.
-  Proof.
-    refine (nps_of _ _ _ LO_ax _ (np_body G _ _ (nps_cons G _ _ np_ubmas (nps_nil G)) _)); vm_compute; reflexivity.
-  Qed.
-
-  (* one statement of a body the recognizer accepts *)
-  Section FN2.
-    Variables lv vt : list ident.
-    Variable e : env.
-    Variable m0 : mem.
-    Hypothesis HEI : EI lp bm SafeB lv e.
-    Hypothesis HLV : LV lv (Mem.nextblock m0) e.
-    Hypothesis Hvt : forall fid, mem_id fid vt = true -> sres2 fid.
-
-    Lemma He : forall x b ty, e ! x = Some (b, ty) -> mem_id x lv = true.
-    Proof. intros x b ty Hx. exact (proj1 (proj1 HEI x b ty Hx)). Qed.
-
-    Lemma nv_store : forall l r le m t le' m' out,
-      s_store lv sb_gs l r = true -> TP SafeB le ->
-      exec_stmt function_entry2 G e le m (Sassign l r) t le' m' out ->
-      OF m -> CV SafeB m0 m -> CV SafeB m0 m'.
-    Proof.
-      intros l r le m t le' m' out Hok HP Hx (_ & _ & HM) C.
-      unfold s_store in Hok. apply andb_prop in Hok as [Hok Hr]. apply andb_prop in Hok as [_ Hbv].
-      apply (assign_CV _ _ _ _ _ _ _ _ _ _ _ _ Hx Hbv); [ | exact C ].
-      intros loc ofs bf v2 v ch _ Hre Hc _. right.
-      assert (V : BhvStep.pvok SafeB v).
-      { destruct v as [ | | | | | b o ]; try exact I.
-        exact (sx_sound G e _ m SafeB lv sb_gs HP He (Hgs lp SafeB HSafeB_syms)
-                 (sb_R7 lp bm bc oc0 SafeB m HM) _ _ Hre Hr _ _ (sem_cast_vptr_inv _ _ _ _ _ _ Hc)). }
-      destruct ch; cbn [BhvStep.cvok]; try exact I; exact V.
-    Qed.
-
-    Lemma nv_call : forall optid a al le m t le' m' out,
-      s_call lv sb_gs vt optid a al = true -> TP SafeB le ->
-      exec_stmt function_entry2 G e le m (Scall optid a al) t le' m' out ->
-      OF m -> CV SafeB m0 m -> CV SafeB m0 m'.
-    Proof.
-      intros optid a al le m t le' m' out Hok HP Hx Hf C. pose proof Hf as (_ & _ & HM).
-      destruct a as [ | | | | fid fty | | | | | | | | | ]; try discriminate Hok.
-      destruct fty as [ | | | | | | targs tres tcc | | ]; try discriminate Hok.
-      cbn [s_call] in Hok. apply andb_prop in Hok as [Hnl Hok]. apply negb_true_iff in Hnl.
-      destruct (call_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ HLV Hnl Hx) as (b & fd & va & vr & S1 & S2 & Hel & S3).
-      apply orb_true_iff in Hok as [Hok | Hs].
-      apply orb_true_iff in Hok as [Hok | Hffc].
-      apply orb_true_iff in Hok as [Hvtc | Hvec].
-      - apply andb_prop in Hvtc as [Hm Hal].
-        exact (proj2 (Hvt fid Hm) b fd S1 S2 _ _ _ _ _ _ S3
-                 (sx_list G e le m SafeB lv sb_gs HP He (Hgs lp SafeB HSafeB_syms)
-                    (sb_R7 lp bm bc oc0 SafeB m HM) _ _ _ Hel Hal) Hf C).
-      - apply andb_prop in Hvec as [Hm _]. unfold vec_ids in Hm. cbn [mem_id existsb] in Hm.
-        repeat (apply orb_true_iff in Hm as [Hm | Hm]; [ apply Pos.eqb_eq in Hm; subst fid | ]);
-          [ exact (np_v3fset b fd S1 S2 _ _ _ _ _ _ _ S3 C)
-          | exact (np_v3fcopy b fd S1 S2 _ _ _ _ _ _ _ S3 C)
-          | exact (np_v3scopy b fd S1 S2 _ _ _ _ _ _ _ S3 C) | discriminate Hm ].
-      - apply andb_prop in Hffc as [Hfid Hfo]. apply Pos.eqb_eq in Hfid. subst fid.
-        unfold ff_ok in Hfo.
-        destruct (nth_error al 3) as [a3|] eqn:Ha3; [ | discriminate Hfo ].
-        destruct a3 as [ | | | | | | | a3' aty | | | | | | ]; try discriminate Hfo.
-        destruct a3' as [ | | | | x xty | | | | | | | | | ]; try discriminate Hfo.
-        destruct (nth_error targs 3) as [t3|] eqn:Ht3; [ | discriminate Hfo ].
-        apply andb_prop in Hfo as [Hxl Hpt].
-        destruct (proj2 HEI x Hxl) as (bx & tx & Hex).
-        destruct (exprlist_nth _ _ _ _ _ _ _ Hel 3%nat _ _ Ha3 Ht3) as (v1 & v2 & Hx1 & Hc1 & Hn3).
-        assert (Ev1 : v1 = Vptr bx Ptrofs.zero).
-        { inv Hx1;
-            [ | match goal with Hl : eval_lvalue _ _ _ _ (Eaddrof _ _) _ _ _ |- _ => inv Hl end ].
-          match goal with Hl : eval_lvalue _ _ _ _ (Evar _ _) _ _ _ |- _ => inv Hl end; congruence. }
-        subst v1. rewrite (cast_vptr_ptr _ _ _ _ _ _ Hc1 Hpt) in Hn3.
-        destruct (linkorder_resolves_funct lp _ _ _ LO_sc MtxfBody.surf_dm_ff2) as (b' & Hs' & Hff').
-        pose proof (eq_trans (eq_sym S1) Hs') as Eb. injection Eb as <-.
-        pose proof (eq_trans (eq_sym S2) Hff') as Ef. injection Ef as ->.
-        exact (ff_CV G np_ffl _ _ _ _ _ _ _ _ _ S3 Hn3 (proj1 (proj2 HLV) _ _ _ Hex) C).
-      - apply Pos.eqb_eq in Hs. subst fid. exact (np_sss b fd S1 S2 _ _ _ _ _ _ _ S3 C).
-    Qed.
-  End FN2.
-
-  Theorem nv_body : forall f vt, sb_chk sb_gs vt f = true ->
-    (forall fid, mem_id fid vt = true -> sres2 fid) -> sfun2 (Internal f).
-  Proof.
-    intros f vt Hchk Hvt m0 m vargs t m' vres Hevf Hva Hf C.
-    pose proof Hf as (Hv & _ & HM). inv Hevf.
-    match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
-    match goal with Ha : alloc_variables _ _ _ _ _ _ |- _ => rename Ha into Hav end.
-    match goal with Hb : bind_parameter_temps _ _ _ = Some _ |- _ => rename Hb into Hbp end.
-    match goal with Hfl : Mem.free_list _ _ = Some _ |- _ => rename Hfl into Hfree end.
-    assert (Hbc : bc <> bm) by (destruct Hspawn as (init & Hs); exact (spawn_Hbc_bm lp init bm bc oc0 Hs)).
-    pose proof (LV_av _ _ _ _ _ _ _ Hav C) as HL.
-    pose proof (CV_av _ _ _ _ _ _ _ _ Hav C) as C1.
-    pose proof (MtxfBody.av_facts bm _ _ _ _ _ _ _ (mwf_real_alloc lp bm bc oc0 SafeB Hbc) Hav Hf) as Hf1.
-    assert (HGv : forall gid bg, Genv.find_symbol (lp_ge lp) gid = Some bg -> Mem.valid_block m bg)
-      by (apply glob_valid_of_nextbound; exact (mwf_real_nextbound lp bm bc oc0 SafeB m HM)).
-    assert (HEI : EI lp bm SafeB (var_names (fn_vars f)) e).
-    { split.
-      - intros x b ty Hx. split.
-        + destruct (mem_id x (var_names (fn_vars f))) eqn:E; [ reflexivity | exfalso ].
-          rewrite (proj1 HL x E) in Hx. discriminate Hx.
-        + exact (LocalVarsSurface.alloc_variables_local_blk lp bm SafeB _ _ _ _ Hav Hv
-                   (mwf_real_safe_valid lp bm bc oc0 SafeB m HM) HGv x b ty Hx).
-      - intros x Hx. exact (LocalVarsSurface.alloc_variables_in_bound _ _ _ _ _ _ Hav x (MtxfBody.mem_id_In _ _ Hx)). }
-    pose proof (bind_tp SafeB _ _ _ _ Hbp Hva) as HP1.
-    refine (CV_free_list _ _ _ _ _ Hfree _).
-    match goal with Hb : exec_stmt _ _ ?E ?LE ?M1 _ _ _ ?M2 _ |- _ =>
-      refine (proj2 (proj1 (sw_walk G E (fun x => OF x /\ CV SafeB m0 x) (TP SafeB) (safev SafeB)
-                (s_set (var_names (fn_vars f)) sb_gs) (s_store (var_names (fn_vars f)) sb_gs)
-                (s_call (var_names (fn_vars f)) sb_gs vt) (s_ret (var_names (fn_vars f)) sb_gs)
-                _ _ _ _ _ _ _ _ _ _ _ _ Hb eq_refl Hchk HP1 (conj Hf1 C1)))) end.
-    - intros id a leA mA v Y1 Y2 (Y3 & _) Y4. eapply sb_set; eassumption.
-    - intros l r leA mA tA leB mB outA Y1 Y2 Y3 (Y4 & Y5). split.
-      + eapply sb_store; eassumption.
-      + eapply nv_store; eassumption.
-    - intros optid a al leA mA tA leB mB outA Y1 Y2 Y3 (Y4 & Y5).
-      assert (J : OF mB /\ TP SafeB leB).
-      { eapply sb_call; try eassumption. intros fid Hfid. exact (proj1 (Hvt fid Hfid)). }
-      split; [ split; [ exact (proj1 J) | eapply nv_call; eassumption ] | exact (proj2 J) ].
-    - intros a leA mA v Y1 Y2 (Y3 & _) Y4. eapply sb_ret; eassumption.
-  Qed.
-
-  (* ---- the tree, bottom-up ---- *)
-  Lemma vt2_of : forall l, Forall sres2 l -> forall fid, mem_id fid l = true -> sres2 fid.
-  Proof. intros l Hl fid Hm. rewrite Forall_forall in Hl. exact (Hl _ (MtxfBody.mem_id_In _ _ Hm)). Qed.
-  Let vn : forall fid, mem_id fid vt0 = true -> sres2 fid := vt2_of [] (Forall_nil _).
-  Let LO_so := linked12_LO_spawn_object lp H12.
-  Let LO_oh := linked12_LO_object_helpers lp H12.
-  Let LO_gn := linked12_LO_graph_node lp H12.
-  Let LO_mem := linked12_LO_memory lp H12.
-  Ltac sr1 L := exact (L lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn).
-
-  Lemma s2_s2v : sres2 OH._segmented_to_virtual.
-  Proof. refine (sres2_of _ _ _ LO_mem ObjHelpersBodies.mem_dm_s2v _ (nv_body _ _ chk_s2v vn)). sr1 sr_s2v. Qed.
-  Lemma s2_gac : sres2 SO._geo_add_child.
-  Proof. refine (sres2_of _ _ _ LO_gn dm_gac _ (nv_body _ _ chk_gac vn)). sr1 sr_gac. Qed.
-  Lemma s2_grc : sres2 SO._geo_remove_child.
-  Proof. refine (sres2_of _ _ _ LO_gn dm_grc _ (nv_body _ _ chk_grc vn)). sr1 sr_grc. Qed.
-  Lemma s2_goi : sres2 OH._geo_obj_init.
-  Proof. refine (sres2_of _ _ _ LO_gn dm_goi _ (nv_body _ _ chk_goi vn)). sr1 sr_goi. Qed.
-  Lemma s2_dealloc : sres2 SO._deallocate_object.
-  Proof. refine (sres2_of _ _ _ LO_so dm_dealloc _ (nv_body _ _ chk_dealloc vn)). sr1 sr_dealloc. Qed.
-  Lemma s2_snap : sres2 SO._snap_object_to_floor.
-  Proof. refine (sres2_of _ _ _ LO_so dm_snap _ (nv_body _ _ chk_snap vn)). sr1 sr_snap. Qed.
-  Lemma s2_fuo : sres2 SO._find_unimportant_object.
-  Proof. refine (sres2_of _ _ _ LO_oh dm_fuo _ (nv_body _ _ chk_fuo vn)). sr1 sr_fuo. Qed.
-  Lemma s2_ocp : sres2 OH._obj_copy_pos.
-  Proof. refine (sres2_of _ _ _ LO_oh dm_ocp _ (nv_body _ _ chk_ocp vn)). sr1 sr_ocp. Qed.
-  Lemma s2_oca : sres2 OH._obj_copy_angle.
-  Proof. refine (sres2_of _ _ _ LO_oh dm_oca _ (nv_body _ _ chk_oca vn)). sr1 sr_oca. Qed.
-  Lemma s2_mid : sres2 SO._mtxf_identity.
-  Proof. refine (sres2_of _ _ _ LO_mu dm_mid _ (nv_body _ _ chk_mid vn)). sr1 sr_mid. Qed.
-  Lemma s2_ocpa : sres2 OH._obj_copy_pos_and_angle.
-  Proof.
-    refine (sres2_of _ _ _ LO_oh dm_ocpa _ (nv_body _ _ chk_ocpa
-             (vt2_of _ (Forall_cons _ s2_ocp (Forall_cons _ s2_oca (Forall_nil _)))))). sr1 sr_ocpa.
-  Qed.
-  Lemma s2_tao : sres2 SO._try_allocate_object.
-  Proof.
-    refine (sres2_of _ _ _ LO_so dm_tao _ (nv_body _ _ chk_tao
-             (vt2_of _ (Forall_cons _ s2_grc (Forall_cons _ s2_gac (Forall_nil _)))))). sr1 sr_tao.
-  Qed.
-  Lemma s2_unload : sres2 SO._unload_object.
-  Proof.
-    refine (sres2_of _ _ _ LO_so dm_unload _ (nv_body _ _ chk_unload
-             (vt2_of _ (Forall_cons _ s2_grc (Forall_cons _ s2_gac (Forall_cons _ s2_dealloc (Forall_nil _))))))).
-    sr1 sr_unload.
-  Qed.
-  Lemma s2_alloc : sres2 SO._allocate_object.
-  Proof.
-    refine (sres2_of _ _ _ LO_so dm_alloc _ (nv_body _ _ chk_alloc
-             (vt2_of _ (Forall_cons _ s2_tao (Forall_cons _ s2_fuo (Forall_cons _ s2_unload
-                (Forall_cons _ s2_mid (Forall_nil _)))))))).
-    sr1 sr_alloc.
-  Qed.
-  Lemma s2_create : sres2 OH._create_object.
-  Proof.
-    refine (sres2_of _ _ _ LO_so dm_create _ (nv_body _ _ chk_create
-             (vt2_of _ (Forall_cons _ s2_alloc (Forall_cons _ s2_snap (Forall_nil _)))))).
-    sr1 sr_create.
-  Qed.
-  Lemma s2_soao : sres2 OH._spawn_object_at_origin.
-  Proof.
-    refine (sres2_of _ _ _ LO_oh dm_soao _ (nv_body _ _ chk_soao
-             (vt2_of _ (Forall_cons _ s2_s2v (Forall_cons _ s2_create (Forall_cons _ s2_goi (Forall_nil _))))))).
-    sr1 sr_soao.
-  Qed.
-  Lemma s2_spawn : sres2 OH._spawn_object.
-  Proof.
-    refine (sres2_of _ _ _ LO_oh dm_spawn _ (nv_body _ _ chk_spawn
-             (vt2_of _ (Forall_cons _ s2_soao (Forall_cons _ s2_ocpa (Forall_nil _)))))).
-    sr1 sr_spawn.
-  Qed.
-End TREE.
-
-(* ---------------------------------------------------------------------- *)
-(* 4. The same tree keeps every old permission (PermWalk).                 *)
+(* 3. The spawn tree keeps every old permission (PermWalk).                 *)
 (* ---------------------------------------------------------------------- *)
 Section PERM.
   Variable lp : Clight.program.
@@ -681,7 +426,7 @@ Section PERM.
       destruct a as [ | | | | fid fty | | | | | | | | | ]; try discriminate Hs.
       destruct fty as [ | | | | | | targs tres tcc | | ]; try discriminate Hs.
       cbn [np_call] in Hs. apply andb_prop in Hs as [Hn Hi]. apply negb_true_iff in Hn.
-      destruct (call_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ HL Hn Hx) as (b & fd & va & vr & S1 & S2 & _ & S3).
+      destruct (call_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ HL Hn Hx) as (b & fd & va & vr & S1 & S2 & _ & S3 & _).
       exact (PW.PK_trans _ _ _ C2 (Hids _ b fd Hi S1 S2 _ _ _ _ _ S3)).
     - intros; exact I.
   Qed.
@@ -693,3 +438,307 @@ Section PERM.
   Lemma ps_spawn : PollKeep.ps_id lp OH._spawn_object.
   Proof. pi LO_oh. pk [OH._spawn_object_at_origin; OH._obj_copy_pos_and_angle] (cons0 ps_soao (cons0 ps_ocpa nil0)). Qed.
 End PERM.
+
+(* ---------------------------------------------------------------------- *)
+(* 4. The same tree, values: for a set S of blocks closed under loads,     *)
+(*    holding the globals the tree reads, S-if-pointer arguments give S    *)
+(*    stores only, S stays closed, the result is S-if-pointer.  Two uses:  *)
+(*    S := SafeB (MWF's R7) and S := the blocks a closing injection maps.  *)
+(* ---------------------------------------------------------------------- *)
+Definition R7 (S : block -> Prop) (m : mem) : Prop :=
+  (forall b, S b -> Mem.valid_block m b)
+  /\ forall b ofs b' o', S b -> Mem.loadv Mint32 m (Vptr b ofs) = Some (Vptr b' o') -> S b'.
+
+(* the walk's relation: values and permissions of m0's blocks *)
+Definition NI (S : block -> Prop) (m0 m : mem) : Prop := CV S m0 m /\ BhvStep.pback m0 m.
+Lemma NI_refl : forall S m, NI S m m.
+Proof. intros S m. split; [ apply CV_refl | exact (proj1 (BhvStep.nvB_refl S m)) ]. Qed.
+Lemma NI_nvB : forall S m0 m, NI S m0 m -> BhvStep.nvB S m0 m.
+Proof. intros S m0 m ((_ & C) & K). exact (conj K C). Qed.
+Lemma NI_R7 : forall S m0 m, NI S m0 m -> R7 S m0 -> R7 S m.
+Proof.
+  intros S m0 m N (V & R). pose proof (proj1 (proj1 N)) as L. split.
+  - intros b Hb. exact (Plt_Ple_trans _ _ _ (V b Hb) L).
+  - exact (BhvStep.closed_nvB S S m0 m (NI_nvB _ _ _ N) (fun b H => H) V R).
+Qed.
+(* a step with the permission frame *)
+Lemma NI_PK : forall S m0 m m', NI S m0 m -> CV S m0 m' -> PW.PK m m' -> NI S m0 m'.
+Proof.
+  intros S m0 m m' ((L & _) & K) C (_ & Q & _). split; [ exact C | ].
+  intros b o k p Hb. apply (iff_trans (B := Mem.perm m b o k p)); [ | exact (K b o k p Hb) ].
+  apply iff_sym. apply Q. exact (Plt_Ple_trans _ _ _ Hb L).
+Qed.
+Lemma NI_av : forall S m0 ge m vars e m1, alloc_variables ge empty_env m vars e m1 -> NI S m0 m -> NI S m0 m1.
+Proof.
+  intros S m0 ge m vars e m1 H (C & K). split; [ exact (CV_av _ _ _ _ _ _ _ _ H C) | ].
+  intros b o k p Hb. apply (iff_trans (B := Mem.perm m b o k p)); [ | exact (K b o k p Hb) ].
+  apply iff_sym. apply (proj2 (PW.av_old ge _ _ _ _ _ H)). exact (Plt_Ple_trans _ _ _ Hb (proj1 C)).
+Qed.
+Lemma NI_free : forall S m0 ge lv e m m', LV lv (Mem.nextblock m0) e ->
+  Mem.free_list m (blocks_of_env ge e) = Some m' -> NI S m0 m -> NI S m0 m'.
+Proof.
+  intros S m0 ge lv e m m' (_ & HL & _) F (C & K). split; [ exact (CV_free_list _ _ _ _ _ F C) | ].
+  intros b o k p Hb. apply (iff_trans (B := Mem.perm m b o k p)); [ | exact (K b o k p Hb) ].
+  split; [ exact (PW.fl_back _ _ _ _ _ _ _ F) | ].
+  apply (PW.fl_keep _ _ _ _ _ _ _ F). intros lo hi Hin.
+  destruct (PW.boe_inv ge _ _ _ _ Hin) as (id & ty & E). exact (HL _ _ _ E Hb).
+Qed.
+
+Section TREE.
+  Variable lp : Clight.program.
+  Hypothesis H12 : linked12 lp.
+  Variable S : block -> Prop.
+  Notation G := (lp_ge lp).
+  Hypothesis HS : forall x b, mem_id x sb_gs = true -> Genv.find_symbol G x = Some b -> S b.
+
+  Definition sfun2 (fd : Clight.fundef) : Prop :=
+    forall m0 m vargs t m' vres, eval_funcall function_entry2 G m fd vargs t m' vres ->
+      Forall (safev S) vargs -> R7 S m0 -> NI S m0 m -> NI S m0 m' /\ safev S vres.
+  Definition sres2 (fid : ident) : Prop :=
+    forall b fd, Genv.find_symbol G fid = Some b ->
+      Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> sfun2 fd.
+
+  (* linked names resolve to the bodies *)
+  Lemma pin : forall q fid f b fd, linkorder q lp -> (prog_defmap q) ! fid = Some (Gfun (Internal f)) ->
+    Genv.find_symbol G fid = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> fd = Internal f.
+  Proof.
+    intros q fid f b fd LO Hdm Hsy Hff.
+    destruct (linkorder_resolves_funct lp _ _ _ LO Hdm) as (b' & Hs' & Hff').
+    pose proof (eq_trans (eq_sym Hsy) Hs') as Eb. injection Eb as <-.
+    pose proof (eq_trans (eq_sym Hff) Hff') as Ef. injection Ef as ->. reflexivity.
+  Qed.
+  Lemma nps_of : forall q fid f, linkorder q lp -> (prog_defmap q) ! fid = Some (Gfun (Internal f)) ->
+    NPS G (Internal f) -> nps G fid.
+  Proof. intros q fid f LO Hdm Hs b fd Hsy Hff. rewrite (pin _ _ _ _ _ LO Hdm Hsy Hff). exact Hs. Qed.
+  Lemma sres2_of : forall q fid f, linkorder q lp -> (prog_defmap q) ! fid = Some (Gfun (Internal f)) ->
+    sfun2 (Internal f) -> sres2 fid.
+  Proof. intros q fid f LO Hdm Hs b fd Hsy Hff. rewrite (pin _ _ _ _ _ LO Hdm Hsy Hff). exact Hs. Qed.
+
+  Let LO_mu := linked12_LO_math lp H12.
+  Let LO_ax := linked12_LO_audio_external lp H12.
+  Let LO_sc := linked12_LO_surf lp H12.
+
+  Ltac np0 LO := refine (nps_of _ _ _ LO _ (np_body G [] _ (nps_nil G) _)); vm_compute; reflexivity.
+  Lemma np_v3fset : nps G math_util._vec3f_set. Proof. np0 LO_mu. Qed.
+  Lemma np_v3fcopy : nps G math_util._vec3f_copy. Proof. np0 LO_mu. Qed.
+  Lemma np_v3scopy : nps G math_util._vec3s_copy. Proof. np0 LO_mu. Qed.
+  Lemma np_ffl : nps G SC._find_floor_from_list. Proof. np0 LO_sc. Qed.
+  Lemma np_tv : nps G AX._seq_player_fade_to_target_volume. Proof. np0 LO_ax. Qed.
+  Lemma np_nv : nps G AX._seq_player_fade_to_normal_volume. Proof. np0 LO_ax. Qed.
+  Lemma np_bbmf : nps G AX._begin_background_music_fade.
+  Proof.
+    refine (nps_of _ _ _ LO_ax _ (np_body G _ _ (nps_cons G _ _ np_tv (nps_cons G _ _ np_nv (nps_nil G))) _));
+      vm_compute; reflexivity.
+  Qed.
+  Lemma np_ubmas : nps G AX._update_background_music_after_sound.
+  Proof.
+    refine (nps_of _ _ _ LO_ax _ (np_body G _ _ (nps_cons G _ _ np_bbmf (nps_nil G)) _)); vm_compute; reflexivity.
+  Qed.
+  Lemma np_sss : nps G spawn_object._stop_sounds_from_source.
+  Proof.
+    refine (nps_of _ _ _ LO_ax _ (np_body G _ _ (nps_cons G _ _ np_ubmas (nps_nil G)) _)); vm_compute; reflexivity.
+  Qed.
+
+  (* a callee without a pointer store or result, by its permission frame *)
+  Lemma sres2_np : forall fid, nps G fid -> PollKeep.ps_id lp fid ->
+    (forall b fd, Genv.find_symbol G fid = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+       forall m vargs t m' vres, eval_funcall function_entry2 G m fd vargs t m' vres -> safev S vres) -> sres2 fid.
+  Proof.
+    intros fid H1 H2 H3 b fd Hs Hf m0 m vargs t m' vres Hev _ _ N.
+    split; [ | exact (H3 b fd Hs Hf _ _ _ _ _ Hev) ].
+    exact (NI_PK _ _ _ _ N (H1 b fd Hs Hf _ _ _ _ _ _ _ Hev (proj1 N)) (H2 b fd Hs Hf _ _ _ _ _ Hev)).
+  Qed.
+
+  (* one statement of a body the recognizer accepts *)
+  Section FN2.
+    Variables lv vt : list ident.
+    Variable e : env.
+    Variable m0 : mem.
+    Hypothesis HLV : LV lv (Mem.nextblock m0) e.
+    Hypothesis Hvt : forall fid, mem_id fid vt = true -> sres2 fid.
+    Hypothesis R0 : R7 S m0.
+
+    Lemma He : forall x b ty, e ! x = Some (b, ty) -> mem_id x lv = true.
+    Proof.
+      intros x b ty Hx. destruct (mem_id x lv) eqn:E; [ reflexivity | exfalso ].
+      rewrite (proj1 HLV x E) in Hx. discriminate Hx.
+    Qed.
+    Lemma sv : forall a le m v, sx lv sb_gs a = true -> TP S le -> NI S m0 m -> eval_expr G e le m a v -> safev S v.
+    Proof. intros a le m v Hok HP N Hev. exact (sx_sound G e le m S lv sb_gs HP He HS (proj2 (NI_R7 _ _ _ N R0)) a v Hev Hok). Qed.
+    Lemma tp_set : forall le id v, TP S le -> safev S v -> TP S (PTree.set id v le).
+    Proof.
+      intros le id v HP Hv t v' Hg. destruct (peq t id) as [-> | Hne].
+      - rewrite PTree.gss in Hg. injection Hg as <-. exact Hv.
+      - rewrite PTree.gso in Hg by exact Hne. exact (HP _ _ Hg).
+    Qed.
+
+    Lemma nv_store : forall l r le m t le' m' out,
+      s_store lv sb_gs l r = true -> TP S le ->
+      exec_stmt function_entry2 G e le m (Sassign l r) t le' m' out ->
+      NI S m0 m -> NI S m0 m'.
+    Proof.
+      intros l r le m t le' m' out Hok HP Hx N.
+      unfold s_store in Hok. apply andb_prop in Hok as [Hok Hr]. apply andb_prop in Hok as [_ Hbv].
+      refine (NI_PK _ _ _ _ N (assign_CV _ _ _ _ _ _ _ _ _ _ _ _ Hx Hbv _ (proj1 N)) _).
+      - intros loc ofs bf v2 v ch _ Hre Hc _. right.
+        assert (V : BhvStep.pvok S v).
+        { destruct v as [ | | | | | b o ]; try exact I.
+          exact (sv _ _ _ _ Hr HP N Hre _ _ (sem_cast_vptr_inv _ _ _ _ _ _ Hc)). }
+        destruct ch; cbn [BhvStep.cvok]; try exact I; exact V.
+      - inv Hx. eapply PW.PK_assign; eassumption.
+    Qed.
+
+    Lemma nv_call : forall optid a al le m t le' m' out,
+      s_call lv sb_gs vt optid a al = true -> TP S le ->
+      exec_stmt function_entry2 G e le m (Scall optid a al) t le' m' out ->
+      NI S m0 m -> NI S m0 m' /\ TP S le'.
+    Proof.
+      intros optid a al le m t le' m' out Hok HP Hx N. pose proof (proj1 N) as C.
+      destruct a as [ | | | | fid fty | | | | | | | | | ]; try discriminate Hok.
+      destruct fty as [ | | | | | | targs tres tcc | | ]; try discriminate Hok.
+      cbn [s_call] in Hok. apply andb_prop in Hok as [Hnl Hok]. apply negb_true_iff in Hnl.
+      destruct (call_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ HLV Hnl Hx) as (b & fd & va & vr & S1 & S2 & Hel & S3 & ->).
+      assert (Ht : safev S vr -> TP S (set_opttemp optid vr le))
+        by (intros Hv; destruct optid as [i |]; [ exact (tp_set _ _ _ HP Hv) | exact HP ]).
+      apply orb_true_iff in Hok as [Hok | Hs].
+      apply orb_true_iff in Hok as [Hok | Hffc].
+      apply orb_true_iff in Hok as [Hvtc | Hvec].
+      - apply andb_prop in Hvtc as [Hm Hal].
+        destruct (Hvt fid Hm b fd S1 S2 _ _ _ _ _ _ S3
+                 (sx_list G e le m S lv sb_gs HP He HS (proj2 (NI_R7 _ _ _ N R0)) _ _ _ Hel Hal) R0 N) as (J1 & J2).
+        exact (conj J1 (Ht J2)).
+      - apply andb_prop in Hvec as [Hm Hv]. unfold vec_ok in Hv.
+        destruct optid as [i |]; [ discriminate Hv | ]. split; [ | exact HP ].
+        assert (J : nps G fid /\ PollKeep.ps_id lp fid).
+        { unfold vec_ids in Hm. cbn [mem_id existsb] in Hm.
+          repeat (apply orb_true_iff in Hm as [Hm | Hm]; [ apply Pos.eqb_eq in Hm; subst fid | ]);
+          [ exact (conj np_v3fset (ps_v3fset lp H12)) | exact (conj np_v3fcopy (ps_v3fcopy lp H12))
+          | exact (conj np_v3scopy (ps_v3scopy lp H12)) | discriminate Hm ]. }
+        destruct J as (J1 & J2).
+        exact (NI_PK _ _ _ _ N (J1 b fd S1 S2 _ _ _ _ _ _ _ S3 C) (J2 b fd S1 S2 _ _ _ _ _ S3)).
+      - apply andb_prop in Hffc as [Hfid Hfo]. apply Pos.eqb_eq in Hfid. subst fid.
+        unfold ff_ok in Hfo.
+        destruct (nth_error al 3) as [a3|] eqn:Ha3; [ | discriminate Hfo ].
+        destruct a3 as [ | | | | | | | a3' aty | | | | | | ]; try discriminate Hfo.
+        destruct a3' as [ | | | | x xty | | | | | | | | | ]; try discriminate Hfo.
+        destruct (nth_error targs 3) as [t3|] eqn:Ht3; [ | discriminate Hfo ].
+        apply andb_prop in Hfo as [Hxl Hpt].
+        destruct (e ! x) as [[bx tx] |] eqn:Hex; [ | exfalso; exact (proj2 (proj2 HLV) x Hxl Hex) ].
+        destruct (exprlist_nth _ _ _ _ _ _ _ Hel 3%nat _ _ Ha3 Ht3) as (v1 & v2 & Hx1 & Hc1 & Hn3).
+        assert (Ev1 : v1 = Vptr bx Ptrofs.zero).
+        { inv Hx1;
+            [ | match goal with Hl : eval_lvalue _ _ _ _ (Eaddrof _ _) _ _ _ |- _ => inv Hl end ].
+          match goal with Hl : eval_lvalue _ _ _ _ (Evar _ _) _ _ _ |- _ => inv Hl end; congruence. }
+        subst v1. rewrite (cast_vptr_ptr _ _ _ _ _ _ Hc1 Hpt) in Hn3.
+        pose proof (ps_ff lp H12 b fd S1 S2 _ _ _ _ _ S3) as K.
+        rewrite (pin _ _ _ _ _ LO_sc MtxfBody.surf_dm_ff2 S1 S2) in S3.
+        pose proof (ff_CV G np_ffl S m0 _ _ _ _ _ _ _ S3 Hn3 (proj1 (proj2 HLV) _ _ _ Hex) C) as C'.
+        split; [ exact (NI_PK _ _ _ _ N C' K) | apply Ht ].
+        intros bb oo E. exfalso. exact (funcall_float_ret _ _ _ _ _ _ _ S3 eq_refl bb oo E).
+      - apply Pos.eqb_eq in Hs. subst fid. split.
+        + exact (NI_PK _ _ _ _ N (np_sss b fd S1 S2 _ _ _ _ _ _ _ S3 C)
+                   (UnloadPc.ps_ssfs lp H12 b fd S1 S2 _ _ _ _ _ S3)).
+        + apply Ht. rewrite (pin _ _ _ _ _ LO_ax dm_sss S1 S2) in S3.
+          rewrite (sss_void _ _ _ _ _ _ S3). intros bb oo E. discriminate E.
+    Qed.
+  End FN2.
+
+  Theorem nv_body : forall f vt, sb_chk sb_gs vt f = true ->
+    (forall fid, mem_id fid vt = true -> sres2 fid) -> sfun2 (Internal f).
+  Proof.
+    intros f vt Hchk Hvt m0 m vargs t m' vres Hevf Hva R0 N. inv Hevf.
+    match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
+    match goal with Ha : alloc_variables _ _ _ _ _ _ |- _ => rename Ha into Hav end.
+    match goal with Hb : bind_parameter_temps _ _ _ = Some _ |- _ => rename Hb into Hbp end.
+    match goal with Hfl : Mem.free_list _ _ = Some _ |- _ => rename Hfl into Hfree end.
+    match goal with Ho : outcome_result_value _ _ _ _ |- _ => rename Ho into Hor end.
+    pose proof (LV_av _ _ _ _ _ _ _ Hav (proj1 N)) as HL.
+    pose proof (NI_av _ _ _ _ _ _ _ Hav N) as N1.
+    pose proof (bind_tp S _ _ _ _ Hbp Hva) as HP1.
+    match goal with Hb : exec_stmt _ _ ?E ?LE ?M1 _ _ ?LE2 ?M2 ?O |- _ =>
+      assert (W : NI S m0 M2 /\ TP S LE2 /\ out_ok (safev S) O);
+      [ refine (sw_walk G E (NI S m0) (TP S) (safev S)
+                (s_set (var_names (fn_vars f)) sb_gs) (s_store (var_names (fn_vars f)) sb_gs)
+                (s_call (var_names (fn_vars f)) sb_gs vt) (s_ret (var_names (fn_vars f)) sb_gs)
+                _ _ _ _ _ _ _ _ _ _ _ _ Hb eq_refl Hchk HP1 N1) | ] end.
+    - intros id a leA mA v Y1 Y2 Y3 Y4. apply tp_set; [ exact Y2 | ]. eapply sv; eassumption.
+    - intros l r leA mA tA leB mB outA Y1 Y2 Y3 Y4. eapply nv_store; eassumption.
+    - intros optid a al leA mA tA leB mB outA Y1 Y2 Y3 Y4. eapply nv_call; eassumption.
+    - intros a leA mA v Y1 Y2 Y3 Y4. eapply sv; eassumption.
+    - destruct W as (N2 & _ & Hout). split; [ exact (NI_free _ _ _ _ _ _ _ HL Hfree N2) | ].
+      intros bb oo Ev. subst vres.
+      destruct out as [ | | | [[v' t']|] ]; cbn in Hor.
+      + contradiction Hor.
+      + contradiction Hor.
+      + destruct (fn_return f); try contradiction Hor; discriminate Hor.
+      + destruct Hor as (_ & Hc). exact (Hout _ _ (sem_cast_vptr_inv _ _ _ _ _ _ Hc)).
+      + destruct (fn_return f); try contradiction Hor; discriminate Hor.
+  Qed.
+
+  (* ---- the tree, bottom-up ---- *)
+  Lemma vt2_of : forall l, Forall sres2 l -> forall fid, mem_id fid l = true -> sres2 fid.
+  Proof. intros l Hl fid Hm. rewrite Forall_forall in Hl. exact (Hl _ (MtxfBody.mem_id_In _ _ Hm)). Qed.
+  Let vn : forall fid, mem_id fid vt0 = true -> sres2 fid := vt2_of [] (Forall_nil _).
+  Let LO_so := linked12_LO_spawn_object lp H12.
+  Let LO_oh := linked12_LO_object_helpers lp H12.
+  Let LO_gn := linked12_LO_graph_node lp H12.
+  Let LO_mem := linked12_LO_memory lp H12.
+
+  Lemma s2_s2v : sres2 OH._segmented_to_virtual.
+  Proof. exact (sres2_of _ _ _ LO_mem ObjHelpersBodies.mem_dm_s2v (nv_body _ _ chk_s2v vn)). Qed.
+  Lemma s2_gac : sres2 SO._geo_add_child.
+  Proof. exact (sres2_of _ _ _ LO_gn dm_gac (nv_body _ _ chk_gac vn)). Qed.
+  Lemma s2_grc : sres2 SO._geo_remove_child.
+  Proof. exact (sres2_of _ _ _ LO_gn dm_grc (nv_body _ _ chk_grc vn)). Qed.
+  Lemma s2_goi : sres2 OH._geo_obj_init.
+  Proof. exact (sres2_of _ _ _ LO_gn dm_goi (nv_body _ _ chk_goi vn)). Qed.
+  Lemma s2_dealloc : sres2 SO._deallocate_object.
+  Proof. exact (sres2_of _ _ _ LO_so dm_dealloc (nv_body _ _ chk_dealloc vn)). Qed.
+  Lemma s2_snap : sres2 SO._snap_object_to_floor.
+  Proof. exact (sres2_of _ _ _ LO_so dm_snap (nv_body _ _ chk_snap vn)). Qed.
+  Lemma s2_fuo : sres2 SO._find_unimportant_object.
+  Proof. exact (sres2_of _ _ _ LO_oh dm_fuo (nv_body _ _ chk_fuo vn)). Qed.
+  Lemma s2_ocp : sres2 OH._obj_copy_pos.
+  Proof. exact (sres2_of _ _ _ LO_oh dm_ocp (nv_body _ _ chk_ocp vn)). Qed.
+  Lemma s2_oca : sres2 OH._obj_copy_angle.
+  Proof. exact (sres2_of _ _ _ LO_oh dm_oca (nv_body _ _ chk_oca vn)). Qed.
+  Lemma s2_mid : sres2 SO._mtxf_identity.
+  Proof. exact (sres2_of _ _ _ LO_mu dm_mid (nv_body _ _ chk_mid vn)). Qed.
+  Lemma s2_ocpa : sres2 OH._obj_copy_pos_and_angle.
+  Proof.
+    exact (sres2_of _ _ _ LO_oh dm_ocpa (nv_body _ _ chk_ocpa
+             (vt2_of _ (Forall_cons _ s2_ocp (Forall_cons _ s2_oca (Forall_nil _)))))).
+  Qed.
+  Lemma s2_tao : sres2 SO._try_allocate_object.
+  Proof.
+    exact (sres2_of _ _ _ LO_so dm_tao (nv_body _ _ chk_tao
+             (vt2_of _ (Forall_cons _ s2_grc (Forall_cons _ s2_gac (Forall_nil _)))))).
+  Qed.
+  Lemma s2_unload : sres2 SO._unload_object.
+  Proof.
+    exact (sres2_of _ _ _ LO_so dm_unload (nv_body _ _ chk_unload
+             (vt2_of _ (Forall_cons _ s2_grc (Forall_cons _ s2_gac (Forall_cons _ s2_dealloc (Forall_nil _))))))).
+  Qed.
+  Lemma s2_alloc : sres2 SO._allocate_object.
+  Proof.
+    exact (sres2_of _ _ _ LO_so dm_alloc (nv_body _ _ chk_alloc
+             (vt2_of _ (Forall_cons _ s2_tao (Forall_cons _ s2_fuo (Forall_cons _ s2_unload
+                (Forall_cons _ s2_mid (Forall_nil _)))))))).
+  Qed.
+  Lemma s2_create : sres2 OH._create_object.
+  Proof.
+    exact (sres2_of _ _ _ LO_so dm_create (nv_body _ _ chk_create
+             (vt2_of _ (Forall_cons _ s2_alloc (Forall_cons _ s2_snap (Forall_nil _)))))).
+  Qed.
+  Lemma s2_soao : sres2 OH._spawn_object_at_origin.
+  Proof.
+    exact (sres2_of _ _ _ LO_oh dm_soao (nv_body _ _ chk_soao
+             (vt2_of _ (Forall_cons _ s2_s2v (Forall_cons _ s2_create (Forall_cons _ s2_goi (Forall_nil _))))))).
+  Qed.
+  Lemma s2_spawn : sres2 OH._spawn_object.
+  Proof.
+    exact (sres2_of _ _ _ LO_oh dm_spawn (nv_body _ _ chk_spawn
+             (vt2_of _ (Forall_cons _ s2_soao (Forall_cons _ s2_ocpa (Forall_nil _)))))).
+  Qed.
+End TREE.
+
