@@ -56,6 +56,12 @@ Proof.
   split; intros E; rewrite E, Pos.eqb_refl in *; discriminate.
 Qed.
 
+Lemma cans_sp : In OW.CANS OW.sp_scripts.
+Proof.
+  assert (T : existsb (Pos.eqb OW.CANS) OW.sp_scripts = true) by (vm_compute; reflexivity).
+  apply existsb_exists in T as (x & Hx & E). apply Pos.eqb_eq in E. rewrite E. exact Hx.
+Qed.
+
 Lemma dtf_cls_ok : forallb (fun st => implb (opc st =? 30)
     (negb (existsb (Pos.eqb (v_s st)) OW.sp_scripts) && negb (Pos.eqb (v_s st) OW.REDS))) vm_tab = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -338,7 +344,7 @@ Section RK.
     destruct (dtf_cls st w Hst Hw Ho) as (Nsp & _).
     assert (Nc : v_s st0 <> OW.CANS).
     { intros E. apply Nsp. rewrite (proj2 (ObjFamily.Qfam_id2 (v_s st0) st OW.CANS ltac:(right; left; reflexivity) HQ) E).
-      vm_compute. tauto. }
+      exact cans_sp. }
     ginv HI m. ghl st w m Hst HQ Hw Ho Hhl. gout_ HGs g st w Hst Hw Ho Nc.
     destruct HG as (Hoa & HG). pose proof HG as (HP & HV & HX).
     assert (Hv : Mem.valid_block g pool) by exact (ObjInv.sym_valid lp bm bc0 oc0 SafeB g _ _ HP Hpool).

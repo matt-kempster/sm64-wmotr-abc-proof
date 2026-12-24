@@ -1177,7 +1177,7 @@ without pressing A".*
   `copy_mario_state_to_object` stores oPosY := pos[1] (the key keep);
   bhvMario words 7 and 11 (`try_print_debug_mario_level_info`,
   `try_do_mario_debug_object_spawn`) not writing it; every live residual
-  native site not writing gMarioObject's oPosY. `dtf_keep` stays open; it
+  native site not writing gMarioObject's oPosY. `dtf_keep` is proved (M25); it
   asks nothing at Mario's slot (`NativeSweep.mario_no_dtf`). Row 0.3's
   assumption (Mario object y = pos[1] at collision time) is NOT proved.
   **RED COIN #2 2026-11-29 (C3: clause ADDED, boot-checked, keeps OPEN;
@@ -1833,7 +1833,8 @@ without pressing A".*
   the three RNG keeps, and `sfr_keep` as `gsfr_keep` (the ghost changes only what SFR'
   allows at g; every changed readable byte holds no pointer but into a script or a
   SafeB block; PV := SafeB). Still at INV_k (`rest_keeps`): `native_vals`,
-  `native_res`, the spawn keeps (sc_*, wd_*), `an_keep`, `dtf_ff`, `dtf_keep` (they
+  `native_res`, the spawn keeps (sc_*, wd_*), `an_keep`, `dtf_ff`, `dtf_keep`
+  (M25: `sc_pre`, `wd_pre`, `wd_dp` and the last three PROVED, `ObjRows.rest_done`; they
   read cells through loaded pointers or run code the ghost does not follow by one
   store / one footprint). No new trust row: premises are restated about Pobjl
   memories, none added. **CHANGE (2026-11-07): `nvB` is READABLE-byte level.** A
@@ -2129,10 +2130,12 @@ without pressing A".*
   floor-snapping 4 / 5 / 10). The parent is the running slot. Three pinned premises are
   added to `row_keeps`:
   - `sc_pre`: obj_w's rings / free list / ow_part / gfx links / list-array pointer, and
-    the running slot is a ring member.
+    the running slot is a ring member. PROVED (M25, `ObjStep.pre_g`), as are `wd_pre`
+    and `wd_dp` below.
   - `sc_free`: POOL EXHAUSTION, a NAMED residual. The free list is nonempty at a 0x1C
-    state. With it empty, create_object returns NULL and the stores through it are stuck.
-    No computed bound on live objects yet.
+    state. No computed bound on live objects yet, and INV admits the empty list.
+    CORRECTED (M25): with it empty the real `allocate_object` unloads the first object
+    of list 12 and reuses its slot (or loops forever if list 12 is empty). Not modeled.
   - `sc_keep`: INV survives the post-state child_real proves.
   No new trust row; the link symbols come from the linked program (`sc_syms`).
   **Row 55 SPAWN_WATER_DROPLET (2026-11-03): `row_spawn_water_droplet`, on the REAL
@@ -2164,7 +2167,8 @@ without pressing A".*
     where animations is the slot's oAnimations), animFrame @64, animAccel @72 and
     animYTrans @58.
   Every value comes from the run itself. One pinned premise is added to `row_keeps`:
-  `an_keep`, which says INV survives those stores (`an_post`). No new trust row.
+  `an_keep`, which says INV survives those stores (`an_post`). No new trust row. PROVED 2026-12-24
+  (M25, `RestKeep.t_an`, `ObjStep.an_g`); `an_post` now records that animAccel is 0.
   **Row 30 DROP_TO_FLOOR (2026-11-07): `row_drop_to_floor`, on the REAL handler; every
   used opcode now has its row.** `hd_drop_to_floor` walks bhv_cmd_drop_to_floor:
   oPosX/Y/Z are read, find_floor_height(x, y + 200, z) runs, oPosY gets the result and
@@ -2177,6 +2181,7 @@ without pressing A".*
     partition arrays are allocated, and the partition lists are well formed and stay off
     the statics; this is ObjWorld's surface clause);
   - `dtf_keep`: INV survives `dtf_post`, which is the real run plus the two stores.
+  Both PROVED 2026-12-24 (M25, `RestKeep`, `ObjStep.dtf_g`).
   With 30 done, `used_done` checks used_ops ⊆ done_ops by vm. `dloop_done` and `seg` lost
   their "rows not yet proved" premise: the dispatch loop needs only `row_keeps`, premises
   about INV. No new trust row.

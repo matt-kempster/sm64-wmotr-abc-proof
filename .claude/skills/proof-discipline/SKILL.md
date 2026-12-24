@@ -2017,6 +2017,28 @@ all in `Unwired/`, and the theorem moved nowhere. See
        tp_pc's caseP.
        GREEN (full build, audit clean, unwired OK).  NEXT: begin_ok (M23's
        design), gsfr_keep (the natives' footprint, big).
+       2026-12-24 M25: six rest_keeps rows PROVED as stated (12 -> 6): sc_pre,
+       wd_pre, wd_dp, an_keep, dtf_ff, dtf_keep, now ObjRows.rest_done, supplied
+       by ObjStep.rest_g.  Left: native_vals, native_res_on (open_sites),
+       sc_free, sc_keep, wd_free, wd_keep.  NEW FfhGhost.v: a real
+       find_floor_height run off a footprint-related ghost = int stores into
+       find_floor's statics on the ghost (ss).  NEW RestKeep.v: inv_g0 (INV_k's
+       memory agrees with a Pobjl memory off the cursor and slot k's relaxed
+       cells) gives the entry facts; t_an / t_dtf reduce the keeps to the ghost.
+       an_post got STRONGER (animAccel := 0).  ObjFldLo takes a pointer value
+       into Pv (SafeB and mapped by every closing injection): ANIMATE's curAnim.
+       TyPosKeep's position case also allows oMoveFlags @236.  Census (vm):
+       an_cls (ANIMATE never in bhvMario / bhvCannon), dtf_cls (DROP_TO_FLOOR in
+       no special script, not bhvRedCoin).
+       FOUND: sc_free / wd_free do NOT follow from INV (obj_w admits fs = []),
+       and TRUST wrongly said an empty list gives NULL.  The real
+       allocate_object then unloads find_unimportant_object()'s slot (first of
+       list 12; Sloop forever if none) and reuses it.  To drop the two rows:
+       either a live-object bound, or extend ObjCreate.alloc_real's `fs = []`
+       disjunct (unload_object walk, then the pop) and give sc_keep / wd_keep
+       that second post.  Beware ObjCensus: the freed slot can be the RUNNING
+       one (list-12 spawners), so sc_keep's INV at slot k would then be false.
+       NEXT: sc_keep / wd_keep (ObjWorld across create_object's facts).
        TRAP: `build.sh X.vo` without `-f CoqMakefile` says "Nothing to be done"
        and rc=0 (the top Makefile has no .vo rule): nothing was checked.  Use
        `build.sh CoqMakefile` (after a _CoqProject change), then
