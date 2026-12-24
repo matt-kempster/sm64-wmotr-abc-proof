@@ -73,6 +73,7 @@ From SM64.Proofs Require SpawnBodies CameraBodies.
 From SM64.Proofs Require Import NoAImpliesNoFlyLinked NoAImpliesNoFlyTwelve.
 From SM64.Proofs Require Import FrameCalls FrameSplit AirSplit AutoSplit.
 From SM64.Proofs.WMotRRequiresA Require Import ProRows NaSplit.
+From SM64.Proofs.WMotRRequiresA Require MovLeaves.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld FfRow AhwRow KbRow FpuFloor ExtInert.
 From SM64.Proofs.WMotRRequiresA Require PoleXc PoleCasesT LsContract AudioInv.
 From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld PlatformKeep PollFlank.
@@ -852,14 +853,14 @@ Section HeightLinked12.
      frame: Mario is frozen until the warp, and the non-Mario phases'
      carries never read the floor fact (ff_Wf is used only by the action
      rows and StartSat); each dispatcher, called with the
-     floor fresh when the action is airborne (fresh_at), returns 0 (the
-     loop ends) or leaves it fresh-when-airborne (the loop goes on with no
-     new refresh).  These are claims of the rows (pre_of / post_of).
+     floor fresh (every group since 2026-12-24, before only airborne and
+     automatic), returns 0 (the loop ends) or leaves it fresh (the loop
+     goes on with no new refresh).  These are claims of the rows (pre_of / post_of).
      Since 2026-10-21 BOTH dispatchers are apart (AutoSplit.
      seg_call_rows_naFA): the automatic dispatcher's row is PROVED
      (AutoSplit.aut_seg) from its prologue (Hair_pro), the store
      m->quicksandDepth = 0 (proved to keep mem_ok, the frame world, Phi's
-     cells and fresh_at) and the per-case rows Hauto_case below.
+     cells and fresh) and the per-case rows Hauto_case below.
      Since 2026-10-23 the row is SPLIT PER CALL (NaSplit.naFA_of_open):
      NaSplit.ema_calls_eq lists the 15 calls it covered; the ones in
      NaSplit.na_open stay assumed here, the others are PROVED from the
@@ -871,7 +872,10 @@ Section HeightLinked12.
      with m->marioBodyState pinned to &gBodyStates[0] in FfWorld.ffw, and
      squish_mario_model, inside an object-side hole: Mario's object's
      gfx.scale, and sink_mario_in_quicksand, with Mario's gfx.throwMatrix
-     pinned to NULL or sFloorAlignMatrix (ffw, region RFA). *)
+     pinned to NULL or sFloorAlignMatrix (ffw, region RFA).
+     Since 2026-12-24 the moving dispatcher is split too (MovSplit.mov_row):
+     its quicksand prologue, switch and epilogue are proved; assumed stay
+     its cancels call and one row per live case (18). *)
   Hypothesis Hseg_na_open : na_open_rows lp bm MWF.
   (* the body's other calls, PATH-SENSITIVE since 2026-10-23 (FrameSplit.clw):
      only play_infinite_stairs_music() (unlinked, no arguments) is left
@@ -897,17 +901,17 @@ Section HeightLinked12.
      cell = its label (11 cases: freefall, dive, the two air knockbacks, soft
      bonk, air-hit-wall, the two rollouts, butt-slide air, ground pound,
      slide kick).  The other 30 cases are dead under action_sat R_noA. *)
-  (* the prologue keeps fresh_at (AirSplit.air_pro_rows); since 2026-10-21
+  (* the prologue keeps fresh (AirSplit.air_pro_rows); since 2026-10-21
      it also covers the automatic dispatcher's prologue call,
      check_common_automatic_cancels (same shape of claim) *)
   (* PROVED since 2026-10-23 (ProRows.air_pro_rows_proved): the real
      check_common_airborne_cancels / check_common_automatic_cancels (the
      water-plunge, squish and vertical-wind tests are false; then
      quicksandDepth = 0) and play_far_fall_sound (it writes only m->flags
-     and play_sound's two queue globals).  FOUND (phantom forall): fresh_at
+     and play_sound's two queue globals).  FOUND (phantom forall): fresh_at (now fresh)
      did not pin m->waterLevel or INPUT_SQUISHED, so a memory with the
      water above Mario sent the cancels to ACT_WATER_PLUNGE (not in R_noA)
-     -- FALSE as stated.  fresh / fresh_at now carry FfWorld.inputs_ok
+     -- FALSE as stated.  fresh now carries FfWorld.inputs_ok
      (waterLevel = -11000, no squish bit), which update_mario_inputs leaves
      and every row keeps. *)
   (* the automatic dispatcher, split per case (AutoSplit, 2026-10-21): each
@@ -1053,7 +1057,11 @@ Section HeightLinked12.
   Lemma Hseg_call_na : seg_call_rows_naFA lp bm MWF.
   Proof.
     destruct call_facts as (_ & _ & Hgms & _).
-    exact (naFA_of_open lp H12 bm MWF Hgms (proj2 Hls) Hseg_na_open).
+    exact (naFA_of_open lp H12 bm MWF Hgms (proj2 Hls) Hbm_sym
+             (fun m0 HM => mwf_real_ctl lp bm bc oc0 SafeB m0 HM)
+             (mwf_window_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0)
+             (MovLeaves.mov_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
+                Hsqrtf (proj1 Hls) Hdma_floor) Hseg_na_open).
   Qed.
 
   (* the automatic dispatcher's row, from AutoSplit *)

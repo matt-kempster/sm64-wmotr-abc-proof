@@ -211,7 +211,6 @@ Qed.
 Lemma vs_np : forall f b o, Vsingle f <> Vptr b o. Proof. intros f b o E. discriminate E. Qed.
 Lemma vi_np : forall i b o, Vint i <> Vptr b o. Proof. intros i b o E. discriminate E. Qed.
 
-Set Default Timeout 25.
 Section MovSplitS.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.

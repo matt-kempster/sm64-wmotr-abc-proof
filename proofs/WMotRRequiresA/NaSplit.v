@@ -73,12 +73,15 @@
 (*     transition and sound queues, m->invincTimer).  HoleX keeps the      *)
 (*     frame world around it (AudioInv by LtwAudio, warp_w by              *)
 (*     LtwFrame.ltw_warp_w).                                               *)
+(*   - mario_execute_moving_action (2026-12-24, MovSplit.mov_row): PROVED  *)
+(*     from its cancels call and one row per live action case, which stay  *)
+(*     assumed (na_open_rows' last three conjuncts).                       *)
 (* ======================================================================= *)
 
 From Coq Require Import ZArith List Lia Relations.
 From compcert Require Import Coqlib Maps AST Integers Floats Values Events Memory
   Globalenvs Ctypes Ctypesdefs Cop Clight ClightBigstep Linking.
-From SM64.Generated Require mario math_util camera mario_actions_moving.
+From SM64.Generated Require mario math_util camera mario_actions_moving level_update.
 From SM64.Proofs Require Import Flying Taint ActionValue ActionValueFrame
   RealFrameValue RealFrameLinked AGates SymbolicLinking.
 From SM64.Proofs Require Import CensusV2 EngineV2Consumer RestSurface AirborneSurface.
@@ -87,7 +90,7 @@ From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMo
   NoAActions FrameCalls FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AirSplit AutoSplit ProRows BodyFrame.
 From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep LsContract CapAudio HitboxFrame HoleX AudioInv
-  LtwFrame SfRow.
+  LtwFrame SfRow MovSplit.
 (* InteractFoot: mario_process_interactions' footprint (C4(ii)); its row
    below stays in na_open *)
 From SM64.Proofs.WMotRRequiresA Require InteractFoot.
@@ -102,6 +105,7 @@ From SM64.Proofs.WMotRRequiresA Require InteractPole.
    proof-discipline notes) *)
 From SM64.Proofs.WMotRRequiresA Require UmiSplit.
 From SM64.Proofs Require Import MarioModel.AudioBodies MarioModel.LinkedTwelve.
+From SM64.Proofs Require MarioModel.MovingSurface.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 Import ListNotations.
 
@@ -124,7 +128,7 @@ Proof. vm_compute. reflexivity. Qed.
 (* the calls whose rows stay assumed *)
 Definition na_open : list ident :=
   [mario._update_mario_inputs; mario._mario_process_interactions;
-   mario._mario_execute_stationary_action; mario._mario_execute_moving_action;
+   mario._mario_execute_stationary_action;
    mario._mario_execute_cutscene_action; mario._mario_execute_object_action].
 
 (* ---------------------------------------------------------------------- *)
@@ -565,9 +569,16 @@ Section NA.
   (* ==================================================================== *)
   (* THE ROWS THAT STAY ASSUMED                                           *)
   (* ==================================================================== *)
+  (* since 2026-12-24 the moving dispatcher is PROVED (MovSplit.mov_row) from
+     its cancels call and one row per live case; what is still assumed of it
+     is the last three conjuncts, each a consequence of the old whole row's
+     real content (the handler's own call, at its own label) *)
   Definition na_open_rows : Prop :=
-    forall f fd v, In f na_open -> resolves lp f fd ->
-      seg_okR lp bm MWF fd [v] (pre_of lp bm f v) (post_of bm f).
+    (forall f fd v, In f na_open -> resolves lp f fd ->
+      seg_okR lp bm MWF fd [v] (pre_of lp bm f v) (post_of bm f))
+    /\ MovSplit.mov_cancel_row lp bm MWF
+    /\ MovSplit.mov_stomp_row lp bm MWF
+    /\ MovSplit.mov_case_rows lp bm MWF.
 
   Lemma marg_of_gms : forall v m, mem_ok_lp bm MWF m -> gms_val lp v m -> marg_ok bm [v].
   Proof.
@@ -1851,9 +1862,20 @@ Section NA.
   (* ==================================================================== *)
   Ltac in_lit := solve [repeat (first [left; reflexivity | right])].
 
+  (* what MovSplit needs: Mario's state block, and GOAL 1's facts (the MWF
+     window; every moving handler keeps mem_ok, MovLeaves) *)
+  Hypothesis Hbm : Genv.find_symbol ge level_update._gMarioStates = Some bm.
+  Hypothesis Hnoa : forall m, MWF m -> NoA_real bm m.
+  Hypothesis Hwin : forall mm mm' ch (delta : Z) vv,
+      MWF mm -> store_window_ok delta (size_chunk ch) = true ->
+      Mem.store ch mm bm delta vv = Some mm' -> MWF mm'.
+  Hypothesis Hmovl : forall fid f, mem_id fid MovingSurface.moving_callee_ids = true ->
+      (prog_defmap mario_actions_moving.prog) ! fid = Some (Gfun (Internal f)) ->
+      body_pres lp (NoA_real bm) MWF bm f.
+
   Theorem naFA_of_open : na_open_rows -> seg_call_rows_naFA lp bm MWF.
   Proof.
-    intros Hop f fd v Hin Hna Hnu Hr.
+    intros (Hop & Hmc & Hms & Hmr) f fd v Hin Hna Hnu Hr.
     assert (Hc : In f ema_calls).
     { (* explicit instance: unifying against the computed call list hangs *)
       pose proof (proj2 (in_flat_map (fun o => match o with OCall f => [f] | _ => [] end)
@@ -1875,6 +1897,7 @@ Section NA.
       | exact (hitbox_row fd v Hr)
       | exact (sf_row fd v Hr)
       | exact (sub_row fd v)
+      | exact (MovSplit.mov_row lp H12 bm MWF Hbm Hnoa Hwin Hmovl Hgms Hmc Hms Hmr fd v Hr)
       | (apply (Hop _ fd v); [unfold na_open; in_lit | exact Hr]) ].
   Qed.
 End NA.

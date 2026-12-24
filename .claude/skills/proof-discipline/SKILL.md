@@ -19,6 +19,25 @@ all in `Unwired/`, and the theorem moved nowhere. See
 
 ## Where the bottom line is (keep this current)
 
+- **FOUND 2026-12-24 (twice): the moving dispatcher's row was FALSE as stated; one half
+  REPAIRED, the other isolated; the row is now SPLIT per case** (`MovSplit`).
+  (1) Stale floor, REPAIRED: `fresh_at` gave the floor refresh only to airborne / automatic
+  actions, but `align_with_floor` (dive slide, walking, ...) does `pos[1] = floorHeight`.
+  `FrameSplit.xpre` / `post_of` now carry `fresh` in every action group. Open rows that ask
+  something new: 3 (the stationary, object and cutscene dispatchers' posts; their pres gain it).
+  Airborne and automatic were re-proved. By reading, stationary had the same hole.
+  (2) `INPUT_STOMPED` (0x400), NOT repaired: `check_common_moving_cancels` then sets
+  ACT_SHOCKWAVE_BOUNCE, outside R_noA. `MovSplit.mov_stomp_row` names exactly that case and is
+  STILL FALSE over phantom states. Plan: prove from the real `update_mario_inputs` (it clears
+  m->input; 0x400 only from `oInteractStatus`, whose stomp bits `wmotr_objects` has clear)
+  plus a keep over the calls in between; no open row should have to claim it.
+  PROVED: the quicksand prologue (1.1f then 0.0f, returns 0), the switch (18 live cases,
+  computed) and the epilogue. Still assumed, inside `NaSplit.na_open_rows`: `mov_cancel_row`,
+  `mov_stomp_row`, `mov_case_rows` (one row per live case, narrower than the old whole row).
+  A hand census says no case breaks the budget; that is NOT a proof.
+  TRAP: `ltac:(intros ? ?; discriminate)` for `?x <> Vptr _ _` with ?x still an evar does not
+  end (it unfolds the link); pass the value first.
+
 - **FOUND 2026-11-25; the table half REPAIRED 2026-11-29: the `mario_process_interactions` row
   ranged over phantom handler tables** (`NaSplit.na_open`, track 2). The real loop calls whatever
   handler it loads from `sInteractionHandlers`, a writable global. GOAL 1's MWF R9 said only that
