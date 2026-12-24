@@ -234,7 +234,6 @@ Section INV.
   Hypothesis Hpool : Genv.find_symbol G OLP._gObjectPool = Some pool.
   Hypothesis Hla : Genv.find_symbol G OLP._gObjectListArray = Some la.
   Hypothesis Hbcc : Genv.find_symbol G BhvStep.BS._gCurBhvCommand = Some bcc.
-  Hypothesis Hk : 0 <= k < OW.NSLOT.
   Variables (st0 : vst) (nb0 : block) (X : mem -> Prop).
   Notation INV := (ObjInv.INVk lp bm bc0 oc0 SafeB go pool oc bcc st0 nb0 X).
   Notation GPs := (ObjInv.GPs lp bm bc0 oc0 SafeB pool oc st0 X).
@@ -423,25 +422,33 @@ Proof.
 Qed.
 
 (* 4b. a live state's SPAWN_CHILD names a live script; so is the droplet's *)
-Lemma sc_live_b : forallb (fun st =>
-    match word_at (v_s st) (v_i st), nth_error (words (v_s st)) (v_i st + 2) with
-    | Some w, Some (Init_addrof c _) =>
-        negb (Z.shiftr w 24 =? 28) || negb (existsb (Pos.eqb (v_s st)) OW.live_bhvs) || existsb (Pos.eqb c) OW.bhv_ids
-    | _, _ => true end) vm_tab = true.
-Proof. vm_compute. reflexivity. Qed.
+(* PERF TRAP: over the real tables the Qed of sc_live never ended (its
+   conversion evaluates vm_tab / live_bhvs); so sc_chk and sc_gen are over
+   variable lists, and sc_live only instantiates *)
+Definition sc_chk (live ids : list ident) (st : vst) : bool :=
+  match word_at (v_s st) (v_i st), nth_error (words (v_s st)) (v_i st + 2) with
+  | Some w, Some (Init_addrof c _) =>
+      negb (Z.shiftr w 24 =? 28) || negb (existsb (Pos.eqb (v_s st)) live) || existsb (Pos.eqb c) ids
+  | _, _ => true end.
 
 Lemma eqb_ex : forall (l : list ident) x, In x l -> existsb (Pos.eqb x) l = true.
 Proof. intros l x H. apply existsb_exists. exists x. split; [ exact H | apply Pos.eqb_refl ]. Qed.
 Lemma ex_eqb : forall (l : list ident) x, existsb (Pos.eqb x) l = true -> In x l.
 Proof. intros l x H. apply existsb_exists in H as (y & Hy & E). apply Pos.eqb_eq in E. subst y. exact Hy. Qed.
 
-Lemma sc_live : forall st w c o, In st vm_tab -> In (v_s st) OW.live_bhvs ->
+Lemma sc_gen : forall (tab : list vst) (live ids : list ident), forallb (sc_chk live ids) tab = true ->
+  forall st w c o, In st tab -> In (v_s st) live ->
   word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 28 ->
-  nth_error (words (v_s st)) (v_i st + 2) = Some (Init_addrof c o) -> In c OW.bhv_ids.
+  nth_error (words (v_s st)) (v_i st + 2) = Some (Init_addrof c o) -> In c ids.
 Proof.
-  intros st w c o Hst Hl Hw Ho Hc. pose proof (proj1 (forallb_forall _ _) sc_live_b st Hst) as A. cbv beta in A.
-  rewrite Hw, Hc, Ho, (eqb_ex _ _ Hl) in A. cbn [negb orb Z.eqb] in A. exact (ex_eqb _ _ A).
+  intros tab live ids T st w c o Hst Hl Hw Ho Hc. pose proof (proj1 (forallb_forall _ _) T st Hst) as A. clear T.
+  unfold sc_chk in A. rewrite Hw, Hc, Ho, (eqb_ex _ _ Hl) in A. cbn [negb orb Z.eqb] in A. exact (ex_eqb _ _ A).
 Qed.
+
+Lemma sc_live_b : forallb (sc_chk OW.live_bhvs OW.bhv_ids) vm_tab = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Definition sc_live := sc_gen vm_tab OW.live_bhvs OW.bhv_ids sc_live_b.
 
 Lemma droplet_live : existsb (Pos.eqb behavior_data._bhvWaterDroplet) OW.bhv_ids = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -521,7 +528,6 @@ Section ROWS.
   Hypothesis Hpool : Genv.find_symbol G OLP._gObjectPool = Some pool.
   Hypothesis Hbcc : Genv.find_symbol G BhvStep.BS._gCurBhvCommand = Some bcc.
   Hypothesis Hsb : Genv.find_symbol G BhvStep.BS._gRandomSeed16 = Some sb.
-  Hypothesis Hk : 0 <= k < OW.NSLOT.
   Variables (st0 : vst) (nb0 : block) (X : mem -> Prop).
   Notation INV := (ObjInv.INVk lp bm bc0 oc0 SafeB go pool oc bcc st0 nb0 X).
   Notation Pobjl := (ClearKeep.Pobjc lp bm bc0 oc0 SafeB).
@@ -552,7 +558,7 @@ Section ROWS.
   Proof.
     intros m st w la fl bpg c bsc i rs j m' li pv HI Hst HQ Hw Ho Hla Hfl Hbpg Hc Hbsc R Hj R' U HF.
     refine (bw_spawn lp pool la fl bpg Hpool Hla Hfl Hbpg (fun b => b = bcc) m m' rs i j c bsc _ _
-              (bw_inv lp bm bc0 oc0 SafeB go pool la bcc k Hpool Hla Hbcc Hk st0 nb0 X st m HI)
+              (bw_inv lp bm bc0 oc0 SafeB go pool la bcc k Hpool Hla Hbcc st0 nb0 X st m HI)
               R Hj R' U HF (cpa_y _ _ (origin_y _ _ _)) _ Hbsc).
     - intros b ->. exists BhvStep.BS._gCurBhvCommand. split; [ left; reflexivity | exact Hbcc ].
     - exact (sc_live st w c _ Hst (ObjFamily.Qfam_live _ _ HQ) Hw Ho Hc).
@@ -572,7 +578,7 @@ Section ROWS.
     intros m st la fl bpg bwd i rs j m' li pv HI Hla Hfl Hbpg Hbwd R Hj R' U HF.
     refine (bw_spawn lp pool la fl bpg Hpool Hla Hfl Hbpg (fun b => b = bcc \/ b = sb) m m' rs i j
               behavior_data._bhvWaterDroplet bwd _ _
-              (bw_inv lp bm bc0 oc0 SafeB go pool la bcc k Hpool Hla Hbcc Hk st0 nb0 X st m HI)
+              (bw_inv lp bm bc0 oc0 SafeB go pool la bcc k Hpool Hla Hbcc st0 nb0 X st m HI)
               R Hj R' _ HF (dtail_y _ _ (cpa_y _ _ (origin_y _ _ _))) (ex_eqb _ _ droplet_live) Hbwd).
     - intros b [-> | ->]; [ exists BhvStep.BS._gCurBhvCommand; split; [ left; reflexivity | exact Hbcc ]
                           | exists BhvStep.BS._gRandomSeed16; split; [ right; left; reflexivity | exact Hsb ] ].

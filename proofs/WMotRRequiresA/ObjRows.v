@@ -1120,7 +1120,7 @@ Section Rows.
     intros K m st w la fl bpg c bsc n rs k fs' m' HI Hst HQ Hw Ho Hla Hfl Hbpg Hc Hbsc Hn R F Hk R' F' GX U HF HV.
     refine (K m st w la fl bpg c bsc n rs k fs' m' _ HI Hst HQ Hw Ho Hla Hfl Hbpg Hc Hbsc Hn R F Hk R' F' GX U HF HV).
     destruct Hock as (kk & Hkk & E). rewrite E in HI.
-    exact (BhvKeep.bw_sc lp bm bc0 oc0 SafeB go pool bcc kk Hpool Hbcc Hkk st0 nb0 X m st w la fl bpg c bsc _ rs k m' _ _
+    exact (BhvKeep.bw_sc lp bm bc0 oc0 SafeB go pool bcc kk Hpool Hbcc st0 nb0 X m st w la fl bpg c bsc _ rs k m' _ _
              HI Hst HQ Hw Ho Hla Hfl Hbpg Hc Hbsc R Hk R' U HF).
   Qed.
   Lemma wd_of_w : wd_w -> BhvStep.wd_keep lp pool oc bcc sb INV Qk.
@@ -1128,7 +1128,7 @@ Section Rows.
     intros K m st w la fl bpg bwd n rs k fs' m' HI Hst HQ Hw Ho Hla Hfl Hbpg Hbwd Hn R F Hk R' F' GX U HF HV.
     refine (K m st w la fl bpg bwd n rs k fs' m' _ HI Hst HQ Hw Ho Hla Hfl Hbpg Hbwd Hn R F Hk R' F' GX U HF HV).
     destruct Hock as (kk & Hkk & E). rewrite E in HI.
-    exact (BhvKeep.bw_wd lp bm bc0 oc0 SafeB go pool bcc sb kk Hpool Hbcc Hsb Hkk st0 nb0 X m st la fl bpg bwd _ rs k m' _ _
+    exact (BhvKeep.bw_wd lp bm bc0 oc0 SafeB go pool bcc sb kk Hpool Hbcc Hsb st0 nb0 X m st la fl bpg bwd _ rs k m' _ _
              HI Hla Hfl Hbpg Hbwd R Hk R' U HF).
   Qed.
   (* 2026-11-29 (C7): native_res is asked at NativeSweep.open_sites only
