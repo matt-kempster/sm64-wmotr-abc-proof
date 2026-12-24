@@ -20,18 +20,20 @@ From Coq Require Import ZArith List Lia Bool.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep Linking.
 From SM64.Generated Require mario memory math_util object_helpers graph_node
-  spawn_object surface_collision audio_external.
+  spawn_object surface_collision audio_external behavior_script.
 From SM64.Proofs Require Import SymbolicLinking ActionValueFrame Taint
   RealFrameLinked AGates CensusV2 RestSurface MWFReal SpawnInit MathGeomBodies
   MathGeomGated OutParamSurface MathBodies LinkedTwelve LocalVarsSurface SurfaceBodies SpawnBodies.
 From SM64.Proofs Require MtxfBody Generic.PermWalk RetSurface ObjHelpersBodies.
-From SM64.Proofs.WMotRRequiresA Require BhvStep PollKeep UnloadPc.
+From SM64.Proofs.WMotRRequiresA Require BhvStep PollKeep UnloadPc ObjDroplet.
 Import ListNotations.
 Local Open Scope Z_scope.
 
 Module PW := SM64.Proofs.Generic.PermWalk.
 Module SO := SM64.Generated.spawn_object.
 Module OH := SM64.Generated.object_helpers.
+Module BS := SM64.Generated.behavior_script.
+Module OD := ObjDroplet.
 Module AX := SM64.Generated.audio_external.
 Module SC := SM64.Generated.surface_collision.
 
@@ -453,6 +455,29 @@ Section PERM.
   Qed.
   Lemma ps_spawn : PollKeep.ps_id lp OH._spawn_object.
   Proof. pi LO_oh. pk [OH._spawn_object_at_origin; OH._obj_copy_pos_and_angle] (cons0 ps_soao (cons0 ps_ocpa nil0)). Qed.
+  (* the droplet's helpers and the two script handlers *)
+  Let LO_bs := linked12_LO_behavior_script lp H12.
+  Lemma ps_ru16 : PollKeep.ps_id lp BS._random_u16. Proof. pi LO_bs. pk (@nil ident) (nil0). Qed.
+  Lemma ps_rf : PollKeep.ps_id lp BS._random_float. Proof. pi LO_bs. pk [BS._random_u16] (cons0 ps_ru16 nil0). Qed.
+  Lemma ps_rf32 : PollKeep.ps_id lp OH._random_f32_around_zero.
+  Proof. pi LO_oh. pk [BS._random_float] (cons0 ps_rf nil0). Qed.
+  Lemma ps_fwl : PollKeep.ps_id lp OH._find_water_level. Proof. pi LO_sc. pk (@nil ident) (nil0). Qed.
+  Lemma ps_scale : PollKeep.ps_id lp OH._obj_scale. Proof. pi LO_oh. pk (@nil ident) (nil0). Qed.
+  Lemma ps_txz : PollKeep.ps_id lp OH._obj_translate_xz_random.
+  Proof. pi LO_oh. pk [BS._random_float] (cons0 ps_rf nil0). Qed.
+  Lemma ps_txyz : PollKeep.ps_id lp OH._obj_translate_xyz_random.
+  Proof. pi LO_oh. pk [BS._random_float] (cons0 ps_rf nil0). Qed.
+  Lemma ps_swd : PollKeep.ps_id lp OH._spawn_water_droplet.
+  Proof.
+    pi LO_oh. pk [OH._spawn_object; BS._random_u16; BS._random_float; OH._random_f32_around_zero; OH._find_water_level;
+                  OH._obj_scale; OH._obj_translate_xz_random; OH._obj_translate_xyz_random]
+      (cons0 ps_spawn (cons0 ps_ru16 (cons0 ps_rf (cons0 ps_rf32 (cons0 ps_fwl (cons0 ps_scale
+         (cons0 ps_txz (cons0 ps_txyz nil0)))))))).
+  Qed.
+  Lemma PS_hsc : PW.PS G (Internal BS.f_bhv_cmd_spawn_child).
+  Proof. pk [OH._spawn_object_at_origin; OH._obj_copy_pos_and_angle] (cons0 ps_soao (cons0 ps_ocpa nil0)). Qed.
+  Lemma PS_hwd : PW.PS G (Internal BS.f_bhv_cmd_spawn_water_droplet).
+  Proof. pk [OH._spawn_water_droplet] (cons0 ps_swd nil0). Qed.
 End PERM.
 
 (* ---------------------------------------------------------------------- *)
@@ -836,5 +861,53 @@ Section TREE.
     refine (sres2_of _ _ _ LO_oh dm_spawn (nv_body _ _ _
              (vt2_of _ (Forall_cons _ s2_soao (Forall_cons _ s2_ocpa (Forall_nil _)))))); vm_compute; reflexivity.
   Qed.
+
+  Let LO_bs := linked12_LO_behavior_script lp H12.
+  Lemma s2_ru16 : sres2 BS._random_u16.
+  Proof. refine (sres2_of _ _ _ LO_bs OD.dm_ru16 (nv_body _ _ _ vn)); vm_compute; reflexivity. Qed.
+  Lemma s2_rf : sres2 BS._random_float.
+  Proof.
+    refine (sres2_of _ _ _ LO_bs OD.dm_rf (nv_body _ _ _ (vt2_of _ (Forall_cons _ s2_ru16 (Forall_nil _)))));
+      vm_compute; reflexivity.
+  Qed.
+  Lemma s2_rf32 : sres2 OH._random_f32_around_zero.
+  Proof.
+    refine (sres2_of _ _ _ LO_oh OD.dm_rf32 (nv_body _ _ _ (vt2_of _ (Forall_cons _ s2_rf (Forall_nil _)))));
+      vm_compute; reflexivity.
+  Qed.
+  Lemma s2_fwl : sres2 OH._find_water_level.
+  Proof.
+    refine (sres2_np _ _ (ps_fwl lp H12) _); [ np0 LO_sc | ].
+    intros b fd Hs Hf m vargs t m' vres Hev. rewrite (pin _ _ _ _ _ LO_sc OD.dm_fwl Hs Hf) in Hev.
+    intros bb oo E. exfalso. exact (funcall_float_ret _ _ _ _ _ _ _ Hev eq_refl bb oo E).
+  Qed.
+  Lemma s2_scale : sres2 OH._obj_scale.
+  Proof. refine (sres2_of _ _ _ LO_oh OD.dm_scale (nv_body _ _ _ vn)); vm_compute; reflexivity. Qed.
+  Lemma s2_txz : sres2 OH._obj_translate_xz_random.
+  Proof.
+    refine (sres2_of _ _ _ LO_oh OD.dm_txz (nv_body _ _ _ (vt2_of _ (Forall_cons _ s2_rf (Forall_nil _)))));
+      vm_compute; reflexivity.
+  Qed.
+  Lemma s2_txyz : sres2 OH._obj_translate_xyz_random.
+  Proof.
+    refine (sres2_of _ _ _ LO_oh OD.dm_txyz (nv_body _ _ _ (vt2_of _ (Forall_cons _ s2_rf (Forall_nil _)))));
+      vm_compute; reflexivity.
+  Qed.
+  Lemma s2_swd : sres2 OH._spawn_water_droplet.
+  Proof.
+    refine (sres2_of _ _ _ LO_oh OD.dm_swd (nv_body _ _ _ (vt2_of _
+      (Forall_cons _ s2_spawn (Forall_cons _ s2_ru16 (Forall_cons _ s2_rf (Forall_cons _ s2_rf32 (Forall_cons _ s2_fwl
+        (Forall_cons _ s2_scale (Forall_cons _ s2_txz (Forall_cons _ s2_txyz (Forall_nil _))))))))))));
+      vm_compute; reflexivity.
+  Qed.
+
+  (* SPAWN_CHILD's and SPAWN_WATER_DROPLET's handlers *)
+  Lemma s2_hsc : sfun2 (Internal BS.f_bhv_cmd_spawn_child).
+  Proof.
+    refine (nv_body _ _ _ (vt2_of _ (Forall_cons _ s2_soao (Forall_cons _ s2_ocpa (Forall_nil _)))));
+      vm_compute; reflexivity.
+  Qed.
+  Lemma s2_hwd : sfun2 (Internal BS.f_bhv_cmd_spawn_water_droplet).
+  Proof. refine (nv_body _ _ _ (vt2_of _ (Forall_cons _ s2_swd (Forall_nil _)))); vm_compute; reflexivity. Qed.
 End TREE.
 
