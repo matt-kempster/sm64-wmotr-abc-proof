@@ -1275,6 +1275,8 @@ without pressing A".*
   0) and word 11 (`try_do_mario_debug_object_spawn`, guard false at
   page 0; only its local is allocated and freed).
   `NativeSweep.native_res_of_open` rebuilds the full row.
+  **M26 2026-12-24: 25 dead, 51 open** (bhvShallowWaterSplash's site joined the dead;
+  `ObjWorld.water_cut`; the open `bhv_mario_update` must show it spawns no water spawner).
   **C11 2026-11-30: a third site PROVED (52 open).** bhvPoleGrabbing
   word 9, `bhv_pole_base_loop` (`NativeDone.pole_keep`): walked on the
   link with `cur_obj_push_mario_away` (`PoleNative.pole_eff`), it stores

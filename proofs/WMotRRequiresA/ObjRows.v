@@ -1073,7 +1073,7 @@ Section Rows.
     /\ BhvStep.lcd_keep lp pool oc GP8i Qk /\ BhvStep.scale_keep pool oc GP8i Qk /\ BhvStep.begin_ok lp pool oc GP8i Qk.
 
   (* 2026-11-29 (C7): native_res is asked at NativeSweep.open_sites only
-     (53 of its 79 sites): the 24 dead sites are vacuous and the done
+     (51 of its 79 sites): the 25 dead sites are vacuous and the done
      sites are PROVED (NativeDone.done_keep), rows_k's argument Kd *)
   Definition rest_keeps : Prop :=
     BhvStep.native_vals lp pool oc bcc INV Qk (fun _ => SafeB)
