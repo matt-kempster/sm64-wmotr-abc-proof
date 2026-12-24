@@ -382,6 +382,7 @@ proofs/WMotRRequiresA/UnloadKeep.v
 proofs/WMotRRequiresA/UnloadRows.v
 proofs/WMotRRequiresA/UnloadOw.v
 proofs/WMotRRequiresA/SpawnOw.v
+proofs/WMotRRequiresA/SpawnNv.v
 proofs/WMotRRequiresA/UnloadPc.v
 proofs/WMotRRequiresA/UnloadSi.v
 proofs/WMotRRequiresA/CollKeep.v
