@@ -1751,11 +1751,13 @@ without pressing A".*
   POSITIVE: the current slot's behavior @524 is a valid pointer, and bhvHauntedChair /
   bhvMadPiano / bhvMessagePanel are linked, valid and in other blocks. The three real
   cur_obj_has_behavior calls then return 0, and only the cursor moves (Pfr).
-  **FOUND (2026-12-06 M22/M23): `begin_ok` ranges over phantom oBehavior values** -- true of
-  real states (@524 holds the spawned script's address) but obj_w pins nothing at @524, so
-  it is not derivable. Fix designed (an `ow_bhv` clause: every listed slot's @524 is a
-  `live_bhvs` symbol at offset 0), NOT threaded: in obj_w it would make 12 open rows ask
-  more (SKILL M23); still open. Its 95 states
+  **FOUND (2026-12-06 M22/M23), REPAIRED and PROVED (2026-12-24 M26): `begin_ok` ranged
+  over phantom oBehavior values** (obj_w pinned nothing at @524). obj_w now has `ow_bhv`:
+  every listed slot's @524 is a live script's block at offset 0, and the three compared
+  scripts are linked with a readable word 0; the start witness checks it (`ow_chk`: `bhv_b`,
+  `bh3_b`). `begin_ok` follows (`ObjStep.begin_g`). Newly asked, through INV_k, of 3 open
+  rows only: `native_res_on`, `pre_keep`, `post_keep`. `gsfr_w`, `sc_w`, `wd_w` get the clause
+  at their end memory as a premise, PROVED from their own footprints (BhvKeep). Its 95 states
   include bhvMario's head: at the start witness Mario is at bhvMario[0], so frame 1 really
   runs his init chain (SET_INT, OR_INT x2, SET_HITBOX 37/160 into @504/508, inside PhiW's
   Mario window). Those keeps are discharged against bhvMario's real VM states (clause sent
@@ -1978,12 +1980,8 @@ without pressing A".*
   11 after M19: `srf27_keep` and `sri_keep` proved, HsKeep; 8 after M21: `hbm_keep`,
   `par51_ok`, `la_keep` proved; 6 after M22: `hbo_keep`, `lcd_keep` proved.
   2 after M24: `set42_keep`, `addf_keep`, `sumf_keep`, `sit_keep` proved, all true as
-  stated, TyPosKeep; left: `begin_ok`, `gsfr_keep`. `begin_ok`
-  stays open: TRUE of real states (oBehavior is the spawned script's address) but obj_w
-  pins nothing at @524 (only `is_bhv` tests read it), so over GP it quantifies over
-  phantom oBehavior values; discharging it needs a new obj_w clause (oBehavior = a live
-  script's block at offset 0) carried through every keeper and the spawn row, plus a
-  permission fact for the three compared symbols' blocks).
+  stated, TyPosKeep. 1 after M26: `begin_ok` proved from the new obj_w clause `ow_bhv`;
+  left: `gsfr_w` = `gsfr_keep` with that clause at its end memory as a proved premise).
   **FOUND FALSE (2026-11-09): `set42_keep`, so `Hobj_cou_nt` / `Hobj_cou_t`
   and both capstones that take them are VACUOUS.** bhvPoleGrabbing's word 2 is
   SET_INT(oInteractType, POLE); words 3-4 SET_HITBOX(80, 1500); word 5 calls

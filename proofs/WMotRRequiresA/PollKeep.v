@@ -295,7 +295,7 @@ Proof.
     by (apply existsb_exists; exists x; split; [ exact Hin | apply Pos.eqb_refl ]).
   congruence.
 Qed.
-Lemma scr_not_ms : existsb (Pos.eqb level_update._gMarioStates) (map BhvVM.v_s BhvVM.vm_tab) = false.
+Lemma scr_not_ms : existsb (Pos.eqb level_update._gMarioStates) (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) = false.
 Proof. vm_compute. reflexivity. Qed.
 
 (* a slot offset is a slot index times the object size *)
@@ -575,7 +575,7 @@ Section OWK.
     (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
        Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
     (* no store into a script block (ow_scr, 2026-11-03) *)
-    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab) -> Genv.find_symbol ge s = Some b ->
+    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     (* the collision clauses (3j): kept, or re-made by the writer *)
     (forall pool rs, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
@@ -597,7 +597,7 @@ Section OWK.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj S1 (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh].
     assert (KG : forall id, In id ow_ids -> existsb (Pos.eqb id) ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -651,7 +651,7 @@ Section OWK.
       + intros k Hk. exact (coll_pin_eq ge pool Kp k (T4 k Hk)).
       + apply Kme; [ unfold ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity | exact T5 ].
       + apply Kme; [ unfold ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity | exact T6 ].
-    - exact (OW.scr_ok_ext ge m m' KSc Cscr).
+    - exact (OW.scr_ok_ext ge m m' (fun s b H => KSc s b (in_or_app _ _ _ (or_introl H))) Cscr).
     - (* 3e: Mario's flags, command and stack: slot fields past 96 *)
       intros k Hk Lg. rewrite Km in Lg.
       destruct (Cmact k Hk Lg) as ((f & Lf & Ef) & (b & Sb & (o & Lc) & Lst)).
@@ -755,6 +755,10 @@ Section OWK.
           try (intros j); try (intros _); try (apply (runs_eq ge pool Kp)); unfold OW.O_INTSTAT, OW.O_PARENT; apply Kp; sk_side. }
       apply (OW.rc_tie_ext ge pool m m' rs rs). intros j Hj.
       split; [ exact Hj | split; [ apply (runs_eq ge pool Kp) | split; [ apply Kp; sk_side | exact (fun H => H) ] ] ].
+    - (* BHV (2026-12-24): oBehavior, field 524 *)
+      apply (OW.bhv_w_ext ge pool m m' rs rs); [ | | exact Cbh ].
+      + intros j Hj. split; [ exact Hj | apply Kp; sk_side ].
+      + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
   Qed.
 
   Theorem obj_w_slots_c : forall (ge : genv) bm,
@@ -765,7 +769,7 @@ Section OWK.
     (OW.ctr_s_ok ge m -> OW.ctr_s_ok ge m') ->
     (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
        Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
-    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab) -> Genv.find_symbol ge s = Some b ->
+    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     (forall pool rs, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
        OW.ncoll_ok pool m rs -> OW.ncoll_ok pool m' rs) ->
@@ -795,7 +799,7 @@ Section OWK.
     (OW.ctr_s_ok ge m -> OW.ctr_s_ok ge m') ->
     (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
        Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
-    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab) -> Genv.find_symbol ge s = Some b ->
+    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
@@ -821,7 +825,7 @@ Section OWK.
     (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
        Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
     (* no store into a script block (ow_scr, 2026-11-03) *)
-    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab) -> Genv.find_symbol ge s = Some b ->
+    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
@@ -844,7 +848,7 @@ Section OWK.
     (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
        Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
     (* no store into a script block (ow_scr, 2026-11-03) *)
-    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab) -> Genv.find_symbol ge s = Some b ->
+    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
@@ -860,7 +864,7 @@ Section OWK.
     (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
        Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
     (* no store into a script block (ow_scr, 2026-11-03) *)
-    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab) -> Genv.find_symbol ge s = Some b ->
+    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
@@ -878,7 +882,7 @@ Section OWK.
     (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
        Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
     (* no store into a script block (ow_scr, 2026-11-03) *)
-    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab) -> Genv.find_symbol ge s = Some b ->
+    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
@@ -1042,7 +1046,7 @@ Section LINK.
     (forall id, In id ow_ids -> existsb (Pos.eqb id) Xs = false) ->
     existsb (Pos.eqb level_update._gMarioStates) Xs = false ->
     (* 2026-11-03: and no script block (ow_scr) *)
-    (forall id, In id (map BhvVM.v_s BhvVM.vm_tab) -> existsb (Pos.eqb id) Xs = false) ->
+    (forall id, In id (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> existsb (Pos.eqb id) Xs = false) ->
     fx lp bm Xs m m' -> OW.obj_w G bm m -> OW.obj_w G bm m'.
   Proof.
     intros Xs m m' HX Hn HS Hfx. apply obj_w_unch.
@@ -1088,7 +1092,7 @@ Section LINK.
       exact (lvl_w_fx0 srd_gvars m i (avoid_of srd_gvars lvl_rd_ids ltac:(vmr)) Hfx Hl).
     - exact (LevelKeep.fx_plat_still lp bm Hbm_sym srd_gvars m i ltac:(vmr) ltac:(vmr) Hfx).
     - exact (fx_obj_w srd_gvars m i (avoid_of ow_ids srd_gvars ltac:(vmr)) ltac:(vmr)
-               (avoid_of (map BhvVM.v_s BhvVM.vm_tab) srd_gvars ltac:(vmr)) Hfx).
+               (avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) srd_gvars ltac:(vmr)) Hfx).
   Qed.
 
   (* read_controller_inputs: GOAL 1's facts and A-freedom (PollFlank), and
@@ -1124,6 +1128,6 @@ Section LINK.
         (avoid_of PollFlank.rci_gvars aud_ls_ids ltac:(vm_compute; reflexivity)) Hl Hfx Hcw').
     - exact (LevelKeep.fx_plat_still lp bm Hbm_sym PollFlank.rci_gvars i m0 ltac:(vmr) ltac:(vmr) Hfx).
     - exact (fx_obj_w PollFlank.rci_gvars i m0 (avoid_of ow_ids PollFlank.rci_gvars ltac:(vmr)) ltac:(vmr)
-               (avoid_of (map BhvVM.v_s BhvVM.vm_tab) PollFlank.rci_gvars ltac:(vmr)) Hfx).
+               (avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) PollFlank.rci_gvars ltac:(vmr)) Hfx).
   Qed.
 End LINK.

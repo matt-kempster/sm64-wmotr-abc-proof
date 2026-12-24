@@ -2077,6 +2077,28 @@ all in `Unwired/`, and the theorem moved nowhere. See
        TRAP: a Qed over `existsb _ OW.sp_scripts` rewritten under vm_tab does not
        end (the kernel unfolds the table); prove it over variables and
        instantiate (RestKeep.cls_gen).
+       2026-12-24 M26 begin_ok: REPAIRED and PROVED (M23's phantom oBehavior);
+       ghost_keeps_r 2 -> 1 (left: gsfr_w).  obj_w has the new ow_core field
+       ow_bhv : bhv_w: every listed slot's @524 = Vptr (block of a bhv_ids
+       script) 0, and bh3_ok: the three scripts BEGIN compares are linked and
+       word 0 loads.  bhv_ids = live_bhvs minus its data symbols (meshes, anim
+       tables).  Boot: ow_chk checks both (bhv_b, bh3_b).  ObjStep.begin_g.
+       DESIGN USED (not M23's core split, no GP / INVk restatement): the clause
+       sits in obj_w, and the open rows whose own footprint decides it take it
+       at their END memory as a premise BW, supplied by proof: gsfr_w
+       (BhvKeep.bw_sfp, by ObjRows.gsfr_of_w), sc_w (bw_sc, sc_of_w), wd_w
+       (bw_wd, wd_of_w).  Asked more: native_res_on (open_sites), pre_keep,
+       post_keep = 3.  bw_spawn: y524 follows create_object's stored fact
+       through the real tail code (fx_y / fxc_y); sc_live (vm): a live state's
+       SPAWN_CHILD names a bhv_ids script.  The an / dtf keepers (ObjFldLo,
+       TyPosKeep) carry the clause unchanged.  ow_scr's footprint lists are now
+       vm_tab's scripts ++ BH3.
+       TRAP: the Qed of a lemma that rewrites a forallb over vm_tab / live_bhvs
+       ran 49 min; BhvKeep.sc_gen (variable lists), sc_live instantiates.
+       Never convert `In x bhv_ids` to `In x (filter ..)`: ObjWorld.bhv_ids_eq.
+       A native that writes @524 (cur_obj_set_behavior: bhvYellowCoin only,
+       ycoin_bhv) must store a bhv_ids script: part of native_res_on now.
+       GREEN (full build, audit clean, unwired OK).  NEXT: sc_w / wd_w, gsfr_w.
        TRAP: `build.sh X.vo` without `-f CoqMakefile` says "Nothing to be done"
        and rc=0 (the top Makefile has no .vo rule): nothing was checked.  Use
        `build.sh CoqMakefile` (after a _CoqProject change), then

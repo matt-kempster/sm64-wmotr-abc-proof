@@ -223,7 +223,7 @@ Definition pinned_scripts : list ident :=
    ring other than the collision objects' 9 and 11, and a dry script when
    the ring is 12 *)
 Definition child_cls (c : ident) (i : nat) : Prop :=
-  In c OW.live_bhvs
+  In c OW.live_bhvs /\ In c OW.bhv_ids
   /\ (exists st, In st BhvVM.vm_tab /\ BhvVM.v_s st = c /\ BhvVM.v_i st = 0%nat /\ BhvVM.v_k st = [])
   /\ ~ In c pinned_scripts
   /\ i <> 9%nat /\ i <> 11%nat
@@ -360,7 +360,7 @@ Theorem obj_w_spawn : forall (ge : genv) bm pool la fl gol gmo sdp gdi m m' rs k
   (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
      Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
   (* the scripts *)
-  (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab) -> Genv.find_symbol ge s = Some b ->
+  (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ OW.BH3) -> Genv.find_symbol ge s = Some b ->
      forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
   (* every other slot *)
   (forall j, j <> k -> forall ch off, 104 <= off -> off + size_chunk ch <= OW.OSZ ->
@@ -368,10 +368,10 @@ Theorem obj_w_spawn : forall (ge : genv) bm pool la fl gol gmo sdp gdi m m' rs k
   OW.ow_core ge pool la fl gol gmo sdp gdi bm m' (ObjRing.upd rs i (nth i rs [] ++ [k])) fs.
 Proof.
   intros ge bm pool la fl gol gmo sdp gdi m m' rs k fs i c bsc S1 S2 S4 S5 S6 C Rk Hi
-    (Clive & (st0 & Hst0 & Es0 & Ei0 & Ek0) & Nc & N9 & N11 & C12) Hbsc (Fsurf & Fused & Fcoin) R' F' G' Sp
+    (Clive & Cbhv & (st0 & Hst0 & Es0 & Ei0 & Ek0) & Nc & N9 & N11 & C12) Hbsc (Fsurf & Fused & Fcoin) R' F' G' Sp
     K KN Kbm KSc SK.
   destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2].
+                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh].
   pose proof Sp as (Lcmd & Lsx & Lbh & (tk & Lit & Itk & Tk1 & Tk2) & Lrt & Lnc & Lpar).
   assert (Hpl : pool <> la).
   { intros E. subst la. refine (Genv.global_addresses_distinct ge _ S1 S2 eq_refl). vm_compute. discriminate. }
@@ -661,4 +661,11 @@ Proof.
       { exfalso. revert Hb. apply NB. unfold pinned_scripts; cbn [In]; inl. }
       pose proof (Nn j Hj) as Nj. rewrite (runs_u ge pool m m' j (SK j Nj)).
       exact (Th j Hj (is_bhv_u' ge pool m m' j (SK j Nj) _ Hb)).
+  - (* BHV: the child's oBehavior is its script (spawned's third fact) *)
+    destruct Cbh as (B1 & B3). split.
+    + intros j Hj. apply Inw in Hj as [-> | Hj].
+      * exists c. split; [ exact Cbhv | exists bsc; split; [ exact Hbsc | exact (proj1 (proj2 (proj2 Sp))) ] ].
+      * apply (OW.bhv_at_eq ge pool m m' j); [ apply (SK j (Nn j Hj)); ks | exact (B1 j Hj) ].
+    + apply (OW.bh3_ok_ext ge m m'); [ | exact B3 ].
+      intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
 Qed.

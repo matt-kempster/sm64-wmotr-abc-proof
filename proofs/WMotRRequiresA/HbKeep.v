@@ -411,7 +411,7 @@ Section DB.
     (OW.ctr_s_ok ge m -> OW.ctr_s_ok ge m') ->
     (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
        Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
-    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab) -> Genv.find_symbol ge s = Some b ->
+    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
@@ -427,7 +427,7 @@ Section DB.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh].
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -481,7 +481,7 @@ Section DB.
       + intros k Hk. exact (coll_pin_d k (T4 k Hk)).
       + apply Kme; [ iow | vm_compute; reflexivity | exact T5 ].
       + apply Kme; [ iow | vm_compute; reflexivity | exact T6 ].
-    - exact (OW.scr_ok_ext ge m m' KSc Cscr).
+    - exact (OW.scr_ok_ext ge m m' (fun s b H => KSc s b (in_or_app _ _ _ (or_introl H))) Cscr).
     - (* Mario's flags, command and stack: off the hole *)
       intros k Hk Lg. rewrite Km in Lg.
       destruct (Cmact k Hk Lg) as ((f & Lf & Ef) & (b & Sb & (o & Lc) & Lst)).
@@ -569,6 +569,10 @@ Section DB.
            split; [ exact Hj | split; [ apply runs_d | split; [ apply Kd; sd | exact (fun H => H) ] ] ]. }
       2: exact (rcount_d rs).
       intros c Hc Cc. exact (conj Hc (coin2_at_d c Cc)).
+    - (* BHV (2026-12-24): oBehavior, field 524 *)
+      apply (OW.bhv_w_ext ge pool m m' rs rs); [ | | exact Cbh ].
+      + intros j Hj. split; [ exact Hj | apply Kd; sd ].
+      + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
   Qed.
 End DB.
 
@@ -1317,9 +1321,9 @@ Section HB.
       intros b Hs ch' z. apply (LOs _ b ch' z Hs); vm_compute; discriminate. }
     assert (Kbm : forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
               Mem.load Mint32 m1 bm z = Mem.load Mint32 g bm z) by (intros z _; apply LObm).
-    assert (KSc : forall s b, In s (map v_s vm_tab) -> Genv.find_symbol G s = Some b ->
+    assert (KSc : forall s b, In s (map v_s vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol G s = Some b ->
               forall ch' z, Mem.load ch' m1 b z = Mem.load ch' g b z).
-    { intros s b Hin Hs ch' z. destruct (ObjExit.scr_ids_ne s Hin) as (_ & N2). exact (LOs s b ch' z Hs N2). }
+    { intros s b Hin Hs ch' z. destruct (ObjExit.scr_ids_ne3 s Hin) as (_ & N2). exact (LOs s b ch' z Hs N2). }
     exact (obj_w_hb g m1 G pool k0 LPs HD HY Htp Hpool bm K KS KC Kbm KSc How).
   Qed.
 

@@ -200,6 +200,22 @@ Proof.
     rewrite B in A2. discriminate A2.
 Qed.
 
+(* the same with the three BH3 symbols (2026-12-24) *)
+Lemma scr_ids_ne3 : forall s, In s (map v_s vm_tab ++ ObjWorld.BH3) ->
+  s <> BhvStep.BS._gCurBhvCommand /\ s <> OLP._gObjectPool.
+Proof.
+  intros s Hin.
+  assert (A1 : existsb (Pos.eqb BhvStep.BS._gCurBhvCommand) (map v_s vm_tab ++ ObjWorld.BH3) = false) by (vm_compute; reflexivity).
+  assert (A2 : existsb (Pos.eqb OLP._gObjectPool) (map v_s vm_tab ++ ObjWorld.BH3) = false) by (vm_compute; reflexivity).
+  split; intros E; subst s.
+  - assert (B : existsb (Pos.eqb BhvStep.BS._gCurBhvCommand) (map v_s vm_tab ++ ObjWorld.BH3) = true)
+      by (apply existsb_exists; exists BhvStep.BS._gCurBhvCommand; split; [ exact Hin | apply Pos.eqb_refl ]).
+    rewrite B in A1. discriminate A1.
+  - assert (B : existsb (Pos.eqb OLP._gObjectPool) (map v_s vm_tab ++ ObjWorld.BH3) = true)
+      by (apply existsb_exists; exists OLP._gObjectPool; split; [ exact Hin | apply Pos.eqb_refl ]).
+    rewrite B in A2. discriminate A2.
+Qed.
+
 (* ---------------------------------------------------------------------- *)
 (* 3. The exit.                                                            *)
 (* ---------------------------------------------------------------------- *)
@@ -518,9 +534,9 @@ Section EX.
       intros b Hs ch z. apply (LOs _ b ch z Hs); vm_compute; discriminate. }
     assert (Kbm : forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
               Mem.load Mint32 m2 bm z = Mem.load Mint32 g bm z) by (intros z _; apply LObm).
-    assert (KSc : forall s b, In s (map v_s vm_tab) -> Genv.find_symbol G s = Some b ->
+    assert (KSc : forall s b, In s (map v_s vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol G s = Some b ->
               forall ch z, Mem.load ch m2 b z = Mem.load ch g b z).
-    { intros s b Hin Hs ch z. destruct (scr_ids_ne s Hin) as (N1 & N2). exact (LOs s b ch z Hs N1 N2). }
+    { intros s b Hin Hs ch z. destruct (scr_ids_ne3 s Hin) as (N1 & N2). exact (LOs s b ch z Hs N1 N2). }
     assert (KNC : forall rs, OW.ncoll_ok pool g rs -> OW.ncoll_ok pool m2 rs).
     { intros rs Cn k Hk. destruct (Cn k Hk) as (n & Ln & Rn). exists n. split; [ | exact Rn ].
       unfold OW.O_NCOLL in *. rewrite LPs; [ exact Ln | lia | cbn [size_chunk]; unfold OW.OSZ; lia | right; left; cbn [size_chunk]; lia ]. }

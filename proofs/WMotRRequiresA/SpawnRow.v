@@ -158,25 +158,25 @@ Definition ws_ok2 (ws : list ident) : bool :=
 (* ---- which script may be a child, computed ---- *)
 (* over variable tables: with the real ones in the term the Qed conversion
    unfolds them and does not end *)
-Definition child_okt (live pins l12 : list ident) (tab : list vst) (c : ident) (i : nat) : bool :=
-  existsb (Pos.eqb c) live && existsb (vst_eqb {| v_s := c; v_i := 0; v_k := [] |}) tab
+Definition child_okt (live scrs pins l12 : list ident) (tab : list vst) (c : ident) (i : nat) : bool :=
+  existsb (Pos.eqb c) live && existsb (Pos.eqb c) scrs && existsb (vst_eqb {| v_s := c; v_i := 0; v_k := [] |}) tab
   && negb (existsb (Pos.eqb c) pins) && negb (Nat.eqb i 9) && negb (Nat.eqb i 11)
   && (negb (Nat.eqb i 12) || existsb (Pos.eqb c) l12).
 Definition child_ok : ident -> nat -> bool :=
-  child_okt OW.live_bhvs SpawnOw.pinned_scripts ObjCensus.live12 vm_tab.
+  child_okt OW.live_bhvs OW.bhv_ids SpawnOw.pinned_scripts ObjCensus.live12 vm_tab.
 
 Lemma ex_in : forall c l, existsb (Pos.eqb c) l = true -> In c l.
 Proof. intros c l H. apply existsb_exists in H as (x & Hx & E). apply Pos.eqb_eq in E. subst x. exact Hx. Qed.
 
-Lemma child_okt_cls : forall live pins l12 tab c i, child_okt live pins l12 tab c i = true ->
-  In c live /\ (exists st, In st tab /\ v_s st = c /\ v_i st = 0%nat /\ v_k st = [])
+Lemma child_okt_cls : forall live scrs pins l12 tab c i, child_okt live scrs pins l12 tab c i = true ->
+  In c live /\ In c scrs /\ (exists st, In st tab /\ v_s st = c /\ v_i st = 0%nat /\ v_k st = [])
   /\ ~ In c pins /\ i <> 9%nat /\ i <> 11%nat /\ (i = 12%nat -> In c l12).
 Proof.
-  intros live pins l12 tab c i H. unfold child_okt in H.
+  intros live scrs pins l12 tab c i H. unfold child_okt in H.
   apply andb_prop in H as [H A6]. apply andb_prop in H as [H A5]. apply andb_prop in H as [H A4].
-  apply andb_prop in H as [H A3]. apply andb_prop in H as [A1 A2].
+  apply andb_prop in H as [H A3]. apply andb_prop in H as [H A2]. apply andb_prop in H as [A1 A7].
   apply negb_true_iff in A3, A4, A5. apply Nat.eqb_neq in A4, A5.
-  split; [ exact (ex_in _ _ A1) | split; [ | split; [ | split; [ exact A4 | split; [ exact A5 | ] ] ] ] ].
+  split; [ exact (ex_in _ _ A1) | split; [ exact (ex_in _ _ A7) | split; [ | split; [ | split; [ exact A4 | split; [ exact A5 | ] ] ] ] ] ].
   - apply existsb_exists in A2 as (st & Hst & E). apply BhvStep.vst_eqb_eq in E. subst st.
     exact (ex_intro _ _ (conj Hst (conj eq_refl (conj eq_refl eq_refl)))).
   - intros Hin. assert (T : existsb (Pos.eqb c) pins = true)
@@ -185,7 +185,7 @@ Proof.
   - intros ->. rewrite Nat.eqb_refl in A6. exact (ex_in _ _ A6).
 Qed.
 Lemma child_ok_cls : forall c i, child_ok c i = true -> SpawnOw.child_cls c i.
-Proof. exact (child_okt_cls OW.live_bhvs SpawnOw.pinned_scripts ObjCensus.live12 vm_tab). Qed.
+Proof. exact (child_okt_cls OW.live_bhvs OW.bhv_ids SpawnOw.pinned_scripts ObjCensus.live12 vm_tab). Qed.
 
 (* ---------------------------------------------------------------------- *)
 (* 3. The ghost step                                                       *)
@@ -577,7 +577,7 @@ Definition sc_chk (live : list ident) (tab : list vst) (chk : ident -> nat -> bo
         | Some (Init_int32 n) => chk c (Z.to_nat (ObjMake.bhv_list n)) | _ => false end
     | _ => false end) tab.
 Lemma sc_chk_ok : sc_chk OW.live_bhvs vm_tab
-  (child_okt OW.live_bhvs SpawnOw.pinned_scripts ObjCensus.live12 vm_tab) = true.
+  (child_okt OW.live_bhvs OW.bhv_ids SpawnOw.pinned_scripts ObjCensus.live12 vm_tab) = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma sc_chk_st : forall live tab chk, sc_chk live tab chk = true ->
   forall st w c n, In st tab -> In (v_s st) live -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 28 ->

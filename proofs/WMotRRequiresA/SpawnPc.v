@@ -49,12 +49,12 @@ Definition misc_ids : list ident :=
 Definition notin (l : list ident) (g : ident) : bool := negb (existsb (Pos.eqb g) l).
 Definition ws_ok (ws : list ident) : bool :=
   forallb (fun g => notin core_ids g && notin lvl_rd_ids g && notin misc_ids g && notin PollKeep.ow_ids g
-                    && notin (map BhvVM.v_s BhvVM.vm_tab) g) ws.
+                    && notin (map BhvVM.v_s BhvVM.vm_tab ++ OW.BH3) g) ws.
 (* the two script handlers' globals: the script cursor, the random seed *)
 Lemma ws2_ok : ws_ok [behavior_script._gCurBhvCommand; behavior_script._gRandomSeed16] = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma links_ok : forallb (fun g => notin core_ids g && notin lvl_rd_ids g && notin misc_ids g
-                    && notin (map BhvVM.v_s BhvVM.vm_tab) g) links3 = true.
+                    && notin (map BhvVM.v_s BhvVM.vm_tab ++ OW.BH3) g) links3 = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma notin_ne : forall l g, notin l g = true -> forall x, In x l -> x <> g.
@@ -156,7 +156,7 @@ Section PC.
     - exact (notin_ne _ _ (H1 id Hx) id Hin eq_refl).
   Qed.
   Lemma ws_and : forall x, In x ws -> notin core_ids x = true /\ notin lvl_rd_ids x = true /\ notin misc_ids x = true
-    /\ notin PollKeep.ow_ids x = true /\ notin (map BhvVM.v_s BhvVM.vm_tab) x = true.
+    /\ notin PollKeep.ow_ids x = true /\ notin (map BhvVM.v_s BhvVM.vm_tab ++ OW.BH3) x = true.
   Proof.
     intros x Hx. pose proof (proj1 (forallb_forall _ _) Hws x Hx) as A. cbv beta in A.
     apply andb_prop in A as [A A5]. apply andb_prop in A as [A A4]. apply andb_prop in A as [A A3].
@@ -287,7 +287,7 @@ Section PC.
     - exact LDy.
     - intros z _. apply LBM.
     - intros s b Hin Hs. apply (LGs s b Hs).
-      + intros ->. refine (notin_ne (map BhvVM.v_s BhvVM.vm_tab) OLP._gObjectPool _ _ Hin eq_refl). vm_compute. reflexivity.
+      + intros ->. refine (notin_ne (map BhvVM.v_s BhvVM.vm_tab ++ OW.BH3) OLP._gObjectPool _ _ Hin eq_refl). vm_compute. reflexivity.
       + refine (xs_av _ _ _ s Hin); [ intros x Hx; exact (proj2 (proj2 (proj2 (proj2 (ws_and x Hx))))) | vm_compute; reflexivity ].
     - intros j Nj ch off A B. apply LP; [ exact Nj | lia | exact B | right; right; exact A ].
   Qed.
