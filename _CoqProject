@@ -452,6 +452,7 @@ proofs/WMotRRequiresA/LcdKeep.v
 proofs/WMotRRequiresA/TyPosKeep.v
 proofs/WMotRRequiresA/FfhGhost.v
 proofs/WMotRRequiresA/RestKeep.v
+proofs/WMotRRequiresA/SpawnRow.v
 proofs/WMotRRequiresA/ObjStep.v
 proofs/WMotRRequiresA/TerCtrCensus.v
 proofs/WMotRRequiresA/NativeVmCensus.v

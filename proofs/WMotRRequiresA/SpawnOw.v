@@ -26,7 +26,7 @@
 
 From Coq Require Import ZArith List Lia Bool Permutation.
 From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Globalenvs Ctypes Clight ClightBigstep.
-From SM64.Generated Require object_list_processor debug behavior_script surface_load area behavior_data macro_special_objects.
+From SM64.Generated Require object_list_processor debug behavior_script surface_load area behavior_data macro_special_objects level_update.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ObjCensus FloorList BhvVM.
 Import ListNotations.
@@ -256,12 +256,21 @@ Definition no_surf_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
     In (Vptr P o) l -> OW.in_sp (Ptrofs.unsigned o) = true ->
     Mem.load Mint32 m P (Ptrofs.unsigned o + OW.S_OBJ) <> Some (OW.slot_v pool k).
 
+(* a slot with bhvRedCoin's behavior at coin #2's position: obj_w's coin2_at
+   without the cells a running object's script cursor holds *)
+Definition coin2_near (ge : genv) (pool : block) (m : mem) (c : Z) : Prop :=
+  OW.is_bhv ge pool m c OW.REDS /\ OW.can_pos m pool (c * OW.OSZ) OW.C2X OW.C2Y OW.C2Z.
+
 Definition fresh_ok (ge : genv) (pool bm : block) (m : mem) (rs : list (list Z)) (k : Z) : Prop :=
   no_surf_at ge pool m k
   /\ (forall a, Mem.load Mint32 m bm 12 = Some (Vint a) -> In (Int.unsigned a) used_acts ->
         Mem.load Mint32 m bm USED_OFF <> Some (OW.slot_v pool k))
-  /\ (forall c, In c (concat rs) -> OW.coin2_at ge pool m c ->
+  /\ (forall c, In c (concat rs) -> coin2_near ge pool m c ->
         Mem.load Mint32 m pool (c * OW.OSZ + OW.O_PARENT) <> Some (OW.slot_v pool k)).
+
+(* the same, gMarioStates by name (BhvStep's rows) *)
+Definition fresh (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) (k : Z) : Prop :=
+  forall bm, Genv.find_symbol ge level_update._gMarioStates = Some bm -> fresh_ok ge pool bm m rs k.
 
 (* the scripts are distinct symbols *)
 Lemma runs_child : forall (ge : genv) pool m k c bsc id,
@@ -613,7 +622,7 @@ Proof.
     destruct Cc2 as ((c2 & Hc2 & Cc) & Rc & Tc & (hs & Hhs & Chs) & Th).
     split; [ | split; [ | split; [ | split ] ] ].
     + exists c2. split; [ apply Inw; right; exact Hc2 | ].
-      pose proof (Nn c2 Hc2) as N2. pose proof (Fcoin c2 Hc2 Cc) as Fp.
+      pose proof (Nn c2 Hc2) as N2. pose proof (Fcoin c2 Hc2 (conj (proj1 (proj2 Cc)) (proj1 (proj2 (proj2 Cc))))) as Fp.
       destruct Cc as (R2 & (b & Hb & B) & (Px & Py & Pz) & F & S & P).
       split; [ rewrite (runs_u ge pool m m' c2 (SK c2 N2)); exact R2 | ].
       split; [ exists b; rewrite (SK c2 N2) by ks; exact (conj Hb B) | ].
