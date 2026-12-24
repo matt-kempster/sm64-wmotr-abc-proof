@@ -323,6 +323,7 @@ proofs/WMotRRequiresA/GeoFoot.v
 proofs/WMotRRequiresA/GeoCalls.v
 proofs/WMotRRequiresA/SquishGap.v
 proofs/WMotRRequiresA/SquishData.v
+proofs/WMotRRequiresA/SquishStart.v
 proofs/WMotRRequiresA/SquishFlags.v
 proofs/WMotRRequiresA/UmiSplit.v
 proofs/WMotRRequiresA/GeoSquish.v

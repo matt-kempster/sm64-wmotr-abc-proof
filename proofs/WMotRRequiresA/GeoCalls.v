@@ -348,7 +348,7 @@ Proof.
                 Hbr V (fun b S => conj (Hsr b (stc_st b S))
                                        (fun E => Nbm (eq_ind b (is_static ge) (stc_st b S) bm E)))
                 (fun id bp Hi Hs => w_part m id bp W Hi Hs)
-                (fun hd Hh => w_wf m hd W Hh) H) as (_ & _ & Lf & (U & P) & _ & _).
+                (fun hd Hh => w_wf m hd W Hh) H) as (h0 & _ & Lf & (U & P) & _ & _).
   split.
   - split; [| exact P].
     eapply Mem.unchanged_on_implies; [exact U |].
@@ -434,11 +434,11 @@ Proof.
   apply RA.seq_inv in X4 as [(q5 & qe5 & qm5 & q6 & X5 & X6) | (_ & Xn)]; [| congruence].
   apply RA.set_inv in X5 as (zv & Ez & -> & -> & _).
   assert (Lx : Mem.load Mfloat32 mA bm 60 = Some xv).
-  { eapply ev_idx in Ex; [exact Ex |].
+  { refine (ev_idx _ _ _ _ bm (Ptrofs.repr 60) _ _ _ Ex).
     rewrite PTree.gso by (intros HH; discriminate HH). rewrite PTree.gso by (intros HH; discriminate HH).
     apply PTree.gss. }
   assert (Lz : Mem.load Mfloat32 mA bm 68 = Some zv).
-  { eapply ev_idx in Ez; [exact Ez |].
+  { refine (ev_idx _ _ _ _ bm (Ptrofs.repr 60) _ _ _ Ez).
     rewrite PTree.gso by (intros HH; discriminate HH). rewrite PTree.gso by (intros HH; discriminate HH).
     rewrite PTree.gso by (intros HH; discriminate HH). apply PTree.gss. }
   apply RA.call_inv in X6 as (tya & tyr & cc & vf & vargs & fd & vr1 & Hcf & Evf & Eal & Hff & _ & Hcall & -> & _).
@@ -526,7 +526,7 @@ Lemma cls_memid : forall m vargs t m' vr,
   eval_funcall function_entry2 ge m (Internal mario.f_mario_get_floor_class) vargs t m' vr -> m' = m.
 Proof.
   intros m vargs t m' vr H.
-  destruct (ProRows.fc_entry ge m _ _ _ _ _ eq_refl H) as (le & le' & t' & out & _ & X).
+  destruct (ProRows.fc_entry ge m mario.f_mario_get_floor_class _ _ _ _ eq_refl H) as (le & le' & t' & out & _ & X).
   exact (nc_walk _ _ _ _ _ _ _ _ _ X cls_nc).
 Qed.
 
