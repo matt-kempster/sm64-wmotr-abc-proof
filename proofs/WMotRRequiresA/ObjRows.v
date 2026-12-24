@@ -1089,7 +1089,8 @@ Section Rows.
      @2) are PROVED for the objects step's ghost facts (ObjStep.bb_g /
      dr_g, from ObjGfl); the window fields and SCALE too (ObjStep) *)
   (* SET_INT's keep at its one read field, 42 (oInteractType: the pole /
-     cannon pins, BhvStep.set42); its other fields are windows (ObjStep.set_g) *)
+     cannon pins, BhvStep.set42; PROVED M24, ObjStep.set42_g); its other
+     fields are windows (ObjStep.set_g) *)
   Definition set42_keep : Prop := forall m st w m1, ~ ObjInv.Wp st -> GP m -> In st vm_tab -> Qk st ->
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 16 -> byte2 w = 42 ->
     Mem.store Mint32 m pool (oc + 136 + 4 * 42) (Vint (BhvStep.s16_of w)) = Some m1 -> GP m1.
@@ -1153,10 +1154,7 @@ Section Rows.
     Mem.store Mfloat32 m1 pool (oc + 508) (Vsingle (Float32.of_int (Int.repr 160))) = Some m2 -> GP m2.
 
   Definition ghost_keeps_r : Prop :=
-    set42_keep /\ BhvStep.addf_keep pool oc GPc Qk /\ BhvStep.sumf_keep pool oc GPi Qk
-    /\ BhvStep.sit_keep pool oc GPi Qk
-    /\ BhvStep.begin_ok lp pool oc GPi Qk
-    /\ gsfr_keep.
+    BhvStep.begin_ok lp pool oc GPi Qk /\ gsfr_keep.
 
   (* the keeps PROVED in ObjStep (bb / dr: ObjGfl; setf / addi / ori /
      atex / home / phys: ObjFld + FieldWinCensus; scale: ObjFldLo, the
@@ -1170,7 +1168,8 @@ Section Rows.
      par51 (M21: obj_w's par_ok), la (M21: a SafeB symbol's address
      into window field 38), hbo (M22: HbKeep's hole widened to
      [504, 524), the 1-Up scripts' slots run no special script) and lcd
-     (M22: LcdKeep, the lid's / box's own mesh into @536) are this
+     (M22: LcdKeep, the lid's / box's own mesh into @536), set42 / addf /
+     sumf / sit (M24: TyPosKeep, the interact type and the position) are this
      lemma's arguments; ghost_keeps_r is what is still asked *)
 
   Lemma ghost_keeps_of : BhvStep.set_keep pool oc GPn Qk ->
@@ -1182,10 +1181,11 @@ Section Rows.
     BhvStep.hb_keep pool oc GPn Qk ->
     BhvStep.par51_ok pool oc GPi Qk -> BhvStep.la_keep lp pool oc GPi Qk ->
     BhvStep.hbo_keep pool oc GPi Qk -> BhvStep.lcd_keep lp pool oc GPi Qk ->
+    BhvStep.addf_keep pool oc GPc Qk -> BhvStep.sumf_keep pool oc GPi Qk -> BhvStep.sit_keep pool oc GPi Qk ->
     ghost_keeps_r -> ghost_keeps.
   Proof.
-    intros K16 K33 K53 K14 K15 K17 K52 K51 K45 K48 K50 K29 K19 K20 K21 K35 K51p K39 K43 K42
-      (_ & K13 & K31 & K47 & K0 & Ksfr).
+    intros K16 K33 K53 K14 K15 K17 K52 K51 K45 K48 K50 K29 K19 K20 K21 K35 K51p K39 K43 K42 K13 K31 K47
+      (K0 & Ksfr).
     repeat (apply conj; [ eassumption | ]). exact Ksfr.
   Qed.
 
