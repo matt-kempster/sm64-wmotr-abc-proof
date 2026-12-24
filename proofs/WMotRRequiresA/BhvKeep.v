@@ -10,8 +10,8 @@
 (* BW lp m is the clause read off m alone (its own rings).  It is PROVED   *)
 (* here across each still-open row of the dispatch loop from the footprint *)
 (* the row's own statement gives, and handed to the row as a premise at    *)
-(* its end memory (ObjRows: set42, addf, sumf, sit, gsfr; sc, wd, an, dtf),*)
-(* so none of those rows asks anything new:                                *)
+(* its end memory (ObjRows: gsfr_w; sc_w, wd_w, an_w, dtf_w), so none of   *)
+(* those rows asks anything new:                                           *)
 (*   bw_off     stores into a slot off the links and @524;                 *)
 (*   bw_unch    any change off the links, the heads, @524, the 3 scripts;  *)
 (*   bw_sfp     a bulk native's SFR' (@524 is an XBn window);              *)
@@ -566,17 +566,6 @@ Section ROWS.
   Proof.
     intros s m (_ & _ & _ & _ & g & HG & _).
     destruct (ObjInv.gps_g0 lp bm bc0 oc0 SafeB pool oc st0 X s g HG) as (g0 & HP & _). exact (pobj_la g0 HP).
-  Qed.
-
-  (* one store at a field below 81 of slot k of a Pobjl memory *)
-  Lemma bw_fld : forall g ch f v g1, Pobjl g -> 0 <= f <= 80 -> size_chunk ch <= 4 ->
-    Mem.store ch g pool (oc + 136 + 4 * f) v = Some g1 -> BW lp g1.
-  Proof.
-    intros g ch f v g1 HP Hf Hc S. destruct (pobj_la g HP) as (la & Hla).
-    replace (oc + 136 + 4 * f) with (oc + (136 + 4 * f)) in S by lia.
-    apply (bw_off lp pool la Hpool Hla ch g k _ v g1 S (ObjInv.sym_valid lp bm bc0 oc0 SafeB g _ _ HP Hpool)
-             (ObjInv.sym_valid lp bm bc0 oc0 SafeB g _ _ HP Hla)); try (unfold OW.OSZ; lia).
-    exact (bw_P lp bm bc0 oc0 SafeB g HP).
   Qed.
 
   Lemma st_vb : forall ch m b z v m1 b', Mem.store ch m b z v = Some m1 -> Mem.valid_block m b' -> Mem.valid_block m1 b'.

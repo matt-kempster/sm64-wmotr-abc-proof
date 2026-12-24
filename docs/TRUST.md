@@ -1948,7 +1948,8 @@ without pressing A".*
   (`win_op`: every reachable word of these writes a window field; PARENT_BIT_CLEAR's
   parent is a whole slot by obj_w's `par_ok`), and SET_INT's except at field 42
   (`set_op`: its fields are 5 -- bytes both frames already exclude -- 42, or a window);
-  SET_INT is asked only as `ObjRows.set42_keep` (oInteractType: the pole / cannon pins).
+  SET_INT is asked only as `ObjRows.set42_keep` (oInteractType: the pole / cannon pins;
+  PROVED 2026-12-24 M24, `ObjStep.set42_g`).
   `ObjRows.ghost_keeps_r` now asks 16 keeps.
   **SCALE proved (2026-11-09).** cur_obj_scale's three f32 stores into
   header.gfx.scale (bytes 44..56) keep the ghost (`ObjStep.scale_g`, over
@@ -1972,7 +1973,9 @@ without pressing A".*
   (obj_mark_for_deletion stores the same 0). `ghost_keeps_r` now asks 14
   (13 after M18: `sir_keep` proved, `srf_keep` narrowed to `srf27_keep`;
   11 after M19: `srf27_keep` and `sri_keep` proved, HsKeep; 8 after M21: `hbm_keep`,
-  `par51_ok`, `la_keep` proved; 6 after M22: `hbo_keep`, `lcd_keep` proved. `begin_ok`
+  `par51_ok`, `la_keep` proved; 6 after M22: `hbo_keep`, `lcd_keep` proved.
+  2 after M24: `set42_keep`, `addf_keep`, `sumf_keep`, `sit_keep` proved, all true as
+  stated, TyPosKeep; left: `begin_ok`, `gsfr_keep`. `begin_ok`
   stays open: TRUE of real states (oBehavior is the spawned script's address) but obj_w
   pins nothing at @524 (only `is_bhv` tests read it), so over GP it quantifies over
   phantom oBehavior values; discharging it needs a new obj_w clause (oBehavior = a live

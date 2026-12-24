@@ -2420,8 +2420,15 @@ Proof. vm_compute. reflexivity. Qed.
 
 (* the live scripts proper: live_bhvs also holds a few data symbols the
    closure walked over (two meshes, five animation tables), no behavior *)
-Definition bhv_ids : list ident :=
-  filter (fun x => match BhvVM.words x with Init_int32 _ :: _ => true | _ => false end) live_bhvs.
+Definition is_scr (x : ident) : bool := match BhvVM.words x with Init_int32 _ :: _ => true | _ => false end.
+Definition bhv_ids : list ident := filter is_scr live_bhvs.
+
+(* PERF TRAP: any conversion of `In x bhv_ids` with `In x (filter ..)`
+   evaluates the lists; go by the equation *)
+Lemma bhv_ids_eq : bhv_ids = filter is_scr live_bhvs.
+Proof. unfold bhv_ids. exact eq_refl. Qed.
+Lemma bhv_ids_in : forall x, In x bhv_ids -> In x live_bhvs /\ is_scr x = true.
+Proof. intros x Hx. rewrite bhv_ids_eq in Hx. exact (proj1 (filter_In is_scr x live_bhvs) Hx). Qed.
 
 Lemma bhv_ids_scr_b : forallb (fun x => existsb (Pos.eqb x) (map BhvVM.v_s BhvVM.vm_tab)) bhv_ids = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -2430,17 +2437,17 @@ Lemma bhv_ids_ok : forall x, In x bhv_ids -> In x (map BhvVM.v_s BhvVM.vm_tab)
   /\ exists n, nth_error (BhvVM.words x) 0 = Some (Init_int32 n).
 Proof.
   intros x Hx. split; [ exact (forallb_existsb_incl _ _ bhv_ids_scr_b x Hx) | ].
-  apply filter_In in Hx as (_ & H). destruct (BhvVM.words x) as [| d l]; [ discriminate H | ].
+  destruct (bhv_ids_in x Hx) as (_ & H). unfold is_scr in H. destruct (BhvVM.words x) as [| d l]; [ discriminate H | ].
   destruct d; try discriminate H. eexists. reflexivity.
 Qed.
 
 (* the three are not among them *)
 Lemma bhv_ids_n3 : forall x y, In x bhv_ids -> In y BH3 -> y <> x.
 Proof.
-  intros x y Hx Hy ->. apply filter_In in Hx as (Hx & _).
+  intros x y Hx Hy ->. pose proof (proj1 (bhv_ids_in x Hx)) as Hl. clear Hx.
   pose proof (proj1 (forallb_forall _ _) bh3_not_live x Hy) as A. cbv beta in A.
   apply negb_true_iff in A.
-  assert (B : existsb (Pos.eqb x) live_bhvs = true) by (apply existsb_exists; exists x; split; [ exact Hx | apply Pos.eqb_refl ]).
+  assert (B : existsb (Pos.eqb x) live_bhvs = true) by (apply existsb_exists; exists x; split; [ exact Hl | apply Pos.eqb_refl ]).
   rewrite B in A. discriminate A.
 Qed.
 
@@ -2457,7 +2464,7 @@ Definition bh3_ok (ge : genv) (m : mem) : Prop :=
 Definition bhv_w (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Prop :=
   (forall k, In k (concat rs) -> bhv_at ge pool m k) /\ bh3_ok ge m.
 
-Lemma bhv_at_eq : forall ge pool m m' k,
+Lemma bhv_at_eq : forall (ge : genv) pool m m' k,
   Mem.load Mint32 m' pool (k * OSZ + O_BHV) = Mem.load Mint32 m pool (k * OSZ + O_BHV) ->
   bhv_at ge pool m k -> bhv_at ge pool m' k.
 Proof.
@@ -2465,7 +2472,7 @@ Proof.
   exists b. split; [ exact Hs | rewrite L; exact H ].
 Qed.
 
-Lemma bh3_ok_ext : forall ge m m',
+Lemma bh3_ok_ext : forall (ge : genv) m m',
   (forall s b, In s BH3 -> Genv.find_symbol ge s = Some b -> Mem.load Mint32 m' b 0 = Mem.load Mint32 m b 0) ->
   bh3_ok ge m -> bh3_ok ge m'.
 Proof.
@@ -2473,7 +2480,7 @@ Proof.
   split; [ exact Hs | rewrite (K id b Hin Hs); exact L ].
 Qed.
 
-Lemma bhv_w_ext : forall ge pool m m' rs rs',
+Lemma bhv_w_ext : forall (ge : genv) pool m m' rs rs',
   (forall k, In k (concat rs') -> In k (concat rs)
      /\ Mem.load Mint32 m' pool (k * OSZ + O_BHV) = Mem.load Mint32 m pool (k * OSZ + O_BHV)) ->
   (forall s b, In s BH3 -> Genv.find_symbol ge s = Some b -> Mem.load Mint32 m' b 0 = Mem.load Mint32 m b 0) ->
