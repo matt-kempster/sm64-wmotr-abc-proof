@@ -66,17 +66,25 @@ Lemma dtf_cls_ok : forallb (fun st => implb (opc st =? 30)
     (negb (existsb (Pos.eqb (v_s st)) OW.sp_scripts) && negb (Pos.eqb (v_s st) OW.REDS))) vm_tab = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Lemma dtf_cls : forall st w, In st vm_tab -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 30 ->
-  ~ In (v_s st) OW.sp_scripts /\ v_s st <> OW.REDS.
+(* PERF TRAP: over variables; with sp_scripts / vm_tab in the term the Qed
+   conversion unfolds the table and does not end *)
+Lemma cls_gen : forall (tab : list vst) (L : list ident) (r : ident) (o : Z),
+  forallb (fun st => implb (opc st =? o) (negb (existsb (Pos.eqb (v_s st)) L) && negb (Pos.eqb (v_s st) r))) tab = true ->
+  forall st w, In st tab -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = o ->
+  ~ In (v_s st) L /\ v_s st <> r.
 Proof.
-  intros st w Hst Hw Ho. pose proof (proj1 (forallb_forall _ _) dtf_cls_ok st Hst) as H. cbv beta in H.
-  unfold opc, w0 in H. rewrite Hw, Ho in H. change (30 =? 30) with true in H. cbn [implb] in H.
+  intros tab L r o A st w Hst Hw Ho. pose proof (proj1 (forallb_forall _ _) A st Hst) as H. cbv beta in H.
+  unfold opc, w0 in H. rewrite Hw, Ho, Z.eqb_refl in H. cbn [implb] in H.
   apply andb_prop in H as [H2 H3]. apply negb_true_iff in H2, H3. split.
-  - intros Hin. assert (T : existsb (Pos.eqb (v_s st)) OW.sp_scripts = true)
+  - intros Hin. assert (T : existsb (Pos.eqb (v_s st)) L = true)
       by (apply existsb_exists; exists (v_s st); split; [ exact Hin | apply Pos.eqb_refl ]).
     rewrite T in H2. discriminate H2.
   - intros E. rewrite E, Pos.eqb_refl in H3. discriminate H3.
 Qed.
+
+Lemma dtf_cls : forall st w, In st vm_tab -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 30 ->
+  ~ In (v_s st) OW.sp_scripts /\ v_s st <> OW.REDS.
+Proof. exact (cls_gen vm_tab OW.sp_scripts OW.REDS 30 dtf_cls_ok). Qed.
 
 (* ---------------------------------------------------------------------- *)
 (* 2. Generic bricks                                                       *)
@@ -144,7 +152,6 @@ Section RK.
   Hypothesis Hpool : Genv.find_symbol G ObjSelf.POOL = Some pool.
   Hypothesis Hpg : pool <> go.
   Hypothesis Hbp : bcc <> pool.
-  Hypothesis Hbg : bcc <> go.
   Hypothesis Hoc : 0 <= oc <= 145312.
 
   Notation Pfr := (BhvStep.Pfr pool oc bcc).
@@ -219,6 +226,7 @@ Section RK.
   (* ---- the droplet's params ---- *)
   Theorem wd_dp_k : BhvStep.wd_dp lp INV.
   Proof using Hbcc Hpool.
+    clear - Hbcc Hpool.
     intros s m p bp HI Hin Hs. destruct (inv_g0 s m HI) as (g0 & HP & _ & U).
     pose proof HP as (_ & _ & _ & _ & _ & (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & _ & _ & _ & _ & _ & _ & _ & C)).
     destruct (OW.ow_dp _ _ _ _ _ _ _ _ _ _ _ _ C p bp Hin Hs) as (bwd & Hb & L).
@@ -234,6 +242,7 @@ Section RK.
   (* ---- find_floor's entry facts ---- *)
   Theorem dtf_ff_k : BhvStep.dtf_ff lp INV.
   Proof using Hbcc Hpool.
+    clear - Hbcc Hpool.
     intros s m HI. destruct (inv_g0 s m HI) as (g0 & HP & _ & U).
     pose proof HP as (_ & _ & _ & _ & _ & (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & _ & _ & _ & _ & _ & _ & C)).
     assert (Ep : pool' = pool) by (unfold ObjSelf.POOL in Hpool; congruence). subst pool'.
@@ -294,7 +303,7 @@ Section RK.
   Qed.
 
   Theorem t_an : an_ghost -> BhvStep.an_keep pool oc INV Qk.
-  Proof using Hbcc Hpool Hpg Hbp HSafeB_scr.
+  Proof using Hbcc Hpool Hpg Hbp Hoc HSafeB_scr.
     intros K m st w m1 HI Hst HQ Hw Ho [-> | (bt & ot & va & v1 & v3 & ma & mb & mc & L1 & L2 & S1 & S2 & S3 & S4)]; [ exact HI | ].
     destruct (an_cls st w Hst Hw Ho) as (_ & Nc').
     assert (Nc : v_s st0 <> OW.CANS)
@@ -339,7 +348,7 @@ Section RK.
     Mem.store Mint32 g2 pool (oc + 136 + 4 * 25) (Vint i) = Some g3 -> GP g3.
 
   Theorem t_dtf : dtf_ghost -> BhvStep.dtf_keep lp pool oc INV Qk.
-  Proof using H12 Hgo Hbcc Hpool Hpg Hbp.
+  Proof using H12 Hgo Hbcc Hpool Hpg Hbp Hoc.
     intros K m st w m1 HI Hst HQ Hw Ho (fx & fy & fz & tc & mA & h & mB & fl & _ & _ & _ & Hcall & Uns & Pm & S1 & L2 & S2).
     destruct (dtf_cls st w Hst Hw Ho) as (Nsp & _).
     assert (Nc : v_s st0 <> OW.CANS).
@@ -357,11 +366,11 @@ Section RK.
     assert (Hv1 : Mem.valid_block g1 pool) by (unfold Mem.valid_block; rewrite En; exact Hv).
     assert (R1 : GR g1 mA) by (split; [ rewrite En; exact Hgn | exact (conj U1 NV1) ]).
     destruct (ObjRows.gr_st lp pool oc bcc nb0 g1 mA _ _ _ _ R1 Hv1 S1) as (g2 & T1 & R2 & V2).
-    rewrite (ObjRows.ld_gr lp pool oc bcc Hbp nb0 g2 mB _ _ R2 V2) in L2
+    rewrite (ObjRows.ld_gr lp go pool oc bcc Hpg Hbp nb0 g2 mB _ _ R2 V2) in L2
       by (left; unfold OW.O_CMD; cbn [size_chunk]; lia).
     destruct (ObjRows.gr_st lp pool oc bcc nb0 g2 mB _ _ _ _ R2 V2 S2) as (g3 & T2 & R3 & V3).
     assert (HGd : GP g3) by exact (K g st w g1 h fl _ g2 g3 HG Hst HQ Hw Ho Hss T1 L2 T2).
-    assert (HcA : cur mA) by exact (BhvStep.ns_cur lp go pool oc Hgo m mA Uns Hc).
+    assert (HcA : cur mA) by exact (BhvStep.ns_cur lp go pool oc Hgo bcc Hbcc Hpool m mA Uns Hc).
     assert (Hc3 : cur m1) by exact (ObjRows.cur_st go pool oc Hpg _ _ _ _ _ (ObjRows.cur_st go pool oc Hpg _ _ _ _ _ HcA S1) S2).
     refine (ObjRows.inv_fin lp bm bc0 oc0 SafeB go pool oc bcc st0 nb0 X st Hcp Hoa m m1 g3 Hn _ Hc3 HGd R3 (Hh _)).
     rewrite (Mem.nextblock_store _ _ _ _ _ _ S2), (Mem.nextblock_store _ _ _ _ _ _ S1).
