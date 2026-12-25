@@ -110,6 +110,13 @@ Proof.
 Qed.
 End CFG.
 
+Lemma pc0_nlt : forall g f, In f (pc0 g) -> fact_nlt NB f.
+Proof.
+  intros g f H. cbn [pc0 app ffacts In] in H.
+  repeat (destruct H as [<- | H]; [pc_nlt |]).
+  contradiction.
+Qed.
+
 (* THE WALK, computed once on the real link.  The executor call is written
    out in full, in exactly the shape sx_call_sound consumes: no conversion
    between the vm-checked term and the abstract genv's (which would make
@@ -143,13 +150,6 @@ Proof.
   exact (consume _ (ok_c G) W).
 Qed.
 
-Lemma pc0_nlt : forall f, In f (pc0 G) -> fact_nlt NB f.
-Proof.
-  intros f H. cbn [pc0 app ffacts In] in H.
-  repeat (destruct H as [<- | H]; [cbn; repeat split; try (unfold Plt; cbn; lia); repeat constructor; unfold Plt; cbn; lia |]).
-  contradiction.
-Qed.
-
 (* every execution of the real perform_air_step from a memory the start
    state describes ends in a memory one classified outcome describes *)
 Theorem air_step_outcome : forall m0 gp E t m' vres,
@@ -167,7 +167,7 @@ Proof.
   destruct wcheck_lp as (cs & RUN & W).
   assert (MM0 : MMg G NB (R0 G) gtab (kv G) m0 (ufW G m0 gp) gp E m0 (g0 G)).
   { apply MMg_init; [exact EO | apply Ple_refl |].
-    intros f Hf. split; [exact (pc0_nlt f Hf) | exact (PC f Hf)]. }
+    intros f Hf. split; [exact (pc0_nlt G f Hf) | exact (PC f Hf)]. }
   assert (XS := air_xc_sound_link lp (linked12_LO_surf lp H12) (linked12_LO_math lp H12)
                   (linked12_LO_mario lp H12) NB (R0 G) gtab (kv G) m0 (ufW G m0 gp) gp
                   RFI RMISS RCALLS kW kH kS kX (szs G mario._Surface) GPO eq_refl eq_refl eq_refl

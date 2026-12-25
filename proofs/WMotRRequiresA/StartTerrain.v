@@ -460,7 +460,8 @@ Definition cur_addr (m0 : mem) (bga : block) : val :=
   | _ => Vundef
   end.
 
-(* the table and gMarioAnims' cells the pole walks read, on the witness *)
+(* the table (all 209 entries) and gMarioAnims' cells the pole walks read,
+   on the witness *)
 Definition tab_chk (m : mem) (bd bga : block) : bool :=
   match CM.load Mint32 m bd 0, CM.load Mint32 m bd 4 with
   | Some (Vint c), Some (Vptr b o) =>
@@ -471,7 +472,7 @@ Definition tab_chk (m : mem) (bd bga : block) : bool :=
        match CM.load Mint32 m bd (8 + 8 * j), CM.load Mint32 m bd (12 + 8 * j) with
        | Some (Vint o'), Some (Vint s') => Int.eq o' (Int.repr o) && Int.eq s' (Int.repr sz)
        | _, _ => false
-       end) AnimData.anim_ent.
+       end) AnimData.all_ents.
 Definition ga_chk (m : mem) (bga : block) : bool :=
   forallb (fun c => let '(o, ch, z) := c in
        match CM.load ch m bga o with
@@ -482,7 +483,7 @@ Definition ga_chk (m : mem) (bga : block) : bool :=
 Lemma tab_chk_sound : forall m bd bga, tab_chk m bd bga = true ->
     Mem.load Mint32 m bd 0 = Some (Vint (Int.repr AnimData.ANIM_COUNT))
     /\ Mem.load Mint32 m bd 4 = Some (Vptr bga Ptrofs.zero)
-    /\ forall j o s, In (j, o, s) AnimData.anim_ent ->
+    /\ forall j o s, In (j, o, s) AnimData.all_ents ->
          Mem.load Mint32 m bd (8 + 8 * j) = Some (Vint (Int.repr o))
          /\ Mem.load Mint32 m bd (12 + 8 * j) = Some (Vint (Int.repr s)).
 Proof.
@@ -800,12 +801,40 @@ Definition apartb (cb : block) (co : ptrofs) (n : Z) (bp : block) (op : ptrofs) 
   negb (Pos.eqb bp cb) || (Ptrofs.unsigned op + n <=? Ptrofs.unsigned co)
   || (Ptrofs.unsigned co + CAM_SZ <=? Ptrofs.unsigned op).
 
-(* R3' (2026-11-03): the Camera's 108 bytes miss every spawn-info cell
-   below the node pool (FfWorld.cam_si) *)
-Definition sib (cb : block) (co : ptrofs) (bp : block) (op : ptrofs) : bool :=
-  negb (Pos.eqb bp cb)
-  || forallb (fun s => (Ptrofs.unsigned op - s + 4 <=? Ptrofs.unsigned co)
-                       || (Ptrofs.unsigned co + CAM_SZ <=? Ptrofs.unsigned op - s)) CAM_SI.
+(* R3' (2026-11-03): n bytes miss the spawn-info range, the SI_SPAN bytes
+   below the node pool (FfWorld.si_off); asked of the Camera, and of the DMA
+   table and the animation buffer (FfWorld.buf_si) *)
+Definition sib (n : Z) (cb : block) (co : ptrofs) (bp : block) (op : ptrofs) : bool :=
+  negb (Pos.eqb bp cb) || (Ptrofs.unsigned co + n <=? Ptrofs.unsigned op - SI_SPAN)
+  || (Ptrofs.unsigned op <=? Ptrofs.unsigned co).
+
+Lemma sib_sound : forall (ge : genv) m n cb co bnp,
+  Genv.find_symbol ge surface_load._sSurfaceNodePool = Some bnp ->
+  ptr_is (Mem.load Mint32 m bnp 0) (sib n cb co) = true -> si_off ge m cb (Ptrofs.unsigned co) n.
+Proof.
+  intros ge m n cb co bnp S7 Hq bs bp op Hs L. rewrite S7 in Hs. injection Hs as <-.
+  rewrite L in Hq. cbn [ptr_is] in Hq. unfold sib in Hq.
+  apply orb_true_iff in Hq as [E | E]; [ apply orb_true_iff in E as [E | E] | ].
+  - left. apply negb_true_iff, Pos.eqb_neq in E. exact E.
+  - right; left. apply Z.leb_le in E. exact E.
+  - right; right. apply Z.leb_le in E. exact E.
+Qed.
+
+Definition buf_si_b (ge : genv) (m : mem) : bool :=
+  match Genv.find_symbol ge mario._gMarioAnimsBuf, Genv.find_symbol ge surface_load._sSurfaceNodePool with
+  | Some ab, Some bnp =>
+      forallb (fun x => let '(z, n) := x in
+                 ptr_is (CM.load Mint32 m ab z) (fun b o => ptr_is (CM.load Mint32 m bnp 0) (sib n b o))) ab_ptrs
+  | _, _ => false
+  end.
+
+Lemma buf_si_sound : forall ge m, buf_si_b ge m = true -> buf_si ge m.
+Proof.
+  intros ge m H ab z n b o Sa Hin La. unfold buf_si_b in H. rewrite Sa in H.
+  destruct (Genv.find_symbol ge surface_load._sSurfaceNodePool) as [bnp|] eqn:S7; [ | discriminate H ].
+  pose proof (proj1 (forallb_forall _ _) H _ Hin) as Q. cbn beta iota in Q.
+  rewrite !CM.load_eq, La in Q. cbn [ptr_is] in Q. exact (sib_sound ge m n b o bnp S7 Q).
+Qed.
 
 (* gTimeStopState = 0 (object_list_processor.c's boot zero) *)
 Definition ts_chk (ge : genv) (m : mem) : bool :=
@@ -836,7 +865,8 @@ Definition pin_chk (ge : genv) (cam : val) (m : mem) : bool :=
       && (Ptrofs.unsigned co + CAM_SZ <=? Ptrofs.max_unsigned)
       && ptr_is (CM.load Mint32 m bsp 0) (apartb cb co 110400)
       && ptr_is (CM.load Mint32 m bnp 0) (apartb cb co 56000)
-      && ptr_is (CM.load Mint32 m bnp 0) (sib cb co)
+      && ptr_is (CM.load Mint32 m bnp 0) (sib CAM_SZ cb co)
+      && buf_si_b ge m
       && AudioInv.aud_chk ge m
       && ObjWorld.ctr_b ge m && ts_chk ge m
   | _, _, _, _, _, _, _, _ => false
@@ -863,7 +893,8 @@ Lemma pin_chk_sound : forall ge cb co m, pin_chk ge (Vptr cb co) m = true ->
   /\ AudioInv.AudioInv ge m
   /\ ObjWorld.ctr_ok ge m
   /\ (forall b, Genv.find_symbol ge object_list_processor._gTimeStopState = Some b ->
-        Mem.load Mint32 m b 0 = Some (Vint Int.zero)).
+        Mem.load Mint32 m b 0 = Some (Vint Int.zero))
+  /\ buf_si ge m.
 Proof.
   intros ge cb co m H. unfold pin_chk in H.
   destruct (Genv.find_symbol ge camera._gCamera) as [bgc|] eqn:S1; [ | discriminate ].
@@ -885,7 +916,10 @@ Proof.
   match goal with
   | A : ts_chk _ _ = true |- _ => pose proof (ts_chk_sound _ _ A) as TS
   end.
-  split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split ] ] ] ] ] ] ].
+  match goal with
+  | A : buf_si_b _ _ = true |- _ => pose proof (buf_si_sound _ _ A) as BS
+  end.
+  split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split ] ] ] ] ] ] ] ].
   - intros b Hb bb oo L. try rewrite S1 in Hb. injection Hb as <-.
     pose proof (ptr_is_sound _ _ _ _ P1 L) as E. cbn beta in E.
     apply andb_prop in E as [E1 E2]. apply Pos.eqb_eq in E1.
@@ -918,16 +952,12 @@ Proof.
     destruct Hin as [E | [E | []]]; injection E as <- <-.
     + rewrite S6 in Hs. injection Hs as <-. apply K; assumption.
     + rewrite S7 in Hs. injection Hs as <-. apply K; assumption.
-  - intros bs bp op Hs L. rewrite S7 in Hs. injection Hs as <-.
-    match goal with Hq : ptr_is (Mem.load Mint32 m bnp 0) (sib cb co) = true |- _ =>
-      pose proof (ptr_is_sound _ _ _ _ Hq L) as E end.
-    unfold sib in E. apply orb_true_iff in E as [E | E].
-    + left. apply negb_true_iff, Pos.eqb_neq in E. exact E.
-    + right. intros z Hz. pose proof (proj1 (forallb_forall _ _) E z Hz) as Q. cbn beta in Q.
-      apply orb_true_iff in Q as [Q | Q]; apply Z.leb_le in Q; [ left | right ]; exact Q.
+  - match goal with Hq : ptr_is (Mem.load Mint32 m bnp 0) (sib CAM_SZ cb co) = true |- _ =>
+      exact (sib_sound ge m CAM_SZ cb co bnp S7 Hq) end.
   - exact AI.
   - exact CT.
   - exact TS.
+  - exact BS.
 Qed.
 
 Definition cut_chk (ge : genv) (cam : val) (m : mem) : bool :=

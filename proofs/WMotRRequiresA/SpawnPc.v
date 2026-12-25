@@ -106,10 +106,17 @@ Section PC.
     exists gp', (forall b, gp b <> None -> gp' b <> None) /\ closed_by gp' g1.
   Hypothesis R7' : forall b ofs b' o', SafeB b -> Mem.loadv Mptr g1 (Vptr b ofs) = Some (Vptr b' o') -> SafeB b'.
   Hypothesis Hk : 0 <= k < OW.NSLOT.
-  Hypothesis Hsp : SpawnOw.spawned pool g1 k bsc.
-  Hypothesis Hav : (forall a, In a OW.ANGV -> Mem.load Mint32 g1 pool (k * OW.OSZ + (136 + 4 * a)) = Some (Vint Int.zero))
+  Hypothesis Hty : exists t, Mem.load Mint32 g1 pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t)
+        /\ In (Int.unsigned t) wmotr_interact_types
+        /\ Int.unsigned t <> INTERACT_POLE /\ Int.unsigned t <> INTERACT_CANNON_BASE.
+  (* the angle velocities (read while plat_still is carried): zero, or not
+     the platform's, or unchanged *)
+  Hypothesis Hav : ClearKeep.pflag = true ->
+    (forall a, In a OW.ANGV -> Mem.load Mint32 g1 pool (k * OW.OSZ + (136 + 4 * a)) = Some (Vint Int.zero))
     \/ (forall bp, Genv.find_symbol G platform_displacement._gMarioPlatform = Some bp ->
-          Mem.load Mint32 g bp 0 <> Some (OW.slot_v pool k)).
+          Mem.load Mint32 g bp 0 <> Some (OW.slot_v pool k))
+    \/ (forall a, In a OW.ANGV -> Mem.load Mint32 g1 pool (k * OW.OSZ + (136 + 4 * a))
+                                = Mem.load Mint32 g pool (k * OW.OSZ + (136 + 4 * a))).
 
   Lemma SNE : forall id1 id2 b1 b2, Genv.find_symbol G id1 = Some b1 -> Genv.find_symbol G id2 = Some b2 ->
     id1 <> id2 -> b1 <> b2.
@@ -245,7 +252,7 @@ Section PC.
   Lemma ps1 : ClearKeep.plat_st lp g1.
   Proof.
     destruct HP as (_ & _ & _ & Hst & _).
-    refine (ClearKeep.ps_map lp _ _ Hst _). clear Hst. intros Hst.
+    unfold ClearKeep.plat_st in *. destruct ClearKeep.pflag eqn:Pf; [ | exact I ].
     intros bp v0 Hbp Hl0. rewrite (LM _ _ Hbp) in Hl0 by (first [ cbn; tauto | vm_compute; discriminate ]).
     destruct (Hst bp v0 Hbp Hl0) as [Hz | (pb & po & -> & Hpb0 & Hk0 & Hal)]; [ left; exact Hz | right ].
     rewrite Hp in Hpb0. injection Hpb0 as <-.
@@ -259,7 +266,7 @@ Section PC.
       unfold OW.OSZ. apply Ptrofs.unsigned_repr. change Ptrofs.max_unsigned with 4294967295; lia. }
     rewrite Eu in Hk0 |- *.
     destruct (Z.eq_dec j k) as [-> | Nj].
-    - destruct Hav as [A | A]; [ exact (A kk Hkk) | exfalso ].
+    - destruct (Hav eq_refl) as [A | [A | A]]; [ exact (A kk Hkk) | exfalso | rewrite (A kk Hkk); exact Hk0 ].
       apply (A bp Hbp). rewrite Hl0. unfold OW.slot_v. do 2 f_equal.
       rewrite <- (Ptrofs.repr_unsigned po), Ej. reflexivity.
     - rewrite LP; [ exact Hk0 | exact Nj | lia | unfold OW.OSZ; cbn [size_chunk]; lia | right; right; lia ].
@@ -283,7 +290,7 @@ Section PC.
           unfold notin in A. rewrite negb_involutive in A. apply existsb_exists in A as (x & Hx' & Ex).
           apply Pos.eqb_eq in Ex. subst x. exact (Na (ex_intro _ id (conj Hx' Hs))).
       + apply LG; [ intros ->; exact (NS _ Hp) | intros (id & _ & Hs); exact (NS _ Hs) ].
-    - intros ab Hab. apply (LM _ _ Hab); [ cbn; tauto | vm_compute; discriminate ].
+    - intros ab Hab z _. apply (LM _ _ Hab); [ cbn; tauto | vm_compute; discriminate ].
   Qed.
   Lemma aud1 : forallb (notin lvl_rd_ids) ws = true -> aud_w G g1.
   Proof.
@@ -423,7 +430,7 @@ Section PC.
               (pool <> pool \/ co = Ptrofs.repr (km * OW.OSZ) \/ u co + OBJ_SIZE <= u (Ptrofs.repr (km * OW.OSZ))
                \/ u (Ptrofs.repr (km * OW.OSZ)) + OBJ_SIZE <= u co) ->
               coll_obj_ok g (Vptr pool co) -> coll_obj_ok g1 (Vptr pool co)).
-    { intros co Eq _ _. destruct Hsp as (_ & _ & _ & (t & Lt & It & T1 & T2) & _).
+    { intros co Eq _ _. destruct Hty as (t & Lt & It & T1 & T2).
       exists pool, co, t. unfold Qy in Eq. rewrite Eq.
       split; [ reflexivity | split; [ exact Lt | split; [ exact It | ] ] ].
       split; intros E; exfalso; [ exact (T1 E) | exact (T2 E) ]. }
@@ -437,7 +444,7 @@ Section PC.
     { destruct Hff as (_ & EX & _). ffw_unpack EX. intros sb so Hl0 Esb. subst sb.
       change FFW_FLOOR with FLOOR_OFF in Lf. rewrite Hl0 in Lf. injection Lf as <-.
       destruct Wf as [(b & o & E & _ & _ & _ & Nr) | E]; [| exfalso; congruence]. injection E as E _. subst b.
-      apply Nr. exists Ptrofs.zero. unfold ff_rl. cbn. auto. }
+      apply (RegRange.wreg_off _ _ _ _ Nr). exists Ptrofs.zero. left. reflexivity. }
     Ltac fin_ H := first [ eassumption | exact (fun ch z (_ : bmk ch z) => LBM ch z) | solve [ intros ? [] ] | solve [ intros ? ? [] ] ].
     split; [ eapply k_hic with (Q := Q); [ .. | exact Hh ]; fin_ I | ].
     split; [ eapply k_worldc with (Q := Q) (Qt := fun _ : ptrofs => False) (Qy := Qy);
@@ -560,6 +567,8 @@ Section TWO.
     pose proof (OW.ow_free _ _ _ _ _ _ _ _ _ _ _ _ C) as Hf0. rewrite Hfr in Hf0. injection Hf0 as <-.
     pose proof (proj1 (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ C)) as Hnd.
     eapply pobjc_core; try eassumption.
+    all: try exact (proj1 (proj2 (proj2 (proj2 Hsp)))).
+    all: try exact (fun _ => match Hav with or_introl A => or_introl A | or_intror B => or_intror (or_introl B) end).
     - intros gmo' S5' L. rewrite S5 in S5'. injection S5' as <-.
       destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (km & Hkm & Lg & _). rewrite Lg in L.
       assert (Hpl' : pool <> la) by exact (Hpl lp pool la Hp Hl).
@@ -641,6 +650,8 @@ Section TWO.
     { destruct V as (id & b & o & Hin & Hs & L). exists id, b, o. split; [ exact Hin | split; [ exact Hs | ] ].
       rewrite (Ku Mint32 k OW.O_CMD); [ exact L | | | right; right; right ]; unfold OW.O_CMD, OW.OSZ; cbn [size_chunk]; lia. }
     eapply pobjc_core; try eassumption.
+    all: try exact (proj1 (proj2 (proj2 (proj2 Hsp)))).
+    all: try exact (fun _ => match Hav with or_introl A => or_introl A | or_intror B => or_intror (or_introl B) end).
     - intros gmo' S5'. rewrite S5 in S5'. injection S5' as <-.
       exact (FullPool.victim_mario G bm pool la fl gol gmo sdp gdi g rs [] C k V Hk).
     - exact (FullPool.victim_used G bm pool la fl gol gmo sdp gdi g rs [] C k V Hk).

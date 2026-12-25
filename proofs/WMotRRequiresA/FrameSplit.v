@@ -1142,7 +1142,7 @@ Section FrameSplit.
       apply (AnimKeep.anim_w_keep ge bm m m' _ FWF AW); cbn [fw_ab fw_bo fw_oo fw_bt fw_ot].
       - rewrite (Mem.nextblock_store _ _ _ _ _ _ Hst). apply Ple_refl.
       - intros b ofs k p _ Hp. exact (Mem.perm_store_1 _ _ _ _ _ _ Hst b ofs k p Hp).
-      - intros ch' b z _ Hr. apply LD. left. intros ->. apply Hr. exact (ffw_rl_bo bm _).
+      - intros ch' b z _ Hr. apply LD. left. exact (ffw_roffF_bo _ _ _ _ _ _ _ FWF Hr).
       - apply LDbm.
       - apply LD. left. exact Hab0.
       - apply LD. left. exact Hab0.

@@ -372,10 +372,10 @@ Section Link.
       apply (fx_load lp bm Xs m m' ch b z Hfx). intros i _ [Hw | (E & _)].
       + exact (cam_not_in G m b Xs Hl HX Hb' Hw).
       + exact (Nbm b Hb' E).
-    - intros ab Sa.
+    - intros ab Sa z _.
       assert (Hb' : cam_sym G ab \/ (exists co, cam_cb G m ab co)
                     \/ Genv.find_symbol G mario._gMarioAnimsBuf = Some ab) by (right; right; exact Sa).
-      apply (fx_load lp bm Xs m m' Mint32 ab 8 Hfx). intros i _ [Hw | (E & _)].
+      apply (fx_load lp bm Xs m m' Mint32 ab z Hfx). intros i _ [Hw | (E & _)].
       + exact (cam_not_in G m ab Xs Hl HX Hb' Hw).
       + exact (Nbm ab Hb' E).
   Qed.
@@ -410,7 +410,7 @@ Section Link.
       - exact (lvl_rd_not_in G m b Xs Hl HX Hb Hw).
       - exact (lvl_rd_not_sym G m b _ bm Hl Hb Hbm_sym ltac:(vm_compute; reflexivity) E). }
     apply (lvl_w_unch G m m'); [ intros b ch z Hb; exact (K b ch z (or_introl Hb))
-                               | intros ab Sa; exact (K ab Mint32 8 (or_intror Sa)) | exact Hl ].
+                               | intros ab Sa z _; exact (K ab Mint32 z (or_intror Sa)) | exact Hl ].
   Qed.
 
   (* a footprint that may write the audio globals, with aud_w at its end
@@ -439,7 +439,7 @@ Section Link.
       - exact (lvl_rd_not_sym G m b _ bm Hl Hb Hbm_sym ltac:(vm_compute; reflexivity) E). }
     apply (lvl_w_unch_na G m m');
       [ intros b ch z Hb Na; exact (K b ch z (or_introl Hb) Na)
-      | intros ab Sa; exact (K ab Mint32 8 (or_intror Sa) (not_aud_sym G _ ab Sa ltac:(vm_compute; reflexivity)))
+      | intros ab Sa z _; exact (K ab Mint32 z (or_intror Sa) (not_aud_sym G _ ab Sa ltac:(vm_compute; reflexivity)))
       | exact AU | exact Hl ].
   Qed.
 

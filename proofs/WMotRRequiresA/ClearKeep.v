@@ -155,6 +155,24 @@ Section K3.
       - exact (wf_list_or m _ _ hd (HA H0) (W_old hd H0)).
     Qed.
 
+    (* the by-range form (RegRange.wf_off): the nodes are dynamic, so not bx *)
+    Lemma wf_off_fwd3 : forall vs hd, wf_list m (fun b => Plt b (Genv.genv_next G)) hd ->
+      wf_off m vs hd -> wf_off m2 vs hd.
+    Proof.
+      intros vs hd D V. revert D. induction V as [| bn on nx Hv Ho Hl V IH]; intros D; [ constructor | ].
+      inversion D as [| bn' on' nx' Hv' Ha' Hl' D']; subst.
+      rewrite Hl in Hl'. injection Hl' as <-.
+      apply wo_cons with nx; [ exact (valid_fwd _ Hv) | exact Ho | | exact (IH D') ].
+      cbn [Mem.loadv] in *. rewrite (Hld _ _ _ (dyn_ne _ Ha')). exact Hl.
+    Qed.
+
+    Lemma wf_off_keep3 : forall vs hd, part_head G m2 hd ->
+      (part_head G m hd -> wf_off m vs hd) -> wf_off m2 vs hd.
+    Proof.
+      intros vs hd Hh HA. destruct (ph_back hd Hh) as [H0 | ->]; [ | constructor ].
+      exact (wf_off_fwd3 vs hd (W_old hd H0) (HA H0)).
+    Qed.
+
     Lemma Wff_keep3 : forall gp', (forall b, gp b <> None -> gp' b <> None) -> Wff G m2 gp' SZ_SURFACE rl.
     Proof.
       intros gp' Hg. pose proof W as (W1 & W2 & W3 & W4 & W5 & W6 & W7).
@@ -163,7 +181,7 @@ Section K3.
         intros ofs Hofs. exact (Hperm _ _ _ _ (Hr ofs Hofs)).
       - intros id bp Hi Hs. destruct (W2 id bp Hi Hs) as (A & B & C).
         split; [ unfold Plt in *; rewrite Hnb; exact A | split; assumption ].
-      - intros hd Hh. exact (wf_keep3 _ hd Hh (W3 hd)).
+      - intros hd Hh. exact (wf_off_keep3 _ hd Hh (W3 hd)).
       - intros hd s Hh Ho. destruct (OL3 hd s Hh Ho) as (Hh0 & Ho0).
         destruct (W4 hd s Hh0 Ho0) as (b & o & -> & Hpl & Hsz & Hr & Hgb).
         exists b, o. split; [ reflexivity | ]. split; [ unfold Plt in *; rewrite Hnb; exact Hpl | ].
@@ -203,6 +221,13 @@ Section K3.
       - exact (wf_keep3 _ hd Hh (fun H => proj1 (TA hd H))).
       - intros b o Ho. destruct (OL3 hd _ Hh Ho) as (Hh0 & Ho0). exact (proj2 (TA hd Hh0) b o Ho0).
     Qed.
+
+    Lemma part_off_keep3 : forall vs, part_off G m vs -> part_off G m2 vs.
+    Proof.
+      intros vs TA hd Hh. split.
+      - exact (wf_off_keep3 _ hd Hh (fun H => proj1 (TA hd H))).
+      - intros b o Ho. destruct (OL3 hd _ Hh Ho) as (Hh0 & Ho0). exact (proj2 (TA hd Hh0) b o Ho0).
+    Qed.
   End W.
 
   (* a global other than the partition is not bx *)
@@ -240,12 +265,12 @@ Section K3.
     - intros id b Hin Hs. destruct (RG id b Hin Hs) as (Ne & TAb).
       split; [ exact Ne | exact (tab_apart_keep3 gp rl W b TAb) ].
     - intros i Hi. exact (Hperm _ _ _ _ (P i Hi)).
-    - destruct T as (T1 & T2 & T3). unfold tab_ok. rewrite !(Hld _ _ _ Ntab).
+    - destruct T as (T1 & T2 & T3). unfold tab_ok, AnimData.tab_all. rewrite !(Hld _ _ _ Ntab).
       refine (conj T1 (conj T2 _)). intros j o s' Hj. rewrite !(Hld _ _ _ Ntab). exact (T3 j o s' Hj).
     - destruct GA as (G1 & G2). split.
       + intros o ch z Hin. rewrite (Hld _ _ _ Nga). exact (G1 o ch z Hin).
       + intros i Hi. exact (Hperm _ _ _ _ (G2 i Hi)).
-    - exact (tab_apart_keep3 gp rl W btab TA).
+    - exact (part_off_keep3 gp rl W _ TA).
     - intros off b o Hoff Hl. apply (AC off b o Hoff). rewrite <- (Hld _ _ _ Nbm). exact Hl.
   Qed.
 
@@ -298,7 +323,7 @@ Section K3.
         pose proof (avoid_of lvl_rd_ids [SC._gDynamicSurfacePartition] ltac:(vm_compute; reflexivity) id Hin) as E.
         cbn [existsb] in E. rewrite orb_false_r in E. exact E.
       + intros ->. exact (Hn _ Sbx).
-    - intros ab Hs. apply Hld. exact (sym_nx _ _ Hs eq_refl).
+    - intros ab Hs z _. apply Hld. exact (sym_nx _ _ Hs eq_refl).
   Qed.
 
   (* ---- PhiW ---- *)

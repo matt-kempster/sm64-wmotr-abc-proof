@@ -13,7 +13,7 @@
 (* The two rows the loops rest on, stated here over Pc, are PROVED        *)
 (* (2026-11-06; HeightFrame instantiates them):                            *)
 (*   si_row   the respawn OR into a SpawnInfo behaviorArg cell of the main *)
-(*            pool block P (ObjWorld.SI_DS) keeps Pc:                      *)
+(*            pool block P (ObjWorld.SI_SPAN) keeps Pc:                      *)
 (*            UnloadSi.si_row_proved (P's other readers are the surface    *)
 (*            and node pools above it, Mario's floor, the                  *)
 (*            Camera, kept off the SI cells by FfWorld.cam_si).            *)
@@ -118,7 +118,7 @@ Section UR.
   (* THE ROWS (OPEN) *)
   Definition si_row : Prop := forall m bP no o i m2,
     Pc m -> OW.gcell G surface_load._sSurfaceNodePool Mint32 (Vptr bP no) m ->
-    In (Ptrofs.unsigned no - Ptrofs.unsigned o) OW.SI_DS ->
+    4 <= Ptrofs.unsigned no - Ptrofs.unsigned o <= OW.SI_SPAN ->
     Mem.store Mint32 m bP (Ptrofs.unsigned o) (Vint i) = Some m2 -> Pc m2.
   Definition unl_row : Prop := forall pool la m rs i l1 k l2 t m' vr,
     Genv.find_symbol G OLP._gObjectPool = Some pool ->

@@ -327,16 +327,28 @@ Section RK.
     apply rg_blocks_in. exact H.
   Qed.
 
+  Lemma rgl_ptr : allptr rgl.
+  Proof.
+    intros v Hin. unfold rgl in Hin. apply in_map_iff in Hin as (b & <- & _). eexists; eexists; reflexivity.
+  Qed.
+
+  Lemma rgl_hd : hd_ptr rgl.
+  Proof. exact (allptr_hd _ rgl_ptr). Qed.
+
+  (* each is a region of its own block (RegRange.wreg) *)
+  Lemma rgl_wreg : forall b, rgb b -> wreg rgl b.
+  Proof. intros b H. exact (allptr_wreg _ b rgl_ptr (rgl_rblk b H)). Qed.
+
   Lemma rblk_app_or : forall a c b, rblk (a ++ c) b -> rblk a b \/ rblk c b.
   Proof.
     intros a c b (o & Hin). apply in_app_or in Hin as [H | H]; [left | right]; exists o; exact H.
   Qed.
 
-  Lemma rblk_app_l : forall a c b, rblk a b -> rblk (a ++ c) b.
-  Proof. intros a c b (o & Hin). exists o. apply in_or_app. left. exact Hin. Qed.
+  Lemma rblk_app_l : forall a b, wreg a b -> wreg (a ++ rgl) b.
+  Proof. intros a b H. exact (wreg_app_l a rgl b rgl_hd H). Qed.
 
-  Lemma rblk_app_r : forall a c b, rblk c b -> rblk (a ++ c) b.
-  Proof. intros a c b (o & Hin). exists o. apply in_or_app. right. exact Hin. Qed.
+  Lemma rblk_app_r : forall a b, wreg rgl b -> wreg (a ++ rgl) b.
+  Proof. intros a b H. exact (wreg_app_r a rgl b rgl_hd H). Qed.
 
   (* the frame's world fact over the render globals' blocks too *)
   Lemma Wff_blks : forall m gp bs vs,
@@ -351,7 +363,7 @@ Section RK.
         by (rewrite <- app_assoc; reflexivity).
       apply IH; [intros b' H; apply HB; right; exact H |].
       destruct (HB b (or_introl eq_refl)) as ((id & Hin & Hs) & TA).
-      apply (Wff_blk G m gp SZ_SURFACE vs b Ptrofs.zero); [| exact TA | exact W].
+      apply (Wff_blk G m gp vs b Ptrofs.zero); [| exact TA | exact W].
       intros id' bp Hin' Hs' E. subst bp.
       assert (Hne : id' <> id) by (intros ->; pose proof (part_core _ Hin') as Pc; rewrite (HXs _ Hin) in Pc; discriminate Pc).
       exact (Genv.global_addresses_distinct G Hne Hs' Hs eq_refl).
@@ -751,19 +763,18 @@ Section RK.
       assert (Hnb : Ple (Mem.nextblock m) (Mem.nextblock m')) by exact NB.
       assert (Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p)
         by (intros b ofs k p Hb Hp; exact (PM b ofs k p Hb Hp)).
-      assert (Hld : forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk (rl ++ rgl) b ->
-                Mem.load ch m' b z = Mem.load ch m b z).
+      assert (Hld : keepR (rl ++ rgl) m m').
       { intros ch b z _ Nr. apply LHb.
-        - intros ->. apply Nr. apply rblk_app_l. exists mo. unfold rl, ff_rl. cbn. auto 25.
-        - intros ->. apply Nr. apply rblk_app_l. exists Ptrofs.zero. unfold rl, ff_rl. cbn. auto 25.
-        - intros Hr. apply Nr. apply rblk_app_r. exact (rgl_rblk b Hr). }
+        - intros ->. apply (wreg_off _ _ _ _ Nr). apply rblk_app_l. exact (ffw_wregF_bo _ _ _ _ FWF).
+        - intros ->. apply (wreg_off _ _ _ _ Nr). apply rblk_app_l. exact (ffw_wregF_bm _ _ _ _ FWF).
+        - intros Hr. apply (wreg_off _ _ _ _ Nr). apply rblk_app_r. exact (rgl_wreg b Hr). }
       assert (W1 : Wff G m gp SZ_SURFACE (rl ++ rgl))
         by (apply Wff_rgl; [intros b Hb; exact (proj2 (RGa b Hb)) | exact W]).
       destruct (CL gp HC Gmb HS) as (gp' & Hg & HC').
       assert (W2 : Wff G m' gp' SZ_SURFACE (rl ++ rgl))
         by exact (Wff_keep2 G m m' (rl ++ rgl) Hnb Hperm Hld gp gp' Hg W1).
       apply (ffw_rebuild_ch G bm m m' _ gp' FWF (Ple_trans _ _ _ Hgn NB) Hnb Hg HC'); ffw_simpl.
-      - exact (Wff_mono G m' gp' SZ_SURFACE (rl ++ rgl) rl (fun b H => rblk_app_l _ _ b H) W2).
+      - exact (Wff_app_l G m' gp' SZ_SURFACE rl rgl rgl_hd W2).
       - exact (floor_data_keep2 G m m' (rl ++ rgl) Hnb Hperm Hld gp W1 FD).
       - intros z ch Hin. unfold ffw_bm_cells in Hin. ffw_in_split Hin; apply LHm; bmk_t.
       - exact (LHb Mint32 ab 8 Nab (ab_bm ab S5) Rab).
@@ -800,22 +811,19 @@ Section RK.
       assert (Hnb : Ple (Mem.nextblock m) (Mem.nextblock m')) by exact NB.
       assert (Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p)
         by (intros b ofs k p Hb Hp; exact (PM b ofs k p Hb Hp)).
-      assert (Hld : forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk (rl ++ rgl) b ->
-                Mem.load ch m' b z = Mem.load ch m b z).
+      assert (Hld : keepR (rl ++ rgl) m m').
       { intros ch b z _ Nr. apply LHb.
-        - intros ->. apply Nr. apply rblk_app_l. exists mo. unfold rl, ff_rl. cbn. auto 25.
-        - intros ->. apply Nr. apply rblk_app_l. exists Ptrofs.zero. unfold rl, ff_rl. cbn. auto 25.
-        - intros Hr. apply Nr. apply rblk_app_r. exact (rgl_rblk b Hr). }
+        - intros ->. apply (wreg_off _ _ _ _ Nr). apply rblk_app_l. exact (ffw_wregF_bo _ _ _ _ FWF).
+        - intros ->. apply (wreg_off _ _ _ _ Nr). apply rblk_app_l. exact (ffw_wregF_bm _ _ _ _ FWF).
+        - intros Hr. apply (wreg_off _ _ _ _ Nr). apply rblk_app_r. exact (rgl_wreg b Hr). }
       assert (W1 : Wff G m gp SZ_SURFACE (rl ++ rgl))
         by (apply Wff_rgl; [intros b Hb; exact (proj2 (RGa b Hb)) | exact W]).
       assert (NT : forall id b, Genv.find_symbol G id = Some b -> b <> btab)
         by (intros id b H; exact (proj1 (Sy id b H))).
-      assert (Ntab : ~ rblk (rl ++ rgl) btab).
-      { intros Hr. destruct (rblk_app_or _ _ _ Hr) as [Hr1 | Hr1].
-        - revert Hr1.
-          refine (ffw_rl_not G bm m _ btab FWF _ _ _ _); cbn [fw_bo fw_bt];
-            first [exact (not_eq_sym (NT _ _ Hbm)) | congruence | exact (fun id _ Hs => NT id btab Hs eq_refl)].
-        - destruct (rblk_rgl _ Hr1) as (id & _ & Hs). exact (NT id btab Hs eq_refl). }
+      pose proof (AnimKeep.tab_roff G bm m _ _ _ _ _ FWF B) as Ntab0. ffw_simpl_in Ntab0.
+      assert (Ntab : roff (rl ++ rgl) btab (Ptrofs.unsigned otab) AnimData.TABSZ).
+      { apply (proj2 (roff_app _ _ _ _ _ rgl_hd)). split; [exact Ntab0 |].
+        apply roff_nblk. intros Hr1. destruct (rblk_rgl _ Hr1) as (id & _ & Hs). exact (NT id btab Hs eq_refl). }
       assert (Nga : ~ rblk (rl ++ rgl) bga).
       { pose proof (proj2 (Sy _ _ Sga)) as Gbt.
         intros Hr. destruct (rblk_app_or _ _ _ Hr) as [Hr1 | Hr1].
@@ -870,7 +878,7 @@ Section RK.
         intros sb so Hl0 Esb. subst sb.
         change FFW_FLOOR with FLOOR_OFF in Lf. rewrite Hl0 in Lf. injection Lf as <-.
         destruct Wf as [(b & o & E & _ & _ & _ & Nr) | E]; [| exfalso; congruence]. injection E as <- _.
-        apply Nr. exists Ptrofs.zero. unfold ff_rl. cbn. auto. }
+        apply (wreg_off _ _ _ _ Nr). exact (ffw_wregF_bm _ _ _ _ FWF). }
       split; [exact (k_hic Hh) |]. split; [exact (k_worldc Hw Hmo RSA SNB Co) |].
       split; [exact (k_mobjc Hmo) |].
       split; [exact (k_ffw Hf) |]. split; [exact (k_usedc Hu) |].
@@ -894,7 +902,7 @@ Section RK.
         intros sb so Hl0 Esb. subst sb.
         change FFW_FLOOR with FLOOR_OFF in Lf. rewrite Hl0 in Lf. injection Lf as <-.
         destruct Wf as [(b & o & E & _ & _ & _ & Nr) | E]; [| exfalso; congruence]. injection E as <- _.
-        apply Nr. exists Ptrofs.zero. unfold ff_rl. cbn. auto. }
+        apply (wreg_off _ _ _ _ Nr). exact (ffw_wregF_bm _ _ _ _ FWF). }
       split; [exact (k_hic Hh) |]. split; [exact (k_worldc Hw Hmo RSA SNB Co) |].
       split; [exact (k_mobjc Hmo) |].
       split; [exact (k_ffw Hf) |]. split; [exact (k_usedc Hu) |].

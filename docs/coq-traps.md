@@ -28,6 +28,8 @@ The one rule: tactics and the kernel must never reduce them.
 - `unfold OW.O_HSCOUNT, RAW_OFF` is sequential; the wrong order leaves a folded term and lia fails.
 - `cbn` / `injection` expand `4 * Z.of_nat i` into a match: `remember` the offset first.
 - In Z scope write `(v_i st + 1)%nat`.
+- `lia` splits on every `<>` in context, also between blocks: about 100 block inequalities make it run
+  out of memory. `clear -` down to the hypotheses it needs first, or prove the bound as its own lemma.
 
 ## Stores, environments, conversion
 

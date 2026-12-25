@@ -503,6 +503,11 @@ proofs/WMotRRequiresA/FfhGhost.v
 proofs/WMotRRequiresA/RestKeep.v
 proofs/WMotRRequiresA/SpawnRow.v
 proofs/WMotRRequiresA/FullPool.v
+proofs/WMotRRequiresA/GsfrKeep.v
+proofs/WMotRRequiresA/SlotHole.v
+proofs/WMotRRequiresA/PreKeep.v
+proofs/WMotRRequiresA/Unwired/ObjFlags.v
+proofs/WMotRRequiresA/Unwired/FlgStart.v
 proofs/WMotRRequiresA/ObjStep.v
 proofs/WMotRRequiresA/StepAct.v
 proofs/WMotRRequiresA/TerCtrCensus.v
@@ -519,7 +524,9 @@ proofs/WMotRRequiresA/BoxCheck.v
 proofs/WMotRRequiresA/FloorBound.v
 proofs/WMotRRequiresA/TerrainBound.v
 proofs/WMotRRequiresA/TerrainRun.v
+proofs/WMotRRequiresA/Unwired/OneBlock.v
 proofs/WMotRRequiresA/StartTerrain.v
+proofs/WMotRRequiresA/RegRange.v
 proofs/WMotRRequiresA/FloorExec.v
 proofs/WMotRRequiresA/CeilList.v
 proofs/WMotRRequiresA/CeilHeight.v
@@ -549,6 +556,7 @@ proofs/WMotRRequiresA/FfClass.v
 proofs/WMotRRequiresA/FfKeepCheck.v
 proofs/WMotRRequiresA/FfKeep.v
 proofs/WMotRRequiresA/FfRun.v
+proofs/WMotRRequiresA/RegList.v
 proofs/WMotRRequiresA/AhwRun.v
 proofs/WMotRRequiresA/WithGe.v
 proofs/WMotRRequiresA/KbRun.v

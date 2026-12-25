@@ -138,8 +138,8 @@ Proof.
               ltac:(intros id bp Hin Hs; destruct (WP id bp Hin Hs) as (Old & NR & NS);
                     split; [eapply Plt_Ple_trans; [exact Old | exact NX] |];
                     intros [H | ->]; [exact (NS H) | exact (Hnew Old)])
-              ltac:(intros hd PH; apply (wf_to_m ge nbase R0 gtab kv m0 uf gp E m g MMh bpf hd Hnew);
-                    apply WL; exact (part_head_to_m0 ge nbase R0 gtab kv m0 uf gp szS E m g MMh hd HW PH))
+              ltac:(intros hd PH; apply (wf_to_m ge nbase R0 gtab kv m0 uf gp szS E m g MMh bpf hd Hnew HW);
+                    exact (part_head_to_m0 ge nbase R0 gtab kv m0 uf gp szS E m g MMh hd HW PH))
               Hev)
     as (fl & Hfl & Hld & (U & UP) & Hwr & (h & ->)).
   (* old blocks: valid in m, same perms in m, m0 and m' *)
@@ -159,7 +159,7 @@ Proof.
   (* the ceiling: NULL, or an old world surface *)
   assert (FLc : fl = Vint Int.zero \/
                 exists bs os, fl = Vptr bs os /\ Plt bs nb0
-                  /\ Ptrofs.unsigned os + szS <= Ptrofs.modulus /\ ~ rblk vs bs /\ gp bs <> None).
+                  /\ Ptrofs.unsigned os + szS <= Ptrofs.modulus /\ roff vs bs (Ptrofs.unsigned os) szS /\ gp bs <> None).
   { destruct Hfl as [-> | (hd & PH & OL)]; [left; reflexivity | right].
     pose proof (part_head_to_m0 ge nbase R0 gtab kv m0 uf gp szS E m g MMh hd HW PH) as PH0.
     exact (WSurf hd fl PH0 (on_list_to_m0 ge nbase R0 gtab kv m0 uf gp E m g MMh hd fl (WL hd PH0) OL)). }
@@ -302,8 +302,7 @@ Proof.
     { apply MMg_add_fact; [exact M5' | cbn; rewrite X5, NXg1; unfold Plt, n2, n1; lia |].
       cbn [fact_holds]. exists bs, os. split; [rewrite D2, Efl; reflexivity |].
       split; [exact Obs | split; [exact (Wff_sz _ _ _ _ _ HW) | split; [exact Ros |]]].
-      intros r sz Hsz. left. rewrite BK. intros Eb. apply NRbs. rewrite <- Eb.
-      exact (r0_rblk ge R0 m0 E r sz Hsz). }
+      intros r sz Hsz. exact (r0_off ge R0 m0 E r sz bs _ _ Hsz NRbs). }
     apply FIN; [| cbn; rewrite Y5; apply LCg; reflexivity | cbn; rewrite X5; exact NXg1].
     eapply (TAIL (Sfresh n1) gS); [exact S5S | exact D2 | exact MA | reflexivity | cbn; exact Y5].
 Qed.
