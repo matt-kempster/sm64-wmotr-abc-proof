@@ -145,7 +145,7 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma dm_can : (prog_defmap BA.prog) ! BA._bhv_cannon_base_loop = Some (Gfun (Internal BA.f_bhv_cannon_base_loop)).
 Proof. vm_compute. reflexivity. Qed.
 Lemma can_live : In BA._sOpenedCannonActions OA.live_tables.
-Proof. apply PO.ex_in. vm_compute. reflexivity. Qed.
+Proof. vm_compute; tauto. Qed.
 Lemma can_ents : forallb (f_nul flg_tab) (OA.tentries BA._sOpenedCannonActions) = true.
 Proof. vm_compute. reflexivity. Qed.
 
