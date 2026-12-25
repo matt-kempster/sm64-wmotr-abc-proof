@@ -44,7 +44,6 @@ Definition st_done : list ident :=
    StWk.CUT._act_death_on_back;
    StWk.CUT._act_spawn_no_spin_landing;
    StWk.CUT._act_putting_on_cap;
-   StWk.CUT._act_reading_sign;
    StWk.CUT._act_spawn_no_spin_airborne].
 Definition st_case_list : list (Z * ident) := sta_case_list ++ obj_case_list ++ cut_case_list.
 
@@ -187,9 +186,6 @@ Lemma sc_spawn_no_spin_landing : In (tmpcx, 4915, StWk.CUT.f_act_spawn_no_spin_l
 Lemma sl_putting_on_cap : slab 4925 StWk.CUT._act_putting_on_cap = true. Proof. vm_compute. reflexivity. Qed.
 Lemma sd_putting_on_cap : (prog_defmap StWk.CUT.prog) ! StWk.CUT._act_putting_on_cap = Some (Gfun (Internal StWk.CUT.f_act_putting_on_cap)). Proof. vm_compute. reflexivity. Qed.
 Lemma sc_putting_on_cap : In (tmpcx, 4925, StWk.CUT.f_act_putting_on_cap) cut_list. Proof. exact (nth_error_In cut_list 6 eq_refl). Qed.
-Lemma sl_reading_sign : slab 4872 StWk.CUT._act_reading_sign = true. Proof. vm_compute. reflexivity. Qed.
-Lemma sd_reading_sign : (prog_defmap StWk.CUT.prog) ! StWk.CUT._act_reading_sign = Some (Gfun (Internal StWk.CUT.f_act_reading_sign)). Proof. vm_compute. reflexivity. Qed.
-Lemma sc_reading_sign : In (tmpcx, 4872, StWk.CUT.f_act_reading_sign) cut_list. Proof. exact (nth_error_In cut_list 7 eq_refl). Qed.
 Lemma sl_spawn_no_spin_airborne : slab 6450 StWk.CUT._act_spawn_no_spin_airborne = true. Proof. vm_compute. reflexivity. Qed.
 
 Section STCASES.
@@ -328,8 +324,7 @@ Proof.
   destruct (Pos.eq_dec f StWk.CUT._act_death_on_back) as [-> | C4]; [cutcase linked12_LO_cut sl_death_on_back sd_death_on_back sc_death_on_back |].
   destruct (Pos.eq_dec f StWk.CUT._act_spawn_no_spin_landing) as [-> | C5]; [cutcase linked12_LO_cut sl_spawn_no_spin_landing sd_spawn_no_spin_landing sc_spawn_no_spin_landing |].
   destruct (Pos.eq_dec f StWk.CUT._act_putting_on_cap) as [-> | C6]; [cutcase linked12_LO_cut sl_putting_on_cap sd_putting_on_cap sc_putting_on_cap |].
-  destruct (Pos.eq_dec f StWk.CUT._act_reading_sign) as [-> | C7]; [cutcase linked12_LO_cut sl_reading_sign sd_reading_sign sc_reading_sign |].
-  destruct (Pos.eq_dec f StWk.CUT._act_spawn_no_spin_airborne) as [-> | C8].
+  destruct (Pos.eq_dec f StWk.CUT._act_spawn_no_spin_airborne) as [-> | C7].
   { pose proof (slab_ok _ _ sl_spawn_no_spin_airborne n Hin) as ->. exact (sp_row lp H12 Hdma Hsq Hsqf bm Hbm MWF q). }
   apply (Hrest q n f Hq). unfold st_done. cbn [In]. intuition congruence.
 Qed.

@@ -10,7 +10,7 @@
 (* ====================================================================== *)
 
 From Coq Require Import ZArith List.
-From compcert Require Import Coqlib AST Values Memory Globalenvs Ctypes Clight.
+From compcert Require Import Coqlib AST Integers Values Memory Globalenvs Ctypes Clight.
 From SM64.Generated Require object_list_processor level_update mario.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve NoAImpliesNoFlyLinked.
 From SM64.Proofs Require CensusV2 ActionValueFrame Taint.
@@ -44,7 +44,7 @@ Section ACT.
     /\ ObjStepSplit.step_act_row G bm Pobjl (ObjLoop.in_ring_l G bm ls) OLP.f_update_objects_during_time_stop.
   Proof.
     intros ls K. split; intros hd v le m t le' m' out HP Hin Hv _ Hx;
-      (edestruct ObjStep.ring_slot as (pool & k & Hp & Hk & ->); [ exact Hin | ]); apply pobj_act.
+      pose proof Hin as Hs; eapply ObjStep.ring_slot in Hs; destruct Hs as (pool & k & Hp & Hk & ->); apply pobj_act.
     - refine (proj1 (ObjStep.rest_saX lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsq HSafeB_scr HSafeB_gsv
         _ _ _ _ _ _ K ls hd pool k le m t le' m' out Hp Hk HP Hin Hin Hv Hx));
       [ eapply ObjStep.xr_cou | eapply ObjStep.xr_st | eapply ObjStep.xr_ring | eapply ObjStep.xr_mix
@@ -61,7 +61,7 @@ Section ACT.
     /\ ObjStepSplit.step_act_row G bm Pobjl (ObjLoop.in_ring_l G bm ObjLoop.ter_ls) OLP.f_update_objects_during_time_stop.
   Proof.
     intros K. split; intros hd v le m t le' m' out HP Hin Hv _ Hx;
-      (edestruct ObjStep.ring_slot as (pool & k & Hp & Hk & ->); [ exact Hin | ]); apply pobj_act.
+      pose proof Hin as Hs; eapply ObjStep.ring_slot in Hs; destruct Hs as (pool & k & Hp & Hk & ->); apply pobj_act.
     - refine (proj1 (ObjStep.rest_saX lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsq HSafeB_scr HSafeB_gsv
         _ _ _ _ _ _ (K m) ObjLoop.ter_ls hd pool k le m t le' m' out Hp Hk HP Hin
         (conj Hin (ObjStep.ter_abd_refl G m)) Hv Hx));

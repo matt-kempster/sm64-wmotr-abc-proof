@@ -1,8 +1,7 @@
 (* ====================================================================== *)
-(* StCutWk (GOAL 2): the StCut walks of the eight standing / cutscene     *)
+(* StCutWk (GOAL 2): the StCut walks of the seven standing / cutscene     *)
 (* handlers that make a call the walk has no region for: sleeping,        *)
-(* waking up, the three deaths, the spawn landing, putting on a cap and   *)
-(* reading a sign.                                                        *)
+(* waking up, the three deaths, the spawn landing and putting on a cap.   *)
 (* vm_cast_no_check: the kernel computes them once, at Qed.               *)
 (* ====================================================================== *)
 
@@ -28,7 +27,7 @@ Qed.
 (* the handlers' own actions, and ACT_IDLE, which two of them set before
    their last calls *)
 Definition cut_acts : list Z :=
-  [205521409; 201327107; 201327108; 135953; 135957; 135958; 4915; 4925; 4872].
+  [205521409; 201327107; 201327108; 135953; 135957; 135958; 4915; 4925].
 Lemma cut_acts_ok : forall a, In a cut_acts ->
   (forall st, mode_of_action (Int.repr a) st = M_Ground)
   /\ Int.repr a <> ACT_LEDGE_GRAB /\ Int.eq (Int.repr a) (Int.repr FfWorld.SB_ACT) = false.
@@ -50,8 +49,7 @@ Definition cut_list : list cutwk :=
    (tmpcx, 135957, CUT.f_act_death_on_stomach);
    (tmpcx, 135958, CUT.f_act_death_on_back);
    (tmpcx, 4915, CUT.f_act_spawn_no_spin_landing);
-   (tmpcx, 4925, CUT.f_act_putting_on_cap);
-   (tmpcx, 4872, CUT.f_act_reading_sign)].
+   (tmpcx, 4925, CUT.f_act_putting_on_cap)].
 Definition cut_walks : bool := with_ge ge12 false (fun g => forallb (cut_walk g) cut_list).
 Lemma cut_check12 : cut_walks = true.
 Proof. vm_cast_no_check (eq_refl true). Qed.
