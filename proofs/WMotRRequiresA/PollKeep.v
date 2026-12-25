@@ -668,9 +668,9 @@ Section OWK.
       split; [ rewrite Kp by sk_side; exact Lt | split ].
       + intros Et. destruct (R1 Et) as (b & o & Lr & Hor). exists b, o.
         split; [ rewrite Kp by sk_side; exact Lr | ].
-        destruct Hor as [Hor | (Hg & Hin)]; [ left; exact Hor | right; split; [ | exact Hin ] ].
+        destruct Hor as [Hor | (no & Hg & Hin)]; [ left; exact Hor | right; exists no; split; [ | exact Hin ] ].
         apply gcell_K; [ | exact Hg ].
-        apply (KG surface_load._sSurfacePool); [ unfold ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity ].
+        apply (KG surface_load._sSurfaceNodePool); [ unfold ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity ].
       + intros Et. destruct (R2 Et) as (b & o & Lr & Hor). exists b, o.
         rewrite Kp by sk_side. exact (conj Lr Hor).
     - (* 3e: the graph links: slot words [4, 16) and the parent's children *)
@@ -685,7 +685,7 @@ Section OWK.
         by (unfold OW.MSURF, WALL_OFF, CEIL_OFF, FLOOR_OFF in Hz; cbn [In] in Hz |- *; tauto).
       rewrite (Kbm z (or_intror Hz')) in L.
       destruct (Cmsurf z v Hz L) as [E | (b & o & E & Hs)]; [ left; exact E | right ].
-      exists b, o. split; [ exact E | ]. intros P (s & Ss & Ls). apply Hs. exists s. split; [ exact Ss | ].
+      exists b, o. split; [ exact E | ]. intros P so (s & Ss & Ls). apply (Hs P so). exists s. split; [ exact Ss | ].
       rewrite <- Ls. symmetry.
       apply (KG surface_load._sSurfacePool); [ unfold ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity | exact Ss ].
     - (* 3g: the parents: slot word 104 *)
@@ -703,9 +703,9 @@ Section OWK.
          walk half as the surface clause (KS) *)
       destruct Ccls as (T1 & T2). split.
       + intros k t Hk L Ht. rewrite Kp in L by sk_side. exact (sp_vm_eq ge pool Kp k (T1 k t Hk L Ht)).
-      + intros P id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
+      + intros P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
         apply (sp_vm_eq ge pool Kp k).
-        exact (proj2 (KS pool S1) m T2 P id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo).
+        exact (proj2 (KS pool S1) m T2 P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo).
     - (* 3i: the droplet parameter structs, listed in ow_ids *)
       apply (OW.dp_ok_ext ge m m'); [ | exact Cdp ].
       intros p b Hp Hs.

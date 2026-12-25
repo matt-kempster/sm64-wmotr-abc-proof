@@ -7,13 +7,13 @@
 (*     (OBJ_LIST_DEFAULT) -- bhv_list, read from the script word;        *)
 (*   - objList = gObjectLists + index (gObjectLists = &gObjectListArray, *)
 (*     obj_w's ow_gol);                                                  *)
-(*   - allocate_object (ObjCreate.alloc_real);                           *)
+(*   - allocate_object (FullPool.alloc_any);                             *)
 (*   - curBhvCommand / behavior := bhvScript, ACTIVE_FLAG_UNIMPORTANT for *)
 (*     list 12, and the switch.  Lists 4 / 5 / 10 (OBJ_LIST_DESTRUCTIVE / *)
 (*     GENACTOR / LEVEL) call snap_object_to_floor (find_floor): they are *)
 (*     NOT walked here -- the premise bhv_list w <> 4 / 5 / 10 is a      *)
 (*     positive fact about the script being spawned.                     *)
-(* Result: the same disjunction as alloc_real, with create_facts.        *)
+(* Result: alloc_any's, with create_facts.                               *)
 (* ====================================================================== *)
 
 From Coq Require Import ZArith List Lia Bool.
@@ -23,7 +23,7 @@ From compcert Require Linking.
 From SM64.Generated Require graph_node spawn_object object_list_processor area math_util.
 From SM64.Proofs Require Import SymbolicLinking LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate.
-From SM64.Proofs.WMotRRequiresA Require ObjSelf RenderAnim ObjLoop.
+From SM64.Proofs.WMotRRequiresA Require FullPool AudioInv ObjSelf RenderAnim ObjLoop.
 
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -365,17 +365,17 @@ Section LINKED.
     gfx_ok G pool m -> Mem.load Mint32 m gol 0 = Some (Vptr la Ptrofs.zero) ->
     Mem.load Mint32 m bs (Ptrofs.unsigned o) = Some (Vint w) ->
     bhv_list w < 13 -> bhv_list w <> 4 -> bhv_list w <> 5 -> bhv_list w <> 10 ->
+    (fs = [] -> AudioInv.AudioInv G m /\ Ple (Genv.genv_next G) (Mem.nextblock m)) ->
     eval_funcall function_entry2 G m (Internal SO.f_create_object) [Vptr bs o] t m' vr ->
-    (* EMPTY FREE LIST: named, as in alloc_real *)
-    fs = []
-    \/ (exists k fs', fs = k :: fs' /\ 0 <= k < NSLOT /\ vr = slot_v pool k
-        /\ rings m' pool la = Some (upd rs (Z.to_nat (bhv_list w)) (nth (Z.to_nat (bhv_list w)) rs [] ++ [k]))
+    (* pool full: m1 is the memory after the eviction (FullPool.took) *)
+    exists m1 rs1 k fs', FullPool.took lp pool la fl bpg m rs fs m1 rs1 k fs' /\ 0 <= k < NSLOT /\ vr = slot_v pool k
+        /\ rings m' pool la = Some (upd rs1 (Z.to_nat (bhv_list w)) (nth (Z.to_nat (bhv_list w)) rs1 [] ++ [k]))
         /\ free_list m' pool fl = Some fs'
         /\ gfx_ok G pool m'
-        /\ Mem.unchanged_on (fun b z => AKEEP pool la fl bpg b z /\ KP pool (k * OSZ) b z) m m'
-        /\ facts m' pool (k * OSZ) (slot_v pool k) (create_facts (bhv_list w) (Vptr bs o))).
+        /\ Mem.unchanged_on (fun b z => AKEEP pool la fl bpg b z /\ KP pool (k * OSZ) b z) m1 m'
+        /\ facts m' pool (k * OSZ) (slot_v pool k) (create_facts (bhv_list w) (Vptr bs o)).
   Proof.
-    intros pool la fl bpg gol Hp Hl Hf Hb Hgl m rs fs bs o w t m' vr Hr Hfl Hnd Hg Hgo Hw Hi13 Hi4 Hi5 Hi10 H.
+    intros pool la fl bpg gol Hp Hl Hf Hb Hgl m rs fs bs o w t m' vr Hr Hfl Hnd Hg Hgo Hw Hi13 Hi4 Hi5 Hi10 HA H.
     assert (Hpl : pool <> la) by (apply (sym_ne lp _ _ _ _ Hp Hl); RA.neq).
     assert (Hpf : pool <> fl) by (apply (sym_ne lp _ _ _ _ Hp Hf); RA.neq).
     assert (Hlf : la <> fl) by (apply (sym_ne lp _ _ _ _ Hl Hf); RA.neq).
@@ -423,10 +423,9 @@ Section LINKED.
     injection Ety as <-.
     apply RA.ev_temp in Eu. rewrite Hl5 in Eu. injection Eu as <-.
     cbn [typeof] in Cu. apply RA.cast_ptr_id in Cu. subst u'.
-    destruct (alloc_real lp H12 pool la fl bpg Hp Hl Hf Hb m rs fs n _ _ _ Hr Hfl Hnd Hg Hn Hc)
-      as [E | (k & fs' & E & Hk & Ev & R & F & Gx & U & HF)].
-    { left. exact E. }
-    right. exists k, fs'. subst vres.
+    destruct (FullPool.alloc_any lp H12 pool la fl bpg gol Hp Hl Hf Hb Hgl m rs fs n _ _ _ Hr Hfl Hnd Hg Hn Hgo HA Hc)
+      as (mu & rsu & k & fs' & E & Hk & Ev & R & F & Gx & U & HF).
+    exists mu, rsu, k, fs'. subst vres.
     apply RA.set_inv in Hb2 as (v & Hv & -> & -> & _).
     apply RA.ev_temp in Hv. cbn [set_opttemp] in Hv. rewrite PTree.gss in Hv. injection Hv as <-.
     set (le9 := PTree.set SO._obj (slot_v pool k) _) in H8.

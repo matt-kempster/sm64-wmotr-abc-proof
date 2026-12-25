@@ -15,7 +15,7 @@ From compcert Require Linking.
 From SM64.Generated Require graph_node spawn_object object_list_processor area math_util memory object_helpers behavior_script.
 From SM64.Proofs Require Import SymbolicLinking LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake ObjGeo ObjOrigin ObjCopy.
-From SM64.Proofs.WMotRRequiresA Require ObjSelf RenderAnim ObjLoop.
+From SM64.Proofs.WMotRRequiresA Require FullPool AudioInv UnloadObj ObjSelf RenderAnim ObjLoop.
 
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -156,19 +156,19 @@ Section LINKED.
     Mem.loadv Mint32 m (Vptr cs (Ptrofs.add co (Ptrofs.repr 8))) = Some (Vptr bs o) ->
     Mem.load Mint32 m bs (Ptrofs.unsigned o) = Some (Vint w) ->
     bhv_list w < 13 -> bhv_list w <> 4 -> bhv_list w <> 5 -> bhv_list w <> 10 ->
+    (fs = [] -> AudioInv.AudioInv G m /\ Ple (Genv.genv_next G) (Mem.nextblock m)) ->
     eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_spawn_child) [] t m' vr ->
-    (* EMPTY FREE LIST: named, as in alloc_real *)
-    fs = []
-    \/ (exists k fs', fs = k :: fs' /\ 0 <= k < NSLOT /\ vr = Vint (Int.repr 0)
+    (* pool full: m1 is the memory after the eviction (FullPool.took) *)
+    exists m1 rs1 k fs', FullPool.took lp pool la fl bpg m rs fs m1 rs1 k fs' /\ 0 <= k < NSLOT /\ vr = Vint (Int.repr 0)
         /\ Mem.load Mint32 m' bc 0 = Some (Vptr cs (Ptrofs.add co (Ptrofs.repr 12)))
-        /\ rings m' pool la = Some (upd rs (Z.to_nat (bhv_list w)) (nth (Z.to_nat (bhv_list w)) rs [] ++ [k]))
+        /\ rings m' pool la = Some (upd rs1 (Z.to_nat (bhv_list w)) (nth (Z.to_nat (bhv_list w)) rs1 [] ++ [k]))
         /\ free_list m' pool fl = Some fs'
         /\ gfx_ok G pool m'
-        /\ Mem.unchanged_on (fun b z => AKEEP pool la fl bpg b z /\ KP pool (k * OSZ) b z /\ b <> bc) m m'
-        /\ facts m' pool (k * OSZ) (slot_v pool k) (cpa_facts (origin_facts (bhv_list w) (Vptr bs o) vgo))).
+        /\ Mem.unchanged_on (fun b z => AKEEP pool la fl bpg b z /\ KP pool (k * OSZ) b z /\ b <> bc) m1 m'
+        /\ facts m' pool (k * OSZ) (slot_v pool k) (cpa_facts (origin_facts (bhv_list w) (Vptr bs o) vgo)).
   Proof.
     intros pool la fl bpg gol bc go Hp Hl Hf Hb Hgl Hbc Hgc m rs fs cs co bs o w vgo t m' vr
-      Hr Hfl Hnd Hg Hgo Hc0 Hcu Hw8 Hw Hi13 Hi4 Hi5 Hi10 H.
+      Hr Hfl Hnd Hg Hgo Hc0 Hcu Hw8 Hw Hi13 Hi4 Hi5 Hi10 HA H.
     assert (Hpl : pool <> la) by (apply (sym_ne lp _ _ _ _ Hp Hl); RA.neq).
     assert (Hpf : pool <> fl) by (apply (sym_ne lp _ _ _ _ Hp Hf); RA.neq).
     assert (Hlf : la <> fl) by (apply (sym_ne lp _ _ _ _ Hl Hf); RA.neq).
@@ -239,10 +239,9 @@ Section LINKED.
     apply RA.ev_temp in Eu1. rewrite PTree.gss in Eu1. injection Eu1 as <-.
     cbn [typeof] in Cu1. apply RA.cast_ptr_id in Cu1. subst w1.
     destruct (origin_real lp H12 pool la fl bpg gol Hp Hl Hf Hb Hgl m rs fs vgo w2 w3 bs o w _ _ _
-                Hr Hfl Hnd Hg Hgo Hw Hi13 Hi4 Hi5 Hi10 Hcl)
-      as [E | (k & fs' & E & Hk & Ev & R & F & Gx & U & HF)].
-    { left. exact E. }
-    right. exists k, fs'. subst vres.
+                Hr Hfl Hnd Hg Hgo Hw Hi13 Hi4 Hi5 Hi10 HA Hcl)
+      as (mu & rsu & k & fs' & E & Hk & Ev & R & F & Gx & U & HF).
+    exists mu, rsu, k, fs'. subst vres.
     apply RA.set_inv in A6 as (v & Hv & -> & -> & _).
     apply RA.ev_temp in Hv. cbn [set_opttemp] in Hv. rewrite PTree.gss in Hv. injection Hv as <-.
     set (le6 := PTree.set BS._child (slot_v pool k) _) in X6.
@@ -276,7 +275,9 @@ Section LINKED.
       - intros [(E1 & _) | [E1 | E1]]; [ exact (Hpc (eq_sym E1)) | exact (Hlc (eq_sym E1)) | exact (Hfc (eq_sym E1)) ]. }
     assert (Lc7 : Mem.load Mint32 m7 bc 0 = Some (Vptr cs co)).
     { apply (Mem.load_unchanged_on _ _ _ Mint32 bc 0 _ U7); [ intros i _; exact (proj2 (AKc i)) | ].
-      apply (Mem.load_unchanged_on _ _ _ Mint32 bc 0 _ U); [ intros i _; exact (AKc i) | exact Hc0 ]. }
+      apply (Mem.load_unchanged_on _ _ _ Mint32 bc 0 _ U); [ intros i _; exact (AKc i) | ].
+      refine (FullPool.took_ld lp pool la fl bpg _ _ _ _ _ _ _ bc _ _ _ E (not_eq_sym Hpc) (not_eq_sym Hlc) (not_eq_sym Hfc) (not_eq_sym Hbgc) _ Hc0).
+      refine (UnloadObj.gblk_not G UnloadObj.ws_u BS._gCurBhvCommand bc Hbc _). vm_compute. reflexivity. }
     apply RA.seq_inv in X8 as [(t9 & le9 & m9 & t10 & X9 & X10) | (X9 & Hne)];
       [ | exfalso; apply Hne; exact (nb_normal _ _ _ _ _ _ _ _ _ X9 eq_refl) ].
     unfold P5 in X9.

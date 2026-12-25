@@ -353,7 +353,7 @@ Section MK.
     assert (H0 : (0 < OW.NLIST)%nat) by (unfold OW.NLIST; lia).
     destruct (ObjLoop.ring_i_spec _ _ _ _ _ (ObjLoop.rings_nth _ _ _ _ Cr 0 H0)) as (_ & Hall).
     destruct (Hall k Hk) as (Rk & _).
-    pose proof (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no & so & HP & _ & _ & _ & SW).
+    pose proof (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no & spo & HP & _ & _ & _ & SW).
     pose proof Hok as (Hvb & _ & HM).
     pose proof (mwf_real_nextbound lp bm bc oc0 SafeB m HM) as Hgn.
     assert (Gv : forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m b)
@@ -411,7 +411,7 @@ Section MK.
     assert (VbF1 : Mem.valid_block m1 bF)
       by exact (Mem.valid_block_alloc _ _ _ _ _ A2 _ (Mem.valid_new_block _ _ _ _ _ A1)).
     assert (PHm : forall hd, part_head G m1 hd ->
-              exists l, OW.swalk P no m OW.SFUEL hd = Some l /\ Forall (OW.surf_obj_at P so pool m) l).
+              exists l, OW.swalk P no m OW.SFUEL hd = Some l /\ Forall (OW.surf_obj_at P spo pool m) l).
     { intros hd (id & bp & o & Hin & Hs & Ld). cbn [Mem.loadv] in Ld.
       rewrite (L1 _ _ _ (Gv _ _ Hs)) in Ld. exact (SW id bp _ hd Hin Hs Ld). }
     assert (NsP : ~ is_static G P)

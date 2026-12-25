@@ -1,6 +1,6 @@
 (* ====================================================================== *)
 (* UnloadOw (GOAL 2 objects, 2026-11-03): the object world across the     *)
-(* real unload_object on an inactive slot k of ring i.                    *)
+(* real unload_object on a slot k of ring i.                               *)
 (*                                                                        *)
 (* obj_w_unload: from ow_core at m with rings rs and free list fs, the     *)
 (* memory after the call (UnloadSharp.unload_sharp_real: ring i loses k,  *)
@@ -9,7 +9,9 @@
 (* the keep the sharp footprint yields: obj_w's other globals, the        *)
 (* dynamic blocks, Mario's cells and the scripts unchanged, and every     *)
 (* slot's fields from offset 104 unchanged except k's prevObj (108) and   *)
-(* activeFlags (116).  Mario's slot is active (ow_mact), so it is not k.  *)
+(* activeFlags (116).  The slot may be active (a full pool evicts ring     *)
+(* 12's head): asked is only that it is not Mario's, a counted hidden star *)
+(* or red coin #2.  An inactive slot is none of them (inactive_out).       *)
 (* PollKeep's slot keeps assume no change from offset 96 on; here the     *)
 (* list links (96..104) change, so the clause keeps are restated over      *)
 (* that narrower keep (KPu).                                               *)
@@ -221,6 +223,26 @@ Definition unl_gids : list ident :=
   [object_list_processor._gObjectPool; object_list_processor._gObjectListArray;
    object_list_processor._gFreeObjectList; area._gObjParentGraphNode].
 
+(* what the unloaded slot must not be *)
+Definition not_key (ge : genv) (pool gmo : block) (m : mem) (k : Z) : Prop :=
+  Mem.load Mint32 m gmo 0 <> Some (OW.slot_v pool k)
+  /\ ~ OW.hsl_at ge pool m k /\ ~ OW.coin2_at ge pool m k.
+
+(* the three are active slots *)
+Lemma inactive_out : forall (ge : genv) bm pool la fl gol gmo sdp gdi m rs fs k,
+  OW.ow_core ge pool la fl gol gmo sdp gdi bm m rs fs -> 0 <= k < OW.NSLOT ->
+  UnloadLoop.inactive pool m k -> not_key ge pool gmo m k.
+Proof.
+  intros ge bm pool la fl gol gmo sdp gdi m rs fs k C Rk (a & La & Ea).
+  assert (Q : forall f, Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_FLAGS) = Some (Vint f) ->
+            Int.and f Int.one = Int.one -> False).
+  { intros f Lf Ef. rewrite Lf in La. injection La as <-. rewrite Ef in Ea. vm_compute in Ea. discriminate Ea. }
+  split; [ | split ].
+  - intros Lg. destruct (OW.ow_mact _ _ _ _ _ _ _ _ _ _ _ _ C k Rk Lg) as ((f & Lf & Ef) & _). exact (Q f Lf Ef).
+  - intros (_ & _ & _ & (f & Lf & Ef)). exact (Q f Lf Ef).
+  - intros (_ & _ & _ & (f & Lf & Ef) & _). exact (Q f Lf Ef).
+Qed.
+
 Theorem obj_w_unload : forall (ge : genv) bm pool la fl gol gmo sdp gdi m m' rs fs i l1 k l2,
   Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
   Genv.find_symbol ge object_list_processor._gObjectListArray = Some la ->
@@ -230,7 +252,7 @@ Theorem obj_w_unload : forall (ge : genv) bm pool la fl gol gmo sdp gdi m m' rs 
   Genv.find_symbol ge debug._sDebugPage = Some sdp ->
   Genv.find_symbol ge debug._gDebugInfo = Some gdi ->
   OW.ow_core ge pool la fl gol gmo sdp gdi bm m rs fs ->
-  (i < OW.NLIST)%nat -> nth i rs [] = l1 ++ k :: l2 -> UnloadLoop.inactive pool m k ->
+  (i < OW.NLIST)%nat -> nth i rs [] = l1 ++ k :: l2 -> not_key ge pool gmo m k ->
   OW.rings m' pool la = Some (ObjRing.upd rs i (l1 ++ l2)) ->
   OW.free_list m' pool fl = Some (k :: fs) ->
   OW.gfx_ok ge pool m' ->
@@ -249,7 +271,7 @@ Theorem obj_w_unload : forall (ge : genv) bm pool la fl gol gmo sdp gdi m m' rs 
   KPu pool k m m' ->
   OW.ow_core ge pool la fl gol gmo sdp gdi bm m' (ObjRing.upd rs i (l1 ++ l2)) (k :: fs).
 Proof.
-  intros ge bm pool la fl gol gmo sdp gdi m m' rs fs i l1 k l2 S1 S2 S3 S4 S5 S6 S7 C Hi El Ina R' F' G' A'
+  intros ge bm pool la fl gol gmo sdp gdi m m' rs fs i l1 k l2 S1 S2 S3 S4 S5 S6 S7 C Hi El (N1 & N2 & N3) R' F' G' A'
     K KN Kbm KSc Ku.
   destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
                  Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc].
@@ -270,15 +292,13 @@ Proof.
   assert (Km := K object_list_processor._gMarioObject gmo ltac:(unfold PollKeep.ow_ids; cbn [In]; auto 10) ltac:(vm_compute; reflexivity) S5).
   assert (Ks := K debug._sDebugPage sdp ltac:(unfold PollKeep.ow_ids; cbn [In]; auto 10) ltac:(vm_compute; reflexivity) S6).
   assert (Kd := K debug._gDebugInfo gdi ltac:(unfold PollKeep.ow_ids; cbn [In]; auto 10) ltac:(vm_compute; reflexivity) S7).
-  (* Mario is not k: his slot is active, k is not *)
+  (* Mario is not k *)
   destruct Cm as (km & Hkm & Lg & Lb & Kd').
   assert (Rkm : 0 <= km < OW.NSLOT).
   { destruct (Henc 0%nat ltac:(unfold OW.NLIST; lia)) as (_ & Hc & _).
     exact (ObjRing.chain_range pool m _ _ _ Hc km Hkm). }
   assert (Nkm : km <> k).
-  { intros ->. destruct (Cmact k Rkm Lg) as ((f & Lf & Ef) & _).
-    destruct Ina as (a & La & Ea). rewrite Lf in La. injection La as <-. rewrite Ef in Ea.
-    vm_compute in Ea. discriminate Ea. }
+  { intros ->. exact (N1 Lg). }
   constructor.
   - rewrite Kg. exact Cg.
   - exact R'.
@@ -397,9 +417,9 @@ Proof.
     split; [ rewrite (SK pool k m m' Ku j Nj) by ks; exact Lt | split ].
     + intros Et. destruct (R1 Et) as (b & o & Lr & Hor). exists b, o.
       split; [ rewrite (SK pool k m m' Ku j Nj) by ks; exact Lr | ].
-      destruct Hor as [Hor | (Hg & Hin)]; [ left; exact Hor | right; split; [ | exact Hin ] ].
+      destruct Hor as [Hor | (no & Hg & Hin)]; [ left; exact Hor | right; exists no; split; [ | exact Hin ] ].
       apply (PollKeep.gcell_K m m'); [ | exact Hg ].
-      apply (KG surface_load._sSurfacePool); [ unfold PollKeep.ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity ].
+      apply (KG surface_load._sSurfaceNodePool); [ unfold PollKeep.ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity ].
     + intros Et. destruct (R2 Et) as (b & o & Lr & Hor). exists b, o.
       rewrite (SK pool k m m' Ku j Nj) by ks. exact (conj Lr Hor).
   - exact G'.
@@ -407,7 +427,7 @@ Proof.
       by (unfold OW.MSURF, WALL_OFF, CEIL_OFF, FLOOR_OFF in Hz; cbn [In] in Hz |- *; tauto).
     rewrite (Kbm z (or_intror Hz')) in L.
     destruct (Cmsurf z v Hz L) as [E | (b & o & E & Hs)]; [ left; exact E | right ].
-    exists b, o. split; [ exact E | ]. intros P (s & Ss & Ls). apply Hs. exists s. split; [ exact Ss | ].
+    exists b, o. split; [ exact E | ]. intros P so (s & Ss & Ls). apply (Hs P so). exists s. split; [ exact Ss | ].
     rewrite <- Ls. symmetry.
     apply (KG surface_load._sSurfacePool); [ unfold PollKeep.ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity | exact Ss ].
   - destruct Cpar as (P1 & P2). split.
@@ -436,8 +456,8 @@ Proof.
           first [ solve [ unfold PollKeep.ow_ids; cbn [In]; repeat (first [ left; reflexivity | right ]) ]
                 | vm_compute; reflexivity ].
       * intros P ? ? HP _ _ ch z _. exact (KN P HP ch z).
-      * intros P id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo.
-        exact (sp_vm_all ge pool k m m' Ku j (T2 P id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo)).
+      * intros P no so id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo.
+        exact (sp_vm_all ge pool k m m' Ku j (T2 P no so id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo)).
   - apply (OW.dp_ok_ext ge m m'); [ | exact Cdp ].
     intros p b Hp Hs.
     assert (A : forallb (fun t => existsb (Pos.eqb t) PollKeep.ow_ids && negb (existsb (Pos.eqb t) unl_gids)) OW.dparams = true)
@@ -480,9 +500,7 @@ Proof.
          apply (OW.hsl_ok_ext ge pool m m' rs rs').
          - intros j Hj Cj.
            assert (Nj : j <> k).
-           { intros ->. destruct Cj as (_ & _ & _ & (f & Lf & Ef)).
-             destruct Ina as (a & La & Ea). rewrite Lf in La. injection La as <-. rewrite Ef in Ea.
-             vm_compute in Ea. discriminate Ea. }
+           { intros ->. exact (N2 Cj). }
            split.
            + destruct (Nat.eq_dec i OW.HS_LIST) as [Ei | Ne].
              * unfold rs'. rewrite <- Ei in Hj |- *. rewrite ObjRing.upd_nth_eq by exact Hlen'. rewrite El in Hj.
@@ -520,9 +538,7 @@ Proof.
            exact (OW.filter_len_del _ _ _ _ _ k _ _ Ep). }
     intros c Hc Cc.
     assert (Nc : c <> k).
-    { intros ->. destruct Cc as (_ & _ & _ & (f & Lf & Ef) & _).
-      destruct Ina as (a & La & Ea). rewrite Lf in La. injection La as <-. rewrite Ef in Ea.
-      vm_compute in Ea. discriminate Ea. }
+    { intros ->. exact (N3 Cc). }
     split.
     { unfold rs'. rewrite (concat_new rs l1 l2 i Hlen'). rewrite (concat_old rs l1 l2 i k Hlen' El) in Hc.
       apply in_app_or in Hc as [H | H]; apply in_or_app; [ left; exact H | right ].
