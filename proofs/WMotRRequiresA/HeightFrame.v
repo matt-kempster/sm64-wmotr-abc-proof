@@ -898,8 +898,8 @@ Section HeightLinked12.
      the cases proved by a walk of the real handler.  And so are the
      stationary, object and cutscene ones (StatSplit): 18, 2 and 12 cases.
      Since 2026-12-24 mario_process_interactions is split per handler too
-     (MpiSplit.mpi_row): assumed stay interact_breakable, interact_cap,
-     interact_text and check_kick_or_punch_wall. *)
+     (MpiSplit.mpi_row): assumed stay interact_cap, interact_text and
+     check_kick_or_punch_wall. *)
   Hypothesis Hseg_na_open : na_open_rows lp bm MWF.
   (* the body's other calls, PATH-SENSITIVE since 2026-10-23 (FrameSplit.clw):
      only play_infinite_stairs_music() (unlinked, no arguments) is left
