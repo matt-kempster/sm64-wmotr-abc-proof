@@ -29,7 +29,7 @@ From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderKeep BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep PlatformKeep ClearKeep BhvStep.
-From SM64.Proofs.WMotRRequiresA Require ObjExit ObjVmSwap ObjFamily ObjSelf ObjFrame ObjAlloc ObjCreate BhvKeep NvTab SpawnPc.
+From SM64.Proofs.WMotRRequiresA Require ObjExit ObjVmSwap ObjFamily ObjSelf ObjFrame ObjAlloc ObjCreate BhvKeep NvTab SpawnPc UnloadRows.
 From SM64.Proofs Require Interp.CMem.
 Module CM := SM64.Proofs.Interp.CMem.
 Import ListNotations.
@@ -711,8 +711,8 @@ Section GSFR.
       split; intros E; apply (sp_ne0 k0); try reflexivity;
         [ exact (proj1 (OW.ow_cls _ _ _ _ _ _ _ _ _ _ _ _ C) k0 t Hin Lt (or_introl E))
         | exact (proj1 (OW.ow_cls _ _ _ _ _ _ _ _ _ _ _ _ C) k0 t Hin Lt (or_intror E)) ]. }
-    assert (Hbpg : exists bpg, Genv.find_symbol G area._gObjParentGraphNode = Some bpg) by exact (bpg_sym lp H12).
-    destruct Hbpg as (bpg & Hb).
+    destruct UnloadRows.dm_bpg as (gd & Hdm).
+    destruct (linkorder_resolves_symbol lp UnloadRows.SO.prog _ gd (linked12_LO_spawn_object lp H12) Hdm) as (bpg & Hb).
     destruct aw_ok as (W1 & W2 & W3).
     pose proof how1 as How1.
     assert (U' : Mem.unchanged_on (fun b z => ObjAlloc.AKEEP pool la fl bpg b z
@@ -754,5 +754,21 @@ Section GSFR.
       exact (sp_ne0 k Sk (sv_inj k Rk (eq_sym (f_equal (Vptr pool) Lu)))).
     - apply (SpawnPc.lvl1 lp bm bc oc0 SafeB pool la fl bpg Hpool S2 S3 Hb ObjFrame.allow_n W1 g g1 k0 HP NB U' W3).
       exact (SpawnPc.aud1 lp bm bc oc0 SafeB pool la fl bpg Hpool S2 S3 Hb ObjFrame.allow_n W1 g g1 k0 HP NB U' W2).
+  Qed.
+
+  (* what the ghost fact reads: the rings, every command cell, the time stop *)
+  Lemma rings1 : forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la.
+  Proof.
+    intros la Hl. apply (rings_d g g1 G pool k0 LK Rx0). apply PK.ld32_eq.
+    apply (LXs _ la Hl); vm_compute; first [ discriminate | reflexivity ].
+  Qed.
+  Lemma cmd1 : forall j, OW.ld32 g1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (j * OW.OSZ + OW.O_CMD).
+  Proof.
+    intros j. unfold OW.ld32. rewrite !CM.load_eq. apply LK; unfold win, OW.O_CMD, OW.OSZ; cbn [size_chunk]; lia.
+  Qed.
+  Lemma tsa1 : OW.tsa G g1 = OW.tsa G g.
+  Proof.
+    unfold OW.tsa. destruct (Genv.find_symbol G surface_load._gTimeStopState) as [b |] eqn:Hs; [ | reflexivity ].
+    rewrite (LXs _ b Hs) by (vm_compute; first [ discriminate | reflexivity ]). reflexivity.
   Qed.
 End GSFR.

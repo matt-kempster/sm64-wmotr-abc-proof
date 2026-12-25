@@ -1097,17 +1097,6 @@ Section Rows.
     /\ BhvStep.phys_keep pool oc GP8i Qk /\ BhvStep.la_keep lp pool oc GP8i Qk
     /\ BhvStep.lcd_keep lp pool oc GP8i Qk /\ BhvStep.scale_keep pool oc GP8i Qk /\ BhvStep.begin_ok lp pool oc GP8i Qk.
 
-  (* 2026-12-24: obj_w's oBehavior clause (ObjWorld.bhv_w, ow_bhv) at a
-     row's END memory is PROVED from the row's own footprint (BhvKeep.BW)
-     and handed to the row as a premise, so the clause adds nothing to
-     gsfr_keep's conclusion: gsfr_w is gsfr_keep with that premise, and
-     gsfr_of_w gives it back.  (The spawns: SpawnOw.obj_w_spawn.) *)
-  Notation BW := (BhvKeep.BW lp).
-  (* the same for "no collided entry of Mario's is red coin #2" (ow_mc2) *)
-  Notation MW := (BhvKeep.MW lp).
-  (* the slot is slot kk *)
-  Hypothesis Hock : exists kk, 0 <= kk < OW.NSLOT /\ oc = kk * OW.OSZ.
-
   (* 2026-11-29 (C7): native_res is asked at NativeSweep.open_sites only
      (51 of its 79 sites): the 25 dead sites are vacuous and the done
      sites are PROVED (NativeDone.done_keep), rows_k's argument Kd *)
@@ -1195,38 +1184,6 @@ Section Rows.
     Mem.store Mfloat32 m pool (oc + 504) (Vsingle (Float32.of_int (Int.repr 37))) = Some m1 ->
     Mem.store Mfloat32 m1 pool (oc + 508) (Vsingle (Float32.of_int (Int.repr 160))) = Some m2 -> GP m2.
 
-  (* gsfr_keep with BW at the end memory (see above) *)
-  Definition gsfr_w : Prop := forall g g1 st, BW g1 -> MW g1 -> GP g -> In st vm_tab -> Qk st ->
-    existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = false ->
-    Mem.unchanged_on (SFPn g) g g1 -> BhvStep.nvB (NvTab.PVr lp g) g g1 ->
-    (v_s st = OW.COINF -> Mem.unchanged_on (BhvStep.AVP pool oc) g g1) ->
-    Mem.nextblock g1 = Mem.nextblock g -> Pobjl g1 /\ X g1.
-
-  Lemma gsfr_of_w : gsfr_w -> gsfr_keep.
-  Proof.
-    intros K g g1 st HG Hst HQ Hsp U Hnv Hav Hnb. refine (K g g1 st _ _ HG Hst HQ Hsp U Hnv Hav Hnb).
-    2: { pose proof HG as (HP & HV & _). pose proof HP as (_ & _ & _ & _ & _ & How).
-         destruct Hock as (kk & Hkk & E). rewrite E in U, HV.
-         assert (Nr : forall id, In id OW.tab_scripts -> existsb (Pos.eqb id) BhvStep.sp_scripts = true ->
-                   OW.runs G pool g kk id = false).
-         { intros id Hid Hs. destruct (OW.runs G pool g kk id) eqn:R; [ exfalso | reflexivity ].
-           destruct HV as ((b & Hb & L) & _). unfold OW.runs in R. rewrite BhvKeep.ld32_load, L in R.
-           unfold OW.sym_is in R. destruct (Genv.find_symbol G id) as [b' |] eqn:Hi; [ | discriminate R ].
-           apply Pos.eqb_eq in R. subst b'.
-           assert (E1 : v_s st0 = id) by exact (Genv.genv_vars_inj _ _ _ Hb Hi).
-           pose proof (proj2 (ObjFamily.Qfam_tab (v_s st0) st id Hid HQ) E1) as E2.
-           rewrite E2, Hs in Hsp. discriminate Hsp. }
-         exact (BhvKeep.mw_sfp lp pool Hpool go bm kk g g1 Hkk U (fun id b Hs => sym_v g id b HG Hs) How
-                  (Nr OW.REDS ltac:(right; right; right; left; reflexivity) (proj1 BhvKeep.red_mario_sp))
-                  (Nr OW.MARIOS ltac:(right; right; left; reflexivity) (proj2 BhvKeep.red_mario_sp))). }
-    pose proof HG as (HP & _). destruct Hock as (kk & Hkk & E). rewrite E in U.
-    destruct (BhvKeep.pobj_la lp bm bc0 oc0 SafeB g HP) as (la & Hla).
-    exact (BhvKeep.bw_sfp lp pool la Hpool Hla go kk g g1 Hkk U (sym_v g _ _ HG Hpool) (sym_v g _ _ HG Hla)
-             (BhvKeep.bw_P lp bm bc0 oc0 SafeB g HP)).
-  Qed.
-
-  Definition ghost_keeps_r : Prop := gsfr_w.
-
   (* the keeps PROVED in ObjStep (bb / dr: ObjGfl; setf / addi / ori /
      atex / home / phys: ObjFld + FieldWinCensus; scale: ObjFldLo, the
      slot is not Mario's; deact (M17): StoreKeeps, the slot runs none of
@@ -1241,8 +1198,9 @@ Section Rows.
      [504, 524), the 1-Up scripts' slots run no special script) and lcd
      (M22: LcdKeep, the lid's / box's own mesh into @536), set42 / addf /
      sumf / sit (M24: TyPosKeep, the interact type and the position) and
-     begin (2026-12-24: obj_w's bhv_w, BhvKeep / ObjStep.begin_g) are this
-     lemma's arguments; ghost_keeps_r is what is still asked *)
+     begin (2026-12-24: obj_w's bhv_w, BhvKeep / ObjStep.begin_g) and the
+     bulk natives' SFR' (2026-12-25: GsfrKeep, ObjStep.gsfr_g) are this
+     lemma's arguments: no ghost keep is still asked *)
 
   Lemma ghost_keeps_of : BhvStep.set_keep pool oc GPn Qk ->
     BhvStep.bb_keep pool oc GPi Qk -> BhvStep.dr_keep pool oc GPi Qk ->
@@ -1255,10 +1213,9 @@ Section Rows.
     BhvStep.hbo_keep pool oc GPi Qk -> BhvStep.lcd_keep lp pool oc GPi Qk ->
     BhvStep.addf_keep pool oc GPc Qk -> BhvStep.sumf_keep pool oc GPi Qk -> BhvStep.sit_keep pool oc GPi Qk ->
     BhvStep.begin_ok lp pool oc GPi Qk ->
-    ghost_keeps_r -> ghost_keeps.
+    gsfr_keep -> ghost_keeps.
   Proof.
-    intros K16 K33 K53 K14 K15 K17 K52 K51 K45 K48 K50 K29 K19 K20 K21 K35 K51p K39 K43 K42 K13 K31 K47 K0 Ksfrw.
-    pose proof (gsfr_of_w Ksfrw) as Ksfr.
+    intros K16 K33 K53 K14 K15 K17 K52 K51 K45 K48 K50 K29 K19 K20 K21 K35 K51p K39 K43 K42 K13 K31 K47 K0 Ksfr.
     repeat (apply conj; [ eassumption | ]). exact Ksfr.
   Qed.
 
