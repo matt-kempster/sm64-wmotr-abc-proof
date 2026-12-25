@@ -400,7 +400,6 @@ Definition RW (fid : ident) (ty : type) (p : ident) (k : Z) : expr :=
     (Econst_int (Int.repr k) tint) (tptr ty)) ty.
 Definition STO (fid : ident) (ty : type) (p : ident) (k : Z) (rhs : expr) : statement :=
   Ssequence (Sset p CURe) (Sassign (RW fid ty p k) rhs).
-Definition S1 : statement := nth 0 BhvStep.COU_PRE Sskip.
 Definition RST : statement :=
   Ssequence (Ssequence (STO BS._asS32 tint BS._t'62 51 (Econst_int (Int.repr 0) tint))
                        (STO BS._asS32 tint BS._t'61 50 (Econst_int (Int.repr 0) tint)))
@@ -423,10 +422,10 @@ Definition is_ang (s : statement) : Prop :=
     /\ access_mode ty = By_reference
     /\ mp_chk [] A1 = true /\ ObjLoop.plain A1 = true /\ mp_chk [] A2 = true /\ ObjLoop.plain A2 = true.
 
-Lemma pre_shape : exists SD SA, ObjLoop.app_seq BhvStep.COU_PRE Sskip = Ssequence S1 (Ssequence SD (Ssequence SA (Ssequence ACT Sskip)))
+Lemma pre_shape : exists S1 SD SA, ObjLoop.app_seq BhvStep.COU_PRE Sskip = Ssequence S1 (Ssequence SD (Ssequence SA (Ssequence ACT Sskip)))
   /\ mp_chk [] S1 = true /\ ObjLoop.plain S1 = true /\ is_dist SD /\ ObjLoop.plain SD = true /\ is_ang SA /\ ObjLoop.plain SA = true.
 Proof.
-  exists (nth 1 BhvStep.COU_PRE Sskip), (nth 2 BhvStep.COU_PRE Sskip).
+  exists (nth 0 BhvStep.COU_PRE Sskip), (nth 1 BhvStep.COU_PRE Sskip), (nth 2 BhvStep.COU_PRE Sskip).
   split; [ vm_compute; reflexivity | split; [ vm_compute; reflexivity | split; [ vm_compute; reflexivity | ] ] ].
   split; [ | split; [ vm_compute; reflexivity | split; [ | vm_compute; reflexivity ] ] ].
   - vm_compute. do 4 eexists. split; [ reflexivity | repeat split ].
@@ -439,3 +438,406 @@ Lemma dm_dist : (prog_defmap OH.prog) ! BS._dist_between_objects = Some (Gfun (I
 Proof. vm_compute. reflexivity. Qed.
 Lemma dm_ang : (prog_defmap OH.prog) ! BS._obj_angle_to_object = Some (Gfun (Internal OH.f_obj_angle_to_object)).
 Proof. vm_compute. reflexivity. Qed.
+
+(* ---------------------------------------------------------------------- *)
+(* 4. The walk.                                                            *)
+(* ---------------------------------------------------------------------- *)
+Module MU := SM64.Generated.math_util.
+Lemma dm_a2s : (prog_defmap MU.prog) ! MU._atan2s = Some (Gfun (Internal MU.f_atan2s)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_a2l : (prog_defmap MU.prog) ! MU._atan2_lookup = Some (Gfun (Internal MU.f_atan2_lookup)).
+Proof. vm_compute. reflexivity. Qed.
+
+Definition PreHole (i : Z) : Prop := 336 <= i < 344 \/ 348 <= i < 356 \/ 396 <= i < 400.
+Lemma ph_B : forall i, PreHole i -> 0 <= i < OW.OSZ. Proof. unfold PreHole, OW.OSZ. intros; lia. Qed.
+Lemma ph_R : forall a b i, SlotHole.RD a b -> a <= i < b -> ~ PreHole i.
+Proof. unfold PreHole, SlotHole.RD. intros; lia. Qed.
+Lemma ph_S : forall a b i, SlotHole.SPW a b -> a <= i < b -> ~ PreHole i.
+Proof. unfold PreHole, SlotHole.SPW. intros; lia. Qed.
+
+Section WALK.
+  Variable lp : Clight.program.
+  Hypothesis H12 : linked12 lp.
+  Hypothesis Hsq : FpuFloor.sqrtf_spec.
+  Notation G := (lp_ge lp).
+  Notation xs := (exec_stmt function_entry2 G empty_env).
+
+  Lemma dist_mem : forall f b fd m vargs t m' vres, In f [BS._dist_between_objects] -> Genv.find_symbol G f = Some b ->
+    Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> eval_funcall function_entry2 G m fd vargs t m' vres -> m' = m.
+  Proof.
+    intros f b fd m vargs t m' vres [<- | []] Hs Hf Hev.
+    rewrite (BhvStep.fun_oh lp H12 _ _ dm_dist b fd Hs Hf) in Hev.
+    refine (mp_fun G [MU._sqrtf] _ OH.f_dist_between_objects eq_refl _ _ _ _ _ _ Hev); [ | vm_compute; reflexivity ].
+    intros f' b' fd' m0 va t0 m1 vr [<- | []] Hs' Hf' Hev'.
+    exact (MtxfBody.sqrtf_memid lp H12 Hsq b' fd' m0 va t0 m1 vr Hs' Hf' Hev').
+  Qed.
+  Lemma ang_mem : forall b fd m vargs t m' vres, Genv.find_symbol G BS._obj_angle_to_object = Some b ->
+    Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> eval_funcall function_entry2 G m fd vargs t m' vres ->
+    m' = m /\ exists i, vres = Vint i.
+  Proof.
+    intros b fd m vargs t m' vres Hs Hf Hev.
+    rewrite (BhvStep.fun_oh lp H12 _ _ dm_ang b fd Hs Hf) in Hev.
+    split; [ | exact (s16_ret G OH.f_obj_angle_to_object eq_refl _ _ _ _ _ Hev) ].
+    refine (mp_fun G [MU._atan2s] _ OH.f_obj_angle_to_object eq_refl _ _ _ _ _ _ Hev); [ | vm_compute; reflexivity ].
+    intros f' b' fd' m0 va t0 m1 vr [<- | []] Hs' Hf' Hev'.
+    rewrite (ObjPhase.fun_of lp _ _ _ (linked12_LO_math lp H12) dm_a2s b' fd' Hs' Hf') in Hev'.
+    refine (mp_fun G [MU._atan2_lookup] _ MU.f_atan2s eq_refl _ _ _ _ _ _ Hev'); [ | vm_compute; reflexivity ].
+    intros f2 b2 fd2 m2 va2 t2 m3 vr2 [<- | []] Hs2 Hf2 Hev2.
+    rewrite (ObjPhase.fun_of lp _ _ _ (linked12_LO_math lp H12) dm_a2l b2 fd2 Hs2 Hf2) in Hev2.
+    refine (mp_fun G [] _ MU.f_atan2_lookup eq_refl _ _ _ _ _ _ Hev2); [ | vm_compute; reflexivity ].
+    intros ? ? ? ? ? ? ? ? [].
+  Qed.
+  Lemma pure0 : forall s le m t le' m' out, xs le m s t le' m' out -> mp_chk [] s = true -> m' = m.
+  Proof. intros s le m t le' m' out H C. refine (mp_walk G [] _ s _ _ _ _ _ _ H C). intros ? ? ? ? ? ? ? ? []. Qed.
+
+  (* a sequence whose head ends normally *)
+  Lemma sq : forall a b le m t le' m' out, xs le m (Ssequence a b) t le' m' out -> ObjLoop.plain a = true ->
+    exists t1 le1 m1 t2, xs le m a t1 le1 m1 Out_normal /\ xs le1 m1 b t2 le' m' out.
+  Proof.
+    intros a b le m t le' m' out H P. apply RA.seq_inv in H as [H | (H & N)]; [ exact H | ].
+    exfalso. exact (N (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ H P)).
+  Qed.
+
+  Variables (go pool : block) (k0 : Z) (bcc nb0 : block).
+  Notation oc := (k0 * OW.OSZ).
+  Hypothesis Hgo : Genv.find_symbol G BS._gCurrentObject = Some go.
+  Hypothesis Hk0 : 0 <= k0 < OW.NSLOT.
+  Hypothesis Hpg : pool <> go.
+  Hypothesis Hbp : bcc <> pool.
+  Notation cur := (BhvStep.cur go pool oc).
+  Notation CURv := (Vptr pool (Ptrofs.repr oc)).
+  Notation CHh := (CH pool k0 PreHole).
+
+  Lemma Hoc : 0 <= oc <= 145312. Proof using All. unfold OW.NSLOT, OW.OSZ in *. lia. Qed.
+
+  Local Ltac kill_r :=
+    try (match goal with Ha : access_mode _ = _ |- _ => cbn in Ha; discriminate Ha end);
+    try (match goal with Ht : typeof _ = _ |- _ => cbn in Ht; discriminate Ht end);
+    try (match goal with Hb : load_bitfield _ _ _ _ _ _ _ _ |- _ => inv Hb end).
+
+  Lemma lv_rw : forall fid ty p k le m b o bf, (fid, ty) = (BS._asS32, tint) \/ (fid, ty) = (BS._asF32, tfloat) ->
+    0 <= k < 80 -> le ! p = Some CURv -> eval_lvalue G empty_env le m (RW fid ty p k) b o bf ->
+    b = pool /\ Ptrofs.unsigned o = oc + (136 + 4 * k) /\ bf = Full.
+  Proof using All.
+    intros fid ty p k le m b o bf Hft Hk Hp HL. pose proof Hoc as Ho.
+    assert (Hu : forall co, (genv_cenv G) ! BS.__764 = Some co -> union_field_offset G fid (co_members co) = OK (0, Full)).
+    { destruct Hft as [E | E]; injection E as -> _; [ exact (BhvStep.ufo_s32 lp H12) | exact (BhvStep.ufo_f32 lp H12) ]. }
+    unfold RW in HL. inv HL.
+    match goal with Hb : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ =>
+      apply RA.ev_binop in Hb; destruct Hb as (v1 & v2 & E1 & E2 & E3) end.
+    apply RA.ev_const in E2. subst v2.
+    inv E1. cbn [typeof] in E3.
+    match goal with H0 : deref_loc _ _ _ _ _ _ |- _ => inv H0 end; kill_r.
+    all: match goal with H : eval_lvalue _ _ _ _ (Efield _ _ _) _ _ _ |- _ => inv H end; kill_r.
+    all: match goal with Ht : typeof _ = Tunion _ _ |- _ => cbn in Ht; injection Ht as <- <- end.
+    all: match goal with Hf : union_field_offset _ _ (co_members ?co) = OK _, Hc : _ ! _ = Some ?co |- _ =>
+           rewrite (Hu _ Hc) in Hf; injection Hf; intros; subst end.
+    all: match goal with He : eval_expr _ _ _ _ (Efield _ _ _) _ |- _ => inv He end.
+    all: match goal with Hd2 : deref_loc (typeof (Efield _ _ _)) _ _ _ _ _ |- _ =>
+           cbn [typeof] in Hd2; inv Hd2 end; kill_r.
+    all: match goal with Hl : eval_lvalue _ _ _ _ (Efield _ _ _) _ _ _ |- _ => inv Hl end; kill_r.
+    all: match goal with Ht : typeof _ = Tstruct _ _ |- _ => cbn in Ht; injection Ht as <- <- end.
+    all: match goal with Hf : field_offset _ _ (co_members ?co) = OK _, Hc : _ ! _ = Some ?co |- _ =>
+           rewrite (BhvStep.fo_raw lp H12 _ Hc) in Hf; injection Hf; intros; subst end.
+    all: match goal with He : eval_expr _ _ _ _ (Ederef _ _) _ |- _ => inv He end.
+    all: match goal with Hd2 : deref_loc (typeof (Ederef _ _)) _ _ _ _ _ |- _ =>
+           cbn [typeof] in Hd2; inv Hd2 end; kill_r.
+    all: match goal with Hl : eval_lvalue _ _ _ _ (Ederef _ _) _ _ _ |- _ => inv Hl end.
+    all: match goal with Ht : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => apply RA.ev_temp in Ht; rewrite Hp in Ht; injection Ht as <- <- end.
+    all: destruct Hft as [E | E]; injection E as -> ->; cbn in E3; injection E3 as <- <-.
+    all: split; [ reflexivity | split; [ | reflexivity ] ].
+    all: unfold Ptrofs.of_ints; rewrite Int.signed_repr by (cbn; lia); rewrite BhvStep.raw_addr by lia; lia.
+  Qed.
+
+  Lemma st_rw : forall fid ty ch p k rhs le m t le' m' out,
+    (fid, ty) = (BS._asS32, tint) /\ ch = Mint32 \/ (fid, ty) = (BS._asF32, tfloat) /\ ch = Mfloat32 ->
+    0 <= k < 80 -> le ! p = Some CURv -> xs le m (Sassign (RW fid ty p k) rhs) t le' m' out ->
+    exists v0 v, eval_expr G empty_env le m rhs v0 /\ sem_cast v0 (typeof rhs) ty m = Some v
+      /\ Mem.store ch m pool (oc + (136 + 4 * k)) v = Some m' /\ le' = le /\ out = Out_normal.
+  Proof using All.
+    intros fid ty ch p k rhs le m t le' m' out Hf Hk Hp H.
+    apply RA.assign_inv in H as (b & o & bf & v0 & v & HL & He & Hc & Ha & -> & ->).
+    assert (Hf' : (fid, ty) = (BS._asS32, tint) \/ (fid, ty) = (BS._asF32, tfloat)) by tauto.
+    destruct (lv_rw _ _ _ _ _ _ _ _ _ Hf' Hk Hp HL) as (-> & Eo & ->).
+    exists v0, v. split; [ exact He | split; [ exact Hc | split; [ | auto ] ] ].
+    rewrite <- Eo. refine (RA.store_by_value _ _ _ _ _ _ _ _ ch _ eq_refl Ha).
+    unfold RW. cbn [typeof]. destruct Hf as [(E & ->) | (E & ->)]; injection E as _ ->; reflexivity.
+  Qed.
+
+  Lemma ld_rw : forall x p k le m t le' m' out, 0 <= k < 80 -> le ! p = Some CURv ->
+    xs le m (Sset x (RW BS._asS32 tint p k)) t le' m' out ->
+    exists v, Mem.load Mint32 m pool (oc + (136 + 4 * k)) = Some v /\ le' = PTree.set x v le /\ m' = m.
+  Proof using All.
+    intros x p k le m t le' m' out Hk Hp H. apply RA.set_inv in H as (v & He & -> & -> & _).
+    exists v. split; [ | auto ]. unfold RW in He. inv He.
+    match goal with HL : eval_lvalue _ _ _ _ _ _ _ _ |- _ =>
+      destruct (lv_rw BS._asS32 tint _ _ _ _ _ _ _ (or_introl eq_refl) Hk Hp HL) as (-> & Eo & ->) end.
+    match goal with Hd : deref_loc _ _ _ _ _ _ |- _ => cbn [typeof] in Hd; inv Hd end; kill_r.
+    match goal with Ha : access_mode _ = _ |- _ => cbn in Ha; injection Ha as <- end.
+    rewrite <- Eo. assumption.
+  Qed.
+
+  (* ---- the ghost follows ---- *)
+  Definition GRw (g m : mem) : Prop :=
+    Ple (Mem.nextblock g) nb0 /\ Mem.unchanged_on (BhvStep.Pfr pool oc bcc) g m /\ BhvStep.nvB (BhvStep.scr_b lp) g m.
+  Definition WW (g m g1 m1 : mem) : Prop :=
+    GRw g1 m1 /\ Mem.valid_block g1 pool /\ cur m1 /\ CHh g g1 /\ CHh m m1.
+  Definition W0 (g m : mem) : Prop := GRw g m /\ Mem.valid_block g pool /\ cur m.
+
+  Lemma ww0 : forall g m, W0 g m -> WW g m g m.
+  Proof using All. intros g m (A & B & C). exact (conj A (conj B (conj C (conj (ch_refl _ _ _ g) (ch_refl _ _ _ m))))). Qed.
+  Lemma ww_0 : forall g m g1 m1, WW g m g1 m1 -> W0 g1 m1.
+  Proof using All. intros g m g1 m1 (A & B & C & _). exact (conj A (conj B C)). Qed.
+  Lemma ww_t : forall g m g1 m1 g2 m2, WW g m g1 m1 -> WW g1 m1 g2 m2 -> WW g m g2 m2.
+  Proof using All.
+    intros g m g1 m1 g2 m2 (_ & _ & _ & C1 & D1) (A & B & C & C2 & D2).
+    exact (conj A (conj B (conj C (conj (ch_trans _ _ _ _ _ _ C1 C2) (ch_trans _ _ _ _ _ _ D1 D2))))).
+  Qed.
+
+  Lemma ww_st : forall ch off v g m m1, W0 g m -> Mem.store ch m pool (oc + off) v = Some m1 ->
+    (forall i, off <= i < off + size_chunk ch -> PreHole i) -> BhvStep.cvok (fun _ => False) ch v ->
+    exists g1, Mem.store ch g pool (oc + off) v = Some g1 /\ WW g m g1 m1.
+  Proof using All.
+    intros ch off v g m m1 ((N & U & NV) & Hv & Hc) S Hh Hcv.
+    destruct (ObjRows.gr_store _ _ g m ch pool _ v m1 U NV Hv S) as (g1 & Sg & U1 & NV1).
+    exists g1. split; [ exact Sg | split; [ split; [ rewrite (Mem.nextblock_store _ _ _ _ _ _ Sg); exact N | exact (conj U1 NV1) ] | ] ].
+    split; [ exact (Mem.store_valid_block_1 _ _ _ _ _ _ Sg _ Hv) | ].
+    split; [ unfold BhvStep.cur in *; rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact Hc | left; exact (fun E => Hpg (eq_sym E)) ] | ].
+    split; [ exact (ch_store pool k0 PreHole ch g off v g1 Sg Hh Hcv) | exact (ch_store pool k0 PreHole ch m off v m1 S Hh Hcv) ].
+  Qed.
+
+  Lemma gr_ld : forall g m ch off, W0 g m -> off + size_chunk ch <= OW.O_CMD -> Mem.load ch m pool (oc + off) = Mem.load ch g pool (oc + off).
+  Proof using All.
+    intros g m ch off ((_ & U & _) & Hv & _) H. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U Hv).
+    intros i Hi. unfold BhvStep.Pfr. split; [ exact (fun E => Hbp (eq_sym E)) | intros (_ & Hi'); lia ].
+  Qed.
+
+  Definition same (g g1 : mem) : Prop := forall off, In off [OW.O_ACTION; OW.O_PREVACT; OW.O_TIMER] ->
+     Mem.load Mint32 g1 pool (oc + off) = Mem.load Mint32 g pool (oc + off).
+  Lemma same_st : forall ch g off v g1, Mem.store ch g pool (oc + off) v = Some g1 -> 336 <= off -> off + size_chunk ch <= 340 \/ (348 <= off /\ off + size_chunk ch <= 396) ->
+    same g g1.
+  Proof using All.
+    intros ch g off v g1 S A B z Hz. apply (Mem.load_store_other _ _ _ _ _ _ S). right.
+    unfold OW.O_ACTION, OW.O_PREVACT, OW.O_TIMER, RAW_OFF in Hz. cbn [In] in Hz. cbn [size_chunk].
+    destruct Hz as [<- | [<- | [<- | []]]]; lia.
+  Qed.
+
+  (* a one-store statement *)
+  Lemma w_sto : forall fid ty ch p k rhs le g m t le' m' out,
+    (fid, ty) = (BS._asS32, tint) /\ ch = Mint32 \/ (fid, ty) = (BS._asF32, tfloat) /\ ch = Mfloat32 ->
+    0 <= k < 80 -> (forall i, 136 + 4 * k <= i < 136 + 4 * k + 4 -> PreHole i) ->
+    (ch = Mint32 -> forall v, eval_expr G empty_env (PTree.set p CURv le) m rhs v -> typeof rhs = tint \/ typeof rhs = tshort -> exists i, v = Vint i) ->
+    (ch = Mint32 -> typeof rhs = tint \/ typeof rhs = tshort) ->
+    W0 g m -> xs le m (STO fid ty p k rhs) t le' m' out ->
+    exists g1 v v0, Mem.store ch g pool (oc + (136 + 4 * k)) v = Some g1 /\ Mem.store ch m pool (oc + (136 + 4 * k)) v = Some m'
+      /\ eval_expr G empty_env (PTree.set p CURv le) m rhs v0 /\ sem_cast v0 (typeof rhs) ty m = Some v
+      /\ WW g m g1 m' /\ le' = PTree.set p CURv le.
+  Proof using All.
+    intros fid ty ch p k rhs le g m t le' m' out Hf Hk Hh Hv Ht HW H.
+    apply sq in H as (t1 & le1 & m1 & t2 & X1 & X2); [ | reflexivity ].
+    apply (BhvStep.ld_cur lp go pool oc Hgo) in X1 as (-> & -> & _); [ | exact (proj2 (proj2 HW)) ].
+    apply (st_rw fid ty ch) in X2 as (v0 & v & He & Hc & S & -> & _); [ | exact Hf | exact Hk | apply PTree.gss ].
+    assert (Sz : size_chunk ch = 4) by (destruct Hf as [(_ & ->) | (_ & ->)]; reflexivity).
+    destruct (ww_st ch _ v g m m' HW S) as (g1 & Sg & HW1).
+    - rewrite Sz. exact Hh.
+    - destruct Hf as [(E & ->) | (E & ->)]; [ | exact I ]. injection E as _ ->.
+      destruct (Hv eq_refl v0 He (Ht eq_refl)) as (i & ->).
+      destruct (Ht eq_refl) as [T | T]; rewrite T in Hc; cbn in Hc; injection Hc as <-; exact I.
+    - exists g1, v, v0. auto 10.
+  Qed.
+
+  Ltac tne := let E := fresh "E" in intro E; vm_compute in E; discriminate E.
+
+  Lemma w_dist : forall s, is_dist s -> forall g le m t le' m' out, W0 g m -> xs le m s t le' m' out ->
+    exists g1, WW g m g1 m' /\ same g g1.
+  Proof using All.
+    intros s (c & P & B & C & -> & P1 & P2 & B1 & B2 & C1) g le m t le' m' out HW H.
+    apply RA.if_inv in H as (v & [|] & _ & _ & H).
+    2: { rewrite (pure0 _ _ _ _ _ _ _ H C1). exists g. split; [ exact (ww0 _ _ HW) | intros z _; reflexivity ]. }
+    apply sq in H as (t1 & le1 & m1 & t2 & X1 & X2); [ | cbn [ObjLoop.plain]; rewrite P2; reflexivity ].
+    rewrite (pure0 _ _ _ _ _ _ _ X2 B1). clear X2.
+    apply sq in X1 as (t3 & le3 & m3 & t4 & X3 & X4); [ | exact P2 ].
+    rewrite (mp_walk G _ dist_mem _ _ _ _ _ _ _ X3 P1) in X4.
+    destruct (w_sto BS._asF32 tfloat Mfloat32 _ 53 _ _ g _ _ _ _ _ (or_intror (conj eq_refl eq_refl)) ltac:(lia)
+                ltac:(unfold PreHole; intros; lia) ltac:(discriminate) ltac:(discriminate) HW X4) as (g1 & v1 & v0 & Sg & _ & _ & _ & HW1 & _).
+    exists g1. split; [ exact HW1 | ]. apply (same_st _ _ _ _ _ Sg); cbn [size_chunk]; lia.
+  Qed.
+
+  Lemma w_ang : forall s, is_ang s -> forall g le m t le' m' out, W0 g m -> xs le m s t le' m' out ->
+    exists g1, WW g m g1 m' /\ same g g1.
+  Proof using All.
+    intros s (c & A1 & A2 & al & ty & -> & T & P1 & P2 & Q1 & Q2) g le m t le' m' out HW H.
+    apply RA.if_inv in H as (v & [|] & _ & _ & H).
+    2: { apply RA.skip_inv in H as (-> & _). exists g. split; [ exact (ww0 _ _ HW) | intros z _; reflexivity ]. }
+    apply sq in H as (t1 & le1 & m1 & t2 & X1 & X2); [ | cbn [ObjLoop.plain]; rewrite P2, Q2; reflexivity ].
+    apply sq in X1 as (t3 & le3 & m3 & t4 & X3 & X4); [ | exact P2 ].
+    rewrite (pure0 _ _ _ _ _ _ _ X3 P1) in X4.
+    apply sq in X4 as (t5 & le5 & m5 & t6 & X5 & X6); [ | exact Q2 ].
+    rewrite (pure0 _ _ _ _ _ _ _ X5 Q1) in X6.
+    apply RA.call_inv in X6 as (tyargs & tyres & cconv & vf & vargs & fd & vres & _ & Hvf & _ & Hff & _ & Hev & -> & _).
+    apply RA.ev_fun in Hvf as (b & Hb & ->); [ | apply PTree.gempty | exact T ].
+    destruct (ang_mem _ _ _ _ _ _ _ Hb Hff Hev) as (-> & i & ->).
+    eapply (w_sto BS._asS32 tint Mint32) in X2; cycle 1;
+      [ left; split; reflexivity | lia | unfold PreHole; intros; lia
+      | intros _ v2 He _; apply RA.ev_temp in He; cbn [set_opttemp] in He; rewrite PTree.gso in He by tne;
+        rewrite PTree.gss in He; injection He as <-; eexists; reflexivity
+      | intros _; right; reflexivity | exact HW | ].
+    destruct X2 as (g1 & v1 & v0 & Sg & _ & _ & _ & HW1 & _).
+    exists g1. split; [ exact HW1 | ]. apply (same_st _ _ _ _ _ Sg); cbn [size_chunk]; lia.
+  Qed.
+
+  Lemma one_int : forall v1 v2 m v, sem_binary_operation G One v1 tint v2 tint m = Some v -> bool_val v tint m = Some true ->
+    exists a p, v1 = Vint a /\ v2 = Vint p /\ a <> p.
+  Proof using All.
+    intros v1 v2 m v H B. unfold sem_binary_operation, sem_cmp in H.
+    change (classify_cmp tint tint) with cmp_default in H. cbv iota beta in H.
+    unfold sem_binarith in H. change (classify_binarith tint tint) with (bin_case_i Signed) in H. cbn [binarith_type] in H.
+    destruct v1; cbn in H; try discriminate H; destruct v2; cbn in H; try discriminate H.
+    exists i, i0. split; [ reflexivity | split; [ reflexivity | ] ]. intros ->.
+    injection H as <-. rewrite Int.eq_true in B. cbn in B. discriminate B.
+  Qed.
+
+  Lemma w_act : forall g le m t le' m' out, W0 g m -> xs le m ACT t le' m' out ->
+    exists g1, WW g m g1 m' /\ TR pool oc g g1.
+  Proof using All.
+    intros g le m t le' m' out HW H. unfold ACT in H. pose proof (proj2 (proj2 HW)) as Hc.
+    apply sq in H as (t1 & le1 & m1 & t2 & X1 & H); [ | reflexivity ].
+    apply (BhvStep.ld_cur lp go pool oc Hgo) in X1 as (-> & -> & _); [ | exact Hc ].
+    apply sq in H as (t3 & le3 & m3 & t4 & X1 & H); [ | reflexivity ].
+    apply ld_rw in X1 as (va & La & -> & ->); [ | lia | apply PTree.gss ].
+    apply sq in H as (t5 & le5 & m5 & t6 & X1 & H); [ | reflexivity ].
+    apply (BhvStep.ld_cur lp go pool oc Hgo) in X1 as (-> & -> & _); [ | exact Hc ].
+    apply sq in H as (t7 & le7 & m7 & t8 & X1 & H); [ | reflexivity ].
+    apply ld_rw in X1 as (vp & Lp & -> & ->); [ | lia | apply PTree.gss ].
+    apply RA.if_inv in H as (v & [|] & Hv & Bv & H).
+    2: { apply RA.skip_inv in H as (-> & _). exists g. split; [ exact (ww0 _ _ HW) | left; intros z _; reflexivity ]. }
+    apply RA.ev_binop in Hv as (v1 & v2 & E1 & E2 & E3).
+    apply RA.ev_temp in E1. rewrite !PTree.gso, PTree.gss in E1 by tne. injection E1 as <-.
+    apply RA.ev_temp in E2. rewrite PTree.gss in E2. injection E2 as <-.
+    destruct (one_int _ _ _ _ E3 Bv) as (a & p & -> & -> & Nap). clear E3 Bv.
+    match type of H with exec_stmt _ _ _ ?L _ _ _ _ _ _ => generalize dependent L end. intros le0 H.
+    unfold RST in H.
+    apply sq in H as (s1 & e1 & n1 & s2 & Y1 & H); [ | reflexivity ].
+    apply sq in Y1 as (s3 & e3 & n3 & s4 & Y1 & Y2); [ | reflexivity ].
+    eapply (w_sto BS._asS32 tint Mint32) in Y1; cycle 1;
+      [ left; split; reflexivity | lia | unfold PreHole; intros; lia
+      | intros _ vz He _; apply RA.ev_const in He; eexists; exact He
+      | intros _; left; reflexivity | exact HW | ].
+    destruct Y1 as (g1 & v1 & w1 & Sg1 & Sm1 & He1 & Hc1 & HW1 & _).
+    apply RA.ev_const in He1. subst w1. cbn in Hc1. injection Hc1 as <-.
+    eapply (w_sto BS._asS32 tint Mint32) in Y2; cycle 1;
+      [ left; split; reflexivity | lia | unfold PreHole; intros; lia
+      | intros _ vz He _; apply RA.ev_const in He; eexists; exact He
+      | intros _; left; reflexivity | exact (ww_0 _ _ _ _ HW1) | ].
+    destruct Y2 as (g2 & v2 & w2 & Sg2 & Sm2 & He2 & Hc2 & HW2 & _).
+    pose proof (ww_0 _ _ _ _ HW2) as HW20. pose proof (proj2 (proj2 HW20)) as Hc'.
+    apply sq in H as (r1 & f1 & q1 & r2 & Z1 & H); [ | reflexivity ].
+    apply (BhvStep.ld_cur lp go pool oc Hgo) in Z1 as (-> & -> & _); [ | exact Hc' ].
+    apply sq in H as (r3 & f3 & q3 & r4 & Z1 & H); [ | reflexivity ].
+    apply (BhvStep.ld_cur lp go pool oc Hgo) in Z1 as (-> & -> & _); [ | exact Hc' ].
+    apply sq in H as (r5 & f5 & q5 & r6 & Z1 & H); [ | reflexivity ].
+    apply ld_rw in Z1 as (va' & La' & -> & ->); [ | lia | apply PTree.gss ].
+    assert (Ea : va' = Vint a).
+    { rewrite (Mem.load_store_other _ _ _ _ _ _ Sm2), (Mem.load_store_other _ _ _ _ _ _ Sm1), La in La'
+        by (right; cbn [size_chunk]; lia). injection La' as <-. reflexivity. }
+    subst va'.
+    apply (st_rw BS._asS32 tint Mint32) in H as (w0 & w & He & Hcw & S & -> & _);
+      [ | left; split; reflexivity | lia | rewrite !PTree.gso, PTree.gss by tne; reflexivity ].
+    apply RA.ev_temp in He. rewrite PTree.gss in He. injection He as <-. cbn in Hcw. injection Hcw as <-.
+    destruct (ww_st Mint32 _ _ g2 _ m' HW20 S ltac:(unfold PreHole; cbn [size_chunk]; intros; lia) I) as (g3 & Sg3 & HW3).
+    exists g3. split; [ exact (ww_t _ _ _ _ _ _ (ww_t _ _ _ _ _ _ HW1 HW2) HW3) | ].
+    rewrite (gr_ld g _ Mint32 _ HW) in La by (unfold OW.O_CMD; cbn [size_chunk]; lia).
+    rewrite (gr_ld g _ Mint32 _ HW) in Lp by (unfold OW.O_CMD; cbn [size_chunk]; lia).
+    right. exists a, p. split; [ exact Nap | split; [ exact La | split; [ exact Lp | ] ] ].
+    change (oc + OW.O_ACTION) with (oc + (136 + 4 * 49)) in *.
+    assert (Z3 : forall z v, z + 4 <= oc + 396 -> Mem.load Mint32 g2 pool z = Some v -> Mem.load Mint32 g3 pool z = Some v).
+    { intros z v0 Hz L. rewrite (Mem.load_store_other _ _ _ _ _ _ Sg3); [ exact L | right; cbn [size_chunk]; lia ]. }
+    split; [ | split ].
+    - unfold OW.O_ACTION, RAW_OFF. apply Z3; [ lia | ].
+      rewrite (Mem.load_store_other _ _ _ _ _ _ Sg2), (Mem.load_store_other _ _ _ _ _ _ Sg1) by (right; cbn [size_chunk]; lia). exact La.
+    - exact (Mem.load_store_same _ _ _ _ _ _ Sg3).
+    - unfold OW.O_TIMER, RAW_OFF. apply Z3; [ lia | ].
+      rewrite (Mem.load_store_other _ _ _ _ _ _ Sg2) by (right; cbn [size_chunk]; lia).
+      exact (Mem.load_store_same _ _ _ _ _ _ Sg1).
+  Qed.
+
+  Theorem pre_walk : forall g le m t le' m' out, W0 g m ->
+    xs le m (ObjLoop.app_seq BhvStep.COU_PRE Sskip) t le' m' out ->
+    exists g1, WW g m g1 m' /\ TR pool oc g g1.
+  Proof using All.
+    intros g le m t le' m' out HW H.
+    destruct pre_shape as (S1 & SD & SA & Esh & P1 & P2 & D1 & D2 & A1 & A2). rewrite Esh in H.
+    apply sq in H as (t1 & le1 & m1 & t2 & X1 & H); [ | exact P2 ]. rewrite (pure0 _ _ _ _ _ _ _ X1 P1) in H.
+    apply sq in H as (t3 & le3 & m3 & t4 & X3 & H); [ | exact D2 ].
+    destruct (w_dist _ D1 g _ _ _ _ _ _ HW X3) as (g1 & W1 & E1).
+    apply sq in H as (t5 & le5 & m5 & t6 & X5 & H); [ | exact A2 ].
+    destruct (w_ang _ A1 g1 _ _ _ _ _ _ (ww_0 _ _ _ _ W1) X5) as (g2 & W2 & E2).
+    apply sq in H as (t7 & le7 & m7 & t8 & X7 & H); [ | reflexivity ].
+    destruct (w_act g2 _ _ _ _ _ _ (ww_0 _ _ _ _ W2) X7) as (g3 & W3 & E3).
+    apply RA.skip_inv in H as (-> & _).
+    exists g3. split; [ exact (ww_t _ _ _ _ _ _ (ww_t _ _ _ _ _ _ W1 W2) W3) | ].
+    destruct E3 as [E3 | (a & p & N & L1 & L2 & L3)].
+    - left. intros z Hz. rewrite (E3 z Hz), (E2 z Hz). exact (E1 z Hz).
+    - right. exists a, p. split; [ exact N | ]. rewrite <- L1, <- L2.
+      split; [ | split; [ | exact L3 ] ]; symmetry; (rewrite E2 by (cbn [In]; tauto); apply E1; cbn [In]; tauto).
+  Qed.
+End WALK.
+
+(* ---------------------------------------------------------------------- *)
+(* 5. pre_keep.                                                            *)
+(* ---------------------------------------------------------------------- *)
+Section PRE.
+  Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
+  Hypothesis H12 : linked12 lp.
+  Hypothesis Hsq : FpuFloor.sqrtf_spec.
+  Notation G := (lp_ge lp).
+  Variable bm : block.
+  Hypothesis Hbm_sym : Genv.find_symbol G level_update._gMarioStates = Some bm.
+  Variables (bc : block) (oc0 : ptrofs) (SafeB : block -> Prop).
+  Hypothesis Hbc_sym : Genv.find_symbol G mario._gControllers = Some bc.
+  Notation Pobjc := (ClearKeep.Pobjc lp bm bc oc0 SafeB).
+  Variables (go pool bcc : block) (k0 : Z).
+  Hypothesis Hgo : Genv.find_symbol G BS._gCurrentObject = Some go.
+  Hypothesis Hpool : Genv.find_symbol G OLP._gObjectPool = Some pool.
+  Hypothesis Hk0 : 0 <= k0 < OW.NSLOT.
+  Hypothesis Hpg : pool <> go.
+  Hypothesis Hbp : bcc <> pool.
+  Variables (st0 : vst) (nb0 : block) (X : mem -> Prop).
+  Hypothesis Hst0 : In st0 vm_tab.
+  (* the ghost fact puts the slot in a ring and carries across the hole *)
+  Hypothesis Xr : forall g la rs, X g -> Genv.find_symbol G OLP._gObjectListArray = Some la ->
+    OW.rings g pool la = Some rs -> In k0 (concat rs).
+  Hypothesis Xs : forall g g1, Pobjc g -> Pobjc g1 ->
+    (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la) ->
+    (forall j, OW.ld32 g1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (j * OW.OSZ + OW.O_CMD)) ->
+    OW.tsa G g1 = OW.tsa G g -> X g -> X g1.
+
+  Theorem pre_keep_pf : BhvStep.pre_keep lp pool (k0 * OW.OSZ)
+    (ObjInv.INVk lp bm bc oc0 SafeB go pool (k0 * OW.OSZ) bcc st0 nb0 X)
+    (ObjInv.INVe lp bm bc oc0 SafeB go pool (k0 * OW.OSZ) bcc st0 nb0 X).
+  Proof using All.
+    intros b le m t le' m' out st HE HV Hst H.
+    pose proof (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _ H (BhvStep.cou_ag b) pre_nofv) as H1. clear H.
+    pose proof HE as (Est & H14 & Hn & Hc & g & (HP & HVg & HX) & Hgr).
+    assert (Hv : Mem.valid_block g pool) by exact (ObjInv.sym_valid lp bm bc oc0 SafeB g _ _ HP Hpool).
+    destruct (pre_walk lp H12 Hsq go pool k0 bcc nb0 Hgo Hk0 Hpg Hbp g _ _ _ _ _ _ (conj Hgr (conj Hv Hc)) H1)
+      as (g1 & (Hgr1 & _ & Hc1 & CHg & CHm) & HT).
+    split; [ | exact (h_vo lp pool k0 PreHole ph_B ph_S m m' CHm st (PK.vm_depth st Hst) HV) ].
+    assert (KT : OW.can_traj G pool g k0 -> OW.can_traj G pool g1 k0).
+    { apply (traj_tr G pool g g1 k0); [ | exact (h_cmd pool k0 PreHole ph_B ph_S g g1 CHg k0) | exact HT ].
+      intros ch off Hin Hch. assert (Sz : size_chunk ch = 4) by (destruct Hch as [-> | ->]; reflexivity).
+      unfold O_POSX, O_POSY, O_POSZ, OW.O_HOMEX, OW.O_HOMEY, OW.O_HOMEZ, RAW_OFF in Hin. cbn [In] in Hin.
+      apply (h_k pool k0 PreHole ph_B ph_S g g1 CHg); rewrite ?Sz; unfold SlotHole.SPW, OW.OSZ;
+        destruct Hin as [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]; lia. }
+    assert (HP1 : Pobjc g1) by exact (hole_pc lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym pool k0 Hpool Hk0 PreHole ph_B ph_R ph_S
+      g g1 CHg HP (fun la rs => Xr g la rs HX) KT).
+    apply ObjInv.inve_inv. split; [ exact Est | split; [ exact H14 | split; [ | split; [ exact Hc1 | ] ] ] ].
+    - rewrite (proj2 (proj2 CHm)). exact Hn.
+    - exists g1. split; [ | exact Hgr1 ].
+      split; [ exact HP1 | split; [ exact (h_vo lp pool k0 PreHole ph_B ph_S g g1 CHg st0 (PK.vm_depth st0 Hst0) HVg) | ] ].
+      refine (Xs g g1 HP HP1 _ (h_cmd pool k0 PreHole ph_B ph_S g g1 CHg) _ HX).
+      + exact (h_rings lp pool k0 Hpool PreHole ph_B ph_S g g1 CHg).
+      + exact (h_tsa lp pool k0 Hpool PreHole g g1 CHg).
+  Qed.
+End PRE.
