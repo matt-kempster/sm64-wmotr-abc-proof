@@ -154,6 +154,8 @@ Section StatSplitS.
   (* ---------------------------------------------------------------------- *)
   (* 3. THE ROWS.                                                           *)
   (* ---------------------------------------------------------------------- *)
+  Lemma input_cell : forall m, ffw ge bm m -> exists i, Mem.load Mint16unsigned m bm 2 = Some (Vint i).
+  Proof. intros m (_ & (d & F) & _). exact (ex_intro _ _ (ff_Li _ _ _ _ F)). Qed.
   (* INPUT_STOMPED | INPUT_IN_POISON_GAS set in m->input *)
   Definition phantom_bits (m : mem) (b : bool) : Prop :=
     exists i, Mem.load Mint16unsigned m bm 2 = Some (Vint i)
@@ -231,7 +233,7 @@ Section StatSplitS.
     Proof.
       intros n f Hin fd v Hr m t m' vr c Hok Hw (Hv & Ha & Hf) Hok' Hc Hb Hev.
       pose proof Hw as (_ & _ & _ & _ & _ & Hff & _).
-      destruct (input_cell lp bm m Hff) as (i & Li).
+      destruct (input_cell m Hff) as (i & Li).
       destruct (negb (Int.eq (Int.and i (Int.repr 1280)) Int.zero)) eqn:E.
       - exact (Hph n f Hin fd v Hr m t m' vr c Hok Hw
                  (conj Hv (conj Ha (conj Hf (ex_intro _ i (conj Li E))))) Hok' Hc Hb Hev).
