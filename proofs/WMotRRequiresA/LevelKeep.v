@@ -46,6 +46,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2 MWFReal
   LinkedTwelve ActionValueFrame Taint NoAImpliesNoFlyLinked AGates MathBodies MathGeomGated
   OsDmaFloor.
 From SM64.Proofs Require NoAImpliesNoFlyTwelve SaveDoSaveBody.
+From SM64.Proofs.WMotRRequiresA Require Import TabDef.
 From SM64.Proofs.WMotRRequiresA Require PlatformKeep.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderAnim RenderKeep
@@ -483,7 +484,10 @@ Section Link.
       + split.
         * exact (cam_w_fx level_gvars m m' (avoid_of level_gvars cam_rd_ids ltac:(vm_compute; reflexivity)) HLW Hfx
                    (fun ga Sa => U' _ ga Sa ltac:(nb) ltac:(ne) Mint32 0)).
-        * exact AU.
+        * split; [ exact AU | ]. apply (tabs_keep G m m'); [ | exact (lvl_w_tabs G m HLW) ].
+          intros b ch z (t & Ht & Hs). apply (U' t b Hs).
+          -- pose proof (avoid_of cam_ids level_gvars ltac:(vm_compute; reflexivity) t (tab_cam_ids t Ht)) as E. exact E.
+          -- intros ->. pose proof (cam_ids_ok _ (tab_cam_ids _ Ht)) as (_ & E & _). vm_compute in E. discriminate E.
   Qed.
 
   Lemma safe_flank : incl lvl_safe_gvars flank_gvars.
