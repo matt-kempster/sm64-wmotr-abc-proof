@@ -12,7 +12,6 @@
 (*                words writing field 1 is OR_INT, its mask off 0x206      *)
 (*   flg_or / flg_clear   what OR and AND keep                             *)
 (*   flg_ext      a step leaving the scripts and field 1 keeps FLG         *)
-(*   flg_unch     ... from a footprint                                     *)
 (*   flg_zero     a fresh slot (oFlags 0, allocate_object)                 *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -53,7 +52,7 @@ Definition flg_slot_b (ge : genv) (pool : block) (m : mem) (k : Z) : bool :=
 Definition flg_b (ge : genv) (pool : block) (m : mem) : bool :=
   forallb (fun k => flg_slot_b ge pool m (Z.of_nat k)) (seq 0 (Z.to_nat OW.NSLOT)).
 
-Lemma flg_b_at : forall ge pool m, flg_b ge pool m = true ->
+Lemma flg_b_at : forall (ge : genv) pool m, flg_b ge pool m = true ->
   forall k, 0 <= k < OW.NSLOT -> flg_at ge pool m k.
 Proof.
   intros ge pool m H k Hk s Hs R. unfold flg_b in H. rewrite forallb_forall in H.
@@ -92,7 +91,7 @@ Qed.
 
 (* ---- keepers ---- *)
 (* what a slot's own store does: its script and field 1 given *)
-Lemma flg_at_ext : forall ge pool m m' k,
+Lemma flg_at_ext : forall (ge : genv) pool m m' k,
   (forall s, In s flg_ids -> OW.runs ge pool m' k s = true -> OW.runs ge pool m k s = true) ->
   Mem.load Mint32 m' pool (k * OW.OSZ + O_OFLAGS) = Mem.load Mint32 m pool (k * OW.OSZ + O_OFLAGS) ->
   flg_at ge pool m k -> flg_at ge pool m' k.
@@ -101,7 +100,7 @@ Proof. intros ge pool m m' k R L H s Hs Rs. rewrite L. exact (H s Hs (R s Hs Rs)
 (* every listed slot after the step was listed before with the same script
    and field 1, or satisfies the clause outright (a spawned child, the
    running slot at an OR_INT) *)
-Lemma flg_ext : forall ge m m',
+Lemma flg_ext : forall (ge : genv) m m',
   (forall pool la rs', Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
      Genv.find_symbol ge object_list_processor._gObjectListArray = Some la -> OW.rings m' pool la = Some rs' ->
      exists rs, OW.rings m pool la = Some rs /\ forall k, In k (concat rs') ->
@@ -117,10 +116,10 @@ Proof.
 Qed.
 
 (* a slot running none of the scripts, whatever its oFlags *)
-Lemma flg_other : forall ge pool m k, (forall s, In s flg_ids -> OW.runs ge pool m k s = false) -> flg_at ge pool m k.
+Lemma flg_other : forall (ge : genv) pool m k, (forall s, In s flg_ids -> OW.runs ge pool m k s = false) -> flg_at ge pool m k.
 Proof. intros ge pool m k N s Hs R. rewrite (N s Hs) in R. discriminate R. Qed.
 
 (* a fresh slot: allocate_object zeroes rawData *)
-Lemma flg_zero : forall ge pool m k,
+Lemma flg_zero : forall (ge : genv) pool m k,
   Mem.load Mint32 m pool (k * OW.OSZ + O_OFLAGS) = Some (Vint Int.zero) -> flg_at ge pool m k.
 Proof. intros ge pool m k L s _ _. exists Int.zero. split; [ exact L | reflexivity ]. Qed.
