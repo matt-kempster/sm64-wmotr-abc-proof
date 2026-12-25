@@ -4,7 +4,7 @@
 (* The same walker and start state as the airborne cases, and their        *)
 (* contract table (KbRun.xcK) with MvXc's five helpers (xcM); perform_ground_step has no contract: *)
 (* its real body is walked, all four quarter steps, the outcomes of each   *)
-(* quarter step joined (mergeM).  Each outcome passes MvClass.mv_ok (a     *)
+(* quarter step joined (mergeM, m->wall kept apart).  Each outcome passes MvClass.mv_ok (a     *)
 (* MoveChain from the grounded entry), FfKeepCheck.fk_ok (the world is     *)
 (* kept), RetOk.ret_ok and the box check.  mv_kfinal is KbRun.kfinal for   *)
 (* the case, which KbRow.kb_row takes.                                     *)
@@ -43,7 +43,7 @@ Definition mergeM (id : ident) : bool :=
 
 Definition mv_walk (acn : Z) (fK : function) : bool :=
   with_ge ge12 false (fun g =>
-    match sx_call g NBF (R0F g) gtabF (kvK acn g) (xcM acn g) jkeys mergeM true 3000 (g0F g)
+    match sx_call g NBF (R0F g) gtabF (kvK acn g) (xcM acn g) (jkI g) mergeM true 3000 (g0F g)
             (Internal fK) argsF with
     | Some cs => forallb (mvk_ok acn g) cs
     | None => false end).
@@ -84,7 +84,7 @@ Proof.
 Qed.
 
 Lemma mvcheck_lp : exists cs,
-  sx_call G NBF (R0F G) gtabF (kvK acn G) (xcM acn G) jkeys mergeM true 3000 (g0F G)
+  sx_call G NBF (R0F G) gtabF (kvK acn G) (xcM acn G) (jkI G) mergeM true 3000 (g0F G)
     (Internal fK) argsF = Some cs
   /\ forall c, In c cs -> mvk_ok acn G c = true.
 Proof.
@@ -106,7 +106,7 @@ Proof.
                    [Vptr (e_blk E RM) (Ptrofs.add (e_base E RM) Ptrofs.zero)]).
   { constructor; [| constructor].
     split; [reflexivity |]. cbn [sok nlt g0F g_nx]. split; [unfold Plt, Pos.lt; reflexivity | exact Logic.I]. }
-  destruct (sx_call_sound G NBF (R0F G) gtabF (kvK acn G) (xcM acn G) jkeys mergeM true m0 (ufF G m0 gp) gp
+  destruct (sx_call_sound G NBF (R0F G) gtabF (kvK acn G) (xcM acn G) (jkI G) mergeM true m0 (ufF G m0 gp) gp
               GPO MC (xcM_sound m0 gp GPO MC FD)
               3000 (g0F G) _ argsF cs E m0 _ t m' vres RUN MM0 ARGS EV) as (c & Hin & CMc).
   destruct c as [gs r]. destruct CMc as (E' & X & MM & DR & _).
