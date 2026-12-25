@@ -10,7 +10,7 @@
 (* outcomes of each quarter step joined, m->wall kept apart.  Each        *)
 (* outcome passes MvClass.mv_ok (a MoveChain from the grounded entry),    *)
 (* MvKeep.fkT_ok (the world is kept; throwMatrix may point into the       *)
-(* matrix), RetOk.ret_ok and the box check.  mv_kfinal is MvKeep.kfinalT  *)
+(* matrix), RetOk.ret_ok and the box check.  mv_kfinal is MvKeep.kfinalM  *)
 (* for the case, which KbRow.kb_rowT takes.  A walk names its action, its *)
 (* handler, and the calls whose outcomes it joins (mg; mergeM is the      *)
 (* usual set).  Nothing here is about the moving group: any grounded      *)
@@ -25,17 +25,20 @@ From SM64.Generated Require mario_step mario mario_actions_airborne mario_action
 From SM64.Proofs Require Import Interp.SymExec2 Interp.LinkGenv MarioModel.LinkedTwelve
   MarioModel.OsDmaFloor MarioModel.MathGeomGated HeightInvariant HeightMoveCatalog WMotRLevel.
 From SM64.Proofs.WMotRRequiresA Require Import FloorHeight FloorExec AirXc AirRun AirWr WallExec AirMatch AirMove SmaXc AirSum FpuFloor FpWalk ExtInert FfClass AirStart FfKeepCheck RetOk FfRun WithGe KbRun.
-From SM64.Proofs.WMotRRequiresA Require Import BoxCheck MvClass MvXc MvAlign MvKeep.
+From SM64.Proofs.WMotRRequiresA Require Import BoxCheck MvClass MvXc MvAlign MvKeep PoleXc.
 From SM64.Proofs Require MtxfBody.
 Import ListNotations.
 
 Module MOV := mario_actions_moving.
 
-Definition mvk_ok (acn : Z) (g : genv) (c : cpath) : bool :=
-  mv_ok NBF (R0F g) (kvK acn g) RM RO kH (fst c)
-  && fkT_ok NBF (R0F g) (kvK acn g) RM RO RLD RFA kS clokT (fst c)
-  && ret_ok NBF (R0F g) (kvK acn g) RM c
-  && box_ok NBF (R0F g) (kvK acn g) kX (mario_box_cells RM) (fst c).
+(* st: pos[1] and floorHeight are kept whatever the outcome returns *)
+Definition mvk_okS (st : bool) (acn : Z) (g : genv) (c : cpath) : bool :=
+  mv_ok NBF (R0F g) (kvM acn g) RM RO kH (fst c)
+  && fkT_ok NBF (R0F g) (kvM acn g) RM RO RLD RFA kS clokT (fst c)
+  && ret_ok NBF (R0F g) (kvM acn g) RM (if st then (fst c, Sconst Vundef) else c)
+  && box_ok NBF (R0F g) (kvM acn g) kX (mario_box_cells RM) (fst c).
+
+Definition mvk_ok := mvk_okS false.
 
 (* the airborne table, and the ground helpers' footprints *)
 (* find_floor's height under a name rounded up to a multiple of 256: the
@@ -63,6 +66,9 @@ Definition padk (k : xcontract) : xcontract :=
 
 Definition xcM (acn : Z) (g : genv) (id : ident) : option xcontract :=
   if Pos.eqb id MOV._mtxf_align_terrain_triangle then Some (c_mtx NBF (R0F g) gtabM RFA RFI RMISS RCALLS) else
+  if Pos.eqb id mario._set_mario_anim_with_accel then
+    Some (c_smawa NBF (R0F g) gtabF (kvM acn g) RLD RBUF RIOM RMQ RRM kB) else
+  if Pos.eqb id mario._is_anim_past_frame || Pos.eqb id mario._is_anim_at_end then Some xc_fresh else
   match mvfind g id with
   | Some ws => Some (c_wri NBF (R0F g) ws)
   | None => match xcK acn g id with
@@ -71,11 +77,6 @@ Definition xcM (acn : Z) (g : genv) (id : ident) : option xcontract :=
             end
   end.
 
-Lemma nlt_up : forall a n n', nlt n a -> Ple n n' -> nlt n' a.
-Proof.
-  induction a; cbn; intros n1 n2 H L; try tauto; try (unfold Plt, Ple in *; lia); eauto.
-  destruct H; split; eauto.
-Qed.
 Lemma sok_up : forall nb n n' a, sok nb n a -> Ple n n' -> sok nb n' a.
 Proof. intros nb n n' a [H1 H2] L. split; [exact (nlt_up _ _ _ H1 L) | exact H2]. Qed.
 
@@ -130,13 +131,25 @@ Definition mergeM (id : ident) : bool :=
   || Pos.eqb id MOV._update_sliding || Pos.eqb id MOV._update_sliding_angle
   || Pos.eqb id mario._resolve_and_return_wall_collisions.
 
-(* mg: the calls whose outcomes are joined *)
-Definition mv_walk (mg : ident -> bool) (acn : Z) (fK : function) : bool :=
+(* mg: the calls whose outcomes are joined; pcx: more start facts *)
+Definition g0M (pcx : list fact) (g : genv) : gst := mkg nil ((pcx ++ pc0F g) ++ box_facts kX (mario_box_cells RM)) NBF nil nil.
+Definition mv_walkX (pcx : list fact) (st : bool) (mg : ident -> bool) (acn : Z) (fK : function) : bool :=
   with_ge ge12 false (fun g =>
-    match sx_call g NBF (R0F g) gtabM (kvK acn g) (xcM acn g) (jkI g) mg true 3000 (g0F g)
+    match sx_call g NBF (R0F g) gtabM (kvM acn g) (xcM acn g) (jkI g) mg true 3000 (g0M pcx g)
             (Internal fK) argsF with
-    | Some cs => forallb (mvk_ok acn g) cs
+    | Some cs => forallb (mvk_okS st acn g) cs
     | None => false end).
+Definition mv_walk := mv_walkX [] false.
+
+Lemma dm_smawa_mv : (prog_defmap mario.prog) ! mario._set_mario_anim_with_accel
+  = Some (Gfun (Internal mario.f_set_mario_anim_with_accel)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_ipf_mv : (prog_defmap mario.prog) ! mario._is_anim_past_frame
+  = Some (Gfun (Internal mario.f_is_anim_past_frame)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_iae_mv : (prog_defmap mario.prog) ! mario._is_anim_at_end
+  = Some (Gfun (Internal mario.f_is_anim_at_end)).
+Proof. vm_compute. reflexivity. Qed.
 
 Section LP.
 Variable lp : Clight.program.
@@ -149,7 +162,10 @@ Hypothesis Hsqf : sqrtf_float.
 Variable mg : ident -> bool.
 Variable acn : Z.
 Variable fK : function.
-Hypothesis Hwalk : mv_walk mg acn fK = true.
+Variable pcx : list fact.
+Variable st : bool.
+Hypothesis Hnx : forall f, In f pcx -> fact_nlt NBF f.
+Hypothesis Hwalk : mv_walkX pcx st mg acn fK = true.
 (* a grounded action at any state, other than ACT_LEDGE_GRAB *)
 Hypothesis Hgnd : forall st, mode_of_action (Int.repr acn) st = M_Ground.
 Hypothesis Hnl : Int.repr acn <> ACT_LEDGE_GRAB.
@@ -160,62 +176,81 @@ Theorem xcM_sound : forall (m0 : mem) (gp : meminj),
   floor_data G m0 -> Ple (Genv.genv_next G) (Mem.nextblock m0) ->
   forall id k args g cps fd E m vargs t m' vres,
   xcM acn G id = Some k -> k args g = Some cps -> sfun_lookup G id = Some fd ->
-  MMg G NBF (R0F G) gtabM (kvK acn G) m0 (ufF G m0 gp) gp E m g ->
+  MMg G NBF (R0F G) gtabM (kvM acn G) m0 (ufF G m0 gp) gp E m g ->
   Forall2 (fun a v => den G m0 E a = Some v /\ sok NBF (g_nx g) a) args vargs ->
   eval_funcall function_entry2 G m fd vargs t m' vres ->
-  exists c, In c cps /\ CM G NBF (R0F G) gtabM (kvK acn G) m0 (ufF G m0 gp) gp E (g_nx g) (g_loc g) m' vres c.
+  exists c, In c cps /\ CM G NBF (R0F G) gtabM (kvM acn G) m0 (ufF G m0 gp) gp E (g_nx g) (g_loc g) m' vres c.
 Proof.
   intros m0 gp GPO MC FD HGN id k args g cps fd E m vargs t m' vres Hx Hk Hl MM HA EV.
   unfold xcM in Hx. destruct (Pos.eqb id MOV._mtxf_align_terrain_triangle) eqn:Emx.
   { apply Pos.eqb_eq in Emx. subst id. injection Hx as <-.
     pose proof (sfun_res _ _ _ _ (res_link lp _ _ _ (linked12_LO_math lp H12) MtxfBody.mu_dm_mtxf) Hl) as ->.
-    exact (c_mtx_sound lp H12 Hsq NBF (R0F G) gtabM (kvK acn G) m0 (ufF G m0 gp) gp GPO
+    exact (c_mtx_sound lp H12 Hsq NBF (R0F G) gtabM (kvM acn G) m0 (ufF G m0 gp) gp GPO
              (fun gg b Hs => Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hs) HGN)
              RFA RFI RMISS RCALLS args g cps E m vargs t m' vres Hk MM HA EV). }
+  pose proof (proj1 (proj2 MM)) as Lnx. pose proof (MM_F _ _ _ _ _ _ _ _ _ _ MM) as MF.
+  destruct (Pos.eqb_spec id mario._set_mario_anim_with_accel) as [-> | _].
+  { injection Hx as <-.
+    pose proof (sfun_res _ _ _ _ (res_link lp _ _ _ (linked12_LO_mario lp H12) dm_smawa_mv) Hl) as ->.
+    destruct (c_smawa_sound lp H12 Hdma NBF (R0F G) gtabF (kvM acn G) m0 (ufF G m0 gp) gp GPO MC RLD RBUF RIOM RMQ RRM kB
+                (uf_kB_k lp m0 gp) args g cps E m vargs t m' vres Hk MF HA EV) as (c & I & C).
+    exists c. split; [exact I | exact (CM_M _ _ _ _ _ _ _ _ _ _ _ _ _ _ Lnx MM _ C)]. }
+  destruct (Pos.eqb_spec id mario._is_anim_past_frame) as [-> | _].
+  { injection Hx as <-.
+    pose proof (sfun_res _ _ _ _ (res_link lp _ _ _ (linked12_LO_mario lp H12) dm_ipf_mv) Hl) as ->.
+    destruct (past_frame_value_contract _ _ _ _ _ _ EV) as (-> & i & ->).
+    exact (xc_fresh_sound G NBF (R0F G) gtabM (kvM acn G) (fun _ => None) (fun _ => false) m0 (ufF G m0 gp) gp
+             E m g (Vint i) args cps Hk MM I). }
+  destruct (Pos.eqb_spec id mario._is_anim_at_end) as [-> | _]; cbn [orb] in Hx.
+  { injection Hx as <-.
+    pose proof (sfun_res _ _ _ _ (res_link lp _ _ _ (linked12_LO_mario lp H12) dm_iae_mv) Hl) as ->.
+    destruct (anim_end_value_contract _ _ _ _ _ _ EV) as (-> & i & ->).
+    exact (xc_fresh_sound G NBF (R0F G) gtabM (kvM acn G) (fun _ => None) (fun _ => false) m0 (ufF G m0 gp) gp
+             E m g (Vint i) args cps Hk MM I). }
   destruct (mvfind G id) as [ws |] eqn:Hf.
   - injection Hx as <-. destruct (mvfind_spec lp H12 id ws fd Hf Hl) as (f & -> & SP & ND).
-    exact (c_wri_sound G NBF (R0F G) gtabM (kvK acn G) m0 (ufF G m0 gp) gp GPO ws f args g cps E m vargs t m' vres
+    exact (c_wri_sound G NBF (R0F G) gtabM (kvM acn G) m0 (ufF G m0 gp) gp GPO ws f args g cps E m vargs t m' vres
              ND SP Hk MM HA EV).
   - destruct (xcK acn G id) as [k0 |] eqn:Hx0; [| discriminate Hx].
-    pose proof (proj1 (proj2 MM)) as Lnx.
     destruct (Pos.eqb id mario._find_floor); injection Hx as <-.
     2: { destruct (xcK_sound lp H12 Hdma Hsq Hsqf acn m0 gp GPO MC FD id k0 args g cps fd E m vargs t m' vres
-             Hx0 Hk Hl (MM_F _ _ _ _ _ _ _ _ _ _ MM) HA EV) as (c & I & C).
-         exists c. split; [exact I | exact (CM_M _ _ _ _ _ _ _ _ _ _ _ _ _ _ Lnx MM _ C)]. }
+             Hx0 Hk Hl (MM_kv _ _ _ _ _ _ _ _ _ _ _ _ (incl_appl _ (incl_refl _)) MF) HA EV) as (c & I & C).
+         exists c. split; [exact I | exact (CM_M _ _ _ _ _ _ _ _ _ _ _ _ _ _ Lnx MM _ (CM_kv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Lnx (incl_appl _ (incl_refl _)) MF _ C))]. }
     unfold padk in Hk. destruct (k0 args g) as [cps0 |] eqn:Hk0; [| discriminate Hk]. injection Hk as <-.
     destruct (xcK_sound lp H12 Hdma Hsq Hsqf acn m0 gp GPO MC FD id k0 args g cps0 fd E m vargs t m' vres
-             Hx0 Hk0 Hl (MM_F _ _ _ _ _ _ _ _ _ _ MM) HA EV) as (c & I & C).
-    eexists. split; [exact (in_map _ _ _ I) | exact (CM_M _ _ _ _ _ _ _ _ _ _ _ _ _ _ Lnx MM _ (alias_CM _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ C))].
+             Hx0 Hk0 Hl (MM_kv _ _ _ _ _ _ _ _ _ _ _ _ (incl_appl _ (incl_refl _)) MF) HA EV) as (c & I & C).
+    eexists. split; [exact (in_map _ _ _ I) | exact (CM_M _ _ _ _ _ _ _ _ _ _ _ _ _ _ Lnx MM _ (alias_CM _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (CM_kv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Lnx (incl_appl _ (incl_refl _)) MF _ C)))].
 Qed.
 
 Lemma mvcheck_lp : exists cs,
-  sx_call G NBF (R0F G) gtabM (kvK acn G) (xcM acn G) (jkI G) mg true 3000 (g0F G)
+  sx_call G NBF (R0F G) gtabM (kvM acn G) (xcM acn G) (jkI G) mg true 3000 (g0M pcx G)
     (Internal fK) argsF = Some cs
-  /\ forall c, In c cs -> mvk_ok acn G c = true.
+  /\ forall c, In c cs -> mvk_okS st acn G c = true.
 Proof.
-  pose proof Hwalk as W. unfold mv_walk, with_ge in W. rewrite (ge12_ok lp H12) in W.
-  exact (consume _ (mvk_ok acn G) W).
+  pose proof Hwalk as W. unfold mv_walkX, with_ge in W. rewrite (ge12_ok lp H12) in W.
+  exact (consume _ (mvk_okS st acn G) W).
 Qed.
 
 (* THE THEOREM: every execution of the case's real handler from a memory
    the start state describes is a MoveChain of Phi's cells *)
-Theorem mv_kfinal : kfinalT lp acn fK.
+Theorem mv_kfinal : kfinalV lp (kvM acn G) pcx st fK.
 Proof.
-  intros m0 gp GPO MC FD HGN E t m' vres c0 EO PC EV RC Hb FRO.
+  intros m0 gp GPO MC FD HGN E t m' vres c0 EO PC PX EV RC Hb FRO.
   destruct mvcheck_lp as (cs & RUN & W).
-  assert (MM0 : MMg G NBF (R0F G) gtabM (kvK acn G) m0 (ufF G m0 gp) gp E m0 (g0F G)).
+  assert (MM0 : MMg G NBF (R0F G) gtabM (kvM acn G) m0 (ufF G m0 gp) gp E m0 (g0M pcx G)).
   { apply MMg_init; [exact EO | apply Ple_refl |].
     apply (box_start G (R0F G) m0 _ E kX _ (ufF_kXo G m0 gp)); [| exact mbc_nlt | exact (mario_entry_box _ _ _ _ _ _ _ _ RM EO eq_refl)].
-    intros f Hf. split; [exact (pc0F_nlt_k lp f Hf) | exact (PC f Hf)]. }
-  assert (ARGS : Forall2 (fun a v => den G m0 E a = Some v /\ sok NBF (g_nx (g0F G)) a) argsF
+    intros f Hf. apply in_app_or in Hf as [Hf | Hf];
+      [split; [exact (Hnx f Hf) | exact (PX f Hf)] | split; [exact (pc0F_nlt_k lp f Hf) | exact (PC f Hf)]]. }
+  assert (ARGS : Forall2 (fun a v => den G m0 E a = Some v /\ sok NBF (g_nx (g0M pcx G)) a) argsF
                    [Vptr (e_blk E RM) (Ptrofs.add (e_base E RM) Ptrofs.zero)]).
   { constructor; [| constructor].
-    split; [reflexivity |]. cbn [sok nlt g0F g_nx]. split; [unfold Plt, Pos.lt; reflexivity | exact Logic.I]. }
-  destruct (sx_call_sound G NBF (R0F G) gtabM (kvK acn G) (xcM acn G) (jkI G) mg true m0 (ufF G m0 gp) gp
+    split; [reflexivity |]. cbn [sok nlt g0M g_nx]. split; [unfold Plt, Pos.lt; reflexivity | exact Logic.I]. }
+  destruct (sx_call_sound G NBF (R0F G) gtabM (kvM acn G) (xcM acn G) (jkI G) mg true m0 (ufF G m0 gp) gp
               GPO MC (xcM_sound m0 gp GPO MC FD HGN)
-              3000 (g0F G) _ argsF cs E m0 _ t m' vres RUN MM0 ARGS EV) as (c & Hin & CMc).
+              3000 (g0M pcx G) _ argsF cs E m0 _ t m' vres RUN MM0 ARGS EV) as (c & Hin & CMc).
   destruct c as [gs r]. destruct CMc as (E' & X & MM & DR & _).
-  pose proof (W _ Hin) as OK. unfold mvk_ok in OK. cbn [fst] in OK.
+  pose proof (W _ Hin) as OK. unfold mvk_okS in OK. cbn [fst] in OK.
   apply andb_true_iff in OK as [OK BX].
   apply andb_true_iff in OK as [OK RT]. apply andb_true_iff in OK as [OK FK].
   exists E', gs. split; [exact X | split; [exact (MM_F _ _ _ _ _ _ _ _ _ _ MM) | split; [exact FK |]]].
@@ -226,22 +261,25 @@ Proof.
   destruct (X RO ltac:(vm_compute; reflexivity)) as (BO & BaO & _).
   assert (HO0 : Mem.load Mint32 m0 (e_blk E' RM) oMO = Some (Vptr (e_blk E' RO) (e_base E' RO))).
   { destruct (KV RM (AirRun.fo G mario._MarioState mario._marioObj) Mint32 (Sptr RO Ptrofs.zero))
-      as (_ & _ & L); [cbn [kvK]; left; reflexivity |].
+      as (_ & _ & L); [unfold kvM, kvK; cbn [app]; left; reflexivity |].
     rewrite BM, BaO, BO. rewrite (proj1 (layout_lp lp H12)) in L.
     unfold addr in L. rewrite HbM, Ptrofs.unsigned_zero, Z.add_0_l in L.
     cbn [SymExec2.den] in L. rewrite Ptrofs.add_zero in L. exact L. }
-  split; [rewrite <- BM; exact (ret_sound G NBF (R0F G) gtabM (kvK acn G) m0 (ufF G m0 gp) gp GPO RM E' m' gs MM
-                                 ltac:(rewrite BaM; exact HbM) r vres DR RT) |].
+  split; [rewrite <- BM; destruct st;
+          [exact (ret_sound G NBF (R0F G) gtabM (kvM acn G) m0 (ufF G m0 gp) gp GPO RM E' m' gs MM
+                    ltac:(rewrite BaM; exact HbM) (Sconst Vundef) Vundef eq_refl RT)
+          | exact (ret_sound G NBF (R0F G) gtabM (kvM acn G) m0 (ufF G m0 gp) gp GPO RM E' m' gs MM
+                     ltac:(rewrite BaM; exact HbM) r vres DR RT)] |].
   assert (Hact0 : c_action c0 = Int.repr acn).
   { destruct (KV RM 12%Z Mint32 (Sconst (Vint (Int.repr acn)))) as (_ & _ & L);
-      [cbn [kvK]; right; left; reflexivity |].
+      [unfold kvM, kvK; cbn [app]; right; left; reflexivity |].
     unfold addr in L. rewrite HbM, Ptrofs.unsigned_zero, Z.add_0_l in L.
     destruct RC as (HA & _). change OFS_ACTION with 12%Z in HA. rewrite HA in L. cbn [den] in L.
     injection L as ->. reflexivity. }
   assert (GR : grounded c0).
   { split; [unfold mode_of; rewrite Hact0; exact (Hgnd _) |]. split; [rewrite Hact0; exact Hnl | exact Hb]. }
   rewrite <- BM in RC |- *.
-  exact (mv_sound G NBF (R0F G) gtabM (kvK acn G) m0 (ufF G m0 gp) gp GPO RM RO kH
+  exact (mv_sound G NBF (R0F G) gtabM (kvM acn G) m0 (ufF G m0 gp) gp GPO RM RO kH
            (uf_kH_out_k lp m0 gp) FD E' m' gs MM ltac:(rewrite BaM; exact HbM) c0 RC GR FRO HO0 OK).
 Qed.
 End LP.
@@ -249,9 +287,9 @@ End LP.
 Lemma mv_kfinal_all : forall lp, linked12 lp -> os_dma_floor -> sqrtf_spec -> sqrtf_float ->
   forall mg acn fK, mv_walk mg acn fK = true ->
   (forall st, mode_of_action (Int.repr acn) st = M_Ground) -> Int.repr acn <> ACT_LEDGE_GRAB ->
-  kfinalT lp acn fK.
+  kfinalM lp acn fK.
 Proof.
   (* explicit: eassumption would unfold the walk onto the link *)
   intros lp H12 Hdma Hsq Hsqf mg acn fK Hw Hg Hn.
-  exact (mv_kfinal lp H12 Hdma Hsq Hsqf mg acn fK Hw Hg Hn).
+  exact (mv_kfinal lp H12 Hdma Hsq Hsqf mg acn fK [] false (fun _ H => False_ind _ H) Hw Hg Hn).
 Qed.

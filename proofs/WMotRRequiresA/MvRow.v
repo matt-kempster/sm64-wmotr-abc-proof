@@ -61,7 +61,8 @@ Proof.
   pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_mov lp H12) Hd Hr) as ->.
   intros m t m' vr c Hok Hfw (-> & Hact & Hfr) Hok' Hc Hb Hev.
   destruct Hok as (Vm & _).
-  exact (kb_reshape _ _ _ _ (kb_rowT lp H12 bm Hbm _ _ (mv_kfinal_all lp H12 Hdma Hsq Hsqf _ _ _ Hw Hg Hnl)
+  exact (kb_reshape _ _ _ _ (kb_rowT lp H12 bm Hbm _ _ _ (incl_refl _) [] false
+           (fun _ _ _ _ _ _ _ _ _ f0 H => False_ind _ H) (mv_kfinal_all lp H12 Hdma Hsq Hsqf _ _ _ Hw Hg Hnl)
            (or_introl Hsb) m t m' vr c Vm Hfw Hc Hb Hact Hfr Hev)).
 Qed.
 
