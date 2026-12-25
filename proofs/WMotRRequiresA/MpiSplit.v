@@ -6,10 +6,10 @@
 (* sInteractionHandlers (mario_get_collided_object walked, the table read  *)
 (* at its boot value, the handler pinned to the six WMotR's types reach),  *)
 (* check_kick_or_punch_wall, the closing stores.  Between any two steps    *)
-(* the state W holds (MpiRows).  coin / pole / cannon are proved there;    *)
-(* four calls stay assumed BY NAME (mpi_open_rows), each at its own real   *)
-(* body and with everything W knows: interact_breakable, interact_cap,     *)
-(* interact_text, check_kick_or_punch_wall.                                *)
+(* the state W holds (MpiRows).  coin / pole / cannon are proved there,    *)
+(* breakable in MpiBreak; three calls stay assumed BY NAME                 *)
+(* (mpi_open_rows), each at its own real body and with everything W knows: *)
+(* interact_cap, interact_text, check_kick_or_punch_wall.                  *)
 (*                                                                         *)
 (* UB COVERAGE (TRUST 3.2): a bit of m->collidedObjInteractTypes that no   *)
 (* collided object's type matches makes mario_get_collided_object return   *)
@@ -25,7 +25,7 @@ From SM64.Generated Require mario level_update object_list_processor interaction
 From SM64.Proofs Require Import AGates SymbolicLinking RealFrameValue RealFrameLinked ActionValueFrame Taint.
 From SM64.Proofs Require Import NoAImpliesNoFlyLinked LinkedTwelve CensusV2 MWFReal.
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMotRWorld NoAActions FrameSplit.
-From SM64.Proofs.WMotRRequiresA Require Import FfWorld CollSlots RenderAnim MpiRows.
+From SM64.Proofs.WMotRRequiresA Require Import FfWorld CollSlots RenderAnim MpiRows MpiBreak.
 From SM64.Proofs.WMotRRequiresA Require InteractFoot MpiKeep CollWalk ObjLoop.
 From SM64.Proofs Require BootMWF.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
@@ -135,7 +135,6 @@ Section MS.
       read_cells bm m c -> budget_ok c ->
       eval_funcall function_entry2 ge m (Internal INT.f_check_kick_or_punch_wall) [Vptr bm Ptrofs.zero] t m' vr ->
       OUT m' c.
-  Hypothesis Rbreak : hrow lp bm pb MWF INT._interact_breakable INT.f_interact_breakable.
   Hypothesis Rcap : hrow lp bm pb MWF INT._interact_cap INT.f_interact_cap.
   Hypothesis Rtext : hrow lp bm pb MWF INT._interact_text INT.f_interact_text.
   Hypothesis Rckpw : ckpw_row.
@@ -326,7 +325,7 @@ Section MS.
     - exact (R _ (coin_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_coin (IF.fun_int lp H12 _ _ IF.dm_coin _ _ Hs Hf)).
     - exact (R _ (cannon_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_cannon (IF.fun_int lp H12 _ _ IF.dm_cannon _ _ Hs Hf)).
     - exact (R _ (pole_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_pole (IF.fun_int lp H12 _ _ IF.dm_pole _ _ Hs Hf)).
-    - exact (R _ Rbreak J IF.dm_breakable (IF.fun_int lp H12 _ _ IF.dm_breakable _ _ Hs Hf)).
+    - exact (R _ (breakable_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_breakable (IF.fun_int lp H12 _ _ IF.dm_breakable _ _ Hs Hf)).
     - exact (R _ Rcap J IF.dm_cap (IF.fun_int lp H12 _ _ IF.dm_cap _ _ Hs Hf)).
     - exact (R _ Rtext J IF.dm_text (IF.fun_int lp H12 _ _ IF.dm_text _ _ Hs Hf)).
   Qed.
@@ -579,8 +578,7 @@ End MS.
 (* ======================================================================= *)
 Definition mpi_open_rows (lp : Clight.program) (bm : block) (MWF : mem -> Prop) : Prop :=
   (forall pb, Genv.find_symbol (lp_ge lp) object_list_processor._gObjectPool = Some pb ->
-     hrow lp bm pb MWF INT._interact_breakable INT.f_interact_breakable
-     /\ hrow lp bm pb MWF INT._interact_cap INT.f_interact_cap
+     hrow lp bm pb MWF INT._interact_cap INT.f_interact_cap
      /\ hrow lp bm pb MWF INT._interact_text INT.f_interact_text)
   /\ ckpw_row lp bm MWF.
 
@@ -652,13 +650,13 @@ Proof.
   destruct (mpi_arg lp H12 m v t m' vr Hev) as (b1 & o1 & ->). destruct Hmarg as [-> ->].
   assert (exists pb, Genv.find_symbol (lp_ge lp) object_list_processor._gObjectPool = Some pb) as (pb & Hpb)
     by (destruct FW as (_ & _ & _ & _ & (_ & (d & F) & _) & _); eexists; exact (ff_Spool _ _ _ _ F)).
-  destruct (Ro pb Hpb) as (R1 & R2 & R3).
+  destruct (Ro pb Hpb) as (R2 & R3).
   assert (HIn : mpi_in bm m) by (unfold spre, is_mpi in Hsp; rewrite Pos.eqb_refl in Hsp; exact Hsp).
   assert (HF : FR bm m) by (unfold xpre, is_fk in Hx; rewrite Pos.eqb_refl, !orb_true_r in Hx; exact Hx).
   assert (HW : W lp bm MWF c m)
     by (split; [exact Hok | split; [exact FW | split; [exact HIn | split; [exact HF | exists c; split; [exact Hc | apply rt_refl]]]]]).
   destruct (mpi_W lp H12 bm pb MWF Hbm Hpb Hwin Lg Lt (fun hid f A B m0 ty mo o => Lh hid f A B m0 ty pb mo o) Lk
-              R1 R2 R3 Rk c Hb m t m' vr HW Hev) as (_ & A & _ & C & D).
+              R2 R3 Rk c Hb m t m' vr HW Hev) as (_ & A & _ & C & D).
   split; [exact A | split; [exact D |]].
   unfold post_of, is_fk. rewrite Pos.eqb_refl, !orb_true_r. exact C.
 Qed.
