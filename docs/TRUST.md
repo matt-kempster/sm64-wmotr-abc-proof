@@ -196,8 +196,12 @@ those marked †.
 - **Known gaps between that memory and a real entry:**
   - **Block layout: the start condition is false as stated here.** Under 3.6 the animation buffer,
     the level surfaces and the camera share one block. The invariant asks for the buffer to be in a
-    block of its own. That holds only because of shortcut S7. The fix is to state separation by byte
-    range.
+    block of its own, and for the DMA table's block to hold no surface. That holds only because of
+    shortcut S7. The fix is to state separation by byte range (`docs/anim-layout-plan.md`, step B).
+    The surface pools are already named by their pointers, not by the example's offsets.
+  - **Spawn records.** The invariant puts the eight `SpawnInfo` cells at fixed distances below the
+    surface node pool (`ObjWorld.SI_DS`). On a real entry they may differ by up to 12 bytes of
+    padding, which depends on geo layouts the example skips.
   - **Leftover castle data.** Free object slots and reused pool memory hold castle bytes. The
     invariant asks that pointers reachable from Mario's data never lead to protected blocks
     (`MWF_real`'s closure clause). Nobody has shown that for the leftovers.

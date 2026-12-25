@@ -424,7 +424,7 @@ Section SI.
     forall b o, v = Vptr b o -> forall ch, Mem.load ch m2 b (u o) = Mem.load ch m b (u o).
   Proof.
     intros z v MS Hz Hl b o -> ch. destruct (MS z _ Hz Hl) as [E | (b' & o' & E & Hb)]; [ discriminate E | ].
-    injection E as <- <-. apply LG. destruct (Hb P Gsp) as [N | N]; [ left; exact N | right; exact (hi_sp0 o N) ].
+    injection E as <- <-. apply LG. destruct (Hb P so Gsp) as [N | N]; [ left; exact N | right; exact (hi_sp0 _ _ o HLY N) ].
   Qed.
 
   Lemma world_si : OW.msurf_ok G bm m -> ffw G bm m -> wmotr_world bm m -> wmotr_world bm m2.

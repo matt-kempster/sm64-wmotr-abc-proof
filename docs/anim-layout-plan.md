@@ -1,6 +1,8 @@
 # Plan: separate main-pool memory by byte range, not by block
 
-Status: design only (stage 1). TRUST rows 0.4 and 3.6. De-risk file, compiled and unwired:
+Status: 3.6 and 3.5 done (2026-12-24): #1, #10, #11 and #12 are gone. The table half (#7, and
+`btab <> P` in #9) is NOT in step A: its reader is the pole walks' `Wff_tab`, whose region list is by
+block, so it needs 3.2 first. Two open points on 3.1 are in section 4. TRUST rows 0.4 and 3.6. De-risk file, compiled and unwired:
 `proofs/WMotRRequiresA/Unwired/RangeKeep.v`. Line numbers are at master f366cd34.
 
 "P" is the one main-pool block of TRUST 3.6.
@@ -98,7 +100,12 @@ excluding only the buffer in `rblk` (leaves #6, #7, #9, #10); new constants for 
   false. **Step B** (four rows, one clause): 3.2-3.4 and 3.7. Only B makes the start condition true
   under sharing, so B cannot be skipped. I found no way to bound the DMA without a memory fact about
   the table, and GOAL 1's `mem_ok` cannot carry it (the table's block is `SafeB`, so writable there).
-- **Decision needed:** accept B's one clause on four rows, or stop after A.
+- **Decided:** B's one clause on four rows is accepted.
+- **Decision needed, two more clauses.** Both only read pointer cells the four rows already keep, but
+  neither follows from the old invariant: (a) the camera is apart from the table's 1680 bytes (closes
+  the phantom in section 2); (b) the camera is off the whole 320 bytes below the node pool. (b)
+  replaces the exact distances `SI_DS` / `CAM_SI`, which are true of a real entry only up to 12 bytes
+  of padding.
 
 ## 5. Cost
 

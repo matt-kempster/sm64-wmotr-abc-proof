@@ -100,7 +100,7 @@ Tool §2c lists the globals the entry reads by name and never assigns, among the
 | camera.c state (`sSelectionFlags`: Mario- vs Lakitu-cam, chosen with R and carried) | `cam_w` pins pointer cells only | Any. Not read by the premise; it changes the first frames' camera path (labeled camera row). |
 | `gRandomSeed16`, `gGlobalTimer`, `gAreaUpdateCounter` | not read (MWF R8: `gGlobalTimer` is not a pointer) | Any. They change object behaviour on later frames (general rows). |
 | **Residue:** free `gObjectPool` slots, surface-pool slots past the allocated count, the reused main pool | MWF R7 (SafeB load-closed: every pointer in a SafeB block aims at SafeB); `obj_w`'s free list | The castle's bytes. The witness has boot zeros. Whether R7 holds of the castle's residue is a fact about castle frames, which nothing proves. **OPEN.** |
-| **Layout:** the anim DMA buffer is a `main_pool_alloc` (game_init.c), so under TRUST 3.6 it sits in the same block as the surfaces and the Camera | ffw `ff_D2` / `ff_Dbt`, `anim_apart`, `cam_w` ("not the animation buffer's block") | The witness's S7 gives the buffer its own block. In 3.6's one-block model the block-granular "apart" clauses fail. **OPEN**, tied to stand-in S7. **Floor check (2026-11-08):** the same failure hits `m->floor`. `ff_Wf` (`wfl`: the floor is a `wblk`, off the regions) and `Wff`'s surfaces sit in WMotR's surface pool, i.e. in the main-pool block, which is also `fw_bt`'s block. They are off the regions only because S7 splits the buffer out. Unlike wall / ceil, the floor IS read (FrameSplit's NULL check, the floor type and height), so it cannot simply be dropped. The repair is byte-range regions (the buffer's 0x4000 bytes, not its block) in `ff_rl` / `rblk`, or a separate-block refinement of 3.6. |
+| **Layout:** the anim DMA buffer is a `main_pool_alloc` (game_init.c), so under TRUST 3.6 it sits in the same block as the surfaces and the Camera | ffw `ff_D2` / `ff_Dbt`, `cam_w` ("not the animation buffer's block") | The witness's S7 gives the buffer its own block. In 3.6's one-block model the block-granular "apart" clauses fail. **OPEN**, tied to stand-in S7. **Floor check (2026-11-08):** the same failure hits `m->floor`. `ff_Wf` (`wfl`: the floor is a `wblk`, off the regions) and `Wff`'s surfaces sit in WMotR's surface pool, i.e. in the main-pool block, which is also `fw_bt`'s block. They are off the regions only because S7 splits the buffer out. Unlike wall / ceil, the floor IS read (FrameSplit's NULL check, the floor type and height), so it cannot simply be dropped. The repair is byte-range regions (the buffer's 0x4000 bytes, not its block) in `ff_rl` / `rblk`, or a separate-block refinement of 3.6. |
 
 ## 4b. Act 0: the two options (decided 2026-11-07: (a))
 
@@ -140,7 +140,7 @@ S2 (`gCurrActNum := 1`) stays as the witness's act.
    of every castle frame, or R7 restated to cover only the cells the frame reads.
 2. **S7 and the floor.** See the §4 Layout row. The anim buffer, the surface pool
    and the Camera share the main-pool block in 3.6's model. Every block-granular
-   apartness then fails on a real entry: `ff_D2` / `ff_Dbt`, `anim_apart`,
+   apartness then fails on a real entry: `ff_D2` / `ff_Dbt`,
    `cam_w`, and now `ff_Wf` / `Wff` for the floor. The fix is byte-range regions
    in `ff_rl` / `rblk`, and the witness then drops S7.
 3. **Stand-ins S1–S8** (`StartTerrain`'s header, TRUST 0.4). Each is a witness
