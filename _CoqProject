@@ -337,6 +337,7 @@ proofs/WMotRRequiresA/UmiFoot.v
 proofs/WMotRRequiresA/GeoFoot.v
 proofs/WMotRRequiresA/GeoCalls.v
 proofs/WMotRRequiresA/GeoVals.v
+proofs/WMotRRequiresA/TabDef.v
 proofs/WMotRRequiresA/SquishGap.v
 proofs/WMotRRequiresA/SquishData.v
 proofs/WMotRRequiresA/SquishStart.v
