@@ -27,7 +27,7 @@ the log up to 2026-12-24 is `docs/history/proof-log.md` (grep it, never read it 
 
 | Open | Where | State |
 |---|---|---|
-| Mario's inputs | `NaSplit.na_open` | squish bit 0x40 nearly proved clear; stomped 0x400 and gas 0x100 can be proved clear at the end of this call, but the KEEP across the later calls is not threaded |
+| Mario's inputs | `NaSplit.na_open` | squish bit 0x40: proved clear given `sq_data` (`GeoSquish.umi_squish`), and `sq_data` holds at the start, but carrying it asks 8 open rows for more; stomped 0x400 and gas 0x100 can be proved clear at the end of this call, but the KEEP across the later calls is not threaded |
 | Mario's interactions | `NaSplit.na_open` | FALSE on phantoms: overlapping collided objects; `interact_breakable` zeroing vel |
 | Standing / object / cutscene actions | `StatSplit.sta_cancel_row`, `obj_cancel_row`, `grp_case_rows`, `grp_phantom_rows` | dispatchers proved; 32 cases open (18 / 2 / 12); `grp_phantom_rows` is FALSE (bits 0x400 / 0x100), delete it when `inputs_ok` covers them |
 | Moving actions | `MovSplit.mov_cancel_row`, `mov_stomp_row`, `mov_case_rows` | dispatcher proved; 18 cases open; `mov_stomp_row` is FALSE (bit 0x400) |
@@ -39,7 +39,7 @@ the log up to 2026-12-24 is `docs/history/proof-log.md` (grep it, never read it 
 | Audio, OS / DMA, sqrtf | `Hls`, `Hdma_*`, `Hsqrtf*` | accepted floors; first half of `Hls` lacks the audio-pointer condition, not checked for phantoms |
 | **Start condition vs real layout** | `FrameSplit.anim_apart`, `FfWorld.ff*` | FALSE of a real entry: asks for the anim buffer in its own block, but it shares the main pool's block with the surfaces and camera (TRUST 0.4, 3.6). Fix: separate by byte range, not block |
 | Render walk outside Mario's node | `seg_rest_spec`, inside `frame_step` | assumed by definition, so not a visible premise (TRUST 0.5) |
-| Height bound to "star not collected" | TRUST 0.3 | `wmotr_noA_star_linked12` is conditional on the object rows; `native_res_on` at bhvMario@9 is FALSE (touched list may name coin #2) |
+| Height bound to "star not collected" | TRUST 0.3 | `wmotr_noA_star_linked12` is conditional on the object rows. `obj_w` now excludes touching coin #2 (`mc2_ok`, proved at detection); left: coin #2 across `bhv_mario_update`, bhvRedCoin@10, bhvHiddenRedCoinStar@2 / @5 |
 | Real ways into WMotR | `docs/wmotr-entry-census.md` | one start witness; others open |
 
 **GOAL 1**: proved over one `execute_mario_action` (`NoAImpliesNoFlyTwelve.v`, conditional on

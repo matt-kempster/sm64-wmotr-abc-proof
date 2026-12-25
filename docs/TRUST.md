@@ -35,7 +35,8 @@ Most important first.
    and some of those rows are **known to be false as stated**: each covers states the game never
    reaches, and fails on them. A theorem with a false premise is empty. The known false parts are in
    Mario's inputs, interactions, the standing / object / cutscene actions, the moving actions'
-   "stomped" case, and the object update of Mario (he may be touching coin #2 in a phantom state).
+   "stomped" case, and the object rows (the object pool may be full when a script spawns something;
+   a red coin may start with no hidden star present).
    Until they are restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover Mario's own code (above), every object's
@@ -138,14 +139,13 @@ those marked †.
   - red coins and hidden stars keep the count right (`bhvRedCoin` 10, `bhvHiddenRedCoinStar` 2 and 5);
   - the code around each script (`pre_keep`, `post_keep`);
   - the render walk, which keeps `obj_w` by definition of a step (`seg_rest_spec`, 0.5).
-- **The first of those is known to be false as stated.** `obj_w` allows Mario's touched-object list to
-  name coin #2, and the real `interact_coin` then marks it collected. Found by reading, not repaired.
-  - The repair is where height comes in: carry "no touched object is coin #2", proved when touches
-    are detected. The lemma exists: if Mario's hitbox top is at least 1 unit below the coin's bottom,
-    the real `detect_object_hitbox_overlap` registers nothing (`CoinLink.overlap_no_contact`,
-    `mario_coin2_no_contact`; uses the no-memory-change clause for `sqrtf`, 3.5).
-  - Its facts about Mario (hitbox height ≤ 160, down offset 0, object y ≤ 2796) are in `obj_w`
-    (`CollWalk.obj_w_mario_hb`). Coin #2's own down offset being 0 is not pinned by anything yet.
+- **Height does part of the work.** `obj_w` says no object Mario is touching is coin #2 (`mc2_ok`).
+  That is proved where the game detects touches, from Mario's height bound
+  (`CollWalk.partner_nc2`, using `CoinLink.overlap_no_contact`: if his hitbox top is at least 1 unit
+  below the coin's bottom, nothing is registered). It is an invariant of the rest of the frame, so
+  the open rows must keep it too. Given the write footprint of his interaction code (`mpi_foot_w`,
+  whose premises are open), that code leaves coin #2 uncollected (`StarLink.coin2_not_touched`).
+  The rest of his update is still open.
 - **Coin #2 does not move, and the count is consistent.** Both are clauses of `obj_w` (`coin2_at`;
   `rcount_ok`: count plus pending red coins ≤ 8), proved at the start, kept by the proved code and
   asked of the open rows.
@@ -269,7 +269,7 @@ the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 
 | Piece | Status |
 |---|---|
-| `update_mario_inputs` | OPEN, **false**. Nothing yet excludes the "squished" input bit (0x40): the invariant does not say a moving surface can never be within 150 units of the opposite one. The needed fact and its use are proved (`SquishData.sq_guard_false`) but not carried |
+| `update_mario_inputs` | OPEN, **false**. Nothing yet excludes the "squished" input bit (0x40): the invariant does not say WMotR's surfaces are intact. Given that fact (`sq_data`), the bit is proved clear at the end of this call (`GeoSquish.umi_squish`), and the fact is proved of the start state; it is not yet carried through the frame |
 | `mario_process_interactions` | OPEN, **false**. The invariant allows overlapping collided objects, and `interact_breakable` zeroing Mario's speed has no matching move. Pole and cannon grabs are done (`InteractPole.pole_val`, `InteractFoot`). Also here: a 100th coin must not spawn a star (WMotR is not a main course; the invariant records the course number) |
 | Standing, object and cutscene actions: `grp_phantom_rows` | OPEN, **false**: the cases where the "stomped" (0x400) or "in poison gas" (0x100) input bit is set. Real frames never have either, but no carried fact says so |
 | Standing, object and cutscene actions: `sta_cancel_row`, `obj_cancel_row`, `grp_case_rows` | OPEN. The three dispatchers are proved (`StatSplit`); their 32 action handlers (18 standing, 2 object, 12 cutscene) and two shared cancel checks are not |
@@ -287,9 +287,8 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   proof (`NativeSweep.open_counts`; 25 of 79 sites are dead and 3 are proved). Mario's own update,
   `bhv_mario_update`, is one of them: the proved part of Mario's frame covers only
   `execute_mario_action` inside it. The hard obligations here:
-  - **Known false:** Mario's own update (behavior `bhvMario`, command 9). The invariant lets Mario's
-    list of touched objects name coin #2, and the real `interact_coin` then marks the coin
-    collected. The repair is in 0.3.
+  - Mario's own update (behavior `bhvMario`, command 9) must leave coin #2 uncollected; part of that is
+    proved (0.3).
   - Four functions must be shown to spawn no star: the hidden red-coin star's init and loop, the
     exclamation box, and Mario's update (`NativeSweep.star_spawners_value`). Eight collected coins do
     spawn one, so this needs 0.3's argument.
