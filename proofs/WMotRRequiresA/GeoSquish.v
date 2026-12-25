@@ -23,7 +23,7 @@ From SM64.Proofs Require Import MarioModel.LinkedTwelve Interp.LinkGenv
   MarioModel.MathGeomGated MarioModel.MathBodies MarioModel.RealFrameValue MarioModel.RealFrameLinked
   WMotRRequiresA.FloorList WMotRRequiresA.FloorHeight WMotRRequiresA.CeilPair WMotRRequiresA.FloorExec
   WMotRRequiresA.AirXc WMotRRequiresA.FpWalk WMotRRequiresA.BodyFrame WMotRRequiresA.LsContract
-  WMotRRequiresA.UmiFoot WMotRRequiresA.GeoFoot WMotRRequiresA.GeoCalls WMotRRequiresA.SquishData.
+  WMotRRequiresA.UmiFoot WMotRRequiresA.GeoFoot WMotRRequiresA.GeoCalls WMotRRequiresA.GeoVals WMotRRequiresA.SquishData.
 From SM64.Proofs.WMotRRequiresA Require CeilHeight FfWorld FrameSplit ProRows RenderAnim LtwFrame
   TerrainSound UmiSplit.
 Import ListNotations.
@@ -132,6 +132,7 @@ Lemma Cf : cell_is G e_floor 104 4 = true.  Proof. from_g. Qed.
 Lemma Cc : cell_is G e_ceil 100 4 = true.   Proof. from_g. Qed.
 Lemma Cfh : cell_is G e_fh 112 4 = true.    Proof. from_g. Qed.
 Lemma Cch : cell_is G e_ch 108 4 = true.    Proof. from_g. Qed.
+Lemma Cwl : cell_is G e_wl 118 2 = true.    Proof. from_g. Qed.
 Lemma Cp : fld_is G mposa 60 = true.        Proof. from_g. Qed.
 
 Local Notation V0 := (Vptr bm Ptrofs.zero).
@@ -233,6 +234,20 @@ Hypothesis Hbr : rblk rl bm.
 Hypothesis W0 : Wff G m0 gp FfWorld.SZ_SURFACE rl.
 Hypothesis SQ : sq_data G m0.
 Hypothesis Vm : Mem.valid_block m0 bm.
+(* Mario's pos[1] and his object's gfx.pos[1] (what the out-of-bounds
+   recovery copies back), both above the gas test's -11100; no environment
+   region *)
+Variables (y0 g0 : float32) (ob : block) (oo : ptrofs).
+Hypothesis Ly0 : Mem.load Mfloat32 m0 bm 64 = Some (Vsingle y0).
+Hypothesis Lob : Mem.load Mint32 m0 bm 136 = Some (Vptr ob oo).
+Hypothesis Nob : ob <> bm.
+Hypothesis Sob : ~ is_static G ob.
+Hypothesis Rob : Ptrofs.unsigned oo + 608 <= Ptrofs.modulus.
+Hypothesis Lg0 : Mem.load Mfloat32 m0 ob (Ptrofs.unsigned oo + 36) = Some (Vsingle g0).
+Definition gas_lim : float32 := Float32.sub c11000 (Float32.of_bits (Int.repr 1120403456)).
+Hypothesis Gy0 : Float32.cmp Clt y0 gas_lim = false.
+Hypothesis Gg0 : Float32.cmp Clt g0 gas_lim = false.
+Hypothesis En : env_null G m0.
 
 Lemma Nbm : ~ is_static G bm.
 Proof.
@@ -246,13 +261,17 @@ Qed.
 (* every cell of Mario's state the walk may write *)
 Definition WA : list (Z * Z) := [(60, 12); (104, 4); (112, 4); (100, 4); (108, 4)] ++ geo_cells.
 
-Definition IB (m m' : mem) : Prop := forall K, K = KS \/ K = KA -> ib bm K m -> ib bm K m'.
+Definition IB (m m' : mem) : Prop :=
+  forall K, K = KS \/ K = KA \/ K = KT \/ K = KG -> ib bm K m -> ib bm K m'.
 Lemma ib_refl : forall m, IB m m.  Proof. intros m K _ H. exact H. Qed.
 Lemma ib_trans : forall a b c, IB a b -> IB b c -> IB a c.
 Proof. intros a b c H1 H2 K HK H. exact (H2 K HK (H1 K HK H)). Qed.
 
 (* the state so far *)
-Definition J (m : mem) : Prop := Stp G bm WA m0 m /\ IB m0 m.
+(* pos[1] is still the entry's, or the object's *)
+Definition yok (y : float32) : Prop := y = y0 \/ y = g0.
+Definition YP (m : mem) : Prop := exists y, Mem.load Mfloat32 m bm 64 = Some (Vsingle y) /\ yok y.
+Definition J (m : mem) : Prop := Stp G bm WA m0 m /\ IB m0 m /\ YP m.
 
 Lemma J_v : forall m, J m -> Mem.valid_block m bm.
 Proof. intros m (S & _). exact (stp_valid G bm _ _ _ _ S Vm). Qed.
@@ -274,15 +293,48 @@ Proof.
   apply Z.eqb_eq in A, B. destruct c, c'. cbn [fst snd] in A, B. subst. exact Hin.
 Qed.
 
-Lemma J_step : forall ws m m', J m -> Stp G bm ws m m' -> incl_b ws = true -> off ws 2 2 = true -> J m'.
+Lemma J_stepY : forall ws m m', J m -> Stp G bm ws m m' -> incl_b ws = true -> off ws 2 2 = true ->
+  YP m' -> J m'.
 Proof.
-  intros ws m m' HJ S I O. pose proof HJ as (S0 & I0). split.
+  intros ws m m' HJ S I O Y. pose proof HJ as (S0 & I0 & _). split; [| split; [| exact Y]].
   - exact (stp_trans G bm _ _ _ _ S0 (stp_mono G bm _ _ _ _ (incl_ok _ I) S)).
   - exact (ib_trans _ _ _ I0 (stp_ib _ _ _ S (J_v _ HJ) O)).
 Qed.
 
+Lemma YP_keep : forall ws m m', Stp G bm ws m m' -> Mem.valid_block m bm -> off ws 64 4 = true -> YP m -> YP m'.
+Proof.
+  intros ws m m' S V O (y & L & Y). exists y. split; [| exact Y].
+  rewrite (stp_bm G bm Nbm ws m m' Mfloat32 64 S V O). exact L.
+Qed.
+
+Lemma J_step : forall ws m m', J m -> Stp G bm ws m m' -> incl_b ws = true -> off ws 2 2 = true ->
+  off ws 64 4 = true -> J m'.
+Proof.
+  intros ws m m' HJ S I O Oy. apply (J_stepY ws m m' HJ S I O).
+  exact (YP_keep _ _ _ S (J_v _ HJ) Oy (proj2 (proj2 HJ))).
+Qed.
+
 Lemma J0 : J m0.
-Proof. split; [apply stp_refl | apply ib_refl]. Qed.
+Proof. split; [apply stp_refl | split; [apply ib_refl | exists y0; split; [exact Ly0 | left; reflexivity]]]. Qed.
+
+(* the environment pointer is still NULL *)
+Lemma env_st : forall b, Genv.find_symbol G surface_collision._gEnvironmentRegions = Some b ->
+  b <> bm /\ ~ is_static G b.
+Proof.
+  intros b Hs. split.
+  - intros ->. pose proof (Genv.genv_vars_inj _ _ _ Hs Hbm) as E. vm_compute in E. discriminate E.
+  - intros (id & Hin & Hs'). pose proof (Genv.genv_vars_inj _ _ _ Hs Hs') as E. subst id.
+    unfold ff_statics in Hin. cbn [In] in Hin.
+    destruct Hin as [E | [E | [E | []]]]; vm_compute in E; discriminate E.
+Qed.
+Lemma J_env : forall m, J m -> env_null G m.
+Proof.
+  intros m (S & _) b Hs. destruct (env_st b Hs) as (N & Ns). pose proof (En b Hs) as L.
+  rewrite (stp_ld G bm _ _ _ Mint32 b 0 S); [exact L | |].
+  - destruct (Mem.load_valid_access _ _ _ _ _ L) as (R & _).
+    apply (Mem.perm_valid_block _ _ 0 Cur Readable). apply R. cbn [size_chunk]. lia.
+  - intros i _. split; [exact Ns | congruence].
+Qed.
 
 (* a store of a listed 4-byte cell *)
 Lemma st4 : forall m d v m',
@@ -294,8 +346,11 @@ Qed.
 
 (* the floor pair: m->floor is a floor hit (of m0) at the s16 casts of
    m->pos's x / z, at m->floorHeight -- or a NULL / unread cell *)
+Definition YV (m : mem) (hf : float32) : Prop :=
+  exists y f, Mem.load Mfloat32 m bm 64 = Some (Vsingle y) /\ yok y
+    /\ Mem.load Mint32 m bm 104 = Some f /\ FL G m0 f /\ HPi (Hit_at G m0) (ycast (Vsingle y)) hf.
 Definition PF (m : mem) (xv zv : val) (hf : float32) : Prop :=
-  Mem.load Mfloat32 m bm 60 = Some xv /\ Mem.load Mfloat32 m bm 68 = Some zv
+  YV m hf /\ Mem.load Mfloat32 m bm 60 = Some xv /\ Mem.load Mfloat32 m bm 68 = Some zv
   /\ Mem.load Mfloat32 m bm 112 = Some (Vsingle hf)
   /\ forall f, Mem.load Mint32 m bm 104 = Some f -> nn f \/ FP G m0 f (ycast xv) (ycast zv) hf.
 Definition PC (m : mem) (xv zv : val) (hc : float32) : Prop :=
@@ -304,13 +359,33 @@ Definition PC (m : mem) (xv zv : val) (hc : float32) : Prop :=
        /\ ((c = Vint Int.zero /\ hc = CeilHeight.c20000) \/ CP G m0 c (ycast xv) (ycast zv) hc).
 
 Lemma PF_keep : forall ws m m' xv zv hf, Stp G bm ws m m' -> Mem.valid_block m bm ->
-  off ws 60 4 && off ws 68 4 && off ws 112 4 && off ws 104 4 = true -> PF m xv zv hf -> PF m' xv zv hf.
+  off ws 60 4 && off ws 68 4 && off ws 112 4 && off ws 104 4 && off ws 64 4 = true -> PF m xv zv hf -> PF m' xv zv hf.
 Proof.
-  intros ws m m' xv zv hf S V O (A & B & C & D).
+  intros ws m m' xv zv hf S V O ((y & f & Y1 & Y2 & Y3 & Y4) & A & B & C & D).
   repeat (apply andb_true_iff in O as [O ?]).
-  unfold PF. rewrite !(stp_bm G bm Nbm ws m m' Mfloat32 _ S V) by assumption.
+  unfold PF. split.
+  { exists y, f. rewrite (stp_bm G bm Nbm ws m m' Mfloat32 64 S V) by assumption.
+    rewrite (stp_bm G bm Nbm ws m m' Mint32 104 S V) by assumption. auto. }
+  rewrite !(stp_bm G bm Nbm ws m m' Mfloat32 _ S V) by assumption.
   rewrite (stp_bm G bm Nbm ws m m' Mint32 104 S V) by assumption. auto.
 Qed.
+(* the entry's lists *)
+Lemma FL_back : forall ws m f, Stp G bm ws m0 m -> FL G m f -> FL G m0 f.
+Proof.
+  intros ws m f S [-> | (hd & (id & bp & o & Hi & Hs & Hl) & Ho)]; [left; reflexivity | right].
+  destruct (w_part G gp rl m0 id bp W0 Hi Hs) as (Vb & Nb).
+  assert (Hp : part_head G m0 hd).
+  { exists id, bp, o. split; [exact Hi |]. split; [exact Hs |].
+    cbn [Mem.loadv] in Hl |- *. rewrite <- (stp_nr G bm rl Hsr Hbr _ _ _ _ _ _ S Vb Nb). exact Hl. }
+  exists hd. split; [exact Hp |]. exact (ol_bk G bm gp rl Hsr Hbr _ _ _ _ _ S W0 Hp Ho).
+Qed.
+Lemma Hit_back : forall ws m h, Stp G bm ws m0 m -> Hit_at G m h -> Hit_at G m0 h.
+Proof.
+  intros ws m h S (hd & s & xv & zv & H).
+  destruct (fp_back G bm gp rl Hsr Hbr _ _ _ _ _ _ _ S W0 (ex_intro _ hd H)) as (hd' & H').
+  exists hd', s, xv, zv. exact H'.
+Qed.
+
 Lemma PC_keep : forall ws m m' xv zv hc, Stp G bm ws m m' -> Mem.valid_block m bm ->
   off ws 108 4 && off ws 100 4 = true -> PC m xv zv hc -> PC m' xv zv hc.
 Proof.
@@ -323,6 +398,12 @@ Qed.
 (* ---------------------------------------------------------------------- *)
 (* 3. The pieces.                                                          *)
 (* ---------------------------------------------------------------------- *)
+
+Lemma ld_vb : forall ch m b z v, Mem.load ch m b z = Some v -> Mem.valid_block m b.
+Proof.
+  intros ch m b z v L. destruct (Mem.load_valid_access _ _ _ _ _ L) as (R & _).
+  apply (Mem.perm_valid_block _ _ z Cur Readable). apply R. pose proof (size_chunk_pos ch). lia.
+Qed.
 
 Ltac tneq := let HH := fresh in intros HH; vm_compute in HH; discriminate HH.
 Ltac glob_none := apply PTree.gempty.
@@ -342,7 +423,9 @@ Proof.
   repeat match goal with He : eval_expr _ _ _ _ (mposp 2) _ |- _ => apply (pel _ _ _ _ _ _ C2 Hg) in He; subst end.
   repeat match goal with Hc : sem_cast (Vptr _ _) _ _ _ = Some _ |- _ => cbn in Hc; injection Hc as <- end.
   pose proof (wall_stp G bm gp rl Hsr Hbr HC Rfw Rwl m _ _ _ m' _ (J_w _ HJ) (J_v _ HJ) Hcall) as S.
-  split; [exact (J_step _ _ _ HJ S eq_refl eq_refl) | split; reflexivity].
+  destruct (proj2 (proj2 HJ)) as (y & L & Y).
+  pose proof (wall_y G bm gp rl Hsr Hbr Nbm HC Rfw Rwl m _ _ _ m' _ y (J_w _ HJ) (J_v _ HJ) L Hcall) as L'.
+  split; [exact (J_stepY _ _ _ HJ S eq_refl eq_refl (ex_intro _ y (conj L' Y))) | split; reflexivity].
 Qed.
 
 Lemma ff_run : forall tx ty tz tr le m t le' m' out,
@@ -367,6 +450,7 @@ Proof.
   assert (G3 : (PTree.set tz zv (PTree.set ty yv (PTree.set tx xv le))) ! M._m = Some V0)
     by (rewrite PTree.gso by congruence; exact G2).
   apply (rd _ _ _ Mfloat32 _ _ _ C0 ltac:(lia) eq_refl Hg) in Ex.
+  apply (rd _ _ _ Mfloat32 _ _ _ C1 ltac:(lia) eq_refl G1) in Ey.
   apply (rd _ _ _ Mfloat32 _ _ _ C2 ltac:(lia) eq_refl G2) in Ez.
   apply RA.call_inv in X8 as (tya & tyr & cc & vf & vargs & fd & vr & Hcf & Evf & Eal & Hff & _ & Hcall & -> & _).
   cbn in Hcf. injection Hcf as <- <- <-.
@@ -386,7 +470,9 @@ Proof.
   repeat match goal with Hc : sem_cast _ tfloat tfloat _ = Some _ |- _ => apply cast_f in Hc; subst end.
   pose proof (J_v _ HJ) as Vv. pose proof (J_w _ HJ) as Ww.
   destruct (ff_stp G bm gp rl Hsr Hbr Nbm HC Rffl m _ _ _ 104 _ _ _ Ww Vv ltac:(lia) Hcall) as (S1 & h & -> & F).
-  pose proof (J_step _ _ _ HJ S1 eq_refl eq_refl) as J1.
+  destruct (ff_val G bm gp rl Hsr Hbr Nbm HC Rffl m _ _ _ 104 _ _ _ Ww Vv ltac:(lia) Hcall) as (HP & f1 & Lf1 & Hf1).
+  specialize (HP h eq_refl).
+  pose proof (J_step _ _ _ HJ S1 eq_refl eq_refl eq_refl) as J1.
   cbn [set_opttemp] in X2.
   match type of X2 with exec_stmt _ _ _ ?L _ _ _ _ _ _ =>
     assert (G4 : L ! M._m = Some V0) by (rewrite PTree.gso by congruence; exact G3) end.
@@ -394,15 +480,41 @@ Proof.
   apply eval_expr_Etempvar_val in E2. rewrite PTree.gss in E2. injection E2 as <-.
   cbn [typeof] in Cv. apply cast_f in Cv. subst v.
   pose proof (st4 _ _ _ _ Sv) as S2.
-  pose proof (J_step _ _ _ J1 S2 eq_refl eq_refl) as J2. pose proof (J_v _ J1) as V1.
+  pose proof (J_step _ _ _ J1 S2 eq_refl eq_refl eq_refl) as J2. pose proof (J_v _ J1) as V1.
   split; [exact J2 |]. split; [exact G4 |]. split; [reflexivity |].
-  exists xv, zv, h. split; [| split; [| split]].
+  exists xv, zv, h. split; [| split; [| split; [| split]]].
+  - destruct (proj2 (proj2 HJ)) as (y & L & Y). rewrite Ey in L. injection L as ->.
+    exists y, f1.
+    rewrite (stp_bm G bm Nbm _ _ _ Mfloat32 64 S2 V1 eq_refl), (stp_bm G bm Nbm _ _ _ Mfloat32 64 S1 Vv eq_refl).
+    rewrite (stp_bm G bm Nbm _ _ _ Mint32 104 S2 V1 eq_refl).
+    split; [exact Ey |]. split; [exact Y |]. split; [exact Lf1 |].
+    split; [exact (FL_back _ _ _ (proj1 HJ) Hf1) |].
+    exact (HPi_mono _ _ _ _ (fun x Hx => Hit_back _ _ _ (proj1 HJ) Hx) HP).
   - rewrite (stp_bm G bm Nbm _ _ _ Mfloat32 60 S2 V1 eq_refl), (stp_bm G bm Nbm _ _ _ Mfloat32 60 S1 Vv eq_refl). exact Ex.
   - rewrite (stp_bm G bm Nbm _ _ _ Mfloat32 68 S2 V1 eq_refl), (stp_bm G bm Nbm _ _ _ Mfloat32 68 S1 Vv eq_refl). exact Ez.
   - rewrite (Mem.load_store_same _ _ _ _ _ _ Sv). reflexivity.
   - intros f L. rewrite (stp_bm G bm Nbm _ _ _ Mint32 104 S2 V1 eq_refl) in L.
     destruct (F f L) as [N | P]; [left; exact N | right].
     exact (fp_back G bm gp rl Hsr Hbr _ _ _ _ _ _ _ (proj1 HJ) W0 P).
+Qed.
+
+(* m->marioObj->header.gfx.pos *)
+Lemma gfx_adr : forall le m v, le ! M._t'45 = Some (Vptr ob oo) -> eval_expr G empty_env le m gfxpos v ->
+  v = Vptr ob (Ptrofs.add oo (Ptrofs.repr 32)).
+Proof.
+  intros le m v Hle E. rewrite gfxpos_eq in E.
+  destruct (ev_arr G _ _ _ _ _ _ _ _ _ E) as (loc & ofs & bf & L3 & ->).
+  destruct (FrameSplit.lv_field lp LOm _ _ _ _ _ _ _ _ _ _ L3 eq_refl
+              (eq_refl : FrameSplit.mario_fo M._GraphNodeObject M._pos = Some (32, Full))) as (o0 & E0 & -> & _).
+  destruct (FrameSplit.ex_agg lp _ _ _ _ _ E0 (or_intror eq_refl) I) as (bf0 & L2).
+  destruct (FrameSplit.lv_field lp LOm _ _ _ _ _ _ _ _ _ _ L2 eq_refl
+              (eq_refl : FrameSplit.mario_fo M._ObjectNode M._gfx = Some (0, Full))) as (o1 & E1 & -> & _).
+  destruct (FrameSplit.ex_agg lp _ _ _ _ _ E1 (or_intror eq_refl) I) as (bf1 & L1).
+  destruct (FrameSplit.lv_field lp LOm _ _ _ _ _ _ _ _ _ _ L1 eq_refl
+              (eq_refl : FrameSplit.mario_fo M._Object M._header = Some (0, Full))) as (o2 & E2 & -> & _).
+  destruct (FrameSplit.ex_agg lp _ _ _ _ _ E2 (or_intror eq_refl) I) as (bf2 & L0).
+  apply eval_lvalue_Ederef_base, eval_expr_Etempvar_val in L0. rewrite Hle in L0. injection L0 as <- <-.
+  cbn [fst]. change (Ptrofs.repr 0) with Ptrofs.zero. rewrite !Ptrofs.add_zero. reflexivity.
 Qed.
 
 Lemma null_run : forall le m t le' m' out xv zv hf, J m -> le ! M._m = Some V0 -> PF m xv zv hf ->
@@ -416,7 +528,15 @@ Proof.
   apply RA.if_inv in X2 as (v & b & _ & _ & X2). destruct b.
   - apply seq_n in X2 as (t3 & le3 & m3 & t4 & X3 & X4); [| reflexivity].
     apply seq_n in X3 as (t5 & le5 & m5 & t6 & X5 & X6); [| reflexivity].
-    apply RA.set_inv in X5 as (v5 & _ & -> & -> & _).
+    apply RA.set_inv in X5 as (v5 & E5 & -> & -> & _).
+    assert (Ev5 : v5 = Vptr ob oo).
+    { destruct (RA.ev_fld G empty_env m _ M._m M._MarioState M._marioObj _ _ Mint32 136
+                  (fun co Hco => FrameSplit.lp_fo lp LOm _ _ co _ Hco ltac:(vm_compute; reflexivity)) eq_refl E5)
+        as (b9 & o9 & A9 & B9). rewrite G1 in A9. injection A9 as <- <-.
+      rewrite Ptrofs.add_zero_l in B9. cbn [Mem.loadv] in B9.
+      change (Ptrofs.unsigned (Ptrofs.repr 136)) with 136 in B9.
+      rewrite (stp_bm G bm Nbm _ _ _ Mint32 136 (proj1 HJ) Vm eq_refl), Lob in B9. injection B9 as <-. reflexivity. }
+    subst v5.
     assert (G2 : (PTree.set M._t'45 v5 (PTree.set M._t'41 v1 le)) ! M._m = Some V0)
       by (rewrite PTree.gso by tneq; exact G1).
     unfold cp_st in X6.
@@ -424,12 +544,29 @@ Proof.
     cbn in Hcf. injection Hcf as <- <- <-.
     apply RA.ev_fun in Evf as (bf & Hsf & ->); [| glob_none | reflexivity].
     rewrite (find_funct_res _ _ _ _ _ (res_link lp _ _ _ LOmath dm_cp) Hsf Hff) in Hcall.
-    inversion Eal; subst.
+    repeat match goal with Hl : eval_exprlist _ _ _ _ (_ :: _) _ _ |- _ => inv Hl end.
+    match goal with Hl : eval_exprlist _ _ _ _ [] _ _ |- _ => inv Hl end.
     match goal with He : eval_expr _ _ _ _ mposa _ |- _ => apply (parr _ _ _ G2) in He; subst end.
-    match goal with Hc : sem_cast (Vptr _ _) _ _ _ = Some _ |- _ =>
-      change (typeof mposa) with (tarray tfloat 3) in Hc; cbn in Hc; injection Hc as <- end.
+    match goal with He : eval_expr _ _ _ _ gfxpos _ |- _ =>
+      apply (gfx_adr _ _ _ (PTree.gss _ _ _)) in He; subst end.
+    repeat match goal with Hc : sem_cast (Vptr _ _) _ _ _ = Some _ |- _ =>
+      change (typeof mposa) with (tarray tfloat 3) in Hc; change (typeof gfxpos) with (tarray tfloat 3) in Hc;
+      cbn in Hc; injection Hc as <- end.
     pose proof (cp_stp G bm m _ _ _ _ (J_v _ HJ) Hcall) as S.
-    refine (ff_run _ _ _ _ _ _ _ _ _ _ _ (J_step _ _ _ HJ S eq_refl eq_refl) G2 X4). vm_compute. reflexivity.
+    destruct (proj2 (proj2 HJ)) as (y & L & Y).
+    pose proof (ld_vb _ _ _ _ _ Lg0) as Vob.
+    assert (Lg : Mem.loadv Mfloat32 m (Vptr ob (Ptrofs.add (Ptrofs.add oo (Ptrofs.repr 32)) (Ptrofs.repr 4))) = Some (Vsingle g0)).
+    { rewrite Ptrofs.add_assoc. change (Ptrofs.add (Ptrofs.repr 32) (Ptrofs.repr 4)) with (Ptrofs.repr 36).
+      cbn [Mem.loadv]. rewrite Ptrofs.add_unsigned. change (Ptrofs.unsigned (Ptrofs.repr 36)) with 36.
+      rewrite Ptrofs.unsigned_repr
+        by (pose proof (Ptrofs.unsigned_range oo); change Ptrofs.max_unsigned with 4294967295;
+            change Ptrofs.modulus with 4294967296 in Rob; lia).
+      rewrite (stp_ld G bm _ _ _ Mfloat32 ob _ (proj1 HJ) Vob); [exact Lg0 |].
+      intros i _. split; [exact Sob | intros E; exfalso; exact (Nob E)]. }
+    assert (Y' : YP m5).
+    { destruct (cp_y G bm m ob _ g0 y _ _ _ (J_v _ HJ) (stp_valid G bm _ _ _ _ (proj1 HJ) Vob) Nob L Lg Hcall)
+        as [L' | L']; eexists; (split; [exact L' |]); [exact Y | right; reflexivity]. }
+    refine (ff_run _ _ _ _ _ _ _ _ _ _ _ (J_stepY _ _ _ HJ S eq_refl eq_refl Y') G2 X4). vm_compute. reflexivity.
   - apply RA.skip_inv in X2 as (-> & -> & ->). split; [exact HJ |]. split; [exact G1 |]. split; [reflexivity |].
     exists xv, zv, hf. exact P.
 Qed.
@@ -455,8 +592,8 @@ Proof.
   pose proof (J_v _ HJ) as Vv. pose proof (J_w _ HJ) as Ww.
   destruct (vfc_stp G bm gp rl Hsr Hbr Nbm HC Rfcl Rfc m _ _ _ _ Ww Vv Hcall)
     as (S1 & xv' & zv' & h & Lx & Lz & -> & c & L & F).
-  pose proof (J_step _ _ _ HJ S1 eq_refl eq_refl) as J1.
-  destruct P as (Px & Pz & P3).
+  pose proof (J_step _ _ _ HJ S1 eq_refl eq_refl eq_refl) as J1.
+  destruct P as (PY & Px & Pz & P3).
   assert (xv' = xv) by congruence. assert (zv' = zv) by congruence. subst xv' zv'.
   cbn [set_opttemp] in X2.
   match type of X2 with exec_stmt _ _ _ ?L _ _ _ _ _ _ =>
@@ -465,9 +602,9 @@ Proof.
   apply eval_expr_Etempvar_val in E2. rewrite PTree.gss in E2. injection E2 as <-.
   cbn [typeof] in Cv. apply cast_f in Cv. subst v.
   pose proof (st4 _ _ _ _ Sv) as S2.
-  pose proof (J_step _ _ _ J1 S2 eq_refl eq_refl) as J2. pose proof (J_v _ J1) as V1.
+  pose proof (J_step _ _ _ J1 S2 eq_refl eq_refl eq_refl) as J2. pose proof (J_v _ J1) as V1.
   split; [exact J2 |]. split; [exact G4 |]. split; [reflexivity |]. split.
-  - exact (PF_keep _ _ _ _ _ _ S2 V1 eq_refl (PF_keep _ _ _ _ _ _ S1 Vv eq_refl (conj Px (conj Pz P3)))).
+  - exact (PF_keep _ _ _ _ _ _ S2 V1 eq_refl (PF_keep _ _ _ _ _ _ S1 Vv eq_refl (conj PY (conj Px (conj Pz P3))))).
   - exists h. split; [rewrite (Mem.load_store_same _ _ _ _ _ _ Sv); reflexivity |].
     exists c. split; [rewrite (stp_bm G bm Nbm _ _ _ Mint32 100 S2 V1 eq_refl); exact L |].
     destruct F as [N | P]; [left; exact N | right].
@@ -475,7 +612,8 @@ Proof.
 Qed.
 
 Lemma gas_run : forall le m t le' m' out, J m -> le ! M._m = Some V0 -> xs le m gas_st t le' m' out ->
-  Stp G bm [] m m' /\ J m' /\ le' ! M._m = Some V0 /\ out = Out_normal.
+  Stp G bm [] m m' /\ J m' /\ le' ! M._m = Some V0 /\ out = Out_normal
+  /\ le' ! M._gasLevel = Some (Vsingle c11000).
 Proof.
   intros le m t le' m' out HJ Hg X. unfold gas_st in X.
   apply seq_n in X as (t1 & le1 & m1 & t2 & X1 & X2); [| reflexivity].
@@ -487,11 +625,12 @@ Proof.
   cbn in Hcf. injection Hcf as <- <- <-.
   apply RA.ev_fun in Evf as (bf & Hsf & ->); [| glob_none | reflexivity].
   rewrite (find_funct_res _ _ _ _ _ (res_link lp _ _ _ LOs dm_gas) Hsf Hff) in Hcall.
-  apply RA.set_inv in X2 as (v2 & _ & -> & -> & ->).
+  apply RA.set_inv in X2 as (v2 & E2 & -> & -> & ->).
   pose proof (gas_stp G bm m _ _ _ _ Hcall) as S.
-  split; [exact S |]. split; [exact (J_step _ _ _ HJ S eq_refl eq_refl) |].
-  split; [| reflexivity]. cbn [set_opttemp].
-  rewrite !PTree.gso by tneq. exact Hg.
+  pose proof (gas_val G m _ _ _ _ (J_env _ HJ) Hcall) as ->.
+  cbn [set_opttemp] in E2 |- *. apply eval_expr_Etempvar_val in E2. rewrite PTree.gss in E2. injection E2 as <-.
+  split; [exact S |]. split; [exact (J_step _ _ _ HJ S eq_refl eq_refl eq_refl) |].
+  split; [rewrite !PTree.gso by tneq; exact Hg |]. split; [reflexivity | apply PTree.gss].
 Qed.
 
 (* the pieces under UmiFoot's two walks *)
@@ -516,10 +655,16 @@ Qed.
 Lemma gl0 : forall x b, In x [] -> Genv.find_symbol G x = Some b -> b <> bm.
 Proof. intros x b []. Qed.
 
-Lemma rest_run : forall s le m t le' m' out, In s geo_rest -> J m -> le ! M._m = Some V0 ->
+(* the pieces but the poison-gas test *)
+Definition rest6 : list statement := [gpc 6; gpc 8; gpc 9; gpc 10; gpc 12; gpc 13].
+Lemma rest_run : forall s le m t le' m' out, In s rest6 -> J m -> le ! M._m = Some V0 ->
   xs le m s t le' m' out -> Stp G bm geo_cells m m' /\ J m' /\ le' ! M._m = Some V0.
 Proof.
-  intros s le m t le' m' out Hin HJ Hg X.
+  intros s le m t le' m' out Hin6 HJ Hg X.
+  assert (Hin : In s geo_rest) by (unfold rest6 in Hin6; unfold geo_rest; cbn [In] in *; tauto).
+  assert (B3 : forallb (ib_chk G M._m KT [] geo_ok) geo_rest = true) by from_g.
+  assert (B4 : forallb (ib_chk G M._m KG [] geo_ok) rest6 = true) by from_g.
+  rewrite forallb_forall in B3, B4.
   assert (F : forallb (fpx_chk G M._m geo_cells [] geo_ok) geo_rest = true) by from_g.
   assert (B1 : forallb (ib_chk G M._m KS [] geo_ok) geo_rest = true) by from_g.
   assert (B2 : forallb (ib_chk G M._m KA [] geo_ok) geo_rest = true) by from_g.
@@ -529,12 +674,79 @@ Proof.
                     apply fpx_refl)
               _ _ _ _ _ _ _ _ X eq_refl (F s Hin) Hg) as (Fp & Hg').
   pose proof (fpx_stp G bm geo_cells _ _ eq_refl Fp) as S.
-  split; [exact S |]. split; [| exact Hg']. pose proof HJ as (S0 & I0). split.
+  split; [exact S |]. split; [| exact Hg']. pose proof HJ as (S0 & I0 & Y0).
+  split; [| split; [| exact (YP_keep _ _ _ S (J_v _ HJ) eq_refl Y0)]].
   - exact (stp_trans G bm _ _ _ _ S0 (stp_mono G bm _ _ _ _ (incl_ok geo_cells eq_refl) S)).
   - apply (ib_trans _ _ _ I0). intros K HK Hib.
-    assert (B : ib_chk G M._m K [] geo_ok s = true) by (destruct HK as [-> | ->]; auto).
+    assert (B : ib_chk G M._m K [] geo_ok s = true) by (destruct HK as [-> | [-> | [-> | ->]]]; auto).
     refine (proj1 (ib_walk G M._m bm K [] gl0 geo_ok _ _ _ _ _ _ _ _ _ X eq_refl B Hg Hib)).
     intros optid a al le1 m1 t1 le2 m2 out1 Hok _ Hx. rewrite (geo_memid _ _ _ _ _ _ _ _ _ Hok Hx). exact (fun H => H).
+Qed.
+
+(* ... the waterLevel store: -11000 *)
+Definition WL (m : mem) : Prop := Mem.load Mint16signed m bm 118 = Some (Vint (Int.repr (-11000))).
+
+Lemma wat_run : forall le m t le' m' out, J m -> le ! M._m = Some V0 -> xs le m (gpc 6) t le' m' out -> WL m'.
+Proof.
+  intros le m t le' m' out HJ Hg X. rewrite wat_eq in X. unfold wat_st in X.
+  apply seq_n in X as (t1 & le1 & m1 & t2 & X1 & X2); [| reflexivity].
+  apply seq_n in X1 as (t3 & le3 & m3 & t4 & X3 & X4); [| reflexivity].
+  apply RA.set_inv in X3 as (v3 & _ & -> & -> & _).
+  apply seq_n in X4 as (t5 & le5 & m5 & t6 & X5 & X6); [| reflexivity].
+  apply RA.set_inv in X5 as (v5 & _ & -> & -> & _).
+  apply RA.call_inv in X6 as (tya & tyr & cc & vf & vargs & fd & vr & Hcf & Evf & Eal & Hff & _ & Hcall & -> & _).
+  cbn in Hcf. injection Hcf as <- <- <-.
+  apply RA.ev_fun in Evf as (bf & Hsf & ->); [| glob_none | reflexivity].
+  rewrite (find_funct_res _ _ _ _ _ Rwat Hsf Hff) in Hcall.
+  pose proof (wat_val G m _ _ _ _ (J_env _ HJ) Hcall) as ->. cbn [set_opttemp] in X2.
+  match type of X2 with exec_stmt _ _ _ ?L _ _ _ _ _ _ =>
+    assert (G4 : L ! M._m = Some V0) by (rewrite !PTree.gso by tneq; exact Hg) end.
+  apply (st _ _ _ Mint16signed _ _ _ _ _ _ _ Cwl ltac:(lia) eq_refl G4) in X2 as (v2 & v & E2 & Cv & Sv & _ & _).
+  apply eval_expr_Etempvar_val in E2. rewrite PTree.gss in E2. injection E2 as <-.
+  assert (Ec : v = Vint (Int.repr (-11000))).
+  { revert Cv. cbn [typeof e_wl mf]. intros Cv.
+    assert (K : sem_cast (Vsingle c11000) tfloat tshort m1 = Some (Vint (Int.sign_ext 16 (Int.repr (-11000)))))
+      by (vm_compute; reflexivity).
+    rewrite K in Cv. injection Cv as <-. reflexivity. }
+  subst v. unfold WL. rewrite (Mem.load_store_same _ _ _ _ _ _ Sv). reflexivity.
+Qed.
+
+(* ... and it is not written again *)
+Lemma rest_wl : forall s le m t le' m' out, In s [gpc 8; gpc 9; gpc 10; gpc 12; gpc 13; gpc 14] ->
+  Mem.valid_block m bm -> le ! M._m = Some V0 -> xs le m s t le' m' out -> WL m -> WL m'.
+Proof.
+  intros s le m t le' m' out Hin V Hg X H.
+  assert (F : forallb (fpx_chk G M._m geo_cells2 [] geo_ok) [gpc 8; gpc 9; gpc 10; gpc 12; gpc 13; gpc 14] = true) by from_g.
+  rewrite forallb_forall in F.
+  destruct (fpx_walk G M._m bm geo_cells2 [] geo_ok
+              ltac:(intros optid a al le1 m1 t1 le2 m2 out1 Hok _ Hx; rewrite (geo_memid _ _ _ _ _ _ _ _ _ Hok Hx);
+                    apply fpx_refl)
+              _ _ _ _ _ _ _ _ X eq_refl (F s Hin) Hg) as (Fp & _).
+  unfold WL. rewrite (stp_bm G bm Nbm _ _ _ Mint16signed 118 (fpx_stp G bm geo_cells2 _ _ eq_refl Fp) V eq_refl). exact H.
+Qed.
+
+(* the poison-gas test, pos[1] < gasLevel - 100: false *)
+Lemma gast_run : forall le m t le' m' out, J m -> le ! M._m = Some V0 ->
+  le ! M._gasLevel = Some (Vsingle c11000) -> xs le m (gpc 14) t le' m' out -> m' = m /\ le' ! M._m = Some V0.
+Proof.
+  intros le m t le' m' out HJ Hg Hgl X. rewrite gast_eq in X.
+  apply seq_n in X as (t1 & le1 & m1 & t2 & X1 & X2); [| reflexivity].
+  apply RA.set_inv in X1 as (v1 & E1 & -> & -> & _).
+  apply (rd _ _ _ Mfloat32 _ _ _ C1 ltac:(lia) eq_refl Hg) in E1.
+  destruct (proj2 (proj2 HJ)) as (y & L & Y). rewrite L in E1. injection E1 as <-.
+  apply RA.if_inv in X2 as (vc & b & Ec & Bc & X2).
+  apply RA.ev_binop in Ec as (a1 & a2 & Ea & Eb & Sb).
+  apply eval_expr_Etempvar_val in Ea. rewrite PTree.gss in Ea. injection Ea as <-.
+  apply RA.ev_binop in Eb as (b1 & b2 & Eb1 & Eb2 & Sb2).
+  apply eval_expr_Etempvar_val in Eb1. rewrite PTree.gso in Eb1 by tneq. rewrite Hgl in Eb1. injection Eb1 as <-.
+  apply (RA.ev_single G empty_env m) in Eb2. subst b2.
+  cbn [typeof c100f] in Sb2.
+  match type of Sb2 with ?l = _ => change l with (Some (Vsingle gas_lim)) in Sb2 end. injection Sb2 as <-.
+  cbn [typeof] in Sb.
+  match type of Sb with ?l = _ => change l with (Some (Val.of_bool (Float32.cmp Clt y gas_lim))) in Sb end.
+  injection Sb as <-. cbn [typeof] in Bc. apply ProRows.bv_of_bool in Bc. subst b.
+  assert (F : Float32.cmp Clt y gas_lim = false) by (destruct Y as [-> | ->]; assumption).
+  rewrite F in X2. apply RA.skip_inv in X2 as (-> & -> & _). split; [reflexivity | rewrite PTree.gso by tneq; exact Hg].
 Qed.
 
 (* ---------------------------------------------------------------------- *)
@@ -713,7 +925,7 @@ Lemma sq_run : forall le m t le' m' out xv zv hf hc, J m -> le ! M._m = Some V0 
   PF m xv zv hf -> PC m xv zv hc -> xs le m sq_st t le' m' out ->
   m' = m /\ out = Out_normal /\ le' ! M._m = Some V0.
 Proof.
-  intros le m t le' m' out xv zv hf hc HJ Hg (_ & _ & Lh & HF) (Lc & c & Lcc & HCc) X. unfold sq_st in X.
+  intros le m t le' m' out xv zv hf hc HJ Hg (_ & _ & _ & Lh & HF) (Lc & c & Lcc & HCc) X. unfold sq_st in X.
   apply RA.seq_inv in X as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & Nn)].
   2: { exfalso. exact (Nn (proj1 (proj2 (dyn_run _ _ _ _ _ _ Hg X1)))). }
   destruct (dyn_run _ _ _ _ _ _ Hg X1) as (-> & _ & G1 & (sF & iF & LF & SF) & w & T11 & Hw).
@@ -794,7 +1006,7 @@ Qed.
 
 Lemma J_fin : forall m, J m -> Fin m.
 Proof.
-  intros m (S & I). split; [exact I |]. split; [| exact (stp_sk _ _ _ S W0)].
+  intros m (S & I & _). split; [exact I |]. split; [| exact (stp_sk _ _ _ S W0)].
   intros D b Hs. destruct (dbg_nb b Hs) as (Nb & Ns).
   rewrite (stp_ld G bm _ _ _ Mint8signed b 0 S (ld_v _ _ _ _ _ (D b Hs)) ltac:(intros i _; split; [exact Ns | congruence])).
   exact (D b Hs).
@@ -842,42 +1054,98 @@ Proof.
       * intros (E & _). subst b. exact (glob_lt _ _ Hbm H).
 Qed.
 
-(* two statements in a row, the first one of geo_rest *)
-Lemma rest_seq : forall s s2 le m t le' m' out, In s geo_rest -> J m -> le ! M._m = Some V0 ->
-  xs le m (Ssequence s s2) t le' m' out ->
-  Fin m' \/ exists le1 m1 t1, Stp G bm geo_cells m m1 /\ J m1 /\ le1 ! M._m = Some V0
-              /\ xs le1 m1 s2 t1 le' m' out.
+(* WHAT THE CALL LEAVES, for the whole row: the last state ma of the walk
+   (floor and ceiling pairs, waterLevel -11000), and either the call ended
+   there with a non-NULL floor, or the floor is NULL and the rest is one
+   real level_trigger_warp(m, WARP_OP_DEATH) *)
+Definition End (m' : mem) : Prop :=
+  exists ma xv zv hf hc, J ma /\ PF ma xv zv hf /\ PC ma xv zv hc /\ WL ma
+    /\ ((m' = ma /\ Mem.load Mint32 ma bm 104 <> Some (Vint Int.zero))
+        \/ (Mem.load Mint32 ma bm 104 = Some (Vint Int.zero)
+            /\ exists t vr, eval_funcall function_entry2 G ma (Internal LU.f_level_trigger_warp)
+                 [V0; Vint (Int.repr 18)] t m' vr)).
+
+Lemma strt_in : forall s, In s geo_rest -> strt s = true.
+Proof. intros s H. pose proof geo_strt as F. rewrite forallb_forall in F. exact (F s H). Qed.
+Lemma nset_in : forall s le m t le' m' out, In s geo_rest -> xs le m s t le' m' out ->
+  le' ! M._gasLevel = le ! M._gasLevel.
 Proof.
-  intros s s2 le m t le' m' out Hin HJ Hg X.
-  apply RA.seq_inv in X as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & _)].
-  - destruct (rest_run _ _ _ _ _ _ _ Hin HJ Hg X1) as (S & J1 & G1). right. exists le1, m1, t2. auto.
-  - left. exact (J_fin _ (proj1 (proj2 (rest_run _ _ _ _ _ _ _ Hin HJ Hg X1)))).
+  intros s le m t le' m' out H X. pose proof gas_nset as F. rewrite forallb_forall in F.
+  exact (nset_ok _ _ _ _ _ _ _ _ _ _ X (F s (or_intror H))).
 Qed.
 
-Ltac inr := unfold geo_rest; cbn [In]; auto 12.
+(* one of geo_rest's pieces (not the first), then the others *)
+Definition St (le : temp_env) (m : mem) (xv zv : val) (hf hc : float32) : Prop :=
+  J m /\ le ! M._m = Some V0 /\ PF m xv zv hf /\ PC m xv zv hc /\ WL m
+  /\ le ! M._gasLevel = Some (Vsingle c11000) /\ Mem.load Mint32 m bm 104 <> Some (Vint Int.zero).
 
-Lemma floor_run : forall le m t le' m' out xv zv hf hc, J m -> le ! M._m = Some V0 ->
-  PF m xv zv hf -> PC m xv zv hc -> xs le m floor_br t le' m' out -> Fin m'.
+Lemma st_seq : forall s s2 le m t le' m' out xv zv hf hc,
+  In s [gpc 8; gpc 9; gpc 10; gpc 12; gpc 13] -> St le m xv zv hf hc -> xs le m (Ssequence s s2) t le' m' out ->
+  exists le1 m1 t1, St le1 m1 xv zv hf hc /\ xs le1 m1 s2 t1 le' m' out.
 Proof.
-  intros le m t le' m' out xv zv hf hc HJ Hg P Q X. unfold floor_br in X.
-  apply rest_seq in X as [F | (le1 & m1 & t1 & S1 & J1 & G1 & X)]; [exact F | | inr | exact HJ | exact Hg].
-  pose proof (PF_keep _ _ _ _ _ _ S1 (J_v _ HJ) eq_refl P) as P1.
-  pose proof (PC_keep _ _ _ _ _ _ S1 (J_v _ HJ) eq_refl Q) as Q1.
-  apply rest_seq in X as [F | (le2 & m2 & t2 & S2 & J2 & G2 & X)]; [exact F | | inr | exact J1 | exact G1].
-  pose proof (PF_keep _ _ _ _ _ _ S2 (J_v _ J1) eq_refl P1) as P2.
-  pose proof (PC_keep _ _ _ _ _ _ S2 (J_v _ J1) eq_refl Q1) as Q2'.
-  apply rest_seq in X as [F | (le3 & m3 & t3 & S3 & J3 & G3 & X)]; [exact F | | inr | exact J2 | exact G2].
-  pose proof (PF_keep _ _ _ _ _ _ S3 (J_v _ J2) eq_refl P2) as P3.
-  pose proof (PC_keep _ _ _ _ _ _ S3 (J_v _ J2) eq_refl Q2') as Q3.
-  apply RA.seq_inv in X as [(t4 & le4 & m4 & t5 & X1 & X) | (X1 & Nn)];
-    destruct (sq_run _ _ _ _ _ _ _ _ _ _ J3 G3 P3 Q3 X1) as (E4 & O4 & G4); [subst m4 | contradiction].
-  apply rest_seq in X as [F | (le5 & m5 & t6 & S5 & J5 & G5 & X)]; [exact F | | inr | exact J3 | exact G4].
-  apply rest_seq in X as [F | (le6 & m6 & t7 & S6 & J6 & G6 & X)]; [exact F | | inr | exact J5 | exact G5].
-  exact (J_fin _ (proj1 (proj2 (rest_run (gpc 14) _ _ _ _ _ _ ltac:(inr) J6 G6 X)))).
+  intros s s2 le m t le' m' out xv zv hf hc Hin (HJ & Hg & P & Q & W & Gl & Fn) X.
+  assert (I6 : In s rest6) by (unfold rest6; cbn [In] in *; tauto).
+  assert (Ig : In s geo_rest) by (unfold geo_rest; cbn [In] in *; tauto).
+  assert (Iw : In s [gpc 8; gpc 9; gpc 10; gpc 12; gpc 13; gpc 14]) by (cbn [In] in *; tauto).
+  apply seq_n in X as (t1 & le1 & m1 & t2 & X1 & X2); [| exact (strt_in s Ig)].
+  destruct (rest_run _ _ _ _ _ _ _ I6 HJ Hg X1) as (S & J1 & G1).
+  exists le1, m1, t2. split; [| exact X2].
+  split; [exact J1 |]. split; [exact G1 |].
+  split; [exact (PF_keep _ _ _ _ _ _ S (J_v _ HJ) eq_refl P) |].
+  split; [exact (PC_keep _ _ _ _ _ _ S (J_v _ HJ) eq_refl Q) |].
+  split; [exact (rest_wl _ _ _ _ _ _ _ Iw (J_v _ HJ) Hg X1 W) |].
+  split; [rewrite (nset_in _ _ _ _ _ _ _ Ig X1); exact Gl |].
+  rewrite (stp_bm G bm Nbm _ _ _ Mint32 104 S (J_v _ HJ) eq_refl). exact Fn.
+Qed.
+
+Ltac inr := cbn [In]; auto 12.
+
+Lemma floor_run : forall le m t le' m' out xv zv hf hc, St le m xv zv hf hc ->
+  xs le m floor_br t le' m' out -> Fin m' /\ End m'.
+Proof.
+  intros le m t le' m' out xv zv hf hc H0 X. unfold floor_br in X.
+  apply (st_seq _ _ _ _ _ _ _ _ xv zv hf hc) in X as (le1 & m1 & t1 & H1 & X); [| inr | exact H0].
+  apply (st_seq _ _ _ _ _ _ _ _ xv zv hf hc) in X as (le2 & m2 & t2 & H2 & X); [| inr | exact H1].
+  apply (st_seq _ _ _ _ _ _ _ _ xv zv hf hc) in X as (le3 & m3 & t3 & H3 & X); [| inr | exact H2].
+  assert (H4 : exists le4 t4, St le4 m3 xv zv hf hc
+            /\ xs le4 m3 (Ssequence (gpc 12) (Ssequence (gpc 13) (gpc 14))) t4 le' m' out).
+  { destruct H3 as (J3 & G3 & P3 & Q3 & W3 & Gl3 & Fn3).
+    apply RA.seq_inv in X as [(t4 & le4 & m4 & t5 & X1 & X) | (X1 & Nn)];
+      destruct (sq_run _ _ _ _ _ _ _ _ _ _ J3 G3 P3 Q3 X1) as (E4 & O4 & G4); [subst m4 | contradiction].
+    exists le4, t5. split; [| exact X].
+    split; [exact J3 |]. split; [exact G4 |]. split; [exact P3 |]. split; [exact Q3 |]. split; [exact W3 |].
+    split; [| exact Fn3].
+    pose proof gas_nset as F. cbn [forallb] in F. apply andb_true_iff in F as (F & _).
+    rewrite (nset_ok _ _ _ _ _ _ _ _ _ _ X1 F). exact Gl3. }
+  destruct H4 as (le4 & t4 & H4 & X4). clear X.
+  apply (st_seq _ _ _ _ _ _ _ _ xv zv hf hc) in X4 as (le5 & m5 & t5 & H5 & X); [| inr | exact H4].
+  apply (st_seq _ _ _ _ _ _ _ _ xv zv hf hc) in X as (le6 & m6 & t6 & H6 & X); [| inr | exact H5].
+  destruct H6 as (J6 & G6 & P6 & Q6 & W6 & Gl6 & Fn6).
+  destruct (gast_run _ _ _ _ _ _ J6 G6 Gl6 X) as (-> & _).
+  split; [exact (J_fin _ J6) |]. exists m6, xv, zv, hf, hc. auto 10.
+Qed.
+
+(* m->floor != NULL, as tested *)
+Lemma nn_test : forall le m f v b, FL G m0 f -> le ! M._t'12 = Some f ->
+  eval_expr G empty_env le m (Ebinop One (Etempvar M._t'12 (tptr tSf)) nullp tint) v ->
+  bool_val v tint m = Some b -> if b then f <> Vint Int.zero else f = Vint Int.zero.
+Proof.
+  intros le m f v b Hf Hl E B.
+  apply RA.ev_binop in E as (a1 & a2 & Ea & Eb & Sb). apply eval_expr_Etempvar_val in Ea.
+  rewrite Hl in Ea. injection Ea as <-.
+  unfold nullp in Eb. apply RA.ev_cast in Eb as (w & Eb & C). apply eval_expr_Econst_int_val in Eb. subst w.
+  cbn in C. injection C as <-.
+  destruct Hf as [-> | (hd & Hp & Ho)].
+  - cbn in Sb. injection Sb as <-. cbn in B. injection B as <-. reflexivity.
+  - destruct (w_on G gp rl m0 hd f W0 Hp Ho) as (bs & os & -> & _).
+    destruct b; [discriminate |]. exfalso. cbn in Sb.
+    unfold cmp_ptr in Sb. cbn in Sb.
+    match type of Sb with context [if ?c then _ else _] => destruct c end; cbn in Sb; try discriminate Sb.
+    injection Sb as <-. cbn in B. discriminate B.
 Qed.
 
 Theorem geo_fin : forall t m' vr,
-  eval_funcall function_entry2 G m0 (Internal M.f_update_mario_geometry_inputs) [V0] t m' vr -> Fin m'.
+  eval_funcall function_entry2 G m0 (Internal M.f_update_mario_geometry_inputs) [V0] t m' vr -> Fin m' /\ End m'.
 Proof.
   intros t m' vr Hev.
   destruct (UmiSplit.fc1 lp _ _ _ _ _ _ _ _ Hev eq_refl eq_refl) as (le & le' & t' & out & Hg & X).
@@ -895,19 +1163,45 @@ Proof.
   apply seq_n in X as (t5 & le5 & m5 & t5' & X5 & X); [| reflexivity].
   destruct (ceil_run _ _ _ _ _ _ _ _ _ J4 G4 P4 X5) as (J5 & G5 & _ & P5 & hc & Q5).
   apply seq_n in X as (t6 & le6 & m6 & t6' & X6 & X); [| reflexivity].
-  destruct (gas_run _ _ _ _ _ _ J5 G5 X6) as (S6 & J6 & G6 & _).
+  destruct (gas_run _ _ _ _ _ _ J5 G5 X6) as (S6 & J6 & G6 & _ & Gl6).
   pose proof (PF_keep _ _ _ _ _ _ S6 (J_v _ J5) eq_refl P5) as P6.
   pose proof (PC_keep _ _ _ _ _ _ S6 (J_v _ J5) eq_refl Q5) as Q6.
-  apply rest_seq in X as [F | (le7 & m7 & t7' & S7 & J7 & G7 & X)]; [exact F | | inr | exact J6 | exact G6].
+  apply seq_n in X as (t7 & le7 & m7 & t7' & X7 & X); [| reflexivity].
+  destruct (rest_run (gpc 6) _ _ _ _ _ _ (or_introl eq_refl) J6 G6 X7) as (S7 & J7 & G7).
   pose proof (PF_keep _ _ _ _ _ _ S7 (J_v _ J6) eq_refl P6) as P7.
   pose proof (PC_keep _ _ _ _ _ _ S7 (J_v _ J6) eq_refl Q6) as Q7.
+  pose proof (wat_run _ _ _ _ _ _ J6 G6 X7) as W7.
+  assert (Gl7 : le7 ! M._gasLevel = Some (Vsingle c11000))
+    by (rewrite (nset_in (gpc 6) _ _ _ _ _ _ (or_introl eq_refl) X7); exact Gl6).
   apply seq_n in X as (t8 & le8 & m8 & t8' & X8 & X); [| reflexivity].
-  apply RA.set_inv in X8 as (v8 & _ & -> & -> & _).
+  apply RA.set_inv in X8 as (v8 & E8 & -> & -> & _).
+  apply (rd _ _ _ Mint32 _ _ _ Cf ltac:(lia) eq_refl G7) in E8.
   match type of X with exec_stmt _ _ _ ?L _ _ _ _ _ _ =>
-    assert (G8 : L ! M._m = Some V0) by (rewrite PTree.gso by tneq; exact G7) end.
-  apply RA.if_inv in X as (vc & b & _ & _ & X). destruct b.
-  - exact (floor_run _ _ _ _ _ _ _ _ _ _ J7 G8 P7 Q7 X).
-  - exact (warp_run _ _ _ _ _ _ J7 G8 X).
+    assert (G8 : L ! M._m = Some V0) by (rewrite PTree.gso by tneq; exact G7);
+    assert (Gl8 : L ! M._gasLevel = Some (Vsingle c11000)) by (rewrite PTree.gso by tneq; exact Gl7) end.
+  assert (Hf8 : FL G m0 v8).
+  { destruct P7 as ((y & f & _ & _ & L & Hf & _) & _). rewrite E8 in L. injection L as <-. exact Hf. }
+  apply RA.if_inv in X as (vc & b & Ec & Bc & X).
+  pose proof (nn_test _ _ _ _ _ Hf8 (PTree.gss _ _ _) Ec Bc) as Hn. destruct b.
+  - refine (floor_run _ _ _ _ _ _ xv zv hf hc _ X).
+    split; [exact J7 |]. split; [exact G8 |]. split; [exact P7 |]. split; [exact Q7 |].
+    split; [exact W7 |]. split; [exact Gl8 |]. intros E. rewrite E8 in E. injection E as E. exact (Hn E).
+  - split; [exact (warp_run _ _ _ _ _ _ J7 G8 X) |].
+    exists m7, xv, zv, hf, hc. split; [exact J7 |]. split; [exact P7 |]. split; [exact Q7 |]. split; [exact W7 |].
+    right. split; [rewrite E8, Hn; reflexivity |].
+    unfold warp_st in X.
+    apply RA.call_inv in X as (tya & tyr & cc & vf & vargs & fd & vr0 & Hcf & Evf & Eal & Hff & _ & Hcall & _ & _).
+    cbn in Hcf. injection Hcf as <- <- <-.
+    apply RA.ev_fun in Evf as (bf & Hsf & ->); [| glob_none | reflexivity].
+    rewrite (find_funct_res _ _ _ _ _ (res_link lp _ _ _ LOl dm_ltw) Hsf Hff) in Hcall.
+    repeat match goal with Hl : eval_exprlist _ _ _ _ (_ :: _) _ _ |- _ => inv Hl end.
+    match goal with Hl : eval_exprlist _ _ _ _ [] _ _ |- _ => inv Hl end.
+    match goal with He : eval_expr _ _ _ _ em _ |- _ =>
+      apply eval_expr_Etempvar_val in He; rewrite G8 in He; injection He as <- end.
+    match goal with Hc : sem_cast (Vptr _ _) _ _ _ = Some _ |- _ => cbn in Hc; injection Hc as <- end.
+    match goal with He : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ => apply eval_expr_Econst_int_val in He; subst end.
+    match goal with Hc : sem_cast (Vint _) _ _ _ = Some _ |- _ => cbn in Hc; injection Hc as <- end.
+    exists t8', vr0. exact Hcall.
 Qed.
 End LP.
 

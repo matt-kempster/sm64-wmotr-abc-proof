@@ -508,15 +508,22 @@ Definition pre_cells : list (Z * Z) :=
   [(8, 4); (2, 2); (164, 4); (4, 4); (40, 1); (41, 1); (32, 4); (36, 2)].   (* + particleFlags, cit, flags *)
 Definition suf_cells : list (Z * Z) := [(2, 2); (42, 1); (43, 1)].          (* input, wallKick/doubleJump timers *)
 
-(* input bits: KM none of A_PRESSED | SQUISHED | A_DOWN | GRABBABLE (0x8C2);
-   KA none of 0x882 (ffw's ff_Ai); KS no SQUISHED (inputs_ok) *)
-Definition KM : int := Int.not (Int.repr 2242).
+(* input bits: KM none of A_PRESSED | SQUISHED | A_DOWN | GRABBABLE (0x8C2)
+   | IN_POISON_GAS | STOMPED (0x500); KA none of 0x882 (ffw's ff_Ai); KS no
+   SQUISHED, KG no IN_POISON_GAS, KT no STOMPED (inputs_ok) *)
+Definition KM : int := Int.not (Int.repr 3522).
+Definition KG : int := Int.not (Int.repr 256).
+Definition KT : int := Int.not (Int.repr 1024).
 Definition KA : int := Int.not (Int.repr 2178).
 Definition KS : int := Int.not (Int.repr 64).
 
 Lemma KM_KA : Int.and (Int.not KA) (Int.not KM) = Int.not KA.
 Proof. vm_compute. reflexivity. Qed.
 Lemma KM_KS : Int.and (Int.not KS) (Int.not KM) = Int.not KS.
+Proof. vm_compute. reflexivity. Qed.
+Lemma KM_KG : Int.and (Int.not KG) (Int.not KM) = Int.not KG.
+Proof. vm_compute. reflexivity. Qed.
+Lemma KM_KT : Int.and (Int.not KT) (Int.not KM) = Int.not KT.
 Proof. vm_compute. reflexivity. Qed.
 
 Definition umi_pieces : list statement :=
@@ -536,6 +543,31 @@ Definition suf_pieces : list statement :=
   match upc 7 with Ssequence d r => [d; r] | _ => [] end.
 Definition spc (n : nat) : statement := nth n suf_pieces Sskip.
 Lemma suf_eq : upc 7 = Ssequence (spc 0) (spc 1).
+Proof. reflexivity. Qed.
+
+(* the suffix after the debug print: the C-up block; the no-input bit; the
+   stomp block (the only writer of INPUT_STOMPED); the stub and timers *)
+Definition stq : list statement :=
+  match spc 1 with
+  | Ssequence a (Ssequence b (Ssequence c d)) => [a; b; c; d]
+  | _ => []
+  end.
+Definition tqc (n : nat) : statement := nth n stq Sskip.
+Definition stomp_e : expr :=
+  Ederef (Ebinop Oadd (Efield (Efield (Ederef (Etempvar M._t'5 (tptr (Tstruct M._Object noattr)))
+      (Tstruct M._Object noattr)) M._rawData (Tunion M.__764 noattr)) M._asS32 (tarray tint 80))
+    (Econst_int (Int.repr 43) tint) (tptr tint)) tint.
+Definition sh1 (n : Z) : expr := Ebinop Oshl (Econst_int (Int.repr 1) tint) (Econst_int (Int.repr n) tint) tint.
+Definition stomp_x : statement :=
+  match tqc 2 with Ssequence _ (Ssequence _ (Sifthenelse _ x _)) => x | _ => Sskip end.
+Lemma tq_eq : spc 1 = Ssequence (tqc 0) (Ssequence (tqc 1) (Ssequence (tqc 2) (tqc 3))).
+Proof. reflexivity. Qed.
+Lemma stomp_eq : tqc 2 =
+  Ssequence (Sset M._t'5 (Efield (Ederef (Etempvar M._m (tptr (Tstruct M._MarioState noattr)))
+                (Tstruct M._MarioState noattr)) M._marioObj (tptr (Tstruct M._Object noattr))))
+    (Ssequence (Sset M._t'6 stomp_e)
+      (Sifthenelse (Ebinop Oand (Etempvar M._t'6 tint)
+                      (Ebinop Oor (Ebinop Oor (sh1 0) (sh1 1) tint) (sh1 4) tint) tint) stomp_x Sskip)).
 Proof. reflexivity. Qed.
 
 Definition btn_pieces : list statement :=
@@ -573,6 +605,7 @@ Fixpoint strt (s : statement) : bool :=
   match s with
   | Sskip | Sassign _ _ | Sset _ _ | Scall _ _ _ => true
   | Ssequence a b => strt a && strt b
+  | Sifthenelse _ a b => strt a && strt b
   | _ => false
   end.
 
@@ -583,6 +616,7 @@ Proof.
   - apply andb_true_iff in Hs as [_ H2]. auto.
   - apply andb_true_iff in Hs as [H1 _]. exfalso.
     match goal with IH : strt _ = true -> ?o = Out_normal, N : ?o <> Out_normal |- _ => exact (N (IH H1)) end.
+  - apply andb_true_iff in Hs as [Ha Hb]. apply IHexec_stmt. destruct b; assumption.
 Qed.
 
 Lemma seq_n : forall ge e le m s1 s2 t le' m' out,
@@ -647,6 +681,11 @@ Definition umi_walks (ge : genv) : bool :=
   && fpx_chk ge M._m suf_cells [M._gCameraMovementFlags] (mcall [M._stub_mario_step_1]) (spc 1)
   && ib_chk ge M._m KA [M._gCameraMovementFlags] (mcall [M._stub_mario_step_1]) (spc 1)
   && ib_chk ge M._m KS [M._gCameraMovementFlags] (mcall [M._stub_mario_step_1]) (spc 1)
+  && ib_chk ge M._m KG [M._gCameraMovementFlags] (mcall [M._stub_mario_step_1]) (spc 1)
+  && forallb (ib_chk ge M._m KT [M._gCameraMovementFlags] (mcall [M._stub_mario_step_1])) [tqc 0; tqc 1; tqc 3]
+  && fpx_chk ge M._m suf_cells [M._gCameraMovementFlags] (mcall [M._stub_mario_step_1]) (tqc 0)
+  && fpx_chk ge M._m suf_cells [M._gCameraMovementFlags] (mcall [M._stub_mario_step_1]) (tqc 1)
+  && strt (tqc 0) && strt (tqc 1) && strt (tqc 2)
   && mcall_s [M._update_mario_button_inputs] (upc 4)
   && mcall_s [M._update_mario_joystick_inputs] (upc 5)
   && mcall_s [M._update_mario_geometry_inputs] (upc 6)
