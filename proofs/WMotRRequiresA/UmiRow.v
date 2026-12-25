@@ -28,8 +28,8 @@ From SM64.Proofs Require Import NoAImpliesNoFlyLinked MarioModel.LinkedTwelve.
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMotRWorld NoAActions FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorHeight FloorExec FfWorld ProRows BodyFrame CollSlots.
 From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep HoleX AudioInv LtwFrame LtwAudio LsContract SfRow
-  FloorBound FloorLow AirMatch FpWalk UmiFoot UmiSplit GeoCalls GeoSquish SquishData.
-From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
+  RenderAnim FloorBound FloorLow AirMatch FpWalk UmiFoot UmiSplit GeoCalls GeoSquish SquishData.
+From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed MarioModel.OutParamSurface.
 From Coq Require Reals Lra.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -215,7 +215,7 @@ Proof.
   split; [| split; [| split; [| split]]].
   - intros v Hl. change FLOOR_OFF with 104 in Hl. destruct FLn as (f & Lf & Cf).
     rewrite Lf in Hl. injection Hl as <-. destruct Cf as [-> | (b & o & -> & V & _ & _ & P & St)]; [left; reflexivity | right].
-    destruct (surf_styp b o V P St) as (t & Lt & Hin). exists b, o, t. auto.
+    destruct (surf_styp b o V P St) as (t & Lt & Hin). exists b, o, t. exact (conj eq_refl (conj Lt Hin)).
   - rewrite KM by reflexivity. exact Hh.
   - rewrite KM by reflexivity. exact Hr.
   - rewrite KM by reflexivity. exact Hq.
@@ -376,12 +376,13 @@ End REB.
 (* ---------------------------------------------------------------------- *)
 Section NUM.
 Import Reals Lra. Local Open Scope R_scope.
-Lemma refresh_num : forall ge m1 y hf, AirMatch.floor_data ge m1 -> F32 y = true ->
-  -11000 <= R2 y <= 2796 -> HPi (Hit_at ge m1) (ycast (Vsingle y)) hf ->
+(* the height budget's range *)
+Definition yrng (y : float32) : Prop := F32 y = true /\ -11000 <= R2 y <= 2796.
+Lemma refresh_num : forall ge m1 y hf, AirMatch.floor_data ge m1 -> yrng y -> HPi (Hit_at ge m1) (ycast (Vsingle y)) hf ->
   (F32 hf = true /\ FLB (R2 hf)) /\ FloorRefreshOK wmotr_floor (R2 y) (R2 hf)
   /\ (R2 hf = -11000 \/ R2 hf <= R2 y + FRESH_SLACK).
 Proof.
-  intros ge m1 y hf FD Fy Ry HP.
+  intros ge m1 y hf FD (Fy & Ry) HP.
   assert (HB : FloorBound.HitB (Hit_at ge m1)) by (intros x Hx; destruct (FD x Hx) as (A & B & _); auto).
   destruct (FloorBound.ff_height_bound _ y hf HB Fy ltac:(lra) HP) as [-> | (Ht & B)].
   - rewrite FloorBound.B2R_c11000.
@@ -391,12 +392,11 @@ Proof.
     split; right; [split; [exact Wf | unfold HeightBudgetArith.STEP_UP; lra] | unfold FRESH_SLACK; lra].
 Qed.
 Lemma budget_rng : forall c, budget_ok c ->
-  (F32 (c_posy c) = true /\ -11000 <= R2 (c_posy c) <= 2796)
-  /\ (F32 (c_gfxy c) = true /\ -11000 <= R2 (c_gfxy c) <= 2796).
+  yrng (c_posy c) /\ yrng (c_gfxy c).
 Proof.
   intros c ((Fy & _ & Fg & Hy & Hg & _) & B1 & B2 & _).
   pose proof (credit_nonneg (c_action c) (state_of c) (timer_of c) (R2 (c_vely c))) as N.
-  unfold credit_of, PHI_K, PHI_A in *. repeat split; first [assumption | lra].
+  unfold credit_of, PHI_K, PHI_A in *. unfold yrng. repeat split; first [assumption | lra].
 Qed.
 End NUM.
 
@@ -441,13 +441,14 @@ Proof.
   destruct (UmiSplit.fc1 lp _ _ _ _ _ _ _ _ H eq_refl eq_refl) as (le & le' & t' & out & Hg & X).
   rewrite UmiFoot.umi_body_eq in X.
   assert (X0 : exists t0 le0 m0 o0, exec_stmt function_entry2 ge empty_env le m (UmiFoot.upc 0) t0 le0 m0 o0)
-    by (apply seq_inv in X as [(? & ? & ? & ? & X & _) | (? & X & _)]; eauto).
+    by (apply RenderAnim.seq_inv in X as [(? & ? & ? & ? & X & _) | (X & _)]; eauto 6).
   destruct X0 as (t0 & le0 & m0 & o0 & X0).
   assert (E0 : exists a s f ty rhs, UmiFoot.upc 0 = Sassign (Efield (Ederef (Etempvar mario._m a) s) f ty) rhs)
     by (do 5 eexists; reflexivity).
-  destruct E0 as (a & s & f & ty & rhs & E0). rewrite E0 in X0. inv X0.
+  destruct E0 as (a & s & f & ty & rhs & E0). rewrite E0 in X0.
+  apply RenderAnim.assign_inv in X0 as (bl & ol & bf & v2 & vs & HL & _).
   assert (E1 : exists b o, eval_expr ge empty_env le m (Etempvar mario._m a) (Vptr b o)).
-  { match goal with HL : eval_lvalue _ _ _ _ (Efield _ _ _) _ _ _ |- _ => inv HL end;
+  { inv HL;
       match goal with HE : eval_expr _ _ _ _ (Ederef _ _) _ |- _ => inv HE end;
       match goal with HL : eval_lvalue _ _ _ _ (Ederef _ _) _ _ _ |- _ => inv HL end; eauto. }
   destruct E1 as (b & o & E1). apply eval_expr_Etempvar_val in E1.
@@ -495,7 +496,7 @@ Proof.
   pose proof Hw as (_ & HWd & _ & _ & Had & Hf & _ & HAW & HL).
   pose proof Hf as (Hgn & (d & F) & FD).
   assert (Hbm : Genv.find_symbol ge level_update._gMarioStates = Some bm).
-  { destruct HAW as (? & ? & ? & ? & ? & ? & ? & ? & ? & B & _). do 21 (destruct B as (_ & B)). exact B. }
+  { destruct HAW as (? & ? & ? & ? & ? & ? & ? & ? & ? & B & _). do 20 (destruct B as (_ & B)). exact B. }
   destruct (umi_ptr _ _ _ _ _ Hev) as (b0 & o0 & ->).
   assert (Ev : b0 = bm /\ o0 = Ptrofs.zero)
     by (destruct Hgv as (gb & Hg & Hl); exact (Hgms m (proj2 (proj2 Hok)) gb b0 o0 Hg Hl)).
@@ -521,7 +522,7 @@ Proof.
   (* m -> ma: the prefix and the walk *)
   assert (H1 : forall ch b z, (b = bm -> GeoCalls.off UmiFoot.pre_cells z (size_chunk ch) = true) ->
              Mem.load ch m1 b z = Mem.load ch m b z)
-    by (intros ch b z O; exact (fpx_ld _ _ _ _ ch b z eq_refl Fp O ltac:(intros (x & [] & _)))).
+    by (intros ch b z O; exact (fpx_ld UmiFoot.pre_cells [] _ _ ch b z eq_refl Fp O ltac:(intros (x & [] & _)))).
   assert (H2 : forall ch b z, Plt b (Mem.nextblock m) -> ~ is_static ge b ->
              (b = bm -> GeoCalls.off UmiFoot.pre_cells z (size_chunk ch) = true
                         /\ GeoCalls.off GeoSquish.WA z (size_chunk ch) = true) ->
@@ -529,7 +530,7 @@ Proof.
   { intros ch b z V Ns O.
     rewrite <- (H1 ch b z (fun E => proj1 (O E))).
     apply (GeoCalls.stp_ld ge bm _ _ _ ch b z Sj); [unfold Mem.valid_block; rewrite N1; exact V |].
-    intros i Hi. split; [exact Ns |]. intros E x s Hin Hr. destruct (O E) as (_ & O2).
+    intros i Hi. split; [exact Ns |]. intros E x s Hin Hrg. destruct (O E) as (_ & O2).
     unfold GeoCalls.off in O2. rewrite forallb_forall in O2. specialize (O2 _ Hin). cbn [fst snd] in O2.
     apply orb_true_iff in O2 as [O2 | O2]; apply Z.leb_le in O2; lia. }
   (* ma -> m2: nothing, or the real level_trigger_warp *)
@@ -546,10 +547,10 @@ Proof.
              (b = bm -> GeoCalls.off [(38, 2)] z (size_chunk ch) = true
                         /\ GeoCalls.off UmiFoot.suf_cells z (size_chunk ch) = true) ->
              Mem.load ch m' b z = Mem.load ch ma b z).
-  { intros ch b z Nw Nc O. rewrite (fpx_ld _ _ _ _ ch b z eq_refl Fs (fun E => proj2 (O E)) Nc).
-    apply (Q2_load _ _ _ Q2w). intros i Hi. split; [exact Nw |]. intros (E & Hr).
+  { intros ch b z Nw Nc O. rewrite (fpx_ld UmiFoot.suf_cells CMF _ _ ch b z eq_refl Fs (fun E => proj2 (O E)) Nc).
+    apply (Q2_load _ _ _ Q2w). intros i Hi. split; [exact Nw |]. intros (E & Hrg).
     destruct (O E) as (O1 & _). unfold GeoCalls.off in O1. cbn [forallb fst snd] in O1.
-    unfold LtwFrame.OFS_INV in Hr. rewrite andb_true_r in O1.
+    unfold LtwFrame.OFS_INV in Hrg. rewrite andb_true_r in O1.
     apply orb_true_iff in O1 as [O1 | O1]; apply Z.leb_le in O1; lia. }
   assert (Cg : forall b, ~ chg b -> ~ is_static ge b /\ ~ LsContract.gblk ge LtwFrame.ltw_ws b /\ ~ UmiFoot.gblk ge CMF b).
   { intros b N. split; [| split]; intros (x & Hin & Hx); apply N; right; exists x; (split; [| exact Hx]);
@@ -589,7 +590,7 @@ Proof.
   assert (HAU : aud_w ge m').
   { apply (aud_w_unch ge m2 m').
     { intros b ch z (g & Hin & Hg). destruct (quiet_nb g b (quiet_aud g Hin) Hg) as (_ & Nc & Nb).
-      exact (fpx_ld _ _ _ _ ch b z eq_refl Fs (fun E => False_ind _ (Nb Hbm E)) Nc). }
+      exact (fpx_ld UmiFoot.suf_cells CMF _ _ ch b z eq_refl Fs (fun E => False_ind _ (Nb Hbm E)) Nc). }
     apply AudioInv.aud_w_eq, AIw, AudioInv.aud_w_eq.
     apply (aud_w_unch ge m ma); [| exact (lvl_w_aud ge m HL)].
     intros b ch z (g & Hin & Hg). destruct (quiet_nb g b (quiet_aud g Hin) Hg) as (Ns & _ & Nb).
@@ -597,7 +598,7 @@ Proof.
   assert (HWW : warp_w ge m').
   { apply (SfRow.warp_w_keep ge m2 m').
     { intros g b ch Hin Hg. destruct (quiet_nb g b (quiet_wr g Hin) Hg) as (_ & Nc & Nb).
-      exact (fpx_ld _ _ _ _ ch b 0 eq_refl Fs (fun E => False_ind _ (Nb Hbm E)) Nc). }
+      exact (fpx_ld UmiFoot.suf_cells CMF _ _ ch b 0 eq_refl Fs (fun E => False_ind _ (Nb Hbm E)) Nc). }
     apply WWw. apply (SfRow.warp_w_keep ge m ma); [| exact (proj1 (proj2 (proj2 HL)))].
     intros g b ch Hin Hg. destruct (quiet_nb g b (quiet_wr g Hin) Hg) as (Ns & _ & Nb).
     exact (H2 ch b 0 (symv lp m Hgn g b Hg) Ns (fun E => False_ind _ (Nb Hbm E))). }
@@ -625,9 +626,9 @@ Proof.
   { apply (floor_data_keep2 ge m m1 (ff_rl_of bm d)) with (gp := fw_gp d);
       [rewrite N1; apply Ple_refl | intros b o k p _ H; apply P1; exact H | | exact (ff_W _ _ _ _ F) | exact FD].
     intros ch b z _ N. apply H1. intros E. exfalso. exact (NRm b N E). }
-  destruct (budget_rng c Hb) as ((Fy & Ry) & (Fg & Rg)).
-  assert (Y : F32 y = true /\ (-11000 <= R2 y <= 2796)%R) by (destruct Yk as [-> | ->]; auto).
-  destruct (refresh_num ge m1 y hf FD1 (proj1 Y) (proj2 Y) HP) as (Rh & FRO & SLK).
+  destruct (budget_rng c Hb) as (Ry & Rg).
+  assert (Y : yrng y) by (destruct Yk as [-> | ->]; auto).
+  destruct (refresh_num ge m1 y hf FD1 Y HP) as (Rh & FRO & SLK).
   assert (Ly' : Mem.load Mfloat32 m' bm 64 = Some (Vsingle y)) by (rewrite H3m by (split; reflexivity); exact Ly).
   assert (Lh' : Mem.load Mfloat32 m' bm 112 = Some (Vsingle hf)) by (rewrite H3m by (split; reflexivity); exact Lfh).
   pose proof (KM lp bm Hbm m m' Hgn LD) as KMm.
@@ -663,7 +664,7 @@ Proof.
       * change WL_OFF with 118. rewrite H3m by (split; reflexivity). exact WLa.
       * intros i L. split; [exact (ib_and _ _ _ _ IS eq_refl L) |].
         change (Int.repr 1280) with (Int.or (Int.repr 1024) (Int.repr 256)).
-        rewrite Int.and_or_distrib, (ib_and _ _ _ _ IT eq_refl L), (ib_and _ _ _ _ IG eq_refl L). apply Int.or_idem.
+        rewrite Int.and_or_distrib, (ib_and _ (Int.repr 1024) _ _ IT eq_refl L), (ib_and _ (Int.repr 256) _ _ IG eq_refl L). apply Int.or_idem.
     + exists b, o. exact Lf'.
 Qed.
 
