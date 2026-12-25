@@ -890,7 +890,8 @@ Section HeightLinked12.
      pinned to NULL or sFloorAlignMatrix (ffw, region RFA).
      Since 2026-12-24 the moving dispatcher is split too (MovSplit.mov_row):
      its quicksand prologue, switch and epilogue are proved; assumed stay
-     its cancels call and one row per live case (18). *)
+     its cancels call and one row per live case (18) not in MvRow.mov_done,
+     the cases proved by a walk of the real handler. *)
   Hypothesis Hseg_na_open : na_open_rows lp bm MWF.
   (* the body's other calls, PATH-SENSITIVE since 2026-10-23 (FrameSplit.clw):
      only play_infinite_stairs_music() (unlinked, no arguments) is left
@@ -1076,7 +1077,8 @@ Section HeightLinked12.
              (fun m0 HM => mwf_real_ctl lp bm bc oc0 SafeB m0 HM)
              (mwf_window_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0)
              (MovLeaves.mov_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor) Hseg_na_open).
+                Hsqrtf (proj1 Hls) Hdma_floor)
+             Hdma_floor Hsqrtf Hsqrtf_float Hseg_na_open).
   Qed.
 
   (* the automatic dispatcher's row, from AutoSplit *)

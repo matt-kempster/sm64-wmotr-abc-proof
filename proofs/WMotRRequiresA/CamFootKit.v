@@ -160,13 +160,15 @@ Definition frv (ty : type) (c : fcls) : fcls :=
   | By_nothing => fN
   end.
 
-(* the size of a scalar element (independent of the composite env) *)
+(* the size of a scalar element, or of a float row such as Mat4's
+   (independent of the composite env) *)
 Definition scal_size (ty : type) : option Z :=
   match ty with
   | Tint I8 _ _ | Tint IBool _ _ => Some 1
   | Tint I16 _ _ => Some 2
   | Tint I32 _ _ | Tfloat F32 _ | Tpointer _ _ => Some 4
   | Tfloat F64 _ | Tlong _ _ => Some 8
+  | Tarray (Tfloat F32 _) n _ => Some (4 * Z.max 0 n)
   | _ => None
   end.
 

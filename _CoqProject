@@ -511,6 +511,14 @@ proofs/WMotRRequiresA/SbRet0Walk.v
 proofs/WMotRRequiresA/KbBkb.v
 proofs/WMotRRequiresA/KbFkb.v
 proofs/WMotRRequiresA/KbDv.v
+proofs/WMotRRequiresA/MvClass.v
+proofs/WMotRRequiresA/MvXc.v
+proofs/WMotRRequiresA/MvFoot.v
+proofs/WMotRRequiresA/MvAlign.v
+proofs/WMotRRequiresA/MvKeep.v
+proofs/WMotRRequiresA/MvRun.v
+proofs/WMotRRequiresA/MvSk.v
+proofs/WMotRRequiresA/MvRow.v
 proofs/WMotRRequiresA/GpRun.v
 proofs/WMotRRequiresA/RlRun.v
 proofs/WMotRRequiresA/RlF.v

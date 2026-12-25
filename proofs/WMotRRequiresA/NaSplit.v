@@ -75,7 +75,8 @@
 (*     LtwFrame.ltw_warp_w).                                               *)
 (*   - mario_execute_moving_action (2026-12-24, MovSplit.mov_row): PROVED  *)
 (*     from its cancels call and one row per live action case, which stay  *)
-(*     assumed (na_open_rows' last three conjuncts).                       *)
+(*     assumed (na_open_rows' last three conjuncts) but for the cases      *)
+(*     proved by a walk of the real handler (MvRow.mov_done).              *)
 (* ======================================================================= *)
 
 From Coq Require Import ZArith List Lia Relations.
@@ -90,7 +91,8 @@ From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMo
   NoAActions FrameCalls FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AirSplit AutoSplit ProRows BodyFrame.
 From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep LsContract CapAudio HitboxFrame HoleX AudioInv
-  LtwFrame SfRow MovSplit.
+  LtwFrame SfRow MovSplit MvRow FpuFloor ExtInert.
+From SM64.Proofs Require MarioModel.OsDmaFloor.
 (* InteractFoot: mario_process_interactions' footprint (C4(ii)); its row
    below stays in na_open *)
 From SM64.Proofs.WMotRRequiresA Require InteractFoot.
@@ -572,13 +574,14 @@ Section NA.
   (* since 2026-12-24 the moving dispatcher is PROVED (MovSplit.mov_row) from
      its cancels call and one row per live case; what is still assumed of it
      is the last three conjuncts, each a consequence of the old whole row's
-     real content (the handler's own call, at its own label) *)
+     real content (the handler's own call, at its own label).  The cases of
+     MvRow.mov_done are proved from their real bodies and not assumed *)
   Definition na_open_rows : Prop :=
     (forall f fd v, In f na_open -> resolves lp f fd ->
       seg_okR lp bm MWF fd [v] (pre_of lp bm f v) (post_of bm f))
     /\ MovSplit.mov_cancel_row lp bm MWF
     /\ MovSplit.mov_stomp_row lp bm MWF
-    /\ MovSplit.mov_case_rows lp bm MWF.
+    /\ MvRow.mov_rest_rows lp bm MWF.
 
   Lemma marg_of_gms : forall v m, mem_ok_lp bm MWF m -> gms_val lp v m -> marg_ok bm [v].
   Proof.
@@ -1873,6 +1876,11 @@ Section NA.
       (prog_defmap mario_actions_moving.prog) ! fid = Some (Gfun (Internal f)) ->
       body_pres lp (NoA_real bm) MWF bm f.
 
+  (* the walked cases' floors: the DMA (set_mario_animation) and sqrtf *)
+  Hypothesis Hdma : MarioModel.OsDmaFloor.os_dma_floor.
+  Hypothesis Hsq : FpuFloor.sqrtf_spec.
+  Hypothesis Hsqf : ExtInert.sqrtf_float.
+
   Theorem naFA_of_open : na_open_rows -> seg_call_rows_naFA lp bm MWF.
   Proof.
     intros (Hop & Hmc & Hms & Hmr) f fd v Hin Hna Hnu Hr.
@@ -1897,7 +1905,8 @@ Section NA.
       | exact (hitbox_row fd v Hr)
       | exact (sf_row fd v Hr)
       | exact (sub_row fd v)
-      | exact (MovSplit.mov_row lp H12 bm MWF Hbm Hnoa Hwin Hmovl Hgms Hmc Hms Hmr fd v Hr)
+      | exact (MovSplit.mov_row lp H12 bm MWF Hbm Hnoa Hwin Hmovl Hgms Hmc Hms
+               (MvRow.mov_case_rows_rest lp H12 Hdma Hsq Hsqf bm Hbm MWF Hmr) fd v Hr)
       | (apply (Hop _ fd v); [unfold na_open; in_lit | exact Hr]) ].
   Qed.
 End NA.
