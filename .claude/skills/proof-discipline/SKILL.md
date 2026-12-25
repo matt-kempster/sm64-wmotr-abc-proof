@@ -47,8 +47,18 @@ its rows). Whole frame (`NoAImpliesNoFlyFrame.v`): open rows = GOAL 2's.
 
 **Reserved for the user:** the `la` / `SafeB_syms_ok` premise question; any new assumption.
 
-**STOP rule:** a change may make at most 3 still-open rows ask something new. Past that,
-report the finding and the design instead of threading it.
+**STOP rule:** when a change makes more than 3 still-open rows ask something new, a worker stops
+and reports; the coordinator decides (user's go-ahead, 2026-12-24). New assumptions and changes to
+what a capstone claims still go to the user.
+
+**Anti-spiral check, for every new invariant clause or row promise:**
+1. It is checked true at the real start state AND after the one real frame we run, before anything
+   is built on it.
+2. For each open row it lands on, name the real code that should satisfy it, and look for a store
+   that breaks it. "Probably fine" is not enough.
+3. It repairs a named false row. No clause is added only because it may be useful.
+4. Known-false rows are listed in the table above. If two landings in a row leave that list no
+   shorter, stop adding clauses and rethink the design.
 
 **One owner at a time** for each shared definition: `obj_w` (ObjWorld.v), `inputs_ok` / `ffw`
 (FfWorld.v), `pre_of` / `post_of` (FrameSplit.v), `HeightFrame.v`. Add a separately named
