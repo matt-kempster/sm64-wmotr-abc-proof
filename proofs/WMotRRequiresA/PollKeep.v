@@ -668,9 +668,9 @@ Section OWK.
       split; [ rewrite Kp by sk_side; exact Lt | split ].
       + intros Et. destruct (R1 Et) as (b & o & Lr & Hor). exists b, o.
         split; [ rewrite Kp by sk_side; exact Lr | ].
-        destruct Hor as [Hor | (Hg & Hin)]; [ left; exact Hor | right; split; [ | exact Hin ] ].
+        destruct Hor as [Hor | (no & Hg & Hin)]; [ left; exact Hor | right; exists no; split; [ | exact Hin ] ].
         apply gcell_K; [ | exact Hg ].
-        apply (KG surface_load._sSurfacePool); [ unfold ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity ].
+        apply (KG surface_load._sSurfaceNodePool); [ unfold ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity ].
       + intros Et. destruct (R2 Et) as (b & o & Lr & Hor). exists b, o.
         rewrite Kp by sk_side. exact (conj Lr Hor).
     - (* 3e: the graph links: slot words [4, 16) and the parent's children *)
