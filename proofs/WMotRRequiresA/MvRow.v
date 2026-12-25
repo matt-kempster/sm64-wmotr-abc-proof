@@ -121,17 +121,17 @@ Qed.
 Lemma tm_nlt : forall f, In f tmpcx -> fact_nlt NBF f.
 Proof. intros f [<- | []]. cbn [fact_nlt nlt]. unfold Plt, NBF, RM. reflexivity. Qed.
 
-(* a walked case's row *)
-Lemma mv_case_row : forall j mg acn f fK,
+(* a walked case's row, for a handler of any linked unit q *)
+Lemma mv_case_row : forall q, linkorder q lp -> forall j mg acn f fK,
   (forall js, j = Some js -> jhelp_ok js) ->
-  (prog_defmap MOV.prog) ! f = Some (Gfun (Internal fK)) ->
+  (prog_defmap q) ! f = Some (Gfun (Internal fK)) ->
   mv_walkX j tmpcx false mg acn fK = true ->
   (forall st, mode_of_action (Int.repr acn) st = M_Ground) -> Int.repr acn <> ACT_LEDGE_GRAB ->
   Int.eq (Int.repr acn) (Int.repr SB_ACT) = false ->
   mov_case_row lp bm MWF acn f.
 Proof.
-  intros j mg acn f fK Hjs Hd Hw Hg Hnl Hsb fd v Hr.
-  pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_mov lp H12) Hd Hr) as ->.
+  intros q HLO j mg acn f fK Hjs Hd Hw Hg Hnl Hsb fd v Hr.
+  pose proof (resolve_pin_fd lp _ _ _ _ HLO Hd Hr) as ->.
   intros m t m' vr c Hok Hfw (-> & Hact & Hfr) Hok' Hc Hb Hev.
   destruct Hok as (Vm & _).
   exact (kb_reshape _ _ _ _ (kb_rowT lp H12 bm Hbm _ _ _ (incl_refl _) tmpcx false tm_start False
@@ -147,7 +147,7 @@ Definition mov_rest_rows : Prop :=
 Local Ltac mvcase L D W :=
   match goal with Hin : In (?n, _) mov_case_list |- _ =>
     pose proof (lab_ok _ _ L n Hin) as -> end;
-  let X := fresh in pose proof (fun J => mv_case_row _ _ _ _ _ J D W) as X; apply X; clear X;
+  let X := fresh in pose proof (fun J => mv_case_row _ (linked12_LO_mov lp H12) _ _ _ _ _ J D W) as X; apply X; clear X;
     [ intros js E; try discriminate E; injection E as <-; first [exact mvnil_ok | exact mvkbH_ok]
     | intros st; unfold mode_of_action, roll_prep; vm_compute; reflexivity
     | vm_compute; discriminate | vm_compute; reflexivity ].
