@@ -371,7 +371,7 @@ Proof.
   (* the world fact *)
   destruct (PC _ IW) as (_ & HW). cbn [fact_holds] in HW. apply HU in HW.
   set (vs := map (den E) (wargs R0)) in *.
-  pose proof HW as (WS & WP & WL & WSurf & WTy & WNS & Wsz).
+  pose proof HW as (WS & WP & WL & WSurf & WTy & WNS & Wsz48 & _).
   (* the static block *)
   destruct EO as (_ & _ & _ & EG & _ & _).
   destruct (EG _ _ HgCL) as (_ & BCL & SCL).
@@ -402,8 +402,8 @@ Proof.
               ltac:(intros id bp Hin Hs; destruct (WP id bp Hin Hs) as (Old & NR & NS);
                     split; [eapply Plt_Ple_trans; [exact Old | exact NX] |];
                     intros [H | ->]; [exact (NS H) | exact (Hnew Old)])
-              ltac:(intros hd PH; apply (wf_to_m ge nbase R0 gtab kv m0 uf gp E m g MMh bpf hd Hnew);
-                    apply WL; exact (part_head_to_m0 ge nbase R0 gtab kv m0 uf gp szS E m g MMh hd HW PH))
+              ltac:(intros hd PH; apply (wf_to_m ge nbase R0 gtab kv m0 uf gp szS E m g MMh bpf hd Hnew HW);
+                    exact (part_head_to_m0 ge nbase R0 gtab kv m0 uf gp szS E m g MMh hd HW PH))
               t m' vres Hev)
     as (c & Hc0 & -> & (U & UP) & Hl & (HW1 & HW2) & (vx0 & RX) & (vz0 & RZ)).
   (* old blocks are valid in m *)
@@ -427,7 +427,7 @@ Proof.
             (Z.of_nat i < Z.min c 4 ->
                Mem.load Mint32 m' bpf (Ptrofs.unsigned op + 24 + 4 * Z.of_nat i) = Some w
                /\ exists bs os, w = Vptr bs os /\ Plt bs nb0
-                    /\ Ptrofs.unsigned os + szS <= Ptrofs.modulus /\ ~ rblk vs bs /\ styp m0 bs os
+                    /\ Ptrofs.unsigned os + szS <= Ptrofs.modulus /\ roff vs bs (Ptrofs.unsigned os) szS /\ styp m0 bs os
                     /\ Ple (Genv.genv_next ge) bs)).
   { intros i. destruct (Z_lt_dec (Z.of_nat i) (Z.min c 4)) as [Lt | Ge].
     - destruct (HW1 (Z.of_nat i) ltac:(lia)) as (s & Ls & (hd & PH & OL)).
@@ -472,7 +472,7 @@ Proof.
               (Z.of_nat i < Z.min c 4 ->
                  Mem.load Mint32 m' bpf (Ptrofs.unsigned op + 24 + 4 * Z.of_nat i) = Some w
                  /\ exists bs os, w = Vptr bs os /\ Plt bs nb0
-                      /\ Ptrofs.unsigned os + szS <= Ptrofs.modulus /\ ~ rblk vs bs /\ styp m0 bs os
+                      /\ Ptrofs.unsigned os + szS <= Ptrofs.modulus /\ roff vs bs (Ptrofs.unsigned os) szS /\ styp m0 bs os
                     /\ Ple (Genv.genv_next ge) bs)).
   { intros i Hi. destruct i as [| [| [| [| i]]]]; [| | | | lia].
     - exists w0. split; [(unfold E8; cbn [SymExec2.den nm Nat.add g_nx gfresh]; repeat (first [rewrite upd_same | rewrite upd_other by lia]); reflexivity) | exact Pw0].
@@ -572,10 +572,9 @@ Proof.
           refine (nlt_mono nbase (fun _ => None) (fun _ => false) uf _ _ _ Na _).
           rewrite NXS, NX8. cbn [nm]. unfold Ple; lia.
         - cbn [fact_holds map]. apply HUS. rewrite Dw.
-          assert (WA : map (den E8) (wargs R0) = vs).
-          { unfold vs, wargs. rewrite !map_map. apply map_ext. intros [r z]. cbn [fst SymExec2.den].
-            rewrite (proj1 RX8), (proj1 (proj2 RX8)). reflexivity. }
-          cbn [surf_on]. rewrite WA. exists bs, os. split; [reflexivity | split; [exact Ty | split; [exact NR | exact Pl]]]. }
+          assert (WA : map (den E8) (wargs R0) = vs)
+            by exact (wargs_den ge m0 E E8 R0 (proj1 RX8) (proj1 (proj2 RX8))).
+          cbn [surf_on]. rewrite WA. exists bs, os. split; [reflexivity | split; [exact Ty | split; [exact (roff_sub _ _ _ _ _ _ NR (Z.le_refl _) (Zplus_le_compat_l _ _ _ Wsz48)) | exact Pl]]]. }
     2:{ destruct If as [<- | [<- | []]];
         (split; [cbn [fact_nlt fty nlt]; split; [exact NLi | exact Logic.I] |
                  apply (fty_holds _ _ _ _ _ _ bs os); [exact Dw | exact Ty | auto]]). }
@@ -584,8 +583,7 @@ Proof.
       destruct i as [|[|[|[|i]]]]; [| | | | lia]; cbn [nm Nat.add]; unfold Plt; lia.
     - cbn [fact_holds]. exists bs, os. split; [exact Dw |].
       split; [exact Ob | split; [exact (Wff_sz _ _ _ _ _ HW) | split; [exact Ro |]]].
-      intros r sz Hsz. left. rewrite BK. intros Eb. apply NR. rewrite <- Eb.
-      exact (r0_rblk ge R0 m0 E r sz Hsz). }
+      intros r sz Hsz. exact (r0_off ge R0 m0 E r sz bs _ _ Hsz NR). }
   (* each outcome is the right one when min(count, 4) is its n *)
   assert (FIN : forall nn cn, Z.of_nat nn = Z.min c 4 ->
             fwc_out nbase R0 rCL kS rp (Ptrofs.unsigned op) szS g nn = Some cn ->
