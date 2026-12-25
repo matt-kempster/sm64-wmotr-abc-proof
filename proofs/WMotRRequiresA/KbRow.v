@@ -189,6 +189,7 @@ Variable pcx : list fact.
 Variable st : bool.
 Hypothesis Hpcx : forall m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh bm m ->
   e_blk E RM = bm -> e_base E RM = Ptrofs.zero ->
+  (exists inp, Mem.load Mint16unsigned m bm 2 = Some (Vint inp)) ->
   forall f, In f pcx -> fact_holds G (R0F G) m (ufF G m gp) E f.
 Hypothesis Hfin : kfinalV lp kv pcx st fK.
 (* the case is not SOFT_BONK, or its handler returns 0 (SbRet0): what
@@ -552,7 +553,7 @@ Proof.
     rewrite Ptrofs.unsigned_zero, Z.add_0_l, Ptrofs.add_zero. exact LBS. }
   assert (EOT : env_ok G NBF (R0F G) gtabM kv m gp E)
     by (apply env_M; [exact EOV | vm_compute; reflexivity | reflexivity | exact SFA]).
-  destruct (Hfin m gp GPO MCg FD Hgn E t m' vres c0 EOT PC (Hpcx m gp E c0 RC Hbud Hfr eq_refl eq_refl) EV' ltac:(exact RC) Hbud FRO0)
+  destruct (Hfin m gp GPO MCg FD Hgn E t m' vres c0 EOT PC (Hpcx m gp E c0 RC Hbud Hfr eq_refl eq_refl (ex_intro _ inp Li)) EV' ltac:(exact RC) Hbud FRO0)
     as (E' & gs & X & MM & FK & BX1 & RT & c2 & RC2 & MV & FF2).
   (* ---- the walk's outcome, in terms of the blocks ---- *)
   set (RL0 := ff_rl bm bo oo bfi bmiss bcalls ab bt biom bmq brm blk bpc bsr bsrc bsms bbs bfa) in *.
@@ -833,7 +834,7 @@ End KBROW.
 (* ... for a walk that keeps throwMatrix (the airborne cases) *)
 Definition kb_row lp (H12 : linked12 lp) bm Hbm acn fK (K : kfinal lp acn fK) :=
   fun Hsb => kb_rowT lp H12 bm Hbm acn fK _ (incl_appl _ (incl_refl _)) [] false
-    (fun _ _ _ _ _ _ _ _ _ f H => False_ind _ H) (kfinal_T lp acn fK K)
+    (fun _ _ _ _ _ _ _ _ _ _ f H => False_ind _ H) (kfinal_T lp acn fK K)
     (match Hsb with or_introl N => or_introl N | or_intror Q => or_intror (conj eq_refl Q) end
        : Int.eq (Int.repr acn) (Int.repr SB_ACT) = false \/ (false = false /\ kret0 lp acn fK)).
 

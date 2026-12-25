@@ -147,6 +147,7 @@ Variable jkeys : list (positive * Z * memory_chunk).
 Variable mergef : ident -> bool.
 Variable jloops : bool.
 Variable fu : nat.              (* fuel for the parts sx_stmt runs *)
+Variable jk2 : list (positive * Z * memory_chunk).   (* the joins of jx: cells that keep paths apart *)
 Variable jh : option jhav.      (* None: loops run round by round *)
 
 Local Notation SX := (sx_stmt ge nbase R0 gtab kv xc jkeys mergef jloops fu).
@@ -231,7 +232,8 @@ Definition jloop (h : jhav) (se : PTree.t (positive * type)) (le : PTree.t sval)
     then Some (JG (lexits rs)) else None
   else None.
 
-Definition JGT (ks : list ident) (ps : list spath) : list spath := JG (map (trim ks (cl_all ps)) ps).
+Definition JGT (ks : list ident) (ps : list spath) : list spath :=
+  jgroup nbase R0 kv jk2 (map (trim ks (cl_all ps)) ps).
 
 (* K: the names read after s *)
 Fixpoint jx (s : statement) (K : list ident) (se : PTree.t (positive * type)) (le : PTree.t sval) (g : gst)
@@ -505,8 +507,8 @@ Proof.
 Qed.
 End LOOP.
 
-Lemma jgroup_PMx : forall E0 n0 gl tle m out ps p, In p ps -> PMx E0 n0 gl tle m out p ->
-  exists q, In q (JG ps) /\ PMx E0 n0 gl tle m out q.
+Lemma jgroup_PMx : forall jk E0 n0 gl tle m out ps p, In p ps -> PMx E0 n0 gl tle m out p ->
+  exists q, In q (jgroup nbase R0 kv jk ps) /\ PMx E0 n0 gl tle m out q.
 Proof. intros. eapply jgroup_PM; eassumption. Qed.
 
 Lemma MM_state : forall E m g, MM E m g ->
@@ -552,7 +554,7 @@ Proof.
             s = Sloop s1 s2 ->
             forall E2, Ext E E2 (g_nx g) -> MM E2 m gI -> TOK E2 (g_nx gI) tle leI ->
             exists p, In p (lexits rs) /\ PMx E (g_nx g) (g_loc g) tle' m' out p).
-  2: { destruct (KEY _ _ _ _ _ _ _ Hx eq_refl E2 X2 M2 T2) as (p & Ip & Pp). exact (jgroup_PMx _ _ _ _ _ _ _ _ Ip Pp). }
+  2: { destruct (KEY _ _ _ _ _ _ _ Hx eq_refl E2 X2 M2 T2) as (p & Ip & Pp). exact (jgroup_PMx _ _ _ _ _ _ _ _ _ Ip Pp). }
   clear E2 X2 M2 T2 Hx tle m t tle' m' out.
   assert (STEP : forall tle m E2, Ext E E2 (g_nx g) -> MM E2 m gI -> TOK E2 (g_nx gI) tle leI ->
      forall t1 tle1 m1 out1, exec_stmt function_entry2 ge e tle m s1 t1 tle1 m1 out1 ->
@@ -628,7 +630,7 @@ Lemma JGT_PMx : forall ks E0 n0 gl tle m out ps p, In p ps -> PMx E0 n0 gl tle m
   exists q, In q (JGT ks ps) /\ PMx E0 n0 gl tle m out q.
 Proof.
   intros ks E0 n0 gl tle m out ps [[le g] o] I H.
-  refine (jgroup_PMx _ _ _ _ _ _ _ _ (in_map _ _ _ I) (trim_PMx _ _ _ _ _ _ _ _ _ _ _ _ H)).
+  refine (jgroup_PMx _ _ _ _ _ _ _ _ _ (in_map _ _ _ I) (trim_PMx _ _ _ _ _ _ _ _ _ _ _ _ H)).
   intros r Ir. unfold cl_all. apply nodup_In. apply in_flat_map. exists (le, g, o). split; assumption.
 Qed.
 

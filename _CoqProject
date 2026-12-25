@@ -540,6 +540,7 @@ proofs/WMotRRequiresA/MvDs.v
 proofs/WMotRRequiresA/MvBr.v
 proofs/WMotRRequiresA/MvTa.v
 proofs/WMotRRequiresA/MvRow.v
+proofs/WMotRRequiresA/MvCan.v
 proofs/WMotRRequiresA/GpRun.v
 proofs/WMotRRequiresA/RlRun.v
 proofs/WMotRRequiresA/RlF.v

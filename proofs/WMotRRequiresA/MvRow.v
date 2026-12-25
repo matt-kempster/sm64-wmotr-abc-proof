@@ -50,19 +50,19 @@ Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
 Variable MWF : mem -> Prop.
 
 (* a walked case's row *)
-Lemma mv_case_row : forall mg acn f fK,
+Lemma mv_case_row : forall j mg acn f fK,
   (prog_defmap MOV.prog) ! f = Some (Gfun (Internal fK)) ->
-  mv_walk mg acn fK = true ->
+  mv_walkX j [] false mg acn fK = true ->
   (forall st, mode_of_action (Int.repr acn) st = M_Ground) -> Int.repr acn <> ACT_LEDGE_GRAB ->
   Int.eq (Int.repr acn) (Int.repr SB_ACT) = false ->
   mov_case_row lp bm MWF acn f.
 Proof.
-  intros mg acn f fK Hd Hw Hg Hnl Hsb fd v Hr.
+  intros j mg acn f fK Hd Hw Hg Hnl Hsb fd v Hr.
   pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_mov lp H12) Hd Hr) as ->.
   intros m t m' vr c Hok Hfw (-> & Hact & Hfr) Hok' Hc Hb Hev.
   destruct Hok as (Vm & _).
   exact (kb_reshape _ _ _ _ (kb_rowT lp H12 bm Hbm _ _ _ (incl_refl _) [] false
-           (fun _ _ _ _ _ _ _ _ _ f0 H => False_ind _ H) (mv_kfinal_all lp H12 Hdma Hsq Hsqf _ _ _ Hw Hg Hnl)
+           (fun _ _ _ _ _ _ _ _ _ _ f0 H => False_ind _ H) (mv_kfinal_all lp H12 Hdma Hsq Hsqf _ _ _ _ Hw Hg Hnl)
            (or_introl Hsb) m t m' vr c Vm Hfw Hc Hb Hact Hfr Hev)).
 Qed.
 
@@ -74,7 +74,7 @@ Definition mov_rest_rows : Prop :=
 Local Ltac mvcase L D W :=
   match goal with Hin : In (?n, _) mov_case_list |- _ =>
     pose proof (lab_ok _ _ L n Hin) as -> end;
-  apply (mv_case_row _ _ _ _ D W);
+  apply (mv_case_row _ _ _ _ _ D W);
     [ intros st; unfold mode_of_action, roll_prep; vm_compute; reflexivity
     | vm_compute; discriminate | vm_compute; reflexivity ].
 
