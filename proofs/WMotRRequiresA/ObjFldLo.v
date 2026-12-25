@@ -1,5 +1,6 @@
 (* ======================================================================= *)
-(* ObjFldLo.v -- a non-pointer store into a NON-MARIO object's header      *)
+(* ObjFldLo.v -- a store (an int / float; M25: or a pointer into Pv) into  *)
+(* a NON-MARIO object's header                                            *)
 (* bytes [d, n), 16 <= d <= n <= 96, keeps ClearKeep.Pc (GOAL 2 objects,   *)
 (* 2026-11-09).  The low-header form of ObjFld (which covers rawData).     *)
 (*                                                                         *)
@@ -58,7 +59,13 @@ Section FLDL.
   Hypothesis Hnm : forall gmo km, Genv.find_symbol G OLP._gMarioObject = Some gmo ->
     Mem.load Mint32 g gmo 0 = Some (OW.slot_v pool km) -> km <> k0.
   Hypothesis Hz : k0 * OW.OSZ + d <= z0 /\ z0 + size_chunk ch <= k0 * OW.OSZ + n.
-  Hypothesis Hv : BhvStep.cvok (fun _ => False) ch v0.
+  (* the stored value: an int / float, or a pointer into a SafeB block every
+     closing injection of g maps (ANIMATE's curAnim, read out of g itself) *)
+  Variable Pv : block -> Prop.
+  Hypothesis PS : forall b, Pv b -> SafeB b.
+  Hypothesis PG : forall gp, closed_by gp g -> (forall id b, Genv.find_symbol G id = Some b -> gp b <> None) ->
+    forall b, Pv b -> gp b <> None.
+  Hypothesis Hv : BhvStep.cvok Pv ch v0.
   Hypothesis S : Mem.store ch g pool z0 v0 = Some m1.
 
   Lemma LO : forall ch' b z, b <> pool -> Mem.load ch' m1 b z = Mem.load ch' g b z.
@@ -93,7 +100,7 @@ Section FLDL.
     Mem.load ch' m1 pool (k * OW.OSZ + off) = Mem.load ch' g pool (k * OW.OSZ + off).
   Proof. intros ch' k off A B. destruct Hdn as (_ & D2). apply LPs; [ lia | exact B | right; right; lia ]. Qed.
 
-  Lemma NV : BhvStep.nvB (fun _ => False) g m1.
+  Lemma NV : BhvStep.nvB Pv g m1.
   Proof. exact (BhvStep.nvB_store_c _ _ _ _ _ _ _ S Hv). Qed.
 
   Lemma NB : Mem.nextblock m1 = Mem.nextblock g.
@@ -123,7 +130,7 @@ Section FLDL.
         * assert (A2 : gid <> OLP._gObjectPool) by (intros ->; vm_compute in Hk; discriminate Hk).
           rewrite (LOs _ _ _ _ H A2) in L. exact L.
         * rewrite (LOs _ _ _ _ H) in L by (vm_compute; discriminate). exact L.
-      + apply (BhvStep.closed_nvB SafeB (fun _ => False) g m1 NV (fun b F => False_ind _ F)).
+      + apply (BhvStep.closed_nvB SafeB Pv g m1 NV PS).
         * intros b Hb. exact (mwf_real_safe_valid lp bm bc oc0 SafeB g M b Hb).
         * intros b ofs b' o' Hb L. exact (mwf_real_chase_step lp bm bc oc0 SafeB g b ofs b' o' M Hb L).
   Qed.
@@ -157,8 +164,9 @@ Section FLDL.
     rewrite LPhi; [ exact Hk0 | lia | unfold OW.OSZ; cbn [size_chunk]; lia ].
   Qed.
 
-  Lemma CLm : forall gp, closed_by gp g -> closed_by gp m1.
-  Proof. intros gp Hc. exact (ObjExit.nvB_closed _ gp g m1 Hc NV NB (fun b F => False_ind _ F)). Qed.
+  Lemma CLm : forall gp, closed_by gp g -> (forall id b, Genv.find_symbol G id = Some b -> gp b <> None) ->
+    closed_by gp m1.
+  Proof. intros gp Hc HS. exact (ObjExit.nvB_closed _ gp g m1 Hc NV NB (PG gp Hc HS)). Qed.
 
   Lemma phi1 : phiw lp bm m1.
   Proof.
@@ -216,7 +224,7 @@ Section FLDL.
     assert (CL : forall gp, closed_by gp g -> gp pool <> None ->
               (forall id b, Genv.find_symbol G id = Some b -> gp b <> None) ->
               exists gp', (forall b, gp b <> None -> gp' b <> None) /\ closed_by gp' m1).
-    { intros gp HC _ _. exists gp. split; [ intros b H; exact H | exact (CLm gp HC) ]. }
+    { intros gp HC _ HS. exists gp. split; [ intros b H; exact H | exact (CLm gp HC HS) ]. }
     assert (FR : forall bt0 ot0 kk, In kk hs_ids ->
               Mem.load Mint32 g pool (u (Ptrofs.repr (km * OW.OSZ)) + 60) = Some (Vptr bt0 ot0) ->
               Mem.load Mint32 g pool (u (Ptrofs.repr (km * OW.OSZ)) + 72) = Some (Vint Int.zero) ->
@@ -297,9 +305,9 @@ Section FLDL.
       intros b Hs ch' z. apply (LOs _ b ch' z Hs); vm_compute; discriminate. }
     assert (Kbm : forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
               Mem.load Mint32 m1 bm z = Mem.load Mint32 g bm z) by (intros z _; apply LObm).
-    assert (KSc : forall s b, In s (map v_s vm_tab) -> Genv.find_symbol G s = Some b ->
+    assert (KSc : forall s b, In s (map v_s vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol G s = Some b ->
               forall ch' z, Mem.load ch' m1 b z = Mem.load ch' g b z).
-    { intros s b Hin Hs ch' z. destruct (ObjExit.scr_ids_ne s Hin) as (_ & N2). exact (LOs s b ch' z Hs N2). }
+    { intros s b Hin Hs ch' z. destruct (ObjExit.scr_ids_ne3 s Hin) as (_ & N2). exact (LOs s b ch' z Hs N2). }
     apply (PK.obj_w_slots_c g m1 G bm K KP KS KC Kbm KSc); [ | | exact How ].
     - intros pool' rs S1 Cnco k Hk. rewrite Hpool in S1. injection S1 as <-.
       destruct (Cnco k Hk) as (n0 & Ln & Rn). exists n0.

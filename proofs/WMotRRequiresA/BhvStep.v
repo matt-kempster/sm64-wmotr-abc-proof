@@ -62,7 +62,7 @@ From SM64.Proofs.WMotRRequiresA Require Import BhvVM BehaviorScripts.
 From SM64.Proofs.MarioModel Require SpawnBodies.
 From SM64.Proofs.WMotRRequiresA Require RenderAnim ObjWorld ObjPhase ObjLoop ObjCensus PlatformWalk BoxCensus
   ObjSelf ObjFrame FpuFloor ObjAlloc.
-From SM64.Proofs.WMotRRequiresA Require ObjCreate ObjMake ObjGeo ObjOrigin ObjCopy ObjChild ObjDroplet ObjAnimate FloorList ObjFloorH EnvSwap ObjFamily.
+From SM64.Proofs.WMotRRequiresA Require ObjCreate ObjMake ObjGeo ObjOrigin ObjCopy ObjChild ObjDroplet ObjAnimate FloorList ObjFloorH EnvSwap ObjFamily SpawnOw.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -7684,9 +7684,13 @@ Section Link.
        array pointer, and the running slot is a ring member (so the new
        slot, taken from the free list, is another one);
      sc_free -- POOL EXHAUSTION (NAMED): the free list is nonempty at a 0x1C
-       state.  With it empty, create_object would hand back NULL and the
+       state, and its head slot is named by nothing obj_w still reads
+       (SpawnOw.fresh, 2026-12-24: a partition surface, Mario's usedObj in a
+       pole / cannon action, red coin #2's parentObj).  With it empty, create_object would hand back NULL and the
        stores through it are stuck; no computed bound on live objects yet;
-     sc_keep -- INV survives the spawn as child_real describes it: the new
+     sc_keep -- INV survives the spawn as child_real describes it, given the
+       run itself (2026-12-24: without it, FALSE: the slot's other bytes and
+       the permissions were unconstrained): the new
        slot k (the free list's head) appended to its list's ring, the free
        list's tail left, the graph links kept, memory unchanged outside the
        link cells, slot k's non-link bytes and gCurBhvCommand, slot k's
@@ -7708,10 +7712,16 @@ Section Link.
   Definition sc_free : Prop := forall m st w fl fs,
     INV st m -> In st vm_tab -> Qs st -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 28 ->
     Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl ->
-    OW.free_list m pool fl = Some fs -> fs <> [].
+    OW.free_list m pool fl = Some fs ->
+    exists k fs', fs = k :: fs'
+      /\ forall la rs, Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
+           OW.rings m pool la = Some rs -> SpawnOw.fresh G pool m rs k.
 
-  Definition sc_keep : Prop := forall m st w la fl bpg c bsc n rs k fs' m',
+  Definition sc_keep : Prop := forall m st w la fl bpg c bsc n rs k fs' t vr m',
     INV st m -> In st vm_tab -> Qs st -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 28 ->
+    Vcmd m (v_s st) (v_i st) ->
+    eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_spawn_child) [] t m' vr ->
+    SpawnOw.fresh G pool m rs k ->
     Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
     Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl ->
     Genv.find_symbol G area._gObjParentGraphNode = Some bpg ->
@@ -7775,7 +7785,9 @@ Section Link.
                 m rs fs b (Ptrofs.repr (4 * Z.of_nat (v_i st))) bsc Ptrofs.zero n (Vptr pool (Ptrofs.repr oc)) t m' vr
                 Hr Hf Hnd Hg Hgl Hcm (Hinv_cur _ m HI) L8 Hln H13 H4 H5 H10 Hev)
       as [E0 | (k & fs' & -> & Hk' & -> & Lbc & R' & F' & G' & U & HF)].
-    { exfalso. exact (Hfr m st w fl fs HI Hst HQs Hw Ho Hfl Hf E0). }
+    { exfalso. destruct (Hfr m st w fl fs HI Hst HQs Hw Ho Hfl Hf) as (k0 & fs0 & E1 & _). rewrite E0 in E1. discriminate E1. }
+    assert (HFr : SpawnOw.fresh G pool m rs k).
+    { destruct (Hfr m st w fl (k :: fs') HI Hst HQs Hw Ho Hfl Hf) as (k0 & fs0 & E1 & F). injection E1 as <- _. exact (F la rs Hla Hr). }
     assert (Hne : k <> kc).
     { intros ->. apply (nd_app_disj _ _ kc Hnd Hkc). left. reflexivity. }
     assert (Vc : Vcmd m' (v_s st) (v_i st + 3)).
@@ -7796,7 +7808,7 @@ Section Link.
     - exact (V_mk m' st (v_s st) (v_i st + 3) (v_k st) Vc HS').
     - split; [ | left; reflexivity ].
       refine (Hinv_succ _ _ _ _ Hst HQs Hl (or_introl eq_refl) (ncn_op _ _ _ Hw Ho ltac:(discriminate) ltac:(discriminate) ltac:(discriminate) ltac:(discriminate)) _).
-      exact (Hk m st w la fl bpg c bsc n rs k fs' m' HI Hst HQs Hw Ho Hla Hfl Hbpg Hc2 Hbsc Hn0 Hr Hf Hk' R' F' G' U HF Vc).
+      exact (Hk m st w la fl bpg c bsc n rs k fs' t _ m' HI Hst HQs Hw Ho (ex_intro _ b (conj Hsb Hcm)) Hev HFr Hla Hfl Hbpg Hc2 Hbsc Hn0 Hr Hf Hk' R' F' G' U HF Vc).
   Qed.
 
   (* ---- SPAWN_WATER_DROPLET (opcode 0x37 = 55): the REAL
@@ -7836,15 +7848,21 @@ Section Link.
   Definition wd_free : Prop := forall m st w fl fs,
     INV st m -> In st vm_tab -> Qs st -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 55 ->
     Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl ->
-    OW.free_list m pool fl = Some fs -> fs <> [].
+    OW.free_list m pool fl = Some fs ->
+    exists k fs', fs = k :: fs'
+      /\ forall la rs, Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
+           OW.rings m pool la = Some rs -> SpawnOw.fresh G pool m rs k.
 
   Definition wd_dp : Prop := forall s m p bp,
     INV s m -> In p dparams -> Genv.find_symbol G p = Some bp ->
     exists bwd, Genv.find_symbol G behavior_data._bhvWaterDroplet = Some bwd
       /\ Mem.load Mint32 m bp 4 = Some (Vptr bwd Ptrofs.zero).
 
-  Definition wd_keep : Prop := forall m st w la fl bpg bwd n rs k fs' m',
+  Definition wd_keep : Prop := forall m st w la fl bpg bwd n rs k fs' t vr m',
     INV st m -> In st vm_tab -> Qs st -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 55 ->
+    Vcmd m (v_s st) (v_i st) ->
+    eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_spawn_water_droplet) [] t m' vr ->
+    SpawnOw.fresh G pool m rs k ->
     Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
     Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl ->
     Genv.find_symbol G area._gObjParentGraphNode = Some bpg ->
@@ -7902,7 +7920,9 @@ Section Link.
                 (Vptr pool (Ptrofs.repr oc)) t m' vr
                 Hr Hf Hnd Hg Hgl Hcm (Hinv_cur _ m HI) L4 P4 Hln H13 H4 H5 H10 Hev)
       as [E0 | (k & fs' & -> & Hk' & -> & Lbc & R' & F' & G' & U & HF)].
-    { exfalso. exact (Hfr m st w fl fs HI Hst HQs Hw Ho Hfl Hf E0). }
+    { exfalso. destruct (Hfr m st w fl fs HI Hst HQs Hw Ho Hfl Hf) as (k0 & fs0 & E1 & _). rewrite E0 in E1. discriminate E1. }
+    assert (HFr : SpawnOw.fresh G pool m rs k).
+    { destruct (Hfr m st w fl (k :: fs') HI Hst HQs Hw Ho Hfl Hf) as (k0 & fs0 & E1 & F). injection E1 as <- _. exact (F la rs Hla Hr). }
     assert (Hne : k <> kc).
     { intros ->. apply (nd_app_disj _ _ kc Hnd Hkc). left. reflexivity. }
     assert (Vc : Vcmd m' (v_s st) (v_i st + 2)).
@@ -7923,7 +7943,7 @@ Section Link.
     - exact (V_mk m' st (v_s st) (v_i st + 2) (v_k st) Vc HS').
     - split; [ | left; reflexivity ].
       refine (Hinv_succ _ _ _ _ Hst HQs Hl (or_introl eq_refl) (ncn_op _ _ _ Hw Ho ltac:(discriminate) ltac:(discriminate) ltac:(discriminate) ltac:(discriminate)) _).
-      exact (Hk m st w la fl bpg bwd n rs k fs' m' HI Hst HQs Hw Ho Hla Hfl Hbpg Hbwd Hn0 Hr Hf Hk' R' F' G' U HF Vc).
+      exact (Hk m st w la fl bpg bwd n rs k fs' t _ m' HI Hst HQs Hw Ho (ex_intro _ b (conj Hsb Hcm)) Hev HFr Hla Hfl Hbpg Hbwd Hn0 Hr Hf Hk' R' F' G' U HF Vc).
   Qed.
 
   (* ---- ANIMATE (opcode 0x28 = 40): the REAL bhv_cmd_animate ----
@@ -8013,13 +8033,13 @@ Section Link.
 
   Definition an_post (m m1 : mem) (w : Z) : Prop :=
     m1 = m
-    \/ exists bt ot va v1 v2 v3 ma mb mc,
+    \/ exists bt ot va v1 v3 ma mb mc,
          Mem.load Mint32 m pool (oc + 136 + 4 * 38) = Some (Vptr bt ot)
          /\ Mem.loadv Mint32 m (Vptr bt (Ptrofs.add ot (Ptrofs.mul (Ptrofs.repr 4)
                                                        (Ptrofs.of_ints (Int.repr (byte2 w)))))) = Some va
          /\ Mem.store Mint32 m pool (oc + 56 + 4) va = Some ma
          /\ Mem.store Mint16signed ma pool (oc + 56 + 8) v1 = Some mb
-         /\ Mem.store Mint32 mb pool (oc + 56 + 16) v2 = Some mc
+         /\ Mem.store Mint32 mb pool (oc + 56 + 16) (Vint Int.zero) = Some mc
          /\ Mem.store Mint16signed mc pool (oc + 56 + 2) v3 = Some m1.
 
   Lemma hd_animate : forall m st w t m' vr,
@@ -8110,10 +8130,10 @@ Section Link.
     apply RA.seq_inv in Y11 as [(u13 & ke13 & n13 & u14 & Y13 & Y14) | (Y13 & Xn)]; [ | kill_sq Y13 Xn ].
     assert (Hpost : an_post m mm5 (Int.unsigned n) /\ (cur mm5) /\ Mem.load Mint32 mm5 bc 0 = Mem.load Mint32 m bc 0
                     /\ forall z, oc + 460 <= z -> Mem.load Mint32 mm5 pool z = Mem.load Mint32 m pool z).
-    { destruct Hgi as [-> | (va' & w1 & w2' & w3 & ma & mb & mc & Lva' & S1 & S2 & S3 & S4)].
+    { destruct Hgi as [-> | (va' & w1 & w3 & ma & mb & mc & Lva' & S1 & S2 & S3 & S4)].
       - split; [ left; reflexivity | split; [ exact Hc | split; [ reflexivity | intros; reflexivity ] ] ].
       - destruct (an_stores _ _ _ _ _ _ _ _ _ S1 S2 S3 S4) as (Hc1 & Hb1 & Hp1).
-        split; [ right; exists bt, ot, va', w1, w2', w3, ma, mb, mc | split; [ exact (Hc1 Hc) | split; [ exact Hb1 | exact Hp1 ] ] ].
+        split; [ right; exists bt, ot, va', w1, w3, ma, mb, mc | split; [ exact (Hc1 Hc) | split; [ exact Hb1 | exact Hp1 ] ] ].
         exact (conj Lva (conj Lva' (conj S1 (conj S2 (conj S3 S4))))). }
     destruct Hpost as (Hpost & Hc5 & Hb5 & Hp5).
     assert (Lc : Mem.load Mint32 mm5 bc 0 = Some (Vptr b (Ptrofs.repr (4 * Z.of_nat (v_i st))))) by (rewrite Hb5; exact Hcm).

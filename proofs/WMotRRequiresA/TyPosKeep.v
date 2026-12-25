@@ -82,14 +82,15 @@ Lemma mario_sp : In OW.MARIOS OW.sp_scripts.
 Proof. destruct (ps_sp _ ps_mario) as [X | X]; [ vm_compute in X; discriminate X | exact X ]. Qed.
 
 (* ---------------------------------------------------------------------- *)
-(* 1. obj_w across a change of slot k0's [160, 172) and [304, 308)        *)
+(* 1. obj_w across a change of slot k0's [160,172), [236,240), [304,308)   *)
 (* ---------------------------------------------------------------------- *)
 Section TPB.
   Variables (m m' : mem) (ge : genv) (pool : block) (k0 : Z).
 
-  (* the pool unchanged at every slot's bytes, except k0's [160, 172) and [304, 308) *)
+  (* the pool unchanged at every slot's bytes, except k0's [160, 172), [236, 240) and [304, 308) *)
   Hypothesis Kd : forall ch k off, 0 <= off -> off + size_chunk ch <= OW.OSZ ->
-    (k <> k0 \/ ((off + size_chunk ch <= 160 \/ 172 <= off) /\ (off + size_chunk ch <= 304 \/ 308 <= off))) ->
+    (k <> k0 \/ ((off + size_chunk ch <= 160 \/ 172 <= off) /\ (off + size_chunk ch <= 304 \/ 308 <= off)
+                 /\ (off + size_chunk ch <= 236 \/ 240 <= off))) ->
     Mem.load ch m' pool (k * OW.OSZ + off) = Mem.load ch m pool (k * OW.OSZ + off).
   (* the position is kept at a slot running a script whose clauses read it *)
   Hypothesis HPOS : forall k x ch off, In x pos_scripts -> OW.runs ge pool m k x = true ->
@@ -109,7 +110,7 @@ Section TPB.
     OW.O_NCOLL, OW.O_COLLS, OW.O_BPARAMS, RAW_OFF in *; cbn [size_chunk]; lia.
 
   Lemma ld32_d : forall k off, 0 <= off -> off + 4 <= OW.OSZ ->
-    (k <> k0 \/ ((off + 4 <= 160 \/ 172 <= off) /\ (off + 4 <= 304 \/ 308 <= off))) ->
+    (k <> k0 \/ ((off + 4 <= 160 \/ 172 <= off) /\ (off + 4 <= 304 \/ 308 <= off) /\ (off + 4 <= 236 \/ 240 <= off))) ->
     OW.ld32 m' pool (k * OW.OSZ + off) = OW.ld32 m pool (k * OW.OSZ + off).
   Proof. intros k off A B C. unfold OW.ld32. rewrite !CM.load_eq. apply Kd; assumption. Qed.
 
@@ -383,7 +384,7 @@ Section TPB.
     (OW.ctr_s_ok ge m -> OW.ctr_s_ok ge m') ->
     (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
        Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
-    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab) -> Genv.find_symbol ge s = Some b ->
+    (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol ge s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
@@ -399,7 +400,7 @@ Section TPB.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh].
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -453,7 +454,7 @@ Section TPB.
       + intros k Hk. exact (coll_pin_d k (T4 k Hk)).
       + apply Kme; [ iow | vm_compute; reflexivity | exact T5 ].
       + apply Kme; [ iow | vm_compute; reflexivity | exact T6 ].
-    - exact (OW.scr_ok_ext ge m m' KSc Cscr).
+    - exact (OW.scr_ok_ext ge m m' (fun s b H => KSc s b (in_or_app _ _ _ (or_introl H))) Cscr).
     - (* Mario's flags, command and stack: off the hole *)
       intros k Hk Lg. rewrite Km in Lg.
       destruct (Cmact k Hk Lg) as ((f & Lf & Ef) & (b & Sb & (o & Lc) & Lst)).
@@ -528,6 +529,10 @@ Section TPB.
            split; [ exact Hj | split; [ apply runs_d | split; [ apply Kd; sd | exact (fun H => H) ] ] ]. }
       2: exact (rcount_d rs).
       intros c Hc Cc. exact (conj Hc (coin2_at_d c Cc)).
+    - (* BHV (2026-12-24): oBehavior, @524, off both holes *)
+      apply (OW.bhv_w_ext ge pool m m' rs rs); [ | | exact Cbh ].
+      + intros j Hj. split; [ exact Hj | apply Kd; sd ].
+      + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
   Qed.
 End TPB.
 (* ---------------------------------------------------------------------- *)
@@ -551,8 +556,10 @@ Section TP.
   Hypothesis Hch : size_chunk ch = 4.
   Hypothesis Hv : BhvStep.cvok (fun _ => False) ch v.
   Variable z0 : Z.
-  (* the type's cell, or one of the three position cells *)
-  Hypothesis Hz0 : z0 = k0 * OW.OSZ + 304 \/ (k0 * OW.OSZ + 160 <= z0 /\ z0 + 4 <= k0 * OW.OSZ + 172).
+  (* the type's cell, one of the three position cells, or oMoveFlags (@236,
+     field 25: DROP_TO_FLOOR; no clause names it, but PhiW frames Mario's and
+     his objects' bytes there) *)
+  Hypothesis Hz0 : z0 = k0 * OW.OSZ + 304 \/ ((k0 * OW.OSZ + 160 <= z0 /\ z0 + 4 <= k0 * OW.OSZ + 172) \/ z0 = k0 * OW.OSZ + 236).
   Hypothesis S : Mem.store ch g pool z0 v = Some m1.
 
   Lemma LO : forall ch' b z, b <> pool -> Mem.load ch' m1 b z = Mem.load ch' g b z.
@@ -565,7 +572,8 @@ Section TP.
   (* a cell of slot j, off k0's holes *)
   Lemma LPw : forall ch' z j, j * OW.OSZ <= z -> z + size_chunk ch' <= j * OW.OSZ + OW.OSZ ->
     (j <> k0 \/ ((z + size_chunk ch' <= k0 * OW.OSZ + 160 \/ k0 * OW.OSZ + 172 <= z)
-                 /\ (z + size_chunk ch' <= k0 * OW.OSZ + 304 \/ k0 * OW.OSZ + 308 <= z))) ->
+                 /\ (z + size_chunk ch' <= k0 * OW.OSZ + 304 \/ k0 * OW.OSZ + 308 <= z)
+                 /\ (z + size_chunk ch' <= k0 * OW.OSZ + 236 \/ k0 * OW.OSZ + 240 <= z))) ->
     Mem.load ch' m1 pool z = Mem.load ch' g pool z.
   Proof.
     intros ch' z j A B C. apply (Mem.load_store_other _ _ _ _ _ _ S). right. rewrite Hch.
@@ -575,7 +583,8 @@ Section TP.
   Qed.
 
   Lemma LPs : forall ch' k off, 0 <= off -> off + size_chunk ch' <= OW.OSZ ->
-    (k <> k0 \/ ((off + size_chunk ch' <= 160 \/ 172 <= off) /\ (off + size_chunk ch' <= 304 \/ 308 <= off))) ->
+    (k <> k0 \/ ((off + size_chunk ch' <= 160 \/ 172 <= off) /\ (off + size_chunk ch' <= 304 \/ 308 <= off)
+                 /\ (off + size_chunk ch' <= 236 \/ 240 <= off))) ->
     Mem.load ch' m1 pool (k * OW.OSZ + off) = Mem.load ch' g pool (k * OW.OSZ + off).
   Proof.
     intros ch' k off A B C. apply (LPw ch' _ k); [ lia | lia | ].
@@ -609,8 +618,8 @@ Section TP.
     intros E ch' off A B C. apply (Mem.load_store_other _ _ _ _ _ _ S). right. rewrite Hch, E. lia.
   Qed.
 
-  Lemma LP : k0 * OW.OSZ + 160 <= z0 /\ z0 + 4 <= k0 * OW.OSZ + 172 -> forall ch' off, 0 <= off -> off + size_chunk ch' <= OW.OSZ ->
-    off + size_chunk ch' <= 160 \/ 172 <= off ->
+  Lemma LP : (k0 * OW.OSZ + 160 <= z0 /\ z0 + 4 <= k0 * OW.OSZ + 172) \/ z0 = k0 * OW.OSZ + 236 -> forall ch' off, 0 <= off -> off + size_chunk ch' <= OW.OSZ ->
+    (off + size_chunk ch' <= 160 \/ 172 <= off) /\ (off + size_chunk ch' <= 236 \/ 240 <= off) ->
     Mem.load ch' m1 pool (k0 * OW.OSZ + off) = Mem.load ch' g pool (k0 * OW.OSZ + off).
   Proof.
     intros E ch' off A B C. apply (Mem.load_store_other _ _ _ _ _ _ S). right. rewrite Hch. lia.
@@ -689,7 +698,7 @@ Section TP.
       (exists tv, z0 = k0 * OW.OSZ + 304 /\ ch = Mint32 /\ v = Vint tv
          /\ In (Int.unsigned tv) wmotr_interact_types /\ Int.unsigned tv <> INTERACT_POLE
          /\ (Int.unsigned tv = INTERACT_CANNON_BASE <-> OW.runs G pool g k0 OW.CANS = true))
-      \/ ((k0 * OW.OSZ + 160 <= z0 /\ z0 + 4 <= k0 * OW.OSZ + 172)
+      \/ (((k0 * OW.OSZ + 160 <= z0 /\ z0 + 4 <= k0 * OW.OSZ + 172) \/ z0 = k0 * OW.OSZ + 236)
           /\ (forall s, In s OW.sp_scripts -> OW.runs G pool g k0 s = false)
           /\ OW.runs G pool g k0 OW.REDS = false).
 
@@ -980,9 +989,9 @@ Section TP.
       intros b Hs ch' z. apply (LOs _ b ch' z Hs); vm_compute; discriminate. }
     assert (Kbm : forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
               Mem.load Mint32 m1 bm z = Mem.load Mint32 g bm z) by (intros z _; apply LObm).
-    assert (KSc : forall s b, In s (map v_s vm_tab) -> Genv.find_symbol G s = Some b ->
+    assert (KSc : forall s b, In s (map v_s vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol G s = Some b ->
               forall ch' z, Mem.load ch' m1 b z = Mem.load ch' g b z).
-    { intros s b Hin Hs ch' z. destruct (ObjExit.scr_ids_ne s Hin) as (_ & N2). exact (LOs s b ch' z Hs N2). }
+    { intros s b Hin Hs ch' z. destruct (ObjExit.scr_ids_ne3 s Hin) as (_ & N2). exact (LOs s b ch' z Hs N2). }
     exact (obj_w_tp g m1 G pool k0 LPs HPOS HTY Hpool bm K KS KC Kbm KSc How).
   Qed.
 

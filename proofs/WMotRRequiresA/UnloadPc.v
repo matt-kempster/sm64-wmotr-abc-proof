@@ -412,10 +412,10 @@ Section UP.
       - exact LDy.
       - intros z _. apply LBM.
       - intros s b Hin Hs ch z. apply (LGs s b Hs).
-        + assert (A : forallb (fun g => negb (existsb (Pos.eqb g) UnloadOw.unl_gids)) (map BhvVM.v_s BhvVM.vm_tab) = true)
+        + assert (A : forallb (fun g => negb (existsb (Pos.eqb g) UnloadOw.unl_gids)) (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) = true)
             by (vm_compute; reflexivity).
           exact (proj1 (negb_true_iff _) (proj1 (forallb_forall _ _) A s Hin)).
-        + assert (A : forallb (fun g => negb (existsb (Pos.eqb g) UnloadObj.ws_u)) (map BhvVM.v_s BhvVM.vm_tab) = true)
+        + assert (A : forallb (fun g => negb (existsb (Pos.eqb g) UnloadObj.ws_u)) (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) = true)
             by (vm_compute; reflexivity).
           exact (proj1 (negb_true_iff _) (proj1 (forallb_forall _ _) A s Hin)).
       - exact Ku. }

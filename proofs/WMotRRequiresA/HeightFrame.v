@@ -78,7 +78,7 @@ From SM64.Proofs.WMotRRequiresA Require PoleXc PoleCasesT LsContract AudioInv.
 From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld PlatformKeep PollFlank.
 From SM64.Proofs.WMotRRequiresA Require LevelGvars LevelFlank LevelKeep PollKeep MidKeep CamRows MplatKeep ClearKeep ObjStores.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjWorld ObjLoop ObjStepSplit BhvVM UnloadKeep UnloadRows UnloadPc UnloadSi.
-From SM64.Proofs.WMotRRequiresA Require CollWalk DebugKeep BlindKeep BhvStep ObjStep.
+From SM64.Proofs.WMotRRequiresA Require CollWalk DebugKeep BlindKeep BhvStep ObjStep SpawnRow.
 From SM64.Generated Require object_list_processor area platform_displacement.
 From SM64.Proofs Require OsDmaFloor LptBody ObjExtBodies UpdateCameraBody.
 From SM64.Proofs Require Import HeightInvariant HeightBudgetArith HeightMoveCatalog WMotRLevel
@@ -1582,6 +1582,9 @@ Section HeightLinked12.
   Hypothesis Hobj_cou_nt : mario_hole lp bm MWF Phi -> ObjStep.cou_keeps lp bm bc oc0 SafeB ObjLoop.nt_ls.
   Lemma HSafeB_scr : forall b, BhvStep.scr_b lp b -> SafeB b.
   Proof. exact (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB HSafeB_syms)). Qed.
+  Lemma HSafeB_gs : forall x b, CensusV2.mem_id x SpawnBodies.sb_gs = true ->
+    Genv.find_symbol (lp_ge lp) x = Some b -> SafeB b.
+  Proof. exact (SpawnRow.gs_safe lp SafeB HSafeB_syms). Qed.
   Lemma Hobj_step_rest_nonterrain : mario_hole lp bm MWF Phi ->
     ObjStepSplit.step_rest_row (lp_ge lp) bm Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
       object_list_processor.f_update_objects_starting_at
@@ -1589,16 +1592,16 @@ Section HeightLinked12.
       object_list_processor.f_update_objects_during_time_stop.
   Proof.
     intros Hh. pose proof (Hobj_cou_nt Hh) as K. split.
-    - exact (ObjStep.rest_sa lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr ObjLoop.nt_ls K).
-    - exact (ObjStep.rest_ts lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr ObjLoop.nt_ls K).
+    - exact (ObjStep.rest_sa lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gs ObjLoop.nt_ls K).
+    - exact (ObjStep.rest_ts lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gs ObjLoop.nt_ls K).
   Qed.
   Lemma Hobj_step_rest_terrain :
     ObjStepSplit.ter_rest_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_starting_at
     /\ ObjStepSplit.ter_rest_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_during_time_stop.
   Proof.
     destruct Hobj_ter_ctr as (C1 & C2). split.
-    - exact (ObjStep.ter_rest_sa lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr Hobj_cou_t C1).
-    - exact (ObjStep.ter_rest_ts lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr Hobj_cou_t C2).
+    - exact (ObjStep.ter_rest_sa lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gs Hobj_cou_t C1).
+    - exact (ObjStep.ter_rest_ts lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gs Hobj_cou_t C2).
   Qed.
   (* the step rows ObjLoop's walk reads, reassembled *)
   Lemma Hobj_step_terrain :
@@ -1771,7 +1774,7 @@ Section HeightLinked12.
        Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z)
     /\ PollKeep.surf_keep m m' (lp_ge lp)
     (* 2026-11-03: the script blocks (ow_scr) *)
-    /\ (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab) -> Genv.find_symbol (lp_ge lp) s = Some b ->
+    /\ (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol (lp_ge lp) s = Some b ->
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z).
   Proof.
     intros m m' Hc Hok Hphi.
@@ -1810,7 +1813,7 @@ Section HeightLinked12.
       exact (PollKeep.fx_obj_w lp bm Hbm_sym LevelGvars.lvl_safe_gvars m m'
                (RenderKeep.avoid_of PollKeep.ow_ids LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity))
                ltac:(vm_compute; reflexivity)
-               (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab) LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity)) Hfx How).
+               (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity)) Hfx How).
     - pose proof (RenderKeep.phiw_surf_apart lp bm LevelGvars.level_gvars m Hphi) as Hsa.
       destruct (LevelKeep.post_split lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hdma_floor
                   m m' update_camera_ok_linked12 Hcam_phi Hc Hsa Hok Hphi)
@@ -1818,12 +1821,12 @@ Section HeightLinked12.
       apply (PollKeep.fx_obj_w lp bm Hbm_sym LevelGvars.level_gvars m2 m'
                (RenderKeep.avoid_of PollKeep.ow_ids LevelGvars.level_gvars ltac:(vm_compute; reflexivity))
                ltac:(vm_compute; reflexivity)
-               (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab) LevelGvars.level_gvars ltac:(vm_compute; reflexivity)) F2).
+               (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) LevelGvars.level_gvars ltac:(vm_compute; reflexivity)) F2).
       apply (Hcam_ow m1 m2 Cs Ok1 Ph1).
       exact (PollKeep.fx_obj_w lp bm Hbm_sym LevelGvars.lvl_safe_gvars m m1
                (RenderKeep.avoid_of PollKeep.ow_ids LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity))
                ltac:(vm_compute; reflexivity)
-               (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab) LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity)) F1 How).
+               (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) LevelGvars.lvl_safe_gvars ltac:(vm_compute; reflexivity)) F1 How).
   Qed.
   Notation Hlvl_ow := lvl_ow_linked12.
   (* PROVED (2026-10-26): Mario's render call keeps the object world.  By
@@ -1880,7 +1883,7 @@ Section HeightLinked12.
     - (* the scripts (ow_scr): no render global, not the pool *)
       intros s b Hin Hs ch z. apply LD.
       + apply (render_sym_apart s b Hs).
-        exact (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab) RenderAnim.render_gvars
+        exact (RenderKeep.avoid_of (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) RenderAnim.render_gvars
                  ltac:(vm_compute; reflexivity) s Hin).
       + left. intro E. subst b.
         assert (Es : s = object_list_processor._gObjectPool)

@@ -1177,7 +1177,7 @@ without pressing A".*
   `copy_mario_state_to_object` stores oPosY := pos[1] (the key keep);
   bhvMario words 7 and 11 (`try_print_debug_mario_level_info`,
   `try_do_mario_debug_object_spawn`) not writing it; every live residual
-  native site not writing gMarioObject's oPosY. `dtf_keep` stays open; it
+  native site not writing gMarioObject's oPosY. `dtf_keep` is proved (M25); it
   asks nothing at Mario's slot (`NativeSweep.mario_no_dtf`). Row 0.3's
   assumption (Mario object y = pos[1] at collision time) is NOT proved.
   **RED COIN #2 2026-11-29 (C3: clause ADDED, boot-checked, keeps OPEN;
@@ -1275,6 +1275,8 @@ without pressing A".*
   0) and word 11 (`try_do_mario_debug_object_spawn`, guard false at
   page 0; only its local is allocated and freed).
   `NativeSweep.native_res_of_open` rebuilds the full row.
+  **M26 2026-12-24: 25 dead, 51 open** (bhvShallowWaterSplash's site joined the dead;
+  `ObjWorld.water_cut`; the open `bhv_mario_update` must show it spawns no water spawner).
   **C11 2026-11-30: a third site PROVED (52 open).** bhvPoleGrabbing
   word 9, `bhv_pole_base_loop` (`NativeDone.pole_keep`): walked on the
   link with `cur_obj_push_mario_away` (`PoleNative.pole_eff`), it stores
@@ -1749,11 +1751,14 @@ without pressing A".*
   POSITIVE: the current slot's behavior @524 is a valid pointer, and bhvHauntedChair /
   bhvMadPiano / bhvMessagePanel are linked, valid and in other blocks. The three real
   cur_obj_has_behavior calls then return 0, and only the cursor moves (Pfr).
-  **FOUND (2026-12-06 M22/M23): `begin_ok` ranges over phantom oBehavior values** -- true of
-  real states (@524 holds the spawned script's address) but obj_w pins nothing at @524, so
-  it is not derivable. Fix designed (an `ow_bhv` clause: every listed slot's @524 is a
-  `live_bhvs` symbol at offset 0), NOT threaded: in obj_w it would make 12 open rows ask
-  more (SKILL M23); still open. Its 95 states
+  **FOUND (2026-12-06 M22/M23), REPAIRED and PROVED (2026-12-24 M26): `begin_ok` ranged
+  over phantom oBehavior values** (obj_w pinned nothing at @524). obj_w now has `ow_bhv`:
+  every listed slot's @524 is a live script's block at offset 0, and the three compared
+  scripts are linked with a readable word 0; the start witness checks it (`ow_chk`: `bhv_b`,
+  `bh3_b`). `begin_ok` follows (`ObjStep.begin_g`). Newly asked, through INV_k, of 3 open
+  rows only: `native_res_on`, `pre_keep`, `post_keep`. `gsfr_w` gets the clause
+  at its end memory as a premise, PROVED from its own footprint (BhvKeep); the spawns'
+  keepers prove it (`SpawnOw.obj_w_spawn`). Its 95 states
   include bhvMario's head: at the start witness Mario is at bhvMario[0], so frame 1 really
   runs his init chain (SET_INT, OR_INT x2, SET_HITBOX 37/160 into @504/508, inside PhiW's
   Mario window). Those keeps are discharged against bhvMario's real VM states (clause sent
@@ -1833,7 +1838,8 @@ without pressing A".*
   the three RNG keeps, and `sfr_keep` as `gsfr_keep` (the ghost changes only what SFR'
   allows at g; every changed readable byte holds no pointer but into a script or a
   SafeB block; PV := SafeB). Still at INV_k (`rest_keeps`): `native_vals`,
-  `native_res`, the spawn keeps (sc_*, wd_*), `an_keep`, `dtf_ff`, `dtf_keep` (they
+  `native_res`, `sc_free` (`sc_keep`, `wd_free`, `wd_keep` PROVED M26, SpawnRow), `an_keep`, `dtf_ff`, `dtf_keep`
+  (M25: `sc_pre`, `wd_pre`, `wd_dp` and the last three PROVED, `ObjRows.rest_done`; they
   read cells through loaded pointers or run code the ghost does not follow by one
   store / one footprint). No new trust row: premises are restated about Pobjl
   memories, none added. **CHANGE (2026-11-07): `nvB` is READABLE-byte level.** A
@@ -1975,12 +1981,8 @@ without pressing A".*
   11 after M19: `srf27_keep` and `sri_keep` proved, HsKeep; 8 after M21: `hbm_keep`,
   `par51_ok`, `la_keep` proved; 6 after M22: `hbo_keep`, `lcd_keep` proved.
   2 after M24: `set42_keep`, `addf_keep`, `sumf_keep`, `sit_keep` proved, all true as
-  stated, TyPosKeep; left: `begin_ok`, `gsfr_keep`. `begin_ok`
-  stays open: TRUE of real states (oBehavior is the spawned script's address) but obj_w
-  pins nothing at @524 (only `is_bhv` tests read it), so over GP it quantifies over
-  phantom oBehavior values; discharging it needs a new obj_w clause (oBehavior = a live
-  script's block at offset 0) carried through every keeper and the spawn row, plus a
-  permission fact for the three compared symbols' blocks).
+  stated, TyPosKeep. 1 after M26: `begin_ok` proved from the new obj_w clause `ow_bhv`;
+  left: `gsfr_w` = `gsfr_keep` with that clause at its end memory as a proved premise).
   **FOUND FALSE (2026-11-09): `set42_keep`, so `Hobj_cou_nt` / `Hobj_cou_t`
   and both capstones that take them are VACUOUS.** bhvPoleGrabbing's word 2 is
   SET_INT(oInteractType, POLE); words 3-4 SET_HITBOX(80, 1500); word 5 calls
@@ -2129,11 +2131,16 @@ without pressing A".*
   floor-snapping 4 / 5 / 10). The parent is the running slot. Three pinned premises are
   added to `row_keeps`:
   - `sc_pre`: obj_w's rings / free list / ow_part / gfx links / list-array pointer, and
-    the running slot is a ring member.
+    the running slot is a ring member. PROVED (M25, `ObjStep.pre_g`), as are `wd_pre`
+    and `wd_dp` below.
   - `sc_free`: POOL EXHAUSTION, a NAMED residual. The free list is nonempty at a 0x1C
-    state. With it empty, create_object returns NULL and the stores through it are stuck.
-    No computed bound on live objects yet.
-  - `sc_keep`: INV survives the post-state child_real proves.
+    state. No computed bound on live objects yet, and INV admits the empty list.
+    CORRECTED (M25): with it empty the real `allocate_object` unloads the first object
+    of list 12 and reuses its slot (or loops forever if list 12 is empty). Not modeled.
+    STRONGER since M26: the list's head slot must also be `SpawnOw.fresh` (no
+    partition surface, no pole / cannon usedObj, not coin #2's parentObj names it).
+  - `sc_keep`: INV survives the handler's run. PROVED (M26, `SpawnRow.sc_k`). It was
+    false as stated before (m' was not tied to the run); restated with the run.
   No new trust row; the link symbols come from the linked program (`sc_syms`).
   **Row 55 SPAWN_WATER_DROPLET (2026-11-03): `row_spawn_water_droplet`, on the REAL
   handler.** `ObjDroplet.wd_real` walks bhv_cmd_spawn_water_droplet -> spawn_water_droplet
@@ -2142,11 +2149,15 @@ without pressing A".*
   random_f32_around_zero / find_water_level change only gRandomSeed16. The slot callees
   obj_scale / obj_translate_xz_random / obj_translate_xyz_random write only the new slot.
   Four pinned premises are added to `row_keeps`:
-  - `wd_pre`, `wd_free` (POOL EXHAUSTION, NAMED) and `wd_keep`, as for row 28.
+  - `wd_pre`, `wd_free` and `wd_keep`, as for row 28. PROVED VACUOUS (M26, `SpawnRow.wd_k`,
+    `wd_free_k`): the two 0x37 scripts are cut from the live scripts (`ObjWorld.water_cut`).
   - `wd_dp`: both reachable params (gShallowWaterSplash/WaveDropletParams) hold
     &bhvWaterDroplet at byte 4. The initializer says so (`dparams_init`) and no code
     writes them. It is batched for the StartTerrain recheck, like `ow_anim`.
-  NOTE, believed unreachable in WMotR (not used by the proof): the only 0x37 scripts are
+  NOTE, believed unreachable in WMotR. FOUND (M26): with them live, `wd_keep` was false
+  (the droplet is a water mover, barred from ring 12 by DRY12), as was `sc_keep` at
+  bhvBubbleParticleSpawner. `obj_w` now excludes all three scripts, so the open native
+  `bhv_mario_update` must prove the claim below. The only 0x37 scripts are
   bhvShallowWaterSplash / bhvShallowWaterWave. Their only spawn path is sParticleTypes,
   from Mario's particleFlags bits 8 / 12. Only play_sound_and_spawn_particles sets those
   bits, and only under `terrainSoundAddend == SOUND_TERRAIN_WATER << 16`.
@@ -2154,7 +2165,6 @@ without pressing A".*
   - The guard therefore needs floorHeight < -11010, but WMotR static vertex y lies in
     [-8191, 4542].
   - The other way to meet it is an sTerrainSounds entry of 2, and there is none.
-  Proving the row on the real code instead makes it hold either way.
   **Row 40 ANIMATE (2026-11-07): `row_animate`, on the REAL handler.** `hd_animate`
   walks bhv_cmd_animate. `ObjAnimate.goia_real` walks geo_obj_init_animation, including
   segmented_to_virtual's real body (the identity, TRUST 2.2). The run does one of two
@@ -2164,7 +2174,8 @@ without pressing A".*
     where animations is the slot's oAnimations), animFrame @64, animAccel @72 and
     animYTrans @58.
   Every value comes from the run itself. One pinned premise is added to `row_keeps`:
-  `an_keep`, which says INV survives those stores (`an_post`). No new trust row.
+  `an_keep`, which says INV survives those stores (`an_post`). No new trust row. PROVED 2026-12-24
+  (M25, `RestKeep.t_an`, `ObjStep.an_g`); `an_post` now records that animAccel is 0.
   **Row 30 DROP_TO_FLOOR (2026-11-07): `row_drop_to_floor`, on the REAL handler; every
   used opcode now has its row.** `hd_drop_to_floor` walks bhv_cmd_drop_to_floor:
   oPosX/Y/Z are read, find_floor_height(x, y + 200, z) runs, oPosY gets the result and
@@ -2177,6 +2188,7 @@ without pressing A".*
     partition arrays are allocated, and the partition lists are well formed and stay off
     the statics; this is ObjWorld's surface clause);
   - `dtf_keep`: INV survives `dtf_post`, which is the real run plus the two stores.
+  Both PROVED 2026-12-24 (M25, `RestKeep`, `ObjStep.dtf_g`).
   With 30 done, `used_done` checks used_ops ⊆ done_ops by vm. `dloop_done` and `seg` lost
   their "rows not yet proved" premise: the dispatch loop needs only `row_keeps`, premises
   about INV. No new trust row.

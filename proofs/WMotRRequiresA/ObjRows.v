@@ -27,10 +27,11 @@ From Coq Require Import ZArith List Lia Bool.
 From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Globalenvs Ctypes Clight.
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve MWFReal.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
-From SM64.Generated Require behavior_script behavior_data.
+From SM64.Generated Require behavior_script behavior_data object_list_processor area.
 From SM64.Proofs.WMotRRequiresA Require WMotRLevel WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require BhvStep ClearKeep ObjWorld ObjFamily ObjSelf ObjFrame.
-From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit.
+From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit BhvKeep.
+From SM64.Proofs.WMotRRequiresA Require ObjRing ObjMake ObjAlloc ObjCreate ObjOrigin ObjCopy ObjDroplet.
 From SM64.Proofs.WMotRRequiresA Require NativeSweep.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -1072,17 +1073,31 @@ Section Rows.
     /\ BhvStep.phys_keep pool oc GP8i Qk /\ BhvStep.la_keep lp pool oc GP8i Qk
     /\ BhvStep.lcd_keep lp pool oc GP8i Qk /\ BhvStep.scale_keep pool oc GP8i Qk /\ BhvStep.begin_ok lp pool oc GP8i Qk.
 
+  (* 2026-12-24: obj_w's oBehavior clause (ObjWorld.bhv_w, ow_bhv) at a
+     row's END memory is PROVED from the row's own footprint (BhvKeep.BW)
+     and handed to the row as a premise, so the clause adds nothing to
+     gsfr_keep's conclusion: gsfr_w is gsfr_keep with that premise, and
+     gsfr_of_w gives it back.  (The spawns: SpawnOw.obj_w_spawn.) *)
+  Notation BW := (BhvKeep.BW lp).
+  (* the slot is slot kk *)
+  Hypothesis Hock : exists kk, 0 <= kk < OW.NSLOT /\ oc = kk * OW.OSZ.
+
   (* 2026-11-29 (C7): native_res is asked at NativeSweep.open_sites only
-     (53 of its 79 sites): the 24 dead sites are vacuous and the done
+     (51 of its 79 sites): the 25 dead sites are vacuous and the done
      sites are PROVED (NativeDone.done_keep), rows_k's argument Kd *)
   Definition rest_keeps : Prop :=
     BhvStep.native_vals lp pool oc bcc INV Qk (fun _ => SafeB)
     /\ BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.open_sites
-    /\ BhvStep.sc_pre lp pool oc INV Qk /\ BhvStep.sc_free lp pool INV Qk
-    /\ BhvStep.sc_keep lp pool oc bcc INV Qk /\ BhvStep.wd_pre lp pool oc INV Qk
-    /\ BhvStep.wd_free lp pool INV Qk /\ BhvStep.wd_dp lp INV
-    /\ BhvStep.wd_keep lp pool oc bcc sb INV Qk /\ BhvStep.an_keep pool oc INV Qk
-    /\ BhvStep.dtf_ff lp INV /\ BhvStep.dtf_keep lp pool oc INV Qk.
+    /\ BhvStep.sc_free lp pool INV Qk.
+
+  (* M25: dropped from rest_keeps, PROVED (RestKeep; ObjStep.rest_g):
+     the spawns' entry facts, the droplet's params, ANIMATE,
+     DROP_TO_FLOOR.  2026-12-24: the spawns' keeps too, and wd_free (SpawnRow) *)
+  Definition rest_done : Prop :=
+    BhvStep.sc_keep lp pool oc bcc INV Qk /\ BhvStep.wd_keep lp pool oc bcc sb INV Qk
+    /\ BhvStep.wd_free lp pool INV Qk /\
+    BhvStep.sc_pre lp pool oc INV Qk /\ BhvStep.wd_pre lp pool oc INV Qk /\ BhvStep.wd_dp lp INV
+    /\ BhvStep.an_keep pool oc INV Qk /\ BhvStep.dtf_ff lp INV /\ BhvStep.dtf_keep lp pool oc INV Qk.
 
   (* the residual ghost keeps (2026-11-08): BILLBOARD's and
      DISABLE_RENDERING's (the s16 store into the slot's graph-node flags,
@@ -1153,8 +1168,22 @@ Section Rows.
     Mem.store Mfloat32 m pool (oc + 504) (Vsingle (Float32.of_int (Int.repr 37))) = Some m1 ->
     Mem.store Mfloat32 m1 pool (oc + 508) (Vsingle (Float32.of_int (Int.repr 160))) = Some m2 -> GP m2.
 
-  Definition ghost_keeps_r : Prop :=
-    BhvStep.begin_ok lp pool oc GPi Qk /\ gsfr_keep.
+  (* gsfr_keep with BW at the end memory (see above) *)
+  Definition gsfr_w : Prop := forall g g1 st, BW g1 -> GP g -> In st vm_tab -> Qk st ->
+    existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = false ->
+    Mem.unchanged_on (SFPn g) g g1 -> BhvStep.nvB (fun b => scr b \/ SafeB b) g g1 ->
+    Mem.nextblock g1 = Mem.nextblock g -> Pobjl g1 /\ X g1.
+
+  Lemma gsfr_of_w : gsfr_w -> gsfr_keep.
+  Proof.
+    intros K g g1 st HG Hst HQ Hsp U Hnv Hnb. refine (K g g1 st _ HG Hst HQ Hsp U Hnv Hnb).
+    pose proof HG as (HP & _). destruct Hock as (kk & Hkk & E). rewrite E in U.
+    destruct (BhvKeep.pobj_la lp bm bc0 oc0 SafeB g HP) as (la & Hla).
+    exact (BhvKeep.bw_sfp lp pool la Hpool Hla go kk g g1 Hkk U (sym_v g _ _ HG Hpool) (sym_v g _ _ HG Hla)
+             (BhvKeep.bw_P lp bm bc0 oc0 SafeB g HP)).
+  Qed.
+
+  Definition ghost_keeps_r : Prop := gsfr_w.
 
   (* the keeps PROVED in ObjStep (bb / dr: ObjGfl; setf / addi / ori /
      atex / home / phys: ObjFld + FieldWinCensus; scale: ObjFldLo, the
@@ -1169,7 +1198,8 @@ Section Rows.
      into window field 38), hbo (M22: HbKeep's hole widened to
      [504, 524), the 1-Up scripts' slots run no special script) and lcd
      (M22: LcdKeep, the lid's / box's own mesh into @536), set42 / addf /
-     sumf / sit (M24: TyPosKeep, the interact type and the position) are this
+     sumf / sit (M24: TyPosKeep, the interact type and the position) and
+     begin (2026-12-24: obj_w's bhv_w, BhvKeep / ObjStep.begin_g) are this
      lemma's arguments; ghost_keeps_r is what is still asked *)
 
   Lemma ghost_keeps_of : BhvStep.set_keep pool oc GPn Qk ->
@@ -1182,20 +1212,21 @@ Section Rows.
     BhvStep.par51_ok pool oc GPi Qk -> BhvStep.la_keep lp pool oc GPi Qk ->
     BhvStep.hbo_keep pool oc GPi Qk -> BhvStep.lcd_keep lp pool oc GPi Qk ->
     BhvStep.addf_keep pool oc GPc Qk -> BhvStep.sumf_keep pool oc GPi Qk -> BhvStep.sit_keep pool oc GPi Qk ->
+    BhvStep.begin_ok lp pool oc GPi Qk ->
     ghost_keeps_r -> ghost_keeps.
   Proof.
-    intros K16 K33 K53 K14 K15 K17 K52 K51 K45 K48 K50 K29 K19 K20 K21 K35 K51p K39 K43 K42 K13 K31 K47
-      (K0 & Ksfr).
+    intros K16 K33 K53 K14 K15 K17 K52 K51 K45 K48 K50 K29 K19 K20 K21 K35 K51p K39 K43 K42 K13 K31 K47 K0 Ksfrw.
+    pose proof (gsfr_of_w Ksfrw) as Ksfr.
     repeat (apply conj; [ eassumption | ]). exact Ksfr.
   Qed.
 
   Theorem rows_k : In st0 vm_tab -> ghost_keeps -> (v_s st0 = OW.CANS -> ghost_keeps_8) -> anc_keep -> home8_keep ->
-    lidp_keep -> rest_keeps -> BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_sites ->
+    lidp_keep -> rest_keeps -> rest_done -> BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_sites ->
     BhvStep.row_keeps lp go pool oc bcc sb INV Qk (fun _ => SafeB).
   Proof.
     intros H0 (K16 & K14 & K15 & K17 & K13 & K31 & K29 & K47 & K20 & K21 & K19 & K51p & K51 & K52 & K33 & K53
             & K35 & K43 & K45 & K48 & K39 & K42 & K50 & K0 & Ksfr) K8 Kanc Khome Klid
-           (Kv & Kro & Kc1 & Kc2 & Kc3 & Kw1 & Kw2 & Kw3 & Kw4 & Kan & Kd1 & Kd2) Kd.
+           (Kv & Kro & Kc2) (Kc3 & Kw4 & Kw2 & Kc1 & Kw1 & Kw3 & Kan & Kd1 & Kd2) Kd.
     pose proof (NativeSweep.native_res_of_open lp pool oc bcc INV (v_s st0) Kro Kd) as Kr.
     (* the keeps at GPx / GPxn *)
     assert (X16 : BhvStep.set_keep pool oc GPxn Qk).
@@ -1325,7 +1356,7 @@ Section Rows.
     refine (conj (Kw4) _).
     refine (conj (Kan) _).
     refine (conj (Kd1) _).
-    exact Kd2.
+    exact (Kd2).
   Qed.
 End Rows.
 

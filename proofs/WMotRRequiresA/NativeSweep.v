@@ -8,12 +8,12 @@
 (* site: every CALL_NATIVE word of a special script, every native without  *)
 (* a nullary SFR' entry at a generic script.  79 sites (res_sites).        *)
 (*                                                                         *)
-(* 1 DEAD sites (24 since 2026-11-25, dead_sites_value; 11 before): the    *)
+(* 1 DEAD sites (25 since 2026-12-24, 24 since 2026-11-25, 11 before): the *)
 (*   script is not in ObjWorld.live_bhvs (a cut exclamation-box content,   *)
-(*   the jumping box, or -- C1, 2026-11-25 -- a star-family script).  Qfam *)
+(*   the jumping box, a star-family script, or a water spawner).  Qfam     *)
 (*   contains In (v_s st) live_bhvs, so the row's premise Qs st is false   *)
 (*   there (dead_site_vacuous, proved): TRUE, nothing asked.               *)
-(* 2 LIVE sites (55; 51 natives): the real surface.  For the SCRIPT clause *)
+(* 2 LIVE sites (54; 50 natives): the real surface.  For the SCRIPT clause *)
 (*   (obj_w: every slot runs a live script) the detector unlive_reach      *)
 (*   lists the non-live behaviors in a native's reference closure (over    *)
 (*   the generated ASTs).  Five natives reach one (unlive_reach_value):    *)
@@ -28,7 +28,7 @@
 (*   - since the star-family cut (section 5): bhv_hidden_red_coin_star_    *)
 (*     loop, bhv_hidden_red_coin_star_init, bhv_mario_update.  Each now    *)
 (*     carries, inside native_res, "spawns no star-family member": OPEN.   *)
-(*   For the other 46 natives no spawn can leave live_bhvs.                *)
+(*   For the other 45 natives no spawn can leave live_bhvs.                *)
 (* 3 red_ok's "no slot is a bhvStarSpawnCoordinates": only two live        *)
 (*   residual natives reach that behavior (star_reach_value):              *)
 (*   bhv_hidden_red_coin_star_loop and bhv_mario_update.                   *)
@@ -69,7 +69,7 @@ Definition SSC : ident := ident_of_string "bhvStarSpawnCoordinates".
 
 Lemma sweep_counts :
   (List.length res_sites, List.length dead_sites, List.length live_sites, List.length live_res_natives)
-  = (79, 24, 55, 51)%nat.
+  = (79, 25, 54, 50)%nat.
 Proof. vm_compute. reflexivity. Qed.
 
 (* 2026-11-25: the 13 star-family sites joined the 11 (section 5) *)
@@ -90,6 +90,7 @@ Lemma dead_sites_value : map sname dead_sites =
    ("bhvStarSpawnCoordinates", 4%nat, "bhv_star_spawn_init");
    ("bhvStarSpawnCoordinates", 2%nat, "bhv_collect_star_init");
    ("bhvSpawnedStarNoLevelExit", 6%nat, "bhv_spawned_star_loop");
+   ("bhvShallowWaterSplash", 7%nat, "bhv_shallow_water_splash_init");
    ("bhvSingleCoinGetsSpawned", 11%nat, "bhv_spawned_coin_loop");
    ("bhvSingleCoinGetsSpawned", 3%nat, "bhv_spawned_coin_init");
    ("bhvCelebrationStar", 5%nat, "bhv_celebration_star_loop");
@@ -171,7 +172,7 @@ Definition closed_native (f : ident) : bool :=
 Lemma reach_counts :
   (List.length (filter closed_native live_res_natives),
    List.length (filter spawns live_res_natives),
-   List.length (filter sees_mario live_res_natives)) = (6, 38, 19)%nat.
+   List.length (filter sees_mario live_res_natives)) = (6, 37, 19)%nat.
 Proof. vm_compute. reflexivity. Qed.
 (* (before the 2026-11-25 star-family cut: (12, 42, 22) of 62) *)
 
@@ -249,6 +250,17 @@ Lemma star_fam_referrers :
   ["general_star_dance_handler"; "spawn_star"; "act_exit_land_save_dialog"; "act_end_waving_cutscene";
    "act_unlocking_key_door"; "act_unlocking_star_door"; "end_peach_cutscene_spawn_peach"; "bhvSpawnedStar";
    "bhv_spawn_star_no_level_exit"; "bhv_hidden_red_coin_star_init"]%string.
+Proof. vm_compute. reflexivity. Qed.
+
+(* 5b (2026-12-24) the water spawners (ObjWorld.water_cut): one live native
+   can spawn one, through sParticleTypes; it carries, inside native_res,
+   "spawns no water spawner": OPEN *)
+Definition in_water (x : ident) : bool := existsb (Pos.eqb x) ObjWorld.water_cut.
+Lemma water_spawners_value :
+  map string_of_ident (filter (fun f => existsb in_water (closure_of [f])) live_res_natives) = ["bhv_mario_update"]%string.
+Proof. vm_compute. reflexivity. Qed.
+Lemma water_referrers :
+  map string_of_ident (filter (fun x => existsb in_water (refs_of x)) wmotr_closure) = ["sParticleTypes"]%string.
 Proof. vm_compute. reflexivity. Qed.
 
 (* 6 (2026-11-25) THE CANNON-UNLOCKED BIT.  Not pinned, and not pinnable:
@@ -439,11 +451,11 @@ Definition open_sites : list site :=
   filter (fun x => match x with (s, i, f) =>
             negb (BhvStep.nsite_in dead_sites s i f || BhvStep.nsite_in done_sites s i f) end) res_sites.
 
-(* 79 = 24 dead + 3 done + 52 open; the done sites are live special sites *)
+(* 79 = 25 dead + 3 done + 51 open; the done sites are live special sites *)
 Lemma open_counts :
   (List.length open_sites, map sname done_sites,
    forallb (fun x => existsb (site_eqb x) (filter (fun x => sp (fst (fst x))) live_sites)) done_sites)
-  = (52%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
+  = (51%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
               ("bhvMario", 11%nat, "try_do_mario_debug_object_spawn");
               ("bhvPoleGrabbing", 9%nat, "bhv_pole_base_loop")]%string, true).
 Proof. vm_compute. reflexivity. Qed.

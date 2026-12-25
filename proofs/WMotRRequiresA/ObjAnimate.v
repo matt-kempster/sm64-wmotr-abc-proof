@@ -181,11 +181,11 @@ Section GOIA.
     eval_funcall function_entry2 ge m (Internal GN.f_geo_obj_init_animation) [Vptr gb go; a2] t m' vr ->
     exists ab ao, a2 = Vptr ab ao /\
     (m' = m
-    \/ exists va v1 v2 v3 m1 m2 m3,
+    \/ exists va v1 v3 m1 m2 m3,
          Mem.loadv Mint32 m (Vptr ab ao) = Some va
          /\ Mem.store Mint32 m gb (AIo go 4) va = Some m1
          /\ Mem.store Mint16signed m1 gb (AIo go 8) v1 = Some m2
-         /\ Mem.store Mint32 m2 gb (AIo go 16) v2 = Some m3
+         /\ Mem.store Mint32 m2 gb (AIo go 16) (Vint Int.zero) = Some m3
          /\ Mem.store Mint16signed m3 gb (AIo go 2) v3 = Some m').
   Proof.
     intros m gb go a2 t m' vr H.
@@ -249,7 +249,8 @@ Section GOIA.
     (* animAccel = 0; animYTrans = 0 *)
     all: apply RA.seq_inv in Y6 as [(u11 & ke11 & n11 & u12 & Y11 & Y12) | (Y11 & Xn)];
       [ | exfalso; exact (Xn (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ Y11 eq_refl)) ].
-    all: apply RA.assign_inv in Y11 as (bf3 & of3 & bff3 & w3 & w3' & Lc & _ & _ & Ac & -> & _).
+    all: apply RA.assign_inv in Y11 as (bf3 & of3 & bff3 & w3 & w3' & Lc & Ew3 & Cw3 & Ac & -> & _).
+    all: apply RA.ev_const in Ew3; subst w3; cbn in Cw3; injection Cw3 as <-.
     all: apply (lv_fld2 _ _ _ _ _ _ _ _ _ _ _ _ _ _ fo_ai fo_aa) in Lc as (oc0 & Eoc & -> & ->).
     all: getn Eoc; injection Eoc as <- <-.
     all: pose proof (RA.store_by_value _ tint _ _ _ _ _ _ Mint32 eq_refl eq_refl Ac) as S3.
@@ -257,7 +258,7 @@ Section GOIA.
     all: apply (lv_fld2 _ _ _ _ _ _ _ _ _ _ _ _ _ _ fo_ai fo_ay) in Ly as (oy0 & Eoy & -> & ->).
     all: getn Eoy; injection Eoy as <- <-.
     all: pose proof (RA.store_by_value _ tshort _ _ _ _ _ _ Mint16signed eq_refl eq_refl Ay) as S4.
-    all: exists va, w2', w3', w4', n3, n5, n11.
+    all: exists va, w2', w4', n3, n5, n11.
     all: exact (conj La (conj S1 (conj S2 (conj S3 S4)))).
   Qed.
 End GOIA.

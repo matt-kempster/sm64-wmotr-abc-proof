@@ -84,7 +84,7 @@ Section UR.
   Lemma int_gstore : forall id bg ch z i m m2,
     Genv.find_symbol G id = Some bg -> ClearKeep.gs_ok id = true ->
     existsb (Pos.eqb id) PollKeep.ow_ids = false ->
-    existsb (Pos.eqb id) (map BhvVM.v_s BhvVM.vm_tab) = false ->
+    existsb (Pos.eqb id) (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) = false ->
     Mem.store ch m bg z (Vint i) = Some m2 -> Pc m -> Pc m2.
   Proof. exact (ClearKeep.gstore_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0). Qed.
 
@@ -111,7 +111,7 @@ Section UR.
     - intros b Hb ch' z'. apply LO. exact (ClearKeep.glob_ne_dyn G _ _ b Hg Hb).
     - intros z' _. apply LO. apply (NI _ _ Hbm_sym). vm_compute. reflexivity.
     - intros s b Hin Hs' ch' z'. apply LO. apply (NI s b Hs').
-      exact (ClearKeep.eqb_of_notin OLP._gCurrentObject (map BhvVM.v_s BhvVM.vm_tab) s ltac:(vm_compute; reflexivity) Hin).
+      exact (ClearKeep.eqb_of_notin OLP._gCurrentObject (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) s ltac:(vm_compute; reflexivity) Hin).
   Qed.
 
   (* THE ROWS (OPEN) *)
