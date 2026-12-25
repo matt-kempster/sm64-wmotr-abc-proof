@@ -1795,7 +1795,7 @@ Section FrameSplit.
     exec_stmt function_entry2 ge empty_env le m blk_flags_t t le' m' out ->
     coll_slots bm m -> coll_slots bm m'.
   Proof.
-    intros m HM (_ & _ & _ & Hmob & _ & Hf & _) le t le' m' out Hx Hsl.
+    intros m HM (_ & _ & Hmob & _ & Hf & _) le t le' m' out Hx Hsl.
     destruct (blk_flags_eff le m t le' m' out HM Hx) as (mb & mo & vv & _ & _ & _ & Hmo & Hst & _).
     destruct (Hmob mb mo Hmo) as (Hmod & _ & _).
     rewrite add_small in Hst by (unfold OBJ_SIZE in Hmod; lia).
