@@ -34,8 +34,8 @@ Local Open Scope Z_scope.
 
 (* the memory after the first real frame (StartTerrain.frame_g's own calls) *)
 Definition frame_mem (ge : genv) (m : mem) : option mem :=
-  let run := ex_call ge BootRun.world StartTerrain.FUEL in
-  let srun := ex_stmt ge BootRun.world StartTerrain.FUEL in
+  let run := ex_call ge BootRun.world FUEL in
+  let srun := ex_stmt ge BootRun.world FUEL in
   match run m (Internal sound_init.f_audio_game_loop_tick) [] with
   | Done (_, i1, _) =>
   match run i1 (Internal game_init.f_select_gfx_pool) [] with
