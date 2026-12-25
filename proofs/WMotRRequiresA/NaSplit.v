@@ -82,7 +82,8 @@
 (*     breakable (MpiBreak), cap (MpiCap), text (MpiText) and              *)
 (*     check_kick_or_punch_wall (MpiWall), all proved.                     *)
 (*   - mario_execute_stationary_action, _object_action, _cutscene_action    *)
-(*     (2026-12-24, StatSplit.sta_row / obj_row / cut_row): the same, and   *)
+(*     (2026-12-24, StatSplit.sta_row / obj_row / cut_row): the same (walked *)
+(*     cases: StRow.st_done), and                                          *)
 (*     check_for_instant_quicksand is proved.                               *)
 (* ======================================================================= *)
 
@@ -99,7 +100,7 @@ From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMo
   NoAActions FrameCalls FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AirSplit AutoSplit ProRows BodyFrame.
 From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep LsContract CapAudio HitboxFrame HoleX AudioInv
-  LtwFrame SfRow MovSplit StatSplit MpiSplit MvRow MvCan FpuFloor ExtInert.
+  LtwFrame SfRow MovSplit StatSplit MpiSplit MvRow StRow MvCan FpuFloor ExtInert.
 From SM64.Proofs Require MarioModel.OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require Import CollSlots.
 (* UmiSplit: update_mario_inputs = footprinted prefix ; the real
@@ -593,9 +594,8 @@ Section NA.
        (StatSplit): the first two's cancels calls, one row per live case *)
     /\ StatSplit.sta_cancel_row lp bm MWF
     /\ StatSplit.obj_cancel_row lp bm MWF
-    /\ StatSplit.grp_case_rows lp bm MWF StatSplit.sta_case_list
-    /\ StatSplit.grp_case_rows lp bm MWF StatSplit.obj_case_list
-    /\ StatSplit.grp_case_rows lp bm MWF StatSplit.cut_case_list
+    (* but for the cases proved by a walk (StRow.st_done) *)
+    /\ StRow.st_rest_rows lp bm MWF
     (* 2026-12-24 (CollSlots): update_mario_inputs keeps "Mario's collided
        list = pool slots" and leaves the floor slack (its find_floor), which
        the interactions assume *)
@@ -1972,7 +1972,7 @@ Section NA.
 
   Theorem naFA_of_open : na_open_rows -> seg_call_rows_naFA lp bm MWF.
   Proof.
-    intros (Hop & Hmr & Hsc & Hoc & Hss & Hos & Hcs & _) f fd v Hin Hna Hnu Hr.
+    intros (Hop & Hmr & Hsc & Hoc & Hst & _) f fd v Hin Hna Hnu Hr.
     assert (Hc : In f ema_calls).
     { (* explicit instance: unifying against the computed call list hangs *)
       pose proof (proj2 (in_flat_map (fun o => match o with OCall f => [f] | _ => [] end)
@@ -2001,8 +2001,11 @@ Section NA.
       | exact (MovSplit.mov_row lp H12 bm MWF Hbm Hnoa Hwin Hmovl Hgms
                (MvCan.mov_cancel_proved lp H12 Hdma Hsq Hsqf bm Hbm MWF)
                (MvRow.mov_case_rows_rest lp H12 Hdma Hsq Hsqf bm Hbm MWF Hmr) fd v Hr)
-      | exact (StatSplit.sta_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hstal Hsc Hss (StatSplit.grp_phantom_proved lp bm MWF) fd v Hr)
-      | exact (StatSplit.obj_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hobjl Hoc Hos (StatSplit.grp_phantom_proved lp bm MWF) fd v Hr)
-      | exact (StatSplit.cut_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hcutl Hcs (StatSplit.grp_phantom_proved lp bm MWF) fd v Hr) ].
+      | exact (StatSplit.sta_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hstal Hsc
+               (StRow.sta_rows_rest lp H12 Hdma Hsq Hsqf bm Hbm MWF Hst) (StatSplit.grp_phantom_proved lp bm MWF) fd v Hr)
+      | exact (StatSplit.obj_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hobjl Hoc
+               (StRow.obj_rows_rest lp H12 Hdma Hsq Hsqf bm Hbm MWF Hst) (StatSplit.grp_phantom_proved lp bm MWF) fd v Hr)
+      | exact (StatSplit.cut_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hcutl
+               (StRow.cut_rows_rest lp H12 Hdma Hsq Hsqf bm Hbm MWF Hst) (StatSplit.grp_phantom_proved lp bm MWF) fd v Hr) ].
   Qed.
 End NA.
