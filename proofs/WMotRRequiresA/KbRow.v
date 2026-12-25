@@ -331,18 +331,18 @@ Ltac mem_tac := unfold fk_sameT; repeat (first [left; reflexivity | right]).
 (* THE KNOCKBACK ROW: from the frame world and a fresh floor, the case's
    real handler keeps the frame world, moves Phi's cells by a MoveChain, and
    returns FALSE or leaves the floor fresh *)
-Theorem kb_rowR : forall m m' a c0,
+Theorem kb_rowR : forall m m' vres c0,
   Plt bm (Mem.nextblock m) -> fworld lp bm m ->
   read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> fresh bm m -> PX m ->
-  Run (Vptr bm Ptrofs.zero) m m' a ->
+  Run (Vptr bm Ptrofs.zero) m m' vres ->
   (fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
   /\ (floor_nn bm m' /\ Mem.load Mint16signed m' bm WL_OFF = Mem.load Mint16signed m bm WL_OFF
       /\ Mem.load Mint16unsigned m' bm 2 = Mem.load Mint16unsigned m bm 2
-      /\ Mem.load Mfloat32 m' bm QSD_OFF = Mem.load Mfloat32 m bm QSD_OFF /\ Post bm m m' a)
+      /\ Mem.load Mfloat32 m' bm QSD_OFF = Mem.load Mfloat32 m bm QSD_OFF /\ Post bm m m' vres)
   /\ (bx -> pos_box bm m -> pos_box bm m').
 Proof.
-  intros m m' a c0 Vm (Ha & HW & Hmob & Hd & FW & _ & AW & LV) RC Hbud Hact Hfr Hpx EV.
+  intros m m' vres c0 Vm (Ha & HW & Hmob & Hd & FW & _ & AW & LV) RC Hbud Hact Hfr Hpx EV.
   destruct FW as (Hgn & EX & FD).
   ffw_unpack EX.
   (* the floor is a pointer at the dispatch (fresh), so a world surface *)
@@ -585,7 +585,7 @@ Proof.
     rewrite Ptrofs.unsigned_zero, Z.add_0_l, Ptrofs.add_zero. exact LBS. }
   assert (EOT : env_ok G NBF (R0F G) gtabM kv m gp E)
     by (apply env_M; [exact EOV | vm_compute; reflexivity | reflexivity | exact SFA]).
-  destruct (Hfin m gp GPO MCg FD Hgn E m' a c0 EO EOT PC (Hpcx m gp E c0 RC Hbud Hfr Hpx eq_refl eq_refl (ex_intro _ inp Li)) eq_refl EV ltac:(exact RC) Hbud FRO0)
+  destruct (Hfin m gp GPO MCg FD Hgn E m' vres c0 EO EOT PC (Hpcx m gp E c0 RC Hbud Hfr Hpx eq_refl eq_refl (ex_intro _ inp Li)) eq_refl EV ltac:(exact RC) Hbud FRO0)
     as (E' & gs & X & MM & FK & BX1 & RT & c2 & RC2 & MV).
   (* ---- the walk's outcome, in terms of the blocks ---- *)
   set (RL0 := ff_rl bm bo oo bfi bmiss bcalls ab bt biom bmq brm blk bpc bsr bsrc bsms bbs bfa) in *.
@@ -803,7 +803,7 @@ Proof.
     destruct Wc as (bc & oc & -> & Pc & _ & _ & Nc).
     rewrite OFF by assumption. exact Hd.
   - (* the walk's world *)
-    destruct (Hcl m m' a gp EV HC HS HM) as (gp' & Hinc & HC' & HS').
+    destruct (Hcl m m' vres gp EV HC HS HM) as (gp' & Hinc & HC' & HS').
     assert (Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p)
       by (intros b ofs k p Hp Hq; exact (proj2 (VP b ofs k p Hp) Hq)).
     assert (SURF : ffw_surf_ok G bm {| fw_gp := gp; fw_bfi := bfi; fw_bmiss := bmiss; fw_bcalls := bcalls; fw_bsin := bsin;
@@ -863,7 +863,7 @@ Proof.
   set (Run := fun (v : val) (m0 m1 : mem) (r : val) =>
     exists t0, eval_funcall function_entry2 (globalenv lp) m0 (Internal fK) [v] t0 m1 r).
   set (Post := fun (b : block) (m0 m1 : mem) (r : val) =>
-    RET b m0 m1 (stv st r) /\ (Int.repr acn = Int.repr SB_ACT -> stv st r = Vint Int.zero)).
+    RetOk.RET b m0 m1 (stv st r) /\ (Int.repr acn = Int.repr SB_ACT -> stv st r = Vint Int.zero)).
   assert (HR : kfinalR lp acn kv pcx bx Run Post).
   { intros m0 gp GPO MC FD Hgn E m1 r c1 EO EOT PC PX1 EZ (t0 & EV0) RC1 Hb1 FRO.
     assert (EV1 : eval_funcall function_entry2 (globalenv lp) m0 (Internal fK)
