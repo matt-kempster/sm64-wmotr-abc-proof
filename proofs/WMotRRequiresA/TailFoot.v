@@ -1,6 +1,6 @@
 (* ======================================================================= *)
 (* TailFoot.v -- what the calls of cur_obj_update's tail (BhvStep.COU_POST) *)
-(* store (GOAL 2 objects, 2026-12-25; for Unwired/PostKeep.v).              *)
+(* store (GOAL 2 objects, 2026-12-25; for PostKeep.v).                      *)
 (*   mul_spec / rot_spec  mtxf_mul and mtxf_rotate_zxy_and_translate change *)
 (*             the 64 bytes at their first argument only; mtxf_mul (through *)
 (*             mtxf_copy's 16 word copies of its local) stores no pointer.  *)

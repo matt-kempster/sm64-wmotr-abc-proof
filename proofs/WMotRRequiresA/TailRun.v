@@ -1,5 +1,5 @@
 (* ====================================================================== *)
-(* TailRun.v -- UNWIRED: one run of cur_obj_update's tail                 *)
+(* TailRun.v -- one run of cur_obj_update's tail                          *)
 (* (BhvStep.COU_POST), put together from PostWalk's pieces:               *)
 (*   mid_frame  the flag-gated middle changes only the slot's cells off   *)
 (*              the protected windows XB, for what is known of the flags; *)

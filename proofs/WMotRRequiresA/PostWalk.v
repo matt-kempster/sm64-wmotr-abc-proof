@@ -1,5 +1,5 @@
 (* ====================================================================== *)
-(* PostWalk.v -- UNWIRED: what the code of cur_obj_update after the       *)
+(* PostWalk.v -- what the code of cur_obj_update after the                 *)
 (* script loop (BhvStep.COU_POST) does to memory, from any temps.         *)
 (*   P0   the action timer counts, and resets when the action changed      *)
 (*        (fields 51, 50, 65; no pointer stored);                          *)

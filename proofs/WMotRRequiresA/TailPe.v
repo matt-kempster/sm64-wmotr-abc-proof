@@ -1,5 +1,5 @@
 (* ====================================================================== *)
-(* TailPe.v -- UNWIRED (part of post_keep): a piece of straight Clight    *)
+(* TailPe.v -- (part of post_keep): a piece of straight Clight            *)
 (* whose branches test bits of one short temp (cur_obj_update's objFlags), *)
 (* run as a FUNCTION with that temp as its parameter and the decided      *)
 (* branches cut out.  So the whole-body walkers (ObjSelf's own-slot frame, *)

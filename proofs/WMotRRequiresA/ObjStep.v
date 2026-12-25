@@ -18,8 +18,8 @@
 (* ghost fact X := "the object is in its ring" (in_ring_tr: the links are  *)
 (* off the VM cells, so the ghost's rings are the real memory's).          *)
 (* What remains is cou_keeps: the keeps INV_k's dispatch loop reads       *)
-(* (ObjRows.ghost_keeps at the ghost, ObjRows.rest_keeps at INV_k) and the *)
-(* code after the segment (BhvStep.post_keep at INV_k), per                *)
+(* (ObjRows.ghost_keeps at the ghost, ObjRows.rest_keeps at INV_k; the code *)
+(* before and after the segment is PROVED: PreKeep, PostKeep), per         *)
 (* slot k, its start VM state st0, the entry's nextblock and the ring the  *)
 (* object runs in -- premises about Pobjl / INV_k memories only.           *)
 (* TERRAIN (2026-11-08): the same walk generic in the ghost fact (rest_saX *)
@@ -42,7 +42,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ClearKeep BhvS
   ObjStepSplit UnloadRows RenderAnim RenderKeep FpuFloor ObjSelf BhvKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit ObjRows ObjGfl ObjFld ObjFldLo FieldWin FieldWinCensus.
 From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone StoreKeeps HsKeep HbKeep LcdKeep TyPosKeep.
-From SM64.Proofs.WMotRRequiresA Require ObjFlags RestKeep SpawnOw SpawnRow NvTab NativeVals GsfrKeep PreKeep.
+From SM64.Proofs.WMotRRequiresA Require ObjFlags RestKeep SpawnOw SpawnRow NvTab NativeVals GsfrKeep PreKeep PostKeep.
 From SM64.Proofs Require Generic.ClosedMem.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -461,9 +461,7 @@ Section STEP.
       Genv.find_symbol G BS._gCurrentObject = Some go -> Genv.find_symbol G OLP._gObjectPool = Some pool ->
       Genv.find_symbol G BS._gCurBhvCommand = Some bcc -> Genv.find_symbol G BS._gRandomSeed16 = Some sb ->
       0 <= k < OW.NSLOT -> In st0 vm_tab ->
-      ObjRows.rest_keeps lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 (XF hd pool k)
-      /\ BhvStep.post_keep lp pool (k * OW.OSZ) (INVX go pool (k * OW.OSZ) bcc st0 nb0 (XF hd pool k))
-           (INVO go pool (k * OW.OSZ) bcc st0 nb0 (XF hd pool k)) (ObjFamily.Qfam (v_s st0)).
+      ObjRows.rest_keeps lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 (XF hd pool k).
 
   Definition cou_keeps (ls : list nat) : Prop := cou_keeps_g (XR ls).
 
@@ -2228,7 +2226,13 @@ Section STEP.
       pose proof HV0 as ((b0 & Hb0 & L0) & _).
       rewrite Lb in L0. injection L0 as Eb _. subst b0.
       assert (Ei : v_s st0 = id) by (eapply Genv.genv_vars_inj; [ exact Hb0 | exact Hb ]). rewrite Ei. exact Hid. }
-    destruct (K go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hk Hst0) as (RK & KPOST).
+    pose proof (K go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hk Hst0) as RK.
+    (* the code after it (PostKeep, PROVED 2026-12-25 from obj_w's FLG) *)
+    pose proof (PostKeep.post_keep_flg lp H12 Hsq bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 HSafeB_scr HSafeB_gsv go pool bcc k
+                  Hgo Hp Hbcc Hk st0 (Mem.nextblock m) (XF hd pool k) Hst0
+                  (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
+                     (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))
+                  (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1)) as KPOST.
     (* the code before the script loop (PreKeep, PROVED 2026-12-25) *)
     pose proof (PreKeep.pre_keep_pf lp H12 Hsq bm Hbm_sym bc oc0 SafeB Hbc_sym go pool bcc k Hgo Hp Hk Hpg Hbp st0 (Mem.nextblock m)
                   (XF hd pool k) Hst0

@@ -1,5 +1,5 @@
 (* ======================================================================= *)
-(* FlgNat.v -- UNWIRED: the special natives and ObjFlags.FLG (GOAL 2        *)
+(* FlgNat.v -- UNWIRED: the special natives and obj_w's FLG (GOAL 2       *)
 (* objects, 2026-12-25).                                                    *)
 (*   flg_tab    ObjSelf's own-slot table with the running slot's links,     *)
 (*              oFlags and curBhvCommand protected: bhv_pole_init,          *)
@@ -21,7 +21,7 @@
 (*   spawn_object_at_origin (a census of the walk, not kept here).  Needed: *)
 (*   ObjOrigin.origin_real at every spawn, so rings, the free list, gfx_ok  *)
 (*   and the audio facts carried between the spawns of one call; the new    *)
-(*   slot is then FlgKeep.flg_spawn's.  Action 4 also ORs bit 14 (a star):  *)
+(*   slot runs none of the scripts (OW.flg_other).  Action 4 also ORs bit 14 (a star): *)
 (*   d_fun knows that store;                                                *)
 (*   bhv_red_coin_loop: the same, and its parentObj must be a whole slot    *)
 (*   (it stores field 27 through it);                                       *)
@@ -39,12 +39,11 @@ From SM64.Proofs Require MtxfBody ObjHelpersBodies PrintBodies MathGeomGated Cen
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjAct CollWalk RenderAnim.
-From SM64.Proofs.WMotRRequiresA Require ObjFlags PostKeep.
+From SM64.Proofs.WMotRRequiresA Require ObjFlags.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OW := ObjWorld.
 Module OF := ObjFlags.
-Module PO := PostKeep.
 Module OA := ObjAct.
 Module OH := object_helpers.
 Module BA := behavior_actions.
@@ -98,7 +97,7 @@ Definition or_rhs (sk : list ident) (r : expr) : bool :=
   match r with
   | Ebinop Oor (Etempvar t ty) c tyr =>
       mem_i t sk && int32 ty && int32 (typeof c) && int32 tyr
-      && match kint c with Some n => Int.eq (Int.and n OF.MOVES0) Int.zero | None => false end
+      && match kint c with Some n => Int.eq (Int.and n OW.MOVES0) Int.zero | None => false end
   | _ => false
   end.
 Definition d_set ce ss sn sf lv sk (id : ident) (a : expr) : bool :=
@@ -163,7 +162,7 @@ Section WALK.
   Hypothesis HgB : Genv.find_symbol ge GCO = Some gB.
   Hypothesis Hoc : Ptrofs.unsigned oc + OSZ <= Ptrofs.max_unsigned.
   Variable k : int.
-  Hypothesis Hk : k = OF.MOVES \/ k = OF.MOVES0.
+  Hypothesis Hk : k = OW.MOVES \/ k = OW.MOVES0.
   Notation u := Ptrofs.unsigned.
   Notation SI' := (SI pool gB oc).
   Notation GV' := (GV None ge xH pool gB).
@@ -286,7 +285,7 @@ Section WALK.
       match type of T3 with int32 ?tt = true => destruct tt as [ | id sd ad | | | | | | | ]; try discriminate T3; destruct id; try discriminate T3 end;
       cbn in Hc; injection Hc as <-; exists (Int.or f n); (split; [ reflexivity | ]);
       apply (OF.flg_or _ _ _ Cf); destruct Hk as [-> | ->]; [ | exact Hn | | exact Hn | | exact Hn | | exact Hn ];
-      change OF.MOVES with (Int.and OF.MOVES0 OF.MOVES); rewrite <- Int.and_assoc, Hn; apply Int.and_zero_l.
+      change OW.MOVES with (Int.and OW.MOVES0 OW.MOVES); rewrite <- Int.and_assoc, Hn; apply Int.and_zero_l.
     Qed.
 
     Lemma d_walk : forall le m s t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out ->
@@ -610,20 +609,19 @@ End WALK.
 (* ---------------------------------------------------------------------- *)
 (* 4. NR keeps FLG.                                                        *)
 (* ---------------------------------------------------------------------- *)
-(* the running slot k0 runs a pinned script; the object lists are kept (no
-   store of these natives names gObjectListArray) *)
+(* the running slot k0 runs a pinned script: ObjWorld.ow_flg's clause at
+   every slot *)
 Theorem flg_nr : forall lp pool gB k0 s0 m m', Genv.find_symbol (lp_ge lp) POOL = Some pool ->
-  0 <= k0 < OW.NSLOT -> In s0 OF.flg_ids -> OW.runs (lp_ge lp) pool m k0 s0 = true -> OF.flg_at (lp_ge lp) pool m k0 ->
+  0 <= k0 < OW.NSLOT -> In s0 OW.flg_ids -> OW.runs (lp_ge lp) pool m k0 s0 = true -> OW.flg_at (lp_ge lp) pool m k0 ->
   Plt pool (Mem.nextblock m) ->
-  (forall k, k = OF.MOVES \/ k = OF.MOVES0 -> NR lp pool gB (Ptrofs.repr (k0 * OW.OSZ)) k m m') ->
-  (forall la, Genv.find_symbol (lp_ge lp) object_list_processor._gObjectListArray = Some la -> OW.rings m' pool la = OW.rings m pool la) ->
-  OF.FLG (lp_ge lp) m -> OF.FLG (lp_ge lp) m'.
+  (forall k, k = OW.MOVES \/ k = OW.MOVES0 -> NR lp pool gB (Ptrofs.repr (k0 * OW.OSZ)) k m m') ->
+  forall j, OW.flg_at (lp_ge lp) pool m j -> OW.flg_at (lp_ge lp) pool m' j.
 Proof.
-  intros lp pool gB k0 s0 m m' Hpool Hk0 Hs0 R0 F0 Vp N R.
+  intros lp pool gB k0 s0 m m' Hpool Hk0 Hs0 R0 F0 Vp N.
   assert (Uo : Ptrofs.unsigned (Ptrofs.repr (k0 * OW.OSZ)) = k0 * OW.OSZ).
   { apply Ptrofs.unsigned_repr. unfold OW.NSLOT in Hk0. unfold OW.OSZ. change Ptrofs.max_unsigned with 4294967295. lia. }
-  assert (K : forall s, In s OF.flg_ids -> OW.runs (lp_ge lp) pool m k0 s = true ->
-    Mk pool (Ptrofs.repr (k0 * OW.OSZ)) (OF.msk s) m).
+  assert (K : forall s, In s OW.flg_ids -> OW.runs (lp_ge lp) pool m k0 s = true ->
+    Mk pool (Ptrofs.repr (k0 * OW.OSZ)) (OW.msk s) m).
   { intros s Hs Rs. destruct (F0 s Hs Rs) as (f & L & C). exists (Vint f). rewrite Uo. split; [ exact L | exists f; exact (conj eq_refl C) ]. }
   destruct (N _ (OF.msk_or s0) (K s0 Hs0 R0)) as (U & _).
   assert (LD : forall j off, 0 <= off -> off + 4 <= 608 -> j <> k0 \/ off = OW.O_CMD ->
@@ -635,8 +633,9 @@ Proof.
       exists (460, 464). split; [ unfold XL; cbn [In]; tauto | cbn [fst snd]; rewrite Uo; unfold OW.O_CMD in Hi; lia ]. }
   assert (Cmd : forall j, OW.ld32 m' pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 m pool (j * OW.OSZ + OW.O_CMD)).
   { intros j. rewrite !BhvKeep.ld32_load. apply LD; [ unfold OW.O_CMD; lia | unfold OW.O_CMD; lia | right; reflexivity ]. }
-  apply (PO.flg_tr_g (lp_ge lp) pool Hpool m m' R Cmd).
-  intros j _. destruct (Z.eq_dec j k0) as [-> | Nj]; [ left | right; apply LD; [ unfold OF.O_OFLAGS; lia | unfold OF.O_OFLAGS; lia | left; exact Nj ] ].
-  intros s Hs Rs. rewrite (PO.runs_eq (lp_ge lp) pool m m' k0 s (Cmd k0)) in Rs.
+  intros j Fj. destruct (Z.eq_dec j k0) as [-> | Nj].
+  2: { apply (OW.flg_at_ext (lp_ge lp) pool m m' j); [ | apply LD; [ unfold OW.O_OFLAGS; lia | unfold OW.O_OFLAGS; lia | left; exact Nj ] | exact Fj ].
+       intros s _ Rs. rewrite (OF.runs_eq (lp_ge lp) pool m m' j s (Cmd j)) in Rs. exact Rs. }
+  intros s Hs Rs. rewrite (OF.runs_eq (lp_ge lp) pool m m' k0 s (Cmd k0)) in Rs.
   destruct (N _ (OF.msk_or s) (K s Hs Rs)) as (_ & (v & L & f & -> & C)). rewrite Uo in L. exists f. exact (conj L C).
 Qed.
