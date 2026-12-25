@@ -536,8 +536,8 @@ Proof.
     apply seq_n in X3 as (t5 & le5 & m5 & t6 & X5 & X6); [| reflexivity].
     apply RA.set_inv in X5 as (v5 & E5 & -> & -> & _).
     assert (Ev5 : v5 = Vptr ob oo).
-    { destruct (RA.ev_fld G empty_env m _ M._m M._MarioState M._marioObj _ _ Mint32 136
-                  (fun co Hco => FrameSplit.lp_fo lp LOm _ _ co _ Hco ltac:(vm_compute; reflexivity)) eq_refl E5)
+    { destruct (RA.ev_fld G empty_env m _ M._m M._MarioState M._marioObj (tptr (Tstruct M._Object noattr)) _ Mint32 136
+                  (fun co Hco => FrameSplit.lp_fo lp LOm _ _ co _ Hco UmiSplit.mobj136) eq_refl E5)
         as (b9 & o9 & A9 & B9). rewrite G1 in A9. injection A9 as <- <-.
       rewrite Ptrofs.add_zero_l in B9. cbn [Mem.loadv] in B9.
       change (Ptrofs.unsigned (Ptrofs.repr 136)) with 136 in B9.

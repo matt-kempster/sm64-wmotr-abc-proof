@@ -47,6 +47,8 @@ Lemma mcall_geo : mcall [M._update_mario_geometry_inputs] u6_a u6_al = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma mcall_dbg : mcall [M._debug_print_speed_action_normal] s0_a s0_al = true.
 Proof. vm_compute. reflexivity. Qed.
+Lemma mobj136 : FrameSplit.mario_fo M._MarioState M._marioObj = Some (136, Full).
+Proof. vm_compute. reflexivity. Qed.
 Lemma bits0 : bits_ok KM (Int.repr 0) = true /\ is_ti tint = true.
 Proof. vm_compute. split; reflexivity. Qed.
 
@@ -442,8 +444,8 @@ Proof.
   intros le m t le' m' out (ob & oo & s & L & Nb & _ & R & Ls & Hs) Hg X. rewrite stomp_eq in X.
   apply seq_n in X as (t1 & le1 & m1 & t2 & X1 & X); [| reflexivity].
   apply RenderAnim.set_inv in X1 as (v1 & E1 & -> & -> & _).
-  destruct (RenderAnim.ev_fld G empty_env m le M._m M._MarioState M._marioObj _ _ Mint32 136
-              (fun co Hco => FrameSplit.lp_fo lp LOm _ _ co _ Hco ltac:(vm_compute; reflexivity)) eq_refl E1)
+  destruct (RenderAnim.ev_fld G empty_env m le M._m M._MarioState M._marioObj (tptr (Tstruct M._Object noattr)) _ Mint32 136
+              (fun co Hco => FrameSplit.lp_fo lp LOm _ _ co _ Hco mobj136) eq_refl E1)
     as (b & o & A & B). rewrite Hg in A. injection A as <- <-.
   rewrite Ptrofs.add_zero_l in B. cbn [Mem.loadv] in B. change (Ptrofs.unsigned (Ptrofs.repr 136)) with 136 in B.
   rewrite L in B. injection B as <-.
