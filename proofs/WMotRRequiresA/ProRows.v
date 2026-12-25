@@ -730,11 +730,11 @@ Section PR.
       split; [| split].
       - intros bo' oo' Hl. change MARIOOBJ_OFF with FFW_OBJ in Hl. rewrite Lo in Hl. injection Hl as <- _.
         split; [exact D1 | split; [exact (not_eq_sym X1o) | exact (not_eq_sym X2o)]].
-      - intros sb so Hl. apply NR.
+      - intros sb so Hl. apply (NR sb (Ptrofs.unsigned so) SZ_SURFACE).
         change FLOOR_OFF with FFW_FLOOR in Hl. rewrite Lf in Hl. injection Hl as ->.
-        destruct Wf as [(b' & o' & E & _ & _ & _ & Nr) | E]; [| exfalso; congruence]. injection E as <- _. exact Nr.
-      - intros bc oc Hl. apply NR. rewrite Lc in Hl. injection Hl as ->.
-        destruct Wc as (b' & o' & E & _ & _ & _ & Nr). injection E as <- _. exact Nr.
+        destruct Wf as [(b' & o' & E & _ & _ & _ & Nr) | E]; [| exfalso; congruence]. injection E as <- <-. exact Nr.
+      - intros bc oc Hl. apply (NR bc (Ptrofs.unsigned oc) SZ_CTL). rewrite Lc in Hl. injection Hl as ->.
+        destruct Wc as (b' & o' & E & _ & _ & _ & Nr). injection E as <- <-. exact Nr.
     Qed.
 
     Lemma hole_obj : ffw ge bm m -> exists bo oo, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr bo oo).

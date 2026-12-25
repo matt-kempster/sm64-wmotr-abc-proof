@@ -437,7 +437,7 @@ Proof.
   destruct (XB RLD ltac:(vm_compute; reflexivity)) as (BL1 & BL2).
   assert (EM : e_blk E' RM = bm /\ forall o, addr E' RM o = o).
   { rewrite BM1. split; [reflexivity |]. intros o. unfold addr. rewrite BM2.
-    unfold E; cbn [Eff e_base]; cbn [Pos.eqb RO RM]. rewrite Ptrofs.unsigned_zero. clear; lia. }
+    unfold E; cbn [Eff e_base]; cbn [Pos.eqb RO RM RBUF]. rewrite Ptrofs.unsigned_zero. clear; lia. }
   destruct EM as (EM1 & EM2).
   rewrite EM1, !EM2 in KA, KF, FWl.
   (* the kept cells *)
@@ -460,7 +460,7 @@ Proof.
   assert (CO : forall o ch, In (RO, o, ch) (fk_same RM RO RLD) ->
              Mem.load ch m' bo (Ptrofs.unsigned oo + o) = Mem.load ch m bo (Ptrofs.unsigned oo + o)).
   { intros o ch Hin. pose proof (FC _ _ _ Hin) as H. unfold addr in H. rewrite BO1, BO2 in H.
-    unfold E in H; cbn [Eff e_blk e_base] in H; cbn [Pos.eqb RM RO] in H. exact H. }
+    unfold E in H; cbn [Eff e_blk e_base] in H; cbn [Pos.eqb RM RO RBUF] in H. exact H. }
   assert (CL : forall o ch, In (RLD, o, ch) (fk_same RM RO RLD) -> Mem.load ch m' ab o = Mem.load ch m ab o).
   { intros o ch Hin. pose proof (FC _ _ _ Hin) as H. unfold addr in H. rewrite BL1, BL2 in H.
     unfold E in H; cbn [Eff e_blk e_base] in H; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD] in H.
