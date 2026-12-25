@@ -4,7 +4,7 @@
 (*                                                                         *)
 (* native_res (BhvStep) is asked per (script, word, native) site.  The     *)
 (* capstones' objects rows now ask it only at NativeSweep.open_sites       *)
-(* (ObjRows.rest_keeps); the 24 dead sites are vacuous (NativeSweep.       *)
+(* (ObjRows.rest_keeps); the 25 dead sites are vacuous (NativeSweep.       *)
 (* dead_keep) and the sites of NativeSweep.done_sites are PROVED here,     *)
 (* for the real objects-step invariant ObjInv.INVk, from the generated     *)
 (* Clight, with no hypothesis but the link (linked12) and the symbols     *)

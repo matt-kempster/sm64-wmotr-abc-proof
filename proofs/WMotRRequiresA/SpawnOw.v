@@ -1,0 +1,671 @@
+(* ====================================================================== *)
+(* SpawnOw (GOAL 2 objects, 2026-12-24): the object world across a SPAWN  *)
+(* -- one fresh slot k moved from the head of the free list to the tail   *)
+(* of ring i.                                                             *)
+(*                                                                        *)
+(* obj_w_spawn: from ow_core at m with rings rs and free list k :: fs,    *)
+(* the memory after a spawn (ObjCreate.alloc_real's shape: ring i gains k *)
+(* at its tail, the free list loses it, the graph shape) satisfies ow_core *)
+(* with rings upd rs i (nth i rs [] ++ [k]) and free list fs, given       *)
+(*   - the keep: obj_w's other globals, the dynamic blocks, Mario's cells, *)
+(*     the scripts, and every OTHER slot's fields from 104 on;            *)
+(*   - spawned: slot k is a just-created object of script c with a pool    *)
+(*     slot parent (what ObjCreate.facts of create_object say);            *)
+(*   - child_cls: c's class (computed by vm at each spawn site);           *)
+(*   - fresh_ok: nothing in m still points at k.                           *)
+(*                                                                        *)
+(* FOUND (2026-12-24): fresh_ok is NOT a consequence of ow_core m.  obj_w  *)
+(* admits states whose free slot k is still named by a surface of a        *)
+(* partition list (true in the game between an unload and the next         *)
+(* clear_dynamic_surfaces), by Mario's usedObj in a pole / cannon action,  *)
+(* or by red coin #2's parentObj.  In the first two a spawn of an ordinary *)
+(* object into k breaks cls_ok / tie_ok, in the third coin2_ok.            *)
+(* Reusable for every spawn site: the two script opcodes (28, 55) and the  *)
+(* natives' spawns (native_res).                                           *)
+(* ====================================================================== *)
+
+From Coq Require Import ZArith List Lia Bool Permutation.
+From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Globalenvs Ctypes Clight ClightBigstep.
+From SM64.Generated Require object_list_processor debug behavior_script surface_load area behavior_data macro_special_objects level_update.
+From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ObjCensus FloorList BhvVM.
+Import ListNotations.
+Local Open Scope Z_scope.
+
+Module OW := ObjWorld.
+
+(* ---------------------------------------------------------------------- *)
+(* 1. Lists: ring i gains k at its tail, the free list loses it.          *)
+(* ---------------------------------------------------------------------- *)
+Lemma concat_upd_perm : forall (rs : list (list Z)) i k, (i < List.length rs)%nat ->
+  Permutation (concat (ObjRing.upd rs i (nth i rs [] ++ [k]))) (k :: concat rs).
+Proof.
+  induction rs as [|a l IH]; intros i k H; [ cbn in H; lia | ].
+  destruct i as [|i]; cbn [ObjRing.upd nth concat].
+  - rewrite <- app_assoc. cbn [app]. apply Permutation_sym, Permutation_middle.
+  - cbn in H. specialize (IH i k ltac:(lia)).
+    apply (Permutation_trans (Permutation_app_head a IH)). apply Permutation_sym, Permutation_middle.
+Qed.
+
+Section LISTS.
+  Variables (rs : list (list Z)) (fs : list Z) (i : nat) (k : Z).
+  Hypothesis Hlen : (i < List.length rs)%nat.
+  Notation rs' := (ObjRing.upd rs i (nth i rs [] ++ [k])).
+
+  Lemma perm_rs : Permutation (concat rs' ++ fs) (concat rs ++ k :: fs).
+  Proof.
+    apply (Permutation_trans (Permutation_app_tail fs (concat_upd_perm rs i k Hlen))). cbn [app]. apply Permutation_middle.
+  Qed.
+
+  Lemma in_new : forall j, In j (concat rs') <-> j = k \/ In j (concat rs).
+  Proof.
+    intros j. split; intros H.
+    - apply (Permutation_in _ (concat_upd_perm rs i k Hlen)) in H as [E | H]; [ left; symmetry; exact E | right; exact H ].
+    - apply (Permutation_in _ (Permutation_sym (concat_upd_perm rs i k Hlen))). destruct H as [-> | H]; [ left; reflexivity | right; exact H ].
+  Qed.
+
+  Lemma in_nth_new : forall i' j, In j (nth i' rs' []) -> (i' = i /\ j = k) \/ In j (nth i' rs []).
+  Proof.
+    intros i' j H. destruct (Nat.eq_dec i' i) as [-> | Ne].
+    - rewrite ObjRing.upd_nth_eq in H by exact Hlen.
+      apply in_app_or in H as [H | [E | []]]; [ right; exact H | left; auto ].
+    - rewrite ObjRing.upd_nth_ne in H by exact Ne. right. exact H.
+  Qed.
+
+  Lemma in_nth_old : forall i' j, In j (nth i' rs []) -> In j (nth i' rs' []).
+  Proof.
+    intros i' j H. destruct (Nat.eq_dec i' i) as [-> | Ne].
+    - rewrite ObjRing.upd_nth_eq by exact Hlen. apply in_or_app. left. exact H.
+    - rewrite ObjRing.upd_nth_ne by exact Ne. exact H.
+  Qed.
+
+  Lemma old_ne : NoDup (concat rs ++ k :: fs) -> forall j, In j (concat rs) -> j <> k.
+  Proof.
+    intros Hnd j Hj ->. apply NoDup_remove_2 in Hnd. apply Hnd. apply in_or_app. left. exact Hj.
+  Qed.
+  Lemma free_ne : NoDup (concat rs ++ k :: fs) -> forall j, In j fs -> j <> k.
+  Proof.
+    intros Hnd j Hj ->. apply NoDup_remove_2 in Hnd. apply Hnd. apply in_or_app. right. exact Hj.
+  Qed.
+End LISTS.
+
+Lemma in_nth_concat : forall (rs : list (list Z)) i j, In j (nth i rs []) -> In j (concat rs).
+Proof.
+  intros rs i j Hj. apply in_concat. exists (nth i rs []). split; [ | exact Hj ].
+  destruct (Nat.lt_ge_cases i (List.length rs)) as [Hlt | Hge]; [ apply nth_In; exact Hlt | ].
+  rewrite nth_overflow in Hj by exact Hge. destruct Hj.
+Qed.
+
+Lemma filter_perm_len : forall (A : Type) (p : A -> bool) l l', Permutation l l' ->
+  List.length (filter p l) = List.length (filter p l').
+Proof.
+  intros A p l l' H. induction H as [| x l l' _ IH | x y l | l l' l'' _ IH1 _ IH2]; cbn [filter].
+  - reflexivity.
+  - destruct (p x); cbn [List.length]; congruence.
+  - destruct (p x), (p y); reflexivity.
+  - congruence.
+Qed.
+
+(* ---------------------------------------------------------------------- *)
+(* 2. A slot whose fields from 104 on are kept.                            *)
+(* ---------------------------------------------------------------------- *)
+Ltac ks := unfold OW.O_BHV, OW.O_CMD, OW.O_SIDX, OW.O_STK, OW.O_ACTION, OW.O_HSCOUNT, OW.O_BP2,
+    OW.O_FLAGS, OW.OSZ, O_INTERACT_TYPE, O_POSX, O_POSY, O_POSZ, HITBOX_DOWN_OFF,
+    HITBOX_H_OFF, OW.O_RTYPE, OW.O_RINFO, OW.O_PARENT, OW.O_COLL, OW.O_NCOLL, OW.O_COLLS,
+    OW.O_TIMER, OW.O_PREVACT, OW.O_HOMEX, OW.O_HOMEY, OW.O_HOMEZ, RAW_OFF in *;
+    cbn [size_chunk] in *; lia.
+
+(* membership in a closed list, by position (never auto: it searches the context) *)
+Ltac inl := solve [ repeat (first [ left; reflexivity | right ]) ].
+
+Lemma mz1 : forall z, In z [120; 124; 128; 132] -> In z [120; 124; 128; 132; 96; 100; 104; 12].
+Proof. intros z H. cbn [In] in H |- *. tauto. Qed.
+Lemma mz2 : forall z, In z OW.MSURF -> In z [120; 124; 128; 132; 96; 100; 104; 12].
+Proof. intros z H. unfold OW.MSURF, WALL_OFF, CEIL_OFF, FLOOR_OFF in H. cbn [In] in H |- *. tauto. Qed.
+
+Lemma some_inj : forall (a b : val), Some a = Some b -> a = b.
+Proof. intros a b E. injection E as E. exact E. Qed.
+
+Section J.
+    Variables (ge : genv) (pool : block) (m m' : mem) (j : Z).
+    Hypothesis SKj : forall ch off, 104 <= off -> off + size_chunk ch <= OW.OSZ ->
+      Mem.load ch m' pool (j * OW.OSZ + off) = Mem.load ch m pool (j * OW.OSZ + off).
+
+    Lemma ld32_SKj : forall off, 104 <= off -> off + 4 <= OW.OSZ ->
+      OW.ld32 m' pool (j * OW.OSZ + off) = OW.ld32 m pool (j * OW.OSZ + off).
+    Proof. intros off H1 H2. unfold OW.ld32. rewrite !OW.CM.load_eq. apply SKj; [ exact H1 | exact H2 ]. Qed.
+
+    Lemma is_bhv_u : forall id, OW.is_bhv ge pool m j id -> OW.is_bhv ge pool m' j id.
+    Proof. intros id (b & Hs & L). exists b. rewrite SKj by ks. exact (conj Hs L). Qed.
+    Lemma is_bhv_u' : forall id, OW.is_bhv ge pool m' j id -> OW.is_bhv ge pool m j id.
+    Proof. intros id (b & Hs & L). exists b. rewrite SKj in L by ks. exact (conj Hs L). Qed.
+    Lemma script_u : OW.script_ok ge pool m j -> OW.script_ok ge pool m' j.
+    Proof. intros (id & b & o & Hin & Hs & L). exists id, b, o. rewrite SKj by ks. exact (conj Hin (conj Hs L)). Qed.
+    Lemma script12_u : OW.script12_ok ge pool m j -> OW.script12_ok ge pool m' j.
+    Proof. intros (id & b & o & Hin & Hs & L). exists id, b, o. rewrite SKj by ks. exact (conj Hin (conj Hs L)). Qed.
+
+    Lemma vm_at_u : forall st, In st BhvVM.vm_tab -> OW.vm_at ge pool m j st -> OW.vm_at ge pool m' j st.
+    Proof.
+      intros st Hin ((b & Hs & L1) & L2 & F).
+      pose proof (PollKeep.vm_depth st Hin) as Dp.
+      split; [ exists b; rewrite SKj by ks; exact (conj Hs L1) | split ].
+      - rewrite SKj by ks. exact L2.
+      - intros n f Hn. pose proof (F n f Hn) as Fn.
+        assert (Hlt : (n < List.length (BhvVM.v_k st))%nat) by (apply nth_error_Some; rewrite Hn; discriminate).
+        unfold OW.stk_cell in *. rewrite <- Z.add_assoc in *.
+        rewrite SKj by ks. exact Fn.
+    Qed.
+    Lemma vm_u : OW.vm_ok ge pool m j -> OW.vm_ok ge pool m' j.
+    Proof.
+      intros H. apply OW.vm_ok_at in H as (st & Hin & V). apply OW.vm_ok_at.
+      exists st. exact (conj Hin (vm_at_u st Hin V)).
+    Qed.
+    Lemma act_u : OW.act_ok ge pool m j -> OW.act_ok ge pool m' j.
+    Proof.
+      intros H bh t Hin Hb. destruct (H bh t Hin (is_bhv_u' bh Hb)) as (a & La & R).
+      exists a. rewrite SKj by ks. exact (conj La R).
+    Qed.
+    Lemma red_u : OW.red_ok ge pool m j -> OW.red_ok ge pool m' j.
+    Proof.
+      intros (N & R). split.
+      - intros Hb. exact (N (is_bhv_u' _ Hb)).
+      - intros Hb. destruct (R (is_bhv_u' _ Hb)) as (c & Lc & Rc). exists c. rewrite SKj by ks. exact (conj Lc Rc).
+    Qed.
+    Lemma kind_u : OW.kind_ok pool m j -> OW.kind_ok pool m' j.
+    Proof.
+      intros (t & Lt & Hin & Hp & Hc & Hpx & Hcx).
+      exists t.
+      split; [ rewrite SKj by ks; exact Lt | split; [ exact Hin | split; [ | split; [ | split ] ] ] ].
+      - intros E. destruct (Hp E) as (base & top & Hb & L1 & L2 & L3).
+        exists base, top. rewrite !SKj by ks. exact (conj Hb (conj L1 (conj L2 L3))).
+      - intros E. destruct (Hc E) as (y & Hy & L). exists y. rewrite SKj by ks. exact (conj Hy L).
+      - intros E. destruct (Hpx E) as (x & z & base & top & Hb & L1 & L2 & L3).
+        exists x, z, base, top. rewrite !SKj by ks. exact (conj Hb (conj L1 (conj L2 L3))).
+      - intros E. destruct (Hcx E) as (x & z & y & dj & Hy & Hdj & L1 & L2 & L3).
+        exists x, z, y, dj. rewrite !SKj by ks. exact (conj Hy (conj Hdj (conj L1 (conj L2 L3)))).
+    Qed.
+    Lemma runs_u : forall id, OW.runs ge pool m' j id = OW.runs ge pool m j id.
+    Proof. intros id. unfold OW.runs. rewrite (ld32_SKj) by ks. reflexivity. Qed.
+    Lemma sdyn_u : OW.sdyn ge pool m' j = OW.sdyn ge pool m j.
+    Proof. unfold OW.sdyn. rewrite !runs_u. reflexivity. Qed.
+    Lemma coll_pin_u : OW.coll_pin ge pool m j -> OW.coll_pin ge pool m' j.
+    Proof.
+      intros (C1 & C2). unfold OW.coll_pin. rewrite !runs_u.
+      rewrite (SKj Mint32 OW.O_COLL) by ks. exact (conj C1 C2).
+    Qed.
+    Lemma is_bhv_b_u : forall id, OW.is_bhv_b ge pool m' id j = OW.is_bhv_b ge pool m id j.
+    Proof. intros id. unfold OW.is_bhv_b. rewrite (ld32_SKj) by ks. reflexivity. Qed.
+
+    Lemma sp_vm_u : OW.sp_vm ge pool m j -> OW.sp_vm ge pool m' j.
+    Proof. intros (st & Hin & Hsp & V). exists st. exact (conj Hin (conj Hsp (vm_at_u st Hin V))). Qed.
+    Lemma angv_u : forall a, In a OW.ANGV ->
+      Mem.load Mint32 m' pool (j * OW.OSZ + RAW_OFF + 4 * a) = Mem.load Mint32 m pool (j * OW.OSZ + RAW_OFF + 4 * a).
+    Proof.
+      intros a Ha. rewrite <- Z.add_assoc.
+      apply SKj; unfold OW.OSZ, RAW_OFF; cbn [size_chunk];
+        unfold OW.ANGV in Ha; cbn [In] in Ha; destruct Ha as [<- | [<- | [<- | []]]]; lia.
+    Qed.
+End J.
+
+(* ---------------------------------------------------------------------- *)
+(* 3. The spawn's hypotheses.                                              *)
+(* ---------------------------------------------------------------------- *)
+Definition unl_gids : list ident :=
+  [object_list_processor._gObjectPool; object_list_processor._gObjectListArray;
+   object_list_processor._gFreeObjectList; area._gObjParentGraphNode].
+
+(* the scripts an obj_w clause pins: none of them may be the child *)
+Definition pinned_scripts : list ident :=
+  [behavior_data._bhvStarSpawnCoordinates; OW.HSTARS; OW.BOXS; OW.LIDS; OW.MARIOS; OW.REDS;
+   OW.CANS; OW.POLES; behavior_data._bhvJumpingBox].
+
+(* the child's class: a live script at its first word, not pinned, in a
+   ring other than the collision objects' 9 and 11, and a dry script when
+   the ring is 12 *)
+Definition child_cls (c : ident) (i : nat) : Prop :=
+  In c OW.live_bhvs /\ In c OW.bhv_ids
+  /\ (exists st, In st BhvVM.vm_tab /\ BhvVM.v_s st = c /\ BhvVM.v_i st = 0%nat /\ BhvVM.v_k st = [])
+  /\ ~ In c pinned_scripts
+  /\ i <> 9%nat /\ i <> 11%nat
+  /\ (i = 12%nat -> In c ObjCensus.live12).
+
+(* the slot at the spawn site's END.  create_object leaves all of it; the
+   site's later stores into the slot (the position / angle copy, scale,
+   velocity, hitbox, behaviour parameters: every byte not named here) are
+   free, and so is the interact type obj_set_hitbox stores, as long as it is
+   a WMotR type other than POLE / CANNON_BASE *)
+Definition spawned (pool : block) (m : mem) (k : Z) (bsc : block) : Prop :=
+  Mem.load Mint32 m pool (k * OW.OSZ + OW.O_CMD) = Some (Vptr bsc Ptrofs.zero)
+  /\ Mem.load Mint32 m pool (k * OW.OSZ + OW.O_SIDX) = Some (Vint Int.zero)
+  /\ Mem.load Mint32 m pool (k * OW.OSZ + OW.O_BHV) = Some (Vptr bsc Ptrofs.zero)
+  /\ (exists t, Mem.load Mint32 m pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t)
+        /\ In (Int.unsigned t) wmotr_interact_types
+        /\ Int.unsigned t <> INTERACT_POLE /\ Int.unsigned t <> INTERACT_CANNON_BASE)
+  /\ Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_RTYPE) = Some (Vint Int.zero)
+  /\ Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_NCOLL) = Some (Vint Int.zero)
+  /\ OW.slot_node pool (Mem.load Mint32 m pool (k * OW.OSZ + OW.O_PARENT)).
+
+(* nothing obj_w reads still names the free slot k *)
+Definition no_surf_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
+  forall P id bp z hd l o,
+    Ple (Genv.genv_next ge) P ->
+    OW.gcell ge surface_load._sSurfacePool Mint32 (Vptr P (Ptrofs.repr OW.SP_OFF)) m ->
+    OW.gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr P (Ptrofs.repr OW.NP_OFF)) m ->
+    In id FloorList.part_ids -> Genv.find_symbol ge id = Some bp ->
+    Mem.load Mint32 m bp z = Some hd -> OW.swalk P m OW.SFUEL hd = Some l ->
+    In (Vptr P o) l -> OW.in_sp (Ptrofs.unsigned o) = true ->
+    Mem.load Mint32 m P (Ptrofs.unsigned o + OW.S_OBJ) <> Some (OW.slot_v pool k).
+
+(* a slot with bhvRedCoin's behavior at coin #2's position: obj_w's coin2_at
+   without the cells a running object's script cursor holds *)
+Definition coin2_near (ge : genv) (pool : block) (m : mem) (c : Z) : Prop :=
+  OW.is_bhv ge pool m c OW.REDS /\ OW.can_pos m pool (c * OW.OSZ) OW.C2X OW.C2Y OW.C2Z.
+
+Definition fresh_ok (ge : genv) (pool bm : block) (m : mem) (rs : list (list Z)) (k : Z) : Prop :=
+  no_surf_at ge pool m k
+  /\ (forall a, Mem.load Mint32 m bm 12 = Some (Vint a) -> In (Int.unsigned a) used_acts ->
+        Mem.load Mint32 m bm USED_OFF <> Some (OW.slot_v pool k))
+  /\ (forall c, In c (concat rs) -> coin2_near ge pool m c ->
+        Mem.load Mint32 m pool (c * OW.OSZ + OW.O_PARENT) <> Some (OW.slot_v pool k)).
+
+(* the same, gMarioStates by name (BhvStep's rows) *)
+Definition fresh (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) (k : Z) : Prop :=
+  forall bm, Genv.find_symbol ge level_update._gMarioStates = Some bm -> fresh_ok ge pool bm m rs k.
+
+(* the scripts are distinct symbols *)
+Lemma runs_child : forall (ge : genv) pool m k c bsc id,
+  Genv.find_symbol ge c = Some bsc ->
+  Mem.load Mint32 m pool (k * OW.OSZ + OW.O_CMD) = Some (Vptr bsc Ptrofs.zero) ->
+  id <> c -> OW.runs ge pool m k id = false.
+Proof.
+  intros ge pool m k c bsc id Hc L Ne. unfold OW.runs, OW.ld32. rewrite OW.CM.load_eq, L. unfold OW.sym_is.
+  destruct (Genv.find_symbol ge id) as [b'|] eqn:E; [ | reflexivity ].
+  destruct (Pos.eqb bsc b') eqn:Eb; [ | reflexivity ]. apply Pos.eqb_eq in Eb. subst b'.
+  exfalso. exact (Ne (Genv.genv_vars_inj ge _ _ E Hc)).
+Qed.
+
+Lemma is_bhv_child : forall (ge : genv) pool m k c bsc id,
+  Genv.find_symbol ge c = Some bsc ->
+  Mem.load Mint32 m pool (k * OW.OSZ + OW.O_BHV) = Some (Vptr bsc Ptrofs.zero) ->
+  OW.is_bhv ge pool m k id -> id = c.
+Proof.
+  intros ge pool m k c bsc id Hc L (b & Hs & L'). rewrite L in L'. injection L' as <-.
+  exact (Genv.genv_vars_inj ge _ _ Hs Hc).
+Qed.
+
+Lemma is_bhv_b_child : forall (ge : genv) pool m k c bsc id,
+  Genv.find_symbol ge c = Some bsc ->
+  Mem.load Mint32 m pool (k * OW.OSZ + OW.O_BHV) = Some (Vptr bsc Ptrofs.zero) ->
+  id <> c -> OW.is_bhv_b ge pool m id k = false.
+Proof.
+  intros ge pool m k c bsc id Hc L Ne. unfold OW.is_bhv_b, OW.ld32. rewrite OW.CM.load_eq, L.
+  destruct (Genv.find_symbol ge id) as [b'|] eqn:E; [ | reflexivity ].
+  unfold OW.veqb. destruct (Val.eq _ _) as [Ev | ]; [ | reflexivity ]. injection Ev as <-.
+  exfalso. exact (Ne (Genv.genv_vars_inj ge _ _ E Hc)).
+Qed.
+
+Lemma pin_child : forall (ge : genv) pool m k c bsc,
+  Genv.find_symbol ge c = Some bsc -> ~ In c pinned_scripts -> spawned pool m k bsc ->
+  OW.pin_at ge pool m k.
+Proof.
+  intros ge pool m k c bsc Hc Nc (L1 & _ & _ & (t0 & L4 & _ & T4 & T5) & _).
+  assert (NR : forall id, In id pinned_scripts -> OW.runs ge pool m k id = false).
+  { intros id Hid. apply (runs_child ge pool m k c bsc id Hc L1). intros ->. exact (Nc Hid). }
+  assert (Rc : OW.runs ge pool m k OW.CANS = false) by (apply NR; unfold pinned_scripts; cbn [In]; inl).
+  assert (Rp : OW.runs ge pool m k OW.POLES = false) by (apply NR; unfold pinned_scripts; cbn [In]; inl).
+  assert (Lc : OW.ld32 m pool (k * OW.OSZ + OW.O_CMD) = Some (Vptr bsc Ptrofs.zero))
+    by (unfold OW.ld32; rewrite OW.CM.load_eq; exact L1).
+  assert (Ncan : forall b, Genv.find_symbol ge OW.CANS = Some b -> b <> bsc).
+  { intros b Hb ->. unfold OW.runs in Rc. rewrite Lc in Rc. unfold OW.sym_is in Rc. rewrite Hb, Pos.eqb_refl in Rc. discriminate Rc. }
+  split; [ | split; [ | split; [ | split ] ] ].
+  - intros t Lt. rewrite L4 in Lt. injection Lt as <-.
+    split; [ | split ]; intros H; [ exfalso; exact (T4 H) | exfalso; exact (T5 H) | ].
+    rewrite Rc in H. discriminate H.
+  - intros H. rewrite Rp in H. discriminate H.
+  - intros b o Hb L. rewrite Lc in L. injection L as <- <-. exfalso. exact (Ncan _ Hb eq_refl).
+  - intros b o Hb L. rewrite Lc in L. injection L as <- <-. exfalso. exact (Ncan _ Hb eq_refl).
+  - unfold OW.tab_at. apply forallb_forall. intros r Hr. unfold OW.row_b.
+    assert (Hin : In (OW.tr_s r) pinned_scripts).
+    { destruct (OW.tab_rows r Hr) as [-> | (Hs & _)].
+      - unfold pinned_scripts, OW.LID_ROW. cbn [In OW.tr_s]. inl.
+      - unfold OW.tab_scripts in Hs. unfold pinned_scripts. cbn [In] in Hs |- *.
+        destruct Hs as [<- | [<- | [<- | [<- | []]]]]; inl. }
+    destruct (Genv.find_symbol ge (OW.tr_s r)) as [b|] eqn:E; [ | reflexivity ]. rewrite Lc.
+    destruct (Pos.eqb bsc b) eqn:Eb; [ | reflexivity ]. apply Pos.eqb_eq in Eb. subst b.
+    exfalso. apply Nc. rewrite (Genv.genv_vars_inj ge _ _ Hc E). exact Hin.
+Qed.
+
+(* ---------------------------------------------------------------------- *)
+(* 4. THE LEMMA                                                            *)
+(* ---------------------------------------------------------------------- *)
+Theorem obj_w_spawn : forall (ge : genv) bm pool la fl gol gmo sdp gdi m m' rs k fs i c bsc,
+  Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
+  Genv.find_symbol ge object_list_processor._gObjectListArray = Some la ->
+  Genv.find_symbol ge object_list_processor._gObjectLists = Some gol ->
+  Genv.find_symbol ge object_list_processor._gMarioObject = Some gmo ->
+  Genv.find_symbol ge debug._sDebugPage = Some sdp ->
+  OW.ow_core ge pool la fl gol gmo sdp gdi bm m rs (k :: fs) ->
+  0 <= k < OW.NSLOT -> (i < OW.NLIST)%nat ->
+  child_cls c i -> Genv.find_symbol ge c = Some bsc -> fresh_ok ge pool bm m rs k ->
+  OW.rings m' pool la = Some (ObjRing.upd rs i (nth i rs [] ++ [k])) ->
+  OW.free_list m' pool fl = Some fs ->
+  OW.gfx_ok ge pool m' ->
+  spawned pool m' k bsc ->
+  (* obj_w's other globals *)
+  (forall id b, In id PollKeep.ow_ids -> existsb (Pos.eqb id) unl_gids = false -> Genv.find_symbol ge id = Some b ->
+     forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
+  (* the dynamic blocks *)
+  (forall b, Ple (Genv.genv_next ge) b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
+  (* Mario's cells *)
+  (forall z, z = MARIOOBJ_OFF \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
+     Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z) ->
+  (* the scripts *)
+  (forall s b, In s (map BhvVM.v_s BhvVM.vm_tab ++ OW.BH3) -> Genv.find_symbol ge s = Some b ->
+     forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
+  (* every other slot *)
+  (forall j, j <> k -> forall ch off, 104 <= off -> off + size_chunk ch <= OW.OSZ ->
+     Mem.load ch m' pool (j * OW.OSZ + off) = Mem.load ch m pool (j * OW.OSZ + off)) ->
+  OW.ow_core ge pool la fl gol gmo sdp gdi bm m' (ObjRing.upd rs i (nth i rs [] ++ [k])) fs.
+Proof.
+  intros ge bm pool la fl gol gmo sdp gdi m m' rs k fs i c bsc S1 S2 S4 S5 S6 C Rk Hi
+    (Clive & Cbhv & (st0 & Hst0 & Es0 & Ei0 & Ek0) & Nc & N9 & N11 & C12) Hbsc (Fsurf & Fused & Fcoin) R' F' G' Sp
+    K KN Kbm KSc SK.
+  destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
+                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh].
+  pose proof Sp as (Lcmd & Lsx & Lbh & (tk & Lit & Itk & Tk1 & Tk2) & Lrt & Lnc & Lpar).
+  assert (Hpl : pool <> la).
+  { intros E. subst la. refine (Genv.global_addresses_distinct ge _ S1 S2 eq_refl). vm_compute. discriminate. }
+  pose proof (proj1 (ObjRing.rings_iff pool m la rs Hpl) Cr) as (Hlen & Henc).
+  assert (Hlen' : (i < List.length rs)%nat) by (rewrite Hlen; exact Hi).
+  set (rs' := ObjRing.upd rs i (nth i rs [] ++ [k])) in *.
+  destruct Cp as (Hnd & Hcard).
+  pose proof (old_ne rs fs k Hnd) as Nn.
+  pose proof (free_ne rs fs k Hnd) as Nf.
+  pose proof (in_new rs i k Hlen') as Inw.
+  pose proof (in_nth_new rs i k Hlen') as Inth.
+  pose proof (in_nth_old rs i k Hlen') as Inth0.
+  (* the child runs no pinned script and has no pinned oBehavior *)
+  assert (NR : forall id, In id pinned_scripts -> OW.runs ge pool m' k id = false).
+  { intros id Hid. apply (runs_child ge pool m' k c bsc id Hbsc Lcmd). intros ->. exact (Nc Hid). }
+  assert (NB : forall id, In id pinned_scripts -> ~ OW.is_bhv ge pool m' k id).
+  { intros id Hid Hb. rewrite (is_bhv_child ge pool m' k c bsc id Hbsc Lbh Hb) in Hid. exact (Nc Hid). }
+  assert (NBb : forall id, In id pinned_scripts -> OW.is_bhv_b ge pool m' id k = false).
+  { intros id Hid. apply (is_bhv_b_child ge pool m' k c bsc id Hbsc Lbh). intros ->. exact (Nc Hid). }
+  assert (KG : forall id, In id PollKeep.ow_ids -> existsb (Pos.eqb id) unl_gids = false ->
+             forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
+    by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
+  assert (Kg := K object_list_processor._gObjectLists gol ltac:(unfold PollKeep.ow_ids; cbn [In]; inl) ltac:(vm_compute; reflexivity) S4).
+  assert (Km := K object_list_processor._gMarioObject gmo ltac:(unfold PollKeep.ow_ids; cbn [In]; inl) ltac:(vm_compute; reflexivity) S5).
+  assert (Ks := K debug._sDebugPage sdp ltac:(unfold PollKeep.ow_ids; cbn [In]; inl) ltac:(vm_compute; reflexivity) S6).
+  destruct Cm as (km & Hkm & Lg & Lb & Kd').
+  assert (Rkm : 0 <= km < OW.NSLOT).
+  { destruct (Henc 0%nat ltac:(unfold OW.NLIST; lia)) as (_ & Hc & _).
+    exact (ObjRing.chain_range pool m _ _ _ Hc km Hkm). }
+  assert (Nkm : km <> k) by (exact (Nn km (in_nth_concat rs 0 km Hkm))).
+  (* the child's VM state: its script's first word, empty stack *)
+  assert (Vk : OW.vm_at ge pool m' k st0).
+  { split; [ exists bsc; rewrite Es0, Ei0; split; [ exact Hbsc | exact Lcmd ] | split ].
+    - rewrite Ek0. exact Lsx.
+    - intros n f Hn. rewrite Ek0 in Hn. destruct n; discriminate Hn. }
+  constructor.
+  - rewrite Kg. exact Cg.
+  - exact R'.
+  - exact F'.
+  - split.
+    + exact (Permutation_NoDup (Permutation_sym (perm_rs rs fs i k Hlen')) Hnd).
+    + unfold rs'. rewrite (Permutation_length (perm_rs rs fs i k Hlen')). exact Hcard.
+  - intros j Hj. rewrite (SK j (Nf j Hj)) by ks. exact (Cfo j (or_intror Hj)).
+  - exists km. split; [ exact (Inth0 0%nat km Hkm) | split; [ rewrite Km; exact Lg | split ] ].
+    + rewrite (Kbm _ (or_introl eq_refl)). exact Lb.
+    + intros j Hj Ne. apply Inw in Hj as [-> | Hj].
+      * exists tk. split; [ exact Lit | split; [ exact Itk | ] ].
+        split; [ | split; [ | split ] ]; intros H; exfalso;
+          [ exact (Tk1 H) | exact (Tk2 H) | exact (Tk1 H) | exact (Tk2 H) ].
+      * exact (kind_u pool m m' j (SK j (Nn j Hj)) (Kd' j Hj Ne)).
+  - intros j Hj. apply Inw in Hj as [-> | Hj].
+    + exists c, bsc, Ptrofs.zero. exact (conj Clive (conj Hbsc Lcmd)).
+    + exact (script_u ge pool m m' j (SK j (Nn j Hj)) (Cs j Hj)).
+  - intros j Hj. apply Inw in Hj as [-> | Hj].
+    + intros bh t Hin Hb. exfalso. refine (NB bh _ Hb).
+      unfold OW.act_pairs in Hin. unfold pinned_scripts. cbn [In] in Hin |- *.
+      destruct Hin as [E | [E | [E | []]]]; injection E as <- _; inl.
+    + exact (act_u ge pool m m' j (SK j (Nn j Hj)) (Ca j Hj)).
+  - intros j Hj. apply Inw in Hj as [-> | Hj].
+    + split; [ | intros Hb; exfalso; revert Hb ]; apply NB; unfold pinned_scripts; cbn [In]; inl.
+    + exact (red_u ge pool m m' j (SK j (Nn j Hj)) (Crd j Hj)).
+  - destruct Cdb as (Cd1 & Cd2). split; [ rewrite Ks; exact Cd1 | ].
+    apply (OW.dflags_ok_ext ge m m'); [ | exact Cd2 ]. intros b Sb.
+    exact (K debug._gDebugInfoFlags b PollKeep.dflags_in_ow ltac:(vm_compute; reflexivity) Sb _ _).
+  - intros z Hz. assert (Hz' : In z [120; 124; 128; 132; 96; 100; 104; 12]) by exact (mz1 z Hz).
+    rewrite (Kbm z (or_intror Hz')). exact (Cst z Hz).
+  - destruct Co as (b & Sb & L). exists b. split; [ exact Sb | ].
+    intros j Hj. rewrite (K object_list_processor._sObjectListUpdateOrder b ltac:(unfold PollKeep.ow_ids; cbn [In]; inl) ltac:(vm_compute; reflexivity) Sb). exact (L j Hj).
+  - intros j Hj. apply Inth in Hj as [(Ei & ->) | Hj].
+    + exists c, bsc, Ptrofs.zero. exact (conj (C12 (eq_sym Ei)) (conj Hbsc Lcmd)).
+    + exact (script12_u ge pool m m' j (SK j (Nn j (in_nth_concat rs 12 j Hj))) (Cd12 j Hj)).
+  - destruct Cct as (b & Sb & L). exists b. split; [ exact Sb | ].
+    intros j id Hj. rewrite (K behavior_script._BehaviorCmdTable b ltac:(unfold PollKeep.ow_ids; cbn [In]; inl) ltac:(vm_compute; reflexivity) Sb). exact (L j id Hj).
+  - intros j Hj. apply Inw in Hj as [-> | Hj].
+    + apply OW.vm_ok_at. exists st0. exact (conj Hst0 Vk).
+    + exact (vm_u ge pool m m' j (SK j (Nn j Hj)) (Cvm j Hj)).
+  - destruct Csp as (P & HP & G1 & G2 & G3 & G4 & G5). exists P. split; [ exact HP | ].
+    assert (Kc : forall id, In id PollKeep.ow_ids -> existsb (Pos.eqb id) unl_gids = false ->
+               forall ch v, OW.gcell ge id ch v m -> OW.gcell ge id ch v m')
+      by (intros id Hin Hn ch v; apply (PollKeep.gcell_K m m'); exact (KG id Hin Hn)).
+    split; [ | split; [ | split; [ | split ] ] ];
+      (apply Kc; [ unfold PollKeep.ow_ids; cbn [In]; inl | vm_compute; reflexivity | assumption ]).
+  - (* the listed surfaces' objects: none is k (fresh_ok) *)
+    assert (KS : forall id b, In id OW.surf_gids -> Genv.find_symbol ge id = Some b ->
+              forall ch z, Mem.load ch m' b z = Mem.load ch m b z).
+    { intros id b Hin Hs. apply (KG id); [ | | exact Hs ];
+        unfold OW.surf_gids, FloorList.part_ids in Hin; cbn [In] in Hin;
+        destruct Hin as [<- | [<- | [<- | [<- | []]]]];
+        first [ solve [ unfold PollKeep.ow_ids; cbn [In]; repeat (first [ left; reflexivity | right ]) ]
+              | vm_compute; reflexivity ]. }
+    assert (Kc : forall id ch v, In id OW.surf_gids -> OW.gcell ge id ch v m -> OW.gcell ge id ch v m').
+    { intros id ch v Hin (b & Hs & L). exists b. rewrite (KS id b Hin Hs). exact (conj Hs L). }
+    destruct Cso as (P & HP & G1 & G2 & W).
+    exists P. split; [ exact HP | split; [ apply Kc; [ left; reflexivity | exact G1 ] | split; [ apply Kc; [ right; left; reflexivity | exact G2 ] | ] ] ].
+    intros id bp z hd Hin Hs L. pose proof L as L0.
+    rewrite (KS id bp ltac:(cbn [OW.surf_gids]; right; right; exact Hin) Hs) in L0.
+    destruct (W id bp z hd Hin Hs L0) as (l & Hw & F).
+    exists l. rewrite (OW.swalk_ext P m m' (fun ch z _ _ => KN P HP ch z)). split; [ exact Hw | ].
+    apply Forall_forall. intros s Hsl. rewrite Forall_forall in F. destruct (F s Hsl) as (o & -> & N & H).
+    exists o. split; [ reflexivity | split; [ exact N | ] ]. rewrite (KN P HP).
+    destruct H as [H | (j & Rj & Lo & HA)]; [ left; exact H | right ].
+    assert (Nj : j <> k).
+    { intros ->. exact (Fsurf P id bp z hd l o HP G1 G2 Hin Hs L0 Hw Hsl N Lo). }
+    exists j. split; [ exact Rj | split; [ exact Lo | ] ].
+    intros a Ha. rewrite (angv_u pool m m' j (SK j Nj) a Ha). exact (HA a Ha).
+  - destruct Cco as (C1 & C2).
+    assert (Sub : forall id, In id pinned_scripts ->
+              (List.length (filter (OW.is_bhv_b ge pool m' id) (concat rs'))
+               <= List.length (filter (OW.is_bhv_b ge pool m id) (concat rs)))%nat).
+    { intros id Hid. unfold rs'. rewrite (filter_perm_len _ _ _ _ (concat_upd_perm rs i k Hlen')).
+      cbn [filter]. rewrite (NBb id Hid). apply OW.filter_len_mono. intros x Hx E.
+      rewrite <- (is_bhv_b_u ge pool m m' x (SK x (Nn x Hx))). exact E. }
+    assert (P1 : In macro_special_objects._bhvExclamationBox pinned_scripts) by (unfold pinned_scripts; cbn [In]; inl).
+    assert (P2 : In macro_special_objects._bhvCannonClosed pinned_scripts) by (unfold pinned_scripts; cbn [In]; inl).
+    split; [ pose proof (Sub _ P1); lia | pose proof (Sub _ P2); lia ].
+  - destruct Cctr as (a & Ga & Ra). exists a. split; [ | exact Ra ].
+    apply (PollKeep.gcell_K m m'); [ | exact Ga ].
+    apply (KG surface_load._gSurfacesAllocated); [ unfold PollKeep.ow_ids; cbn [In]; inl | vm_compute; reflexivity ].
+  - destruct Cter as (T1 & T2 & T3 & T4 & T5 & T6).
+    assert (Kme : forall id l, In id PollKeep.ow_ids -> existsb (Pos.eqb id) unl_gids = false ->
+               OW.mesh_ok ge id l m -> OW.mesh_ok ge id l m').
+    { intros id l Hin Hn (b & Hs & L). exists b. split; [ exact Hs | ].
+      intros j x Hj. rewrite (KG id Hin Hn b Hs). exact (L j x Hj). }
+    assert (Rb : OW.runs ge pool m' k OW.BOXS = false) by (apply NR; unfold pinned_scripts; cbn [In]; inl).
+    assert (Rl : OW.runs ge pool m' k OW.LIDS = false) by (apply NR; unfold pinned_scripts; cbn [In]; inl).
+    split; [ | split; [ | split; [ | split; [ | split ] ] ] ].
+    + intros i' j Hj. apply Inth in Hj as [(_ & ->) | Hj].
+      * unfold OW.sdyn. rewrite Rb, Rl. intros E. exfalso. exact (E eq_refl).
+      * rewrite (sdyn_u ge pool m m' j (SK j (Nn j (in_nth_concat rs i' j Hj)))). exact (T1 i' j Hj).
+    + intros i' j Hi' Hj. apply Inth in Hj as [(-> & _) | Hj]; [ exfalso; destruct Hi' as [E | E]; [ exact (N9 E) | exact (N11 E) ] | ].
+      rewrite !(runs_u ge pool m m' j (SK j (Nn j (in_nth_concat rs i' j Hj)))). exact (T2 i' j Hi' Hj).
+    + unfold rs'. rewrite ObjRing.upd_nth_ne by (intros E; apply N9; symmetry; exact E).
+      rewrite (map_ext_in (OW.sdyn ge pool m') (OW.sdyn ge pool m)); [ exact T3 | ].
+      intros j Hj. exact (sdyn_u ge pool m m' j (SK j (Nn j (in_nth_concat rs 9 j Hj)))).
+    + intros j Hj. apply Inw in Hj as [-> | Hj].
+      * split; intros H; exfalso; [ rewrite Rb in H | rewrite Rl in H ]; discriminate H.
+      * exact (coll_pin_u ge pool m m' j (SK j (Nn j Hj)) (T4 j Hj)).
+    + apply Kme; [ unfold PollKeep.ow_ids; cbn [In]; inl | vm_compute; reflexivity | exact T5 ].
+    + apply Kme; [ unfold PollKeep.ow_ids; cbn [In]; inl | vm_compute; reflexivity | exact T6 ].
+  - exact (OW.scr_ok_ext ge m m' (fun s b H => KSc s b (in_or_app _ _ _ (or_introl H))) Cscr).
+  - intros j Hj Lg'. rewrite Km in Lg'.
+    destruct (Cmact j Hj Lg') as ((f & Lf & Ef) & (b & Sb & (o & Lc) & Lst)).
+    assert (Ejk : j = km).
+    { rewrite Lg in Lg'. assert (E : OW.slot_v pool km = OW.slot_v pool j) by exact (some_inj _ _ Lg').
+      exact (eq_sym (OW.slot_v_inj pool km j Rkm Hj E)). }
+    subst j.
+    split; [ exists f; rewrite (SK km Nkm) by ks; exact (conj Lf Ef) | exists b; split; [ exact Sb | split ] ].
+    + exists o. rewrite (SK km Nkm) by ks. exact Lc.
+    + intros d n Ld Hn. rewrite (SK km Nkm) in Ld by ks.
+      pose proof (Lst d n Ld Hn) as Hs. rewrite <- !Z.add_assoc in Hs |- *.
+      rewrite !(SK km Nkm) by ks. exact Hs.
+  - intros j Hj. apply Inw in Hj as [-> | Hj].
+    { exists Int.zero. rewrite Int.unsigned_zero. split; [ exact Lrt | split; intros E; discriminate E ]. }
+    pose proof (Nn j Hj) as Nj. destruct (Cresp j Hj) as (t & Lt & R1 & R2). exists t.
+    split; [ rewrite (SK j Nj) by ks; exact Lt | split ].
+    + intros Et. destruct (R1 Et) as (b & o & Lr & Hor). exists b, o.
+      split; [ rewrite (SK j Nj) by ks; exact Lr | ].
+      destruct Hor as [Hor | (Hg & Hin)]; [ left; exact Hor | right; split; [ | exact Hin ] ].
+      apply (PollKeep.gcell_K m m'); [ | exact Hg ].
+      apply (KG surface_load._sSurfacePool); [ unfold PollKeep.ow_ids; cbn [In]; inl | vm_compute; reflexivity ].
+    + intros Et. destruct (R2 Et) as (b & o & Lr & Hor). exists b, o.
+      rewrite (SK j Nj) by ks. exact (conj Lr Hor).
+  - exact G'.
+  - intros z v Hz L. assert (Hz' : In z [120; 124; 128; 132; 96; 100; 104; 12]) by exact (mz2 z Hz).
+    rewrite (Kbm z (or_intror Hz')) in L.
+    destruct (Cmsurf z v Hz L) as [E | (b & o & E & Hs)]; [ left; exact E | right ].
+    exists b, o. split; [ exact E | ]. intros P (s & Ss & Ls). apply Hs. exists s. split; [ exact Ss | ].
+    rewrite <- Ls. symmetry.
+    apply (KG surface_load._sSurfacePool); [ unfold PollKeep.ow_ids; cbn [In]; inl | vm_compute; reflexivity | exact Ss ].
+  - destruct Cpar as (P1 & P2). split.
+    + intros j Hj. destruct (Z.eq_dec j k) as [-> | Nj]; [ right; exact Lpar | ].
+      rewrite (SK j Nj) by ks. exact (P1 j Hj).
+    + intros j id Hj Hid Hr. apply Inw in Hj as [-> | Hj]; [ exact Lpar | ].
+      pose proof (Nn j Hj) as Nj.
+      rewrite (runs_u ge pool m m' j (SK j Nj)) in Hr. rewrite (SK j Nj) by ks. exact (P2 j id Hj Hid Hr).
+  - intros j Hj Lg'. rewrite Km in Lg'.
+    assert (Ejk : j = km).
+    { rewrite Lg in Lg'. assert (E : OW.slot_v pool km = OW.slot_v pool j) by exact (some_inj _ _ Lg').
+      exact (eq_sym (OW.slot_v_inj pool km j Rkm Hj E)). }
+    subst j. destruct (Cmvm km Hj Lg') as (st & Hin & Hs & V).
+    exists st. exact (conj Hin (conj Hs (vm_at_u ge pool m m' km (SK km Nkm) st Hin V))).
+  - apply (OW.anim_ok_ext ge m m'); [ | exact Canim ].
+    intros t b Ht Hs. destruct (PollKeep.anim_in_ow t Ht) as (H1 & _).
+    apply (KG t H1); [ | exact Hs ].
+    assert (A : forallb (fun t => negb (existsb (Pos.eqb t) unl_gids)) OW.anim_ids = true) by (vm_compute; reflexivity).
+    exact (proj1 (negb_true_iff _) (proj1 (forallb_forall _ _) A t Ht)).
+  - destruct Ccls as (T1 & T2). split.
+    + intros j t Hj L Ht. apply Inw in Hj as [-> | Hj].
+      { exfalso. rewrite Lit in L. injection L as <-. destruct Ht as [E | E]; [ exact (Tk1 E) | exact (Tk2 E) ]. }
+      pose proof (Nn j Hj) as Nj. rewrite (SK j Nj) in L by ks.
+      exact (sp_vm_u ge pool m m' j (SK j Nj) (T1 j t Hj L Ht)).
+    + apply (OW.cls_surf_ext ge pool m m' m').
+      * intros id b Hin Hs. apply (KG id); [ | | exact Hs ];
+          unfold OW.surf_gids, FloorList.part_ids in Hin; cbn [In] in Hin;
+          destruct Hin as [<- | [<- | [<- | [<- | []]]]];
+          first [ solve [ unfold PollKeep.ow_ids; cbn [In]; repeat (first [ left; reflexivity | right ]) ]
+                | vm_compute; reflexivity ].
+      * intros P HP _ _ ch z _. exact (KN P HP ch z).
+      * intros P id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo.
+        assert (Nj : j <> k).
+        { intros ->. exact (Fsurf P id bp z hd l o HP Gp Gn Hid Hs L Hw Ho N Lo). }
+        exact (sp_vm_u ge pool m m' j (SK j Nj) (T2 P id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo)).
+  - apply (OW.dp_ok_ext ge m m'); [ | exact Cdp ].
+    intros p b Hp Hs.
+    assert (A : forallb (fun t => existsb (Pos.eqb t) PollKeep.ow_ids && negb (existsb (Pos.eqb t) unl_gids)) OW.dparams = true)
+      by (vm_compute; reflexivity).
+    pose proof (proj1 (forallb_forall _ _) A p Hp) as E. apply andb_prop in E as [E1 E2].
+    apply existsb_exists in E1 as (x & Hx & Ex). apply Pos.eqb_eq in Ex. subst x.
+    exact (KG p Hx (proj1 (negb_true_iff _) E2) b Hs).
+  - intros j Hj. apply Inw in Hj as [-> | Hj].
+    { exists Int.zero. split; [ exact Lnc | rewrite Int.signed_zero; lia ]. }
+    destruct (Cnco j Hj) as (n & Ln & Rn). exists n.
+    rewrite (SK j (Nn j Hj)) by ks. exact (conj Ln Rn).
+  - intros j Hj Lg' a Ha. rewrite Km in Lg'.
+    assert (Ejk : j = km).
+    { rewrite Lg in Lg'. assert (E : OW.slot_v pool km = OW.slot_v pool j) by exact (some_inj _ _ Lg').
+      exact (eq_sym (OW.slot_v_inj pool km j Rkm Hj E)). }
+    subst j. destruct (Cmco km Hj Lg' a Ha) as (v & Lv & Sv).
+    exists v. unfold OW.O_COLLS in *. rewrite <- !Z.add_assoc in Lv |- *.
+    rewrite (SK km Nkm) by ks. exact (conj Lv Sv).
+  - (* TIE: the child has no tied oBehavior; Mario's usedObj is not k *)
+    destruct Ctie as (T1 & T3). split.
+    + intros j bh Hj Hb Hib. apply Inw in Hj as [-> | Hj].
+      * exfalso. refine (NB bh _ Hib). unfold OW.tie_bhvs in Hb. unfold pinned_scripts. cbn [In] in Hb |- *.
+        destruct Hb as [<- | [<- | [<- | [<- | []]]]]; inl.
+      * pose proof (Nn j Hj) as Nj.
+        exact (sp_vm_u ge pool m m' j (SK j Nj) (T1 j bh Hj Hb (is_bhv_u' ge pool m m' j (SK j Nj) bh Hib))).
+    + intros a La Ha. rewrite (Kbm 12 ltac:(right; cbn [In]; repeat (first [ left; reflexivity | right ]))) in La.
+      destruct (T3 a La Ha) as (j & Rj & Lu & Sj).
+      assert (Nj : j <> k) by (intros ->; exact (Fused a La Ha Lu)).
+      exists j. split; [ exact Rj | split ].
+      * erewrite Kbm; [ exact Lu | right; cbn [In]; repeat (first [ left; reflexivity | right ]) ].
+      * exact (sp_vm_u ge pool m m' j (SK j Nj) Sj).
+  - (* PINS *)
+    intros j Hj. apply Inw in Hj as [-> | Hj]; [ exact (pin_child ge pool m' k c bsc Hbsc Nc Sp) | ].
+    pose proof (Nn j Hj) as Nj.
+    apply (OW.pin_at_eq' ge pool m m' j (fun id _ => runs_u ge pool m m' j (SK j Nj) id)); [ | | exact (Cpin j Hj) ];
+      [ | apply (ld32_SKj pool m m' j (SK j Nj)); ks ].
+    intros ch off Hoff Hch.
+    assert (Hs : size_chunk ch = 4) by (destruct Hch as [-> | ->]; reflexivity).
+    unfold OW.pin_offs, OW.O_BPARAMS in Hoff. cbn [In] in Hoff.
+    apply (SK j Nj); try rewrite Hs;
+      destruct Hoff as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]]]]]]]; ks.
+  - (* COIN #2, the count, the ties, the hidden star: the child is neither
+       a red coin nor a hidden star; every other slot is kept *)
+    assert (Rr : OW.runs ge pool m' k OW.REDS = false) by (apply NR; unfold pinned_scripts; cbn [In]; inl).
+    assert (Rh : OW.runs ge pool m' k OW.HSTARS = false) by (apply NR; unfold pinned_scripts; cbn [In]; inl).
+    destruct Cc2 as ((c2 & Hc2 & Cc) & Rc & Tc & (hs & Hhs & Chs) & Th).
+    split; [ | split; [ | split; [ | split ] ] ].
+    + exists c2. split; [ apply Inw; right; exact Hc2 | ].
+      pose proof (Nn c2 Hc2) as N2. pose proof (Fcoin c2 Hc2 (conj (proj1 (proj2 Cc)) (proj1 (proj2 (proj2 Cc))))) as Fp.
+      destruct Cc as (R2 & (b & Hb & B) & (Px & Py & Pz) & F & S & P).
+      split; [ rewrite (runs_u ge pool m m' c2 (SK c2 N2)); exact R2 | ].
+      split; [ exists b; rewrite (SK c2 N2) by ks; exact (conj Hb B) | ].
+      split; [ unfold OW.can_pos in *; rewrite !(SK c2 N2) by ks; exact (conj Px (conj Py Pz)) | ].
+      split; [ rewrite (SK c2 N2) by ks; exact F | ].
+      split; [ rewrite (SK c2 N2) by (unfold OW.O_INTSTAT; ks); exact S | ].
+      unfold OW.coin2_par in *. rewrite (SK c2 N2) by ks.
+      destruct P as [P | (j & v & Rj & Lj & Hj & Cj & Hv)]; [ left; exact P | right ].
+      assert (Nj : j <> k) by (intros ->; exact (Fp Lj)).
+      exists j, v. rewrite (runs_u ge pool m m' j (SK j Nj)), (SK j Nj) by ks.
+      exact (conj Rj (conj Lj (conj Hj (conj Cj Hv)))).
+    + intros j v Rj Hj Lj.
+      assert (Nj : j <> k) by (intros ->; rewrite Rh in Hj; discriminate Hj).
+      rewrite (runs_u ge pool m m' j (SK j Nj)) in Hj. rewrite (SK j Nj) in Lj by ks.
+      pose proof (Rc j v Rj Hj Lj) as B. unfold OW.rc_cnt in *.
+      unfold rs'. rewrite (filter_perm_len _ _ _ _ (concat_upd_perm rs i k Hlen')). cbn [filter].
+      unfold OW.rc_pend at 1. rewrite Rr. cbn [andb].
+      assert (L : (List.length (filter (OW.rc_pend ge pool m' j) (concat rs))
+                   <= List.length (filter (OW.rc_pend ge pool m j) (concat rs)))%nat).
+      { apply OW.filter_len_mono. intros x Hx E. pose proof (Nn x Hx) as Nx.
+        rewrite (OW.rc_pend_ext ge pool m m' j x) in E; [ exact E | | | | ].
+        - exact (runs_u ge pool m m' x (SK x Nx) OW.REDS).
+        - rewrite (SK x Nx) by ks. reflexivity.
+        - rewrite (SK x Nx) by ks. reflexivity.
+        - rewrite (SK x Nx) by (unfold OW.O_INTSTAT; ks). reflexivity. }
+      lia.
+    + intros j Hj Hr. apply Inw in Hj as [-> | Hj]; [ rewrite Rr in Hr; discriminate Hr | ].
+      pose proof (Nn j Hj) as Nj. rewrite (runs_u ge pool m m' j (SK j Nj)) in Hr.
+      destruct (Tc j Hj Hr) as (Hb & H6).
+      exact (conj (is_bhv_u ge pool m m' j (SK j Nj) _ Hb) (Inth0 _ _ H6)).
+    + exists hs. split; [ exact (Inth0 _ _ Hhs) | ].
+      pose proof (Nn hs (in_nth_concat rs _ hs Hhs)) as Nh.
+      apply (OW.hsl_at_ext ge pool m m' hs); [ exact (runs_u ge pool m m' hs (SK hs Nh) OW.HSTARS) | | | | | | exact Chs ];
+        rewrite (SK hs Nh) by ks; reflexivity.
+    + intros j Hj Hb. apply Inw in Hj as [-> | Hj].
+      { exfalso. revert Hb. apply NB. unfold pinned_scripts; cbn [In]; inl. }
+      pose proof (Nn j Hj) as Nj. rewrite (runs_u ge pool m m' j (SK j Nj)).
+      exact (Th j Hj (is_bhv_u' ge pool m m' j (SK j Nj) _ Hb)).
+  - (* BHV: the child's oBehavior is its script (spawned's third fact) *)
+    destruct Cbh as (B1 & B3). split.
+    + intros j Hj. apply Inw in Hj as [-> | Hj].
+      * exists c. split; [ exact Cbhv | exists bsc; split; [ exact Hbsc | exact (proj1 (proj2 (proj2 Sp))) ] ].
+      * apply (OW.bhv_at_eq ge pool m m' j); [ apply (SK j (Nn j Hj)); ks | exact (B1 j Hj) ].
+    + apply (OW.bh3_ok_ext ge m m'); [ | exact B3 ].
+      intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
+Qed.
