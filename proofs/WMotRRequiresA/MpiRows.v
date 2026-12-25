@@ -82,7 +82,7 @@ Section MR.
   Lemma w_ww : forall m, fworld lp bm m -> wmotr_world bm m.
   Proof. intros m (_ & H & _). exact H. Qed.
   Lemma w_lvl : forall m, fworld lp bm m -> lvl_w ge m.
-  Proof. intros m (_ & _ & _ & _ & _ & _ & _ & _ & H). exact H. Qed.
+  Proof. intros m (_ & _ & _ & _ & _ & _ & _ & H). exact H. Qed.
   Lemma w_act : forall m, fworld lp bm m -> action_sat R_noA m bm.
   Proof. intros m (H & _). exact H. Qed.
   Lemma w_held : forall m, fworld lp bm m -> Mem.load Mint32 m bm 124 = Some Vnullptr.
