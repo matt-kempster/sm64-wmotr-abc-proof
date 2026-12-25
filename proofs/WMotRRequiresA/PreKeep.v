@@ -120,10 +120,24 @@ Section HOLE.
     - pose proof (HB _ Hh). unfold OW.OSZ in *. nia.
   Qed.
 
+  (* FLG across a hole off oFlags *)
+  Lemma h_flg : (forall i, 140 <= i < 144 -> ~ Hole i) -> forall k, OW.flg_at G pool g k -> OW.flg_at G pool g1 k.
+  Proof using HC HB HS.
+    intros N k. apply OW.flg_at_ext.
+    - intros s _ R. unfold OW.runs, OW.ld32 in *. rewrite !CM.load_eq in *.
+      rewrite (h_k Mint32 k OW.O_CMD) in R; [ exact R | unfold OW.O_CMD; lia | unfold OW.O_CMD, OW.OSZ; cbn [size_chunk]; lia | ].
+      right. unfold SlotHole.SPW, OW.O_CMD. cbn [size_chunk]. lia.
+    - apply h_ld. intros _ i Hi Hh. destruct (Z.eq_dec k k0) as [-> | Nk].
+      + apply (N (i - k0 * OW.OSZ)); [ unfold OW.O_OFLAGS in Hi; cbn [size_chunk] in Hi; lia | exact Hh ].
+      + pose proof (HB _ Hh). unfold OW.O_OFLAGS, OW.OSZ in *. cbn [size_chunk] in Hi. nia.
+  Qed.
+
   Hypothesis HP : Pobjc g.
   Hypothesis Hring : forall la rs, Genv.find_symbol G OLP._gObjectListArray = Some la ->
     OW.rings g pool la = Some rs -> In k0 (concat rs).
   Hypothesis KT : OW.can_traj G pool g k0 -> OW.can_traj G pool g1 k0.
+  (* FLG (2026-12-25): SPW does not name oFlags *)
+  Hypothesis HFl : OW.flg_at G pool g k0 -> OW.flg_at G pool g1 k0.
   (* bit 0 of the slot's activeFlags kept; the gfx height off the hole at
      Mario's slot *)
   Hypothesis KF : SlotHole.fb0 g1 pool (k0 * OW.OSZ) = SlotHole.fb0 g pool (k0 * OW.OSZ).
@@ -131,9 +145,9 @@ Section HOLE.
     Mem.load Mint32 g gmo 0 = Some (OW.slot_v pool k0) -> forall i, 36 <= i < 40 -> ~ Hole i.
 
   Lemma h_ow : OW.obj_w G bm g1.
-  Proof using HB HC HP HR HS Hbm_sym Hpool Hring KT KF.
+  Proof using HB HC HP HR HS Hbm_sym Hpool Hring KT KF HFl.
     pose proof HP as (_ & _ & _ & _ & _ & How).
-    refine (SlotHole.obj_w_hole g g1 G pool k0 h_k KT KF Hpool bm _ _ _ _ _ _ Hring How).
+    refine (SlotHole.obj_w_hole g g1 G pool k0 h_k KT KF Hpool bm _ _ _ _ _ _ Hring HFl How).
     - intros id b _ Hn Hs. apply (h_sym id b Hs). intros ->. vm_compute in Hn. discriminate Hn.
     - intros Cso Cls. apply (GsfrKeep.surf_obj_own G pool g g1); [ | exact h_dyn | | exact Cls | exact Cso ].
       + intros id b Hin Hs. apply (h_sym id b Hs).
@@ -854,11 +868,13 @@ Section PRE.
     assert (KF0 : SlotHole.fb0 g1 pool (k0 * OW.OSZ) = SlotHole.fb0 g pool (k0 * OW.OSZ)).
     { unfold SlotHole.fb0. rewrite (h_ld pool k0 PreHole NoP g g1 CHg); [ reflexivity | ].
       intros _ i Hi. unfold PreHole, OW.O_FLAGS in *. cbn [size_chunk] in Hi. lia. }
+    assert (HF0 : OW.flg_at G pool g k0 -> OW.flg_at G pool g1 k0).
+    { apply h_flg with (Hole := PreHole) (PV := NoP); [ exact ph_B | exact ph_S | exact CHg | unfold PreHole; intros; lia ]. }
     assert (HG0 : forall gmo, Genv.find_symbol G OLP._gMarioObject = Some gmo ->
       Mem.load Mint32 g gmo 0 = Some (OW.slot_v pool k0) -> forall i, 36 <= i < 40 -> ~ PreHole i)
       by (intros ? _ _ i Hi; unfold PreHole; lia).
     assert (HP1 : Pobjc g1) by exact (hole_pc lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym pool k0 Hpool Hk0 PreHole NoP ph_B ph_R ph_S
-      g g1 CHg HP (fun la rs => Xr g la rs HX) KT KF0 HG0
+      g g1 CHg HP (fun la rs => Xr g la rs HX) KT HF0 KF0 HG0
       (fun b F => False_ind _ F) (fun _ _ _ b F => False_ind _ F)).
     apply ObjInv.inve_inv. split; [ exact Est | split; [ exact H14 | split; [ | split; [ exact Hc1 | ] ] ] ].
     - rewrite (proj2 (proj2 CHm)). exact Hn.

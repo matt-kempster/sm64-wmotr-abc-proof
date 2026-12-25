@@ -33,7 +33,7 @@ From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderKeep BhvVM WMotRLevel.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep PlatformKeep ClearKeep BhvStep ObjFamily.
-From SM64.Proofs.WMotRRequiresA Require ObjExit ObjInv ObjRows CannonKeep ObjFld FieldWin.
+From SM64.Proofs.WMotRRequiresA Require ObjExit ObjInv ObjRows CannonKeep ObjFld FieldWin ObjFlags.
 From SM64.Proofs Require Interp.CMem.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -436,9 +436,11 @@ Section AN.
     - refine (ObjFld.fld_pc_t lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool k Hpool 356 368 _ ltac:(right; lia) g ga Mfloat32 _ _ Hg _
                 (fun _ => False) (fun b F => False_ind _ F) (fun b F => False_ind _ F) I S
                 (kt_home g ga Mfloat32 _ _ S ltac:(lia) ltac:(cbn [size_chunk]; lia) H28)
-                (kl_home g ga Mfloat32 _ _ S ltac:(lia) ltac:(cbn [size_chunk]; lia) NL)).
+                (kl_home g ga Mfloat32 _ _ S ltac:(lia) ltac:(cbn [size_chunk]; lia) NL) _).
       + split; [ lia | split; [ lia | ] ]. intros off e _ _ Hu. unfold FieldWin.ucl in Hu. lia.
       + cbn [size_chunk]. lia.
+      + (* FLG: a home field is not field 1 *)
+        exact (ObjFlags.flg_st G pool g ga _ k i _ S ltac:(cbn [size_chunk]; lia) ltac:(lia) (fun E => ltac:(exfalso; lia))).
     - intros b o Hb L. apply (H28 b o Hb). rewrite <- Ec. exact L.
     - intros b o Hb L. apply (NL b o Hb). rewrite <- Ec. exact L.
   Qed.

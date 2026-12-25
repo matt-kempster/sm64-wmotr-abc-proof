@@ -39,7 +39,7 @@ From SM64.Proofs Require MtxfBody ObjHelpersBodies PrintBodies MathGeomGated Cen
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjAct CollWalk RenderAnim.
-From SM64.Proofs.WMotRRequiresA.Unwired Require ObjFlags PostKeep.
+From SM64.Proofs.WMotRRequiresA Require ObjFlags PostKeep.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OW := ObjWorld.

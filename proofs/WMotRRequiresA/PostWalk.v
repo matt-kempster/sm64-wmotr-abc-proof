@@ -16,7 +16,7 @@ From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvStep ObjSelf ObjFrame ObjLoop SlotHole PreKeep ObjPhase ObjRows
   EnvSwap FpuFloor RenderAnim NvTab SpawnNv.
 From SM64.Proofs Require SymbolicLinking.
-From SM64.Proofs.WMotRRequiresA.Unwired Require TailFoot TailPe.
+From SM64.Proofs.WMotRRequiresA Require TailFoot TailPe.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
