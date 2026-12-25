@@ -15,7 +15,7 @@ From SM64.Proofs Require Import Interp.ClightInterp Interp.LinkGenv Interp.MemBu
   Interp.InitMemC Interp.InterpFrame.
 From SM64.Proofs Require Interp.CMem.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
-From SM64.Proofs.WMotRRequiresA Require Import EntryWarp StartTerrain AudioBoot.
+From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec WMotREntry EntryWarp TerrainRun StartTerrain AudioBoot.
 From SM64.Proofs.WMotRRequiresA Require LevelFlank.
 From SM64.Proofs.NoAImpliesNoFly Require BootRun.
 From SM64.Generated Require level_update game_init sound_init area mario.
@@ -77,6 +77,20 @@ Section FR.
   Qed.
 End FR.
 
+Lemma frame_end_real : forall ge m m4,
+  frame_end (ex_call ge BootRun.world FUEL) (ex_stmt ge BootRun.world FUEL) m = Some m4 ->
+  acc_keep m m4 /\ (BootRun.world_ok ge -> frame_to ge m m4).
+Proof.
+  intros ge m m4 H.
+  destruct (frame_end_ok ge (ex_call ge BootRun.world FUEL) (ex_stmt ge BootRun.world FUEL)
+              (fun m f a t m' v R => ex_call_keep _ _ world_keep _ _ _ _ _ _ _ R)
+              (fun e le m s t le' m' out R => proj1 (ex_keep _ _ world_keep FUEL) e le m s t le' m' out R)
+              m m4 H) as (K & E).
+  split; [ exact K | intros Wk ].
+  exact (E (fun m f a t m' v R => ex_call_sound ge BootRun.world Wk _ _ _ _ _ _ _ R)
+           (fun e le m s t le' m' out R => proj1 (ex_sound ge BootRun.world Wk FUEL) e le m s t le' m' out R)).
+Qed.
+
 (* ---- the witness chain keeps old blocks' permissions ---- *)
 Lemma wit_keep : forall ge m0 m, aud_wit ge m0 = Some m -> acc_keep m0 m.
 Proof.
@@ -97,7 +111,7 @@ Proof.
   destruct (sym ge "sPoolListHeadR") as [s5|]; [ | discriminate WC ].
   destruct (e_chain bw bL m0) as [e6'|] eqn:Ec; [ | discriminate WC ].
   unfold e_chain in Ec.
-  repeat match type of Ec with (match ?x with _ => _ end) = _ => destruct x eqn:?; [ | discriminate Ec ] end.
+  repeat match type of Ec with (match ?x with _ => _ end) = _ => let ee := fresh "ee" in destruct x as [ee|] eqn:?; [ | discriminate Ec ] end.
   destruct (Mem.alloc e6' 0 POOL) as [P0 bp'] eqn:AP.
   destruct (apply_writes P0 _ 0) as [P|] eqn:PW; [ | discriminate WC ].
   destruct (entry_g _ _ _ P) as [Lm'|] eqn:EN; [ | discriminate WC ].
@@ -155,6 +169,7 @@ Definition tabs_chk (oge : option genv) (oast : option (AST.program (Ctypes.fund
       | None => false end
   | _, _ => false end.
 
+Local Opaque FUEL.
 Lemma tabs_start_of : tabs_chk ge12 ast12 = true -> forall lp, linked12 lp -> forall m0, Genv.init_mem lp = Some m0 ->
   TABS (lp_ge lp) m0
   /\ exists m m4, aud_wit (lp_ge lp) m0 = Some m /\ TABS (lp_ge lp) m
@@ -167,16 +182,14 @@ Proof.
   destruct (aud_wit (globalenv lp) m0) as [m|] eqn:Ew; [ | discriminate W ].
   apply andb_prop in W as [W1 W]. pose proof (wit_keep _ _ _ Ew) as K1.
   destruct (frame_end _ _ m) as [m4|] eqn:Ef; [ | discriminate W ].
-  destruct (frame_end_ok (globalenv lp) _ _ (proj2 (ex_keep _ _ world_keep FUEL)) (proj1 (ex_keep _ _ world_keep FUEL)) m m4 Ef) as (K2 & E).
+  destruct (frame_end_real (globalenv lp) m m4 Ef) as (K2 & E).
   exists m, m4. split; [ reflexivity | ].
   split; [ exact (same_tabs_ok _ _ _ W1 K1 T0) | ].
-  split; [ | exact (same_tabs_ok _ _ _ W (acc_keep_trans _ _ _ K1 K2) T0) ].
-  intros Wk. apply E.
-  - intros m' f a t m'' v R. exact (ex_call_sound _ BootRun.world Wk _ _ _ _ _ _ _ R).
-  - intros e le m' s t le' m'' out R. exact (proj1 (ex_sound _ BootRun.world Wk FUEL) e le m' s t le' m'' out R).
+  split; [ exact E | exact (same_tabs_ok _ _ _ W (acc_keep_trans _ _ _ K1 K2) T0) ].
 Qed.
 
 (* the computation: the entry, then the frame *)
+Local Transparent FUEL.
 Lemma tabs_chk_true : tabs_chk ge12 ast12 = true.
 Proof. vm_cast_no_check (eq_refl true). Qed.
 
