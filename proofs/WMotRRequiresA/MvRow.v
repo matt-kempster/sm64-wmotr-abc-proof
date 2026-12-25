@@ -1,6 +1,6 @@
 (* ====================================================================== *)
 (* MvRow (GOAL 2): the moving cases proved by a walk (MvRun), taken out   *)
-(* of MovSplit.mov_case_rows.  KbRow.kb_row turns the walk's KbRun.kfinal  *)
+(* of MovSplit.mov_case_rows.  KbRow.kb_rowT turns the walk's kfinalT      *)
 (* into the case's row; what is left is mov_rest_rows: one assumed row per *)
 (* case not on mov_done.                                                  *)
 (* ====================================================================== *)
@@ -42,18 +42,18 @@ Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
 Variable MWF : mem -> Prop.
 
 (* a walked case's row *)
-Lemma mv_case_row : forall acn f fK,
+Lemma mv_case_row : forall mg acn f fK,
   (prog_defmap MOV.prog) ! f = Some (Gfun (Internal fK)) ->
-  mv_walk acn fK = true ->
+  mv_walk mg acn fK = true ->
   (forall st, mode_of_action (Int.repr acn) st = M_Ground) -> Int.repr acn <> ACT_LEDGE_GRAB ->
   Int.eq (Int.repr acn) (Int.repr SB_ACT) = false ->
   mov_case_row lp bm MWF acn f.
 Proof.
-  intros acn f fK Hd Hw Hg Hnl Hsb fd v Hr.
+  intros mg acn f fK Hd Hw Hg Hnl Hsb fd v Hr.
   pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_mov lp H12) Hd Hr) as ->.
   intros m t m' vr c Hok Hfw (-> & Hact & Hfr) Hok' Hc Hb Hev.
   destruct Hok as (Vm & _).
-  exact (kb_reshape _ _ _ _ (kb_rowT lp H12 bm Hbm _ _ (mv_kfinal_all lp H12 Hdma Hsq Hsqf _ _ Hw Hg Hnl)
+  exact (kb_reshape _ _ _ _ (kb_rowT lp H12 bm Hbm _ _ (mv_kfinal_all lp H12 Hdma Hsq Hsqf _ _ _ Hw Hg Hnl)
            (or_introl Hsb) m t m' vr c Vm Hfw Hc Hb Hact Hfr Hev)).
 Qed.
 
@@ -66,7 +66,7 @@ Proof.
   intros Hrest n f Hin.
   destruct (Pos.eq_dec f MOV._act_slide_kick_slide) as [-> | N1].
   { pose proof (sks_label n Hin) as ->.
-    apply (mv_case_row _ _ _ dm_sks skscheck12);
+    apply (mv_case_row _ _ _ _ dm_sks skscheck12);
       [ intros st; unfold mode_of_action, roll_prep; vm_compute; reflexivity
       | vm_compute; discriminate | vm_compute; reflexivity ]. }
   apply (Hrest n f Hin). unfold mov_done. intros [E | []]. exact (N1 (eq_sym E)).

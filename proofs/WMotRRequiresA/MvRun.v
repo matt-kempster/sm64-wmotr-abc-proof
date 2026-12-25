@@ -1,14 +1,21 @@
 (* ====================================================================== *)
 (* MvRun (GOAL 2): the moving-group handlers, walked on the link.         *)
 (*                                                                        *)
-(* The same walker and start state as the airborne cases, and their        *)
-(* contract table (KbRun.xcK) with MvXc's five helpers (xcM); perform_ground_step has no contract: *)
-(* its real body is walked, all four quarter steps, the outcomes of each   *)
-(* quarter step joined (mergeM, m->wall kept apart).  Each outcome passes MvClass.mv_ok (a     *)
-(* MoveChain from the grounded entry), FfKeepCheck.fk_ok (the world is     *)
-(* kept), RetOk.ret_ok and the box check.  mv_kfinal is KbRun.kfinal for   *)
-(* the case, which KbRow.kb_row takes.                                     *)
-(* The walks are one file each (MvSk: act_slide_kick_slide).               *)
+(* The same walker and start state as the airborne cases, with            *)
+(* KbRun.xcK's contracts and three more kinds (xcM): MvXc's five helpers, *)
+(* mtxf_align_terrain_triangle (MvAlign, for align_with_floor; so         *)
+(* sFloorAlignMatrix is a named global, MvKeep.gtabM), and find_floor     *)
+(* with its height under an aligned name (padk).  perform_ground_step has *)
+(* no contract: its real body is walked, all four quarter steps, the      *)
+(* outcomes of each quarter step joined, m->wall kept apart.  Each        *)
+(* outcome passes MvClass.mv_ok (a MoveChain from the grounded entry),    *)
+(* MvKeep.fkT_ok (the world is kept; throwMatrix may point into the       *)
+(* matrix), RetOk.ret_ok and the box check.  mv_kfinal is MvKeep.kfinalT  *)
+(* for the case, which KbRow.kb_rowT takes.  A walk names its action, its *)
+(* handler, and the calls whose outcomes it joins (mg; mergeM is the      *)
+(* usual set).  Nothing here is about the moving group: any grounded      *)
+(* action's handler can be walked.  The walks are one file each (MvSk:    *)
+(* act_slide_kick_slide).                                                 *)
 (* ====================================================================== *)
 
 From Coq Require Import List ZArith Reals.
@@ -123,9 +130,10 @@ Definition mergeM (id : ident) : bool :=
   || Pos.eqb id MOV._update_sliding || Pos.eqb id MOV._update_sliding_angle
   || Pos.eqb id mario._resolve_and_return_wall_collisions.
 
-Definition mv_walk (acn : Z) (fK : function) : bool :=
+(* mg: the calls whose outcomes are joined *)
+Definition mv_walk (mg : ident -> bool) (acn : Z) (fK : function) : bool :=
   with_ge ge12 false (fun g =>
-    match sx_call g NBF (R0F g) gtabM (kvK acn g) (xcM acn g) (jkI g) mergeM true 3000 (g0F g)
+    match sx_call g NBF (R0F g) gtabM (kvK acn g) (xcM acn g) (jkI g) mg true 3000 (g0F g)
             (Internal fK) argsF with
     | Some cs => forallb (mvk_ok acn g) cs
     | None => false end).
@@ -138,9 +146,10 @@ Hypothesis Hdma : os_dma_floor.
 Hypothesis Hsq : sqrtf_spec.
 Hypothesis Hsqf : sqrtf_float.
 
+Variable mg : ident -> bool.
 Variable acn : Z.
 Variable fK : function.
-Hypothesis Hwalk : mv_walk acn fK = true.
+Hypothesis Hwalk : mv_walk mg acn fK = true.
 (* a grounded action at any state, other than ACT_LEDGE_GRAB *)
 Hypothesis Hgnd : forall st, mode_of_action (Int.repr acn) st = M_Ground.
 Hypothesis Hnl : Int.repr acn <> ACT_LEDGE_GRAB.
@@ -180,7 +189,7 @@ Proof.
 Qed.
 
 Lemma mvcheck_lp : exists cs,
-  sx_call G NBF (R0F G) gtabM (kvK acn G) (xcM acn G) (jkI G) mergeM true 3000 (g0F G)
+  sx_call G NBF (R0F G) gtabM (kvK acn G) (xcM acn G) (jkI G) mg true 3000 (g0F G)
     (Internal fK) argsF = Some cs
   /\ forall c, In c cs -> mvk_ok acn G c = true.
 Proof.
@@ -202,7 +211,7 @@ Proof.
                    [Vptr (e_blk E RM) (Ptrofs.add (e_base E RM) Ptrofs.zero)]).
   { constructor; [| constructor].
     split; [reflexivity |]. cbn [sok nlt g0F g_nx]. split; [unfold Plt, Pos.lt; reflexivity | exact Logic.I]. }
-  destruct (sx_call_sound G NBF (R0F G) gtabM (kvK acn G) (xcM acn G) (jkI G) mergeM true m0 (ufF G m0 gp) gp
+  destruct (sx_call_sound G NBF (R0F G) gtabM (kvK acn G) (xcM acn G) (jkI G) mg true m0 (ufF G m0 gp) gp
               GPO MC (xcM_sound m0 gp GPO MC FD HGN)
               3000 (g0F G) _ argsF cs E m0 _ t m' vres RUN MM0 ARGS EV) as (c & Hin & CMc).
   destruct c as [gs r]. destruct CMc as (E' & X & MM & DR & _).
@@ -238,11 +247,11 @@ Qed.
 End LP.
 
 Lemma mv_kfinal_all : forall lp, linked12 lp -> os_dma_floor -> sqrtf_spec -> sqrtf_float ->
-  forall acn fK, mv_walk acn fK = true ->
+  forall mg acn fK, mv_walk mg acn fK = true ->
   (forall st, mode_of_action (Int.repr acn) st = M_Ground) -> Int.repr acn <> ACT_LEDGE_GRAB ->
   kfinalT lp acn fK.
 Proof.
   (* explicit: eassumption would unfold the walk onto the link *)
-  intros lp H12 Hdma Hsq Hsqf acn fK Hw Hg Hn.
-  exact (mv_kfinal lp H12 Hdma Hsq Hsqf acn fK Hw Hg Hn).
+  intros lp H12 Hdma Hsq Hsqf mg acn fK Hw Hg Hn.
+  exact (mv_kfinal lp H12 Hdma Hsq Hsqf mg acn fK Hw Hg Hn).
 Qed.

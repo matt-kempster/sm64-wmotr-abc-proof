@@ -10,5 +10,5 @@ From SM64.Proofs.WMotRRequiresA Require Import MvRun.
 
 Definition SKSN : Z := 8389722.   (* ACT_SLIDE_KICK_SLIDE, 0x0080045A *)
 
-Lemma skscheck12 : mv_walk SKSN mario_actions_moving.f_act_slide_kick_slide = true.
+Lemma skscheck12 : mv_walk mergeM SKSN mario_actions_moving.f_act_slide_kick_slide = true.
 Proof. vm_cast_no_check (eq_refl true). Qed.
