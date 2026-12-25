@@ -463,14 +463,18 @@ Section MK.
     Lemma mk_mo : Mem.load Mint32 m' bm MARIOOBJ_OFF = Some (Vptr pb oo0).
     Proof. hxm. exact Hmo. Qed.
 
-    (* THE SAME-CELLS CASE (BX = 1) *)
-    Section SAME.
-      Hypothesis B1 : BX = 1.
-
-      Lemma ms_bm : forall ch z, (forall j, z <= j < z + size_chunk ch ->
-          8 <= j < 38 \/ 40 <= j < 96 \/ 128 <= j < 132 \/ IF.bm_prot 0 j) ->
+    (* THE SAME-CELLS CASE: the value cells of Mario's state and his object's
+       oMarioPolePos are kept (BX = 1 gives both: ms_all1) *)
+    Definition same_bm : Prop := forall ch z, (forall j, z <= j < z + size_chunk ch ->
+          12 <= j < 16 \/ 24 <= j < 28 \/ 64 <= j < 68 \/ 76 <= j < 80 \/ 128 <= j < 132 \/ IF.bm_prot 0 j) ->
         Mem.load ch m' bm z = Mem.load ch m bm z.
-      Proof. intros ch z H. apply LXm. intros j Hj. specialize (H j Hj). unfold IF.bm_prot in *. lia. Qed.
+    Definition same_pp : Prop :=
+      Mem.load Mfloat32 m' pb (Ptrofs.unsigned oo0 + POLEPOS_OFF)
+      = Mem.load Mfloat32 m pb (Ptrofs.unsigned oo0 + POLEPOS_OFF).
+
+    Section SAME.
+      Hypothesis ms_bm : same_bm.
+      Hypothesis KP : same_pp.
 
       Ltac sb := rewrite ms_bm by (intros ? ?; unfold IF.bm_prot, OFS_ACTION, OFS_ASTATE, OFS_ATIMER, OFS_POSY,
         OFS_VELY, OFS_FLOORH, OFS_MARIOOBJ, USED_OFF, MARIOOBJ_OFF in *; cbn [size_chunk] in *; lia).
@@ -496,10 +500,6 @@ Section MK.
       Proof.
         intros U a La. pose proof La as La0.
         rewrite ms_bm in La by (intros ? ?; cbn [size_chunk] in *; lia).
-        assert (KP : Mem.load Mfloat32 m' pb (Ptrofs.unsigned oo0 + POLEPOS_OFF)
-                     = Mem.load Mfloat32 m pb (Ptrofs.unsigned oo0 + POLEPOS_OFF)).
-        { apply LXo; [exact Hkm | unfold POLEPOS_OFF, RAW_OFF; lia | unfold POLEPOS_OFF, RAW_OFF; cbn; lia |].
-          intros j Hj. unfold IF.slot_prot. lia. }
         assert (Ap : forall ub uo, used_apart bm m ub uo -> used_apart bm m' ub uo).
         { intros ub uo A. split; [exact (proj1 A) |]. intros mb mo Hl. rewrite mk_mo in Hl. rewrite <- Hmo in Hl.
           exact (proj2 A mb mo Hl). }
@@ -514,7 +514,7 @@ Section MK.
             split; [hxo k; exact P1 | split; [hxo k; exact P2 | hxo k; exact P3]].
           + split; [exact S |]. intros mb mo Hl. rewrite mk_mo in Hl. injection Hl as <- <-.
             destruct (PP pb oo0 Hmo) as (_ & p & Lp & Fp). split; [reflexivity |].
-            exists p. rewrite KP. exact (conj Lp Fp).
+            exists p. unfold same_pp in KP. rewrite KP. exact (conj Lp Fp).
           + intros v Lv. rewrite ms_bm in Lv
               by (intros ? ?; unfold OFS_VELY in *; cbn [size_chunk] in *; lia). exact (V v Lv).
         - intros Hcn. destruct (proj2 CS a La (or_introl (eq_sym Hcn))) as (sb & so & k & Hk & Lsb & Lu0).
@@ -543,5 +543,17 @@ Section MK.
         - intros SK H. refine (mk_fresh H _ SK). sb. reflexivity.
       Qed.
     End SAME.
+
+    Theorem ms_all1 : BX = 1 ->
+        fworld lp bm m' /\ coll_slots bm m'
+        /\ (forall c, read_cells bm m c -> read_cells bm m' c)
+        /\ (fl_slack bm m -> fl_slack bm m')
+        /\ (fl_slack bm m -> floor_null bm m \/ fresh bm m -> floor_null bm m' \/ fresh bm m').
+    Proof.
+      intros B1. apply ms_all.
+      - intros ch z H. apply LXm. intros j Hj. specialize (H j Hj). unfold IF.bm_prot in *. lia.
+      - apply LXo; [exact Hkm | unfold POLEPOS_OFF, RAW_OFF; lia | unfold POLEPOS_OFF, RAW_OFF; cbn; lia |].
+        intros j Hj. unfold IF.slot_prot. lia.
+    Qed.
   End STEP.
 End MK.

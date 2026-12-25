@@ -7,9 +7,9 @@
 (* at its boot value, the handler pinned to the six WMotR's types reach),  *)
 (* check_kick_or_punch_wall, the closing stores.  Between any two steps    *)
 (* the state W holds (MpiRows).  coin / pole / cannon are proved there,    *)
-(* breakable in MpiBreak; three calls stay assumed BY NAME                 *)
-(* (mpi_open_rows), each at its own real body and with everything W knows: *)
-(* interact_cap, interact_text, check_kick_or_punch_wall.                  *)
+(* breakable in MpiBreak, check_kick_or_punch_wall in MpiWall; two calls   *)
+(* stay assumed BY NAME (mpi_open_rows), each at its own real body and     *)
+(* with everything W knows: interact_cap, interact_text.                   *)
 (*                                                                         *)
 (* UB COVERAGE (TRUST 3.2): a bit of m->collidedObjInteractTypes that no   *)
 (* collided object's type matches makes mario_get_collided_object return   *)
@@ -25,7 +25,7 @@ From SM64.Generated Require mario level_update object_list_processor interaction
 From SM64.Proofs Require Import AGates SymbolicLinking RealFrameValue RealFrameLinked ActionValueFrame Taint.
 From SM64.Proofs Require Import NoAImpliesNoFlyLinked LinkedTwelve CensusV2 MWFReal.
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMotRWorld NoAActions FrameSplit.
-From SM64.Proofs.WMotRRequiresA Require Import FfWorld CollSlots RenderAnim MpiRows MpiBreak.
+From SM64.Proofs.WMotRRequiresA Require Import FfWorld CollSlots RenderAnim MpiRows MpiBreak MpiWall.
 From SM64.Proofs.WMotRRequiresA Require InteractFoot MpiKeep CollWalk ObjLoop.
 From SM64.Proofs Require BootMWF.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
@@ -130,14 +130,8 @@ Section MS.
       mem_ok m -> mem_ok m'.
 
   (* ---- the rows that stay assumed ---- *)
-  Definition ckpw_row : Prop :=
-    forall m t m' vr c, mem_ok m -> fworld lp bm m -> mpi_in bm m -> FR m -> mem_ok m' ->
-      read_cells bm m c -> budget_ok c ->
-      eval_funcall function_entry2 ge m (Internal INT.f_check_kick_or_punch_wall) [Vptr bm Ptrofs.zero] t m' vr ->
-      OUT m' c.
   Hypothesis Rcap : hrow lp bm pb MWF INT._interact_cap INT.f_interact_cap.
   Hypothesis Rtext : hrow lp bm pb MWF INT._interact_text INT.f_interact_text.
-  Hypothesis Rckpw : ckpw_row.
 
   (* ---- the state between two steps ---- *)
   Variable c0 : cells.
@@ -568,7 +562,7 @@ Section MS.
     injection E as <-. apply ev_temp in E1. rewrite Hm9 in E1. injection E1 as <-. cbn in C1. injection C1 as <-.
     assert (HW11 : W m11).
     { destruct HW9 as (Hok & FW & HIn & HF & c & Hc & HM). pose proof (Hckp (ex_intro _ bf (conj Hsf Hff)) _ _ _ _ Hcall Hok) as Hok'.
-      exact (w_out m11 c Hok' (Rckpw _ _ _ _ c Hok FW HIn HF Hok' Hc (w_bud c HM) Hcall) HM). }
+      exact (w_out m11 c Hok' (ckpw_ok lp H12 bm pb MWF Hbm Hpb _ _ _ _ c Hok FW HIn HF Hok' Hc (w_bud c HM) Hcall) HM). }
     exact (proj1 (ws_step _ _ _ _ _ _ _ HW11 Hm9 Hx ltac:(vm_compute; reflexivity))).
   Qed.
 End MS.
@@ -577,10 +571,9 @@ End MS.
 (* THE ROW                                                                 *)
 (* ======================================================================= *)
 Definition mpi_open_rows (lp : Clight.program) (bm : block) (MWF : mem -> Prop) : Prop :=
-  (forall pb, Genv.find_symbol (lp_ge lp) object_list_processor._gObjectPool = Some pb ->
+  forall pb, Genv.find_symbol (lp_ge lp) object_list_processor._gObjectPool = Some pb ->
      hrow lp bm pb MWF INT._interact_cap INT.f_interact_cap
-     /\ hrow lp bm pb MWF INT._interact_text INT.f_interact_text)
-  /\ ckpw_row lp bm MWF.
+     /\ hrow lp bm pb MWF INT._interact_text INT.f_interact_text.
 
 (* GOAL 1's facts the walk uses at its intermediate memories (IntLeaves) *)
 Definition int_leaves (lp : Clight.program) (bm : block) (MWF : mem -> Prop) : Prop :=
@@ -643,7 +636,7 @@ Theorem mpi_row : forall lp (H12 : linked12 lp) bm (MWF : mem -> Prop),
     seg_okR lp bm MWF fd [v] (row_pre lp bm mario._mario_process_interactions v)
       (post_of bm mario._mario_process_interactions).
 Proof.
-  intros lp H12 bm MWF Hbm Hgms Hwin (Lg & Lt & Lh & Lk) (Ro & Rk) fd v (b & Hs & Hf)
+  intros lp H12 bm MWF Hbm Hgms Hwin (Lg & Lt & Lh & Lk) Ro fd v (b & Hs & Hf)
     m t m' vr c Hok FW ((Hgv & Hx) & Hsp) Hok' Hc Hb Hev.
   rewrite (IF.fun_int lp H12 _ _ dm_mpi _ _ Hs Hf) in Hev.
   pose proof (Hgms m v Hok Hgv) as Hmarg.
@@ -656,7 +649,7 @@ Proof.
   assert (HW : W lp bm MWF c m)
     by (split; [exact Hok | split; [exact FW | split; [exact HIn | split; [exact HF | exists c; split; [exact Hc | apply rt_refl]]]]]).
   destruct (mpi_W lp H12 bm pb MWF Hbm Hpb Hwin Lg Lt (fun hid f A B m0 ty mo o => Lh hid f A B m0 ty pb mo o) Lk
-              R2 R3 Rk c Hb m t m' vr HW Hev) as (_ & A & _ & C & D).
+              R2 R3 c Hb m t m' vr HW Hev) as (_ & A & _ & C & D).
   split; [exact A | split; [exact D |]].
   unfold post_of, is_fk. rewrite Pos.eqb_refl, !orb_true_r. exact C.
 Qed.

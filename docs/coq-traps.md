@@ -32,6 +32,8 @@ The one rule: tactics and the kernel must never reduce them.
 ## Stores, environments, conversion
 
 - `repeat rewrite PTree.gso` under an evar hangs: use a counted `do N`.
+- `ltac:(vm_compute; reflexivity)` as a term whose type still holds an unresolved evar runs out of
+  memory: `assert` the fact first, with the statement read off the hypothesis (`MpiBreak`'s `vkchk`).
 - A match on `(prog_comp_env P) ! S` under a Definition makes Qed / discriminate evaluate the whole
   environment: keep it a Notation over a generic lemma and destruct it before any discriminate.
 - `cbn in *` in a section with the program in scope hangs. Name the target.
