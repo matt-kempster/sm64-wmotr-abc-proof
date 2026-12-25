@@ -102,7 +102,14 @@ Definition FT : list (ident * ident * Z) :=
     (SL._Surface, SL._vertex1, 10); (SL._Surface, SL._vertex2, 16); (SL._Surface, SL._vertex3, 22);
     (SL._Surface, SL._normal, 28); (SL._Surface, SL._originOffset, 40); (SL._Surface, SL._object, 44);
     (SL.__769, SL._x, 0); (SL.__769, SL._y, 4); (SL.__769, SL._z, 8);
-    (SL._SurfaceNode, SL._next, 0); (SL._SurfaceNode, SL._surface, 4) ].
+    (SL._SurfaceNode, SL._next, 0); (SL._SurfaceNode, SL._surface, 4);
+    (SL._Object, SL._header, 0); (SL._Object, SL._rawData, 136); (SL._Object, SL._activeFlags, 116);
+    (SL._Object, SL._behavior, 524); (SL._Object, SL._collisionData, 536); (SL._Object, SL._transform, 540);
+    (SL._ObjectNode, SL._gfx, 0); (SL._GraphNodeObject, SL._node, 0); (SL._GraphNodeObject, SL._scale, 44);
+    (SL._GraphNodeObject, SL._throwMatrix, 80); (SL._GraphNode, SL._flags, 2) ].
+(* the union rawData: every member at 0 *)
+Definition UT : list (ident * ident) := [ (SL.__764, SL._asF32); (SL.__764, SL._asS32) ].
+Definition uofs (U f : ident) : bool := existsb (fun p => Pos.eqb (fst p) U && Pos.eqb (snd p) f) UT.
 Definition ST : list (ident * Z) := [ (SL._Surface, 48); (SL._SurfaceNode, 8) ].
 
 Definition fofs (S f : ident) : option Z :=
@@ -124,9 +131,17 @@ Definition fo1 (ce : composite_env) (sn f : ident) (d : Z) : bool :=
                | OK (z, Full) => Z.eqb z d | _ => false end
                && complete_members ce (co_members co)
   | None => false end.
+Definition uo1 (ce : composite_env) (sn f : ident) : bool :=
+  match ce ! sn with
+  | Some co => match union_field_offset ce f (co_members co) with
+               | OK (z, Full) => Z.eqb z 0 | _ => false end
+               && complete_members ce (co_members co)
+  | None => false end.
 Definition sz1 (ce : composite_env) (sn : ident) (d : Z) : bool :=
   match ce ! sn with Some co => Z.eqb (co_sizeof co) d | None => false end.
 Lemma FT_ok : forallb (fun p => fo1 (prog_comp_env SL.prog) (fst (fst p)) (snd (fst p)) (snd p)) FT = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma UT_ok : forallb (fun p => uo1 (prog_comp_env SL.prog) (fst p) (snd p)) UT = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma ST_ok : forallb (fun p => sz1 (prog_comp_env SL.prog) (fst p) (snd p)) ST = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -140,6 +155,17 @@ Proof.
   rewrite (Hx _ _ C) in Hc. injection Hc as <-. apply andb_prop in K as (K & Cm).
   rewrite (field_offset_stable ce ce' Hx f (co_members co0) Cm).
   destruct (field_offset ce f (co_members co0)) as [(z, [|])|]; try discriminate K.
+  apply Z.eqb_eq in K. subst z. reflexivity.
+Qed.
+Lemma uo1_lift : forall (ce ce' : composite_env) sn f co, uo1 ce sn f = true ->
+  (forall id co, ce ! id = Some co -> ce' ! id = Some co) -> ce' ! sn = Some co ->
+  union_field_offset ce' f (co_members co) = OK (0, Full).
+Proof.
+  intros ce ce' sn f co K Hx Hc. unfold uo1 in K.
+  destruct (ce ! sn) as [co0|] eqn:C; [ | discriminate K ].
+  rewrite (Hx _ _ C) in Hc. injection Hc as <-. apply andb_prop in K as (K & Cm).
+  rewrite (union_field_offset_stable ce ce' Hx f (co_members co0) Cm).
+  destruct (union_field_offset ce f (co_members co0)) as [(z, [|])|]; try discriminate K.
   apply Z.eqb_eq in K. subst z. reflexivity.
 Qed.
 Lemma sz1_lift : forall (ce ce' : composite_env) sn d, sz1 ce sn d = true ->
@@ -196,6 +222,13 @@ Lemma fofs_ok : forall sn f d co, fofs sn f = Some d -> (genv_cenv ge) ! sn = So
   field_offset ge f (co_members co) = OK (d, Full).
 Proof. intros sn f d co H. exact (fo1_lift _ _ sn f d co (fo1_tab _ FT sn f d FT_ok H) Hcenv). Qed.
 
+Lemma uofs_ok : forall sn f co, uofs sn f = true -> (genv_cenv ge) ! sn = Some co ->
+  union_field_offset ge f (co_members co) = OK (0, Full).
+Proof.
+  intros sn f co H C. unfold uofs in H. apply existsb_exists in H as ((s0, f0) & I & E). cbn [fst snd] in E.
+  apply andb_prop in E as (E1 & E2). apply Pos.eqb_eq in E1, E2. subst s0 f0.
+  exact (uo1_lift _ _ sn f co (proj1 (forallb_forall _ _) UT_ok _ I) Hcenv C).
+Qed.
 Lemma szT_ok : forall t z, szT t = Some z -> sizeof ge t = z.
 Proof.
   induction t; intros d H; cbn [szT] in H; try discriminate H.
@@ -378,6 +411,7 @@ Definition fK (t1 : type) (f : ident) (v : val) (K : lk) : Prop :=
   match v with
   | Vptr b o => match t1 with
                 | Tstruct sn _ => match fofs sn f with Some d => K b (padd o d) Full | None => forall o' bf, K b o' bf end
+                | Tunion un _ => if uofs un f then K b (padd o 0) Full else forall o' bf, K b o' bf
                 | _ => forall o' bf, K b o' bf end
   | _ => True end.
 
@@ -441,7 +475,9 @@ Proof.
   - cbn [lvP] in H4. pose proof (H0 _ H4) as D. cbn beta in D. unfold fK in D. rewrite H1 in D.
     destruct (fofs id i) as [d|] eqn:F; [ | exact (D _ _) ].
     rewrite (fofs_ok _ _ _ _ F H2) in H3. injection H3 as <- <-. rewrite padd_add. exact D.
-  - cbn [lvP] in H4. pose proof (H0 _ H4) as D. cbn beta in D. unfold fK in D. rewrite H1 in D. exact (D _ _).
+  - cbn [lvP] in H4. pose proof (H0 _ H4) as D. cbn beta in D. unfold fK in D. rewrite H1 in D.
+    destruct (uofs id i) eqn:F; [ | exact (D _ _) ].
+    rewrite (uofs_ok _ _ _ F H2) in H3. injection H3 as <- <-. rewrite padd_add. exact D.
 Qed.
 
 Fixpoint evPL (al : list expr) (tl : list type) (K : list val -> Prop) : Prop :=
@@ -629,6 +665,33 @@ Proof.
     try contradiction; try (destruct (fn_return f); try contradiction; subst; exact K) end.
   match goal with O : _ <> Tvoid /\ _ |- _ => destruct O as (_ & C) end. exact (cst_ok _ _ _ _ _ _ C K).
 Qed.
+(* with memory-resident locals: the body runs from the allocated memory, and
+   what it leaves is freed *)
+Theorem fn_wpv : forall f vargs m t m' vres (Q : val -> mem -> Prop),
+  eval_funcall function_entry2 ge m (Internal f) vargs t m' vres ->
+  (forall e m1, alloc_variables ge empty_env m (fn_vars f) e m1 ->
+    wp e (fn_body f) (retQ (fn_return f) (fun v m2 => forall mf, Mem.free_list m2 (blocks_of_env ge e) = Some mf -> Q v mf))
+       (binds (fn_params f) vargs) m1) -> Q vres m'.
+Proof.
+  intros f vargs m t m' vres Q H W. inv H.
+  match goal with Hfe : function_entry2 _ _ _ _ _ _ _ |- _ => destruct Hfe as [_ NP _ AL BP] end.
+  match goal with X : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ =>
+    destruct (W _ _ AL _ _ _ _ _ (binds_agree _ _ _ _ NP BP) X) as (L' & _ & K) end.
+  match goal with Hf : Mem.free_list _ _ = Some _ |- _ => revert Hf end. generalize m'. clear m'.
+  match goal with O : outcome_result_value _ _ _ _ |- _ => unfold retQ in K; destruct out as [ | | | [(v0, ty)|] ]; cbn in O;
+    try contradiction; try (destruct (fn_return f); try contradiction; subst; exact K) end.
+  match goal with O : _ <> Tvoid /\ _ |- _ => destruct O as (_ & C) end. exact (cst_ok _ _ _ _ _ _ C K).
+Qed.
+
+Lemma wp_switch : forall e a sl (Q : post) L m,
+  evP e m L a (fun v => forall n, sem_switch_arg v (typeof a) = Some n ->
+    wp e (seq_of_labeled_statement (select_switch n sl)) (fun o => Q (outcome_switch o)) L m) ->
+  wp e (Sswitch a sl) Q L m.
+Proof.
+  intros e a sl Q L m H le t le' m' out A X. inv X.
+  match goal with E : eval_expr _ _ _ _ _ _, S : sem_switch_arg _ _ = Some _, X : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ =>
+    exact (proj1 (ev_ok e _ L _ A) _ _ E _ H _ S _ _ _ _ _ A X) end.
+Qed.
 End EV.
 
 (* only a value whose head is known is looked into *)
@@ -669,6 +732,10 @@ Ltac clo := repeat match goal with
   | |- context [Int.eq Int.zero (Int.repr 0)] => change (Int.eq Int.zero (Int.repr 0)) with true
   | |- context [Int.eq (b2i ?c) Int.zero] => rewrite (b2i_eq c)
   | |- context [Mptr] => change Mptr with Mint32
+  | |- context [uofs ?s ?f] => let r := eval vm_compute in (uofs s f) in change (uofs s f) with r
+  | |- context [(PTree.set ?y ?v ?e) ! ?x] =>
+      first [ constr_eq x y; rewrite (PTree.gss x v e)
+            | rewrite (PTree.gso v e (i := x) (j := y)) by (apply Pos.eqb_neq; vm_compute; reflexivity) ]
   | |- context [empty_env ! ?x] => change (empty_env ! x) with (@None (block * type))
   end.
 Ltac evs := repeat progress (
