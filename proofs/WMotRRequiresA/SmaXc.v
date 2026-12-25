@@ -505,7 +505,7 @@ Proof.
   assert (Hoo : Ptrofs.unsigned (Ptrofs.add (e_base E ro) oo) + 76 <= Ptrofs.modulus) by lia.
   (* THE FOOTPRINT *)
   destruct (sma_foot lp Hlink Hfloor (e_blk E rl) (e_blk E rbuf) (e_blk E riom) (e_blk E rmq) (e_blk E rrm) (e_base E rbuf)
-              Hab Hiom Hmq Hrm m (e_blk E rm) (Ptrofs.add (e_base E rm) om)
+              Hiom Hmq Hrm m (e_blk E rm) (Ptrofs.add (e_base E rm) om)
               (e_blk E ro) (Ptrofs.add (e_base E ro) oo) Hal Hmo Hbuf btab bga otab Htp Hga Htab Hotab Hot Hoo v2 t m' vres Hev)
     as (NPr & FT0).
   assert (FT : foot (Wa (e_blk E rl) (e_blk E rbuf) (e_blk E riom) (e_blk E rmq) (e_blk E rrm) (e_base E rbuf)
@@ -803,7 +803,7 @@ Proof.
   assert (Hoo : Ptrofs.unsigned (Ptrofs.add (e_base E ro) oo) + 76 <= Ptrofs.modulus) by lia.
   (* THE FOOTPRINT *)
   destruct (smaa_foot lp Hlink Hfloor (e_blk E rl) (e_blk E rbuf) (e_blk E riom) (e_blk E rmq) (e_blk E rrm) (e_base E rbuf)
-              Hab Hiom Hmq Hrm m (e_blk E rm) (Ptrofs.add (e_base E rm) om)
+              Hiom Hmq Hrm m (e_blk E rm) (Ptrofs.add (e_base E rm) om)
               (e_blk E ro) (Ptrofs.add (e_base E ro) oo) Hal Hmo Hbuf btab bga otab Htp Hga Htab Hotab Hot Hoo v2 v3 t m' vres Hev)
     as (NPr & FT0).
   assert (FT : foot (Wa2 (e_blk E rl) (e_blk E rbuf) (e_blk E riom) (e_blk E rmq) (e_blk E rrm) (e_base E rbuf)

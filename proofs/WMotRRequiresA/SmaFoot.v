@@ -272,7 +272,6 @@ Hypothesis Hlink : linked12 lp.
 Hypothesis Hfloor : os_dma_floor.
 Variables ab bt biom bmq brm : block.
 Variable ot : ptrofs.
-Hypothesis Hab : Genv.find_symbol (lp_ge lp) mario._gMarioAnimsBuf = Some ab.
 Hypothesis Hiom : Genv.find_symbol (lp_ge lp) memory._gDmaIoMesg = Some biom.
 Hypothesis Hmq : Genv.find_symbol (lp_ge lp) memory._gDmaMesgQueue = Some bmq.
 Hypothesis Hrm : Genv.find_symbol (lp_ge lp) memory._gMainReceivedMesg = Some brm.
