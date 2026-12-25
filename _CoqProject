@@ -330,12 +330,14 @@ proofs/WMotRRequiresA/MpiSplit.v
 proofs/WMotRRequiresA/UmiFoot.v
 proofs/WMotRRequiresA/GeoFoot.v
 proofs/WMotRRequiresA/GeoCalls.v
+proofs/WMotRRequiresA/GeoVals.v
 proofs/WMotRRequiresA/SquishGap.v
 proofs/WMotRRequiresA/SquishData.v
 proofs/WMotRRequiresA/SquishStart.v
 proofs/WMotRRequiresA/SquishFlags.v
 proofs/WMotRRequiresA/UmiSplit.v
 proofs/WMotRRequiresA/GeoSquish.v
+proofs/WMotRRequiresA/UmiRow.v
 proofs/WMotRRequiresA/NaSplit.v
 proofs/WMotRRequiresA/RenderAnim.v
 proofs/WMotRRequiresA/RenderSet.v

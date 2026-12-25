@@ -104,14 +104,17 @@ From SM64.Proofs Require MarioModel.OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require Import CollSlots.
 (* UmiSplit: update_mario_inputs = footprinted prefix ; the real
    update_mario_geometry_inputs ; footprinted suffix (umi_shape).  Its row
-   below stays in na_open: fworld across the prefix / suffix is not yet
-   rebuilt, and the geometry call itself can set INPUT_SQUISHED (see the
-   proof-discipline notes) *)
+   below stays in na_open: over fworld alone the geometry call can set
+   INPUT_SQUISHED *)
 From SM64.Proofs.WMotRRequiresA Require UmiSplit.
 (* GeoSquish: under SquishData.sq_data no run of the geometry call sets
-   INPUT_SQUISHED, and update_mario_inputs ends with it clear (umi_squish).
-   The row stays in na_open: fworld does not carry sq_data yet *)
+   INPUT_SQUISHED, and update_mario_inputs ends with it clear (umi_squish) *)
 From SM64.Proofs.WMotRRequiresA Require GeoSquish.
+(* UmiRow.umi_row_sq: this call's row AND its slot_row, proved from the rows'
+   own premises plus sq_data at the call's start.  Both stay assumed (na_open,
+   na_open_rows' last conjunct) until that start is known to have sq_data:
+   nothing in fworld says it *)
+From SM64.Proofs.WMotRRequiresA Require UmiRow.
 From SM64.Proofs Require Import MarioModel.AudioBodies MarioModel.LinkedTwelve.
 From SM64.Proofs Require MarioModel.MovingSurface MarioModel.StationarySurface MarioModel.ObjectSurface
   MarioModel.CutsceneSurface.
