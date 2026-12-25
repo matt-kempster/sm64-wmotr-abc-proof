@@ -74,10 +74,7 @@ Definition cutb (ge : genv) (m : mem) : bool :=
   | Some b => match CM.load Mint32 m b 96 with Some v => StartTerrain.cut_chk ge v m | None => false end
   | None => false end.
 
-(* start sq_data, frame-1 sq_data, start camera, frame-1 camera *)
-Eval vm_compute in both None (fun ge _ m11 m4 =>
-  Some (sq_chk WFUEL ge m11, sq_chk WFUEL ge m4, cutb ge m11, cutb ge m4)).
-
-Lemma sq_frame : both false (fun ge _ m11 m4 =>
-  sq_chk WFUEL ge m11 && sq_chk WFUEL ge m4 && cutb ge m11 && cutb ge m4) = true.
+(* after the frame only (one run, for memory): StartSat.ffw11 / cam11 prove
+   both at the start *)
+Lemma sq_frame : both false (fun ge _ _ m4 => sq_chk WFUEL ge m4 && cutb ge m4) = true.
 Proof. vm_cast_no_check (eq_refl true). Qed.
