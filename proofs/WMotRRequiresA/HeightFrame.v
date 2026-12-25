@@ -1631,7 +1631,7 @@ Section HeightLinked12.
      reads (ObjRows.ghost_keeps at the ghost, ObjRows.rest_keeps, BhvStep.
      pre_keep / post_keep at INV_k) -- under the Mario hole, as before.
      The scripts are SafeB by SafeB_syms_ok (d) (HSafeB_scr below). *)
-  Hypothesis Hobj_cou_nt : mario_hole lp bm MWF Phi -> @ObjStep.cou_keeps ClearKeep.pf_off lp bm bc oc0 SafeB ObjLoop.nt_ls.
+  Hypothesis Hobj_cou_nt : mario_hole lp bm MWF Phi -> @ObjStep.cou_keeps lp ClearKeep.pf_off bm bc oc0 SafeB ObjLoop.nt_ls.
   Lemma HSafeB_scr : forall b, BhvStep.scr_b lp b -> SafeB b.
   Proof. exact (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB HSafeB_syms)). Qed.
   Lemma HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true ->

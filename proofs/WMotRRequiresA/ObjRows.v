@@ -1379,10 +1379,10 @@ Section Rows.
 End Rows.
 
 (* the keeps at the s8 ghost are the ghost keeps at start state s8 *)
-Lemma gk_8 : forall lp bm bc0 oc0 SafeB go pool oc sb st0 X, v_s st0 = OW.CANS ->
+Lemma gk_8 : forall {pf : ClearKeep.PFlag} lp bm bc0 oc0 SafeB go pool oc sb st0 X, v_s st0 = OW.CANS ->
   ghost_keeps lp bm bc0 oc0 SafeB go pool oc sb ObjInv.s8 X -> ghost_keeps_8 lp bm bc0 oc0 SafeB pool oc sb st0 X.
 Proof.
-  intros lp bm bc0 oc0 SafeB go pool oc sb st0 X E GK. unfold ghost_keeps_8.
+  intros pf lp bm bc0 oc0 SafeB go pool oc sb st0 X E GK. unfold ghost_keeps_8.
   assert (EQ : ObjFamily.Qfam (v_s st0) = ObjFamily.Qfam (v_s ObjInv.s8)) by (rewrite E; reflexivity).
   rewrite EQ.
   destruct GK as (K16 & K14 & K15 & K17 & K13 & K31 & K29 & K47 & K20 & K21 & K19 & K51p & K51 & K52 & K33 & K53
