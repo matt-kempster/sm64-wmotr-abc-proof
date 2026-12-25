@@ -298,7 +298,10 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
     objects. WMotR has no water, but that step is not proved.
   - The cannon base must stay on its listed positions. The start is checked. That the real code
     never leaves the list, including its small x/z shake, was read from the C source by hand.
-- **`gsfr_w`**: a change confined to what those simpler functions may write keeps the invariant.
+- **`gsfr_w`**: a change confined to what those simpler functions may write keeps the invariant. **False as
+  stated**, for two kinds of state the game does not reach: Mario's stale platform pointer naming the running
+  object while its spin changes (nothing reads that pointer at that point of the frame), and a stored pointer
+  to memory holding a torn pointer. Both have a repair that asks less and assumes nothing new.
 - **`sc_free`**: when a script spawns a child into a free object slot, nothing still points at that
   slot. The invariant does not carry this yet, so it cannot be proved as it stands. A full pool is
   proved, not assumed: the real game then reuses an unimportant object's slot, or hangs if there is
