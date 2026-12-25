@@ -11,7 +11,8 @@
 (* `input |= 0x40` of the body is not reached.                              *)
 (*   geo_squish   the geometry call                                         *)
 (*   umi_squish   update_mario_inputs (UmiSplit.umi_shape around it):       *)
-(*                afterwards input has neither 0x40 nor 0x882               *)
+(*                afterwards input has neither 0x40 nor 0x882, and every    *)
+(*                surface reads as before (sk), so sq_data still holds      *)
 (* ======================================================================= *)
 
 From Coq Require Import ZArith List Lia Bool.
@@ -31,6 +32,42 @@ Local Transparent Archi.ptr64.
 
 Module LU := SM64.Generated.level_update.
 Module RA := RenderAnim.
+
+(* ---------------------------------------------------------------------- *)
+(* 0. THE SURFACE FOOTPRINT: the partitions' cells and every block that is *)
+(* no global's (the pools' among them) read the same.  Transitive, needs no*)
+(* world fact, and gives sq_data at the end from sq_data at the start.     *)
+(* ---------------------------------------------------------------------- *)
+Section SK.
+Variable G : genv.
+Definition sk (m m' : mem) : Prop :=
+  Ple (Mem.nextblock m) (Mem.nextblock m')
+  /\ (forall id b, In id part_ids -> Genv.find_symbol G id = Some b ->
+        forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
+  /\ (forall b, ~ Plt b (Genv.genv_next G) -> Plt b (Mem.nextblock m) ->
+        forall ch z, Mem.load ch m' b z = Mem.load ch m b z).
+
+Lemma sk_trans : forall a b c, sk a b -> sk b c -> sk a c.
+Proof.
+  intros a b c (N1 & P1 & Q1) (N2 & P2 & Q2). split; [exact (Ple_trans _ _ _ N1 N2) |]. split.
+  - intros id bl Hi Hs ch z. rewrite (P2 id bl Hi Hs). exact (P1 id bl Hi Hs ch z).
+  - intros bl H V ch z. rewrite (Q2 bl H (Plt_Ple_trans _ _ _ V N1)). exact (Q1 bl H V ch z).
+Qed.
+
+Theorem sk_sq : forall m m' gp szS rl, sk m m' -> Wff G m gp szS rl -> sq_data G m -> sq_data G m'.
+Proof.
+  intros m m' gp szS rl (_ & P & Q) (_ & _ & _ & W4 & _ & W6 & _).
+  apply (sq_data_back G m m').
+  - intros hd (id & bp & z & x & Hin & Hs & Hz & Hx & Hl). left. exists id, bp, z, x.
+    do 4 (split; [assumption |]). cbn [Mem.loadv] in *. rewrite <- (P id bp Hin Hs). exact Hl.
+  - intros hd (id & bp & z & x & Hin & Hs & Hz & Hx & Hl). left. exists id, bp, z, x.
+    do 4 (split; [assumption |]). cbn [Mem.loadv] in *. rewrite <- (P id bp Hin Hs). exact Hl.
+  - intros hd s Hp Ho. apply (ol_back_v m _ hd (proj1 (W6 hd Hp)) m' s); [| exact Ho].
+    intros b z Hb V. exact (Q b Hb V Mint32 z).
+  - intros hd b o Hp Ho ch z. destruct (W4 hd _ Hp Ho) as (b' & o' & E & V & _). injection E as <- <-.
+    apply Q; [| exact V]. pose proof (proj2 (W6 hd Hp) b o Ho) as L. unfold Plt, Ple in *. lia.
+Qed.
+End SK.
 
 Section LP.
 Variable lp : Clight.program.
@@ -712,8 +749,22 @@ Qed.
 (* 5. The rest: no surface cell is read again.                            *)
 (* ---------------------------------------------------------------------- *)
 
-(* what the call leaves: the input bits, and gShowDebugText *)
-Definition Fin (m : mem) : Prop := IB m0 m /\ (UmiSplit.dbg_off lp m0 -> UmiSplit.dbg_off lp m).
+(* what the call leaves: the input bits, gShowDebugText, and every surface *)
+Definition Fin (m : mem) : Prop :=
+  IB m0 m /\ (UmiSplit.dbg_off lp m0 -> UmiSplit.dbg_off lp m) /\ sk G m0 m.
+
+Lemma glob_lt : forall id b, Genv.find_symbol G id = Some b -> ~ Plt b (Genv.genv_next G) -> False.
+Proof. intros id b Hs H. exact (H (Genv.genv_symb_range _ _ Hs)). Qed.
+
+Lemma stp_sk : forall ws m m', Stp G bm ws m m' -> Wff G m gp FfWorld.SZ_SURFACE rl -> sk G m m'.
+Proof.
+  intros ws m m' S W. split; [exact (stp_nb G bm _ _ _ S) |]. split.
+  - intros id b Hi Hs ch z. destruct (w_part G gp rl m id b W Hi Hs) as (V & N).
+    exact (stp_nr G bm rl Hsr Hbr _ _ _ ch b z S V N).
+  - intros b H V ch z. apply (stp_ld G bm _ _ _ ch b z S V). intros i _. split.
+    + intros (id & _ & Hs). exact (glob_lt id b Hs H).
+    + intros ->. exfalso. exact (glob_lt _ _ Hbm H).
+Qed.
 
 Lemma dbg_ne : M._gShowDebugText <> LU._gMarioStates /\ ~ In M._gShowDebugText ff_statics
   /\ ~ In M._gShowDebugText LtwFrame.ltw_ws.
@@ -743,7 +794,7 @@ Qed.
 
 Lemma J_fin : forall m, J m -> Fin m.
 Proof.
-  intros m (S & I). split; [exact I |].
+  intros m (S & I). split; [exact I |]. split; [| exact (stp_sk _ _ _ S W0)].
   intros D b Hs. destruct (dbg_nb b Hs) as (Nb & Ns).
   rewrite (stp_ld G bm _ _ _ Mint8signed b 0 S (ld_v _ _ _ _ _ (D b Hs)) ltac:(intros i _; split; [exact Ns | congruence])).
   exact (D b Hs).
@@ -762,7 +813,7 @@ Proof.
     apply eval_expr_Etempvar_val in He; rewrite Hg in He; injection He as <- end.
   match goal with Hc : sem_cast (Vptr _ _) _ _ _ = Some _ |- _ => cbn in Hc; injection Hc as <- end.
   pose proof (LtwFrame.ltw_frame lp H12 bm _ _ _ _ _ Hcall) as Q.
-  destruct (J_fin _ HJ) as (I & D). split.
+  destruct (J_fin _ HJ) as (I & D & K0). split; [| split].
   - apply (ib_trans _ _ _ I). intros K _ H i L. apply H.
     rewrite <- (Q2_load _ _ _ Q Mint16unsigned bm 2); [exact L |].
     intros z Hz. cbn [size_chunk] in Hz. split.
@@ -776,6 +827,19 @@ Proof.
     intros z _. split; [| intros (E & _); exact (Nb E)].
     intros (g & Hin & Hs'). apply (proj2 (proj2 dbg_ne)).
     rewrite (Genv.genv_vars_inj _ _ _ Hs Hs'). exact Hin.
+  - apply (sk_trans _ _ _ _ K0). pose proof (proj1 (proj2 Q)) as N.
+    split; [exact N |]. split.
+    + intros id b Hi Hs ch z. apply (Q2_load _ _ _ Q). intros i _. split.
+      * intros (g & Hgi & Hs'). pose proof (Genv.genv_vars_inj _ _ _ Hs Hs') as E. subst g.
+        assert (T : forallb (fun x => negb (existsb (Pos.eqb x) LtwFrame.ltw_ws)) part_ids = true)
+          by (vm_compute; reflexivity).
+        rewrite forallb_forall in T. specialize (T _ Hi). apply negb_true_iff in T.
+        assert (T' : existsb (Pos.eqb id) LtwFrame.ltw_ws = true)
+          by (apply existsb_exists; exists id; split; [exact Hgi | apply Pos.eqb_refl]). congruence.
+      * intros (E & _). subst b. destruct (w_part G gp rl m id bm (J_w _ HJ) Hi Hs) as (_ & Nr). exact (Nr Hbr).
+    + intros b H _ ch z. apply (Q2_load _ _ _ Q). intros i _. split.
+      * intros (g & _ & Hs). exact (glob_lt g b Hs H).
+      * intros (E & _). subst b. exact (glob_lt _ _ Hbm H).
 Qed.
 
 (* two statements in a row, the first one of geo_rest *)
@@ -864,20 +928,21 @@ Theorem geo_squish : forall m gp rl t m' vr,
   eval_funcall function_entry2 G m (Internal M.f_update_mario_geometry_inputs)
     [Vptr bm Ptrofs.zero] t m' vr ->
   (ib bm KS m -> ib bm KS m') /\ (ib bm KA m -> ib bm KA m')
-  /\ (UmiSplit.dbg_off lp m -> UmiSplit.dbg_off lp m').
+  /\ (UmiSplit.dbg_off lp m -> UmiSplit.dbg_off lp m') /\ sk G m m'.
 Proof.
   intros m gp rl t m' vr Hsr Hbr W SQ V Hev.
-  destruct (geo_fin lp H12 bm Hbm gp rl m Hsr Hbr W SQ V t m' vr Hev) as (I & D).
-  split; [exact (I KS (or_introl eq_refl)) | split; [exact (I KA (or_intror eq_refl)) | exact D]].
+  destruct (geo_fin lp H12 bm Hbm gp rl m Hsr Hbr W SQ V t m' vr Hev) as (I & D & K).
+  split; [exact (I KS (or_introl eq_refl)) | split; [exact (I KA (or_intror eq_refl)) | exact (conj D K)]].
 Qed.
 
 (* THE WHOLE update_mario_inputs: from a frame world with sq_data, input
    afterwards has neither INPUT_SQUISHED (the second half of
-   FfWorld.inputs_ok) nor 0x882 (ffw's ff_Ai) *)
+   FfWorld.inputs_ok) nor 0x882 (ffw's ff_Ai); and the call leaves every
+   surface as it was, so sq_data holds after it too *)
 Theorem umi_squish : forall m t m' vr,
   FfWorld.ffw G bm m -> sq_data G m -> UmiSplit.ctl_ok bm m -> UmiSplit.dbg_off lp m ->
   eval_funcall function_entry2 G m (Internal M.f_update_mario_inputs) [Vptr bm Ptrofs.zero] t m' vr ->
-  ib bm KS m' /\ ib bm KA m'.
+  ib bm KS m' /\ ib bm KA m' /\ sk G m m' /\ sq_data G m'.
 Proof.
   intros m t m' vr (_ & (d & F) & _) SQ Hc Hd Hev.
   destruct (UmiSplit.umi_shape lp H12 bm Hbm m t m' vr Hev Hc) as (m1 & t1 & m2 & vr1 & Fp & I & Hg & Suf).
@@ -898,8 +963,24 @@ Proof.
   { intros b Hs. destruct (dbg_nb lp bm Hbm b Hs) as (Nb & Ns).
     rewrite (stp_ld G bm _ _ _ Mint8signed b 0 S (ld_v _ _ _ _ _ (Hd b Hs))
                ltac:(intros i _; split; [exact Ns | congruence])). exact (Hd b Hs). }
-  destruct (geo_squish m1 _ _ _ _ _ Hsr Hbr W1 SQ1 (stp_valid G bm _ _ _ _ S V) Hg) as (IS & IA & D2).
-  destruct (Suf (D2 D1)) as (_ & SA & SS).
-  split; [apply SS, IS | apply SA, IA]; (eapply ib_weak; [| exact I]); [exact KM_KS | exact KM_KA].
+  destruct (geo_squish m1 _ _ _ _ _ Hsr Hbr W1 SQ1 (stp_valid G bm _ _ _ _ S V) Hg) as (IS & IA & D2 & K2).
+  destruct (Suf (D2 D1)) as (Fp2 & SA & SS).
+  assert (K : sk G m m').
+  { apply (sk_trans G m m1 m'); [exact (stp_sk lp bm Hbm _ rl Hsr Hbr _ _ _ S W) |].
+    apply (sk_trans G m1 m2 m' K2). destruct Fp2 as (U & N & _).
+    split; [rewrite N; apply Ple_refl |]. split.
+    - intros id b Hi Hs ch z. destruct (w_part G _ rl m id b W Hi Hs) as (V0 & Nr).
+      eapply Mem.load_unchanged_on_1; [exact U | |].
+      + exact (Plt_Ple_trans _ _ _ V0 (Ple_trans _ _ _ (stp_nb G bm _ _ _ S) (proj1 K2))).
+      + intros i _. split.
+        * intros (E & _). subst b. exact (Nr Hbr).
+        * intros (x & [<- | []] & Hx). pose proof (Genv.genv_vars_inj _ _ _ Hs Hx) as E. subst id.
+          unfold part_ids in Hi. cbn [In] in Hi. destruct Hi as [E | [E | []]]; vm_compute in E; discriminate E.
+    - intros b H V0 ch z. eapply Mem.load_unchanged_on_1; [exact U | exact V0 |].
+      intros i _. split.
+      + intros (E & _). subst b. exact (glob_lt lp _ _ Hbm H).
+      + intros (x & _ & Hx). exact (glob_lt lp _ _ Hx H). }
+  split; [| split; [| split; [exact K | exact (sk_sq G _ _ _ _ _ K W SQ)]]];
+    [apply SS, IS | apply SA, IA]; (eapply ib_weak; [| exact I]); [exact KM_KS | exact KM_KA].
 Qed.
 End TOP.
