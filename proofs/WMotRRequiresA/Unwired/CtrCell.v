@@ -15,6 +15,16 @@
 (* the invariant too.  So every list store goes to P, the partition or    *)
 (* that word: never to a named global other than the partition and the    *)
 (* node counter.                                                          *)
+(*  PROVED here: cell_ctr (add_surface_to_cell), add_ctr (add_surface),    *)
+(*  asurf_ctr (alloc_surface: +1), read_ctr (read_surface_data: +0 or +1), *)
+(*  nothing assumed on nodes, floats, positions or the transform.          *)
+(*  cl_init gives cl from surf_obj_ok and "the slot's word 0 holds no      *)
+(*  pointer" (type / flags; loop_pre's halfword store to flags gives it at *)
+(*  the update's start, still to be carried to the native).                *)
+(*  NEXT: load_object_surfaces (template SurfObj.surfaces_run, lst / verts *)
+(*  dropped; surface->object = (pl, oc) is a good pointer), a frame-only   *)
+(*  transform_object_vertices (cursor + blocks: SurfTov minus the floats), *)
+(*  then load_object_collision_model.                                      *)
 (* ===================================================================== *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
