@@ -667,17 +667,4 @@ Proof.
     + exists b, o. exact Lf'.
 Qed.
 
-(* the two rows as FrameSplit states them, over a world that also promises
-   sq_data *)
-Corollary umi_row_of_sq : (forall m, fworld lp bm m -> SquishData.sq_data ge m) ->
-  forall fd v, resolves lp mario._update_mario_inputs fd ->
-    seg_okR lp bm MWF fd [v] (row_pre lp bm mario._update_mario_inputs v) (post_of bm mario._update_mario_inputs)
-    /\ slot_row lp bm MWF (coll_slots bm) (mpi_in bm) mario._update_mario_inputs.
-Proof.
-  intros SQ fd v Hr. split.
-  - intros m t m' vr c A B (C & _) D E Hb Hev.
-    exact (proj1 (umi_row_sq fd v Hr m t m' vr c A B (SQ m B) C D E Hb Hev)).
-  - intros fd' v' m t m' vr c Hr' A B C D E Hb Hev.
-    exact (proj1 (proj2 (umi_row_sq fd' v' Hr' m t m' vr c A B (SQ m B) C D E Hb Hev))).
-Qed.
 End ROW.

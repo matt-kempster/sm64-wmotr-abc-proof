@@ -508,8 +508,8 @@ Proof.
   pose proof u1_ty as Ty. destruct u1_fld as (a0 & f0 & ty0 & E). rewrite E in *. clear E.
   apply eval_expr_Efield_load in H as (loc & ofs & bf & L & D).
   destruct (lv_cell_sound G M._m bm Ptrofs.zero _ _ _ _ _ _ _ _ _ Hg Hc L) as (-> & -> & -> & _).
-  cbn [typeof] in Ty. rewrite Ty in D. inv D; try discriminate.
-  match goal with H : access_mode _ = By_value _ |- _ => cbn in H; injection H as <- end.
+  cbn [typeof] in Ty. rewrite Ty in D. inv D;
+    match goal with H : access_mode _ = _ |- _ => cbn in H; first [discriminate H | injection H as <-] end.
   match goal with H : Mem.loadv _ _ _ = Some _ |- _ => cbn [Mem.loadv] in H; rewrite ofs2 in H; exact H end.
 Qed.
 Lemma tq1_eq : exists k, tqc 1 =
@@ -547,14 +547,15 @@ Proof.
   unfold inp_lv in Hlv. apply andb_true_iff in Hlv as [Hlv Hu].
   destruct (lv_cell G M._m u1_lv) as [[d s] |] eqn:Hc; [| discriminate Hlv].
   apply andb_true_iff in Hlv as [Hd Hs]. apply Z.eqb_eq in Hd, Hs. subst d s.
-  refine ((fun Hg2 => _) (eq_trans (PTree.gso _ _ _) Hg1)); [| intros HH; vm_compute in HH; discriminate HH].
+  assert (Hg2 : (PTree.set M._t'9 (Vint i) (PTree.set M._t'8 (Vint i) le)) ! M._m = Some (Vptr bm Ptrofs.zero))
+    by (rewrite PTree.gso by (intros HH; vm_compute in HH; discriminate HH); exact Hg1).
   destruct (lv_cell_sound G M._m bm Ptrofs.zero _ _ _ _ _ _ _ _ _ Hg2 Hc HL) as (-> & -> & -> & _).
   apply RenderAnim.ev_binop in E2 as (a1 & a2 & Ea & Eb & Sb).
   apply eval_expr_Etempvar_val in Ea. rewrite PTree.gss in Ea. injection Ea as <-.
   apply eval_expr_Econst_int_val in Eb. subst a2.
   rewrite u1_ty in C, A. cbn in Sb. injection Sb as <-. cbn in C. injection C as <-.
-  inv A; try discriminate.
-  match goal with H : access_mode _ = By_value _ |- _ => cbn in H; injection H as <- end.
+  inv A;
+    match goal with H : access_mode _ = _ |- _ => cbn in H; first [discriminate H | injection H as <-] end.
   match goal with H : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in H; rewrite ofs2 in H;
     rewrite (Mem.load_store_same _ _ _ _ _ _ H) end.
   cbn. eauto.
