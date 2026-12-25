@@ -467,6 +467,7 @@ End SI.
 (* ---- THE ROW ---- *)
 Section ROW.
   Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
   Hypothesis H12 : linked12 lp.
   Notation G := (lp_ge lp).
   Variable bm : block.
@@ -502,7 +503,7 @@ Section ROW.
       destruct v; try reflexivity.
       destruct (R2 _ _ eq_refl) as (-> & _).
       rewrite (LU' _ bc _ (SN _ _ Hbc_sym)). reflexivity.
-    - eapply plat_si; eassumption.
+    - refine (ClearKeep.ps_map lp _ _ Hpl _). clear Hpl. intros Hpl. eapply plat_si; eassumption.
     - eapply obj_w_si; eassumption.
   Qed.
 End ROW.

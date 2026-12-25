@@ -1700,35 +1700,7 @@ Section HeightLinked12.
      ring keeps mem_ok, PhiW, the A-held bit, plat_still and obj_w
      (UnloadPc.unl_row_proved). *)
   Lemma Hobj_unload_si : forall {pf : ClearKeep.PFlag}, UnloadRows.si_row lp bm bc oc0 SafeB.
-  Proof.
-    (* UnloadSi.si_row_proved's own pieces, the platform fact under the flag *)
-    intros pf m bP no o i m2 HPc Gnp Ho Hst.
-    pose proof HPc as (Ok & Hphi & HD & Hpl & How).
-    pose proof Ok as (Vb & _ & HM).
-    pose proof How as (pool & la & fl & gol & gmo & sdp & gdi & rs0 & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
-    destruct (ObjWorld.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P' & no' & so & HP & Gsp & G1 & HLY & W).
-    assert (E : P' = bP /\ no' = no).
-    { destruct G1 as (b1 & Hs1 & L1). destruct Gnp as (b2 & Hs2 & L2).
-      rewrite Hs1 in Hs2. injection Hs2 as <-. rewrite L1 in L2. injection L2 as E2 E3. exact (conj E2 E3). }
-    destruct E as (-> & ->).
-    pose proof (ObjWorld.ow_msurf _ _ _ _ _ _ _ _ _ _ _ _ C) as MS.
-    assert (LU' : forall ch b z, b <> bP -> Mem.load ch m2 b z = Mem.load ch m b z)
-      by (intros ch b z N; eapply UnloadSi.LU; eassumption).
-    assert (SN : forall id b, Genv.find_symbol (lp_ge lp) id = Some b -> b <> bP)
-      by (intros id b Hs; eapply UnloadSi.sym_ne; eassumption).
-    refine (conj _ (conj _ (conj _ (conj _ _)))).
-    - eapply ClearKeep.safe_store_dyn; eassumption.
-    - eapply UnloadSi.phiw_si; eassumption.
-    - pose proof HM as (_ & _ & R2 & _).
-      rewrite <- HD. unfold a_down_real.
-      rewrite (LU' Mptr bm 156 (SN _ _ Hbm_sym)).
-      destruct (Mem.load Mptr m bm 156) as [v |] eqn:E; [| reflexivity ].
-      destruct v; try reflexivity.
-      destruct (R2 _ _ eq_refl) as (-> & _).
-      rewrite (LU' _ bc _ (SN _ _ Hbc_sym)). reflexivity.
-    - refine (ClearKeep.ps_map lp _ _ Hpl _). clear Hpl. intros Hpl. eapply UnloadSi.plat_si; eassumption.
-    - eapply UnloadSi.obj_w_si; eassumption.
-  Qed.
+  Proof. intros pf. exact (UnloadSi.si_row_proved lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0). Qed.
   Lemma Hobj_unload_obj : forall {pf : ClearKeep.PFlag}, UnloadRows.unl_row lp bm bc oc0 SafeB.
   Proof.
     intros pf. exact (UnloadPc.unl_row_proved lp H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0).
