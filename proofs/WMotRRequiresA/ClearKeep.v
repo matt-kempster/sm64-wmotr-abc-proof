@@ -622,7 +622,7 @@ Lemma surf_keep_hd : forall (ge : genv) bx m m2 pool,
   (forall z v, Mem.load Mint32 m2 bx z = Some v -> Mem.load Mint32 m bx z = Some v \/ v = Vint Int.zero) ->
   OW.surf_obj_ok ge pool m -> OW.surf_obj_ok ge pool m2.
 Proof.
-  intros ge bx m m2 pool Sbx Spool Hld Hbx (P & HP & G1 & G2 & W).
+  intros ge bx m m2 pool Sbx Spool Hld Hbx (P & no & so & HP & G1 & G2 & LY & W).
   assert (NP : P <> bx)
     by (intros ->; pose proof (Genv.genv_symb_range _ _ Sbx) as R; unfold Plt, Ple in *; lia).
   assert (Npo : pool <> bx)
@@ -632,11 +632,11 @@ Proof.
   { intros id ch v Ne (b & Hsb & Lb). exists b. split; [ exact Hsb | ]. rewrite Hld; [ exact Lb | ].
     intros ->. assert (E : id = SC._gDynamicSurfacePartition) by (eapply Genv.genv_vars_inj; eauto).
     subst id. rewrite Pos.eqb_refl in Ne. discriminate Ne. }
-  exists P. split; [ exact HP | ].
-  split; [ exact (Kc surface_load._sSurfacePool _ _ eq_refl G1) | split; [ exact (Kc surface_load._sSurfaceNodePool _ _ eq_refl G2) | ] ].
-  assert (SW : forall f v, OW.swalk P m2 f v = OW.swalk P m f v)
+  exists P, no, so. split; [ exact HP | ].
+  split; [ exact (Kc surface_load._sSurfacePool _ _ eq_refl G1) | split; [ exact (Kc surface_load._sSurfaceNodePool _ _ eq_refl G2) | split; [ exact LY | ] ] ].
+  assert (SW : forall f v, OW.swalk P no m2 f v = OW.swalk P no m f v)
     by (apply OW.swalk_ext; intros ch z _ _; exact (Hld _ _ _ NP)).
-  assert (SA : forall s, OW.surf_obj_at P pool m s -> OW.surf_obj_at P pool m2 s).
+  assert (SA : forall s, OW.surf_obj_at P so pool m s -> OW.surf_obj_at P so pool m2 s).
   { intros s (o & -> & N & H). exists o. split; [ reflexivity | split; [ exact N | ] ].
     rewrite (Hld _ _ _ NP).
     destruct H as [H | (k & Hk & Lk & A)]; [ left; exact H | right ].
@@ -659,7 +659,7 @@ Lemma cls_keep_hd : forall (ge : genv) bx m m2 pool mv,
   (forall z v, Mem.load Mint32 m2 bx z = Some v -> Mem.load Mint32 m bx z = Some v \/ v = Vint Int.zero) ->
   OW.cls_surf_at ge pool m mv -> OW.cls_surf_at ge pool m2 mv.
 Proof.
-  intros ge bx m m2 pool mv Sbx Hld Hbx C P id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
+  intros ge bx m m2 pool mv Sbx Hld Hbx C P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
   assert (NP : P <> bx)
     by (intros ->; pose proof (Genv.genv_symb_range _ _ Sbx) as R; unfold Plt, Ple in *; lia).
   assert (Kc : forall id ch v, Pos.eqb id SC._gDynamicSurfacePartition = false ->
@@ -667,13 +667,13 @@ Proof.
   { intros id' ch v Ne (b & Hsb & Lb). exists b. split; [ exact Hsb | ]. rewrite <- Hld; [ exact Lb | ].
     intros ->. assert (E : id' = SC._gDynamicSurfacePartition) by (eapply Genv.genv_vars_inj; eauto).
     subst id'. rewrite Pos.eqb_refl in Ne. discriminate Ne. }
-  rewrite (OW.swalk_ext P m m2 (fun ch z _ _ => Hld _ _ _ NP)) in Hw.
+  rewrite (OW.swalk_ext P no m m2 (fun ch z _ _ => Hld _ _ _ NP)) in Hw.
   rewrite (Hld _ _ _ NP) in Lo.
   assert (Lold : Mem.load Mint32 m bp z = Some hd \/ hd = Vint Int.zero).
   { destruct (peq bp bx) as [-> | Ne]; [ exact (Hbx z hd L) | left; rewrite <- (Hld _ _ _ Ne); exact L ]. }
   destruct Lold as [L0 | ->].
-  - exact (C P id bp z hd l o k HP (Kc surface_load._sSurfacePool _ _ eq_refl G1) (Kc surface_load._sSurfaceNodePool _ _ eq_refl G2) Hin Hs L0 Hw Ho N Hk Lo).
-  - assert (E : OW.swalk P m OW.SFUEL (Vint Int.zero) = Some nil) by (vm_compute; reflexivity).
+  - exact (C P no so id bp z hd l o k HP (Kc surface_load._sSurfacePool _ _ eq_refl G1) (Kc surface_load._sSurfaceNodePool _ _ eq_refl G2) Hin Hs L0 Hw Ho N Hk Lo).
+  - assert (E : OW.swalk P no m OW.SFUEL (Vint Int.zero) = Some nil) by (vm_compute; reflexivity).
     rewrite E in Hw. injection Hw as <-. destruct Ho.
 Qed.
 
@@ -817,7 +817,7 @@ Section CK.
     { split; [ exact HP | left ]. unfold OW.tsa. rewrite Sts, Lts, Ex. reflexivity. }
     destruct HP as (Ok & Hphi & HD & Hst & How).
     pose proof How as (pool & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & _ & _ & _ & _ & _ & _ & C).
-    pose proof (OW.ow_spool _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & HP & _ & _ & _ & (b4 & S4 & L4) & (b5 & S5 & L5)).
+    pose proof (OW.ow_spool _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no & so & HP & _ & _ & _ & (b4 & S4 & L4) & (b5 & S5 & L5)).
     rewrite Sns in S4. injection S4 as <-. rewrite Snn in S5. injection S5 as <-.
     rewrite L4 in L1. injection L1 as <-. rewrite sc_int in C1. injection C1 as <-.
     (* ---- gSurfacesAllocated = NS ---- *)
@@ -842,10 +842,10 @@ Section CK.
           destruct Hin as [<- | [<- | [<- | [<- | []]]]]; reflexivity. }
         split.
         + apply (OW.surf_obj_ok_ext G pool' m m1 K1).
-          * intros P0 HP0 _ _ ch z _. apply LO1. exact (glob_ne_dyn G _ _ P0 Ssa HP0).
+          * intros P0 ? ? HP0 _ _ ch z _. apply LO1. exact (glob_ne_dyn G _ _ P0 Ssa HP0).
           * intros k j _ _. apply LO1. exact (NA _ _ Hs eq_refl).
         + intros mv. apply (OW.cls_surf_ext G pool' m m1 mv K1).
-          intros P0 HP0 _ _ ch z _. apply LO1. exact (glob_ne_dyn G _ _ P0 Ssa HP0).
+          intros P0 ? ? HP0 _ _ ch z _. apply LO1. exact (glob_ne_dyn G _ _ P0 Ssa HP0).
       - intros _. exists (Int.repr OW.NS). split; [ exists bsa; exact (conj Ssa Lsa1) | ].
         rewrite ns_signed. exact ns_ctr.
       - intros z _. apply LO1. exact (NA _ _ Hbm_sym eq_refl).

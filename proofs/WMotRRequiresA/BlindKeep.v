@@ -435,9 +435,9 @@ Section BK.
     - intros pool Hsy. split.
       + apply ObjWorld.surf_obj_ok_ext; [ intros id x _ Hx ch z; exact (ld_sym _ _ _ _ Hx) | |
                                          intros k j _ _; exact (ld_sym _ _ _ _ Hsy) ].
-        intros P _ (x & Hx & L) _ ch z _. exact (ld _ _ _ (rch _ _ _ _ _ (mp_sym _ _ Hx) L)).
+        intros P ? ? _ (x & Hx & L) _ ch z _. exact (ld _ _ _ (rch _ _ _ _ _ (mp_sym _ _ Hx) L)).
       + intros mv. apply ObjWorld.cls_surf_ext; [ intros id x _ Hx ch z; exact (ld_sym _ _ _ _ Hx) | ].
-        intros P _ (x & Hx & L) _ ch z _. exact (ld _ _ _ (rch _ _ _ _ _ (mp_sym _ _ Hx) L)).
+        intros P ? ? _ (x & Hx & L) _ ch z _. exact (ld _ _ _ (rch _ _ _ _ _ (mp_sym _ _ Hx) L)).
     - intros (a & (x & Hx & L) & R). exists a. split; [ | exact R ].
       exists x. rewrite (ld_sym _ _ _ _ Hx). exact (conj Hx L).
     - intros z _. exact (ld _ _ _ Mbm).

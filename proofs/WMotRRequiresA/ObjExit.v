@@ -523,11 +523,11 @@ Section EX.
     assert (KS : PK.surf_keep g m2 G).
     { intros pool' Sp. rewrite Hpool in Sp. injection Sp as <-. split.
       - intros Cso. apply (OW.surf_obj_ok_ext G pool g m2); [ exact KG' | | | exact Cso ].
-        + intros P HP _ _ ch z _. exact (KP P HP ch z).
+        + intros P ? ? HP _ _ ch z _. exact (KP P HP ch z).
         + intros k j _ Hj. rewrite <- Z.add_assoc. apply LPs;
             unfold RAW_OFF, OW.OSZ; unfold OW.ANGV in Hj; cbn [In] in Hj; cbn [size_chunk];
             destruct Hj as [<- | [<- | [<- | []]]]; lia.
-      - intros mv. apply (OW.cls_surf_ext G pool g m2 mv KG'). intros P HP _ _ ch z _. exact (KP P HP ch z). }
+      - intros mv. apply (OW.cls_surf_ext G pool g m2 mv KG'). intros P ? ? HP _ _ ch z _. exact (KP P HP ch z). }
     assert (KC : OW.ctr_s_ok G g -> OW.ctr_s_ok G m2).
     { intros (a & Hgc & Ha). exists a. split; [ | exact Ha ].
       apply (PK.gcell_K g m2); [ | exact Hgc ].

@@ -125,19 +125,19 @@ Proof.
 Qed.
 
 (* a walk survives in a memory with the block's loads *)
-Lemma swalk_mono : forall (g m : mem) P,
+Lemma swalk_mono : forall (g m : mem) P no,
   (forall ch z v, Mem.load ch g P z = Some v -> Mem.load ch m P z = Some v) ->
-  forall f v l, OW.swalk P g f v = Some l -> OW.swalk P m f v = Some l.
+  forall f v l, OW.swalk P no g f v = Some l -> OW.swalk P no m f v = Some l.
 Proof.
-  intros g m P K f. induction f as [| f IH]; intros v l H; [ discriminate H | ].
+  intros g m P no K f. induction f as [| f IH]; intros v l H; [ discriminate H | ].
   cbn [OW.swalk] in H |- *. destruct v as [ | i | | | | b o ]; try exact H.
   destruct (Pos.eqb b P) eqn:Eb; [ | discriminate H ]. apply Pos.eqb_eq in Eb. subst b.
-  destruct (OW.in_np (Ptrofs.unsigned o)); [ cbn [andb] in H |- * | discriminate H ].
+  destruct (OW.in_np no (Ptrofs.unsigned o)); [ cbn [andb] in H |- * | discriminate H ].
   rewrite !CM.load_eq in H. rewrite !CM.load_eq.
   destruct (Mem.load Mint32 g P (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr FloorList.SN_SURF)))) eqn:L1; [ | discriminate H ].
   destruct (Mem.load Mint32 g P (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr FloorList.SN_NEXT)))) as [nx |] eqn:L2; [ | discriminate H ].
   rewrite (K _ _ _ L1), (K _ _ _ L2).
-  destruct (OW.swalk P g f nx) as [l' |] eqn:Hw; [ | discriminate H ].
+  destruct (OW.swalk P no g f nx) as [l' |] eqn:Hw; [ | discriminate H ].
   rewrite (IH nx l' Hw). exact H.
 Qed.
 
@@ -281,17 +281,17 @@ Section SR.
     Lemma t_fresh : forall rs k, SpawnOw.fresh_ok G pool bm b rs k -> SpawnOw.fresh_ok G pool bm a rs k.
     Proof.
       intros rs k (F1 & F2 & F3). split; [ | split ].
-      - intros P id bp z hd l o HP (x1 & X1 & L1) (x2 & X2 & L2) Hin Hs L W Hl' Ho L'.
+      - intros P no so id bp z hd l o HP (x1 & X1 & L1) (x2 & X2 & L2) Hin Hs L W Hl' Ho L'.
         assert (NG : forall id' x, Genv.find_symbol G id' = Some x -> P <> x).
         { intros id' x Hs' ->. pose proof (Genv.genv_symb_range _ _ Hs') as R. unfold Plt, Ple in *. lia. }
         assert (MP : forall ch z' v, Mem.load ch a P z' = Some v -> Mem.load ch b P z' = Some v).
         { intros ch z' v Lv. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ | exact Lv ].
           intros i _. split; [ exact (NG _ _ Hbcc) | intros (E & _); exact (NG _ _ Hp E) ]. }
-        apply (F1 P id bp z hd l o HP); [ | | exact Hin | exact Hs | | | exact Hl' | exact Ho | exact (MP _ _ _ L') ].
+        apply (F1 P no so id bp z hd l o HP); [ | | exact Hin | exact Hs | | | exact Hl' | exact Ho | exact (MP _ _ _ L') ].
         + exists x1. split; [ exact X1 | rewrite (tsym _ _ X1 eq_refl); exact L1 ].
         + exists x2. split; [ exact X2 | rewrite (tsym _ _ X2 eq_refl); exact L2 ].
         + rewrite (tsym _ _ Hs (proj1 (forallb_forall _ _) part_off2 id Hin)). exact L.
-        + exact (swalk_mono a b P MP _ _ _ W).
+        + exact (swalk_mono a b P no MP _ _ _ W).
       - intros x Lx Hin. pose proof (tsym _ _ Hbm_sym eq_refl) as T.
         rewrite <- (T Mint32 USED_OFF). apply (F2 x); [ rewrite (T Mint32 12); exact Lx | exact Hin ].
       - intros c Hc ((x & Hx & Lx) & (P1 & P2 & P3)).

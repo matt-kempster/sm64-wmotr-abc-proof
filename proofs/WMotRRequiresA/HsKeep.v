@@ -346,7 +346,7 @@ Section DH.
     - destruct Cct as (b & Sb & L). exists b. split; [ exact Sb | ].
       intros j id Hj. rewrite (K behavior_script._BehaviorCmdTable b ltac:(iow) ltac:(vm_compute; reflexivity) Sb). exact (L j id Hj).
     - intros k Hk. exact (vm_d k (Cvm k Hk)).
-    - destruct Csp as (P & HP & G1 & G2 & G3 & G4 & G5). exists P. split; [ exact HP | ].
+    - destruct Csp as (P & no & so & HP & G1 & G2 & G3 & G4 & G5). exists P, no, so. split; [ exact HP | ].
       assert (Kc : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                  forall ch v, OW.gcell ge id ch v m -> OW.gcell ge id ch v m')
         by (intros id Hin Hn ch v; apply (PK.gcell_K m m'); exact (KG id Hin Hn)).
@@ -767,13 +767,13 @@ Section HS.
     assert (KS : PK.surf_keep g m1 G).
     { intros pool' Sp. rewrite Hpool in Sp. injection Sp as <-. split.
       - intros Cso. apply (OW.surf_obj_ok_ext G pool g m1); [ exact KG' | | | exact Cso ].
-        + intros P HP _ _ ch' z _. exact (KPn P HP ch' z).
+        + intros P ? ? HP _ _ ch' z _. exact (KPn P HP ch' z).
         + intros k j _ Hj.
           assert (Hj' : 35 <= j <= 37)
             by (unfold OW.ANGV in Hj; cbn [In] in Hj; destruct Hj as [<- | [<- | [<- | []]]]; lia).
           rewrite <- Z.add_assoc. apply LPs;
             unfold OW.OSZ, OW.O_HSCOUNT, RAW_OFF in *; cbn [size_chunk]; lia.
-      - intros mv. apply (OW.cls_surf_ext G pool g m1 mv KG'). intros P HP _ _ ch' z _. exact (KPn P HP ch' z). }
+      - intros mv. apply (OW.cls_surf_ext G pool g m1 mv KG'). intros P ? ? HP _ _ ch' z _. exact (KPn P HP ch' z). }
     assert (KC : OW.ctr_s_ok G g -> OW.ctr_s_ok G m1).
     { intros (a & Hgc & Ha). exists a. split; [ | exact Ha ].
       apply (PK.gcell_K g m1); [ | exact Hgc ].

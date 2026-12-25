@@ -553,9 +553,9 @@ Section OWK.
               | vm_compute; discriminate ]. }
     split.
     - intros Cso. apply (OW.surf_obj_ok_ext ge pool m m'); [ exact KG' | | exact (angv_sk pool Kp) | exact Cso ].
-      intros P HP _ _ ch z _. exact (KN P HP ch z).
+      intros P ? ? HP _ _ ch z _. exact (KN P HP ch z).
     - intros mv. apply (OW.cls_surf_ext ge pool m m' mv KG').
-      intros P HP _ _ ch z _. exact (KN P HP ch z).
+      intros P ? ? HP _ _ ch z _. exact (KN P HP ch z).
   Qed.
 
   (* 2026-11-09: off every home (SKh), with the cannon trajectory's keep
@@ -630,7 +630,7 @@ Section OWK.
     - destruct Cct as (b & Sb & L). exists b. split; [ exact Sb | ].
       intros j id Hj. rewrite (K behavior_script._BehaviorCmdTable b ltac:(unfold ow_ids; cbn [In]; auto 10) ltac:(vm_compute; reflexivity) Sb). exact (L j id Hj).
     - intros k Hk. exact (vm_eq ge pool Kp k (Cvm k Hk)).
-    - destruct Csp as (P & HP & G1 & G2 & G3 & G4 & G5). exists P. split; [ exact HP | ].
+    - destruct Csp as (P & no & so & HP & G1 & G2 & G3 & G4 & G5). exists P, no, so. split; [ exact HP | ].
       assert (Kc : forall id, In id ow_ids -> existsb (Pos.eqb id) ow_xc = false ->
                  forall ch v, OW.gcell ge id ch v m -> OW.gcell ge id ch v m')
         by (intros id Hin Hn ch v; apply gcell_K; exact (KG id Hin Hn)).

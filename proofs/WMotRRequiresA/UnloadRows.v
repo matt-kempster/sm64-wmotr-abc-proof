@@ -13,9 +13,9 @@
 (* The two rows the loops rest on, stated here over Pc, are PROVED        *)
 (* (2026-11-06; HeightFrame instantiates them):                            *)
 (*   si_row   the respawn OR into a SpawnInfo behaviorArg cell of the main *)
-(*            pool block P (ObjWorld.SI_OFFS) keeps Pc:                    *)
+(*            pool block P (ObjWorld.SI_DS) keeps Pc:                      *)
 (*            UnloadSi.si_row_proved (P's other readers are the surface    *)
-(*            and node pools from NP_OFF = 2672, Mario's surfaces, the     *)
+(*            and node pools above it, Mario's floor, the                  *)
 (*            Camera, kept off the SI cells by FfWorld.cam_si).            *)
 (*   unl_row  the real unload_object on an inactive slot of a walked ring  *)
 (*            keeps Pc: UnloadPc.unl_row_proved (UnloadSharp's footprint;  *)
@@ -115,9 +115,9 @@ Section UR.
   Qed.
 
   (* THE ROWS (OPEN) *)
-  Definition si_row : Prop := forall m bP o i m2,
-    Pc m -> OW.gcell G surface_load._sSurfacePool Mint32 (Vptr bP (Ptrofs.repr OW.SP_OFF)) m ->
-    In (Ptrofs.unsigned o) OW.SI_OFFS ->
+  Definition si_row : Prop := forall m bP no o i m2,
+    Pc m -> OW.gcell G surface_load._sSurfaceNodePool Mint32 (Vptr bP no) m ->
+    In (Ptrofs.unsigned no - Ptrofs.unsigned o) OW.SI_DS ->
     Mem.store Mint32 m bP (Ptrofs.unsigned o) (Vint i) = Some m2 -> Pc m2.
   Definition unl_row : Prop := forall pool la m rs i l1 k l2 t m' vr,
     Genv.find_symbol G OLP._gObjectPool = Some pool ->
@@ -221,15 +221,15 @@ Section UR.
       (* the three targets: where the store lands, and that it keeps Pc *)
       assert (TG : Pc m' /\ bt <> pool /\ bt <> la /\ bt <> gco).
       { destruct Hch as [(E1 & ->) | (E2 & ->)].
-        - destruct (T1 E1) as (b1 & o1 & Li1 & [(Sps & Eo) | (Gc & Ino)]);
+        - destruct (T1 E1) as (b1 & o1 & Li1 & [(Sps & Eo) | (no1 & Gc & Ino)]);
             rewrite Li in Li1; injection Li1 as <- <-.
           + split; [ exact (int_gstore area._gPlayerSpawnInfos bt Mint32 _ ii m m' Sps
                               ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) St HP) | ].
             split; [ exact (ClearKeep.symne_b G _ _ _ _ Hp Sps ltac:(vm_compute; reflexivity)) | ].
             split; [ exact (ClearKeep.symne_b G _ _ _ _ Hl Sps ltac:(vm_compute; reflexivity)) | ].
             exact (ClearKeep.symne_b G _ _ _ _ Hg Sps ltac:(vm_compute; reflexivity)).
-          + split; [ exact (Hsi m bt o ii m' HP Gc Ino St) | ].
-            destruct (OW.ow_spool _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & HPn & Gc' & _).
+          + split; [ exact (Hsi m bt no1 o ii m' HP Gc Ino St) | ].
+            destruct (OW.ow_spool _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no2 & so2 & HPn & _ & Gc' & _).
             assert (EP : bt = P).
             { destruct Gc as (bs & Hs1 & L1). destruct Gc' as (bs' & Hs2 & L2).
               rewrite Hs1 in Hs2. injection Hs2 as <-. rewrite L1 in L2. injection L2 as E. exact E. }

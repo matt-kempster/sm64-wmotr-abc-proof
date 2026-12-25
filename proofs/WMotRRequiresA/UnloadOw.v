@@ -313,7 +313,7 @@ Proof.
   - destruct Cct as (b & Sb & L). exists b. split; [ exact Sb | ].
     intros j id Hj. rewrite (K behavior_script._BehaviorCmdTable b ltac:(unfold PollKeep.ow_ids; cbn [In]; auto 10) ltac:(vm_compute; reflexivity) Sb). exact (L j id Hj).
   - intros j Hj. exact (vm_u ge pool k m m' Ku j (Nn j Hj) (Cvm j (Inw j Hj))).
-  - destruct Csp as (P & HP & G1 & G2 & G3 & G4 & G5). exists P. split; [ exact HP | ].
+  - destruct Csp as (P & no & so & HP & G1 & G2 & G3 & G4 & G5). exists P, no, so. split; [ exact HP | ].
     assert (Kc : forall id, In id PollKeep.ow_ids -> existsb (Pos.eqb id) unl_gids = false ->
                forall ch v, OW.gcell ge id ch v m -> OW.gcell ge id ch v m')
       by (intros id Hin Hn ch v; apply (PollKeep.gcell_K m m'); exact (KG id Hin Hn)).
@@ -325,7 +325,7 @@ Proof.
         destruct Hin as [<- | [<- | [<- | [<- | []]]]];
         first [ solve [ unfold PollKeep.ow_ids; cbn [In]; repeat (first [ left; reflexivity | right ]) ]
               | vm_compute; reflexivity ].
-    + intros P HP _ _ ch z _. exact (KN P HP ch z).
+    + intros P ? ? HP _ _ ch z _. exact (KN P HP ch z).
   - destruct Cco as (C1 & C2).
     assert (Sub : forall id, (List.length (filter (OW.is_bhv_b ge pool m' id) (concat rs'))
                               <= List.length (filter (OW.is_bhv_b ge pool m id) (concat rs)))%nat).
@@ -435,7 +435,7 @@ Proof.
           destruct Hin as [<- | [<- | [<- | [<- | []]]]];
           first [ solve [ unfold PollKeep.ow_ids; cbn [In]; repeat (first [ left; reflexivity | right ]) ]
                 | vm_compute; reflexivity ].
-      * intros P HP _ _ ch z _. exact (KN P HP ch z).
+      * intros P ? ? HP _ _ ch z _. exact (KN P HP ch z).
       * intros P id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo.
         exact (sp_vm_all ge pool k m m' Ku j (T2 P id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo)).
   - apply (OW.dp_ok_ext ge m m'); [ | exact Cdp ].
