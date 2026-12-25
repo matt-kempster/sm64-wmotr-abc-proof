@@ -152,4 +152,144 @@ Proof.
     split; [ unfold uci; rewrite <- Eq; do 2 f_equal; lia | reflexivity ].
   - stp. unfold Post; evs. sx. split; [ unfold uci; rewrite <- Eq; do 2 f_equal; lia | reflexivity ].
 Qed.
+
+(* ---------------------------------------------------------------------- *)
+(* add_surface.                                                             *)
+(* ---------------------------------------------------------------------- *)
+Variable P : block.
+Variables no so : ptrofs.
+Notation N0 := (Ptrofs.unsigned no).
+Notation S0 := (Ptrofs.unsigned so).
+Hypothesis LY : OW.pool_lay no so.
+Variables bnp bna bsa bdp : block.
+Hypothesis Snp : Genv.find_symbol ge SL._sSurfaceNodePool = Some bnp.
+Hypothesis Sna : Genv.find_symbol ge SL._gSurfaceNodesAllocated = Some bna.
+Hypothesis Ssa : Genv.find_symbol ge SL._gSurfacesAllocated = Some bsa.
+Hypothesis Sdp : Genv.find_symbol ge SL._gDynamicSurfacePartition = Some bdp.
+Hypothesis Gl : forall x b, Genv.find_symbol ge x = Some b -> b <> P.
+Variable lo : Z.
+Hypothesis Hlo : 0 <= lo.
+Hypothesis Fnode : is_fn ge SL._alloc_surface_node SL.f_alloc_surface_node.
+Hypothesis Fcell : is_fn ge SL._add_surface_to_cell SL.f_add_surface_to_cell.
+Hypothesis Fmin : is_fn ge SL._min_3 SL.f_min_3.
+Hypothesis Fmax : is_fn ge SL._max_3 SL.f_max_3.
+Hypothesis Flow : is_fn ge SL._lower_cell_index SL.f_lower_cell_index.
+Hypothesis Fupp : is_fn ge SL._upper_cell_index SL.f_upper_cell_index.
+
+Notation WLd := (WL P no so bna bsa bdp lo).
+
+(* what holds between the entry memory m (n0 nodes) and a later mm (n nodes)
+   while surfaces a0 .. a1-1, all in W, are being linked *)
+Record grown (m mm : mem) (n0 n a0 a1 : Z) (W : val -> Prop) : Prop := {
+  gr_le : n0 <= n;
+  gr_np : Mem.load Mint32 mm bnp 0 = Some (Vptr P no);
+  gr_na : Mem.load Mint32 mm bna 0 = Some (Vint (Int.repr n));
+  gr_ok : part_ok ge P no so mm n OW.SP_CAP;
+  gr_lo : dyn_lo P no bdp mm lo;
+  gr_ch : chain (WLd n0 n a0 a1) m mm;
+  gr_pg : pgrow ge P no m mm n0 n W }.
+
+Lemma np_ne : bnp <> P /\ bnp <> bna /\ bnp <> bsa /\ bnp <> bdp.
+Proof.
+  split; [ exact (Gl _ _ Snp) | ].
+  split; [ exact (ne_sym ge _ _ _ _ Snp Sna eq_refl) | split; [ exact (ne_sym ge _ _ _ _ Snp Ssa eq_refl) | exact (ne_sym ge _ _ _ _ Snp Sdp eq_refl) ] ].
+Qed.
+Lemma WL_np : forall n n' a a' ch b z v, WLd n n' a a' ch b z v -> b <> bnp.
+Proof.
+  destruct np_ne as (A & B & C & D). intros n n' a a' ch b z v [([-> | ->] & _) | [(-> & _) | [(-> & _) | [(-> & _) | (-> & _)]]]]; congruence.
+Qed.
+
+(* one more surface-to-cell call *)
+Lemma grown_cell : forall m mm m' n0 n i a0 a1 cx cz t vr (W : val -> Prop), 0 <= n0 -> lo <= n0 -> n < OW.NP_CAP -> 0 <= a0 <= i -> i < a1 -> a1 <= OW.SP_CAP ->
+  0 <= cx < 16 -> 0 <= cz < 16 -> W (Vptr P (Ptrofs.repr (S0 + 48 * i))) -> grown m mm n0 n a0 a1 W ->
+  eval_funcall function_entry2 ge mm (Internal SL.f_add_surface_to_cell)
+    [Vint (Int.repr 1); Vint (Int.repr cx); Vint (Int.repr cz); Vptr P (Ptrofs.repr (S0 + 48 * i))] t m' vr ->
+  (forall s, W s -> srf P so OW.SP_CAP s) ->
+  grown m m' n0 (n + 1) a0 a1 W.
+Proof.
+  intros m mm m' n0 n i a0 a1 cx cz t vr W H0 Hl Hn Ha Hi Ha1 Hx Hz HW G EV WS. destruct G as [Le Np Na Ok Lo Ch Pg].
+  destruct (cell_run ge Hcenv P no so LY bnp bna bsa Snp Sna Ssa bdp Sdp Gl lo Hlo Fnode mm t m' vr n i cx cz
+              ltac:(lia) ltac:(lia) ltac:(lia) Hx Hz Np Na Ok Lo EV) as (Na' & Ch' & Pg').
+  assert (Pg2 : pgrow ge P no mm m' n (n + 1) W).
+  { apply (pgrow_W _ _ _ _ _ _ _ _ W) in Pg'; [ exact Pg' | intros s <-; exact HW ]. }
+  constructor.
+  - lia.
+  - rewrite (chain_load _ _ _ _ _ _ (fun ch b z v w => or_introl (WL_np _ _ _ _ _ _ _ _ w)) Ch'). exact Np.
+  - exact Na'.
+  - exact (pgrow_ok ge P no so mm m' n (n + 1) OW.SP_CAP OW.SP_CAP W ltac:(lia) ltac:(lia) WS Ok Pg2).
+  - exact (pgrow_lo ge P no bdp Sdp mm m' n (n + 1) W lo ltac:(lia) Lo Pg2).
+  - eapply chain_app.
+    + eapply chain_impl; [ | exact Ch ]. intros ch b z v w. exact (WL_mono P no so bna bsa bdp lo n0 n a0 a1 n0 (n + 1) a0 a1 ch b z v ltac:(lia) Hl ltac:(lia) ltac:(lia) ltac:(lia) Le w).
+    + eapply chain_impl; [ | exact Ch' ]. intros ch b z v w. exact (WL_mono P no so bna bsa bdp lo n (n + 1) i (i + 1) n0 (n + 1) a0 a1 ch b z v ltac:(lia) Hl ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) w).
+  - exact (pgrow_trans ge P no m mm m' n0 n (n + 1) W ltac:(lia) Pg Pg2).
+Qed.
+
+Definition KZ (i lx ux uz cz : Z) : lenv :=
+  [ (SL._surface, Vptr P (Ptrofs.repr (S0 + 48 * i))); (SL._dynamic, Vint (Int.repr 1));
+    (SL._minCellX, Vint (Int.repr lx)); (SL._maxCellX, Vint (Int.repr ux)); (SL._maxCellZ, Vint (Int.repr uz));
+    (SL._cellZ, Vint (Int.repr cz)) ].
+Definition KX (i lx ux uz cz cx : Z) : lenv := KZ i lx ux uz cz ++ [ (SL._cellX, Vint (Int.repr cx)) ].
+
+(* add_surface(surface i, TRUE): ncells more nodes, each holding surface i *)
+Theorem add_surface_run : forall m mm t m' vr n0 n i a0 a1 (W : val -> Prop) x1 x2 x3 z1 z2 z3,
+  0 <= n0 -> lo <= n0 -> 0 <= a0 <= i -> i < a1 -> a1 <= OW.SP_CAP ->
+  s16 x1 -> s16 x2 -> s16 x3 -> s16 z1 -> s16 z2 -> s16 z3 ->
+  n + ncells x1 x2 x3 z1 z2 z3 <= OW.NP_CAP ->
+  W (Vptr P (Ptrofs.repr (S0 + 48 * i))) -> (forall s, W s -> srf P so OW.SP_CAP s) ->
+  Mem.load Mint16signed mm P (S0 + 48 * i + 10) = Some (Vint (Int.repr x1)) ->
+  Mem.load Mint16signed mm P (S0 + 48 * i + 16) = Some (Vint (Int.repr x2)) ->
+  Mem.load Mint16signed mm P (S0 + 48 * i + 22) = Some (Vint (Int.repr x3)) ->
+  Mem.load Mint16signed mm P (S0 + 48 * i + 14) = Some (Vint (Int.repr z1)) ->
+  Mem.load Mint16signed mm P (S0 + 48 * i + 20) = Some (Vint (Int.repr z2)) ->
+  Mem.load Mint16signed mm P (S0 + 48 * i + 26) = Some (Vint (Int.repr z3)) ->
+  grown m mm n0 n a0 a1 W ->
+  eval_funcall function_entry2 ge mm (Internal SL.f_add_surface) [Vptr P (Ptrofs.repr (S0 + 48 * i)); Vint (Int.repr 1)] t m' vr ->
+  grown m m' n0 (n + ncells x1 x2 x3 z1 z2 z3) a0 a1 W.
+Proof.
+  intros m mm t m' vr n0 n i a0 a1 W x1 x2 x3 z1 z2 z3 H0 Hl0 Ha Hi Ha1 X1 X2 X3 Z1 Z2 Z3 Cap HW WS Lx1 Lx2 Lx3 Lz1 Lz2 Lz3 G H.
+  pose proof (lay no so LY) as Hl. pose proof (gr_le _ _ _ _ _ _ _ G) as Le.
+  fstart SL.f_add_surface. unfold OW.SP_CAP, OW.NP_CAP, s16 in *.
+  assert (M1 : s16 (min3 x1 x2 x3)) by (unfold s16, min3; lia). assert (M2 : s16 (min3 z1 z2 z3)) by (unfold s16, min3; lia).
+  assert (M3 : s16 (max3 x1 x2 x3)) by (unfold s16, max3; lia). assert (M4 : s16 (max3 z1 z2 z3)) by (unfold s16, max3; lia).
+  unfold ncells in *. unfold wid in *.
+  pose proof (lci_rng (min3 x1 x2 x3)) as C1. pose proof (uci_rng (max3 x1 x2 x3)) as C2.
+  pose proof (lci_rng (min3 z1 z2 z3)) as C3. pose proof (uci_rng (max3 z1 z2 z3)) as C4.
+  repeat auto1. sx. callee Fmin m2 EV. apply min_3_run in EV as (-> & ->); [ | assumption .. ].
+  unfold s16 in M1, M2, M3, M4.
+  stp. sx. repeat auto1. sx. callee Fmin m2 EV. apply min_3_run in EV as (-> & ->); [ | assumption .. ].
+  stp. sx. repeat auto1. sx. callee Fmax m2 EV. apply max_3_run in EV as (-> & ->); [ | assumption .. ].
+  stp. sx. repeat auto1. sx. callee Fmax m2 EV. apply max_3_run in EV as (-> & ->); [ | assumption .. ].
+  stp. sx. stp. stp. stp. sx. callee Flow m2 EV. apply lower_run in EV as (-> & ->); [ | assumption ].
+  stp. sx. stp. stp. stp. sx. callee Fupp m2 EV. apply upper_run in EV as (-> & ->); [ | assumption ].
+  stp. sx. stp. stp. stp. sx. callee Flow m2 EV. apply lower_run in EV as (-> & ->); [ | assumption ].
+  stp. sx. stp. stp. stp. sx. callee Fupp m2 EV. apply upper_run in EV as (-> & ->); [ | assumption ].
+  stp. sx. stp. stp. sx.
+  set (lx := lci (min3 x1 x2 x3)) in *. set (ux := uci (max3 x1 x2 x3)) in *.
+  set (lz := lci (min3 z1 z2 z3)) in *. set (uz := uci (max3 z1 z2 z3)) in *.
+  set (wx := Z.max 0 (ux - lx + 1)) in *. set (wz := Z.max 0 (uz - lz + 1)) in *.
+  assert (Ewx : wx = Z.max 0 (ux - lx + 1)) by reflexivity. assert (Ewz : wz = Z.max 0 (uz - lz + 1)) by reflexivity.
+  clearbody lx ux lz uz wx wz. clear M1 M2 M3 M4 Lx1 Lx2 Lx3 Lz1 Lz2 Lz3 X1 X2 X3 Z1 Z2 Z3.
+  apply wp_loop with (I := fun L mm => exists cz, lz <= cz <= Z.max lz (uz + 1) /\ lsub (KZ i lx ux uz cz) L
+     /\ grown m mm n0 (n + (cz - lz) * wx) a0 a1 W).
+  { exists lz. split; [ lia | split; [ unfold KZ; known | ] ]. replace (n + (lz - lz) * wx) with n by lia. exact G. }
+  clear G mm. intros L mm (cz & Rz & Sb & G). apply (wp_weak _ _ _ _ _ _ _ Sb). clear Sb L. unfold KZ.
+  stp. stp. rewrite lt_repr by lia. destruct (Z.ltb_spec uz cz) as [Ez | Ez]; cbn [negb]; stp.
+  { unfold Post; evs. replace (n + wz * wx) with (n + (cz - lz) * wx) by (f_equal; f_equal; lia). exact G. }
+  stp. stp. sx.
+  apply wp_loop with (I := fun L mm => exists cx, lx <= cx <= Z.max lx (ux + 1) /\ lsub (KX i lx ux uz cz cx) L
+     /\ grown m mm n0 (n + (cz - lz) * wx + (cx - lx)) a0 a1 W).
+  { exists lx. split; [ lia | split; [ unfold KX, KZ; cbn [app]; known | ] ].
+    replace (n + (cz - lz) * wx + (lx - lx)) with (n + (cz - lz) * wx) by lia. exact G. }
+  clear G mm. intros L mm (cx & Rx & Sb & G). apply (wp_weak _ _ _ _ _ _ _ Sb). clear Sb L. unfold KX, KZ; cbn [app].
+  stp. stp. rewrite lt_repr by lia. destruct (Z.ltb_spec ux cx) as [Ex | Ex]; cbn [negb]; stp.
+  { stp. rewrite add_repr. sx. exists (cz + 1). split; [ lia | split; [ unfold KZ; known | ] ].
+    replace (n + (cz + 1 - lz) * wx) with (n + (cz - lz) * wx + (cx - lx)) by (replace (cx - lx) with wx by lia; ring). exact G. }
+  stp. sx. callee Fcell m2 EV.
+  assert (Cn : n + (cz - lz) * wx + (cx - lx) < 7000).
+  { assert ((cz - lz) * wx + (cx - lx) < wz * wx); [ | lia ].
+    assert (cz - lz + 1 <= wz) by lia. assert (cx - lx < wx) by lia. nia. }
+  pose proof (grown_cell m mm m2 n0 _ i a0 a1 cx cz _ _ W H0 Hl0 Cn Ha Hi Ha1 ltac:(lia) ltac:(lia) HW G EV WS) as G2.
+  stp. rewrite add_repr. sx. exists (cx + 1). split; [ lia | split; [ unfold KX, KZ; cbn [app]; known | ] ].
+  replace (n + (cz - lz) * wx + (cx + 1 - lx)) with (n + (cz - lz) * wx + (cx - lx) + 1) by lia. exact G2.
+Qed.
 End ADD.
