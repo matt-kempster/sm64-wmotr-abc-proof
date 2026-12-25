@@ -15,6 +15,12 @@ From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLists U
 Import ListNotations.
 Local Open Scope Z_scope.
 
+(* block inequalities, folded: lia splits on every one it sees *)
+Definition sep (x : block) (l : list block) : Prop := ~ In x l.
+Lemma sep_ne : forall x l y, sep x l -> In y l -> x <> y.
+Proof. intros x l y H I ->. exact (H I). Qed.
+Ltac inx := cbn [In]; tauto.
+
 Section O.
 Variable ge : genv.
 Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
@@ -78,11 +84,15 @@ Proof.
   assert (BO : B <> Ob) by (apply (Bn _ _ (or_introl eq_refl) Sob)).
   assert (coO : bco <> Ob) by exact (ne_sym ge _ _ _ _ Sco Sob eq_refl).
   assert (Inl : forall g, In g ldr -> In g (object_list_processor._gObjectPool :: SL._gCurrentObject :: ldr)) by (intros g Ig; right; right; exact Ig).
-  assert (Bdp : B <> bdp) by (apply (Bn SL._gDynamicSurfacePartition); [ apply Inl, ldr_part; cbn; auto | exact Sdp ]).
-  assert (Bna : B <> bna) by (apply (Bn SL._gSurfaceNodesAllocated); [ apply Inl; inl | exact Sna ]).
-  assert (Bsa : B <> bsa) by (apply (Bn SL._gSurfacesAllocated); [ apply Inl; inl | exact Ssa ]).
+  assert (NB : sep B [bdp; bna; bsa]).
+  { intros [E | [E | [E | []]]]; symmetry in E; revert E.
+    - apply (Bn SL._gDynamicSurfacePartition); [ apply Inl, ldr_part; cbn; auto | exact Sdp ].
+    - apply (Bn SL._gSurfaceNodesAllocated); [ apply Inl; inl | exact Sna ].
+    - apply (Bn SL._gSurfacesAllocated); [ apply Inl; inl | exact Ssa ]. }
+  assert (NO : sep Ob [P; bnp; bna; bdp; bsa; bsp; bco]).
+  { pose proof (Nob ge P bnp bna bdp Snp Sna Sdp Gl Ob Sob) as (O0 & O1 & O2 & O3). pose proof (Nob2 ge bsp bsa bco Ssp Ssa Sco Ob Sob) as (O4 & O5 & O6).
+    cbn [sep In]. intros I. repeat destruct I as [I | I]; try contradiction; congruence. }
   pose proof (GV _ _ Sob) as VO. pose proof (GV _ _ SB) as VB. pose proof (GV _ _ Sco) as Vco. pose proof (k_vP _ _ _ _ _ _ _ _ _ _ _ _ _ K0) as VP.
-  pose proof (Nob ge P bnp bna bdp Snp Sna Sdp Gl Ob Sob) as (_ & O1 & O2 & O3). pose proof (Nob2 ge bsp bsa bco Ssp Ssa Sco Ob Sob) as (O4 & O5 & O6).
   assert (M1' : sh 1 - nv = 0) by lia. assert (M3' : sh (3 + 3 * nv) - nt = 0) by lia. clear M1 M3.
   fstartv SL.f_load_object_collision_model.
   assert (M1 : sh 1 = nv) by lia. clear M1' M3'.
@@ -100,9 +110,9 @@ Proof.
   (* a step that leaves the pools, the lists, the counters and the slot's first word alone *)
   assert (KX : forall (Y : reg) A mm mm' a, K A mm a -> fr Y mm mm' ->
      (forall b z, Y b z -> (b = Ob /\ ~ oo <= z < oo + 4) \/ ~ Mem.valid_block m b) -> K A mm' a).
-  { intros Y A0 m1 m2 a0 K1 R HY. apply (kc_fr ge P no so bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Sco Gl Ob oo Sob Hoo A0 Y m1 m2 a0 K1 R).
+  { intros Y A0 m1 m2 a0 K1 R HY. eapply kc_fr; [ exact Hoo | exact K1 | exact R | ].
     intros b z _ I. apply HY in I. destruct I as [(-> & I) | I].
-    - repeat (split; [ assumption | ]). intros (_ & I'). exact (I I').
+    - do 6 (split; [ apply (sep_ne _ _ _ NO); inx | ]). intros (_ & I'). exact (I I').
     - split; [ intros ->; exact (I VP) | ]. split; [ intros ->; exact (I (GV _ _ Sdp)) | ]. split; [ intros ->; exact (I (GV _ _ Snp)) | ].
       split; [ intros ->; exact (I (GV _ _ Ssp)) | ]. split; [ intros ->; exact (I (GV _ _ Ssa)) | ]. split; [ intros ->; exact (I Vco) | ].
       intros (-> & _). exact (I VO). }
@@ -112,7 +122,7 @@ Proof.
   assert (Gmc : fr X m mc) by (eapply fr_impl; [ | exact F0 ]; intros b z _ []).
   assert (LC0 : Mem.load Mint32 mc Ob (oo + 536) = Some (Vptr B (Ptrofs.repr 0))) by (exact (fr_keep _ _ _ _ _ _ _ F0 LC (fun _ _ I => I))).
   clear Al1 Al2 Al3 Va Vb NV0 NC0 VVb ma mb F0 K0 LC.
-  assert (NqB : forall z, ~ X B z) by (intros z [[I | [I | [I | [I | (I & _)]]]] | I]; [ congruence | congruence | congruence | congruence | congruence | exact (I VB) ]).
+  assert (NqB : forall z, ~ X B z) by (intros z [[I | [I | [I | [I | (I & _)]]]] | I]; [ exact (BP I) | revert I; apply (sep_ne _ _ _ NB); inx | revert I; apply (sep_ne _ _ _ NB); inx | revert I; apply (sep_ne _ _ _ NB); inx | exact (BO I) | exact (I VB) ]).
   assert (NcoC : bco <> C) by (intros E; rewrite E in Vco; exact (NC Vco)).
   assert (NOC : Ob <> C) by (intros E; rewrite E in VO; exact (NC VO)).
   assert (NBC : B <> C) by (intros E; rewrite E in VB; exact (NC VB)).
@@ -171,7 +181,7 @@ Proof.
     pose proof (dat_keep _ _ _ _ _ _ _ G2 (fun z _ => NqB z) DT) as DT2. pose proof (k_co _ _ _ _ _ _ _ _ _ _ _ _ _ K2) as LO2'.
     destruct (DT2 1 P21) as (LN & _). rewrite M1 in LN. change (0 + 2 * 1) with (0 + 2) in LN.
     repeat match goal with Q : Mem.load _ m2 _ _ = _ |- _ => first [ constr_eq Q LO2'; fail 1 | constr_eq Q LC2; fail 1 | constr_eq Q LN; fail 1 | clear Q ] end.
-    clear DT1 LO1 Km Fm R1 R2 LCm. forget. stp. stp. lv. lv. pcast. callee (f_tov _ F2) mt EV.
+    clear DT1 Km Fm R1 R2. forget. stp. stp. lv. lv. pcast. callee (f_tov _ F2) mt EV.
     apply (tov_fr ge Hcenv Ob oo Hoo (f_rot _ F2) (f_bld _ F2) (f_scl _ F2) bco Sco coO m2 _ mt _ V C B 0 nv Hnv (Z.le_refl 0) P20
       (not_eq_sym NOC) BO NBV NBC VC NcoV NcoC LN LC2 LO2') in EV as (F3 & LC3).
     assert (Gt : fr X m mt).
@@ -192,7 +202,7 @@ Proof.
       assert (DTs : dat mt B d (2 + 3 * nt) (fun i => sh (2 + 3 * nv + i))).
       { intros i Hi. destruct (DL i Hi) as (I1 & I2). rewrite <- I2. exact (DTt _ I1). }
       apply (surfs_ctr ge Hcenv P no so bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Sco Gl F Hsq Ob oo Sob Hoo V C B NCP
-               (conj NBC (conj BP (conj Bdp (conj Bna (conj Bsa BO)))))
+               (conj NBC (conj BP (conj (sep_ne _ _ bdp NB ltac:(inx)) (conj (sep_ne _ _ bna NB ltac:(inx)) (conj (sep_ne _ _ bsa NB ltac:(inx)) BO)))))
                A mt _ mu _ a d nt (fun i => sh (2 + 3 * nv + i)) (proj1 Hnt) P9 P10 (proj2 Hnt) P16 (proj1 (Z.sub_move_0_r _ _) P17) DTs LC3 Kt) in EV as (A1 & a1 & Ha1 & K1 & G1 & LC1).
       stp. right. exists A1, a1. split; [ exact Ha1 | split; [ | split; [ exact K1 | rewrite <- P15; exact LC1 ] ] ].
       eapply fr_trans; [ exact Gt | eapply fr_impl; [ | exact G1 ] ].
@@ -218,7 +228,7 @@ Proof.
     + intros b z _ I. right. exact I.
   - exists a'. split; [ exact Ha' | ].
     apply (fr_keep _ _ _ _ _ _ _ Fl2); [ | intros i _ I; exact (I (GV _ _ Ssa)) ].
-    apply (fr_keep _ _ _ _ _ _ _ Fz (k_sa _ _ _ _ _ _ _ _ _ _ _ _ _ K')). intros i _ (E & _). exact (O4 (eq_sym E)).
+    apply (fr_keep _ _ _ _ _ _ _ Fz (k_sa _ _ _ _ _ _ _ _ _ _ _ _ _ K')). intros i _ (E & _). revert E. apply not_eq_sym. apply (sep_ne _ _ _ NO). inx.
 Qed.
 End MESH.
 
