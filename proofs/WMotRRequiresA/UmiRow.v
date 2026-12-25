@@ -63,14 +63,14 @@ Proof.
   exists (mk_ffw_wit gp' (fw_bfi d) (fw_bmiss d) (fw_bcalls d) (fw_bsin d) (fw_ab d) (fw_biom d)
             (fw_bmq d) (fw_brm d) (fw_blk d) (fw_bpc d) (fw_bsr d) (fw_bsrc d) (fw_bsms d) (fw_bbs d)
             (fw_bfa d) (fw_bo d) (fw_oo d) (fw_bt d) (fw_ot d) fl' (fw_ar d) i (fw_ctl d)).
+  assert (HSx : forall id b, Genv.find_symbol G id = Some b -> gp' b <> None)
+    by (intros id b Hs; apply Hinc; eapply ff_HS; [exact F | exact Hs]).
   pose proof F as F0. destruct F0.
   eapply mk_ffw_facts; ffw_simpl;
     first [ assumption | exact HC' | exact W' | exact Lf' | exact SP'
           | exact (wfl_mono _ _ _ _ Hnb Wf')
           | apply (wblk_mono _ _ _ _ _ Hnb); assumption
           | apply Hinc; assumption
-          | let id := fresh "id" in let b := fresh "b" in let Hs := fresh "Hs" in
-            intros id b Hs; exact (Hinc b (ff_HS _ _ _ _ F id b Hs))
           | rewrite KM by (first [ solve [unfold ffw_bm_cells; cbn [In]; auto 10] | vm_compute; discriminate ]); assumption
           | rewrite Kab; assumption
           | rewrite !KO; assumption
@@ -128,7 +128,7 @@ Proof. intros b P ->. pose proof (Genv.genv_symb_range _ _ Hbm) as L. unfold Plt
 Lemma NCs : forall id b, Genv.find_symbol ge id = Some b ->
   existsb (Pos.eqb id) (HoleX.safe_ids) = true -> existsb (Pos.eqb id) XIDS = false ->
   existsb (Pos.eqb id) HoleX.warp_ids = false -> ~ chg b.
-Proof. intros id b Hs A B C. eapply HoleX.nchg_safe; eauto. exact UGok. Qed.
+Proof. intros id b Hs A B C. eapply HoleX.nchg_safe; eauto. Qed.
 Lemma NCbm : ~ chg bm.
 Proof. refine (NCs _ _ Hbm _ _ _); vm_compute; reflexivity. Qed.
 Lemma NCbo : ~ chg bo.
