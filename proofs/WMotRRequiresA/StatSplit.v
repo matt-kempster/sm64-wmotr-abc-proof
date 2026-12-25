@@ -13,8 +13,8 @@
 (*     handler called with the action cell EQUAL to its label, the floor   *)
 (*     fresh and both INPUT_STOMPED (0x400) and INPUT_IN_POISON_GAS        *)
 (*     (0x100) clear;                                                      *)
-(*   - grp_phantom_rows, ONE statement: the same calls with one of the two *)
-(*     bits set.  FOUND 2026-12-24, FALSE as stated: see there;            *)
+(*   - (PROVED, grp_phantom_proved: the same calls with one of the two     *)
+(*     bits set cannot happen, fresh has both clear);                      *)
 (*   - the epilogue's particleFlags store, PROVED here (epi1_run).         *)
 (* StatLeaves gives mem_ok across each call.                               *)
 (* ======================================================================= *)
@@ -154,6 +154,8 @@ Section StatSplitS.
   (* ---------------------------------------------------------------------- *)
   (* 3. THE ROWS.                                                           *)
   (* ---------------------------------------------------------------------- *)
+  Lemma input_cell : forall m, ffw ge bm m -> exists i, Mem.load Mint16unsigned m bm 2 = Some (Vint i).
+  Proof. intros m (_ & (d & F) & _). exact (ex_intro _ _ (ff_Li _ _ _ _ F)). Qed.
   (* INPUT_STOMPED | INPUT_IN_POISON_GAS set in m->input *)
   Definition phantom_bits (m : mem) (b : bool) : Prop :=
     exists i, Mem.load Mint16unsigned m bm 2 = Some (Vint i)
@@ -168,18 +170,20 @@ Section StatSplitS.
      floor fresh and both bits clear, returns FALSE or leaves the floor fresh *)
   Definition grp_case_row := grp_case_row_at false.
   Definition grp_case_rows (l : list (Z * ident)) : Prop := forall n f, In (n, f) l -> grp_case_row n f.
-  (* ... and with one of the bits set, for the three groups at once.  FOUND
-     2026-12-24: FALSE as stated, and it was part of the three whole rows
-     before too: INPUT_STOMPED sends almost every handler to
+  (* ... and with one of the bits set, for the three groups at once.  Taken
+     alone this is false (INPUT_STOMPED sends almost every handler to
      ACT_SHOCKWAVE_BOUNCE, INPUT_IN_POISON_GAS sends act_idle to ACT_COUGHING
-     and act_standing_death to ACT_SUFFOCATION, all outside R_noA.  No real
-     frame gets here (update_mario_inputs clears m->input; it sets 0x400 only
-     from Mario's object's oInteractStatus stomp bits, which wmotr_objects
-     has clear, and 0x100 only below a poison gas region, which WMotR does
-     not have), but fworld / fresh do not say so of m->input.  To be removed
-     by proving that fact, like MovSplit.mov_stomp_row. *)
+     and act_standing_death to ACT_SUFFOCATION, all outside R_noA), but fresh
+     carries both bits clear (FfWorld.inputs_ok), so its precondition is
+     contradictory: PROVED, no longer a premise. *)
   Definition grp_phantom_rows : Prop :=
     forall n f, In (n, f) (sta_case_list ++ obj_case_list ++ cut_case_list) -> grp_case_row_at true n f.
+  Lemma grp_phantom_proved : grp_phantom_rows.
+  Proof.
+    intros n f _ fd v _ m t m' vr c _ _ (_ & _ & Hfr & i & Li & Hi).
+    exfalso. destruct (proj2 (fresh_inputs bm m Hfr) i Li) as (_ & Hz).
+    rewrite Hz, Int.eq_true in Hi. discriminate Hi.
+  Qed.
   Definition grp_cancel_row (chk : ident) : Prop :=
     forall fd v, resolves lp chk fd ->
       seg_okR lp bm MWF fd [v] (fun m => marg_ok bm [v] /\ fresh bm m) (fun m' _ => fresh bm m').
@@ -229,7 +233,7 @@ Section StatSplitS.
     Proof.
       intros n f Hin fd v Hr m t m' vr c Hok Hw (Hv & Ha & Hf) Hok' Hc Hb Hev.
       pose proof Hw as (_ & _ & _ & _ & _ & Hff & _).
-      destruct (input_cell lp bm m Hff) as (i & Li).
+      destruct (input_cell m Hff) as (i & Li).
       destruct (negb (Int.eq (Int.and i (Int.repr 1280)) Int.zero)) eqn:E.
       - exact (Hph n f Hin fd v Hr m t m' vr c Hok Hw
                  (conj Hv (conj Ha (conj Hf (ex_intro _ i (conj Li E))))) Hok' Hc Hb Hev).

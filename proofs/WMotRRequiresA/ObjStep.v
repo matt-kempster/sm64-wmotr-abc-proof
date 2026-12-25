@@ -1092,14 +1092,14 @@ Section STEP.
      come from st0 (runs_Vo) and the ring (xf_ring) ---- *)
   Lemma hb_gp : forall XF, xf_st XF -> xf_ring XF -> forall pool hd k st0 m m1 ch v z0,
     Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT -> In st0 vm_tab ->
-    v_s st0 <> OW.MARIOS -> v_s st0 <> OW.POLES -> (v_s st0 = OW.CANS \/ ~ In (v_s st0) OW.sp_scripts) ->
+    v_s st0 <> OW.MARIOS -> v_s st0 <> OW.POLES -> v_s st0 <> OW.REDS -> (v_s st0 = OW.CANS \/ ~ In (v_s st0) OW.sp_scripts) ->
     size_chunk ch = 4 -> BhvStep.cvok (fun _ => False) ch v ->
     k * OW.OSZ + 504 <= z0 /\ z0 + 4 <= k * OW.OSZ + 524 ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m ->
     Mem.store ch m pool z0 v = Some m1 ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m1.
   Proof.
-    intros XF Hxs Hxr pool hd k st0 m m1 ch v z0 Hp Hk H0 Nm Np Hc Hch Hv Hz (HP & HV & HX) S.
+    intros XF Hxs Hxr pool hd k st0 m m1 ch v z0 Hp Hk H0 Nm Np Nr Hc Hch Hv Hz (HP & HV & HX) S.
     assert (Rf : forall x, x <> v_s st0 -> OW.runs G pool m k x = false).
     { intros x N. destruct (OW.runs G pool m k x) eqn:E; [ | reflexivity ].
       exfalso. apply N. symmetry. exact (proj1 (runs_Vo lp pool k m st0 x HV) E). }
@@ -1112,7 +1112,7 @@ Section STEP.
       by (intros la rs Sl Hr; exact (Hxr pool hd k m Hp Hk HX la rs Sl Hr)).
     pose proof (HbKeep.hb_pc lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool k Hp Hk m m1 ch v Hch Hv z0 Hz S
                   (pc_of_P _ HP) (Rf OW.MARIOS (fun E => Nm (eq_sym E))) (Rf OW.POLES (fun E => Np (eq_sym E)))
-                  Hring Hcase) as Hpc1.
+                  (Rf OW.REDS (fun E => Nr (eq_sym E))) Hring Hcase) as Hpc1.
     assert (HP1 : Pobjl m1) by exact (P_of_pc _ Hpc1).
     split; [ exact HP1 | split ].
     - apply (vo_unch lp pool (k * OW.OSZ) m m1 st0 (PK.vm_depth st0 H0)); [ | exact HV ].
@@ -1142,7 +1142,9 @@ Section STEP.
   Proof.
     intros XF Hxs Hxr pool hd k st0 Hp Hk H0 Km m st w z m1 m2 (Hnw & HG) Hst HQ Hw Ho Hz S1 S2.
     split; [ exact Hnw | ].
-    destruct (HbKeep.hb_cls st w Hst Hw Ho Hnw) as (Np & Hc).
+    destruct (HbKeep.hb_cls st w Hst Hw Ho Hnw) as (Np & Nr & Hc).
+    assert (Nr0 : v_s st0 <> OW.REDS)
+      by (intros E; exact (Nr (proj2 (ObjFamily.Qfam_tab (v_s st0) st OW.REDS ltac:(right; right; right; left; reflexivity) HQ) E))).
     assert (EM : v_s st = OW.MARIOS <-> v_s st0 = OW.MARIOS)
       by (apply (ObjFamily.Qfam_tab (v_s st0) st OW.MARIOS); [ right; right; left; reflexivity | exact HQ ]).
     destruct (Pos.eq_dec (v_s st) OW.MARIOS) as [Em | Nm].
@@ -1156,9 +1158,9 @@ Section STEP.
       { destruct Hc as [E | [E | N]]; [ exfalso; exact (Nm E) | left | right ].
         - exact (proj1 (ObjFamily.Qfam_id2 (v_s st0) st OW.CANS ltac:(right; left; reflexivity) HQ) E).
         - intros Hin. apply N. exact (proj2 (ObjFamily.Qfam_sp (v_s st0) st HQ) Hin). }
-      assert (HG1 := hb_gp XF Hxs Hxr pool hd k st0 m m1 Mfloat32 _ (k * OW.OSZ + 504) Hp Hk H0 Nm0 Np0 Hc0
+      assert (HG1 := hb_gp XF Hxs Hxr pool hd k st0 m m1 Mfloat32 _ (k * OW.OSZ + 504) Hp Hk H0 Nm0 Np0 Nr0 Hc0
                        eq_refl I ltac:(lia) HG S1).
-      exact (hb_gp XF Hxs Hxr pool hd k st0 m1 m2 Mfloat32 _ (k * OW.OSZ + 508) Hp Hk H0 Nm0 Np0 Hc0
+      exact (hb_gp XF Hxs Hxr pool hd k st0 m1 m2 Mfloat32 _ (k * OW.OSZ + 508) Hp Hk H0 Nm0 Np0 Nr0 Hc0
                eq_refl I ltac:(lia) HG1 S2).
   Qed.
 
@@ -1173,7 +1175,9 @@ Section STEP.
       (ObjFamily.Qfam (v_s st0)).
   Proof.
     intros XF Hxs Hxr pool hd k st0 Hp Hk H0 m st w z z2 m1 m2 m3 HG Hst HQ Hw Ho Hz Hz2 S1 S2 S3.
-    destruct (HbKeep.hbo_cls st w Hst Hw Ho) as (Np & Nm & Ns).
+    destruct (HbKeep.hbo_cls st w Hst Hw Ho) as (Np & Nm & Nr & Ns).
+    assert (Nr0 : v_s st0 <> OW.REDS)
+      by (intros E; exact (Nr (proj2 (ObjFamily.Qfam_tab (v_s st0) st OW.REDS ltac:(right; right; right; left; reflexivity) HQ) E))).
     assert (EM : v_s st = OW.MARIOS <-> v_s st0 = OW.MARIOS)
       by (apply (ObjFamily.Qfam_tab (v_s st0) st OW.MARIOS); [ right; right; left; reflexivity | exact HQ ]).
     assert (Nm0 : v_s st0 <> OW.MARIOS) by (intros E; exact (Nm (proj2 EM E))).
@@ -1181,11 +1185,11 @@ Section STEP.
       by (intros E; exact (Np (proj2 (ObjFamily.Qfam_id2 (v_s st0) st OW.POLES ltac:(left; reflexivity) HQ) E))).
     assert (Hc0 : v_s st0 = OW.CANS \/ ~ In (v_s st0) OW.sp_scripts).
     { right. intros Hin. apply Ns. exact (proj2 (ObjFamily.Qfam_sp (v_s st0) st HQ) Hin). }
-    assert (HG1 := hb_gp XF Hxs Hxr pool hd k st0 m m1 Mfloat32 _ (k * OW.OSZ + 504) Hp Hk H0 Nm0 Np0 Hc0
+    assert (HG1 := hb_gp XF Hxs Hxr pool hd k st0 m m1 Mfloat32 _ (k * OW.OSZ + 504) Hp Hk H0 Nm0 Np0 Nr0 Hc0
                      eq_refl I ltac:(lia) HG S1).
-    assert (HG2 := hb_gp XF Hxs Hxr pool hd k st0 m1 m2 Mfloat32 _ (k * OW.OSZ + 508) Hp Hk H0 Nm0 Np0 Hc0
+    assert (HG2 := hb_gp XF Hxs Hxr pool hd k st0 m1 m2 Mfloat32 _ (k * OW.OSZ + 508) Hp Hk H0 Nm0 Np0 Nr0 Hc0
                      eq_refl I ltac:(lia) HG1 S2).
-    exact (hb_gp XF Hxs Hxr pool hd k st0 m2 m3 Mfloat32 _ (k * OW.OSZ + 520) Hp Hk H0 Nm0 Np0 Hc0
+    exact (hb_gp XF Hxs Hxr pool hd k st0 m2 m3 Mfloat32 _ (k * OW.OSZ + 520) Hp Hk H0 Nm0 Np0 Nr0 Hc0
              eq_refl I ltac:(lia) HG2 S3).
   Qed.
 

@@ -371,7 +371,7 @@ Proof.
     (Clive & Cbhv & (st0 & Hst0 & Es0 & Ei0 & Ek0) & Nc & N9 & N11 & C12) Hbsc (Fsurf & Fused & Fcoin) R' F' G' Sp
     K KN Kbm KSc SK.
   destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh].
+                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc].
   pose proof Sp as (Lcmd & Lsx & Lbh & (tk & Lit & Itk & Tk1 & Tk2) & Lrt & Lnc & Lpar).
   assert (Hpl : pool <> la).
   { intros E. subst la. refine (Genv.global_addresses_distinct ge _ S1 S2 eq_refl). vm_compute. discriminate. }
@@ -668,4 +668,13 @@ Proof.
       * apply (OW.bhv_at_eq ge pool m m' j); [ apply (SK j (Nn j Hj)); ks | exact (B1 j Hj) ].
     + apply (OW.bh3_ok_ext ge m m'); [ | exact B3 ].
       intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
+  - (* MC2: the child runs no bhvRedCoin; Mario's slot and the others are kept *)
+    apply (OW.mc2_keep ge pool gmo m m' (Km _ _)); [ | | exact Cmc ].
+    + intros j a j' Hj Lg' Ha Hj' Le. left. rewrite Lg in Lg'.
+      assert (Ejk : j = km) by exact (eq_sym (OW.slot_v_inj pool km j Rkm Hj (some_inj _ _ Lg'))).
+      subst j. unfold OW.O_COLLS in *. rewrite <- !Z.add_assoc in Le |- *.
+      rewrite (SK km Nkm) in Le by ks. exact Le.
+    + intros j _ R. destruct (Z.eq_dec j k) as [-> | Nj].
+      * exfalso. rewrite (NR OW.REDS ltac:(unfold pinned_scripts; cbn [In]; inl)) in R. discriminate R.
+      * rewrite (runs_u ge pool m m' j (SK j Nj)) in R. split; [ exact R | apply (SK j Nj); ks ].
 Qed.

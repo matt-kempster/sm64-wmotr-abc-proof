@@ -400,7 +400,7 @@ Section TPB.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc].
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -533,6 +533,10 @@ Section TPB.
       apply (OW.bhv_w_ext ge pool m m' rs rs); [ | | exact Cbh ].
       + intros j Hj. split; [ exact Hj | apply Kd; sd ].
       + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
+    - (* MC2 (2026-12-24): the list cells, the scripts and a red coin's position *)
+      apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | exact Cmc ].
+      + apply OW.lst_same. intros k i _ Hi. rewrite <- !Z.add_assoc. apply Kd; sd.
+      + intros j _ R. rewrite (runs_d j OW.REDS) in R. split; [ exact R | exact (HPOS j OW.REDS Mfloat32 _ ps_red R eq_refl (proj1 (proj2 pos3))) ].
   Qed.
 End TPB.
 (* ---------------------------------------------------------------------- *)

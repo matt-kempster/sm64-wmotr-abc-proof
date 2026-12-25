@@ -1079,6 +1079,8 @@ Section Rows.
      gsfr_keep's conclusion: gsfr_w is gsfr_keep with that premise, and
      gsfr_of_w gives it back.  (The spawns: SpawnOw.obj_w_spawn.) *)
   Notation BW := (BhvKeep.BW lp).
+  (* the same for "no collided entry of Mario's is red coin #2" (ow_mc2) *)
+  Notation MW := (BhvKeep.MW lp).
   (* the slot is slot kk *)
   Hypothesis Hock : exists kk, 0 <= kk < OW.NSLOT /\ oc = kk * OW.OSZ.
 
@@ -1170,14 +1172,28 @@ Section Rows.
     Mem.store Mfloat32 m1 pool (oc + 508) (Vsingle (Float32.of_int (Int.repr 160))) = Some m2 -> GP m2.
 
   (* gsfr_keep with BW at the end memory (see above) *)
-  Definition gsfr_w : Prop := forall g g1 st, BW g1 -> GP g -> In st vm_tab -> Qk st ->
+  Definition gsfr_w : Prop := forall g g1 st, BW g1 -> MW g1 -> GP g -> In st vm_tab -> Qk st ->
     existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = false ->
     Mem.unchanged_on (SFPn g) g g1 -> BhvStep.nvB (fun b => scr b \/ SafeB b) g g1 ->
     Mem.nextblock g1 = Mem.nextblock g -> Pobjl g1 /\ X g1.
 
   Lemma gsfr_of_w : gsfr_w -> gsfr_keep.
   Proof.
-    intros K g g1 st HG Hst HQ Hsp U Hnv Hnb. refine (K g g1 st _ HG Hst HQ Hsp U Hnv Hnb).
+    intros K g g1 st HG Hst HQ Hsp U Hnv Hnb. refine (K g g1 st _ _ HG Hst HQ Hsp U Hnv Hnb).
+    2: { pose proof HG as (HP & HV & _). pose proof HP as (_ & _ & _ & _ & _ & How).
+         destruct Hock as (kk & Hkk & E). rewrite E in U, HV.
+         assert (Nr : forall id, In id OW.tab_scripts -> existsb (Pos.eqb id) BhvStep.sp_scripts = true ->
+                   OW.runs G pool g kk id = false).
+         { intros id Hid Hs. destruct (OW.runs G pool g kk id) eqn:R; [ exfalso | reflexivity ].
+           destruct HV as ((b & Hb & L) & _). unfold OW.runs in R. rewrite BhvKeep.ld32_load, L in R.
+           unfold OW.sym_is in R. destruct (Genv.find_symbol G id) as [b' |] eqn:Hi; [ | discriminate R ].
+           apply Pos.eqb_eq in R. subst b'.
+           assert (E1 : v_s st0 = id) by exact (Genv.genv_vars_inj _ _ _ Hb Hi).
+           pose proof (proj2 (ObjFamily.Qfam_tab (v_s st0) st id Hid HQ) E1) as E2.
+           rewrite E2, Hs in Hsp. discriminate Hsp. }
+         exact (BhvKeep.mw_sfp lp pool Hpool go bm kk g g1 Hkk U (fun id b Hs => sym_v g id b HG Hs) How
+                  (Nr OW.REDS ltac:(right; right; right; left; reflexivity) (proj1 BhvKeep.red_mario_sp))
+                  (Nr OW.MARIOS ltac:(right; right; left; reflexivity) (proj2 BhvKeep.red_mario_sp))). }
     pose proof HG as (HP & _). destruct Hock as (kk & Hkk & E). rewrite E in U.
     destruct (BhvKeep.pobj_la lp bm bc0 oc0 SafeB g HP) as (la & Hla).
     exact (BhvKeep.bw_sfp lp pool la Hpool Hla go kk g g1 Hkk U (sym_v g _ _ HG Hpool) (sym_v g _ _ HG Hla)

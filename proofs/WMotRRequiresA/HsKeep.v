@@ -70,13 +70,14 @@ Proof.
     2: exact (L _ (Hcr _ Hc) (fun E => N2 (f_equal snd E))).
     2: exact (L _ (Hcr _ Hc) (fun E => N1 (f_equal fst E))).
     cbn [fst snd]. apply LY. unfold OW.slot_tab in Hr.
-    destruct Hr as [<- | [<- | [<- | [<- | []]]]].
+    destruct Hr as [<- | [<- | [<- | [<- | [<- | []]]]]].
     - exact Rm.
     - exfalso. cbn [OW.tr_cells In] in Hc. destruct Hc as [E | []]. vm_compute in E. discriminate E.
     - exfalso. unfold OW.tab_scripts in Hsr. cbn [OW.tr_s OW.LID_ROW In] in Hsr.
       repeat (destruct Hsr as [E | Hsr]; [ vm_compute in E; discriminate E | ]). exact Hsr.
     - exfalso. cbn [OW.tr_cells OW.my_cells In] in Hc.
-      repeat (destruct Hc as [Hc | Hc]; [ discriminate Hc | ]). exact Hc. }
+      repeat (destruct Hc as [Hc | Hc]; [ discriminate Hc | ]). exact Hc.
+    - exfalso. cbn [OW.tr_cells In] in Hc. destruct Hc as [E | []]. discriminate E. }
   pose proof (R (OW.tr_s r) Hsr) as Rr.
   unfold OW.row_b in *. unfold OW.runs, OW.sym_is in Rr, Ec.
   destruct (Genv.find_symbol ge (OW.tr_s r)) as [b |]; [ | reflexivity ].
@@ -314,7 +315,7 @@ Section DH.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc].
     pose proof Cc2 as (_ & _ & _ & _ & Tie).
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
@@ -457,6 +458,10 @@ Section DH.
       apply (OW.bhv_w_ext ge pool m m' rs rs); [ | | exact Cbh ].
       + intros j Hj. split; [ exact Hj | apply Kd; sd ].
       + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
+    - (* MC2 (2026-12-24): the list cells, the scripts and a red coin's position *)
+      apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | exact Cmc ].
+      + apply OW.lst_same. intros k i _ Hi. rewrite <- !Z.add_assoc. apply Kd; sd.
+      + intros j _ R. rewrite (runs_d j OW.REDS) in R. split; [ exact R | apply Kd; sd ].
   Qed.
 End DH.
 

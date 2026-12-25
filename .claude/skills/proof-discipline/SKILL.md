@@ -27,10 +27,10 @@ the log up to 2026-12-24 is `docs/history/proof-log.md` (grep it, never read it 
 
 | Open | Where | State |
 |---|---|---|
-| Mario's inputs | `NaSplit.na_open` | squish bit 0x40 nearly proved clear; stomped 0x400 and gas 0x100 can be proved clear at the end of this call, but the KEEP across the later calls is not threaded |
-| Mario's interactions | `NaSplit.na_open` | FALSE on phantoms: overlapping collided objects; `interact_breakable` zeroing vel |
-| Standing / object / cutscene actions | `StatSplit.sta_cancel_row`, `obj_cancel_row`, `grp_case_rows`, `grp_phantom_rows` | dispatchers proved; 32 cases open (18 / 2 / 12); `grp_phantom_rows` is FALSE (bits 0x400 / 0x100), delete it when `inputs_ok` covers them |
-| Moving actions | `MovSplit.mov_cancel_row`, `mov_stomp_row`, `mov_case_rows` | dispatcher proved; 18 cases open; `mov_stomp_row` is FALSE (bit 0x400) |
+| Mario's inputs | `NaSplit.na_open` | squish bit 0x40: proved clear given `sq_data` (`GeoSquish.umi_squish`), and `sq_data` holds at the start, but carrying it asks 8 open rows for more; bits 0x400 / 0x100 clear, `slot_row` (touched objects are pool slots, floor slack): true by reading, to prove here |
+| Mario's interactions | `MpiSplit.mpi_open_rows` | loop, coin, pole, cannon proved; open: `interact_breakable`, `interact_cap`, `interact_text`, `check_kick_or_punch_wall` |
+| Standing / object / cutscene actions | `StatSplit.sta_cancel_row`, `obj_cancel_row`, `grp_case_rows` | dispatchers proved; 32 cases open (18 / 2 / 12) |
+| Moving actions | `MovSplit.mov_cancel_row`, `mov_case_rows` | dispatcher proved; 18 cases open |
 | Object natives | `ObjRows.rest_keeps` | `native_res_on` (51 sites, `NativeSweep.open_counts`), `sc_free` |
 | Native store footprint | `ObjRows.ghost_keeps_r` | `gsfr_w` |
 | `cur_obj_update` before / after the script | `ObjStep.cou_keeps*` | `pre_keep`, `post_keep` |
@@ -39,7 +39,7 @@ the log up to 2026-12-24 is `docs/history/proof-log.md` (grep it, never read it 
 | Audio, OS / DMA, sqrtf | `Hls`, `Hdma_*`, `Hsqrtf*` | accepted floors; first half of `Hls` lacks the audio-pointer condition, not checked for phantoms |
 | **Start condition vs real layout** | `FrameSplit.anim_apart`, `FfWorld.ff*` | FALSE of a real entry: asks for the anim buffer in its own block, but it shares the main pool's block with the surfaces and camera (TRUST 0.4, 3.6). Fix: separate by byte range, not block |
 | Render walk outside Mario's node | `seg_rest_spec`, inside `frame_step` | assumed by definition, so not a visible premise (TRUST 0.5) |
-| Height bound to "star not collected" | TRUST 0.3 | `wmotr_noA_star_linked12` is conditional on the object rows; `native_res_on` at bhvMario@9 is FALSE (touched list may name coin #2) |
+| Height bound to "star not collected" | TRUST 0.3 | `wmotr_noA_star_linked12` is conditional on the object rows. `obj_w` now excludes touching coin #2 (`mc2_ok`, proved at detection); left: coin #2 across `bhv_mario_update`, bhvRedCoin@10, bhvHiddenRedCoinStar@2 / @5 |
 | Real ways into WMotR | `docs/wmotr-entry-census.md` | one start witness; others open |
 
 **GOAL 1**: proved over one `execute_mario_action` (`NoAImpliesNoFlyTwelve.v`, conditional on
@@ -47,8 +47,18 @@ its rows). Whole frame (`NoAImpliesNoFlyFrame.v`): open rows = GOAL 2's.
 
 **Reserved for the user:** the `la` / `SafeB_syms_ok` premise question; any new assumption.
 
-**STOP rule:** a change may make at most 3 still-open rows ask something new. Past that,
-report the finding and the design instead of threading it.
+**STOP rule:** when a change makes more than 3 still-open rows ask something new, a worker stops
+and reports; the coordinator decides (user's go-ahead, 2026-12-24). New assumptions and changes to
+what a capstone claims still go to the user.
+
+**Anti-spiral check, for every new invariant clause or row promise:**
+1. It is checked true at the real start state AND after the one real frame we run, before anything
+   is built on it.
+2. For each open row it lands on, name the real code that should satisfy it, and look for a store
+   that breaks it. "Probably fine" is not enough.
+3. It repairs a named false row. No clause is added only because it may be useful.
+4. Known-false rows are listed in the table above. If two landings in a row leave that list no
+   shorter, stop adding clauses and rethink the design.
 
 **One owner at a time** for each shared definition: `obj_w` (ObjWorld.v), `inputs_ok` / `ffw`
 (FfWorld.v), `pre_of` / `post_of` (FrameSplit.v), `HeightFrame.v`. Add a separately named

@@ -1044,19 +1044,27 @@ Definition my_chk (_ : Z) (vs : list (option val)) : bool :=
 Definition my_cells : list (memory_chunk * Z) :=
   [(Mfloat32, O_POSY); (Mfloat32, HITBOX_DOWN_OFF); (Mfloat32, HITBOX_H_OFF)].
 
-Definition slot_tab : list trow :=
-  [ {| tr_s := HSTARS; tr_cells := [(Mint32, O_ACTION); (Mint32, O_HSCOUNT)]; tr_chk := hstar_chk |};
-    {| tr_s := BOXS; tr_cells := [(Mint32, O_BP2)]; tr_chk := box_chk |};
-    LID_ROW;
-    {| tr_s := MARIOS; tr_cells := my_cells; tr_chk := my_chk |} ].
-
 (* C3 (2026-11-29): the red coin's script; obj_w's ow_coin2 reads a slot
    running it (and its parent running HSTARS), so it is a class bit too *)
 Definition REDS : ident := behavior_data._bhvRedCoin.
 
-(* the FLAT rows' scripts and cells (rows 1, 2, 4), and (C3) REDS, which
-   has no row: listed for its class bit (ObjFamily.clsw), so a VM step
-   keeps "runs REDS" (ObjVmSwap.runs_k0t) *)
+(* Row 5 (2026-12-24), bhvRedCoin, FLAT: hitboxDownOffset (520) is +0.
+   Writers: allocate_object (+0) and obj_set_hitbox from sRedCoinHitbox
+   (obj_behaviors.v, downOffset 0), inside bhv_red_coin_loop (word 10, an
+   open native_res site).  Read by the collision pass: with it, contact
+   puts no coin at y = 3140 on Mario's collided list (mc2_ok). *)
+Definition red_chk (_ : Z) (vs : list (option val)) : bool :=
+  match vs with [d] => oveq d (Vsingle Float32.zero) | _ => false end.
+
+Definition slot_tab : list trow :=
+  [ {| tr_s := HSTARS; tr_cells := [(Mint32, O_ACTION); (Mint32, O_HSCOUNT)]; tr_chk := hstar_chk |};
+    {| tr_s := BOXS; tr_cells := [(Mint32, O_BP2)]; tr_chk := box_chk |};
+    LID_ROW;
+    {| tr_s := MARIOS; tr_cells := my_cells; tr_chk := my_chk |};
+    {| tr_s := REDS; tr_cells := [(Mfloat32, HITBOX_DOWN_OFF)]; tr_chk := red_chk |} ].
+
+(* the FLAT rows' scripts and cells (rows 1, 2, 4, 5); each has a class bit
+   (ObjFamily.clsw), so a VM step keeps "runs" (ObjVmSwap.runs_k0t) *)
 Definition tab_scripts : list ident := [HSTARS; BOXS; MARIOS; REDS].
 Definition tab_cells : list (memory_chunk * Z) :=
   [(Mint32, O_ACTION); (Mint32, O_HSCOUNT); (Mint32, O_BP2); (Mfloat32, O_POSY);
@@ -1068,7 +1076,7 @@ Lemma tab_rows : forall r, In r slot_tab -> r = LID_ROW \/
   (In (tr_s r) tab_scripts /\ (forall c, In c (tr_cells r) -> In c tab_cells)
    /\ forall o o' vs, tr_chk r o vs = tr_chk r o' vs).
 Proof.
-  intros r Hr. unfold slot_tab in Hr. destruct Hr as [<- | [<- | [<- | [<- | []]]]].
+  intros r Hr. unfold slot_tab in Hr. destruct Hr as [<- | [<- | [<- | [<- | [<- | []]]]]].
   - right. split; [ left; reflexivity | split; [ | reflexivity ] ].
     intros c [<- | [<- | []]]; [ left; reflexivity | right; left; reflexivity ].
   - right. split; [ right; left; reflexivity | split; [ | reflexivity ] ].
@@ -1077,6 +1085,8 @@ Proof.
   - right. split; [ right; right; left; reflexivity | split; [ | reflexivity ] ].
     intros c Hc. unfold my_cells in Hc. unfold tab_cells. cbn [In] in Hc |- *.
     destruct Hc as [<- | [<- | [<- | []]]]; repeat (first [ left; reflexivity | right ]).
+  - right. split; [ right; right; right; left; reflexivity | split; [ | reflexivity ] ].
+    intros c [<- | []]. do 4 right; left; reflexivity.
 Qed.
 
 Definition rd_cells (m : mem) (pool : block) (o : Z) (cs : list (memory_chunk * Z)) : list (option val) :=
@@ -1316,12 +1326,13 @@ Proof.
     2: exact (L _ (Hcr _ Hc) (fun E => N2 (f_equal snd E))).
     2: exact (L _ (Hcr _ Hc) (fun E => N1 (f_equal fst E))).
     cbn [fst snd]. apply LY. unfold slot_tab in Hr.
-    destruct Hr as [<- | [<- | [<- | [<- | []]]]].
+    destruct Hr as [<- | [<- | [<- | [<- | [<- | []]]]]].
     - exfalso. cbn [tr_cells In] in Hc. repeat (destruct Hc as [Hc | Hc]; [ discriminate Hc | ]). exact Hc.
     - exfalso. cbn [tr_cells In] in Hc. repeat (destruct Hc as [Hc | Hc]; [ discriminate Hc | ]). exact Hc.
     - exfalso. unfold tab_scripts in Hsr. cbn [tr_s LID_ROW In] in Hsr.
       repeat (destruct Hsr as [E | Hsr]; [ vm_compute in E; discriminate E | ]). exact Hsr.
-    - exact Rm. }
+    - exact Rm.
+    - exfalso. cbn [tr_cells In] in Hc. destruct Hc as [E | []]. vm_compute in E. discriminate E. }
   pose proof (R (tr_s r) Hsr) as Rr.
   unfold row_b in *. unfold runs, sym_is in Rr, Ec.
   destruct (Genv.find_symbol ge (tr_s r)) as [b |]; [ | reflexivity ].
@@ -1341,6 +1352,22 @@ Definition pin_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   /\ can_pin ge pool m k
   /\ can_traj ge pool m k
   /\ tab_at ge pool m k.
+
+(* row 5, unfolded: a slot running bhvRedCoin has down offset +0 *)
+Lemma red_down_at : forall ge pool m k, tab_at ge pool m k -> runs ge pool m k REDS = true ->
+  Mem.load Mfloat32 m pool (k * OSZ + HITBOX_DOWN_OFF) = Some (Vsingle Float32.zero).
+Proof.
+  intros ge pool m k T R. unfold runs, sym_is in R.
+  destruct (ld32 m pool (k * OSZ + O_CMD)) as [[| | | | | b o] |] eqn:L; try discriminate R.
+  destruct (Genv.find_symbol ge REDS) as [b' |] eqn:Hs; [ | discriminate R ].
+  apply Pos.eqb_eq in R. subst b'.
+  pose proof (tab_at_row ge pool m k _ b o T
+                ltac:(unfold slot_tab; do 4 right; left; reflexivity) Hs L) as C.
+  cbn [tr_chk tr_cells] in C. unfold red_chk, rd_cells in C. cbn [map fst snd] in C.
+  rewrite CM.load_eq in C. unfold oveq in C.
+  destruct (Mem.load Mfloat32 m pool (k * OSZ + HITBOX_DOWN_OFF)) as [v |]; [ | discriminate C ].
+  unfold veqb in C. destruct (Val.eq v (Vsingle Float32.zero)) as [-> | N]; [ reflexivity | discriminate C ].
+Qed.
 
 Definition pin_ok (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Prop :=
   forall k, In k (concat rs) -> pin_at ge pool m k.
@@ -2412,6 +2439,54 @@ Lemma coin2_macro : List.length red_macros = 8%nat /\ nth 1 red_macros (0, 0, 0)
 Proof. split; vm_compute; reflexivity. Qed.
 
 (* ---------------------------------------------------------------------- *)
+(* MC2 (2026-12-24): NO ENTRY OF MARIO'S COLLIDED LIST IS RED COIN #2.    *)
+(*   mc2_ok: for each of the 4 collidedObjs cells of gMarioObject's slot   *)
+(*   that names a slot running bhvRedCoin, that slot's oPosY is not 3140.  *)
+(*   All 4 cells, not just the first numCollidedObjs, so it holds at every *)
+(*   point the invariant is read: stale entries before detection clears    *)
+(*   the list, unloads (the freed slot keeps its fields) and spawns (no    *)
+(*   child runs bhvRedCoin).  PROVED at the detection pass from contact    *)
+(*   (CollWalk.partner_nc2, RedLow).   WHY: without it obj_w held of a memory *)
+(*   whose list names coin #2, where the real interact_coin sets its       *)
+(*   INTERACTED bit, so native_res_on at bhvMario@9 was FALSE there.       *)
+(*   ASKED of native_res_on, pre_keep and post_keep; gsfr_w gets it as a   *)
+(*   premise (BhvKeep).  Boot: ow_chk (mc2_b).                             *)
+(* ---------------------------------------------------------------------- *)
+Definition nc2 (ge : genv) (pool : block) (m : mem) (j : Z) : Prop :=
+  runs ge pool m j REDS = true -> Mem.load Mfloat32 m pool (j * OSZ + O_POSY) <> Some (f32z C2Y).
+
+Definition mc2_ok (ge : genv) (pool gmo : block) (m : mem) : Prop :=
+  forall k i j, 0 <= k < NSLOT -> Mem.load Mint32 m gmo 0 = Some (slot_v pool k) ->
+    0 <= i < 4 -> 0 <= j < NSLOT ->
+    Mem.load Mint32 m pool (k * OSZ + O_COLLS + 4 * i) = Some (slot_v pool j) -> nc2 ge pool m j.
+
+(* what a change does to the list: an entry is old, or not coin #2 *)
+Definition lst_keep (ge : genv) (pool gmo : block) (m m' : mem) : Prop :=
+  forall k i j, 0 <= k < NSLOT -> Mem.load Mint32 m gmo 0 = Some (slot_v pool k) ->
+    0 <= i < 4 -> 0 <= j < NSLOT ->
+    Mem.load Mint32 m' pool (k * OSZ + O_COLLS + 4 * i) = Some (slot_v pool j) ->
+    Mem.load Mint32 m pool (k * OSZ + O_COLLS + 4 * i) = Some (slot_v pool j) \/ nc2 ge pool m j.
+
+Lemma lst_same : forall ge pool gmo m m',
+  (forall k i, 0 <= k < NSLOT -> 0 <= i < 4 ->
+     Mem.load Mint32 m' pool (k * OSZ + O_COLLS + 4 * i) = Mem.load Mint32 m pool (k * OSZ + O_COLLS + 4 * i)) ->
+  lst_keep ge pool gmo m m'.
+Proof. intros ge pool gmo m m' L k i j Hk _ Hi _ H. left. rewrite <- (L k i Hk Hi). exact H. Qed.
+
+(* THE KEEPER *)
+Lemma mc2_keep : forall ge pool gmo m m',
+  Mem.load Mint32 m' gmo 0 = Mem.load Mint32 m gmo 0 ->
+  lst_keep ge pool gmo m m' ->
+  (forall j, 0 <= j < NSLOT -> runs ge pool m' j REDS = true -> runs ge pool m j REDS = true
+     /\ Mem.load Mfloat32 m' pool (j * OSZ + O_POSY) = Mem.load Mfloat32 m pool (j * OSZ + O_POSY)) ->
+  mc2_ok ge pool gmo m -> mc2_ok ge pool gmo m'.
+Proof.
+  intros ge pool gmo m m' Kg KL KR C k i j Hk Lg Hi Hj Le R. rewrite Kg in Lg.
+  destruct (KR j Hj R) as (R0 & Ly). rewrite Ly.
+  destruct (KL k i j Hk Lg Hi Hj Le) as [L0 | N]; [ exact (C k i j Hk Lg Hi Hj L0 R0) | exact (N R0) ].
+Qed.
+
+(* ---------------------------------------------------------------------- *)
 (* 3k. BHV (2026-12-24): a listed slot's oBehavior (@524) is the address  *)
 (*     of a live script, and bhvHauntedChair / bhvMadPiano /              *)
 (*     bhvMessagePanel (the three bhv_cmd_begin compares it with) are     *)
@@ -2558,7 +2633,9 @@ Record ow_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : mem)
   (* 2026-11-29 (C3): red coin #2 live, not collected *)
   ow_coin2 : coin2_ok ge pool m rs;
   (* 2026-12-24: oBehavior is a live script's address *)
-  ow_bhv : bhv_w ge pool m rs
+  ow_bhv : bhv_w ge pool m rs;
+  (* 2026-12-24: no collided entry of Mario's is red coin #2 *)
+  ow_mc2 : mc2_ok ge pool gmo m
 }.
 
 Definition obj_w (ge : genv) (bm : block) (m : mem) : Prop :=
@@ -4149,6 +4226,36 @@ Proof.
   destruct (Mem.load Mint32 m b 0) as [v|] eqn:L; [ | discriminate A ]. exists b, v. exact (conj eq_refl L).
 Qed.
 
+Definition mc2_b (ge : genv) (pool : block) (m : mem) (k : Z) : bool :=
+  forallb (fun i => match CM.load Mint32 m pool (k * OSZ + O_COLLS + 4 * i) with
+                    | Some (Vptr _ o) =>
+                        match slot_of (Ptrofs.unsigned o) with
+                        | Some j => negb (runs ge pool m j REDS
+                                          && oveq (CM.load Mfloat32 m pool (j * OSZ + O_POSY)) (f32z C2Y))
+                        | None => false
+                        end
+                    | _ => true end) [0; 1; 2; 3].
+
+Lemma mc2_b_sound : forall ge pool m gmo k, 0 <= k < NSLOT -> Mem.load Mint32 m gmo 0 = Some (slot_v pool k) ->
+  mc2_b ge pool m k = true -> mc2_ok ge pool gmo m.
+Proof.
+  intros ge pool m gmo k Hk Lg H k' i j Hk' Lg' Hi Hj Le R Ly.
+  rewrite Lg in Lg'. assert (Ek : slot_v pool k = slot_v pool k') by congruence.
+  apply (slot_v_inj pool k k' Hk Hk') in Ek. subst k'.
+  assert (Hin : In i [0; 1; 2; 3]) by (cbn; lia).
+  pose proof (proj1 (forallb_forall _ _) H i Hin) as H1. cbv beta in H1. rewrite CM.load_eq, Le in H1.
+  unfold slot_v in H1.
+  assert (U : Ptrofs.unsigned (Ptrofs.repr (j * OSZ)) = j * OSZ)
+    by (apply Ptrofs.unsigned_repr; unfold OSZ, NSLOT in *; change Ptrofs.max_unsigned with 4294967295; lia).
+  rewrite U in H1. destruct (slot_of (j * OSZ)) as [j' |] eqn:Es; [ | discriminate H1 ].
+  assert (E : j' = j).
+  { destruct (slot_of_spec _ _ Es) as (_ & E). unfold OSZ in E. lia. }
+  subst j'. rewrite R, CM.load_eq, Ly in H1.
+  assert (T : oveq (Some (f32z C2Y)) (f32z C2Y) = true)
+    by (unfold oveq, veqb; destruct (Val.eq (f32z C2Y) (f32z C2Y)); [ reflexivity | congruence ]).
+  rewrite T in H1. discriminate H1.
+Qed.
+
 Definition ow_chk_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : mem) : bool :=
   match rings m pool la, free_list m pool fl, ld32 m gmo 0 with
   | Some rs, Some fs, Some (Vptr pb po) =>
@@ -4181,7 +4288,7 @@ Definition ow_chk_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : 
       && forallb (pin_b ge pool m) (concat rs) && forallb (can_pin_b ge pool m) (concat rs)
       && existsb (coin2_b ge pool m) (concat rs) && rcount_b ge pool m rs && rc_tie_b ge pool m rs
       && hsl_b ge pool m rs
-      && forallb (bhv_b ge pool m) (concat rs) && bh3_b ge m
+      && forallb (bhv_b ge pool m) (concat rs) && bh3_b ge m && mc2_b ge pool m k
       | None => false
       end
   | _, _, _ => false
@@ -4212,7 +4319,7 @@ Proof.
   destruct (ld32 m gmo 0) as [[| | | | | pb po]|] eqn:Hg;
     [ discriminate H .. | | discriminate H ].
   destruct (slot_of (Ptrofs.unsigned po)) as [k|] eqn:Hk; [ | discriminate H ].
-  apply andb_prop in H as [H Hbh3]. apply andb_prop in H as [H Hbh].
+  apply andb_prop in H as [H Hmc2]. apply andb_prop in H as [H Hbh3]. apply andb_prop in H as [H Hbh].
   apply andb_prop in H as [H Hhs].
   apply andb_prop in H as [H Hrt]. apply andb_prop in H as [H Hrc].
   apply andb_prop in H as [H Hc2].
@@ -4295,6 +4402,8 @@ Proof.
     apply existsb_exists in Hc2 as (j & Hj & Cj). exists j. exact (conj Hj (coin2_b_sound _ _ _ _ Cj)).
   - split; [ | exact (bh3_b_sound _ _ Hbh3) ].
     intros j Hj. exact (bhv_b_sound _ _ _ j (proj1 (forallb_forall _ _) Hbh j Hj)).
+  - apply (mc2_b_sound _ _ _ _ k (proj1 (slot_of_spec _ _ Hk))); [ | exact Hmc2 ].
+    apply veqb_eq in Hpo. rewrite <- Hpo. unfold ld32 in Hg. rewrite CM.load_eq in Hg. exact Hg.
 Qed.
 
 Definition ow_chk (ge : genv) (bm : block) (m : mem) : bool :=

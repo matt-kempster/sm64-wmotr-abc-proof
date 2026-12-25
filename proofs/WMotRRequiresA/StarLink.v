@@ -19,15 +19,16 @@
 (* file), and obj_w is part of the run invariant, so the corollary is     *)
 (* CONDITIONAL in a strong sense: that obj_w survives a frame is what the  *)
 (* capstone's open objects rows ask, and coin #2 is carried by them:       *)
-(*   native_res_on at bhvMario@9 (bhv_mario_update: Mario's interactions   *)
-(*     do not set coin #2's INTERACTED bit -- the contact argument),       *)
+(*   native_res_on at bhvMario@9 (bhv_mario_update; its interaction pass   *)
+(*     is coin2_not_touched below, from the contact argument),             *)
 (*     bhvRedCoin@10 (bhv_red_coin_loop), bhvHiddenRedCoinStar@2 / @5;     *)
 (*   pre_keep and post_keep (cur_obj_update around its dispatch loop).     *)
 (* ======================================================================= *)
 From Coq Require Import ZArith List Lia Bool.
 From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Globalenvs Ctypes Clight.
-From SM64.Generated Require object_list_processor behavior_data.
-From SM64.Proofs.WMotRRequiresA Require WMotRWorld ObjWorld ObjLoop BhvKeep BehaviorScripts.
+From SM64.Generated Require object_list_processor behavior_data level_update.
+From SM64.Proofs Require Import RealFrameLinked LinkedTwelve.
+From SM64.Proofs.WMotRRequiresA Require WMotRWorld ObjWorld ObjLoop BhvKeep BehaviorScripts InteractFoot.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -127,3 +128,73 @@ Proof.
     destruct (Z.eq_dec i km) as [-> | Ne]; [ left; exact Lb | right ].
     destruct (Kd i Hi Ne) as (t & Lt & Ht & _). exists t. exact (conj Lt (no_star_type _ Ht)).
 Qed.
+
+(* ---------------------------------------------------------------------- *)
+(* MARIO'S INTERACTIONS LEAVE COIN #2 ALONE (2026-12-24).                   *)
+(* The interaction pass writes, of a slot that is neither Mario's nor on    *)
+(* his collided list, nothing (InteractFoot, proved over the generated      *)
+(* mario_process_interactions).  Coin #2 is neither: its slot runs          *)
+(* bhvRedCoin, his runs bhvMario, and obj_w's ow_mc2 keeps coin #2 off the  *)
+(* list (proved at the detection pass from contact, CollWalk.partner_nc2).  *)
+(* HF is mpi_foot_w's conclusion, whose own open premises stay: the cap     *)
+(* and text handlers, check_kick_or_punch_wall, and m's interact-type bits. *)
+(* The step this gives to the open row native_res_on at bhvMario@9 is its   *)
+(* coin half at mario_process_interactions only, not the row.               *)
+(* ---------------------------------------------------------------------- *)
+Section MPI.
+  Variable lp : Clight.program.
+  Notation G := (lp_ge lp).
+  Variables bm pool : block.
+  Variables (m0 m' : mem) (km k : Z).
+  Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
+  Hypothesis Hpool : Genv.find_symbol G OLP._gObjectPool = Some pool.
+  Hypothesis Hkm : 0 <= km < OW.NSLOT.
+  Hypothesis Hmo : Mem.load Mint32 m0 bm 136 = Some (Vptr pool (Ptrofs.repr (km * OW.OSZ))).
+  Hypothesis Hnb : Ple (Genv.genv_next G) (Mem.nextblock m0).
+  Hypothesis How : OW.obj_w G bm m0.
+  Hypothesis Hk : 0 <= k < OW.NSLOT.
+  Hypothesis HF : InteractFoot.Inv lp bm pool km m0 [] 0 m'.
+
+  Theorem coin2_not_touched : coin2_uncollected G pool m0 k ->
+    (forall ch d v, 0 <= d -> d + size_chunk ch <= OW.OSZ ->
+       Mem.load ch m0 pool (k * OW.OSZ + d) = Some v -> Mem.load ch m' pool (k * OW.OSZ + d) = Some v)
+    /\ coin2_uncollected G pool m' k.
+  Proof.
+    intros (R & (bb & Hb & B) & (Px & Py & Pz) & (f & Lf & F) & (s & Ls & S)).
+    pose proof How as (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & _ & _ & _ & S5 & _ & _ & C).
+    rewrite Hpool in S1. injection S1 as <-.
+    destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (km' & Hin & Lg & Lb & _).
+    assert (Rkm' : 0 <= km' < OW.NSLOT).
+    { destruct (ObjLoop.ring_i_spec _ _ _ _ _
+                  (ObjLoop.rings_nth _ _ _ _ (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) 0%nat
+                     ltac:(unfold OW.NLIST; lia))) as (_ & Hall). exact (proj1 (Hall km' Hin)). }
+    assert (E : km' = km).
+    { apply (OW.slot_v_inj pool km' km Rkm' Hkm). change WMotRWorld.MARIOOBJ_OFF with 136 in Lb.
+      rewrite Hmo in Lb. unfold OW.slot_v in Lb |- *. congruence. }
+    subst km'.
+    assert (Nk : k <> km).
+    { intros ->. pose proof (BhvKeep.mario_runs lp pool Hpool bm m0 gmo km How S5 Hkm Lg) as RM.
+      destruct (runs_ld _ _ _ _ _ RM) as (b1 & o1 & H1 & L1). destruct (runs_ld _ _ _ _ _ R) as (b2 & o2 & H2 & L2).
+      rewrite L1 in L2. injection L2 as <- _. pose proof (Genv.genv_vars_inj _ _ _ H1 H2) as X.
+      vm_compute in X. discriminate X. }
+    assert (Nc : ~ InteractFoot.coll_at pool km m0 k).
+    { intros (_ & n & i & _ & Hi & Hi4 & Lk).
+      exact (OW.ow_mc2 _ _ _ _ _ _ _ _ _ _ _ _ C km i k Hkm Lg ltac:(lia) Hk Lk R Py). }
+    assert (K : forall ch d v, 0 <= d -> d + size_chunk ch <= OW.OSZ ->
+              Mem.load ch m0 pool (k * OW.OSZ + d) = Some v -> Mem.load ch m' pool (k * OW.OSZ + d) = Some v).
+    { intros ch d v Hd Hs L. destruct HF as (U & _).
+      apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ | exact L ].
+      intros i Hi. replace i with (k * InteractFoot.SLOT + (i - k * OW.OSZ)) by (unfold InteractFoot.SLOT, OW.OSZ; lia).
+      eapply InteractFoot.nfp_other; try eassumption. unfold InteractFoot.SLOT, OW.OSZ in *. lia. }
+    split; [ exact K | ].
+    destruct (runs_ld _ _ _ _ _ R) as (b & o & Hs & L). rewrite BhvKeep.ld32_load in L.
+    split; [ | split; [ exists bb; split; [ exact Hb | ] | split; [ | split; [ exists f | exists s ] ] ] ].
+    - unfold OW.runs. rewrite BhvKeep.ld32_load, (K Mint32 OW.O_CMD _ ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate) L).
+      unfold OW.sym_is. rewrite Hs. apply Pos.eqb_refl.
+    - exact (K Mint32 OW.O_BHV _ ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate) B).
+    - unfold OW.can_pos in *. split; [ | split ];
+        (eapply K; [ vm_compute; discriminate | vm_compute; discriminate | eassumption ]).
+    - split; [ exact (K Mint16signed OW.O_FLAGS _ ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate) Lf) | exact F ].
+    - split; [ exact (K Mint32 OW.O_INTSTAT _ ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate) Ls) | exact S ].
+  Qed.
+End MPI.
