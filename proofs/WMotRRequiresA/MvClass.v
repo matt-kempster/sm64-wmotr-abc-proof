@@ -46,11 +46,12 @@ Definition hit_any (pc : list fact) (s : sval) : bool :=
     | Fuser k [a; _] => Pos.eqb k kH && sveqb a s | _ => false end) pc.
 
 (* pos[1] and gfx.pos[1]: climbed with gfx kept; climbed with gfx taken on
-   the way; or snapped to the entry's floorHeight *)
+   the way; or snapped to the entry's floorHeight, gfx kept, taken before
+   the snap, or taken after it (stop_and_set_height_to_floor) *)
 Definition shape_ok (pc : list fact) (sy sg : sval) : bool :=
   (climb 4 pc sY sy && sveqb sg (ic rO oG Mfloat32))
   || (climb 4 pc sY sg && climb 4 pc sg sy)
-  || (sveqb sy (ic rM oF Mfloat32) && (sveqb sg (ic rO oG Mfloat32) || sveqb sg sY)).
+  || (sveqb sy (ic rM oF Mfloat32) && (sveqb sg (ic rO oG Mfloat32) || sveqb sg sY || sveqb sg sy)).
 
 Definition SKN : Z := 25168042.   (* ACT_SLIDE_KICK *)
 Definition GPN : Z := 8390825.    (* ACT_GROUND_POUND *)
@@ -71,13 +72,18 @@ Definition floor_ok (pc : list fact) (sy sf : sval) : bool :=
   || (hit_any pc sf && sveqb sy sf)
   || hasf pc (Fuser kH [sf; sy]).
 
+(* an integer: FfClass.int_sv's shapes, or a name the start facts or a
+   loop's invariant (SymJoin.jforget) say is one *)
+Definition int_pc (pc : list fact) (d s : sval) : bool :=
+  int_sv d s || existsb (fun f => match f with Fbits b _ => sveqb b s | _ => false end) pc.
+
 Definition mv_ok (g : gst) : bool :=
   let LD := sload nbase R0 kv g in
   match LD rM oMO Mint32, LD rM oA Mint32, LD rM oS Mint16unsigned, LD rM oT Mint16unsigned,
         LD rM oY Mfloat32, LD rM oV Mfloat32, LD rM oF Mfloat32, LD rO oG Mfloat32 with
   | Some (Sptr r0 z0), Some (Sconst (Vint a)), Some ss, Some st, Some sy, Some sv, Some sf, Some sg =>
       Pos.eqb r0 rO && Ptrofs.eq z0 Ptrofs.zero
-      && int_sv (ic rM oS Mint16unsigned) ss && int_sv (ic rM oT Mint16unsigned) st
+      && int_pc (g_pc g) (ic rM oS Mint16unsigned) ss && int_pc (g_pc g) (ic rM oT Mint16unsigned) st
       && launch_ok (Int.unsigned a) ss st sv
       && floor_ok (g_pc g) sy sf
       && shape_ok (g_pc g) sy sg
@@ -249,13 +255,17 @@ Proof.
     split; [exact (rt_trans _ _ _ _ _ M1 (rt_trans _ _ _ _ _ M2 M3)) |]. split; [exact G3 | reflexivity].
   - apply sveqb_eq in H1. subst sy.
     pose proof (proj2 (proj2 G0)) as ((_ & _ & _ & _ & _ & (FF0 & LF0) & _) & _).
-    apply orb_true_iff in H2 as [H2 | H2]; apply sveqb_eq in H2; subst sg.
+    apply orb_true_iff in H2 as [H2 | H2]; [apply orb_true_iff in H2 as [H2 | H2] |]; apply sveqb_eq in H2; subst sg.
     + destruct (step_y c0 (c_floorh c0) G0 FF0 (FLB_low _ LF0) (fro_attach c0 FRO0)) as (M1 & G1).
       exists (setY c0 (c_floorh c0)). auto 10.
     + destruct (step_g _ G0) as (M1 & G1).
       destruct (step_y (setYG c0 (c_posy c0)) (c_floorh c0) G1 FF0 (FLB_low _ LF0)
                   (fro_attach (setYG c0 (c_posy c0)) FRO0)) as (M2 & G2).
       exists (setY (setYG c0 (c_posy c0)) (c_floorh c0)). split; [exact DF |]. split; [exact DY |].
+      split; [exact (rt_trans _ _ _ _ _ M1 M2) |]. split; [exact G2 | reflexivity].
+    + destruct (step_y c0 (c_floorh c0) G0 FF0 (FLB_low _ LF0) (fro_attach c0 FRO0)) as (M1 & G1).
+      destruct (step_g _ G1) as (M2 & G2). cbn [setY c_posy] in M2, G2.
+      exists (setYG (setY c0 (c_floorh c0)) (c_floorh c0)). split; [exact DF |]. split; [exact DF |].
       split; [exact (rt_trans _ _ _ _ _ M1 M2) |]. split; [exact G2 | reflexivity].
 Qed.
 
@@ -292,6 +302,15 @@ Proof.
   cbn [SymExec2.den] in D. injection D as <-. reflexivity.
 Qed.
 
+Lemma int_pc_den : forall d i s, den d = Some (Vint i) -> int_pc (g_pc g) d s = true ->
+  exists j, den s = Some (Vint j).
+Proof.
+  intros d i s D H. unfold int_pc in H. apply orb_true_iff in H as [H | H].
+  - exact (int_sv_den ge m0 E _ _ D s H).
+  - apply existsb_exists in H as (f & I & H). destruct f as [ | | b k | ]; try discriminate H.
+    apply sveqb_eq in H. subst b. destruct (vpc _ I) as (j & Dj & _). exists j. exact Dj.
+Qed.
+
 Theorem mv_sound : mv_ok nbase R0 kv rM rO kH g = true ->
   exists c2, read_cells bm m c2 /\ MC c0 c2 /\ fro_ff c2.
 Proof.
@@ -308,10 +327,10 @@ Proof.
     by (rewrite vic, vAM; exact S0).
   assert (DT0 : den (ic rM oT Mint16unsigned) = Some (Vint (c_timer c0)))
     by (rewrite vic, vAM; exact T0).
-  match goal with H : int_sv _ ?s = true, H' : LD rM oS _ = Some ?s |- _ =>
-    destruct (int_sv_den ge m0 E _ _ DS0 s H) as (js & Ds); pose proof (vld _ _ _ _ H') as LS end.
-  match goal with H : int_sv _ ?s = true, H' : LD rM oT _ = Some ?s |- _ =>
-    destruct (int_sv_den ge m0 E _ _ DT0 s H) as (jt & Dt); pose proof (vld _ _ _ _ H') as LT end.
+  match goal with H : int_pc _ _ ?s = true, H' : LD rM oS _ = Some ?s |- _ =>
+    destruct (int_pc_den _ _ s DS0 H) as (js & Ds); pose proof (vld _ _ _ _ H') as LS end.
+  match goal with H : int_pc _ _ ?s = true, H' : LD rM oT _ = Some ?s |- _ =>
+    destruct (int_pc_den _ _ s DT0 H) as (jt & Dt); pose proof (vld _ _ _ _ H') as LT end.
   rewrite vAM, Ds in LS. rewrite vAM, Dt in LT.
   match goal with H' : LD rM oA _ = Some _ |- _ => pose proof (vld _ _ _ _ H') as LA end.
   rewrite vAM in LA. cbn [SymExec2.den] in LA.

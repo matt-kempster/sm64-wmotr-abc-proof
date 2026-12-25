@@ -312,38 +312,95 @@ Proof.
   apply MM_M; [exact MM | exact L | congruence | congruence].
 Qed.
 
-(* ---- the walk theorem's statement ---- *)
+(* ---- m->marioBodyState = &gBodyStates[0], a known cell (FfWorld.ff_LBS):
+   the punch, the walk and the butt slide store through it ---- *)
+Definition kvM (acn : Z) (g : genv) : list (positive * Z * memory_chunk * sval) :=
+  kvK acn g ++ [(RM, FFW_BODY, Mint32, Sptr RBS Ptrofs.zero)].
+
+Lemma nlt_up : forall a n n', nlt n a -> Ple n n' -> nlt n' a.
+Proof.
+  induction a; cbn; intros n1 n2 H L; try tauto; try (unfold Plt, Ple in *; lia); eauto.
+  destruct H; split; eauto.
+Qed.
+
+Lemma env_kv : forall ge nb R0 gt kv kv' m0 gp E, env_ok ge nb R0 gt kv m0 gp E ->
+  (forall r o ch sv, In (r, o, ch, sv) kv' ->
+     Plt r nb /\ sok nb nb sv /\ Mem.load ch m0 (e_blk E r) (addr E r o) = den ge m0 E sv) ->
+  env_ok ge nb R0 gt kv' m0 gp E.
+Proof.
+  intros ge nb R0 gt kv kv' m0 gp E (A1 & A2 & A3 & A4 & _ & A6) H.
+  split; [exact A1 | split; [exact A2 | split; [exact A3 | split; [exact A4 | split; [exact H | exact A6]]]]].
+Qed.
+
+Lemma env_kv_in : forall ge nb R0 gt kv m0 gp E, env_ok ge nb R0 gt kv m0 gp E ->
+  forall r o ch sv, In (r, o, ch, sv) kv ->
+     Plt r nb /\ sok nb nb sv /\ Mem.load ch m0 (e_blk E r) (addr E r o) = den ge m0 E sv.
+Proof. intros ge nb R0 gt kv m0 gp E (_ & _ & _ & _ & A5 & _). exact A5. Qed.
+
+(* fewer known cells *)
+Lemma MM_kv : forall ge nb R0 gt kv kv' m0 uf gp E m g, incl kv' kv ->
+  MMg ge nb R0 gt kv m0 uf gp E m g -> MMg ge nb R0 gt kv' m0 uf gp E m g.
+Proof.
+  intros ge nb R0 gt kv kv' m0 uf gp E m g I (A & B). split; [| exact B].
+  apply (env_kv _ _ _ _ _ _ _ _ _ A). intros r o ch sv H. exact (env_kv_in _ _ _ _ _ _ _ _ A r o ch sv (I _ H)).
+Qed.
+
+(* a contract proved over fewer known cells *)
+Lemma CM_kv : forall ge nb R0 gt kv kv' m0 uf gp E m n0 gl m' v c, Ple nb n0 -> incl kv' kv ->
+  MMg ge nb R0 gt kv m0 uf gp E m c ->
+  forall cp, CM ge nb R0 gt kv' m0 uf gp E n0 gl m' v cp ->
+  CM ge nb R0 gt kv m0 uf gp E n0 gl m' v cp.
+Proof.
+  intros ge nb R0 gt kv kv' m0 uf gp E m n0 gl m' v c Ln I (A & _) [g r] (E' & X & (A' & B) & R).
+  exists E'. split; [exact X |]. split; [| exact R]. split; [| exact B].
+  apply (env_kv _ _ _ _ _ _ _ _ _ A'). intros r1 o ch sv H.
+  destruct (env_kv_in _ _ _ _ _ _ _ _ A r1 o ch sv H) as (P & S & L).
+  split; [exact P |]. split; [exact S |].
+  destruct (X r1 (Plt_Ple_trans _ _ _ P Ln)) as (B1 & B2 & _). unfold addr in *. rewrite B1, B2, L.
+  symmetry. apply (den_ext ge m0 E E' n0 sv); [| exact X]. exact (nlt_up _ _ _ (proj1 S) Ln).
+Qed.
+
+(* ---- the walk theorem's statement, over the known cells kv ----
+   pcx: more start facts than pc0F (true of a fresh entry, KbRow.Hpcx);
+   st: the walk kept pos[1] and floorHeight whatever it returned ---- *)
 Definition clokT : list positive := RFA :: clokF.
 
-Definition kfinalT (lp : Clight.program) (acn : Z) (fK : function) : Prop :=
+Definition stv (st : bool) (v : val) : val := if st then Vundef else v.
+Definition kfinalV (lp : Clight.program) (kv : list (positive * Z * memory_chunk * sval))
+    (pcx : list fact) (st : bool) (bx : Prop) (fK : function) : Prop :=
   forall (m0 : mem) (gp : meminj),
   (forall b x, gp b = Some x -> Plt b (Mem.nextblock m0)) ->
   (forall ch b z v, gp b <> None -> Mem.load ch m0 b z = Some v -> val_old gp v) ->
   floor_data (globalenv lp) m0 ->
   Ple (Genv.genv_next (globalenv lp)) (Mem.nextblock m0) ->
   forall E t m' vres c0,
-  env_ok (globalenv lp) NBF (R0F (globalenv lp)) gtabM (kvK acn (globalenv lp)) m0 gp E ->
+  env_ok (globalenv lp) NBF (R0F (globalenv lp)) gtabM kv m0 gp E ->
   (forall f, In f (pc0F (globalenv lp)) ->
+     fact_holds (globalenv lp) (R0F (globalenv lp)) m0 (ufF (globalenv lp) m0 gp) E f) ->
+  (forall f, In f pcx ->
      fact_holds (globalenv lp) (R0F (globalenv lp)) m0 (ufF (globalenv lp) m0 gp) E f) ->
   eval_funcall function_entry2 (globalenv lp) m0 (Internal fK)
     [Vptr (e_blk E RM) (Ptrofs.add (e_base E RM) Ptrofs.zero)] t m' vres ->
   read_cells (e_blk E RM) m0 c0 -> budget_ok c0 ->
   FloorRefreshOK wmotr_floor (R2 (c_posy c0)) (R2 (c_floorh c0)) ->
   exists E' gs, Ext E E' NBF
-    /\ MMg (globalenv lp) NBF (R0F (globalenv lp)) gtabF (kvK acn (globalenv lp)) m0
+    /\ MMg (globalenv lp) NBF (R0F (globalenv lp)) gtabF kv m0
          (ufF (globalenv lp) m0 gp) gp E' m' gs
-    /\ fkT_ok NBF (R0F (globalenv lp)) (kvK acn (globalenv lp)) RM RO RLD RFA kS clokT gs = true
-    /\ cells_box (xboxo (globalenv lp) m0) m' E' (mario_box_cells RM)
-    /\ RET (e_blk E RM) m0 m' vres
+    /\ fkT_ok NBF (R0F (globalenv lp)) kv RM RO RLD RFA kS clokT gs = true
+    /\ (bx -> cells_box (xboxo (globalenv lp) m0) m' E' (mario_box_cells RM))
+    /\ RET (e_blk E RM) m0 m' (stv st vres)
     /\ exists c2, read_cells (e_blk E RM) m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2
        /\ fro_ff c2.
 
+Definition kfinalT (lp : Clight.program) (acn : Z) (fK : function) : Prop :=
+  kfinalV lp (kvK acn (globalenv lp)) [] false True fK.
+
 Lemma kfinal_T : forall lp acn fK, kfinal lp acn fK -> kfinalT lp acn fK.
 Proof.
-  intros lp acn fK K m0 gp GPO MC FD _ E t m' vres c0 EO PC EV RC Hb FRO.
+  intros lp acn fK K m0 gp GPO MC FD _ E t m' vres c0 EO PC _ EV RC Hb FRO.
   destruct (K m0 gp GPO MC FD E t m' vres c0 (proj1 (env_F _ _ _ _ _ _ _ EO)) PC EV RC Hb FRO)
-    as (E' & gs & X & MM & FK & R).
-  exists E', gs. split; [exact X |]. split; [exact MM |]. split; [| exact R].
+    as (E' & gs & X & MM & FK & B & R).
+  exists E', gs. split; [exact X |]. split; [exact MM |]. split; [| exact (conj (fun _ => B) R)].
   exact (fk_okT _ _ _ _ _ _ _ _ _ _ FK).
 Qed.
 

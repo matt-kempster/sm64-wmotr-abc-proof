@@ -365,42 +365,13 @@ Section IP.
   Definition st0 (m : mem) : Prop :=
     Mem.load Mint16unsigned m bm 24 = Some (Vint Int.zero) /\ Mem.load Mint16unsigned m bm 26 = Some (Vint Int.zero).
 
-  Lemma sma_val : forall m w z' t m' vr, Int.unsigned (Int.and (Int.repr w) (Int.repr 448)) = 320 ->
-    eval_funcall function_entry2 ge m (Internal mario.f_set_mario_action)
-      [Vptr bm Ptrofs.zero; Vint (Int.repr w); Vint z'] t m' vr ->
+  (* set_mario_action after its switch, w in its temp: the action stored, state and timer 0 *)
+  Lemma sma_tail_val : forall m w le0 t le' m' out, PW w le0 ->
+    exec_stmt function_entry2 ge empty_env le0 m IF.sma_tail t le' m' out ->
     Mem.unchanged_on (fun b ofs => ~ (b = bm /\ (4 <= ofs < 8 \/ 12 <= ofs < 32))) m m'
-    /\ Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr w)) /\ vr = Vint Int.one /\ st0 m'.
+    /\ Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr w)) /\ out = Out_return (Some (Vint Int.one, tint)) /\ st0 m'.
   Proof.
-    intros m w z' t m' vr Ea H.
-    destruct (IF.fentry_r lp _ _ _ _ _ _ H eq_refl) as (le & le' & out & Hb & Hx & Ho).
-    let p := eval cbv [mario.f_set_mario_action fn_params] in (fn_params mario.f_set_mario_action) in
-    change (fn_params mario.f_set_mario_action) with p in Hb.
-    cbn [bind_parameter_temps] in Hb. injection Hb as <-.
-    match type of Hx with exec_stmt _ _ _ ?L _ _ _ _ _ _ => set (le0 := L) in Hx end.
-    assert (P0 : PW w le0) by (unfold PW, le0; split; le_simp; reflexivity).
-    clearbody le0.
-    rewrite IF.sma_shape in Hx.
-    apply seq_inv in Hx as [(t1 & le1 & m1 & t2 & Hsw & Hx) | (Hsw & Hn)].
-    2: { exfalso. inv Hsw.
-         match goal with Hev : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ =>
-           apply ev_binop in Hev as (v1 & v2 & E1 & E2 & E3) end.
-         apply ev_temp in E1. rewrite (proj2 P0) in E1. injection E1 as <-. apply ev_const in E2. subst v2.
-         cbn in E3. injection E3 as <-.
-         match goal with Ha : sem_switch_arg _ _ = Some _ |- _ => cbn in Ha; injection Ha as <- end.
-         match goal with Hs : exec_stmt _ _ _ _ _ (seq_of_labeled_statement _) _ _ _ _ |- _ =>
-           rewrite Ea, IF.sw_320 in Hs; apply skip_inv in Hs as (_ & _ & ->) end.
-         apply Hn. reflexivity. }
-    assert (SW : m1 = m /\ le1 = le0).
-    { inv Hsw.
-      match goal with Hev : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ =>
-        apply ev_binop in Hev as (v1 & v2 & E1 & E2 & E3) end.
-      apply ev_temp in E1. rewrite (proj2 P0) in E1. injection E1 as <-. apply ev_const in E2. subst v2.
-      cbn in E3. injection E3 as <-.
-      match goal with Ha : sem_switch_arg _ _ = Some _ |- _ => cbn in Ha; injection Ha as <- end.
-      match goal with Hs : exec_stmt _ _ _ _ _ (seq_of_labeled_statement _) _ _ _ _ |- _ =>
-        rewrite Ea, IF.sw_320 in Hs; apply skip_inv in Hs as (-> & -> & _) end.
-      auto. }
-    destruct SW as [-> ->]. clear Hsw.
+    intros m w le0 t le' m' out P0 Hx.
     cbv [IF.sma_tail mario.f_set_mario_action fn_body] in Hx.
     seq_n Hx HA. seq_n Hx HB. seq_n Hx HC. seq_n Hx HD.
     assert (Q0 : QW [(4, 8); (16, 20)] m m) by apply Mem.unchanged_on_refl.
@@ -449,11 +420,51 @@ Section IP.
       destruct Hp as [<- | [<- | []]]; cbn in Hr; lia.
     - refine (Mem.load_unchanged_on _ _ _ _ _ _ _ QE _ LD).
       intros i Hi (_ & (p & Hp & Hr)). cbn in Hi. destruct Hp as [<- | [<- | []]]; cbn in Hr; lia.
-    - destruct Ho as (_ & Ho). cbn in Ho. injection Ho as <-. reflexivity.
+    - reflexivity.
     - rewrite Em'. split.
       + rewrite (Mem.load_store_other _ _ _ _ _ _ SE3) by (right; cbn [size_chunk]; lia).
         rewrite (Mem.load_store_same _ _ _ _ _ _ SE2). reflexivity.
       + rewrite (Mem.load_store_same _ _ _ _ _ _ SE3). reflexivity.
+  Qed.
+
+  Lemma sma_val : forall m w z' t m' vr, Int.unsigned (Int.and (Int.repr w) (Int.repr 448)) = 320 ->
+    eval_funcall function_entry2 ge m (Internal mario.f_set_mario_action)
+      [Vptr bm Ptrofs.zero; Vint (Int.repr w); Vint z'] t m' vr ->
+    Mem.unchanged_on (fun b ofs => ~ (b = bm /\ (4 <= ofs < 8 \/ 12 <= ofs < 32))) m m'
+    /\ Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr w)) /\ vr = Vint Int.one /\ st0 m'.
+  Proof.
+    intros m w z' t m' vr Ea H.
+    destruct (IF.fentry_r lp _ _ _ _ _ _ H eq_refl) as (le & le' & out & Hb & Hx & Ho).
+    let p := eval cbv [mario.f_set_mario_action fn_params] in (fn_params mario.f_set_mario_action) in
+    change (fn_params mario.f_set_mario_action) with p in Hb.
+    cbn [bind_parameter_temps] in Hb. injection Hb as <-.
+    match type of Hx with exec_stmt _ _ _ ?L _ _ _ _ _ _ => set (le0 := L) in Hx end.
+    assert (P0 : PW w le0) by (unfold PW, le0; split; le_simp; reflexivity).
+    clearbody le0.
+    rewrite IF.sma_shape in Hx.
+    apply seq_inv in Hx as [(t1 & le1 & m1 & t2 & Hsw & Hx) | (Hsw & Hn)].
+    2: { exfalso. inv Hsw.
+         match goal with Hev : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ =>
+           apply ev_binop in Hev as (v1 & v2 & E1 & E2 & E3) end.
+         apply ev_temp in E1. rewrite (proj2 P0) in E1. injection E1 as <-. apply ev_const in E2. subst v2.
+         cbn in E3. injection E3 as <-.
+         match goal with Ha : sem_switch_arg _ _ = Some _ |- _ => cbn in Ha; injection Ha as <- end.
+         match goal with Hs : exec_stmt _ _ _ _ _ (seq_of_labeled_statement _) _ _ _ _ |- _ =>
+           rewrite Ea, IF.sw_320 in Hs; apply skip_inv in Hs as (_ & _ & ->) end.
+         apply Hn. reflexivity. }
+    assert (SW : m1 = m /\ le1 = le0).
+    { inv Hsw.
+      match goal with Hev : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ =>
+        apply ev_binop in Hev as (v1 & v2 & E1 & E2 & E3) end.
+      apply ev_temp in E1. rewrite (proj2 P0) in E1. injection E1 as <-. apply ev_const in E2. subst v2.
+      cbn in E3. injection E3 as <-.
+      match goal with Ha : sem_switch_arg _ _ = Some _ |- _ => cbn in Ha; injection Ha as <- end.
+      match goal with Hs : exec_stmt _ _ _ _ _ (seq_of_labeled_statement _) _ _ _ _ |- _ =>
+        rewrite Ea, IF.sw_320 in Hs; apply skip_inv in Hs as (-> & -> & _) end.
+      auto. }
+    destruct SW as [-> ->]. clear Hsw.
+    destruct (sma_tail_val _ _ _ _ _ _ _ P0 Hx) as (A & B & -> & C).
+    destruct Ho as (_ & Ho). cbn in Ho. injection Ho as <-. auto.
   Qed.
 
   (* ==================================================================== *)

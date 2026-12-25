@@ -7,9 +7,10 @@
 (* at its boot value, the handler pinned to the six WMotR's types reach),  *)
 (* check_kick_or_punch_wall, the closing stores.  Between any two steps    *)
 (* the state W holds (MpiRows).  coin / pole / cannon are proved there,    *)
-(* breakable in MpiBreak, check_kick_or_punch_wall in MpiWall; two calls   *)
-(* stay assumed BY NAME (mpi_open_rows), each at its own real body and     *)
-(* with everything W knows: interact_cap, interact_text.                   *)
+(* breakable in MpiBreak, cap in MpiCap (its music on the audio contract), *)
+(* text in MpiText, check_kick_or_punch_wall in MpiWall: nothing of the    *)
+(* call stays assumed but floors the capstone already has (load_sequence's *)
+(* footprint, sqrtf's memory).                                             *)
 (*                                                                         *)
 (* UB COVERAGE (TRUST 3.2): a bit of m->collidedObjInteractTypes that no   *)
 (* collided object's type matches makes mario_get_collided_object return   *)
@@ -25,8 +26,8 @@ From SM64.Generated Require mario level_update object_list_processor interaction
 From SM64.Proofs Require Import AGates SymbolicLinking RealFrameValue RealFrameLinked ActionValueFrame Taint.
 From SM64.Proofs Require Import NoAImpliesNoFlyLinked LinkedTwelve CensusV2 MWFReal.
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMotRWorld NoAActions FrameSplit.
-From SM64.Proofs.WMotRRequiresA Require Import FfWorld CollSlots RenderAnim MpiRows MpiBreak MpiWall.
-From SM64.Proofs.WMotRRequiresA Require InteractFoot MpiKeep CollWalk ObjLoop.
+From SM64.Proofs.WMotRRequiresA Require Import FfWorld CollSlots RenderAnim MpiRows MpiBreak MpiWall MpiCap MpiText.
+From SM64.Proofs.WMotRRequiresA Require InteractFoot MpiKeep CollWalk ObjLoop AudioInv FpuFloor.
 From SM64.Proofs Require BootMWF.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 Import ListNotations.
@@ -129,9 +130,10 @@ Section MS.
       eval_funcall function_entry2 ge m (Internal INT.f_check_kick_or_punch_wall) [Vptr bm Ptrofs.zero] t m' vr ->
       mem_ok m -> mem_ok m'.
 
-  (* ---- the rows that stay assumed ---- *)
-  Hypothesis Rcap : hrow lp bm pb MWF INT._interact_cap INT.f_interact_cap.
-  Hypothesis Rtext : hrow lp bm pb MWF INT._interact_text INT.f_interact_text.
+  (* the capstone's audio contract (load_sequence's footprint), for the cap music *)
+  Hypothesis Hlsf : AudioInv.ls_frame_ai lp.
+  (* the FPU floor (TRUST 3.5), for push_mario_out_of_object's sqrtf *)
+  Hypothesis Hsq : FpuFloor.sqrtf_spec.
 
   (* ---- the state between two steps ---- *)
   Variable c0 : cells.
@@ -320,8 +322,8 @@ Section MS.
     - exact (R _ (cannon_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_cannon (IF.fun_int lp H12 _ _ IF.dm_cannon _ _ Hs Hf)).
     - exact (R _ (pole_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_pole (IF.fun_int lp H12 _ _ IF.dm_pole _ _ Hs Hf)).
     - exact (R _ (breakable_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_breakable (IF.fun_int lp H12 _ _ IF.dm_breakable _ _ Hs Hf)).
-    - exact (R _ Rcap J IF.dm_cap (IF.fun_int lp H12 _ _ IF.dm_cap _ _ Hs Hf)).
-    - exact (R _ Rtext J IF.dm_text (IF.fun_int lp H12 _ _ IF.dm_text _ _ Hs Hf)).
+    - exact (R _ (cap_row lp H12 bm pb MWF Hbm Hpb Hlsf) J IF.dm_cap (IF.fun_int lp H12 _ _ IF.dm_cap _ _ Hs Hf)).
+    - exact (R _ (text_row lp H12 bm pb MWF Hbm Hpb Hsq) J IF.dm_text (IF.fun_int lp H12 _ _ IF.dm_text _ _ Hs Hf)).
   Qed.
 
   (* ---- one step of the loop (InteractFoot.mi_iter's walk, from m) ---- *)
@@ -570,11 +572,6 @@ End MS.
 (* ======================================================================= *)
 (* THE ROW                                                                 *)
 (* ======================================================================= *)
-Definition mpi_open_rows (lp : Clight.program) (bm : block) (MWF : mem -> Prop) : Prop :=
-  forall pb, Genv.find_symbol (lp_ge lp) object_list_processor._gObjectPool = Some pb ->
-     hrow lp bm pb MWF INT._interact_cap INT.f_interact_cap
-     /\ hrow lp bm pb MWF INT._interact_text INT.f_interact_text.
-
 (* GOAL 1's facts the walk uses at its intermediate memories (IntLeaves) *)
 Definition int_leaves (lp : Clight.program) (bm : block) (MWF : mem -> Prop) : Prop :=
   (forall gid bg ch d v m m', In gid mpi_globs -> Genv.find_symbol (lp_ge lp) gid = Some bg ->
@@ -631,25 +628,24 @@ Theorem mpi_row : forall lp (H12 : linked12 lp) bm (MWF : mem -> Prop),
   (forall mm mm' ch (delta : Z) vv,
       MWF mm -> store_window_ok delta (size_chunk ch) = true ->
       Mem.store ch mm bm delta vv = Some mm' -> MWF mm') ->
-  int_leaves lp bm MWF -> mpi_open_rows lp bm MWF ->
+  int_leaves lp bm MWF -> AudioInv.ls_frame_ai lp -> FpuFloor.sqrtf_spec ->
   forall fd v, resolves lp mario._mario_process_interactions fd ->
     seg_okR lp bm MWF fd [v] (row_pre lp bm mario._mario_process_interactions v)
       (post_of bm mario._mario_process_interactions).
 Proof.
-  intros lp H12 bm MWF Hbm Hgms Hwin (Lg & Lt & Lh & Lk) Ro fd v (b & Hs & Hf)
+  intros lp H12 bm MWF Hbm Hgms Hwin (Lg & Lt & Lh & Lk) Hlsf Hsq fd v (b & Hs & Hf)
     m t m' vr c Hok FW ((Hgv & Hx) & Hsp) Hok' Hc Hb Hev.
   rewrite (IF.fun_int lp H12 _ _ dm_mpi _ _ Hs Hf) in Hev.
   pose proof (Hgms m v Hok Hgv) as Hmarg.
   destruct (mpi_arg lp H12 m v t m' vr Hev) as (b1 & o1 & ->). destruct Hmarg as [-> ->].
   assert (exists pb, Genv.find_symbol (lp_ge lp) object_list_processor._gObjectPool = Some pb) as (pb & Hpb)
     by (destruct FW as (_ & _ & _ & _ & (_ & (d & F) & _) & _); eexists; exact (ff_Spool _ _ _ _ F)).
-  destruct (Ro pb Hpb) as (R2 & R3).
   assert (HIn : mpi_in bm m) by (unfold spre, is_mpi in Hsp; rewrite Pos.eqb_refl in Hsp; exact Hsp).
   assert (HF : FR bm m) by (unfold xpre, is_fk in Hx; rewrite Pos.eqb_refl, !orb_true_r in Hx; exact Hx).
   assert (HW : W lp bm MWF c m)
     by (split; [exact Hok | split; [exact FW | split; [exact HIn | split; [exact HF | exists c; split; [exact Hc | apply rt_refl]]]]]).
   destruct (mpi_W lp H12 bm pb MWF Hbm Hpb Hwin Lg Lt (fun hid f A B m0 ty mo o => Lh hid f A B m0 ty pb mo o) Lk
-              R2 R3 c Hb m t m' vr HW Hev) as (_ & A & _ & C & D).
+              Hlsf Hsq c Hb m t m' vr HW Hev) as (_ & A & _ & C & D).
   split; [exact A | split; [exact D |]].
   unfold post_of, is_fk. rewrite Pos.eqb_refl, !orb_true_r. exact C.
 Qed.
