@@ -238,7 +238,7 @@ Section Link.
     OF m' /\ fx lp bm lvl_safe_gvars m m' /\ cl_rel G m m' /\ aud_w G m'.
   Proof.
     intros m m' (Hmode & t & le' & out & Hx) Hphi Hf.
-    pose proof Hphi as (_ & _ & _ & _ & _ & _ & _ & Hlvl).
+    pose proof Hphi as (_ & _ & _ & _ & _ & _ & Hlvl).
     pose proof Hlvl as ((L1 & _) & _ & (Pw & Pd & _ & _) & _).
     pose proof lv_plain as Hpl. repeat (apply andb_prop in Hpl as [Hpl ?]).
     destruct (lu_sym LU._gCurrDemoInput ltac:(vm_compute; discriminate)) as (bd & Hbd).
@@ -302,7 +302,7 @@ Section Link.
     lvl_w G m' -> phiw lp bm m'.
   Proof.
     intros Xs HXs HNm m m' Hphi Hfx Hcl RSA Hlw.
-    pose proof Hphi as (_ & _ & _ & _ & Hf & _ & Haw & _).
+    pose proof Hphi as (_ & _ & _ & Hf & _ & Haw & _).
     pose proof Haw as (ab & bga & bauc & btab & otab & bt & ot & mb & mo & B & _).
     pose proof B as (_ & _ & _ & _ & _ & Lmo & _ & _ & _ & _ & _ & (_ & RG) & _).
     pose proof Hf as (Hgn & EX & _).
@@ -498,7 +498,7 @@ Section Link.
   Proof.
     intros m m' Hphi Hfx Hcl RSA AU.
     apply (lvl_keeps_gen lvl_safe_gvars safe_flank ltac:(nb) m m' Hphi Hfx Hcl RSA).
-    exact (lvl_w_safe m m' (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hphi))))))) Hfx AU).
+    exact (lvl_w_safe m m' (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hphi)))))) Hfx AU).
   Qed.
 
   (* surf_apart: smaller lists, and along unchanged surface cells *)
@@ -631,7 +631,7 @@ Section Link.
          /\ mem_ok_lp bm MWF m1 /\ phiw lp bm m1 /\ fx lp bm level_gvars m2 m'.
   Proof.
     intros m m' UC Hcam (le & t & le' & out & Hx) RSA Hok Hphi.
-    pose proof (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hphi))))))) as LW0.
+    pose proof (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hphi)))))) as LW0.
     pose proof (area_safe_of_w m (proj1 (proj2 (proj2 (proj2 (proj2 LW0)))))) as Hca.
     pose proof lv_plain as Hpl. repeat (apply andb_prop in Hpl as [Hpl ?]).
     rewrite post_eq in Hx.
@@ -683,7 +683,7 @@ Section Link.
     destruct (lv_stmt lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn Hfloor level_gvars sb_all lvl_calls lv_tail T1
                 (lvl_calls_lfun lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn Hfloor)
                 _ _ _ _ _ _ Hx Hok3) as (Hok' & Hfx').
-    pose proof (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hphi2))))))) as LW2.
+    pose proof (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hphi2)))))) as LW2.
     (* the audio state: the painting call frees its local only; the tail
        keeps AudioInv (LevelWalk.lv_stmt_ai) *)
     assert (AU3 : aud_w G m3)
@@ -737,7 +737,7 @@ Section Link.
     lvl_w G m' -> phiw lp bm m'.
   Proof.
     intros Xs HXs HNp m m' Hphi Hfx Hcl RSA Hlw.
-    pose proof Hphi as (_ & _ & _ & _ & Hf & _ & Haw & _).
+    pose proof Hphi as (_ & _ & _ & Hf & _ & Haw & _).
     pose proof Haw as (ab & bga & bauc & btab & otab & bt & ot & mb & mo & B & _).
     pose proof B as (_ & _ & _ & _ & _ & Lmo & _).
     pose proof Hf as (Hgn & (dw & FWF) & _).

@@ -79,8 +79,8 @@
 (*     a walk of the real handler (MvRow.mov_done).                        *)
 (*   - mario_process_interactions (2026-12-24, MpiSplit.mpi_row): PROVED   *)
 (*     from one row per real call: coin / pole / cannon (MpiRows),         *)
-(*     breakable (MpiBreak), cap (MpiCap) and check_kick_or_punch_wall     *)
-(*     (MpiWall) are proved; interact_text stays assumed (na_open_rows).   *)
+(*     breakable (MpiBreak), cap (MpiCap), text (MpiText) and              *)
+(*     check_kick_or_punch_wall (MpiWall), all proved.                     *)
 (*   - mario_execute_stationary_action, _object_action, _cutscene_action    *)
 (*     (2026-12-24, StatSplit.sta_row / obj_row / cut_row): the same, and   *)
 (*     check_for_instant_quicksand is proved.                               *)
@@ -596,9 +596,6 @@ Section NA.
     /\ StatSplit.grp_case_rows lp bm MWF StatSplit.sta_case_list
     /\ StatSplit.grp_case_rows lp bm MWF StatSplit.obj_case_list
     /\ StatSplit.grp_case_rows lp bm MWF StatSplit.cut_case_list
-    (* mario_process_interactions (MpiSplit): interact_text, at its
-       real body *)
-    /\ MpiSplit.mpi_open_rows lp bm MWF
     (* 2026-12-24 (CollSlots): update_mario_inputs keeps "Mario's collided
        list = pool slots" and leaves the floor slack (its find_floor), which
        the interactions assume *)
@@ -728,7 +725,7 @@ Section NA.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_mario lp H12) dm_health Hr) as ->.
     intros m t m' vr c Hok Hw (Hgv & _) Hok' Hc Hb Hev.
     pose proof (marg_of_gms v m Hok Hgv) as Hmarg.
-    pose proof Hw as (_ & _ & _ & _ & _ & Hf & _ & Haw & _).
+    pose proof Hw as (_ & _ & _ & _ & Hf & _ & Haw & _).
     pose proof Hf as (Hgn & EX & _).
     ffw_unpack EX.
     assert (HQ : Qrel bm bsr bsrc m m').
@@ -948,7 +945,7 @@ Section NA.
     fworld lp bm m' /\ read_cells bm m' c.
   Proof.
     intros f v m t m' vr c bbs bpc Hw Hmarg Hc SBS SP NB1 NB2 Hev HQ.
-    pose proof Hw as (_ & _ & _ & _ & _ & Hf & _ & _ & _).
+    pose proof Hw as (_ & _ & _ & _ & Hf & _ & _ & _).
     assert (LD : forall ch b z, b <> bbs -> b <> bpc -> (b <> bm \/ hz z (size_chunk ch)) ->
                Mem.load ch m' b z = Mem.load ch m b z).
     { intros ch b z N1 N2 Hz. apply (Q2_load _ _ _ HQ). intros j Hi.
@@ -978,7 +975,7 @@ Section NA.
 
   Ltac ffw_open Hw :=
     let Hf := fresh "Hf" in let Haw := fresh "Haw" in
-    pose proof Hw as (_ & _ & _ & _ & _ & Hf & _ & Haw & _);
+    pose proof Hw as (_ & _ & _ & _ & Hf & _ & Haw & _);
     pose proof Hf as (Hgn & EX & _);
     ffw_unpack EX;
     pose proof Haw as (ab' & bga & bauc & btab & otab & bt' & ot' & mb' & mo' & B & _);
@@ -1755,7 +1752,7 @@ Section NA.
       assert (g = mario._gBodyStates) by (eapply Genv.genv_vars_inj; [exact Hg | exact SBS]).
       subst g. refine (not_in_ids _ LsContract.ls_ids _ Hin). vm_compute. reflexivity. }
     assert (AI0 : AudioInv.AudioInv ge m).
-    { apply AudioInv.aud_w_eq. pose proof Hw as (_ & _ & _ & _ & _ & _ & _ & _ & HLW).
+    { apply AudioInv.aud_w_eq. pose proof Hw as (_ & _ & _ & _ & _ & _ & _ & HLW).
       exact (lvl_w_aud ge m HLW). }
     assert (HQH : (Q2 (HitboxFrame.K2 lp bm bbs bo oo) m m' /\ HitboxFrame.HH bo oo m') /\ AudioInv.AudioInv ge m')
       by (eapply HitboxFrame.hitbox_hh_ai; eassumption).
@@ -1799,7 +1796,7 @@ Section NA.
     assert (HWW : warp_w ge m').
     { assert (XN : forallb (fun id => negb (existsb (Pos.eqb id) HoleX.warp_ids)) CapAudio.cap_ids = true)
         by (vm_compute; reflexivity).
-      pose proof Hw as (_ & _ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
+      pose proof Hw as (_ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
       eapply HoleX.hx_warp_nw with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := bo) (oo0 := oo)
                                    (ow := 56) (wl := 0); eassumption. }
     split; [eapply HoleX.hx_fworld with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := bo) (oo0 := oo)
@@ -1848,7 +1845,7 @@ Section NA.
     destruct (SfRow.sf_shape lp H12 bm v m t m' vr Hmarg HWorld Hev) as [-> | (t1 & vr1 & Hcdb)].
     { split; [| intros Hsl; exact Hsl]. split; [exact Hw |]. split; [exists c; split; [exact Hc | apply rt_refl] | exact Hxp]. }
     ffw_open Hw.
-    pose proof Hw as (_ & _ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
+    pose proof Hw as (_ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
     assert (AI0 : AudioInv.AudioInv ge m) by (apply AudioInv.aud_w_eq; exact (lvl_w_aud ge m HLW9)).
     assert (WW0 : warp_w ge m) by exact (proj1 (proj2 (proj2 HLW9))).
     destruct (SfRow.cdb_keep lp H12 bm Hbm0 m t1 m' vr1 Hcdb AI0 WW0) as (HQ & AI1 & HWW).
@@ -1975,7 +1972,7 @@ Section NA.
 
   Theorem naFA_of_open : na_open_rows -> seg_call_rows_naFA lp bm MWF.
   Proof.
-    intros (Hop & Hmr & Hsc & Hoc & Hss & Hos & Hcs & Hmpi & _) f fd v Hin Hna Hnu Hr.
+    intros (Hop & Hmr & Hsc & Hoc & Hss & Hos & Hcs & _) f fd v Hin Hna Hnu Hr.
     assert (Hc : In f ema_calls).
     { (* explicit instance: unifying against the computed call list hangs *)
       pose proof (proj2 (in_flat_map (fun o => match o with OCall f => [f] | _ => [] end)
@@ -1989,7 +1986,7 @@ Section NA.
       [ exfalso; exact (Hna eq_refl)
       | exfalso; exact (Hnu eq_refl)
       | (apply (Hop _ fd v); [unfold na_open; in_lit | exact Hr])
-      | exact (MpiSplit.mpi_row lp H12 bm MWF Hbm (fun m9 v9 => marg_of_gms v9 m9) Hwin Hintl Hlsf Hmpi fd v Hr)
+      | exact (MpiSplit.mpi_row lp H12 bm MWF Hbm (fun m9 v9 => marg_of_gms v9 m9) Hwin Hintl Hlsf Hsq fd v Hr)
       | apply (seg_okR_pre lp bm MWF fd [v] _ _ _ (fun m9 H9 => proj1 H9)) ].
     all: first
       [ exact (ssc_row fd v Hr)

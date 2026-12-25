@@ -321,7 +321,7 @@ Section MC.
     { intros ch z. apply (BodyFrame.Q2_load _ _ _ HQ). intros i _. unfold CapAudio.ak.
       apply (NG _ _ Hpb). vm_compute. reflexivity. }
     assert (Nbp : bm <> pb) by exact (IF.bm_pb lp bm pb Hbm Hpb).
-    pose proof FW as (_ & _ & _ & _ & _ & HFF & _ & HAW & HLW).
+    pose proof FW as (_ & _ & _ & _ & HFF & _ & HAW & HLW).
     assert (HH : ffw_hh m' pb (Ptrofs.repr (km * 608))).
     { pose proof HFF as (_ & (d & F) & _). pose proof (ff_Lo _ _ _ _ F) as Lo.
       change FFW_OBJ with 136 in Lo. rewrite Hmo in Lo. injection Lo as E1 E2.

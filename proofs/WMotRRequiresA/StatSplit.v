@@ -203,7 +203,7 @@ Section StatSplitS.
     assert (HQ : Mem.load Mfloat32 m' bm QSD_OFF = Mem.load Mfloat32 m bm QSD_OFF
                  \/ Mem.load Mfloat32 m' bm QSD_OFF = Some (Vsingle Float32.zero))
       by (left; apply L; right; right; unfold QSD_OFF; lia).
-    pose proof Hw as (_ & _ & _ & _ & _ & Hf & _).
+    pose proof Hw as (_ & _ & _ & _ & Hf & _).
     split; [| exact (cl_fresh bm m m' 8 Hd L)].
     split; [| split].
     - destruct Hok as (Hv & Hnt & HM).
@@ -232,7 +232,7 @@ Section StatSplitS.
         (fun m' vr => vr = Vint Int.zero \/ fresh bm m').
     Proof.
       intros n f Hin fd v Hr m t m' vr c Hok Hw (Hv & Ha & Hf) Hok' Hc Hb Hev.
-      pose proof Hw as (_ & _ & _ & _ & _ & Hff & _).
+      pose proof Hw as (_ & _ & _ & _ & Hff & _).
       destruct (input_cell m Hff) as (i & Li).
       destruct (negb (Int.eq (Int.and i (Int.repr 1280)) Int.zero)) eqn:E.
       - exact (Hph n f Hin fd v Hr m t m' vr c Hok Hw

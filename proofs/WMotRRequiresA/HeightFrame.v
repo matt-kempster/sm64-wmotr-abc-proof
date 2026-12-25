@@ -780,19 +780,11 @@ Section HeightLinked12.
   (* The run carries the height invariant AND the WMotR world invariant
      (WMotRWorld.v): without the world the rows below are false over
      phantom worlds (a BURNING floor, a quicksand depth, a held object). *)
-  (* The animation DMA buffer stays off the world (2026-10-19).  Every frame
-     that changes Mario's animation DMAs into gMarioAnimsBuf.bufTarget
-     (set_mario_animation -> load_patchable_table -> dma_read).  GOAL 1's MWF
-     carries the Mario half (R13: the buffer is not the block of m->marioObj,
-     so not gfx.pos[1] -- and in the real game not any object, all of which
-     live in gObjectPool).  This is the world half: the buffer is not the
-     block of the wall / ceiling / floor surface or of a collided object, so
-     the DMA cannot rewrite a surface type or a pole's oPosY.  In the game the
-     buffer is its own main_pool_alloc (game_init.c:627), apart from
-     sSurfacePool and gObjectPool.  Without it the two frame rows below were
-     FALSE over memories where the buffer aliases those blocks. *)
-  (* anim_apart now lives in FrameSplit (anim_apart lp bm).  Mario's
-     object stays off the world too (FrameSplit.mobj_apart, 2026-10-20):
+  (* The animation DMA buffer: anim_apart (buffer block <> wall / ceil /
+     floor block) was a conjunct until 2026-12-24.  Deleted: nothing read it,
+     and it is false in the game, where one pool block holds the buffer and
+     the surfaces (docs/anim-layout-plan.md).  Mario's
+     object stays off the world (FrameSplit.mobj_apart, 2026-10-20):
      no surface lives in its block and a collided object is Mario's own or a
      whole Object away -- needed for the frame's own two stores to Mario's
      object (gfx flags, oInteractStatus), which FrameSplit PROVES.
@@ -803,7 +795,7 @@ Section HeightLinked12.
      pole apart from Mario's object and vel[1] <= 0; in IN_CANNON it is a
      cannon base.  Outside those actions it says nothing. *)
   Definition PhiW (m : mem) : Prop :=
-    height_invariant bm R_noA m /\ wmotr_world bm m /\ anim_apart lp bm m /\ mobj_apart bm m
+    height_invariant bm R_noA m /\ wmotr_world bm m /\ mobj_apart bm m
     /\ ffw (lp_ge lp) bm m /\ used_ok bm m
     (* the animation world (AnimWorld, 2026-10-23): the DMA table, gMarioAnims,
        the buffer, and in a pole action after the grab the animation state --
@@ -841,7 +833,7 @@ Section HeightLinked12.
        - GOAL 1's per-call mem_ok (frame_call_ok_linked12),
        - the two stores (gfx flags, oInteractStatus = 0), proved,
        - one row per call: the call keeps the frame world (FrameSplit.fworld:
-         action in R_noA, the WMotR world, anim_apart, mobj_apart, A not
+         action in R_noA, the WMotR world, mobj_apart, A not
          held) and moves Phi's cells by a MoveChain.
      The rows are what the value walk discharges call by call (the airborne
      dispatcher first: act_freefall is FfRun.ff_move).
@@ -897,8 +889,8 @@ Section HeightLinked12.
      its cancels call and one row per live case (18) not in MvRow.mov_done,
      the cases proved by a walk of the real handler.  And so are the
      stationary, object and cutscene ones (StatSplit): 18, 2 and 12 cases.
-     Since 2026-12-24 mario_process_interactions is split per handler too
-     (MpiSplit.mpi_row): assumed stays interact_text. *)
+     mario_process_interactions is proved whole (MpiSplit.mpi_row,
+     2026-12-25). *)
   Hypothesis Hseg_na_open : na_open_rows lp bm MWF.
   (* the body's other calls, PATH-SENSITIVE since 2026-10-23 (FrameSplit.clw):
      only play_infinite_stairs_music() (unlinked, no arguments) is left
@@ -1142,9 +1134,9 @@ Section HeightLinked12.
     mem_ok_lp bm MWF m -> Phi m -> a_down_real bm m = false ->
     read_cells bm m c -> FS lp bm MWF c m.
   Proof.
-    intros m c Hok ((Ha & _) & Hw & Han & Hmo & Hf & Hu & Haw & Hl) HD Hc.
+    intros m c Hok ((Ha & _) & Hw & Hmo & Hf & Hu & Haw & Hl) HD Hc.
     split; [exact Hok |].
-    split; [exact (conj Ha (conj Hw (conj Han (conj Hmo (conj HD (conj Hf (conj Hu (conj Haw Hl)))))))) |].
+    split; [exact (conj Ha (conj Hw (conj Hmo (conj HD (conj Hf (conj Hu (conj Haw Hl))))))) |].
     exists c. split; [exact Hc | apply Relation_Operators.rt_refl].
   Qed.
 
@@ -1161,14 +1153,14 @@ Section HeightLinked12.
   Lemma Hframe_keeps_world :
     forall m m', mem_ok_lp bm MWF m -> Phi m -> a_down_real bm m = false -> CollSlots.coll_slots bm m ->
                  execute_mario_action_step_lp lp m m' ->
-                 wmotr_world bm m' /\ anim_apart lp bm m' /\ mobj_apart bm m'
+                 wmotr_world bm m' /\ mobj_apart bm m'
                  /\ ffw (lp_ge lp) bm m' /\ used_ok bm m' /\ AnimWorld.anim_w (lp_ge lp) bm m'
                  /\ lvl_w (lp_ge lp) m'.
   Proof.
     intros m m' Hok Hphi HD Hsl Hst. pose proof Hphi as ((_ & c & Hc & Hb) & _).
     destruct (frame_FS c m m' Hb (frame_FS_start m c Hok Hphi HD Hc) Hsl Hst)
-      as (_ & (_ & Hw & Han & Hmo & _ & Hf & Hu & Haw & Hl) & _).
-    exact (conj Hw (conj Han (conj Hmo (conj Hf (conj Hu (conj Haw Hl)))))).
+      as (_ & (_ & Hw & Hmo & _ & Hf & Hu & Haw & Hl) & _).
+    exact (conj Hw (conj Hmo (conj Hf (conj Hu (conj Haw Hl))))).
   Qed.
 
   Lemma Hframe_is_move_chain :
@@ -1478,7 +1470,7 @@ Section HeightLinked12.
     FBl b /\ ObjPhase.noref (lp_ge lp) b m /\ ObjPhase.noref (lp_ge lp) b m1.
   Proof.
     intros sz m m1 b ((_ & _ & HM) & Hphi & _) Ha.
-    pose proof Hphi as (_ & _ & _ & _ & (Hgn & (d & FWF) & _) & _).
+    pose proof Hphi as (_ & _ & _ & (Hgn & (d & FWF) & _) & _).
     pose proof (Mem.alloc_result _ _ _ _ _ Ha) as Eb. subst b.
     split; [ split | ].
     - exact Hgn.
@@ -1826,7 +1818,7 @@ Section HeightLinked12.
   Proof.
     intros m m' Hc Hok Hphi.
     pose proof (Hcam_ow_res m m' Hc Hok Hphi) as Kbm.
-    pose proof Hphi as (_ & _ & _ & _ & (Hgn & _) & _ & _ & Hlw).
+    pose proof Hphi as (_ & _ & _ & (Hgn & _) & _ & _ & Hlw).
     assert (Hfp : CamRows.cam_fp lp m m').
     { refine (CamRows.cam_foot_step lp H12 Hsqrtf (proj2 Hls) Hdma_floor m m' Hc
                 (lvl_w_cam _ _ Hlw) (proj1 (AudioInv.aud_w_eq _ _) (lvl_w_aud _ _ Hlw)) Hgn _).

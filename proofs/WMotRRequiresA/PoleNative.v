@@ -231,7 +231,7 @@ Section Keep.
           * apply (R7 b ofs b' o' Sb). cbn.
             rewrite <- Hld. symmetry. eapply Mem.load_store_other; [ exact St | exact Hdis ]. }
     assert (Hphi1 : phiw lp bm g1).
-    { pose proof Hphi as (_ & _ & _ & _ & Hf & _).
+    { pose proof Hphi as (_ & _ & _ & Hf & _).
       pose proof Hf as (Hgn & (d & FWF) & FD).
       pose proof (ff_Lo _ _ _ _ FWF) as Lmo. unfold FFW_OBJ in Lmo.
       assert (Bmb : bm <> fw_bo d) by exact (not_eq_sym (ff_D1 _ _ _ _ FWF)).
