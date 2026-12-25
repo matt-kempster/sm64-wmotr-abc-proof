@@ -641,7 +641,7 @@ Section SR.
     Proof.
       pose proof rings_g1 as R1. rewrite Er in R1. pose proof Rmm as R2. rewrite Er in R2.
       refine (SpawnPc.evict_pobjc lp bm Hbm_sym bc0 oc0 SafeB Hbc_sym pool la fl bpg Hp Hl Hf Hb ws
-                g g1 rs k i c bsc HP eq_refl pg1 cl_g1 r7_g1 rings_g Hk Hi Hc Hbsc
+                g g1 rs k i c bsc HP eq_refl pg1 u_gg1 cl_g1 r7_g1 rings_g Hk Hi Hc Hbsc
                 (t_gfx g1 m' u_g1m vsym1 Hg1) spawned_g1 (or_introl angv_g1) Hws Hlv aud_g1
                 gm l _ E12 eq_refl u_ggm Hsnd u_gmg1 _ _ (t_gfx gm mm u_gmm vsymm Gmm) _ R1 _).
       - rewrite <- (t_free g m Ug vsym). exact Hfr.
@@ -788,7 +788,7 @@ Section TK.
         - intros (x & Hx & Hsx). pose proof (proj1 (forallb_forall _ _) Hwu x Hx) as Q. cbv beta in Q. apply negb_true_iff in Q.
           exact (Nx x b Hsx Q eq_refl). }
       assert (Pm1 : forall b o p q, Plt b (Mem.nextblock m) -> (Mem.perm m1 b o p q <-> Mem.perm m b o p q))
-        by (intros b o p q V; exact (PP b o p q V)).
+        by (intros b o p q V; exact (iff_sym (PP b o p q V))).
       eapply ghost_of with (m := m) (ws := wsu) (k := k) (rs := rs) (rs0 := rs1); try eassumption;
         [ | right; exists l; exact (conj E12 Er) | ].
       + eapply pobjc_evict with (mm := m1) (l := l); try eassumption. intros b N. exact (proj2 (Su b N)).
