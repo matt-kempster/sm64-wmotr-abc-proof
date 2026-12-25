@@ -791,8 +791,8 @@ Definition cut_okb (n : int) : bool :=
    root rebuild 2026-11-02), read off the same memory: gCamera is the
    Camera or no pointer; sMarioCamState / sLuigiCamState aim into
    gPlayerCameraState; gSecondCameraFocus holds no pointer; the Camera's
-   108 bytes are apart from both surface pools (ObjWorld.ow_spool's
-   SP_OFF / NP_OFF in the main pool); AudioInv by its decision procedure *)
+   108 bytes are apart from both surface pools (as their pointers
+   name them); AudioInv by its decision procedure *)
 Definition ptr_is (o : option val) (f : block -> ptrofs -> bool) : bool :=
   match o with Some (Vptr b x) => f b x | _ => true end.
 
@@ -800,11 +800,12 @@ Definition apartb (cb : block) (co : ptrofs) (n : Z) (bp : block) (op : ptrofs) 
   negb (Pos.eqb bp cb) || (Ptrofs.unsigned op + n <=? Ptrofs.unsigned co)
   || (Ptrofs.unsigned co + CAM_SZ <=? Ptrofs.unsigned op).
 
-(* R3' (2026-11-03): the Camera's 108 bytes miss every spawn-info cell of
-   the surface pool's block (FfWorld.cam_si) *)
+(* R3' (2026-11-03): the Camera's 108 bytes miss every spawn-info cell
+   below the node pool (FfWorld.cam_si) *)
 Definition sib (cb : block) (co : ptrofs) (bp : block) (op : ptrofs) : bool :=
   negb (Pos.eqb bp cb)
-  || forallb (fun s => (s + 4 <=? Ptrofs.unsigned co) || (Ptrofs.unsigned co + CAM_SZ <=? s)) CAM_SI.
+  || forallb (fun s => (Ptrofs.unsigned op - s + 4 <=? Ptrofs.unsigned co)
+                       || (Ptrofs.unsigned co + CAM_SZ <=? Ptrofs.unsigned op - s)) CAM_SI.
 
 (* gTimeStopState = 0 (object_list_processor.c's boot zero) *)
 Definition ts_chk (ge : genv) (m : mem) : bool :=
@@ -835,7 +836,7 @@ Definition pin_chk (ge : genv) (cam : val) (m : mem) : bool :=
       && (Ptrofs.unsigned co + CAM_SZ <=? Ptrofs.max_unsigned)
       && ptr_is (CM.load Mint32 m bsp 0) (apartb cb co 110400)
       && ptr_is (CM.load Mint32 m bnp 0) (apartb cb co 56000)
-      && ptr_is (CM.load Mint32 m bsp 0) (sib cb co)
+      && ptr_is (CM.load Mint32 m bnp 0) (sib cb co)
       && AudioInv.aud_chk ge m
       && ObjWorld.ctr_b ge m && ts_chk ge m
   | _, _, _, _, _, _, _, _ => false
@@ -917,8 +918,8 @@ Proof.
     destruct Hin as [E | [E | []]]; injection E as <- <-.
     + rewrite S6 in Hs. injection Hs as <-. apply K; assumption.
     + rewrite S7 in Hs. injection Hs as <-. apply K; assumption.
-  - intros bs bp op Hs L. rewrite S6 in Hs. injection Hs as <-.
-    match goal with Hq : ptr_is (Mem.load Mint32 m bsp 0) (sib cb co) = true |- _ =>
+  - intros bs bp op Hs L. rewrite S7 in Hs. injection Hs as <-.
+    match goal with Hq : ptr_is (Mem.load Mint32 m bnp 0) (sib cb co) = true |- _ =>
       pose proof (ptr_is_sound _ _ _ _ Hq L) as E end.
     unfold sib in E. apply orb_true_iff in E as [E | E].
     + left. apply negb_true_iff, Pos.eqb_neq in E. exact E.

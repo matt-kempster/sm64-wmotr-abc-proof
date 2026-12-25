@@ -430,7 +430,7 @@ Section TPB.
     - destruct Cct as (b & Sb & L). exists b. split; [ exact Sb | ].
       intros j id Hj. rewrite (K behavior_script._BehaviorCmdTable b ltac:(iow) ltac:(vm_compute; reflexivity) Sb). exact (L j id Hj).
     - intros k Hk. exact (vm_d k (Cvm k Hk)).
-    - destruct Csp as (P & HP & G1 & G2 & G3 & G4 & G5). exists P. split; [ exact HP | ].
+    - destruct Csp as (P & no & so & HP & G1 & G2 & G3 & G4 & G5). exists P, no, so. split; [ exact HP | ].
       assert (Kc : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                  forall ch v, OW.gcell ge id ch v m -> OW.gcell ge id ch v m')
         by (intros id Hin Hn ch v; apply (PK.gcell_K m m'); exact (KG id Hin Hn)).
@@ -467,9 +467,9 @@ Section TPB.
       split; [ rewrite Kd by sd; exact Lt | split ].
       + intros Et. destruct (R1 Et) as (b & o & Lr & Hor). exists b, o.
         split; [ rewrite Kd by sd; exact Lr | ].
-        destruct Hor as [Hor | (Hg & Hin)]; [ left; exact Hor | right; split; [ | exact Hin ] ].
+        destruct Hor as [Hor | (no & Hg & Hin)]; [ left; exact Hor | right; exists no; split; [ | exact Hin ] ].
         apply (PK.gcell_K m m'); [ | exact Hg ].
-        apply (KG surface_load._sSurfacePool); [ iow | vm_compute; reflexivity ].
+        apply (KG surface_load._sSurfaceNodePool); [ iow | vm_compute; reflexivity ].
       + intros Et. destruct (R2 Et) as (b & o & Lr & Hor). exists b, o.
         rewrite Kd by sd. exact (conj Lr Hor).
     - intros bpg Hbpg. destruct (Cgfx bpg Hbpg) as (G1 & G2).
@@ -481,7 +481,7 @@ Section TPB.
     - intros z v Hz L. assert (Hz' := ObjVmSwap.msurf_in8 z Hz).
       rewrite (Kbm z (or_intror Hz')) in L.
       destruct (Cmsurf z v Hz L) as [E | (b & o & E & Hs)]; [ left; exact E | right ].
-      exists b, o. split; [ exact E | ]. intros P (s & Ss & Ls). apply Hs. exists s. split; [ exact Ss | ].
+      exists b, o. split; [ exact E | ]. intros P so (s & Ss & Ls). apply (Hs P so). exists s. split; [ exact Ss | ].
       rewrite <- Ls. symmetry.
       apply (KG surface_load._sSurfacePool); [ iow | vm_compute; reflexivity | exact Ss ].
     - destruct Cpar as (P1 & P2). split.
@@ -980,13 +980,13 @@ Section TP.
     assert (KS : PK.surf_keep g m1 G).
     { intros pool' Sp. rewrite Hpool in Sp. injection Sp as <-. split.
       - intros Cso. apply (OW.surf_obj_ok_ext G pool g m1); [ exact KG' | | | exact Cso ].
-        + intros P HP _ _ ch' z _. exact (KPn P HP ch' z).
+        + intros P ? ? HP _ _ ch' z _. exact (KPn P HP ch' z).
         + intros k j _ Hj.
           assert (Hj' : 35 <= j <= 37)
             by (unfold OW.ANGV in Hj; cbn [In] in Hj; destruct Hj as [<- | [<- | [<- | []]]]; lia).
           rewrite <- Z.add_assoc. apply LPs;
             unfold OW.OSZ, RAW_OFF in *; cbn [size_chunk]; lia.
-      - intros mv. apply (OW.cls_surf_ext G pool g m1 mv KG'). intros P HP _ _ ch' z _. exact (KPn P HP ch' z). }
+      - intros mv. apply (OW.cls_surf_ext G pool g m1 mv KG'). intros P ? ? HP _ _ ch' z _. exact (KPn P HP ch' z). }
     assert (KC : OW.ctr_s_ok G g -> OW.ctr_s_ok G m1).
     { intros (a & Hgc & Ha). exists a. split; [ | exact Ha ].
       apply (PK.gcell_K g m1); [ | exact Hgc ].

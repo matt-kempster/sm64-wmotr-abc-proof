@@ -380,21 +380,6 @@ Section AutSplitS.
         rewrite (Co i cb co ltac:(lia) Hl2). exact D1.
     Qed.
 
-    Lemma qsd_anim : ffw ge bm m -> anim_apart lp bm m -> anim_apart lp bm m'.
-    Proof.
-      intros Hf Han ab bt ot Hs Hl.
-      destruct (ffw_apart m Hf) as (Ao & _ & _).
-      rewrite LQ in Hl by (right; left; qside).
-      destruct (Han ab bt ot Hs Hl) as (A1 & A2). split.
-      - intros off sb so Hoff Hl'.
-        destruct Hoff as [-> | [-> | ->]]; lqm_in Hl';
-          [exact (A1 WALL_OFF sb so (or_introl eq_refl) Hl')
-          | exact (A1 CEIL_OFF sb so (or_intror (or_introl eq_refl)) Hl')
-          | exact (A1 FLOOR_OFF sb so (or_intror (or_intror eq_refl)) Hl')].
-      - intros mb mo i cb co Hl' Hi Hl2. lqm_in Hl'.
-        rewrite LQb in Hl2 by exact (Ao mb mo Hl').
-        exact (A2 mb mo i cb co Hl' Hi Hl2).
-    Qed.
 
     Lemma qsd_mobj : ffw ge bm m -> mobj_apart bm m -> mobj_apart bm m'.
     Proof.
@@ -458,10 +443,9 @@ Section AutSplitS.
 
     Lemma qsd_fworld : fworld lp bm m -> fworld lp bm m'.
     Proof.
-      intros (Ha & Hw & Han & Hmo & Hd & Hf & Hu & Haw & Hl).
+      intros (Ha & Hw & Hmo & Hd & Hf & Hu & Haw & Hl).
       split; [exact (qsd_action_sat _ Ha) |].
       split; [exact (qsd_world Hf Hw) |].
-      split; [exact (qsd_anim Hf Han) |].
       split; [exact (qsd_mobj Hf Hmo) |].
       split; [rewrite (qsd_adown Hf); exact Hd |].
       split; [exact (qsd_ffw Hf) |]. split; [exact (qsd_used Hf Hu) |].
@@ -481,7 +465,7 @@ Section AutSplitS.
     Lemma qsd_FS : forall c0, FSc c0 m -> FSc c0 m'.
     Proof.
       intros c0 (Hok & Hw & c & Hc & Hmc).
-      pose proof Hw as (_ & _ & _ & _ & _ & Hf & _).
+      pose proof Hw as (_ & _ & _ & _ & Hf & _).
       split; [exact (qsd_mem_ok Hok) |]. split; [exact (qsd_fworld Hw) |].
       exists c. split; [exact (qsd_cells c Hf Hc) | exact Hmc].
     Qed.

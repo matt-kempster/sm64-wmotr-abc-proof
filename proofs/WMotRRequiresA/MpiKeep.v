@@ -105,7 +105,7 @@ Section MK.
     Proof. intros k Hk. apply Ptrofs.unsigned_repr. rewrite CollWalk.maxu. lia. Qed.
 
     Lemma Hgn : Ple (Genv.genv_next ge) (Mem.nextblock m).
-    Proof. destruct FW as (_ & _ & _ & _ & _ & (H & _) & _). exact H. Qed.
+    Proof. destruct FW as (_ & _ & _ & _ & (H & _) & _). exact H. Qed.
 
     Lemma sv : forall id b, Genv.find_symbol ge id = Some b -> Plt b (Mem.nextblock m).
     Proof. intros id b H. eapply Plt_Ple_trans; [ exact (Genv.genv_symb_range _ _ H) | exact Hgn ]. Qed.
@@ -297,28 +297,6 @@ Section MK.
         split; [exact Ln | split; [lia | split; [lia | exact Hl2]]].
     Qed.
 
-    Lemma mk_anim : ffw ge bm m -> anim_apart lp bm m -> anim_apart lp bm m'.
-    Proof.
-      intros Hf Han ab bt ot Hs Hl.
-      pose proof Hf as (_ & EX & _). ffw_unpack EX.
-      assert (Eab : ab0 = ab) by congruence. subst ab0.
-      assert (Lo' : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr bo oo)) by exact Lo.
-      rewrite Hmo in Lo'. injection Lo' as E1 E2. subst bo oo.
-      assert (Nab : ab <> bm) by exact (AnimKeep.symne_ids ge _ _ _ _ Hs Hbm eq_refl).
-      assert (Cab : ~ cg ab) by (apply (cg_kept _ _ Hs); vm_compute; reflexivity).
-      assert (Nabo : ab <> pb) by exact (proj1 (D4 ab ltac:(left; cbn; auto 10))).
-      rewrite (LXz Mptr ab 8 Nab Nabo Cab (sv _ _ Hs)) in Hl.
-      destruct (Han ab bt ot Hs Hl) as (A1 & A2). split.
-      - intros off sb so Hoff Hl'.
-        destruct Hoff as [-> | [-> | ->]]; hxm_in Hl';
-          [exact (A1 WALL_OFF sb so (or_introl eq_refl) Hl')
-          | exact (A1 CEIL_OFF sb so (or_intror (or_introl eq_refl)) Hl')
-          | exact (A1 FLOOR_OFF sb so (or_intror (or_intror eq_refl)) Hl')].
-      - intros mb mo i cb co Hl' Hi Hl2. hxm_in Hl'.
-        assert (Hl0 := Hl'). rewrite Hmo in Hl0. injection Hl0 as <- <-.
-        rewrite (coll_keep i Hi) in Hl2.
-        exact (A2 pb oo0 i cb co Hl' Hi Hl2).
-    Qed.
 
     Lemma mk_mobj : mobj_apart bm m -> mobj_apart bm m'.
     Proof.
@@ -445,10 +423,10 @@ Section MK.
          Mem.load Mint32 m bm 12 = Some (Vint a)) ->
       fworld lp bm m'.
     Proof.
-      intros HU HA. pose proof FW as (Ha & Hw & Han & Hm & Hd & Hf & _ & Haw & Hl).
+      intros HU HA. pose proof FW as (Ha & Hw & Hm & Hd & Hf & _ & Haw & Hl).
       split.
       { intros v Lv. destruct (proj1 (proj2 HI) v Lv) as [L | I]; [exact (Ha v L) | exact (IF.mpi_acts_noA _ I)]. }
-      split; [exact (mk_world Hf Hw) |]. split; [exact (mk_anim Hf Han) |].
+      split; [exact (mk_world Hf Hw) |].
       split; [exact (mk_mobj Hm) |]. split; [rewrite (mk_adown Hf); exact Hd |].
       split; [exact (mk_ffw Hf) |]. split; [exact HU |].
       split; [exact (mk_anim_w Hf Haw HA) |]. exact (mk_lvl Hf Haw Hl).
@@ -535,7 +513,7 @@ Section MK.
         /\ (fl_slack bm m -> fl_slack bm m')
         /\ (fl_slack bm m -> floor_null bm m \/ fresh bm m -> floor_null bm m' \/ fresh bm m').
       Proof.
-        pose proof FW as (_ & _ & _ & _ & _ & _ & Hu & _).
+        pose proof FW as (_ & _ & _ & _ & _ & Hu & _).
         split; [| split; [exact (conj mk_mlist ms_used_slot) | split; [exact ms_cells | split]]].
         - apply mk_fworld; [exact (ms_used Hu) |].
           intros a La _. rewrite ms_bm in La by (intros ? ?; cbn [size_chunk] in *; lia). exact La.

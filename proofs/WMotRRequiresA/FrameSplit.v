@@ -584,18 +584,6 @@ Section FrameSplit.
 
   (* ---- the world the frame keeps ---- *)
 
-  (* the animation DMA buffer stays off the world (moved from HeightFrame) *)
-  Definition anim_apart (m : mem) : Prop :=
-    forall ab bt ot,
-      Genv.find_symbol ge mario._gMarioAnimsBuf = Some ab ->
-      Mem.load Mptr m ab 8 = Some (Vptr bt ot) ->
-      (forall off sb so, (off = WALL_OFF \/ off = CEIL_OFF \/ off = FLOOR_OFF) ->
-         Mem.load Mint32 m bm off = Some (Vptr sb so) -> bt <> sb)
-      /\ (forall mb mo i cb co,
-         Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr mb mo) -> 0 <= i < 4 ->
-         Mem.load Mint32 m mb (Ptrofs.unsigned mo + COLL_OFF + 4 * i) = Some (Vptr cb co) ->
-         bt <> cb).
-
   (* Mario's object stays off the world: no surface lives in its block, and
      a collided object is Mario's own or a whole Object away.  In the game
      surfaces are in sSurfacePool and objects are distinct gObjectPool slots
@@ -617,7 +605,7 @@ Section FrameSplit.
 
   (* what holds at every call boundary of the frame, besides GOAL 1's mem_ok *)
   Definition fworld (m : mem) : Prop :=
-    action_sat R_noA m bm /\ wmotr_world bm m /\ anim_apart m /\ mobj_apart m
+    action_sat R_noA m bm /\ wmotr_world bm m /\ mobj_apart m
     /\ a_down_real bm m = false /\ ffw ge bm m /\ used_ok bm m
     (* the animation world (AnimWorld, 2026-10-23): the DMA table, gMarioAnims,
        the buffer, and in a pole action after the grab the animation state *)
@@ -1059,16 +1047,6 @@ Section FrameSplit.
         exact (Hc i cb co Hi Hl2).
     Qed.
 
-    Lemma obj_store_anim : anim_apart m -> anim_apart m'.
-    Proof.
-      intros Hap ab bt ot Hab' Hl. rewrite LD in Hl by (left; exact (Hab ab Hab')).
-      destruct (Hap ab bt ot Hab' Hl) as [Hs Hc]. split.
-      - intros off sb so Hoff Hl2. rewrite LDbm in Hl2. exact (Hs off sb so Hoff Hl2).
-      - intros mb' mo' i cb co Hl1 Hi Hl2. rewrite LDbm in Hl1.
-        rewrite Hmo in Hl1. injection Hl1 as E1 E2. subst mb' mo'.
-        rewrite LDk in Hl2 by (pose proof mo_range; cbn [size_chunk]; unfold COLL_OFF, O_INTERACT_STATUS, RAW_OFF in *; lia).
-        exact (Hc mb mo i cb co Hmo Hi Hl2).
-    Qed.
 
     Lemma obj_store_world : mobj_apart m -> wmotr_world bm m -> wmotr_world bm m'.
     Proof.
@@ -1179,10 +1157,9 @@ Section FrameSplit.
 
     Lemma obj_store_fworld : fworld m -> fworld m'.
     Proof.
-      intros (Ha & Hw & Han & Hmob & Hd & Hf & Hu & Haw & Hlv).
+      intros (Ha & Hw & Hmob & Hd & Hf & Hu & Haw & Hlv).
       split; [intros v1 Hl; unfold action_sat in Ha; rewrite LDbm in Hl; exact (Ha v1 Hl) |].
       split; [exact (obj_store_world Hmob Hw) |].
-      split; [exact (obj_store_anim Han) |].
       split; [exact (obj_store_mobj Hmob) |].
       split; [rewrite obj_store_adown; exact Hd |].
       split; [exact (obj_store_ffw Hf) |].
@@ -1389,7 +1366,7 @@ Section FrameSplit.
     obl_ok ge mario._gMarioState tyMSp (FS c0) (OBlk blk_flags_t).
   Proof.
     intros c0 Hb. cbn [obl_ok]. intros le m t le' m' out HF Hx.
-    pose proof HF as (Hok & (_ & Hw & _ & Hmob & _) & _).
+    pose proof HF as (Hok & (_ & Hw & Hmob & _) & _).
     pose proof (proj2 (proj2 Hok)) as HM.
     destruct (blk_flags_eff le m t le' m' out HM Hx)
       as (mb & mo & vv & le5 & a1 & a2 & Hmo & Hst & H49 & Ht & Hprov & Hasg).
@@ -1416,7 +1393,7 @@ Section FrameSplit.
     obl_ok ge mario._gMarioState tyMSp (FS c0) (OBlk blk_status_t).
   Proof.
     intros c0 Hb. cbn [obl_ok]. intros le m t le' m' out HF Hx.
-    pose proof HF as (Hok & (_ & _ & _ & Hmob & _) & _).
+    pose proof HF as (Hok & (_ & _ & Hmob & _) & _).
     pose proof (proj2 (proj2 Hok)) as HM.
     destruct (blk_status_eff le m t le' m' out HM Hx)
       as (mb & mo & le5 & a1 & a2 & Hmo & Hst & H13 & Ht & Hprov & Hasg).
@@ -1818,7 +1795,7 @@ Section FrameSplit.
     exec_stmt function_entry2 ge empty_env le m blk_flags_t t le' m' out ->
     coll_slots bm m -> coll_slots bm m'.
   Proof.
-    intros m HM (_ & _ & _ & Hmob & _ & Hf & _) le t le' m' out Hx Hsl.
+    intros m HM (_ & _ & Hmob & _ & Hf & _) le t le' m' out Hx Hsl.
     destruct (blk_flags_eff le m t le' m' out HM Hx) as (mb & mo & vv & _ & _ & _ & Hmo & Hst & _).
     destruct (Hmob mb mo Hmo) as (Hmod & _ & _).
     rewrite add_small in Hst by (unfold OBJ_SIZE in Hmod; lia).

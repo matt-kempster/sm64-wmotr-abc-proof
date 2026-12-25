@@ -195,8 +195,12 @@ those marked †.
 - **Known gaps between that memory and a real entry:**
   - **Block layout: the start condition is false as stated here.** Under 3.6 the animation buffer,
     the level surfaces and the camera share one block. The invariant asks for the buffer to be in a
-    block of its own. That holds only because of shortcut S7. The fix is to state separation by byte
-    range.
+    block of its own, and for the DMA table's block to hold no surface. That holds only because of
+    shortcut S7. The fix is to state separation by byte range (`docs/anim-layout-plan.md`, step B).
+    The surface pools are already named by their pointers, not by the example's offsets.
+  - **Spawn records.** The invariant puts the eight `SpawnInfo` cells at fixed distances below the
+    surface node pool (`ObjWorld.SI_DS`). On a real entry they may differ by up to 12 bytes of
+    padding, which depends on geo layouts the example skips.
   - **Leftover castle data.** Free object slots and reused pool memory hold castle bytes. The
     invariant asks that pointers reachable from Mario's data never lead to protected blocks
     (`MWF_real`'s closure clause). Nobody has shown that for the leftovers.
@@ -270,7 +274,7 @@ the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 |---|---|
 | `update_mario_inputs` | OPEN, **false** for one reason only: the invariant does not say WMotR's surfaces are intact (`sq_data`). Given that fact, the whole row is proved (`UmiRow.umi_row_sq`): the "squished", "stomped" and "in poison gas" bits end clear, the objects Mario touched are pool slots, and the floor is at most 140 above him. `sq_data` is proved of the start state; it is not yet carried through the frame |
 | Standing, object and cutscene actions: `sta_cancel_row`, `obj_cancel_row`, `grp_case_rows` | OPEN. The three dispatchers are proved (`StatSplit`); their 32 action handlers (18 standing, 2 object, 12 cutscene) and two shared cancel checks are not |
-| Moving actions: `mov_cancel_row`, `mov_rest_rows` | OPEN. The dispatcher is proved (`MovSplit.mov_row`), and so are slide kick, dive slide, braking and turning around (`MvRow`); the other 14 action handlers are not |
+| Moving actions: `mov_rest_rows` | OPEN. The dispatcher (`MovSplit.mov_row`), its cancels call (`MvCan`) and the handlers listed in `MvRow.mov_done` are proved. Not proved: the ground bonk, the four ground knockbacks and `act_freefall_land`. The `act_freefall_land` row cannot be proved as stated: it allows any contents of the writable global `sFreefallLandAction`, so the landing could go to any action; it needs an invariant that the table keeps its initial value |
 
 These rows must also show that any level warp Mario starts is not a credits warp, which would break
 the level-phase proof.

@@ -94,8 +94,8 @@ Lemma cls_surf_mv : forall (ge : genv) pool mw mv mv',
   (forall k, OW.sp_vm ge pool mv k -> OW.sp_vm ge pool mv' k) ->
   OW.cls_surf_at ge pool mw mv -> OW.cls_surf_at ge pool mw mv'.
 Proof.
-  intros ge pool mw mv mv' K C P id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
-  exact (K k (C P id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo)).
+  intros ge pool mw mv mv' K C P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
+  exact (K k (C P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo)).
 Qed.
 
 Section VS.
@@ -515,7 +515,7 @@ Section VS.
     - destruct Cct as (b & Sb & L). exists b. split; [ exact Sb | ].
       intros j id Hj. rewrite (K behavior_script._BehaviorCmdTable b ltac:(iow) ltac:(vm_compute; reflexivity) Sb). exact (L j id Hj).
     - intros k Hk. exact (vm_all k (Cvm k Hk)).
-    - destruct Csp as (P & HP & G1 & G2 & G3 & G4 & G5). exists P. split; [ exact HP | ].
+    - destruct Csp as (P & no & so & HP & G1 & G2 & G3 & G4 & G5). exists P, no, so. split; [ exact HP | ].
       assert (Kc : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                  forall ch v, OW.gcell ge id ch v m -> OW.gcell ge id ch v m')
         by (intros id Hin Hn ch v; apply (PK.gcell_K m m'); exact (KG id Hin Hn)).
@@ -557,9 +557,9 @@ Section VS.
       split; [ rewrite Kv by sv; exact Lt | split ].
       + intros Et. destruct (R1 Et) as (b & o & Lr & Hor). exists b, o.
         split; [ rewrite Kv by sv; exact Lr | ].
-        destruct Hor as [Hor | (Hg & Hin)]; [ left; exact Hor | right; split; [ | exact Hin ] ].
+        destruct Hor as [Hor | (no & Hg & Hin)]; [ left; exact Hor | right; exists no; split; [ | exact Hin ] ].
         apply (PK.gcell_K m m'); [ | exact Hg ].
-        apply (KG surface_load._sSurfacePool); [ iow | vm_compute; reflexivity ].
+        apply (KG surface_load._sSurfaceNodePool); [ iow | vm_compute; reflexivity ].
       + intros Et. destruct (R2 Et) as (b & o & Lr & Hor). exists b, o.
         rewrite Kv by sv. exact (conj Lr Hor).
     - (* the graph links *)
@@ -574,7 +574,7 @@ Section VS.
         by exact (msurf_in8 z Hz).
       rewrite (Kbm z (or_intror Hz')) in L.
       destruct (Cmsurf z v Hz L) as [E | (b & o & E & Hs)]; [ left; exact E | right ].
-      exists b, o. split; [ exact E | ]. intros P (s & Ss & Ls). apply Hs. exists s. split; [ exact Ss | ].
+      exists b, o. split; [ exact E | ]. intros P so (s & Ss & Ls). apply (Hs P so). exists s. split; [ exact Ss | ].
       rewrite <- Ls. symmetry.
       apply (KG surface_load._sSurfacePool); [ iow | vm_compute; reflexivity | exact Ss ].
     - (* the parents: slot word 104; a PARENT_BIT_CLEAR slot at k0 by its class *)

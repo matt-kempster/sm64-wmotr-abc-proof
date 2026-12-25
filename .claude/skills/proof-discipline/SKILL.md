@@ -28,16 +28,15 @@ the log up to 2026-12-24 is `docs/history/proof-log.md` (grep it, never read it 
 | Open | Where | State |
 |---|---|---|
 | Mario's inputs | `NaSplit.na_open` | whole row (with `slot_row`) proved given `sq_data` (`UmiRow.umi_row_sq`); `sq_data` holds at the start. Left: carry it through the frame, about 9 open rows would keep it, after the byte-range work lets go of `FfWorld` |
-| Mario's interactions | `MpiSplit.mpi_open_rows` | loop, coin, pole, cannon proved; open: `interact_breakable`, `interact_cap`, `interact_text`, `check_kick_or_punch_wall` |
 | Standing / object / cutscene actions | `StatSplit.sta_cancel_row`, `obj_cancel_row`, `grp_case_rows` | dispatchers proved; 32 cases open (18 / 2 / 12) |
-| Moving actions | `MovSplit.mov_cancel_row`, `MvRow.mov_rest_rows` | dispatcher, slide kick, dive slide, braking, turning around proved; 14 cases open |
+| Moving actions | `MvRow.mov_rest_rows` | dispatcher, cancels and `MvRow.mov_done` proved; 6 cases open: ground bonk, four ground knockbacks, `act_freefall_land` (FALSE as stated: allows any contents of the writable `sFreefallLandAction`; needs an invariant that the table keeps its value, after the byte-range work) |
 | Object natives | `ObjRows.rest_keeps` | `native_res_on` (51 sites, `NativeSweep.open_counts`); `sc_free`: FALSE in part, a free slot may still be pointed at (full pool proved; design: `docs/spawn-pool-plan.md`, S1 / U1) |
 | Native store footprint | `ObjRows.ghost_keeps_r` | `gsfr_w` |
 | `cur_obj_update` before / after the script | `ObjStep.cou_keeps*` | `pre_keep`, `post_keep` |
 | Terrain counter, action rows | `Hobj_ter_ctr`, `Hobj_step_act_*` | not started |
 | Camera | `Hcam_phi`, `Hcam_ow_res` | labeled, deferred |
 | Audio, OS / DMA, sqrtf | `Hls`, `Hdma_*`, `Hsqrtf*` | accepted floors; first half of `Hls` lacks the audio-pointer condition, not checked for phantoms |
-| **Start condition vs real layout** | `FrameSplit.anim_apart`, `FfWorld.ff*` | FALSE of a real entry: asks for the anim buffer in its own block, but it shares the main pool's block with the surfaces and camera (TRUST 0.4, 3.6). Fix: separate by byte range, not block |
+| **Start condition vs real layout** | `AnimWorld.anim_w`, `ObjWorld.pool_w`, `resp_ok`, `FfWorld.ff*` | FALSE of a real entry: asks for the anim buffer in its own block, but it shares the main pool's block with the surfaces and camera (TRUST 0.4, 3.6). The surface pools now go by pointer. Left: separate by byte range, not block (`docs/anim-layout-plan.md`, step B) |
 | Render walk outside Mario's node | `seg_rest_spec`, inside `frame_step` | assumed by definition, so not a visible premise (TRUST 0.5) |
 | Height bound to "star not collected" | TRUST 0.3 | `wmotr_noA_star_linked12` is conditional on the object rows. `obj_w` now excludes touching coin #2 (`mc2_ok`, proved at detection); left: coin #2 across `bhv_mario_update`, bhvRedCoin@10, bhvHiddenRedCoinStar@2 / @5 |
 | Real ways into WMotR | `docs/wmotr-entry-census.md` | one start witness; others open |

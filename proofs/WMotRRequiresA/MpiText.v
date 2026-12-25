@@ -297,7 +297,7 @@ Section MT.
       intros MO le m1 pad t le1 m2 out ((P & I1 & K) & V) H.
       pose proof (ck_step lp bm _ _ _ _ _ _ _ _ K H) as K2. pose proof (ck_clk lp bm _ _ _ K) as HK.
       assert (FF : ffw ge bm m1).
-      { pose proof FW as (_ & _ & _ & _ & _ & X & _).
+      { pose proof FW as (_ & _ & _ & _ & X & _).
         exact (MK.mk_ffw lp bm pb Hbm Hpb km 0 m m1 Hkm Hmo FW I1 HK X). }
       destruct FF as (_ & (d & F) & _).
       assert (Hsr : forall b, FloorList.is_static ge b -> FloorExec.rblk (FfWorld.ff_rl_of bm d) b).

@@ -578,13 +578,13 @@ Section CK.
     assert (KS : PK.surf_keep g m1 G).
     { intros pool2 Sp. rewrite Hpool in Sp. injection Sp as <-. split.
       - intros Cso. apply (OW.surf_obj_ok_ext G pool g m1); [ exact KG' | | | exact Cso ].
-        + intros P HP _ _ ch' z _. exact (KPn P HP ch' z).
+        + intros P ? ? HP _ _ ch' z _. exact (KPn P HP ch' z).
         + intros k j _ Hj.
           assert (Hj' : 35 <= j <= 37)
             by (unfold OW.ANGV in Hj; cbn [In] in Hj; destruct Hj as [<- | [<- | [<- | []]]]; lia).
           rewrite <- Z.add_assoc. apply LPs;
             unfold RAW_OFF, OW.OSZ in *; cbn [size_chunk]; lia.
-      - intros mv. apply (OW.cls_surf_ext G pool g m1 mv KG'). intros P HP _ _ ch' z _. exact (KPn P HP ch' z). }
+      - intros mv. apply (OW.cls_surf_ext G pool g m1 mv KG'). intros P ? ? HP _ _ ch' z _. exact (KPn P HP ch' z). }
     assert (KC : OW.ctr_s_ok G g -> OW.ctr_s_ok G m1).
     { intros (a & Hgc & Ha). exists a. split; [ | exact Ha ].
       apply (PK.gcell_K g m1); [ | exact Hgc ].

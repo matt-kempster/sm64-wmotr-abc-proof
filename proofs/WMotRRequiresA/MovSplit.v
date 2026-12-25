@@ -351,21 +351,6 @@ Section MovSplitS.
         rewrite (Co i cb co ltac:(lia) Hl2). exact D1.
     Qed.
 
-    Lemma cl_anim : ffw ge bm m -> anim_apart lp bm m -> anim_apart lp bm m'.
-    Proof.
-      intros Hf Han ab bt ot Hs Hl.
-      destruct (ffw_apart m Hf) as (Ao & _ & _).
-      rewrite LQb in Hl by exact (AnimKeep.symne_ids ge _ _ _ _ Hs Hbm eq_refl).
-      destruct (Han ab bt ot Hs Hl) as (A1 & A2). split.
-      - intros off sb so Hoff Hl'.
-        destruct Hoff as [-> | [-> | ->]]; lqm_in Hl';
-          [exact (A1 WALL_OFF sb so (or_introl eq_refl) Hl')
-          | exact (A1 CEIL_OFF sb so (or_intror (or_introl eq_refl)) Hl')
-          | exact (A1 FLOOR_OFF sb so (or_intror (or_intror eq_refl)) Hl')].
-      - intros mb mo i cb co Hl' Hi Hl2. lqm_in Hl'.
-        rewrite LQb in Hl2 by exact (Ao mb mo Hl').
-        exact (A2 mb mo i cb co Hl' Hi Hl2).
-    Qed.
 
     Lemma cl_mobj : ffw ge bm m -> mobj_apart bm m -> mobj_apart bm m'.
     Proof.
@@ -429,10 +414,9 @@ Section MovSplitS.
 
     Lemma cl_fworld : fworld lp bm m -> fworld lp bm m'.
     Proof.
-      intros (Ha & Hw & Han & Hmo & Hd & Hf & Hu & Haw & Hl).
+      intros (Ha & Hw & Hmo & Hd & Hf & Hu & Haw & Hl).
       split; [exact (cl_action_sat _ Ha) |].
       split; [exact (cl_world Hf Hw) |].
-      split; [exact (cl_anim Hf Han) |].
       split; [exact (cl_mobj Hf Hmo) |].
       split; [rewrite (cl_adown Hf); exact Hd |].
       split; [exact (cl_ffw Hf) |]. split; [exact (cl_used Hf Hu) |].
@@ -484,7 +468,7 @@ Section MovSplitS.
     { destruct Hcase as [(-> & _) | (-> & -> & ->)].
       - left. apply HLD. right. right. unfold QSD_OFF. lia.
       - right. exact (Mem.load_store_same _ _ _ _ _ _ H2). }
-    pose proof Hw as (_ & _ & _ & _ & _ & Hf & _).
+    pose proof Hw as (_ & _ & _ & _ & Hf & _).
     split; [exact (cl_fworld m m' dc Hd HLD HNB HPM HCL HQ Hw) |].
     split; [intros c; exact (cl_cells m m' dc Hd HLD c Hf) |].
     split; [exact (cl_fresh m m' dc Hd HLD) |].
@@ -630,7 +614,7 @@ Section MovSplitS.
       apply (seq_set_inv lp) in H4 as (vt & Et & H4).
       pose proof (ev_stype lp H12 _ _ _ _ _ _ ltac:(apply PTree.gss) Et) as Lt.
       assert (Nsb : sb <> bm).
-      { pose proof Hw as (_ & _ & _ & _ & _ & Hf & _).
+      { pose proof Hw as (_ & _ & _ & _ & Hf & _).
         exact (proj1 (proj2 (ffw_apart _ Hf)) sb so Lf). }
       rewrite (Mem.load_store_other _ _ _ _ _ _ Hst1) in Lt by (left; exact Nsb).
       rewrite Lty in Lt. injection Lt as <-.
@@ -790,10 +774,29 @@ Section MovSplitS.
      INPUT_STOMPED set (the call then does drop_and_set_mario_action(m,
      ACT_SHOCKWAVE_BOUNCE, 0), outside R_noA).  REPAIRED the same day:
      fresh carries it clear (FfWorld.inputs_ok_stomp), so the row's own
-     precondition rules that branch out. *)
+     precondition rules that branch out.  RESTATED 2026-12-25: it ranged
+     over every action; the dispatcher is entered only from its own group
+     (FrameSplit.grp_ok), so the action is a live case's label
+     (grp_label).  PROVED from the real body: MvCan.mov_cancel_proved. *)
   Definition mov_cancel_row : Prop :=
     forall fd v, resolves lp MOV._check_common_moving_cancels fd ->
-      seg_okR lp bm MWF fd [v] (fun m => marg_ok bm [v] /\ fresh bm m) (fun m' _ => fresh bm m').
+      seg_okR lp bm MWF fd [v]
+        (fun m => marg_ok bm [v]
+                  /\ (exists n f, In (n, f) mov_case_list /\ Mem.load Mint32 m bm 12 = Some (Vint (Int.repr n)))
+                  /\ fresh bm m) (fun m' _ => fresh bm m').
+  Lemma grp_label : forall m, fworld lp bm m -> grp_ok bm mario._mario_execute_moving_action m ->
+    exists n f, In (n, f) mov_case_list /\ Mem.load Mint32 m bm 12 = Some (Vint (Int.repr n)).
+  Proof.
+    intros m (Hact & _) (a & La & Hg). pose proof (Hact a La) as Hr. unfold R_noA in Hr.
+    assert (T : forallb (fun k => negb (Z.eqb (Int.unsigned (Int.and (Int.repr k) (Int.repr 448)))
+                                          (disp_grp mario._mario_execute_moving_action))
+                                 || existsb (fun x => Z.eqb (fst x) k) mov_case_list) R_noA_list = true)
+      by (vm_compute; reflexivity).
+    pose proof (proj1 (forallb_forall _ _) T _ Hr) as X. cbv beta in X.
+    rewrite Int.repr_unsigned, Hg, Z.eqb_refl in X. cbn [negb orb] in X.
+    apply existsb_exists in X as ((n & f) & I & E). apply Z.eqb_eq in E. cbn [fst] in E. subst n.
+    exists (Int.unsigned a), f. rewrite Int.repr_unsigned. split; assumption.
+  Qed.
   (* each no-A case's handler, called with the action cell = its label and
      the floor fresh, returns FALSE or leaves the floor fresh *)
   Definition mov_case_row (n : Z) (f : ident) : Prop :=
@@ -916,10 +919,11 @@ Section MovSplitS.
   (* THE MOVING DISPATCHER'S ROW *)
   Theorem mov_seg : forall v,
     mov_cancel_row -> mov_case_rows -> marg_ok bm [v] ->
-    seg_okR lp bm MWF (Internal f_mov) [v] (fun m => fresh bm m)
+    seg_okR lp bm MWF (Internal f_mov) [v]
+      (fun m => fresh bm m /\ grp_ok bm mario._mario_execute_moving_action m)
       (fun m' vr => vr = Vint Int.zero \/ fresh bm m').
   Proof.
-    intros v Hcan Hcase Hmarg m t m' vr c Hok Hw Hfr Hok' Hc Hb Hev.
+    intros v Hcan Hcase Hmarg m t m' vr c Hok Hw (Hfr & Hgrp) Hok' Hc Hb Hev.
     assert (HF0 : FSc c m) by exact (conj Hok (conj Hw (ex_intro _ c (conj Hc (rt_refl _ _ c))))).
     enough (HF : FSc c m' /\ (vr = Vint Int.zero \/ fresh bm m'))
       by (destruct HF as ((_ & Hw' & HC) & HP); exact (conj Hw' (conj HC HP))).
@@ -947,15 +951,15 @@ Section MovSplitS.
     destruct (seq_inv _ _ _ _ _ _ _ _ _ _ HB) as [(t1 & le1 & mm1 & t2 & J1 & J2) | (t1 & J1 & Hout)].
     2: { destruct (seq_inv _ _ _ _ _ _ _ _ _ _ J1) as [(ta & lea & ma & tb & Ha & Hb') | (ta & Ha & Hout')].
          - destruct (call_step_mov c v le0 _ MOV._check_common_moving_cancels _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
-                       (conj Hmarg Hfr) ccmc_mem Hpro1 Ha) as (HFa & _ & _ & _ & Hfa).
+                       (conj Hmarg (conj (grp_label _ Hw Hgrp) Hfr)) ccmc_mem Hpro1 Ha) as (HFa & _ & _ & _ & Hfa).
            destruct (noset_le _ _ _ _ _ _ _ _ _ Hb' eq_refl) as [_ ->]. exact (conj HFa (or_introl Hfa)).
          - destruct (call_step_mov c v le0 _ MOV._check_common_moving_cancels _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
-                       (conj Hmarg Hfr) ccmc_mem Hpro1 Ha) as (_ & -> & _).
+                       (conj Hmarg (conj (grp_label _ Hw Hgrp) Hfr)) ccmc_mem Hpro1 Ha) as (_ & -> & _).
            congruence. }
     destruct (seq_inv _ _ _ _ _ _ _ _ _ _ J1) as [(ta & lea & ma & tb & Ha & Hb') | (ta & Ha & Hout')].
     2: { congruence. }
     destruct (call_step_mov c v le0 _ MOV._check_common_moving_cancels _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
-                (conj Hmarg Hfr) ccmc_mem Hpro1 Ha) as (HFa & _ & vr1 & -> & Hfa).
+                (conj Hmarg (conj (grp_label _ Hw Hgrp) Hfr)) ccmc_mem Hpro1 Ha) as (HFa & _ & vr1 & -> & Hfa).
     destruct (noset_le _ _ _ _ _ _ _ _ _ Hb' eq_refl) as [-> ->].
     assert (Hle1 : (set_opttemp (Some MOV._t'1) vr1 le0) ! MOV._m = Some v)
       by (cbn; rewrite PTree.gso by (apply Pos.eqb_neq; vm_compute; reflexivity); exact Hle0).
@@ -1018,7 +1022,7 @@ Section MovSplitS.
     pose proof (resolve_pin_fd lp _ _ _ _ LO_mov mov_defmap Hr) as ->.
     destruct mov_is as (Iu & Ik & Id).
     intros m t m' vr c Hok Hw (Hgv & Hx) Hok' Hc Hb Hev.
-    unfold xpre in Hx. rewrite Ik, Id in Hx. destruct Hx as (Hx & _).
+    unfold xpre in Hx. rewrite Ik, Id in Hx.
     assert (Hmarg : marg_ok bm [v]).
     { destruct v; cbn; try exact I. destruct Hgv as (gb & Hg & Hl).
       exact (Hgms m (proj2 (proj2 Hok)) gb b i Hg Hl). }

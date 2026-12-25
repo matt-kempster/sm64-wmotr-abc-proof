@@ -410,9 +410,9 @@ Definition cmdtab_ok (ge : genv) (m : mem) : Prop :=
 (*     all loaded already); it is the frame-boundary fact ctr_ok below,    *)
 (*     and the step rows' walk-indexed bound is the planned fix.           *)
 (*     SURF_OBJ: every list from a partition cell walks through            *)
-(*     sSurfaceNodePool slots (in the pools' block P, [NP_OFF, NP_END) at  *)
-(*     stride 8) to NULL, its surfaces are sSurfacePool slots ([SP_OFF,    *)
-(*     SP_END) at stride 48), and each has object NULL or a pool           *)
+(*     sSurfaceNodePool slots (in the pools' block P, from its pointer, at *)
+(*     stride 8) to NULL, its surfaces are sSurfacePool slots (from its    *)
+(*     pointer, at stride 48), and each has object NULL or a pool           *)
 (*     slot whose angle velocity (0x23..0x25) is 0 -- what                 *)
 (*     update_mario_platform's gMarioPlatform needs (PlatformKeep).        *)
 (*     FOUND (phantom forall, 2026-11-02) / REPAIRED (2026-11-03): SURF_OBJ *)
@@ -451,8 +451,6 @@ Definition SP_CAP : Z := 2300.    (* sSurfacePoolSize = 2300, surface_load.c:522
 Definition NP_CAP : Z := 7000.    (* the node pool, surface_load.c:523 *)
 Definition NS : Z := 1352.        (* WMotR's static surfaces (WMotRLevel.static_counts) *)
 Definition NN : Z := 2908.   (* its static surface nodes (the boot run) *)
-Definition NP_OFF : Z := 2672.  (* sSurfaceNodePool's offset in the main-pool block (the boot run) *)
-Definition SP_OFF : Z := 58688.  (* sSurfacePool's offset (the boot run) *)
 Definition PCELLS : nat := 1536.  (* 16 * 16 * 3 SurfaceNode heads, 2 words each *)
 Definition SFUEL : nat := 8000.
 
@@ -461,43 +459,74 @@ Definition gcell (ge : genv) (id : ident) (ch : memory_chunk) (v : val) (m : mem
   exists b, Genv.find_symbol ge id = Some b /\ Mem.load ch m b 0 = Some v.
 
 Definition spool_ok (ge : genv) (m : mem) : Prop :=
-  exists P, Ple (Genv.genv_next ge) P
-    /\ gcell ge surface_load._sSurfacePool Mint32 (Vptr P (Ptrofs.repr SP_OFF)) m
-    /\ gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr P (Ptrofs.repr NP_OFF)) m
+  exists P no so, Ple (Genv.genv_next ge) P
+    /\ gcell ge surface_load._sSurfacePool Mint32 (Vptr P so) m
+    /\ gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr P no) m
     /\ gcell ge surface_load._sSurfacePoolSize Mint16signed (Vint (Int.repr SP_CAP)) m
     /\ gcell ge surface_load._gNumStaticSurfaces Mint32 (Vint (Int.repr NS)) m
     /\ gcell ge surface_load._gNumStaticSurfaceNodes Mint32 (Vint (Int.repr NN)) m.
 
-(* the two pools are apart and inside the main pool block (BootRun.POOL) *)
-Lemma spool_layout :
-  0 <= NP_OFF /\ NP_OFF + NP_CAP * SNODE_SZ <= SP_OFF /\ SP_OFF + SP_CAP * SURF_SZ <= 262144.
-Proof. vm_compute. repeat split; discriminate. Qed.
+(* 2026-12-24 (docs/anim-layout-plan.md 3.5): the two pools are named by the
+   pointers their cells hold, not by the boot run's offsets.  FOUND: the
+   offsets (nodes 2672, surfaces 58688) are false in the game, whose 16384-
+   byte animation buffer sits below both pools in the same block.  no / so:
+   the node pool's / the surface pool's first byte *)
+Definition NP_SPAN : Z := NP_CAP * SNODE_SZ.
+Definition SP_SPAN : Z := SP_CAP * SURF_SZ.
 
-(* the pools' ranges in their block (spool_layout): a node / surface is a
-   pool slot -- in its pool's range, at its pool's stride *)
-Definition NP_END : Z := NP_OFF + NP_CAP * SNODE_SZ.
-Definition SP_END : Z := SP_OFF + SP_CAP * SURF_SZ.
-Definition in_np (z : Z) : bool := (NP_OFF <=? z) && (z <? NP_END) && ((z - NP_OFF) mod SNODE_SZ =? 0).
-Definition in_sp (z : Z) : bool := (SP_OFF <=? z) && (z <? SP_END) && ((z - SP_OFF) mod SURF_SZ =? 0).
-
-Lemma in_np_spec : forall z, in_np z = true -> NP_OFF <= z /\ z + SNODE_SZ <= NP_END.
+(* alloc_surface_pools takes the node pool first, then the surface pool,
+   both from the main pool's left end, whose offsets only grow *)
+Definition pool_lay (no so : ptrofs) : Prop :=
+  Ptrofs.unsigned no + NP_SPAN <= Ptrofs.unsigned so
+  /\ Ptrofs.unsigned so + SP_SPAN <= Ptrofs.max_unsigned.
+Definition pool_lay_b (no so : ptrofs) : bool :=
+  (Ptrofs.unsigned no + NP_SPAN <=? Ptrofs.unsigned so)
+  && (Ptrofs.unsigned so + SP_SPAN <=? Ptrofs.max_unsigned).
+Lemma pool_lay_b_sound : forall no so, pool_lay_b no so = true -> pool_lay no so.
 Proof.
-  intros z H. unfold in_np in H. apply andb_prop in H as [H H3]. apply andb_prop in H as [H1 H2].
-  apply Z.leb_le in H1. apply Z.ltb_lt in H2. apply Z.eqb_eq in H3.
-  unfold NP_END, NP_OFF, NP_CAP, SNODE_SZ in *.
-  pose proof (Z_div_mod_eq_full (z - 2672) 8) as E. rewrite H3 in E. lia.
+  intros no so H. unfold pool_lay_b in H. apply andb_prop in H as [A B].
+  apply Z.leb_le in A. apply Z.leb_le in B. exact (conj A B).
 Qed.
 
-Lemma in_sp_spec : forall z, in_sp z = true -> SP_OFF <= z /\ z + SURF_SZ <= SP_END.
+(* a node / surface is a pool slot: in its pool's range, at its pool's
+   stride, and not at the address space's end (no wrap) *)
+Definition in_slot (o : ptrofs) (span sz z : Z) : bool :=
+  (Ptrofs.unsigned o <=? z) && (z <? Ptrofs.unsigned o + span) && ((z - Ptrofs.unsigned o) mod sz =? 0)
+  && (z + sz <=? Ptrofs.max_unsigned).
+Definition in_np (no : ptrofs) (z : Z) : bool := in_slot no NP_SPAN SNODE_SZ z.
+Definition in_sp (so : ptrofs) (z : Z) : bool := in_slot so SP_SPAN SURF_SZ z.
+
+Lemma in_slot_spec : forall o cap sz z, 0 < sz -> in_slot o (cap * sz) sz z = true ->
+  Ptrofs.unsigned o <= z /\ z + sz <= Ptrofs.unsigned o + cap * sz /\ z + sz <= Ptrofs.max_unsigned.
 Proof.
-  intros z H. unfold in_sp in H. apply andb_prop in H as [H H3]. apply andb_prop in H as [H1 H2].
-  apply Z.leb_le in H1. apply Z.ltb_lt in H2. apply Z.eqb_eq in H3.
-  unfold SP_END, SP_OFF, SP_CAP, SURF_SZ in *.
-  pose proof (Z_div_mod_eq_full (z - 58688) 48) as E. rewrite H3 in E. lia.
+  intros o cap sz z P H. unfold in_slot in H. apply andb_prop in H as [H H4]. apply andb_prop in H as [H H3].
+  apply andb_prop in H as [H1 H2].
+  apply Z.leb_le in H1. apply Z.ltb_lt in H2. apply Z.eqb_eq in H3. apply Z.leb_le in H4.
+  split; [ exact H1 | split; [ | exact H4 ] ].
+  pose proof (Z_div_mod_eq_full (z - Ptrofs.unsigned o) sz) as E. rewrite H3 in E.
+  set (q := (z - Ptrofs.unsigned o) / sz) in *. assert (q < cap) by nia. nia.
 Qed.
 
-Lemma sp_end_small : SP_END <= Ptrofs.max_unsigned.
-Proof. apply Z.leb_le. vm_compute. reflexivity. Qed.
+Lemma in_np_spec : forall no z, in_np no z = true ->
+  Ptrofs.unsigned no <= z /\ z + SNODE_SZ <= Ptrofs.unsigned no + NP_SPAN.
+Proof.
+  intros no z H. destruct (in_slot_spec no NP_CAP SNODE_SZ z ltac:(reflexivity) H) as (A & B & _). exact (conj A B).
+Qed.
+Lemma in_np_lim : forall no z, in_np no z = true -> z + SNODE_SZ <= Ptrofs.max_unsigned.
+Proof. intros no z H. exact (proj2 (proj2 (in_slot_spec no NP_CAP SNODE_SZ z ltac:(reflexivity) H))). Qed.
+
+Lemma in_sp_spec : forall so z, in_sp so z = true ->
+  Ptrofs.unsigned so <= z /\ z + SURF_SZ <= Ptrofs.unsigned so + SP_SPAN.
+Proof.
+  intros so z H. destruct (in_slot_spec so SP_CAP SURF_SZ z ltac:(reflexivity) H) as (A & B & _). exact (conj A B).
+Qed.
+Lemma in_sp_lim : forall so z, in_sp so z = true -> z + SURF_SZ <= Ptrofs.max_unsigned.
+Proof. intros so z H. exact (proj2 (proj2 (in_slot_spec so SP_CAP SURF_SZ z ltac:(reflexivity) H))). Qed.
+
+(* a load of either pool's bytes *)
+Definition pool_rng (no so : ptrofs) (ch : memory_chunk) (z : Z) : Prop :=
+  (Ptrofs.unsigned no <= z /\ z + size_chunk ch <= Ptrofs.unsigned no + NP_SPAN)
+  \/ (Ptrofs.unsigned so <= z /\ z + size_chunk ch <= Ptrofs.unsigned so + SP_SPAN).
 
 Lemma uadd_small : forall o d, 0 <= d -> Ptrofs.unsigned o + d <= Ptrofs.max_unsigned ->
   Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr d)) = Ptrofs.unsigned o + d.
@@ -508,16 +537,16 @@ Qed.
 
 (* a list from a partition head: sSurfaceNodePool slots of the pools'
    block P, ending in NULL *)
-Fixpoint swalk (P : block) (m : mem) (fuel : nat) (v : val) : option (list val) :=
+Fixpoint swalk (P : block) (no : ptrofs) (m : mem) (fuel : nat) (v : val) : option (list val) :=
   match fuel with
   | O => None
   | S f =>
       match v with
       | Vptr b o =>
-          if Pos.eqb b P && in_np (Ptrofs.unsigned o) then
+          if Pos.eqb b P && in_np no (Ptrofs.unsigned o) then
             match CM.load Mint32 m b (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr FloorList.SN_SURF))),
                   CM.load Mint32 m b (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr FloorList.SN_NEXT))) with
-            | Some s, Some nx => option_map (cons s) (swalk P m f nx)
+            | Some s, Some nx => option_map (cons s) (swalk P no m f nx)
             | _, _ => None
             end
           else None
@@ -526,35 +555,35 @@ Fixpoint swalk (P : block) (m : mem) (fuel : nat) (v : val) : option (list val) 
       end
   end.
 
-Lemma swalk_on_list : forall P m hd s, FloorList.on_list m hd s ->
-  forall f l, swalk P m f hd = Some l -> In s l.
+Lemma swalk_on_list : forall P no m hd s, FloorList.on_list m hd s ->
+  forall f l, swalk P no m f hd = Some l -> In s l.
 Proof.
-  intros P m hd s H. induction H as [bn on s Hl | bn on nx s Hl Ho IH]; intros f l Hw;
+  intros P no m hd s H. induction H as [bn on s Hl | bn on nx s Hl Ho IH]; intros f l Hw;
     (destruct f as [| f]; [ discriminate Hw | ]); cbn [swalk] in Hw;
-    (destruct (Pos.eqb bn P && in_np (Ptrofs.unsigned on)); [ | discriminate Hw ]);
+    (destruct (Pos.eqb bn P && in_np no (Ptrofs.unsigned on)); [ | discriminate Hw ]);
     cbn [Mem.loadv] in Hl; rewrite !CM.load_eq in Hw.
   - rewrite Hl in Hw.
     destruct (Mem.load Mint32 m bn (Ptrofs.unsigned (Ptrofs.add on (Ptrofs.repr FloorList.SN_NEXT)))); [ | discriminate Hw ].
-    destruct (swalk P m f _); [ | discriminate Hw ]. cbn in Hw. injection Hw as <-. left. reflexivity.
+    destruct (swalk P no m f _); [ | discriminate Hw ]. cbn in Hw. injection Hw as <-. left. reflexivity.
   - rewrite Hl in Hw.
     destruct (Mem.load Mint32 m bn (Ptrofs.unsigned (Ptrofs.add on (Ptrofs.repr FloorList.SN_SURF)))); [ | discriminate Hw ].
-    destruct (swalk P m f nx) as [l'|] eqn:Hw'; [ | discriminate Hw ]. cbn in Hw. injection Hw as <-.
+    destruct (swalk P no m f nx) as [l'|] eqn:Hw'; [ | discriminate Hw ]. cbn in Hw. injection Hw as <-.
     right. exact (IH f l' Hw').
 Qed.
 
 (* the walk reads only the node pool's range of P *)
-Lemma swalk_ext : forall P m m',
-  (forall ch z, NP_OFF <= z -> z + size_chunk ch <= NP_END -> Mem.load ch m' P z = Mem.load ch m P z) ->
-  forall f v, swalk P m' f v = swalk P m f v.
+Lemma swalk_ext : forall P no m m',
+  (forall ch z, Ptrofs.unsigned no <= z -> z + size_chunk ch <= Ptrofs.unsigned no + NP_SPAN -> Mem.load ch m' P z = Mem.load ch m P z) ->
+  forall f v, swalk P no m' f v = swalk P no m f v.
 Proof.
-  intros P m m' K. induction f as [| f IH]; intros v; [ reflexivity | ]. cbn [swalk].
+  intros P no m m' K. induction f as [| f IH]; intros v; [ reflexivity | ]. cbn [swalk].
   destruct v; try reflexivity.
   destruct (Pos.eqb b P) eqn:E; [ | reflexivity ].
-  destruct (in_np (Ptrofs.unsigned i)) eqn:N; [ | reflexivity ]. cbn [andb].
-  apply Pos.eqb_eq in E. subst b. destruct (in_np_spec _ N) as (N1 & N2).
-  pose proof sp_end_small as Sm. pose proof (Ptrofs.unsigned_range i) as R.
+  destruct (in_np no (Ptrofs.unsigned i)) eqn:N; [ | reflexivity ]. cbn [andb].
+  apply Pos.eqb_eq in E. subst b. destruct (in_np_spec _ _ N) as (N1 & N2).
+  pose proof (in_np_lim _ _ N) as Sm. pose proof (Ptrofs.unsigned_range i) as R.
   unfold FloorList.SN_SURF, FloorList.SN_NEXT.
-  rewrite !uadd_small by (unfold NP_END, SP_END, NP_OFF, NP_CAP, SNODE_SZ, SP_OFF, SP_CAP, SURF_SZ in *; lia).
+  rewrite !uadd_small by (unfold SNODE_SZ in *; lia).
   rewrite !CM.load_eq, !K by (cbn [size_chunk]; unfold SNODE_SZ in N2; lia).
   destruct (Mem.load Mint32 m P (Ptrofs.unsigned i + 4)); [ | reflexivity ].
   destruct (Mem.load Mint32 m P (Ptrofs.unsigned i + 0)); [ | reflexivity ].
@@ -563,8 +592,8 @@ Qed.
 
 Definition ANGV : list Z := [35; 36; 37].   (* oAngleVelPitch / Yaw / Roll *)
 
-Definition surf_obj_at (P pool : block) (m : mem) (s : val) : Prop :=
-  exists o, s = Vptr P o /\ in_sp (Ptrofs.unsigned o) = true
+Definition surf_obj_at (P : block) (so : ptrofs) (pool : block) (m : mem) (s : val) : Prop :=
+  exists o, s = Vptr P o /\ in_sp so (Ptrofs.unsigned o) = true
     /\ (Mem.load Mint32 m P (Ptrofs.unsigned o + S_OBJ) = Some (Vint Int.zero)
         \/ exists k, 0 <= k < NSLOT
              /\ Mem.load Mint32 m P (Ptrofs.unsigned o + S_OBJ) = Some (slot_v pool k)
@@ -579,12 +608,13 @@ Definition surf_obj_at (P pool : block) (m : mem) (s : val) : Prop :=
    definer's 6144 bytes and no Clight run grows a block's permissions
    (part_cells below, checked at boot from Generic.MaxPerm). *)
 Definition surf_obj_ok (ge : genv) (pool : block) (m : mem) : Prop :=
-  exists P, Ple (Genv.genv_next ge) P
-    /\ gcell ge surface_load._sSurfacePool Mint32 (Vptr P (Ptrofs.repr SP_OFF)) m
-    /\ gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr P (Ptrofs.repr NP_OFF)) m
+  exists P no so, Ple (Genv.genv_next ge) P
+    /\ gcell ge surface_load._sSurfacePool Mint32 (Vptr P so) m
+    /\ gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr P no) m
+    /\ pool_lay no so
     /\ forall id bp z hd, In id FloorList.part_ids -> Genv.find_symbol ge id = Some bp ->
          Mem.load Mint32 m bp z = Some hd ->
-         exists l, swalk P m SFUEL hd = Some l /\ Forall (surf_obj_at P pool m) l.
+         exists l, swalk P no m SFUEL hd = Some l /\ Forall (surf_obj_at P so pool m) l.
 
 (* a partition word is one of its 1536 cells: what the boot witness's
    memories satisfy (a partition is 6144 bytes, StartTerrain.part_bound,
@@ -602,27 +632,27 @@ Definition surf_gids : list ident :=
 Lemma surf_obj_ok_ext : forall (ge : genv) pool m m',
   (forall id b, In id surf_gids -> Genv.find_symbol ge id = Some b ->
      forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
-  (forall P, Ple (Genv.genv_next ge) P ->
-     gcell ge surface_load._sSurfacePool Mint32 (Vptr P (Ptrofs.repr SP_OFF)) m ->
-     gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr P (Ptrofs.repr NP_OFF)) m ->
-     forall ch z, (NP_OFF <= z /\ z + size_chunk ch <= NP_END) \/ (SP_OFF <= z /\ z + size_chunk ch <= SP_END) ->
+  (forall P no so, Ple (Genv.genv_next ge) P ->
+     gcell ge surface_load._sSurfacePool Mint32 (Vptr P so) m ->
+     gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr P no) m ->
+     forall ch z, pool_rng no so ch z ->
      Mem.load ch m' P z = Mem.load ch m P z) ->
   (forall k j, 0 <= k < NSLOT -> In j ANGV ->
      Mem.load Mint32 m' pool (k * OSZ + RAW_OFF + 4 * j) = Mem.load Mint32 m pool (k * OSZ + RAW_OFF + 4 * j)) ->
   surf_obj_ok ge pool m -> surf_obj_ok ge pool m'.
 Proof.
-  intros ge pool m m' KG KP KA (P & HP & G1 & G2 & W).
+  intros ge pool m m' KG KP KA (P & no & so & HP & G1 & G2 & LY & W).
   assert (Kc : forall id ch v, In id surf_gids -> gcell ge id ch v m -> gcell ge id ch v m').
   { intros id ch v Hin (b & Hs & L). exists b. rewrite (KG id b Hin Hs). exact (conj Hs L). }
-  pose proof (KP P HP G1 G2) as KR.
-  exists P. split; [ exact HP | split; [ apply Kc; [ cbn; auto | exact G1 ] | split; [ apply Kc; [ cbn; auto | exact G2 ] | ] ] ].
+  pose proof (KP P no so HP G1 G2) as KR.
+  exists P, no, so. split; [ exact HP | split; [ apply Kc; [ cbn; auto | exact G1 ] | split; [ apply Kc; [ cbn; auto | exact G2 ] | split; [ exact LY | ] ] ] ].
   intros id bp z hd Hin Hs L.
   rewrite (KG id bp ltac:(cbn [surf_gids]; right; right; exact Hin) Hs) in L.
   destruct (W id bp z hd Hin Hs L) as (l & Hw & F).
-  exists l. rewrite (swalk_ext P m m' (fun ch z H1 H2 => KR ch z (or_introl (conj H1 H2)))). split; [ exact Hw | ].
+  exists l. rewrite (swalk_ext P no m m' (fun ch z H1 H2 => KR ch z (or_introl (conj H1 H2)))). split; [ exact Hw | ].
   refine (Forall_impl _ _ F). intros s (o & -> & N & H).
   exists o. split; [ reflexivity | split; [ exact N | ] ].
-  destruct (in_sp_spec _ N) as (N1 & N2).
+  destruct (in_sp_spec _ _ N) as (N1 & N2).
   rewrite (KR Mint32 (Ptrofs.unsigned o + S_OBJ)) by (right; cbn [size_chunk]; unfold S_OBJ, SURF_SZ in *; lia).
   destruct H as [H | (k & Hk & Lk & A)]; [ left; exact H | right ].
   exists k. split; [ exact Hk | split; [ exact Lk | ] ]. intros j' Hj'. rewrite (KA k j' Hk Hj'). exact (A j' Hj').
@@ -1598,8 +1628,8 @@ Qed.
 (*   RESP  a listed slot's respawnInfoType is an int; type 1 aims at      *)
 (*         gPlayerSpawnInfos' behaviorArg (+16, Mario's) or at one of the *)
 (*         area's eight SpawnInfo behaviorArg cells in the main-pool block *)
-(*         (sSurfacePool's block, SI_OFFS: the level pool's eight          *)
-(*         SpawnInfos + 16, under the node pool at NP_OFF, as the real     *)
+(*         (sSurfacePool's block, SI_DS: the level pool's eight            *)
+(*         SpawnInfos + 16, just under the node pool, as the real          *)
 (*         entry run lays them out, 2026-11-03); type 2 at a macro entry's *)
 (*         params word                                                     *)
 (*         (wmotr_seg7_macro_objs + 10 i + 8, i < 26).  TRUTH: the pair   *)
@@ -1637,15 +1667,21 @@ Definition mact_ok (ge : genv) (pool gmo : block) (m : mem) : Prop :=
               (exists o, Mem.load Mint32 m pool (k * OSZ + O_STK + 4 * n) = Some (Vptr b o))
               \/ (exists c, Mem.load Mint32 m pool (k * OSZ + O_STK + 4 * n) = Some (Vint c)))).
 
-Definition SI_OFFS : list Z := [2364; 2444; 2476; 2508; 2540; 2572; 2604; 2636].
+(* the eight SpawnInfo behaviorArg cells, by their distance below the node
+   pool (2026-12-24; they were absolute offsets of the boot run).  The level
+   script allocates the SpawnInfos last in the level pool, the pool is then
+   shrunk to its end, and sSurfaceNodePool is the next allocation.  OPEN: the
+   distances hold on a real entry up to the level pool's 16-byte end padding
+   (at most 12 bytes), which the skipped geo layouts decide *)
+Definition SI_DS : list Z := [308; 228; 196; 164; 132; 100; 68; 36].
 Definition MAC_OFFS : list Z := map (fun i => 10 * Z.of_nat i + 8) (seq 0 26).
 
 Definition resp_ok (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   exists t, Mem.load Mint16signed m pool (k * OSZ + O_RTYPE) = Some (Vint t)
     /\ (Int.unsigned t = 1 -> exists b o, Mem.load Mint32 m pool (k * OSZ + O_RINFO) = Some (Vptr b o)
           /\ ((Genv.find_symbol ge area._gPlayerSpawnInfos = Some b /\ Ptrofs.unsigned o = 16)
-              \/ (gcell ge surface_load._sSurfacePool Mint32 (Vptr b (Ptrofs.repr SP_OFF)) m
-                  /\ In (Ptrofs.unsigned o) SI_OFFS)))
+              \/ (exists no, gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr b no) m
+                  /\ In (Ptrofs.unsigned no - Ptrofs.unsigned o) SI_DS)))
     /\ (Int.unsigned t = 2 -> exists b o, Mem.load Mint32 m pool (k * OSZ + O_RINFO) = Some (Vptr b o)
           /\ Genv.find_symbol ge wmotr_level_data._wmotr_seg7_macro_objs = Some b
           /\ In (Ptrofs.unsigned o) MAC_OFFS).
@@ -1673,22 +1709,22 @@ Definition gfx_ok (ge : genv) (pool : block) (m : mem) : Prop :=
 (*   over memories Pobj allowed.  unload_deactivated_objects calls         *)
 (*   set_object_respawn_info_bits on a deactivated slot without            *)
 (*   OBJ_FLAG_PERSISTENT_RESPAWN; for respawnInfoType 1 it ORs 0xFF00 into  *)
-(*   a SpawnInfo behaviorArg cell of the main-pool block P (SI_OFFS,       *)
+(*   a SpawnInfo behaviorArg cell of the main-pool block P (SI_DS,         *)
 (*   ow_resp).  Nothing pinned where m->wall / m->ceil / m->floor          *)
 (*   point (PhiW's ffw asks only a dynamic block off the frame's regions), *)
 (*   so a memory with m->floor = P + 2338, whose s16 "type" reads the low  *)
 (*   half of a behaviorArg (0, a WMotR type), met every premise, and the   *)
 (*   OR breaks wmotr_world's surface_ok.                                    *)
-(*   REPAIRED by MSURF: each of the three cells is NULL or points into a   *)
+(*   REPAIRED by MSURF: the floor cell is NULL or points into a            *)
 (*   block other than P, or into P at a surface-pool slot                  *)
-(*   P + [SP_OFF, SP_END) at the pool's stride (in_sp).  Unload's only     *)
+(*   at the pool's stride (in_sp).  Unload's only                          *)
 (*   store into a dynamic block is the respawn OR into P off the surface   *)
 (*   pool, so this is what the repair needs.                               *)
 (*   TRUTH (in play): the cells are written only with find_floor /         *)
 (*   find_ceil / find_wall_collisions results or NULL, and every surface   *)
 (*   those return is on a partition list, static or dynamic;               *)
 (*   alloc_surface takes every surface, static ones included               *)
-(*   (load_area_terrain), from sSurfacePool = P + SP_OFF (surface_load.c   *)
+(*   (load_area_terrain), from sSurfacePool (surface_load.c                *)
 (*   alloc_surface; the lists' surfaces are in_sp by surf_obj_ok): the     *)
 (*   in_sp arm.  Since 2026-11-03 the boot witness's cells are the real    *)
 (*   init_mario's (StartTerrain.entry: wall = ceil = NULL, floor = the     *)
@@ -1698,14 +1734,19 @@ Definition gfx_ok (ge : genv) (pool : block) (m : mem) : Prop :=
 (*   on the boot witness (ow_chk, m11).  It reads three gMarioStates      *)
 (*   cells and sSurfacePool only: no slot.                                 *)
 (* ---------------------------------------------------------------------- *)
-Definition MSURF : list Z := [WALL_OFF; CEIL_OFF; FLOOR_OFF].
+(* 2026-12-24: the floor only (docs/anim-layout-plan.md 3.6).  FOUND: the
+   wall and ceiling arms are false on a real entry -- init_mario stores
+   neither cell, so they can be the last level's stale surfaces, at another
+   offset of P -- and nothing needs them (WMotRWorld.wall_ok / ceil_ok are
+   True) *)
+Definition MSURF : list Z := [FLOOR_OFF].
 
 Definition msurf_ok (ge : genv) (bm : block) (m : mem) : Prop :=
   forall z v, In z MSURF -> Mem.load Mint32 m bm z = Some v ->
     v = Vint Int.zero
     \/ exists b o, v = Vptr b o
-         /\ forall P, gcell ge surface_load._sSurfacePool Mint32 (Vptr P (Ptrofs.repr SP_OFF)) m ->
-              b <> P \/ in_sp (Ptrofs.unsigned o) = true.
+         /\ forall P so, gcell ge surface_load._sSurfacePool Mint32 (Vptr P so) m ->
+              b <> P \/ in_sp so (Ptrofs.unsigned o) = true.
 
 (* ---------------------------------------------------------------------- *)
 (* 3g. Parents (2026-11-03, for BhvStep's PARENT_BIT_CLEAR row, row 51).   *)
@@ -1931,13 +1972,13 @@ Definition sp_vm (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
    mv (so a keeper keeps the two halves separately: the walk exactly as
    surf_obj_ok_ext keeps surf_obj_ok, the VM cells as slot fields) *)
 Definition cls_surf_at (ge : genv) (pool : block) (mw mv : mem) : Prop :=
-  forall P id bp z hd l o k,
+  forall P no so id bp z hd l o k,
     Ple (Genv.genv_next ge) P ->
-    gcell ge surface_load._sSurfacePool Mint32 (Vptr P (Ptrofs.repr SP_OFF)) mw ->
-    gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr P (Ptrofs.repr NP_OFF)) mw ->
+    gcell ge surface_load._sSurfacePool Mint32 (Vptr P so) mw ->
+    gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr P no) mw ->
     In id FloorList.part_ids -> Genv.find_symbol ge id = Some bp ->
-    Mem.load Mint32 mw bp z = Some hd -> swalk P mw SFUEL hd = Some l ->
-    In (Vptr P o) l -> in_sp (Ptrofs.unsigned o) = true -> 0 <= k < NSLOT ->
+    Mem.load Mint32 mw bp z = Some hd -> swalk P no mw SFUEL hd = Some l ->
+    In (Vptr P o) l -> in_sp so (Ptrofs.unsigned o) = true -> 0 <= k < NSLOT ->
     Mem.load Mint32 mw P (Ptrofs.unsigned o + S_OBJ) = Some (slot_v pool k) ->
     sp_vm ge pool mv k.
 
@@ -1952,24 +1993,24 @@ Definition cls_ok (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Pr
 Lemma cls_surf_ext : forall (ge : genv) pool m m' mv,
   (forall id b, In id surf_gids -> Genv.find_symbol ge id = Some b ->
      forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
-  (forall P, Ple (Genv.genv_next ge) P ->
-     gcell ge surface_load._sSurfacePool Mint32 (Vptr P (Ptrofs.repr SP_OFF)) m ->
-     gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr P (Ptrofs.repr NP_OFF)) m ->
-     forall ch z, (NP_OFF <= z /\ z + size_chunk ch <= NP_END) \/ (SP_OFF <= z /\ z + size_chunk ch <= SP_END) ->
+  (forall P no so, Ple (Genv.genv_next ge) P ->
+     gcell ge surface_load._sSurfacePool Mint32 (Vptr P so) m ->
+     gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr P no) m ->
+     forall ch z, pool_rng no so ch z ->
      Mem.load ch m' P z = Mem.load ch m P z) ->
   cls_surf_at ge pool m mv -> cls_surf_at ge pool m' mv.
 Proof.
-  intros ge pool m m' mv KG KP C P id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
+  intros ge pool m m' mv KG KP C P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
   assert (Kc : forall id ch v, In id surf_gids -> gcell ge id ch v m' -> gcell ge id ch v m).
   { intros id' ch v Hin' (b & Hs' & L'). exists b. rewrite <- (KG id' b Hin' Hs'). exact (conj Hs' L'). }
   pose proof (Kc surface_load._sSurfacePool _ _ ltac:(cbn; auto) G1) as G1'.
   pose proof (Kc surface_load._sSurfaceNodePool _ _ ltac:(cbn; auto) G2) as G2'.
-  pose proof (KP P HP G1' G2') as KR.
+  pose proof (KP P no so HP G1' G2') as KR.
   rewrite (KG id bp ltac:(cbn [surf_gids]; right; right; exact Hin) Hs) in L.
-  rewrite (swalk_ext P m m' (fun ch z H1 H2 => KR ch z (or_introl (conj H1 H2)))) in Hw.
-  destruct (in_sp_spec _ N) as (N1 & N2).
+  rewrite (swalk_ext P no m m' (fun ch z H1 H2 => KR ch z (or_introl (conj H1 H2)))) in Hw.
+  destruct (in_sp_spec _ _ N) as (N1 & N2).
   rewrite (KR Mint32 (Ptrofs.unsigned o + S_OBJ)) in Lo by (right; cbn [size_chunk]; unfold S_OBJ, SURF_SZ in *; lia).
-  exact (C P id bp z hd l o k HP G1' G2' Hin Hs L Hw Ho N Hk Lo).
+  exact (C P no so id bp z hd l o k HP G1' G2' Hin Hs L Hw Ho N Hk Lo).
 Qed.
 
 (* ---------------------------------------------------------------------- *)
@@ -3051,14 +3092,23 @@ Proof.
   apply veqb_eq in H. subst w. exists b. split; [ exact Hs | exact L ].
 Qed.
 
+(* the offset a global's pointer cell holds *)
+Definition ptr_of (ge : genv) (id : ident) (m : mem) : option ptrofs :=
+  match Genv.find_symbol ge id with
+  | Some s => match CM.load Mint32 m s 0 with Some (Vptr _ o) => Some o | _ => None end
+  | None => None
+  end.
+
 Definition spool_b (ge : genv) (m : mem) : bool :=
   match Genv.find_symbol ge surface_load._sSurfacePool with
   | Some sp =>
       match CM.load Mint32 m sp 0 with
-      | Some (Vptr P _) =>
+      | Some (Vptr P so) =>
           Pos.leb (Genv.genv_next ge) P
-          && gcell_b ge surface_load._sSurfacePool Mint32 (Vptr P (Ptrofs.repr SP_OFF)) m
-          && gcell_b ge surface_load._sSurfaceNodePool Mint32 (Vptr P (Ptrofs.repr NP_OFF)) m
+          && gcell_b ge surface_load._sSurfacePool Mint32 (Vptr P so) m
+          && match ptr_of ge surface_load._sSurfaceNodePool m with
+             | Some no => gcell_b ge surface_load._sSurfaceNodePool Mint32 (Vptr P no) m
+             | None => false end
           && gcell_b ge surface_load._sSurfacePoolSize Mint16signed (Vint (Int.repr SP_CAP)) m
           && gcell_b ge surface_load._gNumStaticSurfaces Mint32 (Vint (Int.repr NS)) m
           && gcell_b ge surface_load._gNumStaticSurfaceNodes Mint32 (Vint (Int.repr NN)) m
@@ -3071,18 +3121,19 @@ Lemma spool_b_sound : forall ge m, spool_b ge m = true -> spool_ok ge m.
 Proof.
   intros ge m H. unfold spool_b in H.
   destruct (Genv.find_symbol ge surface_load._sSurfacePool) as [sp|]; [ | discriminate H ].
-  destruct (CM.load Mint32 m sp 0) as [[| | | | | P o]|]; try discriminate H.
+  destruct (CM.load Mint32 m sp 0) as [[| | | | | P so]|]; try discriminate H.
   apply andb_prop in H as [H H5]. apply andb_prop in H as [H H4]. apply andb_prop in H as [H H3].
   apply andb_prop in H as [H H2]. apply andb_prop in H as [H0 H1].
-  exists P. split; [ apply Pos.leb_le in H0; exact H0 | ].
+  destruct (ptr_of ge surface_load._sSurfaceNodePool m) as [no|]; [ | discriminate H2 ].
+  exists P, no, so. split; [ apply Pos.leb_le in H0; exact H0 | ].
   exact (conj (gcell_b_sound _ _ _ _ _ H1) (conj (gcell_b_sound _ _ _ _ _ H2)
           (conj (gcell_b_sound _ _ _ _ _ H3) (conj (gcell_b_sound _ _ _ _ _ H4) (gcell_b_sound _ _ _ _ _ H5))))).
 Qed.
 
-Definition surf_obj_at_b (P pool : block) (m : mem) (s : val) : bool :=
+Definition surf_obj_at_b (P : block) (so : ptrofs) (pool : block) (m : mem) (s : val) : bool :=
   match s with
   | Vptr b o =>
-      Pos.eqb b P && in_sp (Ptrofs.unsigned o)
+      Pos.eqb b P && in_sp so (Ptrofs.unsigned o)
       && match CM.load Mint32 m b (Ptrofs.unsigned o + S_OBJ) with
          | Some (Vint i) => Int.eq i Int.zero
          | Some (Vptr pb po) =>
@@ -3096,9 +3147,9 @@ Definition surf_obj_at_b (P pool : block) (m : mem) (s : val) : bool :=
   | _ => false
   end.
 
-Lemma surf_obj_at_b_sound : forall P pool m s, surf_obj_at_b P pool m s = true -> surf_obj_at P pool m s.
+Lemma surf_obj_at_b_sound : forall P so pool m s, surf_obj_at_b P so pool m s = true -> surf_obj_at P so pool m s.
 Proof.
-  intros P pool m s H. destruct s as [| | | | | b o]; try discriminate H.
+  intros P so pool m s H. destruct s as [| | | | | b o]; try discriminate H.
   cbn [surf_obj_at_b] in H. apply andb_prop in H as [H0 H]. apply andb_prop in H0 as [Hb0 Hn].
   apply Pos.eqb_eq in Hb0. subst b.
   exists o. split; [ reflexivity | split; [ exact Hn | ] ]. rewrite CM.load_eq in H.
@@ -3116,20 +3167,23 @@ Definition surf_b (ge : genv) (pool : block) (m : mem) : bool :=
   match Genv.find_symbol ge surface_load._sSurfaceNodePool with
   | Some nb =>
       match CM.load Mint32 m nb 0 with
-      | Some (Vptr P _) =>
+      | Some (Vptr P no) =>
+          match ptr_of ge surface_load._sSurfacePool m with None => false | Some so =>
           Pos.leb (Genv.genv_next ge) P
-          && gcell_b ge surface_load._sSurfacePool Mint32 (Vptr P (Ptrofs.repr SP_OFF)) m
-          && gcell_b ge surface_load._sSurfaceNodePool Mint32 (Vptr P (Ptrofs.repr NP_OFF)) m
+          && gcell_b ge surface_load._sSurfacePool Mint32 (Vptr P so) m
+          && gcell_b ge surface_load._sSurfaceNodePool Mint32 (Vptr P no) m
+          && pool_lay_b no so
           && forallb (fun id =>
                match Genv.find_symbol ge id with
                | Some bp =>
                    forallb (fun j => match CM.load Mint32 m bp (4 * Z.of_nat j) with
-                                     | Some hd => match swalk P m SFUEL hd with
-                                                  | Some l => forallb (surf_obj_at_b P pool m) l
+                                     | Some hd => match swalk P no m SFUEL hd with
+                                                  | Some l => forallb (surf_obj_at_b P so pool m) l
                                                   | None => false end
                                      | None => true end) (seq 0 PCELLS)
                | None => false
                end) FloorList.part_ids
+          end
       | _ => false
       end
   | None => false
@@ -3139,10 +3193,12 @@ Lemma surf_b_sound : forall ge pool m, part_cells ge m -> surf_b ge pool m = tru
 Proof.
   intros ge pool m PC H. unfold surf_b in H.
   destruct (Genv.find_symbol ge surface_load._sSurfaceNodePool) as [nb|]; [ | discriminate H ].
-  destruct (CM.load Mint32 m nb 0) as [[| | | | | P po]|]; try discriminate H.
-  apply andb_prop in H as [H H3]. apply andb_prop in H as [H H2]. apply andb_prop in H as [H0 H1].
-  exists P. split; [ apply Pos.leb_le in H0; exact H0 | ].
-  split; [ exact (gcell_b_sound _ _ _ _ _ H1) | split; [ exact (gcell_b_sound _ _ _ _ _ H2) | ] ].
+  destruct (CM.load Mint32 m nb 0) as [[| | | | | P no]|]; try discriminate H.
+  destruct (ptr_of ge surface_load._sSurfacePool m) as [so|]; [ | discriminate H ].
+  apply andb_prop in H as [H H3]. apply andb_prop in H as [H Hly]. apply andb_prop in H as [H H2]. apply andb_prop in H as [H0 H1].
+  exists P, no, so. split; [ apply Pos.leb_le in H0; exact H0 | ].
+  split; [ exact (gcell_b_sound _ _ _ _ _ H1) | split; [ exact (gcell_b_sound _ _ _ _ _ H2)
+    | split; [ exact (pool_lay_b_sound _ _ Hly) | ] ] ].
   intros id bp z hd Hin Hs L.
   pose proof (PC id bp z hd Hin Hs L) as Bz.
   destruct (Mem.load_valid_access _ _ _ _ _ L) as (_ & (q & Eq)). cbn [align_chunk] in Eq.
@@ -3156,9 +3212,9 @@ Proof.
   pose proof (proj1 (forallb_forall _ _) H3 id Hin) as H4. cbv beta in H4. rewrite Hs in H4.
   pose proof (proj1 (forallb_forall _ _) H4 j (proj2 (in_seq PCELLS 0 j) (conj (Nat.le_0_l j) Hj))) as H5.
   cbv beta in H5. rewrite CM.load_eq, L in H5.
-  destruct (swalk P m SFUEL hd) as [l|]; [ | discriminate H5 ].
+  destruct (swalk P no m SFUEL hd) as [l|]; [ | discriminate H5 ].
   exists l. split; [ reflexivity | ]. apply Forall_forall. intros s Hs'.
-  exact (surf_obj_at_b_sound _ _ _ _ (proj1 (forallb_forall _ _) H5 s Hs')).
+  exact (surf_obj_at_b_sound _ _ _ _ _ (proj1 (forallb_forall _ _) H5 s Hs')).
 Qed.
 
 Definition coll_b (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : bool :=
@@ -3448,8 +3504,14 @@ Definition resp_b (ge : genv) (pool : block) (m : mem) (k : Z) : bool :=
        || match ld32 m pool (k * OSZ + O_RINFO) with
           | Some (Vptr b o) =>
               (sym_is ge area._gPlayerSpawnInfos b && Z.eqb (Ptrofs.unsigned o) 16)
-              || (gcell_b ge surface_load._sSurfacePool Mint32 (Vptr b (Ptrofs.repr SP_OFF)) m
-                  && existsb (Z.eqb (Ptrofs.unsigned o)) SI_OFFS)
+              || match Genv.find_symbol ge surface_load._sSurfaceNodePool with
+                 | Some s => match CM.load Mint32 m s 0 with
+                             | Some (Vptr b' no) =>
+                                 Pos.eqb b' b && existsb (Z.eqb (Ptrofs.unsigned no - Ptrofs.unsigned o)) SI_DS
+                             | _ => false
+                             end
+                 | None => false
+                 end
           | _ => false
           end)
       && (negb (Z.eqb (Int.unsigned t) 2)
@@ -3481,9 +3543,13 @@ Proof.
   - intros Et. rewrite Et in H1. cbn [Z.eqb negb orb Pos.eqb] in H1.
     destruct (Mem.load Mint32 m pool (k * OSZ + O_RINFO)) as [[| | | | | b o]|]; try discriminate H1.
     exists b, o. split; [ reflexivity | ].
-    apply orb_true_iff in H1 as [H1 | H1]; apply andb_prop in H1 as [A B]; [ left | right ].
-    + split; [ exact (sym_is_sound _ _ _ A) | apply Z.eqb_eq; exact B ].
-    + split; [ exact (gcell_b_sound _ _ _ _ _ A) | exact (existsb_eqb_in _ _ B) ].
+    apply orb_true_iff in H1 as [H1 | H1]; [ left | right ].
+    + apply andb_prop in H1 as [A B]. split; [ exact (sym_is_sound _ _ _ A) | apply Z.eqb_eq; exact B ].
+    + destruct (Genv.find_symbol ge surface_load._sSurfaceNodePool) as [s|] eqn:Hs; [ | discriminate H1 ].
+      rewrite CM.load_eq in H1.
+      destruct (Mem.load Mint32 m s 0) as [[| | | | | b' no]|] eqn:Ls; try discriminate H1.
+      apply andb_prop in H1 as [A B]. apply Pos.eqb_eq in A. subst b'.
+      exists no. split; [ exists s; exact (conj Hs Ls) | exact (existsb_eqb_in _ _ B) ].
   - intros Et. rewrite Et in H2. cbn [Z.eqb negb orb Pos.eqb] in H2.
     destruct (Mem.load Mint32 m pool (k * OSZ + O_RINFO)) as [[| | | | | b o]|]; try discriminate H2.
     exists b, o. split; [ reflexivity | ].
@@ -3549,7 +3615,7 @@ Definition msurf_b (ge : genv) (bm : block) (m : mem) : bool :=
                     | Some (Vptr b o) =>
                         match Genv.find_symbol ge surface_load._sSurfacePool with
                         | Some s => match ld32 m s 0 with
-                                    | Some (Vptr P _) => negb (Pos.eqb b P) || in_sp (Ptrofs.unsigned o)
+                                    | Some (Vptr P so) => negb (Pos.eqb b P) || in_sp so (Ptrofs.unsigned o)
                                     | _ => true
                                     end
                         | None => true
@@ -3563,7 +3629,7 @@ Proof.
   unfold ld32 in Hc. rewrite CM.load_eq, L in Hc.
   destruct v as [| i | | | | P o]; try discriminate Hc.
   - left. apply Int.same_if_eq in Hc. subst i. reflexivity.
-  - right. exists P, o. split; [ reflexivity | ]. intros Q (s & Hs & Ls).
+  - right. exists P, o. split; [ reflexivity | ]. intros Q so (s & Hs & Ls).
     rewrite Hs in Hc. unfold ld32 in Hc. rewrite CM.load_eq, Ls in Hc.
     apply orb_true_iff in Hc as [Hc | Hc]; [ left | right; exact Hc ].
     intros E. subst Q. rewrite Pos.eqb_refl in Hc. discriminate Hc.
@@ -3751,12 +3817,12 @@ Section Chk3h.
     match Genv.find_symbol ge surface_load._sSurfaceNodePool with
     | Some nb =>
         match CM.load Mint32 m nb 0 with
-        | Some (Vptr P _) =>
+        | Some (Vptr P no) =>
             forallb (fun id =>
               match Genv.find_symbol ge id with
               | Some bp =>
                   forallb (fun j => match CM.load Mint32 m bp (4 * Z.of_nat j) with
-                                    | Some hd => match swalk P m SFUEL hd with
+                                    | Some hd => match swalk P no m SFUEL hd with
                                                  | Some l => forallb (owner_b vt sp P) l
                                                  | None => true end
                                     | None => true end) (seq 0 PCELLS)
@@ -3780,7 +3846,7 @@ Section Chk3h.
       apply orb_true_iff in E as [E | E]; [ | exact (sp_b_sound k E) ].
       exfalso. apply negb_true_iff in E. apply orb_false_iff in E as [E1 E2].
       apply Z.eqb_neq in E1. apply Z.eqb_neq in E2. destruct Ht'; contradiction.
-    - intros P id bp z hd l o k _ _ (nb & Hnb & Lnb) Hin Hsy L Hw Ho _ Hk Lo.
+    - intros P no so id bp z hd l o k _ _ (nb & Hnb & Lnb) Hin Hsy L Hw Ho _ Hk Lo.
       unfold cls_surf_b in Hs. rewrite Hnb, CM.load_eq, Lnb in Hs.
       pose proof (PC id bp z hd Hin Hsy L) as Bz.
       destruct (Mem.load_valid_access _ _ _ _ _ L) as (_ & (q & Eq)). cbn [align_chunk] in Eq.

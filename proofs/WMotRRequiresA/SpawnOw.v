@@ -247,13 +247,13 @@ Definition spawned (pool : block) (m : mem) (k : Z) (bsc : block) : Prop :=
 
 (* nothing obj_w reads still names the free slot k *)
 Definition no_surf_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
-  forall P id bp z hd l o,
+  forall P no so id bp z hd l o,
     Ple (Genv.genv_next ge) P ->
-    OW.gcell ge surface_load._sSurfacePool Mint32 (Vptr P (Ptrofs.repr OW.SP_OFF)) m ->
-    OW.gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr P (Ptrofs.repr OW.NP_OFF)) m ->
+    OW.gcell ge surface_load._sSurfacePool Mint32 (Vptr P so) m ->
+    OW.gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr P no) m ->
     In id FloorList.part_ids -> Genv.find_symbol ge id = Some bp ->
-    Mem.load Mint32 m bp z = Some hd -> OW.swalk P m OW.SFUEL hd = Some l ->
-    In (Vptr P o) l -> OW.in_sp (Ptrofs.unsigned o) = true ->
+    Mem.load Mint32 m bp z = Some hd -> OW.swalk P no m OW.SFUEL hd = Some l ->
+    In (Vptr P o) l -> OW.in_sp so (Ptrofs.unsigned o) = true ->
     Mem.load Mint32 m P (Ptrofs.unsigned o + OW.S_OBJ) <> Some (OW.slot_v pool k).
 
 (* a slot with bhvRedCoin's behavior at coin #2's position: obj_w's coin2_at
@@ -462,7 +462,7 @@ Proof.
   - intros j Hj. apply Inw in Hj as [-> | Hj].
     + apply OW.vm_ok_at. exists st0. exact (conj Hst0 Vk).
     + exact (vm_u ge pool m m' j (SK j (Nn j Hj)) (Cvm j Hj)).
-  - destruct Csp as (P & HP & G1 & G2 & G3 & G4 & G5). exists P. split; [ exact HP | ].
+  - destruct Csp as (P & no & so & HP & G1 & G2 & G3 & G4 & G5). exists P, no, so. split; [ exact HP | ].
     assert (Kc : forall id, In id PollKeep.ow_ids -> existsb (Pos.eqb id) unl_gids = false ->
                forall ch v, OW.gcell ge id ch v m -> OW.gcell ge id ch v m')
       by (intros id Hin Hn ch v; apply (PollKeep.gcell_K m m'); exact (KG id Hin Hn)).
@@ -478,17 +478,17 @@ Proof.
               | vm_compute; reflexivity ]. }
     assert (Kc : forall id ch v, In id OW.surf_gids -> OW.gcell ge id ch v m -> OW.gcell ge id ch v m').
     { intros id ch v Hin (b & Hs & L). exists b. rewrite (KS id b Hin Hs). exact (conj Hs L). }
-    destruct Cso as (P & HP & G1 & G2 & W).
-    exists P. split; [ exact HP | split; [ apply Kc; [ left; reflexivity | exact G1 ] | split; [ apply Kc; [ right; left; reflexivity | exact G2 ] | ] ] ].
+    destruct Cso as (P & no & so & HP & G1 & G2 & LY & W).
+    exists P, no, so. split; [ exact HP | split; [ apply Kc; [ left; reflexivity | exact G1 ] | split; [ apply Kc; [ right; left; reflexivity | exact G2 ] | split; [ exact LY | ] ] ] ].
     intros id bp z hd Hin Hs L. pose proof L as L0.
     rewrite (KS id bp ltac:(cbn [OW.surf_gids]; right; right; exact Hin) Hs) in L0.
     destruct (W id bp z hd Hin Hs L0) as (l & Hw & F).
-    exists l. rewrite (OW.swalk_ext P m m' (fun ch z _ _ => KN P HP ch z)). split; [ exact Hw | ].
+    exists l. rewrite (OW.swalk_ext P no m m' (fun ch z _ _ => KN P HP ch z)). split; [ exact Hw | ].
     apply Forall_forall. intros s Hsl. rewrite Forall_forall in F. destruct (F s Hsl) as (o & -> & N & H).
     exists o. split; [ reflexivity | split; [ exact N | ] ]. rewrite (KN P HP).
     destruct H as [H | (j & Rj & Lo & HA)]; [ left; exact H | right ].
     assert (Nj : j <> k).
-    { intros ->. exact (Fsurf P id bp z hd l o HP G1 G2 Hin Hs L0 Hw Hsl N Lo). }
+    { intros ->. exact (Fsurf P no so id bp z hd l o HP G1 G2 Hin Hs L0 Hw Hsl N Lo). }
     exists j. split; [ exact Rj | split; [ exact Lo | ] ].
     intros a Ha. rewrite (angv_u pool m m' j (SK j Nj) a Ha). exact (HA a Ha).
   - destruct Cco as (C1 & C2).
@@ -543,16 +543,16 @@ Proof.
     split; [ rewrite (SK j Nj) by ks; exact Lt | split ].
     + intros Et. destruct (R1 Et) as (b & o & Lr & Hor). exists b, o.
       split; [ rewrite (SK j Nj) by ks; exact Lr | ].
-      destruct Hor as [Hor | (Hg & Hin)]; [ left; exact Hor | right; split; [ | exact Hin ] ].
+      destruct Hor as [Hor | (no & Hg & Hin)]; [ left; exact Hor | right; exists no; split; [ | exact Hin ] ].
       apply (PollKeep.gcell_K m m'); [ | exact Hg ].
-      apply (KG surface_load._sSurfacePool); [ unfold PollKeep.ow_ids; cbn [In]; inl | vm_compute; reflexivity ].
+      apply (KG surface_load._sSurfaceNodePool); [ unfold PollKeep.ow_ids; cbn [In]; inl | vm_compute; reflexivity ].
     + intros Et. destruct (R2 Et) as (b & o & Lr & Hor). exists b, o.
       rewrite (SK j Nj) by ks. exact (conj Lr Hor).
   - exact G'.
   - intros z v Hz L. assert (Hz' : In z [120; 124; 128; 132; 96; 100; 104; 12]) by exact (mz2 z Hz).
     rewrite (Kbm z (or_intror Hz')) in L.
     destruct (Cmsurf z v Hz L) as [E | (b & o & E & Hs)]; [ left; exact E | right ].
-    exists b, o. split; [ exact E | ]. intros P (s & Ss & Ls). apply Hs. exists s. split; [ exact Ss | ].
+    exists b, o. split; [ exact E | ]. intros P so (s & Ss & Ls). apply (Hs P so). exists s. split; [ exact Ss | ].
     rewrite <- Ls. symmetry.
     apply (KG surface_load._sSurfacePool); [ unfold PollKeep.ow_ids; cbn [In]; inl | vm_compute; reflexivity | exact Ss ].
   - destruct Cpar as (P1 & P2). split.
@@ -583,11 +583,11 @@ Proof.
           destruct Hin as [<- | [<- | [<- | [<- | []]]]];
           first [ solve [ unfold PollKeep.ow_ids; cbn [In]; repeat (first [ left; reflexivity | right ]) ]
                 | vm_compute; reflexivity ].
-      * intros P HP _ _ ch z _. exact (KN P HP ch z).
-      * intros P id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo.
+      * intros P ? ? HP _ _ ch z _. exact (KN P HP ch z).
+      * intros P no so id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo.
         assert (Nj : j <> k).
-        { intros ->. exact (Fsurf P id bp z hd l o HP Gp Gn Hid Hs L Hw Ho N Lo). }
-        exact (sp_vm_u ge pool m m' j (SK j Nj) (T2 P id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo)).
+        { intros ->. exact (Fsurf P no so id bp z hd l o HP Gp Gn Hid Hs L Hw Ho N Lo). }
+        exact (sp_vm_u ge pool m m' j (SK j Nj) (T2 P no so id bp z hd l o j HP Gp Gn Hid Hs L Hw Ho N Hj Lo)).
   - apply (OW.dp_ok_ext ge m m'); [ | exact Cdp ].
     intros p b Hp Hs.
     assert (A : forallb (fun t => existsb (Pos.eqb t) PollKeep.ow_ids && negb (existsb (Pos.eqb t) unl_gids)) OW.dparams = true)

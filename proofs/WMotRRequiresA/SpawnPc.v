@@ -266,7 +266,7 @@ Section PC.
   (* ---- lvl_w: the sound blocks by aud_w, the rest unchanged ---- *)
   Lemma lvl1 : ws_lv ws = true -> aud_w G g1 -> lvl_w G g1.
   Proof.
-    intros Hlv Ha. destruct HP as (_ & (_ & _ & _ & _ & _ & _ & _ & Hlvl) & _).
+    intros Hlv Ha. destruct HP as (_ & (_ & _ & _ & _ & _ & _ & Hlvl) & _).
     apply (lvl_w_unch_na G g g1); [ | | exact Ha | exact Hlvl ].
     - intros b ch z Hb' Na.
       destruct (lvl_rd_cases G g b Hlvl (or_introl Hb')) as [(id & Hin & Hs) | NS].
@@ -285,7 +285,7 @@ Section PC.
   Qed.
   Lemma aud1 : forallb (notin lvl_rd_ids) ws = true -> aud_w G g1.
   Proof.
-    intros Hn. destruct HP as (_ & (_ & _ & _ & _ & _ & _ & _ & Hlvl) & _).
+    intros Hn. destruct HP as (_ & (_ & _ & _ & _ & _ & _ & Hlvl) & _).
     apply (aud_w_unch G g g1); [ | exact (lvl_w_aud G g Hlvl) ].
     intros b ch z (id & Hin & Hs).
     assert (Hin' : In id lvl_rd_ids) by (unfold lvl_rd_ids; apply in_or_app; right; apply in_or_app; right; exact Hin).
@@ -317,7 +317,7 @@ Section PC.
     assert (Nk : km <> k) by (intros ->; exact (Nm gmo S5 Lg)).
     assert (Ukm : u (Ptrofs.repr (km * OW.OSZ)) = km * OW.OSZ) by exact (Uj km Rkm).
     assert (Lmo : Mem.load Mint32 g bm 136 = Some (Vptr pool (Ptrofs.repr (km * OW.OSZ)))) by exact Lb.
-    pose proof Hphi as (Hh & Hw & Han & Hmo & Hff & Hu & Haw & Hlvl).
+    pose proof Hphi as (Hh & Hw & Hmo & Hff & Hu & Haw & Hlvl).
     pose proof Hff as (Hgn & (dw & FWF) & _). pose proof (ff_W _ _ _ _ FWF) as W.
     pose proof (phiw_surf_apart lp bm xs g Hphi) as RSA.
     assert (HXs : forall id, In id xs -> existsb (Pos.eqb id) core_ids = false).
@@ -440,7 +440,6 @@ Section PC.
     split; [ eapply k_hic with (Q := Q); [ .. | exact Hh ]; fin_ I | ].
     split; [ eapply k_worldc with (Q := Q) (Qt := fun _ : ptrofs => False) (Qy := Qy);
              [ .. | exact Hw | exact Hmo | exact RSA | exact SNB | exact Co ]; fin_ I | ].
-    split; [ eapply k_anim_apart with (Q := Q); [ .. | exact Hff | exact Han ]; fin_ I | ].
     split; [ eapply k_mobjc with (Q := Q); [ .. | exact Hmo ]; fin_ I | ].
     split; [ eapply k_ffw with (Q := Q); [ .. | exact Hff ]; fin_ I | ].
     split; [ eapply k_usedc with (Q := Q) (Qy := fun _ : ptrofs => False); [ .. | exact Hu ]; fin_ I | ].
