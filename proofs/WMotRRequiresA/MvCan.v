@@ -59,6 +59,11 @@ Lemma dm_can : (prog_defmap MOV.prog) ! MOV._check_common_moving_cancels
   = Some (Gfun (Internal MOV.f_check_common_moving_cancels)).
 Proof. vm_compute. reflexivity. Qed.
 
+(* a walk without helpers (MvRun.jhelp).  A lemma: solved by a tactic inside
+   the row's term, the term's elaboration does not end *)
+Lemma no_help : forall js, @None jhelp = Some js -> jhelp_ok js.
+Proof. intros js E. discriminate E. Qed.
+
 Section CAN.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -109,7 +114,7 @@ Proof.
   assert (NX : forall f0, In f0 canpcx -> fact_nlt NBF f0).
   { intros f0 [<- | [<- | []]]; cbn [fact_nlt nlt]; repeat split; unfold Plt, NBF, RM; reflexivity. }
   destruct (kb_rowT lp H12 bm Hbm n MOV.f_check_common_moving_cancels _ (incl_refl _) canpcx true can_start False
-              (mv_kfinal lp H12 Hdma Hsq Hsqf None mergeS n _ canpcx true NX ltac:(discriminate) (can_walk_in n f Hin) Hg Hnl)
+              (mv_kfinal lp H12 Hdma Hsq Hsqf None mergeS n _ canpcx true NX no_help (can_walk_in n f Hin) Hg Hnl)
               (or_introl Hsb) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev) as ((W & C) & [X | F] & _).
   - discriminate X.
   - exact (conj W (conj C F)).
