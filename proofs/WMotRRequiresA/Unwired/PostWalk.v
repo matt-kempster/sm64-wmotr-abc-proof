@@ -501,3 +501,30 @@ Section WALK.
   Theorem last_step : forall le m t le' m' out, R0 m -> xs le m LL t le' m' out -> exists m1, RL m m1 /\ CTR m1 m'.
   Proof using All. exact (w_lf _ _ LL_LF ceB_cext). Qed.
 End WALK.
+
+(* ---------------------------------------------------------------------- *)
+(* 5. The middle piece as a function of objFlags: its footprint, by what   *)
+(*    is known of the flags (TailPe.pe_call turns a run of MID into a call  *)
+(*    of MF; TailFoot's m_leaf_ok / m_in_good with ObjSelf.s_fun_frame give *)
+(*    the frame).  XBg: any flags.  XBp: a pinned slot (bits 1, 2, 9, 11    *)
+(*    clear) writes only the gfx copies [26, 44) and the face angles        *)
+(*    [208, 220).  XBf: bit 0 clear as well, only the face angles.          *)
+(* ---------------------------------------------------------------------- *)
+Module TF := TailFoot.
+Definition MID : statement := sqs MIDs Sskip.
+Definition mTs : list (ident * type) := filter (fun x => negb (Pos.eqb (fst x) BS._objFlags)) (fn_temps BS.f_cur_obj_update).
+Definition kb_any (_ : Z) : option bool := None.
+Definition kb_pin (k : Z) : option bool := if existsb (Z.eqb k) [1; 2; 9; 11] then Some false else None.
+Definition kb_pin0 (k : Z) : option bool := if existsb (Z.eqb k) [0; 1; 2; 9; 11] then Some false else None.
+Definition mid_ck (kb : Z -> option bool) (XB : list (Z * Z)) (T : list ObjFrame.s_cand) : bool :=
+  match TailPe.pe BS._objFlags kb [BS._objFlags] MID with
+  | Some (s, _) => ObjSelf.s_fun (Some []) XB (prog_comp_env BS.prog) 608 (TF.m_tab T) [ObjSelf.KAny] (TailPe.FS BS._objFlags mTs s)
+  | None => false
+  end && forallb (ObjFrame.s_ent_ok (Some []) XB (TF.m_tab T)) T.
+Definition XBp : list (Z * Z) := [(0, 26); (44, 208); (220, 608)].
+Lemma mid_any : mid_ck kb_any TF.XBg (TF.T_gen ++ TF.T_face ++ TF.T_gfx) = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma mid_pin : mid_ck kb_pin XBp (TF.T_face ++ TF.T_gfx) = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma mid_pin0 : mid_ck kb_pin0 TF.XBf TF.T_face = true.
+Proof. vm_compute. reflexivity. Qed.
