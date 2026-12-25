@@ -130,6 +130,8 @@ Section NoAImpliesNoFlyFrame.
   Notation Phi := (HeightFrame.PhiW lp bm).
   Notation OWl := (ObjWorld.obj_w (lp_ge lp) bm).
   Notation Pobjl := (HeightFrame.Pobj lp bm MWF Phi OWl).
+  (* without gMarioPlatform's fact: the non-terrain stage (ClearKeep.PFlag) *)
+  Notation Pobnl := (@HeightFrame.Pobj lp bm MWF Phi OWl ClearKeep.pf_off).
 
   (* the instantiation (as in GOAL 1's twelve-TU capstone) *)
   Hypothesis HSafeB_syms : SafeB_syms_ok lp SafeB.
@@ -165,16 +167,16 @@ Section NoAImpliesNoFlyFrame.
     ObjStep.ter_ctr_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_starting_at
     /\ ObjStep.ter_ctr_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_during_time_stop.
   Hypothesis Hobj_step_act_nonterrain : HeightFrame.mario_hole lp bm MWF Phi ->
-    ObjStepSplit.step_act_row (lp_ge lp) bm Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
+    ObjStepSplit.step_act_row (lp_ge lp) bm Pobnl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
       object_list_processor.f_update_objects_starting_at
-    /\ ObjStepSplit.step_act_row (lp_ge lp) bm Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
+    /\ ObjStepSplit.step_act_row (lp_ge lp) bm Pobnl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
       object_list_processor.f_update_objects_during_time_stop.
   (* 2026-11-07: the non-terrain rest row is PROVED (ObjStep, HeightFrame.
      Hobj_step_rest_nonterrain) from this narrower row: per slot, the keeps
      cur_obj_update's dispatch loop reads at INV_k.  GOAL 1's statement only
      swapped the one row for the narrower one. *)
   Hypothesis Hobj_cou_nt : HeightFrame.mario_hole lp bm MWF Phi ->
-    ObjStep.cou_keeps lp bm bc oc0 SafeB ObjLoop.nt_ls.
+    @ObjStep.cou_keeps lp ClearKeep.pf_off bm bc oc0 SafeB ObjLoop.nt_ls.
 
   (* the camera statement's object-world footprint, its residual part
      (HeightFrame.Hcam_ow_res: Mario's object-pointer cells and, since
