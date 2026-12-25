@@ -69,6 +69,94 @@ Lemma ld_same : forall ch ch1 m b z v m1 z1, Mem.store ch m b z v = Some m1 -> z
   Mem.load ch1 m1 b z1 = Mem.load ch1 m b z1.
 Proof. intros. eapply Mem.load_store_other; [ eassumption | right; assumption ]. Qed.
 
+(* ---- the last piece's shapes: read-modify-write of a flag word, the one
+   counter store, everything else pure ---- *)
+Definition CTRS : list ident := [OH._gNumRoomedObjectsInMarioRoom; OH._gNumRoomedObjectsNotInMarioRoom].
+Notation sh1 k := (Ebinop Oshl (Econst_int (Int.repr 1) tint) (Econst_int (Int.repr k) tint) tint).
+Definition orR (r : ident) (k : Z) : expr := Ebinop Oor (Etempvar r tshort) (sh1 k) tint.
+Definition anR (r : ident) (k : Z) : expr := Ebinop Oand (Etempvar r tshort) (Eunop Onotint (sh1 k) tint) tint.
+Definition RMW (p q r : ident) (l rv rhs : expr) : statement :=
+  Ssequence (Sset p CURe) (Ssequence (Sset q CURe) (Ssequence (Sset r rv) (Sassign l rhs))).
+Definition rmw_ok (ce : composite_env) (p q r : ident) (l rv rhs : expr) : Prop :=
+  typeof l = tshort /\ p <> r /\
+  (ObjSelf.lad ce [p] l = Some 2
+   \/ ObjSelf.lad ce [p] l = Some 116 /\ ObjSelf.lad ce [q] rv = Some 116 /\ typeof rv = tshort
+      /\ exists k, (k = 1 \/ k = 3) /\ (rhs = orR r k \/ rhs = anR r k)).
+
+(* PERF TRAP: the callee unit's composites ceO and its functions RES are
+   parameters.  With OH.prog named in a constructor the kernel unfolds the
+   program while checking the Inductive (18 GB) *)
+Section SHAPE.
+Variable ceO : composite_env.
+Variable RES : ident -> Clight.function -> Prop.
+Inductive LOK : composite_env -> statement -> Prop :=
+| LOK_rmw : forall ce p q r l rv rhs, rmw_ok ce p q r l rv rhs -> LOK ce (RMW p q r l rv rhs)
+| LOK_skip : forall ce, LOK ce Sskip
+| LOK_set : forall ce t a, LOK ce (Sset t a)
+| LOK_seq : forall ce a b, LOK ce a -> LOK ce b -> LOK ce (Ssequence a b)
+| LOK_if : forall ce c a b, LOK ce a -> LOK ce b -> LOK ce (Sifthenelse c a b)
+| LOK_call : forall ce f ty al fn, access_mode ty = By_reference -> RES f fn -> fn_vars fn = [] ->
+    LOK ceO (fn_body fn) -> LOK ce (Scall None (Evar f ty) al).
+Inductive LF : composite_env -> statement -> Prop :=
+| LF_ok : forall ce s, LOK ce s -> LF ce s
+| LF_seq : forall ce a b, LOK ce a -> LF ce b -> LF ce (Ssequence a b)
+| LF_if : forall ce c a b, LF ce a -> LF ce b -> LF ce (Sifthenelse c a b)
+| LF_ctr : forall ce t id rhs, In id CTRS -> LF ce (Ssequence (Sset t (Evar id tshort)) (Sassign (Evar id tshort) rhs))
+| LF_call : forall ce f ty al fn, access_mode ty = By_reference -> RES f fn -> fn_vars fn = [] ->
+    LF ceO (fn_body fn) -> LF ce (Scall None (Evar f ty) al).
+End SHAPE.
+Definition resO (f : ident) (fn : Clight.function) : Prop := (prog_defmap OH.prog) ! f = Some (Gfun (Internal fn)).
+Definition ceO : composite_env := prog_comp_env OH.prog.
+Definition ceB : composite_env := prog_comp_env BS.prog.
+Notation lok := (LOK ceO resO).
+Notation lfin := (LF ceO resO).
+
+Ltac rmw1 := refine (LOK_rmw _ _ _ _ _ _ _ _ _ _); split; [ reflexivity | split; [ tne | ] ];
+  first [ left; vm_compute; reflexivity
+        | right; split; [ vm_compute; reflexivity | split; [ vm_compute; reflexivity | split; [ reflexivity | ] ] ];
+          first [ exists 1; split; [ left; reflexivity | first [ left; reflexivity | right; reflexivity ] ]
+                | exists 3; split; [ right; reflexivity | first [ left; reflexivity | right; reflexivity ] ] ] ].
+Lemma dm_en : (prog_defmap OH.prog) ! OH._cur_obj_enable_rendering = Some (Gfun (Internal OH.f_cur_obj_enable_rendering)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_di : (prog_defmap OH.prog) ! OH._cur_obj_disable_rendering = Some (Gfun (Internal OH.f_cur_obj_disable_rendering)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_room : (prog_defmap OH.prog) ! OH._cur_obj_enable_rendering_if_mario_in_room
+  = Some (Gfun (Internal OH.f_cur_obj_enable_rendering_if_mario_in_room)).
+Proof. vm_compute. reflexivity. Qed.
+Ltac lk := lazymatch goal with
+  | |- LOK _ _ _ (Ssequence (Sset _ (Evar _ _)) (Ssequence (Sset _ (Evar _ _)) (Ssequence (Sset _ _) (Sassign _ _)))) => rmw1
+  | |- LOK _ _ _ (Ssequence _ _) => apply LOK_seq; lk
+  | |- LOK _ _ _ (Sifthenelse _ _ _) => apply LOK_if; lk
+  | |- LOK _ _ _ (Sset _ _) => apply LOK_set
+  | |- LOK _ _ _ Sskip => apply LOK_skip
+  end.
+Lemma en_LOK : lok ceO (fn_body OH.f_cur_obj_enable_rendering).
+Proof. unfold OH.f_cur_obj_enable_rendering; cbn [fn_body]. lk. Qed.
+Lemma di_LOK : lok ceO (fn_body OH.f_cur_obj_disable_rendering).
+Proof. unfold OH.f_cur_obj_disable_rendering; cbn [fn_body]. lk. Qed.
+Ltac lokc := lazymatch goal with
+  | |- LOK _ _ _ (Scall None (Evar OH._cur_obj_enable_rendering _) _) => (eapply LOK_call; [ reflexivity | exact dm_en | reflexivity | exact en_LOK ])
+  | |- LOK _ _ _ (Scall None (Evar _ _) _) => (eapply LOK_call; [ reflexivity | exact dm_di | reflexivity | exact di_LOK ])
+  | _ => lk end.
+Ltac lf := lazymatch goal with
+  | |- LF _ _ _ (Ssequence (Sset _ (Evar _ _)) (Ssequence (Sset _ (Evar _ _)) (Ssequence (Sset _ _) (Sassign _ _)))) => apply LF_ok; rmw1
+  | |- LF _ _ _ (Ssequence (Sset _ (Evar _ _)) (Sassign (Evar _ _) _)) => apply LF_ctr; unfold CTRS; cbn [In]; tauto
+  | |- LF _ _ _ (Ssequence _ _) => apply LF_seq; [ lokc | lf ]
+  | |- LF _ _ _ (Sifthenelse _ _ _) => apply LF_if; lf
+  | |- LF _ _ _ _ => apply LF_ok; lk
+  end.
+Lemma room_LF : lfin ceO (fn_body OH.f_cur_obj_enable_rendering_if_mario_in_room).
+Proof. unfold OH.f_cur_obj_enable_rendering_if_mario_in_room; cbn [fn_body]. lf. Qed.
+Ltac lfr := lazymatch goal with
+  | |- LF _ _ _ (Scall _ _ _) => (eapply LF_call; [ reflexivity | exact dm_room | reflexivity | exact room_LF ])
+  | |- LF _ _ _ (Ssequence (Sset _ (Evar _ _)) (Ssequence (Sset _ (Evar _ _)) (Ssequence (Sset _ _) (Sassign _ _)))) => apply LF_ok; rmw1
+  | |- LF _ _ _ (Ssequence _ _) => apply LF_seq; [ lk | lfr ]
+  | |- LF _ _ _ (Sifthenelse _ _ _) => apply LF_if; lfr
+  | |- LF _ _ _ _ => apply LF_ok; lk
+  end.
+Lemma LL_LF : lfin ceB LL.
+Proof. unfold LL. lfr. Qed.
+
 Section WALK.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
