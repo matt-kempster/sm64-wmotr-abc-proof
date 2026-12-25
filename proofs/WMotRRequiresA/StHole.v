@@ -9,7 +9,8 @@
 (* hole, the walk after (StCut).                                          *)
 (*   level_trigger_warp(m, WARP_OP_DEATH)      LtwFrame, LtwAudio         *)
 (*   raise_ / lower_background_noise, stop_sound, enable_ /               *)
-(*   disable_time_stop, load_level_init_text   the real bodies, walked    *)
+(*   disable_time_stop, load_level_init_text, trigger_cutscene_dialog,    *)
+(*   create_dialog_inverted_box                the real bodies, walked    *)
 (*   by AudioWire's reflective walker (footprint and AudioInv).           *)
 (* ====================================================================== *)
 
@@ -17,7 +18,7 @@ From Coq Require Import ZArith List Lia Bool.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep Linking.
 From SM64.Generated Require audio_external sound_init level_update ingame_menu object_helpers save_file
-  object_list_processor mario.
+  object_list_processor mario camera.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked AGates CensusV2 AirborneSurface HeightInvariant HeightMoveCatalog
   WMotRWorld FrameSplit LinkedTwelve AudioBodies.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
@@ -67,6 +68,7 @@ Module LU := level_update.
 Module IG := ingame_menu.
 Module OH := object_helpers.
 Module SF := save_file.
+Module CAL := camera.
 
 (* ---------------------------------------------------------------------- *)
 (* 1. The world across a hole.                                            *)
@@ -196,6 +198,9 @@ Definition snd_ws : list ident :=
 Definition gui_ws : list ident :=
   [OH._gTimeStopState; IG._gDialogID; IG._gDialogBoxType; LU._sTransitionTimer; LU._sTransitionUpdate].
 
+Definition dlg_ws : list ident :=
+  [CAL._sObjectCutscene; CAL._sCutsceneDialogResponse; IG._gDialogID; IG._gDialogBoxType].
+
 Section CALLS.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
@@ -289,6 +294,19 @@ Section CALLS.
       [IG._create_dialog_box; LU._level_set_transition; SF._save_file_get_flags; SF._save_file_get_star_flags].
   Qed.
 
+  (* the sign's two calls *)
+  Let LOc := linked12_LO_camera lp H12.
+  Let ds := afi lp dlg_ws.
+  Lemma ho_soc : ds CAL._start_object_cutscene_without_focus.
+  Proof. hs dlg_ws CAL.prog LOc CAL.f_start_object_cutscene_without_focus (@nil (ident * ident)) (@nil ident). Qed.
+  Lemma ho_tcd : ds CAL._trigger_cutscene_dialog.
+  Proof.
+    pose proof ho_soc.
+    hs dlg_ws CAL.prog LOc CAL.f_trigger_cutscene_dialog (@nil (ident * ident)) [CAL._start_object_cutscene_without_focus].
+  Qed.
+  Lemma ho_cdib : ds IG._create_dialog_inverted_box.
+  Proof. hs dlg_ws IG.prog LOi IG.f_create_dialog_inverted_box (@nil (ident * ident)) (@nil ident). Qed.
+
   Lemma snd_ws_ok : hole_ids_ok snd_ws = true. Proof. vm_compute. reflexivity. Qed.
   Lemma gui_ws_ok : hole_ids_ok gui_ws = true. Proof. vm_compute. reflexivity. Qed.
   Lemma ltw_ws_ok : hole_ids_ok LtwFrame.ltw_ws = true. Proof. vm_compute. reflexivity. Qed.
@@ -310,6 +328,16 @@ Section CALLS.
   Proof.
     intros f Hf. refine (hole_of_afi lp bm Hbm gui_ws gui_ws_ok f _ ltac:(vm_compute; reflexivity)).
     destruct Hf as [<- | [<- | [<- | []]]]; [exact ho_ets | exact ho_dts | exact ho_llit].
+  Qed.
+
+  Lemma dlg_ws_ok : hole_ids_ok dlg_ws = true. Proof. vm_compute. reflexivity. Qed.
+  Theorem dlg_hole : forall f, In f [CAL._trigger_cutscene_dialog; IG._create_dialog_inverted_box] ->
+    forall m m' fd vargs t vr, resolves lp f fd -> fworld lp bm m ->
+    eval_funcall function_entry2 (lp_ge lp) m fd vargs t m' vr ->
+    (exists g0, closed_by g0 m /\ syms_mapped (lp_ge lp) g0 /\ Forall (vok g0) vargs) -> hole lp bm m m'.
+  Proof.
+    intros f Hf. refine (hole_of_afi lp bm Hbm dlg_ws dlg_ws_ok f _ ltac:(vm_compute; reflexivity)).
+    destruct Hf as [<- | [<- | []]]; [exact ho_tcd | exact ho_cdib].
   Qed.
 
   (* level_trigger_warp(m, WARP_OP_DEATH) *)

@@ -558,6 +558,8 @@ proofs/WMotRRequiresA/StCan.v
 proofs/WMotRRequiresA/StHole.v
 proofs/WMotRRequiresA/StCut.v
 proofs/WMotRRequiresA/StCutWk.v
+proofs/WMotRRequiresA/SpWk.v
+proofs/WMotRRequiresA/SpRow.v
 proofs/WMotRRequiresA/MvCan.v
 proofs/WMotRRequiresA/GpRun.v
 proofs/WMotRRequiresA/RlRun.v

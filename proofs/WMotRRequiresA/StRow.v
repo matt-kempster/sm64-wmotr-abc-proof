@@ -1,6 +1,6 @@
 (* ====================================================================== *)
 (* StRow (GOAL 2): the standing, object and cutscene cases proved by a    *)
-(* walk (StWk; StCutWk, walked in pieces), taken out of StatSplit's three *)
+(* walk (StWk; StCutWk, in pieces; SpRow), taken out of StatSplit's three *)
 (* case-row lists, as MvRow does for the moving group.  What is left is   *)
 (* st_rest_rows: one assumed row per case not on st_done.                 *)
 (* ====================================================================== *)
@@ -10,7 +10,7 @@ From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Globa
 From SM64.Generated Require mario_actions_stationary mario_actions_object mario_actions_cutscene level_update.
 From SM64.Proofs Require Import MarioModel.LinkedTwelve MarioModel.OsDmaFloor HeightInvariant HeightMoveCatalog WMotRWorld.
 From SM64.Proofs Require Import RealFrameLinked AirborneSurface Interp.SymExec2.
-From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirRun FfRun KbRun KbRow MovSplit StatSplit MvRun MvJoin MvRow StWk StCut StCutWk.
+From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirRun FfRun KbRun KbRow MovSplit StatSplit MvRun MvJoin MvRow StWk StCut StCutWk SpRow.
 Import ListNotations.
 
 (* the cases proved *)
@@ -43,7 +43,9 @@ Definition st_done : list ident :=
    StWk.CUT._act_death_on_stomach;
    StWk.CUT._act_death_on_back;
    StWk.CUT._act_spawn_no_spin_landing;
-   StWk.CUT._act_putting_on_cap].
+   StWk.CUT._act_putting_on_cap;
+   StWk.CUT._act_reading_sign;
+   StWk.CUT._act_spawn_no_spin_airborne].
 Definition st_case_list : list (Z * ident) := sta_case_list ++ obj_case_list ++ cut_case_list.
 
 (* q: the group's dispatcher calls mario_update_quicksand before its switch
@@ -185,6 +187,10 @@ Lemma sc_spawn_no_spin_landing : In (tmpcx, 4915, StWk.CUT.f_act_spawn_no_spin_l
 Lemma sl_putting_on_cap : slab 4925 StWk.CUT._act_putting_on_cap = true. Proof. vm_compute. reflexivity. Qed.
 Lemma sd_putting_on_cap : (prog_defmap StWk.CUT.prog) ! StWk.CUT._act_putting_on_cap = Some (Gfun (Internal StWk.CUT.f_act_putting_on_cap)). Proof. vm_compute. reflexivity. Qed.
 Lemma sc_putting_on_cap : In (tmpcx, 4925, StWk.CUT.f_act_putting_on_cap) cut_list. Proof. exact (nth_error_In cut_list 6 eq_refl). Qed.
+Lemma sl_reading_sign : slab 4872 StWk.CUT._act_reading_sign = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sd_reading_sign : (prog_defmap StWk.CUT.prog) ! StWk.CUT._act_reading_sign = Some (Gfun (Internal StWk.CUT.f_act_reading_sign)). Proof. vm_compute. reflexivity. Qed.
+Lemma sc_reading_sign : In (tmpcx, 4872, StWk.CUT.f_act_reading_sign) cut_list. Proof. exact (nth_error_In cut_list 7 eq_refl). Qed.
+Lemma sl_spawn_no_spin_airborne : slab 6450 StWk.CUT._act_spawn_no_spin_airborne = true. Proof. vm_compute. reflexivity. Qed.
 
 Section STCASES.
 Variable lp : Clight.program.
@@ -322,6 +328,9 @@ Proof.
   destruct (Pos.eq_dec f StWk.CUT._act_death_on_back) as [-> | C4]; [cutcase linked12_LO_cut sl_death_on_back sd_death_on_back sc_death_on_back |].
   destruct (Pos.eq_dec f StWk.CUT._act_spawn_no_spin_landing) as [-> | C5]; [cutcase linked12_LO_cut sl_spawn_no_spin_landing sd_spawn_no_spin_landing sc_spawn_no_spin_landing |].
   destruct (Pos.eq_dec f StWk.CUT._act_putting_on_cap) as [-> | C6]; [cutcase linked12_LO_cut sl_putting_on_cap sd_putting_on_cap sc_putting_on_cap |].
+  destruct (Pos.eq_dec f StWk.CUT._act_reading_sign) as [-> | C7]; [cutcase linked12_LO_cut sl_reading_sign sd_reading_sign sc_reading_sign |].
+  destruct (Pos.eq_dec f StWk.CUT._act_spawn_no_spin_airborne) as [-> | C8].
+  { pose proof (slab_ok _ _ sl_spawn_no_spin_airborne n Hin) as ->. exact (sp_row lp H12 Hdma Hsq Hsqf bm Hbm MWF q). }
   apply (Hrest q n f Hq). unfold st_done. cbn [In]. intuition congruence.
 Qed.
 Corollary sta_rows_rest : st_rest_rows -> grp_case_rows lp bm MWF true sta_case_list.
