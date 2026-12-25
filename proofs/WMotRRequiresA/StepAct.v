@@ -41,19 +41,19 @@ Section ACT.
   Qed.
 
   (* the lists under Mario's hole *)
-  Theorem act_nt : forall ls, ObjStep.cou_keeps lp bm bc oc0 SafeB ls ->
+  Theorem act_nt : forall ls, (ClearKeep.pflag = true -> ls = ObjLoop.ter_ls) -> ObjStep.cou_keeps lp bm bc oc0 SafeB ls ->
     ObjStepSplit.step_act_row G bm Pobjl (ObjLoop.in_ring_l G bm ls) OLP.f_update_objects_starting_at
     /\ ObjStepSplit.step_act_row G bm Pobjl (ObjLoop.in_ring_l G bm ls) OLP.f_update_objects_during_time_stop.
   Proof.
-    intros ls K. split; intros hd v le m t le' m' out HP Hin Hv _ Hx;
+    intros ls T K. split; intros hd v le m t le' m' out HP Hin Hv _ Hx;
       pose proof Hin as Hs; eapply ObjStep.ring_slot in Hs; destruct Hs as (pool & k & Hp & Hk & ->); apply pobj_act.
     - refine (proj1 (ObjStep.rest_saX lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsq HSafeB_scr HSafeB_gsv
-        _ _ _ _ _ _ K ls hd pool k le m t le' m' out Hp Hk HP Hin Hin Hv Hx));
-      [ eapply ObjStep.xr_cou | eapply ObjStep.xr_st | eapply ObjStep.xr_ring | eapply ObjStep.xr_mix
+        _ _ _ _ _ _ _ K ls hd pool k le m t le' m' out Hp Hk HP Hin Hin Hv Hx));
+      [ eapply ObjStep.xr_cou | eapply ObjStep.xr_st | eapply ObjStep.xr_ring | eapply ObjStep.xr_ter; exact T | eapply ObjStep.xr_mix
       | eapply ObjStep.xr_spawn ]; eassumption.
     - refine (proj1 (ObjStep.rest_tsX lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsq HSafeB_scr HSafeB_gsv
-        _ _ _ _ _ _ K ls hd pool k le m t le' m' out Hp Hk HP Hin Hin Hv Hx));
-      [ eapply ObjStep.xr_cou | eapply ObjStep.xr_st | eapply ObjStep.xr_ring | eapply ObjStep.xr_mix
+        _ _ _ _ _ _ _ K ls hd pool k le m t le' m' out Hp Hk HP Hin Hin Hv Hx));
+      [ eapply ObjStep.xr_cou | eapply ObjStep.xr_st | eapply ObjStep.xr_ring | eapply ObjStep.xr_ter; exact T | eapply ObjStep.xr_mix
       | eapply ObjStep.xr_spawn ]; eassumption.
   Qed.
 
@@ -65,14 +65,14 @@ Section ACT.
     intros K. split; intros hd v le m t le' m' out HP Hin Hv _ Hx;
       pose proof Hin as Hs; eapply ObjStep.ring_slot in Hs; destruct Hs as (pool & k & Hp & Hk & ->); apply pobj_act.
     - refine (proj1 (ObjStep.rest_saX lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsq HSafeB_scr HSafeB_gsv
-        _ _ _ _ _ _ (K m) ObjLoop.ter_ls hd pool k le m t le' m' out Hp Hk HP Hin
+        _ _ _ _ _ _ _ (K m) ObjLoop.ter_ls hd pool k le m t le' m' out Hp Hk HP Hin
         (conj Hin (ObjStep.ter_abd_refl G m)) Hv Hx));
-      [ eapply ObjStep.xt_cou | eapply ObjStep.xt_st | eapply ObjStep.xt_ring | eapply ObjStep.xt_mix
+      [ eapply ObjStep.xt_cou | eapply ObjStep.xt_st | eapply ObjStep.xt_ring | eapply ObjStep.xt_ter; exact (fun _ => eq_refl) | eapply ObjStep.xt_mix
       | eapply ObjStep.xt_spawn ]; eassumption.
     - refine (proj1 (ObjStep.rest_tsX lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsq HSafeB_scr HSafeB_gsv
-        _ _ _ _ _ _ (K m) ObjLoop.ter_ls hd pool k le m t le' m' out Hp Hk HP Hin
+        _ _ _ _ _ _ _ (K m) ObjLoop.ter_ls hd pool k le m t le' m' out Hp Hk HP Hin
         (conj Hin (ObjStep.ter_abd_refl G m)) Hv Hx));
-      [ eapply ObjStep.xt_cou | eapply ObjStep.xt_st | eapply ObjStep.xt_ring | eapply ObjStep.xt_mix
+      [ eapply ObjStep.xt_cou | eapply ObjStep.xt_st | eapply ObjStep.xt_ring | eapply ObjStep.xt_ter; exact (fun _ => eq_refl) | eapply ObjStep.xt_mix
       | eapply ObjStep.xt_spawn ]; eassumption.
   Qed.
 End ACT.

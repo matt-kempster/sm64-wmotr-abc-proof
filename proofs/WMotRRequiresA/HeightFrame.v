@@ -1638,7 +1638,8 @@ Section HeightLinked12.
     /\ ObjStepSplit.step_act_row (lp_ge lp) bm Pobnl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
       object_list_processor.f_update_objects_during_time_stop.
   Proof.
-    intros Hh. exact (StepAct.act_nt lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv _ (Hobj_cou_nt Hh)).
+    intros Hh. exact (StepAct.act_nt lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv _
+      (fun E : @ClearKeep.pflag ClearKeep.pf_off = true => False_ind _ (Bool.diff_false_true E)) (Hobj_cou_nt Hh)).
   Qed.
   Lemma Hobj_step_rest_nonterrain : mario_hole lp bm MWF Phi ->
     ObjStepSplit.step_rest_row (lp_ge lp) bm Pobnl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)

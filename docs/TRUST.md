@@ -301,7 +301,11 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   slot. The invariant does not carry this yet, so it cannot be proved as it stands. A full pool is
   proved, not assumed: the real game then reuses an unimportant object's slot, or hangs if there is
   none (`FullPool.v`, `SpawnRow.took_ghost`).
-- **`pre_keep`, `post_keep`**: the code of `cur_obj_update` before and after the script runs.
+- **`pre_keep`, `post_keep`**: the code of `cur_obj_update` before and after the script runs. Both are
+  **false as stated**, for states the game does not reach. `pre_keep` also asks about a state in the
+  middle of the cannon's script, where no update begins. `post_keep` allows red coin #2, the hidden star,
+  a pole, the cannon, its lid or Mario's object to have a flag set that makes an object move by itself; their real scripts
+  never set one, but the invariant does not say so. Neither repair needs a new assumption.
 
 **`Hobj_ter_ctr`.** One update of an exclamation box or cannon lid loads its collision surfaces at
 most once. Backed by a check over every script state (`TerCtrCensus.ter_ctr_value`).
