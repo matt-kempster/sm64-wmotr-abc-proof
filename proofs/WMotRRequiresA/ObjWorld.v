@@ -2616,6 +2616,62 @@ Proof.
   intros k Hk. destruct (K k Hk) as (Hk0 & L). exact (bhv_at_eq ge pool m m' k L (H k Hk0)).
 Qed.
 
+(* ---------------------------------------------------------------------- *)
+(* 3l. FLG (2026-12-25): NO MOVING FLAG AT A PINNED SCRIPT.  A listed     *)
+(*     slot running one of flg_ids has oFlags (field 1, @140) off msk.    *)
+(*     cur_obj_update's tail (BhvStep.COU_POST) moves oPos when oFlags    *)
+(*     has a bit of 0x206 (MOVE_XZ_USING_FVEL, MOVE_Y_WITH_TERMINAL_VEL,  *)
+(*     TRANSFORM_RELATIVE_TO_PARENT) and stores throwMatrix at 0x800      *)
+(*     (SET_THROW_MATRIX_FROM_TRANSFORM): 0xA06.  Mario's slot also has   *)
+(*     bit 0 (UPDATE_GFX_POS_AND_ANGLE) clear: 0xA07.  Read by            *)
+(*     PostKeep.  Boot: ow_chk (flg_slot_b).  Censuses: ObjFlags.v.       *)
+(* ---------------------------------------------------------------------- *)
+Definition O_OFLAGS : Z := 140.              (* rawData[1], oFlags *)
+Definition MOVES : int := Int.repr 2566.     (* 0xA06 *)
+Definition MOVES0 : int := Int.repr 2567.    (* 0xA07 *)
+Definition msk (s : ident) : int := if Pos.eqb s MARIOS then MOVES0 else MOVES.
+
+(* every script of BhvStep.sp_scripts (ObjFlags.flg_sp): the two boxes too,
+   though no clause reads their position, because a slot Mario USES is only
+   known to run a special script (ow_tie) and PhiW reads its oPosY *)
+Definition flg_ids : list ident :=
+  [REDS; HSTARS; POLES; CANS; LIDS; MARIOS; BOXS; behavior_data._bhvJumpingBox].
+
+Definition flg_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
+  forall s, In s flg_ids -> runs ge pool m k s = true ->
+    exists f, Mem.load Mint32 m pool (k * OSZ + O_OFLAGS) = Some (Vint f) /\ Int.and f (msk s) = Int.zero.
+
+Definition flg_slot_b (ge : genv) (pool : block) (m : mem) (k : Z) : bool :=
+  forallb (fun s => negb (runs ge pool m k s)
+  || match CM.load Mint32 m pool (k * OSZ + O_OFLAGS) with
+     | Some (Vint f) => Int.eq (Int.and f (msk s)) Int.zero
+     | _ => false
+     end) flg_ids.
+
+Lemma flg_slot_b_sound : forall (ge : genv) pool m k, flg_slot_b ge pool m k = true -> flg_at ge pool m k.
+Proof.
+  intros ge pool m k H s Hs R. unfold flg_slot_b in H.
+  rewrite forallb_forall in H. specialize (H s Hs). cbv beta in H. rewrite R in H. cbn [negb orb] in H. rewrite CM.load_eq in H.
+  destruct (Mem.load Mint32 m pool (k * OSZ + O_OFLAGS)) as [[| f | | | |] |]; try discriminate H.
+  exists f. split; [ reflexivity | apply Int.same_if_eq; exact H ].
+Qed.
+
+(* a slot whose script (among flg_ids) and field 1 are unchanged *)
+Lemma flg_at_ext : forall (ge : genv) pool m m' k,
+  (forall s, In s flg_ids -> runs ge pool m' k s = true -> runs ge pool m k s = true) ->
+  Mem.load Mint32 m' pool (k * OSZ + O_OFLAGS) = Mem.load Mint32 m pool (k * OSZ + O_OFLAGS) ->
+  flg_at ge pool m k -> flg_at ge pool m' k.
+Proof. intros ge pool m m' k R L H s Hs Rs. rewrite L. exact (H s Hs (R s Hs Rs)). Qed.
+
+(* a slot running none of the scripts, whatever its oFlags *)
+Lemma flg_other : forall (ge : genv) pool m k, (forall s, In s flg_ids -> runs ge pool m k s = false) -> flg_at ge pool m k.
+Proof. intros ge pool m k N s Hs R. rewrite (N s Hs) in R. discriminate R. Qed.
+
+(* a fresh slot: allocate_object zeroes rawData *)
+Lemma flg_zero : forall (ge : genv) pool m k,
+  Mem.load Mint32 m pool (k * OSZ + O_OFLAGS) = Some (Vint Int.zero) -> flg_at ge pool m k.
+Proof. intros ge pool m k L s _ _. exists Int.zero. split; [ exact L | apply Int.and_zero_l ]. Qed.
+
 Record ow_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : mem)
     (rs : list (list Z)) (fs : list Z) : Prop := {
   ow_gol : Mem.load Mint32 m gol 0 = Some (Vptr la Ptrofs.zero);
@@ -2676,7 +2732,9 @@ Record ow_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : mem)
   (* 2026-12-24: oBehavior is a live script's address *)
   ow_bhv : bhv_w ge pool m rs;
   (* 2026-12-24: no collided entry of Mario's is red coin #2 *)
-  ow_mc2 : mc2_ok ge pool gmo m
+  ow_mc2 : mc2_ok ge pool gmo m;
+  (* 2026-12-25: FLG, no moving flag at a pinned script *)
+  ow_flg : forall k, In k (concat rs) -> flg_at ge pool m k
 }.
 
 Definition obj_w (ge : genv) (bm : block) (m : mem) : Prop :=
@@ -4357,6 +4415,7 @@ Definition ow_chk_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : 
       && existsb (coin2_b ge pool m) (concat rs) && rcount_b ge pool m rs && rc_tie_b ge pool m rs
       && hsl_b ge pool m rs
       && forallb (bhv_b ge pool m) (concat rs) && bh3_b ge m && mc2_b ge pool m k
+      && forallb (flg_slot_b ge pool m) (concat rs)
       | None => false
       end
   | _, _, _ => false
@@ -4387,6 +4446,7 @@ Proof.
   destruct (ld32 m gmo 0) as [[| | | | | pb po]|] eqn:Hg;
     [ discriminate H .. | | discriminate H ].
   destruct (slot_of (Ptrofs.unsigned po)) as [k|] eqn:Hk; [ | discriminate H ].
+  apply andb_prop in H as [H Hflg].
   apply andb_prop in H as [H Hmc2]. apply andb_prop in H as [H Hbh3]. apply andb_prop in H as [H Hbh].
   apply andb_prop in H as [H Hhs].
   apply andb_prop in H as [H Hrt]. apply andb_prop in H as [H Hrc].
@@ -4472,6 +4532,7 @@ Proof.
     intros j Hj. exact (bhv_b_sound _ _ _ j (proj1 (forallb_forall _ _) Hbh j Hj)).
   - apply (mc2_b_sound _ _ _ _ k (proj1 (slot_of_spec _ _ Hk))); [ | exact Hmc2 ].
     apply veqb_eq in Hpo. rewrite <- Hpo. unfold ld32 in Hg. rewrite CM.load_eq in Hg. exact Hg.
+  - intros j Hj. exact (flg_slot_b_sound _ _ _ j (proj1 (forallb_forall _ _) Hflg j Hj)).
 Qed.
 
 Definition ow_chk (ge : genv) (bm : block) (m : mem) : bool :=

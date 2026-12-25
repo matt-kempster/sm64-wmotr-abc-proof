@@ -615,9 +615,11 @@ Section OWH.
        forall ch z, Mem.load ch m' b z = Mem.load ch m b z) ->
     (forall la rs, Genv.find_symbol ge object_list_processor._gObjectListArray = Some la ->
        OW.rings m pool la = Some rs -> In k0 (concat rs)) ->
+    (* FLG (2026-12-25): oFlags is not in SPW *)
+    (OW.flg_at ge pool m k0 -> OW.flg_at ge pool m' k0) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros bm K KS KS2 KC Kbm KSc Hin0
+    intros bm K KS KS2 KC Kbm KSc Hin0 HFl
       (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     rewrite Hpool in S1. injection S1 as <-.
     assert (Kl := K object_list_processor._gObjectListArray la ltac:(iow) ltac:(vm_compute; reflexivity) S2).
@@ -629,7 +631,7 @@ Section OWH.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl].
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -784,5 +786,9 @@ Section OWH.
         rewrite <- !Z.add_assoc in L |- *. rewrite Kd in L by sd. exact L.
       + intros j _ R. rewrite (runs_d j OW.REDS) in R. pose proof (ne_of_runs j _ R ltac:(k6)) as Nk.
         split; [ exact R | apply Kd; sd ].
+    - (* FLG (2026-12-25) *)
+      intros k Hk. destruct (Z.eq_dec k k0) as [-> | Nk]; [ exact (HFl (Cfl k0 Hk)) | ].
+      apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | exact (Cfl k Hk) ].
+      intros s _ R. rewrite (runs_d k s) in R. exact R.
   Qed.
 End OWH.

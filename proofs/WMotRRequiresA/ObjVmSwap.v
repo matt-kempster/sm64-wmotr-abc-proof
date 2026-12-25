@@ -98,6 +98,32 @@ Proof.
   exact (K k (C P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo)).
 Qed.
 
+(* FLG's scripts (OW.flg_ids) are bhvRedCoin and the special ones *)
+Lemma flg_sp0_ok : forallb (fun s => Pos.eqb s OW.REDS || existsb (Pos.eqb s) OW.sp_scripts) OW.flg_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma sp0_flg_ok : forallb (fun s => existsb (Pos.eqb s) OW.flg_ids) OW.sp_scripts = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma ex_in0 : forall s l, existsb (Pos.eqb s) l = true -> In s l.
+Proof. intros s l E. apply existsb_exists in E as (x & Hx & Ex). apply Pos.eqb_eq in Ex. subst x. exact Hx. Qed.
+Lemma flg_sp0 : forall s, In s OW.flg_ids -> s = OW.REDS \/ In s OW.sp_scripts.
+Proof.
+  intros s Hs. pose proof (proj1 (forallb_forall _ _) flg_sp0_ok s Hs) as E. cbv beta in E.
+  apply orb_prop in E as [E | E]; [ left; apply Pos.eqb_eq; exact E | right; exact (ex_in0 s _ E) ].
+Qed.
+
+(* a slot's script family keeps FLG's scripts and their mask *)
+Lemma flg_fam : forall s0 st, OF.Qfam s0 st -> In (v_s st) OW.flg_ids -> In s0 OW.flg_ids /\ OW.msk s0 = OW.msk (v_s st).
+Proof.
+  intros s0 st HQ H. split.
+  - destruct (flg_sp0 _ H) as [E | E].
+    + rewrite (proj1 (OF.Qfam_tab s0 st OW.REDS ltac:(right; right; right; left; reflexivity) HQ) E). left. reflexivity.
+    + apply (proj1 (OF.Qfam_sp s0 st HQ)) in E. exact (ex_in0 _ _ (proj1 (forallb_forall _ _) sp0_flg_ok s0 E)).
+  - pose proof (OF.Qfam_tab s0 st OW.MARIOS ltac:(right; right; left; reflexivity) HQ) as EM. unfold OW.msk.
+    destruct (Pos.eqb_spec s0 OW.MARIOS) as [E | N]; destruct (Pos.eqb_spec (v_s st) OW.MARIOS) as [E' | N']; try reflexivity.
+    + exfalso. exact (N' (proj2 EM E)).
+    + exfalso. exact (N (proj1 EM E')).
+Qed.
+
 Section VS.
   Variables (m m' : mem) (ge : genv) (pool : block) (k0 : Z).
 
@@ -470,9 +496,11 @@ Section VS.
        OW.mcoll_ok pool gmo m -> OW.mcoll_ok pool gmo m') ->
     (* 2026-12-24 (MC2): an entry of Mario's collided list is old, or not coin #2 *)
     (forall gmo, Genv.find_symbol ge object_list_processor._gMarioObject = Some gmo -> OW.lst_keep ge pool gmo m m') ->
+    (* FLG (2026-12-25): oFlags is a script-written field, off Kv *)
+    (forall k, Mem.load Mint32 m' pool (k * OW.OSZ + OW.O_OFLAGS) = Mem.load Mint32 m pool (k * OW.OSZ + OW.O_OFLAGS)) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros bm HCn HCt HLt HMy K KS KC Kbm KSc KNC KMC KLS
+    intros bm HCn HCt HLt HMy K KS KC Kbm KSc KNC KMC KLS KFl
       (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     rewrite Hpool in S1. injection S1 as <-.
     assert (Kl := K object_list_processor._gObjectListArray la ltac:(iow) ltac:(vm_compute; reflexivity) S2).
@@ -484,7 +512,7 @@ Section VS.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl].
     assert (HMy1 := fun R => HMy (or_introl R)).
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
@@ -706,5 +734,12 @@ Section VS.
       + rewrite (runs_k0t OW.REDS ltac:(right; right; right; left; reflexivity)) in R.
         split; [ exact R | exact (HMy (or_intror (or_introl R))) ].
       + rewrite (runs_ne j Ne OW.REDS) in R. split; [ exact R | apply Kv; sv ].
+    - (* FLG (2026-12-25): k0's script stays in its family, with the same mask *)
+      intros k Hk. destruct (Z.eq_dec k k0) as [-> | Ne].
+      + intros s Hs R. rewrite (runs_vm_at ge pool m' k0 st' s V1) in R. apply Pos.eqb_eq in R. rewrite R in Hs |- *.
+        destruct (flg_fam (v_s st0) st' HQ Hs) as (Hs0 & Em). rewrite <- Em, (KFl k0).
+        apply (Cfl k0 Hk (v_s st0) Hs0). rewrite (runs_vm_at ge pool m k0 st0 _ V0). apply Pos.eqb_refl.
+      + apply (OW.flg_at_ext ge pool m m' k); [ | exact (KFl k) | exact (Cfl k Hk) ].
+        intros s _ R. rewrite (runs_ne k Ne s) in R. exact R.
   Qed.
 End VS.

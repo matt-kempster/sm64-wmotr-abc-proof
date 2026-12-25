@@ -274,7 +274,7 @@ Proof.
   intros ge bm pool la fl gol gmo sdp gdi m m' rs fs i l1 k l2 S1 S2 S3 S4 S5 S6 S7 C Hi El (N1 & N2 & N3) R' F' G' A'
     K KN Kbm KSc Ku.
   destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc].
+                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl].
   assert (Hpl : pool <> la).
   { intros E. subst la. refine (Genv.global_addresses_distinct ge _ S1 S2 eq_refl). vm_compute. discriminate. }
   pose proof (proj1 (ObjRing.rings_iff pool m la rs Hpl) Cr) as (Hlen & Henc).
@@ -564,5 +564,8 @@ Proof.
     apply (OW.mc2_keep ge pool gmo m m' (Km _ _)); [ | | exact Cmc ].
     + apply OW.lst_same. intros j a _ Ha. unfold OW.O_COLLS. rewrite <- !Z.add_assoc. apply Ku; ks.
     + intros j _ R. unfold OW.runs, OW.ld32 in R |- *. rewrite !OW.CM.load_eq in R |- *.
-      rewrite (Ku Mint32 j OW.O_CMD) in R by ks. split; [ exact R | apply Ku; ks ].
+      rewrite (Ku Mint32 j OW.O_CMD) in R by ks. split; [ exact R | apply Ku; ks ].  - (* FLG (2026-12-25): oFlags, field 1, of the slots still listed *)
+    intros j Hj. apply (OW.flg_at_ext ge pool m m' j); [ | apply Ku; unfold OW.O_OFLAGS; ks | exact (Cfl j (Inw j Hj)) ].
+    intros s _ R. unfold OW.runs, OW.ld32 in R |- *. rewrite !OW.CM.load_eq in R |- *.
+    rewrite (Ku Mint32 j OW.O_CMD) in R by ks. exact R.
 Qed.

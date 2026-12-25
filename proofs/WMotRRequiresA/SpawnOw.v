@@ -219,6 +219,10 @@ Definition pinned_scripts : list ident :=
   [behavior_data._bhvStarSpawnCoordinates; OW.HSTARS; OW.BOXS; OW.LIDS; OW.MARIOS; OW.REDS;
    OW.CANS; OW.POLES; behavior_data._bhvJumpingBox].
 
+(* FLG's scripts are among them *)
+Lemma flg_pinned : forall s, In s OW.flg_ids -> In s pinned_scripts.
+Proof. unfold OW.flg_ids, pinned_scripts. intros s Hs. cbn [In] in *. tauto. Qed.
+
 (* the child's class: a live script at its first word, not pinned, in a
    ring other than the collision objects' 9 and 11, and a dry script when
    the ring is 12 *)
@@ -385,7 +389,7 @@ Proof.
     (Clive & Cbhv & (st0 & Hst0 & Es0 & Ei0 & Ek0) & Nc & N9 & N11 & C12) Hbsc (Fsurf & Fused & Fcoin) R' F' G' Sp
     K KN Kbm KSc SK.
   destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc].
+                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl].
   pose proof Sp as (Lcmd & Lsx & Lbh & (tk & Lit & Itk & Tk1 & Tk2) & Lrt & Lnc & Lpar).
   assert (Hpl : pool <> la).
   { intros E. subst la. refine (Genv.global_addresses_distinct ge _ S1 S2 eq_refl). vm_compute. discriminate. }
@@ -690,5 +694,10 @@ Proof.
       rewrite (SK km Nkm) in Le by ks. exact Le.
     + intros j _ R. destruct (Z.eq_dec j k) as [-> | Nj].
       * exfalso. rewrite (NR OW.REDS ltac:(unfold pinned_scripts; cbn [In]; inl)) in R. discriminate R.
-      * rewrite (runs_u ge pool m m' j (SK j Nj)) in R. split; [ exact R | apply (SK j Nj); ks ].
+      * rewrite (runs_u ge pool m m' j (SK j Nj)) in R. split; [ exact R | apply (SK j Nj); ks ].  - (* FLG (2026-12-25): the child runs none of the scripts, whatever its oFlags *)
+    intros j Hj. apply Inw in Hj as [-> | Hj].
+    + apply OW.flg_other. intros s Hs. exact (NR s (flg_pinned s Hs)).
+    + pose proof (Nn j Hj) as Nj.
+      apply (OW.flg_at_ext ge pool m m' j); [ | apply (SK j Nj); unfold OW.O_OFLAGS; ks | exact (Cfl j Hj) ].
+      intros s _ R. rewrite (runs_u ge pool m m' j (SK j Nj)) in R. exact R.
 Qed.
