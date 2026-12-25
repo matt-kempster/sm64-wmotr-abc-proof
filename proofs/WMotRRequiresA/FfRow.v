@@ -539,7 +539,7 @@ Proof.
     - discriminate H.
     - injection E0 as -> _. exact Pl. }
   assert (Rbo : forall b z n, roff RL0 b z n -> b <> bo)
-    by (intros b z n Hr; exact (ffw_roff_bo bm _ b z n Hr)).
+    by (intros b z n Hr; exact (ffw_roffF_bo _ _ _ _ b z n FWF Hr)).
   (* Mario's object *)
   assert (Lo' : Mem.load Mint32 m' bm FFW_OBJ = Some (Vptr bo oo)) by (rewrite CM by mem_tac; exact Lo).
   assert (COLL : forall i, 0 <= i < 4 ->

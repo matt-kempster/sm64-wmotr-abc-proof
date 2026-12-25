@@ -247,7 +247,7 @@ Proof.
   set (RL0 := ff_rl bm bo oo bfi bmiss bcalls ab bt ot biom bmq brm blk bpc bsr bsrc bsms bbs bfa) in *.
   assert (Rbo : rblk RL0 bo) by (exists oo; unfold RL0, ff_rl; cbn; auto 12).
   assert (Rbo' : forall b z n, roff RL0 b z n -> b <> bo)
-    by (intros b z n Hr; exact (ffw_roff_bo bm _ b z n Hr)).
+    by (intros b z n Hr; exact (ffw_roffF_bo _ _ _ _ b z n FWF Hr)).
   (* the DMA table *)
   destruct (AnimKeep.anim_start G bm m _ FWF AW) as (btab & otab & bga & L0 & Wtab & Sga & Tab).
   ffw_simpl_in L0. ffw_simpl_in Wtab.

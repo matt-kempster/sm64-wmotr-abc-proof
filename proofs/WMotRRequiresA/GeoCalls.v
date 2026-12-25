@@ -143,8 +143,8 @@ Lemma stp_wffR : forall ws m m' rl' gp', (forall b, is_static ge b -> wreg rl' b
   Stp ws m m' -> Wff ge m gp' FfWorld.SZ_SURFACE rl' -> Wff ge m' gp' FfWorld.SZ_SURFACE rl'.
 Proof.
   intros ws m m' rl' gp' Hs' Hb' H W. pose proof H as (_ & P).
-  apply (FfWorld.Wff_keep2 ge m m' rl' (stp_nb _ _ _ H)
-           (fun b o k p V => proj1 (P b o k p V))); [| exact (fun b E => E) | exact W].
+  refine (FfWorld.Wff_keep2 ge m m' rl' (stp_nb _ _ _ H)
+            (fun b o k p V => proj1 (P b o k p V)) _ gp' gp' (fun b E => E) W).
   intros ch b z V N. apply (stp_ld ws m m' ch b z H V). intros i _. split.
   - intros S. exact (wreg_off _ _ _ _ N (Hs' b S)).
   - intros ->. exfalso. exact (wreg_off _ _ _ _ N Hb').
