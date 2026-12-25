@@ -75,7 +75,7 @@
 (*     LtwFrame.ltw_warp_w).                                               *)
 (*   - mario_execute_moving_action (2026-12-24, MovSplit.mov_row): PROVED  *)
 (*     from its cancels call and one row per live action case, which stay  *)
-(*     assumed (na_open_rows' last three conjuncts).                       *)
+(*     assumed (na_open_rows' last two conjuncts).                         *)
 (* ======================================================================= *)
 
 From Coq Require Import ZArith List Lia Relations.
@@ -571,13 +571,12 @@ Section NA.
   (* ==================================================================== *)
   (* since 2026-12-24 the moving dispatcher is PROVED (MovSplit.mov_row) from
      its cancels call and one row per live case; what is still assumed of it
-     is the last three conjuncts, each a consequence of the old whole row's
+     is the last two conjuncts, each a consequence of the old whole row's
      real content (the handler's own call, at its own label) *)
   Definition na_open_rows : Prop :=
     (forall f fd v, In f na_open -> resolves lp f fd ->
       seg_okR lp bm MWF fd [v] (pre_of lp bm f v) (post_of bm f))
     /\ MovSplit.mov_cancel_row lp bm MWF
-    /\ MovSplit.mov_stomp_row lp bm MWF
     /\ MovSplit.mov_case_rows lp bm MWF.
 
   Lemma marg_of_gms : forall v m, mem_ok_lp bm MWF m -> gms_val lp v m -> marg_ok bm [v].
@@ -1875,7 +1874,7 @@ Section NA.
 
   Theorem naFA_of_open : na_open_rows -> seg_call_rows_naFA lp bm MWF.
   Proof.
-    intros (Hop & Hmc & Hms & Hmr) f fd v Hin Hna Hnu Hr.
+    intros (Hop & Hmc & Hmr) f fd v Hin Hna Hnu Hr.
     assert (Hc : In f ema_calls).
     { (* explicit instance: unifying against the computed call list hangs *)
       pose proof (proj2 (in_flat_map (fun o => match o with OCall f => [f] | _ => [] end)
@@ -1897,7 +1896,7 @@ Section NA.
       | exact (hitbox_row fd v Hr)
       | exact (sf_row fd v Hr)
       | exact (sub_row fd v)
-      | exact (MovSplit.mov_row lp H12 bm MWF Hbm Hnoa Hwin Hmovl Hgms Hmc Hms Hmr fd v Hr)
+      | exact (MovSplit.mov_row lp H12 bm MWF Hbm Hnoa Hwin Hmovl Hgms Hmc Hmr fd v Hr)
       | (apply (Hop _ fd v); [unfold na_open; in_lit | exact Hr]) ].
   Qed.
 End NA.

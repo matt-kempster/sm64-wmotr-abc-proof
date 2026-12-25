@@ -1019,12 +1019,31 @@ Definition fresh_fl (bm : block) (m : mem) : Prop :=
    (update_mario_geometry_inputs's squish test), and the narrowest WMotR
    floor/ceiling gap is 276 (tools/goal2_squish_scan.py).  Mario's
    handlers do not write either cell (FfKeepCheck.fk_same keeps both
-   across every walked case). *)
+   across every walked case).
+   Since 2026-12-24 also: neither INPUT_STOMPED (0x0400) nor
+   INPUT_IN_POISON_GAS (0x0100).  FOUND (phantom forall): a memory with
+   0x400 set sent the real check_common_moving_cancels into
+   drop_and_set_mario_action(ACT_SHOCKWAVE_BOUNCE), outside R_noA.  In the
+   game 0x400 is set only by update_mario_inputs, from the stomp bits of
+   Mario's object's oInteractStatus, which wmotr_objects says are clear,
+   and 0x100 only by update_mario_geometry_inputs when pos[1] < gasLevel
+   - 100, and the gas level is -11000 (gEnvironmentRegions is NULL:
+   env_w). *)
 Definition WL_OFF : Z := 118.      (* MarioState.waterLevel (s16), pinned in ProRows *)
 
 Definition inputs_ok (bm : block) (m : mem) : Prop :=
   Mem.load Mint16signed m bm WL_OFF = Some (Vint (Int.repr (-11000)))
-  /\ forall inp, Mem.load Mint16unsigned m bm 2 = Some (Vint inp) -> Int.and inp (Int.repr 64) = Int.zero.
+  /\ forall inp, Mem.load Mint16unsigned m bm 2 = Some (Vint inp) ->
+       Int.and inp (Int.repr 64) = Int.zero /\ Int.and inp (Int.repr 1280) = Int.zero.
+
+(* INPUT_STOMPED alone *)
+Lemma inputs_ok_stomp : forall bm m inp, inputs_ok bm m ->
+  Mem.load Mint16unsigned m bm 2 = Some (Vint inp) -> Int.and inp (Int.repr 1024) = Int.zero.
+Proof.
+  intros bm m inp (_ & I) L. destruct (I inp L) as (_ & H).
+  change (Int.repr 1024) with (Int.and (Int.repr 1280) (Int.repr 1024)).
+  rewrite <- Int.and_assoc, H. apply Int.and_zero_l.
+Qed.
 
 (* ... and m->floor is a pointer (design B'', 2026-10-26): the dispatch
    runs only past execute_mario_action's `floor == NULL` return, and every
