@@ -39,7 +39,7 @@ Most important first.
    Until they are restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover Mario's own code (above), every object's
-   update (51 native call sites, plus the code around them), and the camera's effect on Mario's
+   update (48 native call sites, plus the code around them), and the camera's effect on Mario's
    world. A false case may still hide in any of them. See [0.7](#row-07-the-open-rows).
 3. **The starting state.** The theorems start from a memory satisfying a long invariant. One such
    memory is built by running the real level entry with eight labeled shortcuts. That the memory of
@@ -283,7 +283,7 @@ the level-phase proof.
 invariant, for terrain objects and for all others. The object loops, the behavior-script
 interpreter, and the clearing, collision, unloading and platform stages are PROVED. What remains:
 
-- **`native_res_on`**: 51 call sites where a behavior script calls a C function that needs its own
+- **`native_res_on`**: 48 call sites where a behavior script calls a C function that needs its own
   proof (`NativeSweep.open_counts`; 25 of 79 sites are dead and 3 are proved). Mario's own update,
   `bhv_mario_update`, is one of them: the proved part of Mario's frame covers only
   `execute_mario_action` inside it. The hard obligations here:

@@ -533,15 +533,16 @@ Proof.
   destruct ks; [ exists i; exact Hin | discriminate E2 ].
 Qed.
 
-(* the census: 107 live natives = 92 called from generic states (35 bulk,
-   57 residual) + 16 from special states (residual), sharing ONE
-   (bhv_init_room: residual at generic scripts and at bhvRedCoin's word
+(* the census: 107 live natives = 92 called from generic states (39 bulk,
+   53 residual; 35 / 57 before 2026-12-25, when ObjSelf's walk learned
+   local out-cells) + 16 from special states (residual), sharing ONE
+   (bhv_init_room: bulk at generic scripts, residual at bhvRedCoin's word
    5).  Before 2026-11-29 C5 (bhvRedCoin generic): 94 (35, 59) + 13,
    disjoint; all three bhvRedCoin natives were residual (no nullary
    SFR'-clean entry), so the bulk is unchanged. *)
 Lemma cn_census : (List.length cn_gen, List.length nat_bulk, List.length nat_res_gen, List.length cn_sp,
                    List.length (filter (fun x => existsb (Pos.eqb x) cn_sp) cn_gen))
-                  = (92%nat, 35%nat, 57%nat, 16%nat, 1%nat).
+                  = (92%nat, 39%nat, 53%nat, 16%nat, 1%nat).
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma bc_not_allow : existsb (Pos.eqb BS._gCurBhvCommand) ObjFrame.allow_n = false.

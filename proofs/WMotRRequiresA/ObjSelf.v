@@ -55,7 +55,10 @@ Local Open Scope Z_scope.
 Definition POOL : ident := object_list_processor._gObjectPool.
 Definition GCO : ident := object_list_processor._gCurrentObject.
 
-Inductive skind := KSelf | KNp | KAny | KFresh.
+(* KCel (2026-12-25): a pointer a body stores through only as `*p = v`, v at
+   most 4 bytes wide: an NP pointer, or the address of an unprotected 4-byte
+   cell of the running slot (&o->oVelX handed to apply_drag_to_value) *)
+Inductive skind := KSelf | KNp | KAny | KFresh | KCel.
 Definition stab := list (ident * list skind).
 Definition st_find (f : ident) (t : stab) : option (list skind) :=
   match find (fun p => Pos.eqb (fst p) f) t with Some (_, ks) => Some ks | None => None end.
@@ -91,7 +94,11 @@ Definition zk (si : signedness) (k : int) : Z :=
 (* ---------------------------------------------------------------------- *)
 
 (* NP values: never a pointer into the pool or gCurrentObject's block *)
+(* lq: the body's own local variables.  Their blocks are born after entry,
+   so naming one is NP whatever the allow-list says (2026-12-25; before, a
+   body with an out-cell -- find_floor's &floor -- was never SFR'-clean) *)
 Section NP.
+  Variable lq : list ident.
   Variable sn : list ident.
 
   Fixpoint npv (a : expr) : bool :=
@@ -101,7 +108,7 @@ Section NP.
     | Etempvar t _ => mem_i t sn
     | Eaddrof l _ =>
         match l with
-        | Evar x _ => negb (forbidden x)
+        | Evar x _ => negb (forbidden x) || mem_i x lq
         | Ederef p _ | Efield p _ _ => npv p
         | _ => false
         end
@@ -112,7 +119,7 @@ Section NP.
     | Evar x ty =>
         match access_mode ty with
         | By_value ch => nonptr_chunk ch
-        | By_reference | By_copy => negb (forbidden x)
+        | By_reference | By_copy => negb (forbidden x) || mem_i x lq
         | By_nothing => true
         end
     | Ederef p ty | Efield p _ ty =>
@@ -126,7 +133,7 @@ Section NP.
   (* the block of an lvalue *)
   Definition npl (a : expr) : bool :=
     match a with
-    | Evar x _ => negb (forbidden x)
+    | Evar x _ => negb (forbidden x) || mem_i x lq
     | Ederef p _ | Efield p _ _ => npv p
     | _ => false
     end.
@@ -242,16 +249,6 @@ Definition selfdef (ss lv : list ident) (a : expr) : bool :=
   | _ => selfv ss a
   end.
 
-Definition karg_ok (ss sn sf : list ident) (k : skind) (a : expr) : bool :=
-  match k with KSelf => selfv ss a | KNp => npv sn a | KAny => true | KFresh => selfv sf a || selfv ss a end.
-
-Fixpoint args_ok (ss sn sf : list ident) (ks : list skind) (al : list expr) : bool :=
-  match ks, al with
-  | [], [] => true
-  | k :: ks', a :: al' => karg_ok ss sn sf k a && args_ok ss sn sf ks' al'
-  | _, _ => false
-  end.
-
 Definition self_store (ce : composite_env) (ss : list ident) (SZ : Z) (l : expr) : bool :=
   match access_mode (typeof l), lad ce ss l with
   | By_value ch, Some d => (0 <=? d) && (d + size_chunk ch <=? SZ)
@@ -266,38 +263,71 @@ Definition own_ok (ce : composite_env) (ss : list ident) (l : expr) : bool :=
   | _, _ => true
   end.
 
-(* sf: FRESH temps -- a pointer to a slot the frame does not protect (a
+(* the address of a 4-byte unprotected cell of the running slot, or a copy
+   of a KCel parameter *)
+Definition cel_arg (ce : composite_env) (ss sc : list ident) (SZ : Z) (a : expr) : bool :=
+  match pad ce ss a with
+  | Some d => (0 <=? d) && (d + 4 <=? SZ) && negb (hits d 4)
+  | None => match a with Etempvar t _ => mem_i t sc | _ => false end
+  end.
+Definition cel_store (sc : list ident) (l : expr) : bool :=
+  match l with
+  | Ederef (Etempvar t _) ty =>
+      mem_i t sc && match access_mode ty with By_value ch => size_chunk ch <=? 4 | _ => false end
+  | _ => false
+  end.
+
+Definition karg_ok (ce : composite_env) (SZ : Z) (lv ss sn : list ident) (sf : list ident * list ident)
+    (k : skind) (a : expr) : bool :=
+  match k with
+  | KSelf => selfv ss a | KNp => npv lv sn a | KAny => true
+  | KFresh => selfv (fst sf) a || selfv ss a
+  | KCel => npv lv sn a || cel_arg ce ss (snd sf) SZ a
+  end.
+
+Fixpoint args_ok (ce : composite_env) (SZ : Z) (lv ss sn : list ident) (sf : list ident * list ident)
+    (ks : list skind) (al : list expr) : bool :=
+  match ks, al with
+  | [], [] => true
+  | k :: ks', a :: al' => karg_ok ce SZ lv ss sn sf k a && args_ok ce SZ lv ss sn sf ks' al'
+  | _, _ => false
+  end.
+
+(* sf = (sf, sc).  sc: KCel parameters, never reassigned.
+   sf: FRESH temps -- a pointer to a slot the frame does not protect (a
    just-spawned object: the result of a fresh-returning callee, rft) *)
-Definition st_set (ss sn sf lv : list ident) (id : ident) (a : expr) : bool :=
-  (negb (mem_i id ss) || selfdef ss lv a) && (negb (mem_i id sn) || npv sn a)
-  && (negb (mem_i id sf) || selfv sf a || selfv ss a).
-Definition st_store (ce : composite_env) (ss sn sf : list ident) (SZ : Z) (l r : expr) : bool :=
-  MtxfBody.is_byval (typeof l) && (npl sn l || (self_store ce ss SZ l && own_ok ce ss l)
-                                    || (self_store ce sf SZ l && own_ok ce sf l)).
-Definition st_call (ss sn sf lv : list ident) (tab : stab) (rft : list ident)
-    (optid : option ident) (a : expr) (al : list expr) : bool :=
+Definition st_set (ss sn : list ident) (sf : list ident * list ident) (lv : list ident) (id : ident) (a : expr) : bool :=
+  (negb (mem_i id ss) || selfdef ss lv a) && (negb (mem_i id sn) || npv lv sn a)
+  && (negb (mem_i id (fst sf)) || selfv (fst sf) a || selfv ss a) && negb (mem_i id (snd sf)).
+Definition st_store (ce : composite_env) (lv ss sn : list ident) (sf : list ident * list ident) (SZ : Z) (l r : expr) : bool :=
+  MtxfBody.is_byval (typeof l) && (npl lv sn l || (self_store ce ss SZ l && own_ok ce ss l)
+                                    || (self_store ce (fst sf) SZ l && own_ok ce (fst sf) l)
+                                    || cel_store (snd sf) l).
+Definition st_call (ce : composite_env) (SZ : Z) (ss sn : list ident) (sf : list ident * list ident) (lv : list ident)
+    (tab : stab) (rft : list ident) (optid : option ident) (a : expr) (al : list expr) : bool :=
   match a with
   | Evar f (Tfunction _ _ _) =>
       negb (mem_i f lv) &&
-      match st_find f tab with Some ks => args_ok ss sn sf ks al | None => false end
-      && match optid with Some t => negb (mem_i t sf) || mem_i f rft | None => true end
+      match st_find f tab with Some ks => args_ok ce SZ lv ss sn sf ks al | None => false end
+      && match optid with Some t => (negb (mem_i t (fst sf)) || mem_i f rft) && negb (mem_i t (snd sf)) | None => true end
   | _ => false
   end
   && match optid with Some t => negb (mem_i t ss) && negb (mem_i t sn) | None => true end.
 
 (* rf: the body must return a fresh pointer *)
 Definition s_chk3 (ce : composite_env) (SZ : Z) (tab : stab) (rft : list ident) (rf : bool)
-    (ss sn sf lv : list ident) (s : statement) : bool :=
-  SpawnBodies.sw_chk (st_set ss sn sf lv) (st_store ce ss sn sf SZ) (st_call ss sn sf lv tab rft)
-    (fun a => negb rf || selfv sf a || selfv ss a) s.
+    (ss sn : list ident) (sf : list ident * list ident) (lv : list ident) (s : statement) : bool :=
+  SpawnBodies.sw_chk (st_set ss sn sf lv) (st_store ce lv ss sn sf SZ) (st_call ce SZ ss sn sf lv tab rft)
+    (fun a => negb rf || selfv (fst sf) a || selfv ss a) s.
 
-Fixpoint params_ok (ss sn sf : list ident) (ps : list ident) (ks : list skind) : bool :=
+Fixpoint params_ok (ss sn : list ident) (sf : list ident * list ident) (ps : list ident) (ks : list skind) : bool :=
   match ps, ks with
   | [], [] => true
   | p :: ps', k :: ks' =>
       (negb (mem_i p ss) || match k with KSelf => true | _ => false end)
       && (negb (mem_i p sn) || match k with KNp => true | _ => false end)
-      && (negb (mem_i p sf) || match k with KFresh => true | _ => false end)
+      && (negb (mem_i p (fst sf)) || match k with KFresh => true | _ => false end)
+      && (negb (mem_i p (snd sf)) || match k with KCel => true | _ => false end)
       && params_ok ss sn sf ps' ks'
   | _, _ => false
   end.
@@ -319,19 +349,19 @@ with t_defs_ls (sl : labeled_statements) : list (ident * option expr) :=
 Definition keep_self (lv : list ident) (ds : list (ident * option expr)) (ss : list ident) :=
   filter (fun t => forallb (fun d => negb (Pos.eqb (fst d) t) ||
                      match snd d with Some a => selfdef ss lv a | None => false end) ds) ss.
-Definition keep_np (ds : list (ident * option expr)) (sn : list ident) :=
+Definition keep_np (lv : list ident) (ds : list (ident * option expr)) (sn : list ident) :=
   filter (fun t => forallb (fun d => negb (Pos.eqb (fst d) t) ||
-                     match snd d with Some a => npv sn a | None => false end) ds) sn.
+                     match snd d with Some a => npv lv sn a | None => false end) ds) sn.
 
 Fixpoint iter_sets (n : nat) (lv : list ident) (ds : list (ident * option expr))
     (ss sn : list ident) : list ident * list ident :=
   match n with
   | O => (ss, sn)
-  | S n' => iter_sets n' lv ds (keep_self lv ds ss) (keep_np ds sn)
+  | S n' => iter_sets n' lv ds (keep_self lv ds ss) (keep_np lv ds sn)
   end.
 
 Definition kind_params (k : skind) (ps : list ident) (ks : list skind) : list ident :=
-  map fst (filter (fun p => match snd p, k with KSelf, KSelf | KNp, KNp | KFresh, KFresh => true | _, _ => false end)
+  map fst (filter (fun p => match snd p, k with KSelf, KSelf | KNp, KNp | KFresh, KFresh | KCel, KCel => true | _, _ => false end)
              (combine ps ks)).
 
 Definition sets_of (ks : list skind) (f : Clight.function) : list ident * list ident :=
@@ -375,7 +405,7 @@ Definition fresh_of (rft ss : list ident) (ks : list skind) (f : Clight.function
 Definition s_fun3 (ce : composite_env) (SZ : Z) (tab : stab) (rft : list ident) (rf : bool)
     (ks : list skind) (f : Clight.function) : bool :=
   let '(ss, sn) := sets_of ks f in
-  let sf := fresh_of rft ss ks f in
+  let sf := (fresh_of rft ss ks f, kind_params KCel (map fst (fn_params f)) ks) in
   s_chk3 ce SZ tab rft rf ss sn sf (map fst (fn_vars f)) (fn_body f)
   && params_ok ss sn sf (map fst (fn_params f)) ks.
 
@@ -444,6 +474,21 @@ Proof.
   - right. split; [ | right; exact Hin ].
     rewrite (Mem.nextblock_alloc _ _ _ _ _ Hal) in Hp.
     exact (Ple_trans _ _ _ (Ple_succ _) Hp).
+Qed.
+
+Lemma alloc_vars_keep : forall ge e0 m vars e m1, alloc_variables ge e0 m vars e m1 ->
+    forall x, e0 ! x <> None -> e ! x <> None.
+Proof.
+  intros ge e0 m vars e m1 H. induction H as [| e0 m0 id ty0 vars0 m1 b1 m2 e2 Hal Hrest IH]; intros x Hx; [ exact Hx | ].
+  apply IH. destruct (peq x id) as [-> | Hne]; [ rewrite PTree.gss; discriminate | rewrite PTree.gso by exact Hne; exact Hx ].
+Qed.
+
+Lemma alloc_vars_has : forall ge e0 m vars e m1, alloc_variables ge e0 m vars e m1 ->
+    forall x, In x (map fst vars) -> e ! x <> None.
+Proof.
+  intros ge e0 m vars e m1 H. induction H as [| e0 m0 id ty0 vars0 m1 b1 m2 e2 Hal Hrest IH]; intros x Hx; [ destruct Hx | ].
+  cbn [map fst In] in Hx. destruct Hx as [<- | Hx]; [ | exact (IH x Hx) ].
+  apply (alloc_vars_keep _ _ _ _ _ _ Hrest). rewrite PTree.gss. discriminate.
 Qed.
 
 Lemma mem_i_in : forall x l, In x l -> mem_i x l = true.
@@ -519,7 +564,8 @@ Section SW.
   Definition TI (ss sn : list ident) (le : temp_env) : Prop :=
     forall t v, le ! t = Some v -> (mem_i t ss = true -> SVv v) /\ (mem_i t sn = true -> NPv v).
   Definition EI (lv : list ident) (e : env) : Prop :=
-    forall x b ty, e ! x = Some (b, ty) -> b <> pool /\ ~ PB b /\ mem_i x lv = true.
+    (forall x b ty, e ! x = Some (b, ty) -> b <> pool /\ ~ PB b /\ mem_i x lv = true)
+    /\ (forall x, mem_i x lv = true -> e ! x <> None).
   Definition SI (m : mem) : Prop := Mem.load Mint32 m gB 0 = Some (Vptr pool oc).
   Definition GV (m : mem) : Prop :=
     Plt pool (Mem.nextblock m) /\ forall b, PB b -> Plt b (Mem.nextblock m).
@@ -622,12 +668,12 @@ Section SW.
 
     Lemma s_eval :
       (forall a v, eval_expr ge e le m a v ->
-         (npv sn a = true -> NPv v)
+         (npv lv sn a = true -> NPv v)
          /\ (forall d, pad ce ss a = Some d -> forall b o, v = Vptr b o ->
                b = pool /\ o = Ptrofs.add oc (Ptrofs.repr d))
          /\ (forall k, cint a = Some k -> v = Vint k))
       /\ (forall a b o bf, eval_lvalue ge e le m a b o bf ->
-         (npl sn a = true -> b <> pool /\ ~ PB b)
+         (npl lv sn a = true -> b <> pool /\ ~ PB b)
          /\ (forall d, lad ce ss a = Some d -> b = pool /\ o = Ptrofs.add oc (Ptrofs.repr d) /\ bf = Full)
          /\ lshape a = true).
     Proof.
@@ -727,11 +773,12 @@ Section SW.
           destruct (Hl d Hlad) as (-> & -> & ->).
           inv Hd; [ match goal with Ha : access_mode _ = By_value _ |- _ => exact (False_ind _ (Hnv _ Ha)) end | auto | auto ].
       - (* local *)
-        intros id l ty He. destruct (HEI _ _ _ He) as (H1 & H2 & _).
+        intros id l ty He. destruct (proj1 HEI _ _ _ He) as (H1 & H2 & _).
         split; [ intros _; auto | split; [ intros d Hd; discriminate Hd | reflexivity ] ].
       - (* global *)
         intros id l ty He Hs.
-        split; [ intros H; exact (glob_np id l (proj1 (negb_true_iff _) H) Hs) |
+        split; [ intros H; apply orb_true_iff in H as [H | H];
+                   [ exact (glob_np id l (proj1 (negb_true_iff _) H) Hs) | exfalso; exact (proj2 HEI id H He) ] |
                  split; [ intros d Hd; discriminate Hd | reflexivity ] ].
       - (* deref *)
         intros a ty l ofs _ (Hn & Hp & _).
@@ -775,7 +822,7 @@ Section SW.
       intros ty v Hlv Hm Hsi Hev.
       assert (Hn : e ! GCO = None).
       { destruct (e ! GCO) as [[b t]|] eqn:E; [ | reflexivity ].
-        destruct (HEI _ _ _ E) as (_ & _ & H). congruence. }
+        destruct (proj1 HEI _ _ _ E) as (_ & _ & H). congruence. }
       inv Hev. match goal with Hl : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv Hl end; [ congruence | ].
       match goal with Hs : Genv.find_symbol _ _ = Some _ |- _ => rewrite HgB in Hs; injection Hs as <- end.
       unfold is_m32 in Hm.
@@ -919,10 +966,14 @@ Section SW.
       /\ forall d, 0 <= d < SZ -> ~ Pc (Ptrofs.unsigned o + d) /\ ~ obad (Ptrofs.unsigned o + d).
     (* a WRITABLE slot pointer: the running slot, or a slot with no protected byte *)
     Definition FVv (v : val) : Prop := forall b o, v = Vptr b o -> b = pool /\ (o = oc \/ FO o).
+    (* an NP pointer, or an unprotected 4-byte cell of the running slot *)
+    Definition CVv (v : val) : Prop := forall b o, v = Vptr b o ->
+      (b <> pool /\ ~ PB b)
+      \/ (b = pool /\ exists d, o = Ptrofs.add oc (Ptrofs.repr d) /\ 0 <= d /\ d + 4 <= SZ /\ hits d 4 = false).
     Definition karg3 (k : skind) (v : val) : Prop :=
-      match k with KSelf => SVv v | KNp => NPv v | KAny => True | KFresh => FVv v end.
-    Definition TIF (sf : list ident) (le : temp_env) : Prop :=
-      forall t v, le ! t = Some v -> mem_i t sf = true -> FVv v.
+      match k with KSelf => SVv v | KNp => NPv v | KAny => True | KFresh => FVv v | KCel => CVv v end.
+    Definition TIF (sf : list ident * list ident) (le : temp_env) : Prop :=
+      forall t v, le ! t = Some v -> (mem_i t (fst sf) = true -> FVv v) /\ (mem_i t (snd sf) = true -> CVv v).
 
     Lemma PFR_refl : forall m, PFR m m.
     Proof. intros m. apply Mem.unchanged_on_refl. Qed.
@@ -955,19 +1006,12 @@ Section SW.
       - rewrite PTree.gso in Hg by exact Hne. exact (HT t' v' Hg).
     Qed.
 
-    Lemma TIF_set_out : forall sf le t v, mem_i t sf = false -> TIF sf le -> TIF sf (PTree.set t v le).
-    Proof.
-      intros sf le t v H HT t' v' Hg Hm. destruct (peq t' t) as [-> | Hne].
-      - congruence.
-      - rewrite PTree.gso in Hg by exact Hne. exact (HT t' v' Hg Hm).
-    Qed.
-
     Lemma TIF_fresh : forall e le m ss sn sf a v, TI ss sn le -> TIF sf le -> eval_expr ge e le m a v ->
-        selfv sf a || selfv ss a = true -> FVv v.
+        selfv (fst sf) a || selfv ss a = true -> FVv v.
     Proof.
       intros e le m ss sn sf a v HT HF Hev Hs. apply orb_true_iff in Hs as [Hs | Hs].
-      - exact (selfv_gen (fun b o => b = pool /\ (o = oc \/ FO o)) e le m sf
-                 (fun t v0 Hg Hm => HF t v0 Hg Hm) a v Hev Hs).
+      - exact (selfv_gen (fun b o => b = pool /\ (o = oc \/ FO o)) e le m (fst sf)
+                 (fun t v0 Hg Hm => proj1 (HF t v0 Hg) Hm) a v Hev Hs).
       - intros b o E. destruct (selfv_sound ss sn e le m HT a v Hev Hs b o E) as (-> & ->).
         split; [ reflexivity | left; reflexivity ].
     Qed.
@@ -1002,7 +1046,7 @@ Section SW.
 
     Lemma args_sound3 : forall ce e le m ss sn sf lv al tys vargs ks,
         cext ce -> TI ss sn le -> TIF sf le -> EI lv e ->
-        eval_exprlist ge e le m al tys vargs -> args_ok ss sn sf ks al = true ->
+        eval_exprlist ge e le m al tys vargs -> args_ok ce SZ lv ss sn sf ks al = true ->
         Forall2 karg3 ks vargs.
     Proof.
       intros ce e le m ss sn sf lv al tys vargs ks Hce HT HF HE H. revert ks.
@@ -1017,11 +1061,22 @@ Section SW.
       - exact I.
       - intros b o E. subst v2. rewrite (CensusV2.sem_cast_vptr_inv _ _ _ _ _ _ Hc) in Hev.
         exact (TIF_fresh e le m ss sn sf a _ HT HF Hev Hk b o eq_refl).
+      - intros b o E. subst v2. rewrite (CensusV2.sem_cast_vptr_inv _ _ _ _ _ _ Hc) in Hev.
+        pose proof (proj1 (s_eval ce Hce ss sn e le m HT lv HE) _ _ Hev) as (Hn & Hp & _).
+        apply orb_true_iff in Hk as [Hk | Hk]; [ left; exact (Hn Hk b o eq_refl) | ].
+        unfold cel_arg in Hk. destruct (pad ce ss a) as [d |].
+        + apply andb_prop in Hk as [Hk K3]. apply andb_prop in Hk as [K1 K2].
+          apply Z.leb_le in K1. apply Z.leb_le in K2. apply negb_true_iff in K3.
+          destruct (Hp d eq_refl b o eq_refl) as (-> & ->).
+          right. split; [ reflexivity | exists d; exact (conj eq_refl (conj K1 (conj K2 K3))) ].
+        + destruct a; try discriminate Hk.
+          inv Hev; [ | match goal with Hl' : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv Hl' end ].
+          match goal with Hg : le ! _ = Some _ |- _ => exact (proj2 (HF _ _ Hg) Hk b o eq_refl) end.
     Qed.
 
     Lemma s_store3 : forall ce ss sn sf lv e le m l r t le' m' out,
         cext ce -> TI ss sn le -> TIF sf le -> EI lv e ->
-        st_store ce ss sn sf SZ l r = true ->
+        st_store ce lv ss sn sf SZ l r = true ->
         exec_stmt function_entry2 ge e le m (Sassign l r) t le' m' out -> PFR m m'.
     Proof.
       intros ce ss sn sf lv e le m l r t le' m' out Hce HT HF HE Hok Hx.
@@ -1029,7 +1084,8 @@ Section SW.
       inv Hx.
       match goal with Hl : eval_lvalue _ _ _ _ _ _ _ _ |- _ => rename Hl into Hlv end.
       match goal with Ha : assign_loc _ _ _ _ _ _ _ _ |- _ => rename Ha into Hal end.
-      apply orb_true_iff in Hok as [Hok | Hfr]; [ apply orb_true_iff in Hok as [Hnp | Hself] | ].
+      apply orb_true_iff in Hok as [Hok | Hcel];
+        [ apply orb_true_iff in Hok as [Hok | Hfr]; [ apply orb_true_iff in Hok as [Hnp | Hself] | ] | ].
       - pose proof (s_eval ce Hce ss sn e _ m HT lv HE) as Hse.
         destruct Hse as (_ & Hse).
         destruct (Hse _ _ _ _ Hlv) as (Hn & _ & _).
@@ -1059,10 +1115,11 @@ Section SW.
       - apply andb_prop in Hfr as [Hfr Hown].
         unfold self_store in Hfr. unfold own_ok in Hown.
         destruct (access_mode (typeof l)) eqn:Ea; try discriminate Hfr.
-        destruct (lad ce sf l) as [d|] eqn:Ed; [ | discriminate Hfr ].
+        destruct (lad ce (fst sf) l) as [d|] eqn:Ed; [ | discriminate Hfr ].
         apply negb_true_iff in Hown.
         apply andb_prop in Hfr as [H0 Hsz]. apply Z.leb_le in H0. apply Z.leb_le in Hsz.
-        destruct (proj2 (pad_gen ce Hce ss sn e _ m HT lv HE sf (fun o => o = oc \/ FO o) HF) _ _ _ _ Hlv d Ed)
+        destruct (proj2 (pad_gen ce Hce ss sn e _ m HT lv HE (fst sf) (fun o => o = oc \/ FO o)
+                    (fun t0 v0 Hg0 => proj1 (HF t0 v0 Hg0))) _ _ _ _ Hlv d Ed)
           as (-> & (o0 & Ho0 & ->) & ->).
         pose proof (size_chunk_pos m0) as Hpos.
         inv Hal.
@@ -1082,6 +1139,25 @@ Section SW.
             -- apply (proj2 (Hfo (i - Ptrofs.unsigned o0) ltac:(lia))).
                replace (Ptrofs.unsigned o0 + (i - Ptrofs.unsigned o0)) with i by lia. exact Hbd.
         + match goal with Ha : access_mode _ = By_copy |- _ => rewrite Ea in Ha; discriminate Ha end.
+      - unfold cel_store in Hcel. destruct l as [| | | | | | lp0 ty0 | | | | | | |]; try discriminate Hcel.
+        destruct lp0; try discriminate Hcel. apply andb_prop in Hcel as [Hm Hsz].
+        inv Hlv. cbn [typeof] in Hal.
+        match goal with He : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => inv He end;
+          [ | match goal with Hl' : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv Hl' end ].
+        match goal with Hg : le' ! _ = Some _ |- _ => pose proof (proj2 (HF _ _ Hg) Hm _ _ eq_refl) as Hcv end.
+        destruct Hcv as [(Hq1 & Hq2) | (-> & d & -> & D0 & D4 & Dh)].
+        + apply (ObjWalk.assign_loc_unch _ _ _ _ _ _ _ _ _ Hal).
+          intros i0 [E | [(E & _) | (E & _)]]; [ exact (Hq2 E) | congruence | congruence ].
+        + destruct (access_mode ty0) eqn:Ea; try discriminate Hsz. apply Z.leb_le in Hsz.
+          inv Hal.
+          * match goal with Ha : access_mode _ = By_value _ |- _ => rewrite Ea in Ha; injection Ha as <- end.
+            match goal with Hs : Mem.storev _ _ _ _ = Some _ |- _ => unfold Mem.storev in Hs end.
+            eapply Mem.store_unchanged_on; [ eassumption | ].
+            intros j Hj [E | [(_ & Hno & _) | (_ & Hbd)]].
+            -- exact (pool_not_PB E).
+            -- apply Hno. rewrite own_off in Hj by lia. unfold own. lia.
+            -- refine (own_ok_bad _ d Mint32 j Dh _ _ Hbd); [ apply own_off; lia | cbn [size_chunk]; lia ].
+          * match goal with Ha : access_mode _ = By_copy |- _ => rewrite Ea in Ha; discriminate Ha end.
     Qed.
 
     Lemma s_mutual3 :
@@ -1109,7 +1185,8 @@ Section SW.
         split; [ exact (exec_Sset _ _ _ _ _ _ _ _ Hev) | ].
         intros ce ss sn sf lv rf Hce Hchk HT HF HE Hsi _. unfold s_chk3 in Hchk. cbn [SpawnBodies.sw_chk] in Hchk.
         split; [ apply PFR_refl | ].
-        unfold st_set in Hchk. apply andb_prop in Hchk as [Hsn Hf]. apply andb_prop in Hsn as [Hs Hn].
+        unfold st_set in Hchk. apply andb_prop in Hchk as [Hchk Hcl]. apply negb_true_iff in Hcl.
+        apply andb_prop in Hchk as [Hsn Hf]. apply andb_prop in Hsn as [Hs Hn].
         split; [ | split; [ | intros v0 ty E; discriminate E ] ].
         + intros t v' Hg. destruct (peq t id) as [-> | Hne].
           * rewrite PTree.gss in Hg. injection Hg as <-. split.
@@ -1123,10 +1200,11 @@ Section SW.
             -- intros Hm. rewrite Hm in Hn. cbn in Hn.
                exact (proj1 (proj1 (s_eval ce Hce ss sn e le m HT lv HE) _ _ Hev) Hn).
           * rewrite PTree.gso in Hg by exact Hne. exact (HT t v' Hg).
-        + intros t v' Hg Hm. destruct (peq t id) as [-> | Hne].
-          * rewrite PTree.gss in Hg. injection Hg as <-. rewrite Hm in Hf. cbn in Hf.
+        + intros t v' Hg. destruct (peq t id) as [-> | Hne].
+          * rewrite PTree.gss in Hg. injection Hg as <-. split; [ | intros Hm; congruence ].
+            intros Hm. rewrite Hm in Hf. cbn in Hf.
             exact (TIF_fresh e le m ss sn sf a v HT HF Hev Hf).
-          * rewrite PTree.gso in Hg by exact Hne. exact (HF t v' Hg Hm).
+          * rewrite PTree.gso in Hg by exact Hne. exact (HF t v' Hg).
       - (* Scall *)
         intros e le m optid a al targs tres cc vf vargs fd t m' vres Hcf Hev Hel Hff Hty _ IHf.
         split; [ exact (exec_Scall _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hcf Hev Hel Hff Hty (proj1 IHf)) | ].
@@ -1137,7 +1215,7 @@ Section SW.
         destruct (st_find i tab) as [ks|] eqn:Ef; [ | discriminate Hk ].
         assert (Hn : e ! i = None).
         { destruct (e ! i) as [[b0 tq]|] eqn:E; [ | reflexivity ].
-          destruct (HE _ _ _ E) as (_ & _ & H). congruence. }
+          destruct (proj1 HE _ _ _ E) as (_ & _ & H). congruence. }
         destruct (MathGeomGated.evar_fun_val _ _ _ _ _ _ _ _ _ Hev Hn) as (b & Hs & ->).
         pose proof (HTab3 i ks Ef b fd Hs Hff) as Hg.
         assert (Hva : Forall2 karg3 ks vargs) by (eapply args_sound3; eassumption).
@@ -1146,10 +1224,11 @@ Section SW.
         destruct optid as [tid|]; cbn; [ | refine (conj HT (conj HF _)); intros v0 ty0 E; discriminate E ].
         apply andb_prop in Ho as [H1 H2]. apply negb_true_iff in H1. apply negb_true_iff in H2.
         split; [ exact (TI_set_out ss sn le tid vres H1 H2 HT) | split; [ | intros v0 ty0 E; discriminate E ] ].
-        intros tq v0 Hg0 Hm0. destruct (peq tq tid) as [-> | Hne].
-        + rewrite PTree.gss in Hg0. injection Hg0 as <-. rewrite Hm0 in Hof. cbn in Hof.
-          exact (Hres Hof).
-        + rewrite PTree.gso in Hg0 by exact Hne. exact (HF tq v0 Hg0 Hm0).
+        apply andb_prop in Hof as [Hof Hcl]. apply negb_true_iff in Hcl.
+        intros tq v0 Hg0. destruct (peq tq tid) as [-> | Hne].
+        + rewrite PTree.gss in Hg0. injection Hg0 as <-. split; [ | intros Hm0; congruence ].
+          intros Hm0. rewrite Hm0 in Hof. cbn in Hof. exact (Hres Hof).
+        + rewrite PTree.gso in Hg0 by exact Hne. exact (HF tq v0 Hg0).
       - (* Sbuiltin *)
         intros e le m optid ef al targs vargs t m' vres Hel Hext.
         split; [ exact (exec_Sbuiltin _ _ _ _ _ _ _ _ _ _ _ _ _ Hel Hext) | ].
@@ -1239,14 +1318,15 @@ Section SW.
         destruct Hg as [(f' & ce & Ef & Hce & Hchk) | Hlf]; [ | exact (HLeaf3 _ _ _ Hlf _ _ _ _ _ D Hva Hsi Hgv) ].
         injection Ef as <-.
         unfold s_fun3 in Hchk. destruct (sets_of ks f) as [ss sn].
-        set (sf := fresh_of rft ss ks f) in Hchk. clearbody sf.
+        set (sf := (fresh_of rft ss ks f, kind_params KCel (map fst (fn_params f)) ks)) in Hchk. clearbody sf.
         apply andb_prop in Hchk as [Hb Hpar].
         inv Hentry.
         match goal with H : alloc_variables _ _ _ _ _ _ |- _ => rename H into Hav end.
         match goal with H : bind_parameter_temps _ _ _ = Some _ |- _ => rename H into Hbp end.
         assert (HF1 : PFR m m1) by exact (ObjWalk.av_unch _ _ _ _ _ _ _ Hav).
         assert (HE : EI (map fst (fn_vars f)) e).
-        { intros x b ty Hx.
+        { split; [ | intros x Hx; exact (alloc_vars_has _ _ _ _ _ _ Hav x (mem_i_true _ _ Hx)) ].
+          intros x b ty Hx.
           destruct (alloc_vars_fresh _ _ _ _ _ _ Hav x b ty Hx) as [Hq0 | (Hp & Hin)];
             [ rewrite PTree.gempty in Hq0; discriminate Hq0 | ].
           destruct Hgv as (G1 & G2).
@@ -1256,11 +1336,11 @@ Section SW.
         assert (HTF : TI ss sn le1 /\ TIF sf le1).
         { assert (Hpt : forall t0 v, le1 ! t0 = Some v ->
                     (mem_i t0 ss = true -> SVv v) /\ (mem_i t0 sn = true -> NPv v)
-                    /\ (mem_i t0 sf = true -> FVv v)).
+                    /\ (mem_i t0 (fst sf) = true -> FVv v) /\ (mem_i t0 (snd sf) = true -> CVv v)).
           { intros t0 v Hgt.
             destruct (ObjHelpersBodies.bind_get _ _ _ _ _ _ Hbp Hgt) as [Hu | (i & Hi & Hvi)].
             - apply MtxfBody.create_undef_temps_get in Hu. subst v.
-              split; [ intros _ b o E; discriminate E | split; intros _ b o E; discriminate E ].
+              split; [ | split; [ | split ] ]; intros _ b o E; discriminate E.
             - destruct (PrintBodies.forall2_nth_l _ _ _ _ _ Hva Hvi) as (k & Hk).
               pose proof (PrintBodies.forall2_nth _ _ _ _ _ _ Hva Hk Hvi) as Hkv.
               clear -Hpar Hi Hk Hkv.
@@ -1268,18 +1348,20 @@ Section SW.
               induction (map fst (fn_params f)) as [| p ps IH]; intros i ks Hpar Hi Hk;
                 [ destruct i; discriminate Hi | ].
               destruct ks as [| k0 ks]; cbn in Hpar; [ discriminate Hpar | ].
-              apply andb_prop in Hpar as [Hpk Hr]. apply andb_prop in Hpk as [Hpk Hp3].
+              apply andb_prop in Hpar as [Hpk Hr]. apply andb_prop in Hpk as [Hpk Hp4].
+              apply andb_prop in Hpk as [Hpk Hp3].
               apply andb_prop in Hpk as [Hp1 Hp2].
               destruct i as [| i]; cbn in Hi, Hk.
               + injection Hi as <-. injection Hk as <-.
-                split; [ | split ]; intros Hm.
+                split; [ | split; [ | split ] ]; intros Hm.
                 * rewrite Hm in Hp1. destruct k0; try discriminate Hp1. exact Hkv.
                 * rewrite Hm in Hp2. destruct k0; try discriminate Hp2. exact Hkv.
                 * rewrite Hm in Hp3. destruct k0; try discriminate Hp3. exact Hkv.
+                * rewrite Hm in Hp4. destruct k0; try discriminate Hp4. exact Hkv.
               + exact (IH i ks Hr Hi Hk). }
           split.
           - intros t0 v Hgt. destruct (Hpt t0 v Hgt) as (Hq1 & Hq2 & _). exact (conj Hq1 Hq2).
-          - intros t0 v Hgt Hm. exact (proj2 (proj2 (Hpt t0 v Hgt)) Hm). }
+          - intros t0 v Hgt. exact (proj2 (proj2 (Hpt t0 v Hgt))). }
         destruct HTF as (HT & HTf).
         destruct (proj2 IHb ce ss sn sf (map fst (fn_vars f)) rf Hce Hb HT HTf HE
                     (SI_PFR _ _ Hsi Hgv HF1) (GV_PFR _ _ Hgv HF1)) as (HF2 & _ & _ & Hr2).
@@ -1287,7 +1369,7 @@ Section SW.
         + apply PFR_trans with m2; [ exact (PFR_trans _ _ _ HF1 HF2) | ].
           apply (ObjWalk.fl_unch _ _ _ _ Hfree). intros b lo hi Hin i _ Hp.
           destruct (ObjWalk.boe_in _ _ _ _ _ Hin) as (x & ty & Hx).
-          destruct (HE _ _ _ Hx) as (Hq1 & Hq2 & _).
+          destruct (proj1 HE _ _ _ Hx) as (Hq1 & Hq2 & _).
           destruct Hp as [E | [(E & _) | (E & _)]]; [ exact (Hq2 E) | congruence | congruence ].
         + intros Hrf b o E. subst vres.
           destruct out as [ | | | [[v' t']|] ]; cbn in Hor;
@@ -1427,6 +1509,14 @@ Section GUESS.
   Definition smart_kinds (tab : stab) (f : Clight.function) : list skind :=
     let N := need_close 4 (t_defs (fn_body f)) (need0 tab (fn_body f)) in
     map (fun p => if mem_i (fst p) N then kind_of_ty (snd p) else KAny) (fn_params f).
+
+  (* a scalar pointer the body only stores through directly (untrusted) *)
+  Definition cel_kinds (ks : list skind) (f : Clight.function) : list skind :=
+    map (fun p => match snd p, snd (fst p) with
+                  | KNp, Tpointer (Tfloat F32 _) _ | KNp, Tpointer (Tint I32 _ _) _
+                  | KNp, Tpointer (Tint I16 _ _) _ => KCel
+                  | k, _ => k
+                  end) (combine (fn_params f) ks).
 
   Definition any_kinds (f : Clight.function) : list skind := map (fun _ => KAny) (fn_params f).
 End GUESS.

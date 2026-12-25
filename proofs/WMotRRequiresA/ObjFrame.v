@@ -715,7 +715,9 @@ Definition s_round (XA : option (list ident)) (XB : list (Z * Z)) (st : list s_c
     | Some (ce, f) =>
         let k1 := smart_kinds object_helpers._Object tab f in
         let k2 := typed_kinds object_helpers._Object f in
-        if s_fun XA XB ce OSZ tab k1 f then [(fid, i, k1)]
+        let k0 := cel_kinds k1 f in
+        if s_fun XA XB ce OSZ tab k0 f then [(fid, i, k0)]
+        else if s_fun XA XB ce OSZ tab k1 f then [(fid, i, k1)]
         else if s_fun XA XB ce OSZ tab k2 f then [(fid, i, k2)] else []
     | None => []
     end) st.
@@ -868,13 +870,25 @@ Definition allow_n : list ident :=
    surface_collision._gFindFloorIncludeSurfaceIntangible; surface_collision._gNumFindFloorMisses;
    surface_collision._gNumCalls].
 
-Definition self_tab_n : list s_cand := s_rounds (Some allow_n) XBn 40 s_start.
+(* footprint-clean bodies the value table (NativeVals.nat_tab) does not hold:
+   they store or pass a pointer read back from a local out-cell, which NvTab
+   does not follow.  No script calls them and no body of nat_tab does, so
+   leaving them out loses no native; it keeps BhvStep.native_vals (every
+   nullary entry has its values) provable *)
+Definition no_vals : list ident :=
+  [object_helpers._cur_obj_update_floor; object_helpers._cur_obj_update_floor_and_walls;
+   object_helpers._cur_obj_resolve_wall_collisions].
 
+Definition self_tab_n : list s_cand :=
+  s_rounds (Some allow_n) XBn 40 (filter (fun c => let '(f, _, _) := c in negb (mem_i f no_vals)) s_start).
+
+(* 157 entries since 2026-12-25 (134 before): ObjSelf knows a body's own
+   locals (find_floor's out-cell) and 4-byte own cells (KCel) *)
 (* THE WALK under SFR': every entry is clean against the final table *)
 Lemma self_walk_ok_n : forallb (s_ent_ok (Some allow_n) XBn (s_tab_of self_tab_n)) self_tab_n = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Lemma self_tab_n_count : List.length self_tab_n = 134%nat.
+Lemma self_tab_n_count : List.length self_tab_n = 157%nat.
 Proof. vm_compute. reflexivity. Qed.
 
 (* ---------------------------------------------------------------------- *)
@@ -883,8 +897,8 @@ Proof. vm_compute. reflexivity. Qed.
 
 Definition self_names : list ident := map (fun c => let '(f, _, _) := c in f) self_tab.
 
-(* 199 of xotab's 392 entries are self-clean, plus play_sound *)
-Lemma self_tab_count : List.length self_tab = 200%nat.
+(* 207 of xotab's 392 entries are self-clean, plus play_sound *)
+Lemma self_tab_count : List.length self_tab = 208%nat.
 Proof. vm_compute. reflexivity. Qed.
 
 Definition self_live : list ident :=
@@ -892,7 +906,7 @@ Definition self_live : list ident :=
 Definition cross_live : list ident :=
   filter (fun x => negb (mem_id x self_names)) BehaviorScripts.wmotr_live_natives.
 
-Lemma self_live_count : List.length self_live = 46%nat.
+Lemma self_live_count : List.length self_live = 47%nat.
 Proof. vm_compute. reflexivity. Qed.
 
 
@@ -913,7 +927,7 @@ Lemma self_census_names :
   /\ filter (s_has "respawner") xnames = [].
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
-(* the 61 live natives that are NOT self-clean: they write another slot (a
+(* the 60 live natives that are NOT self-clean: they write another slot (a
    spawned / allocated object, a loaded object pointer: parentObj,
    gMarioObject, a hidden 1-up), call cur_obj_call_action_function, index a
    field by a script byte, pass an interior self pointer (&o->pos) to a
@@ -931,7 +945,6 @@ Lemma cross_live_value : map string_of_ident cross_live =
     "bhv_golden_coin_sparkles_loop";
     "bhv_water_splash_spawn_droplets";
     "bhv_water_droplet_loop";
-    "bhv_white_puff_exploding_loop";
     "bhv_coin_formation_spawn_loop";
     "bhv_coin_formation_loop"; "bhv_cannon_closed_init";
     "bhv_cannon_closed_loop";
