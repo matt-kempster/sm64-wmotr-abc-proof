@@ -107,14 +107,14 @@ Definition pgrow (m m' : mem) (n n' : Z) (W : val -> Prop) : Prop := forall id b
     /\ (forall s, In s ss' -> In s ss \/ W s) /\ incl ns ns' /\ incl ss ss'.
 
 (* the stores the loader makes, with n0 .. n1-1 the new nodes and
-   a0 .. a1-1 the new surfaces.  NOTE the third case: a new node is linked
+   a0 .. a1-1 the new surfaces (only their flags byte).  NOTE the third case: a new node is linked
    behind an OLD node of the same (dynamic) list *)
 Definition WL (lo n0 n1 a0 a1 : Z) : wr := fun ch b z v =>
-  ((b = bna \/ b = bsa) /\ ch = Mint32 /\ z = 0 /\ exists i, v = Vint i)
+  (b = bna /\ ch = Mint32 /\ z = 0 /\ exists i, v = Vint i)
   \/ (b = P /\ N0 + 8 * n0 <= z /\ z + size_chunk ch <= N0 + 8 * n1)
   \/ (b = P /\ ch = Mint32 /\ (exists k, lo <= k < n0 /\ 0 <= k /\ z = N0 + 8 * k)
       /\ exists k', n0 <= k' < n1 /\ v = Vptr P (Ptrofs.repr (N0 + 8 * k')))
-  \/ (b = P /\ S0 + 48 * a0 <= z /\ z + size_chunk ch <= S0 + 48 * a1)
+  \/ (b = P /\ ch = Mint8signed /\ exists i, a0 <= i < a1 /\ z = S0 + 48 * i + 4)
   \/ (b = bdp /\ ch = Mint32 /\ (exists j, 0 <= j < 768 /\ z = 8 * j)
       /\ exists k', n0 <= k' < n1 /\ v = Vptr P (Ptrofs.repr (N0 + 8 * k'))).
 
@@ -169,7 +169,7 @@ Proof.
   - destruct A as (-> & -> & (k & K1 & K2 & ->) & (k' & K' & ->)). destruct (Z_lt_dec k n0').
     + right; right; left. repeat (split; [ reflexivity | ]). split; [ exists k; lia | exists k'; split; [ lia | reflexivity ] ].
     + right; left. split; [ reflexivity | cbn [size_chunk]; lia ].
-  - do 3 right; left. destruct A as (-> & A1 & A2). split; [ reflexivity | lia ].
+  - do 3 right; left. destruct A as (-> & -> & i & A1 & ->). split; [ reflexivity | split; [ reflexivity | exists i; lia ] ].
   - do 4 right. destruct A as (-> & -> & A1 & (k' & K' & ->)). repeat (split; [ reflexivity | ]). split; [ exact A1 | ].
     exists k'. split; [ lia | reflexivity ].
 Qed.
@@ -300,11 +300,11 @@ Proof.
     rewrite (Mem.load_store_same _ _ _ _ _ _ S1). cbn [Val.load_result]. do 2 f_equal.
     unfold Int.add. rewrite !Int.unsigned_repr by (change Int.max_unsigned with 4294967295; lia). reflexivity.
   - eapply ch_cons; [ | exact S1 | eapply ch_cons; [ | exact S2 | ] ].
-    { left. split; [ left; reflexivity | ]. repeat (split; [ reflexivity | ]). eexists; reflexivity. }
+    { left. repeat (split; [ reflexivity | ]). eexists; reflexivity. }
     { right; left. cbn [size_chunk]. split; [ reflexivity | lia ]. }
     apply (chain_app _ _ mf).
     { destruct SF as [-> | (w & SF)]; [ apply ch_nil | eapply chain_one; [ | exact SF ] ].
-      do 3 right; left. cbn [size_chunk]. split; [ reflexivity | lia ]. }
+      do 3 right; left. split; [ reflexivity | split; [ reflexivity | exists i; lia ] ]. }
     eapply ch_cons; [ | exact S4 | eapply ch_cons; [ | exact S5 | eapply ch_cons; [ | exact S6 | apply ch_nil ] ] ].
     { right; left. cbn [size_chunk]. split; [ reflexivity | lia ]. }
     { right; left. cbn [size_chunk]. split; [ reflexivity | lia ]. }

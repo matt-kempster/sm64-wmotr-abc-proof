@@ -176,7 +176,7 @@ Hypothesis Fmax : is_fn ge SL._max_3 SL.f_max_3.
 Hypothesis Flow : is_fn ge SL._lower_cell_index SL.f_lower_cell_index.
 Hypothesis Fupp : is_fn ge SL._upper_cell_index SL.f_upper_cell_index.
 
-Notation WLd := (WL P no so bna bsa bdp lo).
+Notation WLd := (WL P no so bna bdp lo).
 
 (* what holds between the entry memory m (n0 nodes) and a later mm (n nodes)
    while surfaces a0 .. a1-1, all in W, are being linked *)
@@ -196,7 +196,7 @@ Proof.
 Qed.
 Lemma WL_np : forall n n' a a' ch b z v, WLd n n' a a' ch b z v -> b <> bnp.
 Proof.
-  destruct np_ne as (A & B & C & D). intros n n' a a' ch b z v [([-> | ->] & _) | [(-> & _) | [(-> & _) | [(-> & _) | (-> & _)]]]]; congruence.
+  destruct np_ne as (A & B & C & D). intros n n' a a' ch b z v [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | (-> & _)]]]]; congruence.
 Qed.
 
 (* one more surface-to-cell call *)
@@ -219,8 +219,8 @@ Proof.
   - exact (pgrow_ok ge P no so mm m' n (n + 1) OW.SP_CAP OW.SP_CAP W ltac:(lia) ltac:(lia) WS Ok Pg2).
   - exact (pgrow_lo ge P no bdp Sdp mm m' n (n + 1) W lo ltac:(lia) Lo Pg2).
   - eapply chain_app.
-    + eapply chain_impl; [ | exact Ch ]. intros ch b z v w. exact (WL_mono P no so bna bsa bdp lo n0 n a0 a1 n0 (n + 1) a0 a1 ch b z v ltac:(lia) Hl ltac:(lia) ltac:(lia) ltac:(lia) Le w).
-    + eapply chain_impl; [ | exact Ch' ]. intros ch b z v w. exact (WL_mono P no so bna bsa bdp lo n (n + 1) i (i + 1) n0 (n + 1) a0 a1 ch b z v ltac:(lia) Hl ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) w).
+    + eapply chain_impl; [ | exact Ch ]. intros ch b z v w. exact (WL_mono P no so bna bdp lo n0 n a0 a1 n0 (n + 1) a0 a1 ch b z v ltac:(lia) Hl ltac:(lia) ltac:(lia) ltac:(lia) Le w).
+    + eapply chain_impl; [ | exact Ch' ]. intros ch b z v w. exact (WL_mono P no so bna bdp lo n (n + 1) i (i + 1) n0 (n + 1) a0 a1 ch b z v ltac:(lia) Hl ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) w).
   - exact (pgrow_trans ge P no m mm m' n0 n (n + 1) W ltac:(lia) Pg Pg2).
 Qed.
 
