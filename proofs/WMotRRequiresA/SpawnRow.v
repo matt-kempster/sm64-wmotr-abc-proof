@@ -1172,7 +1172,7 @@ Section ROWS.
             [ exact (SNE lp _ _ _ _ Hgo Hp eq_refl E) | exact (SNE lp _ _ _ _ Hgo Hl eq_refl E) | exact (SNE lp _ _ _ _ Hgo Hf eq_refl E) ].
         + exact (SNE lp _ _ _ _ Hgo Hbcc eq_refl).
         + exact (SNE lp _ _ _ _ Hgo Hsb eq_refl).
-        + exact (UnloadObj.gblk_not G _ _ _ Hgo ltac:(vm_compute; reflexivity)). }
+        + exact (UnloadObj.gblk_not G UnloadObj.ws_u BS._gCurrentObject go Hgo ltac:(vm_compute; reflexivity)). }
     exact (ObjRows.inv_fin lp bm bc0 oc0 SafeB go pool oc bcc st0 nb0 X st Hcp Hoa m m' g1 Hn Lmm Hc' HG1 HR1 Hh).
   Qed.
 

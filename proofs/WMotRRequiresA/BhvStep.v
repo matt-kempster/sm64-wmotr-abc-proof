@@ -7799,7 +7799,7 @@ Section Link.
       - subst fs. apply (nd_app_disj _ _ kc Hnd Hkc). left. reflexivity.
       - apply H12c. rewrite E. left. reflexivity. }
     assert (Npu : ~ LsContract.gblk G UnloadObj.ws_u pool)
-      by exact (UnloadObj.gblk_not G _ _ _ Hpool ltac:(vm_compute; reflexivity)).
+      by exact (UnloadObj.gblk_not G UnloadObj.ws_u object_list_processor._gObjectPool pool Hpool ltac:(vm_compute; reflexivity)).
     pose proof (FullPool.took_unch lp pool la fl bpg m rs fs m1 rs1 k fs' Htk) as U0.
     assert (Vp1 : Plt pool (Mem.nextblock m) -> Plt pool (Mem.nextblock m1))
       by (intros V; exact (Plt_Ple_trans _ _ _ V (Mem.unchanged_on_nextblock _ _ _ U0))).

@@ -277,7 +277,7 @@ Section LINKED.
     { apply (Mem.load_unchanged_on _ _ _ Mint32 bc 0 _ U7); [ intros i _; exact (proj2 (AKc i)) | ].
       apply (Mem.load_unchanged_on _ _ _ Mint32 bc 0 _ U); [ intros i _; exact (AKc i) | ].
       refine (FullPool.took_ld lp pool la fl bpg _ _ _ _ _ _ _ bc _ _ _ E (not_eq_sym Hpc) (not_eq_sym Hlc) (not_eq_sym Hfc) (not_eq_sym Hbgc) _ Hc0).
-      exact (UnloadObj.gblk_not G _ _ _ Hbc ltac:(vm_compute; reflexivity)). }
+      refine (UnloadObj.gblk_not G UnloadObj.ws_u BS._gCurBhvCommand bc Hbc _). vm_compute. reflexivity. }
     apply RA.seq_inv in X8 as [(t9 & le9 & m9 & t10 & X9 & X10) | (X9 & Hne)];
       [ | exfalso; apply Hne; exact (nb_normal _ _ _ _ _ _ _ _ _ X9 eq_refl) ].
     unfold P5 in X9.
