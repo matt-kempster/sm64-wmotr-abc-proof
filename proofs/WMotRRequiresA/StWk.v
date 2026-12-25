@@ -47,6 +47,16 @@ Proof.
   - exact (sfun_res _ _ _ _ (res_link lp _ _ _ (linked12_LO_cut lp H12) dmh_stuck_in_ground_handler) Hl).
 Qed.
 
+(* act_punching also joins after mario_update_punch_sequence *)
+Definition stP : jhelp := (OBJ._mario_update_punch_sequence, OBJ.f_mario_update_punch_sequence) :: stH.
+Lemma dmh_mario_update_punch_sequence : (prog_defmap OBJ.prog) ! OBJ._mario_update_punch_sequence = Some (Gfun (Internal OBJ.f_mario_update_punch_sequence)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma stP_ok : jhelp_ok stP.
+Proof.
+  intros id f [E | I] lp H12 fd Hl; [injection E as <- <- | exact (stH_ok id f I lp H12 fd Hl)].
+  exact (sfun_res _ _ _ _ (res_link lp _ _ _ (linked12_LO_obj lp H12) dmh_mario_update_punch_sequence) Hl).
+Qed.
+
 Definition stwk_list : list wk :=
   [(Some stH, mergeS, 205521413, STA.f_act_panting);
    (Some stH, mergeS, 205521417, STA.f_act_standing_against_wall);
@@ -65,7 +75,9 @@ Definition stwk_list : list wk :=
    (Some stH, mergeS, 131898, CUT.f_act_head_stuck_in_ground);
    (Some stH, mergeS, 131899, CUT.f_act_butt_stuck_in_ground);
    (Some stH, mergeS, 131900, CUT.f_act_feet_stuck_in_ground);
-   (Some stH, mergeS, 4874, CUT.f_act_waiting_for_dialog)].
+   (Some stH, mergeS, 4874, CUT.f_act_waiting_for_dialog);
+   (Some stP, mergeS, 8389504, OBJ.f_act_punching);
+   (Some stH, mergeS, 536875782, CUT.f_act_reading_npc_dialog)].
 
 Lemma stwk_check12 : mv_walks stwk_list = true.
 Proof. vm_cast_no_check (eq_refl true). Qed.

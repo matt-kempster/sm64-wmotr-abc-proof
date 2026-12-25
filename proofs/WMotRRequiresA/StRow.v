@@ -34,7 +34,9 @@ Definition st_done : list ident :=
    StWk.CUT._act_feet_stuck_in_ground;
    StWk.CUT._act_waiting_for_dialog;
    StWk.STA._act_idle;
-   StWk.STA._act_start_sleeping].
+   StWk.STA._act_start_sleeping;
+   StWk.OBJ._act_punching;
+   StWk.CUT._act_reading_npc_dialog].
 Definition st_case_list : list (Z * ident) := sta_case_list ++ obj_case_list ++ cut_case_list.
 
 (* q: the group's dispatcher calls mario_update_quicksand before its switch
@@ -132,6 +134,14 @@ Lemma sl_waiting_for_dialog : slab 4874 StWk.CUT._act_waiting_for_dialog = true.
 Lemma sd_waiting_for_dialog : (prog_defmap StWk.CUT.prog) ! StWk.CUT._act_waiting_for_dialog = Some (Gfun (Internal StWk.CUT.f_act_waiting_for_dialog)). Proof. vm_compute. reflexivity. Qed.
 Lemma sw_waiting_for_dialog : mv_walkX (Some stH) tmpcx false mergeS 4874 StWk.CUT.f_act_waiting_for_dialog = true.
 Proof. exact (mv_walks_in _ stwk_check12 _ _ _ _ (nth_error_In stwk_list 17 eq_refl)). Qed.
+Lemma sl_punching : slab 8389504 StWk.OBJ._act_punching = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sd_punching : (prog_defmap StWk.OBJ.prog) ! StWk.OBJ._act_punching = Some (Gfun (Internal StWk.OBJ.f_act_punching)). Proof. vm_compute. reflexivity. Qed.
+Lemma sw_punching : mv_walkX (Some stP) tmpcx false mergeS 8389504 StWk.OBJ.f_act_punching = true.
+Proof. exact (mv_walks_in _ stwk_check12 _ _ _ _ (nth_error_In stwk_list 18 eq_refl)). Qed.
+Lemma sl_reading_npc_dialog : slab 536875782 StWk.CUT._act_reading_npc_dialog = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sd_reading_npc_dialog : (prog_defmap StWk.CUT.prog) ! StWk.CUT._act_reading_npc_dialog = Some (Gfun (Internal StWk.CUT.f_act_reading_npc_dialog)). Proof. vm_compute. reflexivity. Qed.
+Lemma sw_reading_npc_dialog : mv_walkX (Some stH) tmpcx false mergeS 536875782 StWk.CUT.f_act_reading_npc_dialog = true.
+Proof. exact (mv_walks_in _ stwk_check12 _ _ _ _ (nth_error_In stwk_list 19 eq_refl)). Qed.
 
 Lemma sl_idle : slab 205521409 StWk.STA._act_idle = true. Proof. vm_compute. reflexivity. Qed.
 Lemma sd_idle : (prog_defmap StWk.STA.prog) ! StWk.STA._act_idle = Some (Gfun (Internal StWk.STA.f_act_idle)). Proof. vm_compute. reflexivity. Qed.
@@ -216,7 +226,7 @@ Local Ltac stcase LO L D W :=
   apply grp_of_mov;
   let X := fresh in
   pose proof (fun J => mv_case_row lp H12 Hdma Hsq Hsqf bm Hbm MWF _ (LO lp H12) _ _ _ _ _ J D W) as X; apply X; clear X;
-    [ intros js E; injection E as <-; exact stH_ok
+    [ intros js E; injection E as <-; first [exact stH_ok | exact stP_ok]
     | intros st; unfold mode_of_action, roll_prep; vm_compute; reflexivity
     | vm_compute; discriminate | vm_compute; reflexivity ].
 
@@ -244,6 +254,8 @@ Proof.
   destruct (Pos.eq_dec f StWk.CUT._act_butt_stuck_in_ground) as [-> | N15]; [stcase linked12_LO_cut sl_butt_stuck_in_ground sd_butt_stuck_in_ground sw_butt_stuck_in_ground |].
   destruct (Pos.eq_dec f StWk.CUT._act_feet_stuck_in_ground) as [-> | N16]; [stcase linked12_LO_cut sl_feet_stuck_in_ground sd_feet_stuck_in_ground sw_feet_stuck_in_ground |].
   destruct (Pos.eq_dec f StWk.CUT._act_waiting_for_dialog) as [-> | N17]; [stcase linked12_LO_cut sl_waiting_for_dialog sd_waiting_for_dialog sw_waiting_for_dialog |].
+  destruct (Pos.eq_dec f StWk.OBJ._act_punching) as [-> | N18]; [stcase linked12_LO_obj sl_punching sd_punching sw_punching |].
+  destruct (Pos.eq_dec f StWk.CUT._act_reading_npc_dialog) as [-> | N19]; [stcase linked12_LO_cut sl_reading_npc_dialog sd_reading_npc_dialog sw_reading_npc_dialog |].
   apply (Hrest q n f Hq). unfold st_done. cbn [In]. intuition congruence.
 Qed.
 Corollary sta_rows_rest : st_rest_rows -> grp_case_rows lp bm MWF true sta_case_list.
