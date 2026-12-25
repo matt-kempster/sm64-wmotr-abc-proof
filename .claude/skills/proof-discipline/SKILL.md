@@ -31,7 +31,7 @@ the log up to 2026-12-24 is `docs/history/proof-log.md` (grep it, never read it 
 | Mario's interactions | `MpiSplit.mpi_open_rows` | loop, coin, pole, cannon proved; open: `interact_breakable`, `interact_cap`, `interact_text`, `check_kick_or_punch_wall` |
 | Standing / object / cutscene actions | `StatSplit.sta_cancel_row`, `obj_cancel_row`, `grp_case_rows` | dispatchers proved; 32 cases open (18 / 2 / 12) |
 | Moving actions | `MovSplit.mov_cancel_row`, `mov_case_rows` | dispatcher proved; 18 cases open |
-| Object natives | `ObjRows.rest_keeps` | `native_vals`, `native_res_on` (51 sites, `NativeSweep.open_counts`), `sc_free` |
+| Object natives | `ObjRows.rest_keeps` | `native_res_on` (51 sites, `NativeSweep.open_counts`), `sc_free` |
 | Native store footprint | `ObjRows.ghost_keeps_r` | `gsfr_w` |
 | `cur_obj_update` before / after the script | `ObjStep.cou_keeps*` | `pre_keep`, `post_keep` |
 | Terrain counter, action rows | `Hobj_ter_ctr`, `Hobj_step_act_*` | not started |

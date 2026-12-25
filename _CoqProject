@@ -457,6 +457,8 @@ proofs/WMotRRequiresA/ObjExit.v
 proofs/WMotRRequiresA/CannonKeep.v
 proofs/WMotRRequiresA/ObjAnchor.v
 proofs/WMotRRequiresA/BhvKeep.v
+proofs/WMotRRequiresA/NvTab.v
+proofs/WMotRRequiresA/NativeVals.v
 proofs/WMotRRequiresA/ObjRows.v
 proofs/WMotRRequiresA/ObjGfl.v
 proofs/WMotRRequiresA/ObjFld.v

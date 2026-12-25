@@ -296,7 +296,6 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
     objects. WMotR has no water, but that step is not proved.
   - The cannon base must stay on its listed positions. The start is checked. That the real code
     never leaves the list, including its small x/z shake, was read from the C source by hand.
-- **`native_vals`**: the simpler C functions store no stray pointers. True by reading.
 - **`gsfr_w`**: a change confined to what those simpler functions may write keeps the invariant.
 - **`sc_free`**: whenever a script spawns a child, a free object slot exists and nothing still points
   at it. Nothing bounds the number of live objects, and the invariant admits a full pool, so this
