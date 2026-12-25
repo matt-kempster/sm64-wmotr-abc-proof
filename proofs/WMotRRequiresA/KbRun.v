@@ -117,7 +117,7 @@ Proof. intros vs H. exact H. Qed.
 Lemma uf_kM_k_out : forall vs, uf kM vs -> MV vs.
 Proof. intros vs H. exact H. Qed.
 Lemma uf_kB_k : forall vs, uf kB vs ->
-  exists b o o2, vs = [Some (Vptr b o); Some (Vptr b o2)] /\ Ptrofs.unsigned o + 24 <= Ptrofs.modulus.
+  sma_uf G m0 vs.
 Proof. intros vs H. exact H. Qed.
 
 Lemma uf_kX_k : forall v, FfBox.s16box v -> uf kX [Some v].
@@ -183,11 +183,7 @@ Proof.
 Qed.
 
 Lemma pc0F_nlt_k : forall f, In f (pc0F G) -> fact_nlt NBF f.
-Proof.
-  intros f H. cbn [pc0F app ffacts In] in H.
-  repeat (destruct H as [<- | H]; [cbn; repeat split; try (unfold Plt; cbn; lia); repeat constructor; unfold Plt; cbn; lia |]).
-  contradiction.
-Qed.
+Proof. exact (pc0F_nlt G). Qed.
 
 (* THE THEOREM: every execution of the case's real handler from a memory
    the start state describes is a MoveChain of Phi's cells *)

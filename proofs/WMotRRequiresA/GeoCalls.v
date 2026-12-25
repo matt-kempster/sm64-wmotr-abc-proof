@@ -29,7 +29,7 @@ From SM64.Proofs Require Import MarioModel.AudioBodies MarioModel.MathGeomGated
   WMotRRequiresA.WallFind WMotRRequiresA.FloorExec WMotRRequiresA.FpWalk
   WMotRRequiresA.BodyFrame WMotRRequiresA.UmiFoot WMotRRequiresA.TerrainSound.
 From SM64.Proofs Require MarioModel.MathGeomBodies MarioModel.MarioStepSurface.
-From SM64.Proofs.WMotRRequiresA Require CeilHeight FfWorld RenderAnim ObjGeo ProRows.
+From SM64.Proofs.WMotRRequiresA Require CeilHeight FfWorld AnimKeep RenderAnim ObjGeo ProRows.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -48,7 +48,8 @@ Hypothesis Hsr : forall b, is_static ge b -> rblk rl b.
 Hypothesis Hbr : rblk rl bm.
 Hypothesis Nbm : ~ is_static ge bm.
 
-Local Notation WF := (fun m => Wff ge m gp FfWorld.SZ_SURFACE rl).
+(* over whole-block regions (AnimKeep.ff_rlB: no animation buffer) *)
+Local Notation WF := (fun m => AnimKeep.WffB ge m gp rl).
 
 (* ---------------------------------------------------------------------- *)
 (* 1. The relation.                                                        *)
@@ -130,10 +131,23 @@ Proof. intros ws m m' (U & _). exact (Mem.unchanged_on_nextblock _ _ _ U). Qed.
 
 Lemma stp_wff : forall ws m m', Stp ws m m' -> WF m -> WF m'.
 Proof.
-  intros ws m m' H W. pose proof H as (_ & P).
+  intros ws m m' H (Hp & W). pose proof H as (_ & P). split; [exact Hp |].
   apply (FfWorld.Wff_keep2 ge m m' rl (stp_nb _ _ _ H)
            (fun b o k p V => proj1 (P b o k p V))
-           (fun ch b z V N => stp_nr ws m m' ch b z H V N) gp gp (fun b E => E) W).
+           (fun ch b z V N => stp_nr ws m m' ch b z H V (FfWorld.allptr_nblk _ _ _ _ Hp N)) gp gp (fun b E => E) W).
+Qed.
+
+(* ... and over any region list in which each of them is a region of its own
+   block (FfWorld.ff_rl_of, the buffer included) *)
+Lemma stp_wffR : forall ws m m' rl' gp', (forall b, is_static ge b -> wreg rl' b) -> wreg rl' bm ->
+  Stp ws m m' -> Wff ge m gp' FfWorld.SZ_SURFACE rl' -> Wff ge m' gp' FfWorld.SZ_SURFACE rl'.
+Proof.
+  intros ws m m' rl' gp' Hs' Hb' H W. pose proof H as (_ & P).
+  refine (FfWorld.Wff_keep2 ge m m' rl' (stp_nb _ _ _ H)
+            (fun b o k p V => proj1 (P b o k p V)) _ gp' gp' (fun b E => E) W).
+  intros ch b z V N. apply (stp_ld ws m m' ch b z H V). intros i _. split.
+  - intros S. exact (wreg_off _ _ _ _ N (Hs' b S)).
+  - intros ->. exfalso. exact (wreg_off _ _ _ _ N Hb').
 Qed.
 
 (* UmiFoot's footprint walk is a Stp *)
@@ -156,7 +170,7 @@ Qed.
 
 Lemma w_static : forall m b, WF m -> is_static ge b -> Mem.valid_block m b.
 Proof.
-  intros m b (W1 & _) (id & Hin & Hs).
+  intros m b (_ & W1 & _) (id & Hin & Hs).
   assert (E : exists sz, In (id, sz) w_cells /\ 0 < sz).
   { unfold ff_statics in Hin. unfold w_cells. cbn [In] in Hin |- *.
     destruct Hin as [<- | [<- | [<- | []]]]; eexists; (split; [auto | lia]). }
@@ -167,19 +181,19 @@ Qed.
 
 Lemma w_part : forall m id bp, WF m -> In id part_ids -> Genv.find_symbol ge id = Some bp ->
   Mem.valid_block m bp /\ ~ rblk rl bp.
-Proof. intros m id bp (_ & W2 & _) Hi Hs. destruct (W2 id bp Hi Hs) as (A & B & _). exact (conj A B). Qed.
+Proof. intros m id bp (_ & _ & W2 & _) Hi Hs. destruct (W2 id bp Hi Hs) as (A & B & _). exact (conj A B). Qed.
 
 Lemma w_wf : forall m hd, WF m -> part_head ge m hd -> wf_list m (rblk rl) hd.
 Proof.
-  intros m hd (_ & _ & W3 & _) Hh. apply (wf_weaken m _ _ hd (W3 hd Hh)).
-  intros b _ N R. exact (N (or_intror R)).
+  intros m hd (Hp & _ & _ & W3 & _) Hh. exact (FfWorld.wf_off_ptr m rl hd Hp (W3 hd Hh)).
 Qed.
 
 Lemma w_on : forall m hd s, WF m -> part_head ge m hd -> on_list m hd s ->
   exists b o, s = Vptr b o /\ Mem.valid_block m b /\ ~ rblk rl b.
 Proof.
-  intros m hd s (_ & _ & _ & W4 & _) Hh Ho.
-  destruct (W4 hd s Hh Ho) as (b & o & E & V & _ & N & _). exists b, o. auto.
+  intros m hd s (Hp & _ & _ & _ & W4 & _) Hh Ho.
+  destruct (W4 hd s Hh Ho) as (b & o & E & V & _ & N & _). exists b, o.
+  exact (conj E (conj V (FfWorld.allptr_nblk _ _ _ _ Hp N))).
 Qed.
 
 (* ---- a hit reported at an s16 (x, z), and its transport back ---- *)

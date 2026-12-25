@@ -262,15 +262,14 @@ Section AutSplitS.
   Proof.
     intros m (_ & EX & _).
     ffw_unpack EX.
-    pose proof (ffw_rlF_bm _ _ _ _ FWF) as Rb. ffw_simpl_in Rb.
     split; [| split].
     - intros bo' oo' Hl. change MARIOOBJ_OFF with FFW_OBJ in Hl. rewrite Lo in Hl.
       injection Hl as <- _. exact D1.
     - intros sb so Hl ->.
       change FLOOR_OFF with FFW_FLOOR in Hl. rewrite Lf in Hl. injection Hl as ->.
-      destruct Wf as [(b' & o' & E & _ & _ & _ & Nr) | E]; [injection E as <- _; exact (Nr Rb) | congruence].
+      destruct Wf as [(b' & o' & E & _ & _ & _ & Nr) | E]; [injection E as <- _; exact (ffw_roffF_bm _ _ _ _ _ _ _ FWF Nr eq_refl) | congruence].
     - intros bc oc Hl ->. rewrite Lc in Hl. injection Hl as ->.
-      destruct Wc as (b' & o' & E & _ & _ & _ & Nr). injection E as <- _. exact (Nr Rb).
+      destruct Wc as (b' & o' & E & _ & _ & _ & Nr). injection E as <- _. exact (ffw_roffF_bm _ _ _ _ _ _ _ FWF Nr eq_refl).
   Qed.
 
   (* ---- THE STORE m->quicksandDepth = 0.0f keeps everything ---- *)
@@ -332,7 +331,7 @@ Section AutSplitS.
       apply (ffw_keep_off ge bm m m' d (fw_gp d) Hgn F FD).
       - rewrite qsd_nb. apply Ple_refl.
       - intros b ofs k p _ Hp. exact (Mem.perm_store_1 _ _ _ _ _ _ Hst b ofs k p Hp).
-      - intros ch b z _ Nr. apply LQb. intros ->. exact (Nr (ffw_rl_bm bm d)).
+      - intros ch b z _ Nr. apply LQb. exact (ffw_roff_bm bm d _ _ _ Nr).
       - exact (fun b h => h).
       - refine (store_closed _ m m' Mfloat32 bm QSD_OFF (Vsingle Float32.zero) Hst (ff_HC _ _ _ _ F) Gbm _).
         right. intros b' o' E. discriminate E.
@@ -430,7 +429,7 @@ Section AutSplitS.
       apply (AnimKeep.anim_w_keep ge bm m m' _ FWF AW); ffw_simpl.
       - rewrite (Mem.nextblock_store _ _ _ _ _ _ Hst). apply Ple_refl.
       - intros b ofs k p _ Hp. exact (Mem.perm_store_1 _ _ _ _ _ _ Hst b ofs k p Hp).
-      - intros ch b z _ Hr. apply LQb. intros ->. exact (Hr (ffw_rlF_bm _ _ _ _ FWF)).
+      - intros ch b z _ Hr. apply LQb. exact (ffw_roffF_bm _ _ _ _ _ _ _ FWF Hr).
       - lqm. reflexivity.
       - apply LQb. exact Nab.
       - apply LQb. exact Nab.

@@ -30,11 +30,42 @@ From SM64.Proofs Require Import Interp.SymExec2 WMotRRequiresA.FloorList
   WMotRRequiresA.FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require FfComplete FfBox.
+From SM64.Proofs.WMotRRequiresA Require Export RegRange.
 Import ListNotations.
 
-(* the consumer's region addresses, in R0's order *)
+(* the consumer's region addresses, in R0's order; a region inside the main
+   pool's block (RegRange.pooled) is followed by its size *)
 Definition wargs (R0 : list (positive * Z)) : list sval :=
-  map (fun x => Sptr (fst x) Ptrofs.zero) R0.
+  flat_map (fun x => Sptr (fst x) Ptrofs.zero
+              :: (if pooled (snd x) then [Sconst (Vint (Int.repr (snd x)))] else [])) R0.
+
+Lemma wargs_den : forall ge m0 E E' R0, e_blk E' = e_blk E -> e_base E' = e_base E ->
+  map (den ge m0 E') (wargs R0) = map (den ge m0 E) (wargs R0).
+Proof.
+  intros ge m0 E E' R0 HB HO. induction R0 as [| [r z] R IH]; [reflexivity |].
+  unfold wargs in *. cbn [flat_map fst snd]. rewrite !map_app, IH. f_equal.
+  destruct (pooled z); cbn [map den]; rewrite HB, HO; reflexivity.
+Qed.
+
+Lemma wargs_nlt : forall n R0, forallb (fun x => Pos.ltb (fst x) n) R0 = true ->
+  Forall (nlt n) (wargs R0).
+Proof.
+  intros n R0 H. apply Forall_forall. intros a Hin. unfold wargs in Hin.
+  apply in_flat_map in Hin as (x & Hx & Ha).
+  pose proof (proj1 (forallb_forall _ _) H x Hx) as L. apply Pos.ltb_lt in L.
+  destruct Ha as [<- | Ha]; [exact L |].
+  destruct (pooled (snd x)); [destruct Ha as [<- | []]; exact I | destruct Ha].
+Qed.
+
+(* a start fact names only the walk's regions: a goal fact_nlt N f *)
+Ltac nlt1 := first [ exact (eq_refl Lt) | exact Logic.I
+  | cbn; repeat split; unfold Plt; first [exact (eq_refl Lt) | cbn; lia] ].
+Ltac pc_nlt :=
+  cbn [fact_nlt];
+  first [ apply wargs_nlt; reflexivity
+        | apply Forall_cons; [nlt1 | apply wargs_nlt; reflexivity]
+        | repeat (apply Forall_cons; [nlt1 |]); apply Forall_nil
+        | nlt1 ].
 
 Definition is_fact_W (kW : positive) (wa : list sval) (f : fact) : bool :=
   match f with
@@ -115,18 +146,14 @@ Definition w_cells : list (ident * Z) :=
   [(surface_collision._gFindFloorIncludeSurfaceIntangible, 2);
    (surface_collision._gNumFindFloorMisses, 4); (surface_collision._gNumCalls, 6)].
 
-(* region blocks named by the world fact's arguments *)
-Definition rblk (vs : list (option val)) (b : block) : Prop :=
-  exists o, In (Some (Vptr b o)) vs.
-
 (* THE SURFACE FACT Fuser kS (p :: the consumer's regions): p is a WMotR
-   surface of m0 (styp) in a block that is none of the regions -- what a
+   surface of m0 (styp) whose bytes are off the regions (roff) -- what a
    caller needs to keep a stored surface pointer (m->floor, m->wall) a
    WMotR surface after the call; the block is dynamic (a surface-pool
    block, past every global), which keeps it off any changed global *)
 Definition surf_on (ge : genv) (m0 : mem) (vs : list (option val)) : Prop :=
   match vs with
-  | Some v :: rl => exists b o, v = Vptr b o /\ styp m0 b o /\ ~ rblk rl b
+  | Some v :: rl => exists b o, v = Vptr b o /\ styp m0 b o /\ roff rl b (Ptrofs.unsigned o) SURFB
                       /\ Ple (Genv.genv_next ge) b
   | _ => False
   end.
@@ -166,13 +193,13 @@ Definition Wff (ge : genv) (m0 : mem) (gp : meminj) (szS : Z) (vs : list (option
      exists b, Genv.find_symbol ge id = Some b /\ Mem.range_perm m0 b 0 sz Cur Writable)
   /\ (forall id bp, In id part_ids -> Genv.find_symbol ge id = Some bp ->
         Plt bp (Mem.nextblock m0) /\ ~ rblk vs bp /\ ~ is_static ge bp)
-  /\ (forall hd, part_head ge m0 hd -> wf_list m0 (fun b => is_static ge b \/ rblk vs b) hd)
+  /\ (forall hd, part_head ge m0 hd -> wf_off m0 vs hd)
   /\ (forall hd s, part_head ge m0 hd -> on_list m0 hd s ->
         exists b o, s = Vptr b o /\ Plt b (Mem.nextblock m0)
-          /\ Ptrofs.unsigned o + szS <= Ptrofs.modulus /\ ~ rblk vs b /\ gp b <> None)
+          /\ Ptrofs.unsigned o + szS <= Ptrofs.modulus /\ roff vs b (Ptrofs.unsigned o) szS /\ gp b <> None)
   /\ (forall hd b o, part_head ge m0 hd -> on_list m0 hd (Vptr b o) -> styp m0 b o)
   /\ (forall hd, part_head ge m0 hd -> dyn_list ge m0 hd)
-  /\ 0 <= szS
+  /\ SURFB <= szS
   (* the death plane (SURFACE_DEATH_PLANE, y = -8191 over the whole level)
      on every static floor cell: what makes find_floor never miss
      (FfComplete.ff_complete) *)
@@ -180,7 +207,22 @@ Definition Wff (ge : genv) (m0 : mem) (gp : meminj) (szS : Z) (vs : list (option
 
 (* accessors (destruct Wff through these, not positionally) *)
 Lemma Wff_sz : forall ge m0 gp szS vs, Wff ge m0 gp szS vs -> 0 <= szS.
-Proof. intros ge m0 gp szS vs W. exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 W))))))). Qed.
+Proof.
+  intros ge m0 gp szS vs W. pose proof (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 W))))))) as H.
+  unfold SURFB in H. lia.
+Qed.
+
+(* a list's surfaces, with their 48 bytes off the regions *)
+Lemma Wff_surf : forall ge m0 gp szS vs, Wff ge m0 gp szS vs -> forall hd s,
+  part_head ge m0 hd -> on_list m0 hd s ->
+  exists b o, s = Vptr b o /\ Plt b (Mem.nextblock m0)
+    /\ Ptrofs.unsigned o + SURFB <= Ptrofs.modulus /\ roff vs b (Ptrofs.unsigned o) SURFB.
+Proof.
+  intros ge m0 gp szS vs (_ & _ & _ & W4 & _ & _ & W7 & _) hd s PH OL.
+  destruct (W4 hd s PH OL) as (b & o & E & Ob & Ro & NR & _).
+  exists b, o. split; [exact E |]. split; [exact Ob |]. split; [lia |].
+  apply (roff_sub _ _ _ _ _ _ NR); lia.
+Qed.
 
 Lemma Wff_dp : forall ge m0 gp szS vs, Wff ge m0 gp szS vs -> FfComplete.dp_lists ge m0.
 Proof. intros ge m0 gp szS vs W. exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 W))))))). Qed.
@@ -279,30 +321,50 @@ Hypothesis HUH : forall h yv, HPi (Hit_at ge m0) (ycast yv) h -> Hit_at ge m0 h 
 Hypothesis HUX : forall v, FfBox.s16box v -> uf kX [Some v].
 
 (* the consumer's regions are named by the world fact *)
-Lemma r0_rblk : forall E r sz, r0_size R0 r = Some sz ->
-  rblk (map (den E) (wargs R0)) (e_blk E r).
+Lemma r0_rregs : forall E r sz, r0_size R0 r = Some sz -> exists s,
+  In (e_blk E r, e_base E r, s) (rregs (map (den E) (wargs R0))) /\ (s = None \/ s = Some sz).
 Proof.
-  intros E r sz H. apply r0_size_in in H.
-  exists (Ptrofs.add (e_base E r) Ptrofs.zero).
-  change (Some (Vptr (e_blk E r) (Ptrofs.add (e_base E r) Ptrofs.zero)))
-    with (den E (Sptr r Ptrofs.zero)).
-  apply in_map. unfold wargs. exact (in_map (fun x => Sptr (fst x) Ptrofs.zero) _ _ H).
+  intros E r sz H. apply r0_size_in in H. unfold wargs.
+  induction R0 as [| [r1 z1] R IH]; [destruct H |].
+  destruct H as [Eq | H].
+  - injection Eq as -> ->. cbn [flat_map fst snd]. cbn [app map SymExec2.den rregs].
+    rewrite Ptrofs.add_zero. eexists. split; [left; reflexivity |].
+    destruct (pooled sz) eqn:P.
+    + right. cbn [app map SymExec2.den]. f_equal. apply Int.unsigned_repr.
+      unfold pooled in P. apply orb_true_iff in P as [P | P]; apply Z.eqb_eq in P; rewrite P;
+        split; vm_compute; discriminate.
+    + left. destruct R as [| [r2 z2] R']; reflexivity.
+  - destruct (IH H) as (s & Hs & Hz). exists s. split; [| exact Hz].
+    cbn [flat_map fst snd]. rewrite map_app.
+    destruct (pooled z1); cbn [map app SymExec2.den rregs]; right; exact Hs.
 Qed.
 
-(* an old block outside the regions reads as in m0 *)
+(* bytes off the world fact's regions are off each region's range *)
+Lemma r0_off : forall E r sz b z n, r0_size R0 r = Some sz ->
+  roff (map (den E) (wargs R0)) b z n ->
+  e_blk E r <> b \/ Ptrofs.unsigned (e_base E r) + sz <= z \/ z + n <= Ptrofs.unsigned (e_base E r).
+Proof.
+  intros E r sz b z n S H. destruct (r0_rregs E r sz S) as (s & Hin & Hs).
+  destruct (H _ _ _ Hin) as [N | N]; [left; exact N |].
+  destruct Hs as [-> | ->]; [destruct N | right; exact N].
+Qed.
+
+(* an old cell outside the regions reads as in m0 *)
 Lemma ld_m0 : forall E m g b z ch, MM E m g -> Plt b nb0 ->
-  ~ rblk (map (den E) (wargs R0)) b -> Mem.load ch m b z = Mem.load ch m0 b z.
+  roff (map (den E) (wargs R0)) b z (size_chunk ch) -> Mem.load ch m b z = Mem.load ch m0 b z.
 Proof.
   intros E m g b z ch MMh OLD NR.
   pose proof MMh as (EO & NB & ENT & FR & VP & NX & PC & LOC & LINJ).
-  apply FR; [exact OLD | |
-    intros r _; unfold rng_disj; destruct (r0_size R0 r) as [sz|] eqn:S; [ | exact I ];
-    left; intros Eb; apply NR; rewrite <- Eb; exact (r0_rblk E r sz S) ].
-  intros [[[r o] ch'] sv] I. cbn [skey cell_disj]. left.
+  assert (RD : forall r, rng_disj R0 E r b z ch).
+  { intros r. unfold rng_disj. destruct (r0_size R0 r) as [sz |] eqn:S; [| exact I].
+    exact (r0_off E r sz b z _ S NR). }
+  apply FR; [exact OLD | | intros r _; exact (RD r)].
+  intros [[[r o] ch'] sv] I. cbn [skey cell_disj].
   destruct (ENT r o ch' sv I) as (IB & _).
-  destruct (inb_spec _ _ _ _ _ _ IB) as [(_ & sz & S & _) | (_ & Il & _)].
-  - intros Eb. apply NR. rewrite <- Eb. exact (r0_rblk E r sz S).
-  - intros Eb. destruct (LOC r Il) as (_ & _ & _ & N & _). apply N. rewrite Eb. exact OLD.
+  destruct (inb_spec _ _ _ _ _ _ IB) as [(_ & sz & S & Lo & Hi) | (_ & Il & _)].
+  - specialize (RD r). unfold rng_disj in RD. rewrite S in RD. unfold addr.
+    destruct RD as [N | [N | N]]; [left; exact N | right; left; lia | right; right; lia].
+  - left. intros Eb. destruct (LOC r Il) as (_ & _ & _ & N & _). apply N. rewrite Eb. exact OLD.
 Qed.
 
 Section LISTS.
@@ -313,29 +375,29 @@ Local Notation vs := (map (den E) (wargs R0)).
 Lemma NXm : Ple nb0 (Mem.nextblock m).
 Proof. destruct MMh as (_ & _ & _ & _ & _ & NX & _). exact NX. Qed.
 
-Lemma wf_to_m : forall bpf hd, ~ Plt bpf nb0 ->
-  wf_list m0 (fun b => is_static ge b \/ rblk vs b) hd ->
+Lemma keep_m0 : keepR vs m0 m.
+Proof. intros ch b z Hb NR. exact (ld_m0 E m g b z ch MMh Hb NR). Qed.
+
+Lemma wf_to_m : forall bpf hd, ~ Plt bpf nb0 -> Wff ge m0 gp szS vs -> part_head ge m0 hd ->
   wf_list m (fun b => is_static ge b \/ b = bpf) hd.
 Proof.
-  intros bpf hd Nb W. induction W as [| bn on nx Hv Hav Hld W IH]; [constructor |].
-  apply wf_cons with nx.
-  - unfold Mem.valid_block in *. eapply Plt_Ple_trans; [exact Hv | exact NXm].
-  - intros [Hs | ->]; [apply Hav; left; exact Hs | contradiction].
-  - cbn [Mem.loadv] in *. rewrite (ld_m0 E m g _ _ _ MMh Hv (fun H => Hav (or_intror H))). exact Hld.
-  - exact IH.
+  intros bpf hd Nb (_ & _ & W3 & _ & _ & W6 & _) PH.
+  apply (wf_off_list vs m0 m (fun b => Plt b (Genv.genv_next ge)) _ hd keep_m0 NXm);
+    [| exact (W3 hd PH) | exact (proj1 (W6 hd PH))].
+  intros b Hb Nd [(id & _ & Hs) | ->]; [| contradiction].
+  exact (Nd (Genv.genv_symb_range _ _ Hs)).
 Qed.
 
-Lemma on_list_to_m0 : forall hd s,
-  wf_list m0 (fun b => is_static ge b \/ rblk vs b) hd -> on_list m hd s -> on_list m0 hd s.
+Lemma on_list_to_m0 : forall hd s, wf_off m0 vs hd -> on_list m hd s -> on_list m0 hd s.
+Proof. intros hd s W OL. exact (wf_off_back vs m0 m hd s keep_m0 W OL). Qed.
+
+(* a height hit on a list's surface *)
+Lemma hit16_to_m0 : forall hd bs os x z h, Wff ge m0 gp szS vs -> part_head ge m0 hd ->
+  on_list m0 hd (Vptr bs os) -> ffl_hit16 m (Vptr bs os) x z h -> ffl_hit16 m0 (Vptr bs os) x z h.
 Proof.
-  intros hd s W. induction W as [| bn on nx Hv Hav Hld W IH]; intros OL; inv OL.
-  - apply ol_here. cbn [Mem.loadv] in *.
-    rewrite <- (ld_m0 E m g _ _ _ MMh Hv (fun H => Hav (or_intror H))). assumption.
-  - cbn [Mem.loadv] in *.
-    match goal with Hn : Mem.load _ m _ _ = Some ?nx' |- _ =>
-      rewrite (ld_m0 E m g _ _ _ MMh Hv (fun H => Hav (or_intror H))) in Hn;
-      rewrite Hld in Hn; injection Hn as <- end.
-    eapply ol_next; [exact Hld | apply IH; assumption].
+  intros hd bs os x z h W PH OL.
+  destruct (Wff_surf _ _ _ _ _ W hd _ PH OL) as (b & o & Eq & Ob & Ro & NR). injection Eq as <- <-.
+  exact (hit16_same m m0 bs os x z h (same_surf_keep vs m0 m bs os keep_m0 Ob Ro NR)).
 Qed.
 
 Lemma part_head_to_m0 : forall hd, Wff ge m0 gp szS vs -> part_head ge m hd -> part_head ge m0 hd.
@@ -343,7 +405,7 @@ Proof.
   intros hd (_ & WP & _) (id & bp & o & Hin & Hs & Hl).
   destruct (WP id bp Hin Hs) as (Old & NR & _).
   exists id, bp, o. split; [exact Hin | split; [exact Hs |]].
-  cbn [Mem.loadv] in *. rewrite <- (ld_m0 E m g _ _ _ MMh Old NR). exact Hl.
+  cbn [Mem.loadv] in *. rewrite <- (ld_m0 E m g _ _ _ MMh Old (roff_nblk _ _ _ _ NR)). exact Hl.
 Qed.
 
 Lemma floor_head_to_m0 : forall hd, Wff ge m0 gp szS vs -> floor_head ge m hd -> floor_head ge m0 hd.
@@ -351,7 +413,7 @@ Proof.
   intros hd (_ & WP & _) (id & bp & z & x & Hin & Hs & Rz & Rx & Hl).
   destruct (WP id bp Hin Hs) as (Old & NR & _).
   exists id, bp, z, x. do 4 (split; [assumption |]).
-  cbn [Mem.loadv] in *. rewrite <- (ld_m0 E m g _ _ _ MMh Old NR). exact Hl.
+  cbn [Mem.loadv] in *. rewrite <- (ld_m0 E m g _ _ _ MMh Old (roff_nblk _ _ _ _ NR)). exact Hl.
 Qed.
 End LISTS.
 
@@ -417,7 +479,7 @@ Proof.
   (* the world fact *)
   destruct (PC _ IW) as (_ & HW). cbn [fact_holds] in HW. apply HU in HW.
   set (vs := map (den E) (wargs R0)) in *.
-  pose proof HW as (WS & WP & WL & WSurf & WTy & WNS & Wsz).
+  pose proof HW as (WS & WP & WL & WSurf & WTy & WNS & Wsz48 & _).
   (* the static blocks *)
   destruct EO as (_ & _ & _ & EG & _ & _).
   destruct (EG _ _ HgFI) as (_ & BFI & SFI).
@@ -445,8 +507,8 @@ Proof.
               ltac:(intros id bp Hin Hs; destruct (WP id bp Hin Hs) as (Old & NR & NS);
                     split; [eapply Plt_Ple_trans; [exact Old | exact NX] |];
                     intros [H | ->]; [exact (NS H) | exact (Hnew Old)])
-              ltac:(intros hd PH; apply (wf_to_m E m g MMh bpf hd Hnew);
-                    apply WL; exact (part_head_to_m0 E m g MMh hd HW PH))
+              ltac:(intros hd PH; apply (wf_to_m E m g MMh bpf hd Hnew HW);
+                    exact (part_head_to_m0 E m g MMh hd HW PH))
               Hev)
     as (fl & Hfl & Hld & (U & UP) & Hwr & (h & ->)).
   (* old blocks: valid in m, same perms in m, m0 and m' *)
@@ -460,7 +522,7 @@ Proof.
     pose proof (on_list_to_m0 E m g MMh hd s (WL hd PH0) OL) as OL0.
     destruct (WSurf hd s PH0 OL0) as (bs & os & -> & Ob & _ & NR & _).
     exists hd, (Vptr bs os), x, z. split; [exact FH0 | split; [exact OL0 |]].
-    exact (hit16_transfer m m0 bs os x z h' (fun ch z' => ld_m0 E m g bs z' ch MMh Ob NR) Ht). }
+    exact (hit16_to_m0 E m g MMh hd bs os x z h' HW PH0 OL0 Ht). }
   match goal with Dy : den E a2 = Some ?yv /\ _ |- _ =>
     assert (HGT : HPi (Hit_at ge m0) (ycast yv) h
                   /\ forall f, Mem.loadv Mint32 m' (Vptr bpf op) = Some f -> nn f \/ Hit_at ge m0 h) end.
@@ -471,8 +533,8 @@ Proof.
                 ltac:(intros id bp Hin Hs; destruct (WP id bp Hin Hs) as (Old & _ & NS);
                       split; [exact (Vm _ Old) | split; [exact NS |]];
                       intros E'; apply Hnew; rewrite <- E'; exact Old)
-                ltac:(intros hd PH; apply (wf_to_m E m g MMh bpf hd Hnew);
-                      apply WL; exact (part_head_to_m0 E m g MMh hd HW PH))
+                ltac:(intros hd PH; apply (wf_to_m E m g MMh bpf hd Hnew HW);
+                      exact (part_head_to_m0 E m g MMh hd HW PH))
                 ltac:(intros hd s PH OL;
                       pose proof (part_head_to_m0 E m g MMh hd HW PH) as PH0;
                       pose proof (on_list_to_m0 E m g MMh hd s (WL hd PH0) OL) as OL0;
@@ -509,7 +571,7 @@ Proof.
   (* the floor: NULL, or an old world surface *)
   assert (FLc : fl = Vint Int.zero \/
                 exists bs os, fl = Vptr bs os /\ Plt bs nb0
-                  /\ Ptrofs.unsigned os + szS <= Ptrofs.modulus /\ ~ rblk vs bs /\ gp bs <> None).
+                  /\ Ptrofs.unsigned os + szS <= Ptrofs.modulus /\ roff vs bs (Ptrofs.unsigned os) szS /\ gp bs <> None).
   { destruct Hfl as [-> | (hd & PH & OL)]; [left; reflexivity | right].
     pose proof (part_head_to_m0 E m g MMh hd HW PH) as PH0.
     exact (WSurf hd fl PH0 (on_list_to_m0 E m g MMh hd fl (WL hd PH0) OL)). }
@@ -751,8 +813,7 @@ Proof.
     { apply MMg_add_fact; [exact M5' | cbn; rewrite X5, NXg4; unfold Plt, n5; lia |].
       cbn [fact_holds]. exists bs, os. split; [rewrite D5, Efl; reflexivity |].
       split; [exact Obs | split; [exact (Wff_sz _ _ _ _ _ HW) | split; [exact Ros |]]].
-      intros r sz Hsz. left. rewrite BK. intros Eb. apply NRbs. rewrite <- Eb.
-      exact (r0_rblk E r sz Hsz). }
+      intros r sz Hsz. exact (r0_off E r sz bs _ _ Hsz NRbs). }
     assert (DF : den E6 (Sfresh n4) = Some (Vptr bs os)) by (rewrite D5, Efl; reflexivity).
     assert (NF : forall gg, g_nx gg = g_nx gS -> fact_nlt (g_nx gg) (fty 56 (Sfresh n4)) /\
                    fact_nlt (g_nx gg) (fty 1 (Sfresh n4))).
@@ -790,11 +851,10 @@ Proof.
         refine (Forall_impl _ _ NW). intros a Na.
         refine (nlt_mono nbase (fun _ => None) (fun _ => false) uf _ _ _ Na _). unfold Ple, n5, n4, n3, n2, n1, n0; lia.
       - cbn [fact_holds map]. apply HUS. rewrite D5, Efl.
-        assert (WA : map (den E6) (wargs R0) = vs).
-        { unfold vs, wargs. rewrite !map_map. apply map_ext. intros [r z]. cbn [fst SymExec2.den].
-          rewrite (proj1 RX), (proj1 (proj2 RX)). reflexivity. }
+        assert (WA : map (den E6) (wargs R0) = vs)
+          by exact (wargs_den ge m0 E E6 R0 (proj1 RX) (proj1 (proj2 RX))).
         cbn [surf_on]. rewrite WA. exists bs, os. split; [reflexivity |].
-        split; [exact (FTy bs os Efl) |]. split; [exact NRbs | exact (FPle bs os Efl)]. }
+        split; [exact (FTy bs os Efl) |]. split; [exact (roff_sub _ _ _ _ _ _ NRbs (Z.le_refl _) (Zplus_le_compat_l _ _ _ Wsz48)) | exact (FPle bs os Efl)]. }
     (* the box: both s16 casts passed find_floor's bounds tests *)
     assert (KX : forall gq a v, MM E6 m5 gq -> g_nx gq = g_nx gS ->
               den E a = Some v /\ sok nbase (g_nx g) a -> FfBox.s16box v ->

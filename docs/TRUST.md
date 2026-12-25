@@ -165,7 +165,7 @@ those marked †.
 - **Believe:** the memory the real game has on its first WMotR frame satisfies the start conditions:
   Mario's block is well formed and his action not a flying one (`mem_ok_lp`), the height invariant
   and world facts (`PhiW`), the platform fact (`plat_still`), and the object lists (`obj_w`).
-- **Status:** **satisfiable: PROVED. True of a real entry: ASSUMED, and false in one respect.**
+- **Status:** **satisfiable: PROVED. True of a real entry: ASSUMED** (gaps below).
 - **Evidence:**
   - GOAL 2: `StartSat.goal2_start_sat` builds a memory that satisfies everything, by running the
     real entry code from the boot image, with the level script run command by command through the
@@ -192,14 +192,21 @@ those marked †.
   - S8: the main pool's initial state, `gCurrCourseNum` (tied to the real function by `CourseRun`)
     and the controller data pointer are set by hand.
 - **Known gaps between that memory and a real entry:**
-  - **Block layout: the start condition is false as stated here.** Under 3.6 the animation buffer,
-    the level surfaces and the camera share one block. The invariant asks for the buffer to be in a
-    block of its own, and for the DMA table's block to hold no surface. That holds only because of
-    shortcut S7. The fix is to state separation by byte range (`docs/anim-layout-plan.md`, step B).
-    The surface pools are already named by their pointers, not by the example's offsets.
-  - **Spawn records.** The invariant puts the eight `SpawnInfo` cells at fixed distances below the
-    surface node pool (`ObjWorld.SI_DS`). On a real entry they may differ by up to 12 bytes of
-    padding, which depends on geo layouts the example skips.
+  - **Block layout.** Under 3.6 the animation buffer, its DMA table, the camera, the `SpawnInfo`
+    records and the surface pools share one block. Every separation clause is by byte range.
+    - *Proved* (`Unwired/OneBlock.one_block`): in one block, those clauses follow from the order
+      buffer, table, camera, last 320 bytes of the level pool, node pool, surface pool. It assumes
+      that order, and that the collision lists hold only slots of the two pools.
+    - *Not shown:* that a real entry's memory has that order. That is by reading `setup_game_memory`,
+      `level_script.c` and `memory.c`; no such memory is built or run.
+    - The example still puts the buffer and the table in their own blocks (S7), so there the clauses
+      about those two hold only because the blocks differ.
+  - **Spawn records.** The invariant asks only that the respawn cells lie in the 320 bytes below the
+    surface node pool (`ObjWorld.SI_SPAN`), and that the camera, buffer and table stay off them.
+    That the cells lie there is checked only on the example, at 36 to 308 bytes below, with 4 bytes
+    of padding. By reading the allocator, a real entry has 0 to 12 bytes of padding, so 32 to 316.
+  - **Camera and DMA table.** No clause keeps the camera's 108 bytes off the table's 1680. It is true
+    in the game, but the camera rows also cover memories where the two overlap.
   - **Leftover castle data.** Free object slots and reused pool memory hold castle bytes. The
     invariant asks that pointers reachable from Mario's data never lead to protected blocks
     (`MWF_real`'s closure clause). Nobody has shown that for the leftovers.
@@ -210,8 +217,7 @@ those marked †.
   condition can be met. As a claim about long runs it is almost empty. The boot code that sets up
   the animation table has no execution in the model, so most runs stop at their first animated
   frame.
-- **Would remove it:** separation by byte range, an invariant for castle leftovers, and a real boot
-  path.
+- **Would remove it:** an invariant for castle leftovers, and a real boot path.
 
 ### Row 0.5: what one step is
 
@@ -308,7 +314,10 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   script (`pre_keep`) is proved, not assumed (`PreKeep.v`).
 
 **`Hobj_ter_ctr`.** One update of an exclamation box or cannon lid loads its collision surfaces at
-most once. Backed by a check over every script state (`TerCtrCensus.ter_ctr_value`).
+most once. Backed by a check over every script state (`TerCtrCensus.ter_ctr_value`). **False as
+stated**, for states the game does not reach: the box picks its action from a writable table that the game
+never writes, and the invariant does not say the table keeps its contents. A made-up table could load the
+surfaces twice. The repair (the table keeps its initial contents) needs no new assumption.
 
 **No object makes Mario fly** is no longer a row of its own (`StepAct`): it follows from `Hobj_cou_t`
 and `Hobj_cou_nt`, whose invariant already limits Mario's action. So for the non-terrain objects it
@@ -546,8 +555,8 @@ rows are `OsDmaFloor.os_dma_floor`. In every clause no block is allocated or fre
 
 - **Believe:** the RAM region the game uses as its main memory pool is one ordinary writable block.
 - **Status:** ASSUMED (approved). In the real game it is one contiguous range of RAM.
-- **Used by:** the starting-state example (0.4), not by a capstone premise. The invariant is phrased in
-  terms of blocks, and one of its clauses contradicts this model on a real entry (0.4, layout).
+- **Used by:** the starting-state example (0.4), not by a capstone premise. The invariant separates
+  pool objects by byte range, so sharing this block does not contradict it (0.4, block layout).
 - **No execution in the model:** `main_pool_init` and `main_pool_free`, because they do integer
   arithmetic on pointers. The example builds their results directly (shortcuts S5, S8). A small
   rewrite of `memory.c:120,122` would let `main_pool_init` run, at the cost of trusting that the

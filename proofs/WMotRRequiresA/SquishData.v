@@ -357,6 +357,7 @@ Section KEEP2.
   Variables (G : genv) (m m' : mem) (rl : list (option val)) (gp : meminj).
   Hypothesis Hld : forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk rl b -> Mem.load ch m' b z = Mem.load ch m b z.
   Hypothesis W : Wff G m gp FfWorld.SZ_SURFACE rl.
+  Hypothesis Hap : FfWorld.allptr rl.
 
   Lemma Wp : forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
     Plt bp (Mem.nextblock m) /\ ~ rblk rl bp.
@@ -374,10 +375,10 @@ Section KEEP2.
     - intros hd (id & bp & z & x & Hin & Hs & Hz & Hx & Hl). left. exists id, bp, z, x.
       do 4 (split; [assumption |]). cbn [Mem.loadv] in *.
       destruct (Wp id bp Hin Hs) as (P & R). rewrite Hld in Hl by assumption. exact Hl.
-    - intros hd s Hp Ho. apply (ol_back_v m _ hd (W3 hd Hp) m' s); [| exact Ho].
-      intros b z Hb Hv. apply Hld; [exact Hv |]. intros Hr. apply Hb. right. exact Hr.
+    - intros hd s Hp Ho. apply (ol_back_v m _ hd (FfWorld.wf_off_ptr m rl hd Hap (W3 hd Hp)) m' s); [| exact Ho].
+      intros b z Hb Hv. exact (Hld _ b z Hv Hb).
     - intros hd b o Hp Ho ch z. destruct (W4 hd _ Hp Ho) as (b' & o' & E & Hpl & _ & Hr & _).
-      injection E as <- <-. apply Hld; assumption.
+      injection E as <- <-. apply Hld; [exact Hpl | exact (FfWorld.allptr_nblk _ _ _ _ Hap Hr)].
   Qed.
 End KEEP2.
 

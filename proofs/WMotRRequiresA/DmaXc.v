@@ -310,8 +310,8 @@ Proof.
   pose proof (Ptrofs.unsigned_range od) as Rod. pose proof (Ptrofs.unsigned_range oa) as Roa.
   assert (Rn : 0 <= n) by (unfold n; pose proof (Int.unsigned_range (dma_n oa oe)); lia).
   (* THE COPY *)
-  destruct (dma_read_content lp Hlink Hfloor Hanim bga (e_blk E riom) (e_blk E rmq) (e_blk E rrm)
-              Hga Hiom Hmq Hrm m bt od oa oe t m' vres Hev
+  destruct (dma_read_content lp Hlink Hfloor bga (e_blk E riom) (e_blk E rmq) (e_blk E rrm)
+              Hga Hiom Hmq Hrm Hanim m bt od oa oe t m' vres Hev
               (fun X => NSb _ _ Hga (eq_sym X)) (fun X => NSb _ _ Hiom (eq_sym X))
               (fun X => NSb _ _ Hmq (eq_sym X)) (fun X => NSb _ _ Hrm (eq_sym X))
               ltac:(fold n; lia) ltac:(fold off n; rewrite mod32; unfold GA_SIZE in NG; lia)

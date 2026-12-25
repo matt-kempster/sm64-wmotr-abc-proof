@@ -17,7 +17,7 @@ From SM64.Generated Require mario level_update object_list_processor interaction
 From SM64.Proofs Require Import SymbolicLinking RealFrameValue RealFrameLinked LinkedTwelve.
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRWorld NoAActions FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld CollSlots RenderAnim MpiRows MpiVal MpiBreak MpiWall MpiCap MpiPush.
-From SM64.Proofs.WMotRRequiresA Require InteractFoot InteractPole MpiKeep CollWalk ObjLoop FloorList FloorExec GeoCalls FpuFloor.
+From SM64.Proofs.WMotRRequiresA Require RegRange AnimKeep InteractFoot InteractPole MpiKeep CollWalk ObjLoop FloorList FloorExec GeoCalls FpuFloor.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -300,8 +300,8 @@ Section MT.
       { pose proof FW as (_ & _ & _ & _ & X & _).
         exact (MK.mk_ffw lp bm pb Hbm Hpb km 0 m m1 Hkm Hmo FW I1 HK X). }
       destruct FF as (_ & (d & F) & _).
-      assert (Hsr : forall b, FloorList.is_static ge b -> FloorExec.rblk (FfWorld.ff_rl_of bm d) b).
-      { intros b (id & Hin & Hs). apply (FfWorld.ffw_rl_sym ge bm m1 d id b F); [| exact Hs].
+      assert (Hsr : forall b, FloorList.is_static ge b -> RegRange.rblk (AnimKeep.ff_rlB bm d) b).
+      { intros b (id & Hin & Hs). apply (AnimKeep.ff_rlB_sym ge bm m1 d id b F); [| exact Hs].
         unfold FloorList.ff_statics in Hin. unfold FfWorld.ffw_reg_ids. cbn [In] in Hin |- *.
         destruct Hin as [<- | [<- | [<- | []]]]; auto. }
       assert (Vbm : Mem.valid_block m1 bm)
@@ -313,8 +313,8 @@ Section MT.
       destruct (CollWalk.exl3 _ _ _ _ _ _ _ _ _ Eal)
         as (ty1 & ty2 & ty3 & w1 & w2 & w3 & u1 & u2 & u3 & E & -> & E1 & C1 & _ & _ & _ & _).
       injection E as <- _ _. apply ev_temp in E1. rewrite (proj1 P) in E1. injection E1 as <-. cbn in C1. injection C1 as <-.
-      pose proof (push_stp lp H12 bm Hsq m1 _ _ Hsr (FfWorld.ffw_rl_bm bm d) (nst _ _ (or_introl eq_refl) Hbm)
-                    (FfWorld.ff_W _ _ _ _ F) Vbm _ (proj1 (proj2 (proj2 (proj2 V)))) _ _ _ _ _ Hcall) as S.
+      pose proof (push_stp lp H12 bm Hsq m1 _ _ Hsr (AnimKeep.ff_rlB_bm bm d) (nst _ _ (or_introl eq_refl) Hbm)
+                    (AnimKeep.WffB_of _ _ _ _ _ (FfWorld.ff_W _ _ _ _ F)) Vbm _ (proj1 (proj2 (proj2 (proj2 V)))) _ _ _ _ _ Hcall) as S.
       split; [| exact (pstp_kv _ _ _ S)].
       split; [exact P |]. split; [exact (pstp_inv km m m1 m2 Hgn I1 S) | exact K2].
     Qed.

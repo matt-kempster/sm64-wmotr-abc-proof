@@ -411,8 +411,7 @@ Theorem ffw_rebuild_thr : forall G bm m m' d gp',
   floor_data G m ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
   (forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p) ->
-  (forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk (ff_rl_of bm d) b ->
-     Mem.load ch m' b z = Mem.load ch m b z) ->
+  keepR (ff_rl_of bm d) m m' ->
   (forall b, fw_gp d b <> None -> gp' b <> None) -> closed_by gp' m' ->
   (forall ch b z, ffw_read bm d ch b z -> ~ (b = fw_bo d /\ z = Ptrofs.unsigned (fw_oo d) + FFW_THROW /\ ch = Mint32) ->
      Mem.load ch m' b z = Mem.load ch m b z) ->

@@ -42,6 +42,7 @@ From SM64.Proofs Require NoAImpliesNoFlyTwelve ObjExtBodies.
 From SM64.Proofs Require Import Generic.ClosedMem.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderKeep ClearKeep PlatformEff.
+From SM64.Proofs.WMotRRequiresA Require RegRange AnimKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld PollKeep PlatformKeep BhvVM StartSat StartTerrain HeightFrame WMotREntry.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -488,7 +489,7 @@ Section CARRY.
         intros LW. apply (lvl_w_unch G m m2); [ | | exact LW ].
         - intros b ch z Hb. apply LO.
           exact (lvl_rd_not_sym G m b _ bm LW (or_introl Hb) Hbm_sym ltac:(vm_compute; reflexivity)).
-        - intros ab Hs. apply LO. exact (symne_b G _ _ _ _ Hbm_sym Hs ltac:(vm_compute; reflexivity)).
+        - intros ab Hs z _. apply LO. exact (symne_b G _ _ _ _ Hbm_sym Hs ltac:(vm_compute; reflexivity)).
       Qed.
 
       (* the frame world: rebuilt with m->input's new value *)
@@ -496,9 +497,8 @@ Section CARRY.
         Variable d : ffw_wit.
         Hypothesis F : ffw_facts G bm m d.
 
-        Lemma Hld2 : forall ch b z, Plt b (Mem.nextblock m) -> ~ FloorExec.rblk (ff_rl_of bm d) b ->
-          Mem.load ch m2 b z = Mem.load ch m b z.
-        Proof. intros ch b z _ Nr. apply LO. intros ->. exact (Nr (ffw_rl_bm bm d)). Qed.
+        Lemma Hld2 : RegRange.keepR (ff_rl_of bm d) m m2.
+        Proof. intros ch b z _ Nr. apply LO. exact (ffw_roff_bm bm d _ _ _ Nr). Qed.
 
         Lemma W2 : FloorExec.Wff G m2 (fw_gp d) SZ_SURFACE (ff_rl_of bm d).
         Proof. exact (Wff_keep2 G m m2 _ Hnb Hperm Hld2 _ _ (fun b H => H) (ff_W _ _ _ _ F)). Qed.
@@ -553,35 +553,15 @@ Section CARRY.
 
       Lemma i_aw : AnimWorld.anim_w G bm m -> AnimWorld.anim_w G bm m2.
       Proof.
-        intros (ab & bga & bauc & btab & otab & bt & ot & mb & mo & B & ST).
-        pose proof Hf as (_ & (d & F) & _).
-        destruct B as (S1 & S2 & S3 & L0 & L8 & Lm & Sy & D1 & D2 & D3 & D4 & (D5 & RG) & Z1 & Z2 & Z3 & P & T & GA & TA & AC & SM).
-        assert (Nab : ab <> bm) by exact (symne_b G _ _ _ _ Hbm_sym S1 ltac:(vm_compute; reflexivity)).
-        assert (Nga : bga <> bm) by exact (symne_b G _ _ _ _ Hbm_sym S2 ltac:(vm_compute; reflexivity)).
-        assert (Ntab : btab <> bm) by exact (not_eq_sym (proj1 (Sy _ _ Hbm_sym))).
-        assert (Nbt : bt <> bm) by exact (not_eq_sym (proj2 (Sy _ _ Hbm_sym))).
-        assert (Nmb : mb <> bm) by exact (Hmb mb mo Lm).
-        exists ab, bga, bauc, btab, otab, bt, ot, mb, mo. split.
-        - refine (conj S1 (conj S2 (conj S3 (conj _ (conj _ (conj _ (conj Sy (conj D1 (conj D2 (conj D3 (conj D4
-                 (conj (conj D5 _) (conj Z1 (conj Z2 (conj Z3 (conj _ (conj _ (conj _ (conj _ (conj _ SM)))))))))))))))))))).
-          + rewrite (LO _ _ _ Nab). exact L0.
-          + rewrite (LO _ _ _ Nab). exact L8.
-          + rewrite LMd by offt. exact Lm.
-          + intros id b Hin Hs. destruct (RG id b Hin Hs) as (Ne & _). split; [ exact Ne | ].
-            exact (tab_apart_global G m2 _ _ _ b (Genv.genv_symb_range _ _ Hs) (W2 d F)).
-          + intros j Hj. exact (Mem.perm_store_1 _ _ _ _ _ _ St _ _ _ _ (P j Hj)).
-          + destruct T as (T1 & T2 & T3). unfold tab_ok. rewrite !(LO _ _ _ Ntab).
-            refine (conj T1 (conj T2 _)). intros j o s' Hj. rewrite !(LO _ _ _ Ntab). exact (T3 j o s' Hj).
-          + destruct GA as (G1 & G2). split.
-            * intros o ch z Hin. rewrite (LO _ _ _ Nga). exact (G1 o ch z Hin).
-            * intros j Hj. exact (Mem.perm_store_1 _ _ _ _ _ _ St _ _ _ _ (G2 j Hj)).
-          + apply (tab_apart_keep G m m2 (fw_gp d) (ff_rl_of bm d) btab (ff_W _ _ _ _ F)); [ | exact TA | exact Hnb | exact Hperm | exact (Hld2 d) ].
-            intros id bp _ Hs. exact (proj1 (Sy _ _ Hs)).
-          + intros off b o Hoff Hl. apply (AC off b o Hoff). rewrite LMd in Hl by offt. exact Hl.
-        - intros a La Ia. rewrite LMd in La by offt.
-          eapply anim_st_keep; [ exact (ST a La Ia) | exact (LO _ _ _ Nab) | | ].
-          + intros o ch _. exact (LO _ _ _ Nmb).
-          + intros k rel ch v _ _. exact (LO _ _ _ Nbt).
+        intros AW. pose proof Hf as (_ & (d & F) & _).
+        assert (Nab : fw_ab d <> bm)
+          by exact (symne_b G _ _ _ _ Hbm_sym (ff_S5 _ _ _ _ F) ltac:(vm_compute; reflexivity)).
+        apply (AnimKeep.anim_w_keep G bm m m2 d F AW Hnb Hperm (Hld2 d));
+          [ apply LMd; offt | exact (LO _ _ _ Nab) | exact (LO _ _ _ Nab) | apply LMd; offt | apply LMd; offt | ].
+        right. split; [ apply LMd; offt | ].
+        split; [ exact (LO _ _ _ Nab) | split ].
+        - intros o ch _. exact (LO _ _ _ (ff_D1 _ _ _ _ F)).
+        - intros k rel ch v _ _. exact (LO _ _ _ (ff_D2 _ _ _ _ F)).
       Qed.
     End PH.
 

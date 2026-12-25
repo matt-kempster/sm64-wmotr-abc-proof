@@ -283,7 +283,7 @@ Hypothesis HUL : forall h yv, HPi (Hit_at ge m0) (ycast yv) h -> uf kL [Some (Vs
 Hypothesis HUC : forall h yv, ceil_ok yv h -> uf kC [Some (Vsingle h); Some yv].
 
 Local Notation statics_old := (FloorExec.statics_old ge m0 gp szS).
-Local Notation wf_to_m := (FloorExec.wf_to_m ge nbase R0 gtab kv m0 uf gp).
+Local Notation wf_to_m := (FloorExec.wf_to_m ge nbase R0 gtab kv m0 uf gp szS).
 Local Notation part_head_to_m0 := (FloorExec.part_head_to_m0 ge nbase R0 gtab kv m0 uf gp szS).
 Local Notation on_list_to_m0 := (FloorExec.on_list_to_m0 ge nbase R0 gtab kv m0 uf gp).
 Local Notation floor_head_to_m0 := (FloorExec.floor_head_to_m0 ge nbase R0 gtab kv m0 uf gp szS).
@@ -332,7 +332,7 @@ Proof.
     pose proof (on_list_to_m0 E m g MMh hd s (WL hd PH0) OL) as OL0.
     destruct (WSurf hd s PH0 OL0) as (bs & os & -> & Ob & _ & NR & _).
     exists hd, (Vptr bs os), x, z. split; [exact FH0 | split; [exact OL0 |]].
-    exact (hit16_transfer m m0 bs os x z h' (fun ch z' => ld_m0 E m g bs z' ch MMh Ob NR) Ht). }
+    exact (FloorExec.hit16_to_m0 ge nbase R0 gtab kv m0 uf gp szS E m g MMh hd bs os x z h' HW PH0 OL0 Ht). }
   match goal with H : den E a2 = Some ?yv /\ _ |- _ => destruct H as (Dy & _); exists a2, yv end.
   destruct (ff_height ge HC Hpin m _ _ _ bpf op t m' vres Hvm
               ltac:(intros id b Hin Hs; apply Vm;
@@ -340,8 +340,8 @@ Proof.
               ltac:(intros id bp Hin Hs; destruct (WP id bp Hin Hs) as (Old & _ & NS);
                     split; [exact (Vm _ Old) | split; [exact NS |]];
                     intros E'; apply Hnew; rewrite <- E'; exact Old)
-              ltac:(intros hd PH; apply (wf_to_m E m g MMh bpf hd Hnew);
-                    apply WL; exact (part_head_to_m0 E m g MMh hd HW PH))
+              ltac:(intros hd PH; apply (wf_to_m E m g MMh bpf hd Hnew HW);
+                    exact (part_head_to_m0 E m g MMh hd HW PH))
               ltac:(intros hd s PH OL;
                     pose proof (part_head_to_m0 E m g MMh hd HW PH) as PH0;
                     pose proof (on_list_to_m0 E m g MMh hd s (WL hd PH0) OL) as OL0;

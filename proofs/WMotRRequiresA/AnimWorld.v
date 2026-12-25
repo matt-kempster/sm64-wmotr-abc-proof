@@ -15,8 +15,8 @@
 (* OsDmaFloor.pi_dma_anim_spec, TRUST 0.8(f)).                            *)
 (*                                                                        *)
 (* anim_w states:                                                          *)
-(*   - ALWAYS: the table (count 209, srcAddr, the pole animations'        *)
-(*     entries), gMarioAnims' cells the walks read (AnimData.ga_cells),   *)
+(*   - ALWAYS: the table (count 209, srcAddr, all 209 entries),            *)
+(*     gMarioAnims' cells the walks read (AnimData.ga_cells),   *)
 (*     the buffer's range / alignment / permissions, and that the table   *)
 (*     and the buffer are blocks of their own (not a global's, not Mario's *)
 (*     object's; main_pool_alloc'd in the game);                           *)
@@ -40,8 +40,8 @@ From SM64.Proofs.WMotRRequiresA Require RenderAnim LevelGvars.
 Import ListNotations.
 Local Open Scope Z_scope.
 
-Definition TABSZ : Z := 8 + 8 * ANIM_COUNT.        (* the DMA table: 1680 bytes *)
-Definition BUFSZ : Z := 16384.                     (* main_pool_alloc(0x4000) *)
+Notation TABSZ := AnimData.TABSZ (only parsing).
+Notation BUFSZ := AnimData.BUFSZ (only parsing).
 
 (* the pole actions after the grab *)
 Definition anim_acts : list Z := [135267136; 1049411; 1049412; 1049413].
@@ -64,24 +64,34 @@ Section AW.
 Variable ge : genv.
 Variable bm : block.
 
-(* the DMA table: count, srcAddr, the pole animations' entries *)
+(* the DMA table: count, srcAddr, all 209 entries (every set_mario_animation
+   call DMAs through one of them: SmaFoot's footprint) *)
 Definition tab_ok (m : mem) (btab : block) (otab : ptrofs) (bga : block) : Prop :=
-  Mem.load Mint32 m btab (Ptrofs.unsigned otab) = Some (Vint (Int.repr ANIM_COUNT))
-  /\ Mem.load Mint32 m btab (Ptrofs.unsigned otab + 4) = Some (Vptr bga Ptrofs.zero)
-  /\ forall j o s, In (j, o, s) anim_ent ->
-       Mem.load Mint32 m btab (Ptrofs.unsigned otab + 8 + 8 * j) = Some (Vint (Int.repr o))
-       /\ Mem.load Mint32 m btab (Ptrofs.unsigned otab + 12 + 8 * j) = Some (Vint (Int.repr s)).
+  AnimData.tab_all m btab otab bga.
 
 (* gMarioAnims: the cells the walks read, readable *)
 Definition ga_ok (m : mem) (bga : block) : Prop :=
   (forall o ch z, In (o, ch, z) ga_cells -> Mem.load ch m bga o = Some (Vint (Int.repr z)))
   /\ Mem.range_perm m bga 0 GA_SIZE Cur Readable.
 
-(* the DMA table's block is off the surface partition: no list node and no
-   surface lives in it (in the game they are separate main_pool_alloc
-   allocations).  Together with FfWorld.ffw's world fact this is the world
-   fact over the regions and the table, which the pole walks' floor and
-   ceiling contracts check *)
+(* the surface partition is off the regions vs (RegRange.roff): every list
+   node's cells and every surface's 48 bytes *)
+Definition part_off (m : mem) (vs : list (option val)) : Prop :=
+  forall hd, part_head ge m hd -> wf_off m vs hd
+    /\ forall b o, on_list m hd (Vptr b o) -> roff vs b (Ptrofs.unsigned o) SURFB.
+
+(* the DMA table as a region: its 1680 bytes *)
+Definition treg (btab : block) (otab : ptrofs) : list (option val) :=
+  [Some (Vptr btab otab); Some (Vint (Int.repr TABSZ))].
+
+(* the DMA table's bytes are off the surface partition (in the game they are
+   separate main_pool_alloc allocations, of one block here).  Together with
+   FfWorld.ffw's world fact this is the world fact over the regions and the
+   table, which the pole walks' floor and ceiling contracts check *)
+Definition tab_off (m : mem) (btab : block) (otab : ptrofs) : Prop := part_off m (treg btab otab).
+
+(* a whole block off the partition: no list node and no surface lives in it
+   (the flanks' globals, rg_apart) *)
 Definition tab_apart (m : mem) (btab : block) : Prop :=
   forall hd, part_head ge m hd ->
     wf_list m (fun b => b = btab) hd /\ forall b o, on_list m hd (Vptr b o) -> b <> btab.
@@ -146,11 +156,14 @@ Definition anim_base (m : mem) (ab bga bauc btab : block) (otab : ptrofs) (bt : 
   /\ Mem.load Mint32 m ab 8 = Some (Vptr bt ot)
   /\ Mem.load Mint32 m bm 136 = Some (Vptr mb mo)
   /\ (forall id b, Genv.find_symbol ge id = Some b -> b <> btab /\ b <> bt)
-  /\ btab <> bt /\ btab <> mb /\ bt <> mb /\ mb <> bga /\ (mb <> bauc /\ rg_apart m mb)
+  (* the table's 1680 bytes are off the buffer's 16384 *)
+  /\ (btab <> bt \/ Ptrofs.unsigned ot + BUFSZ <= Ptrofs.unsigned otab
+      \/ Ptrofs.unsigned otab + TABSZ <= Ptrofs.unsigned ot)
+  /\ btab <> mb /\ bt <> mb /\ mb <> bga /\ (mb <> bauc /\ rg_apart m mb)
   /\ Ptrofs.unsigned otab + TABSZ <= Ptrofs.modulus
   /\ Ptrofs.unsigned ot + BUFSZ < Ptrofs.modulus /\ Z.modulo (Ptrofs.unsigned ot) 4 = 0
   /\ Mem.range_perm m bt (Ptrofs.unsigned ot) (Ptrofs.unsigned ot + BUFSZ) Cur Readable
-  /\ tab_ok m btab otab bga /\ ga_ok m bga /\ tab_apart m btab
+  /\ tab_ok m btab otab bga /\ ga_ok m bga /\ tab_off m btab otab
   (* m->area (144) and m->controller (156) are not the table's block *)
   /\ (forall off b o, (off = 144 \/ off = 156) -> Mem.load Mint32 m bm off = Some (Vptr b o) -> b <> btab)
   /\ Genv.find_symbol ge level_update._gMarioStates = Some bm.
@@ -173,78 +186,94 @@ Proof.
   intros a' La' I. rewrite La in La'. injection La' as <-. contradiction.
 Qed.
 
-(* ---- the world fact over more blocks ---- *)
+(* ---- the world fact over more regions ---- *)
+Lemma rblk_app : forall vs vs' b, rblk (vs ++ vs') b -> rblk vs b \/ rblk vs' b.
+Proof.
+  intros vs vs' b (o & Hin). apply in_app_or in Hin as [Hin | Hin]; [left | right]; exists o; exact Hin.
+Qed.
+
 Lemma Wff_mono : forall m gp sz vs vs', (forall b, rblk vs' b -> rblk vs b) ->
+  (forall b z n, roff vs b z n -> roff vs' b z n) ->
   Wff ge m gp sz vs -> Wff ge m gp sz vs'.
 Proof.
-  intros m gp sz vs vs' Hr (W1 & W2 & W3 & W4 & W5 & W6 & W7).
+  intros m gp sz vs vs' Hr Ho (W1 & W2 & W3 & W4 & W5 & W6 & W7).
   refine (conj W1 (conj _ (conj _ (conj _ (conj W5 (conj W6 W7)))))).
   - intros id bp Hin Hs. destruct (W2 id bp Hin Hs) as (A & B & C). split; [exact A |].
     split; [intros H; exact (B (Hr _ H)) | exact C].
-  - intros hd Hh. apply (wf_list_mono m (fun b => is_static ge b \/ rblk vs b) _ hd); [| exact (W3 hd Hh)].
-    intros b [A | A]; [left; exact A | right; exact (Hr _ A)].
-  - intros hd s' Hh Ho. destruct (W4 hd s' Hh Ho) as (b & o & E1 & A & B & C & D).
-    exists b, o. repeat split; try assumption. intros H; exact (C (Hr _ H)).
+  - intros hd Hh. exact (wf_off_mono m vs vs' hd (fun b z => Ho b z 4) (W3 hd Hh)).
+  - intros hd s' Hh Hol. destruct (W4 hd s' Hh Hol) as (b & o & E1 & A & B & C & D).
+    exists b, o. split; [exact E1 |]. split; [exact A |]. split; [exact B |]. split; [exact (Ho _ _ _ C) | exact D].
 Qed.
 
-Lemma rblk_app : forall vs b o b', rblk (vs ++ [Some (Vptr b o)]) b' -> rblk vs b' \/ b' = b.
+(* ... over an initial part of the list *)
+Lemma Wff_app_l : forall m gp sz vs vs', hd_ptr vs' -> Wff ge m gp sz (vs ++ vs') -> Wff ge m gp sz vs.
 Proof.
-  intros vs b o b' (o' & Hin). apply in_app_or in Hin as [Hin | [Hin | []]].
-  - left. exists o'. exact Hin.
-  - right. injection Hin as <- _. reflexivity.
+  intros m gp sz vs vs' H. apply Wff_mono.
+  - intros b (o & Hin). exists o. apply in_or_app. left. exact Hin.
+  - intros b z n R. exact (proj1 (proj1 (roff_app vs vs' b z n H) R)).
 Qed.
 
-(* the frame's world fact, extended by the table's block *)
-Lemma Wff_tab : forall m gp sz vs btab otab,
-  (forall id b, Genv.find_symbol ge id = Some b -> b <> btab) ->
-  tab_apart m btab -> Wff ge m gp sz vs -> Wff ge m gp sz (vs ++ [Some (Vptr btab otab)]).
+(* the world fact extended by regions off the partition, none of them a
+   partition array's block *)
+Lemma Wff_ext : forall m gp vs vs', hd_ptr vs' ->
+  (forall id bp, In id part_ids -> Genv.find_symbol ge id = Some bp -> ~ rblk vs' bp) ->
+  part_off m vs' -> Wff ge m gp SZ_SURFACE vs -> Wff ge m gp SZ_SURFACE (vs ++ vs').
 Proof.
-  intros m gp sz vs btab otab Sy TA (W1 & W2 & W3 & W4 & W5 & W6 & W7).
+  intros m gp vs vs' H Sy TA (W1 & W2 & W3 & W4 & W5 & W6 & W7).
   refine (conj W1 (conj _ (conj _ (conj _ (conj W5 (conj W6 W7)))))).
   - intros id bp Hin Hs. destruct (W2 id bp Hin Hs) as (A & B & C). split; [exact A |].
-    split; [| exact C]. intros H. destruct (rblk_app _ _ _ _ H) as [H' | ->];
-      [exact (B H') | exact (Sy id btab Hs eq_refl)].
-  - intros hd Hh. destruct (TA hd Hh) as (T1 & _).
-    apply (wf_list_mono m (fun b => (is_static ge b \/ rblk vs b) \/ b = btab)).
-    + intros b [A | A]; [left; left; exact A |].
-      destruct (rblk_app _ _ _ _ A) as [A' | A']; [left; right; exact A' | right; exact A'].
-    + exact (wf_list_or m _ _ hd (W3 hd Hh) T1).
+    split; [| exact C]. intros R. destruct (rblk_app _ _ _ R) as [R' | R']; [exact (B R') | exact (Sy id bp Hin Hs R')].
+  - intros hd Hh. exact (wf_off_and m vs vs' H hd (W3 hd Hh) (proj1 (TA hd Hh))).
   - intros hd s' Hh Ho. destruct (W4 hd s' Hh Ho) as (b & o & E1 & A & B & C & D).
     exists b, o. split; [exact E1 |]. split; [exact A |]. split; [exact B |]. split; [| exact D].
-    intros H. destruct (rblk_app _ _ _ _ H) as [H' | E2]; [exact (C H') |].
-    subst s' b. exact (proj2 (TA hd Hh) btab o Ho eq_refl).
+    apply (roff_app _ _ _ _ _ H). split; [exact C |]. subst s'. exact (proj2 (TA hd Hh) b o Ho).
+Qed.
+
+Lemma part_off_of_Wff : forall m gp vs vs', hd_ptr vs' ->
+  Wff ge m gp SZ_SURFACE (vs ++ vs') -> part_off m vs'.
+Proof.
+  intros m gp vs vs' H (W1 & W2 & W3 & W4 & W5 & W6 & W7) hd Hh. split.
+  - exact (wf_off_mono m _ _ hd (fun b z R => proj2 (proj1 (roff_app _ _ _ _ _ H) R)) (W3 hd Hh)).
+  - intros b o Ho. destruct (W4 hd _ Hh Ho) as (b' & o' & E1 & _ & _ & C & _).
+    injection E1 as <- <-. exact (proj2 (proj1 (roff_app _ _ _ _ _ H) C)).
+Qed.
+
+(* a whole block as a region *)
+Lemma tab_apart_off : forall m bx ox, tab_apart m bx <-> part_off m [Some (Vptr bx ox)].
+Proof.
+  intros m bx ox.
+  assert (R1 : forall b z n, roff [Some (Vptr bx ox)] b z n <-> b <> bx).
+  { intros b z n. split.
+    - intros R. apply (roff_whole _ _ _ _ _ ox R). left. reflexivity.
+    - intros N b' o s [E | []]. injection E as <- <- <-. left. congruence. }
+  split; intros H hd Hh; destruct (H hd Hh) as (A & B); split.
+  - apply wf_off_blk. apply (wf_list_mono m (fun b => b = bx)); [| exact A].
+    intros b (o & [E | []]). injection E as E _. congruence.
+  - intros b o Ho. apply R1. exact (B b o Ho).
+  - clear -A R1. induction A as [| bn on nx Hv Ho Hl W IH]; [constructor |].
+    apply wf_cons with nx; [exact Hv | | exact Hl | exact IH].
+    exact (proj1 (R1 _ _ _) (Ho _ (or_introl eq_refl))).
+  - intros b o Ho. exact (proj1 (R1 _ _ _) (B b o Ho)).
+Qed.
+
+(* the frame's world fact, extended by the table's bytes *)
+Lemma Wff_tab : forall m gp vs btab otab,
+  (forall id b, Genv.find_symbol ge id = Some b -> b <> btab) ->
+  tab_off m btab otab -> Wff ge m gp SZ_SURFACE vs -> Wff ge m gp SZ_SURFACE (vs ++ treg btab otab).
+Proof.
+  intros m gp vs btab otab Sy TA W. apply Wff_ext; [exact I | | exact TA | exact W].
+  intros id bp _ Hs (o & [E | [E | []]]); [| discriminate E].
+  injection E as E _. exact (Sy id bp Hs (eq_sym E)).
 Qed.
 
 (* ... by any block off the partition that is not a partition array's *)
-Lemma Wff_blk : forall m gp sz vs bx ox,
+Lemma Wff_blk : forall m gp vs bx ox,
   (forall id bp, In id part_ids -> Genv.find_symbol ge id = Some bp -> bp <> bx) ->
-  tab_apart m bx -> Wff ge m gp sz vs -> Wff ge m gp sz (vs ++ [Some (Vptr bx ox)]).
+  tab_apart m bx -> Wff ge m gp SZ_SURFACE vs -> Wff ge m gp SZ_SURFACE (vs ++ [Some (Vptr bx ox)]).
 Proof.
-  intros m gp sz vs bx ox Sy TA (W1 & W2 & W3 & W4 & W5 & W6 & W7).
-  refine (conj W1 (conj _ (conj _ (conj _ (conj W5 (conj W6 W7)))))).
-  - intros id bp Hin Hs. destruct (W2 id bp Hin Hs) as (A & B & C). split; [exact A |].
-    split; [| exact C]. intros H. destruct (rblk_app _ _ _ _ H) as [H' | ->];
-      [exact (B H') | exact (Sy id bx Hin Hs eq_refl)].
-  - intros hd Hh. destruct (TA hd Hh) as (T1 & _).
-    apply (wf_list_mono m (fun b => (is_static ge b \/ rblk vs b) \/ b = bx)).
-    + intros b [A | A]; [left; left; exact A |].
-      destruct (rblk_app _ _ _ _ A) as [A' | A']; [left; right; exact A' | right; exact A'].
-    + exact (wf_list_or m _ _ hd (W3 hd Hh) T1).
-  - intros hd s' Hh Ho. destruct (W4 hd s' Hh Ho) as (b & o & E1 & A & B & C & D).
-    exists b, o. split; [exact E1 |]. split; [exact A |]. split; [exact B |]. split; [| exact D].
-    intros H. destruct (rblk_app _ _ _ _ H) as [H' | E2]; [exact (C H') |].
-    subst s' b. exact (proj2 (TA hd Hh) bx o Ho eq_refl).
-Qed.
-
-Lemma tab_of_Wff : forall m gp sz vs btab otab,
-  Wff ge m gp sz (vs ++ [Some (Vptr btab otab)]) -> tab_apart m btab.
-Proof.
-  intros m gp sz vs btab otab (W1 & W2 & W3 & W4 & W5 & W6 & W7) hd Hh. split.
-  - apply (wf_list_mono m (fun b => is_static ge b \/ rblk (vs ++ [Some (Vptr btab otab)]) b) _ hd);
-      [| exact (W3 hd Hh)].
-    intros b ->. right. exists otab. apply in_or_app. right. left. reflexivity.
-  - intros b o Ho Eb. subst b. destruct (W4 hd _ Hh Ho) as (b' & o' & E1 & _ & _ & C & _).
-    injection E1 as <- <-. apply C. exists otab. apply in_or_app. right. left. reflexivity.
+  intros m gp vs bx ox Sy TA W.
+  apply Wff_ext; [exact I | | exact (proj1 (tab_apart_off m bx ox) TA) | exact W].
+  intros id bp Hin Hs (o & [E | []]). injection E as E _. exact (Sy id bp Hin Hs (eq_sym E)).
 Qed.
 
 (* design B (2026-10-25): a global's block is off every partition list,
@@ -261,12 +290,12 @@ Qed.
 
 (* ... so the world fact extends over any global that is not a partition
    array (no flank-specific apartness fact needed) *)
-Lemma Wff_global : forall m gp sz vs id bx ox,
+Lemma Wff_global : forall m gp vs id bx ox,
   Genv.find_symbol ge id = Some bx -> ~ In id part_ids ->
-  Wff ge m gp sz vs -> Wff ge m gp sz (vs ++ [Some (Vptr bx ox)]).
+  Wff ge m gp SZ_SURFACE vs -> Wff ge m gp SZ_SURFACE (vs ++ [Some (Vptr bx ox)]).
 Proof.
-  intros m gp sz vs id bx ox Hs Hn W.
-  apply Wff_blk; [| exact (tab_apart_global m gp sz vs bx (Genv.genv_symb_range _ _ Hs) W) | exact W].
+  intros m gp vs id bx ox Hs Hn W.
+  apply Wff_blk; [| exact (tab_apart_global m gp SZ_SURFACE vs bx (Genv.genv_symb_range _ _ Hs) W) | exact W].
   intros id' bp Hin Hs' E. subst bp.
   assert (id' = id) by (eapply Genv.genv_vars_inj; [ exact Hs' | exact Hs ]). subst id'.
   exact (Hn Hin).
@@ -280,38 +309,47 @@ Proof.
     repeat (destruct H2 as [H2 | H2]; [vm_compute in H2; discriminate H2 |]); exact H2.
 Qed.
 
-(* a block off the partition stays off it through a memory change confined
-   to the blocks rl, over which the frame's world fact holds *)
+(* what is off the partition stays off it through a memory change confined
+   to the regions rl, over which the frame's world fact holds *)
+Lemma part_off_keep : forall m m' gp rl vs', hd_ptr vs' ->
+  Wff ge m gp SZ_SURFACE rl ->
+  (forall id bp, In id part_ids -> Genv.find_symbol ge id = Some bp -> ~ rblk vs' bp) ->
+  part_off m vs' ->
+  Ple (Mem.nextblock m) (Mem.nextblock m') ->
+  (forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p) ->
+  keepR rl m m' -> part_off m' vs'.
+Proof.
+  intros m m' gp rl vs' H W Sy TA Hnb KP Hld.
+  assert (Hld' : keepR (rl ++ vs') m m').
+  { intros ch b z Hv Hr. apply Hld; [exact Hv |]. exact (proj1 (proj1 (roff_app _ _ _ _ _ H) Hr)). }
+  exact (part_off_of_Wff m' gp rl vs' H
+           (Wff_keep2 ge m m' _ Hnb KP Hld' gp gp (fun b H => H) (Wff_ext m gp rl vs' H Sy TA W))).
+Qed.
+
 Lemma tab_apart_keep : forall m m' gp rl bx,
   Wff ge m gp SZ_SURFACE rl ->
   (forall id bp, In id part_ids -> Genv.find_symbol ge id = Some bp -> bp <> bx) ->
   tab_apart m bx ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
   (forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p) ->
-  (forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk rl b -> Mem.load ch m' b z = Mem.load ch m b z) ->
-  tab_apart m' bx.
+  keepR rl m m' -> tab_apart m' bx.
 Proof.
   intros m m' gp rl bx W Sy TA Hnb KP Hld.
-  assert (W1 : Wff ge m gp SZ_SURFACE (rl ++ [Some (Vptr bx Ptrofs.zero)]))
-    by exact (Wff_blk m gp SZ_SURFACE rl bx Ptrofs.zero Sy TA W).
-  assert (Hld' : forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk (rl ++ [Some (Vptr bx Ptrofs.zero)]) b ->
-            Mem.load ch m' b z = Mem.load ch m b z).
-  { intros ch b z Hv Hr. apply Hld; [exact Hv |]. intros (o & Ho). apply Hr. exists o.
-    apply in_or_app. left. exact Ho. }
-  exact (tab_of_Wff m' gp SZ_SURFACE rl bx Ptrofs.zero
-           (Wff_keep2 ge m m' _ Hnb KP Hld' gp gp (fun b H => H) W1)).
+  apply (tab_apart_off m' bx Ptrofs.zero).
+  apply (part_off_keep m m' gp rl [Some (Vptr bx Ptrofs.zero)] Logic.I W); [| exact (proj1 (tab_apart_off m bx _) TA) | exact Hnb | exact KP | exact Hld].
+  intros id bp Hin Hs (o & [E | []]). injection E as E _. exact (Sy id bp Hin Hs (eq_sym E)).
 Qed.
 
-(* the base survives a memory change confined to the blocks rl, over which
+(* the base survives a memory change confined to the regions rl, over which
    the frame's world fact holds, that keeps marioObj and the list's table
    and buffer pointers *)
 Lemma anim_base_keep : forall m m' gp rl ab bga bauc btab otab bt ot mb mo,
   anim_base m ab bga bauc btab otab bt ot mb mo ->
   Wff ge m gp SZ_SURFACE rl ->
-  ~ rblk rl btab -> ~ rblk rl bga ->
+  roff rl btab (Ptrofs.unsigned otab) TABSZ -> ~ rblk rl bga ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
   (forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p) ->
-  (forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk rl b -> Mem.load ch m' b z = Mem.load ch m b z) ->
+  keepR rl m m' ->
   Mem.load Mint32 m' bm 136 = Mem.load Mint32 m bm 136 ->
   Mem.load Mint32 m' ab 0 = Mem.load Mint32 m ab 0 ->
   Mem.load Mint32 m' ab 8 = Mem.load Mint32 m ab 8 ->
@@ -328,10 +366,12 @@ Proof.
   assert (Vga : Plt bga (Mem.nextblock m)).
   { destruct GA as (_ & G2). apply (Mem.perm_valid_block m bga 0 Cur Readable). apply G2.
     unfold GA_SIZE. lia. }
-  assert (Kt : forall ch o, Mem.load ch m' btab o = Mem.load ch m btab o)
-    by (intros ch o; exact (Hld ch btab o Vtab Ntab)).
+  assert (ETS : TABSZ = 1680) by reflexivity. assert (EAC : ANIM_COUNT = 209) by reflexivity.
+  assert (Kt : forall d, 0 <= d -> d + 4 <= TABSZ ->
+            Mem.load Mint32 m' btab (Ptrofs.unsigned otab + d) = Mem.load Mint32 m btab (Ptrofs.unsigned otab + d)).
+  { intros d D1' D2'. apply (Hld Mint32 btab _ Vtab). apply (roff_sub _ _ _ _ _ _ Ntab); cbn [size_chunk]; lia. }
   assert (Kg : forall ch o, Mem.load ch m' bga o = Mem.load ch m bga o)
-    by (intros ch o; exact (Hld ch bga o Vga Nga)).
+    by (intros ch o; exact (Hld ch bga o Vga (roff_nblk _ _ _ _ Nga))).
   refine (conj S1 (conj S2 (conj S3 (conj _ (conj _ (conj _ (conj Sy (conj D1 (conj D2 (conj D3 (conj D4
            (conj (conj D5 _) (conj Z1 (conj Z2 (conj Z3 (conj _ (conj _ (conj _ (conj _ (conj _ SM)))))))))))))))))))).
   - rewrite K0. exact L0.
@@ -345,21 +385,18 @@ Proof.
     exact (Genv.global_addresses_distinct ge Hne Hs' Hs eq_refl).
   - intros i Hi. apply KP; [| exact (P i Hi)].
     apply (Mem.perm_valid_block m bt i Cur Readable). exact (P i Hi).
-  - destruct T as (T1 & T2 & T3). unfold tab_ok. rewrite !Kt.
-    refine (conj T1 (conj T2 _)). intros j o s' Hj. rewrite !Kt. exact (T3 j o s' Hj).
+  - destruct T as (T1 & T2 & T3). unfold tab_ok, AnimData.tab_all.
+    rewrite (Kt 4) by lia. pose proof (Kt 0 ltac:(lia) ltac:(lia)) as K00. rewrite Z.add_0_r in K00. rewrite K00.
+    refine (conj T1 (conj T2 _)). intros j o s' Hj. pose proof (AnimData.all_ents_fit j o s' Hj) as (Rj & _).
+    rewrite <- !Z.add_assoc, (Kt (8 + 8 * j)), (Kt (12 + 8 * j)), !Z.add_assoc by lia. exact (T3 j o s' Hj).
   - destruct GA as (G1 & G2). split.
     + intros o ch z Hin. rewrite Kg. exact (G1 o ch z Hin).
     + intros i Hi. apply KP; [| exact (G2 i Hi)].
       apply (Mem.perm_valid_block m bga i Cur Readable). exact (G2 i Hi).
-  - (* the table's block stays off the partition *)
-    assert (W1 : Wff ge m gp SZ_SURFACE (rl ++ [Some (Vptr btab otab)])).
-    { apply Wff_tab; [intros id b Hs E0; exact (proj1 (Sy id b Hs) E0) | exact TA | exact W]. }
-    assert (Hld' : forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk (rl ++ [Some (Vptr btab otab)]) b ->
-              Mem.load ch m' b z = Mem.load ch m b z).
-    { intros ch b z Hv Hr. apply Hld; [exact Hv |]. intros (o & Ho). apply Hr. exists o.
-      apply in_or_app. left. exact Ho. }
-    exact (tab_of_Wff m' gp SZ_SURFACE rl btab otab
-             (Wff_keep2 ge m m' _ Hnb KP Hld' gp gp (fun b H => H) W1)).
+  - (* the table's bytes stay off the partition *)
+    apply (part_off_keep m m' gp rl (treg btab otab) Logic.I W); [| exact TA | exact Hnb | exact KP | exact Hld].
+    intros id bp Hin Hs (o & [E | [E | []]]); [| discriminate E].
+    injection E as E _. exact (proj1 (Sy id bp Hs) (eq_sym E)).
   - intros off b o Hoff Hl. apply (AC off b o Hoff).
     destruct Hoff as [-> | ->]; [rewrite <- K144 | rewrite <- K156]; exact Hl.
 Qed.

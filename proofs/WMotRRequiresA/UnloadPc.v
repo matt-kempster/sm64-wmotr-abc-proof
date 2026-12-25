@@ -392,7 +392,7 @@ Section UP.
                  exists id. exact (conj Hg' Hs).
           + apply LG; try (intros ->; eapply NS; eassumption).
             intros (g & _ & Hg). exact (NS g Hg).
-        - intros ab' Hab. apply (LGs _ _ Hab); vm_compute; reflexivity.
+        - intros ab' Hab z' _. apply (LGs _ _ Hab); vm_compute; reflexivity.
         - exact (proj2 (AudioInv.aud_w_eq G m') AI'). }
       exact (k_all_lvl_wq lp bm unl_ws HXs m m' pool (Ptrofs.repr (km * OW.OSZ)) Q
                Lmo NB PM LD (fun ch z _ => LBM ch z) Hbm_sym Nbm Bpl RGa CL FR QC QU

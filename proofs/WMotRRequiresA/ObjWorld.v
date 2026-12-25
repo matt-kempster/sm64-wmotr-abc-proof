@@ -1628,7 +1628,7 @@ Qed.
 (*   RESP  a listed slot's respawnInfoType is an int; type 1 aims at      *)
 (*         gPlayerSpawnInfos' behaviorArg (+16, Mario's) or at one of the *)
 (*         area's eight SpawnInfo behaviorArg cells in the main-pool block *)
-(*         (sSurfacePool's block, SI_DS: the level pool's eight            *)
+(*         (sSurfacePool's block, SI_SPAN: the level pool's eight          *)
 (*         SpawnInfos + 16, just under the node pool, as the real          *)
 (*         entry run lays them out, 2026-11-03); type 2 at a macro entry's *)
 (*         params word                                                     *)
@@ -1667,13 +1667,13 @@ Definition mact_ok (ge : genv) (pool gmo : block) (m : mem) : Prop :=
               (exists o, Mem.load Mint32 m pool (k * OSZ + O_STK + 4 * n) = Some (Vptr b o))
               \/ (exists c, Mem.load Mint32 m pool (k * OSZ + O_STK + 4 * n) = Some (Vint c)))).
 
-(* the eight SpawnInfo behaviorArg cells, by their distance below the node
-   pool (2026-12-24; they were absolute offsets of the boot run).  The level
-   script allocates the SpawnInfos last in the level pool, the pool is then
-   shrunk to its end, and sSurfaceNodePool is the next allocation.  OPEN: the
-   distances hold on a real entry up to the level pool's 16-byte end padding
-   (at most 12 bytes), which the skipped geo layouts decide *)
-Definition SI_DS : list Z := [308; 228; 196; 164; 132; 100; 68; 36].
+(* the eight SpawnInfo behaviorArg cells lie in the SI_SPAN bytes below the
+   node pool (a range since 2026-12-25; before, eight exact distances).  The
+   level script allocates the SpawnInfos last in the level pool, the pool is
+   then shrunk to its end, and sSurfaceNodePool is the next allocation.  The
+   boot run's distances are 36 .. 308; a real entry adds at most 12 bytes of
+   end padding *)
+Definition SI_SPAN : Z := 320.
 Definition MAC_OFFS : list Z := map (fun i => 10 * Z.of_nat i + 8) (seq 0 26).
 
 Definition resp_ok (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
@@ -1681,7 +1681,7 @@ Definition resp_ok (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
     /\ (Int.unsigned t = 1 -> exists b o, Mem.load Mint32 m pool (k * OSZ + O_RINFO) = Some (Vptr b o)
           /\ ((Genv.find_symbol ge area._gPlayerSpawnInfos = Some b /\ Ptrofs.unsigned o = 16)
               \/ (exists no, gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr b no) m
-                  /\ In (Ptrofs.unsigned no - Ptrofs.unsigned o) SI_DS)))
+                  /\ 4 <= Ptrofs.unsigned no - Ptrofs.unsigned o <= SI_SPAN)))
     /\ (Int.unsigned t = 2 -> exists b o, Mem.load Mint32 m pool (k * OSZ + O_RINFO) = Some (Vptr b o)
           /\ Genv.find_symbol ge wmotr_level_data._wmotr_seg7_macro_objs = Some b
           /\ In (Ptrofs.unsigned o) MAC_OFFS).
@@ -1709,7 +1709,7 @@ Definition gfx_ok (ge : genv) (pool : block) (m : mem) : Prop :=
 (*   over memories Pobj allowed.  unload_deactivated_objects calls         *)
 (*   set_object_respawn_info_bits on a deactivated slot without            *)
 (*   OBJ_FLAG_PERSISTENT_RESPAWN; for respawnInfoType 1 it ORs 0xFF00 into  *)
-(*   a SpawnInfo behaviorArg cell of the main-pool block P (SI_DS,         *)
+(*   a SpawnInfo behaviorArg cell of the main-pool block P (SI_SPAN,       *)
 (*   ow_resp).  Nothing pinned where m->wall / m->ceil / m->floor          *)
 (*   point (PhiW's ffw asks only a dynamic block off the frame's regions), *)
 (*   so a memory with m->floor = P + 2338, whose s16 "type" reads the low  *)
@@ -2490,8 +2490,8 @@ Proof. split; vm_compute; reflexivity. Qed.
 (*   (CollWalk.partner_nc2, RedLow).   WHY: without it obj_w held of a memory *)
 (*   whose list names coin #2, where the real interact_coin sets its       *)
 (*   INTERACTED bit, so native_res_on at bhvMario@9 was FALSE there.       *)
-(*   ASKED of native_res_on, pre_keep and post_keep; gsfr_w gets it as a   *)
-(*   premise (BhvKeep).  Boot: ow_chk (mc2_b).                             *)
+(*   ASKED of native_res_on and post_keep; the bulk natives (GsfrKeep) and *)
+(*   the code before the script (PreKeep) keep it.  Boot: ow_chk (mc2_b).  *)
 (* ---------------------------------------------------------------------- *)
 Definition nc2 (ge : genv) (pool : block) (m : mem) (j : Z) : Prop :=
   runs ge pool m j REDS = true -> Mem.load Mfloat32 m pool (j * OSZ + O_POSY) <> Some (f32z C2Y).
@@ -3507,7 +3507,8 @@ Definition resp_b (ge : genv) (pool : block) (m : mem) (k : Z) : bool :=
               || match Genv.find_symbol ge surface_load._sSurfaceNodePool with
                  | Some s => match CM.load Mint32 m s 0 with
                              | Some (Vptr b' no) =>
-                                 Pos.eqb b' b && existsb (Z.eqb (Ptrofs.unsigned no - Ptrofs.unsigned o)) SI_DS
+                                 Pos.eqb b' b && (4 <=? Ptrofs.unsigned no - Ptrofs.unsigned o)
+                                 && (Ptrofs.unsigned no - Ptrofs.unsigned o <=? SI_SPAN)
                              | _ => false
                              end
                  | None => false
@@ -3548,8 +3549,9 @@ Proof.
     + destruct (Genv.find_symbol ge surface_load._sSurfaceNodePool) as [s|] eqn:Hs; [ | discriminate H1 ].
       rewrite CM.load_eq in H1.
       destruct (Mem.load Mint32 m s 0) as [[| | | | | b' no]|] eqn:Ls; try discriminate H1.
-      apply andb_prop in H1 as [A B]. apply Pos.eqb_eq in A. subst b'.
-      exists no. split; [ exists s; exact (conj Hs Ls) | exact (existsb_eqb_in _ _ B) ].
+      apply andb_prop in H1 as [H1 C]. apply andb_prop in H1 as [A B]. apply Pos.eqb_eq in A. subst b'.
+      apply Z.leb_le in B. apply Z.leb_le in C.
+      exists no. split; [ exists s; exact (conj Hs Ls) | exact (conj B C) ].
   - intros Et. rewrite Et in H2. cbn [Z.eqb negb orb Pos.eqb] in H2.
     destruct (Mem.load Mint32 m pool (k * OSZ + O_RINFO)) as [[| | | | | b o]|]; try discriminate H2.
     exists b, o. split; [ reflexivity | ].

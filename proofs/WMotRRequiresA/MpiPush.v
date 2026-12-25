@@ -17,7 +17,7 @@ From SM64.Generated Require mario level_update object_list_processor interaction
 From SM64.Proofs Require Import SymbolicLinking RealFrameValue RealFrameLinked LinkedTwelve NoAImpliesNoFlyLinked.
 From SM64.Proofs.WMotRRequiresA Require Import RenderAnim MpiRows MpiVal MpiBreak MpiWall.
 From SM64.Proofs.WMotRRequiresA Require InteractFoot InteractPole CollWalk ObjLoop FpuFloor.
-From SM64.Proofs.WMotRRequiresA Require FfWorld FloorList FloorHeight FloorExec WallList WallFind GeoCalls GeoVals AirXc.
+From SM64.Proofs.WMotRRequiresA Require RegRange AnimKeep FfWorld FloorList FloorHeight FloorExec WallList WallFind GeoCalls GeoVals AirXc.
 From SM64.Proofs Require AudioBodies MathBodies MarioModel.MathGeomGated MtxfBody.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -155,10 +155,10 @@ Section PU.
   Variable m0 : mem.
   Variable gp : meminj.
   Variable rl : list (option val).
-  Hypothesis Hsr : forall b, FloorList.is_static ge b -> FloorExec.rblk rl b.
-  Hypothesis Hbr : FloorExec.rblk rl bm.
+  Hypothesis Hsr : forall b, FloorList.is_static ge b -> RegRange.rblk rl b.
+  Hypothesis Hbr : RegRange.rblk rl bm.
   Hypothesis Nbm : ~ FloorList.is_static ge bm.
-  Hypothesis W : FloorExec.Wff ge m0 gp FfWorld.SZ_SURFACE rl.
+  Hypothesis W : AnimKeep.WffB ge m0 gp rl.
   Hypothesis V0 : Mem.valid_block m0 bm.
   Variable y : float32.
   Hypothesis Y0 : Mem.load Mfloat32 m0 bm 64 = Some (Vsingle y).
@@ -169,20 +169,20 @@ Section PU.
 
   Lemma s0_part : forall mm bF, S0 mm -> ~ Mem.valid_block m0 bF -> forall id bp,
     In id FloorList.part_ids -> Genv.find_symbol ge id = Some bp ->
-    Mem.valid_block mm bp /\ ~ (FloorExec.rblk rl bp \/ bp = bF).
+    Mem.valid_block mm bp /\ ~ (RegRange.rblk rl bp \/ bp = bF).
   Proof.
     intros mm bF S NF id bp Hi Hs. destruct (GC.w_part ge gp rl m0 id bp W Hi Hs) as (Vb & Nb).
     split; [exact (GC.stp_valid ge bm _ _ _ _ S Vb) |]. intros [R | ->]; [exact (Nb R) | exact (NF Vb)].
   Qed.
   Lemma s0_wf : forall mm bF, S0 mm -> ~ Mem.valid_block m0 bF -> forall hd, FloorList.part_head ge mm hd ->
-    FloorList.wf_list mm (fun b => FloorExec.rblk rl b \/ b = bF) hd.
+    FloorList.wf_list mm (fun b => RegRange.rblk rl b \/ b = bF) hd.
   Proof.
     intros mm bF S NF hd (id & bp & o0 & Hi & Hs & Hl).
     destruct (GC.w_part ge gp rl m0 id bp W Hi Hs) as (Vb & Nb).
     assert (Hp : FloorList.part_head ge m0 hd).
     { exists id, bp, o0. split; [exact Hi |]. split; [exact Hs |]. cbn [Mem.loadv] in Hl |- *.
       rewrite <- (GC.stp_nr ge bm rl Hsr Hbr _ _ _ _ _ _ S Vb Nb). exact Hl. }
-    assert (Wm0 : FloorList.wf_list m0 (fun b => FloorExec.rblk rl b \/ b = bF) hd).
+    assert (Wm0 : FloorList.wf_list m0 (fun b => RegRange.rblk rl b \/ b = bF) hd).
     { apply (FloorHeight.wf_weaken m0 _ _ hd (GC.w_wf ge gp rl m0 hd W Hp)). intros b Hv N [R | ->];
         [exact (N R) | exact (NF Hv)]. }
     refine (FfWorld.wf_fwd2 m0 mm rl (GC.stp_nb ge bm _ _ _ S)
@@ -190,7 +190,7 @@ Section PU.
     intros b N R. exact (N (or_introl R)).
   Qed.
   Lemma s0_st : forall bF, ~ Mem.valid_block m0 bF -> forall b, FloorList.is_static ge b ->
-    (FloorExec.rblk rl b \/ b = bF) /\ b <> bF.
+    (RegRange.rblk rl b \/ b = bF) /\ b <> bF.
   Proof.
     intros bF NF b Sb. split; [left; exact (Hsr b Sb) | intros ->; exact (NF (GC.w_static ge gp rl m0 bF W Sb))].
   Qed.
@@ -201,7 +201,7 @@ Section PU.
     S0 m' /\ Ple (Mem.nextblock mm) (Mem.nextblock m').
   Proof.
     intros mm xv yv zv bF t m' vr S NF VF H.
-    destruct (FloorList.ff_value_contract ge (fun b => FloorExec.rblk rl b \/ b = bF) HC Rfl mm xv yv zv bF Ptrofs.zero
+    destruct (FloorList.ff_value_contract ge (fun b => RegRange.rblk rl b \/ b = bF) HC Rfl mm xv yv zv bF Ptrofs.zero
                 t m' vr (or_intror eq_refl) VF (s0_st bF NF) (s0_part mm bF S NF) (s0_wf mm bF S NF) H)
       as (_ & _ & _ & (U & P) & _ & _).
     split; [| exact (Mem.unchanged_on_nextblock _ _ _ U)].
@@ -389,7 +389,7 @@ Section PU.
         inv Eal. match goal with Hl : eval_exprlist _ _ _ _ [] _ _ |- _ => inv Hl end.
         match goal with Ea : eval_expr _ _ _ _ (Eaddrof _ _) _, Hc : sem_cast _ _ _ _ = Some _ |- _ =>
           pose proof (ev_loc _ _ _ _ _ _ _ _ _ _ _ _ He Ea _ _ Hc) as Eq; subst end.
-        destruct (WallFind.fwc_contract ge (fun b => FloorExec.rblk rl b \/ b = bF) mm bF Ptrofs.zero HC Rwl
+        destruct (WallFind.fwc_contract ge (fun b => RegRange.rblk rl b \/ b = bF) mm bF Ptrofs.zero HC Rwl
                     (or_intror eq_refl) ltac:(vm_compute; discriminate)
                     ltac:(intros b Hs; apply (s0_st bF NF); exists SC._gNumCalls; split; [cbn; tauto | exact Hs])
                     (s0_part mm bF S1 NF) (s0_wf mm bF S1 NF) _ _ _ Hcall) as (_ & _ & _ & (U & Pm) & _).

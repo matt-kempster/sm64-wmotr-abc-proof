@@ -290,7 +290,7 @@ Section PC.
           unfold notin in A. rewrite negb_involutive in A. apply existsb_exists in A as (x & Hx' & Ex).
           apply Pos.eqb_eq in Ex. subst x. exact (Na (ex_intro _ id (conj Hx' Hs))).
       + apply LG; [ intros ->; exact (NS _ Hp) | intros (id & _ & Hs); exact (NS _ Hs) ].
-    - intros ab Hab. apply (LM _ _ Hab); [ cbn; tauto | vm_compute; discriminate ].
+    - intros ab Hab z _. apply (LM _ _ Hab); [ cbn; tauto | vm_compute; discriminate ].
   Qed.
   Lemma aud1 : forallb (notin lvl_rd_ids) ws = true -> aud_w G g1.
   Proof.
@@ -444,7 +444,7 @@ Section PC.
     { destruct Hff as (_ & EX & _). ffw_unpack EX. intros sb so Hl0 Esb. subst sb.
       change FFW_FLOOR with FLOOR_OFF in Lf. rewrite Hl0 in Lf. injection Lf as <-.
       destruct Wf as [(b & o & E & _ & _ & _ & Nr) | E]; [| exfalso; congruence]. injection E as E _. subst b.
-      apply Nr. exists Ptrofs.zero. unfold ff_rl. cbn. auto. }
+      apply (RegRange.wreg_off _ _ _ _ Nr). exists Ptrofs.zero. left. reflexivity. }
     Ltac fin_ H := first [ eassumption | exact (fun ch z (_ : bmk ch z) => LBM ch z) | solve [ intros ? [] ] | solve [ intros ? ? [] ] ].
     split; [ eapply k_hic with (Q := Q); [ .. | exact Hh ]; fin_ I | ].
     split; [ eapply k_worldc with (Q := Q) (Qt := fun _ : ptrofs => False) (Qy := Qy);

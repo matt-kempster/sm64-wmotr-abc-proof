@@ -150,7 +150,7 @@ Proof. intros h yv A B. cbn. split; assumption. Qed.
 Lemma ufL_kS : forall vs, surf_on G m0 vs -> uf kS vs.
 Proof. intros vs H. exact H. Qed.
 Lemma ufL_kB : forall vs, uf kB vs ->
-  exists b o o2, vs = [Some (Vptr b o); Some (Vptr b o2)] /\ Ptrofs.unsigned o + 24 <= Ptrofs.modulus.
+  sma_uf G m0 vs.
 Proof. intros vs H. exact H. Qed.
 Lemma ufL_kL_in : forall h yv, HPi (Hit_at G m0) (ycast yv) h -> uf kL [Some (Vsingle h); Some yv].
 Proof. intros h yv A. exact A. Qed.
