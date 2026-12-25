@@ -792,8 +792,8 @@ Section GSFR.
     - intros gmo' Hs. rewrite S5 in Hs. injection Hs as <-. intros L. exact (Mne k0 Hk0 L eq_refl).
     - intros a La Ha L. destruct (proj2 (OW.ow_tie _ _ _ _ _ _ _ _ _ _ _ _ C) a La Ha) as (k & Rk & Lu & Sk).
       rewrite L in Lu. exact (sp_ne0 k Sk (sv_inj k Rk ltac:(congruence))).
-    - apply (SpawnPc.lvl1 lp bm bc oc0 SafeB pool la fl bpg Hpool S2 S3 Hb ObjFrame.allow_n W1 g g1 k0 HP NB U' W3).
-      eapply (SpawnPc.aud1 lp bm bc oc0 SafeB pool la); eassumption.
+    - eapply SpawnPc.lvl1; try eassumption.
+      eapply SpawnPc.aud1; eassumption.
   Qed.
 
   (* what the ghost fact reads: the rings, every command cell, the time stop *)
