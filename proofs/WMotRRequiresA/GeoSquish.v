@@ -499,19 +499,25 @@ Proof.
 Qed.
 
 (* m->marioObj->header.gfx.pos *)
+Lemma gq_pos : FrameSplit.mario_fo M._GraphNodeObject M._pos = Some (32, Full).
+Proof. vm_compute. reflexivity. Qed.
+Lemma gq_gfx : FrameSplit.mario_fo M._ObjectNode M._gfx = Some (0, Full).
+Proof. vm_compute. reflexivity. Qed.
+Lemma gq_hdr : FrameSplit.mario_fo M._Object M._header = Some (0, Full).
+Proof. vm_compute. reflexivity. Qed.
 Lemma gfx_adr : forall le m v, le ! M._t'45 = Some (Vptr ob oo) -> eval_expr G empty_env le m gfxpos v ->
   v = Vptr ob (Ptrofs.add oo (Ptrofs.repr 32)).
 Proof.
   intros le m v Hle E. rewrite gfxpos_eq in E.
   destruct (ev_arr G _ _ _ _ _ _ _ _ _ E) as (loc & ofs & bf & L3 & ->).
   destruct (FrameSplit.lv_field lp LOm _ _ _ _ _ _ _ _ _ _ L3 eq_refl
-              (eq_refl : FrameSplit.mario_fo M._GraphNodeObject M._pos = Some (32, Full))) as (o0 & E0 & -> & _).
+              gq_pos) as (o0 & E0 & -> & _).
   destruct (FrameSplit.ex_agg lp _ _ _ _ _ E0 (or_intror eq_refl) I) as (bf0 & L2).
   destruct (FrameSplit.lv_field lp LOm _ _ _ _ _ _ _ _ _ _ L2 eq_refl
-              (eq_refl : FrameSplit.mario_fo M._ObjectNode M._gfx = Some (0, Full))) as (o1 & E1 & -> & _).
+              gq_gfx) as (o1 & E1 & -> & _).
   destruct (FrameSplit.ex_agg lp _ _ _ _ _ E1 (or_intror eq_refl) I) as (bf1 & L1).
   destruct (FrameSplit.lv_field lp LOm _ _ _ _ _ _ _ _ _ _ L1 eq_refl
-              (eq_refl : FrameSplit.mario_fo M._Object M._header = Some (0, Full))) as (o2 & E2 & -> & _).
+              gq_hdr) as (o2 & E2 & -> & _).
   destruct (FrameSplit.ex_agg lp _ _ _ _ _ E2 (or_intror eq_refl) I) as (bf2 & L0).
   apply eval_lvalue_Ederef_base, eval_expr_Etempvar_val in L0. rewrite Hle in L0. injection L0 as <- <-.
   cbn [fst]. change (Ptrofs.repr 0) with Ptrofs.zero. rewrite !Ptrofs.add_zero. reflexivity.
@@ -1215,30 +1221,136 @@ Variable bm : block.
 Hypothesis Hbm : Genv.find_symbol (lp_ge lp) LU._gMarioStates = Some bm.
 Local Notation G := (lp_ge lp).
 
-(* THE GEOMETRY CALL never sets INPUT_SQUISHED *)
-Theorem geo_squish : forall m gp rl t m' vr,
+(* what the geometry call reads at its start, beside the surfaces: Mario's
+   height and his object's gfx height (above the gas line -11100), his
+   object is a gObjectPool slot without stomp bits, no environment region *)
+Definition geo_in (m : mem) (y0 g0 : float32) (ob : block) (oo : ptrofs) : Prop :=
+  Mem.load Mfloat32 m bm 64 = Some (Vsingle y0)
+  /\ Mem.load Mint32 m bm 136 = Some (Vptr ob oo)
+  /\ Genv.find_symbol G M._gObjectPool = Some ob
+  /\ Ptrofs.unsigned oo + 608 <= Ptrofs.modulus
+  /\ Mem.load Mfloat32 m ob (Ptrofs.unsigned oo + 36) = Some (Vsingle g0)
+  /\ Float32.cmp Clt y0 gas_lim = false /\ Float32.cmp Clt g0 gas_lim = false
+  /\ env_null G m
+  /\ exists s, Mem.load Mint32 m ob (Ptrofs.unsigned oo + WMotRWorld.O_INTERACT_STATUS) = Some (Vint s)
+       /\ Int.and s (Int.repr WMotRWorld.STOMP_BITS) = Int.zero.
+
+(* gObjectPool is none of the globals the call writes *)
+Lemma pool_ne : forall ob, Genv.find_symbol G M._gObjectPool = Some ob ->
+  forall id, In id (LU._gMarioStates :: M._gCameraMovementFlags :: ff_statics ++ LtwFrame.ltw_ws) ->
+  Genv.find_symbol G id <> Some ob.
+Proof.
+  intros ob Hs id Hin Hx. pose proof (Genv.genv_vars_inj _ _ _ Hs Hx) as E. subst id.
+  assert (T : existsb (Pos.eqb M._gObjectPool)
+                (LU._gMarioStates :: M._gCameraMovementFlags :: ff_statics ++ LtwFrame.ltw_ws) = true)
+    by (apply existsb_exists; exists M._gObjectPool; split; [exact Hin | apply Pos.eqb_refl]).
+  vm_compute in T. discriminate T.
+Qed.
+Lemma pool_nb : forall ob, Genv.find_symbol G M._gObjectPool = Some ob -> ob <> bm /\ ~ is_static G ob.
+Proof.
+  intros ob Hs. pose proof (pool_ne ob Hs) as P. split.
+  - intros ->. exact (P _ (or_introl eq_refl) Hbm).
+  - intros (id & Hin & Hx). refine (P id _ Hx). right. right. apply in_or_app. left. exact Hin.
+Qed.
+
+(* ... kept across a call that leaves pos[1] and marioObj alone *)
+Lemma geo_in_stp : forall ws m m' y0 g0 ob oo, Stp G bm ws m m' -> Mem.valid_block m bm ->
+  off ws 64 4 = true -> off ws 136 4 = true -> geo_in m y0 g0 ob oo -> geo_in m' y0 g0 ob oo.
+Proof.
+  intros ws m m' y0 g0 ob oo S V O1 O2 (Ly & Lo & Hs & R & Lg & Gy & Gg & En & s & Ls & Es).
+  destruct (pool_nb ob Hs) as (Nb & Ns).
+  pose proof (ld_vb _ _ _ _ _ Lg) as Vob.
+  assert (Ko : forall ch z, Mem.load ch m' ob z = Mem.load ch m ob z)
+    by (intros ch z; apply (stp_ld G bm _ _ _ ch ob z S Vob); intros i _; split; [exact Ns | congruence]).
+  split; [rewrite (stp_bm G bm (Nbm lp bm Hbm) _ _ _ Mfloat32 64 S V O1); exact Ly |].
+  split; [rewrite (stp_bm G bm (Nbm lp bm Hbm) _ _ _ Mint32 136 S V O2); exact Lo |].
+  split; [exact Hs |]. split; [exact R |]. split; [rewrite Ko; exact Lg |].
+  split; [exact Gy |]. split; [exact Gg |].
+  split; [| exists s; split; [rewrite Ko; exact Ls | exact Es]].
+  intros b Hb. destruct (env_st lp bm Hbm b Hb) as (N & N'). pose proof (En b Hb) as L.
+  rewrite (stp_ld G bm _ _ _ Mint32 b 0 S (ld_vb _ _ _ _ _ L)); [exact L |].
+  intros i _. split; [exact N' | intros E; exfalso; exact (N E)].
+Qed.
+
+(* the stomp facts after the geometry call *)
+Lemma end_stomp : forall m0 gp rl y0 g0 ob oo m',
+  Mem.valid_block m0 bm -> geo_in m0 y0 g0 ob oo -> End lp bm gp rl m0 y0 g0 m' -> UmiSplit.stomp_ok lp bm m'.
+Proof.
+  intros m0 gp rl y0 g0 ob oo m' V (Ly & Lo & Hs & R & Lg & _ & _ & _ & s & Ls & Es)
+    (ma & xv & zv & hf & hc & (S & _) & _ & _ & _ & C).
+  destruct (pool_nb ob Hs) as (Nb & Ns). pose proof (ld_vb _ _ _ _ _ Lg) as Vob.
+  pose proof (pool_ne ob Hs) as P.
+  assert (La : Mem.load Mint32 ma bm 136 = Some (Vptr ob oo))
+    by (rewrite (stp_bm G bm (Nbm lp bm Hbm) _ _ _ Mint32 136 S V eq_refl); exact Lo).
+  assert (Lsa : Mem.load Mint32 ma ob (Ptrofs.unsigned oo + WMotRWorld.O_INTERACT_STATUS) = Some (Vint s))
+    by (rewrite (stp_ld G bm _ _ _ Mint32 ob _ S Vob); [exact Ls | intros i _; split; [exact Ns | congruence]]).
+  exists ob, oo, s.
+  assert (Fin2 : forall mb, Mem.load Mint32 mb bm 136 = Some (Vptr ob oo) ->
+            Mem.load Mint32 mb ob (Ptrofs.unsigned oo + WMotRWorld.O_INTERACT_STATUS) = Some (Vint s) ->
+            Mem.load Mint32 mb bm 136 = Some (Vptr ob oo) /\ ob <> bm
+            /\ (forall b, Genv.find_symbol G M._gCameraMovementFlags = Some b -> b <> ob)
+            /\ Ptrofs.unsigned oo + 608 <= Ptrofs.modulus
+            /\ Mem.load Mint32 mb ob (Ptrofs.unsigned oo + WMotRWorld.O_INTERACT_STATUS) = Some (Vint s)
+            /\ Int.and s (Int.repr WMotRWorld.STOMP_BITS) = Int.zero).
+  { intros mb L1 L2. split; [exact L1 |]. split; [exact Nb |]. split.
+    - intros b Hb E. subst b. exact (P _ (or_intror (or_introl eq_refl)) Hb).
+    - split; [exact R |]. split; [exact L2 | exact Es]. }
+  destruct C as [(-> & _) | (_ & t & vr & Hw)]; [exact (Fin2 _ La Lsa) |].
+  pose proof (LtwFrame.ltw_frame lp H12 bm _ _ _ _ _ Hw) as Q.
+  apply Fin2.
+  - rewrite (Q2_load _ _ _ Q Mint32 bm 136); [exact La |].
+    intros z Hz. cbn [size_chunk] in Hz. split.
+    + intros (g & Hin & Hg). pose proof (Genv.genv_vars_inj _ _ _ Hg Hbm) as E. subst g.
+      assert (T : existsb (Pos.eqb LU._gMarioStates) LtwFrame.ltw_ws = true)
+        by (apply existsb_exists; exists LU._gMarioStates; split; [exact Hin | apply Pos.eqb_refl]).
+      vm_compute in T. discriminate T.
+    + unfold LtwFrame.OFS_INV. intros (_ & R0). lia.
+  - rewrite (Q2_load _ _ _ Q Mint32 ob); [exact Lsa |].
+    intros z _. split; [| intros (E & _); exact (Nb E)].
+    intros (g & Hin & Hg). refine (P g _ Hg). right. right. apply in_or_app. right. exact Hin.
+Qed.
+
+(* THE GEOMETRY CALL never sets INPUT_SQUISHED, nor the poison-gas bit *)
+Theorem geo_squish : forall m gp rl y0 g0 ob oo t m' vr,
   (forall b, is_static G b -> rblk rl b) -> rblk rl bm ->
   Wff G m gp FfWorld.SZ_SURFACE rl -> sq_data G m -> Mem.valid_block m bm ->
+  geo_in m y0 g0 ob oo ->
   eval_funcall function_entry2 G m (Internal M.f_update_mario_geometry_inputs)
     [Vptr bm Ptrofs.zero] t m' vr ->
   (ib bm KS m -> ib bm KS m') /\ (ib bm KA m -> ib bm KA m')
-  /\ (UmiSplit.dbg_off lp m -> UmiSplit.dbg_off lp m') /\ sk G m m'.
+  /\ (ib bm KT m -> ib bm KT m') /\ (ib bm KG m -> ib bm KG m')
+  /\ (UmiSplit.dbg_off lp m -> UmiSplit.dbg_off lp m') /\ sk G m m'
+  /\ End lp bm gp rl m y0 g0 m' /\ UmiSplit.stomp_ok lp bm m'.
 Proof.
-  intros m gp rl t m' vr Hsr Hbr W SQ V Hev.
-  destruct (geo_fin lp H12 bm Hbm gp rl m Hsr Hbr W SQ V t m' vr Hev) as (I & D & K).
-  split; [exact (I KS (or_introl eq_refl)) | split; [exact (I KA (or_intror eq_refl)) | exact (conj D K)]].
+  intros m gp rl y0 g0 ob oo t m' vr Hsr Hbr W SQ V Gi Hev.
+  pose proof Gi as (Ly & Lo & Hs & R & Lg & Gy & Gg & En & _).
+  destruct (pool_nb ob Hs) as (Nb & Ns).
+  destruct (geo_fin lp H12 bm Hbm gp rl m Hsr Hbr W SQ V y0 g0 ob oo Ly Lo Nb Ns R Lg Gy Gg En t m' vr Hev)
+    as ((I & D & K) & E).
+  split; [apply I; cbn [In]; tauto |]. split; [apply I; cbn [In]; tauto |].
+  split; [apply I; cbn [In]; tauto |]. split; [apply I; cbn [In]; tauto |].
+  split; [exact D |]. split; [exact K |]. split; [exact E |].
+  exact (end_stomp _ _ _ _ _ _ _ _ V Gi E).
 Qed.
 
 (* THE WHOLE update_mario_inputs: from a frame world with sq_data, input
-   afterwards has neither INPUT_SQUISHED (the second half of
-   FfWorld.inputs_ok) nor 0x882 (ffw's ff_Ai); and the call leaves every
-   surface as it was, so sq_data holds after it too *)
-Theorem umi_squish : forall m t m' vr,
-  FfWorld.ffw G bm m -> sq_data G m -> UmiSplit.ctl_ok bm m -> UmiSplit.dbg_off lp m ->
+   afterwards has neither INPUT_SQUISHED, 0x40 nor 0x100, 0x400 (the bits of
+   FfWorld.inputs_ok), nor 0x882 (ffw's ff_Ai); every surface is as it was,
+   so sq_data holds after it too; and between a footprinted prefix and
+   suffix the geometry call ends as End says (the floor and ceiling pairs of
+   real find_floor / find_ceil, waterLevel -11000) *)
+Theorem umi_squish : forall m d y0 g0 ob oo t m' vr,
+  FfWorld.ffw_facts G bm m d -> sq_data G m -> UmiSplit.ctl_ok bm m -> UmiSplit.dbg_off lp m ->
+  geo_in m y0 g0 ob oo ->
   eval_funcall function_entry2 G m (Internal M.f_update_mario_inputs) [Vptr bm Ptrofs.zero] t m' vr ->
-  ib bm KS m' /\ ib bm KA m' /\ sk G m m' /\ sq_data G m'.
+  (ib bm KS m' /\ ib bm KA m' /\ ib bm KT m' /\ ib bm KG m') /\ sk G m m' /\ sq_data G m'
+  /\ exists m1 m2, fpx G bm pre_cells [] m m1
+       /\ sq_data G m1 /\ Wff G m1 (FfWorld.fw_gp d) FfWorld.SZ_SURFACE (FfWorld.ff_rl_of bm d)
+       /\ geo_in m1 y0 g0 ob oo
+       /\ End lp bm (FfWorld.fw_gp d) (FfWorld.ff_rl_of bm d) m1 y0 g0 m2
+       /\ fpx G bm suf_cells [M._gCameraMovementFlags] m2 m'.
 Proof.
-  intros m t m' vr (_ & (d & F) & _) SQ Hc Hd Hev.
+  intros m d y0 g0 ob oo t m' vr F SQ Hc Hd Gi Hev.
   destruct (UmiSplit.umi_shape lp H12 bm Hbm m t m' vr Hev Hc) as (m1 & t1 & m2 & vr1 & Fp & I & Hg & Suf).
   set (rl := FfWorld.ff_rl_of bm d).
   assert (Hsr : forall b, is_static G b -> rblk rl b).
@@ -1257,8 +1369,10 @@ Proof.
   { intros b Hs. destruct (dbg_nb lp bm Hbm b Hs) as (Nb & Ns).
     rewrite (stp_ld G bm _ _ _ Mint8signed b 0 S (ld_v _ _ _ _ _ (Hd b Hs))
                ltac:(intros i _; split; [exact Ns | congruence])). exact (Hd b Hs). }
-  destruct (geo_squish m1 _ _ _ _ _ Hsr Hbr W1 SQ1 (stp_valid G bm _ _ _ _ S V) Hg) as (IS & IA & D2 & K2).
-  destruct (Suf (D2 D1)) as (Fp2 & SA & SS).
+  pose proof (geo_in_stp _ _ _ _ _ _ _ S V eq_refl eq_refl Gi) as Gi1.
+  destruct (geo_squish m1 _ _ _ _ _ _ _ _ _ Hsr Hbr W1 SQ1 (stp_valid G bm _ _ _ _ S V) Gi1 Hg)
+    as (IS & IA & IT & IG & D2 & K2 & E2 & St2).
+  destruct (Suf (D2 D1)) as (Fp2 & SA & SS & SG & ST).
   assert (K : sk G m m').
   { apply (sk_trans G m m1 m'); [exact (stp_sk lp bm Hbm _ rl Hsr Hbr _ _ _ S W) |].
     apply (sk_trans G m1 m2 m' K2). destruct Fp2 as (U & N & _).
@@ -1274,7 +1388,11 @@ Proof.
       intros i _. split.
       + intros (E & _). subst b. exact (glob_lt lp _ _ Hbm H).
       + intros (x & _ & Hx). exact (glob_lt lp _ _ Hx H). }
-  split; [| split; [| split; [exact K | exact (sk_sq G _ _ _ _ _ K W SQ)]]];
-    [apply SS, IS | apply SA, IA]; (eapply ib_weak; [| exact I]); [exact KM_KS | exact KM_KA].
+  split; [| split; [exact K | split; [exact (sk_sq G _ _ _ _ _ K W SQ) |]]].
+  - split; [apply SS, IS; eapply ib_weak; [exact KM_KS | exact I] |].
+    split; [apply SA, IA; eapply ib_weak; [exact KM_KA | exact I] |].
+    split; [apply (ST St2), IT; eapply ib_weak; [exact KM_KT | exact I] |].
+    apply SG, IG; eapply ib_weak; [exact KM_KG | exact I].
+  - exists m1, m2. auto 8.
 Qed.
 End TOP.
