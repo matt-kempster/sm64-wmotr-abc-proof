@@ -155,22 +155,19 @@ Definition tabs_chk (oge : option genv) (oast : option (AST.program (Ctypes.fund
       | None => false end
   | _, _ => false end.
 
-Lemma tabs_chk_true : tabs_chk ge12 ast12 = true.
-Proof. vm_cast_no_check (eq_refl true). Qed.
-
-Theorem tabs_start : forall lp, linked12 lp -> forall m0, Genv.init_mem lp = Some m0 ->
+Lemma tabs_start_of : tabs_chk ge12 ast12 = true -> forall lp, linked12 lp -> forall m0, Genv.init_mem lp = Some m0 ->
   TABS (lp_ge lp) m0
   /\ exists m m4, aud_wit (lp_ge lp) m0 = Some m /\ TABS (lp_ge lp) m
        /\ (BootRun.world_ok (lp_ge lp) -> frame_to (lp_ge lp) m m4) /\ TABS (lp_ge lp) m4.
 Proof.
-  intros lp H12 m0 Hinit. change (lp_ge lp) with (globalenv lp).
+  intros W lp H12 m0 Hinit. change (lp_ge lp) with (globalenv lp).
   pose proof (tabs_boot lp H12 m0 Hinit) as T0. split; [ exact T0 | ].
-  pose proof tabs_chk_true as W. unfold tabs_chk in W.
+  unfold tabs_chk in W.
   rewrite (ge12_ok lp H12), (ast12_ok lp H12) in W. rewrite (init_mem_c _ _ Hinit) in W.
   destruct (aud_wit (globalenv lp) m0) as [m|] eqn:Ew; [ | discriminate W ].
   apply andb_prop in W as [W1 W]. pose proof (wit_keep _ _ _ Ew) as K1.
   destruct (frame_end _ _ m) as [m4|] eqn:Ef; [ | discriminate W ].
-  destruct (frame_end_ok (globalenv lp) _ _ (proj2 (ex_keep _ _ FUEL)) (proj1 (ex_keep _ _ FUEL)) m m4 Ef) as (K2 & E).
+  destruct (frame_end_ok (globalenv lp) _ _ (proj2 (ex_keep _ _ world_keep FUEL)) (proj1 (ex_keep _ _ world_keep FUEL)) m m4 Ef) as (K2 & E).
   exists m, m4. split; [ reflexivity | ].
   split; [ exact (same_tabs_ok _ _ _ W1 K1 T0) | ].
   split; [ | exact (same_tabs_ok _ _ _ W (acc_keep_trans _ _ _ K1 K2) T0) ].
@@ -178,3 +175,13 @@ Proof.
   - intros m' f a t m'' v R. exact (ex_call_sound _ BootRun.world Wk _ _ _ _ _ _ _ R).
   - intros e le m' s t le' m'' out R. exact (proj1 (ex_sound _ BootRun.world Wk FUEL) e le m' s t le' m'' out R).
 Qed.
+
+(* the computation: the entry, then the frame *)
+Lemma tabs_chk_true : tabs_chk ge12 ast12 = true.
+Proof. vm_cast_no_check (eq_refl true). Qed.
+
+Theorem tabs_start : forall lp, linked12 lp -> forall m0, Genv.init_mem lp = Some m0 ->
+  TABS (lp_ge lp) m0
+  /\ exists m m4, aud_wit (lp_ge lp) m0 = Some m /\ TABS (lp_ge lp) m
+       /\ (BootRun.world_ok (lp_ge lp) -> frame_to (lp_ge lp) m m4) /\ TABS (lp_ge lp) m4.
+Proof. exact (tabs_start_of tabs_chk_true). Qed.
