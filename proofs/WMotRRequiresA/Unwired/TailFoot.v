@@ -18,6 +18,7 @@ From SM64.Proofs Require Import RealFrameLinked LinkedTwelve CensusV2 MWFReal Sp
 From SM64.Proofs Require FpuFloor MarioModel.MtxfBody.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvStep ObjSelf ObjFrame ObjKit ObjTable SpawnNv NvTab NativeVals RenderAnim ObjWalk ObjPhase.
+From SM64.Proofs Require FpuFloor MtxfBody SymbolicLinking.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -400,3 +401,192 @@ Section LEAF.
       + intros b o N V. split; [ exact N | intros ->; exact (Hfr V) ].
   Qed.
 End LEAF.
+
+Definition rot_store (l _ : expr) : bool :=
+  match access_mode (typeof l), ObjSelf.lad (prog_comp_env MU.prog) [MU._dest] l with
+  | By_value ch, Some d => (0 <=? d) && (d + size_chunk ch <=? 64)
+  | _, _ => false
+  end.
+Lemma rot_chk : sw_chk mul_set rot_store (fun _ _ _ => false) (fun _ => false) (fn_body MU.f_mtxf_rotate_zxy_and_translate) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma small_max : 1000 <= Ptrofs.max_unsigned.
+Proof. vm_compute. discriminate. Qed.
+
+(* the four tail callees that go through a matrix: the own-slot walk with the
+   two matrix routines as leaves *)
+Definition mat_leaves : ObjSelf.stab :=
+  [(MU._mtxf_mul, [ObjSelf.KMat; ObjSelf.KAny; ObjSelf.KAny]);
+   (MU._mtxf_rotate_zxy_and_translate, [ObjSelf.KMat; ObjSelf.KAny; ObjSelf.KAny])].
+Definition m_tab (l : list ObjFrame.s_cand) : ObjSelf.stab := ObjFrame.s_tab_of l ++ mat_leaves.
+
+Lemma dm_mul : (prog_defmap MU.prog) ! MU._mtxf_mul = Some (Gfun (Internal MU.f_mtxf_mul)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_rot : (prog_defmap MU.prog) ! MU._mtxf_rotate_zxy_and_translate = Some (Gfun (Internal MU.f_mtxf_rotate_zxy_and_translate)).
+Proof. vm_compute. reflexivity. Qed.
+
+Section MAT.
+  Variable lp : Clight.program.
+  Hypothesis H12 : linked12 lp.
+  Notation G := (lp_ge lp).
+  Hypothesis Hsq : FpuFloor.sqrtf_spec.
+  Variables pool gB : block.
+  Hypothesis Hpool : Genv.find_symbol G ObjSelf.POOL = Some pool.
+  Hypothesis HgB : Genv.find_symbol G ObjSelf.GCO = Some gB.
+
+  Lemma mu_cext : ObjSelf.cext G (prog_comp_env MU.prog).
+  Proof using H12. intros id co Hc. exact (SymbolicLinking.linkorder_comp_env_extends lp MU.prog id co (linked12_LO_math lp H12) Hc). Qed.
+
+  Theorem rot_spec : forall vd va vb m t m' vr,
+    eval_funcall function_entry2 G m (Internal MU.f_mtxf_rotate_zxy_and_translate) [vd; va; vb] t m' vr ->
+    (forall b o, vd = Vptr b o -> b = pool) -> regok vd -> Mem.unchanged_on (fun b o => ~ reg vd b o) m m'.
+  Proof using H12 Hpool HgB.
+    intros vd va vb m t m' vr H Hp R. inv H.
+    match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
+    match goal with Ha : alloc_variables _ _ _ _ _ _ |- _ => inv Ha end.
+    match goal with Hb : bind_parameter_temps _ _ _ = Some ?L |- _ =>
+      assert (Ld : L ! MU._dest = Some vd) by (cbn in Hb; injection Hb as <-; reflexivity); clear Hb end.
+    match goal with Hf : Mem.free_list _ _ = Some _ |- _ => cbn in Hf; injection Hf as <- end.
+    match goal with Hx0 : exec_stmt _ _ _ _ ?m1 _ _ _ ?m2 _ |- _ => rename Hx0 into Hx; rename m1 into ma, m2 into mb end.
+    refine (proj1 (sw_walk G empty_env (fun mm => Mem.unchanged_on (fun b o => ~ reg vd b o) ma mm)
+              (fun le => le ! MU._dest = Some vd) (fun _ => True) mul_set rot_store (fun _ _ _ => false) (fun _ => false)
+              _ _ _ _ _ _ _ _ _ _ _ _ Hx eq_refl rot_chk Ld (Mem.unchanged_on_refl _ _))).
+    - intros id a le q v Hs Hq _ _. unfold mul_set in Hs. apply negb_true_iff, Pos.eqb_neq in Hs.
+      rewrite PTree.gso by exact (fun E => Hs (eq_sym E)). exact Hq.
+    - intros l rhs le q t0 le' q' ou Hs Hq X U. refine (Mem.unchanged_on_trans _ _ _ _ U _). clear U.
+      unfold rot_store in Hs. destruct (access_mode (typeof l)) as [ch | | |] eqn:Ea; try discriminate Hs.
+      destruct (ObjSelf.lad (prog_comp_env MU.prog) [MU._dest] l) as [d |] eqn:El; [ | discriminate Hs ].
+      apply andb_prop in Hs as [K1 K2]. apply Z.leb_le in K1. apply Z.leb_le in K2.
+      apply RA.assign_inv in X as (b & o & bf & v6 & v7 & HL & _ & _ & Ha & _ & _).
+      assert (EI0 : ObjSelf.EI None G xH pool gB [] empty_env).
+      { split; [ intros x b1 ty Hy; unfold empty_env in Hy; rewrite PTree.gempty in Hy; discriminate Hy | intros x Hy; discriminate Hy ]. }
+      assert (W : forall oc, (forall b0 d0, vd = Vptr b0 d0 -> d0 = oc) -> b = pool /\ o = Ptrofs.add oc (Ptrofs.repr d) /\ bf = Full).
+      { intros oc Hoc.
+        assert (TI0 : ObjSelf.TI None G xH pool gB oc [MU._dest] [] le).
+        { intros x v Hy. split; [ | intros Hm; discriminate Hm ].
+          intros Hm. cbn [ObjSelf.mem_i existsb] in Hm. rewrite orb_false_r in Hm. apply Pos.eqb_eq in Hm. subst x.
+          rewrite Hq in Hy. injection Hy as <-. intros b1 o1 E1. exact (conj (Hp _ _ E1) (Hoc _ _ E1)). }
+        exact (proj1 (proj2 (proj2 (ObjSelf.s_eval None G xH pool gB oc Hpool HgB _ mu_cext _ _ _ _ _ TI0 [] EI0) _ _ _ _ HL)) d El). }
+      pose proof (size_chunk_pos ch) as Sp.
+      assert (PV : exists b0 d0, vd = Vptr b0 d0).
+      { destruct vd as [ | i0 | i0 | i0 | i0 | b0 d0 ]; [ .. | exists b0, d0; reflexivity ]; exfalso;
+          destruct (W Ptrofs.zero ltac:(intros ? ? EE; discriminate EE)) as (_ & O1 & _);
+          destruct (W Ptrofs.one ltac:(intros ? ? EE; discriminate EE)) as (_ & O2 & _);
+          rewrite O1 in O2; apply (f_equal Ptrofs.unsigned) in O2;
+          rewrite !Ptrofs.add_unsigned, Ptrofs.unsigned_zero, Ptrofs.unsigned_one, !(Ptrofs.unsigned_repr d) in O2 by (pose proof small_max; lia);
+          rewrite !Ptrofs.unsigned_repr in O2 by (pose proof small_max; lia); lia. }
+      destruct PV as (b0 & d0 & ->). rewrite (Hp _ _ eq_refl) in *.
+      destruct (W d0 ltac:(intros ? ? EE; injection EE as _ <-; reflexivity)) as (-> & -> & ->).
+      apply (RA.store_by_value G _ _ _ _ _ _ _ ch Ea eq_refl) in Ha.
+      exact (reg_store _ _ _ _ _ _ _ _ R eq_refl K1 K2 Ha).
+    - intros r a al le q t0 le' q' ou Hs. discriminate Hs.
+    - intros a le q v Hs. discriminate Hs.
+  Qed.
+
+
+  Section TABM.
+  Variable oc : ptrofs.
+  Hypothesis Hoc : Ptrofs.unsigned oc + 608 <= Ptrofs.max_unsigned.
+  Variable XA : option (list ident).
+  Variable XB : list (Z * Z).
+  Variable nb0 : block.
+  Variable T : list ObjFrame.s_cand.
+  Hypothesis HW : forallb (ObjFrame.s_ent_ok XA XB (m_tab T)) T = true.
+  Notation KARG := (ObjSelf.karg XA XB G nb0 pool gB oc 608).
+  Notation SFR := (ObjSelf.SFR XA XB G nb0 pool gB oc 608).
+
+  Definition mLeaf (fd : Clight.fundef) (ks : list ObjSelf.skind) : Prop :=
+    exists f, ObjSelf.st_find f (ObjFrame.s_leaves ++ mat_leaves) = Some ks /\ exists b,
+      Genv.find_symbol G f = Some b /\ Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd.
+
+  Lemma mat_reg : forall v m m', KARG ObjSelf.KMat v -> (regok v -> Mem.unchanged_on (fun b o => ~ reg v b o) m m') -> SFR m m'.
+  Proof using Hoc Hpool HgB.
+    intros v m m' K U.
+    assert (R : regok v).
+    { intros b d0 E. destruct (K b d0 E) as (_ & d & -> & D1 & D2 & _).
+      rewrite (ObjSelf.ptr_off 608 oc d Hoc) by lia. lia. }
+    apply (Mem.unchanged_on_implies _ _ _ _ (U R)). intros b o S _ (d0 & E & I).
+    destruct (K b d0 E) as (-> & d & -> & D1 & D2 & D3).
+    rewrite (ObjSelf.ptr_off 608 oc d Hoc) in I by lia.
+    destruct S as [(_ & [N | (r & Hr & N)]) | N].
+    - apply N. unfold ObjSelf.own. lia.
+    - apply (ObjSelf.hits_sound XB d 64 r (o - Ptrofs.unsigned oc) D3 Hr); lia.
+    - exact (ObjSelf.pool_not_PB XA G nb0 pool gB Hpool HgB N).
+  Qed.
+
+  Lemma m_leaf_ok : forall fd ks, mLeaf fd ks ->
+      forall m vargs t m' vres, eval_funcall function_entry2 G m fd vargs t m' vres ->
+      Forall2 KARG ks vargs -> ObjSelf.SI pool gB oc m -> ObjSelf.GV XA G nb0 pool gB m -> SFR m m'.
+  Proof using H12 Hsq Hoc Hpool HgB.
+    intros fd ks (f & Hf & b & Hs & Hff) m vargs t m' vres Hev Hva _ _.
+    unfold ObjSelf.st_find, mat_leaves, ObjFrame.s_leaves in Hf. cbn [app find fst snd] in Hf.
+    destruct (Pos.eqb math_util._sqrtf f) eqn:E1; [ apply Pos.eqb_eq in E1; subst f | ].
+    { rewrite (MtxfBody.sqrtf_memid lp H12 Hsq b fd m vargs t m' vres Hs Hff Hev). apply Mem.unchanged_on_refl. }
+    destruct (Pos.eqb MU._mtxf_mul f) eqn:E2; [ apply Pos.eqb_eq in E2; subst f | ].
+    { injection Hf as <-. inv Hva. inv H3. inv H5. inv H7.
+      rewrite (ObjPhase.fun_of lp _ _ _ (linked12_LO_math lp H12) dm_mul b fd Hs Hff) in Hev.
+      exact (mat_reg _ _ _ H1 (proj2 (proj2 (mul_spec lp H12 _ _ _ _ _ _ _ Hev)))). }
+    destruct (Pos.eqb MU._mtxf_rotate_zxy_and_translate f) eqn:E3; [ apply Pos.eqb_eq in E3; subst f | discriminate Hf ].
+    injection Hf as <-. inv Hva. inv H3. inv H5. inv H7.
+    rewrite (ObjPhase.fun_of lp _ _ _ (linked12_LO_math lp H12) dm_rot b fd Hs Hff) in Hev.
+    exact (mat_reg _ _ _ H1 (rot_spec _ _ _ _ _ _ _ Hev (fun b0 o E => proj1 (H1 b0 o E)))).
+  Qed.
+
+  Lemma m_in_good : forall f i ks, In (f, i, ks) T ->
+      forall b fd, Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+      ObjSelf.sGood XA XB G 608 (m_tab T) mLeaf fd ks.
+  Proof using H12 HW.
+    intros f i ks Hin b fd Hs Hff.
+    pose proof (proj1 (forallb_forall _ _) HW _ Hin) as Hc.
+    unfold ObjFrame.s_ent_ok, ObjFrame.s_body in Hc.
+    destruct (nth_error ObjTable.lprogs i) as [p|] eqn:Hn; [ | discriminate Hc ].
+    destruct ((prog_defmap p) ! f) as [[[fn|ef]|v]|] eqn:Edm; try discriminate Hc.
+    left. exists fn, (prog_comp_env p). split; [ | split; [ | exact Hc ] ].
+    - exact (ObjPhase.fun_of lp p f _ (ObjTable.oLO lp H12 i p Hn) Edm b fd Hs Hff).
+    - intros id co Hco. exact (SymbolicLinking.linkorder_comp_env_extends lp p id co (ObjTable.oLO lp H12 i p Hn) Hco).
+  Qed.
+
+  Theorem tail_frame : forall fid i ks b fd m vargs t m' vres, In (fid, i, ks) T ->
+      Genv.find_symbol G fid = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+      eval_funcall function_entry2 G m fd vargs t m' vres ->
+      Forall2 KARG ks vargs -> ObjSelf.SI pool gB oc m -> ObjSelf.GV XA G nb0 pool gB m -> SFR m m'.
+  Proof using H12 HW Hsq Hoc Hpool HgB.
+    intros fid i ks b fd m vargs t m' vres Hin Hs Hff Hev Hva Hsi Hgv.
+    refine (ObjSelf.s_fun_frame XA XB G nb0 pool gB oc 608 Hpool HgB Hoc (m_tab T) mLeaf m_leaf_ok _ ks fd m vargs t m' vres
+              (m_in_good fid i ks Hin b fd Hs Hff) Hev Hva Hsi Hgv).
+    intros f ks0 Hf b0 fd0 Hs0 Hff0. unfold m_tab, ObjFrame.s_tab_of in Hf. rewrite <- app_assoc in Hf.
+    destruct (ObjSelf.st_find_split T _ f ks0 Hf) as [(i0 & Hi) | Hl].
+    - exact (m_in_good f i0 ks0 Hi b0 fd0 Hs0 Hff0).
+    - right. exists f. split; [ exact Hl | exists b0; exact (conj Hs0 Hff0) ].
+  Qed.
+  End TABM.
+End MAT.
+
+(* the tables: the tail's callees, by which cells they may write *)
+Notation KS := ObjSelf.KSelf (only parsing).
+Notation KA := ObjSelf.KAny (only parsing).
+Definition XBg : list (Z * Z) := ObjFrame.XBn ++ [(116, 118); (276, 288); (332, 344); (396, 400); (0, 4)].
+Definition T_gen : list ObjFrame.s_cand :=
+ [(OH._obj_apply_scale_to_matrix, 21%nat, [KA; ObjSelf.KNp; KA]);
+  (OH._obj_apply_scale_to_transform, 21%nat, [KS]);
+  (OH._cur_obj_scale, 21%nat, [KA]);
+  (OH._cur_obj_move_xz_using_fvel_and_yaw, 21%nat, []);
+  (OH._cur_obj_move_y_with_terminal_vel, 21%nat, []);
+  (OH._obj_build_transform_from_pos_and_angle, 21%nat, [KS; KA; KA]);
+  (OH._obj_set_throw_matrix_from_transform, 21%nat, [KS]);
+  (OH._obj_build_transform_relative_to_parent, 21%nat, [KS])].
+Definition XBf : list (Z * Z) := [(0, 208); (220, 608)].
+Definition T_face : list ObjFrame.s_cand := [(OH._obj_set_face_angle_to_move_angle, 21%nat, [KS])].
+Definition XBx : list (Z * Z) := [(0, 26); (44, 608)].
+Definition T_gfx : list ObjFrame.s_cand := [(BS._obj_update_gfx_pos_and_angle, 42%nat, [KS])].
+Definition XBr : list (Z * Z) := [(0, 2); (4, 608)].
+Definition T_ren : list ObjFrame.s_cand :=
+  [(OH._cur_obj_enable_rendering, 21%nat, []); (OH._cur_obj_disable_rendering, 21%nat, [])].
+Lemma T_gen_ok : forallb (ObjFrame.s_ent_ok (Some []) XBg (m_tab T_gen)) T_gen = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma T_face_ok : forallb (ObjFrame.s_ent_ok (Some []) XBf (m_tab T_face)) T_face = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma T_gfx_ok : forallb (ObjFrame.s_ent_ok (Some []) XBx (m_tab T_gfx)) T_gfx = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma T_ren_ok : forallb (ObjFrame.s_ent_ok (Some []) XBr (m_tab T_ren)) T_ren = true.
+Proof. vm_compute. reflexivity. Qed.
