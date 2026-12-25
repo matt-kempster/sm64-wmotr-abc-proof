@@ -6,14 +6,17 @@
 (*                                                                         *)
 (* native_res is asked at Qs := ObjFamily.Qfam, per (script, word, native) *)
 (* site: every CALL_NATIVE word of a special script, every native without  *)
-(* a nullary SFR' entry at a generic script.  79 sites (res_sites).        *)
+(* a nullary SFR' entry at a generic script.  74 sites (res_sites; 79      *)
+(* before 2026-12-25, when ObjSelf's walk learned local out-cells: the     *)
+(* tree leaf, tree snow and white puff loops, and two dead sites' natives, *)
+(* became bulk natives, footprint and values proved).                      *)
 (*                                                                         *)
-(* 1 DEAD sites (25 since 2026-12-24, 24 since 2026-11-25, 11 before): the *)
+(* 1 DEAD sites (23 since 2026-12-25, 24 since 2026-11-25, 11 before): the *)
 (*   script is not in ObjWorld.live_bhvs (a cut exclamation-box content,   *)
 (*   the jumping box, a star-family script, or a water spawner).  Qfam     *)
 (*   contains In (v_s st) live_bhvs, so the row's premise Qs st is false   *)
 (*   there (dead_site_vacuous, proved): TRUE, nothing asked.               *)
-(* 2 LIVE sites (54; 50 natives): the real surface.  For the SCRIPT clause *)
+(* 2 LIVE sites (51; 48 natives): the real surface.  For the SCRIPT clause *)
 (*   (obj_w: every slot runs a live script) the detector unlive_reach      *)
 (*   lists the non-live behaviors in a native's reference closure (over    *)
 (*   the generated ASTs).  Five natives reach one (unlive_reach_value):    *)
@@ -28,7 +31,7 @@
 (*   - since the star-family cut (section 5): bhv_hidden_red_coin_star_    *)
 (*     loop, bhv_hidden_red_coin_star_init, bhv_mario_update.  Each now    *)
 (*     carries, inside native_res, "spawns no star-family member": OPEN.   *)
-(*   For the other 45 natives no spawn can leave live_bhvs.                *)
+(*   For the other 43 natives no spawn can leave live_bhvs.                *)
 (* 3 red_ok's "no slot is a bhvStarSpawnCoordinates": only two live        *)
 (*   residual natives reach that behavior (star_reach_value):              *)
 (*   bhv_hidden_red_coin_star_loop and bhv_mario_update.                   *)
@@ -69,7 +72,7 @@ Definition SSC : ident := ident_of_string "bhvStarSpawnCoordinates".
 
 Lemma sweep_counts :
   (List.length res_sites, List.length dead_sites, List.length live_sites, List.length live_res_natives)
-  = (79, 25, 54, 50)%nat.
+  = (74, 23, 51, 48)%nat.
 Proof. vm_compute. reflexivity. Qed.
 
 (* 2026-11-25: the 13 star-family sites joined the 11 (section 5) *)
@@ -81,11 +84,9 @@ Lemma dead_sites_value : map sname dead_sites =
    ("bhvBowserKeyUnlockDoor", 5%nat, "bhv_bowser_key_unlock_door_loop");
    ("bhvVanishCap", 5%nat, "bhv_wing_vanish_cap_loop");
    ("bhv1UpRunningAway", 10%nat, "bhv_1up_running_away_loop");
-   ("bhvKoopaShellFlame", 6%nat, "bhv_koopa_shell_flame_loop");
    ("bhvKoopaShell", 8%nat, "bhv_koopa_shell_loop");
    ("bhvKoopaShellUnderwater", 3%nat, "bhv_koopa_shell_underwater_loop");
    ("bhvStar", 4%nat, "bhv_collect_star_init");
-   ("bhvStar", 2%nat, "bhv_init_room");
    ("bhvStarSpawnCoordinates", 7%nat, "bhv_star_spawn_loop");
    ("bhvStarSpawnCoordinates", 4%nat, "bhv_star_spawn_init");
    ("bhvStarSpawnCoordinates", 2%nat, "bhv_collect_star_init");
@@ -172,15 +173,15 @@ Definition closed_native (f : ident) : bool :=
 Lemma reach_counts :
   (List.length (filter closed_native live_res_natives),
    List.length (filter spawns live_res_natives),
-   List.length (filter sees_mario live_res_natives)) = (6, 37, 19)%nat.
+   List.length (filter sees_mario live_res_natives)) = (4, 37, 19)%nat.
 Proof. vm_compute. reflexivity. Qed.
 (* (before the 2026-11-25 star-family cut: (12, 42, 22) of 62) *)
 
-(* the 6 live residual natives that reach none of those: no slot is
+(* the 4 live residual natives that reach none of those: no slot is
    created or freed, Mario is not read *)
 Lemma closed_natives_value : map string_of_ident (filter closed_native live_res_natives) =
-  ["bhv_tree_snow_or_leaf_loop"; "bhv_pole_init"; "bhv_init_room"; "bhv_cannon_base_loop";
-   "bhv_white_puff_exploding_loop"; "try_print_debug_mario_level_info"]%string.
+  ["bhv_pole_init"; "bhv_init_room"; "bhv_cannon_base_loop";
+   "try_print_debug_mario_level_info"]%string.
 Proof. vm_compute. reflexivity. Qed.
 
 (* 5 (2026-11-24) FOUND: live_bhvs held the star family.  script_ok
@@ -228,12 +229,12 @@ Lemma star_spawners_value :
    "bhv_mario_update"]%string.
 Proof. vm_compute. reflexivity. Qed.
 
-(* the family's 13 sites, now dead *)
+(* the family's 12 residual sites, now dead (bhvStar's bhv_init_room is a
+   bulk native since 2026-12-25) *)
 Lemma star_fam_sites_value : map sname (filter (fun x => in_fam (fst (fst x))) dead_sites) =
   [("bhvBowserKeyCourseExit", 5%nat, "bhv_bowser_key_course_exit_loop");
    ("bhvBowserKeyUnlockDoor", 5%nat, "bhv_bowser_key_unlock_door_loop");
    ("bhvStar", 4%nat, "bhv_collect_star_init");
-   ("bhvStar", 2%nat, "bhv_init_room");
    ("bhvStarSpawnCoordinates", 7%nat, "bhv_star_spawn_loop");
    ("bhvStarSpawnCoordinates", 4%nat, "bhv_star_spawn_init");
    ("bhvStarSpawnCoordinates", 2%nat, "bhv_collect_star_init");
@@ -431,7 +432,7 @@ Proof. vm_compute. reflexivity. Qed.
 (* ---------------------------------------------------------------------- *)
 (* 8. THE PREMISE PER SITE (2026-11-29, C7).  The capstones' objects rows *)
 (*    (ObjRows.rest_keeps) ask native_res only at open_sites: res_sites   *)
-(*    minus the 24 dead sites (dead_keep: vacuous, the state is outside   *)
+(*    minus the dead sites (dead_keep: vacuous, the state is outside   *)
 (*    Qfam) and minus done_sites, each PROVED with no hypothesis but the  *)
 (*    link, the symbols, sqrtf's memory (TRUST 4.1, the pole's push) and  *)
 (*    the step's ghost fact surviving a store into gMarioStates           *)
@@ -451,11 +452,11 @@ Definition open_sites : list site :=
   filter (fun x => match x with (s, i, f) =>
             negb (BhvStep.nsite_in dead_sites s i f || BhvStep.nsite_in done_sites s i f) end) res_sites.
 
-(* 79 = 25 dead + 3 done + 51 open; the done sites are live special sites *)
+(* 74 = 23 dead + 3 done + 48 open; the done sites are live special sites *)
 Lemma open_counts :
   (List.length open_sites, map sname done_sites,
    forallb (fun x => existsb (site_eqb x) (filter (fun x => sp (fst (fst x))) live_sites)) done_sites)
-  = (51%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
+  = (48%nat, [("bhvMario", 7%nat, "try_print_debug_mario_level_info");
               ("bhvMario", 11%nat, "try_do_mario_debug_object_spawn");
               ("bhvPoleGrabbing", 9%nat, "bhv_pole_base_loop")]%string, true).
 Proof. vm_compute. reflexivity. Qed.
