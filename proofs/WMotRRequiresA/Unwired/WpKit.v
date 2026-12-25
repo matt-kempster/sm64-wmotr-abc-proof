@@ -609,15 +609,15 @@ Proof.
   - apply Pos.eqb_eq in E. subst y. injection F as <-. rewrite (bind_other _ _ _ _ H _ N1). apply PTree.gss.
   - exact (IH _ _ _ N2 H _ _ F).
 Qed.
-Definition retQ (f : function) (Q : val -> mem -> Prop) : post := fun o _ m =>
+Definition retQ (rt : type) (Q : val -> mem -> Prop) : post := fun o _ m =>
   match o with
   | Out_normal | Out_return None => Q Vundef m
-  | Out_return (Some (v, ty)) => cst m v ty (fn_return f) (fun v' => Q v' m)
+  | Out_return (Some (v, ty)) => cst m v ty rt (fun v' => Q v' m)
   | _ => True
   end.
 Theorem fn_wp : forall f vargs m t m' vres (Q : val -> mem -> Prop), fn_vars f = [] ->
   eval_funcall function_entry2 ge m (Internal f) vargs t m' vres ->
-  wp empty_env (fn_body f) (retQ f Q) (binds (fn_params f) vargs) m -> Q vres m'.
+  wp empty_env (fn_body f) (retQ (fn_return f) Q) (binds (fn_params f) vargs) m -> Q vres m'.
 Proof.
   intros f vargs m t m' vres Q V H W. inv H.
   match goal with Hfe : function_entry2 _ _ _ _ _ _ _ |- _ => destruct Hfe as [_ NP _ AL BP] end.
@@ -713,7 +713,8 @@ Ltac auto1 := first [ stp | gl | ldk | (split; [ reflexivity | ]) ]; evs.
 Ltac fstart f := match goal with H : eval_funcall _ ?ge ?m (Internal f) ?va ?t ?m' ?vr |- _ =>
   pattern vr, m'; match goal with |- ?Q vr m' =>
   refine (fn_wp ge f va m t m' vr Q eq_refl H _); clear H;
-  let q := fresh "Post" in set (q := retQ f Q); unfold f; cbn [fn_body fn_params]; evs end end.
+  let rt := eval cbn [fn_return f] in (fn_return f) in change (fn_return f) with rt;
+  let q := fresh "Post" in set (q := retQ rt Q); unfold f; cbn [fn_body fn_params]; evs end end.
 (* a store: name it, normalize its address, move the known loads over it *)
 Ltac sto m1 S := intros m1 S; ofs S; carry S.
 (* what a list of known temps says about a larger one *)
@@ -748,3 +749,57 @@ Proof.
   exists i. split; [ reflexivity | ]. injection C as C. rewrite C.
   pose proof (Int.sign_ext_range 16 i ltac:(change Int.zwordsize with 32; lia)) as B. change (two_p (16 - 1)) with 32768 in B. lia.
 Qed.
+(* step into a call whose callee is known *)
+Ltac callee F m1 EV := let vr := fresh "vr" in let b := fresh "b" in let fd := fresh "fd" in let t := fresh "t" in
+  let F1 := fresh "F1" in let F2 := fresh "F2" in
+  intros vr m1 (b & fd & t & F1 & F2 & EV); rewrite (F _ _ F1 F2) in EV; clear F1 F2 b fd.
+
+(* small signed ints *)
+Lemma lt_repr : forall a b, -32768 <= a < 65536 -> -32768 <= b < 65536 -> Int.lt (Int.repr a) (Int.repr b) = (a <? b).
+Proof.
+  intros a b Ha Hb. unfold Int.lt. rewrite !Int.signed_repr by num.
+  destruct (zlt a b) as [H | H]; symmetry; [ apply Z.ltb_lt | apply Z.ltb_ge ]; lia.
+Qed.
+Lemma add_repr : forall a b, Int.add (Int.repr a) (Int.repr b) = Int.repr (a + b).
+Proof. intros. apply Int.eqm_samerepr. apply Int.eqm_add; apply Int.eqm_sym, Int.eqm_unsigned_repr. Qed.
+Lemma sub_repr : forall a b, Int.sub (Int.repr a) (Int.repr b) = Int.repr (a - b).
+Proof. intros. apply Int.eqm_samerepr. apply Int.eqm_sub; apply Int.eqm_sym, Int.eqm_unsigned_repr. Qed.
+Lemma div_ev : forall ce m t c d, sint t = true -> 0 <= c <= 65535 -> 1 <= d <= 65535 ->
+  sem_binary_operation ce Odiv (Vint (Int.repr c)) t (Vint (Int.repr d)) tint m = Some (Vint (Int.repr (c / d)))
+  /\ sem_binary_operation ce Omod (Vint (Int.repr c)) t (Vint (Int.repr d)) tint m = Some (Vint (Int.repr (c mod d))).
+Proof.
+  intros ce m t c d S Hc Hd.
+  assert (E0 : Int.eq (Int.repr d) Int.zero = false).
+  { apply Int.eq_false. intros E. apply (f_equal Int.signed) in E. rewrite Int.signed_zero, Int.signed_repr in E by num. lia. }
+  assert (E1 : Int.eq (Int.repr d) Int.mone = false).
+  { apply Int.eq_false. intros E. apply (f_equal Int.signed) in E. rewrite Int.signed_mone, Int.signed_repr in E by num. lia. }
+  assert (B : forall op f, (op = Odiv /\ f = Int.divs) \/ (op = Omod /\ f = Int.mods) ->
+     sem_binary_operation ce op (Vint (Int.repr c)) t (Vint (Int.repr d)) tint m
+     = if Int.eq (Int.repr d) Int.zero || Int.eq (Int.repr c) (Int.repr Int.min_signed) && Int.eq (Int.repr d) Int.mone
+       then None else Some (Vint (f (Int.repr c) (Int.repr d)))).
+  { intros op f [(-> & ->) | (-> & ->)];
+      (destruct t as [ | sz sg a0 | | | | | | | ]; try discriminate S; destruct sz, sg; try discriminate S; reflexivity). }
+  rewrite (B Odiv Int.divs) by auto. rewrite (B Omod Int.mods) by auto. rewrite E0, E1, andb_false_r. cbn [orb].
+  unfold Int.divs, Int.mods. rewrite !Int.signed_repr by num.
+  rewrite Z.quot_div_nonneg, Z.rem_mod_nonneg by lia. split; reflexivity.
+Qed.
+Definition w16 (z : Z) : Z := (z + 32768) mod 65536 - 32768.
+Lemma w16_rng : forall z, -32768 <= w16 z < 32768.
+Proof. intros z. unfold w16. pose proof (Z.mod_pos_bound (z + 32768) 65536). lia. Qed.
+Lemma sext_w16 : forall z, Int.sign_ext 16 (Int.repr z) = Int.repr (w16 z).
+Proof.
+  intros z. rewrite <- (sext_small (w16 z) (w16_rng z)).
+  apply Int.sign_ext_equal_if_zero_equal; [ reflexivity | ].
+  rewrite !Int.zero_ext_and by lia. change (two_p 16 - 1) with 65535.
+  change (Int.repr 65535) with (Int.sub (Int.repr 65536) Int.one).
+  assert (P2 : Int.is_power2 (Int.repr 65536) = Some (Int.repr 16)) by (vm_compute; reflexivity).
+  rewrite <- !(Int.modu_and _ _ _ P2). unfold Int.modu. change (Int.unsigned (Int.repr 65536)) with 65536. f_equal.
+  assert (G : forall y, Int.unsigned (Int.repr y) mod 65536 = y mod 65536).
+  { intros y. rewrite Int.unsigned_repr_eq. change Int.modulus with (65536 * 65536).
+    symmetry. apply Znumtheory.Zmod_div_mod; [ lia | lia | exists 65536; reflexivity ]. }
+  rewrite !G. unfold w16. replace ((z + 32768) mod 65536 - 32768) with (z + (- ((z + 32768) / 65536)) * 65536)
+    by (pose proof (Z_div_mod_eq_full (z + 32768) 65536); lia).
+  symmetry. apply Z_mod_plus_full.
+Qed.
+Lemma w16_id : forall z, -32768 <= z < 32768 -> w16 z = z.
+Proof. intros z H. unfold w16. rewrite Z.mod_small by lia. lia. Qed.

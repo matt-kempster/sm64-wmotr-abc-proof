@@ -463,6 +463,7 @@ proofs/WMotRRequiresA/Unwired/RangeKeep.v
 proofs/WMotRRequiresA/Unwired/WpKit.v
 proofs/WMotRRequiresA/Unwired/SurfLists.v
 proofs/WMotRRequiresA/Unwired/SurfLeaves.v
+proofs/WMotRRequiresA/Unwired/SurfAdd.v
 proofs/WMotRRequiresA/ObjInv.v
 proofs/WMotRRequiresA/ObjVmSwap.v
 proofs/WMotRRequiresA/NewKeep.v
