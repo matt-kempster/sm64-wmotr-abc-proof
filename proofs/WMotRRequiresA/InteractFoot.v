@@ -379,13 +379,13 @@ Definition bm_ok (lo len : Z) : bool :=
   && ((lo + len <=? 12) || (16 <=? lo)) && ((lo + len <=? 124) || (128 <=? lo))
   && ((lo + len <=? 132) || (140 <=? lo)) && ((lo + len <=? 164) || (168 <=? lo))
   && (4 <=? lo) && ((lo + len <=? 96) || (120 <=? lo)) && ((lo + len <=? 140) || (164 <=? lo))
-  && ((lo + len <=? 196) || (200 <=? lo)).
+  && ((lo + len <=? 192) || (200 <=? lo)).
 
 Lemma bm_ok_e : forall lo len, bm_ok lo len = true ->
   0 <= lo /\ lo + len <= 1024 /\ (lo + len <= 12 \/ 16 <= lo)
   /\ (lo + len <= 124 \/ 128 <= lo) /\ (lo + len <= 132 \/ 140 <= lo) /\ (lo + len <= 164 \/ 168 <= lo)
   /\ 4 <= lo /\ (lo + len <= 96 \/ 120 <= lo) /\ (lo + len <= 140 \/ 164 <= lo)
-  /\ (lo + len <= 196 \/ 200 <= lo).
+  /\ (lo + len <= 192 \/ 200 <= lo).
 Proof.
   intros lo len H. unfold bm_ok in H.
   repeat rewrite andb_true_iff in H. repeat rewrite orb_true_iff in H.
@@ -804,7 +804,7 @@ Section IF.
   (* the state cells the frame world reads (input; wall, ceil, floor and
      their heights; heldObj; riddenObj .. animList; quicksandDepth) *)
   Definition bm_prot (ofs : Z) : Prop := (124 <= ofs < 128) \/ (132 <= ofs < 140)
-    \/ (0 <= ofs < 4) \/ (96 <= ofs < 120) \/ (140 <= ofs < 164) \/ (196 <= ofs < 200)
+    \/ (0 <= ofs < 4) \/ (96 <= ofs < 120) \/ (140 <= ofs < 164) \/ (192 <= ofs < 200)
     \/ (1 <= BX /\ (8 <= ofs < 38 \/ 40 <= ofs < 96 \/ 128 <= ofs < 132)).
   Definition slot_prot (k d : Z) : Prop :=
     (k = km /\ 112 <= d < 136)

@@ -148,10 +148,10 @@ Section MK.
 
     Ltac hxm := rewrite LXm by (intros ? ?; unfold IF.bm_prot, MARIOOBJ_OFF, FLOOR_OFF, HELD_OFF, RIDDEN_OFF,
       QSD_OFF, WALL_OFF, CEIL_OFF, FFW_OBJ, FFW_ANIM, FFW_AREA, FFW_CTL, FFW_PCS, FFW_BODY, FFW_FLOOR, FFW_WALL,
-      FFW_CEIL, OFS_FLOORH in *; cbn [size_chunk] in *; lia).
+      FFW_CEIL, OFS_FLOORH, WL_OFF in *; cbn [size_chunk] in *; lia).
     Ltac hxm_in H := rewrite LXm in H by (intros ? ?; unfold IF.bm_prot, MARIOOBJ_OFF, FLOOR_OFF, HELD_OFF, RIDDEN_OFF,
       QSD_OFF, WALL_OFF, CEIL_OFF, FFW_OBJ, FFW_ANIM, FFW_AREA, FFW_CTL, FFW_PCS, FFW_BODY, FFW_FLOOR, FFW_WALL,
-      FFW_CEIL, OFS_FLOORH in *; cbn [size_chunk] in *; lia).
+      FFW_CEIL, OFS_FLOORH, WL_OFF in *; cbn [size_chunk] in *; lia).
     Ltac pr_t := let j := fresh "j" in let Hj := fresh "Hj" in
       intros j Hj; unfold IF.slot_prot, O_INTERACT_STATUS, NUMCOLL_OFF, COLL_OFF, FFW_COLL, FFW_THROW, FFW_HD, FFW_HH,
         OFS_GFXY, O_POSY, HITBOX_H_OFF, HITBOX_DOWN_OFF, RAW_OFF in *; cbn [size_chunk] in *; lia.
@@ -337,25 +337,28 @@ Section MK.
     Lemma mk_adown : ffw ge bm m -> a_down_real bm m' = a_down_real bm m.
     Proof.
       intros Hf. destruct (mk_facts Hf) as (_ & Ac).
-      unfold a_down_real. hxm.
-      destruct (Mem.load Mptr m bm 156) as [[] |] eqn:E; try reflexivity.
+      unfold a_down_real. change Mptr with Mint32. hxm.
+      destruct (Mem.load Mint32 m bm 156) as [[] |] eqn:E; try reflexivity.
       destruct (Ac _ _ E) as (N1 & N2 & N3 & V).
       rewrite LXz by assumption. reflexivity.
     Qed.
 
     Lemma mk_fresh : (floor_null bm m \/ fresh bm m) ->
-      Mem.load Mfloat32 m' bm OFS_POSY = Mem.load Mfloat32 m bm OFS_POSY ->
+      Mem.load Mfloat32 m' bm OFS_POSY = Mem.load Mfloat32 m bm OFS_POSY -> fl_slack bm m ->
       floor_null bm m' \/ fresh bm m'.
     Proof.
-      intros [N | (H & I & N)] KY; [ left | right ].
+      intros [N | (H & I & N)] KY SK; [ left | right ].
       - unfold floor_null in *. hxm. exact N.
       - split.
         + intros y fh Ly Lf. rewrite KY in Ly. hxm_in Lf.
-          destruct (H y fh Ly Lf) as (A & [B | B]); (split; [exact A |]);
-            [left; hxm; exact B | right; exact B].
+          destruct (H y fh Ly Lf) as (A & _). split; [exact A |]. right. exact (SK y fh Ly Lf).
         + split; [apply (inputs_ok_keep bm m m'); [hxm; reflexivity | hxm; reflexivity | exact I] |].
           apply (floor_nn_keep bm m m'); [hxm; reflexivity | exact N].
     Qed.
+
+    Lemma mk_slack : fl_slack bm m ->
+      Mem.load Mfloat32 m' bm OFS_POSY = Mem.load Mfloat32 m bm OFS_POSY -> fl_slack bm m'.
+    Proof. intros SK KY y fh Ly Lf. rewrite KY in Ly. hxm_in Lf. exact (SK y fh Ly Lf). Qed.
 
     Lemma mk_anim_w : ffw ge bm m -> AnimWorld.anim_w ge bm m ->
       (forall a, Mem.load Mint32 m' bm 12 = Some (Vint a) -> In (Int.unsigned a) AnimWorld.anim_acts ->
@@ -529,13 +532,15 @@ Section MK.
       Theorem ms_all :
         fworld lp bm m' /\ coll_slots bm m'
         /\ (forall c, read_cells bm m c -> read_cells bm m' c)
-        /\ (floor_null bm m \/ fresh bm m -> floor_null bm m' \/ fresh bm m').
+        /\ (fl_slack bm m -> fl_slack bm m')
+        /\ (fl_slack bm m -> floor_null bm m \/ fresh bm m -> floor_null bm m' \/ fresh bm m').
       Proof.
         pose proof FW as (_ & _ & _ & _ & _ & _ & Hu & _).
-        split; [| split; [exact (conj mk_mlist ms_used_slot) | split; [exact ms_cells |]]].
+        split; [| split; [exact (conj mk_mlist ms_used_slot) | split; [exact ms_cells | split]]].
         - apply mk_fworld; [exact (ms_used Hu) |].
           intros a La _. rewrite ms_bm in La by (intros ? ?; cbn [size_chunk] in *; lia). exact La.
-        - intros H. apply (mk_fresh H). sb. reflexivity.
+        - intros SK. apply (mk_slack SK). sb. reflexivity.
+        - intros SK H. refine (mk_fresh H _ SK). sb. reflexivity.
       Qed.
     End SAME.
   End STEP.

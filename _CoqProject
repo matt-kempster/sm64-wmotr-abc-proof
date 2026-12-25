@@ -322,6 +322,9 @@ proofs/WMotRRequiresA/SfRow.v
 proofs/WMotRRequiresA/InteractFoot.v
 proofs/WMotRRequiresA/InteractPole.v
 proofs/WMotRRequiresA/MpiKeep.v
+proofs/WMotRRequiresA/MpiRows.v
+proofs/WMotRRequiresA/IntLeaves.v
+proofs/WMotRRequiresA/MpiSplit.v
 proofs/WMotRRequiresA/UmiFoot.v
 proofs/WMotRRequiresA/SquishGap.v
 proofs/WMotRRequiresA/SquishData.v

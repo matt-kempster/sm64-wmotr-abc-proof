@@ -581,10 +581,11 @@ Section NA.
     /\ MovSplit.mov_stomp_row lp bm MWF
     /\ MovSplit.mov_case_rows lp bm MWF
     (* 2026-12-24 (CollSlots): update_mario_inputs keeps "Mario's collided
-       list = pool slots", which mario_process_interactions' row assumes *)
-    /\ slot_row lp bm MWF mario._update_mario_inputs.
+       list = pool slots" and leaves the floor slack (its find_floor), which
+       mario_process_interactions' row assumes *)
+    /\ slot_row lp bm MWF (coll_slots bm) (mpi_in bm) mario._update_mario_inputs.
 
-  Lemma na_open_slots : na_open_rows -> slot_row lp bm MWF mario._update_mario_inputs.
+  Lemma na_open_slots : na_open_rows -> slot_row lp bm MWF (coll_slots bm) (mpi_in bm) mario._update_mario_inputs.
   Proof. intros H. exact (proj2 (proj2 (proj2 (proj2 H)))). Qed.
 
   Lemma marg_of_gms : forall v m, mem_ok_lp bm MWF m -> gms_val lp v m -> marg_ok bm [v].
@@ -1815,7 +1816,7 @@ Section NA.
       read_cells bm m c -> budget_ok c -> eval_funcall function_entry2 ge m fd [v] t m' vr ->
       (fworld lp bm m' /\ (exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c')
        /\ post_of bm mario._mario_handle_special_floors m' vr)
-      /\ (coll_slots bm m -> coll_slots bm m').
+      /\ (mpi_in bm m -> mpi_in bm m').
   Proof.
     intros fd v Hr.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_int lp H12) SfRow.dm_sf Hr) as ->.
@@ -1877,7 +1878,10 @@ Section NA.
     assert (OWL : 36 <= 56 /\ 0 <= 0 /\ 56 + 0 <= 56) by lia.
     assert (HG : 40 <= 56 \/ 56 + 0 <= 36) by lia.
     split.
-    2: { apply coll_slots_ext.
+    2: { intros (HCS9 & HFS9). split; [revert HCS9 | intros y9 fh9 L1 L2; apply HFS9;
+           [ rewrite <- L1 | rewrite <- L2 ]; symmetry; apply KM; unfold OFS_POSY, OFS_FLOORH;
+           cbn [size_chunk]; lia ].
+         apply coll_slots_ext.
          - intros o9 Ho9. apply KM. unfold MARIOOBJ_OFF, USED_OFF in Ho9. cbn [size_chunk]. lia.
          - intros mb9 mo9 i L9 Hi. rewrite LO in L9. injection L9 as <- <-.
            apply (Q2_load _ _ _ HQ). intros j Hj. split; [exact NGo |].
