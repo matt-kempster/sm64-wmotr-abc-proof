@@ -20,6 +20,7 @@ From SM64.Proofs Require Import RealFrameLinked AirborneSurface NoAImpliesNoFlyL
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec AirRun AirStart AirMatch
   ExtInert FfRun FfWorld FrameSplit AirSplit FfKeepCheck FfKeep FfClass KbRun
   PoleXc PoleClass PoleKeep PoleSound PoleRun.
+From SM64.Proofs.WMotRRequiresA Require Import AnimData.
 From SM64.Proofs.WMotRRequiresA Require KbRow FloorHeight AnimWorld.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 From SM64.Proofs Require Generic.SymbolicLinking.

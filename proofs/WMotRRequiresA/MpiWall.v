@@ -19,7 +19,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameValue RealFrameLinked L
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRWorld NoAActions FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld CollSlots RenderAnim MpiRows MpiVal MpiBreak.
 From SM64.Proofs.WMotRRequiresA Require InteractFoot InteractPole CollWalk ObjLoop.
-From SM64.Proofs.WMotRRequiresA Require AnimKeep FloorList FloorHeight FloorExec WallList WallFind GeoCalls AirXc.
+From SM64.Proofs.WMotRRequiresA Require RegRange AnimKeep FloorList FloorHeight FloorExec WallList WallFind GeoCalls AirXc.
 From SM64.Proofs Require AudioBodies MarioModel.MathGeomGated.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -210,8 +210,8 @@ Section MW.
     Variable m0 : mem.
     Variable gp : meminj.
     Variable rl : list (option val).
-    Hypothesis Hsr : forall b, FloorList.is_static ge b -> FloorExec.rblk rl b.
-    Hypothesis Hbr : FloorExec.rblk rl bm.
+    Hypothesis Hsr : forall b, FloorList.is_static ge b -> RegRange.rblk rl b.
+    Hypothesis Hbr : RegRange.rblk rl bm.
     Hypothesis W : AnimKeep.WffB ge m0 gp rl.
     Notation S0 := (Stp [] m0).
 
@@ -221,10 +221,10 @@ Section MW.
     Proof.
       intros mm bF t m' vr S NF Hcall.
       assert (Pt : forall id bp, In id FloorList.part_ids -> Genv.find_symbol ge id = Some bp ->
-                Mem.valid_block mm bp /\ ~ (FloorExec.rblk rl bp \/ bp = bF)).
+                Mem.valid_block mm bp /\ ~ (RegRange.rblk rl bp \/ bp = bF)).
       { intros id bp Hi Hs. destruct (GC.w_part ge gp rl m0 id bp W Hi Hs) as (Vb & Nb).
         split; [exact (GC.stp_valid ge bm _ _ _ _ S Vb) |]. intros [R | ->]; [exact (Nb R) | exact (NF Vb)]. }
-      destruct (WallFind.fwc_contract ge (fun b => FloorExec.rblk rl b \/ b = bF) mm bF Ptrofs.zero HC Rwl
+      destruct (WallFind.fwc_contract ge (fun b => RegRange.rblk rl b \/ b = bF) mm bF Ptrofs.zero HC Rwl
                   (or_intror eq_refl) ltac:(vm_compute; discriminate)
                   ltac:(intros b Hs;
                         assert (Sb : FloorList.is_static ge b)
@@ -237,7 +237,7 @@ Section MW.
                           by (exists id, bp, o0; split; [exact Hi |]; split; [exact Hs |];
                               cbn [Mem.loadv] in Hl |- *;
                               rewrite <- (GC.stp_nr ge bm rl Hsr Hbr _ _ _ _ _ _ S Vb Nb); exact Hl);
-                        assert (Wm0 : FloorList.wf_list m0 (fun b => FloorExec.rblk rl b \/ b = bF) hd)
+                        assert (Wm0 : FloorList.wf_list m0 (fun b => RegRange.rblk rl b \/ b = bF) hd)
                           by (apply (FloorHeight.wf_weaken m0 _ _ hd (GC.w_wf ge gp rl m0 hd W Hp)); intros b Hv N [R | ->];
                               [exact (N R) | exact (NF Hv)]);
                         refine (FfWorld.wf_fwd2 m0 mm rl (GC.stp_nb ge bm _ _ _ S)
@@ -494,11 +494,11 @@ Section MW.
                   ltac:(intros v [<- | []]; left; reflexivity)) as HK.
     assert (FD : exists d, FfWorld.ffw_facts ge bm m d) by (destruct FW as (_ & _ & _ & _ & (_ & X & _) & _); exact X).
     destruct FD as (d & F).
-    assert (Hsr : forall b, FloorList.is_static ge b -> FloorExec.rblk (AnimKeep.ff_rlB bm d) b).
+    assert (Hsr : forall b, FloorList.is_static ge b -> RegRange.rblk (AnimKeep.ff_rlB bm d) b).
     { intros b (id & Hin & Hs). apply (AnimKeep.ff_rlB_sym ge bm m d id b F); [| exact Hs].
       unfold FloorList.ff_statics in Hin. unfold FfWorld.ffw_reg_ids. cbn [In] in Hin |- *.
       destruct Hin as [<- | [<- | [<- | []]]]; auto. }
-    assert (Hbr : FloorExec.rblk (AnimKeep.ff_rlB bm d) bm) by apply AnimKeep.ff_rlB_bm.
+    assert (Hbr : RegRange.rblk (AnimKeep.ff_rlB bm d) bm) by apply AnimKeep.ff_rlB_bm.
     pose proof (AnimKeep.WffB_of _ _ _ _ _ (FfWorld.ff_W _ _ _ _ F)) as WW.
     assert (Vbm : Mem.valid_block m bm) by exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hbm) G).
     (* the frame: one local, detector *)

@@ -435,7 +435,7 @@ Section PC.
     { destruct Hff as (_ & EX & _). ffw_unpack EX. intros sb so Hl0 Esb. subst sb.
       change FFW_FLOOR with FLOOR_OFF in Lf. rewrite Hl0 in Lf. injection Lf as <-.
       destruct Wf as [(b & o & E & _ & _ & _ & Nr) | E]; [| exfalso; congruence]. injection E as E _. subst b.
-      apply (wreg_off _ _ _ _ Nr). exact (ffw_wregF_bm _ _ _ _ FWF). }
+      apply (RegRange.wreg_off _ _ _ _ Nr). exact (ffw_wregF_bm _ _ _ _ FWF). }
     Ltac fin_ H := first [ eassumption | exact (fun ch z (_ : bmk ch z) => LBM ch z) | solve [ intros ? [] ] | solve [ intros ? ? [] ] ].
     split; [ eapply k_hic with (Q := Q); [ .. | exact Hh ]; fin_ I | ].
     split; [ eapply k_worldc with (Q := Q) (Qt := fun _ : ptrofs => False) (Qy := Qy);

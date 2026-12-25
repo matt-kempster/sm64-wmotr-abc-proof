@@ -16,6 +16,7 @@
 From Coq Require Import List ZArith Lia.
 From compcert Require Import Coqlib AST Integers Values Memory Ctypes Cop.
 From SM64.Proofs Require Import Interp.SymExec2.
+From SM64.Proofs.WMotRRequiresA Require Import FloorExec.
 From SM64.Proofs.WMotRRequiresA Require Import AnimData AnimWorld AnimEnd PoleRunT.
 Import ListNotations.
 Local Open Scope Z_scope.

@@ -496,7 +496,7 @@ Section CARRY.
         Variable d : ffw_wit.
         Hypothesis F : ffw_facts G bm m d.
 
-        Lemma Hld2 : forall ch b z, Plt b (Mem.nextblock m) -> ~ FloorExec.rblk (ff_rl_of bm d) b ->
+        Lemma Hld2 : forall ch b z, Plt b (Mem.nextblock m) -> ~ RegRange.rblk (ff_rl_of bm d) b ->
           Mem.load ch m2 b z = Mem.load ch m b z.
         Proof. intros ch b z _ Nr. apply LO. exact (ffw_roff_bm bm d _ _ _ Nr). Qed.
 
