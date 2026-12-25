@@ -78,7 +78,7 @@ Section MR.
   Qed.
 
   Lemma w_gn : forall m, fworld lp bm m -> Ple (Genv.genv_next ge) (Mem.nextblock m).
-  Proof. intros m (_ & _ & _ & _ & _ & (H & _) & _). exact H. Qed.
+  Proof. intros m (_ & _ & _ & _ & (H & _) & _). exact H. Qed.
   Lemma w_ww : forall m, fworld lp bm m -> wmotr_world bm m.
   Proof. intros m (_ & H & _). exact H. Qed.
   Lemma w_lvl : forall m, fworld lp bm m -> lvl_w ge m.
