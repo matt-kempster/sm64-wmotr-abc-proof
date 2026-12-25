@@ -32,6 +32,7 @@ From SM64.Proofs Require RestSurface OutParamSurface.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Open Scope string_scope.
+Local Transparent Archi.ptr64.
 
 (* ---------------------------------------------------------------------- *)
 (* Footprints                                                             *)
@@ -341,9 +342,6 @@ Lemma osp_co : exists co, (prog_comp_env memory.prog) ! memory._OffsetSizePair =
   /\ field_offset (prog_comp_env memory.prog) memory._offset (co_members co) = OK (0, Full)
   /\ field_offset (prog_comp_env memory.prog) memory._size (co_members co) = OK (4, Full).
 Proof.
-  destruct ((prog_comp_env memory.prog) ! memory._OffsetSizePair) as [co|] eqn:E;
-    [ | vm_compute in E; discriminate E ].
-  exists co. split; [ reflexivity | ].
   assert (X : match (prog_comp_env memory.prog) ! memory._OffsetSizePair with
               | Some c => Z.eqb (co_sizeof c) 8 && complete_members (prog_comp_env memory.prog) (co_members c)
                   && match field_offset (prog_comp_env memory.prog) memory._offset (co_members c),
@@ -351,7 +349,9 @@ Proof.
                      | OK (d1, Full), OK (d2, Full) => Z.eqb d1 0 && Z.eqb d2 4
                      | _, _ => false end
               | None => false end = true) by (vm_compute; reflexivity).
-  rewrite E in X. apply andb_prop in X as [X X3]. apply andb_prop in X as [X1 X2].
+  destruct ((prog_comp_env memory.prog) ! memory._OffsetSizePair) as [co|]; [ | discriminate X ].
+  exists co. split; [ reflexivity | ].
+  apply andb_prop in X as [X X3]. apply andb_prop in X as [X1 X2].
   destruct (field_offset _ memory._offset _) as [[d1 [|]]|]; try discriminate X3.
   destruct (field_offset _ memory._size _) as [[d2 [|]]|]; try discriminate X3.
   apply andb_prop in X3 as [X3 X4]. apply Z.eqb_eq in X1, X3, X4. subst d1 d2. auto.
@@ -392,7 +392,6 @@ Proof.
   cbn [typeof] in Hop. unfold sem_binary_operation, sem_add, tarray, tint in Hop.
   cbn [classify_add typeconv remove_attributes change_attributes] in Hop.
   unfold sem_add_ptr_int in Hop. rewrite cenv_lp in Hop.
-  destruct (complete_type (prog_comp_env lp) (Tstruct memory._OffsetSizePair noattr)); [ | discriminate Hop ].
   cbn [sizeof] in Hop. rewrite Hco', Sz in Hop. injection Hop as <- Ho1.
   inv HD; match goal with Hac : access_mode _ = _ |- _ => cbn in Hac; try discriminate Hac end.
   match goal with H : By_value _ = By_value _ |- _ => injection H as <- end.
@@ -401,11 +400,25 @@ Proof.
   assert (Rd : 0 <= d <= 4) by (destruct Hf as [[_ ->] | [_ ->]]; lia).
   match type of HLd with Mem.load _ _ _ ?z = _ =>
     replace z with (Ptrofs.unsigned otab + 8 + 8 * Int.signed i + d) in HLd; [ exact HLd | ] end.
-  rewrite Hofs, <- Ho1. unfold ptrofs_of_int.
+  try rewrite Hofs; try rewrite <- Ho1; unfold ptrofs_of_int.
   assert (E8 : Ptrofs.mul (Ptrofs.repr 8) (Ptrofs.of_ints i) = Ptrofs.repr (8 * Int.signed i)).
   { unfold Ptrofs.mul, Ptrofs.of_ints. rewrite !Ptrofs.unsigned_repr; [ reflexivity | | ];
       unfold Ptrofs.max_unsigned; pose proof Ptrofs.modulus_pos; lia. }
   rewrite E8, !ptrofs_add_repr2. rewrite uadd; lia.
+Qed.
+
+(* the bound check (u32) index < count *)
+Lemma olt_ix : forall ce v2 w n m v,
+  sem_cast v2 tint tuint m = Some w ->
+  sem_binary_operation ce Olt w tuint (Vint n) tuint m = Some v ->
+  bool_val v tint m = Some true -> exists i, v2 = Vint i /\ Int.unsigned i < Int.unsigned n.
+Proof.
+  intros ce v2 w n m v Hc Ho Hb.
+  destruct v2; unfold sem_cast, Archi.ptr64 in Hc; cbn in Hc; try discriminate Hc; injection Hc as <-;
+    cbn in Ho; unfold sem_binarith, sem_cast, Archi.ptr64 in Ho; cbn in Ho; try discriminate Ho.
+  injection Ho as <-. unfold Int.ltu in Hb. destruct (zlt (Int.unsigned i) (Int.unsigned n)) as [L | L].
+  - exists i. auto.
+  - cbn in Hb. discriminate Hb.
 Qed.
 
 Section LPT.
@@ -451,18 +464,20 @@ Proof.
   sset HA. clear Hv.
   destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HB eq_refl) as (?tA & ?leA & ?mA & ?tB & HA & HC). clear HB.
   sset HA.
-  assert (Hl1 : (PTree.set memory._ret v le) ! memory._list = Some (Vptr ab Ptrofs.zero)) by tget.
+  match type of Hv with eval_expr _ _ ?le0 _ _ _ =>
+    assert (Hl1 : le0 ! memory._list = Some (Vptr ab Ptrofs.zero)) by tget end.
   pl Hv memory._list 0 Mptr Hl1 L.
-  change (Mem.load Mptr mA ab 0 = Some v0) in L. rewrite Htp0 in L. injection L as <-. clear Hv.
+  match type of L with Mem.loadv _ ?mm _ = Some ?vv => change (Mem.load Mptr mm ab 0 = Some vv) in L end.
+  rewrite Htp0 in L. injection L as <-. clear Hv.
   destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HC eq_refl) as (?tA & ?leA & ?mA & ?tB & HD & HE). clear HC.
-  assert (m' = mA0) as -> by (inv HE; reflexivity). clear HE.
+  inv HE.
   destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HD eq_refl) as (?tA & ?leA & ?mA & ?tB & HA & HB). clear HD.
   sset HA.
-  match type of Hv with eval_expr _ _ ?le0 _ _ _ => set (le1 := le0) in * end.
-  assert (Hl2 : le1 ! memory._list = Some (Vptr ab Ptrofs.zero)) by (unfold le1; tget).
-  assert (Hi2 : le1 ! memory._index = Some v2) by (unfold le1; tget).
-  assert (Ht2 : le1 ! memory._table = Some (Vptr btab otab)) by (unfold le1; tget).
-  clearbody le1. clear Hl1 Hl Hi.
+  match type of Hv with eval_expr _ _ ?le0 _ _ _ => set (lx1 := le0) in * end.
+  assert (Hl2 : lx1 ! memory._list = Some (Vptr ab Ptrofs.zero)) by (unfold lx1; tget).
+  assert (Hi2 : lx1 ! memory._index = Some v2) by (unfold lx1; tget).
+  assert (Ht2 : lx1 ! memory._table = Some (Vptr btab otab)) by (unfold lx1; tget).
+  clearbody lx1. clear Hl1 Hl Hi.
   pose proof (Ptrofs.unsigned_range otab) as Ro.
   assert (ETS : TABSZ = 1680) by reflexivity.
   pl Hv memory._table 0 Mint32 Ht2 L. cbn [Mem.loadv] in L. rewrite Ptrofs.add_zero, Tc in L.
@@ -481,15 +496,10 @@ Proof.
     match goal with H : (PTree.set _ _ _) ! memory._t'1 = _ |- _ => rewrite PTree.gss in H; injection H as <- end.
     match goal with H : (PTree.set _ _ _) ! memory._index = _ |- _ =>
       rewrite PTree.gso in H by discriminate; rewrite Hi2 in H; injection H as <- end.
-    match goal with H : sem_cast _ (typeof (Etempvar memory._index _)) _ _ = Some _ |- _ => rename H into Hcs end.
-    destruct v2; cbn in Hcs; try discriminate Hcs; injection Hcs as <-;
-      match goal with H : sem_binary_operation _ Olt _ _ _ _ _ = Some _ |- _ =>
-        cbn in H; unfold sem_cmp in H; cbn in H; unfold sem_binarith in H; cbn in H; try discriminate H;
-        injection H as <- end.
-    match goal with H : bool_val _ _ _ = Some true |- _ => cbn in H end.
-    unfold Int.ltu in *.
-    match goal with H : bool_val (Val.of_bool (if zlt ?a ?b then _ else _)) _ _ = _ |- _ => destruct (zlt a b) as [Lt | Ge] end;
-      [ | match goal with H : bool_val _ _ _ = Some true |- _ => cbn in H; discriminate H end ].
+    cbn [typeof] in *.
+    match goal with Hcs : sem_cast v2 _ _ _ = Some _, Hop : sem_binary_operation _ Olt _ _ _ _ _ = Some _,
+                    Hb : bool_val _ _ _ = Some true |- _ =>
+      destruct (olt_ix _ _ _ _ _ _ Hcs Hop Hb) as (i & -> & Lt) end.
     change (Int.unsigned (Int.repr ANIM_COUNT)) with 209 in Lt.
     exists i. split; [ reflexivity | ]. pose proof (Int.unsigned_range i).
     rewrite Int.signed_eq_unsigned by (change Int.max_signed with 2147483647; lia).
@@ -499,11 +509,11 @@ Proof.
   destruct (all_ents_fit _ _ _ IE) as (_ & O0 & S0 & RB & RM & GS).
   destruct (Te _ _ _ IE) as (To & Tz).
   repeat match goal with H : bool_val _ _ _ = _ |- _ => clear H | H : eval_expr _ _ _ _ _ _ |- _ => clear H end.
-  match type of HK with exec_stmt _ _ _ ?le0 _ _ _ _ _ _ => set (le2 := le0) in * end.
-  assert (Hl3 : le2 ! memory._list = Some (Vptr ab Ptrofs.zero)) by (unfold le2; tget).
-  assert (Hi3 : le2 ! memory._index = Some (Vint i)) by (unfold le2; tget).
-  assert (Ht3 : le2 ! memory._table = Some (Vptr btab otab)) by (unfold le2; tget).
-  clearbody le2. clear Hl2 Hi2 Ht2.
+  match type of HK with exec_stmt _ _ _ ?le0 _ _ _ _ _ _ => set (lx2 := le0) in * end.
+  assert (Hl3 : lx2 ! memory._list = Some (Vptr ab Ptrofs.zero)) by (unfold lx2; tget).
+  assert (Hi3 : lx2 ! memory._index = Some (Vint i)) by (unfold lx2; tget).
+  assert (Ht3 : lx2 ! memory._table = Some (Vptr btab otab)) by (unfold lx2; tget).
+  clearbody lx2. clear Hl2 Hi2 Ht2.
   destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HK eq_refl) as (?tA & ?leA & ?mA & ?tB & HA1 & HB1). clear HK.
   (* addr = table->srcAddr + table->anim[index].offset *)
   destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HA1 eq_refl) as (?tA & ?leA & ?mA & ?tB & HA2 & HB2). clear HA1.
@@ -522,19 +532,19 @@ Proof.
   match goal with H : sem_binary_operation _ Oadd _ _ _ _ _ = Some _ |- _ => rename H into Hop end.
   assert (Ro' : 0 <= o <= Int.max_unsigned)
     by (pose proof (Int.unsigned_range (rnd16 (Int.repr s))); change Int.max_unsigned with 4294967295; lia).
-  assert (Ea : exists oa, v = Vptr bga oa /\ Ptrofs.unsigned oa = o).
+  match type of Hop with _ = Some ?vv => assert (Ea : exists oa, vv = Vptr bga oa /\ Ptrofs.unsigned oa = o) end.
   { eexists. split; [ cbn in Hop; injection Hop as <-; reflexivity | ].
     rewrite Ptrofs.add_zero_l. unfold ptrofs_of_int, Ptrofs.of_intu, Ptrofs.of_int.
     rewrite Int.unsigned_repr by exact Ro'.
     rewrite Ptrofs.mul_commut, Ptrofs.mul_one. apply Ptrofs.unsigned_repr.
     change Ptrofs.max_unsigned with Int.max_unsigned. exact Ro'. }
   clear Hop. destruct Ea as (oa & -> & Uoa).
-  match type of HB1 with exec_stmt _ _ _ ?le0 _ _ _ _ _ _ => set (le3 := le0) in * end.
-  assert (Hl4 : le3 ! memory._list = Some (Vptr ab Ptrofs.zero)) by (unfold le3; tget).
-  assert (Hi4 : le3 ! memory._index = Some (Vint i)) by (unfold le3; tget).
-  assert (Ht4 : le3 ! memory._table = Some (Vptr btab otab)) by (unfold le3; tget).
-  assert (Ha4 : le3 ! memory._addr = Some (Vptr bga oa)) by (unfold le3; tget).
-  clearbody le3. clear Hl3 Hi3 Ht3.
+  match type of HB1 with exec_stmt _ _ _ ?le0 _ _ _ _ _ _ => set (lx3 := le0) in * end.
+  assert (Hl4 : lx3 ! memory._list = Some (Vptr ab Ptrofs.zero)) by (unfold lx3; tget).
+  assert (Hi4 : lx3 ! memory._index = Some (Vint i)) by (unfold lx3; tget).
+  assert (Ht4 : lx3 ! memory._table = Some (Vptr btab otab)) by (unfold lx3; tget).
+  assert (Ha4 : lx3 ! memory._addr = Some (Vptr bga oa)) by (unfold lx3; tget).
+  clearbody lx3. clear Hl3 Hi3 Ht3.
   (* size = table->anim[index].size *)
   destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HB1 eq_refl) as (?tA & ?leA & ?mA & ?tB & HA2 & HB2). clear HB1.
   sset HA2.
@@ -549,15 +559,15 @@ Proof.
   match goal with Hx : exec_stmt _ _ _ _ _ (if ?b then _ else _) _ _ _ _ |- _ => rename Hx into HK; destruct b end;
     [ | inv HK; apply foot_refl ].
   repeat match goal with H : bool_val _ _ _ = _ |- _ => clear H | H : eval_expr _ _ _ _ _ _ |- _ => clear H end.
-  match type of HK with exec_stmt _ _ _ ?le0 _ _ _ _ _ _ => set (le4 := le0) in * end.
-  assert (Hl5 : le4 ! memory._list = Some (Vptr ab Ptrofs.zero)) by (unfold le4; tget).
-  assert (Ha5 : le4 ! memory._addr = Some (Vptr bga oa)) by (unfold le4; tget).
-  assert (Hs5 : le4 ! memory._size = Some (Vint (Int.repr s))) by (unfold le4; tget).
-  clearbody le4. clear Hl4 Hi4 Ht4 Ha4.
+  match type of HK with exec_stmt _ _ _ ?le0 _ _ _ _ _ _ => set (lx4 := le0) in * end.
+  assert (Hl5 : lx4 ! memory._list = Some (Vptr ab Ptrofs.zero)) by (unfold lx4; tget).
+  assert (Ha5 : lx4 ! memory._addr = Some (Vptr bga oa)) by (unfold lx4; tget).
+  assert (Hs5 : lx4 ! memory._size = Some (Vint (Int.repr s))) by (unfold lx4; tget).
+  clearbody lx4. clear Hl4 Hi4 Ht4 Ha4.
   destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HK eq_refl) as (?tA & ?leA & ?mA & ?tB & HA1 & HB1). clear HK.
   destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HA1 eq_refl) as (?tA & ?leA & ?mA & ?tB & HA2 & HB2). clear HA1.
   sset HA2. pl Hv memory._list 8 Mptr Hl5 L.
-  match type of L with Mem.loadv _ ?mm _ = _ => change (Mem.load Mptr mm ab 8 = Some v) in L end.
+  match type of L with Mem.loadv _ ?mm _ = Some ?vv => change (Mem.load Mptr mm ab 8 = Some vv) in L end.
   rewrite Hbuf0 in L. injection L as <-. clear Hv.
   (* dma_read(list->bufTarget, addr, addr + size) *)
   destruct (scall_evar_inv _ _ _ _ _ _ _ _ _ _ _ HB2 (PTree.gempty _ _) eq_refl)
@@ -577,11 +587,11 @@ Proof.
     first [ rewrite Ha5 in H | rewrite Hs5 in H | idtac ]; injection H as <- end.
   match goal with H : sem_binary_operation _ Oadd _ _ _ _ _ = Some _ |- _ => rename H into Hop end.
   assert (Rs : 0 <= s <= 1048576) by (unfold GA_SIZE in GS; lia).
-  assert (Ee : exists oe, v0 = Vptr bga oe /\ dma_n oa oe = rnd16 (Int.repr s)).
+  match type of Hop with _ = Some ?vv => assert (Ee : exists oe, vv = Vptr bga oe /\ dma_n oa oe = rnd16 (Int.repr s)) end.
   { eexists. split; [ cbn in Hop; injection Hop as <-; reflexivity | ].
     unfold dma_n, rnd16. do 2 f_equal.
     unfold ptrofs_of_int, Ptrofs.of_ints. rewrite Ptrofs.mul_commut, Ptrofs.mul_one.
-    rewrite (Ptrofs.add_commut oa), Ptrofs.sub_add_l, Ptrofs.sub_idem, Ptrofs.add_zero.
+    rewrite Ptrofs.sub_add_l, Ptrofs.sub_idem, Ptrofs.add_zero_l.
     rewrite Int.signed_repr by (change Int.min_signed with (-2147483648); change Int.max_signed with 2147483647; lia).
     unfold Ptrofs.divs. rewrite !Ptrofs.signed_repr
       by (change Ptrofs.min_signed with (-2147483648); change Ptrofs.max_signed with 2147483647; lia).
@@ -592,7 +602,7 @@ Proof.
   destruct (dma_read_gen lp Hlink Hfloor bga biom bmq brm Hga Hiom Hmq Hrm _ _ _ _ _ _ _ _ Hevl)
     as (_ & UO & SP & _).
   { rewrite En. lia. }
-  { rewrite En, Uoa. change Ptrofs.modulus with 4294967296. lia. }
+  { rewrite En. try rewrite Uoa. change Ptrofs.modulus with 4294967296. lia. }
   rewrite En in UO.
   match type of UO with Mem.unchanged_on _ ?ma ?mb => assert (F1 : foot Wl ma mb) end.
   { split; [ | exact SP ]. eapply Mem.unchanged_on_implies; [ exact UO | ].

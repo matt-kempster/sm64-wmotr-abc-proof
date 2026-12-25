@@ -6,10 +6,13 @@
 (*                                                                        *)
 (* c_sma answers set_mario_animation(m, anim) when m->animList is the     *)
 (* list global's address, m->marioObj is a region address, and the       *)
-(* list's bufTarget cell holds a pointer into the whole-block buffer      *)
-(* region, with 24 bytes of room.  That last one is a path fact           *)
-(* Fuser kB [bufTarget; &buffer region], not a known constant: the real   *)
-(* buffer comes from main_pool_alloc, at an offset nobody pins.          *)
+(* list's bufTarget cell holds the address of the buffer region: the      *)
+(* BUFSZ = 16384 bytes the game allocates, at an offset nobody pins.      *)
+(* That one is a path fact Fuser kB [bufTarget; &buffer region; dmaTable], *)
+(* which also says dmaTable points at the 209-entry DMA table; the table  *)
+(* itself is world memory (Fworld dmaTable TABSZ), so at the call it      *)
+(* still holds the frame start's entries, and every entry's size fits the *)
+(* buffer (AnimData.all_ents_fit).                                        *)
 (* Afterwards:                                                             *)
 (*   - the buffer region and the three DMA globals are clobbered (their   *)
 (*     contents are unknown);                                              *)
@@ -25,10 +28,10 @@
 From Coq Require Import ZArith List Lia.
 From compcert Require Import Coqlib Errors Maps AST Integers Floats Values Memory Events
   Globalenvs Ctypes Cop Clight ClightBigstep.
-From SM64.Generated Require mario memory.
+From SM64.Generated Require mario memory game_init.
 From SM64.Proofs Require Import Interp.SymExec2 MarioModel.LinkedTwelve MarioModel.RealFrameLinked
   MarioModel.OsDmaFloor WMotRRequiresA.WallExec WMotRRequiresA.AirWr
-  WMotRRequiresA.SmaFoot.
+  WMotRRequiresA.AnimData WMotRRequiresA.SmaFoot.
 Import ListNotations.
 
 Definition sreg (e : sentry) : positive := fst (fst (fst e)).
@@ -175,20 +178,25 @@ Definition sma_static_ok : bool :=
         r0_size R0 rbuf, r0_size R0 riom, r0_size R0 rmq, r0_size R0 rrm with
   | Some a, Some i, Some q, Some r, Some sb, Some si, Some sq, Some sr =>
       Pos.eqb a rl && Pos.eqb i riom && Pos.eqb q rmq && Pos.eqb r rrm
-      && Z.eqb sb Ptrofs.modulus && Z.eqb si SZ_IOMESG && Z.eqb sq SZ_MESGQ && Z.eqb sr 4
+      && Z.eqb sb BUFSZ && Z.eqb si SZ_IOMESG && Z.eqb sq SZ_MESGQ && Z.eqb sr 4
       && negb (Pos.eqb rbuf rl)
   | _, _, _, _, _, _, _, _ => false
   end.
 
-(* the list's bufTarget value s3 points into the buffer region's block with
-   24 bytes of room: a path fact Fuser kB [s3; &buffer region] (its meaning,
-   [HUB] below, is a premise of the soundness theorem; the walk's start
-   state proves it from the frame memory) *)
-Definition is_buf_fact (s3 : sval) (f : fact) : bool :=
+(* the list's bufTarget value s3 is the buffer region's address and its
+   dmaTable value s0 points at the DMA table: a path fact
+   Fuser kB [s3; &buffer region; s0] (its meaning, [sma_uf] below, is a
+   premise of the soundness theorem; the walk's start state proves it from
+   the frame memory) *)
+Definition is_buf_fact (s3 s0 : sval) (f : fact) : bool :=
   match f with
-  | Fuser k [a; Sptr r o] => Pos.eqb k kB && sbeq a s3 && Pos.eqb r rbuf && Ptrofs.eq o Ptrofs.zero
+  | Fuser k [a; Sptr r o; c] =>
+      Pos.eqb k kB && sbeq a s3 && Pos.eqb r rbuf && Ptrofs.eq o Ptrofs.zero && sbeq c s0
   | _ => false
   end.
+(* the table's bytes are the frame start's *)
+Definition is_tab_world (s0 : sval) (f : fact) : bool :=
+  match f with Fworld p n => sbeq p s0 && Z.eqb n TABSZ | _ => false end.
 
 Definition c_sma : xcontract :=
   fun args g =>
@@ -196,13 +204,14 @@ Definition c_sma : xcontract :=
   | Sptr rm om :: _ =>
       match sload nbase R0 kv g rm (Ptrofs.unsigned om + 160) Mint32,
             sload nbase R0 kv g rm (Ptrofs.unsigned om + 136) Mint32,
-            sload nbase R0 kv g rl 8 Mint32 with
-      | Some (Sptr rl' zl), Some (Sptr ro oo), Some s3 =>
+            sload nbase R0 kv g rl 8 Mint32, sload nbase R0 kv g rl 0 Mint32 with
+      | Some (Sptr rl' zl), Some (Sptr ro oo), Some s3, Some s0 =>
           match sload nbase R0 kv g ro (Ptrofs.unsigned oo + 60) Mint32 with
           | Some s60 =>
           if sma_static_ok && Pos.eqb rl' rl && Ptrofs.eq zl Ptrofs.zero
              && negb (loc_ptr nbase s60) && negb (existsb (Pos.eqb ro) (rl :: sma_cls))
-             && existsb (is_buf_fact s3) (g_pc g)
+             && existsb (is_buf_fact s3 s0) (g_pc g)
+             && negb (loc_ptr nbase s0) && existsb (is_tab_world s0) (g_pc g)
              && forallb (fun e => negb (existsb (Pos.eqb (sreg e)) sma_cls)) (g_sm g)
           then
             let g1 := gcl sma_cls g in
@@ -216,7 +225,7 @@ Definition c_sma : xcontract :=
           else None
           | None => None
           end
-      | _, _, _ => None
+      | _, _, _, _ => None
       end
   | _ => None
   end.
@@ -226,13 +235,14 @@ Definition c_smawa : xcontract :=
   | Sptr rm om :: _ =>
       match sload nbase R0 kv g rm (Ptrofs.unsigned om + 160) Mint32,
             sload nbase R0 kv g rm (Ptrofs.unsigned om + 136) Mint32,
-            sload nbase R0 kv g rl 8 Mint32 with
-      | Some (Sptr rl' zl), Some (Sptr ro oo), Some s3 =>
+            sload nbase R0 kv g rl 8 Mint32, sload nbase R0 kv g rl 0 Mint32 with
+      | Some (Sptr rl' zl), Some (Sptr ro oo), Some s3, Some s0 =>
           match sload nbase R0 kv g ro (Ptrofs.unsigned oo + 60) Mint32 with
           | Some s60 =>
           if sma_static_ok && Pos.eqb rl' rl && Ptrofs.eq zl Ptrofs.zero
              && negb (loc_ptr nbase s60) && negb (existsb (Pos.eqb ro) (rl :: sma_cls))
-             && existsb (is_buf_fact s3) (g_pc g)
+             && existsb (is_buf_fact s3 s0) (g_pc g)
+             && negb (loc_ptr nbase s0) && existsb (is_tab_world s0) (g_pc g)
              && forallb (fun e => negb (existsb (Pos.eqb (sreg e)) sma_cls)) (g_sm g)
           then
             let g1 := gcl sma_cls g in
@@ -246,7 +256,7 @@ Definition c_smawa : xcontract :=
           else None
           | None => None
           end
-      | _, _, _ => None
+      | _, _, _, _ => None
       end
   | _ => None
   end.
@@ -280,12 +290,6 @@ Proof.
   rewrite Ptrofs.unsigned_repr; [reflexivity | unfold Ptrofs.max_unsigned; lia].
 Qed.
 
-Lemma base_full : forall p, Ptrofs.unsigned p + Ptrofs.modulus <= Ptrofs.modulus -> p = Ptrofs.zero.
-Proof.
-  intros p H. pose proof (Ptrofs.unsigned_range p).
-  rewrite <- (Ptrofs.repr_unsigned p). replace (Ptrofs.unsigned p) with 0 by lia. reflexivity.
-Qed.
-
 Lemma ws_lst_np : forallb (fun c => chunk_np (snd c)) ws_lst = true.
 Proof. reflexivity. Qed.
 Lemma ws_obj_nd : NoDup (map fst ws_obj).
@@ -307,6 +311,14 @@ Qed.
 Lemma ws_obj2_nd : NoDup (map fst ws_obj2).
 Proof. apply znodup_ok. reflexivity. Qed.
 
+(* the fact's meaning: bufTarget IS the region's address, with BUFSZ bytes
+   of room, and dmaTable points at the 209-entry table *)
+Definition sma_uf (ge : genv) (m0 : mem) (vs : list (option val)) : Prop :=
+  exists b o btab otab bga,
+    vs = [Some (Vptr b o); Some (Vptr b o); Some (Vptr btab otab)]
+    /\ Ptrofs.unsigned o + BUFSZ < Ptrofs.modulus /\ Ptrofs.unsigned otab + TABSZ <= Ptrofs.modulus
+    /\ Genv.find_symbol ge game_init._gMarioAnims = Some bga /\ tab_all m0 btab otab bga.
+
 Section SND.
 Variable lp : Clight.program.
 Hypothesis Hlink : linked12 lp.
@@ -322,12 +334,41 @@ Variable gp : meminj.
 Hypothesis gp_old : forall b x, gp b = Some x -> Plt b (Mem.nextblock m0).
 Hypothesis m0_closed : forall ch b z v, gp b <> None -> Mem.load ch m0 b z = Some v -> val_old gp v.
 Variables rl rbuf riom rmq rrm kB : positive.
-(* the buffer fact's meaning: two pointers into one block, the first with
-   24 bytes of room *)
-Hypothesis HUB : forall vs, uf kB vs ->
-  exists b o o2, vs = [Some (Vptr b o); Some (Vptr b o2)] /\ Ptrofs.unsigned o + 24 <= Ptrofs.modulus.
+Hypothesis HUB : forall vs, uf kB vs -> sma_uf G m0 vs.
 
 Local Notation MM := (MMg G nbase R0 gtab kv m0 uf gp).
+
+Lemma den_reg : forall E r, den G m0 E (Sptr r Ptrofs.zero) = Some (Vptr (e_blk E r) (e_base E r)).
+Proof. intros E r. cbn [SymExec2.den]. rewrite Ptrofs.add_zero. reflexivity. Qed.
+
+(* the table, at the call: the frame start's *)
+Lemma tab_now : forall E m g s0 btab otab bga,
+  MM E m g -> In (Fworld s0 TABSZ) (g_pc g) -> den G m0 E s0 = Some (Vptr btab otab) ->
+  sok nbase (g_nx g) s0 -> loc_ptr nbase s0 = false ->
+  Ptrofs.unsigned otab + TABSZ <= Ptrofs.modulus ->
+  tab_all m0 btab otab bga -> tab_all m btab otab bga.
+Proof.
+  intros E m g s0 btab otab bga MMh If D SK LP B (T1 & T2 & T3).
+  assert (TS : TABSZ = 1680) by reflexivity.
+  assert (KP : forall k, 0 <= k -> k + 4 <= TABSZ ->
+            Mem.load Mint32 m btab (Ptrofs.unsigned otab + k) = Mem.load Mint32 m0 btab (Ptrofs.unsigned otab + k)).
+  { intros k K0 K1.
+    assert (W : wload g s0 k Mint32 = Some (Swld s0 k Mint32)).
+    { unfold wload. replace (world_ok (g_pc g) s0 k Mint32) with true; [reflexivity |].
+      symmetry. unfold world_ok. apply existsb_exists. exists (Fworld s0 TABSZ). split; [exact If |].
+      cbv beta iota. unfold sbeq. destruct (sval_eq s0 s0) as [_ | N]; [| congruence].
+      change (size_chunk Mint32) with 4. apply andb_true_iff. split; [apply Z.leb_le | apply Z.leb_le]; lia. }
+    destruct (wload_sound G nbase R0 gtab kv m0 uf gp E m g s0 k Mint32 _ btab otab MMh W D SK
+                (sok_dold nbase _ _ SK LP)) as (L & _).
+    cbn [SymExec2.den] in L. rewrite D in L. pose proof (Ptrofs.unsigned_range otab).
+    rewrite uadd in L by lia. exact L. }
+  split; [| split].
+  - rewrite <- T1. replace (Ptrofs.unsigned otab) with (Ptrofs.unsigned otab + 0) by lia. apply KP; lia.
+  - rewrite <- T2. apply KP; lia.
+  - intros j o s I. destruct (T3 j o s I) as (A1 & A2).
+    destruct (all_ents_fit _ _ _ I) as (R & _). unfold ANIM_COUNT in R.
+    rewrite <- A1, <- A2. rewrite <- !Z.add_assoc. split; apply KP; lia.
+Qed.
 
 (* THE CONTRACT for set_mario_animation is sound *)
 Theorem c_sma_sound : forall args g cps E m vargs t m' vres,
@@ -346,12 +387,15 @@ Proof.
     [| destruct s1; discriminate Hc].
   destruct (sload nbase R0 kv g rl 8 Mint32) as [s3 |] eqn:L3;
     [| destruct s1, s2; discriminate Hc].
+  destruct (sload nbase R0 kv g rl 0 Mint32) as [s0 |] eqn:L0;
+    [| destruct s1 as [ | ? ? | | | | | | | | ], s2; discriminate Hc].
   destruct s1 as [ | rl' zl | | | | | | | | ]; try discriminate Hc.
   destruct s2 as [ | ro oo | | | | | | | | ]; try discriminate Hc.
   destruct (sload nbase R0 kv g ro (Ptrofs.unsigned oo + 60) Mint32) as [s60 |] eqn:L60; [| discriminate Hc].
   destruct (sma_static_ok R0 gtab rl rbuf riom rmq rrm && Pos.eqb rl' rl && Ptrofs.eq zl Ptrofs.zero
             && negb (loc_ptr nbase s60) && negb (existsb (Pos.eqb ro) (rl :: sma_cls rbuf riom rmq rrm))
-            && existsb (is_buf_fact rbuf kB s3) (g_pc g)
+            && existsb (is_buf_fact rbuf kB s3 s0) (g_pc g)
+            && negb (loc_ptr nbase s0) && existsb (is_tab_world s0) (g_pc g)
             && forallb (fun e => negb (existsb (Pos.eqb (sreg e)) (sma_cls rbuf riom rmq rrm))) (g_sm g))
     eqn:CK; [| discriminate Hc].
   set (g1 := gcl (sma_cls rbuf riom rmq rrm) g) in Hc.
@@ -360,10 +404,11 @@ Proof.
   set (l := wentries ro (Ptrofs.unsigned oo) (g_nx g1) ws_obj ++ wentries rl 0 (g_nx g2) ws_lst) in Hc.
   destruct (sstores nbase R0 g3 l) as [g' |] eqn:S; [| discriminate Hc].
   injection Hc as <-.
-  apply andb_true_iff in CK as [CK NCLb]. apply andb_true_iff in CK as [CK Hbf].
+  apply andb_true_iff in CK as [CK NCLb]. apply andb_true_iff in CK as [CK Htw].
+  apply andb_true_iff in CK as [CK NL0]. apply andb_true_iff in CK as [CK Hbf].
   apply andb_true_iff in CK as [CK NRO]. apply andb_true_iff in CK as [CK NL60].
   apply andb_true_iff in CK as [CK Ezl].
-  apply negb_true_iff in NL60, NRO.
+  apply negb_true_iff in NL60, NRO, NL0.
   apply andb_true_iff in CK as [ST Erl].
   apply Pos.eqb_eq in Erl. subst rl'.
   pose proof (Ptrofs.eq_spec zl Ptrofs.zero) as Zl. rewrite Ezl in Zl. subst zl.
@@ -385,20 +430,28 @@ Proof.
   destruct (A4 _ _ Gi) as (_ & Bi & Hiom).
   destruct (A4 _ _ Gq) as (_ & Bq & Hmq).
   destruct (A4 _ _ Gr) as (_ & Br & Hrm).
-  assert (Bb : e_base E rbuf = Ptrofs.zero) by (apply base_full; exact (proj2 (proj2 (A2 _ _ Sb)))).
   (* the buffer pointer, from the path fact *)
   apply existsb_exists in Hbf as (f & If & Hf).
   destruct f as [ | | | k fargs]; cbn [is_buf_fact] in Hf; try discriminate Hf.
-  destruct fargs as [| a [| sp [| ]]]; try (cbv iota in Hf; discriminate Hf); try (destruct sp; discriminate Hf).
+  destruct fargs as [| a [| sp [| c [| ]]]]; try (cbv iota in Hf; discriminate Hf); try (destruct sp; discriminate Hf).
   destruct sp as [ | rb ob | | | | | | | | ]; try (cbv iota in Hf; discriminate Hf).
-  repeat rewrite andb_true_iff in Hf. destruct Hf as [[[Ek Ea3] Erb] Eob].
+  repeat rewrite andb_true_iff in Hf. destruct Hf as [[[[Ek Ea3] Erb] Eob] Ec0].
   apply Pos.eqb_eq in Ek, Erb. subst k rb.
   unfold sbeq in Ea3. destruct (sval_eq a s3) as [-> |]; [| discriminate Ea3].
   pose proof (Ptrofs.eq_spec ob Ptrofs.zero) as Zob. rewrite Eob in Zob. subst ob.
   pose proof MMh as (_ & _ & _ & _ & _ & _ & PCh & _).
   destruct (PCh _ If) as [_ FH]. cbn [fact_holds map] in FH.
-  destruct (HUB _ FH) as (bb & ot & o2 & Evs & Hot).
-  cbn [SymExec2.den] in Evs. injection Evs as Dbuf Ebb _. subst bb.
+  unfold sbeq in Ec0. destruct (sval_eq c s0) as [-> |]; [| discriminate Ec0].
+  destruct (HUB _ FH) as (bb & ot & btab & otab & bga & Evs & Hot & Hotab & Hga & TA0).
+  rewrite (den_reg E rbuf) in Evs.
+  injection Evs as Dbuf Ebb Bb Dtab. subst bb.
+  apply existsb_exists in Htw as (f & Ifw & Hf).
+  destruct f as [ | p n | | ]; cbn [is_tab_world] in Hf; try discriminate Hf.
+  apply andb_true_iff in Hf as [Ep En]. apply Z.eqb_eq in En. subst n.
+  unfold sbeq in Ep. destruct (sval_eq p s0) as [-> |]; [| discriminate Ep].
+  destruct (sload_sound G nbase R0 gtab kv (fun _ => None) (fun _ => false) m0 uf gp gp_old _ _ _ _ _ _ _ MMh L0)
+    as (LD0 & SK0).
+  pose proof (tab_now E m g s0 btab otab bga MMh Ifw Dtab SK0 NL0 Hotab TA0) as Htab.
   (* the arguments *)
   inversion HF as [| a v rest' vrest [Dp _] HF']; subst.
   cbn [SymExec2.den] in Dp. injection Dp as <-.
@@ -435,13 +488,12 @@ Proof.
     cbn [SymExec2.den] in LD2. unfold addr in LD2. rewrite <- LD2. f_equal. lia. }
   assert (Hbuf : Mem.load Mptr m (e_blk E rl) 8 = Some (Vptr (e_blk E rbuf) ot)).
   { unfold addr in LD3. rewrite Bl in LD3. rewrite Dbuf in LD3. exact LD3. }
-  (* the list region has a size; the buffer is another block *)
+  (* the list region has a size *)
   assert (Ilst : In (rl, 0 + 6, Mint16signed, Sfresh (Pos.succ (g_nx g2))) l).
   { apply in_or_app. right. right. left. reflexivity. }
   destruct (inb_spec nbase R0 _ _ _ _ (IB _ Ilst)) as [(_ & szl & Szl & _ & Ol) | (NP & _)]; [| contradiction]; cbn [fst snd] in Szl, Ol.
-  assert (Hbt_ab : e_blk E rbuf <> e_blk E rl).
-  { destruct (A3 _ _ _ _ Sb Szl NE) as [B | [B | B]]; [exact B | |]; rewrite ?Bb, ?Bl in B; change (Ptrofs.unsigned Ptrofs.zero) with 0 in B; pose proof Ptrofs.modulus_pos;
-      change (size_chunk Mint16signed) with 2 in Ol; lia. }
+  assert (Htp : Mem.load Mptr m (e_blk E rl) 0 = Some (Vptr btab otab)).
+  { unfold addr in LD0. rewrite Bl in LD0. rewrite Dtab in LD0. exact LD0. }
   (* the object window fits *)
   assert (Iob : In (ro, Ptrofs.unsigned oo + 74, Mint16signed,
                     Sfresh (Pos.succ (Pos.succ (Pos.succ (Pos.succ (Pos.succ (g_nx g1))))))) l).
@@ -454,9 +506,9 @@ Proof.
   (* THE FOOTPRINT *)
   destruct (sma_foot lp Hlink Hfloor (e_blk E rl) (e_blk E rbuf) (e_blk E riom) (e_blk E rmq) (e_blk E rrm) ot
               Hab Hiom Hmq Hrm m (e_blk E rm) (Ptrofs.add (e_base E rm) om)
-              (e_blk E ro) (Ptrofs.add (e_base E ro) oo) Hal Hmo Hbuf Hbt_ab Hot Hoo v2 t m' vres Hev)
+              (e_blk E ro) (Ptrofs.add (e_base E ro) oo) Hal Hmo Hbuf btab bga otab Htp Hga Htab Hotab Hot Hoo v2 t m' vres Hev)
     as (NPr & FT0).
-  assert (FT : foot (Wa (e_blk E rl) (e_blk E rbuf) (e_blk E riom) (e_blk E rmq) (e_blk E rrm)
+  assert (FT : foot (Wa (e_blk E rl) (e_blk E rbuf) (e_blk E riom) (e_blk E rmq) (e_blk E rrm) ot
                         (e_blk E ro) (Ptrofs.add (e_base E ro) oo)) m m').
   { destruct FT0 as [F | (F & _)]; [| exact F]. eapply foot_mono; [| exact F]. intros b z W. left. exact W. }
   destruct FT as (U & NBm & PP).
@@ -480,19 +532,19 @@ Proof.
       destruct (inb_abs G nbase R0 gtab kv m0 uf gp _ _ _ _ _ _ MMh IB60) as (_ & _ & Q60).
       unfold addr in Q60. change (size_chunk Mint32) with 4 in Q60.
       assert (NW : forall i, base_o + 60 <= i < base_o + 60 + size_chunk Mint32 ->
-                 ~ Wl (e_blk E rl) (e_blk E rbuf) (e_blk E riom) (e_blk E rmq) (e_blk E rrm) bo i).
+                 ~ Wl (e_blk E rl) (e_blk E rbuf) (e_blk E riom) (e_blk E rmq) (e_blk E rrm) ot bo i).
       { intros i Hi Wi. change (size_chunk Mint32) with 4 in Hi.
         assert (DJ : forall rc szc, (rc = rl \/ In rc (sma_cls rbuf riom rmq rrm)) -> r0_size R0 rc = Some szc ->
-                  e_base E rc = Ptrofs.zero -> bo <> e_blk E rc \/ szc <= base_o).
-        { intros rc szc Hrc Szc Bz.
+                  bo <> e_blk E rc \/ Ptrofs.unsigned (e_base E rc) + szc <= base_o
+                  \/ base_o + 64 <= Ptrofs.unsigned (e_base E rc)).
+        { intros rc szc Hrc Szc.
           assert (NE' : ro <> rc).
           { intros ->. assert (X : existsb (Pos.eqb rc) (rl :: sma_cls rbuf riom rmq rrm) = true)
               by (apply existsb_exists; exists rc; split; [destruct Hrc as [-> | Hrc]; [left; reflexivity | right; exact Hrc] | apply Pos.eqb_refl]).
             congruence. }
           destruct (inb_spec nbase R0 _ _ _ _ IB60) as [(Lo & szo & Szo & O1 & O2) | (NPo & INo & _)].
           - destruct (A3 _ _ _ _ Szo Szc NE') as [B | [B | B]]; [left; exact B | |];
-              rewrite Bz in B; change (Ptrofs.unsigned Ptrofs.zero) with 0 in B;
-              change (size_chunk Mint32) with 4 in O2; unfold base_o; lia.
+              change (size_chunk Mint32) with 4 in O2; unfold base_o; right; [right | left]; lia.
           - left. intros Eb. pose proof MMh as (_ & _ & _ & _ & _ & _ & _ & LOC & _).
             destruct (LOC ro INo) as (_ & _ & _ & NP & _).
             destruct (A2 rc szc Szc) as (Lc & _).
@@ -500,11 +552,16 @@ Proof.
             apply NP. unfold bo in Eb. rewrite Eb. exact (gp_old _ _ Gx). }
         unfold Wl, Wd, SZ_IOMESG, SZ_MESGQ in Wi.
         destruct Wi as [[Wi | [Wi | [Wi | Wi]]] | Wi]; destruct Wi as [Eb Wi].
-        - destruct (DJ rbuf _ ltac:(right; left; reflexivity) Sb Bb) as [X | X]; [congruence | lia].
-        - destruct (DJ riom _ ltac:(right; right; left; reflexivity) Si Bi) as [X | X]; [congruence | lia].
-        - destruct (DJ rmq _ ltac:(right; right; right; left; reflexivity) Sq Bq) as [X | X]; [congruence | lia].
-        - destruct (DJ rrm _ ltac:(right; right; right; right; left; reflexivity) Sr Br) as [X | X]; [congruence | lia].
-        - destruct (DJ rl _ ltac:(left; reflexivity) Szl Bl) as [X | X]; [congruence |].
+        - pose proof (DJ rbuf _ ltac:(right; left; reflexivity) Sb) as X; rewrite Bb in X; try rewrite Ptrofs.unsigned_zero in X;
+          destruct X as [X | X]; [congruence | lia].
+        - pose proof (DJ riom _ ltac:(right; right; left; reflexivity) Si) as X; rewrite Bi in X; try rewrite Ptrofs.unsigned_zero in X;
+          destruct X as [X | X]; [congruence | lia].
+        - pose proof (DJ rmq _ ltac:(right; right; right; left; reflexivity) Sq) as X; rewrite Bq in X; try rewrite Ptrofs.unsigned_zero in X;
+          destruct X as [X | X]; [congruence | lia].
+        - pose proof (DJ rrm _ ltac:(right; right; right; right; left; reflexivity) Sr) as X; rewrite Br in X; try rewrite Ptrofs.unsigned_zero in X;
+          destruct X as [X | X]; [congruence | lia].
+        - pose proof (DJ rl _ ltac:(left; reflexivity) Szl) as X; rewrite Bl in X; try rewrite Ptrofs.unsigned_zero in X;
+          destruct X as [X | X]; [congruence |].
           change (size_chunk Mint16signed) with 2 in Ol. lia. }
       rewrite (Mem.load_unchanged_on_1 _ m m' Mint32 bo (base_o + 60) U0) in Lv;
         [ | exact (inb_valid nbase R0 G gtab kv m0 uf gp gp_old _ _ _ _ _ _ MMh IB60) | exact NW ].
@@ -543,18 +600,22 @@ Proof.
       unfold addr in X. rewrite EB, EBs, Bl in X. change (size_chunk Mint16signed) with 2 in X.
       change (Ptrofs.unsigned Ptrofs.zero) with 0 in X. lia. }
     assert (KC : forall rc sz, In rc (sma_cls rbuf riom rmq rrm) -> r0_size R0 rc = Some sz ->
-              e_base E rc = Ptrofs.zero ->
-              e_blk E rc <> b \/ sz <= z \/ z + size_chunk ch <= 0).
-    { intros rc sz Ic Sz Bz. pose proof (C rc Ic) as X. unfold rng_disj in X. rewrite Sz, EB, EBs, Bz in X.
+              e_blk E rc <> b \/ Ptrofs.unsigned (e_base E rc) + sz <= z
+              \/ z + size_chunk ch <= Ptrofs.unsigned (e_base E rc)).
+    { intros rc sz Ic Sz. pose proof (C rc Ic) as X. unfold rng_disj in X. rewrite Sz, EB, EBs in X.
       exact X. }
     pose proof (size_chunk_pos ch).
     eapply Mem.load_unchanged_on_1; [exact U | exact V |].
     intros i Hi Wi. unfold Wa, Wl, Wd, AIc, SZ_IOMESG, SZ_MESGQ in Wi.
     destruct Wi as [[[Wi | [Wi | [Wi | Wi]]] | Wi] | Wi].
-    - destruct Wi as [-> Wi]. destruct (KC rbuf _ ltac:(left; reflexivity) Sb Bb) as [X | X]; [congruence | lia].
-    - destruct Wi as [-> Wi]. destruct (KC riom _ ltac:(right; left; reflexivity) Si Bi) as [X | X]; [congruence | lia].
-    - destruct Wi as [-> Wi]. destruct (KC rmq _ ltac:(right; right; left; reflexivity) Sq Bq) as [X | X]; [congruence | lia].
-    - destruct Wi as [-> Wi]. destruct (KC rrm _ ltac:(right; right; right; left; reflexivity) Sr Br) as [X | X]; [congruence | lia].
+    - destruct Wi as [-> Wi]. pose proof (KC rbuf _ ltac:(left; reflexivity) Sb) as X; rewrite Bb in X; try rewrite Ptrofs.unsigned_zero in X;
+      destruct X as [X | X]; [congruence | lia].
+    - destruct Wi as [-> Wi]. pose proof (KC riom _ ltac:(right; left; reflexivity) Si) as X; rewrite Bi in X; try rewrite Ptrofs.unsigned_zero in X;
+      destruct X as [X | X]; [congruence | lia].
+    - destruct Wi as [-> Wi]. pose proof (KC rmq _ ltac:(right; right; left; reflexivity) Sq) as X; rewrite Bq in X; try rewrite Ptrofs.unsigned_zero in X;
+      destruct X as [X | X]; [congruence | lia].
+    - destruct Wi as [-> Wi]. pose proof (KC rrm _ ltac:(right; right; right; left; reflexivity) Sr) as X; rewrite Br in X; try rewrite Ptrofs.unsigned_zero in X;
+      destruct X as [X | X]; [congruence | lia].
     - destruct Wi as [-> Wi].
       destruct (KL 4 ltac:(left; reflexivity)) as [X | X]; [congruence |].
       destruct (KL 6 ltac:(right; left; reflexivity)) as [Y | Y]; [congruence | lia].
@@ -624,12 +685,15 @@ Proof.
     [| destruct s1; discriminate Hc].
   destruct (sload nbase R0 kv g rl 8 Mint32) as [s3 |] eqn:L3;
     [| destruct s1, s2; discriminate Hc].
+  destruct (sload nbase R0 kv g rl 0 Mint32) as [s0 |] eqn:L0;
+    [| destruct s1 as [ | ? ? | | | | | | | | ], s2; discriminate Hc].
   destruct s1 as [ | rl' zl | | | | | | | | ]; try discriminate Hc.
   destruct s2 as [ | ro oo | | | | | | | | ]; try discriminate Hc.
   destruct (sload nbase R0 kv g ro (Ptrofs.unsigned oo + 60) Mint32) as [s60 |] eqn:L60; [| discriminate Hc].
   destruct (sma_static_ok R0 gtab rl rbuf riom rmq rrm && Pos.eqb rl' rl && Ptrofs.eq zl Ptrofs.zero
             && negb (loc_ptr nbase s60) && negb (existsb (Pos.eqb ro) (rl :: sma_cls rbuf riom rmq rrm))
-            && existsb (is_buf_fact rbuf kB s3) (g_pc g)
+            && existsb (is_buf_fact rbuf kB s3 s0) (g_pc g)
+            && negb (loc_ptr nbase s0) && existsb (is_tab_world s0) (g_pc g)
             && forallb (fun e => negb (existsb (Pos.eqb (sreg e)) (sma_cls rbuf riom rmq rrm))) (g_sm g))
     eqn:CK; [| discriminate Hc].
   set (g1 := gcl (sma_cls rbuf riom rmq rrm) g) in Hc.
@@ -638,10 +702,11 @@ Proof.
   set (l := wentries ro (Ptrofs.unsigned oo) (g_nx g1) ws_obj2 ++ wentries rl 0 (g_nx g2) ws_lst) in Hc.
   destruct (sstores nbase R0 g3 l) as [g' |] eqn:S; [| discriminate Hc].
   injection Hc as <-.
-  apply andb_true_iff in CK as [CK NCLb]. apply andb_true_iff in CK as [CK Hbf].
+  apply andb_true_iff in CK as [CK NCLb]. apply andb_true_iff in CK as [CK Htw].
+  apply andb_true_iff in CK as [CK NL0]. apply andb_true_iff in CK as [CK Hbf].
   apply andb_true_iff in CK as [CK NRO]. apply andb_true_iff in CK as [CK NL60].
   apply andb_true_iff in CK as [CK Ezl].
-  apply negb_true_iff in NL60, NRO.
+  apply negb_true_iff in NL60, NRO, NL0.
   apply andb_true_iff in CK as [ST Erl].
   apply Pos.eqb_eq in Erl. subst rl'.
   pose proof (Ptrofs.eq_spec zl Ptrofs.zero) as Zl. rewrite Ezl in Zl. subst zl.
@@ -663,20 +728,28 @@ Proof.
   destruct (A4 _ _ Gi) as (_ & Bi & Hiom).
   destruct (A4 _ _ Gq) as (_ & Bq & Hmq).
   destruct (A4 _ _ Gr) as (_ & Br & Hrm).
-  assert (Bb : e_base E rbuf = Ptrofs.zero) by (apply base_full; exact (proj2 (proj2 (A2 _ _ Sb)))).
   (* the buffer pointer, from the path fact *)
   apply existsb_exists in Hbf as (f & If & Hf).
   destruct f as [ | | | k fargs]; cbn [is_buf_fact] in Hf; try discriminate Hf.
-  destruct fargs as [| a [| sp [| ]]]; try (cbv iota in Hf; discriminate Hf); try (destruct sp; discriminate Hf).
+  destruct fargs as [| a [| sp [| c [| ]]]]; try (cbv iota in Hf; discriminate Hf); try (destruct sp; discriminate Hf).
   destruct sp as [ | rb ob | | | | | | | | ]; try (cbv iota in Hf; discriminate Hf).
-  repeat rewrite andb_true_iff in Hf. destruct Hf as [[[Ek Ea3] Erb] Eob].
+  repeat rewrite andb_true_iff in Hf. destruct Hf as [[[[Ek Ea3] Erb] Eob] Ec0].
   apply Pos.eqb_eq in Ek, Erb. subst k rb.
   unfold sbeq in Ea3. destruct (sval_eq a s3) as [-> |]; [| discriminate Ea3].
   pose proof (Ptrofs.eq_spec ob Ptrofs.zero) as Zob. rewrite Eob in Zob. subst ob.
   pose proof MMh as (_ & _ & _ & _ & _ & _ & PCh & _).
   destruct (PCh _ If) as [_ FH]. cbn [fact_holds map] in FH.
-  destruct (HUB _ FH) as (bb & ot & o2 & Evs & Hot).
-  cbn [SymExec2.den] in Evs. injection Evs as Dbuf Ebb _. subst bb.
+  unfold sbeq in Ec0. destruct (sval_eq c s0) as [-> |]; [| discriminate Ec0].
+  destruct (HUB _ FH) as (bb & ot & btab & otab & bga & Evs & Hot & Hotab & Hga & TA0).
+  rewrite (den_reg E rbuf) in Evs.
+  injection Evs as Dbuf Ebb Bb Dtab. subst bb.
+  apply existsb_exists in Htw as (f & Ifw & Hf).
+  destruct f as [ | p n | | ]; cbn [is_tab_world] in Hf; try discriminate Hf.
+  apply andb_true_iff in Hf as [Ep En]. apply Z.eqb_eq in En. subst n.
+  unfold sbeq in Ep. destruct (sval_eq p s0) as [-> |]; [| discriminate Ep].
+  destruct (sload_sound G nbase R0 gtab kv (fun _ => None) (fun _ => false) m0 uf gp gp_old _ _ _ _ _ _ _ MMh L0)
+    as (LD0 & SK0).
+  pose proof (tab_now E m g s0 btab otab bga MMh Ifw Dtab SK0 NL0 Hotab TA0) as Htab.
   (* the arguments *)
   inversion HF as [| a v rest' vrest [Dp _] HF']; subst.
   cbn [SymExec2.den] in Dp. injection Dp as <-.
@@ -713,13 +786,12 @@ Proof.
     cbn [SymExec2.den] in LD2. unfold addr in LD2. rewrite <- LD2. f_equal. lia. }
   assert (Hbuf : Mem.load Mptr m (e_blk E rl) 8 = Some (Vptr (e_blk E rbuf) ot)).
   { unfold addr in LD3. rewrite Bl in LD3. rewrite Dbuf in LD3. exact LD3. }
-  (* the list region has a size; the buffer is another block *)
+  (* the list region has a size *)
   assert (Ilst : In (rl, 0 + 6, Mint16signed, Sfresh (Pos.succ (g_nx g2))) l).
   { apply in_or_app. right. right. left. reflexivity. }
   destruct (inb_spec nbase R0 _ _ _ _ (IB _ Ilst)) as [(_ & szl & Szl & _ & Ol) | (NP & _)]; [| contradiction]; cbn [fst snd] in Szl, Ol.
-  assert (Hbt_ab : e_blk E rbuf <> e_blk E rl).
-  { destruct (A3 _ _ _ _ Sb Szl NE) as [B | [B | B]]; [exact B | |]; rewrite ?Bb, ?Bl in B; change (Ptrofs.unsigned Ptrofs.zero) with 0 in B; pose proof Ptrofs.modulus_pos;
-      change (size_chunk Mint16signed) with 2 in Ol; lia. }
+  assert (Htp : Mem.load Mptr m (e_blk E rl) 0 = Some (Vptr btab otab)).
+  { unfold addr in LD0. rewrite Bl in LD0. rewrite Dtab in LD0. exact LD0. }
   (* the object window fits *)
   assert (Iob : In (ro, Ptrofs.unsigned oo + 74, Mint16signed,
                     Sfresh (Pos.succ (Pos.succ (Pos.succ (Pos.succ (Pos.succ (Pos.succ (Pos.succ (Pos.succ (g_nx g1)))))))))) l).
@@ -732,9 +804,9 @@ Proof.
   (* THE FOOTPRINT *)
   destruct (smaa_foot lp Hlink Hfloor (e_blk E rl) (e_blk E rbuf) (e_blk E riom) (e_blk E rmq) (e_blk E rrm) ot
               Hab Hiom Hmq Hrm m (e_blk E rm) (Ptrofs.add (e_base E rm) om)
-              (e_blk E ro) (Ptrofs.add (e_base E ro) oo) Hal Hmo Hbuf Hbt_ab Hot Hoo v2 v3 t m' vres Hev)
+              (e_blk E ro) (Ptrofs.add (e_base E ro) oo) Hal Hmo Hbuf btab bga otab Htp Hga Htab Hotab Hot Hoo v2 v3 t m' vres Hev)
     as (NPr & FT0).
-  assert (FT : foot (Wa2 (e_blk E rl) (e_blk E rbuf) (e_blk E riom) (e_blk E rmq) (e_blk E rrm)
+  assert (FT : foot (Wa2 (e_blk E rl) (e_blk E rbuf) (e_blk E riom) (e_blk E rmq) (e_blk E rrm) ot
                         (e_blk E ro) (Ptrofs.add (e_base E ro) oo)) m m').
   { destruct FT0 as [F | (F & _)]; [| exact F]. eapply foot_mono; [| exact F].
     intros b z [W | (Eb & Wz)]; [left; exact W | right; split; [exact Eb | lia]]. }
@@ -759,22 +831,22 @@ Proof.
       destruct (inb_abs G nbase R0 gtab kv m0 uf gp _ _ _ _ _ _ MMh IB60) as (_ & _ & Q60).
       unfold addr in Q60. change (size_chunk Mint32) with 4 in Q60.
       assert (NW : forall i, base_o + 60 <= i < base_o + 60 + size_chunk Mint32 ->
-                 ~ Wl72 (e_blk E rl) (e_blk E rbuf) (e_blk E riom) (e_blk E rmq) (e_blk E rrm)
+                 ~ Wl72 (e_blk E rl) (e_blk E rbuf) (e_blk E riom) (e_blk E rmq) (e_blk E rrm) ot
                      bo (Ptrofs.add (e_base E ro) oo) bo i).
       { intros i Hi Wi0. change (size_chunk Mint32) with 4 in Hi.
         destruct Wi0 as [Wi | (_ & Wi)];
           [ | rewrite UO in Wi; fold base_o in Wi; lia ].
         assert (DJ : forall rc szc, (rc = rl \/ In rc (sma_cls rbuf riom rmq rrm)) -> r0_size R0 rc = Some szc ->
-                  e_base E rc = Ptrofs.zero -> bo <> e_blk E rc \/ szc <= base_o).
-        { intros rc szc Hrc Szc Bz.
+                  bo <> e_blk E rc \/ Ptrofs.unsigned (e_base E rc) + szc <= base_o
+                  \/ base_o + 64 <= Ptrofs.unsigned (e_base E rc)).
+        { intros rc szc Hrc Szc.
           assert (NE' : ro <> rc).
           { intros ->. assert (X : existsb (Pos.eqb rc) (rl :: sma_cls rbuf riom rmq rrm) = true)
               by (apply existsb_exists; exists rc; split; [destruct Hrc as [-> | Hrc]; [left; reflexivity | right; exact Hrc] | apply Pos.eqb_refl]).
             congruence. }
           destruct (inb_spec nbase R0 _ _ _ _ IB60) as [(Lo & szo & Szo & O1 & O2) | (NPo & INo & _)].
           - destruct (A3 _ _ _ _ Szo Szc NE') as [B | [B | B]]; [left; exact B | |];
-              rewrite Bz in B; change (Ptrofs.unsigned Ptrofs.zero) with 0 in B;
-              change (size_chunk Mint32) with 4 in O2; unfold base_o; lia.
+              change (size_chunk Mint32) with 4 in O2; unfold base_o; right; [right | left]; lia.
           - left. intros Eb. pose proof MMh as (_ & _ & _ & _ & _ & _ & _ & LOC & _).
             destruct (LOC ro INo) as (_ & _ & _ & NP & _).
             destruct (A2 rc szc Szc) as (Lc & _).
@@ -782,11 +854,16 @@ Proof.
             apply NP. unfold bo in Eb. rewrite Eb. exact (gp_old _ _ Gx). }
         unfold Wl, Wd, SZ_IOMESG, SZ_MESGQ in Wi.
         destruct Wi as [[Wi | [Wi | [Wi | Wi]]] | Wi]; destruct Wi as [Eb Wi].
-        - destruct (DJ rbuf _ ltac:(right; left; reflexivity) Sb Bb) as [X | X]; [congruence | lia].
-        - destruct (DJ riom _ ltac:(right; right; left; reflexivity) Si Bi) as [X | X]; [congruence | lia].
-        - destruct (DJ rmq _ ltac:(right; right; right; left; reflexivity) Sq Bq) as [X | X]; [congruence | lia].
-        - destruct (DJ rrm _ ltac:(right; right; right; right; left; reflexivity) Sr Br) as [X | X]; [congruence | lia].
-        - destruct (DJ rl _ ltac:(left; reflexivity) Szl Bl) as [X | X]; [congruence |].
+        - pose proof (DJ rbuf _ ltac:(right; left; reflexivity) Sb) as X; rewrite Bb in X; try rewrite Ptrofs.unsigned_zero in X;
+          destruct X as [X | X]; [congruence | lia].
+        - pose proof (DJ riom _ ltac:(right; right; left; reflexivity) Si) as X; rewrite Bi in X; try rewrite Ptrofs.unsigned_zero in X;
+          destruct X as [X | X]; [congruence | lia].
+        - pose proof (DJ rmq _ ltac:(right; right; right; left; reflexivity) Sq) as X; rewrite Bq in X; try rewrite Ptrofs.unsigned_zero in X;
+          destruct X as [X | X]; [congruence | lia].
+        - pose proof (DJ rrm _ ltac:(right; right; right; right; left; reflexivity) Sr) as X; rewrite Br in X; try rewrite Ptrofs.unsigned_zero in X;
+          destruct X as [X | X]; [congruence | lia].
+        - pose proof (DJ rl _ ltac:(left; reflexivity) Szl) as X; rewrite Bl in X; try rewrite Ptrofs.unsigned_zero in X;
+          destruct X as [X | X]; [congruence |].
           change (size_chunk Mint16signed) with 2 in Ol. lia. }
       rewrite (Mem.load_unchanged_on_1 _ m m' Mint32 bo (base_o + 60) U0) in Lv;
         [ | exact (inb_valid nbase R0 G gtab kv m0 uf gp gp_old _ _ _ _ _ _ MMh IB60) | exact NW ].
@@ -825,18 +902,22 @@ Proof.
       unfold addr in X. rewrite EB, EBs, Bl in X. change (size_chunk Mint16signed) with 2 in X.
       change (Ptrofs.unsigned Ptrofs.zero) with 0 in X. lia. }
     assert (KC : forall rc sz, In rc (sma_cls rbuf riom rmq rrm) -> r0_size R0 rc = Some sz ->
-              e_base E rc = Ptrofs.zero ->
-              e_blk E rc <> b \/ sz <= z \/ z + size_chunk ch <= 0).
-    { intros rc sz Ic Sz Bz. pose proof (C rc Ic) as X. unfold rng_disj in X. rewrite Sz, EB, EBs, Bz in X.
+              e_blk E rc <> b \/ Ptrofs.unsigned (e_base E rc) + sz <= z
+              \/ z + size_chunk ch <= Ptrofs.unsigned (e_base E rc)).
+    { intros rc sz Ic Sz. pose proof (C rc Ic) as X. unfold rng_disj in X. rewrite Sz, EB, EBs in X.
       exact X. }
     pose proof (size_chunk_pos ch).
     eapply Mem.load_unchanged_on_1; [exact U | exact V |].
     intros i Hi Wi. unfold Wa2, Wl, Wd, AIc2, SZ_IOMESG, SZ_MESGQ in Wi.
     destruct Wi as [[[Wi | [Wi | [Wi | Wi]]] | Wi] | Wi].
-    - destruct Wi as [-> Wi]. destruct (KC rbuf _ ltac:(left; reflexivity) Sb Bb) as [X | X]; [congruence | lia].
-    - destruct Wi as [-> Wi]. destruct (KC riom _ ltac:(right; left; reflexivity) Si Bi) as [X | X]; [congruence | lia].
-    - destruct Wi as [-> Wi]. destruct (KC rmq _ ltac:(right; right; left; reflexivity) Sq Bq) as [X | X]; [congruence | lia].
-    - destruct Wi as [-> Wi]. destruct (KC rrm _ ltac:(right; right; right; left; reflexivity) Sr Br) as [X | X]; [congruence | lia].
+    - destruct Wi as [-> Wi]. pose proof (KC rbuf _ ltac:(left; reflexivity) Sb) as X; rewrite Bb in X; try rewrite Ptrofs.unsigned_zero in X;
+      destruct X as [X | X]; [congruence | lia].
+    - destruct Wi as [-> Wi]. pose proof (KC riom _ ltac:(right; left; reflexivity) Si) as X; rewrite Bi in X; try rewrite Ptrofs.unsigned_zero in X;
+      destruct X as [X | X]; [congruence | lia].
+    - destruct Wi as [-> Wi]. pose proof (KC rmq _ ltac:(right; right; left; reflexivity) Sq) as X; rewrite Bq in X; try rewrite Ptrofs.unsigned_zero in X;
+      destruct X as [X | X]; [congruence | lia].
+    - destruct Wi as [-> Wi]. pose proof (KC rrm _ ltac:(right; right; right; left; reflexivity) Sr) as X; rewrite Br in X; try rewrite Ptrofs.unsigned_zero in X;
+      destruct X as [X | X]; [congruence | lia].
     - destruct Wi as [-> Wi].
       destruct (KL 4 ltac:(left; reflexivity)) as [X | X]; [congruence |].
       destruct (KL 6 ltac:(right; left; reflexivity)) as [Y | Y]; [congruence | lia].
