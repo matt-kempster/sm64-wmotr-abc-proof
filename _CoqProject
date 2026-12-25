@@ -532,6 +532,10 @@ proofs/WMotRRequiresA/MvAlign.v
 proofs/WMotRRequiresA/MvKeep.v
 proofs/WMotRRequiresA/MvRun.v
 proofs/WMotRRequiresA/MvSk.v
+proofs/WMotRRequiresA/MvJoin.v
+proofs/WMotRRequiresA/MvDs.v
+proofs/WMotRRequiresA/MvBr.v
+proofs/WMotRRequiresA/MvTa.v
 proofs/WMotRRequiresA/MvRow.v
 proofs/WMotRRequiresA/GpRun.v
 proofs/WMotRRequiresA/RlRun.v
