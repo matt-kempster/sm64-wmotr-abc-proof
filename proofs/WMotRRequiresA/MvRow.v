@@ -10,7 +10,7 @@ From compcert Require Import Coqlib Maps AST Integers Values Memory Globalenvs C
 From SM64.Generated Require mario_actions_moving level_update.
 From SM64.Proofs Require Import MarioModel.LinkedTwelve MarioModel.OsDmaFloor HeightInvariant HeightMoveCatalog.
 From SM64.Proofs Require Import RealFrameLinked AirborneSurface Interp.SymExec2.
-From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirRun FfRun KbRun KbRow MovSplit MvRun MvJoin MvSk MvDs MvBr MvTa MvSl MvWk MvGk.
+From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirRun FfRun KbRun KbRow MovSplit MvRun MvJoin MvSk MvDs MvBr MvTa MvSl MvWk.
 Import ListNotations.
 
 Module MOV := mario_actions_moving.
@@ -20,9 +20,7 @@ Definition mov_done : list ident :=
   [MOV._act_slide_kick_slide; MOV._act_dive_slide; MOV._act_braking;
    MOV._act_turning_around; MOV._act_finish_turning_around; MOV._act_move_punching;
    MOV._act_decelerating; MOV._act_crawling; MOV._act_butt_slide;
-   MOV._act_crouch_slide; MOV._act_stomach_slide; MOV._act_walking;
-   MOV._act_ground_bonk; MOV._act_hard_backward_ground_kb; MOV._act_hard_forward_ground_kb;
-   MOV._act_backward_ground_kb; MOV._act_forward_ground_kb].
+   MOV._act_crouch_slide; MOV._act_stomach_slide; MOV._act_walking].
 
 (* f is listed under the label k only, and is the body fK *)
 Definition lab (k : Z) (f : ident) : bool :=
@@ -76,26 +74,6 @@ Lemma lab_walking : lab 67109952 MOV._act_walking = true. Proof. vm_compute. ref
 Lemma dm_walking : dm MOV._act_walking MOV.f_act_walking. Proof. vm_compute. reflexivity. Qed.
 Lemma w_walking : mv_walkX true tmpcx false mergeS 67109952 MOV.f_act_walking = true.
 Proof. exact (mv_walks_in _ mvwk_check12 _ _ _ _ (nth_error_In mvwk_list 0 eq_refl)). Qed.
-Lemma lab_ground_bonk : lab 132198 MOV._act_ground_bonk = true. Proof. vm_compute. reflexivity. Qed.
-Lemma dm_ground_bonk : dm MOV._act_ground_bonk MOV.f_act_ground_bonk. Proof. vm_compute. reflexivity. Qed.
-Lemma w_ground_bonk : mv_walkX true tmpcx false mergeS 132198 MOV.f_act_ground_bonk = true.
-Proof. exact (mv_walks_in _ mvgk_check12 _ _ _ _ (nth_error_In mvgk_list 0 eq_refl)). Qed.
-Lemma lab_hard_backward_ground_kb : lab 132192 MOV._act_hard_backward_ground_kb = true. Proof. vm_compute. reflexivity. Qed.
-Lemma dm_hard_backward_ground_kb : dm MOV._act_hard_backward_ground_kb MOV.f_act_hard_backward_ground_kb. Proof. vm_compute. reflexivity. Qed.
-Lemma w_hard_backward_ground_kb : mv_walkX true tmpcx false mergeS 132192 MOV.f_act_hard_backward_ground_kb = true.
-Proof. exact (mv_walks_in _ mvgk_check12 _ _ _ _ (nth_error_In mvgk_list 1 eq_refl)). Qed.
-Lemma lab_hard_forward_ground_kb : lab 132193 MOV._act_hard_forward_ground_kb = true. Proof. vm_compute. reflexivity. Qed.
-Lemma dm_hard_forward_ground_kb : dm MOV._act_hard_forward_ground_kb MOV.f_act_hard_forward_ground_kb. Proof. vm_compute. reflexivity. Qed.
-Lemma w_hard_forward_ground_kb : mv_walkX true tmpcx false mergeS 132193 MOV.f_act_hard_forward_ground_kb = true.
-Proof. exact (mv_walks_in _ mvgk_check12 _ _ _ _ (nth_error_In mvgk_list 2 eq_refl)). Qed.
-Lemma lab_backward_ground_kb : lab 132194 MOV._act_backward_ground_kb = true. Proof. vm_compute. reflexivity. Qed.
-Lemma dm_backward_ground_kb : dm MOV._act_backward_ground_kb MOV.f_act_backward_ground_kb. Proof. vm_compute. reflexivity. Qed.
-Lemma w_backward_ground_kb : mv_walkX true tmpcx false mergeS 132194 MOV.f_act_backward_ground_kb = true.
-Proof. exact (mv_walks_in _ mvgk_check12 _ _ _ _ (nth_error_In mvgk_list 3 eq_refl)). Qed.
-Lemma lab_forward_ground_kb : lab 132195 MOV._act_forward_ground_kb = true. Proof. vm_compute. reflexivity. Qed.
-Lemma dm_forward_ground_kb : dm MOV._act_forward_ground_kb MOV.f_act_forward_ground_kb. Proof. vm_compute. reflexivity. Qed.
-Lemma w_forward_ground_kb : mv_walkX true tmpcx false mergeS 132195 MOV.f_act_forward_ground_kb = true.
-Proof. exact (mv_walks_in _ mvgk_check12 _ _ _ _ (nth_error_In mvgk_list 4 eq_refl)). Qed.
 
 Section MVCASES.
 Variable lp : Clight.program.
@@ -165,11 +143,6 @@ Proof.
   destruct (Pos.eq_dec f MOV._act_crouch_slide) as [-> | M5]; [mvcase lab_crouch_slide dm_crouch_slide w_crouch_slide |].
   destruct (Pos.eq_dec f MOV._act_stomach_slide) as [-> | M6]; [mvcase lab_stomach_slide dm_stomach_slide w_stomach_slide |].
   destruct (Pos.eq_dec f MOV._act_walking) as [-> | M7]; [mvcase lab_walking dm_walking w_walking |].
-  destruct (Pos.eq_dec f MOV._act_ground_bonk) as [-> | M8]; [mvcase lab_ground_bonk dm_ground_bonk w_ground_bonk |].
-  destruct (Pos.eq_dec f MOV._act_hard_backward_ground_kb) as [-> | M9]; [mvcase lab_hard_backward_ground_kb dm_hard_backward_ground_kb w_hard_backward_ground_kb |].
-  destruct (Pos.eq_dec f MOV._act_hard_forward_ground_kb) as [-> | M10]; [mvcase lab_hard_forward_ground_kb dm_hard_forward_ground_kb w_hard_forward_ground_kb |].
-  destruct (Pos.eq_dec f MOV._act_backward_ground_kb) as [-> | M11]; [mvcase lab_backward_ground_kb dm_backward_ground_kb w_backward_ground_kb |].
-  destruct (Pos.eq_dec f MOV._act_forward_ground_kb) as [-> | M12]; [mvcase lab_forward_ground_kb dm_forward_ground_kb w_forward_ground_kb |].
   apply (Hrest n f Hin). unfold mov_done. cbn [In]. intuition congruence.
 Qed.
 End MVCASES.
