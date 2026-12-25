@@ -1618,7 +1618,7 @@ Section HeightLinked12.
      narrower row Hobj_cou_nt: per slot k of a non-terrain ring, its start
      VM state st0 and the entry's nextblock, the keeps INV_k's dispatch loop
      reads (ObjRows.ghost_keeps at the ghost, ObjRows.rest_keeps, BhvStep.
-     pre_keep / post_keep at INV_k) -- under the Mario hole, as before.
+     post_keep at INV_k; pre_keep is PROVED, PreKeep) -- under the Mario hole, as before.
      The scripts are SafeB by SafeB_syms_ok (d) (HSafeB_scr below). *)
   Hypothesis Hobj_cou_nt : mario_hole lp bm MWF Phi -> @ObjStep.cou_keeps lp ClearKeep.pf_off bm bc oc0 SafeB ObjLoop.nt_ls.
   Lemma HSafeB_scr : forall b, BhvStep.scr_b lp b -> SafeB b.
@@ -2142,7 +2142,7 @@ Section HeightLinked12.
      from the object world OWl, so its content rests on the open rows that
      ask OWl back: Hobj_cou_nt / Hobj_cou_t's native_res_on at bhvMario@9
      (Mario's interactions leave coin #2's INTERACTED bit clear),
-     bhvRedCoin@10, bhvHiddenRedCoinStar@2 / @5, and pre_keep / post_keep.
+     bhvRedCoin@10, bhvHiddenRedCoinStar@2 / @5, and post_keep.
      Those rows CARRY the coin; this theorem does not derive "uncollected"
      from the height bound.
      It also reads the frame's "rest" segments as spec'd (seg_rest_spec
