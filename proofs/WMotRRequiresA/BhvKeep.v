@@ -219,7 +219,76 @@ Section BW.
         repeat (destruct H as [E | H]; [ vm_compute in E; discriminate E | ]). exact H.
       + pose proof (proj1 (forallb_forall _ _) bh3_nallow s Hin) as A. cbv beta in A. apply negb_true_iff. exact A.
   Qed.
+
+  (* ---- 2026-12-24: the clause "no collided entry of Mario's is red coin
+     #2" (ObjWorld.mc2_ok) off a memory, and its keeper across a bulk
+     native at slot k: k runs neither bhvRedCoin nor bhvMario (both are
+     special scripts), so Mario's list, a red coin's position and every
+     command pointer are outside the footprint ---- *)
+  Definition MW (m : mem) : Prop := forall pool' gmo,
+    Genv.find_symbol G OLP._gObjectPool = Some pool' -> Genv.find_symbol G OLP._gMarioObject = Some gmo ->
+    OW.mc2_ok G pool' gmo m.
+
+  Lemma mario_runs : forall bm m gmo j, OW.obj_w G bm m -> Genv.find_symbol G OLP._gMarioObject = Some gmo ->
+    0 <= j < OW.NSLOT -> Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool j) -> OW.runs G pool m j OW.MARIOS = true.
+  Proof.
+    intros bm m gmo j (pool' & la' & fl & gol & gmo' & sdp & gdi & rs & fs & S1 & _ & _ & _ & S5 & _ & _ & C) Hg Hj Lg.
+    rewrite Hpool in S1. injection S1 as <-. rewrite Hg in S5. injection S5 as <-.
+    destruct (OW.ow_mact _ _ _ _ _ _ _ _ _ _ _ _ C j Hj Lg) as (_ & (b & Hs & (o & Lc) & _)).
+    unfold OW.runs. rewrite ld32_load, Lc. unfold OW.sym_is, OW.MARIOS. rewrite Hs. apply Pos.eqb_refl.
+  Qed.
+
+  Lemma mw_sfp : forall bm k m m', 0 <= k < OW.NSLOT ->
+    Mem.unchanged_on (BhvStep.SFPn lp go pool (k * OW.OSZ) m) m m' ->
+    (forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m b) -> OW.obj_w G bm m ->
+    OW.runs G pool m k OW.REDS = false -> OW.runs G pool m k OW.MARIOS = false -> MW m'.
+  Proof.
+    intros bm k m m' Hk U VS How Rr Rm pool' gmo S1 S5.
+    rewrite Hpool in S1. injection S1 as <-.
+    assert (Uo : Ptrofs.unsigned (Ptrofs.repr (k * OW.OSZ)) = k * OW.OSZ).
+    { apply Ptrofs.unsigned_repr. unfold OW.OSZ, OW.NSLOT in *. change Ptrofs.max_unsigned with 4294967295. lia. }
+    assert (Kg : Mem.load Mint32 m' gmo 0 = Mem.load Mint32 m gmo 0).
+    { apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (VS _ _ S5)). intros z _.
+      unfold BhvStep.SFPn, ObjSelf.SFP, ObjSelf.PB. right. right.
+      split; [ apply (sym_ne _ _ _ _ S5 Hpool); vm_compute; discriminate | split; [ exact (VS _ _ S5) | ] ].
+      intros (x & Hx & Hs'). assert (E : x = OLP._gMarioObject) by (eapply Genv.genv_vars_inj; [ exact Hs' | exact S5 ]).
+      subst x. assert (T : existsb (Pos.eqb OLP._gMarioObject) ObjFrame.allow_n = true)
+        by (apply existsb_exists; exists OLP._gMarioObject; split; [ exact Hx | apply Pos.eqb_refl ]).
+      vm_compute in T. discriminate T. }
+    (* another slot's cells, and slot k's command pointer *)
+    assert (KO : forall ch j off, 0 <= j < OW.NSLOT -> j <> k -> 0 <= off -> off + size_chunk ch <= OW.OSZ ->
+              Mem.load ch m' pool (j * OW.OSZ + off) = Mem.load ch m pool (j * OW.OSZ + off)).
+    { intros ch j off Hj N A B. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (VS _ _ Hpool)). intros z Hz.
+      unfold BhvStep.SFPn, ObjSelf.SFP. left. split; [ reflexivity | left ].
+      unfold ObjSelf.own, ObjFrame.OSZ. rewrite Uo. unfold OW.OSZ in *. lia. }
+    assert (KC : forall j, 0 <= j < OW.NSLOT -> OW.runs G pool m' j OW.REDS = OW.runs G pool m j OW.REDS).
+    { intros j Hj. unfold OW.runs. rewrite !ld32_load. destruct (Z.eq_dec j k) as [-> | N];
+        [ | rewrite (KO Mint32 j OW.O_CMD Hj N) by (unfold OW.O_CMD, OW.OSZ; cbn [size_chunk]; lia); reflexivity ].
+      rewrite (Mem.load_unchanged_on_1 _ _ _ Mint32 pool (k * OW.OSZ + OW.O_CMD) U (VS _ _ Hpool)); [ reflexivity | ].
+      intros z Hz. unfold BhvStep.SFPn, ObjSelf.SFP. left. split; [ reflexivity | right ].
+      unfold ObjSelf.obad. exists (460, 500).
+      split; [ unfold ObjFrame.XBn; cbn [In]; repeat (first [ left; reflexivity | right ]) | ].
+      cbn [fst snd]. rewrite Uo. unfold OW.O_CMD in Hz. cbn [size_chunk] in Hz. lia. }
+    assert (C : OW.mc2_ok G pool gmo m).
+    { destruct How as (pool' & la' & fl & gol & gmo' & sdp & gdi & rs & fs & S1 & _ & _ & _ & S5' & _ & _ & C).
+      rewrite Hpool in S1. injection S1 as <-. rewrite S5 in S5'. injection S5' as <-.
+      exact (OW.ow_mc2 _ _ _ _ _ _ _ _ _ _ _ _ C). }
+    apply (OW.mc2_keep G pool gmo m m' Kg); [ | | exact C ].
+    - intros j i j' Hj Lg Hi _ Le. left.
+      assert (N : j <> k)
+        by (intros ->; rewrite (mario_runs bm m gmo k How S5 Hk Lg) in Rm; discriminate Rm).
+      unfold OW.O_COLLS in *. rewrite <- !Z.add_assoc in Le |- *.
+      rewrite (KO Mint32 j (120 + 4 * i) Hj N) in Le by (unfold OW.OSZ; cbn [size_chunk]; lia). exact Le.
+    - intros j Hj R. rewrite (KC j Hj) in R. split; [ exact R | ].
+      apply (KO Mfloat32 j _ Hj); [ intros ->; rewrite R in Rr; discriminate Rr | .. ];
+        unfold WMotRWorld.O_POSY, WMotRWorld.RAW_OFF, OW.OSZ; cbn [size_chunk]; lia.
+  Qed.
 End BW.
+
+(* the two scripts are special *)
+Lemma red_mario_sp : existsb (Pos.eqb OW.REDS) BhvStep.sp_scripts = true
+  /\ existsb (Pos.eqb OW.MARIOS) BhvStep.sp_scripts = true.
+Proof. split; vm_compute; reflexivity. Qed.
 
 (* ---------------------------------------------------------------------- *)
 (* 3. INV_k's ghost gives the clause of the real memory.                   *)
