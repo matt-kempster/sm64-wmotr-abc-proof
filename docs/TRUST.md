@@ -308,7 +308,10 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   script (`pre_keep`) is proved, not assumed (`PreKeep.v`).
 
 **`Hobj_ter_ctr`.** One update of an exclamation box or cannon lid loads its collision surfaces at
-most once. Backed by a check over every script state (`TerCtrCensus.ter_ctr_value`).
+most once. Backed by a check over every script state (`TerCtrCensus.ter_ctr_value`). **False as
+stated**, for states the game does not reach: the box picks its action from a writable table that the game
+never writes, and the invariant does not say the table keeps its contents. A made-up table could load the
+surfaces twice. The repair (the table keeps its initial contents) needs no new assumption.
 
 **No object makes Mario fly** is no longer a row of its own (`StepAct`): it follows from `Hobj_cou_t`
 and `Hobj_cou_nt`, whose invariant already limits Mario's action. So for the non-terrain objects it
