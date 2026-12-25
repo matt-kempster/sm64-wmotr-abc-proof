@@ -2200,7 +2200,7 @@ Section STEP.
     pose proof (ObjRows.rows_k lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc sb Hbcc Hp Hsb Hpg Hbp st0 (Mem.nextblock m)
                   (XF hd pool k) Hsg Hoc (PK.vm_depth st0 Hst0) Hst0 GK
                   (fun E => ObjRows.gk_8 lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb st0 (XF hd pool k) E GK8) ANC HOME LIDP RK
-                  (NativeVals.vals_k lp H12 Hsq bm bc oc0 SafeB HSafeB_scr HSafeB_gsv go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
+                  (NativeVals.vals_k lp H12 Hsq bm bc oc0 SafeB HSafeB_scr HSafeB_gsv go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k) Hgo Hp Hbcc)
                   (rest_g XF Hxs Hxr Hxp go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hpg Hbp Hk Hst0)
                   (NativeDone.done_keep lp H12 bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hbcc Hp Hpg Hbg st0 (Mem.nextblock m)
                      (XF hd pool k) Hsq Hbm_sym Hbc_sym Hoc0 Hgo (xf_bm XF Hxs pool hd k Hp))) as KR.
