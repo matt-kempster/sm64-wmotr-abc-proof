@@ -667,6 +667,9 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma dm_atan : (prog_defmap math_util.prog) ! M._atan2s = Some (Gfun (Internal math_util.f_atan2s)).
 Proof. vm_compute. reflexivity. Qed.
 
+(* the stub and the two timers: off the input cell *)
+Definition tim_cells : list (Z * Z) := [(42, 1); (43, 1)].
+
 (* the walks, checked on the real link (one vm_compute of ge12) *)
 Definition umi_walks (ge : genv) : bool :=
   fp_chk ge M._m btn_cells no_call (fn_body M.f_update_mario_button_inputs)
@@ -689,7 +692,8 @@ Definition umi_walks (ge : genv) : bool :=
   && mcall_s [M._update_mario_button_inputs] (upc 4)
   && mcall_s [M._update_mario_joystick_inputs] (upc 5)
   && mcall_s [M._update_mario_geometry_inputs] (upc 6)
-  && mcall_s [M._debug_print_speed_action_normal] (spc 0).
+  && mcall_s [M._debug_print_speed_action_normal] (spc 0)
+  && fpx_chk ge M._m tim_cells [] (mcall [M._stub_mario_step_1]) (tqc 3).
 
 Lemma umi_chk12 : match ge12 with Some ge => umi_walks ge | None => false end = true.
 Proof. vm_compute. reflexivity. Qed.

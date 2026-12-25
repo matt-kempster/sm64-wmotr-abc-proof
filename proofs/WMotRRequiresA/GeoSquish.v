@@ -1382,6 +1382,7 @@ Theorem umi_squish : forall m d y0 g0 ob oo t m' vr,
   geo_in m y0 g0 ob oo ->
   eval_funcall function_entry2 G m (Internal M.f_update_mario_inputs) [Vptr bm Ptrofs.zero] t m' vr ->
   (ib bm KS m' /\ ib bm KA m' /\ ib bm KT m' /\ ib bm KG m') /\ sk G m m' /\ sq_data G m'
+  /\ (exists i, Mem.load Mint16unsigned m' bm 2 = Some (Vint i))
   /\ exists m1 m2, fpx G bm pre_cells [] m m1
        /\ sq_data G m1 /\ Wff G m1 (FfWorld.fw_gp d) FfWorld.SZ_SURFACE (FfWorld.ff_rl_of bm d)
        /\ geo_in m1 y0 g0 ob oo
@@ -1426,10 +1427,11 @@ Proof.
       intros i _. split.
       + intros (E & _). subst b. exact (glob_lt lp _ _ Hbm H).
       + intros (x & _ & Hx). exact (glob_lt lp _ _ Hx H). }
-  split; [| split; [exact K | split; [exact (sk_sq G _ _ _ _ _ K W SQ) |]]].
+  destruct (ST St2) as (ST' & IV).
+  split; [| split; [exact K | split; [exact (sk_sq G _ _ _ _ _ K W SQ) | split; [exact IV |]]]].
   - split; [apply SS, IS; eapply ib_weak; [exact KM_KS | exact I] |].
     split; [apply SA, IA; eapply ib_weak; [exact KM_KA | exact I] |].
-    split; [apply (ST St2), IT; eapply ib_weak; [exact KM_KT | exact I] |].
+    split; [apply ST', IT; eapply ib_weak; [exact KM_KT | exact I] |].
     apply SG, IG; eapply ib_weak; [exact KM_KG | exact I].
   - exists m1, m2. auto 8.
 Qed.

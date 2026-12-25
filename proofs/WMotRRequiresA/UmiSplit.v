@@ -491,12 +491,81 @@ Proof.
   rewrite !PTree.gso by (intros HH; vm_compute in HH; discriminate HH). exact Hg.
 Qed.
 
+(* the no-input block tests m->input before anything else, so past it the
+   cell holds an integer (ffw's ff_Li) *)
+Lemma u1_ty : typeof u1_lv = tushort.
+Proof. reflexivity. Qed.
+Lemma u1_fld : exists a f ty, u1_lv = Efield a f ty.
+Proof. do 3 eexists. reflexivity. Qed.
+Lemma inp_read : forall le m v, le ! M._m = Some (Vptr bm Ptrofs.zero) ->
+  eval_expr G empty_env le m u1_lv v -> Mem.load Mint16unsigned m bm 2 = Some v.
+Proof.
+  intros le m v Hg H.
+  assert (Hlv : inp_lv G M._m u1_lv = true) by from_walks.
+  unfold inp_lv in Hlv. apply andb_true_iff in Hlv as [Hlv Hu].
+  destruct (lv_cell G M._m u1_lv) as [[d s] |] eqn:Hc; [| discriminate Hlv].
+  apply andb_true_iff in Hlv as [Hd Hs]. apply Z.eqb_eq in Hd, Hs. subst d s.
+  pose proof u1_ty as Ty. destruct u1_fld as (a0 & f0 & ty0 & E). rewrite E in *. clear E.
+  apply eval_expr_Efield_load in H as (loc & ofs & bf & L & D).
+  destruct (lv_cell_sound G M._m bm Ptrofs.zero _ _ _ _ _ _ _ _ _ Hg Hc L) as (-> & -> & -> & _).
+  cbn [typeof] in Ty. rewrite Ty in D. inv D; try discriminate.
+  match goal with H : access_mode _ = By_value _ |- _ => cbn in H; injection H as <- end.
+  match goal with H : Mem.loadv _ _ _ = Some _ |- _ => cbn [Mem.loadv] in H; rewrite ofs2 in H; exact H end.
+Qed.
+Lemma tq1_eq : exists k, tqc 1 =
+  Ssequence (Sset M._t'8 u1_lv)
+    (Sifthenelse (Eunop Onotbool (Ebinop Oand (Etempvar M._t'8 tushort) k tint) tint)
+      (Ssequence (Sset M._t'9 u1_lv)
+         (Sassign u1_lv (Ebinop Oor (Etempvar M._t'9 tushort) (Econst_int (Int.repr 32) tint) tint)))
+      Sskip) /\ typeof k = tint.
+Proof. eexists. split; reflexivity. Qed.
+Lemma noin_run : forall le m t le' m' out, le ! M._m = Some (Vptr bm Ptrofs.zero) ->
+  exec_stmt function_entry2 G empty_env le m (tqc 1) t le' m' out ->
+  exists i, Mem.load Mint16unsigned m' bm 2 = Some (Vint i).
+Proof.
+  intros le m t le' m' out Hg X. destruct tq1_eq as (k & E & Tk). rewrite E in X. clear E.
+  apply seq_n in X as (t1 & le1 & m1 & t2 & X1 & X); [| reflexivity].
+  apply RenderAnim.set_inv in X1 as (v & Ev & -> & -> & _).
+  pose proof (inp_read _ _ _ Hg Ev) as L.
+  apply RenderAnim.if_inv in X as (vc & b & Ec & _ & X).
+  assert (I : exists i, v = Vint i).
+  { inv Ec; [| match goal with H : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv H end].
+    match goal with H : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ =>
+      apply RenderAnim.ev_binop in H as (a1 & a2 & Ea & _ & Sb) end.
+    apply eval_expr_Etempvar_val in Ea. rewrite PTree.gss in Ea. injection Ea as <-.
+    rewrite Tk in Sb. cbn [typeof] in Sb.
+    destruct v; try (destruct a2; cbn in Sb; discriminate Sb). eauto. }
+  destruct I as (i & ->). destruct b.
+  2: { apply RenderAnim.skip_inv in X as (-> & _ & _). eauto. }
+  apply seq_n in X as (t3 & le3 & m3 & t4 & X3 & X); [| reflexivity].
+  apply RenderAnim.set_inv in X3 as (v3 & E3 & -> & -> & _).
+  assert (Hg1 : (PTree.set M._t'8 (Vint i) le) ! M._m = Some (Vptr bm Ptrofs.zero))
+    by (rewrite PTree.gso by (intros HH; vm_compute in HH; discriminate HH); exact Hg).
+  rewrite (inp_read _ _ _ Hg1 E3) in L. injection L as ->.
+  apply RenderAnim.assign_inv in X as (bl & ol & bf & v2 & vs & HL & E2 & C & A & _).
+  assert (Hlv : inp_lv G M._m u1_lv = true) by from_walks.
+  unfold inp_lv in Hlv. apply andb_true_iff in Hlv as [Hlv Hu].
+  destruct (lv_cell G M._m u1_lv) as [[d s] |] eqn:Hc; [| discriminate Hlv].
+  apply andb_true_iff in Hlv as [Hd Hs]. apply Z.eqb_eq in Hd, Hs. subst d s.
+  refine ((fun Hg2 => _) (eq_trans (PTree.gso _ _ _) Hg1)); [| intros HH; vm_compute in HH; discriminate HH].
+  destruct (lv_cell_sound G M._m bm Ptrofs.zero _ _ _ _ _ _ _ _ _ Hg2 Hc HL) as (-> & -> & -> & _).
+  apply RenderAnim.ev_binop in E2 as (a1 & a2 & Ea & Eb & Sb).
+  apply eval_expr_Etempvar_val in Ea. rewrite PTree.gss in Ea. injection Ea as <-.
+  apply eval_expr_Econst_int_val in Eb. subst a2.
+  rewrite u1_ty in C, A. cbn in Sb. injection Sb as <-. cbn in C. injection C as <-.
+  inv A; try discriminate.
+  match goal with H : access_mode _ = By_value _ |- _ => cbn in H; injection H as <- end.
+  match goal with H : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in H; rewrite ofs2 in H;
+    rewrite (Mem.load_store_same _ _ _ _ _ _ H) end.
+  cbn. eauto.
+Qed.
+
 Theorem umi_suf : forall le m2 t le' m' out,
   le ! M._m = Some (Vptr bm Ptrofs.zero) -> dbg_off m2 ->
   exec_stmt function_entry2 G empty_env le m2 (upc 7) t le' m' out ->
   fpx G bm suf_cells [M._gCameraMovementFlags] m2 m'
   /\ (ib bm KA m2 -> ib bm KA m') /\ (ib bm KS m2 -> ib bm KS m')
-  /\ (ib bm KG m2 -> ib bm KG m') /\ (stomp_ok m2 -> ib bm KT m2 -> ib bm KT m').
+  /\ (ib bm KG m2 -> ib bm KG m') /\ (stomp_ok m2 -> (ib bm KT m2 -> ib bm KT m') /\ exists i, Mem.load Mint16unsigned m' bm 2 = Some (Vint i)).
 Proof.
   intros le m2 t le' m' out Hg Hd Hx.
   rewrite suf_eq in Hx.
@@ -527,20 +596,34 @@ Proof.
   - intros Hib. exact (proj1 (ib_walk G M._m bm KG [M._gCameraMovementFlags] gl_cmf _ (HI KG)
                     _ _ _ _ _ _ _ _ X1 eq_refl ltac:(from_walks) Hg Hib)).
   - (* INPUT_STOMPED: around the stomp block *)
-    intros Hst Hib.
+    intros Hst.
     assert (FT : forallb (ib_chk G M._m KT [M._gCameraMovementFlags] (mcall [M._stub_mario_step_1])) [tqc 0; tqc 1; tqc 3] = true)
       by from_walks.
     rewrite forallb_forall in FT.
     rewrite tq_eq in X1.
     destruct (seq_n _ _ _ _ _ _ _ _ _ _ X1 ltac:(from_walks)) as (ta1 & lea & ma & tb1 & Xa & X2).
-    destruct (ib_walk G M._m bm KT _ gl_cmf _ (HI KT) _ _ _ _ _ _ _ _ Xa eq_refl (FT (tqc 0) ltac:(in_lit)) Hg Hib) as (Ia & Ga).
+    pose proof (proj2 (fpx_walk G M._m bm suf_cells _ _ HS _ _ _ _ _ _ _ _ Xa eq_refl ltac:(from_walks) Hg)) as Ga.
     pose proof (proj1 (fpx_walk G M._m bm suf_cells _ _ HS _ _ _ _ _ _ _ _ Xa eq_refl ltac:(from_walks) Hg)) as Fa.
     destruct (seq_n _ _ _ _ _ _ _ _ _ _ X2 ltac:(from_walks)) as (ta2 & leb & mb & tb2 & Xb & X3).
-    destruct (ib_walk G M._m bm KT _ gl_cmf _ (HI KT) _ _ _ _ _ _ _ _ Xb eq_refl (FT (tqc 1) ltac:(in_lit)) Ga Ia) as (Ib & Gb).
+    pose proof (proj2 (fpx_walk G M._m bm suf_cells _ _ HS _ _ _ _ _ _ _ _ Xb eq_refl ltac:(from_walks) Ga)) as Gb.
     pose proof (proj1 (fpx_walk G M._m bm suf_cells _ _ HS _ _ _ _ _ _ _ _ Xb eq_refl ltac:(from_walks) Ga)) as Fb.
     destruct (seq_n _ _ _ _ _ _ _ _ _ _ X3 ltac:(from_walks)) as (ta3 & lec & mc & tb3 & Xc & X4).
     destruct (stomp_run _ _ _ _ _ _ (stomp_keep _ _ Fb (stomp_keep _ _ Fa Hst)) Gb Xc) as (-> & Gc).
-    exact (proj1 (ib_walk G M._m bm KT _ gl_cmf _ (HI KT) _ _ _ _ _ _ _ _ X4 eq_refl (FT (tqc 3) ltac:(in_lit)) Gc Ib)).
+    split.
+    + intros Hib.
+      pose proof (proj1 (ib_walk G M._m bm KT _ gl_cmf _ (HI KT) _ _ _ _ _ _ _ _ Xa eq_refl (FT (tqc 0) ltac:(in_lit)) Hg Hib)) as Ia.
+      pose proof (proj1 (ib_walk G M._m bm KT _ gl_cmf _ (HI KT) _ _ _ _ _ _ _ _ Xb eq_refl (FT (tqc 1) ltac:(in_lit)) Ga Ia)) as Ib.
+      exact (proj1 (ib_walk G M._m bm KT _ gl_cmf _ (HI KT) _ _ _ _ _ _ _ _ X4 eq_refl (FT (tqc 3) ltac:(in_lit)) Gc Ib)).
+    + destruct (noin_run _ _ _ _ _ _ Ga Xb) as (i & Li). exists i.
+      assert (HS3 : forall optid a al le m t le' m' out, mcall [M._stub_mario_step_1] a al = true ->
+             le ! M._m = Some (Vptr bm Ptrofs.zero) ->
+             exec_stmt function_entry2 G empty_env le m (Scall optid a al) t le' m' out ->
+             fpx G bm tim_cells [] m m').
+      { intros optid a al le0 m0 t0 le0' m0' out0 Hc Hg0 Hx0.
+        rewrite (stub_memid _ _ _ _ _ _ _ _ _ Hc Hg0 Hx0). apply fpx_refl. }
+      pose proof (proj1 (fpx_walk G M._m bm tim_cells [] _ HS3 _ _ _ _ _ _ _ _ X4 eq_refl ltac:(from_walks) Gc)) as F3.
+      rewrite (fpx_load _ _ _ _ _ _ _ F3); [exact Li | | intros (x & [] & _)].
+      unfold tim_cells. nocell.
 Qed.
 
 (* The whole call: everything outside update_mario_geometry_inputs is
@@ -556,7 +639,7 @@ Theorem umi_shape : forall m t m' vr,
     /\ (dbg_off m2 ->
           fpx G bm suf_cells [M._gCameraMovementFlags] m2 m'
           /\ (ib bm KA m2 -> ib bm KA m') /\ (ib bm KS m2 -> ib bm KS m')
-          /\ (ib bm KG m2 -> ib bm KG m') /\ (stomp_ok m2 -> ib bm KT m2 -> ib bm KT m')).
+          /\ (ib bm KG m2 -> ib bm KG m') /\ (stomp_ok m2 -> (ib bm KT m2 -> ib bm KT m') /\ exists i, Mem.load Mint16unsigned m' bm 2 = Some (Vint i))).
 Proof.
   intros m t m' vr Hev Hc.
   destruct (umi_split _ _ _ _ Hev) as (m1 & t1 & m2 & vr1 & le2 & t2 & le' & out & F & I & Hg & G2 & X).
