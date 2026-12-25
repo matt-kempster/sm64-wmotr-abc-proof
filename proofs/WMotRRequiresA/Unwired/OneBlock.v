@@ -135,3 +135,11 @@ Proof.
   - intros os H. unfold CAM_SZ, SI_SPAN, OW.SI_SPAN in *. lia.
 Qed.
 End OB.
+
+(* the order is met: the boot run's distances (StartTerrain: Camera at 2240,
+   node pool at 2672, surface pool at 58688), moved up by the three
+   allocations the game makes first (buffer 16384, table 1680, demo buffer
+   2048, each with its 16-byte header) *)
+Example pool_order_ex :
+  pool_order (Ptrofs.repr 16) (Ptrofs.repr 16416) (Ptrofs.repr 22400) (Ptrofs.repr 22832) (Ptrofs.repr 78848).
+Proof. unfold pool_order, OW.pool_lay. vm_compute. repeat split; discriminate. Qed.

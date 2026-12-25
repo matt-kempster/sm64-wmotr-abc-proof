@@ -497,6 +497,7 @@ proofs/WMotRRequiresA/BoxCheck.v
 proofs/WMotRRequiresA/FloorBound.v
 proofs/WMotRRequiresA/TerrainBound.v
 proofs/WMotRRequiresA/TerrainRun.v
+proofs/WMotRRequiresA/Unwired/OneBlock.v
 proofs/WMotRRequiresA/StartTerrain.v
 proofs/WMotRRequiresA/RegRange.v
 proofs/WMotRRequiresA/FloorExec.v
