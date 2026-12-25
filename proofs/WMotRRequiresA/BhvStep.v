@@ -7793,11 +7793,11 @@ Section Link.
                 Hr Hf Hnd Hg Hgl Hcm (Hinv_cur _ m HI) L8 Hln H13 H4 H5 H10 (fun _ => HAu) Hev)
       as (m1 & rs1 & k & fs' & Htk & Hk' & -> & Lbc & R' & F' & G' & U & HF).
     assert (HFr : fs = k :: fs' -> SpawnOw.fresh G pool m rs k).
-    { intros E. rewrite E in Hf. exact (Hfr m st w fl k fs' HI Hst HQs Hw Ho Hfl Hf la rs Hla Hr). }
+    { intros Ef. rewrite Ef in Hf. exact (Hfr m st w fl k fs' HI Hst HQs Hw Ho Hfl Hf la rs Hla Hr). }
     assert (Hne : k <> kc).
-    { intros ->. destruct Htk as [(E & _) | (_ & _ & (l & t0 & r0 & E & _))].
+    { intros ->. destruct Htk as [(Ef & _) | (_ & _ & (l0 & t0 & r0 & Ef & _))].
       - subst fs. apply (nd_app_disj _ _ kc Hnd Hkc). left. reflexivity.
-      - apply H12c. rewrite E. left. reflexivity. }
+      - apply H12c. rewrite Ef. left. reflexivity. }
     assert (Npu : ~ LsContract.gblk G UnloadObj.ws_u pool)
       by exact (UnloadObj.gblk_not G UnloadObj.ws_u object_list_processor._gObjectPool pool Hpool ltac:(vm_compute; reflexivity)).
     pose proof (FullPool.took_unch lp pool la fl bpg m rs fs m1 rs1 k fs' Htk) as U0.
