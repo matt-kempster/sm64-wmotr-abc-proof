@@ -363,7 +363,8 @@ Section OWH.
   Proof.
     intros k c (f & L & E). pose proof (fb_d k) as H. unfold fb0 in H. rewrite L in H.
     destruct (Mem.load Mint16signed m' pool (k * OW.OSZ + OW.O_FLAGS)) as [[| f' | | | |] |]; try discriminate H.
-    injection H as H. exists f'. split; [ reflexivity | rewrite H; exact E ].
+    assert (H' : Int.and f' Int.one = Int.and f Int.one) by congruence.
+    exists f'. split; [ reflexivity | rewrite H'; exact E ].
   Qed.
 
   Lemma ld32_d : forall k off, 0 <= off -> off + 4 <= OW.OSZ ->
@@ -569,10 +570,11 @@ Section OWH.
   Proof.
     intros j k. unfold OW.rc_pend. rewrite runs_d. unfold OW.rc_done. rewrite ld32_d by sd. rewrite !CM.load_eq.
     pose proof (fb_d k) as H. unfold fb0 in H.
-    destruct (Mem.load Mint16signed m' pool (k * OW.OSZ + OW.O_FLAGS)) as [[| f' | | | |] |];
-      destruct (Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_FLAGS)) as [[| f | | | |] |];
+    destruct (Mem.load Mint16signed m' pool (k * OW.OSZ + OW.O_FLAGS)) as [[| fa | | | |] |];
+      destruct (Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_FLAGS)) as [[| fc | | | |] |];
       try discriminate H; try reflexivity.
-    injection H as H. rewrite H. reflexivity.
+    assert (H' : Int.and fa Int.one = Int.and fc Int.one) by congruence.
+    rewrite H'. reflexivity.
   Qed.
   Lemma hsc_d : forall j, OW.runs ge pool m j OW.HSTARS = true ->
     Mem.load Mint32 m' pool (j * OW.OSZ + OW.O_HSCOUNT) = Mem.load Mint32 m pool (j * OW.OSZ + OW.O_HSCOUNT).
