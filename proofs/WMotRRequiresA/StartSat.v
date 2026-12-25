@@ -1445,21 +1445,6 @@ Section Witness.
         | change CEIL_OFF with 100 in Hl; rewrite L_ceil in Hl ]; discriminate Hl.
     Qed.
 
-    Lemma anim_ok : anim_apart lp bm m11.
-    Proof.
-      intros ab' bt' ot' Hab' Hl. rewrite Hab in Hab'. injection Hab' as <-.
-      change (Mem.load Mint32 m11 ab 8 = Some (Vptr bt' ot')) in Hl.
-      rewrite L_buf in Hl. injection Hl as <- <-.
-      split.
-      - intros off sb so Hoff Hl.
-        destruct Hoff as [E | [E | E]].
-        + exfalso. exact (wc_noptr off sb so (or_introl E) Hl).
-        + exfalso. exact (wc_noptr off sb so (or_intror E) Hl).
-        + subst off. change FLOOR_OFF with 104 in Hl. rewrite L_floor in Hl.
-          injection Hl as <- _. exact (not_eq_sym (bpl_fresh _ (or_introl eq_refl))).
-      - intros mb mo i cb co Hm Hi Hl. change MARIOOBJ_OFF with 136 in Hm. rewrite L_obj in Hm.
-        injection Hm as <- <-. exfalso. exact (coll_noptr _ _ _ Hi Hl).
-    Qed.
 
     Lemma mobj_ok : mobj_apart bm m11.
     Proof.
@@ -2484,7 +2469,7 @@ Section Witness.
         intros v Hl. rewrite L_act in Hl. injection Hl as <-. reflexivity.
       - assert (Hu : used_ok bm m11).
         { apply (used_ok_other bm m11 _ L_act). vm_compute. intuition discriminate. }
-        split; [ exact (conj hinv (conj world11 (conj anim_ok (conj mobj_ok (conj ffw11 (conj Hu (conj anim11 lvl11))))))) | ].
+        split; [ exact (conj hinv (conj world11 (conj mobj_ok (conj ffw11 (conj Hu (conj anim11 lvl11)))))) | ].
         split; [ exact plat11 | ].
         split; [ exact read_c0 | split; [ exact in_wmotr11 | ] ].
         split; [ exact floor_data11 | split; [ exact (conj static_agree11 (SquishStart.sq_chk_sound _ _ _ _ PO SQc)) | split; [ exact nsurf11 | ] ] ].

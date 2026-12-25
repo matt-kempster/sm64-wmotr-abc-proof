@@ -464,16 +464,6 @@ Section CARRY.
           rewrite (ff_Co _ _ _ _ F j cb co Hj4 L). exact Nmb.
       Qed.
 
-      Lemma i_aa : FrameSplit.anim_apart lp bm m -> FrameSplit.anim_apart lp bm m2.
-      Proof.
-        intros Han ab bt ot Hs Hl.
-        assert (Nab : ab <> bm) by exact (symne_b G _ _ _ _ Hbm_sym Hs ltac:(vm_compute; reflexivity)).
-        rewrite (LO _ _ _ Nab) in Hl.
-        destruct (Han ab bt ot Hs Hl) as (A1 & A2). split.
-        - intros off sb so Hoff Hl'. rewrite LMd in Hl' by offt. exact (A1 off sb so Hoff Hl').
-        - intros mb mo j cb co Hl' Hj Hl2. rewrite LMd in Hl' by offt.
-          rewrite (LO _ _ _ (Hmb mb mo Hl')) in Hl2. exact (A2 mb mo j cb co Hl' Hj Hl2).
-      Qed.
 
       Lemma i_ma : mobj_apart bm m -> mobj_apart bm m2.
       Proof.
@@ -597,9 +587,9 @@ Section CARRY.
 
     Lemma i_phiw : phiw lp bm m -> phiw lp bm m2.
     Proof.
-      intros (Hh & Hw & Han & Hmo & Hf & Hu & Haw & Hl).
-      exact (conj (i_hi Hf _ Hh) (conj (i_ww Hf Hw) (conj (i_aa Hf Han) (conj (i_ma Hf Hmo)
-              (conj (i_ffw Hf) (conj (i_uo Hf Hu) (conj (i_aw Hf Haw) (i_lw Hl)))))))).
+      intros (Hh & Hw & Hmo & Hf & Hu & Haw & Hl).
+      exact (conj (i_hi Hf _ Hh) (conj (i_ww Hf Hw) (conj (i_ma Hf Hmo)
+              (conj (i_ffw Hf) (conj (i_uo Hf Hu) (conj (i_aw Hf Haw) (i_lw Hl))))))).
     Qed.
 
     Theorem istore_keep : start_premise m -> start_premise m2.

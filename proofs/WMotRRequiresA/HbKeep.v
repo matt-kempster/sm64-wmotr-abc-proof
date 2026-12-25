@@ -714,16 +714,6 @@ Section MK.
     refine (proj1 (D4 ab (or_introl _))); cbn [In]; auto 10.
   Qed.
 
-  Lemma m_anim_apart : ffw G bm m -> anim_apart lp bm m -> anim_apart lp bm m'.
-  Proof.
-    intros Hf Han ab bt ot Hs Hl.
-    assert (Nab : ab <> mb) by exact (m_ffw_ne Hf ab Hs).
-    rewrite (mLb Mptr ab 8 Nab) in Hl.
-    destruct (Han ab bt ot Hs Hl) as (A1 & A2). split.
-    - intros off sb so Hoff Hl'. rewrite mLm in Hl'. exact (A1 off sb so Hoff Hl').
-    - intros mb' mo' i cb co Hl' Hi Hl2. rewrite mLm in Hl'. destruct (mobj_eq mb' mo' Hl') as (-> & ->).
-      rewrite mLo in Hl2 by (unfold COLL_OFF; cbn [size_chunk]; lia). exact (A2 mb mo i cb co Hl' Hi Hl2).
-  Qed.
 
   Lemma m_used : used_ok bm m -> used_ok bm m'.
   Proof.
@@ -858,9 +848,9 @@ Section MK.
 
   Theorem m_all : phiw lp bm m -> phiw lp bm m'.
   Proof.
-    intros (Hh & Hw & Han & Hmo & Hf & Hu & Haw & Hl).
+    intros (Hh & Hw & Hmo & Hf & Hu & Haw & Hl).
     split; [exact (m_hic Hh) |]. split; [exact (m_world Hw Hmo) |].
-    split; [exact (m_anim_apart Hf Han) |]. split; [exact (m_mobj Hmo) |].
+    split; [exact (m_mobj Hmo) |].
     split; [exact (m_ffw Hf) |]. split; [exact (m_used Hu) |].
     split; [exact (m_anim_w Hf Haw) |]. exact (m_lvl Hf Hl).
   Qed.

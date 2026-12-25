@@ -351,21 +351,6 @@ Section MovSplitS.
         rewrite (Co i cb co ltac:(lia) Hl2). exact D1.
     Qed.
 
-    Lemma cl_anim : ffw ge bm m -> anim_apart lp bm m -> anim_apart lp bm m'.
-    Proof.
-      intros Hf Han ab bt ot Hs Hl.
-      destruct (ffw_apart m Hf) as (Ao & _ & _).
-      rewrite LQb in Hl by exact (AnimKeep.symne_ids ge _ _ _ _ Hs Hbm eq_refl).
-      destruct (Han ab bt ot Hs Hl) as (A1 & A2). split.
-      - intros off sb so Hoff Hl'.
-        destruct Hoff as [-> | [-> | ->]]; lqm_in Hl';
-          [exact (A1 WALL_OFF sb so (or_introl eq_refl) Hl')
-          | exact (A1 CEIL_OFF sb so (or_intror (or_introl eq_refl)) Hl')
-          | exact (A1 FLOOR_OFF sb so (or_intror (or_intror eq_refl)) Hl')].
-      - intros mb mo i cb co Hl' Hi Hl2. lqm_in Hl'.
-        rewrite LQb in Hl2 by exact (Ao mb mo Hl').
-        exact (A2 mb mo i cb co Hl' Hi Hl2).
-    Qed.
 
     Lemma cl_mobj : ffw ge bm m -> mobj_apart bm m -> mobj_apart bm m'.
     Proof.
@@ -429,10 +414,9 @@ Section MovSplitS.
 
     Lemma cl_fworld : fworld lp bm m -> fworld lp bm m'.
     Proof.
-      intros (Ha & Hw & Han & Hmo & Hd & Hf & Hu & Haw & Hl).
+      intros (Ha & Hw & Hmo & Hd & Hf & Hu & Haw & Hl).
       split; [exact (cl_action_sat _ Ha) |].
       split; [exact (cl_world Hf Hw) |].
-      split; [exact (cl_anim Hf Han) |].
       split; [exact (cl_mobj Hf Hmo) |].
       split; [rewrite (cl_adown Hf); exact Hd |].
       split; [exact (cl_ffw Hf) |]. split; [exact (cl_used Hf Hu) |].

@@ -477,30 +477,6 @@ Section HX.
         exact (hx_coll co O1 O2 (Cd i ob co Hi4 Hl2) Hok).
     Qed.
 
-    Lemma hx_anim : ffw ge bm m -> anim_apart lp bm m -> anim_apart lp bm m'.
-    Proof.
-      intros Hf Han ab bt ot Hs Hl.
-      pose proof Hf as (_ & EX & _).
-      destruct (hx_facts Hf) as (O1 & O2 & _).
-      ffw_unpack EX.
-      assert (Eab : ab0 = ab) by congruence. subst ab0.
-      assert (Lo' : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr bo oo)) by exact Lo.
-      rewrite OBJ in Lo'. injection Lo' as E1 E2. subst bo oo.
-      assert (Nab : ab <> bm) by exact (AnimKeep.symne_ids ge _ _ _ _ Hs Hbm eq_refl).
-      assert (Cab : ~ chg ab) by (apply (nchg_safe _ _ Hs); vm_compute; reflexivity).
-      assert (Nabo : ab <> ob) by exact (proj1 (D4 ab ltac:(left; cbn; auto 10))).
-      rewrite (LXz Mptr ab 8 Nab Cab (ozx_ne _ _ _ Nabo)) in Hl.
-      destruct (Han ab bt ot Hs Hl) as (A1 & A2). split.
-      - intros off sb so Hoff Hl'.
-        destruct Hoff as [-> | [-> | ->]]; hxm_in Hl';
-          [exact (A1 WALL_OFF sb so (or_introl eq_refl) Hl')
-          | exact (A1 CEIL_OFF sb so (or_intror (or_introl eq_refl)) Hl')
-          | exact (A1 FLOOR_OFF sb so (or_intror (or_intror eq_refl)) Hl')].
-      - intros mb mo i cb co Hl' Hi Hl2. hxm_in Hl'.
-        assert (Hl0 := Hl'). rewrite OBJ in Hl0. injection Hl0 as <- <-.
-        rewrite LXz in Hl2; [| exact O1 | exact O2 | rewrite <- Z.add_assoc; apply ozx_k; ok_t].
-        exact (A2 ob oo0 i cb co Hl' Hi Hl2).
-    Qed.
 
     Lemma hx_mobj : ffw ge bm m -> mobj_apart bm m -> mobj_apart bm m'.
     Proof.
@@ -708,9 +684,9 @@ Section HX.
 
     Theorem hx_fworld : fworld lp bm m -> fworld lp bm m'.
     Proof.
-      intros (Ha & Hw & Han & Hmo & Hd & Hf & Hu & Haw & Hl).
+      intros (Ha & Hw & Hmo & Hd & Hf & Hu & Haw & Hl).
       split; [intros v Hl'; apply Ha; hxm_in Hl'; exact Hl' |].
-      split; [exact (hx_world Hf Hw) |]. split; [exact (hx_anim Hf Han) |].
+      split; [exact (hx_world Hf Hw) |].
       split; [exact (hx_mobj Hf Hmo) |]. split; [rewrite (hx_adown Hf); exact Hd |].
       split; [exact (hx_ffw Hf) |]. split; [exact (hx_used Hf Hu) |].
       split; [exact (hx_anim_w Hf Haw) |]. exact (hx_lvl Hf Haw Hl).

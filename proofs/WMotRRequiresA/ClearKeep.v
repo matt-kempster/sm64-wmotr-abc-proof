@@ -245,17 +245,6 @@ Section K3.
     - intros k rel ch v _ _. apply Hld. exact (not_eq_sym (proj2 (Sy _ _ Sbx))).
   Qed.
 
-  Lemma anim_apart_keep3 :
-    (forall mb mo, Mem.load Mint32 m bm 136 = Some (Vptr mb mo) -> mb <> bx) ->
-    FrameSplit.anim_apart lp bm m -> FrameSplit.anim_apart lp bm m2.
-  Proof.
-    intros Hmb Han ab bt ot Hs Hl.
-    rewrite (Hld _ _ _ (sym_nx _ _ Hs eq_refl)) in Hl.
-    destruct (Han ab bt ot Hs Hl) as (A1 & A2). split.
-    - intros off sb so Hoff Hl'. rewrite (Hld _ _ _ Nbm) in Hl'. exact (A1 off sb so Hoff Hl').
-    - intros mb mo i cb co Hl' Hi Hl2. rewrite (Hld _ _ _ Nbm) in Hl'.
-      rewrite (Hld _ _ _ (Hmb mb mo Hl')) in Hl2. exact (A2 mb mo i cb co Hl' Hi Hl2).
-  Qed.
 
   (* ---- the frame world ---- *)
   Lemma ffw_keep3 : ffw G bm m -> ffw G bm m2.
@@ -298,7 +287,7 @@ Section K3.
 
   Lemma phiw_keep3 : phiw lp bm m -> phiw lp bm m2.
   Proof.
-    intros Hphi. pose proof Hphi as (Hh & Hw & Han & Hmo & Hf & Hu & Haw & Hl).
+    intros Hphi. pose proof Hphi as (Hh & Hw & Hmo & Hf & Hu & Haw & Hl).
     pose proof Hf as (Hgn & (d & FWF) & FD).
     pose proof (ff_Lo _ _ _ _ FWF) as Lmo. unfold FFW_OBJ in Lmo.
     assert (Nbo : fw_bo d <> bx) by exact (sym_nx _ _ (ff_Spool _ _ _ _ FWF) eq_refl).
@@ -325,8 +314,7 @@ Section K3.
     pose proof (phiw_surf_apart lp bm XD m Hphi) as RSA.
     split; [ exact (k_hi lp bm XD m m2 _ _ (fun _ => True) Lmo (LD1 lp bm XD m m2 _ _ LD) LM Bmb RGa Hh) | ].
     split; [ exact (k_world lp bm XD m m2 _ _ Lmo LD LM Bmb RGa Hw Hmo RSA SNB Co) | ].
-    split; [ exact (anim_apart_keep3 Hmb Han) | ].
-    split; [ exact (k_mobj lp bm XD m m2 _ _ (fun _ => True) Lmo (LD1 lp bm XD m m2 _ _ LD) LM Bmb RGa Hmo) | ].
+      split; [ exact (k_mobj lp bm XD m m2 _ _ (fun _ => True) Lmo (LD1 lp bm XD m m2 _ _ LD) LM Bmb RGa Hmo) | ].
     split; [ exact (ffw_keep3 Hf) | ].
     split; [ exact (k_used lp bm XD m m2 _ _ Lmo LD LM Bmb RGa Hu) | ].
     split; [ exact (anim_w_keep3 _ _ (ff_W _ _ _ _ FWF) Hmb Haw) | ].

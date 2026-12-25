@@ -146,14 +146,6 @@ Section BK.
       intros i v Hi L. rewrite (ld _ _ _ Mm) in L. exact (coll_k v (ptr_mp _ _ _ _ Mm L) (L6 i v Hi L)).
   Qed.
 
-  Lemma blind_aa : anim_apart lp bm m -> anim_apart lp bm m'.
-  Proof.
-    intros A ab bt ot Sab L. rewrite (ld_sym _ _ _ _ Sab) in L.
-    destruct (A ab bt ot Sab L) as (A1 & A2). split.
-    - intros off sb so Hoff L2. rewrite (ld _ _ _ Mbm) in L2. exact (A1 off sb so Hoff L2).
-    - intros mb mo i cb co L1 Hi L2. rewrite (ld _ _ _ Mbm) in L1.
-      rewrite (ld _ _ _ (rch _ _ _ _ _ Mbm L1)) in L2. exact (A2 mb mo i cb co L1 Hi L2).
-  Qed.
 
   Lemma blind_ma : mobj_apart bm m -> mobj_apart bm m'.
   Proof.
@@ -413,9 +405,9 @@ Section BK.
 
   Lemma blind_phiw : RenderKeep.phiw lp bm m -> RenderKeep.phiw lp bm m'.
   Proof.
-    intros (H1 & H2 & H3 & H4 & H5 & H6 & H7 & H8).
-    exact (conj (blind_hi _ H1) (conj (blind_ww H2) (conj (blind_aa H3) (conj (blind_ma H4)
-            (conj (blind_ffw H5) (conj (blind_uo H6) (conj (blind_aw H7) (blind_lw H8)))))))).
+    intros (H1 & H2 & H4 & H5 & H6 & H7 & H8).
+    exact (conj (blind_hi _ H1) (conj (blind_ww H2) (conj (blind_ma H4)
+            (conj (blind_ffw H5) (conj (blind_uo H6) (conj (blind_aw H7) (blind_lw H8))))))).
   Qed.
 
   (* ---- 6. the A gate, the platform, the object world ---- *)

@@ -376,15 +376,6 @@ Section SI.
       exists bo, oo. change Mptr with Mint32. rewrite (LU _ bo) by exact Nbo. exact (conj H7 H8).
   Qed.
 
-  Lemma aa_si : ffw G bm m -> anim_apart lp bm m -> anim_apart lp bm m2.
-  Proof.
-    intros Hf Han ab bt ot Hs Hl. rewrite LU in Hl by exact (sym_ne _ _ Hs).
-    destruct (Han ab bt ot Hs Hl) as (A1 & A2). split.
-    - intros off sb so Hoff Hl'. rewrite LB in Hl'. exact (A1 off sb so Hoff Hl').
-    - intros mb mo i0 cb co Hl' Hi Hl2. rewrite LB in Hl'.
-      destruct (mobj_np Hf mb mo Hl') as (Nmb & _). rewrite LU in Hl2 by exact Nmb.
-      exact (A2 mb mo i0 cb co Hl' Hi Hl2).
-  Qed.
 
   Lemma mo_si : ffw G bm m -> mobj_apart bm m -> mobj_apart bm m2.
   Proof.
@@ -549,9 +540,9 @@ Section SI.
 
   Lemma phiw_si : Mem.valid_block m bm -> OW.msurf_ok G bm m -> phiw lp bm m -> phiw lp bm m2.
   Proof.
-    intros Vb MS (Hh & Hw & Han & Hmo & Hf & Hu & Haw & Hlvl).
-    exact (conj (hi_si Vb Hf Hh) (conj (world_si MS Hf Hw) (conj (aa_si Hf Han) (conj (mo_si Hf Hmo)
-           (conj (ffw_si Hf) (conj (used_si Hf Hu) (conj (anim_w_si Hf Haw) (lvl_w_si Hlvl)))))))).
+    intros Vb MS (Hh & Hw & Hmo & Hf & Hu & Haw & Hlvl).
+    exact (conj (hi_si Vb Hf Hh) (conj (world_si MS Hf Hw) (conj (mo_si Hf Hmo)
+           (conj (ffw_si Hf) (conj (used_si Hf Hu) (conj (anim_w_si Hf Haw) (lvl_w_si Hlvl))))))).
   Qed.
 
   Lemma obj_w_si : OW.obj_w G bm m -> OW.obj_w G bm m2.

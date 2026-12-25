@@ -296,7 +296,7 @@ Theorem kb_row : forall m t m' vres c0,
   /\ (vres = Vint Int.zero \/ fresh bm m')
   /\ (pos_box bm m -> pos_box bm m').
 Proof.
-  intros m t m' vres c0 Vm (Ha & HW & Han & Hmob & Hd & FW & _ & AW & LV) RC Hbud Hact Hfr EV.
+  intros m t m' vres c0 Vm (Ha & HW & Hmob & Hd & FW & _ & AW & LV) RC Hbud Hact Hfr EV.
   destruct FW as (Hgn & EX & FD).
   ffw_unpack EX.
   (* the floor is a pointer at the dispatch (fresh), so a world surface *)
@@ -717,7 +717,7 @@ Proof.
     pose proof (eq_trans (eq_sym S0) S5w) as E0. injection E0 as ->. apply (CL 8 Mint32). mem_tac. }
   assert (LV' : lvl_w G m')
     by exact (AnimKeep.lvl_w_keep G bm m m' _ FWF AW Hgn OFF K8w LV).
-  split; [| split; [| split; [| split; [| split; [| split; [| exact (conj UO (conj AW' LV'))]]]]]].
+  split; [| split; [| split; [| split; [| split; [| exact (conj UO (conj AW' LV'))]]]]].
   - (* the action *)
     destruct KA as (a & La' & Ina & _). intros v Hl. rewrite La' in Hl. injection Hl as <-. exact Ina.
   - (* W *)
@@ -736,19 +736,6 @@ Proof.
       split; [rewrite CO by mem_tac; exact Ln |]. split; [exact Hn4 |].
       intros i v Hi Hl. assert (Hi4 : 0 <= i < 4) by (clear - Hi Hn4; lia).
       rewrite COLL in Hl by exact Hi4. exact (COK i v Hi4 Hl (Hall i v Hi Hl)).
-  - (* the animation buffer stays off the surfaces and collided objects *)
-    intros ab' bt' ot' Hab' Hl.
-    assert (ab' = ab) by congruence. subst ab'.
-    assert (Lb0 : Mem.load Mint32 m ab 8 = Some (Vptr bt' ot')).
-    { rewrite <- (CL 8 Mint32) by mem_tac. exact Hl. }
-    rewrite Lb in Lb0. injection Lb0 as <- <-.
-    destruct (Han ab bt ot S5 Lb) as (A1 & A2). split.
-    + intros off sb so Hoff Hl2. destruct (SB off sb so Hoff Hl2) as [H | Hr].
-      * exact (A1 off sb so Hoff H).
-      * intros ->. exact (Hr Rbt).
-    + intros mb' mo' i cb co Hl1 Hi Hl2. change MARIOOBJ_OFF with FFW_OBJ in Hl1.
-      rewrite Lo' in Hl1. injection Hl1 as <- <-. rewrite COLL in Hl2 by exact Hi.
-      exact (A2 bo oo i cb co Lo Hi Hl2).
   - (* Mario's object stays off the world *)
     intros mb' mo' Hl1. change MARIOOBJ_OFF with FFW_OBJ in Hl1.
     rewrite Lo' in Hl1. injection Hl1 as <- <-.

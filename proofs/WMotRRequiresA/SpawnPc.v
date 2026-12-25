@@ -309,7 +309,7 @@ Section PC.
     assert (Nk : km <> k) by exact (SpawnOw.old_ne rs fs k Hnd km (SpawnOw.in_nth_concat rs 0%nat km Hkm)).
     assert (Ukm : u (Ptrofs.repr (km * OW.OSZ)) = km * OW.OSZ) by exact (Uj km Rkm).
     assert (Lmo : Mem.load Mint32 g bm 136 = Some (Vptr pool (Ptrofs.repr (km * OW.OSZ)))) by exact Lb.
-    pose proof Hphi as (Hh & Hw & Han & Hmo & Hff & Hu & Haw & Hlvl).
+    pose proof Hphi as (Hh & Hw & Hmo & Hff & Hu & Haw & Hlvl).
     pose proof Hff as (Hgn & (dw & FWF) & _). pose proof (ff_W _ _ _ _ FWF) as W.
     pose proof (phiw_surf_apart lp bm xs g Hphi) as RSA.
     assert (HXs : forall id, In id xs -> existsb (Pos.eqb id) core_ids = false).
@@ -438,7 +438,6 @@ Section PC.
     split; [ eapply k_hic with (Q := Q); [ .. | exact Hh ]; fin_ I | ].
     split; [ eapply k_worldc with (Q := Q) (Qt := fun _ : ptrofs => False) (Qy := Qy);
              [ .. | exact Hw | exact Hmo | exact RSA | exact SNB | exact Co ]; fin_ I | ].
-    split; [ eapply k_anim_apart with (Q := Q); [ .. | exact Hff | exact Han ]; fin_ I | ].
     split; [ eapply k_mobjc with (Q := Q); [ .. | exact Hmo ]; fin_ I | ].
     split; [ eapply k_ffw with (Q := Q); [ .. | exact Hff ]; fin_ I | ].
     split; [ eapply k_usedc with (Q := Q) (Qy := fun _ : ptrofs => False); [ .. | exact Hu ]; fin_ I | ].

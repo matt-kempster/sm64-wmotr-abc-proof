@@ -7,7 +7,7 @@
 (* footprint (RenderSet.gsag_footprint) is Mario's animFrame / animTimer *)
 (* / animFrameAccelAssist (object + 64 .. 72) and the six gCurrAnim*     *)
 (* render globals.  This file proves that every conjunct of PhiW -- the  *)
-(* height cells, the WMotR world, anim_apart / mobj_apart, FfWorld.ffw   *)
+(* height cells, the WMotR world, mobj_apart, FfWorld.ffw                *)
 (* (closedness, the partition's world fact, floor_data), used_ok,        *)
 (* AnimWorld.anim_w and lvl_w -- survives that call:                     *)
 (*   - nothing PhiW reads lies in the footprint: Mario's cells and the   *)
@@ -54,7 +54,7 @@ Definition render_surf_apart (lp : Clight.program) (bm : block) (m : mem) : Prop
 
 (* the conjunction HeightFrame.PhiW names *)
 Definition phiw (lp : Clight.program) (bm : block) (m : mem) : Prop :=
-  height_invariant bm R_noA m /\ wmotr_world bm m /\ anim_apart lp bm m /\ mobj_apart bm m
+  height_invariant bm R_noA m /\ wmotr_world bm m /\ mobj_apart bm m
   /\ ffw (lp_ge lp) bm m /\ used_ok bm m /\ AnimWorld.anim_w (lp_ge lp) bm m /\ lvl_w (lp_ge lp) m.
 
 (* surf_apart is a THEOREM of the frame world (2026-10-26): since design B
@@ -692,22 +692,6 @@ Section RK.
       exact (lvl_rd_not_sym G m b _ _ LW Hb (ff_Spool _ _ _ _ FWF) ltac:(vm_compute; reflexivity)).
     Qed.
 
-    Lemma k_anim_apart : ffw G bm m -> anim_apart lp bm m -> anim_apart lp bm m'.
-    Proof.
-      intros Hf Han ab bt ot Hs Hl.
-      assert (Nab : ab <> mb) by exact (ffw_ne Hf ab (or_introl Hs)).
-      assert (Rab : ~ rgb ab) by exact (rgb_not _ ab Hs ltac:(vm_compute; reflexivity)).
-      rewrite (LHb Mptr ab 8 Nab (ab_bm ab Hs) Rab) in Hl.
-      destruct (Han ab bt ot Hs Hl) as (A1 & A2). split.
-      - intros off sb so Hoff Hl'. rewrite LHm in Hl' by bmk_t. exact (A1 off sb so Hoff Hl').
-      - intros mb' mo' i cb co Hl' Hi Hl2. rewrite LHm in Hl' by bmk_t. destruct (obj_eq mb' mo' Hl') as (-> & ->).
-        destruct (CKo i cb co Hi Hl2) as [Ho | (-> & _)]; [ exact (A2 mb mo i cb co Hl' Hi Ho) | ].
-        (* a new collided object is in Mario's block, not the DMA buffer *)
-        destruct Hf as (_ & EX & _). ffw_unpack EX. destruct (obj_eq bo oo Lo) as (-> & ->).
-        assert (Eab : ab0 = ab) by congruence. subst ab0.
-        assert (Hl8 : Mem.load Mint32 m ab 8 = Some (Vptr bt ot)) by exact Hl.
-        rewrite Lb in Hl8. injection Hl8 as <- _. exact D3.
-    Qed.
 
     (* ---- usedObj ---- *)
     Lemma k_usedc : used_ok bm m -> used_ok bm m'.
@@ -873,7 +857,7 @@ Section RK.
 
     Lemma k_all_wc : phiw lp bm m -> surf_apart lp bm Xs m -> phiw lp bm m'.
     Proof using HXs HXl Lmo NB PM LD LM Sbm Nbm Bmb RGa CL FR LDt QtT QyK QyP QyN QC QU CKo CKn.
-      intros (Hh & Hw & Han & Hmo & Hf & Hu & Haw & Hl) RSA.
+      intros (Hh & Hw & Hmo & Hf & Hu & Haw & Hl) RSA.
       assert (Co : forall i cb co, 0 <= i < 4 ->
                 Mem.load Mint32 m mb (u mo + FFW_COLL + 4 * i) = Some (Vptr cb co) -> cb = mb).
       { destruct Hf as (_ & EX & _).
@@ -888,7 +872,7 @@ Section RK.
         destruct Wf as [(b & o & E & _ & _ & _ & Nr) | E]; [| exfalso; congruence]. injection E as <- _.
         apply Nr. exists Ptrofs.zero. unfold ff_rl. cbn. auto. }
       split; [exact (k_hic Hh) |]. split; [exact (k_worldc Hw Hmo RSA SNB Co) |].
-      split; [exact (k_anim_apart Hf Han) |]. split; [exact (k_mobjc Hmo) |].
+      split; [exact (k_mobjc Hmo) |].
       split; [exact (k_ffw Hf) |]. split; [exact (k_usedc Hu) |].
       split; [exact (k_anim_w Hf Haw) |]. exact (k_lvl Hf Hl).
     Qed.
@@ -897,7 +881,7 @@ Section RK.
        re-establishes lvl_w itself (LevelKeep's POST tail) *)
     Lemma k_all_lvl_wc : phiw lp bm m -> surf_apart lp bm Xs m -> lvl_w G m' -> phiw lp bm m'.
     Proof using HXs Lmo NB PM LD LM Sbm Nbm Bmb RGa CL FR LDt QtT QyK QyP QyN QC QU CKo CKn.
-      intros (Hh & Hw & Han & Hmo & Hf & Hu & Haw & _) RSA Hl'.
+      intros (Hh & Hw & Hmo & Hf & Hu & Haw & _) RSA Hl'.
       assert (Co : forall i cb co, 0 <= i < 4 ->
                 Mem.load Mint32 m mb (u mo + FFW_COLL + 4 * i) = Some (Vptr cb co) -> cb = mb).
       { destruct Hf as (_ & EX & _).
@@ -912,7 +896,7 @@ Section RK.
         destruct Wf as [(b & o & E & _ & _ & _ & Nr) | E]; [| exfalso; congruence]. injection E as <- _.
         apply Nr. exists Ptrofs.zero. unfold ff_rl. cbn. auto. }
       split; [exact (k_hic Hh) |]. split; [exact (k_worldc Hw Hmo RSA SNB Co) |].
-      split; [exact (k_anim_apart Hf Han) |]. split; [exact (k_mobjc Hmo) |].
+      split; [exact (k_mobjc Hmo) |].
       split; [exact (k_ffw Hf) |]. split; [exact (k_usedc Hu) |].
       split; [exact (k_anim_w Hf Haw) |]. exact Hl'.
     Qed.

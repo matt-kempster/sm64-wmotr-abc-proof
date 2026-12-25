@@ -876,33 +876,6 @@ Section PR.
         pose proof (P3 i cb co ltac:(lia) Hl2) as Q. unfold OBJ_SIZE in Q. rewrite (Co i cb co ltac:(lia) Hl2) in Q. exact Q.
     Qed.
 
-    Lemma hole_anim : ffw ge bm m -> anim_apart lp bm m -> anim_apart lp bm m'.
-    Proof.
-      intros Hf Han ab bt ot Hs Hl.
-      pose proof Hf as (_ & EX & _).
-      ffw_unpack EX.
-      assert (Eab : ab0 = ab) by congruence. subst ab0.
-      assert (Nabo : ab <> bo) by exact (proj1 (D4 ab ltac:(left; cbn; auto 10))).
-      assert (Lo' : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr bo oo)) by exact Lo.
-      destruct (hole_apart Hf) as (Ao & _ & _).
-      assert (N1 : ab <> bsr) by exact (xsym_ne _ _ _ SR0 Hs eq_refl).
-      assert (N2 : ab <> bsrc) by exact (xsym_ne _ _ _ SRC0 Hs eq_refl).
-      rewrite (LD Mptr ab 8 N1 N2 (or_intror hz_8)
-                 (ozp_ob ab 8 _ N1 (ozp_ne ab 8 _ (fun mb mo Hl => ltac:(rewrite Lo' in Hl; injection Hl as <- _; exact Nabo)))))
-        in Hl.
-      destruct (Han ab bt ot Hs Hl) as (A1 & A2). split.
-      - intros off sb so Hoff Hl'.
-        destruct Hoff as [-> | [-> | ->]]; hm_in Hl';
-          [exact (A1 WALL_OFF sb so (or_introl eq_refl) Hl')
-          | exact (A1 CEIL_OFF sb so (or_intror (or_introl eq_refl)) Hl')
-          | exact (A1 FLOOR_OFF sb so (or_intror (or_intror eq_refl)) Hl')].
-      - intros mb mo i cb co Hl' Hi Hl2. hm_in Hl'.
-        destruct (Ao mb mo Hl') as (M1 & M2 & M3).
-        rewrite LHz in Hl2;
-          [| exact M1 | exact M2 | exact M3 |
-           rewrite <- Z.add_assoc; apply ozp_k; [exact Hl' | unfold COLL_OFF; cbn [size_chunk]; lia]].
-        exact (A2 mb mo i cb co Hl' Hi Hl2).
-    Qed.
 
     Lemma hole_mobj : ffw ge bm m -> mobj_apart bm m -> mobj_apart bm m'.
     Proof.
@@ -1038,9 +1011,9 @@ Section PR.
 
     Lemma hole_fworld : fworld lp bm m -> fworld lp bm m'.
     Proof.
-      intros (Ha & Hw & Han & Hmo & Hd & Hf & Hu & Haw & Hl).
+      intros (Ha & Hw & Hmo & Hd & Hf & Hu & Haw & Hl).
       split; [intros v Hl'; apply Ha; hm_in Hl'; exact Hl' |].
-      split; [exact (hole_world Hf Hmo Hw) |]. split; [exact (hole_anim Hf Han) |].
+      split; [exact (hole_world Hf Hmo Hw) |].
       split; [exact (hole_mobj Hf Hmo) |]. split; [rewrite (hole_adown Hf); exact Hd |].
       split; [exact (hole_ffw Hf) |]. split; [exact (hole_used Hf Hu) |].
       split; [exact (hole_anim_w Hf Haw) |]. exact (hole_lvl Hf Haw Hl).
