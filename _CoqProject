@@ -486,6 +486,9 @@ proofs/WMotRRequiresA/GsfrKeep.v
 proofs/WMotRRequiresA/SlotHole.v
 proofs/WMotRRequiresA/PreKeep.v
 proofs/WMotRRequiresA/Unwired/ObjFlags.v
+proofs/WMotRRequiresA/Unwired/TailFoot.v
+proofs/WMotRRequiresA/Unwired/TailPe.v
+proofs/WMotRRequiresA/Unwired/PostWalk.v
 proofs/WMotRRequiresA/Unwired/FlgStart.v
 proofs/WMotRRequiresA/ObjStep.v
 proofs/WMotRRequiresA/StepAct.v
