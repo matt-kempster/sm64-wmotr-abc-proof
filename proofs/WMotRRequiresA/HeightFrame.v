@@ -886,7 +886,7 @@ Section HeightLinked12.
      cells and fresh) and the per-case rows Hauto_case below.
      Since 2026-10-23 the row is SPLIT PER CALL (NaSplit.naFA_of_open):
      NaSplit.ema_calls_eq lists the 15 calls it covered; the ones in
-     NaSplit.na_open stay assumed here, the others are PROVED from the
+     NaSplit.na_open_rows stay assumed here, the others are PROVED from the
      generated bodies (NaSplit: set_submerged_cam_preset_and_spawn_bubbles,
      memory unchanged under R_noA; mario_execute_submerged_action, vacuous
      since each dispatcher's row now assumes the action is in its own
@@ -1084,8 +1084,8 @@ Section HeightLinked12.
   Lemma Hseg_call_na : seg_call_rows_naFA lp bm MWF.
   Proof.
     destruct call_facts as (_ & _ & Hgms & _).
-    exact (naFA_of_open lp H12 bm MWF Hgms (proj2 Hls) Hbm_sym
-             (fun m0 HM => mwf_real_ctl lp bm bc oc0 SafeB m0 HM)
+    exact (naFA_of_open lp H12 bm MWF Hgms (proj2 Hls)
+             (fun m0 HM => mwf_real_ctl lp bm bc oc0 SafeB m0 HM) Hbm_sym
              (mwf_window_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0)
              (MovLeaves.mov_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
                 Hsqrtf (proj1 Hls) Hdma_floor)
@@ -1122,7 +1122,7 @@ Section HeightLinked12.
   Lemma Hslot_rows : slot_rows lp bm MWF.
   Proof.
     destruct call_facts as (_ & _ & Hgms & _).
-    exact (slots_of_open lp H12 bm MWF Hgms Hseg_na_open).
+    exact (slots_proved lp H12 bm MWF Hgms (fun m0 HM => mwf_real_ctl lp bm bc oc0 SafeB m0 HM)).
   Qed.
 
   Lemma frame_FS : forall c0 m m',

@@ -420,7 +420,7 @@ Proof.
   assert (EV' : eval_funcall function_entry2 G m (Internal AIR.f_act_freefall)
                   [Vptr (e_blk E RM) (Ptrofs.add (e_base E RM) Ptrofs.zero)] t m' vres).
   { unfold E; cbn [Eff e_blk e_base]; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA]. rewrite Ptrofs.add_zero. exact EV. }
-  destruct (ff_final lp H12 Hdma Hsq Hsqf m gp GPO MCg FD
+  destruct (ff_final lp H12 Hdma Hsq Hsqf m gp GPO MCg (proj1 FD)
               E t m' vres c0 EO PC EV' ltac:(exact RC) Hbud FRO0)
     as (E' & gs & X & MM & FK & BX1 & RT & c2 & RC2 & MV & FF2).
   (* ---- the walk's outcome, in terms of the blocks ---- *)

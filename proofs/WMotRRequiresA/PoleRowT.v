@@ -614,7 +614,7 @@ Proof.
     - subst st. unfold ast, E; eplT. exact Vok.
     - unfold ast, E; eplT. apply STa. apply (avars_LR acn _ Hv). intros st N; discriminate N.
     - unfold ast, E; eplT. apply STa. apply (avars_LR acn _ Hv). intros st N; discriminate N. }
-  destruct (Hfin v Hv m gp GPO MCg FD E t m' vres c0 EO PC STv EV' ltac:(exact RC) IR0)
+  destruct (Hfin v Hv m gp GPO MCg (proj1 FD) E t m' vres c0 EO PC STv EV' ltac:(exact RC) IR0)
     as (E' & gs & X & MM & FK & NR & NTb & RT & AST & c2 & RC2 & RM2 & Hout & Hvy & Hk).
   (* ---- the walk's outcome, in terms of the blocks ---- *)
   assert (XB : forall r, Plt r NBT -> e_blk E' r = e_blk E r /\ e_base E' r = e_base E r)

@@ -215,6 +215,12 @@ Section K3.
       intros ch z. exact (Hld ch b z (W_surf hd b o Hp0 Hol0)).
     Qed.
 
+    Lemma world_data_keep3 : world_data G m -> world_data G m2.
+    Proof.
+      intros (FD & SQ).
+      exact (conj (floor_data_keep3 FD) (SquishData.sq_data_clear G m m2 bx gp rl Sbx Hld Hbx W SQ)).
+    Qed.
+
     Lemma tab_apart_keep3 : forall bt, tab_apart G m bt -> tab_apart G m2 bt.
     Proof.
       intros bt TA hd Hh. split.
@@ -304,7 +310,7 @@ Section K3.
     - intros b H. exact H.
     - exact (CLk _ (ff_HC _ _ _ _ FWF) Gx).
     - exact (Wff_keep3 _ _ W _ (fun b H => H)).
-    - exact (floor_data_keep3 _ _ W FD).
+    - exact (world_data_keep3 _ _ W FD).
     - intros ch b z H. apply Hld.
       destruct H as [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | (-> & _)]]]]];
         first [ exact Nbm | exact Nab | exact Nbo ].

@@ -14,7 +14,7 @@
 (*   set_submerged_cam_preset_and_spawn_bubbles, update_mario_health,      *)
 (*   update_mario_info_for_cam, mario_update_hitbox_and_cap_model.         *)
 (* This file proves seg_call_rows_naFA from one row per call: the calls in *)
-(* na_open stay assumed (na_open_rows, HeightFrame.Hseg_na_open), the      *)
+(* na_open_rows (HeightFrame.Hseg_na_open) stay assumed, the               *)
 (* others are PROVED here from the generated bodies:                       *)
 (*   - set_submerged_cam_preset_and_spawn_bubbles: its whole body sits     *)
 (*     under (m->action & ACT_GROUP_MASK) == ACT_GROUP_SUBMERGED, and no   *)
@@ -104,17 +104,13 @@ From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep LsContract CapAudio H
 From SM64.Proofs Require MarioModel.OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require Import CollSlots.
 (* UmiSplit: update_mario_inputs = footprinted prefix ; the real
-   update_mario_geometry_inputs ; footprinted suffix (umi_shape).  Its row
-   below stays in na_open: over fworld alone the geometry call can set
-   INPUT_SQUISHED *)
+   update_mario_geometry_inputs ; footprinted suffix (umi_shape).  *)
 From SM64.Proofs.WMotRRequiresA Require UmiSplit.
 (* GeoSquish: under SquishData.sq_data no run of the geometry call sets
    INPUT_SQUISHED, and update_mario_inputs ends with it clear (umi_squish) *)
 From SM64.Proofs.WMotRRequiresA Require GeoSquish.
-(* UmiRow.umi_row_sq: this call's row AND its slot_row, proved from the rows'
-   own premises plus sq_data at the call's start.  Both stay assumed (na_open,
-   na_open_rows' last conjunct) until that start is known to have sq_data:
-   nothing in fworld says it *)
+(* UmiRow.umi_row: this call's row AND its slot_row, PROVED (2026-12-25:
+   FfWorld.ffw carries sq_data) *)
 From SM64.Proofs.WMotRRequiresA Require UmiRow.
 From SM64.Proofs Require Import MarioModel.AudioBodies MarioModel.LinkedTwelve.
 From SM64.Proofs Require MarioModel.MovingSurface MarioModel.StationarySurface MarioModel.ObjectSurface
@@ -137,10 +133,6 @@ Lemma ema_calls_eq : ema_calls =
    mario._set_submerged_cam_preset_and_spawn_bubbles; mario._update_mario_health;
    mario._update_mario_info_for_cam; mario._mario_update_hitbox_and_cap_model].
 Proof. vm_compute. reflexivity. Qed.
-
-(* the calls whose rows stay assumed *)
-Definition na_open : list ident :=
-  [mario._update_mario_inputs].
 
 (* ---------------------------------------------------------------------- *)
 (* 2. No R_noA action is submerged.                                       *)
@@ -587,22 +579,13 @@ Section NA.
      call, at its own label).  The cases of
      MvRow.mov_done are proved from their real bodies and not assumed *)
   Definition na_open_rows : Prop :=
-    (forall f fd v, In f na_open -> resolves lp f fd ->
-      seg_okR lp bm MWF fd [v] (row_pre lp bm f v) (post_of bm f))
-    /\ MvRow.mov_rest_rows lp bm MWF
+    MvRow.mov_rest_rows lp bm MWF
     (* ... and so are the stationary, object and cutscene dispatchers
        (StatSplit): the standing one's cancels call (the object one's is
        PROVED, StCan.obj_cancel_proved), one row per live case *)
     /\ StatSplit.sta_cancel_row lp bm MWF
     (* but for the cases proved by a walk (StRow.st_done) *)
-    /\ StRow.st_rest_rows lp bm MWF
-    (* 2026-12-24 (CollSlots): update_mario_inputs keeps "Mario's collided
-       list = pool slots" and leaves the floor slack (its find_floor), which
-       the interactions assume *)
-    /\ slot_row lp bm MWF (coll_slots bm) (mpi_in bm) mario._update_mario_inputs.
-
-  Lemma na_open_slots : na_open_rows -> slot_row lp bm MWF (coll_slots bm) (mpi_in bm) mario._update_mario_inputs.
-  Proof. unfold na_open_rows. intros H. repeat (destruct H as (_ & H)). exact H. Qed.
+    /\ StRow.st_rest_rows lp bm MWF.
 
   Lemma marg_of_gms : forall v m, mem_ok_lp bm MWF m -> gms_val lp v m -> marg_ok bm [v].
   Proof.
@@ -1926,12 +1909,16 @@ Section NA.
   Proof. intros fd v Hr m t m' vr c A B C D E F G. exact (proj1 (sf_both fd v Hr m t m' vr c A B C D E F G)). Qed.
 
   (* the slots claims of the calls before mario_process_interactions: two
-     proved here, update_mario_inputs' assumed (na_open_rows) *)
-  Lemma slots_of_open : na_open_rows -> slot_rows lp bm MWF.
-  Proof.
-    intros H. split; [| split; [exact (na_open_slots H) |]].
+     proved here, update_mario_inputs' in UmiRow (its floor slack is its own
+     find_floor's) *)
+  Hypothesis Hnoa : forall m, MWF m -> NoA_real bm m.
+  Lemma slots_proved : slot_rows lp bm MWF.
+  Proof using H12 Hgms Hnoa.
+    split; [| split].
     - intros fd v m t m' vr c Hr Hok Hw Hp Hok' Hc Hb Hev.
       exact (proj2 (reset_both fd v Hr m t m' vr c Hok Hw Hp Hok' Hc Hb Hev)).
+    - intros fd v m t m' vr c Hr Hok Hw Hp Hok' Hc Hb Hev.
+      exact (proj2 (UmiRow.umi_row lp H12 bm MWF Hgms Hnoa fd v Hr m t m' vr c Hok Hw Hp Hok' Hc Hb Hev)).
     - intros fd v m t m' vr c Hr Hok Hw Hp Hok' Hc Hb Hev.
       exact (proj2 (sf_both fd v Hr m t m' vr c Hok Hw Hp Hok' Hc Hb Hev)).
   Qed.
@@ -1944,7 +1931,6 @@ Section NA.
   (* what MovSplit needs: Mario's state block, and GOAL 1's facts (the MWF
      window; every moving handler keeps mem_ok, MovLeaves) *)
   Hypothesis Hbm : Genv.find_symbol ge level_update._gMarioStates = Some bm.
-  Hypothesis Hnoa : forall m, MWF m -> NoA_real bm m.
   Hypothesis Hwin : forall mm mm' ch (delta : Z) vv,
       MWF mm -> store_window_ok delta (size_chunk ch) = true ->
       Mem.store ch mm bm delta vv = Some mm' -> MWF mm'.
@@ -1972,7 +1958,7 @@ Section NA.
 
   Theorem naFA_of_open : na_open_rows -> seg_call_rows_naFA lp bm MWF.
   Proof.
-    intros (Hop & Hmr & Hsc & Hst & _) f fd v Hin Hna Hnu Hr.
+    intros (Hmr & Hsc & Hst) f fd v Hin Hna Hnu Hr.
     assert (Hc : In f ema_calls).
     { (* explicit instance: unifying against the computed call list hangs *)
       pose proof (proj2 (in_flat_map (fun o => match o with OCall f => [f] | _ => [] end)
@@ -1985,11 +1971,12 @@ Section NA.
     all: first
       [ exfalso; exact (Hna eq_refl)
       | exfalso; exact (Hnu eq_refl)
-      | (apply (Hop _ fd v); [unfold na_open; in_lit | exact Hr])
       | exact (MpiSplit.mpi_row lp H12 bm MWF Hbm (fun m9 v9 => marg_of_gms v9 m9) Hwin Hintl Hlsf Hsq fd v Hr)
       | apply (seg_okR_pre lp bm MWF fd [v] _ _ _ (fun m9 H9 => proj1 H9)) ].
     all: first
-      [ exact (ssc_row fd v Hr)
+      [ (intros m t m' vr c A B C D E F G;
+         exact (proj1 (UmiRow.umi_row lp H12 bm MWF Hgms Hnoa fd v Hr m t m' vr c A B C D E F G)))
+      | exact (ssc_row fd v Hr)
       | exact (health_row fd v Hr)
       | exact (reset_row fd v Hr)
       | exact (cam_row fd v Hr)

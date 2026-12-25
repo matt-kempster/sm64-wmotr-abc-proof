@@ -243,9 +243,10 @@ Section BK.
       exact (dp_lists_keepR G m m' rl' Hld (fun bp Hsy => Hp _ bp (or_introl eq_refl) Hsy) W3 WS Wdp).
   Qed.
 
-  Lemma floor_data_b : forall gp rl, Wff G m gp SZ_SURFACE (rl ++ bblk) -> floor_data G m -> floor_data G m'.
+  Lemma floor_data_b : forall gp rl, Wff G m gp SZ_SURFACE (rl ++ bblk) -> world_data G m -> world_data G m'.
   Proof.
-    intros gp rl W FD h (hd & s & xv & zv & Hh & Hol & Hhit).
+    intros gp rl W (FD & SQ). split; [ | exact (SquishData.sq_data_keep2 G m m' (rl ++ bblk) gp (ld_rl rl) W SQ) ].
+    intros h (hd & s & xv & zv & Hh & Hol & Hhit).
     pose proof (Wff_surf _ _ _ _ _ W) as WS. destruct W as (_ & W2 & W3 & _).
     set (rl' := rl ++ bblk) in *.
     pose proof (ld_rl rl) as Hld. fold rl' in Hld.
@@ -265,7 +266,7 @@ Section BK.
     ffw_facts G bm m d ->
     Ple (Genv.genv_next G) (Mem.nextblock m') ->
     syms_mapped G gp' -> closed_by gp' m' ->
-    Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> floor_data G m' ->
+    Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> world_data G m' ->
     ffw_kept bm d m m' -> ffw_surf_ok G bm d m m' ->
     ffw G bm m'.
   Proof.
