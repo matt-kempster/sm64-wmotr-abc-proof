@@ -1086,10 +1086,11 @@ Section Rows.
      (51 of its 79 sites): the 25 dead sites are vacuous and the done
      sites are PROVED (NativeDone.done_keep), rows_k's argument Kd *)
   Definition rest_keeps : Prop :=
-    BhvStep.native_vals lp pool oc bcc INV Qk (fun _ => SafeB)
-    /\ BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.open_sites
+    BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.open_sites
     /\ BhvStep.sc_free lp pool INV Qk.
 
+  (* 2026-12-24: native_vals (the bulk natives store no foreign pointer) is
+     dropped too, PROVED (NativeVals.vals_k); rows_k's argument Kv *)
   (* M25: dropped from rest_keeps, PROVED (RestKeep; ObjStep.rest_g):
      the spawns' entry facts, the droplet's params, ANIMATE,
      DROP_TO_FLOOR.  2026-12-24: the spawns' keeps too, and wd_free (SpawnRow) *)
@@ -1221,12 +1222,12 @@ Section Rows.
   Qed.
 
   Theorem rows_k : In st0 vm_tab -> ghost_keeps -> (v_s st0 = OW.CANS -> ghost_keeps_8) -> anc_keep -> home8_keep ->
-    lidp_keep -> rest_keeps -> rest_done -> BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_sites ->
+    lidp_keep -> rest_keeps -> BhvStep.native_vals lp pool oc bcc INV Qk (fun _ => SafeB) -> rest_done -> BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_sites ->
     BhvStep.row_keeps lp go pool oc bcc sb INV Qk (fun _ => SafeB).
   Proof.
     intros H0 (K16 & K14 & K15 & K17 & K13 & K31 & K29 & K47 & K20 & K21 & K19 & K51p & K51 & K52 & K33 & K53
             & K35 & K43 & K45 & K48 & K39 & K42 & K50 & K0 & Ksfr) K8 Kanc Khome Klid
-           (Kv & Kro & Kc2) (Kc3 & Kw4 & Kw2 & Kc1 & Kw1 & Kw3 & Kan & Kd1 & Kd2) Kd.
+           (Kro & Kc2) Kv (Kc3 & Kw4 & Kw2 & Kc1 & Kw1 & Kw3 & Kan & Kd1 & Kd2) Kd.
     pose proof (NativeSweep.native_res_of_open lp pool oc bcc INV (v_s st0) Kro Kd) as Kr.
     (* the keeps at GPx / GPxn *)
     assert (X16 : BhvStep.set_keep pool oc GPxn Qk).

@@ -42,7 +42,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ClearKeep BhvS
   ObjStepSplit UnloadRows RenderAnim RenderKeep FpuFloor ObjSelf BhvKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit ObjRows ObjGfl ObjFld ObjFldLo FieldWin FieldWinCensus.
 From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone StoreKeeps HsKeep HbKeep LcdKeep TyPosKeep.
-From SM64.Proofs.WMotRRequiresA Require RestKeep SpawnOw SpawnRow.
+From SM64.Proofs.WMotRRequiresA Require RestKeep SpawnOw SpawnRow NvTab NativeVals.
 From SM64.Proofs Require Generic.ClosedMem.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -353,7 +353,9 @@ Section STEP.
   Hypothesis HSafeB_scr : forall b, BhvStep.scr_b lp b -> SafeB b.
   (* the globals the spawn tree reads are SafeB (SpawnRow.gs_safe, from
      SafeB_syms_ok, like HSafeB_scr) *)
-  Hypothesis HSafeB_gs : forall x b, CensusV2.mem_id x SpawnBodies.sb_gs = true -> Genv.find_symbol G x = Some b -> SafeB b.
+  Hypothesis HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true -> Genv.find_symbol G x = Some b -> SafeB b.
+  Lemma HSafeB_gs : forall x b, CensusV2.mem_id x SpawnBodies.sb_gs = true -> Genv.find_symbol G x = Some b -> SafeB b.
+  Proof. intros x b Hx Hs. exact (HSafeB_gsv x b (NvTab.gsv_ptr x (SpawnBodies.sb_gs_sub x Hx)) Hs). Qed.
   Notation MWF := (MWF_real lp bm bc oc0 SafeB).
   Notation Pobjl := (ClearKeep.Pobjc lp bm bc oc0 SafeB).
   Notation Pc := (ClearKeep.Pc lp bm bc oc0 SafeB).
@@ -2198,6 +2200,7 @@ Section STEP.
     pose proof (ObjRows.rows_k lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc sb Hbcc Hp Hsb Hpg Hbp st0 (Mem.nextblock m)
                   (XF hd pool k) Hsg Hoc (PK.vm_depth st0 Hst0) Hst0 GK
                   (fun E => ObjRows.gk_8 lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb st0 (XF hd pool k) E GK8) ANC HOME LIDP RK
+                  (NativeVals.vals_k lp H12 Hsq bm bc oc0 SafeB HSafeB_scr HSafeB_gsv go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
                   (rest_g XF Hxs Hxr Hxp go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hpg Hbp Hk Hst0)
                   (NativeDone.done_keep lp H12 bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hbcc Hp Hpg Hbg st0 (Mem.nextblock m)
                      (XF hd pool k) Hsq Hbm_sym Hbc_sym Hoc0 Hgo (xf_bm XF Hxs pool hd k Hp))) as KR.
