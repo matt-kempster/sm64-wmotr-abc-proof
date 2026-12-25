@@ -193,14 +193,18 @@ those marked †.
     and the controller data pointer are set by hand.
 - **Known gaps between that memory and a real entry:**
   - **Block layout.** Under 3.6 the animation buffer, its DMA table, the camera, the `SpawnInfo`
-    records and the surface pools share one block. Every separation clause is now by byte range, and
-    `Unwired/OneBlock.one_block` proves they hold together in one block in the game's allocation
-    order. The example itself still puts the buffer and the table in their own blocks (S7), and that
-    the real entry allocates in this order is by reading the code.
+    records and the surface pools share one block. Every separation clause is by byte range.
+    - *Proved* (`Unwired/OneBlock.one_block`): in one block, those clauses follow from the order
+      buffer, table, camera, last 320 bytes of the level pool, node pool, surface pool. It assumes
+      that order, and that the collision lists hold only slots of the two pools.
+    - *Not shown:* that a real entry's memory has that order. That is by reading `setup_game_memory`,
+      `level_script.c` and `memory.c`; no such memory is built or run.
+    - The example still puts the buffer and the table in their own blocks (S7), so there the clauses
+      about those two hold only because the blocks differ.
   - **Spawn records.** The invariant asks only that the respawn cells lie in the 320 bytes below the
-    surface node pool (`ObjWorld.SI_SPAN`), and that the camera, buffer and table stay off them. The
-    example's cells are 36 to 308 bytes below. A real entry adds at most 12 bytes of padding, by
-    reading the allocator.
+    surface node pool (`ObjWorld.SI_SPAN`), and that the camera, buffer and table stay off them.
+    That the cells lie there is checked only on the example, at 36 to 308 bytes below, with 4 bytes
+    of padding. By reading the allocator, a real entry has 0 to 12 bytes of padding, so 32 to 316.
   - **Camera and DMA table.** No clause keeps the camera's 108 bytes off the table's 1680. It is true
     in the game, but the camera rows also cover memories where the two overlap.
   - **Leftover castle data.** Free object slots and reused pool memory hold castle bytes. The
