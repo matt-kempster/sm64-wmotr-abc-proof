@@ -94,8 +94,8 @@ Lemma cls_surf_mv : forall (ge : genv) pool mw mv mv',
   (forall k, OW.sp_vm ge pool mv k -> OW.sp_vm ge pool mv' k) ->
   OW.cls_surf_at ge pool mw mv -> OW.cls_surf_at ge pool mw mv'.
 Proof.
-  intros ge pool mw mv mv' K C P id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
-  exact (K k (C P id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo)).
+  intros ge pool mw mv mv' K C P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
+  exact (K k (C P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo)).
 Qed.
 
 Section VS.

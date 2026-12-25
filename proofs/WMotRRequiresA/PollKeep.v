@@ -703,9 +703,9 @@ Section OWK.
          walk half as the surface clause (KS) *)
       destruct Ccls as (T1 & T2). split.
       + intros k t Hk L Ht. rewrite Kp in L by sk_side. exact (sp_vm_eq ge pool Kp k (T1 k t Hk L Ht)).
-      + intros P id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
+      + intros P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
         apply (sp_vm_eq ge pool Kp k).
-        exact (proj2 (KS pool S1) m T2 P id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo).
+        exact (proj2 (KS pool S1) m T2 P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo).
     - (* 3i: the droplet parameter structs, listed in ow_ids *)
       apply (OW.dp_ok_ext ge m m'); [ | exact Cdp ].
       intros p b Hp Hs.
