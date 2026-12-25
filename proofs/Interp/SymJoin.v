@@ -3,7 +3,9 @@
 (*                                                                        *)
 (* jx runs a statement like SymExec2.sx_stmt, with two differences:       *)
 (*   - after the first part of a sequence its normal paths are joined     *)
-(*     (jgroup), so independent branches in a row do not multiply;        *)
+(*     (jgroup), so independent branches in a row do not multiply; first  *)
+(*     the temporaries nothing later reads are dropped and the paths'     *)
+(*     clobbered regions are pooled, since both would keep paths apart;   *)
 (*   - a loop may be run by an invariant instead of round by round: the   *)
 (*     cells hk, the regions hcl and every temporary the loop assigns are *)
 (*     forgotten (fresh names), the body is run once from that state, and *)
@@ -40,6 +42,47 @@ Fixpoint temps_set (s : statement) : list ident :=
   end
 with ltemps_set (l : labeled_statements) : list ident :=
   match l with LSnil => nil | LScons _ a r => temps_set a ++ ltemps_set r end.
+
+(* the temporaries a statement may read *)
+Fixpoint etemps (a : expr) : list ident :=
+  match a with
+  | Etempvar id _ => [id]
+  | Ederef b _ | Eaddrof b _ | Eunop _ b _ | Ecast b _ | Efield b _ _ => etemps b
+  | Ebinop _ b c _ => etemps b ++ etemps c
+  | _ => nil
+  end.
+Fixpoint uses (s : statement) : list ident :=
+  match s with
+  | Sset _ a => etemps a
+  | Sassign a b => etemps a ++ etemps b
+  | Scall _ a l => etemps a ++ flat_map etemps l
+  | Sbuiltin _ _ _ l => flat_map etemps l
+  | Ssequence a b | Sloop a b => uses a ++ uses b
+  | Sifthenelse c a b => etemps c ++ uses a ++ uses b
+  | Sreturn (Some a) => etemps a
+  | Sswitch a l => etemps a ++ luses l
+  | Slabel _ a => uses a
+  | _ => nil
+  end
+with luses (l : labeled_statements) : list ident :=
+  match l with LSnil => nil | LScons _ a r => uses a ++ luses r end.
+
+(* le on the names ks only *)
+Definition restr (ks : list ident) (le : PTree.t sval) : PTree.t sval :=
+  fold_right (fun id acc => match le ! id with Some a => PTree.set id a acc | None => acc end)
+    (PTree.empty _) ks.
+Lemma restr_in : forall ks le id a, (restr ks le) ! id = Some a -> le ! id = Some a.
+Proof.
+  induction ks as [| k ks IH]; intros le id a H; cbn [restr fold_right] in H; [rewrite PTree.gempty in H; discriminate H |].
+  destruct (le ! k) as [b |] eqn:Ek; [| exact (IH _ _ _ H)].
+  rewrite PTree.gsspec in H. destruct (peq id k) as [-> |]; [congruence | exact (IH _ _ _ H)].
+Qed.
+
+(* the paths' clobbered regions, pooled; only the names ks kept *)
+Definition cl_all (ps : list spath) : list positive :=
+  nodup Pos.eq_dec (flat_map (fun p : spath => let '(_, g, _) := p in g_cl g) ps).
+Definition trim (ks : list ident) (U : list positive) (p : spath) : spath :=
+  let '(le, g, o) := p in (restr ks le, mkg (g_sm g) (g_pc g) (g_nx g) (g_loc g) U, o).
 
 (* what a loop invariant forgets: the cells, those of them that are
    integers whenever the loop head is reached, and the clobbered regions *)
@@ -179,7 +222,8 @@ Definition jround (se : PTree.t (positive * type)) (le : PTree.t sval) (g : gst)
 
 Definition jloop (h : jhav) (se : PTree.t (positive * type)) (le : PTree.t sval) (g : gst)
     (s1 s2 : statement) : option (list spath) :=
-  let ts := temps_set s1 ++ temps_set s2 in
+  let ts := filter (fun id => match le ! id with Some _ => true | None => false end)
+              (nodup Pos.eq_dec (temps_set s1 ++ temps_set s2)) in
   if jinst h ts le g le g then
     let '(leI, gI) := jforget h ts le g in
     let? rs := jround se leI gI s1 s2 in
@@ -187,22 +231,26 @@ Definition jloop (h : jhav) (se : PTree.t (positive * type)) (le : PTree.t sval)
     then Some (JG (lexits rs)) else None
   else None.
 
-Fixpoint jx (s : statement) (se : PTree.t (positive * type)) (le : PTree.t sval) (g : gst)
+Definition JGT (ks : list ident) (ps : list spath) : list spath := JG (map (trim ks (cl_all ps)) ps).
+
+(* K: the names read after s *)
+Fixpoint jx (s : statement) (K : list ident) (se : PTree.t (positive * type)) (le : PTree.t sval) (g : gst)
     {struct s} : option (list spath) :=
   match s with
   | Ssequence s1 s2 =>
-      let? ps1 := jx s1 se le g in
-      let? ps2 := oflat (fun p : spath => let '(le1, g1, _) := p in jx s2 se le1 g1)
-                        (JG (filter is_norm ps1)) in
+      let K1 := nodup Pos.eq_dec (uses s2 ++ K) in
+      let? ps1 := jx s1 K1 se le g in
+      let? ps2 := oflat (fun p : spath => let '(le1, g1, _) := p in jx s2 K se le1 g1)
+                        (JGT K1 (filter is_norm ps1)) in
       Some (filter (fun p => negb (is_norm p)) ps1 ++ ps2)
   | Sifthenelse a s1 s2 =>
       let? c := sx_expr ge nbase R0 gtab kv se le g a in
       match decide (g_pc g) c (typeof a) with
-      | Some b => if b then jx s1 se le g else jx s2 se le g
+      | Some b => if b then jx s1 K se le g else jx s2 K se le g
       | None =>
           if loc_ptr nbase c then None else
-          let? p1 := jx s1 se le (add_fact g (Fbool c (typeof a) true)) in
-          let? p2 := jx s2 se le (add_fact g (Fbool c (typeof a) false)) in
+          let? p1 := jx s1 K se le (add_fact g (Fbool c (typeof a) true)) in
+          let? p2 := jx s2 K se le (add_fact g (Fbool c (typeof a) false)) in
           Some (p1 ++ p2)
       end
   | Sloop s1 s2 =>
@@ -221,7 +269,7 @@ Definition jx_call (g : gst) (fd : fundef) (args : list sval) : option (list cpa
       if list_disjoint_dec ident_eq (var_names f.(fn_params)) (var_names f.(fn_temps)) then
         let '(se, g1) := salloc f.(fn_vars) (PTree.empty _) g in
         let? le := sbind f.(fn_params) args (sundef f.(fn_temps)) in
-        let? ps := jx f.(fn_body) se le g1 in
+        let? ps := jx f.(fn_body) nil se le g1 in
         omap (fun (p : spath) =>
                 let '(_, g2, out) := p in
                 let? r := sresult nbase out f.(fn_return) in
@@ -479,7 +527,7 @@ Lemma jloop_sound : forall h se le g s1 s2 ps E e tle m t tle' m' out,
   exists p, In p ps /\ PMx E (g_nx g) (g_loc g) tle' m' out p.
 Proof.
   intros h se le g s1 s2 ps E e tle m t tle' m' out H M0 EM TM Hx.
-  unfold jloop in H. set (ts := temps_set s1 ++ temps_set s2) in *.
+  unfold jloop in H. set (ts := filter _ (nodup Pos.eq_dec (temps_set s1 ++ temps_set s2))) in *.
   destruct (jinst h ts le g le g) eqn:J0; [| discriminate H].
   destruct (jforget h ts le g) as [leI gI] eqn:JF.
   destruct (jround se leI gI s1 s2) as [rs |] eqn:JR; [| discriminate H].
@@ -562,32 +610,55 @@ Proof.
     destruct (B eq_refl) as (E3 & X3 & M3 & T3). exact (IHexec_stmt3 EM STEP eq_refl E3 X3 M3 T3).
 Qed.
 
-Theorem jx_sound : forall s se le g ps E e tle m t tle' m' out,
-  jx s se le g = Some ps -> MM E m g -> env_match E (g_loc g) se e -> TOK E (g_nx g) tle le ->
+(* a trimmed path still describes the outcome *)
+Lemma trim_PMx : forall ks U E0 n0 gl tle m out le g o, (forall r, In r (g_cl g) -> In r U) ->
+  PMx E0 n0 gl tle m out (le, g, o) -> PMx E0 n0 gl tle m out (trim ks U (le, g, o)).
+Proof.
+  intros ks U E0 n0 gl tle m out le g o HU (E & X & (EO & NB & ENT & FR & R) & T & O & Ln & G).
+  exists E. split; [exact X |]. cbn [g_nx g_loc]. split; [| split; [| auto]].
+  - unfold MMg; cbn [g_nx g_loc g_sm g_pc g_cl].
+    split; [exact EO | split; [exact NB | split; [| split; [| exact R]]]].
+    + intros r a ch sv I. destruct (ENT r a ch sv I) as (IB & S). split; [| exact S].
+      rewrite <- IB. apply inb_loc. reflexivity.
+    + intros b z ch Hb D C. apply FR; [exact Hb | exact D |]. intros r I. exact (C r (HU r I)).
+  - intros id a H. exact (T id a (restr_in _ _ _ _ H)).
+Qed.
+
+Lemma JGT_PMx : forall ks E0 n0 gl tle m out ps p, In p ps -> PMx E0 n0 gl tle m out p ->
+  exists q, In q (JGT ks ps) /\ PMx E0 n0 gl tle m out q.
+Proof.
+  intros ks E0 n0 gl tle m out ps [[le g] o] I H.
+  refine (jgroup_PMx _ _ _ _ _ _ _ _ (in_map _ _ _ I) (trim_PMx _ _ _ _ _ _ _ _ _ _ _ _ H)).
+  intros r Ir. unfold cl_all. apply nodup_In. apply in_flat_map. exists (le, g, o). split; assumption.
+Qed.
+
+Theorem jx_sound : forall s K se le g ps E e tle m t tle' m' out,
+  jx s K se le g = Some ps -> MM E m g -> env_match E (g_loc g) se e -> TOK E (g_nx g) tle le ->
   exec_stmt function_entry2 ge e tle m s t tle' m' out ->
   exists p, In p ps /\ PMx E (g_nx g) (g_loc g) tle' m' out p.
 Proof.
-  induction s; intros se le g ps E e' tle m t0 tle' m' out Hs M0 EM TM Hx; cbn [jx] in Hs;
+  induction s; intros K se le g ps E e' tle m t0 tle' m' out Hs M0 EM TM Hx; cbn [jx] in Hs;
     try (eapply SX_sound; eassumption).
   - (* Ssequence *)
-    destruct (jx s1 se le g) as [ps1 |] eqn:P1; [| discriminate Hs].
-    destruct (oflat _ (JG (filter is_norm ps1))) as [ps2 |] eqn:P2; [| discriminate Hs]. injection Hs as <-.
+    set (K1 := nodup Pos.eq_dec (uses s2 ++ K)) in *.
+    destruct (jx s1 K1 se le g) as [ps1 |] eqn:P1; [| discriminate Hs].
+    destruct (oflat _ (JGT K1 (filter is_norm ps1))) as [ps2 |] eqn:P2; [| discriminate Hs]. injection Hs as <-.
     inversion Hx; subst.
     + match goal with H1 : exec_stmt _ _ _ _ _ s1 _ _ _ Out_normal, H2 : exec_stmt _ _ _ _ _ s2 _ _ _ _ |- _ =>
         rename H1 into X1; rename H2 into X2 end.
-      destruct (IHs1 _ _ _ _ _ _ _ _ _ _ _ _ P1 M0 EM TM X1) as (p1 & I1 & PM1).
+      destruct (IHs1 _ _ _ _ _ _ _ _ _ _ _ _ _ P1 M0 EM TM X1) as (p1 & I1 & PM1).
       assert (N1 : In p1 (filter is_norm ps1)).
       { apply filter_In. split; [exact I1 |]. destruct p1 as [[a b] c]. destruct PM1 as (E9 & _ & _ & _ & O & _).
         destruct c; cbn in O; try contradiction; reflexivity. }
-      destruct (jgroup_PMx _ _ _ _ _ _ _ _ N1 PM1) as ([[sl1 sg1] so1] & I1' & (E1 & Y1 & M1 & T1 & O1 & L1 & G1)).
+      destruct (JGT_PMx K1 _ _ _ _ _ _ _ _ N1 PM1) as ([[sl1 sg1] so1] & I1' & (E1 & Y1 & M1 & T1 & O1 & L1 & G1)).
       destruct (oflat_in _ _ _ _ P2 I1') as (r & F & Inc). cbv beta iota in F.
       assert (EM1 : env_match E1 (g_loc sg1) se e').
       { rewrite G1. eapply env_match_ext; [exact EM | exact Y1 |]. exact (proj2 (proj2 (proj2 (proj2 (MM_state _ _ _ M0))))). }
-      destruct (IHs2 _ _ _ _ _ _ _ _ _ _ _ _ F M1 EM1 T1 X2) as (p2 & I2 & PM2).
+      destruct (IHs2 _ _ _ _ _ _ _ _ _ _ _ _ _ F M1 EM1 T1 X2) as (p2 & I2 & PM2).
       exists p2. split; [apply in_or_app; right; exact (Inc _ I2) |].
       rewrite G1 in PM2. eapply PM_trans; eassumption.
     + match goal with H1 : exec_stmt _ _ _ _ _ s1 _ _ _ ?o, HN : ?o <> Out_normal |- _ =>
-        destruct (IHs1 _ _ _ _ _ _ _ _ _ _ _ _ P1 M0 EM TM H1) as (p1 & I1 & PM1); rename HN into HN0 end.
+        destruct (IHs1 _ _ _ _ _ _ _ _ _ _ _ _ _ P1 M0 EM TM H1) as (p1 & I1 & PM1); rename HN into HN0 end.
       exists p1. split; [| exact PM1]. apply in_or_app; left. apply filter_In. split; [exact I1 |].
       destruct p1 as [[a b] c]. destruct PM1 as (E9 & _ & _ & _ & O & _).
       destruct c; try reflexivity. destruct out as [ | | | [[? ?] |]]; cbn in O; try contradiction; congruence.
@@ -603,17 +674,17 @@ Proof.
     + assert (b' = b) by (eapply decide_sound; eassumption). subst b'.
       destruct b; [eapply IHs1 | eapply IHs2]; eassumption.
     + destruct (loc_ptr nbase c) eqn:LP; [discriminate Hs |].
-      destruct (jx s1 se le (add_fact g (Fbool c (typeof e) true))) as [p1 |] eqn:P1; [| discriminate Hs].
-      destruct (jx s2 se le (add_fact g (Fbool c (typeof e) false))) as [p2 |] eqn:P2; [| discriminate Hs].
+      destruct (jx s1 K se le (add_fact g (Fbool c (typeof e) true))) as [p1 |] eqn:P1; [| discriminate Hs].
+      destruct (jx s2 K se le (add_fact g (Fbool c (typeof e) false))) as [p2 |] eqn:P2; [| discriminate Hs].
       injection Hs as <-.
       assert (FF : fact_nlt (g_nx g) (Fbool c (typeof e) b) /\ fact_holds ge R0 m0 uf E (Fbool c (typeof e) b))
         by (eapply split_fact_sound; eassumption).
       destruct FF as (FN & FH).
       assert (MMb : MM E m (add_fact g (Fbool c (typeof e) b))) by (eapply MMg_add_fact; eassumption).
       destruct b.
-      * destruct (IHs1 _ _ _ _ _ _ _ _ _ _ _ _ P1 MMb EM TM HX0) as (p & Hin & R).
+      * destruct (IHs1 _ _ _ _ _ _ _ _ _ _ _ _ _ P1 MMb EM TM HX0) as (p & Hin & R).
         exists p. split; [apply in_or_app; left; exact Hin | exact R].
-      * destruct (IHs2 _ _ _ _ _ _ _ _ _ _ _ _ P2 MMb EM TM HX0) as (p & Hin & R).
+      * destruct (IHs2 _ _ _ _ _ _ _ _ _ _ _ _ _ P2 MMb EM TM HX0) as (p & Hin & R).
         exists p. split; [apply in_or_app; right; exact Hin | exact R].
   - (* Sloop *)
     destruct jh as [h |]; [eapply jloop_sound; eassumption | eapply SX_sound; eassumption].
@@ -632,7 +703,7 @@ Proof.
   destruct (list_disjoint_dec _ _ _); [| discriminate Hc].
   destruct (salloc (fn_vars f) (PTree.empty _) g) as [se g1] eqn:Sa.
   destruct (sbind (fn_params f) args (sundef (fn_temps f))) as [le |] eqn:Eb; [| discriminate Hc].
-  destruct (jx (fn_body f) se le g1) as [ps |] eqn:Ep; [| discriminate Hc].
+  destruct (jx (fn_body f) nil se le g1) as [ps |] eqn:Ep; [| discriminate Hc].
   inversion Hx; subst.
   match goal with
   | HE : function_entry2 _ _ _ _ _ _ _, HB : exec_stmt _ _ _ _ _ _ _ _ _ _,
@@ -647,7 +718,7 @@ Proof.
   match type of HBd with _ = Some ?tl =>
     assert (TM1 : TOK E1 (g_nx g1) tl le)
       by (eapply sbind_ok; [ eapply Forall2_den_ext; eauto | apply sundef_ok | exact Eb | exact HBd ]) end.
-  destruct (jx_sound _ _ _ _ _ _ _ _ _ _ _ _ _ Ep MM1 EM1 TM1 HB0)
+  destruct (jx_sound _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ep MM1 EM1 TM1 HB0)
     as ([[le' g2] so] & Hin & (E2 & X2 & MM2 & TM2 & O & L2 & G2)).
   destruct (omap_in _ _ _ _ Hc Hin) as (y & Fy & Iy). cbv beta iota in Fy.
   destruct (sresult nbase so (fn_return f)) as [r |] eqn:Sr; [| discriminate Fy]. injection Fy as <-.
@@ -656,7 +727,7 @@ Proof.
   exists (sfree nbase (g_loc g) g2, r). split; [exact Iy |].
   exists E2. split; [eapply Ext_trans; [exact X1 | exact X2 | exact L1] |].
   split; [| split; [exact Dr | split; [exact Srk | split; [eapply Ple_trans; eauto | reflexivity]]]].
-  eapply sfree_sound; [exact MM2 | | exact HF0 |].
+  eapply sfree_sound; [exact gp_old | exact MM2 | | exact HF0 |].
   + rewrite G2, G1. intros x Ix. apply in_or_app. right. exact Ix.
   + intros b lo hi Ib. destruct (blocks_of_env_in _ _ _ _ _ Ib) as (id & ty & Eid).
     specialize (EM1 id). rewrite Eid in EM1.
