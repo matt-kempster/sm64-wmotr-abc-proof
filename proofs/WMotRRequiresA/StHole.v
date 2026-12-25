@@ -1,4 +1,5 @@
 (* ====================================================================== *)
+(* kept: for StCut, which cuts the ten open handlers at these calls     *)
 (* StHole (GOAL 2): calls a standing / object / cutscene handler makes    *)
 (* that the walk (MvRun) has no region for.                               *)
 (*                                                                        *)
@@ -25,6 +26,41 @@ From SM64.Proofs.WMotRRequiresA Require Import BodyFrame LsContract CapAudio Aud
 From SM64.Proofs.WMotRRequiresA Require HoleX LtwFrame LtwAudio SfRow AnimWorld AnimKeep.
 Import ListNotations.
 Local Open Scope Z_scope.
+
+(* ---- two closed injections of one memory are closed together ---- *)
+Definition junion (f g : meminj) : meminj :=
+  fun b => match f b with Some x => Some x | None => g b end.
+Lemma junion_l : forall f g, inject_incr f (junion f g).
+Proof. intros f g b b' d H. unfold junion. rewrite H. reflexivity. Qed.
+Lemma junion_r : forall f g, flat_part f -> flat_part g -> inject_incr g (junion f g).
+Proof.
+  intros f g Ff Fg b b' d H. unfold junion. destruct (f b) as [[b1 d1]|] eqn:E; [| exact H].
+  destruct (Ff _ _ _ E) as (-> & ->). destruct (Fg _ _ _ H) as (-> & ->). reflexivity.
+Qed.
+Lemma junion_inv : forall f g b x, junion f g b = Some x -> f b = Some x \/ g b = Some x.
+Proof. intros f g b x H. unfold junion in H. destruct (f b); auto. Qed.
+Lemma closed_union : forall f g m, closed_by f m -> closed_by g m -> closed_by (junion f g) m.
+Proof.
+  intros f g m (Ff & If) (Fg & Ig). pose proof (junion_l f g) as Il. pose proof (junion_r f g Ff Fg) as Ir.
+  assert (FU : flat_part (junion f g))
+    by (intros b b' d H; destruct (junion_inv _ _ _ _ H) as [E | E]; [exact (Ff _ _ _ E) | exact (Fg _ _ _ E)]).
+  split; [exact FU |]. constructor.
+  - constructor.
+    + intros b1 b2 d ofs k p H. destruct (junion_inv _ _ _ _ H) as [E | E];
+        [exact (Mem.mi_perm _ _ _ (Mem.mi_inj _ _ _ If) _ _ _ _ _ _ E) | exact (Mem.mi_perm _ _ _ (Mem.mi_inj _ _ _ Ig) _ _ _ _ _ _ E)].
+    + intros b1 b2 d ch ofs p H _. destruct (FU _ _ _ H) as (_ & ->). apply Z.divide_0_r.
+    + intros b1 ofs b2 d H P. destruct (junion_inv _ _ _ _ H) as [E | E].
+      * exact (memval_inject_incr _ _ _ _ (Mem.mi_memval _ _ _ (Mem.mi_inj _ _ _ If) _ _ _ _ E P) Il).
+      * exact (memval_inject_incr _ _ _ _ (Mem.mi_memval _ _ _ (Mem.mi_inj _ _ _ Ig) _ _ _ _ E P) Ir).
+  - intros b Hb. unfold junion. rewrite (Mem.mi_freeblocks _ _ _ If b Hb). exact (Mem.mi_freeblocks _ _ _ Ig b Hb).
+  - intros b b' d H. destruct (junion_inv _ _ _ _ H) as [E | E];
+      [exact (Mem.mi_mappedblocks _ _ _ If _ _ _ E) | exact (Mem.mi_mappedblocks _ _ _ Ig _ _ _ E)].
+  - intros b1 b1' d1 b2 b2' d2 o1 o2 N H1 H2 _ _.
+    destruct (FU _ _ _ H1) as (-> & _). destruct (FU _ _ _ H2) as (-> & _). left. exact N.
+  - intros b b' d ofs H P. destruct (FU _ _ _ H) as (_ & ->).
+    pose proof (Ptrofs.unsigned_range_2 ofs). lia.
+  - intros b1 ofs b2 d k p H P. destruct (FU _ _ _ H) as (-> & ->). left. rewrite Z.add_0_r in P. exact P.
+Qed.
 
 Module AX := audio_external.
 Module SI := sound_init.
@@ -70,7 +106,7 @@ Section HK.
 
   Theorem hole_keep : forall m m' fd vargs t vr,
     fworld lp bm m -> eval_funcall function_entry2 ge m fd vargs t m' vr ->
-    (forall gp, gp bm <> None -> closed_by gp m -> Forall (vok gp) vargs) ->
+    (exists g0, closed_by g0 m /\ syms_mapped (lp_ge lp) g0 /\ Forall (vok g0) vargs) ->
     Q2 (LtwFrame.aki lp ws bm) m m' -> AudioInv ge m' -> warp_w ge m' -> hole m m'.
   Proof.
     intros m m' fd vargs t vr Hw Hev Hva HQ AI1 HWW.
@@ -102,7 +138,12 @@ Section HK.
     assert (CLK : forall gp, closed_by gp m -> syms_mapped ge gp -> gp bm <> None ->
       exists gp', (forall b, gp b <> None -> gp' b <> None) /\ closed_by gp' m' /\ syms_mapped ge gp').
     { intros gp0 HC0 HS0 HM0.
-      destruct (funcall_closed ge m _ _ t m' vr gp0 Hev HC0 HS0 (Hva gp0 HM0 HC0)) as (gp' & I & HC' & HS' & _).
+      destruct Hva as (g0 & HG & _ & HV).
+      pose proof (junion_l gp0 g0) as Jl. pose proof (junion_r gp0 g0 (proj1 HC0) (proj1 HG)) as Jr.
+      destruct (funcall_closed ge m _ _ t m' vr (junion gp0 g0) Hev (closed_union _ _ _ HC0 HG)
+                  (syms_incr _ _ _ Jl HS0)) as (gp' & I' & HC' & HS' & _).
+      { eapply Forall_impl; [| exact HV]. intros v V. exact (vok_incr _ _ _ Jr V). }
+      pose proof (inject_incr_trans _ _ _ Jl I') as I.
       exists gp'. split; [| exact (conj HC' HS')].
       intros b Hb'. destruct (gp0 b) as [[b1 d]|] eqn:E0; [| congruence].
       rewrite (I _ _ _ E0). discriminate. }
@@ -129,7 +170,7 @@ Section HK.
     forallb (fun id => negb (existsb (Pos.eqb id) SfRow.wr_ids)) ws = true ->
     forall m m' fd vargs t vr, resolves lp f fd -> fworld lp bm m ->
     eval_funcall function_entry2 ge m fd vargs t m' vr ->
-    (forall gp, gp bm <> None -> closed_by gp m -> Forall (vok gp) vargs) -> hole m m'.
+    (exists g0, closed_by g0 m /\ syms_mapped (lp_ge lp) g0 /\ Forall (vok g0) vargs) -> hole m m'.
   Proof.
     intros f HA Hwr m m' fd vargs t vr (b & Hs & Hff) Hw Hev Hva.
     rewrite Genv.find_funct_find_funct_ptr in Hff.
@@ -258,7 +299,7 @@ Section CALLS.
   Theorem snd_hole : forall f, In f [SI._raise_background_noise; SI._lower_background_noise; AX._stop_sound] ->
     forall m m' fd vargs t vr, resolves lp f fd -> fworld lp bm m ->
     eval_funcall function_entry2 (lp_ge lp) m fd vargs t m' vr ->
-    (forall gp, gp bm <> None -> closed_by gp m -> Forall (vok gp) vargs) -> hole lp bm m m'.
+    (exists g0, closed_by g0 m /\ syms_mapped (lp_ge lp) g0 /\ Forall (vok g0) vargs) -> hole lp bm m m'.
   Proof.
     intros f Hf. refine (hole_of_afi lp bm Hbm snd_ws snd_ws_ok f _ ltac:(vm_compute; reflexivity)).
     destruct Hf as [<- | [<- | [<- | []]]]; [exact ho_raise | exact ho_lower_bgn | exact ho_stop_sound].
@@ -266,7 +307,7 @@ Section CALLS.
   Theorem gui_hole : forall f, In f [OH._enable_time_stop; OH._disable_time_stop; LU._load_level_init_text] ->
     forall m m' fd vargs t vr, resolves lp f fd -> fworld lp bm m ->
     eval_funcall function_entry2 (lp_ge lp) m fd vargs t m' vr ->
-    (forall gp, gp bm <> None -> closed_by gp m -> Forall (vok gp) vargs) -> hole lp bm m m'.
+    (exists g0, closed_by g0 m /\ syms_mapped (lp_ge lp) g0 /\ Forall (vok g0) vargs) -> hole lp bm m m'.
   Proof.
     intros f Hf. refine (hole_of_afi lp bm Hbm gui_ws gui_ws_ok f _ ltac:(vm_compute; reflexivity)).
     destruct Hf as [<- | [<- | [<- | []]]]; [exact ho_ets | exact ho_dts | exact ho_llit].
@@ -275,9 +316,11 @@ Section CALLS.
   (* level_trigger_warp(m, WARP_OP_DEATH) *)
   Theorem ltw_hole : forall m m' fd t vr, resolves lp LU._level_trigger_warp fd -> fworld lp bm m ->
     eval_funcall function_entry2 (lp_ge lp) m fd [Vptr bm Ptrofs.zero; Vint (Int.repr 18)] t m' vr ->
+    (exists g0, closed_by g0 m /\ syms_mapped (lp_ge lp) g0
+       /\ Forall (vok g0) [Vptr bm Ptrofs.zero; Vint (Int.repr 18)]) ->
     hole lp bm m m'.
   Proof.
-    intros m m' fd t vr Hr Hw Hev.
+    intros m m' fd t vr Hr Hw Hev Hva.
     pose proof (resolve_pin_fd lp _ _ _ _ LOl SfRow.dm_ltw Hr) as Efd.
     pose proof Hev as Hcall. rewrite Efd in Hcall.
     pose proof Hw as (_ & _ & _ & _ & _ & _ & _ & HL).
@@ -286,8 +329,7 @@ Section CALLS.
     destruct (LS LU._sDelayedWarpOp ltac:(intros E; vm_compute in E; discriminate E)) as (bo & Hbo).
     destruct (LS LU._sSourceWarpNodeId ltac:(intros E; vm_compute in E; discriminate E)) as (bs & Hbs).
     apply (hole_keep lp bm Hbm LtwFrame.ltw_ws ltw_ws_ok m m' _ _ t vr Hw Hev).
-    - intros gp HM HC. constructor; [apply vok_mk_ptr; exact (closed_mapped_flat _ _ _ HC HM) |].
-      constructor; [constructor | constructor].
+    - exact Hva.
     - exact (LtwFrame.ltw_frame lp H12 bm m _ t m' vr Hcall).
     - exact (LtwAudio.ltw_ai lp H12 bm (SfRow.NLm lp bm Hbm) m _ t m' vr Hcall
                (proj1 (aud_w_eq _ m) (lvl_w_aud _ m HL))).
