@@ -17,7 +17,7 @@ All paths below are relative to the repo root (the `<unit>`).
 ## Prerequisites
 
 The toolchain lives in a dedicated opam switch `sm64-proof` (Coq 8.19.2,
-coq-compcert 3.15, clightgen, OCaml 5.2). It already exists on this machine.
+coq-compcert 3.15, clightgen, OCaml 4.14.2). It already exists on this machine.
 To recreate from scratch:
 
 ```bash
@@ -43,10 +43,11 @@ bash pipeline/build.sh            # == make (all)
 bash pipeline/build.sh proofs     # == make proofs
 ```
 
-**Slow:** a clean build is several minutes (the 113k-line `behavior_actions.v`
-and the `vm_compute`-heavy `proofs/ActionValue.v`). Once built, `.vo` files are
-cached — downstream files load them and never re-run the proof, so incremental
-builds touch only what changed.
+**Slow:** a clean build takes hours. Use the shared cache
+(`SM64_VO_CACHE=$HOME/.cache/sm64-vo`), full builds at milestones only, and one target while
+iterating: `bash pipeline/build.sh -j2 -f CoqMakefile proofs/<Dir>/<X>.vo`. Without
+`-f CoqMakefile` a single target checks nothing and still returns 0. Hang symptoms and fixes:
+`docs/coq-traps.md`.
 
 ### 2. Single-file check with timing + hang localization — `pipeline/check.sh`
 
@@ -121,10 +122,6 @@ separate steps.
 - **`reflexivity` on genv equalities hangs.** Proving `genv_cenv sma_ge =
   mario_ce` needs `unfold ...; cbn [genv_cenv]; reflexivity` — plain
   `reflexivity` eagerly evaluates `Genv.globalenv` and never returns.
-- **`proofs/ActionValue.v` currently hangs** (as of commit 8615831) at the
-  `deref_loc`/`cbn` region near `Chars 51112` — found via `check.sh`. So a full
-  `build.sh` does **not** currently complete; it builds every other file then
-  stalls on ActionValue.v. Fixing that hang is open work.
 - **Whole-file recompile is the only intra-file cache unit.** Rocq caches at the
   `.vo` (file) level; there is no within-file proof cache. Editing the last
   lemma of a 1100-line file re-runs all prior lemmas' tactics. Splitting heavy

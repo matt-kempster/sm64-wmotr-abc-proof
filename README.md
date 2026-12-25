@@ -7,31 +7,27 @@ Machine-checked reasoning about the **Super Mario 64** decompilation, aimed at a
 Route: **Rocq (Coq) + CompCert `clightgen`**. Pinned decomp C source → Clight ASTs (in
 Rocq, under `generated/`) → hand-written analyses and theorems over those ASTs (under
 `proofs/`). The toolchain is configured N64-faithfully (32-bit pointers, big-endian).
-See `docs/` for the design conversations that led here.
 
 > **The picture.** [`docs/proof-machine.html`](docs/proof-machine.html) explains the whole
 > argument visually and doubles as the status page. It includes a to-scale height gauge, the
 > crawl of every write to Mario's y, and the proof as machinery with a status lamp on each
 > part. Open it in a browser.
 >
-> **Status (2026-09-27).**
-> - **GOAL 1, no A-press ⇒ never flying, is proved.** The capstone is
->   `noA_no_spawn_never_flying_linked12` (`proofs/NoAImpliesNoFly/NoAImpliesNoFlyTwelve.v`),
->   over any CompCert link of the twelve generated Mario translation units. It rests on the
->   standard CompCert axioms plus an explicit set of named hypotheses about code outside the
->   link.
-> - **GOAL 2, WMotR requires A, is on the spine.** The capstone is
->   `wmotr_noA_height_bound_linked12` (`proofs/WMotRRequiresA/HeightFrame.v`): a no-A run keeps
->   Mario at or below y = 2796, while red coin #2 needs 2980. The move arithmetic and the level
->   data are proved. Two rows are open: the real frame is a chain of those moves, and the frame
->   stays within the no-A actions.
+> **Status.** Both capstones are proved *conditionally*: they rest on named open rows, listed in
+> the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
+> - **GOAL 1, no A press ⇒ never flying** (`proofs/NoAImpliesNoFly/`): proved for one real
+>   `execute_mario_action`; the whole-frame version shares GOAL 2's open rows.
+> - **GOAL 2, WMotR requires A** (`wmotr_noA_height_bound_linked12`,
+>   `proofs/WMotRRequiresA/HeightFrame.v`): a no-A run keeps Mario at or below y = 2796, while
+>   red coin #2 needs 2980. The step is a whole real game frame. The link from the height bound
+>   to "the star is not collected" is still separate (`docs/TRUST.md` 0.3).
 
 ---
 
 ## The theorem being built (GOAL 1)
 
-**Claim.** Over the linked Clight program (15 generated translation units: `mario`,
-`interaction`, `mario_step`, the `mario_actions_*` handlers, …), if the per-frame input
+**Claim.** Over the linked Clight program (`mario`, `interaction`, `mario_step`, the
+`mario_actions_*` handlers, and the engine files they call), if the per-frame input
 never has the A button pressed, then Mario's `action` field never takes a value in the
 tainted set (the flying actions, flying-triple-jump, and the cannon path that can launch
 into flying).
@@ -56,22 +52,11 @@ firewall (nothing load-bearing hides in `Unwired/`). It also prints the **residu
 surface** — the named hypotheses the capstone still assumes. That list, not the green
 build, is the honest progress meter.
 
-### Honest scoreboard — what is still assumed
+### What is still assumed
 
-The capstone's remaining residuals are explicit named hypotheses (never `Admitted`):
-
-- **Per-handler walks (the active front).** The 29 `interact_*` handler bodies are
-  being discharged one by one through a census-keyed split; each walked handler
-  shrinks the assumed census (`io_rest_ids`).
-- **`Hret_call`** — per-reached-body return-value non-aliasing (a known grind).
-- **Terminal-external boundary rows** — functions that are `EF_external` in *every*
-  generated TU (math builtins like `sqrtf`/`atan2s`, surface queries like
-  `find_floor`/`find_wall_collisions`). These are the honest model boundary, each
-  gated on its real argument shape (e.g. "writes only through its out-param, which
-  is a stack local") rather than assumed blindly.
-- **Block-distinctness hypotheses** — e.g. Mario's state block is distinct from the
-  controller block (Mario's `MarioState` lives behind an uninitialized global pointer,
-  so it is pinned by distinctness, not by `find_symbol`).
+Named hypotheses on the capstones, never `Admitted`. The current list is the "Open surface"
+section of `.claude/skills/proof-discipline/SKILL.md`; everything a reader must believe is in
+`docs/TRUST.md`.
 
 ---
 
@@ -105,13 +90,14 @@ tell the whole truth.
 ## Layout
 
 ```
-docs/            design conversations + RENAMING.md (read these for the "why")
+docs/            TRUST.md (what a reader must believe), RENAMING.md, coq-traps.md;
+                 docs/history/ is an archive, not guidance
 vendor/sm64/     pinned submodule: the n64decomp/sm64 source of truth
 patches/         hand-modifications to input, as *.patch
 pipeline/        scripts: source -> preprocessed C -> clightgen -> generated/*.v
                  + build.sh / check.sh / assumptions.sh drivers
 experiments/     self-contained inputs not from upstream (the M0 toy)
-generated/       GENERATED Clight ASTs (.v), 15 SM64 translation units.
+generated/       GENERATED Clight ASTs (.v) of the SM64 translation units.
                  Committed, never hand-edited; regenerate via pipeline.
 proofs/          hand-written Rocq over generated/ (see proofs/README.md):
   Generic/         subject-independent: frame lemmas, callgraph reach,
@@ -120,8 +106,8 @@ proofs/          hand-written Rocq over generated/ (see proofs/README.md):
   MarioModel/      the engine: action taint census (CensusV2), A-gate lemmas
                     (AGates), memory well-formedness (MWFReal), the value/
                     provenance walkers and per-TU "surface" files
-  NoAImpliesNoFly/ GOAL 1 capstones (NoAImpliesNoFlyLinked.v) + sub-areas
-  WMotRRequiresA/  GOAL 2 (not started)
+  NoAImpliesNoFly/ GOAL 1 capstones (NoAImpliesNoFlyTwelve.v, NoAImpliesNoFlyFrame.v)
+  WMotRRequiresA/  GOAL 2: the whole-frame height bound (HeightFrame.v)
   Toy/ Shadow/     the original M0/M1 pipeline demos
 _CoqProject      Rocq logical-path map
 Makefile         top-level: regenerate + build proofs
@@ -153,11 +139,3 @@ bash pipeline/build.sh proofs                       # build the proofs
 bash pipeline/assumptions.sh <Module.Path> <thm>    # Print Assumptions of a theorem
 python3 pipeline/check_unwired.py                   # spine/Unwired firewall
 ```
-
-## Roadmap
-
-- ~~**M0/M1:** pipeline spine on a toy file, then a real TU (`shadow.c`).~~ Done.
-- **GOAL 1 (active):** no-A ⇒ no-fly over the real linked program. Capstone live;
-  discharging the remaining residual surface (handler walks, `Hret_call`).
-- **GOAL 2:** WMotR requires entering the flying set — i.e. the red coins + star are
-  unreachable without it (the Mario-y-bound / red-coin argument). Builds on GOAL 1.
