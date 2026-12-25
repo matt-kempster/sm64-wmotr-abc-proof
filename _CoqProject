@@ -348,6 +348,7 @@ proofs/WMotRRequiresA/LevelWarp.v
 proofs/WMotRRequiresA/LevelKeep.v
 proofs/WMotRRequiresA/BlindKeep.v
 proofs/WMotRRequiresA/HeightFrame.v
+proofs/WMotRRequiresA/StarLink.v
 proofs/NoAImpliesNoFly/NoAImpliesNoFlyFrame.v
 proofs/WMotRRequiresA/WMotREntry.v
 proofs/WMotRRequiresA/SpawnTypeRun.v
