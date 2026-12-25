@@ -2077,6 +2077,7 @@ all in `Unwired/`, and the theorem moved nowhere. See
        (inter compares values), nor does `apply conj` on a goal `In _ facts`
        (it unfolds In over the list): follow one cell through the stores
        (SpawnRow.fx_y / alloc_y) and split /\ syntactically.
+       GREEN (full build, audit clean, unwired OK).  NEXT: sc_free, gsfr_w.
        TRAP: a Qed over `existsb _ OW.sp_scripts` rewritten under vm_tab does not
        end (the kernel unfolds the table); prove it over variables and
        instantiate (RestKeep.cls_gen).
