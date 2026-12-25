@@ -1,5 +1,4 @@
 (* ====================================================================== *)
-(* kept: for StCut, which cuts the ten open handlers at these calls     *)
 (* StHole (GOAL 2): calls a standing / object / cutscene handler makes    *)
 (* that the walk (MvRun) has no region for.                               *)
 (*                                                                        *)

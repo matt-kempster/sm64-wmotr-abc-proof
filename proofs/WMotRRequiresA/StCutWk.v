@@ -9,7 +9,7 @@ From Coq Require Import List ZArith.
 From compcert Require Import Coqlib Maps AST Integers Globalenvs Ctypes Clight Linking.
 From SM64.Generated Require mario_actions_stationary mario_actions_cutscene.
 From SM64.Proofs Require Import MarioModel.LinkedTwelve Interp.SymExec2 Interp.LinkGenv HeightInvariant HeightMoveCatalog.
-From SM64.Proofs.WMotRRequiresA Require Import AirRun FfRun WithGe MvRun MvJoin StWk StCut.
+From SM64.Proofs.WMotRRequiresA Require Import AirXc AirRun FfRun WithGe MvRun MvJoin StWk StCut.
 From SM64.Proofs.WMotRRequiresA Require FfWorld.
 Import ListNotations.
 Local Open Scope Z_scope.

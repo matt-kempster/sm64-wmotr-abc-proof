@@ -1,8 +1,8 @@
 (* ====================================================================== *)
 (* StRow (GOAL 2): the standing, object and cutscene cases proved by a    *)
-(* walk (StWk, StCutWk), taken out of StatSplit's three case-row lists, as MvRow   *)
-(* does for the moving group.  What is left is st_rest_rows: one assumed  *)
-(* row per case not on st_done.                                           *)
+(* walk (StWk; StCutWk, walked in pieces), taken out of StatSplit's three *)
+(* case-row lists, as MvRow does for the moving group.  What is left is   *)
+(* st_rest_rows: one assumed row per case not on st_done.                 *)
 (* ====================================================================== *)
 
 From Coq Require Import List ZArith.
