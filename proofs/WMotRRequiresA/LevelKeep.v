@@ -46,6 +46,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked CensusV2 MWFReal
   LinkedTwelve ActionValueFrame Taint NoAImpliesNoFlyLinked AGates MathBodies MathGeomGated
   OsDmaFloor.
 From SM64.Proofs Require NoAImpliesNoFlyTwelve SaveDoSaveBody.
+From SM64.Proofs.WMotRRequiresA Require Import TabDef.
 From SM64.Proofs.WMotRRequiresA Require PlatformKeep.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderAnim RenderKeep
@@ -449,6 +450,24 @@ Section Link.
     exact (lvl_w_fx_na lvl_safe_gvars m m' (avoid_na lvl_safe_gvars ltac:(vm_compute; reflexivity)) Hfx Hl AU).
   Qed.
 
+  (* a footprint without the tables keeps TABS (they are among cam_rd_ids) *)
+  Lemma tabs_fx : forall Xs m m',
+    (forall id, In id Xs -> existsb (Pos.eqb id) cam_rd_ids = false) ->
+    fx lp bm Xs m m' -> TABS G m -> TABS G m'.
+  Proof.
+    intros Xs m m' HX Hfx. apply (tabs_keep G m m'). intros b ch z (t & Ht & Hs).
+    pose proof (tab_cam_ids t Ht) as Hc.
+    apply (fx_load lp bm Xs m m' ch b z Hfx). intros i _ [(id & Hin & Hs') | (E & _)].
+    - assert (Ei : id = t) by (eapply Genv.genv_vars_inj; [ exact Hs' | exact Hs ]). subst id.
+      pose proof (HX t Hin) as N.
+      assert (Y : existsb (Pos.eqb t) cam_rd_ids = true)
+        by (apply existsb_exists; exists t; split; [ unfold cam_rd_ids; apply in_or_app; left; exact Hc | apply Pos.eqb_refl ]).
+      congruence.
+    - subst b. pose proof (cam_ids_ok t Hc) as (_ & N & _).
+      assert (E : t = level_update._gMarioStates) by (eapply Genv.genv_vars_inj; [ exact Hs | exact Hbm_sym ]).
+      rewrite E, Pos.eqb_refl in N. discriminate N.
+  Qed.
+
   (* the POST tail writes three warp cells; with warp_w at its end
      (LevelWarp.tail_warp_w), lvl_w holds there (the other lvl_ids globals
      are not written) *)
@@ -483,7 +502,7 @@ Section Link.
       + split.
         * exact (cam_w_fx level_gvars m m' (avoid_of level_gvars cam_rd_ids ltac:(vm_compute; reflexivity)) HLW Hfx
                    (fun ga Sa => U' _ ga Sa ltac:(nb) ltac:(ne) Mint32 0)).
-        * exact AU.
+        * exact (conj AU (tabs_fx level_gvars m m' (avoid_of level_gvars cam_rd_ids ltac:(vm_compute; reflexivity)) Hfx (lvl_w_tabs G m HLW))).
   Qed.
 
   Lemma safe_flank : incl lvl_safe_gvars flank_gvars.
@@ -842,6 +861,6 @@ Section Link.
       + split.
         * exact (cam_w_fx Xs m m' HXc HLW Hfx
                    (fun ga Sa => U' _ ga Sa ltac:(unfold lvl_ids; cbn [In]; auto 20) ltac:(ne) ltac:(ne) ltac:(ne) Mint32 0)).
-        * exact (aud_w_fx Xs m m' HXa Hfx (lvl_w_aud G m HLW)).
+        * exact (conj (aud_w_fx Xs m m' HXa Hfx (lvl_w_aud G m HLW)) (tabs_fx Xs m m' HXc Hfx (lvl_w_tabs G m HLW))).
   Qed.
 End Link.

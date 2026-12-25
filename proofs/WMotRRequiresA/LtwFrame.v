@@ -1,5 +1,5 @@
 (* kept: level_trigger_warp's contract, staged for the two open rows that call it
-   (update_mario_inputs, mario_handle_special_floors; NaSplit.na_open) *)
+   (update_mario_inputs, mario_handle_special_floors)                *)
 (* ====================================================================== *)
 (* LtwFrame (GOAL 2, 2026-10-26): level_trigger_warp's contract, proved   *)
 (* from its real body (level_update.c:699) and its callees' real bodies.  *)

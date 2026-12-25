@@ -967,7 +967,7 @@ Definition cut_chk (ge : genv) (cam : val) (m : mem) : bool :=
             CM.load Mint8unsigned m cb (Ptrofs.unsigned co + 48) with
       | Some (Vint n1), Some (Vptr bt _), Some (Vint n2) =>
           cut_okb n1 && cut_okb n2 && Pos.leb (Genv.genv_next ge) cb && negb (Pos.eqb bt cb)
-          && pin_chk ge cam m
+          && (ptr_is (CM.load Mint32 m ab 0) (apartb cb co AnimData.TABSZ) && pin_chk ge cam m)
       | _, _, _ => false
       end
   | _, _, _ => false
@@ -1012,7 +1012,23 @@ Proof.
   repeat match type of H with
     | (match ?x with _ => _ end) = true => destruct x; try discriminate H
     end.
-  apply andb_prop in H as [_ H]. exact H.
+  apply andb_prop in H as [_ H]. apply andb_prop in H as [_ H]. exact H.
+Qed.
+
+(* the Camera is off the DMA table (FfWorld.cam_tb) *)
+Lemma cut_chk_tb : forall ge cb co m, cut_chk ge (Vptr cb co) m = true -> cam_tb ge m cb co.
+Proof.
+  intros ge cb co m H ab bt ot Sa La. unfold cut_chk in H. rewrite Sa in H.
+  destruct (Genv.find_symbol ge camera._sObjectCutscene) as [bs|]; [ | discriminate H ].
+  rewrite !CM.load_eq in H. rewrite La in H.
+  destruct (Mem.load Mint8unsigned m bs 0) as [[| n1 | | | |]|]; try discriminate H.
+  destruct (Mem.load Mint32 m ab 8) as [[| | | | | bt' ot']|]; try discriminate H.
+  destruct (Mem.load Mint8unsigned m cb (Ptrofs.unsigned co + 48)) as [[| n2 | | | |]|]; try discriminate H.
+  apply andb_prop in H as [_ H]. apply andb_prop in H as [H _]. cbn [ptr_is] in H. unfold apartb in H.
+  apply orb_true_iff in H as [H | H]; [ apply orb_true_iff in H as [H | H] | ].
+  - left. apply negb_true_iff, Pos.eqb_neq in H. exact H.
+  - right; left. apply Z.leb_le in H. exact H.
+  - right; right. apply Z.leb_le in H. exact H.
 Qed.
 
 Definition cam_frame_g (run : runT) (cutp : val -> mem -> bool) (bgad : block) (cam : val) (m : mem) : bool :=

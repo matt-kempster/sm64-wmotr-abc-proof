@@ -43,6 +43,8 @@ From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel Gen
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorHeight FloorExec AirMatch AirStart RetOk.
 From SM64.Proofs.WMotRRequiresA Require Import AnimData.
 From SM64.Proofs.WMotRRequiresA Require FfComplete FfBox.
+From SM64.Proofs.WMotRRequiresA Require Import SquishData TabDef.
+From SM64.Generated Require behavior_actions obj_behaviors math_util.
 Import ListNotations.
 
 (* the level-phase globals the frame world pins (lvl_w below): blocks of
@@ -371,10 +373,24 @@ Record ffw_facts (m : mem) (d : ffw_wit) : Prop := mk_ffw_facts {
             /\ (h = FFW_F100 \/ h = FFW_F160);
   ff_HD : Mem.load Mfloat32 m (fw_bo d) (Ptrofs.unsigned (fw_oo d) + FFW_HD) = Some (Vsingle FFW_F0) }.
 
+(* the facts about the listed surfaces: floor_data (AirMatch: every floor
+   height a hit reports is in the level data) and sq_data (SquishData,
+   2026-12-25: every floor / ceiling hit lies in WMotR's own surfaces, and
+   one off the object slabs has SURFACE_FLAG_DYNAMIC clear).
+   REPAIRED (phantom forall): without sq_data update_mario_inputs' row
+   ranged over memories with a made-up dynamic surface 0..150 under a
+   ceiling, where the real code sets INPUT_SQUISHED. *)
+Definition world_data (m : mem) : Prop := floor_data G m /\ sq_data G m.
+
 Definition ffw (m : mem) : Prop :=
   Ple (Genv.genv_next G) (Mem.nextblock m)
   /\ (exists d, ffw_facts m d)
-  /\ floor_data G m.
+  /\ world_data m.
+
+Lemma ffw_floor : forall m, ffw m -> floor_data G m.
+Proof. intros m H. exact (proj1 (proj2 (proj2 H))). Qed.
+Lemma ffw_sq : forall m, ffw m -> sq_data G m.
+Proof. intros m H. exact (proj2 (proj2 (proj2 H))). Qed.
 
 (* ---- the regions, of a witness record ---- *)
 
@@ -637,7 +653,7 @@ Theorem ffw_rebuild_hh : forall m m' d gp',
   Ple (Genv.genv_next G) (Mem.nextblock m') ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
   (forall b, fw_gp d b <> None -> gp' b <> None) -> closed_by gp' m' ->
-  Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> floor_data G m' ->
+  Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> world_data m' ->
   (forall ch b z, ffw_read d ch b z -> ~ ffw_hh_cell d ch b z -> Mem.load ch m' b z = Mem.load ch m b z) ->
   ffw_hh m' (fw_bo d) (fw_oo d) -> ffw_surf_ok d m m' ->
   ffw m'.
@@ -690,7 +706,7 @@ Theorem ffw_rebuild_ch : forall m m' d gp',
   Ple (Genv.genv_next G) (Mem.nextblock m') ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
   (forall b, fw_gp d b <> None -> gp' b <> None) -> closed_by gp' m' ->
-  Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> floor_data G m' ->
+  Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> world_data m' ->
   (forall z ch, In (z, ch) ffw_bm_cells -> Mem.load ch m' bm z = Mem.load ch m bm z) ->
   Mem.load Mint32 m' (fw_ab d) 8 = Mem.load Mint32 m (fw_ab d) 8 ->
   Mem.load Mint32 m' (fw_bo d) (Ptrofs.unsigned (fw_oo d) + FFW_THROW)
@@ -734,7 +750,7 @@ Theorem ffw_rebuild : forall m m' d gp',
   Ple (Genv.genv_next G) (Mem.nextblock m') ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
   (forall b, fw_gp d b <> None -> gp' b <> None) -> closed_by gp' m' ->
-  Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> floor_data G m' ->
+  Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> world_data m' ->
   ffw_kept d m m' -> ffw_surf_ok d m m' ->
   ffw m'.
 Proof.
@@ -852,9 +868,10 @@ Proof using Hnb Hperm Hld.
 Qed.
 
 Lemma floor_data_keep2 : forall gp, Wff G m gp SZ_SURFACE rl ->
-  floor_data G m -> floor_data G m'.
+  world_data m -> world_data m'.
 Proof using Hnb Hperm Hld.
-  intros gp W FD h (hd & s & xv & zv & Hh & Hol & Hhit).
+  intros gp W (FD & SQ). split; [| exact (sq_data_keep2 G m m' rl gp Hld W SQ)].
+  intros h (hd & s & xv & zv & Hh & Hol & Hhit).
   pose proof (Wff_surf _ _ _ _ _ W) as WS. destruct W as (W1 & W2 & W3 & _).
   assert (Hp : forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
             Plt bp (Mem.nextblock m) /\ ~ rblk rl bp)
@@ -901,7 +918,7 @@ Proof using Hnb Hperm Hld.
 Qed.
 
 Lemma floor_data_keep : forall gp rl o0, In (bo0, o0, None) (rregs rl) -> Wff G m gp SZ_SURFACE rl ->
-  floor_data G m -> floor_data G m'.
+  world_data m -> world_data m'.
 Proof using Hnb Hperm Hld.
   intros gp rl o0 Ho W FD.
   exact (floor_data_keep2 m m' rl ltac:(rewrite Hnb; apply Ple_refl) (fun b ofs k p _ => Hperm b ofs k p)
@@ -947,7 +964,7 @@ End KEEP.
 (* THE REBUILD over a frame: m' agrees with m off the regions (what a walk
    over ff_rl leaves), keeps the read set and only grew *)
 Theorem ffw_rebuild_off : forall m m' d gp',
-  Ple (Genv.genv_next G) (Mem.nextblock m) -> ffw_facts m d -> floor_data G m ->
+  Ple (Genv.genv_next G) (Mem.nextblock m) -> ffw_facts m d -> world_data m ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
   (forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p) ->
   keepR (ff_rl_of bm d) m m' ->
@@ -963,7 +980,7 @@ Qed.
 
 (* ... and the surface cells kept too *)
 Theorem ffw_keep_off : forall m m' d gp',
-  Ple (Genv.genv_next G) (Mem.nextblock m) -> ffw_facts m d -> floor_data G m ->
+  Ple (Genv.genv_next G) (Mem.nextblock m) -> ffw_facts m d -> world_data m ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
   (forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p) ->
   keepR (ff_rl_of bm d) m m' ->
@@ -1474,6 +1491,15 @@ Definition ab_same (G : genv) (m m' : mem) : Prop :=
 Lemma ab_ptrs_z : forall z n, In (z, n) ab_ptrs -> z = 0 \/ z = 8.
 Proof. intros z n [E | [E | []]]; injection E as <- _; auto. Qed.
 
+(* ... and the Camera is apart from the DMA table's 1680 bytes (its own
+   main-pool allocation too, 2026-12-25).  REPAIRED: without it Hcam_phi was
+   false where the two overlap (the camera's stores hit AnimWorld's table) *)
+Definition cam_tb (G : genv) (m : mem) (cb : block) (co : ptrofs) : Prop :=
+  forall ab bt ot, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab ->
+    Mem.load Mint32 m ab 0 = Some (Vptr bt ot) ->
+    bt <> cb \/ Ptrofs.unsigned ot + TABSZ <= Ptrofs.unsigned co
+    \/ Ptrofs.unsigned co + CAM_SZ <= Ptrofs.unsigned ot.
+
 Definition cam_w (G : genv) (m : mem) : Prop :=
   (forall b, Genv.find_symbol G camera._sObjectCutscene = Some b ->
      exists n, Mem.load Mint8unsigned m b 0 = Some (Vint n) /\ cut_ok n)
@@ -1491,7 +1517,7 @@ Definition cam_w (G : genv) (m : mem) : Prop :=
                Mem.load Mint32 m bs 0 = Some (Vptr bp op) ->
                bp <> cb \/ Ptrofs.unsigned op + n <= Ptrofs.unsigned co
                \/ Ptrofs.unsigned co + CAM_SZ <= Ptrofs.unsigned op)
-         /\ cam_si G m cb co)
+         /\ cam_si G m cb co /\ cam_tb G m cb co)
   /\ cam_pins G m /\ buf_si G m.
 
 (* THE AUDIO STATE (aud_w = AudioInv.AudioInv, 2026-11-02): a pointer
@@ -1536,7 +1562,9 @@ Definition lvl_w (G : genv) (m : mem) : Prop :=
      Mem.load Mint8unsigned m b 0 = Some (Vint Int.zero))
   /\ warp_w G m
   /\ ctl_w G m
-  /\ area_w G m /\ env_w G m /\ cam_w G m /\ aud_w G m.
+  /\ area_w G m /\ env_w G m /\ cam_w G m /\ aud_w G m
+  (* the read-only-in-fact global tables (TabDef, 2026-12-25) *)
+  /\ TABS G m.
 
 (* accessors (positional destructs of lvl_w stall parallel branches) *)
 Lemma lvl_w_area : forall G m, lvl_w G m -> area_w G m.
@@ -1546,7 +1574,9 @@ Proof. intros G m H. exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 H)))))). Qe
 Lemma lvl_w_cam : forall G m, lvl_w G m -> cam_w G m.
 Proof. intros G m H. exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H))))))). Qed.
 Lemma lvl_w_aud : forall G m, lvl_w G m -> aud_w G m.
-Proof. intros G m H. exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H))))))). Qed.
+Proof. intros G m H. exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H)))))))). Qed.
+Lemma lvl_w_tabs : forall G m, lvl_w G m -> TABS G m.
+Proof. intros G m H. exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H)))))))). Qed.
 Lemma cam_w_pins : forall G m, cam_w G m -> cam_pins G m.
 Proof. intros G m H. exact (proj1 (proj2 (proj2 H))). Qed.
 Lemma cam_w_buf : forall G m, cam_w G m -> buf_si G m.
@@ -1576,8 +1606,18 @@ Lemma cam_w_si : forall (G : genv) m, cam_w G m ->
        exists cb co, Mem.load Mint32 m bad (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr 36))) = Some (Vptr cb co)
          /\ cam_si G m cb co.
 Proof.
-  intros G m H ga bad o Sg Lg. destruct (proj1 (proj2 H) ga bad o Sg Lg) as (cb & co & A & _ & _ & _ & _ & _ & S).
+  intros G m H ga bad o Sg Lg. destruct (proj1 (proj2 H) ga bad o Sg Lg) as (cb & co & A & _ & _ & _ & _ & _ & S & _).
   exists cb, co. exact (conj A S).
+Qed.
+
+Lemma cam_w_tb : forall (G : genv) m, cam_w G m ->
+  forall ga bad o, Genv.find_symbol G level_update._gCurrentArea = Some ga ->
+       Mem.load Mint32 m ga 0 = Some (Vptr bad o) ->
+       exists cb co, Mem.load Mint32 m bad (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr 36))) = Some (Vptr cb co)
+         /\ cam_tb G m cb co.
+Proof.
+  intros G m H ga bad o Sg Lg. destruct (proj1 (proj2 H) ga bad o Sg Lg) as (cb & co & A & _ & _ & _ & _ & _ & _ & T).
+  exists cb, co. exact (conj A T).
 Qed.
 
 (* lvl_w from its parts (the order of the conjuncts, in one place) *)
@@ -1588,9 +1628,9 @@ Lemma lvl_w_mk : forall (G : genv) m,
      Mem.load Mint16signed m b 0 = Some (Vint (Int.repr WMOTR_COURSE))) ->
   (forall b, Genv.find_symbol G sound_init._sPlayingInfiniteStairs = Some b ->
      Mem.load Mint8unsigned m b 0 = Some (Vint Int.zero)) ->
-  warp_w G m -> ctl_w G m -> area_w G m -> env_w G m -> cam_w G m -> aud_w G m -> lvl_w G m.
+  warp_w G m -> ctl_w G m -> area_w G m -> env_w G m -> cam_w G m -> aud_w G m -> TABS G m -> lvl_w G m.
 Proof.
-  intros G m A A' B C D E F H I. exact (conj (conj A A') (conj B (conj C (conj D (conj E (conj F (conj H I))))))).
+  intros G m A A' B C D E F H I T. exact (conj (conj A A') (conj B (conj C (conj D (conj E (conj F (conj H (conj I T)))))))).
 Qed.
 
 (* the level and course pins (accessors: never destruct lvl_w's first
@@ -1616,11 +1656,26 @@ Proof.
 Qed.
 
 (* the blocks lvl_w reads: the lvl_ids globals; sObjectCutscene, gAreaData,
-   the two surface-pool pointers and the four pin cells (cam_w: cam_ids);
+   the two surface-pool pointers, the four pin cells (cam_w) and the tables
+   (TABS): cam_ids;
    the audio blocks (aud_w: aud_ls_ids); and the area's Camera *)
 Definition cam_ids : list ident :=
   [camera._sObjectCutscene; area._gAreaData; surface_load._sSurfacePool; surface_load._sSurfaceNodePool;
-   camera._gCamera; camera._sMarioCamState; camera._sLuigiCamState; camera._gSecondCameraFocus].
+   camera._gCamera; camera._sMarioCamState; camera._sLuigiCamState; camera._gSecondCameraFocus;
+   (* TabDef.tab_ids, spelled out (tab_cam_ids) *)
+   mario_actions_moving._sFreefallLandAction; behavior_actions._sExclamationBoxActions;
+   behavior_actions._sOpenedCannonActions; behavior_actions._sExclamationBoxContents;
+   behavior_actions._sExclamationBoxHitbox; obj_behaviors._sRedCoinHitbox;
+   behavior_actions._sYellowCoinHitbox; obj_behaviors._sCapHitbox;
+   object_list_processor._sParticleTypes; behavior_actions._sWaterSplashDropletParams;
+   math_util._gSineTable].
+
+Lemma tab_cam_ids : forall t, In t tab_ids -> In t cam_ids.
+Proof.
+  assert (E : forallb (fun t => existsb (Pos.eqb t) cam_ids) tab_ids = true) by (vm_compute; reflexivity).
+  intros t Ht. pose proof (proj1 (forallb_forall _ _) E t Ht) as H. cbv beta in H.
+  apply existsb_exists in H as (x & Hin & Hx). apply Pos.eqb_eq in Hx. subst x. exact Hin.
+Qed.
 
 Definition cam_sym (G : genv) (b : block) : Prop :=
   exists id, In id cam_ids /\ Genv.find_symbol G id = Some b.
@@ -1778,12 +1833,12 @@ Proof.
     rewrite (UG ga Sg) in Lg.
     destruct (AW ga Sg) as (bad' & o' & Sad & Lg').
     rewrite Lg in Lg'. injection Lg' as <- <-.
-    destruct (C2 ga bad o Sg Lg) as (cb & co & Lc & Pg & Ab & (n & Ln & Cn) & Sz & R3 & RS).
+    destruct (C2 ga bad o Sg Lg) as (cb & co & Lc & Pg & Ab & (n & Ln & Cn) & Sz & R3 & RS & TB).
     exists cb, co.
     split; [ rewrite (US bad Mint32 _ (cam_sym_of G area._gAreaData bad ltac:(cam_in) Sad)); exact Lc | ].
     split; [ exact Pg | ].
     split; [ intros ab bt ot Sa La; rewrite (UA ab Sa 8 (or_intror eq_refl)) in La; exact (Ab ab bt ot Sa La) | ].
-    split; [ | split; [ exact Sz | split ] ].
+    split; [ | split; [ exact Sz | split; [ | split ] ] ].
     + exists n. split; [ | exact Cn ].
       rewrite (UC cb co (ex_intro _ ga (ex_intro _ bad (ex_intro _ o (conj Sg (conj Lg Lc)))))).
       exact Ln.
@@ -1796,6 +1851,7 @@ Proof.
     + intros bs bp op Hs Hl.
       rewrite (US bs Mint32 0 (cam_sym_of G surface_load._sSurfaceNodePool bs ltac:(cam_in) Hs)) in Hl.
       exact (RS bs bp op Hs Hl).
+    + intros ab bt ot Sa La. rewrite (UA ab Sa 0 (or_introl eq_refl)) in La. exact (TB ab bt ot Sa La).
   - split; [ | split ].
     + intros b Hs bb oo Hl.
       rewrite (US b Mint32 0 (cam_sym_of G camera._gCamera b ltac:(cam_in) Hs)) in Hl.
@@ -1859,7 +1915,7 @@ Lemma lvl_w_unch_c : forall (G : genv) m m',
   ab_same G m m' ->
   aud_w G m' -> lvl_w G m -> lvl_w G m'.
 Proof.
-  intros G m m' U0 UC UA AD' ((L1 & LC) & L2 & (W1 & W2 & W3 & W4 & W5) & CW & AW & EW & CMW & _).
+  intros G m m' U0 UC UA AD' ((L1 & LC) & L2 & (W1 & W2 & W3 & W4 & W5) & CW & AW & EW & CMW & _ & TW).
   assert (CM' : cam_w G m').
   { apply (cam_w_unch_c G m m'); [ | | exact UC | exact UA | exact AW | exact CMW ].
     - intros ga Sg. apply U0.
@@ -1872,7 +1928,11 @@ Proof.
              Mem.load ch m' b z = Mem.load ch m b z)
     by (intros id b Hs Hin ch z;
         exact (U0 b ch z (or_introl (lvl_sym_of G id b Hin Hs)) (not_aud_sym G id b Hs (lvl_ids_not_aud id Hin)))).
-  clear CMW.
+  assert (TW' : TABS G m').
+  { apply (tabs_keep G m m'); [ | exact TW ]. intros b ch z (t & Ht & Hs).
+    pose proof (tab_cam_ids t Ht) as Hin.
+    exact (U0 b ch z (or_intror (cam_sym_of G t b Hin Hs)) (not_aud_sym G t b Hs (cam_ids_not_aud t Hin))). }
+  clear CMW TW.
   split; [| split; [| split; [| split]]].
   - split.
     + intros b Hs. rewrite (U' _ b Hs ltac:(unfold lvl_ids; cbn [In]; auto 20)). exact (L1 b Hs).
@@ -1897,7 +1957,7 @@ Proof.
     split; [intros b3 S3; rewrite (U' _ b3 S3 ltac:(unfold lvl_ids; cbn [In]; auto 20)); exact (P3 b3 S3) |].
     split; [intros bd Sd; rewrite (U' _ bd Sd ltac:(unfold lvl_ids; cbn [In]; auto 20)); exact (DM bd Sd) |].
     intros bx Sx; rewrite (U' _ bx Sx ltac:(unfold lvl_ids; cbn [In]; auto 20)); exact (MX bx Sx).
-  - split; [ | split; [ split | exact (conj CM' AD') ] ].
+  - split; [ | split; [ split | exact (conj CM' (conj AD' TW')) ] ].
     + intros ga Sa. rewrite (U' _ ga Sa ltac:(unfold lvl_ids; cbn [In]; auto 20)). exact (AW ga Sa).
     + intros be Se. rewrite (U' _ be Se ltac:(unfold lvl_ids; cbn [In]; auto 20)). exact (proj1 EW be Se).
     + intros be Se. rewrite (U' _ be Se ltac:(unfold lvl_ids; cbn [In]; auto 20)). exact (proj2 EW be Se).

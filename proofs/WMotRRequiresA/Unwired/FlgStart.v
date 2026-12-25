@@ -2,7 +2,7 @@
 (* FlgStart.v -- ANTI-SPIRAL CHECK of ObjFlags.FLG (2026-12-25): at the    *)
 (* real start state (StartTerrain.wit_chain) and after its first real      *)
 (* frame, every pool slot running one of ObjFlags.flg_ids has              *)
-(* oFlags & 0x206 = 0 (Mario's: 0x207).  Checked by running the real code (vm).             *)
+(* oFlags & 0xA06 = 0 (Mario's: 0xA07).  Checked by running the code (vm).  *)
 (* ======================================================================= *)
 From Coq Require Import String List ZArith Lia.
 From compcert Require Import Coqlib Maps Integers Floats Values AST Memory Memdata Globalenvs
