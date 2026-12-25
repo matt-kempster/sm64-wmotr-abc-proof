@@ -478,7 +478,7 @@ Section WALK.
 
   (* then at most one room counter *)
   Definition CTR (m m1 : mem) : Prop :=
-    m1 = m \/ exists id b v, In id CTRS /\ Genv.find_symbol G id = Some b /\ Mem.store Mint16signed m b 0 v = Some m1.
+    m1 = m \/ exists id b i, In id CTRS /\ Genv.find_symbol G id = Some b /\ Mem.store Mint16signed m b 0 (Vint i) = Some m1.
   Lemma w_lf : forall ce s, lfin ce s -> ObjSelf.cext G ce -> forall le m t le' m' out, R0 m -> xs le m s t le' m' out ->
     exists m1, RL m m1 /\ CTR m1 m'.
   Proof using All.
@@ -492,9 +492,10 @@ Section WALK.
     - exists m. split; [ exact (rl0 _ HR) | ].
       apply PR.sq in HX as (? & ? & ? & ? & X1 & X2); [ | reflexivity ].
       apply RA.set_inv in X1 as (v & _ & -> & -> & _).
-      apply RA.assign_inv in X2 as (b & o & bf & v0 & v1 & HL & _ & _ & Hs & _ & _).
+      apply RA.assign_inv in X2 as (b & o & bf & v0 & v1 & HL & _ & Hcv & Hs & _ & _).
+      destruct (PR.cast_s16 _ _ _ _ Hcv) as (i & ->).
       inv HL; [ match goal with E : empty_env ! _ = Some _ |- _ => unfold empty_env in E; rewrite PTree.gempty in E; discriminate E end | ].
-      right. exists id, b, v1. split; [ exact H | split; [ assumption | ] ].
+      right. exists id, b, i. split; [ exact H | split; [ assumption | ] ].
       exact (RA.store_by_value _ tshort _ _ _ _ _ _ Mint16signed eq_refl eq_refl Hs).
     - destruct (call_body _ _ _ _ _ _ _ _ _ _ H H0 H1 HX) as (? & ? & ? & X). exact (IHHL ceO_cext _ _ _ _ _ _ HR X).
   Qed.
