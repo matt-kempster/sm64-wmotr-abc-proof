@@ -760,9 +760,8 @@ Section MK.
       by (refine (proj1 (D4 ab (or_introl _))); cbn [In]; auto 10).
     assert (Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p)
       by (intros b ofs k p Hb Hp; exact (PM b ofs k p Hb Hp)).
-    assert (Hld : forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk rl b ->
-              Mem.load ch m' b z = Mem.load ch m b z).
-    { intros ch b z _ Nr. apply mLb. intros ->. apply Nr. exists mo. unfold rl, ff_rl. cbn. auto 25. }
+    assert (Hld : keepR rl m m').
+    { intros ch b z _ Nr. apply mLb. intros ->. apply (wreg_off _ _ _ _ Nr). exists mo. unfold rl. cbn [ff_rl map rregs In]. auto 25. }
     destruct (CL gp HC Gmb HS) as (gp' & Hg & HC').
     assert (W2 : Wff G m' gp' SZ_SURFACE rl) by exact (Wff_keep2 G m m' rl NB Hperm Hld gp gp' Hg W).
     apply (ffw_rebuild_ch G bm m m' _ gp' FWF (Ple_trans _ _ _ Hgn NB) NB Hg HC'); ffw_simpl.
@@ -796,14 +795,11 @@ Section MK.
       by (refine (proj1 (D4 ab (or_introl _))); cbn [In]; auto 10).
     assert (Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p)
       by (intros b ofs k p Hb Hp; exact (PM b ofs k p Hb Hp)).
-    assert (Hld : forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk rl b ->
-              Mem.load ch m' b z = Mem.load ch m b z).
-    { intros ch b z _ Nr. apply mLb. intros ->. apply Nr. exists mo. unfold rl, ff_rl. cbn. auto 25. }
+    assert (Hld : keepR rl m m').
+    { intros ch b z _ Nr. apply mLb. intros ->. apply (wreg_off _ _ _ _ Nr). exists mo. unfold rl. cbn [ff_rl map rregs In]. auto 25. }
     assert (NT : forall id b, Genv.find_symbol G id = Some b -> b <> btab)
       by (intros id b H; exact (proj1 (Sy id b H))).
-    assert (Ntab : ~ rblk rl btab).
-    { refine (ffw_rl_not G bm m _ btab FWF _ _ _ _); cbn [fw_bo fw_bt];
-        first [exact (not_eq_sym (NT _ _ Hbm)) | congruence | exact (fun id _ Hs => NT id btab Hs eq_refl)]. }
+    pose proof (AnimKeep.tab_roff G bm m _ _ _ _ _ FWF B) as Ntab. ffw_simpl_in Ntab.
     assert (Nga : ~ rblk rl bga).
     { pose proof (proj2 (Sy _ _ Sga)) as Gbt.
       refine (ffw_rl_not_sym G bm m _ _ bga FWF Sga ltac:(vm_compute; reflexivity) _ _ _);

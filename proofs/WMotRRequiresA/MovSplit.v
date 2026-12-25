@@ -303,7 +303,7 @@ Section MovSplitS.
       apply (ffw_keep_off ge bm m m' d (fw_gp d) Hgn F FD).
       - rewrite cl_nb. apply Ple_refl.
       - intros b ofs k p _ Hp. exact (HPM b ofs k p Hp).
-      - intros ch b z _ Nr. apply LQb. intros ->. exact (Nr (ffw_rl_bm bm d)).
+      - intros ch b z _ Nr. apply LQb. exact (ffw_roff_bm bm d _ _ _ Nr).
       - exact (fun b h => h).
       - exact (HCL _ (ff_HC _ _ _ _ F) Gbm).
       - intros ch b z Hr. ffw_read_s_split Hr;
@@ -401,7 +401,7 @@ Section MovSplitS.
       apply (AnimKeep.anim_w_keep ge bm m m' _ FWF AW); ffw_simpl.
       - rewrite HNB. apply Ple_refl.
       - intros b ofs k p _ Hp. exact (HPM b ofs k p Hp).
-      - intros ch b z _ Hr. apply LQb. intros ->. exact (Hr (ffw_rlF_bm _ _ _ _ FWF)).
+      - intros ch b z _ Hr. apply LQb. exact (ffw_roffF_bm _ _ _ _ _ _ _ FWF Hr).
       - lqm. reflexivity.
       - apply LQb. exact Nab.
       - apply LQb. exact Nab.

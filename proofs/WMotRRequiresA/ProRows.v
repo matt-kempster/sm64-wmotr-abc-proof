@@ -628,14 +628,14 @@ Section PR.
   Qed.
 
   Lemma xsym_ffw : forall x m d, xsym x -> ffw_facts ge bm m d ->
-    rblk (ff_rl_of bm d) x /\ x <> fw_bo d /\ x <> fw_bt d.
+    wreg (ff_rl_of bm d) x /\ x <> fw_bo d /\ x <> fw_bt d.
   Proof.
     intros x m d (id & Hin & Hx) F.
     assert (Hr : In id ffw_reg_ids).
     { unfold XIDS in Hin. cbn [In] in Hin. unfold ffw_reg_ids. cbn [In].
       repeat (destruct Hin as [<- | Hin]; [auto 30 |]). destruct Hin. }
-    split; [exact (ffw_rl_sym ge bm m d id x F Hr Hx) |].
-    exact (ffw_reg_apart ge bm m d id x F Hr Hx).
+    pose proof (ffw_reg_apart ge bm m d id x F Hr Hx) as A. split; [| exact A].
+    exact (ffw_wreg bm d x (ffw_rl_sym ge bm m d id x F Hr Hx) (proj2 A)).
   Qed.
 
   Section HOLE.
@@ -719,14 +719,14 @@ Section PR.
       destruct (xsym_ffw bsr _ _ SR0 FWF) as (R1 & X1o & X1t). ffw_simpl_in R1. ffw_simpl_in X1o. ffw_simpl_in X1t.
       destruct (xsym_ffw bsrc _ _ SRC0 FWF) as (R2 & X2o & X2t). ffw_simpl_in R2. ffw_simpl_in X2o. ffw_simpl_in X2t.
       match type of W with Wff _ _ _ _ ?rl0 => set (rl := rl0) in * end.
-      assert (NR : forall b, ~ rblk rl b -> b <> bm /\ b <> bsr /\ b <> bsrc
+      assert (NR : forall b z n, roff rl b z n -> b <> bm /\ b <> bsr /\ b <> bsrc
                      /\ forall mb mo, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr mb mo) -> b <> mb).
-      { intros b Hn. split; [| split; [| split]]; [intros ->; apply Hn .. |].
-        - exists Ptrofs.zero; unfold rl, ff_rl; cbn; auto 20.
+      { intros b z n Hn. split; [| split; [| split]]; [intros ->; apply (wreg_off _ _ _ _ Hn) .. |].
+        - exists Ptrofs.zero; unfold rl; cbn [ff_rl map rregs In]; auto 25.
         - exact R1.
         - exact R2.
         - intros mb mo Hl ->. change MARIOOBJ_OFF with FFW_OBJ in Hl. rewrite Lo in Hl.
-          injection Hl as <- <-. apply Hn. exists oo. unfold rl, ff_rl. cbn. auto 20. }
+          injection Hl as <- <-. apply (wreg_off _ _ _ _ Hn). exists oo. unfold rl. cbn [ff_rl map rregs In]. auto 25. }
       split; [| split].
       - intros bo' oo' Hl. change MARIOOBJ_OFF with FFW_OBJ in Hl. rewrite Lo in Hl. injection Hl as <- _.
         split; [exact D1 | split; [exact (not_eq_sym X1o) | exact (not_eq_sym X2o)]].
@@ -782,10 +782,10 @@ Section PR.
       destruct (xsym_ffw bsrc _ _ SRC0 FWF) as (R2 & X2o & X2t). ffw_simpl_in R2. ffw_simpl_in X2o. ffw_simpl_in X2t.
       match type of W with Wff _ _ _ _ ?rl0 => set (rl := rl0) in * end.
       assert (Lo' : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr bo oo)) by exact Lo.
-      assert (NR : forall b, ~ rblk rl b -> b <> bm /\ b <> bsr /\ b <> bsrc /\ b <> bo).
-      { intros b Hn. split; [| split; [| split]]; intros ->; apply Hn;
-          [exists Ptrofs.zero; unfold rl, ff_rl; cbn; auto 20 | exact R1 | exact R2
-          | exists oo; unfold rl, ff_rl; cbn; auto 20]. }
+      assert (NR : forall b z n, roff rl b z n -> b <> bm /\ b <> bsr /\ b <> bsrc /\ b <> bo).
+      { intros b z n Hn. split; [| split; [| split]]; intros ->; apply (wreg_off _ _ _ _ Hn);
+          [exists Ptrofs.zero; unfold rl; cbn [ff_rl map rregs In]; auto 25 | exact R1 | exact R2
+          | exists oo; unfold rl; cbn [ff_rl map rregs In]; auto 25]. }
       assert (NBo : bo <> bm /\ bo <> bsr /\ bo <> bsrc).
       { split; [exact D1 | split; [exact (not_eq_sym X1o) | exact (not_eq_sym X2o)]]. }
       destruct NBo as (O1 & O2 & O3).
@@ -795,8 +795,8 @@ Section PR.
       assert (Hnb : Ple (Mem.nextblock m) (Mem.nextblock m')) by exact NB.
       assert (Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p)
         by (intros b ofs k p _ Hp; exact (PM b ofs k p Hp)).
-      assert (Hld : forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk rl b -> Mem.load ch m' b z = Mem.load ch m b z).
-      { intros ch b z _ Nr. destruct (NR b Nr) as (A & B & C & E).
+      assert (Hld : keepR rl m m').
+      { intros ch b z _ Nr. destruct (NR b _ _ Nr) as (A & B & C & E).
         apply LHz; [exact A | exact B | exact C |]. apply ozp_ne. intros mb mo Hl.
         rewrite Lo' in Hl. injection Hl as <- _. exact E. }
       destruct (CLK gp HC HS HM) as (gp' & Hinc & HC' & HS').
@@ -972,12 +972,12 @@ Section PR.
       apply (AnimKeep.anim_w_keep ge bm m m' _ FWF AW); ffw_simpl.
       - exact NB.
       - intros b ofs k p _ Hp. exact (PM b ofs k p Hp).
-      - intros ch b z _ Hr. apply LHz; [intros ->; apply Hr .. |].
-        + exists Ptrofs.zero; unfold ff_rl; cbn; auto 20.
+      - intros ch b z _ Hr. apply LHz; [intros ->; apply (wreg_off _ _ _ _ Hr) .. |].
+        + exists Ptrofs.zero; cbn [ff_rl map rregs In]; auto 25.
         + exact R1.
         + exact R2.
         + apply ozp_ne. intros mb mo Hl ->. rewrite Lo' in Hl. injection Hl as <- <-.
-          apply Hr. exists oo. unfold ff_rl. cbn. auto 20.
+          apply (wreg_off _ _ _ _ Hr). exists oo. cbn [ff_rl map rregs In]. auto 25.
       - hm. reflexivity.
       - rewrite (LD Mint32 ab 0 N1 N2 (or_introl Nab) (ozp_ob ab 0 _ N1 (Zab _ _))). reflexivity.
       - rewrite (LD Mint32 ab 8 N1 N2 (or_introl Nab) (ozp_ob ab 8 _ N1 (Zab _ _))). reflexivity.

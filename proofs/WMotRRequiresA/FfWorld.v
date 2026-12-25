@@ -437,6 +437,19 @@ Proof. intros d b z n H. apply (roff_whole _ _ _ _ _ Ptrofs.zero H). rewrite ffw
 Lemma ffw_roff_bo : forall d b z n, roff (ff_rl_of bm d) b z n -> b <> fw_bo d.
 Proof. intros d b z n H. apply (roff_whole _ _ _ _ _ (fw_oo d) H). rewrite ffw_rregs. cbn [In]. auto. Qed.
 
+(* ... keyed on the facts *)
+Lemma ffw_roffF_bm : forall m d b z n, ffw_facts m d -> roff (ff_rl_of bm d) b z n -> b <> bm.
+Proof. intros m d b z n _. apply ffw_roff_bm. Qed.
+
+Lemma ffw_roffF_bo : forall m d b z n, ffw_facts m d -> roff (ff_rl_of bm d) b z n -> b <> fw_bo d.
+Proof. intros m d b z n _. apply ffw_roff_bo. Qed.
+
+Lemma ffw_wreg_bm : forall d, wreg (ff_rl_of bm d) bm.
+Proof. intros d. exists Ptrofs.zero. rewrite ffw_rregs. cbn [In]. auto. Qed.
+
+Lemma ffw_wreg_bo : forall d, wreg (ff_rl_of bm d) (fw_bo d).
+Proof. intros d. exists (fw_oo d). rewrite ffw_rregs. cbn [In]. auto. Qed.
+
 (* ... and off the animation buffer's bytes *)
 Lemma ffw_roff_bt : forall d b z n, roff (ff_rl_of bm d) b z n ->
   b <> fw_bt d \/ Ptrofs.unsigned (fw_ot d) + BUFSZ <= z \/ z + n <= Ptrofs.unsigned (fw_ot d).

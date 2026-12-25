@@ -102,7 +102,7 @@ Notation rl := (ff_rl_of bm d).
 (* a world surface of m *)
 Definition surf (f : val) : Prop :=
   exists b o, f = Vptr b o /\ Plt b (Mem.nextblock m) /\ Ptrofs.unsigned o + SZ_SURFACE <= Ptrofs.modulus
-    /\ ~ rblk rl b /\ Ple (Genv.genv_next ge) b /\ styp m b o.
+    /\ roff rl b (Ptrofs.unsigned o) SZ_SURFACE /\ Ple (Genv.genv_next ge) b /\ styp m b o.
 
 Hypothesis NB : Ple (Mem.nextblock m) (Mem.nextblock m').
 Hypothesis PM : forall b o k p, Mem.perm m b o k p -> Mem.perm m' b o k p.
@@ -111,7 +111,7 @@ Hypothesis LD : forall ch b z, Plt b (Mem.nextblock m) -> ~ chg b ->
 Hypothesis CLK : forall gp, closed_by gp m -> syms_mapped ge gp -> gp bm <> None ->
   exists gp', (forall b, gp b <> None -> gp' b <> None) /\ closed_by gp' m' /\ syms_mapped ge gp'.
 Hypothesis FLn : exists f, Mem.load Mint32 m' bm 104 = Some f /\ (f = Vint Int.zero \/ surf f).
-Hypothesis CLn : forall sb so, Mem.load Mint32 m' bm 100 = Some (Vptr sb so) -> ~ rblk rl sb.
+Hypothesis CLn : forall sb so, Mem.load Mint32 m' bm 100 = Some (Vptr sb so) -> ~ wreg rl sb.
 Hypothesis INn : exists i, Mem.load Mint16unsigned m' bm 2 = Some (Vint i) /\ Int.and i (Int.repr 2178) = Int.zero.
 Hypothesis HAU : aud_w ge m'.
 Hypothesis HWW : warp_w ge m'.
@@ -151,19 +151,18 @@ Qed.
 Lemma Kab : forall ch z, Mem.load ch m' (fw_ab d) z = Mem.load ch m (fw_ab d) z.
 Proof. intros ch z. refine (KS _ _ ch z (ff_S5 _ _ _ _ F) _ _ _ _); vm_compute; reflexivity. Qed.
 
-Lemma NRx : forall b, ~ rblk (rl ++ xgl) b -> b <> bm /\ ~ chg b.
+Lemma NRx : forall b z n, roff (rl ++ xgl) b z n -> b <> bm /\ ~ chg b.
 Proof.
-  intros b Hn. split.
-  - intros ->. apply Hn. apply HoleX.hx_app_l. exact (ffw_rl_bm bm d).
+  intros b z n Hn. split.
+  - intros ->. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_l. exists Ptrofs.zero. rewrite ffw_rregs. cbn [In]. auto.
   - intros [X | X].
-    + apply Hn. apply HoleX.hx_app_l. exact (proj1 (xsym_ffw lp bm b m d X F)).
-    + apply Hn. apply HoleX.hx_app_r. exact (HoleX.xgl_rblk lp UG b X).
+    + apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_l. exact (proj1 (xsym_ffw lp bm b m d X F)).
+    + apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_r. exact (HoleX.xgl_wreg lp UG b X).
 Qed.
 Lemma Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p.
 Proof. intros b ofs k p _ Hp. exact (PM b ofs k p Hp). Qed.
-Lemma Hld : forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk (rl ++ xgl) b ->
-  Mem.load ch m' b z = Mem.load ch m b z.
-Proof. intros ch b z V N. destruct (NRx b N) as (A & B). exact (LD ch b z V B (fun E => False_ind _ (A E))). Qed.
+Lemma Hld : keepR (rl ++ xgl) m m'.
+Proof. intros ch b z V N. destruct (NRx b _ _ N) as (A & B). exact (LD ch b z V B (fun E => False_ind _ (A E))). Qed.
 Lemma W1 : Wff ge m (fw_gp d) SZ_SURFACE (rl ++ xgl).
 Proof. exact (HoleX.Wff_xgl lp UG UGok m _ _ (ff_W _ _ _ _ F)). Qed.
 
@@ -180,7 +179,7 @@ Proof.
   pose proof (Wff_keep2 ge m m' (rl ++ xgl) NB Hperm Hld _ gp' Hinc W1) as W2.
   destruct INn as (i & Li & Ai). destruct FLn as (f & Lf & Cf).
   apply (ffw_rebuild_in ge bm m m' d gp' i F (Ple_trans _ _ _ Hgn NB) NB Hinc HC').
-  - exact (AnimWorld.Wff_mono ge m' gp' SZ_SURFACE (rl ++ xgl) rl (fun b H => HoleX.hx_app_l _ _ b H) W2).
+  - exact (AnimWorld.Wff_app_l ge m' gp' SZ_SURFACE rl xgl (HoleX.xgl_hd lp UG) W2).
   - exact (floor_data_keep2 ge m m' (rl ++ xgl) NB Hperm Hld _ W1 FD).
   - intros z ch Hin N2. apply KM. unfold ffw_bm_cells in Hin. cbn [In] in Hin.
     repeat (destruct Hin as [E | Hin]; [injection E as <- <-; first [reflexivity | exfalso; exact (N2 eq_refl)] |]).
@@ -229,10 +228,10 @@ Proof.
     pose proof (ff_Co _ _ _ _ F i cb co Hi4 Hl2) as ->. exact (ux_coll_obj co Hok).
 Qed.
 
-Lemma new_floor : forall sb so, Mem.load Mint32 m' bm 104 = Some (Vptr sb so) -> ~ rblk rl sb.
+Lemma new_floor : forall sb so, Mem.load Mint32 m' bm 104 = Some (Vptr sb so) -> ~ wreg rl sb.
 Proof.
   intros sb so Hl. destruct FLn as (f & Lf & Cf). rewrite Lf in Hl. injection Hl as ->.
-  destruct Cf as [E | (b & o & E & _ & _ & N & _)]; [discriminate E |]. injection E as <- _. exact N.
+  destruct Cf as [E | (b & o & E & _ & _ & N & _)]; [discriminate E |]. injection E as <- _. exact (wreg_off _ _ _ _ N).
 Qed.
 
 Lemma ux_mobj : mobj_apart bm m -> mobj_apart bm m'.
@@ -243,8 +242,8 @@ Proof.
   split; [exact P1 |]. split.
   - intros off sb so Hoff Hl'. destruct Hoff as [-> | [-> | ->]].
     + rewrite KM in Hl' by reflexivity. exact (P2 WALL_OFF sb so (or_introl eq_refl) Hl').
-    + intros ->. exact (CLn _ _ Hl' (ffw_rl_bo bm d)).
-    + intros ->. exact (new_floor _ _ Hl' (ffw_rl_bo bm d)).
+    + intros ->. exact (CLn _ _ Hl' (ffw_wreg_bo bm d)).
+    + intros ->. exact (new_floor _ _ Hl' (ffw_wreg_bo bm d)).
   - intros i cb co Hi Hl'. rewrite KO in Hl'. exact (P3 i cb co Hi Hl').
 Qed.
 
@@ -291,12 +290,10 @@ Proof.
   pose proof OBJ as Lo. change MARIOOBJ_OFF with 136 in Lo. rewrite Lm in Lo. injection Lo as -> ->.
   assert (NT : forall id b, Genv.find_symbol ge id = Some b -> b <> btab)
     by (intros id b H; exact (proj1 (Sy id b H))).
-  assert (Ntab : ~ rblk (rl ++ xgl) btab).
-  { intros Hr. destruct (HoleX.hx_app_or _ _ _ Hr) as [Hr1 | Hr1].
-    - revert Hr1.
-      refine (ffw_rl_not ge bm m _ btab F _ _ _ _);
-        first [exact (not_eq_sym (NT _ _ Hbm)) | congruence | exact (fun id _ Hs => NT id btab Hs eq_refl)].
-    - destruct (HoleX.rblk_xgl lp UG _ Hr1) as (id & _ & Hs). exact (NT id btab Hs eq_refl). }
+  pose proof (AnimKeep.tab_roff ge bm m _ _ _ _ _ F B) as Ntab0. 
+  assert (Ntab : roff (rl ++ xgl) btab (Ptrofs.unsigned otab) AnimData.TABSZ).
+  { apply (proj2 (roff_app _ _ _ _ _ (HoleX.xgl_hd lp UG))). split; [exact Ntab0 |].
+    apply roff_nblk. intros Hr1. destruct (HoleX.rblk_xgl lp UG _ Hr1) as (id & _ & Hs). exact (NT id btab Hs eq_refl). }
   assert (Nga : ~ rblk (rl ++ xgl) bga).
   { pose proof (proj2 (Sy _ _ Sga)) as Gbt.
     intros Hr. destruct (HoleX.hx_app_or _ _ _ Hr) as [Hr1 | Hr1].
@@ -324,7 +321,7 @@ Proof.
   intros AW Hl.
   assert (V : forall b, lw_blk ge m b \/ Genv.find_symbol ge mario._gMarioAnimsBuf = Some b -> Plt b (Mem.nextblock m)).
   { intros b [Hb | Hs]; [| exact (symv _ _ Hs)].
-    destruct (lw_blk_cases ge m b Hl Hb) as [H | [(id & _ & Hs) | [(id & _ & Hs) | (_ & H & _)]]];
+    destruct (lw_blk_cases ge m b Hl Hb) as [H | [(id & _ & Hs) | [(id & _ & Hs) | (_ & H)]]];
       [destruct (lvl_sym_ids ge b H) as (id & _ & Hs); exact (symv _ _ Hs) | exact (symv _ _ Hs) | exact (symv _ _ Hs) | exact H]. }
   assert (K : forall b ch z, lw_blk ge m b \/ Genv.find_symbol ge mario._gMarioAnimsBuf = Some b ->
             ~ ablk ge aud_ls_ids b -> ~ ablk ge HoleX.warp_ids b -> Mem.load ch m' b z = Mem.load ch m b z).
@@ -490,7 +487,7 @@ Proof.
   { intros bc oc L. split.
     - intros ->. pose proof (ff_Lc _ _ _ _ F) as Lc. change FFW_CTL with 156 in Lc. rewrite L in Lc.
       injection Lc as Ec. destruct (ff_Wc _ _ _ _ F) as (b & o & E & _ & _ & _ & N). rewrite <- Ec in E.
-      injection E as <- _. exact (N (ffw_rl_bm bm d)).
+      injection E as <- _. exact (ffw_roff_bm bm d _ _ _ N eq_refl).
     - intros k w [-> | ->] L2.
       + unfold a_down_real in Had. change Mptr with Mint32 in Had. rewrite L, L2 in Had.
         apply negb_false_iff in Had. exact (Int.same_if_eq _ _ Had).
@@ -590,7 +587,7 @@ Proof.
   destruct P as ((y & f & Ly & Yk & Lf & Hfl & HP) & _ & _ & Lfh & _).
   destruct Q as (_ & cl & Lcl & Hcl).
   pose proof Wf1 as (_ & _ & _ & W4 & W5 & W6 & _).
-  assert (NRm : forall b, ~ rblk (ff_rl_of bm d) b -> b <> bm) by (intros b N ->; exact (N (ffw_rl_bm bm d))).
+  assert (NRm : forall b z n, roff (ff_rl_of bm d) b z n -> b <> bm) by exact (ffw_roff_bm bm d).
   assert (FLn : exists f, Mem.load Mint32 m' bm 104 = Some f /\ (f = Vint Int.zero \/ surf lp bm m d f)).
   { exists f. split; [rewrite H3m by (split; reflexivity); exact Lf |].
     destruct Hfl as [-> | (hd & Hp & Ho)]; [left; reflexivity | right].
@@ -598,18 +595,18 @@ Proof.
     exists b, o. split; [reflexivity |]. rewrite N1 in Vb. split; [exact Vb |]. split; [exact Rb |].
     split; [exact Nb |]. split; [exact (proj2 (W6 hd Hp) b o Ho) |].
     destruct (W5 hd b o Hp Ho) as (ty & Lt & Hty). exists ty. split; [| exact Hty].
-    rewrite <- Lt. symmetry. apply H1. intros E. exfalso. exact (NRm b Nb E). }
-  assert (CLn : forall sb so, Mem.load Mint32 m' bm 100 = Some (Vptr sb so) -> ~ rblk (ff_rl_of bm d) sb).
+    rewrite <- Lt. symmetry. apply H1. intros E. exfalso. exact (NRm b _ _ Nb E). }
+  assert (CLn : forall sb so, Mem.load Mint32 m' bm 100 = Some (Vptr sb so) -> ~ wreg (ff_rl_of bm d) sb).
   { intros sb so L. rewrite H3m in L by (split; reflexivity). rewrite Lcl in L. injection L as ->.
     destruct Hcl as [(E & _) | (hd & Hch & Ho & _)]; [discriminate E |].
     destruct (W4 hd _ (CeilPair.ceil_head_part _ _ _ Hch) Ho) as (b & o & E & _ & _ & Nb & _).
-    injection E as <- _. exact Nb. }
+    injection E as <- _. exact (wreg_off _ _ _ _ Nb). }
   assert (INn : exists i, Mem.load Mint16unsigned m' bm 2 = Some (Vint i) /\ Int.and i (Int.repr 2178) = Int.zero)
     by (exists inp; split; [exact Li | exact (ib_and _ _ _ _ IA eq_refl Li)]).
   assert (FD1 : AirMatch.floor_data ge m1).
   { apply (floor_data_keep2 ge m m1 (ff_rl_of bm d)) with (gp := fw_gp d);
       [rewrite N1; apply Ple_refl | intros b o k p _ H; apply P1; exact H | | exact (ff_W _ _ _ _ F) | exact FD].
-    intros ch b z _ N. apply H1. intros E. exfalso. exact (NRm b N E). }
+    intros ch b z _ N. apply H1. intros E. exfalso. exact (NRm b _ _ N E). }
   destruct (budget_rng c Hb) as (Ry & Rg).
   assert (Y : yrng y) by (destruct Yk as [-> | ->]; auto).
   destruct (refresh_num ge m1 y hf FD1 Y HP) as (Rh & FRO & SLK).

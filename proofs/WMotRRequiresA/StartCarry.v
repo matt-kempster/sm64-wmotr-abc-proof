@@ -498,7 +498,7 @@ Section CARRY.
 
         Lemma Hld2 : forall ch b z, Plt b (Mem.nextblock m) -> ~ FloorExec.rblk (ff_rl_of bm d) b ->
           Mem.load ch m2 b z = Mem.load ch m b z.
-        Proof. intros ch b z _ Nr. apply LO. intros ->. exact (Nr (ffw_rl_bm bm d)). Qed.
+        Proof. intros ch b z _ Nr. apply LO. exact (ffw_roff_bm bm d _ _ _ Nr). Qed.
 
         Lemma W2 : FloorExec.Wff G m2 (fw_gp d) SZ_SURFACE (ff_rl_of bm d).
         Proof. exact (Wff_keep2 G m m2 _ Hnb Hperm Hld2 _ _ (fun b H => H) (ff_W _ _ _ _ F)). Qed.

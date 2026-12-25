@@ -332,7 +332,7 @@ Section AutSplitS.
       apply (ffw_keep_off ge bm m m' d (fw_gp d) Hgn F FD).
       - rewrite qsd_nb. apply Ple_refl.
       - intros b ofs k p _ Hp. exact (Mem.perm_store_1 _ _ _ _ _ _ Hst b ofs k p Hp).
-      - intros ch b z _ Nr. apply LQb. intros ->. exact (Nr (ffw_rl_bm bm d)).
+      - intros ch b z _ Nr. apply LQb. exact (ffw_roff_bm bm d _ _ _ Nr).
       - exact (fun b h => h).
       - refine (store_closed _ m m' Mfloat32 bm QSD_OFF (Vsingle Float32.zero) Hst (ff_HC _ _ _ _ F) Gbm _).
         right. intros b' o' E. discriminate E.
@@ -430,7 +430,7 @@ Section AutSplitS.
       apply (AnimKeep.anim_w_keep ge bm m m' _ FWF AW); ffw_simpl.
       - rewrite (Mem.nextblock_store _ _ _ _ _ _ Hst). apply Ple_refl.
       - intros b ofs k p _ Hp. exact (Mem.perm_store_1 _ _ _ _ _ _ Hst b ofs k p Hp).
-      - intros ch b z _ Hr. apply LQb. intros ->. exact (Hr (ffw_rlF_bm _ _ _ _ FWF)).
+      - intros ch b z _ Hr. apply LQb. exact (ffw_roffF_bm _ _ _ _ _ _ _ FWF Hr).
       - lqm. reflexivity.
       - apply LQb. exact Nab.
       - apply LQb. exact Nab.

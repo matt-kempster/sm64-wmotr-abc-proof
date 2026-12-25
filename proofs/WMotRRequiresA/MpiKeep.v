@@ -193,18 +193,18 @@ Section MK.
       assert (Lo' : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr bo oo)) by exact Lo.
       rewrite Hmo in Lo'. injection Lo' as E1 E2. subst bo oo.
       match type of W with Wff _ _ _ _ ?rl0 => set (rl := rl0) in * end.
-      assert (NR : forall b, ~ rblk rl b -> b <> bm /\ b <> pb).
-      { intros b Hn. split.
-        - intros ->. apply Hn. exists Ptrofs.zero. unfold rl, ff_rl. cbn. auto 20.
-        - intros ->. apply Hn. exists oo0. unfold rl, ff_rl. cbn. auto 20. }
+      assert (NR : forall b z n, roff rl b z n -> b <> bm /\ b <> pb).
+      { intros b z n Hn. split.
+        - intros ->. apply (wreg_off _ _ _ _ Hn). exists Ptrofs.zero. unfold rl. cbn [ff_rl map rregs In]. auto 25.
+        - intros ->. apply (wreg_off _ _ _ _ Hn). exists oo0. unfold rl. cbn [ff_rl map rregs In]. auto 25. }
       split.
       - intros sb so Hl. change FLOOR_OFF with FFW_FLOOR in Hl. pose proof (Spl sb so Hl) as P.
         rewrite Lf in Hl. injection Hl as ->.
         destruct Wf as [(b' & o' & E & V & _ & _ & Nr) | E]; [ | discriminate E ]. injection E as <- _.
-        destruct (NR sb Nr) as (A & B). split; [ exact A | split; [ exact B | split; [ exact (cg_dyn sb P) | exact V ] ] ].
+        destruct (NR sb _ _ Nr) as (A & B). split; [ exact A | split; [ exact B | split; [ exact (cg_dyn sb P) | exact V ] ] ].
       - intros bc oc Hl. rewrite Lc in Hl. injection Hl as ->.
         destruct Wc as (b' & o' & E & V & _ & _ & Nr). injection E as <- _.
-        destruct (NR bc Nr) as (A & B). split; [ exact A | split; [ exact B | split; [ | exact V ] ] ].
+        destruct (NR bc _ _ Nr) as (A & B). split; [ exact A | split; [ exact B | split; [ | exact V ] ] ].
         apply (cg_kept _ _ (Sctl bc oc eq_refl)). vm_compute. reflexivity.
     Qed.
 
@@ -215,17 +215,16 @@ Section MK.
       assert (Lo' : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr bo oo)) by exact Lo.
       rewrite Hmo in Lo'. injection Lo' as E1 E2. subst bo oo.
       match type of W with Wff _ _ _ _ ?rl0 => set (rl := rl0) in * end.
-      assert (NR : forall b, ~ rblk (rl ++ HoleX.xgl lp XGL) b -> b <> bm /\ b <> pb /\ ~ cg b).
-      { intros b Hn. split; [| split].
-        - intros ->. apply Hn. apply HoleX.hx_app_l. exists Ptrofs.zero. unfold rl, ff_rl. cbn. auto 20.
-        - intros ->. apply Hn. apply HoleX.hx_app_l. exists oo0. unfold rl, ff_rl. cbn. auto 20.
-        - intros X. apply Hn. apply HoleX.hx_app_r. exact (HoleX.xgl_rblk lp XGL b X). }
+      assert (NR : forall b z n, roff (rl ++ HoleX.xgl lp XGL) b z n -> b <> bm /\ b <> pb /\ ~ cg b).
+      { intros b z n Hn. split; [| split].
+        - intros ->. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_l. exists Ptrofs.zero. unfold rl. cbn [ff_rl map rregs In]. auto 25.
+        - intros ->. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_l. exists oo0. unfold rl. cbn [ff_rl map rregs In]. auto 25.
+        - intros X. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_r. exact (HoleX.xgl_wreg lp XGL b X). }
       pose proof (Mem.unchanged_on_nextblock _ _ _ (proj1 HI)) as NB.
       assert (Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p)
         by (intros b ofs k p _ Hp; exact (proj2 (proj2 HI) b ofs k p Hp)).
-      assert (Hld : forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk (rl ++ HoleX.xgl lp XGL) b ->
-                Mem.load ch m' b z = Mem.load ch m b z).
-      { intros ch b z V Nr. destruct (NR b Nr) as (A & B & C). exact (LXz ch b z A B C V). }
+      assert (Hld : keepR (rl ++ HoleX.xgl lp XGL) m m').
+      { intros ch b z V Nr. destruct (NR b _ _ Nr) as (A & B & C). exact (LXz ch b z A B C V). }
       assert (W1 : Wff ge m gp SZ_SURFACE (rl ++ HoleX.xgl lp XGL))
         by exact (HoleX.Wff_xgl lp XGL XGLok m gp rl W).
       destruct (CLK gp HC HS HM) as (gp' & Hinc & HC' & HS').
@@ -235,7 +234,7 @@ Section MK.
       assert (Cab : ~ cg ab) by (apply (cg_kept _ _ S5); vm_compute; reflexivity).
       assert (Nabo : ab <> pb) by exact (proj1 (D4 ab ltac:(left; cbn; auto 10))).
       apply (ffw_rebuild_hh ge bm m m' _ gp' FWF (Ple_trans _ _ _ Hgn NB) NB Hinc HC').
-      - exact (AnimWorld.Wff_mono ge m' gp' SZ_SURFACE (rl ++ HoleX.xgl lp XGL) rl (fun b H => HoleX.hx_app_l _ _ b H) W2).
+      - exact (AnimWorld.Wff_app_l ge m' gp' SZ_SURFACE rl (HoleX.xgl lp XGL) (HoleX.xgl_hd lp XGL) W2).
       - exact (floor_data_keep2 ge m m' (rl ++ HoleX.xgl lp XGL) NB Hperm Hld gp W1 FD).
       - intros ch b z Hr Nh. ffw_read_split Hr;
           first [ solve [hxm; reflexivity]
@@ -353,27 +352,24 @@ Section MK.
       rewrite Lb in L8. injection L8 as <- <-.
       change 136 with MARIOOBJ_OFF in Lm. rewrite Hmo in Lm. injection Lm as <- <-.
       match type of W with Wff _ _ _ _ ?rl0 => set (rl := rl0) in * end.
-      assert (NR : forall b, ~ rblk (rl ++ HoleX.xgl lp XGL) b -> b <> bm /\ b <> pb /\ ~ cg b).
-      { intros b Hn. split; [| split].
-        - intros ->. apply Hn. apply HoleX.hx_app_l. exists Ptrofs.zero. unfold rl, ff_rl. cbn. auto 20.
-        - intros ->. apply Hn. apply HoleX.hx_app_l. exists oo0. unfold rl, ff_rl. cbn. auto 20.
-        - intros X. apply Hn. apply HoleX.hx_app_r. exact (HoleX.xgl_rblk lp XGL b X). }
+      assert (NR : forall b z n, roff (rl ++ HoleX.xgl lp XGL) b z n -> b <> bm /\ b <> pb /\ ~ cg b).
+      { intros b z n Hn. split; [| split].
+        - intros ->. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_l. exists Ptrofs.zero. unfold rl. cbn [ff_rl map rregs In]. auto 25.
+        - intros ->. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_l. exists oo0. unfold rl. cbn [ff_rl map rregs In]. auto 25.
+        - intros X. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_r. exact (HoleX.xgl_wreg lp XGL b X). }
       pose proof (Mem.unchanged_on_nextblock _ _ _ (proj1 HI)) as NB.
       assert (Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p)
         by (intros b ofs k p _ Hp; exact (proj2 (proj2 HI) b ofs k p Hp)).
-      assert (Hld : forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk (rl ++ HoleX.xgl lp XGL) b ->
-                Mem.load ch m' b z = Mem.load ch m b z).
-      { intros ch b z V Nr. destruct (NR b Nr) as (A & Bc & C). exact (LXz ch b z A Bc C V). }
+      assert (Hld : keepR (rl ++ HoleX.xgl lp XGL) m m').
+      { intros ch b z V Nr. destruct (NR b _ _ Nr) as (A & Bc & C). exact (LXz ch b z A Bc C V). }
       assert (W1 : Wff ge m gp SZ_SURFACE (rl ++ HoleX.xgl lp XGL))
         by exact (HoleX.Wff_xgl lp XGL XGLok m gp rl W).
       assert (NT : forall id b, Genv.find_symbol ge id = Some b -> b <> btab)
         by (intros id b H; exact (proj1 (Sy id b H))).
-      assert (Ntab : ~ rblk (rl ++ HoleX.xgl lp XGL) btab).
-      { intros Hr. destruct (HoleX.hx_app_or _ _ _ Hr) as [Hr1 | Hr1].
-        - revert Hr1.
-          refine (ffw_rl_not ge bm m _ btab FWF _ _ _ _); cbn [fw_bo fw_bt];
-            first [exact (not_eq_sym (NT _ _ Hbm)) | congruence | exact (fun id _ Hs => NT id btab Hs eq_refl)].
-        - destruct (HoleX.rblk_xgl lp XGL _ Hr1) as (id & _ & Hs). exact (NT id btab Hs eq_refl). }
+      pose proof (AnimKeep.tab_roff ge bm m _ _ _ _ _ FWF B) as Ntab0. ffw_simpl_in Ntab0.
+      assert (Ntab : roff (rl ++ HoleX.xgl lp XGL) btab (Ptrofs.unsigned otab) AnimData.TABSZ).
+      { apply (proj2 (roff_app _ _ _ _ _ (HoleX.xgl_hd lp XGL))). split; [exact Ntab0 |].
+        apply roff_nblk. intros Hr1. destruct (HoleX.rblk_xgl lp XGL _ Hr1) as (id & _ & Hs). exact (NT id btab Hs eq_refl). }
       assert (Nga : ~ rblk (rl ++ HoleX.xgl lp XGL) bga).
       { pose proof (proj2 (Sy _ _ Sga)) as Gbt.
         intros Hr. destruct (HoleX.hx_app_or _ _ _ Hr) as [Hr1 | Hr1].
@@ -412,7 +408,7 @@ Section MK.
       split; [exact (lvl_rd_not_sym ge m b _ _ Hl Hb Hpb ltac:(vm_compute; reflexivity)) |].
       split; [exact (cg_rd m b Hl Hb) |].
       destruct Hb as [Hb | Hb]; [| exact (sv _ _ Hb)].
-      destruct (lw_blk_cases ge m b Hl Hb) as [(id & _ & Hs) | [(id & _ & Hs) | [(id & _ & Hs) | (_ & V & _)]]];
+      destruct (lw_blk_cases ge m b Hl Hb) as [(id & _ & Hs) | [(id & _ & Hs) | [(id & _ & Hs) | (_ & V)]]];
         first [exact (sv _ _ Hs) | exact V].
     Qed.
 
