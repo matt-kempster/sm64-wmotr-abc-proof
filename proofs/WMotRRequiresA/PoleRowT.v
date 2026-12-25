@@ -440,9 +440,12 @@ Proof.
     - exact SZ.
     - intros r sz r' sz' H H' N.
       r0t_cases H; r0t_cases H'; subst sz sz'; unfold E; eplT;
-        first [left; congruence | right; rewrite ?ZO; unfold SZ_OBJECT in *; lia
-              | (* the buffer and the table *)
-                destruct DA1 as [DA1 | DA1]; [left; congruence | right; lia]].
+        first [left; congruence
+              | (* few hypotheses: lia splits on every block inequality *)
+                clear -DA1 ZO Dis;
+                first [ (* the buffer and the table *)
+                        destruct DA1 as [DA1 | DA1]; [left; congruence | right; lia]
+                      | right; rewrite ?ZO; unfold SZ_OBJECT in *; lia]].
     - intros id r H. unfold gfind, gtabT, gtabP, gtabF in H. cbn [app find fst] in H.
       repeat (let Ei := fresh "Ei" in
         match type of H with context [Pos.eqb ?i id] =>
