@@ -107,6 +107,7 @@ Qed.
 (* ---------------------------------------------------------------------- *)
 Section CS.
   Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
   Hypothesis H12 : linked12 lp.
   Notation G := (lp_ge lp).
   Variable bm : block.
@@ -348,8 +349,9 @@ Section CS.
       destruct (R2 _ _ eq_refl) as (-> & _).
       rewrite (LO _ _ _ Bcp). reflexivity. }
     (* ---- plat_still: an object's angular velocity (276..288) ---- *)
-    assert (Hst' : PlatformKeep.plat_still lp m2).
-    { intros bp v0 Hbp Hl0.
+    assert (Hst' : ClearKeep.plat_st lp m2).
+    { refine (ClearKeep.ps_map lp _ _ Hst _). clear Hst. intros Hst.
+      intros bp v0 Hbp Hl0.
       assert (Npp : bp <> pool) by (apply (SNE _ _ _ _ Hbp Sp); vm_compute; discriminate).
       rewrite LO in Hl0 by exact Npp.
       destruct (Hst bp v0 Hbp Hl0) as [Hz | (pb & po & -> & Hpb0 & Hk0 & Hal)]; [ left; exact Hz | right ].

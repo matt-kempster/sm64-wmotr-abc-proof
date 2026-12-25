@@ -454,7 +454,7 @@ Section WALK.
     assert (TI : ObjSelf.TI None ge pool pool gB Ptrofs.zero [] [] le).
     { intros t v _. split; intros E; discriminate E. }
     assert (EI : ObjSelf.EI None ge pool pool gB [] empty_env).
-    { intros y b' ty E. rewrite PTree.gempty in E. discriminate E. }
+    { split; [ intros y b' ty E; rewrite PTree.gempty in E; discriminate E | intros y E; discriminate E ]. }
     assert (HTb : forall t v, le ! t = Some v -> ObjSelf.mem_i t [x] = true ->
               forall b' o', v = Vptr b' o' -> b' = pool /\ o' = Ptrofs.repr b0).
     { intros t v Ht Hm b' o' E. cbn in Hm. rewrite orb_false_r in Hm. apply Pos.eqb_eq in Hm. subst t.
@@ -577,7 +577,7 @@ Section WALK.
       assert (TI : ObjSelf.TI None ge pool pool gB Ptrofs.zero [] [] le).
       { intros t v' _. split; intros E'; discriminate E'. }
       assert (EI : ObjSelf.EI None ge pool pool gB [] empty_env).
-      { intros y b' ty E'. rewrite PTree.gempty in E'. discriminate E'. }
+      { split; [ intros y b' ty E'; rewrite PTree.gempty in E'; discriminate E' | intros y E'; discriminate E' ]. }
       assert (HTb : forall t v', le ! t = Some v' -> ObjSelf.mem_i t [x] = true ->
                 forall b' o', v' = Vptr b' o' -> b' = pool /\ o' = Ptrofs.repr b0).
       { intros t v' Ht Hm b' o' E'. cbn in Hm. rewrite orb_false_r in Hm. apply Pos.eqb_eq in Hm. subst t.

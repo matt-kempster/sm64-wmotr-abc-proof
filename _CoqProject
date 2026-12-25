@@ -483,6 +483,7 @@ proofs/WMotRRequiresA/RestKeep.v
 proofs/WMotRRequiresA/SpawnRow.v
 proofs/WMotRRequiresA/FullPool.v
 proofs/WMotRRequiresA/ObjStep.v
+proofs/WMotRRequiresA/StepAct.v
 proofs/WMotRRequiresA/TerCtrCensus.v
 proofs/WMotRRequiresA/NativeVmCensus.v
 proofs/WMotRRequiresA/NativeSweep.v
@@ -557,6 +558,12 @@ proofs/WMotRRequiresA/MvKb.v
 proofs/WMotRRequiresA/MvRow.v
 proofs/WMotRRequiresA/StWk.v
 proofs/WMotRRequiresA/StRow.v
+proofs/WMotRRequiresA/StCan.v
+proofs/WMotRRequiresA/StHole.v
+proofs/WMotRRequiresA/StCut.v
+proofs/WMotRRequiresA/StCutWk.v
+proofs/WMotRRequiresA/SpWk.v
+proofs/WMotRRequiresA/SpRow.v
 proofs/WMotRRequiresA/MvCan.v
 proofs/WMotRRequiresA/GpRun.v
 proofs/WMotRRequiresA/RlRun.v

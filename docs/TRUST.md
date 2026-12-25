@@ -39,7 +39,7 @@ Most important first.
    Until they are restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover Mario's own code (above), every object's
-   update (51 native call sites, plus the code around them), and the camera's effect on Mario's
+   update (48 native call sites, plus the code around them), and the camera's effect on Mario's
    world. A false case may still hide in any of them. See [0.7](#row-07-the-open-rows).
 3. **The starting state.** The theorems start from a memory satisfying a long invariant. One such
    memory is built by running the real level entry with eight labeled shortcuts. That the memory of
@@ -88,7 +88,6 @@ those marked †.
 | `Hseg_na_open` | Mario's own code. **Known false in parts** | 0.7 |
 | `Hobj_cou_t`, `Hobj_cou_nt` | One object's update keeps the invariant, including "coin #2 is uncollected". **`Hobj_cou_nt` is known false in part** | 0.7, 0.3 |
 | `Hobj_ter_ctr` | One terrain object's update loads few enough surfaces | 0.7 |
-| `Hobj_step_act_terrain`, `Hobj_step_act_nonterrain` | No object makes Mario fly | 0.7 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
 | Conditions on the first state: `mem_ok_lp` †; `Phi`, `plat_still`, `obj_w` | The starting state is well formed | 0.4 |
 | Condition on the run: `pif_a_real` is false every frame († `a_pressed_real`) | No A | 0.1 |
@@ -273,7 +272,7 @@ the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 | Piece | Status |
 |---|---|
 | `update_mario_inputs` | OPEN, **false** for one reason only: the invariant does not say WMotR's surfaces are intact (`sq_data`). Given that fact, the whole row is proved (`UmiRow.umi_row_sq`): the "squished", "stomped" and "in poison gas" bits end clear, the objects Mario touched are pool slots, and the floor is at most 140 above him. `sq_data` is proved of the start state; it is not yet carried through the frame |
-| Standing, object and cutscene actions: `sta_cancel_row`, `obj_cancel_row`, `st_rest_rows` | OPEN. The three dispatchers (`StatSplit`) and 18 of their 32 action handlers (`StRow.st_done`) are proved; the other 14 and two shared cancel checks are not. Two of the 14, `act_idle` and `act_start_sleeping`, cannot be proved as stated: their rows allow a quicksand depth over 30, but the dispatcher has just set it to zero |
+| Standing, object and cutscene actions: `sta_cancel_row`, `st_rest_rows` | OPEN. The three dispatchers (`StatSplit`), the object group's cancel check (`StCan`) and 30 of their 32 action handlers (`StRow.st_done`) are proved; the other 2 handlers (`act_first_person`, `act_reading_sign`) and the standing group's cancel check are not |
 | Moving actions: `mov_rest_rows` | OPEN for one handler, `act_freefall_land`; the dispatcher (`MovSplit.mov_row`), its cancels call (`MvCan`) and every other live handler (`MvRow.mov_done`) are proved. The open row cannot be proved as stated: it allows any contents of the writable global `sFreefallLandAction`, so the landing could go to any action; it needs an invariant that the table keeps its initial value |
 
 These rows must also show that any level warp Mario starts is not a credits warp, which would break
@@ -283,7 +282,7 @@ the level-phase proof.
 invariant, for terrain objects and for all others. The object loops, the behavior-script
 interpreter, and the clearing, collision, unloading and platform stages are PROVED. What remains:
 
-- **`native_res_on`**: 51 call sites where a behavior script calls a C function that needs its own
+- **`native_res_on`**: 48 call sites where a behavior script calls a C function that needs its own
   proof (`NativeSweep.open_counts`; 25 of 79 sites are dead and 3 are proved). Mario's own update,
   `bhv_mario_update`, is one of them: the proved part of Mario's frame covers only
   `execute_mario_action` inside it. The hard obligations here:
@@ -298,7 +297,10 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
     objects. WMotR has no water, but that step is not proved.
   - The cannon base must stay on its listed positions. The start is checked. That the real code
     never leaves the list, including its small x/z shake, was read from the C source by hand.
-- **`gsfr_w`**: a change confined to what those simpler functions may write keeps the invariant.
+- **`gsfr_w`**: a change confined to what those simpler functions may write keeps the invariant. **False as
+  stated**, for two kinds of state: Mario's stale platform pointer naming the running object while its spin
+  changes (perhaps reachable after a cannon lid is freed, but harmless: nothing reads that pointer at that
+  point of the frame), and a stored pointer to memory holding a torn pointer (we believe the game never has one). Both have a repair that asks less and assumes nothing new.
 - **`sc_free`**: when a script spawns a child into a free object slot, nothing still points at that
   slot. The invariant does not carry this yet, so it cannot be proved as it stands. A full pool is
   proved, not assumed: the real game then reuses an unimportant object's slot, or hangs if there is
@@ -308,11 +310,11 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
 **`Hobj_ter_ctr`.** One update of an exclamation box or cannon lid loads its collision surfaces at
 most once. Backed by a check over every script state (`TerCtrCensus.ter_ctr_value`).
 
-**`Hobj_step_act_terrain`, `Hobj_step_act_nonterrain`.** No object's update puts Mario in a flying or
-cannon-shot action. This is the one object fact GOAL 1 needs for itself. Not started, but backed by
-a check: outside Mario's own code, only `set_mario_npc_dialog` changes his action, to "reading a
-dialog" (`ActWriterCensus.census_value`). The check does not cover a write through a pointer of
-another type.
+**No object makes Mario fly** is no longer a row of its own (`StepAct`): it follows from `Hobj_cou_t`
+and `Hobj_cou_nt`, whose invariant already limits Mario's action. So for the non-terrain objects it
+is only as good as `Hobj_cou_nt`, which is false in part. A separate check agrees: outside Mario's
+own code, only `set_mario_npc_dialog` changes his action, to "reading a dialog"
+(`ActWriterCensus.census_value`); it does not cover a write through a pointer of another type.
 
 **Camera: `Hcam_phi`, `Hcam_ow_res`.** Deferred on purpose. The real `update_camera` is proved to keep
 GOAL 1's facts (`update_camera_ok_linked12`) and to write only camera, audio, dialog and similar

@@ -43,6 +43,25 @@ Module PD := platform_displacement.
 Module OLP := object_list_processor.
 
 (* ---------------------------------------------------------------------- *)
+(* 0. THE STAGE FLAG (2026-12-25).  plat_still (gMarioPlatform's object     *)
+(*    does not spin) is read by apply_mario_platform_displacement only, and *)
+(*    update_mario_platform re-makes it on every path.  FOUND: between the  *)
+(*    two it is not kept (the pointer is stale: the object may be freed and *)
+(*    its slot reused by a spinning one).  So the objects phase's invariant *)
+(*    takes a flag: on (the default: the frame, the terrain stage) it has   *)
+(*    plat_still, off (collisions, the non-terrain walk, unload) it does    *)
+(*    not.  A file that names no flag speaks of the default.                *)
+(* ---------------------------------------------------------------------- *)
+Class PFlag : Type := PF { pflag : bool }.
+Global Instance pf_on : PFlag | 100 := PF true.
+Definition pf_off : PFlag := PF false.
+Definition plat_st {pf : PFlag} (lp : Clight.program) (m : mem) : Prop :=
+  if pflag then PlatformKeep.plat_still lp m else True.
+Lemma ps_map : forall {pf : PFlag} lp m m', plat_st lp m ->
+  (PlatformKeep.plat_still lp m -> PlatformKeep.plat_still lp m') -> plat_st lp m'.
+Proof. intros [[|]] lp m m' H K; [ exact (K H) | exact I ]. Qed.
+
+(* ---------------------------------------------------------------------- *)
 (* 1. A partition change that only empties lists keeps the list facts.    *)
 (* ---------------------------------------------------------------------- *)
 Section K3.
@@ -540,15 +559,15 @@ Section GS.
      footprint (only bg changed).  2026-11-03: the value may be a pointer
      to a global's block that is SafeB whenever bg is (the update_objects
      store gObjectLists = gObjectListArray, ObjStores) *)
-  Theorem gstore_core_p : forall id bg ch z v m m2,
+  Theorem gstore_core_p : forall {pf : PFlag} id bg ch z v m m2,
     Genv.find_symbol G id = Some bg -> gs_ok id = true ->
     (forall b o, v = Vptr b o -> (exists idv, Genv.find_symbol G idv = Some b) /\ (SafeB bg -> SafeB b)) ->
     Mem.store ch m bg z v = Some m2 ->
-    mem_ok_lp bm MWF m -> phiw lp bm m -> a_down_real bm m = false -> PlatformKeep.plat_still lp m ->
-    mem_ok_lp bm MWF m2 /\ phiw lp bm m2 /\ a_down_real bm m2 = false /\ PlatformKeep.plat_still lp m2
+    mem_ok_lp bm MWF m -> phiw lp bm m -> a_down_real bm m = false -> plat_st lp m ->
+    mem_ok_lp bm MWF m2 /\ phiw lp bm m2 /\ a_down_real bm m2 = false /\ plat_st lp m2
     /\ (forall ch' b z', b <> bg -> Mem.load ch' m2 b z' = Mem.load ch' m b z').
   Proof.
-    intros id bg ch z v m m2 Hs Hok Hv St Ok Hphi HD Hst.
+    intros pf id bg ch z v m m2 Hs Hok Hv St Ok Hphi HD Hst.
     destruct (gs_parts id Hok) as (Hc & Hl & Hmw & Hx).
     assert (LO : forall ch' b z', b <> bg -> Mem.load ch' m2 b z' = Mem.load ch' m b z')
       by (intros ch' b z' Ne; apply (Mem.load_store_other _ _ _ _ _ _ St); left; exact Ne).
@@ -613,7 +632,8 @@ Section GS.
       destruct (R2 _ _ eq_refl) as (-> & _).
       rewrite (LO _ _ _ Nbc). reflexivity. }
     split.
-    { intros bp v' Hbp Hl0. rewrite Hgp in Hbp. injection Hbp as <-.
+    { refine (ps_map lp _ _ Hst _). clear Hst. intros Hst.
+      intros bp v' Hbp Hl0. rewrite Hgp in Hbp. injection Hbp as <-.
       rewrite (LO _ _ _ Ngp) in Hl0.
       destruct (Hst bgp v' Hgp Hl0) as [Hz | (pb & po & -> & Hpb & Hk & Hal)]; [ left; exact Hz | right ].
       assert (Npb : pb <> bg)
@@ -623,14 +643,14 @@ Section GS.
     exact LO.
   Qed.
 
-  Theorem gstore_core : forall id bg ch z v m m2,
+  Theorem gstore_core : forall {pf : PFlag} id bg ch z v m m2,
     Genv.find_symbol G id = Some bg -> gs_ok id = true -> (forall b o, v <> Vptr b o) ->
     Mem.store ch m bg z v = Some m2 ->
-    mem_ok_lp bm MWF m -> phiw lp bm m -> a_down_real bm m = false -> PlatformKeep.plat_still lp m ->
-    mem_ok_lp bm MWF m2 /\ phiw lp bm m2 /\ a_down_real bm m2 = false /\ PlatformKeep.plat_still lp m2
+    mem_ok_lp bm MWF m -> phiw lp bm m -> a_down_real bm m = false -> plat_st lp m ->
+    mem_ok_lp bm MWF m2 /\ phiw lp bm m2 /\ a_down_real bm m2 = false /\ plat_st lp m2
     /\ (forall ch' b z', b <> bg -> Mem.load ch' m2 b z' = Mem.load ch' m b z').
   Proof.
-    intros id bg ch z v m m2 Hs Hok Hv.
+    intros pf id bg ch z v m m2 Hs Hok Hv.
     exact (gstore_core_p id bg ch z v m m2 Hs Hok (fun b o E => False_ind _ (Hv b o E))).
   Qed.
 End GS.
@@ -758,16 +778,16 @@ Section CK.
 
   (* the object phase's invariant, without the surface premise Pobj
      derives from PhiW *)
-  Definition Pc (m : mem) : Prop :=
-    mem_ok_lp bm MWF m /\ phiw lp bm m /\ a_down_real bm m = false /\ PlatformKeep.plat_still lp m
+  Definition Pc {pf : PFlag} (m : mem) : Prop :=
+    mem_ok_lp bm MWF m /\ phiw lp bm m /\ a_down_real bm m = false /\ plat_st lp m
     /\ OW.obj_w G bm m.
 
   (* the objects phase's carried fact at the link, HeightFrame.Pobj lp bm MWF
      (PhiW lp bm) obj_w, stated without HeightFrame (2026-11-07) so the
      objects step (ObjInv .. ObjStep) can sit below it: the same conjunction,
      convertible to it (PhiW's body is phiw's) *)
-  Definition Pobjc (m : mem) : Prop :=
-    mem_ok_lp bm MWF m /\ phiw lp bm m /\ a_down_real bm m = false /\ PlatformKeep.plat_still lp m
+  Definition Pobjc {pf : PFlag} (m : mem) : Prop :=
+    mem_ok_lp bm MWF m /\ phiw lp bm m /\ a_down_real bm m = false /\ plat_st lp m
     /\ RenderKeep.surf_apart lp bm PlatformKeep.plat_gvars m /\ OW.obj_w G bm m.
 
   Lemma hsp : exists init, spawn_ok lp init bm bc oc0.
@@ -906,13 +926,13 @@ Section CK.
   (* ---- a store of an int into a global no clause reads (2026-11-03:
      the object phase's own counters, gObjectCounter and
      gAreaUpdateCounter) ---- *)
-  Theorem gstore_keep : forall id bg ch z i m m2,
+  Theorem gstore_keep : forall {pf : PFlag} id bg ch z i m m2,
     Genv.find_symbol G id = Some bg -> gs_ok id = true ->
     existsb (Pos.eqb id) PollKeep.ow_ids = false ->
     existsb (Pos.eqb id) (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) = false ->
     Mem.store ch m bg z (Vint i) = Some m2 -> Pc m -> Pc m2.
   Proof.
-    intros id bg ch z i m m2 Hs Hok Hw Hsc St (Ok & Hphi & HD & Hst & How).
+    intros pf id bg ch z i m m2 Hs Hok Hw Hsc St (Ok & Hphi & HD & Hst & How).
     destruct (gstore_core lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 id bg ch z _ m m2 Hs Hok (vint_np i) St
                 Ok Hphi HD Hst) as (Ok2 & Hphi2 & HD2 & Hst2 & LO).
     destruct (gs_parts id Hok) as (Hc & _).
@@ -946,19 +966,19 @@ Section CK.
     - apply RenderAnim.set_inv in H1 as (_ & _ & _ & _ & E). exfalso. exact (Hn E).
   Qed.
 
-  Theorem counter_keeps : forall le m t le' m' out,
+  Theorem counter_keeps : forall {pf : PFlag} le m t le' m' out,
     exec_stmt function_entry2 G empty_env le m ObjPhase.auo_counter t le' m' out -> Pc m -> Pc m'.
   Proof.
-    intros le m t le' m' out Hx HP. destruct (auo_counter_store le m t le' m' out Hx) as (b & i & Hs & St).
+    intros pf le m t le' m' out Hx HP. destruct (auo_counter_store le m t le' m' out Hx) as (b & i & Hs & St).
     exact (gstore_keep area._gAreaUpdateCounter b Mint16unsigned 0 i m m' Hs ltac:(vm_compute; reflexivity)
              ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) St HP).
   Qed.
 
   (* the walks' own store: gObjectCounter = <an int> *)
-  Theorem ctr_keeps : forall m b c m',
+  Theorem ctr_keeps : forall {pf : PFlag} m b c m',
     Genv.find_symbol G OLP._gObjectCounter = Some b -> Mem.store Mint32 m b 0 (Vint c) = Some m' -> Pc m -> Pc m'.
   Proof.
-    intros m b c m' Hs St HP.
+    intros pf m b c m' Hs St HP.
     exact (gstore_keep OLP._gObjectCounter b Mint32 0 c m m' Hs ltac:(vm_compute; reflexivity)
              ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) St HP).
   Qed.

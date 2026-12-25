@@ -4,7 +4,8 @@
 (*                                                                         *)
 (* Until 2026-12-24 these three whole rows were entries of NaSplit.na_open.*)
 (* This file PROVES each of them (sta_row, obj_row, cut_row) from:         *)
-(*   - its cancels call: sta_cancel_row / obj_cancel_row; the cutscene     *)
+(*   - its cancels call: sta_cancel_row (open) / obj_cancel_row (PROVED,   *)
+(*     StCan), at one of the group's live labels; the cutscene           *)
 (*     one, check_for_instant_quicksand, is PROVED here (cifq_row: no      *)
 (*     WMotR floor is SURFACE_INSTANT_QUICKSAND; memory unchanged);        *)
 (*   - mario_update_quicksand(m, 0.5f): MovSplit.qs_call;                  *)
@@ -12,7 +13,7 @@
 (*     cut_case_list 12, computed from the generated switches), the        *)
 (*     handler called with the action cell EQUAL to its label, the floor   *)
 (*     fresh and both INPUT_STOMPED (0x400) and INPUT_IN_POISON_GAS        *)
-(*     (0x100) clear;                                                      *)
+(*     (0x100) clear, and quicksandDepth = 0 where the quicksand call ran; *)
 (*   - (PROVED, grp_phantom_proved: the same calls with one of the two     *)
 (*     bits set cannot happen, fresh has both clear);                      *)
 (*   - the epilogue's particleFlags store, PROVED here (epi1_run).         *)
@@ -160,16 +161,22 @@ Section StatSplitS.
   Definition phantom_bits (m : mem) (b : bool) : Prop :=
     exists i, Mem.load Mint16unsigned m bm 2 = Some (Vint i)
       /\ negb (Int.eq (Int.and i (Int.repr 1280)) Int.zero) = b.
-  Definition grp_case_row_at (b : bool) (n : Z) (f : ident) : Prop :=
+  (* q: the dispatcher called mario_update_quicksand just before its switch
+     (standing and object groups), which left quicksandDepth = 0.  Without it
+     the rows of act_idle and act_start_sleeping are false: a depth above 30
+     would send them to ACT_IN_QUICKSAND. *)
+  Definition qs_done (q : bool) (m : mem) : Prop :=
+    q = true -> Mem.load Mfloat32 m bm QSD_OFF = Some (Vsingle Float32.zero).
+  Definition grp_case_row_at (q b : bool) (n : Z) (f : ident) : Prop :=
     forall fd v, resolves lp f fd ->
       seg_okR lp bm MWF fd [v]
         (fun m => v = Vptr bm Ptrofs.zero /\ Mem.load Mint32 m bm 12 = Some (Vint (Int.repr n))
-                  /\ fresh bm m /\ phantom_bits m b)
+                  /\ fresh bm m /\ phantom_bits m b /\ qs_done q m)
         (fun m' vr => vr = Vint Int.zero \/ fresh bm m').
   (* each no-A case's handler, called with the action cell = its label, the
      floor fresh and both bits clear, returns FALSE or leaves the floor fresh *)
-  Definition grp_case_row := grp_case_row_at false.
-  Definition grp_case_rows (l : list (Z * ident)) : Prop := forall n f, In (n, f) l -> grp_case_row n f.
+  Definition grp_case_row (q : bool) := grp_case_row_at q false.
+  Definition grp_case_rows (q : bool) (l : list (Z * ident)) : Prop := forall n f, In (n, f) l -> grp_case_row q n f.
   (* ... and with one of the bits set, for the three groups at once.  Taken
      alone this is false (INPUT_STOMPED sends almost every handler to
      ACT_SHOCKWAVE_BOUNCE, INPUT_IN_POISON_GAS sends act_idle to ACT_COUGHING
@@ -177,18 +184,33 @@ Section StatSplitS.
      carries both bits clear (FfWorld.inputs_ok), so its precondition is
      contradictory: PROVED, no longer a premise. *)
   Definition grp_phantom_rows : Prop :=
-    forall n f, In (n, f) (sta_case_list ++ obj_case_list ++ cut_case_list) -> grp_case_row_at true n f.
+    forall q n f, In (n, f) (sta_case_list ++ obj_case_list ++ cut_case_list) -> grp_case_row_at q true n f.
   Lemma grp_phantom_proved : grp_phantom_rows.
   Proof.
-    intros n f _ fd v _ m t m' vr c _ _ (_ & _ & Hfr & i & Li & Hi).
+    intros q n f _ fd v _ m t m' vr c _ _ (_ & _ & Hfr & (i & Li & Hi) & _).
     exfalso. destruct (proj2 (fresh_inputs bm m Hfr) i Li) as (_ & Hz).
     rewrite Hz, Int.eq_true in Hi. discriminate Hi.
   Qed.
-  Definition grp_cancel_row (chk : ident) : Prop :=
+  (* the action is one of the dispatcher's live labels (FrameSplit.grp_ok) *)
+  Definition has_label (l : list (Z * ident)) (m : mem) : Prop :=
+    exists n f, In (n, f) l /\ Mem.load Mint32 m bm 12 = Some (Vint (Int.repr n)).
+  Definition grp_cancel_row (l : list (Z * ident)) (chk : ident) : Prop :=
     forall fd v, resolves lp chk fd ->
-      seg_okR lp bm MWF fd [v] (fun m => marg_ok bm [v] /\ fresh bm m) (fun m' _ => fresh bm m').
-  Definition sta_cancel_row := grp_cancel_row STA._check_common_stationary_cancels.
-  Definition obj_cancel_row := grp_cancel_row OBJ._check_common_object_cancels.
+      seg_okR lp bm MWF fd [v] (fun m => marg_ok bm [v] /\ has_label l m /\ fresh bm m) (fun m' _ => fresh bm m').
+  Definition sta_cancel_row := grp_cancel_row sta_case_list STA._check_common_stationary_cancels.
+  Definition obj_cancel_row := grp_cancel_row obj_case_list OBJ._check_common_object_cancels.
+  Definition lab_total (d : ident) (l : list (Z * ident)) : bool :=
+    forallb (fun k => negb (Z.eqb (Int.unsigned (Int.and (Int.repr k) (Int.repr 448))) (disp_grp d))
+                      || existsb (fun x => Z.eqb (fst x) k) l) R_noA_list.
+  Lemma grp_has_label : forall d l m, lab_total d l = true ->
+    fworld lp bm m -> grp_ok bm d m -> has_label l m.
+  Proof.
+    intros d l m T (Hact & _) (a & La & Hg). pose proof (Hact a La) as Hr. unfold R_noA in Hr.
+    pose proof (proj1 (forallb_forall _ _) T _ Hr) as X. cbv beta in X.
+    rewrite Int.repr_unsigned, Hg, Z.eqb_refl in X. cbn [negb orb] in X.
+    apply existsb_exists in X as ((n & f) & I & E). apply Z.eqb_eq in E. cbn [fst] in E. subst n.
+    exists (Int.unsigned a), f. rewrite Int.repr_unsigned. split; assumption.
+  Qed.
 
   (* ---------------------------------------------------------------------- *)
   (* 4. One dispatcher.                                                     *)
@@ -219,26 +241,26 @@ Section StatSplitS.
       (epi : statement) (ids : list ident).
     Hypothesis GF : grp_facts F chk qs tsw ls epi ids.
     Hypothesis Hcp : forall fid, mem_id fid ids = true -> call_pres lp bm (NoA_real bm) MWF fid.
-    Hypothesis Hchk : grp_cancel_row chk.
-    Hypothesis Hcase : grp_case_rows (live_cases ls).
-    Hypothesis Hph : forall n f, In (n, f) (live_cases ls) -> grp_case_row_at true n f.
+    Hypothesis Hchk : grp_cancel_row (live_cases ls) chk.
+    Hypothesis Hcase : grp_case_rows qs (live_cases ls).
+    Hypothesis Hph : forall n f, In (n, f) (live_cases ls) -> grp_case_row_at qs true n f.
 
     (* what m->input holds, when the handler is called *)
     Lemma case_both : forall n f, In (n, f) (live_cases ls) ->
       forall fd v, resolves lp f fd ->
       seg_okR lp bm MWF fd [v]
         (fun m => v = Vptr bm Ptrofs.zero /\ Mem.load Mint32 m bm 12 = Some (Vint (Int.repr n))
-                  /\ fresh bm m)
+                  /\ fresh bm m /\ qs_done qs m)
         (fun m' vr => vr = Vint Int.zero \/ fresh bm m').
     Proof.
-      intros n f Hin fd v Hr m t m' vr c Hok Hw (Hv & Ha & Hf) Hok' Hc Hb Hev.
+      intros n f Hin fd v Hr m t m' vr c Hok Hw (Hv & Ha & Hf & Hq) Hok' Hc Hb Hev.
       pose proof Hw as (_ & _ & _ & _ & Hff & _).
       destruct (input_cell m Hff) as (i & Li).
       destruct (negb (Int.eq (Int.and i (Int.repr 1280)) Int.zero)) eqn:E.
       - exact (Hph n f Hin fd v Hr m t m' vr c Hok Hw
-                 (conj Hv (conj Ha (conj Hf (ex_intro _ i (conj Li E))))) Hok' Hc Hb Hev).
+                 (conj Hv (conj Ha (conj Hf (conj (ex_intro _ i (conj Li E)) Hq)))) Hok' Hc Hb Hev).
       - exact (Hcase n f Hin fd v Hr m t m' vr c Hok Hw
-                 (conj Hv (conj Ha (conj Hf (ex_intro _ i (conj Li E))))) Hok' Hc Hb Hev).
+                 (conj Hv (conj Ha (conj Hf (conj (ex_intro _ i (conj Li E)) Hq)))) Hok' Hc Hb Hev).
     Qed.
 
     Lemma call_step_grp : forall c0 v le m f rt cc optid t le' m' out (pre : mem -> Prop)
@@ -279,7 +301,7 @@ Section StatSplitS.
     Qed.
 
     Lemma sw_part : forall c v le m t le' m' out,
-      budget_ok c -> FSc c m -> fresh bm m -> le ! MOV._m = Some v -> marg_ok bm [v] ->
+      budget_ok c -> FSc c m -> fresh bm m -> qs_done qs m -> le ! MOV._m = Some v -> marg_ok bm [v] ->
       exec_stmt function_entry2 ge empty_env le m
         (Ssequence (Sset tsw (Efield (Ederef (Etempvar MOV._m tyMSp) (Tstruct mario._MarioState noattr))
                                       MOV._action tuint))
@@ -287,7 +309,7 @@ Section StatSplitS.
       FSc c m' /\ le' ! MOV._m = Some v
       /\ (fresh bm m' \/ (out = Out_normal /\ le' ! MOV._cancel = Some (Vint Int.zero))).
     Proof.
-      intros c v le m t le' m' out Hb HF HFr Hle Hmarg H.
+      intros c v le m t le' m' out Hb HF HFr Hq Hle Hmarg H.
       pose proof (g_cases _ _ _ _ _ _ _ GF) as Gc.
       pose proof (proj1 (Pos.eqb_neq _ _) (g_tsw _ _ _ _ _ _ _ GF)) as Gt.
       destruct (seq_inv _ _ _ _ _ _ _ _ _ _ H) as [(t1 & le1 & m1 & t2 & K1 & K2) | (t1 & K1 & Hn)].
@@ -319,8 +341,8 @@ Section StatSplitS.
         pose proof (proj1 (forallb_forall _ _) (g_ids _ _ _ _ _ _ _ GF) _ Hin) as Hmem. cbn [snd] in Hmem.
         pose proof (fun fd Hr' => case_both _ f Hin fd (Vptr bm Ptrofs.zero) Hr') as Hrow.
         assert (Hpre : Vptr bm Ptrofs.zero = Vptr bm Ptrofs.zero
-                       /\ Mem.load Mint32 mF bm 12 = Some (Vint (Int.repr (Int.unsigned i))) /\ fresh bm mF)
-          by (rewrite Int.repr_unsigned; exact (conj eq_refl (conj Hld HFr))).
+                       /\ Mem.load Mint32 mF bm 12 = Some (Vint (Int.repr (Int.unsigned i))) /\ fresh bm mF /\ qs_done qs mF)
+          by (rewrite Int.repr_unsigned; exact (conj eq_refl (conj Hld (conj HFr Hq)))).
         destruct (seq_inv _ _ _ _ _ _ _ _ _ _ Kx) as [(t3 & le3 & m3 & t4 & K3 & _) | (t3 & K3 & _)].
         { exfalso. exact (seq_break_abnormal _ _ _ _ _ _ _ _ _ K3 eq_refl). }
         destruct (seq_inv _ _ _ _ _ _ _ _ _ _ K3) as [(t5 & le5 & m5 & t6 & K5 & K6) | (t5 & K5 & Hn5)].
@@ -394,14 +416,14 @@ Section StatSplitS.
       FSc c m /\ (fresh bm m \/ out = Out_return (Some (Vint Int.zero, tint))).
 
     Lemma tail_run : forall c v le m t le' m' out,
-      budget_ok c -> FSc c m -> fresh bm m -> le ! MOV._m = Some v -> marg_ok bm [v] ->
+      budget_ok c -> FSc c m -> fresh bm m -> qs_done qs m -> le ! MOV._m = Some v -> marg_ok bm [v] ->
       exec_stmt function_entry2 ge empty_env le m (tail_stmt tsw ls epi) t le' m' out -> done c m' out.
     Proof.
-      intros c v le m t le' m' out Hb HF Hfr Hle Hmarg H. unfold tail_stmt in H.
+      intros c v le m t le' m' out Hb HF Hfr Hq Hle Hmarg H. unfold tail_stmt in H.
       destruct (seq_inv _ _ _ _ _ _ _ _ _ _ H) as [(t5 & le5 & m5 & t6 & J5 & J6) | (t5 & J5 & Hout)].
-      2: { destruct (sw_part c v _ _ _ _ _ _ Hb HF Hfr Hle Hmarg J5) as (HF5 & _ & [Hf5 | (-> & _)]);
+      2: { destruct (sw_part c v _ _ _ _ _ _ Hb HF Hfr Hq Hle Hmarg J5) as (HF5 & _ & [Hf5 | (-> & _)]);
              [exact (conj HF5 (or_introl Hf5)) | congruence]. }
-      destruct (sw_part c v _ _ _ _ _ _ Hb HF Hfr Hle Hmarg J5) as (HF5 & Hle5 & Hsw).
+      destruct (sw_part c v _ _ _ _ _ _ Hb HF Hfr Hq Hle Hmarg J5) as (HF5 & Hle5 & Hsw).
       assert (KE : forall t le6 m6 out6, exec_stmt function_entry2 ge empty_env le5 m5 epi t le6 m6 out6 ->
                 out6 = Out_normal /\ le6 ! MOV._cancel = le5 ! MOV._cancel /\ FSc c m6 /\ (fresh bm m5 -> fresh bm m6)).
       { intros t7 le6 m6 out6 H6.
@@ -420,14 +442,16 @@ Section StatSplitS.
         reflexivity.
     Qed.
 
-    Lemma qs_tail_run : forall (b : bool) c v le m t le' m' out,
+    Lemma qs_tail_run : forall (b : bool) c v le m t le' m' out, b = qs ->
       budget_ok c -> FSc c m -> fresh bm m -> le ! MOV._m = Some v -> marg_ok bm [v] ->
       exec_stmt function_entry2 ge empty_env le m
         (if b then Ssequence qs_stmt (tail_stmt tsw ls epi) else tail_stmt tsw ls epi) t le' m' out ->
       done c m' out.
     Proof.
-      intros b c v le m t le' m' out Hb HF Hfr Hle Hmarg H.
-      destruct b; [| exact (tail_run _ _ _ _ _ _ _ _ Hb HF Hfr Hle Hmarg H)].
+      intros b c v le m t le' m' out Eb Hb HF Hfr Hle Hmarg H.
+      destruct b.
+      2: { refine (tail_run _ _ _ _ _ _ _ _ Hb HF Hfr _ Hle Hmarg H).
+           intros X. rewrite X in Eb. discriminate Eb. }
       destruct (seq_inv _ _ _ _ _ _ _ _ _ _ H) as [(t3 & le3 & m3 & t4 & J3 & J4) | (t3 & J3 & Hout)];
         unfold qs_stmt in J3.
       2: { destruct (seq_inv _ _ _ _ _ _ _ _ _ _ J3) as [(tx & lex & mx & ty & Hx1 & Hx2) | (tx & Hx1 & Hx3)].
@@ -436,17 +460,17 @@ Section StatSplitS.
            - destruct (qs_call lp H12 bm MWF Hbm Hwin _ c v _ _ _ _ _ _ HF Hfr Hle Hmarg Hx1) as (-> & _). congruence. }
       destruct (seq_inv _ _ _ _ _ _ _ _ _ _ J3) as [(tx & lex & mx & ty & Hx1 & Hx2) | (tx & Hx1 & Hx3)].
       2: { congruence. }
-      destruct (qs_call lp H12 bm MWF Hbm Hwin _ c v _ _ _ _ _ _ HF Hfr Hle Hmarg Hx1) as (_ & -> & HF3 & Hf3).
+      destruct (qs_callD lp H12 bm MWF Hbm Hwin _ c v _ _ _ _ _ _ HF Hfr Hle Hmarg Hx1) as (_ & -> & HF3 & Hf3 & Hd3).
       destruct (noset_le _ _ _ _ _ _ _ _ _ Hx2 eq_refl) as [-> ->].
-      refine (tail_run c v _ _ _ _ _ _ Hb HF3 Hf3 _ Hmarg J4).
+      refine (tail_run c v _ _ _ _ _ _ Hb HF3 Hf3 (fun _ => Hd3) _ Hmarg J4).
       rewrite PTree.gso by (apply Pos.eqb_neq; vm_compute; reflexivity). exact Hle.
     Qed.
 
     Theorem grp_seg : forall v, marg_ok bm [v] ->
-      seg_okR lp bm MWF (Internal F) [v] (fun m => fresh bm m)
+      seg_okR lp bm MWF (Internal F) [v] (fun m => has_label (live_cases ls) m /\ fresh bm m)
         (fun m' vr => vr = Vint Int.zero \/ fresh bm m').
     Proof.
-      intros v Hmarg m t m' vr c Hok Hw Hfr Hok' Hc Hb Hev.
+      intros v Hmarg m t m' vr c Hok Hw (Hlb & Hfr) Hok' Hc Hb Hev.
       assert (HF0 : FSc c m) by exact (conj Hok (conj Hw (ex_intro _ c (conj Hc (rt_refl _ _ c))))).
       enough (HF : FSc c m' /\ (vr = Vint Int.zero \/ fresh bm m'))
         by (destruct HF as ((_ & Hw' & HC) & HP); exact (conj Hw' (conj HC HP))).
@@ -466,17 +490,17 @@ Section StatSplitS.
         unfold chk_stmt in J1.
       2: { destruct (seq_inv _ _ _ _ _ _ _ _ _ _ J1) as [(ta & lea & ma & tb & Ha & Hb') | (ta & Ha & Hout')].
            - destruct (call_step_grp c v le0 _ chk _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
-                         (conj Hmarg Hfr) Hmc Hpro1 Ha) as (HFa & _ & _ & _ & Hfa).
+                         (conj Hmarg (conj Hlb Hfr)) Hmc Hpro1 Ha) as (HFa & _ & _ & _ & Hfa).
              destruct (noset_le _ _ _ _ _ _ _ _ _ Hb' eq_refl) as [_ ->]. exact (conj HFa (or_introl Hfa)).
            - destruct (call_step_grp c v le0 _ chk _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
-                         (conj Hmarg Hfr) Hmc Hpro1 Ha) as (_ & -> & _).
+                         (conj Hmarg (conj Hlb Hfr)) Hmc Hpro1 Ha) as (_ & -> & _).
              congruence. }
       destruct (seq_inv _ _ _ _ _ _ _ _ _ _ J1) as [(ta & lea & ma & tb & Ha & Hb') | (ta & Ha & Hout')].
       2: { congruence. }
       destruct (call_step_grp c v le0 _ chk _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
-                  (conj Hmarg Hfr) Hmc Hpro1 Ha) as (HFa & _ & vr1 & -> & Hfa).
+                  (conj Hmarg (conj Hlb Hfr)) Hmc Hpro1 Ha) as (HFa & _ & vr1 & -> & Hfa).
       destruct (noset_le _ _ _ _ _ _ _ _ _ Hb' eq_refl) as [-> ->].
-      refine (qs_tail_run qs c v _ _ _ _ _ _ Hb HFa Hfa _ Hmarg J2).
+      refine (qs_tail_run qs c v _ _ _ _ _ _ eq_refl Hb HFa Hfa _ Hmarg J2).
       cbn [set_opttemp]. rewrite PTree.gso by (apply Pos.eqb_neq; vm_compute; reflexivity). exact Hle0.
     Qed.
 
@@ -484,6 +508,7 @@ Section StatSplitS.
     Variables (tu : Clight.program) (d : ident).
     Hypothesis LO : linkorder tu lp.
     Hypothesis Hdm : (prog_defmap tu) ! d = Some (Gfun (Internal F)).
+    Hypothesis Hlt : lab_total d (live_cases ls) = true.
     Hypothesis His : is_umi d = false /\ is_fk d = false /\ is_disp d = true.
 
     (* the row NaSplit's body walk asks for *)
@@ -494,12 +519,12 @@ Section StatSplitS.
       pose proof (resolve_pin_fd lp _ _ _ _ LO Hdm Hr) as ->.
       destruct His as (Iu & Ik & Id).
       intros m t m' vr c Hok Hw (Hgv & Hx) Hok' Hc Hb Hev.
-      unfold xpre in Hx. rewrite Ik, Id in Hx. destruct Hx as (Hx & _).
+      unfold xpre in Hx. rewrite Ik, Id in Hx. destruct Hx as (Hx & Hgrp).
       assert (Hmarg : marg_ok bm [v]).
       { destruct v; cbn; try exact I. destruct Hgv as (gb & Hg & Hl).
         exact (Hgms m (proj2 (proj2 Hok)) gb b i Hg Hl). }
       unfold post_of. rewrite Iu, Ik, Id. cbn [orb].
-      exact (grp_seg v Hmarg m t m' vr c Hok Hw Hx Hok' Hc Hb Hev).
+      exact (grp_seg v Hmarg m t m' vr c Hok Hw (conj (grp_has_label d _ m Hlt Hw Hgrp) Hx) Hok' Hc Hb Hev).
     Qed.
   End GRP.
 
@@ -510,11 +535,11 @@ Section StatSplitS.
     = Some (Gfun (Internal CUT.f_check_for_instant_quicksand)).
   Proof. vm_compute. reflexivity. Qed.
 
-  Lemma cifq_row : grp_cancel_row CUT._check_for_instant_quicksand.
+  Lemma cifq_row : grp_cancel_row cut_case_list CUT._check_for_instant_quicksand.
   Proof.
     intros fd v Hr.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_cut lp H12) dm_cifq Hr) as ->.
-    intros m t m' vr c Hok Hw (Hmarg & Hfr) Hok' Hc Hb Hev.
+    intros m t m' vr c Hok Hw (Hmarg & _ & Hfr) Hok' Hc Hb Hev.
     destruct (fc_entry ge m CUT.f_check_for_instant_quicksand [v] t m' vr eq_refl Hev)
       as (le0 & le' & t' & out & Hbind & H).
     assert (Hle : le0 ! MOV._m = Some v).
@@ -598,36 +623,36 @@ Section StatSplitS.
   Hypothesis Hcutl : forall fid f, mem_id fid cutscene_callee_ids = true ->
       (prog_defmap CUT.prog) ! fid = Some (Gfun (Internal f)) -> body_pres lp (NoA_real bm) MWF bm f.
 
-  Theorem sta_row : sta_cancel_row -> grp_case_rows sta_case_list -> grp_phantom_rows ->
+  Theorem sta_row : sta_cancel_row -> grp_case_rows true sta_case_list -> grp_phantom_rows ->
     forall fd v, resolves lp mario._mario_execute_stationary_action fd ->
       seg_okR lp bm MWF fd [v] (pre_of lp bm mario._mario_execute_stationary_action v)
         (post_of bm mario._mario_execute_stationary_action).
   Proof.
     intros Hc Hcs Hp.
     refine (grp_row _ _ _ _ _ _ _ sta_facts (sta_call_pres lp (linked12_LO_sta lp H12) bm (NoA_real bm) MWF Hnoa Hstal)
-              Hc Hcs (fun n f Hin => Hp n f (in_or_app _ _ _ (or_introl Hin))) Hgms
-              _ _ (linked12_LO_sta lp H12) _ _); vm_compute; repeat split; reflexivity.
+              Hc Hcs (fun n f Hin => Hp _ n f (in_or_app _ _ _ (or_introl Hin))) Hgms
+              _ _ (linked12_LO_sta lp H12) _ _ _); vm_compute; repeat split; reflexivity.
   Qed.
 
-  Theorem obj_row : obj_cancel_row -> grp_case_rows obj_case_list -> grp_phantom_rows ->
+  Theorem obj_row : obj_cancel_row -> grp_case_rows true obj_case_list -> grp_phantom_rows ->
     forall fd v, resolves lp mario._mario_execute_object_action fd ->
       seg_okR lp bm MWF fd [v] (pre_of lp bm mario._mario_execute_object_action v)
         (post_of bm mario._mario_execute_object_action).
   Proof.
     intros Hc Hcs Hp.
     refine (grp_row _ _ _ _ _ _ _ obj_facts (obj_call_pres lp (linked12_LO_obj lp H12) bm (NoA_real bm) MWF Hnoa Hobjl)
-              Hc Hcs (fun n f Hin => Hp n f (in_or_app _ _ _ (or_intror (in_or_app _ _ _ (or_introl Hin))))) Hgms
-              _ _ (linked12_LO_obj lp H12) _ _); vm_compute; repeat split; reflexivity.
+              Hc Hcs (fun n f Hin => Hp _ n f (in_or_app _ _ _ (or_intror (in_or_app _ _ _ (or_introl Hin))))) Hgms
+              _ _ (linked12_LO_obj lp H12) _ _ _); vm_compute; repeat split; reflexivity.
   Qed.
 
-  Theorem cut_row : grp_case_rows cut_case_list -> grp_phantom_rows ->
+  Theorem cut_row : grp_case_rows false cut_case_list -> grp_phantom_rows ->
     forall fd v, resolves lp mario._mario_execute_cutscene_action fd ->
       seg_okR lp bm MWF fd [v] (pre_of lp bm mario._mario_execute_cutscene_action v)
         (post_of bm mario._mario_execute_cutscene_action).
   Proof.
     intros Hcs Hp.
     refine (grp_row _ _ _ _ _ _ _ cut_facts (cut_call_pres lp (linked12_LO_cut lp H12) bm (NoA_real bm) MWF Hnoa Hcutl)
-              cifq_row Hcs (fun n f Hin => Hp n f (in_or_app _ _ _ (or_intror (in_or_app _ _ _ (or_intror Hin))))) Hgms
-              _ _ (linked12_LO_cut lp H12) _ _); vm_compute; repeat split; reflexivity.
+              cifq_row Hcs (fun n f Hin => Hp _ n f (in_or_app _ _ _ (or_intror (in_or_app _ _ _ (or_intror Hin))))) Hgms
+              _ _ (linked12_LO_cut lp H12) _ _ _); vm_compute; repeat split; reflexivity.
   Qed.
 End StatSplitS.

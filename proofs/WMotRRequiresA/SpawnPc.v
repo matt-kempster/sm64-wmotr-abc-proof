@@ -74,6 +74,7 @@ Qed.
 
 Section PC.
   Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
   Hypothesis H12 : linked12 lp.
   Notation G := (lp_ge lp).
   Variable bm : block.
@@ -241,9 +242,10 @@ Section PC.
   Qed.
 
   (* ---- plat_still ---- *)
-  Lemma ps1 : PlatformKeep.plat_still lp g1.
+  Lemma ps1 : ClearKeep.plat_st lp g1.
   Proof.
     destruct HP as (_ & _ & _ & Hst & _).
+    refine (ClearKeep.ps_map lp _ _ Hst _). clear Hst. intros Hst.
     intros bp v0 Hbp Hl0. rewrite (LM _ _ Hbp) in Hl0 by (first [ cbn; tauto | vm_compute; discriminate ]).
     destruct (Hst bp v0 Hbp Hl0) as [Hz | (pb & po & -> & Hpb0 & Hk0 & Hal)]; [ left; exact Hz | right ].
     rewrite Hp in Hpb0. injection Hpb0 as <-.
@@ -485,6 +487,7 @@ End PC.
 
 Section TWO.
   Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
   Notation G := (lp_ge lp).
   Variable bm : block.
   Hypothesis Hbm_sym : Genv.find_symbol G level_update._gMarioStates = Some bm.
