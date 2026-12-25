@@ -44,18 +44,48 @@ Proof.
   unfold Val.cmpu_bool in H. change Archi.ptr64 with false in H. change (Int.eq (Int.repr 0) Int.zero) with true in H. cbn [andb] in H.
   match type of H with context [if ?c then _ else _] => destruct c; [ | discriminate H ] end. injection H as <-. reflexivity.
 Qed.
+Lemma padd_repr : forall a d, padd (Ptrofs.repr a) d = Ptrofs.repr (a + d).
+Proof.
+  intros a d. unfold padd. apply Ptrofs.eqm_samerepr. apply Ptrofs.eqm_add; [ | apply Ptrofs.eqm_refl ].
+  apply Ptrofs.eqm_sym, Ptrofs.eqm_unsigned_repr.
+Qed.
 Ltac pcast := let v := fresh "v" in let E := fresh "E" in intros v E;
   lazymatch type of E with sem_cast (Vptr ?b ?o) _ _ _ = _ => change (Some (Vptr b o) = Some v) in E end; injection E as <-; evs.
 (* a function with one local: its body, from the allocated memory *)
 Ltac fstartv f := match goal with H : eval_funcall _ ?ge ?m (Internal f) ?va ?t ?m' ?vr |- _ =>
   pattern vr, m'; match goal with |- ?Q vr m' =>
-  refine (fn_wpv ge _ f va m t m' vr Q H _); [ assumption | ]; clear H;
+  refine (fn_wpv ge f va m t m' vr Q H _); clear H;
   let e := fresh "e" in let m0 := fresh "m0" in let AL := fresh "AL" in intros e m0 AL;
   let vs := eval cbn [fn_vars f] in (fn_vars f) in change (fn_vars f) with vs in AL;
   repeat match goal with X : alloc_variables _ _ _ _ _ _ |- _ => inv X end;
   let rt := eval cbn [fn_return f] in (fn_return f) in change (fn_return f) with rt;
   let q := fresh "Post" in
   match goal with |- wp _ _ _ (retQ rt ?R) _ _ => set (q := retQ rt R) end; unfold f; cbn [fn_body fn_params]; evs end end.
+
+(* locals: made, used, freed *)
+Lemma fr_alloc : forall F m sz m1 b, Mem.alloc m 0 sz = (m1, b) -> fr F m m1.
+Proof.
+  intros F m sz m1 b A. split; [ rewrite (Mem.nextblock_alloc _ _ _ _ _ A); apply Ple_succ | eapply Mem.alloc_unchanged_on; exact A ].
+Qed.
+Lemma fr_frees : forall l m m', Mem.free_list m l = Some m' -> fr (fun b _ => In b (map (fun x => fst (fst x)) l)) m m'.
+Proof.
+  induction l as [| ((b, lo), hi) l IH]; intros m m' H; cbn [Mem.free_list] in H.
+  - injection H as <-. apply fr_refl.
+  - destruct (Mem.free m b lo hi) as [m1|] eqn:E; [ | discriminate H ]. eapply fr_trans; [ | eapply fr_impl; [ | exact (IH _ _ H) ] ].
+    + split; [ rewrite (Mem.nextblock_free _ _ _ _ _ E); apply Ple_refl | ]. eapply Mem.free_unchanged_on; [ exact E | ].
+      intros i _ (_ & N). apply N. left. reflexivity.
+    + intros b' z _ I. right. exact I.
+Qed.
+Lemma fr_new : forall F m m', fr (fun b z => F b z \/ ~ Mem.valid_block m b) m m' -> fr F m m'.
+Proof. intros F m m' H. eapply fr_impl; [ | exact H ]. intros b z V [K | K]; [ exact K | contradiction ]. Qed.
+(* the stores of this function, in order, are inside F *)
+Ltac frs := repeat (eapply fr_trans; [ eapply fr_store; [ eassumption | cbn [size_chunk]; unfold rng; intros ? ? ] | ]); [ .. | apply fr_refl ].
+(* the blocks of a small environment *)
+Ltac inb I := vm_compute in I; repeat match type of I with _ \/ _ => destruct I as [I | I] | False => destruct I end.
+Ltac cpos := evs; repeat match goal with |- context [Int.add (Int.repr ?a) (Int.repr ?b)] => rewrite (add_repr a b); cbn [Z.add Pos.add Pos.succ] end.
+Ltac go := fauto; cpos; fauto.
+(* a store of an unknown value *)
+Ltac stou := let m1 := fresh "mm" in let S := fresh "S" in intros m1 S; ofs S; mv S; evs.
 
 Section V.
 Variable ge : genv.
@@ -77,6 +107,58 @@ Proof.
   intros m t m' vr c Sn PO H.
   destruct (PO 0 ltac:(lia)) as (f0 & L0 & B0). destruct (PO 1 ltac:(lia)) as (f1 & L1 & B1). destruct (PO 2 ltac:(lia)) as (f2 & L2 & B2).
   pose proof (load_valid _ _ _ _ _ L0) as VO.
-  fstartv OH.f_obj_build_transform_from_pos_and_angle. Show.
-Abort.
+  fstartv OH.f_obj_build_transform_from_pos_and_angle.
+  match goal with A1 : Mem.alloc m 0 _ = (?x, ?b), A2 : Mem.alloc ?x 0 _ = (?y, ?b') |- _ => rename b into bt; rename b' into br; rename A1 into Al1; rename A2 into Al2; rename x into ma; rename y into mb end.
+  assert (Nt : ~ Mem.valid_block m bt) by (eapply Mem.fresh_block_alloc; eassumption).
+  assert (Nr : ~ Mem.valid_block ma br) by (eapply Mem.fresh_block_alloc; eassumption).
+  assert (Vt : Mem.valid_block ma bt) by (eapply Mem.valid_new_block; eassumption).
+  assert (Nr0 : ~ Mem.valid_block m br) by (intros K; apply Nr; eapply Mem.valid_block_alloc; eassumption).
+  assert (E1 : bt <> Ob) by congruence. assert (E2 : br <> Ob) by congruence. assert (E3 : br <> bt) by congruence.
+  pose proof (alloc_keep _ _ _ _ _ _ _ _ Al2 (alloc_keep _ _ _ _ _ _ _ _ Al1 L0)) as M0.
+  pose proof (alloc_keep _ _ _ _ _ _ _ _ Al2 (alloc_keep _ _ _ _ _ _ _ _ Al1 L1)) as M1.
+  pose proof (alloc_keep _ _ _ _ _ _ _ _ Al2 (alloc_keep _ _ _ _ _ _ _ _ Al1 L2)) as M2.
+  assert (Sb : sine_ok ge mb) by (eapply sine_alloc; [ exact Al2 | eapply sine_alloc; [ exact Al1 | exact Sn ] ]).
+  clear L0 L1 L2 PO.
+  go. stof. go. stof. go. stof.
+  do 3 (go; intros ? _; go; apply cst_any; intro; stou).
+  go. pcast. pcast. pcast. rewrite padd_repr. callee Frot m5 EV.
+  assert (F1 : fr (fun b z => rng Ob (oo + 540) 64 b z \/ ~ Mem.valid_block m b) mb mm4).
+  { repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end. frs; right; assumption. }
+  apply (rotate_run ge Hcenv mm4 _ m5 _ Ob (oo + 540) bt br (Ptrofs.repr 0) c f0 f1 f2) in EV as (F2 & MA);
+    [ | lia | lia | congruence | | kept | kept | kept | assumption | assumption | assumption ].
+  2: { eapply sine_keep; [ exact F1 | | exact Sb ]. intros b z Es [(-> & _) | N]; [ exact (SinOb _ Es eq_refl) | exact (N (proj1 (Sn b Es))) ]. }
+  unfold Post; evs. intros mf Hf. apply fr_frees in Hf.
+  split.
+  - apply fr_new. eapply fr_trans; [ eapply fr_alloc; exact Al1 | ]. eapply fr_trans; [ eapply fr_alloc; exact Al2 | ].
+    eapply fr_trans; [ exact F1 | ]. eapply fr_trans; [ eapply fr_impl; [ | exact F2 ]; intros b z _ I; left; exact I | ].
+    eapply fr_impl; [ | exact Hf ]. intros b z _ I. right. inb I; subst b; assumption.
+  - eapply mat_keep; [ exact Hf | exact MA | ]. intros z _ I. inb I; congruence.
+Qed.
+
+(* the hypothesis on the object's transform *)
+Definition xf_ok (m : mem) (c : Z -> Z) : Prop :=
+  (Mem.load Mint32 m Ob (oo + 80) = Some (Vint (Int.repr 0)) /\ pos_ok m c)
+  \/ (exists tb to, Mem.load Mint32 m Ob (oo + 80) = Some (Vptr tb to) /\ mat m Ob (oo + 540) 2 c).
+
+(* m := transform, its rotation part scaled *)
+Theorem scale_run : forall m t m' vr c s Db sf0 sf1 sf2, 0 <= s <= 8 -> Db <> Ob -> mat m Ob (oo + 540) 2 c ->
+  Mem.load Mfloat32 m Ob (oo + 44) = Some (Vsingle sf0) -> Mem.load Mfloat32 m Ob (oo + 48) = Some (Vsingle sf1) ->
+  Mem.load Mfloat32 m Ob (oo + 52) = Some (Vsingle sf2) -> fb s sf0 -> fb s sf1 -> fb s sf2 ->
+  eval_funcall function_entry2 ge m (Internal OH.f_obj_apply_scale_to_matrix)
+    [Vptr Ob (Ptrofs.repr oo); Vptr Db (Ptrofs.repr 0); Vptr Ob (Ptrofs.repr (oo + 540))] t m' vr ->
+  fr (rng Db 0 64) m m' /\ mat m' Db 0 (2 * s) c.
+Proof.
+  intros m t m' vr c s Db sf0 sf1 sf2 Hs Ne (A & T) L0 L1 L2 S0 S1 S2 H.
+  Ltac ent A i j := let f := fresh "q" in let L := fresh "L" in let B := fresh "B" in destruct (A i j ltac:(lia) ltac:(lia)) as (f & L & B).
+  ent A 0 0. ent A 0 1. ent A 0 2. ent A 1 0. ent A 1 1. ent A 1 2. ent A 2 0. ent A 2 1. ent A 2 2.
+  destruct (T 0 ltac:(lia)) as (t0 & T0 & Bt0). destruct (T 1 ltac:(lia)) as (t1 & T1 & Bt1). destruct (T 2 ltac:(lia)) as (t2 & T2 & Bt2). clear A T.
+  fstart OH.f_obj_apply_scale_to_matrix.
+  fauto. do 11 (stof; fauto). stof.
+  do 4 (fauto; intros ? _; fauto; apply cst_any; intro; stou).
+  unfold Post; evs. clear Post. split.
+  - repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end. frs; (split; [ reflexivity | lia ]).
+  - split.
+    + intros i j Hi Hj. revert i Hi. apply cases3; revert j Hj; apply cases3; eexists; (split; [ kept | apply mul_fb; [ lia | assumption | assumption ] ]).
+    + apply cases3; eexists; (split; [ kept | assumption ]).
+Qed.
 End V.

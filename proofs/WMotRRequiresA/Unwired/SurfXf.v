@@ -112,9 +112,13 @@ Ltac fop := let v := fresh "v" in let E := fresh "E" in intros v E;
   | sem_cast (Vint ?a) _ _ _ = _ => change (Some (Vsingle (Float32.of_int a)) = Some v) in E
   end; injection E as <-; evs.
 Ltac fauto := repeat first [ stp | gl | ldk; evs | fop | (split; [ reflexivity | ]); evs ].
+(* the known loads move over the store S; the old ones are dropped *)
+Ltac mv S := match type of S with Mem.store ?ch ?m ?b ?z ?v = Some ?m' =>
+  repeat match goal with K : Mem.load ?ch' m ?b' ?z' = Some ?w |- _ =>
+    first [ assert (Mem.load ch' m' b' z' = Some w) by (rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact K | dj ]) | idtac ]; clear K end end.
 (* a store of a known single; its load, and the known loads, move over it *)
 Ltac stof := let m1 := fresh "mm" in let S := fresh "S" in
-  intros m1 S; ofs S; carry S;
+  intros m1 S; ofs S; mv S;
   match type of S with Mem.store Mfloat32 ?m ?b ?z (Vsingle ?f) = _ =>
     let K := fresh "K" in assert (K : Mem.load Mfloat32 m1 b z = Some (Vsingle f)) by (rewrite (Mem.load_store_same _ _ _ _ _ _ S); reflexivity)
   | _ => idtac end; evs.
