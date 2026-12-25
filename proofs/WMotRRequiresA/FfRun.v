@@ -29,7 +29,7 @@ From SM64.Generated Require mario_step mario mario_actions_airborne memory surfa
   camera audio_external.
 From SM64.Proofs Require Import Interp.SymExec2 Interp.LinkGenv MarioModel.LinkedTwelve
   MarioModel.OsDmaFloor MarioModel.MathGeomGated HeightInvariant HeightMoveCatalog WMotRLevel.
-From SM64.Proofs.WMotRRequiresA Require Import FloorHeight FloorExec AirXc AirRun AirWr WallExec AirMatch AirMove SmaXc AirSum FpuFloor FpWalk ExtInert SndXc FfClass AirStart FfKeepCheck RetOk BoxCheck.
+From SM64.Proofs.WMotRRequiresA Require Import FloorHeight FloorExec AirXc AirRun AirWr WallExec AirMatch AirMove SmaXc AirSum FpuFloor FpWalk ExtInert SndXc FfClass AirStart FfKeepCheck RetOk BoxCheck AnimData.
 From SM64.Proofs Require Generic.SymbolicLinking.
 Import ListNotations.
 
@@ -72,7 +72,7 @@ Variable g : genv.
 
 Definition R0F : list (positive * Z) :=
   [(RM, szs g mario._MarioState); (RO, szs g mario._Object); (RFI, 2); (RMISS, 4); (RCALLS, 6);
-   (RLD, szs g mario._DmaHandlerList); (RBUF, Ptrofs.modulus); (RIOM, 20); (RMQ, 24); (RRM, 4);
+   (RLD, szs g mario._DmaHandlerList); (RBUF, BUFSZ); (RIOM, 20); (RMQ, 24); (RRM, 4);
    (RLK, szs g camera._LakituState); (RPC, SZ_PCS);
    (RSR, Ptrofs.modulus); (RSRC, Ptrofs.modulus); (RSMS, Ptrofs.modulus);
    (RBS, Ptrofs.modulus); (RFA, Ptrofs.modulus)].
@@ -93,7 +93,8 @@ Definition kvF : list (positive * Z * memory_chunk * sval) :=
     (RM, AirRun.fo g mario._MarioState mario._heldObj, Mint32, Sconst (Vint Int.zero));
     (RM, AirRun.fo g mario._MarioState mario._riddenObj, Mint32, Sconst (Vint Int.zero));
     (RM, AirRun.fo g mario._MarioState mario._animList, Mint32, Sptr RLD Ptrofs.zero) ].
-(* the start facts: AirRun's, the sine table's block, the anim buffer, and
+(* the start facts: AirRun's, the sine table's block, the anim buffer and
+   the 209-entry DMA table (SmaXc.sma_uf), and
    the entry floor is a WMotR surface off the regions *)
 Definition pc0F : list fact :=
   [Fuser kW (wargs R0F); Fbits (Sinit RM 2 Mint16unsigned) (Int.repr 3458);
@@ -103,7 +104,9 @@ Definition pc0F : list fact :=
    (* play_mario_jump_sound's `gAudioRandom % 3` (dive, rollouts): a read
       of world memory, which nothing the walk runs writes *)
    Fworld (Sptr RAR Ptrofs.zero) 4;
-   Fuser kB [Sinit RLD 8 Mint32; Sptr RBUF Ptrofs.zero];
+   Fuser kB [Sinit RLD 8 Mint32; Sptr RBUF Ptrofs.zero; Sinit RLD 0 Mint32];
+   (* the DMA table (gMarioAnimsBuf.dmaTable) is world memory *)
+   Fworld (Sinit RLD 0 Mint32) TABSZ;
    Fuser kS (Sinit RM (AirRun.fo g mario._MarioState mario._floor) Mint32 :: wargs R0F)]
   ++ ffacts (Sinit RM (AirRun.fo g mario._MarioState mario._floor) Mint32).
 Definition xcI : ident -> option xcontract := air_xc NBF R0F RFI RMISS RCALLS kW kH kS kX (szs g mario._Surface).
@@ -141,7 +144,7 @@ Definition ufF (m0 : mem) (gp : meminj) : positive -> list (option val) -> Prop 
       end
     else if Pos.eqb k kM then MV vs
     else if Pos.eqb k kB then
-      exists b o o2, vs = [Some (Vptr b o); Some (Vptr b o2)] /\ Ptrofs.unsigned o + 24 <= Ptrofs.modulus
+      sma_uf g m0 vs
     else if Pos.eqb k kX then
       match vs with [o] => xboxo g m0 o | _ => False end
     else False.
@@ -298,7 +301,7 @@ Proof. intros vs H. exact H. Qed.
 Lemma uf_kM_out : forall vs, uf kM vs -> MV vs.
 Proof. intros vs H. exact H. Qed.
 Lemma uf_kB : forall vs, uf kB vs ->
-  exists b o o2, vs = [Some (Vptr b o); Some (Vptr b o2)] /\ Ptrofs.unsigned o + 24 <= Ptrofs.modulus.
+  sma_uf G m0 vs.
 Proof. intros vs H. exact H. Qed.
 Lemma uf_kX : forall v, FfBox.s16box v -> uf kX [Some v].
 Proof. intros v H. exact (or_introl H). Qed.

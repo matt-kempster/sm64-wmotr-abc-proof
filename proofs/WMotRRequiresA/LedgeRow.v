@@ -27,6 +27,7 @@ From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec AirRun AirSta
 From SM64.Proofs.WMotRRequiresA Require KbRow PoleRow.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep.
+From SM64.Proofs.WMotRRequiresA Require Import RegList AnimData.
 Import ListNotations.
 
 Module AUT := mario_actions_automatic.
@@ -67,7 +68,7 @@ Proof.
 Qed.
 
 (* the walk's environment *)
-Definition Eff (bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa : block) (oo : ptrofs) : senv :=
+Definition Eff (bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa : block) (oo ot : ptrofs) : senv :=
   mke (fun r => if Pos.eqb r RM then bm else if Pos.eqb r RO then bo
                 else if Pos.eqb r RFI then bfi else if Pos.eqb r RMISS then bmiss
                 else if Pos.eqb r RCALLS then bcalls else if Pos.eqb r RSIN then bsin
@@ -78,7 +79,7 @@ Definition Eff (bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc
                 else if Pos.eqb r RSR then bsr else if Pos.eqb r RSRC then bsrc
                 else if Pos.eqb r RSMS then bsms
                 else if Pos.eqb r RBS then bbs else if Pos.eqb r RFA then bfa else bm)
-      (fun r => if Pos.eqb r RO then oo else Ptrofs.zero)
+      (fun r => if Pos.eqb r RO then oo else if Pos.eqb r RBUF then ot else Ptrofs.zero)
       (fun _ => None).
 
 Lemma sym_ne : forall i1 i2 b1 b2, Genv.find_symbol G i1 = Some b1 -> Genv.find_symbol G i2 = Some b2 ->
@@ -96,7 +97,7 @@ Qed.
 Lemma r0f_size : forall r sz, r0_size (R0F G) r = Some sz ->
   (r = RM /\ sz = szs G mario._MarioState) \/ (r = RO /\ sz = szs G mario._Object)
   \/ (r = RFI /\ sz = 2) \/ (r = RMISS /\ sz = 4) \/ (r = RCALLS /\ sz = 6)
-  \/ (r = RLD /\ sz = szs G mario._DmaHandlerList) \/ (r = RBUF /\ sz = Ptrofs.modulus)
+  \/ (r = RLD /\ sz = szs G mario._DmaHandlerList) \/ (r = RBUF /\ sz = BUFSZ)
   \/ (r = RIOM /\ sz = 20) \/ (r = RMQ /\ sz = 24) \/ (r = RRM /\ sz = 4)
   \/ (r = RLK /\ sz = szs G camera._LakituState) \/ (r = RPC /\ sz = SZ_PCS)
   \/ (r = RSR /\ sz = Ptrofs.modulus) \/ (r = RSRC /\ sz = Ptrofs.modulus)
@@ -123,16 +124,16 @@ Proof.
   destruct (Pos.eqb RFA r) eqn:E17; [apply Pos.eqb_eq in E17; injection H as <-; auto 34 | discriminate].
 Qed.
 
-Lemma ff_sizes : forall bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa oo,
-  Ptrofs.unsigned oo + SZ_OBJECT <= Ptrofs.modulus ->
+Lemma ff_sizes : forall bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa oo ot,
+  Ptrofs.unsigned oo + SZ_OBJECT <= Ptrofs.modulus -> Ptrofs.unsigned ot + BUFSZ < Ptrofs.modulus ->
   forall r sz, r0_size (R0F G) r = Some sz ->
     Plt r NBF /\ 0 <= sz
-    /\ Ptrofs.unsigned (e_base (Eff bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa oo) r) + sz <= Ptrofs.modulus.
+    /\ Ptrofs.unsigned (e_base (Eff bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa oo ot) r) + sz <= Ptrofs.modulus.
 Proof.
-  intros bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa oo Soo r sz H.
+  intros bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa oo ot Soo Sot r sz H.
   destruct ff_layout as (_ & _ & _ & _ & _ & _ & ZO & _ & _ & ZM & ZD).
-  pose proof (Ptrofs.unsigned_range oo) as Ro.
-  assert (Mod : Ptrofs.modulus = 4294967296) by reflexivity.
+  pose proof (Ptrofs.unsigned_range oo) as Ro. pose proof (Ptrofs.unsigned_range ot) as Rot.
+  assert (Mod : Ptrofs.modulus = 4294967296) by reflexivity. assert (EBZ : BUFSZ = 16384) by reflexivity.
   assert (P1 : 0 <= szs G mario._MarioState)
     by (unfold szs; pose proof (sizeof_pos G (Tstruct mario._MarioState noattr)); lia).
   pose proof (lak_size lp H12) as ZL.
@@ -167,7 +168,7 @@ Proof.
   clear Wf. rename Wf0 into Wf.
   destruct ff_layout as (FO & FA & FF & FAr & FH & FR & ZO & ZS & ZA & ZM & ZD).
   destruct (aud_sym lp H12) as (bau & S9).
-  set (E := Eff bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa oo).
+  set (E := Eff bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa oo ot).
   (* validity *)
   assert (GPO : forall b x, gp b = Some x -> Plt b (Mem.nextblock m))
     by (intros b x H; exact (closed_old gp m b x HC H)).
@@ -294,21 +295,15 @@ Proof.
   destruct (D4 bmq ltac:(left; cbn; auto 10)) as (O7 & T7). destruct (D4 brm ltac:(left; cbn; auto 10)) as (O8 & T8).
   clear DS.
   (* the region pointer list is ffw's *)
-  assert (RL : map (den G m E) (wargs (R0F G)) = ff_rl bm bo oo bfi bmiss bcalls ab bt biom bmq brm blk bpc bsr bsrc bsms bbs bfa).
-  { unfold wargs, R0F, ff_rl. cbn [map fst den]. unfold E; cbn [Eff e_blk e_base]. cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA].
+  assert (RL : map (den G m E) (wargs (R0F G)) = ff_rl bm bo oo bfi bmiss bcalls ab bt ot biom bmq brm blk bpc bsr bsrc bsms bbs bfa).
+  { rewrite (wargs_R0F lp H12). unfold rlF, ff_rl. cbn [map den]. unfold E; cbn [Eff e_blk e_base]. cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA].
     rewrite !Ptrofs.add_zero. reflexivity. }
-  (* each region's block is on the list *)
-  assert (INR : forall r sz, r0_size (R0F G) r = Some sz ->
-            In (Some (Vptr (e_blk E r) (e_base E r))) (ff_rl bm bo oo bfi bmiss bcalls ab bt biom bmq brm blk bpc bsr bsrc bsms bbs bfa)).
-  { intros r sz H. destruct (r0f_size r sz H) as
-      [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | (-> & _)]]]]]]]]]]]]]]]];
-      unfold E; cbn; auto 21. }
   assert (WW : forall p v n, den G m E p = Some v ->
-            wblk m (ff_rl bm bo oo bfi bmiss bcalls ab bt biom bmq brm blk bpc bsr bsrc bsms bbs bfa) v n ->
+            wblk m (ff_rl bm bo oo bfi bmiss bcalls ab bt ot biom bmq brm blk bpc bsr bsrc bsms bbs bfa) v n ->
             fact_holds G (R0F G) m (ufF G m gp) E (Fworld p n)).
   { intros p v n D (b & o & -> & Hp & Hn & Ho & Hr). cbn [fact_holds]. exists b, o.
-    repeat split; try assumption. intros r sz Hs. left. intros Eb. apply Hr.
-    exists (e_base E r). rewrite <- Eb. exact (INR r sz Hs). }
+    split; [reflexivity |]. split; [exact Hp |]. split; [exact Hn |]. split; [exact Ho |].
+    intros r sz Hs. apply (r0_off G (R0F G) m E r sz b _ _ Hs). rewrite RL. exact Hr. }
   assert (DI : forall o ch, den G m E (Sinit RM o ch) = Mem.load ch m bm o).
   { intros o ch. unfold E; cbn [den Eff e_blk e_base]. cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA].
     rewrite Ptrofs.unsigned_zero, Z.add_0_l. reflexivity. }
@@ -321,7 +316,7 @@ Proof.
       first [exact HM | exact Gbo | exact Gab | exact Gbt | exact (HS _ _ S1) | exact (HS _ _ S2)
             | exact (HS _ _ S3) | exact (HS _ _ S4) | exact (HS _ _ S6) | exact (HS _ _ S7) | exact (HS _ _ S8) | exact (HS _ _ S9) | exact (HS _ _ SL) | exact (HS _ _ SP)
             | exact (HS _ _ SR) | exact (HS _ _ SRC) | exact (HS _ _ SMS) | exact (HS _ _ SBS) | exact (HS _ _ SFA)].
-    - exact (ff_sizes bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa oo Soo).
+    - exact (ff_sizes bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa oo ot Soo Sot).
     - intros r sz r' sz' H H' N. left.
       destruct (r0f_size r sz H) as
         [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | (-> & _)]]]]]]]]]]]]]]]];
@@ -355,13 +350,18 @@ Proof.
         unfold E; cbn [den Eff e_blk e_base]; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA].
         rewrite Ptrofs.add_zero. exact LPC.
     - intros n v H. discriminate H. }
+  (* the DMA table *)
+  destruct (AnimKeep.anim_start G bm m _ FWF AW) as (btab & otab & bga & L0 & Wtab & Sga & Tab).
+  ffw_simpl_in L0. ffw_simpl_in Wtab.
+  assert (Zt : Ptrofs.unsigned otab + TABSZ <= Ptrofs.modulus)
+    by (destruct Wtab as (b0 & o0 & E0 & _ & _ & Z0 & _); injection E0 as <- <-; exact Z0).
   (* the start facts *)
   assert (PC : forall f, In f (pc0F G) -> fact_holds G (R0F G) m (ufF G m gp) E f).
   { intros f Hf. unfold pc0F in Hf. cbn [app In ffacts] in Hf.
     destruct HW as (_ & _ & HFl & _).
     specialize (HFl _ Lf). pose proof Wf as (wfb & wfo & Ewf & _).
     apply (surface_ok_ptr _ _ _ _ Ewf) in HFl. destruct HFl as (fb & fo' & ft & -> & Lt & Int).
-    destruct Hf as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]].
+    destruct Hf as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]]].
     - cbn [fact_holds]. rewrite RL. unfold ufF. rewrite ?Pos.eqb_refl. rewrite ZS. exact W.
     - cbn [fact_holds]. exists inp. rewrite DI. split; [exact Li |].
       exact (inputs_ok_mask bm m inp (fresh_inputs bm m Hfr) Li Ai).
@@ -371,18 +371,21 @@ Proof.
       + unfold E; cbn [den Eff e_blk e_base]; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA]. rewrite Ptrofs.add_zero. reflexivity.
       + exists bsin, Ptrofs.zero. split; [reflexivity |]. split; [exact V4 |].
         split; [clear; pose proof Ptrofs.modulus_pos; lia |]. split; [rewrite Ptrofs.unsigned_zero; clear; lia |].
-        intros (o & Hin). cbn in Hin.
-        repeat (destruct Hin as [Hin | Hin]; [injection Hin as Hin _; congruence |]). exact Hin.
+        apply roff_nblk. intros (o & Hin). cbn in Hin.
+        repeat (destruct Hin as [Hin | Hin]; [first [discriminate Hin | injection Hin as Hin _; congruence] |]). exact Hin.
     - apply (WW _ (Vptr bau Ptrofs.zero)).
       + unfold E; cbn [den Eff e_blk e_base]; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA]. rewrite Ptrofs.add_zero. reflexivity.
       + exists bau, Ptrofs.zero. split; [reflexivity |]. split; [exact V9 |].
         split; [clear; lia |]. split; [vm_compute; discriminate |].
-        intros (o & Hin). cbn in Hin.
-        repeat (destruct Hin as [Hin | Hin]; [injection Hin as Hin _; congruence |]). exact Hin.
+        apply roff_nblk. intros (o & Hin). cbn in Hin.
+        repeat (destruct Hin as [Hin | Hin]; [first [discriminate Hin | injection Hin as Hin _; congruence] |]). exact Hin.
     - cbn [fact_holds map]. unfold ufF. cbn [Pos.eqb kB kW kH kM kS].
-      exists bt, ot, Ptrofs.zero. split; [| exact Sot].
+      exists bt, ot, btab, otab, bga. split; [| split; [exact Sot | split; [exact Zt | exact (conj Sga Tab)]]].
       unfold E; cbn [den Eff e_blk e_base]; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA].
-      rewrite Ptrofs.unsigned_zero, Z.add_0_l, Ptrofs.add_zero, Lb. reflexivity.
+      rewrite !Ptrofs.unsigned_zero, !Z.add_0_l, Ptrofs.add_zero, Lb, L0. reflexivity.
+    - apply (WW _ (Vptr btab otab)); [| exact Wtab].
+      unfold E; cbn [den Eff e_blk e_base]; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA].
+      rewrite Ptrofs.unsigned_zero. exact L0.
     - cbn [fact_holds map]. unfold ufF. cbn [Pos.eqb kB kW kH kM kS].
       rewrite RL, DI, FF, Lf. exists fb, fo'. split; [reflexivity |]. split; [exists ft; split; assumption |].
       destruct Wf as (b & o & E1 & _ & _ & _ & Hr). injection E1 as <- <-. split; [exact Hr | exact (Spl _ _ Lf)].
@@ -399,7 +402,7 @@ Proof.
   destruct (Hfin m gp GPO MCg FD E t m' vres c0 EO PC EV' ltac:(exact RC) Hbud FRO0)
     as (E' & gs & X & MM & FK & RT & c2 & RC2 & MV).
   (* ---- the walk's outcome, in terms of the blocks ---- *)
-  set (RL0 := ff_rl bm bo oo bfi bmiss bcalls ab bt biom bmq brm blk bpc bsr bsrc bsms bbs bfa) in *.
+  set (RL0 := ff_rl bm bo oo bfi bmiss bcalls ab bt ot biom bmq brm blk bpc bsr bsrc bsms bbs bfa) in *.
   assert (XB : forall r, Plt r NBF -> e_blk E' r = e_blk E r /\ e_base E' r = e_base E r)
     by (intros r Hr; destruct (X r Hr) as (A & B & _); exact (conj A B)).
   pose proof MM as (_ & _ & _ & _ & VP & NBm & _).
@@ -441,14 +444,14 @@ Proof.
     unfold E in H; cbn [Eff e_blk e_base] in H; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD] in H.
     rewrite Ptrofs.unsigned_zero, Z.add_0_l in H. exact H. }
   (* the frame *)
-  assert (OFF : forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk RL0 b -> Mem.load ch m' b z = Mem.load ch m b z).
-  { intros ch b z Hp Hr. apply KR; [exact Hp |]. intros r sz Hs. left.
-    destruct (XB r (proj1 (ff_sizes bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa oo Soo r sz Hs))) as (B1 & _).
-    rewrite B1. intros Eb. apply Hr. exists (e_base E r). rewrite <- Eb. exact (INR r sz Hs). }
+  assert (OFF : keepR RL0 m m').
+  { intros ch b z Hp Hr. apply KR; [exact Hp |]. intros r sz Hs.
+    destruct (XB r (proj1 (ff_sizes bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa oo ot Soo Sot r sz Hs))) as (B1 & B2).
+    rewrite B1, B2. apply (r0_off G (R0F G) m E r sz b z _ Hs). rewrite RL. exact Hr. }
   assert (OBJ : forall ch z, z + size_chunk ch <= Ptrofs.unsigned oo \/ Ptrofs.unsigned oo + SZ_OBJECT <= z ->
              Mem.load ch m' bo z = Mem.load ch m bo z).
   { intros ch z Hz. apply KR; [exact Vo |]. intros r sz Hs.
-    destruct (XB r (proj1 (ff_sizes bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa oo Soo r sz Hs))) as (B1 & B2).
+    destruct (XB r (proj1 (ff_sizes bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa oo ot Soo Sot r sz Hs))) as (B1 & B2).
     rewrite B1, B2. clear -Hs Hz D1 D3 O1 O2 O3 O5 O6 O7 O8 OL OP OSR OSRC OSMS OBS OFA ZO.
     destruct (r0f_size r sz Hs) as
       [(-> & _) | [(-> & ->) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | (-> & _)]]]]]]]]]]]]]]]];
@@ -457,32 +460,34 @@ Proof.
   (* the region list, through E' *)
   assert (RL' : map (den G m E') (wargs (R0F G)) = RL0).
   { rewrite <- RL. eapply map_den_ext; [| exact X].
-    apply Forall_forall. intros a Hin. unfold wargs, R0F in Hin. cbn [map fst] in Hin.
-    repeat (destruct Hin as [<- | Hin]; [vm_compute; reflexivity |]). contradiction. }
+    apply Forall_forall. intros a Hin. rewrite (wargs_R0F lp H12) in Hin. unfold rlF in Hin. cbn [In] in Hin.
+    repeat (destruct Hin as [<- | Hin]; [first [exact Logic.I | vm_compute; reflexivity] |]). contradiction. }
   (* a stored surface the walk found *)
   assert (NEW : forall p v, fk_surf G (R0F G) m (ufL G m gp) E' p v ->
              exists b o, v = Vptr b o /\ Plt b (Mem.nextblock m) /\ Ptrofs.unsigned o + SZ_SURFACE <= Ptrofs.modulus
-               /\ styp m b o /\ ~ rblk RL0 b /\ Ple (Genv.genv_next G) b).
+               /\ styp m b o /\ roff RL0 b (Ptrofs.unsigned o) SZ_SURFACE /\ Ple (Genv.genv_next G) b).
   { intros p v (b & o & -> & D & FWd & St & Nr & Pl). cbn [fact_holds] in FWd.
     destruct FWd as (b' & o' & D' & Pb & _ & Ho & _). rewrite D in D'. injection D' as <- <-.
     rewrite RL' in Nr. exists b, o. split; [reflexivity |]. split; [exact Pb |]. split; [exact Ho |]. split; [exact St |]. split; [exact Nr | exact Pl]. }
   assert (VB : forall ch b z v, Mem.load ch m b z = Some v -> Plt b (Mem.nextblock m)).
   { intros ch b z v Hl. eapply Mem.valid_access_valid_block.
     eapply Mem.valid_access_implies; [eapply Mem.load_valid_access; exact Hl | constructor]. }
-  assert (SOK : forall v, (forall sb so, v = Vptr sb so -> ~ rblk RL0 sb) -> surface_ok m v -> surface_ok m' v).
+  assert (SOK : forall v, (forall sb so, v = Vptr sb so -> roff RL0 sb (Ptrofs.unsigned so) SZ_SURFACE) -> surface_ok m v -> surface_ok m' v).
   { intros v Hr [Hn | (b & o & ty & -> & Hl & Hin)]; [left; exact Hn |].
     right. exists b, o, ty. split; [reflexivity |]. split; [| exact Hin].
-    rewrite OFF; [exact Hl | exact (VB _ _ _ _ Hl) | exact (Hr b o eq_refl)]. }
-  assert (STY : forall b o, Plt b (Mem.nextblock m) -> ~ rblk RL0 b -> styp m b o ->
+    rewrite OFF; [exact Hl | exact (VB _ _ _ _ Hl) |].
+    apply (roff_sub _ _ _ _ _ _ (Hr b o eq_refl)); [apply Z.le_refl | unfold SZ_SURFACE; cbn [size_chunk]; lia]. }
+  assert (STY : forall b o, Plt b (Mem.nextblock m) -> roff RL0 b (Ptrofs.unsigned o) SZ_SURFACE -> styp m b o ->
              surface_nonnull_ok m' (Vptr b o)).
   { intros b o Hp Hr (ty & Hl & Hin). exists b, o, ty. split; [reflexivity |]. split; [| exact Hin].
-    rewrite OFF by assumption. exact Hl. }
+    rewrite OFF; [exact Hl | exact Hp |].
+    apply (roff_sub _ _ _ _ _ _ Hr); [apply Z.le_refl | unfold SZ_SURFACE; cbn [size_chunk]; lia]. }
   (* the three surface cells at m' *)
   assert (SV : forall off v, off = FFW_WALL \/ off = FFW_CEIL \/ off = FFW_FLOOR ->
              Mem.load Mint32 m' bm off = Some v ->
              Mem.load Mint32 m bm off = Some v \/ v = Vint Int.zero
              \/ exists b o, v = Vptr b o /\ Plt b (Mem.nextblock m)
-                  /\ Ptrofs.unsigned o + SZ_SURFACE <= Ptrofs.modulus /\ styp m b o /\ ~ rblk RL0 b /\ Ple (Genv.genv_next G) b).
+                  /\ Ptrofs.unsigned o + SZ_SURFACE <= Ptrofs.modulus /\ styp m b o /\ roff RL0 b (Ptrofs.unsigned o) SZ_SURFACE /\ Ple (Genv.genv_next G) b).
   { intros off v [-> | [-> | ->]] Hl.
     - change FFW_WALL with 96 in Hl |- *. destruct FWl as [E0 | [E0 | (p & v' & E0 & Hs)]]; rewrite Hl in E0.
       + left. symmetry. exact E0.
@@ -494,19 +499,19 @@ Proof.
       + right; right. injection E0 as <-. exact (NEW p v Hs). }
   assert (SB : forall off sb so, off = FFW_WALL \/ off = FFW_CEIL \/ off = FFW_FLOOR ->
              Mem.load Mint32 m' bm off = Some (Vptr sb so) ->
-             Mem.load Mint32 m bm off = Some (Vptr sb so) \/ ~ rblk RL0 sb).
+             Mem.load Mint32 m bm off = Some (Vptr sb so) \/ roff RL0 sb (Ptrofs.unsigned so) SZ_SURFACE).
   { intros off sb so Hoff Hl. destruct (SV off _ Hoff Hl) as [H | [H | (b & o & E0 & _ & _ & _ & Hr & _)]].
     - left. exact H.
     - discriminate H.
-    - right. injection E0 as -> _. exact Hr. }
+    - right. injection E0 as -> ->. exact Hr. }
   assert (SPg : forall sb so,
              Mem.load Mint32 m' bm FFW_FLOOR = Some (Vptr sb so) -> Ple (Genv.genv_next G) sb).
   { intros sb so Hl. destruct (SV FFW_FLOOR _ (or_intror (or_intror eq_refl)) Hl) as [H | [H | (b & o & E0 & _ & _ & _ & _ & Pl)]].
     - exact (Spl sb so H).
     - discriminate H.
     - injection E0 as -> _. exact Pl. }
-  assert (Rbo : rblk RL0 bo) by (exists oo; unfold RL0, ff_rl; cbn; auto 12).
-  assert (Rbt : rblk RL0 bt) by (exists Ptrofs.zero; unfold RL0, ff_rl; cbn; auto 12).
+  assert (Rbo : forall b z n, roff RL0 b z n -> b <> bo)
+    by (intros b z n Hr; exact (ffw_roff_bo bm _ b z n Hr)).
   (* Mario's object *)
   assert (Lo' : Mem.load Mint32 m' bm FFW_OBJ = Some (Vptr bo oo)) by (rewrite CM by mem_tac; exact Lo).
   assert (COLL : forall i, 0 <= i < 4 ->
@@ -546,7 +551,7 @@ Proof.
   { destruct KF as [E0 | (p & v & E0 & Hs)].
     - exists fl. change FFW_FLOOR with 104. rewrite E0. split; [exact Lf |]. split; [exact Wf |].
       destruct HW as (_ & _ & Hf & _). apply SOK; [| exact (Hf fl Lf)].
-      destruct Wf as (b & o & -> & _ & _ & _ & Hr). intros sb so E1. injection E1 as <- _. exact Hr.
+      destruct Wf as (b & o & -> & _ & _ & _ & Hr). intros sb so E1. injection E1 as <- <-. exact Hr.
     - destruct (NEW p v Hs) as (b & o & -> & Pb & Hsz & St & Hr & _). exists (Vptr b o).
       split; [exact E0 |]. split; [| exact (surface_nn_ok _ _ (STY b o Pb Hr St))].
       exists b, o. split; [reflexivity |]. split; [exact Pb |]. split; [clear; unfold SZ_SURFACE; lia |].
@@ -596,15 +601,15 @@ Proof.
     destruct (Hmob bo oo Lo) as (A1 & A2 & A3). split; [exact A1 |]. split.
     + intros off sb so Hoff Hl2. destruct (SB off sb so Hoff Hl2) as [H | Hr].
       * exact (A2 off sb so Hoff H).
-      * intros ->. exact (Hr Rbo).
+      * exact (Rbo _ _ _ Hr).
     + intros i cb co Hi Hl2. rewrite COLL in Hl2 by exact Hi. exact (A3 i cb co Hi Hl2).
   - (* the A button *)
     unfold AGates.a_down_real in Hd |- *.
     rewrite (CM 156 Mptr) by mem_tac.
     assert (Lc' : Mem.load Mptr m bm 156 = Some ctl) by exact Lc.
     rewrite Lc' in Hd |- *.
-    destruct Wc as (bc & oc & -> & Pc & _ & _ & Nc).
-    rewrite OFF by assumption. exact Hd.
+    pose proof Wc as (bc & oc & -> & Pc & _).
+    rewrite OFF; [exact Hd | exact Pc | exact (wblk_cell _ _ _ _ _ 16 2 Wc ltac:(clear; lia) ltac:(clear; lia) ltac:(clear; unfold SZ_CTL; lia))].
   - (* the walk's world *)
     assert (Hvok : Forall (vok gp) [Vptr bm Ptrofs.zero]).
     { constructor; [| constructor]. apply vok_mk_ptr. exact (closed_mapped_flat _ _ _ HC HM). }

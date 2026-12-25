@@ -524,6 +524,7 @@ proofs/WMotRRequiresA/FfClass.v
 proofs/WMotRRequiresA/FfKeepCheck.v
 proofs/WMotRRequiresA/FfKeep.v
 proofs/WMotRRequiresA/FfRun.v
+proofs/WMotRRequiresA/RegList.v
 proofs/WMotRRequiresA/AhwRun.v
 proofs/WMotRRequiresA/WithGe.v
 proofs/WMotRRequiresA/KbRun.v

@@ -108,7 +108,7 @@ Qed.
 Definition fk_surf (p : sval) (v : val) : Prop :=
   exists b o, v = Vptr b o /\ den p = Some v
     /\ fact_holds ge R0 m0 uf E (Fworld p SZ_SURF)
-    /\ styp m0 b o /\ ~ rblk (map den (wargs R0)) b /\ Ple (Genv.genv_next ge) b.
+    /\ styp m0 b o /\ roff (map den (wargs R0)) b (Ptrofs.unsigned o) SURFB /\ Ple (Genv.genv_next ge) b.
 
 Lemma fk_surf_of : forall p v, den p = Some v ->
   has (g_pc g) (Fworld p SZ_SURF) = true -> has (g_pc g) (Fuser kS (p :: wargs R0)) = true ->

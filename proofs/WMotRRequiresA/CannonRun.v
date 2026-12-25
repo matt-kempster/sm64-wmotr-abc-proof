@@ -25,7 +25,7 @@ From SM64.Proofs Require Import Interp.SymExec2 Interp.LinkGenv MarioModel.Linke
   MarioModel.OsDmaFloor MarioModel.MathGeomGated HeightInvariant HeightMoveCatalog WMotRLevel WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import FloorHeight FloorExec AirXc AirRun AirMatch SmaXc
   ExtInert SndXc FfClass AirStart FfKeepCheck RetOk FfRun AhwRun KbRun WithGe
-  PoleXc PoleClass PoleKeep PoleSound FfWorld FpWalk PoleRun CannonClass.
+  PoleXc PoleClass PoleKeep PoleSound FfWorld FpWalk PoleRun CannonClass AnimData.
 Import ListNotations.
 
 Module AUT := mario_actions_automatic.
@@ -51,7 +51,9 @@ Definition pc0C : list fact :=
    Fworld (Sinit RM (AirRun.fo g mario._MarioState mario._area) Mint32) (szs g mario._Area);
    Fworld (Sptr RSIN Ptrofs.zero) Ptrofs.modulus;
    Fworld (Sptr RAR Ptrofs.zero) 4;
-   Fuser kB [Sinit RLD 8 Mint32; Sptr RBUF Ptrofs.zero];
+   Fuser kB [Sinit RLD 8 Mint32; Sptr RBUF Ptrofs.zero; Sinit RLD 0 Mint32];
+   (* the DMA table (gMarioAnimsBuf.dmaTable) is world memory *)
+   Fworld (Sinit RLD 0 Mint32) TABSZ;
    Fuser kS (Sinit RM (AirRun.fo g mario._MarioState mario._floor) Mint32 :: wargs (R0P g));
    (* m->controller: a world object (state 2 reads its stick) *)
    Fworld (Sinit RM FFW_CTL Mint32) SZ_CTL]

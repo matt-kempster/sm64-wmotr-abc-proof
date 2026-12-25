@@ -41,6 +41,7 @@ From SM64.Generated Require mario surface_collision memory camera audio_external
   game_init libultra_osContInit mario_actions_moving object_list_processor area surface_load buffers.
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel Generic.ClosedMem.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorHeight FloorExec AirMatch AirStart RetOk.
+From SM64.Proofs.WMotRRequiresA Require Import AnimData.
 From SM64.Proofs.WMotRRequiresA Require FfComplete FfBox.
 Import ListNotations.
 
@@ -118,19 +119,34 @@ Definition FFW_F0 : float32 := Float32.zero.
    update_mario_info_for_cam write through; the seventeenth, 2026-10-24:
    sFloorAlignMatrix, Mario's gfx.throwMatrix target, which
    sink_mario_in_quicksand writes through) *)
-Definition ff_rl (bm bo : block) (oo : ptrofs) (bfi bmiss bcalls ab bt biom bmq brm blk bpc bsr bsrc bsms bbs bfa : block)
+Definition ff_rl (bm bo : block) (oo : ptrofs) (bfi bmiss bcalls ab bt : block) (ot : ptrofs) (biom bmq brm blk bpc bsr bsrc bsms bbs bfa : block)
   : list (option val) :=
   map Some [Vptr bm Ptrofs.zero; Vptr bo oo; Vptr bfi Ptrofs.zero; Vptr bmiss Ptrofs.zero;
-            Vptr bcalls Ptrofs.zero; Vptr ab Ptrofs.zero; Vptr bt Ptrofs.zero;
+            Vptr bcalls Ptrofs.zero; Vptr ab Ptrofs.zero;
+            Vptr bt ot; Vint (Int.repr BUFSZ);   (* the animation buffer, by range: RegRange *)
             Vptr biom Ptrofs.zero; Vptr bmq Ptrofs.zero; Vptr brm Ptrofs.zero;
             Vptr blk Ptrofs.zero; Vptr bpc Ptrofs.zero;
             Vptr bsr Ptrofs.zero; Vptr bsrc Ptrofs.zero; Vptr bsms Ptrofs.zero;
             Vptr bbs Ptrofs.zero; Vptr bfa Ptrofs.zero].
 
-(* a world object: a valid block that is none of the regions *)
+(* a world object: a valid block, its n bytes off the regions (RegRange.roff:
+   off every region's block, and off the animation buffer's bytes) *)
 Definition wblk (m : mem) (rl : list (option val)) (v : val) (n : Z) : Prop :=
   exists b o, v = Vptr b o /\ Plt b (Mem.nextblock m) /\ 0 <= n
-    /\ Ptrofs.unsigned o + n <= Ptrofs.modulus /\ ~ rblk rl b.
+    /\ Ptrofs.unsigned o + n <= Ptrofs.modulus /\ roff rl b (Ptrofs.unsigned o) n.
+
+(* ... each of its cells is off the regions *)
+Lemma wblk_cell : forall m rl b o n d k, wblk m rl (Vptr b o) n -> 0 <= d -> 0 < k -> d + k <= n ->
+  roff rl b (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr d))) k.
+Proof.
+  intros m rl b o n d k (b' & o' & E & _ & _ & Ro & H) D N S. injection E as <- <-.
+  pose proof (Ptrofs.unsigned_range o) as Uo.
+  assert (EM : Ptrofs.modulus = 4294967296) by reflexivity.
+  assert (MU : Ptrofs.max_unsigned = 4294967295) by reflexivity.
+  assert (E : Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr d)) = Ptrofs.unsigned o + d).
+  { unfold Ptrofs.add. rewrite (Ptrofs.unsigned_repr d) by lia. apply Ptrofs.unsigned_repr. lia. }
+  rewrite E. apply (roff_sub _ _ _ _ _ _ H); lia.
+Qed.
 
 (* m->floor: a world surface, or NULL (design B'', 2026-10-26).  NULL
    only after update_mario_inputs found no floor twice (Mario out of
@@ -172,7 +188,7 @@ Record ffw_wit : Type := mk_ffw_wit {
 
 (* the walk's region list, of a witness record *)
 Definition ff_rl_of (bm : block) (d : ffw_wit) : list (option val) :=
-  ff_rl bm (fw_bo d) (fw_oo d) (fw_bfi d) (fw_bmiss d) (fw_bcalls d) (fw_ab d) (fw_bt d)
+  ff_rl bm (fw_bo d) (fw_oo d) (fw_bfi d) (fw_bmiss d) (fw_bcalls d) (fw_ab d) (fw_bt d) (fw_ot d)
     (fw_biom d) (fw_bmq d) (fw_brm d) (fw_blk d) (fw_bpc d) (fw_bsr d) (fw_bsrc d) (fw_bsms d) (fw_bbs d)
     (fw_bfa d).
 
@@ -229,7 +245,7 @@ Record ffw_facts (m : mem) (d : ffw_wit) : Prop := mk_ffw_facts {
   ff_Soo : Ptrofs.unsigned (fw_oo d) + SZ_OBJECT <= Ptrofs.modulus;
   ff_La : Mem.load Mint32 m bm FFW_ANIM = Some (Vptr (fw_ab d) Ptrofs.zero);
   ff_Lb : Mem.load Mint32 m (fw_ab d) 8 = Some (Vptr (fw_bt d) (fw_ot d));
-  ff_Sot : Ptrofs.unsigned (fw_ot d) + 24 <= Ptrofs.modulus;
+  ff_Sot : Ptrofs.unsigned (fw_ot d) + BUFSZ < Ptrofs.modulus;
   (* the object and the buffer are blocks of their own *)
   ff_D1 : fw_bo d <> bm;
   ff_D2 : fw_bt d <> bm;
@@ -340,7 +356,7 @@ Lemma ffw_rl_bo : forall d, rblk (ff_rl_of bm d) (fw_bo d).
 Proof. intros d. exists (fw_oo d). cbn. auto. Qed.
 
 Lemma ffw_rl_bt : forall d, rblk (ff_rl_of bm d) (fw_bt d).
-Proof. intros d. exists Ptrofs.zero. cbn. auto 10. Qed.
+Proof. intros d. exists (fw_ot d). cbn. auto 10. Qed.
 
 (* ... keyed on the facts (so the record need not be named) *)
 Lemma ffw_rlF_bm : forall m d, ffw_facts m d -> rblk (ff_rl_of bm d) bm.
@@ -365,9 +381,62 @@ Proof.
   pose proof (ff_SBS _ _ F). pose proof (ff_SFA _ _ F).
   unfold ff_rl_of, ff_rl in Hin. cbn [map In] in Hin.
   repeat (destruct Hin as [E | Hin];
-          [ injection E as E _; subst x;
-            first [ left; reflexivity | right; left; reflexivity | right; right; left; reflexivity
+          [ first [ discriminate E | injection E as E _; subst x ];
+            first [ discriminate E | left; reflexivity | right; left; reflexivity | right; right; left; reflexivity
                   | right; right; right; eexists; split; [| eassumption]; unfold ffw_reg_ids; cbn [In]; auto 20 ]
+          | ]).
+  destruct Hin.
+Qed.
+
+(* the region list, region by region (RegRange.rregs) *)
+Lemma ffw_rregs : forall d, rregs (ff_rl_of bm d) =
+  [(bm, Ptrofs.zero, None); (fw_bo d, fw_oo d, None); (fw_bfi d, Ptrofs.zero, None);
+   (fw_bmiss d, Ptrofs.zero, None); (fw_bcalls d, Ptrofs.zero, None); (fw_ab d, Ptrofs.zero, None);
+   (fw_bt d, fw_ot d, Some BUFSZ); (fw_biom d, Ptrofs.zero, None); (fw_bmq d, Ptrofs.zero, None);
+   (fw_brm d, Ptrofs.zero, None); (fw_blk d, Ptrofs.zero, None); (fw_bpc d, Ptrofs.zero, None);
+   (fw_bsr d, Ptrofs.zero, None); (fw_bsrc d, Ptrofs.zero, None); (fw_bsms d, Ptrofs.zero, None);
+   (fw_bbs d, Ptrofs.zero, None); (fw_bfa d, Ptrofs.zero, None)].
+Proof. intros d. reflexivity. Qed.
+
+(* bytes off the regions: neither Mario's state nor his object ... *)
+Lemma ffw_roff_bm : forall d b z n, roff (ff_rl_of bm d) b z n -> b <> bm.
+Proof. intros d b z n H. apply (roff_whole _ _ _ _ _ Ptrofs.zero H). rewrite ffw_rregs. cbn [In]. auto. Qed.
+
+Lemma ffw_roff_bo : forall d b z n, roff (ff_rl_of bm d) b z n -> b <> fw_bo d.
+Proof. intros d b z n H. apply (roff_whole _ _ _ _ _ (fw_oo d) H). rewrite ffw_rregs. cbn [In]. auto. Qed.
+
+(* ... and off the animation buffer's bytes *)
+Lemma ffw_roff_bt : forall d b z n, roff (ff_rl_of bm d) b z n ->
+  b <> fw_bt d \/ Ptrofs.unsigned (fw_ot d) + BUFSZ <= z \/ z + n <= Ptrofs.unsigned (fw_ot d).
+Proof.
+  intros d b z n H. destruct (H (fw_bt d) (fw_ot d) (Some BUFSZ)) as [N | N];
+    [rewrite ffw_rregs; cbn [In]; auto 10 | left; congruence | right; exact N].
+Qed.
+
+(* bytes off the regions, from where they are: another block than every
+   region but the buffer, and off the buffer's bytes *)
+Lemma ffw_roff_of : forall m d x z n, ffw_facts m d -> x <> bm -> x <> fw_bo d ->
+  (x <> fw_bt d \/ Ptrofs.unsigned (fw_ot d) + BUFSZ <= z \/ z + n <= Ptrofs.unsigned (fw_ot d)) ->
+  (forall id, In id ffw_reg_ids -> Genv.find_symbol G id <> Some x) ->
+  roff (ff_rl_of bm d) x z n.
+Proof.
+  intros m d x z n F N1 N2 N3 N4 b' o s Hin.
+  pose proof (regs_in _ _ _ _ Hin) as Hv.
+  rewrite ffw_rregs in Hin. cbn [In] in Hin.
+  assert (GL : b' = x -> (exists id, In id ffw_reg_ids /\ Genv.find_symbol G id = Some b') -> False)
+    by (intros -> (id & Hi & Hs); exact (N4 id Hi Hs)).
+  destruct (Pos.eq_dec b' x) as [E | N]; [right | left; exact N].
+  pose proof (ff_S1 _ _ F). pose proof (ff_S2 _ _ F). pose proof (ff_S3 _ _ F). pose proof (ff_S5 _ _ F).
+  pose proof (ff_S6 _ _ F). pose proof (ff_S7 _ _ F). pose proof (ff_S8 _ _ F). pose proof (ff_SL _ _ F).
+  pose proof (ff_SP _ _ F). pose proof (ff_SR _ _ F). pose proof (ff_SRC _ _ F). pose proof (ff_SMS _ _ F).
+  pose proof (ff_SBS _ _ F). pose proof (ff_SFA _ _ F).
+  repeat (destruct Hin as [Q | Hin];
+          [ injection Q as Q1 Q2 Q3; subst s;
+            first [ exfalso; apply N1; congruence
+                  | exfalso; apply N2; congruence
+                  | subst b' o; destruct N3 as [N3 | N3]; [exfalso; congruence | exact N3]
+                  | exfalso; apply (GL E); eexists; split; [| rewrite <- Q1; eassumption];
+                    unfold ffw_reg_ids; cbn [In]; auto 20 ]
           | ]).
   destruct Hin.
 Qed.
@@ -636,6 +705,90 @@ Proof.
   exact (store_mapped_closed _ _ _ _ _ _ _ HC Hb (Val.val_inject_undef _ _) Hst).
 Qed.
 
+(* ---- transfer: a memory that agrees with m off the regions rl (what a walk
+   of a call over rl leaves: SymExec2.MMg, FfKeep.fk_frame) ---- *)
+
+Section KEEP2.
+Variables (m m' : mem) (rl : list (option val)).
+Hypothesis Hnb : Ple (Mem.nextblock m) (Mem.nextblock m').
+Hypothesis Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p.
+Hypothesis Hld : keepR rl m m'.
+
+Lemma plt_fwd : forall b, Plt b (Mem.nextblock m) -> Plt b (Mem.nextblock m').
+Proof. intros b H. exact (Plt_Ple_trans _ _ _ H Hnb). Qed.
+
+Lemma part_back2 : forall hd, (forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
+    Plt bp (Mem.nextblock m) /\ ~ rblk rl bp) ->
+  part_head G m' hd -> part_head G m hd.
+Proof.
+  intros hd Hp (id & bp & o & Hin & Hs & Hl). exists id, bp, o. split; [exact Hin |]. split; [exact Hs |].
+  cbn [Mem.loadv] in *. destruct (Hp _ _ Hin Hs) as (P & R).
+  rewrite (Hld _ _ _ P (roff_nblk _ _ _ _ R)) in Hl. exact Hl.
+Qed.
+
+Lemma floor_back2 : forall hd, (forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
+    Plt bp (Mem.nextblock m) /\ ~ rblk rl bp) ->
+  floor_head G m' hd -> floor_head G m hd.
+Proof.
+  intros hd Hp (id & bp & z & x & Hin & Hs & Hz & Hx & Hl). exists id, bp, z, x.
+  split; [exact Hin |]. split; [exact Hs |]. split; [exact Hz |]. split; [exact Hx |].
+  cbn [Mem.loadv] in *. destruct (Hp _ _ Hin Hs) as (P & R).
+  rewrite (Hld _ _ _ P (roff_nblk _ _ _ _ R)) in Hl. exact Hl.
+Qed.
+
+Lemma Wff_keep2 : forall gp gp', (forall b, gp b <> None -> gp' b <> None) ->
+  Wff G m gp SZ_SURFACE rl -> Wff G m' gp' SZ_SURFACE rl.
+Proof using Hnb Hperm Hld.
+  intros gp gp' Hg W. pose proof (Wff_surf _ _ _ _ _ W) as WS.
+  destruct W as (W1 & W2 & W3 & W4 & W5 & W6 & W7).
+  assert (Hp : forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
+            Plt bp (Mem.nextblock m) /\ ~ rblk rl bp)
+    by (intros id bp Hi Hs; destruct (W2 id bp Hi Hs) as (A & B & _); exact (conj A B)).
+  assert (OL : forall hd s, part_head G m' hd -> on_list m' hd s -> part_head G m hd /\ on_list m hd s).
+  { intros hd s Hh Ho'. pose proof (part_back2 hd Hp Hh) as Hh0. split; [exact Hh0 |].
+    exact (wf_off_back rl m m' hd s Hld (W3 hd Hh0) Ho'). }
+  split; [| split; [| split; [| split; [| split; [| split]]]]].
+  - intros id sz Hi. destruct (W1 id sz Hi) as (b & Hs & Hr). exists b. split; [exact Hs |].
+    intros ofs Hofs. apply Hperm; [exact (Mem.perm_valid_block _ _ _ _ _ (Hr ofs Hofs)) | exact (Hr ofs Hofs)].
+  - intros id bp Hi Hs. destruct (W2 id bp Hi Hs) as (A & B & C).
+    split; [exact (plt_fwd _ A) | split; assumption].
+  - intros hd Hh. exact (wf_off_keep rl m m' hd Hld Hnb (W3 hd (part_back2 hd Hp Hh))).
+  - intros hd s Hh Ho'. destruct (OL hd s Hh Ho') as (Hh0 & Ho0).
+    destruct (W4 hd s Hh0 Ho0) as (b & o & -> & Hpl & Hsz & Hr & Hgb).
+    exists b, o. split; [reflexivity |]. split; [exact (plt_fwd _ Hpl) |].
+    split; [exact Hsz |]. split; [exact Hr | exact (Hg _ Hgb)].
+  - intros hd b o Hh Ho'. destruct (OL hd _ Hh Ho') as (Hh0 & Ho0).
+    destruct (W5 hd b o Hh0 Ho0) as (t & Hl & Hin). exists t. split; [| exact Hin].
+    destruct (WS hd _ Hh0 Ho0) as (b' & o' & E & Hpl & _ & Hr). injection E as <- <-.
+    rewrite (Hld _ _ _ Hpl); [exact Hl |].
+    apply (roff_sub _ _ _ _ _ _ Hr); unfold SURFB; cbn; lia.
+  - intros hd Hh. pose proof (part_back2 hd Hp Hh) as Hh0. split.
+    + exact (wf_off_list rl m m' _ _ hd Hld Hnb (fun b _ H => H) (W3 hd Hh0) (proj1 (W6 hd Hh0))).
+    + intros b o Ho'. destruct (OL hd _ Hh Ho') as (_ & Ho0). exact (proj2 (W6 hd Hh0) b o Ho0).
+  - destruct W7 as (Wsz & Wdp). split; [exact Wsz |].
+    (* the death plane: its nodes and surfaces are off the regions *)
+    exact (dp_lists_keepR G m m' rl Hld (fun bp Hs => Hp _ bp (or_introl eq_refl) Hs) W3 WS Wdp).
+Qed.
+
+Lemma floor_data_keep2 : forall gp, Wff G m gp SZ_SURFACE rl ->
+  floor_data G m -> floor_data G m'.
+Proof using Hnb Hperm Hld.
+  intros gp W FD h (hd & s & xv & zv & Hh & Hol & Hhit).
+  pose proof (Wff_surf _ _ _ _ _ W) as WS. destruct W as (W1 & W2 & W3 & _).
+  assert (Hp : forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
+            Plt bp (Mem.nextblock m) /\ ~ rblk rl bp)
+    by (intros id bp Hi Hs; destruct (W2 id bp Hi Hs) as (A & B & _); exact (conj A B)).
+  pose proof (floor_back2 hd Hp Hh) as Hh0.
+  pose proof (wf_off_back rl m m' hd s Hld (W3 hd (floor_head_part _ _ _ Hh0)) Hol) as Hol0.
+  destruct (WS hd s (floor_head_part _ _ _ Hh0) Hol0) as (b & o & -> & Hpl & Ro & Hr).
+  apply FD. exists hd, (Vptr b o), xv, zv. split; [exact Hh0 |]. split; [exact Hol0 |].
+  exact (hit16_same m' m b o xv zv h (same_surf_keep rl m m' b o Hld Hpl Ro Hr) Hhit).
+Qed.
+
+Lemma wblk_keep2 : forall rl' v n, wblk m rl' v n -> wblk m' rl' v n.
+Proof using Hnb Hperm Hld. intros rl' v n (b & o & -> & P & H). exists b, o. split; [reflexivity |]. split; [exact (plt_fwd _ P) | exact H]. Qed.
+End KEEP2.
+
 Section KEEP.
 Variables (m m' : mem) (bo0 : block) (oo0 : ptrofs).
 Hypothesis Hnb : Mem.nextblock m' = Mem.nextblock m.
@@ -652,85 +805,26 @@ Hypothesis Hldc : forall i, 0 <= i < 4 ->
 Hypothesis Hldh : forall z, z = FFW_HH \/ z = FFW_HD ->
   Mem.load Mfloat32 m' bo0 (Ptrofs.unsigned oo0 + z) = Mem.load Mfloat32 m bo0 (Ptrofs.unsigned oo0 + z).
 
-Lemma wf_fwd : forall (A : block -> Prop) hd, (forall b, ~ A b -> b <> bo0) ->
-  wf_list m A hd -> wf_list m' A hd.
-Proof.
-  intros A hd HA W. induction W as [| bn on nx Hv Hav Hl W IH]; [constructor |].
-  apply wf_cons with nx; [unfold Mem.valid_block; rewrite Hnb; exact Hv | exact Hav | | exact IH].
-  cbn [Mem.loadv] in *. rewrite (Hld _ _ _ (HA _ Hav)). exact Hl.
+(* bo0 is a region of its own block: the change is confined to the regions *)
+Lemma keep_R : forall rl o0, In (bo0, o0, None) (rregs rl) -> keepR rl m m'.
+Proof using Hld.
+  intros rl o0 Ho ch b z _ NR. apply Hld. exact (roff_whole _ _ _ _ _ _ NR Ho).
 Qed.
 
-Lemma part_back : forall rl hd, (forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
-    ~ rblk rl bp) -> rblk rl bo0 ->
-  part_head G m' hd -> part_head G m hd.
-Proof.
-  intros rl hd Hp Ho (id & bp & o & Hin & Hs & Hl). exists id, bp, o. split; [exact Hin |]. split; [exact Hs |].
-  cbn [Mem.loadv] in *. rewrite Hld in Hl; [exact Hl |]. intros ->. exact (Hp _ _ Hin Hs Ho).
+Lemma Wff_keep : forall gp rl o0, In (bo0, o0, None) (rregs rl) ->
+  Wff G m gp SZ_SURFACE rl -> Wff G m' gp SZ_SURFACE rl.
+Proof using Hnb Hperm Hld.
+  intros gp rl o0 Ho W.
+  exact (Wff_keep2 m m' rl ltac:(rewrite Hnb; apply Ple_refl) (fun b ofs k p _ => Hperm b ofs k p)
+           (keep_R rl o0 Ho) gp gp (fun b H => H) W).
 Qed.
 
-Lemma floor_back : forall rl hd, (forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
-    ~ rblk rl bp) -> rblk rl bo0 ->
-  floor_head G m' hd -> floor_head G m hd.
-Proof.
-  intros rl hd Hp Ho (id & bp & z & x & Hin & Hs & Hz & Hx & Hl). exists id, bp, z, x.
-  split; [exact Hin |]. split; [exact Hs |]. split; [exact Hz |]. split; [exact Hx |].
-  cbn [Mem.loadv] in *. rewrite Hld in Hl; [exact Hl |]. intros ->. exact (Hp _ _ Hin Hs Ho).
-Qed.
-
-Lemma Wff_keep : forall gp rl, rblk rl bo0 -> Wff G m gp SZ_SURFACE rl -> Wff G m' gp SZ_SURFACE rl.
-Proof.
-  intros gp rl Ho (W1 & W2 & W3 & W4 & W5 & W6 & W7).
-  assert (Hp : forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp -> ~ rblk rl bp)
-    by (intros id bp Hi Hs; exact (proj1 (proj2 (W2 id bp Hi Hs)))).
-  assert (HA : forall b, ~ (is_static G b \/ rblk rl b) -> b <> bo0)
-    by (intros b Hb ->; apply Hb; right; exact Ho).
-  assert (OL : forall hd s, part_head G m' hd -> on_list m' hd s -> part_head G m hd /\ on_list m hd s).
-  { intros hd s Hh Ho'. pose proof (part_back rl hd Hp Ho Hh) as Hh0. split; [exact Hh0 |].
-    apply (ol_transfer m _ hd (W3 hd Hh0) m' s); [| exact Ho'].
-    intros b z Hb. exact (Hld _ _ _ (HA b Hb)). }
-  split; [| split; [| split; [| split; [| split; [| split]]]]].
-  - intros id sz Hi. destruct (W1 id sz Hi) as (b & Hs & Hr). exists b. split; [exact Hs |].
-    intros ofs Hofs. exact (Hperm _ _ _ _ (Hr ofs Hofs)).
-  - intros id bp Hi Hs. rewrite Hnb. exact (W2 id bp Hi Hs).
-  - intros hd Hh. exact (wf_fwd _ hd HA (W3 hd (part_back rl hd Hp Ho Hh))).
-  - intros hd s Hh Ho'. destruct (OL hd s Hh Ho') as (Hh0 & Ho0).
-    destruct (W4 hd s Hh0 Ho0) as (b & o & -> & Hpl & Hsz & Hr & Hg).
-    exists b, o. rewrite Hnb. auto 10.
-  - intros hd b o Hh Ho'. destruct (OL hd _ Hh Ho') as (Hh0 & Ho0).
-    destruct (W5 hd b o Hh0 Ho0) as (t & Hl & Hin). exists t. split; [| exact Hin].
-    rewrite Hld; [exact Hl |]. intros ->.
-    destruct (W4 hd _ Hh0 Ho0) as (b' & o' & E & _ & _ & Hr & _). injection E as <- _. exact (Hr Ho).
-  - intros hd Hh. pose proof (part_back rl hd Hp Ho Hh) as Hh0. split.
-    + apply (wf_list_mono m' (fun b => (is_static G b \/ rblk rl b) \/ Plt b (Genv.genv_next G))).
-      * intros b H. right. exact H.
-      * apply (wf_fwd _ hd); [ intros b Hb; apply HA; intros H; apply Hb; left; exact H | ].
-        exact (wf_list_or m _ _ hd (W3 hd Hh0) (proj1 (W6 hd Hh0))).
-    + intros b o Ho'. destruct (OL hd _ Hh Ho') as (_ & Ho0). exact (proj2 (W6 hd Hh0) b o Ho0).
-  - destruct W7 as (Wsz & Wdp). split; [exact Wsz |].
-    (* the death plane: every list cell is off Mario's object *)
-    apply (FfComplete.dp_lists_keep G m m' (fun b => b = bo0)); [| | | | exact Wdp].
-    + intros ch b z _ Hb. exact (Hld ch b z Hb).
-    + intros bp Hs ->. exact (proj1 (proj2 (W2 _ _ (or_introl eq_refl) Hs)) Ho).
-    + intros hd Hh. apply (wf_list_mono m (fun b => is_static G b \/ rblk rl b)); [| exact (W3 hd Hh)].
-      intros b ->. right. exact Ho.
-    + intros hd b o Hh Hol ->.
-      destruct (W4 hd _ Hh Hol) as (b' & o' & E & _ & _ & Hr & _). injection E as <- _. exact (Hr Ho).
-Qed.
-
-Lemma floor_data_keep : forall gp rl, rblk rl bo0 -> Wff G m gp SZ_SURFACE rl ->
+Lemma floor_data_keep : forall gp rl o0, In (bo0, o0, None) (rregs rl) -> Wff G m gp SZ_SURFACE rl ->
   floor_data G m -> floor_data G m'.
-Proof.
-  intros gp rl Ho (W1 & W2 & W3 & W4 & _) FD h (hd & s & xv & zv & Hh & Hol & Hhit).
-  assert (Hp : forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp -> ~ rblk rl bp)
-    by (intros id bp Hi Hs; exact (proj1 (proj2 (W2 id bp Hi Hs)))).
-  pose proof (floor_back rl hd Hp Ho Hh) as Hh0.
-  assert (Hol0 : on_list m hd s).
-  { apply (ol_transfer m _ hd (W3 hd (floor_head_part _ _ _ Hh0)) m' s); [| exact Hol].
-    intros b z Hb. apply Hld. intros ->. apply Hb. right. exact Ho. }
-  destruct (W4 hd s (floor_head_part _ _ _ Hh0) Hol0) as (b & o & -> & _ & _ & Hr & _).
-  apply FD. exists hd, (Vptr b o), xv, zv. split; [exact Hh0 |]. split; [exact Hol0 |].
-  apply (hit16_transfer m' m b o xv zv h); [| exact Hhit].
-  intros ch z. apply Hld. intros ->. exact (Hr Ho).
+Proof using Hnb Hperm Hld.
+  intros gp rl o0 Ho W FD.
+  exact (floor_data_keep2 m m' rl ltac:(rewrite Hnb; apply Ple_refl) (fun b ofs k p _ => Hperm b ofs k p)
+           (keep_R rl o0 Ho) gp W FD).
 Qed.
 
 Lemma wblk_keep : forall rl v n, wblk m rl v n -> wblk m' rl v n.
@@ -745,7 +839,7 @@ Theorem ffw_keep :
 Proof.
   intros Hmo Hne Hab HC' (Hgn & (d & F) & FD).
   pose proof (ff_Lo _ _ F) as Lo. rewrite Hmo in Lo. injection Lo as Ebo Eoo.
-  assert (Ho : rblk (ff_rl_of bm d) bo0) by (rewrite Ebo; apply ffw_rl_bo).
+  assert (Ho : In (bo0, fw_oo d, None) (rregs (ff_rl_of bm d))) by (rewrite Ebo, ffw_rregs; cbn [In]; auto).
   assert (Gbo : fw_gp d bo0 = Some (bo0, 0)).
   { pose proof (closed_load _ _ _ _ _ _ (ff_HC _ _ F) (ff_HM _ _ F) Hmo) as P. cbn in P.
     destruct (fw_gp d bo0) as [[b' dl]|] eqn:G0; [| congruence].
@@ -756,8 +850,8 @@ Proof.
   - rewrite Hnb. apply Ple_refl.
   - exact (fun b H => H).
   - exact (HC' _ (ff_HC _ _ F) Gbo).
-  - exact (Wff_keep _ _ Ho (ff_W _ _ F)).
-  - exact (floor_data_keep _ _ Ho (ff_W _ _ F) FD).
+  - exact (Wff_keep _ _ _ Ho (ff_W _ _ F)).
+  - exact (floor_data_keep _ _ _ Ho (ff_W _ _ F) FD).
   - intros ch b z [(-> & _) | [(-> & -> & ->) | [(-> & -> & i & Hi & ->) | [(-> & -> & ->) | [(-> & -> & ->) | (-> & -> & ->)]]]]].
     + apply Hld. congruence.
     + apply Hld. exact Hab0.
@@ -769,127 +863,13 @@ Proof.
 Qed.
 End KEEP.
 
-(* ---- transfer: a memory that agrees with m off the regions rl (what a walk
-   of a call over rl leaves: SymExec2.MMg, FfKeep.fk_frame) ---- *)
-
-Lemma ol_transfer_v : forall mb (W : block -> Prop) hd, wf_list mb W hd ->
-    forall M s, (forall b z, ~ W b -> Mem.valid_block mb b -> Mem.load Mint32 M b z = Mem.load Mint32 mb b z) ->
-    on_list M hd s -> on_list mb hd s.
-Proof.
-  intros mb W hd Hw. induction Hw as [| bn on nx Hv Hav Hld Hw IH]; intros M s F OL; inv OL.
-  - apply ol_here. cbn [Mem.loadv] in *. rewrite <- (F _ _ Hav Hv). assumption.
-  - cbn [Mem.loadv] in *.
-    match goal with Hn : Mem.load _ M _ _ = Some ?nx' |- _ =>
-      rewrite (F _ _ Hav Hv) in Hn; rewrite Hld in Hn; injection Hn as <- end.
-    eapply ol_next; [exact Hld | eapply IH; eauto].
-Qed.
-
-Section KEEP2.
-Variables (m m' : mem) (rl : list (option val)).
-Hypothesis Hnb : Ple (Mem.nextblock m) (Mem.nextblock m').
-Hypothesis Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p.
-Hypothesis Hld : forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk rl b -> Mem.load ch m' b z = Mem.load ch m b z.
-
-Lemma plt_fwd : forall b, Plt b (Mem.nextblock m) -> Plt b (Mem.nextblock m').
-Proof. intros b H. exact (Plt_Ple_trans _ _ _ H Hnb). Qed.
-
-Lemma wf_fwd2 : forall (A : block -> Prop) hd, (forall b, ~ A b -> ~ rblk rl b) ->
-  wf_list m A hd -> wf_list m' A hd.
-Proof.
-  intros A hd HA W. induction W as [| bn on nx Hv Hav Hl W IH]; [constructor |].
-  apply wf_cons with nx; [exact (plt_fwd _ Hv) | exact Hav | | exact IH].
-  cbn [Mem.loadv] in *. rewrite (Hld _ _ _ Hv (HA _ Hav)). exact Hl.
-Qed.
-
-Lemma part_back2 : forall hd, (forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
-    Plt bp (Mem.nextblock m) /\ ~ rblk rl bp) ->
-  part_head G m' hd -> part_head G m hd.
-Proof.
-  intros hd Hp (id & bp & o & Hin & Hs & Hl). exists id, bp, o. split; [exact Hin |]. split; [exact Hs |].
-  cbn [Mem.loadv] in *. destruct (Hp _ _ Hin Hs) as (P & R). rewrite Hld in Hl by assumption. exact Hl.
-Qed.
-
-Lemma floor_back2 : forall hd, (forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
-    Plt bp (Mem.nextblock m) /\ ~ rblk rl bp) ->
-  floor_head G m' hd -> floor_head G m hd.
-Proof.
-  intros hd Hp (id & bp & z & x & Hin & Hs & Hz & Hx & Hl). exists id, bp, z, x.
-  split; [exact Hin |]. split; [exact Hs |]. split; [exact Hz |]. split; [exact Hx |].
-  cbn [Mem.loadv] in *. destruct (Hp _ _ Hin Hs) as (P & R). rewrite Hld in Hl by assumption. exact Hl.
-Qed.
-
-Lemma Wff_keep2 : forall gp gp', (forall b, gp b <> None -> gp' b <> None) ->
-  Wff G m gp SZ_SURFACE rl -> Wff G m' gp' SZ_SURFACE rl.
-Proof using Hnb Hperm Hld.
-  intros gp gp' Hg (W1 & W2 & W3 & W4 & W5 & W6 & W7).
-  assert (Hp : forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
-            Plt bp (Mem.nextblock m) /\ ~ rblk rl bp)
-    by (intros id bp Hi Hs; destruct (W2 id bp Hi Hs) as (A & B & _); exact (conj A B)).
-  assert (OL : forall hd s, part_head G m' hd -> on_list m' hd s -> part_head G m hd /\ on_list m hd s).
-  { intros hd s Hh Ho'. pose proof (part_back2 hd Hp Hh) as Hh0. split; [exact Hh0 |].
-    apply (ol_transfer_v m _ hd (W3 hd Hh0) m' s); [| exact Ho'].
-    intros b z Hb Hv. apply Hld; [exact Hv |]. intros Hr. apply Hb. right. exact Hr. }
-  split; [| split; [| split; [| split; [| split; [| split]]]]].
-  - intros id sz Hi. destruct (W1 id sz Hi) as (b & Hs & Hr). exists b. split; [exact Hs |].
-    intros ofs Hofs. apply Hperm; [exact (Mem.perm_valid_block _ _ _ _ _ (Hr ofs Hofs)) | exact (Hr ofs Hofs)].
-  - intros id bp Hi Hs. destruct (W2 id bp Hi Hs) as (A & B & C).
-    split; [exact (plt_fwd _ A) | split; assumption].
-  - intros hd Hh. apply (wf_fwd2 _ hd); [| exact (W3 hd (part_back2 hd Hp Hh))].
-    intros b Hb Hr. apply Hb. right. exact Hr.
-  - intros hd s Hh Ho'. destruct (OL hd s Hh Ho') as (Hh0 & Ho0).
-    destruct (W4 hd s Hh0 Ho0) as (b & o & -> & Hpl & Hsz & Hr & Hgb).
-    exists b, o. split; [reflexivity |]. split; [exact (plt_fwd _ Hpl) |].
-    split; [exact Hsz |]. split; [exact Hr | exact (Hg _ Hgb)].
-  - intros hd b o Hh Ho'. destruct (OL hd _ Hh Ho') as (Hh0 & Ho0).
-    destruct (W5 hd b o Hh0 Ho0) as (t & Hl & Hin). exists t. split; [| exact Hin].
-    destruct (W4 hd _ Hh0 Ho0) as (b' & o' & E & Hpl & _ & Hr & _). injection E as <- <-.
-    rewrite Hld by assumption. exact Hl.
-  - intros hd Hh. pose proof (part_back2 hd Hp Hh) as Hh0. split.
-    + apply (wf_list_mono m' (fun b => (is_static G b \/ rblk rl b) \/ Plt b (Genv.genv_next G))).
-      * intros b H. right. exact H.
-      * apply (wf_fwd2 _ hd); [ intros b Hb Hr; apply Hb; left; right; exact Hr | ].
-        exact (wf_list_or m _ _ hd (W3 hd Hh0) (proj1 (W6 hd Hh0))).
-    + intros b o Ho'. destruct (OL hd _ Hh Ho') as (_ & Ho0). exact (proj2 (W6 hd Hh0) b o Ho0).
-  - destruct W7 as (Wsz & Wdp). split; [exact Wsz |].
-    (* the death plane: the step keeps every block off rl *)
-    apply (FfComplete.dp_lists_keep G m m' (rblk rl)); [| | | | exact Wdp].
-    + intros ch b z Hv Hb. exact (Hld ch b z Hv Hb).
-    + intros bp Hs. exact (proj1 (proj2 (W2 _ _ (or_introl eq_refl) Hs))).
-    + intros hd Hh. apply (wf_list_mono m (fun b => is_static G b \/ rblk rl b)); [| exact (W3 hd Hh)].
-      intros b Hr. right. exact Hr.
-    + intros hd b o Hh Hol.
-      destruct (W4 hd _ Hh Hol) as (b' & o' & E & _ & _ & Hr & _). injection E as <- _. exact Hr.
-Qed.
-
-Lemma floor_data_keep2 : forall gp, Wff G m gp SZ_SURFACE rl ->
-  floor_data G m -> floor_data G m'.
-Proof using Hnb Hperm Hld.
-  intros gp (W1 & W2 & W3 & W4 & _) FD h (hd & s & xv & zv & Hh & Hol & Hhit).
-  assert (Hp : forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
-            Plt bp (Mem.nextblock m) /\ ~ rblk rl bp)
-    by (intros id bp Hi Hs; destruct (W2 id bp Hi Hs) as (A & B & _); exact (conj A B)).
-  pose proof (floor_back2 hd Hp Hh) as Hh0.
-  assert (Hol0 : on_list m hd s).
-  { apply (ol_transfer_v m _ hd (W3 hd (floor_head_part _ _ _ Hh0)) m' s); [| exact Hol].
-    intros b z Hb Hv. apply Hld; [exact Hv |]. intros Hr. apply Hb. right. exact Hr. }
-  destruct (W4 hd s (floor_head_part _ _ _ Hh0) Hol0) as (b & o & -> & Hpl & _ & Hr & _).
-  apply FD. exists hd, (Vptr b o), xv, zv. split; [exact Hh0 |]. split; [exact Hol0 |].
-  apply (hit16_transfer m' m b o xv zv h); [| exact Hhit].
-  intros ch z. apply Hld; assumption.
-Qed.
-
-Lemma wblk_keep2 : forall rl' v n, wblk m rl' v n -> wblk m' rl' v n.
-Proof using Hnb Hperm Hld. intros rl' v n (b & o & -> & P & H). exists b, o. split; [reflexivity |]. split; [exact (plt_fwd _ P) | exact H]. Qed.
-End KEEP2.
-
 (* THE REBUILD over a frame: m' agrees with m off the regions (what a walk
    over ff_rl leaves), keeps the read set and only grew *)
 Theorem ffw_rebuild_off : forall m m' d gp',
   Ple (Genv.genv_next G) (Mem.nextblock m) -> ffw_facts m d -> floor_data G m ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
   (forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p) ->
-  (forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk (ff_rl_of bm d) b ->
-     Mem.load ch m' b z = Mem.load ch m b z) ->
+  keepR (ff_rl_of bm d) m m' ->
   (forall b, fw_gp d b <> None -> gp' b <> None) -> closed_by gp' m' ->
   ffw_kept d m m' -> ffw_surf_ok d m m' ->
   ffw m'.
@@ -905,8 +885,7 @@ Theorem ffw_keep_off : forall m m' d gp',
   Ple (Genv.genv_next G) (Mem.nextblock m) -> ffw_facts m d -> floor_data G m ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
   (forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p) ->
-  (forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk (ff_rl_of bm d) b ->
-     Mem.load ch m' b z = Mem.load ch m b z) ->
+  keepR (ff_rl_of bm d) m m' ->
   (forall b, fw_gp d b <> None -> gp' b <> None) -> closed_by gp' m' ->
   ffw_kept_s d m m' ->
   ffw m'.
@@ -1402,7 +1381,8 @@ Definition cam_w (G : genv) (m : mem) : Prop :=
        exists cb co, Mem.load Mint32 m bad (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr 36))) = Some (Vptr cb co)
          /\ Ple (Genv.genv_next G) cb
          /\ (forall ab bt ot, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab ->
-               Mem.load Mint32 m ab 8 = Some (Vptr bt ot) -> bt <> cb)
+               Mem.load Mint32 m ab 8 = Some (Vptr bt ot) -> bt <> cb \/ Ptrofs.unsigned ot + BUFSZ <= Ptrofs.unsigned co
+                 \/ Ptrofs.unsigned co + CAM_SZ <= Ptrofs.unsigned ot)
          /\ (exists n, Mem.load Mint8unsigned m cb (Ptrofs.unsigned co + 48) = Some (Vint n)
               /\ cut_ok n)
          /\ Ptrofs.unsigned co + CAM_SZ <= Ptrofs.max_unsigned
@@ -1474,7 +1454,8 @@ Lemma cam_w_cb : forall (G : genv) m, cam_w G m ->
        exists cb co, Mem.load Mint32 m bad (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr 36))) = Some (Vptr cb co)
          /\ Ple (Genv.genv_next G) cb
          /\ (forall ab bt ot, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab ->
-               Mem.load Mint32 m ab 8 = Some (Vptr bt ot) -> bt <> cb)
+               Mem.load Mint32 m ab 8 = Some (Vptr bt ot) -> bt <> cb \/ Ptrofs.unsigned ot + BUFSZ <= Ptrofs.unsigned co
+                 \/ Ptrofs.unsigned co + CAM_SZ <= Ptrofs.unsigned ot)
          /\ (exists n, Mem.load Mint8unsigned m cb (Ptrofs.unsigned co + 48) = Some (Vint n)
               /\ cut_ok n)
          /\ Ptrofs.unsigned co + CAM_SZ <= Ptrofs.max_unsigned
@@ -1545,19 +1526,16 @@ Definition lw_blk (G : genv) (m : mem) (b : block) : Prop :=
   lvl_sym G b \/ cam_sym G b \/ (exists co, cam_cb G m b co) \/ ablk G aud_ls_ids b.
 
 (* what a keeper must know of a lw_blk block: a level / camera / audio
-   global, or the Camera (past the globals, valid, not the animation
-   buffer) *)
+   global, or the Camera (past the globals, valid) *)
 Lemma lw_blk_cases : forall (G : genv) m b, lvl_w G m -> lw_blk G m b ->
   lvl_sym G b \/ cam_sym G b \/ ablk G aud_ls_ids b
-  \/ (Ple (Genv.genv_next G) b /\ Plt b (Mem.nextblock m)
-      /\ forall ab bt ot, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab ->
-           Mem.load Mint32 m ab 8 = Some (Vptr bt ot) -> bt <> b).
+  \/ (Ple (Genv.genv_next G) b /\ Plt b (Mem.nextblock m)).
 Proof.
   intros G m b LW [Hs | [Hs | [(co & ga & bad & o & Sg & Lg & Lc) | Hs]]];
     [ left; exact Hs | right; left; exact Hs | right; right; right | right; right; left; exact Hs ].
   destruct (cam_w_cb G m (lvl_w_cam G m LW) ga bad o Sg Lg) as (cb & co' & Lc' & Pg & Ab & (n & Ln & _) & _).
   rewrite Lc in Lc'. injection Lc' as <- <-.
-  split; [ exact Pg | split; [ | exact Ab ] ].
+  split; [ exact Pg | ].
   apply Mem.load_valid_access in Ln.
   exact (Mem.valid_access_valid_block _ _ _ _ (Mem.valid_access_implies _ _ _ _ _ _ Ln (perm_any_N _))).
 Qed.
@@ -1598,7 +1576,7 @@ Lemma lvl_rd_cases : forall (G : genv) m b, lvl_w G m ->
   \/ (forall id, Genv.find_symbol G id <> Some b).
 Proof.
   intros G m b LW [Hb | Hb].
-  - destruct (lw_blk_cases G m b LW Hb) as [(id & Hin & Hs) | [(id & Hin & Hs) | [(id & Hin & Hs) | (Pg & _ & _)]]].
+  - destruct (lw_blk_cases G m b LW Hb) as [(id & Hin & Hs) | [(id & Hin & Hs) | [(id & Hin & Hs) | (Pg & _)]]].
     + left. exists id. split; [ unfold lvl_rd_ids; apply in_or_app; left; exact Hin | exact Hs ].
     + left. exists id. split; [ unfold lvl_rd_ids, cam_rd_ids; apply in_or_app; right; apply in_or_app; left;
                                 apply in_or_app; left; exact Hin | exact Hs ].
@@ -1678,17 +1656,19 @@ Qed.
 
 (* cam_w reads gCurrentArea's cell, the camera blocks and gMarioAnimsBuf's
    buffer pointer *)
-Lemma cam_w_unch : forall (G : genv) m m',
+Lemma cam_w_unch_c : forall (G : genv) m m',
   (forall ga, Genv.find_symbol G level_update._gCurrentArea = Some ga ->
      Mem.load Mint32 m' ga 0 = Mem.load Mint32 m ga 0) ->
-  (forall b ch z, cam_sym G b \/ (exists co, cam_cb G m b co) -> Mem.load ch m' b z = Mem.load ch m b z) ->
+  (forall b ch z, cam_sym G b -> Mem.load ch m' b z = Mem.load ch m b z) ->
+  (* of the Camera only its cutscene cell is read (its block may hold the
+     animation buffer) *)
+  (forall cb co, cam_cb G m cb co ->
+     Mem.load Mint8unsigned m' cb (Ptrofs.unsigned co + 48) = Mem.load Mint8unsigned m cb (Ptrofs.unsigned co + 48)) ->
   (forall ab, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab ->
      Mem.load Mint32 m' ab 8 = Mem.load Mint32 m ab 8) ->
   area_w G m -> cam_w G m -> cam_w G m'.
 Proof.
-  intros G m m' UG U UA AW (C1 & C2 & (P1 & P2 & P3)).
-  assert (US : forall b ch z, cam_sym G b -> Mem.load ch m' b z = Mem.load ch m b z)
-    by (intros b ch z Hb; exact (U b ch z (or_introl Hb))).
+  intros G m m' UG US UC UA AW (C1 & C2 & (P1 & P2 & P3)).
   split; [ | split ].
   - intros b Hs. rewrite (US b Mint8unsigned 0 (cam_sym_of G camera._sObjectCutscene b ltac:(cam_in) Hs)).
     exact (C1 b Hs).
@@ -1703,8 +1683,7 @@ Proof.
     split; [ intros ab bt ot Sa La; rewrite (UA ab Sa) in La; exact (Ab ab bt ot Sa La) | ].
     split; [ | split; [ exact Sz | split ] ].
     + exists n. split; [ | exact Cn ].
-      rewrite (U cb Mint8unsigned _ (or_intror (ex_intro _ co (ex_intro _ ga (ex_intro _ bad
-                 (ex_intro _ o (conj Sg (conj Lg Lc)))))))).
+      rewrite (UC cb co (ex_intro _ ga (ex_intro _ bad (ex_intro _ o (conj Sg (conj Lg Lc)))))).
       exact Ln.
     + intros id k bs bp op Hin Hs Hl.
       assert (Hid : In id cam_ids).
@@ -1726,6 +1705,19 @@ Proof.
     + intros b Hs bb oo.
       rewrite (US b Mint32 0 (cam_sym_of G camera._gSecondCameraFocus b ltac:(cam_in) Hs)).
       exact (P3 b Hs bb oo).
+Qed.
+
+Lemma cam_w_unch : forall (G : genv) m m',
+  (forall ga, Genv.find_symbol G level_update._gCurrentArea = Some ga ->
+     Mem.load Mint32 m' ga 0 = Mem.load Mint32 m ga 0) ->
+  (forall b ch z, cam_sym G b \/ (exists co, cam_cb G m b co) -> Mem.load ch m' b z = Mem.load ch m b z) ->
+  (forall ab, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab ->
+     Mem.load Mint32 m' ab 8 = Mem.load Mint32 m ab 8) ->
+  area_w G m -> cam_w G m -> cam_w G m'.
+Proof.
+  intros G m m' UG U UA. apply (cam_w_unch_c G m m' UG); [ | | exact UA ].
+  - intros b ch z Hb. exact (U b ch z (or_introl Hb)).
+  - intros cb co Hc. exact (U cb _ _ (or_intror (ex_intro _ co Hc))).
 Qed.
 
 (* lvl_w reads only the lw_blk blocks (the lvl_ids globals, cam_ids and
@@ -1755,27 +1747,23 @@ Qed.
 
 (* lvl_w through a step that may change the audio blocks, given aud_w after
    (the cap music's load_sequence: AudioInv.ls_frame_ai gives it) *)
-Lemma lvl_w_unch_na : forall (G : genv) m m',
-  (forall b ch z, lw_blk G m b -> ~ ablk G aud_ls_ids b -> Mem.load ch m' b z = Mem.load ch m b z) ->
+Lemma lvl_w_unch_c : forall (G : genv) m m',
+  (forall b ch z, lvl_sym G b \/ cam_sym G b -> ~ ablk G aud_ls_ids b -> Mem.load ch m' b z = Mem.load ch m b z) ->
+  (forall cb co, cam_cb G m cb co ->
+     Mem.load Mint8unsigned m' cb (Ptrofs.unsigned co + 48) = Mem.load Mint8unsigned m cb (Ptrofs.unsigned co + 48)) ->
   (forall ab, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab ->
      Mem.load Mint32 m' ab 8 = Mem.load Mint32 m ab 8) ->
   aud_w G m' -> lvl_w G m -> lvl_w G m'.
 Proof.
-  intros G m m' U0 UA AD' ((L1 & LC) & L2 & (W1 & W2 & W3 & W4 & W5) & CW & AW & EW & CMW & _).
+  intros G m m' U0 UC UA AD' ((L1 & LC) & L2 & (W1 & W2 & W3 & W4 & W5) & CW & AW & EW & CMW & _).
   assert (CM' : cam_w G m').
-  { apply (cam_w_unch G m m'); [ | | exact UA | exact AW | exact CMW ].
+  { apply (cam_w_unch_c G m m'); [ | | exact UC | exact UA | exact AW | exact CMW ].
     - intros ga Sg. apply U0.
       + left. apply (lvl_sym_of G level_update._gCurrentArea ga); [ | exact Sg ].
         unfold lvl_ids; cbn [In]; auto 20.
       + apply (not_aud_sym G _ ga Sg). vm_compute. reflexivity.
-    - intros b ch z [Hb | Hb].
-      + apply U0; [ right; left; exact Hb | ].
-        destruct Hb as (id & Hin & Hs). exact (not_aud_sym G id b Hs (cam_ids_not_aud id Hin)).
-      + apply U0; [ right; right; left; exact Hb | ].
-        destruct Hb as (co & ga & bad & o & Sg & Lg & Lc).
-        destruct (cam_w_cb G m CMW ga bad o Sg Lg) as (cb & co' & Lc' & Pg & _).
-        rewrite Lc in Lc'. injection Lc' as <- <-.
-        intros (g & _ & Hs). pose proof (Genv.genv_symb_range _ _ Hs) as R. unfold Ple, Plt in *. lia. }
+    - intros b ch z Hb. apply U0; [ right; exact Hb | ].
+      destruct Hb as (id & Hin & Hs). exact (not_aud_sym G id b Hs (cam_ids_not_aud id Hin)). }
   assert (U' : forall id b, Genv.find_symbol G id = Some b -> In id lvl_ids -> forall ch z,
              Mem.load ch m' b z = Mem.load ch m b z)
     by (intros id b Hs Hin ch z;
@@ -1811,6 +1799,21 @@ Proof.
     + intros be Se. rewrite (U' _ be Se ltac:(unfold lvl_ids; cbn [In]; auto 20)). exact (proj2 EW be Se).
 Qed.
 
+Lemma lvl_w_unch_na : forall (G : genv) m m',
+  (forall b ch z, lw_blk G m b -> ~ ablk G aud_ls_ids b -> Mem.load ch m' b z = Mem.load ch m b z) ->
+  (forall ab, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab ->
+     Mem.load Mint32 m' ab 8 = Mem.load Mint32 m ab 8) ->
+  aud_w G m' -> lvl_w G m -> lvl_w G m'.
+Proof.
+  intros G m m' U0 UA AD' LW. apply (lvl_w_unch_c G m m'); [ | | exact UA | exact AD' | exact LW ].
+  - intros b ch z Hb. apply U0. destruct Hb as [Hb | Hb]; [ left; exact Hb | right; left; exact Hb ].
+  - intros cb co Hb. apply U0; [ right; right; left; exists co; exact Hb | ].
+    destruct Hb as (ga & bad & o & Sg & Lg & Lc).
+    destruct (cam_w_cb G m (lvl_w_cam G m LW) ga bad o Sg Lg) as (cb' & co' & Lc' & Pg & _).
+    rewrite Lc in Lc'. injection Lc' as <- <-.
+    intros (g & _ & Hs). pose proof (Genv.genv_symb_range _ _ Hs) as R. unfold Ple, Plt in *. lia.
+Qed.
+
 Lemma lvl_w_unch : forall (G : genv) m m',
   (forall b ch z, lw_blk G m b -> Mem.load ch m' b z = Mem.load ch m b z) ->
   (forall ab, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab ->
@@ -1837,55 +1840,54 @@ Proof.
   repeat (destruct Hin as [<- | Hin]; [reflexivity |]). destruct Hin.
 Qed.
 
-(* a frame that keeps every block off ffw's regions, and the animation
+(* a frame that keeps every cell off ffw's regions, and the animation
    buffer's pointer, keeps lvl_w.  The camera globals are no region (not
-   ffw_reg_ids, not Mario's state / object / buffer); the Camera is past
-   the globals and not the buffer (cam_w) *)
+   ffw_reg_ids, the globals and its bytes are off the buffer's (cam_w) *)
 Theorem lvl_w_keep_rl : forall (G : genv) bm m m' d, ffw_facts G bm m d ->
   (forall b, lvl_sym G b -> b <> bm) ->
   Genv.find_symbol G level_update._gMarioStates = Some bm ->
   (forall id b, Genv.find_symbol G id = Some b -> b <> fw_bt d) ->
   Ple (Genv.genv_next G) (Mem.nextblock m) ->
-  (forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk (ff_rl_of bm d) b ->
-     Mem.load ch m' b z = Mem.load ch m b z) ->
+  keepR (ff_rl_of bm d) m m' ->
   Mem.load Mint32 m' (fw_ab d) 8 = Mem.load Mint32 m (fw_ab d) 8 ->
   lvl_w G m -> lvl_w G m'.
 Proof.
   intros G bm m m' d F Hne Hbm Hbt Hgn OFF K8 LW.
   pose proof (ff_S5 _ _ _ _ F) as S5. pose proof (ff_Lb _ _ _ _ F) as Lb.
   pose proof (ff_Spool _ _ _ _ F) as Sp.
-  apply (lvl_w_unch G m m'); [ | intros ab Sa; rewrite S5 in Sa; injection Sa as <-; exact K8 | exact LW ].
-  intros b ch z Hb. destruct (lw_blk_cases G m b LW Hb) as [Hs | [Hs | [Hs | (Pg & Pn & Ab)]]].
-  - apply OFF.
+  assert (GD : forall id1 id2 b1 b2, Genv.find_symbol G id1 = Some b1 -> Genv.find_symbol G id2 = Some b2 ->
+                 Pos.eqb id1 id2 = false -> b1 <> b2).
+  { intros id1 id2 b1 b2 H1 H2 E. apply (Genv.global_addresses_distinct G (id1 := id1) (id2 := id2)); [ | exact H1 | exact H2 ].
+    intros ->. rewrite Pos.eqb_refl in E. discriminate E. }
+  assert (GK : forall id b ch z, Genv.find_symbol G id = Some b -> ~ rblk (ff_rl_of bm d) b ->
+                 Mem.load ch m' b z = Mem.load ch m b z).
+  { intros id b ch z Hs NR. apply OFF; [ | exact (roff_nblk _ _ _ _ NR) ].
+    exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hs) Hgn). }
+  assert (NS : forall id b, Genv.find_symbol G id = Some b ->
+                 existsb (Pos.eqb id) ffw_reg_ids = false /\ Pos.eqb id level_update._gMarioStates = false
+                 /\ Pos.eqb id object_list_processor._gObjectPool = false -> ~ rblk (ff_rl_of bm d) b).
+  { intros id b Hs (E1 & E2 & E3).
+    exact (ffw_rl_not_sym G bm m d _ b F Hs E1 (GD _ _ _ _ Hs Hbm E2) (GD _ _ _ _ Hs Sp E3) (Hbt _ _ Hs)). }
+  apply (lvl_w_unch_c G m m');
+    [ | | intros ab Sa; rewrite S5 in Sa; injection Sa as <-; exact K8 | | exact LW ].
+  - intros b ch z [Hs | Hs] _.
     + pose proof (lvl_sym_ids _ _ Hs) as (id & _ & Hs').
-      exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hs') Hgn).
-    + exact (ffw_lvl_not_rl G bm m d b F Hne Hs).
-  - assert (GD : forall id1 id2 b1 b2, Genv.find_symbol G id1 = Some b1 -> Genv.find_symbol G id2 = Some b2 ->
-                   Pos.eqb id1 id2 = false -> b1 <> b2).
-    { intros id1 id2 b1 b2 H1 H2 E. apply (Genv.global_addresses_distinct G (id1 := id1) (id2 := id2)); [ | exact H1 | exact H2 ].
-      intros ->. rewrite Pos.eqb_refl in E. discriminate E. }
-    destruct Hs as (id & Hin & Hs'). destruct (cam_ids_ok id Hin) as (E1 & E2 & E3).
-    apply OFF; [ exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hs') Hgn) | ].
-    apply (ffw_rl_not_sym G bm m d _ b F Hs'); [ exact E1
-      | exact (GD _ _ _ _ Hs' Hbm E2)
-      | exact (GD _ _ _ _ Hs' Sp E3)
-      | exact (Hbt _ _ Hs') ].
-  - assert (GD : forall id1 id2 b1 b2, Genv.find_symbol G id1 = Some b1 -> Genv.find_symbol G id2 = Some b2 ->
-                   Pos.eqb id1 id2 = false -> b1 <> b2).
-    { intros id1 id2 b1 b2 H1 H2 E. apply (Genv.global_addresses_distinct G (id1 := id1) (id2 := id2)); [ | exact H1 | exact H2 ].
-      intros ->. rewrite Pos.eqb_refl in E. discriminate E. }
-    destruct Hs as (id & Hin & Hs'). destruct (aud_ids_ok id Hin) as (E1 & E2 & E3).
-    apply OFF; [ exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hs') Hgn) | ].
-    apply (ffw_rl_not_sym G bm m d _ b F Hs'); [ exact E1
-      | exact (GD _ _ _ _ Hs' Hbm E2)
-      | exact (GD _ _ _ _ Hs' Sp E3)
-      | exact (Hbt _ _ Hs') ].
-  - apply OFF; [ exact Pn | ].
-    assert (NG : forall id, Genv.find_symbol G id <> Some b).
+      exact (GK id b ch z Hs' (ffw_lvl_not_rl G bm m d b F Hne Hs)).
+    + destruct Hs as (id & Hin & Hs'). exact (GK id b ch z Hs' (NS id b Hs' (cam_ids_ok id Hin))).
+  - intros cb co (ga & bad & o & Sg & Lg & Lc).
+    destruct (cam_w_cb G m (lvl_w_cam G m LW) ga bad o Sg Lg) as (cb' & co' & Lc' & Pg & Ab & (n & Ln & _) & _).
+    rewrite Lc in Lc'. injection Lc' as <- <-.
+    assert (NG : forall id, Genv.find_symbol G id <> Some cb).
     { intros id Hs. pose proof (Genv.genv_symb_range _ _ Hs) as R. unfold Ple, Plt in *. lia. }
-    apply (ffw_rl_not G bm m d b F).
-    + intros ->. exact (NG _ Hbm).
-    + intros ->. exact (NG _ Sp).
-    + intros E. exact (Ab _ _ _ S5 Lb (eq_sym E)).
-    + intros id _. exact (NG id).
+    apply OFF.
+    + apply Mem.load_valid_access in Ln.
+      exact (Mem.valid_access_valid_block _ _ _ _ (Mem.valid_access_implies _ _ _ _ _ _ Ln (perm_any_N _))).
+    + apply (ffw_roff_of G bm m d cb _ _ F).
+      * intros ->. exact (NG _ Hbm).
+      * intros ->. exact (NG _ Sp).
+      * destruct (Ab _ _ _ S5 Lb) as [E | R]; [ left; intros X; exact (E (eq_sym X)) | right ].
+        unfold CAM_SZ in R. cbn [size_chunk]. lia.
+      * intros id _. exact (NG id).
+  - apply (aud_w_unch G m m'); [ | exact (lvl_w_aud G m LW) ].
+    intros b ch z (id & Hin & Hs'). exact (GK id b ch z Hs' (NS id b Hs' (aud_ids_ok id Hin))).
 Qed.

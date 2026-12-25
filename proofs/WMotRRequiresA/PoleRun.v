@@ -30,7 +30,7 @@ From SM64.Proofs Require Import Interp.SymExec2 Interp.LinkGenv MarioModel.Linke
   MarioModel.OsDmaFloor MarioModel.MathGeomGated HeightInvariant HeightMoveCatalog WMotRLevel WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import FloorHeight FloorExec AirXc AirRun AirMatch SmaXc
   ExtInert SndXc FfClass AirStart FfKeepCheck RetOk FfRun AhwRun KbRun WithGe
-  PoleXc PoleClass PoleKeep PoleSound FfWorld FpWalk.
+  PoleXc PoleClass PoleKeep PoleSound FfWorld FpWalk AnimData.
 Import ListNotations.
 
 Module AUT := mario_actions_automatic.
@@ -84,7 +84,9 @@ Definition pc0P : list fact :=
    Fworld (Sptr RSIN Ptrofs.zero) Ptrofs.modulus;
    Fworld (Sptr RAR Ptrofs.zero) 4;
    Fworld (Sptr RLV Ptrofs.zero) 2;
-   Fuser kB [Sinit RLD 8 Mint32; Sptr RBUF Ptrofs.zero];
+   Fuser kB [Sinit RLD 8 Mint32; Sptr RBUF Ptrofs.zero; Sinit RLD 0 Mint32];
+   (* the DMA table (gMarioAnimsBuf.dmaTable) is world memory *)
+   Fworld (Sinit RLD 0 Mint32) TABSZ;
    Fuser kP [init_cell kvP RO POLEPOS_OFF Mfloat32];
    Fuser kS (Sinit RM (AirRun.fo g mario._MarioState mario._floor) Mint32 :: wargs R0P);
    (* m->controller: a world object (act_holding_pole reads its stick) *)
@@ -103,7 +105,7 @@ Definition ufP (m0 : mem) (gp : meminj) : positive -> list (option val) -> Prop 
       | _ => False
       end
     else if Pos.eqb k kB then
-      exists b o o2, vs = [Some (Vptr b o); Some (Vptr b o2)] /\ Ptrofs.unsigned o + 24 <= Ptrofs.modulus
+      sma_uf g m0 vs
     else if Pos.eqb k kL then
       match vs with
       | [Some (Vsingle h); Some yv] => HPi (Hit_at g m0) (ycast yv) h
@@ -181,7 +183,7 @@ Proof. intros vs H. exact H. Qed.
 Lemma ufP_kS_out : forall vs, uf kS vs -> surf_on G m0 vs.
 Proof. intros vs H. exact H. Qed.
 Lemma ufP_kB : forall vs, uf kB vs ->
-  exists b o o2, vs = [Some (Vptr b o); Some (Vptr b o2)] /\ Ptrofs.unsigned o + 24 <= Ptrofs.modulus.
+  sma_uf G m0 vs.
 Proof. intros vs H. exact H. Qed.
 Lemma ufP_kL_in : forall h yv, HPi (Hit_at G m0) (ycast yv) h -> uf kL [Some (Vsingle h); Some yv].
 Proof. intros h yv A. exact A. Qed.

@@ -117,7 +117,7 @@ Proof. intros vs H. exact H. Qed.
 Lemma uf_kM_k_out : forall vs, uf kM vs -> MV vs.
 Proof. intros vs H. exact H. Qed.
 Lemma uf_kB_k : forall vs, uf kB vs ->
-  exists b o o2, vs = [Some (Vptr b o); Some (Vptr b o2)] /\ Ptrofs.unsigned o + 24 <= Ptrofs.modulus.
+  sma_uf G m0 vs.
 Proof. intros vs H. exact H. Qed.
 
 Lemma uf_kX_k : forall v, FfBox.s16box v -> uf kX [Some v].
