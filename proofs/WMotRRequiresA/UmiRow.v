@@ -1,8 +1,8 @@
 (* ======================================================================= *)
 (* UmiRow (GOAL 2, 2026-12-24): NaSplit's open row for                     *)
-(* update_mario_inputs, and its companion slot_row, PROVED from one more   *)
-(* fact at the call's start: SquishData.sq_data (every floor / ceiling hit *)
-(* of the loaded terrain is one of WMotR's own triangles).                 *)
+(* update_mario_inputs, and its companion slot_row, PROVED.  They rest on  *)
+(* SquishData.sq_data (every floor / ceiling hit of the loaded terrain is  *)
+(* one of WMotR's own triangles), which FfWorld.ffw carries (ffw_sq).      *)
 (*                                                                         *)
 (* GeoSquish.umi_squish reads the real body; this file rebuilds the frame  *)
 (* world (FrameSplit.fworld) around it.  The call changes                  *)
@@ -13,9 +13,7 @@
 (* and nothing else (umi_ld).  HoleX.HOLEX does the same for a call that   *)
 (* leaves pos, floor, ceil and input alone; section REB is its variant for *)
 (* the new floor / ceiling / input values.                                  *)
-(*   umi_row_sq   the row and the slot row, given sq_data; sq_data holds    *)
-(*                after the call too.                                       *)
-(* The row in NaSplit.na_open stays assumed: fworld does not carry sq_data. *)
+(*   umi_row      the row and the slot row (NaSplit uses it).               *)
 (* ======================================================================= *)
 
 From Coq Require Import ZArith List Lia Bool Relations.
@@ -50,7 +48,7 @@ Theorem ffw_rebuild_in : forall G bm m m' d gp' i,
   Ple (Genv.genv_next G) (Mem.nextblock m') ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
   (forall b, fw_gp d b <> None -> gp' b <> None) -> closed_by gp' m' ->
-  Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> AirMatch.floor_data G m' ->
+  Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> world_data G m' ->
   (forall z ch, In (z, ch) ffw_bm_cells -> z <> 2 -> Mem.load ch m' bm z = Mem.load ch m bm z) ->
   Mem.load Mint32 m' (fw_ab d) 8 = Mem.load Mint32 m (fw_ab d) 8 ->
   (forall ch z, Mem.load ch m' (fw_bo d) z = Mem.load ch m (fw_bo d) z) ->
@@ -94,7 +92,7 @@ Notation xgl := (HoleX.xgl lp UG).
 Variables (m m' : mem) (d : ffw_wit).
 Hypothesis Hgn : Ple (Genv.genv_next ge) (Mem.nextblock m).
 Hypothesis F : ffw_facts ge bm m d.
-Hypothesis FD : AirMatch.floor_data ge m.
+Hypothesis FD : world_data ge m.
 Notation bo := (fw_bo d).
 Notation oo := (fw_oo d).
 Notation rl := (ff_rl_of bm d).
@@ -463,19 +461,18 @@ Lemma ib_and : forall K k m i, UmiFoot.ib bm K m -> Int.not K = k ->
   Mem.load Mint16unsigned m bm 2 = Some (Vint i) -> Int.and i k = Int.zero.
 Proof. intros K k m i H <- L. exact (H i L). Qed.
 
-Theorem umi_row_sq : forall fd v, resolves lp mario._update_mario_inputs fd ->
-  forall m t m' vr c, mem_ok_lp bm MWF m -> fworld lp bm m -> SquishData.sq_data ge m ->
+Theorem umi_row : forall fd v, resolves lp mario._update_mario_inputs fd ->
+  forall m t m' vr c, mem_ok_lp bm MWF m -> fworld lp bm m ->
     pre_of lp bm mario._update_mario_inputs v m -> mem_ok_lp bm MWF m' ->
     read_cells bm m c -> budget_ok c -> eval_funcall function_entry2 ge m fd [v] t m' vr ->
     (fworld lp bm m' /\ (exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c')
      /\ post_of bm mario._update_mario_inputs m' vr)
-    /\ (coll_slots bm m -> mpi_in bm m')
-    /\ SquishData.sq_data ge m'.
+    /\ (coll_slots bm m -> mpi_in bm m').
 Proof.
-  intros fd v Hr m t m' vr c Hok Hw SQ (Hgv & _) Hok' Hc Hb Hev.
+  intros fd v Hr m t m' vr c Hok Hw (Hgv & _) Hok' Hc Hb Hev.
   pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_mario lp H12) UmiFoot.dm_umi Hr) as ->.
   pose proof Hw as (_ & HWd & _ & Had & Hf & _ & HAW & HL).
-  pose proof Hf as (Hgn & (d & F) & FD).
+  pose proof Hf as (Hgn & (d & F) & FD). pose proof (proj2 FD) as SQ.
   assert (Hbm : Genv.find_symbol ge level_update._gMarioStates = Some bm).
   { destruct HAW as (? & ? & ? & ? & ? & ? & ? & ? & ? & B & _). do 20 (destruct B as (_ & B)). exact B. }
   destruct (umi_ptr _ _ _ _ _ Hev) as (b0 & o0 & ->).
@@ -495,7 +492,7 @@ Proof.
   destruct (GeoSquish.geo_in_fw lp bm m d c F HL ltac:(exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 HWd))))))) Hc Hb)
     as (Gi & Dg).
   destruct (GeoSquish.umi_squish lp H12 bm Hbm m d _ _ _ _ t m' vr F SQ Cok Dg Gi Hev)
-    as ((IS & IA & IT & IG) & _ & SQ' & (inp & Li) & m1 & m2 & Fp & _ & Wf1 & _ & HE & Fs).
+    as ((IS & IA & IT & IG) & _ & _ & (inp & Li) & m1 & m2 & Fp & _ & Wf1 & _ & HE & Fs).
   destruct HE as (ma & xv & zv & hf & hc & (Sj & _) & P & Q & WLa & C).
   assert (Vbm : Plt bm (Mem.nextblock m)) by exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hbm) Hgn).
   pose proof Fp as (_ & N1 & P1). pose proof Sj as (_ & Pj). pose proof Fs as (_ & N2 & P2).
@@ -604,7 +601,7 @@ Proof.
   assert (INn : exists i, Mem.load Mint16unsigned m' bm 2 = Some (Vint i) /\ Int.and i (Int.repr 2178) = Int.zero)
     by (exists inp; split; [exact Li | exact (ib_and _ _ _ _ IA eq_refl Li)]).
   assert (FD1 : AirMatch.floor_data ge m1).
-  { apply (floor_data_keep2 ge m m1 (ff_rl_of bm d)) with (gp := fw_gp d);
+  { refine (proj1 (_ : world_data ge m1)). apply (floor_data_keep2 ge m m1 (ff_rl_of bm d)) with (gp := fw_gp d);
       [rewrite N1; apply Ple_refl | intros b o k p _ H; apply P1; exact H | | exact (ff_W _ _ _ _ F) | exact FD].
     intros ch b z _ N. apply H1. intros E. exfalso. exact (NRm b _ _ N E). }
   destruct (budget_rng c Hb) as (Ry & Rg).
@@ -614,7 +611,7 @@ Proof.
   assert (Lh' : Mem.load Mfloat32 m' bm 112 = Some (Vsingle hf)) by (rewrite H3m by (split; reflexivity); exact Lfh).
   pose proof (KM lp bm Hbm m m' Hgn LD) as KMm.
   pose proof (KO lp bm m m' d Hgn F LD) as KOm.
-  split; [| split; [| exact SQ']].
+  split.
   2: { intros HCS. split; [exact (ux_slots lp bm Hbm m m' d Hgn F LD HCS) |].
        intros y9 fh9 L1 L2. change OFS_POSY with 64 in L1. change OFS_FLOORH with 112 in L2.
        rewrite Ly' in L1. rewrite Lh' in L2. injection L1 as <-. injection L2 as <-. exact SLK. }

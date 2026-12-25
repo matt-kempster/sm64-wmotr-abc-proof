@@ -354,7 +354,7 @@ Proof.
                   [Vptr (e_blk E RM) (Ptrofs.add (e_base E RM) Ptrofs.zero)] t m' vres).
   { unfold E; epl. rewrite Ptrofs.add_zero. exact EV. }
   assert (IR0 : InRange c0) by exact (proj1 Hbud).
-  destruct (Hfin yc Hyc m gp GPO MCg FD E t m' vres c0 EO PC EV' ltac:(exact RC) IR0)
+  destruct (Hfin yc Hyc m gp GPO MCg (proj1 FD) E t m' vres c0 EO PC EV' ltac:(exact RC) IR0)
     as (E' & gs & X & MM & FK & RT & KC & c2 & RC2 & RM2 & Hac2).
   (* the kept cannon cells *)
   assert (KU : forall z ch, In (RU, z, ch) (cannon_cells RM RU) ->

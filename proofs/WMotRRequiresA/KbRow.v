@@ -588,7 +588,7 @@ Proof.
     rewrite Ptrofs.unsigned_zero, Z.add_0_l, Ptrofs.add_zero. exact LBS. }
   assert (EOT : env_ok G NBF (R0F G) gtabM kv m gp E)
     by (apply env_M; [exact EOV | vm_compute; reflexivity | reflexivity | exact SFA]).
-  destruct (Hfin m gp GPO MCg FD Hgn E m' vres c0 EO EOT PC (Hpcx m gp E c0 RC Hbud Hfr Hpx eq_refl eq_refl (ex_intro _ inp Li)) eq_refl EV ltac:(exact RC) Hbud FRO0)
+  destruct (Hfin m gp GPO MCg (proj1 FD) Hgn E m' vres c0 EO EOT PC (Hpcx m gp E c0 RC Hbud Hfr Hpx eq_refl eq_refl (ex_intro _ inp Li)) eq_refl EV ltac:(exact RC) Hbud FRO0)
     as (E' & gs & X & MM & FK & BX1 & RT & c2 & RC2 & MV).
   (* ---- the walk's outcome, in terms of the blocks ---- *)
   set (RL0 := ff_rl bm bo oo bfi bmiss bcalls ab bt ot biom bmq brm blk bpc bsr bsrc bsms bbs bfa) in *.

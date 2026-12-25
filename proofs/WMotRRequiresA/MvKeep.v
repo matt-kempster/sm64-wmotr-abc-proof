@@ -408,7 +408,7 @@ Qed.
 Theorem ffw_rebuild_thr : forall G bm m m' d gp',
   ffw_facts G bm m d ->
   Ple (Genv.genv_next G) (Mem.nextblock m) ->
-  floor_data G m ->
+  world_data G m ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
   (forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p) ->
   keepR (ff_rl_of bm d) m m' ->

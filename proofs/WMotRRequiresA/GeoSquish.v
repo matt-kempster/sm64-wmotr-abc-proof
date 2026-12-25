@@ -1403,7 +1403,7 @@ Proof.
   pose proof (stp_wff G bm (FfWorld.fw_gp d) rl Hsr Hbr _ _ _ S W) as W1.
   assert (SQ1 : sq_data G m1)
     by exact (sq_data_keep2 G m m1 rl (FfWorld.fw_gp d)
-                (fun ch b z Hv N => stp_nr G bm rl Hsr Hbr _ _ _ ch b z S Hv N) (proj2 W) (proj1 W) SQ).
+                (fun ch b z Hv N => stp_nr G bm rl Hsr Hbr _ _ _ ch b z S Hv (FfWorld.allptr_nblk _ _ _ _ (proj1 W) N)) (proj2 W) SQ).
   assert (D1 : UmiSplit.dbg_off lp m1).
   { intros b Hs. destruct (dbg_nb lp bm Hbm b Hs) as (Nb & Ns).
     rewrite (stp_ld G bm _ _ _ Mint8signed b 0 S (ld_vb _ _ _ _ _ (Hd b Hs))

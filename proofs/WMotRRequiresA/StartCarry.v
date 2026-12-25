@@ -503,7 +503,7 @@ Section CARRY.
         Lemma W2 : FloorExec.Wff G m2 (fw_gp d) SZ_SURFACE (ff_rl_of bm d).
         Proof. exact (Wff_keep2 G m m2 _ Hnb Hperm Hld2 _ _ (fun b H => H) (ff_W _ _ _ _ F)). Qed.
 
-        Lemma FD2 : AirMatch.floor_data G m -> AirMatch.floor_data G m2.
+        Lemma FD2 : world_data G m -> world_data G m2.
         Proof. exact (floor_data_keep2 G m m2 _ Hnb Hperm Hld2 _ (ff_W _ _ _ _ F)). Qed.
 
         Lemma HC2 : closed_by (fw_gp d) m2.

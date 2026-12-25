@@ -226,7 +226,7 @@ Section NK.
     ffw_facts G bm m d ->
     Ple (Genv.genv_next G) (Mem.nextblock m') ->
     syms_mapped G gp' -> closed_by gp' m' ->
-    Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> floor_data G m' ->
+    Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> world_data G m' ->
     ffw_kept bm d m m' -> ffw_surf_ok G bm d m m' ->
     ffw G bm m'.
   Proof.

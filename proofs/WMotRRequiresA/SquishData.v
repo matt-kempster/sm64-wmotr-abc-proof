@@ -36,8 +36,8 @@
 (*     (or emptied) over unchanged surfaces; instances sq_data_keep2 (the  *)
 (*     footprint keepers' shape, FfWorld.floor_data_keep2's hypotheses) and *)
 (*     sq_data_clear (clear_dynamic_surfaces' NULL heads, ClearKeep's K3). *)
-(* NOT on the invariant yet (see SKILL.md 2026-12-06 SQ_DATA): adding it   *)
-(* to ffw makes every open row that keeps Phi / fworld keep it too.         *)
+(* On the invariant since 2026-12-25: FfWorld.ffw's third conjunct is       *)
+(* FfWorld.world_data = floor_data and sq_data (accessor ffw_sq).           *)
 (* ======================================================================= *)
 
 From Coq Require Import ZArith List Bool Reals Lra Lia.
@@ -46,8 +46,8 @@ From Flocq Require Import Binary Bits Defs Raux Zaux Generic_fmt FLT.
 From SM64.Generated Require mario surface_collision.
 From SM64.Proofs Require Import HeightInvariant.
 From SM64.Proofs.WMotRRequiresA Require Import HeightFloatSteps FloorList FloorHeight FloorBound
-  FloorExec SquishGap CeilPair.
-From SM64.Proofs.WMotRRequiresA Require CeilHeight CeilFind FfWorld.
+  FloorExec RegRange SquishGap CeilPair.
+From SM64.Proofs.WMotRRequiresA Require CeilHeight CeilFind.
 Import ListNotations.
 
 Local Transparent Float32.sub Float32.cmp Float32.compare.
@@ -293,12 +293,20 @@ End GUARD.
 (*    surfaces.                                                            *)
 (* ---------------------------------------------------------------------- *)
 
-Lemma stat_flag_transfer : forall M mb b o,
-    (forall ch z, Mem.load ch M b z = Mem.load ch mb b z) ->
+Lemma stat_flag_same : forall M mb b o, same_surf mb M b o ->
     stat_flag mb (Vptr b o) -> stat_flag M (Vptr b o).
 Proof.
   intros M mb b o F Hs i (bs & os & E & L). injection E as <- <-.
-  apply Hs. exists b, o. split; [reflexivity |]. cbn [Mem.loadv] in *. rewrite <- F. exact L.
+  apply Hs. exists b, o. split; [reflexivity |]. cbn [Mem.loadv] in *.
+  rewrite F in L by (unfold SURFB, SF_FLAGS; cbn; lia). exact L.
+Qed.
+Lemma fcl_hit_same : forall M mb b o xv zv h, same_surf mb M b o ->
+    fcl_hit16 M (Vptr b o) xv zv h -> fcl_hit16 mb (Vptr b o) xv zv h.
+Proof.
+  intros M mb b o xv zv h F ((bs & os & X & Z0 & x1 & z1 & x2 & z2 & x3 & z3 & nx & ny & nz & oo & Es & R) & S).
+  injection Es as <- <-. cbn [Mem.loadv] in R.
+  repeat rewrite F in R by (unfold SURFB; cbn; lia). split; [| exact S].
+  exists b, o, X, Z0, x1, z1, x2, z2, x3, z3, nx, ny, nz, oo. split; [reflexivity |]. exact R.
 Qed.
 
 Lemma ffl_hit16_ptr : forall m s xv zv h, ffl_hit16 m s xv zv h -> exists b o, s = Vptr b o.
@@ -308,12 +316,12 @@ Proof. intros m s xv zv h ((bs & os & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ 
 
 (* THE GENERIC KEEPER: every head of m2 is an old head or NULL, every
    m2-list from an old head is an m-list, and listed surfaces are unchanged *)
-Theorem sq_data_back : forall ge m m2,
+Theorem sq_data_back_s : forall ge m m2,
   (forall hd, floor_head ge m2 hd -> floor_head ge m hd \/ hd = Vint Int.zero) ->
   (forall hd, ceil_head ge m2 hd -> ceil_head ge m hd \/ hd = Vint Int.zero) ->
   (forall hd s, part_head ge m hd -> on_list m2 hd s -> on_list m hd s) ->
   (forall hd b o, part_head ge m hd -> on_list m hd (Vptr b o) ->
-     forall ch z, Mem.load ch m2 b z = Mem.load ch m b z) ->
+     same_surf m m2 b o) ->
   sq_data ge m -> sq_data ge m2.
 Proof.
   intros ge m m2 HF HC HL HS (SF & SC). split.
@@ -324,9 +332,9 @@ Proof.
     destruct (ffl_hit16_ptr _ _ _ _ _ Hhit) as (b & o & ->).
     pose proof (HS hd b o Hp Hol0) as U.
     assert (Hhit0 : ffl_hit16 m (Vptr b o) (Vint X) (Vint Z) h)
-      by (apply (hit16_transfer m2 m b o); [exact U | exact Hhit]).
+      by (apply (hit16_same m2 m b o); [exact U | exact Hhit]).
     destruct (SF hd _ X Z h Hh0 Hol0 Hhit0) as [(Hs & Hi) | Hi]; [left | right; exact Hi].
-    split; [| exact Hi]. apply (stat_flag_transfer m2 m b o U Hs).
+    split; [| exact Hi]. apply (stat_flag_same m2 m b o U Hs).
   - intros hd s X Z h Hh Hol Hhit.
     destruct (HC hd Hh) as [Hh0 | ->]; [| inversion Hol].
     pose proof (ceil_head_part _ _ _ Hh0) as Hp.
@@ -334,9 +342,22 @@ Proof.
     destruct (fcl_hit16_ptr _ _ _ _ _ Hhit) as (b & o & ->).
     pose proof (HS hd b o Hp Hol0) as U.
     assert (Hhit0 : fcl_hit16 m (Vptr b o) (Vint X) (Vint Z) h)
-      by (apply (fcl_hit_transfer m2 m b o); [exact U | exact Hhit]).
+      by (apply (fcl_hit_same m2 m b o); [exact U | exact Hhit]).
     destruct (SC hd _ X Z h Hh0 Hol0 Hhit0) as [(Hs & Hi) | Hi]; [left | right; exact Hi].
-    split; [| exact Hi]. apply (stat_flag_transfer m2 m b o U Hs).
+    split; [| exact Hi]. apply (stat_flag_same m2 m b o U Hs).
+Qed.
+
+(* ... with the surfaces' whole blocks unchanged *)
+Theorem sq_data_back : forall ge m m2,
+  (forall hd, floor_head ge m2 hd -> floor_head ge m hd \/ hd = Vint Int.zero) ->
+  (forall hd, ceil_head ge m2 hd -> ceil_head ge m hd \/ hd = Vint Int.zero) ->
+  (forall hd s, part_head ge m hd -> on_list m2 hd s -> on_list m hd s) ->
+  (forall hd b o, part_head ge m hd -> on_list m hd (Vptr b o) ->
+     forall ch z, Mem.load ch m2 b z = Mem.load ch m b z) ->
+  sq_data ge m -> sq_data ge m2.
+Proof.
+  intros ge m m2 HF HC HL HS. apply (sq_data_back_s ge m m2 HF HC HL).
+  intros hd b o Hp Ho ch d _ _. exact (HS hd b o Hp Ho ch _).
 Qed.
 
 Lemma ol_back_v : forall mb (W : block -> Prop) hd, wf_list mb W hd ->
@@ -352,12 +373,12 @@ Proof.
 Qed.
 
 (* (a) the footprint keepers' shape (FfWorld.floor_data_keep2: memory
-   agrees off the regions rl on old blocks; the partition is Wff) *)
+   agrees off the regions rl, by byte range, on old blocks; the partition
+   is Wff) *)
 Section KEEP2.
   Variables (G : genv) (m m' : mem) (rl : list (option val)) (gp : meminj).
-  Hypothesis Hld : forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk rl b -> Mem.load ch m' b z = Mem.load ch m b z.
-  Hypothesis W : Wff G m gp FfWorld.SZ_SURFACE rl.
-  Hypothesis Hap : FfWorld.allptr rl.
+  Hypothesis Hld : keepR rl m m'.
+  Hypothesis W : Wff G m gp 48 rl.
 
   Lemma Wp : forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
     Plt bp (Mem.nextblock m) /\ ~ rblk rl bp.
@@ -367,18 +388,17 @@ Section KEEP2.
 
   Theorem sq_data_keep2 : sq_data G m -> sq_data G m'.
   Proof.
-    pose proof W as (_ & _ & W3 & W4 & _).
-    apply (sq_data_back G m m').
+    pose proof W as (_ & _ & W3 & _).
+    apply (sq_data_back_s G m m').
     - intros hd (id & bp & z & x & Hin & Hs & Hz & Hx & Hl). left. exists id, bp, z, x.
       do 4 (split; [assumption |]). cbn [Mem.loadv] in *.
-      destruct (Wp id bp Hin Hs) as (P & R). rewrite Hld in Hl by assumption. exact Hl.
+      destruct (Wp id bp Hin Hs) as (P & R). rewrite (Hld _ _ _ P (roff_nblk _ _ _ _ R)) in Hl. exact Hl.
     - intros hd (id & bp & z & x & Hin & Hs & Hz & Hx & Hl). left. exists id, bp, z, x.
       do 4 (split; [assumption |]). cbn [Mem.loadv] in *.
-      destruct (Wp id bp Hin Hs) as (P & R). rewrite Hld in Hl by assumption. exact Hl.
-    - intros hd s Hp Ho. apply (ol_back_v m _ hd (FfWorld.wf_off_ptr m rl hd Hap (W3 hd Hp)) m' s); [| exact Ho].
-      intros b z Hb Hv. exact (Hld _ b z Hv Hb).
-    - intros hd b o Hp Ho ch z. destruct (W4 hd _ Hp Ho) as (b' & o' & E & Hpl & _ & Hr & _).
-      injection E as <- <-. apply Hld; [exact Hpl | exact (FfWorld.allptr_nblk _ _ _ _ Hap Hr)].
+      destruct (Wp id bp Hin Hs) as (P & R). rewrite (Hld _ _ _ P (roff_nblk _ _ _ _ R)) in Hl. exact Hl.
+    - intros hd s Hp Ho. exact (wf_off_back rl m m' hd s Hld (W3 hd Hp) Ho).
+    - intros hd b o Hp Ho. destruct (Wff_surf _ _ _ _ _ W hd _ Hp Ho) as (b' & o' & E & Hpl & Ro & Hr).
+      injection E as <- <-. exact (same_surf_keep rl m m' b o Hld Hpl Ro Hr).
   Qed.
 End KEEP2.
 
@@ -390,7 +410,7 @@ Section CLEAR.
   Hypothesis Hld : forall ch b z, b <> bx -> Mem.load ch m2 b z = Mem.load ch m b z.
   Hypothesis Hbx : forall z v, Mem.load Mint32 m2 bx z = Some v ->
     Mem.load Mint32 m bx z = Some v \/ v = Vint Int.zero.
-  Hypothesis W : Wff G m gp FfWorld.SZ_SURFACE rl.
+  Hypothesis W : Wff G m gp 48 rl.
 
   Lemma dyn_ne : forall b, ~ Plt b (Genv.genv_next G) -> b <> bx.
   Proof. intros b H ->. exact (H (Genv.genv_symb_range _ _ Sbx)). Qed.

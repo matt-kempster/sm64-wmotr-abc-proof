@@ -211,7 +211,7 @@ Section SI.
     intros ch b z Hv R. exact (KR ch b z Hv (proj2 (proj1 (roff_app vs SIR b z _ Logic.I) R))).
   Qed.
 
-  Lemma floor_data_si : forall gp vs, Wff G m gp SZ_SURFACE vs -> floor_data G m -> floor_data G m2.
+  Lemma floor_data_si : forall gp vs, Wff G m gp SZ_SURFACE vs -> world_data G m -> world_data G m2.
   Proof.
     intros gp vs W. exact (floor_data_keep2 G m m2 SIR HnbS HpS KR gp (Wff_s gp vs W)).
   Qed.
