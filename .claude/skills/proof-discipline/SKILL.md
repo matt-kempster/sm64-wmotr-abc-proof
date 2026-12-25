@@ -20,7 +20,7 @@ all in `Unwired/`, and the theorem moved nowhere. See
 ## Where the bottom line is (keep this current)
 
 - **FOUND 2026-12-24 (twice): the moving dispatcher's row was FALSE as stated; one half
-  REPAIRED, the other isolated; the row is now SPLIT per case** (`MovSplit`).
+  REPAIRED, the other isolated; the row is now SPLIT per case** (`MovSplit`; GREEN: full build, audit clean).
   (1) Stale floor, REPAIRED: `fresh_at` gave the floor refresh only to airborne / automatic
   actions, but `align_with_floor` (dive slide, walking, ...) does `pos[1] = floorHeight`.
   `FrameSplit.xpre` / `post_of` now carry `fresh` in every action group. Open rows that ask
