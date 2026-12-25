@@ -406,6 +406,20 @@ Proof.
   do 3 eexists. split; [eassumption | split; eassumption].
 Qed.
 
+Lemma st_init : forall U, st (PTree.set MVA._setAPressAction (Vptr bj Ptrofs.zero)
+  (PTree.set MVA._landingAction (Vptr bt Ptrofs.zero) (PTree.set MVA._m (Vptr bm Ptrofs.zero) U))).
+Proof.
+  intros U. assert (N1 : MVA._landingAction <> MVA._setAPressAction) by (vm_compute; discriminate).
+  destruct (okn_ne _ okn_m) as (N2 & N3).
+  split; [| split]; [rewrite (PTree.gso _ _ N1); apply PTree.gss | apply PTree.gss
+    | rewrite (PTree.gso _ _ N3), (PTree.gso _ _ N2); apply PTree.gss].
+Qed.
+Lemma ag_init : forall a b U, ag (PTree.set MVA._setAPressAction a (PTree.set MVA._landingAction b U)) U.
+Proof.
+  intros a b U x Hx. destruct (okn_ne _ Hx) as (N1 & N2).
+  rewrite (PTree.gso _ _ N2), (PTree.gso _ _ N1). reflexivity.
+Qed.
+
 (* THE RUN *)
 Theorem fl_run : forall m t m' vr, TABS G m ->
   eval_funcall function_entry2 G m (Internal MVA.f_act_freefall_land) [Vptr bm Ptrofs.zero] t m' vr ->
@@ -420,6 +434,7 @@ Proof.
   assert (E0' : le0 = PTree.set MVA._m (Vptr bm Ptrofs.zero) (create_undef_temps (fn_temps MVA.f_act_freefall_land)))
     by (cbn [fn_params MVA.f_act_freefall_land bind_parameter_temps] in Hb; injection Hb as <-; reflexivity).
   assert (Hm0 : le0 ! MVA._m = Some (Vptr bm Ptrofs.zero)) by (rewrite E0'; apply PTree.gss).
+  clear E0' Hb.
   set (leF := PTree.set MVA._m (Vptr bm Ptrofs.zero) (create_undef_temps (fn_temps MVA.f_common_landing_cancels))).
   cbn [fn_body MVA.f_act_freefall_land] in EX.
   (* the call, in line *)
@@ -449,15 +464,14 @@ Proof.
       apply fun_inv in Hc as (lc & lcE & oc & Hbc & Hx & Ho); [| reflexivity] end.
     cbn [fn_params MVA.f_common_landing_cancels bind_parameter_temps] in Hbc. injection Hbc as <-.
     edestruct (inl_sim _ _ _ _ _ _ _ _ Hx eq_refl lb leF IL) as [(-> & _) | (v & ty & -> & R)].
-    - split; [| split]; [rewrite PTree.gso by (vm_compute; discriminate); apply PTree.gss | apply PTree.gss
-        | rewrite !PTree.gso by (vm_compute; discriminate); apply PTree.gss].
-    - intros x Hx. destruct (okn_ne _ Hx) as (N1 & N2). rewrite (PTree.gso _ _ N2), (PTree.gso _ _ N1). reflexivity.
+    - apply st_init.
+    - apply ag_init.
     - right. exact T.
     - cbn in Ho. destruct Ho as (Ho & _) || idtac. contradiction || discriminate Ho.
     - cbn [outcome_result_value] in Ho. destruct Ho as (_ & Cv).
       destruct (R _ Cv) as (leL & XL & Q1 & Q2). exists leL.
       split; [eapply exec_Sloop_stop1; [exact XL | constructor] |].
-      intros x Hx. unfold okm in Hx. apply orb_prop in Hx as [Hx | Hx]; apply Pos.eqb_eq in Hx; subst x; cbn [set_opttemp].
+      intros x Hk. unfold okm in Hk. apply orb_prop in Hk as [Hk | Hk]; apply Pos.eqb_eq in Hk; subst x; cbn [set_opttemp].
       + rewrite PTree.gso by (exact (not_eq_sym t1_ne_m)). rewrite Hm0. symmetry. exact Q2.
       + rewrite PTree.gss. symmetry. exact Q1. }
   assert (ENT : function_entry2 G fl_fn [Vptr bm Ptrofs.zero] m empty_env leF m).
@@ -470,16 +484,16 @@ Proof.
   assert (BD : exists leZ, X leF m bd t leZ m' out).
   { rewrite <- FB. inv EX.
     - (* the call ends normally *)
-      match goal with Hx : exec_stmt _ _ _ _ _ (Ssequence (Scall _ _ _) _) _ _ _ _ |- _ => inv Hx; [| exfalso;
-        match goal with Hc : exec_stmt _ _ _ _ _ (Scall _ _ _) _ _ _ _, Hn : _ <> Out_normal |- _ => destruct (CALL _ _ _ _ _ _ Hc eq_refl) as (-> & _); congruence end] end.
+      match goal with Hx : exec_stmt _ _ _ _ _ (Ssequence (Scall (Some _) _ _) _) _ _ _ _ |- _ => inv Hx; [| exfalso;
+        match goal with Hc : exec_stmt _ _ _ _ _ (Scall _ _ _) _ _ _ _, Hn : _ <> Out_normal |- _ => exact (Hn (proj1 (CALL _ _ _ _ _ _ Hc eq_refl))) end] end.
       match goal with Hc : exec_stmt _ _ _ _ _ (Scall (Some _) _ _) _ _ _ _ |- _ => destruct (CALL _ _ _ _ _ _ Hc eq_refl) as (_ & leL & XL & AL) end.
       match goal with Hi : exec_stmt _ _ _ _ _ (Sifthenelse _ _ _) _ _ _ _ |- _ =>
         destruct (keep_exec _ _ okm leL _ _ _ _ _ _ _ Hi AL ltac:(reflexivity) ltac:(vm_compute; reflexivity)) as (-> & XI) end.
       match goal with Hr : exec_stmt _ _ _ _ _ (Ssequence (Scall None _ _) _) _ _ _ _ |- _ =>
         destruct (keep_exec _ _ okm leL _ _ _ _ _ _ _ Hr AL ltac:(reflexivity) ltac:(vm_compute; reflexivity)) as (_ & XR) end.
       exists leL. eapply exec_Sseq_1; [eapply exec_Sseq_1; [exact XL | exact XI] | exact XR].
-    - match goal with Hx : exec_stmt _ _ _ _ _ (Ssequence (Scall _ _ _) _) _ _ _ _ |- _ => inv Hx; [| exfalso;
-        match goal with Hc : exec_stmt _ _ _ _ _ (Scall _ _ _) _ _ _ _, Hn : _ <> Out_normal |- _ => destruct (CALL _ _ _ _ _ _ Hc eq_refl) as (-> & _); congruence end] end.
+    - match goal with Hx : exec_stmt _ _ _ _ _ (Ssequence (Scall (Some _) _ _) _) _ _ _ _ |- _ => inv Hx; [| exfalso;
+        match goal with Hc : exec_stmt _ _ _ _ _ (Scall _ _ _) _ _ _ _, Hn : _ <> Out_normal |- _ => exact (Hn (proj1 (CALL _ _ _ _ _ _ Hc eq_refl))) end] end.
       match goal with Hc : exec_stmt _ _ _ _ _ (Scall (Some _) _ _) _ _ _ _ |- _ => destruct (CALL _ _ _ _ _ _ Hc eq_refl) as (_ & leL & XL & AL) end.
       match goal with Hi : exec_stmt _ _ _ _ _ (Sifthenelse _ _ _) _ _ _ _ |- _ =>
         destruct (keep_exec _ _ okm leL _ _ _ _ _ _ _ Hi AL ltac:(reflexivity) ltac:(vm_compute; reflexivity)) as (-> & XI) end.
