@@ -20,7 +20,7 @@
 
 From Coq Require Import ZArith List Lia Bool Relations.
 From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Globalenvs Events Ctypes Cop
-  Clight ClightBigstep.
+  Clight ClightBigstep Clightdefs.
 From SM64.Generated Require mario level_update object_list_processor interaction.
 From SM64.Proofs Require Import AGates SymbolicLinking RealFrameValue RealFrameLinked ActionValueFrame Taint.
 From SM64.Proofs Require Import NoAImpliesNoFlyLinked LinkedTwelve CensusV2 MWFReal.
@@ -183,7 +183,7 @@ Section MS.
         apply Pos.eqb_eq in E1. apply IF.teq_ok in E2. apply IF.teq_ok in E3. apply Pos.eqb_eq in E4.
         apply IF.teq_ok in E5. subst.
         apply (IF.sa_fld lp AUD _ _ Mint16signed 38 (IF.fo_inv lp H12)); [reflexivity | cbn; lia].
-    - apply IF.ss_set; [apply Pos.eqb_neq, negb_true_iff; exact H | apply Pos.eqb_neq, negb_true_iff; exact N].
+    - apply IF.ss_set; [apply Pos.eqb_neq, negb_true_iff; exact H | apply not_eq_sym, Pos.eqb_neq, negb_true_iff; exact N].
     - apply andb_prop in H as [H1 H2]. apply negb_true_iff, orb_false_iff in N as [N1 N2].
       apply IF.ss_seq; [apply IHs1; [exact H1 | rewrite N1; reflexivity] | apply IHs2; [exact H2 | rewrite N2; reflexivity]].
     - apply andb_prop in H as [H1 H2]. apply negb_true_iff, orb_false_iff in N as [N1 N2].
@@ -220,19 +220,19 @@ Section MS.
         rewrite Hm in Hm'. injection Hm' as <- <-. cbn [typeof] in *.
         match goal with Hx : sem_cast _ _ _ _ = Some _ |- _ =>
           destruct (small_cast tshort _ _ _ eq_refl Hx) as (n & ->) end.
-        match goal with As : assign_loc _ _ _ _ _ _ _ _ |- _ =>
-          apply (store_by_value ge _ _ _ _ _ _ _ Mint16signed eq_refl eq_refl) in As;
-          rewrite Ptrofs.add_zero_l, Ptrofs.unsigned_repr in As by (rewrite CollWalk.maxu; lia);
-          split; [intros HM; exact (Hwin _ _ _ _ _ HM ltac:(vm_compute; reflexivity) As)
-                 | exact (clk_store _ _ _ _ _ _ As (ex_intro _ _ Hbm))] end.
+        match goal with As : assign_loc _ _ _ _ _ _ _ _ |- _ => rename As into As9 end.
+        apply (store_by_value ge tshort _ _ _ _ _ _ Mint16signed eq_refl eq_refl) in As9.
+        rewrite Ptrofs.add_zero_l, Ptrofs.unsigned_repr in As9 by (rewrite CollWalk.maxu; lia).
+        split; [intros HM; exact (Hwin _ _ Mint16signed 38 _ HM (eq_refl true) As9)
+               | exact (clk_store _ _ _ _ _ _ As9 (ex_intro _ _ Hbm))].
     - split; [| pose proof clk_refl; auto]. apply negb_true_iff, Pos.eqb_neq in Hs.
       rewrite PTree.gso by congruence. exact Hm.
-    - apply andb_prop in Hs as [H1 H2].
-      destruct (IHexec_stmt1 eq_refl H1 Hm) as (A & _ & B & C).
-      destruct (IHexec_stmt2 eq_refl H2 A) as (D & E & F & G). split; [exact D | split; [exact E | split; [auto |]]].
+    - apply andb_prop in Hs as [Y1 Y2].
+      destruct (IHexec_stmt1 eq_refl Y1 Hm) as (A & _ & B & C).
+      destruct (IHexec_stmt2 eq_refl Y2 A) as (D & E & F & G). split; [exact D | split; [exact E | split; [auto |]]].
       exact (clk_trans _ _ _ C G).
-    - apply andb_prop in Hs as [H1 _]. destruct (IHexec_stmt eq_refl H1 Hm) as (_ & E & _). contradiction.
-    - apply andb_prop in Hs as [H1 H2]. apply IHexec_stmt; [reflexivity | destruct b; assumption | exact Hm].
+    - apply andb_prop in Hs as [Y1 _]. destruct (IHexec_stmt eq_refl Y1 Hm) as (_ & E & _). contradiction.
+    - apply andb_prop in Hs as [Y1 Y2]. apply IHexec_stmt; [reflexivity | destruct b; assumption | exact Hm].
   Qed.
 
   Lemma ws_step : forall le m s t le' m' out, W m -> le ! INT._m = Some (Vptr bm Ptrofs.zero) ->
@@ -380,7 +380,7 @@ Section MS.
       intros j Hj. left. split; [reflexivity | unfold IF.bm_prot; cbn [size_chunk] in Hj; lia]. }
     assert (HW2 : W m').
     { apply (same_step km m m' HW HA HI2).
-      - exact (Hwin _ _ _ _ _ (proj2 (proj2 Hok)) ltac:(vm_compute; reflexivity) As).
+      - exact (Hwin _ _ Mint32 164 _ (proj2 (proj2 Hok)) (eq_refl true) As).
       - exact (clk_store _ _ _ _ _ _ As (ex_intro _ _ Hbm)). }
     assert (KP : forall ch d, Mem.load ch m' pb d = Mem.load ch m pb d).
     { intros ch d. apply (Mem.load_store_other _ _ _ _ _ _ As). left. exact (not_eq_sym (IF.bm_pb lp bm pb Hbm Hpb)). }
