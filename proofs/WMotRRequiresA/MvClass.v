@@ -46,11 +46,12 @@ Definition hit_any (pc : list fact) (s : sval) : bool :=
     | Fuser k [a; _] => Pos.eqb k kH && sveqb a s | _ => false end) pc.
 
 (* pos[1] and gfx.pos[1]: climbed with gfx kept; climbed with gfx taken on
-   the way; or snapped to the entry's floorHeight *)
+   the way; or snapped to the entry's floorHeight, gfx kept, taken before
+   the snap, or taken after it (stop_and_set_height_to_floor) *)
 Definition shape_ok (pc : list fact) (sy sg : sval) : bool :=
   (climb 4 pc sY sy && sveqb sg (ic rO oG Mfloat32))
   || (climb 4 pc sY sg && climb 4 pc sg sy)
-  || (sveqb sy (ic rM oF Mfloat32) && (sveqb sg (ic rO oG Mfloat32) || sveqb sg sY)).
+  || (sveqb sy (ic rM oF Mfloat32) && (sveqb sg (ic rO oG Mfloat32) || sveqb sg sY || sveqb sg sy)).
 
 Definition SKN : Z := 25168042.   (* ACT_SLIDE_KICK *)
 Definition GPN : Z := 8390825.    (* ACT_GROUND_POUND *)
@@ -254,13 +255,17 @@ Proof.
     split; [exact (rt_trans _ _ _ _ _ M1 (rt_trans _ _ _ _ _ M2 M3)) |]. split; [exact G3 | reflexivity].
   - apply sveqb_eq in H1. subst sy.
     pose proof (proj2 (proj2 G0)) as ((_ & _ & _ & _ & _ & (FF0 & LF0) & _) & _).
-    apply orb_true_iff in H2 as [H2 | H2]; apply sveqb_eq in H2; subst sg.
+    apply orb_true_iff in H2 as [H2 | H2]; [apply orb_true_iff in H2 as [H2 | H2] |]; apply sveqb_eq in H2; subst sg.
     + destruct (step_y c0 (c_floorh c0) G0 FF0 (FLB_low _ LF0) (fro_attach c0 FRO0)) as (M1 & G1).
       exists (setY c0 (c_floorh c0)). auto 10.
     + destruct (step_g _ G0) as (M1 & G1).
       destruct (step_y (setYG c0 (c_posy c0)) (c_floorh c0) G1 FF0 (FLB_low _ LF0)
                   (fro_attach (setYG c0 (c_posy c0)) FRO0)) as (M2 & G2).
       exists (setY (setYG c0 (c_posy c0)) (c_floorh c0)). split; [exact DF |]. split; [exact DY |].
+      split; [exact (rt_trans _ _ _ _ _ M1 M2) |]. split; [exact G2 | reflexivity].
+    + destruct (step_y c0 (c_floorh c0) G0 FF0 (FLB_low _ LF0) (fro_attach c0 FRO0)) as (M1 & G1).
+      destruct (step_g _ G1) as (M2 & G2). cbn [setY c_posy] in M2, G2.
+      exists (setYG (setY c0 (c_floorh c0)) (c_floorh c0)). split; [exact DF |]. split; [exact DF |].
       split; [exact (rt_trans _ _ _ _ _ M1 M2) |]. split; [exact G2 | reflexivity].
 Qed.
 
