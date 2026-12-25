@@ -17,7 +17,7 @@ From SM64.Generated Require mario level_update object_list_processor interaction
 From SM64.Proofs Require Import SymbolicLinking RealFrameValue RealFrameLinked LinkedTwelve NoAImpliesNoFlyLinked.
 From SM64.Proofs.WMotRRequiresA Require Import RenderAnim MpiRows MpiVal MpiBreak MpiWall.
 From SM64.Proofs.WMotRRequiresA Require InteractFoot InteractPole CollWalk ObjLoop FpuFloor.
-From SM64.Proofs.WMotRRequiresA Require FfWorld FloorList FloorHeight FloorExec WallList WallFind GeoCalls GeoVals AirXc.
+From SM64.Proofs.WMotRRequiresA Require AnimKeep FfWorld FloorList FloorHeight FloorExec WallList WallFind GeoCalls GeoVals AirXc.
 From SM64.Proofs Require AudioBodies MathBodies MarioModel.MathGeomGated MtxfBody.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -158,7 +158,7 @@ Section PU.
   Hypothesis Hsr : forall b, FloorList.is_static ge b -> FloorExec.rblk rl b.
   Hypothesis Hbr : FloorExec.rblk rl bm.
   Hypothesis Nbm : ~ FloorList.is_static ge bm.
-  Hypothesis W : FloorExec.Wff ge m0 gp FfWorld.SZ_SURFACE rl.
+  Hypothesis W : AnimKeep.WffB ge m0 gp rl.
   Hypothesis V0 : Mem.valid_block m0 bm.
   Variable y : float32.
   Hypothesis Y0 : Mem.load Mfloat32 m0 bm 64 = Some (Vsingle y).

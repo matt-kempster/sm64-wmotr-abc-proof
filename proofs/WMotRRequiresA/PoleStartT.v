@@ -26,8 +26,7 @@ Lemma pc0T_nlt : forall acn g v f, In f (pc0T acn g v) -> fact_nlt NBT f.
 Proof.
   intros acn g v f H. unfold pc0T in H. apply in_app_or in H as [H | H].
   - cbn [In] in H.
-    repeat (destruct H as [<- | H]; [cbn; repeat split; try (unfold Plt; cbn; lia); repeat constructor;
-                                     unfold Plt; cbn; lia |]).
+    repeat (destruct H as [<- | H]; [pc_nlt |]).
     contradiction.
   - destruct v as [st | k | ks]; cbn [av_pc] in H.
     + contradiction.

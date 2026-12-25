@@ -73,8 +73,7 @@ Variable acn : Z.
 Variable g : genv.
 Variable v : avar.
 Definition R0T : list (positive * Z) :=
-  map (fun x => if Pos.eqb (fst x) RBUF then (RBUF, BUFSZ) else x) (R0F g)
-  ++ [(RTAB, TABSZ); (RU, szs g mario._Object)].
+  R0F g ++ [(RTAB, TABSZ); (RU, szs g mario._Object)].
 Definition gtabT : list (ident * positive) :=
   gtabP ++ [(game_init._gMarioAnims, RGA); (graph_node._gAreaUpdateCounter, RAUC)].
 Definition tab_kv : list (positive * Z * memory_chunk * sval) :=
