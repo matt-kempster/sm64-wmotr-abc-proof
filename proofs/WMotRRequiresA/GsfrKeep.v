@@ -541,11 +541,20 @@ Qed.
 Lemma sp_sub : forallb (fun s => existsb (Pos.eqb s) BhvStep.sp_scripts) OW.sp_scripts = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma aw_ok : SpawnPc.ws_ok1 ObjFrame.allow_n = true
-  /\ forallb (SpawnPc.notin RenderKeep.lvl_rd_ids) ObjFrame.allow_n = true /\ SpawnPc.ws_lv ObjFrame.allow_n = true.
-Proof. repeat split; vm_compute; reflexivity. Qed.
+  /\ forallb (SpawnPc.notin lvl_rd_ids) ObjFrame.allow_n = true /\ SpawnPc.ws_lv ObjFrame.allow_n = true.
+Proof. refine (conj _ (conj _ _)); vm_compute; reflexivity. Qed.
 Lemma aw_surf : forallb (fun s => negb (existsb (Pos.eqb s) ObjFrame.allow_n))
   (OW.surf_gids ++ PK.ow_ids ++ map v_s vm_tab ++ OW.BH3 ++ [level_update._gMarioStates; OLP._gObjectPool]) = true.
 Proof. vm_compute. reflexivity. Qed.
+
+Lemma coinf_in : In OW.COINF [OW.BOXS; OW.LIDS; OW.COINF].
+Proof. right. right. left. reflexivity. Qed.
+(* a global a bulk native leaves alone *)
+Definition clean (id : ident) : bool := negb (Pos.eqb id OLP._gObjectPool) && negb (existsb (Pos.eqb id) ObjFrame.allow_n).
+Lemma cl_alloc : clean surface_load._gSurfacesAllocated = true. Proof. vm_compute. reflexivity. Qed.
+Lemma cl_ms : clean level_update._gMarioStates = true. Proof. vm_compute. reflexivity. Qed.
+Lemma cl_ola : clean OLP._gObjectListArray = true. Proof. vm_compute. reflexivity. Qed.
+Lemma cl_ts : clean surface_load._gTimeStopState = true. Proof. vm_compute. reflexivity. Qed.
 
 Section GSFR.
   Variable lp : Clight.program.
@@ -606,6 +615,13 @@ Section GSFR.
       assert (E : existsb (Pos.eqb id) ObjFrame.allow_n = true) by (apply existsb_exists; exists id; split; [ exact Hx | apply Pos.eqb_refl ]).
       congruence.
   Qed.
+  Lemma LX1 : forall id b, Genv.find_symbol G id = Some b -> clean id = true ->
+    forall ch z, Mem.load ch g1 b z = Mem.load ch g b z.
+  Proof.
+    intros id b Hs E. unfold clean in E. apply andb_prop in E as [E1 E2].
+    apply negb_true_iff in E1. apply negb_true_iff in E2.
+    apply (LXs id b Hs); [ | exact E2 ]. intros ->. rewrite Pos.eqb_refl in E1. discriminate E1.
+  Qed.
   Lemma LXd : forall b, Ple (Genv.genv_next G) b -> forall ch z, Mem.load ch g1 b z = Mem.load ch g b z.
   Proof.
     intros b Hbd. assert (NS : forall id, Genv.find_symbol G id <> Some b).
@@ -657,6 +673,11 @@ Section GSFR.
   Qed.
   Lemma Rk0 : forall s, In s key6 -> OW.runs G pool g k0 s = false.
   Proof. exact (R0 g G pool k0 Rr0 Rx0). Qed.
+  Lemma coinf_st : OW.runs G pool g k0 OW.COINF = true -> v_s st = OW.COINF.
+  Proof.
+    intros R. pose proof (runs_st0 OW.COINF R) as E.
+    exact (proj2 (ObjFamily.Qfam_id (v_s st0) st OW.COINF coinf_in HQ) E).
+  Qed.
   Lemma sp_ne0 : forall k, OW.sp_vm G pool g k -> k <> k0.
   Proof. exact (sp_ne g G pool k0 Rx0). Qed.
 
@@ -684,17 +705,19 @@ Section GSFR.
       + intros P ? ? HPd _ _ ch z _. exact (LXd P HPd ch z).
     - intros (a & Hgc & Ha). exists a. split; [ | exact Ha ].
       apply (PK.gcell_K g g1); [ | exact Hgc ].
-      intros b Hs ch z. apply (LXs _ b Hs); vm_compute; first [ discriminate | reflexivity ].
-    - intros z _. apply (LXs _ bm Hbm_sym); vm_compute; first [ discriminate | reflexivity ].
+      intros b Hs ch z. exact (LX1 surface_load._gSurfacesAllocated b Hs cl_alloc ch z).
+    - intros z _. exact (LX1 _ bm Hbm_sym cl_ms Mint32 z).
     - intros s b Hin Hs. destruct (ObjExit.scr_ids_ne3 s Hin) as (_ & N2). apply (LXs s b Hs N2).
       apply aw_n. apply in_or_app. right. apply in_or_app. right. rewrite app_assoc. apply in_or_app. left. exact Hin.
   Qed.
 
   Lemma sv_inj : forall k, 0 <= k < OW.NSLOT -> OW.slot_v pool k = OW.slot_v pool k0 -> k = k0.
   Proof.
-    intros k Hk E. unfold OW.slot_v in E. injection E as E. pose proof (f_equal u E) as E'. rewrite Uk in E'.
-    rewrite Ptrofs.unsigned_repr in E' by (unfold OW.NSLOT, OW.OSZ in *; change Ptrofs.max_unsigned with 4294967295; lia).
-    unfold OW.OSZ in E'. lia.
+    intros k Hk E.
+    assert (Eo : Ptrofs.repr (k * OW.OSZ) = Ptrofs.repr (k0 * OW.OSZ)) by (unfold OW.slot_v in E; congruence).
+    assert (U1 : u (Ptrofs.repr (k * OW.OSZ)) = k * OW.OSZ).
+    { apply Ptrofs.unsigned_repr. unfold OW.NSLOT, OW.OSZ in *. change Ptrofs.max_unsigned with 4294967295. lia. }
+    rewrite Eo, Uk in U1. unfold OW.OSZ in U1. lia.
   Qed.
 
   Theorem gsfr_pc : Pobjc g1.
@@ -721,8 +744,7 @@ Section GSFR.
               /\ In (Int.unsigned t) wmotr_interact_types
               /\ Int.unsigned t <> INTERACT_POLE /\ Int.unsigned t <> INTERACT_CANNON_BASE).
     { destruct (Kd0 k0 Hin (fun E => Mne km Rkm Lg (eq_sym E))) as (t & Lt & It & _). exists t.
-      split; [ rewrite LK; [ exact Lt | unfold O_INTERACT_TYPE; lia | unfold O_INTERACT_TYPE, OW.OSZ; cbn [size_chunk]; lia
-                            | right; unfold win, O_INTERACT_TYPE; cbn [size_chunk]; lia ] | ].
+      split; [ rewrite LK; [ exact Lt | .. ]; unfold win, O_INTERACT_TYPE, RAW_OFF, OW.OSZ; cbn [size_chunk]; lia | ].
       split; [ exact It | ].
       split; intros E; apply (sp_ne0 k0); try reflexivity;
         [ exact (proj1 (OW.ow_cls _ _ _ _ _ _ _ _ _ _ _ _ C) k0 t Hin Lt (or_introl E))
@@ -735,8 +757,11 @@ Section GSFR.
                    /\ ObjCreate.KP pool (k0 * OW.OSZ) b z /\ ~ rgb lp ObjFrame.allow_n b) g g1).
     { refine (Mem.unchanged_on_implies _ _ _ _ U _). intros b z (_ & HK & Na) V.
       unfold BhvStep.SFPn, ObjSelf.SFP, ObjSelf.PB. destruct (eq_block b pool) as [-> | Np].
-      - left. split; [ reflexivity | left ]. unfold ObjSelf.own. rewrite Uk. unfold ObjCreate.KP in HK.
-        destruct HK as [HK | HK]; [ contradiction | ]. unfold ObjFrame.OSZ, OW.OSZ in *. lia.
+      - left. split; [ reflexivity | ]. unfold ObjSelf.own, ObjSelf.obad. rewrite Uk. unfold ObjCreate.KP in HK.
+        destruct HK as [HK | [HK | [HK | [HK | HK]]]]; [ contradiction | left; lia | | right .. ].
+        + left. unfold ObjFrame.OSZ, OW.OSZ in *. lia.
+        + exists (4, 20). split; [ left; reflexivity | cbn [fst snd]; lia ].
+        + exists (96, 108). split; [ right; left; reflexivity | cbn [fst snd]; lia ].
       - right. right. exact (conj Np (conj V Na)). }
     assert (R7' : forall b ofs b' o', SafeB b -> Mem.loadv Mptr g1 (Vptr b ofs) = Some (Vptr b' o') -> SafeB b').
     { apply (BhvStep.closed_nvB SafeB SafeB g g1 (NvTab.nvB_mono _ _ _ _ (fun b H => H SafeB LCS) NV) (fun b H => H)).
@@ -759,24 +784,23 @@ Section GSFR.
       destruct (proj1 (proj2 (OW.ow_ter _ _ _ _ _ _ _ _ _ _ _ _ C)) i k0 Hi Hki) as [R | [R | R]].
       - rewrite (Rk0 OW.BOXS key6_b) in R. discriminate R.
       - rewrite (Rk0 OW.LIDS key6_l) in R. discriminate R.
-      - pose proof (proj2 (ObjFamily.Qfam_id (v_s st0) st OW.COINF ltac:(cbn [In]; tauto) HQ) (runs_st0 _ R)) as Ec.
+      - pose proof (coinf_st R) as Ec.
         apply (g_ld _ Mint32 pool _ (Hav Ec)). intros _ z Hz. unfold BhvStep.AVP. split; [ reflexivity | ].
         unfold OW.ANGV in Ha. cbn [In size_chunk] in *. lia. }
     refine (SpawnPc.pobjc_core lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool la fl bpg Hpool S2 S3 Hb ObjFrame.allow_n W1
               g g1 k0 HP NB (proj1 NV) U' CL R7' Hk0 Hty (fun Pf => or_intror (or_intror (Av Pf))) _ _ How1 _).
     - intros gmo' Hs. rewrite S5 in Hs. injection Hs as <-. intros L. exact (Mne k0 Hk0 L eq_refl).
     - intros a La Ha L. destruct (proj2 (OW.ow_tie _ _ _ _ _ _ _ _ _ _ _ _ C) a La Ha) as (k & Rk & Lu & Sk).
-      rewrite L in Lu. injection Lu as Lu.
-      exact (sp_ne0 k Sk (sv_inj k Rk (eq_sym (f_equal (Vptr pool) Lu)))).
+      rewrite L in Lu. exact (sp_ne0 k Sk (sv_inj k Rk ltac:(congruence))).
     - apply (SpawnPc.lvl1 lp bm bc oc0 SafeB pool la fl bpg Hpool S2 S3 Hb ObjFrame.allow_n W1 g g1 k0 HP NB U' W3).
-      exact (SpawnPc.aud1 lp bm bc oc0 SafeB pool la fl bpg Hpool S2 S3 Hb ObjFrame.allow_n W1 g g1 k0 HP NB U' W2).
+      eapply (SpawnPc.aud1 lp bm bc oc0 SafeB pool la); eassumption.
   Qed.
 
   (* what the ghost fact reads: the rings, every command cell, the time stop *)
   Lemma rings1 : forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la.
   Proof.
     intros la Hl. apply (rings_d g g1 pool k0 LK). apply PK.ld32_eq.
-    apply (LXs _ la Hl); vm_compute; first [ discriminate | reflexivity ].
+    exact (LX1 _ la Hl cl_ola).
   Qed.
   Lemma cmd1 : forall j, OW.ld32 g1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (j * OW.OSZ + OW.O_CMD).
   Proof.
@@ -785,6 +809,6 @@ Section GSFR.
   Lemma tsa1 : OW.tsa G g1 = OW.tsa G g.
   Proof.
     unfold OW.tsa. destruct (Genv.find_symbol G surface_load._gTimeStopState) as [b |] eqn:Hs; [ | reflexivity ].
-    rewrite (LXs _ b Hs) by (vm_compute; first [ discriminate | reflexivity ]). reflexivity.
+    rewrite (LX1 _ b Hs cl_ts). reflexivity.
   Qed.
 End GSFR.
