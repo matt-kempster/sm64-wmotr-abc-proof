@@ -557,9 +557,9 @@ Section VS.
       split; [ rewrite Kv by sv; exact Lt | split ].
       + intros Et. destruct (R1 Et) as (b & o & Lr & Hor). exists b, o.
         split; [ rewrite Kv by sv; exact Lr | ].
-        destruct Hor as [Hor | (Hg & Hin)]; [ left; exact Hor | right; split; [ | exact Hin ] ].
+        destruct Hor as [Hor | (no & Hg & Hin)]; [ left; exact Hor | right; exists no; split; [ | exact Hin ] ].
         apply (PK.gcell_K m m'); [ | exact Hg ].
-        apply (KG surface_load._sSurfacePool); [ iow | vm_compute; reflexivity ].
+        apply (KG surface_load._sSurfaceNodePool); [ iow | vm_compute; reflexivity ].
       + intros Et. destruct (R2 Et) as (b & o & Lr & Hor). exists b, o.
         rewrite Kv by sv. exact (conj Lr Hor).
     - (* the graph links *)
@@ -574,7 +574,7 @@ Section VS.
         by exact (msurf_in8 z Hz).
       rewrite (Kbm z (or_intror Hz')) in L.
       destruct (Cmsurf z v Hz L) as [E | (b & o & E & Hs)]; [ left; exact E | right ].
-      exists b, o. split; [ exact E | ]. intros P (s & Ss & Ls). apply Hs. exists s. split; [ exact Ss | ].
+      exists b, o. split; [ exact E | ]. intros P so (s & Ss & Ls). apply (Hs P so). exists s. split; [ exact Ss | ].
       rewrite <- Ls. symmetry.
       apply (KG surface_load._sSurfacePool); [ iow | vm_compute; reflexivity | exact Ss ].
     - (* the parents: slot word 104; a PARENT_BIT_CLEAR slot at k0 by its class *)

@@ -333,9 +333,9 @@ Section DC.
       split; [ rewrite Kd by sd; exact Lt | split ].
       + intros Et. destruct (R1 Et) as (b & o & Lr & Hor). exists b, o.
         split; [ rewrite Kd by sd; exact Lr | ].
-        destruct Hor as [Hor | (Hg & Hin)]; [ left; exact Hor | right; split; [ | exact Hin ] ].
+        destruct Hor as [Hor | (no & Hg & Hin)]; [ left; exact Hor | right; exists no; split; [ | exact Hin ] ].
         apply (PK.gcell_K m m'); [ | exact Hg ].
-        apply (KG surface_load._sSurfacePool); [ iow | vm_compute; reflexivity ].
+        apply (KG surface_load._sSurfaceNodePool); [ iow | vm_compute; reflexivity ].
       + intros Et. destruct (R2 Et) as (b & o & Lr & Hor). exists b, o.
         rewrite Kd by sd. exact (conj Lr Hor).
     - intros bpg Hbpg. destruct (Cgfx bpg Hbpg) as (G1 & G2).
@@ -347,7 +347,7 @@ Section DC.
     - intros z v Hz L. assert (Hz' := ObjVmSwap.msurf_in8 z Hz).
       rewrite (Kbm z (or_intror Hz')) in L.
       destruct (Cmsurf z v Hz L) as [E | (b & o & E & Hs)]; [ left; exact E | right ].
-      exists b, o. split; [ exact E | ]. intros P (s & Ss & Ls). apply Hs. exists s. split; [ exact Ss | ].
+      exists b, o. split; [ exact E | ]. intros P so (s & Ss & Ls). apply (Hs P so). exists s. split; [ exact Ss | ].
       rewrite <- Ls. symmetry.
       apply (KG surface_load._sSurfacePool); [ iow | vm_compute; reflexivity | exact Ss ].
     - destruct Cpar as (P1 & P2). split.
