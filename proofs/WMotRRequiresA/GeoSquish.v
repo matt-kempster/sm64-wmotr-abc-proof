@@ -18,7 +18,7 @@
 From Coq Require Import ZArith List Lia Bool.
 From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Events
   Globalenvs Ctypes Cop Clight ClightBigstep Linking Ctypesdefs.
-From SM64.Generated Require mario math_util surface_collision level_update.
+From SM64.Generated Require object_list_processor mario math_util surface_collision level_update.
 From SM64.Proofs Require Import MarioModel.LinkedTwelve Interp.LinkGenv
   MarioModel.MathGeomGated MarioModel.MathBodies MarioModel.RealFrameValue MarioModel.RealFrameLinked
   WMotRRequiresA.FloorList WMotRRequiresA.FloorHeight WMotRRequiresA.CeilPair WMotRRequiresA.FloorExec
@@ -68,6 +68,12 @@ Proof.
     apply Q; [| exact V]. pose proof (proj2 (W6 hd Hp) b o Ho) as L. unfold Plt, Ple in *. lia.
 Qed.
 End SK.
+
+Lemma ld_vb : forall ch m b z v, Mem.load ch m b z = Some v -> Mem.valid_block m b.
+Proof.
+  intros ch m b z v L. destruct (Mem.load_valid_access _ _ _ _ _ L) as (R & _).
+  apply (Mem.perm_valid_block _ _ z Cur Readable). apply R. pose proof (size_chunk_pos ch). lia.
+Qed.
 
 Section LP.
 Variable lp : Clight.program.
@@ -399,11 +405,6 @@ Qed.
 (* 3. The pieces.                                                          *)
 (* ---------------------------------------------------------------------- *)
 
-Lemma ld_vb : forall ch m b z v, Mem.load ch m b z = Some v -> Mem.valid_block m b.
-Proof.
-  intros ch m b z v L. destruct (Mem.load_valid_access _ _ _ _ _ L) as (R & _).
-  apply (Mem.perm_valid_block _ _ z Cur Readable). apply R. pose proof (size_chunk_pos ch). lia.
-Qed.
 
 Ltac tneq := let HH := fresh in intros HH; vm_compute in HH; discriminate HH.
 Ltac glob_none := apply PTree.gempty.
@@ -998,11 +999,6 @@ Proof.
   split; intros Hx; refine (N _ _ eq_refl); right; apply in_or_app; [left | right]; exact Hx.
 Qed.
 
-Lemma ld_v : forall ch m b z v, Mem.load ch m b z = Some v -> Mem.valid_block m b.
-Proof.
-  intros ch m b z v L. destruct (Mem.load_valid_access _ _ _ _ _ L) as (R & _).
-  apply (Mem.perm_valid_block _ _ z Cur Readable). apply R. pose proof (size_chunk_pos ch). lia.
-Qed.
 
 Lemma dbg_nb : forall b, Genv.find_symbol G M._gShowDebugText = Some b -> b <> bm /\ ~ is_static G b.
 Proof.
@@ -1015,7 +1011,7 @@ Lemma J_fin : forall m, J m -> Fin m.
 Proof.
   intros m (S & I & _). split; [exact I |]. split; [| exact (stp_sk _ _ _ S W0)].
   intros D b Hs. destruct (dbg_nb b Hs) as (Nb & Ns).
-  rewrite (stp_ld G bm _ _ _ Mint8signed b 0 S (ld_v _ _ _ _ _ (D b Hs)) ltac:(intros i _; split; [exact Ns | congruence])).
+  rewrite (stp_ld G bm _ _ _ Mint8signed b 0 S (ld_vb _ _ _ _ _ (D b Hs)) ltac:(intros i _; split; [exact Ns | congruence])).
   exact (D b Hs).
 Qed.
 
@@ -1228,7 +1224,7 @@ Local Notation G := (lp_ge lp).
 Definition geo_in (m : mem) (y0 g0 : float32) (ob : block) (oo : ptrofs) : Prop :=
   Mem.load Mfloat32 m bm 64 = Some (Vsingle y0)
   /\ Mem.load Mint32 m bm 136 = Some (Vptr ob oo)
-  /\ Genv.find_symbol G M._gObjectPool = Some ob
+  /\ Genv.find_symbol G object_list_processor._gObjectPool = Some ob
   /\ Ptrofs.unsigned oo + 608 <= Ptrofs.modulus
   /\ Mem.load Mfloat32 m ob (Ptrofs.unsigned oo + 36) = Some (Vsingle g0)
   /\ Float32.cmp Clt y0 gas_lim = false /\ Float32.cmp Clt g0 gas_lim = false
@@ -1237,17 +1233,17 @@ Definition geo_in (m : mem) (y0 g0 : float32) (ob : block) (oo : ptrofs) : Prop 
        /\ Int.and s (Int.repr WMotRWorld.STOMP_BITS) = Int.zero.
 
 (* gObjectPool is none of the globals the call writes *)
-Lemma pool_ne : forall ob, Genv.find_symbol G M._gObjectPool = Some ob ->
+Lemma pool_ne : forall ob, Genv.find_symbol G object_list_processor._gObjectPool = Some ob ->
   forall id, In id (LU._gMarioStates :: M._gCameraMovementFlags :: ff_statics ++ LtwFrame.ltw_ws) ->
   Genv.find_symbol G id <> Some ob.
 Proof.
   intros ob Hs id Hin Hx. pose proof (Genv.genv_vars_inj _ _ _ Hs Hx) as E. subst id.
-  assert (T : existsb (Pos.eqb M._gObjectPool)
+  assert (T : existsb (Pos.eqb object_list_processor._gObjectPool)
                 (LU._gMarioStates :: M._gCameraMovementFlags :: ff_statics ++ LtwFrame.ltw_ws) = true)
-    by (apply existsb_exists; exists M._gObjectPool; split; [exact Hin | apply Pos.eqb_refl]).
+    by (apply existsb_exists; exists object_list_processor._gObjectPool; split; [exact Hin | apply Pos.eqb_refl]).
   vm_compute in T. discriminate T.
 Qed.
-Lemma pool_nb : forall ob, Genv.find_symbol G M._gObjectPool = Some ob -> ob <> bm /\ ~ is_static G ob.
+Lemma pool_nb : forall ob, Genv.find_symbol G object_list_processor._gObjectPool = Some ob -> ob <> bm /\ ~ is_static G ob.
 Proof.
   intros ob Hs. pose proof (pool_ne ob Hs) as P. split.
   - intros ->. exact (P _ (or_introl eq_refl) Hbm).
@@ -1274,10 +1270,10 @@ Proof.
 Qed.
 
 (* the stomp facts after the geometry call *)
-Lemma end_stomp : forall m0 gp rl y0 g0 ob oo m',
-  Mem.valid_block m0 bm -> geo_in m0 y0 g0 ob oo -> End lp bm gp rl m0 y0 g0 m' -> UmiSplit.stomp_ok lp bm m'.
+Lemma end_stomp : forall m0 y0 g0 ob oo m',
+  Mem.valid_block m0 bm -> geo_in m0 y0 g0 ob oo -> End lp bm m0 y0 g0 m' -> UmiSplit.stomp_ok lp bm m'.
 Proof.
-  intros m0 gp rl y0 g0 ob oo m' V (Ly & Lo & Hs & R & Lg & _ & _ & _ & s & Ls & Es)
+  intros m0 y0 g0 ob oo m' V (Ly & Lo & Hs & R & Lg & _ & _ & _ & s & Ls & Es)
     (ma & xv & zv & hf & hc & (S & _) & _ & _ & _ & C).
   destruct (pool_nb ob Hs) as (Nb & Ns). pose proof (ld_vb _ _ _ _ _ Lg) as Vob.
   pose proof (pool_ne ob Hs) as P.
@@ -1321,7 +1317,7 @@ Theorem geo_squish : forall m gp rl y0 g0 ob oo t m' vr,
   (ib bm KS m -> ib bm KS m') /\ (ib bm KA m -> ib bm KA m')
   /\ (ib bm KT m -> ib bm KT m') /\ (ib bm KG m -> ib bm KG m')
   /\ (UmiSplit.dbg_off lp m -> UmiSplit.dbg_off lp m') /\ sk G m m'
-  /\ End lp bm gp rl m y0 g0 m' /\ UmiSplit.stomp_ok lp bm m'.
+  /\ End lp bm m y0 g0 m' /\ UmiSplit.stomp_ok lp bm m'.
 Proof.
   intros m gp rl y0 g0 ob oo t m' vr Hsr Hbr W SQ V Gi Hev.
   pose proof Gi as (Ly & Lo & Hs & R & Lg & Gy & Gg & En & _).
@@ -1331,7 +1327,7 @@ Proof.
   split; [apply I; cbn [In]; tauto |]. split; [apply I; cbn [In]; tauto |].
   split; [apply I; cbn [In]; tauto |]. split; [apply I; cbn [In]; tauto |].
   split; [exact D |]. split; [exact K |]. split; [exact E |].
-  exact (end_stomp _ _ _ _ _ _ _ _ V Gi E).
+  exact (end_stomp _ _ _ _ _ _ V Gi E).
 Qed.
 
 (* THE WHOLE update_mario_inputs: from a frame world with sq_data, input
@@ -1348,7 +1344,7 @@ Theorem umi_squish : forall m d y0 g0 ob oo t m' vr,
   /\ exists m1 m2, fpx G bm pre_cells [] m m1
        /\ sq_data G m1 /\ Wff G m1 (FfWorld.fw_gp d) FfWorld.SZ_SURFACE (FfWorld.ff_rl_of bm d)
        /\ geo_in m1 y0 g0 ob oo
-       /\ End lp bm (FfWorld.fw_gp d) (FfWorld.ff_rl_of bm d) m1 y0 g0 m2
+       /\ End lp bm m1 y0 g0 m2
        /\ fpx G bm suf_cells [M._gCameraMovementFlags] m2 m'.
 Proof.
   intros m d y0 g0 ob oo t m' vr F SQ Hc Hd Gi Hev.
@@ -1360,7 +1356,7 @@ Proof.
     destruct Hin as [<- | [<- | [<- | []]]]; auto. }
   assert (Hbr : rblk rl bm) by apply FfWorld.ffw_rl_bm.
   pose proof (FfWorld.ff_W _ _ _ _ F) as W. fold rl in W.
-  assert (V : Mem.valid_block m bm) by exact (ld_v _ _ _ _ _ (FfWorld.ff_Lf _ _ _ _ F)).
+  assert (V : Mem.valid_block m bm) by exact (ld_vb _ _ _ _ _ (FfWorld.ff_Lf _ _ _ _ F)).
   pose proof (fpx_stp G bm pre_cells _ _ eq_refl Fp) as S.
   pose proof (stp_wff G bm (FfWorld.fw_gp d) rl Hsr Hbr _ _ _ S W) as W1.
   assert (SQ1 : sq_data G m1)
@@ -1368,7 +1364,7 @@ Proof.
                 (fun ch b z Hv N => stp_nr G bm rl Hsr Hbr _ _ _ ch b z S Hv N) W SQ).
   assert (D1 : UmiSplit.dbg_off lp m1).
   { intros b Hs. destruct (dbg_nb lp bm Hbm b Hs) as (Nb & Ns).
-    rewrite (stp_ld G bm _ _ _ Mint8signed b 0 S (ld_v _ _ _ _ _ (Hd b Hs))
+    rewrite (stp_ld G bm _ _ _ Mint8signed b 0 S (ld_vb _ _ _ _ _ (Hd b Hs))
                ltac:(intros i _; split; [exact Ns | congruence])). exact (Hd b Hs). }
   pose proof (geo_in_stp _ _ _ _ _ _ _ S V eq_refl eq_refl Gi) as Gi1.
   destruct (geo_squish m1 _ _ _ _ _ _ _ _ _ Hsr Hbr W1 SQ1 (stp_valid G bm _ _ _ _ S V) Gi1 Hg)
