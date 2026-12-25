@@ -153,7 +153,7 @@ Section MPI.
   Hypothesis Hnb : Ple (Genv.genv_next G) (Mem.nextblock m0).
   Hypothesis How : OW.obj_w G bm m0.
   Hypothesis Hk : 0 <= k < OW.NSLOT.
-  Hypothesis HF : InteractFoot.Inv lp bm pool km m0 m'.
+  Hypothesis HF : InteractFoot.Inv lp bm pool km m0 [] 0 m'.
 
   Theorem coin2_not_touched : coin2_uncollected G pool m0 k ->
     (forall ch d v, 0 <= d -> d + size_chunk ch <= OW.OSZ ->
