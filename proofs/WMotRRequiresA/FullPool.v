@@ -535,6 +535,19 @@ Section FULL.
     - exists m, rs, k, fs'. split; [ left; auto | auto 10 ].
   Qed.
 
+  (* what an eviction keeps, in the allocation's own terms *)
+  Lemma took_unch : forall m rs fs m1 rs1 k fs1, took m rs fs m1 rs1 k fs1 ->
+    Mem.unchanged_on (fun b z => AKEEP pool la fl bpg b z /\ KP pool (k * OSZ) b z /\ ~ LsContract.gblk G UnloadObj.ws_u b) m m1.
+  Proof.
+    intros m rs fs m1 rs1 k fs1 [(_ & -> & _) | (_ & _ & (l & t & r & _ & _ & _ & _ & _ & _ & _ & _ & U))];
+      [ apply Mem.unchanged_on_refl | ].
+    apply (Mem.unchanged_on_implies _ _ _ _ U). intros b z ((A1 & A2) & A3 & A4) _.
+    split; [ | split; [ exact A1 | split; [ exact A2 | exact A4 ] ] ].
+    destruct A3 as [A3 | A3]; [ left; exact A3 | right ]. intros d n Hin.
+    unfold UnloadSharp.UWL, UnloadSharp.W1L, UnloadSharp.W2L in Hin. cbn [app In] in Hin. unfold OSZ in *.
+    repeat (destruct Hin as [E | Hin]; [ injection E as <- <-; lia | ]). destruct Hin.
+  Qed.
+
   (* a block off the pool, the links and the sound state keeps its loads *)
   Lemma took_ld : forall m rs fs m1 rs1 k fs1 b ch z v, took m rs fs m1 rs1 k fs1 ->
     b <> pool -> b <> la -> b <> fl -> b <> bpg -> ~ LsContract.gblk G UnloadObj.ws_u b ->

@@ -62,7 +62,7 @@ From SM64.Proofs.WMotRRequiresA Require Import BhvVM BehaviorScripts.
 From SM64.Proofs.MarioModel Require SpawnBodies.
 From SM64.Proofs.WMotRRequiresA Require RenderAnim ObjWorld ObjPhase ObjLoop ObjCensus PlatformWalk BoxCensus
   ObjSelf ObjFrame FpuFloor ObjAlloc.
-From SM64.Proofs.WMotRRequiresA Require ObjCreate ObjMake ObjGeo ObjOrigin ObjCopy ObjChild ObjDroplet ObjAnimate FloorList ObjFloorH EnvSwap ObjFamily SpawnOw.
+From SM64.Proofs.WMotRRequiresA Require ObjCreate FullPool AudioInv LsContract UnloadObj ObjMake ObjGeo ObjOrigin ObjCopy ObjChild ObjDroplet ObjAnimate FloorList ObjFloorH EnvSwap ObjFamily SpawnOw.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -7681,18 +7681,24 @@ Section Link.
      linked bodies).  Three pinned premises:
      sc_pre -- what obj_w carries at a 0x1C state: the list rings, the
        free list, their disjointness (ow_part), the graph links, the list
-       array pointer, and the running slot is a ring member (so the new
-       slot, taken from the free list, is another one);
-     sc_free -- POOL EXHAUSTION (NAMED): the free list is nonempty at a 0x1C
-       state, and its head slot is named by nothing obj_w still reads
-       (SpawnOw.fresh, 2026-12-24: a partition surface, Mario's usedObj in a
-       pole / cannon action, red coin #2's parentObj).  With it empty, create_object would hand back NULL and the
-       stores through it are stuck; no computed bound on live objects yet;
+       array pointer, the running slot is a ring member (so a slot taken
+       from the free list is another one) but not of ring 12 (so a slot
+       evicted from a full pool is another one), and the audio facts the
+       eviction's unload_object needs;
+     sc_free -- IF THE FREE LIST IS NONEMPTY at a 0x1C state, its head slot
+       is named by nothing obj_w still reads (SpawnOw.fresh: a partition
+       surface, Mario's usedObj in a pole / cannon action, red coin #2's
+       parentObj).  A FULL pool asks nothing (FullPool: the real code evicts
+       ring 12's head, and obj_w gives the same facts for it; until
+       2026-12-25 this row claimed a free slot always exists, FALSE over the
+       invariant);
      sc_keep -- INV survives the spawn as child_real describes it, given the
        run itself (2026-12-24: without it, FALSE: the slot's other bytes and
        the permissions were unconstrained): the new
-       slot k (the free list's head) appended to its list's ring, the free
-       list's tail left, the graph links kept, memory unchanged outside the
+       slot k (the free list's head, or with the pool full the slot evicted
+       from ring 12: FullPool.took, m1 the memory k is popped from) appended
+       to its list's ring, the free
+       list's tail left, the graph links kept, memory unchanged from m1 on outside the
        link cells, slot k's non-link bytes and gCurBhvCommand, slot k's
        known facts (cpa_facts (origin_facts ..): the child's behavior,
        curBhvCommand, parentObj = the running slot, ...), and the command
@@ -7707,31 +7713,32 @@ Section Link.
     exists rs fs kc, OW.rings m pool la = Some rs /\ OW.free_list m pool fl = Some fs
       /\ NoDup (concat rs ++ fs) /\ OW.gfx_ok G pool m
       /\ Mem.load Mint32 m gol 0 = Some (Vptr la Ptrofs.zero)
-      /\ oc = kc * OW.OSZ /\ In kc (concat rs).
+      /\ oc = kc * OW.OSZ /\ In kc (concat rs) /\ ~ In kc (nth 12%nat rs [])
+      /\ AudioInv.AudioInv G m /\ Ple (Genv.genv_next G) (Mem.nextblock m).
 
-  Definition sc_free : Prop := forall m st w fl fs,
+  Definition sc_free : Prop := forall m st w fl k fs',
     INV st m -> In st vm_tab -> Qs st -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 28 ->
     Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl ->
-    OW.free_list m pool fl = Some fs ->
-    exists k fs', fs = k :: fs'
-      /\ forall la rs, Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
-           OW.rings m pool la = Some rs -> SpawnOw.fresh G pool m rs k.
+    OW.free_list m pool fl = Some (k :: fs') ->
+    forall la rs, Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
+      OW.rings m pool la = Some rs -> SpawnOw.fresh G pool m rs k.
 
-  Definition sc_keep : Prop := forall m st w la fl bpg c bsc n rs k fs' t vr m',
+  Definition sc_keep : Prop := forall m st w la fl bpg c bsc n rs fs m1 rs1 k fs' t vr m',
     INV st m -> In st vm_tab -> Qs st -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 28 ->
     Vcmd m (v_s st) (v_i st) ->
     eval_funcall function_entry2 G m (Internal BS.f_bhv_cmd_spawn_child) [] t m' vr ->
-    SpawnOw.fresh G pool m rs k ->
+    (fs = k :: fs' -> SpawnOw.fresh G pool m rs k) ->
     Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
     Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl ->
     Genv.find_symbol G area._gObjParentGraphNode = Some bpg ->
     nth_error (words (v_s st)) (v_i st + 2) = Some (Init_addrof c Ptrofs.zero) ->
     Genv.find_symbol G c = Some bsc -> nth_error (words c) 0 = Some (Init_int32 n) ->
-    OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some (k :: fs') -> 0 <= k < OW.NSLOT ->
+    OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some fs ->
+    FullPool.took lp pool la fl bpg m rs fs m1 rs1 k fs' -> 0 <= k < OW.NSLOT ->
     OW.rings m' pool la
-      = Some (ObjRing.upd rs (Z.to_nat (ObjMake.bhv_list n)) (nth (Z.to_nat (ObjMake.bhv_list n)) rs [] ++ [k])) ->
+      = Some (ObjRing.upd rs1 (Z.to_nat (ObjMake.bhv_list n)) (nth (Z.to_nat (ObjMake.bhv_list n)) rs1 [] ++ [k])) ->
     OW.free_list m' pool fl = Some fs' -> OW.gfx_ok G pool m' ->
-    Mem.unchanged_on (fun b z => ObjAlloc.AKEEP pool la fl bpg b z /\ ObjCreate.KP pool (k * OW.OSZ) b z /\ b <> bc) m m' ->
+    Mem.unchanged_on (fun b z => ObjAlloc.AKEEP pool la fl bpg b z /\ ObjCreate.KP pool (k * OW.OSZ) b z /\ b <> bc) m1 m' ->
     ObjCreate.facts m' pool (k * OW.OSZ) (OW.slot_v pool k)
       (ObjCopy.cpa_facts (ObjOrigin.origin_facts (ObjMake.bhv_list n) (Vptr bsc Ptrofs.zero) (Vptr pool (Ptrofs.repr oc)))) ->
     Vcmd m' (v_s st) (v_i st + 3) -> INV st m'.
@@ -7764,7 +7771,7 @@ Section Link.
     assert (Hpf : pool <> fl) by (apply (ObjAlloc.sym_ne lp _ _ _ _ Hpool Hfl); RA.neq).
     assert (Hpb : pool <> bpg) by (apply (ObjAlloc.sym_ne lp _ _ _ _ Hpool Hbpg); RA.neq).
     destruct (Hpre m st w la fl gol HI Hst HQs Hw Ho Hla Hfl Hgol)
-      as (rs & fs & kc & Hr & Hf & Hnd & Hg & Hgl & Ekc & Hkc).
+      as (rs & fs & kc & Hr & Hf & Hnd & Hg & Hgl & Ekc & Hkc & H12c & HAu).
     destruct (sc_w st w Hst Hw Ho) as (c & n & Hc2 & Hcin & Hn0 & H13 & H4 & H5 & H10).
     pose proof (proj1 (Hinv _ m HI)) as Hscr.
     destruct (st_facts st Hst) as (Hlen & _ & Hdep & l & Hl & _).
@@ -7783,22 +7790,32 @@ Section Link.
       replace (4 * Z.of_nat (v_i st) + 8) with (4 * Z.of_nat (v_i st + 2)) by lia. exact Hl2. }
     destruct (ObjChild.child_real lp H12 pool la fl bpg gol bc go Hpool Hla Hfl Hbpg Hgol Hbc Hgo
                 m rs fs b (Ptrofs.repr (4 * Z.of_nat (v_i st))) bsc Ptrofs.zero n (Vptr pool (Ptrofs.repr oc)) t m' vr
-                Hr Hf Hnd Hg Hgl Hcm (Hinv_cur _ m HI) L8 Hln H13 H4 H5 H10 Hev)
-      as [E0 | (k & fs' & -> & Hk' & -> & Lbc & R' & F' & G' & U & HF)].
-    { exfalso. destruct (Hfr m st w fl fs HI Hst HQs Hw Ho Hfl Hf) as (k0 & fs0 & E1 & _). rewrite E0 in E1. discriminate E1. }
-    assert (HFr : SpawnOw.fresh G pool m rs k).
-    { destruct (Hfr m st w fl (k :: fs') HI Hst HQs Hw Ho Hfl Hf) as (k0 & fs0 & E1 & F). injection E1 as <- _. exact (F la rs Hla Hr). }
+                Hr Hf Hnd Hg Hgl Hcm (Hinv_cur _ m HI) L8 Hln H13 H4 H5 H10 (fun _ => HAu) Hev)
+      as (m1 & rs1 & k & fs' & Htk & Hk' & -> & Lbc & R' & F' & G' & U & HF).
+    assert (HFr : fs = k :: fs' -> SpawnOw.fresh G pool m rs k).
+    { intros E. rewrite E in Hf. exact (Hfr m st w fl k fs' HI Hst HQs Hw Ho Hfl Hf la rs Hla Hr). }
     assert (Hne : k <> kc).
-    { intros ->. apply (nd_app_disj _ _ kc Hnd Hkc). left. reflexivity. }
+    { intros ->. destruct Htk as [(E & _) | (_ & _ & (l & t0 & r0 & E & _))].
+      - subst fs. apply (nd_app_disj _ _ kc Hnd Hkc). left. reflexivity.
+      - apply H12c. rewrite E. left. reflexivity. }
+    assert (Npu : ~ LsContract.gblk G UnloadObj.ws_u pool)
+      by exact (UnloadObj.gblk_not G _ _ _ Hpool ltac:(vm_compute; reflexivity)).
+    pose proof (FullPool.took_unch lp pool la fl bpg m rs fs m1 rs1 k fs' Htk) as U0.
+    assert (Vp1 : Plt pool (Mem.nextblock m) -> Plt pool (Mem.nextblock m1))
+      by (intros V; exact (Plt_Ple_trans _ _ _ V (Mem.unchanged_on_nextblock _ _ _ U0))).
     assert (Vc : Vcmd m' (v_s st) (v_i st + 3)).
     { exists b. split; [ exact Hsb | rewrite Lbc, padd_repr ].
       (* PERF TRAP: f_equal here took 13 min (it tries to compute) *)
       replace (4 * Z.of_nat (v_i st) + 12) with (4 * Z.of_nat (v_i st + 3)) by lia. reflexivity. }
     assert (Hvp : Plt pool (Mem.nextblock m)) by (destruct HS as (Hsi & _); exact (valid_of_load _ _ _ _ _ Hsi)).
     assert (Hcell : forall z, oc + 460 <= z -> z + 4 <= oc + 500 -> Mem.load Mint32 m' pool z = Mem.load Mint32 m pool z).
-    { intros z Hz1 Hz2. apply (Mem.load_unchanged_on_1 _ _ _ Mint32 pool z U Hvp).
-      intros i Hi. change (size_chunk Mint32) with 4 in Hi.
-      exact (sc_cell la fl bpg k kc i Hpl Hpf Hpb Hk' Hne Ekc ltac:(lia)). }
+    { intros z Hz1 Hz2.
+      assert (Q : forall i, z <= i < z + size_chunk Mint32 ->
+                ObjAlloc.AKEEP pool la fl bpg pool i /\ ObjCreate.KP pool (k * OW.OSZ) pool i /\ pool <> bc)
+        by (intros i Hi; change (size_chunk Mint32) with 4 in Hi; exact (sc_cell la fl bpg k kc i Hpl Hpf Hpb Hk' Hne Ekc ltac:(lia))).
+      rewrite (Mem.load_unchanged_on_1 _ _ _ Mint32 pool z U (Vp1 Hvp) Q).
+      apply (Mem.load_unchanged_on_1 _ _ _ Mint32 pool z U0 Hvp).
+      intros i Hi. destruct (Q i Hi) as (Q1 & Q2 & _). exact (conj Q1 (conj Q2 Npu)). }
     assert (HS' : Vstk m' (v_k st)).
     { destruct HS as (Hsi & Hkk). split.
       - rewrite Hcell by (unfold OW.O_SIDX; lia). exact Hsi.
@@ -7808,7 +7825,7 @@ Section Link.
     - exact (V_mk m' st (v_s st) (v_i st + 3) (v_k st) Vc HS').
     - split; [ | left; reflexivity ].
       refine (Hinv_succ _ _ _ _ Hst HQs Hl (or_introl eq_refl) (ncn_op _ _ _ Hw Ho ltac:(discriminate) ltac:(discriminate) ltac:(discriminate) ltac:(discriminate)) _).
-      exact (Hk m st w la fl bpg c bsc n rs k fs' t _ m' HI Hst HQs Hw Ho (ex_intro _ b (conj Hsb Hcm)) Hev HFr Hla Hfl Hbpg Hc2 Hbsc Hn0 Hr Hf Hk' R' F' G' U HF Vc).
+      exact (Hk m st w la fl bpg c bsc n rs fs m1 rs1 k fs' t _ m' HI Hst HQs Hw Ho (ex_intro _ b (conj Hsb Hcm)) Hev HFr Hla Hfl Hbpg Hc2 Hbsc Hn0 Hr Hf Htk Hk' R' F' G' U HF Vc).
   Qed.
 
   (* ---- SPAWN_WATER_DROPLET (opcode 0x37 = 55): the REAL
