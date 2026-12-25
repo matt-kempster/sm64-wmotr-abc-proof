@@ -454,6 +454,7 @@ proofs/Interp/LinkGenv.v
 proofs/Interp/SymExec.v
 # second-generation symbolic executor: locals, loops, calls + contracts, joins (proved sound)
 proofs/Interp/SymExec2.v
+proofs/Interp/SymJoin.v
 # GOAL 2 value-walk slice (UNWIRED): SymExec on the real apply_gravity -> catalog gravity
 proofs/WMotRRequiresA/Unwired/GravitySlice.v
 proofs/WMotRRequiresA/ObjInv.v
@@ -543,7 +544,10 @@ proofs/WMotRRequiresA/MvJoin.v
 proofs/WMotRRequiresA/MvDs.v
 proofs/WMotRRequiresA/MvBr.v
 proofs/WMotRRequiresA/MvTa.v
+proofs/WMotRRequiresA/MvSl.v
+proofs/WMotRRequiresA/MvWk.v
 proofs/WMotRRequiresA/MvRow.v
+proofs/WMotRRequiresA/MvCan.v
 proofs/WMotRRequiresA/GpRun.v
 proofs/WMotRRequiresA/RlRun.v
 proofs/WMotRRequiresA/RlF.v
