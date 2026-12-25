@@ -183,10 +183,15 @@ Proof. intros A [ | | | | | b o ] H; try exact I. right. exact H. Qed.
 Lemma lg_flst : forall A b x i, lg A (Vptr b x) -> Ptrofs.unsigned x <= i < Ptrofs.unsigned x + 4 -> Flst b i.
 Proof. intros A b x i [-> | [(-> & _) | (-> & ->)]] Hi; unfold Flst, rng; auto. Qed.
 
+(* whatever the unknown temps hold *)
+Ltac anyw := repeat first [ progress anyv | match goal with |- forall _ : val, _ => intro end ]; evs.
+(* step into a call whose result anyw has named *)
+Ltac calw F m1 EV := let b := fresh "b" in let fd := fresh "fd" in let t := fresh "t" in let F1 := fresh "F1" in let F2 := fresh "F2" in
+  intros m1 (b & fd & t & F1 & F2 & EV); rewrite (F _ _ F1 F2) in EV; clear F1 F2 b fd.
 (* the slot's fields are not looked at: only known pointers are kept *)
 Ltac skim := repeat first
   [ match goal with |- wp _ _ (Sset _ _) _ _ _ => sany end
-  | match goal with |- wp _ _ (Sifthenelse _ _ _) _ _ _ => apply wp_if; [ assumption | ]; evs; anyv; apply cond_any end
+  | match goal with |- wp _ _ (Sifthenelse _ _ _) _ _ _ => apply wp_if; [ assumption | ]; evs; anyw; apply cond_any end
   | stp ].
 
 Theorem cell_ctr : forall A m t m' vr cx cz q, cl A m -> Mem.load Mint32 m bnp 0 = Some (Vptr P no) ->
@@ -200,11 +205,11 @@ Proof.
   apply wp_mid with (R := fun r L mm => r = Out_normal /\ cl A1 mm /\ fr Flst m mm /\
     lsub [ (SL._dynamic, Vint (Int.repr 1)); (SL._surface, Vptr P q); (SL._newNode, Vptr P o) ] L).
   { skim; try (split; [ reflexivity | split; [ exact C2 | split; [ exact F2 | known ] ] ]).
-    all: try (split; [ reflexivity | ]; evs; anyv; intros m3 S3; split; [ reflexivity | split; [ | split; [ | known ] ] ];
+    all: try (split; [ reflexivity | ]; evs; anyw; intros m3 S3; split; [ reflexivity | split; [ | split; [ | known ] ] ];
       [ eapply cl_store; [ exact C2 | exact S3 | left; repeat split; discriminate ]
       | eapply fr_trans; [ exact F2 | eapply fr_store; [ exact S3 | intros; left; reflexivity ] ] ]). }
   intros r L mm (-> & C3 & F3 & Sb). apply (wp_weak _ _ _ _ _ _ _ Sb). clear Sb L C2 F2 C.
-  stp. stp. sany. stp. sany. stp. stp. split; [ reflexivity | ]. evs. intros m4 S4.
+  stp. stp. sany. sany. stp. stp. split; [ reflexivity | ]. evs. intros m4 S4.
   assert (C4 : cl A1 m4).
   { eapply cl_store; [ exact C3 | exact S4 | ]. right. right. intros [E | [(_ & x & Ax & E) | (E & _)]].
     - congruence.
@@ -212,24 +217,24 @@ Proof.
     - destruct Npl; congruence. }
   assert (F4 : fr Flst m m4) by (eapply fr_trans; [ exact F3 | eapply fr_store; [ exact S4 | intros; left; reflexivity ] ]).
   clear S4 C3 F3 mm.
-  apply wp_seq. apply wp_mid with (R := fun r L mm => r = Out_normal /\ mm = m4 /\ exists w, lg A1 w /\
+  apply wp_mid with (R := fun r L mm => r = Out_normal /\ mm = m4 /\ exists w, lg A1 w /\
     lsub [ (SL._newNode, Vptr P o); (SL._list, w) ] L).
-  { stp. stp. gl. repeat (evs; eapply bop_pp; [ reflexivity | intro ]). evs.
-    split; [ reflexivity | split; [ reflexivity | ] ]. eexists. split; [ left; reflexivity | known ]. }
+  { stp. stp. gl. repeat (evs; first [ eapply bop_pp; [ reflexivity | intro ] | intro ]). evs.
+    split; [ reflexivity | split; [ reflexivity | ] ]. eexists. split; cycle 1; [ known | left; reflexivity ]. }
   intros r L mm (-> & -> & w0 & G0 & Sb). apply (wp_weak _ _ _ _ _ _ _ Sb). clear Sb L.
-  apply wp_seq. apply wp_mid with (R := fun r L mm => r = Out_normal /\ mm = m4 /\ exists w, lg A1 w /\
+  apply wp_mid with (R := fun r L mm => r = Out_normal /\ mm = m4 /\ exists w, lg A1 w /\
     lsub [ (SL._newNode, Vptr P o); (SL._list, w) ] L).
   { apply wp_loop with (I := fun L mm => mm = m4 /\ exists w, lg A1 w /\ lsub [ (SL._newNode, Vptr P o); (SL._list, w) ] L).
     { split; [ reflexivity | ]. exists w0. split; [ exact G0 | known ]. }
     clear w0 G0. intros L mm (-> & w & G & Sb). apply (wp_weak _ _ _ _ _ _ _ Sb). clear Sb L.
-    stp. stp. sany. apply wp_if; [ assumption | ]. evs. anyv. apply cond_any.
+    stp. stp. sany. apply wp_if; [ assumption | ]. evs. anyw. apply cond_any.
     2: { stp. split; [ reflexivity | split; [ reflexivity | ] ]. exists w. split; [ exact G | known ]. }
-    stp. stp. stp. sany. stp. sany. stp. sany. sany. stp. apply wp_if; [ assumption | ]. evs. anyv. apply cond_any.
+    stp. stp. stp. sany. stp. sany. stp. sany. sany. stp. apply wp_if; [ assumption | ]. evs. anyw. apply cond_any.
     { stp. split; [ reflexivity | split; [ reflexivity | ] ]. exists w. split; [ exact G | known ]. }
-    stp. stp. destruct w as [ | | | | | b x ]; evs; try exact I. intros v Lv. rewrite padd0 in Lv.
-    stp. split; [ reflexivity | ]. exists v. split; [ exact (gd_lg _ _ (lg_next _ _ _ _ _ C4 G Lv)) | known ]. }
+    stp. stp. destruct w as [ | | | | | b x ]; evs; try exact I. intros vn Lv. rewrite padd0 in Lv.
+    stp. split; [ reflexivity | ]. exists vn. split; [ exact (gd_lg _ _ (lg_next _ _ _ _ _ C4 G Lv)) | known ]. }
   intros r L mm (-> & -> & w & G & Sb). apply (wp_weak _ _ _ _ _ _ _ Sb). clear Sb L w0 G0.
-  stp. stp. stp. destruct w as [ | | | | | b x ]; evs; try exact I. intros v Lv. rewrite padd0 in Lv.
+  stp. stp. stp. destruct w as [ | | | | | b x ]; evs; try exact I. intros vn Lv. rewrite padd0 in Lv.
   pose proof (lg_next _ _ _ _ _ C4 G Lv) as Gv.
   stp. split; [ reflexivity | ]. evs. apply cst_ptr. intros m5 S5. rewrite padd0 in S5.
   stp. split; [ reflexivity | ]. evs. intros m6 S6. rewrite padd0 in S6. unfold Post; evs.
@@ -238,5 +243,119 @@ Proof.
   - eapply fr_trans; [ exact F4 | eapply fr_trans ].
     + eapply fr_store; [ exact S5 | intros; left; reflexivity ].
     + eapply fr_store; [ exact S6 | intros i Hi; exact (lg_flst _ _ _ _ G Hi) ].
+Qed.
+
+(* the list surgery so far, from m *)
+Definition Lk (m mm : mem) : Prop := exists A, cl A mm /\ fr Flst m mm.
+Lemma np_keep : forall m mm, fr Flst m mm -> Mem.load Mint32 m bnp 0 = Some (Vptr P no) -> Mem.load Mint32 mm bnp 0 = Some (Vptr P no).
+Proof.
+  intros m mm F L. apply (fr_keep _ _ _ _ _ _ _ F L). pose proof (Gl _ _ Snp).
+  pose proof (ne_sym ge _ _ _ _ Snp Sna eq_refl). pose proof (ne_sym ge _ _ _ _ Snp Sdp eq_refl).
+  intros i _ [E | [E | [E | (E & _)]]]; try congruence. destruct Npl as (_ & N & _). congruence.
+Qed.
+
+(* the index leaves change nothing, whatever they are given *)
+Lemma min_pure : forall m a b c t m' vr, eval_funcall function_entry2 ge m (Internal SL.f_min_3) [a; b; c] t m' vr -> m' = m.
+Proof. intros m a b c t m' vr H. fstart SL.f_min_3. skim; unfold Post; evs; try reflexivity; apply cst_any; reflexivity. Qed.
+Lemma max_pure : forall m a b c t m' vr, eval_funcall function_entry2 ge m (Internal SL.f_max_3) [a; b; c] t m' vr -> m' = m.
+Proof. intros m a b c t m' vr H. fstart SL.f_max_3. skim; unfold Post; evs; try reflexivity; apply cst_any; reflexivity. Qed.
+Lemma low_pure : forall m a t m' vr, eval_funcall function_entry2 ge m (Internal SL.f_lower_cell_index) [a] t m' vr -> m' = m.
+Proof. intros m a t m' vr H. fstart SL.f_lower_cell_index. skim; unfold Post; evs; try reflexivity; apply cst_any; reflexivity. Qed.
+Lemma upp_pure : forall m a t m' vr, eval_funcall function_entry2 ge m (Internal SL.f_upper_cell_index) [a] t m' vr -> m' = m.
+Proof. intros m a t m' vr H. fstart SL.f_upper_cell_index. skim; unfold Post; evs; try reflexivity; apply cst_any; reflexivity. Qed.
+
+Hypothesis Fmin : is_fn ge SL._min_3 SL.f_min_3.
+Hypothesis Fmax : is_fn ge SL._max_3 SL.f_max_3.
+Hypothesis Flow : is_fn ge SL._lower_cell_index SL.f_lower_cell_index.
+Hypothesis Fupp : is_fn ge SL._upper_cell_index SL.f_upper_cell_index.
+Hypothesis Fcell : is_fn ge SL._add_surface_to_cell SL.f_add_surface_to_cell.
+
+Theorem add_ctr : forall A m t m' vr q, cl A m -> Mem.load Mint32 m bnp 0 = Some (Vptr P no) ->
+  eval_funcall function_entry2 ge m (Internal SL.f_add_surface) [Vptr P q; Vint (Int.repr 1)] t m' vr -> Lk m m'.
+Proof.
+  intros A m t m' vr q C L1 H.
+  fstart SL.f_add_surface.
+  Ltac pcall F lem := repeat first [ sany | stp ]; anyw;
+    let m2 := fresh "m2" in let EV := fresh "EV" in calw F m2 EV; apply lem in EV; subst m2.
+  set (K := [ (SL._surface, Vptr P q); (SL._dynamic, Vint (Int.repr 1)) ]).
+  do 2 pcall Fmin min_pure. do 2 pcall Fmax max_pure. pcall Flow low_pure. pcall Fupp upp_pure. pcall Flow low_pure. pcall Fupp upp_pure.
+  repeat first [ sany | stp ].
+  assert (K0 : Lk m m) by (exists A; split; [ exact C | apply fr_refl ]).
+  apply wp_loop with (I := fun L mm => lsub K L /\ Lk m mm); [ split; [ unfold K; known | exact K0 ] | ].
+  clear K0. intros L mm (Sb & KK). apply (wp_weak _ _ _ _ _ _ _ Sb). clear Sb L. unfold K.
+  stp. apply wp_if; [ assumption | ]. evs. anyw. apply cond_any; stp; [ | unfold Post; evs; exact KK ].
+  repeat first [ sany | stp ].
+  apply wp_loop with (I := fun L mm => lsub K L /\ Lk m mm); [ split; [ unfold K; known | exact KK ] | ].
+  clear KK mm. intros L mm (Sb & KK). apply (wp_weak _ _ _ _ _ _ _ Sb). clear Sb L. unfold K.
+  stp. apply wp_if; [ assumption | ]. evs. anyw. apply cond_any; stp.
+  - stp. anyw. destruct KK as (A2 & C2 & F2). calw Fcell m2 EV.
+    apply (cell_ctr A2) in EV as (A3 & C3 & _ & F3); [ | exact C2 | exact (np_keep _ _ F2 L1) ].
+    sany. split; [ unfold K; known | exists A3; split; [ exact C3 | eapply fr_trans; eassumption ] ].
+  - sany. split; [ unfold K; known | exact KK ].
+Qed.
+
+(* ---- read_surface_data: at most one surface, and the counter with it ---- *)
+Variables bsp bsa : block.
+Hypothesis Ssp : Genv.find_symbol ge SL._sSurfacePool = Some bsp.
+Hypothesis Ssa : Genv.find_symbol ge SL._gSurfacesAllocated = Some bsa.
+Hypothesis Nps : pl <> bsa.
+Definition Fsrf : reg := fun b z => b = P \/ b = bsa.
+Definition Rk (A : ptrofs -> Prop) (m : mem) (a : Z) (mm : mem) : Prop :=
+  cl A mm /\ fr Fsrf m mm /\ Mem.load Mint32 mm bsa 0 = Some (Vint (Int.repr a)).
+Lemma rk_store : forall A m a mm ch z v m', Rk A m a mm -> Mem.store ch mm P z v = Some m' ->
+  oks A ch P z v -> Rk A m a m'.
+Proof.
+  intros A m a mm ch z v m' (C & F & L) S O. split; [ exact (cl_store _ _ _ _ _ _ _ C S O) | split ].
+  - eapply fr_trans; [ exact F | eapply fr_store; [ exact S | intros; left; reflexivity ] ].
+  - rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact L | left; exact (Gl _ _ Ssa) ].
+Qed.
+(* a store into a surface of a halfword / byte / float / NULL *)
+Ltac rks K := let mk := fresh "mk" in let S := fresh "S" in let K' := fresh "K" in intros mk S;
+  first [ pose proof (rk_store _ _ _ _ _ _ _ _ K S ltac:(left; repeat split; discriminate)) as K'
+        | pose proof (rk_store _ _ _ _ _ _ _ _ K S ltac:(right; left; exact I)) as K' ]; clear S K; rename K' into K; evs.
+
+Theorem asurf_ctr : forall A m t m' vr a, cl A m -> Mem.load Mint32 m bsp 0 = Some (Vptr P so) ->
+  Mem.load Mint32 m bsa 0 = Some (Vint (Int.repr a)) ->
+  eval_funcall function_entry2 ge m (Internal SL.f_alloc_surface) [] t m' vr -> (exists q, vr = Vptr P q) /\ Rk A m (a + 1) m'.
+Proof.
+  intros A m t m' vr a C L1 L2 H.
+  fstart SL.f_alloc_surface.
+  stp. stp. stp. gl. evs. ldk. evs. stp. stp. gl. evs. ldk. evs. stp. match goal with |- context [(SL._surface, Vptr P ?x)] => set (q := x) end.
+  stp. stp. stp. gl. evs. ldk. evs. stp. gl. split; [ reflexivity | ]. evs. intros m1 S1. ofs S1.
+  assert (K1 : Rk A m (a + 1) m1).
+  { split; [ | split ].
+    - eapply cl_store; [ exact C | exact S1 | right; left; exact I ].
+    - eapply fr_store; [ exact S1 | intros; right; reflexivity ].
+    - rewrite (Mem.load_store_same _ _ _ _ _ _ S1). cbn [Val.load_result]. rewrite add_repr. reflexivity. }
+  clear S1. clearbody q.
+  skim; do 5 (skim; split; [ reflexivity | ]; evs; anyw; rks K1); skim; unfold Post; evs;
+    (split; [ eexists; reflexivity | exact K1 ]).
+Qed.
+
+Hypothesis Fas : is_fn ge SL._alloc_surface SL.f_alloc_surface.
+(* sqrtf changes no memory (docs/TRUST.md 3.5) *)
+Hypothesis Hsq : forall va m v m', calls ge SL._sqrtf va m v m' -> m' = m.
+
+Theorem read_ctr : forall A m t m' vr a v1 v2, cl A m -> Mem.load Mint32 m bsp 0 = Some (Vptr P so) ->
+  Mem.load Mint32 m bsa 0 = Some (Vint (Int.repr a)) ->
+  eval_funcall function_entry2 ge m (Internal SL.f_read_surface_data) [v1; v2] t m' vr ->
+  (vr = Vint (Int.repr 0) /\ m' = m) \/ ((exists q, vr = Vptr P q) /\ Rk A m (a + 1) m').
+Proof.
+  intros A m t m' vr a v1 v2 C L1 L2 H.
+  fstart SL.f_read_surface_data.
+  Ltac strt := repeat match goal with |- wp _ _ (Sset _ _) _ _ _ => sany | |- wp _ _ (Ssequence _ _) _ _ _ => stp end.
+  Ltac nop m := strt; match goal with |- wp ?g ?e ?s ?Q' ?L0 ?m0 =>
+      let X := fresh "X" in assert (X : wp g e s (fun r L mm => r = Out_normal /\ mm = m /\ lsub [] L) L0 m0);
+      [ | apply (wp_impl _ _ _ _ _ _ _ X); clear X ] end;
+    [ skim; (split; [ reflexivity | split; [ reflexivity | intros ? ? N; discriminate N ] ])
+    | let r := fresh "r" in let L := fresh "L" in let mm := fresh "mm" in let Sb := fresh "Sb" in
+      intros r L mm (-> & -> & Sb); cbv beta iota; apply (wp_weak _ _ _ _ _ _ _ Sb); clear Sb L ].
+  strt. stp. anyw. intros m2 EV. apply Hsq in EV. subst m2.
+  do 4 nop m. strt. apply wp_if; [ assumption | ]. evs. anyw. apply cond_any.
+  { repeat stp. unfold Post; evs. left. split; reflexivity. }
+  stp. strt. stp. callee Fas m2 EV. apply (asurf_ctr A m _ m2 _ a C L1 L2) in EV as ((q & ->) & K1).
+  stp. Ltac sf K1 := strt; stp; (split; [ reflexivity | ]); evs; anyw; rks K1.
+  do 9 sf K1. do 6 sf K1.
+  repeat stp. unfold Post; evs. right. split; [ eexists; reflexivity | exact K1 ].
 Qed.
 End C.
