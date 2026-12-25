@@ -79,8 +79,8 @@
 (*     real handler (MvRow.mov_done).                                      *)
 (*   - mario_process_interactions (2026-12-24, MpiSplit.mpi_row): PROVED   *)
 (*     from one row per real call: coin / pole / cannon (MpiRows),         *)
-(*     breakable (MpiBreak) and check_kick_or_punch_wall (MpiWall) are     *)
-(*     proved; interact_cap and _text stay assumed (na_open_rows).         *)
+(*     breakable (MpiBreak), cap (MpiCap) and check_kick_or_punch_wall     *)
+(*     (MpiWall) are proved; interact_text stays assumed (na_open_rows).   *)
 (*   - mario_execute_stationary_action, _object_action, _cutscene_action    *)
 (*     (2026-12-24, StatSplit.sta_row / obj_row / cut_row): the same, and   *)
 (*     check_for_instant_quicksand is proved.                               *)
@@ -596,8 +596,8 @@ Section NA.
     /\ StatSplit.grp_case_rows lp bm MWF StatSplit.sta_case_list
     /\ StatSplit.grp_case_rows lp bm MWF StatSplit.obj_case_list
     /\ StatSplit.grp_case_rows lp bm MWF StatSplit.cut_case_list
-    (* mario_process_interactions (MpiSplit): two handlers, each at
-       its real body *)
+    (* mario_process_interactions (MpiSplit): interact_text, at its
+       real body *)
     /\ MpiSplit.mpi_open_rows lp bm MWF
     (* 2026-12-24 (CollSlots): update_mario_inputs keeps "Mario's collided
        list = pool slots" and leaves the floor slack (its find_floor), which
@@ -1989,7 +1989,7 @@ Section NA.
       [ exfalso; exact (Hna eq_refl)
       | exfalso; exact (Hnu eq_refl)
       | (apply (Hop _ fd v); [unfold na_open; in_lit | exact Hr])
-      | exact (MpiSplit.mpi_row lp H12 bm MWF Hbm (fun m9 v9 => marg_of_gms v9 m9) Hwin Hintl Hmpi fd v Hr)
+      | exact (MpiSplit.mpi_row lp H12 bm MWF Hbm (fun m9 v9 => marg_of_gms v9 m9) Hwin Hintl Hlsf Hmpi fd v Hr)
       | apply (seg_okR_pre lp bm MWF fd [v] _ _ _ (fun m9 H9 => proj1 H9)) ].
     all: first
       [ exact (ssc_row fd v Hr)
