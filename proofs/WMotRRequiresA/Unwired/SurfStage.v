@@ -17,6 +17,7 @@ Local Open Scope Z_scope.
 
 Section S.
 Variable ge : genv.
+Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
 Variable P : block.
 Variables no so : ptrofs.
 Notation N0 := (Ptrofs.unsigned no).
@@ -45,7 +46,7 @@ Theorem clear_lst : forall m t m' vr, OW.tsa ge m = false -> OW.spool_ok ge m ->
   lst ge P no so bnp bsp bna bsa bdp OW.NN m' OW.NN OW.NS.
 Proof.
   intros m t m' vr TS (P' & no' & so' & _ & _ & _ & _ & (b1 & S1 & L1) & (b2 & S2 & L2)) [Stl Std] Lsp Lnp VP GV H.
-  apply (ClearRun.cds_run ge Fcl) in H as [(_ & bts & x & Sts & Lts & Ex)
+  apply (ClearRun.cds_run ge Hcenv Fcl) in H as [(_ & bts & x & Sts & Lts & Ex)
     | (bns & bsa' & v1 & w1 & m1 & bnn & bna' & v2 & w2 & m2 & bdp' & Sns & Ssa' & Lv1 & C1 & St1 & Snn & Sna' & Lv2 & C2 & St2 & Sdp' & Cl)].
   { exfalso. unfold OW.tsa in TS. change surface_load._gTimeStopState with ClearRun.SL._gTimeStopState in TS. rewrite Sts, Lts, Ex in TS. discriminate TS. }
   assert (bsa' = bsa) by (change ClearRun.SL._gSurfacesAllocated with SL._gSurfacesAllocated in Ssa'; congruence). subst bsa'.
