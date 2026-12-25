@@ -295,6 +295,7 @@ Proof. split; vm_compute; reflexivity. Qed.
 (* ---------------------------------------------------------------------- *)
 Section INV.
   Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
   Notation G := (lp_ge lp).
   Variables (bm bc0 : block) (oc0 : ptrofs) (SafeB : block -> Prop).
   Variables (go pool la bcc : block) (k : Z).
@@ -366,6 +367,7 @@ End INV.
 (* ---------------------------------------------------------------------- *)
 Section ROWS.
   Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
   Notation G := (lp_ge lp).
   Variables (bm bc0 : block) (oc0 : ptrofs) (SafeB : block -> Prop).
   Variables (go pool bcc sb : block) (k : Z).

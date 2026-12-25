@@ -645,6 +645,7 @@ Qed.
 (* ---------------------------------------------------------------------- *)
 Section Inv.
   Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
   Notation G := (lp_ge lp).
   Variables (bm bc0 : block) (oc0 : ptrofs) (SafeB : block -> Prop).
   Notation MWF := (MWF_real lp bm bc0 oc0 SafeB).

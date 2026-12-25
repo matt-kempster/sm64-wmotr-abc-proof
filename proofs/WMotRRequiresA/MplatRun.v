@@ -153,12 +153,23 @@ Ltac pn :=
   | H : context [ set_opttemp (Some _) _ _ ] |- _ => progress cbn [set_opttemp] in H
   end.
 
+(* the early return reads gMarioObject = NULL: no pointer (2026-12-25) *)
+Ltac null_no Lgo :=
+  match goal with
+  | L1 : Mem.load Mint32 ?mm ?b 0 = Some ?x, S : sem_binary_operation _ Oeq ?x _ _ _ _ = Some ?r,
+    B : bool_val ?r _ _ = Some true |- _ =>
+      rewrite Lgo in L1; injection L1 as <-;
+      unfold sem_binary_operation, sem_cmp, cmp_ptr in S; cbn in S;
+      repeat match type of S with context [ if ?c then _ else _ ] => destruct c; cbn in S end;
+      try discriminate S; injection S as <-; vm_compute in B; discriminate B
+  end.
+
 Theorem mplat_run : forall m t m' vres,
   eval_funcall function_entry2 ge m (Internal PD.f_update_mario_platform) [] t m' vres ->
   exists bF bX mA m1 m3,
     Mem.alloc m 0 4 = (mA, bF) /\ Mem.alloc mA 0 4 = (m1, bX)
     /\ Mem.free_list m3 [(bX, 0, 4); (bF, 0, 4)] = Some m'
-    /\ (m3 = m1
+    /\ ((m3 = m1 /\ forall b o, Mem.load Mint32 m1 bgmo 0 <> Some (Vptr b o))
         \/ exists fx fy fz t1 m2 vff X1 m2a pb2 po2 X2,
              eval_funcall function_entry2 ge m1 (Internal SC.f_find_floor)
                [Vsingle fx; Vsingle fy; Vsingle fz; Vptr bF Ptrofs.zero] t1 m2 vff
@@ -206,7 +217,7 @@ Proof.
     end.
   all: do 5 eexists; split; [ eassumption | split; [ eassumption | split; [ eassumption | ] ] ].
   all: first
-    [ left; reflexivity
+    [ left; split; [ reflexivity | intros gb go Lgo; exfalso; null_no Lgo ]
     | right; do 11 eexists;
       split; [ eassumption | split; [ eassumption | split; [ eassumption | split; [ eassumption | ] ] ] ];
       first [ left; split; reflexivity

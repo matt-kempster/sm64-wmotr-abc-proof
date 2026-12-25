@@ -343,6 +343,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 Section NV.
   Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
   Hypothesis H12 : linked12 lp.
   Hypothesis Hsq : FpuFloor.sqrtf_spec.
   Notation G := (lp_ge lp).

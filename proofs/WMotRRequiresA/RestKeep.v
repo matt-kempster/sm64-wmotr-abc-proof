@@ -139,6 +139,7 @@ Qed.
 (* ---------------------------------------------------------------------- *)
 Section RK.
   Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
   Hypothesis H12 : linked12 lp.
   Notation G := (lp_ge lp).
   Variables (bm bc0 : block) (oc0 : ptrofs) (SafeB : block -> Prop).

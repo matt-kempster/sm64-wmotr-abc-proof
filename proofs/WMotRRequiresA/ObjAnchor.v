@@ -78,6 +78,7 @@ Qed.
 
 Section AN.
   Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
   Notation G := (lp_ge lp).
   Variable bm : block.
   Hypothesis Hbm_sym : Genv.find_symbol G level_update._gMarioStates = Some bm.

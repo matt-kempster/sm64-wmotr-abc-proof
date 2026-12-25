@@ -22,7 +22,9 @@
 (*     pool slot), so the second store lands in Mario's slot's field      *)
 (*     [532, 536), which no obj_w clause (PollKeep.SKp) and no PhiW      *)
 (*     clause (RenderKeep.owin) reads.                                    *)
-(* No premise beyond the object phase's invariant Pobjl.                  *)
+(* No premise beyond the object phase's invariant, and that WITHOUT       *)
+(* plat_still: gMarioObject is not NULL (ow_mario), so the call assigns   *)
+(* gMarioPlatform on every run (2026-12-25).                              *)
 (* PHANTOM CHECK: the theorem is over every memory the object phase can  *)
 (* hold (Pobjl: mem_ok, PhiW, a_down, plat_still, obj_w); nothing is     *)
 (* quantified that the game does not produce: the floor, its object and  *)
@@ -335,8 +337,7 @@ Section MK.
            (forall ch b z, ~ is_static G b -> b <> bgp ->
               (b <> pool \/ z + size_chunk ch <= k * OW.OSZ + 532 \/ k * OW.OSZ + 536 <= z) ->
               Mem.load ch m' b z = Mem.load ch m b z)
-           /\ ((forall ch b z, Mem.load ch m' b z = Mem.load ch m b z)
-               \/ forall v, Mem.load Mint32 m' bgp 0 = Some v ->
+           /\ (forall v, Mem.load Mint32 m' bgp 0 = Some v ->
                     v = Vint Int.zero
                     \/ exists k', 0 <= k' < OW.NSLOT /\ v = OW.slot_v pool k'
                          /\ forall j, In j OW.ANGV ->
@@ -378,17 +379,9 @@ Section MK.
     { intros ch b z N1 N2. apply (fl_load_other _ _ _ _ _ _ FLs).
       intros lo hi [E | [E | []]]; injection E as E _ _; [ exact (N2 (eq_sym E)) | exact (N1 (eq_sym E)) ]. }
     assert (Ok1 : mem_ok_lp bm MWF m1) by exact (of_alloc _ _ _ _ _ A2 (of_alloc _ _ _ _ _ A1 Hok)).
-    destruct Tr as [E3 | (fx & fy & fz & t1 & m2 & vff & X1 & m2a & pb2 & po2 & X2 & EVf & St1 & Lg2 & St2 & XX)].
-    { (* gMarioObject NULL: nothing stored *)
-      subst m3.
-      assert (PKm : PK m m') by exact (call2_pk _ _ _ _ _ _ _ A1 A2 (PK_refl m1) FLs).
-      assert (Lall : forall ch b z, Mem.load ch m' b z = Mem.load ch m b z).
-      { intros ch b z. destruct (plt b (Mem.nextblock m)) as [Hv | Hv]; [ | exact (pk_load_fresh _ _ _ _ _ PKm Hv) ].
-        rewrite L5 by (intros ->; contradiction). exact (L1 _ _ _ Hv). }
-      split; [ exact (of_free _ _ _ FLs Ok1) | split; [ exact PKm | ] ].
-      exists pool, k. split; [ exact S1 | split; [ exact Rk | split; [ exact Lb | ] ] ].
-      intros bgp' Hgp'. rewrite Hgp in Hgp'. injection Hgp' as <-.
-      split; [ intros ch b z _ _ _; apply Lall | left; exact Lall ]. }
+    destruct Tr as [(_ & Nn) | (fx & fy & fz & t1 & m2 & vff & X1 & m2a & pb2 & po2 & X2 & EVf & St1 & Lg2 & St2 & XX)].
+    { (* gMarioObject NULL: not so, it is Mario's slot (obj_w's ow_mario) *)
+      exfalso. apply (Nn pool (Ptrofs.repr (k * OW.OSZ))). rewrite (L1 _ _ _ (Gv _ _ Hgmo)). exact Lg. }
     (* ---- the store case ---- *)
     (* permissions *)
     assert (PSffl : PS G (Internal SC.f_find_floor_from_list))
@@ -544,7 +537,7 @@ Section MK.
         by (destruct Hh as [Hh | Hh]; [ left; exact Hh | right; cbn [size_chunk]; lia ]).
       rewrite (Mem.load_store_other _ _ _ _ _ _ St1) by (left; exact Ng).
       rewrite (L2 _ _ _ Hv Ns NF). exact (L1 _ _ _ Hv).
-    - right. intros v Hl.
+    - intros v Hl.
       assert (Vg : Mem.valid_block m bgp) by exact (Gv _ _ Hgp).
       rewrite (L5 _ _ _ BgF (fun E => FbX (eq_ind _ _ Vg _ E))) in Hl.
       rewrite (Mem.load_store_other _ _ _ _ _ _ St2) in Hl by (left; exact (not_eq_sym Npl)).
@@ -559,11 +552,11 @@ Section MK.
   Theorem mplat_keeps : forall m t m' vr,
     eval_funcall function_entry2 G m (Internal PD.f_update_mario_platform) [] t m' vr ->
     mem_ok_lp bm MWF m -> phiw lp bm m -> a_down_real bm m = false ->
-    PlatformKeep.plat_still lp m -> OW.obj_w G bm m ->
+    OW.obj_w G bm m ->
     mem_ok_lp bm MWF m' /\ phiw lp bm m' /\ a_down_real bm m' = false
     /\ PlatformKeep.plat_still lp m' /\ OW.obj_w G bm m'.
   Proof.
-    intros m t m' vr Hev Hok Hphi HD Hst How.
+    intros m t m' vr Hev Hok Hphi HD How.
     destruct (mplat_eff m t m' vr Hev Hok How) as (Ok' & PKm & pool & k & S1 & Rk & Lb & EF).
     destruct (PlatformKeep.plat_p_sym lp H12) as (bgp & Hgp).
     destruct (EF bgp Hgp) as (E4 & E5).
@@ -644,14 +637,9 @@ Section MK.
       destruct (R2 _ _ eq_refl) as (-> & _).
       rewrite (ES _ _ Hbc_sym ltac:(vm_compute; reflexivity) Bcp). reflexivity. }
     split.
-    { (* gMarioPlatform: still NULL / the old still object, or the new floor object *)
+    { (* gMarioPlatform: NULL or the new floor object (no plat_still at entry) *)
       intros bp v Hbp Hl. rewrite Hgp in Hbp. injection Hbp as <-.
-      destruct E5 as [Lall | PV].
-      - rewrite Lall in Hl.
-        destruct (Hst bgp v Hgp Hl) as [Hz | (pb & po & -> & Hpb & Hk & Hal)]; [ left; exact Hz | right ].
-        exists pb, po. split; [ reflexivity | split; [ exact Hpb | split; [ | exact Hal ] ] ].
-        intros k0 Hk0. cbn [Mem.loadv] in *. rewrite Lall. exact (Hk k0 Hk0).
-      - destruct (PV v Hl) as [Hz | (k' & Hk' & -> & ANG)]; [ left; exact Hz | right ].
+      { destruct (E5 v Hl) as [Hz | (k' & Hk' & -> & ANG)]; [ left; exact Hz | right ].
         exists pool, (Ptrofs.repr (k' * OW.OSZ)). split; [ reflexivity | split; [ exact S1 | split ] ].
         2: { exists k'. split; [ unfold OW.NSLOT in Hk'; lia | ].
              apply Ptrofs.unsigned_repr. unfold OW.OSZ, OW.NSLOT in *. change Ptrofs.max_unsigned with 4294967295. lia. }
@@ -662,7 +650,7 @@ Section MK.
         + replace (k' * OW.OSZ + (136 + 4 * j)) with (k' * OW.OSZ + RAW_OFF + 4 * j) by (unfold RAW_OFF; lia).
           exact (ANG j Hj).
         + right. cbn [size_chunk]. unfold OW.OSZ in *.
-          destruct (Z.lt_trichotomy k' k) as [Hlt | [-> | Hgt]]; [ left; nia | left; lia | right; nia ]. }
+          destruct (Z.lt_trichotomy k' k) as [Hlt | [-> | Hgt]]; [ left; nia | left; lia | right; nia ]. } }
     (* obj_w: PollKeep.obj_w_slots, the pool's hole at [532, 536) *)
     apply (PollKeep.obj_w_slots m m' G bm); [ | | | | | exact How ].
     - intros id b Hin Hne Hs ch z. apply (ES id b Hs).

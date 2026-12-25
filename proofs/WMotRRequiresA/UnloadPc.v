@@ -64,6 +64,7 @@ Qed.
 
 Section UP.
   Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
   Hypothesis H12 : linked12 lp.
   Notation G := (lp_ge lp).
   Variable bm : block.
@@ -239,8 +240,9 @@ Section UP.
       - intros j'. sz. destruct (Z.lt_trichotomy j' j) as [Hlt | [-> | Hgt]]; [ right; nia | right; lia | left; nia ]. }
     (* plat_still: gMarioPlatform is untouched and points at a slot's
        angular velocity, which no write of the call reaches *)
-    assert (Hst' : PlatformKeep.plat_still lp m').
-    { intros bp v Hbp Hl0.
+    assert (Hst' : ClearKeep.plat_st lp m').
+    { refine (ClearKeep.ps_map lp _ _ Hst _). clear Hst. intros Hst.
+      intros bp v Hbp Hl0.
       rewrite (LGs _ _ Hbp ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity)) in Hl0.
       destruct (Hst bp v Hbp Hl0) as [Hz | (pb & po & -> & Hpb0 & Hk & Hal)]; [ left; exact Hz | right ].
       rewrite Hp in Hpb0. injection Hpb0 as <-.

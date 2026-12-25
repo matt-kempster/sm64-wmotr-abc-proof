@@ -221,6 +221,7 @@ Qed.
 (* ---------------------------------------------------------------------- *)
 Section EX.
   Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
   Notation G := (lp_ge lp).
   Variable bm : block.
   Hypothesis Hbm_sym : Genv.find_symbol G level_update._gMarioStates = Some bm.
@@ -368,9 +369,10 @@ Section EX.
   Qed.
 
   (* ---- 3c. plat_still: the platform symbol, an object's angular velocity ---- *)
-  Lemma ps2 : PlatformKeep.plat_still lp m2.
+  Lemma ps2 : ClearKeep.plat_st lp m2.
   Proof.
     destruct Hg as (_ & _ & _ & Hst & _).
+    refine (ClearKeep.ps_map lp _ _ Hst _). clear Hst. intros Hst.
     intros bp v0 Hbp Hl0.
     rewrite LO in Hl0 by first [ exact (SNE _ _ _ _ Hbp Hbcc ltac:(vm_compute; discriminate))
                                | exact (SNE _ _ _ _ Hbp Hpool ltac:(vm_compute; discriminate)) ].
@@ -590,9 +592,9 @@ Section EX.
     destruct Hg as (_ & Hphi & _).
     pose proof Hphi as (_ & _ & _ & Hf & _).
     pose proof Hf as (_ & (d & FWF) & _).
-    exact (NewKeep.new_pc lp bm Hbm_sym bc oc0 SafeB Hbc_sym (FfWorld.fw_gp d) m2 m'
+    refine (NewKeep.new_pcS lp bm Hbm_sym bc oc0 SafeB Hbc_sym (FfWorld.fw_gp d) m2 m'
              (CLm _ (ff_HC _ _ _ _ FWF) (ff_HS _ _ _ _ FWF)) (ff_HS _ _ _ _ FWF)
-             (cut_unch _ _ Hle) (exit_cut st0 st' H0 H1 V0 V1 HQ HCn HCt HLt)).
+             (cut_unch _ _ Hle) _ _ (ClearKeep.ps_map lp m2 m') (exit_cut st0 st' H0 H1 V0 V1 HQ HCn HCt HLt)).
   Qed.
 
   (* the trajectory pin carries when the command pointer stays in its
@@ -645,7 +647,7 @@ Proof.
   intros lp pool k m st (Hc & Hsi & Hk). split; [ exact Hc | split; [ exact Hsi | unfold OW.stk_cell; exact Hk ] ].
 Qed.
 
-Theorem inv_exit : forall lp bm bc oc0 SafeB go pool bcc k0 st0 nb0 X m' st',
+Theorem inv_exit : forall {pf : ClearKeep.PFlag} lp bm bc oc0 SafeB go pool bcc k0 st0 nb0 X m' st',
   Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm ->
   Genv.find_symbol (lp_ge lp) mario._gControllers = Some bc ->
   Genv.find_symbol (lp_ge lp) OLP._gObjectPool = Some pool ->
@@ -656,7 +658,7 @@ Theorem inv_exit : forall lp bm bc oc0 SafeB go pool bcc k0 st0 nb0 X m' st',
   BhvStep.Vo lp pool (k0 * OW.OSZ) m' st' -> BhvStep.ext st' ->
   ClearKeep.Pobjc lp bm bc oc0 SafeB m'.
 Proof.
-  intros lp bm bc oc0 SafeB go pool bcc k0 st0 nb0 X m' st' Sbm Sbc Sp Sbcc HSc H0 H1 HQ HI Hnw HV' Hx.
+  intros pf lp bm bc oc0 SafeB go pool bcc k0 st0 nb0 X m' st' Sbm Sbc Sp Sbcc HSc H0 H1 HQ HI Hnw HV' Hx.
   (* past the tail the ghost is a full Pobjl memory, slot k at st0 or (a
      cannon past SET_HOME) re-anchored at s8 *)
   destruct (ObjInv.inv_out lp bm bc oc0 SafeB go pool (k0 * OW.OSZ) bcc st0 nb0 X st' m' Hnw HI)

@@ -427,20 +427,6 @@ Lemma list_split : uo_list = flat_map ol uo_pre
   :: ol uo_win ++ OAny OLP._update_terrain_objects (Tfunction nil tvoid cc_default) nil :: ol uo_post.
 Proof. vm_compute. reflexivity. Qed.
 
-(* the callees of the pieces: every callee but the two staged ones *)
-Definition rest_callees : list ident :=
-  [OLP._get_current_clock; OLP._reset_debug_objectinfo; OLP._stub_debug_5; OLP._get_clock_difference;
-   OLP._apply_mario_platform_displacement; OLP._detect_object_collisions;
-   OLP._update_non_terrain_objects; OLP._unload_deactivated_objects; OLP._update_mario_platform;
-   OLP._try_print_debug_mario_object_info].
-
-Lemma pieces_callees :
-  forallb (fun f => existsb (Pos.eqb f) rest_callees) (callees (flat_map ol pieces)) = true.
-Proof. vm_compute. reflexivity. Qed.
-
-Lemma rest_in_uo : forallb (fun f => existsb (Pos.eqb f) uo_callees) rest_callees = true.
-Proof. vm_compute. reflexivity. Qed.
-
 (* the window: t'18 = cycleCounts[0]; t'3 = get_clock_difference(t'18);
    cycleCounts[2] = t'3 *)
 Definition cc2 : statement :=
@@ -493,14 +479,6 @@ Proof.
     try (match goal with Ha : access_mode _ = _ |- _ => cbn in Ha; discriminate Ha end).
   match goal with Hs : Mem.storev _ _ _ _ = Some _ |- _ =>
     cbn [Mem.storev] in Hs; exact (HR _ _ _ _ _ Hm Hs) end.
-Qed.
-
-Lemma piece_callee : forall s f fty al, In s pieces -> In (OAny f fty al) (ol s) -> In f rest_callees.
-Proof.
-  intros s f fty al Hs Ho.
-  assert (Hin : In f (callees (flat_map ol pieces)))
-    by (apply (In_callees _ _ fty al); apply in_flat_map; exists s; exact (conj Hs Ho)).
-  apply existsb_in. exact (proj1 (forallb_forall _ _) pieces_callees f Hin).
 Qed.
 
 (* ---------------------------------------------------------------------- *)
@@ -610,6 +588,86 @@ End Link.
 (* 5. THE PHASE THEOREM, over the two link facts above (proved on every   *)
 (*    twelve-TU link: clock_keeps, auo_fun) and the rows.                  *)
 (* ---------------------------------------------------------------------- *)
+(* 3c. THE PLATFORM STAGE (2026-12-25).  gMarioPlatform's fact (plat_still) *)
+(*     is read by apply_mario_platform_displacement and re-made by          *)
+(*     update_mario_platform; between the two it does not hold (the object  *)
+(*     may be freed, its slot reused).  So the tail after the terrain call  *)
+(*     is staged too: apply keeps P; the middle (collisions, non-terrain,   *)
+(*     unload) keeps the weaker Pn; update_mario_platform takes Pn to P.    *)
+(* ---------------------------------------------------------------------- *)
+Definition is_call (f0 : ident) (s : statement) : bool :=
+  match s with Scall None (Evar f _) nil => Pos.eqb f f0 | _ => false end.
+Fixpoint peelc (f0 : ident) (n : nat) (s : statement) : list statement * statement :=
+  match n with
+  | O => ([], s)
+  | S n' =>
+      match s with
+      | Ssequence a b => if is_call f0 a then ([], s) else let '(l, r) := peelc f0 n' b in (a :: l, r)
+      | _ => ([], s)
+      end
+  end.
+Definition call0 (f : ident) : statement := Scall None (Evar f (Tfunction nil tvoid cc_default)) nil.
+Definition snd_s (s : statement) : statement := match s with Ssequence _ b => b | _ => Sskip end.
+Definition post_a : list statement := fst (peelc OLP._apply_mario_platform_displacement 30 uo_post).
+Definition post_1 : statement := snd (peelc OLP._apply_mario_platform_displacement 30 uo_post).
+Definition post_m : list statement := fst (peelc OLP._update_mario_platform 30 (snd_s post_1)).
+Definition post_2 : statement := snd (peelc OLP._update_mario_platform 30 (snd_s post_1)).
+Definition post_z : statement := snd_s post_2.
+
+Lemma post_shape : uo_post = fold_right Ssequence (Ssequence (call0 OLP._apply_mario_platform_displacement)
+    (fold_right Ssequence (Ssequence (call0 OLP._update_mario_platform) post_z) post_m)) post_a.
+Proof. vm_compute. reflexivity. Qed.
+
+(* the tail's pieces outside the two calls, and their callees *)
+Definition post_pieces : list statement := post_z :: post_a ++ post_m.
+Lemma post_cl : forallb (fun s => match clE s with Some _ => true | None => false end) post_pieces = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma post_split : ol uo_post = flat_map ol post_a
+  ++ OAny OLP._apply_mario_platform_displacement (Tfunction nil tvoid cc_default) nil
+  :: flat_map ol post_m ++ OAny OLP._update_mario_platform (Tfunction nil tvoid cc_default) nil :: ol post_z.
+Proof. vm_compute. reflexivity. Qed.
+
+Definition mid_callees : list ident :=
+  [OLP._get_clock_difference; OLP._detect_object_collisions; OLP._update_non_terrain_objects;
+   OLP._unload_deactivated_objects].
+Lemma mid_callees_ok : forallb (fun f => existsb (Pos.eqb f) mid_callees) (callees (flat_map ol post_m)) = true.
+Proof. vm_compute. reflexivity. Qed.
+
+(* a statement that always falls through: the middle cannot leave the body
+   before update_mario_platform *)
+Fixpoint falls (s : statement) : bool :=
+  match s with
+  | Sskip | Sset _ _ | Sassign _ _ | Scall _ _ _ => true
+  | Ssequence a b | Sifthenelse _ a b => falls a && falls b
+  | _ => false
+  end.
+Lemma mid_falls : forallb falls post_m = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma falls_out : forall ge e s le m t le' m' out, falls s = true ->
+  exec_stmt function_entry2 ge e le m s t le' m' out -> out = Out_normal.
+Proof.
+  intros ge e s. induction s; intros le m t le' m' out Hf H; cbn [falls] in Hf; try discriminate Hf;
+    try (inv H; reflexivity).
+  - apply andb_prop in Hf as (F1 & F2). inv H; [ eapply IHs2; eassumption | ].
+    exfalso. match goal with N : _ <> Out_normal |- _ => apply N end. eapply IHs1; eassumption.
+  - apply andb_prop in Hf as (F1 & F2). inv H.
+    match goal with X : exec_stmt _ _ _ _ _ (if ?b then _ else _) _ _ _ _ |- _ => destruct b end;
+      [ eapply IHs1 | eapply IHs2 ]; eassumption.
+Qed.
+
+Lemma srel_mid : forall ge e A B l s, forallb falls l = true -> Forall (safeE ge A e) l -> srel ge e A B s ->
+  srel ge e A B (fold_right Ssequence s l).
+Proof.
+  intros ge e A B l s Hf F Hs. induction F as [| x l Hx F IH]; [ exact Hs | ].
+  cbn [forallb] in Hf. apply andb_prop in Hf as (F1 & F2).
+  cbn [fold_right]. intros le m t le' m' out HA H. inv H.
+  - match goal with E1 : exec_stmt _ _ _ _ _ x _ _ _ _, E2 : exec_stmt _ _ _ _ _ (fold_right _ _ _) _ _ _ _ |- _ =>
+      exact (IH F2 _ _ _ _ _ _ (Hx _ _ _ _ _ _ HA E1) E2) end.
+  - exfalso. match goal with E1 : exec_stmt _ _ _ _ _ x _ _ _ _, N : _ <> Out_normal |- _ =>
+      exact (N (falls_out _ _ _ _ _ _ _ _ _ F1 E1)) end.
+Qed.
+
+(* ---------------------------------------------------------------------- *)
 Section Phase.
   Variable lp : Clight.program.
   Notation G := (lp_ge lp).
@@ -620,6 +678,9 @@ Section Phase.
 
   Section Rows.
     Variable P : mem -> Prop.
+    (* P without the platform fact: what the middle stage carries (3c) *)
+    Variable Pn : mem -> Prop.
+    Hypothesis HPn : forall m, P m -> Pn m.
     (* THE POST-CLEAR FACT (2026-11-02, the staged window 3b): what
        clear_dynamic_surfaces leaves for update_terrain_objects (on the
        link: the counters reset, or a time stop).  It reads globals only, so
@@ -648,6 +709,8 @@ Section Phase.
        gPrevFrameObjectCount) and area_update_objects' gAreaUpdateCounter++ *)
     Hypothesis Hobj_stores : forall b s, In (OBlk s) uo_list -> FB b ->
       safeE G (fun m => P m /\ noref G b m) (uo_env b) s.
+    Hypothesis Hobj_stores_n : forall b s, In (OBlk s) uo_list -> FB b ->
+      safeE G (fun m => Pn m /\ noref G b m) (uo_env b) s.
     Hypothesis Hobj_counter : forall le m t le' m' out,
       P m -> exec_stmt function_entry2 G empty_env le m auo_counter t le' m' out -> P m'.
 
@@ -660,21 +723,47 @@ Section Phase.
     Hypothesis Hobj_surfaces : call_rel G P (fun m => P m /\ R m) OLP._clear_dynamic_surfaces.
     Hypothesis Hobj_terrain : call_rel G (fun m => P m /\ R m) P OLP._update_terrain_objects.
     Hypothesis Hobj_platform : call_keeps G P OLP._apply_mario_platform_displacement.
-    Hypothesis Hobj_collisions : call_keeps G P OLP._detect_object_collisions.
-    Hypothesis Hobj_nonterrain : call_keeps G P OLP._update_non_terrain_objects.
-    Hypothesis Hobj_unload : call_keeps G P OLP._unload_deactivated_objects.
-    Hypothesis Hobj_mplat : call_keeps G P OLP._update_mario_platform.
+    Hypothesis Hobj_collisions : call_keeps G Pn OLP._detect_object_collisions.
+    Hypothesis Hobj_nonterrain : call_keeps G Pn OLP._update_non_terrain_objects.
+    Hypothesis Hobj_unload : call_keeps G Pn OLP._unload_deactivated_objects.
+    Hypothesis Hobj_mplat : call_rel G Pn P OLP._update_mario_platform.
 
-    Lemma rest_P : forall f, In f rest_callees -> call_keeps G P f.
+    Definition front_callees : list ident :=
+      [OLP._get_current_clock; OLP._reset_debug_objectinfo; OLP._stub_debug_5; OLP._get_clock_difference;
+       OLP._try_print_debug_mario_object_info].
+    Lemma front_ok : forallb (fun f => existsb (Pos.eqb f) front_callees)
+      (callees (flat_map ol (uo_win :: post_z :: post_a ++ uo_pre))) = true.
+    Proof. vm_compute. reflexivity. Qed.
+
+    Lemma front_P : forall f, In f front_callees -> call_keeps G P f.
     Proof.
-      intros f Hin. unfold rest_callees in Hin.
+      intros f Hin. unfold front_callees in Hin.
       destruct (Hclock P) as (Hc1 & Hc2).
       destruct Hobj_debug as (Hd1 & Hd2 & Hd3).
       repeat (destruct Hin as [<- | Hin]; [ assumption | ]). destruct Hin.
     Qed.
+    Lemma mid_P : forall f, In f mid_callees -> call_keeps G Pn f.
+    Proof.
+      intros f Hin. unfold mid_callees in Hin. destruct (Hclock Pn) as (Hc1 & Hc2).
+      repeat (destruct Hin as [<- | Hin]; [ assumption | ]). destruct Hin.
+    Qed.
+    Lemma front_uo : forall f, In f front_callees \/ In f mid_callees -> In f uo_callees.
+    Proof.
+      assert (E : forallb (fun f => existsb (Pos.eqb f) uo_callees) (front_callees ++ mid_callees) = true)
+        by (vm_compute; reflexivity).
+      intros f Hin. apply existsb_in. apply (proj1 (forallb_forall _ _) E f). apply in_or_app. exact Hin.
+    Qed.
 
-    Lemma rest_uo : forall f, In f rest_callees -> In f uo_callees.
-    Proof. intros f Hin. apply existsb_in. exact (proj1 (forallb_forall _ _) rest_in_uo f Hin). Qed.
+    (* the tail's pieces are pieces of the body *)
+    Lemma post_in : forall s o, In s post_pieces -> In o (ol s) -> In o uo_list.
+    Proof.
+      intros s o Hs Ho. apply (piece_in uo_post o (or_intror (or_introl eq_refl))). rewrite post_split.
+      destruct Hs as [<- | Hs].
+      - apply in_or_app. right. right. apply in_or_app. right. right. exact Ho.
+      - apply in_app_or in Hs as [Hs | Hs].
+        + apply in_or_app. left. apply in_flat_map. exists s. exact (conj Hs Ho).
+        + apply in_or_app. right. right. apply in_or_app. left. apply in_flat_map. exists s. exact (conj Hs Ho).
+    Qed.
 
     Lemma env_none : forall b f, In f uo_callees -> (uo_env b) ! f = None.
     Proof.
@@ -701,21 +790,71 @@ Section Phase.
         apply (Mem.unchanged_on_implies (fun _ _ => True)); [ | intros; exact I ].
         exact (Mem.alloc_unchanged_on _ _ _ _ _ _ Hal). }
       set (Q := fun m0 => P m0 /\ nrv G b1 m0).
-      (* every piece outside the window's two calls keeps Q *)
-      assert (Hpc : forall s, In s pieces -> safeE G Q (uo_env b1) s).
-      { intros s Hs.
-        pose proof (proj1 (forallb_forall _ _) pieces_cl s Hs) as Hc. cbv beta in Hc.
+      set (Qn := fun m0 => Pn m0 /\ nrv G b1 m0).
+      (* a piece whose callees keep P0 keeps P0 and b1's privacy *)
+      assert (GEN : forall (P0 : mem -> Prop) s cs,
+                match clE s with Some _ => true | None => false end = true ->
+                (forall o, In o (ol s) -> In o uo_list) ->
+                (forall f fty al, In (OAny f fty al) (ol s) -> In f cs) ->
+                (forall f, In f cs -> call_keeps G P0 f /\ In f uo_callees) ->
+                (forall s', In (OBlk s') uo_list -> safeE G (fun m0 => P0 m0 /\ noref G b1 m0) (uo_env b1) s') ->
+                safeE G (fun m0 => P0 m0 /\ nrv G b1 m0) (uo_env b1) s).
+      { intros P0 s cs Hc Hil Hcs Hk Hst0.
         destruct (clE s) as [l|] eqn:El; [ | discriminate Hc ].
-        apply (clE_sound G Q (uo_env b1) s l El).
+        apply (clE_sound G _ (uo_env b1) s l El).
         assert (Hol : ol s = l) by (unfold ol; rewrite El; reflexivity).
         rewrite Forall_forall. intros [f | f fty al | s'] Ho; rewrite <- Hol in Ho.
-        - exact (In_no_ocall _ _ uo_no_ocall (piece_in _ _ Hs Ho)).
-        - pose proof (piece_callee _ _ _ _ Hs Ho) as Hr. split.
-          + exact (env_none b1 f (rest_uo f Hr)).
-          + exact (call_keeps_and _ _ _ _ (rest_P f Hr) (Hobj_noref b1 f (rest_uo f Hr))).
+        - exact (In_no_ocall _ _ uo_no_ocall (Hil _ Ho)).
+        - destruct (Hk f (Hcs _ _ _ Ho)) as (Kf & Uf). split.
+          + exact (env_none b1 f Uf).
+          + exact (call_keeps_and _ _ _ _ Kf (Hobj_noref b1 f Uf)).
         - intros le0 m0 t0 le0' m0' out0 (Hp & Hv & Hn) Hx0.
-          destruct (Hobj_stores b1 s' (piece_in _ _ Hs Ho) Hfb _ _ _ _ _ _ (conj Hp Hn) Hx0) as (Hp' & Hn').
+          destruct (Hst0 s' (Hil _ Ho) _ _ _ _ _ _ (conj Hp Hn) Hx0) as (Hp' & Hn').
           exact (conj Hp' (conj (proj1 (exec_valid G) _ _ _ _ _ _ _ _ Hx0 b1 Hv) Hn')). }
+      (* every piece outside the staged calls and the middle keeps Q *)
+      assert (Hpc : forall s, In s (uo_win :: post_z :: post_a ++ uo_pre) -> safeE G Q (uo_env b1) s).
+      { intros s Hs. apply (GEN P s front_callees).
+        - assert (E : forallb (fun s => match clE s with Some _ => true | None => false end)
+                        (uo_win :: post_z :: post_a ++ uo_pre) = true) by (vm_compute; reflexivity).
+          exact (proj1 (forallb_forall _ _) E s Hs).
+        - intros o Ho. destruct Hs as [<- | [<- | Hs]].
+          + exact (piece_in _ _ (or_introl eq_refl) Ho).
+          + exact (post_in _ _ (or_introl eq_refl) Ho).
+          + apply in_app_or in Hs as [Hs | Hs].
+            * apply (post_in s o); [ right; apply in_or_app; left; exact Hs | exact Ho ].
+            * exact (piece_in _ _ (or_intror (or_intror Hs)) Ho).
+        - intros f fty al Ho. apply existsb_in. apply (proj1 (forallb_forall _ _) front_ok f).
+          apply (In_callees _ _ fty al). apply in_flat_map. exists s. exact (conj Hs Ho).
+        - intros f Hf. exact (conj (front_P f Hf) (front_uo f (or_introl Hf))).
+        - intros s' Hs'. exact (Hobj_stores b1 s' Hs' Hfb). }
+      assert (Hmid : Forall (safeE G Qn (uo_env b1)) post_m).
+      { rewrite Forall_forall. intros s Hs. apply (GEN Pn s mid_callees).
+        - apply (proj1 (forallb_forall _ _) post_cl s). right. apply in_or_app. right. exact Hs.
+        - intros o Ho. apply (post_in s o); [ right; apply in_or_app; right; exact Hs | exact Ho ].
+        - intros f fty al Ho. apply existsb_in. apply (proj1 (forallb_forall _ _) mid_callees_ok f).
+          apply (In_callees _ _ fty al). apply in_flat_map. exists s. exact (conj Hs Ho).
+        - intros f Hf. exact (conj (mid_P f Hf) (front_uo f (or_intror Hf))).
+        - intros s' Hs'. exact (Hobj_stores_n b1 s' Hs' Hfb). }
+      (* a staged call takes A to B, b1 private throughout *)
+      assert (CALL : forall (A B : mem -> Prop) f, In f uo_callees -> call_rel G A B f ->
+                srel G (uo_env b1) (fun m0 => A m0 /\ nrv G b1 m0) (fun m0 => B m0 /\ nrv G b1 m0) (call0 f)).
+      { intros A B f Hf Hk. apply srel_call; [ reflexivity | exact (env_none b1 _ Hf) | ].
+        intros bf fd m0 vargs0 t0 m0' vr0 Hs Hff (Hp & Hn) Hc.
+        exact (conj (Hk _ _ _ _ _ _ _ Hs Hff Hp Hc) (Hobj_noref b1 _ Hf _ _ _ _ _ _ _ Hs Hff Hn Hc)). }
+      assert (Hpost : safeE G Q (uo_env b1) uo_post).
+      { rewrite post_shape. apply fold_safe.
+        - rewrite Forall_forall. intros s Hs. apply Hpc. right. right. apply in_or_app. left. exact Hs.
+        - intros le0 m0 t0 le0' m0' out0 HQ0 Hx0.
+          assert (TL : srel G (uo_env b1) Q Q (Ssequence (call0 OLP._apply_mario_platform_displacement)
+                    (fold_right Ssequence (Ssequence (call0 OLP._update_mario_platform) post_z) post_m))).
+          { apply (srel_seq G (uo_env b1) Q Q Q); [ | | intros m1 K1; exact K1 ].
+            - exact (CALL P P OLP._apply_mario_platform_displacement ltac:(rewrite uo_callees_eq; cbn; tauto) Hobj_platform).
+            - intros le1 mm1 tt1 le1' mm1' out1 (K1 & K1n) Hx1.
+              refine (srel_mid G (uo_env b1) Qn Q post_m _ mid_falls Hmid _ _ _ _ _ _ _ (conj (HPn _ K1) K1n) Hx1).
+              apply (srel_seq G (uo_env b1) Qn Q Q); [ | | intros mm2 K2; exact K2 ].
+              + exact (CALL Pn P OLP._update_mario_platform ltac:(rewrite uo_callees_eq; cbn; tauto) Hobj_mplat).
+              + exact (Hpc post_z (or_intror (or_introl eq_refl))). }
+          exact (TL _ _ _ _ _ _ HQ0 Hx0). }
       set (QR := fun m0 => Q m0 /\ R m0).
       assert (Hin_clr : In OLP._clear_dynamic_surfaces uo_callees)
         by (rewrite uo_callees_eq; cbn; tauto).
@@ -741,10 +880,10 @@ Section Phase.
               intros bf fd m0 vargs0 t0 m0' vr0 Hs Hf ((Hp & Hn) & Hr) Hc.
               exact (conj (Hobj_terrain _ _ _ _ _ _ _ Hs Hf (conj Hp Hr) Hc)
                           (Hobj_noref b1 _ Hin_ter _ _ _ _ _ _ _ Hs Hf Hn Hc)).
-            * exact (Hpc uo_post (or_intror (or_introl eq_refl))). }
+            * exact Hpost. }
       assert (Hbody : safeE G Q (uo_env b1) (fn_body OLP.f_update_objects)).
       { rewrite uo_split. apply fold_safe; [ | exact HT ].
-        rewrite Forall_forall. intros s Hs. exact (Hpc s (or_intror (or_intror Hs))). }
+        rewrite Forall_forall. intros s Hs. apply Hpc. right. right. apply in_or_app. right. exact Hs. }
       match goal with Hx : exec_stmt _ _ _ _ _ (fn_body _) _ _ _ _ |- _ =>
         destruct (Hbody _ _ _ _ _ _ (conj HP1 (conj (Mem.valid_new_block _ _ _ _ _ Hal) Hn1)) Hx)
           as (HP2 & _ & Hn2) end.
