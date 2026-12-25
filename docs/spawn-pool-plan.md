@@ -79,9 +79,9 @@ No case was found where a spawn damages Mario's height or coin #2 by itself.
 
 ## 4. Who asks more, and the STOP rule
 
-- **U1 and S1 appear in three open rows' conclusions:** `native_res_on`, `pre_keep`,
-  `post_keep`; and in the proved `GsfrKeep.gsfr_pc` (bulk natives), which must then carry them too.
-- For `pre_keep`, `post_keep` and `gsfr_pc` both facts should follow from the footprint. That leaves one row with new content:
+- **U1 and S1 appear in two open rows' conclusions:** `native_res_on`, `post_keep`; and in the proved
+  `GsfrKeep.gsfr_pc` (bulk natives) and `PreKeep`, which must then carry them too.
+- For all but `native_res_on` both facts should follow from the footprint. That leaves one row with new content:
   `native_res_on`. Mario's update must show the pole or cannon he grabs is in a ring and active, and
   the box and lid must show their loaded surfaces name themselves.
 - `Hcam_ow_res` is a footprint and is not affected.
