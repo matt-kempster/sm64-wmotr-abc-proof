@@ -19,6 +19,8 @@ From SM64.Proofs.WMotRRequiresA Require ClearKeep BhvStep ObjWorld ObjLoop ObjSt
 Module OLP := object_list_processor.
 
 Section ACT.
+  (* gMarioPlatform's fact on or off (ClearKeep.PFlag) *)
+  Context {pf : ClearKeep.PFlag}.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
   Notation G := (lp_ge lp).

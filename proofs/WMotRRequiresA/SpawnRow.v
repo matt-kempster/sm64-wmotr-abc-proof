@@ -215,6 +215,7 @@ Qed.
 
 Section SR.
   Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
   Hypothesis H12 : linked12 lp.
   Notation G := (lp_ge lp).
   Variable bm : block.
@@ -713,6 +714,7 @@ Qed.
 
 Section TK.
   Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
   Hypothesis H12 : linked12 lp.
   Notation G := (lp_ge lp).
   Variable bm : block.
@@ -1008,6 +1010,7 @@ Qed.
 
 Section ROWS.
   Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
   Hypothesis H12 : linked12 lp.
   Notation G := (lp_ge lp).
   Variable bm : block.

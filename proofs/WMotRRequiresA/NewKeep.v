@@ -408,4 +408,14 @@ Section NK.
     intros (M & Ph & A & P & O).
     exact (conj (blind_mem_ok M) (conj (blind_phiw Ph) (conj (blind_ad A) (conj (blind_ps P) (blind_ow O))))).
   Qed.
+  (* the same for a platform fact PS that follows plat_still's carry
+     (ClearKeep.plat_st, the stage flag; 2026-12-25) *)
+  Theorem new_pcS : forall PS PS' : Prop,
+    (PS -> (PlatformKeep.plat_still lp m -> PlatformKeep.plat_still lp m') -> PS') ->
+    mem_ok_lp bm MWF m /\ RenderKeep.phiw lp bm m /\ a_down_real bm m = false /\ PS /\ ObjWorld.obj_w G bm m ->
+    mem_ok_lp bm MWF m' /\ RenderKeep.phiw lp bm m' /\ a_down_real bm m' = false /\ PS' /\ ObjWorld.obj_w G bm m'.
+  Proof.
+    intros PS PS' K (M & Ph & A & P & O).
+    exact (conj (blind_mem_ok M) (conj (blind_phiw Ph) (conj (blind_ad A) (conj (K P blind_ps) (blind_ow O))))).
+  Qed.
 End NK.

@@ -304,10 +304,18 @@ Section HeightFrame.
      body's own stores.  Pobj is what the frame carries into the phase:
      GOAL 1's mem_ok, Phi, A not held, gMarioPlatform's fact, the platform
      call's surface premise, and the object world.  Without the object
-     world a stage row would quantify over phantom object lists. ---- *)
-  Definition Pobj (m : mem) : Prop :=
-    mem_ok m /\ Phi m /\ a_down_real bm m = false /\ PlatformKeep.plat_still lp m
+     world a stage row would quantify over phantom object lists.
+     2026-12-25: gMarioPlatform's fact is carried only where the code needs
+     it (ClearKeep.PFlag, default on): Pobn, Pobj without it, is what the
+     stages between apply_mario_platform_displacement and
+     update_mario_platform keep (ObjPhase 3c). ---- *)
+  Definition Pobj {pf : ClearKeep.PFlag} (m : mem) : Prop :=
+    mem_ok m /\ Phi m /\ a_down_real bm m = false /\ ClearKeep.plat_st lp m
     /\ RenderKeep.surf_apart lp bm PlatformKeep.plat_gvars m /\ OW m.
+
+  Notation Pobn := (@Pobj ClearKeep.pf_off).
+  Lemma Pobj_n : forall m, Pobj m -> Pobn m.
+  Proof. intros m (A & B & C & _ & D). exact (conj A (conj B (conj C (conj I D)))). Qed.
 
   (* THE HOLE: what the objects phase may assume of each real
      execute_mario_action it reaches (bhv_mario_update, from Mario's
@@ -349,6 +357,8 @@ Section HeightFrame.
      gAreaUpdateCounter++ *)
   Hypothesis Hobj_stores : forall b s, In (OBlk s) ObjPhase.uo_list -> FBo b ->
     ObjPhase.safeE (lp_ge lp) (fun m => Pobj m /\ ObjPhase.noref (lp_ge lp) b m) (ObjPhase.uo_env b) s.
+  Hypothesis Hobj_stores_n : forall b s, In (OBlk s) ObjPhase.uo_list -> FBo b ->
+    ObjPhase.safeE (lp_ge lp) (fun m => Pobn m /\ ObjPhase.noref (lp_ge lp) b m) (ObjPhase.uo_env b) s.
   Hypothesis Hobj_counter : forall le m t le' m' out, Pobj m ->
     exec_stmt function_entry2 (lp_ge lp) empty_env le m ObjPhase.auo_counter t le' m' out -> Pobj m'.
   (* OPEN, THE STAGE ROWS: each real callee of update_objects keeps Pobj.
@@ -390,11 +400,11 @@ Section HeightFrame.
     ObjPhase.call_rel (lp_ge lp) Pobj (fun m => Pobj m /\ Robj m) object_list_processor._clear_dynamic_surfaces.
   Hypothesis Hobj_terrain :
     ObjPhase.call_rel (lp_ge lp) (fun m => Pobj m /\ Robj m) Pobj object_list_processor._update_terrain_objects.
-  Hypothesis Hobj_collisions : ObjPhase.call_keeps (lp_ge lp) Pobj object_list_processor._detect_object_collisions.
+  Hypothesis Hobj_collisions : ObjPhase.call_keeps (lp_ge lp) Pobn object_list_processor._detect_object_collisions.
   Hypothesis Hobj_nonterrain :
-    mario_hole -> ObjPhase.call_keeps (lp_ge lp) Pobj object_list_processor._update_non_terrain_objects.
-  Hypothesis Hobj_unload : ObjPhase.call_keeps (lp_ge lp) Pobj object_list_processor._unload_deactivated_objects.
-  Hypothesis Hobj_mplat : ObjPhase.call_keeps (lp_ge lp) Pobj object_list_processor._update_mario_platform.
+    mario_hole -> ObjPhase.call_keeps (lp_ge lp) Pobn object_list_processor._update_non_terrain_objects.
+  Hypothesis Hobj_unload : ObjPhase.call_keeps (lp_ge lp) Pobn object_list_processor._unload_deactivated_objects.
+  Hypothesis Hobj_mplat : ObjPhase.call_rel (lp_ge lp) Pobn Pobj object_list_processor._update_mario_platform.
   (* the platform callee keeps Pobj (discharged in HeightLinked12 from the
      PROVED PlatformKeep carries and plat_keep_linked12 there) *)
   Hypothesis Hobj_platform :
@@ -553,8 +563,8 @@ Section HeightFrame.
   Proof.
     intros ma m3 (Hok & Hphi & Hst & How) HD Hc.
     pose proof (Hphi_sa PlatformKeep.plat_gvars ma Hphi) as Hsa.
-    destruct (ObjPhase.objects_keep lp Hobj_clock Hobj_auo Pobj Robj Hobj_R_store
-                FBo HFBo Hobj_blind Hobj_fresh Hobj_noref Hobj_stores Hobj_counter
+    destruct (ObjPhase.objects_keep lp Hobj_clock Hobj_auo Pobj Pobn Pobj_n Robj Hobj_R_store
+                FBo HFBo Hobj_blind Hobj_fresh Hobj_noref Hobj_stores Hobj_stores_n Hobj_counter
                 Hobj_debug Hobj_surfaces Hobj_terrain Hobj_platform Hobj_collisions
                 (Hobj_nonterrain mario_hole_filled) Hobj_unload Hobj_mplat
                 ma m3 (conj Hok (conj Hphi (conj HD (conj Hst (conj Hsa How))))) Hc)
@@ -815,6 +825,8 @@ Section HeightLinked12.
      Proved at the boot witness (StartSat). *)
   Notation OWl := (ObjWorld.obj_w (lp_ge lp) bm).
   Notation Pobjl := (Pobj lp bm MWF Phi OWl).
+  (* without gMarioPlatform's fact (ClearKeep.PFlag off) *)
+  Notation Pobnl := (@Pobj lp bm MWF Phi OWl ClearKeep.pf_off).
 
   (* LEVEL DATA -- now DEFINED from generated/ and PROVED (WMotRLevel.v):
      wmotr_floor / wmotr_pole / wmotr_cannon are read off WMotR's
@@ -1466,10 +1478,10 @@ Section HeightLinked12.
      chase set (MWF: every SafeB block is valid) and private before and
      after the alloc (ffw's closing injection gp maps every symbol:
      ObjPhase.noref_fresh) *)
-  Lemma obj_fresh_linked12 : forall sz m m1 b, Pobjl m -> Mem.alloc m 0 sz = (m1, b) ->
+  Lemma obj_fresh_linked12 : forall {pf : ClearKeep.PFlag} sz m m1 b, Pobjl m -> Mem.alloc m 0 sz = (m1, b) ->
     FBl b /\ ObjPhase.noref (lp_ge lp) b m /\ ObjPhase.noref (lp_ge lp) b m1.
   Proof.
-    intros sz m m1 b ((_ & _ & HM) & Hphi & _) Ha.
+    intros pf sz m m1 b ((_ & _ & HM) & Hphi & _) Ha.
     pose proof Hphi as (_ & _ & _ & (Hgn & (d & FWF) & _) & _).
     pose proof (Mem.alloc_result _ _ _ _ _ Ha) as Eb. subst b.
     split; [ split | ].
@@ -1480,11 +1492,11 @@ Section HeightLinked12.
   (* (Hobj_stores, the phase's own stores: PROVED 2026-11-03,
      obj_stores_linked12 below, ObjStores) *)
   (* Pobjl is ClearKeep's Pc plus the surface premise PhiW gives *)
-  Lemma pc_of_pobj : forall m, Pobjl m -> ClearKeep.Pc lp bm bc oc0 SafeB m.
-  Proof. intros m (Hok & Hphi & HD & Hst & _ & How). exact (conj Hok (conj Hphi (conj HD (conj Hst How)))). Qed.
-  Lemma pobj_of_pc : forall m, ClearKeep.Pc lp bm bc oc0 SafeB m -> Pobjl m.
+  Lemma pc_of_pobj : forall {pf : ClearKeep.PFlag} m, Pobjl m -> ClearKeep.Pc lp bm bc oc0 SafeB m.
+  Proof. intros pf m (Hok & Hphi & HD & Hst & _ & How). exact (conj Hok (conj Hphi (conj HD (conj Hst How)))). Qed.
+  Lemma pobj_of_pc : forall {pf : ClearKeep.PFlag} m, ClearKeep.Pc lp bm bc oc0 SafeB m -> Pobjl m.
   Proof.
-    intros m (Hok & Hphi & HD & Hst & How).
+    intros pf m (Hok & Hphi & HD & Hst & How).
     exact (conj Hok (conj Hphi (conj HD (conj Hst (conj (Hphi_sa_linked12 _ m Hphi) How))))).
   Qed.
   (* PROVED (2026-11-07, was the row Hobj_blind): Pobjl is blind to a
@@ -1495,11 +1507,12 @@ Section HeightLinked12.
      is not in the chase set (FBl).  BlindKeep.blind_pc, from
      Generic.ClosedFrame.  PHANTOM CHECK: no premise beyond FBl b, Pobjl,
      b's privacy and a change confined to b. *)
-  Lemma obj_blind_linked12 : forall b m m', FBl b -> Pobjl m ->
+  Lemma obj_blind_linked12 : forall {pf : ClearKeep.PFlag} b m m', FBl b -> Pobjl m ->
     ObjPhase.noref (lp_ge lp) b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m' -> Pobjl m'.
   Proof.
-    intros b m m' (_ & Hsf) HP (g & Hc & Hs & Hgb) U. apply pobj_of_pc.
-    exact (BlindKeep.blind_pc lp bm Hbm_sym bc oc0 SafeB Hbc_sym g m m' b Hc Hs Hgb U Hsf (pc_of_pobj m HP)).
+    intros pf b m m' (_ & Hsf) HP (g & Hc & Hs & Hgb) U. apply pobj_of_pc.
+    exact (BlindKeep.blind_pcS lp bm Hbm_sym bc oc0 SafeB Hbc_sym g m m' b Hc Hs Hgb U Hsf _ _ (ClearKeep.ps_map lp m m')
+             (pc_of_pobj m HP)).
   Qed.
   (* PROVED (2026-11-03, was the row Hobj_counter): gAreaUpdateCounter++ is
      one u16 store of an int into a global no invariant reads
@@ -1524,10 +1537,10 @@ Section HeightLinked12.
      (ObjStores.gol_keep).  PHANTOM CHECK: no premise beyond Pobjl and the
      frame block's noref, which the phase carries; the stack stores rest
      on obj_blind_linked12 (PROVED). *)
-  Lemma obj_stores_linked12 : forall b s, In (FrameCalls.OBlk s) ObjPhase.uo_list -> FBl b ->
+  Lemma obj_stores_linked12 : forall {pf : ClearKeep.PFlag} b s, In (FrameCalls.OBlk s) ObjPhase.uo_list -> FBl b ->
     ObjPhase.safeE (lp_ge lp) (fun m => Pobjl m /\ ObjPhase.noref (lp_ge lp) b m) (ObjPhase.uo_env b) s.
   Proof.
-    intros b s Hin Hp. apply (ObjStores.stores_safe (lp_ge lp) b Pobjl); [ | | | exact Hin ].
+    intros pf b s Hin Hp. apply (ObjStores.stores_safe (lp_ge lp) b Pobjl); [ | | | exact Hin ].
     - intros id bg ch z i m m2 Hs Hok Hw Hsc St HP. apply pobj_of_pc.
       exact (ClearKeep.gstore_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 id bg ch z i m m2
                Hs Hok Hw Hsc St (pc_of_pobj m HP)).
@@ -1557,7 +1570,7 @@ Section HeightLinked12.
   (* (Hobj_collisions, detect_object_collisions: PROVED 2026-11-07,
      obj_collisions_linked12, from the real body, CollWalk / CollKeep) *)
   Lemma obj_collisions_linked12 :
-    ObjPhase.call_keeps (lp_ge lp) Pobjl object_list_processor._detect_object_collisions.
+    ObjPhase.call_keeps (lp_ge lp) Pobnl object_list_processor._detect_object_collisions.
   Proof.
     intros bf fd m vargs t m' vr Hs Hf HP Hev. apply pobj_of_pc.
     eapply CollWalk.detect_keeps with (lp := lp) (bm := bm) (bc := bc) (oc0 := oc0) (SafeB := SafeB);
@@ -1607,7 +1620,7 @@ Section HeightLinked12.
      reads (ObjRows.ghost_keeps at the ghost, ObjRows.rest_keeps, BhvStep.
      pre_keep / post_keep at INV_k) -- under the Mario hole, as before.
      The scripts are SafeB by SafeB_syms_ok (d) (HSafeB_scr below). *)
-  Hypothesis Hobj_cou_nt : mario_hole lp bm MWF Phi -> ObjStep.cou_keeps lp bm bc oc0 SafeB ObjLoop.nt_ls.
+  Hypothesis Hobj_cou_nt : mario_hole lp bm MWF Phi -> @ObjStep.cou_keeps lp ClearKeep.pf_off bm bc oc0 SafeB ObjLoop.nt_ls.
   Lemma HSafeB_scr : forall b, BhvStep.scr_b lp b -> SafeB b.
   Proof. exact (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB HSafeB_syms)). Qed.
   Lemma HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true ->
@@ -1620,17 +1633,17 @@ Section HeightLinked12.
       object_list_processor.f_update_objects_during_time_stop.
   Proof. exact (StepAct.act_ter lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv Hobj_cou_t). Qed.
   Lemma Hobj_step_act_nonterrain : mario_hole lp bm MWF Phi ->
-    ObjStepSplit.step_act_row (lp_ge lp) bm Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
+    ObjStepSplit.step_act_row (lp_ge lp) bm Pobnl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
       object_list_processor.f_update_objects_starting_at
-    /\ ObjStepSplit.step_act_row (lp_ge lp) bm Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
+    /\ ObjStepSplit.step_act_row (lp_ge lp) bm Pobnl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
       object_list_processor.f_update_objects_during_time_stop.
   Proof.
     intros Hh. exact (StepAct.act_nt lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv _ (Hobj_cou_nt Hh)).
   Qed.
   Lemma Hobj_step_rest_nonterrain : mario_hole lp bm MWF Phi ->
-    ObjStepSplit.step_rest_row (lp_ge lp) bm Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
+    ObjStepSplit.step_rest_row (lp_ge lp) bm Pobnl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
       object_list_processor.f_update_objects_starting_at
-    /\ ObjStepSplit.step_rest_row (lp_ge lp) bm Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
+    /\ ObjStepSplit.step_rest_row (lp_ge lp) bm Pobnl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
       object_list_processor.f_update_objects_during_time_stop.
   Proof.
     intros Hh. pose proof (Hobj_cou_nt Hh) as K. split.
@@ -1654,9 +1667,9 @@ Section HeightLinked12.
     exact (conj (ObjStepSplit.ter_row_split _ _ _ _ A1 R1) (ObjStepSplit.ter_row_split _ _ _ _ A2 R2)).
   Qed.
   Lemma Hobj_step_nonterrain : mario_hole lp bm MWF Phi ->
-    ObjLoop.step_row (lp_ge lp) Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
+    ObjLoop.step_row (lp_ge lp) Pobnl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
       object_list_processor.f_update_objects_starting_at
-    /\ ObjLoop.step_row (lp_ge lp) Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
+    /\ ObjLoop.step_row (lp_ge lp) Pobnl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
       object_list_processor.f_update_objects_during_time_stop.
   Proof.
     intros Hh. destruct (Hobj_step_act_nonterrain Hh) as (A1 & A2).
@@ -1668,11 +1681,11 @@ Section HeightLinked12.
      was the row Hobj_ctr): a global no invariant reads
      (ClearKeep.ctr_keeps / gstore_keep).  PHANTOM CHECK: no premise
      beyond Pobjl. *)
-  Lemma obj_ctr_linked12 : forall m b c m', Pobjl m ->
+  Lemma obj_ctr_linked12 : forall {pf : ClearKeep.PFlag} m b c m', Pobjl m ->
     Genv.find_symbol (lp_ge lp) object_list_processor._gObjectCounter = Some b ->
     Mem.store Mint32 m b 0 (Vint c) = Some m' -> Pobjl m'.
   Proof.
-    intros m b c m' HP Hs St. apply pobj_of_pc.
+    intros pf m b c m' HP Hs St. apply pobj_of_pc.
     exact (ClearKeep.ctr_keeps lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 m b c m' Hs St (pc_of_pobj m HP)).
   Qed.
   (* unload_deactivated_objects (2026-11-03): the real outer loop
@@ -1686,16 +1699,44 @@ Section HeightLinked12.
      Camera), and the real unload_object on an inactive slot of a walked
      ring keeps mem_ok, PhiW, the A-held bit, plat_still and obj_w
      (UnloadPc.unl_row_proved). *)
-  Lemma Hobj_unload_si : UnloadRows.si_row lp bm bc oc0 SafeB.
-  Proof. exact (UnloadSi.si_row_proved lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0). Qed.
-  Lemma Hobj_unload_obj : UnloadRows.unl_row lp bm bc oc0 SafeB.
+  Lemma Hobj_unload_si : forall {pf : ClearKeep.PFlag}, UnloadRows.si_row lp bm bc oc0 SafeB.
   Proof.
-    exact (UnloadPc.unl_row_proved lp H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0).
+    (* UnloadSi.si_row_proved's own pieces, the platform fact under the flag *)
+    intros pf m bP no o i m2 HPc Gnp Ho Hst.
+    pose proof HPc as (Ok & Hphi & HD & Hpl & How).
+    pose proof Ok as (Vb & _ & HM).
+    pose proof How as (pool & la & fl & gol & gmo & sdp & gdi & rs0 & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
+    destruct (ObjWorld.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P' & no' & so & HP & Gsp & G1 & HLY & W).
+    assert (E : P' = bP /\ no' = no).
+    { destruct G1 as (b1 & Hs1 & L1). destruct Gnp as (b2 & Hs2 & L2).
+      rewrite Hs1 in Hs2. injection Hs2 as <-. rewrite L1 in L2. injection L2 as E2 E3. exact (conj E2 E3). }
+    destruct E as (-> & ->).
+    pose proof (ObjWorld.ow_msurf _ _ _ _ _ _ _ _ _ _ _ _ C) as MS.
+    assert (LU' : forall ch b z, b <> bP -> Mem.load ch m2 b z = Mem.load ch m b z)
+      by (intros ch b z N; eapply UnloadSi.LU; eassumption).
+    assert (SN : forall id b, Genv.find_symbol (lp_ge lp) id = Some b -> b <> bP)
+      by (intros id b Hs; eapply UnloadSi.sym_ne; eassumption).
+    refine (conj _ (conj _ (conj _ (conj _ _)))).
+    - eapply ClearKeep.safe_store_dyn; eassumption.
+    - eapply UnloadSi.phiw_si; eassumption.
+    - pose proof HM as (_ & _ & R2 & _).
+      rewrite <- HD. unfold a_down_real.
+      rewrite (LU' Mptr bm 156 (SN _ _ Hbm_sym)).
+      destruct (Mem.load Mptr m bm 156) as [v |] eqn:E; [| reflexivity ].
+      destruct v; try reflexivity.
+      destruct (R2 _ _ eq_refl) as (-> & _).
+      rewrite (LU' _ bc _ (SN _ _ Hbc_sym)). reflexivity.
+    - refine (ClearKeep.ps_map lp _ _ Hpl _). clear Hpl. intros Hpl. eapply UnloadSi.plat_si; eassumption.
+    - eapply UnloadSi.obj_w_si; eassumption.
+  Qed.
+  Lemma Hobj_unload_obj : forall {pf : ClearKeep.PFlag}, UnloadRows.unl_row lp bm bc oc0 SafeB.
+  Proof.
+    intros pf. exact (UnloadPc.unl_row_proved lp H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0).
   Qed.
   Lemma obj_unload_linked12 :
-    ObjPhase.call_keeps (lp_ge lp) Pobjl object_list_processor._unload_deactivated_objects.
+    ObjPhase.call_keeps (lp_ge lp) Pobnl object_list_processor._unload_deactivated_objects.
   Proof.
-    apply (UnloadKeep.unload_outer lp H12 bm Pobjl FBl).
+    apply (UnloadKeep.unload_outer lp H12 bm Pobnl FBl).
     - intros m (_ & _ & _ & _ & _ & How). exact How.
     - intros la idx m t m' vr Hidx Hl HP H. apply pobj_of_pc.
       exact (UnloadRows.inlist_keeps lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hobj_unload_si Hobj_unload_obj
@@ -1971,7 +2012,7 @@ Section HeightLinked12.
      reads.  PHANTOM CHECK: no premise beyond Pobjl, which the frame
      carries from the boot (StartSat). *)
   Lemma obj_mplat_linked12 :
-    ObjPhase.call_keeps (lp_ge lp) Pobjl object_list_processor._update_mario_platform.
+    ObjPhase.call_rel (lp_ge lp) Pobnl Pobjl object_list_processor._update_mario_platform.
   Proof.
     intros bf fd m vargs t m' vr Hs Hf HP Hev.
     rewrite (ObjPhase.fun_of lp _ _ _ (linked12_LO_platform_displacement lp H12) MplatKeep.dm_umop bf fd Hs Hf)
@@ -1983,9 +2024,9 @@ Section HeightLinked12.
         destruct vargs; [ reflexivity | cbn [bind_parameter_temps platform_displacement.f_update_mario_platform fn_params] in Hb;
                                         discriminate Hb ] end. }
     subst vargs.
-    destruct HP as (Hok & Hphi & HD & Hst & _ & How).
+    destruct HP as (Hok & Hphi & HD & _ & _ & How).
     destruct (MplatKeep.mplat_keeps lp H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0
-                m t m' vr Hev Hok Hphi HD Hst How) as (Hok' & Hphi' & HD' & Hst' & How').
+                m t m' vr Hev Hok Hphi HD How) as (Hok' & Hphi' & HD' & Hst' & How').
     exact (conj Hok' (conj Hphi' (conj HD' (conj Hst' (conj (Hphi_sa_linked12 _ m' Hphi') How'))))).
   Qed.
 
@@ -2017,8 +2058,8 @@ Section HeightLinked12.
     exact (conj (conj Hok' (conj Hphi' (conj HD' (conj Hst' (conj (Hphi_sa_linked12 _ m' Hphi') How'))))) Hpc).
   Qed.
 
-  Lemma pobj_ow : forall m, Pobjl m -> OWl m.
-  Proof. intros m (_ & _ & _ & _ & _ & H). exact H. Qed.
+  Lemma pobj_ow : forall {pf : ClearKeep.PFlag} m, Pobjl m -> OWl m.
+  Proof. intros pf m (_ & _ & _ & _ & _ & H). exact H. Qed.
 
   (* the terrain walk, PROVED (ObjLoop.terrain_keeps_ix, with the surface
      budget: from the post-clear fact and ter_ok, through the rows above) *)
@@ -2038,10 +2079,10 @@ Section HeightLinked12.
 
   (* the non-terrain walk, PROVED (ObjLoop) from the rows above *)
   Lemma obj_nonterrain_linked12 : mario_hole lp bm MWF Phi ->
-    ObjPhase.call_keeps (lp_ge lp) Pobjl object_list_processor._update_non_terrain_objects.
+    ObjPhase.call_keeps (lp_ge lp) Pobnl object_list_processor._update_non_terrain_objects.
   Proof.
     intros Hm. destruct (Hobj_step_nonterrain Hm) as (Hsa & Hts).
-    exact (ObjLoop.nonterrain_keeps lp H12 bm Pobjl pobj_ow Hsa Hts obj_ctr_linked12
+    exact (ObjLoop.nonterrain_keeps lp H12 bm Pobnl pobj_ow Hsa Hts obj_ctr_linked12
              FBl obj_blind_linked12 (obj_fresh_linked12 4)).
   Qed.
 
@@ -2057,7 +2098,7 @@ Section HeightLinked12.
                     frame_action_linked12 render_ok_linked12 render_phi_linked12
                     obj_clock_linked12 obj_auo_linked12
                     FBl HFBl obj_blind_linked12 (obj_fresh_linked12 240) (ObjPhase.noref_uo lp H12)
-                    obj_stores_linked12 obj_counter_linked12
+                    obj_stores_linked12 (obj_stores_linked12 (pf := ClearKeep.pf_off)) obj_counter_linked12
                     obj_debug_linked12 (ObjWorld.post_clear (lp_ge lp)) obj_R_store_linked12
                     obj_surfaces_linked12 obj_terrain_linked12 obj_collisions_linked12 obj_nonterrain_linked12
                     obj_unload_linked12 obj_mplat_linked12 obj_platform_linked12 Hlvl_ow Hrender_ow
@@ -2081,7 +2122,7 @@ Section HeightLinked12.
                     frame_action_linked12 render_ok_linked12 render_phi_linked12
                     obj_clock_linked12 obj_auo_linked12
                     FBl HFBl obj_blind_linked12 (obj_fresh_linked12 240) (ObjPhase.noref_uo lp H12)
-                    obj_stores_linked12 obj_counter_linked12
+                    obj_stores_linked12 (obj_stores_linked12 (pf := ClearKeep.pf_off)) obj_counter_linked12
                     obj_debug_linked12 (ObjWorld.post_clear (lp_ge lp)) obj_R_store_linked12
                     obj_surfaces_linked12 obj_terrain_linked12 obj_collisions_linked12 obj_nonterrain_linked12
                     obj_unload_linked12 obj_mplat_linked12 obj_platform_linked12 Hlvl_ow Hrender_ow
@@ -2115,7 +2156,7 @@ Section HeightLinked12.
                     frame_action_linked12 render_ok_linked12 render_phi_linked12
                     obj_clock_linked12 obj_auo_linked12
                     FBl HFBl obj_blind_linked12 (obj_fresh_linked12 240) (ObjPhase.noref_uo lp H12)
-                    obj_stores_linked12 obj_counter_linked12
+                    obj_stores_linked12 (obj_stores_linked12 (pf := ClearKeep.pf_off)) obj_counter_linked12
                     obj_debug_linked12 (ObjWorld.post_clear (lp_ge lp)) obj_R_store_linked12
                     obj_surfaces_linked12 obj_terrain_linked12 obj_collisions_linked12 obj_nonterrain_linked12
                     obj_unload_linked12 obj_mplat_linked12 obj_platform_linked12 Hlvl_ow Hrender_ow

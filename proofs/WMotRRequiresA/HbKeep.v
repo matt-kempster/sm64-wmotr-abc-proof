@@ -889,6 +889,7 @@ Proof. vm_compute. reflexivity. Qed.
 (* ---------------------------------------------------------------------- *)
 Section HB.
   Variable lp : Clight.program.
+  Context {pf : ClearKeep.PFlag}.
   Notation G := (lp_ge lp).
   Variable bm : block.
   Hypothesis Hbm_sym : Genv.find_symbol G level_update._gMarioStates = Some bm.
@@ -1020,9 +1021,10 @@ Section HB.
   Qed.
 
   (* the angle velocities (276..288) are off the store *)
-  Lemma ps1 : PlatformKeep.plat_still lp m1.
+  Lemma ps1 : ClearKeep.plat_st lp m1.
   Proof.
     destruct Hg as (_ & _ & _ & Hst & _).
+    refine (ClearKeep.ps_map lp _ _ Hst _). clear Hst. intros Hst.
     intros bp v1 Hbp Hl0.
     rewrite LO in Hl0 by exact (ObjExit.SNE lp _ _ _ _ Hbp Hpool ltac:(vm_compute; discriminate)).
     destruct (Hst bp v1 Hbp Hl0) as [Hzz | (pb & po & -> & Hpb0 & Hk0' & Hal)]; [ left; exact Hzz | right ].
