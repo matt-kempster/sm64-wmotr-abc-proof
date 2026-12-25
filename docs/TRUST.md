@@ -271,7 +271,8 @@ the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 |---|---|
 | `update_mario_inputs` | OPEN, **false**. Nothing yet excludes the "squished" input bit (0x40): the invariant does not say a moving surface can never be within 150 units of the opposite one. The needed fact and its use are proved (`SquishData.sq_guard_false`) but not carried |
 | `mario_process_interactions` | OPEN, **false**. The invariant allows overlapping collided objects, and `interact_breakable` zeroing Mario's speed has no matching move. Pole and cannon grabs are done (`InteractPole.pole_val`, `InteractFoot`). Also here: a 100th coin must not spawn a star (WMotR is not a main course; the invariant records the course number) |
-| Standing, object and cutscene actions | OPEN, **false** while the "stomped" (0x400) and "in poison gas" (0x100) input bits are unconstrained |
+| Standing, object and cutscene actions: `grp_phantom_rows` | OPEN, **false**: the cases where the "stomped" (0x400) or "in poison gas" (0x100) input bit is set. Real frames never have either, but no carried fact says so |
+| Standing, object and cutscene actions: `sta_cancel_row`, `obj_cancel_row`, `grp_case_rows` | OPEN. The three dispatchers are proved (`StatSplit`); their 32 action handlers (18 standing, 2 object, 12 cutscene) and two shared cancel checks are not |
 | Moving actions: `mov_stomp_row` | OPEN, **false**. With the stomped bit set, Mario enters an action outside the allowed 73. Real frames never have the bit, but no carried fact says so |
 | Moving actions: `mov_cancel_row`, `mov_case_rows` | OPEN. The dispatcher is proved (`MovSplit.mov_row`); its 18 action handlers are not |
 
