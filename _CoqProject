@@ -304,6 +304,7 @@ proofs/WMotRRequiresA/PoleAnim.v
 proofs/WMotRRequiresA/WMotRWorld.v
 proofs/WMotRRequiresA/NoAActions.v
 proofs/WMotRRequiresA/FrameCalls.v
+proofs/WMotRRequiresA/CollSlots.v
 proofs/WMotRRequiresA/FrameSplit.v
 proofs/WMotRRequiresA/AirSplit.v
 proofs/WMotRRequiresA/AutoSplit.v
@@ -322,11 +323,19 @@ proofs/WMotRRequiresA/HoleX.v
 proofs/WMotRRequiresA/SfRow.v
 proofs/WMotRRequiresA/InteractFoot.v
 proofs/WMotRRequiresA/InteractPole.v
+proofs/WMotRRequiresA/MpiKeep.v
+proofs/WMotRRequiresA/MpiRows.v
+proofs/WMotRRequiresA/IntLeaves.v
+proofs/WMotRRequiresA/MpiSplit.v
 proofs/WMotRRequiresA/UmiFoot.v
+proofs/WMotRRequiresA/GeoFoot.v
+proofs/WMotRRequiresA/GeoCalls.v
 proofs/WMotRRequiresA/SquishGap.v
 proofs/WMotRRequiresA/SquishData.v
+proofs/WMotRRequiresA/SquishStart.v
 proofs/WMotRRequiresA/SquishFlags.v
 proofs/WMotRRequiresA/UmiSplit.v
+proofs/WMotRRequiresA/GeoSquish.v
 proofs/WMotRRequiresA/NaSplit.v
 proofs/WMotRRequiresA/RenderAnim.v
 proofs/WMotRRequiresA/RenderSet.v
@@ -391,6 +400,7 @@ proofs/WMotRRequiresA/SpawnNv.v
 proofs/WMotRRequiresA/SpawnPc.v
 proofs/WMotRRequiresA/UnloadPc.v
 proofs/WMotRRequiresA/UnloadSi.v
+proofs/WMotRRequiresA/RedLow.v
 proofs/WMotRRequiresA/CollKeep.v
 proofs/WMotRRequiresA/CollWalk.v
 proofs/WMotRRequiresA/DebugKeep.v
@@ -447,6 +457,8 @@ proofs/WMotRRequiresA/ObjExit.v
 proofs/WMotRRequiresA/CannonKeep.v
 proofs/WMotRRequiresA/ObjAnchor.v
 proofs/WMotRRequiresA/BhvKeep.v
+proofs/WMotRRequiresA/NvTab.v
+proofs/WMotRRequiresA/NativeVals.v
 proofs/WMotRRequiresA/ObjRows.v
 proofs/WMotRRequiresA/ObjGfl.v
 proofs/WMotRRequiresA/ObjFld.v

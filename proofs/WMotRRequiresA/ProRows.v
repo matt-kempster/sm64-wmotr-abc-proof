@@ -530,7 +530,7 @@ Section PR.
       pose proof (Mem.load_cast _ _ _ _ _ Li) as Hz. cbn in Hz.
       destruct vi; try (cbn in Hz; discriminate Hz); try (cbn in Sb; discriminate Sb).
       rewrite sb_and_usi in Sb. injection Sb as <-.
-      rewrite (INP _ Li) in Bc. apply bv_int in Bc. subst bc.
+      rewrite (proj1 (INP _ Li)) in Bc. apply bv_int in Bc. subst bc.
       change (negb (Int.eq Int.zero Int.zero)) with false in H0. cbv iota in H0.
       apply x_skip in H0 as (-> & -> & ->).
       split; [reflexivity |]. split; [reflexivity |].

@@ -4,9 +4,8 @@
 (* The AutoSplit analogue for mario_execute_moving_action.  Until          *)
 (* 2026-12-24 its whole row was one entry of NaSplit.na_open.  This file   *)
 (* PROVES that row (mov_seg) from:                                         *)
-(*   - the prologue call check_common_moving_cancels (mov_cancel_row, and  *)
-(*     apart from it mov_stomp_row: the same call with INPUT_STOMPED       *)
-(*     (0x400) set, FALSE as stated over the phantom states, see there);   *)
+(*   - the prologue call check_common_moving_cancels (mov_cancel_row; its  *)
+(*     INPUT_STOMPED branch is ruled out by fresh, FfWorld.inputs_ok);     *)
 (*   - mario_update_quicksand, PROVED here (qs_run): under R_noA and on a  *)
 (*     WMotR floor its two stores are quicksandDepth = 1.1f, then 0.0f,    *)
 (*     and it returns 0;                                                   *)
@@ -787,26 +786,14 @@ Section MovSplitS.
   Qed.
 
   (* ---- THE ROWS ---- *)
-  (* INPUT_STOMPED *)
-  Definition stomp_bit (m : mem) (b : bool) : Prop :=
-    exists i, Mem.load Mint16unsigned m bm 2 = Some (Vint i)
-      /\ negb (Int.eq (Int.and i (Int.repr 1024)) Int.zero) = b.
-  (* the prologue's cancels, INPUT_STOMPED clear *)
+  (* the prologue's cancels.  FOUND 2026-12-24: FALSE over memories with
+     INPUT_STOMPED set (the call then does drop_and_set_mario_action(m,
+     ACT_SHOCKWAVE_BOUNCE, 0), outside R_noA).  REPAIRED the same day:
+     fresh carries it clear (FfWorld.inputs_ok_stomp), so the row's own
+     precondition rules that branch out. *)
   Definition mov_cancel_row : Prop :=
     forall fd v, resolves lp MOV._check_common_moving_cancels fd ->
-      seg_okR lp bm MWF fd [v] (fun m => marg_ok bm [v] /\ fresh bm m /\ stomp_bit m false)
-        (fun m' _ => fresh bm m').
-  (* ... and INPUT_STOMPED set.  FOUND 2026-12-24: FALSE as stated, and it
-     was part of the moving dispatcher's row before too: the call then does
-     drop_and_set_mario_action(m, ACT_SHOCKWAVE_BOUNCE, 0), and that action
-     is not in R_noA.  No real frame gets here (update_mario_inputs clears
-     m->input and sets 0x400 only from Mario's object's oInteractStatus
-     stomp bits, which wmotr_objects says are clear), but fworld / fresh do
-     not say so of m->input.  To be removed by proving that fact. *)
-  Definition mov_stomp_row : Prop :=
-    forall fd v, resolves lp MOV._check_common_moving_cancels fd ->
-      seg_okR lp bm MWF fd [v] (fun m => marg_ok bm [v] /\ fresh bm m /\ stomp_bit m true)
-        (fun m' _ => fresh bm m').
+      seg_okR lp bm MWF fd [v] (fun m => marg_ok bm [v] /\ fresh bm m) (fun m' _ => fresh bm m').
   (* each no-A case's handler, called with the action cell = its label and
      the floor fresh, returns FALSE or leaves the floor fresh *)
   Definition mov_case_row (n : Z) (f : ident) : Prop :=
@@ -816,22 +803,6 @@ Section MovSplitS.
                   /\ fresh bm m)
         (fun m' vr => vr = Vint Int.zero \/ fresh bm m').
   Definition mov_case_rows : Prop := forall n f, In (n, f) mov_case_list -> mov_case_row n f.
-
-  Lemma input_cell : forall m, ffw ge bm m -> exists i, Mem.load Mint16unsigned m bm 2 = Some (Vint i).
-  Proof. intros m (_ & (d & F) & _). exact (ex_intro _ _ (ff_Li _ _ _ _ F)). Qed.
-
-  (* what m->input holds, when the call reads it *)
-  Lemma mov_cancel_both : mov_cancel_row -> mov_stomp_row ->
-    forall fd v, resolves lp MOV._check_common_moving_cancels fd ->
-      seg_okR lp bm MWF fd [v] (fun m => marg_ok bm [v] /\ fresh bm m) (fun m' _ => fresh bm m').
-  Proof.
-    intros H0 H1 fd v Hr m t m' vr c Hok Hw (Hm & Hf) Hok' Hc Hb Hev.
-    pose proof Hw as (_ & _ & _ & _ & _ & Hff & _).
-    destruct (input_cell m Hff) as (i & Li).
-    destruct (negb (Int.eq (Int.and i (Int.repr 1024)) Int.zero)) eqn:E.
-    - exact (H1 fd v Hr m t m' vr c Hok Hw (conj Hm (conj Hf (ex_intro _ i (conj Li E)))) Hok' Hc Hb Hev).
-    - exact (H0 fd v Hr m t m' vr c Hok Hw (conj Hm (conj Hf (ex_intro _ i (conj Li E)))) Hok' Hc Hb Hev).
-  Qed.
 
   Lemma mov_sw_part : forall c v le m t le' m' out,
     mov_case_rows -> budget_ok c -> FSc c m -> fresh bm m -> le ! MOV._m = Some v -> marg_ok bm [v] ->
@@ -944,11 +915,11 @@ Section MovSplitS.
 
   (* THE MOVING DISPATCHER'S ROW *)
   Theorem mov_seg : forall v,
-    mov_cancel_row -> mov_stomp_row -> mov_case_rows -> marg_ok bm [v] ->
+    mov_cancel_row -> mov_case_rows -> marg_ok bm [v] ->
     seg_okR lp bm MWF (Internal f_mov) [v] (fun m => fresh bm m)
       (fun m' vr => vr = Vint Int.zero \/ fresh bm m').
   Proof.
-    intros v Hcan Hst Hcase Hmarg m t m' vr c Hok Hw Hfr Hok' Hc Hb Hev.
+    intros v Hcan Hcase Hmarg m t m' vr c Hok Hw Hfr Hok' Hc Hb Hev.
     assert (HF0 : FSc c m) by exact (conj Hok (conj Hw (ex_intro _ c (conj Hc (rt_refl _ _ c))))).
     enough (HF : FSc c m' /\ (vr = Vint Int.zero \/ fresh bm m'))
       by (destruct HF as ((_ & Hw' & HC) & HP); exact (conj Hw' (conj HC HP))).
@@ -967,7 +938,7 @@ Section MovSplitS.
     set (le0 := PTree.set MOV._m v _) in HB.
     assert (Hle0 : le0 ! MOV._m = Some v) by apply PTree.gss.
     clearbody le0.
-    pose proof (fun fd Hr => mov_cancel_both Hcan Hst fd v Hr) as Hpro1.
+    pose proof (fun fd Hr => Hcan fd v Hr) as Hpro1.
     match goal with |- FSc c ?M /\ _ => match type of Hres with outcome_result_value ?O _ _ _ =>
     enough (HB' : FSc c M /\ (fresh bm M \/ O = Out_return (Some (Vint Int.zero, tint)))) end end.
     { destruct HB' as (HF & [Hf | ->]); [exact (conj HF (or_intror Hf)) |].
@@ -1038,12 +1009,12 @@ Section MovSplitS.
   Hypothesis Hgms : forall m, MWF m -> gms_cond_lp lp m bm.
 
   (* the row NaSplit's body walk asks for *)
-  Theorem mov_row : mov_cancel_row -> mov_stomp_row -> mov_case_rows ->
+  Theorem mov_row : mov_cancel_row -> mov_case_rows ->
     forall fd v, resolves lp mario._mario_execute_moving_action fd ->
       seg_okR lp bm MWF fd [v] (pre_of lp bm mario._mario_execute_moving_action v)
         (post_of bm mario._mario_execute_moving_action).
   Proof.
-    intros Hcan Hst Hcase fd v Hr.
+    intros Hcan Hcase fd v Hr.
     pose proof (resolve_pin_fd lp _ _ _ _ LO_mov mov_defmap Hr) as ->.
     destruct mov_is as (Iu & Ik & Id).
     intros m t m' vr c Hok Hw (Hgv & Hx) Hok' Hc Hb Hev.
@@ -1052,6 +1023,6 @@ Section MovSplitS.
     { destruct v; cbn; try exact I. destruct Hgv as (gb & Hg & Hl).
       exact (Hgms m (proj2 (proj2 Hok)) gb b i Hg Hl). }
     unfold post_of. rewrite Iu, Ik, Id. cbn [orb].
-    exact (mov_seg v Hcan Hst Hcase Hmarg m t m' vr c Hok Hw Hx Hok' Hc Hb Hev).
+    exact (mov_seg v Hcan Hcase Hmarg m t m' vr c Hok Hw Hx Hok' Hc Hb Hev).
   Qed.
 End MovSplitS.

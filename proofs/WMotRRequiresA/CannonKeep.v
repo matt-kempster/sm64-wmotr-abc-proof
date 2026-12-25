@@ -605,6 +605,9 @@ Section CK.
       intros k Hk Lg' i Hi. rewrite Km in Lg'. destruct (Cmco k Hk Lg' i Hi) as (v1 & Lv & Sv).
       exists v1. unfold OW.O_COLLS in *. rewrite <- !Z.add_assoc in Lv |- *.
       rewrite LPlo by (cbn [size_chunk]; lia). exact (conj Lv Sv). }
+    assert (KLS : forall gmo, Genv.find_symbol G OLP._gMarioObject = Some gmo -> OW.lst_keep G pool gmo g m1).
+    { intros gmo _. apply OW.lst_same. intros k i _ Hi. unfold OW.O_COLLS. rewrite <- !Z.add_assoc.
+      apply LPlo; cbn [size_chunk]; lia. }
     assert (HQ : ObjFamily.Qfam (v_s st) st').
     { apply (ObjFamily.Qfam_start (v_s st) st' (eq_trans Ecs' (eq_sym Ecs))). rewrite Ecs.
       apply (proj1 (ObjFamily.memi_in _ _)). vm_compute. reflexivity. }
@@ -625,7 +628,7 @@ Section CK.
         (ObjVmSwap.runs_vm_at G pool g k0 st OW.HSTARS V0), Ecs.
       intros [F | [F | F]]; vm_compute in F; discriminate F. }
     exact (ObjVmSwap.obj_w_vm_swap g m1 G pool k0 Kv st st' Hst' V0 V1 HQ Hy0 Hpool
-             bm HCn HCt HLt HMy K KS KC Kbm KSc KNC KMC How).
+             bm HCn HCt HLt HMy K KS KC Kbm KSc KNC KMC KLS How).
   Qed.
 
   Theorem can_drop_pc : Pc m1.

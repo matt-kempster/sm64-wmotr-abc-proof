@@ -468,9 +468,11 @@ Section VS.
     (forall rs, OW.ncoll_ok pool m rs -> OW.ncoll_ok pool m' rs) ->
     (forall gmo, Genv.find_symbol ge object_list_processor._gMarioObject = Some gmo ->
        OW.mcoll_ok pool gmo m -> OW.mcoll_ok pool gmo m') ->
+    (* 2026-12-24 (MC2): an entry of Mario's collided list is old, or not coin #2 *)
+    (forall gmo, Genv.find_symbol ge object_list_processor._gMarioObject = Some gmo -> OW.lst_keep ge pool gmo m m') ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros bm HCn HCt HLt HMy K KS KC Kbm KSc KNC KMC
+    intros bm HCn HCt HLt HMy K KS KC Kbm KSc KNC KMC KLS
       (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     rewrite Hpool in S1. injection S1 as <-.
     assert (Kl := K object_list_processor._gObjectListArray la ltac:(iow) ltac:(vm_compute; reflexivity) S2).
@@ -482,7 +484,7 @@ Section VS.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc].
     assert (HMy1 := fun R => HMy (or_introl R)).
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
@@ -697,5 +699,12 @@ Section VS.
       apply (OW.bhv_w_ext ge pool m m' rs rs); [ | | exact Cbh ].
       + intros j Hj. split; [ exact Hj | apply Kv; sv ].
       + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
+    - (* MC2 (2026-12-24): the scripts' runs (runs_all), a red coin's position
+         (k0's by HMy) *)
+      apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0) (KLS gmo S5)); [ | exact Cmc ].
+      intros j _ R. destruct (Z.eq_dec j k0) as [-> | Ne].
+      + rewrite (runs_k0t OW.REDS ltac:(right; right; right; left; reflexivity)) in R.
+        split; [ exact R | exact (HMy (or_intror (or_introl R))) ].
+      + rewrite (runs_ne j Ne OW.REDS) in R. split; [ exact R | apply Kv; sv ].
   Qed.
 End VS.

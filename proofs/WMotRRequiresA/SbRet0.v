@@ -3,7 +3,7 @@
 (*                                                                        *)
 (* act_soft_bonk (mario_actions_airborne.c) returns TRUE only through     *)
 (* check_wall_kick, which needs INPUT_A_PRESSED; the walk's start facts   *)
-(* (KbRun's, FfRun.pc0F: m->input & 2178 = 0) prune it.  The same walk as *)
+(* (KbRun's, FfRun.pc0F: m->input & 3458 = 0) prune it.  The same walk as *)
 (* KbSb, checked for a constant 0 return on every outcome (r0_ok).        *)
 (* FfWorld.fresh needs it: let_go_of_ledge enters SOFT_BONK with a stale *)
 (* floorHeight, and only a FALSE return keeps that floor out of the next  *)

@@ -77,10 +77,13 @@
 (*     from its cancels call and one row per live action case, which stay  *)
 (*     assumed (na_open_rows) but for the cases proved by a walk of the    *)
 (*     real handler (MvRow.mov_done).                                      *)
+(*   - mario_process_interactions (2026-12-24, MpiSplit.mpi_row): PROVED   *)
+(*     from one row per real call: coin / pole / cannon are proved         *)
+(*     (MpiRows); interact_breakable, _cap, _text and                      *)
+(*     check_kick_or_punch_wall stay assumed (na_open_rows).               *)
 (*   - mario_execute_stationary_action, _object_action, _cutscene_action    *)
 (*     (2026-12-24, StatSplit.sta_row / obj_row / cut_row): the same, and   *)
-(*     check_for_instant_quicksand is proved; the phantom input bits of     *)
-(*     the three groups are one row (StatSplit.grp_phantom_rows).           *)
+(*     check_for_instant_quicksand is proved.                               *)
 (* ======================================================================= *)
 
 From Coq Require Import ZArith List Lia Relations.
@@ -96,21 +99,19 @@ From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMo
   NoAActions FrameCalls FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AirSplit AutoSplit ProRows BodyFrame.
 From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep LsContract CapAudio HitboxFrame HoleX AudioInv
-  LtwFrame SfRow MovSplit StatSplit MvRow FpuFloor ExtInert.
+  LtwFrame SfRow MovSplit StatSplit MpiSplit MvRow FpuFloor ExtInert.
 From SM64.Proofs Require MarioModel.OsDmaFloor.
-(* InteractFoot: mario_process_interactions' footprint (C4(ii)); its row
-   below stays in na_open *)
-From SM64.Proofs.WMotRRequiresA Require InteractFoot.
-(* InteractPole (C15): the value walk of the real interact_pole (pole_val)
-   and the grab meeting used_ok's pole clauses (grab_used); toward the
-   same row, which stays in na_open *)
-From SM64.Proofs.WMotRRequiresA Require InteractPole.
+From SM64.Proofs.WMotRRequiresA Require Import CollSlots.
 (* UmiSplit: update_mario_inputs = footprinted prefix ; the real
    update_mario_geometry_inputs ; footprinted suffix (umi_shape).  Its row
    below stays in na_open: fworld across the prefix / suffix is not yet
    rebuilt, and the geometry call itself can set INPUT_SQUISHED (see the
    proof-discipline notes) *)
 From SM64.Proofs.WMotRRequiresA Require UmiSplit.
+(* GeoSquish: under SquishData.sq_data no run of the geometry call sets
+   INPUT_SQUISHED, and update_mario_inputs ends with it clear (umi_squish).
+   The row stays in na_open: fworld does not carry sq_data yet *)
+From SM64.Proofs.WMotRRequiresA Require GeoSquish.
 From SM64.Proofs Require Import MarioModel.AudioBodies MarioModel.LinkedTwelve.
 From SM64.Proofs Require MarioModel.MovingSurface MarioModel.StationarySurface MarioModel.ObjectSurface
   MarioModel.CutsceneSurface.
@@ -135,7 +136,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 (* the calls whose rows stay assumed *)
 Definition na_open : list ident :=
-  [mario._update_mario_inputs; mario._mario_process_interactions].
+  [mario._update_mario_inputs].
 
 (* ---------------------------------------------------------------------- *)
 (* 2. No R_noA action is submerged.                                       *)
@@ -577,24 +578,31 @@ Section NA.
   (* ==================================================================== *)
   (* since 2026-12-24 the moving dispatcher is PROVED (MovSplit.mov_row) from
      its cancels call and one row per live case; what is still assumed of it
-     is the next three conjuncts, each a consequence of the old whole row's
+     is the next two conjuncts, each a consequence of the old whole row's
      real content (the handler's own call, at its own label).  The cases of
      MvRow.mov_done are proved from their real bodies and not assumed *)
   Definition na_open_rows : Prop :=
     (forall f fd v, In f na_open -> resolves lp f fd ->
-      seg_okR lp bm MWF fd [v] (pre_of lp bm f v) (post_of bm f))
+      seg_okR lp bm MWF fd [v] (row_pre lp bm f v) (post_of bm f))
     /\ MovSplit.mov_cancel_row lp bm MWF
-    /\ MovSplit.mov_stomp_row lp bm MWF
     /\ MvRow.mov_rest_rows lp bm MWF
     (* ... and so are the stationary, object and cutscene dispatchers
-       (StatSplit): the first two's cancels calls, one row per live case,
-       and the phantom input bits (0x400, 0x100) of all three in one row *)
+       (StatSplit): the first two's cancels calls, one row per live case *)
     /\ StatSplit.sta_cancel_row lp bm MWF
     /\ StatSplit.obj_cancel_row lp bm MWF
     /\ StatSplit.grp_case_rows lp bm MWF StatSplit.sta_case_list
     /\ StatSplit.grp_case_rows lp bm MWF StatSplit.obj_case_list
     /\ StatSplit.grp_case_rows lp bm MWF StatSplit.cut_case_list
-    /\ StatSplit.grp_phantom_rows lp bm MWF.
+    (* mario_process_interactions (MpiSplit): three handlers and
+       check_kick_or_punch_wall, each at its real body *)
+    /\ MpiSplit.mpi_open_rows lp bm MWF
+    (* 2026-12-24 (CollSlots): update_mario_inputs keeps "Mario's collided
+       list = pool slots" and leaves the floor slack (its find_floor), which
+       the interactions assume *)
+    /\ slot_row lp bm MWF (coll_slots bm) (mpi_in bm) mario._update_mario_inputs.
+
+  Lemma na_open_slots : na_open_rows -> slot_row lp bm MWF (coll_slots bm) (mpi_in bm) mario._update_mario_inputs.
+  Proof. unfold na_open_rows. intros H. repeat (destruct H as (_ & H)). exact H. Qed.
 
   Lemma marg_of_gms : forall v m, mem_ok_lp bm MWF m -> gms_val lp v m -> marg_ok bm [v].
   Proof.
@@ -974,10 +982,15 @@ Section NA.
     pose proof B as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _
                      & _ & _ & _ & _ & _ & _ & _ & _ & Hbm0).
 
-  Lemma reset_row : forall fd v,
+  (* with the slots claim (CollSlots) beside the row *)
+  Lemma reset_both : forall fd v,
     resolves lp mario._mario_reset_bodystate fd ->
-    seg_okR lp bm MWF fd [v] (pre_of lp bm mario._mario_reset_bodystate v)
-      (post_of bm mario._mario_reset_bodystate).
+    forall m t m' vr c, mem_ok_lp bm MWF m -> fworld lp bm m ->
+      pre_of lp bm mario._mario_reset_bodystate v m -> mem_ok_lp bm MWF m' ->
+      read_cells bm m c -> budget_ok c -> eval_funcall function_entry2 ge m fd [v] t m' vr ->
+      (fworld lp bm m' /\ (exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c')
+       /\ post_of bm mario._mario_reset_bodystate m' vr)
+      /\ (coll_slots bm m -> coll_slots bm m').
   Proof.
     intros fd v Hr.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_mario lp H12) dm_reset Hr) as ->.
@@ -1001,6 +1014,20 @@ Section NA.
       - intros optid a al le m1 t1 le1 m2 out Hs. exact (False_ind _ (diff_false_true Hs)).
       - intros le1 Hb1. exact (tp_init v mario.f_mario_reset_bodystate bbs bpc le1 eq_refl Hb1). }
     destruct (q2_end _ v m t m' vr c bbs bpc Hw Hmarg Hc SBS SP NB1 NB2 Hev HQ) as (Hw' & Hc').
+    split.
+    2: { assert (LQ : forall ch b z, b <> bbs -> b <> bpc -> (b <> bm \/ 184 <= z \/ (8 <= z /\ z + size_chunk ch <= 174)) ->
+           Mem.load ch m' b z = Mem.load ch m b z).
+         { intros ch b z N1 N2 Hz. apply (Q2_load _ _ _ HQ). intros j Hj.
+           split; [exact N1 | split; [exact N2 |]]. intros (-> & Hi').
+           destruct Hz as [Hz | Hz]; [exact (Hz eq_refl) | clear - Hj Hi' Hz; lia]. }
+         assert (Lo9 : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr bo oo)) by exact Lo.
+         apply coll_slots_ext.
+         - intros o9 Ho9. apply LQ; [exact NB1 | exact NB2 |]. right. right.
+           unfold MARIOOBJ_OFF, USED_OFF in Ho9. cbn [size_chunk]. lia.
+         - intros mb9 mo9 i L9 Hi. rewrite Lo9 in L9. injection L9 as <- <-.
+           apply LQ; [| | left; exact D1];
+             [ exact (not_eq_sym (proj1 (D4 bbs ltac:(left; cbn; auto 20))))
+             | exact (not_eq_sym (proj1 (D4 bpc ltac:(left; cbn; auto 20)))) ]. }
     split; [exact Hw' |]. split; [exists c; split; [exact Hc' | apply rt_refl] |].
     destruct reset_is as (Iu & Ik & Id).
     unfold post_of. rewrite Iu, Ik, Id. exact I.
@@ -1788,14 +1815,24 @@ Section NA.
   (* (SfRow.cdb_keep).  HoleX keeps the frame world around it; the floor  *)
   (* refresh reads no byte of it.                                         *)
   (* ==================================================================== *)
+  Lemma reset_row : forall fd v,
+    resolves lp mario._mario_reset_bodystate fd ->
+    seg_okR lp bm MWF fd [v] (pre_of lp bm mario._mario_reset_bodystate v)
+      (post_of bm mario._mario_reset_bodystate).
+  Proof. intros fd v Hr m t m' vr c A B C D E F G. exact (proj1 (reset_both fd v Hr m t m' vr c A B C D E F G)). Qed.
+
   Lemma sf_is : is_umi mario._mario_handle_special_floors = false
     /\ is_fk mario._mario_handle_special_floors = true.
   Proof. vm_compute. split; reflexivity. Qed.
 
-  Lemma sf_row : forall fd v,
+  Lemma sf_both : forall fd v,
     resolves lp mario._mario_handle_special_floors fd ->
-    seg_okR lp bm MWF fd [v] (pre_of lp bm mario._mario_handle_special_floors v)
-      (post_of bm mario._mario_handle_special_floors).
+    forall m t m' vr c, mem_ok_lp bm MWF m -> fworld lp bm m ->
+      pre_of lp bm mario._mario_handle_special_floors v m -> mem_ok_lp bm MWF m' ->
+      read_cells bm m c -> budget_ok c -> eval_funcall function_entry2 ge m fd [v] t m' vr ->
+      (fworld lp bm m' /\ (exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c')
+       /\ post_of bm mario._mario_handle_special_floors m' vr)
+      /\ (mpi_in bm m -> mpi_in bm m').
   Proof.
     intros fd v Hr.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_int lp H12) SfRow.dm_sf Hr) as ->.
@@ -1806,7 +1843,7 @@ Section NA.
     unfold post_of. rewrite Iu, Ik. cbn [orb].
     pose proof Hw as (_ & HWorld & _).
     destruct (SfRow.sf_shape lp H12 bm v m t m' vr Hmarg HWorld Hev) as [-> | (t1 & vr1 & Hcdb)].
-    { split; [exact Hw |]. split; [exists c; split; [exact Hc | apply rt_refl] | exact Hxp]. }
+    { split; [| intros Hsl; exact Hsl]. split; [exact Hw |]. split; [exists c; split; [exact Hc | apply rt_refl] | exact Hxp]. }
     ffw_open Hw.
     pose proof Hw as (_ & _ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
     assert (AI0 : AudioInv.AudioInv ge m) by (apply AudioInv.aud_w_eq; exact (lvl_w_aud ge m HLW9)).
@@ -1856,6 +1893,15 @@ Section NA.
     assert (LO : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr bo oo)) by exact Lo.
     assert (OWL : 36 <= 56 /\ 0 <= 0 /\ 56 + 0 <= 56) by lia.
     assert (HG : 40 <= 56 \/ 56 + 0 <= 36) by lia.
+    split.
+    2: { intros (HCS9 & HFS9). split; [revert HCS9 | intros y9 fh9 L1 L2; apply HFS9;
+           [ rewrite <- L1 | rewrite <- L2 ]; symmetry; apply KM; unfold OFS_POSY, OFS_FLOORH;
+           cbn [size_chunk]; lia ].
+         apply coll_slots_ext.
+         - intros o9 Ho9. apply KM. unfold MARIOOBJ_OFF, USED_OFF in Ho9. cbn [size_chunk]. lia.
+         - intros mb9 mo9 i L9 Hi. rewrite LO in L9. injection L9 as <- <-.
+           apply (Q2_load _ _ _ HQ). intros j Hj. split; [exact NGo |].
+           intros (E & _). exact (Nmo (eq_sym E)). }
     split; [eapply HoleX.hx_fworld with (XG := LtwFrame.ltw_ws) (m := m) (m' := m') (ob := bo) (oo0 := oo)
                                        (ow := 56) (wl := 0); eassumption |].
     split; [exists c; split; [eapply HoleX.hx_cells with (XG := LtwFrame.ltw_ws) (m := m) (m' := m') (ob := bo)
@@ -1871,6 +1917,23 @@ Section NA.
         rewrite KM by (cbn [size_chunk]; lia). exact FB.
       + refine (inputs_ok_keep bm m m' _ _ Fin); apply KM; unfold WL_OFF; cbn [size_chunk]; lia.
       + refine (floor_nn_keep bm m m' _ Fnn). apply KM. unfold FFW_FLOOR. cbn [size_chunk]. lia.
+  Qed.
+
+  Lemma sf_row : forall fd v,
+    resolves lp mario._mario_handle_special_floors fd ->
+    seg_okR lp bm MWF fd [v] (pre_of lp bm mario._mario_handle_special_floors v)
+      (post_of bm mario._mario_handle_special_floors).
+  Proof. intros fd v Hr m t m' vr c A B C D E F G. exact (proj1 (sf_both fd v Hr m t m' vr c A B C D E F G)). Qed.
+
+  (* the slots claims of the calls before mario_process_interactions: two
+     proved here, update_mario_inputs' assumed (na_open_rows) *)
+  Lemma slots_of_open : na_open_rows -> slot_rows lp bm MWF.
+  Proof.
+    intros H. split; [| split; [exact (na_open_slots H) |]].
+    - intros fd v m t m' vr c Hr Hok Hw Hp Hok' Hc Hb Hev.
+      exact (proj2 (reset_both fd v Hr m t m' vr c Hok Hw Hp Hok' Hc Hb Hev)).
+    - intros fd v m t m' vr c Hr Hok Hw Hp Hok' Hc Hb Hev.
+      exact (proj2 (sf_both fd v Hr m t m' vr c Hok Hw Hp Hok' Hc Hb Hev)).
   Qed.
 
   (* ==================================================================== *)
@@ -1898,6 +1961,9 @@ Section NA.
   Hypothesis Hcutl : forall fid f, mem_id fid CutsceneSurface.cutscene_callee_ids = true ->
       (prog_defmap mario_actions_cutscene.prog) ! fid = Some (Gfun (Internal f)) ->
       body_pres lp (NoA_real bm) MWF bm f.
+  (* ... and MpiSplit's, between two steps of mario_process_interactions
+     (IntLeaves) *)
+  Hypothesis Hintl : MpiSplit.int_leaves lp bm MWF.
 
   (* the walked cases' floors: the DMA (set_mario_animation) and sqrtf *)
   Hypothesis Hdma : MarioModel.OsDmaFloor.os_dma_floor.
@@ -1906,7 +1972,7 @@ Section NA.
 
   Theorem naFA_of_open : na_open_rows -> seg_call_rows_naFA lp bm MWF.
   Proof.
-    intros (Hop & Hmc & Hms & Hmr & Hsc & Hoc & Hss & Hos & Hcs & Hph) f fd v Hin Hna Hnu Hr.
+    intros (Hop & Hmc & Hmr & Hsc & Hoc & Hss & Hos & Hcs & Hmpi & _) f fd v Hin Hna Hnu Hr.
     assert (Hc : In f ema_calls).
     { (* explicit instance: unifying against the computed call list hangs *)
       pose proof (proj2 (in_flat_map (fun o => match o with OCall f => [f] | _ => [] end)
@@ -1919,7 +1985,11 @@ Section NA.
     all: first
       [ exfalso; exact (Hna eq_refl)
       | exfalso; exact (Hnu eq_refl)
-      | exact (ssc_row fd v Hr)
+      | (apply (Hop _ fd v); [unfold na_open; in_lit | exact Hr])
+      | exact (MpiSplit.mpi_row lp H12 bm MWF Hbm (fun m9 v9 => marg_of_gms v9 m9) Hwin Hintl Hmpi fd v Hr)
+      | apply (seg_okR_pre lp bm MWF fd [v] _ _ _ (fun m9 H9 => proj1 H9)) ].
+    all: first
+      [ exact (ssc_row fd v Hr)
       | exact (health_row fd v Hr)
       | exact (reset_row fd v Hr)
       | exact (cam_row fd v Hr)
@@ -1928,11 +1998,10 @@ Section NA.
       | exact (hitbox_row fd v Hr)
       | exact (sf_row fd v Hr)
       | exact (sub_row fd v)
-      | exact (MovSplit.mov_row lp H12 bm MWF Hbm Hnoa Hwin Hmovl Hgms Hmc Hms
+      | exact (MovSplit.mov_row lp H12 bm MWF Hbm Hnoa Hwin Hmovl Hgms Hmc
                (MvRow.mov_case_rows_rest lp H12 Hdma Hsq Hsqf bm Hbm MWF Hmr) fd v Hr)
-      | exact (StatSplit.sta_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hstal Hsc Hss Hph fd v Hr)
-      | exact (StatSplit.obj_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hobjl Hoc Hos Hph fd v Hr)
-      | exact (StatSplit.cut_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hcutl Hcs Hph fd v Hr)
-      | (apply (Hop _ fd v); [unfold na_open; in_lit | exact Hr]) ].
+      | exact (StatSplit.sta_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hstal Hsc Hss (StatSplit.grp_phantom_proved lp bm MWF) fd v Hr)
+      | exact (StatSplit.obj_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hobjl Hoc Hos (StatSplit.grp_phantom_proved lp bm MWF) fd v Hr)
+      | exact (StatSplit.cut_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hcutl Hcs (StatSplit.grp_phantom_proved lp bm MWF) fd v Hr) ].
   Qed.
 End NA.

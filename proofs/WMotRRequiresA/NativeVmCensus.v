@@ -1,5 +1,5 @@
 (* spine-root: the census behind BhvStep.native_vals' VM-cell side (the
-   rows Hobj_cou_nt / Hobj_cou_t carry native_vals inside rest_keeps). *)
+   row itself is PROVED since 2026-12-24, NativeVals.vals_k). *)
 (* ======================================================================= *)
 (* NativeVmCensus.v -- WHO, AMONG THE NATIVES, WRITES A VM CELL OR THE     *)
 (* CURSOR? (GOAL 2 objects, 2026-11-08)                                    *)
@@ -25,7 +25,7 @@
 (*   - allocate_object (bhvStackIndex := 0, an int).                       *)
 (* No native stores gCurBhvCommand.  So no native writes a non-script     *)
 (* pointer into a VM cell or the cursor: NO FOUND; INV_k's clause stands.  *)
-(* (A census, not a proof: native_vals stays inside the keeps rows.)       *)
+(* (A census, not a proof; native_vals: NativeVals.)                       *)
 (* ======================================================================= *)
 From Coq Require Import ZArith List Bool String.
 From compcert Require Import Coqlib Integers AST Ctypes Cop Clight Maps Ctypesdefs.
