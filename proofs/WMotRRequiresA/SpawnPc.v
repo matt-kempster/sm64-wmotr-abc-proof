@@ -633,7 +633,7 @@ Section TWO.
       - intros id b Hin Hn Hs. eapply Kow with (k := k); eassumption.
       - eapply LDy with (k := k); eassumption.
       - intros z _. eapply LBM with (k := k); eassumption.
-      - intros s b Hin Hs. eapply Kscr with (k := k); eassumption.
+      - eapply Kscr with (k := k); eassumption.
       - exact Ku. }
     assert (Vm : OW.script12_ok G pool gm k).
     { destruct V as (id & b & o & Hin & Hs & L). exists id, b, o. split; [ exact Hin | split; [ exact Hs | ] ].
