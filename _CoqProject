@@ -468,6 +468,7 @@ proofs/WMotRRequiresA/Unwired/SurfFloat.v
 proofs/WMotRRequiresA/Unwired/SurfXf.v
 proofs/WMotRRequiresA/Unwired/SurfVerts.v
 proofs/WMotRRequiresA/Unwired/SurfTov.v
+proofs/WMotRRequiresA/Unwired/SurfRead.v
 proofs/WMotRRequiresA/ObjInv.v
 proofs/WMotRRequiresA/ObjVmSwap.v
 proofs/WMotRRequiresA/NewKeep.v
