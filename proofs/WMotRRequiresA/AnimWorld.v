@@ -394,7 +394,7 @@ Proof.
     + intros i Hi. apply KP; [| exact (G2 i Hi)].
       apply (Mem.perm_valid_block m bga i Cur Readable). exact (G2 i Hi).
   - (* the table's bytes stay off the partition *)
-    apply (part_off_keep m m' gp rl [Some (Vptr bx Ptrofs.zero)] Logic.I W); [| exact TA | exact Hnb | exact KP | exact Hld].
+    apply (part_off_keep m m' gp rl (treg btab otab) Logic.I W); [| exact TA | exact Hnb | exact KP | exact Hld].
     intros id bp Hin Hs (o & [E | [E | []]]); [| discriminate E].
     injection E as E _. exact (proj1 (Sy id bp Hs) (eq_sym E)).
   - intros off b o Hoff Hl. apply (AC off b o Hoff).
