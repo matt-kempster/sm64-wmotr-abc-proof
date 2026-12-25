@@ -53,7 +53,6 @@ Section DC.
 Variable lp : Clight.program.
 Hypothesis Hlink : linked12 lp.
 Hypothesis Hfloor : os_dma_floor.
-Hypothesis Hanim : pi_dma_anim_spec.
 Variables bga biom bmq brm : block.
 Hypothesis Hga : Genv.find_symbol (lp_ge lp) game_init._gMarioAnims = Some bga.
 Hypothesis Hiom : Genv.find_symbol (lp_ge lp) memory._gDmaIoMesg = Some biom.
@@ -219,14 +218,14 @@ Ltac rtemp :=
 (* ---------------------------------------------------------------------- *)
 Section LOOP.
 Variables (m : mem) (bd : block) (od s : ptrofs) (N : Z).
-Hypothesis Hbd_ga : bd <> bga.
-Hypothesis Hbd_iom : bd <> biom.
-Hypothesis Hbd_mq : bd <> bmq.
-Hypothesis Hbd_rm : bd <> brm.
 Hypothesis HN : 0 <= N <= Int.max_unsigned.
 Hypothesis Hod : Ptrofs.unsigned od + N < Ptrofs.modulus.
 Hypothesis Hs : Ptrofs.unsigned s + N < Ptrofs.modulus.
-Hypothesis Hperm : Mem.range_perm m bd (Ptrofs.unsigned od) (Ptrofs.unsigned od + N) Cur Readable.
+(* what the CONTENT part needs, and the footprint does not: the floor's
+   content clause, and a readable destination in a block of its own *)
+Definition cpre : Prop :=
+  pi_dma_anim_spec /\ bd <> bga /\ bd <> biom /\ bd <> bmq /\ bd <> brm
+  /\ Mem.range_perm m bd (Ptrofs.unsigned od) (Ptrofs.unsigned od + N) Cur Readable.
 
 Definition INV (k : Z) (le : temp_env) (mk : mem) : Prop :=
   0 <= k <= N
@@ -234,12 +233,12 @@ Definition INV (k : Z) (le : temp_env) (mk : mem) : Prop :=
   /\ (exists dk, le ! memory._dest = Some (Vptr bd dk) /\ Ptrofs.unsigned dk = Ptrofs.unsigned od + k)
   /\ (exists sk, le ! memory._srcStart = Some (Vptr bga sk) /\ Ptrofs.unsigned sk = Ptrofs.unsigned s + k)
   /\ Mem.unchanged_on (dfoot bd od N) m mk /\ same_perms m mk
-  /\ (forall i, 0 <= i < k -> Mem.perm m bga (Ptrofs.unsigned s + i) Cur Readable ->
+  /\ (cpre -> forall i, 0 <= i < k -> Mem.perm m bga (Ptrofs.unsigned s + i) Cur Readable ->
         cont mk bd (Ptrofs.unsigned od + i) = cont m bga (Ptrofs.unsigned s + i)).
 
-Lemma ga_out : forall z, dfoot bd od N bga z.
+Lemma ga_out : bd <> bga -> forall z, dfoot bd od N bga z.
 Proof.
-  intros z. split; [left; congruence |].
+  intros Hbd_ga z. split; [left; congruence |].
   split; [left; exact ga_iom |]. split; [left; exact ga_mq | left; exact ga_rm].
 Qed.
 
@@ -297,7 +296,7 @@ Proof.
   inv_ev. rtemp.
   repeat match goal with Hcs : sem_cast _ _ _ _ = Some _ |- _ => unfold sem_cast, Archi.ptr64 in Hcs; cbn in Hcs; injection Hcs as <- end.
   destruct Hfloor as (_ & Hpis & Hrvs & _).
-  pose proof (Hanim _ _ _ _ _ _ _ _ Hx Hga _ _ _ _ _ _ _ _ eq_refl) as CP.
+  pose proof (fun HA : pi_dma_anim_spec => HA _ _ _ _ _ _ _ _ Hx Hga _ _ _ _ _ _ _ _ eq_refl) as CP.
   destruct (Hpis _ _ _ _ _ _ _ Hx)
     as (bmb & omb & pri & dir & dev & bd' & od' & n & bq & oq & Ev & UO1 & SP1 & _ & _).
   injection Ev as <- <- <- <- <- <- <- <- <- <-.
@@ -350,6 +349,8 @@ Proof.
   { destruct SP as (SPn & SPp). destruct SP1 as (SPn1 & SPp1). destruct SP2 as (SPn2 & SPp2).
     split; [ congruence | ]. intros b z kk p. rewrite SPp2, SPp1, SPp. tauto. }
   (* content *)
+  intros HC. pose proof HC as (Hanim & Hbd_ga & Hbd_iom & Hbd_mq & Hbd_rm & Hperm).
+  specialize (CP Hanim). specialize (CT HC).
   assert (Pd : forall i, 0 <= i < N -> Mem.perm mk bd (Ptrofs.unsigned od + i) Cur Readable).
   { intros i Ri. destruct SP as (_ & SPp). apply SPp. apply Hperm. lia. }
   (* the recv leaves the destination bytes *)
@@ -368,7 +369,7 @@ Proof.
     assert (Ei : Ptrofs.unsigned od + i = Ptrofs.unsigned dk + (i - k)) by lia.
     assert (Es : Ptrofs.unsigned s + i = Ptrofs.unsigned sk + (i - k)) by lia.
     rewrite Ei. unfold cont. rewrite (CP (i - k)); [ | lia | ].
-    + rewrite <- Es. eapply Mem.unchanged_on_contents; [ exact UO | exact (ga_out _) | exact Pg ].
+    + rewrite <- Es. eapply Mem.unchanged_on_contents; [ exact UO | exact (ga_out Hbd_ga _) | exact Pg ].
     + rewrite <- Es. destruct SP as (_ & SPp). apply SPp. exact Pg.
 Qed.
 
@@ -437,20 +438,18 @@ Lemma sub_pp : forall b o1 o2 m,
   = Some (Vint (Ptrofs.to_int (Ptrofs.divs (Ptrofs.sub o1 o2) (Ptrofs.repr 1)))).
 Proof. intros. cbn. destruct (eq_block b b); [ reflexivity | congruence ]. Qed.
 
-(* dma_read's content: the destination's n bytes hold gMarioAnims' bytes *)
-Theorem dma_read_content : forall m bd od s e t m' vres,
+(* dma_read's footprint, for any destination, and its content under cpre *)
+Lemma dma_read_gen : forall m bd od s e t m' vres,
   eval_funcall function_entry2 G m (Internal memory.f_dma_read)
     [Vptr bd od; Vptr bga s; Vptr bga e] t m' vres ->
-  bd <> bga -> bd <> biom -> bd <> bmq -> bd <> brm ->
   Ptrofs.unsigned od + Int.unsigned (dma_n s e) < Ptrofs.modulus ->
   Ptrofs.unsigned s + Int.unsigned (dma_n s e) < Ptrofs.modulus ->
-  Mem.range_perm m bd (Ptrofs.unsigned od) (Ptrofs.unsigned od + Int.unsigned (dma_n s e)) Cur Readable ->
   vres = Vundef /\ Mem.unchanged_on (dfoot bd od (Int.unsigned (dma_n s e))) m m' /\ same_perms m m'
-  /\ forall i, 0 <= i < Int.unsigned (dma_n s e) ->
+  /\ (cpre m bd od (Int.unsigned (dma_n s e)) -> forall i, 0 <= i < Int.unsigned (dma_n s e) ->
        Mem.perm m bga (Ptrofs.unsigned s + i) Cur Readable ->
-       cont m' bd (Ptrofs.unsigned od + i) = cont m bga (Ptrofs.unsigned s + i).
+       cont m' bd (Ptrofs.unsigned od + i) = cont m bga (Ptrofs.unsigned s + i)).
 Proof.
-  intros m bd od s e t m' vres Hevf N1 N2 N3 N4 Bd Bs Pd.
+  intros m bd od s e t m' vres Hevf Bd Bs.
   inv Hevf.
   match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
   match goal with Ha : alloc_variables _ _ _ _ _ _ |- _ =>
@@ -508,11 +507,30 @@ Proof.
     split.
     { eapply Mem.unchanged_on_implies; [ exact UO | ]. intros b z (D & _) _.
       subst n. exact D. }
-    split; [ exact SP | ]. intros i Ri. lia. }
-  destruct (loop_inv ma bd od s N N1 N2 N3 N4 HN Bd Bs Pd _ _ _ _ _ _ _ _ Hloop eq_refl eq_refl 0 I0)
+    split; [ exact SP | ]. intros _ i Ri. lia. }
+  destruct (loop_inv ma bd od s N HN Bd Bs _ _ _ _ _ _ _ _ Hloop eq_refl eq_refl 0 I0)
     as (Eo & (_ & _ & _ & _ & UOf & SPf & CTf)).
   subst out.
   match goal with Ho : outcome_result_value _ _ _ _ |- _ => cbn in Ho end.
   split; [ assumption | split; [ exact UOf | split; [ exact SPf | exact CTf ] ] ].
+Qed.
+
+(* dma_read's content: the destination's n bytes hold gMarioAnims' bytes *)
+Theorem dma_read_content : pi_dma_anim_spec -> forall m bd od s e t m' vres,
+  eval_funcall function_entry2 G m (Internal memory.f_dma_read)
+    [Vptr bd od; Vptr bga s; Vptr bga e] t m' vres ->
+  bd <> bga -> bd <> biom -> bd <> bmq -> bd <> brm ->
+  Ptrofs.unsigned od + Int.unsigned (dma_n s e) < Ptrofs.modulus ->
+  Ptrofs.unsigned s + Int.unsigned (dma_n s e) < Ptrofs.modulus ->
+  Mem.range_perm m bd (Ptrofs.unsigned od) (Ptrofs.unsigned od + Int.unsigned (dma_n s e)) Cur Readable ->
+  vres = Vundef /\ Mem.unchanged_on (dfoot bd od (Int.unsigned (dma_n s e))) m m' /\ same_perms m m'
+  /\ forall i, 0 <= i < Int.unsigned (dma_n s e) ->
+       Mem.perm m bga (Ptrofs.unsigned s + i) Cur Readable ->
+       cont m' bd (Ptrofs.unsigned od + i) = cont m bga (Ptrofs.unsigned s + i).
+Proof.
+  intros Hanim m bd od s e t m' vres Hev N1 N2 N3 N4 Bd Bs Pd.
+  destruct (dma_read_gen m bd od s e t m' vres Hev Bd Bs) as (R & U & P & C).
+  split; [ exact R | split; [ exact U | split; [ exact P | ] ] ].
+  exact (C (conj Hanim (conj N1 (conj N2 (conj N3 (conj N4 Pd)))))).
 Qed.
 End DC.

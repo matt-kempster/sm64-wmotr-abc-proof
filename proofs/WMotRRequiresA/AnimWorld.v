@@ -40,8 +40,8 @@ From SM64.Proofs.WMotRRequiresA Require RenderAnim LevelGvars.
 Import ListNotations.
 Local Open Scope Z_scope.
 
-Definition TABSZ : Z := 8 + 8 * ANIM_COUNT.        (* the DMA table: 1680 bytes *)
-Definition BUFSZ : Z := 16384.                     (* main_pool_alloc(0x4000) *)
+Notation TABSZ := AnimData.TABSZ (only parsing).
+Notation BUFSZ := AnimData.BUFSZ (only parsing).
 
 (* the pole actions after the grab *)
 Definition anim_acts : list Z := [135267136; 1049411; 1049412; 1049413].

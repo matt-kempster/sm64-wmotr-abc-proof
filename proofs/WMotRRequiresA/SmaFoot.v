@@ -7,7 +7,8 @@
 (* sma_foot: a call set_mario_animation(m, id), with m->animList the      *)
 (* pinned list &gMarioAnimsBuf (offset 0), m->marioObj = (bo, oo) and     *)
 (* the list's bufTarget = (bt, ot), changes memory only                   *)
-(*   - inside the DMA buffer block bt,                                    *)
+(*   - inside the DMA buffer's BUFSZ bytes (bt, [ot, ot + 16384)): the    *)
+(*     entry read is one of the table's 209, whose sizes all fit,          *)
 (*   - in the list's currentAddr cell (ab, [4,8)),                        *)
 (*   - in the three DMA globals (gDmaIoMesg, gDmaMesgQueue,               *)
 (*     gMainReceivedMesg), and                                            *)
@@ -22,9 +23,10 @@
 From Coq Require Import ZArith List Lia Classical_Prop String.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Memdata Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep Linking Errors.
-From SM64.Generated Require mario memory.
+From SM64.Generated Require mario memory game_init.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked RealFrameValue CensusV2
   OsDmaFloor ActWriterSurface LinkedTwelve LptBody.
+From SM64.Proofs.WMotRRequiresA Require Import AnimData DmaContent.
 From SM64.Proofs Require RestSurface OutParamSurface.
 
 Import ListNotations.
@@ -277,387 +279,344 @@ Hypothesis Hrm : Genv.find_symbol (lp_ge lp) memory._gMainReceivedMesg = Some br
 Let LO_memory : linkorder memory.prog lp := linked12_LO_memory lp Hlink.
 Let LO_mario : linkorder mario.prog lp := linked12_LO_mario lp Hlink.
 
-(* the DMA footprint: the buffer block, the three DMA globals *)
+(* the DMA footprint: the BUFSZ bytes at the buffer (bt, ot), the three
+   DMA globals *)
 Definition Wd (b : block) (z : Z) : Prop :=
-  (b = bt /\ 0 <= z < Ptrofs.modulus) \/ (b = biom /\ 0 <= z < SZ_IOMESG)
+  (b = bt /\ Ptrofs.unsigned ot <= z < Ptrofs.unsigned ot + BUFSZ) \/ (b = biom /\ 0 <= z < SZ_IOMESG)
   \/ (b = bmq /\ 0 <= z < SZ_MESGQ) \/ (b = brm /\ 0 <= z < 4).
 (* ... and the list's currentAddr cell *)
 Definition Wl (b : block) (z : Z) : Prop := Wd b z \/ (b = ab /\ 4 <= z < 8).
 
-Lemma out_rng : forall b0 o n b z,
-  (forall z', Ptrofs.unsigned o <= z' < Ptrofs.unsigned o + n -> Wl b0 z') ->
-  ~ Wl b z -> outside b0 o n b z.
-Proof.
-  intros b0 o n b z H N. unfold outside.
-  destruct (peq b b0) as [-> | NE]; [ | left; exact NE ].
-  right. destruct (Z_lt_le_dec z (Ptrofs.unsigned o)) as [L | L]; [ left; exact L | right ].
-  destruct (Z_lt_le_dec z (Ptrofs.unsigned o + n)) as [L' | L']; [ | exact L' ].
-  exfalso. exact (N (H z (conj L L'))).
-Qed.
-
-Lemma rng_bt : forall o n, Ptrofs.unsigned o + n <= Ptrofs.modulus ->
-  forall z', Ptrofs.unsigned o <= z' < Ptrofs.unsigned o + n -> Wl bt z'.
-Proof.
-  intros o n B z' R. left. left. split; [ reflexivity | ].
-  pose proof (Ptrofs.unsigned_range o). lia.
-Qed.
-
-Lemma rng_iom : forall z', Ptrofs.unsigned Ptrofs.zero <= z' < Ptrofs.unsigned Ptrofs.zero + SZ_IOMESG ->
-  Wl biom z'.
-Proof. intros z' R. left. right. left. split; [ reflexivity | exact R ]. Qed.
-Lemma rng_mq : forall z', Ptrofs.unsigned Ptrofs.zero <= z' < Ptrofs.unsigned Ptrofs.zero + SZ_MESGQ ->
-  Wl bmq z'.
-Proof. intros z' R. left. right. right. left. split; [ reflexivity | exact R ]. Qed.
-Lemma rng_rm : forall z', Ptrofs.unsigned Ptrofs.zero <= z' < Ptrofs.unsigned Ptrofs.zero + 4 ->
-  Wl brm z'.
-Proof. intros z' R. left. right. right. right. split; [ reflexivity | exact R ]. Qed.
-
-Lemma glob_arg : forall le m g ty ty0 ty' v b o bg,
-  Genv.find_symbol (lp_ge lp) g = Some bg ->
-  eval_expr (lp_ge lp) empty_env le m (Eaddrof (Evar g ty) ty0) v ->
-  sem_cast v ty0 ty' m = Some (Vptr b o) -> b = bg /\ o = Ptrofs.zero.
-Proof.
-  intros le m g ty ty0 ty' v b o bg Hs Hv Hc.
-  apply (sem_cast_vptr_inv _ _ _ _ _ _) in Hc. subst v.
-  destruct (addrof_glob_val lp _ _ _ _ _ _ Hv) as (bg' & Hs' & E). injection E as <- <-.
-  rewrite Hs in Hs'. injection Hs' as ->. auto.
-Qed.
-
-Lemma dest_arg : forall le m d ty ty' v b o,
-  (forall b0 o0, le ! d = Some (Vptr b0 o0) -> b0 = bt) ->
-  eval_expr (lp_ge lp) empty_env le m (Etempvar d ty) v ->
-  sem_cast v ty ty' m = Some (Vptr b o) -> b = bt.
-Proof.
-  intros le m d ty ty' v b o Hs Hv Hc.
-  apply (sem_cast_vptr_inv _ _ _ _ _ _) in Hc. subst v.
-  exact (Hs _ _ (tempvar_val lp _ _ _ _ _ Hv)).
-Qed.
-
-Lemma call_inval_foot : forall m0 le m t le' m' out tl tr cc ty0 x1,
-    exec_stmt function_entry2 (lp_ge lp) empty_env le m
-      (Scall None (Evar memory._osInvalDCache (Tfunction tl tr cc))
-         [Etempvar memory._dest ty0; x1]) t le' m' out ->
-    (forall b o, le ! memory._dest = Some (Vptr b o) -> b = bt) ->
-    foot Wl m0 m -> foot Wl m0 m'.
-Proof.
-  intros m0 le m t le' m' out tl tr cc ty0 x1 H Hs F.
-  destruct (os_call_ext lp Hlink memory._osInvalDCache "osInvalDCache" _ _ _ _ _ _ _ _ eq_refl
-              os_inval_named H eq_refl) as (sg & tyargs & vargs & vres & Hel & Hx).
-  destruct Hfloor as (Hinv & _ & _).
-  destruct (Hinv _ _ _ _ _ _ _ Hx) as (bp & op & n & -> & UO & SP & _ & BND).
-  inv Hel.
-  match goal with Hv : eval_expr _ _ _ _ (Etempvar _ _) _,
-                  Hc : sem_cast _ _ _ _ = Some (Vptr bp op) |- _ =>
-    pose proof (dest_arg _ _ _ _ _ _ _ _ Hs Hv Hc) as -> end.
-  eapply foot_step; [ exact F | | exact SP ].
-  eapply Mem.unchanged_on_implies; [ exact UO | ]. intros b z N _.
-  exact (out_rng _ _ _ _ _ (rng_bt _ _ BND) N).
-Qed.
-
-Lemma call_pidma_foot : forall m0 le m t le' m' out tl tr cc g1t g1t' x1 x2 x3 ty0 x5 g2t g2t',
-    exec_stmt function_entry2 (lp_ge lp) empty_env le m
-      (Scall None (Evar memory._osPiStartDma (Tfunction tl tr cc))
-         [Eaddrof (Evar memory._gDmaIoMesg g1t) g1t'; x1; x2; x3;
-          Etempvar memory._dest ty0; x5;
-          Eaddrof (Evar memory._gDmaMesgQueue g2t) g2t']) t le' m' out ->
-    (forall b o, le ! memory._dest = Some (Vptr b o) -> b = bt) ->
-    foot Wl m0 m -> foot Wl m0 m'.
-Proof.
-  intros m0 le m t le' m' out tl tr cc g1t g1t' x1 x2 x3 ty0 x5 g2t g2t' H Hs F.
-  destruct (os_call_ext lp Hlink memory._osPiStartDma "osPiStartDma" _ _ _ _ _ _ _ _ eq_refl
-              os_pidma_named H eq_refl) as (sg & tyargs & vargs & vres & Hel & Hx).
-  destruct Hfloor as (_ & Hpi & _).
-  destruct (Hpi _ _ _ _ _ _ _ Hx)
-    as (bmb & omb & pri & dir & dev & bd & od & n & bq & oq & -> & UO & SP & _ & BND).
-  inv Hel.
-  match goal with Hv : eval_expr _ _ _ _ (Eaddrof (Evar memory._gDmaIoMesg _) _) _,
-                  Hc : sem_cast _ _ _ _ = Some (Vptr bmb omb) |- _ =>
-    destruct (glob_arg _ _ _ _ _ _ _ _ _ _ Hiom Hv Hc) as [-> ->] end.
-  repeat match goal with H : eval_exprlist _ _ _ _ (_ :: _) _ _ |- _ => inv H end.
-  match goal with Hv : eval_expr _ _ _ _ (Etempvar _ _) _,
-                  Hc : sem_cast _ _ _ _ = Some (Vptr bd od) |- _ =>
-    pose proof (dest_arg _ _ _ _ _ _ _ _ Hs Hv Hc) as -> end.
-  match goal with Hv : eval_expr _ _ _ _ (Eaddrof (Evar memory._gDmaMesgQueue _) _) _,
-                  Hc : sem_cast _ _ _ _ = Some (Vptr bq oq) |- _ =>
-    destruct (glob_arg _ _ _ _ _ _ _ _ _ _ Hmq Hv Hc) as [-> ->] end.
-  eapply foot_step; [ exact F | | exact SP ].
-  eapply Mem.unchanged_on_implies; [ exact UO | ]. intros b z N _.
-  split; [ exact (out_rng _ _ _ _ _ (rng_bt _ _ BND) N) | ].
-  split; [ exact (out_rng _ _ _ _ _ rng_iom N) | exact (out_rng _ _ _ _ _ rng_mq N) ].
-Qed.
-
-Lemma call_recv_foot : forall m0 le m t le' m' out tl tr cc g1t g1t' g2t g2t' x2,
-    exec_stmt function_entry2 (lp_ge lp) empty_env le m
-      (Scall None (Evar memory._osRecvMesg (Tfunction tl tr cc))
-         [Eaddrof (Evar memory._gDmaMesgQueue g1t) g1t';
-          Eaddrof (Evar memory._gMainReceivedMesg g2t) g2t'; x2]) t le' m' out ->
-    foot Wl m0 m -> foot Wl m0 m'.
-Proof.
-  intros m0 le m t le' m' out tl tr cc g1t g1t' g2t g2t' x2 H F.
-  destruct (os_call_ext lp Hlink memory._osRecvMesg "osRecvMesg" _ _ _ _ _ _ _ _ eq_refl
-              os_recv_named H eq_refl) as (sg & tyargs & vargs & vres & Hel & Hx).
-  destruct Hfloor as (_ & _ & Hrv & _).
-  destruct (Hrv _ _ _ _ _ _ _ Hx) as (bq & oq & cell & fl & -> & _ & SP & UOq).
-  inv Hel.
-  match goal with Hv : eval_expr _ _ _ _ (Eaddrof (Evar memory._gDmaMesgQueue _) _) _,
-                  Hc : sem_cast _ _ _ _ = Some (Vptr bq oq) |- _ =>
-    destruct (glob_arg _ _ _ _ _ _ _ _ _ _ Hmq Hv Hc) as [-> ->] end.
-  (* the DMA queue's row of q_side: nothing besides the queue and the cell *)
-  pose proof (UOq memory._gDmaMesgQueue [] eq_refl Hmq) as UO.
-  repeat match goal with H : eval_exprlist _ _ _ _ (_ :: _) _ _ |- _ => inv H end.
-  assert (Gm : forall bk ok, cell = Vptr bk ok -> bk = brm /\ ok = Ptrofs.zero).
-  { intros bk ok ->.
-    match goal with Hv : eval_expr _ _ _ _ (Eaddrof (Evar memory._gMainReceivedMesg _) _) _,
-                    Hc : sem_cast _ _ _ _ = Some (Vptr bk ok) |- _ =>
-      exact (glob_arg _ _ _ _ _ _ _ _ _ _ Hrm Hv Hc) end. }
-  eapply foot_step; [ exact F | | exact SP ].
-  eapply Mem.unchanged_on_implies; [ exact UO | ]. intros b z N _.
-  split; [ exact (out_rng _ _ _ _ _ rng_mq N) | split; [ | intros s [] ] ].
-  destruct cell as [ | | | | | bk ok ]; try exact I.
-  destruct (Gm _ _ eq_refl) as [-> ->]. exact (out_rng _ _ _ _ _ rng_rm N).
-Qed.
-
-(* ---- dma_read: its real body ---- *)
-Definition dsafe : block -> Prop := fun b => b = bt.
-Definition dset_ok (id : ident) (a : expr) : bool :=
-  negb (mem_id id dma_cact) || ptr_arith_e dma_cact a.
-
-Lemma dset_sound : forall m0 id a le m v,
-    dset_ok id a = true -> chase_inv dsafe dma_cact le -> foot Wl m0 m ->
-    eval_expr (lp_ge lp) empty_env le m a v -> chase_inv dsafe dma_cact (PTree.set id v le).
-Proof.
-  intros m0 id a le m v Hok Hci _ Hev t Ht b o Hg.
-  destruct (peq t id) as [-> | NE].
-  - rewrite PTree.gss in Hg. injection Hg as Ev. subst v.
-    unfold dset_ok in Hok. rewrite Ht in Hok. cbn [negb orb] in Hok.
-    exact (ptr_arith_safe dsafe dma_cact _ empty_env le m a _ Hci Hok Hev b o eq_refl).
-  - rewrite PTree.gso in Hg by exact NE. exact (Hci t Ht b o Hg).
-Qed.
-
-Lemma dcall_sound : forall m0 o a al le m t le' m' out,
-    dma_call_ok o a al = true -> chase_inv dsafe dma_cact le ->
-    exec_stmt function_entry2 (lp_ge lp) empty_env le m (Scall o a al) t le' m' out ->
-    foot Wl m0 m -> foot Wl m0 m' /\ chase_inv dsafe dma_cact le'.
-Proof.
-  intros m0 o a al le m t le' m' out Hok Hci H F.
-  destruct o as [i|]; [ discriminate Hok | ].
-  rewrite (scall_none_le _ _ _ _ _ _ _ _ _ _ H). split; [ | exact Hci ].
-  assert (Hs : forall b o, le ! memory._dest = Some (Vptr b o) -> b = bt)
-    by (intros b o; apply (Hci memory._dest eq_refl)).
-  unfold dma_call_ok in Hok. apply orb_true_iff in Hok as [Hok | Hok];
-    [ apply orb_true_iff in Hok as [Hok | Hok] | ].
-  - unfold is_inval_call in Hok. crush_match Hok. eapply call_inval_foot; eassumption.
-  - unfold is_pidma_call in Hok. crush_match Hok. eapply call_pidma_foot; eassumption.
-  - unfold is_recv_call in Hok. crush_match Hok. eapply call_recv_foot; eassumption.
-Qed.
-
-Lemma dma_read_chk' :
-  cw_chk dset_ok (fun _ _ => false) dma_call_ok (fn_body memory.f_dma_read) = true.
-Proof. vm_compute. reflexivity. Qed.
-
-Lemma dma_read_foot : forall m0 m vargs t m' vres,
-    eval_funcall function_entry2 (lp_ge lp) m (Internal memory.f_dma_read) vargs t m' vres ->
-    (forall b o, hd_error vargs = Some (Vptr b o) -> b = bt) ->
-    foot Wl m0 m -> foot Wl m0 m'.
-Proof.
-  intros m0 m vargs t m' vres Hevf Hhd F.
-  inv Hevf.
-  match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
-  match goal with Ha : alloc_variables _ _ _ _ _ _ |- _ =>
-    change (fn_vars memory.f_dma_read) with (@nil (ident * type)) in Ha; inv Ha end.
-  match goal with Hb : bind_parameter_temps _ _ _ = Some ?L |- _ => rename Hb into Hbind; set (le := L) in * end.
-  match goal with Hx : exec_stmt _ _ _ _ _ (fn_body _) _ _ _ _ |- _ => rename Hx into Hbody end.
-  match goal with Hfr : Mem.free_list _ _ = Some _ |- _ => rename Hfr into Hfree end.
-  assert (Hci : chase_inv dsafe dma_cact le).
-  { intros tv Ht b o Hg.
-    destruct (bind_get _ _ _ _ Hbind _ _ Hg) as [G0 | (n & N1 & N2)];
-      [ apply undef_temps_get in G0; discriminate G0 | ].
-    destruct n as [| [| [| n]]]; cbv [memory.f_dma_read fn_params map fst nth_error] in N1; try (destruct n; discriminate N1); try discriminate N1;
-      injection N1 as Et; subst tv; try discriminate Ht.
-    destruct vargs as [| v0 vl]; [ discriminate N2 | ].
-    cbn in N2. injection N2 as ->. apply (Hhd b o). reflexivity. }
-  destruct (cw_walk (lp_ge lp) empty_env (foot Wl m0) (chase_inv dsafe dma_cact)
-              dset_ok (fun _ _ => false) dma_call_ok
-              (dset_sound m0)
-              (fun _ _ _ _ _ _ _ _ Hno => ltac:(discriminate Hno))
-              (dcall_sound m0)
-              _ _ _ _ _ _ _ _ Hbody eq_refl dma_read_chk' Hci F)
-    as [F' _].
-  change (blocks_of_env (lp_ge lp) empty_env) with (@nil (block * Z * Z)) in Hfree.
-  inv Hfree. exact F'.
-Qed.
-
-(* ---- load_patchable_table: its real body ---- *)
-
 Lemma cenv_lp : genv_cenv (lp_ge lp) = prog_comp_env lp.
 Proof. reflexivity. Qed.
 
-Lemma ab_apart : forall i, 8 <= i < 12 -> bt <> ab -> ~ Wl ab i.
+Lemma uadd : forall o d, 0 <= d -> Ptrofs.unsigned o + d < Ptrofs.modulus ->
+  Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr d)) = Ptrofs.unsigned o + d.
 Proof.
-  intros i R Nbt W. destruct W as [[(E & _) | [(E & _) | [(E & _) | (E & _)]]] | (_ & R')].
-  - exact (Nbt (eq_sym E)).
-  - refine (Genv.global_addresses_distinct (lp_ge lp) (id1 := mario._gMarioAnimsBuf) (id2 := memory._gDmaIoMesg) _ Hab Hiom E); discriminate.
-  - refine (Genv.global_addresses_distinct (lp_ge lp) (id1 := mario._gMarioAnimsBuf) (id2 := memory._gDmaMesgQueue) _ Hab Hmq E); discriminate.
-  - refine (Genv.global_addresses_distinct (lp_ge lp) (id1 := mario._gMarioAnimsBuf) (id2 := memory._gMainReceivedMesg) _ Hab Hrm E); discriminate.
-  - lia.
+  intros o d D B. unfold Ptrofs.add. rewrite (Ptrofs.unsigned_repr d).
+  - apply Ptrofs.unsigned_repr. pose proof (Ptrofs.unsigned_range o). unfold Ptrofs.max_unsigned. lia.
+  - pose proof (Ptrofs.unsigned_range o). unfold Ptrofs.max_unsigned. lia.
 Qed.
 
-Definition is_buf_load (a : expr) : bool :=
-  match a with
-  | Efield (Ederef (Etempvar l _) (Tstruct sid _)) f (Tpointer _ _) =>
-      Pos.eqb l memory._list && Pos.eqb sid memory._DmaHandlerList && Pos.eqb f memory._bufTarget
-  | _ => false
-  end.
-
-Lemma buf_path : forall pt att ty,
-  fpath (prog_comp_env memory.prog)
-    (Efield (Ederef (Etempvar memory._list pt) (Tstruct memory._DmaHandlerList att))
-       memory._bufTarget ty) = Some (memory._list, 8).
-Proof. intros. vm_compute. reflexivity. Qed.
-
-Lemma cur_path : forall pt att ty,
-  fpath (prog_comp_env memory.prog)
-    (Efield (Ederef (Etempvar memory._list pt) (Tstruct memory._DmaHandlerList att))
-       memory._currentAddr ty) = Some (memory._list, 4).
-Proof. intros. vm_compute. reflexivity. Qed.
-
-Definition lG (le : temp_env) : Prop :=
-  (forall b o, le ! memory._list = Some (Vptr b o) -> b = ab /\ o = Ptrofs.zero)
-  /\ (forall b o, le ! memory._t'3 = Some (Vptr b o) -> b = bt).
-
-Definition lset_ok (id : ident) (a : expr) : bool :=
-  negb (Pos.eqb id memory._list) && (negb (Pos.eqb id memory._t'3) || is_buf_load a).
-
-Section LPT.
-Variable m0 : mem.
-Hypothesis Hbuf0 : Mem.load Mptr m0 ab 8 = Some (Vptr bt ot).
-Hypothesis Hbt_ab : bt <> ab.
-
-Lemma ab_buf_apart : forall i, 8 <= i < 8 + size_chunk Mptr -> ~ Wl ab i.
-Proof. intros i R. change (size_chunk Mptr) with 4 in R. apply ab_apart; [ lia | exact Hbt_ab ]. Qed.
-
-Lemma lset_sound : forall id a le m v,
-    lset_ok id a = true -> lG le -> foot Wl m0 m ->
-    eval_expr (lp_ge lp) empty_env le m a v -> lG (PTree.set id v le).
+Lemma path_load : forall q a p d ch le m v b o, linkorder q lp ->
+  fpath (prog_comp_env q) a = Some (p, d) -> access_mode (typeof a) = By_value ch ->
+  le ! p = Some (Vptr b o) -> eval_expr (lp_ge lp) empty_env le m a v ->
+  Mem.loadv ch m (Vptr b (Ptrofs.add o (Ptrofs.repr d))) = Some v.
 Proof.
-  intros id a le m v Hok (Hl & H3) F Hev.
-  unfold lset_ok in Hok. apply andb_prop in Hok as [Hn Hok]. apply negb_true_iff in Hn.
-  apply Pos.eqb_neq in Hn.
-  split.
-  - intros b o Hg. rewrite PTree.gso in Hg by congruence. exact (Hl b o Hg).
-  - intros b o Hg. destruct (peq id memory._t'3) as [-> | NE].
-    + rewrite PTree.gss in Hg. injection Hg as ->.
-      rewrite Pos.eqb_refl in Hok. cbn [negb orb] in Hok.
-      unfold is_buf_load in Hok. crush_match Hok.
-      match type of Hev with eval_expr _ _ _ _ (Efield (Ederef (Etempvar _ ?pt) (Tstruct _ ?att)) _ ?ty) _ =>
-        pose proof (fpath_agree _ _ _ _ LO_memory (buf_path pt att ty)) as HP end.
-      rewrite <- cenv_lp in HP.
-      apply eval_expr_Efield_load in Hev as (loc & ofs & bf & HL & HD).
-      destruct (fpath_lvalue _ _ _ _ _ _ _ _ _ _ HP HL) as (o' & Hg' & -> & ->).
-      destruct (Hl _ _ Hg') as [-> ->].
-      inv HD; match goal with Hac : access_mode _ = _ |- _ => cbn [access_mode] in Hac; try discriminate Hac end.
-      match goal with H : By_value _ = By_value _ |- _ => injection H as <- end.
-      match goal with H : Mem.loadv _ _ _ = Some _ |- _ => rename H into HLd end.
-      change (Mem.loadv Mptr m (Vptr ab (Ptrofs.add Ptrofs.zero (Ptrofs.repr 8))))
-        with (Mem.load Mptr m ab 8) in HLd.
-      rewrite (foot_load _ _ _ Mptr ab 8 _ F ab_buf_apart Hbuf0) in HLd.
-      injection HLd as -> ->. reflexivity.
-    + rewrite PTree.gso in Hg by congruence. exact (H3 b o Hg).
+  intros q a p d ch le m v b o LO HP Hac Hg Hev.
+  eapply fpath_load; [ rewrite cenv_lp; eapply fpath_agree; eassumption | exact Hac | exact Hg | exact Hev ].
 Qed.
 
-Definition lstore_ok (a1 a2 : expr) : bool :=
-  match a1 with
-  | Efield (Ederef (Etempvar l _) (Tstruct sid _)) f (Tpointer _ _) =>
-      Pos.eqb l memory._list && Pos.eqb sid memory._DmaHandlerList && Pos.eqb f memory._currentAddr
-  | _ => false
-  end.
-
-Lemma lstore_sound : forall a1 a2 le m t le' m' out,
-    lstore_ok a1 a2 = true -> lG le ->
-    exec_stmt function_entry2 (lp_ge lp) empty_env le m (Sassign a1 a2) t le' m' out ->
-    foot Wl m0 m -> foot Wl m0 m'.
+Lemma path_store : forall q a1 a2 le m t le' m' out p d ch b o, linkorder q lp ->
+  fpath (prog_comp_env q) a1 = Some (p, d) -> access_mode (typeof a1) = By_value ch ->
+  le ! p = Some (Vptr b o) ->
+  exec_stmt function_entry2 (lp_ge lp) empty_env le m (Sassign a1 a2) t le' m' out ->
+  exists v v', eval_expr (lp_ge lp) empty_env le m a2 v /\ sem_cast v (typeof a2) (typeof a1) m = Some v'
+    /\ Mem.store ch m b (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr d))) v' = Some m'
+    /\ le' = le /\ out = Out_normal.
 Proof.
-  intros a1 a2 le m t le' m' out Hok (Hl & _) H F.
-  unfold lstore_ok in Hok. crush_match Hok.
-  match type of H with exec_stmt _ _ _ _ _ (Sassign (Efield (Ederef (Etempvar _ ?pt) (Tstruct _ ?att)) _ ?ty) _) _ _ _ _ =>
-    pose proof (fpath_agree _ _ _ _ LO_memory (cur_path pt att ty)) as HP end.
-  rewrite <- cenv_lp in HP.
-  assert (HR : exists b o, le ! memory._list = Some (Vptr b o)).
-  { inv H. match goal with HL : eval_lvalue _ _ _ _ _ _ _ _ |- _ =>
-      destruct (fpath_lvalue _ _ _ _ _ _ _ _ _ _ HP HL) as (o' & Hg & _) end. eauto. }
-  destruct HR as (b & o & Hg). destruct (Hl _ _ Hg) as [-> ->].
-  destruct (fpath_store _ _ _ _ _ _ _ _ _ _ _ _ Mptr _ _ HP eq_refl Hg H)
-    as (v & v' & _ & _ & S & _).
-  change (Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.repr 4))) with 4 in S.
-  eapply store_foot; [ exact S | | exact F ].
-  intros i R. right. split; [ reflexivity | ]. change (size_chunk Mptr) with 4 in R. lia.
+  intros q a1 a2 le m t le' m' out p d ch b o LO HP Hac Hg H.
+  eapply fpath_store; [ rewrite cenv_lp; eapply fpath_agree; eassumption | exact Hac | exact Hg | exact H ].
 Qed.
 
-Definition lcall_ok (o : option ident) (a : expr) (al : list expr) : bool :=
-  match o, a, al with
-  | None, Evar f (Tfunction _ _ _), Etempvar t0 _ :: _ =>
-      Pos.eqb f memory._dma_read && Pos.eqb t0 memory._t'3
-  | _, _, _ => false
-  end.
+(* ---- load_patchable_table: its real body, for ANY index ---- *)
 
-Lemma lcall_sound : forall o a al le m t le' m' out,
-    lcall_ok o a al = true -> lG le ->
-    exec_stmt function_entry2 (lp_ge lp) empty_env le m (Scall o a al) t le' m' out ->
-    foot Wl m0 m -> foot Wl m0 m' /\ lG le'.
-Proof.
-  intros o a al le m t le' m' out Hok HG H F.
-  destruct o as [i|]; [ discriminate Hok | ].
-  rewrite (scall_none_le _ _ _ _ _ _ _ _ _ _ H). split; [ | exact HG ].
-  destruct HG as (_ & H3).
-  unfold lcall_ok in Hok. crush_match Hok.
-  destruct (scall_evar_inv _ _ _ _ _ _ _ _ _ _ _ H (PTree.gempty _ _) eq_refl)
-    as (b & fd & tyargs & tyres & cc & vargs & vres & Hs & Hfd & _ & Hel & Hev & _ & _).
-  assert (Efd : fd = Internal memory.f_dma_read).
-  { eapply RestSurface.resolves_pin_fd;
-      [ exact LO_memory | exact memory_defmap_dma_read | exists b; split; eassumption ]. }
-  subst fd. eapply dma_read_foot; [ exact Hev | | exact F ].
-  intros b0 o0 Hhd. inv Hel. cbn in Hhd. injection Hhd as ->.
-  match goal with Hv : eval_expr _ _ _ _ (Etempvar _ _) _,
-                  Hc : sem_cast _ _ _ _ = Some (Vptr b0 o0) |- _ =>
-    exact (dest_arg _ _ _ _ _ _ _ _ H3 Hv Hc) end.
-Qed.
+(* the DMA table's entry array: table->anim[index].f *)
+Definition ent_e (f : ident) : expr :=
+  Efield (Ederef (Ebinop Oadd
+     (Efield (Ederef (Etempvar memory._table (tptr (Tstruct memory._DmaTable noattr)))
+                (Tstruct memory._DmaTable noattr)) memory._anim
+             (tarray (Tstruct memory._OffsetSizePair noattr) 1))
+     (Etempvar memory._index tint) (tptr (Tstruct memory._OffsetSizePair noattr)))
+     (Tstruct memory._OffsetSizePair noattr)) f tuint.
 
-Lemma lpt_chk' :
-  cw_chk lset_ok lstore_ok lcall_ok (fn_body memory.f_load_patchable_table) = true.
+Lemma arr_path : fpath (prog_comp_env memory.prog)
+   (Efield (Ederef (Etempvar memory._table (tptr (Tstruct memory._DmaTable noattr)))
+                (Tstruct memory._DmaTable noattr)) memory._anim
+             (tarray (Tstruct memory._OffsetSizePair noattr) 1)) = Some (memory._table, 8).
 Proof. vm_compute. reflexivity. Qed.
 
-Lemma lpt_foot : forall m vargs t m' vres,
-    eval_funcall function_entry2 (lp_ge lp) m
-      (Internal memory.f_load_patchable_table) vargs t m' vres ->
-    (forall b o, hd_error vargs = Some (Vptr b o) -> b = ab /\ o = Ptrofs.zero) ->
-    foot Wl m0 m -> foot Wl m0 m'.
+Lemma osp_co : exists co, (prog_comp_env memory.prog) ! memory._OffsetSizePair = Some co
+  /\ co_sizeof co = 8 /\ complete_members (prog_comp_env memory.prog) (co_members co) = true
+  /\ field_offset (prog_comp_env memory.prog) memory._offset (co_members co) = OK (0, Full)
+  /\ field_offset (prog_comp_env memory.prog) memory._size (co_members co) = OK (4, Full).
 Proof.
-  intros m vargs t m' vres Hevf Hhd F.
+  destruct ((prog_comp_env memory.prog) ! memory._OffsetSizePair) as [co|] eqn:E;
+    [ | vm_compute in E; discriminate E ].
+  exists co. split; [ reflexivity | ].
+  assert (X : match (prog_comp_env memory.prog) ! memory._OffsetSizePair with
+              | Some c => Z.eqb (co_sizeof c) 8 && complete_members (prog_comp_env memory.prog) (co_members c)
+                  && match field_offset (prog_comp_env memory.prog) memory._offset (co_members c),
+                           field_offset (prog_comp_env memory.prog) memory._size (co_members c) with
+                     | OK (d1, Full), OK (d2, Full) => Z.eqb d1 0 && Z.eqb d2 4
+                     | _, _ => false end
+              | None => false end = true) by (vm_compute; reflexivity).
+  rewrite E in X. apply andb_prop in X as [X X3]. apply andb_prop in X as [X1 X2].
+  destruct (field_offset _ memory._offset _) as [[d1 [|]]|]; try discriminate X3.
+  destruct (field_offset _ memory._size _) as [[d2 [|]]|]; try discriminate X3.
+  apply andb_prop in X3 as [X3 X4]. apply Z.eqb_eq in X1, X3, X4. subst d1 d2. auto.
+Qed.
+
+Lemma ent_load : forall f d le m v btab otab i,
+  (f = memory._offset /\ d = 0) \/ (f = memory._size /\ d = 4) ->
+  le ! memory._table = Some (Vptr btab otab) -> le ! memory._index = Some (Vint i) ->
+  0 <= Int.signed i -> Ptrofs.unsigned otab + 8 + 8 * Int.signed i + d < Ptrofs.modulus ->
+  eval_expr (lp_ge lp) empty_env le m (ent_e f) v ->
+  Mem.load Mint32 m btab (Ptrofs.unsigned otab + 8 + 8 * Int.signed i + d) = Some v.
+Proof.
+  intros f d le m v btab otab i Hf Ht Hi I0 I1 Hev.
+  destruct osp_co as (co & Hco & Sz & Cm & Fo & Fs).
+  pose proof (linkorder_comp_env_extends lp memory.prog _ _ LO_memory Hco) as Hco'.
+  assert (FO : field_offset (prog_comp_env lp) f (co_members co) = OK (d, Full)).
+  { rewrite (linkorder_field_offset_agree lp memory.prog f (co_members co) LO_memory Cm).
+    destruct Hf as [[-> ->] | [-> ->]]; assumption. }
+  unfold ent_e in Hev.
+  apply eval_expr_Efield_load in Hev as (l & ofs & bf & HL & HD).
+  apply eval_lvalue_Efield_inv in HL as (o0 & id & att & co' & delta & Hbase & Hco2 & Hofs & Hcase).
+  destruct Hcase as [(Hty & Hfo) | (Hty & _)]; cbn [typeof] in Hty; [ | discriminate Hty ].
+  injection Hty as <- <-. rewrite cenv_lp in Hco2, Hfo. rewrite Hco' in Hco2. injection Hco2 as <-.
+  rewrite FO in Hfo. injection Hfo as <- <-.
+  apply eval_expr_Ederef_load in Hbase as (l1 & o1 & b1 & HL1 & HD1).
+  apply deref_loc_aggregate_eq in HD1 as [-> ->]; [ | right; reflexivity ].
+  apply eval_lvalue_Ederef_base in HL1.
+  inv HL1; [ | match goal with H : eval_lvalue _ _ _ _ (Ebinop _ _ _ _) _ _ _ |- _ => inv H end ].
+  match goal with H : eval_expr _ _ _ _ (Etempvar memory._index _) _ |- _ =>
+    apply eval_expr_Etempvar_val in H; rewrite Hi in H; injection H as <- end.
+  match goal with H : eval_expr _ _ _ _ (Efield _ _ _) _ |- _ =>
+    apply eval_expr_Efield_load in H as (l2 & o2 & b2 & HL2 & HD2) end.
+  pose proof (fpath_agree _ _ _ _ LO_memory arr_path) as AP. rewrite <- cenv_lp in AP.
+  destruct (fpath_lvalue _ _ _ _ _ _ _ _ _ _ AP HL2) as (o3 & Hg & -> & ->).
+  rewrite Ht in Hg. injection Hg as <- <-.
+  inv HD2; match goal with Hac : access_mode _ = _ |- _ => cbn in Hac; try discriminate Hac end.
+  match goal with H : sem_binary_operation _ Oadd _ _ _ _ _ = Some _ |- _ => rename H into Hop end.
+  cbn [typeof] in Hop. unfold sem_binary_operation, sem_add, tarray, tint in Hop.
+  cbn [classify_add typeconv remove_attributes change_attributes] in Hop.
+  unfold sem_add_ptr_int in Hop. rewrite cenv_lp in Hop.
+  destruct (complete_type (prog_comp_env lp) (Tstruct memory._OffsetSizePair noattr)); [ | discriminate Hop ].
+  cbn [sizeof] in Hop. rewrite Hco', Sz in Hop. injection Hop as <- Ho1.
+  inv HD; match goal with Hac : access_mode _ = _ |- _ => cbn in Hac; try discriminate Hac end.
+  match goal with H : By_value _ = By_value _ |- _ => injection H as <- end.
+  match goal with H : Mem.loadv _ _ _ = Some _ |- _ => cbn [Mem.loadv] in H; rename H into HLd end.
+  pose proof (Ptrofs.unsigned_range otab) as Ro.
+  assert (Rd : 0 <= d <= 4) by (destruct Hf as [[_ ->] | [_ ->]]; lia).
+  match type of HLd with Mem.load _ _ _ ?z = _ =>
+    replace z with (Ptrofs.unsigned otab + 8 + 8 * Int.signed i + d) in HLd; [ exact HLd | ] end.
+  rewrite Hofs, <- Ho1. unfold ptrofs_of_int.
+  assert (E8 : Ptrofs.mul (Ptrofs.repr 8) (Ptrofs.of_ints i) = Ptrofs.repr (8 * Int.signed i)).
+  { unfold Ptrofs.mul, Ptrofs.of_ints. rewrite !Ptrofs.unsigned_repr; [ reflexivity | | ];
+      unfold Ptrofs.max_unsigned; pose proof Ptrofs.modulus_pos; lia. }
+  rewrite E8, !ptrofs_add_repr2. rewrite uadd; lia.
+Qed.
+
+Section LPT.
+Variable m : mem.
+Variables btab bga : block.
+Variable otab : ptrofs.
+Hypothesis Hbuf0 : Mem.load Mptr m ab 8 = Some (Vptr bt ot).
+Hypothesis Htp0 : Mem.load Mptr m ab 0 = Some (Vptr btab otab).
+Hypothesis Hga : Genv.find_symbol (lp_ge lp) game_init._gMarioAnims = Some bga.
+Hypothesis Htab : tab_all m btab otab bga.
+Hypothesis Hotab : Ptrofs.unsigned otab + TABSZ <= Ptrofs.modulus.
+Hypothesis Hot : Ptrofs.unsigned ot + BUFSZ < Ptrofs.modulus.
+
+Ltac pl Hv p d ch Hle L :=
+  match type of Hv with eval_expr _ _ _ _ ?a _ =>
+    pose proof (path_load memory.prog a p d ch _ _ _ _ _ LO_memory eq_refl eq_refl Hle Hv) as L end.
+Ltac sset H := inv H;
+  match goal with Hx : eval_expr _ _ _ _ _ _ |- _ => rename Hx into Hv end.
+Ltac tget := repeat (rewrite PTree.gss || (rewrite PTree.gso by discriminate)); try reflexivity; try assumption.
+
+Lemma lpt_foot : forall v2 t m' vres,
+    eval_funcall function_entry2 (lp_ge lp) m
+      (Internal memory.f_load_patchable_table) [Vptr ab Ptrofs.zero; v2] t m' vres ->
+    foot Wl m m'.
+Proof.
+  intros v2 t m' vres Hevf.
+  destruct Htab as (Tc & Ts & Te).
   inv Hevf.
   match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
   match goal with Ha : alloc_variables _ _ _ _ _ _ |- _ =>
     change (fn_vars memory.f_load_patchable_table) with (@nil (ident * type)) in Ha; inv Ha end.
-  match goal with Hb : bind_parameter_temps _ _ _ = Some ?L |- _ => rename Hb into Hbind; set (le := L) in * end.
+  match goal with Hb : bind_parameter_temps _ _ _ = Some _ |- _ => rename Hb into Hbind end.
   match goal with Hx : exec_stmt _ _ _ _ _ (fn_body _) _ _ _ _ |- _ => rename Hx into Hbody end.
   match goal with Hfr : Mem.free_list _ _ = Some _ |- _ => rename Hfr into Hfree end.
-  assert (HG : lG le).
-  { split.
-    - intros b o Hg.
-      destruct (bind_get _ _ _ _ Hbind _ _ Hg) as [G0 | (n & N1 & N2)];
-        [ apply undef_temps_get in G0; discriminate G0 | ].
-      destruct n as [| [| n]]; cbv [memory.f_load_patchable_table fn_params map fst nth_error] in N1; try (destruct n; discriminate N1); try discriminate N1.
-      destruct vargs as [| v0 vl]; [ discriminate N2 | ].
-      cbn in N2. injection N2 as ->. apply (Hhd b o). reflexivity.
-    - intros b o Hg.
-      destruct (bind_get _ _ _ _ Hbind _ _ Hg) as [G0 | (n & N1 & N2)];
-        [ apply undef_temps_get in G0; discriminate G0 | ].
-      destruct n as [| [| n]]; cbv [memory.f_load_patchable_table fn_params map fst nth_error] in N1; try (destruct n; discriminate N1); try discriminate N1. }
-  destruct (cw_walk (lp_ge lp) empty_env (foot Wl m0) lG lset_ok lstore_ok lcall_ok
-              lset_sound lstore_sound lcall_sound
-              _ _ _ _ _ _ _ _ Hbody eq_refl lpt_chk' HG F)
-    as [F' _].
-  change (blocks_of_env (lp_ge lp) empty_env) with (@nil (block * Z * Z)) in Hfree.
-  inv Hfree. exact F'.
+  match goal with Hr : outcome_result_value _ _ _ _ |- _ => clear Hr end.
+  change (blocks_of_env (lp_ge lp) empty_env) with (@nil (block * Z * Z)) in Hfree. inv Hfree.
+  cbn [bind_parameter_temps memory.f_load_patchable_table fn_params] in Hbind. injection Hbind as <-.
+  match type of Hbody with exec_stmt _ _ _ ?le _ _ _ _ _ _ => 
+    assert (Hl : le ! memory._list = Some (Vptr ab Ptrofs.zero)) by reflexivity;
+    assert (Hi : le ! memory._index = Some v2) by reflexivity; generalize dependent le end.
+  intros le Hbody Hl Hi.
+  destruct (seq_plain _ _ _ _ _ _ _ _ _ _ Hbody eq_refl) as (?tA & ?leA & ?mA & ?tB & HA & HB). clear Hbody.
+  sset HA. clear Hv.
+  destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HB eq_refl) as (?tA & ?leA & ?mA & ?tB & HA & HC). clear HB.
+  sset HA.
+  assert (Hl1 : (PTree.set memory._ret v le) ! memory._list = Some (Vptr ab Ptrofs.zero)) by tget.
+  pl Hv memory._list 0 Mptr Hl1 L.
+  change (Mem.load Mptr mA ab 0 = Some v0) in L. rewrite Htp0 in L. injection L as <-. clear Hv.
+  destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HC eq_refl) as (?tA & ?leA & ?mA & ?tB & HD & HE). clear HC.
+  assert (m' = mA0) as -> by (inv HE; reflexivity). clear HE.
+  destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HD eq_refl) as (?tA & ?leA & ?mA & ?tB & HA & HB). clear HD.
+  sset HA.
+  match type of Hv with eval_expr _ _ ?le0 _ _ _ => set (le1 := le0) in * end.
+  assert (Hl2 : le1 ! memory._list = Some (Vptr ab Ptrofs.zero)) by (unfold le1; tget).
+  assert (Hi2 : le1 ! memory._index = Some v2) by (unfold le1; tget).
+  assert (Ht2 : le1 ! memory._table = Some (Vptr btab otab)) by (unfold le1; tget).
+  clearbody le1. clear Hl1 Hl Hi.
+  pose proof (Ptrofs.unsigned_range otab) as Ro.
+  assert (ETS : TABSZ = 1680) by reflexivity.
+  pl Hv memory._table 0 Mint32 Ht2 L. cbn [Mem.loadv] in L. rewrite Ptrofs.add_zero, Tc in L.
+  injection L as <-. clear Hv.
+  inv HB.
+  match goal with Hx : exec_stmt _ _ _ _ _ (if ?b then _ else _) _ _ _ _ |- _ => rename Hx into HK; destruct b end;
+    [ | inv HK; apply foot_refl ].
+  (* index < 209 *)
+  assert (IX : exists i, v2 = Vint i /\ 0 <= Int.signed i < ANIM_COUNT).
+  { match goal with Hc : eval_expr _ _ _ _ (Ebinop Olt _ _ _) _ |- _ => inv Hc end;
+      [ | match goal with H : eval_lvalue _ _ _ _ (Ebinop _ _ _ _) _ _ _ |- _ => inv H end ].
+    repeat match goal with
+    | H : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => apply eval_expr_Etempvar_val in H
+    | H : eval_expr _ _ _ _ (Ecast _ _) _ |- _ => inv H
+    | H : eval_lvalue _ _ _ _ (Ecast _ _) _ _ _ |- _ => inv H end.
+    match goal with H : (PTree.set _ _ _) ! memory._t'1 = _ |- _ => rewrite PTree.gss in H; injection H as <- end.
+    match goal with H : (PTree.set _ _ _) ! memory._index = _ |- _ =>
+      rewrite PTree.gso in H by discriminate; rewrite Hi2 in H; injection H as <- end.
+    match goal with H : sem_cast _ (typeof (Etempvar memory._index _)) _ _ = Some _ |- _ => rename H into Hcs end.
+    destruct v2; cbn in Hcs; try discriminate Hcs; injection Hcs as <-;
+      match goal with H : sem_binary_operation _ Olt _ _ _ _ _ = Some _ |- _ =>
+        cbn in H; unfold sem_cmp in H; cbn in H; unfold sem_binarith in H; cbn in H; try discriminate H;
+        injection H as <- end.
+    match goal with H : bool_val _ _ _ = Some true |- _ => cbn in H end.
+    unfold Int.ltu in *.
+    match goal with H : bool_val (Val.of_bool (if zlt ?a ?b then _ else _)) _ _ = _ |- _ => destruct (zlt a b) as [Lt | Ge] end;
+      [ | match goal with H : bool_val _ _ _ = Some true |- _ => cbn in H; discriminate H end ].
+    change (Int.unsigned (Int.repr ANIM_COUNT)) with 209 in Lt.
+    exists i. split; [ reflexivity | ]. pose proof (Int.unsigned_range i).
+    rewrite Int.signed_eq_unsigned by (change Int.max_signed with 2147483647; lia).
+    unfold ANIM_COUNT. lia. }
+  destruct IX as (i & -> & Ri).
+  destruct (all_ents_ix _ Ri) as (o & s & IE).
+  destruct (all_ents_fit _ _ _ IE) as (_ & O0 & S0 & RB & RM & GS).
+  destruct (Te _ _ _ IE) as (To & Tz).
+  repeat match goal with H : bool_val _ _ _ = _ |- _ => clear H | H : eval_expr _ _ _ _ _ _ |- _ => clear H end.
+  match type of HK with exec_stmt _ _ _ ?le0 _ _ _ _ _ _ => set (le2 := le0) in * end.
+  assert (Hl3 : le2 ! memory._list = Some (Vptr ab Ptrofs.zero)) by (unfold le2; tget).
+  assert (Hi3 : le2 ! memory._index = Some (Vint i)) by (unfold le2; tget).
+  assert (Ht3 : le2 ! memory._table = Some (Vptr btab otab)) by (unfold le2; tget).
+  clearbody le2. clear Hl2 Hi2 Ht2.
+  destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HK eq_refl) as (?tA & ?leA & ?mA & ?tB & HA1 & HB1). clear HK.
+  (* addr = table->srcAddr + table->anim[index].offset *)
+  destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HA1 eq_refl) as (?tA & ?leA & ?mA & ?tB & HA2 & HB2). clear HA1.
+  sset HA2. pl Hv memory._table 4 Mptr Ht3 L. cbn [Mem.loadv] in L.
+  rewrite uadd in L by lia. change Mptr with Mint32 in L. rewrite Ts in L. injection L as <-. clear Hv.
+  destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HB2 eq_refl) as (?tA & ?leA & ?mA & ?tB & HA3 & HB3). clear HB2.
+  sset HA3.
+  apply (ent_load memory._offset 0 _ _ _ btab otab i (or_introl (conj eq_refl eq_refl))) in Hv;
+    [ | tget | tget | lia | unfold ANIM_COUNT in Ri; lia ].
+  rewrite Z.add_0_r, To in Hv. injection Hv as <-.
+  sset HB3. inv Hv; [ | match goal with H : eval_lvalue _ _ _ _ (Ebinop _ _ _ _) _ _ _ |- _ => inv H end ].
+  repeat match goal with H : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => apply eval_expr_Etempvar_val in H end.
+  match goal with H : _ ! memory._t'4 = Some _ |- _ =>
+    rewrite PTree.gso, PTree.gss in H by discriminate; injection H as <- end.
+  match goal with H : _ ! memory._t'5 = Some _ |- _ => rewrite PTree.gss in H; injection H as <- end.
+  match goal with H : sem_binary_operation _ Oadd _ _ _ _ _ = Some _ |- _ => rename H into Hop end.
+  assert (Ro' : 0 <= o <= Int.max_unsigned)
+    by (pose proof (Int.unsigned_range (rnd16 (Int.repr s))); change Int.max_unsigned with 4294967295; lia).
+  assert (Ea : exists oa, v = Vptr bga oa /\ Ptrofs.unsigned oa = o).
+  { eexists. split; [ cbn in Hop; injection Hop as <-; reflexivity | ].
+    rewrite Ptrofs.add_zero_l. unfold ptrofs_of_int, Ptrofs.of_intu, Ptrofs.of_int.
+    rewrite Int.unsigned_repr by exact Ro'.
+    rewrite Ptrofs.mul_commut, Ptrofs.mul_one. apply Ptrofs.unsigned_repr.
+    change Ptrofs.max_unsigned with Int.max_unsigned. exact Ro'. }
+  clear Hop. destruct Ea as (oa & -> & Uoa).
+  match type of HB1 with exec_stmt _ _ _ ?le0 _ _ _ _ _ _ => set (le3 := le0) in * end.
+  assert (Hl4 : le3 ! memory._list = Some (Vptr ab Ptrofs.zero)) by (unfold le3; tget).
+  assert (Hi4 : le3 ! memory._index = Some (Vint i)) by (unfold le3; tget).
+  assert (Ht4 : le3 ! memory._table = Some (Vptr btab otab)) by (unfold le3; tget).
+  assert (Ha4 : le3 ! memory._addr = Some (Vptr bga oa)) by (unfold le3; tget).
+  clearbody le3. clear Hl3 Hi3 Ht3.
+  (* size = table->anim[index].size *)
+  destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HB1 eq_refl) as (?tA & ?leA & ?mA & ?tB & HA2 & HB2). clear HB1.
+  sset HA2.
+  apply (ent_load memory._size 4 _ _ _ btab otab i (or_intror (conj eq_refl eq_refl)) Ht4 Hi4) in Hv;
+    [ | lia | unfold ANIM_COUNT in Ri; lia ].
+  replace (Ptrofs.unsigned otab + 8 + 8 * Int.signed i + 4)
+    with (Ptrofs.unsigned otab + 12 + 8 * Int.signed i) in Hv by lia.
+  rewrite Tz in Hv. injection Hv as <-.
+  (* if (addr != list->currentAddr) *)
+  destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HB2 eq_refl) as (?tA & ?leA & ?mA & ?tB & HA1 & HB1). clear HB2.
+  sset HA1. clear Hv. inv HB1.
+  match goal with Hx : exec_stmt _ _ _ _ _ (if ?b then _ else _) _ _ _ _ |- _ => rename Hx into HK; destruct b end;
+    [ | inv HK; apply foot_refl ].
+  repeat match goal with H : bool_val _ _ _ = _ |- _ => clear H | H : eval_expr _ _ _ _ _ _ |- _ => clear H end.
+  match type of HK with exec_stmt _ _ _ ?le0 _ _ _ _ _ _ => set (le4 := le0) in * end.
+  assert (Hl5 : le4 ! memory._list = Some (Vptr ab Ptrofs.zero)) by (unfold le4; tget).
+  assert (Ha5 : le4 ! memory._addr = Some (Vptr bga oa)) by (unfold le4; tget).
+  assert (Hs5 : le4 ! memory._size = Some (Vint (Int.repr s))) by (unfold le4; tget).
+  clearbody le4. clear Hl4 Hi4 Ht4 Ha4.
+  destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HK eq_refl) as (?tA & ?leA & ?mA & ?tB & HA1 & HB1). clear HK.
+  destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HA1 eq_refl) as (?tA & ?leA & ?mA & ?tB & HA2 & HB2). clear HA1.
+  sset HA2. pl Hv memory._list 8 Mptr Hl5 L.
+  match type of L with Mem.loadv _ ?mm _ = _ => change (Mem.load Mptr mm ab 8 = Some v) in L end.
+  rewrite Hbuf0 in L. injection L as <-. clear Hv.
+  (* dma_read(list->bufTarget, addr, addr + size) *)
+  destruct (scall_evar_inv _ _ _ _ _ _ _ _ _ _ _ HB2 (PTree.gempty _ _) eq_refl)
+    as (bl & fd & tyargs & tyres & cc & vargs & vres1 & Hs & Hfd & Hcl & Hel & Hevl & -> & _).
+  cbn in Hcl. injection Hcl as <- <- <-.
+  assert (Efd : fd = Internal memory.f_dma_read).
+  { eapply RestSurface.resolves_pin_fd;
+      [ exact LO_memory | exact memory_defmap_dma_read | exists bl; split; eassumption ]. }
+  subst fd.
+  repeat match goal with H : eval_exprlist _ _ _ _ (_ :: _) _ _ |- _ => inv H end.
+  match goal with H : eval_exprlist _ _ _ _ nil _ _ |- _ => inv H end.
+  match goal with H : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => inv H end;
+    [ | match goal with H : eval_lvalue _ _ _ _ (Ebinop _ _ _ _) _ _ _ |- _ => inv H end ].
+  repeat match goal with H : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => apply eval_expr_Etempvar_val in H end.
+  repeat match goal with H : (PTree.set memory._t'3 _ _) ! _ = Some _ |- _ =>
+    first [ rewrite PTree.gss in H | rewrite PTree.gso in H by discriminate ];
+    first [ rewrite Ha5 in H | rewrite Hs5 in H | idtac ]; injection H as <- end.
+  match goal with H : sem_binary_operation _ Oadd _ _ _ _ _ = Some _ |- _ => rename H into Hop end.
+  assert (Rs : 0 <= s <= 1048576) by (unfold GA_SIZE in GS; lia).
+  assert (Ee : exists oe, v0 = Vptr bga oe /\ dma_n oa oe = rnd16 (Int.repr s)).
+  { eexists. split; [ cbn in Hop; injection Hop as <-; reflexivity | ].
+    unfold dma_n, rnd16. do 2 f_equal.
+    unfold ptrofs_of_int, Ptrofs.of_ints. rewrite Ptrofs.mul_commut, Ptrofs.mul_one.
+    rewrite (Ptrofs.add_commut oa), Ptrofs.sub_add_l, Ptrofs.sub_idem, Ptrofs.add_zero.
+    rewrite Int.signed_repr by (change Int.min_signed with (-2147483648); change Int.max_signed with 2147483647; lia).
+    unfold Ptrofs.divs. rewrite !Ptrofs.signed_repr
+      by (change Ptrofs.min_signed with (-2147483648); change Ptrofs.max_signed with 2147483647; lia).
+    rewrite Z.quot_1_r. unfold Ptrofs.to_int.
+    rewrite Ptrofs.unsigned_repr by (change Ptrofs.max_unsigned with 4294967295; lia). reflexivity. }
+  destruct Ee as (oe & -> & En). clear Hop.
+  repeat match goal with H : sem_cast (Vptr _ _) _ _ _ = Some _ |- _ => cbn in H; injection H as <- end.
+  destruct (dma_read_gen lp Hlink Hfloor bga biom bmq brm Hga Hiom Hmq Hrm _ _ _ _ _ _ _ _ Hevl)
+    as (_ & UO & SP & _).
+  { rewrite En. lia. }
+  { rewrite En, Uoa. change Ptrofs.modulus with 4294967296. lia. }
+  rewrite En in UO.
+  match type of UO with Mem.unchanged_on _ ?ma ?mb => assert (F1 : foot Wl ma mb) end.
+  { split; [ | exact SP ]. eapply Mem.unchanged_on_implies; [ exact UO | ].
+    intros b z N _. unfold Wl, Wd, SZ_IOMESG, SZ_MESGQ in N.
+    unfold dfoot, outside, SZ_IOMESG, SZ_MESGQ. rewrite Ptrofs.unsigned_zero.
+    repeat split.
+    - destruct (peq b bt) as [-> | NE]; [ right | left; exact NE ].
+      assert (~ (Ptrofs.unsigned ot <= z < Ptrofs.unsigned ot + BUFSZ)) by tauto. lia.
+    - destruct (peq b biom) as [-> | NE]; [ right | left; exact NE ].
+      assert (~ (0 <= z < 20)) by tauto. lia.
+    - destruct (peq b bmq) as [-> | NE]; [ right | left; exact NE ].
+      assert (~ (0 <= z < 24)) by tauto. lia.
+    - destruct (peq b brm) as [-> | NE]; [ right | left; exact NE ].
+      assert (~ (0 <= z < 4)) by tauto. lia. }
+  (* list->currentAddr = addr; ret = 1 *)
+  destruct (seq_plain _ _ _ _ _ _ _ _ _ _ HB1 eq_refl) as (?tA & ?leA & ?mA & ?tB & HA1 & HB3). clear HB1.
+  inv HB3.
+  match type of HA1 with exec_stmt _ _ _ ?le0 _ (Sassign ?a1 _) _ _ _ _ =>
+    assert (Hl6 : le0 ! memory._list = Some (Vptr ab Ptrofs.zero)) by tget;
+    destruct (path_store memory.prog a1 _ _ _ _ _ _ _ memory._list 4 Mptr ab Ptrofs.zero LO_memory
+                eq_refl eq_refl Hl6 HA1) as (w & w' & _ & _ & S & _ & _) end.
+  change (Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.repr 4))) with 4 in S.
+  eapply store_foot; [ exact S | | exact F1 ].
+  intros z R. right. split; [ reflexivity | ]. change (size_chunk Mptr) with 4 in R. lia.
 Qed.
 End LPT.
 
@@ -740,35 +699,6 @@ Definition AIc (bo : block) (oo : ptrofs) (b : block) (z : Z) : Prop :=
              \/ Ptrofs.unsigned oo + 72 <= z < Ptrofs.unsigned oo + 76).
 Definition Wa (bo : block) (oo : ptrofs) (b : block) (z : Z) : Prop := Wl b z \/ AIc bo oo b z.
 
-Lemma uadd : forall o d, 0 <= d -> Ptrofs.unsigned o + d < Ptrofs.modulus ->
-  Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr d)) = Ptrofs.unsigned o + d.
-Proof.
-  intros o d D B. unfold Ptrofs.add. rewrite (Ptrofs.unsigned_repr d).
-  - apply Ptrofs.unsigned_repr. pose proof (Ptrofs.unsigned_range o). unfold Ptrofs.max_unsigned. lia.
-  - pose proof (Ptrofs.unsigned_range o). unfold Ptrofs.max_unsigned. lia.
-Qed.
-
-Lemma path_load : forall q a p d ch le m v b o, linkorder q lp ->
-  fpath (prog_comp_env q) a = Some (p, d) -> access_mode (typeof a) = By_value ch ->
-  le ! p = Some (Vptr b o) -> eval_expr (lp_ge lp) empty_env le m a v ->
-  Mem.loadv ch m (Vptr b (Ptrofs.add o (Ptrofs.repr d))) = Some v.
-Proof.
-  intros q a p d ch le m v b o LO HP Hac Hg Hev.
-  eapply fpath_load; [ rewrite cenv_lp; eapply fpath_agree; eassumption | exact Hac | exact Hg | exact Hev ].
-Qed.
-
-Lemma path_store : forall q a1 a2 le m t le' m' out p d ch b o, linkorder q lp ->
-  fpath (prog_comp_env q) a1 = Some (p, d) -> access_mode (typeof a1) = By_value ch ->
-  le ! p = Some (Vptr b o) ->
-  exec_stmt function_entry2 (lp_ge lp) empty_env le m (Sassign a1 a2) t le' m' out ->
-  exists v v', eval_expr (lp_ge lp) empty_env le m a2 v /\ sem_cast v (typeof a2) (typeof a1) m = Some v'
-    /\ Mem.store ch m b (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr d))) v' = Some m'
-    /\ le' = le /\ out = Out_normal.
-Proof.
-  intros q a1 a2 le m t le' m' out p d ch b o LO HP Hac Hg H.
-  eapply fpath_store; [ rewrite cenv_lp; eapply fpath_agree; eassumption | exact Hac | exact Hg | exact H ].
-Qed.
-
 Lemma cast_ptr_ptr : forall b o t1 a1 t2 a2 m v',
   sem_cast (Vptr b o) (Tpointer t1 a1) (Tpointer t2 a2) m = Some v' -> v' = Vptr b o.
 Proof. intros. cbn in H. inv H. reflexivity. Qed.
@@ -799,13 +729,36 @@ Proof.
   - match goal with H1 : exec_stmt _ _ _ _ _ (Sset _ _) _ _ _ _ |- _ => inv H1 end. congruence.
 Qed.
 
+(* the call's argument list: the list pointer first, one index after it *)
+Lemma lpt_args : forall le m x tyx a2 tyargs tyres cc vargs,
+  le ! x = Some (Vptr ab Ptrofs.zero) ->
+  classify_fun (Tfunction (tptr (Tstruct memory._DmaHandlerList noattr) :: tint :: nil) tint cc_default)
+    = fun_case_f tyargs tyres cc ->
+  eval_exprlist (lp_ge lp) empty_env le m (Etempvar x tyx :: a2 :: nil) tyargs vargs ->
+  exists vi, vargs = [Vptr ab Ptrofs.zero; vi].
+Proof.
+  intros le m x tyx a2 tyargs tyres cc vargs Hx Hcl Hel. cbn in Hcl. injection Hcl as <- <- <-.
+  inv Hel. match goal with H : eval_exprlist _ _ _ _ (_ :: nil) _ _ |- _ => inv H end.
+  match goal with H : eval_exprlist _ _ _ _ nil _ _ |- _ => inv H end.
+  match goal with H : eval_expr _ _ _ _ (Etempvar x _) _ |- _ =>
+    apply eval_expr_Etempvar_val in H; rewrite Hx in H; injection H as <- end.
+  match goal with H : sem_cast (Vptr ab _) _ _ _ = Some _ |- _ =>
+    unfold sem_cast in H; destruct tyx as [| [| | |] ? ?| | [|] ?| | | | |]; cbn in H; try discriminate H end.
+  all: try (match goal with H : Some _ = Some _ |- _ => injection H as <- end; eauto).
+Qed.
+
 Section SMA.
 Variables (m : mem) (bM : block) (oM : ptrofs) (bo : block) (oo : ptrofs).
 Hypothesis Hal : Mem.loadv Mptr m (Vptr bM (Ptrofs.add oM (Ptrofs.repr 160))) = Some (Vptr ab Ptrofs.zero).
 Hypothesis Hmo : Mem.loadv Mptr m (Vptr bM (Ptrofs.add oM (Ptrofs.repr 136))) = Some (Vptr bo oo).
 Hypothesis Hbuf : Mem.load Mptr m ab 8 = Some (Vptr bt ot).
-Hypothesis Hbt_ab : bt <> ab.
-Hypothesis Hot : Ptrofs.unsigned ot + 24 <= Ptrofs.modulus.
+Variables btab bga : block.
+Variable otab : ptrofs.
+Hypothesis Htp : Mem.load Mptr m ab 0 = Some (Vptr btab otab).
+Hypothesis Hga : Genv.find_symbol (lp_ge lp) game_init._gMarioAnims = Some bga.
+Hypothesis Htab : tab_all m btab otab bga.
+Hypothesis Hotab : Ptrofs.unsigned otab + TABSZ <= Ptrofs.modulus.
+Hypothesis Hot : Ptrofs.unsigned ot + BUFSZ < Ptrofs.modulus.
 Hypothesis Hoo : Ptrofs.unsigned oo + 76 <= Ptrofs.modulus.
 
 Definition sma_extra (m' : mem) : Prop :=
@@ -820,8 +773,8 @@ Lemma vals_cells : forall d ch i, In (d, ch) [(12, Mptr); (16, Mptr)] ->
     < Ptrofs.unsigned (Ptrofs.add ot (Ptrofs.repr d)) + size_chunk ch -> Wl bt i.
 Proof.
   intros d ch i I R. pose proof (Ptrofs.unsigned_range ot).
-  destruct I as [E | [E | []]]; injection E as <- <-; rewrite uadd in R by lia;
-    change (size_chunk Mptr) with 4 in R; left; left; split; [ reflexivity | lia | reflexivity | lia ].
+  destruct I as [E | [E | []]]; injection E as <- <-; unfold BUFSZ in Hot; rewrite uadd in R by lia;
+    change (size_chunk Mptr) with 4 in R; left; left; unfold BUFSZ; split; [ reflexivity | lia | reflexivity | lia ].
 Qed.
 
 Lemma rest_cells : forall d ch i, In (d, ch) [(58, Mint16signed); (64, Mint16signed)] ->
@@ -894,18 +847,13 @@ Proof.
   sset HG1. pl Hv mario.prog LO_mario mario._m 160 Mptr Hm2 L. rewrite Hal in L. injection L as <-. clear Hv.
   lk HG2 mario._t'12 (Vptr ab Ptrofs.zero) H12.
   destruct (scall_evar_inv_opt _ _ _ _ _ _ _ _ _ _ _ _ HG2 (PTree.gempty _ _) eq_refl)
-    as (bl & fd & tyargs & tyres & cc & vargs & vres1 & Hs & Hfd & _ & Hel & Hevl & -> & _).
+    as (bl & fd & tyargs & tyres & cc & vargs & vres1 & Hs & Hfd & Hcl & Hel & Hevl & -> & _).
   assert (Efd : fd = Internal memory.f_load_patchable_table).
   { eapply RestSurface.resolves_pin_fd;
       [ exact LO_memory | exact memory_defmap_lpt | exists bl; split; eassumption ]. }
   subst fd.
-  assert (FC := lpt_foot _ Hbuf Hbt_ab _ _ _ _ _ Hevl).
-  assert (HD0 : forall b o, hd_error vargs = Some (Vptr b o) -> b = ab /\ o = Ptrofs.zero).
-  { intros b0 o0 Hhd. inv Hel. cbn in Hhd. injection Hhd as ->.
-    match goal with Hv : eval_expr _ _ _ _ (Etempvar _ _) _, Hc : sem_cast _ _ _ _ = Some (Vptr b0 o0) |- _ =>
-      apply (sem_cast_vptr_inv _ _ _ _ _ _) in Hc; subst;
-      apply eval_expr_Etempvar_val in Hv; rewrite H12 in Hv; injection Hv as -> ->; auto end. }
-  specialize (FC HD0 (foot_refl _ _)). clear HD0 Hel.
+  destruct (lpt_args _ _ _ _ _ _ _ _ _ H12 Hcl Hel) as (vi & ->).
+  assert (FC := lpt_foot _ _ _ _ Hbuf Htp Hga Htab Hotab Hot _ _ _ _ Hevl). clear Hcl Hel.
   (* if (t'1) { targetAnim->values = ..; targetAnim->index = ..; } *)
   lk HH mario._targetAnim (Vptr bt ot) Htg.
   lk HH mario._o (Vptr bo oo) Ho0.
@@ -991,8 +939,13 @@ Variables (m : mem) (bM : block) (oM : ptrofs) (bo : block) (oo : ptrofs).
 Hypothesis Hal : Mem.loadv Mptr m (Vptr bM (Ptrofs.add oM (Ptrofs.repr 160))) = Some (Vptr ab Ptrofs.zero).
 Hypothesis Hmo : Mem.loadv Mptr m (Vptr bM (Ptrofs.add oM (Ptrofs.repr 136))) = Some (Vptr bo oo).
 Hypothesis Hbuf : Mem.load Mptr m ab 8 = Some (Vptr bt ot).
-Hypothesis Hbt_ab : bt <> ab.
-Hypothesis Hot : Ptrofs.unsigned ot + 24 <= Ptrofs.modulus.
+Variables btab bga : block.
+Variable otab : ptrofs.
+Hypothesis Htp : Mem.load Mptr m ab 0 = Some (Vptr btab otab).
+Hypothesis Hga : Genv.find_symbol (lp_ge lp) game_init._gMarioAnims = Some bga.
+Hypothesis Htab : tab_all m btab otab bga.
+Hypothesis Hotab : Ptrofs.unsigned otab + TABSZ <= Ptrofs.modulus.
+Hypothesis Hot : Ptrofs.unsigned ot + BUFSZ < Ptrofs.modulus.
 Hypothesis Hoo : Ptrofs.unsigned oo + 76 <= Ptrofs.modulus.
 
 Definition smaa_extra (m' : mem) : Prop :=
@@ -1072,23 +1025,18 @@ Proof.
   sset HG1. pl Hv mario.prog LO_mario mario._m 160 Mptr Hm2 L. rewrite Hal in L. injection L as <-. clear Hv.
   lk HG2 mario._t'13 (Vptr ab Ptrofs.zero) H13.
   destruct (scall_evar_inv_opt _ _ _ _ _ _ _ _ _ _ _ _ HG2 (PTree.gempty _ _) eq_refl)
-    as (bl & fd & tyargs & tyres & cc & vargs & vres1 & Hs & Hfd & _ & Hel & Hevl & -> & _).
+    as (bl & fd & tyargs & tyres & cc & vargs & vres1 & Hs & Hfd & Hcl & Hel & Hevl & -> & _).
   assert (Efd : fd = Internal memory.f_load_patchable_table).
   { eapply RestSurface.resolves_pin_fd;
       [ exact LO_memory | exact memory_defmap_lpt | exists bl; split; eassumption ]. }
   subst fd.
-  assert (FC := lpt_foot _ Hbuf Hbt_ab _ _ _ _ _ Hevl).
-  assert (HD0 : forall b o, hd_error vargs = Some (Vptr b o) -> b = ab /\ o = Ptrofs.zero).
-  { intros b0 o0 Hhd. inv Hel. cbn in Hhd. injection Hhd as ->.
-    match goal with Hv : eval_expr _ _ _ _ (Etempvar _ _) _, Hc : sem_cast _ _ _ _ = Some (Vptr b0 o0) |- _ =>
-      apply (sem_cast_vptr_inv _ _ _ _ _ _) in Hc; subst;
-      apply eval_expr_Etempvar_val in Hv; rewrite H13 in Hv; injection Hv as -> ->; auto end. }
-  specialize (FC HD0 (foot_refl _ _)). clear HD0 Hel.
+  destruct (lpt_args _ _ _ _ _ _ _ _ _ H13 Hcl Hel) as (vi & ->).
+  assert (FC := lpt_foot _ _ _ _ Hbuf Htp Hga Htab Hotab Hot _ _ _ _ Hevl). clear Hcl Hel.
   (* if (t'1) { targetAnim->values = ..; targetAnim->index = ..; } *)
   lk HH mario._targetAnim (Vptr bt ot) Htg.
   lk HH mario._o (Vptr bo oo) Ho0.
   destruct (pw_walk Wl _ mario._targetAnim bt ot [(12, Mptr); (16, Mptr)] (fun _ => True)
-              [(mario._o, Vptr bo oo)] (vals_cells Hbt_ab Hot) (fun _ _ _ _ _ _ _ X => X) _ _ _ _ _ _ _ HH eq_refl
+              [(mario._o, Vptr bo oo)] (vals_cells Hot) (fun _ _ _ _ _ _ _ X => X) _ _ _ _ _ _ _ HH eq_refl
               (conj Htg (keep1 _ _ _ Ho0))
               (conj FC I)) as [[FP1 _] [HtgP HkP]].
   pose proof (HkP mario._o (Vptr bo oo) (or_introl eq_refl)) as HoP.
