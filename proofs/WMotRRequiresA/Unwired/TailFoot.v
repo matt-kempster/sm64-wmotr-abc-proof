@@ -17,7 +17,7 @@ From SM64.Generated Require object_list_processor behavior_script math_util obje
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve CensusV2 MWFReal SpawnBodies.
 From SM64.Proofs Require FpuFloor MarioModel.MtxfBody.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvStep ObjSelf ObjFrame ObjKit ObjTable SpawnNv NvTab NativeVals RenderAnim ObjWalk ObjPhase.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvStep ObjSelf ObjFrame ObjKit ObjTable SpawnNv NvTab RenderAnim ObjWalk ObjPhase.
 From SM64.Proofs Require FpuFloor MtxfBody SymbolicLinking.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -484,6 +484,13 @@ Section MAT.
   Qed.
 
 
+  Lemma f3_inv : forall (P : ObjSelf.skind -> val -> Prop) a b c vl, Forall2 P [a; b; c] vl ->
+    exists x1 x2 x3, vl = [x1; x2; x3] /\ P a x1.
+  Proof using Type.
+    intros P a b c vl H. inversion H as [| ? x1 ? l1 P1 F1]; subst. inversion F1 as [| ? x2 ? l2 P2 F2]; subst.
+    inversion F2 as [| ? x3 ? l3 P3 F3]; subst. inversion F3; subst. exists x1, x2, x3. split; [ reflexivity | exact P1 ].
+  Qed.
+
   Section TABM.
   Variable oc : ptrofs.
   Hypothesis Hoc : Ptrofs.unsigned oc + 608 <= Ptrofs.max_unsigned.
@@ -523,11 +530,11 @@ Section MAT.
     destruct (Pos.eqb math_util._sqrtf f) eqn:E1; [ apply Pos.eqb_eq in E1; subst f | ].
     { rewrite (MtxfBody.sqrtf_memid lp H12 Hsq b fd m vargs t m' vres Hs Hff Hev). apply Mem.unchanged_on_refl. }
     destruct (Pos.eqb MU._mtxf_mul f) eqn:E2; [ apply Pos.eqb_eq in E2; subst f | ].
-    { injection Hf as <-. inv Hva. inv H3. inv H5. inv H7.
+    { injection Hf as <-. destruct (f3_inv _ _ _ _ _ Hva) as (x1 & x2 & x3 & -> & H1).
       rewrite (ObjPhase.fun_of lp _ _ _ (linked12_LO_math lp H12) dm_mul b fd Hs Hff) in Hev.
       exact (mat_reg _ _ _ H1 (proj2 (proj2 (mul_spec lp H12 _ _ _ _ _ _ _ Hev)))). }
     destruct (Pos.eqb MU._mtxf_rotate_zxy_and_translate f) eqn:E3; [ apply Pos.eqb_eq in E3; subst f | discriminate Hf ].
-    injection Hf as <-. inv Hva. inv H3. inv H5. inv H7.
+    injection Hf as <-. destruct (f3_inv _ _ _ _ _ Hva) as (x1 & x2 & x3 & -> & H1).
     rewrite (ObjPhase.fun_of lp _ _ _ (linked12_LO_math lp H12) dm_rot b fd Hs Hff) in Hev.
     exact (mat_reg _ _ _ H1 (rot_spec _ _ _ _ _ _ _ Hev (fun b0 o E => proj1 (H1 b0 o E)))).
   Qed.
@@ -542,8 +549,8 @@ Section MAT.
     destruct (nth_error ObjTable.lprogs i) as [p|] eqn:Hn; [ | discriminate Hc ].
     destruct ((prog_defmap p) ! f) as [[[fn|ef]|v]|] eqn:Edm; try discriminate Hc.
     left. exists fn, (prog_comp_env p). split; [ | split; [ | exact Hc ] ].
-    - exact (ObjPhase.fun_of lp p f _ (ObjTable.oLO lp H12 i p Hn) Edm b fd Hs Hff).
-    - intros id co Hco. exact (SymbolicLinking.linkorder_comp_env_extends lp p id co (ObjTable.oLO lp H12 i p Hn) Hco).
+    - exact (ObjPhase.fun_of lp p f _ (ObjKit.oLO lp H12 i p Hn) Edm b fd Hs Hff).
+    - intros id co Hco. exact (SymbolicLinking.linkorder_comp_env_extends lp p id co (ObjKit.oLO lp H12 i p Hn) Hco).
   Qed.
 
   Theorem tail_frame : forall fid i ks b fd m vargs t m' vres, In (fid, i, ks) T ->
