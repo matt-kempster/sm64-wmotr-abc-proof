@@ -11,7 +11,8 @@
 (* `input |= 0x40` of the body is not reached.                              *)
 (*   geo_squish   the geometry call                                         *)
 (*   umi_squish   update_mario_inputs (UmiSplit.umi_shape around it):       *)
-(*                afterwards input has neither 0x40 nor 0x882, and every    *)
+(*                afterwards input has none of 0x40, 0x100, 0x400, 0x882,  *)
+(*                the geometry call ends as End says, and every            *)
 (*                surface reads as before (sk), so sq_data still holds      *)
 (* ======================================================================= *)
 
@@ -24,7 +25,9 @@ From SM64.Proofs Require Import MarioModel.LinkedTwelve Interp.LinkGenv
   WMotRRequiresA.FloorList WMotRRequiresA.FloorHeight WMotRRequiresA.CeilPair WMotRRequiresA.FloorExec
   WMotRRequiresA.AirXc WMotRRequiresA.FpWalk WMotRRequiresA.BodyFrame WMotRRequiresA.LsContract
   WMotRRequiresA.UmiFoot WMotRRequiresA.GeoFoot WMotRRequiresA.GeoCalls WMotRRequiresA.GeoVals WMotRRequiresA.SquishData.
-From SM64.Proofs.WMotRRequiresA Require CeilHeight FfWorld FrameSplit ProRows RenderAnim LtwFrame
+From Coq Require Reals Lra.
+From Flocq Require Raux Defs Binary.
+From SM64.Proofs.WMotRRequiresA Require WMotRWorld HeightInvariant CeilHeight FfWorld FrameSplit ProRows RenderAnim LtwFrame
   TerrainSound UmiSplit.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -1211,6 +1214,23 @@ End LP.
 (* ---------------------------------------------------------------------- *)
 (* 6. Over the frame world.                                               *)
 (* ---------------------------------------------------------------------- *)
+(* a height the budget allows is above the gas line -11100 *)
+Section GAS.
+Import Reals Lra. Local Open Scope R_scope.
+Local Transparent Float32.cmp Float32.compare.
+Lemma gas_above : forall y, Binary.is_finite 24 128 y = true -> -11000 <= Binary.B2R 24 128 y ->
+  Float32.cmp Clt y gas_lim = false.
+Proof.
+  intros y Fy Hy.
+  assert (E : Binary.B2R 24 128 gas_lim = -11100)
+    by (unfold gas_lim, c11000; vm_compute (Float32.sub _ _); unfold Binary.B2R, Defs.F2R; simpl; lra).
+  unfold Float32.cmp, Float32.compare.
+  rewrite Binary.Bcompare_correct by first [exact Fy | vm_compute; reflexivity].
+  rewrite E. destruct (Raux.Rcompare_spec (Binary.B2R 24 128 y) (-11100)) as [L | L | L]; try reflexivity. lra.
+Qed.
+Local Opaque Float32.cmp Float32.compare.
+End GAS.
+
 Section TOP.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -1231,6 +1251,27 @@ Definition geo_in (m : mem) (y0 g0 : float32) (ob : block) (oo : ptrofs) : Prop 
   /\ env_null G m
   /\ exists s, Mem.load Mint32 m ob (Ptrofs.unsigned oo + WMotRWorld.O_INTERACT_STATUS) = Some (Vint s)
        /\ Int.and s (Int.repr WMotRWorld.STOMP_BITS) = Int.zero.
+
+(* ... all of it is in the frame world (FrameSplit.fworld's ffw, lvl_w,
+   wmotr_world's objects) and the height budget *)
+Lemma geo_in_fw : forall m d c, FfWorld.ffw_facts G bm m d -> FfWorld.lvl_w G m ->
+  WMotRWorld.wmotr_objects bm m -> HeightInvariant.read_cells bm m c -> HeightInvariant.budget_ok c ->
+  geo_in m (HeightInvariant.c_posy c) (HeightInvariant.c_gfxy c) (FfWorld.fw_bo d) (FfWorld.fw_oo d)
+  /\ UmiSplit.dbg_off lp m.
+Proof.
+  intros m d c F Lv (mb & mo & s & n & Lo' & Ls & Es & _) (_ & _ & _ & Ly & _ & _ & bo & oo & Lo2 & Lg)
+    ((Fy & _ & Fg & Hy & Hg & _) & _).
+  pose proof (FfWorld.ff_Lo _ _ _ _ F) as Lo. change FfWorld.FFW_OBJ with 136 in Lo.
+  change WMotRWorld.MARIOOBJ_OFF with 136 in Lo'. rewrite Lo in Lo'. injection Lo' as <- <-.
+  change HeightInvariant.OFS_MARIOOBJ with 136 in Lo2. change Mptr with Mint32 in Lo2.
+  rewrite Lo in Lo2. injection Lo2 as <- <-.
+  destruct (FfWorld.lvl_w_env _ _ Lv) as (En & Dg).
+  split; [| exact Dg].
+  split; [exact Ly |]. split; [exact Lo |]. split; [exact (FfWorld.ff_Spool _ _ _ _ F) |].
+  split; [exact (FfWorld.ff_Soo _ _ _ _ F) |]. split; [exact Lg |].
+  split; [exact (gas_above _ Fy Hy) |]. split; [exact (gas_above _ Fg Hg) |].
+  split; [exact En |]. exists s. exact (conj Ls Es).
+Qed.
 
 (* gObjectPool is none of the globals the call writes *)
 Lemma pool_ne : forall ob, Genv.find_symbol G object_list_processor._gObjectPool = Some ob ->
