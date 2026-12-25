@@ -6,12 +6,13 @@
 (* cur_obj_update's tail (BhvStep.COU_POST) moves oPos when oFlags (field  *)
 (* 1) has a bit of 0x206: MOVE_XZ_USING_FVEL (1 << 1),                     *)
 (* MOVE_Y_WITH_TERMINAL_VEL (1 << 2), TRANSFORM_RELATIVE_TO_PARENT         *)
-(* (1 << 9).  obj_w pins the position of the slots running flg_ids and     *)
+(* (1 << 9), and stores throwMatrix (PhiW reads it) when it has 0x800,     *)
+(* SET_THROW_MATRIX_FROM_TRANSFORM (1 << 11): the mask is 0xA06.  obj_w pins the position of the slots running flg_ids and     *)
 (* said nothing of their oFlags, so post_keep was FALSE as stated.         *)
 (* Mario's slot also has bit 0 (UPDATE_GFX_POS_AND_ANGLE) clear: with it  *)
 (* the tail would write gfx cells PhiW's frame reads (msk).                *)
 (*   flg_words    the script commands: the only one of flg_ids' reachable  *)
-(*                words writing field 1 is OR_INT, its mask off 0x206      *)
+(*                words writing field 1 is OR_INT, its mask off msk        *)
 (*   flg_or / flg_clear   what OR and AND keep                             *)
 (*   flg_ext      a step leaving the scripts and field 1 keeps FLG         *)
 (*   flg_zero     a fresh slot (oFlags 0, allocate_object)                 *)
@@ -29,11 +30,11 @@ Local Transparent Archi.ptr64.
 Module OW := ObjWorld.
 
 Definition O_OFLAGS : Z := 140.              (* rawData[1], oFlags *)
-Definition MOVES : int := Int.repr 518.      (* 0x206 *)
-Lemma moves_bits : 518 = Z.shiftl 1 1 + Z.shiftl 1 2 + Z.shiftl 1 9.
+Definition MOVES : int := Int.repr 2566.     (* 0xA06 *)
+Lemma moves_bits : 2566 = Z.shiftl 1 1 + Z.shiftl 1 2 + Z.shiftl 1 9 + Z.shiftl 1 11.
 Proof. reflexivity. Qed.
 
-Definition MOVES0 : int := Int.repr 519.     (* 0x207 *)
+Definition MOVES0 : int := Int.repr 2567.    (* 0xA07 *)
 Definition msk (s : ident) : int := if Pos.eqb s OW.MARIOS then MOVES0 else MOVES.
 Lemma msk_or : forall s, msk s = MOVES \/ msk s = MOVES0.
 Proof. intros s. unfold msk. destruct (Pos.eqb s OW.MARIOS); auto. Qed.
