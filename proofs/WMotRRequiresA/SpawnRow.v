@@ -1033,7 +1033,7 @@ Section ROWS.
   Notation GP := (ObjRows.GP lp bm bc0 oc0 SafeB pool oc st0 X).
   Notation GR := (ObjRows.GR lp pool oc bcc nb0).
   Notation okA := (ObjInv.okA st0).
-  Hypothesis HXs : xsp lp bm bc0 oc0 SafeB pool X.
+  Hypothesis HXs : xsp lp bm bc0 oc0 SafeB pool kc X.
   (* the ghost fact lists the running slot *)
   Hypothesis HXr : forall g la rs, X g -> Genv.find_symbol G OLP._gObjectListArray = Some la ->
     OW.rings g pool la = Some rs -> In kc (concat rs).
