@@ -702,6 +702,15 @@ Section SR.
 End SR.
 
 (* the two theorems, in the row's terms: took says where slot k came from *)
+(* over arbitrary lists: with the concrete one in the goal, Qed recomputes it *)
+Lemma ws_app : forall a b, SpawnPc.ws_ok a = true -> SpawnPc.ws_ok1 b = true -> SpawnPc.ws_lv b = true ->
+  SpawnPc.ws_ok1 (a ++ b) = true /\ SpawnPc.ws_lv (a ++ b) = true.
+Proof.
+  intros a b H A B. unfold SpawnPc.ws_ok in H. apply andb_prop in H as [C D].
+  unfold SpawnPc.ws_ok1, SpawnPc.ws_lv in *. rewrite !forallb_app, C, A, B. split; [ reflexivity | ].
+  rewrite andb_true_r. apply forallb_forall. intros x Hx. rewrite (proj1 (forallb_forall _ _) D x Hx). reflexivity.
+Qed.
+
 Section TK.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
@@ -755,9 +764,7 @@ Section TK.
       assert (Su : forall b, ~ rgb lp wsu b -> ~ rgb lp ws b /\ ~ LsContract.gblk G UnloadObj.ws_u b).
       { intros b N. split; intros (id & Hid & Hs); apply N; exists id; (split; [ apply in_or_app; auto | exact Hs ]). }
       assert (Hw : SpawnPc.ws_ok1 wsu = true /\ SpawnPc.ws_lv wsu = true).
-      { pose proof SpawnPc.wsu_ok as (A & B). unfold SpawnPc.ws_ok in Hws. apply andb_prop in Hws as [C D].
-        unfold wsu, SpawnPc.ws_ok1, SpawnPc.ws_lv in *. rewrite !forallb_app, C, A, B. split; [ reflexivity | ].
-        rewrite andb_true_r. apply forallb_forall. intros x Hx. rewrite (proj1 (forallb_forall _ _) D x Hx). reflexivity. }
+      { pose proof SpawnPc.wsu_ok as (A & B). exact (ws_app ws UnloadObj.ws_u Hws A B). }
       destruct Hw as (Hw1 & Hlv).
       assert (Hw2 : ws_ok2 wsu = true).
       { unfold wsu, ws_ok2 in *. rewrite forallb_app, Hws2. vm_compute. reflexivity. }
