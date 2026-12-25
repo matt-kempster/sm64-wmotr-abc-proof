@@ -596,7 +596,7 @@ Proof.
     rewrite (CM 156 Mptr) by mem_tac.
     assert (Lc' : Mem.load Mptr m bm 156 = Some ctl) by exact Lc.
     rewrite Lc' in Hd |- *.
-    destruct Wc as (bc & oc & -> & Pc & _ & _ & Nc).
+    pose proof Wc as (bc & oc & -> & Pc & _).
     rewrite OFF; [exact Hd | exact Pc | exact (wblk_cell _ _ _ _ _ 16 2 Wc ltac:(clear; lia) ltac:(clear; lia) ltac:(clear; unfold SZ_CTL; lia))].
   - (* the walk's world *)
     assert (Hvok : Forall (vok gp) [Vptr bm Ptrofs.zero]).
