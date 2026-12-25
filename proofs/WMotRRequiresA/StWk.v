@@ -73,7 +73,7 @@ Proof. vm_cast_no_check (eq_refl true). Qed.
 (* ---- two cases that also need quicksandDepth > 30 to be false ---- *)
 Definition f30 : float32 := Float32.of_bits (Int.repr 1106247680).
 Definition dpcx : list fact :=
-  tmpcx ++ [Fbool (Sbinop Ogt (Sinit RM 192 Mfloat32) tfloat (Sconst (Vsingle f30)) tfloat tint) tint false].
+  tmpcx ++ [Fbool (Sbinop Ogt (Sinit RM 192 Mfloat32) tfloat (Sconst (Vsingle f30)) tfloat) tint false].
 Definition mv_walksP (pcx : list fact) (l : list wk) : bool :=
   with_ge ge12 false (fun g => forallb (fun w : wk => let '(j, mg, acn, fK) := w in
     match mv_run j pcx mg acn g fK with
