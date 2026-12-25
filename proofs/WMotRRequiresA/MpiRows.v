@@ -65,7 +65,7 @@ Section MR.
 
   Lemma at_ : forall m, fworld lp bm m -> coll_slots bm m -> exists km, AT km m.
   Proof.
-    intros m (_ & _ & _ & _ & _ & (_ & (d & F) & _) & _) (Hs & _).
+    intros m (_ & _ & _ & _ & (_ & (d & F) & _) & _) (Hs & _).
     pose proof (ff_Lo _ _ _ _ F) as Lo. pose proof (ff_Spool _ _ _ _ F) as Sp.
     pose proof (ff_Cd _ _ _ _ F) as Cd. rewrite Hpb in Sp. injection Sp as Ep. rewrite <- Ep in *.
     destruct (Hs _ _ Lo) as ((km & Hkm & Eo) & Hl). rewrite Eo in *. exists km.

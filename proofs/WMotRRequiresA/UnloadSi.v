@@ -390,7 +390,7 @@ Section SI.
     intros Hf Hmo mb mo Hl. rewrite LB in Hl.
     destruct (mobj_np Hf mb mo Hl) as (Nmb & _).
     destruct (Hmo mb mo Hl) as (P1 & P2 & P3). split; [ exact P1 | split ].
-    - intros off sb so Hoff Hl'. rewrite LB in Hl'. exact (P2 off sb so Hoff Hl').
+    - intros off sb so' Hoff Hl'. rewrite LB in Hl'. exact (P2 off sb so' Hoff Hl').
     - intros i0 cb co Hi Hl'. rewrite LU in Hl' by exact Nmb. exact (P3 i0 cb co Hi Hl').
   Qed.
 
