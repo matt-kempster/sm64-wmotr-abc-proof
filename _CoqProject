@@ -391,6 +391,7 @@ proofs/WMotRRequiresA/SpawnNv.v
 proofs/WMotRRequiresA/SpawnPc.v
 proofs/WMotRRequiresA/UnloadPc.v
 proofs/WMotRRequiresA/UnloadSi.v
+proofs/WMotRRequiresA/RedLow.v
 proofs/WMotRRequiresA/CollKeep.v
 proofs/WMotRRequiresA/CollWalk.v
 proofs/WMotRRequiresA/DebugKeep.v

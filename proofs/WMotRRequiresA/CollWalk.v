@@ -40,7 +40,7 @@ From SM64.Proofs Require MtxfBody.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import RenderAnim FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjLoop ObjPhase PollKeep PlatformKeep ClearKeep
-  CollKeep PlatformWalk.
+  CollKeep PlatformWalk RedLow.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -808,12 +808,25 @@ Section CW.
     exact (PoleContact.contact_pole_low m pool (k * OW.OSZ) pool (j * OW.OSZ) Ct (mario_hb_k m k HR Hk Hma) Hp).
   Qed.
 
+  (* 2026-12-24 (ObjWorld.mc2_ok): a partner of Mario's is not red coin #2:
+     its base 3140 (down offset +0, slot-table row 5) is above Mario's top,
+     at most 2796 + 160 *)
+  Lemma partner_nc2 : forall m k j, R m -> In k (concat rs) -> In j (concat rs) ->
+    obj_contact m pool (k * OW.OSZ) pool (j * OW.OSZ) -> CollKeep.mario_at pool gmo m k -> OW.nc2 G pool m j.
+  Proof.
+    intros m k j HR Hk Hj Ct Hma Rr. destruct (R_core m HR) as (fl & sdp & gdi & fs & Hc).
+    destruct (OW.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ Hc j Hj) as (_ & _ & _ & _ & T).
+    exact (RedLow.contact_not_high m pool (k * OW.OSZ) pool (j * OW.OSZ) OW.C2Y ltac:(unfold OW.C2Y; lia)
+             Ct (mario_hb_k m k HR Hk Hma) (OW.red_down_at G pool m j T Rr)).
+  Qed.
+
   Lemma partner_kl : forall m k j, R m -> In k (concat rs) -> In j (concat rs) -> j <> k ->
     obj_contact m pool (k * OW.OSZ) pool (j * OW.OSZ) ->
-    CollKeep.mario_at pool gmo m k -> j <> k /\ CollKeep.kind_low pool m j.
+    CollKeep.mario_at pool gmo m k -> j <> k /\ CollKeep.kind_low pool m j /\ OW.nc2 G pool m j.
   Proof.
     intros m k j HR Hk Hj Ne Ct Hma. destruct (partner m k j HR Hk Hj Ne Hma) as (Nj & Kj).
-    split; [ exact Nj | split; [ exact Kj | exact (partner_low m k j HR Hk Ct Hma) ] ].
+    split; [ exact Nj | split; [ split; [ exact Kj | exact (partner_low m k j HR Hk Ct Hma) ] | ] ].
+    exact (partner_nc2 m k j HR Hk Hj Ct Hma).
   Qed.
 
   Lemma gmo_st : forall ch m m2 z v, Mem.store ch m pool z v = Some m2 ->
@@ -822,7 +835,7 @@ Section CW.
 
   (* one store of the code *)
   Lemma cstore : forall m m2 k off ch v, R m -> 0 <= k < OW.NSLOT -> CollKeep.coll_cell off ch ->
-    CollKeep.coll_val pool gmo m k off v -> Mem.store ch m pool (k * OW.OSZ + off) v = Some m2 -> MK m m2 -> R m2.
+    CollKeep.coll_val lp pool gmo m k off v -> Mem.store ch m pool (k * OW.OSZ + off) v = Some m2 -> MK m m2 -> R m2.
   Proof.
     intros m m2 k off ch v (HP & Hr & Hm) Hk Hc Hv St HK.
     split; [ | split; [ | intros km Hkm Lg; rewrite (gmo_st _ _ _ _ _ St) in Lg; exact (HK km Hkm Lg (Hm km Hkm Lg)) ] ].
@@ -844,14 +857,14 @@ Section CW.
       [ exfalso; destruct Ne; congruence | unfold OW.OSZ; lia ].
   Qed.
 
-  Lemma cv_int : forall m k off x, off = 112 \/ off = 156 \/ off = 400 -> CollKeep.coll_val pool gmo m k off (Vint x).
+  Lemma cv_int : forall m k off x, off = 112 \/ off = 156 \/ off = 400 -> CollKeep.coll_val lp pool gmo m k off (Vint x).
   Proof.
     intros m k off x H. split; [ intros E; exfalso; lia | split; [ intros E; exfalso; lia | intros _; eauto ] ].
   Qed.
 
   Lemma cv_ptr : forall m k off j, 120 <= off < 136 -> 0 <= j < OW.NSLOT ->
-    (CollKeep.mario_at pool gmo m k -> j <> k /\ CollKeep.kind_low pool m j) ->
-    CollKeep.coll_val pool gmo m k off (OW.slot_v pool j).
+    (CollKeep.mario_at pool gmo m k -> j <> k /\ CollKeep.kind_low pool m j /\ OW.nc2 G pool m j) ->
+    CollKeep.coll_val lp pool gmo m k off (OW.slot_v pool j).
   Proof.
     intros m k off j H Hj Hm. split; [ intros E; exfalso; lia | split; [ intros _; eauto | intros E; exfalso; lia ] ].
   Qed.
@@ -861,7 +874,7 @@ Section CW.
        (exists n, Mem.load Mint16signed m pool (k * OW.OSZ + 118) = Some (Vint n) /\ i < Int.signed n)
        \/ (exists j, 0 <= j < OW.NSLOT /\ j <> k /\ CollKeep.kind_low pool m j
             /\ Mem.load Mint32 m pool (k * OW.OSZ + 120 + 4 * i) = Some (OW.slot_v pool j))) ->
-    CollKeep.coll_val pool gmo m k 118 (Vint x).
+    CollKeep.coll_val lp pool gmo m k 118 (Vint x).
   Proof.
     intros m k x H1 H2 H3. split; [ intros _; exists x; auto | split; [ intros E; exfalso; lia | intros E; exfalso; lia ] ].
   Qed.
@@ -1275,7 +1288,7 @@ Section CW.
   (* ---- 7. detect_object_hitbox_overlap(a, b), two distinct listed objects ---- *)
   Lemma cv_partner : forall m k j off, R m -> In k (concat rs) -> In j (concat rs) -> j <> k -> 120 <= off < 136 ->
     obj_contact m pool (k * OW.OSZ) pool (j * OW.OSZ) ->
-    CollKeep.coll_val pool gmo m k off (OW.slot_v pool j).
+    CollKeep.coll_val lp pool gmo m k off (OW.slot_v pool j).
   Proof.
     intros m k j off HR Hk Hj Ne Ho Ct.
     apply cv_ptr; [ exact Ho | exact (R_range m j HR Hj) | intros Hma; exact (partner_kl m k j HR Hk Hj Ne Ct Hma) ].
@@ -1286,7 +1299,7 @@ Section CW.
     0 <= Int.signed n < 4 -> obj_contact m pool (k * OW.OSZ) pool (j * OW.OSZ) ->
     Mem.load Mint16signed m pool (k * OW.OSZ + 118) = Some (Vint n) ->
     Mem.load Mint32 m pool (k * OW.OSZ + (120 + 4 * Int.signed n)) = Some (OW.slot_v pool j) ->
-    CollKeep.coll_val pool gmo m k 118 (Vint (Int.sign_ext 16 (Int.add n (Int.repr 1)))).
+    CollKeep.coll_val lp pool gmo m k 118 (Vint (Int.sign_ext 16 (Int.add n (Int.repr 1)))).
   Proof.
     intros m k j n HR Hk Hj Ne Hn Ct Ln Lc.
     assert (Es : Int.signed (Int.sign_ext 16 (Int.add n (Int.repr 1))) = Int.signed n + 1) by (apply sx_add1; lia).
@@ -1294,7 +1307,7 @@ Section CW.
     intros Hma i Hi. rewrite Es in Hi.
     destruct (Z.eq_dec i (Int.signed n)) as [-> | Ne'].
     - right. exists j. split; [ exact (R_range m j HR Hj) | ].
-      destruct (partner_kl m k j HR Hk Hj Ne Ct Hma) as (Nj & Kj). split; [ exact Nj | split; [ exact Kj | ] ].
+      destruct (partner_kl m k j HR Hk Hj Ne Ct Hma) as (Nj & Kj & _). split; [ exact Nj | split; [ exact Kj | ] ].
       replace (k * OW.OSZ + 120 + 4 * Int.signed n) with (k * OW.OSZ + (120 + 4 * Int.signed n)) by lia. exact Lc.
     - left. exists n. split; [ exact Ln | lia ].
   Qed.
