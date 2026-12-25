@@ -34,8 +34,7 @@ Most important first.
    are proved *from* the same list of open rows,
    and some of those rows are **known to be false as stated**: each covers states the game never
    reaches, and fails on them. A theorem with a false premise is empty. The known false parts are in
-   Mario's inputs (nothing yet carries "the surfaces are intact" to rule out squishing) and the
-   object rows (a free object slot may still be pointed at when a script spawns into it).
+   the object rows (for one, a free object slot may still be pointed at when a script spawns into it).
    Until they are restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover Mario's own code (above), every object's
@@ -205,8 +204,6 @@ those marked †.
     surface node pool (`ObjWorld.SI_SPAN`), and that the camera, buffer and table stay off them.
     That the cells lie there is checked only on the example, at 36 to 308 bytes below, with 4 bytes
     of padding. By reading the allocator, a real entry has 0 to 12 bytes of padding, so 32 to 316.
-  - **Camera and DMA table.** No clause keeps the camera's 108 bytes off the table's 1680. It is true
-    in the game, but the camera rows also cover memories where the two overlap.
   - **Leftover castle data.** Free object slots and reused pool memory hold castle bytes. The
     invariant asks that pointers reachable from Mario's data never lead to protected blocks
     (`MWF_real`'s closure clause). Nobody has shown that for the leftovers.
@@ -277,9 +274,9 @@ the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 
 | Piece | Status |
 |---|---|
-| `update_mario_inputs` | OPEN, **false** for one reason only: the invariant does not say WMotR's surfaces are intact (`sq_data`). Given that fact, the whole row is proved (`UmiRow.umi_row_sq`): the "squished", "stomped" and "in poison gas" bits end clear, the objects Mario touched are pool slots, and the floor is at most 140 above him. `sq_data` is proved of the start state; it is not yet carried through the frame |
+| `update_mario_inputs` | PROVED (`UmiRow.umi_row`): the "squished", "stomped" and "in poison gas" bits end clear, the objects Mario touched are pool slots, and the floor is at most 140 above him. It rests on `sq_data` (WMotR's surfaces are intact), now part of the invariant (`FfWorld.ffw_sq`); the open rows must keep that too |
 | Standing, object and cutscene actions: `sta_cancel_row`, `st_rest_rows` | OPEN. The three dispatchers (`StatSplit`), the object group's cancel check (`StCan`) and 30 of their 32 action handlers (`StRow.st_done`) are proved; the other 2 handlers (`act_first_person`, `act_reading_sign`) and the standing group's cancel check are not |
-| Moving actions: `mov_rest_rows` | OPEN for one handler, `act_freefall_land`; the dispatcher (`MovSplit.mov_row`), its cancels call (`MvCan`) and every other live handler (`MvRow.mov_done`) are proved. The open row cannot be proved as stated: it allows any contents of the writable global `sFreefallLandAction`, so the landing could go to any action; it needs an invariant that the table keeps its initial value |
+| Moving actions: `mov_rest_rows` | OPEN for one handler, `act_freefall_land`; the dispatcher (`MovSplit.mov_row`), its cancels call (`MvCan`) and every other live handler (`MvRow.mov_done`) are proved. It was false while the invariant allowed any contents of the writable global `sFreefallLandAction`; the invariant now fixes that table (`FfWorld.lvl_w_tabs`), but the handler's proof is not written |
 
 These rows must also show that any level warp Mario starts is not a credits warp, which would break
 the level-phase proof.
