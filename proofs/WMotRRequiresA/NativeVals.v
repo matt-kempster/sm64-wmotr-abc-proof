@@ -359,7 +359,8 @@ Section NV.
 
   (* a generic state's memory is SafeB-closed (its ghost is; the step
      before it wrote script pointers only) *)
-  Lemma inv_rc : forall m st, INV st m -> existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = false -> NvTab.RC3 lp SafeB m.
+  Lemma inv_lc : forall m st, INV st m -> existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = false ->
+    NvTab.LC lp m SafeB /\ forall S, NvTab.LC lp m S -> NvTab.RC3 lp S m.
   Proof.
     intros m st (Hn & Hcu & _ & _ & g & HGs & Hgn & U & NV) Hgen.
     assert (HP : ClearKeep.Pobjc lp bm bc0 oc0 SafeB g).
@@ -371,19 +372,20 @@ Section NV.
       - rewrite Es, ObjInv.P_sp in Hgen. discriminate Hgen. }
     pose proof HP as ((_ & _ & HM) & _).
     assert (Hv : forall b, SafeB b -> Plt b (Mem.nextblock g)) by exact (mwf_real_safe_valid lp bm bc0 oc0 SafeB g HM).
-    assert (HR : SpawnNv.R7 SafeB m).
-    { split.
-      - intros b Hb. exact (Plt_Ple_trans _ _ _ (Hv b Hb) (Ple_trans _ _ _ Hgn Hn)).
-      - apply (BhvStep.closed_nvB SafeB (BhvStep.scr_b lp) g m NV HSafeB_scr Hv).
-        intros b ofs b' o' Hb L. exact (mwf_real_chase_step lp bm bc0 oc0 SafeB g b ofs b' o' HM Hb L). }
+    split.
+    { apply (NvTab.lc_step lp g m SafeB (Ple_trans _ _ _ Hgn Hn) NV).
+      split; [ exact HSafeB_gsv | split; [ exact HSafeB_scr | split; [ exact Hv | ] ] ].
+      intros b ofs b' o' Hb L. exact (mwf_real_chase_step lp bm bc0 oc0 SafeB g b ofs b' o' HM Hb L). }
+    intros S (Sg & _ & Sv & Sc).
+    assert (HR : SpawnNv.R7 S m) by (split; [ exact Sv | exact Sc ]).
     split; [ exact HR | ].
     (* gMarioObject holds a slot (obj_w, off the step's frame); the pool is
-       SafeB: gCurrentObject points into it *)
+       in S: gCurrentObject points into it *)
     intros x b Hx Hs. unfold CensusV2.mem_id, NvTab.cs in Hx. cbn [existsb] in Hx. rewrite orb_false_r in Hx.
     apply Pos.eqb_eq in Hx. subst x.
-    assert (HPl : SafeB pool).
+    assert (HPl : S pool).
     { apply (proj2 HR go Ptrofs.zero pool (Ptrofs.repr oc)); [ | exact Hcu ].
-      apply (HSafeB_gsv BhvStep.BS._gCurrentObject go); [ vm_compute; reflexivity | exact Hgo ]. }
+      apply (Sg BhvStep.BS._gCurrentObject go); [ vm_compute; reflexivity | exact Hgo ]. }
     split; [ exact (Plt_Ple_trans _ _ _ (ObjInv.sym_valid lp bm bc0 oc0 SafeB g _ b HP Hs) (Ple_trans _ _ _ Hgn Hn)) | ].
     destruct HP as (_ & _ & _ & _ & _ & How).
     destruct How as (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
@@ -398,27 +400,28 @@ Section NV.
     intros v Lv. rewrite Lm in Lv. injection Lv as <-. intros bb oo E. injection E as <- _. exact HPl.
   Qed.
 
-  (* any native of the table, run at a generic state, stores SafeB pointers only *)
+  (* any native of the table, run at a generic state, stores pointers into S only *)
   Theorem tab_vals : forall m st fid r bfn fd t m1 vres,
     INV st m -> existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = false ->
-    In (fid, r, true) (NvTab.vt_of NvTab.vt0 nat_tab) ->
+    forall S, NvTab.LC lp m S -> In (fid, r, true) (NvTab.vt_of NvTab.vt0 nat_tab) ->
     Genv.find_symbol G fid = Some bfn -> Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->
-    eval_funcall function_entry2 G m fd [] t m1 vres -> BhvStep.nvB SafeB m m1.
+    eval_funcall function_entry2 G m fd [] t m1 vres -> BhvStep.nvB S m m1.
   Proof.
-    intros m st fid r bfn fd t m1 vres HI Hgen Hin Hs Hff Hev.
-    pose proof (NvTab.tab_sound lp H12 SafeB NvTab.gsv HSafeB_gsv nat_tab NvTab.vt0
-                  (NvTab.vt0_good lp H12 Hsq SafeB) nat_tab_ok) as T.
+    intros m st fid r bfn fd t m1 vres HI Hgen S HS Hin Hs Hff Hev.
+    pose proof (NvTab.tab_sound lp H12 S NvTab.gsv (proj1 HS) nat_tab NvTab.vt0
+                  (NvTab.vt0_good lp H12 Hsq S) nat_tab_ok) as T.
     apply SpawnNv.NI_nvB.
     exact (proj1 (T fid r true Hin bfn fd Hs Hff m m [] t m1 vres Hev
-                    (fun E => ltac:(discriminate E)) (inv_rc m st HI Hgen) (SpawnNv.NI_refl SafeB m))).
+                    (fun E => ltac:(discriminate E)) (proj2 (inv_lc m st HI Hgen) S HS) (SpawnNv.NI_refl S m))).
   Qed.
 
   (* THE ROW BhvStep.native_vals, PROVED *)
-  Theorem vals_k : BhvStep.native_vals lp pool oc bcc INV Qk (fun _ => SafeB).
+  Theorem vals_k : BhvStep.native_vals lp pool oc bcc INV Qk (NvTab.PVr lp).
   Proof.
     intros m st fid bfn fd t m1 vres HI _ _ _ Hgen Hn Hs Hff Hev.
     destruct (nul_in _ _ fid nul_chk_ok Hn) as (r & Hin).
-    exact (tab_vals m st fid r bfn fd t m1 vres HI Hgen Hin Hs Hff Hev).
+    apply (NvTab.nvB_all lp m m1 SafeB (proj1 (inv_lc m st HI Hgen))).
+    intros S HS. exact (tab_vals m st fid r bfn fd t m1 vres HI Hgen S HS Hin Hs Hff Hev).
   Qed.
 End NV.
 

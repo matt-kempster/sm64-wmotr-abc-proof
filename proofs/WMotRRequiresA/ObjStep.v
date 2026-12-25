@@ -2234,7 +2234,7 @@ Section STEP.
                 (ObjInv.invx_succ lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
                 (ObjInv.invx_cur lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
                 (ObjInv.invx_frame lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hbcc Hp Hpg Hbg st0 (Mem.nextblock m) (XF hd pool k))
-                Hsq Hp (fun _ => SafeB) KR KPRE KPOST
+                Hsq Hp (NvTab.PVr lp) KR KPRE KPOST
                 (ObjInv.inv_free lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hgo Hp st0 (Mem.nextblock m) (XF hd pool k))
                 m t m' vr st0 Hst0 HQ0 HV0 HI Hev) as (st' & Hst' & HQ' & HV' & HI' & Hx).
     (* the exit state follows a BREAK-type command: never in the pole window *)

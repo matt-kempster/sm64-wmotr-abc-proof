@@ -32,7 +32,7 @@ From SM64.Proofs.WMotRRequiresA Require WMotRLevel WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require BhvStep ClearKeep ObjWorld ObjFamily ObjSelf ObjFrame.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit BhvKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjRing ObjMake ObjAlloc ObjCreate ObjOrigin ObjCopy ObjDroplet.
-From SM64.Proofs.WMotRRequiresA Require NativeSweep.
+From SM64.Proofs.WMotRRequiresA Require NativeSweep NvTab.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -859,9 +859,10 @@ Section Rows.
      [460, 500) only: SFR' lets a native write the slot's non-XBn bytes,
      the delay timer [500, 502) among them.  The ghost keep (gsfr_keep)
      is sfr_keep's own shape on the ghost: g -> g1 changes only what SFR'
-     allows at g, every changed readable byte holds no pointer but into a
-     script or a SafeB block (the natives' values, PV := SafeB, and the
-     VM's own pushes), g's nextblock ---- *)
+     allows at g, every changed readable byte holds no pointer but into
+     every load-closed set of g (NvTab.PVr: the natives' values and the
+     VM's own pushes), the angle velocities stay at a bhvCoinFormation
+     slot (BhvStep.AVP), g's nextblock ---- *)
   Hypothesis Hoc : 0 <= oc <= 145312.
   Hypothesis Hk0 : (List.length (v_k st0) <= 8)%nat.
   Notation SFPn := (BhvStep.SFPn lp go pool oc).
@@ -869,7 +870,8 @@ Section Rows.
 
   Definition gsfr_keep : Prop := forall g g1 st, GP g -> In st vm_tab -> Qk st ->
     existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = false ->
-    Mem.unchanged_on (SFPn g) g g1 -> BhvStep.nvB (fun b => scr b \/ SafeB b) g g1 ->
+    Mem.unchanged_on (SFPn g) g g1 -> BhvStep.nvB (NvTab.PVr lp g) g g1 ->
+    (v_s st = OW.COINF -> Mem.unchanged_on (BhvStep.AVP pool oc) g g1) ->
     Mem.nextblock g1 = Mem.nextblock g -> Pobjl g1 /\ X g1.
 
   Lemma uoc : Ptrofs.unsigned (Ptrofs.repr oc) = oc.
@@ -966,10 +968,12 @@ Section Rows.
         apply (sfp_pfr g b o Hs Hnb). intros (E & _). exact (Hnp E).
   Qed.
 
-  Lemma sfr_nv : forall g m m1, GR g m -> BhvStep.nvB SafeB m m1 ->
-    BhvStep.nvB (fun b => scr b \/ SafeB b) g (folv g m1).
+  Lemma sfr_nv : forall g m m1, GR g m -> BhvStep.nvB (NvTab.PVr lp m) m m1 ->
+    BhvStep.nvB (NvTab.PVr lp g) g (folv g m1).
   Proof.
-    intros g m m1 (_ & U & PB & NC) (PB1 & NC1). pose proof (Mem.unchanged_on_nextblock _ _ _ U) as Lg.
+    intros g m m1 (_ & U & PB & NC) (PB1 & NC1).
+    pose proof (NvTab.lc_step lp g m) as LS. specialize (fun S => LS S (Mem.unchanged_on_nextblock _ _ _ U) (conj PB NC)) as LS'.
+    pose proof (Mem.unchanged_on_nextblock _ _ _ U) as Lg.
     assert (Hpb : pool <> bcc) by exact (fun E => Hbp (eq_sym E)).
     split.
     - intros b o k p Hb. rewrite fol_perm. rewrite (PB1 b o k p (Plt_Ple_trans _ _ _ Hb Lg)), (PB b o k p Hb). tauto.
@@ -989,9 +993,27 @@ Section Rows.
       rewrite Fo in Hne |- *.
       destruct (BhvStep.memval_eq_dec (ZMap.get o ((Mem.mem_contents m1) !! b))
                                       (ZMap.get o ((Mem.mem_contents m) !! b))) as [E | E].
-      + rewrite E in Hne |- *. apply (pmvok_mono scr); [ intros x Hx; left; exact Hx | exact (NC b o Hb Hr0 Hne) ].
-      + apply (pmvok_mono SafeB); [ intros x Hx; right; exact Hx | ].
+      + rewrite E in Hne |- *. apply (pmvok_mono scr); [ intros x Hx S HS; exact (proj1 (proj2 HS) x Hx) | exact (NC b o Hb Hr0 Hne) ].
+      + apply (pmvok_mono (NvTab.PVr lp m)); [ intros x Hx S HS; exact (Hx S (LS' S HS)) | ].
         exact (NC1 b o (Plt_Ple_trans _ _ _ Hb Lg) Hr1 E).
+  Qed.
+
+  Lemma sfr_av : forall g m m1, GR g m -> BhvStep.pback m m1 -> Mem.unchanged_on (BhvStep.AVP pool oc) m m1 ->
+    Mem.unchanged_on (BhvStep.AVP pool oc) g (folv g m1).
+  Proof.
+    intros g m m1 (_ & U & PB & _) PB1 P. pose proof (Mem.unchanged_on_nextblock _ _ _ U) as Lg.
+    assert (Hpb : pool <> bcc) by exact (fun E => Hbp (eq_sym E)).
+    constructor.
+    - rewrite fol_nb. apply Ple_refl.
+    - intros b o k p _ Hv'. rewrite fol_perm. unfold Mem.valid_block in Hv'.
+      rewrite (PB1 b o k p (Plt_Ple_trans _ _ _ Hv' Lg)), (PB b o k p Hv'). tauto.
+    - intros b o Hs Hr. pose proof (Mem.perm_valid_block _ _ _ _ _ Hr) as Vg.
+      assert (Hr' : Mem.perm m b o Cur Readable) by exact (proj2 (PB b o Cur Readable Vg) Hr).
+      pose proof Hs as (-> & Ho).
+      rewrite (fol_pool_out g m1 pool bcc (oc + OW.O_CMD) 40) by (unfold OW.O_CMD; cbn; lia).
+      rewrite (Mem.unchanged_on_contents _ _ _ P _ _ Hs Hr').
+      apply (Mem.unchanged_on_contents _ _ _ U); [ | exact Hr ].
+      unfold BhvStep.Pfr. split; [ exact Hpb | intros (_ & Hz) ]. unfold OW.O_CMD, OW.O_STK in Hz. lia.
   Qed.
 
   (* slot k's Vo cells are g's in fol *)
@@ -1028,9 +1050,9 @@ Section Rows.
     intros i _. unfold BhvStep.SFPn, ObjSelf.SFP, ObjSelf.PB. right. left. reflexivity.
   Qed.
 
-  Lemma t_sfr : gsfr_keep -> BhvStep.sfr_keep lp go pool oc bcc INV Qk (fun _ => SafeB).
+  Lemma t_sfr : gsfr_keep -> BhvStep.sfr_keep lp go pool oc bcc INV Qk (NvTab.PVr lp).
   Proof.
-    intros K m m1 st HI _ Hst HQ Hgen U1 NV1. ginv HI m.
+    intros K m m1 st HI _ Hst HQ Hgen U1 NV1 A1. ginv HI m.
     (* the pole and the cannon are special scripts: their natives are the residual's *)
     destruct HGs as [(Ho & HG) | [(Hwp & _) | [(_ & Es & _) | [(_ & (Es & _) & _) | (_ & Es & _)]]]];
       [ | rewrite (ObjInv.W_sp st Hwp) in Hgen; discriminate Hgen
@@ -1039,6 +1061,7 @@ Section Rows.
     assert (Hv : Mem.valid_block g pool) by exact (sym_v g _ _ HG Hpool).
     pose proof (sym_v g _ _ HG Hbcc) as Hvc.
     destruct (K g (folv g m1) st HG Hst HQ Hgen (sfr_fol g m m1 Hgr U1 (proj1 NV1)) (sfr_nv g m m1 Hgr NV1)
+                (fun E => sfr_av g m m1 Hgr (proj1 NV1) (A1 E))
                 (fol_nb _ _ _ _ _ _)) as (Kp & Kx).
     exact (inv_fin st Hcp Ho m m1 (folv g m1) Hn (Mem.unchanged_on_nextblock _ _ _ U1) (cur_sfr m m1 Hc U1)
              (conj Kp (conj (vo_fol g m m1 (proj1 (proj2 HG)) Hgr (proj1 NV1) Hv) Kx))
@@ -1175,12 +1198,13 @@ Section Rows.
   (* gsfr_keep with BW at the end memory (see above) *)
   Definition gsfr_w : Prop := forall g g1 st, BW g1 -> MW g1 -> GP g -> In st vm_tab -> Qk st ->
     existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = false ->
-    Mem.unchanged_on (SFPn g) g g1 -> BhvStep.nvB (fun b => scr b \/ SafeB b) g g1 ->
+    Mem.unchanged_on (SFPn g) g g1 -> BhvStep.nvB (NvTab.PVr lp g) g g1 ->
+    (v_s st = OW.COINF -> Mem.unchanged_on (BhvStep.AVP pool oc) g g1) ->
     Mem.nextblock g1 = Mem.nextblock g -> Pobjl g1 /\ X g1.
 
   Lemma gsfr_of_w : gsfr_w -> gsfr_keep.
   Proof.
-    intros K g g1 st HG Hst HQ Hsp U Hnv Hnb. refine (K g g1 st _ _ HG Hst HQ Hsp U Hnv Hnb).
+    intros K g g1 st HG Hst HQ Hsp U Hnv Hav Hnb. refine (K g g1 st _ _ HG Hst HQ Hsp U Hnv Hav Hnb).
     2: { pose proof HG as (HP & HV & _). pose proof HP as (_ & _ & _ & _ & _ & How).
          destruct Hock as (kk & Hkk & E). rewrite E in U, HV.
          assert (Nr : forall id, In id OW.tab_scripts -> existsb (Pos.eqb id) BhvStep.sp_scripts = true ->
@@ -1239,8 +1263,8 @@ Section Rows.
   Qed.
 
   Theorem rows_k : In st0 vm_tab -> ghost_keeps -> (v_s st0 = OW.CANS -> ghost_keeps_8) -> anc_keep -> home8_keep ->
-    lidp_keep -> rest_keeps -> BhvStep.native_vals lp pool oc bcc INV Qk (fun _ => SafeB) -> rest_done -> BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_sites ->
-    BhvStep.row_keeps lp go pool oc bcc sb INV Qk (fun _ => SafeB).
+    lidp_keep -> rest_keeps -> BhvStep.native_vals lp pool oc bcc INV Qk (NvTab.PVr lp) -> rest_done -> BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.done_sites ->
+    BhvStep.row_keeps lp go pool oc bcc sb INV Qk (NvTab.PVr lp).
   Proof.
     intros H0 (K16 & K14 & K15 & K17 & K13 & K31 & K29 & K47 & K20 & K21 & K19 & K51p & K51 & K52 & K33 & K53
             & K35 & K43 & K45 & K48 & K39 & K42 & K50 & K0 & Ksfr) K8 Kanc Khome Klid
