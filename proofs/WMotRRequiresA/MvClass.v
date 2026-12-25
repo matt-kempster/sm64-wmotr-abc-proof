@@ -13,6 +13,8 @@
 (* S_attach at pos[1] itself, whose launch cap the action must meet.      *)
 (*                                                                        *)
 (* mv_sound: mv_ok g -> read_cells + MoveChain + FfClass.fro_ff.          *)
+(* mv_soundF: also a fresh floorHeight whatever the new action, when the  *)
+(* entry's was fresh (StCut: a handler walked piece by piece).            *)
 (* ====================================================================== *)
 
 From Coq Require Import ZArith Reals List Lia Lra Bool Relations.
@@ -74,8 +76,14 @@ Definition floor_ok (pc : list fact) (sy sf : sval) : bool :=
 
 (* an integer: FfClass.int_sv's shapes, or a name the start facts or a
    loop's invariant (SymJoin.jforget) say is one *)
+Definition int_sub (d s : sval) : bool :=      (* m->actionTimer - 1 *)
+  match s with
+  | Scast (Sbinop Cop.Osub a t1 b t2) t3 t4 =>
+      int_cast t3 t4 && is_tint t1 && is_tint t2 && int_sv d a && int_sv d b
+  | _ => false
+  end.
 Definition int_pc (pc : list fact) (d s : sval) : bool :=
-  int_sv d s || existsb (fun f => match f with Fbits b _ => sveqb b s | _ => false end) pc.
+  int_sv d s || int_sub d s || existsb (fun f => match f with Fbits b _ => sveqb b s | _ => false end) pc.
 
 Definition mv_ok (g : gst) : bool :=
   let LD := sload nbase R0 kv g in
@@ -102,6 +110,31 @@ Definition setYG (c : cells) (y : float32) : cells :=
 
 Lemma floor_flb : forall x, wmotr_floor x -> FLB x.
 Proof. intros x W. right. exact (FloorLow.wmotr_floor_dp _ W). Qed.
+
+(* the second half of FfWorld.fresh_fl *)
+Definition slack (y fh : R) : Prop := fh = -11000 \/ fh <= y + 140.
+
+Lemma sub_int_int : forall (ge : genv) i j sz1 sg1 a1 sz2 sg2 a2 m,
+  exists k, sem_binary_operation ge Cop.Osub (Vint i) (Tint sz1 sg1 a1) (Vint j) (Tint sz2 sg2 a2) m
+            = Some (Vint k).
+Proof. intros. destruct sz1, sg1, sz2, sg2; cbn; eexists; reflexivity. Qed.
+Lemma int_sub_den : forall ge m0 E d i s, SymExec2.den ge m0 E d = Some (Vint i) -> int_sub d s = true ->
+  exists j, SymExec2.den ge m0 E s = Some (Vint j).
+Proof.
+  intros ge m0 E d i s D H. destruct s as [ | | | | | | | | q t3 t4 | ]; try discriminate H.
+  all: try (destruct q as [ | | | | | | | op a t1 b t2 | | ]; try discriminate H).
+  all: try (destruct op; try discriminate H).
+  all: cbn [int_sub] in H; repeat rewrite andb_true_iff in H; destruct H as ((((C & T1) & T2) & H1) & H2).
+  all: destruct (int_sv_den ge m0 E _ _ D _ H1) as (j1 & D1); destruct (int_sv_den ge m0 E _ _ D _ H2) as (j2 & D2).
+  all: destruct t1; try discriminate T1; destruct t2; try discriminate T2.
+  all: cbn [SymExec2.den]; rewrite D1, D2.
+  all: match goal with |- context [sem_binary_operation ?g Cop.Osub (Vint ?x) (Tint ?z1 ?s1 ?a1) (Vint ?y) (Tint ?z2 ?s2 ?a2) ?m] =>
+    destruct (sub_int_int ge x y z1 s1 a1 z2 s2 a2 m) as (k & Ek);
+    replace (sem_binary_operation g Cop.Osub (Vint x) (Tint z1 s1 a1) (Vint y) (Tint z2 s2 a2) m)
+      with (Some (Vint k)) by (symmetry; exact Ek) end.
+  all: unfold sem_cast, int_cast in *; destruct (classify_cast t3 t4); try discriminate C.
+  all: try (destruct Archi.ptr64; [discriminate C |]); eexists; reflexivity.
+Qed.
 
 Definition grounded (c : cells) : Prop :=
   mode_of c = M_Ground /\ c_action c <> ACT_LEDGE_GRAB /\ budget_ok c.
@@ -272,7 +305,8 @@ Qed.
 Lemma floor_sound : forall sy sf y, floor_ok kv rM kH (g_pc g) sy sf = true ->
   den sy = Some (Vsingle y) -> F32 y = true -> -11000 <= R2 y <= 16000 ->
   exists fh, den sf = Some (Vsingle fh) /\ F32 fh = true /\ FLB (R2 fh)
-    /\ FloorRefreshOK wmotr_floor (R2 y) (R2 fh).
+    /\ FloorRefreshOK wmotr_floor (R2 y) (R2 fh)
+    /\ (slack (R2 (c_posy c0)) (R2 (c_floorh c0)) -> slack (R2 y) (R2 fh)).
 Proof.
   intros sy sf y H Dy Fy Ry. unfold floor_ok in H.
   assert (DF : den (ic rM oF Mfloat32) = Some (Vsingle (c_floorh c0))).
@@ -282,18 +316,20 @@ Proof.
   - apply andb_true_iff in H as [H1 H2]. apply sveqb_eq in H1. subst sf.
     exists (c_floorh c0). split; [exact DF |]. split; [exact FF0 |]. split; [exact LF0 |].
     apply orb_true_iff in H2 as [H2 | H2]; apply sveqb_eq in H2; subst sy.
-    + rewrite dY0 in Dy. injection Dy as <-. exact FRO0.
-    + rewrite DF in Dy. injection Dy as <-. destruct FRO0 as [X | (W & _)]; [left; exact X |].
+    + rewrite dY0 in Dy. injection Dy as <-. split; [exact FRO0 | exact (fun X => X)].
+    + rewrite DF in Dy. injection Dy as <-. split; [| intros _; right; lra].
+      destruct FRO0 as [X | (W & _)]; [left; exact X |].
       right. split; [exact W | unfold STEP_UP; lra].
   - apply andb_true_iff in H as [H1 H2]. apply sveqb_eq in H2. subst sy.
     unfold hit_any in H1. apply existsb_exists in H1 as (f & I & Hm). crush Hm.
     apply andb_true_iff in Hm as [Hk Ha]. apply Pos.eqb_eq in Hk. apply sveqb_eq in Ha. subst.
     destruct (hit_sound _ _ I) as (h & Dh & Fh & Wh & _). rewrite Dh in Dy. injection Dy as <-.
     exists h. split; [exact Dh |]. split; [exact Fh |]. split; [exact (floor_flb _ Wh) |].
-    right. split; [exact Wh | unfold STEP_UP; lra].
+    split; [right; split; [exact Wh | unfold STEP_UP; lra] | intros _; right; lra].
   - destruct (hit_sound _ _ (hasf_in _ _ H)) as (h & Dh & Fh & Wh & Lh).
     exists h. split; [exact Dh |]. split; [exact Fh |]. split; [exact (floor_flb _ Wh) |].
-    right. split; [exact Wh | pose proof (Lh y Dy Fy Ry); unfold STEP_UP; lra].
+    pose proof (Lh y Dy Fy Ry) as L1.
+    split; [right; split; [exact Wh | unfold STEP_UP; lra] | intros _; right; lra].
 Qed.
 
 Lemma zero_i_den : forall s j, zero_i s = true -> den s = Some (Vint j) -> Int.unsigned j = 0%Z.
@@ -305,14 +341,16 @@ Qed.
 Lemma int_pc_den : forall d i s, den d = Some (Vint i) -> int_pc (g_pc g) d s = true ->
   exists j, den s = Some (Vint j).
 Proof.
-  intros d i s D H. unfold int_pc in H. apply orb_true_iff in H as [H | H].
+  intros d i s D H. unfold int_pc in H. apply orb_true_iff in H as [H | H]; [apply orb_true_iff in H as [H | H] |].
   - exact (int_sv_den ge m0 E _ _ D s H).
+  - exact (int_sub_den ge m0 E _ _ s D H).
   - apply existsb_exists in H as (f & I & H). destruct f as [ | | b k | ]; try discriminate H.
     apply sveqb_eq in H. subst b. destruct (vpc _ I) as (j & Dj & _). exists j. exact Dj.
 Qed.
 
-Theorem mv_sound : mv_ok nbase R0 kv rM rO kH g = true ->
-  exists c2, read_cells bm m c2 /\ MC c0 c2 /\ fro_ff c2.
+Theorem mv_soundF : mv_ok nbase R0 kv rM rO kH g = true ->
+  exists c2, read_cells bm m c2 /\ MC c0 c2 /\ FloorRefreshOK wmotr_floor (R2 (c_posy c2)) (R2 (c_floorh c2))
+    /\ (slack (R2 (c_posy c0)) (R2 (c_floorh c0)) -> slack (R2 (c_posy c2)) (R2 (c_floorh c2))).
 Proof.
   intros OK. unfold mv_ok in OK. cbv zeta in OK.
   repeat match type of OK with
@@ -343,7 +381,7 @@ Proof.
   rewrite vAM in LY, LV, LF. unfold addr in LG.
   destruct (shape_sound _ _ SH) as (c1 & D1 & D2 & M1 & G1 & V1).
   destruct (y_range _ (proj2 (proj2 G1))) as (Fy & Ry).
-  destruct (floor_sound _ _ _ FL D1 Fy Ry) as (fh & Df & Ff & Lf & FR).
+  destruct (floor_sound _ _ _ FL D1 Fy Ry) as (fh & Df & Ff & Lf & FR & SK).
   pose proof (proj2 (proj2 G1)) as ((_ & Fv1 & Fg & _ & Lg & _ & Rv1) & _).
   (* vel[1] and the launch cap *)
   match goal with H' : LD rM oV _ = Some ?q |- _ => remember q as sv eqn:Esv in H', LV, LO end.
@@ -371,7 +409,7 @@ Proof.
         split; [apply launch_cap_ok; [exact NS | exact NG | lra] | exact NL']. }
   destruct HV as (v & Dv & Fv & Rv & LC & NL).
   rewrite Dv in LV. rewrite D1 in LY. rewrite D2 in LG. rewrite Df in LF.
-  exists (mkCells i js jt (c_posy c1) v fh (c_gfxy c1)). split; [| split].
+  exists (mkCells i js jt (c_posy c1) v fh (c_gfxy c1)). split; [| split; [| exact (conj FR SK)]].
   - unfold read_cells. cbn [c_action c_state c_timer c_posy c_vely c_floorh c_gfxy].
     refine (conj LA (conj LS (conj LT (conj LY (conj LV (conj LF _)))))).
     exists (e_blk E rO), (e_base E rO). change Mptr with Mint32. split; [exact LM | exact LG].
@@ -384,6 +422,11 @@ Proof.
       * right. split; [reflexivity | exact (proj1 G1)].
       * unfold mode_of, state_of, timer_of. cbn [c_action c_state c_timer c_vely]. exact LC.
       * intros X. exfalso. exact (NL X).
-  - intros _. cbn [c_posy c_floorh]. exact FR.
+Qed.
+Theorem mv_sound : mv_ok nbase R0 kv rM rO kH g = true ->
+  exists c2, read_cells bm m c2 /\ MC c0 c2 /\ fro_ff c2.
+Proof.
+  intros OK. destruct (mv_soundF OK) as (c2 & A & B & C & _). exists c2.
+  split; [exact A |]. split; [exact B | exact (fun _ => C)].
 Qed.
 End LC2.
