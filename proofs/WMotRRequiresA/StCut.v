@@ -22,7 +22,7 @@ From SM64.Proofs Require Import Interp.SymExec2 Interp.SymJoin Interp.LinkGenv M
 From SM64.Proofs Require Import Generic.ClosedMem.
 From SM64.Proofs Require Generic.ClightClosed.
 From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirXc AirRun AirSum
-  FloorHeight FfClass AirStart WMotRWorld FfRun KbRun WithGe BoxCheck MvClass MvKeep KbRow MovSplit StatSplit MvRun.
+  FloorHeight AirMatch FfClass AirStart WMotRWorld FfRun KbRun WithGe BoxCheck MvClass MvKeep KbRow MovSplit StatSplit MvRun.
 From SM64.Proofs.WMotRRequiresA Require StHole SfRow.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -376,7 +376,7 @@ Proof.
   { intros id v Q. destruct (le0_get _ _ _ Q) as [(-> & ->) | (i & I & ->)].
     - eexists. split; [exact T1 |]. split; [cbn [den]; rewrite EB, Ptrofs.add_zero; reflexivity |].
       cbn [sok nlt g0M g_nx]. split; [unfold Plt, Pos.lt; reflexivity | exact Logic.I].
-    - eexists. split; [exact (T2 _ _ I) |]. split; [reflexivity |]. cbn. split; exact Logic.I. }
+    - eexists. split; [exact (T2 _ _ I) |]. split; [reflexivity |]. split; [exact Logic.I | reflexivity]. }
   destruct (jx_sound G NBF (R0F G) gtabM (kvM a G) (xcJ js mg a G) (jkI G) mg true 3000 (jkJ a G) None
               m0 (ufF G m0 gp) gp GPO MCl (xcJ_sound lp H12 Hdma Hsq Hsqf mg a js Hjs m0 gp GPO MCl FD HGN)
               s nil (PTree.empty _) (le0 kn) (g0M pcx G) ps E empty_env le m0 t le' m' out RUN MM0 EM TK X)
@@ -452,7 +452,7 @@ Proof.
   - destruct HF as (Ffl & Fin & _). apply fresh_mk; [| exact (inputs_ok_keep bm m m' K1 K2 Fin) | exact NN].
     destruct SL as (y & fh & Ly & Lh & FR & Sk).
     { intros y fh L1 L2. destruct (Ffl y fh L1 L2) as (_ & [Q | Q]); [| exact Q].
-      exfalso. rewrite HA in Q. injection Q as Q. rewrite Q, Int.eq_true in Hsb. discriminate Hsb. }
+      exfalso. rewrite HA in Q. assert (Eq : Int.repr a = Int.repr SB_ACT) by congruence. rewrite Eq, Int.eq_true in Hsb. discriminate Hsb. }
     intros y' fh' L1 L2. rewrite Ly in L1. rewrite Lh in L2. injection L1 as <-. injection L2 as <-.
     split; [exact FR | right; exact Sk].
   - exists c2. split; [exact RC2 | exact (rt_trans _ _ _ _ _ MV MV2)].
@@ -463,7 +463,7 @@ Lemma hole_st : forall a m m', H.hole lp bm m m' -> St a m -> St a m'.
 Proof.
   intros a m m' (A & K & RCk & Fk) (HW & HA & HF & HP & c & RC & MV).
   split; [exact A |]. split; [rewrite K by (cbn [size_chunk]; lia); exact HA |].
-  split; [exact (Fk HF) |]. split; [exact (PXk _ _ (K _ _ ltac:(right; vm_compute; discriminate)) HP) |].
+  split; [exact (Fk HF) |]. split; [apply (PXk m m'); [apply K; unfold QSD_OFF; cbn [size_chunk]; lia | exact HP] |].
   exists c. split; [exact (RCk _ RC) | exact MV].
 Qed.
 
@@ -531,7 +531,7 @@ Proof.
   destruct (fn_vars fd) eqn:EV; [| discriminate EVs].
   assert (VS : vargs = [Vptr bm Ptrofs.zero; Vint i1; Vint i2]).
   { inv Hal. match goal with Hr : eval_exprlist _ _ _ _ (_ :: _ :: nil) _ _ |- _ =>
-      destruct (SfRow.el2_inv _ _ _ _ _ _ _ _ Hr) as (v1 & v1' & v2 & v2' & E1 & C1 & E2 & C2 & ->) end.
+      destruct (SfRow.el2_inv _ _ _ _ _ _ _ _ Hr) as (w1 & w1' & w2 & w2' & E1 & C1 & E2 & C2 & ->) end.
     inv E1; [| match goal with Hl : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv Hl end].
     inv E2; [| match goal with Hl : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv Hl end].
     match goal with Hq : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ =>
@@ -663,12 +663,12 @@ Proof.
   destruct (fn_vars fK) eqn:EV; [| discriminate Hw]. apply andb_true_iff in Hw as [Ep Hw].
   apply Pos.eqb_eq in Ep. subst p.
   destruct (gs js mg pcx acts hl 400 (globalenv lp) [] acn (fn_body fK)) as [o |] eqn:G1; [| discriminate Hw].
+  destruct (cl_start lp bm m Hfw) as (g & Cg & Sg & Vg).
   inversion Hev; subst.
   match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inversion He as [_ _ _ HA HB]; subst end.
   rewrite EV in HA. inv HA. rewrite EP in HB. cbn [bind_parameter_temps] in HB. injection HB as HB.
-  destruct (cl_start lp bm m Hfw) as (g & Cg & Sg & Vg).
-  assert (HT : Tm (Vptr bm Ptrofs.zero) [] le) by (split; [rewrite <- HB; apply PTree.gss | intros ? ? []]).
-  assert (HC : Cl lp le m).
+  assert (HT : Tm (Vptr bm Ptrofs.zero) [] le1) by (split; [rewrite <- HB; apply PTree.gss | intros ? ? []]).
+  match type of Cg with closed_by _ ?mm => assert (HC : Cl lp le1 mm) end.
   { exists g. split; [exact Cg |]. split; [exact Sg |]. rewrite <- HB.
     apply CC.temps_set; [apply CC.create_undef_ok | exact Vg]. }
   match goal with Hb1 : exec_stmt _ _ _ _ _ (fn_body fK) _ _ _ _ |- _ =>
