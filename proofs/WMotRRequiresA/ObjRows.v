@@ -1076,74 +1076,26 @@ Section Rows.
   (* 2026-12-24: obj_w's oBehavior clause (ObjWorld.bhv_w, ow_bhv) at a
      row's END memory is PROVED from the row's own footprint (BhvKeep.BW)
      and handed to the row as a premise, so the clause adds nothing to
-     these two rows' conclusions, nor to gsfr_keep's: each _w form is the
-     BhvStep / gsfr_keep form with that premise, and the *_of_w lemmas give
-     those forms back *)
+     gsfr_keep's conclusion: gsfr_w is gsfr_keep with that premise, and
+     gsfr_of_w gives it back.  (The spawns: SpawnOw.obj_w_spawn.) *)
   Notation BW := (BhvKeep.BW lp).
-  Definition sc_w : Prop := forall m st w la fl bpg c bsc n rs k fs' m', BW m' ->
-    INV st m -> In st vm_tab -> Qk st -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 28 ->
-    Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
-    Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl ->
-    Genv.find_symbol G area._gObjParentGraphNode = Some bpg ->
-    nth_error (words (v_s st)) (v_i st + 2) = Some (Init_addrof c Ptrofs.zero) ->
-    Genv.find_symbol G c = Some bsc -> nth_error (words c) 0 = Some (Init_int32 n) ->
-    OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some (k :: fs') -> 0 <= k < OW.NSLOT ->
-    OW.rings m' pool la
-      = Some (ObjRing.upd rs (Z.to_nat (ObjMake.bhv_list n)) (nth (Z.to_nat (ObjMake.bhv_list n)) rs [] ++ [k])) ->
-    OW.free_list m' pool fl = Some fs' -> OW.gfx_ok G pool m' ->
-    Mem.unchanged_on (fun b z => ObjAlloc.AKEEP pool la fl bpg b z /\ ObjCreate.KP pool (k * OW.OSZ) b z /\ b <> bcc) m m' ->
-    ObjCreate.facts m' pool (k * OW.OSZ) (OW.slot_v pool k)
-      (ObjCopy.cpa_facts (ObjOrigin.origin_facts (ObjMake.bhv_list n) (Vptr bsc Ptrofs.zero) (Vptr pool (Ptrofs.repr oc)))) ->
-    BhvStep.Vcmd lp bcc m' (v_s st) (v_i st + 3) -> INV st m'.
-  Definition wd_w : Prop := forall m st w la fl bpg bwd n rs k fs' m', BW m' ->
-    INV st m -> In st vm_tab -> Qk st -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 55 ->
-    Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
-    Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl ->
-    Genv.find_symbol G area._gObjParentGraphNode = Some bpg ->
-    Genv.find_symbol G behavior_data._bhvWaterDroplet = Some bwd ->
-    nth_error (words behavior_data._bhvWaterDroplet) 0 = Some (Init_int32 n) ->
-    OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some (k :: fs') -> 0 <= k < OW.NSLOT ->
-    OW.rings m' pool la
-      = Some (ObjRing.upd rs (Z.to_nat (ObjMake.bhv_list n)) (nth (Z.to_nat (ObjMake.bhv_list n)) rs [] ++ [k])) ->
-    OW.free_list m' pool fl = Some fs' -> OW.gfx_ok G pool m' ->
-    Mem.unchanged_on (fun b z => ObjAlloc.AKEEP pool la fl bpg b z /\ ObjCreate.KP pool (k * OW.OSZ) b z
-                                 /\ b <> bcc /\ b <> sb) m m' ->
-    ObjCreate.facts m' pool (k * OW.OSZ) (OW.slot_v pool k)
-      (ObjDroplet.dtail (ObjCopy.cpa_facts (ObjOrigin.origin_facts (ObjMake.bhv_list n) (Vptr bwd Ptrofs.zero)
-                                                                   (Vptr pool (Ptrofs.repr oc))))) ->
-    BhvStep.Vcmd lp bcc m' (v_s st) (v_i st + 2) -> INV st m'.
   (* the slot is slot kk *)
   Hypothesis Hock : exists kk, 0 <= kk < OW.NSLOT /\ oc = kk * OW.OSZ.
 
-  Lemma sc_of_w : sc_w -> BhvStep.sc_keep lp pool oc bcc INV Qk.
-  Proof.
-    intros K m st w la fl bpg c bsc n rs k fs' m' HI Hst HQ Hw Ho Hla Hfl Hbpg Hc Hbsc Hn R F Hk R' F' GX U HF HV.
-    refine (K m st w la fl bpg c bsc n rs k fs' m' _ HI Hst HQ Hw Ho Hla Hfl Hbpg Hc Hbsc Hn R F Hk R' F' GX U HF HV).
-    destruct Hock as (kk & Hkk & E). rewrite E in HI.
-    exact (BhvKeep.bw_sc lp bm bc0 oc0 SafeB go pool bcc kk Hpool Hbcc st0 nb0 X m st w la fl bpg c bsc _ rs k m' _ _
-             HI Hst HQ Hw Ho Hla Hfl Hbpg Hc Hbsc R Hk R' U HF).
-  Qed.
-  Lemma wd_of_w : wd_w -> BhvStep.wd_keep lp pool oc bcc sb INV Qk.
-  Proof.
-    intros K m st w la fl bpg bwd n rs k fs' m' HI Hst HQ Hw Ho Hla Hfl Hbpg Hbwd Hn R F Hk R' F' GX U HF HV.
-    refine (K m st w la fl bpg bwd n rs k fs' m' _ HI Hst HQ Hw Ho Hla Hfl Hbpg Hbwd Hn R F Hk R' F' GX U HF HV).
-    destruct Hock as (kk & Hkk & E). rewrite E in HI.
-    exact (BhvKeep.bw_wd lp bm bc0 oc0 SafeB go pool bcc sb kk Hpool Hbcc Hsb st0 nb0 X m st la fl bpg bwd _ rs k m' _ _
-             HI Hla Hfl Hbpg Hbwd R Hk R' U HF).
-  Qed.
   (* 2026-11-29 (C7): native_res is asked at NativeSweep.open_sites only
-     (53 of its 79 sites): the 24 dead sites are vacuous and the done
+     (51 of its 79 sites): the 25 dead sites are vacuous and the done
      sites are PROVED (NativeDone.done_keep), rows_k's argument Kd *)
   Definition rest_keeps : Prop :=
     BhvStep.native_vals lp pool oc bcc INV Qk (fun _ => SafeB)
     /\ BhvStep.native_res_on lp pool oc bcc INV Qk NativeSweep.open_sites
-    /\ BhvStep.sc_free lp pool INV Qk /\ sc_w
-    /\ BhvStep.wd_free lp pool INV Qk /\ wd_w.
+    /\ BhvStep.sc_free lp pool INV Qk.
 
   (* M25: dropped from rest_keeps, PROVED (RestKeep; ObjStep.rest_g):
      the spawns' entry facts, the droplet's params, ANIMATE,
-     DROP_TO_FLOOR *)
+     DROP_TO_FLOOR.  2026-12-24: the spawns' keeps too, and wd_free (SpawnRow) *)
   Definition rest_done : Prop :=
+    BhvStep.sc_keep lp pool oc bcc INV Qk /\ BhvStep.wd_keep lp pool oc bcc sb INV Qk
+    /\ BhvStep.wd_free lp pool INV Qk /\
     BhvStep.sc_pre lp pool oc INV Qk /\ BhvStep.wd_pre lp pool oc INV Qk /\ BhvStep.wd_dp lp INV
     /\ BhvStep.an_keep pool oc INV Qk /\ BhvStep.dtf_ff lp INV /\ BhvStep.dtf_keep lp pool oc INV Qk.
 
@@ -1216,7 +1168,7 @@ Section Rows.
     Mem.store Mfloat32 m pool (oc + 504) (Vsingle (Float32.of_int (Int.repr 37))) = Some m1 ->
     Mem.store Mfloat32 m1 pool (oc + 508) (Vsingle (Float32.of_int (Int.repr 160))) = Some m2 -> GP m2.
 
-  (* gsfr_keep with BW at the end memory (see sc_w) *)
+  (* gsfr_keep with BW at the end memory (see above) *)
   Definition gsfr_w : Prop := forall g g1 st, BW g1 -> GP g -> In st vm_tab -> Qk st ->
     existsb (Pos.eqb (v_s st)) BhvStep.sp_scripts = false ->
     Mem.unchanged_on (SFPn g) g g1 -> BhvStep.nvB (fun b => scr b \/ SafeB b) g g1 ->
@@ -1274,7 +1226,7 @@ Section Rows.
   Proof.
     intros H0 (K16 & K14 & K15 & K17 & K13 & K31 & K29 & K47 & K20 & K21 & K19 & K51p & K51 & K52 & K33 & K53
             & K35 & K43 & K45 & K48 & K39 & K42 & K50 & K0 & Ksfr) K8 Kanc Khome Klid
-           (Kv & Kro & Kc2 & Kc3 & Kw2 & Kw4) (Kc1 & Kw1 & Kw3 & Kan & Kd1 & Kd2) Kd.
+           (Kv & Kro & Kc2) (Kc3 & Kw4 & Kw2 & Kc1 & Kw1 & Kw3 & Kan & Kd1 & Kd2) Kd.
     pose proof (NativeSweep.native_res_of_open lp pool oc bcc INV (v_s st0) Kro Kd) as Kr.
     (* the keeps at GPx / GPxn *)
     assert (X16 : BhvStep.set_keep pool oc GPxn Qk).
@@ -1397,11 +1349,11 @@ Section Rows.
     refine (conj (Kr) _).
     refine (conj (Kc1) _).
     refine (conj (Kc2) _).
-    refine (conj (sc_of_w Kc3) _).
+    refine (conj (Kc3) _).
     refine (conj (Kw1) _).
     refine (conj (Kw2) _).
     refine (conj (Kw3) _).
-    refine (conj (wd_of_w Kw4) _).
+    refine (conj (Kw4) _).
     refine (conj (Kan) _).
     refine (conj (Kd1) _).
     exact (Kd2).

@@ -383,6 +383,9 @@ proofs/WMotRRequiresA/UnloadSharp.v
 proofs/WMotRRequiresA/UnloadKeep.v
 proofs/WMotRRequiresA/UnloadRows.v
 proofs/WMotRRequiresA/UnloadOw.v
+proofs/WMotRRequiresA/SpawnOw.v
+proofs/WMotRRequiresA/SpawnNv.v
+proofs/WMotRRequiresA/SpawnPc.v
 proofs/WMotRRequiresA/UnloadPc.v
 proofs/WMotRRequiresA/UnloadSi.v
 proofs/WMotRRequiresA/CollKeep.v
@@ -452,6 +455,7 @@ proofs/WMotRRequiresA/LcdKeep.v
 proofs/WMotRRequiresA/TyPosKeep.v
 proofs/WMotRRequiresA/FfhGhost.v
 proofs/WMotRRequiresA/RestKeep.v
+proofs/WMotRRequiresA/SpawnRow.v
 proofs/WMotRRequiresA/ObjStep.v
 proofs/WMotRRequiresA/TerCtrCensus.v
 proofs/WMotRRequiresA/NativeVmCensus.v

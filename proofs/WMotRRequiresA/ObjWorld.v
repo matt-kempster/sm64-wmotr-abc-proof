@@ -234,7 +234,17 @@ Definition star_cut : list ident :=
   map Ctypesdefs.ident_of_string
     ["bhvStar"; "bhvStarSpawnCoordinates"; "bhvCelebrationStar"; "bhvSpawnedStarNoLevelExit";
      "bhvBowserKeyUnlockDoor"; "bhvBowserKeyCourseExit"; "bhvEndToad"; "bhvEndPeach"; "bhvUnlockDoorStar"].
-Definition cut_bhvs : list ident := box_cut ++ star_cut.
+(* WATER SPAWNERS CUT (2026-12-24, M26; FOUND, a strengthening): these three
+   scripts spawn a water mover (bhvWaterDroplet by opcode 55,
+   bhvSmallWaterWave by opcode 28) into ring 12, which ow_dry12 excludes, so
+   with one of them running the script commands' keeps were FALSE.  They are
+   in the closure only through sParticleTypes, read by bhv_mario_update
+   (NativeSweep.water_referrers): that one open native must now show Mario's
+   particleFlags hold none of their bits.  In the game they need water;
+   WMotR has none. *)
+Definition water_cut : list ident :=
+  map Ctypesdefs.ident_of_string ["bhvShallowWaterSplash"; "bhvShallowWaterWave"; "bhvBubbleParticleSpawner"].
+Definition cut_bhvs : list ident := box_cut ++ star_cut ++ water_cut.
 Definition live_bhvs : list ident :=
   filter (fun x => negb (existsb (Pos.eqb x) cut_bhvs)) BehaviorScripts.reached_bhvs.
 
