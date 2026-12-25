@@ -108,8 +108,8 @@ Ltac fop := let v := fresh "v" in let E := fresh "E" in intros v E;
   | sem_binary_operation _ Omul (Vsingle ?a) _ (Vsingle ?b) _ _ = _ => change (Some (Vsingle (Float32.mul a b)) = Some v) in E
   | sem_binary_operation _ Oadd (Vsingle ?a) _ (Vsingle ?b) _ _ = _ => change (Some (Vsingle (Float32.add a b)) = Some v) in E
   | sem_unary_operation Oneg (Vsingle ?a) _ _ = _ => change (Some (Vsingle (Float32.neg a)) = Some v) in E
-  | sem_cast (Vsingle ?a) _ _ _ = _ => change (Some (Vsingle a) = Some v) in E
-  | sem_cast (Vint ?a) _ _ _ = _ => change (Some (Vsingle (Float32.of_int a)) = Some v) in E
+  | sem_cast (Vsingle ?a) _ ?t _ = _ => lazymatch t with tfloat => idtac | Tfloat _ _ => idtac end; change (Some (Vsingle a) = Some v) in E
+  | sem_cast (Vint ?a) _ ?t _ = _ => lazymatch t with tfloat => idtac | Tfloat _ _ => idtac end; change (Some (Vsingle (Float32.of_int a)) = Some v) in E
   end; injection E as <-; evs.
 Ltac fauto := repeat first [ stp | gl | ldk; evs | fop | (split; [ reflexivity | ]); evs ].
 (* the known loads move over the store S; the old ones are dropped *)

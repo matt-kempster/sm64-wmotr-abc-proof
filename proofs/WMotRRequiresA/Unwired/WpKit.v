@@ -725,6 +725,7 @@ Ltac clo := repeat match goal with
   | |- context [fofs ?s ?f] => let r := eval vm_compute in (fofs s f) in change (fofs s f) with r
   | |- context [szT ?t] => let r := eval vm_compute in (szT t) in change (szT t) with r
   | |- context [Int.eq (Int.repr ?a) Int.zero] =>
+      lazymatch a with Z0 => idtac | Zpos _ => idtac | Zneg _ => idtac end;
       let r := eval vm_compute in (Int.eq (Int.repr a) Int.zero) in
       lazymatch r with true => idtac | false => idtac end; change (Int.eq (Int.repr a) Int.zero) with r
   | |- context [Int.eq Int.one Int.zero] => change (Int.eq Int.one Int.zero) with false
