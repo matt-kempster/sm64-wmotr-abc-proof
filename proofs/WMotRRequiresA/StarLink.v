@@ -170,7 +170,7 @@ Section MPI.
                      ltac:(unfold OW.NLIST; lia))) as (_ & Hall). exact (proj1 (Hall km' Hin)). }
     assert (E : km' = km).
     { apply (OW.slot_v_inj pool km' km Rkm' Hkm). change WMotRWorld.MARIOOBJ_OFF with 136 in Lb.
-      rewrite Hmo in Lb. unfold OW.slot_v. congruence. }
+      rewrite Hmo in Lb. unfold OW.slot_v in Lb |- *. congruence. }
     subst km'.
     assert (Nk : k <> km).
     { intros ->. pose proof (BhvKeep.mario_runs lp pool Hpool bm m0 gmo km How S5 Hkm Lg) as RM.
