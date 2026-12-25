@@ -48,8 +48,7 @@ Proof.
 Qed.
 
 Definition stwk_list : list wk :=
-  [(Some stH, mergeS, 205521409, STA.f_act_idle);
-   (Some stH, mergeS, 205521413, STA.f_act_panting);
+  [(Some stH, mergeS, 205521413, STA.f_act_panting);
    (Some stH, mergeS, 205521417, STA.f_act_standing_against_wall);
    (Some stH, mergeS, 205521419, STA.f_act_shivering);
    (Some stH, mergeS, 201359904, STA.f_act_crouching);
@@ -65,7 +64,8 @@ Definition stwk_list : list wk :=
    (Some stH, mergeS, 902, OBJ.f_act_stomach_slide_stop);
    (Some stH, mergeS, 131898, CUT.f_act_head_stuck_in_ground);
    (Some stH, mergeS, 131899, CUT.f_act_butt_stuck_in_ground);
-   (Some stH, mergeS, 131900, CUT.f_act_feet_stuck_in_ground)].
+   (Some stH, mergeS, 131900, CUT.f_act_feet_stuck_in_ground);
+   (Some stH, mergeS, 4874, CUT.f_act_waiting_for_dialog)].
 
 Lemma stwk_check12 : mv_walks stwk_list = true.
 Proof. vm_cast_no_check (eq_refl true). Qed.
