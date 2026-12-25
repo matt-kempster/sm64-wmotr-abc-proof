@@ -237,13 +237,13 @@ Hypothesis Vm : Mem.valid_block m0 bm.
 (* Mario's pos[1] and his object's gfx.pos[1] (what the out-of-bounds
    recovery copies back), both above the gas test's -11100; no environment
    region *)
-Variables (y0 g0 : float32) (ob : block) (oo : ptrofs).
+Variables (y0 g0 : float32) (bM : block) (oM : ptrofs).
 Hypothesis Ly0 : Mem.load Mfloat32 m0 bm 64 = Some (Vsingle y0).
-Hypothesis Lob : Mem.load Mint32 m0 bm 136 = Some (Vptr ob oo).
-Hypothesis Nob : ob <> bm.
-Hypothesis Sob : ~ is_static G ob.
-Hypothesis Rob : Ptrofs.unsigned oo + 608 <= Ptrofs.modulus.
-Hypothesis Lg0 : Mem.load Mfloat32 m0 ob (Ptrofs.unsigned oo + 36) = Some (Vsingle g0).
+Hypothesis Lob : Mem.load Mint32 m0 bm 136 = Some (Vptr bM oM).
+Hypothesis Nob : bM <> bm.
+Hypothesis Sob : ~ is_static G bM.
+Hypothesis Rob : Ptrofs.unsigned oM + 608 <= Ptrofs.modulus.
+Hypothesis Lg0 : Mem.load Mfloat32 m0 bM (Ptrofs.unsigned oM + 36) = Some (Vsingle g0).
 Definition gas_lim : float32 := Float32.sub c11000 (Float32.of_bits (Int.repr 1120403456)).
 Hypothesis Gy0 : Float32.cmp Clt y0 gas_lim = false.
 Hypothesis Gg0 : Float32.cmp Clt g0 gas_lim = false.
@@ -505,8 +505,8 @@ Lemma gq_gfx : FrameSplit.mario_fo M._ObjectNode M._gfx = Some (0, Full).
 Proof. vm_compute. reflexivity. Qed.
 Lemma gq_hdr : FrameSplit.mario_fo M._Object M._header = Some (0, Full).
 Proof. vm_compute. reflexivity. Qed.
-Lemma gfx_adr : forall le m v, le ! M._t'45 = Some (Vptr ob oo) -> eval_expr G empty_env le m gfxpos v ->
-  v = Vptr ob (Ptrofs.add oo (Ptrofs.repr 32)).
+Lemma gfx_adr : forall le m v, le ! M._t'45 = Some (Vptr bM oM) -> eval_expr G empty_env le m gfxpos v ->
+  v = Vptr bM (Ptrofs.add oM (Ptrofs.repr 32)).
 Proof.
   intros le m v Hle E. rewrite gfxpos_eq in E.
   destruct (ev_arr G _ _ _ _ _ _ _ _ _ E) as (loc & ofs & bf & L3 & ->).
@@ -535,7 +535,7 @@ Proof.
   - apply seq_n in X2 as (t3 & le3 & m3 & t4 & X3 & X4); [| reflexivity].
     apply seq_n in X3 as (t5 & le5 & m5 & t6 & X5 & X6); [| reflexivity].
     apply RA.set_inv in X5 as (v5 & E5 & -> & -> & _).
-    assert (Ev5 : v5 = Vptr ob oo).
+    assert (Ev5 : v5 = Vptr bM oM).
     { destruct (RA.ev_fld G empty_env m _ M._m M._MarioState M._marioObj (tptr (Tstruct M._Object noattr)) _ Mint32 136
                   (fun co Hco => FrameSplit.lp_fo lp LOm _ _ co _ Hco UmiSplit.mobj136) eq_refl E5)
         as (b9 & o9 & A9 & B9). rewrite G1 in A9. injection A9 as <- <-.
@@ -543,7 +543,7 @@ Proof.
       change (Ptrofs.unsigned (Ptrofs.repr 136)) with 136 in B9.
       rewrite (stp_bm G bm Nbm _ _ _ Mint32 136 (proj1 HJ) Vm eq_refl), Lob in B9. injection B9 as <-. reflexivity. }
     subst v5.
-    assert (G2 : (PTree.set M._t'45 v5 (PTree.set M._t'41 v1 le)) ! M._m = Some V0)
+    assert (G2 : (PTree.set M._t'45 (Vptr bM oM) (PTree.set M._t'41 v1 le)) ! M._m = Some V0)
       by (rewrite PTree.gso by tneq; exact G1).
     unfold cp_st in X6.
     apply RA.call_inv in X6 as (tya & tyr & cc & vf & vargs & fd & vr & Hcf & Evf & Eal & Hff & _ & Hcall & -> & _).
@@ -561,16 +561,16 @@ Proof.
     pose proof (cp_stp G bm m _ _ _ _ (J_v _ HJ) Hcall) as S.
     destruct (proj2 (proj2 HJ)) as (y & L & Y).
     pose proof (ld_vb _ _ _ _ _ Lg0) as Vob.
-    assert (Lg : Mem.loadv Mfloat32 m (Vptr ob (Ptrofs.add (Ptrofs.add oo (Ptrofs.repr 32)) (Ptrofs.repr 4))) = Some (Vsingle g0)).
+    assert (Lg : Mem.loadv Mfloat32 m (Vptr bM (Ptrofs.add (Ptrofs.add oM (Ptrofs.repr 32)) (Ptrofs.repr 4))) = Some (Vsingle g0)).
     { rewrite Ptrofs.add_assoc. change (Ptrofs.add (Ptrofs.repr 32) (Ptrofs.repr 4)) with (Ptrofs.repr 36).
       cbn [Mem.loadv]. rewrite Ptrofs.add_unsigned. change (Ptrofs.unsigned (Ptrofs.repr 36)) with 36.
       rewrite Ptrofs.unsigned_repr
-        by (pose proof (Ptrofs.unsigned_range oo); change Ptrofs.max_unsigned with 4294967295;
+        by (pose proof (Ptrofs.unsigned_range oM); change Ptrofs.max_unsigned with 4294967295;
             change Ptrofs.modulus with 4294967296 in Rob; lia).
-      rewrite (stp_ld G bm _ _ _ Mfloat32 ob _ (proj1 HJ) Vob); [exact Lg0 |].
+      rewrite (stp_ld G bm _ _ _ Mfloat32 bM _ (proj1 HJ) Vob); [exact Lg0 |].
       intros i _. split; [exact Sob | intros E; exfalso; exact (Nob E)]. }
-    assert (Y' : YP m5).
-    { destruct (cp_y G bm m ob _ g0 y _ _ _ (J_v _ HJ) (stp_valid G bm _ _ _ _ (proj1 HJ) Vob) Nob L Lg Hcall)
+    match type of Hcall with eval_funcall _ _ _ _ _ _ ?mm _ => assert (Y' : YP mm) end.
+    { destruct (cp_y G bm m bM _ g0 y _ _ _ (J_v _ HJ) (stp_valid G bm _ _ _ _ (proj1 HJ) Vob) Nob L Lg Hcall)
         as [L' | L']; eexists; (split; [exact L' |]); [exact Y | right; reflexivity]. }
     refine (ff_run _ _ _ _ _ _ _ _ _ _ _ (J_stepY _ _ _ HJ S eq_refl eq_refl Y') G2 X4). vm_compute. reflexivity.
   - apply RA.skip_inv in X2 as (-> & -> & ->). split; [exact HJ |]. split; [exact G1 |]. split; [reflexivity |].
@@ -711,8 +711,9 @@ Proof.
   apply eval_expr_Etempvar_val in E2. rewrite PTree.gss in E2. injection E2 as <-.
   assert (Ec : v = Vint (Int.repr (-11000))).
   { revert Cv. cbn [typeof e_wl mf]. intros Cv.
-    assert (K : sem_cast (Vsingle c11000) tfloat tshort m1 = Some (Vint (Int.sign_ext 16 (Int.repr (-11000)))))
-      by (vm_compute; reflexivity).
+    match type of Cv with sem_cast _ _ _ ?mm = _ => assert (K : sem_cast (Vsingle c11000) tfloat tshort mm = Some (Vint (Int.sign_ext 16 (Int.repr (-11000)))))
+      by reflexivity end.
+    match type of Cv with ?l = _ => let T := type of K in match T with ?r = _ => change (r = Some v) in Cv end end.
     rewrite K in Cv. injection Cv as <-. reflexivity. }
   subst v. unfold WL. rewrite (Mem.load_store_same _ _ _ _ _ _ Sv). reflexivity.
 Qed.
