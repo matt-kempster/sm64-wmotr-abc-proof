@@ -1,0 +1,297 @@
+(* ====================================================================== *)
+(* StHole (GOAL 2): calls a standing / object / cutscene handler makes    *)
+(* that the walk (MvRun) has no region for.                               *)
+(*                                                                        *)
+(* Each writes only named globals, none of them a world global (and       *)
+(* level_trigger_warp also m->invincTimer): HoleX keeps the frame world   *)
+(* across it, and Mario's state but for invincTimer is unchanged          *)
+(* (hole_keep).  A handler is cut at such a call: the walk before, the    *)
+(* hole, the walk after (StCut).                                          *)
+(*   level_trigger_warp(m, WARP_OP_DEATH)      LtwFrame, LtwAudio         *)
+(*   raise_ / lower_background_noise, stop_sound, enable_ /               *)
+(*   disable_time_stop, load_level_init_text   the real bodies, walked    *)
+(*   by AudioWire's reflective walker (footprint and AudioInv).           *)
+(* ====================================================================== *)
+
+From Coq Require Import ZArith List Lia Bool.
+From compcert Require Import Coqlib Maps AST Integers Values Events Memory
+  Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep Linking.
+From SM64.Generated Require audio_external sound_init level_update ingame_menu object_helpers save_file
+  object_list_processor mario.
+From SM64.Proofs Require Import SymbolicLinking RealFrameLinked AGates CensusV2 AirborneSurface HeightInvariant HeightMoveCatalog
+  WMotRWorld FrameSplit LinkedTwelve AudioBodies.
+From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
+From SM64.Proofs.WMotRRequiresA Require Import BodyFrame LsContract CapAudio AudioInv AudioWire FfWorld.
+From SM64.Proofs.WMotRRequiresA Require HoleX LtwFrame LtwAudio SfRow AnimWorld AnimKeep.
+Import ListNotations.
+Local Open Scope Z_scope.
+
+Module AX := audio_external.
+Module SI := sound_init.
+Module LU := level_update.
+Module IG := ingame_menu.
+Module OH := object_helpers.
+Module SF := save_file.
+
+(* ---------------------------------------------------------------------- *)
+(* 1. The world across a hole.                                            *)
+(* ---------------------------------------------------------------------- *)
+(* ws may be a hole: no world global but the two delayed-warp cells *)
+Definition hole_ids_ok (ws : list ident) : bool :=
+  forallb (fun id => negb (existsb (Pos.eqb id) HoleX.safe_ids) || existsb (Pos.eqb id) HoleX.warp_ids) ws
+  && negb (existsb (Pos.eqb level_update._gMarioStates) ws)
+  && negb (existsb (Pos.eqb object_list_processor._gObjectPool) ws).
+
+Section HK.
+  Variable lp : Clight.program.
+  Hypothesis H12 : linked12 lp.
+  Variable bm : block.
+  Notation ge := (lp_ge lp).
+  Hypothesis Hbm : Genv.find_symbol ge level_update._gMarioStates = Some bm.
+  Variable ws : list ident.
+  Hypothesis Hws : hole_ids_ok ws = true.
+
+  (* what a call leaves *)
+  Definition hole (m m' : mem) : Prop :=
+    fworld lp bm m'
+    /\ (forall ch z, z + size_chunk ch <= 38 \/ 40 <= z -> Mem.load ch m' bm z = Mem.load ch m bm z)
+    /\ (forall c, read_cells bm m c -> read_cells bm m' c)
+    /\ (fresh bm m -> fresh bm m').
+
+  Lemma gblk_not : forall id b, Genv.find_symbol ge id = Some b ->
+    existsb (Pos.eqb id) ws = false -> ~ gblk ge ws b.
+  Proof.
+    intros id b Hs N (g & Hin & Hg).
+    assert (g = id) by (eapply Genv.genv_vars_inj; [exact Hg | exact Hs]). subst g.
+    assert (T : existsb (Pos.eqb id) ws = true)
+      by (apply existsb_exists; exists id; split; [exact Hin | apply Pos.eqb_refl]).
+    congruence.
+  Qed.
+
+  Theorem hole_keep : forall m m' fd vargs t vr,
+    fworld lp bm m -> eval_funcall function_entry2 ge m fd vargs t m' vr ->
+    (forall gp, gp bm <> None -> closed_by gp m -> Forall (vok gp) vargs) ->
+    Q2 (LtwFrame.aki lp ws bm) m m' -> AudioInv ge m' -> warp_w ge m' -> hole m m'.
+  Proof.
+    intros m m' fd vargs t vr Hw Hev Hva HQ AI1 HWW.
+    pose proof Hws as Hk. unfold hole_ids_ok in Hk.
+    apply andb_true_iff in Hk as [Hk K2]. apply andb_true_iff in Hk as [XGok K1].
+    apply negb_true_iff in K1, K2.
+    pose proof Hw as (_ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
+    pose proof HF9 as (Hgn & EX & _).
+    ffw_unpack EX.
+    assert (HAU : aud_w ge m') by (apply AudioInv.aud_w_eq; exact AI1).
+    assert (Nmo : bm <> bo) by exact (not_eq_sym D1).
+    pose proof (gblk_not _ _ Hbm K1) as NGm. pose proof (gblk_not _ _ Spool K2) as NGo.
+    assert (KM : forall ch z, z + size_chunk ch <= 38 \/ 40 <= z ->
+               Mem.load ch m' bm z = Mem.load ch m bm z).
+    { intros ch z Hz. apply (Q2_load _ _ _ HQ). intros j Hj. split; [exact NGm |].
+      intros (_ & Hm). unfold LtwFrame.OFS_INV in Hm. lia. }
+    assert (HHX : ffw_hh m' bo oo).
+    { destruct HHt as (h & Lh & Hh). exists h. split; [| exact Hh].
+      rewrite <- Lh. apply (Q2_load _ _ _ HQ). intros j Hj. split; [exact NGo |].
+      intros (E & _). exact (Nmo (eq_sym E)). }
+    assert (LD : forall ch b z, ~ HoleX.chg lp ws b -> (b <> bm \/ HoleX.hzi z (size_chunk ch)) ->
+               HoleX.ozx bo oo 56 0 b z (size_chunk ch) -> Mem.load ch m' b z = Mem.load ch m b z).
+    { intros ch b z Hcg Hz Ho. apply (Q2_load _ _ _ HQ). intros j Hj. split.
+      - intros GG. apply Hcg. right. exact GG.
+      - intros (-> & Hm). destruct Hz as [N | (_ & Hz)]; [exact (N eq_refl) |].
+        unfold LtwFrame.OFS_INV in Hm. lia. }
+    assert (PM : forall b o k p, Mem.perm m b o k p -> Mem.perm m' b o k p) by exact (Q2_perm _ _ _ HQ).
+    assert (NBle : Ple (Mem.nextblock m) (Mem.nextblock m')) by exact (proj1 (proj2 HQ)).
+    assert (CLK : forall gp, closed_by gp m -> syms_mapped ge gp -> gp bm <> None ->
+      exists gp', (forall b, gp b <> None -> gp' b <> None) /\ closed_by gp' m' /\ syms_mapped ge gp').
+    { intros gp0 HC0 HS0 HM0.
+      destruct (funcall_closed ge m _ _ t m' vr gp0 Hev HC0 HS0 (Hva gp0 HM0 HC0)) as (gp' & I & HC' & HS' & _).
+      exists gp'. split; [| exact (conj HC' HS')].
+      intros b Hb'. destruct (gp0 b) as [[b1 d]|] eqn:E0; [| congruence].
+      rewrite (I _ _ _ E0). discriminate. }
+    assert (LO : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr bo oo)) by exact Lo.
+    assert (OWL : 36 <= 56 /\ 0 <= 0 /\ 56 + 0 <= 56) by lia.
+    assert (HG : 40 <= 56 \/ 56 + 0 <= 36) by lia.
+    split; [eapply HoleX.hx_fworld with (XG := ws) (m := m) (m' := m') (ob := bo) (oo0 := oo)
+                                       (ow := 56) (wl := 0); eassumption |].
+    split; [exact KM |].
+    split; [intros c Hc; eapply HoleX.hx_cells with (XG := ws) (m := m) (m' := m') (ob := bo)
+                                (oo0 := oo) (ow := 56) (wl := 0); eassumption |].
+    intros (Ffl & Fin & Fnn). apply fresh_mk.
+    - intros y fh L1 L2.
+      rewrite KM in L1 by (unfold OFS_POSY; cbn [size_chunk]; lia).
+      rewrite KM in L2 by (unfold OFS_FLOORH; cbn [size_chunk]; lia).
+      destruct (Ffl y fh L1 L2) as (FA & FB). split; [exact FA |].
+      rewrite KM by (cbn [size_chunk]; lia). exact FB.
+    - refine (inputs_ok_keep bm m m' _ _ Fin); apply KM; unfold WL_OFF; cbn [size_chunk]; lia.
+    - refine (floor_nn_keep bm m m' _ Fnn). apply KM. unfold FFW_FLOOR. cbn [size_chunk]. lia.
+  Qed.
+
+  (* a call walked by AudioWire (afi), naming no warp cell *)
+  Lemma hole_of_afi : forall f, afi lp ws f ->
+    forallb (fun id => negb (existsb (Pos.eqb id) SfRow.wr_ids)) ws = true ->
+    forall m m' fd vargs t vr, resolves lp f fd -> fworld lp bm m ->
+    eval_funcall function_entry2 ge m fd vargs t m' vr ->
+    (forall gp, gp bm <> None -> closed_by gp m -> Forall (vok gp) vargs) -> hole m m'.
+  Proof.
+    intros f HA Hwr m m' fd vargs t vr (b & Hs & Hff) Hw Hev Hva.
+    rewrite Genv.find_funct_find_funct_ptr in Hff.
+    pose proof Hw as (_ & _ & _ & _ & _ & _ & _ & HL).
+    destruct (HA b fd Hs Hff m vargs t m' vr Hev (proj1 (aud_w_eq ge m) (lvl_w_aud ge m HL))) as (HQ & AI).
+    apply (hole_keep m m' fd vargs t vr Hw Hev Hva); [| exact AI |].
+    - exact (Q2_mono _ _ m m' (LtwFrame.aki_ak lp ws bm) HQ).
+    - apply (SfRow.warp_w_keep ge m m'); [| exact (proj1 (proj2 (proj2 HL)))].
+      intros id b0 ch Hin Hs0. apply (Q2_load _ _ _ HQ). intros i _.
+      apply (gblk_not id b0 Hs0). destruct (existsb (Pos.eqb id) ws) eqn:E; [| reflexivity].
+      apply existsb_exists in E as (x & Ix & Ex). apply Pos.eqb_eq in Ex. subst x.
+      pose proof (proj1 (forallb_forall _ _) Hwr id Ix) as N. cbv beta in N. apply negb_true_iff in N.
+      assert (T : existsb (Pos.eqb id) SfRow.wr_ids = true)
+        by (apply existsb_exists; exists id; split; [exact Hin | apply Pos.eqb_refl]). congruence.
+  Qed.
+End HK.
+
+(* ---------------------------------------------------------------------- *)
+(* 2. The calls.                                                          *)
+(* ---------------------------------------------------------------------- *)
+Definition snd_ws : list ident :=
+  [SI._sMusicVolume; AX._sLowerBackgroundMusicVolume; AX._sSoundBanks;
+   AX._sSoundBanksThatLowerBackgroundMusic] ++ cam_aud_ids.
+Definition gui_ws : list ident :=
+  [OH._gTimeStopState; IG._gDialogID; IG._gDialogBoxType; LU._sTransitionTimer; LU._sTransitionUpdate].
+
+Section CALLS.
+  Variable lp : Clight.program.
+  Hypothesis H12 : linked12 lp.
+  Variable bm : block.
+  Hypothesis Hbm : Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm.
+  Let LOx := linked12_LO_audio_external lp H12.
+  Let LOs := linked12_LO_sound_init lp H12.
+  Let LOl := linked12_LO_lvl lp H12.
+  Let LOh := linked12_LO_object_helpers lp H12.
+  Let LOi := linked12_LO_ingame_menu lp H12.
+  Let LOf := linked12_LO_save lp H12.
+
+  Ltac ids_ai :=
+    let g := fresh "g" in let Hg := fresh "Hg" in
+    intros g Hg; cbn [mem_id existsb] in Hg;
+    repeat (apply orb_true_iff in Hg as [Hg | Hg]; [ apply Pos.eqb_eq in Hg; subst g; assumption | ]);
+    discriminate Hg.
+  Ltac hs W q LO f gt ids :=
+    refine (afi_of_body lp W q _ f LO _ _);
+    [ vm_compute; reflexivity
+    | apply (afi_body lp W gt ids f); [ vm_compute; reflexivity | ids_ai ] ].
+
+  Let ns := afi lp snd_ws.
+  Lemma ho_to_normal : ns AX._seq_player_fade_to_normal_volume.
+  Proof. hs snd_ws AX.prog LOx AX.f_seq_player_fade_to_normal_volume gt_sp (@nil ident). Qed.
+  Lemma ho_to_target : ns AX._seq_player_fade_to_target_volume.
+  Proof. hs snd_ws AX.prog LOx AX.f_seq_player_fade_to_target_volume gt_sp (@nil ident). Qed.
+  Lemma ho_to_pct : ns AX._seq_player_fade_to_percentage_of_volume.
+  Proof. hs snd_ws AX.prog LOx AX.f_seq_player_fade_to_percentage_of_volume gt_sp (@nil ident). Qed.
+  Lemma ho_bbmf : ns AX._begin_background_music_fade.
+  Proof.
+    pose proof ho_to_normal. pose proof ho_to_target.
+    hs snd_ws AX.prog LOx AX.f_begin_background_music_fade (@nil (ident * ident))
+      [AX._seq_player_fade_to_normal_volume; AX._seq_player_fade_to_target_volume].
+  Qed.
+  Lemma ho_unlower : ns AX._seq_player_unlower_volume.
+  Proof.
+    pose proof ho_bbmf. pose proof ho_to_normal.
+    hs snd_ws AX.prog LOx AX.f_seq_player_unlower_volume (@nil (ident * ident))
+      [AX._begin_background_music_fade; AX._seq_player_fade_to_normal_volume].
+  Qed.
+  Lemma ho_lower : ns AX._seq_player_lower_volume.
+  Proof.
+    pose proof ho_bbmf. pose proof ho_to_pct.
+    hs snd_ws AX.prog LOx AX.f_seq_player_lower_volume (@nil (ident * ident))
+      [AX._begin_background_music_fade; AX._seq_player_fade_to_percentage_of_volume].
+  Qed.
+  Lemma ho_muted : ns AX._set_audio_muted.
+  Proof. hs snd_ws AX.prog LOx AX.f_set_audio_muted (@nil (ident * ident)) (@nil ident). Qed.
+  Lemma ho_raise : ns SI._raise_background_noise.
+  Proof.
+    pose proof ho_unlower. pose proof ho_muted.
+    hs snd_ws SI.prog LOs SI.f_raise_background_noise (@nil (ident * ident))
+      [AX._seq_player_unlower_volume; AX._set_audio_muted].
+  Qed.
+  Lemma ho_lower_bgn : ns SI._lower_background_noise.
+  Proof.
+    pose proof ho_lower. pose proof ho_muted.
+    hs snd_ws SI.prog LOs SI.f_lower_background_noise (@nil (ident * ident))
+      [AX._seq_player_lower_volume; AX._set_audio_muted].
+  Qed.
+  Lemma ho_ubmas : ns AX._update_background_music_after_sound.
+  Proof.
+    pose proof ho_bbmf.
+    hs snd_ws AX.prog LOx AX.f_update_background_music_after_sound (@nil (ident * ident))
+      [AX._begin_background_music_fade].
+  Qed.
+  Lemma ho_stop_sound : ns AX._stop_sound.
+  Proof.
+    pose proof ho_ubmas.
+    hs snd_ws AX.prog LOx AX.f_stop_sound (@nil (ident * ident)) [AX._update_background_music_after_sound].
+  Qed.
+
+  Let gs := afi lp gui_ws.
+  Lemma ho_ets : gs OH._enable_time_stop.
+  Proof. hs gui_ws OH.prog LOh OH.f_enable_time_stop (@nil (ident * ident)) (@nil ident). Qed.
+  Lemma ho_dts : gs OH._disable_time_stop.
+  Proof. hs gui_ws OH.prog LOh OH.f_disable_time_stop (@nil (ident * ident)) (@nil ident). Qed.
+  Lemma ho_cdb : gs IG._create_dialog_box.
+  Proof. hs gui_ws IG.prog LOi IG.f_create_dialog_box (@nil (ident * ident)) (@nil ident). Qed.
+  Lemma ho_lst : gs LU._level_set_transition.
+  Proof. hs gui_ws LU.prog LOl LU.f_level_set_transition (@nil (ident * ident)) (@nil ident). Qed.
+  Lemma ho_sfgf : gs SF._save_file_get_flags.
+  Proof. hs gui_ws SF.prog LOf SF.f_save_file_get_flags (@nil (ident * ident)) (@nil ident). Qed.
+  Lemma ho_sfgsf : gs SF._save_file_get_star_flags.
+  Proof. hs gui_ws SF.prog LOf SF.f_save_file_get_star_flags (@nil (ident * ident)) (@nil ident). Qed.
+  Lemma ho_llit : gs LU._load_level_init_text.
+  Proof.
+    pose proof ho_cdb. pose proof ho_lst. pose proof ho_sfgf. pose proof ho_sfgsf.
+    hs gui_ws LU.prog LOl LU.f_load_level_init_text (@nil (ident * ident))
+      [IG._create_dialog_box; LU._level_set_transition; SF._save_file_get_flags; SF._save_file_get_star_flags].
+  Qed.
+
+  Lemma snd_ws_ok : hole_ids_ok snd_ws = true. Proof. vm_compute. reflexivity. Qed.
+  Lemma gui_ws_ok : hole_ids_ok gui_ws = true. Proof. vm_compute. reflexivity. Qed.
+  Lemma ltw_ws_ok : hole_ids_ok LtwFrame.ltw_ws = true. Proof. vm_compute. reflexivity. Qed.
+
+  (* the calls of handlers, whose arguments are integers or addresses the
+     caller holds *)
+  Theorem snd_hole : forall f, In f [SI._raise_background_noise; SI._lower_background_noise; AX._stop_sound] ->
+    forall m m' fd vargs t vr, resolves lp f fd -> fworld lp bm m ->
+    eval_funcall function_entry2 (lp_ge lp) m fd vargs t m' vr ->
+    (forall gp, gp bm <> None -> closed_by gp m -> Forall (vok gp) vargs) -> hole lp bm m m'.
+  Proof.
+    intros f Hf. refine (hole_of_afi lp bm Hbm snd_ws snd_ws_ok f _ ltac:(vm_compute; reflexivity)).
+    destruct Hf as [<- | [<- | [<- | []]]]; [exact ho_raise | exact ho_lower_bgn | exact ho_stop_sound].
+  Qed.
+  Theorem gui_hole : forall f, In f [OH._enable_time_stop; OH._disable_time_stop; LU._load_level_init_text] ->
+    forall m m' fd vargs t vr, resolves lp f fd -> fworld lp bm m ->
+    eval_funcall function_entry2 (lp_ge lp) m fd vargs t m' vr ->
+    (forall gp, gp bm <> None -> closed_by gp m -> Forall (vok gp) vargs) -> hole lp bm m m'.
+  Proof.
+    intros f Hf. refine (hole_of_afi lp bm Hbm gui_ws gui_ws_ok f _ ltac:(vm_compute; reflexivity)).
+    destruct Hf as [<- | [<- | [<- | []]]]; [exact ho_ets | exact ho_dts | exact ho_llit].
+  Qed.
+
+  (* level_trigger_warp(m, WARP_OP_DEATH) *)
+  Theorem ltw_hole : forall m m' fd t vr, resolves lp LU._level_trigger_warp fd -> fworld lp bm m ->
+    eval_funcall function_entry2 (lp_ge lp) m fd [Vptr bm Ptrofs.zero; Vint (Int.repr 18)] t m' vr ->
+    hole lp bm m m'.
+  Proof.
+    intros m m' fd t vr Hr Hw Hev.
+    pose proof (resolve_pin_fd lp _ _ _ _ LOl SfRow.dm_ltw Hr) as Efd.
+    pose proof Hev as Hcall. rewrite Efd in Hcall.
+    pose proof Hw as (_ & _ & _ & _ & _ & _ & _ & HL).
+    assert (LS : forall id, (prog_defmap LU.prog) ! id <> None -> exists b, Genv.find_symbol (lp_ge lp) id = Some b)
+      by exact (SfRow.lu_sym lp H12).
+    destruct (LS LU._sDelayedWarpOp ltac:(intros E; vm_compute in E; discriminate E)) as (bo & Hbo).
+    destruct (LS LU._sSourceWarpNodeId ltac:(intros E; vm_compute in E; discriminate E)) as (bs & Hbs).
+    apply (hole_keep lp bm Hbm LtwFrame.ltw_ws ltw_ws_ok m m' _ _ t vr Hw Hev).
+    - intros gp HM HC. constructor; [apply vok_mk_ptr; exact (closed_mapped_flat _ _ _ HC HM) |].
+      constructor; [constructor | constructor].
+    - exact (LtwFrame.ltw_frame lp H12 bm m _ t m' vr Hcall).
+    - exact (LtwAudio.ltw_ai lp H12 bm (SfRow.NLm lp bm Hbm) m _ t m' vr Hcall
+               (proj1 (aud_w_eq _ m) (lvl_w_aud _ m HL))).
+    - exact (LtwFrame.ltw_warp_w lp H12 bm bo bs Hbm Hbo Hbs m (Int.repr 18) t m' vr
+               (or_introl eq_refl) Hcall (proj1 (proj2 (proj2 HL)))).
+  Qed.
+End CALLS.
