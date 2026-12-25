@@ -765,8 +765,8 @@ Section RK.
         by (intros b ofs k p Hb Hp; exact (PM b ofs k p Hb Hp)).
       assert (Hld : keepR (rl ++ rgl) m m').
       { intros ch b z _ Nr. apply LHb.
-        - intros ->. apply (wreg_off _ _ _ _ Nr). apply rblk_app_l. exists mo. unfold rl. cbn [ff_rl map rregs In]. auto 25.
-        - intros ->. apply (wreg_off _ _ _ _ Nr). apply rblk_app_l. exists Ptrofs.zero. unfold rl. cbn [ff_rl map rregs In]. auto 25.
+        - intros ->. apply (wreg_off _ _ _ _ Nr). apply rblk_app_l. exact (ffw_wregF_bo _ _ _ _ FWF).
+        - intros ->. apply (wreg_off _ _ _ _ Nr). apply rblk_app_l. exact (ffw_wregF_bm _ _ _ _ FWF).
         - intros Hr. apply (wreg_off _ _ _ _ Nr). apply rblk_app_r. exact (rgl_wreg b Hr). }
       assert (W1 : Wff G m gp SZ_SURFACE (rl ++ rgl))
         by (apply Wff_rgl; [intros b Hb; exact (proj2 (RGa b Hb)) | exact W]).
@@ -813,8 +813,8 @@ Section RK.
         by (intros b ofs k p Hb Hp; exact (PM b ofs k p Hb Hp)).
       assert (Hld : keepR (rl ++ rgl) m m').
       { intros ch b z _ Nr. apply LHb.
-        - intros ->. apply (wreg_off _ _ _ _ Nr). apply rblk_app_l. exists mo. unfold rl. cbn [ff_rl map rregs In]. auto 25.
-        - intros ->. apply (wreg_off _ _ _ _ Nr). apply rblk_app_l. exists Ptrofs.zero. unfold rl. cbn [ff_rl map rregs In]. auto 25.
+        - intros ->. apply (wreg_off _ _ _ _ Nr). apply rblk_app_l. exact (ffw_wregF_bo _ _ _ _ FWF).
+        - intros ->. apply (wreg_off _ _ _ _ Nr). apply rblk_app_l. exact (ffw_wregF_bm _ _ _ _ FWF).
         - intros Hr. apply (wreg_off _ _ _ _ Nr). apply rblk_app_r. exact (rgl_wreg b Hr). }
       assert (W1 : Wff G m gp SZ_SURFACE (rl ++ rgl))
         by (apply Wff_rgl; [intros b Hb; exact (proj2 (RGa b Hb)) | exact W]).
@@ -878,7 +878,7 @@ Section RK.
         intros sb so Hl0 Esb. subst sb.
         change FFW_FLOOR with FLOOR_OFF in Lf. rewrite Hl0 in Lf. injection Lf as <-.
         destruct Wf as [(b & o & E & _ & _ & _ & Nr) | E]; [| exfalso; congruence]. injection E as <- _.
-        apply (wreg_off _ _ _ _ Nr). exists Ptrofs.zero. cbn [ff_rl map rregs In]. auto. }
+        apply (wreg_off _ _ _ _ Nr). exact (ffw_wregF_bm _ _ _ _ FWF). }
       split; [exact (k_hic Hh) |]. split; [exact (k_worldc Hw Hmo RSA SNB Co) |].
       split; [exact (k_mobjc Hmo) |].
       split; [exact (k_ffw Hf) |]. split; [exact (k_usedc Hu) |].
@@ -902,7 +902,7 @@ Section RK.
         intros sb so Hl0 Esb. subst sb.
         change FFW_FLOOR with FLOOR_OFF in Lf. rewrite Hl0 in Lf. injection Lf as <-.
         destruct Wf as [(b & o & E & _ & _ & _ & Nr) | E]; [| exfalso; congruence]. injection E as <- _.
-        apply (wreg_off _ _ _ _ Nr). exists Ptrofs.zero. cbn [ff_rl map rregs In]. auto. }
+        apply (wreg_off _ _ _ _ Nr). exact (ffw_wregF_bm _ _ _ _ FWF). }
       split; [exact (k_hic Hh) |]. split; [exact (k_worldc Hw Hmo RSA SNB Co) |].
       split; [exact (k_mobjc Hmo) |].
       split; [exact (k_ffw Hf) |]. split; [exact (k_usedc Hu) |].

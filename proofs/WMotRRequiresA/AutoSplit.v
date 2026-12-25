@@ -262,15 +262,14 @@ Section AutSplitS.
   Proof.
     intros m (_ & EX & _).
     ffw_unpack EX.
-    pose proof (ffw_rlF_bm _ _ _ _ FWF) as Rb. ffw_simpl_in Rb.
     split; [| split].
     - intros bo' oo' Hl. change MARIOOBJ_OFF with FFW_OBJ in Hl. rewrite Lo in Hl.
       injection Hl as <- _. exact D1.
     - intros sb so Hl ->.
       change FLOOR_OFF with FFW_FLOOR in Hl. rewrite Lf in Hl. injection Hl as ->.
-      destruct Wf as [(b' & o' & E & _ & _ & _ & Nr) | E]; [injection E as <- _; exact (Nr Rb) | congruence].
+      destruct Wf as [(b' & o' & E & _ & _ & _ & Nr) | E]; [injection E as <- _; exact (ffw_roffF_bm _ _ _ _ _ _ _ FWF Nr eq_refl) | congruence].
     - intros bc oc Hl ->. rewrite Lc in Hl. injection Hl as ->.
-      destruct Wc as (b' & o' & E & _ & _ & _ & Nr). injection E as <- _. exact (Nr Rb).
+      destruct Wc as (b' & o' & E & _ & _ & _ & Nr). injection E as <- _. exact (ffw_roffF_bm _ _ _ _ _ _ _ FWF Nr eq_refl).
   Qed.
 
   (* ---- THE STORE m->quicksandDepth = 0.0f keeps everything ---- *)

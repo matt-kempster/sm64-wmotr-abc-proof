@@ -722,11 +722,11 @@ Section PR.
       assert (NR : forall b z n, roff rl b z n -> b <> bm /\ b <> bsr /\ b <> bsrc
                      /\ forall mb mo, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr mb mo) -> b <> mb).
       { intros b z n Hn. split; [| split; [| split]]; [intros ->; apply (wreg_off _ _ _ _ Hn) .. |].
-        - exists Ptrofs.zero; unfold rl; cbn [ff_rl map rregs In]; auto 25.
+        - exact (ffw_wregF_bm _ _ _ _ FWF).
         - exact R1.
         - exact R2.
         - intros mb mo Hl ->. change MARIOOBJ_OFF with FFW_OBJ in Hl. rewrite Lo in Hl.
-          injection Hl as <- <-. apply (wreg_off _ _ _ _ Hn). exists oo. unfold rl. cbn [ff_rl map rregs In]. auto 25. }
+          injection Hl as <- <-. apply (wreg_off _ _ _ _ Hn). exact (ffw_wregF_bo _ _ _ _ FWF). }
       split; [| split].
       - intros bo' oo' Hl. change MARIOOBJ_OFF with FFW_OBJ in Hl. rewrite Lo in Hl. injection Hl as <- _.
         split; [exact D1 | split; [exact (not_eq_sym X1o) | exact (not_eq_sym X2o)]].
@@ -784,8 +784,8 @@ Section PR.
       assert (Lo' : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr bo oo)) by exact Lo.
       assert (NR : forall b z n, roff rl b z n -> b <> bm /\ b <> bsr /\ b <> bsrc /\ b <> bo).
       { intros b z n Hn. split; [| split; [| split]]; intros ->; apply (wreg_off _ _ _ _ Hn);
-          [exists Ptrofs.zero; unfold rl; cbn [ff_rl map rregs In]; auto 25 | exact R1 | exact R2
-          | exists oo; unfold rl; cbn [ff_rl map rregs In]; auto 25]. }
+          [exact (ffw_wregF_bm _ _ _ _ FWF) | exact R1 | exact R2
+          | exact (ffw_wregF_bo _ _ _ _ FWF) 25]. }
       assert (NBo : bo <> bm /\ bo <> bsr /\ bo <> bsrc).
       { split; [exact D1 | split; [exact (not_eq_sym X1o) | exact (not_eq_sym X2o)]]. }
       destruct NBo as (O1 & O2 & O3).
@@ -973,11 +973,11 @@ Section PR.
       - exact NB.
       - intros b ofs k p _ Hp. exact (PM b ofs k p Hp).
       - intros ch b z _ Hr. apply LHz; [intros ->; apply (wreg_off _ _ _ _ Hr) .. |].
-        + exists Ptrofs.zero; cbn [ff_rl map rregs In]; auto 25.
+        + exact (ffw_wregF_bm _ _ _ _ FWF).
         + exact R1.
         + exact R2.
         + apply ozp_ne. intros mb mo Hl ->. rewrite Lo' in Hl. injection Hl as <- <-.
-          apply (wreg_off _ _ _ _ Hr). exists oo. cbn [ff_rl map rregs In]. auto 25.
+          apply (wreg_off _ _ _ _ Hr). exact (ffw_wregF_bo _ _ _ _ FWF).
       - hm. reflexivity.
       - rewrite (LD Mint32 ab 0 N1 N2 (or_introl Nab) (ozp_ob ab 0 _ N1 (Zab _ _))). reflexivity.
       - rewrite (LD Mint32 ab 8 N1 N2 (or_introl Nab) (ozp_ob ab 8 _ N1 (Zab _ _))). reflexivity.

@@ -195,8 +195,8 @@ Section MK.
       match type of W with Wff _ _ _ _ ?rl0 => set (rl := rl0) in * end.
       assert (NR : forall b z n, roff rl b z n -> b <> bm /\ b <> pb).
       { intros b z n Hn. split.
-        - intros ->. apply (wreg_off _ _ _ _ Hn). exists Ptrofs.zero. unfold rl. cbn [ff_rl map rregs In]. auto 25.
-        - intros ->. apply (wreg_off _ _ _ _ Hn). exists oo0. unfold rl. cbn [ff_rl map rregs In]. auto 25. }
+        - intros ->. apply (wreg_off _ _ _ _ Hn). exact (ffw_wregF_bm _ _ _ _ FWF).
+        - intros ->. apply (wreg_off _ _ _ _ Hn). exact (ffw_wregF_bo _ _ _ _ FWF). }
       split.
       - intros sb so Hl. change FLOOR_OFF with FFW_FLOOR in Hl. pose proof (Spl sb so Hl) as P.
         rewrite Lf in Hl. injection Hl as ->.
@@ -217,8 +217,8 @@ Section MK.
       match type of W with Wff _ _ _ _ ?rl0 => set (rl := rl0) in * end.
       assert (NR : forall b z n, roff (rl ++ HoleX.xgl lp XGL) b z n -> b <> bm /\ b <> pb /\ ~ cg b).
       { intros b z n Hn. split; [| split].
-        - intros ->. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_l. exists Ptrofs.zero. unfold rl. cbn [ff_rl map rregs In]. auto 25.
-        - intros ->. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_l. exists oo0. unfold rl. cbn [ff_rl map rregs In]. auto 25.
+        - intros ->. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_l. exact (ffw_wregF_bm _ _ _ _ FWF).
+        - intros ->. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_l. exact (ffw_wregF_bo _ _ _ _ FWF).
         - intros X. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_r. exact (HoleX.xgl_wreg lp XGL b X). }
       pose proof (Mem.unchanged_on_nextblock _ _ _ (proj1 HI)) as NB.
       assert (Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p)
@@ -354,8 +354,8 @@ Section MK.
       match type of W with Wff _ _ _ _ ?rl0 => set (rl := rl0) in * end.
       assert (NR : forall b z n, roff (rl ++ HoleX.xgl lp XGL) b z n -> b <> bm /\ b <> pb /\ ~ cg b).
       { intros b z n Hn. split; [| split].
-        - intros ->. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_l. exists Ptrofs.zero. unfold rl. cbn [ff_rl map rregs In]. auto 25.
-        - intros ->. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_l. exists oo0. unfold rl. cbn [ff_rl map rregs In]. auto 25.
+        - intros ->. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_l. exact (ffw_wregF_bm _ _ _ _ FWF).
+        - intros ->. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_l. exact (ffw_wregF_bo _ _ _ _ FWF).
         - intros X. apply (wreg_off _ _ _ _ Hn). apply HoleX.hx_app_r. exact (HoleX.xgl_wreg lp XGL b X). }
       pose proof (Mem.unchanged_on_nextblock _ _ _ (proj1 HI)) as NB.
       assert (Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p)

@@ -263,7 +263,7 @@ Proof.
   assert (WW : forall p v n, den G m E p = Some v -> wblk m RL0 v n ->
             fact_holds G (R0P G) m (ufP G m gp) E (Fworld p n)).
   { intros p v n D (b & o & -> & Hp & Hn & Ho & Hr). cbn [fact_holds]. exists b, o.
-    split; [reflexivity |]. split; [exact Hp |]. split; [exact Hn |]. split; [exact Ho |].
+    split; [exact D |]. split; [exact Hp |]. split; [exact Hn |]. split; [exact Ho |].
     intros r sz Hs. apply (r0_off G (R0P G) m E r sz b _ _ Hs). rewrite RL. apply RLo. exact Hr. }
   assert (DI : forall o ch, den G m E (Sinit RM o ch) = Mem.load ch m bm o).
   { intros o ch. unfold E; cbn [den]; epl. rewrite Ptrofs.unsigned_zero, Z.add_0_l. reflexivity. }

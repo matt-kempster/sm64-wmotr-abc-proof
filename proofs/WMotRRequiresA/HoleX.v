@@ -346,9 +346,9 @@ Section HX.
       match type of W with Wff _ _ _ _ ?rl0 => set (rl := rl0) in * end.
       assert (NR : forall b z n, roff rl b z n -> b <> bm /\ ~ xsym lp b /\ b <> ob).
       { intros b z n Hn. split; [| split].
-        - intros ->. apply (wreg_off _ _ _ _ Hn). exists Ptrofs.zero. unfold rl. cbn [ff_rl map rregs In]. auto 25.
+        - intros ->. apply (wreg_off _ _ _ _ Hn). exact (ffw_wregF_bm _ _ _ _ FWF).
         - intros X. apply (wreg_off _ _ _ _ Hn). pose proof (xsym_ffw lp bm b m _ X FWF) as (R & _). ffw_simpl_in R. exact R.
-        - intros ->. apply (wreg_off _ _ _ _ Hn). exists oo0. unfold rl. cbn [ff_rl map rregs In]. auto 25. }
+        - intros ->. apply (wreg_off _ _ _ _ Hn). exact (ffw_wregF_bo _ _ _ _ FWF). }
       assert (Sf : forall sb z n, Ple (Genv.genv_next ge) sb -> roff rl sb z n ->
                 sb <> bm /\ ~ chg sb /\ sb <> ob).
       { intros sb z n P Hn. destruct (NR sb _ _ Hn) as (A & B & C). split; [exact A |]. split; [| exact C].
@@ -404,11 +404,11 @@ Section HX.
       match type of W with Wff _ _ _ _ ?rl0 => set (rl := rl0) in * end.
       assert (NR : forall b z n, roff (rl ++ xgl) b z n -> b <> bm /\ ~ chg b /\ b <> ob).
       { intros b z n Hn. split; [| split].
-        - intros ->. apply (wreg_off _ _ _ _ Hn). apply hx_app_l. exists Ptrofs.zero. unfold rl. cbn [ff_rl map rregs In]. auto 25.
+        - intros ->. apply (wreg_off _ _ _ _ Hn). apply hx_app_l. exact (ffw_wregF_bm _ _ _ _ FWF).
         - intros [X | X].
           + apply (wreg_off _ _ _ _ Hn). apply hx_app_l. pose proof (xsym_ffw lp bm b m _ X FWF) as (R & _). ffw_simpl_in R. exact R.
           + apply (wreg_off _ _ _ _ Hn). apply hx_app_r. exact (xgl_wreg b X).
-        - intros ->. apply (wreg_off _ _ _ _ Hn). apply hx_app_l. exists oo0. unfold rl. cbn [ff_rl map rregs In]. auto 25. }
+        - intros ->. apply (wreg_off _ _ _ _ Hn). apply hx_app_l. exact (ffw_wregF_bo _ _ _ _ FWF). }
       assert (Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p)
         by (intros b ofs k p _ Hp; exact (PM b ofs k p Hp)).
       assert (Hld : keepR (rl ++ xgl) m m').
@@ -571,11 +571,11 @@ Section HX.
       match type of W with Wff _ _ _ _ ?rl0 => set (rl := rl0) in * end.
       assert (NR : forall b z n, roff (rl ++ xgl) b z n -> b <> bm /\ ~ chg b /\ b <> ob).
       { intros b z n Hn. split; [| split].
-        - intros ->. apply (wreg_off _ _ _ _ Hn). apply hx_app_l. exists Ptrofs.zero. unfold rl. cbn [ff_rl map rregs In]. auto 25.
+        - intros ->. apply (wreg_off _ _ _ _ Hn). apply hx_app_l. exact (ffw_wregF_bm _ _ _ _ FWF).
         - intros [X | X].
           + apply (wreg_off _ _ _ _ Hn). apply hx_app_l. pose proof (xsym_ffw lp bm b m _ X FWF) as (R & _). ffw_simpl_in R. exact R.
           + apply (wreg_off _ _ _ _ Hn). apply hx_app_r. exact (xgl_wreg b X).
-        - intros ->. apply (wreg_off _ _ _ _ Hn). apply hx_app_l. exists oo0. unfold rl. cbn [ff_rl map rregs In]. auto 25. }
+        - intros ->. apply (wreg_off _ _ _ _ Hn). apply hx_app_l. exact (ffw_wregF_bo _ _ _ _ FWF). }
       assert (Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p)
         by (intros b ofs k p _ Hp; exact (PM b ofs k p Hp)).
       assert (Hld : keepR (rl ++ xgl) m m').

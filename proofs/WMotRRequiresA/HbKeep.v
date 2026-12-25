@@ -761,7 +761,7 @@ Section MK.
     assert (Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p)
       by (intros b ofs k p Hb Hp; exact (PM b ofs k p Hb Hp)).
     assert (Hld : keepR rl m m').
-    { intros ch b z _ Nr. apply mLb. intros ->. apply (wreg_off _ _ _ _ Nr). exists mo. unfold rl. cbn [ff_rl map rregs In]. auto 25. }
+    { intros ch b z _ Nr. apply mLb. intros ->. apply (wreg_off _ _ _ _ Nr). exact (ffw_wregF_bo _ _ _ _ FWF). }
     destruct (CL gp HC Gmb HS) as (gp' & Hg & HC').
     assert (W2 : Wff G m' gp' SZ_SURFACE rl) by exact (Wff_keep2 G m m' rl NB Hperm Hld gp gp' Hg W).
     apply (ffw_rebuild_ch G bm m m' _ gp' FWF (Ple_trans _ _ _ Hgn NB) NB Hg HC'); ffw_simpl.
@@ -796,7 +796,7 @@ Section MK.
     assert (Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p)
       by (intros b ofs k p Hb Hp; exact (PM b ofs k p Hb Hp)).
     assert (Hld : keepR rl m m').
-    { intros ch b z _ Nr. apply mLb. intros ->. apply (wreg_off _ _ _ _ Nr). exists mo. unfold rl. cbn [ff_rl map rregs In]. auto 25. }
+    { intros ch b z _ Nr. apply mLb. intros ->. apply (wreg_off _ _ _ _ Nr). exact (ffw_wregF_bo _ _ _ _ FWF). }
     assert (NT : forall id b, Genv.find_symbol G id = Some b -> b <> btab)
       by (intros id b H; exact (proj1 (Sy id b H))).
     pose proof (AnimKeep.tab_roff G bm m _ _ _ _ _ FWF B) as Ntab. ffw_simpl_in Ntab.

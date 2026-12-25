@@ -320,7 +320,7 @@ Proof.
             wblk m (ff_rl bm bo oo bfi bmiss bcalls ab bt ot biom bmq brm blk bpc bsr bsrc bsms bbs bfa) v n ->
             fact_holds G (R0F G) m (ufF G m gp) E (Fworld p n)).
   { intros p v n D (b & o & -> & Hp & Hn & Ho & Hr). cbn [fact_holds]. exists b, o.
-    split; [reflexivity |]. split; [exact Hp |]. split; [exact Hn |]. split; [exact Ho |].
+    split; [exact D |]. split; [exact Hp |]. split; [exact Hn |]. split; [exact Ho |].
     intros r sz Hs. apply (r0_off G (R0F G) m E r sz b _ _ Hs). rewrite RL. exact Hr. }
   assert (DI : forall o ch, den G m E (Sinit RM o ch) = Mem.load ch m bm o).
   { intros o ch. unfold E; cbn [den Eff e_blk e_base]. cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA].

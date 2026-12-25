@@ -457,6 +457,12 @@ Proof. intros d. exists Ptrofs.zero. rewrite ffw_rregs. cbn [In]. auto. Qed.
 Lemma ffw_wreg_bo : forall d, wreg (ff_rl_of bm d) (fw_bo d).
 Proof. intros d. exists (fw_oo d). rewrite ffw_rregs. cbn [In]. auto. Qed.
 
+Lemma ffw_wregF_bm : forall m d, ffw_facts m d -> wreg (ff_rl_of bm d) bm.
+Proof. intros m d _. apply ffw_wreg_bm. Qed.
+
+Lemma ffw_wregF_bo : forall m d, ffw_facts m d -> wreg (ff_rl_of bm d) (fw_bo d).
+Proof. intros m d _. apply ffw_wreg_bo. Qed.
+
 (* ... and off the animation buffer's bytes *)
 Lemma ffw_roff_bt : forall d b z n, roff (ff_rl_of bm d) b z n ->
   b <> fw_bt d \/ Ptrofs.unsigned (fw_ot d) + BUFSZ <= z \/ z + n <= Ptrofs.unsigned (fw_ot d).
