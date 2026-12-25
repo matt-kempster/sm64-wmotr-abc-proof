@@ -20,7 +20,7 @@ From SM64.Proofs Require Import MarioModel.AudioBodies MarioModel.MathGeomGated
   WMotRRequiresA.FpWalk WMotRRequiresA.BodyFrame WMotRRequiresA.UmiFoot WMotRRequiresA.TerrainSound
   WMotRRequiresA.GeoCalls.
 From SM64.Proofs Require MarioModel.MathGeomBodies.
-From SM64.Proofs.WMotRRequiresA Require FfWorld RenderAnim ProRows.
+From SM64.Proofs.WMotRRequiresA Require FfWorld AnimKeep RenderAnim ProRows.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -40,7 +40,7 @@ Hypothesis Nbm : ~ is_static ge bm.
 Hypothesis HC : cenv_has ge.
 Hypothesis Hffl : ffl_pinned ge.
 
-Local Notation WF := (fun m => Wff ge m gp FfWorld.SZ_SURFACE rl).
+Local Notation WF := (fun m => AnimKeep.WffB ge m gp rl).
 
 (* ---------------------------------------------------------------------- *)
 (* 1. find_floor.                                                         *)

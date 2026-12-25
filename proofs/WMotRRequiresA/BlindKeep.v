@@ -192,24 +192,27 @@ Section BK.
   Lemma tab_priv : forall gp rl, Wff G m gp SZ_SURFACE rl -> tab_apart G m b.
   Proof.
     intros gp rl (W1 & W2 & W3 & W4 & W5 & W6 & W7) hd Hh. split.
-    - exact (wf_priv _ hd (W3 hd Hh) (ph_mapped hd Hh)).
+    - exact (wf_priv _ hd (proj1 (W6 hd Hh)) (ph_mapped hd Hh)).
     - intros x o Ho E. subst x. exact (ol_mapped hd _ Ho (ph_mapped hd Hh) b o eq_refl Hgb).
   Qed.
 
   Definition bblk : list (option val) := [Some (Vptr b Ptrofs.zero)].
 
-  Lemma ne_rl : forall rl x, ~ rblk (rl ++ bblk) x -> x <> b.
-  Proof. intros rl x H ->. apply H. exists Ptrofs.zero. apply in_or_app. right. left. reflexivity. Qed.
+  Lemma ne_rl : forall rl x z n, roff (rl ++ bblk) x z n -> x <> b.
+  Proof.
+    intros rl x z n H E. apply (wreg_off _ _ _ _ H). rewrite E.
+    apply (wreg_app_r rl bblk b I). exists Ptrofs.zero. left. reflexivity.
+  Qed.
 
-  Lemma ld_rl : forall rl ch x z, Plt x (Mem.nextblock m) -> ~ rblk (rl ++ bblk) x ->
-    Mem.load ch m' x z = Mem.load ch m x z.
-  Proof. intros rl ch x z Hv Hr. exact (ld_ne ch x z Hv (ne_rl rl x Hr)). Qed.
+  Lemma ld_rl : forall rl, keepR (rl ++ bblk) m m'.
+  Proof. intros rl ch x z Hv Hr. exact (ld_ne ch x z Hv (ne_rl rl x _ _ Hr)). Qed.
 
   (* FfWorld.Wff_keep2 over the regions rl ++ [b], without its permission
      premise on b (a free drops b's): only the globals' permissions are read *)
   Lemma Wff_keep_b : forall rl, Wff G m g SZ_SURFACE (rl ++ bblk) -> Wff G m' g SZ_SURFACE (rl ++ bblk).
   Proof.
-    intros rl (W1 & W2 & W3 & W4 & W5 & W6 & W7).
+    intros rl W. pose proof (Wff_surf _ _ _ _ _ W) as WS.
+    destruct W as (W1 & W2 & W3 & W4 & W5 & W6 & W7).
     set (rl' := rl ++ bblk) in *.
     pose proof (ld_rl rl) as Hld. fold rl' in Hld.
     assert (Hp : forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
@@ -217,55 +220,43 @@ Section BK.
       by (intros id bp Hi Hsy; destruct (W2 id bp Hi Hsy) as (A & B & _); exact (conj A B)).
     assert (OL : forall hd s, part_head G m' hd -> on_list m' hd s -> part_head G m hd /\ on_list m hd s).
     { intros hd s Hh Ho'. pose proof (part_back2 G m m' rl' Hld hd Hp Hh) as Hh0. split; [ exact Hh0 | ].
-      apply (ol_transfer_v m _ hd (W3 hd Hh0) m' s); [ | exact Ho' ].
-      intros x z Hx Hv. apply Hld; [ exact Hv | ]. intros Hr. apply Hx. right. exact Hr. }
+      exact (wf_off_back rl' m m' hd s Hld (W3 hd Hh0) Ho'). }
     split; [| split; [| split; [| split; [| split; [| split]]]]].
     - intros id sz Hi. destruct (W1 id sz Hi) as (x & Hsy & Hr). exists x. split; [ exact Hsy | ].
       exact (cf_range_perm g m m' b Hc Hgb U x 0 sz Cur Writable (mp_sym _ _ Hsy) Hr).
     - intros id bp Hi Hsy. destruct (W2 id bp Hi Hsy) as (A & B & C).
       split; [ exact (Plt_Ple_trans _ _ _ A nb) | split; assumption ].
-    - intros hd Hh. apply (wf_fwd2 m m' rl' nb Hld _ hd); [ | exact (W3 hd (part_back2 G m m' rl' Hld hd Hp Hh)) ].
-      intros x Hx Hr. apply Hx. right. exact Hr.
+    - intros hd Hh. exact (wf_off_keep rl' m m' hd Hld nb (W3 hd (part_back2 G m m' rl' Hld hd Hp Hh))).
     - intros hd s Hh Ho'. destruct (OL hd s Hh Ho') as (Hh0 & Ho0).
       destruct (W4 hd s Hh0 Ho0) as (x & o & -> & Hpl & Hsz & Hr & Hgx).
       exists x, o. split; [ reflexivity | ]. split; [ exact (Plt_Ple_trans _ _ _ Hpl nb) | ].
       split; [ exact Hsz | ]. split; [ exact Hr | exact Hgx ].
     - intros hd x o Hh Ho'. destruct (OL hd _ Hh Ho') as (Hh0 & Ho0).
       destruct (W5 hd x o Hh0 Ho0) as (t & Hl & Hin). exists t. split; [ | exact Hin ].
-      destruct (W4 hd _ Hh0 Ho0) as (x' & o' & E & Hpl & _ & Hr & _). injection E as <- <-.
-      rewrite Hld by assumption. exact Hl.
+      destruct (WS hd _ Hh0 Ho0) as (x' & o' & E & Hpl & _ & Hr). injection E as <- <-.
+      rewrite (Hld _ _ _ Hpl); [ exact Hl | ].
+      apply (roff_sub _ _ _ _ _ _ Hr); unfold SURFB; cbn; lia.
     - intros hd Hh. pose proof (part_back2 G m m' rl' Hld hd Hp Hh) as Hh0. split.
-      + apply (wf_list_mono m' (fun x => (is_static G x \/ rblk rl' x) \/ Plt x (Genv.genv_next G))).
-        * intros x H. right. exact H.
-        * apply (wf_fwd2 m m' rl' nb Hld _ hd); [ intros x Hx Hr; apply Hx; left; right; exact Hr | ].
-          exact (wf_list_or m _ _ hd (W3 hd Hh0) (proj1 (W6 hd Hh0))).
+      + exact (wf_off_list rl' m m' _ _ hd Hld nb (fun x _ H => H) (W3 hd Hh0) (proj1 (W6 hd Hh0))).
       + intros x o Ho'. destruct (OL hd _ Hh Ho') as (_ & Ho0). exact (proj2 (W6 hd Hh0) x o Ho0).
     - destruct W7 as (Wsz & Wdp). split; [ exact Wsz | ].
-      apply (FfComplete.dp_lists_keep G m m' (rblk rl')); [ | | | | exact Wdp ].
-      + intros ch x z Hv Hx. exact (Hld ch x z Hv Hx).
-      + intros bp Hsy. exact (proj1 (proj2 (W2 _ _ (or_introl eq_refl) Hsy))).
-      + intros hd Hh. apply (wf_list_mono m (fun x => is_static G x \/ rblk rl' x)); [ | exact (W3 hd Hh) ].
-        intros x Hr. right. exact Hr.
-      + intros hd x o Hh Hol.
-        destruct (W4 hd _ Hh Hol) as (x' & o' & E & _ & _ & Hr & _). injection E as <- _. exact Hr.
+      exact (dp_lists_keepR G m m' rl' Hld (fun bp Hsy => Hp _ bp (or_introl eq_refl) Hsy) W3 WS Wdp).
   Qed.
 
   Lemma floor_data_b : forall gp rl, Wff G m gp SZ_SURFACE (rl ++ bblk) -> floor_data G m -> floor_data G m'.
   Proof.
-    intros gp rl (W1 & W2 & W3 & W4 & _) FD h (hd & s & xv & zv & Hh & Hol & Hhit).
+    intros gp rl W FD h (hd & s & xv & zv & Hh & Hol & Hhit).
+    pose proof (Wff_surf _ _ _ _ _ W) as WS. destruct W as (_ & W2 & W3 & _).
     set (rl' := rl ++ bblk) in *.
     pose proof (ld_rl rl) as Hld. fold rl' in Hld.
     assert (Hp : forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
               Plt bp (Mem.nextblock m) /\ ~ rblk rl' bp)
       by (intros id bp Hi Hsy; destruct (W2 id bp Hi Hsy) as (A & B & _); exact (conj A B)).
     pose proof (floor_back2 G m m' rl' Hld hd Hp Hh) as Hh0.
-    assert (Hol0 : on_list m hd s).
-    { apply (ol_transfer_v m _ hd (W3 hd (floor_head_part _ _ _ Hh0)) m' s); [ | exact Hol ].
-      intros x z Hx Hv. apply Hld; [ exact Hv | ]. intros Hr. apply Hx. right. exact Hr. }
-    destruct (W4 hd s (floor_head_part _ _ _ Hh0) Hol0) as (x & o & -> & Hpl & _ & Hr & _).
+    pose proof (wf_off_back rl' m m' hd s Hld (W3 hd (floor_head_part _ _ _ Hh0)) Hol) as Hol0.
+    destruct (WS hd s (floor_head_part _ _ _ Hh0) Hol0) as (x & o & -> & Hpl & Ro & Hr).
     apply FD. exists hd, (Vptr x o), xv, zv. split; [ exact Hh0 | ]. split; [ exact Hol0 | ].
-    apply (hit16_transfer m' m x o xv zv h); [ | exact Hhit ].
-    intros ch z. apply Hld; assumption.
+    exact (hit16_same m' m x o xv zv h (same_surf_keep rl' m m' x o Hld Hpl Ro Hr) Hhit).
   Qed.
 
   (* FfWorld.ffw_rebuild, with the new closing injection mapping the
@@ -311,11 +302,10 @@ Section BK.
     pose proof (Wff_regp _ _ (ff_W _ _ _ _ F)) as W0. fold rl in W0.
     assert (Sy : forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp -> bp <> b)
       by (intros id bp _ Hsy E; subst bp; exact (mp_sym _ _ Hsy Hgb)).
-    pose proof (Wff_blk G m g SZ_SURFACE rl b Ptrofs.zero Sy (tab_priv _ _ W0) W0) as W1.
+    pose proof (Wff_blk G m g rl b Ptrofs.zero Sy (tab_priv _ _ W0) W0) as W1.
     pose proof (Wff_keep_b rl W1) as W2.
     apply (ffw_rebuild_g d g F (Ple_trans _ _ _ Hgn nb) Hs (cf_closed g m m' b Hc Hgb U)).
-    - refine (Wff_mono G m' g SZ_SURFACE (rl ++ bblk) rl _ W2).
-      intros x (o & Ho). exists o. apply in_or_app. left. exact Ho.
+    - exact (Wff_app_l G m' g SZ_SURFACE rl bblk I W2).
     - exact (floor_data_b g rl W1 FD).
     - intros ch x z Hr. apply ld. ffw_read_split Hr;
         first [ exact Mbm | exact (mp_sym _ _ (ff_S5 _ _ _ _ F)) | exact (rch _ _ _ _ _ Mbm (ff_Lo _ _ _ _ F)) ].
@@ -329,6 +319,17 @@ Section BK.
     intros A hd W. induction W as [| bn on nx Hv Hav Hl W IH]; intros Hh; [ constructor | ].
     pose proof (Hh bn on eq_refl) as Mb.
     apply wf_cons with nx; [ exact (vb _ Hv) | exact Hav | | ].
+    - cbn [Mem.loadv] in *. rewrite (ld _ _ _ Mb). exact Hl.
+    - apply IH. intros x o ->. cbn [Mem.loadv] in Hl. exact (rch _ _ _ _ _ Mb Hl).
+  Qed.
+
+  (* the by-range form (RegRange.wf_off) *)
+  Lemma wfo_k : forall vs hd, wf_off m vs hd ->
+    (forall x o, hd = Vptr x o -> g x <> None) -> wf_off m' vs hd.
+  Proof.
+    intros vs hd W. induction W as [| bn on nx Hv Hav Hl W IH]; intros Hh; [ constructor | ].
+    pose proof (Hh bn on eq_refl) as Mb.
+    apply wo_cons with nx; [ exact (vb _ Hv) | exact Hav | | ].
     - cbn [Mem.loadv] in *. rewrite (ld _ _ _ Mb). exact Hl.
     - apply IH. intros x o ->. cbn [Mem.loadv] in Hl. exact (rch _ _ _ _ _ Mb Hl).
   Qed.
@@ -351,6 +352,13 @@ Section BK.
   Proof.
     intros x T hd Hh. pose proof (ph_back hd Hh) as Hh0. destruct (T hd Hh0) as (T1 & T2). split.
     - exact (wf_k _ hd T1 (ph_mapped hd Hh0)).
+    - intros y o Ho. exact (T2 y o (ol_back hd _ Ho (ph_mapped hd Hh0))).
+  Qed.
+
+  Lemma part_off_k : forall vs, part_off G m vs -> part_off G m' vs.
+  Proof.
+    intros vs T hd Hh. pose proof (ph_back hd Hh) as Hh0. destruct (T hd Hh0) as (T1 & T2). split.
+    - exact (wfo_k _ hd T1 (ph_mapped hd Hh0)).
     - intros y o Ho. exact (T2 y o (ol_back hd _ Ho (ph_mapped hd Hh0))).
   Qed.
 
@@ -378,7 +386,7 @@ Section BK.
       + destruct GA as (G1 & G2). split.
         * intros o ch z Hin. rewrite Kg. exact (G1 o ch z Hin).
         * intros i Hi. exact (proj1 (cf_perm g m m' b Hc Hgb U bga i Cur Readable Mga) (G2 i Hi)).
-      + exact (tab_k btab TA).
+      + exact (part_off_k _ TA).
       + intros off x o Hoff Hl. rewrite (ld _ _ _ Mbm) in Hl. exact (AC off x o Hoff Hl).
     - intros a La Hin. rewrite (ld _ _ _ Mbm) in La.
       eapply anim_st_keep; [ exact (St a La Hin) | exact (ld _ _ _ Mab) | | ].

@@ -27,7 +27,7 @@ From SM64.Proofs Require Import MarioModel.LinkedTwelve Interp.LinkGenv
   WMotRRequiresA.UmiFoot WMotRRequiresA.GeoFoot WMotRRequiresA.GeoCalls WMotRRequiresA.GeoVals WMotRRequiresA.SquishData.
 From Coq Require Reals Lra.
 From Flocq Require Raux Defs Binary.
-From SM64.Proofs.WMotRRequiresA Require WMotRWorld HeightInvariant CeilHeight FfWorld FrameSplit ProRows RenderAnim LtwFrame
+From SM64.Proofs.WMotRRequiresA Require WMotRWorld HeightInvariant CeilHeight FfWorld AnimKeep FrameSplit ProRows RenderAnim LtwFrame
   TerrainSound UmiSplit.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -240,7 +240,7 @@ Variable rl : list (option val).
 Variable m0 : mem.
 Hypothesis Hsr : forall b, is_static G b -> rblk rl b.
 Hypothesis Hbr : rblk rl bm.
-Hypothesis W0 : Wff G m0 gp FfWorld.SZ_SURFACE rl.
+Hypothesis W0 : AnimKeep.WffB G m0 gp rl.
 Hypothesis SQ : sq_data G m0.
 Hypothesis Vm : Mem.valid_block m0 bm.
 (* Mario's pos[1] and his object's gfx.pos[1] (what the out-of-bounds
@@ -284,7 +284,7 @@ Definition J (m : mem) : Prop := Stp G bm WA m0 m /\ IB m0 m /\ YP m.
 
 Lemma J_v : forall m, J m -> Mem.valid_block m bm.
 Proof. intros m (S & _). exact (stp_valid G bm _ _ _ _ S Vm). Qed.
-Lemma J_w : forall m, J m -> Wff G m gp FfWorld.SZ_SURFACE rl.
+Lemma J_w : forall m, J m -> AnimKeep.WffB G m gp rl.
 Proof. intros m (S & _). exact (stp_wff G bm gp rl Hsr Hbr _ _ _ S W0). Qed.
 
 Lemma stp_ib : forall ws m m', Stp G bm ws m m' -> Mem.valid_block m bm -> off ws 2 2 = true -> IB m m'.
@@ -979,7 +979,7 @@ Definition Fin (m : mem) : Prop :=
 Lemma glob_lt : forall id b, Genv.find_symbol G id = Some b -> ~ Plt b (Genv.genv_next G) -> False.
 Proof. intros id b Hs H. exact (H (Genv.genv_symb_range _ _ Hs)). Qed.
 
-Lemma stp_sk : forall ws m m', Stp G bm ws m m' -> Wff G m gp FfWorld.SZ_SURFACE rl -> sk G m m'.
+Lemma stp_sk : forall ws m m', Stp G bm ws m m' -> AnimKeep.WffB G m gp rl -> sk G m m'.
 Proof.
   intros ws m m' S W. split; [exact (stp_nb G bm _ _ _ S) |]. split.
   - intros id b Hi Hs ch z. destruct (w_part G gp rl m id b W Hi Hs) as (V & N).
@@ -1351,7 +1351,7 @@ Qed.
 (* THE GEOMETRY CALL never sets INPUT_SQUISHED, nor the poison-gas bit *)
 Theorem geo_squish : forall m gp rl y0 g0 ob oo t m' vr,
   (forall b, is_static G b -> rblk rl b) -> rblk rl bm ->
-  Wff G m gp FfWorld.SZ_SURFACE rl -> sq_data G m -> Mem.valid_block m bm ->
+  AnimKeep.WffB G m gp rl -> sq_data G m -> Mem.valid_block m bm ->
   geo_in m y0 g0 ob oo ->
   eval_funcall function_entry2 G m (Internal M.f_update_mario_geometry_inputs)
     [Vptr bm Ptrofs.zero] t m' vr ->
@@ -1391,19 +1391,19 @@ Theorem umi_squish : forall m d y0 g0 ob oo t m' vr,
 Proof.
   intros m d y0 g0 ob oo t m' vr F SQ Hc Hd Gi Hev.
   destruct (UmiSplit.umi_shape lp H12 bm Hbm m t m' vr Hev Hc) as (m1 & t1 & m2 & vr1 & Fp & I & Hg & Suf).
-  set (rl := FfWorld.ff_rl_of bm d).
+  set (rl := AnimKeep.ff_rlB bm d).
   assert (Hsr : forall b, is_static G b -> rblk rl b).
-  { intros b (id & Hin & Hs). apply (FfWorld.ffw_rl_sym G bm m d id b F); [| exact Hs].
+  { intros b (id & Hin & Hs). apply (AnimKeep.ff_rlB_sym G bm m d id b F); [| exact Hs].
     unfold ff_statics in Hin. unfold FfWorld.ffw_reg_ids. cbn [In] in Hin |- *.
     destruct Hin as [<- | [<- | [<- | []]]]; auto. }
-  assert (Hbr : rblk rl bm) by apply FfWorld.ffw_rl_bm.
-  pose proof (FfWorld.ff_W _ _ _ _ F) as W. fold rl in W.
+  assert (Hbr : rblk rl bm) by apply AnimKeep.ff_rlB_bm.
+  pose proof (AnimKeep.WffB_of _ _ _ _ _ (FfWorld.ff_W _ _ _ _ F)) as W. fold rl in W.
   assert (V : Mem.valid_block m bm) by exact (ld_vb _ _ _ _ _ (FfWorld.ff_Lf _ _ _ _ F)).
   pose proof (fpx_stp G bm pre_cells _ _ eq_refl Fp) as S.
   pose proof (stp_wff G bm (FfWorld.fw_gp d) rl Hsr Hbr _ _ _ S W) as W1.
   assert (SQ1 : sq_data G m1)
     by exact (sq_data_keep2 G m m1 rl (FfWorld.fw_gp d)
-                (fun ch b z Hv N => stp_nr G bm rl Hsr Hbr _ _ _ ch b z S Hv N) W SQ).
+                (fun ch b z Hv N => stp_nr G bm rl Hsr Hbr _ _ _ ch b z S Hv N) (proj2 W) (proj1 W) SQ).
   assert (D1 : UmiSplit.dbg_off lp m1).
   { intros b Hs. destruct (dbg_nb lp bm Hbm b Hs) as (Nb & Ns).
     rewrite (stp_ld G bm _ _ _ Mint8signed b 0 S (ld_vb _ _ _ _ _ (Hd b Hs))
@@ -1428,11 +1428,19 @@ Proof.
       + intros (E & _). subst b. exact (glob_lt lp _ _ Hbm H).
       + intros (x & _ & Hx). exact (glob_lt lp _ _ Hx H). }
   destruct (ST St2) as (ST' & IV).
-  split; [| split; [exact K | split; [exact (sk_sq G _ _ _ _ _ K W SQ) | split; [exact IV |]]]].
+  split; [| split; [exact K | split; [exact (sk_sq G _ _ _ _ _ K (proj2 W) SQ) | split; [exact IV |]]]].
   - split; [apply SS, IS; eapply ib_weak; [exact KM_KS | exact I] |].
     split; [apply SA, IA; eapply ib_weak; [exact KM_KA | exact I] |].
     split; [apply ST', IT; eapply ib_weak; [exact KM_KT | exact I] |].
     apply SG, IG; eapply ib_weak; [exact KM_KG | exact I].
-  - exists m1, m2. auto 8.
+  - assert (WR : Wff G m1 (FfWorld.fw_gp d) FfWorld.SZ_SURFACE (FfWorld.ff_rl_of bm d)).
+    { apply (stp_wffR G bm pre_cells m m1 _ _); [| apply FfWorld.ffw_wreg_bm | exact S | exact (FfWorld.ff_W _ _ _ _ F)].
+      intros b (id & Hin & Hsb).
+      assert (Hr : In id FfWorld.ffw_reg_ids).
+      { unfold ff_statics in Hin. unfold FfWorld.ffw_reg_ids. cbn [In] in Hin |- *.
+        destruct Hin as [<- | [<- | [<- | []]]]; auto. }
+      exact (FfWorld.ffw_wreg bm d b (FfWorld.ffw_rl_sym G bm m d id b F Hr Hsb)
+               (proj2 (FfWorld.ffw_reg_apart G bm m d id b F Hr Hsb))). }
+    exists m1, m2. auto 8.
 Qed.
 End TOP.

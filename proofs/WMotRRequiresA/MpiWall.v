@@ -19,7 +19,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameValue RealFrameLinked L
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRWorld NoAActions FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld CollSlots RenderAnim MpiRows MpiVal MpiBreak.
 From SM64.Proofs.WMotRRequiresA Require InteractFoot InteractPole CollWalk ObjLoop.
-From SM64.Proofs.WMotRRequiresA Require FloorList FloorHeight FloorExec WallList WallFind GeoCalls AirXc.
+From SM64.Proofs.WMotRRequiresA Require AnimKeep FloorList FloorHeight FloorExec WallList WallFind GeoCalls AirXc.
 From SM64.Proofs Require AudioBodies MarioModel.MathGeomGated.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -212,7 +212,7 @@ Section MW.
     Variable rl : list (option val).
     Hypothesis Hsr : forall b, FloorList.is_static ge b -> FloorExec.rblk rl b.
     Hypothesis Hbr : FloorExec.rblk rl bm.
-    Hypothesis W : FloorExec.Wff ge m0 gp FfWorld.SZ_SURFACE rl.
+    Hypothesis W : AnimKeep.WffB ge m0 gp rl.
     Notation S0 := (Stp [] m0).
 
     (* find_wall_collisions on a block m0 does not have *)
@@ -494,12 +494,12 @@ Section MW.
                   ltac:(intros v [<- | []]; left; reflexivity)) as HK.
     assert (FD : exists d, FfWorld.ffw_facts ge bm m d) by (destruct FW as (_ & _ & _ & _ & (_ & X & _) & _); exact X).
     destruct FD as (d & F).
-    assert (Hsr : forall b, FloorList.is_static ge b -> FloorExec.rblk (FfWorld.ff_rl_of bm d) b).
-    { intros b (id & Hin & Hs). apply (FfWorld.ffw_rl_sym ge bm m d id b F); [| exact Hs].
+    assert (Hsr : forall b, FloorList.is_static ge b -> FloorExec.rblk (AnimKeep.ff_rlB bm d) b).
+    { intros b (id & Hin & Hs). apply (AnimKeep.ff_rlB_sym ge bm m d id b F); [| exact Hs].
       unfold FloorList.ff_statics in Hin. unfold FfWorld.ffw_reg_ids. cbn [In] in Hin |- *.
       destruct Hin as [<- | [<- | [<- | []]]]; auto. }
-    assert (Hbr : FloorExec.rblk (FfWorld.ff_rl_of bm d) bm) by apply FfWorld.ffw_rl_bm.
-    pose proof (FfWorld.ff_W _ _ _ _ F) as WW.
+    assert (Hbr : FloorExec.rblk (AnimKeep.ff_rlB bm d) bm) by apply AnimKeep.ff_rlB_bm.
+    pose proof (AnimKeep.WffB_of _ _ _ _ _ (FfWorld.ff_W _ _ _ _ F)) as WW.
     assert (Vbm : Mem.valid_block m bm) by exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hbm) G).
     (* the frame: one local, detector *)
     inv Hev.

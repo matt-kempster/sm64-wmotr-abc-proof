@@ -181,5 +181,57 @@ Proof.
 Qed.
 
 
-
 End AK.
+
+(* ---- the regions without the animation buffer ----
+   Code that starts no DMA (the geometry and wall calls, GeoCalls) keeps
+   whole blocks: over the regions other than the buffer, each a block of its
+   own, the world fact is the block form. *)
+Definition WffB (ge : genv) (m : mem) (gp : meminj) (rl : list (option val)) : Prop :=
+  allptr rl /\ Wff ge m gp SZ_SURFACE rl.
+
+Definition ff_rlB (bm : block) (d : ffw_wit) : list (option val) :=
+  map Some [Vptr bm Ptrofs.zero; Vptr (fw_bo d) (fw_oo d); Vptr (fw_bfi d) Ptrofs.zero;
+            Vptr (fw_bmiss d) Ptrofs.zero; Vptr (fw_bcalls d) Ptrofs.zero; Vptr (fw_ab d) Ptrofs.zero;
+            Vptr (fw_biom d) Ptrofs.zero; Vptr (fw_bmq d) Ptrofs.zero; Vptr (fw_brm d) Ptrofs.zero;
+            Vptr (fw_blk d) Ptrofs.zero; Vptr (fw_bpc d) Ptrofs.zero; Vptr (fw_bsr d) Ptrofs.zero;
+            Vptr (fw_bsrc d) Ptrofs.zero; Vptr (fw_bsms d) Ptrofs.zero; Vptr (fw_bbs d) Ptrofs.zero;
+            Vptr (fw_bfa d) Ptrofs.zero].
+
+Lemma ff_rlB_ptr : forall bm d, allptr (ff_rlB bm d).
+Proof.
+  intros bm d v Hin. unfold ff_rlB in Hin. cbn [map In] in Hin.
+  repeat (destruct Hin as [<- | Hin]; [eexists; eexists; reflexivity |]). destruct Hin.
+Qed.
+
+Lemma ff_rlB_rregs : forall bm d x, In x (rregs (ff_rlB bm d)) -> In x (rregs (ff_rl_of bm d)).
+Proof.
+  intros bm d x Hin. rewrite ffw_rregs. cbn [ff_rlB map rregs In] in Hin |- *.
+  repeat (destruct Hin as [<- | Hin]; [auto 25 |]). destruct Hin.
+Qed.
+
+Lemma ff_rlB_blk : forall bm d b, rblk (ff_rl_of bm d) b -> b <> fw_bt d -> rblk (ff_rlB bm d) b.
+Proof.
+  intros bm d b H N. destruct (ffw_wreg bm d b H N) as (o & Hin). rewrite ffw_rregs in Hin. cbn [In] in Hin.
+  exists o. unfold ff_rlB. cbn [map In].
+  repeat (destruct Hin as [E | Hin]; [first [discriminate E | injection E as <- <-; auto 25] |]). destruct Hin.
+Qed.
+
+Lemma ff_rlB_bm : forall bm d, rblk (ff_rlB bm d) bm.
+Proof. intros bm d. exists Ptrofs.zero. left. reflexivity. Qed.
+
+(* a region global's block is among them *)
+Lemma ff_rlB_sym : forall ge bm m d id b, ffw_facts ge bm m d -> In id ffw_reg_ids ->
+  Genv.find_symbol ge id = Some b -> rblk (ff_rlB bm d) b.
+Proof.
+  intros ge bm m d id b F Hr Hs.
+  exact (ff_rlB_blk bm d b (ffw_rl_sym ge bm m d id b F Hr Hs) (proj2 (ffw_reg_apart ge bm m d id b F Hr Hs))).
+Qed.
+
+Lemma WffB_of : forall ge bm m gp d, Wff ge m gp SZ_SURFACE (ff_rl_of bm d) -> WffB ge m gp (ff_rlB bm d).
+Proof.
+  intros ge bm m gp d W. split; [apply ff_rlB_ptr |]. revert W. apply Wff_mono.
+  - intros b H. destruct (allptr_wreg _ b (ff_rlB_ptr bm d) H) as (o & Hin).
+    exists o. exact (regs_in _ _ _ _ (ff_rlB_rregs bm d _ Hin)).
+  - intros b z n H b' o s Hin. exact (H b' o s (ff_rlB_rregs bm d _ Hin)).
+Qed.

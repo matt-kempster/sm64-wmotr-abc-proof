@@ -151,6 +151,13 @@ Qed.
 Lemma allptr_nblk : forall vs b z n, allptr vs -> roff vs b z n -> ~ rblk vs b.
 Proof. intros vs b z n H R Hr. exact (wreg_off _ _ _ _ R (allptr_wreg vs b H Hr)). Qed.
 
+(* over such a list the by-range list fact is the block form *)
+Lemma wf_off_ptr : forall m vs hd, allptr vs -> wf_off m vs hd -> wf_list m (rblk vs) hd.
+Proof.
+  intros m vs hd H W. induction W as [| bn on nx Hv Ho Hl W IH]; [constructor |].
+  apply wf_cons with nx; [exact Hv | exact (allptr_nblk _ _ _ _ H (Ho SN_NEXT (or_introl eq_refl))) | exact Hl | exact IH].
+Qed.
+
 (* a world object: a valid block, its n bytes off the regions (RegRange.roff:
    off every region's block, and off the animation buffer's bytes) *)
 Definition wblk (m : mem) (rl : list (option val)) (v : val) (n : Z) : Prop :=
@@ -752,6 +759,29 @@ Qed.
 
 (* ---- transfer: a memory that agrees with m off the regions rl (what a walk
    of a call over rl leaves: SymExec2.MMg, FfKeep.fk_frame) ---- *)
+
+(* the block forms: loads kept off a set of blocks (the footprints of
+   GeoCalls, GeoVals, MpiWall and ClearKeep) *)
+Lemma ol_transfer_v : forall mb (W : block -> Prop) hd, wf_list mb W hd ->
+    forall M s, (forall b z, ~ W b -> Mem.valid_block mb b -> Mem.load Mint32 M b z = Mem.load Mint32 mb b z) ->
+    on_list M hd s -> on_list mb hd s.
+Proof.
+  intros mb W hd Hw. induction Hw as [| bn on nx Hv Hav Hl Hw IH]; intros M s F OL; inv OL.
+  - apply ol_here. cbn [Mem.loadv] in *. rewrite <- (F _ _ Hav Hv). assumption.
+  - cbn [Mem.loadv] in *.
+    match goal with Hn : Mem.load _ M _ _ = Some ?nx' |- _ =>
+      rewrite (F _ _ Hav Hv) in Hn; rewrite Hl in Hn; injection Hn as <- end.
+    eapply ol_next; [exact Hl | eapply IH; eauto].
+Qed.
+
+Lemma wf_fwd2 : forall m m' rl, Ple (Mem.nextblock m) (Mem.nextblock m') ->
+  (forall ch b z, Plt b (Mem.nextblock m) -> ~ rblk rl b -> Mem.load ch m' b z = Mem.load ch m b z) ->
+  forall (A : block -> Prop) hd, (forall b, ~ A b -> ~ rblk rl b) -> wf_list m A hd -> wf_list m' A hd.
+Proof.
+  intros m m' rl NB L A hd HA W. induction W as [| bn on nx Hv Hav Hl W IH]; [constructor |].
+  apply wf_cons with nx; [exact (Plt_Ple_trans _ _ _ Hv NB) | exact Hav | | exact IH].
+  cbn [Mem.loadv] in *. rewrite (L _ _ _ Hv (HA _ Hav)). exact Hl.
+Qed.
 
 Section KEEP2.
 Variables (m m' : mem) (rl : list (option val)).

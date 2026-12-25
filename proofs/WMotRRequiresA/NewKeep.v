@@ -218,7 +218,7 @@ Section NK.
   Lemma Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p.
   Proof. intros b ofs k p Hb Hp. exact (proj1 (Mem.unchanged_on_perm _ _ _ U b ofs k p I Hb) Hp). Qed.
 
-  Lemma Hld : forall rl ch b z, Plt b (Mem.nextblock m) -> ~ rblk rl b -> Mem.load ch m' b z = Mem.load ch m b z.
+  Lemma Hld : forall rl, keepR rl m m'.
   Proof. intros rl ch b z Hb _. exact (ld_v ch b z Hb). Qed.
 
   (* BlindKeep.ffw_rebuild_g, over the growth *)
@@ -281,6 +281,17 @@ Section NK.
     - apply IH. intros x o ->. cbn [Mem.loadv] in Hl. exact (rch _ _ _ _ _ Mb Hl).
   Qed.
 
+  (* the by-range form (RegRange.wf_off) *)
+  Lemma wfo_k : forall vs hd, wf_off m vs hd ->
+    (forall x o, hd = Vptr x o -> g x <> None) -> wf_off m' vs hd.
+  Proof.
+    intros vs hd W. induction W as [| bn on nx Hv Hav Hl W IH]; intros Hh; [ constructor | ].
+    pose proof (Hh bn on eq_refl) as Mb.
+    apply wo_cons with nx; [ exact (vb _ Hv) | exact Hav | | ].
+    - cbn [Mem.loadv] in *. rewrite (ld _ _ _ Mb). exact Hl.
+    - apply IH. intros x o ->. cbn [Mem.loadv] in Hl. exact (rch _ _ _ _ _ Mb Hl).
+  Qed.
+
   Lemma ol_back : forall hd s, on_list m' hd s -> (forall x o, hd = Vptr x o -> g x <> None) -> on_list m hd s.
   Proof.
     intros hd s OL. induction OL as [bn on s L | bn on nx s L OL IH]; intros Hh;
@@ -299,6 +310,13 @@ Section NK.
   Proof.
     intros x T hd Hh. pose proof (ph_back hd Hh) as Hh0. destruct (T hd Hh0) as (T1 & T2). split.
     - exact (wf_k _ hd T1 (ph_mapped hd Hh0)).
+    - intros y o Ho. exact (T2 y o (ol_back hd _ Ho (ph_mapped hd Hh0))).
+  Qed.
+
+  Lemma part_off_k : forall vs, part_off G m vs -> part_off G m' vs.
+  Proof.
+    intros vs T hd Hh. pose proof (ph_back hd Hh) as Hh0. destruct (T hd Hh0) as (T1 & T2). split.
+    - exact (wfo_k _ hd T1 (ph_mapped hd Hh0)).
     - intros y o Ho. exact (T2 y o (ol_back hd _ Ho (ph_mapped hd Hh0))).
   Qed.
 
@@ -326,7 +344,7 @@ Section NK.
       + destruct GA as (G1 & G2). split.
         * intros o ch z Hin. rewrite Kg. exact (G1 o ch z Hin).
         * intros i Hi. exact (proj1 (pm bga i Cur Readable Mga) (G2 i Hi)).
-      + exact (tab_k btab TA).
+      + exact (part_off_k _ TA).
       + intros off x o Hoff Hl. rewrite (ld _ _ _ Mbm) in Hl. exact (AC off x o Hoff Hl).
     - intros a La Hin. rewrite (ld _ _ _ Mbm) in La.
       eapply anim_st_keep; [ exact (St a La Hin) | exact (ld _ _ _ Mab) | | ].
