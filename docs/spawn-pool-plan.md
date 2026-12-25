@@ -66,26 +66,55 @@ several times needs it only at its entry.
   runs `load_object_collision_model` in the same update, and is freed at the end of the frame.
   Its surfaces name a free slot until the next clear.
 - The next clear is **skipped when time is stopped** (`gTimeStopState & 0x40`). So at a frame
-  boundary only "time stopped implies S1" can be carried, next to `ctr_ok`, which has the same shape.
+  boundary S1 itself cannot be carried.
 
-**What stays OPEN (T1):** no lid is freed in a frame that ends by stopping time (`gTimeStopState & 2`
-set). If it were, a spawn in the stopped frames could take the lid's slot. If Mario stood on the lid,
-`gMarioPlatform` would then name an unrelated, possibly spinning object when time resumes: the stale
-lid hazard in TRUST 0.7, with a longer window. We know of no real state where it happens. By reading,
-the lid finishes opening while Mario is held in the buddy's dialog, far from the lid. Proving T1
-needs a multi-frame fact tying the lid's action to that dialog.
+**T1 (no lid is freed in a frame that ends by stopping time): TRUE in the game, BY READING.** Not a safe clause to
+carry: it needs a clock across the buddy, camera, lid and Mario's dialog. Count from the frame U in which the buddy
+unlocks the cannon (generated constants: `SpinFree.lid_clock_value`):
 
-No case was found where a spawn damages Mario's height or coin #2 by itself.
+| Frame | Lid (both run together) | Buddy and camera |
+|---|---|---|
+| U | | the first dialog's stop is over by the end of U |
+| U+1 | action 0 to 1 | `CUTSCENE_PREPARE_CANNON` starts, 170 frames, never stops time |
+| U+62 | action 1 to 2 | |
+| U+143 | deactivated, surfaces loaded, freed | |
+| U+173 | | second dialog: `cutscene_dialog_start` sets bit 2 (30 frames to spare) |
+
+- From U to U+173 Mario is held in `ACT_READING_NPC_DIALOG` (intangible, state 8). His other actions that stop time
+  (star dance, sign, automatic dialog, save dialog, putting on a cap) cannot run.
+- A red coin star in flight: coin 8 comes before the dialog, its stop starts within 6 frames, the buddy needs 8 to speak.
+  So the stop starts first, freezes him, and is over before U. (`obj_w` excludes it anyway: coin #2 is uncollected.)
+- Cannon already unlocked at entry: the lids go in frame 1. They load only if Mario is within 1000; he enters over 4000
+  away. No stop is set in frame 1.
+
+**S1 can be weakened, and then `sc_free` does not need T1.** `surf_obj_ok` only asks that a named slot has zero
+`oAngleVel`. Call a script a spinner if its own code or its spawner writes `oAngleVel`: `SpinFree.SPIN` (Mario, falling
+snow and leaf, two 1-ups, box triangle). Replace `cls_surf_at` by: **a slot named by a surface is free, or does not run
+a spinner.**
+- Script commands never write `oAngleVel`, and `SPAWN_CHILD` never spawns a spinner (`vm_no_spin`, `vm_children_value`).
+  So `sc_free` keeps only its `usedObj` part (U1) and coin #2's parent.
+- Bulk natives other than the snow / leaf one leave it alone (`SpinFree.bulk_angv`, about real runs).
+- Three native sites spawn spinners (`spin_sites_value`): the box, the pole 1-up spawner, the leaf spawner. They still
+  need S1, but none runs while time is stopped (lists 9, 6, 8: no "unimportant" flag; that flag fact is not carried
+  yet). With time running, the clear has just emptied the partition and S1 holds until the unload.
+
+**FOUND: the box breaks the platform fact even when time never stops.** `gMarioPlatform` is not a surface. If Mario
+stood on the lid when it was freed, the pointer names the free slot. In the next frame the box runs before
+`apply_mario_platform_displacement`; in action 4 it spawns 20 spinning triangles, one can take the slot, and Mario is
+rotated about it. So the box site of `native_res_on` (`bhvExclamationBox`@8) is FALSE over today's invariant (BY READING), T1 or
+not. In the game Mario is in the dialog, about 400 units from the lid. Distance to the box does not help: one is
+about 265 units (level) from that lid, and it reaches action 4 about 8 frames after the hit.
+
+**Clause that would exclude it (H):** while an unlocked lid is past its init, Mario is in the buddy's dialog, near him,
+the buddy is waiting, and the camera clock is at most the lid's clock plus a constant. H gives T1 too.
 
 ## 4. Who asks more, and the STOP rule
 
-- **U1 and S1 appear in two open rows' conclusions:** `native_res_on`, `post_keep`; and in the proved
-  `GsfrKeep.gsfr_pc` (bulk natives) and `PreKeep`, which must then carry them too.
-- For all but `native_res_on` both facts should follow from the footprint. That leaves one row with new content:
-  `native_res_on`. Mario's update must show the pole or cannon he grabs is in a ring and active, and
-  the box and lid must show their loaded surfaces name themselves.
+- **Weakened S1, U1, and the flag fact of the three sites:** two open rows, `native_res_on` and `post_keep`; also the proved
+  `GsfrKeep.gsfr_pc` and `PreKeep`. Within the limit.
+- **H:** the buddy, lid and Mario sites of `native_res_on`, `post_keep`, `Hcam_phi`, and Mario's open action rows
+  (`st_rest_rows`, `sta_cancel_row`, `mov_rest_rows`). More than three, so STOP: a decision is needed.
 - `Hcam_ow_res` is a footprint and is not affected.
-- **T1 would be a new open premise**, which the rules for this task do not allow. Decision needed.
 
 ## 5. The 36 native sites
 
@@ -94,16 +123,17 @@ They need the same spawn step at a C call instead of at opcode 28:
 - `pool_fresh` at the entry gives freshness for every spawn in the function.
 - What remains per site is its own work: child class, footprint, held pointers, values (23 done).
 
-After section 2 alone they are still blocked, on freshness. S1 and U1 are what unblock them.
+After section 2 alone they are still blocked, on freshness. The weakened S1 and U1 unblock all but the three spinner
+sites; the box also needs H.
 
 ## 6. Order
 
 1. Section 2 (THREADED; `coin2_par` not deleted yet). No row asks more. `sc_free` shrinks from "nonempty and
    fresh" to "if nonempty, then fresh". Worth landing alone.
 2. The footprint lemma for U1 and S1, then U1. Needs `ObjWorld.v`, so after the branch changing it.
-3. S1 inside the object stage, and the boundary form.
-4. T1: decide whether to prove it or to carry it as an open row. It would be true as far as we know
-   and much narrower than `sc_free`.
+3. The weakened `cls_surf_at` (section 3), then `sc_free` without its surface part.
+4. S1 inside the object stage, for the three spinner sites only.
+5. Decide on H. Until then the box site cannot be proved; nothing else waits on it.
 
 ## 7. A red coin initialized with no hidden star (design only, nothing threaded)
 

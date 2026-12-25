@@ -25,3 +25,8 @@ and the open native sites that read a writable table):
 - `TabsSine.v`: the surface loader's sine fact from `TABS` (`TabDef.v` and `Tabs.v` are on the spine).
 - `TabsStart.v`: `TABS` at the real start state and after the one real frame.
 - `SqFrame.v`: `sq_data` and the camera's clauses after the one real frame.
+
+Freed cannon lids (`docs/spawn-pool-plan.md`, section 3):
+
+- `SpinFree.v`: bulk natives leave their slot's angle velocities alone (`bulk_angv`); which scripts spin, who
+  spawns them, and the constants of the lid's clock (censuses).
