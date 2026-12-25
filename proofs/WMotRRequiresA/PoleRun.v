@@ -301,7 +301,7 @@ Qed.
 Lemma pc0P_nlt : forall f, In f (pc0P acn G) -> fact_nlt NBP f.
 Proof.
   intros f H. cbn [pc0P app ffacts In] in H.
-  repeat (destruct H as [<- | H]; [cbn; repeat split; try (unfold Plt; cbn; lia); repeat constructor; unfold Plt; cbn; lia |]).
+  repeat (destruct H as [<- | H]; [pc_nlt |]).
   contradiction.
 Qed.
 

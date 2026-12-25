@@ -68,6 +68,12 @@ Qed.
 Lemma roff_whole : forall vs b z n b' o, roff vs b z n -> In (b', o, None) (rregs vs) -> b <> b'.
 Proof. intros vs b z n b' o H Hin E. destruct (H _ _ _ Hin) as [N | []]. congruence. Qed.
 
+(* a block that is a region of its own: no byte of it is off the regions *)
+Definition wreg (vs : list (option val)) (b : block) : Prop := exists o, In (b, o, None) (rregs vs).
+
+Lemma wreg_off : forall vs b z n, roff vs b z n -> ~ wreg vs b.
+Proof. intros vs b z n H (o & Hin). exact (roff_whole _ _ _ _ _ _ H Hin eq_refl). Qed.
+
 Lemma roff_sub : forall vs b z n z' n', roff vs b z n -> z <= z' -> z' + n' <= z + n -> roff vs b z' n'.
 Proof.
   intros vs b z n z' n' H L1 L2 b' o s Hin.
@@ -79,7 +85,7 @@ Qed.
 Definition hd_ptr (vs : list (option val)) : Prop :=
   match vs with Some (Vint _) :: _ => False | _ => True end.
 
-Lemma regs_app : forall vs vs', hd_ptr vs' -> rregs (vs ++ vs') = rregs vs ++ rregs vs'.
+Lemma rregs_app : forall vs vs', hd_ptr vs' -> rregs (vs ++ vs') = rregs vs ++ rregs vs'.
 Proof.
   intros vs vs' H. induction vs as [| v r IH]; [reflexivity |].
   destruct v as [[| | | | | b o] |]; cbn [app rregs]; try exact IH.
@@ -91,10 +97,16 @@ Qed.
 Lemma roff_app : forall vs vs' b z n, hd_ptr vs' ->
   (roff (vs ++ vs') b z n <-> roff vs b z n /\ roff vs' b z n).
 Proof.
-  intros vs vs' b z n H. unfold roff. rewrite (regs_app vs vs' H). split.
+  intros vs vs' b z n H. unfold roff. rewrite (rregs_app vs vs' H). split.
   - intros R. split; intros b' o s Hin; apply (R b' o s); apply in_or_app; auto.
   - intros [R1 R2] b' o s Hin. apply in_app_or in Hin as [Hin | Hin]; [exact (R1 _ _ _ Hin) | exact (R2 _ _ _ Hin)].
 Qed.
+
+Lemma wreg_app_l : forall vs vs' b, hd_ptr vs' -> wreg vs b -> wreg (vs ++ vs') b.
+Proof. intros vs vs' b H (o & Hin). exists o. rewrite (rregs_app vs vs' H). apply in_or_app. left. exact Hin. Qed.
+
+Lemma wreg_app_r : forall vs vs' b, hd_ptr vs' -> wreg vs' b -> wreg (vs ++ vs') b.
+Proof. intros vs vs' b H (o & Hin). exists o. rewrite (rregs_app vs vs' H). apply in_or_app. right. exact Hin. Qed.
 
 (* one ranged region *)
 Lemma roff_rng1 : forall b o k b' z n, 0 <= k <= Int.max_unsigned ->

@@ -49,6 +49,18 @@ Definition anim_cells_kept (m m' : mem) (ab bo : block) (oo : ptrofs) (bt : bloc
   /\ (forall k rel ch v, In k hs_ids -> In (rel, ch, v) (buf_cells k) ->
         Mem.load ch m' bt (Ptrofs.unsigned ot + rel) = Mem.load ch m bt (Ptrofs.unsigned ot + rel)).
 
+(* the DMA table's bytes are off the walk's regions *)
+Lemma tab_roff : forall m d bga bauc btab otab, ffw_facts ge bm m d ->
+  anim_base ge bm m (fw_ab d) bga bauc btab otab (fw_bt d) (fw_ot d) (fw_bo d) (fw_oo d) ->
+  roff (ff_rl_of bm d) btab (Ptrofs.unsigned otab) AnimData.TABSZ.
+Proof.
+  intros m d bga bauc btab otab F (Sab & Sga & Sau & L0 & L8 & Lm & Sy & D1 & D2 & D3 & D4 & D5
+                   & _ & _ & _ & _ & _ & _ & _ & _ & Hbm).
+  apply (ffw_roff_of ge bm m d btab _ _ F); [| congruence | exact D1 |].
+  - intros ->. exact (proj1 (Sy _ _ Hbm) eq_refl).
+  - intros id _ Hs. exact (proj1 (Sy _ _ Hs) eq_refl).
+Qed.
+
 Theorem anim_w_keep : forall m m' d,
   ffw_facts ge bm m d ->
   anim_w ge bm m ->
@@ -76,12 +88,7 @@ Proof.
   change FFW_OBJ with 136 in Lo. rewrite Lo in Lm. injection Lm as <- <-.
   assert (NT : forall id b, Genv.find_symbol ge id = Some b -> b <> btab)
     by (intros id b H; exact (proj1 (Sy id b H))).
-  assert (Ntab : roff (ff_rl_of bm d) btab (Ptrofs.unsigned otab) AnimData.TABSZ).
-  { apply (ffw_roff_of ge bm m d btab _ _ F).
-    - exact (not_eq_sym (NT _ _ Hbm)).
-    - congruence.
-    - exact D1.
-    - intros id _ Hs. exact (NT _ _ Hs eq_refl). }
+  pose proof (tab_roff m d bga bauc btab otab F B) as Ntab.
   assert (Nga : ~ rblk (ff_rl_of bm d) bga).
   { pose proof (proj2 (Sy _ _ Sga)) as Gbt.
     apply (ffw_rl_not_sym ge bm m d _ bga F Sga); [reflexivity | | congruence | congruence].
@@ -106,7 +113,7 @@ Lemma anim_start : forall m d, ffw_facts ge bm m d -> anim_w ge bm m ->
 Proof.
   intros m d F (ab' & bga & bauc & btab & otab & bt' & ot' & mb & mo & B & _).
   pose proof (ff_S5 _ _ _ _ F) as S5. pose proof (ff_Lo _ _ _ _ F) as Lo. pose proof (ff_Lb _ _ _ _ F) as Lb.
-  destruct B as (Sab & Sga & Sau & L0 & L8 & Lm & Sy & D1 & D2 & D3 & D4 & D5
+  pose proof B as (Sab & Sga & Sau & L0 & L8 & Lm & Sy & D1 & D2 & D3 & D4 & D5
                    & Zt & _ & _ & _ & T & _ & _ & _ & Hbm).
   assert (ab' = fw_ab d) by congruence. subst ab'.
   rewrite Lb in L8. injection L8 as <- <-.
@@ -116,9 +123,7 @@ Proof.
   - destruct T as (T1 & _). eapply Mem.valid_access_valid_block.
     eapply Mem.valid_access_implies; [eapply Mem.load_valid_access; exact T1 | constructor].
   - split; [vm_compute; discriminate |]. split; [exact Zt |].
-    apply (ffw_roff_of ge bm m d btab _ _ F); [| congruence | exact D1 |].
-    + intros ->. exact (proj1 (Sy _ _ Hbm) eq_refl).
-    + intros id _ Hs. exact (proj1 (Sy _ _ Hs) eq_refl).
+    exact (tab_roff m d bga bauc btab otab F B).
 Qed.
 
 (* the two globals are not Mario's state block *)

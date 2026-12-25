@@ -47,6 +47,22 @@ Proof.
   destruct (pooled z); cbn [map den]; rewrite HB, HO; reflexivity.
 Qed.
 
+Lemma wargs_nlt : forall n R0, forallb (fun x => Pos.ltb (fst x) n) R0 = true ->
+  Forall (nlt n) (wargs R0).
+Proof.
+  intros n R0 H. apply Forall_forall. intros a Hin. unfold wargs in Hin.
+  apply in_flat_map in Hin as (x & Hx & Ha).
+  pose proof (proj1 (forallb_forall _ _) H x Hx) as L. apply Pos.ltb_lt in L.
+  destruct Ha as [<- | Ha]; [exact L |].
+  destruct (pooled (snd x)); [destruct Ha as [<- | []]; exact I | destruct Ha].
+Qed.
+
+(* a start fact names only the walk's regions: a goal fact_nlt N f *)
+Ltac pc_nlt :=
+  first [ exact (wargs_nlt _ _ eq_refl)
+        | refine (Forall_cons _ _ (wargs_nlt _ _ eq_refl)); cbn; unfold Plt; cbn; lia
+        | cbn; repeat split; try (unfold Plt; cbn; lia); repeat constructor; unfold Plt; cbn; lia ].
+
 Definition is_fact_W (kW : positive) (wa : list sval) (f : fact) : bool :=
   match f with
   | Fuser k a => Pos.eqb k kW && (if list_eq_dec sval_eq a wa then true else false)

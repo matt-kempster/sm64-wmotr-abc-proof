@@ -129,6 +129,28 @@ Definition ff_rl (bm bo : block) (oo : ptrofs) (bfi bmiss bcalls ab bt : block) 
             Vptr bsr Ptrofs.zero; Vptr bsrc Ptrofs.zero; Vptr bsms Ptrofs.zero;
             Vptr bbs Ptrofs.zero; Vptr bfa Ptrofs.zero].
 
+(* a list of pointers only: each names a region of its own block *)
+Definition allptr (vs : list (option val)) : Prop :=
+  forall v, In v vs -> exists b o, v = Some (Vptr b o).
+
+Lemma allptr_hd : forall vs, allptr vs -> hd_ptr vs.
+Proof.
+  intros [| v vs] H; [exact I |]. destruct (H v (or_introl eq_refl)) as (b & o & ->). exact I.
+Qed.
+
+Lemma allptr_wreg : forall vs b, allptr vs -> rblk vs b -> wreg vs b.
+Proof.
+  induction vs as [| v vs IH]; intros b H (o & Hin); [destruct Hin |].
+  assert (H' : allptr vs) by (intros w Hw; exact (H w (or_intror Hw))).
+  destruct (H v (or_introl eq_refl)) as (b1 & o1 & ->). destruct Hin as [E | Hin].
+  - injection E as -> ->. exists o. cbn [rregs]. left. pose proof (allptr_hd vs H') as Hd.
+    destruct vs as [| [[| | | | |] |] ?]; try reflexivity. destruct Hd.
+  - destruct (IH b H' (ex_intro _ o Hin)) as (o' & Ho). exists o'. cbn [rregs]. right. exact Ho.
+Qed.
+
+Lemma allptr_nblk : forall vs b z n, allptr vs -> roff vs b z n -> ~ rblk vs b.
+Proof. intros vs b z n H R Hr. exact (wreg_off _ _ _ _ R (allptr_wreg vs b H Hr)). Qed.
+
 (* a world object: a valid block, its n bytes off the regions (RegRange.roff:
    off every region's block, and off the animation buffer's bytes) *)
 Definition wblk (m : mem) (rl : list (option val)) (v : val) (n : Z) : Prop :=
@@ -397,6 +419,16 @@ Lemma ffw_rregs : forall d, rregs (ff_rl_of bm d) =
    (fw_bsr d, Ptrofs.zero, None); (fw_bsrc d, Ptrofs.zero, None); (fw_bsms d, Ptrofs.zero, None);
    (fw_bbs d, Ptrofs.zero, None); (fw_bfa d, Ptrofs.zero, None)].
 Proof. intros d. reflexivity. Qed.
+
+(* every region but the buffer is a block of its own *)
+Lemma ffw_wreg : forall d b, rblk (ff_rl_of bm d) b -> b <> fw_bt d -> wreg (ff_rl_of bm d) b.
+Proof.
+  intros d b (o & Hin) N. destruct (regs_of _ _ _ Hin) as (s & Hs).
+  exists o. pose proof Hs as Hs'. rewrite ffw_rregs in Hs'. cbn [In] in Hs'.
+  repeat (destruct Hs' as [E | Hs'];
+          [first [injection E as _ _ E; rewrite E; exact Hs | injection E as E _ _; congruence] |]).
+  destruct Hs'.
+Qed.
 
 (* bytes off the regions: neither Mario's state nor his object ... *)
 Lemma ffw_roff_bm : forall d b z n, roff (ff_rl_of bm d) b z n -> b <> bm.
