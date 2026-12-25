@@ -61,7 +61,7 @@ Section HOLE.
   (* the hole: byte offsets within slot k0 *)
   Variable Hole : Z -> Prop.
   Hypothesis HB : forall i, Hole i -> 0 <= i < OW.OSZ.
-  Hypothesis HR : forall a b i, SlotHole.RD a b -> a <= i < b -> ~ Hole i.
+  Hypothesis HR : forall a b i, SlotHole.RDn a b -> a <= i < b -> ~ Hole i.
   Hypothesis HS : forall a b i, SlotHole.SPW a b -> a <= i < b -> ~ Hole i.
 
   Definition CH (g g1 : mem) : Prop :=
@@ -122,11 +122,16 @@ Section HOLE.
   Hypothesis Hring : forall la rs, Genv.find_symbol G OLP._gObjectListArray = Some la ->
     OW.rings g pool la = Some rs -> In k0 (concat rs).
   Hypothesis KT : OW.can_traj G pool g k0 -> OW.can_traj G pool g1 k0.
+  (* bit 0 of the slot's activeFlags kept; the gfx height off the hole at
+     Mario's slot *)
+  Hypothesis KF : SlotHole.fb0 g1 pool (k0 * OW.OSZ) = SlotHole.fb0 g pool (k0 * OW.OSZ).
+  Hypothesis HG : forall gmo, Genv.find_symbol G OLP._gMarioObject = Some gmo ->
+    Mem.load Mint32 g gmo 0 = Some (OW.slot_v pool k0) -> forall i, 36 <= i < 40 -> ~ Hole i.
 
   Lemma h_ow : OW.obj_w G bm g1.
-  Proof using HB HC HP HR HS Hbm_sym Hpool Hring KT.
+  Proof using HB HC HP HR HS Hbm_sym Hpool Hring KT KF.
     pose proof HP as (_ & _ & _ & _ & _ & How).
-    refine (SlotHole.obj_w_hole g g1 G pool k0 h_k KT Hpool bm _ _ _ _ _ _ Hring How).
+    refine (SlotHole.obj_w_hole g g1 G pool k0 h_k KT KF Hpool bm _ _ _ _ _ _ Hring How).
     - intros id b _ Hn Hs. apply (h_sym id b Hs). intros ->. vm_compute in Hn. discriminate Hn.
     - intros Cso Cls. apply (GsfrKeep.surf_obj_own G pool g g1); [ | exact h_dyn | | exact Cls | exact Cso ].
       + intros id b Hin Hs. apply (h_sym id b Hs).
@@ -158,14 +163,14 @@ Section HOLE.
     exists j. split; [ exact Hj | exact (Uj j Hj) ].
   Qed.
 
-  Lemma h_rd : forall ch o z, SlotHole.Slot o -> SlotHole.RD (z - u o) (z - u o + size_chunk ch) ->
+  Lemma h_rd : forall ch o z, SlotHole.Slot o -> SlotHole.RDn (z - u o) (z - u o + size_chunk ch) ->
     Mem.load ch g1 pool z = Mem.load ch g pool z.
   Proof using HB HC HR.
     intros ch o z (j & Hj & Eo) R. apply h_ld. intros _ i Hi Hh. rewrite Eo in R.
     destruct (Z.eq_dec j k0) as [-> | Nj]; [ exact (HR _ _ (i - k0 * OW.OSZ) R ltac:(lia) Hh) | ].
     pose proof (HB _ Hh) as B.
     assert (R' : 0 <= z - j * OW.OSZ /\ z - j * OW.OSZ + size_chunk ch <= OW.OSZ)
-      by (unfold SlotHole.RD, OW.OSZ in *; lia).
+      by (unfold SlotHole.RDn, OW.OSZ in *; lia).
     unfold OW.OSZ in *. nia.
   Qed.
 
@@ -189,14 +194,21 @@ Section HOLE.
     assert (Bpl : bm <> pool)
       by (intros ->; pose proof (Genv.genv_vars_inj _ _ _ Hpool Hbm_sym) as E; vm_compute in E; discriminate E).
     pose proof HC as (_ & NV & NB).
+    assert (LG : forall ch z, 36 <= z - u (Ptrofs.repr (km * OW.OSZ)) -> z - u (Ptrofs.repr (km * OW.OSZ)) + size_chunk ch <= 40 ->
+              Mem.load ch g1 pool z = Mem.load ch g pool z).
+    { intros ch z A B. rewrite (Uj km Rkm) in A, B. apply h_ld. intros _ i Hi Hh. pose proof (HB _ Hh) as B0.
+      destruct (Z.eq_dec km k0) as [E | N].
+      - subst km. exact (HG gmo S5 Lg (i - k0 * OW.OSZ) ltac:(lia) Hh).
+      - unfold OW.OSZ in *. nia. }
     assert (HH : ffw_hh g1 pool (Ptrofs.repr (km * OW.OSZ))).
     { pose proof Hphi as (_ & _ & _ & (_ & EX & _) & _). destruct EX as (dw & FWF).
       pose proof (ff_Lo _ _ _ _ FWF) as Lo. pose proof (ff_HH _ _ _ _ FWF) as (h & Lh & Hh).
       assert (E : Mem.load Mint32 g bm FFW_OBJ = Some (Vptr pool (Ptrofs.repr (km * OW.OSZ)))) by exact Lb.
       rewrite E in Lo. injection Lo as Eb Eo. rewrite <- Eb, <- Eo in Lh.
-      exists h. split; [ | exact Hh ]. rewrite <- Lh. apply (h_rd _ _ _ Smo).
-      unfold SlotHole.RD, FFW_HH. cbn [size_chunk]. lia. }
-    refine (SlotHole.m_all lp bm g g1 pool (Ptrofs.repr (km * OW.OSZ)) Lb Bpl _ _ Smo _ h_rd _ _ _ HH Hphi).
+      exists h. split; [ | exact Hh ]. rewrite <- Lh.
+      first [ apply LG; unfold FFW_HH; cbn [size_chunk]; lia
+            | apply (h_rd _ _ _ Smo); unfold SlotHole.RDn, FFW_HH; cbn [size_chunk]; lia ]. }
+    refine (SlotHole.m_all lp bm g g1 pool (Ptrofs.repr (km * OW.OSZ)) Lb Bpl _ _ Smo _ LG h_rd _ _ _ HH Hphi).
     - rewrite NB. apply Ple_refl.
     - intros b o k p Hb Hp. exact (proj2 (proj1 NV b o k p Hb) Hp).
     - intros ch b z N. exact (h_off ch b z N).
@@ -450,8 +462,8 @@ Proof. vm_compute. reflexivity. Qed.
 
 Definition PreHole (i : Z) : Prop := 336 <= i < 344 \/ 348 <= i < 356 \/ 396 <= i < 400.
 Lemma ph_B : forall i, PreHole i -> 0 <= i < OW.OSZ. Proof. unfold PreHole, OW.OSZ. intros; lia. Qed.
-Lemma ph_R : forall a b i, SlotHole.RD a b -> a <= i < b -> ~ PreHole i.
-Proof. unfold PreHole, SlotHole.RD. intros; lia. Qed.
+Lemma ph_R : forall a b i, SlotHole.RDn a b -> a <= i < b -> ~ PreHole i.
+Proof. unfold PreHole, SlotHole.RDn. intros; lia. Qed.
 Lemma ph_S : forall a b i, SlotHole.SPW a b -> a <= i < b -> ~ PreHole i.
 Proof. unfold PreHole, SlotHole.SPW. intros; lia. Qed.
 
@@ -830,8 +842,14 @@ Section PRE.
       unfold O_POSX, O_POSY, O_POSZ, OW.O_HOMEX, OW.O_HOMEY, OW.O_HOMEZ, RAW_OFF in Hin. cbn [In] in Hin.
       apply (h_k pool k0 PreHole ph_B ph_S g g1 CHg); rewrite ?Sz; unfold SlotHole.SPW, OW.OSZ;
         destruct Hin as [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]; lia. }
+    assert (KF0 : SlotHole.fb0 g1 pool (k0 * OW.OSZ) = SlotHole.fb0 g pool (k0 * OW.OSZ)).
+    { unfold SlotHole.fb0. rewrite (h_ld pool k0 PreHole g g1 CHg); [ reflexivity | ].
+      intros _ i Hi. unfold PreHole, OW.O_FLAGS in *. cbn [size_chunk] in Hi. lia. }
+    assert (HG0 : forall gmo, Genv.find_symbol G OLP._gMarioObject = Some gmo ->
+      Mem.load Mint32 g gmo 0 = Some (OW.slot_v pool k0) -> forall i, 36 <= i < 40 -> ~ PreHole i)
+      by (intros ? _ _ i Hi; unfold PreHole; lia).
     assert (HP1 : Pobjc g1) by exact (hole_pc lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym pool k0 Hpool Hk0 PreHole ph_B ph_R ph_S
-      g g1 CHg HP (fun la rs => Xr g la rs HX) KT).
+      g g1 CHg HP (fun la rs => Xr g la rs HX) KT KF0 HG0).
     apply ObjInv.inve_inv. split; [ exact Est | split; [ exact H14 | split; [ | split; [ exact Hc1 | ] ] ] ].
     - rewrite (proj2 (proj2 CHm)). exact Hn.
     - exists g1. split; [ | exact Hgr1 ].
