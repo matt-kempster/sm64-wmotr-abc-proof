@@ -463,7 +463,7 @@ Proof.
     unfold E in H; cbn [Eff e_blk e_base] in H; cbn [Pos.eqb RM RO RBUF] in H. exact H. }
   assert (CL : forall o ch, In (RLD, o, ch) (fk_same RM RO RLD) -> Mem.load ch m' ab o = Mem.load ch m ab o).
   { intros o ch Hin. pose proof (FC _ _ _ Hin) as H. unfold addr in H. rewrite BL1, BL2 in H.
-    unfold E in H; cbn [Eff e_blk e_base] in H; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD] in H.
+    unfold E in H; cbn [Eff e_blk e_base] in H; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF] in H.
     rewrite Ptrofs.unsigned_zero, Z.add_0_l in H. exact H. }
   (* the frame *)
   assert (OFF : keepR RL0 m m').

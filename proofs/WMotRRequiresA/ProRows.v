@@ -785,7 +785,7 @@ Section PR.
       assert (NR : forall b z n, roff rl b z n -> b <> bm /\ b <> bsr /\ b <> bsrc /\ b <> bo).
       { intros b z n Hn. split; [| split; [| split]]; intros ->; apply (wreg_off _ _ _ _ Hn);
           [exact (ffw_wregF_bm _ _ _ _ FWF) | exact R1 | exact R2
-          | exact (ffw_wregF_bo _ _ _ _ FWF) 25]. }
+          | exact (ffw_wregF_bo _ _ _ _ FWF)]. }
       assert (NBo : bo <> bm /\ bo <> bsr /\ bo <> bsrc).
       { split; [exact D1 | split; [exact (not_eq_sym X1o) | exact (not_eq_sym X2o)]]. }
       destruct NBo as (O1 & O2 & O3).
