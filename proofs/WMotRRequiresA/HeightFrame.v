@@ -73,13 +73,13 @@ From SM64.Proofs Require SpawnBodies CameraBodies.
 From SM64.Proofs Require Import NoAImpliesNoFlyLinked NoAImpliesNoFlyTwelve.
 From SM64.Proofs Require Import FrameCalls FrameSplit AirSplit AutoSplit.
 From SM64.Proofs.WMotRRequiresA Require Import ProRows NaSplit.
-From SM64.Proofs.WMotRRequiresA Require MovLeaves StatLeaves.
+From SM64.Proofs.WMotRRequiresA Require MovLeaves StatLeaves IntLeaves.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld FfRow AhwRow KbRow FpuFloor ExtInert.
 From SM64.Proofs.WMotRRequiresA Require PoleXc PoleCasesT LsContract AudioInv.
 From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld PlatformKeep PollFlank.
 From SM64.Proofs.WMotRRequiresA Require LevelGvars LevelFlank LevelKeep PollKeep MidKeep CamRows MplatKeep ClearKeep ObjStores.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjWorld ObjLoop ObjStepSplit BhvVM UnloadKeep UnloadRows UnloadPc UnloadSi.
-From SM64.Proofs.WMotRRequiresA Require CollWalk DebugKeep BlindKeep BhvStep ObjStep SpawnRow StarLink.
+From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep SpawnRow NvTab StarLink.
 From SM64.Generated Require object_list_processor area platform_displacement.
 From SM64.Proofs Require OsDmaFloor LptBody ObjExtBodies UpdateCameraBody.
 From SM64.Proofs Require Import HeightInvariant HeightBudgetArith HeightMoveCatalog WMotRLevel
@@ -312,9 +312,13 @@ Section HeightFrame.
   (* THE HOLE: what the objects phase may assume of each real
      execute_mario_action it reaches (bhv_mario_update, from Mario's
      object's script).  Filled below by GOAL 1's frame (Hframe_action) and
-     the crux (Hseg_action_phi): mario_hole_filled. *)
+     the crux (Hseg_action_phi): mario_hole_filled.
+     2026-12-24: it also asks that Mario's collided list holds pool slots
+     (CollSlots; without it the mario_process_interactions row was false).
+     Its consumers run it from Pobj, whose object world has the fact
+     (CollWalk.coll_slots_obj_w). *)
   Definition mario_hole : Prop :=
-    forall m m', mem_ok m -> Phi m -> a_down_real bm m = false ->
+    forall m m', mem_ok m -> Phi m -> a_down_real bm m = false -> CollSlots.coll_slots bm m ->
       execute_mario_action_step_lp lp m m' -> mem_ok m' /\ Phi m'.
 
   (* the link facts ObjPhase.objects_keep reads (PROVED in HeightLinked12:
@@ -420,7 +424,7 @@ Section HeightFrame.
      brick T2; launches reset Pot to floor + budget; attach via the
      find_floor value contract). *)
   Hypothesis Hseg_action_phi :
-    forall m m', mem_ok m -> Phi m -> a_down_real bm m = false ->
+    forall m m', mem_ok m -> Phi m -> a_down_real bm m = false -> CollSlots.coll_slots bm m ->
                  execute_mario_action_step_lp lp m m' -> Phi m'.
 
   (* OPEN (immediate once Phi is defined): the invariant bounds the height. *)
@@ -538,8 +542,8 @@ Section HeightFrame.
   (* THE HOLE, filled: GOAL 1's frame and the crux *)
   Lemma mario_hole_filled : mario_hole.
   Proof.
-    intros m m' Hok Hphi HD Hst.
-    exact (conj (Hframe_action m m' Hok Hst) (Hseg_action_phi m m' Hok Hphi HD Hst)).
+    intros m m' Hok Hphi HD Hsl Hst.
+    exact (conj (Hframe_action m m' Hok Hst) (Hseg_action_phi m m' Hok Hphi HD Hsl Hst)).
   Qed.
 
   (* the objects phase: the real area_update_objects call *)
@@ -891,7 +895,10 @@ Section HeightLinked12.
      Since 2026-12-24 the moving dispatcher is split too (MovSplit.mov_row):
      its quicksand prologue, switch and epilogue are proved; assumed stay
      its cancels call and one row per live case (18).  And so are the
-     stationary, object and cutscene ones (StatSplit): 18, 2 and 12 cases. *)
+     stationary, object and cutscene ones (StatSplit): 18, 2 and 12 cases.
+     Since 2026-12-24 mario_process_interactions is split per handler too
+     (MpiSplit.mpi_row): assumed stay interact_breakable, interact_cap,
+     interact_text and check_kick_or_punch_wall. *)
   Hypothesis Hseg_na_open : na_open_rows lp bm MWF.
   (* the body's other calls, PATH-SENSITIVE since 2026-10-23 (FrameSplit.clw):
      only play_infinite_stairs_music() (unlinked, no arguments) is left
@@ -1083,6 +1090,8 @@ Section HeightLinked12.
              (StatLeaves.obj_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
                 Hsqrtf (proj1 Hls) Hdma_floor)
              (StatLeaves.cut_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
+                Hsqrtf (proj1 Hls) Hdma_floor)
+             (IntLeaves.int_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
                 Hsqrtf (proj1 Hls) Hdma_floor) Hseg_na_open).
   Qed.
 
@@ -1104,18 +1113,25 @@ Section HeightLinked12.
              Hseg_call_naF (air_pro_rows_proved lp H12 bm MWF) Hair_case).
   Qed.
 
+  (* the calls before mario_process_interactions keep the slots fact *)
+  Lemma Hslot_rows : slot_rows lp bm MWF.
+  Proof.
+    destruct call_facts as (_ & _ & Hgms & _).
+    exact (slots_of_open lp H12 bm MWF Hgms Hseg_na_open).
+  Qed.
+
   Lemma frame_FS : forall c0 m m',
-    budget_ok c0 -> FS lp bm MWF c0 m -> execute_mario_action_step_lp lp m m' ->
+    budget_ok c0 -> FS lp bm MWF c0 m -> CollSlots.coll_slots bm m -> execute_mario_action_step_lp lp m m' ->
     FS lp bm MWF c0 m'.
   Proof.
-    intros c0 m m' Hb HF (b_o & t & res & Hev).
+    intros c0 m m' Hb HF Hsl (b_o & t & res & Hev).
     destruct call_facts as (_ & Hcall & Hgms & Hchase & Hstore).
     refine (frame_stage lp (linked12_LO_mario lp H12) bm SafeB MWF Hcall Hgms
               (fun m0 HM => mwf_real_ctl lp bm bc oc0 SafeB m0 HM)
               Hchase Hstore
               (safeb_of_nonfam_sym lp SafeB HSafeB_syms _ _ Hbm_sym eq_refl)
               (fun ab Hab => safeb_of_nonfam_sym lp SafeB HSafeB_syms _ _ Hab eq_refl)
-              _ c0 m _ t m' res Hseg_call (seg_any_rows_proved lp H12 bm MWF) Hb HF Hev).
+              _ c0 m _ t m' res Hseg_call Hslot_rows (seg_any_rows_proved lp H12 bm MWF) Hb HF Hsl Hev).
     intros m0 bc' oc HM Hl.
     destruct HM as (_ & _ & R2 & _). destruct (R2 _ _ Hl) as [-> _].
     exact (safeb_of_nonfam_sym lp SafeB HSafeB_syms _ _ Hbc_sym eq_refl).
@@ -1133,48 +1149,48 @@ Section HeightLinked12.
 
   (* the three old whole-frame rows, now LEMMAS *)
   Lemma Hframe_stays_noA :
-    forall m m', mem_ok_lp bm MWF m -> Phi m -> a_down_real bm m = false ->
+    forall m m', mem_ok_lp bm MWF m -> Phi m -> a_down_real bm m = false -> CollSlots.coll_slots bm m ->
                  execute_mario_action_step_lp lp m m' -> action_sat R_noA m' bm.
   Proof.
-    intros m m' Hok Hphi HD Hst. pose proof Hphi as ((_ & c & Hc & Hb) & _).
-    destruct (frame_FS c m m' Hb (frame_FS_start m c Hok Hphi HD Hc) Hst) as (_ & (Ha & _) & _).
+    intros m m' Hok Hphi HD Hsl Hst. pose proof Hphi as ((_ & c & Hc & Hb) & _).
+    destruct (frame_FS c m m' Hb (frame_FS_start m c Hok Hphi HD Hc) Hsl Hst) as (_ & (Ha & _) & _).
     exact Ha.
   Qed.
 
   Lemma Hframe_keeps_world :
-    forall m m', mem_ok_lp bm MWF m -> Phi m -> a_down_real bm m = false ->
+    forall m m', mem_ok_lp bm MWF m -> Phi m -> a_down_real bm m = false -> CollSlots.coll_slots bm m ->
                  execute_mario_action_step_lp lp m m' ->
                  wmotr_world bm m' /\ anim_apart lp bm m' /\ mobj_apart bm m'
                  /\ ffw (lp_ge lp) bm m' /\ used_ok bm m' /\ AnimWorld.anim_w (lp_ge lp) bm m'
                  /\ lvl_w (lp_ge lp) m'.
   Proof.
-    intros m m' Hok Hphi HD Hst. pose proof Hphi as ((_ & c & Hc & Hb) & _).
-    destruct (frame_FS c m m' Hb (frame_FS_start m c Hok Hphi HD Hc) Hst)
+    intros m m' Hok Hphi HD Hsl Hst. pose proof Hphi as ((_ & c & Hc & Hb) & _).
+    destruct (frame_FS c m m' Hb (frame_FS_start m c Hok Hphi HD Hc) Hsl Hst)
       as (_ & (_ & Hw & Han & Hmo & _ & Hf & Hu & Haw & Hl) & _).
     exact (conj Hw (conj Han (conj Hmo (conj Hf (conj Hu (conj Haw Hl)))))).
   Qed.
 
   Lemma Hframe_is_move_chain :
-    forall m m' c, mem_ok_lp bm MWF m -> Phi m -> a_down_real bm m = false ->
+    forall m m' c, mem_ok_lp bm MWF m -> Phi m -> a_down_real bm m = false -> CollSlots.coll_slots bm m ->
                    execute_mario_action_step_lp lp m m' ->
                    read_cells bm m c -> budget_ok c ->
                    exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c'.
   Proof.
-    intros m m' c Hok Hphi HD Hst Hc Hb.
-    destruct (frame_FS c m m' Hb (frame_FS_start m c Hok Hphi HD Hc) Hst) as (_ & _ & H).
+    intros m m' c Hok Hphi HD Hsl Hst Hc Hb.
+    destruct (frame_FS c m m' Hb (frame_FS_start m c Hok Hphi HD Hc) Hsl Hst) as (_ & _ & H).
     exact H.
   Qed.
 
   (* THE CRUX, now derived *)
   Lemma seg_action_phi :
-    forall m m', mem_ok_lp bm MWF m -> Phi m -> a_down_real bm m = false ->
+    forall m m', mem_ok_lp bm MWF m -> Phi m -> a_down_real bm m = false -> CollSlots.coll_slots bm m ->
                  execute_mario_action_step_lp lp m m' -> Phi m'.
   Proof.
-    intros m m' Hok Hphi HD Hst.
+    intros m m' Hok Hphi HD Hsl Hst.
     pose proof Hphi as ((_ & c & Hcells & Hc) & _).
-    split; [ | exact (Hframe_keeps_world m m' Hok Hphi HD Hst) ].
-    split; [ exact (Hframe_stays_noA m m' Hok Hphi HD Hst) | ].
-    destruct (Hframe_is_move_chain m m' c Hok Hphi HD Hst Hcells Hc) as (c' & Hc' & Hmv).
+    split; [ | exact (Hframe_keeps_world m m' Hok Hphi HD Hsl Hst) ].
+    split; [ exact (Hframe_stays_noA m m' Hok Hphi HD Hsl Hst) | ].
+    destruct (Hframe_is_move_chain m m' c Hok Hphi HD Hsl Hst Hcells Hc) as (c' & Hc' & Hmv).
     exists c'. split; [ exact Hc' | ].
     exact (chain_keeps_budget wmotr_floor wmotr_gap_proved wmotr_pole wmotr_poles_proved
              wmotr_cannon wmotr_cannons_proved
@@ -1612,9 +1628,9 @@ Section HeightLinked12.
   Hypothesis Hobj_cou_nt : mario_hole lp bm MWF Phi -> ObjStep.cou_keeps lp bm bc oc0 SafeB ObjLoop.nt_ls.
   Lemma HSafeB_scr : forall b, BhvStep.scr_b lp b -> SafeB b.
   Proof. exact (ObjStep.scr_safe lp SafeB (sbs_bhv lp SafeB HSafeB_syms)). Qed.
-  Lemma HSafeB_gs : forall x b, CensusV2.mem_id x SpawnBodies.sb_gs = true ->
+  Lemma HSafeB_gsv : forall x b, CensusV2.mem_id x NvTab.gsv = true ->
     Genv.find_symbol (lp_ge lp) x = Some b -> SafeB b.
-  Proof. exact (SpawnRow.gs_safe lp SafeB HSafeB_syms). Qed.
+  Proof. exact (NvTab.gsv_safe lp SafeB HSafeB_syms). Qed.
   Lemma Hobj_step_rest_nonterrain : mario_hole lp bm MWF Phi ->
     ObjStepSplit.step_rest_row (lp_ge lp) bm Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
       object_list_processor.f_update_objects_starting_at
@@ -1622,16 +1638,16 @@ Section HeightLinked12.
       object_list_processor.f_update_objects_during_time_stop.
   Proof.
     intros Hh. pose proof (Hobj_cou_nt Hh) as K. split.
-    - exact (ObjStep.rest_sa lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gs ObjLoop.nt_ls K).
-    - exact (ObjStep.rest_ts lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gs ObjLoop.nt_ls K).
+    - exact (ObjStep.rest_sa lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv ObjLoop.nt_ls K).
+    - exact (ObjStep.rest_ts lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv ObjLoop.nt_ls K).
   Qed.
   Lemma Hobj_step_rest_terrain :
     ObjStepSplit.ter_rest_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_starting_at
     /\ ObjStepSplit.ter_rest_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_during_time_stop.
   Proof.
     destruct Hobj_ter_ctr as (C1 & C2). split.
-    - exact (ObjStep.ter_rest_sa lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gs Hobj_cou_t C1).
-    - exact (ObjStep.ter_rest_ts lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gs Hobj_cou_t C2).
+    - exact (ObjStep.ter_rest_sa lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv Hobj_cou_t C1).
+    - exact (ObjStep.ter_rest_ts lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv Hobj_cou_t C2).
   Qed.
   (* the step rows ObjLoop's walk reads, reassembled *)
   Lemma Hobj_step_terrain :

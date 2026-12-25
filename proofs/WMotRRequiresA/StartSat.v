@@ -50,6 +50,7 @@ From SM64.Generated Require graph_node area camera.
 From SM64.Proofs.NoAImpliesNoFly Require BootRun.
 From SM64.Proofs Require AGates LinkedTwelve InitMemSat.
 From SM64.Proofs.WMotRRequiresA Require AudioInv.
+From SM64.Proofs.WMotRRequiresA Require SquishData SquishStart.
 From SM64.Generated Require object_list_processor.
 Import ListNotations.
 Arguments Done {A}.
@@ -757,6 +758,7 @@ Section Witness.
     Hypothesis CF : cam_frame_ok (lp_ge lp) bgad camv m11 = true.
     Hypothesis DPc : dp_chk WFUEL (lp_ge lp) m11 = true.
     Hypothesis FW : frame_w (lp_ge lp) bm m11 = true.
+    Hypothesis SQc : SquishStart.sq_chk WFUEL (lp_ge lp) m11 = true.
 
     (* ---- blocks ---- *)
     Lemma nb_e : Mem.nextblock e6 = Mem.nextblock m0.
@@ -2463,7 +2465,7 @@ Section Witness.
       /\ PhiW lp bm m11 /\ PlatformKeep.plat_still lp m11
       /\ read_cells bm m11 (entry_cells ENTRY_FH)
       /\ in_wmotr lp m11
-      /\ floor_data (lp_ge lp) m11 /\ static_agree (lp_ge lp) m11 /\ nsurf_is lp m11
+      /\ floor_data (lp_ge lp) m11 /\ (static_agree (lp_ge lp) m11 /\ SquishData.sq_data (lp_ge lp) m11) /\ nsurf_is lp m11
       /\ ObjWorld.obj_w (lp_ge lp) bm m11 /\ objects_runs lp m11
       /\ exists bL' m_iw m_ent le',
            Genv.find_symbol (lp_ge lp) level_update._gCurrLevelNum = Some bL'
@@ -2485,7 +2487,7 @@ Section Witness.
         split; [ exact (conj hinv (conj world11 (conj anim_ok (conj mobj_ok (conj ffw11 (conj Hu (conj anim11 lvl11))))))) | ].
         split; [ exact plat11 | ].
         split; [ exact read_c0 | split; [ exact in_wmotr11 | ] ].
-        split; [ exact floor_data11 | split; [ exact static_agree11 | split; [ exact nsurf11 | ] ] ].
+        split; [ exact floor_data11 | split; [ exact (conj static_agree11 (SquishStart.sq_chk_sound _ _ _ _ PO SQc)) | split; [ exact nsurf11 | ] ] ].
         split; [ exact (ObjWorld.ow_chk_sound _ _ _ (part_cells_of _ (MaxPerm.MP_refl _)) OWc) | split; [ exact objs11 | ] ].
         destruct entry_runs as (R1 & R2).
         exists bL, e5, e6, (PTree.set level_update._t'2 (Vint (Int.repr LEVEL_WMOTR)) (PTree.empty val)). split; [ exact HbL | split; [ exact R1 | split; [ exact (R2 _) | ] ] ].
@@ -2539,7 +2541,7 @@ End Steps.
       /\ PlatformKeep.plat_still lp m
       /\ read_cells bm m (entry_cells ENTRY_FH)
       /\ in_wmotr lp m
-      /\ floor_data (lp_ge lp) m /\ static_agree (lp_ge lp) m /\ nsurf_is lp m
+      /\ floor_data (lp_ge lp) m /\ (static_agree (lp_ge lp) m /\ SquishData.sq_data (lp_ge lp) m) /\ nsurf_is lp m
       /\ ObjWorld.obj_w (lp_ge lp) bm m /\ objects_runs lp m
       /\ exists bL m_iw m_ent le',
            Genv.find_symbol (lp_ge lp) level_update._gCurrLevelNum = Some bL
@@ -2583,7 +2585,7 @@ End Steps.
           bsi bpcs bbs bhud bC bga bpads bca bgad camv
           E1 E2 E3 E4 E5 E6 AP PW Hs1 Hs2 Hs3 Hs4 Hs5 EN A1 A4 Z9 Z10a Z10 Z10b
           Z11 Z12 Z13 Z14 Z15 Z16 Z17 ZC Hsi Hpcs Hbbs Hhud HcC Hga Hpads Hca Hgad Hbn
-          OK FR CL CW WP PO NS IF FO TC GC OWc BC OO LC CF DPc FW].
+          OK FR CL CW WP PO NS IF FO TC GC OWc BC OO LC CF DPc FW SQc].
     exists (SBw bpl bt bd), m11.
     eapply witness11; eassumption.
   Qed.
@@ -2612,8 +2614,10 @@ Theorem goal2_start_sat : forall lp, linked12 lp ->
        then warp_level's gCurrLevelNum = sWarpDest.levelNum *)
     /\ in_wmotr lp m
     (* WMotR's REAL terrain is loaded: GOAL 2's floor premise (TRUST 0.8)
-       and the decoder agreement hold on m, with 1352 surfaces allocated *)
-    /\ floor_data (lp_ge lp) m /\ static_agree (lp_ge lp) m /\ nsurf_is lp m
+       and the decoder agreement hold on m, with 1352 surfaces allocated;
+       every floor / ceiling hit lies in a slab of the level's triangles, on
+       a surface with SURFACE_FLAG_DYNAMIC clear (SquishData.sq_data) *)
+    /\ floor_data (lp_ge lp) m /\ (static_agree (lp_ge lp) m /\ SquishData.sq_data (lp_ge lp) m) /\ nsurf_is lp m
     (* the object world holds on m (ObjWorld.obj_w: the lists clear_objects
        and Mario's spawn built), and the memory is not a dead end for the
        objects phase: one real area_update_objects runs from it

@@ -76,14 +76,15 @@ Proof.
     2: exact (L _ (Hcr _ Hc) (fun E => N2 (f_equal snd E))).
     2: exact (L _ (Hcr _ Hc) (fun E => N1 (f_equal fst E))).
     cbn [fst snd]. apply LY. unfold OW.slot_tab in Hr.
-    destruct Hr as [<- | [<- | [<- | [<- | []]]]].
+    destruct Hr as [<- | [<- | [<- | [<- | [<- | []]]]]].
     - exfalso. cbn [OW.tr_cells In] in Hc.
       repeat (destruct Hc as [Hc | Hc]; [ discriminate Hc | ]). exact Hc.
     - exfalso. cbn [OW.tr_cells In] in Hc.
       repeat (destruct Hc as [Hc | Hc]; [ discriminate Hc | ]). exact Hc.
     - exfalso. unfold OW.tab_scripts in Hsr. cbn [OW.tr_s OW.LID_ROW In] in Hsr.
       repeat (destruct Hsr as [E | Hsr]; [ vm_compute in E; discriminate E | ]). exact Hsr.
-    - exact Rm. }
+    - exact Rm.
+    - exfalso. cbn [OW.tr_cells In] in Hc. destruct Hc as [E | []]. vm_compute in E. discriminate E. }
   pose proof (R (OW.tr_s r) Hsr) as Rr.
   unfold OW.row_b in *. unfold OW.runs, OW.sym_is in Rr, Ec.
   destruct (Genv.find_symbol ge (OW.tr_s r)) as [b |]; [ | reflexivity ].
@@ -111,7 +112,7 @@ Lemma tab_at_hbm : forall ge pool m m' k,
   (forall id, In id OW.tab_scripts -> OW.runs ge pool m' k id = OW.runs ge pool m k id) ->
   (forall c, In c OW.tab_cells -> c <> (Mfloat32, HITBOX_H_OFF) -> c <> (Mfloat32, HITBOX_DOWN_OFF) ->
      Mem.load (fst c) m' pool (k * OW.OSZ + snd c) = Mem.load (fst c) m pool (k * OW.OSZ + snd c)) ->
-  (OW.runs ge pool m k OW.MARIOS = true ->
+  (OW.runs ge pool m k OW.MARIOS = true \/ OW.runs ge pool m k OW.REDS = true ->
      Mem.load Mfloat32 m' pool (k * OW.OSZ + HITBOX_DOWN_OFF) = Mem.load Mfloat32 m pool (k * OW.OSZ + HITBOX_DOWN_OFF)) ->
   (OW.runs ge pool m k OW.MARIOS = true ->
      Mem.load Mfloat32 m' pool (k * OW.OSZ + HITBOX_H_OFF) = Mem.load Mfloat32 m pool (k * OW.OSZ + HITBOX_H_OFF)
@@ -131,7 +132,7 @@ Proof.
     { intros cs Hcs. unfold OW.rd_cells. apply map_ext_in. intros c Hc'. rewrite !CM.load_eq.
       destruct (Hcs c Hc') as (A & B & B2). exact (L c A B B2). }
     unfold OW.slot_tab in Hr.
-    destruct Hr as [<- | [<- | [<- | [<- | []]]]].
+    destruct Hr as [<- | [<- | [<- | [<- | [<- | []]]]]].
     - rewrite Erd; [ exact Hc | ]. intros c Hc'. split; [ exact (Hcr c Hc') | ].
       cbn [OW.tr_cells In] in Hc'. split; intros E; subst c;
       repeat (destruct Hc' as [Hc' | Hc']; [ discriminate Hc' | ]); exact Hc'.
@@ -147,8 +148,11 @@ Proof.
           [ unfold OW.tab_cells; cbn [In]; repeat (first [ left; reflexivity | right ])
           | intros E; injection E as E; unfold O_POSY, RAW_OFF, HITBOX_H_OFF in E; lia
           | intros E; injection E as E; unfold O_POSY, RAW_OFF, HITBOX_DOWN_OFF in E; lia ]. }
-      rewrite E1, (LD Rm).
-      destruct (LY Rm) as [E | E]; rewrite E; [ exact Hc | exact (my_chk_160 _ _ _ _ Hc) ]. }
+      rewrite E1, (LD (or_introl Rm)).
+      destruct (LY Rm) as [E | E]; rewrite E; [ exact Hc | exact (my_chk_160 _ _ _ _ Hc) ].
+    - (* row 5 *)
+      cbn [OW.tr_s OW.tr_chk OW.tr_cells] in *. unfold OW.rd_cells in *. cbn [map fst snd] in *.
+      rewrite !CM.load_eq in *. rewrite (LD (or_intror Rm)). exact Hc. }
   pose proof (R (OW.tr_s r) Hsr) as Rr.
   unfold OW.row_b in *. unfold OW.runs, OW.sym_is in Rr, Ec.
   destruct (Genv.find_symbol ge (OW.tr_s r)) as [b |]; [ | reflexivity ].
@@ -208,7 +212,8 @@ Section DB.
     Mem.load ch m' pool (k * OW.OSZ + off) = Mem.load ch m pool (k * OW.OSZ + off).
   (* M22: the down offset (520) kept at a bhvMario or bhvPoleGrabbing slot
      (row 4 and pole_pin, its readers) *)
-  Hypothesis HD : forall k, OW.runs ge pool m k OW.MARIOS = true \/ OW.runs ge pool m k OW.POLES = true ->
+  Hypothesis HD : forall k, OW.runs ge pool m k OW.MARIOS = true \/ OW.runs ge pool m k OW.POLES = true
+    \/ OW.runs ge pool m k OW.REDS = true ->
     Mem.load Mfloat32 m' pool (k * OW.OSZ + HITBOX_DOWN_OFF) = Mem.load Mfloat32 m pool (k * OW.OSZ + HITBOX_DOWN_OFF).
   (* a bhvMario slot's hitbox height (row 4) kept or 160.0f after (M21:
      this replaced "k0 runs no bhvMario"), and k0's interact type is not
@@ -427,7 +432,7 @@ Section DB.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc].
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -546,7 +551,7 @@ Section DB.
              repeat (destruct Hc as [<- | Hc]; [ first [ exfalso; exact (Nc eq_refl) | exfalso; exact (Nd eq_refl)
                                                        | cbn [fst snd]; apply Kd; sd ] | ]).
              destruct Hc.
-           - exact (fun R => HD k (or_introl R)).
+           - exact (fun R => HD k (match R with or_introl R1 => or_introl R1 | or_intror R2 => or_intror (or_intror R2) end)).
            - exact (HY k).
            - exact (lid_at_d k). }
       + intros ch off Hoff Nd Hch.
@@ -554,7 +559,7 @@ Section DB.
         unfold OW.pin_offs0 in Hoff. cbn [In] in Hoff.
         destruct Hoff as [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]];
           first [ exfalso; exact (Nd eq_refl) | apply Kd; rewrite ?Hs; sd ].
-      + exact (fun R => HD k (or_intror R)).
+      + exact (fun R => HD k (or_intror (or_introl R))).
       + apply (OW.can_pin_eq ge pool m m' k); [ apply ld32_d; sd | apply Kd; sd ].
     - (* coin #2 (its parent's counter: a hidden-star slot), the count (hidden-star
          slots), the tie, the hidden star (off the hole) *)
@@ -573,6 +578,10 @@ Section DB.
       apply (OW.bhv_w_ext ge pool m m' rs rs); [ | | exact Cbh ].
       + intros j Hj. split; [ exact Hj | apply Kd; sd ].
       + intros s b Hin Hs. exact (KSc s b (in_or_app _ _ _ (or_intror Hin)) Hs Mint32 0).
+    - (* MC2 (2026-12-24): the list cells, the scripts and a red coin's position *)
+      apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | exact Cmc ].
+      + apply OW.lst_same. intros k i _ Hi. rewrite <- !Z.add_assoc. apply Kd; sd.
+      + intros j _ R. rewrite (runs_d j OW.REDS) in R. split; [ exact R | apply Kd; sd ].
   Qed.
 End DB.
 
@@ -1049,6 +1058,8 @@ Section HB.
        either runs bhvCannon or no special script (ObjWorld.sp_scripts) *)
     Hypothesis Rm : OW.runs G pool g k0 OW.MARIOS = false.
     Hypothesis Rp : OW.runs G pool g k0 OW.POLES = false.
+    (* 2026-12-24: nor bhvRedCoin (row 5 reads its down offset) *)
+    Hypothesis Rr : OW.runs G pool g k0 OW.REDS = false.
     Hypothesis Hring : forall la rs, Genv.find_symbol G OLP._gObjectListArray = Some la ->
       OW.rings g pool la = Some rs -> In k0 (concat rs).
     Hypothesis Hcase : OW.runs G pool g k0 OW.CANS = true
@@ -1282,7 +1293,8 @@ Section HB.
 
   (* M21: obj_w given row 4's height cell kept or 160.0f after, and k0's
      type not POLE (ow1 below, and ow1M at a bhvMario slot) *)
-  Lemma ow1g : (forall k, OW.runs G pool g k OW.MARIOS = true \/ OW.runs G pool g k OW.POLES = true ->
+  Lemma ow1g : (forall k, OW.runs G pool g k OW.MARIOS = true \/ OW.runs G pool g k OW.POLES = true
+      \/ OW.runs G pool g k OW.REDS = true ->
       Mem.load Mfloat32 m1 pool (k * OW.OSZ + HITBOX_DOWN_OFF) = Mem.load Mfloat32 g pool (k * OW.OSZ + HITBOX_DOWN_OFF)) ->
     (forall k, OW.runs G pool g k OW.MARIOS = true ->
       Mem.load Mfloat32 m1 pool (k * OW.OSZ + HITBOX_H_OFF) = Mem.load Mfloat32 g pool (k * OW.OSZ + HITBOX_H_OFF)
@@ -1331,7 +1343,7 @@ Section HB.
   Proof.
     apply ow1g; [ | | exact Ht_g ].
     { intros k R. apply LPs; [ unfold HITBOX_DOWN_OFF; lia | unfold HITBOX_DOWN_OFF, OW.OSZ; cbn [size_chunk]; lia | ].
-      left. intros ->. rewrite Rm, Rp in R. destruct R as [R | R]; discriminate R. }
+      left. intros ->. rewrite Rm, Rp, Rr in R. destruct R as [R | [R | R]]; discriminate R. }
     intros k R. left.
     apply LPs; [ unfold HITBOX_H_OFF; lia | unfold HITBOX_H_OFF, OW.OSZ; cbn [size_chunk]; lia | ].
     left. intros ->. rewrite Rm in R. discriminate R.
@@ -1377,7 +1389,8 @@ Section HB.
   Lemma Hz0M : z0 + 4 <= k0 * OW.OSZ + 512.
   Proof. rewrite <- Hch. destruct Hval as [E | (E & -> & _)]; rewrite E; cbn [size_chunk]; lia. Qed.
 
-  Lemma HDM : forall k, OW.runs G pool g k OW.MARIOS = true \/ OW.runs G pool g k OW.POLES = true ->
+  Lemma HDM : forall k, OW.runs G pool g k OW.MARIOS = true \/ OW.runs G pool g k OW.POLES = true
+      \/ OW.runs G pool g k OW.REDS = true ->
     Mem.load Mfloat32 m1 pool (k * OW.OSZ + HITBOX_DOWN_OFF) = Mem.load Mfloat32 g pool (k * OW.OSZ + HITBOX_DOWN_OFF).
   Proof.
     intros k _. destruct (Z.eq_dec k k0) as [-> | Nk].
@@ -1562,7 +1575,7 @@ End HB.
 (* ---------------------------------------------------------------------- *)
 Definition hb_cls_b (st : vst) : bool :=
   implb (opc st =? 35)
-    (ObjInv.Wpb st || (negb (Pos.eqb (v_s st) OW.POLES)
+    (ObjInv.Wpb st || (negb (Pos.eqb (v_s st) OW.POLES) && negb (Pos.eqb (v_s st) OW.REDS)
        && (Pos.eqb (v_s st) OW.MARIOS || Pos.eqb (v_s st) OW.CANS
            || negb (existsb (Pos.eqb (v_s st)) OW.sp_scripts)))).
 
@@ -1571,13 +1584,15 @@ Proof. vm_compute. reflexivity. Qed.
 
 Lemma hb_cls : forall st w, In st vm_tab -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 35 ->
   ~ ObjInv.Wp st ->
-  v_s st <> OW.POLES /\ (v_s st = OW.MARIOS \/ v_s st = OW.CANS \/ ~ In (v_s st) OW.sp_scripts).
+  v_s st <> OW.POLES /\ v_s st <> OW.REDS /\ (v_s st = OW.MARIOS \/ v_s st = OW.CANS \/ ~ In (v_s st) OW.sp_scripts).
 Proof.
   intros st w Hst Hw Ho Hnw. pose proof (proj1 (forallb_forall _ _) hb_cls_ok st Hst) as H.
   unfold hb_cls_b, opc, w0 in H. rewrite Hw, Ho in H. change (35 =? 35) with true in H. cbn [implb] in H.
   destruct (ObjInv.Wpb st) eqn:Ew; [ exfalso; apply Hnw; apply ObjInv.Wp_b; exact Ew | ].
-  cbn [orb] in H. apply andb_prop in H as [H1 H2]. apply negb_true_iff in H1.
+  cbn [orb] in H. apply andb_prop in H as [H1 H2]. apply andb_prop in H1 as [H1 H1r].
+  apply negb_true_iff in H1, H1r.
   split; [ intros E; rewrite E, Pos.eqb_refl in H1; discriminate H1 | ].
+  split; [ intros E; rewrite E, Pos.eqb_refl in H1r; discriminate H1r | ].
   apply orb_true_iff in H2 as [H2 | H2]; [ apply orb_true_iff in H2 as [H2 | H2] | ].
   - left. apply Pos.eqb_eq. exact H2.
   - right; left. apply Pos.eqb_eq. exact H2.
@@ -1612,21 +1627,22 @@ Qed.
    special script, none in the pole window *)
 Definition hbo_cls_b (st : vst) : bool :=
   implb (opc st =? 43)
-    (negb (Pos.eqb (v_s st) OW.POLES) && negb (Pos.eqb (v_s st) OW.MARIOS)
+    (negb (Pos.eqb (v_s st) OW.POLES) && negb (Pos.eqb (v_s st) OW.MARIOS) && negb (Pos.eqb (v_s st) OW.REDS)
      && negb (existsb (Pos.eqb (v_s st)) OW.sp_scripts)).
 
 Lemma hbo_cls_ok : forallb hbo_cls_b vm_tab = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma hbo_cls : forall st w, In st vm_tab -> word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 43 ->
-  v_s st <> OW.POLES /\ v_s st <> OW.MARIOS /\ ~ In (v_s st) OW.sp_scripts.
+  v_s st <> OW.POLES /\ v_s st <> OW.MARIOS /\ v_s st <> OW.REDS /\ ~ In (v_s st) OW.sp_scripts.
 Proof.
   intros st w Hst Hw Ho. pose proof (proj1 (forallb_forall _ _) hbo_cls_ok st Hst) as H.
   unfold hbo_cls_b, opc, w0 in H. rewrite Hw, Ho in H. change (43 =? 43) with true in H. cbn [implb] in H.
-  apply andb_prop in H as [H H3]. apply andb_prop in H as [H1 H2].
-  apply negb_true_iff in H1, H2, H3.
+  apply andb_prop in H as [H H3]. apply andb_prop in H as [H H2r]. apply andb_prop in H as [H1 H2].
+  apply negb_true_iff in H1, H2, H2r, H3.
   split; [ intros E; rewrite E, Pos.eqb_refl in H1; discriminate H1 | ].
   split; [ intros E; rewrite E, Pos.eqb_refl in H2; discriminate H2 | ].
+  split; [ intros E; rewrite E, Pos.eqb_refl in H2r; discriminate H2r | ].
   intros Hin.
   assert (E : existsb (Pos.eqb (v_s st)) OW.sp_scripts = true)
     by (apply existsb_exists; exists (v_s st); split; [ exact Hin | apply Pos.eqb_refl ]).

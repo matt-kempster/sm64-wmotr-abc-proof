@@ -83,6 +83,8 @@ From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec FfWorld WMotR
 From SM64.Generated Require mario level_update object_list_processor surface_load
   surface_collision wmotr_script graph_node area memory camera interaction audio_external.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld.
+(* SquishData.sq_data's checker *)
+From SM64.Proofs.WMotRRequiresA Require Import SquishStart.
 From SM64.Proofs.WMotRRequiresA Require FfComplete.
 From SM64.Proofs.NoAImpliesNoFly Require BootRun.
 From SM64.Proofs.WMotRRequiresA Require CourseRun AnimData.
@@ -1753,6 +1755,7 @@ Definition wchk (ge : genv) (m0 : mem) : bool :=
       && match CM.load Mint32 m11 bgad 96 with Some cam => cam_frame_ok ge bgad cam m11 | None => false end
       && dp_chk WFUEL ge m11
       && frame_w ge bm m11
+      && sq_chk WFUEL ge m11
   | None => false
   end
   | _, _, _, _, _ => false end
@@ -1832,6 +1835,7 @@ Inductive wout (ge : genv) (m0 : mem) (bm bc ab bo bw bL : block) : Prop :=
     cam_frame_ok ge bgad camv m11 = true ->
     dp_chk WFUEL ge m11 = true ->
     frame_w ge bm m11 = true ->
+    sq_chk WFUEL ge m11 = true ->
     wout ge m0 bm bc ab bo bw bL.
 
 Lemma wchk_sound : forall ge m0, wchk ge m0 = true ->
@@ -1890,6 +1894,7 @@ Proof.
   destruct (CM.store Mint32 z17 bc 24 _) as [m11'|] eqn:ZC; [ | discriminate ].
   injection WC as <- <- <- <- <- <-.
   repeat match goal with H : CM.store _ _ _ _ _ = Some _ |- _ => rewrite CM.store_eq in H end.
+  apply andb_prop in W as [W N18].
   apply andb_prop in W as [W N17]. apply andb_prop in W as [W N16].
   apply andb_prop in W as [W N15]. apply andb_prop in W as [W N14].
   apply andb_prop in W as [W N13]. apply andb_prop in W as [W N12].
@@ -1908,7 +1913,7 @@ Proof.
     | exact Hsi | exact Hpcs | exact Hbs | exact Hhud | exact HcC | exact Hga | exact Hpads | exact Hca | exact Hgad
     | exact Hbn
     | exact N1 | exact N2 | exact N3 | exact N4 | exact N5 | exact N6 | exact N7 | exact N8 | exact N9
-    | exact N10 | exact N11 | exact N12 | exact N13 | exact N14 | exact LC | exact N15 | exact N16 | exact N17 ].
+    | exact N10 | exact N11 | exact N12 | exact N13 | exact N14 | exact LC | exact N15 | exact N16 | exact N17 | exact N18 ].
 Qed.
 
 (* ifs_ok, in the semantics: the run of the function the link resolves
