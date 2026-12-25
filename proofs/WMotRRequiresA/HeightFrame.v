@@ -886,7 +886,8 @@ Section HeightLinked12.
      pinned to NULL or sFloorAlignMatrix (ffw, region RFA).
      Since 2026-12-24 the moving dispatcher is split too (MovSplit.mov_row):
      its quicksand prologue, switch and epilogue are proved; assumed stay
-     its cancels call and one row per live case (18).  And so are the
+     its cancels call and one row per live case (18) not in MvRow.mov_done,
+     the cases proved by a walk of the real handler.  And so are the
      stationary, object and cutscene ones (StatSplit): 18, 2 and 12 cases.
      Since 2026-12-24 mario_process_interactions is split per handler too
      (MpiSplit.mpi_row): assumed stay interact_breakable, interact_cap,
@@ -1084,7 +1085,8 @@ Section HeightLinked12.
              (StatLeaves.cut_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
                 Hsqrtf (proj1 Hls) Hdma_floor)
              (IntLeaves.int_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
-                Hsqrtf (proj1 Hls) Hdma_floor) Hseg_na_open).
+                Hsqrtf (proj1 Hls) Hdma_floor)
+             Hdma_floor Hsqrtf Hsqrtf_float Hseg_na_open).
   Qed.
 
   (* the automatic dispatcher's row, from AutoSplit *)

@@ -124,8 +124,9 @@ Qed.
 
 Lemma scal_sizeof : forall cenv t sz, scal_size t = Some sz -> sizeof cenv t = sz.
 Proof.
-  intros cenv t sz H. destruct t as [ | [] ? ? | ? ? | [] ? | ? ? | | | | ]; cbn in H; try discriminate H;
-    injection H as <-; reflexivity.
+  intros cenv t sz H. destruct t as [ | [] ? ? | ? ? | [] ? | ? ? | te n a | | | ]; cbn in H; try discriminate H;
+    try (injection H as <-; reflexivity).
+  destruct te as [ | | | [] ? | | | | | ]; try discriminate H. injection H as <-. reflexivity.
 Qed.
 
 Lemma sem_add_cidx : forall (cenv : composite_env) a2 k t1 t sz v1 v2 m bb oo,
@@ -753,17 +754,22 @@ Section WALK.
     repeat split; assumption.
   Qed.
 
-  Lemma shadow_leaf : forall f d ty n ds pcs rc rest,
+  (* cok: the calls the body makes, each of which leaves memory and the
+     reloaded pointers alone (vec3f_normalize's sqrtf) *)
+  Lemma shadow_leaf_c : forall f d ty n ds pcs rc rest (cok : option ident -> expr -> list expr -> bool),
+      (forall bd optid a al le mm t le' m' out, cok optid a al = true ->
+         exec_stmt function_entry2 ge (PTree.set d (bd, ty) empty_env) le mm (Scall optid a al) t le' m' out ->
+         m' = mm /\ forall x, mem_idf x ds = true -> le' ! x = le ! x) ->
       fn_vars f = [(d, ty)] ->
       access_mode ty = By_value Mint32 ->
       fn_body f = Ssequence (Sassign (Evar d ty) (Etempvar d ty)) rest ->
-      SpawnBodies.sw_chk (sh_set d ds) (sh_store ds n) (fun _ _ _ => false) (sh_ret d) rest = true ->
+      SpawnBodies.sw_chk (sh_set d ds) (sh_store ds n) cok (sh_ret d) rest = true ->
       fpar_ok (fun x => if Pos.eqb x d then fFC n else fA) (map fst (fn_params f)) pcs = true ->
       forallb (fun x => negb (mem_idf x (map fst (fn_params f)))) ds = true ->
       fle fF rc = true ->
       fspec (Internal f) (pcs, rc).
   Proof.
-    intros f d ty n ds pcs rc rest Hvars Hty Hbody Hchk Hpar Hds Hrc
+    intros f d ty n ds pcs rc rest cok Hcok Hvars Hty Hbody Hchk Hpar Hds Hrc
       m vargs t m3 vres Hev Hva Hs.
     inv Hev.
     match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => rename He into Hentry end.
@@ -874,10 +880,11 @@ Section WALK.
       split; [ exact (FR_trans _ _ _ HF0 HF1) | split; [ exact Hs1' | ] ].
       rewrite (Mem.load_store_other _ _ _ _ _ _ Hst) by (left; intros E; exact (HdL _ _ Edv (eq_sym E))).
       exact HL0. }
-    assert (Hcall : forall optid a al le mm t le' m' out, (fun _ _ _ => false) optid a al = true -> P le ->
+    assert (Hcall : forall optid a al le mm t le' m' out, cok optid a al = true -> P le ->
               exec_stmt function_entry2 ge e le mm (Scall optid a al) t le' m' out ->
               ShI mm -> ShI m' /\ P le').
-    { intros. discriminate. }
+    { intros optid a al le mm t0 le0 m0 out0 Hc HP0 Hxc HS0. destruct (Hcok _ _ _ _ _ _ _ _ _ _ Hc Hxc) as (-> & Hk).
+      split; [ exact HS0 | ]. intros x b o Hxm Hg. rewrite (Hk x Hxm) in Hg. exact (HP0 _ _ _ Hxm Hg). }
     assert (Hret : forall a le mm v, sh_ret d a = true -> P le -> ShI mm -> eval_expr ge e le mm a v -> Q v).
     { intros a le mm v Hok _ _ Hev. unfold sh_ret in Hok.
       destruct a; try discriminate Hok. destruct a; try discriminate Hok.
@@ -893,7 +900,7 @@ Section WALK.
       - exfalso. pose proof (proj1 (forallb_forall _ _) Hds x (inl_id_In _ _ Hxm)) as Hn.
         apply negb_true_iff in Hn. apply (inl_id_notin _ _ Hn).
         exact (nth_error_In _ _ Hi). }
-    destruct (SpawnBodies.sw_walk ge e ShI P Q (sh_set d ds) (sh_store ds n) (fun _ _ _ => false) (sh_ret d)
+    destruct (SpawnBodies.sw_walk ge e ShI P Q (sh_set d ds) (sh_store ds n) cok (sh_ret d)
                 Hset Hstore Hcall Hret e _ _ _ _ _ _ _ Hx2 eq_refl Hchk HP1
                 (conj HFA (conj HsA HLA))) as ((HF2 & Hs2 & _) & _ & Hout).
     split; [ exact HF2 | split; [ exact Hs2 | ] ].
@@ -902,6 +909,20 @@ Section WALK.
     refine (fle_pc _ _ _ _ _ _ _ _ Hrc _). cbn [fpc]. right. split; [ exact HnlL | ].
     destruct HF2 as ((N2 & _) & _). rewrite Nb1 in N2.
     exact (Plt_Ple_trans _ _ _ (Plt_succ _) N2).
+  Qed.
+
+  Lemma shadow_leaf : forall f d ty n ds pcs rc rest,
+      fn_vars f = [(d, ty)] ->
+      access_mode ty = By_value Mint32 ->
+      fn_body f = Ssequence (Sassign (Evar d ty) (Etempvar d ty)) rest ->
+      SpawnBodies.sw_chk (sh_set d ds) (sh_store ds n) (fun _ _ _ => false) (sh_ret d) rest = true ->
+      fpar_ok (fun x => if Pos.eqb x d then fFC n else fA) (map fst (fn_params f)) pcs = true ->
+      forallb (fun x => negb (mem_idf x (map fst (fn_params f)))) ds = true ->
+      fle fF rc = true ->
+      fspec (Internal f) (pcs, rc).
+  Proof.
+    intros f d ty n ds pcs rc rest.
+    apply (shadow_leaf_c f d ty n ds pcs rc rest (fun _ _ _ => false)). intros; discriminate.
   Qed.
 
   Variable tab : ftab.

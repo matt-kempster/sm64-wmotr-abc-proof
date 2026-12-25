@@ -18,7 +18,7 @@ From SM64.Generated Require mario math_util mario_step camera level_update.
 From SM64.Proofs Require Import MarioModel.LinkedTwelve Interp.LinkGenv MarioModel.MathGeomGated
   MarioModel.MathBodies MarioModel.RealFrameValue MarioModel.RealFrameLinked
   WMotRRequiresA.AirXc WMotRRequiresA.FpWalk WMotRRequiresA.UmiFoot.
-From SM64.Proofs.WMotRRequiresA Require BodyFrame FrameSplit ProRows RenderAnim.
+From SM64.Proofs.WMotRRequiresA Require BodyFrame FrameSplit ProRows RenderAnim CollWalk WMotRWorld.
 (* the INPUT_SQUISHED repair's proved pieces (SKILL.md 2026-11-30 SQUISH,
    2026-12-06 SQ_DATA): who sets SURFACE_FLAG_DYNAMIC, the level's
    dynamic-surface gaps, and the world clause sq_data with its payoff at
@@ -46,6 +46,8 @@ Proof. do 2 eexists. split; [reflexivity | vm_compute; reflexivity]. Qed.
 Lemma mcall_geo : mcall [M._update_mario_geometry_inputs] u6_a u6_al = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma mcall_dbg : mcall [M._debug_print_speed_action_normal] s0_a s0_al = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma mobj136 : FrameSplit.mario_fo M._MarioState M._marioObj = Some (136, Full).
 Proof. vm_compute. reflexivity. Qed.
 Lemma bits0 : bits_ok KM (Int.repr 0) = true /\ is_ti tint = true.
 Proof. vm_compute. split; reflexivity. Qed.
@@ -414,11 +416,157 @@ Proof.
   exact (proj2 (joy_run _ _ _ _ Hev5) I5).
 Qed.
 
+(* Mario's object, off his state and the camera flags, with the stomp bits
+   of its oInteractStatus clear (WMotRWorld.wmotr_objects) *)
+Definition stomp_ok (m : mem) : Prop :=
+  exists ob oo s, Mem.load Mint32 m bm 136 = Some (Vptr ob oo) /\ ob <> bm
+    /\ (forall b, Genv.find_symbol G M._gCameraMovementFlags = Some b -> b <> ob)
+    /\ Ptrofs.unsigned oo + 608 <= Ptrofs.modulus
+    /\ Mem.load Mint32 m ob (Ptrofs.unsigned oo + WMotRWorld.O_INTERACT_STATUS) = Some (Vint s)
+    /\ Int.and s (Int.repr WMotRWorld.STOMP_BITS) = Int.zero.
+
+Lemma stomp_keep : forall m m', fpx G bm suf_cells [M._gCameraMovementFlags] m m' -> stomp_ok m -> stomp_ok m'.
+Proof.
+  intros m m' F (ob & oo & s & L & Nb & Nc & R & Ls & Hs). exists ob, oo, s.
+  assert (Ng : ~ gblk G [M._gCameraMovementFlags] bm)
+    by (intros (x & Hin & Hx); exact (gl_cmf x bm Hin Hx eq_refl)).
+  split; [rewrite (fpx_load _ _ _ _ _ _ _ F); [exact L | nocell | exact Ng] |].
+  split; [exact Nb |]. split; [exact Nc |]. split; [exact R |]. split; [| exact Hs].
+  rewrite (fpx_load _ _ _ _ _ _ _ F); [exact Ls | intros i _ (E & _); exact (Nb E) |].
+  intros (x & [<- | []] & Hx). exact (Nc _ Hx eq_refl).
+Qed.
+
+(* the stomp block: with those bits clear it does nothing *)
+Lemma stomp_run : forall le m t le' m' out, stomp_ok m -> le ! M._m = Some (Vptr bm Ptrofs.zero) ->
+  exec_stmt function_entry2 G empty_env le m (tqc 2) t le' m' out ->
+  m' = m /\ le' ! M._m = Some (Vptr bm Ptrofs.zero).
+Proof.
+  intros le m t le' m' out (ob & oo & s & L & Nb & _ & R & Ls & Hs) Hg X. rewrite stomp_eq in X.
+  apply seq_n in X as (t1 & le1 & m1 & t2 & X1 & X); [| reflexivity].
+  apply RenderAnim.set_inv in X1 as (v1 & E1 & -> & -> & _).
+  destruct (RenderAnim.ev_fld G empty_env m le M._m M._MarioState M._marioObj (tptr (Tstruct M._Object noattr)) _ Mint32 136
+              (fun co Hco => FrameSplit.lp_fo lp LOm _ _ co _ Hco mobj136) eq_refl E1)
+    as (b & o & A & B). rewrite Hg in A. injection A as <- <-.
+  rewrite Ptrofs.add_zero_l in B. cbn [Mem.loadv] in B. change (Ptrofs.unsigned (Ptrofs.repr 136)) with 136 in B.
+  rewrite L in B. injection B as <-.
+  apply seq_n in X as (t3 & le3 & m3 & t4 & X3 & X); [| reflexivity].
+  apply RenderAnim.set_inv in X3 as (v3 & E3 & -> & -> & _). unfold stomp_e in E3.
+  inv E3. match goal with Hl : eval_lvalue _ _ _ _ _ _ _ _ |- _ => rename Hl into HL end.
+  destruct (CollWalk.lv_rawk lp H12 _ _ M._t'5 M._asS32 tint 43 _ _ _ (CollWalk.ufo_s32 lp H12) HL)
+    as (b0 & o0 & Hx & -> & Sb).
+  rewrite PTree.gss in Hx. injection Hx as <- <-.
+  cbn in Sb. injection Sb as <- <-.
+  match goal with Hd : deref_loc _ _ _ _ _ _ |- _ => inv Hd end;
+    match goal with Hm : access_mode _ = _ |- _ => cbn in Hm; try discriminate Hm end.
+  match goal with Hm : By_value _ = By_value _ |- _ => injection Hm as <- end.
+  match goal with Hl : Mem.loadv _ _ _ = Some _ |- _ => cbn [Mem.loadv] in Hl; rename Hl into L3 end.
+  assert (Eo : Ptrofs.add (Ptrofs.add (Ptrofs.add oo (Ptrofs.repr 136)) (Ptrofs.repr 0))
+                 (Ptrofs.mul (Ptrofs.repr 4) (Ptrofs.of_ints (Int.repr 43)))
+               = Ptrofs.add oo (Ptrofs.repr 308))
+    by (rewrite !Ptrofs.add_assoc; reflexivity).
+  rewrite Eo in L3. rewrite Ptrofs.add_unsigned in L3. change (Ptrofs.unsigned (Ptrofs.repr 308)) with 308 in L3.
+  rewrite Ptrofs.unsigned_repr in L3
+    by (pose proof (Ptrofs.unsigned_range oo); change Ptrofs.max_unsigned with 4294967295;
+        change Ptrofs.modulus with 4294967296 in R; lia).
+  change (Ptrofs.unsigned oo + 308) with (Ptrofs.unsigned oo + WMotRWorld.O_INTERACT_STATUS) in L3.
+  rewrite Ls in L3. injection L3 as <-.
+  apply RenderAnim.if_inv in X as (vc & bc & Ec & Bc & X).
+  apply RenderAnim.ev_binop in Ec as (a1 & a2 & Ea & Eb & Sb).
+  apply eval_expr_Etempvar_val in Ea. rewrite PTree.gss in Ea. injection Ea as <-.
+  assert (K : a2 = Vint (Int.repr 19)).
+  { unfold sh1 in Eb.
+    repeat match goal with H : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ =>
+      apply RenderAnim.ev_binop in H as (? & ? & ? & ? & ?) end.
+    repeat match goal with H : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ =>
+      apply eval_expr_Econst_int_val in H; subst end.
+    repeat match goal with H : sem_binary_operation _ Oshl _ _ _ _ _ = Some _ |- _ =>
+      cbn in H; injection H as <- end.
+    repeat match goal with H : sem_binary_operation _ Oor _ _ _ _ _ = Some _ |- _ =>
+      cbn in H; injection H as <- end.
+    reflexivity. }
+  subst a2. cbn [typeof stomp_e] in Sb. change (Some (Vint (Int.and s (Int.repr 19))) = Some vc) in Sb.
+  injection Sb as <-. change (Int.repr 19) with (Int.repr WMotRWorld.STOMP_BITS) in Bc. rewrite Hs in Bc.
+  cbn in Bc. injection Bc as <-.
+  apply RenderAnim.skip_inv in X as (-> & -> & _). split; [reflexivity |].
+  rewrite !PTree.gso by (intros HH; vm_compute in HH; discriminate HH). exact Hg.
+Qed.
+
+(* the no-input block tests m->input before anything else, so past it the
+   cell holds an integer (ffw's ff_Li) *)
+Lemma u1_ty : typeof u1_lv = tushort.
+Proof. reflexivity. Qed.
+Lemma u1_fld : exists a f ty, u1_lv = Efield a f ty.
+Proof. do 3 eexists. reflexivity. Qed.
+Lemma inp_read : forall le m v, le ! M._m = Some (Vptr bm Ptrofs.zero) ->
+  eval_expr G empty_env le m u1_lv v -> Mem.load Mint16unsigned m bm 2 = Some v.
+Proof.
+  intros le m v Hg H.
+  assert (Hlv : inp_lv G M._m u1_lv = true) by from_walks.
+  unfold inp_lv in Hlv. apply andb_true_iff in Hlv as [Hlv Hu].
+  destruct (lv_cell G M._m u1_lv) as [[d s] |] eqn:Hc; [| discriminate Hlv].
+  apply andb_true_iff in Hlv as [Hd Hs]. apply Z.eqb_eq in Hd, Hs. subst d s.
+  pose proof u1_ty as Ty. destruct u1_fld as (a0 & f0 & ty0 & E). rewrite E in *. clear E.
+  apply eval_expr_Efield_load in H as (loc & ofs & bf & L & D).
+  destruct (lv_cell_sound G M._m bm Ptrofs.zero _ _ _ _ _ _ _ _ _ Hg Hc L) as (-> & -> & -> & _).
+  cbn [typeof] in Ty. rewrite Ty in D. inv D;
+    match goal with H : access_mode _ = _ |- _ => cbn in H; first [discriminate H | injection H as <-] end.
+  match goal with H : Mem.loadv _ _ _ = Some _ |- _ => cbn [Mem.loadv] in H; rewrite ofs2 in H; exact H end.
+Qed.
+Lemma tq1_eq : exists k, tqc 1 =
+  Ssequence (Sset M._t'8 u1_lv)
+    (Sifthenelse (Eunop Onotbool (Ebinop Oand (Etempvar M._t'8 tushort) k tint) tint)
+      (Ssequence (Sset M._t'9 u1_lv)
+         (Sassign u1_lv (Ebinop Oor (Etempvar M._t'9 tushort) (Econst_int (Int.repr 32) tint) tint)))
+      Sskip) /\ typeof k = tint.
+Proof. eexists. split; reflexivity. Qed.
+Lemma noin_run : forall le m t le' m' out, le ! M._m = Some (Vptr bm Ptrofs.zero) ->
+  exec_stmt function_entry2 G empty_env le m (tqc 1) t le' m' out ->
+  exists i, Mem.load Mint16unsigned m' bm 2 = Some (Vint i).
+Proof.
+  intros le m t le' m' out Hg X. destruct tq1_eq as (k & E & Tk). rewrite E in X. clear E.
+  apply seq_n in X as (t1 & le1 & m1 & t2 & X1 & X); [| reflexivity].
+  apply RenderAnim.set_inv in X1 as (v & Ev & -> & -> & _).
+  pose proof (inp_read _ _ _ Hg Ev) as L.
+  apply RenderAnim.if_inv in X as (vc & b & Ec & _ & X).
+  assert (I : exists i, v = Vint i).
+  { inv Ec; [| match goal with H : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv H end].
+    match goal with H : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ =>
+      apply RenderAnim.ev_binop in H as (a1 & a2 & Ea & _ & Sb) end.
+    apply eval_expr_Etempvar_val in Ea. rewrite PTree.gss in Ea. injection Ea as <-.
+    rewrite Tk in Sb. cbn [typeof] in Sb.
+    destruct v; try (destruct a2; cbn in Sb; discriminate Sb). eauto. }
+  destruct I as (i & ->). destruct b.
+  2: { apply RenderAnim.skip_inv in X as (-> & _ & _). eauto. }
+  apply seq_n in X as (t3 & le3 & m3 & t4 & X3 & X); [| reflexivity].
+  apply RenderAnim.set_inv in X3 as (v3 & E3 & -> & -> & _).
+  assert (Hg1 : (PTree.set M._t'8 (Vint i) le) ! M._m = Some (Vptr bm Ptrofs.zero))
+    by (rewrite PTree.gso by (intros HH; vm_compute in HH; discriminate HH); exact Hg).
+  rewrite (inp_read _ _ _ Hg1 E3) in L. injection L as ->.
+  apply RenderAnim.assign_inv in X as (bl & ol & bf & v2 & vs & HL & E2 & C & A & _).
+  assert (Hlv : inp_lv G M._m u1_lv = true) by from_walks.
+  unfold inp_lv in Hlv. apply andb_true_iff in Hlv as [Hlv Hu].
+  destruct (lv_cell G M._m u1_lv) as [[d s] |] eqn:Hc; [| discriminate Hlv].
+  apply andb_true_iff in Hlv as [Hd Hs]. apply Z.eqb_eq in Hd, Hs. subst d s.
+  assert (Hg2 : (PTree.set M._t'9 (Vint i) (PTree.set M._t'8 (Vint i) le)) ! M._m = Some (Vptr bm Ptrofs.zero))
+    by (rewrite PTree.gso by (intros HH; vm_compute in HH; discriminate HH); exact Hg1).
+  destruct (lv_cell_sound G M._m bm Ptrofs.zero _ _ _ _ _ _ _ _ _ Hg2 Hc HL) as (-> & -> & -> & _).
+  apply RenderAnim.ev_binop in E2 as (a1 & a2 & Ea & Eb & Sb).
+  apply eval_expr_Etempvar_val in Ea. rewrite PTree.gss in Ea. injection Ea as <-.
+  apply eval_expr_Econst_int_val in Eb. subst a2.
+  rewrite u1_ty in C, A. cbn in Sb. injection Sb as <-. cbn in C. injection C as <-.
+  inv A;
+    match goal with H : access_mode _ = _ |- _ => cbn in H; first [discriminate H | injection H as <-] end.
+  match goal with H : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in H; rewrite ofs2 in H;
+    rewrite (Mem.load_store_same _ _ _ _ _ _ H) end.
+  cbn. eauto.
+Qed.
+
 Theorem umi_suf : forall le m2 t le' m' out,
   le ! M._m = Some (Vptr bm Ptrofs.zero) -> dbg_off m2 ->
   exec_stmt function_entry2 G empty_env le m2 (upc 7) t le' m' out ->
   fpx G bm suf_cells [M._gCameraMovementFlags] m2 m'
-  /\ (ib bm KA m2 -> ib bm KA m') /\ (ib bm KS m2 -> ib bm KS m').
+  /\ (ib bm KA m2 -> ib bm KA m') /\ (ib bm KS m2 -> ib bm KS m')
+  /\ (ib bm KG m2 -> ib bm KG m') /\ (stomp_ok m2 -> (ib bm KT m2 -> ib bm KT m') /\ exists i, Mem.load Mint16unsigned m' bm 2 = Some (Vint i)).
 Proof.
   intros le m2 t le' m' out Hg Hd Hx.
   rewrite suf_eq in Hx.
@@ -441,11 +589,42 @@ Proof.
     rewrite (stub_memid _ _ _ _ _ _ _ _ _ Hc Hg0 Hx0). exact (fun H => H). }
   split; [exact (proj1 (fpx_walk G M._m bm suf_cells [M._gCameraMovementFlags] _ HS
                           _ _ _ _ _ _ _ _ X1 eq_refl ltac:(from_walks) Hg)) |].
-  split; intros Hib.
-  - exact (proj1 (ib_walk G M._m bm KA [M._gCameraMovementFlags] gl_cmf _ (HI KA)
+  split; [| split; [| split]].
+  - intros Hib. exact (proj1 (ib_walk G M._m bm KA [M._gCameraMovementFlags] gl_cmf _ (HI KA)
                     _ _ _ _ _ _ _ _ X1 eq_refl ltac:(from_walks) Hg Hib)).
-  - exact (proj1 (ib_walk G M._m bm KS [M._gCameraMovementFlags] gl_cmf _ (HI KS)
+  - intros Hib. exact (proj1 (ib_walk G M._m bm KS [M._gCameraMovementFlags] gl_cmf _ (HI KS)
                     _ _ _ _ _ _ _ _ X1 eq_refl ltac:(from_walks) Hg Hib)).
+  - intros Hib. exact (proj1 (ib_walk G M._m bm KG [M._gCameraMovementFlags] gl_cmf _ (HI KG)
+                    _ _ _ _ _ _ _ _ X1 eq_refl ltac:(from_walks) Hg Hib)).
+  - (* INPUT_STOMPED: around the stomp block *)
+    intros Hst.
+    assert (FT : forallb (ib_chk G M._m KT [M._gCameraMovementFlags] (mcall [M._stub_mario_step_1])) [tqc 0; tqc 1; tqc 3] = true)
+      by from_walks.
+    rewrite forallb_forall in FT.
+    rewrite tq_eq in X1.
+    destruct (seq_n _ _ _ _ _ _ _ _ _ _ X1 ltac:(from_walks)) as (ta1 & lea & ma & tb1 & Xa & X2).
+    pose proof (proj2 (fpx_walk G M._m bm suf_cells _ _ HS _ _ _ _ _ _ _ _ Xa eq_refl ltac:(from_walks) Hg)) as Ga.
+    pose proof (proj1 (fpx_walk G M._m bm suf_cells _ _ HS _ _ _ _ _ _ _ _ Xa eq_refl ltac:(from_walks) Hg)) as Fa.
+    destruct (seq_n _ _ _ _ _ _ _ _ _ _ X2 ltac:(from_walks)) as (ta2 & leb & mb & tb2 & Xb & X3).
+    pose proof (proj2 (fpx_walk G M._m bm suf_cells _ _ HS _ _ _ _ _ _ _ _ Xb eq_refl ltac:(from_walks) Ga)) as Gb.
+    pose proof (proj1 (fpx_walk G M._m bm suf_cells _ _ HS _ _ _ _ _ _ _ _ Xb eq_refl ltac:(from_walks) Ga)) as Fb.
+    destruct (seq_n _ _ _ _ _ _ _ _ _ _ X3 ltac:(from_walks)) as (ta3 & lec & mc & tb3 & Xc & X4).
+    destruct (stomp_run _ _ _ _ _ _ (stomp_keep _ _ Fb (stomp_keep _ _ Fa Hst)) Gb Xc) as (-> & Gc).
+    split.
+    + intros Hib.
+      pose proof (proj1 (ib_walk G M._m bm KT _ gl_cmf _ (HI KT) _ _ _ _ _ _ _ _ Xa eq_refl (FT (tqc 0) ltac:(in_lit)) Hg Hib)) as Ia.
+      pose proof (proj1 (ib_walk G M._m bm KT _ gl_cmf _ (HI KT) _ _ _ _ _ _ _ _ Xb eq_refl (FT (tqc 1) ltac:(in_lit)) Ga Ia)) as Ib.
+      exact (proj1 (ib_walk G M._m bm KT _ gl_cmf _ (HI KT) _ _ _ _ _ _ _ _ X4 eq_refl (FT (tqc 3) ltac:(in_lit)) Gc Ib)).
+    + destruct (noin_run _ _ _ _ _ _ Ga Xb) as (i & Li). exists i.
+      assert (HS3 : forall optid a al le m t le' m' out, mcall [M._stub_mario_step_1] a al = true ->
+             le ! M._m = Some (Vptr bm Ptrofs.zero) ->
+             exec_stmt function_entry2 G empty_env le m (Scall optid a al) t le' m' out ->
+             fpx G bm tim_cells [] m m').
+      { intros optid a al le0 m0 t0 le0' m0' out0 Hc Hg0 Hx0.
+        rewrite (stub_memid _ _ _ _ _ _ _ _ _ Hc Hg0 Hx0). apply fpx_refl. }
+      pose proof (proj1 (fpx_walk G M._m bm tim_cells [] _ HS3 _ _ _ _ _ _ _ _ X4 eq_refl ltac:(from_walks) Gc)) as F3.
+      rewrite (fpx_load _ _ _ _ _ _ _ F3); [exact Li | | intros (x & [] & _)].
+      unfold tim_cells. nocell.
 Qed.
 
 (* The whole call: everything outside update_mario_geometry_inputs is
@@ -460,7 +639,8 @@ Theorem umi_shape : forall m t m' vr,
          [Vptr bm Ptrofs.zero] t1 m2 vr1
     /\ (dbg_off m2 ->
           fpx G bm suf_cells [M._gCameraMovementFlags] m2 m'
-          /\ (ib bm KA m2 -> ib bm KA m') /\ (ib bm KS m2 -> ib bm KS m')).
+          /\ (ib bm KA m2 -> ib bm KA m') /\ (ib bm KS m2 -> ib bm KS m')
+          /\ (ib bm KG m2 -> ib bm KG m') /\ (stomp_ok m2 -> (ib bm KT m2 -> ib bm KT m') /\ exists i, Mem.load Mint16unsigned m' bm 2 = Some (Vint i))).
 Proof.
   intros m t m' vr Hev Hc.
   destruct (umi_split _ _ _ _ Hev) as (m1 & t1 & m2 & vr1 & le2 & t2 & le' & out & F & I & Hg & G2 & X).

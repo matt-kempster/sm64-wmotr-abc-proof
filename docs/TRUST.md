@@ -273,10 +273,10 @@ the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 
 | Piece | Status |
 |---|---|
-| `update_mario_inputs` | OPEN, **false**. It must also keep "the objects Mario touched are pool slots", leave the floor at most 140 above him (`slot_row`), and leave the "stomped" and "in poison gas" bits clear; all true by reading, not proved. Nothing yet excludes the "squished" input bit (0x40): the invariant does not say WMotR's surfaces are intact. Given that fact (`sq_data`), the bit is proved clear at the end of this call (`GeoSquish.umi_squish`), and the fact is proved of the start state; it is not yet carried through the frame |
+| `update_mario_inputs` | OPEN, **false** for one reason only: the invariant does not say WMotR's surfaces are intact (`sq_data`). Given that fact, the whole row is proved (`UmiRow.umi_row_sq`): the "squished", "stomped" and "in poison gas" bits end clear, the objects Mario touched are pool slots, and the floor is at most 140 above him. `sq_data` is proved of the start state; it is not yet carried through the frame |
 | `mario_process_interactions`: `mpi_open_rows` | OPEN. The call is proved from its pieces (`MpiSplit.mpi_row`): the loop, and the coin, pole and cannon handlers (`MpiRows`). Left: `interact_breakable`, `interact_cap`, `interact_text`, `check_kick_or_punch_wall` |
 | Standing, object and cutscene actions: `sta_cancel_row`, `obj_cancel_row`, `grp_case_rows` | OPEN. The three dispatchers are proved (`StatSplit`); their 32 action handlers (18 standing, 2 object, 12 cutscene) and two shared cancel checks are not |
-| Moving actions: `mov_cancel_row`, `mov_case_rows` | OPEN. The dispatcher is proved (`MovSplit.mov_row`); its 18 action handlers are not |
+| Moving actions: `mov_cancel_row`, `mov_rest_rows` | OPEN. The dispatcher is proved (`MovSplit.mov_row`), and so are slide kick, dive slide, braking and turning around (`MvRow`); the other 14 action handlers are not |
 
 These rows must also show that any level warp Mario starts is not a credits warp, which would break
 the level-phase proof.
