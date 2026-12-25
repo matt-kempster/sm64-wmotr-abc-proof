@@ -9,7 +9,8 @@ From Coq Require Import List ZArith.
 From compcert Require Import Coqlib Maps AST Integers Values Memory Globalenvs Ctypes Clight Linking.
 From SM64.Generated Require mario_actions_stationary mario_actions_object mario_actions_cutscene level_update.
 From SM64.Proofs Require Import MarioModel.LinkedTwelve MarioModel.OsDmaFloor HeightInvariant HeightMoveCatalog.
-From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert MovSplit StatSplit MvRun MvJoin MvRow StWk.
+From SM64.Proofs Require Import RealFrameLinked AirborneSurface Interp.SymExec2.
+From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirRun FfRun KbRun KbRow MovSplit StatSplit MvRun MvJoin MvRow StWk.
 Import ListNotations.
 
 (* the cases proved *)
@@ -31,8 +32,24 @@ Definition st_done : list ident :=
    StWk.CUT._act_head_stuck_in_ground;
    StWk.CUT._act_butt_stuck_in_ground;
    StWk.CUT._act_feet_stuck_in_ground;
-   StWk.CUT._act_waiting_for_dialog].
+   StWk.CUT._act_waiting_for_dialog;
+   StWk.STA._act_idle;
+   StWk.STA._act_start_sleeping].
 Definition st_case_list : list (Z * ident) := sta_case_list ++ obj_case_list ++ cut_case_list.
+
+(* q: the group's dispatcher calls mario_update_quicksand before its switch
+   (StatSplit.qs_done) *)
+Definition st_case_listq (q : bool) : list (Z * ident) :=
+  if q then sta_case_list ++ obj_case_list else cut_case_list.
+Lemma st_listq_in : forall q x, In x (st_case_listq q) -> In x st_case_list.
+Proof. intros [|] x I; unfold st_case_list; cbn [st_case_listq] in I; rewrite ?in_app_iff in *; tauto. Qed.
+(* f is a case of a group with the quicksand call *)
+Definition nocut (f : ident) : bool := forallb (fun x => negb (Pos.eqb (snd x) f)) cut_case_list.
+Lemma nocut_q : forall q n f, nocut f = true -> In (n, f) (st_case_listq q) -> q = true.
+Proof.
+  intros [|] n f N I; [reflexivity |]. pose proof (proj1 (forallb_forall _ _) N _ I) as X.
+  cbn [snd] in X. rewrite Pos.eqb_refl in X. discriminate X.
+Qed.
 
 (* f is listed under the label k only *)
 Definition slab (k : Z) (f : ident) : bool :=
@@ -116,6 +133,17 @@ Lemma sd_waiting_for_dialog : (prog_defmap StWk.CUT.prog) ! StWk.CUT._act_waitin
 Lemma sw_waiting_for_dialog : mv_walkX (Some stH) tmpcx false mergeS 4874 StWk.CUT.f_act_waiting_for_dialog = true.
 Proof. exact (mv_walks_in _ stwk_check12 _ _ _ _ (nth_error_In stwk_list 17 eq_refl)). Qed.
 
+Lemma sl_idle : slab 205521409 StWk.STA._act_idle = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sd_idle : (prog_defmap StWk.STA.prog) ! StWk.STA._act_idle = Some (Gfun (Internal StWk.STA.f_act_idle)). Proof. vm_compute. reflexivity. Qed.
+Lemma sn_idle : nocut StWk.STA._act_idle = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sw_idle : mv_walkX (Some stH) dpcx false mergeS 205521409 StWk.STA.f_act_idle = true.
+Proof. exact (mv_walksP_in _ _ stwd_check12 _ _ _ _ (nth_error_In stwd_list 0 eq_refl)). Qed.
+Lemma sl_start_sleeping : slab 205521410 StWk.STA._act_start_sleeping = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sd_start_sleeping : (prog_defmap StWk.STA.prog) ! StWk.STA._act_start_sleeping = Some (Gfun (Internal StWk.STA.f_act_start_sleeping)). Proof. vm_compute. reflexivity. Qed.
+Lemma sn_start_sleeping : nocut StWk.STA._act_start_sleeping = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sw_start_sleeping : mv_walkX (Some stH) dpcx false mergeS 205521410 StWk.STA.f_act_start_sleeping = true.
+Proof. exact (mv_walksP_in _ _ stwd_check12 _ _ _ _ (nth_error_In stwd_list 1 eq_refl)). Qed.
+
 Section STCASES.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -129,14 +157,58 @@ Variable MWF : mem -> Prop.
 
 (* what stays assumed *)
 Definition st_rest_rows : Prop :=
-  forall n f, In (n, f) st_case_list -> ~ In f st_done -> grp_case_row lp bm MWF n f.
+  forall q n f, In (n, f) (st_case_listq q) -> ~ In f st_done -> grp_case_row lp bm MWF q n f.
 
 (* the walk's row asks nothing of the two phantom bits *)
-Lemma grp_of_mov : forall n f, mov_case_row lp bm MWF n f -> grp_case_row lp bm MWF n f.
+Lemma grp_of_mov : forall q n f, mov_case_row lp bm MWF n f -> grp_case_row lp bm MWF q n f.
 Proof.
-  intros n f H fd v Hr m t m' vr c Hok Hw (Hv & Ha & Hfr & _).
+  intros q n f H fd v Hr m t m' vr c Hok Hw (Hv & Ha & Hfr & _).
   exact (H fd v Hr m t m' vr c Hok Hw (conj Hv (conj Ha Hfr))).
 Qed.
+
+(* a walk from the further start fact that quicksandDepth > 30 is false *)
+Definition dep0 (m : mem) : Prop := Mem.load Mfloat32 m bm QSD_OFF = Some (Vsingle Float32.zero).
+Lemma dp_start : forall m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh bm m -> dep0 m ->
+  e_blk E RM = bm -> e_base E RM = Ptrofs.zero ->
+  (exists inp, Mem.load Mint16unsigned m bm 2 = Some (Vint inp)) ->
+  forall f, In f dpcx -> fact_holds G (R0F G) m (ufF G m gp) E f.
+Proof.
+  intros m gp E c0 RC Hb Hfr Hd EB EZ Hi f I. unfold dpcx in I. apply in_app_or in I as [I | [<- | []]].
+  - exact (tm_start lp bm m gp E c0 RC Hb Hfr EB EZ Hi f I).
+  - cbn [fact_holds]. exists (Vint Int.zero). cbn [den]. unfold addr.
+    rewrite EZ, EB, Ptrofs.unsigned_zero, Z.add_0_l.
+    change (Mem.load Mfloat32 m bm 192) with (Mem.load Mfloat32 m bm QSD_OFF). rewrite Hd.
+    split; [vm_compute; reflexivity | reflexivity].
+Qed.
+Lemma dp_nlt : forall f, In f dpcx -> fact_nlt NBF f.
+Proof.
+  intros f I. unfold dpcx in I. apply in_app_or in I as [I | [<- | []]]; [exact (tm_nlt f I) |].
+  cbn [fact_nlt nlt]. repeat split; unfold Plt, NBF, RM; reflexivity.
+Qed.
+Lemma dep_case_row : forall q, linkorder q lp -> forall js mg acn f fK, jhelp_ok js ->
+  (prog_defmap q) ! f = Some (Gfun (Internal fK)) ->
+  mv_walkX (Some js) dpcx false mg acn fK = true ->
+  (forall st, mode_of_action (Int.repr acn) st = M_Ground) -> Int.repr acn <> ACT_LEDGE_GRAB ->
+  Int.eq (Int.repr acn) (Int.repr SB_ACT) = false ->
+  grp_case_row lp bm MWF true acn f.
+Proof.
+  intros q HLO js mg acn f fK Hjs Hd Hw Hg Hnl Hsb fd v Hr.
+  pose proof (resolve_pin_fd lp _ _ _ _ HLO Hd Hr) as ->.
+  intros m t m' vr c Hok Hfw (-> & Hact & Hfr & _ & Hq) Hok' Hc Hb Hev.
+  destruct Hok as (Vm & _).
+  assert (Hj : forall js0, Some js = Some js0 -> jhelp_ok js0) by (intros js0 E; injection E as <-; exact Hjs).
+  exact (kb_reshape _ _ _ _ (kb_rowTP lp H12 bm Hbm _ _ _ (incl_refl _) dpcx false dep0 dp_start False
+           (mv_kfinal lp H12 Hdma Hsq Hsqf (Some js) mg acn fK dpcx false dp_nlt Hj Hw Hg Hnl)
+           (or_introl Hsb) m t m' vr c Vm Hfw Hc Hb Hact Hfr (Hq eq_refl) Hev)).
+Qed.
+
+Local Ltac dpcase LO L D N W :=
+  match goal with I : In (?n, _) (st_case_listq ?q), Hin : In (?n, _) st_case_list |- _ =>
+    pose proof (slab_ok _ _ L n Hin) as ->; pose proof (nocut_q q _ _ N I) as -> end;
+  let X := fresh in
+  pose proof (dep_case_row _ (LO lp H12) _ _ _ _ _ stH_ok D W) as X; apply X; clear X;
+    [ intros st; unfold mode_of_action, roll_prep; vm_compute; reflexivity
+    | vm_compute; discriminate | vm_compute; reflexivity ].
 
 Local Ltac stcase LO L D W :=
   match goal with Hin : In (?n, _) st_case_list |- _ =>
@@ -149,9 +221,11 @@ Local Ltac stcase LO L D W :=
     | vm_compute; discriminate | vm_compute; reflexivity ].
 
 Theorem st_case_rows_rest : st_rest_rows ->
-  forall n f, In (n, f) st_case_list -> grp_case_row lp bm MWF n f.
+  forall q n f, In (n, f) (st_case_listq q) -> grp_case_row lp bm MWF q n f.
 Proof.
-  intros Hrest n f Hin.
+  intros Hrest q n f Hq. pose proof (st_listq_in _ _ Hq) as Hin.
+  destruct (Pos.eq_dec f StWk.STA._act_idle) as [-> | M0]; [dpcase linked12_LO_sta sl_idle sd_idle sn_idle sw_idle |].
+  destruct (Pos.eq_dec f StWk.STA._act_start_sleeping) as [-> | M1]; [dpcase linked12_LO_sta sl_start_sleeping sd_start_sleeping sn_start_sleeping sw_start_sleeping |].
   destruct (Pos.eq_dec f StWk.STA._act_panting) as [-> | N0]; [stcase linked12_LO_sta sl_panting sd_panting sw_panting |].
   destruct (Pos.eq_dec f StWk.STA._act_standing_against_wall) as [-> | N1]; [stcase linked12_LO_sta sl_standing_against_wall sd_standing_against_wall sw_standing_against_wall |].
   destruct (Pos.eq_dec f StWk.STA._act_shivering) as [-> | N2]; [stcase linked12_LO_sta sl_shivering sd_shivering sw_shivering |].
@@ -170,12 +244,12 @@ Proof.
   destruct (Pos.eq_dec f StWk.CUT._act_butt_stuck_in_ground) as [-> | N15]; [stcase linked12_LO_cut sl_butt_stuck_in_ground sd_butt_stuck_in_ground sw_butt_stuck_in_ground |].
   destruct (Pos.eq_dec f StWk.CUT._act_feet_stuck_in_ground) as [-> | N16]; [stcase linked12_LO_cut sl_feet_stuck_in_ground sd_feet_stuck_in_ground sw_feet_stuck_in_ground |].
   destruct (Pos.eq_dec f StWk.CUT._act_waiting_for_dialog) as [-> | N17]; [stcase linked12_LO_cut sl_waiting_for_dialog sd_waiting_for_dialog sw_waiting_for_dialog |].
-  apply (Hrest n f Hin). unfold st_done. cbn [In]. intuition congruence.
+  apply (Hrest q n f Hq). unfold st_done. cbn [In]. intuition congruence.
 Qed.
-Corollary sta_rows_rest : st_rest_rows -> grp_case_rows lp bm MWF sta_case_list.
-Proof. intros H n f I. apply (st_case_rows_rest H). unfold st_case_list. rewrite !in_app_iff. auto. Qed.
-Corollary obj_rows_rest : st_rest_rows -> grp_case_rows lp bm MWF obj_case_list.
-Proof. intros H n f I. apply (st_case_rows_rest H). unfold st_case_list. rewrite !in_app_iff. auto. Qed.
-Corollary cut_rows_rest : st_rest_rows -> grp_case_rows lp bm MWF cut_case_list.
-Proof. intros H n f I. apply (st_case_rows_rest H). unfold st_case_list. rewrite !in_app_iff. auto. Qed.
+Corollary sta_rows_rest : st_rest_rows -> grp_case_rows lp bm MWF true sta_case_list.
+Proof. intros H n f I. apply (st_case_rows_rest H true). cbn [st_case_listq]. rewrite in_app_iff. auto. Qed.
+Corollary obj_rows_rest : st_rest_rows -> grp_case_rows lp bm MWF true obj_case_list.
+Proof. intros H n f I. apply (st_case_rows_rest H true). cbn [st_case_listq]. rewrite in_app_iff. auto. Qed.
+Corollary cut_rows_rest : st_rest_rows -> grp_case_rows lp bm MWF false cut_case_list.
+Proof. intros H n f I. exact (st_case_rows_rest H false n f I). Qed.
 End STCASES.
