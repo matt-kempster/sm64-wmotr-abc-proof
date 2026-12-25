@@ -20,7 +20,7 @@ From SM64.Proofs Require Import RealFrameLinked AirborneSurface NoAImpliesNoFlyL
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec AirRun AirStart AirMatch
   ExtInert FfRun FfWorld FrameSplit AirSplit FfKeepCheck FfKeep FfClass KbRun
   PoleXc PoleClass PoleKeep PoleSound PoleRun.
-From SM64.Proofs.WMotRRequiresA Require KbRow FloorHeight.
+From SM64.Proofs.WMotRRequiresA Require KbRow FloorHeight AnimWorld.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 From SM64.Proofs Require Generic.SymbolicLinking.
 Import ListNotations.
@@ -37,17 +37,21 @@ Lemma lv_ident : AUT._gCurrLevelNum = mario._gCurrLevelNum.
 Proof. reflexivity. Qed.
 
 (* the world fact with more pointers into blocks already on the list *)
-Lemma Wff_rblk : forall G m gp sz vs vs', (forall b, rblk vs' b -> rblk vs b) ->
-  Wff G m gp sz vs -> Wff G m gp sz vs'.
+Lemma roff_app1 : forall vs b o b' z n, (forall b1 z1 n1, roff vs b1 z1 n1 -> b1 <> b) ->
+  (roff (vs ++ [Some (Vptr b o)]) b' z n <-> roff vs b' z n).
 Proof.
-  intros G m gp sz vs vs' Hr (W1 & W2 & W3 & W4 & W5 & W6 & W7).
-  refine (conj W1 (conj _ (conj _ (conj _ (conj W5 (conj W6 W7)))))).
-  - intros id bp Hin Hs. destruct (W2 id bp Hin Hs) as (A & B & C). split; [exact A |].
-    split; [intros H; exact (B (Hr _ H)) | exact C].
-  - intros hd Hh. eapply FloorHeight.wf_weaken; [exact (W3 hd Hh) |].
-    intros b _ N [A | A]; apply N; [left; exact A | right; exact (Hr _ A)].
-  - intros hd s Hh Ho. destruct (W4 hd s Hh Ho) as (b & o & E1 & A & B & C & D).
-    exists b, o. repeat split; try assumption. intros H; exact (C (Hr _ H)).
+  intros vs b o b' z n Hb. rewrite (roff_app vs [Some (Vptr b o)] b' z n I). split; [intros (H & _); exact H |].
+  intros H. split; [exact H |]. apply roff_nblk. intros (o' & [E | []]). injection E as E _.
+  exact (Hb _ _ _ H (eq_sym E)).
+Qed.
+
+Lemma Wff_app1 : forall G m gp vs b o, rblk vs b -> (forall b1 z1 n1, roff vs b1 z1 n1 -> b1 <> b) ->
+  Wff G m gp SZ_SURFACE vs -> Wff G m gp SZ_SURFACE (vs ++ [Some (Vptr b o)]).
+Proof.
+  intros G m gp vs b o Rb Hb. apply AnimWorld.Wff_mono.
+  - intros b' (o' & Hin). apply in_app_or in Hin as [Hin | [Hin | []]]; [exists o'; exact Hin |].
+    injection Hin as <- _. exact Rb.
+  - intros b' z n H. exact (proj2 (roff_app1 vs b o b' z n Hb) H).
 Qed.
 
 Lemma rblk_app1 : forall vs b o b', rblk vs b -> rblk (vs ++ [Some (Vptr b o)]) b' -> rblk vs b'.
@@ -77,7 +81,7 @@ Variable bm : block.
 Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
 
 (* the walk's environment *)
-Definition Epl (bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa bbt bgp blv : block) (oo uo : ptrofs) : senv :=
+Definition Epl (bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa bbt bgp blv : block) (oo uo ot : ptrofs) : senv :=
   mke (fun r => if Pos.eqb r RM then bm else if Pos.eqb r RO then bo
                 else if Pos.eqb r RFI then bfi else if Pos.eqb r RMISS then bmiss
                 else if Pos.eqb r RCALLS then bcalls else if Pos.eqb r RSIN then bsin
@@ -89,13 +93,13 @@ Definition Epl (bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc
                 else if Pos.eqb r RSMS then bsms else if Pos.eqb r RBS then bbs else if Pos.eqb r RFA then bfa
                 else if Pos.eqb r RU then bo else if Pos.eqb r RBT then bbt
                 else if Pos.eqb r RGP then bgp else if Pos.eqb r RLV then blv else bm)
-      (fun r => if Pos.eqb r RO then oo else if Pos.eqb r RU then uo else Ptrofs.zero)
+      (fun r => if Pos.eqb r RO then oo else if Pos.eqb r RU then uo else if Pos.eqb r RBUF then ot else Ptrofs.zero)
       (fun _ => None).
 
 Lemma r0p_size : forall r sz, r0_size (R0P G) r = Some sz ->
   (r = RM /\ sz = szs G mario._MarioState) \/ (r = RO /\ sz = szs G mario._Object)
   \/ (r = RFI /\ sz = 2) \/ (r = RMISS /\ sz = 4) \/ (r = RCALLS /\ sz = 6)
-  \/ (r = RLD /\ sz = szs G mario._DmaHandlerList) \/ (r = RBUF /\ sz = Ptrofs.modulus)
+  \/ (r = RLD /\ sz = szs G mario._DmaHandlerList) \/ (r = RBUF /\ sz = BUFSZ)
   \/ (r = RIOM /\ sz = 20) \/ (r = RMQ /\ sz = 24) \/ (r = RRM /\ sz = 4)
   \/ (r = RLK /\ sz = szs G camera._LakituState) \/ (r = RPC /\ sz = SZ_PCS)
   \/ (r = RSR /\ sz = Ptrofs.modulus) \/ (r = RSRC /\ sz = Ptrofs.modulus)
@@ -137,17 +141,18 @@ Ltac epl_in H := cbn [Epl e_blk e_base] in H;
   cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA RU RBT RGP RLV]
  in H.
 
-Lemma pl_sizes : forall bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa bbt bgp blv oo uo,
+Lemma pl_sizes : forall bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa bbt bgp blv oo uo ot,
   Ptrofs.unsigned oo + SZ_OBJECT <= Ptrofs.modulus -> Ptrofs.unsigned uo + SZ_OBJECT <= Ptrofs.modulus ->
+  Ptrofs.unsigned ot + BUFSZ < Ptrofs.modulus ->
   forall r sz, r0_size (R0P G) r = Some sz ->
     Plt r NBP /\ 0 <= sz
-    /\ Ptrofs.unsigned (e_base (Epl bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa bbt bgp blv oo uo) r) + sz
+    /\ Ptrofs.unsigned (e_base (Epl bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa bbt bgp blv oo uo ot) r) + sz
        <= Ptrofs.modulus.
 Proof.
-  intros bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa bbt bgp blv oo uo Soo Suo r sz H.
+  intros bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa bbt bgp blv oo uo ot Soo Suo Sot r sz H.
   destruct (KbRow.ff_layout lp H12) as (_ & _ & _ & _ & _ & _ & ZO & _ & _ & ZM & ZD).
-  pose proof (Ptrofs.unsigned_range oo) as Ro.
-  assert (Mod : Ptrofs.modulus = 4294967296) by reflexivity.
+  pose proof (Ptrofs.unsigned_range oo) as Ro. pose proof (Ptrofs.unsigned_range ot) as Rot.
+  assert (Mod : Ptrofs.modulus = 4294967296) by reflexivity. assert (EBZ : BUFSZ = 16384) by reflexivity.
   assert (P1 : 0 <= szs G mario._MarioState)
     by (unfold szs; pose proof (sizeof_pos G (Tstruct mario._MarioState noattr)); lia).
   pose proof (lak_size lp H12) as ZL.
