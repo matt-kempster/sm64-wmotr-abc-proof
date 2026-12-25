@@ -7438,9 +7438,18 @@ Section Link.
      holds no pointer fragment except into a PV block *)
   Definition nvals (m m1 : mem) : Prop := nvB (PV m) m m1.
 
+  (* 2026-12-25: bytes 276..288 (oAngleVel*, raw data 35..37), read by
+     plat_still at gMarioPlatform's slot.  FOUND: SFR' lets a bulk native
+     write them, and in the terrain stage the running slot can be that
+     slot.  A ring 9 / 11 slot runs the box, the lid (special scripts) or
+     bhvCoinFormation (OW.ter_ok), and the one bulk native there,
+     bhv_coin_formation_init, writes none of them (coinf_bulk) *)
+  Definition AVP (b : block) (z : Z) : Prop := b = pool /\ oc + 276 <= z < oc + 288.
+
   Definition sfr_keep : Prop := forall m m1 st,
     INV st m -> V m st -> In st vm_tab -> Qs st -> existsb (Pos.eqb (v_s st)) sp_scripts = false ->
-    Mem.unchanged_on (SFPn m) m m1 -> nvals m m1 -> INV st m1.
+    Mem.unchanged_on (SFPn m) m m1 -> nvals m m1 ->
+    (v_s st = OW.COINF -> Mem.unchanged_on AVP m m1) -> INV st m1.
 
   (* THE NATIVES' VALUE SIDE: a bulk native called at a generic state
      stores only PV pointers into old blocks *)
@@ -7555,6 +7564,53 @@ Section Link.
     intros b [-> | (_ & Hlt & _)]; [ exact (valid_of_load _ _ _ _ _ Hc) | exact Hlt ].
   Qed.
 
+  (* bhvCoinFormation's one bulk native, walked with the angle velocities
+     protected too *)
+  Definition XBc : list (Z * Z) := (276, 288) :: ObjFrame.XBn.
+  Definition tab_c : list ObjFrame.s_cand :=
+    filter (fun c => let '(f, _, _) := c in Pos.eqb f behavior_actions._bhv_coin_formation_init) ObjFrame.self_tab_n.
+  Lemma tab_c_ok : forallb (ObjFrame.s_ent_ok (Some ObjFrame.allow_n) XBc (ObjFrame.s_tab_of tab_c)) tab_c = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Lemma tab_c_null : has_null behavior_actions._bhv_coin_formation_init tab_c = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Lemma coinf_loop : has_null behavior_actions._bhv_coin_formation_loop ObjFrame.self_tab_n = false.
+  Proof. vm_compute. reflexivity. Qed.
+
+  Lemma coinf_nat : forall i fid, nth_error (words OW.COINF) i = Some (Init_addrof fid Ptrofs.zero) ->
+    has_null fid ObjFrame.self_tab_n = true -> fid = behavior_actions._bhv_coin_formation_init.
+  Proof.
+    intros i fid H Hn. apply nth_error_In in H.
+    assert (E : forallb (fun w => match w with
+                  | Init_addrof f _ => Pos.eqb f behavior_actions._bhv_coin_formation_init
+                                       || Pos.eqb f behavior_actions._bhv_coin_formation_loop
+                  | _ => true end) (words OW.COINF) = true) by (vm_compute; reflexivity).
+    pose proof (proj1 (forallb_forall _ _) E _ H) as K. cbv beta iota in K.
+    apply orb_prop in K as [K | K]; apply Pos.eqb_eq in K; [ exact K | ].
+    rewrite K, coinf_loop in Hn. discriminate Hn.
+  Qed.
+
+  Lemma coinf_bulk : forall m st bfn fd t m1 vres, INV st m -> V m st ->
+    Genv.find_symbol G behavior_actions._bhv_coin_formation_init = Some bfn ->
+    Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->
+    eval_funcall function_entry2 G m fd [] t m1 vres -> Mem.unchanged_on AVP m m1.
+  Proof.
+    intros m st bfn fd t m1 vres HI HV Hs Hff Hev.
+    destruct (has_null_in _ _ tab_c_null) as (i & Hin).
+    pose proof (Hinv_cur _ m HI) as Hc.
+    assert (Hro : Ptrofs.unsigned (Ptrofs.repr oc) + ObjFrame.OSZ <= Ptrofs.max_unsigned)
+      by (rewrite Ptrofs.unsigned_repr by (rewrite maxu; lia); rewrite maxu; unfold ObjFrame.OSZ; lia).
+    apply V_iff in HV as (_ & Hsi & _).
+    assert (U : ObjSelf.SFR (Some ObjFrame.allow_n) XBc G (Mem.nextblock m) pool go (Ptrofs.repr oc) ObjFrame.OSZ m m1).
+    { refine (ObjFrame.obj_body_frame_x lp H12 Hsq pool go (Ptrofs.repr oc) Hpool Hgo Hro
+                (Some ObjFrame.allow_n) XBc (Mem.nextblock m) tab_c tab_c_ok
+                _ i [] bfn fd m [] t m1 vres Hin Hs Hff Hev (Forall2_nil _) Hc _).
+      split; [ exact (valid_of_load _ _ _ _ _ Hsi) | ].
+      intros b [-> | (_ & Hlt & _)]; [ exact (valid_of_load _ _ _ _ _ Hc) | exact Hlt ]. }
+    refine (Mem.unchanged_on_implies _ _ _ _ U _). intros b z (-> & Hz) _.
+    left. split; [ reflexivity | right ]. exists (276, 288). split; [ left; reflexivity | ].
+    cbn [fst snd]. rewrite Ptrofs.unsigned_repr by (rewrite maxu; lia). lia.
+  Qed.
+
   (* CALL_NATIVE's row (opcode 12).  The handler reads word 1 (the native's
      address, cn_w), calls it, and moves the cursor by 2.  The premise is
      pinned to the REAL callee's execution: for each reachable 0x0C state
@@ -7579,10 +7635,13 @@ Section Link.
     destruct (has_null fid ObjFrame.self_tab_n) eqn:E2;
       [ | exact (Hr m st w fid bfn fd t m1 vres HI HV Hst HQs Hw Ho Ha (or_intror E2) Hs Hff Hev) ].
     pose proof (native_bulk m st fid bfn fd t m1 vres HI HV E2 Hs Hff Hev) as U.
+    assert (Hav : v_s st = OW.COINF -> Mem.unchanged_on AVP m m1).
+    { intros Ec. rewrite Ec in Ha. pose proof (coinf_nat _ _ Ha E2) as ->.
+      exact (coinf_bulk m st bfn fd t m1 vres HI HV Hs Hff Hev). }
     split; [ | exact (V_sfr m m1 st Hst HV U) ].
     intros l st' Hl Hin.
     exact (Hinv_succ _ _ _ _ Hst HQs Hl Hin (ncn_gen _ _ Hw Ho E1)
-             (Hk m m1 st HI HV Hst HQs E1 U (Hnv m st fid bfn fd t m1 vres HI HV Hst HQs E1 E2 Hs Hff Hev))).
+             (Hk m m1 st HI HV Hst HQs E1 U (Hnv m st fid bfn fd t m1 vres HI HV Hst HQs E1 E2 Hs Hff Hev) Hav)).
   Qed.
 
   Lemma row_call_native : native_keep -> cmd_row_op 12.

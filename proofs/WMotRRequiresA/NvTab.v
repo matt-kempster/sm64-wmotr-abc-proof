@@ -32,6 +32,46 @@ Module SC := SM64.Generated.surface_collision.
 (* the globals the capstone's SafeB_syms_ok puts in SafeB *)
 Definition gsv : list ident := safe_ptr_syms ++ bhv_data_syms.
 
+(* 2026-12-25: THE VALUES A BULK NATIVE STORES, for every set at once.
+   FOUND: "every stored pointer aims at a SafeB block" does not keep the
+   game's own closed injection (PhiW): SafeB may hold blocks it does not
+   map.  REPAIRED: LC m S = S is load-closed on m and holds the scripts and
+   the gsv globals; PVr m b = b is in every such S.  tab_sound is generic in
+   S, so the natives give nvB (PVr m) (NativeVals.vals_k) *)
+Definition LC (lp : Clight.program) (m : mem) (S : block -> Prop) : Prop :=
+  (forall x b, mem_id x gsv = true -> Genv.find_symbol (lp_ge lp) x = Some b -> S b)
+  /\ (forall b, BhvStep.scr_b lp b -> S b)
+  /\ (forall b, S b -> Plt b (Mem.nextblock m))
+  /\ (forall b ofs b' o', S b -> Mem.loadv Mptr m (Vptr b ofs) = Some (Vptr b' o') -> S b').
+Definition PVr (lp : Clight.program) (m : mem) (b : block) : Prop := forall S, LC lp m S -> S b.
+
+Lemma nvB_mono : forall (P Q : block -> Prop) m m1, (forall b, P b -> Q b) ->
+  BhvStep.nvB P m m1 -> BhvStep.nvB Q m m1.
+Proof.
+  intros P Q m m1 H (PB & NC). split; [ exact PB | ]. intros b o Hb Hr Hne. pose proof (NC b o Hb Hr Hne) as K.
+  destruct (ZMap.get o (Mem.mem_contents m1) !! b) as [ | | v q n ]; try exact I.
+  destruct v; try exact I. exact (H _ K).
+Qed.
+
+Lemma nvB_all : forall lp m m1 S0, LC lp m S0 -> (forall S, LC lp m S -> BhvStep.nvB S m m1) ->
+  BhvStep.nvB (PVr lp m) m m1.
+Proof.
+  intros lp m m1 S0 H0 H. split; [ exact (proj1 (H S0 H0)) | ]. intros b o Hb Hr Hne.
+  pose proof (fun S HS => proj2 (H S HS) b o Hb Hr Hne) as K.
+  destruct (ZMap.get o (Mem.mem_contents m1) !! b) as [ | | v q n ]; try exact I.
+  destruct v; try exact I. exact K.
+Qed.
+
+(* a step that stores script pointers only keeps LC *)
+Lemma lc_step : forall lp g m S, Ple (Mem.nextblock g) (Mem.nextblock m) ->
+  BhvStep.nvB (BhvStep.scr_b lp) g m -> LC lp g S -> LC lp m S.
+Proof.
+  intros lp g m S Hn NV (H1 & H2 & H3 & H4).
+  split; [ exact H1 | split; [ exact H2 | split ] ].
+  - intros b Hb. exact (Plt_Ple_trans _ _ _ (H3 b Hb) Hn).
+  - exact (BhvStep.closed_nvB S (BhvStep.scr_b lp) g m NV H2 H3 H4).
+Qed.
+
 Theorem gsv_safe : forall lp SafeB, SafeB_syms_ok lp SafeB ->
   forall x b, mem_id x gsv = true -> Genv.find_symbol (lp_ge lp) x = Some b -> SafeB b.
 Proof.

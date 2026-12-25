@@ -1647,8 +1647,10 @@ Section HeightLinked12.
       object_list_processor.f_update_objects_during_time_stop.
   Proof.
     intros Hh. pose proof (Hobj_cou_nt Hh) as K. split.
-    - exact (ObjStep.rest_sa lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv ObjLoop.nt_ls K).
-    - exact (ObjStep.rest_ts lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv ObjLoop.nt_ls K).
+    - exact (ObjStep.rest_sa lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv ObjLoop.nt_ls
+               (fun E : @ClearKeep.pflag ClearKeep.pf_off = true => False_ind _ (Bool.diff_false_true E)) K).
+    - exact (ObjStep.rest_ts lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv ObjLoop.nt_ls
+               (fun E : @ClearKeep.pflag ClearKeep.pf_off = true => False_ind _ (Bool.diff_false_true E)) K).
   Qed.
   Lemma Hobj_step_rest_terrain :
     ObjStepSplit.ter_rest_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_starting_at
