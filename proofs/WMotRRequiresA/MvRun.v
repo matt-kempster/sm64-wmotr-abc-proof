@@ -1,0 +1,257 @@
+(* ====================================================================== *)
+(* MvRun (GOAL 2): the moving-group handlers, walked on the link.         *)
+(*                                                                        *)
+(* The same walker and start state as the airborne cases, with            *)
+(* KbRun.xcK's contracts and three more kinds (xcM): MvXc's five helpers, *)
+(* mtxf_align_terrain_triangle (MvAlign, for align_with_floor; so         *)
+(* sFloorAlignMatrix is a named global, MvKeep.gtabM), and find_floor     *)
+(* with its height under an aligned name (padk).  perform_ground_step has *)
+(* no contract: its real body is walked, all four quarter steps, the      *)
+(* outcomes of each quarter step joined, m->wall kept apart.  Each        *)
+(* outcome passes MvClass.mv_ok (a MoveChain from the grounded entry),    *)
+(* MvKeep.fkT_ok (the world is kept; throwMatrix may point into the       *)
+(* matrix), RetOk.ret_ok and the box check.  mv_kfinal is MvKeep.kfinalT  *)
+(* for the case, which KbRow.kb_rowT takes.  A walk names its action, its *)
+(* handler, and the calls whose outcomes it joins (mg; mergeM is the      *)
+(* usual set).  Nothing here is about the moving group: any grounded      *)
+(* action's handler can be walked.  The walks are one file each (MvSk:    *)
+(* act_slide_kick_slide).                                                 *)
+(* ====================================================================== *)
+
+From Coq Require Import List ZArith Reals.
+From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Events Globalenvs
+  Ctypes Clight ClightBigstep.
+From SM64.Generated Require mario_step mario mario_actions_airborne mario_actions_moving level_update.
+From SM64.Proofs Require Import Interp.SymExec2 Interp.LinkGenv MarioModel.LinkedTwelve
+  MarioModel.OsDmaFloor MarioModel.MathGeomGated HeightInvariant HeightMoveCatalog WMotRLevel.
+From SM64.Proofs.WMotRRequiresA Require Import FloorHeight FloorExec AirXc AirRun AirWr WallExec AirMatch AirMove SmaXc AirSum FpuFloor FpWalk ExtInert FfClass AirStart FfKeepCheck RetOk FfRun WithGe KbRun.
+From SM64.Proofs.WMotRRequiresA Require Import BoxCheck MvClass MvXc MvAlign MvKeep.
+From SM64.Proofs Require MtxfBody.
+Import ListNotations.
+
+Module MOV := mario_actions_moving.
+
+Definition mvk_ok (acn : Z) (g : genv) (c : cpath) : bool :=
+  mv_ok NBF (R0F g) (kvK acn g) RM RO kH (fst c)
+  && fkT_ok NBF (R0F g) (kvK acn g) RM RO RLD RFA kS clokT (fst c)
+  && ret_ok NBF (R0F g) (kvK acn g) RM c
+  && box_ok NBF (R0F g) (kvK acn g) kX (mario_box_cells RM) (fst c).
+
+(* the airborne table, and the ground helpers' footprints *)
+(* find_floor's height under a name rounded up to a multiple of 256: the
+   paths of one quarter step give their hit the same name, so a later join
+   keeps the chain of hits (MvClass.climb).  Only the height: the floor
+   pointer keeps its own name (one name for every path's floor would keep
+   the position terms whole, and their joins then never end) *)
+Definition nxup (n : positive) : positive :=
+  Pos.mul 256 (Pos.succ (Pos.div2 (Pos.div2 (Pos.div2 (Pos.div2
+    (Pos.div2 (Pos.div2 (Pos.div2 (Pos.div2 n))))))))).
+Definition ren (n h : positive) (f : fact) : fact :=
+  match f with
+  | Fuser k [Sfresh n'; ay] => if Pos.eqb k kH && Pos.eqb n n' then Fuser k [Sfresh h; ay] else f
+  | _ => f
+  end.
+Definition alias (h : positive) (c : cpath) : cpath :=
+  match c with
+  | (g, Sfresh n) =>
+      if Pos.leb (g_nx g) h
+      then (mkg (g_sm g) (map (ren n h) (g_pc g)) (Pos.succ h) (g_loc g) (g_cl g), Sfresh h) else c
+  | _ => c
+  end.
+Definition padk (k : xcontract) : xcontract :=
+  fun a g => option_map (map (alias (nxup (Pos.add 32 (g_nx g))))) (k a g).
+
+Definition xcM (acn : Z) (g : genv) (id : ident) : option xcontract :=
+  if Pos.eqb id MOV._mtxf_align_terrain_triangle then Some (c_mtx NBF (R0F g) gtabM RFA RFI RMISS RCALLS) else
+  match mvfind g id with
+  | Some ws => Some (c_wri NBF (R0F g) ws)
+  | None => match xcK acn g id with
+            | Some k => Some (if Pos.eqb id mario._find_floor then padk k else k)
+            | None => None
+            end
+  end.
+
+Lemma nlt_up : forall a n n', nlt n a -> Ple n n' -> nlt n' a.
+Proof.
+  induction a; cbn; intros n1 n2 H L; try tauto; try (unfold Plt, Ple in *; lia); eauto.
+  destruct H; split; eauto.
+Qed.
+Lemma sok_up : forall nb n n' a, sok nb n a -> Ple n n' -> sok nb n' a.
+Proof. intros nb n n' a [H1 H2] L. split; [exact (nlt_up _ _ _ H1 L) | exact H2]. Qed.
+
+Lemma MM_up : forall ge nb R0 gt kv m0 uf gp E m g n', Ple (g_nx g) n' ->
+  MMg ge nb R0 gt kv m0 uf gp E m g ->
+  MMg ge nb R0 gt kv m0 uf gp E m (mkg (g_sm g) (g_pc g) n' (g_loc g) (g_cl g)).
+Proof.
+  intros ge nb R0 gt kv m0 uf gp E m g n' L (EO & NB & ENT & FR & VP & NX & PC & LOC & LINJ).
+  unfold MMg; cbn [g_nx g_loc g_sm g_pc g_cl].
+  split; [exact EO |]. split; [exact (Ple_trans _ _ _ NB L) |].
+  split; [| split; [exact FR | split; [exact VP | split; [exact NX | split; [| split; [| exact LINJ]]]]]].
+  - intros r o ch sv I. destruct (ENT r o ch sv I) as (IB & S & LD). split; [exact IB |].
+    split; [exact (sok_up _ _ _ _ S L) | exact LD].
+  - intros f I. destruct (PC f I) as (N & H). split; [| exact H].
+    destruct f; cbn [fact_nlt] in *; try (eapply nlt_up; eassumption).
+    eapply Forall_impl; [| exact N]. intros a Ha. eapply nlt_up; eassumption.
+  - intros r I. destruct (LOC r I) as (A & B & C). split; [exact A |].
+    split; [exact (Plt_Ple_trans _ _ _ B L) | exact C].
+Qed.
+
+Lemma alias_CM : forall ge nb R0 gt kv m0 uf gp E n0 gl m v h c,
+  CM ge nb R0 gt kv m0 uf gp E n0 gl m v c -> CM ge nb R0 gt kv m0 uf gp E n0 gl m v (alias h c).
+Proof.
+  intros ge nb R0 gt kv m0 uf gp E n0 gl m v h [g r] H.
+  destruct r as [ | | | | | n | | | | ]; try exact H.
+  cbn [alias]. destruct (Pos.leb (g_nx g) h) eqn:Lb; [| exact H]. apply Pos.leb_le in Lb.
+  destruct H as (E1 & X1 & M1 & D1 & S1 & P1 & GL).
+  pose proof (MM_up _ _ _ _ _ _ _ _ _ _ _ h Lb M1) as M2.
+  assert (VO : val_old gp v).
+  { pose proof (proj1 M1) as (_ & _ & _ & _ & _ & A6). exact (A6 n v D1). }
+  destruct (fresh_cm ge nb R0 gt kv (fun _ => None) (fun _ => false) m0 uf gp E1 m _ v M2 VO)
+    as (E3 & X3 & M3 & D3 & S3 & P3 & GL3). cbn [g_nx gfresh g_sm g_pc g_loc g_cl] in *.
+  assert (Nh : Plt n h) by exact (Plt_Ple_trans _ _ _ (proj1 S1) Lb).
+  exists E3. split; [eapply Ext_trans; [exact X1 | exact X3 | exact (Ple_trans _ _ _ P1 Lb)] |].
+  split; [| split; [exact D3 | split; [exact S3 | split; [exact (Ple_trans _ _ _ P1 (Ple_trans _ _ _ Lb (Ple_succ h))) | exact GL]]]].
+  destruct M3 as (EO & NB & ENT & FR & VP & NX & PC & LOC & LINJ). cbn [g_nx gfresh g_sm g_pc g_loc g_cl] in *.
+  split; [exact EO | split; [exact NB | split; [| split; [exact FR | split; [exact VP | split; [exact NX | split; [| split; [exact LOC | exact LINJ]]]]]]]].
+  - intros r o ch sv I. destruct (ENT r o ch sv I) as (IB & R). split; [exact IB | exact R].
+  - intros f I. cbn [g_pc g_nx] in *. apply in_map_iff in I as (f0 & <- & I). pose proof (PC f0 I) as F0.
+    destruct f0 as [ | | | k args]; try exact F0. cbn [ren].
+    destruct args as [| [ | | | | | n' | | | | ] [| ay [| ? ?]]]; try exact F0.
+    destruct (Pos.eqb k kH && Pos.eqb n n') eqn:Q; [| exact F0].
+    apply andb_true_iff in Q as [_ Q]. apply Pos.eqb_eq in Q. subst n'.
+    destruct F0 as (N0 & H0). split.
+    + inversion N0; subst. constructor; [unfold Plt; cbn [nlt]; unfold Plt; lia | assumption].
+    + cbn [fact_holds map] in H0 |- *. replace (den ge m0 E3 (Sfresh h)) with (den ge m0 E3 (Sfresh n)); [exact H0 |].
+      rewrite D3. cbn [den] in D1 |- *. destruct (X3 n Nh) as (_ & _ & ->). exact D1.
+Qed.
+
+Definition mergeM (id : ident) : bool :=
+  mergeK id || Pos.eqb id mario_step._perform_ground_quarter_step
+  || Pos.eqb id MOV._update_sliding || Pos.eqb id MOV._update_sliding_angle
+  || Pos.eqb id mario._resolve_and_return_wall_collisions.
+
+(* mg: the calls whose outcomes are joined *)
+Definition mv_walk (mg : ident -> bool) (acn : Z) (fK : function) : bool :=
+  with_ge ge12 false (fun g =>
+    match sx_call g NBF (R0F g) gtabM (kvK acn g) (xcM acn g) (jkI g) mg true 3000 (g0F g)
+            (Internal fK) argsF with
+    | Some cs => forallb (mvk_ok acn g) cs
+    | None => false end).
+
+Section LP.
+Variable lp : Clight.program.
+Hypothesis H12 : linked12 lp.
+Local Notation G := (globalenv lp).
+Hypothesis Hdma : os_dma_floor.
+Hypothesis Hsq : sqrtf_spec.
+Hypothesis Hsqf : sqrtf_float.
+
+Variable mg : ident -> bool.
+Variable acn : Z.
+Variable fK : function.
+Hypothesis Hwalk : mv_walk mg acn fK = true.
+(* a grounded action at any state, other than ACT_LEDGE_GRAB *)
+Hypothesis Hgnd : forall st, mode_of_action (Int.repr acn) st = M_Ground.
+Hypothesis Hnl : Int.repr acn <> ACT_LEDGE_GRAB.
+
+Theorem xcM_sound : forall (m0 : mem) (gp : meminj),
+  (forall b x, gp b = Some x -> Plt b (Mem.nextblock m0)) ->
+  (forall ch b z v, gp b <> None -> Mem.load ch m0 b z = Some v -> val_old gp v) ->
+  floor_data G m0 -> Ple (Genv.genv_next G) (Mem.nextblock m0) ->
+  forall id k args g cps fd E m vargs t m' vres,
+  xcM acn G id = Some k -> k args g = Some cps -> sfun_lookup G id = Some fd ->
+  MMg G NBF (R0F G) gtabM (kvK acn G) m0 (ufF G m0 gp) gp E m g ->
+  Forall2 (fun a v => den G m0 E a = Some v /\ sok NBF (g_nx g) a) args vargs ->
+  eval_funcall function_entry2 G m fd vargs t m' vres ->
+  exists c, In c cps /\ CM G NBF (R0F G) gtabM (kvK acn G) m0 (ufF G m0 gp) gp E (g_nx g) (g_loc g) m' vres c.
+Proof.
+  intros m0 gp GPO MC FD HGN id k args g cps fd E m vargs t m' vres Hx Hk Hl MM HA EV.
+  unfold xcM in Hx. destruct (Pos.eqb id MOV._mtxf_align_terrain_triangle) eqn:Emx.
+  { apply Pos.eqb_eq in Emx. subst id. injection Hx as <-.
+    pose proof (sfun_res _ _ _ _ (res_link lp _ _ _ (linked12_LO_math lp H12) MtxfBody.mu_dm_mtxf) Hl) as ->.
+    exact (c_mtx_sound lp H12 Hsq NBF (R0F G) gtabM (kvK acn G) m0 (ufF G m0 gp) gp GPO
+             (fun gg b Hs => Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hs) HGN)
+             RFA RFI RMISS RCALLS args g cps E m vargs t m' vres Hk MM HA EV). }
+  destruct (mvfind G id) as [ws |] eqn:Hf.
+  - injection Hx as <-. destruct (mvfind_spec lp H12 id ws fd Hf Hl) as (f & -> & SP & ND).
+    exact (c_wri_sound G NBF (R0F G) gtabM (kvK acn G) m0 (ufF G m0 gp) gp GPO ws f args g cps E m vargs t m' vres
+             ND SP Hk MM HA EV).
+  - destruct (xcK acn G id) as [k0 |] eqn:Hx0; [| discriminate Hx].
+    pose proof (proj1 (proj2 MM)) as Lnx.
+    destruct (Pos.eqb id mario._find_floor); injection Hx as <-.
+    2: { destruct (xcK_sound lp H12 Hdma Hsq Hsqf acn m0 gp GPO MC FD id k0 args g cps fd E m vargs t m' vres
+             Hx0 Hk Hl (MM_F _ _ _ _ _ _ _ _ _ _ MM) HA EV) as (c & I & C).
+         exists c. split; [exact I | exact (CM_M _ _ _ _ _ _ _ _ _ _ _ _ _ _ Lnx MM _ C)]. }
+    unfold padk in Hk. destruct (k0 args g) as [cps0 |] eqn:Hk0; [| discriminate Hk]. injection Hk as <-.
+    destruct (xcK_sound lp H12 Hdma Hsq Hsqf acn m0 gp GPO MC FD id k0 args g cps0 fd E m vargs t m' vres
+             Hx0 Hk0 Hl (MM_F _ _ _ _ _ _ _ _ _ _ MM) HA EV) as (c & I & C).
+    eexists. split; [exact (in_map _ _ _ I) | exact (CM_M _ _ _ _ _ _ _ _ _ _ _ _ _ _ Lnx MM _ (alias_CM _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ C))].
+Qed.
+
+Lemma mvcheck_lp : exists cs,
+  sx_call G NBF (R0F G) gtabM (kvK acn G) (xcM acn G) (jkI G) mg true 3000 (g0F G)
+    (Internal fK) argsF = Some cs
+  /\ forall c, In c cs -> mvk_ok acn G c = true.
+Proof.
+  pose proof Hwalk as W. unfold mv_walk, with_ge in W. rewrite (ge12_ok lp H12) in W.
+  exact (consume _ (mvk_ok acn G) W).
+Qed.
+
+(* THE THEOREM: every execution of the case's real handler from a memory
+   the start state describes is a MoveChain of Phi's cells *)
+Theorem mv_kfinal : kfinalT lp acn fK.
+Proof.
+  intros m0 gp GPO MC FD HGN E t m' vres c0 EO PC EV RC Hb FRO.
+  destruct mvcheck_lp as (cs & RUN & W).
+  assert (MM0 : MMg G NBF (R0F G) gtabM (kvK acn G) m0 (ufF G m0 gp) gp E m0 (g0F G)).
+  { apply MMg_init; [exact EO | apply Ple_refl |].
+    apply (box_start G (R0F G) m0 _ E kX _ (ufF_kXo G m0 gp)); [| exact mbc_nlt | exact (mario_entry_box _ _ _ _ _ _ _ _ RM EO eq_refl)].
+    intros f Hf. split; [exact (pc0F_nlt_k lp f Hf) | exact (PC f Hf)]. }
+  assert (ARGS : Forall2 (fun a v => den G m0 E a = Some v /\ sok NBF (g_nx (g0F G)) a) argsF
+                   [Vptr (e_blk E RM) (Ptrofs.add (e_base E RM) Ptrofs.zero)]).
+  { constructor; [| constructor].
+    split; [reflexivity |]. cbn [sok nlt g0F g_nx]. split; [unfold Plt, Pos.lt; reflexivity | exact Logic.I]. }
+  destruct (sx_call_sound G NBF (R0F G) gtabM (kvK acn G) (xcM acn G) (jkI G) mg true m0 (ufF G m0 gp) gp
+              GPO MC (xcM_sound m0 gp GPO MC FD HGN)
+              3000 (g0F G) _ argsF cs E m0 _ t m' vres RUN MM0 ARGS EV) as (c & Hin & CMc).
+  destruct c as [gs r]. destruct CMc as (E' & X & MM & DR & _).
+  pose proof (W _ Hin) as OK. unfold mvk_ok in OK. cbn [fst] in OK.
+  apply andb_true_iff in OK as [OK BX].
+  apply andb_true_iff in OK as [OK RT]. apply andb_true_iff in OK as [OK FK].
+  exists E', gs. split; [exact X | split; [exact (MM_F _ _ _ _ _ _ _ _ _ _ MM) | split; [exact FK |]]].
+  split; [exact (box_sound _ _ _ _ _ _ _ _ GPO E' m' gs kX _ MM (ufF_kX_out G m0 gp) _ BX) |].
+  destruct EO as (_ & _ & _ & GT & KV & _).
+  destruct (GT level_update._gMarioStates RM eq_refl) as (_ & HbM & _).
+  destruct (X RM ltac:(vm_compute; reflexivity)) as (BM & BaM & _).
+  destruct (X RO ltac:(vm_compute; reflexivity)) as (BO & BaO & _).
+  assert (HO0 : Mem.load Mint32 m0 (e_blk E' RM) oMO = Some (Vptr (e_blk E' RO) (e_base E' RO))).
+  { destruct (KV RM (AirRun.fo G mario._MarioState mario._marioObj) Mint32 (Sptr RO Ptrofs.zero))
+      as (_ & _ & L); [cbn [kvK]; left; reflexivity |].
+    rewrite BM, BaO, BO. rewrite (proj1 (layout_lp lp H12)) in L.
+    unfold addr in L. rewrite HbM, Ptrofs.unsigned_zero, Z.add_0_l in L.
+    cbn [SymExec2.den] in L. rewrite Ptrofs.add_zero in L. exact L. }
+  split; [rewrite <- BM; exact (ret_sound G NBF (R0F G) gtabM (kvK acn G) m0 (ufF G m0 gp) gp GPO RM E' m' gs MM
+                                 ltac:(rewrite BaM; exact HbM) r vres DR RT) |].
+  assert (Hact0 : c_action c0 = Int.repr acn).
+  { destruct (KV RM 12%Z Mint32 (Sconst (Vint (Int.repr acn)))) as (_ & _ & L);
+      [cbn [kvK]; right; left; reflexivity |].
+    unfold addr in L. rewrite HbM, Ptrofs.unsigned_zero, Z.add_0_l in L.
+    destruct RC as (HA & _). change OFS_ACTION with 12%Z in HA. rewrite HA in L. cbn [den] in L.
+    injection L as ->. reflexivity. }
+  assert (GR : grounded c0).
+  { split; [unfold mode_of; rewrite Hact0; exact (Hgnd _) |]. split; [rewrite Hact0; exact Hnl | exact Hb]. }
+  rewrite <- BM in RC |- *.
+  exact (mv_sound G NBF (R0F G) gtabM (kvK acn G) m0 (ufF G m0 gp) gp GPO RM RO kH
+           (uf_kH_out_k lp m0 gp) FD E' m' gs MM ltac:(rewrite BaM; exact HbM) c0 RC GR FRO HO0 OK).
+Qed.
+End LP.
+
+Lemma mv_kfinal_all : forall lp, linked12 lp -> os_dma_floor -> sqrtf_spec -> sqrtf_float ->
+  forall mg acn fK, mv_walk mg acn fK = true ->
+  (forall st, mode_of_action (Int.repr acn) st = M_Ground) -> Int.repr acn <> ACT_LEDGE_GRAB ->
+  kfinalT lp acn fK.
+Proof.
+  (* explicit: eassumption would unfold the walk onto the link *)
+  intros lp H12 Hdma Hsq Hsqf mg acn fK Hw Hg Hn.
+  exact (mv_kfinal lp H12 Hdma Hsq Hsqf mg acn fK Hw Hg Hn).
+Qed.

@@ -75,7 +75,8 @@
 (*     LtwFrame.ltw_warp_w).                                               *)
 (*   - mario_execute_moving_action (2026-12-24, MovSplit.mov_row): PROVED  *)
 (*     from its cancels call and one row per live action case, which stay  *)
-(*     assumed (na_open_rows).                                             *)
+(*     assumed (na_open_rows) but for the cases proved by a walk of the    *)
+(*     real handler (MvRow.mov_done).                                      *)
 (*   - mario_process_interactions (2026-12-24, MpiSplit.mpi_row): PROVED   *)
 (*     from one row per real call: coin / pole / cannon are proved         *)
 (*     (MpiRows); interact_breakable, _cap, _text and                      *)
@@ -98,7 +99,8 @@ From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMo
   NoAActions FrameCalls FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AirSplit AutoSplit ProRows BodyFrame.
 From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep LsContract CapAudio HitboxFrame HoleX AudioInv
-  LtwFrame SfRow MovSplit StatSplit MpiSplit.
+  LtwFrame SfRow MovSplit StatSplit MpiSplit MvRow FpuFloor ExtInert.
+From SM64.Proofs Require MarioModel.OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require Import CollSlots.
 (* UmiSplit: update_mario_inputs = footprinted prefix ; the real
    update_mario_geometry_inputs ; footprinted suffix (umi_shape).  Its row
@@ -577,12 +579,13 @@ Section NA.
   (* since 2026-12-24 the moving dispatcher is PROVED (MovSplit.mov_row) from
      its cancels call and one row per live case; what is still assumed of it
      is the next two conjuncts, each a consequence of the old whole row's
-     real content (the handler's own call, at its own label) *)
+     real content (the handler's own call, at its own label).  The cases of
+     MvRow.mov_done are proved from their real bodies and not assumed *)
   Definition na_open_rows : Prop :=
     (forall f fd v, In f na_open -> resolves lp f fd ->
       seg_okR lp bm MWF fd [v] (row_pre lp bm f v) (post_of bm f))
     /\ MovSplit.mov_cancel_row lp bm MWF
-    /\ MovSplit.mov_case_rows lp bm MWF
+    /\ MvRow.mov_rest_rows lp bm MWF
     (* ... and so are the stationary, object and cutscene dispatchers
        (StatSplit): the first two's cancels calls, one row per live case *)
     /\ StatSplit.sta_cancel_row lp bm MWF
@@ -1962,6 +1965,11 @@ Section NA.
      (IntLeaves) *)
   Hypothesis Hintl : MpiSplit.int_leaves lp bm MWF.
 
+  (* the walked cases' floors: the DMA (set_mario_animation) and sqrtf *)
+  Hypothesis Hdma : MarioModel.OsDmaFloor.os_dma_floor.
+  Hypothesis Hsq : FpuFloor.sqrtf_spec.
+  Hypothesis Hsqf : ExtInert.sqrtf_float.
+
   Theorem naFA_of_open : na_open_rows -> seg_call_rows_naFA lp bm MWF.
   Proof.
     intros (Hop & Hmc & Hmr & Hsc & Hoc & Hss & Hos & Hcs & Hmpi & _) f fd v Hin Hna Hnu Hr.
@@ -1990,7 +1998,8 @@ Section NA.
       | exact (hitbox_row fd v Hr)
       | exact (sf_row fd v Hr)
       | exact (sub_row fd v)
-      | exact (MovSplit.mov_row lp H12 bm MWF Hbm Hnoa Hwin Hmovl Hgms Hmc Hmr fd v Hr)
+      | exact (MovSplit.mov_row lp H12 bm MWF Hbm Hnoa Hwin Hmovl Hgms Hmc
+               (MvRow.mov_case_rows_rest lp H12 Hdma Hsq Hsqf bm Hbm MWF Hmr) fd v Hr)
       | exact (StatSplit.sta_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hstal Hsc Hss (StatSplit.grp_phantom_proved lp bm MWF) fd v Hr)
       | exact (StatSplit.obj_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hobjl Hoc Hos (StatSplit.grp_phantom_proved lp bm MWF) fd v Hr)
       | exact (StatSplit.cut_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hcutl Hcs (StatSplit.grp_phantom_proved lp bm MWF) fd v Hr) ].
