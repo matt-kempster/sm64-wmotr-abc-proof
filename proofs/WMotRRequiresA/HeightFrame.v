@@ -897,8 +897,8 @@ Section HeightLinked12.
      its cancels call and one row per live case (18) not in MvRow.mov_done,
      the cases proved by a walk of the real handler.  And so are the
      stationary, object and cutscene ones (StatSplit): 18, 2 and 12 cases.
-     Since 2026-12-24 mario_process_interactions is split per handler too
-     (MpiSplit.mpi_row): assumed stays interact_text. *)
+     mario_process_interactions is proved whole (MpiSplit.mpi_row,
+     2026-12-25). *)
   Hypothesis Hseg_na_open : na_open_rows lp bm MWF.
   (* the body's other calls, PATH-SENSITIVE since 2026-10-23 (FrameSplit.clw):
      only play_infinite_stairs_music() (unlinked, no arguments) is left

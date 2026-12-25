@@ -79,8 +79,8 @@
 (*     real handler (MvRow.mov_done).                                      *)
 (*   - mario_process_interactions (2026-12-24, MpiSplit.mpi_row): PROVED   *)
 (*     from one row per real call: coin / pole / cannon (MpiRows),         *)
-(*     breakable (MpiBreak), cap (MpiCap) and check_kick_or_punch_wall     *)
-(*     (MpiWall) are proved; interact_text stays assumed (na_open_rows).   *)
+(*     breakable (MpiBreak), cap (MpiCap), text (MpiText) and              *)
+(*     check_kick_or_punch_wall (MpiWall), all proved.                     *)
 (*   - mario_execute_stationary_action, _object_action, _cutscene_action    *)
 (*     (2026-12-24, StatSplit.sta_row / obj_row / cut_row): the same, and   *)
 (*     check_for_instant_quicksand is proved.                               *)
@@ -596,9 +596,6 @@ Section NA.
     /\ StatSplit.grp_case_rows lp bm MWF StatSplit.sta_case_list
     /\ StatSplit.grp_case_rows lp bm MWF StatSplit.obj_case_list
     /\ StatSplit.grp_case_rows lp bm MWF StatSplit.cut_case_list
-    (* mario_process_interactions (MpiSplit): interact_text, at its
-       real body *)
-    /\ MpiSplit.mpi_open_rows lp bm MWF
     (* 2026-12-24 (CollSlots): update_mario_inputs keeps "Mario's collided
        list = pool slots" and leaves the floor slack (its find_floor), which
        the interactions assume *)
@@ -1975,7 +1972,7 @@ Section NA.
 
   Theorem naFA_of_open : na_open_rows -> seg_call_rows_naFA lp bm MWF.
   Proof.
-    intros (Hop & Hmc & Hmr & Hsc & Hoc & Hss & Hos & Hcs & Hmpi & _) f fd v Hin Hna Hnu Hr.
+    intros (Hop & Hmc & Hmr & Hsc & Hoc & Hss & Hos & Hcs & _) f fd v Hin Hna Hnu Hr.
     assert (Hc : In f ema_calls).
     { (* explicit instance: unifying against the computed call list hangs *)
       pose proof (proj2 (in_flat_map (fun o => match o with OCall f => [f] | _ => [] end)
@@ -1989,7 +1986,7 @@ Section NA.
       [ exfalso; exact (Hna eq_refl)
       | exfalso; exact (Hnu eq_refl)
       | (apply (Hop _ fd v); [unfold na_open; in_lit | exact Hr])
-      | exact (MpiSplit.mpi_row lp H12 bm MWF Hbm (fun m9 v9 => marg_of_gms v9 m9) Hwin Hintl Hlsf Hmpi fd v Hr)
+      | exact (MpiSplit.mpi_row lp H12 bm MWF Hbm (fun m9 v9 => marg_of_gms v9 m9) Hwin Hintl Hlsf Hsq fd v Hr)
       | apply (seg_okR_pre lp bm MWF fd [v] _ _ _ (fun m9 H9 => proj1 H9)) ].
     all: first
       [ exact (ssc_row fd v Hr)
