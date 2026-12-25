@@ -70,8 +70,13 @@ Record grew (X : reg) (m m' : mem) (n n' a a' : Z) (obj : val) : Prop := {
   g_pg : pgrow ge P no m m' n n' (srng a a');
   g_st : lst m' n' a';
   g_ob : forall i, a <= i < a' -> Mem.load Mint32 m' P (S0 + 48 * i + 44) = Some obj }.
-(* the extra stores X are not to a global, nor to the pools *)
-Definition apart (X : reg) : Prop := forall b z, X b z -> b <> P /\ forall g, Genv.find_symbol ge g <> Some b.
+(* the extra stores X are not to a global the loader's state reads, nor to
+   the pools' block (the object pool is a global, so not "no global") *)
+Definition ldr : list ident := [ SL._sSurfaceNodePool; SL._sSurfacePool; SL._gSurfaceNodesAllocated; SL._gSurfacesAllocated ] ++ FloorList.part_ids.
+Definition apart (X : reg) : Prop := forall b z, X b z -> b <> P /\ forall g, In g ldr -> Genv.find_symbol ge g <> Some b.
+Lemma ldr_part : forall id, In id FloorList.part_ids -> In id ldr.
+Proof. intros id I. apply in_or_app. right. exact I. Qed.
+Ltac inl := unfold ldr; cbn [app In]; tauto.
 
 Lemma Fld_mono : forall n1 n1' a1 a1' n2 n2' a2 a2' b z, 0 <= n2 <= n1 -> lo <= n2 -> n1 <= n1' <= n2' -> a2 <= a1 -> a1 <= a1' <= a2' ->
   Fld n1 n1' a1 a1' b z -> Fld n2 n2' a2 a2' b z.
@@ -151,11 +156,11 @@ Proof.
   set (Q := fun b z => rng bsa 0 4 b z \/ rng P (S0 + 48 * a) 48 b z \/ X b z) in *.
   assert (Pne : forall id bp, phead ge id bp -> bp <> P /\ bp <> bna /\ bp <> bsa) by (exact (ph_ne ge P bna bsa Sna Ssa Gl)).
   assert (NQ1 : forall id bp z, phead ge id bp -> ~ Q bp z).
-  { intros id bp z Hp [(E & _) | [(E & _) | I]]; [ exact (proj2 (proj2 (Pne _ _ Hp)) E) | exact (proj1 (Pne _ _ Hp) E) | exact (proj2 (AX _ _ I) _ (proj2 Hp)) ]. }
+  { intros id bp z Hp [(E & _) | [(E & _) | I]]; [ exact (proj2 (proj2 (Pne _ _ Hp)) E) | exact (proj1 (Pne _ _ Hp) E) | exact (proj2 (AX _ _ I) _ (ldr_part _ (proj1 Hp)) (proj2 Hp)) ]. }
   assert (NQ2 : forall z, N0 <= z < N0 + 56000 -> ~ Q P z).
   { intros z Hz [(E & _) | [(_ & I) | I]]; [ exact (Gl _ _ Ssa (eq_sym E)) | lia | exact (proj1 (AX _ _ I) eq_refl) ]. }
-  assert (NQ3 : forall g b z, Genv.find_symbol ge g = Some b -> b <> bsa -> ~ Q b z).
-  { intros g b z E Nb [(E1 & _) | [(E1 & _) | I]]; [ exact (Nb E1) | exact (Gl _ _ E E1) | exact (proj2 (AX _ _ I) _ E) ]. }
+  assert (NQ3 : forall g b z, In g ldr -> Genv.find_symbol ge g = Some b -> b <> bsa -> ~ Q b z).
+  { intros g b z Ig E Nb [(E1 & _) | [(E1 & _) | I]]; [ exact (Nb E1) | exact (Gl _ _ E E1) | exact (proj2 (AX _ _ I) _ Ig E) ]. }
   pose proof (ne_sym ge _ _ _ _ Snp Ssa eq_refl) as D1. pose proof (ne_sym ge _ _ _ _ Ssp Ssa eq_refl) as D2. pose proof (ne_sym ge _ _ _ _ Sna Ssa eq_refl) as D3.
   pose proof (ne_sym ge _ _ _ _ Snp Sna eq_refl) as D4. pose proof (ne_sym ge _ _ _ _ Ssp Sna eq_refl) as D5. pose proof (ne_sym ge _ _ _ _ Snp Sdp eq_refl) as D6.
   pose proof (ne_sym ge _ _ _ _ Ssp Sdp eq_refl) as D7. pose proof (ne_sym ge _ _ _ _ Ssa Sdp eq_refl) as D8.
@@ -166,9 +171,9 @@ Proof.
   { apply (pgrow_ok ge P no so m mq n n a 2300 (eq sf)); [ lia | lia | | exact (l_ok _ _ _ L) | exact Pg0 ].
     intros s E. destruct (Wsf s E) as (i & Hi & ->). exists i. split; [ lia | reflexivity ]. }
   pose proof (pgrow_lo ge P no bdp Sdp m mq n n (eq sf) lo H2 (l_lo _ _ _ L) Pg0) as Lo2.
-  pose proof (fr_keep _ _ _ _ _ _ _ H (l_np _ _ _ L) (fun i _ => NQ3 _ _ i Snp D1)) as Lnp.
-  pose proof (fr_keep _ _ _ _ _ _ _ H (l_sp _ _ _ L) (fun i _ => NQ3 _ _ i Ssp D2)) as Lsp.
-  pose proof (fr_keep _ _ _ _ _ _ _ H (l_na _ _ _ L) (fun i _ => NQ3 _ _ i Sna D3)) as Lna.
+  pose proof (fr_keep _ _ _ _ _ _ _ H (l_np _ _ _ L) (fun i _ => NQ3 SL._sSurfaceNodePool _ i ltac:(inl) Snp D1)) as Lnp.
+  pose proof (fr_keep _ _ _ _ _ _ _ H (l_sp _ _ _ L) (fun i _ => NQ3 SL._sSurfacePool _ i ltac:(inl) Ssp D2)) as Lsp.
+  pose proof (fr_keep _ _ _ _ _ _ _ H (l_na _ _ _ L) (fun i _ => NQ3 SL._gSurfaceNodesAllocated _ i ltac:(inl) Sna D3)) as Lna.
   destruct SV as (x1 & x2 & x3 & z1 & z2 & z3 & X1 & X2 & X3 & Z1 & Z2 & Z3 & Rx1 & Rx2 & Rx3 & Rz1 & Rz2 & Rz3). unfold near in *.
   assert (NC : ncells x1 x2 x3 z1 z2 z3 <= 4) by (apply ncells_4; unfold min3, max3; lia).
   pose proof (ncells_256 x1 x2 x3 z1 z2 z3) as NC0.
@@ -217,15 +222,15 @@ Qed.
 Lemma grew_quiet : forall X m m' n a obj, lo <= n -> apart X -> lst m n a -> fr X m m' -> grew X m m' n n a a obj.
 Proof.
   intros X m m' n a obj Hn AX L H.
-  assert (NG : forall g b z, Genv.find_symbol ge g = Some b -> ~ X b z) by (intros g b z E I; exact (proj2 (AX _ _ I) _ E)).
+  assert (NG : forall g b z, In g ldr -> Genv.find_symbol ge g = Some b -> ~ X b z) by (intros g b z Ig E I; exact (proj2 (AX _ _ I) _ Ig E)).
   assert (Pg : pgrow ge P no m m' n n (srng a a)).
-  { apply (pgrow_quiet X m m' n a _ L H); [ intros id bp z (_ & E); exact (NG _ _ z E) | intros z _ I; exact (proj1 (AX _ _ I) eq_refl) ]. }
+  { apply (pgrow_quiet X m m' n a _ L H); [ intros id bp z (Ii & E); exact (NG _ _ z (ldr_part _ Ii) E) | intros z _ I; exact (proj1 (AX _ _ I) eq_refl) ]. }
   constructor; [ lia | lia | eapply fr_impl; [ | exact H ]; intros b z _ I; right; exact I | exact Pg | | intros i Hi; lia ].
   constructor.
-  - exact (fr_keep _ _ _ _ _ _ _ H (l_np _ _ _ L) (fun i _ => NG _ _ i Snp)).
-  - exact (fr_keep _ _ _ _ _ _ _ H (l_sp _ _ _ L) (fun i _ => NG _ _ i Ssp)).
-  - exact (fr_keep _ _ _ _ _ _ _ H (l_na _ _ _ L) (fun i _ => NG _ _ i Sna)).
-  - exact (fr_keep _ _ _ _ _ _ _ H (l_sa _ _ _ L) (fun i _ => NG _ _ i Ssa)).
+  - exact (fr_keep _ _ _ _ _ _ _ H (l_np _ _ _ L) (fun i _ => NG SL._sSurfaceNodePool _ i ltac:(inl) Snp)).
+  - exact (fr_keep _ _ _ _ _ _ _ H (l_sp _ _ _ L) (fun i _ => NG SL._sSurfacePool _ i ltac:(inl) Ssp)).
+  - exact (fr_keep _ _ _ _ _ _ _ H (l_na _ _ _ L) (fun i _ => NG SL._gSurfaceNodesAllocated _ i ltac:(inl) Sna)).
+  - exact (fr_keep _ _ _ _ _ _ _ H (l_sa _ _ _ L) (fun i _ => NG SL._gSurfacesAllocated _ i ltac:(inl) Ssa)).
   - apply (pgrow_ok ge P no so m m' n n a a (srng a a)); [ lia | lia | intros s (i & Hi & _); lia | exact (l_ok _ _ _ L) | exact Pg ].
   - exact (pgrow_lo ge P no bdp Sdp m m' n n _ lo Hn (l_lo _ _ _ L) Pg).
   - exact (fr_valid _ _ _ _ H (l_vP _ _ _ L)).
@@ -261,7 +266,7 @@ Hypothesis NVP : V <> P /\ V <> C /\ forall g, Genv.find_symbol ge g <> Some V.
 Hypothesis NBP : B <> P /\ B <> C /\ B <> bna /\ B <> bsa /\ B <> bdp.
 Definition Xc : reg := rng C 0 4.
 Lemma Xc_apart : apart Xc.
-Proof. intros b z (-> & _). exact NCP. Qed.
+Proof. intros b z (-> & _). split; [ exact (proj1 NCP) | intros g _; exact (proj2 NCP g) ]. Qed.
 Definition none : reg := fun _ _ => False.
 Lemma none_apart : apart none.
 Proof. intros b z []. Qed.
