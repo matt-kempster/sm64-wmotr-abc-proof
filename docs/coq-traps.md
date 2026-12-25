@@ -40,6 +40,7 @@ The one rule: tactics and the kernel must never reduce them.
 - A wrapper Definition around an executor call makes Qed run the interpreter: state the check
   inline and consume it through a generic soundness lemma.
 - `tauto` in a section with a `Qfam` hypothesis hangs.
+- `eassumption` on `linkorder` goals hangs; pass the hypothesis (`StatLeaves.nas`).
 - A generic `eapply .. ; eassumption` over the keep rows hangs: spell the binders out.
 
 ## Plumbing

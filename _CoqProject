@@ -310,6 +310,8 @@ proofs/WMotRRequiresA/AutoSplit.v
 proofs/WMotRRequiresA/ProRows.v
 proofs/WMotRRequiresA/MovLeaves.v
 proofs/WMotRRequiresA/MovSplit.v
+proofs/WMotRRequiresA/StatLeaves.v
+proofs/WMotRRequiresA/StatSplit.v
 proofs/WMotRRequiresA/BodyFrame.v
 proofs/WMotRRequiresA/LsContract.v
 proofs/WMotRRequiresA/CapAudio.v
