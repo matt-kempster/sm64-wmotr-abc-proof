@@ -19,9 +19,9 @@
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Values AST Ctypes Clight Memory Globalenvs.
-From SM64.Generated Require object_list_processor.
+From SM64.Generated Require object_list_processor behavior_data.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvStep.
 From SM64.Proofs Require Interp.CMem.
 Module CM := SM64.Proofs.Interp.CMem.
 Import ListNotations.
@@ -45,7 +45,13 @@ Proof.
   change MOVES with (Int.and MOVES0 MOVES). rewrite <- Int.and_assoc, H. apply Int.and_zero_l.
 Qed.
 
-Definition flg_ids : list ident := [OW.REDS; OW.HSTARS; OW.POLES; OW.CANS; OW.LIDS; OW.MARIOS].
+(* every script of BhvStep.sp_scripts (flg_sp): the two boxes too, though no
+   obj_w clause reads their position, because a slot Mario USES is only
+   known to run a special script (ow_tie) and PhiW reads its oPosY *)
+Definition flg_ids : list ident := [OW.REDS; OW.HSTARS; OW.POLES; OW.CANS; OW.LIDS; OW.MARIOS; OW.BOXS;
+  SM64.Generated.behavior_data._bhvJumpingBox].
+Lemma flg_sp : forallb (fun s => existsb (Pos.eqb s) flg_ids) BhvStep.sp_scripts = true.
+Proof. vm_compute. reflexivity. Qed.
 
 Definition flg_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   forall s, In s flg_ids -> OW.runs ge pool m k s = true ->
