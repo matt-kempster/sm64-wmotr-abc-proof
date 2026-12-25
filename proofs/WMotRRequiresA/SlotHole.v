@@ -326,7 +326,6 @@ Proof.
   rewrite !orb_true_iff, !andb_true_iff, !Z.leb_le in H. lia.
 Qed.
 
-Ltac iow := apply ObjVmSwap.in_ow; vm_compute; reflexivity.
 
 Section OWH.
   Variables (m m' : mem) (ge : genv) (pool : block) (k0 : Z).
