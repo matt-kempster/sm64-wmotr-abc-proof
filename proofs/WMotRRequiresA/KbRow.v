@@ -165,6 +165,34 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma kb_reshape : forall A B C D : Prop, (A /\ B) /\ C /\ D -> A /\ B /\ C.
 Proof. tauto. Qed.
 
+(* MvKeep.kfinalV for any run (a call, or one statement of a handler: StCut)
+   and any further fact Post the walk shows of its end *)
+Definition kfinalR {A : Type} (lp : Clight.program) (acn : Z) (kv : list (positive * Z * memory_chunk * sval))
+    (pcx : list fact) (bx : Prop) (Run : val -> mem -> mem -> A -> Prop) (Post : block -> mem -> mem -> A -> Prop) : Prop :=
+  forall (m0 : mem) (gp : meminj),
+  (forall b x, gp b = Some x -> Plt b (Mem.nextblock m0)) ->
+  (forall ch b z v, gp b <> None -> Mem.load ch m0 b z = Some v -> val_old gp v) ->
+  floor_data (globalenv lp) m0 ->
+  Ple (Genv.genv_next (globalenv lp)) (Mem.nextblock m0) ->
+  forall E m' a c0,
+  env_ok (globalenv lp) NBF (R0F (globalenv lp)) gtabF (kvK acn (globalenv lp)) m0 gp E ->
+  env_ok (globalenv lp) NBF (R0F (globalenv lp)) gtabM kv m0 gp E ->
+  (forall f, In f (pc0F (globalenv lp)) ->
+     fact_holds (globalenv lp) (R0F (globalenv lp)) m0 (ufF (globalenv lp) m0 gp) E f) ->
+  (forall f, In f pcx ->
+     fact_holds (globalenv lp) (R0F (globalenv lp)) m0 (ufF (globalenv lp) m0 gp) E f) ->
+  e_base E RM = Ptrofs.zero ->
+  Run (Vptr (e_blk E RM) Ptrofs.zero) m0 m' a ->
+  read_cells (e_blk E RM) m0 c0 -> budget_ok c0 ->
+  FloorRefreshOK wmotr_floor (R2 (c_posy c0)) (R2 (c_floorh c0)) ->
+  exists E' gs, Ext E E' NBF
+    /\ MMg (globalenv lp) NBF (R0F (globalenv lp)) gtabF kv m0
+         (ufF (globalenv lp) m0 gp) gp E' m' gs
+    /\ fkT_ok NBF (R0F (globalenv lp)) kv RM RO RLD RFA kS clokT gs = true
+    /\ (bx -> cells_box (xboxo (globalenv lp) m0) m' E' (mario_box_cells RM))
+    /\ Post (e_blk E RM) m0 m' a
+    /\ exists c2, read_cells (e_blk E RM) m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2.
+
 Section KBROW.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -179,14 +207,12 @@ Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
 
 (* the case *)
 Variable acn : Z.
-Variable fK : function.
 (* the walk's known cells: kvK's, or kvM's (marioBodyState too) *)
 Variable kv : list (positive * Z * memory_chunk * sval).
 Hypothesis Hkv : incl kv (kvM acn G).
 (* the walk's further start facts, true of a fresh entry; and whether it
    kept the height whatever it returned *)
 Variable pcx : list fact.
-Variable st : bool.
 (* what more the caller knows of the entry memory (StRow: quicksandDepth = 0) *)
 Variable PX : mem -> Prop.
 Hypothesis Hpcx : forall m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh bm m -> PX m ->
@@ -195,10 +221,13 @@ Hypothesis Hpcx : forall m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh 
   forall f, In f pcx -> fact_holds G (R0F G) m (ufF G m gp) E f.
 (* bx: the walk also checked the position box (BoxCheck) *)
 Variable bx : Prop.
-Hypothesis Hfin : kfinalV lp kv pcx st bx fK.
-(* the case is not SOFT_BONK, or its handler returns 0 (SbRet0): what
-   FfWorld.fresh's slack needs at a TRUE return *)
-Hypothesis Hsb : Int.eq (Int.repr acn) (Int.repr SB_ACT) = false \/ (st = false /\ kret0 lp acn fK).
+Context {Res : Type}.
+Variable Run : val -> mem -> mem -> Res -> Prop.
+Variable Post : block -> mem -> mem -> Res -> Prop.
+Hypothesis Hfin : kfinalR lp acn kv pcx bx Run Post.
+Hypothesis Hcl : forall m m' a gp, Run (Vptr bm Ptrofs.zero) m m' a ->
+  closed_by gp m -> syms_mapped G gp -> gp bm <> None ->
+  exists gp', (forall b, gp b <> None -> gp' b <> None) /\ closed_by gp' m' /\ syms_mapped G gp'.
 
 Lemma ff_layout : AirRun.fo G mario._MarioState mario._marioObj = FFW_OBJ
   /\ AirRun.fo G mario._MarioState mario._animList = FFW_ANIM
@@ -302,16 +331,18 @@ Ltac mem_tac := unfold fk_sameT; repeat (first [left; reflexivity | right]).
 (* THE KNOCKBACK ROW: from the frame world and a fresh floor, the case's
    real handler keeps the frame world, moves Phi's cells by a MoveChain, and
    returns FALSE or leaves the floor fresh *)
-Theorem kb_rowTP : forall m t m' vres c0,
+Theorem kb_rowR : forall m m' a c0,
   Plt bm (Mem.nextblock m) -> fworld lp bm m ->
   read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> fresh bm m -> PX m ->
-  eval_funcall function_entry2 G m (Internal fK) [Vptr bm Ptrofs.zero] t m' vres ->
+  Run (Vptr bm Ptrofs.zero) m m' a ->
   (fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
-  /\ (stv st vres = Vint Int.zero \/ fresh bm m')
+  /\ (floor_nn bm m' /\ Mem.load Mint16signed m' bm WL_OFF = Mem.load Mint16signed m bm WL_OFF
+      /\ Mem.load Mint16unsigned m' bm 2 = Mem.load Mint16unsigned m bm 2
+      /\ Mem.load Mfloat32 m' bm QSD_OFF = Mem.load Mfloat32 m bm QSD_OFF /\ Post bm m m' a)
   /\ (bx -> pos_box bm m -> pos_box bm m').
 Proof.
-  intros m t m' vres c0 Vm (Ha & HW & Hmob & Hd & FW & _ & AW & LV) RC Hbud Hact Hfr Hpx EV.
+  intros m m' a c0 Vm (Ha & HW & Hmob & Hd & FW & _ & AW & LV) RC Hbud Hact Hfr Hpx EV.
   destruct FW as (Hgn & EX & FD).
   ffw_unpack EX.
   (* the floor is a pointer at the dispatch (fresh), so a world surface *)
@@ -545,9 +576,6 @@ Proof.
   (* the floor refresh *)
   assert (FRO0 : FloorRefreshOK wmotr_floor (R2 (c_posy c0)) (R2 (c_floorh c0))).
   { destruct RC as (_ & _ & _ & Hy & _ & Hf & _). exact (fresh_fro bm m _ _ Hfr Hy Hf). }
-  assert (EV' : eval_funcall function_entry2 G m (Internal fK)
-                  [Vptr (e_blk E RM) (Ptrofs.add (e_base E RM) Ptrofs.zero)] t m' vres).
-  { unfold E; cbn [Eff e_blk e_base]; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA]. rewrite Ptrofs.add_zero. exact EV. }
   assert (EOV : env_ok G NBF (R0F G) gtabF kv m gp E).
   { apply (env_kv _ _ _ _ _ _ _ _ _ EO). intros r o ch sv H. apply Hkv in H. unfold kvM in H.
     apply in_app_or in H as [H | [H | []]]; [exact (env_kv_in _ _ _ _ _ _ _ _ EO r o ch sv H) |].
@@ -557,8 +585,8 @@ Proof.
     rewrite Ptrofs.unsigned_zero, Z.add_0_l, Ptrofs.add_zero. exact LBS. }
   assert (EOT : env_ok G NBF (R0F G) gtabM kv m gp E)
     by (apply env_M; [exact EOV | vm_compute; reflexivity | reflexivity | exact SFA]).
-  destruct (Hfin m gp GPO MCg FD Hgn E t m' vres c0 EOT PC (Hpcx m gp E c0 RC Hbud Hfr Hpx eq_refl eq_refl (ex_intro _ inp Li)) EV' ltac:(exact RC) Hbud FRO0)
-    as (E' & gs & X & MM & FK & BX1 & RT & c2 & RC2 & MV & FF2).
+  destruct (Hfin m gp GPO MCg FD Hgn E m' a c0 EO EOT PC (Hpcx m gp E c0 RC Hbud Hfr Hpx eq_refl eq_refl (ex_intro _ inp Li)) eq_refl EV ltac:(exact RC) Hbud FRO0)
+    as (E' & gs & X & MM & FK & BX1 & RT & c2 & RC2 & MV).
   (* ---- the walk's outcome, in terms of the blocks ---- *)
   set (RL0 := ff_rl bm bo oo bfi bmiss bcalls ab bt biom bmq brm blk bpc bsr bsrc bsms bbs bfa) in *.
   assert (XB : forall r, Plt r NBF -> e_blk E' r = e_blk E r /\ e_base E' r = e_base E r)
@@ -598,13 +626,8 @@ Proof.
     intros z Hz. destruct Hz as [-> | ->];
       [ pose proof (BX1 Bx RM 60 Mfloat32 ltac:(cbn; auto)) as H | pose proof (BX1 Bx RM 68 Mfloat32 ltac:(cbn; auto)) as H ];
       rewrite EM1, EM2 in H; exact (xboxo_box _ _ _ EB H). }
-  assert (FIN : floor_nn bm m' -> stv st vres = Vint Int.zero \/ fresh bm m').
-  { intros NN1. change (e_blk E RM) with bm in RT. apply (fresh_ret bm m m' (stv st vres) Hfr RT); [| exact (CM WL_OFF Mint16signed ltac:(mem_tac)) | exact (CM 2 Mint16unsigned ltac:(mem_tac)) | exact NN1]. intros Lsb.
-      destruct Hsb as [N | (-> & K)].
-      - rewrite Hact in Lsb. assert (Eq : Int.repr acn = Int.repr SB_ACT) by congruence. rewrite Eq, Int.eq_true in N. discriminate N.
-      - cbn [stv]. exact (K m gp GPO MCg FD E t m' vres EO PC EV'). }
   enough (FWN : (fworld lp bm m' /\ floor_nn bm m') /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
-    by (destruct FWN as ((FW1 & NN1) & C2); exact (conj (conj FW1 C2) (conj (FIN NN1) PBX))).
+    by (destruct FWN as ((FW1 & NN1) & C2); exact (conj (conj FW1 C2) (conj (conj NN1 (conj (CM WL_OFF Mint16signed ltac:(mem_tac)) (conj (CM 2 Mint16unsigned ltac:(mem_tac)) (conj (CM QSD_OFF Mfloat32 ltac:(mem_tac)) RT)))) PBX))).
   split; [| exists c2; exact (conj RC2 MV)].
   assert (CO : forall o ch, In (RO, o, ch) (fk_sameT RM RO RLD) ->
              Mem.load ch m' bo (Ptrofs.unsigned oo + o) = Mem.load ch m bo (Ptrofs.unsigned oo + o)).
@@ -780,12 +803,7 @@ Proof.
     destruct Wc as (bc & oc & -> & Pc & _ & _ & Nc).
     rewrite OFF by assumption. exact Hd.
   - (* the walk's world *)
-    assert (Hvok : Forall (vok gp) [Vptr bm Ptrofs.zero]).
-    { constructor; [| constructor]. apply vok_mk_ptr. exact (closed_mapped_flat _ _ _ HC HM). }
-    destruct (funcall_closed G m _ _ t m' vres gp EV HC HS Hvok) as (gp' & I & HC' & HS' & _).
-    assert (Hinc : forall b, gp b <> None -> gp' b <> None).
-    { intros b Hb'. destruct (gp b) as [[b1 d]|] eqn:E0; [| congruence].
-      rewrite (I _ _ _ E0). discriminate. }
+    destruct (Hcl m m' a gp EV HC HS HM) as (gp' & Hinc & HC' & HS').
     assert (Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p)
       by (intros b ofs k p Hp Hq; exact (proj2 (VP b ofs k p Hp) Hq)).
     assert (SURF : ffw_surf_ok G bm {| fw_gp := gp; fw_bfi := bfi; fw_bmiss := bmiss; fw_bcalls := bcalls; fw_bsin := bsin;
@@ -821,6 +839,57 @@ Qed.
 
 
 End KBROW.
+
+(* a call of a handler: FALSE is returned, or the floor is still fresh *)
+Theorem kb_rowTP : forall lp (H12 : linked12 lp) bm
+  (Hbm : Genv.find_symbol (globalenv lp) level_update._gMarioStates = Some bm) acn fK kv
+  (Hkv : incl kv (kvM acn (globalenv lp))) pcx st (PX : mem -> Prop)
+  (Hpcx : forall m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh bm m -> PX m ->
+    e_blk E RM = bm -> e_base E RM = Ptrofs.zero ->
+    (exists inp, Mem.load Mint16unsigned m bm 2 = Some (Vint inp)) ->
+    forall f, In f pcx -> fact_holds (globalenv lp) (R0F (globalenv lp)) m (ufF (globalenv lp) m gp) E f)
+  (bx : Prop) (Hfin : kfinalV lp kv pcx st bx fK)
+  (Hsb : Int.eq (Int.repr acn) (Int.repr SB_ACT) = false \/ (st = false /\ kret0 lp acn fK)),
+  forall m t m' vres c0,
+  Plt bm (Mem.nextblock m) -> fworld lp bm m ->
+  read_cells bm m c0 -> budget_ok c0 ->
+  Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> fresh bm m -> PX m ->
+  eval_funcall function_entry2 (globalenv lp) m (Internal fK) [Vptr bm Ptrofs.zero] t m' vres ->
+  (fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+  /\ (stv st vres = Vint Int.zero \/ fresh bm m')
+  /\ (bx -> pos_box bm m -> pos_box bm m').
+Proof.
+  intros lp H12 bm Hbm acn fK kv Hkv pcx st PX Hpcx bx Hfin Hsb m t m' vres c0 Vm W RC Hb Ha Hf HP EV.
+  set (Run := fun (v : val) (m0 m1 : mem) (r : val) =>
+    exists t0, eval_funcall function_entry2 (globalenv lp) m0 (Internal fK) [v] t0 m1 r).
+  set (Post := fun (b : block) (m0 m1 : mem) (r : val) =>
+    RET b m0 m1 (stv st r) /\ (Int.repr acn = Int.repr SB_ACT -> stv st r = Vint Int.zero)).
+  assert (HR : kfinalR lp acn kv pcx bx Run Post).
+  { intros m0 gp GPO MC FD Hgn E m1 r c1 EO EOT PC PX1 EZ (t0 & EV0) RC1 Hb1 FRO.
+    assert (EV1 : eval_funcall function_entry2 (globalenv lp) m0 (Internal fK)
+              [Vptr (e_blk E RM) (Ptrofs.add (e_base E RM) Ptrofs.zero)] t0 m1 r)
+      by (rewrite EZ, Ptrofs.add_zero; exact EV0).
+    destruct (Hfin m0 gp GPO MC FD Hgn E t0 m1 r c1 EOT PC PX1 EV1 RC1 Hb1 FRO)
+      as (E' & gs & X & MM & FK & BX1 & RT & c2 & RC2 & MV & _).
+    exists E', gs. split; [exact X |]. split; [exact MM |]. split; [exact FK |]. split; [exact BX1 |].
+    split; [| exists c2; exact (conj RC2 MV)]. split; [exact RT |]. intros Eq.
+    destruct Hsb as [N | (-> & K)]; [rewrite Eq, Int.eq_true in N; discriminate N |].
+    exact (K m0 gp GPO MC FD E t0 m1 r EO PC EV1). }
+  assert (HCL : forall m0 m1 r gp, Run (Vptr bm Ptrofs.zero) m0 m1 r ->
+    closed_by gp m0 -> syms_mapped (globalenv lp) gp -> gp bm <> None ->
+    exists gp', (forall b, gp b <> None -> gp' b <> None) /\ closed_by gp' m1 /\ syms_mapped (globalenv lp) gp').
+  { intros m0 m1 r gp (t0 & EV0) HC HS HM.
+    assert (Hvok : Forall (vok gp) [Vptr bm Ptrofs.zero]).
+    { constructor; [| constructor]. apply vok_mk_ptr. exact (closed_mapped_flat _ _ _ HC HM). }
+    destruct (funcall_closed (globalenv lp) m0 _ _ t0 m1 r gp EV0 HC HS Hvok) as (gp' & I & HC' & HS' & _).
+    exists gp'. split; [| exact (conj HC' HS')]. intros b Hb'. destruct (gp b) as [[b1 d]|] eqn:E0; [| congruence].
+    rewrite (I _ _ _ E0). discriminate. }
+  destruct (kb_rowR lp H12 bm Hbm acn kv Hkv pcx PX Hpcx bx Run Post HR HCL m m' vres c0 Vm W RC Hb Ha Hf HP
+              (ex_intro _ t EV)) as (FW & (NN & K1 & K2 & _ & (RT & SB)) & BX).
+  split; [exact FW |]. split; [| exact BX].
+  apply (fresh_ret bm m m' (stv st vres) Hf RT); [| exact K1 | exact K2 | exact NN].
+  intros L. rewrite Ha in L. apply SB. congruence.
+Qed.
 
 (* with nothing more known of the entry memory *)
 Theorem kb_rowT : forall lp (H12 : linked12 lp) bm
