@@ -266,7 +266,7 @@ Section PC.
   (* ---- lvl_w: the sound blocks by aud_w, the rest unchanged ---- *)
   Lemma lvl1 : ws_lv ws = true -> aud_w G g1 -> lvl_w G g1.
   Proof.
-    intros Hlv Ha. destruct HP as (_ & (_ & _ & _ & _ & _ & _ & _ & Hlvl) & _).
+    intros Hlv Ha. destruct HP as (_ & (_ & _ & _ & _ & _ & _ & Hlvl) & _).
     apply (lvl_w_unch_na G g g1); [ | | exact Ha | exact Hlvl ].
     - intros b ch z Hb' Na.
       destruct (lvl_rd_cases G g b Hlvl (or_introl Hb')) as [(id & Hin & Hs) | NS].
@@ -285,7 +285,7 @@ Section PC.
   Qed.
   Lemma aud1 : forallb (notin lvl_rd_ids) ws = true -> aud_w G g1.
   Proof.
-    intros Hn. destruct HP as (_ & (_ & _ & _ & _ & _ & _ & _ & Hlvl) & _).
+    intros Hn. destruct HP as (_ & (_ & _ & _ & _ & _ & _ & Hlvl) & _).
     apply (aud_w_unch G g g1); [ | exact (lvl_w_aud G g Hlvl) ].
     intros b ch z (id & Hin & Hs).
     assert (Hin' : In id lvl_rd_ids) by (unfold lvl_rd_ids; apply in_or_app; right; apply in_or_app; right; exact Hin).

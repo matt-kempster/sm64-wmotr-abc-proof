@@ -1076,7 +1076,7 @@ Section ROWS.
     pose proof (Ple_trans _ _ _ Hgn (proj1 HI)) as Hle.
     assert (VS : forall id x, Genv.find_symbol G id = Some x -> Mem.valid_block g x)
       by (intros id x Hs; exact (ObjInv.sym_valid lp bm bc0 oc0 SafeB g id x HP Hs)).
-    pose proof HP as ((_ & _ & HM) & (_ & _ & _ & _ & _ & _ & _ & Hlvl) & _ & _ & _ &
+    pose proof HP as ((_ & _ & HM) & (_ & _ & _ & _ & _ & _ & Hlvl) & _ & _ & _ &
       (pool' & la' & fl & gol & gmo & sdp & gdi & rs' & fs' & S1 & S2 & S3 & _ & _ & _ & _ & C)).
     rewrite Hp in S1. injection S1 as <-. rewrite Hl in S2. injection S2 as <-.
     pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as R.
