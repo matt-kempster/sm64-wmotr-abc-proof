@@ -19,7 +19,7 @@ From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec WMotREntry En
 From SM64.Proofs.WMotRRequiresA Require LevelFlank.
 From SM64.Proofs.NoAImpliesNoFly Require BootRun.
 From SM64.Generated Require level_update game_init sound_init area mario.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.Tabs.
+From SM64.Proofs.WMotRRequiresA Require Import Tabs.
 Import ListNotations.
 Module CM := SM64.Proofs.Interp.CMem.
 Arguments Done {A}.

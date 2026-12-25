@@ -31,6 +31,7 @@ From SM64.Generated Require mario level_update object_list_processor area game_i
   audio_external mario_actions_moving.
 From SM64.Proofs Require Import AGates SymbolicLinking RealFrameValue RealFrameLinked.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
+From SM64.Proofs.WMotRRequiresA Require Import TabDef.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec FfWorld ProRows.
 From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
@@ -68,7 +69,7 @@ Lemma lvl_w_unch_ww : forall (G : genv) m m',
   ab_same G m m' ->
   aud_w G m' -> warp_w G m' -> lvl_w G m -> lvl_w G m'.
 Proof.
-  intros G m m' U0 UA AD' WW' ((L1 & LC) & L2 & _ & CW & AW & EW & CMW & _).
+  intros G m m' U0 UA AD' WW' ((L1 & LC) & L2 & _ & CW & AW & EW & CMW & _ & TW).
   assert (CM' : cam_w G m').
   { apply (cam_w_unch G m m'); [ | | exact UA | exact AW | exact CMW ].
     - intros ga Sg. apply U0.
@@ -92,7 +93,13 @@ Proof.
     by (intros id b Hs Hin Nw ch z;
         exact (U0 b ch z (or_introl (lvl_sym_of G id b Hin Hs)) (not_aud_sym G id b Hs (lvl_ids_not_aud id Hin))
                  (not_warp_sym G id b Hs Nw))).
-  clear CMW.
+  assert (TW' : TABS G m').
+  { apply (tabs_keep G m m'); [ | exact TW ]. intros b ch z (t & Ht & Hs).
+    pose proof (tab_cam_ids t Ht) as Hin.
+    apply U0; [ right; left; exact (cam_sym_of G t b Hin Hs)
+              | exact (not_aud_sym G t b Hs (cam_ids_not_aud t Hin))
+              | exact (not_warp_sym G t b Hs (cam_ids_not_warp t Hin)) ]. }
+  clear CMW TW.
   Local Ltac uw U' H := rewrite (U' _ _ H ltac:(unfold lvl_ids; cbn [In]; auto 20) ltac:(vm_compute; reflexivity)).
   split; [| split; [| split; [ exact WW' | split]]].
   - split; intros b Hs; uw U' Hs; [ exact (L1 b Hs) | exact (LC b Hs) ].
@@ -108,7 +115,7 @@ Proof.
     split; [intros b3 S3; uw U' S3; exact (P3 b3 S3) |].
     split; [intros bd Sd; uw U' Sd; exact (DM bd Sd) |].
     intros bx Sx; uw U' Sx; exact (MX bx Sx).
-  - split; [ | split; [ split | exact (conj CM' AD') ] ].
+  - split; [ | split; [ split | exact (conj CM' (conj AD' TW')) ] ].
     + intros ga Sa. uw U' Sa. exact (AW ga Sa).
     + intros be Se. uw U' Se. exact (proj1 EW be Se).
     + intros be Se. uw U' Se. exact (proj2 EW be Se).

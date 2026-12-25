@@ -50,7 +50,8 @@ From SM64.Generated Require graph_node area camera.
 From SM64.Proofs.NoAImpliesNoFly Require BootRun.
 From SM64.Proofs Require AGates LinkedTwelve InitMemSat.
 From SM64.Proofs.WMotRRequiresA Require AudioInv.
-From SM64.Proofs.WMotRRequiresA Require SquishData SquishStart.
+From SM64.Proofs.WMotRRequiresA Require SquishData SquishStart Tabs.
+From SM64.Proofs.WMotRRequiresA Require Import TabDef.
 From SM64.Generated Require object_list_processor.
 Import ListNotations.
 Arguments Done {A}.
@@ -1772,7 +1773,7 @@ Section Witness.
       split.
       { rewrite genv_next_eq, nb11, nb3. pose proof nb0_NL. unfold Ple, Plt in *. lia. }
       split.
-      2: exact floor_data11.
+      2: exact (conj floor_data11 (SquishStart.sq_chk_sound _ _ _ _ PO SQc)).
       pose proof Hpcs_fs as Hpcs'. pose proof Hbbs_fs as Hbbs'.
       exists {| fw_gp := Mem.flat_inj thr; fw_bfi := bfi; fw_bmiss := bmiss; fw_bcalls := bcalls;
                 fw_bsin := bsin; fw_ab := ab; fw_biom := biom; fw_bmq := bmq; fw_brm := brm; fw_blk := blk;
@@ -2258,7 +2259,8 @@ Section Witness.
         exists cb, co. change (Ptrofs.unsigned (Ptrofs.add (Ptrofs.repr 60) (Ptrofs.repr 36))) with 96. split; [ exact L96 | ].
         split; [ exact Pg | ].
         split; [ intros ab' bt' ot' Sa La; left; exact (Ab ab' bt' ot' Sa La) | ]. split; [ exact C2 | ].
-        split; [ exact Psz | split; [ exact Ppool | exact Psi ] ].
+        split; [ exact Psz | split; [ exact Ppool | split; [ exact Psi | ] ] ].
+        exact (cut_chk_tb _ _ _ _ ltac:(rewrite <- Ec; exact (cam_frame_ok_cut _ _ _ _ CF))).
       - split; [ | split; [ exact Pms | exact Psf ] ].
         intros b Hb bb oo L. destruct (Pgc b Hb bb oo L) as (-> & ->).
         exists bca, bgad, (Ptrofs.repr 60). split; [ exact Hca | split; [ exact L_ca | ] ].
@@ -2315,10 +2317,21 @@ Section Witness.
       exact (Mem.load_store_same _ _ _ _ _ _ Z17).
     Qed.
 
+    (* the fixed tables (TabDef.TABS, 2026-12-25): the boot image's bytes,
+       which the entry leaves alone (no f_ids global) *)
+    Lemma tabs11 : TABS (lp_ge lp) m11.
+    Proof.
+      apply (tabs_keep (lp_ge lp) m0 m11); [ | exact (Tabs.tabs_boot lp H12 m0 Hinit) ].
+      intros b ch z (t & Ht & Hs).
+      assert (V0 : Mem.valid_block m0 b) by exact (Genv.find_symbol_not_fresh _ _ Hinit Hs).
+      apply tab_l_eq in Ht. unfold tab_l in Ht. cbn [In] in Ht.
+      repeat (destruct Ht as [<- | Ht]; [ apply (ld_back _ b z V0); unt_tac Hs | ]). destruct Ht.
+    Qed.
+
     Lemma lvl11 : lvl_w (lp_ge lp) m11.
     Proof.
       split; [ split; [ | exact L_course ]
-             | split; [ exact L_spis | split; [ exact warp11 | split; [ exact ctl11 | exact (conj area11 (conj (conj L_env L_dbg) (conj cam11 aud11))) ] ] ] ].
+             | split; [ exact L_spis | split; [ exact warp11 | split; [ exact ctl11 | exact (conj area11 (conj (conj L_env L_dbg) (conj cam11 (conj aud11 tabs11)))) ] ] ] ].
       intros b Hb. change (Genv.find_symbol (lp_ge lp) level_update._gCurrLevelNum = Some b) in Hb.
       rewrite HbL in Hb. injection Hb as <-. exact L_lvl.
     Qed.

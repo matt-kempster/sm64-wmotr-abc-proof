@@ -37,6 +37,13 @@ Definition tab_rows : list (ident * string) :=
     (math_util._gSineTable, "the surface loader: native_res_on bhvCannonClosed@10, bhvExclamationBox@8") ].
 Local Close Scope string_scope.
 Definition tab_ids : list ident := map fst tab_rows.
+(* ... spelled out, for case analysis (tab_ids is opaque below) *)
+Definition tab_l : list ident :=
+  [mario_actions_moving._sFreefallLandAction; BA._sExclamationBoxActions; BA._sOpenedCannonActions;
+   BA._sExclamationBoxContents; BA._sExclamationBoxHitbox; OB._sRedCoinHitbox; BA._sYellowCoinHitbox;
+   OB._sCapHitbox; object_list_processor._sParticleTypes; BA._sWaterSplashDropletParams; math_util._gSineTable].
+Lemma tab_l_eq : forall t, In t tab_ids -> In t tab_l.
+Proof. intros t H. exact H. Qed.
 
 (* ---------------------------------------------------------------------- *)
 (* 1. The initializers: the one TU that gives the table data (the others    *)
