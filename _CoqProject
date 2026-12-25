@@ -554,6 +554,7 @@ proofs/WMotRRequiresA/MvKb.v
 proofs/WMotRRequiresA/MvRow.v
 proofs/WMotRRequiresA/StWk.v
 proofs/WMotRRequiresA/StRow.v
+proofs/WMotRRequiresA/StCan.v
 proofs/WMotRRequiresA/MvCan.v
 proofs/WMotRRequiresA/GpRun.v
 proofs/WMotRRequiresA/RlRun.v

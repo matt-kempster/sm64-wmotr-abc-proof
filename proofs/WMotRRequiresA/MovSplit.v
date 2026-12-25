@@ -884,14 +884,15 @@ Section MovSplitS.
 
   (* the quicksand prologue's call, at any sinking speed (0.25f here, 0.5f
      for the stationary and object dispatchers, StatSplit) *)
-  Lemma qs_call : forall fb c0 v le m t le' m' out,
+  Lemma qs_callD : forall fb c0 v le m t le' m' out,
     FSc c0 m -> fresh bm m -> le ! MOV._m = Some v -> marg_ok bm [v] ->
     exec_stmt function_entry2 ge empty_env le m
       (Scall (Some MOV._t'2)
              (Evar MOV._mario_update_quicksand (Tfunction (tyMSp :: tfloat :: nil) tuint cc_default))
              (Etempvar MOV._m tyMSp :: Econst_single fb tfloat :: nil))
       t le' m' out ->
-    out = Out_normal /\ le' = PTree.set MOV._t'2 (Vint Int.zero) le /\ FSc c0 m' /\ fresh bm m'.
+    out = Out_normal /\ le' = PTree.set MOV._t'2 (Vint Int.zero) le /\ FSc c0 m' /\ fresh bm m'
+    /\ Mem.load Mfloat32 m' bm QSD_OFF = Some (Vsingle Float32.zero).
   Proof.
     intros fb c0 v le m t le' m' out HF Hfr Hle Hmarg H.
     inv H.
@@ -913,7 +914,20 @@ Section MovSplitS.
     destruct (qs_run _ _ _ _ _ _ Hmarg (proj1 (proj2 HF)) Hfr Hev) as (-> & m1 & S1 & S2).
     destruct (st2_FS _ _ _ Mfloat32 QSD_OFF (Vsingle f11) (Vsingle Float32.zero)
                 (or_intror (conj eq_refl (conj eq_refl eq_refl))) (vs_np _) (vs_np _) S1 S2 c0 HF) as (HF' & Hfr').
-    split; [reflexivity |]. split; [reflexivity |]. split; [exact HF' | exact (Hfr' Hfr)].
+    split; [reflexivity |]. split; [reflexivity |]. split; [exact HF' |].
+    split; [exact (Hfr' Hfr) | exact (Mem.load_store_same _ _ _ _ _ _ S2)].
+  Qed.
+  Lemma qs_call : forall fb c0 v le m t le' m' out,
+    FSc c0 m -> fresh bm m -> le ! MOV._m = Some v -> marg_ok bm [v] ->
+    exec_stmt function_entry2 ge empty_env le m
+      (Scall (Some MOV._t'2)
+             (Evar MOV._mario_update_quicksand (Tfunction (tyMSp :: tfloat :: nil) tuint cc_default))
+             (Etempvar MOV._m tyMSp :: Econst_single fb tfloat :: nil))
+      t le' m' out ->
+    out = Out_normal /\ le' = PTree.set MOV._t'2 (Vint Int.zero) le /\ FSc c0 m' /\ fresh bm m'.
+  Proof.
+    intros fb c0 v le m t le' m' out HF Hfr Hle Hmarg H.
+    destruct (qs_callD fb c0 v le m t le' m' out HF Hfr Hle Hmarg H) as (A & B & C & D & _). auto.
   Qed.
 
   (* THE MOVING DISPATCHER'S ROW *)

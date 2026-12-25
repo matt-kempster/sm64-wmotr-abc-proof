@@ -187,7 +187,9 @@ Hypothesis Hkv : incl kv (kvM acn G).
    kept the height whatever it returned *)
 Variable pcx : list fact.
 Variable st : bool.
-Hypothesis Hpcx : forall m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh bm m ->
+(* what more the caller knows of the entry memory (StRow: quicksandDepth = 0) *)
+Variable PX : mem -> Prop.
+Hypothesis Hpcx : forall m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh bm m -> PX m ->
   e_blk E RM = bm -> e_base E RM = Ptrofs.zero ->
   (exists inp, Mem.load Mint16unsigned m bm 2 = Some (Vint inp)) ->
   forall f, In f pcx -> fact_holds G (R0F G) m (ufF G m gp) E f.
@@ -300,16 +302,16 @@ Ltac mem_tac := unfold fk_sameT; repeat (first [left; reflexivity | right]).
 (* THE KNOCKBACK ROW: from the frame world and a fresh floor, the case's
    real handler keeps the frame world, moves Phi's cells by a MoveChain, and
    returns FALSE or leaves the floor fresh *)
-Theorem kb_rowT : forall m t m' vres c0,
+Theorem kb_rowTP : forall m t m' vres c0,
   Plt bm (Mem.nextblock m) -> fworld lp bm m ->
   read_cells bm m c0 -> budget_ok c0 ->
-  Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> fresh bm m ->
+  Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> fresh bm m -> PX m ->
   eval_funcall function_entry2 G m (Internal fK) [Vptr bm Ptrofs.zero] t m' vres ->
   (fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
   /\ (stv st vres = Vint Int.zero \/ fresh bm m')
   /\ (bx -> pos_box bm m -> pos_box bm m').
 Proof.
-  intros m t m' vres c0 Vm (Ha & HW & Hmob & Hd & FW & _ & AW & LV) RC Hbud Hact Hfr EV.
+  intros m t m' vres c0 Vm (Ha & HW & Hmob & Hd & FW & _ & AW & LV) RC Hbud Hact Hfr Hpx EV.
   destruct FW as (Hgn & EX & FD).
   ffw_unpack EX.
   (* the floor is a pointer at the dispatch (fresh), so a world surface *)
@@ -555,7 +557,7 @@ Proof.
     rewrite Ptrofs.unsigned_zero, Z.add_0_l, Ptrofs.add_zero. exact LBS. }
   assert (EOT : env_ok G NBF (R0F G) gtabM kv m gp E)
     by (apply env_M; [exact EOV | vm_compute; reflexivity | reflexivity | exact SFA]).
-  destruct (Hfin m gp GPO MCg FD Hgn E t m' vres c0 EOT PC (Hpcx m gp E c0 RC Hbud Hfr eq_refl eq_refl (ex_intro _ inp Li)) EV' ltac:(exact RC) Hbud FRO0)
+  destruct (Hfin m gp GPO MCg FD Hgn E t m' vres c0 EOT PC (Hpcx m gp E c0 RC Hbud Hfr Hpx eq_refl eq_refl (ex_intro _ inp Li)) EV' ltac:(exact RC) Hbud FRO0)
     as (E' & gs & X & MM & FK & BX1 & RT & c2 & RC2 & MV & FF2).
   (* ---- the walk's outcome, in terms of the blocks ---- *)
   set (RL0 := ff_rl bm bo oo bfi bmiss bcalls ab bt biom bmq brm blk bpc bsr bsrc bsms bbs bfa) in *.
@@ -819,6 +821,30 @@ Qed.
 
 
 End KBROW.
+
+(* with nothing more known of the entry memory *)
+Theorem kb_rowT : forall lp (H12 : linked12 lp) bm
+  (Hbm : Genv.find_symbol (globalenv lp) level_update._gMarioStates = Some bm) acn fK kv
+  (Hkv : incl kv (kvM acn (globalenv lp))) pcx st
+  (Hpcx : forall m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh bm m ->
+    e_blk E RM = bm -> e_base E RM = Ptrofs.zero ->
+    (exists inp, Mem.load Mint16unsigned m bm 2 = Some (Vint inp)) ->
+    forall f, In f pcx -> fact_holds (globalenv lp) (R0F (globalenv lp)) m (ufF (globalenv lp) m gp) E f)
+  (bx : Prop) (Hfin : kfinalV lp kv pcx st bx fK)
+  (Hsb : Int.eq (Int.repr acn) (Int.repr SB_ACT) = false \/ (st = false /\ kret0 lp acn fK)),
+  forall m t m' vres c0,
+  Plt bm (Mem.nextblock m) -> fworld lp bm m ->
+  read_cells bm m c0 -> budget_ok c0 ->
+  Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> fresh bm m ->
+  eval_funcall function_entry2 (globalenv lp) m (Internal fK) [Vptr bm Ptrofs.zero] t m' vres ->
+  (fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+  /\ (stv st vres = Vint Int.zero \/ fresh bm m')
+  /\ (bx -> pos_box bm m -> pos_box bm m').
+Proof.
+  intros lp H12 bm Hbm acn fK kv Hkv pcx st Hpcx bx Hfin Hsb m t m' vres c0 Vm W RC Hb Ha Hf EV.
+  exact (kb_rowTP lp H12 bm Hbm acn fK kv Hkv pcx st (fun _ => True)
+           (fun m gp E c0 A B C _ => Hpcx m gp E c0 A B C) bx Hfin Hsb m t m' vres c0 Vm W RC Hb Ha Hf I EV).
+Qed.
 
 (* ... for a walk that keeps throwMatrix (the airborne cases) *)
 Definition kb_row lp (H12 : linked12 lp) bm Hbm acn fK (K : kfinal lp acn fK) :=
