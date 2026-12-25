@@ -55,12 +55,13 @@ Proof.
 Qed.
 
 Lemma nl_sub : forall m v ns ss, nl m v ns ss -> forall z, In z ns ->
-  exists o ns2 ss2, Ptrofs.unsigned o = z /\ nl m (Vptr P o) ns2 ss2 /\ (length ns2 <= length ns)%nat.
+  exists o ns2 ss2, Ptrofs.unsigned o = z /\ nl m (Vptr P o) ns2 ss2 /\ (length ns2 <= length ns)%nat /\ incl ns2 ns.
 Proof.
   intros m v ns ss H. induction H as [| o ns s ss nx N A B C IH]; intros z I; [ destruct I | ].
   destruct I as [<- | I].
-  - exists o, (Ptrofs.unsigned o :: ns), (s :: ss). split; [ reflexivity | split; [ | lia ] ]. econstructor; eassumption.
-  - destruct (IH z I) as (o2 & n2 & s2 & E & K & Le). exists o2, n2, s2. cbn [length]. auto with arith.
+  - exists o, (Ptrofs.unsigned o :: ns), (s :: ss). split; [ reflexivity | split; [ | split; [ lia | apply incl_refl ] ] ]. econstructor; eassumption.
+  - destruct (IH z I) as (o2 & n2 & s2 & E & K & Le & Ic). exists o2, n2, s2. cbn [length].
+    split; [ exact E | split; [ exact K | split; [ lia | intros y Iy; right; exact (Ic y Iy) ] ] ].
 Qed.
 
 Lemma ptr_eq : forall o1 o2, Ptrofs.unsigned o1 = Ptrofs.unsigned o2 -> o1 = o2.
@@ -69,7 +70,7 @@ Proof. intros o1 o2 H. rewrite <- (Ptrofs.repr_unsigned o1), <- (Ptrofs.repr_uns
 Lemma nl_nodup : forall m v ns ss, nl m v ns ss -> NoDup ns.
 Proof.
   intros m v ns ss H. induction H as [| o ns s ss nx N A B C IH]; constructor; [ | exact IH ].
-  intros I. destruct (nl_sub _ _ _ _ C _ I) as (o2 & n2 & s2 & E & K & Le). apply ptr_eq in E. subst o2.
+  intros I. destruct (nl_sub _ _ _ _ C _ I) as (o2 & n2 & s2 & E & K & Le & _). apply ptr_eq in E. subst o2.
   destruct (nl_det _ _ _ _ (nl_cons m o ns s ss nx N A B C) _ _ K) as (-> & _). cbn [length] in Le. lia.
 Qed.
 

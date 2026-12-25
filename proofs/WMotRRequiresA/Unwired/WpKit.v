@@ -661,6 +661,13 @@ Ltac clo := repeat match goal with
   | |- context [Pos.eqb ?x ?y] => let r := eval vm_compute in (Pos.eqb x y) in change (Pos.eqb x y) with r
   | |- context [fofs ?s ?f] => let r := eval vm_compute in (fofs s f) in change (fofs s f) with r
   | |- context [szT ?t] => let r := eval vm_compute in (szT t) in change (szT t) with r
+  | |- context [Int.eq (Int.repr ?a) Int.zero] =>
+      let r := eval vm_compute in (Int.eq (Int.repr a) Int.zero) in
+      lazymatch r with true => idtac | false => idtac end; change (Int.eq (Int.repr a) Int.zero) with r
+  | |- context [Int.eq Int.one Int.zero] => change (Int.eq Int.one Int.zero) with false
+  | |- context [Int.eq Int.zero Int.zero] => change (Int.eq Int.zero Int.zero) with true
+  | |- context [Int.eq Int.zero (Int.repr 0)] => change (Int.eq Int.zero (Int.repr 0)) with true
+  | |- context [Int.eq (b2i ?c) Int.zero] => rewrite (b2i_eq c)
   | |- context [Mptr] => change Mptr with Mint32
   | |- context [empty_env ! ?x] => change (empty_env ! x) with (@None (block * type))
   end.
@@ -710,14 +717,15 @@ Ltac fstart f := match goal with H : eval_funcall _ ?ge ?m (Internal f) ?va ?t ?
 (* a store: name it, normalize its address, move the known loads over it *)
 Ltac sto m1 S := intros m1 S; ofs S; carry S.
 (* what a list of known temps says about a larger one *)
-Lemma fnd_all : forall L0 L, Forall (fun p => fnd L (fst p) = Some (snd p)) L0 -> forall x v, fnd L0 x = Some v -> fnd L x = Some v.
+Definition lsub (L0 L : lenv) : Prop := forall x v, fnd L0 x = Some v -> fnd L x = Some v.
+Lemma fnd_all : forall L0 L, Forall (fun p => fnd L (fst p) = Some (snd p)) L0 -> lsub L0 L.
 Proof.
-  induction L0 as [| (y, w) r IH]; intros L H x v F; cbn [fnd] in F; [ discriminate F | ].
+  unfold lsub. induction L0 as [| (y, w) r IH]; intros L H x v F; cbn [fnd] in F; [ discriminate F | ].
   inversion H as [| ? ? H1 H2]; subst. cbn [fst snd] in H1. destruct (Pos.eqb x y) eqn:E.
   - apply Pos.eqb_eq in E. subst y. injection F as <-. exact H1.
   - exact (IH L H2 x v F).
 Qed.
-Ltac known := apply fnd_all; repeat constructor; cbn [fst snd fnd]; clo; reflexivity.
+Ltac known := apply fnd_all; repeat (first [ apply Forall_nil | apply Forall_cons ]); cbn [fst snd fnd]; clo; reflexivity.
 Lemma sext_small : forall k, -32768 <= k < 32768 -> Int.sign_ext 16 (Int.repr k) = Int.repr k.
 Proof.
   intros k H. assert (R : -32768 <= Int.signed (Int.repr k) < 32768)
