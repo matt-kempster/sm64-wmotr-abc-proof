@@ -60,13 +60,15 @@ Section HOLE.
   Hypothesis Hk0 : 0 <= k0 < OW.NSLOT.
   (* the hole: byte offsets within slot k0 *)
   Variable Hole : Z -> Prop.
+  (* the blocks a stored pointer may name *)
+  Variable PV : block -> Prop.
   Hypothesis HB : forall i, Hole i -> 0 <= i < OW.OSZ.
   Hypothesis HR : forall a b i, SlotHole.RDn a b -> a <= i < b -> ~ Hole i.
   Hypothesis HS : forall a b i, SlotHole.SPW a b -> a <= i < b -> ~ Hole i.
 
   Definition CH (g g1 : mem) : Prop :=
     Mem.unchanged_on (fun b o => ~ (b = pool /\ Hole (o - k0 * OW.OSZ))) g g1
-    /\ BhvStep.nvB (fun _ => False) g g1 /\ Mem.nextblock g1 = Mem.nextblock g.
+    /\ BhvStep.nvB PV g g1 /\ Mem.nextblock g1 = Mem.nextblock g.
 
   Lemma ch_refl : forall g, CH g g.
   Proof using Type. intros g. split; [ apply Mem.unchanged_on_refl | split; [ apply BhvStep.nvB_refl | reflexivity ] ]. Qed.
@@ -76,7 +78,7 @@ Section HOLE.
     apply (BhvStep.nvB_trans _ _ _ _ N1 N2). rewrite E1. apply Ple_refl.
   Qed.
   Lemma ch_store : forall ch g off v g1, Mem.store ch g pool (k0 * OW.OSZ + off) v = Some g1 ->
-    (forall i, off <= i < off + size_chunk ch -> Hole i) -> BhvStep.cvok (fun _ => False) ch v -> CH g g1.
+    (forall i, off <= i < off + size_chunk ch -> Hole i) -> BhvStep.cvok PV ch v -> CH g g1.
   Proof using Type.
     intros ch g off v g1 S Hh Hv.
     split; [ | split; [ exact (BhvStep.nvB_store_c _ _ _ _ _ _ _ S Hv) | exact (Mem.nextblock_store _ _ _ _ _ _ S) ] ].
@@ -174,10 +176,15 @@ Section HOLE.
     unfold OW.OSZ in *. nia.
   Qed.
 
-  Lemma h_cl : forall gp, closed_by gp g -> closed_by gp g1.
-  Proof using HC.
-    intros gp Hcl. destruct HC as (_ & NV & NB).
-    exact (ObjExit.nvB_closed (fun _ => False) gp g g1 Hcl NV NB (fun b H => False_ind _ H)).
+  (* the stored pointers: SafeB, and in every closed set holding the symbols *)
+  Hypothesis PVs : forall b, PV b -> SafeB b.
+  Hypothesis PVc : forall gp, closed_by gp g -> (forall id b, Genv.find_symbol G id = Some b -> gp b <> None) ->
+    forall b, PV b -> gp b <> None.
+
+  Lemma h_cl : forall gp, closed_by gp g -> (forall id b, Genv.find_symbol G id = Some b -> gp b <> None) -> closed_by gp g1.
+  Proof using HC PVc.
+    intros gp Hcl Hsy. destruct HC as (_ & NV & NB).
+    exact (ObjExit.nvB_closed PV gp g g1 Hcl NV NB (PVc gp Hcl Hsy)).
   Qed.
 
   Lemma h_phi : phiw lp bm g1.
@@ -220,7 +227,7 @@ Section HOLE.
     - intros uo L. destruct (OW.ow_stale _ _ _ _ _ _ _ _ _ _ _ _ C 128 ltac:(right; right; left; reflexivity)) as (v & Lv & Sv).
       apply (slot_ptr_S v uo Sv). assert (E : Mem.load Mint32 g bm USED_OFF = Some v) by exact Lv.
       rewrite E in L. injection L as ->. reflexivity.
-    - intros gp Hcl _ _. exists gp. split; [ intros b H; exact H | exact (h_cl gp Hcl) ].
+    - intros gp Hcl _ Hsy. exists gp. split; [ intros b H; exact H | exact (h_cl gp Hcl Hsy) ].
   Qed.
 
   Theorem hole_pc : Pobjc g1.
@@ -241,7 +248,7 @@ Section HOLE.
       - refine (HS 96 108 (z - k0 * OW.OSZ) _ _ Hh); [ unfold SlotHole.SPW; clear; lia | unfold OW.OSZ; lia ]. }
     assert (R7' : forall b ofs b' o', SafeB b -> Mem.loadv Mptr g1 (Vptr b ofs) = Some (Vptr b' o') -> SafeB b').
     { pose proof Ok as (_ & _ & HM).
-      apply (BhvStep.closed_nvB SafeB SafeB g g1 (BhvStep.nvB_mono _ _ _ _ (fun b (H : False) => False_ind (SafeB b) H) NV) (fun b H => H)).
+      apply (BhvStep.closed_nvB SafeB SafeB g g1 (BhvStep.nvB_mono _ _ _ _ PVs NV) (fun b H => H)).
       - exact (mwf_real_safe_valid lp bm bc oc0 SafeB g HM).
       - intros b ofs b' o' Hb0 L. exact (mwf_real_chase_step lp bm bc oc0 SafeB g b ofs b' o' HM Hb0 L). }
     assert (Av : forall a, In a OW.ANGV ->
@@ -460,6 +467,8 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma dm_a2l : (prog_defmap MU.prog) ! MU._atan2_lookup = Some (Gfun (Internal MU.f_atan2_lookup)).
 Proof. vm_compute. reflexivity. Qed.
 
+(* no pointer is stored *)
+Notation NoP := (fun _ : block => False).
 Definition PreHole (i : Z) : Prop := 336 <= i < 344 \/ 348 <= i < 356 \/ 396 <= i < 400.
 Lemma ph_B : forall i, PreHole i -> 0 <= i < OW.OSZ. Proof. unfold PreHole, OW.OSZ. intros; lia. Qed.
 Lemma ph_R : forall a b i, SlotHole.RDn a b -> a <= i < b -> ~ PreHole i.
@@ -518,7 +527,7 @@ Section WALK.
   Hypothesis Hbp : bcc <> pool.
   Notation cur := (BhvStep.cur go pool oc).
   Notation CURv := (Vptr pool (Ptrofs.repr oc)).
-  Notation CHh := (CH pool k0 PreHole).
+  Notation CHh := (CH pool k0 PreHole NoP).
 
   Lemma Hoc : 0 <= oc <= 145312. Proof using All. unfold OW.NSLOT, OW.OSZ in *. lia. Qed.
 
@@ -615,7 +624,7 @@ Section WALK.
     exists g1. split; [ exact Sg | split; [ split; [ rewrite (Mem.nextblock_store _ _ _ _ _ _ Sg); exact N | exact (conj U1 NV1) ] | ] ].
     split; [ exact (Mem.store_valid_block_1 _ _ _ _ _ _ Sg _ Hv) | ].
     split; [ unfold BhvStep.cur in *; rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact Hc | left; exact (fun E => Hpg (eq_sym E)) ] | ].
-    split; [ exact (ch_store pool k0 PreHole ch g off v g1 Sg Hh Hcv) | exact (ch_store pool k0 PreHole ch m off v m1 S Hh Hcv) ].
+    split; [ exact (ch_store pool k0 PreHole NoP ch g off v g1 Sg Hh Hcv) | exact (ch_store pool k0 PreHole NoP ch m off v m1 S Hh Hcv) ].
   Qed.
 
   Lemma gr_ld : forall g m ch off, W0 g m -> off + size_chunk ch <= OW.O_CMD -> Mem.load ch m pool (oc + off) = Mem.load ch g pool (oc + off).
@@ -835,27 +844,28 @@ Section PRE.
     assert (Hv : Mem.valid_block g pool) by exact (ObjInv.sym_valid lp bm bc oc0 SafeB g _ _ HP Hpool).
     destruct (pre_walk lp H12 Hsq go pool k0 bcc nb0 Hgo Hk0 Hpg Hbp g _ _ _ _ _ _ (conj Hgr (conj Hv Hc)) H1)
       as (g1 & (Hgr1 & _ & Hc1 & CHg & CHm) & HT).
-    split; [ | exact (h_vo lp pool k0 PreHole ph_B ph_S m m' CHm st (PK.vm_depth st Hst) HV) ].
+    split; [ | exact (h_vo lp pool k0 PreHole NoP ph_B ph_S m m' CHm st (PK.vm_depth st Hst) HV) ].
     assert (KT : OW.can_traj G pool g k0 -> OW.can_traj G pool g1 k0).
-    { apply (traj_tr G pool g g1 k0); [ | exact (h_cmd pool k0 PreHole ph_B ph_S g g1 CHg k0) | exact HT ].
+    { apply (traj_tr G pool g g1 k0); [ | exact (h_cmd pool k0 PreHole NoP ph_B ph_S g g1 CHg k0) | exact HT ].
       intros ch off Hin Hch. assert (Sz : size_chunk ch = 4) by (destruct Hch as [-> | ->]; reflexivity).
       unfold O_POSX, O_POSY, O_POSZ, OW.O_HOMEX, OW.O_HOMEY, OW.O_HOMEZ, RAW_OFF in Hin. cbn [In] in Hin.
-      apply (h_k pool k0 PreHole ph_B ph_S g g1 CHg); rewrite ?Sz; unfold SlotHole.SPW, OW.OSZ;
+      apply (h_k pool k0 PreHole NoP ph_B ph_S g g1 CHg); rewrite ?Sz; unfold SlotHole.SPW, OW.OSZ;
         destruct Hin as [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]; lia. }
     assert (KF0 : SlotHole.fb0 g1 pool (k0 * OW.OSZ) = SlotHole.fb0 g pool (k0 * OW.OSZ)).
-    { unfold SlotHole.fb0. rewrite (h_ld pool k0 PreHole g g1 CHg); [ reflexivity | ].
+    { unfold SlotHole.fb0. rewrite (h_ld pool k0 PreHole NoP g g1 CHg); [ reflexivity | ].
       intros _ i Hi. unfold PreHole, OW.O_FLAGS in *. cbn [size_chunk] in Hi. lia. }
     assert (HG0 : forall gmo, Genv.find_symbol G OLP._gMarioObject = Some gmo ->
       Mem.load Mint32 g gmo 0 = Some (OW.slot_v pool k0) -> forall i, 36 <= i < 40 -> ~ PreHole i)
       by (intros ? _ _ i Hi; unfold PreHole; lia).
-    assert (HP1 : Pobjc g1) by exact (hole_pc lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym pool k0 Hpool Hk0 PreHole ph_B ph_R ph_S
-      g g1 CHg HP (fun la rs => Xr g la rs HX) KT KF0 HG0).
+    assert (HP1 : Pobjc g1) by exact (hole_pc lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym pool k0 Hpool Hk0 PreHole NoP ph_B ph_R ph_S
+      g g1 CHg HP (fun la rs => Xr g la rs HX) KT KF0 HG0
+      (fun b F => False_ind _ F) (fun _ _ _ b F => False_ind _ F)).
     apply ObjInv.inve_inv. split; [ exact Est | split; [ exact H14 | split; [ | split; [ exact Hc1 | ] ] ] ].
     - rewrite (proj2 (proj2 CHm)). exact Hn.
     - exists g1. split; [ | exact Hgr1 ].
-      split; [ exact HP1 | split; [ exact (h_vo lp pool k0 PreHole ph_B ph_S g g1 CHg st0 (PK.vm_depth st0 Hst0) HVg) | ] ].
-      refine (Xs g g1 HP HP1 _ (h_cmd pool k0 PreHole ph_B ph_S g g1 CHg) _ HX).
-      + exact (h_rings lp pool k0 Hpool PreHole ph_B ph_S g g1 CHg).
-      + exact (h_tsa lp pool k0 Hpool PreHole g g1 CHg).
+      split; [ exact HP1 | split; [ exact (h_vo lp pool k0 PreHole NoP ph_B ph_S g g1 CHg st0 (PK.vm_depth st0 Hst0) HVg) | ] ].
+      refine (Xs g g1 HP HP1 _ (h_cmd pool k0 PreHole NoP ph_B ph_S g g1 CHg) _ HX).
+      + exact (h_rings lp pool k0 Hpool PreHole NoP ph_B ph_S g g1 CHg).
+      + exact (h_tsa lp pool k0 Hpool PreHole NoP g g1 CHg).
   Qed.
 End PRE.
