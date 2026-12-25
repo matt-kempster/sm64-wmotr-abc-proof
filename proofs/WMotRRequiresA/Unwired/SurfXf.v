@@ -108,8 +108,8 @@ Ltac fop := let v := fresh "v" in let E := fresh "E" in intros v E;
   | sem_binary_operation _ Omul (Vsingle ?a) _ (Vsingle ?b) _ _ = _ => change (Some (Vsingle (Float32.mul a b)) = Some v) in E
   | sem_binary_operation _ Oadd (Vsingle ?a) _ (Vsingle ?b) _ _ = _ => change (Some (Vsingle (Float32.add a b)) = Some v) in E
   | sem_unary_operation Oneg (Vsingle ?a) _ _ = _ => change (Some (Vsingle (Float32.neg a)) = Some v) in E
-  | sem_cast (Vsingle ?a) (Tfloat _ _) (Tfloat _ _) _ = _ => change (Some (Vsingle a) = Some v) in E
-  | sem_cast (Vint ?a) (Tint I16 _ _) (Tfloat _ _) _ = _ => change (Some (Vsingle (Float32.of_int a)) = Some v) in E
+  | sem_cast (Vsingle ?a) _ _ _ = _ => change (Some (Vsingle a) = Some v) in E
+  | sem_cast (Vint ?a) _ _ _ = _ => change (Some (Vsingle (Float32.of_int a)) = Some v) in E
   end; injection E as <-; evs.
 Ltac fauto := repeat first [ stp | gl | ldk; evs | fop | (split; [ reflexivity | ]); evs ].
 (* a store of a known single; its load, and the known loads, move over it *)
@@ -134,3 +134,44 @@ Proof.
   destruct T as [-> | ->]; cbn [classify_add typeconv remove_attributes change_attributes]; destruct sg; destruct v; try exact G;
     cbn; try apply H; destruct (szT _); auto.
 Qed.
+
+Section XF.
+Variable ge : genv.
+Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+(* the sine table holds sines *)
+Definition sine_ok (m : mem) : Prop := forall b, Genv.find_symbol ge MU._gSineTable = Some b ->
+  Mem.valid_block m b /\ forall z v, Mem.load Mfloat32 m b z = Some v -> exists f, v = Vsingle f /\ fb 1 f.
+Lemma sine_keep : forall F m m', fr F m m' -> (forall b z, Genv.find_symbol ge MU._gSineTable = Some b -> ~ F b z) -> sine_ok m -> sine_ok m'.
+Proof.
+  intros F m m' H N S b E. destruct (S b E) as (V & L). split; [ exact (fr_valid _ _ _ _ H V) | ].
+  intros z v K. rewrite (fr_load _ _ _ _ _ z H V (fun i _ => N b i E)) in K. exact (L z v K).
+Qed.
+Lemma sine_alloc : forall m sz m1 b, Mem.alloc m 0 sz = (m1, b) -> sine_ok m -> sine_ok m1.
+Proof.
+  intros m sz m1 b A S b' E. destruct (S b' E) as (V & L). split; [ eapply Mem.valid_block_alloc; eassumption | ].
+  intros z v K. rewrite (Mem.load_alloc_unchanged _ _ _ _ _ A _ _ _ V) in K. exact (L z v K).
+Qed.
+
+(* dest[j][3] = translate; the rest is at most 2 *)
+Theorem rotate_run : forall m t m' vr D d T0 rb ro c f0 f1 f2, 0 <= d -> d + 64 <= 4294967295 -> D <> T0 -> sine_ok m ->
+  Mem.load Mfloat32 m T0 0 = Some (Vsingle f0) -> Mem.load Mfloat32 m T0 4 = Some (Vsingle f1) -> Mem.load Mfloat32 m T0 8 = Some (Vsingle f2) ->
+  fin (c 0) (c 0 + 1) f0 -> fin (c 1) (c 1 + 1) f1 -> fin (c 2) (c 2 + 1) f2 ->
+  eval_funcall function_entry2 ge m (Internal MU.f_mtxf_rotate_zxy_and_translate)
+    [Vptr D (Ptrofs.repr d); Vptr T0 (Ptrofs.repr 0); Vptr rb ro] t m' vr ->
+  fr (rng D d 64) m m' /\ mat m' D d 2 c.
+Proof.
+  intros m t m' vr D d T0 rb ro c f0 f1 f2 Hd1 Hd2 Ne Sn L0 L1 L2 B0 B1 B2 H.
+  fstart MU.f_mtxf_rotate_zxy_and_translate.
+  Ltac sinr Sn := stp; stp; stp; intros ? _; stp; let b0 := fresh "b0" in let Eb := fresh "Eb" in intros b0 Eb; evs; apply cst_any; intros; apply bop_any; intros;
+    repeat (apply bop_ptr; [ first [ left; reflexivity | right; reflexivity ] | intros ? ]); evs;
+    let w := fresh "w" in let Lw := fresh "Lw" in intros w Lw;
+    let f := fresh "f" in let Bf := fresh "Bf" in destruct (proj2 (Sn _ Eb) _ _ Lw) as (f & -> & Bf); clear Eb Lw; evs.
+  do 6 sinr Sn.
+  clear Sn. fauto. do 15 (stof; fauto). stof. unfold Post; evs. clear Post. split.
+  - repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end.
+    repeat (eapply fr_trans; [ eapply fr_store; [ eassumption | cbn [size_chunk]; intros ? ?; split; [ reflexivity | lia ] ] | ]). apply fr_refl.
+  - split.
+    + intros i j Hi Hj. revert i Hi. apply cases3; revert j Hj; apply cases3; eexists; (split; [ kept | fbt ]).
+    + apply cases3; eexists; (split; [ kept | assumption ]).
+Qed.
+End XF.

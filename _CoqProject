@@ -466,6 +466,7 @@ proofs/WMotRRequiresA/Unwired/SurfLeaves.v
 proofs/WMotRRequiresA/Unwired/SurfAdd.v
 proofs/WMotRRequiresA/Unwired/SurfFloat.v
 proofs/WMotRRequiresA/Unwired/SurfXf.v
+proofs/WMotRRequiresA/Unwired/SurfVerts.v
 proofs/WMotRRequiresA/ObjInv.v
 proofs/WMotRRequiresA/ObjVmSwap.v
 proofs/WMotRRequiresA/NewKeep.v
