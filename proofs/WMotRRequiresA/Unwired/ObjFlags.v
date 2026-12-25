@@ -8,6 +8,8 @@
 (* MOVE_Y_WITH_TERMINAL_VEL (1 << 2), TRANSFORM_RELATIVE_TO_PARENT         *)
 (* (1 << 9).  obj_w pins the position of the slots running flg_ids and     *)
 (* said nothing of their oFlags, so post_keep was FALSE as stated.         *)
+(* Mario's slot also has bit 0 (UPDATE_GFX_POS_AND_ANGLE) clear: with it  *)
+(* the tail would write gfx cells PhiW's frame reads (msk).                *)
 (*   flg_words    the script commands: the only one of flg_ids' reachable  *)
 (*                words writing field 1 is OR_INT, its mask off 0x206      *)
 (*   flg_or / flg_clear   what OR and AND keep                             *)
@@ -31,11 +33,22 @@ Definition MOVES : int := Int.repr 518.      (* 0x206 *)
 Lemma moves_bits : 518 = Z.shiftl 1 1 + Z.shiftl 1 2 + Z.shiftl 1 9.
 Proof. reflexivity. Qed.
 
+Definition MOVES0 : int := Int.repr 519.     (* 0x207 *)
+Definition msk (s : ident) : int := if Pos.eqb s OW.MARIOS then MOVES0 else MOVES.
+Lemma msk_or : forall s, msk s = MOVES \/ msk s = MOVES0.
+Proof. intros s. unfold msk. destruct (Pos.eqb s OW.MARIOS); auto. Qed.
+(* a flag word with the script's mask clear has MOVES clear *)
+Lemma msk_moves : forall s f, Int.and f (msk s) = Int.zero -> Int.and f MOVES = Int.zero.
+Proof.
+  intros s f H. destruct (msk_or s) as [E | E]; rewrite E in H; [ exact H | ].
+  change MOVES with (Int.and MOVES0 MOVES). rewrite <- Int.and_assoc, H. apply Int.and_zero_l.
+Qed.
+
 Definition flg_ids : list ident := [OW.REDS; OW.HSTARS; OW.POLES; OW.CANS; OW.LIDS; OW.MARIOS].
 
 Definition flg_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   forall s, In s flg_ids -> OW.runs ge pool m k s = true ->
-    exists f, Mem.load Mint32 m pool (k * OW.OSZ + O_OFLAGS) = Some (Vint f) /\ Int.and f MOVES = Int.zero.
+    exists f, Mem.load Mint32 m pool (k * OW.OSZ + O_OFLAGS) = Some (Vint f) /\ Int.and f (msk s) = Int.zero.
 
 Definition FLG (ge : genv) (m : mem) : Prop := forall pool la rs,
   Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
@@ -44,11 +57,11 @@ Definition FLG (ge : genv) (m : mem) : Prop := forall pool la rs,
 
 (* ---- the check, at every pool slot ---- *)
 Definition flg_slot_b (ge : genv) (pool : block) (m : mem) (k : Z) : bool :=
-  negb (existsb (OW.runs ge pool m k) flg_ids)
+  forallb (fun s => negb (OW.runs ge pool m k s)
   || match CM.load Mint32 m pool (k * OW.OSZ + O_OFLAGS) with
-     | Some (Vint f) => Int.eq (Int.and f MOVES) Int.zero
+     | Some (Vint f) => Int.eq (Int.and f (msk s)) Int.zero
      | _ => false
-     end.
+     end) flg_ids.
 Definition flg_b (ge : genv) (pool : block) (m : mem) : bool :=
   forallb (fun k => flg_slot_b ge pool m (Z.of_nat k)) (seq 0 (Z.to_nat OW.NSLOT)).
 
@@ -58,8 +71,7 @@ Proof.
   intros ge pool m H k Hk s Hs R. unfold flg_b in H. rewrite forallb_forall in H.
   assert (Hin : In (Z.to_nat k) (seq 0 (Z.to_nat OW.NSLOT))) by (apply in_seq; unfold OW.NSLOT in *; lia).
   specialize (H _ Hin). cbv beta in H. rewrite Z2Nat.id in H by lia. unfold flg_slot_b in H.
-  assert (E : existsb (OW.runs ge pool m k) flg_ids = true) by (apply existsb_exists; exists s; exact (conj Hs R)).
-  rewrite E in H. cbn [negb orb] in H. rewrite CM.load_eq in H.
+  rewrite forallb_forall in H. specialize (H s Hs). cbv beta in H. rewrite R in H. cbn [negb orb] in H. rewrite CM.load_eq in H.
   destruct (Mem.load Mint32 m pool (k * OW.OSZ + O_OFLAGS)) as [[| f | | | |] |]; try discriminate H.
   exists f. split; [ reflexivity | apply Int.same_if_eq; exact H ].
 Qed.
@@ -67,10 +79,10 @@ Qed.
 (* ---- the script commands ---- *)
 
 Lemma flg_words_ok : forallb (fun st => implb (existsb (Pos.eqb (v_s st)) flg_ids && existsb (Z.eqb 1) (fields_of st))
-    ((opc st =? 17) && (Z.land (w0 st) 518 =? 0))) vm_tab = true.
+    ((opc st =? 17) && (Z.land (w0 st) (Int.unsigned (msk (v_s st))) =? 0))) vm_tab = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma flg_words : forall st, In st vm_tab -> In (v_s st) flg_ids -> In 1 (fields_of st) ->
-  opc st = 17 /\ Z.land (w0 st) 518 = 0.
+  opc st = 17 /\ Z.land (w0 st) (Int.unsigned (msk (v_s st))) = 0.
 Proof.
   intros st Hst Hs Hf. pose proof (proj1 (forallb_forall _ _) flg_words_ok st Hst) as E. cbv beta in E.
   assert (E1 : existsb (Pos.eqb (v_s st)) flg_ids = true)
@@ -81,12 +93,12 @@ Proof.
   apply Z.eqb_eq in A. apply Z.eqb_eq in B. exact (conj A B).
 Qed.
 
-Lemma flg_or : forall f c, Int.and f MOVES = Int.zero -> Int.and c MOVES = Int.zero ->
-  Int.and (Int.or f c) MOVES = Int.zero.
-Proof. intros f c A B. rewrite Int.and_or_distrib_l, A, B. reflexivity. Qed.
-Lemma flg_clear : forall f c, Int.and f MOVES = Int.zero -> Int.and (Int.and f c) MOVES = Int.zero.
+Lemma flg_or : forall k f c, Int.and f k = Int.zero -> Int.and c k = Int.zero ->
+  Int.and (Int.or f c) k = Int.zero.
+Proof. intros k f c A B. rewrite Int.and_or_distrib_l, A, B. reflexivity. Qed.
+Lemma flg_clear : forall k f c, Int.and f k = Int.zero -> Int.and (Int.and f c) k = Int.zero.
 Proof.
-  intros f c A. rewrite Int.and_assoc, (Int.and_commut c MOVES), <- Int.and_assoc, A. apply Int.and_zero_l.
+  intros k f c A. rewrite Int.and_assoc, (Int.and_commut c k), <- Int.and_assoc, A. apply Int.and_zero_l.
 Qed.
 
 (* ---- keepers ---- *)
@@ -122,4 +134,4 @@ Proof. intros ge pool m k N s Hs R. rewrite (N s Hs) in R. discriminate R. Qed.
 (* a fresh slot: allocate_object zeroes rawData *)
 Lemma flg_zero : forall (ge : genv) pool m k,
   Mem.load Mint32 m pool (k * OW.OSZ + O_OFLAGS) = Some (Vint Int.zero) -> flg_at ge pool m k.
-Proof. intros ge pool m k L s _ _. exists Int.zero. split; [ exact L | reflexivity ]. Qed.
+Proof. intros ge pool m k L s _ _. exists Int.zero. split; [ exact L | apply Int.and_zero_l ]. Qed.
