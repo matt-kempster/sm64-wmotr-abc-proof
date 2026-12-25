@@ -563,6 +563,19 @@ Section Moves.
       is_pend (c_action c') = true ->
       c_posy c' = c_posy c -> (c_gfxy c' = c_gfxy c \/ c_gfxy c' = c_posy c') ->
       c_floorh c' = c_floorh c ->
+      Move c c'
+  (* vel[1] dropped, everything else kept: interact_breakable's hit from
+     below (interaction.c hit_object_from_below: vel[1] := 0.0f, airborne
+     Mario, vel[1] >= 0, the action KEPT).  2026-12-24 FOUND: without it the
+     mario_process_interactions row was false in the modes no Switch keeps
+     (a ground pound or a rollout at state 0 with vel[1] >= 0).  Slide kick,
+     whose signed credit falls with vel, is excluded (determine_interaction
+     answers INT_SLIDE_KICK there, never INT_HIT_FROM_BELOW) *)
+  | S_slow :
+      c_action c' = c_action c -> c_state c' = c_state c -> c_timer c' = c_timer c ->
+      c_action c <> ACT_SLIDE_KICK ->
+      c_posy c' = c_posy c -> c_gfxy c' = c_gfxy c -> c_floorh c' = c_floorh c ->
+      R2 (c_vely c') <= R2 (c_vely c) ->
       Move c c'.
 
   Definition RangedMove (c c' : cells) : Prop := InRange c' /\ Move c c'.
@@ -788,7 +801,8 @@ Section Moves.
       | Hk Ha Hst' Hv' Hy' Hgy' Hfh'
       | Ha Hst Hnsk Hngp Hy' Hv' Hgy' Hfh'
       | Ha Hst Htmc Hv' Hy' Hgy' Hrf
-      | Hgr Hy' Hgy' Hfh' ].
+      | Hgr Hy' Hgy' Hfh'
+      | Ha Hst Htmc Hnsk Hy' Hgy' Hfh' Hv' ].
     - (* S_air *)
       assert (Hk' : mode_of c' = mode_of c) by (apply mode_of_same; auto).
       assert (Hg4 : R2 gf = 2 \/ R2 gf = 4)
@@ -981,6 +995,24 @@ Section Moves.
       destruct (pend_not _ Hgr) as (N1 & N2 & N3).
       split; [ rewrite Hcr, Hy'; lra | split; [ destruct Hgy' as [Hgy' | Hgy']; rewrite Hcr, Hgy'; [ lra | rewrite Hy'; lra ] | ] ].
       split; [ intros H; contradiction | split; [ intros H; contradiction | split; [ intros H; contradiction | intros H; contradiction ] ] ].
+    - (* S_slow: every credit but the slide kick's is monotone in vel *)
+      assert (Hcr : credit_of c' <= credit_of c).
+      { assert (Hm : mode_of c' = mode_of c) by (apply mode_of_same; auto).
+        assert (Ht : timer_of c' = timer_of c) by (unfold timer_of; rewrite Htmc; reflexivity).
+        rewrite !credit_of_mode, Hm, Ht.
+        pose proof (rise_credit_mono 4 _ _ ltac:(lra) Hv') as B4.
+        pose proof (rise_credit_mono 4 (Rmax (R2 (c_vely c')) 30) (Rmax (R2 (c_vely c)) 30) ltac:(lra)
+                      (Rle_max_compat_r _ _ 30 Hv')) as BR.
+        destruct (mode_of c) eqn:E; simpl; try lra;
+          exfalso; apply Hnsk; apply (proj1 (mode_of_action_inv (c_action c) (state_of c)));
+          [ left | right ]; exact E. }
+      split; [ rewrite Hy'; lra | split; [ rewrite Hgy'; lra | split; [ | split; [ | split ] ] ] ].
+      + intros Ha'. rewrite Ha in Ha'. contradiction.
+      + intros Ha' Hst'. rewrite Ha in Ha'. unfold state_of in *. rewrite Hst in Hst'.
+        specialize (Hgp Ha' Hst'). lra.
+      + intros Ha' Hst'. unfold timer_of. rewrite Htmc. rewrite Ha in Ha'. unfold state_of in Hst'.
+        rewrite Hst in Hst'. exact (Hgw Ha' Hst').
+      + intros Ha'. rewrite Hfh'. rewrite Ha in Ha'. exact (Hl Ha').
   Qed.
 
   Theorem chain_keeps_budget : forall c c', budget_ok c -> MoveChain c c' -> budget_ok c'.
