@@ -468,7 +468,7 @@ Section MovSplitS.
     { destruct Hcase as [(-> & _) | (-> & -> & ->)].
       - left. apply HLD. right. right. unfold QSD_OFF. lia.
       - right. exact (Mem.load_store_same _ _ _ _ _ _ H2). }
-    pose proof Hw as (_ & _ & _ & _ & _ & Hf & _).
+    pose proof Hw as (_ & _ & _ & _ & Hf & _).
     split; [exact (cl_fworld m m' dc Hd HLD HNB HPM HCL HQ Hw) |].
     split; [intros c; exact (cl_cells m m' dc Hd HLD c Hf) |].
     split; [exact (cl_fresh m m' dc Hd HLD) |].
@@ -614,7 +614,7 @@ Section MovSplitS.
       apply (seq_set_inv lp) in H4 as (vt & Et & H4).
       pose proof (ev_stype lp H12 _ _ _ _ _ _ ltac:(apply PTree.gss) Et) as Lt.
       assert (Nsb : sb <> bm).
-      { pose proof Hw as (_ & _ & _ & _ & _ & Hf & _).
+      { pose proof Hw as (_ & _ & _ & _ & Hf & _).
         exact (proj1 (proj2 (ffw_apart _ Hf)) sb so Lf). }
       rewrite (Mem.load_store_other _ _ _ _ _ _ Hst1) in Lt by (left; exact Nsb).
       rewrite Lty in Lt. injection Lt as <-.

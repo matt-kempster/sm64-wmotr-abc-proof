@@ -1366,7 +1366,7 @@ Section FrameSplit.
     obl_ok ge mario._gMarioState tyMSp (FS c0) (OBlk blk_flags_t).
   Proof.
     intros c0 Hb. cbn [obl_ok]. intros le m t le' m' out HF Hx.
-    pose proof HF as (Hok & (_ & Hw & _ & Hmob & _) & _).
+    pose proof HF as (Hok & (_ & Hw & Hmob & _) & _).
     pose proof (proj2 (proj2 Hok)) as HM.
     destruct (blk_flags_eff le m t le' m' out HM Hx)
       as (mb & mo & vv & le5 & a1 & a2 & Hmo & Hst & H49 & Ht & Hprov & Hasg).
@@ -1393,7 +1393,7 @@ Section FrameSplit.
     obl_ok ge mario._gMarioState tyMSp (FS c0) (OBlk blk_status_t).
   Proof.
     intros c0 Hb. cbn [obl_ok]. intros le m t le' m' out HF Hx.
-    pose proof HF as (Hok & (_ & _ & _ & Hmob & _) & _).
+    pose proof HF as (Hok & (_ & _ & Hmob & _) & _).
     pose proof (proj2 (proj2 Hok)) as HM.
     destruct (blk_status_eff le m t le' m' out HM Hx)
       as (mb & mo & le5 & a1 & a2 & Hmo & Hst & H13 & Ht & Hprov & Hasg).

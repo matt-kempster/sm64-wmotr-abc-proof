@@ -1443,7 +1443,7 @@ Section HB.
       assert (HH1 : ffw_hh m1 pool (Ptrofs.repr (k0 * OW.OSZ))).
       { unfold ffw_hh. rewrite Ukm.
         destruct Hval as [E | (E & -> & ->)].
-        - pose proof Hphi as (_ & _ & _ & _ & (_ & (d & F) & _) & _).
+        - pose proof Hphi as (_ & _ & _ & (_ & (d & F) & _) & _).
           pose proof (ff_Lo _ _ _ _ F) as Lo. destruct (ff_HH _ _ _ _ F) as (h & Lh & Eh).
           assert (E2 : Some (Vptr (fw_bo d) (fw_oo d)) = Some (OW.slot_v pool k0)) by (rewrite <- Lo; exact Lb).
           unfold OW.slot_v in E2. injection E2 as Eb Eo. rewrite Eb, Eo, Ukm in Lh.

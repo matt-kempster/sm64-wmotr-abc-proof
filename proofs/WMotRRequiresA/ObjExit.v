@@ -392,7 +392,7 @@ Section EX.
   Lemma phi2 : phiw lp bm m2.
   Proof.
     destruct Hg as (Ok & Hphi & _ & _ & How).
-    pose proof Hphi as (_ & _ & _ & _ & Hf & _).
+    pose proof Hphi as (_ & _ & _ & Hf & _).
     pose proof Hf as (Hgn & (d & FWF) & FD).
     pose proof How as (pool' & la & fl & gol & gmo' & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     rewrite Hpool in S1. injection S1 as <-.
@@ -588,7 +588,7 @@ Section EX.
   Proof.
     intros st0 st' H0 H1 V0 V1 HQ HCn HCt HLt.
     destruct Hg as (_ & Hphi & _).
-    pose proof Hphi as (_ & _ & _ & _ & Hf & _).
+    pose proof Hphi as (_ & _ & _ & Hf & _).
     pose proof Hf as (_ & (d & FWF) & _).
     exact (NewKeep.new_pc lp bm Hbm_sym bc oc0 SafeB Hbc_sym (FfWorld.fw_gp d) m2 m'
              (CLm _ (ff_HC _ _ _ _ FWF) (ff_HS _ _ _ _ FWF)) (ff_HS _ _ _ _ FWF)

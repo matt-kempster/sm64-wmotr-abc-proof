@@ -224,7 +224,7 @@ Section CARRY.
                  (ktab_blk lp init bm bc oc0 SafeB Hs HSafeB_syms) m m2 ch z _ HM (carried_window ch z Hc) St). }
     split.
     { (* PhiW: RenderKeep.k_all_w with no global written *)
-      pose proof Hphi as (_ & _ & _ & _ & Hf & _).
+      pose proof Hphi as (_ & _ & _ & Hf & _).
       pose proof Hf as (Hgn & (d & FWF) & FD).
       pose proof (ff_Lo _ _ _ _ FWF) as Lmo. unfold FFW_OBJ in Lmo.
       assert (HXs : forall id', In id' (@nil ident) -> existsb (Pos.eqb id') core_ids = false)
@@ -317,7 +317,7 @@ Section CARRY.
   Lemma adown_of : forall m, start_premise m -> a_down_real bm m = false.
   Proof.
     intros m (Ok & Hphi & _ & _).
-    pose proof Hphi as (_ & _ & _ & _ & Hf & _ & _ & Hl).
+    pose proof Hphi as (_ & _ & _ & Hf & _ & _ & Hl).
     pose proof Hf as (_ & (d & FWF) & _).
     pose proof Ok as (_ & _ & HM). pose proof HM as (_ & _ & R2 & _).
     pose proof (ff_Lc _ _ _ _ FWF) as Lc.

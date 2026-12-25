@@ -651,7 +651,7 @@ Proof.
   pose proof (Hgms m v Hok Hgv) as Hmarg.
   destruct (mpi_arg lp H12 m v t m' vr Hev) as (b1 & o1 & ->). destruct Hmarg as [-> ->].
   assert (exists pb, Genv.find_symbol (lp_ge lp) object_list_processor._gObjectPool = Some pb) as (pb & Hpb)
-    by (destruct FW as (_ & _ & _ & _ & _ & (_ & (d & F) & _) & _); eexists; exact (ff_Spool _ _ _ _ F)).
+    by (destruct FW as (_ & _ & _ & _ & (_ & (d & F) & _) & _); eexists; exact (ff_Spool _ _ _ _ F)).
   destruct (Ro pb Hpb) as (R1 & R2 & R3).
   assert (HIn : mpi_in bm m) by (unfold spre, is_mpi in Hsp; rewrite Pos.eqb_refl in Hsp; exact Hsp).
   assert (HF : FR bm m) by (unfold xpre, is_fk in Hx; rewrite Pos.eqb_refl, !orb_true_r in Hx; exact Hx).

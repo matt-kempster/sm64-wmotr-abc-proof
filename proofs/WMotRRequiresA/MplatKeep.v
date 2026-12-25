@@ -586,7 +586,7 @@ Section MK.
     split; [ exact Ok' | ].
     split.
     { (* PhiW: RenderKeep.k_all_w with the written list mp_gvars *)
-      pose proof Hphi as (_ & _ & _ & _ & Hf & _ & Haw & _).
+      pose proof Hphi as (_ & _ & _ & Hf & _ & Haw & _).
       pose proof Haw as (ab & bga & bauc & btab & otab & bt & ot & mb & mo & B & _).
       pose proof B as (_ & _ & _ & _ & _ & Lmo & _).
       pose proof Hf as (Hgn & (dw & FWF) & _).

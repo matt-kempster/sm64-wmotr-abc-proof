@@ -1095,7 +1095,7 @@ Section LINK.
     assert (Hcl : cl_rel G m i).
     { apply (call_cl m _ _ t i vres Hev). intros v [<- | []].
       exists save_file._gSIEventMesgQueue, bq. split; [ exact Hq | reflexivity ]. }
-    pose proof Hphi as (_ & _ & _ & _ & _ & _ & _ & Hl).
+    pose proof Hphi as (_ & _ & _ & _ & _ & _ & Hl).
     split; [ | split ].
     - apply (LevelKeep.lvl_keeps_core lp bm Hbm_sym srd_gvars
                (avoid_of srd_gvars core_ids ltac:(vmr)) ltac:(vmr) m i Hphi Hfx Hcl
@@ -1117,7 +1117,7 @@ Section LINK.
   Proof.
     intros i m0 Hof Hphi HP Hr.
     pose proof (NoAImpliesNoFlyTwelve.Hspawn lp H12 bm bc oc0 Hbm_sym Hbc_sym Hoc0) as Hsp.
-    pose proof Hphi as (_ & _ & _ & _ & Hf & _ & _ & Hl).
+    pose proof Hphi as (_ & _ & _ & Hf & _ & _ & Hl).
     pose proof Hl as (_ & _ & _ & Hcw & _).
     destruct (PollFlank.poll_ok_foot lp H12 Hfloor Hsq bm bc oc0 SafeB HSafeB_syms Hsp i m0 Hof Hf Hcw HP Hr)
       as ((Hof' & HU & Hcw') & U).

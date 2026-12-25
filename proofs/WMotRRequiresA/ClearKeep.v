@@ -537,7 +537,7 @@ Section GS.
     split.
     { exact (safe_store_g id bg ch z v m m2 Hmw Hs (fun Hsb bb oo E => proj2 (Hv bb oo E) Hsb) St Ok). }
     split.
-    { pose proof Hphi as (_ & _ & _ & _ & Hf & _).
+    { pose proof Hphi as (_ & _ & _ & Hf & _).
       pose proof Hf as (Hgn & (d & FWF) & FD).
       pose proof (ff_Lo _ _ _ _ FWF) as Lmo. unfold FFW_OBJ in Lmo.
       assert (Nbo : fw_bo d <> bg)

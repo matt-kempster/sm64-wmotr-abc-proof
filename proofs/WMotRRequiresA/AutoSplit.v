@@ -465,7 +465,7 @@ Section AutSplitS.
     Lemma qsd_FS : forall c0, FSc c0 m -> FSc c0 m'.
     Proof.
       intros c0 (Hok & Hw & c & Hc & Hmc).
-      pose proof Hw as (_ & _ & _ & _ & _ & Hf & _).
+      pose proof Hw as (_ & _ & _ & _ & Hf & _).
       split; [exact (qsd_mem_ok Hok) |]. split; [exact (qsd_fworld Hw) |].
       exists c. split; [exact (qsd_cells c Hf Hc) | exact Hmc].
     Qed.

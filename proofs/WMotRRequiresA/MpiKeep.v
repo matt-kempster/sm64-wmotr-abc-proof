@@ -105,7 +105,7 @@ Section MK.
     Proof. intros k Hk. apply Ptrofs.unsigned_repr. rewrite CollWalk.maxu. lia. Qed.
 
     Lemma Hgn : Ple (Genv.genv_next ge) (Mem.nextblock m).
-    Proof. destruct FW as (_ & _ & _ & _ & _ & (H & _) & _). exact H. Qed.
+    Proof. destruct FW as (_ & _ & _ & _ & (H & _) & _). exact H. Qed.
 
     Lemma sv : forall id b, Genv.find_symbol ge id = Some b -> Plt b (Mem.nextblock m).
     Proof. intros id b H. eapply Plt_Ple_trans; [ exact (Genv.genv_symb_range _ _ H) | exact Hgn ]. Qed.
@@ -513,7 +513,7 @@ Section MK.
         /\ (fl_slack bm m -> fl_slack bm m')
         /\ (fl_slack bm m -> floor_null bm m \/ fresh bm m -> floor_null bm m' \/ fresh bm m').
       Proof.
-        pose proof FW as (_ & _ & _ & _ & _ & _ & Hu & _).
+        pose proof FW as (_ & _ & _ & _ & _ & Hu & _).
         split; [| split; [exact (conj mk_mlist ms_used_slot) | split; [exact ms_cells | split]]].
         - apply mk_fworld; [exact (ms_used Hu) |].
           intros a La _. rewrite ms_bm in La by (intros ? ?; cbn [size_chunk] in *; lia). exact La.

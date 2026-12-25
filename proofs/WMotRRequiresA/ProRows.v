@@ -338,7 +338,7 @@ Section PR.
     destruct Hf as [<- | []].
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_sound_init lp H12) dm_pism Hr) as ->.
     intros m t m' vr c Hok Hw _ Hok' Hc Hb Hev.
-    pose proof Hw as (_ & _ & _ & _ & _ & _ & _ & _ & Hl).
+    pose proof Hw as (_ & _ & _ & _ & _ & _ & _ & Hl).
     rewrite (pism_mem m vargs t m' vr Hl Hev).
     split; [exact Hw |]. exists c. split; [exact Hc | apply rt_refl].
   Qed.
@@ -1130,7 +1130,7 @@ Section PR.
       (fun m => marg_ok bm [v] /\ fresh bm m) (fun m' _ => fresh bm m').
   Proof.
     intros v m t m' vr c Hok Hw (Hmarg & Hfr) Hok' Hc Hb Hev.
-    pose proof Hw as (_ & _ & _ & _ & _ & Hf & _ & Haw & _).
+    pose proof Hw as (_ & _ & _ & _ & Hf & _ & Haw & _).
     pose proof Hf as (Hgn & EX & _).
     ffw_unpack EX.
     assert (HQ : Qrel bsr bsrc m m').

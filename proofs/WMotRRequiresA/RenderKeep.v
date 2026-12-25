@@ -1152,7 +1152,7 @@ Section RK.
     phiw lp bm m -> RenderFlank.render_call lp bm m m' -> render_surf_apart lp bm m -> phiw lp bm m'.
   Proof.
     intros m m' Hphi (mb & mo & vh & t & vres & Lmo & Hev) RSA.
-    pose proof Hphi as (_ & _ & _ & Hmo & Hf & _ & Haw & _).
+    pose proof Hphi as (_ & _ & Hmo & Hf & _ & Haw & _).
     destruct (Hmo mb mo Lmo) as (Smo & _ & _). unfold OBJ_SIZE in Smo.
     pose proof Haw as (ab & bga & bauc & btab & otab & bt & ot & mb' & mo' & B & _).
     pose proof B as (_ & _ & _ & _ & _ & Lm & _ & _ & _ & _ & _ & (_ & RG) & _ & _ & _ & _ & _ & _ & _ & _ & Hbm).
@@ -1255,7 +1255,7 @@ Section RK.
            Mem.load ch m' b z = Mem.load ch m b z.
   Proof.
     intros m m' Hphi (mb & mo & vh & t & vres & Lmo & Hev).
-    pose proof Hphi as (_ & _ & _ & Hmo & Hf & _ & Haw & _).
+    pose proof Hphi as (_ & _ & Hmo & Hf & _ & Haw & _).
     destruct (Hmo mb mo Lmo) as (Smo & _ & _). unfold OBJ_SIZE in Smo.
     pose proof Haw as (ab & bga & bauc & btab & otab & bt & ot & mb' & mo' & B & _).
     pose proof B as (_ & _ & _ & _ & _ & Lm & _ & _ & _ & _ & _ & (_ & RG) & _ & _ & _ & _ & _ & _ & _ & _ & Hbm).

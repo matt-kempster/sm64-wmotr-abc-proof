@@ -1469,7 +1469,7 @@ Section HeightLinked12.
     FBl b /\ ObjPhase.noref (lp_ge lp) b m /\ ObjPhase.noref (lp_ge lp) b m1.
   Proof.
     intros sz m m1 b ((_ & _ & HM) & Hphi & _) Ha.
-    pose proof Hphi as (_ & _ & _ & _ & (Hgn & (d & FWF) & _) & _).
+    pose proof Hphi as (_ & _ & _ & (Hgn & (d & FWF) & _) & _).
     pose proof (Mem.alloc_result _ _ _ _ _ Ha) as Eb. subst b.
     split; [ split | ].
     - exact Hgn.
@@ -1817,7 +1817,7 @@ Section HeightLinked12.
   Proof.
     intros m m' Hc Hok Hphi.
     pose proof (Hcam_ow_res m m' Hc Hok Hphi) as Kbm.
-    pose proof Hphi as (_ & _ & _ & _ & (Hgn & _) & _ & _ & Hlw).
+    pose proof Hphi as (_ & _ & _ & (Hgn & _) & _ & _ & Hlw).
     assert (Hfp : CamRows.cam_fp lp m m').
     { refine (CamRows.cam_foot_step lp H12 Hsqrtf (proj2 Hls) Hdma_floor m m' Hc
                 (lvl_w_cam _ _ Hlw) (proj1 (AudioInv.aud_w_eq _ _) (lvl_w_aud _ _ Hlw)) Hgn _).
