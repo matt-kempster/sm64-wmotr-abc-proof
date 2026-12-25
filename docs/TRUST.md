@@ -35,8 +35,7 @@ Most important first.
    and some of those rows are **known to be false as stated**: each covers states the game never
    reaches, and fails on them. A theorem with a false premise is empty. The known false parts are in
    Mario's inputs (nothing yet carries "the surfaces are intact" to rule out squishing) and the
-   object rows (a free object slot may still be pointed at when a script spawns into it; a red coin may start
-   with no hidden star present).
+   object rows (a free object slot may still be pointed at when a script spawns into it).
    Until they are restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover Mario's own code (above), every object's
@@ -290,8 +289,8 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   - Four functions must be shown to spawn no star: the hidden red-coin star's init and loop, the
     exclamation box, and Mario's update (`NativeSweep.star_spawners_value`). Eight collected coins do
     spawn one, so this needs 0.3's argument.
-  - Red coins and the hidden star must keep the coin count consistent. One phantom case is known to
-    break this: a red coin initialized when no hidden star exists.
+  - Red coins and the hidden star must keep the coin count consistent. A red coin starting with
+    no hidden star present is not a phantom any more: `ObjWorld.hsl_ok` keeps an active one in the list.
   - Mario's update must keep his object's y within the bound and spawn none of the water-effect
     objects. WMotR has no water, but that step is not proved.
   - The cannon base must stay on its listed positions. The start is checked. That the real code
