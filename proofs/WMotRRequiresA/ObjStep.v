@@ -503,11 +503,11 @@ Section STEP.
       (forall j, j <> k -> OW.ld32 m1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 m pool (j * OW.OSZ + OW.O_CMD)) ->
       OW.tsa G m1 = OW.tsa G m -> XF hd pool k m -> XF hd pool k m1.
 
-  (* the ghost fact carries across a spawn (SpawnRow): one fresh slot at a
-     ring's tail, running a script of no box and no lid *)
+  (* the ghost fact carries across a spawn (SpawnRow): one slot at a ring's
+     tail, off the free list or evicted from ring 12 (SpawnRow.popped), running a script of no box and no lid *)
   Definition xf_spawn (XF : val -> block -> Z -> mem -> Prop) : Prop :=
     forall pool hd k, Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT ->
-      SpawnRow.xsp lp bm bc oc0 SafeB pool (XF hd pool k).
+      SpawnRow.xsp lp bm bc oc0 SafeB pool k (XF hd pool k).
 
   Lemma rings_unch : forall pool bcc k g m' la, Genv.find_symbol G OLP._gObjectPool = Some pool ->
     Genv.find_symbol G BS._gCurBhvCommand = Some bcc -> Genv.find_symbol G OLP._gObjectListArray = Some la ->
@@ -641,10 +641,10 @@ Section STEP.
      grow by a slot with no surface budget ---- *)
   Lemma xr_spawn : forall ls, xf_spawn (XR ls).
   Proof.
-    intros ls pool hd k Hp Hk g g1 kn i HP HP1 _ Hi HR _ _
+    intros ls pool hd k Hp Hk g g1 kn i HP HP1 _ Hi Nkn HR _ _
       ((pool' & la & rs & i0 & k0 & (Sp & Sl & (fl & gol & gmo & sdp & gdi & fs & S3 & S4 & S5 & S6 & S7 & C)) & Hi0 & Ehd & Hk0 & Ev) & Hd).
     rewrite Hp in Sp. injection Sp as <-.
-    destruct (HR la Sl) as (rs2 & R1 & _ & R2).
+    destruct (HR la Sl) as (rs2 & rs3 & R1 & Pop & _ & R2).
     pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as R. rewrite R1 in R. injection R as ->.
     assert (Hpl : pool <> la) by (apply (SNE _ _ _ _ Hp Sl); idne).
     destruct (proj1 (ObjRing.rings_iff pool g la rs Hpl) R1) as (Hlen & _).
@@ -652,32 +652,37 @@ Section STEP.
     rewrite Hp in Sp2. injection Sp2 as <-. rewrite Sl in Sl2. injection Sl2 as <-.
     destruct W2 as (fl2 & gol2 & gmo2 & sdp2 & gdi2 & fs2 & T3 & T4 & T5 & T6 & T7 & C2).
     pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C2) as R3. rewrite R2 in R3. injection R3 as <-.
-    split; [ | exact Hd ]. exists pool, la, (ObjRing.upd rs i (nth i rs [] ++ [kn])), i0, k0.
+    assert (Nk0 : k0 <> kn).
+    { intros ->. apply Nkn. pose proof (ObjLoop.ring_k g pool la rs i0 kn R1 Hi0 Hk0) as Rk0.
+      apply (OW.slot_v_inj pool kn k Rk0 Hk). unfold OW.slot_v in *. congruence. }
+    split; [ | exact Hd ]. exists pool, la, (ObjRing.upd rs3 i (nth i rs3 [] ++ [kn])), i0, k0.
     split; [ | split; [ exact Hi0 | split; [ exact Ehd | split; [ | exact Ev ] ] ] ].
     - split; [ exact Hp | split; [ exact Sl | ] ].
       exists fl2, gol2, gmo2, sdp2, gdi2, fs2. exact (conj T3 (conj T4 (conj T5 (conj T6 (conj T7 C2))))).
-    - apply SpawnOw.in_nth_old; [ rewrite Hlen; exact Hi | exact Hk0 ].
+    - apply SpawnOw.in_nth_old; [ rewrite (SpawnRow.pop_len _ _ _ Pop), Hlen; exact Hi | exact (SpawnRow.pop_in _ _ _ _ _ Pop Hlen Nk0 Hk0) ].
   Qed.
 
   Lemma xt_spawn : forall ls m0, xf_spawn (XT ls m0).
   Proof.
-    intros ls m0 pool hd k Hp Hk g g1 kn i HP HP1 T Hi HR Sd Hj (HX & A).
-    split; [ exact (xr_spawn ls pool hd k Hp Hk g g1 kn i HP HP1 T Hi HR Sd Hj HX) | ].
+    intros ls m0 pool hd k Hp Hk g g1 kn i HP HP1 T Hi Nkn HR Sd Hj (HX & A).
+    split; [ exact (xr_spawn ls pool hd k Hp Hk g g1 kn i HP HP1 T Hi Nkn HR Sd Hj HX) | ].
     apply (ter_abd_tr G m0 g g1 A); [ | intros pool2 la Sp2 Sl; exact (rings_some g pool2 la HP Sp2 Sl) ].
     split; [ exact T | ]. intros pool2 la rs rs' Sp2 Sl E E'. rewrite Hp in Sp2. injection Sp2 as <-.
-    destruct (HR la Sl) as (rs2 & R1 & Nk & R2). rewrite R1 in E. injection E as ->. rewrite R2 in E'. injection E' as <-.
+    destruct (HR la Sl) as (rs2 & rs3 & R1 & Pop & Nk & R2). rewrite R1 in E. injection E as ->. rewrite R2 in E'. injection E' as <-.
     assert (Hpl : pool <> la) by (apply (SNE _ _ _ _ Hp Sl); idne).
     destruct (proj1 (ObjRing.rings_iff pool g la rs Hpl) R1) as (Hlen & _).
     split.
-    - intros L _. destruct (Nat.eq_dec L i) as [-> | Ne].
-      + exists [kn]. split; [ apply ObjRing.upd_nth_eq; rewrite Hlen; exact Hi | constructor; [ exact Sd | constructor ] ].
+    - intros L HL. assert (L12 : L <> 12%nat) by (unfold ObjLoop.ter_ls in HL; cbn [In] in HL; lia).
+      rewrite <- (SpawnRow.pop_ne _ _ _ L Pop L12). destruct (Nat.eq_dec L i) as [-> | Ne].
+      + exists [kn]. split; [ apply ObjRing.upd_nth_eq; rewrite (SpawnRow.pop_len _ _ _ Pop), Hlen; exact Hi | constructor; [ exact Sd | constructor ] ].
       + exists []. split; [ rewrite app_nil_r; apply ObjRing.upd_nth_ne; exact Ne | constructor ].
     - intros j Hin.
-      assert (Hc : exists L, (L < OW.NLIST)%nat /\ In j (nth L rs [])).
-      { destruct Hin as [H | H]; [ exists 11%nat | exists 9%nat ]; (split; [ unfold OW.NLIST; lia | exact H ]). }
-      destruct Hc as (L & HL & HjL).
+      assert (Hc : exists L, (L < OW.NLIST)%nat /\ L <> 12%nat /\ In j (nth L rs [])).
+      { destruct Hin as [H | H]; [ exists 11%nat | exists 9%nat ]; (split; [ unfold OW.NLIST; lia | split; [ discriminate | exact H ] ]). }
+      destruct Hc as (L & HL & L12 & HjL).
       pose proof (ObjLoop.ring_k g pool la rs L j R1 HL HjL) as Rj.
-      assert (Ne : j <> kn) by (intros ->; exact (Nk (SpawnOw.in_nth_concat rs L kn HjL))).
+      assert (Ne : j <> kn).
+      { intros ->. rewrite <- (SpawnRow.pop_ne _ _ _ L Pop L12) in HjL. exact (Nk (SpawnOw.in_nth_concat rs3 L kn HjL)). }
       apply sdyn_runs. intros x. apply runs_ld. exact (Hj j Rj Ne).
   Qed.
 
@@ -2050,7 +2055,14 @@ Section STEP.
     split; [ exact (SpawnRow.wd_k lp pool (k * OW.OSZ) bcc sb st0 _) | ].
     split; [ exact (SpawnRow.wd_free_k lp pool st0 _) | ].
     split; [ | split; [ | split; [ | split; [ | split ] ] ] ].
-    - intros m st w la fl gol HI _ _ _ _. exact (pre_g XF Hxr go pool bcc hd k st0 nb0 m st la fl gol Hp Hbcc Hk HI).
+    - intros m st w la fl gol HI Hst HQ Hw Ho Sl Sf Sg.
+      destruct (pre_g XF Hxr go pool bcc hd k st0 nb0 m st la fl gol Hp Hbcc Hk HI Sl Sf Sg)
+        as (rs & fs & kc & R & F & N & Gx & L & Ek & Ik).
+      assert (E : kc = k) by (unfold OW.OSZ in Ek; lia). subst kc.
+      exists rs, fs, k.
+      exact (conj R (conj F (conj N (conj Gx (conj L (conj Ek (conj Ik
+        (SpawnRow.pre_full lp bm bc oc0 SafeB go pool bcc k Hp Hbcc st0 nb0 (XF hd pool k)
+           m st w 28 la rs (or_introl eq_refl) HI Hst HQ Hw Ho Sl R)))))))).
     - intros m st w la fl gol HI _ _ _ _. exact (pre_g XF Hxr go pool bcc hd k st0 nb0 m st la fl gol Hp Hbcc Hk HI).
     - exact (RestKeep.wd_dp_k lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hbcc Hp st0 nb0 (XF hd pool k)).
     - apply (RestKeep.t_an lp bm bc oc0 SafeB HSafeB_scr go pool (k * OW.OSZ) bcc Hbcc Hp Hpg Hbp Hoc st0 nb0 (XF hd pool k)).

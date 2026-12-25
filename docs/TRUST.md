@@ -35,8 +35,7 @@ Most important first.
    and some of those rows are **known to be false as stated**: each covers states the game never
    reaches, and fails on them. A theorem with a false premise is empty. The known false parts are in
    Mario's inputs (nothing yet carries "the surfaces are intact" to rule out squishing) and the
-   object rows (the object pool may be full when a script spawns something; a red coin may start
-   with no hidden star present).
+   object rows (a free object slot may still be pointed at when a script spawns into it).
    Until they are restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover Mario's own code (above), every object's
@@ -294,17 +293,17 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   - Four functions must be shown to spawn no star: the hidden red-coin star's init and loop, the
     exclamation box, and Mario's update (`NativeSweep.star_spawners_value`). Eight collected coins do
     spawn one, so this needs 0.3's argument.
-  - Red coins and the hidden star must keep the coin count consistent. One phantom case is known to
-    break this: a red coin initialized when no hidden star exists.
+  - Red coins and the hidden star must keep the coin count consistent. A red coin starting with
+    no hidden star present is not a phantom any more: `ObjWorld.hsl_ok` keeps an active one in the list.
   - Mario's update must keep his object's y within the bound and spawn none of the water-effect
     objects. WMotR has no water, but that step is not proved.
   - The cannon base must stay on its listed positions. The start is checked. That the real code
     never leaves the list, including its small x/z shake, was read from the C source by hand.
 - **`gsfr_w`**: a change confined to what those simpler functions may write keeps the invariant.
-- **`sc_free`**: whenever a script spawns a child, a free object slot exists and nothing still points
-  at it. Nothing bounds the number of live objects, and the invariant admits a full pool, so this
-  cannot be proved as it stands. When full, the real game reuses an unimportant object's slot, or
-  hangs if there is none.
+- **`sc_free`**: when a script spawns a child into a free object slot, nothing still points at that
+  slot. The invariant does not carry this yet, so it cannot be proved as it stands. A full pool is
+  proved, not assumed: the real game then reuses an unimportant object's slot, or hangs if there is
+  none (`FullPool.v`, `SpawnRow.took_ghost`).
 - **`pre_keep`, `post_keep`**: the code of `cur_obj_update` before and after the script runs.
 
 **`Hobj_ter_ctr`.** One update of an exclamation box or cannon lid loads its collision surfaces at
@@ -498,7 +497,7 @@ Classes:
   - **Surface-node counter.** The number of surface-list nodes moving objects add is checked at the
     start state only. No proved bound keeps it inside its pool.
   - **Object pool full** with no unimportant object: the game loops forever, so the model has no
-    result (`sc_free`, 0.7).
+    result (`FullPool.spin_none`).
   - **Boot code** (`setup_game_memory`) has no execution, for several reasons listed in
     `tools/size0_globals.py`. This is why no theorem starts at power-on.
 - **Function pointers.** The proofs follow an indirect call only to functions of exactly the right

@@ -1,0 +1,143 @@
+# Spawning: a free slot, and a fresh one (design)
+
+Replaces `BhvStep.sc_free`. It used to say "the free list is nonempty and its head is fresh"; since step 1
+(section 6) it says "if nonempty, then fresh", which is still false over the invariant. Read from `generated/`; status of each claim is marked PROVED / BY READING / OPEN.
+
+## 1. What the real code does
+
+`allocate_object` (`generated/spawn_object.v`):
+
+1. `try_allocate_object(list, &gFreeObjectList)`: pops the free list's head `k`, links it at the
+   tail of `list`, relinks its graph node. Empty free list: returns NULL, writes nothing.
+2. On NULL: `find_unimportant_object()` returns `gObjectLists[12].next`, or NULL if ring 12 is empty.
+   - NULL: `while (TRUE) {}`. The console hangs. Our semantics has no terminating run, for the same
+     reason, so nothing undefined is hidden (`FullPool.spin_none`, PROVED).
+   - else `unload_object(k)`, then step 1 again, which now pops `k`.
+3. Stores into slot `k` only. `parentObj` first becomes `k` itself, then the spawner's argument.
+
+`unload_object(k)` writes `activeFlags`, `prevObj`, `throwMatrix`, graph flags and links of `k`, its
+list neighbours, and sound state. It leaves `k`'s script cursor, `behavior` and raw data as they were.
+Nothing checks whether `k` is active, or whether it is the running object.
+
+**Can the victim be the running object? No, in WMotR.** Ring 12 runs only `ObjCensus.live12` scripts.
+- None of them runs a spawning opcode, 28 or 55 (`FullPool.spawner_not12`, PROVED).
+- Two can spawn from C: `bhvSmallParticle` (`bhv_particle_loop`) and `bhvSparkleSpawn`
+  (`bhv_sparkle_spawn_loop`). Both only call `try_to_spawn_object`, which returns NULL when the free
+  list is empty, so they never evict (BY READING; needs a census lemma).
+- So the comment in `NativeVals.v` ("which may be the running object itself") is too pessimistic.
+
+If it could happen it would be bad: the slot would restart as the child in the middle of its own
+script, and the ring-12 walk could run on through another list's head.
+
+**A C function can still hold a pointer to a victim** (it spawns A in ring 12, then B evicts A). It
+would then write into B. Not checked per function; each native site must rule it out or allow it.
+
+## 2. Full pool: needs no new clause
+
+`FullPool.v`, all from `ow_core` as it stands today (PROVED):
+- `victim_surf`, `victim_used`, `victim_coin`, `victim_mario`, `victim_hstar`: ring 12's head is named
+  by no partition surface, is not the pole or cannon Mario is on, and is not coin #2, its parent,
+  Mario or a hidden star. Reason: all of those run scripts outside `live12`.
+- `alloc_full`: a terminating call from a full pool = the real unload of `k`, then an ordinary
+  allocation of `k`, with rings, free list, graph shape, footprints and slot values.
+
+Threaded (section 6 step 1): `UnloadOw` asks `not_key` instead of an inactive slot; `alloc_any` / `took`
+give one shape for both cases through `ObjMake`, `ObjOrigin`, `ObjChild`; `SpawnRow.took_ghost` is the
+ghost step (`SpawnPc.evict_pobjc`), `SpawnRow.pre_full` shows the running object is not in ring 12.
+
+## 3. Free slot present: is the head fresh?
+
+The free list is last-in first-out, so the head is the slot freed most recently. Carry it for every
+free slot, `pool_fresh := forall k in fs, fresh k`. Each pop keeps it, so a C function that spawns
+several times needs it only at its entry.
+
+| Part of `fresh` | True in the game? | Proposal |
+|---|---|---|
+| Coin #2's parent | Yes: the parent is the hidden star, never freed before 8 coins | **Delete it.** `coin2_par` is only carried; no proof uses it. `bhv_red_coin_loop` reads the parent only once the coin is touched. A weakening: rows ask less |
+| `usedObj` on a pole or in a cannon | Yes: poles and cannon bases never deactivate | Clause U1: in `used_acts`, `usedObj` is in a ring and active (strengthens `tie_ok`'s second half) |
+| Surfaces | Yes during object updates. **No between frames** | Fact S1 of the object stage, not a clause of `obj_w` |
+
+**S1**: "no partition surface names a free slot".
+- After `clear_dynamic_surfaces` only static surfaces are left, whose `object` is NULL. That NULL is
+  not carried today (`surf_obj_ok` allows a slot), so it is a further fact, checkable at boot.
+- During the updates, surfaces are added only for the running object, which is in a ring, and
+  evictions are harmless by section 2.
+- It breaks at `unload_deactivated_objects`: a finished cannon lid clears its `activeFlags`, still
+  runs `load_object_collision_model` in the same update, and is freed at the end of the frame.
+  Its surfaces name a free slot until the next clear.
+- The next clear is **skipped when time is stopped** (`gTimeStopState & 0x40`). So at a frame
+  boundary only "time stopped implies S1" can be carried, next to `ctr_ok`, which has the same shape.
+
+**What stays OPEN (T1):** no lid is freed in a frame that ends by stopping time (`gTimeStopState & 2`
+set). If it were, a spawn in the stopped frames could take the lid's slot. If Mario stood on the lid,
+`gMarioPlatform` would then name an unrelated, possibly spinning object when time resumes: the stale
+lid hazard in TRUST 0.7, with a longer window. We know of no real state where it happens. By reading,
+the lid finishes opening while Mario is held in the buddy's dialog, far from the lid. Proving T1
+needs a multi-frame fact tying the lid's action to that dialog.
+
+No case was found where a spawn damages Mario's height or coin #2 by itself.
+
+## 4. Who asks more, and the STOP rule
+
+- **U1 and S1 appear in four open rows' conclusions:** `native_res_on`, `gsfr_w`, `pre_keep`,
+  `post_keep`. That is over the limit of 3 as a count of rows, so nothing was threaded.
+- For `gsfr_w`, `pre_keep` and `post_keep` both facts should follow from the footprint, and can be
+  handed over as a premise the way `gsfr_of_w` does for `bhv_w`. That leaves one row with new content:
+  `native_res_on`. Mario's update must show the pole or cannon he grabs is in a ring and active, and
+  the box and lid must show their loaded surfaces name themselves.
+- `Hcam_ow_res` is a footprint and is not affected.
+- **T1 would be a new open premise**, which the rules for this task do not allow. Decision needed.
+
+## 5. The 36 native sites
+
+They need the same spawn step at a C call instead of at opcode 28:
+- "The pool is not full" disappears as a requirement (section 2).
+- `pool_fresh` at the entry gives freshness for every spawn in the function.
+- What remains per site is its own work: child class, footprint, held pointers, values (23 done).
+
+After section 2 alone they are still blocked, on freshness. S1 and U1 are what unblock them.
+
+## 6. Order
+
+1. Section 2 (THREADED; `coin2_par` not deleted yet). No row asks more. `sc_free` shrinks from "nonempty and
+   fresh" to "if nonempty, then fresh". Worth landing alone.
+2. The footprint lemma for U1 and S1, then U1. Needs `ObjWorld.v`, so after the branch changing it.
+3. S1 inside the object stage, and the boundary form.
+4. T1: decide whether to prove it or to carry it as an open row. It would be true as far as we know
+   and much narrower than `sc_free`.
+
+## 7. A red coin initialized with no hidden star (design only, nothing threaded)
+
+**Finding: the invariant already rules this out.** `obj_w`'s `coin2_ok` contains `hsl_ok` (C6): while coin #2
+is uncollected, a slot in ring 6 runs `bhvHiddenRedCoinStar`, sits at (-160, 1950, -470) and is active. TRUST
+and commit eb15867b still list the phantom; it was found before that clause. No new clause is needed.
+
+What the real code does (BY READING `generated/`):
+- **Order.** `load_area` calls `load_area_terrain` first (it places the eight macro coins), then
+  `spawn_objects_from_info` (the star; act mask 0x1F, every act). No object script runs in between. So all nine
+  slots exist before the first `bhv_red_coin_init`, in whatever order ring 6 runs them.
+- **Before the star's own init** its counter is 0 (`allocate_object` zeroes it), and 0 + 8 coins <= 8.
+  Its init sets 8 minus the coins it counts.
+- **The star goes away** only in its loop at counter 8, or in its init with no coins left. Coin #2 pending
+  keeps every counter < 8 (`rcount_lt8`), and it is counted at init.
+- **With no star found** the coin's parent becomes NULL. The count inequality survives (a collected coin
+  leaves the pending set and adds nothing). What fails is `coin2_par`: coin #2's parent must be itself or a star.
+
+**Smallest true clause.** If `coin2_par` is deleted (section 3), the coin's init needs no star at all: the count
+ignores parents. Then `hsl_ok`'s existence half has only one reader, `StarLink.star_out`'s "a star is there".
+`hs_tie` (an `oBehavior` star runs the star script) is still read when the coin's loop adds to its parent:
+the parent must be a star or NULL, or the add hits rawData[27] of an unrelated object. So the loop, not the
+init, needs "each coin's parent is NULL, itself or a star". For coins other than #2 this is not carried today.
+A coin whose parent is still itself would add to its own cell, which no clause reads.
+
+**Who must keep it.**
+| Who | Obligation | Status |
+|---|---|---|
+| Script spawns, evictions, end-of-frame unload | star not freed, child is no star or coin | proved |
+| `bhv_red_coin_init` (`bhvRedCoin`@7) | search returns NULL or a ring-6 star | open, in `native_res_on` |
+| `bhv_red_coin_loop` (@10) | the parent fact above; counter + 1, pending - 1 | open, in `native_res_on` |
+| Star init / loop (@2, @5) | not deactivated while coin #2 is pending | open, in `native_res_on` |
+| Other natives | do not write a star's or a coin's cells | footprint, open |
+
+**Next step:** delete `coin2_par`, prove the site `bhvRedCoin`@7, and drop the phantom from TRUST in that commit.
+The parent fact is a new clause and should wait for the loop's proof.
