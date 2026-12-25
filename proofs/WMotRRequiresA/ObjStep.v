@@ -647,7 +647,8 @@ Section STEP.
   Lemma head_inj : forall la i j, (i < OW.NLIST)%nat -> (j < OW.NLIST)%nat ->
     ObjLoop.head_v la i = ObjLoop.head_v la j -> i = j.
   Proof.
-    intros la i j Hi Hj E. unfold ObjLoop.head_v in E. injection E as E.
+    intros la i j Hi Hj E0.
+    assert (E : Ptrofs.repr (Z.of_nat i * OW.NODESZ) = Ptrofs.repr (Z.of_nat j * OW.NODESZ)) by (unfold ObjLoop.head_v in E0; congruence).
     pose proof (f_equal Ptrofs.unsigned E) as E'. unfold OW.NLIST in Hi, Hj. unfold OW.NODESZ in E'.
     rewrite !Ptrofs.unsigned_repr in E' by (rewrite BhvStep.maxu; lia). lia.
   Qed.
@@ -2145,12 +2146,13 @@ Section STEP.
               In k (concat rs) /\ (ClearKeep.pflag = true -> exists i, (i = 9 \/ i = 11)%nat /\ In k (nth i rs [])))
       by (intros la rs Sl R; exact (conj (Hxr pool hd k g Hp Hk HX la rs Sl R)
                                          (fun Pf => Hxt Pf pool hd k g Hp Hk HX la rs Sl R))).
-    assert (HP1 : Pobjl g1) by (eapply GsfrKeep.gsfr_pc; eassumption).
+    assert (HP1 : Pobjl g1) by exact (GsfrKeep.gsfr_pc lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv
+      go pool k st0 st Hp Hk g g1 HP HV Hin HQ Hgen U NV Hav Hnb).
     split; [ exact HP1 | ].
     refine (Hxs pool hd k g g1 Hp HP HP1 _ _ _ HX).
-    - eapply GsfrKeep.rings1; eassumption.
-    - eapply GsfrKeep.cmd1; eassumption.
-    - eapply GsfrKeep.tsa1; eassumption.
+    - exact (GsfrKeep.rings1 lp go pool k st Hp Hk g g1 U Hav Hnb).
+    - exact (GsfrKeep.cmd1 lp go pool k st Hk g g1 U Hav Hnb).
+    - exact (GsfrKeep.tsa1 lp go pool k Hp g g1 U Hnb).
   Qed.
 
   Theorem cou_step_g : forall XF, xf_cou XF -> xf_st XF -> xf_ring XF -> xf_ter XF -> xf_mix XF -> xf_spawn XF -> cou_keeps_g XF ->
