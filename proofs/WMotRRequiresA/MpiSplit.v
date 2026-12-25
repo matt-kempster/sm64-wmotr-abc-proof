@@ -31,6 +31,7 @@ From SM64.Proofs Require BootMWF.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 Import ListNotations.
 Local Open Scope Z_scope.
+Local Transparent Archi.ptr64.
 
 Lemma dm_mpi : (prog_defmap INT.prog) ! INT._mario_process_interactions
   = Some (Gfun (Internal INT.f_mario_process_interactions)).
@@ -55,11 +56,20 @@ Definition ws_lv (lv : expr) : bool :=
   | _ => false
   end.
 
+(* m->flags = a & b *)
+Definition ws_fl (lv rhs : expr) : bool :=
+  match lv, rhs with
+  | Efield (Ederef (Etempvar x t1) t2) f ty, Ebinop Oand _ _ tr =>
+      Pos.eqb x INT._m && IF.teq t1 (tptr IF.tMSx) && IF.teq t2 IF.tMSx && Pos.eqb f INT._flags
+      && IF.teq ty tuint && IF.teq tr tuint
+  | _, _ => false
+  end.
+
 Fixpoint ws (s : statement) : bool :=
   match s with
   | Sskip => true
   | Sset x _ => negb (Pos.eqb x INT._m)
-  | Sassign lv rhs => ws_lv lv && IF.teq (typeof rhs) tint
+  | Sassign lv rhs => (ws_lv lv && IF.teq (typeof rhs) tint) || ws_fl lv rhs
   | Ssequence a b | Sifthenelse _ a b => ws a && ws b
   | _ => false
   end.
@@ -69,6 +79,21 @@ Proof.
   intros ty v v' m Hs Hc. destruct ty; try discriminate Hs.
   destruct i, s; try discriminate Hs; unfold sem_cast in Hc; cbn in Hc;
     destruct v; try discriminate Hc; injection Hc as <-; eauto.
+Qed.
+
+Lemma and_int : forall v1 t1 v2 t2 m v v', sem_and v1 t1 v2 t2 m = Some v ->
+  sem_cast v tuint tuint m = Some v' -> exists i, v' = Vint i.
+Proof.
+  intros v1 t1 v2 t2 m v v' H C. unfold sem_and, sem_binarith in H.
+  assert (N : forall b o, v <> Vptr b o).
+  { intros b o ->.
+    destruct (classify_binarith t1 t2); try discriminate H;
+      destruct (sem_cast v1 t1 _ m) as [w1 |]; try discriminate H;
+      destruct (sem_cast v2 t2 _ m) as [w2 |]; try discriminate H;
+      destruct w1; try discriminate H; destruct w2; discriminate H. }
+  unfold sem_cast in C. cbn in C. destruct v; try discriminate C.
+  - injection C as <-. eauto.
+  - exfalso. exact (N _ _ eq_refl).
 Qed.
 
 Section MS.
@@ -168,7 +193,15 @@ Section MS.
   Proof.
     induction s; intros H N; cbn [ws IP.so_sets] in H, N; try discriminate H.
     - apply IF.ss_skip.
-    - apply andb_prop in H as [H _]. apply IF.ss_asg. destruct e; try discriminate H; cbn [ws_lv] in H.
+    - apply IF.ss_asg. apply orb_true_iff in H as [H | H].
+      2: { destruct e; try discriminate H. destruct e; try discriminate H. destruct e; try discriminate H.
+           destruct e0; try discriminate H. cbn [ws_fl] in H. destruct b; try discriminate H.
+           apply andb_prop in H as [H _]. apply andb_prop in H as [H E5]. apply andb_prop in H as [H E4].
+           apply andb_prop in H as [H E3]. apply andb_prop in H as [E1 E2].
+           apply Pos.eqb_eq in E1. apply IF.teq_ok in E2. apply IF.teq_ok in E3. apply Pos.eqb_eq in E4.
+           apply IF.teq_ok in E5. subst.
+           apply (IF.sa_fld lp AUD _ _ Mint32 4 (IF.fo_flags lp H12)); [reflexivity | cbn; lia]. }
+      apply andb_prop in H as [H _]. destruct e; try discriminate H; cbn [ws_lv] in H.
       + apply andb_prop in H as [Hg Ht]. apply existsb_exists in Hg as (g & Hg & E). apply Pos.eqb_eq in E. subst g.
         assert (exists ch, access_mode t = By_value ch) as (ch & Ha).
         { destruct t; try discriminate Ht. destruct i0, s; try discriminate Ht; cbn; eauto. }
@@ -196,8 +229,28 @@ Section MS.
   Proof.
     intros e le m s t le' m' out H. induction H; intros Ee Hs Hm; subst e; cbn [ws] in Hs; try discriminate Hs.
     - pose proof clk_refl. auto.
-    - apply andb_prop in Hs as [Hl Hr]. apply IF.teq_ok in Hr.
-      split; [exact Hm | split; [reflexivity |]].
+    - split; [exact Hm | split; [reflexivity |]].
+      apply orb_true_iff in Hs as [Hs | Hl].
+      2: { destruct a1; try discriminate Hl. destruct a1; try discriminate Hl. destruct a1; try discriminate Hl.
+           destruct a2; try discriminate Hl. cbn [ws_fl] in Hl. destruct b; try discriminate Hl.
+           apply andb_prop in Hl as [Hl E6]. apply andb_prop in Hl as [Hl E5]. apply andb_prop in Hl as [Hl E4].
+           apply andb_prop in Hl as [Hl E3]. apply andb_prop in Hl as [E1 E2].
+           apply Pos.eqb_eq in E1. apply IF.teq_ok in E2. apply IF.teq_ok in E3. apply Pos.eqb_eq in E4.
+           apply IF.teq_ok in E5. apply IF.teq_ok in E6. subst.
+           match goal with Hx : eval_lvalue _ _ _ _ (Efield _ _ _) _ _ _ |- _ =>
+             destruct (lv_fld ge empty_env m le INT._m INT._MarioState _ _ _ _ _ 4 (IF.fo_flags lp H12) Hx)
+               as (o0 & Hm' & -> & ->) end.
+           rewrite Hm in Hm'. injection Hm' as <- <-. cbn [typeof] in *.
+           match goal with Hx : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ =>
+             apply ev_binop in Hx as (w1 & w2 & _ & _ & W3) end.
+           match goal with Hx : sem_cast _ _ _ _ = Some _ |- _ =>
+             destruct (and_int _ _ _ _ _ _ _ W3 Hx) as (n & ->) end.
+           match goal with As : assign_loc _ _ _ _ _ _ _ _ |- _ => rename As into As9 end.
+           apply (store_by_value ge tuint _ _ _ _ _ _ Mint32 eq_refl eq_refl) in As9.
+           rewrite Ptrofs.add_zero_l, Ptrofs.unsigned_repr in As9 by (rewrite CollWalk.maxu; lia).
+           split; [intros HM; exact (Hwin _ _ Mint32 4 _ HM (eq_refl true) As9)
+                  | exact (clk_store _ _ _ _ _ _ As9 (ex_intro _ _ Hbm))]. }
+      apply andb_prop in Hs as [Hl Hr]. apply IF.teq_ok in Hr.
       rewrite Hr in *.
       destruct a1; try discriminate Hl; cbn [ws_lv] in Hl.
       + apply andb_prop in Hl as [Hg Ht]. apply existsb_exists in Hg as (g & Hg & E). apply Pos.eqb_eq in E. subst g.

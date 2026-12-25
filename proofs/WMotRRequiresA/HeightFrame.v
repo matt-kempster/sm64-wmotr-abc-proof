@@ -73,13 +73,13 @@ From SM64.Proofs Require SpawnBodies CameraBodies.
 From SM64.Proofs Require Import NoAImpliesNoFlyLinked NoAImpliesNoFlyTwelve.
 From SM64.Proofs Require Import FrameCalls FrameSplit AirSplit AutoSplit.
 From SM64.Proofs.WMotRRequiresA Require Import ProRows NaSplit.
-From SM64.Proofs.WMotRRequiresA Require MovLeaves.
+From SM64.Proofs.WMotRRequiresA Require MovLeaves StatLeaves IntLeaves.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld FfRow AhwRow KbRow FpuFloor ExtInert.
 From SM64.Proofs.WMotRRequiresA Require PoleXc PoleCasesT LsContract AudioInv.
 From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld PlatformKeep PollFlank.
 From SM64.Proofs.WMotRRequiresA Require LevelGvars LevelFlank LevelKeep PollKeep MidKeep CamRows MplatKeep ClearKeep ObjStores.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjWorld ObjLoop ObjStepSplit BhvVM UnloadKeep UnloadRows UnloadPc UnloadSi.
-From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep SpawnRow.
+From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep SpawnRow StarLink.
 From SM64.Generated Require object_list_processor area platform_displacement.
 From SM64.Proofs Require OsDmaFloor LptBody ObjExtBodies UpdateCameraBody.
 From SM64.Proofs Require Import HeightInvariant HeightBudgetArith HeightMoveCatalog WMotRLevel
@@ -624,6 +624,21 @@ Section HeightFrame.
     exact (conj Hok' (Hphi_y m Hphi')).
   Qed.
 
+  (* the same run keeps the object world *)
+  Theorem noA_run_ow :
+    forall (init : mem) (is : list mem) (m : mem),
+      mem_ok init -> Phi init -> PlatformKeep.plat_still lp init -> OW init ->
+      Forall (fun i => PollFlank.pif_a_real (lp_ge lp) i = false) is ->
+      reachable mem mem frame_step init is m ->
+      OW m.
+  Proof.
+    intros init is m Hok Hphi Hst How HA Hr.
+    destruct (reachable_preserves_Phi mem mem (PollFlank.pif_a_real (lp_ge lp)) frame_step fb_ok
+                (fun i s s' Ha Hs Hst => frame_step_ok i s s' Ha Hs Hst)
+                init is m Hr (conj Hok (conj Hphi (conj Hst How))) HA) as (_ & _ & _ & How').
+    exact How'.
+  Qed.
+
 End HeightFrame.
 
 (* ======================================================================= *)
@@ -879,7 +894,11 @@ Section HeightLinked12.
      pinned to NULL or sFloorAlignMatrix (ffw, region RFA).
      Since 2026-12-24 the moving dispatcher is split too (MovSplit.mov_row):
      its quicksand prologue, switch and epilogue are proved; assumed stay
-     its cancels call and one row per live case (18). *)
+     its cancels call and one row per live case (18).  And so are the
+     stationary, object and cutscene ones (StatSplit): 18, 2 and 12 cases.
+     Since 2026-12-24 mario_process_interactions is split per handler too
+     (MpiSplit.mpi_row): assumed stay interact_breakable, interact_cap,
+     interact_text and check_kick_or_punch_wall. *)
   Hypothesis Hseg_na_open : na_open_rows lp bm MWF.
   (* the body's other calls, PATH-SENSITIVE since 2026-10-23 (FrameSplit.clw):
      only play_infinite_stairs_music() (unlinked, no arguments) is left
@@ -1065,6 +1084,14 @@ Section HeightLinked12.
              (fun m0 HM => mwf_real_ctl lp bm bc oc0 SafeB m0 HM)
              (mwf_window_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0)
              (MovLeaves.mov_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
+                Hsqrtf (proj1 Hls) Hdma_floor)
+             (StatLeaves.sta_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
+                Hsqrtf (proj1 Hls) Hdma_floor)
+             (StatLeaves.obj_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
+                Hsqrtf (proj1 Hls) Hdma_floor)
+             (StatLeaves.cut_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
+                Hsqrtf (proj1 Hls) Hdma_floor)
+             (IntLeaves.int_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
                 Hsqrtf (proj1 Hls) Hdma_floor) Hseg_na_open).
   Qed.
 
@@ -2063,6 +2090,40 @@ Section HeightLinked12.
                     obj_surfaces_linked12 obj_terrain_linked12 obj_collisions_linked12 obj_nonterrain_linked12
                     obj_unload_linked12 obj_mplat_linked12 obj_platform_linked12 Hlvl_ow Hrender_ow
                     lvl_pre_linked12 lvl_post_linked12 seg_action_phi Hphi_y Hphi_sa_linked12
+                    srd_ok_linked12 srd_keep_linked12 mid_keep_linked12 poll_ok_linked12
+                    init is m Hok Hphi Hst How HA Hr)).
+  Qed.
+
+  (* THE STAR FORM (2026-12-24, TRUST 0.3), same premises as the capstone:
+     at every frame boundary a no-A run reaches, red coin #2 is live and
+     uncollected, the hidden red-coin star still waits (count < 8, action
+     0), and no object in the lists is a star (StarLink.star_out).
+     THIS IS CONDITIONAL, and on more than the height: star_out follows
+     from the object world OWl, so its content rests on the open rows that
+     ask OWl back: Hobj_cou_nt / Hobj_cou_t's native_res_on at bhvMario@9
+     (Mario's interactions leave coin #2's INTERACTED bit clear),
+     bhvRedCoin@10, bhvHiddenRedCoinStar@2 / @5, and pre_keep / post_keep.
+     Those rows CARRY the coin; this theorem does not derive "uncollected"
+     from the height bound.
+     It also reads the frame's "rest" segments as spec'd (seg_rest_spec
+     keeps OWl by definition of frame_step). *)
+  Theorem wmotr_noA_star_linked12 :
+    forall (init : mem) (is : list mem) (m : mem),
+      mem_ok_lp bm MWF init -> Phi init -> PlatformKeep.plat_still lp init -> OWl init ->
+      Forall (fun i => PollFlank.pif_a_real (lp_ge lp) i = false) is ->
+      reachable mem mem (frame_step lp bm MWF Phi OWl) init is m ->
+      StarLink.star_out (lp_ge lp) bm m.
+  Proof.
+    intros init is m Hok Hphi Hst How HA Hr.
+    exact (StarLink.star_out_of_ow _ _ _ (noA_run_ow lp bm MWF Phi OWl
+                    frame_action_linked12 render_ok_linked12 render_phi_linked12
+                    obj_clock_linked12 obj_auo_linked12
+                    FBl HFBl obj_blind_linked12 (obj_fresh_linked12 240) (ObjPhase.noref_uo lp H12)
+                    obj_stores_linked12 obj_counter_linked12
+                    obj_debug_linked12 (ObjWorld.post_clear (lp_ge lp)) obj_R_store_linked12
+                    obj_surfaces_linked12 obj_terrain_linked12 obj_collisions_linked12 obj_nonterrain_linked12
+                    obj_unload_linked12 obj_mplat_linked12 obj_platform_linked12 Hlvl_ow Hrender_ow
+                    lvl_pre_linked12 lvl_post_linked12 seg_action_phi Hphi_sa_linked12
                     srd_ok_linked12 srd_keep_linked12 mid_keep_linked12 poll_ok_linked12
                     init is m Hok Hphi Hst How HA Hr)).
   Qed.

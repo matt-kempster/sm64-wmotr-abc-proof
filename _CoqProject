@@ -311,6 +311,8 @@ proofs/WMotRRequiresA/AutoSplit.v
 proofs/WMotRRequiresA/ProRows.v
 proofs/WMotRRequiresA/MovLeaves.v
 proofs/WMotRRequiresA/MovSplit.v
+proofs/WMotRRequiresA/StatLeaves.v
+proofs/WMotRRequiresA/StatSplit.v
 proofs/WMotRRequiresA/BodyFrame.v
 proofs/WMotRRequiresA/LsContract.v
 proofs/WMotRRequiresA/CapAudio.v
@@ -353,6 +355,7 @@ proofs/WMotRRequiresA/LevelWarp.v
 proofs/WMotRRequiresA/LevelKeep.v
 proofs/WMotRRequiresA/BlindKeep.v
 proofs/WMotRRequiresA/HeightFrame.v
+proofs/WMotRRequiresA/StarLink.v
 proofs/NoAImpliesNoFly/NoAImpliesNoFlyFrame.v
 proofs/WMotRRequiresA/WMotREntry.v
 proofs/WMotRRequiresA/SpawnTypeRun.v

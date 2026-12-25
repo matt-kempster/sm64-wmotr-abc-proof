@@ -908,17 +908,18 @@ Section MovSplitS.
     = Some (Gfun (Internal STP.f_mario_update_quicksand)).
   Proof. vm_compute. reflexivity. Qed.
 
-  (* the quicksand prologue's call *)
-  Lemma qs_call : forall c0 v le m t le' m' out,
+  (* the quicksand prologue's call, at any sinking speed (0.25f here, 0.5f
+     for the stationary and object dispatchers, StatSplit) *)
+  Lemma qs_call : forall fb c0 v le m t le' m' out,
     FSc c0 m -> fresh bm m -> le ! MOV._m = Some v -> marg_ok bm [v] ->
     exec_stmt function_entry2 ge empty_env le m
       (Scall (Some MOV._t'2)
              (Evar MOV._mario_update_quicksand (Tfunction (tyMSp :: tfloat :: nil) tuint cc_default))
-             (Etempvar MOV._m tyMSp :: Econst_single (Float32.of_bits (Int.repr 1048576000)) tfloat :: nil))
+             (Etempvar MOV._m tyMSp :: Econst_single fb tfloat :: nil))
       t le' m' out ->
     out = Out_normal /\ le' = PTree.set MOV._t'2 (Vint Int.zero) le /\ FSc c0 m' /\ fresh bm m'.
   Proof.
-    intros c0 v le m t le' m' out HF Hfr Hle Hmarg H.
+    intros fb c0 v le m t le' m' out HF Hfr Hle Hmarg H.
     inv H.
     match goal with Hc : classify_fun _ = _ |- _ => cbn in Hc; injection Hc as <- <- <- end.
     match goal with He : eval_expr _ _ _ _ (Evar _ _) _ |- _ =>
@@ -991,12 +992,12 @@ Section MovSplitS.
     (* prologue 2: quicksand, returns 0 *)
     destruct (seq_inv _ _ _ _ _ _ _ _ _ _ J2) as [(t3 & le3 & m3 & t4 & J3 & J4) | (t3 & J3 & Hout)].
     2: { destruct (seq_inv _ _ _ _ _ _ _ _ _ _ J3) as [(tx & lex & mx & ty & Hx1 & Hx2) | (tx & Hx1 & Hx3)].
-         - destruct (qs_call c v _ _ _ _ _ _ HFa Hfa Hle1 Hmarg Hx1) as (_ & _ & HF3 & Hf3).
+         - destruct (qs_call _ c v _ _ _ _ _ _ HFa Hfa Hle1 Hmarg Hx1) as (_ & _ & HF3 & Hf3).
            destruct (noset_le _ _ _ _ _ _ _ _ _ Hx2 eq_refl) as [_ ->]. exact (conj HF3 (or_introl Hf3)).
-         - destruct (qs_call c v _ _ _ _ _ _ HFa Hfa Hle1 Hmarg Hx1) as (-> & _). congruence. }
+         - destruct (qs_call _ c v _ _ _ _ _ _ HFa Hfa Hle1 Hmarg Hx1) as (-> & _). congruence. }
     destruct (seq_inv _ _ _ _ _ _ _ _ _ _ J3) as [(tx & lex & mx & ty & Hx1 & Hx2) | (tx & Hx1 & Hx3)].
     2: { congruence. }
-    destruct (qs_call c v _ _ _ _ _ _ HFa Hfa Hle1 Hmarg Hx1) as (_ & -> & HF3 & Hf3).
+    destruct (qs_call _ c v _ _ _ _ _ _ HFa Hfa Hle1 Hmarg Hx1) as (_ & -> & HF3 & Hf3).
     destruct (noset_le _ _ _ _ _ _ _ _ _ Hx2 eq_refl) as [-> ->].
     assert (Hle3 : (PTree.set MOV._t'2 (Vint Int.zero) (set_opttemp (Some MOV._t'1) vr1 le0)) ! MOV._m = Some v)
       by (rewrite PTree.gso by (apply Pos.eqb_neq; vm_compute; reflexivity); exact Hle1).
