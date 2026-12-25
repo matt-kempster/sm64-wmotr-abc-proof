@@ -849,7 +849,7 @@ Section Phase.
                     (fold_right Ssequence (Ssequence (call0 OLP._update_mario_platform) post_z) post_m))).
           { apply (srel_seq G (uo_env b1) Q Q Q); [ | | intros m1 K1; exact K1 ].
             - exact (CALL P P OLP._apply_mario_platform_displacement ltac:(rewrite uo_callees_eq; cbn; tauto) Hobj_platform).
-            - intros le1 mm1 tt1 le1' mm1' out1 (K1 & K1n) Hx1.
+            - intros leA mA tA leB mB oA (K1 & K1n) Hx1.
               refine (srel_mid G (uo_env b1) Qn Q post_m _ mid_falls Hmid _ _ _ _ _ _ _ (conj (HPn _ K1) K1n) Hx1).
               apply (srel_seq G (uo_env b1) Qn Q Q); [ | | intros mm2 K2; exact K2 ].
               + exact (CALL Pn P OLP._update_mario_platform ltac:(rewrite uo_callees_eq; cbn; tauto) Hobj_mplat).
