@@ -22,7 +22,7 @@ From SM64.Proofs Require Import Interp.SymExec2 Interp.SymJoin Interp.LinkGenv M
 From SM64.Proofs Require Import Generic.ClosedMem.
 From SM64.Proofs Require Generic.ClightClosed.
 From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirXc AirRun AirSum
-  FloorHeight FfClass AirStart FfRun KbRun WithGe BoxCheck MvClass MvKeep KbRow MovSplit StatSplit MvRun.
+  FloorHeight FfClass AirStart WMotRWorld FfRun KbRun WithGe BoxCheck MvClass MvKeep KbRow MovSplit StatSplit MvRun.
 From SM64.Proofs.WMotRRequiresA Require StHole SfRow.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -621,3 +621,61 @@ Proof.
       match goal with K : kmatch _ ?q |- _ => destruct q; try destruct K; exact I end.
 Qed.
 End SOUND.
+
+(* ---- the handler ---- *)
+Definition cut_ok (js : jhelp) (mg : ident -> bool) (pcx : list fact) (acts : list Z) (hl : jhelp)
+    (acn : Z) (g : genv) (fK : function) : bool :=
+  match fn_params fK, fn_vars fK with
+  | [(p, _)], [] =>
+      Pos.eqb p mario._m
+      && match gs js mg pcx acts hl 400 g [] acn (fn_body fK) with Some _ => true | None => false end
+  | _, _ => false
+  end.
+
+Lemma cl_start : forall lp bm m, fworld lp bm m ->
+  exists g, closed_by g m /\ CC.syms_mapped (globalenv lp) g /\ CC.vok g (Vptr bm Ptrofs.zero).
+Proof.
+  intros lp bm m (_ & _ & _ & _ & (_ & (d & F) & _) & _).
+  exists (fw_gp d). split; [exact (ff_HC _ _ _ _ F) |]. split; [exact (ff_HS _ _ _ _ F) |].
+  apply CC.vok_mk_ptr. exact (CC.closed_mapped_flat _ _ _ (ff_HC _ _ _ _ F) (ff_HM _ _ _ _ F)).
+Qed.
+
+Theorem cut_case_row : forall lp (H12 : linked12 lp) (Hdma : os_dma_floor) (Hsq : sqrtf_spec) (Hsqf : sqrtf_float)
+  bm (Hbm : Genv.find_symbol (globalenv lp) level_update._gMarioStates = Some bm) MWF
+  js mg pcx acts hl (Hjs : jhelp_ok js) (Hhl : jhelp_ok hl) (PX : mem -> Prop)
+  (Hpcx : forall m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh bm m -> PX m ->
+    e_blk E RM = bm -> e_base E RM = Ptrofs.zero ->
+    (exists inp, Mem.load Mint16unsigned m bm 2 = Some (Vint inp)) ->
+    forall f, In f pcx -> fact_holds (globalenv lp) (R0F (globalenv lp)) m (ufF (globalenv lp) m gp) E f)
+  (Hnx : forall f, In f pcx -> fact_nlt NBF f)
+  (PXk : forall m m', Mem.load Mfloat32 m' bm QSD_OFF = Mem.load Mfloat32 m bm QSD_OFF -> PX m -> PX m')
+  (Hacts : forall a, In a acts -> (forall st, mode_of_action (Int.repr a) st = M_Ground)
+    /\ Int.repr a <> ACT_LEDGE_GRAB /\ Int.eq (Int.repr a) (Int.repr SB_ACT) = false)
+  qs (HPq : forall m, qs_done bm qs m -> PX m)
+  q (HLO : linkorder q lp) f fK (Hd : (prog_defmap q) ! f = Some (Gfun (Internal fK)))
+  acn (Hw : cut_ok js mg pcx acts hl acn (globalenv lp) fK = true),
+  grp_case_row lp bm MWF qs acn f.
+Proof.
+  intros lp H12 Hdma Hsq Hsqf bm Hbm MWF js mg pcx acts hl Hjs Hhl PX Hpcx Hnx PXk Hacts qs HPq q HLO f fK Hd acn Hw fd v Hr.
+  pose proof (resolve_pin_fd lp _ _ _ _ HLO Hd Hr) as ->.
+  intros m t m' vr c Hok Hfw (-> & Hact & Hfr & _ & Hq) Hok' Hc Hb Hev.
+  unfold cut_ok in Hw. destruct (fn_params fK) as [| [p ty] [| ? ?]] eqn:EP; try discriminate Hw.
+  destruct (fn_vars fK) eqn:EV; [| discriminate Hw]. apply andb_true_iff in Hw as [Ep Hw].
+  apply Pos.eqb_eq in Ep. subst p.
+  destruct (gs js mg pcx acts hl 400 (globalenv lp) [] acn (fn_body fK)) as [o |] eqn:G1; [| discriminate Hw].
+  inversion Hev; subst.
+  match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inversion He as [_ _ _ HA HB]; subst end.
+  rewrite EV in HA. inv HA. rewrite EP in HB. cbn [bind_parameter_temps] in HB. injection HB as HB.
+  destruct (cl_start lp bm m Hfw) as (g & Cg & Sg & Vg).
+  assert (HT : Tm (Vptr bm Ptrofs.zero) [] le) by (split; [rewrite <- HB; apply PTree.gss | intros ? ? []]).
+  assert (HC : Cl lp le m).
+  { exists g. split; [exact Cg |]. split; [exact Sg |]. rewrite <- HB.
+    apply CC.temps_set; [apply CC.create_undef_ok | exact Vg]. }
+  match goal with Hb1 : exec_stmt _ _ _ _ _ (fn_body fK) _ _ _ _ |- _ =>
+    destruct (gs_sound lp H12 Hdma Hsq Hsqf bm Hbm js mg pcx acts hl Hjs Hhl PX Hpcx Hnx PXk Hacts c Hb 400 _ _ _ _ G1
+                _ _ _ _ _ _ (conj Hfw (conj Hact (conj Hfr (conj (HPq _ Hq) (ex_intro _ c (conj Hc (rt_refl _ _ _)))))))
+                HT HC Hb1) as (k & a' & _ & _ & (W' & _ & F' & _ & c' & R' & M')) end.
+  match goal with Hf : Mem.free_list _ (blocks_of_env _ empty_env) = Some _ |- _ =>
+    cbn in Hf; injection Hf as <- end.
+  split; [exact W' |]. split; [exists c'; exact (conj R' M') | right; exact F'].
+Qed.

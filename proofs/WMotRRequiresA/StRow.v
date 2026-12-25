@@ -1,6 +1,6 @@
 (* ====================================================================== *)
 (* StRow (GOAL 2): the standing, object and cutscene cases proved by a    *)
-(* walk (StWk), taken out of StatSplit's three case-row lists, as MvRow   *)
+(* walk (StWk, StCutWk), taken out of StatSplit's three case-row lists, as MvRow   *)
 (* does for the moving group.  What is left is st_rest_rows: one assumed  *)
 (* row per case not on st_done.                                           *)
 (* ====================================================================== *)
@@ -10,7 +10,7 @@ From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Globa
 From SM64.Generated Require mario_actions_stationary mario_actions_object mario_actions_cutscene level_update.
 From SM64.Proofs Require Import MarioModel.LinkedTwelve MarioModel.OsDmaFloor HeightInvariant HeightMoveCatalog WMotRWorld.
 From SM64.Proofs Require Import RealFrameLinked AirborneSurface Interp.SymExec2.
-From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirRun FfRun KbRun KbRow MovSplit StatSplit MvRun MvJoin MvRow StWk.
+From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirRun FfRun KbRun KbRow MovSplit StatSplit MvRun MvJoin MvRow StWk StCut StCutWk.
 Import ListNotations.
 
 (* the cases proved *)
@@ -36,7 +36,14 @@ Definition st_done : list ident :=
    StWk.STA._act_idle;
    StWk.STA._act_start_sleeping;
    StWk.OBJ._act_punching;
-   StWk.CUT._act_reading_npc_dialog].
+   StWk.CUT._act_reading_npc_dialog;
+   StWk.STA._act_sleeping;
+   StWk.STA._act_waking_up;
+   StWk.CUT._act_standing_death;
+   StWk.CUT._act_death_on_stomach;
+   StWk.CUT._act_death_on_back;
+   StWk.CUT._act_spawn_no_spin_landing;
+   StWk.CUT._act_putting_on_cap].
 Definition st_case_list : list (Z * ident) := sta_case_list ++ obj_case_list ++ cut_case_list.
 
 (* q: the group's dispatcher calls mario_update_quicksand before its switch
@@ -154,6 +161,31 @@ Lemma sn_start_sleeping : nocut StWk.STA._act_start_sleeping = true. Proof. vm_c
 Lemma sw_start_sleeping : mv_walkX (Some stH) dpcx false mergeS 205521410 StWk.STA.f_act_start_sleeping = true.
 Proof. exact (mv_walksP_in _ _ stwd_check12 _ _ _ _ (nth_error_In stwd_list 1 eq_refl)). Qed.
 
+(* the cases StCut walks piece by piece *)
+Lemma sl_sleeping : slab 201327107 StWk.STA._act_sleeping = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sd_sleeping : (prog_defmap StWk.STA.prog) ! StWk.STA._act_sleeping = Some (Gfun (Internal StWk.STA.f_act_sleeping)). Proof. vm_compute. reflexivity. Qed.
+Lemma sn_sleeping : nocut StWk.STA._act_sleeping = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sc_sleeping : In (dpcx, 201327107, StWk.STA.f_act_sleeping) cut_list. Proof. exact (nth_error_In cut_list 0 eq_refl). Qed.
+Lemma sl_waking_up : slab 201327108 StWk.STA._act_waking_up = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sd_waking_up : (prog_defmap StWk.STA.prog) ! StWk.STA._act_waking_up = Some (Gfun (Internal StWk.STA.f_act_waking_up)). Proof. vm_compute. reflexivity. Qed.
+Lemma sn_waking_up : nocut StWk.STA._act_waking_up = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sc_waking_up : In (dpcx, 201327108, StWk.STA.f_act_waking_up) cut_list. Proof. exact (nth_error_In cut_list 1 eq_refl). Qed.
+Lemma sl_standing_death : slab 135953 StWk.CUT._act_standing_death = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sd_standing_death : (prog_defmap StWk.CUT.prog) ! StWk.CUT._act_standing_death = Some (Gfun (Internal StWk.CUT.f_act_standing_death)). Proof. vm_compute. reflexivity. Qed.
+Lemma sc_standing_death : In (tmpcx, 135953, StWk.CUT.f_act_standing_death) cut_list. Proof. exact (nth_error_In cut_list 2 eq_refl). Qed.
+Lemma sl_death_on_stomach : slab 135957 StWk.CUT._act_death_on_stomach = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sd_death_on_stomach : (prog_defmap StWk.CUT.prog) ! StWk.CUT._act_death_on_stomach = Some (Gfun (Internal StWk.CUT.f_act_death_on_stomach)). Proof. vm_compute. reflexivity. Qed.
+Lemma sc_death_on_stomach : In (tmpcx, 135957, StWk.CUT.f_act_death_on_stomach) cut_list. Proof. exact (nth_error_In cut_list 3 eq_refl). Qed.
+Lemma sl_death_on_back : slab 135958 StWk.CUT._act_death_on_back = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sd_death_on_back : (prog_defmap StWk.CUT.prog) ! StWk.CUT._act_death_on_back = Some (Gfun (Internal StWk.CUT.f_act_death_on_back)). Proof. vm_compute. reflexivity. Qed.
+Lemma sc_death_on_back : In (tmpcx, 135958, StWk.CUT.f_act_death_on_back) cut_list. Proof. exact (nth_error_In cut_list 4 eq_refl). Qed.
+Lemma sl_spawn_no_spin_landing : slab 4915 StWk.CUT._act_spawn_no_spin_landing = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sd_spawn_no_spin_landing : (prog_defmap StWk.CUT.prog) ! StWk.CUT._act_spawn_no_spin_landing = Some (Gfun (Internal StWk.CUT.f_act_spawn_no_spin_landing)). Proof. vm_compute. reflexivity. Qed.
+Lemma sc_spawn_no_spin_landing : In (tmpcx, 4915, StWk.CUT.f_act_spawn_no_spin_landing) cut_list. Proof. exact (nth_error_In cut_list 5 eq_refl). Qed.
+Lemma sl_putting_on_cap : slab 4925 StWk.CUT._act_putting_on_cap = true. Proof. vm_compute. reflexivity. Qed.
+Lemma sd_putting_on_cap : (prog_defmap StWk.CUT.prog) ! StWk.CUT._act_putting_on_cap = Some (Gfun (Internal StWk.CUT.f_act_putting_on_cap)). Proof. vm_compute. reflexivity. Qed.
+Lemma sc_putting_on_cap : In (tmpcx, 4925, StWk.CUT.f_act_putting_on_cap) cut_list. Proof. exact (nth_error_In cut_list 6 eq_refl). Qed.
+
 Section STCASES.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -212,6 +244,33 @@ Proof.
            (or_introl Hsb) m t m' vr c Vm Hfw Hc Hb Hact Hfr (Hq eq_refl) Hev)).
 Qed.
 
+(* a case StCut walked *)
+Lemma cut_row_d : forall q, linkorder q lp -> forall acn f fK, (prog_defmap q) ! f = Some (Gfun (Internal fK)) ->
+  In (dpcx, acn, fK) cut_list -> grp_case_row lp bm MWF true acn f.
+Proof.
+  intros q HLO acn f fK Hd Hc.
+  refine (cut_case_row lp H12 Hdma Hsq Hsqf bm Hbm MWF stH mergeS dpcx cut_acts cutH stH_ok cutH_ok
+            dep0 dp_start dp_nlt _ cut_acts_ok true _ q HLO f fK Hd acn (cut_walks_in lp H12 _ _ _ Hc)).
+  - intros m m' K P. unfold dep0. rewrite K. exact P.
+  - intros m Q. exact (Q eq_refl).
+Qed.
+Lemma cut_row_t : forall q, linkorder q lp -> forall acn f fK, (prog_defmap q) ! f = Some (Gfun (Internal fK)) ->
+  In (tmpcx, acn, fK) cut_list -> forall qs, grp_case_row lp bm MWF qs acn f.
+Proof.
+  intros q HLO acn f fK Hd Hc qs.
+  refine (cut_case_row lp H12 Hdma Hsq Hsqf bm Hbm MWF stH mergeS tmpcx cut_acts cutH stH_ok cutH_ok
+            (fun _ => True) _ tm_nlt (fun _ _ _ P => P) cut_acts_ok qs (fun _ _ => I) q HLO f fK Hd acn
+            (cut_walks_in lp H12 _ _ _ Hc)).
+  intros m gp E c0 A B C _. exact (tm_start lp bm m gp E c0 A B C).
+Qed.
+Local Ltac dcutcase LO L D N C :=
+  match goal with I : In (?n, _) (st_case_listq ?q), Hin : In (?n, _) st_case_list |- _ =>
+    pose proof (slab_ok _ _ L n Hin) as ->; pose proof (nocut_q q _ _ N I) as -> end;
+  exact (cut_row_d _ (LO lp H12) _ _ _ D C).
+Local Ltac cutcase LO L D C :=
+  match goal with Hin : In (?n, _) st_case_list |- _ => pose proof (slab_ok _ _ L n Hin) as -> end;
+  exact (cut_row_t _ (LO lp H12) _ _ _ D C _).
+
 Local Ltac dpcase LO L D N W :=
   match goal with I : In (?n, _) (st_case_listq ?q), Hin : In (?n, _) st_case_list |- _ =>
     pose proof (slab_ok _ _ L n Hin) as ->; pose proof (nocut_q q _ _ N I) as -> end;
@@ -256,6 +315,13 @@ Proof.
   destruct (Pos.eq_dec f StWk.CUT._act_waiting_for_dialog) as [-> | N17]; [stcase linked12_LO_cut sl_waiting_for_dialog sd_waiting_for_dialog sw_waiting_for_dialog |].
   destruct (Pos.eq_dec f StWk.OBJ._act_punching) as [-> | N18]; [stcase linked12_LO_obj sl_punching sd_punching sw_punching |].
   destruct (Pos.eq_dec f StWk.CUT._act_reading_npc_dialog) as [-> | N19]; [stcase linked12_LO_cut sl_reading_npc_dialog sd_reading_npc_dialog sw_reading_npc_dialog |].
+  destruct (Pos.eq_dec f StWk.STA._act_sleeping) as [-> | C0]; [dcutcase linked12_LO_sta sl_sleeping sd_sleeping sn_sleeping sc_sleeping |].
+  destruct (Pos.eq_dec f StWk.STA._act_waking_up) as [-> | C1]; [dcutcase linked12_LO_sta sl_waking_up sd_waking_up sn_waking_up sc_waking_up |].
+  destruct (Pos.eq_dec f StWk.CUT._act_standing_death) as [-> | C2]; [cutcase linked12_LO_cut sl_standing_death sd_standing_death sc_standing_death |].
+  destruct (Pos.eq_dec f StWk.CUT._act_death_on_stomach) as [-> | C3]; [cutcase linked12_LO_cut sl_death_on_stomach sd_death_on_stomach sc_death_on_stomach |].
+  destruct (Pos.eq_dec f StWk.CUT._act_death_on_back) as [-> | C4]; [cutcase linked12_LO_cut sl_death_on_back sd_death_on_back sc_death_on_back |].
+  destruct (Pos.eq_dec f StWk.CUT._act_spawn_no_spin_landing) as [-> | C5]; [cutcase linked12_LO_cut sl_spawn_no_spin_landing sd_spawn_no_spin_landing sc_spawn_no_spin_landing |].
+  destruct (Pos.eq_dec f StWk.CUT._act_putting_on_cap) as [-> | C6]; [cutcase linked12_LO_cut sl_putting_on_cap sd_putting_on_cap sc_putting_on_cap |].
   apply (Hrest q n f Hq). unfold st_done. cbn [In]. intuition congruence.
 Qed.
 Corollary sta_rows_rest : st_rest_rows -> grp_case_rows lp bm MWF true sta_case_list.
