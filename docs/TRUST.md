@@ -135,7 +135,7 @@ those marked †.
   content are:
   - Mario's update leaves coin #2 alone (`native_res_on` at `bhvMario` command 9);
   - red coins and hidden stars keep the count right (`bhvRedCoin` 10, `bhvHiddenRedCoinStar` 2 and 5);
-  - the code around each script (`pre_keep`, `post_keep`);
+  - the code after each script (`post_keep`);
   - the render walk, which keeps `obj_w` by definition of a step (`seg_rest_spec`, 0.5).
 - **Height does part of the work.** `obj_w` says no object Mario is touching is coin #2 (`mc2_ok`).
   That is proved where the game detects touches, from Mario's height bound
@@ -301,11 +301,11 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   slot. The invariant does not carry this yet, so it cannot be proved as it stands. A full pool is
   proved, not assumed: the real game then reuses an unimportant object's slot, or hangs if there is
   none (`FullPool.v`, `SpawnRow.took_ghost`).
-- **`pre_keep`, `post_keep`**: the code of `cur_obj_update` before and after the script runs. Both are
-  **false as stated**, for states the game does not reach. `pre_keep` also asks about a state in the
-  middle of the cannon's script, where no update begins. `post_keep` allows red coin #2, the hidden star,
-  a pole, the cannon, its lid or Mario's object to have a flag set that makes an object move by itself; their real scripts
-  never set one, but the invariant does not say so. Neither repair needs a new assumption.
+- **`post_keep`**: the code of `cur_obj_update` after the script runs. It is **false as stated**, for
+  states the game does not reach: it allows red coin #2, the hidden star, a pole, the cannon, its lid
+  or Mario's object to have a flag set that makes an object move by itself. Their real scripts never
+  set one, but the invariant does not say so. The repair needs no new assumption. The code before the
+  script (`pre_keep`) is proved, not assumed (`PreKeep.v`).
 
 **`Hobj_ter_ctr`.** One update of an exclamation box or cannon lid loads its collision surfaces at
 most once. Backed by a check over every script state (`TerCtrCensus.ter_ctr_value`).

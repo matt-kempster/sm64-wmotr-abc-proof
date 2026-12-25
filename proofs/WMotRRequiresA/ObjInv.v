@@ -1015,6 +1015,31 @@ Section Inv.
     split; [ rewrite En; apply Ple_refl | split; [ apply Mem.unchanged_on_refl | apply BhvStep.nvB_refl ] ].
   Qed.
 
+  (* ---- the update's ENTRY states (BhvStep.pre_keep, 2026-12-25): the
+     cursor is the start state st0, the ghost a frame-boundary one (GPo) and
+     a cannon's start state is never word 14 ---- *)
+  Definition INVe (s : vst) (m : mem) : Prop :=
+    s = st0 /\ (v_s st0 = OW.CANS -> v_i st0 <> 14%nat)
+    /\ Ple nb0 (Mem.nextblock m) /\ cur m /\ exists g, GPo g /\ GR g m.
+
+  Theorem inve_frame : forall s m m', INVe s m -> PfrN m m' -> INVe s m'.
+  Proof. intros s m m' (E & H14 & H) F. exact (conj E (conj H14 (ex_frame GPo m m' H F))). Qed.
+
+  Theorem inve_inv : forall s m, INVe s m -> INVk s m.
+  Proof.
+    intros s m (-> & H14 & Hn & Hc & g & Hg & R).
+    split; [ exact Hn | split; [ exact Hc | split; [ exact (fun H => H) | split; [ exact (hl_entry st0 pool oc m) | ] ] ] ].
+    exists g. split; [ left; split; [ intros E; exact (conj eq_refl (H14 E)) | exact Hg ] | exact R ].
+  Qed.
+
+  Theorem inve_entry : forall m, Mem.nextblock m = nb0 -> Pobjl m -> Vo m st0 -> cur m -> X m ->
+    (v_s st0 = OW.CANS -> v_i st0 <> 14%nat) -> INVe st0 m.
+  Proof.
+    intros m En Hp HV Hc HX H14. split; [ reflexivity | split; [ exact H14 | split; [ rewrite En; apply Ple_refl | split; [ exact Hc | ] ] ] ].
+    exists m. split; [ exact (conj Hp (conj HV HX)) | ].
+    split; [ rewrite En; apply Ple_refl | split; [ apply Mem.unchanged_on_refl | apply BhvStep.nvB_refl ] ].
+  Qed.
+
   (* ---- the window's own stores (PROVED, ObjRows.t_set / t_hb): a change
      of the ghost at the relaxed cells only, that leaves slot k's interact
      type or sets it to INTERACT_POLE, keeps it a window ghost ---- *)

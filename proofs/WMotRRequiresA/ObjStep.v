@@ -19,7 +19,7 @@
 (* off the VM cells, so the ghost's rings are the real memory's).          *)
 (* What remains is cou_keeps: the keeps INV_k's dispatch loop reads       *)
 (* (ObjRows.ghost_keeps at the ghost, ObjRows.rest_keeps at INV_k) and the *)
-(* code around the segment (BhvStep.pre_keep / post_keep at INV_k), per    *)
+(* code after the segment (BhvStep.post_keep at INV_k), per                *)
 (* slot k, its start VM state st0, the entry's nextblock and the ring the  *)
 (* object runs in -- premises about Pobjl / INV_k memories only.           *)
 (* TERRAIN (2026-11-08): the same walk generic in the ghost fact (rest_saX *)
@@ -42,7 +42,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ClearKeep BhvS
   ObjStepSplit UnloadRows RenderAnim RenderKeep FpuFloor ObjSelf BhvKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit ObjRows ObjGfl ObjFld ObjFldLo FieldWin FieldWinCensus.
 From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone StoreKeeps HsKeep HbKeep LcdKeep TyPosKeep.
-From SM64.Proofs.WMotRRequiresA Require RestKeep SpawnOw SpawnRow NvTab NativeVals GsfrKeep.
+From SM64.Proofs.WMotRRequiresA Require RestKeep SpawnOw SpawnRow NvTab NativeVals GsfrKeep PreKeep.
 From SM64.Proofs Require Generic.ClosedMem.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -362,6 +362,7 @@ Section STEP.
   Notation Pc := (ClearKeep.Pc lp bm bc oc0 SafeB).
   Notation INV go pool oc bcc st0 nb0 X := (ObjInv.INVk lp bm bc oc0 SafeB go pool oc bcc st0 nb0 X).
   Notation INVX go pool oc bcc st0 nb0 X := (ObjInv.INVxk lp bm bc oc0 SafeB go pool oc bcc st0 nb0 X).
+  Notation INVE go pool oc bcc st0 nb0 X := (ObjInv.INVe lp bm bc oc0 SafeB go pool oc bcc st0 nb0 X).
   Notation INVO go pool oc bcc st0 nb0 X := (ObjInv.INVok lp bm bc oc0 SafeB go pool oc bcc st0 nb0 X).
 
   Lemma pc_of_P : forall m, Pobjl m -> Pc m.
@@ -460,7 +461,6 @@ Section STEP.
       Genv.find_symbol G BS._gCurBhvCommand = Some bcc -> Genv.find_symbol G BS._gRandomSeed16 = Some sb ->
       0 <= k < OW.NSLOT -> In st0 vm_tab ->
       ObjRows.rest_keeps lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 (XF hd pool k)
-      /\ BhvStep.pre_keep lp pool (k * OW.OSZ) (INV go pool (k * OW.OSZ) bcc st0 nb0 (XF hd pool k))
       /\ BhvStep.post_keep lp pool (k * OW.OSZ) (INVX go pool (k * OW.OSZ) bcc st0 nb0 (XF hd pool k))
            (INVO go pool (k * OW.OSZ) bcc st0 nb0 (XF hd pool k)).
 
@@ -2201,7 +2201,12 @@ Section STEP.
       pose proof HV0 as ((b0 & Hb0 & L0) & _).
       rewrite Lb in L0. injection L0 as Eb _. subst b0.
       assert (Ei : v_s st0 = id) by (eapply Genv.genv_vars_inj; [ exact Hb0 | exact Hb ]). rewrite Ei. exact Hid. }
-    destruct (K go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hk Hst0) as (RK & KPRE & KPOST).
+    destruct (K go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hk Hst0) as (RK & KPOST).
+    (* the code before the script loop (PreKeep, PROVED 2026-12-25) *)
+    pose proof (PreKeep.pre_keep_pf lp H12 Hsq bm Hbm_sym bc oc0 SafeB Hbc_sym go pool bcc k Hgo Hp Hk Hpg Hbp st0 (Mem.nextblock m)
+                  (XF hd pool k) Hst0
+                  (fun g la rs HXg => Hxr pool hd k g Hp Hk HXg la rs)
+                  (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1)) as KPRE.
     pose proof (ObjRows.ghost_keeps_of lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb st0 (XF hd pool k)
                   (set_g XF Hxs pool hd k st0 Hp Hk Hst0 (set42_g XF Hxs Hxr pool hd k st0 Hp Hk Hst0))
                   (bb_g XF Hxs pool hd k st0 Hp Hk Hst0) (dr_g XF Hxs pool hd k st0 Hp Hk Hst0)
@@ -2254,7 +2259,7 @@ Section STEP.
     { intros Ec E14. pose proof HV0 as ((b0 & Hb0 & L0) & _). rewrite Ec in Hb0. rewrite E14 in L0.
       destruct (OW.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ C k Hkc) as (_ & _ & _ & T & _).
       exact (T b0 _ Hb0 (eq_trans (ld32_load _ _ _) L0)). }
-    pose proof (ObjInv.inv_entry lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k) m
+    pose proof (ObjInv.inve_entry lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k) m
                   eq_refl HP HV0 Hc HF H14) as HI.
     (* the lid's position at its ghost, while its update started at or
        before SET_HOME: obj_w's lid row (OW.LID_ROW) at the ghost's cursor *)
@@ -2290,7 +2295,11 @@ Section STEP.
                 (ObjInv.invx_succ lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
                 (ObjInv.invx_cur lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
                 (ObjInv.invx_frame lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hbcc Hp Hpg Hbg st0 (Mem.nextblock m) (XF hd pool k))
-                Hsq Hp (NvTab.PVr lp) KR KPRE KPOST
+                Hsq Hp (NvTab.PVr lp)
+                (INVE go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
+                (ObjInv.inve_frame lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hpg Hbg st0 (Mem.nextblock m) (XF hd pool k))
+                (ObjInv.inve_inv lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k))
+                KR KPRE KPOST
                 (ObjInv.inv_free lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hgo Hp st0 (Mem.nextblock m) (XF hd pool k))
                 m t m' vr st0 Hst0 HQ0 HV0 HI Hev) as (st' & Hst' & HQ' & HV' & HI' & Hx).
     (* the exit state follows a BREAK-type command: never in the pole window *)

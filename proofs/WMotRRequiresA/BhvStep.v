@@ -8687,10 +8687,13 @@ Section Link.
 
   Definition cou_env (b : block) : env := PTree.set BS._filler (b, tarray tuchar 4) empty_env.
 
-  (* the code before the segment keeps INV and the slot's VM state.  Any
-     temps: COU_PRE sets every temp it reads (objFlags, distanceFromMario) *)
-  Definition pre_keep : Prop := forall b le m t le' m' out st,
-    INV st m -> Vo m st -> In st vm_tab ->
+  (* the code before the segment takes the update's ENTRY states (ENT) to
+     INV and keeps the slot's VM state.  Any temps: COU_PRE sets every temp
+     it reads (objFlags, distanceFromMario).
+     RESTATED 2026-12-25: it was asked at every INV state, and was FALSE at
+     bhvCannon word 14 (ObjInv.GPN), where no update starts *)
+  Definition pre_keep (ENT : vst -> mem -> Prop) : Prop := forall b le m t le' m' out st,
+    ENT st m -> Vo m st -> In st vm_tab ->
     exec_stmt function_entry2 G (cou_env b) le m (ObjLoop.app_seq COU_PRE Sskip) t le' m' out ->
     INV st m' /\ Vo m' st.
   (* the code after it.  Any temps: COU_POST re-reads objFlags; the one
@@ -8712,12 +8715,15 @@ Section Link.
      hold a reachable VM state, keeps INV and leaves the slot's cells in a
      reachable state -- given row_keeps (the dispatch loop's premises), the
      code around the segment (pre_keep / post_keep) and inv_free *)
-  Theorem cou_real : row_keeps -> pre_keep -> post_keep -> inv_free ->
-    forall m t m' vr st, In st vm_tab -> Qs st -> Vo m st -> INV st m ->
+  Theorem cou_real : forall ENT : vst -> mem -> Prop,
+    (forall s m0 m1, ENT s m0 -> PfrN m0 m1 -> ENT s m1) -> (forall s m0, ENT s m0 -> INV s m0) ->
+    row_keeps -> pre_keep ENT -> post_keep -> inv_free ->
+    forall m t m' vr st, In st vm_tab -> Qs st -> Vo m st -> ENT st m ->
     eval_funcall function_entry2 G m (Internal BS.f_cur_obj_update) [] t m' vr ->
     exists st', In st' vm_tab /\ Qs st' /\ Vo m' st' /\ INVo st' m' /\ ext st'.
   Proof.
-    intros Hk Hpre Hpost Hfree m t m' vr st Hst HQ HV HI H.
+    intros ENT Efr Einv Hk Hpre Hpost Hfree m t m' vr st Hst HQ HV HE H.
+    pose proof (Einv _ _ HE) as HI.
     destruct cou_nofv as (N1 & N2 & N3).
     inv H.
     match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
@@ -8728,7 +8734,7 @@ Section Link.
       rename b1 into bF, A1 into HA, M1 into mA end.
     assert (HnF : ~ Mem.valid_block m bF) by exact (Mem.fresh_block_alloc _ _ _ _ _ HA).
     pose proof (Mem.alloc_unchanged_on (fun _ _ => True) _ _ _ _ _ HA) as UA.
-    assert (HIA : INV st mA) by exact (Hinv_frame _ _ _ HI (conj (Mem.unchanged_on_implies _ _ _ _ UA (fun _ _ _ _ => I)) (nvB_alloc _ _ _ _ _ _ HA))).
+    assert (HIA : ENT st mA) by exact (Efr _ _ _ HE (conj (Mem.unchanged_on_implies _ _ _ _ UA (fun _ _ _ _ => I)) (nvB_alloc _ _ _ _ _ _ HA))).
     pose proof (Vo_unch _ _ _ _ UA (fun _ => I) HV) as HVA.
     match goal with Hx : exec_stmt _ _ _ _ _ (fn_body _) _ _ _ _ |- _ => rename Hx into X end.
     rewrite cou_split in X.
