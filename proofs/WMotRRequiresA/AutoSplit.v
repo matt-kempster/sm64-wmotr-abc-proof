@@ -737,7 +737,7 @@ Section AutSplitS.
   Definition seg_call_rows_naFA : Prop :=
     forall f fd v, In (OCall f) ema_obls -> f <> mario._mario_execute_airborne_action ->
       f <> mario._mario_execute_automatic_action ->
-      resolves lp f fd -> seg_okR lp bm MWF fd [v] (pre_of lp bm f v) (post_of bm f).
+      resolves lp f fd -> seg_okR lp bm MWF fd [v] (row_pre lp bm f v) (post_of bm f).
 
   Theorem seg_call_rows_naF_of_auto :
     seg_call_rows_naFA -> air_pro_rows lp bm MWF -> aut_case_rows -> seg_call_rows_naF lp bm MWF.
@@ -747,7 +747,7 @@ Section AutSplitS.
       [| exact (Hna f fd v Hin Hnair Hne Hr)].
     pose proof (resolve_pin_fd lp _ _ _ _ LO_aut aut_defmap Hr) as ->.
     destruct aut_is as (Iu & Ik & Id).
-    intros m t m' vr c Hok Hw (Hgv & Hx) Hok' Hc Hb Hev.
+    intros m t m' vr c Hok Hw ((Hgv & Hx) & _) Hok' Hc Hb Hev.
     unfold xpre in Hx. rewrite Ik, Id in Hx. destruct Hx as (Hx & _).
     assert (Hmarg : marg_ok bm [v]).
     { destruct v; cbn; try exact I. destruct Hgv as (gb & Hg & Hl).

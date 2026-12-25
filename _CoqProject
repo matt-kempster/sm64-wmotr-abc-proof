@@ -304,6 +304,7 @@ proofs/WMotRRequiresA/PoleAnim.v
 proofs/WMotRRequiresA/WMotRWorld.v
 proofs/WMotRRequiresA/NoAActions.v
 proofs/WMotRRequiresA/FrameCalls.v
+proofs/WMotRRequiresA/CollSlots.v
 proofs/WMotRRequiresA/FrameSplit.v
 proofs/WMotRRequiresA/AirSplit.v
 proofs/WMotRRequiresA/AutoSplit.v

@@ -39,7 +39,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Cen
 From SM64.Proofs Require MtxfBody.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import RenderAnim FpuFloor.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjLoop ObjPhase PollKeep PlatformKeep ClearKeep
+From SM64.Proofs.WMotRRequiresA Require CollSlots ObjWorld ObjLoop ObjPhase PollKeep PlatformKeep ClearKeep
   CollKeep PlatformWalk.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -2068,4 +2068,31 @@ Proof.
   intros ge bm m mb mo n i cb co t Hw Hct Hob Lm Ln Hi Le Lt Ht.
   exact (PoleContact.collided_pole_low bm m mb mo n i cb co t Hct Hob Lm
            (obj_w_mario_hb ge bm m mb mo Hw Lm) Ln Hi Le Lt Ht).
+Qed.
+
+(* ---------------------------------------------------------------------- *)
+(* The object world has CollSlots' fact (2026-12-24): Mario's object is a  *)
+(* pool slot (ow_mario) and his four collided-object cells hold NULL or    *)
+(* slots (ow_mcoll).  So whoever runs Mario's frame from an object-world   *)
+(* memory can discharge HeightFrame.mario_hole's coll_slots premise.       *)
+(* ---------------------------------------------------------------------- *)
+Local Open Scope Z_scope.
+Lemma coll_slots_obj_w : forall ge bm m, ObjWorld.obj_w ge bm m -> CollSlots.coll_slots bm m.
+Proof.
+  intros ge bm m (pool & la & fl & gol & gmo & sdp & gdi & rs & fs & _ & _ & _ & _ & _ & _ & _ & W) mb mo L.
+  destruct (ObjWorld.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (k & Hk & Lg & Lm & _).
+  assert (Rk : 0 <= k < ObjWorld.NSLOT).
+  { destruct (ObjLoop.ring_i_spec _ _ _ _ _ (ObjLoop.rings_nth _ _ _ _ (ObjWorld.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W)
+                0%nat ltac:(vm_compute; lia))) as (_ & Hall).
+    exact (proj1 (Hall k Hk)). }
+  rewrite Lm in L. unfold ObjWorld.slot_v in L. injection L as <- <-.
+  split; [ exists k; split; [ exact Rk | reflexivity ] | ].
+  intros i v Hi Lv.
+  destruct (ObjWorld.ow_mcoll _ _ _ _ _ _ _ _ _ _ _ _ W k Rk Lg i Hi) as (v' & Lv' & Sv).
+  rewrite Ptrofs.unsigned_repr in Lv.
+  - change WMotRWorld.COLL_OFF with ObjWorld.O_COLLS in Lv.
+    change WMotRWorld.OBJ_SPAN with ObjWorld.OSZ in Lv.
+    rewrite Lv' in Lv. injection Lv as <-. exact Sv.
+  - change WMotRWorld.OBJ_SPAN with 608. change Ptrofs.max_unsigned with 4294967295.
+    unfold ObjWorld.NSLOT in Rk. lia.
 Qed.
