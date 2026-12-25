@@ -617,7 +617,7 @@ Section TWO.
           exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) (mwf_real_nextbound lp bm bc oc0 SafeB g HM)) | ].
       intros z' Hz'. unfold OW.OSZ in *. split; [ | exact Npw ].
       split; [ right | split; [ | split ] ].
-      - intros d n Hin. unfold UnloadSharp.UWL, UnloadSharp.W1L, UnloadSharp.W2L in Hin. cbn [app In] in Hin.
+      - intros d n Hin. unfold UnloadSharp.UWL, UnloadSharp.W1L, UnloadSharp.W2L in Hin. cbn [app In] in Hin. unfold OW.OSZ in *.
         destruct (Z.eq_dec j k) as [-> | Ne].
         + repeat (destruct Hin as [E | Hin]; [ injection E as <- <-; lia | ]). destruct Hin.
         + repeat (destruct Hin as [E | Hin]; [ injection E as <- <-; lia | ]). destruct Hin.
