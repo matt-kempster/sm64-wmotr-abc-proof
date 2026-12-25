@@ -59,8 +59,9 @@ Qed.
 
 (* a start fact names only the walk's regions: a goal fact_nlt N f *)
 Ltac pc_nlt :=
-  first [ exact (wargs_nlt _ _ eq_refl)
-        | refine (Forall_cons _ _ (wargs_nlt _ _ eq_refl)); cbn; unfold Plt; cbn; lia
+  cbn [fact_nlt];
+  first [ apply wargs_nlt; reflexivity
+        | apply Forall_cons; [cbn; unfold Plt; cbn; lia | apply wargs_nlt; reflexivity]
         | cbn; repeat split; try (unfold Plt; cbn; lia); repeat constructor; unfold Plt; cbn; lia ].
 
 Definition is_fact_W (kW : positive) (wa : list sval) (f : fact) : bool :=
