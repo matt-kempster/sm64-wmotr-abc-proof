@@ -505,7 +505,7 @@ Section PR.
     { change (fn_params AIR.f_check_common_airborne_cancels) with [(AIR._m, tyMSp)] in Hbind.
       cbn [bind_parameter_temps] in Hbind. injection Hbind as <-. apply PTree.gss. }
     pose proof Hfr as (_ & (WL & INP) & _).
-    pose proof Hw as (_ & HW & _ & _ & _ & Hf & _).
+    pose proof Hw as (_ & HW & _ & _ & Hf & _).
     unfold AIR.f_check_common_airborne_cancels in H. cbn [fn_body] in H.
     apply seq_inv in H as [(t1 & le1 & m1 & t2 & H1 & H2) | (t1 & H1 & Hn)].
     2: { destruct (plunge_skip _ _ _ _ _ _ _ _ _ _ _ c Hle Hmarg WL Hc Hb H1 eq_refl eq_refl eq_refl)

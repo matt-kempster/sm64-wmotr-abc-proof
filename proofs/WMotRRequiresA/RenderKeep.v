@@ -70,7 +70,7 @@ Proof.
 Qed.
 
 Lemma phiw_surf_apart : forall lp bm Xs m, phiw lp bm m -> surf_apart lp bm Xs m.
-Proof. intros lp bm Xs m (_ & _ & _ & _ & Hf & _). exact (surf_apart_ffw lp bm Xs m Hf). Qed.
+Proof. intros lp bm Xs m (_ & _ & _ & Hf & _). exact (surf_apart_ffw lp bm Xs m Hf). Qed.
 
 (* the globals the PhiW carry needs a written list Xs to avoid
    (2026-10-26; before, Xs had to be part of AnimWorld.flank_gvars): the
