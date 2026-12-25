@@ -65,8 +65,7 @@ Qed.
 Lemma lvl_w_unch_ww : forall (G : genv) m m',
   (forall b ch z, lw_blk G m b -> ~ ablk G aud_ls_ids b -> ~ ablk G warp_ids b ->
      Mem.load ch m' b z = Mem.load ch m b z) ->
-  (forall ab, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab ->
-     Mem.load Mint32 m' ab 8 = Mem.load Mint32 m ab 8) ->
+  ab_same G m m' ->
   aud_w G m' -> warp_w G m' -> lvl_w G m -> lvl_w G m'.
 Proof.
   intros G m m' U0 UA AD' WW' ((L1 & LC) & L2 & _ & CW & AW & EW & CMW & _).
@@ -686,7 +685,7 @@ Section HX.
       pose proof (hx_rd_keep Hf AW Hl) as K.
       apply (lvl_w_unch_ww ge m m');
         [ intros b ch z Hb Na Nw; exact (K b ch z (or_introl Hb) Na Nw) | | exact HAU | exact HWW | exact Hl ].
-      intros ab9 Sa. apply (K ab9 Mint32 8 (or_intror Sa)).
+      intros ab9 Sa z9 _. apply (K ab9 Mint32 z9 (or_intror Sa)).
       - exact (not_aud_sym ge _ ab9 Sa ltac:(vm_compute; reflexivity)).
       - exact (not_warp_sym ge _ ab9 Sa ltac:(vm_compute; reflexivity)).
     Qed.

@@ -281,7 +281,7 @@ Section PC.
           unfold notin in A. rewrite negb_involutive in A. apply existsb_exists in A as (x & Hx' & Ex).
           apply Pos.eqb_eq in Ex. subst x. exact (Na (ex_intro _ id (conj Hx' Hs))).
       + apply LG; [ intros ->; exact (NS _ Hp) | intros (id & _ & Hs); exact (NS _ Hs) ].
-    - intros ab Hab. apply (LM _ _ Hab); [ cbn; tauto | vm_compute; discriminate ].
+    - intros ab Hab z _. apply (LM _ _ Hab); [ cbn; tauto | vm_compute; discriminate ].
   Qed.
   Lemma aud1 : forallb (notin lvl_rd_ids) ws = true -> aud_w G g1.
   Proof.

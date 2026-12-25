@@ -1613,7 +1613,7 @@ Section Witness.
     Ltac norl := let o := fresh "o" in let Hin := fresh "Hin" in
       intros (o & Hin); cbn [ff_rl map In] in Hin;
       repeat (destruct Hin as [Hin | Hin];
-              [ injection Hin as Hin; revert Hin; neq | ]);
+              [ first [ discriminate Hin | injection Hin as Hin; revert Hin; neq ] | ]);
       destruct Hin.
 
     Lemma Hpcs_fs : Genv.find_symbol (lp_ge lp) camera._gPlayerCameraState = Some bpcs.
@@ -1661,13 +1661,14 @@ Section Witness.
           assert (E : id' = id) by (eapply Genv.genv_vars_inj; [ exact Hfs' | exact Hfs ]). subst id'.
           destruct Hid as [<- | [<- | []]]; cbn [ff_statics In] in Hin';
             repeat (destruct Hin' as [E | Hin']; [ cbv in E; discriminate E | ]); destruct Hin'. }
-      split; [ intros hd Hp; exact (proj1 (part_lists _ Hp)) | ].
+      split; [ intros hd Hp; apply RegRange.wf_off_blk;
+               exact (wf_list_mono m11 _ _ (fun b H => or_intror H) _ (proj1 (part_lists _ Hp))) | ].
       split.
       { intros hd s Hp Ho. destruct (proj2 (part_lists _ Hp) s Ho) as (o & -> & Hsz & _).
         exists bpl, o. split; [ reflexivity | ].
         split; [ exact bpl_valid11 | ].
         split; [ exact Hsz | ].
-        split; [ exact bpl_not_rl | exact (flat_some _ bpl_valid11) ]. }
+        split; [ exact (RegRange.roff_nblk _ _ _ _ bpl_not_rl) | exact (flat_some _ bpl_valid11) ]. }
       split.
       { intros hd b o Hp Ho. destruct (proj2 (part_lists _ Hp) _ Ho) as (o' & E & _ & St).
         injection E as -> ->. exact St. }
@@ -1678,7 +1679,7 @@ Section Witness.
           rewrite genv_next_eq. intros Hx. cbv beta in Hx. pose proof bpl_ge as G. unfold Plt, Ple in *. lia.
         - intros b o Ho. destruct (proj2 (part_lists _ Hp) _ Ho) as (o' & E & _ & _).
           injection E as -> _. rewrite genv_next_eq. exact bpl_ge. }
-      split; [ unfold SZ_SURFACE; lia | exact (dp_chk_sound _ _ _ DPc) ].
+      split; [ unfold SZ_SURFACE, RegRange.SURFB; lia | exact (dp_chk_sound _ _ _ DPc) ].
     Qed.
 
     (* GOAL 2's floor premise and the decoder agreement, on the witness *)
@@ -1725,7 +1726,7 @@ Section Witness.
       split; [ exact Hab | ]. split; [ exact Hga | ]. split; [ exact Hau | ].
       split; [ exact L_tab | ]. split; [ exact L_buf | ]. split; [ exact L_obj | ].
       split; [ intros id b Hs; split; [ exact (sym_ne_bd _ _ Hs) | exact (sym_ne_fresh _ _ _ Hs (or_introl eq_refl)) ] | ].
-      split; [ exact (not_eq_sym bt_bd) | ].
+      split; [ left; exact (not_eq_sym bt_bd) | ].
       split; [ exact (not_eq_sym (sym_ne_bd _ _ Hbo)) | ].
       split; [ exact bt_bo | ].
       split; [ exact (symne lp _ _ _ _ Hbo Hga eq_refl) | ].
@@ -1742,8 +1743,8 @@ Section Witness.
                       (not_eq_sym (sym_ne_bpl _ _ Hs))) as (Wl & On).
           split; [ exact Wl | ]. intros b' o Ho. destruct (On _ Ho) as (o' & E & _). injection E as -> _.
           exact (not_eq_sym (sym_ne_bpl _ _ Hs)). }
-      split; [ unfold AnimWorld.TABSZ, AnimData.ANIM_COUNT; change Ptrofs.modulus with 4294967296; lia | ].
-      split; [ unfold AnimWorld.BUFSZ; change Ptrofs.modulus with 4294967296; lia | ].
+      split; [ unfold AnimData.TABSZ, AnimData.ANIM_COUNT; change Ptrofs.modulus with 4294967296; lia | ].
+      split; [ unfold AnimData.BUFSZ; change Ptrofs.modulus with 4294967296; lia | ].
       split; [ reflexivity | ].
       split; [ exact bt_perm | ].
       split.
@@ -1754,8 +1755,12 @@ Section Witness.
       split.
       { intros hd Hp. destruct (walk2_sound WFUEL m11 bpl (fun b => b = bd) hd (wf_head _ Hp) bpl_valid11 bpl_bd)
           as (Wl & On).
-        split; [ exact Wl | ]. intros b o Ho. destruct (On _ Ho) as (o' & E & _). injection E as -> _.
-        exact bpl_bd. }
+        split.
+        - apply RegRange.wf_off_blk. refine (wf_list_mono m11 _ _ _ _ Wl).
+          intros b (o & [E | [E | []]]); [ injection E as E _; exact (eq_sym E) | discriminate E ].
+        - intros b o Ho. destruct (On _ Ho) as (o' & E & _). injection E as -> _.
+          apply RegRange.roff_nblk. intros (o2 & [E | [E | []]]); [ | discriminate E ].
+          injection E as E _. exact (bpl_bd (eq_sym E)). }
       split; [ | exact Hbm ].
       intros off b o [-> | ->] Hl.
       - rewrite L_area in Hl. injection Hl as <- _. exact (sym_ne_bd _ _ Hgad).
@@ -1813,14 +1818,14 @@ Section Witness.
         split; [ exact bpl_valid11 | ].
         split; [ unfold SZ_SURFACE; lia | ].
         split; [ unfold SZ_SURFACE; vm_compute; discriminate | ].
-        exact bpl_not_rl.
+        exact (RegRange.roff_nblk _ _ _ _ bpl_not_rl).
       - exact L_area.
       - (* m->area: &gAreaData[1], as load_area sets it *)
         exists bgad, (Ptrofs.repr 60). split; [ reflexivity | ].
         split; [ exact (sym_lt _ _ Hgad) | ].
         split; [ unfold SZ_AREA; lia | ].
         split; [ unfold SZ_AREA; vm_compute; discriminate | ].
-        fold RL. unfold RL. norl.
+        apply RegRange.roff_nblk. fold RL. unfold RL. norl.
       - exact L_inp.
       - reflexivity.
       - exact L_ctl.
@@ -1828,7 +1833,7 @@ Section Witness.
         split; [ exact (sym_lt _ _ Hbc) | ].
         split; [ unfold SZ_CTL; lia | ].
         split; [ unfold SZ_CTL; vm_compute; discriminate | ].
-        norl.
+        apply RegRange.roff_nblk. norl.
       - intros i cb co Hi Hl; exfalso; exact (coll_noptr _ _ _ Hi Hl).
       - exact L_pcs.
       - exact L_body.
@@ -2217,7 +2222,8 @@ Section Witness.
       /\ AudioInv.AudioInv (lp_ge lp) m11
       /\ ObjWorld.ctr_ok (lp_ge lp) m11
       /\ (forall b, Genv.find_symbol (lp_ge lp) object_list_processor._gTimeStopState = Some b ->
-            Mem.load Mint32 m11 b 0 = Some (Vint Int.zero)).
+            Mem.load Mint32 m11 b 0 = Some (Vint Int.zero))
+      /\ buf_si (lp_ge lp) m11.
     Proof.
       pose proof (cam_frame_ok_cut _ _ _ _ CF) as CCut.
       destruct (cut_chk_sound _ _ _ CCut) as (cb & co & Ec & _).
@@ -2238,19 +2244,20 @@ Section Witness.
 
     Lemma ts11 : forall b, Genv.find_symbol (lp_ge lp) object_list_processor._gTimeStopState = Some b ->
         Mem.load Mint32 m11 b 0 = Some (Vint Int.zero).
-    Proof. destruct pin11 as (cb & co & _ & _ & _ & _ & _ & _ & _ & _ & _ & T). exact T. Qed.
+    Proof. destruct pin11 as (cb & co & _ & _ & _ & _ & _ & _ & _ & _ & _ & T & _). exact T. Qed.
 
     Lemma cam11 : cam_w (lp_ge lp) m11.
     Proof.
       destruct (cut_chk_sound _ _ _ (cam_frame_ok_cut _ _ _ _ CF)) as (cb & co & Ec & C1 & Pg & Ab & C2).
-      destruct pin11 as (cb' & co' & Ec' & Pgc & Pms & Psf & Psz & Ppool & Psi & _).
+      destruct pin11 as (cb' & co' & Ec' & Pgc & Pms & Psf & Psz & Ppool & Psi & _ & _ & _ & Pbuf).
       rewrite Ec in Ec'. injection Ec' as <- <-.
       pose proof (cam_frame_ok_load _ _ _ _ CF) as L96. rewrite Ec in L96.
-      split; [ exact C1 | split ].
+      split; [ exact C1 | split; [ | split; [ | exact Pbuf ] ] ].
       - intros ga bad o Sg Lg. rewrite Hca in Sg. injection Sg as <-.
         rewrite L_ca in Lg. injection Lg as <- <-.
         exists cb, co. change (Ptrofs.unsigned (Ptrofs.add (Ptrofs.repr 60) (Ptrofs.repr 36))) with 96. split; [ exact L96 | ].
-        split; [ exact Pg | ]. split; [ exact Ab | ]. split; [ exact C2 | ].
+        split; [ exact Pg | ].
+        split; [ intros ab' bt' ot' Sa La; left; exact (Ab ab' bt' ot' Sa La) | ]. split; [ exact C2 | ].
         split; [ exact Psz | split; [ exact Ppool | exact Psi ] ].
       - split; [ | split; [ exact Pms | exact Psf ] ].
         intros b Hb bb oo L. destruct (Pgc b Hb bb oo L) as (-> & ->).

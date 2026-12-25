@@ -304,7 +304,7 @@ Section K3.
         pose proof (avoid_of lvl_rd_ids [SC._gDynamicSurfacePartition] ltac:(vm_compute; reflexivity) id Hin) as E.
         cbn [existsb] in E. rewrite orb_false_r in E. exact E.
       + intros ->. exact (Hn _ Sbx).
-    - intros ab Hs. apply Hld. exact (sym_nx _ _ Hs eq_refl).
+    - intros ab Hs z _. apply Hld. exact (sym_nx _ _ Hs eq_refl).
   Qed.
 
   (* ---- PhiW ---- *)

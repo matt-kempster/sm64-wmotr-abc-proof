@@ -367,7 +367,7 @@ Section NK.
     - intros x ch z [ (id & _ & H) | [ (id & _ & H) | [ (co & ga & bad & o & Sg & Lg & Lc) | (id & _ & H) ] ] ];
         [ exact (ld_sym _ _ _ _ H) | exact (ld_sym _ _ _ _ H) | | exact (ld_sym _ _ _ _ H) ].
       exact (ld _ _ _ (rch _ _ _ _ _ (rch _ _ _ _ _ (mp_sym _ _ Sg) Lg) Lc)).
-    - intros ab Sa. exact (ld_sym _ _ _ _ Sa).
+    - intros ab Sa z _. exact (ld_sym _ _ _ _ Sa).
   Qed.
 
   Lemma blind_phiw : RenderKeep.phiw lp bm m -> RenderKeep.phiw lp bm m'.

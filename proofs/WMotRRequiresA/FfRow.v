@@ -597,11 +597,11 @@ Proof.
       [ apply CM; mem_tac | apply CL; mem_tac | apply CL; mem_tac | apply CM; mem_tac | apply CM; mem_tac | ].
     left. intros a' La2. rewrite La' in La2. injection La2 as <-. exact (AnimKeep.not_used_not_anim _ Nu). }
   (* the level cells (FfWorld.lvl_w): globals' blocks off the regions *)
-  (* ... and the animation buffer's pointer (gMarioAnimsBuf + 8, for cam_w) *)
-  assert (K8w : forall ab0, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab0 ->
-             Mem.load Mint32 m' ab0 8 = Mem.load Mint32 m ab0 8).
-  { intros ab0 S0. pose proof (ff_S5 _ _ _ _ FWF) as S5w. cbn [fw_ab] in S5w.
-    pose proof (eq_trans (eq_sym S0) S5w) as E0. injection E0 as ->. apply (CL 8 Mint32). mem_tac. }
+  (* ... and gMarioAnimsBuf's two pool pointers (for cam_w) *)
+  assert (K8w : ab_same G m m').
+  { intros ab0 S0 z0 Hz0. pose proof (ff_S5 _ _ _ _ FWF) as S5w. cbn [fw_ab] in S5w.
+    pose proof (eq_trans (eq_sym S0) S5w) as E0. injection E0 as ->.
+    destruct Hz0 as [-> | ->]; [apply (CL 0 Mint32) | apply (CL 8 Mint32)]; mem_tac. }
   assert (LV' : lvl_w G m')
     by exact (AnimKeep.lvl_w_keep G bm m m' _ FWF AW Hgn OFF K8w LV).
   split; [| split; [| split; [| split; [| split; [| exact (conj UO (conj AW' LV'))]]]]].

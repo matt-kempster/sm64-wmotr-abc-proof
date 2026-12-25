@@ -330,7 +330,7 @@ Proof.
     intros E. exfalso. exact (AnimKeep.lvl_rd_ne_bm ge bm m b AW Hl Hb E). }
   apply (HoleX.lvl_w_unch_ww ge m m');
     [ intros b ch z Hb Na Nw; exact (K b ch z (or_introl Hb) Na Nw) | | exact HAU | exact HWW | exact Hl ].
-  intros ab9 Sa. apply (K ab9 Mint32 8 (or_intror Sa)).
+  intros ab9 Sa z9 _. apply (K ab9 Mint32 z9 (or_intror Sa)).
   - exact (not_aud_sym ge _ ab9 Sa ltac:(vm_compute; reflexivity)).
   - exact (HoleX.not_warp_sym ge _ ab9 Sa ltac:(vm_compute; reflexivity)).
 Qed.

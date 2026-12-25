@@ -1438,21 +1438,41 @@ Definition CAM_SZ : Z := 108.
 Definition cam_pools : list (ident * Z) :=
   [(surface_load._sSurfacePool, 110400); (surface_load._sSurfaceNodePool, 56000)].
 
-(* R3' THE CAMERA IS APART FROM THE SPAWN-INFO CELLS (2026-11-03).  The
-   SpawnInfo behaviorArg cells (ObjWorld.SI_DS, by their distance below the
-   node pool, the cells ObjWorld.resp_ok names as respawnInfo targets) are
-   level-pool allocations of their own, as is the Camera (create_camera's
-   alloc_only_pool_alloc); in the game they never overlap.  In the model
-   the main pool is one block, so nothing kept the Camera's 108 bytes off
-   those cells, and unload_deactivated_objects' respawn OR (|= 0xFF00 into
-   a cell) could rewrite a Camera field.  StartSat proves it on the witness
-   (StartTerrain.pin_chk). *)
-Definition CAM_SI : list Z := [308; 228; 196; 164; 132; 100; 68; 36].
-Definition cam_si (G : genv) (m : mem) (cb : block) (co : ptrofs) : Prop :=
+(* R3' THE SPAWN-INFO RANGE (2026-11-03; a range since 2026-12-25).  The
+   SpawnInfo behaviorArg cells ObjWorld.resp_ok names as respawnInfo targets
+   lie in the SI_SPAN = 320 bytes [no - 320, no) below the node pool: the
+   level script allocates the eight SpawnInfos last in the level pool, which
+   ends (up to 12 bytes of padding) at the node pool's header.  In the game
+   the camera, the animation buffer and the DMA table are allocations of
+   their own; in the model the main pool is one block, and
+   unload_deactivated_objects' respawn OR (|= 0xFF00 into a cell) must not
+   rewrite their bytes.
+     si_off G m b z n : bytes [z, z+n) of block b are off that range
+     cam_si           : the Camera's 108 bytes are
+     buf_si           : the DMA table's 1680 and the animation buffer's 16384
+                        bytes are.  Only level-load code allocates any of
+                        these, and no in-frame code moves the three pointers.
+   StartSat proves both on the witness (StartTerrain.pin_chk). *)
+Definition SI_SPAN : Z := 320.
+Definition si_off (G : genv) (m : mem) (b : block) (z n : Z) : Prop :=
   forall bs bp op, Genv.find_symbol G surface_load._sSurfaceNodePool = Some bs ->
     Mem.load Mint32 m bs 0 = Some (Vptr bp op) ->
-    bp <> cb \/ forall s, In s CAM_SI ->
-      Ptrofs.unsigned op - s + 4 <= Ptrofs.unsigned co \/ Ptrofs.unsigned co + CAM_SZ <= Ptrofs.unsigned op - s.
+    bp <> b \/ z + n <= Ptrofs.unsigned op - SI_SPAN \/ Ptrofs.unsigned op <= z.
+Definition cam_si (G : genv) (m : mem) (cb : block) (co : ptrofs) : Prop :=
+  si_off G m cb (Ptrofs.unsigned co) CAM_SZ.
+(* gMarioAnimsBuf's two pool pointers: the table's (0) and the buffer's (8) *)
+Definition ab_ptrs : list (Z * Z) := [(0, TABSZ); (8, BUFSZ)].
+Definition buf_si (G : genv) (m : mem) : Prop :=
+  forall ab z n b o, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab -> In (z, n) ab_ptrs ->
+    Mem.load Mint32 m ab z = Some (Vptr b o) -> si_off G m b (Ptrofs.unsigned o) n.
+
+(* gMarioAnimsBuf's two pool pointers are unchanged *)
+Definition ab_same (G : genv) (m m' : mem) : Prop :=
+  forall ab, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab ->
+    forall z, z = 0 \/ z = 8 -> Mem.load Mint32 m' ab z = Mem.load Mint32 m ab z.
+
+Lemma ab_ptrs_z : forall z n, In (z, n) ab_ptrs -> z = 0 \/ z = 8.
+Proof. intros z n [E | [E | []]]; injection E as <- _; auto. Qed.
 
 Definition cam_w (G : genv) (m : mem) : Prop :=
   (forall b, Genv.find_symbol G camera._sObjectCutscene = Some b ->
@@ -1472,7 +1492,7 @@ Definition cam_w (G : genv) (m : mem) : Prop :=
                bp <> cb \/ Ptrofs.unsigned op + n <= Ptrofs.unsigned co
                \/ Ptrofs.unsigned co + CAM_SZ <= Ptrofs.unsigned op)
          /\ cam_si G m cb co)
-  /\ cam_pins G m.
+  /\ cam_pins G m /\ buf_si G m.
 
 (* THE AUDIO STATE (aud_w = AudioInv.AudioInv, 2026-11-02): a pointer
    stored in one of load_sequence's written blocks (LsContract.ls_ids)
@@ -1528,7 +1548,9 @@ Proof. intros G m H. exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H)))
 Lemma lvl_w_aud : forall G m, lvl_w G m -> aud_w G m.
 Proof. intros G m H. exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 H))))))). Qed.
 Lemma cam_w_pins : forall G m, cam_w G m -> cam_pins G m.
-Proof. intros G m H. exact (proj2 (proj2 H)). Qed.
+Proof. intros G m H. exact (proj1 (proj2 (proj2 H))). Qed.
+Lemma cam_w_buf : forall G m, cam_w G m -> buf_si G m.
+Proof. intros G m H. exact (proj2 (proj2 (proj2 H))). Qed.
 Lemma cam_w_cb : forall (G : genv) m, cam_w G m ->
   forall ga bad o, Genv.find_symbol G level_update._gCurrentArea = Some ga ->
        Mem.load Mint32 m ga 0 = Some (Vptr bad o) ->
@@ -1736,7 +1758,7 @@ Proof.
 Qed.
 
 (* cam_w reads gCurrentArea's cell, the camera blocks and gMarioAnimsBuf's
-   buffer pointer *)
+   two pool pointers (ab_same) *)
 Lemma cam_w_unch_c : forall (G : genv) m m',
   (forall ga, Genv.find_symbol G level_update._gCurrentArea = Some ga ->
      Mem.load Mint32 m' ga 0 = Mem.load Mint32 m ga 0) ->
@@ -1745,12 +1767,11 @@ Lemma cam_w_unch_c : forall (G : genv) m m',
      animation buffer) *)
   (forall cb co, cam_cb G m cb co ->
      Mem.load Mint8unsigned m' cb (Ptrofs.unsigned co + 48) = Mem.load Mint8unsigned m cb (Ptrofs.unsigned co + 48)) ->
-  (forall ab, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab ->
-     Mem.load Mint32 m' ab 8 = Mem.load Mint32 m ab 8) ->
+  ab_same G m m' ->
   area_w G m -> cam_w G m -> cam_w G m'.
 Proof.
-  intros G m m' UG US UC UA AW (C1 & C2 & (P1 & P2 & P3)).
-  split; [ | split ].
+  intros G m m' UG US UC UA AW (C1 & C2 & (P1 & P2 & P3) & BS).
+  split; [ | split; [ | split ] ].
   - intros b Hs. rewrite (US b Mint8unsigned 0 (cam_sym_of G camera._sObjectCutscene b ltac:(cam_in) Hs)).
     exact (C1 b Hs).
   - intros ga bad o Sg Lg.
@@ -1761,7 +1782,7 @@ Proof.
     exists cb, co.
     split; [ rewrite (US bad Mint32 _ (cam_sym_of G area._gAreaData bad ltac:(cam_in) Sad)); exact Lc | ].
     split; [ exact Pg | ].
-    split; [ intros ab bt ot Sa La; rewrite (UA ab Sa) in La; exact (Ab ab bt ot Sa La) | ].
+    split; [ intros ab bt ot Sa La; rewrite (UA ab Sa 8 (or_intror eq_refl)) in La; exact (Ab ab bt ot Sa La) | ].
     split; [ | split; [ exact Sz | split ] ].
     + exists n. split; [ | exact Cn ].
       rewrite (UC cb co (ex_intro _ ga (ex_intro _ bad (ex_intro _ o (conj Sg (conj Lg Lc)))))).
@@ -1786,14 +1807,17 @@ Proof.
     + intros b Hs bb oo.
       rewrite (US b Mint32 0 (cam_sym_of G camera._gSecondCameraFocus b ltac:(cam_in) Hs)).
       exact (P3 b Hs bb oo).
+  - intros ab z n b o Sa Hin La bs bp op Hs Hl.
+    rewrite (UA ab Sa z (ab_ptrs_z z n Hin)) in La.
+    rewrite (US bs Mint32 0 (cam_sym_of G surface_load._sSurfaceNodePool bs ltac:(cam_in) Hs)) in Hl.
+    exact (BS ab z n b o Sa Hin La bs bp op Hs Hl).
 Qed.
 
 Lemma cam_w_unch : forall (G : genv) m m',
   (forall ga, Genv.find_symbol G level_update._gCurrentArea = Some ga ->
      Mem.load Mint32 m' ga 0 = Mem.load Mint32 m ga 0) ->
   (forall b ch z, cam_sym G b \/ (exists co, cam_cb G m b co) -> Mem.load ch m' b z = Mem.load ch m b z) ->
-  (forall ab, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab ->
-     Mem.load Mint32 m' ab 8 = Mem.load Mint32 m ab 8) ->
+  ab_same G m m' ->
   area_w G m -> cam_w G m -> cam_w G m'.
 Proof.
   intros G m m' UG U UA. apply (cam_w_unch_c G m m' UG); [ | | exact UA ].
@@ -1832,8 +1856,7 @@ Lemma lvl_w_unch_c : forall (G : genv) m m',
   (forall b ch z, lvl_sym G b \/ cam_sym G b -> ~ ablk G aud_ls_ids b -> Mem.load ch m' b z = Mem.load ch m b z) ->
   (forall cb co, cam_cb G m cb co ->
      Mem.load Mint8unsigned m' cb (Ptrofs.unsigned co + 48) = Mem.load Mint8unsigned m cb (Ptrofs.unsigned co + 48)) ->
-  (forall ab, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab ->
-     Mem.load Mint32 m' ab 8 = Mem.load Mint32 m ab 8) ->
+  ab_same G m m' ->
   aud_w G m' -> lvl_w G m -> lvl_w G m'.
 Proof.
   intros G m m' U0 UC UA AD' ((L1 & LC) & L2 & (W1 & W2 & W3 & W4 & W5) & CW & AW & EW & CMW & _).
@@ -1882,8 +1905,7 @@ Qed.
 
 Lemma lvl_w_unch_na : forall (G : genv) m m',
   (forall b ch z, lw_blk G m b -> ~ ablk G aud_ls_ids b -> Mem.load ch m' b z = Mem.load ch m b z) ->
-  (forall ab, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab ->
-     Mem.load Mint32 m' ab 8 = Mem.load Mint32 m ab 8) ->
+  ab_same G m m' ->
   aud_w G m' -> lvl_w G m -> lvl_w G m'.
 Proof.
   intros G m m' U0 UA AD' LW. apply (lvl_w_unch_c G m m'); [ | | exact UA | exact AD' | exact LW ].
@@ -1897,8 +1919,7 @@ Qed.
 
 Lemma lvl_w_unch : forall (G : genv) m m',
   (forall b ch z, lw_blk G m b -> Mem.load ch m' b z = Mem.load ch m b z) ->
-  (forall ab, Genv.find_symbol G mario._gMarioAnimsBuf = Some ab ->
-     Mem.load Mint32 m' ab 8 = Mem.load Mint32 m ab 8) ->
+  ab_same G m m' ->
   lvl_w G m -> lvl_w G m'.
 Proof.
   intros G m m' U UA LW.
@@ -1930,7 +1951,7 @@ Theorem lvl_w_keep_rl : forall (G : genv) bm m m' d, ffw_facts G bm m d ->
   (forall id b, Genv.find_symbol G id = Some b -> b <> fw_bt d) ->
   Ple (Genv.genv_next G) (Mem.nextblock m) ->
   keepR (ff_rl_of bm d) m m' ->
-  Mem.load Mint32 m' (fw_ab d) 8 = Mem.load Mint32 m (fw_ab d) 8 ->
+  ab_same G m m' ->
   lvl_w G m -> lvl_w G m'.
 Proof.
   intros G bm m m' d F Hne Hbm Hbt Hgn OFF K8 LW.
@@ -1950,7 +1971,7 @@ Proof.
   { intros id b Hs (E1 & E2 & E3).
     exact (ffw_rl_not_sym G bm m d _ b F Hs E1 (GD _ _ _ _ Hs Hbm E2) (GD _ _ _ _ Hs Sp E3) (Hbt _ _ Hs)). }
   apply (lvl_w_unch_c G m m');
-    [ | | intros ab Sa; rewrite S5 in Sa; injection Sa as <-; exact K8 | | exact LW ].
+    [ | | exact K8 | | exact LW ].
   - intros b ch z [Hs | Hs] _.
     + pose proof (lvl_sym_ids _ _ Hs) as (id & _ & Hs').
       exact (GK id b ch z Hs' (ffw_lvl_not_rl G bm m d b F Hne Hs)).

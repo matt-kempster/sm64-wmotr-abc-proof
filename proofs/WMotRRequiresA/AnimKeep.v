@@ -144,8 +144,7 @@ Theorem lvl_w_keep : forall m m' d,
   anim_w ge bm m ->
   Ple (Genv.genv_next ge) (Mem.nextblock m) ->
   keepR (ff_rl_of bm d) m m' ->
-  (forall ab, Genv.find_symbol ge mario._gMarioAnimsBuf = Some ab ->
-     Mem.load Mint32 m' ab 8 = Mem.load Mint32 m ab 8) ->
+  ab_same ge m m' ->
   lvl_w ge m -> lvl_w ge m'.
 Proof.
   intros m m' d F AW Hgn OFF K8.
@@ -155,7 +154,7 @@ Proof.
   pose proof (ff_S5 _ _ _ _ F) as S5. pose proof (ff_Lb _ _ _ _ F) as Lb.
   assert (ab' = fw_ab d) by congruence. subst ab'.
   rewrite Lb in L8. injection L8 as <- <-.
-  exact (lvl_w_keep_rl ge bm m m' d F (lvl_ne_bm m AW) Hbm (fun id b H => proj2 (Sy id b H)) Hgn OFF (K8 _ S5)).
+  exact (lvl_w_keep_rl ge bm m m' d F (lvl_ne_bm m AW) Hbm (fun id b H => proj2 (Sy id b H)) Hgn OFF K8).
 Qed.
 
 (* the blocks lvl_w reads are not Mario's state block *)
@@ -177,7 +176,7 @@ Lemma lvl_w_keep_ne : forall m m' (P : block -> Prop),
 Proof.
   intros m m' P HP HL. apply lvl_w_unch.
   - intros b ch z Hs. exact (HL ch b z (HP b (or_introl Hs))).
-  - intros ab Sa. exact (HL Mint32 ab 8 (HP ab (or_intror Sa))).
+  - intros ab Sa z _. exact (HL Mint32 ab z (HP ab (or_intror Sa))).
 Qed.
 
 
