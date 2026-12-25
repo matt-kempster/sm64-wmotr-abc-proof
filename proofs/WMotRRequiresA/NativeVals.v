@@ -14,7 +14,7 @@ From compcert Require Import Coqlib Integers Values AST Memory Maps Globalenvs C
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve MWFReal SpawnBodies.
 From SM64.Proofs Require CensusV2 FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvStep ClearKeep ObjFamily ObjInv ObjSelf ObjFrame SpawnNv NvTab.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvStep ClearKeep ObjFamily ObjInv ObjSelf ObjFrame SpawnNv NvTab NativeSweep.
 From SM64.Generated Require mario behavior_script object_list_processor.
 Import ListNotations.
 Import ClightNotations.
@@ -420,3 +420,34 @@ Section NV.
     exact (tab_vals m st fid r bfn fd t m1 vres HI Hgen Hin Hs Hff Hev).
   Qed.
 End NV.
+
+(* ---------------------------------------------------------------------- *)
+(* THE 51 OPEN native_res SITES, CLASSED (computed: reference closures of  *)
+(* the generated ASTs, and nat_tab).                                       *)
+(*  A 37 reach allocate_object.  36 of them spawn by their own code        *)
+(*    (bhv_yellow_coin_init only names its script, whose loop spawns).     *)
+(*    Each needs, at the CALL, what sc_free asks at SPAWN_CHILD: a free    *)
+(*    slot, and its head named by nothing obj_w still reads (SpawnOw.      *)
+(*    fresh).  On an exhausted pool allocate_object unloads ring 12's      *)
+(*    head, which may be the running object itself.  The invariant gives   *)
+(*    neither, and sc_free covers opcode 28 only: BLOCKED until a          *)
+(*    slot-count invariant exists.  Their stored values are done for 23    *)
+(*    (tab_vals), not for the other 14 (obj_set_hitbox copies words from a *)
+(*    table not known SafeB; the exclamation box calls through a table).   *)
+(*  B 9 spawn nothing, values done; what is left is the footprint:         *)
+(*    bhv_tree_snow_or_leaf_loop (2; find_floor's out-pointer is a local,  *)
+(*    which ObjSelf.npv does not know), bhv_white_puff_exploding_loop      *)
+(*    (an interior pointer &o->oVelX), bhv_init_room and bhv_pole_init     *)
+(*    (special scripts), bhv_1up_hidden_in_pole_trigger_loop (stores into  *)
+(*    another slot), bhv_idle_water_wave_loop (3; stores into Mario's).    *)
+(*  C 5 spawn nothing, values open: bhv_red_coin_init, bhv_normal_cap_init,*)
+(*    bhv_1up_loop, bhv_cannon_base_loop, load_object_collision_model.     *)
+(* ---------------------------------------------------------------------- *)
+Definition val_in (vt : list NvTab.vent) (f : ident) : bool :=
+  existsb (fun en => let '(f', _, p) := en in Pos.eqb f' f && p) vt.
+Lemma open_classes :
+  (let vt := NvTab.vt_of NvTab.vt0 nat_tab in
+   let c := map (fun x => (NativeSweep.reach "allocate_object"%string (snd x), val_in vt (snd x))) NativeSweep.open_sites in
+   let n := fun a b => List.length (filter (fun p => Bool.eqb (fst p) a && Bool.eqb (snd p) b) c) in
+   (n true true, n true false, n false true, n false false)) = (23, 14, 9, 5)%nat.
+Proof. vm_compute. reflexivity. Qed.
