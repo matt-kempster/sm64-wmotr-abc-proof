@@ -86,19 +86,19 @@ Hypothesis Hmb : mesh_b l nv nt s = true.
 Hypothesis Hln : 5 + 3 * nv + 3 * nt <= Zlength l <= 1000000.
 Hypothesis Hsz : 0 <= s <= 8 /\ 0 <= nv <= 200 /\ 0 <= nt.
 
+(* what a call that loads needs besides (a time-stop call needs none of it) *)
+Definition entl (m : mem) (n a : Z) (c : Z -> Z) : Prop :=
+  lst ge P no so bnp bsp bna bsa bdp lo m n a /\ scales Ob oo m s /\ xf_ok Ob oo m c /\ sine_ok ge m.
 (* what the call needs of its entry memory *)
 Record ent (m : mem) (n a : Z) (c : Z -> Z) : Prop := {
   e_gv : forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m b;
   e_cur : Mem.load Mint32 m bco 0 = Some (Vptr Ob (Ptrofs.repr oo));
   e_col : Mem.load Mint32 m Ob (oo + 536) = Some (Vptr B (Ptrofs.repr 0));
   e_mesh : dat m B 0 (Zlength l) (shf l);
-  e_lst : lst ge P no so bnp bsp bna bsa bdp lo m n a;
   e_n : lo <= n /\ n + 4 * nt <= OW.NP_CAP;
   e_a : 0 <= a /\ a + nt <= OW.SP_CAP;
-  e_scl : scales Ob oo m s;
-  e_xf : xf_ok Ob oo m c;
   e_pos : forall j, 0 <= j < 3 -> -20000 <= c j <= 20000;
-  e_sin : sine_ok ge m }.
+  e_ld : OW.tsa ge m = false -> entl m n a c }.
 
 (* the slot's own cells: oDrawingDistance (412) and the node flags (2) on
    every path; throwMatrix (80) and transform (540..603) only when it loads *)
@@ -112,7 +112,7 @@ Theorem load_run : forall m t m' vr n a c, ent m n a c ->
   fr Sq m m' \/
   (OW.tsa ge m = false /\ exists n' a', a' <= a + nt /\ Gr Sl m m' n n' a a' (Vptr Ob (Ptrofs.repr oo))).
 Proof.
-  intros m t m' vr n a c [GV LO LC DT LS (Hn1 & Hn2) (Ha1 & Ha2) SC XF Hc Sn] H.
+  intros m t m' vr n a c [GV LO LC DT (Hn1 & Hn2) (Ha1 & Ha2) Hc EL] H.
   destruct Hsz as (Hs & Hnv & Hnt). unfold OW.NP_CAP, OW.SP_CAP in *.
   (* the mesh, as facts *)
   assert (MB : shf l 1 = nv /\ shf l (2 + 3 * nv) = 0 /\ shf l (3 + 3 * nv) = nt /\ shf l (4 + 3 * nv + 3 * nt) = 65
@@ -150,7 +150,6 @@ Proof.
   { intros g Ig E. assert (K : forallb (fun g => negb (Pos.eqb object_list_processor._gObjectPool g)) ldr = true) by (vm_compute; reflexivity).
     rewrite forallb_forall in K. specialize (K g Ig). apply negb_true_iff in K. exact (ne_sym ge _ _ _ _ Sob E K eq_refl). }
   assert (coO : bco <> Ob) by exact (ne_sym ge _ _ _ _ Sco Sob eq_refl).
-  assert (VP : Mem.valid_block m P) by exact (l_vP _ _ _ _ _ _ _ _ _ _ _ _ _ LS).
   pose proof (GV _ _ Sob) as VO. pose proof (GV _ _ SB) as VB. pose proof (GV _ _ Sco) as Vco.
   (* inv would substitute nv and nt *)
   assert (M1' : sh 1 - nv = 0) by lia. assert (M3' : sh (3 + 3 * nv) - nt = 0) by lia. clear M1 M3.
@@ -172,8 +171,8 @@ Proof.
   assert (Lcn : forall b z, Mem.valid_block m b -> ~ Lc b z) by (intros b z Vv [-> | [-> | ->]]; auto).
   set (Bq := fun b z => Lc b z \/ Sq b z). set (BX := fun b z => Lc b z \/ Sl b z).
   assert (BqX : forall b z, Bq b z -> BX b z) by (intros b z [I | I]; [ left; exact I | right; left; exact I ]).
-  assert (ApX : apart ge P BX).
-  { intros b z [I | [[(-> & _) | (-> & _)] | [(-> & _) | (-> & _)]]]; try exact (conj ObP Obl).
+  assert (ApX0 : Mem.valid_block m P -> apart ge P BX).
+  { intros VP b z [I | [[(-> & _) | (-> & _)] | [(-> & _) | (-> & _)]]]; try exact (conj ObP Obl).
     split; [ intros ->; exact (Lcn _ z VP I) | intros g _ E; exact (Lcn _ z (GV _ _ E) I) ]. }
   assert (F0 : fr Bq m mc).
   { eapply fr_trans; [ eapply fr_alloc; exact Al1 | eapply fr_trans; [ eapply fr_alloc; exact Al2 | eapply fr_alloc; exact Al3 ] ]. }
@@ -235,7 +234,7 @@ Proof.
         stp. stp. sany. stp. anyvs. apply cond_any; sany; forget; (stp; intros vc; apply cond_any; [ stp; sany; stp; sany; sany | sany ]); auto. }
     intros o Lx mm (-> & -> & Tz). destruct (OW.tsa ge m) eqn:TS.
     { apply (wp_weak _ _ _ _ _ _ _ (Tz eq_refl)). stp. stp. split; [ reflexivity | left; exact (proj1 S1) ]. }
-    clear Tz. forget. clear Lx. stp. intros v3. apply cond_any; [ | stp; split; [ reflexivity | left; exact (proj1 S1) ] ].
+    clear Tz. forget. clear Lx. destruct (EL eq_refl) as (LS & SC & XF & Sn). pose proof (l_vP _ _ _ _ _ _ _ _ _ _ _ _ _ LS) as VP. pose proof (ApX0 VP) as ApX. stp. intros v3. apply cond_any; [ | stp; split; [ reflexivity | left; exact (proj1 S1) ] ].
     destruct S1 as (Fm & VVm & LCm).
     pose proof (fr_keep _ _ _ _ _ _ _ Fm LO (fun i _ => Nq bco i Vco coO)) as LO1.
     pose proof (dat_keep _ _ _ _ _ _ _ Fm (fun z _ => Nq B z VB BO) DT) as DT1.
@@ -328,7 +327,8 @@ Proof.
     + eapply fr_impl; [ | exact Fm ]. intros b z Vv [I | I]; [ destruct (Lcn b z Vv I) | left; exact I ].
     + eapply fr_impl; [ | exact Fz ]. intros b z _ I. left. exact I.
     + eapply fr_impl; [ | exact Fl2 ]. intros b z _ I. right. intros Vv. exact (Lcn b z Vv I).
-  - right. split; [ exact Ts | exists n', a'; split; [ exact Ha' | ] ].
+  - destruct (EL Ts) as (LS & _). pose proof (ApX0 (l_vP _ _ _ _ _ _ _ _ _ _ _ _ _ LS)) as ApX.
+    right. split; [ exact Ts | exists n', a'; split; [ exact Ha' | ] ].
     pose proof (g_n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') as Gn1. pose proof (g_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') as Ga1.
     pose proof (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') as Ls1. destruct (P19 _ _ Ga1 Ha' Gn1) as (Q1 & Q2 & Hn3).
     assert (Fe : fr BX mm mf).
@@ -339,6 +339,11 @@ Proof.
     destruct G3 as [A1 A2 A3 A4 A5 A6]. constructor; try assumption.
     apply fr_new. eapply fr_impl; [ | exact A3 ]. intros b z Vv [I | [I | I]]; [ left; left; exact I | destruct (Lcn b z Vv I) | left; right; exact I ].
 Qed.
+
+(* in a time stop: only the slot's own two fields *)
+Corollary load_ts : forall m t m' vr n a c, ent m n a c -> OW.tsa ge m = true ->
+  eval_funcall function_entry2 ge m (Internal SL.f_load_object_collision_model) [] t m' vr -> fr Sq m m'.
+Proof. intros m t m' vr n a c En Ts H. destruct (load_run _ _ _ _ _ _ _ En H) as [K | (E & _)]; [ exact K | congruence ]. Qed.
 
 (* the loader's stage fact goes through a call: a surfaces handed out, at
    most 4 nodes each past the static ones; the counter grows by at most nt,
@@ -355,13 +360,13 @@ Proof.
   intros m n a L Ha. unfold OW.ctrv. change surface_load._gSurfacesAllocated with SL._gSurfacesAllocated.
   rewrite Ssa, (l_sa _ _ _ _ _ _ _ _ _ _ _ _ _ L). apply Int.signed_repr. num.
 Qed.
-Theorem load_stage : forall m t m' vr n a c, ent m n a c -> OW.NN <= n <= OW.NN + 4 * (a - OW.NS) ->
+Theorem load_stage : forall m t m' vr n a c, ent m n a c -> lst ge P no so bnp bsp bna bsa bdp lo m n a -> OW.NN <= n <= OW.NN + 4 * (a - OW.NS) ->
   eval_funcall function_entry2 ge m (Internal SL.f_load_object_collision_model) [] t m' vr ->
   exists n' a', lst ge P no so bnp bsp bna bsa bdp lo m' n' a' /\ OW.NN <= n' <= OW.NN + 4 * (a' - OW.NS)
     /\ OW.ctrv ge m = a /\ OW.ctrv ge m' = a' /\ a <= a' <= a + (if OW.tsa ge m then 0 else nt) /\ OW.tsa ge m' = OW.tsa ge m.
 Proof.
-  intros m t m' vr n a c En Hn H. pose proof (load_run _ _ _ _ _ _ _ En H) as R.
-  destruct En as [GV _ _ _ LS (Hn1 & _) (Ha1 & Ha2) _ _ _ _]. unfold OW.SP_CAP in Ha2. destruct Hsz as (_ & _ & Hnt).
+  intros m t m' vr n a c En LS Hn H. pose proof (load_run _ _ _ _ _ _ _ En H) as R.
+  destruct En as [GV _ _ _ (Hn1 & _) (Ha1 & Ha2) _ _]. unfold OW.SP_CAP in Ha2. destruct Hsz as (_ & _ & Hnt).
   assert (T : forall n1 a1, fr (fun b z => Fl n n1 a a1 b z \/ Sl b z) m m' -> OW.tsa ge m' = OW.tsa ge m).
   { intros n1 a1 Fm. unfold OW.tsa. change surface_load._gTimeStopState with SL._gTimeStopState.
     destruct (Genv.find_symbol ge SL._gTimeStopState) as [bts|] eqn:Sts; [ | reflexivity ].
