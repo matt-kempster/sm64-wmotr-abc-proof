@@ -472,6 +472,7 @@ proofs/WMotRRequiresA/Unwired/SurfRead.v
 proofs/WMotRRequiresA/Unwired/SurfObj.v
 proofs/WMotRRequiresA/Unwired/SurfLocm.v
 proofs/WMotRRequiresA/Unwired/SurfStage.v
+proofs/WMotRRequiresA/Unwired/CtrCell.v
 proofs/WMotRRequiresA/ObjInv.v
 proofs/WMotRRequiresA/ObjVmSwap.v
 proofs/WMotRRequiresA/NewKeep.v
