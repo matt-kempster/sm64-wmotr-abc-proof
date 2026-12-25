@@ -336,7 +336,7 @@ Lemma tab_apart_keep : forall m m' gp rl bx,
 Proof.
   intros m m' gp rl bx W Sy TA Hnb KP Hld.
   apply (tab_apart_off m' bx Ptrofs.zero).
-  apply (part_off_keep m m' gp rl _ I W); [| exact (proj1 (tab_apart_off m bx _) TA) | exact Hnb | exact KP | exact Hld].
+  apply (part_off_keep m m' gp rl [Some (Vptr bx Ptrofs.zero)] Logic.I W); [| exact (proj1 (tab_apart_off m bx _) TA) | exact Hnb | exact KP | exact Hld].
   intros id bp Hin Hs (o & [E | []]). injection E as E _. exact (Sy id bp Hin Hs (eq_sym E)).
 Qed.
 
@@ -394,7 +394,7 @@ Proof.
     + intros i Hi. apply KP; [| exact (G2 i Hi)].
       apply (Mem.perm_valid_block m bga i Cur Readable). exact (G2 i Hi).
   - (* the table's bytes stay off the partition *)
-    apply (part_off_keep m m' gp rl _ I W); [| exact TA | exact Hnb | exact KP | exact Hld].
+    apply (part_off_keep m m' gp rl [Some (Vptr bx Ptrofs.zero)] Logic.I W); [| exact TA | exact Hnb | exact KP | exact Hld].
     intros id bp Hin Hs (o & [E | [E | []]]); [| discriminate E].
     injection E as E _. exact (proj1 (Sy id bp Hs) (eq_sym E)).
   - intros off b o Hoff Hl. apply (AC off b o Hoff).

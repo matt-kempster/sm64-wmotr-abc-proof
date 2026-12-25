@@ -183,11 +183,7 @@ Proof.
 Qed.
 
 Lemma pc0F_nlt_k : forall f, In f (pc0F G) -> fact_nlt NBF f.
-Proof.
-  intros f H. cbn [pc0F app ffacts In] in H.
-  repeat (destruct H as [<- | H]; [pc_nlt |]).
-  contradiction.
-Qed.
+Proof. exact (pc0F_nlt G). Qed.
 
 (* THE THEOREM: every execution of the case's real handler from a memory
    the start state describes is a MoveChain of Phi's cells *)

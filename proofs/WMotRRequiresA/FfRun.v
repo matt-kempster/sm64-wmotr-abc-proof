@@ -180,6 +180,13 @@ Proof.
   destruct Hin.
 Qed.
 
+Lemma pc0F_nlt : forall g f, In f (pc0F g) -> fact_nlt NBF f.
+Proof.
+  intros g f H. cbn [pc0F app ffacts In] in H.
+  repeat (destruct H as [<- | H]; [pc_nlt |]).
+  contradiction.
+Qed.
+
 (* THE WALK, computed once on the real link *)
 Lemma ffcheck12 : match ge12 with
   | Some g => match sx_call g NBF (R0F g) gtabF (kvF g) (xcF g) jkeys mergeF true 3000 (g0F g)
@@ -360,13 +367,6 @@ Proof.
   exact (consume _ (ffk_ok G) W).
 Qed.
 
-Lemma pc0F_nlt : forall f, In f (pc0F G) -> fact_nlt NBF f.
-Proof.
-  intros f H. cbn [pc0F app ffacts In] in H.
-  repeat (destruct H as [<- | H]; [pc_nlt |]).
-  contradiction.
-Qed.
-
 (* THE THEOREM: every execution of the real act_freefall from a memory the
    start state describes is a MoveChain of Phi's cells *)
 Theorem ff_final : forall E t m' vres c0,
@@ -388,7 +388,7 @@ Proof.
   assert (MM0 : MMg G NBF (R0F G) gtabF (kvF G) m0 uf gp E m0 (g0F G)).
   { apply MMg_init; [exact EO | apply Ple_refl |].
     apply (box_start G (R0F G) m0 uf E kX _ (ufF_kXo G m0 gp)); [| exact mbc_nlt | exact (mario_entry_box _ _ _ _ _ _ _ _ RM EO eq_refl)].
-    intros f Hf. split; [exact (pc0F_nlt f Hf) | exact (PC f Hf)]. }
+    intros f Hf. split; [exact (pc0F_nlt G f Hf) | exact (PC f Hf)]. }
   assert (ARGS : Forall2 (fun a v => den G m0 E a = Some v /\ sok NBF (g_nx (g0F G)) a) argsF
                    [Vptr (e_blk E RM) (Ptrofs.add (e_base E RM) Ptrofs.zero)]).
   { constructor; [| constructor].

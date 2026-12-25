@@ -58,11 +58,14 @@ Proof.
 Qed.
 
 (* a start fact names only the walk's regions: a goal fact_nlt N f *)
+Ltac nlt1 := first [ exact (eq_refl Lt) | exact Logic.I
+  | cbn; repeat split; unfold Plt; first [exact (eq_refl Lt) | cbn; lia] ].
 Ltac pc_nlt :=
   cbn [fact_nlt];
   first [ apply wargs_nlt; reflexivity
-        | apply Forall_cons; [cbn; unfold Plt; cbn; lia | apply wargs_nlt; reflexivity]
-        | cbn; repeat split; try (unfold Plt; cbn; lia); repeat constructor; unfold Plt; cbn; lia ].
+        | apply Forall_cons; [nlt1 | apply wargs_nlt; reflexivity]
+        | repeat (apply Forall_cons; [nlt1 |]); apply Forall_nil
+        | nlt1 ].
 
 Definition is_fact_W (kW : positive) (wa : list sval) (f : fact) : bool :=
   match f with
