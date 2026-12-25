@@ -77,14 +77,22 @@ Section FR.
   Qed.
 End FR.
 
+Lemma bworld_keep : forall ef vargs m t v m', BootRun.world ef vargs m = Some (t, v, m') -> acc_keep m m'.
+Proof.
+  intros ef vargs m t v m' H. unfold BootRun.world in H.
+  destruct ef; try discriminate H. destruct (String.eqb _ _); try discriminate H.
+  destruct vargs as [| a [| a2 args]]; try discriminate H; destruct a; try discriminate H.
+  destruct (_ && _); [ injection H as _ _ <-; apply acc_keep_refl | discriminate H ].
+Qed.
+
 Lemma frame_end_real : forall ge m m4,
   frame_end (ex_call ge BootRun.world FUEL) (ex_stmt ge BootRun.world FUEL) m = Some m4 ->
   acc_keep m m4 /\ (BootRun.world_ok ge -> frame_to ge m m4).
 Proof.
   intros ge m m4 H.
   destruct (frame_end_ok ge (ex_call ge BootRun.world FUEL) (ex_stmt ge BootRun.world FUEL)
-              (fun m f a t m' v R => ex_call_keep _ _ world_keep _ _ _ _ _ _ _ R)
-              (fun e le m s t le' m' out R => proj1 (ex_keep _ _ world_keep FUEL) e le m s t le' m' out R)
+              (fun m f a t m' v R => ex_call_keep _ _ bworld_keep _ _ _ _ _ _ _ R)
+              (fun e le m s t le' m' out R => proj1 (ex_keep _ _ bworld_keep FUEL) e le m s t le' m' out R)
               m m4 H) as (K & E).
   split; [ exact K | intros Wk ].
   exact (E (fun m f a t m' v R => ex_call_sound ge BootRun.world Wk _ _ _ _ _ _ _ R)

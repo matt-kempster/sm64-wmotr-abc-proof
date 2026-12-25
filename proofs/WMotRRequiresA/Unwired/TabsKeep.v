@@ -9,6 +9,13 @@
 (* footprint (tabs_foot).  If TABS becomes a conjunct of lvl_w, tab_ids     *)
 (* joins lvl_rd_ids and those side conditions still compute to true.        *)
 (*                                                                       *)
+(* THE OPEN ROWS that would have to keep TABS too (each already keeps the   *)
+(* other lvl_w globals; tab_census says the code they name stores to no     *)
+(* table): native_res_on (48 sites), pre_keep / post_keep, na_open_rows     *)
+(* (update_mario_inputs, act_freefall_land, sta_cancel_row,                 *)
+(* act_reading_sign, act_first_person), Hcam_phi, the render walk           *)
+(* (seg_rest_spec).  More than three: the coordinator decides.              *)
+(*                                                                       *)
 (* NOT FOR FREE:                                                            *)
 (*   - ObjWalk.FR (the frame of the walked object code) allows any SafeB    *)
 (*     block, and the tables may be SafeB; it says nothing of them;         *)
@@ -20,7 +27,7 @@ From compcert Require Import Coqlib Maps AST Integers Values Memory Globalenvs C
 From SM64.Generated Require level_update object_list_processor behavior_script mario_actions_moving.
 From SM64.Proofs Require Import LinkedTwelve CensusV2 SpawnInit.
 From SM64.Proofs.WMotRRequiresA Require FloorList FfWorld AnimWorld ProRows CapAudio LtwFrame LevelGvars
-  RenderAnim PollFlank PollKeep MidKeep MplatKeep PlatformKeep CamFootSave SpawnPc UnloadOw.
+  RenderAnim PollFlank PollKeep MidKeep MplatKeep PlatformKeep CamFootSave SpawnPc UnloadOw ObjFrame.
 From SM64.Proofs.WMotRRequiresA Require Import Unwired.Tabs.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -28,7 +35,8 @@ Local Open Scope Z_scope.
 (* the footprints' global lists: Mario's walks and holes; the level phase   *)
 (* and its warps; render; polls; the frame's small calls; the platform; the *)
 (* object lists' surgery and script cursor / seed; the audio blocks; the    *)
-(* partitions and ffw's regions                                             *)
+(* partitions and ffw's regions; the bulk natives' globals (BhvStep.SFPn,   *)
+(* so the open row gsfr_w would keep TABS for free too)                     *)
 Definition feet : list ident :=
   ProRows.XIDS ++ CapAudio.cap_ids ++ LtwFrame.ltw_ws
   ++ LevelGvars.level_gvars ++ AnimWorld.flank_gvars ++ CamFootSave.sds_gvars
@@ -36,7 +44,7 @@ Definition feet : list ident :=
   ++ MidKeep.agt_gvars ++ MidKeep.sgp_gvars ++ MplatKeep.mp_gvars ++ PlatformKeep.plat_gvars
   ++ SpawnPc.links3 ++ UnloadOw.unl_gids ++ [behavior_script._gCurBhvCommand; behavior_script._gRandomSeed16]
   ++ FfWorld.aud_all_ids ++ FloorList.part_ids ++ FfWorld.ffw_reg_ids
-  ++ [level_update._gMarioStates; object_list_processor._gObjectPool].
+  ++ ObjFrame.allow_n ++ [level_update._gMarioStates; object_list_processor._gObjectPool].
 
 Definition apart (l : list ident) : bool := forallb (fun t => negb (existsb (Pos.eqb t) l)) tab_ids.
 
