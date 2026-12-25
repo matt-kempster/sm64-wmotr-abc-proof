@@ -510,7 +510,7 @@ Section LINKED.
     cbn [typeof] in Cu4. apply RA.cast_ptr_id in Cu4. subst w4.
     (* a full pool: not needed, no live script runs this command *)
     destruct fs as [| f0 fs0]; [ left; reflexivity | right ].
-    destruct (origin_real lp H12 pool la fl bpg gol Hp Hl Hf Hb Hgl m rs fs pv w2 w3 bs o w _ _ _
+    destruct (origin_real lp H12 pool la fl bpg gol Hp Hl Hf Hb Hgl m rs (f0 :: fs0) pv w2 w3 bs o w _ _ _
                 Hr Hfl Hnd Hg Hgo Hw Hi13 Hi4 Hi5 Hi10 ltac:(discriminate) Hcl)
       as (mu & rsu & k & fs' & [(E & -> & ->) | (E & _)] & Hk & Ev & R & F & Gx & U & HF); [ | discriminate E ].
     subst vres.
