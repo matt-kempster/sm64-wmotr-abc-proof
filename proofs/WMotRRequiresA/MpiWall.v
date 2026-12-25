@@ -492,7 +492,7 @@ Section MW.
     pose proof (w_gn lp bm m FW) as G.
     pose proof (clk_call lp bm pb Hpb _ _ _ _ _ _ Hev
                   ltac:(intros v [<- | []]; left; reflexivity)) as HK.
-    assert (FD : exists d, FfWorld.ffw_facts ge bm m d) by (destruct FW as (_ & _ & _ & _ & _ & (_ & X & _) & _); exact X).
+    assert (FD : exists d, FfWorld.ffw_facts ge bm m d) by (destruct FW as (_ & _ & _ & _ & (_ & X & _) & _); exact X).
     destruct FD as (d & F).
     assert (Hsr : forall b, FloorList.is_static ge b -> FloorExec.rblk (FfWorld.ff_rl_of bm d) b).
     { intros b (id & Hin & Hs). apply (FfWorld.ffw_rl_sym ge bm m d id b F); [| exact Hs].
