@@ -30,7 +30,7 @@ the log up to 2026-12-24 is `docs/history/proof-log.md` (grep it, never read it 
 | Mario's inputs | `NaSplit.na_open` | whole row (with `slot_row`) proved given `sq_data` (`UmiRow.umi_row_sq`); `sq_data` holds at the start. Left: carry it through the frame, about 9 open rows would keep it, after the byte-range work lets go of `FfWorld` |
 | Mario's interactions | `MpiSplit.mpi_open_rows` | loop, coin, pole, cannon, breakable box wall kick / punch and cap proved; open: `interact_text` |
 | Standing / object / cutscene actions | `StatSplit.sta_cancel_row`, `obj_cancel_row`, `grp_case_rows` | dispatchers proved; 32 cases open (18 / 2 / 12) |
-| Moving actions | `MovSplit.mov_cancel_row`, `MvRow.mov_rest_rows` | dispatcher, slide kick, dive slide, braking, turning around proved; 14 cases open |
+| Moving actions | `MvRow.mov_rest_rows` | dispatcher, cancels and `MvRow.mov_done` proved; 6 cases open: ground bonk, four ground knockbacks, `act_freefall_land` (FALSE as stated: allows any contents of the writable `sFreefallLandAction`; needs an invariant that the table keeps its value, after the byte-range work) |
 | Object natives | `ObjRows.rest_keeps` | `native_res_on` (51 sites, `NativeSweep.open_counts`); `sc_free`: FALSE in part, a free slot may still be pointed at (full pool proved; design: `docs/spawn-pool-plan.md`, S1 / U1) |
 | Native store footprint | `ObjRows.ghost_keeps_r` | `gsfr_w` |
 | `cur_obj_update` before / after the script | `ObjStep.cou_keeps*` | `pre_keep`, `post_keep` |
