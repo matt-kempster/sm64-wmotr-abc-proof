@@ -119,6 +119,7 @@ Section IP.
   Variables bm pb : block.
   Variable km : Z.
   Variable m0 : mem.
+  Variable KX : list ident.
   Hypothesis Hbm : Genv.find_symbol ge IF.LU._gMarioStates = Some bm.
   Hypothesis Hpb : Genv.find_symbol ge IF.OLP._gObjectPool = Some pb.
   Hypothesis Hkm : 0 <= km < IF.NSL.
@@ -128,7 +129,7 @@ Section IP.
   Hypothesis Hridden : Mem.load Mint32 m0 bm 132 = Some Vnullptr.
   Hypothesis Hact0 : forall a, Mem.load Mint32 m0 bm 12 = Some (Vint a) -> R_noA a.
 
-  Notation Inv := (IF.Inv lp bm pb km m0).
+  Notation Inv := (IF.Inv lp bm pb km m0 KX 0).
   Notation PT := (IF.PT bm pb km m0).
 
   (* ==================================================================== *)
@@ -190,7 +191,7 @@ Section IP.
     - split; [ reflexivity | exact Hp ].
     - split; [ reflexivity | ].
       match goal with Hev : eval_expr _ _ _ _ _ _ |- _ =>
-        exact (IF.set_sound lp H12 bm pb km m0 Hbm Hpb Hkm Hnb Hmo Hheld Hridden Hact0
+        exact (IF.set_sound lp H12 bm pb km m0 KX 0 Hbm Hpb Hkm Hnb Hmo Hheld Hridden Hact0
                  c k le m id a v Hchk Hp HI Hev) end.
     - assert (Hx : exec_stmt function_entry2 ge empty_env le m (Scall optid a al) t
                      (set_opttemp optid vres le) m' Out_normal) by (econstructor; eassumption).
@@ -570,7 +571,7 @@ Section IP.
 
   (* what the grab leaves *)
   Definition UP (b : block) (ofs : Z) : Prop :=
-    b <> bm /\ ~ (b = pb /\ km * IF.SLOT + 264 <= ofs < km * IF.SLOT + 276).
+    (b <> bm \/ 60 <= ofs < 72) /\ ~ (b = pb /\ km * IF.SLOT + 264 <= ofs < km * IF.SLOT + 276).
 
   Definition grab_post (m m' : mem) (k : Z) : Prop :=
     exists w, (w = 1049409 \/ w = 1049410)
@@ -591,9 +592,11 @@ Section IP.
           /\ Mem.load Mfloat32 M pb (km * IF.SLOT + 272) = Some (Vsingle (Float32.sub p1 oy)))
     /\ Mem.unchanged_on UP m M.
 
-  Lemma up_bm : forall m ch d v m', Mem.store ch m bm d v = Some m' -> Mem.unchanged_on UP m m'.
+  Lemma up_bm : forall m ch d v m', Mem.store ch m bm d v = Some m' ->
+    d + size_chunk ch <= 60 \/ 72 <= d -> Mem.unchanged_on UP m m'.
   Proof.
-    intros m ch d v m' S. apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros i _ (N & _). exact (N eq_refl).
+    intros m ch d v m' S Hd. apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S).
+    intros i Hi ([N | N] & _); [ exact (N eq_refl) | lia ].
   Qed.
 
   Lemma up_mo : forall m ch d v m', Mem.store ch m pb (km * IF.SLOT + d) v = Some m' ->
@@ -628,7 +631,7 @@ Section IP.
       refine (Mem.load_unchanged_on _ _ _ _ _ _ _ U' _ P3). intros i _ (E & _).
       exact (IF.bm_pb lp bm pb Hbm Hpb (eq_sym E)).
     - refine (Mem.unchanged_on_trans _ _ _ _ U (Mem.unchanged_on_implies _ _ _ _ U' _)).
-      intros b ofs (N & _) _ (E & _). exact (N E).
+      intros b ofs ([N | N] & _) _ (E & X); [ exact (N E) | lia ].
   Qed.
 
   Ltac seq_x H Ha le1 m1 :=
@@ -664,7 +667,7 @@ Section IP.
     (* marioObj := m->marioObj *)
     seq_x Hx HMO le2 m2.
     apply set_inv in HMO as (vmo & Emo & -> & -> & _).
-    pose proof (IF.mo_val lp H12 bm pb km m0 Hbm Hpb Hkm Hnb Hmo m le1 vmo HI Lm1 Emo) as ->. clear Emo.
+    pose proof (IF.mo_val lp H12 bm pb km m0 KX 0 Hbm Hpb Hkm Hnb Hmo m le1 vmo HI Lm1 Emo) as ->. clear Emo.
     set (le2 := PTree.set INT._marioObj (Vptr pb (Ptrofs.repr (km * IF.SLOT))) le1) in Hx.
     assert (Lm2 : le2 ! INT._m = Some (Vptr bm Ptrofs.zero)) by (unfold le2; le_simp; exact Lm1).
     assert (Lo2 : le2 ! INT._o = Some (Vptr pb (Ptrofs.repr (k * IF.SLOT)))) by (unfold le2; le_simp; exact Lo1).
@@ -723,27 +726,27 @@ Section IP.
       - lso S10. lso S9. lso S8. lso S7. rewrite (Mem.load_store_same _ _ _ _ _ _ S6). reflexivity.
       - exists p1, oy. split; [ exact L6 | split; [ exact L7 | ] ].
         rewrite (Mem.load_store_same _ _ _ _ _ _ S10). reflexivity.
-      - refine (Mem.unchanged_on_trans _ _ _ _ (up_bm _ _ _ _ _ S4) _).
-        refine (Mem.unchanged_on_trans _ _ _ _ (up_bm _ _ _ _ _ S5) _).
-        refine (Mem.unchanged_on_trans _ _ _ _ (up_bm _ _ _ _ _ S6) _).
-        refine (Mem.unchanged_on_trans _ _ _ _ (up_bm _ _ _ _ _ S7) _).
+      - refine (Mem.unchanged_on_trans _ _ _ _ (up_bm _ _ _ _ _ S4 ltac:(cbn; lia)) _).
+        refine (Mem.unchanged_on_trans _ _ _ _ (up_bm _ _ _ _ _ S5 ltac:(cbn; lia)) _).
+        refine (Mem.unchanged_on_trans _ _ _ _ (up_bm _ _ _ _ _ S6 ltac:(cbn; lia)) _).
+        refine (Mem.unchanged_on_trans _ _ _ _ (up_bm _ _ _ _ _ S7 ltac:(cbn; lia)) _).
         refine (Mem.unchanged_on_trans _ _ _ _ (up_mo _ _ _ _ _ S8 ltac:(lia) ltac:(cbn; lia)) _).
         refine (Mem.unchanged_on_trans _ _ _ _ (up_mo _ _ _ _ _ S9 ltac:(lia) ltac:(cbn; lia)) _).
         exact (up_mo _ _ _ _ _ S10 ltac:(lia) ltac:(cbn; lia)). }
     (* Inv at m10 (for reset_mario_pitch) *)
-    assert (Q10 : IF.QX lp bm pb km m0 (Mem.load Mint32 m bm 164) m10).
-    { assert (Q0 : IF.QX lp bm pb km m0 (Mem.load Mint32 m bm 164) m) by (split; [ exact HI | reflexivity ]).
-      pose proof (IF.q_store_bm lp bm pb km m0 _ _ _ _ _ _ Q0 S4 ltac:(vm_compute; reflexivity)) as Q4.
-      pose proof (IF.q_store_bm lp bm pb km m0 _ _ _ _ _ _ Q4 S5 ltac:(vm_compute; reflexivity)) as Q5.
-      pose proof (IF.q_store_bm lp bm pb km m0 _ _ _ _ _ _ Q5 S6 ltac:(vm_compute; reflexivity)) as Q6.
-      pose proof (IF.q_store_bm lp bm pb km m0 _ _ _ _ _ _ Q6 S7 ltac:(vm_compute; reflexivity)) as Q7.
-      assert (Np : forall d, 264 <= d -> d + 4 <= 276 -> forall j, d <= j < d + 4 -> ~ IF.slot_prot pb km m0 km j)
+    assert (Q10 : IF.QX lp bm pb km m0 KX 0 (Mem.load Mint32 m bm 164) m10).
+    { assert (Q0 : IF.QX lp bm pb km m0 KX 0 (Mem.load Mint32 m bm 164) m) by (split; [ exact HI | reflexivity ]).
+      pose proof (IF.q_store_bm lp bm pb km m0 KX 0 _ _ _ _ _ _ Q0 S4 ltac:(vm_compute; reflexivity)) as Q4.
+      pose proof (IF.q_store_bm lp bm pb km m0 KX 0 _ _ _ _ _ _ Q4 S5 ltac:(vm_compute; reflexivity)) as Q5.
+      pose proof (IF.q_store_bm lp bm pb km m0 KX 0 _ _ _ _ _ _ Q5 S6 ltac:(vm_compute; reflexivity)) as Q6.
+      pose proof (IF.q_store_bm lp bm pb km m0 KX 0 _ _ _ _ _ _ Q6 S7 ltac:(vm_compute; reflexivity)) as Q7.
+      assert (Np : forall d, 264 <= d -> d + 4 <= 276 -> forall j, d <= j < d + 4 -> ~ IF.slot_prot pb km m0 0 km j)
         by (intros d H1 H2 j Hj; unfold IF.slot_prot; lia).
-      pose proof (IF.q_store_pool lp bm pb km m0 Hbm Hpb _ _ Mint32 km (136 + 4 * 32) _ _ Q7 (or_introl eq_refl) ltac:(lia)
+      pose proof (IF.q_store_pool lp bm pb km m0 KX 0 Hbm Hpb _ _ Mint32 km (136 + 4 * 32) _ _ Q7 (or_introl eq_refl) ltac:(lia)
                     ltac:(cbn; unfold IF.SLOT; lia) (Np (136 + 4 * 32) ltac:(lia) ltac:(lia)) S8) as Q8.
-      pose proof (IF.q_store_pool lp bm pb km m0 Hbm Hpb _ _ Mint32 km (136 + 4 * 33) _ _ Q8 (or_introl eq_refl) ltac:(lia)
+      pose proof (IF.q_store_pool lp bm pb km m0 KX 0 Hbm Hpb _ _ Mint32 km (136 + 4 * 33) _ _ Q8 (or_introl eq_refl) ltac:(lia)
                     ltac:(cbn; unfold IF.SLOT; lia) (Np (136 + 4 * 33) ltac:(lia) ltac:(lia)) S9) as Q9.
-      exact (IF.q_store_pool lp bm pb km m0 Hbm Hpb _ _ Mfloat32 km 272 _ _ Q9 (or_introl eq_refl) ltac:(lia)
+      exact (IF.q_store_pool lp bm pb km m0 KX 0 Hbm Hpb _ _ Mfloat32 km 272 _ _ Q9 (or_introl eq_refl) ltac:(lia)
                     ltac:(cbn; unfold IF.SLOT; lia) (Np 272 ltac:(lia) ltac:(lia)) S10). }
     clear S4 S5 S6 S7 S8 S9 S10 L6 L7.
     (* if (lowSpeed) return set_mario_action(m, GRAB_POLE_SLOW, 0); ... *)
@@ -760,9 +763,9 @@ Section IP.
                     Lk3 H58) as (-> & _ & wS11a & wS11 & _ & _ & S11).
         pose proof (fa_raw33 _ _ _ _ _ FA10 Nk S11) as FA11.
         assert (HI11 : Inv mB).
-        { assert (Np : forall j, 136 + 4 * 33 <= j < 136 + 4 * 33 + size_chunk Mint32 -> ~ IF.slot_prot pb km m0 km j)
+        { assert (Np : forall j, 136 + 4 * 33 <= j < 136 + 4 * 33 + size_chunk Mint32 -> ~ IF.slot_prot pb km m0 0 km j)
             by (intros j Hj; unfold IF.slot_prot; cbn in Hj; lia).
-          exact (proj1 (IF.q_store_pool lp bm pb km m0 Hbm Hpb _ _ Mint32 km (136 + 4 * 33) _ _ Q10 (or_introl eq_refl) ltac:(lia)
+          exact (proj1 (IF.q_store_pool lp bm pb km m0 KX 0 Hbm Hpb _ _ Mint32 km (136 + 4 * 33) _ _ Q10 (or_introl eq_refl) ltac:(lia)
                     ltac:(cbn; unfold IF.SLOT; lia) Np S11)). }
         seq_x Hx HRMP leD mD.
         match type of HRMP with exec_stmt _ _ _ ?L _ _ _ _ _ _ => assert (Lk4 : L ! INT._m = Some (Vptr bm Ptrofs.zero)) by (le_simp; exact Lm2) end.
@@ -933,7 +936,7 @@ Proof.
   assert (Keep : forall d v, (d = O_POSY \/ d = HITBOX_DOWN_OFF \/ d = HITBOX_H_OFF) ->
       Mem.load Mfloat32 m pb (k * IF.SLOT + d) = Some v -> Mem.load Mfloat32 m' pb (k * IF.SLOT + d) = Some v).
   { intros d v Hd L. refine (Mem.load_unchanged_on _ _ _ _ _ _ _ U _ L).
-    intros i Hi. unfold UP. split; [ exact Npb | ]. intros (_ & Hr).
+    intros i Hi. unfold UP. split; [ left; exact Npb | ]. intros (_ & Hr).
     unfold O_POSY, HITBOX_DOWN_OFF, HITBOX_H_OFF, RAW_OFF, IF.SLOT, IF.NSL in *.
     cbn [size_chunk] in Hi. lia. }
   destruct Hcp as (base & top & Hin & C1 & C2 & C3).

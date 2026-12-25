@@ -1005,7 +1005,8 @@ Section NA.
            destruct Hz as [Hz | Hz]; [exact (Hz eq_refl) | clear - Hj Hi' Hz; lia]. }
          assert (Lo9 : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr bo oo)) by exact Lo.
          apply coll_slots_ext.
-         - apply LQ; [exact NB1 | exact NB2 |]. right. right. unfold MARIOOBJ_OFF. cbn [size_chunk]. lia.
+         - intros o9 Ho9. apply LQ; [exact NB1 | exact NB2 |]. right. right.
+           unfold MARIOOBJ_OFF, USED_OFF in Ho9. cbn [size_chunk]. lia.
          - intros mb9 mo9 i L9 Hi. rewrite Lo9 in L9. injection L9 as <- <-.
            apply LQ; [| | left; exact D1];
              [ exact (not_eq_sym (proj1 (D4 bbs ltac:(left; cbn; auto 20))))
@@ -1877,7 +1878,7 @@ Section NA.
     assert (HG : 40 <= 56 \/ 56 + 0 <= 36) by lia.
     split.
     2: { apply coll_slots_ext.
-         - apply KM. unfold MARIOOBJ_OFF. cbn [size_chunk]. lia.
+         - intros o9 Ho9. apply KM. unfold MARIOOBJ_OFF, USED_OFF in Ho9. cbn [size_chunk]. lia.
          - intros mb9 mo9 i L9 Hi. rewrite LO in L9. injection L9 as <- <-.
            apply (Q2_load _ _ _ HQ). intros j Hj. split; [exact NGo |].
            intros (E & _). exact (Nmo (eq_sym E)). }

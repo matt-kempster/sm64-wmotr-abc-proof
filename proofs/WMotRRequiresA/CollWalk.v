@@ -2079,13 +2079,16 @@ Qed.
 Local Open Scope Z_scope.
 Lemma coll_slots_obj_w : forall ge bm m, ObjWorld.obj_w ge bm m -> CollSlots.coll_slots bm m.
 Proof.
-  intros ge bm m (pool & la & fl & gol & gmo & sdp & gdi & rs & fs & _ & _ & _ & _ & _ & _ & _ & W) mb mo L.
+  intros ge bm m (pool & la & fl & gol & gmo & sdp & gdi & rs & fs & _ & _ & _ & _ & _ & _ & _ & W).
   destruct (ObjWorld.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (k & Hk & Lg & Lm & _).
   assert (Rk : 0 <= k < ObjWorld.NSLOT).
   { destruct (ObjLoop.ring_i_spec _ _ _ _ _ (ObjLoop.rings_nth _ _ _ _ (ObjWorld.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W)
                 0%nat ltac:(vm_compute; lia))) as (_ & Hall).
     exact (proj1 (Hall k Hk)). }
-  rewrite Lm in L. unfold ObjWorld.slot_v in L. injection L as <- <-.
+  unfold ObjWorld.slot_v in Lm. split.
+  2: { intros a La Ha. destruct (proj2 (ObjWorld.ow_tie _ _ _ _ _ _ _ _ _ _ _ _ W) a La Ha) as (k' & Hk' & Lu & _).
+       exists pool, (Ptrofs.repr (k * ObjWorld.OSZ)), k'. split; [ exact Hk' | split; [ exact Lm | exact Lu ] ]. }
+  intros mb mo L. rewrite Lm in L. injection L as <- <-.
   split; [ exists k; split; [ exact Rk | reflexivity ] | ].
   intros i v Hi Lv.
   destruct (ObjWorld.ow_mcoll _ _ _ _ _ _ _ _ _ _ _ _ W k Rk Lg i Hi) as (v' & Lv' & Sv).
@@ -2093,6 +2096,6 @@ Proof.
   - change WMotRWorld.COLL_OFF with ObjWorld.O_COLLS in Lv.
     change WMotRWorld.OBJ_SPAN with ObjWorld.OSZ in Lv.
     rewrite Lv' in Lv. injection Lv as <-. exact Sv.
-  - change WMotRWorld.OBJ_SPAN with 608. change Ptrofs.max_unsigned with 4294967295.
+  - change ObjWorld.OSZ with 608. change Ptrofs.max_unsigned with 4294967295.
     unfold ObjWorld.NSLOT in Rk. lia.
 Qed.

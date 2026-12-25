@@ -15,7 +15,7 @@
 (* ow_mcoll).                                                               *)
 (* ======================================================================= *)
 
-From Coq Require Import ZArith Lia.
+From Coq Require Import ZArith Lia List.
 From compcert Require Import Coqlib AST Integers Values Memory.
 From SM64.Proofs Require Import WMotRWorld.
 Local Open Scope Z_scope.
@@ -31,18 +31,30 @@ Definition list_slots (m : mem) (mb : block) (mo : ptrofs) : Prop :=
   forall i v, 0 <= i < 4 ->
     Mem.load Mint32 m mb (Ptrofs.unsigned mo + COLL_OFF + 4 * i) = Some v -> slot_or_null mb v.
 
-Definition coll_slots (bm : block) (m : mem) : Prop :=
+(* in a pole or cannon action usedObj is a slot too (ObjWorld.tie_ok's T3):
+   the calls' stores into a collided object could otherwise land on an
+   unaligned used pole's cells *)
+Definition used_slot (bm : block) (m : mem) : Prop :=
+  forall a, Mem.load Mint32 m bm 12 = Some (Vint a) -> In (Int.unsigned a) used_acts ->
+    exists mb mo k, 0 <= k < SLOTS /\ Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr mb mo)
+      /\ Mem.load Mint32 m bm USED_OFF = Some (Vptr mb (Ptrofs.repr (k * OBJ_SPAN))).
+
+Definition mlist_slots (bm : block) (m : mem) : Prop :=
   forall mb mo, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr mb mo) ->
     (exists k, 0 <= k < SLOTS /\ mo = Ptrofs.repr (k * OBJ_SPAN)) /\ list_slots m mb mo.
 
-(* it reads five cells: Mario's marioObj pointer and that object's list *)
+Definition coll_slots (bm : block) (m : mem) : Prop := mlist_slots bm m /\ used_slot bm m.
+
+(* it reads Mario's action, usedObj and marioObj cells and that object's list *)
 Lemma coll_slots_ext : forall bm m m',
-  Mem.load Mint32 m' bm MARIOOBJ_OFF = Mem.load Mint32 m bm MARIOOBJ_OFF ->
+  (forall o, o = MARIOOBJ_OFF \/ o = 12 \/ o = USED_OFF -> Mem.load Mint32 m' bm o = Mem.load Mint32 m bm o) ->
   (forall mb mo i, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr mb mo) -> 0 <= i < 4 ->
      Mem.load Mint32 m' mb (Ptrofs.unsigned mo + COLL_OFF + 4 * i)
      = Mem.load Mint32 m mb (Ptrofs.unsigned mo + COLL_OFF + 4 * i)) ->
   coll_slots bm m -> coll_slots bm m'.
 Proof.
-  intros bm m m' E K H mb mo L. rewrite E in L. destruct (H mb mo L) as (A & B).
-  split; [ exact A | ]. intros i v Hi Lv. rewrite (K mb mo i L Hi) in Lv. exact (B i v Hi Lv).
+  intros bm m m' E K (H & U). split.
+  - intros mb mo L. rewrite E in L by auto. destruct (H mb mo L) as (A & B).
+    split; [ exact A | ]. intros i v Hi Lv. rewrite (K mb mo i L Hi) in Lv. exact (B i v Hi Lv).
+  - intros a La Ha. rewrite E in La by auto. rewrite !E by auto. exact (U a La Ha).
 Qed.

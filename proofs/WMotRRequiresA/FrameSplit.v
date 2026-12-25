@@ -1812,7 +1812,7 @@ Section FrameSplit.
     change FFW_OBJ with MARIOOBJ_OFF in Lo. rewrite Hmo in Lo. injection Lo as E1 E2.
     rewrite <- E1 in D1.
     refine (coll_slots_ext bm m m' _ _ Hsl).
-    - refine (Mem.load_store_other _ _ _ _ _ _ Hst _ _ _ _). left. exact (not_eq_sym D1).
+    - intros o _. refine (Mem.load_store_other _ _ _ _ _ _ Hst _ _ _ _). left. exact (not_eq_sym D1).
     - intros mb' mo' i L Hi. rewrite Hmo in L. injection L as <- <-.
       refine (Mem.load_store_other _ _ _ _ _ _ Hst _ _ _ _). right. right.
       unfold COLL_OFF. cbn [size_chunk]. lia.
