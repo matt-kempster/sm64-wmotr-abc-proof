@@ -606,13 +606,13 @@ Section WALK.
   Definition W0 (g m : mem) : Prop := GRw g m /\ Mem.valid_block g pool /\ cur m.
 
   Lemma ww0 : forall g m, W0 g m -> WW g m g m.
-  Proof using All. intros g m (A & B & C). exact (conj A (conj B (conj C (conj (ch_refl _ _ _ g) (ch_refl _ _ _ m))))). Qed.
+  Proof using All. intros g m (A & B & C). exact (conj A (conj B (conj C (conj (ch_refl _ _ _ _ g) (ch_refl _ _ _ _ m))))). Qed.
   Lemma ww_0 : forall g m g1 m1, WW g m g1 m1 -> W0 g1 m1.
   Proof using All. intros g m g1 m1 (A & B & C & _). exact (conj A (conj B C)). Qed.
   Lemma ww_t : forall g m g1 m1 g2 m2, WW g m g1 m1 -> WW g1 m1 g2 m2 -> WW g m g2 m2.
   Proof using All.
     intros g m g1 m1 g2 m2 (_ & _ & _ & C1 & D1) (A & B & C & C2 & D2).
-    exact (conj A (conj B (conj C (conj (ch_trans _ _ _ _ _ _ C1 C2) (ch_trans _ _ _ _ _ _ D1 D2))))).
+    exact (conj A (conj B (conj C (conj (ch_trans _ _ _ _ _ _ _ C1 C2) (ch_trans _ _ _ _ _ _ _ D1 D2))))).
   Qed.
 
   Lemma ww_st : forall ch off v g m m1, W0 g m -> Mem.store ch m pool (oc + off) v = Some m1 ->
