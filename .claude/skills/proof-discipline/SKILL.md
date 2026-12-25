@@ -36,8 +36,10 @@ the log up to 2026-12-24 is `docs/history/proof-log.md` (grep it, never read it 
 | `cur_obj_update` before / after the script | `ObjStep.cou_keeps*` | `pre_keep`, `post_keep` |
 | Terrain counter, action rows | `Hobj_ter_ctr`, `Hobj_step_act_*` | not started |
 | Camera | `Hcam_phi`, `Hcam_ow_res` | labeled, deferred |
-| Audio, OS / DMA, sqrtf | `Hls`, `Hdma_*`, `Hsqrtf*` | accepted floors |
-| Height bound to "star not collected" | TRUST 0.3 | not composed |
+| Audio, OS / DMA, sqrtf | `Hls`, `Hdma_*`, `Hsqrtf*` | accepted floors; first half of `Hls` lacks the audio-pointer condition, not checked for phantoms |
+| **Start condition vs real layout** | `FrameSplit.anim_apart`, `FfWorld.ff*` | FALSE of a real entry: asks for the anim buffer in its own block, but it shares the main pool's block with the surfaces and camera (TRUST 0.4, 3.6). Fix: separate by byte range, not block |
+| Render walk outside Mario's node | `seg_rest_spec`, inside `frame_step` | assumed by definition, so not a visible premise (TRUST 0.5) |
+| Height bound to "star not collected" | TRUST 0.3 | `wmotr_noA_star_linked12` is conditional on the object rows; `native_res_on` at bhvMario@9 is FALSE (touched list may name coin #2) |
 | Real ways into WMotR | `docs/wmotr-entry-census.md` | one start witness; others open |
 
 **GOAL 1**: proved over one `execute_mario_action` (`NoAImpliesNoFlyTwelve.v`, conditional on
