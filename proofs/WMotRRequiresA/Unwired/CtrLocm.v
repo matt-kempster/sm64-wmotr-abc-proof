@@ -111,7 +111,7 @@ Proof.
   assert (Kmc : K A mc a) by (exact (KX _ _ _ _ _ K0 F0 (fun b z I => False_ind _ I))).
   assert (Gmc : fr X m mc) by (eapply fr_impl; [ | exact F0 ]; intros b z _ []).
   assert (LC0 : Mem.load Mint32 mc Ob (oo + 536) = Some (Vptr B (Ptrofs.repr 0))) by (exact (fr_keep _ _ _ _ _ _ _ F0 LC (fun _ _ I => I))).
-  clear Al1 Al2 Al3 Va Vb NV0 NC0 VVb ma mb Nf F0 K0 LC.
+  clear Al1 Al2 Al3 Va Vb NV0 NC0 VVb ma mb F0 K0 LC.
   assert (NqB : forall z, ~ X B z) by (intros z [[I | [I | [I | [I | (I & _)]]]] | I]; [ congruence | congruence | congruence | congruence | congruence | exact (I VB) ]).
   assert (NcoC : bco <> C) by (intros E; rewrite E in Vco; exact (NC Vco)).
   assert (NOC : Ob <> C) by (intros E; rewrite E in VO; exact (NC VO)).

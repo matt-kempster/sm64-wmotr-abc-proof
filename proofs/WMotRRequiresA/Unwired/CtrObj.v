@@ -104,6 +104,13 @@ Proof.
   apply (kc_step A A m m' a a K R1); [ exact (cl_store _ _ _ _ _ _ _ _ _ _ _ _ (k_cl _ _ _ K) S O) | ].
   rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact (k_sa _ _ _ K) | left; exact (Gl _ _ Ssa) ].
 Qed.
+(* a halfword or a byte is no pointer *)
+Definition nar (ch : memory_chunk) : bool := match ch with Mint32 | Many32 | Many64 => false | _ => true end.
+Lemma w_nar : forall A m0 m a ch z v m', W A m0 m a -> Mem.store ch m P z v = Some m' -> nar ch = true -> W A m0 m' a.
+Proof.
+  intros A m0 m a ch z v m' H S N. apply (w_store _ _ _ _ _ _ _ _ H S). left.
+  split; [ | split ]; intros ->; discriminate N.
+Qed.
 Lemma w_read : forall A m t m' vr a v1 v2, Kc A m a ->
   eval_funcall function_entry2 ge m (Internal SL.f_read_surface_data) [v1; v2] t m' vr ->
   (vr = Vint (Int.repr 0) /\ m' = m) \/ ((exists q, vr = Vptr P q) /\ W A m m' (a + 1)).
@@ -201,13 +208,13 @@ Proof.
       pose proof (w_store _ _ _ _ _ _ _ _ W1 S (or_intror (or_introl Gob))) as W2. clear W1 S LO2 Gob.
       (* the other stores: halfwords and bytes *)
       Ltac wst W2 := strt; stp; (split; [ reflexivity | ]); evs; anyl; let m4 := fresh "m" in let S := fresh "S" in intros m4 S;
-        let W3 := fresh "W" in pose proof (w_store _ _ _ _ _ _ _ _ W2 S (or_introl (conj ltac:(discriminate) (conj ltac:(discriminate) ltac:(discriminate))))) as W3;
+        let W3 := fresh "W" in pose proof (w_nar _ _ _ _ _ _ _ _ W2 S eq_refl) as W3;
         clear W2 S; rename W3 into W2; evs.
       do 2 (stp; repeat stp; (split; [ reflexivity | ]); evs; anyl; let m4 := fresh "m" in let S := fresh "S" in intros m4 S;
-        let W3 := fresh "W" in pose proof (w_store _ _ _ _ _ _ _ _ W2 S (or_introl (conj ltac:(discriminate) (conj ltac:(discriminate) ltac:(discriminate))))) as W3;
+        let W3 := fresh "W" in pose proof (w_nar _ _ _ _ _ _ _ _ W2 S eq_refl) as W3;
         clear W2 S; rename W3 into W2; evs).
       do 2 wst W2.
-      stp. callee (f_add _ F) m5 EV2. apply (w_add _ _ _ _ _ _ _ _ W2) in EV2 as (A2 & W3).
+      stp. callee (f_add _ F) mw EV2. apply (w_add _ _ _ _ _ _ _ _ W2) in EV2 as (A2 & W3).
       split; [ reflexivity | split; [ exists A2, (a1 + 1); split; [ lia | exact W3 ] | unfold KO; known ] ]. }
   clear EV m2 K1.
   intros o Lx mq (-> & (A2 & a2 & Ha2 & K2 & F2) & Sb). apply (wp_weak _ _ _ _ _ _ _ Sb). clear Sb Lx. unfold KO.
