@@ -77,6 +77,7 @@ Hypothesis F2 : fns2.
 Variables (Ob : block) (oo : Z).
 Hypothesis Sob : Genv.find_symbol ge object_list_processor._gObjectPool = Some Ob.
 Hypothesis Hoo : 0 <= oo /\ oo + 608 <= 4294967295.
+Section MESH.
 (* its mesh l: nv vertices, nt triangles; its scale is at most s *)
 Variables (B : block) (gB : ident) (l : list Z) (nv nt s : Z).
 Hypothesis SB : Genv.find_symbol ge gB = Some B.
@@ -338,4 +339,85 @@ Proof.
     destruct G3 as [A1 A2 A3 A4 A5 A6]. constructor; try assumption.
     apply fr_new. eapply fr_impl; [ | exact A3 ]. intros b z Vv [I | [I | I]]; [ left; left; exact I | destruct (Lcn b z Vv I) | left; right; exact I ].
 Qed.
+
+(* the loader's stage fact goes through a call: a surfaces handed out, at
+   most 4 nodes each past the static ones; the counter grows by at most nt,
+   and not at all in a time stop; the time-stop word is kept *)
+Lemma sl_apart : apart ge P Sl.
+Proof.
+  assert (A : forall b z, Sl b z -> b = Ob) by (intros b z [[(-> & _) | (-> & _)] | [(-> & _) | (-> & _)]]; reflexivity).
+  intros b z I. apply A in I as ->. split; [ exact (Gl _ _ Sob) | ].
+  intros g Ig E. assert (K : forallb (fun g => negb (Pos.eqb object_list_processor._gObjectPool g)) ldr = true) by (vm_compute; reflexivity).
+  rewrite forallb_forall in K. specialize (K g Ig). apply negb_true_iff in K. exact (ne_sym ge _ _ _ _ Sob E K eq_refl).
+Qed.
+Lemma ctrv_of : forall m n a, lst ge P no so bnp bsp bna bsa bdp lo m n a -> 0 <= a <= 2300 -> OW.ctrv ge m = a.
+Proof.
+  intros m n a L Ha. unfold OW.ctrv. change surface_load._gSurfacesAllocated with SL._gSurfacesAllocated.
+  rewrite Ssa, (l_sa _ _ _ _ _ _ _ _ _ _ _ _ _ L). apply Int.signed_repr. num.
+Qed.
+Theorem load_stage : forall m t m' vr n a c, ent m n a c -> OW.NN <= n <= OW.NN + 4 * (a - OW.NS) ->
+  eval_funcall function_entry2 ge m (Internal SL.f_load_object_collision_model) [] t m' vr ->
+  exists n' a', lst ge P no so bnp bsp bna bsa bdp lo m' n' a' /\ OW.NN <= n' <= OW.NN + 4 * (a' - OW.NS)
+    /\ OW.ctrv ge m = a /\ OW.ctrv ge m' = a' /\ a <= a' <= a + (if OW.tsa ge m then 0 else nt) /\ OW.tsa ge m' = OW.tsa ge m.
+Proof.
+  intros m t m' vr n a c En Hn H. pose proof (load_run _ _ _ _ _ _ _ En H) as R.
+  destruct En as [GV _ _ _ LS (Hn1 & _) (Ha1 & Ha2) _ _ _ _]. unfold OW.SP_CAP in Ha2. destruct Hsz as (_ & _ & Hnt).
+  assert (T : forall n1 a1, fr (fun b z => Fl n n1 a a1 b z \/ Sl b z) m m' -> OW.tsa ge m' = OW.tsa ge m).
+  { intros n1 a1 Fm. unfold OW.tsa. change surface_load._gTimeStopState with SL._gTimeStopState.
+    destruct (Genv.find_symbol ge SL._gTimeStopState) as [bts|] eqn:Sts; [ | reflexivity ].
+    rewrite (fr_load _ _ _ _ _ _ Fm (GV _ _ Sts)); [ reflexivity | ]. intros z _ [I | I].
+    - revert I. apply far_Fld. split; [ exact (Gl _ _ Sts) | split; [ exact (ne_sym ge _ _ _ _ Sts Sna eq_refl)
+        | split; [ exact (ne_sym ge _ _ _ _ Sts Ssa eq_refl) | exact (ne_sym ge _ _ _ _ Sts Sdp eq_refl) ] ] ].
+    - assert (E : bts <> Ob) by exact (ne_sym ge _ _ _ _ Sts Sob eq_refl). destruct I as [[(E1 & _) | (E1 & _)] | [(E1 & _) | (E1 & _)]]; exact (E E1). }
+  assert (G : exists n' a', a' <= a + (if OW.tsa ge m then 0 else nt) /\ Gr Sl m m' n n' a a' (Vptr Ob (Ptrofs.repr oo))).
+  { destruct R as [Fm | (-> & R)]; [ | exact R ]. exists n, a. split; [ destruct (OW.tsa ge m); lia | ].
+    apply (grew_quiet ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp lo Sl m m' n a _ Hn1 sl_apart LS).
+    eapply fr_impl; [ | exact Fm ]. intros b z _ I. left. exact I. }
+  destruct G as (n' & a' & Ha' & G). exists n', a'.
+  pose proof (g_n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G). pose proof (g_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G).
+  pose proof (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G) as L'.
+  assert (a' <= a + nt) by (destruct (OW.tsa ge m); lia).
+  split; [ exact L' | split; [ lia | split; [ apply (ctrv_of _ _ _ LS); lia | split; [ apply (ctrv_of _ _ _ L'); lia | split; [ lia | ] ] ] ] ].
+  exact (T n' a' (g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G)).
+Qed.
+End MESH.
+
+Notation Gr := (grew ge P no so bnp bsp bna bsa bdp lo).
+(* the two real meshes: the side conditions, by computation *)
+Definition gok (g0 : ident) : bool := forallb (fun g => negb (Pos.eqb g0 g)) (object_list_processor._gObjectPool :: SL._gCurrentObject :: ldr).
+Lemma meshes_side : gok OW.BOXM = true /\ gok OW.LIDM = true
+  /\ mesh_b (WMotRLevel.shorts WMotRLevel.box_init) 8 12 2 = true /\ mesh_b (WMotRLevel.shorts WMotRLevel.lid_init) 4 2 1 = true
+  /\ Zlength (WMotRLevel.shorts WMotRLevel.box_init) = 66 /\ Zlength (WMotRLevel.shorts WMotRLevel.lid_init) = 24.
+Proof. vm_compute. repeat split; reflexivity. Qed.
+(* THE BOX (12 surfaces) and THE LID (2) *)
+Theorem box_run : forall B, Genv.find_symbol ge OW.BOXM = Some B ->
+  forall m t m' vr n a c, ent B (WMotRLevel.shorts WMotRLevel.box_init) OW.D_BOX 2 m n a c ->
+  eval_funcall function_entry2 ge m (Internal SL.f_load_object_collision_model) [] t m' vr ->
+  fr Sq m m' \/ (OW.tsa ge m = false /\ exists n' a', a' <= a + OW.D_BOX /\ Gr Sl m m' n n' a a' (Vptr Ob (Ptrofs.repr oo))).
+Proof.
+  intros B SB. destruct meshes_side as (G1 & _ & M1 & _ & Z1 & _).
+  apply (load_run B OW.BOXM _ 8 12 2 SB G1 M1); [ rewrite Z1 | ]; lia.
+Qed.
+Theorem lid_run : forall B, Genv.find_symbol ge OW.LIDM = Some B ->
+  forall m t m' vr n a c, ent B (WMotRLevel.shorts WMotRLevel.lid_init) OW.D_LID 1 m n a c ->
+  eval_funcall function_entry2 ge m (Internal SL.f_load_object_collision_model) [] t m' vr ->
+  fr Sq m m' \/ (OW.tsa ge m = false /\ exists n' a', a' <= a + OW.D_LID /\ Gr Sl m m' n n' a a' (Vptr Ob (Ptrofs.repr oo))).
+Proof.
+  intros B SB. destruct meshes_side as (_ & G1 & _ & M1 & _ & Z1).
+  apply (load_run B OW.LIDM _ 4 2 1 SB G1 M1); [ rewrite Z1 | ]; lia.
+Qed.
 End L.
+
+(* e_mesh, from the invariant's clause (ObjWorld.ter_ok's mesh_ok) *)
+Lemma mesh_dat : forall ge id l m B, OW.mesh_ok ge id l m -> Genv.find_symbol ge id = Some B ->
+  forallb (fun x => (-32768 <=? x) && (x <? 32768)) l = true -> dat m B 0 (Zlength l) (shf l).
+Proof.
+  intros ge id l m B (b & Sb & K) SB R i Hi. rewrite SB in Sb. injection Sb as <-. rewrite Zlength_correct in Hi.
+  assert (E : nth_error l (Z.to_nat i) = Some (shf l i)) by (apply nth_error_nth'; lia).
+  split; [ replace (0 + 2 * i) with (2 * Z.of_nat (Z.to_nat i)) by lia; exact (K _ _ E) | ].
+  rewrite forallb_forall in R. pose proof (R _ (nth_error_In _ _ E)) as Q. cbv beta in Q. apply andb_prop in Q as (Q1 & Q2).
+  apply Z.leb_le in Q1. apply Z.ltb_lt in Q2. exact (conj Q1 Q2).
+Qed.
+Lemma meshes_s16 : forallb (fun x => (-32768 <=? x) && (x <? 32768)) (WMotRLevel.shorts WMotRLevel.box_init) = true
+  /\ forallb (fun x => (-32768 <=? x) && (x <? 32768)) (WMotRLevel.shorts WMotRLevel.lid_init) = true.
+Proof. vm_compute. split; reflexivity. Qed.
