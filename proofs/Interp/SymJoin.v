@@ -147,7 +147,7 @@ Variable jkeys : list (positive * Z * memory_chunk).
 Variable mergef : ident -> bool.
 Variable jloops : bool.
 Variable fu : nat.              (* fuel for the parts sx_stmt runs *)
-Variable jk2 : list (positive * Z * memory_chunk).   (* the joins of jx: cells that keep paths apart *)
+Variable jsig : gst -> list fact.   (* jx joins two paths only when these agree *)
 Variable jh : option jhav.      (* None: loops run round by round *)
 
 Local Notation SX := (sx_stmt ge nbase R0 gtab kv xc jkeys mergef jloops fu).
@@ -232,8 +232,15 @@ Definition jloop (h : jhav) (se : PTree.t (positive * type)) (le : PTree.t sval)
     then Some (JG (lexits rs)) else None
   else None.
 
+Fixpoint cins (k : list fact) (p : spath) (acc : list (list fact * list spath)) : list (list fact * list spath) :=
+  match acc with
+  | nil => [(k, [p])]
+  | (k', l) :: r => if list_eq_dec fact_eq k k' then (k', l ++ [p]) :: r else (k', l) :: cins k p r
+  end.
+Definition classes (ps : list spath) : list (list fact * list spath) :=
+  fold_right (fun p acc => cins (let '(_, g, _) := p in jsig g) p acc) nil ps.
 Definition JGT (ks : list ident) (ps : list spath) : list spath :=
-  jgroup nbase R0 kv jk2 (map (trim ks (cl_all ps)) ps).
+  flat_map (fun kl => JG (snd kl)) (classes (map (trim ks (cl_all ps)) ps)).
 
 (* K: the names read after s *)
 Fixpoint jx (s : statement) (K : list ident) (se : PTree.t (positive * type)) (le : PTree.t sval) (g : gst)
@@ -507,8 +514,8 @@ Proof.
 Qed.
 End LOOP.
 
-Lemma jgroup_PMx : forall jk E0 n0 gl tle m out ps p, In p ps -> PMx E0 n0 gl tle m out p ->
-  exists q, In q (jgroup nbase R0 kv jk ps) /\ PMx E0 n0 gl tle m out q.
+Lemma jgroup_PMx : forall E0 n0 gl tle m out ps p, In p ps -> PMx E0 n0 gl tle m out p ->
+  exists q, In q (JG ps) /\ PMx E0 n0 gl tle m out q.
 Proof. intros. eapply jgroup_PM; eassumption. Qed.
 
 Lemma MM_state : forall E m g, MM E m g ->
@@ -554,7 +561,7 @@ Proof.
             s = Sloop s1 s2 ->
             forall E2, Ext E E2 (g_nx g) -> MM E2 m gI -> TOK E2 (g_nx gI) tle leI ->
             exists p, In p (lexits rs) /\ PMx E (g_nx g) (g_loc g) tle' m' out p).
-  2: { destruct (KEY _ _ _ _ _ _ _ Hx eq_refl E2 X2 M2 T2) as (p & Ip & Pp). exact (jgroup_PMx _ _ _ _ _ _ _ _ _ Ip Pp). }
+  2: { destruct (KEY _ _ _ _ _ _ _ Hx eq_refl E2 X2 M2 T2) as (p & Ip & Pp). exact (jgroup_PMx _ _ _ _ _ _ _ _ Ip Pp). }
   clear E2 X2 M2 T2 Hx tle m t tle' m' out.
   assert (STEP : forall tle m E2, Ext E E2 (g_nx g) -> MM E2 m gI -> TOK E2 (g_nx gI) tle leI ->
      forall t1 tle1 m1 out1, exec_stmt function_entry2 ge e tle m s1 t1 tle1 m1 out1 ->
@@ -626,11 +633,42 @@ Proof.
   - intros id a H. exact (T id a (restr_in _ _ _ _ H)).
 Qed.
 
+Lemma cins_in : forall k p acc, exists kl, In kl (cins k p acc) /\ In p (snd kl).
+Proof.
+  induction acc as [| (k', l) r (kl & I & P)]; cbn [cins].
+  - exists (k, [p]). split; left; reflexivity.
+  - destruct (list_eq_dec fact_eq k k').
+    + exists (k', l ++ [p]). split; [left; reflexivity |]. apply in_or_app. right. left. reflexivity.
+    + exists kl. split; [right; exact I | exact P].
+Qed.
+Lemma cins_keep : forall k p q acc kl, In kl acc -> In q (snd kl) ->
+  exists kl', In kl' (cins k p acc) /\ In q (snd kl').
+Proof.
+  induction acc as [| (k', l) r IH]; intros kl I P; [destruct I |]. cbn [cins].
+  destruct (list_eq_dec fact_eq k k').
+  - destruct I as [<- | I].
+    + exists (k', l ++ [p]). split; [left; reflexivity |]. apply in_or_app. left. exact P.
+    + exists kl. split; [right; exact I | exact P].
+  - destruct I as [<- | I].
+    + exists (k', l). split; [left; reflexivity | exact P].
+    + destruct (IH kl I P) as (kl' & I' & P'). exists kl'. split; [right; exact I' | exact P'].
+Qed.
+Lemma classes_in : forall ps p, In p ps -> exists kl, In kl (classes ps) /\ In p (snd kl).
+Proof.
+  induction ps as [| q ps IH]; intros p I; [destruct I |]. unfold classes in *. cbn [fold_right].
+  destruct I as [-> | I]; [apply cins_in |].
+  destruct (IH p I) as (kl & A & B). exact (cins_keep _ _ _ _ _ A B).
+Qed.
+
 Lemma JGT_PMx : forall ks E0 n0 gl tle m out ps p, In p ps -> PMx E0 n0 gl tle m out p ->
   exists q, In q (JGT ks ps) /\ PMx E0 n0 gl tle m out q.
 Proof.
   intros ks E0 n0 gl tle m out ps [[le g] o] I H.
-  refine (jgroup_PMx _ _ _ _ _ _ _ _ _ (in_map _ _ _ I) (trim_PMx _ _ _ _ _ _ _ _ _ _ _ _ H)).
+  destruct (classes_in _ _ (in_map (trim ks (cl_all ps)) _ _ I)) as (kl & A & B).
+  assert (T : PMx E0 n0 gl tle m out (trim ks (cl_all ps) (le, g, o))).
+  2: { destruct (jgroup_PMx _ _ _ _ _ _ _ _ B T) as (q & Q1 & Q2). exists q. split; [| exact Q2].
+       unfold JGT. apply in_flat_map. exists kl. split; assumption. }
+  refine (trim_PMx _ _ _ _ _ _ _ _ _ _ _ _ H).
   intros r Ir. unfold cl_all. apply nodup_In. apply in_flat_map. exists (le, g, o). split; assumption.
 Qed.
 

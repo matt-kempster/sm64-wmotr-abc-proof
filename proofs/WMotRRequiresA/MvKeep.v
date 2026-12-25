@@ -367,7 +367,7 @@ Definition clokT : list positive := RFA :: clokF.
 
 Definition stv (st : bool) (v : val) : val := if st then Vundef else v.
 Definition kfinalV (lp : Clight.program) (kv : list (positive * Z * memory_chunk * sval))
-    (pcx : list fact) (st : bool) (fK : function) : Prop :=
+    (pcx : list fact) (st : bool) (bx : Prop) (fK : function) : Prop :=
   forall (m0 : mem) (gp : meminj),
   (forall b x, gp b = Some x -> Plt b (Mem.nextblock m0)) ->
   (forall ch b z v, gp b <> None -> Mem.load ch m0 b z = Some v -> val_old gp v) ->
@@ -387,23 +387,20 @@ Definition kfinalV (lp : Clight.program) (kv : list (positive * Z * memory_chunk
     /\ MMg (globalenv lp) NBF (R0F (globalenv lp)) gtabF kv m0
          (ufF (globalenv lp) m0 gp) gp E' m' gs
     /\ fkT_ok NBF (R0F (globalenv lp)) kv RM RO RLD RFA kS clokT gs = true
-    /\ cells_box (xboxo (globalenv lp) m0) m' E' (mario_box_cells RM)
+    /\ (bx -> cells_box (xboxo (globalenv lp) m0) m' E' (mario_box_cells RM))
     /\ RET (e_blk E RM) m0 m' (stv st vres)
     /\ exists c2, read_cells (e_blk E RM) m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2
        /\ fro_ff c2.
 
 Definition kfinalT (lp : Clight.program) (acn : Z) (fK : function) : Prop :=
-  kfinalV lp (kvK acn (globalenv lp)) [] false fK.
-(* the moving cases' *)
-Definition kfinalM (lp : Clight.program) (acn : Z) (fK : function) : Prop :=
-  kfinalV lp (kvM acn (globalenv lp)) [] false fK.
+  kfinalV lp (kvK acn (globalenv lp)) [] false True fK.
 
 Lemma kfinal_T : forall lp acn fK, kfinal lp acn fK -> kfinalT lp acn fK.
 Proof.
   intros lp acn fK K m0 gp GPO MC FD _ E t m' vres c0 EO PC _ EV RC Hb FRO.
   destruct (K m0 gp GPO MC FD E t m' vres c0 (proj1 (env_F _ _ _ _ _ _ _ EO)) PC EV RC Hb FRO)
-    as (E' & gs & X & MM & FK & R).
-  exists E', gs. split; [exact X |]. split; [exact MM |]. split; [| exact R].
+    as (E' & gs & X & MM & FK & B & R).
+  exists E', gs. split; [exact X |]. split; [exact MM |]. split; [| exact (conj (fun _ => B) R)].
   exact (fk_okT _ _ _ _ _ _ _ _ _ _ FK).
 Qed.
 

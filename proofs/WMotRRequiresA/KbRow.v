@@ -191,7 +191,9 @@ Hypothesis Hpcx : forall m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh 
   e_blk E RM = bm -> e_base E RM = Ptrofs.zero ->
   (exists inp, Mem.load Mint16unsigned m bm 2 = Some (Vint inp)) ->
   forall f, In f pcx -> fact_holds G (R0F G) m (ufF G m gp) E f.
-Hypothesis Hfin : kfinalV lp kv pcx st fK.
+(* bx: the walk also checked the position box (BoxCheck) *)
+Variable bx : Prop.
+Hypothesis Hfin : kfinalV lp kv pcx st bx fK.
 (* the case is not SOFT_BONK, or its handler returns 0 (SbRet0): what
    FfWorld.fresh's slack needs at a TRUE return *)
 Hypothesis Hsb : Int.eq (Int.repr acn) (Int.repr SB_ACT) = false \/ (st = false /\ kret0 lp acn fK).
@@ -305,7 +307,7 @@ Theorem kb_rowT : forall m t m' vres c0,
   eval_funcall function_entry2 G m (Internal fK) [Vptr bm Ptrofs.zero] t m' vres ->
   (fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
   /\ (stv st vres = Vint Int.zero \/ fresh bm m')
-  /\ (pos_box bm m -> pos_box bm m').
+  /\ (bx -> pos_box bm m -> pos_box bm m').
 Proof.
   intros m t m' vres c0 Vm (Ha & HW & Han & Hmob & Hd & FW & _ & AW & LV) RC Hbud Hact Hfr EV.
   destruct FW as (Hgn & EX & FD).
@@ -588,11 +590,11 @@ Proof.
   (* the outcome: FALSE, or the floor and the input cells kept *)
   (* the box: Mario's pos x / z in find_floor's box after, when it was
      before (BoxCheck: the walk's conditional box fact) *)
-  assert (PBX : pos_box bm m -> pos_box bm m').
-  { intros PB.
+  assert (PBX : bx -> pos_box bm m -> pos_box bm m').
+  { intros Bx PB.
     assert (EB : ebox G m) by (intros b Hb z Hz; rewrite Hbm in Hb; injection Hb as <-; exact (PB z Hz)).
     intros z Hz. destruct Hz as [-> | ->];
-      [ pose proof (BX1 RM 60 Mfloat32 ltac:(cbn; auto)) as H | pose proof (BX1 RM 68 Mfloat32 ltac:(cbn; auto)) as H ];
+      [ pose proof (BX1 Bx RM 60 Mfloat32 ltac:(cbn; auto)) as H | pose proof (BX1 Bx RM 68 Mfloat32 ltac:(cbn; auto)) as H ];
       rewrite EM1, EM2 in H; exact (xboxo_box _ _ _ EB H). }
   assert (FIN : floor_nn bm m' -> stv st vres = Vint Int.zero \/ fresh bm m').
   { intros NN1. change (e_blk E RM) with bm in RT. apply (fresh_ret bm m m' (stv st vres) Hfr RT); [| exact (CM WL_OFF Mint16signed ltac:(mem_tac)) | exact (CM 2 Mint16unsigned ltac:(mem_tac)) | exact NN1]. intros Lsb.
@@ -833,10 +835,12 @@ End KBROW.
 
 (* ... for a walk that keeps throwMatrix (the airborne cases) *)
 Definition kb_row lp (H12 : linked12 lp) bm Hbm acn fK (K : kfinal lp acn fK) :=
-  fun Hsb => kb_rowT lp H12 bm Hbm acn fK _ (incl_appl _ (incl_refl _)) [] false
-    (fun _ _ _ _ _ _ _ _ _ _ f H => False_ind _ H) (kfinal_T lp acn fK K)
+  fun Hsb m t m' vr c Vm Hw Hc Hb Hact Hfr Hev =>
+  let X := kb_rowT lp H12 bm Hbm acn fK _ (incl_appl _ (incl_refl _)) [] false
+    (fun _ _ _ _ _ _ _ _ _ _ f H => False_ind _ H) True (kfinal_T lp acn fK K)
     (match Hsb with or_introl N => or_introl N | or_intror Q => or_intror (conj eq_refl Q) end
-       : Int.eq (Int.repr acn) (Int.repr SB_ACT) = false \/ (false = false /\ kret0 lp acn fK)).
+       : Int.eq (Int.repr acn) (Int.repr SB_ACT) = false \/ (false = false /\ kret0 lp acn fK)) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev
+  in conj (proj1 X) (conj (proj1 (proj2 X)) (proj2 (proj2 X) I)).
 
 (* ---- the airborne cases, with five rows proved ---- *)
 Section KBCASES.

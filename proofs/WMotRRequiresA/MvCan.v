@@ -108,7 +108,7 @@ Proof.
   destruct (can_labels n f Hin) as (Hg & Hnl & Hsb).
   assert (NX : forall f0, In f0 canpcx -> fact_nlt NBF f0).
   { intros f0 [<- | [<- | []]]; cbn [fact_nlt nlt]; repeat split; unfold Plt, NBF, RM; reflexivity. }
-  destruct (kb_rowT lp H12 bm Hbm n MOV.f_check_common_moving_cancels _ (incl_refl _) canpcx true can_start
+  destruct (kb_rowT lp H12 bm Hbm n MOV.f_check_common_moving_cancels _ (incl_refl _) canpcx true can_start False
               (mv_kfinal lp H12 Hdma Hsq Hsqf false mergeS n _ canpcx true NX (can_walk_in n f Hin) Hg Hnl)
               (or_introl Hsb) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev) as ((W & C) & [X | F] & _).
   - discriminate X.

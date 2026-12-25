@@ -10,8 +10,10 @@
 (* outcomes of each quarter step joined, m->wall kept apart.  Each        *)
 (* outcome passes MvClass.mv_ok (a MoveChain from the grounded entry),    *)
 (* MvKeep.fkT_ok (the world is kept; throwMatrix may point into the       *)
-(* matrix), RetOk.ret_ok and the box check.  mv_kfinal is MvKeep.kfinalM  *)
-(* for the case, which KbRow.kb_rowT takes.  A walk names its action, its *)
+(* matrix), RetOk.ret_ok.  mv_kfinal is MvKeep.kfinalV, *)
+(* which KbRow.kb_rowT takes.  The position box (BoxCheck) is not checked: *)
+(* the moving rows do not claim it, and check_ledge_climb_down (walking)  *)
+(* sets pos[0/2] 20 units off a wall.  A walk names its action, its       *)
 (* handler, and the calls whose outcomes it joins (mg; mergeM is the      *)
 (* usual set).  Nothing here is about the moving group: any grounded      *)
 (* action's handler can be walked.  The walks are one file each (MvSk:    *)
@@ -35,8 +37,7 @@ Module MOV := mario_actions_moving.
 Definition mvk_okS (st : bool) (acn : Z) (g : genv) (c : cpath) : bool :=
   mv_ok NBF (R0F g) (kvM acn g) RM RO kH (fst c)
   && fkT_ok NBF (R0F g) (kvM acn g) RM RO RLD RFA kS clokT (fst c)
-  && ret_ok NBF (R0F g) (kvM acn g) RM (if st then (fst c, Sconst Vundef) else c)
-  && box_ok NBF (R0F g) (kvM acn g) kX (mario_box_cells RM) (fst c).
+  && ret_ok NBF (R0F g) (kvM acn g) RM (if st then (fst c, Sconst Vundef) else c).
 
 Definition mvk_ok := mvk_okS false.
 
@@ -146,12 +147,21 @@ Definition walkh : jhav :=
       (RO, 72, Mint16signed); (RO, 74, Mint16signed); (RLD, 4, Mint16signed); (RLD, 6, Mint16signed);
       (RFI, 0, Mint16signed); (RMISS, 0, Mint16signed); (RMISS, 2, Mint16signed); (RCALLS, 0, Mint16signed)])
     [RBUF; RIOM; RMQ; RRM; RSR; RSRC].
-(* paths at different heights stay apart: a join would lose the facts that
-   tie pos[1] to the floor *)
-Definition jkJ (g : genv) : list (positive * Z * memory_chunk) :=
-  jkI g ++ [(RM, 64, Mfloat32); (RM, 112, Mfloat32)].
+(* what keeps paths apart in jx's joins: pos[1], floorHeight, gfx.pos[1]
+   and the chain of floor hits (kH) below them.  A join would give two
+   chains one new name, and MvClass.climb would lose the way to the entry *)
+Fixpoint hits (n : nat) (pc : list fact) (s : sval) : list fact :=
+  match n with
+  | O => nil
+  | S n' => flat_map (fun f => match f with
+      | Fuser k [a; c] => if Pos.eqb k kH && sveqb a s then f :: hits n' pc c else nil
+      | _ => nil end) pc
+  end.
+Definition jkJ (acn : Z) (g : genv) (gs : gst) : list fact :=
+  flat_map (fun k : positive * Z => match sload NBF (R0F g) (kvM acn g) gs (fst k) (snd k) Mfloat32 with
+    | Some s => Fuser kH [s] :: hits 4 (g_pc gs) s | None => nil end) [(RM, 64); (RM, 112); (RO, 36)].
 Definition c_walk (acn : Z) (g : genv) : xcontract := fun args gs =>
-  jx_call g NBF (R0F g) gtabM (kvM acn g) (xcM acn g) (jkI g) (fun _ => true) true 3000 (jkJ g) (Some walkh) gs
+  jx_call g NBF (R0F g) gtabM (kvM acn g) (xcM acn g) (jkI g) (fun _ => true) true 3000 (jkJ acn g) (Some walkh) gs
     (Internal MOV.f_anim_and_audio_for_walk) args.
 Definition xcJ (acn : Z) (g : genv) (id : ident) : option xcontract :=
   if Pos.eqb id MOV._anim_and_audio_for_walk then Some (c_walk acn g) else xcM acn g id.
@@ -159,7 +169,7 @@ Definition xcJ (acn : Z) (g : genv) (id : ident) : option xcontract :=
 (* j: also join after each statement of the handler (SymJoin), and use c_walk *)
 Definition mv_run (j : bool) (pcx : list fact) (mg : ident -> bool) (acn : Z) (g : genv) (fK : function)
     : option (list cpath) :=
-  if j then jx_call g NBF (R0F g) gtabM (kvM acn g) (xcJ acn g) (jkI g) mg true 3000 (jkJ g) None (g0M pcx g)
+  if j then jx_call g NBF (R0F g) gtabM (kvM acn g) (xcJ acn g) (jkI g) mg true 3000 (jkJ acn g) None (g0M pcx g)
               (Internal fK) argsF
   else sx_call g NBF (R0F g) gtabM (kvM acn g) (xcM acn g) (jkI g) mg true 3000 (g0M pcx g)
          (Internal fK) argsF.
@@ -168,18 +178,20 @@ Definition mv_walkX (j : bool) (pcx : list fact) (st : bool) (mg : ident -> bool
     match mv_run j pcx mg acn g fK with
     | Some cs => forallb (mvk_okS st acn g) cs
     | None => false end).
-Definition mv_walk := mv_walkX false [] false.
-Definition mv_walkJ := mv_walkX true [] false.
+(* m->actionTimer holds an integer at entry (read_cells) *)
+Definition tmpcx : list fact := [Fbits (Sinit RM 26 Mint16unsigned) Int.zero].
+(* a notation: as a constant, matching it against mv_walkX unfolds the walk *)
+Notation mv_walk := (mv_walkX false tmpcx false).
 
 (* several walks in one file, for one run of ge12 (about five minutes) *)
 Definition wk : Type := (bool * (ident -> bool) * Z * function)%type.
 Definition mv_walks (l : list wk) : bool :=
   with_ge ge12 false (fun g => forallb (fun w : wk => let '(j, mg, acn, fK) := w in
-    match mv_run j [] mg acn g fK with
+    match mv_run j tmpcx mg acn g fK with
     | Some cs => forallb (mvk_okS false acn g) cs
     | None => false end) l).
 Lemma mv_walks_in : forall l, mv_walks l = true ->
-  forall j mg acn fK, In (j, mg, acn, fK) l -> mv_walkX j [] false mg acn fK = true.
+  forall j mg acn fK, In (j, mg, acn, fK) l -> mv_walkX j tmpcx false mg acn fK = true.
 Proof.
   unfold mv_walks, mv_walkX, with_ge. intros l H j mg acn fK I.
   destruct ge12 as [g |]; [| discriminate H].
@@ -287,7 +299,7 @@ Proof.
   unfold xcJ in Hx. destruct (Pos.eqb_spec id MOV._anim_and_audio_for_walk) as [-> | _].
   - injection Hx as <-.
     pose proof (sfun_res _ _ _ _ (res_link lp _ _ _ (linked12_LO_mov lp H12) dm_walk_mv) Hl) as ->.
-    exact (jx_call_sound G NBF (R0F G) gtabM (kvM acn G) (xcM acn G) (jkI G) (fun _ => true) true 3000 (jkJ G) (Some walkh)
+    exact (jx_call_sound G NBF (R0F G) gtabM (kvM acn G) (xcM acn G) (jkI G) (fun _ => true) true 3000 (jkJ acn G) (Some walkh)
              m0 (ufF G m0 gp) gp GPO MC (xcM_sound m0 gp GPO MC FD HGN) g _ args cps E m vargs t m' vres Hk MM HA EV).
   - exact (xcM_sound m0 gp GPO MC FD HGN id k args g cps fd E m vargs t m' vres Hx Hk Hl MM HA EV).
 Qed.
@@ -302,7 +314,7 @@ Qed.
 
 (* THE THEOREM: every execution of the case's real handler from a memory
    the start state describes is a MoveChain of Phi's cells *)
-Theorem mv_kfinal : kfinalV lp (kvM acn G) pcx st fK.
+Theorem mv_kfinal : kfinalV lp (kvM acn G) pcx st False fK.
 Proof.
   intros m0 gp GPO MC FD HGN E t m' vres c0 EO PC PX EV RC Hb FRO.
   destruct mvcheck_lp as (cs & RUN & W).
@@ -318,7 +330,7 @@ Proof.
   assert (OUT : exists c, In c cs /\ CM G NBF (R0F G) gtabM (kvM acn G) m0 (ufF G m0 gp) gp E
             (g_nx (g0M pcx G)) (g_loc (g0M pcx G)) m' vres c).
   { unfold mv_run in RUN. destruct j.
-    - exact (jx_call_sound G NBF (R0F G) gtabM (kvM acn G) (xcJ acn G) (jkI G) mg true 3000 (jkJ G) None
+    - exact (jx_call_sound G NBF (R0F G) gtabM (kvM acn G) (xcJ acn G) (jkI G) mg true 3000 (jkJ acn G) None
                m0 (ufF G m0 gp) gp GPO MC (xcJ_sound m0 gp GPO MC FD HGN)
                (g0M pcx G) _ argsF cs E m0 _ t m' vres RUN MM0 ARGS EV).
     - exact (sx_call_sound G NBF (R0F G) gtabM (kvM acn G) (xcM acn G) (jkI G) mg true m0 (ufF G m0 gp) gp
@@ -327,10 +339,9 @@ Proof.
   destruct OUT as (c & Hin & CMc).
   destruct c as [gs r]. destruct CMc as (E' & X & MM & DR & _).
   pose proof (W _ Hin) as OK. unfold mvk_okS in OK. cbn [fst] in OK.
-  apply andb_true_iff in OK as [OK BX].
   apply andb_true_iff in OK as [OK RT]. apply andb_true_iff in OK as [OK FK].
   exists E', gs. split; [exact X | split; [exact (MM_F _ _ _ _ _ _ _ _ _ _ MM) | split; [exact FK |]]].
-  split; [exact (box_sound _ _ _ _ _ _ _ _ GPO E' m' gs kX _ MM (ufF_kX_out G m0 gp) _ BX) |].
+  split; [intros [] |].
   destruct EO as (_ & _ & _ & GT & KV & _).
   destruct (GT level_update._gMarioStates RM eq_refl) as (_ & HbM & _).
   destruct (X RM ltac:(vm_compute; reflexivity)) as (BM & BaM & _).
@@ -359,13 +370,3 @@ Proof.
            (uf_kH_out_k lp m0 gp) FD E' m' gs MM ltac:(rewrite BaM; exact HbM) c0 RC GR FRO HO0 OK).
 Qed.
 End LP.
-
-Lemma mv_kfinal_all : forall lp, linked12 lp -> os_dma_floor -> sqrtf_spec -> sqrtf_float ->
-  forall j mg acn fK, mv_walkX j [] false mg acn fK = true ->
-  (forall st, mode_of_action (Int.repr acn) st = M_Ground) -> Int.repr acn <> ACT_LEDGE_GRAB ->
-  kfinalM lp acn fK.
-Proof.
-  (* explicit: eassumption would unfold the walk onto the link *)
-  intros lp H12 Hdma Hsq Hsqf j mg acn fK Hw Hg Hn.
-  exact (mv_kfinal lp H12 Hdma Hsq Hsqf j mg acn fK [] false (fun _ H => False_ind _ H) Hw Hg Hn).
-Qed.
