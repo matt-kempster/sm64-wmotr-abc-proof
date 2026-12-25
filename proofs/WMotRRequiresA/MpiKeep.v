@@ -132,7 +132,7 @@ Section MK.
       Mem.load ch m' bm z = Mem.load ch m bm z.
     Proof.
       intros ch z H. apply (UL ch bm z (sv _ _ Hbm)). intros i Hi.
-      exact (IF.nfp_bm lp bm pb km m aud_ls_ids BX Hbm Hpb Hgn i (H i Hi)).
+      exact (IF.nfp_bm lp bm pb km m aud_ls_ids BX Hbm Hpb Hkm Hgn i (H i Hi)).
     Qed.
 
     Lemma LXo : forall ch k d, 0 <= k < 240 -> 0 <= d -> d + size_chunk ch <= 608 ->
@@ -143,7 +143,7 @@ Section MK.
       intros ch k d Hk H0 H1 H. rewrite (us k Hk).
       apply (UL ch pb _ (sv _ _ Hpb)). intros i Hi.
       replace i with (k * IF.SLOT + (i - k * 608)) by (unfold IF.SLOT; lia).
-      apply (IF.nfp_slot lp bm pb km m aud_ls_ids BX Hbm Hpb Hgn); [ unfold IF.SLOT; lia | apply H; lia ].
+      apply (IF.nfp_slot lp bm pb km m aud_ls_ids BX Hbm Hpb Hkm Hgn); [ unfold IF.SLOT; lia | apply H; lia ].
     Qed.
 
     Ltac hxm := rewrite LXm by (intros ? ?; unfold IF.bm_prot, MARIOOBJ_OFF, FLOOR_OFF, HELD_OFF, RIDDEN_OFF,

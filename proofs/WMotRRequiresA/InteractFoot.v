@@ -2031,7 +2031,7 @@ Section IF.
       unfold raw_mo_ok, raw_o_ok in Hr. repeat rewrite andb_true_iff in Hr. repeat rewrite orb_true_iff in Hr.
       repeat rewrite Z.leb_le in Hr.
       apply (q_store_pool X m ch km (136 + 4 * idx) v m' Hq (or_introl eq_refl)); [ lia | unfold SLOT; lia | | exact As ].
-      pose proof (coll_ne k Hk). intros j Hj. unfold slot_prot. rewrite Hch in Hj. lia.
+      intros j Hj. unfold slot_prot. rewrite Hch in Hj. lia.
   Qed.
 
   Lemma s_glob_sound : forall c k X le m lv rhs t le' m' out, s_glob lv = true -> PT c k le -> QX X m ->
@@ -3333,6 +3333,6 @@ Section IFW.
     Inv lp bm pb km m0 [] 0 m'.
   Proof.
     exact (mpi_foot lp H12 bm pb km m0 [] 0 Hbm Hpb Hkm w_nb Hmo Hcl (incl_nil_l _) w_types w_itab w_ncoll Hlv
-             w_held w_ridden Hact Hc_cap Hc_text c0 Hc0 Hcit Hckpw).
+             eq_refl w_held w_ridden Hact Hc_cap Hc_text c0 Hc0 Hcit Hckpw).
   Qed.
 End IFW.

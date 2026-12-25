@@ -736,10 +736,10 @@ Section IP.
     (* Inv at m10 (for reset_mario_pitch) *)
     assert (Q10 : IF.QX lp bm pb km m0 KX 0 (Mem.load Mint32 m bm 164) m10).
     { assert (Q0 : IF.QX lp bm pb km m0 KX 0 (Mem.load Mint32 m bm 164) m) by (split; [ exact HI | reflexivity ]).
-      pose proof (IF.q_store_bm lp bm pb km m0 KX 0 _ _ _ _ _ _ Q0 S4 ltac:(vm_compute; reflexivity)) as Q4.
-      pose proof (IF.q_store_bm lp bm pb km m0 KX 0 _ _ _ _ _ _ Q4 S5 ltac:(vm_compute; reflexivity)) as Q5.
-      pose proof (IF.q_store_bm lp bm pb km m0 KX 0 _ _ _ _ _ _ Q5 S6 ltac:(vm_compute; reflexivity)) as Q6.
-      pose proof (IF.q_store_bm lp bm pb km m0 KX 0 _ _ _ _ _ _ Q6 S7 ltac:(vm_compute; reflexivity)) as Q7.
+      pose proof (IF.q_store_bm lp bm pb km m0 KX 0 eq_refl _ _ _ _ _ _ Q0 S4 ltac:(vm_compute; reflexivity)) as Q4.
+      pose proof (IF.q_store_bm lp bm pb km m0 KX 0 eq_refl _ _ _ _ _ _ Q4 S5 ltac:(vm_compute; reflexivity)) as Q5.
+      pose proof (IF.q_store_bm lp bm pb km m0 KX 0 eq_refl _ _ _ _ _ _ Q5 S6 ltac:(vm_compute; reflexivity)) as Q6.
+      pose proof (IF.q_store_bm lp bm pb km m0 KX 0 eq_refl _ _ _ _ _ _ Q6 S7 ltac:(vm_compute; reflexivity)) as Q7.
       assert (Np : forall d, 264 <= d -> d + 4 <= 276 -> forall j, d <= j < d + 4 -> ~ IF.slot_prot pb km m0 0 km j)
         by (intros d H1 H2 j Hj; unfold IF.slot_prot; lia).
       pose proof (IF.q_store_pool lp bm pb km m0 KX 0 Hbm Hpb _ _ Mint32 km (136 + 4 * 32) _ _ Q7 (or_introl eq_refl) ltac:(lia)
