@@ -259,7 +259,7 @@ Section EX.
   Proof. exact (Mem.unchanged_on_nextblock _ _ _ U). Qed.
 
   Lemma Gnext : Ple (Genv.genv_next G) (Mem.nextblock g).
-  Proof. destruct Hg as (_ & (_ & _ & _ & _ & (Hgn & _) & _) & _). exact Hgn. Qed.
+  Proof. destruct Hg as (_ & (_ & _ & _ & (Hgn & _) & _) & _). exact Hgn. Qed.
 
   Lemma sym_lt : forall id b, Genv.find_symbol G id = Some b -> Plt b (Mem.nextblock g).
   Proof. intros id b Hs. exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hs) Gnext). Qed.
@@ -392,7 +392,7 @@ Section EX.
   Lemma phi2 : phiw lp bm m2.
   Proof.
     destruct Hg as (Ok & Hphi & _ & _ & How).
-    pose proof Hphi as (_ & _ & _ & _ & Hf & _).
+    pose proof Hphi as (_ & _ & _ & Hf & _).
     pose proof Hf as (Hgn & (d & FWF) & FD).
     pose proof How as (pool' & la & fl & gol & gmo' & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     rewrite Hpool in S1. injection S1 as <-.
@@ -523,11 +523,11 @@ Section EX.
     assert (KS : PK.surf_keep g m2 G).
     { intros pool' Sp. rewrite Hpool in Sp. injection Sp as <-. split.
       - intros Cso. apply (OW.surf_obj_ok_ext G pool g m2); [ exact KG' | | | exact Cso ].
-        + intros P HP _ _ ch z _. exact (KP P HP ch z).
+        + intros P ? ? HP _ _ ch z _. exact (KP P HP ch z).
         + intros k j _ Hj. rewrite <- Z.add_assoc. apply LPs;
             unfold RAW_OFF, OW.OSZ; unfold OW.ANGV in Hj; cbn [In] in Hj; cbn [size_chunk];
             destruct Hj as [<- | [<- | [<- | []]]]; lia.
-      - intros mv. apply (OW.cls_surf_ext G pool g m2 mv KG'). intros P HP _ _ ch z _. exact (KP P HP ch z). }
+      - intros mv. apply (OW.cls_surf_ext G pool g m2 mv KG'). intros P ? ? HP _ _ ch z _. exact (KP P HP ch z). }
     assert (KC : OW.ctr_s_ok G g -> OW.ctr_s_ok G m2).
     { intros (a & Hgc & Ha). exists a. split; [ | exact Ha ].
       apply (PK.gcell_K g m2); [ | exact Hgc ].
@@ -588,7 +588,7 @@ Section EX.
   Proof.
     intros st0 st' H0 H1 V0 V1 HQ HCn HCt HLt.
     destruct Hg as (_ & Hphi & _).
-    pose proof Hphi as (_ & _ & _ & _ & Hf & _).
+    pose proof Hphi as (_ & _ & _ & Hf & _).
     pose proof Hf as (_ & (d & FWF) & _).
     exact (NewKeep.new_pc lp bm Hbm_sym bc oc0 SafeB Hbc_sym (FfWorld.fw_gp d) m2 m'
              (CLm _ (ff_HC _ _ _ _ FWF) (ff_HS _ _ _ _ FWF)) (ff_HS _ _ _ _ FWF)

@@ -553,9 +553,9 @@ Section OWK.
               | vm_compute; discriminate ]. }
     split.
     - intros Cso. apply (OW.surf_obj_ok_ext ge pool m m'); [ exact KG' | | exact (angv_sk pool Kp) | exact Cso ].
-      intros P HP _ _ ch z _. exact (KN P HP ch z).
+      intros P ? ? HP _ _ ch z _. exact (KN P HP ch z).
     - intros mv. apply (OW.cls_surf_ext ge pool m m' mv KG').
-      intros P HP _ _ ch z _. exact (KN P HP ch z).
+      intros P ? ? HP _ _ ch z _. exact (KN P HP ch z).
   Qed.
 
   (* 2026-11-09: off every home (SKh), with the cannon trajectory's keep
@@ -630,7 +630,7 @@ Section OWK.
     - destruct Cct as (b & Sb & L). exists b. split; [ exact Sb | ].
       intros j id Hj. rewrite (K behavior_script._BehaviorCmdTable b ltac:(unfold ow_ids; cbn [In]; auto 10) ltac:(vm_compute; reflexivity) Sb). exact (L j id Hj).
     - intros k Hk. exact (vm_eq ge pool Kp k (Cvm k Hk)).
-    - destruct Csp as (P & HP & G1 & G2 & G3 & G4 & G5). exists P. split; [ exact HP | ].
+    - destruct Csp as (P & no & so & HP & G1 & G2 & G3 & G4 & G5). exists P, no, so. split; [ exact HP | ].
       assert (Kc : forall id, In id ow_ids -> existsb (Pos.eqb id) ow_xc = false ->
                  forall ch v, OW.gcell ge id ch v m -> OW.gcell ge id ch v m')
         by (intros id Hin Hn ch v; apply gcell_K; exact (KG id Hin Hn)).
@@ -668,9 +668,9 @@ Section OWK.
       split; [ rewrite Kp by sk_side; exact Lt | split ].
       + intros Et. destruct (R1 Et) as (b & o & Lr & Hor). exists b, o.
         split; [ rewrite Kp by sk_side; exact Lr | ].
-        destruct Hor as [Hor | (Hg & Hin)]; [ left; exact Hor | right; split; [ | exact Hin ] ].
+        destruct Hor as [Hor | (no & Hg & Hin)]; [ left; exact Hor | right; exists no; split; [ | exact Hin ] ].
         apply gcell_K; [ | exact Hg ].
-        apply (KG surface_load._sSurfacePool); [ unfold ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity ].
+        apply (KG surface_load._sSurfaceNodePool); [ unfold ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity ].
       + intros Et. destruct (R2 Et) as (b & o & Lr & Hor). exists b, o.
         rewrite Kp by sk_side. exact (conj Lr Hor).
     - (* 3e: the graph links: slot words [4, 16) and the parent's children *)
@@ -685,7 +685,7 @@ Section OWK.
         by (unfold OW.MSURF, WALL_OFF, CEIL_OFF, FLOOR_OFF in Hz; cbn [In] in Hz |- *; tauto).
       rewrite (Kbm z (or_intror Hz')) in L.
       destruct (Cmsurf z v Hz L) as [E | (b & o & E & Hs)]; [ left; exact E | right ].
-      exists b, o. split; [ exact E | ]. intros P (s & Ss & Ls). apply Hs. exists s. split; [ exact Ss | ].
+      exists b, o. split; [ exact E | ]. intros P so (s & Ss & Ls). apply (Hs P so). exists s. split; [ exact Ss | ].
       rewrite <- Ls. symmetry.
       apply (KG surface_load._sSurfacePool); [ unfold ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity | exact Ss ].
     - (* 3g: the parents: slot word 104 *)
@@ -703,9 +703,9 @@ Section OWK.
          walk half as the surface clause (KS) *)
       destruct Ccls as (T1 & T2). split.
       + intros k t Hk L Ht. rewrite Kp in L by sk_side. exact (sp_vm_eq ge pool Kp k (T1 k t Hk L Ht)).
-      + intros P id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
+      + intros P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo.
         apply (sp_vm_eq ge pool Kp k).
-        exact (proj2 (KS pool S1) m T2 P id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo).
+        exact (proj2 (KS pool S1) m T2 P no so id bp z hd l o k HP G1 G2 Hin Hs L Hw Ho N Hk Lo).
     - (* 3i: the droplet parameter structs, listed in ow_ids *)
       apply (OW.dp_ok_ext ge m m'); [ | exact Cdp ].
       intros p b Hp Hs.
@@ -1095,7 +1095,7 @@ Section LINK.
     assert (Hcl : cl_rel G m i).
     { apply (call_cl m _ _ t i vres Hev). intros v [<- | []].
       exists save_file._gSIEventMesgQueue, bq. split; [ exact Hq | reflexivity ]. }
-    pose proof Hphi as (_ & _ & _ & _ & _ & _ & _ & Hl).
+    pose proof Hphi as (_ & _ & _ & _ & _ & _ & Hl).
     split; [ | split ].
     - apply (LevelKeep.lvl_keeps_core lp bm Hbm_sym srd_gvars
                (avoid_of srd_gvars core_ids ltac:(vmr)) ltac:(vmr) m i Hphi Hfx Hcl
@@ -1117,7 +1117,7 @@ Section LINK.
   Proof.
     intros i m0 Hof Hphi HP Hr.
     pose proof (NoAImpliesNoFlyTwelve.Hspawn lp H12 bm bc oc0 Hbm_sym Hbc_sym Hoc0) as Hsp.
-    pose proof Hphi as (_ & _ & _ & _ & Hf & _ & _ & Hl).
+    pose proof Hphi as (_ & _ & _ & Hf & _ & _ & Hl).
     pose proof Hl as (_ & _ & _ & Hcw & _).
     destruct (PollFlank.poll_ok_foot lp H12 Hfloor Hsq bm bc oc0 SafeB HSafeB_syms Hsp i m0 Hof Hf Hcw HP Hr)
       as ((Hof' & HU & Hcw') & U).

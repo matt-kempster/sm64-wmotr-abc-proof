@@ -65,7 +65,7 @@ Section MR.
 
   Lemma at_ : forall m, fworld lp bm m -> coll_slots bm m -> exists km, AT km m.
   Proof.
-    intros m (_ & _ & _ & _ & _ & (_ & (d & F) & _) & _) (Hs & _).
+    intros m (_ & _ & _ & _ & (_ & (d & F) & _) & _) (Hs & _).
     pose proof (ff_Lo _ _ _ _ F) as Lo. pose proof (ff_Spool _ _ _ _ F) as Sp.
     pose proof (ff_Cd _ _ _ _ F) as Cd. rewrite Hpb in Sp. injection Sp as Ep. rewrite <- Ep in *.
     destruct (Hs _ _ Lo) as ((km & Hkm & Eo) & Hl). rewrite Eo in *. exists km.
@@ -78,11 +78,11 @@ Section MR.
   Qed.
 
   Lemma w_gn : forall m, fworld lp bm m -> Ple (Genv.genv_next ge) (Mem.nextblock m).
-  Proof. intros m (_ & _ & _ & _ & _ & (H & _) & _). exact H. Qed.
+  Proof. intros m (_ & _ & _ & _ & (H & _) & _). exact H. Qed.
   Lemma w_ww : forall m, fworld lp bm m -> wmotr_world bm m.
   Proof. intros m (_ & H & _). exact H. Qed.
   Lemma w_lvl : forall m, fworld lp bm m -> lvl_w ge m.
-  Proof. intros m (_ & _ & _ & _ & _ & _ & _ & _ & H). exact H. Qed.
+  Proof. intros m (_ & _ & _ & _ & _ & _ & _ & H). exact H. Qed.
   Lemma w_act : forall m, fworld lp bm m -> action_sat R_noA m bm.
   Proof. intros m (H & _). exact H. Qed.
   Lemma w_held : forall m, fworld lp bm m -> Mem.load Mint32 m bm 124 = Some Vnullptr.

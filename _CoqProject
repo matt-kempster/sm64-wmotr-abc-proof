@@ -457,6 +457,7 @@ proofs/Interp/SymExec2.v
 proofs/Interp/SymJoin.v
 # GOAL 2 value-walk slice (UNWIRED): SymExec on the real apply_gravity -> catalog gravity
 proofs/WMotRRequiresA/Unwired/GravitySlice.v
+proofs/WMotRRequiresA/Unwired/RangeKeep.v
 proofs/WMotRRequiresA/ObjInv.v
 proofs/WMotRRequiresA/ObjVmSwap.v
 proofs/WMotRRequiresA/NewKeep.v

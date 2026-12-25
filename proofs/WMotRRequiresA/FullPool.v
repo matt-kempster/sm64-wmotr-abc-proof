@@ -107,8 +107,8 @@ Section VICTIM.
   (* no listed surface names the victim *)
   Theorem victim_surf : SpawnOw.no_surf_at ge pool m k.
   Proof.
-    intros P id bp z hd l0 o HP G1 G2 Hin Hs L W Hl Ho E.
-    exact (v_nsp (proj2 (OW.ow_cls _ _ _ _ _ _ _ _ _ _ _ _ C) P id bp z hd l0 o k HP G1 G2 Hin Hs L W Hl Ho Hk E)).
+    intros P no so id bp z hd l0 o HP G1 G2 Hin Hs L W Hl Ho E.
+    exact (v_nsp (proj2 (OW.ow_cls _ _ _ _ _ _ _ _ _ _ _ _ C) P no so id bp z hd l0 o k HP G1 G2 Hin Hs L W Hl Ho Hk E)).
   Qed.
 
   (* it is not the pole / cannon Mario is on *)

@@ -248,20 +248,16 @@ Section CR.
       unfold ObjWorld.surf_gids, FloorList.part_ids in Hin; cbn [In] in Hin.
       unfold PollKeep.ow_ids.
       destruct Hin as [<- | [<- | [<- | [<- | []]]]]; cbn [In]; repeat (first [ left; reflexivity | right ]). }
-    assert (K2 : forall P, Ple (Genv.genv_next G) P ->
-       ObjWorld.gcell G surface_load._sSurfacePool Mint32 (Vptr P (Ptrofs.repr ObjWorld.SP_OFF)) m ->
-       ObjWorld.gcell G surface_load._sSurfaceNodePool Mint32 (Vptr P (Ptrofs.repr ObjWorld.NP_OFF)) m ->
-       forall ch z, (ObjWorld.NP_OFF <= z /\ z + size_chunk ch <= ObjWorld.NP_END)
-                    \/ (ObjWorld.SP_OFF <= z /\ z + size_chunk ch <= ObjWorld.SP_END) ->
+    assert (K2 : forall P no so, Ple (Genv.genv_next G) P ->
+       ObjWorld.gcell G surface_load._sSurfacePool Mint32 (Vptr P so) m ->
+       ObjWorld.gcell G surface_load._sSurfaceNodePool Mint32 (Vptr P no) m ->
+       forall ch z, ObjWorld.pool_rng no so ch z ->
        Mem.load ch m' P z = Mem.load ch m P z).
-    { intros P HP (bs1 & Hs1 & L1) (bs2 & Hs2 & L2) ch z Hz.
-      pose proof (R3 surface_load._sSurfacePool 110400 bs1 P (Ptrofs.repr ObjWorld.SP_OFF)
+    { intros P no so HP (bs1 & Hs1 & L1) (bs2 & Hs2 & L2) ch z Hz.
+      pose proof (R3 surface_load._sSurfacePool 110400 bs1 P so
                     (or_introl eq_refl) Hs1 L1) as R1.
-      pose proof (R3 surface_load._sSurfaceNodePool 56000 bs2 P (Ptrofs.repr ObjWorld.NP_OFF)
+      pose proof (R3 surface_load._sSurfaceNodePool 56000 bs2 P no
                     (or_intror (or_introl eq_refl)) Hs2 L2) as R2.
-      assert (U1 : Ptrofs.unsigned (Ptrofs.repr ObjWorld.SP_OFF) = ObjWorld.SP_OFF) by reflexivity.
-      assert (U2 : Ptrofs.unsigned (Ptrofs.repr ObjWorld.NP_OFF) = ObjWorld.NP_OFF) by reflexivity.
-      rewrite U1 in R1. rewrite U2 in R2.
       apply (ld_keep _ m m' P ch z PKm U). intros i Hi.
       intros [(g & _ & Hg) | [(g & _ & Hg) | [(Eb & Hr) | (x & c & _ & Hg & _)]]].
       + exact (Plt_strict _ (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hg) HP)).
@@ -269,7 +265,7 @@ Section CR.
       + subst P.
         destruct R1 as [R1 | R1]; [ exact (R1 eq_refl) | ].
         destruct R2 as [R2 | R2]; [ exact (R2 eq_refl) | ].
-        unfold ObjWorld.NP_END, ObjWorld.SP_END, ObjWorld.NP_OFF, ObjWorld.SP_OFF, ObjWorld.NP_CAP,
+        unfold ObjWorld.pool_rng, ObjWorld.NP_SPAN, ObjWorld.SP_SPAN, ObjWorld.NP_CAP,
           ObjWorld.SP_CAP, ObjWorld.SNODE_SZ, ObjWorld.SURF_SZ, cf_SZ in *.
         lia.
       + exact (Plt_strict _ (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hg) HP)). }

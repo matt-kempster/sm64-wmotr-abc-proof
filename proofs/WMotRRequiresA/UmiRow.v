@@ -235,22 +235,6 @@ Proof.
   destruct Cf as [E | (b & o & E & _ & _ & N & _)]; [discriminate E |]. injection E as <- _. exact N.
 Qed.
 
-Lemma ux_anim : anim_apart lp bm m -> anim_apart lp bm m'.
-Proof.
-  intros Han ab bt ot Hs Hl.
-  assert (Eab : ab = fw_ab d) by (pose proof (ff_S5 _ _ _ _ F); congruence). subst ab.
-  rewrite Kab in Hl. pose proof (ff_Lb _ _ _ _ F) as Lb. change Mptr with Mint32 in Hl.
-  destruct (Han _ bt ot Hs Hl) as (A1 & A2).
-  rewrite Hl in Lb. injection Lb as -> _. split.
-  - intros off sb so Hoff Hl'. destruct Hoff as [-> | [-> | ->]].
-    + rewrite KM in Hl' by reflexivity. exact (A1 WALL_OFF sb so (or_introl eq_refl) Hl').
-    + intros <-. exact (CLn _ _ Hl' (ffw_rl_bt bm d)).
-    + intros <-. exact (new_floor _ _ Hl' (ffw_rl_bt bm d)).
-  - intros mb mo i cb co Hl' Hi Hl2. rewrite KM in Hl' by reflexivity.
-    assert (Hl0 := Hl'). rewrite OBJ in Hl0. injection Hl0 as <- <-. rewrite KO in Hl2.
-    exact (A2 bo oo i cb co Hl' Hi Hl2).
-Qed.
-
 Lemma ux_mobj : mobj_apart bm m -> mobj_apart bm m'.
 Proof.
   intros Hmo mb mo Hl. rewrite KM in Hl by reflexivity.
@@ -356,9 +340,9 @@ Qed.
 
 Theorem ux_fworld : fworld lp bm m -> fworld lp bm m'.
 Proof.
-  intros (Ha & Hw & Han & Hmo & Hd & Hf & Hu & Haw & Hl).
+  intros (Ha & Hw & Hmo & Hd & Hf & Hu & Haw & Hl).
   split; [intros v Hl'; apply Ha; rewrite KM in Hl' by reflexivity; exact Hl' |].
-  split; [exact (ux_world Hw) |]. split; [exact (ux_anim Han) |]. split; [exact (ux_mobj Hmo) |].
+  split; [exact (ux_world Hw) |]. split; [exact (ux_mobj Hmo) |].
   split; [rewrite ux_adown; exact Hd |]. split; [exact ux_ffw |]. split; [exact (ux_used Hu) |].
   split; [exact (ux_anim_w Haw) |]. exact (ux_lvl Haw Hl).
 Qed.
@@ -493,7 +477,7 @@ Theorem umi_row_sq : forall fd v, resolves lp mario._update_mario_inputs fd ->
 Proof.
   intros fd v Hr m t m' vr c Hok Hw SQ (Hgv & _) Hok' Hc Hb Hev.
   pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_mario lp H12) UmiFoot.dm_umi Hr) as ->.
-  pose proof Hw as (_ & HWd & _ & _ & Had & Hf & _ & HAW & HL).
+  pose proof Hw as (_ & HWd & _ & Had & Hf & _ & HAW & HL).
   pose proof Hf as (Hgn & (d & F) & FD).
   assert (Hbm : Genv.find_symbol ge level_update._gMarioStates = Some bm).
   { destruct HAW as (? & ? & ? & ? & ? & ? & ? & ? & ? & B & _). do 20 (destruct B as (_ & B)). exact B. }

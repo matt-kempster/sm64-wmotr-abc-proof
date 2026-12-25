@@ -115,19 +115,19 @@ Qed.
 
 (* a node-pool walk is a well-formed list off any block but the pool's (the
    block is allocated as soon as the walk reads it) *)
-Lemma swalk_wf : forall (g m : mem) (A : block -> Prop) P, ~ A P ->
+Lemma swalk_wf : forall (g m : mem) (A : block -> Prop) P no, ~ A P ->
   (forall ch z v, Mem.load ch g P z = Some v -> Mem.load ch m P z = Some v) ->
-  forall f v l, OW.swalk P g f v = Some l -> wf_list m A v.
+  forall f v l, OW.swalk P no g f v = Some l -> wf_list m A v.
 Proof.
-  intros g m A P Na K f. induction f as [| f IH]; intros v l H; [ discriminate H | ].
+  intros g m A P no Na K f. induction f as [| f IH]; intros v l H; [ discriminate H | ].
   cbn [OW.swalk] in H. destruct v as [ | i | | | | b o ]; try discriminate H.
   - destruct (Int.eq i Int.zero) eqn:E; [ | discriminate H ]. apply Int.same_if_eq in E. subst i. constructor.
   - destruct (Pos.eqb b P) eqn:Eb; [ | discriminate H ]. apply Pos.eqb_eq in Eb. subst b.
-    destruct (OW.in_np (Ptrofs.unsigned o)); [ cbn [andb] in H | discriminate H ].
+    destruct (OW.in_np no (Ptrofs.unsigned o)); [ cbn [andb] in H | discriminate H ].
     rewrite !CM.load_eq in H.
     destruct (Mem.load Mint32 g P (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr SN_SURF)))); [ | discriminate H ].
     destruct (Mem.load Mint32 g P (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr SN_NEXT)))) as [nx |] eqn:L2; [ | discriminate H ].
-    destruct (OW.swalk P g f nx) as [l' |] eqn:Hw; [ | discriminate H ].
+    destruct (OW.swalk P no g f nx) as [l' |] eqn:Hw; [ | discriminate H ].
     apply K in L2.
     apply wf_cons with nx; [ | exact Na | exact L2 | exact (IH nx l' Hw) ].
     destruct (Mem.load_valid_access _ _ _ _ _ L2) as (Rp & _).
@@ -257,11 +257,11 @@ Section RK.
       rewrite forallb_forall in A. specialize (A id Hin). apply andb_prop in A as [A1 A2].
       apply negb_true_iff in A1, A2. exact (conj A1 A2). }
     rewrite (sym_ld g0 m id bp HP U Hs (proj1 N) (proj2 N)) in Hl.
-    destruct (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & HPn & _ & _ & W).
+    destruct (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no & so & HPn & _ & _ & _ & W).
     destruct (W id bp _ hd Hin Hs Hl) as (l & Hw & _).
     assert (NG : forall id' b, Genv.find_symbol G id' = Some b -> P <> b).
     { intros id' b Hs' ->. pose proof (Genv.genv_symb_range _ _ Hs') as R. unfold Plt, Ple in *. lia. }
-    apply (swalk_wf g0 m (is_static G) P) with (f := OW.SFUEL) (l := l); [ | | exact Hw ].
+    apply (swalk_wf g0 m (is_static G) P no) with (f := OW.SFUEL) (l := l); [ | | exact Hw ].
     - intros (id' & _ & Hs'). exact (NG id' P Hs' eq_refl).
     - intros ch z v L. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ | exact L ].
       intros i _. split; [ split; [ exact (NG _ _ Hbcc) | intros (E & _); exact (NG _ _ Hpool E) ] | ].

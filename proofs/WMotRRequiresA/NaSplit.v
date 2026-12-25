@@ -728,7 +728,7 @@ Section NA.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_mario lp H12) dm_health Hr) as ->.
     intros m t m' vr c Hok Hw (Hgv & _) Hok' Hc Hb Hev.
     pose proof (marg_of_gms v m Hok Hgv) as Hmarg.
-    pose proof Hw as (_ & _ & _ & _ & _ & Hf & _ & Haw & _).
+    pose proof Hw as (_ & _ & _ & _ & Hf & _ & Haw & _).
     pose proof Hf as (Hgn & EX & _).
     ffw_unpack EX.
     assert (HQ : Qrel bm bsr bsrc m m').
@@ -948,7 +948,7 @@ Section NA.
     fworld lp bm m' /\ read_cells bm m' c.
   Proof.
     intros f v m t m' vr c bbs bpc Hw Hmarg Hc SBS SP NB1 NB2 Hev HQ.
-    pose proof Hw as (_ & _ & _ & _ & _ & Hf & _ & _ & _).
+    pose proof Hw as (_ & _ & _ & _ & Hf & _ & _ & _).
     assert (LD : forall ch b z, b <> bbs -> b <> bpc -> (b <> bm \/ hz z (size_chunk ch)) ->
                Mem.load ch m' b z = Mem.load ch m b z).
     { intros ch b z N1 N2 Hz. apply (Q2_load _ _ _ HQ). intros j Hi.
@@ -978,7 +978,7 @@ Section NA.
 
   Ltac ffw_open Hw :=
     let Hf := fresh "Hf" in let Haw := fresh "Haw" in
-    pose proof Hw as (_ & _ & _ & _ & _ & Hf & _ & Haw & _);
+    pose proof Hw as (_ & _ & _ & _ & Hf & _ & Haw & _);
     pose proof Hf as (Hgn & EX & _);
     ffw_unpack EX;
     pose proof Haw as (ab' & bga & bauc & btab & otab & bt' & ot' & mb' & mo' & B & _);
@@ -1755,7 +1755,7 @@ Section NA.
       assert (g = mario._gBodyStates) by (eapply Genv.genv_vars_inj; [exact Hg | exact SBS]).
       subst g. refine (not_in_ids _ LsContract.ls_ids _ Hin). vm_compute. reflexivity. }
     assert (AI0 : AudioInv.AudioInv ge m).
-    { apply AudioInv.aud_w_eq. pose proof Hw as (_ & _ & _ & _ & _ & _ & _ & _ & HLW).
+    { apply AudioInv.aud_w_eq. pose proof Hw as (_ & _ & _ & _ & _ & _ & _ & HLW).
       exact (lvl_w_aud ge m HLW). }
     assert (HQH : (Q2 (HitboxFrame.K2 lp bm bbs bo oo) m m' /\ HitboxFrame.HH bo oo m') /\ AudioInv.AudioInv ge m')
       by (eapply HitboxFrame.hitbox_hh_ai; eassumption).
@@ -1799,7 +1799,7 @@ Section NA.
     assert (HWW : warp_w ge m').
     { assert (XN : forallb (fun id => negb (existsb (Pos.eqb id) HoleX.warp_ids)) CapAudio.cap_ids = true)
         by (vm_compute; reflexivity).
-      pose proof Hw as (_ & _ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
+      pose proof Hw as (_ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
       eapply HoleX.hx_warp_nw with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := bo) (oo0 := oo)
                                    (ow := 56) (wl := 0); eassumption. }
     split; [eapply HoleX.hx_fworld with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := bo) (oo0 := oo)
@@ -1848,7 +1848,7 @@ Section NA.
     destruct (SfRow.sf_shape lp H12 bm v m t m' vr Hmarg HWorld Hev) as [-> | (t1 & vr1 & Hcdb)].
     { split; [| intros Hsl; exact Hsl]. split; [exact Hw |]. split; [exists c; split; [exact Hc | apply rt_refl] | exact Hxp]. }
     ffw_open Hw.
-    pose proof Hw as (_ & _ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
+    pose proof Hw as (_ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
     assert (AI0 : AudioInv.AudioInv ge m) by (apply AudioInv.aud_w_eq; exact (lvl_w_aud ge m HLW9)).
     assert (WW0 : warp_w ge m) by exact (proj1 (proj2 (proj2 HLW9))).
     destruct (SfRow.cdb_keep lp H12 bm Hbm0 m t1 m' vr1 Hcdb AI0 WW0) as (HQ & AI1 & HWW).

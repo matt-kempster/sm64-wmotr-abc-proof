@@ -320,7 +320,7 @@ Section LINK.
     let Hcl := fresh "Hcl" in
     assert (Hcl : cl_rel G _ _)
       by (destruct Hc as (t & vres & Hev); apply (PollKeep.call_cl lp _ _ _ t _ vres Hev); intros v []);
-    pose proof Hphi as (_ & _ & _ & _ & _ & _ & _ & Hl);
+    pose proof Hphi as (_ & _ & _ & _ & _ & _ & Hl);
     split; [ exact Hof' | split; [ | split ] ];
     [ apply (LevelKeep.lvl_keeps_core lp bm Hbm_sym FP
                (avoid_of FP core_ids ltac:(vmr)) ltac:(vmr) _ _ Hphi Hfx Hcl

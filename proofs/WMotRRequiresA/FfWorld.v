@@ -1379,19 +1379,20 @@ Definition cam_pools : list (ident * Z) :=
   [(surface_load._sSurfacePool, 110400); (surface_load._sSurfaceNodePool, 56000)].
 
 (* R3' THE CAMERA IS APART FROM THE SPAWN-INFO CELLS (2026-11-03).  The
-   SpawnInfo behaviorArg cells (ObjWorld.SI_OFFS, the absolute offsets in the
-   main-pool block P that ObjWorld.resp_ok names as respawnInfo targets) are
+   SpawnInfo behaviorArg cells (ObjWorld.SI_DS, by their distance below the
+   node pool, the cells ObjWorld.resp_ok names as respawnInfo targets) are
    level-pool allocations of their own, as is the Camera (create_camera's
    alloc_only_pool_alloc); in the game they never overlap.  In the model
    the main pool is one block, so nothing kept the Camera's 108 bytes off
    those cells, and unload_deactivated_objects' respawn OR (|= 0xFF00 into
    a cell) could rewrite a Camera field.  StartSat proves it on the witness
    (StartTerrain.pin_chk). *)
-Definition CAM_SI : list Z := [2364; 2444; 2476; 2508; 2540; 2572; 2604; 2636].
+Definition CAM_SI : list Z := [308; 228; 196; 164; 132; 100; 68; 36].
 Definition cam_si (G : genv) (m : mem) (cb : block) (co : ptrofs) : Prop :=
-  forall bs bp op, Genv.find_symbol G surface_load._sSurfacePool = Some bs ->
+  forall bs bp op, Genv.find_symbol G surface_load._sSurfaceNodePool = Some bs ->
     Mem.load Mint32 m bs 0 = Some (Vptr bp op) ->
-    bp <> cb \/ forall s, In s CAM_SI -> s + 4 <= Ptrofs.unsigned co \/ Ptrofs.unsigned co + CAM_SZ <= s.
+    bp <> cb \/ forall s, In s CAM_SI ->
+      Ptrofs.unsigned op - s + 4 <= Ptrofs.unsigned co \/ Ptrofs.unsigned co + CAM_SZ <= Ptrofs.unsigned op - s.
 
 Definition cam_w (G : genv) (m : mem) : Prop :=
   (forall b, Genv.find_symbol G camera._sObjectCutscene = Some b ->
@@ -1712,7 +1713,7 @@ Proof.
       rewrite (US bs Mint32 0 (cam_sym_of G _ bs Hid Hs)) in Hl.
       exact (R3 id k bs bp op Hin Hs Hl).
     + intros bs bp op Hs Hl.
-      rewrite (US bs Mint32 0 (cam_sym_of G surface_load._sSurfacePool bs ltac:(cam_in) Hs)) in Hl.
+      rewrite (US bs Mint32 0 (cam_sym_of G surface_load._sSurfaceNodePool bs ltac:(cam_in) Hs)) in Hl.
       exact (RS bs bp op Hs Hl).
   - split; [ | split ].
     + intros b Hs bb oo Hl.

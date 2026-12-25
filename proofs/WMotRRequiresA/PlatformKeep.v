@@ -278,7 +278,7 @@ Section Phi.
     phiw lp bm m'.
   Proof.
     intros m m' Hphi Hc Hst RSA.
-    pose proof Hphi as (_ & _ & _ & _ & Hf & _ & Haw & _).
+    pose proof Hphi as (_ & _ & _ & Hf & _ & Haw & _).
     pose proof Haw as (ab & bga & bauc & btab & otab & bt & ot & mb & mo & B & _).
     pose proof B as (_ & _ & _ & _ & _ & Lmo & _ & _ & _ & _ & _ & (_ & RG) & _).
     pose proof Hf as (Hgn & EX & _).

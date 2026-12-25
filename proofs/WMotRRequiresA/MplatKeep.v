@@ -51,20 +51,20 @@ Module OLP := object_list_processor.
 (* ---------------------------------------------------------------------- *)
 
 (* a partition list the surface clause walks is a well-formed list *)
-Lemma swalk_wf : forall P m (A : block -> Prop), Mem.valid_block m P -> ~ A P ->
-  forall f hd l, OW.swalk P m f hd = Some l -> wf_list m A hd.
+Lemma swalk_wf : forall P no m (A : block -> Prop), Mem.valid_block m P -> ~ A P ->
+  forall f hd l, OW.swalk P no m f hd = Some l -> wf_list m A hd.
 Proof.
-  intros P m A Hv Ha. induction f as [| f IH]; intros hd l Hw; [ discriminate Hw | ].
+  intros P no m A Hv Ha. induction f as [| f IH]; intros hd l Hw; [ discriminate Hw | ].
   cbn [OW.swalk] in Hw. destruct hd; try discriminate Hw.
   - destruct (Int.eq i Int.zero) eqn:E; [ | discriminate Hw ].
     apply Int.same_if_eq in E. subst i. constructor.
-  - destruct (Pos.eqb b P && OW.in_np (Ptrofs.unsigned i)) eqn:E; [ | discriminate Hw ].
+  - destruct (Pos.eqb b P && OW.in_np no (Ptrofs.unsigned i)) eqn:E; [ | discriminate Hw ].
     apply andb_prop in E as [E _]. apply Pos.eqb_eq in E. subst b.
     rewrite !OW.CM.load_eq in Hw.
     destruct (Mem.load Mint32 m P (Ptrofs.unsigned (Ptrofs.add i (Ptrofs.repr SN_SURF)))); [ | discriminate Hw ].
     destruct (Mem.load Mint32 m P (Ptrofs.unsigned (Ptrofs.add i (Ptrofs.repr SN_NEXT)))) as [nx |] eqn:Ln;
       [ | discriminate Hw ].
-    destruct (OW.swalk P m f nx) as [l' |] eqn:Hw'; [ | discriminate Hw ].
+    destruct (OW.swalk P no m f nx) as [l' |] eqn:Hw'; [ | discriminate Hw ].
     eapply wf_cons; [ exact Hv | exact Ha | cbn [Mem.loadv]; exact Ln | exact (IH _ _ Hw') ].
 Qed.
 
@@ -166,20 +166,20 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma uc_ffl : uchk camera_safe_syms ff_ut [] ([kS; kN; kN; kN; kL], kS, false) SC.f_find_floor_from_list = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Lemma swalk_wf2 : forall P m (A : block -> Prop), (Mem.valid_block m P -> ~ A P) ->
-  forall f hd l, OW.swalk P m f hd = Some l -> wf_list m A hd.
+Lemma swalk_wf2 : forall P no m (A : block -> Prop), (Mem.valid_block m P -> ~ A P) ->
+  forall f hd l, OW.swalk P no m f hd = Some l -> wf_list m A hd.
 Proof.
-  intros P m A Ha. induction f as [| f IH]; intros hd l Hw; [ discriminate Hw | ].
+  intros P no m A Ha. induction f as [| f IH]; intros hd l Hw; [ discriminate Hw | ].
   cbn [OW.swalk] in Hw. destruct hd; try discriminate Hw.
   - destruct (Int.eq i Int.zero) eqn:E; [ | discriminate Hw ].
     apply Int.same_if_eq in E. subst i. constructor.
-  - destruct (Pos.eqb b P && OW.in_np (Ptrofs.unsigned i)) eqn:E; [ | discriminate Hw ].
+  - destruct (Pos.eqb b P && OW.in_np no (Ptrofs.unsigned i)) eqn:E; [ | discriminate Hw ].
     apply andb_prop in E as [E _]. apply Pos.eqb_eq in E. subst b.
     rewrite !OW.CM.load_eq in Hw.
     destruct (Mem.load Mint32 m P (Ptrofs.unsigned (Ptrofs.add i (Ptrofs.repr SN_SURF)))); [ | discriminate Hw ].
     destruct (Mem.load Mint32 m P (Ptrofs.unsigned (Ptrofs.add i (Ptrofs.repr SN_NEXT)))) as [nx |] eqn:Ln;
       [ | discriminate Hw ].
-    destruct (OW.swalk P m f nx) as [l' |] eqn:Hw'; [ | discriminate Hw ].
+    destruct (OW.swalk P no m f nx) as [l' |] eqn:Hw'; [ | discriminate Hw ].
     assert (Hv : Mem.valid_block m P).
     { apply Mem.load_valid_access in Ln. eapply Mem.valid_access_valid_block.
       eapply Mem.valid_access_implies; [ exact Ln | constructor ]. }
@@ -353,7 +353,7 @@ Section MK.
     assert (H0 : (0 < OW.NLIST)%nat) by (unfold OW.NLIST; lia).
     destruct (ObjLoop.ring_i_spec _ _ _ _ _ (ObjLoop.rings_nth _ _ _ _ Cr 0 H0)) as (_ & Hall).
     destruct (Hall k Hk) as (Rk & _).
-    pose proof (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & HP & _ & _ & SW).
+    pose proof (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no & spo & HP & _ & _ & _ & SW).
     pose proof Hok as (Hvb & _ & HM).
     pose proof (mwf_real_nextbound lp bm bc oc0 SafeB m HM) as Hgn.
     assert (Gv : forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m b)
@@ -411,7 +411,7 @@ Section MK.
     assert (VbF1 : Mem.valid_block m1 bF)
       by exact (Mem.valid_block_alloc _ _ _ _ _ A2 _ (Mem.valid_new_block _ _ _ _ _ A1)).
     assert (PHm : forall hd, part_head G m1 hd ->
-              exists l, OW.swalk P m OW.SFUEL hd = Some l /\ Forall (OW.surf_obj_at P pool m) l).
+              exists l, OW.swalk P no m OW.SFUEL hd = Some l /\ Forall (OW.surf_obj_at P spo pool m) l).
     { intros hd (id & bp & o & Hin & Hs & Ld). cbn [Mem.loadv] in Ld.
       rewrite (L1 _ _ _ (Gv _ _ Hs)) in Ld. exact (SW id bp _ hd Hin Hs Ld). }
     assert (NsP : ~ is_static G P)
@@ -420,7 +420,7 @@ Section MK.
       by (intros Hv [Hs | E]; [ exact (NsP Hs) | rewrite E in Hv; exact (FbF Hv) ]).
     assert (Hwf : forall hd, part_head G m1 hd -> wf_list m1 avoid hd).
     { intros hd PH. destruct (PHm hd PH) as (l & Hw & _).
-      apply (wf_list_move m m1 avoid avoid hd (swalk_wf2 P m avoid PnS _ _ _ Hw) V1 L1).
+      apply (wf_list_move m m1 avoid avoid hd (swalk_wf2 P no m avoid PnS _ _ _ Hw) V1 L1).
       intros b _ H. exact H. }
     assert (Hpart : forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
               Mem.valid_block m1 bp /\ ~ avoid bp).
@@ -463,15 +463,15 @@ Section MK.
       assert (Efl : flr = Vptr sb so) by (destruct flr; cbv [Val.load_result Archi.ptr64] in Lf'; congruence). subst flr.
       destruct Hfl as [Ez | (hd & PH & OL)]; [ discriminate Ez | ].
       destruct (PHm hd PH) as (l & Hw & Fa).
-      assert (Wm : wf_list m avoid hd) by exact (swalk_wf2 P m avoid PnS _ _ _ Hw).
+      assert (Wm : wf_list m avoid hd) by exact (swalk_wf2 P no m avoid PnS _ _ _ Hw).
       assert (UA : Mem.unchanged_on (keep m avoid) m m1)
         by exact (Mem.unchanged_on_trans _ _ _ _ (Mem.alloc_unchanged_on _ _ _ _ _ _ A1)
                     (Mem.alloc_unchanged_on _ _ _ _ _ _ A2)).
       pose proof (on_list_back m avoid hd Wm m1 _ UA OL) as OLm.
-      pose proof (OW.swalk_on_list P m hd _ OLm _ _ Hw) as Hin.
+      pose proof (OW.swalk_on_list P no m hd _ OLm _ _ Hw) as Hin.
       rewrite Forall_forall in Fa. destruct (Fa _ Hin) as (o & Eo & Hsp & Hobj).
       injection Eo as <- <-.
-      destruct (OW.in_sp_spec _ Hsp) as (Sp1 & Sp2). pose proof OW.sp_end_small as Sm.
+      destruct (OW.in_sp_spec _ _ Hsp) as (Sp1 & Sp2). pose proof (OW.in_sp_lim _ _ Hsp) as Sm.
       assert (Uo : u (Ptrofs.add so (Ptrofs.repr 44)) = u so + 44).
       { unfold Ptrofs.add. rewrite (Ptrofs.unsigned_repr 44) by (change Ptrofs.max_unsigned with 4294967295; lia).
         apply Ptrofs.unsigned_repr. pose proof (Ptrofs.unsigned_range so).
@@ -586,7 +586,7 @@ Section MK.
     split; [ exact Ok' | ].
     split.
     { (* PhiW: RenderKeep.k_all_w with the written list mp_gvars *)
-      pose proof Hphi as (_ & _ & _ & _ & Hf & _ & Haw & _).
+      pose proof Hphi as (_ & _ & _ & Hf & _ & Haw & _).
       pose proof Haw as (ab & bga & bauc & btab & otab & bt & ot & mb & mo & B & _).
       pose proof B as (_ & _ & _ & _ & _ & Lmo & _).
       pose proof Hf as (Hgn & (dw & FWF) & _).

@@ -167,7 +167,7 @@ Section UP.
     rewrite (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) in R. injection R as ->.
     destruct UnloadRows.dm_bpg as (gd & Hdm).
     destruct (linkorder_resolves_symbol lp SO.prog _ gd (linked12_LO_spawn_object lp H12) Hdm) as (bpg & Hb).
-    pose proof Hphi as (_ & _ & _ & _ & Hf & _ & Haw & Hlvl).
+    pose proof Hphi as (_ & _ & _ & Hf & _ & Haw & Hlvl).
     pose proof (proj1 (AudioInv.aud_w_eq G m) (lvl_w_aud G m Hlvl)) as AI.
     destruct (UnloadSharp.unload_sharp_real lp H12 pool la fl bpg Hp Hl S3 Hb m rs fs i l1 k l2 t m' vr
                 (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C)
