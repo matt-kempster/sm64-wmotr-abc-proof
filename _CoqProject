@@ -585,6 +585,7 @@ proofs/WMotRRequiresA/MvKa.v
 proofs/WMotRRequiresA/MvKb.v
 proofs/WMotRRequiresA/LandTab.v
 proofs/WMotRRequiresA/LandSim.v
+proofs/WMotRRequiresA/MvQs.v
 proofs/WMotRRequiresA/MvFl.v
 proofs/WMotRRequiresA/MvRow.v
 proofs/WMotRRequiresA/StWk.v
