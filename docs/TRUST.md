@@ -24,7 +24,7 @@ without pressing A".*
 |---|---|---|
 | 0.1 | The definition of "no A": **A is neither pressed nor held.** GOAL 2's capstone (since 2026-10-23) states it on **the bytes the controller hardware delivered**: every frame, the PIF reply image `__osContPifRam` after `osContStartReadData` shows `A_BUTTON` (0x8000 of the button word) on no live port, a port whose error bits (`rxLen & 0xC0`) are set being ignored as `osContGetReadData` ignores it (`PollFlank.pif_a_real`). The real poll, walked, turns that into `buttonPressed & A_BUTTON` and `buttonDown & A_BUTTON` clear (`AGates.a_used_real`, now a proved conclusion, `PollFlank.poll_ok`; `buttonDown` @16 pinned against the generated `Controller`). GOAL 1's capstone needs only the pressed bit. | Needs a reader check. Holding A counts as using it (ABC's "0.5x" press, `game_init.c:544`). The held bit is load-bearing: with A held and never pressed, `act_punching`/`act_move_punching` enter `ACT_JUMP_KICK` (not in the no-A whitelist) and the wing cap flutters (`mario_step.c:566`). Details: [row 0.1 in detail](#row-01-in-detail). |
 | 0.2 | The definition of "flying" (`Flying.v`: `ACT_FLYING`, `ACT_FLYING_TRIPLE_JUMP`; the invariant set also has `ACT_SHOT_FROM_CANNON`) | Constants read from the generated AST. |
-| 0.3 | "Collect the star" = the red-coin star spawns and is touched. The GOAL-2 height bound must imply you can't | **Height form stated** (`WMotRRequiresA/HeightFrame.v`, `wmotr_noA_height_bound_linked12`): a no-A run keeps `pos[1] ≤ 2796` (`PHI_YMAX` = K + A, `HeightInvariant.v`; K = H* = 2424, the wing-cap box top 2320 + 2·52 (the box is scaled ×2), with the level facts it needs proved from generated level data in `WMotRLevel.v` (0.8); A = 372 from `tools/goal2_budget.py` plus the binary32 rounding allowance). Details: [row 0.3 in detail](#row-03-in-detail). |
+| 0.3 | "Collect the star" = the red-coin star spawns and is touched. The GOAL-2 height bound must imply you can't | **Height form stated; star form stated but CONDITIONAL on open objects rows that carry coin #2** (`wmotr_noA_star_linked12`). Height (`WMotRRequiresA/HeightFrame.v`, `wmotr_noA_height_bound_linked12`): a no-A run keeps `pos[1] ≤ 2796` (`PHI_YMAX` = K + A, `HeightInvariant.v`; K = H* = 2424, the wing-cap box top 2320 + 2·52 (the box is scaled ×2), with the level facts it needs proved from generated level data in `WMotRLevel.v` (0.8); A = 372 from `tools/goal2_budget.py` plus the binary32 rounding allowance). Details: [row 0.3 in detail](#row-03-in-detail). |
 | 0.6 | GOAL 2's height invariant `Phi` and the Mario-frame rows | **Defined** (`HeightInvariant.height_invariant`, design `docs/goal2-phi.md`): `R_noA` action whitelist ∧ `budget_ok` over the cells action, actionState, actionTimer, pos[1], vel[1], floorHeight and `marioObj->gfx.pos[1]` (what OOB recovery restores). Details: [row 0.6 in detail](#row-06-in-detail). |
 | 0.8 | GOAL 2's level data: `wmotr_floor` / `wmotr_pole` / `wmotr_cannon` are WMotR's floors, poles and cannon seats | **Defined from generated/, rows proved** (`WMotRLevel.v`). 2026-10-22: `floor_data` (d) and decoder agreement (a) are PROVED on the memory the real `load_area_terrain` builds (`TerrainRun`, 1352 surfaces); since later that day the GOAL 2 start witness carries it (`StartTerrain`: the loader runs on the `init_mem` image in the real boot order, and `goal2_start_sat` concludes `floor_data` + `static_agree`). Details: [row 0.8 in detail](#row-08-in-detail). |
 | 0.9 | GOAL 2's pos[1] writer census is complete (`YWriterCensus.v`) | **Machine-checked list, trusted edges.** Coq scans every function body of the 12 generated Mario TUs and proves: 31 direct `pos[1]` stores and 21 write-escapes (16 whole-vector arg-0 passes to `vec3f_copy`/`vec3f_set`/`vec3s_to_vec3f`, 5 `&pos[1]` passes to `f32_find_wall_collision`), 52 in all; `pos`'s address never reaches a temp, memory, a condition or a return, and no struct copy covers it. Details: [row 0.9 in detail](#row-09-in-detail). |
@@ -73,12 +73,28 @@ without pressing A".*
   assumptions: the body's one call, `sqrtf` (resolved through the global symbol), leaves memory
   unchanged (a 4.1 row); the linked composite env contains `object_collision.c`'s composites
   verbatim (dischargeable by `SymbolicLinking.linkorder_comp_env_extends`); and Clight expression
-  evaluation is deterministic (`Generic/ClightDeterm.v`, proved). Still missing: composing it into
-  the capstone (Mario's hitbox fields at collision time, coin #2's field values, and "no contact
-  registered ⇒ coin not collected ⇒ no star"). That step also silently assumes **coin #2 never
-  moves**. The one way Mario code moves another object is dropping or throwing a held object
-  (`mario_drop_held_object` sets `heldObj->oPosY = m->pos[1]`, `interaction.c:307`; this is how
-  cloning works).
+  evaluation is deterministic (`Generic/ClightDeterm.v`, proved).
+- **Star form stated 2026-12-24, CONDITIONAL** (`HeightFrame.wmotr_noA_star_linked12`, same premises
+  as the capstone, no new one): at every frame boundary a no-A run reaches, coin #2 is live at
+  (2735, 3140, -3085) with INTERACTED clear, every hidden red-coin star is at action 0 with count
+  < 8, and no listed object is a star (`StarLink.star_out`). It follows from the object world
+  `obj_w`, so **its content sits in the open rows that ask `obj_w` back**, not in the height bound:
+  `native_res_on` at bhvMario@9 (Mario's interactions leave coin #2 alone), bhvRedCoin@10,
+  bhvHiddenRedCoinStar@2 / @5, and `pre_keep` / `post_keep`.
+- **Other stars:** no listed non-Mario object has interact type INTERACT_STAR_OR_KEY (`ow_mario`'s
+  kinds), and none runs a star script (`ow_script`, `star_cut`); also in `star_out`, also resting on
+  the open rows. By reading: the 100-coin star needs a course in 1..15 (WMotR is pinned to 23), and
+  the `!` boxes hold no star.
+- **FOUND 2026-12-24, by reading, NOT repaired:** `obj_w` lets Mario's `collidedObjs` name coin #2's
+  slot, where the real `interact_coin` sets its INTERACTED bit. So bhvMario@9 is FALSE over that
+  phantom state. Repair: carry "no collided entry is coin #2", proved at detection from
+  `mario_coin2_no_contact`. That needs coin #2's `hitboxDownOffset` = 0, which nothing pins yet.
+  Mario's own hitbox (height ≤ 160, down offset 0, y ≤ 2796) is in `obj_w`
+  (`CollWalk.obj_w_mario_hb`).
+- **Coin #2 never moves:** its position is a clause of `obj_w` (`coin2_at`), kept by the proved
+  keepers and asked of the open rows. The one way Mario code moves another object is dropping or
+  throwing a held object (`mario_drop_held_object` sets `heldObj->oPosY = m->pos[1]`,
+  `interaction.c:307`; this is how cloning works).
 - **Machine-checked so far** (`HeldObjCensus.v`, over all 16 generated code TUs): every `heldObj`
   store is NULL except `mario_grab_used_object`'s, which stores `usedObj`; `&heldObj` is never
   taken; its callers are `act_dive`, `act_dive_slide`, `check_water_grab`, `act_picking_up`,
@@ -92,9 +108,9 @@ without pressing A".*
   since 2026-10-24 modulo the debug spawner's guard, which spawns two grabbable objects).
   Informal argument: `init_mario` clears `heldObj`/`usedObj`, grabs need
   `INPUT_INTERACT_OBJ_GRABBABLE` (set only by `interact_grabbable`), and WMotR spawns no grabbable
-  object. So `heldObj` stays NULL and the coin stays at 3140. Also assumed: no object code writes a
-  red coin's position, Mario's hitbox is at most 160, the Mario object's y equals `pos[1]` at
-  collision time, and the star counter starts at 8 − (red coins loaded).
+  object. So `heldObj` stays NULL and the coin stays at 3140. The star counter: `rcount_ok` (in
+  `obj_w`, boot-checked) keeps counter + pending red coins ≤ 8, so it is < 8 while coin #2 is
+  pending; bhvRedCoin@10 and bhvHiddenRedCoinStar@2 / @5 must keep it (open).
 
 ### Row 0.6 in detail
 
@@ -2657,7 +2673,7 @@ without pressing A".*
   block, leaves `m->animList` / `bufTarget` / `marioObj` and the collision partition as ffw says
   (object updates reload WMotR's surfaces), keeps m->input's A bits clear, and keeps floorHeight a
   refresh of y (no WMotR flank moves Mario). The censuses behind the load clauses:
-  `docs/goal2-frame-boundary-scout.md`, `goal2-wmotr-behavior-census.md`. The carries are stated
+  `docs/history/goal2-frame-boundary-scout.md`, `goal2-wmotr-behavior-census.md`. The carries are stated
   *inside* the specs because as separate ∀-rows over every memory matching the load clauses they
   would be false.
 - **Render flank (2026-10-22).** The frame now ends rest ; Mario's render call ; rest, where the
@@ -3935,7 +3951,7 @@ link grows.
   block, the controllers, `gMarioState`, the timer, the handler/knockback tables, the stored
   globals) and contains `sFloorAlignMatrix`. It is one-directional, so it is weaker and the
   capstones are stronger. The real SafeB is the pointer closure of the chase roots, and the row says
-  that closure never reaches those blocks (`docs/p5-safeb-design.md`).
+  that closure never reaches those blocks (`docs/history/p5-safeb-design.md`).
 - **Also found (2026-10-19): the animation list as a SafeB chase root.** Putting `gMarioAnimsBuf` in
   SafeB (the first repair) would let the GOAL-1 SafeB chase stores, which are offset-free, reach the
   list's `dmaTable` / `currentAddr` / `bufTarget` cells, and nothing kept the DMA buffer
