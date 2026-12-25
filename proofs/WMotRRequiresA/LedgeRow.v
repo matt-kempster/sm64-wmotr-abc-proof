@@ -363,7 +363,8 @@ Proof.
     apply (surface_ok_ptr _ _ _ _ Ewf) in HFl. destruct HFl as (fb & fo' & ft & -> & Lt & Int).
     destruct Hf as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]]]].
     - cbn [fact_holds]. rewrite RL. unfold ufF. rewrite ?Pos.eqb_refl. rewrite ZS. exact W.
-    - cbn [fact_holds]. exists inp. rewrite DI. split; [exact Li | exact Ai].
+    - cbn [fact_holds]. exists inp. rewrite DI. split; [exact Li |].
+      exact (inputs_ok_mask bm m inp (fresh_inputs bm m Hfr) Li Ai).
     - apply (WW _ (Vptr fb fo')); [rewrite DI, FF; exact Lf | rewrite ZS; exact Wf].
     - apply (WW _ ar); [rewrite DI, FAr; exact Lar | rewrite ZA; exact War].
     - apply (WW _ (Vptr bsin Ptrofs.zero)).

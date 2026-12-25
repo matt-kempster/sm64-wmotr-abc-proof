@@ -96,7 +96,7 @@ Definition kvF : list (positive * Z * memory_chunk * sval) :=
 (* the start facts: AirRun's, the sine table's block, the anim buffer, and
    the entry floor is a WMotR surface off the regions *)
 Definition pc0F : list fact :=
-  [Fuser kW (wargs R0F); Fbits (Sinit RM 2 Mint16unsigned) (Int.repr 2178);
+  [Fuser kW (wargs R0F); Fbits (Sinit RM 2 Mint16unsigned) (Int.repr 3458);
    Fworld (Sinit RM (AirRun.fo g mario._MarioState mario._floor) Mint32) (szs g mario._Surface);
    Fworld (Sinit RM (AirRun.fo g mario._MarioState mario._area) Mint32) (szs g mario._Area);
    Fworld (Sptr RSIN Ptrofs.zero) Ptrofs.modulus;

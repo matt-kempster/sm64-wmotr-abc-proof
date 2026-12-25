@@ -82,8 +82,7 @@
 (*     check_kick_or_punch_wall stay assumed (na_open_rows).               *)
 (*   - mario_execute_stationary_action, _object_action, _cutscene_action    *)
 (*     (2026-12-24, StatSplit.sta_row / obj_row / cut_row): the same, and   *)
-(*     check_for_instant_quicksand is proved; the phantom input bits of     *)
-(*     the three groups are one row (StatSplit.grp_phantom_rows).           *)
+(*     check_for_instant_quicksand is proved.                               *)
 (* ======================================================================= *)
 
 From Coq Require Import ZArith List Lia Relations.
@@ -577,23 +576,20 @@ Section NA.
   (* ==================================================================== *)
   (* since 2026-12-24 the moving dispatcher is PROVED (MovSplit.mov_row) from
      its cancels call and one row per live case; what is still assumed of it
-     is the next three conjuncts, each a consequence of the old whole row's
+     is the next two conjuncts, each a consequence of the old whole row's
      real content (the handler's own call, at its own label) *)
   Definition na_open_rows : Prop :=
     (forall f fd v, In f na_open -> resolves lp f fd ->
       seg_okR lp bm MWF fd [v] (row_pre lp bm f v) (post_of bm f))
     /\ MovSplit.mov_cancel_row lp bm MWF
-    /\ MovSplit.mov_stomp_row lp bm MWF
     /\ MovSplit.mov_case_rows lp bm MWF
     (* ... and so are the stationary, object and cutscene dispatchers
-       (StatSplit): the first two's cancels calls, one row per live case,
-       and the phantom input bits (0x400, 0x100) of all three in one row *)
+       (StatSplit): the first two's cancels calls, one row per live case *)
     /\ StatSplit.sta_cancel_row lp bm MWF
     /\ StatSplit.obj_cancel_row lp bm MWF
     /\ StatSplit.grp_case_rows lp bm MWF StatSplit.sta_case_list
     /\ StatSplit.grp_case_rows lp bm MWF StatSplit.obj_case_list
     /\ StatSplit.grp_case_rows lp bm MWF StatSplit.cut_case_list
-    /\ StatSplit.grp_phantom_rows lp bm MWF
     (* mario_process_interactions (MpiSplit): three handlers and
        check_kick_or_punch_wall, each at its real body *)
     /\ MpiSplit.mpi_open_rows lp bm MWF
@@ -1968,7 +1964,7 @@ Section NA.
 
   Theorem naFA_of_open : na_open_rows -> seg_call_rows_naFA lp bm MWF.
   Proof.
-    intros (Hop & Hmc & Hms & Hmr & Hsc & Hoc & Hss & Hos & Hcs & Hph & Hmpi & _) f fd v Hin Hna Hnu Hr.
+    intros (Hop & Hmc & Hmr & Hsc & Hoc & Hss & Hos & Hcs & Hmpi & _) f fd v Hin Hna Hnu Hr.
     assert (Hc : In f ema_calls).
     { (* explicit instance: unifying against the computed call list hangs *)
       pose proof (proj2 (in_flat_map (fun o => match o with OCall f => [f] | _ => [] end)
@@ -1994,9 +1990,9 @@ Section NA.
       | exact (hitbox_row fd v Hr)
       | exact (sf_row fd v Hr)
       | exact (sub_row fd v)
-      | exact (MovSplit.mov_row lp H12 bm MWF Hbm Hnoa Hwin Hmovl Hgms Hmc Hms Hmr fd v Hr)
-      | exact (StatSplit.sta_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hstal Hsc Hss Hph fd v Hr)
-      | exact (StatSplit.obj_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hobjl Hoc Hos Hph fd v Hr)
-      | exact (StatSplit.cut_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hcutl Hcs Hph fd v Hr) ].
+      | exact (MovSplit.mov_row lp H12 bm MWF Hbm Hnoa Hwin Hmovl Hgms Hmc Hmr fd v Hr)
+      | exact (StatSplit.sta_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hstal Hsc Hss (StatSplit.grp_phantom_proved lp bm MWF) fd v Hr)
+      | exact (StatSplit.obj_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hobjl Hoc Hos (StatSplit.grp_phantom_proved lp bm MWF) fd v Hr)
+      | exact (StatSplit.cut_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hcutl Hcs (StatSplit.grp_phantom_proved lp bm MWF) fd v Hr) ].
   Qed.
 End NA.

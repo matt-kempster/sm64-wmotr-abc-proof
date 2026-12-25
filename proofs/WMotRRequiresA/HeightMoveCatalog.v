@@ -118,9 +118,12 @@ Definition bsa0 (a : int) (s : Z) : bool := Int.eq a ACT_BUTT_SLIDE_AIR && Z.eqb
    perform_air_step(m, 0)), or a rollout past its launch (state <> 0), or
    butt-slide air at any state (its mode is M_Freefall at every state; the
    summary needs a floor refresh at the entry, which execute_mario_action's
-   update_mario_inputs gives at the dispatch: FrameStage) *)
+   update_mario_inputs gives at the dispatch: FrameStage), or
+   ACT_SPAWN_NO_SPIN_AIRBORNE (6450; a cutscene-group action whose handler
+   runs perform_air_step(m, 0): plain air, M_Air at every state) *)
 Definition pas_entry (a : int) (s : Z) : bool :=
-  air_entry a || (Int.eq a ACT_GROUND_POUND && negb (Z.eqb s 0)) || (is_roll a && negb (Z.eqb s 0))
+  air_entry a || Int.eq a ACT_SPAWN_NO_SPIN_AIRBORNE
+  || (Int.eq a ACT_GROUND_POUND && negb (Z.eqb s 0)) || (is_roll a && negb (Z.eqb s 0))
   || Int.eq a ACT_BUTT_SLIDE_AIR.
 
 Lemma air_pas : forall a s, air_entry a = true -> pas_entry a s = true.
@@ -134,7 +137,9 @@ Proof.
     [| apply Int.same_if_eq in H; subst a; left; reflexivity].
   apply Bool.orb_true_iff in H as [H | H];
     [apply Bool.orb_true_iff in H as [H | H] |].
-  - destruct (air_entry_mode a s H) as [X | X]; auto.
+  - apply Bool.orb_true_iff in H as [H | H];
+      [destruct (air_entry_mode a s H) as [X | X]; auto |].
+    apply Int.same_if_eq in H. subst a. right; left. vm_compute. reflexivity.
   - apply Bool.andb_true_iff in H as [H1 H2]. apply Int.same_if_eq in H1. subst a.
     apply Bool.negb_true_iff in H2.
     right; right. split; [reflexivity |]. split; [apply Z.eqb_neq; exact H2 |]. unfold mode_of_action.
