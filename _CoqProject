@@ -546,6 +546,8 @@ proofs/WMotRRequiresA/MvBr.v
 proofs/WMotRRequiresA/MvTa.v
 proofs/WMotRRequiresA/MvSl.v
 proofs/WMotRRequiresA/MvWk.v
+proofs/WMotRRequiresA/MvKa.v
+proofs/WMotRRequiresA/MvKb.v
 proofs/WMotRRequiresA/MvRow.v
 proofs/WMotRRequiresA/MvCan.v
 proofs/WMotRRequiresA/GpRun.v

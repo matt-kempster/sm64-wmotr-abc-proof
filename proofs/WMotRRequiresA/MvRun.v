@@ -163,17 +163,38 @@ Definition jkJ (acn : Z) (g : genv) (gs : gst) : list fact :=
 Definition c_walk (acn : Z) (g : genv) : xcontract := fun args gs =>
   jx_call g NBF (R0F g) gtabM (kvM acn g) (xcM acn g) (jkI g) (fun _ => true) true 3000 (jkJ acn g) (Some walkh) gs
     (Internal MOV.f_anim_and_audio_for_walk) args.
-Definition xcJ (acn : Z) (g : genv) (id : ident) : option xcontract :=
+Definition xcW (acn : Z) (g : genv) (id : ident) : option xcontract :=
   if Pos.eqb id MOV._anim_and_audio_for_walk then Some (c_walk acn g) else xcM acn g id.
 
-(* j: also join after each statement of the handler (SymJoin), and use c_walk *)
-Definition mv_run (j : bool) (pcx : list fact) (mg : ident -> bool) (acn : Z) (g : genv) (fK : function)
+(* helpers with their real bodies, walked like the handler itself: joined
+   after each statement.  SymExec2 alone joins only at a call's end, so a
+   long helper's independent branches would multiply inside it *)
+Definition jhelp : Type := list (ident * function).
+Definition jfind (js : jhelp) (id : ident) : option function :=
+  option_map snd (find (fun x : ident * function => Pos.eqb (fst x) id) js).
+Definition jhelp_ok (js : jhelp) : Prop := forall id f, In (id, f) js ->
+  forall lp, linked12 lp -> forall fd, sfun_lookup (globalenv lp) id = Some fd -> fd = Internal f.
+Lemma jfind_in : forall js id f, jfind js id = Some f -> In (id, f) js.
+Proof.
+  intros js id f H. unfold jfind in H. destruct (find _ js) as [[i f'] |] eqn:F; [| discriminate H].
+  injection H as ->. apply find_some in F as (I & E). apply Pos.eqb_eq in E. cbn in E. subst i. exact I.
+Qed.
+Definition c_help (mg : ident -> bool) (acn : Z) (g : genv) (f : function) : xcontract := fun args gs =>
+  jx_call g NBF (R0F g) gtabM (kvM acn g) (xcW acn g) (jkI g) mg true 3000 (jkJ acn g) None gs (Internal f) args.
+Definition xcJ (js : jhelp) (mg : ident -> bool) (acn : Z) (g : genv) (id : ident) : option xcontract :=
+  match jfind js id with Some f => Some (c_help mg acn g f) | None => xcW acn g id end.
+
+(* j = Some js: also join after each statement of the handler (SymJoin) and
+   of the helpers js, and use c_walk *)
+Definition mv_run (j : option jhelp) (pcx : list fact) (mg : ident -> bool) (acn : Z) (g : genv) (fK : function)
     : option (list cpath) :=
-  if j then jx_call g NBF (R0F g) gtabM (kvM acn g) (xcJ acn g) (jkI g) mg true 3000 (jkJ acn g) None (g0M pcx g)
+  match j with
+  | Some js => jx_call g NBF (R0F g) gtabM (kvM acn g) (xcJ js mg acn g) (jkI g) mg true 3000 (jkJ acn g) None (g0M pcx g)
               (Internal fK) argsF
-  else sx_call g NBF (R0F g) gtabM (kvM acn g) (xcM acn g) (jkI g) mg true 3000 (g0M pcx g)
-         (Internal fK) argsF.
-Definition mv_walkX (j : bool) (pcx : list fact) (st : bool) (mg : ident -> bool) (acn : Z) (fK : function) : bool :=
+  | None => sx_call g NBF (R0F g) gtabM (kvM acn g) (xcM acn g) (jkI g) mg true 3000 (g0M pcx g)
+         (Internal fK) argsF
+  end.
+Definition mv_walkX (j : option jhelp) (pcx : list fact) (st : bool) (mg : ident -> bool) (acn : Z) (fK : function) : bool :=
   with_ge ge12 false (fun g =>
     match mv_run j pcx mg acn g fK with
     | Some cs => forallb (mvk_okS st acn g) cs
@@ -181,10 +202,10 @@ Definition mv_walkX (j : bool) (pcx : list fact) (st : bool) (mg : ident -> bool
 (* m->actionTimer holds an integer at entry (read_cells) *)
 Definition tmpcx : list fact := [Fbits (Sinit RM 26 Mint16unsigned) Int.zero].
 (* a notation: as a constant, matching it against mv_walkX unfolds the walk *)
-Notation mv_walk := (mv_walkX false tmpcx false).
+Notation mv_walk := (mv_walkX None tmpcx false).
 
 (* several walks in one file, for one run of ge12 (about five minutes) *)
-Definition wk : Type := (bool * (ident -> bool) * Z * function)%type.
+Definition wk : Type := (option jhelp * (ident -> bool) * Z * function)%type.
 Definition mv_walks (l : list wk) : bool :=
   with_ge ge12 false (fun g => forallb (fun w : wk => let '(j, mg, acn, fK) := w in
     match mv_run j tmpcx mg acn g fK with
@@ -220,13 +241,14 @@ Hypothesis Hdma : os_dma_floor.
 Hypothesis Hsq : sqrtf_spec.
 Hypothesis Hsqf : sqrtf_float.
 
-Variable j : bool.
+Variable j : option jhelp.
 Variable mg : ident -> bool.
 Variable acn : Z.
 Variable fK : function.
 Variable pcx : list fact.
 Variable st : bool.
 Hypothesis Hnx : forall f, In f pcx -> fact_nlt NBF f.
+Hypothesis Hjs : forall js, j = Some js -> jhelp_ok js.
 Hypothesis Hwalk : mv_walkX j pcx st mg acn fK = true.
 (* a grounded action at any state, other than ACT_LEDGE_GRAB *)
 Hypothesis Hgnd : forall st, mode_of_action (Int.repr acn) st = M_Ground.
@@ -284,24 +306,43 @@ Proof.
     eexists. split; [exact (in_map _ _ _ I) | exact (CM_M _ _ _ _ _ _ _ _ _ _ _ _ _ _ Lnx MM _ (alias_CM _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (CM_kv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Lnx (incl_appl _ (incl_refl _)) MF _ C)))].
 Qed.
 
-Theorem xcJ_sound : forall (m0 : mem) (gp : meminj),
+Theorem xcW_sound : forall (m0 : mem) (gp : meminj),
   (forall b x, gp b = Some x -> Plt b (Mem.nextblock m0)) ->
   (forall ch b z v, gp b <> None -> Mem.load ch m0 b z = Some v -> val_old gp v) ->
   floor_data G m0 -> Ple (Genv.genv_next G) (Mem.nextblock m0) ->
   forall id k args g cps fd E m vargs t m' vres,
-  xcJ acn G id = Some k -> k args g = Some cps -> sfun_lookup G id = Some fd ->
+  xcW acn G id = Some k -> k args g = Some cps -> sfun_lookup G id = Some fd ->
   MMg G NBF (R0F G) gtabM (kvM acn G) m0 (ufF G m0 gp) gp E m g ->
   Forall2 (fun a v => den G m0 E a = Some v /\ sok NBF (g_nx g) a) args vargs ->
   eval_funcall function_entry2 G m fd vargs t m' vres ->
   exists c, In c cps /\ CM G NBF (R0F G) gtabM (kvM acn G) m0 (ufF G m0 gp) gp E (g_nx g) (g_loc g) m' vres c.
 Proof.
   intros m0 gp GPO MC FD HGN id k args g cps fd E m vargs t m' vres Hx Hk Hl MM HA EV.
-  unfold xcJ in Hx. destruct (Pos.eqb_spec id MOV._anim_and_audio_for_walk) as [-> | _].
+  unfold xcW in Hx. destruct (Pos.eqb_spec id MOV._anim_and_audio_for_walk) as [-> | _].
   - injection Hx as <-.
     pose proof (sfun_res _ _ _ _ (res_link lp _ _ _ (linked12_LO_mov lp H12) dm_walk_mv) Hl) as ->.
     exact (jx_call_sound G NBF (R0F G) gtabM (kvM acn G) (xcM acn G) (jkI G) (fun _ => true) true 3000 (jkJ acn G) (Some walkh)
              m0 (ufF G m0 gp) gp GPO MC (xcM_sound m0 gp GPO MC FD HGN) g _ args cps E m vargs t m' vres Hk MM HA EV).
   - exact (xcM_sound m0 gp GPO MC FD HGN id k args g cps fd E m vargs t m' vres Hx Hk Hl MM HA EV).
+Qed.
+
+Theorem xcJ_sound : forall (js : jhelp), jhelp_ok js -> forall (m0 : mem) (gp : meminj),
+  (forall b x, gp b = Some x -> Plt b (Mem.nextblock m0)) ->
+  (forall ch b z v, gp b <> None -> Mem.load ch m0 b z = Some v -> val_old gp v) ->
+  floor_data G m0 -> Ple (Genv.genv_next G) (Mem.nextblock m0) ->
+  forall id k args g cps fd E m vargs t m' vres,
+  xcJ js mg acn G id = Some k -> k args g = Some cps -> sfun_lookup G id = Some fd ->
+  MMg G NBF (R0F G) gtabM (kvM acn G) m0 (ufF G m0 gp) gp E m g ->
+  Forall2 (fun a v => den G m0 E a = Some v /\ sok NBF (g_nx g) a) args vargs ->
+  eval_funcall function_entry2 G m fd vargs t m' vres ->
+  exists c, In c cps /\ CM G NBF (R0F G) gtabM (kvM acn G) m0 (ufF G m0 gp) gp E (g_nx g) (g_loc g) m' vres c.
+Proof.
+  intros js Hj m0 gp GPO MC FD HGN id k args g cps fd E m vargs t m' vres Hx Hk Hl MM HA EV.
+  unfold xcJ in Hx. destruct (jfind js id) as [f |] eqn:Hf.
+  - injection Hx as <-. pose proof (Hj _ _ (jfind_in _ _ _ Hf) lp H12 _ Hl) as ->.
+    exact (jx_call_sound G NBF (R0F G) gtabM (kvM acn G) (xcW acn G) (jkI G) mg true 3000 (jkJ acn G) None
+             m0 (ufF G m0 gp) gp GPO MC (xcW_sound m0 gp GPO MC FD HGN) g _ args cps E m vargs t m' vres Hk MM HA EV).
+  - exact (xcW_sound m0 gp GPO MC FD HGN id k args g cps fd E m vargs t m' vres Hx Hk Hl MM HA EV).
 Qed.
 
 Lemma mvcheck_lp : exists cs,
@@ -329,9 +370,9 @@ Proof.
     split; [reflexivity |]. cbn [sok nlt g0M g_nx]. split; [unfold Plt, Pos.lt; reflexivity | exact Logic.I]. }
   assert (OUT : exists c, In c cs /\ CM G NBF (R0F G) gtabM (kvM acn G) m0 (ufF G m0 gp) gp E
             (g_nx (g0M pcx G)) (g_loc (g0M pcx G)) m' vres c).
-  { unfold mv_run in RUN. destruct j.
-    - exact (jx_call_sound G NBF (R0F G) gtabM (kvM acn G) (xcJ acn G) (jkI G) mg true 3000 (jkJ acn G) None
-               m0 (ufF G m0 gp) gp GPO MC (xcJ_sound m0 gp GPO MC FD HGN)
+  { unfold mv_run in RUN. destruct j as [js |].
+    - exact (jx_call_sound G NBF (R0F G) gtabM (kvM acn G) (xcJ js mg acn G) (jkI G) mg true 3000 (jkJ acn G) None
+               m0 (ufF G m0 gp) gp GPO MC (xcJ_sound js (Hjs js eq_refl) m0 gp GPO MC FD HGN)
                (g0M pcx G) _ argsF cs E m0 _ t m' vres RUN MM0 ARGS EV).
     - exact (sx_call_sound G NBF (R0F G) gtabM (kvM acn G) (xcM acn G) (jkI G) mg true m0 (ufF G m0 gp) gp
                GPO MC (xcM_sound m0 gp GPO MC FD HGN)

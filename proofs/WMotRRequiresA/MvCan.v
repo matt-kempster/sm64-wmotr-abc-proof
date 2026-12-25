@@ -28,7 +28,7 @@ Definition canpcx : list fact :=
 
 Definition can_walk : bool :=
   with_ge ge12 false (fun g => forallb (fun nf : Z * ident =>
-    match mv_run false canpcx mergeS (fst nf) g MOV.f_check_common_moving_cancels with
+    match mv_run None canpcx mergeS (fst nf) g MOV.f_check_common_moving_cancels with
     | Some cs => forallb (mvk_okS true (fst nf) g) cs
     | None => false end) mov_case_list).
 
@@ -37,7 +37,7 @@ Lemma cancheck12 : can_walk = true.
 Proof. vm_cast_no_check (eq_refl true). Qed.
 
 Lemma can_walk_in : forall n f, In (n, f) mov_case_list ->
-  mv_walkX false canpcx true mergeS n MOV.f_check_common_moving_cancels = true.
+  mv_walkX None canpcx true mergeS n MOV.f_check_common_moving_cancels = true.
 Proof.
   pose proof cancheck12 as H. unfold can_walk, mv_walkX, with_ge in *. intros n f I.
   destruct ge12 as [g |]; [| discriminate H].
@@ -109,7 +109,7 @@ Proof.
   assert (NX : forall f0, In f0 canpcx -> fact_nlt NBF f0).
   { intros f0 [<- | [<- | []]]; cbn [fact_nlt nlt]; repeat split; unfold Plt, NBF, RM; reflexivity. }
   destruct (kb_rowT lp H12 bm Hbm n MOV.f_check_common_moving_cancels _ (incl_refl _) canpcx true can_start False
-              (mv_kfinal lp H12 Hdma Hsq Hsqf false mergeS n _ canpcx true NX (can_walk_in n f Hin) Hg Hnl)
+              (mv_kfinal lp H12 Hdma Hsq Hsqf None mergeS n _ canpcx true NX ltac:(discriminate) (can_walk_in n f Hin) Hg Hnl)
               (or_introl Hsb) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev) as ((W & C) & [X | F] & _).
   - discriminate X.
   - exact (conj W (conj C F)).
