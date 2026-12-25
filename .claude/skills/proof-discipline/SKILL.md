@@ -1541,6 +1541,46 @@ all in `Unwired/`, and the theorem moved nowhere. See
        stale transform otherwise); lid x in [home, home + 200], drop <= 15;
        plus transform_object_vertices / read_surface_data float math [large,
        multi-slice]; (f) then restate the umi row from umi_shape + (b).
+       2026-12-24 SQ (b) + (c) DONE, (d) BLOCKED by the STOP rule (no premise,
+       no trust, no row restated).
+       (b) GeoSquish.v (Required by NaSplit; GeoFoot / GeoCalls under it):
+       geo_squish: from Wff + sq_data no real run of
+       update_mario_geometry_inputs sets 0x40; umi_squish: from ffw + sq_data
+       + ctl_ok + dbg_off, after the whole real update_mario_inputs input has
+       neither 0x40 nor 0x882, and sk holds, so sq_data holds again.
+       sk m m' (new): the partitions' cells and every block past the globals
+       read the same; transitive; sk_sq carries sq_data over it.
+       (c) SquishStart.sq_chk is in the boot witness's one vm run
+       (StartTerrain.wchk); StartSat.goal2_start_sat states sq_data of the real
+       start state beside static_agree.
+       (d) CHEAPEST SHAPE FOUND: not in ffw / PhiW, but carried beside them
+       (as plat_still is), as the ghost fact XF inside the objects phase, and
+       handed to execute_mario_action's first call.  Asks nothing of:
+       update_mario_inputs' row (umi_squish proves it), Hcam_phi / Hcam_ow_res
+       (cam_fp + R3 + surf_obj_ok, as CamRows.cam_surf_keep; not written),
+       gsfr_w (footprint, as BW), native_vals / sc_free / Hobj_step_act_* /
+       Hobj_ter_ctr (they do not conclude the world).
+       STILL ASKED, 8 rows: na_open's mario_process_interactions,
+       mario_execute_stationary / moving / cutscene / object_action (each only
+       fworld m' /\ MC /\ post, nothing relating m' to m's surfaces); and in
+       cou_keeps, for Hobj_cou_nt and Hobj_cou_t: native_res_on (open_sites),
+       pre_keep, post_keep (they conclude INV, which holds XF).  Removable by
+       walks of explicit bodies: pre_keep / post_keep (COU_PRE / COU_POST), and
+       process_interactions once InteractFoot.mpi_foot_w's side facts (Hc_cap,
+       Hc_text, Hcit, Hckpw) are supplied.  That leaves 5 > 3.
+       WHY THE LEADS FAIL: the per-frame clear + reload renews the DYNAMIC
+       half only; the STATIC half has no writer after the level load, so it
+       must cross every row of the frame.  floor_data cannot give it back: it
+       bounds floor heights, not flags, x / z or ceilings.  GOAL 1's mem_ok
+       cannot either: SafeB is per block, and the surface pool shares the
+       main-pool block with the Camera (SBw holds bpl).  A store census over
+       field names is no footprint in Clight (aliasing) without provenance.
+       NEXT: (d) gets cheap as the dispatchers are proved: have the moving /
+       stationary / cutscene / object case walks conclude sk (or its
+       pool-range form where a case writes the Camera) beside fworld.  When at
+       most 3 of the 8 are left, thread it, then (e), (f).
+       TRAP: `destruct (lem _ _ .. ltac:(vm_compute; reflexivity) .. X)` with the
+       idents still evars does not end; name the idents.
        2026-11-30 C9 = CONTACT (v) (clause strengthened, boot-checked,
        closes nothing, no new premise).  Slot-table row 4 (ObjWorld.MARIOS,
        my_cells / my_chk) now also reads Mario's hitboxDownOffset (= +0) and
