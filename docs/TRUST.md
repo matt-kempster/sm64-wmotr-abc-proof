@@ -310,7 +310,7 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
 **`Hobj_ter_ctr`.** One update of an exclamation box or cannon lid loads its collision surfaces at
 most once. Backed by a check over every script state (`TerCtrCensus.ter_ctr_value`).
 
-**No object makes Mario fly** is no longer a row of its own (`ObjAct`): it follows from `Hobj_cou_t`
+**No object makes Mario fly** is no longer a row of its own (`StepAct`): it follows from `Hobj_cou_t`
 and `Hobj_cou_nt`, whose invariant already limits Mario's action. So for the non-terrain objects it
 is only as good as `Hobj_cou_nt`, which is false in part. A separate check agrees: outside Mario's
 own code, only `set_mario_npc_dialog` changes his action, to "reading a dialog"

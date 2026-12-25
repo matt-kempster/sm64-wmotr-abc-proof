@@ -40,7 +40,9 @@
 (*    update, cur_obj_update: its behavior script and natives; split    *)
 (*    2026-10-26 from the step rows, ObjStepSplit; the rest rows         *)
 (*    Hobj_step_rest_* assume it) -- THE KEY ROW, GOAL 1's exact claim: *)
-(*    no object sets Mario's action into T.  MACHINE-CHECKED on the      *)
+(*    no object sets Mario's action into T.  Since 2026-12-25 it is no   *)
+(*    premise: StepAct proves it from Hobj_cou_t / Hobj_cou_nt, whose    *)
+(*    invariant has the action in R_noA.  Also MACHINE-CHECKED on the    *)
 (*    generated code (ActWriterCensus.census_value, 2026-10-26): in the  *)
 (*    closure of area_update_objects and update_camera (Mario's frame    *)
 (*    cut; indirect calls by exact function type, a UB-coverage point,  *)
@@ -150,11 +152,6 @@ Section NoAImpliesNoFlyFrame.
 
   (* the objects phase's rows (HeightFrame's HeightLinked12 section has the
      commentary; above: what GOAL 1 needs from each) *)
-  Hypothesis Hobj_step_act_terrain :
-    ObjStepSplit.step_act_row (lp_ge lp) bm Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.ter_ls)
-      object_list_processor.f_update_objects_starting_at
-    /\ ObjStepSplit.step_act_row (lp_ge lp) bm Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.ter_ls)
-      object_list_processor.f_update_objects_during_time_stop.
   (* 2026-11-08: the terrain rest row is PROVED (ObjStep, HeightFrame.
      Hobj_step_rest_terrain) from two narrower rows: the keeps INV_k's
      dispatch loop reads with the terrain ghost fact (Hobj_cou_t), and the
@@ -164,11 +161,6 @@ Section NoAImpliesNoFlyFrame.
   Hypothesis Hobj_ter_ctr :
     ObjStep.ter_ctr_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_starting_at
     /\ ObjStep.ter_ctr_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_during_time_stop.
-  Hypothesis Hobj_step_act_nonterrain : HeightFrame.mario_hole lp bm MWF Phi ->
-    ObjStepSplit.step_act_row (lp_ge lp) bm Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
-      object_list_processor.f_update_objects_starting_at
-    /\ ObjStepSplit.step_act_row (lp_ge lp) bm Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
-      object_list_processor.f_update_objects_during_time_stop.
   (* 2026-11-07: the non-terrain rest row is PROVED (ObjStep, HeightFrame.
      Hobj_step_rest_nonterrain) from this narrower row: per slot, the keeps
      cur_obj_update's dispatch loop reads at INV_k.  GOAL 1's statement only
@@ -200,8 +192,7 @@ Section NoAImpliesNoFlyFrame.
     exact (proj1 (HeightFrame.wmotr_noA_run_ok_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms
                     Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hseg_na_open Hdma_anim Hsqrtf Hsqrtf_float
                     Hcam_phi
-                    Hobj_step_act_terrain Hobj_cou_t Hobj_ter_ctr
-                    Hobj_step_act_nonterrain Hobj_cou_nt
+                    Hobj_cou_t Hobj_ter_ctr Hobj_cou_nt
                     Hcam_ow_res
                     init is m Hok Hphi Hst How HA Hr)).
   Qed.

@@ -79,7 +79,7 @@ From SM64.Proofs.WMotRRequiresA Require PoleXc PoleCasesT LsContract AudioInv.
 From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld PlatformKeep PollFlank.
 From SM64.Proofs.WMotRRequiresA Require LevelGvars LevelFlank LevelKeep PollKeep MidKeep CamRows MplatKeep ClearKeep ObjStores.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjWorld ObjLoop ObjStepSplit BhvVM UnloadKeep UnloadRows UnloadPc UnloadSi.
-From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep ObjAct SpawnRow NvTab StarLink.
+From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep StepAct SpawnRow NvTab StarLink.
 From SM64.Generated Require object_list_processor area platform_displacement.
 From SM64.Proofs Require OsDmaFloor LptBody ObjExtBodies UpdateCameraBody.
 From SM64.Proofs Require Import HeightInvariant HeightBudgetArith HeightMoveCatalog WMotRLevel
@@ -1577,7 +1577,7 @@ Section HeightLinked12.
      and keeping any non-symbol block's noref (the caller's filler). *)
   (* split 2026-10-26 (ObjStepSplit): GOAL 1's claim -- one object's update
      keeps Mario's action outside T -- was its own row (Hobj_step_act_terrain /
-     _nonterrain).  PROVED 2026-12-25 (ObjAct, the lemmas of those names
+     _nonterrain).  PROVED 2026-12-25 (StepAct, the lemmas of those names
      below): the step proof gives Pobj at the step's end from Hobj_cou_t /
      Hobj_cou_nt without the claim, and Pobj has the action in R_noA. *)
   (* 2026-11-02: the terrain rest row carries the surface budget
@@ -1618,14 +1618,14 @@ Section HeightLinked12.
       object_list_processor.f_update_objects_starting_at
     /\ ObjStepSplit.step_act_row (lp_ge lp) bm Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.ter_ls)
       object_list_processor.f_update_objects_during_time_stop.
-  Proof. exact (ObjAct.act_ter lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv Hobj_cou_t). Qed.
+  Proof. exact (StepAct.act_ter lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv Hobj_cou_t). Qed.
   Lemma Hobj_step_act_nonterrain : mario_hole lp bm MWF Phi ->
     ObjStepSplit.step_act_row (lp_ge lp) bm Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
       object_list_processor.f_update_objects_starting_at
     /\ ObjStepSplit.step_act_row (lp_ge lp) bm Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
       object_list_processor.f_update_objects_during_time_stop.
   Proof.
-    intros Hh. exact (ObjAct.act_nt lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv _ (Hobj_cou_nt Hh)).
+    intros Hh. exact (StepAct.act_nt lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv _ (Hobj_cou_nt Hh)).
   Qed.
   Lemma Hobj_step_rest_nonterrain : mario_hole lp bm MWF Phi ->
     ObjStepSplit.step_rest_row (lp_ge lp) bm Pobjl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)

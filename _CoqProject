@@ -483,7 +483,7 @@ proofs/WMotRRequiresA/RestKeep.v
 proofs/WMotRRequiresA/SpawnRow.v
 proofs/WMotRRequiresA/FullPool.v
 proofs/WMotRRequiresA/ObjStep.v
-proofs/WMotRRequiresA/ObjAct.v
+proofs/WMotRRequiresA/StepAct.v
 proofs/WMotRRequiresA/TerCtrCensus.v
 proofs/WMotRRequiresA/NativeVmCensus.v
 proofs/WMotRRequiresA/NativeSweep.v
