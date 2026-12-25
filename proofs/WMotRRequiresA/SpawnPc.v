@@ -266,7 +266,7 @@ Section PC.
       unfold OW.OSZ. apply Ptrofs.unsigned_repr. change Ptrofs.max_unsigned with 4294967295; lia. }
     rewrite Eu in Hk0 |- *.
     destruct (Z.eq_dec j k) as [-> | Nj].
-    - destruct (Hav Pf) as [A | [A | A]]; [ exact (A kk Hkk) | exfalso | rewrite (A kk Hkk); exact Hk0 ].
+    - destruct (Hav eq_refl) as [A | [A | A]]; [ exact (A kk Hkk) | exfalso | rewrite (A kk Hkk); exact Hk0 ].
       apply (A bp Hbp). rewrite Hl0. unfold OW.slot_v. do 2 f_equal.
       rewrite <- (Ptrofs.repr_unsigned po), Ej. reflexivity.
     - rewrite LP; [ exact Hk0 | exact Nj | lia | unfold OW.OSZ; cbn [size_chunk]; lia | right; right; lia ].
