@@ -259,7 +259,7 @@ Section EX.
   Proof. exact (Mem.unchanged_on_nextblock _ _ _ U). Qed.
 
   Lemma Gnext : Ple (Genv.genv_next G) (Mem.nextblock g).
-  Proof. destruct Hg as (_ & (_ & _ & _ & _ & (Hgn & _) & _) & _). exact Hgn. Qed.
+  Proof. destruct Hg as (_ & (_ & _ & _ & (Hgn & _) & _) & _). exact Hgn. Qed.
 
   Lemma sym_lt : forall id b, Genv.find_symbol G id = Some b -> Plt b (Mem.nextblock g).
   Proof. intros id b Hs. exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hs) Gnext). Qed.

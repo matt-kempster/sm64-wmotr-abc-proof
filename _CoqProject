@@ -328,6 +328,7 @@ proofs/WMotRRequiresA/MpiRows.v
 proofs/WMotRRequiresA/MpiVal.v
 proofs/WMotRRequiresA/MpiBreak.v
 proofs/WMotRRequiresA/IntLeaves.v
+proofs/WMotRRequiresA/MpiWall.v
 proofs/WMotRRequiresA/MpiSplit.v
 proofs/WMotRRequiresA/UmiFoot.v
 proofs/WMotRRequiresA/GeoFoot.v

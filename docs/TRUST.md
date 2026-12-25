@@ -273,7 +273,7 @@ the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 | Piece | Status |
 |---|---|
 | `update_mario_inputs` | OPEN, **false** for one reason only: the invariant does not say WMotR's surfaces are intact (`sq_data`). Given that fact, the whole row is proved (`UmiRow.umi_row_sq`): the "squished", "stomped" and "in poison gas" bits end clear, the objects Mario touched are pool slots, and the floor is at most 140 above him. `sq_data` is proved of the start state; it is not yet carried through the frame |
-| `mario_process_interactions`: `mpi_open_rows` | OPEN. The call is proved from its pieces (`MpiSplit.mpi_row`): the loop, and the coin, pole, cannon (`MpiRows`) and breakable (`MpiBreak`) handlers. Left: `interact_cap`, `interact_text`, `check_kick_or_punch_wall` |
+| `mario_process_interactions`: `mpi_open_rows` | OPEN. The call is proved from its pieces (`MpiSplit.mpi_row`): the loop, and the coin, pole, cannon (`MpiRows`) and breakable (`MpiBreak`) handlers, and `check_kick_or_punch_wall` (`MpiWall`). Left: `interact_cap`, `interact_text` |
 | Standing, object and cutscene actions: `sta_cancel_row`, `obj_cancel_row`, `grp_case_rows` | OPEN. The three dispatchers are proved (`StatSplit`); their 32 action handlers (18 standing, 2 object, 12 cutscene) and two shared cancel checks are not |
 | Moving actions: `mov_cancel_row`, `mov_rest_rows` | OPEN. The dispatcher is proved (`MovSplit.mov_row`), and so are slide kick, dive slide, braking and turning around (`MvRow`); the other 14 action handlers are not |
 

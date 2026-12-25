@@ -65,7 +65,7 @@ Section MR.
 
   Lemma at_ : forall m, fworld lp bm m -> coll_slots bm m -> exists km, AT km m.
   Proof.
-    intros m (_ & _ & _ & _ & _ & (_ & (d & F) & _) & _) (Hs & _).
+    intros m (_ & _ & _ & _ & (_ & (d & F) & _) & _) (Hs & _).
     pose proof (ff_Lo _ _ _ _ F) as Lo. pose proof (ff_Spool _ _ _ _ F) as Sp.
     pose proof (ff_Cd _ _ _ _ F) as Cd. rewrite Hpb in Sp. injection Sp as Ep. rewrite <- Ep in *.
     destruct (Hs _ _ Lo) as ((km & Hkm & Eo) & Hl). rewrite Eo in *. exists km.
@@ -118,7 +118,7 @@ Section MR.
     IF.Inv lp bm pb km m AUD 1 m' -> CLK m m' -> OUT m' c.
   Proof.
     intros km m m' c (Hkm & Hmo & _) FW (CS & SK) HF Hc HI HK.
-    destruct (MK.ms_all lp bm pb Hbm Hpb km 1 m m' Hkm Hmo CS FW HI HK eq_refl) as (A & B & C & D & E).
+    destruct (MK.ms_all1 lp bm pb Hbm Hpb km 1 m m' Hkm Hmo CS FW HI HK eq_refl) as (A & B & C & D & E).
     split; [exact A |]. split; [exact (conj B (D SK)) |]. split; [exact (E SK HF) |].
     exists c. split; [exact (C c Hc) | apply rt_refl].
   Qed.
@@ -132,6 +132,13 @@ Section MR.
       In (Int.unsigned ty, hid) IF.live_h -> mem_ok m' ->
       read_cells bm m c -> budget_ok c ->
       eval_funcall function_entry2 ge m (Internal f) [Vptr bm Ptrofs.zero; Vint ty; slotv k] t m' vr ->
+      OUT m' c.
+
+  (* check_kick_or_punch_wall's row (proved in MpiWall) *)
+  Definition ckpw_row : Prop :=
+    forall m t m' vr c, mem_ok m -> fworld lp bm m -> mpi_in bm m -> FR m -> mem_ok m' ->
+      read_cells bm m c -> budget_ok c ->
+      eval_funcall function_entry2 ge m (Internal INT.f_check_kick_or_punch_wall) [Vptr bm Ptrofs.zero] t m' vr ->
       OUT m' c.
 
   (* ==================================================================== *)
