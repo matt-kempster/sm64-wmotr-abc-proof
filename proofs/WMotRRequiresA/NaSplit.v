@@ -101,6 +101,10 @@ From SM64.Proofs.WMotRRequiresA Require InteractPole.
    rebuilt, and the geometry call itself can set INPUT_SQUISHED (see the
    proof-discipline notes) *)
 From SM64.Proofs.WMotRRequiresA Require UmiSplit.
+(* GeoSquish: under SquishData.sq_data no run of the geometry call sets
+   INPUT_SQUISHED, and update_mario_inputs ends with it clear (umi_squish).
+   The row stays in na_open: fworld does not carry sq_data yet *)
+From SM64.Proofs.WMotRRequiresA Require GeoSquish.
 From SM64.Proofs Require Import MarioModel.AudioBodies MarioModel.LinkedTwelve.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 Import ListNotations.

@@ -823,7 +823,7 @@ Proof.
   apply seq_n in X as (t2 & le2 & m2 & t2' & X2 & X); [| reflexivity].
   destruct (wall_run _ _ _ _ _ _ _ _ J1 Hg X2) as (J2 & -> & _).
   apply seq_n in X as (t3 & le3 & m3 & t3' & X3 & X); [| reflexivity].
-  destruct (ff_run _ _ _ _ _ _ _ _ _ _ ltac:(vm_compute; reflexivity) J2 Hg X3)
+  destruct (ff_run M._t'46 M._t'47 M._t'48 M._t'1 _ _ _ _ _ _ ltac:(vm_compute; reflexivity) J2 Hg X3)
     as (J3 & G3 & _ & xv1 & zv1 & hf1 & P3).
   apply RA.seq_inv in X as [(t4 & le4 & m4 & t4' & X4 & X) | (X4 & Nn)];
     destruct (null_run _ _ _ _ _ _ _ _ _ J3 G3 P3 X4) as (J4 & G4 & O4 & xv & zv & hf & P4);
