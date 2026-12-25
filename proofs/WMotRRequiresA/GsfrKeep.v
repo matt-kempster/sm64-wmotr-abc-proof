@@ -42,6 +42,23 @@ Module PK := PollKeep.
 
 Ltac iow := apply ObjVmSwap.in_ow; vm_compute; reflexivity.
 
+(* the scripts obj_w's clauses name.  The special scripts are a computed
+   list: never let conversion unfold it (OW.sp_scripts stays a name; no cons
+   on it, no In of it as a disjunction) *)
+Definition key6 : list ident := [OW.MARIOS; OW.REDS; OW.HSTARS; OW.POLES; OW.CANS; OW.BOXS; OW.LIDS].
+Lemma key6_chk : forallb (fun s => Pos.eqb s OW.REDS || existsb (Pos.eqb s) OW.sp_scripts) key6 = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma ex_in : forall s l, existsb (Pos.eqb s) l = true -> In s l.
+Proof. intros s l E. apply existsb_exists in E as (x & Hx & Ex). apply Pos.eqb_eq in Ex. subst x. exact Hx. Qed.
+Lemma key6_in : forall s, In s key6 -> s = OW.REDS \/ In s OW.sp_scripts.
+Proof.
+  intros s Hs. pose proof (proj1 (forallb_forall _ _) key6_chk s Hs) as E. cbv beta in E.
+  apply orb_prop in E as [E | E]; [ left; apply Pos.eqb_eq; exact E | right; exact (ex_in s _ E) ].
+Qed.
+Lemma key6_m : In OW.MARIOS key6. Proof. left. reflexivity. Qed.
+Lemma key6_b : In OW.BOXS key6. Proof. do 5 right. left. reflexivity. Qed.
+Lemma key6_l : In OW.LIDS key6. Proof. do 6 right. left. reflexivity. Qed.
+
 Section GK.
   Variables (m m' : mem) (ge : genv) (pool : block) (k0 : Z).
 
@@ -55,7 +72,8 @@ Section GK.
     (k <> k0 \/ win off (off + size_chunk ch)) ->
     Mem.load ch m' pool (k * OW.OSZ + off) = Mem.load ch m pool (k * OW.OSZ + off).
   (* k0 runs no script whose slots' own fields obj_w reads *)
-  Hypothesis Rx : forall s, In s (OW.REDS :: OW.sp_scripts) -> OW.runs ge pool m k0 s = false.
+  Hypothesis Rr : OW.runs ge pool m k0 OW.REDS = false.
+  Hypothesis Rx : forall s, In s OW.sp_scripts -> OW.runs ge pool m k0 s = false.
 
   Ltac sd := unfold win, OW.O_BHV, OW.O_CMD, OW.O_SIDX, OW.O_STK, OW.O_ACTION, OW.O_HSCOUNT, OW.O_BP2,
     OW.O_FLAGS, OW.O_NEXT, OW.O_PREV, OW.OSZ, O_INTERACT_TYPE, O_POSX, O_POSY, O_POSZ, HITBOX_DOWN_OFF,
@@ -71,21 +89,14 @@ Section GK.
   Lemma runs_d : forall k id, OW.runs ge pool m' k id = OW.runs ge pool m k id.
   Proof. intros k id. unfold OW.runs. rewrite ld32_d by sd. reflexivity. Qed.
 
-  Definition key6 : list ident := [OW.MARIOS; OW.REDS; OW.HSTARS; OW.POLES; OW.CANS; OW.BOXS; OW.LIDS].
-  Lemma key6_in : forall s, In s key6 -> In s (OW.REDS :: OW.sp_scripts).
-  Proof.
-    assert (A : forallb (fun s => existsb (Pos.eqb s) (OW.REDS :: OW.sp_scripts)) key6 = true) by (vm_compute; reflexivity).
-    intros s Hs. pose proof (proj1 (forallb_forall _ _) A s Hs) as E. cbv beta in E.
-    apply existsb_exists in E as (x & Hx & Ex). apply Pos.eqb_eq in Ex. subst x. exact Hx.
-  Qed.
   Lemma R0 : forall s, In s key6 -> OW.runs ge pool m k0 s = false.
-  Proof. intros s Hs. exact (Rx s (key6_in s Hs)). Qed.
+  Proof. intros s Hs. destruct (key6_in s Hs) as [-> | H]; [ exact Rr | exact (Rx s H) ]. Qed.
   Ltac k6 := unfold key6; cbn [In]; tauto.
   Lemma ne_of_runs : forall k id, OW.runs ge pool m k id = true -> In id key6 -> k <> k0.
   Proof. intros k id R Hid ->. rewrite (R0 id Hid) in R. discriminate R. Qed.
   Lemma sp_ne : forall k, OW.sp_vm ge pool m k -> k <> k0.
   Proof.
-    intros k (st & _ & Hsp & ((b & Hs & L) & _)) ->. pose proof (Rx _ (or_intror Hsp)) as R.
+    intros k (st & _ & Hsp & ((b & Hs & L) & _)) ->. pose proof (Rx _ Hsp) as R.
     unfold OW.runs, OW.ld32 in R. rewrite CM.load_eq, L in R. unfold OW.sym_is in R. rewrite Hs, Pos.eqb_refl in R.
     discriminate R.
   Qed.
@@ -209,7 +220,7 @@ Section GK.
   Proof.
     intros k T (N & R). split.
     - intros Hb. exact (N (is_bhv_d' k _ Hb)).
-    - intros Hb. pose proof (T _ ltac:(unfold OW.tie_bhvs; cbn [In]; tauto) (is_bhv_d' k _ Hb)) as Nk.
+    - intros Hb. pose proof (T behavior_data._bhvHiddenRedCoinStar ltac:(do 3 right; left; reflexivity) (is_bhv_d' k _ Hb)) as Nk.
       destruct (R (is_bhv_d' k _ Hb)) as (c & Lc & Rc). exists c. rewrite Kd by sd. exact (conj Lc Rc).
   Qed.
 
@@ -527,7 +538,7 @@ Proof.
 Qed.
 
 (* the special scripts of obj_w are the dispatch's *)
-Lemma sp_sub : forallb (fun s => existsb (Pos.eqb s) BhvStep.sp_scripts) (OW.REDS :: OW.sp_scripts) = true.
+Lemma sp_sub : forallb (fun s => existsb (Pos.eqb s) BhvStep.sp_scripts) OW.sp_scripts = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma aw_ok : SpawnPc.ws_ok1 ObjFrame.allow_n = true
   /\ forallb (SpawnPc.notin RenderKeep.lvl_rd_ids) ObjFrame.allow_n = true /\ SpawnPc.ws_lv ObjFrame.allow_n = true.
@@ -631,23 +642,28 @@ Section GSFR.
     unfold OW.sym_is in R. destruct (Genv.find_symbol G s) as [b' |] eqn:Hs; [ | discriminate R ].
     apply Pos.eqb_eq in R. subst b'. exact (Genv.genv_vars_inj _ _ _ Hb Hs).
   Qed.
-  Lemma Rx0 : forall s, In s (OW.REDS :: OW.sp_scripts) -> OW.runs G pool g k0 s = false.
+  Lemma Rr0 : OW.runs G pool g k0 OW.REDS = false.
+  Proof.
+    destruct (OW.runs G pool g k0 OW.REDS) eqn:R; [ exfalso | reflexivity ].
+    pose proof (proj2 (ObjFamily.Qfam_tab (v_s st0) st OW.REDS ltac:(unfold OW.tab_scripts; cbn [In]; tauto) HQ) (runs_st0 _ R)) as E.
+    pose proof (proj1 BhvKeep.red_mario_sp) as K. rewrite <- E, Hgen in K. discriminate K.
+  Qed.
+  Lemma Rx0 : forall s, In s OW.sp_scripts -> OW.runs G pool g k0 s = false.
   Proof.
     intros s Hs. destruct (OW.runs G pool g k0 s) eqn:R; [ exfalso | reflexivity ].
-    pose proof (runs_st0 s R) as E.
-    assert (Hs' : In (v_s st) (OW.REDS :: OW.sp_scripts)).
-    { destruct Hs as [<- | Hs].
-      - left. symmetry. apply (proj2 (ObjFamily.Qfam_tab (v_s st0) st OW.REDS ltac:(unfold OW.tab_scripts; cbn [In]; tauto) HQ)). exact E.
-      - right. apply (proj2 (ObjFamily.Qfam_sp (v_s st0) st HQ)). rewrite E. exact Hs. }
+    pose proof (runs_st0 s R) as E. rewrite <- E in Hs.
+    pose proof (proj2 (ObjFamily.Qfam_sp (v_s st0) st HQ) Hs) as Hs'.
     pose proof (proj1 (forallb_forall _ _) sp_sub (v_s st) Hs') as K. cbv beta in K. rewrite Hgen in K. discriminate K.
   Qed.
+  Lemma Rk0 : forall s, In s key6 -> OW.runs G pool g k0 s = false.
+  Proof. exact (R0 g G pool k0 Rr0 Rx0). Qed.
   Lemma sp_ne0 : forall k, OW.sp_vm G pool g k -> k <> k0.
   Proof. exact (sp_ne g G pool k0 Rx0). Qed.
 
   Lemma how1 : OW.obj_w G bm g1.
   Proof.
     pose proof HP as (_ & _ & _ & _ & _ & How).
-    refine (obj_w_gen g g1 G pool k0 LK Rx0 Hpool bm _ _ _ _ _ _ (fun la rs S R => proj1 (Hring la rs S R)) How).
+    refine (obj_w_gen g g1 G pool k0 LK Rr0 Rx0 Hpool bm _ _ _ _ _ _ (fun la rs S R => proj1 (Hring la rs S R)) How).
     - intros id b Hin Hn Hs. apply (LXs id b Hs).
       + intros ->. vm_compute in Hn. discriminate Hn.
       + apply aw_n. apply in_or_app. right. apply in_or_app. left. exact Hin.
@@ -694,7 +710,7 @@ Section GSFR.
       destruct rs; [ destruct Hkm | left; reflexivity ]. }
     assert (Mne : forall k, 0 <= k < OW.NSLOT -> Mem.load Mint32 g gmo 0 = Some (OW.slot_v pool k) -> k <> k0).
     { intros k Hk L. destruct (OW.ow_mvm _ _ _ _ _ _ _ _ _ _ _ _ C k Hk L) as (sm & _ & Es & ((b & Sb & Lc) & _)).
-      intros ->. pose proof (Rx0 OW.MARIOS (key6_in _ ltac:(unfold key6; cbn [In]; tauto))) as R.
+      intros ->. pose proof (Rk0 OW.MARIOS key6_m) as R.
       unfold OW.runs, OW.ld32 in R. rewrite CM.load_eq, Lc in R. unfold OW.sym_is, OW.MARIOS in R.
       rewrite <- Es, Sb, Pos.eqb_refl in R. discriminate R. }
     assert (LCS : NvTab.LC lp g SafeB).
@@ -741,8 +757,8 @@ Section GSFR.
               Mem.load Mint32 g1 pool (k0 * OW.OSZ + (136 + 4 * a)) = Mem.load Mint32 g pool (k0 * OW.OSZ + (136 + 4 * a))).
     { intros Pf a Ha. destruct (Hter Pf) as (i & Hi & Hki).
       destruct (proj1 (proj2 (OW.ow_ter _ _ _ _ _ _ _ _ _ _ _ _ C)) i k0 Hi Hki) as [R | [R | R]].
-      - rewrite (Rx0 OW.BOXS (key6_in _ ltac:(unfold key6; cbn [In]; tauto))) in R. discriminate R.
-      - rewrite (Rx0 OW.LIDS (key6_in _ ltac:(unfold key6; cbn [In]; tauto))) in R. discriminate R.
+      - rewrite (Rk0 OW.BOXS key6_b) in R. discriminate R.
+      - rewrite (Rk0 OW.LIDS key6_l) in R. discriminate R.
       - pose proof (proj2 (ObjFamily.Qfam_id (v_s st0) st OW.COINF ltac:(cbn [In]; tauto) HQ) (runs_st0 _ R)) as Ec.
         apply (g_ld _ Mint32 pool _ (Hav Ec)). intros _ z Hz. unfold BhvStep.AVP. split; [ reflexivity | ].
         unfold OW.ANGV in Ha. cbn [In size_chunk] in *. lia. }
@@ -759,7 +775,7 @@ Section GSFR.
   (* what the ghost fact reads: the rings, every command cell, the time stop *)
   Lemma rings1 : forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la.
   Proof.
-    intros la Hl. apply (rings_d g g1 G pool k0 LK Rx0). apply PK.ld32_eq.
+    intros la Hl. apply (rings_d g g1 pool k0 LK). apply PK.ld32_eq.
     apply (LXs _ la Hl); vm_compute; first [ discriminate | reflexivity ].
   Qed.
   Lemma cmd1 : forall j, OW.ld32 g1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (j * OW.OSZ + OW.O_CMD).
