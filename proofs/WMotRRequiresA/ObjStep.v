@@ -462,7 +462,7 @@ Section STEP.
       0 <= k < OW.NSLOT -> In st0 vm_tab ->
       ObjRows.rest_keeps lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 (XF hd pool k)
       /\ BhvStep.post_keep lp pool (k * OW.OSZ) (INVX go pool (k * OW.OSZ) bcc st0 nb0 (XF hd pool k))
-           (INVO go pool (k * OW.OSZ) bcc st0 nb0 (XF hd pool k)).
+           (INVO go pool (k * OW.OSZ) bcc st0 nb0 (XF hd pool k)) (ObjFamily.Qfam (v_s st0)).
 
   Definition cou_keeps (ls : list nat) : Prop := cou_keeps_g (XR ls).
 
