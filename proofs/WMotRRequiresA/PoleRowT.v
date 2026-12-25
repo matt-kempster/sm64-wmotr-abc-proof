@@ -491,7 +491,7 @@ Proof.
           split; [cbn [sok nlt]; split; [unfold Plt, NBT; reflexivity | exact I] |].
           unfold addr; unfold E; cbn [den]; eplT. rewrite Ptrofs.add_zero. exact TK2.
         - apply in_flat_map in H as ([[j o'] s] & Hj & H).
-          destruct (TK3 j o' s Hj) as (TA1 & TA2).
+          destruct (TK3 j o' s (anim_ent_all _ Hj)) as (TA1 & TA2).
           destruct H as [H | [H | []]]; injection H as <- <- <- <-;
             (split; [unfold Plt, NBT, RTAB; reflexivity |]);
             (split; [cbn [sok]; split; [exact I | cbn [dold]; cbn; auto] |]);

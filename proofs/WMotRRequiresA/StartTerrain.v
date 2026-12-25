@@ -460,7 +460,8 @@ Definition cur_addr (m0 : mem) (bga : block) : val :=
   | _ => Vundef
   end.
 
-(* the table and gMarioAnims' cells the pole walks read, on the witness *)
+(* the table (all 209 entries) and gMarioAnims' cells the pole walks read,
+   on the witness *)
 Definition tab_chk (m : mem) (bd bga : block) : bool :=
   match CM.load Mint32 m bd 0, CM.load Mint32 m bd 4 with
   | Some (Vint c), Some (Vptr b o) =>
@@ -471,7 +472,7 @@ Definition tab_chk (m : mem) (bd bga : block) : bool :=
        match CM.load Mint32 m bd (8 + 8 * j), CM.load Mint32 m bd (12 + 8 * j) with
        | Some (Vint o'), Some (Vint s') => Int.eq o' (Int.repr o) && Int.eq s' (Int.repr sz)
        | _, _ => false
-       end) AnimData.anim_ent.
+       end) AnimData.all_ents.
 Definition ga_chk (m : mem) (bga : block) : bool :=
   forallb (fun c => let '(o, ch, z) := c in
        match CM.load ch m bga o with
@@ -482,7 +483,7 @@ Definition ga_chk (m : mem) (bga : block) : bool :=
 Lemma tab_chk_sound : forall m bd bga, tab_chk m bd bga = true ->
     Mem.load Mint32 m bd 0 = Some (Vint (Int.repr AnimData.ANIM_COUNT))
     /\ Mem.load Mint32 m bd 4 = Some (Vptr bga Ptrofs.zero)
-    /\ forall j o s, In (j, o, s) AnimData.anim_ent ->
+    /\ forall j o s, In (j, o, s) AnimData.all_ents ->
          Mem.load Mint32 m bd (8 + 8 * j) = Some (Vint (Int.repr o))
          /\ Mem.load Mint32 m bd (12 + 8 * j) = Some (Vint (Int.repr s)).
 Proof.

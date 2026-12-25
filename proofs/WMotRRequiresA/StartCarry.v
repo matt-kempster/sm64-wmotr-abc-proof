@@ -570,7 +570,7 @@ Section CARRY.
           + intros id b Hin Hs. destruct (RG id b Hin Hs) as (Ne & _). split; [ exact Ne | ].
             exact (tab_apart_global G m2 _ _ _ b (Genv.genv_symb_range _ _ Hs) (W2 d F)).
           + intros j Hj. exact (Mem.perm_store_1 _ _ _ _ _ _ St _ _ _ _ (P j Hj)).
-          + destruct T as (T1 & T2 & T3). unfold tab_ok. rewrite !(LO _ _ _ Ntab).
+          + destruct T as (T1 & T2 & T3). unfold tab_ok, AnimData.tab_all. rewrite !(LO _ _ _ Ntab).
             refine (conj T1 (conj T2 _)). intros j o s' Hj. rewrite !(LO _ _ _ Ntab). exact (T3 j o s' Hj).
           + destruct GA as (G1 & G2). split.
             * intros o ch z Hin. rewrite (LO _ _ _ Nga). exact (G1 o ch z Hin).

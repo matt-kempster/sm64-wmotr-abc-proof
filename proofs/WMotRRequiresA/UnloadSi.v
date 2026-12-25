@@ -356,7 +356,7 @@ Section SI.
       - rewrite LB. exact Lm.
       - intros id b Hin Hs. destruct (RG id b Hin Hs) as (Ne & TAb). exact (conj Ne (tab_apart_si b TAb)).
       - intros z Hz. exact (PM1 _ _ _ _ (PR z Hz)).
-      - destruct T as (T1 & T2 & T3). unfold tab_ok. rewrite !(LU _ btab) by exact Ntab.
+      - destruct T as (T1 & T2 & T3). unfold tab_ok, AnimData.tab_all. rewrite !(LU _ btab) by exact Ntab.
         refine (conj T1 (conj T2 _)). intros j o s' Hj. rewrite !(LU _ btab) by exact Ntab. exact (T3 j o s' Hj).
       - destruct GA as (G1 & G2). split.
         + intros o ch z Hin. rewrite LU by exact Nga. exact (G1 o ch z Hin).

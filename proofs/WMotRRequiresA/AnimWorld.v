@@ -15,8 +15,8 @@
 (* OsDmaFloor.pi_dma_anim_spec, TRUST 0.8(f)).                            *)
 (*                                                                        *)
 (* anim_w states:                                                          *)
-(*   - ALWAYS: the table (count 209, srcAddr, the pole animations'        *)
-(*     entries), gMarioAnims' cells the walks read (AnimData.ga_cells),   *)
+(*   - ALWAYS: the table (count 209, srcAddr, all 209 entries),            *)
+(*     gMarioAnims' cells the walks read (AnimData.ga_cells),   *)
 (*     the buffer's range / alignment / permissions, and that the table   *)
 (*     and the buffer are blocks of their own (not a global's, not Mario's *)
 (*     object's; main_pool_alloc'd in the game);                           *)
@@ -64,13 +64,10 @@ Section AW.
 Variable ge : genv.
 Variable bm : block.
 
-(* the DMA table: count, srcAddr, the pole animations' entries *)
+(* the DMA table: count, srcAddr, all 209 entries (every set_mario_animation
+   call DMAs through one of them: SmaFoot's footprint) *)
 Definition tab_ok (m : mem) (btab : block) (otab : ptrofs) (bga : block) : Prop :=
-  Mem.load Mint32 m btab (Ptrofs.unsigned otab) = Some (Vint (Int.repr ANIM_COUNT))
-  /\ Mem.load Mint32 m btab (Ptrofs.unsigned otab + 4) = Some (Vptr bga Ptrofs.zero)
-  /\ forall j o s, In (j, o, s) anim_ent ->
-       Mem.load Mint32 m btab (Ptrofs.unsigned otab + 8 + 8 * j) = Some (Vint (Int.repr o))
-       /\ Mem.load Mint32 m btab (Ptrofs.unsigned otab + 12 + 8 * j) = Some (Vint (Int.repr s)).
+  AnimData.tab_all m btab otab bga.
 
 (* gMarioAnims: the cells the walks read, readable *)
 Definition ga_ok (m : mem) (bga : block) : Prop :=
@@ -345,7 +342,7 @@ Proof.
     exact (Genv.global_addresses_distinct ge Hne Hs' Hs eq_refl).
   - intros i Hi. apply KP; [| exact (P i Hi)].
     apply (Mem.perm_valid_block m bt i Cur Readable). exact (P i Hi).
-  - destruct T as (T1 & T2 & T3). unfold tab_ok. rewrite !Kt.
+  - destruct T as (T1 & T2 & T3). unfold tab_ok, AnimData.tab_all. rewrite !Kt.
     refine (conj T1 (conj T2 _)). intros j o s' Hj. rewrite !Kt. exact (T3 j o s' Hj).
   - destruct GA as (G1 & G2). split.
     + intros o ch z Hin. rewrite Kg. exact (G1 o ch z Hin).

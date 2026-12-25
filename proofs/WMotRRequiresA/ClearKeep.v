@@ -221,7 +221,7 @@ Section K3.
     - intros id b Hin Hs. destruct (RG id b Hin Hs) as (Ne & TAb).
       split; [ exact Ne | exact (tab_apart_keep3 gp rl W b TAb) ].
     - intros i Hi. exact (Hperm _ _ _ _ (P i Hi)).
-    - destruct T as (T1 & T2 & T3). unfold tab_ok. rewrite !(Hld _ _ _ Ntab).
+    - destruct T as (T1 & T2 & T3). unfold tab_ok, AnimData.tab_all. rewrite !(Hld _ _ _ Ntab).
       refine (conj T1 (conj T2 _)). intros j o s' Hj. rewrite !(Hld _ _ _ Ntab). exact (T3 j o s' Hj).
     - destruct GA as (G1 & G2). split.
       + intros o ch z Hin. rewrite (Hld _ _ _ Nga). exact (G1 o ch z Hin).

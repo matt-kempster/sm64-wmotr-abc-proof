@@ -1747,7 +1747,7 @@ Section Witness.
       split; [ reflexivity | ].
       split; [ exact bt_perm | ].
       split.
-      { unfold AnimWorld.tab_ok. rewrite Ptrofs.unsigned_zero.
+      { unfold AnimWorld.tab_ok, AnimData.tab_all. rewrite Ptrofs.unsigned_zero.
         split; [ exact T0 | ]. split; [ exact T4 | ].
         intros j o s' Hj. rewrite !Z.add_0_l. exact (TE j o s' Hj). }
       split; [ split; [ exact (ga_chk_sound _ _ GC) | exact ga_perm ] | ].

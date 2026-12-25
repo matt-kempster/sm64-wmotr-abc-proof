@@ -22,6 +22,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve
   ActionValueFrame NoAImpliesNoFlyLinked AGates MWFReal SpawnInit.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec FloorHeight AirMatch FfWorld AnimWorld.
+From SM64.Proofs.WMotRRequiresA Require AnimData.
 From SM64.Proofs.WMotRRequiresA Require FfComplete.
 From SM64.Proofs.WMotRRequiresA Require AnimKeep RenderKeep PlatformKeep ObjWorld PollKeep.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed Generic.ClosedFrame.
@@ -372,7 +373,7 @@ Section BK.
       + rewrite (ld _ _ _ Mbm). exact Lm.
       + intros id x Hin Hsy. destruct (RG id x Hin Hsy) as (Ne & TAx). exact (conj Ne (tab_k x TAx)).
       + intros i Hi. exact (proj1 (cf_perm g m m' b Hc Hgb U bt i Cur Readable Mbt) (P i Hi)).
-      + destruct T as (T1 & T2 & T3). unfold tab_ok. rewrite !Kt.
+      + destruct T as (T1 & T2 & T3). unfold tab_ok, AnimData.tab_all. rewrite !Kt.
         refine (conj T1 (conj T2 _)). intros j o s' Hj. rewrite !Kt. exact (T3 j o s' Hj).
       + destruct GA as (G1 & G2). split.
         * intros o ch z Hin. rewrite Kg. exact (G1 o ch z Hin).
