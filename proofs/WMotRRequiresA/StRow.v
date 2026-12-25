@@ -6,9 +6,9 @@
 (* ====================================================================== *)
 
 From Coq Require Import List ZArith.
-From compcert Require Import Coqlib Maps AST Integers Values Memory Globalenvs Ctypes Clight Linking.
+From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Globalenvs Ctypes Ctypesdefs Cop Clight Linking.
 From SM64.Generated Require mario_actions_stationary mario_actions_object mario_actions_cutscene level_update.
-From SM64.Proofs Require Import MarioModel.LinkedTwelve MarioModel.OsDmaFloor HeightInvariant HeightMoveCatalog.
+From SM64.Proofs Require Import MarioModel.LinkedTwelve MarioModel.OsDmaFloor HeightInvariant HeightMoveCatalog WMotRWorld.
 From SM64.Proofs Require Import RealFrameLinked AirborneSurface Interp.SymExec2.
 From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirRun FfRun KbRun KbRow MovSplit StatSplit MvRun MvJoin MvRow StWk.
 Import ListNotations.
