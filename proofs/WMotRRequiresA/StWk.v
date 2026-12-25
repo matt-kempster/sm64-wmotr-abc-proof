@@ -38,7 +38,7 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma stH_ok : jhelp_ok stH.
 Proof.
   intros id f I lp H12 fd Hl.
-  destruct I as [E | E | E | E | E | E | []]; injection E as <- <-.
+  destruct I as [E | [E | [E | [E | [E | [E | []]]]]]]; injection E as <- <-.
   - exact (sfun_res _ _ _ _ (res_link lp _ _ _ (linked12_LO_stp lp H12) dmh_stationary_ground_step) Hl).
   - exact (sfun_res _ _ _ _ (res_link lp _ _ _ (linked12_LO_sta lp H12) dmh_check_common_idle_cancels) Hl).
   - exact (sfun_res _ _ _ _ (res_link lp _ _ _ (linked12_LO_sta lp H12) dmh_stopping_step) Hl).
