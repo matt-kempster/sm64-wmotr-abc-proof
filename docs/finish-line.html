@@ -101,8 +101,8 @@ svg text{font-family:"JetBrains Mono",monospace}
   <header>
     <div class="eyebrow" id="stamp">SM64 · WMotR A-Button-Challenge proof · estimate</div>
     <div class="headline">
-      <div class="big" id="pct">32<small>% there</small></div>
-      <div class="range" id="range">plausible range 20–45%</div>
+      <div class="big" id="pct">72<small>% there</small></div>
+      <div class="range" id="range">plausible range 50–78%</div>
     </div>
     <p class="lede">A gut estimate of how much of the total effort to a finished proof is behind us. It is low-confidence on purpose. Each gap's width is my guess at the work it still needs, and the whisker is how wrong that guess could be. The estimate gets a new dated snapshot at each milestone, so the trend below is the useful part.</p>
   </header>
@@ -161,41 +161,41 @@ svg text{font-family:"JetBrains Mono",monospace}
    Units: % of the total effort to a finished proof.
    ============================================================ */
 const DONE = [
-  {label:"GOAL 1: no A ⇒ no flying", share:14, what:"The capstone over the real linked code, proved from the real boot state (the memory right after init_mario_from_save_file), with its positive control and non-vacuity companions. Its step is Mario's own update only (see the gap 'GOAL 1 over the whole frame')."},
-  {label:"GOAL 2 height machinery + Mario's update", share:18, what:"The height invariant Φ, the binary32 budget for every move, the real level data, all 11 no-A air cases walked from their real handlers (freefall included), the action provably staying no-A, and all but 6 of Mario's per-frame calls proved from real bodies."},
-  {label:"Real starting state (one witness)", share:6, what:"Both capstones' start premises are proved of ONE starting memory: real boot and Mario init code, with the rest of the level load assembled for the witness. It shows the invariant is not empty; it does not yet cover every real entry (see the gap). Phantom-∀ sweeps found and fixed SafeB, the anim list, throwMatrix, sWarpDest/gCurrCreditsEntry, the warp state and more."},
-  {label:"Real frame phases (5 of 5)", share:21, what:"The controller poll (libultra down to the PIF bytes), the platform step, the level phase (real play_mode_normal slices), one real area_update_objects call and the render call are real code; update_camera's memory safety is proved over 507 real bodies."},
-  {label:"Linking the real C", share:10, what:"51 real C files linked, so most external calls (collision, math, camera, HUD, audio bodies, spawn, print) are walked, not trusted. What remains are hardware and OS floors (DMA, FPU sqrt, audio load) as labeled trust rows."},
-  {label:"Censuses and real-game tethers", share:8, what:"Store censuses (pos[1] writers, object stores, read-only tables, stale object pointers), the recorded-frame differential tester (600/600 match) and about 94.8k real no-A WMotR frames with Φ checked on each."}
+  {label:"GOAL 1: no A ⇒ no flying", share:12, what:"The capstone over the real linked code, from the real boot state, with its positive control and non-vacuity companions. Its step is Mario's own update only (see the gap 'GOAL 1 over the whole frame')."},
+  {label:"GOAL 2 height machinery + Mario's update", share:20, what:"The height invariant Φ, the binary32 budget for every move, and the real level data. Proved from the real code: all 11 no-A air cases, every live moving action but one, 18 of the 32 standing, object and cutscene actions, and all of Mario's interactions (coins, pole, cannon, breakable box, caps, signs, wall kicks and punches)."},
+  {label:"Real starting state (one witness)", share:5, what:"Both capstones' start premises are proved of ONE starting memory, built by running the real entry code with eight listed shortcuts. It shows the invariant is not empty. It does not show that a real entry satisfies it: one condition is known false there (see 'Every real WMotR entry')."},
+  {label:"Real frame phases (5 of 5)", share:19, what:"The controller poll (libultra down to the PIF bytes), the platform step, the level phase, one real area_update_objects call and the render call are real code. The render walk outside Mario's node is still assumed inside the step's definition."},
+  {label:"Linking the real C", share:9, what:"53 real C files linked, so most external calls (collision, math, camera, HUD, audio bodies, spawn, print) are walked, not trusted. What remains are hardware and OS floors (DMA, FPU sqrt, audio load) as labeled trust rows. Linked is not the same as proved about."},
+  {label:"Censuses and real-game tethers", share:7, what:"Store censuses (pos[1] writers, object stores, read-only tables, stale object pointers), the recorded-frame differential tester (600/600 match) and about 94.8k real no-A WMotR frames with Φ checked on each."}
 ];
 const GAPS = [
-  {id:"objects", label:"Objects phase as real code", est:4, lo:2, hi:11, risk:"high",
-   what:"The frame makes one real area_update_objects call, and the boot witness spawns the real objects; the stages inside it are still labeled premises (Hobj_*). Groundwork: 390 object bodies have proved write footprints, 200 are proved to change only their own slot, action functions are walked under a proved read-only table fact, and a stale-pointer audit found no spiny-adoption case in WMotR.",
-   next:"Discharge the Hobj_* rows: B2 the list loops (DONE 2026-10-26), B3 one object's update (the behaviour interpreter, the pool-full case), (the surface reset, unloading, collisions, debug and the frame-block rows blind/fresh/noref are DONE). The two per-object REST rows are DONE (2026-11-08) from the real loop bodies and the behaviour interpreter; they leave two narrower rows: the per-command keeps (23 of 25 open; they need field-exact read frames from a census of what the code reads) and a counter-only terrain row backed by a census. Left: those, the two act rows, and one camera row (Hcam_ow_res). Uncovered natives stay as one named row.",
-   why:"Object code really does write Mario's state (pushes move his x/z, 1-ups, NPC dialog sets his action, the cannon), so the 'objects only touch themselves' idea was false and each escape needs its own contract."},
-  {id:"ub", label:"Undefined-behaviour coverage", est:6, lo:3, hi:14, risk:"high",
-   what:"The theorems cover every run the C semantics can execute. A run that hits undefined behaviour (an out-of-bounds index, say) just stops in Clight, so it is not covered. Closing this means a progress theorem: from any invariant state, the frame never gets stuck, plus local models at any real UB site.",
-   next:"Use tools/ub_sites.py as the work list. Known point: call_action_function's unchecked index, to be carried as act_in_range. Rule now enforced: 'Clight gets stuck' never discharges a premise.",
+  {id:"objects", label:"Objects phase as real code", est:9, lo:4, hi:16, risk:"high",
+   what:"The frame makes one real area_update_objects call, but five premises (Hobj_*) still stand for what one object's update does. They ask for 51 real per-object functions, the steps before and after an object's script, and the count of loaded surfaces. KNOWN FALSE in part: one row says nothing points at a free object slot, but an opened cannon lid leaves surfaces pointing at one. Spawning into a full object pool is proved.",
+   next:"One general method for the 51 functions, then the cannon-lid repair (docs/spawn-pool-plan.md): prove that such leftover pointers do no harm.",
+   why:"Object code really does write Mario's state (pushes, 1-ups, NPC dialog, the cannon), so each escape needs its own proof."},
+  {id:"ub", label:"Undefined-behaviour coverage", est:5, lo:3, hi:13, risk:"high",
+   what:"The theorems cover every run the C semantics can execute. A run that hits undefined behaviour (an out-of-bounds index, say) just stops in Clight, so it is not covered. Closing this means a progress theorem: from any invariant state the frame never gets stuck, plus local models at any real UB site.",
+   next:"Use tools/ub_sites.py as the work list. 'Clight gets stuck' never discharges a premise.",
    why:"If a real no-A route exists, it most likely lives here or in a C-versus-N64 gap."},
-  {id:"rows", label:"Remaining per-call rows + camera", est:1, lo:1, hi:5, risk:"med",
-   what:"6 of Mario's per-frame calls are still named open rows, plus the camera's effect on Φ (Hcam_phi / Hcam_ow, labeled). Both camera rows are FALSE as stated (found 2026-11-02): the invariant does not pin the sMarioCamState pointer, so a phantom state can aim the camera's writes into the object pool. Fix: pin it (and sLuigiCamState) in cam_w, proved at boot.",
-   next:"Discharge Hcam_phi / Hcam_ow by walking the write footprint of update_camera's 428-function WMotR closure. plat_apart, cam_area_mario, warp_w and cam_w are carried facts now.",
-   why:"Each row so far was either proved or found false and repaired; the false ones are why the invariant gained so many fields."},
-  {id:"entry", label:"Every real WMotR entry", est:2, lo:1, hi:5, risk:"med",
-   what:"The final claim needs EVERY real way into WMotR (any save file, star count, RNG state, entry path from the castle) to land inside the invariant. Today one assembled memory is checked. The rest of the level load (area setup, terrain, camera, Mario's spawn) is not yet produced by the game's own code.",
-   next:"Census DONE 2026-11-08: exactly one real way in (castle 2F warp node 0x0A); every carried Mario scalar and acts 1..6 are covered (StartCarry); act 0 is covered via an AVOID_UB rewrite (TRUST 2.2). Left: Mario's stale castle wall/ceil pointers (being dropped from the invariant, unused), castle residue in free slots vs R7, and stand-in S7 (anim buffer layout).",
-   why:"A single witness only rules out an empty invariant. 'An ABC attempt cannot get the coin' is about every real attempt."},
+  {id:"entry", label:"Every real WMotR entry", est:4, lo:2, hi:8, risk:"high",
+   what:"KNOWN FALSE: the start condition asks for Mario's animation buffer in a memory block of its own. In the real game it shares one pool with the level's surfaces and the camera, so no real entry satisfies the condition. First half of the repair is in. Also open: leftover castle data in reused memory, and shortcuts in the example start. There is exactly one real way in (castle 2F warp).",
+   next:"Second half of the layout repair: keep things apart by address range instead of by block.",
+   why:"Until this is done the theorem's start condition describes a tidier memory than the real one."},
   {id:"goal1frame", label:"GOAL 1 over the whole frame", est:3, lo:1, hi:6, risk:"med",
-   what:"GOAL 1's step is execute_mario_action alone (TRUST 0.5), so anything the rest of the frame does to Mario between his updates is outside it. Agreed plan: restate GOAL 1 over GOAL 2's real frame step once objects land.",
-   next:"Skeleton landed 2026-10-27 (NoAImpliesNoFlyFrame.v). Next: a census proving no object or camera code sets a flying action, then a budget-free GOAL 1 invariant.",
-   why:"Objects can set Mario's action (the cannon is the obvious route to flying), so this is a real scope gap, not paperwork."},
-  {id:"stmt", label:"Readable statement and residual trust", est:4, lo:2, hi:7, risk:"low",
+   what:"GOAL 1's step is execute_mario_action alone, so anything the rest of the frame does to Mario between his updates is outside it. A whole-frame form exists and rests on GOAL 2's open premises.",
+   next:"Closes mostly with GOAL 2's rows, plus proof that no object or camera code sets a flying action.",
+   why:"Objects can set Mario's action (the cannon is the obvious route to flying), so this is a real scope gap."},
+  {id:"rows", label:"Rest of Mario's code + camera", est:2, lo:1, hi:5, risk:"med",
+   what:"Open in Mario's code: 14 standing, object and cutscene actions, one moving action, two shared cancel checks and the input update. KNOWN FALSE as stated: the input update (the invariant does not say the level's surfaces are intact), the freefall landing (its table of next actions may hold anything) and two idle actions (they allow a quicksand depth the game has just zeroed). Two camera premises are deferred.",
+   next:"Repair the idle rows now; carry 'surfaces intact' and 'the table keeps its value' through the frame once the layout repair is done.",
+   why:"Every false row so far was either too weak an invariant or a state the game never reaches. None has broken the height bound."},
+  {id:"stmt", label:"Readable statement and residual trust", est:3, lo:2, hi:7, risk:"low",
    what:"Remove proof-internal words from the statement, and argue the C-versus-N64 items: DMA and threads, struct layout, the AVOID_UB build difference, generated-file post-processing.",
    next:"Mechanically check struct layout against the ROM's symbols.",
    why:""},
-  {id:"coin", label:"Coin to star link", est:3, lo:2, hi:6, risk:"low",
-   what:"Compose the proved collision step into the capstone. Mario's hitbox height is proved to be 100 or 160 right after its update; it and the down-offset still need carrying to collision time.",
-   next:"Carry hitboxHeight and hitboxDownOffset as world fields (Hseg, next).",
+  {id:"coin", label:"Coin to star link", est:2, lo:1, hi:5, risk:"low",
+   what:"Mario touching coin #2 is excluded at detection, and the star form of GOAL 2 is stated. It still depends on the open object rows that carry coin #2 through four real functions.",
+   next:"Coin #2 across Mario's own object update, and the coin's and hidden star's scripts.",
    why:"The cloning route is closed by the censuses."}
 ];
 const SNAPSHOTS = [
@@ -341,11 +341,13 @@ const SNAPSHOTS = [
   {date:"2026-11-30", pct:77, lo:54, hi:80, live:true,  commit:"47b3d3cb", note:"Interactions row: repaired, now true over the frame invariant, still open. Two fixes. First, the invariant now says any pole on Mario's touched list is the one low pole, all frame long; this is proved where the real collision check adds a pole to the list, using a new invariant fact about Mario's own hitbox. Second, the invariant's bound on Mario's position along a pole was one the real grab handler does not give (it checks no distance); it is relaxed from -1000 to -8261, which the invariant itself guarantees, and the pole proofs keep the same height range by using the real code's floor test. Also proved from the real code: the breakable-box handler, and the shape of the input-update call. FOUND, not yet repaired: the input-update row needs the squish flag clear, but the invariant says nothing of moving surfaces; half the fix is proved (in WMotR only 7 boxes and 2 cannon lids load surfaces, and none comes within 315 units of a floor or ceiling, where squishing needs under 150). Left to discharge the interactions row: what the grab handler stores, and that no handler rewrites a touched pole. No new assumption. No percentage change."},
   {date:"2026-11-30", pct:77, lo:54, hi:80, live:true,  commit:"ea51a5ea", note:"Objects: the open row for object code asks 52 call sites (was 53; the pole's per-frame code is proved), and the row for behaviour scripts asks 13 store facts (was 15). Proved from the real code: deactivating an object keeps the invariant (no script of Mario, coin #2 or the hidden star can reach a deactivate command), and the random-number commands keep it when they write window fields. FOUND and RESTATED: the three random-number rows accepted any memory that left the random seed's own bytes unconstrained, which no real run produces and which would break the invariant; they now say what the real generator does, a chain of 16-bit stores at the seed, proved from its code. Still open there: random writes to the hidden star's counter field (two rows), and the 52 sites, which wait on the remaining store facts. No new assumption. No percentage change."},
   {date:"2026-12-06", pct:77, lo:54, hi:80, live:true,  commit:"a5cf8d9e", note:"CORRECTION: the 47b3d3cb entry said the interactions row was now true. It was not. FOUND: the real pole-grab and cannon handlers check no distance, so the invariant let Mario grab the low pole (or enter the cannon) from freefall at height 2500, a change no allowed move covered. REPAIRED without touching the capstone: the two grab actions and in-cannon now carry zero height credit and a new move lets Mario enter them at unchanged height; this is sound because the real grab code snaps Mario onto the low pole first, and in the cannon he is seated, can only aim, and leaves only by A. The conclusion is unchanged and nothing new is assumed. No falsity is known in the row now; it is still an assumption. Proved from the real code on the way: exactly what the pole-grab handler stores, that a grab satisfies the invariant's pole clause, and that a touched low pole stays low through the whole call. Objects: the behaviour-script row asks 11 store facts (was 13): random writes to the hidden star's counter are proved, and the hitbox command is proved for every script but Mario's own. Still 52 open call sites. No percentage change."},
+  {date:"2026-12-25", pct:72, lo:50, hi:78, live:true,  commit:"df28f48c", note:"DOWN from 77%, although a lot was proved: the old number was too high. Five assumptions are now KNOWN FALSE of the real game or allow states it cannot reach: (1) the start condition wants the animation buffer in its own memory block, but it shares one with the level's surfaces; (2) nothing says the level's surfaces stay intact; (3) surfaces can point at a freed object slot; (4) the freefall landing's table of next actions may hold anything; (5) two idle actions allow a quicksand depth the game has just zeroed. Each has a planned repair, and none is a known way to break the height bound. While they stand, the capstone is not yet a statement about the real game. PROVED from the real code since the last entry: all of Mario's interactions, every live moving action but the freefall landing, 18 of 32 standing, object and cutscene actions, spawning into a full object pool, and the first half of the memory-layout repair. The work left on objects was also underestimated: 51 functions are still open."},
 ];
 const COUNTERS = [
-  {n:8, label:"Hypothesis rows on GOAL 1's capstone (one is the FPU floor sqrtf_spec)"},
-  {n:12, label:"Hypothesis rows in GOAL 2's HeightLinked12 (finer rows + HW/audio floors)"},
-  {n:"0 rows", label:"left on the GOAL 2 air dispatcher: all 11 no-A air cases proved at every state"},
+  {n:"5", label:"assumptions known to be false or to allow impossible states, each with a planned repair"},
+  {n:"8", label:"premises of GOAL 2 about game code still to prove: 1 for Mario, 5 for objects, 2 for the camera"},
+  {n:"51", label:"per-object functions still open inside those"},
+  {n:"14 of 32", label:"standing, object and cutscene actions left; 1 moving action left; 0 air actions; 0 interactions"},
   {n:"600/600", label:"recorded real frames matched byte for byte (none stuck)"},
   {n:"94,800", label:"real no-A WMotR frames watched, Φ held on every one"}
 ];
