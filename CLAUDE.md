@@ -16,7 +16,9 @@ is more tethered to the real SM64 code: a row discharged or sharpened, a placeho
 replaced by a generated-AST object, or a false claim found. New work must be
 **hooked into the spine** (not left in `Unwired/`). Watch for rows that quantify
 over states the game never produces (phantom ∀). The `proof-discipline` skill has
-the checklist and the current open surface; keep it current.
+the checklist and the current open surface. Replace its status lines, never append
+dated entries: findings go in commit messages, Coq traps in `docs/coq-traps.md`.
+`docs/history/` is an archive to grep, never guidance.
 
 ## 2. PIPELINE, not bespoke
 
@@ -41,9 +43,9 @@ python3 pipeline/check_unwired.py                    # structure: unused => unwi
 bash .claude/skills/proof-discipline/discipline_check.sh   # the full discipline audit
 ```
 
-The active **spine** is the transitive closure of the goal capstone
-(`NoAImpliesNoFly/NoAImpliesNoFly.v` for GOAL 1 — no-A ⇒ no-fly;
-`WMotRRequiresA/` is GOAL 2, not started). Everything else lives under an
+The active **spine** is the transitive closure of the goal capstones
+(`NoAImpliesNoFly/` for GOAL 1, no-A ⇒ no-fly; `WMotRRequiresA/HeightFrame.v` for GOAL 2,
+WMotR needs A). Everything else lives under an
 `Unwired/` dir: compiled, but **not load-bearing**. CI's firewall forbids the
 spine from importing `Unwired/`, so the only way to "use" Unwired work is to
 promote it. See `proofs/README.md` and `docs/RENAMING.md`.

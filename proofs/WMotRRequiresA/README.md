@@ -8,7 +8,7 @@
 > For every run that collects the WMotR (Wing Mario over the Rainbow) red-coin
 > star, the input sequence contains at least one A press.
 
-## The argument (strategy v2, `docs/goal2-strategy-v2-2026-07-01.md`)
+## The argument (strategy v2, `docs/history/goal2-strategy-v2-2026-07-01.md`)
 
 ```
 star needs all 8 red coins → coin #2 (y = 3140) must be touched
@@ -30,29 +30,7 @@ premise is a statement about the PIF reply bytes the hardware delivered
 
 ## What is still open
 
-"One real Mario frame preserves Φ" is the lemma `seg_action_phi`. It rests on:
-
-- `Hseg_call` / `Hseg_any`: one row per call in `execute_mario_action`'s real body
-  (`FrameSplit.v`; the call list is computed from the generated AST by `FrameCalls.cl`).
-  Each says the call keeps the frame world (action in `R_noA`, W, the anim and
-  Mario-object layout facts, A not held) and moves Φ's cells by a `HeightMoveCatalog`
-  chain. The body's two stores to Mario's object are proved, and the old whole-frame
-  rows `Hframe_stays_noA` / `Hframe_keeps_world` / `Hframe_is_move_chain` are lemmas
-  derived from these (`FrameSplit.frame_stage`). `Hseg_any` is path-sensitive since
-  2026-10-23 (`FrameSplit.clw`): the two wind blocks (`spawn_wind_particles`, `play_sound`)
-  sit under `m->floor->type == 44 / 56`, proved dead from W's floor type (`guard_mem`), so
-  only `play_infinite_stairs_music()` keeps a row (`ema_live_anys`); that row is
-  **proved** since 2026-10-23 (`ProRows.seg_any_rows_proved`, under `FfWorld.lvl_w`). The airborne dispatcher's row is proved too
-  (`AirSplit.air_seg`): it splits into its prologue calls and one row per no-A
-  case, with the action cell equal to the case label (`Hair_pro` / `Hair_case`); the prologue
-  row `Hair_pro` is **proved** (`ProRows.air_pro_rows_proved`, under `FfWorld.inputs_ok`). The value walk discharges them call
-  by call; the airborne dispatcher's freefall case is `Unwired/FfRun.ff_move`.
-- `wmotr_gap`, `wmotr_poles`: WMotR level data, **proved** in `WMotRLevel.v` (`wmotr_gap_proved`, `wmotr_poles_proved`).
-
-Also open:
-
-- The four flank specs (TRUST.md 0.7) are labeled trust, because that code isn't linked.
-- The coin/star link at the top of the chain (TRUST.md 0.3).
+The list is kept in one place: "Open surface" in `.claude/skills/proof-discipline/SKILL.md`.
 
 ## Done
 

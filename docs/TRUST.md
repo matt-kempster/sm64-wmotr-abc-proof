@@ -2652,7 +2652,7 @@ without pressing A".*
   block, leaves `m->animList` / `bufTarget` / `marioObj` and the collision partition as ffw says
   (object updates reload WMotR's surfaces), keeps m->input's A bits clear, and keeps floorHeight a
   refresh of y (no WMotR flank moves Mario). The censuses behind the load clauses:
-  `docs/goal2-frame-boundary-scout.md`, `goal2-wmotr-behavior-census.md`. The carries are stated
+  `docs/history/goal2-frame-boundary-scout.md`, `goal2-wmotr-behavior-census.md`. The carries are stated
   *inside* the specs because as separate ∀-rows over every memory matching the load clauses they
   would be false.
 - **Render flank (2026-10-22).** The frame now ends rest ; Mario's render call ; rest, where the
@@ -3930,7 +3930,7 @@ link grows.
   block, the controllers, `gMarioState`, the timer, the handler/knockback tables, the stored
   globals) and contains `sFloorAlignMatrix`. It is one-directional, so it is weaker and the
   capstones are stronger. The real SafeB is the pointer closure of the chase roots, and the row says
-  that closure never reaches those blocks (`docs/p5-safeb-design.md`).
+  that closure never reaches those blocks (`docs/history/p5-safeb-design.md`).
 - **Also found (2026-10-19): the animation list as a SafeB chase root.** Putting `gMarioAnimsBuf` in
   SafeB (the first repair) would let the GOAL-1 SafeB chase stores, which are offset-free, reach the
   list's `dmaTable` / `currentAddr` / `bufTarget` cells, and nothing kept the DMA buffer
