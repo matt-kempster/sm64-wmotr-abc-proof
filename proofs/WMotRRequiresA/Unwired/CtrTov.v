@@ -136,7 +136,7 @@ Proof.
       let mk := fresh "mk" in let S := fresh "S" in intros mk S;
       match type of F4 with fr _ ?m0 _ => assert (fr X m0 mk) by (eapply fr_trans; [ exact F4 | eapply fr_store; [ exact S | intros ? _; left; left; reflexivity ] ]) end;
       clear F4 S; match goal with K : fr X _ mk |- _ => rename K into F4 end; evs.
-    do 3 vst F4 X. ptrs. rewrite ?padd_repr, ?sub_repr.
+    do 3 vst F4 X. stp. rewrite ?padd_repr, ?sub_repr.
     eexists (i + 1), _. split; [ lia | split; [ exact F4 | ] ].
     match goal with |- lsub _ ?L => match L with context [(SL._vertices, Vptr B (Ptrofs.repr ?x))] => replace (O + 4 + 6 * (i + 1)) with x by (change (Int.signed (Int.repr 1)) with 1; lia) end end.
     replace (nv - (i + 1)) with (nv - i - 1) by lia. known. }
