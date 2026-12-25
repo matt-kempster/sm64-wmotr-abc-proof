@@ -503,7 +503,7 @@ Section AirSplitS.
       [| exact (Hna f fd v Hin Hne Hr)].
     pose proof (resolve_pin_fd lp _ _ _ _ LO_air air_defmap Hr) as ->.
     destruct air_is as (Iu & Ik & Id).
-    intros m t m' vr c Hok Hw (Hgv & Hx) Hok' Hc Hb Hev.
+    intros m t m' vr c Hok Hw ((Hgv & Hx) & _) Hok' Hc Hb Hev.
     unfold xpre in Hx. rewrite Ik, Id in Hx. destruct Hx as (Hx & _).
     assert (Hmarg : marg_ok bm [v]).
     { destruct v; cbn; try exact I. destruct Hgv as (gb & Hg & Hl).

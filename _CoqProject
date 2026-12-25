@@ -304,6 +304,7 @@ proofs/WMotRRequiresA/PoleAnim.v
 proofs/WMotRRequiresA/WMotRWorld.v
 proofs/WMotRRequiresA/NoAActions.v
 proofs/WMotRRequiresA/FrameCalls.v
+proofs/WMotRRequiresA/CollSlots.v
 proofs/WMotRRequiresA/FrameSplit.v
 proofs/WMotRRequiresA/AirSplit.v
 proofs/WMotRRequiresA/AutoSplit.v
@@ -322,6 +323,10 @@ proofs/WMotRRequiresA/HoleX.v
 proofs/WMotRRequiresA/SfRow.v
 proofs/WMotRRequiresA/InteractFoot.v
 proofs/WMotRRequiresA/InteractPole.v
+proofs/WMotRRequiresA/MpiKeep.v
+proofs/WMotRRequiresA/MpiRows.v
+proofs/WMotRRequiresA/IntLeaves.v
+proofs/WMotRRequiresA/MpiSplit.v
 proofs/WMotRRequiresA/UmiFoot.v
 proofs/WMotRRequiresA/GeoFoot.v
 proofs/WMotRRequiresA/GeoCalls.v
