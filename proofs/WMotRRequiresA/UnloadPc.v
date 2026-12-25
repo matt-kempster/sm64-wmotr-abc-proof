@@ -265,6 +265,10 @@ Section UP.
     { pose proof (proj1 (ObjRing.rings_iff pool m la rs Hpl) (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C)) as (_ & Henc).
       destruct (Henc 0%nat ltac:(unfold OW.NLIST; lia)) as (_ & Hc & _).
       exact (ObjRing.chain_range pool m _ _ _ Hc km Hkm). }
+    assert (Rk : 0 <= k < OW.NSLOT).
+    { pose proof (proj1 (ObjRing.rings_iff pool m la rs Hpl) (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C)) as (_ & Henc).
+      destruct (Henc i Hi) as (_ & Hc & _). apply (ObjRing.chain_range pool m _ _ _ Hc k). rewrite El.
+      apply in_or_app. right. left. reflexivity. }
     assert (Nkm : km <> k).
     { intros ->. destruct (OW.ow_mact _ _ _ _ _ _ _ _ _ _ _ _ C k Rkm Lg) as ((f & Lf & Ef) & _).
       destruct Ina as (a & La & Ea). rewrite Lf in La. injection La as <-. rewrite Ef in Ea.
@@ -404,7 +408,7 @@ Section UP.
     { exists pool, la, fl, gol, gmo, sdp, gdi, (ObjRing.upd rs i (l1 ++ l2)), (k :: fs).
       do 7 (split; [ assumption | ]).
       apply (UnloadOw.obj_w_unload G bm pool la fl gol gmo sdp gdi m m' rs fs i l1 k l2 Hp Hl S3 S4 S5 S6 S7 C
-               Hi El Ina R' F' G' A').
+               Hi El (UnloadOw.inactive_out G bm pool la fl gol gmo sdp gdi m rs fs k C Rk Ina) R' F' G' A').
       - intros id b Hin Hn Hs ch z. apply (LGs id b Hs Hn).
         assert (A : forallb (fun g => negb (existsb (Pos.eqb g) UnloadObj.ws_u)) PollKeep.ow_ids = true)
           by (vm_compute; reflexivity).

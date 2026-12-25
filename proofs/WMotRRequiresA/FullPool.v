@@ -1,5 +1,3 @@
-(* kept: groundwork for the spawn step with a full object pool (BhvStep.sc_free
-   and the natives' spawns); consumed once docs/spawn-pool-plan.md is threaded. *)
 (* ====================================================================== *)
 (* FullPool.v -- a spawn with the object pool FULL (GOAL 2 objects).      *)
 (*                                                                        *)
@@ -19,6 +17,9 @@
 (* RING 12 EMPTY: the real code is `while (TRUE) {}`.  The console hangs; *)
 (* here exec_stmt has no derivation (spin_none).  That is a hang on both  *)
 (* sides, not a stuck state standing in for undefined behavior.           *)
+(*  3. alloc_any: both cases in one shape (took): the free list's head,    *)
+(*     or an eviction first.  Users: ObjMake / ObjOrigin / ObjChild (the   *)
+(*     real spawn calls), SpawnRow (the ghost step).                       *)
 (* The design this belongs to: docs/spawn-pool-plan.md.                   *)
 (* ====================================================================== *)
 
@@ -30,7 +31,7 @@ From SM64.Generated Require graph_node spawn_object object_list_processor area m
 From SM64.Proofs Require Import SymbolicLinking LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate.
 From SM64.Proofs.WMotRRequiresA Require ObjSelf RenderAnim ObjLoop ObjCensus BhvVM SpawnOw
-  UnloadObj UnloadOw UnloadSharp CapAudio AudioInv ObjMake.
+  UnloadObj UnloadOw UnloadSharp CapAudio AudioInv LsContract.
 From SM64.Proofs.WMotRRequiresA Require WMotRWorld.
 
 Import ListNotations.
@@ -82,12 +83,10 @@ Proof. exact (op_chk_st _ _ op_chk_ok). Qed.
 Section VICTIM.
   Variables (ge : genv) (bm pool la fl gol gmo sdp gdi : block) (m : mem) (rs : list (list Z)) (fs : list Z).
   Hypothesis C : OW.ow_core ge pool la fl gol gmo sdp gdi bm m rs fs.
-  Variables (k : Z) (l : list Z).
-  Hypothesis E12 : nth 12%nat rs [] = k :: l.
+  Variable k : Z.
+  (* a ring-12 slot's script; it outlives the unload, which keeps the cursor *)
+  Hypothesis v12 : OW.script12_ok ge pool m k.
   Hypothesis Hk : 0 <= k < NSLOT.
-
-  Lemma v12 : OW.script12_ok ge pool m k.
-  Proof. apply (OW.ow_dry12 _ _ _ _ _ _ _ _ _ _ _ _ C). rewrite E12. left. reflexivity. Qed.
 
   Lemma v_nsp : ~ OW.sp_vm ge pool m k.
   Proof.
@@ -146,6 +145,16 @@ Section VICTIM.
   Qed.
   Theorem victim_hstar : ~ OW.hsl_at ge pool m k.
   Proof. intros (R & _). rewrite (v_runs OW.HSTARS ltac:(left; reflexivity)) in R. discriminate R. Qed.
+  Theorem victim_not_key : UnloadOw.not_key ge pool gmo m k.
+  Proof.
+    split; [ exact victim_mario | split; [ exact victim_hstar | ] ].
+    intros H. exact (proj1 (victim_coin k Hk H) eq_refl).
+  Qed.
+  Theorem victim_fresh : (forall c, In c (concat rs) -> 0 <= c < NSLOT) -> SpawnOw.fresh_at ge pool bm m rs k.
+  Proof.
+    intros Rc. split; [ exact victim_surf | split; [ exact victim_used | ] ].
+    intros c Hc Cc. exact (proj2 (victim_coin c (Rc c Hc) Cc)).
+  Qed.
 End VICTIM.
 
 (* ---------------------------------------------------------------------- *)
@@ -159,6 +168,9 @@ Proof.
     repeat match goal with Hx : exec_stmt _ _ _ _ _ Sskip _ _ _ _ |- _ => inv Hx end;
     repeat match goal with Ho : out_break_or_return _ _ |- _ => inv Ho end.
 Qed.
+
+Lemma sz_ok_on : ObjLoop.sz_ok (prog_comp_env SO.prog) SO._ObjectNode NODESZ = true.
+Proof. vm_compute. reflexivity. Qed.
 
 Section LEAF.
   Variable ge : genv.
@@ -192,7 +204,7 @@ Section LEAF.
     match type of X3 with sem_binary_operation _ _ _ ?T _ _ _ = _ =>
       assert (E : sem_binary_operation ge Oadd (Vptr la Ptrofs.zero) T (Vint (Int.repr 12)) tint m
                 = Some (Vptr la (Ptrofs.add Ptrofs.zero (Ptrofs.mul (Ptrofs.repr NODESZ) (Ptrofs.of_ints (Int.repr 12)))))) end.
-    { rewrite <- (ObjLoop.sz_ok_lift _ _ _ _ ObjMake.sz_ok_on Hcs). reflexivity. }
+    { rewrite <- (ObjLoop.sz_ok_lift _ _ _ _ sz_ok_on Hcs). reflexivity. }
     replace (Ptrofs.add Ptrofs.zero (Ptrofs.mul (Ptrofs.repr NODESZ) (Ptrofs.of_ints (Int.repr 12))))
       with (Ptrofs.repr (hoff 12)) in E by (vm_compute; reflexivity).
     rewrite E in X3. injection X3 as <-. clear E.
@@ -346,6 +358,7 @@ Section FULL.
     exists k l t1 m1 r, nth 12%nat rs [] = k :: l /\ 0 <= k < NSLOT /\ vr = slot_v pool k
       /\ eval_funcall function_entry2 G m (Internal SO.f_unload_object) [slot_v pool k] t1 m1 r
       /\ rings m1 pool la = Some (upd rs 12 l) /\ free_list m1 pool fl = Some [k] /\ gfx_ok G pool m1
+      /\ AudioInv.AudioInv G m1 /\ Mem.load Mint16signed m1 pool (k * OSZ + O_FLAGS) = Some (Vint Int.zero)
       /\ Mem.unchanged_on (UnloadSharp.USK pool la fl bpg (CapAudio.ak lp UnloadObj.ws_u) k) m m1
       /\ rings m' pool la = Some (upd (upd rs 12 l) i (nth i (upd rs 12 l) [] ++ [k]))
       /\ free_list m' pool fl = Some [] /\ gfx_ok G pool m'
@@ -438,7 +451,7 @@ Section FULL.
       cbn [typeof] in Cw; unfold slot_v in Cw; apply RA.cast_ptr_id in Cw; subst x; fold (slot_v pool k) in Hun;
       cbn [set_opttemp] in H8;
       destruct (UnloadSharp.unload_sharp_real lp H12 pool la fl bpg Hp Hl Hf Hb m rs [] 12 [] k l _ m7 vr2
-                  Hr Hfl Hnd ltac:(unfold NLIST; lia) E12 Hg HA HN Hun) as (R7 & F7 & G7 & _ & _ & U7);
+                  Hr Hfl Hnd ltac:(unfold NLIST; lia) E12 Hg HA HN Hun) as (R7 & F7 & G7 & A7 & Z7 & U7);
       cbn [app] in R7;
       (assert (Hk : 0 <= k < NSLOT)
         by (pose proof (proj1 (free_list_iff pool m7 fl [k]) F7) as (_ & Hch & _); exact (proj1 Hch)));
@@ -476,7 +489,7 @@ Section FULL.
                 (fun b fd => fun_res lp _ _ _ (linked12_LO_math lp H12) dm_mid b fd)
                 k _ _ _ _ _ _ vr Hk (PTree.gss _ _ _) HR Hov) as (-> & U & HF).
     exists k, l. eexists _, m7, vr2.
-    refine (conj eq_refl (conj Hk (conj eq_refl (conj Hun (conj R7 (conj F7 (conj G7 (conj U7 _)))))))).
+    refine (conj eq_refl (conj Hk (conj eq_refl (conj Hun (conj R7 (conj F7 (conj G7 (conj A7 (conj Z7 (conj U7 _)))))))))).
     refine (conj _ (conj _ (conj _ (conj _ HF)))).
     - exact (rings_keep pool la (KP pool (k * OSZ)) (KP_rcell pool la fl bpg Hpl Hpf Hlf Hpb Hlb Hfb k Hk) (fun i0 => or_introl (not_eq_sym Hpl))
                _ m' _ Hpl U R9).
@@ -485,5 +498,53 @@ Section FULL.
     - apply (proj2 (Ig m' Hb)). exact (gfx_keep pool bpg (KP pool (k * OSZ)) _ m' U (KP_gcell pool la fl bpg Hpl Hpf Hlf Hpb Hlb Hfb k Hk) (proj1 (Ig _ Hb) G9)).
     - exact (Mem.unchanged_on_trans _ _ _ _ (Mem.unchanged_on_implies _ _ _ _ U9 (fun b z Hz _ => proj1 Hz))
                (Mem.unchanged_on_implies _ _ _ _ U (fun b z Hz _ => proj2 Hz))).
+  Qed.
+
+  (* the eviction: ring 12 loses its head k through the real unload_object *)
+  Definition evict (m : mem) (rs : list (list Z)) (m1 : mem) (rs1 : list (list Z)) (k : Z) : Prop :=
+    exists l t r, nth 12%nat rs [] = k :: l /\ rs1 = upd rs 12 l
+      /\ eval_funcall function_entry2 G m (Internal SO.f_unload_object) [slot_v pool k] t m1 r
+      /\ rings m1 pool la = Some rs1 /\ free_list m1 pool fl = Some [k] /\ gfx_ok G pool m1
+      /\ AudioInv.AudioInv G m1 /\ Mem.load Mint16signed m1 pool (k * OSZ + O_FLAGS) = Some (Vint Int.zero)
+      /\ Mem.unchanged_on (UnloadSharp.USK pool la fl bpg (CapAudio.ak lp UnloadObj.ws_u) k) m m1.
+  (* the slot handed out, and the memory it is popped from *)
+  Definition took (m : mem) (rs : list (list Z)) (fs : list Z) (m1 : mem) (rs1 : list (list Z)) (k : Z) (fs1 : list Z) : Prop :=
+    (fs = k :: fs1 /\ m1 = m /\ rs1 = rs) \/ (fs = [] /\ fs1 = [] /\ evict m rs m1 rs1 k).
+
+  (* allocate_object, pool full or not *)
+  Theorem alloc_any : forall m rs fs i t m' vr,
+    rings m pool la = Some rs -> free_list m pool fl = Some fs -> NoDup (concat rs ++ fs) ->
+    gfx_ok G pool m -> (i < NLIST)%nat -> Mem.load Mint32 m gol 0 = Some (Vptr la Ptrofs.zero) ->
+    (fs = [] -> AudioInv.AudioInv G m /\ Ple (Genv.genv_next G) (Mem.nextblock m)) ->
+    eval_funcall function_entry2 G m (Internal SO.f_allocate_object)
+      [Vptr la (Ptrofs.repr (hoff i))] t m' vr ->
+    exists m1 rs1 k fs1, took m rs fs m1 rs1 k fs1 /\ 0 <= k < NSLOT /\ vr = slot_v pool k
+      /\ rings m' pool la = Some (upd rs1 i (nth i rs1 [] ++ [k]))
+      /\ free_list m' pool fl = Some fs1 /\ gfx_ok G pool m'
+      /\ Mem.unchanged_on (fun b z => AKEEP pool la fl bpg b z /\ KP pool (k * OSZ) b z) m1 m'
+      /\ facts m' pool (k * OSZ) (slot_v pool k) alloc_facts.
+  Proof.
+    intros m rs fs i t m' vr Hr Hfl Hnd Hg Hi Lg HA H.
+    destruct (alloc_real lp H12 pool la fl bpg Hp Hl Hf Hb m rs fs i t m' vr Hr Hfl Hnd Hg Hi H)
+      as [E | (k & fs' & E & Hk & Ev & R & F & Gx & U & HF)].
+    - subst fs. destruct (HA eq_refl) as (A1 & A2).
+      destruct (alloc_full m rs i t m' vr Hr Hfl Hnd Hg Hi Lg A1 A2 H)
+        as (k & l & t1 & m1 & r & E & Hk & Ev & X & R1 & F1 & G1 & A & Z1 & U1 & R & F & Gx & U & HF).
+      exists m1, (upd rs 12 l), k, []. split; [ right | auto 10 ].
+      split; [ reflexivity | split; [ reflexivity | ] ]. exists l, t1, r. auto 20.
+    - exists m, rs, k, fs'. split; [ left; auto | auto 10 ].
+  Qed.
+
+  (* a block off the pool, the links and the sound state keeps its loads *)
+  Lemma took_ld : forall m rs fs m1 rs1 k fs1 b ch z v, took m rs fs m1 rs1 k fs1 ->
+    b <> pool -> b <> la -> b <> fl -> b <> bpg -> ~ LsContract.gblk G UnloadObj.ws_u b ->
+    Mem.load ch m b z = Some v -> Mem.load ch m1 b z = Some v.
+  Proof.
+    intros m rs fs m1 rs1 k fs1 b ch z v [(_ & -> & _) | (_ & _ & (l & t & r & _ & _ & _ & _ & _ & _ & _ & _ & U))] N1 N2 N3 N4 N5 L;
+      [ exact L | ].
+    apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U); [ | exact L ]. intros i _.
+    split; [ left; exact N1 | split; [ | split; [ | exact N5 ] ] ].
+    - intros [(E & _) | (E & _)]; [ exact (N1 E) | exact (N4 E) ].
+    - intros [(E & _) | [E | E]]; [ exact (N1 E) | exact (N2 E) | exact (N3 E) ].
   Qed.
 End FULL.

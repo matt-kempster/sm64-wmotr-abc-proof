@@ -268,6 +268,20 @@ Definition fresh_ok (ge : genv) (pool bm : block) (m : mem) (rs : list (list Z))
   /\ (forall c, In c (concat rs) -> coin2_near ge pool m c ->
         Mem.load Mint32 m pool (c * OW.OSZ + OW.O_PARENT) <> Some (OW.slot_v pool k)).
 
+(* what obj_w_spawn needs, at a memory that has ow_core (its cursor cells
+   are whole, so coin2_at itself can be asked for) *)
+Definition fresh_at (ge : genv) (pool bm : block) (m : mem) (rs : list (list Z)) (k : Z) : Prop :=
+  no_surf_at ge pool m k
+  /\ (forall a, Mem.load Mint32 m bm 12 = Some (Vint a) -> In (Int.unsigned a) used_acts ->
+        Mem.load Mint32 m bm USED_OFF <> Some (OW.slot_v pool k))
+  /\ (forall c, In c (concat rs) -> OW.coin2_at ge pool m c ->
+        Mem.load Mint32 m pool (c * OW.OSZ + OW.O_PARENT) <> Some (OW.slot_v pool k)).
+Lemma fresh_ok_at : forall ge pool bm m rs k, fresh_ok ge pool bm m rs k -> fresh_at ge pool bm m rs k.
+Proof.
+  intros ge pool bm m rs k (F1 & F2 & F3). split; [ exact F1 | split; [ exact F2 | ] ].
+  intros c Hc Cc. exact (F3 c Hc (conj (proj1 (proj2 Cc)) (proj1 (proj2 (proj2 Cc))))).
+Qed.
+
 (* the same, gMarioStates by name (BhvStep's rows) *)
 Definition fresh (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) (k : Z) : Prop :=
   forall bm, Genv.find_symbol ge level_update._gMarioStates = Some bm -> fresh_ok ge pool bm m rs k.
@@ -346,7 +360,7 @@ Theorem obj_w_spawn : forall (ge : genv) bm pool la fl gol gmo sdp gdi m m' rs k
   Genv.find_symbol ge debug._sDebugPage = Some sdp ->
   OW.ow_core ge pool la fl gol gmo sdp gdi bm m rs (k :: fs) ->
   0 <= k < OW.NSLOT -> (i < OW.NLIST)%nat ->
-  child_cls c i -> Genv.find_symbol ge c = Some bsc -> fresh_ok ge pool bm m rs k ->
+  child_cls c i -> Genv.find_symbol ge c = Some bsc -> fresh_at ge pool bm m rs k ->
   OW.rings m' pool la = Some (ObjRing.upd rs i (nth i rs [] ++ [k])) ->
   OW.free_list m' pool fl = Some fs ->
   OW.gfx_ok ge pool m' ->
@@ -622,7 +636,7 @@ Proof.
     destruct Cc2 as ((c2 & Hc2 & Cc) & Rc & Tc & (hs & Hhs & Chs) & Th).
     split; [ | split; [ | split; [ | split ] ] ].
     + exists c2. split; [ apply Inw; right; exact Hc2 | ].
-      pose proof (Nn c2 Hc2) as N2. pose proof (Fcoin c2 Hc2 (conj (proj1 (proj2 Cc)) (proj1 (proj2 (proj2 Cc))))) as Fp.
+      pose proof (Nn c2 Hc2) as N2. pose proof (Fcoin c2 Hc2 Cc) as Fp.
       destruct Cc as (R2 & (b & Hb & B) & (Px & Py & Pz) & F & S & P).
       split; [ rewrite (runs_u ge pool m m' c2 (SK c2 N2)); exact R2 | ].
       split; [ exists b; rewrite (SK c2 N2) by ks; exact (conj Hb B) | ].

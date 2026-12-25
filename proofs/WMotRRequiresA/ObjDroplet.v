@@ -508,9 +508,11 @@ Section LINKED.
     cbn [typeof] in Cu1. apply RA.cast_ptr_id in Cu1. subst w1.
     apply RA.ev_temp in Eu4. rewrite Hbh in Eu4. injection Eu4 as <-.
     cbn [typeof] in Cu4. apply RA.cast_ptr_id in Cu4. subst w4.
+    (* a full pool: not needed, no live script runs this command *)
+    destruct fs as [| f0 fs0]; [ left; reflexivity | right ].
     destruct (origin_real lp H12 pool la fl bpg gol Hp Hl Hf Hb Hgl m rs fs pv w2 w3 bs o w _ _ _
-                Hr Hfl Hnd Hg Hgo Hw Hi13 Hi4 Hi5 Hi10 Hcl)
-      as [E | (k & fs' & E & Hk & Ev & R & F & Gx & U & HF)]; [ left; exact E | right ].
+                Hr Hfl Hnd Hg Hgo Hw Hi13 Hi4 Hi5 Hi10 ltac:(discriminate) Hcl)
+      as (mu & rsu & k & fs' & [(E & -> & ->) | (E & _)] & Hk & Ev & R & F & Gx & U & HF); [ | discriminate E ].
     subst vres.
     apply RA.set_inv in A2 as (v & Hv & -> & -> & _).
     apply RA.ev_temp in Hv. cbn [set_opttemp] in Hv. rewrite PTree.gss in Hv. injection Hv as <-.
