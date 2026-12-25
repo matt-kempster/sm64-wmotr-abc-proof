@@ -2,7 +2,8 @@
 (* MpiVal (GOAL 2, 2026-12-25): tools for the handler rows of MpiRows.     *)
 (*                                                                         *)
 (* KV m m': the call kept the value cells of Mario's state (action,        *)
-(* actionState / actionTimer, pos[1], vel[1], usedObj).                    *)
+(* actionState / actionTimer, pos[1], vel[1], usedObj) and the bytes PX of *)
+(* gObjectPool (none, or Mario's own slot).                                *)
 (*   vg_of_kg  a callee InteractFoot walked as a globals-only callee (KG)  *)
 (*             keeps them, whatever its arguments;                         *)
 (*   vm_body   a body f(m, ..) whose stores all miss them (computed check  *)
@@ -94,7 +95,10 @@ Section VK.
   Hypothesis Hbm : Genv.find_symbol ge level_update._gMarioStates = Some bm.
   Hypothesis Hpb : Genv.find_symbol ge object_list_processor._gObjectPool = Some pb.
 
-  Definition KV (m m' : mem) : Prop := Mem.unchanged_on (fun b ofs => b = bm /\ VR ofs) m m'.
+  Variable PX : Z -> Prop.
+
+  Definition KV (m m' : mem) : Prop :=
+    Mem.unchanged_on (fun b ofs => (b = bm /\ VR ofs) \/ (b = pb /\ PX ofs)) m m'.
   Definition GN (m : mem) : Prop := Ple (Genv.genv_next ge) (Mem.nextblock m).
 
   Lemma kv_refl : forall m, KV m m.
@@ -108,23 +112,29 @@ Section VK.
     Mem.load ch m bm d = Some v -> Mem.load ch m' bm d = Some v.
   Proof.
     intros m m' ch d v H Hr L. refine (Mem.load_unchanged_on _ _ _ _ _ _ _ H _ L).
-    intros i Hi. exact (conj eq_refl (Hr i Hi)).
+    intros i Hi. left. exact (conj eq_refl (Hr i Hi)).
   Qed.
 
-  Lemma kv_inv : forall km KX m m', 0 <= km < 240 -> GN m -> IF.Inv lp bm pb km m KX 1 m' -> KV m m'.
+  Lemma kv_inv : forall km KX m m', 0 <= km < 240 -> (forall o, PX o -> km * 608 <= o < km * 608 + 608) ->
+    GN m -> IF.Inv lp bm pb km m KX 1 m' -> KV m m'.
   Proof.
-    intros km KX m m' Hkm G (U & _). apply (Mem.unchanged_on_implies _ _ _ _ U).
-    intros b ofs (-> & (p & Hp & Hr)) _.
+    intros km KX m m' Hkm HP G (U & _). apply (Mem.unchanged_on_implies _ _ _ _ U).
+    intros b ofs [(-> & (p & Hp & Hr)) | (-> & Ho)] _.
+    2: { specialize (HP _ Ho). replace ofs with (km * IF.SLOT + (ofs - km * 608)) by (unfold IF.SLOT; lia).
+         apply (IF.nfp_slot lp bm pb km m KX 1 Hbm Hpb Hkm G); [unfold IF.SLOT; lia |].
+         unfold IF.slot_prot. repeat right. split; [lia | reflexivity]. }
     apply (IF.nfp_bm lp bm pb km m KX 1 Hbm Hpb Hkm G). unfold IF.bm_prot.
     unfold VRL in Hp. cbn [In] in Hp.
     destruct Hp as [<- | [<- | [<- | [<- | [<- | []]]]]]; cbn [fst snd] in Hr; lia.
   Qed.
 
   Lemma kv_store_out : forall m ch b d v m', Mem.store ch m b d v = Some m' ->
-    b <> bm \/ vr_out d (size_chunk ch) = true -> KV m m'.
+    b <> bm \/ vr_out d (size_chunk ch) = true ->
+    b <> pb \/ (forall o, ~ PX o) -> KV m m'.
   Proof.
-    intros m ch b d v m' S H. apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S).
-    intros i Hi (E & Hr). destruct H as [N | N]; [exact (N E) | exact (vr_out_ok _ _ N i Hi Hr)].
+    intros m ch b d v m' S H H2. apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S).
+    intros i Hi [(E & Hr) | (E & Hr)]; [| destruct H2 as [N | N]; [exact (N E) | exact (N _ Hr)]].
+    destruct H as [N | N]; [exact (N E) | exact (vr_out_ok _ _ N i Hi Hr)].
   Qed.
 
   (* ---- the callees ---- *)
@@ -136,10 +146,11 @@ Section VK.
       forall m rest t m' vr, GN m ->
       eval_funcall function_entry2 ge m fd (Vptr bm Ptrofs.zero :: rest) t m' vr -> KV m m'.
 
-  Lemma vg_of_kg : forall fid, (forall m, GN m -> IF.KG lp bm pb 0 m [] 1 fid) -> VG fid.
+  Lemma vg_of_kg : forall km fid, 0 <= km < 240 -> (forall o, PX o -> km * 608 <= o < km * 608 + 608) ->
+    (forall m, GN m -> IF.KG lp bm pb km m [] 1 fid) -> VG fid.
   Proof.
-    intros fid H b fd Hs Hf m vargs t m' vr G Hev.
-    refine (kv_inv 0 [] m m' ltac:(lia) G (proj1 (H m G b fd Hs Hf _ m vargs t m' vr (conj _ eq_refl) Hev))).
+    intros km fid Hkm HP H b fd Hs Hf m vargs t m' vr G Hev.
+    refine (kv_inv km [] m m' Hkm HP G (proj1 (H m G b fd Hs Hf _ m vargs t m' vr (conj _ eq_refl) Hev))).
     apply IF.Inv_refl.
   Qed.
 
@@ -160,7 +171,7 @@ Section VK.
       rewrite Hm in Hm'. injection Hm' as <- <-. cbn [typeof] in As.
       apply (store_by_value ge ty _ _ _ _ _ _ ch Ea eq_refl) in As.
       rewrite Ptrofs.add_zero_l, Ptrofs.unsigned_repr in As by (rewrite CollWalk.maxu; lia).
-      exact (kv_store_out _ _ _ _ _ _ As (or_intror Hr)).
+      exact (kv_store_out _ _ _ _ _ _ As (or_intror Hr) (or_introl (IF.bm_pb lp bm pb Hbm Hpb))).
     - unfold vk_marr in Ha. destruct lv as [| | | | | | a0 ety | | | | | | |]; try discriminate Ha.
       destruct a0 as [| | | | | | | | | op b0 e2 pt | | | |]; try discriminate Ha.
       destruct op; try discriminate Ha. destruct e2 as [i ti | | | | | | | | | | | | |]; try discriminate Ha.
@@ -178,7 +189,7 @@ Section VK.
       apply assign_inv in Hx as (b & o & bf & v2 & v & Hl & _ & _ & As & _ & _).
       destruct (IF.lv_marr lp bm le m f ety n a i pt b o bf d Ef Hm H4 H1 H2 H5 Hl) as (-> & Eo & ->).
       cbn [typeof] in As. apply (store_by_value ge ety _ _ _ _ _ _ ch Ea eq_refl) in As. rewrite Eo in As.
-      exact (kv_store_out _ _ _ _ _ _ As (or_intror Hr)).
+      exact (kv_store_out _ _ _ _ _ _ As (or_intror Hr) (or_introl (IF.bm_pb lp bm pb Hbm Hpb))).
     - unfold IF.gw_store_ok in Hg. destruct (SaveFileBody.groot_l lv) as [g |] eqn:Eg; [| discriminate Hg].
       apply andb_prop in Hg as [Hk Hb]. apply negb_true_iff, IF.imem_nin in Hk.
       apply assign_inv in Hx as (b & o & bf & v2 & v & Hl & _ & _ & As & _ & _).
@@ -186,14 +197,17 @@ Section VK.
       assert (Nb : b <> bm).
       { intros ->. apply Hk. rewrite (IF.sym_inj lp _ _ _ Hs Hbm). unfold IF.mpi_kept_a, IF.mpi_kept.
         cbn [app In]. tauto. }
+      assert (Np : b <> pb).
+      { intros ->. apply Hk. rewrite (IF.sym_inj lp _ _ _ Hs Hpb). unfold IF.mpi_kept_a, IF.mpi_kept.
+        cbn [app In]. tauto. }
       unfold IF.byval in Hb. destruct (access_mode (typeof lv)) as [ch | | |] eqn:Ea; try discriminate Hb.
       inv As.
       + match goal with St : Mem.storev _ _ _ _ = Some _ |- _ =>
-          unfold Mem.storev in St; exact (kv_store_out _ _ _ _ _ _ St (or_introl Nb)) end.
+          unfold Mem.storev in St; exact (kv_store_out _ _ _ _ _ _ St (or_introl Nb) (or_introl Np)) end.
       + congruence.
       + match goal with Hbf : store_bitfield _ _ _ _ _ _ _ _ _ _ |- _ => inv Hbf end.
         match goal with St : Mem.storev _ _ _ _ = Some _ |- _ =>
-          unfold Mem.storev in St; exact (kv_store_out _ _ _ _ _ _ St (or_introl Nb)) end.
+          unfold Mem.storev in St; exact (kv_store_out _ _ _ _ _ _ St (or_introl Nb) (or_introl Np)) end.
   Qed.
 
   Lemma vk_call_sound : forall vg vm, (forall g, In g vg -> VG g) -> (forall g, In g vm -> VM g) ->
@@ -260,7 +274,7 @@ Section VK.
   (* The finish: MpiRows' OUT for a handler ending in a plain action.      *)
   (* ==================================================================== *)
   Lemma used_act_dec : forall a, In a AnimWorld.anim_acts -> In a used_acts.
-  Proof. intros a H. unfold AnimWorld.anim_acts, used_acts, pole_acts in *. cbn [In] in *. tauto. Qed.
+  Proof. clear PX. intros a H. unfold AnimWorld.anim_acts, used_acts, pole_acts in *. cbn [In] in *. tauto. Qed.
 
   Lemma fin_other : forall km m m' c a' s' t' v', AT bm pb km m -> fworld lp bm m -> mpi_in bm m -> FR bm m ->
     read_cells bm m c -> IF.Inv lp bm pb km m AUD 0 m' -> CLK lp bm m m' ->
@@ -270,7 +284,7 @@ Section VK.
     ~ In (Int.unsigned a') used_acts ->
     MCh c (mkCells a' s' t' (c_posy c) v' (c_floorh c) (c_gfxy c)) -> OUT lp bm m' c.
   Proof.
-    intros km m m' c a' s' t' v' (Hkm & Hmo & Hcl) FW HIn HF Hc HI HK La Ls Lt Ly Lv Nu HM.
+    clear PX. intros km m m' c a' s' t' v' (Hkm & Hmo & Hcl) FW HIn HF Hc HI HK La Ls Lt Ly Lv Nu HM.
     pose proof HIn as (CS & SK).
     pose proof Hc as (C1 & C2 & C3 & C4 & C5 & C6 & bo & oo & C7 & C8).
     pose proof (MK.mk_mo lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI) as Lmo.
@@ -294,11 +308,43 @@ Section VK.
     rewrite (MK.mk_gfxy lp bm pb Hbm Hpb km 0 m m' Hkm FW HI). exact C8.
   Qed.
 
+  (* the finish when every value cell and Mario's object are kept, any action *)
+  Lemma fin_kv : forall km m m' c, AT bm pb km m -> fworld lp bm m -> mpi_in bm m -> FR bm m ->
+    read_cells bm m c -> IF.Inv lp bm pb km m AUD 0 m' -> CLK lp bm m m' ->
+    (forall o, km * 608 <= o < km * 608 + 608 -> PX o) -> KV m m' -> OUT lp bm m' c.
+  Proof.
+    intros km m m' c (Hkm & Hmo & _) FW (CS & SK) HF Hc HI HK HP K.
+    pose proof (w_gn lp bm m FW) as G.
+    assert (Vb : forall id b, Genv.find_symbol ge id = Some b -> Mem.valid_block m b)
+      by (intros id b Hs; exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hs) G)).
+    assert (S1 : MK.same_bm bm m m').
+    { intros ch z H.
+      assert (U : Mem.unchanged_on (fun b i => b = bm /\ (VR i \/ IF.bm_prot 0 i)) m m').
+      { constructor.
+        - exact (Mem.unchanged_on_nextblock _ _ _ K).
+        - intros b i k p (-> & [Hv | Hp]) V.
+          + exact (Mem.unchanged_on_perm _ _ _ K bm i k p (or_introl (conj eq_refl Hv)) V).
+          + exact (Mem.unchanged_on_perm _ _ _ (proj1 HI) bm i k p (IF.nfp_bm lp bm pb km m AUD 0 Hbm Hpb Hkm G i Hp) V).
+        - intros b i (-> & [Hv | Hp]) P.
+          + exact (Mem.unchanged_on_contents _ _ _ K bm i (or_introl (conj eq_refl Hv)) P).
+          + exact (Mem.unchanged_on_contents _ _ _ (proj1 HI) bm i (IF.nfp_bm lp bm pb km m AUD 0 Hbm Hpb Hkm G i Hp) P). }
+      apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (Vb _ _ Hbm)). intros i Hi. split; [reflexivity |].
+      unfold VR, VRL. destruct (H i Hi) as [X | [X | [X | [X | [X | X]]]]];
+        [left; exists (12, 16) | left; exists (24, 28) | left; exists (64, 68) | left; exists (76, 80)
+        | left; exists (128, 132) | right; exact X]; (split; [cbn; tauto | cbn [fst snd]; lia]). }
+    assert (S2 : MK.same_pp pb km m m').
+    { apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ K (Vb _ _ Hpb)). intros i Hi. right. split; [reflexivity |].
+      apply HP. rewrite (us km Hkm) in Hi. unfold POLEPOS_OFF, RAW_OFF in Hi. cbn in Hi. lia. }
+    destruct (MK.ms_all lp bm pb Hbm Hpb km 0 m m' Hkm Hmo CS FW HI HK S1 S2) as (A & B & C & D & E).
+    split; [exact A |]. split; [exact (conj B (D SK)) |]. split; [exact (E SK HF) |].
+    exists c. split; [exact (C c Hc) | apply rt_refl].
+  Qed.
+
   (* the action change the attack handlers make: ACT_PUNCHING -> ACT_MOVE_PUNCHING *)
   Lemma punch_move : forall c, budget_ok c -> c_action c = Int.repr 8389504 ->
     MCh c (mkCells (Int.repr 8389719) (c_state c) (c_timer c) (c_posy c) (c_vely c) (c_floorh c) (c_gfxy c)).
   Proof.
-    intros c Hb E. apply rt_step. split; [exact (proj1 Hb) |].
+    clear PX. intros c Hb E. apply rt_step. split; [exact (proj1 Hb) |].
     assert (G : mode_of c = M_Ground).
     { unfold mode_of. rewrite E. reflexivity. }
     apply (S_attach _ _ _ _ _ (R2 (c_posy c))).

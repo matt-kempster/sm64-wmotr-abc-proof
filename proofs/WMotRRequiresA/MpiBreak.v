@@ -179,21 +179,22 @@ Section MB.
   Notation ge := (lp_ge lp).
   Hypothesis Hbm : Genv.find_symbol ge level_update._gMarioStates = Some bm.
   Hypothesis Hpb : Genv.find_symbol ge object_list_processor._gObjectPool = Some pb.
-  Notation KV := (KV bm).
+  Notation NP := (fun _ : Z => False).
+  Notation KV := (KV bm pb NP).
   Notation GN := (GN lp).
-  Notation VG := (VG lp bm).
-  Notation VM := (VM lp bm).
+  Notation VG := (VG lp bm pb NP).
+  Notation VM := (VM lp bm pb NP).
   Notation xs := (exec_stmt function_entry2 ge empty_env).
 
   Lemma vg_moa : VG INT._mario_obj_angle_to_object.
-  Proof. apply (vg_of_kg lp bm pb Hbm Hpb). intros m G. apply (IF.kg_moa lp H12); [exact Hbm | unfold IF.NSL; lia | intros ? []]. Qed.
+  Proof. apply (vg_of_kg lp bm pb Hbm Hpb NP 0); [lia | intros ? [] |]. intros m G. apply (IF.kg_moa lp H12); [exact Hbm | unfold IF.NSL; lia | intros ? []]. Qed.
   Lemma vg_ps : VG INT._play_sound.
-  Proof. apply (vg_of_kg lp bm pb Hbm Hpb). intros m G. apply (IF.kg_ps lp H12); [exact Hbm | unfold IF.NSL; lia | intros ? []]. Qed.
+  Proof. apply (vg_of_kg lp bm pb Hbm Hpb NP 0); [lia | intros ? [] |]. intros m G. apply (IF.kg_ps lp H12); [exact Hbm | unfold IF.NSL; lia | intros ? []]. Qed.
   Lemma vg_csh : VG INT._set_camera_shake_from_hit.
-  Proof. apply (vg_of_kg lp bm pb Hbm Hpb). intros m G. apply (IF.kg_csh lp H12); [exact Hbm | unfold IF.NSL; lia | intros ? []]. Qed.
+  Proof. apply (vg_of_kg lp bm pb Hbm Hpb NP 0); [lia | intros ? [] |]. intros m G. apply (IF.kg_csh lp H12); [exact Hbm | unfold IF.NSL; lia | intros ? []]. Qed.
   Lemma vm_msfv : VM INT._mario_set_forward_vel.
   Proof.
-    refine (vm_body lp H12 bm Hbm [] [] _ mario.f_mario_set_forward_vel _
+    refine (vm_body lp H12 bm pb Hbm Hpb NP [] [] _ mario.f_mario_set_forward_vel _
               (IF.fun_mario lp H12 _ _ IF.dm_msfv) eq_refl eq_refl ltac:(vm_compute; reflexivity)
               ltac:(vm_compute; reflexivity) _ _); intros g [].
   Qed.
@@ -234,7 +235,7 @@ Section MB.
       apply call_inv in Hx0 as (tya & tyr & cco & vf & vargs & fd & vres & _ & Evf & _ & Hff & _ & Hcall & -> & _).
       destruct (CollWalk.evf ge m1 le0 _ _ vf Evf eq_refl) as (bf & Hsf & ->).
       pose proof (vg_moa bf fd Hsf Hff _ _ _ _ _ B Hcall) as C.
-      split; [exact (conj (kv_trans _ _ _ _ A C) (kv_gn _ _ _ _ C B)) |]. cbn [set_opttemp].
+      split; [exact (conj (kv_trans _ _ _ _ _ _ A C) (kv_gn _ _ _ _ _ _ C B)) |]. cbn [set_opttemp].
       split; [rewrite PTree.gso by congruence; exact P1 |].
       split; [rewrite PTree.gso by congruence; exact P2 |].
       exists i. split; [rewrite PTree.gso by congruence; exact P3 | exact P4].
@@ -367,9 +368,9 @@ Section MB.
       mask Ev (Int.repr 8388608) (proj1 (proj2 D0)).
       apply bv_int in Bv; [| right; reflexivity]. rewrite E in Bv. cbn [negb] in Bv. subst b.
       apply skip_inv in HB as (_ & -> & _). rewrite I0 in P3. injection P3 as <-. reflexivity. }
-    pose proof (kv_gn _ _ _ _ KB G) as G1.
+    pose proof (kv_gn _ _ _ _ _ _ KB G) as G1.
     assert (Lv1 : Mem.load Mfloat32 mB bm 76 = Some (Vsingle vy)).
-    { refine (kv_load bm _ _ _ _ _ KB _ Lv). intros j Hj. cbn in Hj. exists (76, 80). split; [cbn; tauto | cbn; lia]. }
+    { refine (kv_load bm pb NP _ _ _ _ _ KB _ Lv). intros j Hj. cbn in Hj. exists (76, 80). split; [cbn; tauto | cbn; lia]. }
     clear HB KB D0 I0 le1 La Lv G H.
     (* the airborne part *)
     sqn Hx HL leL mL.
@@ -433,7 +434,7 @@ Section MB.
     intros a s t y v m m' K (A & B & C & D & E).
     assert (X : forall p ch d w, In p VRL -> fst p <= d -> d + size_chunk ch <= snd p ->
               Mem.load ch m bm d = Some w -> Mem.load ch m' bm d = Some w).
-    { intros p ch d w Hp H1 H2 L. refine (kv_load bm _ _ _ _ _ K _ L). intros i Hi. exists p. split; [exact Hp | lia]. }
+    { intros p ch d w Hp H1 H2 L. refine (kv_load bm pb NP _ _ _ _ _ K _ L). intros i Hi. exists p. split; [exact Hp | lia]. }
     unfold VRL in X.
     split; [apply (X (12, 16)); cbn; auto; lia |].
     split; [apply (X (24, 28)); cbn; auto; lia |].
@@ -452,7 +453,7 @@ Section MB.
 
   Lemma punch_ok : forall x le m t le' m' out a s tm y v, x <> INT._m -> GN m ->
     le ! INT._m = Some (Vptr bm Ptrofs.zero) -> VS a s tm y v m -> xs le m (st_punch x) t le' m' out ->
-    le' ! INT._m = Some (Vptr bm Ptrofs.zero) /\ GN m' /\ exists a', punched a a' /\ VS a' s tm y v m'.
+    le' ! INT._m = Some (Vptr bm Ptrofs.zero) /\ GN m' /\ exists a', punched a a' /\ VS a' s tm y v m' /\ (a' = a -> m' = m).
   Proof.
     intros x le m t le' m' out a s tm y v Nx G Lm (A & B & C & D & E) H. unfold st_punch in H.
     sq H S0. apply set_inv in S0 as (w & Ew & -> & -> & _).
@@ -467,10 +468,11 @@ Section MB.
       apply ev_const in E2. subst w2. cbn in E3. injection E3 as <-.
       split; [exact Lm1 |]. split; [unfold MpiVal.GN; rewrite (Mem.nextblock_store _ _ _ _ _ _ S); exact G |].
       exists (Int.repr 8389719). split; [right; auto |].
+      split; [| intros X; rewrite Ea in X; discriminate X].
       split; [exact (Mem.load_store_same _ _ _ _ _ _ S) |].
       repeat split; rewrite (Mem.load_store_other _ _ _ _ _ _ S) by (right; cbn [size_chunk]; lia); assumption.
     - apply skip_inv in H as (-> & -> & _). split; [exact Lm1 |]. split; [exact G |].
-      exists a. split; [left; reflexivity | repeat split; assumption].
+      exists a. split; [left; reflexivity | split; [repeat split; assumption | reflexivity]].
   Qed.
 
   Lemma bba_val : forall m i t m' vr a s tm y v, GN m -> VS a s tm y v m ->
@@ -496,14 +498,14 @@ Section MB.
       sqn A P leP mP.
       match type of P with exec_stmt _ _ _ ?L ?M _ ?T ?L' ?M' ?O => change (xs L M (st_punch INT._t'4) T L' M' O) in P end.
       assert (Nt : INT._t'4 <> INT._m) by (apply Pos.eqb_neq; vm_compute; reflexivity).
-      destruct (punch_ok INT._t'4 _ _ _ _ _ _ _ _ _ _ _ Nt G Lm HV P) as (Lm1 & G1 & a' & Pa & V1).
+      destruct (punch_ok INT._t'4 _ _ _ _ _ _ _ _ _ _ _ Nt G Lm HV P) as (Lm1 & G1 & a' & Pa & V1 & _).
       vkchk A [INT._play_sound; INT._set_camera_shake_from_hit] [INT._mario_set_forward_vel] HC.
-      destruct (vk_walk lp H12 bm Hbm _ _ WG WM _ _ _ _ _ _ _ A HC Lm1 G1) as (K & Lm2).
-      split; [exact Lm2 |]. split; [exact (kv_gn _ _ _ _ K G1) |]. exists a'. split; [exact Pa | exact (vs_kv _ _ _ _ _ _ _ K V1)]. }
+      destruct (vk_walk lp H12 bm pb Hbm Hpb NP _ _ WG WM _ _ _ _ _ _ _ A HC Lm1 G1) as (K & Lm2).
+      split; [exact Lm2 |]. split; [exact (kv_gn _ _ _ _ _ _ K G1) |]. exists a'. split; [exact Pa | exact (vs_kv _ _ _ _ _ _ _ K V1)]. }
     destruct R as (Lm1 & G1 & a' & Pa & V1).
     vkchk Hx [INT._play_sound; INT._set_camera_shake_from_hit] [INT._mario_set_forward_vel] HC.
-    destruct (vk_walk lp H12 bm Hbm _ _ WG WM _ _ _ _ _ _ _ Hx HC Lm1 G1) as (K & _).
-    split; [exact (kv_gn _ _ _ _ K G1) |]. exists a'. split; [exact Pa | exact (vs_kv _ _ _ _ _ _ _ K V1)].
+    destruct (vk_walk lp H12 bm pb Hbm Hpb NP _ _ WG WM _ _ _ _ _ _ _ Hx HC Lm1 G1) as (K & _).
+    split; [exact (kv_gn _ _ _ _ _ _ K G1) |]. exists a'. split; [exact Pa | exact (vs_kv _ _ _ _ _ _ _ K V1)].
   Qed.
 
   (* attack_object stores only o->oInteractStatus *)
@@ -514,10 +516,10 @@ Section MB.
     pose proof (IF.bm_pb lp bm pb Hbm Hpb) as Nbp.
     refine (AudioBodies.lw_body_frame ge (KV m) INT.f_attack_object
               (fun le => le ! INT._o = Some (Vptr pb (Ptrofs.repr (k * 608)))) IF.ao_set_ok IF.ao_store_ok
-              (fun _ _ _ => false) eq_refl ltac:(vm_compute; reflexivity) _ _ _ m _ t m' vr H _ (kv_refl bm m)).
+              (fun _ _ _ => false) eq_refl ltac:(vm_compute; reflexivity) _ _ _ m _ t m' vr H _ (kv_refl bm pb NP m)).
     - intros x a le m1 w Hok P _ _. unfold IF.ao_set_ok in Hok. apply negb_true_iff, Pos.eqb_neq in Hok.
       rewrite PTree.gso by congruence. exact P.
-    - intros lv rhs le m1 t1 le1 m2 out Hok P Hx HQ. refine (kv_trans _ _ _ _ HQ _).
+    - intros lv rhs le m1 t1 le1 m2 out Hok P Hx HQ. refine (kv_trans _ _ _ _ _ _ HQ _).
       unfold IF.ao_store_ok in Hok.
       destruct (IF.raw_shape lv) as [[[[x fu] ety] idx] |] eqn:Er; [| discriminate Hok].
       apply IF.raw_shape_ok in Er as (-> & Hidx).
@@ -538,7 +540,7 @@ Section MB.
       cbn [typeof] in As. apply (store_by_value ge ety _ _ _ _ _ _ _ Ham eq_refl) in As.
       rewrite P in Hxv. injection Hxv as <- <-.
       destruct (IF.raw_k3 lp pb b k idx o m1 ety Hk Hidx Hin Hs) as (-> & _).
-      exact (kv_store_out bm _ _ _ _ _ _ As (or_introl (not_eq_sym Nbp))).
+      exact (kv_store_out bm pb NP _ _ _ _ _ _ As (or_introl (not_eq_sym Nbp)) (or_intror (fun _ X => X))).
     - intros. discriminate.
     - intros le1 Hb.
       let p := eval cbv [INT.f_attack_object fn_params] in (fn_params INT.f_attack_object) in
@@ -568,7 +570,7 @@ Section MB.
     cbn in E3. injection E3 as <-.
     assert (G1 : GN mS) by (unfold MpiVal.GN; rewrite (Mem.nextblock_store _ _ _ _ _ _ S); exact G).
     vkchk Hx [INT._set_camera_shake_from_hit] (@nil ident) HC.
-    destruct (vk_walk lp H12 bm Hbm [INT._set_camera_shake_from_hit] [] ltac:(intros g [<- | []]; exact vg_csh) ltac:(intros g [])
+    destruct (vk_walk lp H12 bm pb Hbm Hpb NP [INT._set_camera_shake_from_hit] [] ltac:(intros g [<- | []]; exact vg_csh) ltac:(intros g [])
                 _ _ _ _ _ _ _ Hx HC Lm G1) as (K & _).
     apply (vs_kv _ _ _ _ _ _ _ K).
     repeat split; first [exact (Mem.load_store_same _ _ _ _ _ _ S)
@@ -603,8 +605,8 @@ Section MB.
     destruct (ObjLoop.exl2 _ _ _ _ _ _ _ _ Eal) as (ty1 & ty2 & w1 & w2 & u1 & u2 & E & -> & E1 & C1 & E2 & C2).
     injection E as <- <-. apply ev_temp in E1. rewrite Lo in E1. injection E1 as <-. cbn in C1. injection C1 as <-.
     rewrite (IF.fun_int lp H12 _ _ IF.dm_atk _ _ Hsf Hff) in Hcall.
-    pose proof (kv_trans _ _ _ _ (kv_inv lp bm pb Hbm Hpb km AUD m m1 Hkm G HI) (atk_val _ _ _ _ _ _ (proj1 Hk) Hcall)) as K2.
-    pose proof (vs_kv _ _ _ _ _ _ _ K2 HV) as V2. pose proof (kv_gn _ _ _ _ K2 G) as G2.
+    pose proof (kv_trans _ _ _ _ _ _ (kv_inv lp bm pb Hbm Hpb NP km AUD m m1 Hkm (fun _ X => False_ind _ X) G HI) (atk_val _ _ _ _ _ _ (proj1 Hk) Hcall)) as K2.
+    pose proof (vs_kv _ _ _ _ _ _ _ K2 HV) as V2. pose proof (kv_gn _ _ _ _ _ _ K2 G) as G2.
     clear Evf Eal Hcall Hsf Hff HI K2 HV G Hmo Hcl.
     (* bounce_back_from_attack *)
     sqn Hx A leB mB.
@@ -618,10 +620,10 @@ Section MB.
     (* m->interactObj = o *)
     sqn Hx A leC mC.
     vkchk A (@nil ident) (@nil ident) HC.
-    destruct (vk_walk lp H12 bm Hbm [] [] ltac:(intros g []) ltac:(intros g []) _ _ _ _ _ _ _ A HC Lm G3)
+    destruct (vk_walk lp H12 bm pb Hbm Hpb NP [] [] ltac:(intros g []) ltac:(intros g []) _ _ _ _ _ _ _ A HC Lm G3)
       as (K4 & _).
     destruct (IP.st_mf lp bm _ _ _ IF.tObjx _ 120 Mint32 _ _ _ _ (IP.fo_io lp H12) eq_refl ltac:(lia) Lm A) as (-> & _ & _).
-    pose proof (vs_kv _ _ _ _ _ _ _ K4 V3) as V4. pose proof (kv_gn _ _ _ _ K4 G3) as G4.
+    pose proof (vs_kv _ _ _ _ _ _ _ K4 V3) as V4. pose proof (kv_gn _ _ _ _ _ _ K4 G3) as G4.
     (* the switch, then return 1 *)
     assert (SW : forall t9 le9 m9 out9, xs le mC (match brk_body with
         | Ssequence _ (Ssequence _ (Ssequence _ (Ssequence b _))) => b | _ => Sskip end) t9 le9 m9 out9 ->
