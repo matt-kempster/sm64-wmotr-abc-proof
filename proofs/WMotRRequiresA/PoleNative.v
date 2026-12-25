@@ -262,7 +262,7 @@ Section Keep.
       destruct v'; try reflexivity.
       destruct (R2 _ _ eq_refl) as (-> & _).
       rewrite (LO _ _ _ Hbc_bm). reflexivity.
-    - intros bp v' Hbp Hl0.
+    - refine (ClearKeep.ps_map lp _ _ Hst _). clear Hst. intros Hst bp v' Hbp Hl0.
       rewrite (LO _ _ _ (sym_not_bm _ _ Hbp ltac:(vm_compute; discriminate))) in Hl0.
       destruct (Hst bp v' Hbp Hl0) as [Hz0 | (pb & po & -> & Hpb & Hk & Hal)]; [ left; exact Hz0 | right ].
       exists pb, po. split; [ reflexivity | split; [ exact Hpb | split; [ | exact Hal ] ] ].
