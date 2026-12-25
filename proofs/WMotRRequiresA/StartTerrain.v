@@ -967,7 +967,7 @@ Definition cut_chk (ge : genv) (cam : val) (m : mem) : bool :=
             CM.load Mint8unsigned m cb (Ptrofs.unsigned co + 48) with
       | Some (Vint n1), Some (Vptr bt _), Some (Vint n2) =>
           cut_okb n1 && cut_okb n2 && Pos.leb (Genv.genv_next ge) cb && negb (Pos.eqb bt cb)
-          && (ptr_is (CM.load Mint32 m ab 0) (apartb cb co TABSZ) && pin_chk ge cam m)
+          && (ptr_is (CM.load Mint32 m ab 0) (apartb cb co AnimData.TABSZ) && pin_chk ge cam m)
       | _, _, _ => false
       end
   | _, _, _ => false
