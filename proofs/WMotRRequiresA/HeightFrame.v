@@ -1618,7 +1618,7 @@ Section HeightLinked12.
      narrower row Hobj_cou_nt: per slot k of a non-terrain ring, its start
      VM state st0 and the entry's nextblock, the keeps INV_k's dispatch loop
      reads (ObjRows.ghost_keeps at the ghost, ObjRows.rest_keeps, BhvStep.
-     pre_keep / post_keep at INV_k) -- under the Mario hole, as before.
+     post_keep at INV_k; pre_keep is PROVED, PreKeep) -- under the Mario hole, as before.
      The scripts are SafeB by SafeB_syms_ok (d) (HSafeB_scr below). *)
   Hypothesis Hobj_cou_nt : mario_hole lp bm MWF Phi -> @ObjStep.cou_keeps lp ClearKeep.pf_off bm bc oc0 SafeB ObjLoop.nt_ls.
   Lemma HSafeB_scr : forall b, BhvStep.scr_b lp b -> SafeB b.
@@ -1638,7 +1638,8 @@ Section HeightLinked12.
     /\ ObjStepSplit.step_act_row (lp_ge lp) bm Pobnl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
       object_list_processor.f_update_objects_during_time_stop.
   Proof.
-    intros Hh. exact (StepAct.act_nt lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv _ (Hobj_cou_nt Hh)).
+    intros Hh. exact (StepAct.act_nt lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv _
+      (fun E : @ClearKeep.pflag ClearKeep.pf_off = true => False_ind _ (Bool.diff_false_true E)) (Hobj_cou_nt Hh)).
   Qed.
   Lemma Hobj_step_rest_nonterrain : mario_hole lp bm MWF Phi ->
     ObjStepSplit.step_rest_row (lp_ge lp) bm Pobnl (ObjLoop.in_ring_l (lp_ge lp) bm ObjLoop.nt_ls)
@@ -1647,8 +1648,10 @@ Section HeightLinked12.
       object_list_processor.f_update_objects_during_time_stop.
   Proof.
     intros Hh. pose proof (Hobj_cou_nt Hh) as K. split.
-    - exact (ObjStep.rest_sa lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv ObjLoop.nt_ls K).
-    - exact (ObjStep.rest_ts lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv ObjLoop.nt_ls K).
+    - exact (ObjStep.rest_sa lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv ObjLoop.nt_ls
+               (fun E : @ClearKeep.pflag ClearKeep.pf_off = true => False_ind _ (Bool.diff_false_true E)) K).
+    - exact (ObjStep.rest_ts lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsqrtf HSafeB_scr HSafeB_gsv ObjLoop.nt_ls
+               (fun E : @ClearKeep.pflag ClearKeep.pf_off = true => False_ind _ (Bool.diff_false_true E)) K).
   Qed.
   Lemma Hobj_step_rest_terrain :
     ObjStepSplit.ter_rest_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_starting_at
@@ -2111,7 +2114,7 @@ Section HeightLinked12.
      from the object world OWl, so its content rests on the open rows that
      ask OWl back: Hobj_cou_nt / Hobj_cou_t's native_res_on at bhvMario@9
      (Mario's interactions leave coin #2's INTERACTED bit clear),
-     bhvRedCoin@10, bhvHiddenRedCoinStar@2 / @5, and pre_keep / post_keep.
+     bhvRedCoin@10, bhvHiddenRedCoinStar@2 / @5, and post_keep.
      Those rows CARRY the coin; this theorem does not derive "uncollected"
      from the height bound.
      It also reads the frame's "rest" segments as spec'd (seg_rest_spec

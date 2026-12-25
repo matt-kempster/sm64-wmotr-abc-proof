@@ -2490,8 +2490,8 @@ Proof. split; vm_compute; reflexivity. Qed.
 (*   (CollWalk.partner_nc2, RedLow).   WHY: without it obj_w held of a memory *)
 (*   whose list names coin #2, where the real interact_coin sets its       *)
 (*   INTERACTED bit, so native_res_on at bhvMario@9 was FALSE there.       *)
-(*   ASKED of native_res_on, pre_keep and post_keep; gsfr_w gets it as a   *)
-(*   premise (BhvKeep).  Boot: ow_chk (mc2_b).                             *)
+(*   ASKED of native_res_on and post_keep; the bulk natives (GsfrKeep) and *)
+(*   the code before the script (PreKeep) keep it.  Boot: ow_chk (mc2_b).  *)
 (* ---------------------------------------------------------------------- *)
 Definition nc2 (ge : genv) (pool : block) (m : mem) (j : Z) : Prop :=
   runs ge pool m j REDS = true -> Mem.load Mfloat32 m pool (j * OSZ + O_POSY) <> Some (f32z C2Y).

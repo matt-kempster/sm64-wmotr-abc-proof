@@ -135,7 +135,7 @@ those marked †.
   content are:
   - Mario's update leaves coin #2 alone (`native_res_on` at `bhvMario` command 9);
   - red coins and hidden stars keep the count right (`bhvRedCoin` 10, `bhvHiddenRedCoinStar` 2 and 5);
-  - the code around each script (`pre_keep`, `post_keep`);
+  - the code after each script (`post_keep`);
   - the render walk, which keeps `obj_w` by definition of a step (`seg_rest_spec`, 0.5).
 - **Height does part of the work.** `obj_w` says no object Mario is touching is coin #2 (`mc2_ok`).
   That is proved where the game detects touches, from Mario's height bound
@@ -299,18 +299,21 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
     objects. WMotR has no water, but that step is not proved.
   - The cannon base must stay on its listed positions. The start is checked. That the real code
     never leaves the list, including its small x/z shake, was read from the C source by hand.
-- **`gsfr_w`**: a change confined to what those simpler functions may write keeps the invariant. **False as
-  stated**, for two kinds of state: Mario's stale platform pointer naming the running object while its spin
-  changes (perhaps reachable after a cannon lid is freed, but harmless: nothing reads that pointer at that
-  point of the frame), and a stored pointer to memory holding a torn pointer (we believe the game never has one). Both have a repair that asks less and assumes nothing new.
 - **`sc_free`**: when a script spawns a child into a free object slot, nothing still points at that
   slot. The invariant does not carry this yet, so it cannot be proved as it stands. A full pool is
   proved, not assumed: the real game then reuses an unimportant object's slot, or hangs if there is
   none (`FullPool.v`, `SpawnRow.took_ghost`).
-- **`pre_keep`, `post_keep`**: the code of `cur_obj_update` before and after the script runs.
+- **`post_keep`**: the code of `cur_obj_update` after the script runs. It is **false as stated**, for
+  states the game does not reach: it allows red coin #2, the hidden star, a pole, the cannon, its lid
+  or Mario's object to have a flag set that makes an object move by itself. Their real scripts never
+  set one, but the invariant does not say so. The repair needs no new assumption. The code before the
+  script (`pre_keep`) is proved, not assumed (`PreKeep.v`).
 
 **`Hobj_ter_ctr`.** One update of an exclamation box or cannon lid loads its collision surfaces at
-most once. Backed by a check over every script state (`TerCtrCensus.ter_ctr_value`).
+most once. Backed by a check over every script state (`TerCtrCensus.ter_ctr_value`). **False as
+stated**, for states the game does not reach: the box picks its action from a writable table that the game
+never writes, and the invariant does not say the table keeps its contents. A made-up table could load the
+surfaces twice. The repair (the table keeps its initial contents) needs no new assumption.
 
 **No object makes Mario fly** is no longer a row of its own (`StepAct`): it follows from `Hobj_cou_t`
 and `Hobj_cou_nt`, whose invariant already limits Mario's action. So for the non-terrain objects it

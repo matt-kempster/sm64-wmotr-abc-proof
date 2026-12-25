@@ -19,7 +19,7 @@ all in `Unwired/`, and the theorem moved nowhere. See
 
 ## Open surface (the only status list; the coordinator keeps it current)
 
-Updated 2026-12-24. The rows themselves are the truth (`HeightFrame.v`, `NaSplit.v`,
+Updated 2026-12-25. The rows themselves are the truth (`HeightFrame.v`, `NaSplit.v`,
 `ObjRows.v`). Do not add dated entries here: replace lines. History goes in commit messages;
 the log up to 2026-12-24 is `docs/history/proof-log.md` (grep it, never read it whole).
 
@@ -31,9 +31,8 @@ the log up to 2026-12-24 is `docs/history/proof-log.md` (grep it, never read it 
 | Standing / object / cutscene actions | `StatSplit.sta_cancel_row`, `StRow.st_rest_rows` | 30 of 32 proved. Open: `act_reading_sign` (unreachable by reading, but whitelisted; it writes `sObjectCutscene`, which `HoleX` bans, though `cut_ok` allows it); `act_first_person` and `sta_cancel_row`, which wait on a fact missing from `fworld`: every listed surface and node lies in its pool, so that `set_camera_mode` cannot hit one |
 | Moving actions | `MvRow.mov_rest_rows` | all proved but `act_freefall_land` (FALSE as stated: allows any contents of the writable `sFreefallLandAction`; needs an invariant that the table keeps its value, after the byte-range work) |
 | Object natives | `ObjRows.rest_keeps` | `native_res_on` (48 sites; 37 can allocate an object and wait on `sc_free`, `NativeSweep.open_counts`); `sc_free`: FALSE in part, a free slot may still be pointed at (full pool proved; design: `docs/spawn-pool-plan.md`, S1 / U1) |
-| Native store footprint | `ObjRows.ghost_keeps_r` | `gsfr_w`: FALSE as stated, for two kinds of state (the first harmless and perhaps reachable through a stale cannon lid, the second not reached). (1) `gMarioPlatform` naming the running object, whose spin then changes; fixed outside the terrain stage (`ClearKeep.PFlag`); left: the terrain stage must keep raw data 35..37. (2) a pointer to a block holding a torn pointer; fix: value premise over every load-closed set, as `SpawnRow.cl_g1` |
-| `cur_obj_update` before / after the script | `ObjStep.cou_keeps*` | `pre_keep`, `post_keep` |
-| Terrain counter | `Hobj_ter_ctr` | true by reading and by census (at most one load per update); not proved |
+| `cur_obj_update` after the script | `ObjStep.cou_keeps*` | `post_keep`: FALSE as stated, nothing says red coin #2, the hidden star, pole, cannon, lid and Mario's object keep the self-moving bits of `oFlags` clear, as their scripts do; fix: `Unwired/ObjFlags.FLG` (true at the start and after frame 1), to be threaded into `obj_w` after the byte-range work |
+| Terrain counter | `Hobj_ter_ctr` | FALSE as stated: the box's action table `sExclamationBoxActions` is writable and not pinned, so a made-up table can load the mesh twice (24 surfaces, 12 allowed). Fix: `TABS` (branch objw-split; true at boot, start and frame 1), which also repairs `act_freefall_land`; to be threaded after the byte-range work. The loader itself is proved there (`Unwired/SurfLocm`) |
 | Camera | `Hcam_phi`, `Hcam_ow_res` | labeled, deferred |
 | Audio, OS / DMA, sqrtf | `Hls`, `Hdma_*`, `Hsqrtf*` | accepted floors; first half of `Hls` lacks the audio-pointer condition, not checked for phantoms |
 | **Start condition vs real layout** | `AnimWorld.anim_w`, `ObjWorld.pool_w`, `resp_ok`, `FfWorld.ff*` | FALSE of a real entry: asks for the anim buffer in its own block, but it shares the main pool's block with the surfaces and camera (TRUST 0.4, 3.6). The surface pools now go by pointer. Left: separate by byte range, not block (`docs/anim-layout-plan.md`, step B) |

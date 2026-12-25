@@ -1804,7 +1804,7 @@ Section Witness.
       - unfold SZ_OBJECT; vm_compute; discriminate.
       - exact L_anim.
       - exact L_buf.
-      - vm_compute; discriminate.
+      - rewrite Ptrofs.unsigned_zero. exact (eq_refl Lt : 0 + 16384 < 4294967296).
       - exact bo_bm.
       - intro E; exact (sym_ne_fresh _ _ _ Hbm (or_introl eq_refl) (eq_sym E)).
       - exact bt_bo.

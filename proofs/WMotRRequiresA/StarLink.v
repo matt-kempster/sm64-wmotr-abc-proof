@@ -22,7 +22,7 @@
 (*   native_res_on at bhvMario@9 (bhv_mario_update; its interaction pass   *)
 (*     is coin2_not_touched below, from the contact argument),             *)
 (*     bhvRedCoin@10 (bhv_red_coin_loop), bhvHiddenRedCoinStar@2 / @5;     *)
-(*   pre_keep and post_keep (cur_obj_update around its dispatch loop).     *)
+(*   post_keep (cur_obj_update after its dispatch loop).                   *)
 (* ======================================================================= *)
 From Coq Require Import ZArith List Lia Bool.
 From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Globalenvs Ctypes Clight.

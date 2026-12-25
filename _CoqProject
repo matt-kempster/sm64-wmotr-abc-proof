@@ -482,6 +482,11 @@ proofs/WMotRRequiresA/FfhGhost.v
 proofs/WMotRRequiresA/RestKeep.v
 proofs/WMotRRequiresA/SpawnRow.v
 proofs/WMotRRequiresA/FullPool.v
+proofs/WMotRRequiresA/GsfrKeep.v
+proofs/WMotRRequiresA/SlotHole.v
+proofs/WMotRRequiresA/PreKeep.v
+proofs/WMotRRequiresA/Unwired/ObjFlags.v
+proofs/WMotRRequiresA/Unwired/FlgStart.v
 proofs/WMotRRequiresA/ObjStep.v
 proofs/WMotRRequiresA/StepAct.v
 proofs/WMotRRequiresA/TerCtrCensus.v
