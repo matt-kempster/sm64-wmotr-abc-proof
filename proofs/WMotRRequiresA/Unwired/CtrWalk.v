@@ -1,3 +1,11 @@
+(* ===================================================================== *)
+(* CtrWalk (GOAL 2, toward ObjStep.ter_ctr_row; 2026-12-25; Unwired):       *)
+(* soundness for CtrFoot's check.  store_U: a store whose target passes tg  *)
+(* leaves gSurfacesAllocated's block alone.  a_body: so does a run of any   *)
+(* body passing a_ok, given its callees do.                                 *)
+(* STILL TO DO: the three vec3 leaves; foot_ok's theorem (NvTab.nyc_body    *)
+(* with this frame beside NI); exclamation_box_act_2 and the action table.  *)
+(* ===================================================================== *)
 From Coq Require Import ZArith List Lia Bool String.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep Linking.
