@@ -10,25 +10,33 @@ From compcert Require Import Coqlib Maps AST Integers Values Memory Globalenvs C
 From SM64.Generated Require mario_actions_moving level_update.
 From SM64.Proofs Require Import MarioModel.LinkedTwelve MarioModel.OsDmaFloor HeightInvariant HeightMoveCatalog.
 From SM64.Proofs Require Import RealFrameLinked AirborneSurface.
-From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit KbRun KbRow MovSplit MvRun MvSk.
+From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit KbRun KbRow MovSplit MvRun MvSk MvDs MvBr MvTa.
 Import ListNotations.
 
 Module MOV := mario_actions_moving.
 
 (* the cases proved *)
-Definition mov_done : list ident := [MOV._act_slide_kick_slide].
+Definition mov_done : list ident :=
+  [MOV._act_slide_kick_slide; MOV._act_dive_slide; MOV._act_braking; MOV._act_turning_around].
 
-Lemma sks_label_b : forallb (fun x => if Pos.eqb (snd x) MOV._act_slide_kick_slide then Z.eqb (fst x) SKSN else true)
-  mov_case_list = true.
-Proof. vm_compute. reflexivity. Qed.
-Lemma sks_label : forall n, In (n, MOV._act_slide_kick_slide) mov_case_list -> n = SKSN.
+(* f is listed under the label k only, and is the body fK *)
+Definition lab (k : Z) (f : ident) : bool :=
+  forallb (fun x => if Pos.eqb (snd x) f then Z.eqb (fst x) k else true) mov_case_list.
+Lemma lab_ok : forall k f, lab k f = true -> forall n, In (n, f) mov_case_list -> n = k.
 Proof.
-  intros n H. pose proof (proj1 (forallb_forall _ _) sks_label_b _ H) as X.
+  intros k f L n H. pose proof (proj1 (forallb_forall _ _) L _ H) as X.
   cbn [fst snd] in X. rewrite Pos.eqb_refl in X. apply Z.eqb_eq in X. exact X.
 Qed.
-Lemma dm_sks : (prog_defmap MOV.prog) ! MOV._act_slide_kick_slide
-  = Some (Gfun (Internal MOV.f_act_slide_kick_slide)).
-Proof. vm_compute. reflexivity. Qed.
+Lemma lab_sks : lab SKSN MOV._act_slide_kick_slide = true. Proof. vm_compute. reflexivity. Qed.
+Lemma lab_ds : lab DSN MOV._act_dive_slide = true. Proof. vm_compute. reflexivity. Qed.
+Lemma lab_br : lab BRN MOV._act_braking = true. Proof. vm_compute. reflexivity. Qed.
+Lemma lab_ta : lab TAN MOV._act_turning_around = true. Proof. vm_compute. reflexivity. Qed.
+
+Local Notation dm f fK := ((prog_defmap MOV.prog) ! f = Some (Gfun (Internal fK))).
+Lemma dm_sks : dm MOV._act_slide_kick_slide MOV.f_act_slide_kick_slide. Proof. vm_compute. reflexivity. Qed.
+Lemma dm_ds : dm MOV._act_dive_slide MOV.f_act_dive_slide. Proof. vm_compute. reflexivity. Qed.
+Lemma dm_br : dm MOV._act_braking MOV.f_act_braking. Proof. vm_compute. reflexivity. Qed.
+Lemma dm_ta : dm MOV._act_turning_around MOV.f_act_turning_around. Proof. vm_compute. reflexivity. Qed.
 
 Section MVCASES.
 Variable lp : Clight.program.
@@ -61,14 +69,21 @@ Qed.
 Definition mov_rest_rows : Prop :=
   forall n f, In (n, f) mov_case_list -> ~ In f mov_done -> mov_case_row lp bm MWF n f.
 
+(* one proved case: its label, its body, its walk *)
+Local Ltac mvcase L D W :=
+  match goal with Hin : In (?n, _) mov_case_list |- _ =>
+    pose proof (lab_ok _ _ L n Hin) as -> end;
+  apply (mv_case_row _ _ _ _ D W);
+    [ intros st; unfold mode_of_action, roll_prep; vm_compute; reflexivity
+    | vm_compute; discriminate | vm_compute; reflexivity ].
+
 Theorem mov_case_rows_rest : mov_rest_rows -> mov_case_rows lp bm MWF.
 Proof.
   intros Hrest n f Hin.
-  destruct (Pos.eq_dec f MOV._act_slide_kick_slide) as [-> | N1].
-  { pose proof (sks_label n Hin) as ->.
-    apply (mv_case_row _ _ _ _ dm_sks skscheck12);
-      [ intros st; unfold mode_of_action, roll_prep; vm_compute; reflexivity
-      | vm_compute; discriminate | vm_compute; reflexivity ]. }
-  apply (Hrest n f Hin). unfold mov_done. intros [E | []]. exact (N1 (eq_sym E)).
+  destruct (Pos.eq_dec f MOV._act_slide_kick_slide) as [-> | N1]; [mvcase lab_sks dm_sks skscheck12 |].
+  destruct (Pos.eq_dec f MOV._act_dive_slide) as [-> | N2]; [mvcase lab_ds dm_ds dscheck12 |].
+  destruct (Pos.eq_dec f MOV._act_braking) as [-> | N3]; [mvcase lab_br dm_br brcheck12 |].
+  destruct (Pos.eq_dec f MOV._act_turning_around) as [-> | N4]; [mvcase lab_ta dm_ta tacheck12 |].
+  apply (Hrest n f Hin). unfold mov_done. cbn [In]. intuition congruence.
 Qed.
 End MVCASES.
