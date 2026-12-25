@@ -32,7 +32,7 @@ From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec AirRun AirSta
 From SM64.Proofs.WMotRRequiresA Require FfRow AhwRow.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep.
-From SM64.Proofs.WMotRRequiresA Require Import BoxCheck.
+From SM64.Proofs.WMotRRequiresA Require Import BoxCheck MvKeep.
 Import ListNotations.
 
 Module AIR := mario_actions_airborne.
@@ -180,7 +180,7 @@ Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
 (* the case *)
 Variable acn : Z.
 Variable fK : function.
-Hypothesis Hfin : kfinal lp acn fK.
+Hypothesis Hfin : kfinalT lp acn fK.
 (* the case is not SOFT_BONK, or its handler returns 0 (SbRet0): what
    FfWorld.fresh's slack needs at a TRUE return *)
 Hypothesis Hsb : Int.eq (Int.repr acn) (Int.repr SB_ACT) = false \/ kret0 lp acn fK.
@@ -281,13 +281,13 @@ Proof.
     rewrite ?Ptrofs.unsigned_zero, ?ZO; unfold Plt, NBF, SZ_PCS; repeat split; lia.
 Qed.
 
-(* membership in FfKeepCheck.fk_same *)
-Ltac mem_tac := unfold fk_same; repeat (first [left; reflexivity | right]).
+(* membership in MvKeep.fk_sameT *)
+Ltac mem_tac := unfold fk_sameT; repeat (first [left; reflexivity | right]).
 
 (* THE KNOCKBACK ROW: from the frame world and a fresh floor, the case's
    real handler keeps the frame world, moves Phi's cells by a MoveChain, and
    returns FALSE or leaves the floor fresh *)
-Theorem kb_row : forall m t m' vres c0,
+Theorem kb_rowT : forall m t m' vres c0,
   Plt bm (Mem.nextblock m) -> fworld lp bm m ->
   read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> fresh bm m ->
@@ -533,23 +533,29 @@ Proof.
   assert (EV' : eval_funcall function_entry2 G m (Internal fK)
                   [Vptr (e_blk E RM) (Ptrofs.add (e_base E RM) Ptrofs.zero)] t m' vres).
   { unfold E; cbn [Eff e_blk e_base]; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA]. rewrite Ptrofs.add_zero. exact EV. }
-  destruct (Hfin m gp GPO MCg FD E t m' vres c0 EO PC EV' ltac:(exact RC) Hbud FRO0)
+  assert (EOT : env_ok G NBF (R0F G) gtabM (kvK acn G) m gp E)
+    by (apply env_M; [exact EO | vm_compute; reflexivity | reflexivity | exact SFA]).
+  destruct (Hfin m gp GPO MCg FD Hgn E t m' vres c0 EOT PC EV' ltac:(exact RC) Hbud FRO0)
     as (E' & gs & X & MM & FK & BX1 & RT & c2 & RC2 & MV & FF2).
   (* ---- the walk's outcome, in terms of the blocks ---- *)
   set (RL0 := ff_rl bm bo oo bfi bmiss bcalls ab bt biom bmq brm blk bpc bsr bsrc bsms bbs bfa) in *.
   assert (XB : forall r, Plt r NBF -> e_blk E' r = e_blk E r /\ e_base E' r = e_base E r)
     by (intros r Hr; destruct (X r Hr) as (A & B & _); exact (conj A B)).
   pose proof MM as (_ & _ & _ & _ & VP & NBm & _).
-  pose proof (fk_cell G NBF (R0F G) gtabF (kvK acn G) m (ufF G m gp) gp GPO E' m' gs RM RO RLD kS clokF MM
+  destruct (XB RFA ltac:(vm_compute; reflexivity)) as (BA1 & BA2).
+  assert (BFA : e_base E' RFA = Ptrofs.zero) by (rewrite BA2; reflexivity).
+  pose proof (fkT_cell G NBF (R0F G) gtabF (kvK acn G) m (ufF G m gp) gp GPO E' m' gs RM RO RLD RFA kS clokT MM
                 (fun vs H => H) FK) as FC.
-  pose proof (fk_frame G NBF (R0F G) gtabF (kvK acn G) m (ufF G m gp) gp GPO E' m' gs RM RO RLD kS clokF MM
+  pose proof (fkT_frame G NBF (R0F G) gtabF (kvK acn G) m (ufF G m gp) gp GPO E' m' gs RM RO RLD RFA kS clokT MM
                 (fun vs H => H) FK) as KR.
-  pose proof (fk_action G NBF (R0F G) gtabF (kvK acn G) m (ufF G m gp) gp GPO E' m' gs RM RO RLD kS clokF MM
+  pose proof (fkT_action G NBF (R0F G) gtabF (kvK acn G) m (ufF G m gp) gp GPO E' m' gs RM RO RLD RFA kS clokT MM
                 (fun vs H => H) FK) as KA.
-  pose proof (fk_floor G NBF (R0F G) gtabF (kvK acn G) m (ufF G m gp) gp GPO E' m' gs RM RO RLD kS clokF MM
+  pose proof (fkT_floor G NBF (R0F G) gtabF (kvK acn G) m (ufF G m gp) gp GPO E' m' gs RM RO RLD RFA kS clokT MM
                 (fun vs H => H) FK) as KF.
-  pose proof (fk_wall G NBF (R0F G) gtabF (kvK acn G) m (ufF G m gp) gp GPO E' m' gs RM RO RLD kS clokF MM
+  pose proof (fkT_wall G NBF (R0F G) gtabF (kvK acn G) m (ufF G m gp) gp GPO E' m' gs RM RO RLD RFA kS clokT MM
                 (fun vs H => H) FK) as FWl.
+  pose proof (fkT_throw G NBF (R0F G) gtabF (kvK acn G) m (ufF G m gp) gp GPO E' m' gs RM RO RLD RFA kS clokT MM
+                (fun vs H => H) FK BFA) as THR0.
   destruct (XB RM ltac:(vm_compute; reflexivity)) as (BM1 & BM2).
   destruct (XB RO ltac:(vm_compute; reflexivity)) as (BO1 & BO2).
   destruct (XB RLD ltac:(vm_compute; reflexivity)) as (BL1 & BL2).
@@ -559,7 +565,7 @@ Proof.
   destruct EM as (EM1 & EM2).
   rewrite EM1, !EM2 in KA, KF, FWl.
   (* the kept cells *)
-  assert (CM : forall o ch, In (RM, o, ch) (fk_same RM RO RLD) -> Mem.load ch m' bm o = Mem.load ch m bm o).
+  assert (CM : forall o ch, In (RM, o, ch) (fk_sameT RM RO RLD) -> Mem.load ch m' bm o = Mem.load ch m bm o).
   { intros o ch Hin. pose proof (FC _ _ _ Hin) as H. rewrite EM1, EM2 in H. exact H. }
   (* the outcome: FALSE, or the floor and the input cells kept *)
   (* the box: Mario's pos x / z in find_floor's box after, when it was
@@ -578,11 +584,11 @@ Proof.
   enough (FWN : (fworld lp bm m' /\ floor_nn bm m') /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
     by (destruct FWN as ((FW1 & NN1) & C2); exact (conj (conj FW1 C2) (conj (FIN NN1) PBX))).
   split; [| exists c2; exact (conj RC2 MV)].
-  assert (CO : forall o ch, In (RO, o, ch) (fk_same RM RO RLD) ->
+  assert (CO : forall o ch, In (RO, o, ch) (fk_sameT RM RO RLD) ->
              Mem.load ch m' bo (Ptrofs.unsigned oo + o) = Mem.load ch m bo (Ptrofs.unsigned oo + o)).
   { intros o ch Hin. pose proof (FC _ _ _ Hin) as H. unfold addr in H. rewrite BO1, BO2 in H.
     unfold E in H; cbn [Eff e_blk e_base] in H; cbn [Pos.eqb RM RO] in H. exact H. }
-  assert (CL : forall o ch, In (RLD, o, ch) (fk_same RM RO RLD) -> Mem.load ch m' ab o = Mem.load ch m ab o).
+  assert (CL : forall o ch, In (RLD, o, ch) (fk_sameT RM RO RLD) -> Mem.load ch m' ab o = Mem.load ch m ab o).
   { intros o ch Hin. pose proof (FC _ _ _ Hin) as H. unfold addr in H. rewrite BL1, BL2 in H.
     unfold E in H; cbn [Eff e_blk e_base] in H; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD] in H.
     rewrite Ptrofs.unsigned_zero, Z.add_0_l in H. exact H. }
@@ -773,16 +779,43 @@ Proof.
       rewrite (I _ _ _ E0). discriminate. }
     assert (Hperm : forall b ofs k p, Plt b (Mem.nextblock m) -> Mem.perm m b ofs k p -> Mem.perm m' b ofs k p)
       by (intros b ofs k p Hp Hq; exact (proj2 (VP b ofs k p Hp) Hq)).
-    apply (ffw_rebuild_off G bm m m' _ gp' Hgn FWF FD NBm Hperm OFF Hinc HC').
-    + intros ch b z Hr. ffw_read_split Hr;
+    assert (SURF : ffw_surf_ok G bm {| fw_gp := gp; fw_bfi := bfi; fw_bmiss := bmiss; fw_bcalls := bcalls; fw_bsin := bsin;
+              fw_ab := ab; fw_biom := biom; fw_bmq := bmq; fw_brm := brm; fw_blk := blk; fw_bpc := bpc; fw_bsr := bsr;
+              fw_bsrc := bsrc; fw_bsms := bsms; fw_bbs := bbs; fw_bfa := bfa; fw_bo := bo; fw_oo := oo; fw_bt := bt;
+              fw_ot := ot; fw_fl := fl; fw_ar := ar; fw_inp := inp; fw_ctl := ctl |} m m')
+      by (split; [exists fl'; split; [exact Lf' | left; exact Wf'] |]; exact SPg).
+    (* throwMatrix: kept, or into sFloorAlignMatrix (align_with_floor) *)
+    assert (THR : Mem.load Mint32 m' bo (Ptrofs.unsigned oo + FFW_THROW) = Mem.load Mint32 m bo (Ptrofs.unsigned oo + FFW_THROW)
+              \/ exists o, Mem.load Mint32 m' bo (Ptrofs.unsigned oo + FFW_THROW) = Some (Vptr bfa o)).
+    { unfold addr in THR0. rewrite BO1, BO2, BA1 in THR0.
+      unfold E in THR0; cbn [Eff e_blk e_base] in THR0;
+        cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA] in THR0.
+      change FFW_THROW with 80.
+      destruct THR0 as [T | [T | T]]; [left; exact T | | right; exact T]. exfalso.
+      assert (Lt : exists v, Mem.load Mint32 m bo (Ptrofs.unsigned oo + 80) = Some v)
+        by (destruct LTM as [T0 | (o0 & T0)]; eexists; exact T0).
+      destruct Lt as (v & Lt). apply Mem.load_valid_access in Lt as (RP & AL).
+      destruct (Mem.valid_access_load m' Mint32 bo (Ptrofs.unsigned oo + 80)) as (w & Lw);
+        [split; [intros i Hi; exact (proj2 (VP bo i Cur Readable Vo) (RP i Hi)) | exact AL] | congruence]. }
+    destruct THR as [THR | THR].
+    + apply (ffw_rebuild_off G bm m m' _ gp' Hgn FWF FD NBm Hperm OFF Hinc HC'); [| exact SURF].
+      intros ch b z Hr. ffw_read_split Hr;
         first [ solve [apply CM; mem_tac] | solve [apply CL; mem_tac]
               | solve [change FFW_COLL with COLL_OFF; apply COLL; assumption]
-              | solve [apply CO; mem_tac] ].
-    + split; [exists fl'; split; [exact Lf' | left; exact Wf'] |]. exact SPg.
+              | solve [apply CO; mem_tac] | exact THR ].
+    + apply (ffw_rebuild_thr G bm m m' _ gp' FWF Hgn FD NBm Hperm OFF Hinc HC'); [| exact THR | exact SURF].
+      intros ch b z Hr Nt. ffw_read_split Hr;
+        first [ solve [apply CM; mem_tac] | solve [apply CL; mem_tac]
+              | solve [change FFW_COLL with COLL_OFF; apply COLL; assumption]
+              | solve [apply CO; mem_tac] | exfalso; apply Nt; ffw_simpl; auto ].
 Qed.
 
 
 End KBROW.
+
+(* ... for a walk that keeps throwMatrix (the airborne cases) *)
+Definition kb_row lp (H12 : linked12 lp) bm Hbm acn fK (K : kfinal lp acn fK) :=
+  kb_rowT lp H12 bm Hbm acn fK (kfinal_T lp acn fK K).
 
 (* ---- the airborne cases, with five rows proved ---- *)
 Section KBCASES.

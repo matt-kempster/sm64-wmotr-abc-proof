@@ -27,10 +27,10 @@ the log up to 2026-12-24 is `docs/history/proof-log.md` (grep it, never read it 
 
 | Open | Where | State |
 |---|---|---|
-| Mario's inputs | `NaSplit.na_open` | squish bit 0x40: proved clear given `sq_data` (`GeoSquish.umi_squish`), and `sq_data` holds at the start, but carrying it asks 8 open rows for more; bits 0x400 / 0x100 clear, `slot_row` (touched objects are pool slots, floor slack): true by reading, to prove here |
+| Mario's inputs | `NaSplit.na_open` | whole row (with `slot_row`) proved given `sq_data` (`UmiRow.umi_row_sq`); `sq_data` holds at the start. Left: carry it through the frame, about 9 open rows would keep it, after the byte-range work lets go of `FfWorld` |
 | Mario's interactions | `MpiSplit.mpi_open_rows` | loop, coin, pole, cannon proved; open: `interact_breakable`, `interact_cap`, `interact_text`, `check_kick_or_punch_wall` |
 | Standing / object / cutscene actions | `StatSplit.sta_cancel_row`, `obj_cancel_row`, `grp_case_rows` | dispatchers proved; 32 cases open (18 / 2 / 12) |
-| Moving actions | `MovSplit.mov_cancel_row`, `mov_case_rows` | dispatcher proved; 18 cases open |
+| Moving actions | `MovSplit.mov_cancel_row`, `MvRow.mov_rest_rows` | dispatcher, slide kick, dive slide, braking, turning around proved; 14 cases open |
 | Object natives | `ObjRows.rest_keeps` | `native_res_on` (51 sites, `NativeSweep.open_counts`), `sc_free` |
 | Native store footprint | `ObjRows.ghost_keeps_r` | `gsfr_w` |
 | `cur_obj_update` before / after the script | `ObjStep.cou_keeps*` | `pre_keep`, `post_keep` |
