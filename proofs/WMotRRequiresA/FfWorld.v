@@ -1045,6 +1045,16 @@ Proof.
   rewrite <- Int.and_assoc, H. apply Int.and_zero_l.
 Qed.
 
+(* with ffw's ff_Ai (0x882): the walks' start fact, 0xD82 clear *)
+Lemma inputs_ok_mask : forall bm m inp, inputs_ok bm m ->
+  Mem.load Mint16unsigned m bm 2 = Some (Vint inp) ->
+  Int.and inp (Int.repr 2178) = Int.zero -> Int.and inp (Int.repr 3458) = Int.zero.
+Proof.
+  intros bm m inp (_ & I) L A. destruct (I inp L) as (_ & H).
+  change (Int.repr 3458) with (Int.or (Int.repr 2178) (Int.repr 1280)).
+  rewrite Int.and_or_distrib, A, H. apply Int.or_idem.
+Qed.
+
 (* ... and m->floor is a pointer (design B'', 2026-10-26): the dispatch
    runs only past execute_mario_action's `floor == NULL` return, and every
    handler writes m->floor only from a find_floor that hit *)
