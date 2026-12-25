@@ -1621,7 +1621,7 @@ Section Witness.
     Lemma Hbbs_fs : Genv.find_symbol (lp_ge lp) mario._gBodyStates = Some bbs.
     Proof. exact Hbbs. Qed.
 
-    Definition RL : list (option val) := ff_rl bm bo (Ptrofs.repr MARIO_OFF) bfi bmiss bcalls ab bt biom bmq brm blk bpcs bsr bsrc bsms bbs bfa.
+    Definition RL : list (option val) := ff_rl bm bo (Ptrofs.repr MARIO_OFF) bfi bmiss bcalls ab bt Ptrofs.zero biom bmq brm blk bpcs bsr bsrc bsms bbs bfa.
 
     Lemma bpl_not_rl : ~ rblk RL bpl.
     Proof. pose proof Hpcs_fs. pose proof Hbbs_fs. unfold RL. norl. Qed.
@@ -1662,7 +1662,7 @@ Section Witness.
           destruct Hid as [<- | [<- | []]]; cbn [ff_statics In] in Hin';
             repeat (destruct Hin' as [E | Hin']; [ cbv in E; discriminate E | ]); destruct Hin'. }
       split; [ intros hd Hp; apply RegRange.wf_off_blk;
-               exact (wf_list_mono m11 _ _ (fun b H => or_intror H) _ (proj1 (part_lists _ Hp))) | ].
+               refine (wf_list_mono m11 _ _ _ _ (proj1 (part_lists _ Hp))); intros b0 Hb0; right; exact Hb0 | ].
       split.
       { intros hd s Hp Ho. destruct (proj2 (part_lists _ Hp) s Ho) as (o & -> & Hsz & _).
         exists bpl, o. split; [ reflexivity | ].
