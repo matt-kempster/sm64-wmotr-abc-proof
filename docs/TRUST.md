@@ -1756,8 +1756,9 @@ without pressing A".*
   every listed slot's @524 is a live script's block at offset 0, and the three compared
   scripts are linked with a readable word 0; the start witness checks it (`ow_chk`: `bhv_b`,
   `bh3_b`). `begin_ok` follows (`ObjStep.begin_g`). Newly asked, through INV_k, of 3 open
-  rows only: `native_res_on`, `pre_keep`, `post_keep`. `gsfr_w`, `sc_w`, `wd_w` get the clause
-  at their end memory as a premise, PROVED from their own footprints (BhvKeep). Its 95 states
+  rows only: `native_res_on`, `pre_keep`, `post_keep`. `gsfr_w` gets the clause
+  at its end memory as a premise, PROVED from its own footprint (BhvKeep); the spawns'
+  keepers prove it (`SpawnOw.obj_w_spawn`). Its 95 states
   include bhvMario's head: at the start witness Mario is at bhvMario[0], so frame 1 really
   runs his init chain (SET_INT, OR_INT x2, SET_HITBOX 37/160 into @504/508, inside PhiW's
   Mario window). Those keeps are discharged against bhvMario's real VM states (clause sent

@@ -2196,7 +2196,7 @@ Section STEP.
         by (rewrite Ptrofs.unsigned_repr; [ lia | change Ptrofs.max_unsigned with 4294967295; lia ]).
       exact U4. }
     pose proof (ObjRows.rows_k lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc sb Hbcc Hp Hsb Hpg Hbp st0 (Mem.nextblock m)
-                  (XF hd pool k) Hsg Hoc (PK.vm_depth st0 Hst0) HOCK Hst0 GK
+                  (XF hd pool k) Hsg Hoc (PK.vm_depth st0 Hst0) Hst0 GK
                   (fun E => ObjRows.gk_8 lp bm bc oc0 SafeB go pool (k * OW.OSZ) sb st0 (XF hd pool k) E GK8) ANC HOME LIDP RK
                   (rest_g XF Hxs Hxr Hxp go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hpg Hbp Hk Hst0)
                   (NativeDone.done_keep lp H12 bm bc oc0 SafeB go pool (k * OW.OSZ) bcc Hbcc Hp Hpg Hbg st0 (Mem.nextblock m)

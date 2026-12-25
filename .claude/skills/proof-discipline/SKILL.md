@@ -2070,10 +2070,13 @@ all in `Unwired/`, and the theorem moved nowhere. See
        10 run snap_object_to_floor, which ObjMake.create_real does not cover);
        its own body through nv_chk / pk_chk with its written globals in a ws
        passing ws_ok / ws_ok2; SpawnOw.spawned and angular velocity 0 at its end.
-       MERGE (ow_bhv clause): the child's oBehavior is the script's address
-       (SpawnOw.spawned, third conjunct).
-       TRAP: vm over a fact list with open values stops ending when the walk
-       has a branch (inter compares values); look cells up by position instead (SpawnRow.lk).
+       ow_bhv: the keeper gives it itself (SpawnOw.obj_w_spawn's last case:
+       spawned's third fact + child_cls's `In c bhv_ids`), so begin_ok's
+       wrapper rows sc_w / wd_w and BhvKeep's bw_spawn / bw_sc / bw_wd are gone.
+       TRAP: vm over create_object's fact list with open values does not end
+       (inter compares values), nor does `apply conj` on a goal `In _ facts`
+       (it unfolds In over the list): follow one cell through the stores
+       (SpawnRow.fx_y / alloc_y) and split /\ syntactically.
        TRAP: a Qed over `existsb _ OW.sp_scripts` rewritten under vm_tab does not
        end (the kernel unfolds the table); prove it over variables and
        instantiate (RestKeep.cls_gen).
@@ -2086,19 +2089,17 @@ all in `Unwired/`, and the theorem moved nowhere. See
        DESIGN USED (not M23's core split, no GP / INVk restatement): the clause
        sits in obj_w, and the open rows whose own footprint decides it take it
        at their END memory as a premise BW, supplied by proof: gsfr_w
-       (BhvKeep.bw_sfp, by ObjRows.gsfr_of_w), sc_w (bw_sc, sc_of_w), wd_w
-       (bw_wd, wd_of_w).  Asked more: native_res_on (open_sites), pre_keep,
-       post_keep = 3.  bw_spawn: y524 follows create_object's stored fact
-       through the real tail code (fx_y / fxc_y); sc_live (vm): a live state's
-       SPAWN_CHILD names a bhv_ids script.  The an / dtf keepers (ObjFldLo,
+       (BhvKeep.bw_sfp, by ObjRows.gsfr_of_w); the spawns' keeps too until
+       the generic keeper replaced them (entry above).  Asked more: native_res_on (open_sites), pre_keep,
+       post_keep = 3.  The an / dtf keepers (ObjFldLo,
        TyPosKeep) carry the clause unchanged.  ow_scr's footprint lists are now
        vm_tab's scripts ++ BH3.
        TRAP: the Qed of a lemma that rewrites a forallb over vm_tab / live_bhvs
-       ran 49 min; BhvKeep.sc_gen (variable lists), sc_live instantiates.
+       ran 49 min; prove it over variable lists and instantiate.
        Never convert `In x bhv_ids` to `In x (filter ..)`: ObjWorld.bhv_ids_eq.
        A native that writes @524 (cur_obj_set_behavior: bhvYellowCoin only,
        ycoin_bhv) must store a bhv_ids script: part of native_res_on now.
-       GREEN (full build, audit clean, unwired OK).  NEXT: sc_w / wd_w, gsfr_w.
+       GREEN (full build, audit clean, unwired OK).  NEXT: gsfr_w.
        TRAP: `build.sh X.vo` without `-f CoqMakefile` says "Nothing to be done"
        and rc=0 (the top Makefile has no .vo rule): nothing was checked.  Use
        `build.sh CoqMakefile` (after a _CoqProject change), then
