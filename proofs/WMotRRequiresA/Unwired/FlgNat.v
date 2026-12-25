@@ -14,25 +14,38 @@
 (*   flg_nr     NR keeps FLG.                                               *)
 (* The two debug natives do nothing here (NativeDone.tpl_id, sp_af); the    *)
 (* jumping box's native runs at no live slot (NativeSweep.dead_sites).      *)
-(* NOT here (they allocate or load surfaces):                               *)
-(*   bhv_hidden_red_coin_star_init / _loop, bhv_cannon_closed_init / _loop, *)
-(*   bhv_red_coin_loop, the box's actions 1, 2 and 4, and                   *)
-(*   load_object_collision_model.  bhv_mario_update: a separate site.       *)
+(* NOT here:                                                                *)
+(*   allocators: bhv_hidden_red_coin_star_init / _loop,                     *)
+(*   bhv_cannon_closed_init / _loop, the box's actions 1 and 4.  The only   *)
+(*   callee that can touch another slot's links or oFlags is                *)
+(*   spawn_object_at_origin (a census of the walk, not kept here).  Needed: *)
+(*   ObjOrigin.origin_real at every spawn, so rings, the free list, gfx_ok  *)
+(*   and the audio facts carried between the spawns of one call; the new    *)
+(*   slot is then FlgKeep.flg_spawn's.  Action 4 also ORs bit 14 (a star):  *)
+(*   d_fun knows that store;                                                *)
+(*   bhv_red_coin_loop: the same, and its parentObj must be a whole slot    *)
+(*   (it stores field 27 through it);                                       *)
+(*   load_object_collision_model (and the box's action 2): the surface      *)
+(*   loader stores through loaded surface pointers, so the surface pools    *)
+(*   must be off gObjectPool, and transform[] needs a KMat leaf.            *)
+(*   bhv_mario_update: a separate site.                                     *)
 (* ======================================================================= *)
 From Coq Require Import ZArith List Lia Bool.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep Errors.
-From SM64.Generated Require object_helpers object_list_processor behavior_actions.
+From SM64.Generated Require object_helpers object_list_processor behavior_actions obj_behaviors.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs Require MtxfBody ObjHelpersBodies PrintBodies MathGeomGated CensusV2 SpawnBodies.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvKeep.
+From SM64.Proofs.WMotRRequiresA Require ObjAct CollWalk RenderAnim.
 From SM64.Proofs.WMotRRequiresA.Unwired Require ObjFlags PostKeep.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OW := ObjWorld.
 Module OF := ObjFlags.
 Module PO := PostKeep.
+Module OA := ObjAct.
 Module OH := object_helpers.
 Module BA := behavior_actions.
 
@@ -55,18 +68,18 @@ Definition f_start : list s_cand := s_start ++ map (fun f => (f, ba_ix, [])) (ca
 Definition flg_tab : list s_cand := s_rounds None XF 14 f_start.
 Lemma flg_walk_ok : forallb (s_ent_ok None XF (s_tab_of flg_tab)) flg_tab = true.
 Proof. vm_compute. reflexivity. Qed.
-(* nullary entries of the table *)
-Definition f_null (f : ident) : bool :=
-  existsb (fun c => let '(g, _, ks) := c in Pos.eqb g f && match ks with [] => true | _ => false end) flg_tab.
-Lemma flg_null_ok : forallb f_null
-  ([BA._bhv_pole_init; BA._bhv_pole_base_loop; OH._bhv_init_room] ++ can_acts ++ box_acts) = true.
-Proof. vm_compute. reflexivity. Qed.
-Lemma f_null_in : forall f, f_null f = true -> exists i, In (f, i, []) flg_tab.
+(* nullary entries of a table (stated over any list: the kernel must never
+   unfold flg_tab) *)
+Definition f_nul (l : list s_cand) (f : ident) : bool :=
+  existsb (fun c => let '(g, _, ks) := c in Pos.eqb g f && match ks with [] => true | _ => false end) l.
+Lemma f_nul_in : forall l f, f_nul l f = true -> exists i, In (f, i, []) l.
 Proof.
-  intros f H. unfold f_null in H. apply existsb_exists in H as (((g & i) & ks) & Hin & E).
+  intros l f H. unfold f_nul in H. apply existsb_exists in H as (((g & i) & ks) & Hin & E).
   apply andb_prop in E as [E1 E2]. apply Pos.eqb_eq in E1. subst g. destruct ks; [ | discriminate E2 ]. exists i. exact Hin.
 Qed.
-
+Lemma flg_null_ok : forallb (f_nul flg_tab)
+  ([BA._bhv_pole_init; BA._bhv_pole_base_loop; OH._bhv_init_room] ++ can_acts ++ box_acts) = true.
+Proof. vm_compute. reflexivity. Qed.
 (* ---------------------------------------------------------------------- *)
 (* 2. The walk with one more store: own oFlags |= c, c off the mask.       *)
 (* ---------------------------------------------------------------------- *)
@@ -114,7 +127,26 @@ Definition d_ent_ok (dtab : stab) (fid : ident) (i : nat) (ks : list skind) : bo
   match s_body fid i with Some (ce, f) => d_fun ce (s_tab_of flg_tab) dtab ks f | None => false end.
 Lemma hitbox_ok : d_ent_ok [] OH._obj_set_hitbox 21%nat [KSelf; KAny] = true.
 Proof. vm_compute. reflexivity. Qed.
-Lemma red_init_ok : d_ent_ok htab BA._bhv_red_coin_init ba_ix [] = true.
+Lemma red_init_ok : d_ent_ok htab obj_behaviors._bhv_red_coin_init 43%nat [] = true.
+Proof. vm_compute. reflexivity. Qed.
+
+(* bhv_cannon_base_loop: the action call, then a walked rest *)
+Definition can_call : statement := match fn_body BA.f_bhv_cannon_base_loop with Ssequence c _ => c | _ => Sskip end.
+Definition can_rest : statement := match fn_body BA.f_bhv_cannon_base_loop with Ssequence _ r => r | _ => Sskip end.
+Lemma can_split : fn_body BA.f_bhv_cannon_base_loop = Ssequence can_call can_rest.
+Proof. reflexivity. Qed.
+Definition rest_ok : bool :=
+  let '(ss, sn) := sets_of None [] BA.f_bhv_cannon_base_loop in
+  let ce := prog_comp_env BA.prog in
+  SpawnBodies.sw_chk (d_set ce ss sn ([], []) [] []) (d_store ce ss sn ([], []) [] []) (d_call ce ss sn ([], []) [] [] (s_tab_of flg_tab) [])
+    (fun _ => true) can_rest.
+Lemma can_rest_ok : rest_ok = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_can : (prog_defmap BA.prog) ! BA._bhv_cannon_base_loop = Some (Gfun (Internal BA.f_bhv_cannon_base_loop)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma can_live : In BA._sOpenedCannonActions OA.live_tables.
+Proof. apply PO.ex_in. vm_compute. reflexivity. Qed.
+Lemma can_ents : forallb (f_nul flg_tab) (OA.tentries BA._sOpenedCannonActions) = true.
 Proof. vm_compute. reflexivity. Qed.
 
 (* ---------------------------------------------------------------------- *)
@@ -324,7 +356,8 @@ Section WALK.
             /\ match optid with Some t => mem_i t ss = false /\ mem_i t sn = false /\ mem_i t (fst sf) = false /\ mem_i t (snd sf) = false
                | None => True end).
         { intros T HT0 Hs. unfold st_call in Hs. apply andb_prop in Hs as [Hs Hs2].
-          destruct a; try discriminate Hs. destruct t; try discriminate Hs.
+          destruct a; try discriminate Hs.
+          match type of Hs with context [match ?ty with Tfunction _ _ _ => _ | _ => _ end] => destruct ty; try discriminate Hs end.
           apply andb_prop in Hs as [Hs Hof]. apply andb_prop in Hs as [Hlv Hkk]. apply negb_true_iff in Hlv.
           destruct (st_find i T) as [ks |] eqn:Ef; [ | discriminate Hkk ].
           assert (Hn : e ! i = None).
@@ -456,7 +489,7 @@ Section WALK.
     cbn in Hf. injection Hf as <-. exact (ent_dg [] _ _ _ hd_nil hitbox_ok b fd Hs Hff).
   Qed.
   (* bhvRedCoin@7 *)
-  Theorem red_init_nr : forall b fd m t m' vres, Genv.find_symbol ge BA._bhv_red_coin_init = Some b ->
+  Theorem red_init_nr : forall b fd m t m' vres, Genv.find_symbol ge obj_behaviors._bhv_red_coin_init = Some b ->
     Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> eval_funcall function_entry2 ge m fd [] t m' vres ->
     SI' m -> GV' m -> NR m m'.
   Proof.
@@ -464,13 +497,146 @@ Section WALK.
     exact (ent_dg htab _ _ _ hitbox_nr red_init_ok b fd Hs Hff m [] t m' vres Hev (Forall2_nil _) Hsi Hgv).
   Qed.
   (* bhvPoleGrabbing@5 and @9, bhvRedCoin@5, and the action bodies *)
-  Theorem null_nr : forall f, f_null f = true -> forall b fd m t m' vres, Genv.find_symbol ge f = Some b ->
+  Theorem null_nr : forall f, f_nul flg_tab f = true -> forall b fd m t m' vres, Genv.find_symbol ge f = Some b ->
     Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> eval_funcall function_entry2 ge m fd [] t m' vres ->
     SI' m -> GV' m -> NR m m'.
   Proof.
-    intros f Hf b fd m t m' vres Hs Hff Hev Hsi Hgv. destruct (f_null_in f Hf) as (i & Hin).
+    intros f Hf b fd m t m' vres Hs Hff Hev Hsi Hgv. destruct (f_nul_in flg_tab f Hf) as (i & Hin).
     apply (NR_fr m m' Hgv).
     exact (obj_body_frame_x lp H12 Hsq pool gB oc Hpool HgB Hoc None XF xH flg_tab flg_walk_ok f i [] b fd m [] t m' vres
       Hin Hs Hff Hev (Forall2_nil _) Hsi Hgv).
   Qed.
+
+  (* cur_obj_call_action_function(table): one entry of the table is called *)
+  Lemma caf_inv : forall bt bf fd m t0 m' vres,
+    Genv.find_symbol ge OA.CAF = Some bf -> Genv.find_funct ge (Vptr bf Ptrofs.zero) = Some fd ->
+    eval_funcall function_entry2 ge m fd [Vptr bt Ptrofs.zero] t0 m' vres ->
+    exists b3 z f3 t1 vr, Mem.load Mint32 m bt z = Some (Vptr b3 Ptrofs.zero)
+      /\ Genv.find_funct ge (Vptr b3 Ptrofs.zero) = Some f3 /\ eval_funcall function_entry2 ge m f3 [] t1 m' vr.
+  Proof.
+    intros bt bf fd m t0 m' vres Hbf Hff Hev.
+    destruct (linkorder_resolves_funct lp _ _ _ (linked12_LO_object_helpers lp H12) OA.dm_caf) as (b' & Hs' & Hff').
+    unfold lp_ge in Hbf, Hff. rewrite Hbf in Hs'. injection Hs' as <-. rewrite Hff' in Hff. injection Hff as <-.
+    inv Hev.
+    match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
+    match goal with Ha : alloc_variables _ _ _ _ _ _ |- _ => cbn in Ha; inv Ha end.
+    match goal with Hb : bind_parameter_temps _ _ _ = Some _ |- _ => cbn in Hb; injection Hb as Hle end.
+    match goal with Hfl : Mem.free_list _ _ = Some _ |- _ => cbn in Hfl; injection Hfl as Hm' end.
+    match goal with Hx : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ =>
+      cbn [fn_body object_helpers.f_cur_obj_call_action_function] in Hx; inv Hx end.
+    2: { match goal with H1 : exec_stmt _ _ _ _ _ (Ssequence (Sset _ _) _) _ _ _ _, Hn : _ <> Out_normal |- _ =>
+           destruct (OA.sets3 _ _ _ _ _ _ _ _ _ _ _ _ _ _ H1) as (_ & E & _); exact (False_ind _ (Hn E)) end. }
+    match goal with H1 : exec_stmt _ _ _ _ _ (Ssequence (Sset _ _) _) _ _ _ _ |- _ =>
+      destruct (OA.sets3 _ _ _ _ _ _ _ _ _ _ _ _ _ _ H1) as (-> & _ & v1 & v2 & v3 & Hv3 & ->) end.
+    match goal with H2 : exec_stmt _ _ _ _ _ (Scall _ _ _) _ _ _ _ |- _ => inv H2 end.
+    match goal with Hc : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ =>
+      inv Hc; [ | match goal with Hl : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv Hl end ] end.
+    match goal with Hg : (PTree.set ?x _ _) ! ?x = Some _ |- _ => rewrite PTree.gss in Hg; injection Hg as <- end.
+    inv Hv3.
+    match goal with Hl : eval_lvalue _ _ _ _ (Ederef _ _) _ _ _ |- _ => inv Hl end.
+    match goal with Hb : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ =>
+      inv Hb; [ | match goal with Hl : eval_lvalue _ _ _ _ (Ebinop _ _ _ _) _ _ _ |- _ => inv Hl end ] end.
+    match goal with Ha : eval_expr _ _ _ _ (Etempvar object_helpers._actionFunctions _) _ |- _ =>
+      inv Ha; [ | match goal with Hl : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv Hl end ] end.
+    match goal with Hg : (PTree.set _ _ (PTree.set _ _ _)) ! object_helpers._actionFunctions = Some _ |- _ =>
+      rewrite PTree.gso in Hg by discriminate; rewrite PTree.gso in Hg by discriminate;
+      rewrite PTree.gss in Hg; injection Hg as <- end.
+    match goal with Hs : sem_binary_operation _ Oadd (Vptr bt _) _ _ _ _ = Some (Vptr ?l ?o) |- _ =>
+      assert (El : l = bt)
+        by (cbn in Hs; unfold sem_add in Hs; cbn in Hs;
+            match type of Hs with context [match ?v with _ => _ end] => destruct v end;
+            try discriminate Hs; injection Hs as <- _; reflexivity); subst l end.
+    match goal with Hd : deref_loc _ _ _ _ _ _ |- _ => inv Hd end;
+      try (match goal with Ha : access_mode _ = By_reference |- _ => cbn in Ha; discriminate Ha end);
+      try (match goal with Ha : access_mode _ = By_copy |- _ => cbn in Ha; discriminate Ha end).
+    match goal with Ha : access_mode _ = By_value _ |- _ => cbn in Ha; injection Ha as <- end.
+    match goal with Hl : Mem.loadv _ _ _ = Some v3 |- _ => cbn in Hl; rename Hl into Hld end.
+    match goal with Hf : Genv.find_funct _ v3 = Some _ |- _ => rename Hf into Hf3 end.
+    destruct v3 as [| | | | | b3 o3]; try discriminate Hf3.
+    assert (Eo3 : o3 = Ptrofs.zero)
+      by (unfold Genv.find_funct in Hf3; destruct (Ptrofs.eq_dec o3 Ptrofs.zero); [ assumption | discriminate Hf3 ]).
+    subst o3.
+    match goal with Hx : eval_exprlist _ _ _ _ [] _ _ |- _ => inv Hx end.
+    match goal with Hc : eval_funcall _ _ _ _ [] _ _ _ |- _ =>
+      exact (ex_intro _ b3 (ex_intro _ _ (ex_intro _ _ (ex_intro _ _ (ex_intro _ _ (conj Hld (conj Hf3 Hc))))))) end.
+  Qed.
+
+  (* bhvCannon@12: RO_tab, the live action tables' entries (ObjAct), is what
+     TabDef.TABS (branch objw-split) carries *)
+  Theorem cannon_nr : forall b fd m t m' vres, Genv.find_symbol ge BA._bhv_cannon_base_loop = Some b ->
+    Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> eval_funcall function_entry2 ge m fd [] t m' vres ->
+    OA.RO_tab ge m -> SI' m -> GV' m -> NR m m'.
+  Proof.
+    intros b fd m t m' vres Hs Hff Hev Hro Hsi Hgv.
+    destruct (linkorder_resolves_funct lp _ _ _ (linked12_LO_beh lp H12) dm_can) as (b' & Hs' & Hff').
+    unfold lp_ge in Hs, Hff. rewrite Hs in Hs'. injection Hs' as <-. rewrite Hff' in Hff. injection Hff as <-.
+    assert (Hce : cext ge (prog_comp_env BA.prog))
+      by (intros id co Hco; exact (linkorder_comp_env_extends lp BA.prog id co (linked12_LO_beh lp H12) Hco)).
+    destruct (CollWalk.fentry _ _ _ _ _ _ _ Hev eq_refl) as (le & le' & out & Hb & Hx).
+    rewrite can_split in Hx.
+    assert (N1 : forall t1 le1 m1 o1, exec_stmt function_entry2 ge empty_env le m can_call t1 le1 m1 o1 -> le1 = le /\ o1 = Out_normal /\ NR m m1).
+    { intros t1 le1 m1 o1 Hc. unfold can_call in Hc. inv Hc.
+      match goal with H : classify_fun _ = _ |- _ => cbn in H; inv H end.
+      match goal with H : eval_expr _ _ _ _ (Evar _ _) _ |- _ =>
+        destruct (MathGeomGated.evar_fun_val _ _ _ _ _ _ _ _ _ H (PTree.gempty _ _)) as (bf & Hsy & ->) end.
+      split; [ reflexivity | split; [ reflexivity | ] ].
+      match goal with H : eval_exprlist _ _ _ _ _ _ _ |- _ => inv H end.
+      match goal with H : eval_exprlist _ _ _ _ [] _ _ |- _ => inv H end.
+      match goal with H : eval_expr _ _ _ _ (Evar _ _) _ |- _ => inv H end.
+      match goal with H : eval_lvalue _ _ _ _ (Evar _ _) _ _ _ |- _ => inv H end;
+        [ match goal with H : empty_env ! _ = Some _ |- _ => rewrite PTree.gempty in H; discriminate H end | ].
+      match goal with H : deref_loc _ _ _ _ _ _ |- _ => inv H end;
+        try (match goal with H : access_mode _ = _ |- _ => cbn in H; discriminate H end).
+      match goal with H : sem_cast _ _ _ _ = Some _ |- _ => cbn in H; injection H as <- end.
+      match goal with H1 : Genv.find_funct _ (Vptr bf _) = Some _, H2 : eval_funcall _ _ _ _ _ _ _ _ |- _ =>
+        destruct (caf_inv _ _ _ _ _ _ _ Hsy H1 H2) as (b3 & z & f3 & t3 & vr3 & Ld & F3 & Ev3) end.
+      match goal with H : Genv.find_symbol _ BA._sOpenedCannonActions = Some _ |- _ =>
+        destruct (Hro _ _ _ _ _ can_live H Ld) as (g & Hin & Hg) end.
+      pose proof (proj1 (forallb_forall _ _) can_ents g (OA.tentries_in _ _ _ Hin)) as Hn. cbv beta in Hn.
+      exact (null_nr g Hn b3 f3 _ _ _ _ Hg F3 Ev3 Hsi Hgv). }
+    apply RenderAnim.seq_inv in Hx as [(t1 & le1 & m1 & t2 & H1 & H2) | (H1 & Ho)];
+      [ | destruct (N1 _ _ _ _ H1) as (_ & E & _); exact (False_ind _ (Ho E)) ].
+    destruct (N1 _ _ _ _ H1) as (-> & _ & N). intros HM. destruct (N HM) as (F1 & M1).
+    pose proof can_rest_ok as CK. unfold rest_ok in CK. destruct (sets_of None [] BA.f_bhv_cannon_base_loop) as [ss sn].
+    destruct (entry_P ss sn ([], []) [] [] [] _ [] le eq_refl eq_refl (Forall2_nil _) Hb) as (P1 & P2 & P3).
+    assert (E0' : EI' [] empty_env)
+      by (split; [ intros x b0 ty E; rewrite PTree.gempty in E; discriminate E | intros x E; discriminate E ]).
+    destruct (d_walk (prog_comp_env BA.prog) Hce [] hd_nil ss sn ([], []) [] [] empty_env E0'
+      _ _ _ _ _ _ _ H2 CK (conj P1 (conj P2 P3)) (SI_SFR _ _ _ _ _ _ _ _ _ _ Hsi Hgv F1) (GV_SFR _ _ _ _ _ _ _ _ _ _ Hgv F1) M1) as (F2 & M2).
+    exact (conj (SFR_trans _ _ _ _ _ _ _ _ _ _ _ F1 F2) M2).
+  Qed.
 End WALK.
+
+(* ---------------------------------------------------------------------- *)
+(* 4. NR keeps FLG.                                                        *)
+(* ---------------------------------------------------------------------- *)
+(* the running slot k0 runs a pinned script; the object lists are kept (no
+   store of these natives names gObjectListArray) *)
+Theorem flg_nr : forall lp pool gB k0 s0 m m', Genv.find_symbol (lp_ge lp) POOL = Some pool ->
+  0 <= k0 < OW.NSLOT -> In s0 OF.flg_ids -> OW.runs (lp_ge lp) pool m k0 s0 = true -> OF.flg_at (lp_ge lp) pool m k0 ->
+  Plt pool (Mem.nextblock m) ->
+  (forall k, k = OF.MOVES \/ k = OF.MOVES0 -> NR lp pool gB (Ptrofs.repr (k0 * OW.OSZ)) k m m') ->
+  (forall la, Genv.find_symbol (lp_ge lp) object_list_processor._gObjectListArray = Some la -> OW.rings m' pool la = OW.rings m pool la) ->
+  OF.FLG (lp_ge lp) m -> OF.FLG (lp_ge lp) m'.
+Proof.
+  intros lp pool gB k0 s0 m m' Hpool Hk0 Hs0 R0 F0 Vp N R.
+  assert (Uo : Ptrofs.unsigned (Ptrofs.repr (k0 * OW.OSZ)) = k0 * OW.OSZ).
+  { apply Ptrofs.unsigned_repr. unfold OW.NSLOT in Hk0. unfold OW.OSZ. change Ptrofs.max_unsigned with 4294967295. lia. }
+  assert (K : forall s, In s OF.flg_ids -> OW.runs (lp_ge lp) pool m k0 s = true ->
+    Mk pool (Ptrofs.repr (k0 * OW.OSZ)) (OF.msk s) m).
+  { intros s Hs Rs. destruct (F0 s Hs Rs) as (f & L & C). exists (Vint f). rewrite Uo. split; [ exact L | exists f; exact (conj eq_refl C) ]. }
+  destruct (N _ (OF.msk_or s0) (K s0 Hs0 R0)) as (U & _).
+  assert (LD : forall j off, 0 <= off -> off + 4 <= 608 -> j <> k0 \/ off = OW.O_CMD ->
+    Mem.load Mint32 m' pool (j * OW.OSZ + off) = Mem.load Mint32 m pool (j * OW.OSZ + off)).
+  { intros j off O1 O2 C. refine (Mem.load_unchanged_on_1 _ _ _ Mint32 pool _ U Vp _).
+    intros i Hi. cbn [size_chunk] in Hi. left. split; [ reflexivity | ]. destruct C as [C | ->].
+    - left. unfold own. rewrite Uo. unfold OSZ, OW.OSZ in *. lia.
+    - destruct (Z.eq_dec j k0) as [-> | Nj]; [ right | left; unfold own; rewrite Uo; unfold OSZ, OW.OSZ, OW.O_CMD in *; lia ].
+      exists (460, 464). split; [ unfold XL; cbn [In]; tauto | cbn [fst snd]; rewrite Uo; unfold OW.O_CMD in Hi; lia ]. }
+  assert (Cmd : forall j, OW.ld32 m' pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 m pool (j * OW.OSZ + OW.O_CMD)).
+  { intros j. rewrite !BhvKeep.ld32_load. apply LD; [ unfold OW.O_CMD; lia | unfold OW.O_CMD; lia | right; reflexivity ]. }
+  apply (PO.flg_tr_g (lp_ge lp) pool Hpool m m' R Cmd).
+  intros j _. destruct (Z.eq_dec j k0) as [-> | Nj]; [ left | right; apply LD; [ unfold OF.O_OFLAGS; lia | unfold OF.O_OFLAGS; lia | left; exact Nj ] ].
+  intros s Hs Rs. rewrite (PO.runs_eq (lp_ge lp) pool m m' k0 s (Cmd k0)) in Rs.
+  destruct (N _ (OF.msk_or s) (K s Hs Rs)) as (_ & (v & L & f & -> & C)). rewrite Uo in L. exists f. exact (conj L C).
+Qed.

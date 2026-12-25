@@ -492,6 +492,7 @@ proofs/WMotRRequiresA/Unwired/PostWalk.v
 proofs/WMotRRequiresA/Unwired/TailRun.v
 proofs/WMotRRequiresA/Unwired/PostKeep.v
 proofs/WMotRRequiresA/Unwired/FlgKeep.v
+proofs/WMotRRequiresA/Unwired/FlgNat.v
 proofs/WMotRRequiresA/Unwired/FlgStart.v
 proofs/WMotRRequiresA/ObjStep.v
 proofs/WMotRRequiresA/StepAct.v
