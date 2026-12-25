@@ -31,7 +31,7 @@ the log up to 2026-12-24 is `docs/history/proof-log.md` (grep it, never read it 
 | Mario's interactions | `NaSplit.na_open` | FALSE on phantoms: overlapping collided objects; `interact_breakable` zeroing vel |
 | Standing / object / cutscene actions | `StatSplit.sta_cancel_row`, `obj_cancel_row`, `grp_case_rows`, `grp_phantom_rows` | dispatchers proved; 32 cases open (18 / 2 / 12); `grp_phantom_rows` is FALSE (bits 0x400 / 0x100), delete it when `inputs_ok` covers them |
 | Moving actions | `MovSplit.mov_cancel_row`, `mov_stomp_row`, `mov_case_rows` | dispatcher proved; 18 cases open; `mov_stomp_row` is FALSE (bit 0x400) |
-| Object natives | `ObjRows.rest_keeps` | `native_vals`, `native_res_on` (51 sites, `NativeSweep.open_counts`), `sc_free` |
+| Object natives | `ObjRows.rest_keeps` | `native_res_on` (51 sites, `NativeSweep.open_counts`), `sc_free` |
 | Native store footprint | `ObjRows.ghost_keeps_r` | `gsfr_w` |
 | `cur_obj_update` before / after the script | `ObjStep.cou_keeps*` | `pre_keep`, `post_keep` |
 | Terrain counter, action rows | `Hobj_ter_ctr`, `Hobj_step_act_*` | not started |
