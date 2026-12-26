@@ -34,7 +34,7 @@ the log up to 2026-12-24 is `docs/history/proof-log.md` (grep it, never read it 
 | Camera | `Hcam_phi`, `Hcam_ow_res` | labeled, deferred |
 | Audio, OS / DMA, sqrtf | `Hls`, `Hdma_*`, `Hsqrtf*` | accepted floors; first half of `Hls` lacks the audio-pointer condition, not checked for phantoms |
 | **Start condition vs real layout** | `Unwired/OneBlock.one_block`, `StartTerrain` S7 | Separation is by byte range, so sharing the main pool's block no longer contradicts it (TRUST 0.4, 3.6): `one_block` derives the clauses from the allocation order. Not shown: a real entry has that order; the witness keeps buffer and table in their own blocks. Left: put them in the pool block in the witness (`docs/anim-layout-plan.md` 3.7); camera vs DMA table: `FfWorld.cam_tb`, which `one_block` does not derive yet |
-| Render walk outside Mario's node | `seg_rest_spec`, inside `frame_step` | assumed by definition, so not a visible premise (TRUST 0.5) |
+| Render walk outside Mario's node | `seg_rest_spec`, inside `frame_step` | assumed by definition, so not a visible premise (TRUST 0.5). GAP: the step should be one real pass of `thread5_game_loop`'s loop body; missing: drawing, pause / unpause, level script |
 | Height bound to "star not collected" | TRUST 0.3 | `wmotr_noA_star_linked12` is conditional on the object rows. `obj_w` now excludes touching coin #2 (`mc2_ok`, proved at detection); left: coin #2 across `bhv_mario_update`, bhvRedCoin@10, bhvHiddenRedCoinStar@2 / @5 |
 | Real ways into WMotR | `docs/wmotr-entry-census.md` | one start witness; others open |
 

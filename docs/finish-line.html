@@ -101,8 +101,8 @@ svg text{font-family:"JetBrains Mono",monospace}
   <header>
     <div class="eyebrow" id="stamp">SM64 · WMotR A-Button-Challenge proof · estimate</div>
     <div class="headline">
-      <div class="big" id="pct">73<small>% there</small></div>
-      <div class="range" id="range">plausible range 51–79%</div>
+      <div class="big" id="pct">70<small>% there</small></div>
+      <div class="range" id="range">plausible range 48–78%</div>
     </div>
     <p class="lede">A gut estimate of how much of the total effort to a finished proof is behind us. It is low-confidence on purpose. Each gap's width is my guess at the work it still needs, and the whisker is how wrong that guess could be. The estimate gets a new dated snapshot at each milestone, so the trend below is the useful part.</p>
   </header>
@@ -146,7 +146,7 @@ svg text{font-family:"JetBrains Mono",monospace}
     <div class="eyebrow">Definitions</div>
     <h2 id="h-end">What "the end" means here</h2>
     <div class="notes">
-      <p><b>Finish line:</b> one theorem a reader can check by reading it, saying that from any state the real game can be in when WMotR starts, a run with no A press never collects the red-coin star. Its trust ledger (<span class="mono">docs/TRUST.md</span>) shrinks to the Coq/CompCert foundations plus C-versus-N64 items that are checked against the real game. Some rows can never become proofs, such as thread concurrency and trusting clightgen, so "done" means tethered, not zero.</p>
+      <p><b>Finish line:</b> one theorem a reader can check by reading it, saying that from any state the real game can be in when WMotR starts, a run of the real main loop with no A press never collects the red-coin star. Its trust ledger (<span class="mono">docs/TRUST.md</span>) shrinks to the Coq/CompCert foundations plus C-versus-N64 items that are checked against the real game. Some rows can never become proofs, such as thread concurrency and trusting clightgen, so "done" means tethered, not zero.</p>
       <p><b>Not counted:</b> proving the matching ROM equals the C, and alternative routes like other red coins. Coin #2 alone is enough for the argument.</p>
       <p><b>How the numbers move:</b> a discharged row moves effort from orange to blue. A found falsehood can move the total <i>down</i>, which is still progress. The whiskers should narrow as gaps get scoped.</p>
     </div>
@@ -164,15 +164,19 @@ const DONE = [
   {label:"GOAL 1: no A ⇒ no flying", share:12, what:"The capstone over the real linked code, from the real boot state, with its positive control and non-vacuity companions. Its step is Mario's own update only (see the gap 'GOAL 1 over the whole frame')."},
   {label:"GOAL 2 height machinery + Mario's update", share:21, what:"The height invariant Φ, the binary32 budget for every move, and the real level data. Proved from the real code: all 11 no-A air cases, Mario's input update, every live moving action, 30 of the 32 standing, object and cutscene actions, and all of Mario's interactions (coins, pole, cannon, breakable box, caps, signs, wall kicks and punches)."},
   {label:"Real starting state (one witness)", share:5, what:"Both capstones' start premises are proved of ONE starting memory, built by running the real entry code with eight listed shortcuts. It shows the invariant is not empty. It does not show that a real entry satisfies it (see 'Every real WMotR entry')."},
-  {label:"Real frame phases (5 of 5)", share:19, what:"The controller poll (libultra down to the PIF bytes), the platform step, the level phase, one real area_update_objects call and the render call are real code. The render walk outside Mario's node is still assumed inside the step's definition."},
+  {label:"Most of a frame as real code", share:16, what:"The controller poll (libultra down to the PIF bytes), the platform step, the level phase, one real area_update_objects call and the render call are real code. The render walk outside Mario's node is still assumed inside the step's definition."},
   {label:"Linking the real C", share:9, what:"53 real C files linked, so most external calls (collision, math, camera, HUD, audio bodies, spawn, print) are walked, not trusted. What remains are hardware and OS floors (DMA, FPU sqrt, audio load) as labeled trust rows. Linked is not the same as proved about."},
   {label:"Censuses and real-game tethers", share:7, what:"Store censuses (pos[1] writers, object stores, read-only tables, stale object pointers), the recorded-frame differential tester (600/600 match) and about 94.8k real no-A WMotR frames with Φ checked on each."}
 ];
 const GAPS = [
-  {id:"objects", label:"Objects phase as real code", est:9, lo:4, hi:16, risk:"high",
-   what:"The frame makes one real area_update_objects call, but three premises (Hobj_*) still stand for what one object's update does. They ask for 48 calls from object scripts into real functions, and the count of loaded surfaces. The steps before and after the script and 157 simple functions are proved. KNOWN FALSE as stated, two items: nothing points at a free object slot (an opened cannon lid leaves surfaces pointing at one); the exclamation box's code (it allows Mario to have been on a lid that despawned). The surface count has no known counterexample now, but is unproved.",
+  {id:"objects", label:"Objects phase as real code", est:8, lo:4, hi:16, risk:"high",
+   what:"The frame makes one real area_update_objects call, but three premises (Hobj_*) still stand for what one object's update does. They ask for 48 calls from object scripts into real functions, and the count of loaded surfaces. The steps before and after the script and 157 simple functions are proved. KNOWN FALSE as stated, three items: nothing points at a free object slot (an opened cannon lid leaves surfaces pointing at one); the exclamation box's code (it allows Mario to have been on a lid that despawned). The surface count is also false as stated, because it covers slot numbers out of range; a proof with the right range exists and is being added.",
    next:"Prove 'Mario is not on a lid that despawns' (docs/spawn-pool-plan.md), then one general method for the 48 calls.",
    why:"Object code really does write Mario's state (pushes, 1-ups, NPC dialog, the cannon), so each escape needs its own proof."},
+  {id:"mainloop", label:"A frame = one trip around the main loop", est:5, lo:3, hi:10, risk:"med",
+   what:"The theorem is about sequences of 'frames', and part of what a frame is, we describe by hand. A real frame is one pass of the game's own main loop (thread5_game_loop): read the controller, run the level script, send the picture. Ours runs the real controller, level, object and camera code, but (1) drawing is mostly a description: 'anything that leaves Mario and our rules alone'. If real drawing broke that, the theorem would not be false, it would just say nothing about that frame. (2) A paused frame only reads the controller, and nothing is claimed after an unpause, which a real player can do mid-run. (3) The level script and the main loop itself are not run.",
+   next:"The real pause and unpause code first, then link the drawing code and prove it leaves Mario and the object world alone, then the level script and main loop around them.",
+   why:"The step's definition does not show up in the list of assumptions, so this is easy to miss. What should remain at the end is one labeled assumption: the other threads and the hardware leave Mario's memory alone."},
   {id:"ub", label:"Undefined-behaviour coverage", est:5, lo:3, hi:13, risk:"high",
    what:"The theorems cover every run the C semantics can execute. A run that hits undefined behaviour (an out-of-bounds index, say) just stops in Clight, so it is not covered. Closing this means a progress theorem: from any invariant state the frame never gets stuck, plus local models at any real UB site.",
    next:"Use tools/ub_sites.py as the work list. 'Clight gets stuck' never discharges a premise.",
@@ -189,7 +193,7 @@ const GAPS = [
    what:"Open in Mario's code: 2 standing or cutscene actions and a shared cancel check. KNOWN FALSE as stated: the first-person action and the cancel check (the invariant does not keep Mario's floor and the loaded surfaces apart from the camera's memory).",
    next:"Add 'Mario's floor and the loaded surfaces are in the surface pool' to the invariant, then prove the two pieces that change the camera's mode.",
    why:"Every false row so far was either too weak an invariant or a state the game never reaches. None has broken the height bound."},
-  {id:"stmt", label:"Readable statement and residual trust", est:3, lo:2, hi:7, risk:"low",
+  {id:"stmt", label:"Readable statement and residual trust", est:2, lo:2, hi:7, risk:"low",
    what:"Remove proof-internal words from the statement, and argue the C-versus-N64 items: DMA and threads, struct layout, the AVOID_UB build difference, generated-file post-processing.",
    next:"Mechanically check struct layout against the ROM's symbols.",
    why:""},
@@ -346,9 +350,10 @@ const SNAPSHOTS = [
   {date:"2026-12-25", pct:73, lo:51, hi:79, live:true,  commit:"2ddb5eb7", note:"Flat. PROVED: Mario's input update keeps the invariant, so it is no longer assumed. REPAIRED, by adding three true facts to the invariant (each checked at the real start and after one real frame): the level's surfaces stay intact, tables the game never writes keep their contents, and the camera is apart from the animation table. That fixes the surfaces, freefall-table and camera falsehoods, and removes the only known counterexample to the loaded-surface count, which is still unproved. FOUND: one more false assumption. If Mario stood on a cannon lid as it despawned, a box breaking in the next frame could put a spinning piece in the lid's old slot and rotate him around it. By reading the code, he is always held in the bob-omb buddy's dialog at that moment, away from the lid; that is being turned into a proof. Known false now: 3 (was 6)."},
   {date:"2026-12-25", pct:73, lo:51, hi:79, live:true,  commit:"ccd1a59f", note:"Flat. PROVED: the freefall landing, so every live moving action of Mario's is now proved from the real code. CORRECTION to the last entry: it said 3 assumptions were known false; the number was 4. The two open pieces of Mario's code that change the camera's mode (the first-person action and the standing group's cancel check) allow a floor that overlaps the camera's memory, so the mode change could alter the floor. The real game keeps its surfaces in a pool of their own. That fact is being added to the invariant."},
   {date:"2026-12-25", pct:74, lo:52, hi:80, live:true,  commit:"fe42bfad", note:"Up by one. PROVED: the code that runs after each object's script, for every kind of object; it is no longer assumed. It was false as stated, because nothing stopped a pinned object (a red coin, the cannon, a pole, Mario's own object) from having a flag that makes it move by itself. The invariant now rules that out, as the real scripts do; checked at the real start and after one real frame. All the bookkeeping around an object's script is now proved, before and after. What is left of an object's update is the 48 calls from scripts into real functions, which must keep the new fact too, and the loaded-surface count. Known false now: 3 (was 4)."},
+  {date:"2026-12-26", pct:70, lo:48, hi:78, live:true,  commit:"56e84da8", note:"DOWN from 74%. No proof was lost: a gap that was only mentioned in passing is now counted. The theorem's 'frame' is partly described by hand (drawing, pausing, the outer loop) instead of being one real trip around the game's main loop. It is now a gap of its own, and 'all five frame phases are real code' is no longer claimed. FOUND: the loaded-surface assumption is false as stated for a technical reason: it covers slot numbers so large that they wrap around to a real slot. The proof with the correct range is done and is being added. Known false: 4 (was 3)."},
 ];
 const COUNTERS = [
-  {n:"3", label:"assumptions known to be false or to allow impossible states, each with a planned repair"},
+  {n:"4", label:"assumptions known to be false or to allow impossible states, each with a planned repair"},
   {n:"6", label:"premises of GOAL 2 about game code still to prove: 1 for Mario, 3 for objects, 2 for the camera"},
   {n:"48", label:"calls from object scripts still open inside those"},
   {n:"2 of 32", label:"standing, object and cutscene actions left; 0 moving actions; 0 air actions; 0 interactions"},

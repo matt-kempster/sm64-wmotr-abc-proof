@@ -239,6 +239,12 @@ those marked †.
   unpause (the paused step cannot leave the paused mode). The theorem says nothing past those
   points. The unpause is a real gap; the others end the visit.
 
+- **GAP, to be closed:** the well-defined frame is one pass of the real main loop, the `while` body of
+  `thread5_game_loop`: controller poll, `level_script_execute`, `display_and_vsync`. The step should
+  become that call. Missing: the drawing code, the pause and unpause code, and the level script and
+  loop around them. What would stay is one assumption, that other threads and the hardware leave this
+  memory alone ([3.3](#row-33-concurrency), [3.5](#row-35-the-os-dma-and-fpu-floor)).
+
 ### Row 0.6: the height invariant
 
 - **Believe:** nothing extra. The invariant is a proof device; if it were wrong, an open row would
@@ -320,6 +326,9 @@ while the box's action table could hold anything; the invariant now fixes that w
 initial contents (`TABS`, in `FfWorld.lvl_w`). It is still not known to hold for every state the
 premise covers: the invariant's fact about which mesh an object points at (`coll_pin`) is too weak to
 finish the proof and must be sharpened first. That needs no new assumption.
+
+It is also **false as stated** for a technical reason: it covers slot numbers outside 0..239, which can
+wrap around to a real slot. The proof with that bound exists (branch work, not in this tree yet).
 
 **No object makes Mario fly** is no longer a row of its own (`StepAct`): it follows from `Hobj_cou_t`
 and `Hobj_cou_nt`, whose invariant already limits Mario's action. So for the non-terrain objects it
