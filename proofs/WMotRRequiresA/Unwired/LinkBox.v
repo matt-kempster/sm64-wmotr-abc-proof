@@ -87,7 +87,7 @@ Fixpoint brk (s : statement) : bool :=
   match s with Ssequence a b => ObjMake.nb a && brk b | Sbreak => true | _ => false end.
 Lemma brk_out : forall (ge : genv) s e le m t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out -> brk s = true -> out = Out_break.
 Proof.
-  intros ge. induction s; intros e le m t le' m' out Hx H; cbn [brk] in H; try discriminate H.
+  intros ge. induction s; intros en len m t le' m' out Hx H; cbn [brk] in H; try discriminate H.
   - apply andb_prop in H as [H1 H2]. inv Hx.
     + eapply IHs2; eassumption.
     + exfalso. match goal with Hne : out <> Out_normal |- _ => apply Hne end. eapply ObjMake.nb_normal; eassumption.
@@ -130,7 +130,7 @@ Section BOX.
     { intros b0 o E. destruct (P1 b0 o E) as (_ & j & d & Hj & D1 & D2 & _ & ->).
       change OW.OSZ with 608 in *. change OW.NSLOT with 240 in *. change Ptrofs.max_unsigned with 4294967295. lia. }
     specialize (U R).
-    destruct (d_inv lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 m m' HI) as (I' & R').
+    destruct (d_inv lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 m m' HI) as (I' & R').
     { refine (Mem.unchanged_on_implies _ _ _ _ U _). intros b0 z Hd _ (d0 & E & Hz).
       destruct (P1 b0 d0 E) as (-> & j & d & Hj & D1 & D2 & D3 & Eo).
       destruct Hd as [Q | (_ & Q)]; [ exact (pool_PB lp pool gB Hp HgB Q) | ].
@@ -175,7 +175,7 @@ Section BOX.
     (n <= 15)%nat /\ le ! BO._contents = Some (Vptr tb (Ptrofs.repr (8 * Z.of_nat n))) /\ TM sself [] sfr [] [] le.
 
   Lemma fo_c : forall f d, RA.fo_ok CEB BO._ExclamationBoxContents f d = true ->
-    forall co, (genv_cenv G) ! BO._ExclamationBoxContents = Some co -> field_offset G f (co_members co) = OK (d, Full).
+    forall co, (genv_cenv G) ! BO._ExclamationBoxContents = Some co -> field_offset G f (co_members co) = Errors.OK (d, Full).
   Proof. intros f d H. exact (RA.fo_ok_lift CEB _ _ _ _ H ceb_ext). Qed.
   Lemma off_n : forall n d, (n <= 15)%nat -> 0 <= d < 8 ->
     Ptrofs.unsigned (Ptrofs.add (Ptrofs.repr (8 * Z.of_nat n)) (Ptrofs.repr d)) = 8 * Z.of_nat n + d.
@@ -191,8 +191,8 @@ Section BOX.
     exists i, v = Vint i /\ ((n < 15)%nat -> Int.eq i (Int.repr 99) = false) /\ (n = 15%nat -> i = Int.repr 99).
   Proof.
     intros le m n v HI (Hn & Hc & _) Hev.
-    destruct (RA.ev_fld G empty_env _ _ _ _ _ _ _ Mint8unsigned 0 (fo_c BO._id 0 ltac:(vm_compute; reflexivity)) eq_refl Hev) as (b & o & Eb & L).
-    rewrite Hc in Eb. injection Eb as <- <-. cbn [Mem.loadv] in L. rewrite (off_n n 0 Hn ltac:(lia)), Z.add_0_r in L.
+    destruct (RA.ev_fld G empty_env _ _ _ _ _ _ _ Mint8unsigned 0 (fo_c BO._id 0 ltac:(vm_compute; reflexivity)) (eq_refl (access_mode tuchar)) Hev) as (b & o & Eb & L).
+    rewrite Hc in Eb. assert (Q : b = tb /\ o = Ptrofs.repr (8 * Z.of_nat n)) by (split; congruence). destruct Q as (-> & ->). unfold Mem.loadv in L. rewrite (off_n n 0 Hn ltac:(lia)), Z.add_0_r in L.
     destruct (cont_cells n Hn) as (i & Hin & A & B).
     pose proof (Tabs.read_cell G m (i_tb _ _ _ _ _ _ _ _ HI) BO._sExclamationBoxContents CL tb _ _ ltac:(right; right; right; left; reflexivity) Htb Hin) as C.
     cbn [Tabs.cell_val] in C. rewrite L in C. injection C as ->. exists (Int.zero_ext 8 i).
@@ -219,8 +219,8 @@ Section BOX.
       apply RA.seq_inv in X4 as [(t5 & le5 & m5 & t6 & X5 & X6) | (X5 & Hne)];
         [ | apply RA.set_inv in X5 as (_ & _ & _ & _ & E); contradiction ].
       apply RA.set_inv in X5 as (v5 & E5 & -> & -> & _).
-      destruct (RA.ev_fld G empty_env _ _ _ _ _ _ _ Mint32 4 (fo_c BO._behavior 4 ltac:(vm_compute; reflexivity)) eq_refl E5) as (b & o & Eb & L).
-      rewrite PTree.gso in Eb by RA.neq. rewrite Hc1 in Eb. injection Eb as <- <-. cbn [Mem.loadv] in L. rewrite (off_n n 4 Hn ltac:(lia)) in L.
+      destruct (RA.ev_fld G empty_env _ _ _ _ _ _ _ Mint32 4 (fo_c BO._behavior 4 ltac:(vm_compute; reflexivity)) (eq_refl (access_mode (tptr tuint))) E5) as (b & o & Eb & L).
+      rewrite PTree.gso in Eb by RA.neq. rewrite Hc1 in Eb. assert (Q : b = tb /\ o = Ptrofs.repr (8 * Z.of_nat n)) by (split; congruence). destruct Q as (-> & ->). unfold Mem.loadv in L. rewrite (off_n n 4 Hn ltac:(lia)) in L.
       destruct (cont_cells n Hn) as (i & _ & A & _). destruct (A Hlt) as (_ & s & Hin & Hs).
       pose proof (Tabs.read_cell G m (i_tb _ _ _ _ _ _ _ _ HI) BO._sExclamationBoxContents CL tb _ _ ltac:(right; right; right; left; reflexivity) Htb Hin) as C.
       destruct C as (w & Lw & (bs & Sbs & ->)). rewrite L in Lw. injection Lw as ->.
@@ -287,9 +287,9 @@ Section BOX.
       split; [ exact HI | split; [ apply rel_refl | right ] ]. split; [ reflexivity | split; [ exact Hlt | ] ].
       split; [ lia | split; [ | exact (tset _ BO._contents _ (tset _ BO._t'2 _ T eq_refl) eq_refl) ] ].
       rewrite PTree.gss. f_equal. apply RA.ev_binop in Ew as (u1 & u2 & U1 & U2 & U3).
-      apply RA.ev_temp in U1. rewrite PTree.gso in U1 by RA.neq. rewrite Hc in U1. injection U1 as <-. apply RA.ev_const in U2. subst u2.
+      apply RA.ev_temp in U1. rewrite PTree.gso in U1 by RA.neq. rewrite Hc in U1. assert (Eu : u1 = Vptr tb (Ptrofs.repr (8 * Z.of_nat n))) by congruence. subst u1. apply RA.ev_const in U2. subst u2.
       cbn [sem_binary_operation typeof] in U3. unfold sem_add, classify_add in U3. cbn [typeconv remove_attributes change_attributes tptr tint] in U3.
-      unfold sem_add_ptr_int in U3. injection U3 as <-. f_equal.
+      unfold sem_add_ptr_int in U3. apply (f_equal (fun o => match o with Some x => x | None => Vundef end)) in U3. cbv beta iota in U3. rewrite <- U3. f_equal.
       rewrite (sizeof_stable CEB G ceb_ext cty) by (vm_compute; reflexivity).
       change (sizeof CEB cty) with 8. change (ptrofs_of_int Signed (Int.repr 1)) with (Ptrofs.repr 1).
       rewrite ptrofs_mul_repr, ptrofs_add_repr. f_equal. lia.
@@ -300,7 +300,8 @@ Section BOX.
         apply RA.set_inv in X5 as (v & _ & -> & -> & _). destruct A1 as (Hn & Hc & T).
         apply RA.if_inv in X6 as (vc & b & _ & _ & X6). destruct b; [ | inv X6; contradiction ].
         pose proof (brk_out G BR _ _ _ _ _ _ _ X6 brk_br) as E.
-        destruct (br_ok _ m n _ _ _ _ HI (conj Hn (conj ltac:(rewrite PTree.gso by RA.neq; exact Hc) (tset _ BO._t'2 v T eq_refl))) Hlt X6) as (I' & R').
+        assert (Hc' : (PTree.set BO._t'2 v le1) ! BO._contents = Some (Vptr tb (Ptrofs.repr (8 * Z.of_nat n)))) by (rewrite PTree.gso by RA.neq; exact Hc).
+        destruct (br_ok _ m n _ _ _ _ HI (conj Hn (conj Hc' (tset _ BO._t'2 v T eq_refl))) Hlt X6) as (I' & R').
         auto. }
       destruct Q as (Q1 & Q2 & Q3). auto.
   Qed.
@@ -333,7 +334,7 @@ Section BOX.
     match goal with Hb1 : bind_parameter_temps _ _ _ = Some _ |- _ => cbn [fn_params BO.f_exclamation_box_spawn_contents bind_parameter_temps] in Hb1; injection Hb1 as <- end.
     match goal with Hf1 : Mem.free_list _ _ = Some _ |- _ => cbn in Hf1; injection Hf1 as <- end.
     match goal with Hx : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => rewrite fb_eq in Hx; rename Hx into HX end.
-    apply RA.seq_inv in HX as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & Hne)];
+    apply RA.seq_inv in HX as [(ta & lea & ma & tb1 & X1 & X2) | (X1 & Hne)];
       [ | apply RA.set_inv in X1 as (_ & _ & _ & _ & E); contradiction ].
     apply RA.set_inv in X1 as (v & Ev & -> & -> & _).
     apply RA.ev_cast in Ev as (v1 & Ev & Cv). apply RA.ev_const in Ev. subst v1. cbn in Cv. injection Cv as <-.
@@ -342,7 +343,7 @@ Section BOX.
     { assert (U : forall x v, le0 ! x = Some v -> mem_i x (sself ++ fst sfr) = true -> v = Vundef).
       { intros x v Hg Hm. unfold le0 in Hg.
         rewrite PTree.gso in Hg by (intros ->; discriminate Hm). rewrite PTree.gso in Hg by (intros ->; discriminate Hm).
-        exact (MtxfBody.create_undef_temps_get _ _ _ Hg). }
+        exact (MtxfBody.create_undef_temps_get (fn_temps BO.f_exclamation_box_spawn_contents) _ _ Hg). }
       constructor.
       - intros x v Hg. split; [ | intros E; discriminate E ]. intros Hm b0 o0 E.
         rewrite (U x v Hg) in E; [ discriminate E | rewrite mem_i_app, Hm; reflexivity ].
