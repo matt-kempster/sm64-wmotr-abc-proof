@@ -5,15 +5,8 @@
 (* (2026-12-25; toward ObjStep.ter_ctr_row).  load_ctr, then box_ctr (12)   *)
 (* and lid_ctr (2).  The hypotheses are CtrObj.Kc at the call, the mesh     *)
 (* cells, collisionData = the mesh, and "globals are valid blocks".         *)
-(* WHERE THEY COME FROM at the native call (box word 8, lid word 10):        *)
-(*  globals valid: ObjStep.sym_valid_P.  Pool pointers: spool_ok.  Mesh       *)
-(*  cells: ter_ok.  cl: CtrCell.cl_init.  STILL MISSING:                      *)
-(*   - collisionData = the mesh: coll_pin allows NULL at any script word; it   *)
-(*     must say Vptr mesh 0 for a box / lid whose cursor is past the           *)
-(*     LOAD_COLLISION_DATA word;                                              *)
-(*   - the pools' block P is valid (no clause found; needed because the        *)
-(*     loader's own locals are fresh blocks);                                 *)
-(*   - the slot's first word is no pointer, carried from loop_pre to the call. *)
+(* CtrCall gives them at the native call: spool_ok, ter_ok (mesh cells and   *)
+(* coll_set), node24, CtrClosed.cl_of, pool_valid.                          *)
 (* ===================================================================== *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight

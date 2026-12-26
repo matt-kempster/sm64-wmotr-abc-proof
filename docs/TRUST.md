@@ -86,7 +86,6 @@ those marked †.
 | `Hdma_anim` | DMA delivers Mario's animation bytes unchanged | 0.8(f) |
 | `Hseg_na_open` | Mario's own code. **Known false in parts** | 0.7 |
 | `Hobj_cou_t`, `Hobj_cou_nt` | One object's update keeps the invariant, including "coin #2 is uncollected". **`Hobj_cou_nt` is known false in part** | 0.7, 0.3 |
-| `Hobj_ter_ctr` | One terrain object's update loads few enough surfaces | 0.7 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
 | Conditions on the first state: `mem_ok_lp` †; `Phi`, `plat_still`, `obj_w` | The starting state is well formed | 0.4 |
 | Condition on the run: `pif_a_real` is false every frame († `a_pressed_real`) | No A | 0.1 |
@@ -314,12 +313,14 @@ cannon, its lid, the boxes and Mario's object have no flag set that makes an obj
 (`ObjWorld.ow_flg`; checked at the start state and after the first real frame). The script commands
 keep this (`ObjFlags.v`); the `native_res_on` functions above must keep it too.
 
-**`Hobj_ter_ctr`.** One update of an exclamation box or cannon lid loads its collision surfaces at
-most once. Backed by a check over every script state (`TerCtrCensus.ter_ctr_value`). It was false
-while the box's action table could hold anything; the invariant now fixes that writable table to its
-initial contents (`TABS`, in `FfWorld.lvl_w`). It is still not known to hold for every state the
-premise covers: the invariant's fact about which mesh an object points at (`coll_pin`) is too weak to
-finish the proof and must be sharpened first. That needs no new assumption.
+The invariant also says, since 2026-12-26, that every object slot's graph node type is 24 (`node24`)
+and that a box or cannon-lid object whose script is past its collision command points at its own mesh
+(`coll_set`). Both are checked at the start state and after the first real frame. `native_res_on`
+now asks its functions to keep these two as well.
+
+**Surfaces loaded by the boxes and the cannon lid** is no longer a premise (`CtrRow.hobj_ter_ctr`).
+One update of an exclamation box or the lid adds at most 12 or 2 surfaces: the real loader is walked
+once per update. This uses `TABS`, `node24` and `coll_set` from the invariant, and no new assumption.
 
 **No object makes Mario fly** is no longer a row of its own (`StepAct`): it follows from `Hobj_cou_t`
 and `Hobj_cou_nt`, whose invariant already limits Mario's action. So for the non-terrain objects it

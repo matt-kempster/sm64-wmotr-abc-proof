@@ -10,14 +10,8 @@ The act_freefall walk's files (FloorList ... AirStart, 24 files) were promoted t
 spine on 2026-10-20, when `FfRow.ff_row` (then `ff_moves`) put the walk under the GOAL-2 capstone;
 their descriptions moved to `../README.md`.
 
-The object surface loader's contract (surface_load.c; meant for `Hobj_ter_ctr`, the cannon-lid
-native and fact S1 of `docs/spawn-pool-plan.md`; not yet used by a capstone):
-
-- `WpKit.v`: a forward calculator for Clight bodies (partial correctness) and store chains.
-- `SurfLists.v`: the partition lists under the insertion of a fresh node.
-- `SurfLeaves.v`: alloc_surface_node, alloc_surface, add_surface_to_cell (dynamic).
-- `SurfAdd.v`: min_3, max_3, the cell indices, add_surface; `ncells_4`: at most 4 nodes a surface
-  under a size and position bound, `ncells_256` without one.
+The object surface loader's contract (`WpKit`, `Surf*`, `Ctr*`, `Link*`) was promoted to the spine on
+2026-12-26, when `CtrRow.hobj_ter_ctr` discharged the capstones' `Hobj_ter_ctr`.
 
 The never-written tables (`TABS`, in `FfWorld.lvl_w` since 2026-12-25; for `act_freefall_land`, `Hobj_ter_ctr`
 and the open native sites that read a writable table):
