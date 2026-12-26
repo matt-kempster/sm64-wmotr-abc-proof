@@ -358,6 +358,9 @@ Section FLD.
   Section KT.
     Hypothesis KT : forall k, OW.can_traj G pool g k -> OW.can_traj G pool m1 k.
     Hypothesis KL : forall k, OW.lid_at G pool g k -> OW.lid_at G pool m1 k.
+    (* FLG (2026-12-25): oFlags is a window field: kept (flg_win), or the
+       store's own argument (ObjFlags.f1_keep) *)
+    Hypothesis KF : forall k, OW.flg_at G pool g k -> OW.flg_at G pool m1 k.
 
   Lemma ow1 : OW.obj_w G bm m1.
   Proof.
@@ -401,7 +404,7 @@ Section FLD.
     assert (KSc : forall s b, In s (map v_s vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol G s = Some b ->
               forall ch' z, Mem.load ch' m1 b z = Mem.load ch' g b z).
     { intros s b Hin Hs ch' z. destruct (ObjExit.scr_ids_ne3 s Hin) as (_ & N2). exact (LOs s b ch' z Hs N2). }
-    apply (PK.obj_w_slots_h g m1 G bm K KP KT' KL' KS KC Kbm KSc); [ | | | exact How ].
+    apply (PK.obj_w_slots_h g m1 G bm K KP KT' KL' KS KC Kbm KSc); [ | | | | exact How ].
     - intros pool' rs S1 Cnco k Hk. rewrite Hpool in S1. injection S1 as <-.
       destruct (Cnco k Hk) as (n0 & Ln & Rn). exists n0.
       unfold OW.O_NCOLL in *. rewrite LPlo by (cbn [size_chunk]; lia). exact (conj Ln Rn).
@@ -413,6 +416,7 @@ Section FLD.
       rewrite LPlo by (cbn [size_chunk]; lia). exact (conj Lv Sv).
     - intros pool' gmo S1 _. rewrite Hpool in S1. injection S1 as <-. apply OW.lst_same. intros k i _ Hi.
       unfold OW.O_COLLS. rewrite <- !Z.add_assoc. apply LPlo; cbn [size_chunk]; lia.
+    - intros pool' k S1. rewrite Hpool in S1. injection S1 as <-. exact (KF k).
   Qed.
 
   Theorem fld_pc_t : Pc m1.
@@ -453,8 +457,17 @@ Section FLD.
   Qed.
 
   Theorem fld_pc : (forall off e, (e <= 156 \/ 160 <= off) -> (e <= 400 \/ 404 <= off) -> FieldWin.ucl_h off e ->
-      e <= d \/ n <= off) -> Pc m1.
+      e <= d \/ n <= off) -> (forall k, OW.flg_at G pool g k -> OW.flg_at G pool m1 k) -> Pc m1.
   Proof. intros Hdh. exact (fld_pc_t (kt_win Hdh) (kl_win Hdh)). Qed.
+
+  (* a store off field 1 *)
+  Lemma flg_win : n <= 140 \/ 144 <= d -> forall k, OW.flg_at G pool g k -> OW.flg_at G pool m1 k.
+  Proof.
+    intros N k. destruct Hdn as (D1 & D2 & _). apply OW.flg_at_ext.
+    - intros s _ R. unfold OW.runs, OW.ld32 in *. rewrite !CM.load_eq in *.
+      rewrite LPs in R by (unfold OW.O_CMD, OW.OSZ; cbn [size_chunk]; lia). exact R.
+    - unfold OW.O_OFLAGS. apply LPs; unfold OW.OSZ; cbn [size_chunk]; lia.
+  Qed.
 
   (* the ring links (96 / 100) and the list heads stay *)
   Lemma fld_rings : forall la, la <> pool -> OW.rings m1 pool la = OW.rings g pool la.

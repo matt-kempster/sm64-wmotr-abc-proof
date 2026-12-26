@@ -59,6 +59,10 @@ Lemma key6_m : In OW.MARIOS key6. Proof. left. reflexivity. Qed.
 Lemma key6_b : In OW.BOXS key6. Proof. do 5 right. left. reflexivity. Qed.
 Lemma key6_l : In OW.LIDS key6. Proof. do 6 right. left. reflexivity. Qed.
 
+(* FLG's scripts are special (ObjVmSwap.flg_sp0) *)
+Lemma flg_key : forall s, In s OW.flg_ids -> s = OW.REDS \/ In s OW.sp_scripts.
+Proof. exact ObjVmSwap.flg_sp0. Qed.
+
 Section GK.
   Variables (m m' : mem) (ge : genv) (pool : block) (k0 : Z).
 
@@ -357,7 +361,7 @@ Section GK.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl].
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -510,6 +514,12 @@ Section GK.
         rewrite <- !Z.add_assoc in L |- *. rewrite Kd in L by sd. exact L.
       + intros j _ R. rewrite (runs_d j OW.REDS) in R. pose proof (ne_of_runs j _ R ltac:(k6)) as Nk.
         split; [ exact R | apply Kd; sd ].
+    - (* FLG (2026-12-25): k0 runs none of the scripts *)
+      intros k Hk. destruct (Z.eq_dec k k0) as [-> | Nk].
+      + apply OW.flg_other. intros s Hs. rewrite (runs_d k0 s).
+        destruct (flg_key s Hs) as [-> | H]; [ exact Rr | exact (Rx s H) ].
+      + apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | exact (Cfl k Hk) ].
+        intros s _ R. rewrite (runs_d k s) in R. exact R.
   Qed.
 End GK.
 

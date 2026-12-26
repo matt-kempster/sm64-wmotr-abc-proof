@@ -310,7 +310,7 @@ Section FLDL.
     assert (KSc : forall s b, In s (map v_s vm_tab ++ ObjWorld.BH3) -> Genv.find_symbol G s = Some b ->
               forall ch' z, Mem.load ch' m1 b z = Mem.load ch' g b z).
     { intros s b Hin Hs ch' z. destruct (ObjExit.scr_ids_ne3 s Hin) as (_ & N2). exact (LOs s b ch' z Hs N2). }
-    apply (PK.obj_w_slots_c g m1 G bm K KP KS KC Kbm KSc); [ | | | exact How ].
+    apply (PK.obj_w_slots_c g m1 G bm K KP KS KC Kbm KSc); [ | | | | exact How ].
     - intros pool' rs S1 Cnco k Hk. rewrite Hpool in S1. injection S1 as <-.
       destruct (Cnco k Hk) as (n0 & Ln & Rn). exists n0.
       unfold OW.O_NCOLL in *. rewrite LPhi by (unfold OW.OSZ; cbn [size_chunk]; lia). exact (conj Ln Rn).
@@ -322,6 +322,8 @@ Section FLDL.
       rewrite LPhi by (unfold OW.OSZ; cbn [size_chunk]; lia). exact (conj Lv Sv).
     - intros pool' gmo S1 _. rewrite Hpool in S1. injection S1 as <-. apply OW.lst_same. intros k i _ Hi.
       unfold OW.O_COLLS. rewrite <- !Z.add_assoc. apply LPhi; unfold OW.OSZ; cbn [size_chunk]; lia.
+    - intros pool' k S1. rewrite Hpool in S1. injection S1 as <-. unfold OW.O_OFLAGS.
+      apply LPhi; unfold OW.OSZ; cbn [size_chunk]; lia.
   Qed.
 
   Theorem fld_pc_lo : Pc m1.

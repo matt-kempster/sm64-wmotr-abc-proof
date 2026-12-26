@@ -97,6 +97,8 @@ Theorem one_block :
         Mem.load Mint32 m bs 0 = Some (Vptr bp op) ->
         bp <> P \/ u op + n <= u co \/ u co + CAM_SZ <= u op)
   /\ cam_si G m P co
+  (* cam_w: the table ends before the Camera *)
+  /\ cam_tb G m P co
   (* cam_w: the buffer and the table are off the SI range *)
   /\ buf_si G m
   (* Wff over the regions, tab_off: every node and surface of the partition
@@ -116,7 +118,7 @@ Proof.
   { intros vs H. apply (UnloadSi.part_reg lp P pool no so m O4 HL).
     - intros z n Hz. apply (regs_low vs z n H). lia.
     - intros hd Hh. eexists. exact (proj1 (HD hd Hh)). }
-  split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split ] ] ] ] ] ] ] ].
+  split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split; [ | split ] ] ] ] ] ] ] ] ].
   - intros id b Hs ->. pose proof (Genv.genv_symb_range _ _ Hs) as R. unfold Plt, Ple in *. lia.
   - right; left. exact O1.
   - intros ab bt o Sa La. rewrite (proj2 (Gab ab Sa)) in La. injection La as <- <-. right; left. lia.
@@ -125,6 +127,7 @@ Proof.
     + pose proof (cell_is _ _ _ _ Gsp Hs Hl) as E. injection E as -> ->. right; right. lia.
     + pose proof (cell_is _ _ _ _ Gnp Hs Hl) as E. injection E as -> ->. right; right. lia.
   - apply si_of. exact O3.
+  - intros ab bt o Sa La. rewrite (proj1 (Gab ab Sa)) in La. injection La as <- <-. right. lia.
   - intros ab z n b o Sa Hin La. destruct (Gab ab Sa) as (La0 & La8). unfold CAM_SZ in O3.
     destruct Hin as [E | [E | []]]; injection E as <- <-;
       [ rewrite La0 in La | rewrite La8 in La ]; injection La as <- <-; apply si_of; lia.

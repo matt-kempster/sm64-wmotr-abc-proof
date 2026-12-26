@@ -266,7 +266,7 @@ Section DC.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl].
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -410,7 +410,9 @@ Section DC.
     - (* MC2 (2026-12-24): the list cells, the scripts and a red coin's position *)
       apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0)); [ | | exact Cmc ].
       + apply OW.lst_same. intros k i _ Hi. rewrite <- !Z.add_assoc. apply Kd; sd.
-      + intros j _ R. rewrite (runs_d j OW.REDS) in R. split; [ exact R | apply Kd; sd ].
+      + intros j _ R. rewrite (runs_d j OW.REDS) in R. split; [ exact R | apply Kd; sd ].    - (* FLG (2026-12-25): oFlags, field 1 *)
+      intros k Hk. apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | exact (Cfl k Hk) ].
+      intros s _ R. rewrite (runs_d k s) in R. exact R.
   Qed.
 End DC.
 

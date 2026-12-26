@@ -13,7 +13,7 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Generated Require obj_behaviors save_file object_list_processor area level_update camera.
+From SM64.Generated Require obj_behaviors save_file object_list_processor area level_update camera behavior_script surface_load object_helpers.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
 From SM64.Proofs.WMotRRequiresA Require FullPool AudioInv RenderAnim SndXc UnloadObj LsContract ObjLoop.
@@ -72,6 +72,9 @@ Hypothesis Hb : Genv.find_symbol G area._gObjParentGraphNode = Some bpg.
 Hypothesis Hgl : Genv.find_symbol G OLP._gObjectLists = Some gol.
 Hypothesis Hco : Genv.find_symbol G OB._gCurrentObject = Some bco.
 Hypothesis Hmo : Genv.find_symbol G OLP._gMarioObject = Some gmo.
+(* the surface pools' block, which no symbol names *)
+Variable PB : block.
+Hypothesis Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB.
 
 (* ---- 2. the kept cells ---- *)
 Definition kp (P : reg) (m m' : mem) : Prop := forall ch b z v,
@@ -83,16 +86,20 @@ Proof. intros P F m m' H D ch b z v R L. exact (fr_keep F m m' ch b z v H L (fun
 Lemma kp_un : forall (P Q : reg) m m', Mem.unchanged_on Q m m' -> (forall b z, P b z -> Q b z) -> kp P m m'.
 Proof. intros P Q m m' U D ch b z v R L. exact (Mem.load_unchanged_on _ _ _ _ _ _ _ U (fun i Hi => D b i (R i Hi)) L). Qed.
 
-(* the globals the lid's native may write *)
+(* what the rest of a lid's update writes: the script cursor, the surface
+   loader's counters and lists, the room counters *)
+Definition upd_ids : list ident := [behavior_script._gCurBhvCommand; surface_load._gDynamicSurfacePartition; surface_load._gSurfaceNodesAllocated;
+  surface_load._gSurfacesAllocated; object_helpers._gNumRoomedObjectsInMarioRoom; object_helpers._gNumRoomedObjectsNotInMarioRoom].
+(* the globals the lid's update may write *)
 Definition NBL : list ident := [OLP._gObjectPool; OLP._gObjectListArray; OLP._gFreeObjectList; area._gObjParentGraphNode]
-  ++ UnloadObj.ws_u ++ SndXc.ps_globals.
+  ++ UnloadObj.ws_u ++ SndXc.ps_globals ++ upd_ids.
 (* off them; and in the pool every slot but the lid k0 and the new slot k,
    and of the lid the offsets own *)
 Definition OFF (own : Z -> Prop) (k0 k : Z) : reg := fun b z =>
   (b = pool /\ exists j d, 0 <= j < NSLOT /\ 104 <= d < 608 /\ z = j * OSZ + d /\ j <> k /\ (j <> k0 \/ own d))
-  \/ ~ LsContract.gblk G NBL b.
+  \/ (~ LsContract.gblk G NBL b /\ b <> PB).
 Lemma off_gl : forall own k0 k id b z, Genv.find_symbol G id = Some b -> existsb (Pos.eqb id) NBL = false -> OFF own k0 k b z.
-Proof. intros own k0 k id b z S N. right. exact (UnloadObj.gblk_not G NBL id b S N). Qed.
+Proof. intros own k0 k id b z S N. right. exact (conj (UnloadObj.gblk_not G NBL id b S N) (Gl id b S)). Qed.
 Lemma off_pool : forall own k0 k j d n i, 0 <= j < NSLOT -> 104 <= d -> d + n <= 608 -> j <> k ->
   (j <> k0 \/ forall x, d <= x < d + n -> own x) -> j * OSZ + d <= i < j * OSZ + d + n -> OFF own k0 k pool i.
 Proof.
@@ -101,7 +108,7 @@ Proof.
   destruct O as [O | O]; [ left; exact O | right; apply O; lia ].
 Qed.
 Lemma off_neg : forall own k0 k b z, OFF own k0 k b z -> b <> pool -> ~ LsContract.gblk G NBL b.
-Proof. intros own k0 k b z [(E & _) | N] H; [ contradiction | exact N ]. Qed.
+Proof. intros own k0 k b z [(E & _) | (N & _)] H; [ contradiction | exact N ]. Qed.
 Lemma in_nbl : forall id b, In id NBL -> Genv.find_symbol G id = Some b -> LsContract.gblk G NBL b.
 Proof. intros id b I S. exists id. split; assumption. Qed.
 
@@ -179,16 +186,16 @@ Record vst (m : mem) (rs : list (list Z)) (k0 : Z) : Prop := {
   vs_cmd : forall j, In j (nth 9 rs []) \/ In j (nth 4 rs []) ->
     exists b o, Mem.load Mint32 m pool (j * OSZ + O_CMD) = Some (Vptr b o);
   vs_mar : exists km, In km (nth 0 rs []) /\ Mem.load Mint32 m gmo 0 = Some (slot_v pool km);
-  vs_cam : forall b o, gl G m Mint32 camera._gCamera 0 = Some (Vptr b o) -> ~ LsContract.gblk G NBL b }.
+  vs_cam : forall b o, gl G m Mint32 camera._gCamera 0 = Some (Vptr b o) -> ~ LsContract.gblk G NBL b /\ b <> PB }.
 
 Lemma ring_rng : forall m rs i j, rings m pool la = Some rs -> (i < NLIST)%nat -> In j (nth i rs []) -> 0 <= j < NSLOT.
 Proof. intros m rs i j R Hi I. exact (proj1 (proj2 (ObjLoop.ring_i_spec _ _ _ _ _ (ObjLoop.rings_nth _ _ _ _ R i Hi)) j I)). Qed.
 
-Lemma runs_kp : forall own k0 k m m' j id, kp (OFF own k0 k) m m' -> 0 <= j < NSLOT -> j <> k -> (forall y, 460 <= y < 464 -> own y) ->
+Lemma runs_kp : forall own k0 k m m' j id, kp (OFF own k0 k) m m' -> 0 <= j < NSLOT -> j <> k -> (j <> k0 \/ forall y, 460 <= y < 464 -> own y) ->
   (exists b o, Mem.load Mint32 m pool (j * OSZ + O_CMD) = Some (Vptr b o)) -> runs G pool m' j id = runs G pool m j id.
 Proof.
   intros own k0 k m m' j id K Hj N O (b & o & L). unfold runs, ld32. rewrite <- CM.load_eq in L.
-  rewrite L, (pl_kp own k0 k m m' Mint32 j O_CMD _ K Hj ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate) N (or_intror O) L).
+  rewrite L, (pl_kp own k0 k m m' Mint32 j O_CMD _ K Hj ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate) N O L).
   reflexivity.
 Qed.
 
@@ -216,9 +223,9 @@ Proof.
   rewrite (IH (fun x Hx => R x (or_intror Hx)) r eq_refl), (rd_bud_kp own k0 k m m' j lj K Rj N0 Nj Ej). exact H.
 Qed.
 
-(* THE VIEW AFTER A STEP *)
-Theorem view_put : forall own k0 k m m' rs v l', vst m rs k0 -> kp (OFF own k0 k) m m' ->
-  (forall y, 460 <= y < 464 -> own y) ->
+(* THE VIEW AFTER A STEP: the lid's own cells are read again (rd_lid, runs) *)
+Theorem view_put_g : forall own k0 k m m' rs v l', vst m rs k0 -> kp (OFF own k0 k) m m' ->
+  runs G pool m' k0 LIDS = true ->
   (forall i, (i = 0 \/ i = 4 \/ i = 9)%nat -> ~ In k (nth i rs [])) ->
   ring_i m' pool la 9 = Some (nth 9 rs []) -> ring_i m' pool la 4 = Some (nth 4 rs []) ->
   rd_lid m' pool k0 = Some l' -> rd_view G m = Some v -> rd_view G m' = Some (put v l').
@@ -255,10 +262,11 @@ Proof.
   rewrite (ObjLoop.rings_nth _ _ _ _ Vr 9 ltac:(unfold NLIST; lia)), (ObjLoop.rings_nth _ _ _ _ Vr 4 ltac:(unfold NLIST; lia)) in H.
   rewrite R9, R4.
   assert (F9 : filter (fun j => runs G pool m' j LIDS) (nth 9 rs []) = filter (fun j => runs G pool m j LIDS) (nth 9 rs [])).
-  { apply filter_ext_in. intros j Ij. apply (runs_kp own k0 k m m'); [ exact K | exact (ring_rng m rs 9 j Vr ltac:(unfold NLIST; lia) Ij) | | exact O | exact (Vc j (or_introl Ij)) ].
+  { apply filter_ext_in. intros j Ij. destruct (Z.eq_dec j k0) as [-> | Nj]; [ congruence | ].
+    apply (runs_kp own k0 k m m'); [ exact K | exact (ring_rng m rs 9 j Vr ltac:(unfold NLIST; lia) Ij) | | left; exact Nj | exact (Vc j (or_introl Ij)) ].
     intros ->. exact (Nk 9%nat ltac:(auto) Ij). }
   assert (F4 : filter (fun j => runs G pool m' j BUDS) (nth 4 rs []) = filter (fun j => runs G pool m j BUDS) (nth 4 rs [])).
-  { apply filter_ext_in. intros j Ij. apply (runs_kp own k0 k m m'); [ exact K | exact (ring_rng m rs 4 j Vr ltac:(unfold NLIST; lia) Ij) | | exact O | exact (Vc j (or_intror Ij)) ].
+  { apply filter_ext_in. intros j Ij. apply (runs_kp own k0 k m m'); [ exact K | exact (ring_rng m rs 4 j Vr ltac:(unfold NLIST; lia) Ij) | | left; intros ->; exact (nodup_concat_disj rs 4 9 k0 Vn ltac:(discriminate) Ij Vi) | exact (Vc j (or_intror Ij)) ].
     intros ->. exact (Nk 4%nat ltac:(auto) Ij). }
   rewrite F9, F4.
   destruct (all_some (map (rd_lid m pool) _)) as [ls|] eqn:El; [ | discriminate H ].
@@ -270,6 +278,18 @@ Proof.
     - intros ->. exact (nodup_concat_disj rs 4 9 k0 Vn ltac:(discriminate) Ij Vi).
     - intros ->. exact (Nk 4%nat ltac:(auto) Ij). }
   rewrite (lids_put m m' own k0 k l' _ ls K A9 L' El), (buds_keep m m' own k0 k _ bs K A4 Eb). reflexivity.
+Qed.
+
+Corollary view_put : forall own k0 k m m' rs v l', vst m rs k0 -> kp (OFF own k0 k) m m' ->
+  (forall y, 460 <= y < 464 -> own y) ->
+  (forall i, (i = 0 \/ i = 4 \/ i = 9)%nat -> ~ In k (nth i rs [])) ->
+  ring_i m' pool la 9 = Some (nth 9 rs []) -> ring_i m' pool la 4 = Some (nth 4 rs []) ->
+  rd_lid m' pool k0 = Some l' -> rd_view G m = Some v -> rd_view G m' = Some (put v l').
+Proof.
+  intros own k0 k m m' rs v l' V K O Nk. apply (view_put_g own k0 k m m' rs v l' V K); [ | exact Nk ].
+  rewrite (runs_kp own k0 k m m' k0 LIDS K (ring_rng m rs 9 k0 (vs_rings _ _ _ V) ltac:(unfold NLIST; lia) (vs_in _ _ _ V))
+             ltac:(intros <-; exact (Nk 9%nat ltac:(auto) (vs_in _ _ _ V))) (or_intror O) (vs_cmd _ _ _ V k0 (or_introl (vs_in _ _ _ V)))).
+  exact (vs_lid _ _ _ V).
 Qed.
 
 (* ---- 4. small facts of the view ---- *)
@@ -351,7 +371,7 @@ Definition ownD (d : Z) : Prop := ~ (332 <= d < 336 \/ 116 <= d < 118).
 Definition ownT (d : Z) : Prop := ~ (336 <= d < 344 \/ 396 <= d < 400).
 Ltac owt := let y := fresh "y" in let Hy := fresh "Hy" in intros y Hy; cbv [size_chunk O_CMD O_FLAGS O_ACTION O_PREVACT O_TIMER RAW_OFF] in Hy; unfold ownR, ownD, ownT; lia.
 Lemma ps_nbl : forall b, LsContract.gblk G SndXc.ps_globals b -> LsContract.gblk G NBL b.
-Proof. intros b (g & I & S). exists g. split; [ unfold NBL; apply in_or_app; right; apply in_or_app; right; exact I | exact S ]. Qed.
+Proof. intros b (g & I & S). exists g. split; [ unfold NBL; apply in_or_app; right; apply in_or_app; right; apply in_or_app; left; exact I | exact S ]. Qed.
 Lemma ws_nbl : forall b, LsContract.gblk G UnloadObj.ws_u b -> LsContract.gblk G NBL b.
 Proof. intros b (g & I & S). exists g. split; [ unfold NBL; apply in_or_app; right; apply in_or_app; left; exact I | exact S ]. Qed.
 Lemma pool_ps : ~ LsContract.gblk G SndXc.ps_globals pool.
@@ -362,7 +382,7 @@ Proof. apply (in_nbl OLP._gObjectPool); [ left; reflexivity | exact Hp ]. Qed.
 Notation RO k0 := (Ro pool (k0 * OSZ) (Qs lp)).
 Lemma ro_kp : forall k0 m m', 0 <= k0 < NSLOT -> fr (RO k0) m m' -> kp (OFF ownR k0 (-1)) m m'.
 Proof.
-  intros k0 m m' R F. apply (kp_fr _ _ _ _ F). intros b z [(-> & j & d & Hj & Hd & -> & _ & H) | N] [K | K].
+  intros k0 m m' R F. apply (kp_fr _ _ _ _ F). intros b z [(-> & j & d & Hj & Hd & -> & _ & H) | (N & _)] [K | K].
   - unfold Rl, rng in K. unfold ownR in H. destruct H as [H | H]; unfold OSZ in *; lia.
   - exact (pool_ps K).
   - unfold Rl, rng in K. apply N. destruct K as [(-> & _) | [(-> & _) | [(-> & _) | (-> & _)]]]; exact pool_nbl.
@@ -370,13 +390,13 @@ Proof.
 Qed.
 Lemma rt_kp : forall k0 m m', 0 <= k0 < NSLOT -> fr (Rt pool (k0 * OSZ)) m m' -> kp (OFF ownT k0 (-1)) m m'.
 Proof.
-  intros k0 m m' R F. apply (kp_fr _ _ _ _ F). intros b z [(-> & j & d & Hj & Hd & -> & _ & H) | N] K.
+  intros k0 m m' R F. apply (kp_fr _ _ _ _ F). intros b z [(-> & j & d & Hj & Hd & -> & _ & H) | (N & _)] K.
   - unfold Rt, rng in K. unfold ownT in H. destruct H as [H | H]; unfold OSZ in *; lia.
   - unfold Rt, rng in K. apply N. destruct K as [(-> & _) | [(-> & _) | [(-> & _) | []]]]; exact pool_nbl.
 Qed.
 Lemma rd_kp : forall k0 k m m', 0 <= k0 < NSLOT -> 0 <= k < NSLOT -> fr (Rd pool (k0 * OSZ) (k * OSZ)) m m' -> kp (OFF ownD k0 k) m m'.
 Proof.
-  intros k0 k m m' R R' F. apply (kp_fr _ _ _ _ F). intros b z [(-> & j & d & Hj & Hd & -> & Hk & H) | N] K.
+  intros k0 k m m' R R' F. apply (kp_fr _ _ _ _ F). intros b z [(-> & j & d & Hj & Hd & -> & Hk & H) | (N & _)] K.
   - unfold Rd, rng in K. unfold ownD in H. destruct H as [H | H]; unfold OSZ in *; lia.
   - unfold Rd, rng in K. apply N. destruct K as [(-> & _) | [(-> & _) | [(-> & _) | (-> & _)]]]; exact pool_nbl.
 Qed.
@@ -428,7 +448,7 @@ Proof.
   - intros i Hi. exact (proj1 (TK i ltac:(lia))).
   - eexists. split; [ exact R | ]. rewrite !upd_nth_ne by discriminate. split; apply TK; discriminate.
   - assert (A : forall b z, OFF (fun _ => True) k0 k b z -> AKEEP pool la fl bpg b z /\ KP pool (k * OSZ) b z /\ ~ LsContract.gblk G UnloadObj.ws_u b).
-    { intros b' z [(-> & j & d & Hj & Hd & -> & Njk & _) | N].
+    { intros b' z [(-> & j & d & Hj & Hd & -> & Njk & _) | (N & _)].
       - split; [ split | split ].
         + unfold Gkeep, GCELL, G_PREV, G_CHILD, OSZ. intros [(_ & j' & Hj' & K) | (K & _)]; [ lia | exact (Npb lp pool bpg Hp Hb K) ].
         + unfold RCELL, O_NEXT, O_PREV, OSZ. intros [(_ & j' & Hj' & K) | [K | K]]; [ lia | exact (Npl lp pool la Hp Hl K) | exact (Npf lp pool fl Hp Hf K) ].
@@ -633,14 +653,14 @@ Qed.
 (* vst and est from the objects step's invariant *)
 Lemma vst_ow : forall m sdp gdi bm rs fs k0, ow_core G pool la fl gol gmo sdp gdi bm m rs fs ->
   In k0 (nth 9 rs []) -> runs G pool m k0 LIDS = true ->
-  (forall b o, gl G m Mint32 camera._gCamera 0 = Some (Vptr b o) -> forall id, Genv.find_symbol G id <> Some b) -> vst m rs k0.
+  (forall b o, gl G m Mint32 camera._gCamera 0 = Some (Vptr b o) -> b <> PB /\ forall id, Genv.find_symbol G id <> Some b) -> vst m rs k0.
 Proof.
   intros m sdp gdi bm rs fs k0 W I0 R C. destruct (ow_part _ _ _ _ _ _ _ _ _ _ _ _ W) as (N & _).
   constructor; [ exact (ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W) | exact (NoDup_app_remove_r _ _ N) | exact I0 | exact R | | | ].
   - intros j Hj. destruct (ow_script _ _ _ _ _ _ _ _ _ _ _ _ W j) as (id & b & o & _ & _ & L); [ destruct Hj as [Hj | Hj]; exact (nth_in_concat _ _ _ Hj) | ].
     exists b, o. exact L.
   - destruct (ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (km & I1 & L & _). exists km. split; assumption.
-  - intros b o L (id & _ & S). exact (C b o L id S).
+  - intros b o L. destruct (C b o L) as (C1 & C2). split; [ intros (id & _ & S); exact (C2 id S) | exact C1 ].
 Qed.
 Lemma est_ow : forall m sdp gdi bm rs fs, ow_core G pool la fl gol gmo sdp gdi bm m rs fs ->
   (fs = [] -> AudioInv.AudioInv G m) -> Ple (Genv.genv_next G) (Mem.nextblock m) -> est m rs fs.

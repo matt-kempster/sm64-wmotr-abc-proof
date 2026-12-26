@@ -586,9 +586,12 @@ Section OWK.
     (* 2026-12-24 (MC2): an entry of Mario's collided list is old, or not coin #2 *)
     (forall pool gmo, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
        Genv.find_symbol ge object_list_processor._gMarioObject = Some gmo -> OW.lst_keep ge pool gmo m m') ->
+    (* FLG (2026-12-25): oFlags is a script-written field, off SKh *)
+    (forall pool k, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
+       OW.flg_at ge pool m k -> OW.flg_at ge pool m' k) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros ge bm K KP KT KL KS KC Kbm KSc KNC KMC KLS
+    intros ge bm K KP KT KL KS KC Kbm KSc KNC KMC KLS KFl
       (pool & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     assert (Kp := KP pool S1).
     assert (Kl := K object_list_processor._gObjectListArray la ltac:(unfold ow_ids; cbn [In]; auto 10) ltac:(vm_compute; reflexivity) S2).
@@ -600,7 +603,7 @@ Section OWK.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj S1 (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl].
     assert (KG : forall id, In id ow_ids -> existsb (Pos.eqb id) ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -765,6 +768,8 @@ Section OWK.
     - (* MC2 (2026-12-24) *)
       apply (OW.mc2_keep ge pool gmo m m' (Km Mint32 0) (KLS pool gmo S1 S5)); [ | exact Cmc ].
       intros j _ R. rewrite (runs_eq ge pool Kp j OW.REDS) in R. split; [ exact R | apply Kp; sk_side ].
+    - (* FLG (2026-12-25) *)
+      intros k Hk. exact (KFl pool k S1 (Cfl k Hk)).
   Qed.
 
   Theorem obj_w_slots_c : forall (ge : genv) bm,
@@ -785,9 +790,15 @@ Section OWK.
     (* 2026-12-24 (MC2): an entry of Mario's collided list is old, or not coin #2 *)
     (forall pool gmo, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
        Genv.find_symbol ge object_list_processor._gMarioObject = Some gmo -> OW.lst_keep ge pool gmo m m') ->
+    (* FLG (2026-12-25): oFlags is a script-written field, off SKc *)
+    (forall pool k, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
+       Mem.load Mint32 m' pool (k * OW.OSZ + OW.O_OFLAGS) = Mem.load Mint32 m pool (k * OW.OSZ + OW.O_OFLAGS)) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros ge bm K KP. apply (obj_w_slots_h ge bm K (fun pool Hs => SKc_h pool (KP pool Hs))).
+    intros ge bm K KP KS KC Kbm KSc KNC KMC KLS KFl.
+    refine (obj_w_slots_h ge bm K (fun pool Hs => SKc_h pool (KP pool Hs)) _ _ KS KC Kbm KSc KNC KMC KLS _).
+    3: { intros pool k S1. apply OW.flg_at_ext; [ | exact (KFl pool k S1) ].
+         intros s _ R. rewrite (runs_eq ge pool (SKc_h pool (KP pool S1)) k s) in R. exact R. }
     2: { intros pool k S1. apply (OW.lid_at_eq ge pool m m' k).
          - unfold OW.ld32. rewrite !CM.load_eq. apply (KP pool S1); sk_side.
          - intros c Hc. unfold OW.lid_cells in Hc. cbn [In] in Hc.
@@ -823,6 +834,7 @@ Section OWK.
       rewrite (KP pool S1) by (cbn [size_chunk]; unfold OW.OSZ; lia). exact (conj Lv Sv).
     - intros pool gmo S1 _. apply OW.lst_same. intros k i _ Hi. unfold OW.O_COLLS. rewrite <- !Z.add_assoc.
       apply (KP pool S1); cbn [size_chunk]; unfold OW.OSZ; lia.
+    - intros pool k S1. unfold OW.O_OFLAGS. apply (KP pool S1); cbn [size_chunk]; unfold OW.OSZ; lia.
   Qed.
 
   (* THE LEMMA, slot-field form: obj_w survives any change off its globals'

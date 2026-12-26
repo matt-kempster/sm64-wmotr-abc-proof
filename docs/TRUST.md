@@ -134,7 +134,6 @@ those marked †.
   content are:
   - Mario's update leaves coin #2 alone (`native_res_on` at `bhvMario` command 9);
   - red coins and hidden stars keep the count right (`bhvRedCoin` 10, `bhvHiddenRedCoinStar` 2 and 5);
-  - the code after each script (`post_keep`);
   - the render walk, which keeps `obj_w` by definition of a step (`seg_rest_spec`, 0.5).
 - **Height does part of the work.** `obj_w` says no object Mario is touching is coin #2 (`mc2_ok`).
   That is proved where the game detects touches, from Mario's height bound
@@ -276,7 +275,11 @@ the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 |---|---|
 | `update_mario_inputs` | PROVED (`UmiRow.umi_row`): the "squished", "stomped" and "in poison gas" bits end clear, the objects Mario touched are pool slots, and the floor is at most 140 above him. It rests on `sq_data` (WMotR's surfaces are intact), now part of the invariant (`FfWorld.ffw_sq`); the open rows must keep that too |
 | Standing, object and cutscene actions: `sta_cancel_row`, `st_rest_rows` | OPEN. The three dispatchers (`StatSplit`), the object group's cancel check (`StCan`) and 30 of their 32 action handlers (`StRow.st_done`) are proved; the other 2 handlers (`act_first_person`, `act_reading_sign`) and the standing group's cancel check are not |
-| Moving actions: `mov_rest_rows` | OPEN for one handler, `act_freefall_land`; the dispatcher (`MovSplit.mov_row`), its cancels call (`MvCan`) and every other live handler (`MvRow.mov_done`) are proved. It was false while the invariant allowed any contents of the writable global `sFreefallLandAction`; the invariant now fixes that table (`FfWorld.lvl_w_tabs`), but the handler's proof is not written |
+| Moving actions | PROVED: the dispatcher (`MovSplit.mov_row`), its cancels call (`MvCan`) and all 18 live handlers (`MvRow.mov_case_rows_all`). `act_freefall_land` rests on the invariant fixing the writable table `sFreefallLandAction` (`FfWorld.lvl_w_tabs`) |
+
+`sta_cancel_row` and `act_first_person` are **false as stated**, for states the game does not reach: both
+change the camera's mode, and the invariant does not say that Mario's floor and the loaded surfaces lie in
+the surface pool, away from the camera's memory. The repair adds that fact and needs no new assumption.
 
 These rows must also show that any level warp Mario starts is not a credits warp, which would break
 the level-phase proof.
@@ -304,11 +307,12 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   slot. The invariant does not carry this yet, so it cannot be proved as it stands. A full pool is
   proved, not assumed: the real game then reuses an unimportant object's slot, or hangs if there is
   none (`FullPool.v`, `SpawnRow.took_ghost`).
-- **`post_keep`**: the code of `cur_obj_update` after the script runs. It is **false as stated**, for
-  states the game does not reach: it allows red coin #2, the hidden star, a pole, the cannon, its lid
-  or Mario's object to have a flag set that makes an object move by itself. Their real scripts never
-  set one, but the invariant does not say so. The repair needs no new assumption. The code before the
-  script (`pre_keep`) is proved, not assumed (`PreKeep.v`).
+
+The code of `cur_obj_update` before and after the script is proved, not assumed (`PreKeep.v`,
+`PostKeep.v`). For that the object invariant now says that red coins, the hidden star, poles, the
+cannon, its lid, the boxes and Mario's object have no flag set that makes an object move by itself
+(`ObjWorld.ow_flg`; checked at the start state and after the first real frame). The script commands
+keep this (`ObjFlags.v`); the `native_res_on` functions above must keep it too.
 
 **`Hobj_ter_ctr`.** One update of an exclamation box or cannon lid loads its collision surfaces at
 most once. Backed by a check over every script state (`TerCtrCensus.ter_ctr_value`). It was false

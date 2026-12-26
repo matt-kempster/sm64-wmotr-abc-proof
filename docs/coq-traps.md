@@ -33,6 +33,8 @@ The one rule: tactics and the kernel must never reduce them.
 
 ## Stores, environments, conversion
 
+- A bare `discriminate` (or `eassumption`) with a `Mem.store .. = Some m1` hypothesis can evaluate it and
+  hang: name the hypothesis (`intros X; discriminate X`).
 - `repeat rewrite PTree.gso` under an evar hangs: use a counted `do N`.
 - `ltac:(vm_compute; reflexivity)` as a term whose type still holds an unresolved evar runs out of
   memory: `assert` the fact first, with the statement read off the hypothesis (`MpiBreak`'s `vkchk`).
@@ -60,3 +62,4 @@ The one rule: tactics and the kernel must never reduce them.
 - `pkill -f X` kills its own shell (exit 144); kill by PID.
 - Probe pattern for a failing boot check: copy `StartTerrain` up to `wchk_gen_true`, turn the tail of
   `wchk` into a tuple of its sub-checks and `Eval vm_compute` it (about 9 min).
+- An `Inductive` whose constructors name a generated program (`(prog_defmap OH.prog) ! f = ...`, or `prog_comp_env OH.prog` as an index) makes the kernel unfold the program while checking the definition: 18 GB. Take the composites and the lookup relation as section variables and instantiate after (Unwired/PostWalk.v, `SHAPE`).

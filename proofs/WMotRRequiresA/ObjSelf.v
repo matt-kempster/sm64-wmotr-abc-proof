@@ -58,7 +58,10 @@ Definition GCO : ident := object_list_processor._gCurrentObject.
 (* KCel (2026-12-25): a pointer a body stores through only as `*p = v`, v at
    most 4 bytes wide: an NP pointer, or the address of an unprotected 4-byte
    cell of the running slot (&o->oVelX handed to apply_drag_to_value) *)
-Inductive skind := KSelf | KNp | KAny | KFresh | KCel.
+(* KMat (2026-12-25): the address of 64 unprotected bytes of the running slot
+   (obj->transform handed to the matrix routines).  Only a LEAF takes one: a
+   body may not store through such a parameter *)
+Inductive skind := KSelf | KNp | KAny | KFresh | KCel | KMat.
 Definition stab := list (ident * list skind).
 Definition st_find (f : ident) (t : stab) : option (list skind) :=
   match find (fun p => Pos.eqb (fst p) f) t with Some (_, ks) => Some ks | None => None end.
@@ -277,12 +280,19 @@ Definition cel_store (sc : list ident) (l : expr) : bool :=
   | _ => false
   end.
 
+Definition mat_arg (ce : composite_env) (ss : list ident) (SZ : Z) (a : expr) : bool :=
+  match pad ce ss a with
+  | Some d => (0 <=? d) && (d + 64 <=? SZ) && negb (hits d 64)
+  | None => false
+  end.
+
 Definition karg_ok (ce : composite_env) (SZ : Z) (lv ss sn : list ident) (sf : list ident * list ident)
     (k : skind) (a : expr) : bool :=
   match k with
   | KSelf => selfv ss a | KNp => npv lv sn a | KAny => true
   | KFresh => selfv (fst sf) a || selfv ss a
   | KCel => npv lv sn a || cel_arg ce ss (snd sf) SZ a
+  | KMat => mat_arg ce ss SZ a
   end.
 
 Fixpoint args_ok (ce : composite_env) (SZ : Z) (lv ss sn : list ident) (sf : list ident * list ident)
@@ -970,8 +980,11 @@ Section SW.
     Definition CVv (v : val) : Prop := forall b o, v = Vptr b o ->
       (b <> pool /\ ~ PB b)
       \/ (b = pool /\ exists d, o = Ptrofs.add oc (Ptrofs.repr d) /\ 0 <= d /\ d + 4 <= SZ /\ hits d 4 = false).
+    Definition MVv (v : val) : Prop := forall b o, v = Vptr b o ->
+      b = pool /\ exists d, o = Ptrofs.add oc (Ptrofs.repr d) /\ 0 <= d /\ d + 64 <= SZ /\ hits d 64 = false.
     Definition karg3 (k : skind) (v : val) : Prop :=
-      match k with KSelf => SVv v | KNp => NPv v | KAny => True | KFresh => FVv v | KCel => CVv v end.
+      match k with KSelf => SVv v | KNp => NPv v | KAny => True | KFresh => FVv v | KCel => CVv v
+      | KMat => MVv v end.
     Definition TIF (sf : list ident * list ident) (le : temp_env) : Prop :=
       forall t v, le ! t = Some v -> (mem_i t (fst sf) = true -> FVv v) /\ (mem_i t (snd sf) = true -> CVv v).
 
@@ -1072,6 +1085,13 @@ Section SW.
         + destruct a; try discriminate Hk.
           inv Hev; [ | match goal with Hl' : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv Hl' end ].
           match goal with Hg : le ! _ = Some _ |- _ => exact (proj2 (HF _ _ Hg) Hk b o eq_refl) end.
+      - intros b o E. subst v2. rewrite (CensusV2.sem_cast_vptr_inv _ _ _ _ _ _ Hc) in Hev.
+        pose proof (proj1 (s_eval ce Hce ss sn e le m HT lv HE) _ _ Hev) as (_ & Hp & _).
+        unfold mat_arg in Hk. destruct (pad ce ss a) as [d |]; [ | discriminate Hk ].
+        apply andb_prop in Hk as [Hk K3]. apply andb_prop in Hk as [K1 K2].
+        apply Z.leb_le in K1. apply Z.leb_le in K2. apply negb_true_iff in K3.
+        destruct (Hp d eq_refl b o eq_refl) as (-> & ->).
+        split; [ reflexivity | exists d; exact (conj eq_refl (conj K1 (conj K2 K3))) ].
     Qed.
 
     Lemma s_store3 : forall ce ss sn sf lv e le m l r t le' m' out,

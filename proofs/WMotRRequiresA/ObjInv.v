@@ -696,7 +696,10 @@ Section Inv.
      - GPN: at word 14, after the native, before cur_obj_update's tail: a
        ghost g whose (oAction, oPrevAction, oTimer) the tail's timer step
        and action reset (post_apt) take to a frame-boundary ghost g1's
-       (GPR8), equal to g1 off those cells.  The native's residual
+       (GPR8), equal to g1 off those cells, which hold no pointer g1 lacks
+       (FOUND 2026-12-25: without it g's oSubAction could be a pointer to a
+       non-SafeB block; the tail keeps it, no GPR8 ghost allows it, and
+       post_keep was false there).  The native's residual
        (BhvStep.native_res at word 12) lands here, the exit invariant
        (INVxk) is it, and the tail (post_keep) takes it to INVok *)
   Definition okA (s : vst) : Prop := v_s st0 = OW.CANS -> creg s = creg st0 /\ v_i s <> 14%nat.
@@ -710,7 +713,8 @@ Section Inv.
     if Int.eq a p then (p, t1) else (a, Int.zero).
   Definition GPN (g : mem) : Prop :=
     exists g1 a p t, GPR8 g1 /\ Mem.unchanged_on (fun b o => ~ Rt b o) g1 g /\ Mem.nextblock g = Mem.nextblock g1
-      /\ OW.can_apt g pool oc a p t /\ OW.can_apt g1 pool oc a (fst (post_apt a p t)) (snd (post_apt a p t)).
+      /\ OW.can_apt g pool oc a p t /\ OW.can_apt g1 pool oc a (fst (post_apt a p t)) (snd (post_apt a p t))
+      /\ BhvStep.nvB (fun _ => False) g1 g.
 
   Definition GPs (s : vst) (g : mem) : Prop :=
     (okA s /\ GPo g) \/ (Wp s /\ PPk g) \/ (v_s st0 = OW.CANS /\ s = sL /\ GPL g)

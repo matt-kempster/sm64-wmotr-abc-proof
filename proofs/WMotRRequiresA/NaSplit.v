@@ -75,8 +75,8 @@
 (*     LtwFrame.ltw_warp_w).                                               *)
 (*   - mario_execute_moving_action (2026-12-24, MovSplit.mov_row): PROVED  *)
 (*     from its cancels call (proved, MvCan) and one row per live action   *)
-(*     case, which stay assumed (na_open_rows) but for the cases proved by *)
-(*     a walk of the real handler (MvRow.mov_done).                        *)
+(*     case, all proved by a walk of the real handler                      *)
+(*     (MvRow.mov_case_rows_all).                                          *)
 (*   - mario_process_interactions (2026-12-24, MpiSplit.mpi_row): PROVED   *)
 (*     from one row per real call: coin / pole / cannon (MpiRows),         *)
 (*     breakable (MpiBreak), cap (MpiCap), text (MpiText) and              *)
@@ -572,18 +572,13 @@ Section NA.
   (* ==================================================================== *)
   (* THE ROWS THAT STAY ASSUMED                                           *)
   (* ==================================================================== *)
-  (* since 2026-12-24 the moving dispatcher is PROVED (MovSplit.mov_row) from
-     its cancels call (PROVED 2026-12-25, MvCan.mov_cancel_proved) and one
-     row per live case; what is still assumed of it is the next conjunct, a
-     consequence of the old whole row's real content (the handler's own
-     call, at its own label).  The cases of
-     MvRow.mov_done are proved from their real bodies and not assumed *)
+  (* the moving dispatcher is PROVED whole (MovSplit.mov_row, MvCan,
+     MvRow.mov_case_rows_all, 2026-12-25) *)
   Definition na_open_rows : Prop :=
-    MvRow.mov_rest_rows lp bm MWF
-    (* ... and so are the stationary, object and cutscene dispatchers
+    (* the stationary, object and cutscene dispatchers
        (StatSplit): the standing one's cancels call (the object one's is
        PROVED, StCan.obj_cancel_proved), one row per live case *)
-    /\ StatSplit.sta_cancel_row lp bm MWF
+    StatSplit.sta_cancel_row lp bm MWF
     (* but for the cases proved by a walk (StRow.st_done) *)
     /\ StRow.st_rest_rows lp bm MWF.
 
@@ -1958,7 +1953,7 @@ Section NA.
 
   Theorem naFA_of_open : na_open_rows -> seg_call_rows_naFA lp bm MWF.
   Proof.
-    intros (Hmr & Hsc & Hst) f fd v Hin Hna Hnu Hr.
+    intros (Hsc & Hst) f fd v Hin Hna Hnu Hr.
     assert (Hc : In f ema_calls).
     { (* explicit instance: unifying against the computed call list hangs *)
       pose proof (proj2 (in_flat_map (fun o => match o with OCall f => [f] | _ => [] end)
@@ -1987,7 +1982,7 @@ Section NA.
       | exact (sub_row fd v)
       | exact (MovSplit.mov_row lp H12 bm MWF Hbm Hnoa Hwin Hmovl Hgms
                (MvCan.mov_cancel_proved lp H12 Hdma Hsq Hsqf bm Hbm MWF)
-               (MvRow.mov_case_rows_rest lp H12 Hdma Hsq Hsqf bm Hbm MWF Hmr) fd v Hr)
+               (MvRow.mov_case_rows_all lp H12 Hdma Hsq Hsqf bm Hbm MWF) fd v Hr)
       | exact (StatSplit.sta_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hstal Hsc
                (StRow.sta_rows_rest lp H12 Hdma Hsq Hsqf bm Hbm MWF Hst) (StatSplit.grp_phantom_proved lp bm MWF) fd v Hr)
       | exact (StatSplit.obj_row lp H12 bm MWF Hbm Hnoa Hwin Hgms Hobjl
