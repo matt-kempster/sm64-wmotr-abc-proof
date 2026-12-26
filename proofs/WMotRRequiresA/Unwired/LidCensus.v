@@ -10,7 +10,7 @@
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool String.
 From compcert Require Import Coqlib Integers AST Ctypes Cop Clight Maps Ctypesdefs.
-From SM64.Generated Require behavior_data behavior_script obj_behaviors camera object_helpers save_file mario_actions_cutscene interaction.
+From SM64.Generated Require behavior_data behavior_script obj_behaviors camera object_helpers save_file mario_actions_cutscene.
 From SM64.Proofs.WMotRRequiresA Require Import BehaviorScripts AngleVelCensus CollisionCensus.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold.
@@ -100,7 +100,15 @@ Fixpoint rst (s : statement) : list (Z * Z) :=
   end
 with rst_ls (l : labeled_statements) : list (Z * Z) :=
   match l with LSnil => [] | LScons _ a r => rst a ++ rst_ls r end.
-Eval vm_compute in map (fun f => (string_of_ident f, flat_map rst (body_of f)))
-  [obj_behaviors._bobomb_buddy_act_idle; obj_behaviors._bobomb_buddy_act_turn_to_talk; obj_behaviors._bobomb_buddy_act_talk;
-   obj_behaviors._bobomb_buddy_cannon_dialog; obj_behaviors._bhv_bobomb_buddy_loop;
-   obj_behaviors._bhv_cannon_closed_init; obj_behaviors._bhv_cannon_closed_loop; interaction._check_npc_talk].
+(* 28 is oBobombBuddyHasTalkedToMario; 29 (the role) is only read *)
+Lemma buddy_value :
+  map (fun f => (string_of_ident f, flat_map rst (body_of f)))
+    [obj_behaviors._bobomb_buddy_act_idle; obj_behaviors._bobomb_buddy_act_turn_to_talk; obj_behaviors._bobomb_buddy_act_talk;
+     obj_behaviors._bobomb_buddy_cannon_dialog; obj_behaviors._bhv_bobomb_buddy_loop;
+     obj_behaviors._bhv_cannon_closed_init; obj_behaviors._bhv_cannon_closed_loop]
+  = [("bobomb_buddy_act_idle", [(49, 2)]); ("bobomb_buddy_act_turn_to_talk", [(49, 3)]);
+     ("bobomb_buddy_act_talk", [(28, 2); (43, 0); (49, 0)]);
+     ("bobomb_buddy_cannon_dialog", [(30, 1); (30, 3); (30, 2); (30, 3); (28, 2); (43, 0); (49, 0); (30, 2)]);
+     ("bhv_bobomb_buddy_loop", [(43, 0)]);
+     ("bhv_cannon_closed_init", [(49, 3)]); ("bhv_cannon_closed_loop", [(49, 1); (49, 2)])]%string.
+Proof. vm_compute. reflexivity. Qed.

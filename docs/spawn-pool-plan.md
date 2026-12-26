@@ -69,7 +69,7 @@ several times needs it only at its entry.
   boundary S1 itself cannot be carried.
 
 **T1 (no lid is freed in a frame that ends by stopping time): TRUE in the game, BY READING.** Not a safe clause to
-carry: it needs a clock across the buddy, camera, lid and Mario's dialog. Count from the frame U in which the buddy
+carry: it needs a clock across the buddy, camera, lid and Mario's dialog (clause H below has it). Count from the frame U in which the buddy
 unlocks the cannon (generated constants: `SpinFree.lid_clock_value`):
 
 | Frame | Lid (both run together) | Buddy and camera |
@@ -87,16 +87,14 @@ unlocks the cannon (generated constants: `SpinFree.lid_clock_value`):
 - Cannon already unlocked at entry: the lids go in frame 1. They load only if Mario is within 1000; he enters over 4000
   away. No stop is set in frame 1.
 
-**S1 can be weakened, and then `sc_free` does not need T1.** `surf_obj_ok` only asks that a named slot has zero
-`oAngleVel`. Call a script a spinner if its own code or its spawner writes `oAngleVel`: `SpinFree.SPIN` (Mario, falling
-snow and leaf, two 1-ups, box triangle). Replace `cls_surf_at` by: **a slot named by a surface is free, or does not run
-a spinner.**
-- Script commands never write `oAngleVel`, and `SPAWN_CHILD` never spawns a spinner (`vm_no_spin`, `vm_children_value`).
-  So `sc_free` keeps only its `usedObj` part (U1) and coin #2's parent.
-- Bulk natives other than the snow / leaf one leave it alone (`SpinFree.bulk_angv`, about real runs).
-- Three native sites spawn spinners (`spin_sites_value`): the box, the pole 1-up spawner, the leaf spawner. They still
-  need S1, but none runs while time is stopped (lists 9, 6, 8: no "unimportant" flag; that flag fact is not carried
-  yet). With time running, the clear has just emptied the partition and S1 holds until the unload.
+**Is the "spin rule" needed? No, given H, U1 and S1 (BY READING; not yet a lemma).** The rule was: a slot named by a
+surface is free, or does not run a spinner (`Unwired/SpinFree.v` holds its censuses). S1 with H replaces it:
+- Slots are freed only by an eviction (harmless, section 2) or by the unload that ends the object stage.
+- The unload frees a slot that a surface names only if it is a lid's: a box that deactivates loads nothing in that update.
+- For that lid H says: no stop is requested, or no surface names it (`LidHold.hold_T1`). So the next frame clears the
+  partition before anything can spawn. If a stop is on, no lid was freed and S1 was carried over.
+- So every spawn site, also the three that spawn spinners, meets S1. What must be carried between frames is
+  "S1, or no stop is requested", not S1 itself.
 
 **FOUND: the box breaks the platform fact even when time never stops.** `gMarioPlatform` is not a surface. If Mario
 stood on the lid when it was freed, the pointer names the free slot. In the next frame the box runs before
@@ -105,15 +103,48 @@ rotated about it. So the box site of `native_res_on` (`bhvExclamationBox`@8) is 
 not. In the game Mario is in the dialog, about 400 units from the lid. Distance to the box does not help: one is
 about 265 units (level) from that lid, and it reaches action 4 about 8 frames after the hit.
 
-**Clause that would exclude it (H):** while an unlocked lid is past its init, Mario is in the buddy's dialog, near him,
-the buddy is waiting, and the camera clock is at most the lid's clock plus a constant. H gives T1 too.
+**Clause H** (`Unwired/LidHold.v`, `hold` between two object updates, `hold_b` between two frames). In words:
+- *Lids.* Locked: every lid is active, in action 0. Unlocked: each lid still in its ring (D0) has not run yet, and Mario is
+  still at the entry; or (D1) was removed by its first update, and no surface names it; or (D2) Mario is held and the
+  camera shot's clock is at most the lid's clock.
+- *Held:* he reads the buddy's dialog (state 8) beside the buddy, the buddy waits for the camera, no stop is requested.
+- *Buddy:* he stands at (3684, 4660), speed 0, hitbox at most 100. Past idle, Mario waits or reads beside him.
+- *Time stop:* if requested, Mario's action or the camera's cutscene is one of those that request it.
+- *Camera:* no cutscene means both its counters are 0.
+- *Surfaces:* no dynamic surface reaches the strip beside the buddy.
+- *Between frames also:* no stop is running while an unlocked lid is left; Mario beside the buddy stands on no object;
+  his state's x and z are his object's.
+
+| Checked | Where |
+|---|---|
+| Cells and constants against `generated/`; only Mario's code, among live scripts, can request a stop | `LidHold.cells_ok`, `LidCensus.v` PROVED |
+| H implies T1; the lid's and the camera's clocks | `LidHold.hold_T1`, `T1`, `clk_step`, `cam_step` PROVED |
+| H implies no floor under Mario names a lid that is freed | `LidPlat.lid_floor` PROVED |
+| H at the real start and after one frame, cannon locked and unlocked | `LidStart.hold_start` @START@ |
+| H is kept by each step | BY READING only |
+
+Repairs made to the first draft (it was true, but no step could have kept it): the buddy's place and hitbox (without
+them touching him does not put Mario near him); walls and ceilings, not only floors (a wall could push Mario away);
+state position = object position (platform displacement moves only the first, collision tests read the second).
 
 ## 4. Who asks more, and the STOP rule
 
-- **Weakened S1, U1, and the flag fact of the three sites:** two open rows, `native_res_on` and `post_keep`; also the proved
+- **S1 and U1:** two open rows, `native_res_on` and `post_keep`; also the proved
   `GsfrKeep.gsfr_pc` and `PreKeep`. Within the limit.
-- **H:** the buddy, lid and Mario sites of `native_res_on`, `post_keep`, `Hcam_phi`, and Mario's open action rows
-  (`st_rest_rows`, `sta_cancel_row`, `mov_rest_rows`). More than three, so STOP: a decision is needed.
+- **H** (STOP rule waived for it). Who must keep it:
+
+| Who | Must show |
+|---|---|
+| Lid native (`bhvCannonClosed`, in `native_res_on`) | its clock steps by one (`clk_step`); D0 loads nothing (Mario over 1000 away) |
+| Buddy native (`native_res_on`) | unlocks only with Mario in state 8 and no cutscene; finds a lid; never moves |
+| Other natives (`native_res_on`) | footprint: none writes a cell H reads; box surfaces stay off the strip |
+| Mario: interaction | talking starts only by touching the buddy: needs "he is in Mario's collision list, so within 137", a fact of the stage from `detect_object_collisions` to Mario's update, not a clause |
+| Mario: waiting and reading rows | they do not move him or leave by themselves (both intangible) |
+| Mario: the 7 actions of `LidHold.STOPA` | they drop the request before they end |
+| Mario: every other action row | does not request a stop (`LidCensus.stop_callers`) |
+| Camera (`Hcam_phi`) | the four cutscene cells, the timers, the stop bits |
+| End of frame (`post_keep`) | unload, platform, stop bits |
+
 - `Hcam_ow_res` is a footprint and is not affected.
 
 ## 5. The 36 native sites
@@ -123,17 +154,22 @@ They need the same spawn step at a C call instead of at opcode 28:
 - `pool_fresh` at the entry gives freshness for every spawn in the function.
 - What remains per site is its own work: child class, footprint, held pointers, values (23 done).
 
-After section 2 alone they are still blocked, on freshness. The weakened S1 and U1 unblock all but the three spinner
-sites; the box also needs H.
+After section 2 alone they are still blocked, on freshness. S1 and U1 unblock them; S1 across frames, and the box's
+platform fact, need H.
 
 ## 6. Order
 
 1. Section 2 (THREADED; `coin2_par` not deleted yet). No row asks more. `sc_free` shrinks from "nonempty and
    fresh" to "if nonempty, then fresh". Worth landing alone.
 2. The footprint lemma for U1 and S1, then U1. Needs `ObjWorld.v`, so after the branch changing it.
-3. The weakened `cls_surf_at` (section 3), then `sc_free` without its surface part.
-4. S1 inside the object stage, for the three spinner sites only.
-5. Decide on H. Until then the box site cannot be proved; nothing else waits on it.
+3. H, by file:
+   1. `LidStep.v` (new, `Unwired/`): a real run of the lid's native is `lid_next`, then `tail`.
+   2. `BuddyStep.v` (new): the buddy's native keeps `holdv`; needs the lids' positions (`ObjWorld.lid_pos`).
+   3. `CamStep.v` (new): `play_cutscene` and the cutscene start keep the camera cells; feeds `Hcam_phi`.
+   4. `MplatRun.v`: `mplat_run` must also say that `fx`, `fz` are Mario's object position; then `MplatKeep.v` gets
+      the platform clause from `LidPlat.lid_floor`.
+   5. `ObjWorld.v` / `ObjStep.v`: add `hold`; `StartSat.v`: from `LidStart`; then `NativeSweep.v` and Mario's rows.
+4. S1 inside the object stage, with "S1, or no stop is requested" between frames; then `sc_free` and the 36 sites.
 
 ## 7. A red coin initialized with no hidden star (design only, nothing threaded)
 

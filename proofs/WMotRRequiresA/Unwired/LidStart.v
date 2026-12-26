@@ -109,7 +109,7 @@ Proof.
     exists pool. reflexivity. }
   destruct P as (pool & P). split; [ split | ].
   - split; [ exact (ds_b_sound _ _ PC D) | ]. exists v, pool. split; [ exact R | split; [ exact P | ] ].
-    split; [ unfold LH.holdv_b in Hv; repeat (apply andb_prop in Hv as [Hv _]); exact Hv | ].
+    split; [ unfold LH.holdv_b in Hv; do 4 (apply andb_prop in Hv as [Hv _]); exact Hv | ].
     intros l Hin U G Hh. rewrite forallb_forall in Hg. specialize (Hg l Hin). rewrite U, G, Hh in Hg. discriminate Hg.
   - exists v. split; [ exact R | exact Hv ].
   - exists v. auto.
