@@ -15,6 +15,7 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
+From SM64.Generated Require object_helpers.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
@@ -29,7 +30,6 @@ Module BS := BhvStep.BS.
 Module LU := LidUpd.
 Module LP := LidPlace.
 
-Set Default Timeout 20.
 Definition kb_box (k : Z) : option bool := if existsb (Z.eqb k) [1; 2; 4; 9; 11] then Some false else None.
 Lemma mid_box : PostWalk.mid_ck kb_box PostWalk.XBp (TailFoot.T_face ++ TailFoot.T_gfx) = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -298,5 +298,78 @@ Proof.
   apply fr_frees in HF.
   assert (FF : fr (fun b _ => b = bF) m6 m') by (eapply fr_impl; [ | exact HF ]; intros b z _ [E | []]; symmetry; exact E).
   do 8 eexists. split; [ exact Hst' | split; [ exact HQ' | split; [ exact (Xcu _ _ _ (pf_cu _ _ U3) X2) | split; [ exact V3 | split; [ exact Y6 | split; [ exact HnF | exact FF ] ] ] ] ] ].
+Qed.
+
+(* ---- 3. the tail ---- *)
+Definition Dt (d : Z) : Prop := 44 <= d < 56 \/ 80 <= d < 84 \/ 140 <= d < 144 \/ 160 <= d < 172 \/ 176 <= d < 180 \/ 184 <= d < 188
+  \/ 228 <= d < 232 \/ 360 <= d < 364 \/ 536 <= d < 604.
+Definition rooms : list ident := [object_helpers._gNumRoomedObjectsInMarioRoom; object_helpers._gNumRoomedObjectsNotInMarioRoom].
+Definition TLr : reg := fun b z => Rgs (fun d => 0 <= d < 608 /\ ~ 96 <= d < 104 /\ ~ 460 <= d < 500) b z \/ exists id, In id rooms /\ Genv.find_symbol G id = Some b.
+Theorem tail_slot : forall le m t le' m' out a p t1 g, cur m -> Mem.valid_block m pool ->
+  Mem.load Mint32 m pool (oo + 332) = Some (Vint (Int.repr a)) -> Mem.load Mint32 m pool (oo + 396) = Some (Vint (Int.repr p)) ->
+  Mem.load Mint32 m pool (oo + 340) = Some (Vint (Int.repr t1)) -> Mem.load Mint16signed m pool (oo + 116) = Some (Vint g) ->
+  0 <= a <= 100 -> 0 <= p <= 100 -> Int.min_signed <= t1 <= Int.max_signed -> LP.bstill m pool oo ->
+  exec_stmt function_entry2 G empty_env le m BX.COU_POST t le' m' out ->
+  fr TLr m m' /\ cur m' /\ KD Dt m m' /\ (exists g', Mem.load Mint16signed m' pool (oo + 116) = Some (Vint g'))
+  /\ let '(a', p', t') := tailc a p t1 in Mem.load Mint32 m' pool (oo + 332) = Some (Vint (Int.repr a'))
+      /\ Mem.load Mint32 m' pool (oo + 396) = Some (Vint (Int.repr p')) /\ Mem.load Mint32 m' pool (oo + 340) = Some (Vint (Int.repr t')).
+Proof.
+  intros le m t le' m' out a p t1 g A1 Vm A2 P A3 G1 Ha Hp0 Ht (f0 & L0 & Z0) H.
+  rename p into p0. pose proof sNpg as Npg. pose proof sNbp as Nbp.
+  assert (HR : PostWalk.R0 bco pool k0 m) by (exact (conj A1 Vm)).
+  rewrite PostWalk.post_shape in H.
+  apply PreKeep.sq in H as (? & ? & m1 & ? & X1 & H); [ | reflexivity ].
+  apply (PostWalk.tim_step lp H12 Hsq bco pool bcc k0 Hco Hk0 Npg Nbp) in X1 as (((U1 & _) & R1) & S1); [ | exact HR ].
+  apply PreKeep.sq in H as (? & ? & mA & ? & X1 & H); [ | reflexivity ].
+  apply (PostWalk.act_step lp H12 Hsq bco pool bcc k0 Hco Hk0 Npg Nbp) in X1 as (((U2 & _) & R2) & S2); [ | exact R1 ].
+  apply PreKeep.sq in H as (? & ? & ? & ? & X1 & H); [ | reflexivity ].
+  apply (TailRun.setf_step lp H12 Hsq bco pool bcc k0 Hco Hp Hk0 Npg Nbp) in X1 as (-> & f & Lf & Of); [ | exact R2 ].
+  assert (LA : Mem.load Mint32 mA pool (oo + 140) = Some (Vint f0)).
+  { apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U2); [ intros i Hi (_ & Q); cbn [size_chunk] in Hi; unfold PostWalk.TH in Q; lia | ].
+    apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U1); [ intros i Hi (_ & Q); cbn [size_chunk] in Hi; unfold PostWalk.TH in Q; lia | exact L0 ]. }
+  rewrite LA in Lf. injection Lf as <-.
+  apply (PostWalk.sqs_split lp _ _ _ _ _ _ _ _ PostWalk.mids_plain) in H as (? & ? & mB & ? & X1 & H).
+  change (PostWalk.sqs PostWalk.MIDs Sskip) with PostWalk.MID in X1.
+  destruct (TailRun.mid_frame lp H12 Hsq bco pool bcc k0 Hco Hp Hk0 Npg Nbp _ _ _ _ _ _ _ _ _ _ PostWalk.mid_any R2 Of (fun k b (E : None = Some b) => ltac:(discriminate E)) X1) as (UB & R3).
+  destruct (TailRun.mid_frame lp H12 Hsq bco pool bcc k0 Hco Hp Hk0 Npg Nbp _ _ _ _ _ _ _ _ _ _ mid_box R2 Of (kb_bst f0 Z0) X1) as (UL & _).
+  apply (PostWalk.last_step lp H12 Hsq bco pool bcc k0 Hco Hk0 Npg Nbp Hp) in H as (mC & ((U4 & _) & R4 & F4) & Ct4); [ | exact R3 ].
+  pose proof (S2 _ _ _ (S1 _ _ _ (conj A2 (conj P A3)))) as AA.
+  pose proof (TailRun.apt_un lp H12 Hsq bco pool bcc k0 Hco Hp Hk0 Npg Nbp _ mA mB _ _ _ UB (proj2 R2) (TailRun.xbg_apt lp H12 Hsq bco pool bcc k0 Hco Hp Hk0 Npg Nbp) AA) as AB.
+  pose proof (TailRun.apt_un lp H12 Hsq bco pool bcc k0 Hco Hp Hk0 Npg Nbp PostWalk.LH mB mC _ _ _ U4 (proj2 R3) ltac:(unfold PostWalk.LH; intros; lia) AB) as (C1 & C2 & C3).
+  assert (Go : forall (H0 : Z -> Prop) x y, Mem.unchanged_on (fun b o => ~ (b = pool /\ H0 (o - oo))) x y -> (forall i, H0 i -> 0 <= i < 608 /\ ~ 96 <= i < 104 /\ ~ 460 <= i < 500) -> fr TLr x y).
+  { intros H0 mx my U I. apply (fr_impl _ _ _ _) with (2 := un_rg _ _ _ _ U I). intros b z _ Q. left. exact Q. }
+  assert (FC : fr TLr m mC).
+  { apply (fr_trans _ m m1); [ apply (Go _ _ _ U1); unfold PostWalk.TH; intros; lia | ]. apply (fr_trans _ m1 mA); [ apply (Go _ _ _ U2); unfold PostWalk.TH; intros; lia | ].
+    apply (fr_trans _ mA mB); [ exact (Go _ _ _ UB LU.xbg_in) | apply (Go _ _ _ U4); unfold PostWalk.LH; intros; lia ]. }
+  assert (G' : exists g', Mem.load Mint16signed mC pool (oo + 116) = Some (Vint g')).
+  { assert (GB : Mem.load Mint16signed mB pool (oo + 116) = Some (Vint g)).
+    { apply (Mem.load_unchanged_on _ _ _ _ _ _ _ UB).
+      - intros i Hi (_ & Q). cbn [size_chunk] in Hi. exact (TailRun.xbg_fl lp H12 Hsq bco pool bcc k0 Hco Hp Hk0 Npg Nbp (i - oo) ltac:(lia) Q).
+      - apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U2); [ intros i Hi (_ & Q); cbn [size_chunk] in Hi; unfold PostWalk.TH in Q; lia | ].
+        apply (Mem.load_unchanged_on _ _ _ _ _ _ _ U1); [ intros i Hi (_ & Q); cbn [size_chunk] in Hi; unfold PostWalk.TH in Q; lia | exact G1 ]. }
+    unfold SlotHole.fb0 in F4. change (oo + OW.O_FLAGS) with (oo + 116) in F4. change (k0 * SlotHole.OW.OSZ) with oo in F4.
+    rewrite GB in F4. destruct (Mem.load Mint16signed mC pool (oo + 116)) as [[| g' | | | | ]|]; try discriminate F4. exists g'. reflexivity. }
+  assert (FD : fr (fun b _ => exists id, In id rooms /\ Genv.find_symbol G id = Some b) mC m').
+  { destruct Ct4 as [-> | (id & b & i & I & S & St)]; [ apply fr_refl | ]. apply (fr_store _ _ _ _ _ _ _ St). intros _ _.
+    exists id. split; [ | exact S ]. destruct I as [<- | [<- | []]]; unfold rooms; cbn [In]; auto. }
+  assert (Rm : forall id b id2 b2, In id rooms -> Genv.find_symbol G id = Some b -> Genv.find_symbol G id2 = Some b2 -> existsb (Pos.eqb id2) rooms = false -> b <> b2).
+  { intros id b id2 b2 I S S2' N ->. rewrite (Genv.genv_vars_inj G _ _ S S2') in I.
+    assert (Q : existsb (Pos.eqb id2) rooms = true) by (apply existsb_exists; exists id2; split; [ exact I | apply Pos.eqb_refl ]). congruence. }
+  assert (Kp : forall ch z x, Mem.load ch mC pool z = Some x -> Mem.load ch m' pool z = Some x).
+  { intros ch z vv L. apply (fr_keep _ _ _ _ _ _ _ FD L). intros i _ (id & I & S). exact (Rm _ _ _ _ I S Hp ltac:(vm_compute; reflexivity) eq_refl). }
+  split; [ exact (fr_trans _ _ _ _ FC (fr_impl _ _ _ _ (fun b z _ Q => or_intror Q) FD)) | ].
+  split; [ | split; [ | split ] ].
+  - apply (fr_keep _ _ _ _ _ _ _ FD (proj1 R4)). intros i _ (id & I & S). exact (Rm _ _ _ _ I S Hco ltac:(vm_compute; reflexivity) eq_refl).
+  - assert (Gk : forall (H0 : Z -> Prop) x y, Mem.unchanged_on (fun b o => ~ (b = pool /\ H0 (o - oo))) x y -> (forall i, Dt i -> ~ H0 i) -> KD Dt x y).
+    { intros H0 mx my U N. apply (LU.kd_un _ _ _ _ U). intros d D (_ & Q). replace (oo + d - oo) with d in Q by lia. exact (N d D Q). }
+    apply (LU.kd_t _ m m1 m'); [ apply (Gk _ _ _ U1); unfold PostWalk.TH, Dt; intros; lia | ].
+    apply (LU.kd_t _ m1 mA m'); [ apply (Gk _ _ _ U2); unfold PostWalk.TH, Dt; intros; lia | ].
+    apply (LU.kd_t _ mA mB m').
+    { apply (Gk _ _ _ UL). intros i D (_ & N). pose proof (N (44, 208) (or_intror (or_introl eq_refl))) as N1. pose proof (N (220, 608) (or_intror (or_intror (or_introl eq_refl)))) as N2.
+      cbn [fst snd] in N1, N2. unfold Dt in D. lia. }
+    apply (LU.kd_t _ mB mC m'); [ apply (Gk _ _ _ U4); unfold PostWalk.LH, Dt; intros; lia | ]. intros ch d vv _ L. exact (Kp _ _ _ L).
+  - destruct G' as (g' & Lg). exists g'. exact (Kp _ _ _ Lg).
+  - pose proof (LU.tail_int a p0 t1 Ha Hp0 Ht) as TI. destruct (tailc a p0 t1) as ((a', p'), t'). destruct TI as (-> & E1 & E2 & _).
+    split; [ exact (Kp _ _ _ C1) | split; [ rewrite E1; exact (Kp _ _ _ C2) | rewrite E2; exact (Kp _ _ _ C3) ] ].
 Qed.
 End SLOT.
