@@ -313,10 +313,11 @@ cannon, its lid, the boxes and Mario's object have no flag set that makes an obj
 (`ObjWorld.ow_flg`; checked at the start state and after the first real frame). The script commands
 keep this (`ObjFlags.v`); the `native_res_on` functions above must keep it too.
 
-The invariant also says, since 2026-12-26, that every object slot's graph node type is 24 (`node24`)
-and that a box or cannon-lid object whose script is past its collision command points at its own mesh
-(`coll_set`). Both are checked at the start state and after the first real frame. `native_res_on`
-now asks its functions to keep these two as well.
+Since 2026-12-26 the invariant also says two things about object slots. `node24`: each of the 240
+slots, free ones too, has graph node type 24. `coll_set`: a live exclamation box or cannon lid whose
+script is past its load-collision command points at its own collision mesh; before that command it
+says nothing. Both are checked at the start state and after the first real frame (`ow_chk`). The
+functions under `native_res_on` must now keep these two as well.
 
 **Surfaces loaded by the boxes and the cannon lid** is no longer a premise (`CtrRow.hobj_ter_ctr`).
 One update of an exclamation box or the lid adds at most 12 or 2 surfaces: the real loader is walked
