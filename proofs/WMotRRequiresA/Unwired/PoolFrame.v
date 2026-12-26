@@ -63,6 +63,39 @@ Qed.
 Lemma pool_start_frame : both false (fun ge pool m11 m4 => OW.surf_b ge pool m11 && OW.surf_b ge pool m4) = true.
 Proof. vm_cast_no_check (eq_refl true). Qed.
 
+Lemma pd_offs : PD_FLOOR = FFW_FLOOR /\ PD_AREA = FFW_AREA. Proof. split; reflexivity. Qed.
+(* m->floor and m->area, at the same two memories *)
+Definition fa_b (ge : genv) (m : mem) : bool :=
+  match Genv.find_symbol ge level_update._gMarioStates, Genv.find_symbol ge surface_load._sSurfacePool,
+        Genv.find_symbol ge level_update._gCurrentArea with
+  | Some bm, Some bs, Some ga =>
+      match OW.CM.load Mint32 m bm PD_FLOOR, OW.CM.load Mint32 m bs 0 with
+      | Some (Vptr sb s), Some (Vptr P so) => Pos.eqb sb P && OW.in_slot so (SURFS * 48) 48 (Ptrofs.unsigned s)
+      | _, _ => false end
+      && match OW.CM.load Mint32 m bm PD_AREA, OW.CM.load Mint32 m ga 0 with
+         | Some (Vptr b o), Some (Vptr b' o') => Pos.eqb b b' && Ptrofs.eq o o'
+         | _, _ => false end
+  | _, _, _ => false end.
+Lemma fa_b_sound : forall ge m bm, Genv.find_symbol ge level_update._gMarioStates = Some bm -> fa_b ge m = true ->
+  floor_slot ge bm m /\ area_cur ge bm m.
+Proof.
+  intros ge m bm Sb H. unfold fa_b in H. rewrite Sb in H.
+  destruct (Genv.find_symbol ge surface_load._sSurfacePool) as [bs |] eqn:Ss; [| discriminate H].
+  destruct (Genv.find_symbol ge level_update._gCurrentArea) as [ga |] eqn:Sg; [| discriminate H].
+  rewrite !OW.CM.load_eq in H. apply andb_prop in H as [H1 H2]. split.
+  - intros bs' P so sb s Hs Lp Lf. rewrite Ss in Hs. injection Hs as <-. rewrite Lf, Lp in H1.
+    apply andb_prop in H1 as [E S]. apply Pos.eqb_eq in E. exact (conj E (slot_of_b so SURFS 48 s ltac:(lia) S)).
+  - intros ga' Hs. rewrite Sg in Hs. injection Hs as <-.
+    destruct (Mem.load Mint32 m bm PD_AREA) as [[| | | | | b o] |]; try discriminate H2.
+    destruct (Mem.load Mint32 m ga 0) as [[| | | | | b' o'] |]; try discriminate H2.
+    apply andb_prop in H2 as [E S]. apply Pos.eqb_eq in E. subst b'.
+    pose proof (Ptrofs.eq_spec o o') as X. rewrite S in X. subst o'. reflexivity.
+Qed.
+(* NON-VACUITY: true at the real start and after the first real frame, and
+   both cells hold pointers there *)
+Lemma floor_area_start_frame : both false (fun ge _ m11 m4 => fa_b ge m11 && fa_b ge m4) = true.
+Proof. vm_cast_no_check (eq_refl true). Qed.
+
 (* ---- 3. the payoff ---- *)
 Definition cam_rg (cb : block) (co : ptrofs) : list (option val) := [Some (Vptr cb co); Some (Vint (Int.repr CAM_SZ))].
 
@@ -90,4 +123,22 @@ Proof.
       refine (Mem.perm_valid_block _ _ _ _ _ (RP _ (conj (Z.le_refl _) _))). cbn [size_chunk]. lia.
     + unfold NODES. apply roff_rng1; [vm_compute; split; discriminate |].
       destruct D2 as [D2 | [D2 | D2]]; [left; congruence | right; right; lia | right; left; lia].
+Qed.
+
+(* m->floor is off the Camera, and m->area->camera IS that Camera *)
+Theorem floor_off_cam : forall (G : genv) bm m, cam_w G m -> pool_w G bm m ->
+  forall bad o, Mem.load Mint32 m bm PD_AREA = Some (Vptr bad o) -> Genv.find_symbol G level_update._gCurrentArea <> None ->
+    exists cb co, Mem.load Mint32 m bad (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr 36))) = Some (Vptr cb co)
+      /\ forall sb s, Mem.load Mint32 m bm PD_FLOOR = Some (Vptr sb s) -> roff (cam_rg cb co) sb (Ptrofs.unsigned s) 48.
+Proof.
+  intros G bm m Cw ((P & no & so & HP & (b1 & S1 & L1) & _) & FS & AC) bad o La Sn.
+  destruct (Genv.find_symbol G level_update._gCurrentArea) as [ga |] eqn:Sg; [| congruence].
+  rewrite (AC ga Sg) in La.
+  destruct (cam_w_cb G m Cw ga bad o Sg La) as (cb & co & Lc & _ & _ & _ & _ & D).
+  exists cb, co. split; [exact Lc |]. intros sb s Lf.
+  destruct (FS b1 P so sb s S1 L1 Lf) as (-> & S).
+  destruct (slot_in so SURFS 48 s ltac:(lia) S) as (X & Y). unfold SURFS in Y.
+  pose proof (D _ _ _ _ _ (or_introl eq_refl) S1 L1) as D1.
+  apply roff_rng1; [vm_compute; split; discriminate |].
+  destruct D1 as [D1 | [D1 | D1]]; [left; congruence | right; right; lia | right; left; lia].
 Qed.
