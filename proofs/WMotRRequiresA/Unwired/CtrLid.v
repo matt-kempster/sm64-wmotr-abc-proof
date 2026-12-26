@@ -137,10 +137,10 @@ Section LID.
 
   Theorem lid_load_ctr : forall A m a t m' vr, LSt A m a ->
     eval_funcall function_entry2 G m (Internal SL.f_load_object_collision_model) [] t m' vr ->
-    exists a', a <= a' <= a + (if OW.tsa G m then 0 else OW.D_LID) /\ Mem.load Mint32 m' bsa 0 = Some (Vint (Int.repr a')).
+    fr (Fall P bna bsa bdp Ob oo) m m' /\ exists a', a <= a' <= a + (if OW.tsa G m then 0 else OW.D_LID) /\ Mem.load Mint32 m' bsa 0 = Some (Vint (Int.repr a')).
   Proof.
     intros A m a t m' vr H Hev.
-    exact (proj2 (lid_ctr G (cenv_sl lp H12) P no so bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Sco gl_P (fns_lp lp H12) (fns2_lp lp H12)
+    exact ((lid_ctr G (cenv_sl lp H12) P no so bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Sco gl_P (fns_lp lp H12) (fns2_lp lp H12)
              (sq_calls lp H12 Hsq) Ob oo Sob hoo B SB A m t m' vr a (s_gv A m a H) (s_mesh A m a H) (s_k A m a H) (s_coll A m a H) Hev)).
   Qed.
 End LID.

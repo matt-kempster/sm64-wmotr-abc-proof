@@ -7,6 +7,31 @@
 (*              asked; no global but the two room counters changes          *)
 (*              (TailRun's pieces), so gSurfacesAllocated does not          *)
 (*   ter_words  the script commands the three terrain scripts reach         *)
+(*                                                                         *)
+(* PLAN for ter_ctr_row (not written yet).  Section BhvStep.dloop asks only *)
+(* cmd_row_op for each opcode and Hinv; use it with Qs = "in ter_states".   *)
+(*  INV st m: LInv; scr_ok, cmdtab_ok, both mesh_ok; tsa as at the start;   *)
+(*   word 0: begin_ok's facts; box / lid at word 4 on: collisionData = the  *)
+(*   mesh; and EITHER the counter is the start's (box / lid: Kc and the     *)
+(*   type halfword) OR st is END_LOOP and the counter is within dyn.        *)
+(*  INVx (after END_LOOP): LInv and the counter within dyn.                 *)
+(*  Rows 0 8 9 14 17 42 45: BhvStep's hd_* lemmas, not its row_* (those ask *)
+(*   Hinv_succ, false at LOAD_COLLISION_DATA); LinkWalk.dvm_inv takes LInv  *)
+(*   across PfrN and the field stores (ter_fields).  Row 12:                *)
+(*   row_call_native with native_keep from CtrBox.box_loop_ctr (Links, NR), *)
+(*   CtrLid (after the load: CtrBox.X3_links, X3_nr), LinkBox.ter_nat_ok    *)
+(*   and coinf_loop_ok; the V half is NR on RSL's [460, 500).               *)
+(*  Around: BhvStep.copyin, copyout, pre_ok, post_quiet (EnvSwap for the    *)
+(*   filler), ObjStep.x_gco, x_flg, x_call, gco_step.                       *)
+(* HYPOTHESES and their clauses:                                            *)
+(*   obj_w / lvl_w      linv_of, spool_ok, mesh_ok, scr_ok, cmdtab_ok       *)
+(*   surf_obj_ok        the closed node set (CtrClosed.cl_of): NOT new      *)
+(*   Pobjl              globals valid (ObjInv.sym_valid): NOT new           *)
+(*   NEW node24         ObjWorld.obj_w; its keeps are every store at bytes  *)
+(*                      0-1 of a slot                                       *)
+(*   NEW coll_set       ObjWorld.ter_ok, beside coll_pin; LcdKeep           *)
+(*   NEW pool block     spool_ok says P is above the globals, not that it   *)
+(*       valid          is a valid block (Kc.k_vP)                          *)
 (* ===================================================================== *)
 From Coq Require Import ZArith List Lia Bool String.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
@@ -25,7 +50,6 @@ Module LB := LinkBox.
 Module PR := PreKeep.
 Module PO := PostWalk.
 Module TR := TailRun.
-Set Default Timeout 25.
 Notation CEBS := (prog_comp_env BS.prog).
 
 (* ---------------------------------------------------------------------- *)
