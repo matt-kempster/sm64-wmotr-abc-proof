@@ -585,6 +585,8 @@ proofs/WMotRRequiresA/Unwired/HoldFrame.v
 proofs/WMotRRequiresA/Unwired/HoldSame.v
 proofs/WMotRRequiresA/Unwired/HoldBody.v
 proofs/WMotRRequiresA/Unwired/HoldClear.v
+proofs/WMotRRequiresA/Unwired/UnlWalk.v
+proofs/WMotRRequiresA/Unwired/HoldUnl.v
 proofs/WMotRRequiresA/Unwired/LidSurf.v
 proofs/WMotRRequiresA/StartTerrain.v
 proofs/WMotRRequiresA/RegRange.v

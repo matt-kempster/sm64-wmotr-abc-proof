@@ -65,15 +65,20 @@ Definition nod0 (v : view) : bool := negb (v_unl v) || forallb (fun l => negb (d
 Definition alive (v : view) : bool := forallb live (v_lids v).
 Definition tsoff (v : view) : bool := negb (v_unl v) || (Z.of_nat (length (v_lids v)) =? 0) || bitoff (v_time v) T_ACT.
 
-Definition with_lids (v : view) (ls : list lid) : view :=
-  {| v_unl := v_unl v; v_act := v_act v; v_st := v_st v; v_sx := v_sx v; v_sz := v_sz v; v_ox := v_ox v; v_oz := v_oz v;
-     v_time := v_time v; v_cut := v_cut v; v_ctm := v_ctm v; v_shot := v_shot v; v_obj := v_obj v; v_rec := v_rec v;
-     v_lids := ls; v_buds := v_buds v |}.
-Definition drop (v : view) : view := with_lids v (filter live (v_lids v)).
 Definition with_time (v : view) (t : Z) : view :=
   {| v_unl := v_unl v; v_act := v_act v; v_st := v_st v; v_sx := v_sx v; v_sz := v_sz v; v_ox := v_ox v; v_oz := v_oz v;
      v_time := t; v_cut := v_cut v; v_ctm := v_ctm v; v_shot := v_shot v; v_obj := v_obj v; v_rec := v_rec v;
      v_lids := v_lids v; v_buds := v_buds v |}.
+(* the view after the unload.  2026-12-26, REPAIRED: v_time and v_buds were
+   v's own.  FALSE: the unload ends with gTimeStopState &= ~1, and it frees an
+   inactive buddy too (H says nothing of the buddy's activeFlags) *)
+Definition drop (v : view) (t : Z) (bs : list bud) : view :=
+  {| v_unl := v_unl v; v_act := v_act v; v_st := v_st v; v_sx := v_sx v; v_sz := v_sz v; v_ox := v_ox v; v_oz := v_oz v;
+     v_time := t; v_cut := v_cut v; v_ctm := v_ctm v; v_shot := v_shot v; v_obj := v_obj v; v_rec := v_rec v;
+     v_lids := filter live (v_lids v); v_buds := bs |}.
+Definition dok (v : view) (t : Z) (bs : list bud) : Prop :=
+  Z.testbit t T_REQ = Z.testbit (v_time v) T_REQ /\ Z.testbit t T_ACT = Z.testbit (v_time v) T_ACT
+  /\ incl bs (v_buds v) /\ (length bs <= length (v_buds v))%nat.
 (* update_objects' last test: ACTIVE := ENABLED *)
 Definition t_end (t : Z) : Z := if Z.testbit t T_REQ then Z.lor t 64 else Z.ldiff t 64.
 Lemma t_end_req : forall t, Z.testbit (t_end t) T_REQ = Z.testbit t T_REQ.
@@ -93,15 +98,34 @@ Proof.
   - unfold held in Eh. repeat (apply andb_prop in Eh as [Eh ?]). apply bitoff_f. assumption.
   - pose proof (lid_box v l H I U Eh) as B. unfold box in B. repeat (apply andb_prop in B as [B ?]). exact (bitoff_f _ _ B).
 Qed.
-Lemma lid_ok_drop : forall v l ls, lid_ok (with_lids v ls) l = lid_ok v l.
-Proof. reflexivity. Qed.
-Lemma holdv_drop : forall v, holdv v = true -> holdv (drop v) = true.
+Lemma held_drop : forall v t bs, dok v t bs -> held v = true -> held (drop v t bs) = true.
 Proof.
-  intros v H. unfold holdv in *. repeat (apply andb_prop in H as [H ?]).
-  repeat (apply andb_true_intro; split); try assumption; cbn [v_lids drop with_lids].
+  intros v t bs (T1 & T2 & I & _) H. unfold held in *. cbn [v_time v_act v_st v_sx v_sz v_ox v_oz v_buds v_cut v_obj drop].
+  repeat (apply andb_prop in H as [H ?]). unfold bitoff in *. rewrite T1.
+  assert (Fb : forallb (fun b : bud => (b_a b =? 3) && (b_s b =? 1) && (b_r b =? 1)) bs = true).
+  2: { rewrite Fb. repeat match goal with K : ?a = true |- context [ ?a ] => rewrite K end. reflexivity. }
+  apply forallb_forall. intros b Ib. match goal with K : forallb _ (v_buds v) = true |- _ => exact (proj1 (forallb_forall _ _) K b (I b Ib)) end.
+Qed.
+Lemma lid_ok_drop : forall v t bs l, dok v t bs -> lid_ok v l = true -> lid_ok (drop v t bs) l = true.
+Proof.
+  intros v t bs l D H. pose proof D as (T1 & T2 & _). unfold lid_ok in *. change (v_unl (drop v t bs)) with (v_unl v).
+  destruct (v_unl v); [ | exact H ].
+  assert (Bx : box (drop v t bs) = box v) by (unfold box, bitoff; cbn [v_time v_ox drop]; rewrite T1, T2; reflexivity).
+  unfold d0, d2 in *. change (entry (drop v t bs)) with (entry v). change (cam (drop v t bs)) with (cam v). rewrite Bx.
+  apply orb_true_iff in H as [H | H]; apply orb_true_iff; [ left; exact H | right ].
+  apply andb_prop in H as [H1 H2]. rewrite (held_drop v t bs D H1). exact H2.
+Qed.
+Lemma holdv_drop : forall v t bs, dok v t bs -> holdv v = true -> holdv (drop v t bs) = true.
+Proof.
+  intros v t bs D H. pose proof D as (T1 & T2 & Ib & Lb). unfold holdv in *. repeat (apply andb_prop in H as [H ?]).
+  repeat (apply andb_true_intro; split); cbn [v_lids v_time v_buds v_act v_cut drop].
+  - exact H.
+  - rewrite T1. assumption.
+  - match goal with K : (Z.of_nat _ <=? 1) = true |- _ => apply Z.leb_le in K end. apply Z.leb_le. lia.
+  - apply forallb_forall. intros b I. match goal with K : forallb _ (v_buds v) = true |- _ => exact (proj1 (forallb_forall _ _) K b (Ib b I)) end.
   - apply forallb_forall. intros l I. apply filter_In in I as [I _].
     match goal with K : forallb at_start _ = true |- _ => exact (proj1 (forallb_forall _ _) K l I) end.
-  - apply forallb_forall. intros l I. apply filter_In in I as [I _]. unfold drop. rewrite lid_ok_drop.
+  - apply forallb_forall. intros l I. apply filter_In in I as [I _]. apply (lid_ok_drop v t bs l D).
     match goal with K : forallb (lid_ok v) _ = true |- _ => exact (proj1 (forallb_forall _ _) K l I) end.
 Qed.
 Lemma holdv_time : forall v, holdv v = true -> holdv (with_time v (t_end (v_time v))) = true.
@@ -259,7 +283,7 @@ Hypothesis Hnonterrain : step Sn0 Sn1 OLP._update_non_terrain_objects.
 Hypothesis Hunload : forall bf fd m0 vargs t m vr v,
   Genv.find_symbol G OLP._unload_deactivated_objects = Some bf -> Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd ->
   An m0 -> HH Sn1 m0 -> rd_view G m0 = Some v -> eval_funcall function_entry2 G m0 fd vargs t m vr ->
-  rd_view G m = Some (drop v) /\ LP.places G m /\ ds G m /\ (forall k, off_box G pool m0 k -> off_box G pool m k)
+  (exists t1 bs, dok v t1 bs /\ rd_view G m = Some (drop v t1 bs)) /\ LP.places G m /\ ds G m /\ (forall k, off_box G pool m0 k -> off_box G pool m k)
   /\ (forall k, r9 m0 k -> act0 m0 k -> r9 m k /\ act0 m k)
   /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s) /\ stat0 m.
 (* update_mario_platform writes gMarioPlatform only: NULL or the object of a
@@ -301,11 +325,12 @@ Proof.
 Qed.
 
 (* ---- 5. the two steps that are proved here ---- *)
-Lemma gate_drop : forall v, gate (drop v) = true -> gate v = true.
+Lemma gate_drop : forall v t bs, dok v t bs -> gate (drop v t bs) = true -> gate v = true.
 Proof.
-  intros v H. unfold gate in *. cbn [v_ox v_oz v_unl v_lids drop with_lids] in H. apply orb_true_iff in H as [H | H]; apply orb_true_iff; [ left; exact H | right ].
-  apply andb_prop in H as [H1 H2]. change (entry (drop v)) with (entry v) in H1. rewrite H1. cbn [andb].
-  apply existsb_exists in H2 as (l & I & D). apply existsb_exists. exists l. apply filter_In in I as [I _]. exact (conj I D).
+  intros v t bs (T1 & T2 & _) H. unfold gate in *. cbn [v_ox v_oz v_unl v_lids drop] in H. apply orb_true_iff in H as [H | H]; apply orb_true_iff; [ left; exact H | right ].
+  apply andb_prop in H as [H1 H2]. change (entry (drop v t bs)) with (entry v) in H1. rewrite H1. cbn [andb].
+  apply existsb_exists in H2 as (l & I & X). apply existsb_exists. exists l. apply filter_In in I as [I _]. split; [ exact I | ].
+  unfold d0, box, bitoff in *. cbn [v_time v_ox drop] in X. rewrite T1, T2 in X. exact X.
 Qed.
 Lemma an_ow : forall m, An m -> OW.obj_w G bm m.
 Proof. intros m H. exact (proj2 (proj2 (proj2 (proj2 (proj2 H))))). Qed.
@@ -315,28 +340,30 @@ Proof. intros m (a & b & c & d & _ & e). exact (conj a (conj b (conj c (conj d e
 Lemma unload_hold : step Sn1 Su OLP._unload_deactivated_objects.
 Proof.
   intros bf fd m0 vargs t m vr S F (HA & HB) E. pose proof HB as HB0. destruct HB as (Hc & (v & V & W) & Hs). cbn [AA] in HA.
-  destruct (Hunload bf fd m0 vargs t m vr v S F HA HB0 V E) as (V' & P' & D' & O' & R' & Q' & T').
+  destruct (Hunload bf fd m0 vargs t m vr v S F HA HB0 V E) as ((t1 & bs & Dk & V') & P' & D' & O' & R' & Q' & T'). set (w := drop v t1 bs) in *. pose proof Dk as (T1 & T2 & _).
   pose proof Hc as ((Hh & _) & _). pose proof Hh as (_ & v1 & pl & V1 & Sp1 & Hv & Of). rewrite V in V1. injection V1 as <-.
   rewrite Hp in Sp1. injection Sp1 as <-. apply andb_prop in W as [W N].
-  assert (AL : alive (drop v) = true).
+  assert (AL : alive w = true).
   { apply forallb_forall. intros l I. apply filter_In in I as [_ I]. exact I. }
   split; [ split; [ split; [ | exact P' ] | exact T' ] | split; [ | split ] ].
-  - split; [ exact D' | ]. exists (drop v), pool. split; [ exact V' | split; [ exact Hp | split; [ exact (holdv_drop v Hv) | ] ] ].
-    intros l I U Hd. apply filter_In in I as [I _]. exact (O' _ (Of l I U Hd)).
-  - exists (drop v). split; [ exact V' | ]. rewrite AL. cbn [andb]. apply andb_true_intro. split.
-    + unfold weq in *. destruct (gate (drop v)) eqn:Ga; [ | reflexivity ]. rewrite (gate_drop v Ga) in W. exact W.
-    + unfold nod0 in *. change (v_unl (drop v)) with (v_unl v). destruct (v_unl v); [ | reflexivity ]. cbn [negb orb] in *.
-      apply forallb_forall. intros l I. apply filter_In in I as [I _]. exact (proj1 (forallb_forall _ _) N l I).
+  - split; [ exact D' | ]. exists w, pool. split; [ exact V' | split; [ exact Hp | split; [ exact (holdv_drop v t1 bs Dk Hv) | ] ] ].
+    intros l I U Hd. apply filter_In in I as [I _]. refine (O' _ (Of l I U _)). destruct (held v) eqn:Eh; [ | reflexivity ].
+    unfold w in Hd. rewrite (held_drop v t1 bs Dk Eh) in Hd. discriminate Hd.
+  - exists w. split; [ exact V' | ]. rewrite AL. cbn [andb]. apply andb_true_intro. split.
+    + unfold weq in *. destruct (gate w) eqn:Ga; [ | reflexivity ]. rewrite (gate_drop v t1 bs Dk Ga) in W. exact W.
+    + unfold nod0 in *. change (v_unl w) with (v_unl v). destruct (v_unl v); [ | reflexivity ]. cbn [negb orb] in *.
+      apply forallb_forall. intros l I. apply filter_In in I as [I _]. pose proof (proj1 (forallb_forall _ _) N l I) as N1. cbv beta in N1.
+      unfold d0, box, bitoff in *. change (v_time w) with t1. rewrite T1, T2. exact N1.
   - destruct (alive v) eqn:Al.
     + left. intros s x Os Ox. destruct (Q' s Os) as (Os0 & Es). rewrite Es in Ox. destruct (Hs s x Os0 Ox) as [-> | (k & Hk & -> & Rk & [Ak | (v2 & l & V2 & I & _ & Dl)])];
         [ left; reflexivity | right; exists k; destruct (R' k Rk Ak); auto 6 | ].
       rewrite V in V2. injection V2 as <-. rewrite (proj1 (forallb_forall _ _) Al l I) in Dl. discriminate Dl.
-    + right. exists (drop v). split; [ exact V' | ].
+    + right. exists w. split; [ exact V' | ].
       assert (X : exists l, In l (v_lids v) /\ live l = false).
       { unfold alive in Al. clear -Al. induction (v_lids v) as [| l r IH]; [ discriminate Al | ]. cbn [forallb] in Al. destruct (live l) eqn:L.
         - destruct (IH Al) as (l' & I & D). exists l'. split; [ right; exact I | exact D ].
         - exists l. split; [ left; reflexivity | exact L ]. }
-      destruct X as (l & I & D). unfold bitoff. change (v_time (drop v)) with (v_time v). rewrite (hold_T1 G m0 v l Hh V I D). reflexivity.
+      destruct X as (l & I & D). unfold bitoff. change (v_time w) with t1. rewrite T1, (hold_T1 G m0 v l Hh V I D). reflexivity.
   - exists m0. split; [ exists bf, fd, vargs, t, m, vr | split; [ exact Hc | split; [ exact Hs | split; [ intros k Rk Ak; exact (proj1 (R' k Rk Ak)) | exact Q' ] ] ] ].
     exact (conj S (conj F (conj (an_pc _ HA) (conj E (LidUnl.FK_refl _ _ _))))).
 Qed.
