@@ -54,9 +54,12 @@ Ltac sinr Sn := intros ? _; evs; stps; let b0 := fresh "b0" in let Eb := fresh "
   repeat (apply bop_ptrn; [ first [ left; eexists; reflexivity | right; reflexivity ] | intros ? ]); evs;
   let w := fresh "w" in let Lw := fresh "Lw" in intros w Lw;
   let f := fresh "f" in let Bf := fresh "Bf" in destruct (proj1 (proj2 (Sn _ Eb)) _ _ Lw) as (f & -> & Bf); clear Lw; evs.
-Ltac gk := repeat (first [ stp | gl | ldk | fop | (split; [ reflexivity | ]) | stk ]; rewrite ?add_repr; cbn [Z.add]; evs).
+Ltac gk := repeat (first [ stp | progress (unfold vK at 1; evs) | gl | ldk | fop | (split; [ reflexivity | ]) | stk ]; rewrite ?add_repr; cbn [Z.add]; evs).
 
-Ltac gu := repeat (first [ stp | gl | ldk | ldu | fop | (split; [ reflexivity | ]) | stk | progress anyv ]; rewrite ?add_repr; cbn [Z.add]; evs).
+(* a sine whose value is not looked at *)
+Ltac sny := let b0 := fresh "b0" in intros b0 _; apply cst_any; intros ?; apply bop_any; intros ?;
+  repeat (apply bop_ptrn; [ first [ left; eexists; reflexivity | right; reflexivity ] | intros ? ]).
+Ltac gu := repeat (first [ stp | progress (unfold vK at 1; evs) | gl | sny | ldk | ldu | fop | (split; [ reflexivity | ]) | stk | progress anyv ]; rewrite ?add_repr; cbn [Z.add]; evs).
 Local Transparent Float32.cmp Float32.compare.
 Lemma ge0 : forall f hi lo, Float32.cmp Clt f (Float32.of_bits (Int.repr 0)) = false -> fin lo hi f -> 0 <= hi -> fin 0 hi f.
 Proof.
@@ -136,7 +139,7 @@ Theorem mfg_run : forall m t m' vr x c d z, -20000 <= x <= 20000 -> -30000 <= c 
   cel m Ob (oo + 184) 0 0 -> cel m Ob (oo + 176) 0 30 -> cel m Ob (oo + 228) (-8) 0 ->
   eval_funcall function_entry2 ge m (Internal OH.f_cur_obj_move_using_fvel_and_gravity) [] t m' vr ->
   fr (RG P3) m m' /\ cel m' Ob (oo + 160) x (x + 1) /\ cel m' Ob (oo + 164) (c - 8) (d + 30) /\ cel m' Ob (oo + 168) z (z + 1)
-    /\ cel m' Ob (oo + 176) (-8) 30.
+    /\ cel m' Ob (oo + 176) (-8) 30 /\ fr (RG (fun d => Pv d \/ Pm d)) m m'.
 Proof.
   intros m t m' vr x c d z Hx Hc Hd Hz Lc Sn B0 B1 B2 Bf Bv Bg H. fstart OH.f_cur_obj_move_using_fvel_and_gravity.
   stps. callee Fvel m1 EV1. destruct (vel_run _ _ _ _ Lc Sn Bf EV1) as (F1 & V0 & V2). evs.
@@ -145,7 +148,10 @@ Proof.
   { intros a lo hi Ha. apply (cel_fr _ _ _ _ _ _ F1). unfold Pv. intros. lia. }
   destruct (mvg_run _ _ _ _ x c d z Hx Hc Hd Hz (cur_fr _ _ _ F1 Lc) (Cl 160 _ _ ltac:(auto) B0) (Cl 164 _ _ ltac:(auto) B1) (Cl 168 _ _ ltac:(auto) B2)
     V0 V2 (Cl 176 _ _ ltac:(auto) Bv) (Cl 228 _ _ ltac:(auto 6) Bg) EV2) as (F2 & R).
-  split; [ | exact R ]. eapply fr_trans; [ refine (fr_impl _ _ _ _ _ F1) | refine (fr_impl _ _ _ _ _ F2) ]; intros b i _ (E & K); (split; [ exact E | unfold Pv, Pm, P3 in *; lia ]).
+  assert (Fc : fr (RG (fun d => Pv d \/ Pm d)) m m2).
+  { eapply fr_trans; [ refine (fr_impl _ _ _ _ _ F1) | refine (fr_impl _ _ _ _ _ F2) ]; intros b i _ (E & K); (split; [ exact E | tauto ]). }
+  destruct R as (R1 & R2' & R3 & R4). split; [ | exact (conj R1 (conj R2' (conj R3 (conj R4 Fc)))) ].
+  refine (fr_impl _ _ _ _ _ Fc). intros b i _ (E & K). split; [ exact E | unfold Pv, Pm, P3 in *; lia ].
 Qed.
 
 (* one update of the hit box: x and z stay; y moves by -8 .. 30 *)
@@ -159,18 +165,34 @@ Theorem act3_run : forall m t0 m' vr x c d z t, -20000 <= x <= 20000 -> -30000 <
     /\ cel m' Ob (oo + 184) 0 0 /\ cel m' Ob (oo + 176) 0 30 /\ cel m' Ob (oo + 228) (-8) 0.
 Proof.
   intros m t0 m' vr x c d z t Hx Hc Hd Hz (Lc & La & Lt) Ht Sn B0 B1 B2 Bf Bv Bg H.
+  assert (Sco' : Genv.find_symbol ge BA._gCurrentObject = Some bco) by exact Sco.
   fstartv BA.f_exclamation_box_act_3.
   match goal with A : Mem.alloc m 0 _ = (?ma, ?bl) |- _ => rename A into Al, ma into ma0, bl into b end.
   assert (AK : forall ch b' q v, Mem.load ch m b' q = Some v -> Mem.load ch ma0 b' q = Some v) by (intros; eapply alloc_keep; eassumption).
   assert (AC : forall q lo hi, cel m Ob q lo hi -> cel ma0 Ob q lo hi) by (intros q lo hi (f & L & B); exists f; auto).
   assert (Nb1 : Ob <> b) by (intros E; apply load_valid in La; rewrite E in La; exact (Mem.fresh_block_alloc _ _ _ _ _ Al La)).
   assert (Nb2 : bco <> b) by (intros E; apply load_valid in Lc; rewrite E in Lc; exact (Mem.fresh_block_alloc _ _ _ _ _ Al Lc)).
-  apply wp_mid with (R := fun _ _ mm => fr (RG P3) ma0 mm /\ at_lid Ob bco oo mm (if t =? 7 then 4 else 3) t
-    /\ cel mm Ob (oo + 160) x (x + 1) /\ cel mm Ob (oo + 164) (c - 8) (d + 30) /\ cel mm Ob (oo + 168) z (z + 1)
-    /\ cel mm Ob (oo + 184) 0 0 /\ cel mm Ob (oo + 176) 0 30 /\ cel mm Ob (oo + 228) (-8) 0).
-  { stps. callee Fmfg m2 EV2.
-    destruct (mfg_run _ _ _ _ x c d z Hx Hc Hd Hz (AK _ _ _ _ Lc) (sine_alloc ge _ _ _ _ Al Sn) (AC _ _ _ B0) (AC _ _ _ B1) (AC _ _ _ B2) (AC _ _ _ Bf) (AC _ _ _ Bv) (AC _ _ _ Bg) EV2)
-      as (F & (f0 & L0 & C0) & (f1 & L1 & C1) & (f2 & L2 & C2) & (g & Lg & Cg)). evs. cbn beta.
-    match goal with |- ?G => idtac G end.
-Abort.
+  stps. callee Fmfg m2 EV2.
+  destruct (mfg_run _ _ _ _ x c d z Hx Hc Hd Hz (AK _ _ _ _ Lc) (sine_alloc ge _ _ _ _ Al Sn) (AC _ _ _ B0) (AC _ _ _ B1) (AC _ _ _ B2) (AC _ _ _ Bf) (AC _ _ _ Bv) (AC _ _ _ Bg) EV2)
+    as (F & (f0 & L0 & C0) & (f1 & L1 & C1) & (f2 & L2 & C2) & (g & Lg & Cg) & F0).
+  assert (Mk : forall ch a v, a = 184 \/ a = 228 \/ a = 332 \/ a = 340 -> size_chunk ch = 4 -> Mem.load ch m Ob (oo + a) = Some v -> Mem.load ch m2 Ob (oo + a) = Some v).
+  { intros ch a v Ha Sz L. apply (ld_fr _ _ _ _ _ _ F0); [ rewrite Sz; unfold Pv, Pm; intros; lia | exact (AK _ _ _ _ L) ]. }
+  destruct Bf as (fv & Lf & Cf). destruct Bg as (gr & Lr & Cr).
+  apply Mk in Lf; [ | lia | reflexivity ]. apply Mk in Lr; [ | lia | reflexivity ]. apply Mk in La; [ | lia | reflexivity ]. apply Mk in Lt; [ | lia | reflexivity ].
+  apply (AK Mint32) in Lc. apply (cur_fr _ _ _ F) in Lc. apply (sine_alloc ge _ _ _ _ Al) in Sn. apply (sin_fr _ _ _ F) in Sn.
+  clear Mk F0 B0 B1 B2 Bv EV2 AC. evs. gk.
+  intros vb Ev. change (Some (Val.of_bool (Float32.cmp Clt g (Float32.of_bits (Int.repr 0)))) = Some vb) in Ev.
+  destruct (Float32.cmp Clt g _) eqn:Cz; injection Ev as <-; unfold Val.of_bool, Vtrue, Vfalse; evs; gu.
+  all: rewrite ?eq_repr by lia; destruct (t =? 7) eqn:E7; gu.
+  all: unfold Post; evs; intros mf Fr; rewrite ?E7; unfold blocks_of_env, block_of_binding in Fr; cbn [PTree.elements] in Fr.
+  all: match type of Fr with Mem.free_list ?mm _ = _ => match goal with Ff : fr _ ?mz mm |- _ => change (Mem.free_list mm [(b, 0, sizeof ge (tarray tuchar 4))] = Some mf) in Fr;
+    assert (FF : fr (RG P3) m mf) by (refine (fr_local _ _ _ _ _ _ _ Al _ Fr); refine (fr_impl _ _ _ _ _ Ff); intros; left; assumption);
+    assert (KF : forall ch b' q v, b' <> b -> Mem.load ch mm b' q = Some v -> Mem.load ch mf b' q = Some v)
+      by (intros ch b' q v' Nb Lq; cbn [Mem.free_list] in Fr; destruct (Mem.free mm b 0 _) as [mg|] eqn:Eg; [ | discriminate Fr ]; injection Fr as <-;
+          rewrite (Mem.load_free _ _ _ _ _ Eg) by (left; exact Nb); exact Lq) end end.
+  all: split; [ exact FF | ].
+  all: split; [ split; [ | split ]; apply KF; try assumption; kept | ].
+  all: repeat split; eexists; (split; [ apply KF; [ exact Nb1 | kept ] | first [ assumption | exact fz | (apply (fin_le 0 0); [ lia | lia | exact fz ])
+    | eapply ge0; [ eassumption | eassumption | lia ] ] ]).
+Qed.
 End B.
