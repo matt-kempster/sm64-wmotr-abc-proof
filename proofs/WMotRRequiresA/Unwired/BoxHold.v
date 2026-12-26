@@ -139,8 +139,11 @@ Hypothesis gv : forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m
 Hypothesis PBv : Mem.valid_block m0 PB.
 Definition rooms1 : list ident := OLP._gObjectPool :: BS._gCurBhvCommand :: rooms.
 Definition quiet (F : reg) : Prop := forall b z, F b z -> b <> PB /\ forall id, Genv.find_symbol G id = Some b -> In id rooms1.
+(* own-slot steps before the native: off the links, the graph node's first
+   words, the second parameter byte (324) and the behavior *)
+Definition Ow : reg := fun b q => b = bcc \/ Rgs pool k0 (fun d => 16 <= d < 608 /\ ~ 96 <= d < 104 /\ ~ 324 <= d < 328 /\ ~ 524 <= d < 528) b q.
 Variables GLs GLx : mem -> Prop.
-Hypothesis Gss : forall F m m', quiet F -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> fr F m m' -> GLs m -> GLs m' /\ SD m m'.
+Hypothesis Gss : forall m m', Ple (Mem.nextblock m0) (Mem.nextblock m) -> fr Ow m m' -> GLs m -> GLs m' /\ SD m m'.
 Hypothesis Gxx : forall F m m', quiet F -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> fr F m m' -> GLx m -> GLx m' /\ SD m m'.
 Definition MS (m : mem) : Prop := Mem.load Mint32 m pool (oo + 536) = Some (Vptr BB Ptrofs.zero).
 (* what one run of the loop native from action a at timer t gives *)
@@ -156,8 +159,6 @@ Record PRE (H : Prop) (a t : Z) (m : mem) : Prop := {
 Hypothesis Nat : forall m t0 m' vr a t, 0 <= a <= 5 -> 0 <= t <= Int.max_signed -> PRE True a t m -> MS m ->
   eval_funcall function_entry2 G m (Internal BA.f_bhv_exclamation_box_loop) [] t0 m' vr -> NP a t m m'.
 
-(* own-slot steps before the native *)
-Definition Ow : reg := fun b q => b = bcc \/ Rgs pool k0 (fun d => 0 <= d < 608 /\ ~ 96 <= d < 104 /\ ~ 524 <= d < 528) b q.
 Lemma bcc_pool : bcc <> pool. Proof. ne Hcc Hp. Qed.
 Lemma qu_ow : quiet Ow.
 Proof.
@@ -202,7 +203,7 @@ Proof. intros F D m m' R N. apply (LU.kd_fr D F m m' R). intros d Hd Q. apply (N
 (* one own step: F inside Ow; the caller redoes the two cell halves *)
 Lemma pre_ow : forall (H H' : Prop) a t m m', fr Ow m m' -> PRE H a t m -> Ac a a t m' -> Cb H' a t m' -> PRE H' a t m'.
 Proof.
-  intros H H' a t m m' R [P1 P2 P3 P4 P5 _ _] A C. pose proof (ow_hk m m' R P2) as K. destruct (Gss Ow m m' qu_ow P1 R P5) as (G1 & S1).
+  intros H H' a t m m' R [P1 P2 P3 P4 P5 _ _] A C. pose proof (ow_hk m m' R P2) as K. destruct (Gss m m' P1 R P5) as (G1 & S1).
   constructor; [ exact (Ple_trans _ _ _ P1 (proj1 R)) | exact (hk_t _ _ _ _ _ _ _ _ _ P2 K) | exact (sd_tr _ _ _ P3 S1) | | exact G1 | exact A | exact C ].
   apply (bw_ow m m' K); [ | | exact P4 ].
   - apply (fr_keep _ _ _ _ _ _ _ R (bw_o _ _ _ _ _ P4)). intros i _ [E | (E & _)]; revert E; [ ne Hco Hcc | ne Hco Hp ].
@@ -263,7 +264,7 @@ Proof.
     | exact (p_bw _ _ _ _ (proj1 (proj2 H))) | exact (p_bw _ _ _ _ (proj1 H)) ] | ]). destruct H.
 Qed.
 (* a store of four bytes of the slot *)
-Lemma st_ow : forall ch d v m m1, Mem.store ch m pool (oo + d) v = Some m1 -> size_chunk ch = 4 -> 104 <= d <= 604 -> d + 4 <= 524 \/ 528 <= d -> fr Ow m m1.
+Lemma st_ow : forall ch d v m m1, Mem.store ch m pool (oo + d) v = Some m1 -> size_chunk ch = 4 -> 104 <= d <= 604 -> d + 4 <= 324 \/ 328 <= d /\ d + 4 <= 524 \/ 528 <= d -> fr Ow m m1.
 Proof. intros ch d v m m1 S E D1 D2. apply (fr_store _ _ _ _ _ _ _ S). rewrite E. intros i Hi. right. split; [ reflexivity | lia ]. Qed.
 Lemma st_kd : forall ch d v m m1 (D : Z -> Prop), Mem.store ch m pool (oo + d) v = Some m1 -> size_chunk ch = 4 -> (forall i, D i -> ~ d <= i < d + 4) -> KD D m m1.
 Proof.
@@ -511,7 +512,7 @@ Hypothesis Ir : In k0 (nth 9 rs []).
 Hypothesis gv : forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m0 b.
 Hypothesis PBv : Mem.valid_block m0 PB.
 Variables GLs GLx : mem -> Prop.
-Hypothesis Gss : forall F m m', quiet lp PB F -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> fr F m m' -> GLs m -> GLs m' /\ SDk lp pool k0 m m'.
+Hypothesis Gss : forall m m', Ple (Mem.nextblock m0) (Mem.nextblock m) -> fr (Ow pool bcc k0) m m' -> GLs m -> GLs m' /\ SDk lp pool k0 m m'.
 Hypothesis Gxx : forall F m m', quiet lp PB F -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> fr F m m' -> GLx m -> GLx m' /\ SDk lp pool k0 m m'.
 Hypothesis Nat : forall x y z, In (x, y, z) box_xyz -> forall m t0 m' vr a t, 0 <= a <= 5 -> 0 <= t <= Int.max_signed ->
   PRE lp pool la bco PB k0 rs x y z m0 GLs True a t m -> MS pool BB k0 m ->
