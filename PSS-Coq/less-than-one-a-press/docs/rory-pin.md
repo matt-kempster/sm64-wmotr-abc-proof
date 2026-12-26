@@ -109,6 +109,12 @@ Varying initial X and Z independently from −48 to +48 in steps of six gives 28
 
 **What to test next.** For floor 982, change the approach before 1193 so that Mario can leave the road moving west and downhill together. Check both velocity components, the sign of forward speed and the action before investing in the finish. For the short catch, look for a different first bounce or a way onto a lower floor. The five observed bounces on 1417 missed too, but the proof for 1585 leaves 1417 open.
 
+## Different departures and a different bounce
+
+* [Before 1193](../instrumentation/fast-reset/west1193_rory.md), the 3602 stick (−23, −118) improves the controller drop to +304.364. Its Z velocity is still +279.928. Ordinary turns on 1193 and 1188 always have that uphill sign for the tested incoming quadrant and reflection rules. The calculator allows a third turn on 894 or 1690 to correct it. Contact is unverified.
+* [From the upper road](../instrumentation/fast-reset/upperfast.md), the controller landing on 1541 improves from +52.533 to +68.083. It stays grounded on the tested follow-ups. Earlier B on 505 and Z on 518 start freefall at +95.234, overshoot the corner and land on 895. A detour reaches 1023 at +102.335.
+* [Floor 1417 and the higher rails](../instrumentation/fast-reset/rory-bounces.md) were tested from two supplied launches. 1417 shares the exact plane of 1585. All 1,648 tested follow-ups crossed to 1585 immediately. The higher rails allowed freefall over the void or caused knockback. The new finite geometry calculation is independent of Rocq.
+
 ## Reproduction
 
 The supplied JP movie and edited state belong to Rory Coughlan. Kieran’s opening supplies the ordinary PSS inputs. The user’s recordings, game data and native traces stay local. Mupen64-RR warned about the C.EQ.S comparison setting. The native runs reached the recorded pickup with A and wrote all 457 observations. The separate JP Wafel runs check the actions and events in a different game context. Their positions can differ slightly, for example by about 0.10 horizontal units at the reference ground pound. The alternate finishes are Wafel results.
