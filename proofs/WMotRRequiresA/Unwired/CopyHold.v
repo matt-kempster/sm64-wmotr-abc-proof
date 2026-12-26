@@ -183,7 +183,7 @@ Proof.
     split; [ reflexivity | ]. apply Ptrofs.unsigned_repr. unfold OW.NSLOT, OW.OSZ in *. num. }
   assert (PO : forall k c ch, 0 <= k < OW.NSLOT -> o <> k * OW.OSZ -> 0 <= c /\ c + size_chunk ch <= 608 -> same m m' ch pool (k * OW.OSZ + c)).
   { intros k c ch R N (C1 & C2). apply (fr_load _ _ _ _ _ _ F (GB _ _ Hp)). intros i I (_ & J). unfold OW.OSZ in *. lia. }
-  split.
+  split; [ split | ].
   - intros id b ch z I S. apply NP; [ | exact (GB id b S) ]. apply (sym_ne ge id OLP._gObjectPool b pool); [ | exact S | exact Hp ].
     intros ->. assert (X : existsb (Pos.eqb OLP._gObjectPool) hk_ids = true) by (apply existsb_exists; eexists; split; [ exact I | apply Pos.eqb_refl ]).
     vm_compute in X. discriminate X.
@@ -191,10 +191,10 @@ Proof.
   - intros bc b w S L. destruct (O1 bc b w S L). apply NP; assumption.
   - intros p mo k d ch Q R N I. destruct (MS p mo Q) as (-> & E). rewrite E in N. apply (PO k d ch R N). clear -I. unfold slot_cells in I. cbn [In] in I.
     repeat (destruct I as [I | I]; [ injection I as <- <-; vm_compute; split; discriminate | ]). destruct I.
-  - intros p mo k Q R N _. destruct (MS p mo Q) as (-> & E). rewrite E in N. apply (PO k O_INTST Mint32 R N). vm_compute. split; discriminate.
   - intros p mo Q. destruct (MS p mo Q) as (-> & E). rewrite E. apply (fr_load _ _ _ _ _ _ F (GB _ _ Hp)). intros i I (_ & J). unfold O_HRAD in I. cbn [size_chunk] in I. lia.
   - intros hd b w d P N _. destruct (O2 hd b w P N). apply NP; assumption.
   - intros hd b w ch d P N _ _. destruct (O3 hd b w P N). apply NP; assumption.
+  - intros p mo k Q R N _. destruct (MS p mo Q) as (-> & E). rewrite E in N. apply (PO k O_INTST Mint32 R N). vm_compute. split; discriminate.
 Qed.
 
 Theorem copy_hold : forall m v t m' vr, hold ge m -> rd_view ge m = Some v -> apart ge m -> off_pool m ->
