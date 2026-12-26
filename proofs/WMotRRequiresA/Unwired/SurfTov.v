@@ -56,8 +56,8 @@ Definition built (m : mem) (c : Z -> Z) : Prop :=
 Lemma built_keep : forall F m m' c, fr F m m' -> (forall z, oo + 80 <= z < oo + 84 \/ oo + 540 <= z < oo + 604 -> ~ F Ob z) -> built m c -> built m' c.
 Proof using Type.
   intros F m m' c H N (tb & to & A & MA). exists tb, to. split.
-  - apply (fr_keep _ _ _ _ _ _ _ H A). cbn [size_chunk]. intros i Hi. apply N. lia.
-  - apply (mat_keep _ _ _ _ _ _ _ H MA). intros i Hi. apply N. lia.
+  - apply (fr_keep _ _ _ _ _ _ _ H A). cbn [size_chunk]. intros i Hi. apply N. clear - Hi. lia.
+  - apply (mat_keep _ _ _ _ _ _ _ H MA). intros i Hi. apply N. clear - Hi. lia.
 Qed.
 
 Theorem transform_run : forall m t m' vr V C B O len sh nv s c,

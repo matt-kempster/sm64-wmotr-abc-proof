@@ -281,7 +281,7 @@ Proof.
     - rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact LCm | left; congruence ]. }
   clear S1 m1. intros o Lx m1 (-> & S1). forget. clear Lx.
   (* load, or not *)
-  apply wp_mid with (R := fun o L mm => o = Out_normal /\ (fr Bq m mm \/ (OW.tsa ge m = false /\ exists n' a', a' <= a + nt /\ Gr BX m mm n n' a a' obj c))).
+  apply wp_mid with (R := fun o L mm => o = Out_normal /\ (fr Bq m mm \/ (OW.tsa ge m = false /\ exists n' a', a' <= a + nt /\ Gr BX m mm n n' a a' obj c /\ built Ob oo mm c))).
   { apply wp_mid with (R := fun o L mm => o = Out_normal /\ mm = m1 /\ (OW.tsa ge m = true -> lsub [(SL._t'3, Vint (Int.repr 0))] L)).
     { destruct (OW.tsa ge m) eqn:TS.
       - unfold OW.tsa in TS. change surface_load._gTimeStopState with SL._gTimeStopState in TS.
@@ -397,7 +397,7 @@ Proof.
     + eapply fr_impl; [ | exact Fl2 ]. intros b z _ I. right. intros Vv. exact (Lcn b z Vv I).
   - destruct (EL Ts) as (LS & _). pose proof (ApX0 (l_vP _ _ _ _ _ _ _ _ _ _ _ _ _ LS)) as ApX.
     right. split; [ exact Ts | exists n', a'; split; [ exact Ha' | split ] ].
-    2: { eapply built_keep; [ exact Fl2 | intros z _ I; unfold Lc in I; destruct I as [I | [I | I]]; congruence | ].
+    2: { eapply built_keep; [ exact Fl2 | intros z _ I; exact (Lcn Ob z VO I) | ].
          eapply built_keep; [ exact Fz | | exact BT' ]. intros z Hz [(_ & Q) | (_ & Q)]; lia. }
     pose proof (g_n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') as Gn1. pose proof (g_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') as Ga1.
     pose proof (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') as Ls1. destruct (P19 _ _ Ga1 Ha' Gn1) as (Q1 & Q2 & Hn3).
@@ -445,7 +445,7 @@ Proof.
         | split; [ exact (ne_sym ge _ _ _ _ Sts Ssa eq_refl) | exact (ne_sym ge _ _ _ _ Sts Sdp eq_refl) ] ] ].
     - assert (E : bts <> Ob) by exact (ne_sym ge _ _ _ _ Sts Sob eq_refl). destruct I as [[(E1 & _) | (E1 & _)] | [(E1 & _) | (E1 & _)]]; exact (E E1). }
   assert (G : exists n' a', a' <= a + (if OW.tsa ge m then 0 else nt) /\ Gr Sl m m' n n' a a' (Vptr Ob (Ptrofs.repr oo)) c).
-  { destruct R as [Fm | (-> & R)]; [ | exact R ]. exists n, a. split; [ destruct (OW.tsa ge m); lia | ].
+  { destruct R as [Fm | (-> & R)]; [ | destruct R as (n1 & a1 & R1 & R2 & _); exists n1, a1; exact (conj R1 R2) ]. exists n, a. split; [ destruct (OW.tsa ge m); lia | ].
     apply (grew_quiet ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp lo Sl m m' n a _ c Hn1 sl_apart LS).
     eapply fr_impl; [ | exact Fm ]. intros b z _ I. left. exact I. }
   destruct G as (n' & a' & Ha' & G). exists n', a'.
