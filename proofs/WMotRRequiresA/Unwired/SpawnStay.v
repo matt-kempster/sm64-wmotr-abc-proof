@@ -140,19 +140,22 @@ Proof.
     match type of H with sem_binary_operation _ _ (Vptr bs ?oo) _ (Vint ?i) _ _ = _ =>
       change (Some (Vptr bs (Ptrofs.add oo (Ptrofs.mul (Ptrofs.repr 4) (ptrofs_of_int Signed i)))) = Some (Vptr b o')) in H end; congruence.
 Qed.
-Lemma tab_ev : forall le m v, eval_expr ge empty_env le m TAB v -> v = Vptr bs Ptrofs.zero.
+Section SE.
+Variable e : env.
+Hypothesis He : e ! mario._gSineTable = None.
+Lemma tab_ev : forall le m v, eval_expr ge e le m TAB v -> v = Vptr bs Ptrofs.zero.
 Proof.
   intros le m v H. inv H. match goal with K : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv K end;
-    [ match goal with K : empty_env ! _ = _ |- _ => rewrite PTree.gempty in K; discriminate K end | ].
+    [ match goal with K : e ! _ = _ |- _ => rewrite He in K; discriminate K end | ].
   match goal with K : deref_loc _ _ _ _ _ _ |- _ => inv K end; try match goal with K : access_mode _ = _ |- _ => discriminate K end. congruence.
 Qed.
-Lemma sin_get : forall x A I (Q : post) L m,
+Lemma sin_get_e : forall x A I (Q : post) L m,
   A = TAB \/ (exists c, A = Ebinop Oadd TAB (Econst_int c tint) (tptr tfloat)) -> typeof I = tint ->
   (forall v z, Mem.load Mfloat32 m bs z = Some v -> Q Out_normal (up x v L) m) ->
-  wp ge empty_env (Sset x (Ederef (Ebinop Oadd A I (tptr tfloat)) tfloat)) Q L m.
+  wp ge e (Sset x (Ederef (Ebinop Oadd A I (tptr tfloat)) tfloat)) Q L m.
 Proof.
   intros x A I Q L m HA TI H le t le' m' out Ag Y. inv Y. eexists. split; [ apply agree_up; exact Ag | ].
-  assert (AV : forall w, eval_expr ge empty_env le m' A w -> exists o, w = Vptr bs o \/ forall b' o', w <> Vptr b' o').
+  assert (AV : forall w, eval_expr ge e le m' A w -> exists o, w = Vptr bs o \/ forall b' o', w <> Vptr b' o').
   { intros w Ew. destruct HA as [-> | (c & ->)]; [ rewrite (tab_ev _ _ _ Ew); eauto | ].
     inv Ew; [ | match goal with K : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv K end ].
     match goal with K : eval_expr _ _ _ _ TAB _ |- _ => apply tab_ev in K; subst end.
@@ -171,6 +174,8 @@ Proof.
     inv D; match goal with K : access_mode _ = _ |- _ => try discriminate K; injection K as <- end end.
   match goal with K : Mem.loadv _ _ _ = _ |- _ => cbn [Mem.loadv] in K; exact (H _ _ K) end.
 Qed.
+End SE.
+Definition sin_get := sin_get_e empty_env (PTree.gempty _ _).
 
 Definition Fv : reg := fun b z => b = bm /\ (72 <= z < 76 \/ 80 <= z < 96).
 Ltac gt d := eapply (get_g ge empty_env bm mario._m _ d); [ intros ? ? ? ? ? ?; eapply (ms_lv ge Hcm empty_env bm mario._m); [ vm_compute; reflexivity | assumption ] | exact I | reflexivity | lia | clo; reflexivity | ].

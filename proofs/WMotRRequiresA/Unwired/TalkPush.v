@@ -10,7 +10,8 @@
 (*               level is there (keep_start's no_unl)                       *)
 (*   wait_sma    set_mario_action(m, 4874, 0), run for real: the action is   *)
 (*               4874, actionState 0, bytes 4..8 and 12..32 of his state only *)
-(* NOT here: the run of push_mario_out_of_object itself, and H from it.      *)
+(* The run of push_mario_out_of_object is TalkRun.push_run; H after the talk *)
+(* starts is HoldKeep.start_more.                                           *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool Reals Lra.
