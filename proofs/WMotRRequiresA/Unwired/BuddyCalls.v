@@ -570,4 +570,131 @@ Proof.
   - rewrite (KL _ _ _ _ Hrc) by RenderAnim.neq. exact R1.
   - exact R2.
 Qed.
+
+(* ---- 6. set_mario_npc_dialog ---- *)
+Lemma dm_npc : (prog_defmap MC.prog) ! OB._set_mario_npc_dialog = Some (Gfun (Internal MC.f_set_mario_npc_dialog)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_rdy : (prog_defmap MC.prog) ! MC._mario_ready_to_speak = Some (Gfun (Internal MC.f_mario_ready_to_speak)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_sma : (prog_defmap mario.prog) ! MC._set_mario_action = Some (Gfun (Internal mario.f_set_mario_action)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma dm_smc : (prog_defmap mario.prog) ! mario._set_mario_action_cutscene = Some (Gfun (Internal mario.f_set_mario_action_cutscene)).
+Proof. vm_compute. reflexivity. Qed.
+Definition MT : list (ident * ident * Z) := [(mario._MarioState, mario._flags, 4); (mario._MarioState, mario._action, 12); (mario._MarioState, mario._prevAction, 16);
+  (mario._MarioState, mario._actionState, 24); (mario._MarioState, mario._actionTimer, 26); (mario._MarioState, mario._actionArg, 28); (mario._MarioState, mario._usedObj, 128)].
+Lemma MT_ok : forallb (fun p => fo1 (prog_comp_env mario.prog) (fst (fst p)) (snd (fst p)) (snd p)) MT = true.
+Proof. vm_compute. reflexivity. Qed.
+Definition msf (f : ident) : option Z := option_map snd (find (fun p : ident * ident * Z => Pos.eqb (fst (fst p)) mario._MarioState && Pos.eqb (snd (fst p)) f) MT).
+Lemma lv_ms : forall le m t ty f fty d, le ! t = Some (Vptr bms Ptrofs.zero) -> msf f = Some d ->
+  LV G empty_env le m (Efield (Ederef (Etempvar t ty) (Tstruct mario._MarioState noattr)) f fty) bms (padd Ptrofs.zero d).
+Proof.
+  intros le m t ty f fty d L M. eapply lv_fld; [ apply lv_dt; exact L | exact I | reflexivity | exact (fo1_tab _ MT _ f d MT_ok M) | exact (cenv_of lp _ (linked12_LO_mario lp H12)) ].
+Qed.
+Definition MR : reg := fun bl z => bl = bms /\ ~ (60 <= z < 72).
+
+(* closed int operations *)
+Ltac cin := repeat match goal with
+  | |- context [?f (Int.repr ?a) (Int.repr ?b)] =>
+      lazymatch a with Z0 => idtac | Zpos _ => idtac | Zneg _ => idtac end; lazymatch b with Z0 => idtac | Zpos _ => idtac | Zneg _ => idtac end;
+      lazymatch f with Int.and => idtac | Int.or => idtac | Int.shl => idtac | Int.add => idtac end;
+      let r := eval vm_compute in (Int.unsigned (f (Int.repr a) (Int.repr b))) in change (f (Int.repr a) (Int.repr b)) with (Int.repr r)
+  | |- context [Int.lt (Int.repr ?a) (Int.repr ?b)] => rewrite (lt_repr a b) by lia end;
+  ieq; cbn [negb]; unfold Val.of_bool, Vtrue, Vfalse; change Int.one with (Int.repr 1); change Int.zero with (Int.repr 0).
+Ltac notb := lazymatch goal with |- forall v, sem_unary_operation Onotbool (Vint ?a) ?t ?m = Some v -> _ =>
+  let E := fresh "E" in intros ? E; change (sem_unary_operation Onotbool (Vint a) t m) with (Some (Val.of_bool (Int.eq a Int.zero))) in E; injection E as <- end.
+Ltac msl := lazymatch goal with |- wp G empty_env (Sset _ (Efield (Ederef (Etempvar ?t _) _) ?f ?ty)) _ ?L ?m =>
+  let d := eval vm_compute in (msf f) in lazymatch d with Some ?d =>
+  let ch := eval cbv in (access_mode ty) in lazymatch ch with By_value ?ch =>
+  eapply (wp_setl G empty_env _ _ ch bms (padd Ptrofs.zero d)); [ intros le A; apply lv_ms; [ apply A; cbn [fnd]; clo; reflexivity | reflexivity ] | exact I | reflexivity | ];
+  change (Ptrofs.unsigned (padd Ptrofs.zero d)) with d; first [ ldk | intros ? _ ]; evs end end end.
+Ltac msa := lazymatch goal with |- wp G empty_env (Sassign (Efield (Ederef (Etempvar ?t _) _) ?f ?ty) _) _ ?L ?m =>
+  let d := eval vm_compute in (msf f) in lazymatch d with Some ?d =>
+  let ch := eval cbv in (access_mode ty) in lazymatch ch with By_value ?ch =>
+  eapply (wp_asgl G empty_env Hcenv _ _ ch bms (padd Ptrofs.zero d)); [ intros le A; apply lv_ms; [ apply A; cbn [fnd]; clo; reflexivity | reflexivity ] | reflexivity | ];
+  change (Ptrofs.unsigned (padd Ptrofs.zero d)) with d; evs end end end.
+Ltac cmpc := cmpv; cin; evs.
+Ltac n1 := first [ msl | stp | gl | ldk; evs | cmpc | notb; cin; evs | casb; evs | progress (cin; evs) ].
+
+Definition RD : Z := 536875782.
+Lemma rdy_real : forall m act v m', Mem.load Mint32 m bmp 0 = Some (Vptr bms Ptrofs.zero) -> Mem.load Mint32 m bms 12 = Some (Vint (Int.repr act)) ->
+  act = 4874 \/ act = RD -> calls G MC._mario_ready_to_speak [] m v m' -> m' = m /\ v = Vint (Int.repr (if act =? 4874 then 1 else 0)).
+Proof.
+  intros m act v m' Lp La Ha (bl & fd & t & S & F & H). rewrite (is_fn_of lp _ _ _ (linked12_LO_cut lp H12) dm_rdy _ _ S F) in H. clear S F bl fd.
+  assert (Hmp' : Genv.find_symbol G MC._gMarioState = Some bmp) by exact Hmp.
+  destruct Ha as [-> | ->]; unfold RD in *; cbn [Z.eqb Pos.eqb]; fstart MC.f_mario_ready_to_speak; repeat n1.
+  all: unfold Post; evs; cin; try (split; reflexivity).
+Qed.
+Ltac miss := unfold select_switch; rewrite ?LidStep.sel_miss by lia; cbn [select_switch_case select_switch_default].
+Ltac hit := miss; rewrite zeq_true; cbn [seq_of_labeled_statement].
+Lemma smc_real : forall m a v m', calls G mario._set_mario_action_cutscene [Vptr bms Ptrofs.zero; Vint (Int.repr RD); a] m v m' -> m' = m /\ v = Vint (Int.repr RD).
+Proof.
+  intros m a v m' (bl & fd & t & S & F & H). rewrite (is_fn_of lp _ _ _ (linked12_LO_mario lp H12) dm_smc _ _ S F) in H. clear S F bl fd.
+  unfold RD in *. fstart mario.f_set_mario_action_cutscene. stp. swi.
+  change (Int.unsigned (Int.repr 536875782)) with 536875782. miss. cbn [seq_of_labeled_statement]. stp. cbn [outcome_switch]. rt. unfold Post; evs.
+  intros w Ew. change (Some (Vint (Int.repr 536875782)) = Some w) in Ew. injection Ew as <-. split; reflexivity.
+Qed.
+(* what a run in Mario's state leaves, the fields still to be stored included *)
+Lemma mr_store : forall m0' m ch d v m', fr MR m0' m -> Mem.store ch m bms d v = Some m' -> d + size_chunk ch <= 60 \/ 72 <= d -> fr MR m0' m'.
+Proof. intros m0' m ch d v m' Fr S D. eapply fr_trans; [ exact Fr | ]. apply (fr_store _ _ _ _ _ _ _ S). intros i Hi. split; [ reflexivity | ]. destruct ch; cbn [size_chunk] in *; lia. Qed.
+Ltac mst := lazymatch goal with |- forall m1 : mem, Mem.store ?ch ?m ?b ?d ?v = Some m1 -> _ =>
+  let m1 := fresh "mm" in let S := fresh "S" in let L := fresh "L" in let F' := fresh "Fr" in intros m1 S;
+  repeat match goal with K : Mem.load ?ch' m ?b' ?z' = Some ?w |- _ => first [ 
+      let K' := fresh "K" in assert (K' : Mem.load ch' m1 b' z' = Some w) by (rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact K | first [ left; congruence | right; cbn [size_chunk]; lia ] ]); clear K | clear K ] end;
+  pose proof (Mem.load_store_same _ _ _ _ _ _ S) as L;
+  match goal with Fr : fr MR _ m |- _ => pose proof (mr_store _ _ _ _ _ _ Fr S ltac:(cbn [size_chunk]; lia)) as F'; clear Fr S end end.
+Lemma sma_real : forall m a v m', Mem.load Mint32 m bmp 0 = Some (Vptr bms Ptrofs.zero) ->
+  calls G MC._set_mario_action [Vptr bms Ptrofs.zero; Vint (Int.repr RD); a] m v m' ->
+  fr MR m m' /\ Mem.load Mint32 m' bms 12 = Some (Vint (Int.repr RD)) /\ Mem.load Mint16unsigned m' bms 24 = Some (Vint (Int.repr 0)).
+Proof.
+  intros m a v m' Lp (bl & fd & t & S & F & H). rewrite (is_fn_of lp _ _ _ (linked12_LO_mario lp H12) dm_sma _ _ S F) in H. clear S F bl fd.
+  pose proof (fr_refl MR m) as Fr. unfold RD in *.
+  fstart mario.f_set_mario_action.
+  apply wp_mid with (R := fun o L mm => o = Out_normal /\ mm = m /\ lsub [(mario._m, Vptr bms Ptrofs.zero); (mario._action, Vint (Int.repr 536875782)); (mario._actionArg, a)] L).
+  { apply wp_switch; [ assumption | ]; evs. cmpv. cin. intros n En. cbn in En. injection En as <-.
+    change (Int.unsigned (Int.repr 256)) with 256. hit. stp. stp. stp. stp. casb. apply cst_any. intros a' w m1 C.
+    apply smc_real in C as (-> & ->). unfold RD. repeat n1. cbn [outcome_switch]. split; [ reflexivity | split; [ reflexivity | ] ]. known. }
+  intros o L mm (-> & -> & Ls). apply (wp_weak _ _ _ _ _ _ _ Ls). clear Ls L.
+  Ltac n2 := first [ msa | mst | msl | stp | gl | ldk; evs | cmpc | notb; cin; evs | casb; evs | apply cst_any; intro | apply bop_any; intro | progress (cin; evs)
+    | lazymatch goal with |- forall v, sem_unary_operation _ _ _ _ = Some v -> _ => intros ? _ | |- cond _ _ _ _ _ => apply cond_any end ].
+  repeat n2; (split; [ assumption | split; assumption ]).
+Qed.
+
+(* a run in Mario's state, his position kept *)
+Lemma st_ms : forall m m' u act st ob rc b act' st', St m u act st ob rc b -> fr MR m m' ->
+  Mem.load Mint32 m' bms 12 = Some (Vint (Int.repr act')) -> 0 <= act' <= 4294967295 ->
+  Mem.load Mint16unsigned m' bms 24 = Some (Vint (Int.repr st')) -> 0 <= st' <= 4294967295 -> St m' u act' st' ob rc b.
+Proof.
+  intros m m' u act st ob rc b act' st' T Fr A1 A2 B1 B2.
+  assert (V : forall id bl, Genv.find_symbol G id = Some bl -> Mem.valid_block m bl) by (intros; eapply st_vb; eassumption).
+  assert (KL : forall ch id bl z, Genv.find_symbol G id = Some bl -> id <> level_update._gMarioStates -> Mem.load ch m' bl z = Mem.load ch m bl z).
+  { intros ch id bl z Sx N. apply (fr_load _ _ _ ch bl z Fr (V _ _ Sx)). intros i _ (K & _). exact (sym_ne lp _ _ _ _ Sx Hms N K). }
+  destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (O1 & O2). destruct (s_rc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (R1 & R2).
+  eapply (st_re _ m m' u act st ob rc b u act' st' ob rc T Fr); try assumption.
+  - intros bl z (-> & N). right. right. right. split; [ reflexivity | exact N ].
+  - intros z (K & _). exact (sym_ne lp _ _ _ _ Hp Hms ltac:(RenderAnim.neq) K).
+  - rewrite (unl_eq lp _ m m' Fr V); [ exact (s_u _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | ]. intros id bl z I Sx (K & _).
+    apply (sym_ne lp _ _ _ _ Sx Hms); [ | exact K ]. destruct I as [<- | [<- | [<- | []]]]; RenderAnim.neq.
+  - rewrite (KL _ _ _ _ Hob) by RenderAnim.neq. exact O1.
+  - rewrite (KL _ _ _ _ Hrc) by RenderAnim.neq. exact R1.
+Qed.
+Lemma st_ptr : forall m u act st ob rc b, St m u act st ob rc b -> Mem.load Mint32 m bmp 0 = Some (Vptr bms Ptrofs.zero).
+Proof.
+  intros m u act st ob rc b T. rewrite <- (gl_ld lp m _ _ _ _ Hmp). erewrite k_gl; [ | eassumption.. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | vm_compute; reflexivity ].
+  rewrite (gl_ld lp m0 _ _ _ _ Hmp). exact (e_ptr _ _ _ _ _ _ _ _ _ _ _ _ E).
+Qed.
+Lemma lt8 : forall s, 0 <= s <= 8 -> Int.lt (Int.repr s) (Int.repr 8) = (s <? 8).
+Proof. intros s H. apply lt_repr; lia. Qed.
+Lemma eq8 : forall s, 0 <= s <= 8 -> Int.eq (Int.repr s) (Int.repr 8) = (s =? 8).
+Proof. intros s H. apply LidStep.eq_repr; lia. Qed.
+
+Theorem npc0_real : forall m u ob rc b v m', St m u A_READ 8 ob rc b ->
+  calls G OB._set_mario_npc_dialog [Vint (Int.repr 0)] m v m' -> St m' u A_READ 9 ob rc b.
+Proof.
+  intros m u ob rc b v m' T (bl & fd & t & S & F & H). rewrite (is_fn_of lp _ _ _ (linked12_LO_cut lp H12) dm_npc _ _ S F) in H. clear S F bl fd.
+  pose proof (st_ptr _ _ _ _ _ _ _ T) as Lp. destruct (s_act _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (A1 & A2). destruct (s_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (B1 & B2).
+  assert (Hmp' : Genv.find_symbol G MC._gMarioState = Some bmp) by exact Hmp. pose proof (fr_refl MR m) as Fr. unfold A_READ in *.
+  assert (Nm : bmp <> bms) by (apply (sym_ne lp _ _ _ _ Hmp Hms); RenderAnim.neq).
+  fstart MC.f_set_mario_npc_dialog. repeat n2.
+  all: match goal with |- ?X => idtac "N0" X end.
+Admitted.
 End CALLS.
