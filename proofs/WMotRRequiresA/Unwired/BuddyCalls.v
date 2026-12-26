@@ -738,6 +738,18 @@ Lemma dm_loop : (prog_defmap OB.prog) ! OB._bobomb_buddy_cannon_dialog = Some (G
   /\ (prog_defmap OB.prog) ! OB._bobomb_buddy_act_talk = Some (Gfun (Internal OB.f_bobomb_buddy_act_talk))
   /\ (prog_defmap OB.prog) ! OB._bobomb_buddy_actions = Some (Gfun (Internal OB.f_bobomb_buddy_actions)).
 Proof. vm_compute. repeat split; reflexivity. Qed.
+(* step_ok, OPEN.  What the real start's data says (read by a probe, not proved):
+   - floor: he stands inside one triangle, (3811,5097) (4170,4278) (3248,4278),
+     normal exactly (0, 1, 0), height -2738.  The search must return THAT floor:
+     ff_pair only says "some hit", and the plane at -8191 is a hit too.  With no
+     floor (NULL) object_step moves nothing.
+   - walls: every wall of his cell has upperY -2733; he is tested at y -2708.
+   - water: gEnvironmentRegions is NULL, so the level is -11000.
+   - then vy = -2.5, y = -2740.5 < floor, so y := -2738, vy := 0; the speed is
+     sqrtf(0) * 0.8 = 0.
+   - obj_orient_graph writes his throwMatrix, the graphics pool and its end
+     pointer, and the search writes sObjFloor and its counters: BuddyReal.WB
+     has none of these cells yet (throwMatrix excepted). *)
 Definition step_ok : Prop := forall m u act st ob rc b v m', St m u act st ob rc b -> placed b = true -> calls G OB._object_step [] m v m' ->
   exists b', St m' u act st ob rc b' /\ placed b' = true /\ b_a b' = b_a b /\ b_s b' = b_s b /\ b_i b' = b_i b /\ b_r b' = b_r b.
 (* proved in BuddyNear (near_real), given what sqrtf returns *)

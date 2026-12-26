@@ -43,9 +43,10 @@
 (* hypotheses here.  BuddyReal gives St and proves every St_ hypothesis;    *)
 (* BuddyCalls proves Hquiet, Hnpc1, Hnpc0, Hcod, Hco and Hsave of the real   *)
 (* callees (BuddyCalls.buddy_hold).                                         *)
-(* OPEN, still premises of buddy_hold:                                      *)
-(*  - Hstep: object_step keeps `placed` and the buddy's a, s, i, role;       *)
-(*  - Hnear: the search returns NULL only if no lid is live.                 *)
+(* Hnear (the search returns NULL only if no lid is live) is proved in       *)
+(* BuddyNear, given what sqrtf returns.                                     *)
+(* OPEN, still a premise of buddy_hold:                                     *)
+(*  - Hstep: object_step keeps `placed` and the buddy's a, s, i, role.      *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
