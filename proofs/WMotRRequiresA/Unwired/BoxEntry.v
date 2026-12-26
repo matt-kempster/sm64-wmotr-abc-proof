@@ -8,6 +8,7 @@
 (*                 box's 12 triangles still fit.                             *)
 (*                 Afterwards the box is live, or no surface list holds a new *)
 (*                 name (it removed itself in action 4, which loads nothing). *)
+(*                 BXS: the lists are well formed after it (BoxLoad.BLS).     *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -30,6 +31,11 @@ Hypothesis H12 : linked12 lp.
 Hypothesis Hsq : FpuFloor.sqrtf_spec.
 Hypothesis Hsv : FpuValue.sqrtf_value.
 Notation G := (lp_ge lp).
+(* the pools' cells, and the lists well formed (BLS) *)
+Definition BXS (PB : block) (no so : ptrofs) (m : mem) : Prop := pool_lay no so /\ Ple (Genv.genv_next G) PB /\ exists bnp bsp bna bsa bdp,
+  Genv.find_symbol G surface_load._sSurfaceNodePool = Some bnp /\ Genv.find_symbol G surface_load._sSurfacePool = Some bsp
+  /\ Genv.find_symbol G surface_load._gSurfaceNodesAllocated = Some bna /\ Genv.find_symbol G surface_load._gSurfacesAllocated = Some bsa
+  /\ Genv.find_symbol G surface_load._gDynamicSurfacePartition = Some bdp /\ BLS lp PB no so bnp bsp bna bsa bdp m.
 Theorem box_hold_ow : forall pool la fl gol gmo sdp gdi bm bco m rs fs k,
   Genv.find_symbol G object_list_processor._gObjectPool = Some pool -> Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
   Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl -> Genv.find_symbol G object_list_processor._gObjectLists = Some gol ->
@@ -46,7 +52,8 @@ Theorem box_hold_ow : forall pool la fl gol gmo sdp gdi bm bco m rs fs k,
   forall t m' vr, eval_funcall function_entry2 G m (Internal behavior_script.f_cur_obj_update) [] t m' vr -> LidPlace.holdp G m ->
   LidPlace.holdp G m' /\ exists PB no so, OtherKeep.Hk lp pool la PB no so rs k m m' /\ OtherKeep.SDk lp pool k m m'
     /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v)
-    /\ (SlotUpd.lbit pool k m' \/ forall obj, SurfMore.SM G obj m m').
+    /\ (SlotUpd.lbit pool k m' \/ forall obj, SurfMore.SM G obj m m')
+    /\ BXS PB no so m'.
 Proof.
   intros pool la fl gol gmo sdp gdi bm bco m rs fs k Hp Hl Hf Hgl Hmo Hco W Au Ta N Ik Rk Lc Cam Ls.
   assert (S : forall q g v, Linking.linkorder q lp -> (prog_defmap q) ! g = Some v -> exists b, Genv.find_symbol G g = Some b)
@@ -69,8 +76,14 @@ Proof.
   destruct (ObjWorld.ow_bhv _ _ _ _ _ _ _ _ _ _ _ _ W) as (Bh & B3).
   intros t m' vr Ev HH. enough (Go : LidPlace.holdp G m' /\ OtherKeep.Hk lp pool la PB no so rs k m m' /\ OtherKeep.SDk lp pool k m m'
     /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v)
-    /\ (SlotUpd.lbit pool k m' \/ forall obj, SurfMore.SM G obj m m'))
+    /\ (SlotUpd.lbit pool k m' \/ forall obj, SurfMore.SM G obj m m')
+    /\ BXS PB no so m')
     by (destruct Go as (Go1 & Go2); exact (conj Go1 (ex_intro _ PB (ex_intro _ no (ex_intro _ so Go2))))).
+  enough (Go : LidPlace.holdp G m' /\ OtherKeep.Hk lp pool la PB no so rs k m m' /\ OtherKeep.SDk lp pool k m m'
+    /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v)
+    /\ (SlotUpd.lbit pool k m' \/ forall obj, SurfMore.SM G obj m m') /\ BLS lp PB no so bnp bsp bna bsa bdp m').
+  { destruct Go as (G1 & G2 & G3 & G4 & G5 & G6). repeat (split; [ assumption | ]). split; [ exact (proj1 B) | split; [ exact Np | ] ].
+    exists bnp, bsp, bna, bsa, bdp. repeat (split; [ assumption | ]). exact G6. }
   revert t m' vr Ev HH. refine (box_hold_ok lp H12 Hsq Hsv pool la bco bcc PB BB Hp Hl Hco Hcc fl bpg gol Hf Hb Hgl SBB Gl no so bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp (proj1 B)
     k rs m Hk Vr Ik Gv gmo Hmo Pv (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic) Rk _ _ _ _ _ _).
   - constructor; [ exact (ObjWorld.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W) | exact (ObjWorld.ow_cmdtab _ _ _ _ _ _ _ _ _ _ _ _ W) | exact Lc | exact (Bh k Ic) | exact B3 ].
