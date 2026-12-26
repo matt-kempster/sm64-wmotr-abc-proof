@@ -315,6 +315,11 @@ Section CALLS.
   Lemma ho_cdib : ds IG._create_dialog_inverted_box.
   Proof. hs dlg_ws IG.prog LOi IG.f_create_dialog_inverted_box (@nil (ident * ident)) (@nil ident). Qed.
 
+  Lemma snd_nw : forallb (fun id => negb (existsb (Pos.eqb id) SfRow.wr_ids)) snd_ws = true. Proof. vm_compute. reflexivity. Qed.
+  Lemma gui_nw : forallb (fun id => negb (existsb (Pos.eqb id) SfRow.wr_ids)) gui_ws = true. Proof. vm_compute. reflexivity. Qed.
+  Lemma dlg_nw : forallb (fun id => negb (existsb (Pos.eqb id) SfRow.wr_ids)) dlg_ws = true. Proof. vm_compute. reflexivity. Qed.
+  Lemma snd_nc : existsb (Pos.eqb camera._sObjectCutscene) snd_ws = false. Proof. vm_compute. reflexivity. Qed.
+  Lemma gui_nc : existsb (Pos.eqb camera._sObjectCutscene) gui_ws = false. Proof. vm_compute. reflexivity. Qed.
   Lemma snd_ws_ok : hole_ids_ok snd_ws = true. Proof. vm_compute. reflexivity. Qed.
   Lemma gui_ws_ok : hole_ids_ok gui_ws = true. Proof. vm_compute. reflexivity. Qed.
   Lemma ltw_ws_ok : hole_ids_ok LtwFrame.ltw_ws = true. Proof. vm_compute. reflexivity. Qed.
@@ -327,9 +332,9 @@ Section CALLS.
     (exists g0, closed_by g0 m /\ syms_mapped (lp_ge lp) g0 /\ Forall (vok g0) vargs) -> hole lp bm m m'.
   Proof.
     intros f Hf m m' fd vargs t vr Hr Hw Hev Hva.
-    refine (hole_of_afi lp bm Hbm snd_ws snd_ws_ok f _ ltac:(vm_compute; reflexivity) m m' fd vargs t vr Hr Hw Hev Hva
-              (or_introl ltac:(vm_compute; reflexivity))).
-    destruct Hf as [<- | [<- | [<- | []]]]; [exact ho_raise | exact ho_lower_bgn | exact ho_stop_sound].
+    assert (HA : afi lp snd_ws f) by (destruct Hf as [<- | [<- | [<- | []]]]; [exact ho_raise | exact ho_lower_bgn | exact ho_stop_sound]).
+    exact (hole_of_afi lp bm Hbm snd_ws snd_ws_ok f HA snd_nw m m' fd vargs t vr Hr Hw Hev Hva
+             (or_introl snd_nc)).
   Qed.
   Theorem gui_hole : forall f, In f [OH._enable_time_stop; OH._disable_time_stop; LU._load_level_init_text] ->
     forall m m' fd vargs t vr, resolves lp f fd -> fworld lp bm m ->
@@ -337,9 +342,9 @@ Section CALLS.
     (exists g0, closed_by g0 m /\ syms_mapped (lp_ge lp) g0 /\ Forall (vok g0) vargs) -> hole lp bm m m'.
   Proof.
     intros f Hf m m' fd vargs t vr Hr Hw Hev Hva.
-    refine (hole_of_afi lp bm Hbm gui_ws gui_ws_ok f _ ltac:(vm_compute; reflexivity) m m' fd vargs t vr Hr Hw Hev Hva
-              (or_introl ltac:(vm_compute; reflexivity))).
-    destruct Hf as [<- | [<- | [<- | []]]]; [exact ho_ets | exact ho_dts | exact ho_llit].
+    assert (HA : afi lp gui_ws f) by (destruct Hf as [<- | [<- | [<- | []]]]; [exact ho_ets | exact ho_dts | exact ho_llit]).
+    exact (hole_of_afi lp bm Hbm gui_ws gui_ws_ok f HA gui_nw m m' fd vargs t vr Hr Hw Hev Hva
+             (or_introl gui_nc)).
   Qed.
 
   (* sObjectCutscene after the sign's two calls: trigger_cutscene_dialog
@@ -380,7 +385,7 @@ Section CALLS.
     inv E1; [| match goal with H : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv H end].
     match goal with H : _ ! CAL._cutscene = Some _ |- _ => rewrite PTree.gss in H; injection H as <- end.
     vm_compute in C1. injection C1 as <-.
-    inv A1; [| match goal with H : access_mode _ = By_copy |- _ => discriminate H end].
+    inv A1; try (match goal with H : access_mode _ = By_copy |- _ => discriminate H end).
     match goal with H : access_mode _ = By_value _ |- _ => cbn in H; injection H as <- end.
     match goal with H : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in H; rewrite Ptrofs.unsigned_zero in H;
       pose proof (Mem.load_store_same _ _ _ _ _ _ H) as LS end.
@@ -392,7 +397,7 @@ Section CALLS.
         match goal with H : exec_stmt _ _ _ _ _ (Sassign _ _) _ _ _ _ |- _ =>
           apply BootMWF.sassign_inv in H as (b2 & o2 & bf2 & v2 & w2 & L2 & _ & _ & A2) end.
         apply ev_glob in L2 as (Hb2 & -> & ->).
-        inv A2; [| match goal with H : access_mode _ = By_copy |- _ => discriminate H end].
+        inv A2; try (match goal with H : access_mode _ = By_copy |- _ => discriminate H end).
         match goal with H : access_mode _ = By_value _ |- _ => cbn in H; injection H as <- end.
         match goal with H : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in H;
           rewrite (Mem.load_store_other _ _ _ _ _ _ H); [reflexivity |] end.
@@ -453,10 +458,10 @@ Section CALLS.
     (exists g0, closed_by g0 m /\ syms_mapped (lp_ge lp) g0 /\ Forall (vok g0) vargs) -> hole lp bm m m'.
   Proof.
     intros f Hf m m' fd vargs t vr Hr Hw Hev Hva.
-    refine (hole_of_afi lp bm Hbm dlg_ws dlg_ws_ok f _ ltac:(vm_compute; reflexivity) m m' fd vargs t vr Hr Hw Hev Hva
-              (or_intror (dlg_cut f Hf m m' fd vargs t vr Hr
+    assert (HA : afi lp dlg_ws f) by (destruct Hf as [<- | [<- | []]]; [exact ho_tcd | exact ho_cdib]).
+    exact (hole_of_afi lp bm Hbm dlg_ws dlg_ws_ok f HA dlg_nw m m' fd vargs t vr Hr Hw Hev Hva
+             (or_intror (dlg_cut f Hf m m' fd vargs t vr Hr
                  (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hw))))))) Hev))).
-    destruct Hf as [<- | [<- | []]]; [exact ho_tcd | exact ho_cdib].
   Qed.
 
   (* level_trigger_warp(m, WARP_OP_DEATH) *)
