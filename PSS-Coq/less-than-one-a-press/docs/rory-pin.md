@@ -97,7 +97,17 @@ The script converts the +288 finish’s intended directions to raw stick positio
 
 Varying initial X and Z independently from −48 to +48 in steps of six gives 289 prepared starts. **Seven** collect with the identical raw sequence. **63** collect when recalculating stick directions for the camera. Both checks require the scheduled landing at 153, airborne slide at 154, freefall at 211 and box by 228. They do not exclude later successes. These are samples on a grid, not a continuous tolerance or a probability.
 
-**The next target is a downhill approach from the east.** A useful search would check airborne or landing states above the road for negative X and negative Z velocity together. The demonstrated landing avoids having to enter braking at high speed, but it still needs the correct direction, height and timing. Backing up the straight flight takes Mario over the void east of the road. An earlier launch or direction change is still needed.
+## What can actually get into that freefall?
+
+**The [upper-road replay](../instrumentation/fast-reset/rory_upper.md) gets the landing action from normal entry.** It touches down at sample 537 just 8.960 horizontal units from the example above, at +52.533 and facing −28708. On 538, 11,911 of 65,536 raw stick positions put Mario into the airborne butt slide. Each gets two pushes from 894. On the specific (−127, −30) launch, every stick on 539 gives backward knockback. These checks used no extra buttons and agreed with A held and A up. Some successful prepared launches also get only two 894 pushes. The pushes alone cannot diagnose success or failure.
+
+**The [fast floor 982 route](../instrumentation/fast-reset/rory_approach.md) misses in the other direction.** It drops at +304.311, 78.280 horizontal units from the pin. Mario is moving uphill. Even the best inherited-A stick on the next update adds another 301.408 units of distance. Starting controller variations around 1193 and 1188 also left the motion unchanged. At 351,761 sampled drops with sufficient height, a simplified first-air simulation including wall corrections produced no landing on 1541 in 5,979,937 trials.
+
+**[Rocq narrows the approach](../proofs/RoryApproach.v).** The working freefall starts too far east for an ordinary five-update fall in the verified westward heading and speed ranges. This excludes that approach to all 289 prepared starts. It leaves alternative touchdowns open.
+
+**A [short catch](../instrumentation/fast-reset/rory-origin.md) trades the long fall for two other problems.** Supply an already decelerating +290 start at the corner and Mario drops at +289, gets pushed back onto 1541 on his first air quarter and can launch at +286.419. He can bounce on 1585, but the best tested clearance after the bounce was only 474.877. Rocq shows why extra steering alone is insufficient on that face under the stated motion bounds. A bounce with travel bounded by starting at 247 and gaining 0.16 per update stays strictly below 500. The new start itself still needs controller access.
+
+**What to test next.** For floor 982, change the approach before 1193 so that Mario can leave the road moving west and downhill together. Check both velocity components, the sign of forward speed and the action before investing in the finish. For the short catch, look for a different first bounce or a way onto a lower floor. The five observed bounces on 1417 missed too, but the proof for 1585 leaves 1417 open.
 
 ## Reproduction
 

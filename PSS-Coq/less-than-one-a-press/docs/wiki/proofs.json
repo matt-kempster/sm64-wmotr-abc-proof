@@ -218,5 +218,40 @@
       "proofs/NeutralLanding.v",
       "docs/neutral-position.md"
     ]
+  },
+  {
+    "author": "Kit",
+    "title": "Why the long fall misses Rory’s setup",
+    "claim": "All 289 prepared starts are east of X 2150 at Y −1863. After at least five updates of the kind checked here, Mario would already be west of X 2150. Even the leftmost setup is out of reach that way.",
+    "scope": "Start over a static floor in JP or US. The facing can change every update within −25088 to −7680. Forward speed must stay between 290 and 512 and sideways speed within ±10. Each update then takes Mario at least 180 units west. The calculation allows 600 extra units east in total and 100 vertical units of error compared with falling from rest. It covers arrival heights −1900 to −1820 at any Z.",
+    "open": "The proof excludes one way of getting into the air. It leaves room for a turn outside the range, a different initial fall speed or a shorter fall that goes straight to the corner.",
+    "spots": [
+      "corner537",
+      "landing",
+      "shortcatch",
+      "charge982"
+    ],
+    "refs": [
+      "proofs/RoryApproach.v",
+      "instrumentation/fast-reset/rory-origin.md",
+      "docs/rory-pin.md"
+    ]
+  },
+  {
+    "author": "Kit",
+    "title": "When the bounce is too slow to ground-pound",
+    "claim": "The faster short catch lands on the far slope moving at +243.817. Even giving Mario a free choice of direction after that bounce, the road cannot fall away fast enough under these bounds. The gap stays under 497. A looser bound covering speeds up to 247 still leaves him below the 500 he needs to beat.",
+    "scope": "The JP and US copies of floor 1585 drop 456 units over 4825 units of Z. Start with vertical speed +37.5 and ordinary gravity. Allow two units of vertical error. After n updates allow as much Z travel as starting at 245 or 247 and gaining 0.16 every update, all pointed downhill. The result covers the first 29 full updates on this triangle. By then Mario must have touched down, left the triangle or exceeded a bound.",
+    "open": "Changing floors matters. So would a push that carries Mario farther than this calculation allows. For a faster or differently placed bounce, we have to check again. The proof does not establish which bounce speeds the controller can produce.",
+    "spots": [
+      "shortcatch",
+      "flight",
+      "landing"
+    ],
+    "refs": [
+      "proofs/RoryApproach.v",
+      "instrumentation/fast-reset/rory-origin.md",
+      "instrumentation/fast-reset/rory_short.py"
+    ]
   }
 ]

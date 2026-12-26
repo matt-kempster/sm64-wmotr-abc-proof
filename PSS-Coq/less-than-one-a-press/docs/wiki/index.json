@@ -136,6 +136,30 @@
       "chuteair",
       "open",
       "The high-speed air transition needs a way to reach the launch corner."
+    ],
+    [
+      "entry",
+      "corner537",
+      "reachable",
+      "A rollout and a Z input on 519 start the slow crossing to floor 1541."
+    ],
+    [
+      "charge982",
+      "shortcatch",
+      "open",
+      "The +304.311 drop is heading away. A turn before the drop could give the rail a chance to catch Mario."
+    ],
+    [
+      "charge982",
+      "landing",
+      "restricted",
+      "Of 351,761 sampled high drops, none gave a first-air landing on 1541 with the 17 directions tested."
+    ],
+    [
+      "w1188",
+      "shortcatch",
+      "restricted",
+      "On the +304.311 run, 30 input changes tried at each sample from 3668 to 3686 left the uphill drop unchanged."
     ]
   ],
   "notes": [
@@ -163,6 +187,21 @@
       "w1191",
       "Tess",
       "Take the two-turn answer −7329 and add one. It looks like a tiny correction, but that one step moves Mario into the next group of directions the game looks up. I’d ask which action can supply it before I add another wall."
+    ],
+    [
+      "corner537",
+      "Pip",
+      "Keep an eye on sample 538. Center the stick and you get 894 → 1050 but stay on the road. Hold (−127, −30) and you get the airborne slide but touch 894 twice. So far I can show you each half separately. Check the wall order and the action on the same update."
+    ],
+    [
+      "landing",
+      "Scout",
+      "That +304 line fooled me. Mario’s only 78 units from Rory’s landing and a tenth of a unit above its height. I tried every stick pair on his next update. The best one put him 379.7 units away. I’d rewind to wall 1188 and look for a turn before he runs off the road."
+    ],
+    [
+      "w1188",
+      "Kit",
+      "I went back to 1188. By then Mario is locked in deceleration. Even starting two updates before 1193, the 30 variations all produced the same uphill drop. A different approach needs to start earlier on this line."
     ]
   ],
   "proofs": [
@@ -359,7 +398,30 @@
         "box",
         "star"
       ],
-      "A prepared landing skips the charge. Follow the approach backward and the road runs out."
+      "A prepared landing skips the charge. The ordinary westward fall runs out of road before it can reach the setup."
+    ],
+    [
+      "The slow landing",
+      [
+        "entry",
+        "corner537",
+        "landing",
+        "flight",
+        "box",
+        "star"
+      ],
+      "You can play through the landing on 537. Getting the launch speed in the next example remains open."
+    ],
+    [
+      "The short catch",
+      [
+        "charge982",
+        "shortcatch",
+        "flight",
+        "box",
+        "star"
+      ],
+      "A prepared step off the edge can reach the far bounce. The fast arrival at the rail and the height for the ground pound are both missing."
     ],
     [
       "The finish room",

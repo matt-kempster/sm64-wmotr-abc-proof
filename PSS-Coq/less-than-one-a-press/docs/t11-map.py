@@ -14,7 +14,8 @@ GUIDE = DOCS / "t11-routes.md"
 def local_link(match):
     label, link = match.groups()
     name, _, fragment = link.partition("#")
-    if name:
+    # The private wiki is an HTTPS link even in the offline reading copy.
+    if name and not name.startswith("https://"):
         path = DOCS / name
         if not path.is_file():
             raise ValueError(f"Missing guide source {name}")
