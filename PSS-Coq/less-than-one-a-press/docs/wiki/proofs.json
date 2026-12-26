@@ -416,5 +416,40 @@
       "proofs/Return1509.v",
       "instrumentation/fast-reset/west1509.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "Can one turn fix the short return?",
+    "claim": "Add the two coordinates at the end of 1184. Even the best sum is 220 − 6820, or −6600. Let Mario start 120 units off the wall in any direction. That adds at most 170 to the sum. Our best case is now −6430. The last turn needs a start above −4254.",
+    "scope": "Take two straight legs with one ordinary bounce within 120 units of 1189 or 1190. Aim for X 1212 to 1232 and Z −5677 to −5657, facing −14032 to −14017 with positive speed or +18736 to +18751 with negative speed. Allow 120 extra in X + Z before the turn and 50 in X − Z and 100 in X + 3Z afterward. Rocq checks JP and US without fixing a starting speed.",
+    "open": "That leaves room for another collision or a change of action along the way. The positive finish has a prepared pickup. The negative one just matches its direction.",
+    "spots": [
+      "w1184",
+      "w1189",
+      "w1190",
+      "f1509"
+    ],
+    "refs": [
+      "proofs/Road1184.v",
+      "proofs/Return1509.v",
+      "instrumentation/fast-reset/sweep1184.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Can the middle of the road send Mario into freefall?",
+    "claim": "Mario needs a drop of more than 100 in one quarter of a movement. Take two points on these road triangles at most 225 units apart in the overhead view. The biggest height difference they could have is 75. Even an extra unit of error at each end only gets us to 77.",
+    "scope": "Rocq checks all 2,304 ordered pairs of faces 1471 through 1518 in JP and again in US. Both heights must be finite and within one unit of the surface. The new floor reading must lie between −8192 and 8192. The proof includes the game’s single-precision height comparison.",
+    "open": "Follow the actual floor numbers at the edge. If a rail pushes Mario off this strip, or the game picks a different surface underneath him, we need to check that pair separately.",
+    "spots": [
+      "w1184",
+      "f1509",
+      "w1201"
+    ],
+    "refs": [
+      "proofs/Road1184.v",
+      "instrumentation/fast-reset/launch1184.md",
+      "instrumentation/fast-reset/sweep1184.md"
+    ]
   }
 ]

@@ -53,9 +53,9 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 ### 1. The 1184 return to floor 1509 · 2–5%
 
-With A held, supplying a turn on 1509 at +316.587 gives a pickup. The controller can return west through 1189 or 1190, but the fastest westbound crossing of 1509 found after 1184 had speed magnitude 275.884. Even a shorter wall detour from the fast line leaves at most 314 under the checked conditions.
+Supply a turn on 1509 at +316.587 with A held and Mario collects the star. The controller now gets back west in nine moves at −286.184. Only 75.059 of that speed points west. With the checked push limits, even perfect aim at 1184 and one bounce on 1189 or 1190 miss the required position or angle.
 
-**Next test**  Try to restore steering before 1184 while keeping the speed of the direct run. Look for a way off the ground before crossing 1509. The fastest modeled drop after 1184 came at 302.784, long after Mario passed the target. Changing the heading alone on 1037 misses the checked approach.
+**Next test**  Try reaching 1015 facing +19536 sooner. The long route through 1062, 1211 and 1059 gets that angle and skips 1026, but it takes 26 more updates to reach 1201 than the fast run. Watch which way Mario travels when the camera lets go. Right now he’s airborne at +288.171 and moving east.
 
 [Going backward at wall 1201](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1201) · [Five moves from 1184](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1184) · [Plenty of speed on floor 1509](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1509) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11)
 

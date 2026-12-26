@@ -306,6 +306,21 @@
       "w1190",
       "Scout",
       "I got a little greedier on that 1190 → 1037 → 1190 pass. Row 105399 comes within 17.054 units of the same marker. Tap Z on 3715 and there’s the 1033 landing again, complete with a big fat zero on the speed display. This one skips 1184. The ground pounds I tried after the 1184 loop put me on 1023 instead."
+    ],
+    [
+      "w1184",
+      "Pip",
+      "Pause the short replay on 3633. You want C-up with (19, −37) and Mario still walking. Push straight down on 3634, then let the stick center. Watch the wall numbers after 1184. If 1190 comes up next, count three more moves. That’s floor 1509."
+    ],
+    [
+      "f1509",
+      "Jules",
+      "I’ll take the fifteen moves we saved. I’d also like the westward velocity back. On the old return Mario moves west at 217.492 and misses the mark by 205.532. On the quick one he moves west at 75.059 and misses by 372.455. Which run would you rather try to steer?"
+    ],
+    [
+      "w1201",
+      "Kit",
+      "Just 11.599 units separate the two turns on 1201 in the overhead view. The difference shows up one wall earlier. Mario arrives at 1015 facing +18536 on the fast run and +19536 on the slow one. Only the slow run slips past 1026. By the time the camera releases on 3700, two rails have pushed him farther east."
     ]
   ],
   "proofs": [
