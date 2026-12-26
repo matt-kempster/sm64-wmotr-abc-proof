@@ -1,6 +1,6 @@
 # Plan: separate main-pool memory by byte range, not by block
 
-Status: step B is done in the invariant (2026-12-25; `Unwired/OneBlock.v`), except the witness (3.7) and the camera / table pair (section 4, (a)). Before that: 3.6 and 3.5 done (2026-12-24): #1, #10, #11 and #12 are gone. The table half (#7, and
+Status: step B is done in the invariant (2026-12-25; `Unwired/OneBlock.v`), except the witness (3.7). Before that: 3.6 and 3.5 done (2026-12-24): #1, #10, #11 and #12 are gone. The table half (#7, and
 `btab <> P` in #9) is NOT in step A: its reader is the pole walks' `Wff_tab`, whose region list is by
 block, so it needs 3.2 first. Two open points on 3.1 are in section 4. TRUST rows 0.4 and 3.6. De-risk file, compiled and unwired:
 `proofs/WMotRRequiresA/Unwired/RangeKeep.v`. Line numbers are at master f366cd34.

@@ -897,9 +897,8 @@ Section HeightLinked12.
      gfx.scale, and sink_mario_in_quicksand, with Mario's gfx.throwMatrix
      pinned to NULL or sFloorAlignMatrix (ffw, region RFA).
      Since 2026-12-24 the moving dispatcher is split too (MovSplit.mov_row):
-     its quicksand prologue, switch and epilogue are proved; assumed stay
-     its cancels call and one row per live case (18) not in MvRow.mov_done,
-     the cases proved by a walk of the real handler.  And so are the
+     its prologue, switch, epilogue, cancels call and all 18 live cases are
+     proved (MvRow.mov_case_rows_all, 2026-12-25).  Split too are the
      stationary, object and cutscene ones (StatSplit): 18, 2 and 12 cases.
      mario_process_interactions is proved whole (MpiSplit.mpi_row,
      2026-12-25). *)

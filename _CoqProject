@@ -482,6 +482,9 @@ proofs/WMotRRequiresA/Unwired/CtrWalk.v
 proofs/WMotRRequiresA/Tabs.v
 proofs/WMotRRequiresA/Unwired/TabsSine.v
 proofs/WMotRRequiresA/Unwired/SqFrame.v
+proofs/WMotRRequiresA/Unwired/PoolData.v
+proofs/WMotRRequiresA/Unwired/PoolOff.v
+proofs/WMotRRequiresA/Unwired/PoolFrame.v
 proofs/WMotRRequiresA/Unwired/TabsStart.v
 proofs/WMotRRequiresA/ObjInv.v
 proofs/WMotRRequiresA/ObjVmSwap.v
@@ -588,6 +591,10 @@ proofs/WMotRRequiresA/MvSl.v
 proofs/WMotRRequiresA/MvWk.v
 proofs/WMotRRequiresA/MvKa.v
 proofs/WMotRRequiresA/MvKb.v
+proofs/WMotRRequiresA/LandTab.v
+proofs/WMotRRequiresA/LandSim.v
+proofs/WMotRRequiresA/MvQs.v
+proofs/WMotRRequiresA/MvFl.v
 proofs/WMotRRequiresA/MvRow.v
 proofs/WMotRRequiresA/StWk.v
 proofs/WMotRRequiresA/StRow.v

@@ -19,9 +19,13 @@ native and fact S1 of `docs/spawn-pool-plan.md`; not yet used by a capstone):
 - `SurfAdd.v`: min_3, max_3, the cell indices, add_surface; `ncells_4`: at most 4 nodes a surface
   under a size and position bound, `ncells_256` without one.
 
-The never-written tables (design; `TABS`, not in any invariant; meant for `act_freefall_land`, `Hobj_ter_ctr`
+The never-written tables (`TABS`, in `FfWorld.lvl_w` since 2026-12-25; for `act_freefall_land`, `Hobj_ter_ctr`
 and the open native sites that read a writable table):
 
-- `Tabs.v`: the tables and the row each is for, `TABS`, its boot, the store census, what a row reads from it.
+- `TabsSine.v`: the surface loader's sine fact from `TABS` (`TabDef.v` and `Tabs.v` are on the spine).
 - `TabsStart.v`: `TABS` at the real start state and after the one real frame.
-- `TabsKeep.v`: the footprints of the proved keeps avoid the tables; which open rows would gain the clause.
+- `SqFrame.v`: `sq_data` and the camera's clauses after the one real frame.
+- `PoolData.v`: the clause `pool_data` (listed surface nodes and surfaces are pool slots) and its keepers; approved as a
+  third conjunct of `FfWorld.world_data`, for `act_first_person` and `sta_cancel_row`, not threaded yet.
+- `PoolOff.v`: the pools' pointer cells are off the regions of `ffw` (for the threading).
+- `PoolFrame.v`: `pool_data` from `obj_w`, at the real start and after the first frame, and what it gives against the Camera.

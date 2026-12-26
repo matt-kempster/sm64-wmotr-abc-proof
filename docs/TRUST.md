@@ -34,8 +34,7 @@ Most important first.
    are proved *from* the same list of open rows,
    and some of those rows are **known to be false as stated**: each covers states the game never
    reaches, and fails on them. A theorem with a false premise is empty. The known false parts are in
-   Mario's inputs (nothing yet carries "the surfaces are intact" to rule out squishing) and the
-   object rows (a free object slot may still be pointed at when a script spawns into it).
+   the object rows (for one, a free object slot may still be pointed at when a script spawns into it).
    Until they are restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover Mario's own code (above), every object's
@@ -204,8 +203,6 @@ those marked †.
     surface node pool (`ObjWorld.SI_SPAN`), and that the camera, buffer and table stay off them.
     That the cells lie there is checked only on the example, at 36 to 308 bytes below, with 4 bytes
     of padding. By reading the allocator, a real entry has 0 to 12 bytes of padding, so 32 to 316.
-  - **Camera and DMA table.** No clause keeps the camera's 108 bytes off the table's 1680. It is true
-    in the game, but the camera rows also cover memories where the two overlap.
   - **Leftover castle data.** Free object slots and reused pool memory hold castle bytes. The
     invariant asks that pointers reachable from Mario's data never lead to protected blocks
     (`MWF_real`'s closure clause). Nobody has shown that for the leftovers.
@@ -276,9 +273,13 @@ the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 
 | Piece | Status |
 |---|---|
-| `update_mario_inputs` | OPEN, **false** for one reason only: the invariant does not say WMotR's surfaces are intact (`sq_data`). Given that fact, the whole row is proved (`UmiRow.umi_row_sq`): the "squished", "stomped" and "in poison gas" bits end clear, the objects Mario touched are pool slots, and the floor is at most 140 above him. `sq_data` is proved of the start state; it is not yet carried through the frame |
+| `update_mario_inputs` | PROVED (`UmiRow.umi_row`): the "squished", "stomped" and "in poison gas" bits end clear, the objects Mario touched are pool slots, and the floor is at most 140 above him. It rests on `sq_data` (WMotR's surfaces are intact), now part of the invariant (`FfWorld.ffw_sq`); the open rows must keep that too |
 | Standing, object and cutscene actions: `sta_cancel_row`, `st_rest_rows` | OPEN. The three dispatchers (`StatSplit`), the object group's cancel check (`StCan`) and 30 of their 32 action handlers (`StRow.st_done`) are proved; the other 2 handlers (`act_first_person`, `act_reading_sign`) and the standing group's cancel check are not |
-| Moving actions: `mov_rest_rows` | OPEN for one handler, `act_freefall_land`; the dispatcher (`MovSplit.mov_row`), its cancels call (`MvCan`) and every other live handler (`MvRow.mov_done`) are proved. The open row cannot be proved as stated: it allows any contents of the writable global `sFreefallLandAction`, so the landing could go to any action; it needs an invariant that the table keeps its initial value |
+| Moving actions | PROVED: the dispatcher (`MovSplit.mov_row`), its cancels call (`MvCan`) and all 18 live handlers (`MvRow.mov_case_rows_all`). `act_freefall_land` rests on the invariant fixing the writable table `sFreefallLandAction` (`FfWorld.lvl_w_tabs`) |
+
+`sta_cancel_row` and `act_first_person` are **false as stated**, for states the game does not reach: both
+change the camera's mode, and the invariant does not say that Mario's floor and the loaded surfaces lie in
+the surface pool, away from the camera's memory. The repair adds that fact and needs no new assumption.
 
 These rows must also show that any level warp Mario starts is not a credits warp, which would break
 the level-phase proof.
@@ -314,10 +315,11 @@ cannon, its lid, the boxes and Mario's object have no flag set that makes an obj
 keep this (`ObjFlags.v`); the `native_res_on` functions above must keep it too.
 
 **`Hobj_ter_ctr`.** One update of an exclamation box or cannon lid loads its collision surfaces at
-most once. Backed by a check over every script state (`TerCtrCensus.ter_ctr_value`). **False as
-stated**, for states the game does not reach: the box picks its action from a writable table that the game
-never writes, and the invariant does not say the table keeps its contents. A made-up table could load the
-surfaces twice. The repair (the table keeps its initial contents) needs no new assumption.
+most once. Backed by a check over every script state (`TerCtrCensus.ter_ctr_value`). It was false
+while the box's action table could hold anything; the invariant now fixes that writable table to its
+initial contents (`TABS`, in `FfWorld.lvl_w`). It is still not known to hold for every state the
+premise covers: the invariant's fact about which mesh an object points at (`coll_pin`) is too weak to
+finish the proof and must be sharpened first. That needs no new assumption.
 
 **No object makes Mario fly** is no longer a row of its own (`StepAct`): it follows from `Hobj_cou_t`
 and `Hobj_cou_nt`, whose invariant already limits Mario's action. So for the non-terrain objects it
@@ -339,8 +341,10 @@ globals (`CamFootInst.update_camera_foot`). Still assumed:
 That is true of the two kinds of solid object in WMotR (`AngleVelCensus`). But an opening cannon lid
 deletes itself while its surface is still loaded. If Mario stood on it, his platform pointer would be
 left on a freed slot that a spinning object could reuse. By reading, he is frozen in the buddy's
-dialog over 400 units away at that moment. This is not machine-checked, and falls inside the object
-rows.
+dialog about 400 units away at that moment. This is not machine-checked, and falls inside the object
+rows. It needs no time stop: an exclamation box breaking in the very next frame could reuse the slot
+for a spinning fragment. So the box's part of `native_res_on` is **false as stated**, for a state the
+game does not reach. The planned repair is a proof that Mario is not on a lid that despawns.
 
 ### Row 0.8: the level data
 
