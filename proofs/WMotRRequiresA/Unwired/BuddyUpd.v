@@ -72,10 +72,9 @@ Proof.
     rewrite (HN K1). exact K2. }
   unfold holdv in *. rewrite B in H. cbn [vb vw v_cut v_ctm v_shot v_time v_act v_buds v_lids forallb length] in *.
   repeat rewrite andb_true_iff in *. decompose [and] H. clear H.
-  repeat match goal with |- _ /\ _ => split end; try assumption; try reflexivity.
-  all: try (match goal with K : forallb (lid_ok v) _ = true |- _ => rewrite forallb_forall in K |- *; intros l I; exact (LK l (K l I)) end).
-  match goal with K : placed b = true |- _ => unfold placed in K |- *; cbn [b_new b_x b_z b_v b_h]; repeat rewrite andb_true_iff in *; destruct K as (K & _) end.
-  split; [ exact K | vm_compute; reflexivity ].
+  repeat match goal with |- _ /\ _ => split end; try assumption; try reflexivity;
+    try (match goal with K : forallb (lid_ok v) _ = true |- _ => rewrite forallb_forall in K |- *; intros l I; exact (LK l (K l I)) end).
+  match goal with K : placed b = true |- _ => unfold placed in K |- *; cbn [b_new b_x b_z b_v b_h]; repeat rewrite andb_true_iff in *; split; [ tauto | vm_compute; reflexivity ] end.
 Qed.
 
 (* ---- 3. the states ---- *)
