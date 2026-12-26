@@ -1,22 +1,23 @@
 (* ======================================================================= *)
-(* BoxHold.v -- one real cur_obj_update of a live exclamation box keeps the  *)
-(* whole of H (LidPlace.holdp).                                              *)
-(*   box_tab_ok  the box's script, word by word                              *)
+(* BoxHold.v -- the exclamation box's script, for SlotUpd.slot_upd.          *)
+(*   box_word    the box's script, word by word                              *)
 (*   Cb          the clause box_at_home at (action, timer), beside the cells *)
 (*               that hold them (Ac)                                         *)
-(*   NP          what one run of an action must give (all six actions, one   *)
-(*               shape; actions 1 and 4 spawn: HoldKeep.Hk allows it)        *)
-(*   box_hold    by SlotUpd.slot_upd / tail_slot and HoldKeep.hold_same      *)
+(*   NP          what one run of the loop native must give (all six actions, *)
+(*               one shape; 1 and 4 spawn: HoldKeep.Hk allows it)            *)
+(*   box_step, box_nat, ist_cu, ist_bw   the premises Istep, Inat, Icu, Ibw  *)
+(* OPEN: box_hold itself: the entry (IST 0 or 8 from box_at_home), slot_upd, *)
+(* SlotUpd.tail_slot, then HoldKeep.hold_same.                               *)
 (* STILL HYPOTHESES of the section, to be proved from BoxLoad.act2_run,      *)
-(* BoxUpd.act3_run, BoxTab.box_keep and the spawns: Acts (the six NP), and   *)
-(* GLs / GLx (the loader's lists before / after an action, BLD and BLS of    *)
+(* BoxUpd.act3_run, BoxTab.box_keep and the spawns: Nat (the native: NP),   *)
+(* and GLs / GLx (the loader's lists before / after an action, BLD and BLS of    *)
 (* BoxLoad, with the mesh, the sine table and TABS) with their frame rules.  *)
 (* Not used by a capstone yet.                                               *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Generated Require object_helpers camera.
+From SM64.Generated Require object_helpers camera behavior_actions.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
@@ -56,6 +57,8 @@ Proof.
   split; [ rewrite R1, R2, Q; exact I | split ]; intros E; [ rewrite E in R4 | rewrite E in R5; apply Z.eqb_eq; exact R5 ].
   cbn [Z.eqb Pos.eqb negb orb] in R4. apply andb_prop in R4 as (Q1 & Q2). split; [ apply Z.eqb_eq; exact Q1 | exact (Int.same_if_eq _ _ Q2) ].
 Qed.
+Lemma box_12 : forallb (fun st => negb (Pos.eqb (v_s st) BOXS) || match word_at BOXS (v_i st) with Some w => negb (Z.shiftr w 24 =? 12) || Nat.eqb (v_i st) 8 | None => true end) vm_tab = true.
+Proof. vm_compute. reflexivity. Qed.
 Definition adb (i : nat) (f : ident) : bool := match nth_error (words BOXS) i with Some (Init_addrof g o) => Pos.eqb g f && Ptrofs.eq o Ptrofs.zero | _ => false end.
 Lemma box_adr : adb 3 BOXM && adb 9 BA._bhv_exclamation_box_loop = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -279,7 +282,7 @@ Proof.
   - apply (cb_kd H H a0 t0 m m1); [ apply (st_kd _ _ _ _ _ _ S eq_refl); unfold Dn; intros; lia | | | exact C ].
     + destruct (c_fl _ _ _ _ C) as (f0 & L0 & Z0). rewrite L in L0. injection L0 as ->. eexists. split; [ exact (Mem.load_store_same _ _ _ _ _ _ S) | ].
       rewrite Int.and_commut, Int.and_or_distrib, (Int.and_commut _ f0), Z0, (Int.and_commut _ (BX.u16_of w)), U. reflexivity.
-    + intros h. refine (LU.cl_kd (fun d => 360 <= d < 364) m m1 360 _ _ _ ltac:(intros; lia) (c_h _ _ _ _ C h)). apply (st_kd _ _ _ _ _ _ S eq_refl). intros; lia.
+    + intros h. apply (LU.cl_kd (fun d => 360 <= d < 364) m m1); [ apply (st_kd _ _ _ _ _ _ S eq_refl); intros; lia | intros; lia | exact (c_h _ _ _ _ C h) ].
 Qed.
 Lemma st_off : forall H ch d v m m1, PRE H a0 t0 m -> Mem.store ch m pool (oo + d) v = Some m1 -> size_chunk ch = 4 -> d = 404 \/ d = 536 \/ d = 356 \/ d = 364 ->
   PRE H a0 t0 m1.
@@ -287,5 +290,75 @@ Proof.
   intros H ch d v m m1 P S E Hd. pose proof (p_cb _ _ _ _ P) as C. apply (pre_ow H H a0 t0 m m1 (st_ow _ _ _ _ _ S E ltac:(lia) ltac:(lia)) P).
   - acd. apply (st_kd _ _ _ _ _ _ S E). intros; lia.
   - apply (cb_all H a0 t0 (fun q => Dn q \/ 140 <= q < 144 \/ 360 <= q < 364) m m1); [ | auto | exact C ]. apply (st_kd _ _ _ _ _ _ S E). unfold Dn. intros; lia.
+Qed.
+(* SET_HOME's middle store *)
+Lemma st_home : forall m m1 f, a0 = 0 -> PRE False a0 t0 m -> Mem.load Mfloat32 m pool (oo + 164) = Some (Vsingle f) ->
+  Mem.store Mfloat32 m pool (oo + 360) (Vsingle f) = Some m1 -> PRE True a0 t0 m1.
+Proof.
+  intros m m1 f E0 P L S. pose proof (p_cb _ _ _ _ P) as C. apply (pre_ow False True a0 t0 m m1 (st_ow _ _ _ _ _ S eq_refl ltac:(lia) ltac:(lia)) P).
+  - acd. apply (st_kd _ _ _ _ _ _ S eq_refl). intros; lia.
+  - apply (cb_kd False True a0 t0 m m1); [ apply (st_kd _ _ _ _ _ _ S eq_refl); unfold Dn; intros; lia | | | exact C ].
+    + apply (LU.bst_kd (fun d => 140 <= d < 144) m m1); [ apply (st_kd _ _ _ _ _ _ S eq_refl); intros; lia | auto | exact (c_fl _ _ _ _ C) ].
+    + intros _. exists f. split; [ exact (Mem.load_store_same _ _ _ _ _ _ S) | ]. destruct (c_y _ _ _ _ C) as (f' & L' & B). rewrite L in L'. injection L' as <-.
+      rewrite E0 in B. change (LP.by_n 0 t0) with 0 in B. replace (y - 8 * 0) with y in B by lia. replace (y + 30 * 0) with y in B by lia. exact B.
+Qed.
+Lemma ms_st : forall ch d v m m1, Mem.store ch m pool (oo + d) v = Some m1 -> size_chunk ch = 4 -> d + 4 <= 536 -> MS m -> MS m1.
+Proof. intros ch d v m m1 S E D L. refine (st_kd ch d v m m1 (fun i => 536 <= i < 540) S E _ Mint32 536 _ (fun i Hi => Hi) L). intros; lia. Qed.
+Lemma np_post : forall m m1, PRE True a0 t0 m -> NP a0 t0 m m1 -> POST m1.
+Proof.
+  intros m m1 [P1 P2 P3 P4 P5 _ _] (N1 & N2 & N3 & N4 & N5 & _ & N7 & N8).
+  split; [ exact (Ple_trans _ _ _ P1 N1) | split; [ exact (hk_t _ _ _ _ _ _ _ _ _ P2 N2) | split; [ exact (sd_tr _ _ _ P3 N3) | split; [ | split; [ exact N4 | exact N8 ] ] ] ] ].
+  apply (bw_ow m m1 N2 N5); [ | exact P4 ]. intros ch d v W L. apply (N7 ch d v); [ intros i Hi; right; exact (W i Hi) | exact L ].
+Qed.
+Lemma dm_bx : (prog_defmap BA.prog) ! BA._bhv_exclamation_box_loop = Some (Gfun (Internal BA.f_bhv_exclamation_box_loop)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma nat_np : forall m bfn fd fid t m1 vr, PRE True a0 t0 m -> MS m -> nth_error (words BOXS) 9 = Some (Init_addrof fid Ptrofs.zero) -> Genv.find_symbol G fid = Some bfn ->
+  Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd -> eval_funcall function_entry2 G m fd [] t m1 vr -> NP a0 t0 m m1.
+Proof.
+  intros m bfn fd fid t m1 vr P M At S F Ev. pose proof box_adr as Q. apply andb_prop in Q as (_ & Q). destruct (adb_of 9 _ _ _ Q At) as (-> & _).
+  rewrite (is_fn_of lp _ _ _ (linked12_LO_beh lp H12) dm_bx _ _ S F) in Ev. exact (Nat m t m1 vr a0 t0 Ha0 Ht0 P M Ev).
+Qed.
+Theorem box_step : forall st w m m1 l st', In st vm_tab -> v_s st = BOXS -> word_at BOXS (v_i st) = Some w -> succs st = Some l -> In st' l ->
+  EFF lp pool k0 BOXS (v_i st) w m m1 -> IST (v_i st) m -> if Z.shiftr w 24 =? 9 then ISTx (v_i st') m1 else IST (v_i st') m1.
+Proof.
+  intros st w m m1 l st' Hst HQ Hw Hs Hin E HI. destruct (box_word st w l st' Hst HQ Hw Hs Hin) as (I & F17 & F14). clear Hs Hin Hw Hst HQ.
+  unfold EFF in E. cbv zeta in E. remember (Z.shiftr w 24) as op eqn:Eo. clear Eo. remember (v_i st) as i eqn:Ei. clear Ei. remember (v_i st') as j eqn:Ej. clear Ej.
+  cbn [wt In] in I. repeat (destruct I as [I | I]; [ injection I as <- <- <- | ]); [ .. | destruct I ]; cbn [Z.eqb Pos.eqb IST ISTx] in *;
+    destruct E as [([E | [E | E]] & E1) | [(E & E1) | [(E & E1) | [(E & E1) | [(E & E1) | (E & E1)]]]]]; try discriminate E; clear E.
+  - subst m1. exact HI.
+  - destruct HI as (E0 & P). destruct (F17 eq_refl) as (B & U). exact (conj E0 (proj1 (st17 _ _ _ _ P B U E1))).
+  - destruct HI as (E0 & P). destruct E1 as (ta & oa & bt & At & Sb & S). pose proof box_adr as Q. apply andb_prop in Q as (Q & _). change (2 + 1)%nat with 3%nat in At.
+    destruct (adb_of 3 _ _ _ Q At) as (-> & ->). rewrite SBB in Sb. injection Sb as <-.
+    split; [ exact E0 | split; [ exact (st_off _ _ _ _ _ _ P S eq_refl (or_intror (or_introl eq_refl))) | ] ]. unfold MS. rewrite (Mem.load_store_same _ _ _ _ _ _ S). reflexivity.
+  - destruct HI as (E0 & P & M). destruct (F17 eq_refl) as (B & U). destruct (st17 _ _ _ _ P B U E1) as (P' & R).
+    split; [ exact E0 | split; [ exact P' | ] ]. apply (ms_fr _ m m1 R); [ | exact M ]. intros b q (_ & D) _ D1. lia.
+  - destruct HI as (E0 & P & M). rewrite (F14 eq_refl) in E1. replace (oo + 136 + 4 * 67) with (oo + 404) in E1 by lia.
+    exact (conj E0 (conj (st_off _ _ _ _ _ _ P E1 eq_refl (or_introl eq_refl)) (ms_st _ _ _ _ _ E1 eq_refl ltac:(lia) M))).
+  - destruct HI as (E0 & P & M). destruct E1 as (f1 & f2 & f3 & b1 & b2 & L1 & S1 & L2 & S2 & L3 & S3).
+    pose proof (st_off _ _ _ _ _ _ P S1 eq_refl (or_intror (or_intror (or_introl eq_refl)))) as P1. pose proof (st_home _ _ _ E0 P1 L2 S2) as P2.
+    split; [ exact (st_off _ _ _ _ _ _ P2 S3 eq_refl (or_intror (or_intror (or_intror eq_refl)))) | ].
+    exact (ms_st _ _ _ _ _ S3 eq_refl ltac:(lia) (ms_st _ _ _ _ _ S2 eq_refl ltac:(lia) (ms_st _ _ _ _ _ S1 eq_refl ltac:(lia) M))).
+  - subst m1. exact HI.
+  - destruct HI as (P & M). destruct E1 as (fid & bfn & fd & t & vr & At & S & F & Ev). exact (np_post m m1 P (nat_np m bfn fd fid t m1 vr P M At S F Ev)).
+  - subst m1. split; [ reflexivity | exact HI ].
+Qed.
+Lemma vm_kd : forall m m' st, In st vm_tab -> (forall ch q v, Mem.load ch m bcc q = Some v -> Mem.load ch m' bcc q = Some v) ->
+  KD (fun d => 460 <= d < 500 \/ 524 <= d < 528) m m' -> VM m st -> VM m' st.
+Proof.
+  intros m m' st Hst Kc K ((b & S & Lc) & Li & Lk). destruct (BX.st_facts st Hst) as (_ & _ & Hd & _).
+  assert (Kp : forall ch q v, oo + 460 <= q -> q + size_chunk ch <= oo + 500 -> Mem.load ch m pool q = Some v -> Mem.load ch m' pool q = Some v).
+  { intros ch q v Q1 Q2 L. replace q with (oo + (q - oo)) in * by lia. apply (K ch (q - oo) v); [ intros; lia | exact L ]. }
+  split; [ exists b; split; [ exact S | exact (Kc _ _ _ Lc) ] | split; [ apply Kp; [ .. | exact Li ]; cbn [size_chunk]; unfold OW.O_SIDX; lia | ] ].
+  intros n f Hn. pose proof (Lk n f Hn) as Q. assert (Hlt : (n < List.length (v_k st))%nat) by (apply nth_error_Some; rewrite Hn; discriminate).
+  destruct f as [s0 i0|]; [ destruct Q as (b0 & S0 & L0); exists b0; split; [ exact S0 | ] | destruct Q as (c & L0); exists c ];
+    (apply Kp; [ .. | exact L0 ]; cbn [size_chunk]; unfold OW.O_STK; lia).
+Qed.
+Lemma box_nat : forall s0 w m fid bfn fd t m1 vr, In s0 vm_tab -> v_s s0 = BOXS -> word_at BOXS (v_i s0) = Some w -> Z.shiftr w 24 = 12 -> IST (v_i s0) m ->
+  nth_error (words BOXS) (v_i s0 + 1) = Some (Init_addrof fid Ptrofs.zero) -> Genv.find_symbol G fid = Some bfn ->
+  Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd -> eval_funcall function_entry2 G m fd [] t m1 vr -> forall st, In st vm_tab -> VM m st -> VM m1 st.
+Proof.
+  intros s0 w m fid bfn fd t m1 vr I E Hw Ho HI At S F Ev st Hst HV. pose proof (proj1 (forallb_forall _ _) box_12 s0 I) as Q. cbv beta in Q.
+  rewrite E, Pos.eqb_refl, Hw, Ho in Q. cbn [negb orb Z.eqb Pos.eqb] in Q. apply Nat.eqb_eq in Q. rewrite Q in HI, At. destruct HI as (P & M).
+  destruct (nat_np m bfn fd fid t m1 vr P M At S F Ev) as (_ & _ & _ & _ & _ & Kc & K & _). exact (vm_kd m m1 st Hst Kc K HV).
 Qed.
 End BOX.

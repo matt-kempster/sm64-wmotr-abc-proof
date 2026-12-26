@@ -123,7 +123,7 @@ Definition EFF (i : nat) (w : Z) (m m1 : mem) : Prop :=
 Hypothesis Istep : forall st w m m1 l st', In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> succs st = Some l -> In st' l ->
   EFF (v_i st) w m m1 -> IST (v_i st) m -> if Z.shiftr w 24 =? 9 then ISTx (v_i st') m1 else IST (v_i st') m1.
 (* the native leaves the script cursor alone *)
-Hypothesis Inat : forall i m fid bfn fd t m1 vr, IST i m -> nth_error (words S0) (i + 1) = Some (Init_addrof fid Ptrofs.zero) -> Genv.find_symbol G fid = Some bfn ->
+Hypothesis Inat : forall s0 w m fid bfn fd t m1 vr, In s0 vm_tab -> v_s s0 = S0 -> word_at S0 (v_i s0) = Some w -> Z.shiftr w 24 = 12 -> IST (v_i s0) m -> nth_error (words S0) (v_i s0 + 1) = Some (Init_addrof fid Ptrofs.zero) -> Genv.find_symbol G fid = Some bfn ->
   Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd -> eval_funcall function_entry2 G m fd [] t m1 vr -> forall st, In st vm_tab -> VM m st -> VM m1 st.
 Notation INV := (fun (st : BhvVM.vst) (m : mem) => IST (v_i st) m).
 Notation INVx := (fun (st : BhvVM.vst) (m : mem) => ISTx (v_i st) m).
@@ -223,7 +223,7 @@ Proof.
   apply (BX.row_call_native lp H12 bco pool oo Hoc Npg bcc Hcc Nbp Nbg bco Npg INV INVx QL (fun s m HI => conj (bw_s _ (Ibw _ _ HI)) (bw_c _ (Ibw _ _ HI)))
     (fun s m m' H U => Icu _ m m' (pf_cu _ _ U) H)).
   intros m st w fid bfn fd t m1 vr HI HV Hst HQ Hw Ho Ha Hfs Hff Hev. cbv beta in *. rewrite HQ in Ha, Hw.
-  split; [ | exact (Inat _ m fid bfn fd t m1 vr HI Ha Hfs Hff Hev st Hst HV) ].
+  split; [ | exact (Inat st w m fid bfn fd t m1 vr Hst HQ Hw Ho HI Ha Hfs Hff Hev st Hst HV) ].
   intros l1 st' Hs Hin.
   assert (EF : EFF (v_i st) w m m1) by (do 5 right; split; [ exact Ho | exists fid, bfn, fd, t, vr; exact (conj Ha (conj Hfs (conj Hff Hev))) ]).
   pose proof (Istep st w m m1 l1 st' Hst HQ Hw Hs Hin EF HI) as Q. rewrite Ho in Q. exact Q.
