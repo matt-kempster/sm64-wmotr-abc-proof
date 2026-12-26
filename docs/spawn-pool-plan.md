@@ -142,6 +142,7 @@ about 265 units (level) from that lid, and it reaches action 4 about 8 frames af
 | The place clause is kept by the lid's and the box's own updates | OPEN |
 | `fat` for any new floor | OPEN (below) |
 | Mario's one step from `entry` stays in `box` | OPEN |
+| The buddy's loop code keeps H, every branch (`BuddyStep.loop_hold`) | PROVED from hypotheses on its callees and on the state `St` (all OPEN, listed in the file). Two need the value of `sqrtf`: `object_step` keeps him in place, and the search for the lid finds it |
 | H is kept by the other steps | BY READING only |
 
 Repairs made to the first draft (it was true, but no step could have kept it): the buddy's place and hitbox (without

@@ -36,11 +36,25 @@
 (*  - Hnear: cur_obj_nearest_object_with_behavior finds the lid only if     *)
 (*    sqrtf(d2) < 131072.  A NaN gives NULL, s := 3, and the buddy would    *)
 (*    let Mario go while the unlocked lids are still there: H would break.  *)
+(*                                                                          *)
+(* PROVED here, from the generated code: every branch (idle_run, turn_run,   *)
+(* talk_run, cannon_run), the whole loop (loop_run), H after it (loop_hold). *)
+(* OPEN, as Section hypotheses about an abstract state St (no instance yet,  *)
+(* so nothing here is a fact about a real memory until it has one):          *)
+(*  - St_*: a meaning for St: view, surfaces and rings of the entry, camera  *)
+(*    pointer fixed; kept by the buddy's own stores and by a local variable; *)
+(*  - Hquiet: sound, approach_s16_symmetric, set_object_visibility and       *)
+(*    curr_obj_random_blink write no cell H reads;                          *)
+(*  - Hstep: object_step keeps `placed` and the buddy's a, s, i, role;       *)
+(*  - Hnpc1, Hnpc0: set_mario_npc_dialog(1) and (0);                         *)
+(*  - Hcod, Hco: cutscene_object_with_dialog(162), cutscene_object(150);     *)
+(*  - Hsave: save_file_set_cannon_unlocked sets the bit rd_unl reads;        *)
+(*  - Hnear: the search returns NULL only if no lid is live.                 *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Generated Require obj_behaviors.
+From SM64.Generated Require obj_behaviors object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf Unwired.SurfRead.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidStep LidPlat.
@@ -186,8 +200,6 @@ Proof.
 Qed.
 
 Section READ8.
-Hypothesis Ar : v_act v0 = A_READ.
-Hypothesis S8 : v_st v0 = 8.
 (* s = 1: only the camera's requests change *)
 Lemma fin_cam : forall ob rc, ob = v_obj v0 \/ isin ob STOPC = false -> v_cut v0 = 0 /\ rc <> PREP \/ rc = v_rec v0 ->
   Fin (v_unl v0) A_READ 8 ob rc (bb b0 3 (b_s b0) 0).
@@ -205,6 +217,14 @@ Proof.
   destruct (lclk l) as [c|]; [ | discriminate K ]. unfold cam in K |- *. cbn [vw v_cut v_shot v_ctm v_rec].
   destruct (v_cut v0 =? PREP) eqn:Ec; [ exact K | ]. destruct R as [R | ->]; [ | exact K ].
   apply negb_true_iff, Z.eqb_neq. exact (proj2 R).
+Qed.
+(* nothing moved *)
+Lemma fin_cam_st : v_act v0 = A_READ -> Fin (v_unl v0) A_READ (v_st v0) (v_obj v0) (v_rec v0) (bb b0 3 (b_s b0) 0).
+Proof.
+  intros Ar. destruct tk_act as [E | (_ & S)]; [ rewrite Ar in E; discriminate E | ]. destruct (held v0) eqn:Hh.
+  - assert (S8 : v_st v0 = 8) by (unfold held in Hh; sb; apply Z.eqb_eq; assumption).
+    rewrite S8. apply fin_cam; [ left | right ]; reflexivity.
+  - apply fin_free; [ exact (nu_held Hh) | left; lia ].
 Qed.
 (* THE UNLOCK: s = 0 and the first dialog is answered *)
 Lemma fin_unl : v_cut v0 = 0 -> b_s b0 = 0 -> b_r b0 = 1 -> forall ob, isin ob STOPC = false -> Fin true A_READ 8 ob 0 (bb b0 3 1 0).
@@ -237,7 +257,6 @@ End PURE.
 (* the buddy is the running object, and the rest of the game's state is one  *)
 (* the callees can run from.  Section 3 gives it its meaning.                *)
 (* ======================================================================= *)
-Ltac nrm := unfold padd in *; num.
 Section RUN.
 Variable ge : genv.
 Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
@@ -433,6 +452,7 @@ Proof.
 Qed.
 
 (* ---- talking ---- *)
+Ltac fin := try match goal with |- ?q _ _ _ => unfold q end; evs.
 Ltac ieq := repeat match goal with
   | |- context [Int.sign_ext 16 (Int.repr ?a)] => lazymatch a with Z0 => idtac | Zpos _ => idtac | Zneg _ => idtac end;
       rewrite (sext_small a) by lia
@@ -450,10 +470,6 @@ Ltac sx16 := rewrite ?sext_small by lia.
 
 Section TALK.
 Hypothesis A3 : b_a b0 = 3.
-Lemma act8 : v_act v0 = A_READ -> v_st v0 <= 8.
-Proof. intros E. destruct (tk_act v0 b0 H0 B0 A3) as [K | (_ & K)]; [ rewrite E in K; discriminate K | exact K ]. Qed.
-Hypothesis Ar : v_act v0 = A_READ.
-Hypothesis S8 : v_st v0 = 8.
 Notation S8b m := (St m (v_unl v0) A_READ 8 (v_obj v0) (v_rec v0) b0).
 Lemma nuS : b_s b0 <> 1 \/ b_r b0 <> 1 -> none_unl v0.
 Proof. intros K. apply (nu_held v0 b0 H0 B0 A3). apply (nheld v0 b0 B0). tauto. Qed.
@@ -467,7 +483,6 @@ Qed.
 Lemma fin_go : none_unl v0 -> forall ob rc s, Fin v0 (v_unl v0) A_READ 9 ob rc (bb b0 0 s 0).
 Proof. intros K ob rc s. apply (fin_free v0 b0 H0 B0 A3 K). right. reflexivity. Qed.
 
-Ltac fin := try match goal with |- ?q _ _ _ => unfold q end; evs.
 Theorem cannon_run : forall m d1 d2 t0 m' vr, S8b m -> b_r b0 = 1 ->
   eval_funcall function_entry2 ge m (Internal OB.f_bobomb_buddy_cannon_dialog) [d1; d2] t0 m' vr -> Ok m'.
 Proof.
@@ -513,4 +528,82 @@ Proof.
     miss. cbn [seq_of_labeled_statement]. sq. fin. out T. apply fin_req. left. split; reflexivity.
 Qed.
 End TALK.
+
+Hypothesis Fcan : is_fn ge OB._bobomb_buddy_cannon_dialog OB.f_bobomb_buddy_cannon_dialog.
+Hypothesis Fidle : is_fn ge OB._bobomb_buddy_act_idle OB.f_bobomb_buddy_act_idle.
+Hypothesis Fturn : is_fn ge OB._bobomb_buddy_act_turn_to_talk OB.f_bobomb_buddy_act_turn_to_talk.
+Hypothesis Ftalk : is_fn ge OB._bobomb_buddy_act_talk OB.f_bobomb_buddy_act_talk.
+Hypothesis Facts : is_fn ge OB._bobomb_buddy_actions OB.f_bobomb_buddy_actions.
+
+Theorem talk_run : forall m t0 m' vr, S0 m -> b_a b0 = 3 ->
+  eval_funcall function_entry2 ge m (Internal OB.f_bobomb_buddy_act_talk) [] t0 m' vr -> Ok m'.
+Proof.
+  intros m t0 m' vr T A H. pose proof (proj2 (proj2 (St_rng _ _ _ _ _ _ _ T))) as Rr.
+  pose proof (tk_act v0 b0 H0 B0 A) as TA. fstart OB.f_bobomb_buddy_act_talk. lds T. sg.
+  intros vq m1 C. drop. apply (Hnpc1 _ _ _ _ _ _ _ _ _ T TA) in C. clear T.
+  destruct C as [(Ar & S8 & -> & T) | (-> & [(Ar & T) | (Aw & T)])]; lds T; sq.
+  - rewrite Ar, S8 in T. sts St_f T. sg. LidStep.swi.
+    destruct (Z.eq_dec (b_r b0) 0) as [Es | N0]; [ | destruct (Z.eq_dec (b_r b0) 1) as [Es | N1] ].
+    + (* advice *)
+      assert (Nu : none_unl v0) by (apply (nuS A); right; lia).
+      replace (Int.unsigned (Int.repr (b_r b0))) with 0 by (rewrite Es; reflexivity). hit. LidStep.forget. sq.
+      intros vc m2 C. drop. destruct (Hcod _ _ _ _ _ _ _ _ _ _ _ T C) as (r & -> & Rr' & K). clear C T.
+      assert (T : exists ob rc, St m2 (v_unl v0) A_READ 8 ob rc b0) by (destruct K as [(_ & T) | [(_ & T) | (_ & _ & T)]]; do 2 eexists; exact T).
+      destruct T as (ob & rc & T). lds T. sq. rewrite LidStep.eq_repr by lia. destruct (r =? 0); sq.
+      * fin. out T. apply (fin_req A). right. exact Nu.
+      * intros vd m3 C. drop. pose proof (Hnpc0 _ _ _ _ _ _ _ T C) as T2. clear C T. rename T2 into T. lds T. sg.
+        sts St_f T. sg. sto_o 28 T. sg. sts St_i T. sg. sts St_a T. sq. fin. out T. cbn [bb b_a b_s b_i]. apply (fin_go A). exact Nu.
+    + (* the cannon *)
+      replace (Int.unsigned (Int.repr (b_r b0))) with 1 by (rewrite Es; reflexivity). hit. LidStep.forget. sq.
+      apply cond_any; sq; callee Fcan m2 EV; pose proof (cannon_run A _ _ _ _ _ _ T Es EV) as R; sq; fin; exact R.
+    + pose proof (un_s _ 0 Rr ltac:(lia) N0). pose proof (un_s _ 1 Rr ltac:(lia) N1).
+      miss. cbn [seq_of_labeled_statement]. sq. fin. out T. apply (fin_req A). left. split; reflexivity.
+  - fin. out T. rewrite A, Ar. apply (fin_cam_st v0 b0 H0 B0 A Ar).
+  - fin. out T. rewrite A. apply (fin_free v0 b0 H0 B0 A); [ | left; lia ].
+    apply (nu_held v0 b0 H0 B0 A). apply (nheld v0 b0 B0). right. right. right. rewrite Aw. discriminate.
+Qed.
+
+Theorem actions_run : forall m t0 m' vr, S0 m ->
+  eval_funcall function_entry2 ge m (Internal OB.f_bobomb_buddy_actions) [] t0 m' vr -> Ok m'.
+Proof.
+  intros m t0 m' vr T H. assert (IA : b_a b0 = 0 \/ b_a b0 = 2 \/ b_a b0 = 3).
+  { pose proof (proj1 (proj2 (proj2 (proj2 (proj2 (prt v0 b0 H0 B0)))))) as K. unfold isin in K. cbn [existsb] in K.
+    repeat (apply orb_prop in K as [K | K]); try discriminate K; apply Z.eqb_eq in K; auto. }
+  fstart OB.f_bobomb_buddy_actions.
+  apply wp_mid with (R := fun o _ mm => o = Out_normal /\ Ok mm).
+  { lds T. sg. LidStep.swi. destruct IA as [A | [A | A]].
+    - replace (Int.unsigned (Int.repr (b_a b0))) with 0 by (rewrite A; reflexivity). hit. sg. callee Fidle m1 EV.
+      pose proof (idle_run _ _ _ _ T A EV) as R. sg. exact R.
+    - replace (Int.unsigned (Int.repr (b_a b0))) with 2 by (rewrite A; reflexivity). hit. sg. callee Fturn m1 EV.
+      pose proof (turn_run _ _ _ _ T A EV) as R. sg. exact R.
+    - replace (Int.unsigned (Int.repr (b_a b0))) with 3 by (rewrite A; reflexivity). hit. sg. callee Ftalk m1 EV.
+      pose proof (talk_run _ _ _ _ T A EV) as R. sg. exact R. }
+  intros o L1 m1 (-> & R). LidStep.forget. destruct R as (u & act & st & ob & rc & b & T1 & F). drop. clear T. rename T1 into T. lds T.
+  sg. quiet q3 T. fin. out T. exact F.
+Qed.
+
+(* THE LOOP: what the view is afterwards, and that it still satisfies H's
+   clause and asks nothing new about the lids' surfaces *)
+Theorem loop_run : forall m t0 m' vr, S0 m ->
+  eval_funcall function_entry2 ge m (Internal OB.f_bhv_bobomb_buddy_loop) [] t0 m' vr ->
+  exists u act st ob rc b, St m' u act st ob rc b /\ Fin v0 u act st ob rc b.
+Proof.
+  intros m t0 m' vr T H. fstart OB.f_bhv_bobomb_buddy_loop. sg. callee Facts m1 EV.
+  destruct (actions_run _ _ _ _ T EV) as (u & act & st & ob & rc & b & T1 & F). clear T EV. rename T1 into T. lds T.
+  sg. quiet q4 T. sg. sts St_i T. fin. do 6 eexists. split; [ exact T | exact F ].
+Qed.
+
+(* H itself.  St's meaning: the view, and the surfaces as at the entry *)
+Hypothesis St_v : forall m u act st ob rc b, St m u act st ob rc b ->
+  rd_view ge m = Some (vw v0 u act st ob rc b) /\ ds ge m
+  /\ (v_unl v0 = true -> held v0 = false -> forall l, In l (v_lids v0) -> off_box ge Ob m (l_k l)).
+Hypothesis Sp : Genv.find_symbol ge object_list_processor._gObjectPool = Some Ob.
+Theorem loop_hold : forall m t0 m' vr, S0 m ->
+  eval_funcall function_entry2 ge m (Internal OB.f_bhv_bobomb_buddy_loop) [] t0 m' vr -> hold ge m'.
+Proof.
+  intros m t0 m' vr T H. destruct (loop_run _ _ _ _ T H) as (u & act & st & ob & rc & b & T1 & F1 & F2).
+  destruct (St_v _ _ _ _ _ _ _ T1) as (V & D & O). split; [ exact D | ].
+  do 2 eexists. split; [ exact V | split; [ exact Sp | split; [ exact F1 | ] ] ].
+  intros l I U N. destruct (F2 l I U N) as (U0 & N0). exact (O U0 N0 l I).
+Qed.
 End RUN.
