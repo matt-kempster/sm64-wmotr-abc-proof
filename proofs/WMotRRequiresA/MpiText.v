@@ -544,7 +544,8 @@ Section MT.
     { pose proof HA as (Hkm & Hmo & Hcl). pose proof (IP.coll_ne pb km m Hcl k Hk) as Nk.
       assert (Ety : ty = Int.repr MarioFoot.INTERACT_TEXT).
       { rewrite <- (Int.repr_unsigned ty). f_equal. clear - Hh. unfold IF.live_h in Hh. cbn [In] in Hh.
-        repeat (destruct Hh as [Hh | Hh]; [injection Hh as E1 E2; first [exact (eq_sym E1) | vm_compute in E2; discriminate E2] |]).
+        repeat (destruct Hh as [Hh | Hh]; [pose proof (f_equal fst Hh) as E1; pose proof (f_equal snd Hh) as E2; cbn [fst snd] in E1, E2;
+           first [exact (eq_sym E1) | exfalso; clear - E2; vm_compute in E2; discriminate E2] |]).
         destruct Hh. }
       subst ty. pose proof Hk as (Hkr & n & i & Ln & Hi & Hi4 & Li). change IF.SLOT with 608 in *. change IF.NSL with 240 in Hkr.
       exists pb, (Ptrofs.repr (km * 608)), k. split; [exact Hmo |]. split; [exact Hkr |].
