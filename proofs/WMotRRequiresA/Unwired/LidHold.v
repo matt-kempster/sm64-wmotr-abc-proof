@@ -26,8 +26,8 @@
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool String.
 From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs Ctypes Cop Clight Maps Errors Ctypesdefs.
-From SM64.Generated Require mario camera save_file object_list_processor surface_load behavior_data obj_behaviors platform_displacement.
-From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorHeight.
+From SM64.Generated Require mario level_update camera save_file object_list_processor surface_load behavior_data obj_behaviors platform_displacement.
+From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld WMotRLevel.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -41,6 +41,8 @@ Definition raw (j : Z) : Z := RAW_OFF + 4 * j.
 Definition O_BROLE : Z := raw 29.     (* oBobombBuddyRole *)
 Definition O_BSTAT : Z := raw 30.     (* oBobombBuddyCannonStatus *)
 Definition O_INTST : Z := raw 43.     (* oInteractStatus *)
+Definition O_FVEL : Z := raw 12.      (* oForwardVel *)
+Definition O_HRAD : Z := 504.         (* hitboxRadius *)
 Definition M_ACT : Z := 12.
 Definition M_ST : Z := 24.
 Definition M_PX : Z := 60.
@@ -57,6 +59,7 @@ Lemma cells_ok :
   fld (prog_comp_env mario.prog) mario._MarioState mario._action = Some M_ACT
   /\ fld (prog_comp_env mario.prog) mario._MarioState mario._actionState = Some M_ST
   /\ fld (prog_comp_env mario.prog) mario._MarioState mario._pos = Some M_PX
+  /\ fld (prog_comp_env mario.prog) mario._Object mario._hitboxRadius = Some O_HRAD
   /\ fld (prog_comp_env CA.prog) CA._Camera CA._cutscene = Some C_CUT
   /\ fld (prog_comp_env save_file.prog) save_file._SaveFile save_file._courseStars = Some S_STARS
   /\ fld (prog_comp_env save_file.prog) save_file._SaveBuffer save_file._files = Some 0
@@ -76,7 +79,8 @@ Local Open Scope opt_scope.
 
 (* ---- 2. what H reads ---- *)
 Record lid : Type := { l_k : Z; l_off : Z; l_flg : Z; l_a : Z; l_p : Z; l_t : Z }.
-Record bud : Type := { b_a : Z; b_s : Z; b_i : Z; b_r : Z }.
+Record bud : Type := { b_a : Z; b_s : Z; b_i : Z; b_r : Z;
+  b_x : float32; b_z : float32; b_v : float32; b_h : float32 }.  (* position, oForwardVel, hitboxRadius *)
 Record view : Type := {
   v_unl : bool;                   (* save_file_is_cannon_unlocked *)
   v_act : Z; v_st : Z;            (* Mario: action, actionState *)
@@ -111,7 +115,11 @@ Definition rd_bud (m : mem) (pool : block) (k : Z) : option bud :=
   do s <- zs (CM.load Mint32 m pool (o + O_BSTAT));
   do i <- zu (CM.load Mint32 m pool (o + O_INTST));
   do r <- zs (CM.load Mint32 m pool (o + O_BROLE));
-  Some {| b_a := a; b_s := s; b_i := i; b_r := r |}.
+  do x <- fs (CM.load Mfloat32 m pool (o + O_POSX));
+  do z <- fs (CM.load Mfloat32 m pool (o + O_POSZ));
+  do w <- fs (CM.load Mfloat32 m pool (o + O_FVEL));
+  do h <- fs (CM.load Mfloat32 m pool (o + O_HRAD));
+  Some {| b_a := a; b_s := s; b_i := i; b_r := r; b_x := x; b_z := z; b_v := w; b_h := h |}.
 
 (* ring 9 holds the surface objects, ring 4 the buddy *)
 Definition ring_runs (ge : genv) (m : mem) (pool la : block) (i : nat) (id : ident) : option (list Z) :=
@@ -128,10 +136,10 @@ Definition rd_view (ge : genv) (m : mem) : option view :=
   do pool <- Genv.find_symbol ge object_list_processor._gObjectPool;
   do la <- Genv.find_symbol ge object_list_processor._gObjectListArray;
   do u <- rd_unl ge m;
-  do act <- zu (gl ge m Mint32 mario._gMarioStates M_ACT);
-  do st <- zu (gl ge m Mint16unsigned mario._gMarioStates M_ST);
-  do sx <- fs (gl ge m Mfloat32 mario._gMarioStates M_PX);
-  do sz <- fs (gl ge m Mfloat32 mario._gMarioStates M_PZ);
+  do act <- zu (gl ge m Mint32 level_update._gMarioStates M_ACT);
+  do st <- zu (gl ge m Mint16unsigned level_update._gMarioStates M_ST);
+  do sx <- fs (gl ge m Mfloat32 level_update._gMarioStates M_PX);
+  do sz <- fs (gl ge m Mfloat32 level_update._gMarioStates M_PZ);
   match gl ge m Mint32 object_list_processor._gMarioObject 0 with
   | Some (Vptr mb mo) =>
       do ox <- fs (CM.load Mfloat32 m mb (Ptrofs.unsigned mo + O_POSX));
@@ -176,6 +184,12 @@ Definition talk (v : view) : bool :=
   && near (v_sx v) (v_sz v) && near (v_ox v) (v_oz v).
 Definition busy (b : bud) : bool := (b_a b =? 2) || (b_a b =? 3) || Z.testbit (b_i b) 15.
 
+(* the buddy never moves, and his hitbox is at most 100 wide: with Mario's 37
+   this is what puts Mario beside him when he is touched (contact, below) *)
+Definition feq (f : float32) (z : Z) : bool := Float32.cmp Ceq f (fi z).
+Definition placed (b : bud) : bool :=
+  feq (b_x b) 3684 && feq (b_z b) 4660 && feq (b_v b) 0 && Float32.cmp Cle (b_h b) (fi 100).
+
 (* the lid's clock: updates since the unlock, None outside its run *)
 Definition clk (a p t : Z) : option Z :=
   if (a =? 0) && (p =? 0) then Some 0
@@ -208,7 +222,7 @@ Definition holdv (v : view) : bool :=
   implb (v_cut v =? 0) ((v_ctm v =? 0) && (v_shot v =? 0))
   && implb (Z.testbit (v_time v) T_REQ) (isin (v_act v) STOPA || isin (v_cut v) STOPC)
   && (Z.of_nat (length (v_buds v)) <=? 1)
-  && forallb (fun b => implb (busy b) (talk v) && isin (b_a b) [0; 2; 3]) (v_buds v)
+  && forallb (fun b => placed b && implb (busy b) (talk v) && isin (b_a b) [0; 2; 3]) (v_buds v)
   && forallb (lid_ok v) (v_lids v).
 
 (* ---- 4. the surfaces ---- *)
@@ -222,20 +236,25 @@ Definition unnamed (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
 
 Definition s16 (m : mem) (b : block) (o : ptrofs) (d : Z) : option Z :=
   zs (Mem.loadv Mint16signed m (Vptr b (Ptrofs.add o (Ptrofs.repr d)))).
-(* a floor off the strip: all three vertices on one outer side, not a line,
-   and small enough that the edge tests do not wrap *)
-Definition off_strip (x1 z1 x2 z2 x3 z3 : Z) : bool :=
+(* a dynamic surface keeps off the strip: all three vertices on one outer
+   side of it.  Walls and ceilings too: Mario must not be pushed while he
+   talks (the nearest side is 160 away, his wall tests reach 50).  A floor is
+   moreover not a line seen from above, so find_floor's edge tests reject a
+   point of the strip *)
+Definition aside (x1 z1 x2 z2 x3 z3 : Z) : bool :=
   let all p := p x1 z1 && p x2 z2 && p x3 z3 in
-  (all (fun _ z => 5000 <=? z) || all (fun _ z => z <=? 4400) || all (fun x _ => x <=? 3000))
-  && negb ((z1 - z2) * (x3 - x2) - (x1 - x2) * (z3 - z2) =? 0)
+  (all (fun _ z => 5000 <=? z) || all (fun _ z => z <=? 2000) || all (fun x _ => x <=? 3000))
   && all (fun x z => (Z.abs x <=? 8192) && (Z.abs z <=? 8192)).
-Definition ds_at (m : mem) (s : val) : Prop :=
+Definition fat (x1 z1 x2 z2 x3 z3 : Z) : bool :=
+  negb ((z1 - z2) * (x3 - x2) - (x1 - x2) * (z3 - z2) =? 0).
+Definition ds_at (m : mem) (P : Z -> Z -> Z -> Z -> Z -> Z -> bool) (s : val) : Prop :=
   forall b o, s = Vptr b o -> sobj m s <> Some (Vint Int.zero) ->
     exists x1 z1 x2 z2 x3 z3,
       s16 m b o 10 = Some x1 /\ s16 m b o 14 = Some z1 /\ s16 m b o 16 = Some x2
       /\ s16 m b o 20 = Some z2 /\ s16 m b o 22 = Some x3 /\ s16 m b o 26 = Some z3
-      /\ off_strip x1 z1 x2 z2 x3 z3 = true.
-Definition ds (ge : genv) (m : mem) : Prop := forall s, on_floor ge m s -> ds_at m s.
+      /\ P x1 z1 x2 z2 x3 z3 = true.
+Definition ds (ge : genv) (m : mem) : Prop :=
+  (forall s, on_part ge m s -> ds_at m aside s) /\ (forall s, on_floor ge m s -> ds_at m fat s).
 
 (* ---- 5. H ---- *)
 Definition gplat (ge : genv) (m : mem) : option val := gl ge m Mint32 platform_displacement._gMarioPlatform 0.
@@ -248,10 +267,12 @@ Definition hold (ge : genv) (m : mem) : Prop :=
     /\ forall l, In l (v_lids v) -> v_unl v = true -> gone l = true -> held v = false -> unnamed ge pool m (l_k l).
 
 (* between two frames, moreover: a time stop is not running while a lid is
-   on its way, and Mario beside the buddy stands on no object *)
+   on its way, Mario beside the buddy stands on no object, and the state's
+   position is the object's (so it is so again when Mario touches him) *)
 Definition holdv_b (v : view) (plat : option val) : bool :=
   holdv v && (negb (v_unl v) || (Z.of_nat (length (v_lids v)) =? 0) || bitoff (v_time v) T_ACT)
-  && implb (near (v_ox v) (v_oz v)) (match plat with Some (Vint i) => Int.eq i Int.zero | _ => false end).
+  && implb (near (v_ox v) (v_oz v)) (match plat with Some (Vint i) => Int.eq i Int.zero | _ => false end)
+  && Float32.cmp Ceq (v_sx v) (v_ox v) && Float32.cmp Ceq (v_sz v) (v_oz v).
 Definition hold_b (ge : genv) (m : mem) : Prop :=
   hold ge m /\ exists v, rd_view ge m = Some v /\ holdv_b v (gplat ge m) = true.
 
@@ -325,6 +346,15 @@ Proof.
   destruct ((a =? 2) && (p =? 2) && (0 <=? t) && (t <=? 80)) eqn:E2; [ zb; injection H as <-; right; right; auto | discriminate H ].
 Qed.
 
+Lemma clk1 : forall t, 0 <= t <= 60 -> clk 1 1 t = Some (1 + t).
+Proof.
+  intros t H. unfold clk. rewrite (proj2 (Z.leb_le 0 t)) by lia. rewrite (proj2 (Z.leb_le t 60)) by lia. reflexivity.
+Qed.
+Lemma clk2 : forall t, 0 <= t <= 80 -> clk 2 2 t = Some (62 + t).
+Proof.
+  intros t H. unfold clk. rewrite (proj2 (Z.leb_le 0 t)) by lia. rewrite (proj2 (Z.leb_le t 80)) by lia. reflexivity.
+Qed.
+
 (* unlocked: each update adds one, and the lid goes only at clock 142 *)
 Theorem clk_step : forall a p t c, clk a p t = Some c ->
   match lid_next true a t with
@@ -334,16 +364,14 @@ Theorem clk_step : forall a p t c, clk a p t = Some c ->
 Proof.
   intros a p t c H. apply clk_cases in H as [(-> & -> & ->) | [(-> & -> & Ht & ->) | (-> & -> & Ht & ->)]].
   - reflexivity.
-  - unfold lid_next. cbn [Z.eqb]. change (1 =? 0) with false. change (1 =? 1) with true. cbv iota.
+  - unfold lid_next. change (1 =? 0) with false. change (1 =? 1) with true. cbv iota.
     destruct (t =? 60) eqn:E.
     + apply Z.eqb_eq in E. subst t. reflexivity.
-    + apply Z.eqb_neq in E. unfold tail, clk. change (1 =? 1) with true. change (1 =? 0) with false. cbn [andb].
-      rewrite (proj2 (Z.leb_le 0 (t + 1))) by lia. rewrite (proj2 (Z.leb_le (t + 1) 60)) by lia. cbn [andb]. f_equal. lia.
+    + apply Z.eqb_neq in E. change (tail 1 1 t) with (1, 1, t + 1). cbv iota beta. rewrite clk1 by lia. f_equal. lia.
   - unfold lid_next. change (2 =? 0) with false. change (2 =? 1) with false. change (2 =? 2) with true. cbv iota.
     rewrite andb_true_r. destruct (t =? 80) eqn:E.
     + apply Z.eqb_eq in E. lia.
-    + apply Z.eqb_neq in E. unfold tail, clk. change (2 =? 2) with true. change (2 =? 1) with false. change (2 =? 0) with false. cbn [andb].
-      rewrite (proj2 (Z.leb_le 0 (t + 1))) by lia. rewrite (proj2 (Z.leb_le (t + 1) 80)) by lia. cbn [andb]. f_equal. lia.
+    + apply Z.eqb_neq in E. change (tail 2 2 t) with (2, 2, t + 1). cbv iota beta. rewrite clk2 by lia. f_equal. lia.
 Qed.
 
 Lemma clk_le : forall a p t c, clk a p t = Some c -> 0 <= c <= 142.
