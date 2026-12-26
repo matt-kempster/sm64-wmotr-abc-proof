@@ -23,7 +23,7 @@ From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCrea
 From SM64.Proofs.WMotRRequiresA Require RenderAnim UnloadObj LsContract ObjLoop BhvStep FpuFloor TabDef.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts SurfTov SurfRead SurfObj.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView OtherKeep SlotUpd BoxLoop.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd BoxUpd.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd BoxUpd SurfMore.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module BX := BhvStep.
@@ -196,7 +196,7 @@ Proof.
     apply (Kg _ _ _ _ _ S3); [ | exact L3 ]. apply negb_true_iff. exact (proj1 (forallb_forall _ _) LU.bh3_nbl id3 I3).
 Qed.
 Lemma sd_tr : forall a b c, SD a b -> SD b c -> SD a c.
-Proof. intros a b c (A1 & A2) (B1 & B2). split; [ auto | ]. intros k Hk N O. exact (B2 k Hk N (A2 k Hk N O)). Qed.
+Proof. intros a b c (A1 & A2 & A3) (B1 & B2 & B3). split; [ auto | split; [ | exact (SurfMore.sm_t _ _ _ _ _ A3 B3) ] ]. intros k Hk N O. exact (B2 k Hk N (A2 k Hk N O)). Qed.
 Lemma kd_ow : forall (F : reg) (D : Z -> Prop) m m', fr F m m' -> (forall b q, F b q -> b = pool -> ~ D (q - oo)) -> KD D m m'.
 Proof. intros F D m m' R N. apply (LU.kd_fr D F m m' R). intros d Hd Q. apply (N _ _ Q eq_refl). replace (oo + d - oo) with d by lia. exact Hd. Qed.
 (* one own step: F inside Ow; the caller redoes the two cell halves *)
@@ -363,7 +363,7 @@ Proof.
 Qed.
 (* ---- 5. the whole update ---- *)
 Lemma sd_refl : forall m, SD m m.
-Proof. intros m. split; auto. Qed.
+Proof. intros m. split; [ auto | split; [ auto | apply SurfMore.sm_r ] ]. Qed.
 Lemma x_cu : forall i m m', fr (CU pool bcc k0) m m' -> ISTx i m -> ISTx i m'.
 Proof. intros i m m' R (E & P). exact (conj E (post_cu m m' R P)). Qed.
 Lemma x_cur : forall i m, ISTx i m -> cur m.
@@ -529,7 +529,10 @@ Lemma not_run : forall id, id <> BOXS -> runs G pool m0 k0 id = false.
 Proof.
   intros id N. destruct (runs G pool m0 k0 id) eqn:E; [ | reflexivity ]. destruct (N (LU.runs_inj lp pool m0 k0 _ _ E Rn0)).
 Qed.
-Theorem box_hold : forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> LP.holdp G m0 -> LP.holdp G m'.
+(* with what the terrain walk asks besides H: the other slots (Hk), and the
+   lists (SDk: the only new names are the box's) *)
+Theorem box_hold : forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> LP.holdp G m0 ->
+  LP.holdp G m' /\ Hk lp pool la PB rs k0 m0 m' /\ SDk lp pool k0 m0 m'.
 Proof.
   intros t m' vr Ev HH. pose proof HH as (_ & (p2 & la2 & lk & bk & Sp2 & Sl2 & RL & RB & HL & HB)).
   rewrite Hp in Sp2. injection Sp2 as <-. rewrite Hl in Sl2. injection Sl2 as <-.
@@ -540,6 +543,7 @@ Proof.
   pose proof (ring_rng pool la m0 rs 9 k0 Vr ltac:(unfold NLIST; lia) Ir) as Hk0.
   destruct (box_core lp H12 Hsq pool la bco bcc PB BB Hp Hl Hco Hcc SBB Gl k0 rs Hk0 x y z m0 Vr Ir gv PBv GLs GLx Gss Gxx (Nat x y z I)
     (l_a l) (l_t l) Ba (conj Bt Bt2) Vk0 Rn0 Bw0 Gs0 I l t m' vr Rl eq_refl eq_refl (Ms0 l Rl) PL SC BX0 Ev) as (K & S & C & H9).
+  split; [ | exact (conj K S) ].
   exact (hold_same lp pool la gmo PB Hp Hl Hmo Gl rs k0 m0 Vr Vc Vm Vk (not_run LIDS ltac:(discriminate)) (not_run BUDS ltac:(discriminate)) m' K C S (fun _ _ _ => H9) HH).
 Qed.
 End HOLD.

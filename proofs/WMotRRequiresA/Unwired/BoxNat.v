@@ -24,7 +24,7 @@ From SM64.Proofs.WMotRRequiresA Require RenderAnim UnloadObj LsContract ObjLoop 
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts SurfTov SurfRead SurfObj SurfLocm.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView OtherKeep SlotUpd BoxUpd BoxAct2 BoxLoad BoxLoop BoxHold.
 From SM64.Proofs.WMotRRequiresA.Unwired Require SpawnWalk SpawnHold BoxSpawn.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd LidMove LidSurf.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd LidMove LidSurf SurfMore.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -158,12 +158,13 @@ Proof.
   intros id b S N. split; [ exact (Gl _ _ S) | ]. intros g I Sg. pose proof (Genv.genv_vars_inj G _ _ Sg S) as E. subst g.
   assert (Q : existsb (Pos.eqb id) ldr = true) by (apply existsb_exists; exists id; split; [ exact I | apply Pos.eqb_refl ]). congruence.
 Qed.
-Lemma lst_q : forall F m m' lo n a, apart G PB F -> 0 <= lo <= n -> n <= NP_CAP -> 0 <= a <= SP_CAP -> fr F m m' ->
+Lemma lst_q : forall F m m' lo n a, apart G PB F -> 2908 <= lo <= n -> n <= NP_CAP -> 0 <= a <= SP_CAP -> fr F m m' ->
   lst G PB no so bnp bsp bna bsa bdp lo m n a -> lst G PB no so bnp bsp bna bsa bdp lo m' n a /\ SD m m'.
 Proof.
   intros F m m' lo n a A B1 B2 B3 R L. unfold NP_CAP, SP_CAP in *.
   destruct (LidSurf.quiet_sd G PB no so LY bnp bsp bna bsa bdp Sna Ssa Sdp Gl lo Snp Ssp _ m m' n a ltac:(lia) B3 A L R) as (L' & Q1 & Q2).
-  split; [ exact L' | split; [ exact Q1 | intros k _ _; exact (Q2 pool k) ] ].
+  split; [ exact L' | split; [ exact Q1 | split; [ intros k _ _; exact (Q2 pool k) | ] ] ].
+  exact (SurfMore.quiet_sm G PB no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp Gl lo ltac:(lia) _ m m' n a ltac:(lia) B3 A L R _).
 Qed.
 Lemma ow_ap : apart G PB OWR.
 Proof.
@@ -373,7 +374,7 @@ Definition Ix (a : mem) : Prop := Wd a /\ BZ a /\ HK m0 a.
 Definition Rx (a b : mem) : Prop := RR a b /\ KD Dc a b /\ (LP.bstill a pool oo -> LP.bstill b pool oo) /\ (flag a -> flag b).
 Definition Kx (a b : mem) : Prop := Rx a b /\ KD D2 a b.
 Lemma rr_r : forall a, HK m0 a -> RR a a.
-Proof. intros a K. apply wn_rr; [ apply fr_refl | exact K | split; auto ]. Qed.
+Proof. intros a K. apply wn_rr; [ apply fr_refl | exact K | split; [ auto | split; [ auto | apply SurfMore.sm_r ] ] ]. Qed.
 Lemma rx_t : forall a b c, Rx a b -> Rx b c -> Rx a c.
 Proof. intros a b c (A1 & A2 & A3 & A4) (B1 & B2 & B3 & B4). split; [ exact (rr_t _ _ _ A1 B1) | split; [ intros ch d v Q L; exact (B2 ch d v Q (A2 ch d v Q L)) | split; auto ] ]. Qed.
 (* a walked callee *)
@@ -389,7 +390,7 @@ Lemma ixk : forall W a b, Ix a -> WI a b -> WR W a b -> (forall i, D2 i -> exist
 Proof.
   intros W a b (Sa & (lo & n & ac & B1 & B2 & B3 & L) & Ka) I R C St. unfold NP_CAP, SP_CAP in *.
   pose proof (SpawnHold.keep_hk lp pool bco la fl gol PB Hp k0 rs m0 Vr W a b Sa I R) as H.
-  destruct (SpawnHold.keep_sd lp pool PB Gl k0 rs no so bnp bsp bna bsa bdp lo Snp Ssp Sna Ssa Sdp LY W a b n ac R ltac:(lia) B3 L) as (L' & Sd).
+  destruct (SpawnHold.keep_sd lp pool PB Gl k0 rs no so bnp bsp bna bsa bdp lo Snp Ssp Sna Ssa Sdp LY W a b n ac ltac:(lia) R ltac:(lia) B3 L) as (L' & Sd).
   pose proof (kd_w W D2 a b Sa R C) as K.
   split; [ split; [ exact (SpawnHold.spw_back _ _ _ _ _ _ _ _ _ _ I (proj1 Sa)) | split; [ exists lo, n, ac; auto | exact (hk_t _ _ _ _ _ _ _ _ _ Ka H) ] ] | ].
   split; [ | exact K ]. split; [ | split; [ | split; [ exact St | ] ] ].
@@ -560,7 +561,8 @@ Theorem box_hold_ok : vm_ok G pool m0 k0 -> runs G pool m0 k0 BOXS = true -> BW 
   (forall j, In j (nth 9 rs []) \/ In j (nth 4 rs []) -> exists b o, Mem.load Mint32 m0 pool (j * OSZ + O_CMD) = Some (Vptr b o)) ->
   (exists km, In km (nth 0 rs []) /\ km <> k0 /\ Mem.load Mint32 m0 gmo 0 = Some (slot_v pool km)) ->
   (forall b o, gl G m0 Mint32 camera._gCamera 0 = Some (Vptr b o) -> ~ LsContract.gblk G NBL b /\ b <> PB) ->
-  forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> LP.holdp G m0 -> LP.holdp G m'.
+  forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> LP.holdp G m0 ->
+  LP.holdp G m' /\ Hk lp pool la PB rs k0 m0 m' /\ SDk lp pool k0 m0 m'.
 Proof.
   intros V R B Gs M Vc Vm Vk. exact (box_hold lp H12 Hsq pool la gmo bco bcc PB BB Hp Hl Hmo Hco Hcc SBB Gl k0 rs m0 Vr Ir gv PBv GLs BZ gss gxx
     nat_ok V R B Gs M Vc Vm Vk).
