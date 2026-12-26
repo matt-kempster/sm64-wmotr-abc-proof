@@ -253,7 +253,7 @@ Definition s16 (m : mem) (b : block) (o : ptrofs) (d : Z) : option Z :=
    point of the strip *)
 Definition aside (x1 z1 x2 z2 x3 z3 : Z) : bool :=
   let all p := p x1 z1 && p x2 z2 && p x3 z3 in
-  (all (fun _ z => 4990 <=? z) || all (fun _ z => z <=? 2000) || all (fun x _ => x <=? 3000))
+  (all (fun _ z => 4970 <=? z) || all (fun _ z => z <=? 2000) || all (fun x _ => x <=? 3000))
   && all (fun x z => (Z.abs x <=? 8192) && (Z.abs z <=? 8192)).
 Definition fat (x1 z1 x2 z2 x3 z3 : Z) : bool :=
   negb ((z1 - z2) * (x3 - x2) - (x1 - x2) * (z3 - z2) =? 0).

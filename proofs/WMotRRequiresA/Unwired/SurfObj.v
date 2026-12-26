@@ -158,13 +158,13 @@ Qed.
 
 (* surface a filled in, then linked *)
 Lemma surf_step : forall X m mq m' t vr n a c obj, apart X -> 0 <= n -> lo <= n -> 0 <= a < 2300 -> n + 4 <= 7000 ->
-  -20000 <= c 0 <= 20000 -> -20000 <= c 2 <= 20000 -> lst m n a ->
+  -20000 <= c 0 <= 20000 -> -20000 <= c 2 <= 20000 -> 1 <= c 3 <= 2 -> lst m n a ->
   fr (fun b z => rng bsa 0 4 b z \/ rng P (S0 + 48 * a) 48 b z \/ X b z) m mq ->
   Mem.load Mint32 mq bsa 0 = Some (Vint (Int.repr (a + 1))) -> sverts P so mq a c -> Mem.load Mint32 mq P (S0 + 48 * a + 44) = Some obj ->
   eval_funcall function_entry2 ge mq (Internal SL.f_add_surface) [Vptr P (Ptrofs.repr (S0 + 48 * a)); Vint (Int.repr 1)] t m' vr ->
   exists n', grew X m m' n n' a (a + 1) obj c.
 Proof.
-  intros X m mq m' t vr n a c obj AX H1 H2 H3 H4 C0 C2 L H Lsa SV Lob EV. pose proof (lay no so LY) as Hl.
+  intros X m mq m' t vr n a c obj AX H1 H2 H3 H4 C0 C2 Hr L H Lsa SV Lob EV. pose proof (lay no so LY) as Hl.
   set (Q := fun b z => rng bsa 0 4 b z \/ rng P (S0 + 48 * a) 48 b z \/ X b z) in *.
   assert (Pne : forall id bp, phead ge id bp -> bp <> P /\ bp <> bna /\ bp <> bsa) by (exact (ph_ne ge P bna bsa Sna Ssa Gl)).
   assert (NQ1 : forall id bp z, phead ge id bp -> ~ Q bp z).
@@ -311,14 +311,14 @@ Definition KO (nt k : Z) : lenv :=
     (SL._numSurfaces, Vint (Int.repr nt)); (SL._hasForce, Vint (Int.repr 0)); (SL._i, Vint (Int.repr k)) ].
 
 Theorem surfaces_run : forall m t m' vr n a d nt nv sh c Ob oo, 0 <= n -> lo <= n -> 0 <= a -> a + nt <= OW.SP_CAP -> n + 4 * nt <= OW.NP_CAP ->
-  0 <= nt -> 0 <= nv <= 200 -> (forall j, 0 <= j < 3 -> -20000 <= c j <= 20000) -> 0 <= d -> d + 2 * (2 + 3 * nt) <= 4294967295 ->
+  0 <= nt -> 0 <= nv <= 200 -> (forall j, 0 <= j < 3 -> -20000 <= c j <= 20000) -> 1 <= c 3 <= 2 -> 0 <= d -> d + 2 * (2 + 3 * nt) <= 4294967295 ->
   sh 0 = 0 -> sh 1 = nt -> (forall q, 0 <= q < 3 * nt -> 0 <= sh (2 + q) < nv) ->
-  lst m n a -> dat m B d (2 + 3 * nt) sh -> verts m V nv c 448 -> Mem.load Mint32 m C 0 = Some (Vptr B (Ptrofs.repr d)) ->
+  lst m n a -> dat m B d (2 + 3 * nt) sh -> verts m V nv c (224 * c 3) -> Mem.load Mint32 m C 0 = Some (Vptr B (Ptrofs.repr d)) ->
   Mem.load Mint32 m bco 0 = Some (Vptr Ob oo) ->
   eval_funcall function_entry2 ge m (Internal SL.f_load_object_surfaces) [Vptr C (Ptrofs.repr 0); Vptr V (Ptrofs.repr 0)] t m' vr ->
   exists n' a', a' <= a + nt /\ grew Xc m m' n n' a a' (Vptr Ob oo) c /\ Mem.load Mint32 m' C 0 = Some (Vptr B (Ptrofs.repr (d + 4 + 6 * nt))).
 Proof.
-  intros m t m' vr n a d nt nv sh c Ob oo H1 H2 H3 H4 H5 H6 Hnv Hc Hd1 Hd2 Sh0 Sh1 Shi L DT VT LC LO H. unfold OW.SP_CAP, OW.NP_CAP in *.
+  intros m t m' vr n a d nt nv sh c Ob oo H1 H2 H3 H4 H5 H6 Hnv Hc Hr Hd1 Hd2 Sh0 Sh1 Shi L DT VT LC LO H. unfold OW.SP_CAP, OW.NP_CAP in *.
   destruct (DT 0 ltac:(lia)) as (L0 & _). destruct (DT 1 ltac:(lia)) as (L1 & _). rewrite Sh0 in L0. rewrite Sh1 in L1.
   replace (d + 2 * 0) with d in L0 by lia. replace (d + 2 * 1) with (d + 2) in L1 by lia.
   assert (NCB : B <> C) by exact (proj1 (proj2 NBP)). assert (NcoC : bco <> C) by (intros ->; exact (proj2 NCP _ Sco)).
@@ -366,7 +366,7 @@ Proof.
     split; [ | split ]; apply DTk; lia. }
   destruct T1 as (k1 & k2 & k3 & K1 & K2 & K3 & T1 & T2 & T3).
   apply (read_run ge Hcenv P no so LY bsp bsa Ssp Ssa Gl (f_surf F) Hsq mk _ m2 _ V C B (d + 4 + 6 * k) k1 k2 k3 nv c a1) in EV;
-    [ | unfold OW.SP_CAP; lia | exact Hnv | exact Hc | lia | lia | exact K1 | exact K2 | exact K3 | exact LCk | exact T1 | exact T2 | exact T3 | exact VTk
+    [ | unfold OW.SP_CAP; lia | exact Hnv | exact Hc | exact Hr | lia | lia | exact K1 | exact K2 | exact K3 | exact LCk | exact T1 | exact T2 | exact T3 | exact VTk
       | exact (l_sp _ _ _ Ls) | exact (l_sa _ _ _ Ls) ].
   stp.
   apply wp_mid with (R := fun o L mq => o = Out_normal /\ (exists n2 a2, a2 <= a1 + 1 /\ grew none mk mq n1 n2 a1 a2 obj c) /\ lsub (KO nt k) L).
@@ -387,7 +387,7 @@ Proof.
       { eapply fr_trans; [ exact F5 | ]. repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end.
         frs; right; left; (split; [ reflexivity | lia ]). }
       assert (G2 : exists n2, grew none mk m3 n1 n2 a1 (a1 + 1) (Vptr Ob oo) c).
-      { eapply (surf_step none mk mq m3 _ _ n1 a1 c (Vptr Ob oo) none_apart ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) (Hc 0 ltac:(lia)) (Hc 2 ltac:(lia)) Ls F6);
+      { eapply (surf_step none mk mq m3 _ _ n1 a1 c (Vptr Ob oo) none_apart ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) (Hc 0 ltac:(lia)) (Hc 2 ltac:(lia)) Hr Ls F6);
           [ kept | exists x1, x2, x3, z1, z2, z3; repeat (split; [ kept | ]); exact RR | kept | exact EV2 ]. }
       destruct G2 as (n2 & G2).
       split; [ reflexivity | split; [ exists n2, (a1 + 1); split; [ lia | exact G2 ] | unfold KO; known ] ]. }

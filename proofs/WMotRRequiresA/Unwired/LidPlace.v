@@ -1,0 +1,204 @@
+(* ======================================================================= *)
+(* LidPlace.v -- the place clause of H (docs/spawn-pool-plan.md section 3):  *)
+(* where the cannon lids and the exclamation boxes stand, and what their     *)
+(* transform holds.  With LidHold.hold it is the whole of H (holdp).         *)
+(*   lid_at_home  a lid: x within home .. home + 200, y at most 31 under     *)
+(*                home, z = home, face angles 0, scale 1; while it is live   *)
+(*                its place also follows its clock (lid_prog)                *)
+(*   box_at_home  a box: x and z = home, scale at most 2 while it loads      *)
+(*   p_thr        throwMatrix is NULL, or `transform` was built from such a  *)
+(*                place (a frame that does not draw the object keeps it)     *)
+(*   placed_xf    so the loader's xf_ok holds, with c in the level's range   *)
+(*   places_b     the boolean check, for the real start (LidStart)           *)
+(* Not used by a capstone yet.                                              *)
+(* ======================================================================= *)
+From Coq Require Import ZArith Lia List Bool Reals.
+From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs Clight.
+From SM64.Generated Require object_list_processor.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld HeightFloatSteps.
+From SM64.Proofs.WMotRRequiresA Require Import Unwired.SurfFloat Unwired.SurfXf Unwired.SurfVerts Unwired.SurfTov.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlat.
+Import ListNotations.
+Local Open Scope Z_scope.
+Local Notation R2 := (Binary.B2R 24 128).
+Local Notation F32 := (Binary.is_finite 24 128).
+
+(* ---- 1. the clause ---- *)
+(* c: the whole-unit place, and in c 3 the bound of a rotation entry *)
+Record placed (m : mem) (Ob : block) (oo : Z) (W : (Z -> Z) -> Prop) : Prop := {
+  p_pos : exists c, W c /\ pos_ok Ob oo m c /\ ang_ok Ob oo m c;
+  p_thr : Mem.load Mint32 m Ob (oo + 80) = Some (Vint (Int.repr 0))
+    \/ exists tb to c, Mem.load Mint32 m Ob (oo + 80) = Some (Vptr tb to) /\ W c /\ mat m Ob (oo + 540) (c 3) c }.
+
+Definition lidW (x y z : Z) (c : Z -> Z) : Prop := x <= c 0 <= x + 200 /\ y - 31 <= c 1 <= y /\ c 2 = z /\ c 3 = 1.
+Definition boxW (x z : Z) (c : Z -> Z) : Prop := c 0 = x /\ -20000 <= c 1 <= 20000 /\ c 2 = z /\ c 3 = 2.
+
+Definition posf (m : mem) (Ob : block) (oo j lo hi : Z) : Prop :=
+  exists f, Mem.load Mfloat32 m Ob (oo + 160 + 4 * j) = Some (Vsingle f) /\ fin lo hi f.
+(* a lid in action a with timer t: 30 updates down, half a unit each at most
+   one, then 4 sideways per update *)
+Definition lt_of (a t : Z) : Z := if a =? 2 then t else 0.
+Definition lid_prog (m : mem) (Ob : block) (oo x y : Z) (l : lid) : Prop :=
+  live l = true -> let t := lt_of (l_a l) (l_t l) in
+    posf m Ob oo 0 (x + 4 * Z.max 0 (t - 30)) (x + 4 * Z.max 0 (t - 30)) /\ posf m Ob oo 1 (y - Z.min 30 t) y.
+Definition lid_at_home (m : mem) (Ob : block) (k : Z) : Prop :=
+  exists x y z l, In (x, y, z) OW.cannon_lid_xyz /\ rd_lid m Ob k = Some l
+    /\ placed m Ob (k * OW.OSZ) (lidW x y z) /\ scales Ob (k * OW.OSZ) m 1 /\ lid_prog m Ob (k * OW.OSZ) x y l.
+(* bhv_exclamation_box loads its mesh only in action 2, whose first update
+   (timer 0) sets the scale to 2 *)
+Definition box_at_home (m : mem) (Ob : block) (k : Z) : Prop :=
+  exists x y z l, In (x, y, z) OW.box_xyz /\ rd_lid m Ob k = Some l
+    /\ placed m Ob (k * OW.OSZ) (boxW x z) /\ (l_a l = 2 -> l_t l <> 0 -> scales Ob (k * OW.OSZ) m 2).
+Definition BOXR : nat := 11.           (* the boxes' ring *)
+Definition places (ge : genv) (m : mem) : Prop :=
+  exists pool la lk bk, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool
+    /\ Genv.find_symbol ge object_list_processor._gObjectListArray = Some la
+    /\ ring_runs ge m pool la 9 OW.LIDS = Some lk /\ ring_runs ge m pool la BOXR OW.BOXS = Some bk
+    /\ (forall k, In k lk -> lid_at_home m pool k) /\ (forall k, In k bk -> box_at_home m pool k).
+(* the whole of H *)
+Definition holdp (ge : genv) (m : mem) : Prop := hold ge m /\ places ge m.
+Definition holdp_b (ge : genv) (m : mem) : Prop := hold_b ge m /\ places ge m.
+
+(* ---- 2. what the loader asks ---- *)
+Lemma placed_xf : forall m Ob oo W, (forall c, W c -> 1 <= c 3 <= 2) -> placed m Ob oo W -> exists c, W c /\ xf_ok Ob oo m c.
+Proof.
+  intros m Ob oo W R [(c & Wc & PO & AN) [T | (tb & to & c' & T & Wc' & MA)]].
+  - exists c. split; [ exact Wc | left; auto ].
+  - exists c'. split; [ exact Wc' | right; exists tb, to; auto ].
+Qed.
+Lemma lidW_r : forall x y z c, lidW x y z c -> 1 <= c 3 <= 2.
+Proof. intros x y z c (_ & _ & _ & E). lia. Qed.
+Lemma boxW_r : forall x z c, boxW x z c -> 1 <= c 3 <= 2.
+Proof. intros x z c (_ & _ & _ & E). lia. Qed.
+
+(* ---- 3. the check ---- *)
+Definition fld32 (m : mem) (b : block) (z : Z) : option float32 := fs (CM.load Mfloat32 m b z).
+Lemma fld32_ok : forall m b z f, fld32 m b z = Some f -> Mem.load Mfloat32 m b z = Some (Vsingle f).
+Proof.
+  intros m b z f H. unfold fld32 in H. rewrite CM.load_eq in H. destruct (Mem.load _ _ _ _) as [[]|]; try discriminate H.
+  injection H as ->. reflexivity.
+Qed.
+Definition small (z : Z) : bool := Z.abs z <=? 30000.
+Definition finb (lo hi : Z) (f : float32) : bool := small lo && small hi && btw lo hi f.
+Lemma finb_ok : forall lo hi f, finb lo hi f = true -> fin lo hi f.
+Proof.
+  intros lo hi f H. unfold finb, small in H. apply andb_prop in H as (H & B). apply andb_prop in H as (Al & Ah). apply Z.leb_le in Al, Ah.
+  assert (V : forall z, Z.abs z <= 30000 -> F32 (fi z) = true /\ R2 (fi z) = IZR z).
+  { intros z Hz. assert (E : Int.signed (Int.repr z) = z) by (apply Int.signed_repr; unfold Int.min_signed, Int.max_signed; cbn; lia).
+    destruct (of_int_val (Int.repr z)) as (R & F).
+    - rewrite E. rewrite <- abs_IZR. apply IZR_le. lia.
+    - rewrite E in R. split; assumption. }
+  destruct (V lo Al) as (Fl & Rl). destruct (V hi Ah) as (Fh & Rh).
+  pose proof (LidPlat.btw_fin _ _ _ Fl Fh B) as Ff. unfold btw in B. apply andb_prop in B as [H1 H2].
+  apply (LidPlat.le_R _ _ Fl Ff) in H1. apply (LidPlat.le_R _ _ Ff Fh) in H2. rewrite Rl in H1. rewrite Rh in H2.
+  split; [ exact Ff | split; assumption ].
+Qed.
+Definition posfb (m : mem) (Ob : block) (z lo hi : Z) : bool := match fld32 m Ob z with Some f => finb lo hi f | None => false end.
+Lemma posfb_ok : forall m Ob z lo hi, posfb m Ob z lo hi = true -> exists f, Mem.load Mfloat32 m Ob z = Some (Vsingle f) /\ fin lo hi f.
+Proof.
+  intros m Ob z lo hi H. unfold posfb in H. destruct (fld32 m Ob z) as [f|] eqn:E; [ | discriminate H ].
+  exists f. split; [ exact (fld32_ok _ _ _ _ E) | exact (finb_ok _ _ _ H) ].
+Qed.
+(* the whole part, for the y the clause does not name *)
+Definition flr (m : mem) (Ob : block) (z : Z) : Z :=
+  match fld32 m Ob z with
+  | Some f => match Float32.to_int f with Some i => if finb (Int.signed i) (Int.signed i + 1) f then Int.signed i else Int.signed i - 1 | None => 0 end
+  | None => 0 end.
+Definition cof (x y z r : Z) : Z -> Z := fun j => if j =? 0 then x else if j =? 1 then y else if j =? 2 then z else r.
+Definition all3 (p : Z -> bool) : bool := p 0 && p 1 && p 2.
+Lemma all3_ok : forall p, all3 p = true -> forall j, 0 <= j < 3 -> p j = true.
+Proof.
+  intros p H. unfold all3 in H. apply andb_prop in H as (H & H2). apply andb_prop in H as (H0 & H1).
+  apply cases3; assumption.
+Qed.
+Definition matb (m : mem) (b : block) (o B : Z) (c : Z -> Z) : bool :=
+  all3 (fun i => all3 (fun j => posfb m b (o + 16 * i + 4 * j) (- B) B)) && all3 (fun j => posfb m b (o + 48 + 4 * j) (c j) (c j + 1)).
+Lemma matb_ok : forall m b o B c, matb m b o B c = true -> mat m b o B c.
+Proof.
+  intros m b o B c H. unfold matb in H. apply andb_prop in H as (A & T). split.
+  - intros i j Hi Hj. pose proof (all3_ok _ A i Hi) as Q. cbv beta in Q. pose proof (all3_ok _ Q j Hj) as Q2. cbv beta in Q2.
+    destruct (posfb_ok _ _ _ _ _ Q2) as (f & L & F). exists f. split; [ exact L | apply fb_fin; exact F ].
+  - intros j Hj. exact (posfb_ok _ _ _ _ _ (all3_ok _ T j Hj)).
+Qed.
+Definition int0b (m : mem) (b : block) (z : Z) : bool := match CM.load Mint32 m b z with Some (Vint i) => Int.eq i Int.zero | _ => false end.
+Lemma int0b_ok : forall m b z, int0b m b z = true -> Mem.load Mint32 m b z = Some (Vint Int.zero).
+Proof.
+  intros m b z H. unfold int0b in H. rewrite CM.load_eq in H. destruct (Mem.load _ _ _ _) as [[]|]; try discriminate H.
+  apply Int.same_if_eq in H. subst. reflexivity.
+Qed.
+(* W is checked by the caller, for both places *)
+Definition placedb (m : mem) (Ob : block) (oo x z r : Z) (Wb : (Z -> Z) -> bool) : bool :=
+  let c := cof x (flr m Ob (oo + 164)) z r in
+  let c' := cof x (flr m Ob (oo + 592)) z r in
+  Wb c && all3 (fun j => posfb m Ob (oo + 160 + 4 * j) (c j) (c j + 1)) && ((r =? 2) || (r =? 1) && all3 (fun i => int0b m Ob (oo + 208 + 4 * i)))
+  && (int0b m Ob (oo + 80)
+      || match CM.load Mint32 m Ob (oo + 80) with Some (Vptr _ _) => Wb c' && matb m Ob (oo + 540) r c' | _ => false end).
+Lemma placedb_ok : forall m Ob oo x z r Wb W, (forall c, Wb c = true -> W c) -> placedb m Ob oo x z r Wb = true -> placed m Ob oo W.
+Proof.
+  intros m Ob oo x z r Wb W HW H. unfold placedb in H. cbv zeta in H. apply andb_prop in H as (H & T). apply andb_prop in H as (H & A).
+  apply andb_prop in H as (Hc & PO). constructor.
+  - eexists. split; [ exact (HW _ Hc) | split ].
+    + intros j Hj. exact (posfb_ok _ _ _ _ _ (all3_ok _ PO j Hj)).
+    + apply orb_prop in A as [A | A]; [ left; apply Z.eqb_eq in A; exact A | right ].
+      apply andb_prop in A as (E & A). apply Z.eqb_eq in E. split; [ exact E | ]. intros i Hi. exact (int0b_ok _ _ _ (all3_ok _ A i Hi)).
+  - apply orb_prop in T as [T | T]; [ left; exact (int0b_ok _ _ _ T) | right ].
+    rewrite CM.load_eq in T. destruct (Mem.load Mint32 m Ob (oo + 80)) as [[| | | | | tb to]|]; try discriminate T.
+    apply andb_prop in T as (Hc' & M). exists tb, to. eexists. split; [ reflexivity | split; [ exact (HW _ Hc') | exact (matb_ok _ _ _ _ _ M) ] ].
+Qed.
+Definition lidWb (x y z : Z) (c : Z -> Z) : bool :=
+  (x <=? c 0) && (c 0 <=? x + 200) && (y - 31 <=? c 1) && (c 1 <=? y) && (c 2 =? z) && (c 3 =? 1).
+Lemma lidWb_ok : forall x y z c, lidWb x y z c = true -> lidW x y z c.
+Proof. intros x y z c H. unfold lidWb in H. zb. unfold lidW. lia. Qed.
+Definition boxWb (x z : Z) (c : Z -> Z) : bool := (c 0 =? x) && (-20000 <=? c 1) && (c 1 <=? 20000) && (c 2 =? z) && (c 3 =? 2).
+Lemma boxWb_ok : forall x z c, boxWb x z c = true -> boxW x z c.
+Proof. intros x z c H. unfold boxWb in H. zb. unfold boxW. lia. Qed.
+Definition scalesb (m : mem) (Ob : block) (oo s : Z) : bool := all3 (fun j => posfb m Ob (oo + 44 + 4 * j) (- s) s).
+Lemma scalesb_ok : forall m Ob oo s, scalesb m Ob oo s = true -> scales Ob oo m s.
+Proof. intros m Ob oo s H j Hj. destruct (posfb_ok _ _ _ _ _ (all3_ok _ H j Hj)) as (f & L & F). exists f. split; [ exact L | apply fb_fin; exact F ]. Qed.
+
+Definition lid_b (m : mem) (Ob : block) (k : Z) : bool :=
+  match rd_lid m Ob k with
+  | Some l => existsb (fun p => let '(x, y, z) := p in let oo := k * OW.OSZ in let t := lt_of (l_a l) (l_t l) in
+      placedb m Ob oo x z 1 (lidWb x y z) && scalesb m Ob oo 1
+      && (negb (live l) || posfb m Ob (oo + 160 + 4 * 0) (x + 4 * Z.max 0 (t - 30)) (x + 4 * Z.max 0 (t - 30)) && posfb m Ob (oo + 160 + 4 * 1) (y - Z.min 30 t) y))
+      OW.cannon_lid_xyz
+  | None => false end.
+Lemma lid_b_ok : forall m Ob k, lid_b m Ob k = true -> lid_at_home m Ob k.
+Proof.
+  intros m Ob k H. unfold lid_b in H. destruct (rd_lid m Ob k) as [l|] eqn:R; [ | discriminate H ].
+  apply existsb_exists in H as (((x & y) & z) & I & H). cbv zeta in H. apply andb_prop in H as (H & P). apply andb_prop in H as (A & S).
+  exists x, y, z, l. split; [ exact I | split; [ exact R | split; [ exact (placedb_ok _ _ _ _ _ _ _ _ (lidWb_ok x y z) A) | split; [ exact (scalesb_ok _ _ _ _ S) | ] ] ] ].
+  intros Lv. rewrite Lv in P. cbn [negb orb] in P. apply andb_prop in P as (P0 & P1).
+  split; [ exact (posfb_ok _ _ _ _ _ P0) | exact (posfb_ok _ _ _ _ _ P1) ].
+Qed.
+Definition box_b (m : mem) (Ob : block) (k : Z) : bool :=
+  match rd_lid m Ob k with
+  | Some l => existsb (fun p => let '(x, y, z) := p in
+      placedb m Ob (k * OW.OSZ) x z 2 (boxWb x z) && (negb (l_a l =? 2) || (l_t l =? 0) || scalesb m Ob (k * OW.OSZ) 2)) OW.box_xyz
+  | None => false end.
+Lemma box_b_ok : forall m Ob k, box_b m Ob k = true -> box_at_home m Ob k.
+Proof.
+  intros m Ob k H. unfold box_b in H. destruct (rd_lid m Ob k) as [l|] eqn:R; [ | discriminate H ].
+  apply existsb_exists in H as (((x & y) & z) & I & H). apply andb_prop in H as (A & S).
+  exists x, y, z, l. split; [ exact I | split; [ exact R | split; [ exact (placedb_ok _ _ _ _ _ _ _ _ (boxWb_ok x z) A) | ] ] ].
+  intros Ea Et. apply orb_prop in S as [S | S]; [ | exact (scalesb_ok _ _ _ _ S) ].
+  rewrite (proj2 (Z.eqb_eq _ _) Ea), (proj2 (Z.eqb_neq _ _) Et) in S. discriminate S.
+Qed.
+(* nl lids, nb boxes *)
+Definition places_b (nl nb : nat) (ge : genv) (m : mem) : bool :=
+  match Genv.find_symbol ge object_list_processor._gObjectPool, Genv.find_symbol ge object_list_processor._gObjectListArray with
+  | Some pool, Some la =>
+      match ring_runs ge m pool la 9 OW.LIDS, ring_runs ge m pool la BOXR OW.BOXS with
+      | Some lk, Some bk => Nat.eqb (length lk) nl && Nat.eqb (length bk) nb && forallb (lid_b m pool) lk && forallb (box_b m pool) bk
+      | _, _ => false end
+  | _, _ => false end.
+Lemma places_b_ok : forall nl nb ge m, places_b nl nb ge m = true -> places ge m.
+Proof.
+  intros nl nb ge m H. unfold places_b in H. destruct (Genv.find_symbol ge object_list_processor._gObjectPool) as [pool|] eqn:Sp; [ | discriminate H ].
+  destruct (Genv.find_symbol ge object_list_processor._gObjectListArray) as [la|] eqn:Sl; [ | discriminate H ].
+  destruct (ring_runs ge m pool la 9 OW.LIDS) as [lk|] eqn:Rl; [ | discriminate H ].
+  destruct (ring_runs ge m pool la BOXR OW.BOXS) as [bk|] eqn:Rb; [ | discriminate H ].
+  apply andb_prop in H as (H & B). apply andb_prop in H as (_ & A). rewrite forallb_forall in A, B.
+  exists pool, la, lk, bk. repeat (split; [ assumption | ]). split; intros k I; [ exact (lid_b_ok _ _ _ (A k I)) | exact (box_b_ok _ _ _ (B k I)) ].
+Qed.

@@ -5,13 +5,13 @@
 (*              a load: old surfaces are untouched, each new one has its x   *)
 (*              and z within 449 of the object's                             *)
 (*   lid_off    so a lid's off_box is kept (its x is home .. home + 200)     *)
-(*   box_ds, lid1_ds   and the first half of ds (aside), for the seven boxes *)
-(*              at their level x, z, and for the lid at x = -4456            *)
-(* OPEN: aside for the lid beside the buddy (3712, 5200): its vertices reach *)
-(* z >= 5089, but the bound used here (any rotation) only gives 4752, so the *)
-(* angles (0) and the sines at angle 0 are needed.  The second half of ds    *)
-(* (fat): a surface is on a floor list only when its normal's y is over      *)
-(* 0.01; that needs the lists of two cells to share no node.                 *)
+(*   box_ds, lid_ds   and the first half of ds (aside), for the seven boxes *)
+(*              at their level x, z, and for both lids (angles 0: c 3 = 1,   *)
+(*              so the lid beside the buddy keeps to z >= 5200 - 224)        *)
+(* The transform's reach is 224 * c 3 (SurfVerts.ang_ok).                   *)
+(* OPEN: the second half of ds (fat): a surface is on a floor list only when *)
+(* its normal's y is over 0.01; that needs the lists of two cells to share   *)
+(* no node.                                                                  *)
 (* Not used by a capstone yet.                                               *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -109,29 +109,30 @@ Qed.
 End G.
 
 (* ---- the level's places ---- *)
-Lemma lid_near : forall x y z c x1 z1 x2 z2 x3 z3, In (x, y, z) OW.cannon_lid_xyz -> x <= c 0 <= x + 200 ->
+Lemma lid_near : forall x y z c x1 z1 x2 z2 x3 z3, In (x, y, z) OW.cannon_lid_xyz -> x <= c 0 <= x + 200 -> c 3 = 1 ->
   SurfRead.near c 0 x1 -> SurfRead.near c 0 x2 -> SurfRead.near c 0 x3 -> outb x1 z1 x2 z2 x3 z3 = true.
 Proof.
   intros x y z c x1 z1 x2 z2 x3 z3 I. vm_compute in I. unfold SurfRead.near, outb.
   destruct I as [E | [E | []]]; injection E as <- <- <-; intros; apply orb_true_iff; [ right | left ];
     repeat (apply andb_true_intro; split); apply Z.leb_le; lia.
 Qed.
-Lemma box_near : forall x y z c x1 z1 x2 z2 x3 z3, In (x, y, z) OW.box_xyz -> c 0 = x -> c 2 = z ->
+Lemma box_near : forall x y z c x1 z1 x2 z2 x3 z3, In (x, y, z) OW.box_xyz -> c 0 = x -> c 2 = z -> c 3 = 2 ->
   SurfRead.near c 0 x1 -> SurfRead.near c 0 x2 -> SurfRead.near c 0 x3 -> SurfRead.near c 2 z1 -> SurfRead.near c 2 z2 -> SurfRead.near c 2 z3 -> aside x1 z1 x2 z2 x3 z3 = true.
 Proof.
-  intros x y z c x1 z1 x2 z2 x3 z3 I E0 E2. vm_compute in I. unfold SurfRead.near, aside. rewrite E0, E2. clear E0 E2.
+  intros x y z c x1 z1 x2 z2 x3 z3 I E0 E2 E3. vm_compute in I. unfold SurfRead.near, aside. rewrite E0, E2, E3. clear E0 E2 E3.
   repeat (destruct I as [E | I]; [ injection E as <- <- <-; intros; apply andb_true_intro; (split; [ | repeat (apply andb_true_intro; split); apply Z.leb_le; lia ]);
     first [ apply orb_true_iff; right; repeat (apply andb_true_intro; split); apply Z.leb_le; lia
           | apply orb_true_iff; left; apply orb_true_iff; right; repeat (apply andb_true_intro; split); apply Z.leb_le; lia
           | apply orb_true_iff; left; apply orb_true_iff; left; repeat (apply andb_true_intro; split); apply Z.leb_le; lia ] | ]).
   destruct I.
 Qed.
-Lemma lid1_near : forall c x1 z1 x2 z2 x3 z3, -4456 <= c 0 <= -4256 -> c 2 = 191 ->
+Lemma lid_near_z : forall x y z c x1 z1 x2 z2 x3 z3, In (x, y, z) OW.cannon_lid_xyz -> x <= c 0 <= x + 200 -> c 2 = z -> c 3 = 1 ->
   SurfRead.near c 0 x1 -> SurfRead.near c 0 x2 -> SurfRead.near c 0 x3 -> SurfRead.near c 2 z1 -> SurfRead.near c 2 z2 -> SurfRead.near c 2 z3 -> aside x1 z1 x2 z2 x3 z3 = true.
 Proof.
-  intros c x1 z1 x2 z2 x3 z3 E0 E2. unfold SurfRead.near, aside. rewrite E2. intros. apply andb_true_intro. split.
-  - apply orb_true_iff; right; repeat (apply andb_true_intro; split); apply Z.leb_le; lia.
-  - repeat (apply andb_true_intro; split); apply Z.leb_le; lia.
+  intros x y z c x1 z1 x2 z2 x3 z3 I E0 E2 E3. vm_compute in I. unfold SurfRead.near, aside. rewrite E2, E3. clear E2 E3.
+  destruct I as [E | [E | []]]; injection E as <- <- <-; intros; apply andb_true_intro; (split; [ | repeat (apply andb_true_intro; split); apply Z.leb_le; lia ]);
+    first [ apply orb_true_iff; right; repeat (apply andb_true_intro; split); apply Z.leb_le; lia
+          | apply orb_true_iff; left; apply orb_true_iff; left; repeat (apply andb_true_intro; split); apply Z.leb_le; lia ].
 Qed.
 
 Section LV.
@@ -151,13 +152,13 @@ Hypothesis L : lst ge P no so bnp bsp bna bsa bdp lo m n a.
 Hypothesis Gr : grew ge P no so bnp bsp bna bsa bdp lo X m m' n n' a a' obj c.
 
 (* a lid's load keeps every lid's off_box *)
-Theorem lid_off : forall x y z pool k, In (x, y, z) OW.cannon_lid_xyz -> x <= c 0 <= x + 200 ->
+Theorem lid_off : forall x y z pool k, In (x, y, z) OW.cannon_lid_xyz -> x <= c 0 <= x + 200 -> c 3 = 1 ->
   off_box ge pool m k -> off_box ge pool m' k.
 Proof.
-  intros x y z pool k I Hx. unfold off_box.
+  intros x y z pool k I Hx E3. unfold off_box.
   apply (grew_ds ge P no so LY bnp bsp bna bsa bdp Sna Ssa Sdp Gl lo (fun v => v = Some (OW.slot_v pool k)) outb X m m' n n' a a' obj c NX Rn
            (proj1 Ra) (proj2 Ra) (proj1 Rc) (proj2 Rc) L Gr).
-  intros x1 z1 x2 z2 x3 z3 N1 N2 N3 _ _ _. exact (lid_near x y z c x1 z1 x2 z2 x3 z3 I Hx N1 N2 N3).
+  intros x1 z1 x2 z2 x3 z3 N1 N2 N3 _ _ _. exact (lid_near x y z c x1 z1 x2 z2 x3 z3 I Hx E3 N1 N2 N3).
 Qed.
 Lemma aside_keep : (forall x1 z1 x2 z2 x3 z3, SurfRead.near c 0 x1 -> SurfRead.near c 0 x2 -> SurfRead.near c 0 x3 -> SurfRead.near c 2 z1 -> SurfRead.near c 2 z2 -> SurfRead.near c 2 z3 -> aside x1 z1 x2 z2 x3 z3 = true) ->
   (forall s, on_part ge m s -> ds_at m aside s) -> forall s, on_part ge m' s -> ds_at m' aside s.
@@ -166,10 +167,10 @@ Proof.
   exact (grew_ds ge P no so LY bnp bsp bna bsa bdp Sna Ssa Sdp Gl lo (fun _ => True) aside X m m' n n' a a' obj c NX Rn
            (proj1 Ra) (proj2 Ra) (proj1 Rc) (proj2 Rc) L Gr HQ (fun s0 O0 _ => Old s0 O0) s O I).
 Qed.
-Theorem box_ds : forall x y z, In (x, y, z) OW.box_xyz -> c 0 = x -> c 2 = z ->
+Theorem box_ds : forall x y z, In (x, y, z) OW.box_xyz -> c 0 = x -> c 2 = z -> c 3 = 2 ->
   (forall s, on_part ge m s -> ds_at m aside s) -> forall s, on_part ge m' s -> ds_at m' aside s.
-Proof. intros x y z I E0 E2. apply aside_keep. intros x1 z1 x2 z2 x3 z3. exact (box_near x y z c x1 z1 x2 z2 x3 z3 I E0 E2). Qed.
-Theorem lid1_ds : -4456 <= c 0 <= -4256 -> c 2 = 191 ->
+Proof. intros x y z I E0 E2 E3. apply aside_keep. intros x1 z1 x2 z2 x3 z3. exact (box_near x y z c x1 z1 x2 z2 x3 z3 I E0 E2 E3). Qed.
+Theorem lid_ds : forall x y z, In (x, y, z) OW.cannon_lid_xyz -> x <= c 0 <= x + 200 -> c 2 = z -> c 3 = 1 ->
   (forall s, on_part ge m s -> ds_at m aside s) -> forall s, on_part ge m' s -> ds_at m' aside s.
-Proof. intros E0 E2. apply aside_keep. intros x1 z1 x2 z2 x3 z3. exact (lid1_near c x1 z1 x2 z2 x3 z3 E0 E2). Qed.
+Proof. intros x y z I E0 E2 E3. apply aside_keep. intros x1 z1 x2 z2 x3 z3. exact (lid_near_z x y z c x1 z1 x2 z2 x3 z3 I E0 E2 E3). Qed.
 End LV.

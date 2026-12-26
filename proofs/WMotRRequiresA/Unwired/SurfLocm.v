@@ -75,11 +75,12 @@ Import ListNotations.
 Local Open Scope Z_scope.
 
 (* a frame that writes nothing the transform reads *)
-Lemma xf_keep : forall F Ob oo m m' c, fr F m m' -> (forall z, oo + 80 <= z < oo + 84 \/ oo + 160 <= z < oo + 172 \/ oo + 540 <= z < oo + 604 -> ~ F Ob z) ->
+Lemma xf_keep : forall F Ob oo m m' c, fr F m m' -> (forall z, oo + 80 <= z < oo + 84 \/ oo + 160 <= z < oo + 172 \/ oo + 208 <= z < oo + 220 \/ oo + 540 <= z < oo + 604 -> ~ F Ob z) ->
   xf_ok Ob oo m c -> xf_ok Ob oo m' c.
 Proof.
-  intros F Ob oo m m' c H N [(A & PO) | (tb & to & A & MA)]; [ left | right; exists tb, to ];
-    (split; [ apply (fr_keep _ _ _ _ _ _ _ H A); cbn [size_chunk]; intros i Hi; apply N; lia | ]).
+  intros F Ob oo m m' c H N [(A & PO & AN) | (tb & to & A & MA & Hr)]; [ left | right; exists tb, to ];
+    (split; [ apply (fr_keep _ _ _ _ _ _ _ H A); cbn [size_chunk]; intros i Hi; apply N; lia | split; [ | try exact Hr ] ]).
+  2: { revert AN. apply ang_impl. intros z Hz L. apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros i Hi. apply N. lia. }
   - intros j Hj. destruct (PO j Hj) as (f & L & Bf). exists f. split; [ | exact Bf ].
     apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros i Hi. apply N. lia.
   - apply (mat_keep _ _ _ _ _ _ _ H MA). intros i Hi. apply N. lia.
@@ -355,7 +356,7 @@ Proof.
       { intros i Hi. destruct (DL i Hi) as (I1 & I2). rewrite <- I2. exact (DTt _ I1). }
       apply (surfaces_run ge Hcenv P no so LY bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Sco Gl lo Hlo F Hsq V C B NCP NVP NBP
                mt _ mu _ n a d nt nv (fun i => sh (2 + 3 * nv + i)) c Ob (Ptrofs.repr oo)
-               P1 Hn1 Ha1 P4 P5 Hnt Hnv Hc P9 P10 P16 (proj1 (Z.sub_move_0_r _ _) P17) P18 Lt DTs VT LC3 LOt) in EV as (n1 & a1 & Ha' & G1 & LC1).
+               P1 Hn1 Ha1 P4 P5 Hnt Hnv Hc (xf_r _ _ _ _ XF) P9 P10 P16 (proj1 (Z.sub_move_0_r _ _) P17) P18 Lt DTs VT LC3 LOt) in EV as (n1 & a1 & Ha' & G1 & LC1).
       stp. right. exists n1, a1. split; [ exact Ha' | split; [ | split ] ].
       + pose proof (g_n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G1) as Gn1. pose proof (g_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G1) as Ga1.
         destruct (P19 _ _ Ga1 Ha' Gn1) as (Q1 & Q2 & _).

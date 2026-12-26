@@ -539,6 +539,7 @@ proofs/WMotRRequiresA/Unwired/SpinFree.v
 proofs/WMotRRequiresA/Unwired/LidHold.v
 proofs/WMotRRequiresA/Unwired/LidCensus.v
 proofs/WMotRRequiresA/Unwired/LidPlat.v
+proofs/WMotRRequiresA/Unwired/LidPlace.v
 proofs/WMotRRequiresA/Unwired/LidStart.v
 proofs/WMotRRequiresA/Unwired/LidStep.v
 proofs/WMotRRequiresA/Unwired/LidReal.v

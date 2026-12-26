@@ -1,13 +1,13 @@
 (* ======================================================================= *)
-(* LidStart.v -- clause H (LidHold.hold_b) at the real start.               *)
+(* LidStart.v -- clause H (LidPlace.holdp_b) at the real start.             *)
 (*   hold_start  H holds at the real start state (StartTerrain.wit_chain's   *)
 (*               m11, cannon locked) and after the one real frame run from   *)
 (*               it; and the same with the cannon already unlocked in the    *)
 (*               save file, where that frame frees both lids.                *)
 (* The unlocked start is the locked one with the save file's cannon bit      *)
 (* set: nothing between boot and the first frame reads it (by reading).      *)
-(* Not vacuous: the check also counts the lids (2, or 0 once freed) and the  *)
-(* buddy (1).  Checked by running the code (vm).                             *)
+(* Not vacuous: the check also counts the lids (2, or 0 once freed), the     *)
+(* boxes (7) and the buddy (1).  Checked by running the code (vm).                             *)
 (* ======================================================================= *)
 From Coq Require Import String List ZArith Lia Bool.
 From compcert Require Import Coqlib Maps Integers Floats Values AST Memory Memdata Globalenvs
@@ -20,7 +20,7 @@ From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorHeight FloorExec W
 From SM64.Proofs.NoAImpliesNoFly Require BootRun.
 From SM64.Generated Require save_file object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld SquishStart.
-From SM64.Proofs.WMotRRequiresA.Unwired Require TabsStart LidHold.
+From SM64.Proofs.WMotRRequiresA.Unwired Require TabsStart LidHold LidPlace.
 Import ListNotations.
 Module CM := SM64.Proofs.Interp.CMem.
 Module LH := LidHold.
@@ -101,22 +101,22 @@ Definition vchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool :=
       && (negb (LH.v_unl v) || Nat.eqb nl 0 || part_b LH.outb ge m)
       && Nat.eqb (List.length (LH.v_lids v)) nl && Nat.eqb (List.length (LH.v_buds v)) 1 && Bool.eqb (LH.v_unl v) unl
   | None => false end.
-Definition hchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool := vchk nl unl ge m && ds_b ge m.
+Definition hchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool := vchk nl unl ge m && ds_b ge m && LidPlace.places_b nl 7 ge m.
 
 Definition facts (nl : nat) (unl : bool) (ge : genv) (m : mem) : Prop :=
-  LH.hold_b ge m /\ exists v, LH.rd_view ge m = Some v /\ List.length (LH.v_lids v) = nl
+  LidPlace.holdp_b ge m /\ exists v, LH.rd_view ge m = Some v /\ List.length (LH.v_lids v) = nl
     /\ List.length (LH.v_buds v) = 1%nat /\ LH.v_unl v = unl.
 
 Lemma hchk_sound : forall nl unl ge m, ObjWorld.part_cells ge m -> hchk nl unl ge m = true -> facts nl unl ge m.
 Proof.
-  intros nl unl ge m PC H. unfold hchk in H. apply andb_prop in H as [H D]. unfold vchk in H.
+  intros nl unl ge m PC H. unfold hchk in H. apply andb_prop in H as [H Pl]. apply LidPlace.places_b_ok in Pl. apply andb_prop in H as [H D]. unfold vchk in H.
   destruct (LH.rd_view ge m) as [v|] eqn:R; [ | discriminate H ].
   apply andb_prop in H as [H Eu]. apply andb_prop in H as [H Eb]. apply andb_prop in H as [H El].
   apply andb_prop in H as [Hv Hg]. apply Nat.eqb_eq in El, Eb. apply Bool.eqb_prop in Eu.
   assert (P : exists pool, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool).
   { unfold LH.rd_view in R. destruct (Genv.find_symbol ge object_list_processor._gObjectPool) as [pool|]; [ | discriminate R ].
     exists pool. reflexivity. }
-  destruct P as (pool & P). split; [ split | ].
+  destruct P as (pool & P). split; [ split; [ split | exact Pl ] | ].
   - split; [ exact (ds_b_sound _ _ PC D) | ]. exists v, pool. split; [ exact R | split; [ exact P | ] ].
     split; [ unfold LH.holdv_b in Hv; do 5 (apply andb_prop in Hv as [Hv _]); exact Hv | ].
     intros l Hin U Hh. rewrite U in Hg. apply orb_prop in Hg as [Hg | Hg].

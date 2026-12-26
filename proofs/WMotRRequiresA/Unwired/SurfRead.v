@@ -43,7 +43,7 @@ Hypothesis Fas : is_fn ge SL._alloc_surface SL.f_alloc_surface.
 Hypothesis Hsq : forall va m v m', calls ge SL._sqrtf va m v m' -> m' = m.
 
 Definition Wrd (a : Z) : wr := fun ch b z v => (b = bsa /\ ch = Mint32 /\ z = 0 /\ exists i, v = Vint i) \/ in_srf P so a ch b z v.
-Definition near (c : Z -> Z) (j z : Z) : Prop := c j - 448 <= z <= c j + 1 + 448.
+Definition near (c : Z -> Z) (j z : Z) : Prop := c j - 224 * c 3 <= z <= c j + 1 + 224 * c 3.
 (* the x and z coordinates in slot a *)
 Definition sverts (m : mem) (a : Z) (c : Z -> Z) : Prop := exists x1 x2 x3 z1 z2 z3,
   Mem.load Mint16signed m P (S0 + 48 * a + 10) = Some (Vint (Int.repr x1)) /\
@@ -55,18 +55,18 @@ Definition sverts (m : mem) (a : Z) (c : Z -> Z) : Prop := exists x1 x2 x3 z1 z2
   near c 0 x1 /\ near c 0 x2 /\ near c 0 x3 /\ near c 2 z1 /\ near c 2 z2 /\ near c 2 z3.
 
 Theorem read_run : forall m t m' vr V C B d k1 k2 k3 nv c a, 0 <= a < OW.SP_CAP -> 0 <= nv <= 200 ->
-  (forall j, 0 <= j < 3 -> -20000 <= c j <= 20000) -> 0 <= d -> d + 6 <= 4294967295 ->
+  (forall j, 0 <= j < 3 -> -20000 <= c j <= 20000) -> 1 <= c 3 <= 2 -> 0 <= d -> d + 6 <= 4294967295 ->
   0 <= k1 < nv -> 0 <= k2 < nv -> 0 <= k3 < nv ->
   Mem.load Mint32 m C 0 = Some (Vptr B (Ptrofs.repr d)) ->
   Mem.load Mint16signed m B d = Some (Vint (Int.repr k1)) -> Mem.load Mint16signed m B (d + 2) = Some (Vint (Int.repr k2)) ->
-  Mem.load Mint16signed m B (d + 4) = Some (Vint (Int.repr k3)) -> verts m V nv c 448 ->
+  Mem.load Mint16signed m B (d + 4) = Some (Vint (Int.repr k3)) -> verts m V nv c (224 * c 3) ->
   Mem.load Mint32 m bsp 0 = Some (Vptr P so) -> Mem.load Mint32 m bsa 0 = Some (Vint (Int.repr a)) ->
   eval_funcall function_entry2 ge m (Internal SL.f_read_surface_data) [Vptr V (Ptrofs.repr 0); Vptr C (Ptrofs.repr 0)] t m' vr ->
   (vr = Vint (Int.repr 0) /\ m' = m)
   \/ (vr = Vptr P (Ptrofs.repr (S0 + 48 * a)) /\ Mem.load Mint32 m' bsa 0 = Some (Vint (Int.repr (a + 1)))
       /\ chain (Wrd a) m m' /\ sverts m' a c).
 Proof.
-  intros m t m' vr V C B d k1 k2 k3 nv c a Ha Hnv Hc Hd1 Hd2 Hk1 Hk2 Hk3 LC L1 L2 L3 VT Lsp Lsa H.
+  intros m t m' vr V C B d k1 k2 k3 nv c a Ha Hnv Hc Hr Hd1 Hd2 Hk1 Hk2 Hk3 LC L1 L2 L3 VT Lsp Lsa H.
   pose proof (lay no so LY) as Hl. unfold OW.SP_CAP in Ha.
   pose proof (Hc 0 ltac:(lia)) as C0. pose proof (Hc 1 ltac:(lia)) as C1. pose proof (Hc 2 ltac:(lia)) as C2. clear Hc.
   pose proof (VT k1 0 Hk1 ltac:(lia)) as (x1 & X1 & Rx1). pose proof (VT k1 1 Hk1 ltac:(lia)) as (y1 & Y1 & Ry1). pose proof (VT k1 2 Hk1 ltac:(lia)) as (z1 & Z1 & Rz1).
@@ -101,7 +101,7 @@ Proof.
     left. repeat (split; [ reflexivity | ]). eexists; reflexivity. }
   unfold sverts, near in Post. unfold Wrd, in_srf in *.
   assert (Hw : 0 <= S0 + 48 * a /\ S0 + 48 * a + 48 <= 4294967295) by lia.
-  subst Post. clear Q1 Ch m1 Lsp Lsa. clear - Hcenv Nsa Hw Lsa2 Ch2 C0 C1 C2 Rx1 Rx2 Rx3 Ry1 Ry2 Ry3 Rz1 Rz2 Rz3.
+  subst Post. clear Q1 Ch m1 Lsp Lsa. clear - Hcenv Nsa Hw Lsa2 Ch2 Hr C0 C1 C2 Rx1 Rx2 Rx3 Ry1 Ry2 Ry3 Rz1 Rz2 Rz3.
   revert Hw Ch2 Lsa2. generalize (S0 + 48 * a) as w. generalize (Vint (Int.repr (a + 1))) as sa1. intros sa1 w Hw Ch2 Lsa2.
   Ltac gw := repeat first [ stp | rewrite padd_repr; repeat (rewrite Int.signed_repr by num) | (split; [ reflexivity | ]); evs ].
   do 9 (gw; stoh). do 6 (gw; anyv; stou). gw.
