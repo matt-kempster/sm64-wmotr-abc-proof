@@ -6,22 +6,24 @@
 (*   RR         what a stretch of the native keeps (transitive); wn_rr: any  *)
 (*              frame inside the slot and the surface lists                  *)
 (*   gss, gxx   the surface lists' frame rules (BoxHold's Gss, Gxx)          *)
-(*   nat_ok     BoxHold's Nat; actions 1 and 4 (the spawns) are premises     *)
-(*   box_hold_ok   box_hold with those: left are Na (actions 1 and 4), Wd    *)
-(*              (their entry world) and the entry facts of ow_core           *)
+(*   Na         actions 1 and 4, which spawn (BoxSpawn's runs, SpawnHold)     *)
+(*   nat_ok     BoxHold's Nat                                                *)
+(*   box_hold_ok   box_hold with those: left are the entry facts (GLs with   *)
+(*              Wd, the spawns' world), all from ow_core and lvl_w           *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Generated Require object_helpers camera behavior_actions save_file.
+From SM64.Generated Require object_helpers camera behavior_actions save_file behavior_data spawn_sound area.
 From SM64.Proofs Require SymbolicLinking.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
-From SM64.Proofs.WMotRRequiresA Require RenderAnim UnloadObj LsContract ObjLoop BhvStep FpuFloor FpuValue Tabs TabDef SndXc WMotRLevel.
+From SM64.Proofs.WMotRRequiresA Require RenderAnim UnloadObj LsContract ObjLoop BhvStep FpuFloor FpuValue Tabs TabDef SndXc WMotRLevel ObjTable ObjKit LinkWalk.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts SurfTov SurfRead SurfObj SurfLocm.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView OtherKeep SlotUpd BoxUpd BoxAct2 BoxLoad BoxLoop BoxHold.
+From SM64.Proofs.WMotRRequiresA.Unwired Require SpawnWalk SpawnHold BoxSpawn.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd LidMove LidSurf.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -114,6 +116,10 @@ Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
 Hypothesis Hl : Genv.find_symbol G OLP._gObjectListArray = Some la.
 Hypothesis Hco : Genv.find_symbol G OB._gCurrentObject = Some bco.
 Hypothesis Hcc : Genv.find_symbol G BS._gCurBhvCommand = Some bcc.
+Variables fl bpg gol : block.
+Hypothesis Hf : Genv.find_symbol G OLP._gFreeObjectList = Some fl.
+Hypothesis Hb : Genv.find_symbol G area._gObjParentGraphNode = Some bpg.
+Hypothesis Hgl : Genv.find_symbol G OLP._gObjectLists = Some gol.
 Hypothesis SBB : Genv.find_symbol G BOXM = Some BB.
 Hypothesis Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB.
 Variables (no so : ptrofs) (bnp bsp bna bsa bdp : block).
@@ -138,8 +144,12 @@ Notation BD := (BLD lp PB no so bnp bsp bna bsa bdp).
 Notation BZ := (BLS lp PB no so bnp bsp bna bsa bdp).
 Ltac ne X Y := apply (sym_ne lp _ _ _ _ X Y); RA.neq.
 (* the world the spawning actions ask of the entry *)
-Variable Wd : mem -> Prop.
-Hypothesis Wow : forall m m', Ple (Mem.nextblock m0) (Mem.nextblock m) -> fr OWR m m' -> Wd m -> Wd m'.
+Definition Wd (m : mem) : Prop := SpawnHold.SpW lp pool bco la fl gol k0 rs m.
+Lemma Wow : forall m m', Ple (Mem.nextblock m0) (Mem.nextblock m) -> fr OWR m m' -> Wd m -> Wd m'.
+Proof.
+  intros m m' _ F. apply (SpawnHold.spw_own lp pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 rs bcc m m' Hcc). refine (fr_impl _ _ _ _ _ F).
+  intros b zz _ [E | (E & D)]; [ left; exact E | right; split; [ exact E | exists (zz - oo); change ObjWorld.OSZ with OSZ; lia ] ].
+Qed.
 Definition GLs (m : mem) : Prop := BD m /\ mesh_ok G BOXM BOXL m /\ TabDef.TABS G m /\ sine_ok G m /\ Wd m.
 
 (* the lists' frame rules *)
@@ -354,9 +364,149 @@ Proof.
   - constructor; [ exact J2 | | exact J3 | exists g ]; (refine (K _ _ _ _ _); [ cbn [size_chunk]; intros; lia | eassumption ]).
   - unfold tailc. destruct Ha as [-> | (-> & V)]; cbn [Z.eqb Pos.eqb]; apply Go; [ left | right; auto ]. split; [ reflexivity | ]. destruct (Z.ltb_spec t 1073741823); lia.
 Qed.
-(* the actions that spawn *)
-Hypothesis Na : forall a fn t m t0 m' vr, a = 1 /\ fn = BA.f_exclamation_box_act_1 \/ a = 4 /\ fn = BA.f_exclamation_box_act_4 -> 0 <= t <= Int.max_signed ->
+(* the actions that spawn: 1 and 4.  D2: what every walked callee keeps of
+   the box; Dc: what the whole action keeps *)
+Definition D2 (d : Z) : Prop := 24 <= d < 96 \/ 104 <= d < 140 \/ 144 <= d < 392 \/ 396 <= d < 608.
+Definition Dc (d : Z) : Prop := D2 d /\ ~ 116 <= d < 118 /\ ~ 156 <= d < 160 /\ ~ 332 <= d < 336.
+Notation flag m := (exists g, Mem.load Mint16signed m pool (oo + 116) = Some (Vint g)).
+Definition Ix (a : mem) : Prop := Wd a /\ BZ a /\ HK m0 a.
+Definition Rx (a b : mem) : Prop := RR a b /\ KD Dc a b /\ (LP.bstill a pool oo -> LP.bstill b pool oo) /\ (flag a -> flag b).
+Definition Kx (a b : mem) : Prop := Rx a b /\ KD D2 a b.
+Lemma rr_r : forall a, HK m0 a -> RR a a.
+Proof. intros a K. apply wn_rr; [ apply fr_refl | exact K | split; auto ]. Qed.
+Lemma rx_t : forall a b c, Rx a b -> Rx b c -> Rx a c.
+Proof. intros a b c (A1 & A2 & A3 & A4) (B1 & B2 & B3 & B4). split; [ exact (rr_t _ _ _ A1 B1) | split; [ intros ch d v Q L; exact (B2 ch d v Q (A2 ch d v Q L)) | split; auto ] ]. Qed.
+(* a walked callee *)
+Notation WI a b := (SpawnWalk.WInv lp pool bco la fl gol k0 (Mem.nextblock a) (SpawnHold.trk k0 rs) (nth 9 rs []) (nth 4 rs []) b).
+Notation WR W a b := (SpawnWalk.WRel lp pool k0 (Mem.nextblock a) (SpawnHold.trk k0 rs) W a b).
+Lemma kd_w : forall (W : list (Z * Z)) (D : Z -> Prop) a b, Wd a -> WR W a b -> (forall i, D i -> exists r, In r W /\ fst r <= i < snd r) -> KD D a b.
+Proof.
+  intros W D a b (N & _) R C ch d v H L.
+  refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj2 R) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) N) _) L).
+  intros zz Hz. split; [ reflexivity | right ]. change ObjWorld.OSZ with OSZ in Hz. destruct (C (zz - oo) (H (zz - oo) ltac:(lia))) as (r & Ir1 & Hr). exists r. split; [ exact Ir1 | ]. change ObjWorld.OSZ with OSZ. lia.
+Qed.
+Lemma ixk : forall W a b, Ix a -> WI a b -> WR W a b -> (forall i, D2 i -> exists r, In r W /\ fst r <= i < snd r) -> (LP.bstill a pool oo -> LP.bstill b pool oo) -> Ix b /\ Kx a b.
+Proof.
+  intros W a b (Sa & (lo & n & ac & B1 & B2 & B3 & L) & Ka) I R C St. unfold NP_CAP, SP_CAP in *.
+  pose proof (SpawnHold.keep_hk lp pool bco la fl gol PB Hp k0 rs m0 Vr W a b Sa I R) as H.
+  destruct (SpawnHold.keep_sd lp pool PB Gl k0 rs no so bnp bsp bna bsa bdp lo Snp Ssp Sna Ssa Sdp LY W a b n ac R ltac:(lia) B3 L) as (L' & Sd).
+  pose proof (kd_w W D2 a b Sa R C) as K.
+  split; [ split; [ exact (SpawnHold.spw_back _ _ _ _ _ _ _ _ _ _ I (proj1 Sa)) | split; [ exists lo, n, ac; auto | exact (hk_t _ _ _ _ _ _ _ _ _ Ka H) ] ] | ].
+  split; [ | exact K ]. split; [ | split; [ | split; [ exact St | ] ] ].
+  - constructor; [ exact (Mem.unchanged_on_nextblock _ _ _ (proj1 R)) | exact H | exact Sd | | | ].
+    + intros L0. exact (SpawnHold.keep_gl lp pool k0 rs W a b _ _ _ _ _ R Hco eq_refl L0).
+    + intros ch q v L0. exact (SpawnHold.keep_gl lp pool k0 rs W a b _ _ _ _ _ R Hcc eq_refl L0).
+    + intros ch d v Q L0. apply (K ch d v); [ | exact L0 ]. intros i Hi. specialize (Q i Hi). unfold D2. lia.
+  - intros ch d v Q L0. apply (K ch d v); [ | exact L0 ]. intros i Hi. exact (proj1 (Q i Hi)).
+  - intros (g & L0). exists g. apply (K _ _ _); [ | exact L0 ]. cbn [size_chunk]. unfold D2. intros. lia.
+Qed.
+Lemma still_w : forall W a b, Wd a -> WR W a b -> (forall i, 140 <= i < 144 -> exists r, In r W /\ fst r <= i < snd r) -> LP.bstill a pool oo -> LP.bstill b pool oo.
+Proof. intros W a b Sa R C (f & L & E). exists f. split; [ exact (kd_w W (fun i => 140 <= i < 144) a b Sa R C Mint32 140 _ ltac:(cbn [size_chunk]; intros; lia) L) | exact E ]. Qed.
+Lemma cov0s : forall i, D2 i \/ 140 <= i < 144 -> exists r, In r SpawnHold.W0s /\ fst r <= i < snd r.
+Proof.
+  intros i D. unfold D2 in D. destruct (Z_lt_le_dec i 96); [ exists (16, 96) | destruct (Z_lt_le_dec i 392); [ exists (104, 392) | exists (396, 608) ] ];
+    (split; [ cbn; tauto | cbn [fst snd]; lia ]).
+Qed.
+Lemma cov0 : forall i, D2 i -> exists r, In r SpawnHold.W0 /\ fst r <= i < snd r.
+Proof.
+  intros i D. unfold D2 in D. destruct (Z_lt_le_dec i 96); [ exists (16, 96) | destruct (Z_lt_le_dec i 140); [ exists (104, 140) | destruct (Z_lt_le_dec i 392); [ exists (144, 392) | exists (396, 608) ] ] ];
+    (split; [ cbn; tauto | cbn [fst snd]; lia ]).
+Qed.
+Lemma cov1 : forall i, D2 i \/ 140 <= i < 144 -> exists r, In r SpawnHold.W1 /\ fst r <= i < snd r.
+Proof. intros i D. unfold D2 in D. destruct (Z_lt_le_dec i 96); [ exists (24, 96) | exists (104, 608) ]; (split; [ cbn; tauto | cbn [fst snd]; lia ]). Qed.
+Notation AKW W a := (SpawnWalk.akw lp pool bco k0 (Mem.nextblock a) (SpawnHold.trk k0 rs) W).
+Lemma cal_s : forall i p f fn ks, nth_error ObjTable.lprogs i = Some p -> (prog_defmap p) ! f = Some (Gfun (Internal fn)) -> LinkWalk.a_find f (SpawnHold.tof SpawnHold.stab) = Some ks ->
+  forall a va t b vr, Ix a -> eval_funcall function_entry2 G a (Internal fn) va t b vr -> Forall2 (AKW SpawnHold.W0s a) ks va -> Ix b /\ Kx a b.
+Proof.
+  intros i p f fn ks Hn D Af a va t b vr IA Ev Hv. pose proof IA as ((N & WA) & _).
+  destruct (SymbolicLinking.linkorder_resolves_funct lp p f fn (ObjKit.oLO lp H12 i p Hn) D) as (bf & Sf & Ff).
+  destruct (SpawnHold.s_tab_sem lp H12 Hsq pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock a) N _ _ _ (SpawnHold.trk0 k0 rs) f ks Af bf _ Sf Ff a va t b vr Ev Hv WA) as (I' & R & _).
+  apply (ixk SpawnHold.W0s a b IA I' R); [ intros zz Dz; apply cov0s; auto | apply (still_w SpawnHold.W0s a b (proj1 IA) R); intros zz Dz; apply cov0s; auto ].
+Qed.
+Lemma cal_m : forall a v t b vr, Ix a -> eval_funcall function_entry2 G a (Internal OH.f_cur_obj_set_model) [v] t b vr -> Ix b /\ Kx a b.
+Proof.
+  intros a v t b vr IA Ev. pose proof IA as ((N & WA) & _).
+  destruct (SymbolicLinking.linkorder_resolves_funct lp OH.prog OH._cur_obj_set_model OH.f_cur_obj_set_model (linked12_LO_object_helpers lp H12) ltac:(vm_compute; reflexivity)) as (bf & Sf & Ff).
+  destruct (SpawnHold.m_tab_sem lp H12 Hsq pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock a) N _ _ _ (SpawnHold.trk0 k0 rs) OH._cur_obj_set_model [LinkWalk.any] ltac:(vm_compute; reflexivity) bf _ Sf Ff a _ t b vr Ev
+    ltac:(constructor; [ exact I | constructor ]) WA) as (I' & R & _).
+  apply (ixk SpawnHold.W1 a b IA I' R); [ intros zz Dz; apply cov1; auto | apply (still_w SpawnHold.W1 a b (proj1 IA) R); intros zz Dz; apply cov1; auto ].
+Qed.
+Lemma cal_c : forall tb, Genv.find_symbol G BA._sExclamationBoxContents = Some tb -> forall a v t b vr, Ix a ->
+  eval_funcall function_entry2 G a (Internal BA.f_exclamation_box_spawn_contents) [Vptr tb Ptrofs.zero; v] t b vr -> Ix b /\ Kx a b.
+Proof.
+  intros tb Stb a v t b vr IA Ev. pose proof IA as ((N & WA) & _).
+  destruct (SymbolicLinking.linkorder_resolves_funct lp BA.prog BA._exclamation_box_spawn_contents BA.f_exclamation_box_spawn_contents (linked12_LO_beh lp H12) ltac:(vm_compute; reflexivity)) as (bf & Sf & Ff).
+  destruct (SpawnHold.contents_w lp H12 Hsq pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock a) N _ _ _ (SpawnHold.trk0 k0 rs) tb Stb bf _ Sf Ff a _ t b vr Ev
+    ltac:(constructor; [ exists tb; auto | constructor; [ exact I | constructor ] ]) WA) as (I' & R & St).
+  apply (ixk SpawnHold.W0 a b IA I' R cov0). intros (f & L & E). destruct (St f L) as (f' & L' & [-> | ->]); [ exists f; auto | ].
+  eexists. split; [ exact L' | ]. rewrite Int.and_or_distrib_l, E. vm_compute. reflexivity.
+Qed.
+(* an own-slot step *)
+Lemma own_ix : forall (P : Z -> Prop) a b, fr (Rg pool oo P) a b -> (forall d, P d -> 2 <= d < 4 \/ 116 <= d < 118 \/ 156 <= d < 160 \/ 332 <= d < 336) -> (flag a -> flag b) -> Ix a -> Ix b /\ Rx a b.
+Proof.
+  intros P a b F C Fl (Sa & Ba & Ka). destruct (bz_rg P a b F Ba) as (Bb & Sd).
+  pose proof (wn_rr a b (wn_rg P a b F ltac:(intros d Q; specialize (C d Q); unfold Dw; lia)) Ka Sd) as R.
+  split.
+  - split; [ | split; [ exact Bb | exact (hk_t _ _ _ _ _ _ _ _ _ Ka (r_hk _ _ R)) ] ].
+    apply (SpawnHold.spw_own lp pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 rs bcc a b Hcc); [ | exact Sa ].
+    refine (fr_impl _ _ _ _ _ F). intros q zz _ (E & Q). right. split; [ exact E | ]. exists (zz - oo). specialize (C _ Q). change ObjWorld.OSZ with OSZ. lia.
+  - split; [ exact R | split; [ | split; [ | exact Fl ] ] ].
+    + apply (kd_rg P _ a b F). intros d (D & D') Q. specialize (C d Q). unfold D2 in D. lia.
+    + intros (f & L & E). exists f. split; [ | exact E ].
+      apply (kd_rg P (fun d => 140 <= d < 144) a b F ltac:(intros d D Q; specialize (C d Q); cbv beta in *; lia) Mint32 140 _ ltac:(cbn [size_chunk]; intros; lia) L).
+Qed.
+Lemma own_row : forall a b, fr (Rg pool oo BoxSpawn.Pow) a b -> Ix a -> Ix b /\ Rx a b.
+Proof.
+  intros a b F IA. apply (own_ix _ a b F); [ unfold BoxSpawn.Pow; intros; lia | | exact IA ]. intros (g & L). exists g.
+  apply (kd_rg _ (fun d => 116 <= d < 118) a b F ltac:(unfold BoxSpawn.Pow; intros; cbv beta in *; lia) Mint16signed 116 _ ltac:(cbn [size_chunk]; intros; lia) L).
+Qed.
+Lemma Na : forall a fn t m t0 m' vr, a = 1 /\ fn = BA.f_exclamation_box_act_1 \/ a = 4 /\ fn = BA.f_exclamation_box_act_4 -> 0 <= t <= Int.max_signed ->
   PREx True a t m -> eval_funcall function_entry2 G m (Internal fn) [] t0 m' vr -> NPx a t m m'.
+Proof.
+  intros a fn t m t0 m' vr C Bt P Ev. pose proof (at_of _ _ _ P) as AT. pose proof P as [P1 P2 P3 P4 (BL & _ & _ & _ & W) [A1 A2 A3 A4] P7].
+  assert (IM : Ix m) by exact (conj W (conj (bz_of m BL) P2)).
+  assert (Go : (Ix m' /\ Rx m m' /\ exists a', (a = 1 /\ (a' = 1 \/ a' = 2) \/ a = 4 /\ (a' = 4 \/ a' = 5)) /\ Mem.load Mint32 m' pool (oo + 332) = Some (Vint (Int.repr a')))).
+  { assert (Sbl : forall g v, (prog_defmap BA.prog) ! g = Some v -> exists b, Genv.find_symbol G g = Some b) by (intros g v D; exact (SymbolicLinking.linkorder_resolves_symbol lp BA.prog g v (linked12_LO_beh lp H12) D)).
+    destruct C as [(-> & ->) | (-> & ->)].
+    - destruct (SymbolicLinking.linkorder_resolves_symbol lp behavior_data.prog behavior_data._bhvRotatingExclamationMark (Gvar behavior_data.v_bhvRotatingExclamationMark) (linked12_LO_behavior_data lp H12) ltac:(vm_compute; reflexivity)) as (rb & Srb).
+      destruct (BoxSpawn.act1_run G (Hcs lp H12) pool bco oo Hco Hoo' Nbp' ltac:(apply Oh; vm_compute; reflexivity) sf_fn (sfg_run G) OH.f_cur_obj_set_model OH.f_spawn_object
+        ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) Ix Kx (fun a b => Rx a b \/ a = b)) with (rb := rb) (m := m) (t0 := t0) (t := t) (m' := m') (vr := vr) as (Q1 & Q2 & a' & Q3 & Q4); try assumption; auto.
+      + intros a b c [X | ->] [Y | ->]; auto. left. exact (rx_t _ _ _ X Y).
+      + intros a b (X & _). auto.
+      + intros a b F IA. destruct (own_row a b F IA). auto.
+      + intros a b (X & _). exact (r_cur _ _ (proj1 X)).
+      + intros a b ch d v (_ & K) D1 D3 L. apply (K ch d v); [ unfold D2; intros; lia | exact L ].
+      + intros ma v1 v2 t1 mb vr1 IA E. apply (cal_s 21 OH.prog OH._spawn_object OH.f_spawn_object _ eq_refl ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) ma _ t1 mb vr1 IA E).
+        constructor; [ exact I | constructor; [ exact I | constructor; [ | constructor ] ] ]. exists behavior_data._bhvRotatingExclamationMark, rb. split; [ cbn; tauto | auto ].
+      + exact cal_m.
+      + split; [ exact Q1 | split; [ destruct Q2 as [Q2 | <-]; [ exact Q2 | split; [ exact (rr_r m P2) | split; [ intros ch d v _ L; exact L | auto ] ] ] | exists a'; auto ] ].
+    - destruct (Sbl BA._sExclamationBoxContents _ ltac:(vm_compute; reflexivity)) as (tb & Stb).
+      destruct (BoxSpawn.act4_run G (Hcs lp H12) pool bco oo Hco Hoo' Nbp' ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
+        BA.f_exclamation_box_spawn_contents BA.f_spawn_mist_particles_variable BA.f_spawn_triangle_break_particles spawn_sound.f_create_sound_spawner
+        ltac:(apply Bh; vm_compute; reflexivity) ltac:(apply Bh; vm_compute; reflexivity) ltac:(apply Bh; vm_compute; reflexivity)
+        (is_fn_of lp spawn_sound.prog spawn_sound._create_sound_spawner spawn_sound.f_create_sound_spawner (ObjKit.oLO lp H12 46 spawn_sound.prog eq_refl) ltac:(vm_compute; reflexivity)) Ix Kx (fun a b => Rx a b \/ a = b)) with (tb := tb) (m := m) (t0 := t0) (t := t) (m' := m') (vr := vr) as (Q1 & Q2 & a' & Q3 & Q4); try assumption; auto.
+      + intros a b c [X | ->] [Y | ->]; auto. left. exact (rx_t _ _ _ X Y).
+      + intros a b (X & _). auto.
+      + intros a b F IA. destruct (own_row a b F IA). auto.
+      + intros a b F G1 IA. destruct (own_ix _ a b F ltac:(intros d Q; hnf in Q; lia) (fun _ => G1) IA). auto.
+      + intros a b (X & _). exact (r_cur _ _ (proj1 X)).
+      + intros a b ch d v (_ & K) D1 D3 L. apply (K ch d v); [ unfold D2; intros; lia | exact L ].
+      + exact (cal_c tb Stb).
+      + intros ma v1 v2 v3 t1 mb vr1 IA E. apply (cal_s 9 BA.prog BA._spawn_mist_particles_variable _ _ eq_refl ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) ma _ t1 mb vr1 IA E).
+        repeat (constructor; [ exact I | ]). constructor.
+      + intros ma v1 v2 v3 v4 t1 mb vr1 IA E. apply (cal_s 9 BA.prog BA._spawn_triangle_break_particles _ _ eq_refl ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) ma _ t1 mb vr1 IA E).
+        repeat (constructor; [ exact I | ]). constructor.
+      + intros ma v1 t1 mb vr1 IA E. apply (cal_s 46 spawn_sound.prog BA._create_sound_spawner _ _ eq_refl ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) ma _ t1 mb vr1 IA E).
+        repeat (constructor; [ exact I | ]). constructor.
+      + split; [ exact Q1 | split; [ destruct Q2 as [Q2 | <-]; [ exact Q2 | split; [ exact (rr_r m P2) | split; [ intros ch d v _ L; exact L | auto ] ] ] | exists a'; auto ] ]. }
+  clear Ev C. destruct Go as ((_ & Bz & _) & (R & K & St & Fl) & a' & Ha & La).
+  apply np_mk; [ exact R | exact (bw_o _ _ _ _ _ P4) | exact Bz | ]. exists a'. split; [ lia | split ].
+  - constructor; [ exact La | | | exact (Fl A4) ]; (refine (K _ _ _ _ _); [ cbn [size_chunk]; unfold Dc, D2; intros; lia | eassumption ]).
+  - apply (cb_tail pool k0 x y z a a' t m'); [ tauto | ].
+    apply (cb_kd pool k0 x y z True True a t m m'); [ | exact (St (c_fl _ _ _ _ _ _ _ _ _ P7)) | | exact P7 ].
+    + intros ch d v Q L. apply (K ch d v); [ | exact L ]. intros i Hi. specialize (Q i Hi). unfold Dn in Q. unfold Dc, D2. lia.
+    + intros h. apply (LU.cl_kd _ m m' 360 y y K); [ unfold Dc, D2; intros; lia | exact (c_h _ _ _ _ _ _ _ _ _ P7 h) ].
+Qed.
 Lemma nat_ok : forall m t0 m' vr a t, 0 <= a <= 5 -> 0 <= t <= Int.max_signed -> PREx True a t m -> MS pool BB k0 m ->
   eval_funcall function_entry2 G m (Internal BA.f_bhv_exclamation_box_loop) [] t0 m' vr -> NPx a t m m'.
 Proof.
@@ -405,9 +555,6 @@ End HOME.
 Variable gmo : block.
 Hypothesis Hmo : Genv.find_symbol G OLP._gMarioObject = Some gmo.
 Hypothesis PBv : Mem.valid_block m0 PB.
-Hypothesis Na : forall x y z, In (x, y, z) box_xyz -> forall a fn t m t0 m' vr, a = 1 /\ fn = BA.f_exclamation_box_act_1 \/ a = 4 /\ fn = BA.f_exclamation_box_act_4 ->
-  0 <= t <= Int.max_signed -> PRE lp pool la bco PB k0 rs x y z m0 GLs True a t m -> eval_funcall function_entry2 G m (Internal fn) [] t0 m' vr ->
-  NP lp pool la bco bcc PB k0 rs x y z BZ a t m m'.
 Theorem box_hold_ok : vm_ok G pool m0 k0 -> runs G pool m0 k0 BOXS = true -> BW lp pool bco k0 m0 -> GLs m0 ->
   (forall l, rd_lid m0 pool k0 = Some l -> l_off l = 32 -> MS pool BB k0 m0) ->
   (forall j, In j (nth 9 rs []) \/ In j (nth 4 rs []) -> exists b o, Mem.load Mint32 m0 pool (j * OSZ + O_CMD) = Some (Vptr b o)) ->
@@ -416,6 +563,6 @@ Theorem box_hold_ok : vm_ok G pool m0 k0 -> runs G pool m0 k0 BOXS = true -> BW 
   forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> LP.holdp G m0 -> LP.holdp G m'.
 Proof.
   intros V R B Gs M Vc Vm Vk. exact (box_hold lp H12 Hsq pool la gmo bco bcc PB BB Hp Hl Hmo Hco Hcc SBB Gl k0 rs m0 Vr Ir gv PBv GLs BZ gss gxx
-    (fun x y z I => nat_ok x y z I (Na x y z I)) V R B Gs M Vc Vm Vk).
+    nat_ok V R B Gs M Vc Vm Vk).
 Qed.
 End NAT.
