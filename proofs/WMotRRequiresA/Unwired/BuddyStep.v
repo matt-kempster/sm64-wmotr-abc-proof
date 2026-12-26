@@ -103,7 +103,7 @@ Qed.
 Definition Fin (u : bool) (act st ob rc : Z) (b : bud) : Prop :=
   holdv (vw v0 u act st ob rc b) = true
   /\ (forall l, In l (v_lids v0) -> u = true -> held (vw v0 u act st ob rc b) = false -> v_unl v0 = true /\ held v0 = false)
-  /\ (act = v_act v0 \/ act = A_READ).
+  /\ (act = v_act v0 /\ st = v_st v0 \/ act = A_READ /\ talk v0 = true).
 
 Lemma mkH : forall u act st ob rc b,
   implb (Z.testbit (v_time v0) T_REQ) (isin act STOPA || isin (v_cut v0) STOPC) = true ->
@@ -146,7 +146,7 @@ Proof.
     + apply ib. intros K. exact (proj1 (ib _ _) P4 (Bb K)).
     + intros l I. pose proof (holdv_lid v0 l H I) as K. unfold lid_ok in K |- *. cbn [vw v_unl]. destruct (v_unl v0); [ | exact K ].
       unfold d2 in K. rewrite Nh in K. cbn [andb] in K. rewrite orb_false_r in K. apply orb_true_intro. left. exact K.
-  - split; [ intros l _ U _; split; assumption | left; reflexivity ].
+  - split; [ intros l _ U _; split; assumption | left; split; reflexivity ].
 Qed.
 
 (* ---- talking ---- *)
@@ -178,7 +178,7 @@ Proof.
       cbn [vw v_act v_st v_sx v_sz v_ox v_oz]. rewrite (proj2 (Z.leb_le _ _) Hs).
       repeat match goal with K : near _ _ = true |- _ => rewrite K; clear K end. reflexivity.
     + destruct HA as [(-> & _) | ->]; reflexivity.
-  - split; [ | right; reflexivity ]. intros l I U K. rewrite (proj2 (HL l I) U) in K. discriminate K.
+  - split; [ | right; exact (conj eq_refl tk) ]. intros l I U K. rewrite (proj2 (HL l I) U) in K. discriminate K.
 Qed.
 (* no lid is unlocked, and none is unlocked now *)
 Definition none_unl : Prop := forall l, In l (v_lids v0) -> v_unl v0 = false.

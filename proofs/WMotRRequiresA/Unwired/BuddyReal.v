@@ -199,18 +199,19 @@ Notation oo := (k0 * OSZ).
    the camera's block, the gMarioState pin, the save file's indices *)
 Lemma lids_vm : In LIDS (map BhvVM.v_s BhvVM.vm_tab).
 Proof. apply (in_eqb LIDS). vm_compute. reflexivity. Qed.
-Lemma ent_ow : forall fl gol sdp gdi bm fs, ow_core G pool la fl gol gmo sdp gdi bm m0 rs fs -> hold G m0 ->
+(* Q: what is known of his place (`settled`, or no more than True) *)
+Lemma ent_ow : forall (Q : Prop) fl gol sdp gdi bm fs, ow_core G pool la fl gol gmo sdp gdi bm m0 rs fs -> hold G m0 ->
   rd_view G m0 = Some v0 -> v_buds v0 = [b0] -> In k0 (nth 4 rs []) -> runs G pool m0 k0 BUDS = true ->
   Mem.load Mint32 m0 bco 0 = Some (slot_v pool k0) -> Mem.load Mint32 m0 bmp 0 = Some (Vptr bms Ptrofs.zero) ->
   (forall b o, gl G m0 Mint32 camera._gCamera 0 = Some (Vptr b o) -> Ptrofs.unsigned o + 48 <= Ptrofs.max_unsigned /\ forall id, Genv.find_symbol G id <> Some b) ->
   sav_ok lp m0 -> Ple (Genv.genv_next G) (Mem.nextblock m0) ->
-  Genv.find_symbol G object_list_processor._gObjectLists = Some gol -> settled m0 pool (k0 * OSZ) -> LidPlace.places G m0 -> bplace G m0 ->
+  Genv.find_symbol G object_list_processor._gObjectLists = Some gol -> Q -> LidPlace.places G m0 -> bplace G m0 ->
   BuddyGeo.geo G m0 -> BuddyGeo.gfx_ok G m0 -> sine_ok G m0 -> GeoVals.env_null G m0 ->
-  ent m0 k0 v0 b0 rs /\ holdv v0 = true.
+  entq (PL := Q) m0 k0 v0 b0 rs /\ holdv v0 = true.
 Proof.
-  intros fl gol sdp gdi bm fs W (D & v & pool' & V & Sp & Hv & O) R B I0 Rn Cu Pt Ca Sa Nb Sg Pc Pl Bp Ge Gx Si En.
+  intros Q fl gol sdp gdi bm fs W (D & v & pool' & V & Sp & Hv & O) R B I0 Rn Cu Pt Ca Sa Nb Sg Pc Pl Bp Ge Gx Si En.
   rewrite R in V. injection V as <-. rewrite Hp in Sp. injection Sp as <-. split; [ | exact Hv ].
-  unfold ent. constructor; try assumption.
+  constructor; try assumption.
   - intros U N l I. exact (O l I U N).
   - exact (ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W).
   - exact (NoDup_app_remove_r _ _ (proj1 (ow_part _ _ _ _ _ _ _ _ _ _ _ _ W))).
