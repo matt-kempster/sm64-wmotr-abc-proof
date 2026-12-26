@@ -342,7 +342,7 @@ Section HC.
       + exact (inputs_ok_keep bm m m' (KM _ _) (KM _ _) Fin).
       + exact (floor_nn_keep bm m m' (KM _ _) Fnn).
     - pose proof Hf as (_ & (d & F) & _).
-      apply (MarioFoot.mf_reg ge bm m m' _ _ _ _ (rgs_Wff CW _ _ (ff_W _ _ _ _ F)) (rgs_keep CW _) NB (ff_Lo _ _ _ _ F)).
+      apply (MarioFoot.mf_reg ge bm m m' _ _ _ _ (rgs_Wff CW _ _ (ff_W _ _ _ _ F)) (rgs_keep _) NB (ff_Lo _ _ _ _ F)).
       + exact KM.
       + exact (LO CW _ (ff_Spool _ _ _ _ F)).
       + intros id b ch z I S. exact (LG CW id b S (in_rd _ (rd_mf _ I)) ch z).

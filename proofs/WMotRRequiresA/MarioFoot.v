@@ -416,6 +416,8 @@ Definition ocell (k s : Z) : Prop := k + s <= 0 \/ 608 <= k \/ (112 <= k /\ k + 
 (* a call that changes only the globals W, Mario's state and his object *)
 Definition mf_free (W : list ident) : bool :=
   forallb (fun id => negb (existsb (Pos.eqb id) (object_list_processor._gObjectPool :: mf_ids))) W.
+Lemma mf_free_app : forall a b, mf_free (a ++ b) = mf_free a && mf_free b.
+Proof. intros a b. exact (forallb_app _ a b). Qed.
 Theorem mf_hole : forall m m' pool mo (W : list ident), ffw ge bm m -> lvl_w ge m ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
   Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) ->

@@ -417,7 +417,7 @@ Section StatSplitS.
     Qed.
 
     (* the result a return point owes *)
-    Definition done (c : cells) (m : mem) (out : outcome) : Prop :=
+    Definition done (c : MarioFoot.start) (m : mem) (out : outcome) : Prop :=
       FSc c m /\ (fresh bm m \/ out = Out_return (Some (Vint Int.zero, tint))).
 
     Lemma tail_run : forall (c : MarioFoot.start) v le m t le' m' out,
@@ -486,7 +486,7 @@ Section StatSplitS.
       { rewrite (g_params _ _ _ _ _ _ _ GF) in Hbind.
         cbn [bind_parameter_temps] in Hbind. injection Hbind as <-. apply PTree.gss. }
       clear Hbind Hev. rewrite (g_ret _ _ _ _ _ _ _ GF) in Hres. rewrite (g_body _ _ _ _ _ _ _ GF) in HB.
-      enough (HD : done c m' out).
+      enough (HD : done cs m' out).
       { destruct HD as (HF & [Hf | ->]); [exact (conj HF (or_intror Hf)) |].
         split; [exact HF | left]. destruct Hres as [_ Hc0]. cbn in Hc0. injection Hc0 as <-. reflexivity. }
       clear Hres.

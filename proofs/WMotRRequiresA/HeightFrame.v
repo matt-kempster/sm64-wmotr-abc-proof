@@ -1125,8 +1125,8 @@ Section HeightLinked12.
     exact (slots_proved lp H12 bm MWF Hgms (fun m0 HM => mwf_real_ctl lp bm bc oc0 SafeB m0 HM)).
   Qed.
 
-  Lemma frame_FS : forall c0 m m',
-    budget_ok c0 -> FS lp bm MWF c0 m -> CollSlots.coll_slots bm m -> execute_mario_action_step_lp lp m m' ->
+  Lemma frame_FS : forall (c0 : MarioFoot.start) m m',
+    budget_ok (MarioFoot.st_c c0) -> FS lp bm MWF c0 m -> CollSlots.coll_slots bm m -> execute_mario_action_step_lp lp m m' ->
     FS lp bm MWF c0 m'.
   Proof.
     intros c0 m m' Hb HF Hsl (b_o & t & res & Hev).
@@ -1144,12 +1144,12 @@ Section HeightLinked12.
 
   Lemma frame_FS_start : forall m c,
     mem_ok_lp bm MWF m -> Phi m -> a_down_real bm m = false ->
-    read_cells bm m c -> FS lp bm MWF c m.
+    read_cells bm m c -> FS lp bm MWF (MarioFoot.Build_start c m) m.
   Proof.
     intros m c Hok ((Ha & _) & Hw & Hmo & Hf & Hu & Haw & Hl) HD Hc.
     split; [exact Hok |].
     split; [exact (conj Ha (conj Hw (conj Hmo (conj HD (conj Hf (conj Hu (conj Haw Hl))))))) |].
-    exists c. split; [exact Hc | apply Relation_Operators.rt_refl].
+    exists c. split; [exact Hc | exact (conj (Relation_Operators.rt_refl _ _ _) (MarioFoot.MF_refl _ _ _))].
   Qed.
 
   (* the three old whole-frame rows, now LEMMAS *)
@@ -1158,7 +1158,7 @@ Section HeightLinked12.
                  execute_mario_action_step_lp lp m m' -> action_sat R_noA m' bm.
   Proof.
     intros m m' Hok Hphi HD Hsl Hst. pose proof Hphi as ((_ & c & Hc & Hb) & _).
-    destruct (frame_FS c m m' Hb (frame_FS_start m c Hok Hphi HD Hc) Hsl Hst) as (_ & (Ha & _) & _).
+    destruct (frame_FS (MarioFoot.Build_start c m) m m' Hb (frame_FS_start m c Hok Hphi HD Hc) Hsl Hst) as (_ & (Ha & _) & _).
     exact Ha.
   Qed.
 
@@ -1170,7 +1170,7 @@ Section HeightLinked12.
                  /\ lvl_w (lp_ge lp) m'.
   Proof.
     intros m m' Hok Hphi HD Hsl Hst. pose proof Hphi as ((_ & c & Hc & Hb) & _).
-    destruct (frame_FS c m m' Hb (frame_FS_start m c Hok Hphi HD Hc) Hsl Hst)
+    destruct (frame_FS (MarioFoot.Build_start c m) m m' Hb (frame_FS_start m c Hok Hphi HD Hc) Hsl Hst)
       as (_ & (_ & Hw & Hmo & _ & Hf & Hu & Haw & Hl) & _).
     exact (conj Hw (conj Hmo (conj Hf (conj Hu (conj Haw Hl))))).
   Qed.
@@ -1182,8 +1182,19 @@ Section HeightLinked12.
                    exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c'.
   Proof.
     intros m m' c Hok Hphi HD Hsl Hst Hc Hb.
-    destruct (frame_FS c m m' Hb (frame_FS_start m c Hok Hphi HD Hc) Hsl Hst) as (_ & _ & H).
-    exact H.
+    destruct (frame_FS (MarioFoot.Build_start c m) m m' Hb (frame_FS_start m c Hok Hphi HD Hc) Hsl Hst)
+      as (_ & _ & c' & Hc' & HM & _).
+    exists c'. exact (conj Hc' HM).
+  Qed.
+
+  (* Mario's action code keeps the memory MarioFoot.MF names *)
+  Lemma Hframe_keeps_MF :
+    forall m m', mem_ok_lp bm MWF m -> Phi m -> a_down_real bm m = false -> CollSlots.coll_slots bm m ->
+                 execute_mario_action_step_lp lp m m' -> MarioFoot.MF (lp_ge lp) bm m m'.
+  Proof.
+    intros m m' Hok Hphi HD Hsl Hst. pose proof Hphi as ((_ & c & Hc & Hb) & _).
+    destruct (frame_FS (MarioFoot.Build_start c m) m m' Hb (frame_FS_start m c Hok Hphi HD Hc) Hsl Hst)
+      as (_ & _ & c' & _ & _ & K). exact K.
   Qed.
 
   (* THE CRUX, now derived *)

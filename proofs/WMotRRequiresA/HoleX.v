@@ -346,10 +346,10 @@ Section HX.
         apply (nchg_safe _ _ Hbm); [vm_compute; reflexivity | | vm_compute; reflexivity].
         apply existsb_exists. exists level_update._gMarioStates. split; [left; reflexivity | apply Pos.eqb_refl]. }
       apply (MarioFoot.mf_hole ge bm Hbm m m' ob oo0 (XIDS ++ XG) Hf HL NB OBJ).
-      - unfold MarioFoot.mf_free in *. rewrite forallb_app, FR. vm_compute. reflexivity.
-      - destruct HC as [HC | HC]; [left | right; exact HC]. rewrite existsb_app, HC. vm_compute. reflexivity.
+      - rewrite MarioFoot.mf_free_app, FR. vm_compute. reflexivity.
+      - destruct HC as [HC | HC]; [left | right; exact HC]. rewrite existsb_app. apply orb_false_iff. split; [vm_compute; reflexivity | exact HC].
       - intros ch b z _ N Nb O. apply LD; [| left; exact Nb |].
-        + intros [(id & I & S) | (id & I & S)]; exact (N id (in_or_app _ _ _ ltac:(tauto)) S).
+        + intros [(id & I & S) | (id & I & S)]; [exact (N id (in_or_app _ _ _ (or_introl I)) S) | exact (N id (in_or_app _ _ _ (or_intror I)) S)].
         + destruct O as [O | O]; [left; exact O | right]. unfold ohz. unfold MarioFoot.ocell in O. lia.
       - apply BM. unfold MARIOOBJ_OFF. hsi.
       - apply MarioFoot.us_keep. intros o Ho. apply BM. unfold MARIOOBJ_OFF, USED_OFF in Ho.

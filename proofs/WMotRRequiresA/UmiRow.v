@@ -646,7 +646,7 @@ Proof.
     - vm_compute. reflexivity.
     - left. vm_compute. reflexivity.
     - intros ch b z V N Nb _. apply (LD ch b z V); [| intros E; exfalso; exact (Nb E)].
-      intros [(id & I & S) | (id & I & S)]; exact (N id (in_or_app _ _ _ ltac:(tauto)) S).
+      intros [(id & I & S) | (id & I & S)]; [exact (N id (in_or_app _ _ _ (or_introl I)) S) | exact (N id (in_or_app _ _ _ (or_intror I)) S)].
     - apply KMm. vm_compute. reflexivity.
     - apply MarioFoot.us_keep. intros o [-> | [-> | ->]]; apply KMm; vm_compute; reflexivity. }
   split; [exact (ux_fworld lp bm Hbm m m' d Hgn F FD NB PM LD CLK FLn SLn CLn INn HAU HWW HCT Hw) |].
