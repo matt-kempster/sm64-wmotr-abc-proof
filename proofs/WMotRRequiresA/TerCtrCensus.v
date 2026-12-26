@@ -8,7 +8,7 @@
 (* (cur_obj_update on a node of list 11 / 9) grows gSurfacesAllocated by   *)
 (* at most the object's budget (OW.sdyn: 12 for the box, 2 for the lid, 0  *)
 (* for the coin formation; 0 in a time stop).  The budget is per LOAD      *)
-(* (the meshes are pinned: ObjWorld.mesh_tris_pinned, coll_pin), so the    *)
+(* (the meshes are pinned: ObjWorld.mesh_tris_pinned, coll_set), so the    *)
 (* row is true exactly when no update reaches load_object_collision_model  *)
 (* (or any other counter writer) more than once.  This file checks that    *)
 (* over the generated code, for every VM state of the terrain scripts      *)

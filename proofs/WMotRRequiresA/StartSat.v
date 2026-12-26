@@ -50,7 +50,7 @@ From SM64.Generated Require graph_node area camera.
 From SM64.Proofs.NoAImpliesNoFly Require BootRun.
 From SM64.Proofs Require AGates LinkedTwelve InitMemSat.
 From SM64.Proofs.WMotRRequiresA Require AudioInv.
-From SM64.Proofs.WMotRRequiresA Require SquishData SquishStart Tabs.
+From SM64.Proofs.WMotRRequiresA Require SquishData SquishStart Tabs PoolStart.
 From SM64.Proofs.WMotRRequiresA Require Import TabDef.
 From SM64.Generated Require object_list_processor.
 Import ListNotations.
@@ -760,6 +760,7 @@ Section Witness.
     Hypothesis DPc : dp_chk WFUEL (lp_ge lp) m11 = true.
     Hypothesis FW : frame_w (lp_ge lp) bm m11 = true.
     Hypothesis SQc : SquishStart.sq_chk WFUEL (lp_ge lp) m11 = true.
+    Hypothesis FAc : PoolStart.fa_b (lp_ge lp) m11 = true.
 
     (* ---- blocks ---- *)
     Lemma nb_e : Mem.nextblock e6 = Mem.nextblock m0.
@@ -1773,7 +1774,8 @@ Section Witness.
       split.
       { rewrite genv_next_eq, nb11, nb3. pose proof nb0_NL. unfold Ple, Plt in *. lia. }
       split.
-      2: exact (conj floor_data11 (SquishStart.sq_chk_sound _ _ _ _ PO SQc)).
+      2: exact (conj floor_data11 (conj (SquishStart.sq_chk_sound _ _ _ _ PO SQc)
+                  (PoolStart.pool_of_obj _ bm m11 (ObjWorld.ow_chk_sound _ _ _ (part_cells_of _ (MaxPerm.MP_refl _)) OWc)))).
       pose proof Hpcs_fs as Hpcs'. pose proof Hbbs_fs as Hbbs'.
       exists {| fw_gp := Mem.flat_inj thr; fw_bfi := bfi; fw_bmiss := bmiss; fw_bcalls := bcalls;
                 fw_bsin := bsin; fw_ab := ab; fw_biom := biom; fw_bmq := bmq; fw_brm := brm; fw_blk := blk;
@@ -1854,6 +1856,9 @@ Section Witness.
         exists FFW_F100. split; [ | left; reflexivity ].
         rewrite mario_off_u. change FFW_HH with 508. exact (proj1 (bo_chk_hh _ _ BC)).
       - rewrite mario_off_u. change FFW_HD with 520. exact (proj2 (bo_chk_hh _ _ BC)).
+      - exact Hbm.
+      - exact (proj1 (PoolStart.fa_b_sound _ _ _ Hbm FAc)).
+      - exact (proj2 (PoolStart.fa_b_sound _ _ _ Hbm FAc)).
     Qed.
 
     (* ---- the level: gCurrLevelNum = LEVEL_WMOTR, by real code ---- *)
@@ -2590,7 +2595,7 @@ End Steps.
           bsi bpcs bbs bhud bC bga bpads bca bgad camv
           E1 E2 E3 E4 E5 E6 AP PW Hs1 Hs2 Hs3 Hs4 Hs5 EN A1 A4 Z9 Z10a Z10 Z10b
           Z11 Z12 Z13 Z14 Z15 Z16 Z17 ZC Hsi Hpcs Hbbs Hhud HcC Hga Hpads Hca Hgad Hbn
-          OK FR CL CW WP PO NS IF FO TC GC OWc BC OO LC CF DPc FW SQc].
+          OK FR CL CW WP PO NS IF FO TC GC OWc BC OO LC CF DPc FW SQc FAc].
     exists (SBw bpl bt bd), m11.
     eapply witness11; eassumption.
   Qed.

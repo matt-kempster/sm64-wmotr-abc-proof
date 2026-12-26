@@ -12,7 +12,7 @@ From Coq Require Import ZArith Lia List Bool Reals.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require obj_behaviors.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfFloat Unwired.SurfXf Unwired.SurfVerts Unwired.SurfRead.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts SurfRead.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlace LidStep.
 From Coq Require Import Lra.
 Import ListNotations.

@@ -223,10 +223,9 @@ Section DK.
   Lemma sdyn_d : forall k, OW.sdyn ge pool m' k = OW.sdyn ge pool m k.
   Proof. intros k. unfold OW.sdyn. rewrite !runs_d. reflexivity. Qed.
 
-  Lemma coll_pin_d : forall k, OW.coll_pin ge pool m k -> OW.coll_pin ge pool m' k.
+  Lemma coll_set_d : forall k, OW.coll_set ge pool m k -> OW.coll_set ge pool m' k.
   Proof.
-    intros k (C1 & C2). unfold OW.coll_pin. rewrite !runs_d.
-    rewrite (Kd Mint32 k OW.O_COLL) by sd. exact (conj C1 C2).
+    intros k. apply (OW.coll_set_ext ge pool m m' k); apply Kd; sd.
   Qed.
 
   Lemma can_traj_d : forall k, OW.can_traj ge pool m k -> OW.can_traj ge pool m' k.
@@ -290,7 +289,7 @@ Section DK.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -343,7 +342,7 @@ Section DK.
       + intros i k Hk. rewrite sdyn_d. exact (T1 i k Hk).
       + intros i k Hi Hk. rewrite !runs_d. exact (T2 i k Hi Hk).
       + rewrite (map_ext _ _ sdyn_d). exact T3.
-      + intros k Hk. exact (coll_pin_d k (T4 k Hk)).
+      + intros k Hk. exact (coll_set_d k (T4 k Hk)).
       + apply Kme; [ iow | vm_compute; reflexivity | exact T5 ].
       + apply Kme; [ iow | vm_compute; reflexivity | exact T6 ].
     - exact (OW.scr_ok_ext ge m m' (fun s b H => KSc s b (in_or_app _ _ _ (or_introl H))) Cscr).
@@ -449,6 +448,8 @@ Section DK.
       + intros j _ R. rewrite (runs_d j OW.REDS) in R. split; [ exact R | apply Kd; sd ].    - (* FLG (2026-12-25): oFlags, field 1 *)
       intros k Hk. apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | exact (Cfl k Hk) ].
       intros s _ R. rewrite (runs_d k s) in R. exact R.
+    - (* NODE24 (2026-12-26): bytes 0-1 *)
+      apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kd; sd.
   Qed.
 End DK.
 

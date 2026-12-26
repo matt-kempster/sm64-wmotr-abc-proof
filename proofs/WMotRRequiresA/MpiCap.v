@@ -14,7 +14,7 @@
 From Coq Require Import ZArith List Lia Bool Reals Lra Relations.
 From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Globalenvs Events Ctypes Cop
   Clight ClightBigstep Clightdefs Errors Linking.
-From SM64.Generated Require mario level_update object_list_processor interaction audio_external sound_init memory.
+From SM64.Generated Require mario level_update object_list_processor interaction audio_external sound_init memory camera.
 From SM64.Proofs Require Import SymbolicLinking RealFrameValue RealFrameLinked LinkedTwelve.
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRWorld NoAActions FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld CollSlots RenderAnim MpiRows MpiVal MpiBreak.
@@ -342,6 +342,10 @@ Section MC.
     { assert (XN : forallb (fun id => negb (existsb (Pos.eqb id) HoleX.warp_ids)) CapAudio.cap_ids = true)
         by (vm_compute; reflexivity).
       eapply HoleX.hx_warp_nw with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := pb)
+        (oo0 := Ptrofs.repr (km * 608)) (ow := 56) (wl := 0); eassumption. }
+    assert (HCT : cut_w ge m').
+    { assert (XN : existsb (Pos.eqb camera._sObjectCutscene) CapAudio.cap_ids = false) by (vm_compute; reflexivity).
+      eapply HoleX.hx_cut_nw with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := pb)
         (oo0 := Ptrofs.repr (km * 608)) (ow := 56) (wl := 0); eassumption. }
     split.
     { eapply HoleX.hx_fworld with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := pb)

@@ -44,6 +44,7 @@ From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderKeep ClearKeep PlatformEff.
 From SM64.Proofs.WMotRRequiresA Require RegRange AnimKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld PollKeep PlatformKeep BhvVM StartSat StartTerrain HeightFrame WMotREntry.
+From SM64.Proofs.WMotRRequiresA Require Import PoolData.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -503,8 +504,11 @@ Section CARRY.
         Lemma W2 : FloorExec.Wff G m2 (fw_gp d) SZ_SURFACE (ff_rl_of bm d).
         Proof. exact (Wff_keep2 G m m2 _ Hnb Hperm Hld2 _ _ (fun b H => H) (ff_W _ _ _ _ F)). Qed.
 
+        Lemma WK2 : wptr_kept G m m2.
+        Proof. exact (wptr_keep_rl G bm m m2 d F (proj1 Hf) Hld2). Qed.
+
         Lemma FD2 : world_data G m -> world_data G m2.
-        Proof. exact (floor_data_keep2 G m m2 _ Hnb Hperm Hld2 _ (ff_W _ _ _ _ F)). Qed.
+        Proof. exact (floor_data_keep2 G m m2 _ Hnb Hperm Hld2 _ (ff_W _ _ _ _ F) WK2). Qed.
 
         Lemma HC2 : closed_by (fw_gp d) m2.
         Proof.
@@ -522,9 +526,13 @@ Section CARRY.
             by exact (symne_b G _ _ _ _ Hbm_sym (ff_S5 _ _ _ _ F) ltac:(vm_compute; reflexivity)).
           pose proof W2 as W2'. pose proof HC2 as HC2'. pose proof Li2 as Li2'. pose proof Ai2 as Ai2'.
           pose proof Hnb as Hnb'.
+          assert (SL2 : floor_slot G bm m2)
+            by exact (floor_slot_next G bm m m2 WK2 (slot_next_kept G bm m m2 (ff_Slot _ _ _ _ F) ltac:(apply LMd; offt))).
+          assert (AC2 : area_cur G bm m2)
+            by exact (area_cur_next G bm m m2 WK2 ltac:(apply LMd; offt) (ff_Acur _ _ _ _ F)).
           pose proof F as F0. destruct F0.
           eapply mk_ffw_facts; ffw_simpl;
-            first [ exact Li2' | exact Ai2' | assumption | exact HC2' | exact W2'
+            first [ exact Li2' | exact Ai2' | assumption | exact SL2 | exact AC2 | exact HC2' | exact W2'
                   | (eapply wfl_mono; [ exact Hnb' | eassumption ])
                   | apply (wblk_mono _ _ _ _ _ Hnb'); assumption
                   | rewrite LMd by offt; assumption

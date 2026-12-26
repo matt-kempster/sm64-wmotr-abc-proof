@@ -388,7 +388,7 @@ Proof.
       rewrite Ptrofs.unsigned_zero. exact L0.
     - cbn [fact_holds map]. unfold ufF. cbn [Pos.eqb kB kW kH kM kS].
       rewrite RL, DI, FF, Lf. exists fb, fo'. split; [reflexivity |]. split; [exists ft; split; assumption |].
-      destruct Wf as (b & o & E1 & _ & _ & _ & Hr). injection E1 as <- <-. split; [exact Hr | exact (Spl _ _ Lf)].
+      destruct Wf as (b & o & E1 & _ & _ & _ & Hr). injection E1 as <- <-. split; [exact Hr | exact (conj (Spl _ _ Lf) (or_intror (ex_intro _ bm (conj SbmW Lf))))].
     - refine (fty_holds G (R0F G) m (ufF G m gp) E (Sinit RM (AirRun.fo G mario._MarioState mario._floor) Mint32) fb fo' 56 _ _ _);
         [rewrite DI, FF; exact Lf | exists ft; split; assumption | right; reflexivity].
     - refine (fty_holds G (R0F G) m (ufF G m gp) E (Sinit RM (AirRun.fo G mario._MarioState mario._floor) Mint32) fb fo' 1 _ _ _);
@@ -465,7 +465,7 @@ Proof.
   (* a stored surface the walk found *)
   assert (NEW : forall p v, fk_surf G (R0F G) m (ufL G m gp) E' p v ->
              exists b o, v = Vptr b o /\ Plt b (Mem.nextblock m) /\ Ptrofs.unsigned o + SZ_SURFACE <= Ptrofs.modulus
-               /\ styp m b o /\ roff RL0 b (Ptrofs.unsigned o) SZ_SURFACE /\ Ple (Genv.genv_next G) b).
+               /\ styp m b o /\ roff RL0 b (Ptrofs.unsigned o) SZ_SURFACE /\ Ple (Genv.genv_next G) b /\ known_surf G m b o).
   { intros p v (b & o & -> & D & FWd & St & Nr & Pl). cbn [fact_holds] in FWd.
     destruct FWd as (b' & o' & D' & Pb & _ & Ho & _). rewrite D in D'. injection D' as <- <-.
     rewrite RL' in Nr. exists b, o. split; [reflexivity |]. split; [exact Pb |]. split; [exact Ho |]. split; [exact St |]. split; [exact Nr | exact Pl]. }
@@ -487,7 +487,7 @@ Proof.
              Mem.load Mint32 m' bm off = Some v ->
              Mem.load Mint32 m bm off = Some v \/ v = Vint Int.zero
              \/ exists b o, v = Vptr b o /\ Plt b (Mem.nextblock m)
-                  /\ Ptrofs.unsigned o + SZ_SURFACE <= Ptrofs.modulus /\ styp m b o /\ roff RL0 b (Ptrofs.unsigned o) SZ_SURFACE /\ Ple (Genv.genv_next G) b).
+                  /\ Ptrofs.unsigned o + SZ_SURFACE <= Ptrofs.modulus /\ styp m b o /\ roff RL0 b (Ptrofs.unsigned o) SZ_SURFACE /\ Ple (Genv.genv_next G) b /\ known_surf G m b o).
   { intros off v [-> | [-> | ->]] Hl.
     - change FFW_WALL with 96 in Hl |- *. destruct FWl as [E0 | [E0 | (p & v' & E0 & Hs)]]; rewrite Hl in E0.
       + left. symmetry. exact E0.
@@ -506,10 +506,18 @@ Proof.
     - right. injection E0 as -> ->. exact Hr. }
   assert (SPg : forall sb so,
              Mem.load Mint32 m' bm FFW_FLOOR = Some (Vptr sb so) -> Ple (Genv.genv_next G) sb).
-  { intros sb so Hl. destruct (SV FFW_FLOOR _ (or_intror (or_intror eq_refl)) Hl) as [H | [H | (b & o & E0 & _ & _ & _ & _ & Pl)]].
+  { intros sb so Hl. destruct (SV FFW_FLOOR _ (or_intror (or_intror eq_refl)) Hl) as [H | [H | (b & o & E0 & _ & _ & _ & _ & Pl & _)]].
     - exact (Spl sb so H).
     - discriminate H.
     - injection E0 as -> _. exact Pl. }
+  (* ... and the floor after is a slot of the surface pool *)
+  assert (SNg : slot_next G bm m m').
+  { intros bs P so sb s Hs Lp Hl.
+    apply (known_slot G bm m bs P so sb s SbmW (proj2 (proj2 FD)) SlotW Hs Lp).
+    destruct (SV FFW_FLOOR _ (or_intror (or_intror eq_refl)) Hl) as [H | [H | (b & o & E0 & _ & _ & _ & _ & _ & Kn)]].
+    - right. exists bm. exact (conj SbmW H).
+    - discriminate H.
+    - injection E0 as -> ->. exact Kn. }
   assert (Rbo : forall b z n, roff RL0 b z n -> b <> bo)
     by (intros b z n Hr; exact (ffw_roffF_bo _ _ _ _ b z n FWF Hr)).
   (* Mario's object *)
@@ -624,7 +632,7 @@ Proof.
         first [ solve [apply CM; mem_tac] | solve [apply CL; mem_tac]
               | solve [change FFW_COLL with COLL_OFF; apply COLL; assumption]
               | solve [apply CO; mem_tac] ].
-    + split; [exists fl'; split; [exact Lf' | left; exact Wf'] |]. exact SPg.
+    + split; [exists fl'; split; [exact Lf' | left; exact Wf'] |]. exact (conj SPg SNg).
 Qed.
 End LEDGEROW.
 

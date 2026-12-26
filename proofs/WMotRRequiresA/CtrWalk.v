@@ -1,10 +1,9 @@
 (* ===================================================================== *)
-(* CtrWalk (GOAL 2, toward ObjStep.ter_ctr_row; 2026-12-25; Unwired):       *)
+(* CtrWalk (GOAL 2, toward ObjStep.ter_ctr_row):       *)
 (* soundness for CtrFoot's check.  store_U: a store whose target passes tg  *)
 (* leaves gSurfacesAllocated's block alone.  a_body: so does a run of any   *)
 (* body passing a_ok, given its callees do.                                 *)
-(* STILL TO DO: the three vec3 leaves; foot_ok's theorem (NvTab.nyc_body    *)
-(* with this frame beside NI); exclamation_box_act_2 and the action table.  *)
+(* The vec3 leaves and foot_ok's theorem: CtrSound.v.                       *)
 (* ===================================================================== *)
 From Coq Require Import ZArith List Lia Bool String.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
@@ -15,7 +14,7 @@ From SM64.Proofs Require Import SymbolicLinking ActionValueFrame Taint RealFrame
 From SM64.Proofs Require MtxfBody Generic.PermWalk RetSurface FpuFloor SaveDoSaveBody.
 From SM64.Proofs.WMotRRequiresA Require BhvStep ObjFrame ObjTable SpawnNv ObjKit.
 From SM64.Proofs.WMotRRequiresA Require Import NvTab.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.SurfXf Unwired.SurfVerts Unwired.CtrFoot.
+From SM64.Proofs.WMotRRequiresA Require Import SurfXf SurfVerts CtrFoot.
 Import ListNotations.
 Local Open Scope Z_scope.
 

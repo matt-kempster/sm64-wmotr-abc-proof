@@ -13,7 +13,7 @@ From SM64.Proofs Require Import SymbolicLinking ActionValueFrame Taint
   MathBodies BullyBodies LinkedTwelve.
 From SM64.Proofs Require MarioModel.MtxfBody.
 From SM64.Proofs.WMotRRequiresA Require Import FpuValue.
-From SM64.Proofs.WMotRRequiresA Require Unwired.SurfNy.
+From SM64.Proofs.WMotRRequiresA Require SurfNy.
 Import ListNotations.
 
 Definition sq_decl : bool :=

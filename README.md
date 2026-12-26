@@ -139,3 +139,19 @@ bash pipeline/build.sh proofs                       # build the proofs
 bash pipeline/assumptions.sh <Module.Path> <thm>    # Print Assumptions of a theorem
 python3 pipeline/check_unwired.py                   # spine/Unwired firewall
 ```
+
+## License
+
+The proof code in `proofs/` is Copyright 2026 Matt Kempster and contributors, licensed under the
+[Apache License 2.0](proofs/LICENSE). Unless you say otherwise, a contribution to `proofs/` is made
+under the same license.
+
+The license covers `proofs/` only. In particular it does **not** cover:
+
+- **Game-derived material**: `generated/` (Clight translated from the SM64 decompilation), the
+  `vendor/sm64` submodule, and any game code or data quoted inside a proof. We claim no rights in these
+  and grant none.
+- **Dependencies**, which are not included here and have their own terms. CompCert is the one to check:
+  its standard distribution is for non-commercial use, with many files, including nearly all those
+  imported here, also available under the LGPL. The exception is `SimplLocalsproof`, used for one lemma in
+  `proofs/Interp/SymExec2.v`.

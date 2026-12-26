@@ -23,7 +23,7 @@ From SM64.Proofs.MarioModel Require AudioBodies CensusV2.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake ObjGeo ObjOrigin ObjCopy ObjChild.
 From SM64.Proofs.WMotRRequiresA Require FullPool AudioInv RenderAnim ObjSelf SndXc UnloadObj LsContract ObjLoop.
 From SM64.Proofs.WMotRRequiresA Require BhvVM.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf Unwired.SurfRead.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfRead.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep.
 Import ListNotations.
 Local Open Scope Z_scope.

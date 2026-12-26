@@ -18,7 +18,7 @@ From Coq Require Import ZArith Lia List Bool Reals.
 From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs Clight.
 From SM64.Generated Require object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld.
-From SM64.Proofs.WMotRRequiresA Require Import FloorBound Unwired.SurfFloat Unwired.SurfXf Unwired.SurfVerts Unwired.SurfTov.
+From SM64.Proofs.WMotRRequiresA Require Import FloorBound SurfFloat SurfXf SurfVerts SurfTov.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlat.
 Import ListNotations.

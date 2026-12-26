@@ -18,12 +18,22 @@
 (*                    plus: the two pointer cells are kept) and             *)
 (*                    pool_data_clear (clear_dynamic_surfaces)              *)
 (*   pool_node_in, pool_surf_in   where a listed node / surface lies        *)
+(*   pool_w         THE WHOLE CLAUSE (2026-12-25): pool_data, and          *)
+(*     floor_slot   m->floor, when a pointer, is a surface-pool slot;      *)
+(*     area_cur     m->area is gCurrentArea.                               *)
+(*                  FOUND (phantom forall): ffw_facts only says that       *)
+(*                  m->floor is off the globals and the regions, and that  *)
+(*                  m->area is fresh or in gAreaData; so set_camera_mode(  *)
+(*                  m->area->camera) could write m->floor's type, or write *)
+(*                  through another area's camera pointer, which nothing   *)
+(*                  bounds.  m->wall / m->ceil: no world fact reads the     *)
+(*                  surfaces they name, so they need no clause.            *)
 (* PoolFrame.v: from obj_w; the payoff against cam_w; the real start and    *)
 (* the first real frame.                                                    *)
 (* ======================================================================= *)
 From Coq Require Import ZArith List Lia.
 From compcert Require Import Coqlib Integers Values AST Memory Globalenvs Clight.
-From SM64.Generated Require surface_load surface_collision.
+From SM64.Generated Require surface_load surface_collision level_update.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec RegRange.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -145,3 +155,35 @@ Proof.
     induction H as [| on os nx N S Ls Ln H IH]; [constructor |].
     apply sl_cons with os nx; [exact N | exact S | | | exact IH]; cbn [Mem.loadv] in *; rewrite (Hld _ _ _ Ne); assumption.
 Qed.
+
+(* ---- THE WHOLE CLAUSE: m->floor and m->area too ---- *)
+(* FfWorld's FFW_FLOOR and FFW_AREA (PoolFrame.pd_offs): this file is to go below it *)
+Definition PD_FLOOR : Z := 104.
+Definition PD_AREA : Z := 144.
+Definition floor_slot (ge : genv) (bm : block) (m : mem) : Prop :=
+  forall bs P so sb s, Genv.find_symbol ge surface_load._sSurfacePool = Some bs ->
+    Mem.load Mint32 m bs 0 = Some (Vptr P so) ->
+    Mem.load Mint32 m bm PD_FLOOR = Some (Vptr sb s) -> sb = P /\ slot_of so SURFS 48 s.
+Definition area_cur (ge : genv) (bm : block) (m : mem) : Prop :=
+  forall ga, Genv.find_symbol ge level_update._gCurrentArea = Some ga ->
+    Mem.load Mint32 m bm PD_AREA = Mem.load Mint32 m ga 0.
+Definition pool_w (ge : genv) (bm : block) (m : mem) : Prop :=
+  pool_data ge m /\ floor_slot ge bm m /\ area_cur ge bm m.
+
+(* kept when the pool's pointer cell is, and m->floor is kept or becomes no
+   pointer or a listed surface (find_floor's result) *)
+Theorem floor_slot_back : forall (ge : genv) bm m m2, pool_data ge m ->
+  (forall b, Genv.find_symbol ge surface_load._sSurfacePool = Some b -> Mem.load Mint32 m2 b 0 = Mem.load Mint32 m b 0) ->
+  (forall sb s, Mem.load Mint32 m2 bm PD_FLOOR = Some (Vptr sb s) ->
+     Mem.load Mint32 m bm PD_FLOOR = Some (Vptr sb s) \/ exists hd, part_head ge m hd /\ on_list m hd (Vptr sb s)) ->
+  floor_slot ge bm m -> floor_slot ge bm m2.
+Proof.
+  intros ge bm m m2 (P0 & no & so0 & _ & (b1 & S1 & L1) & _ & _ & _ & W) HC HF H bs P so sb s Hs Lp Lf.
+  rewrite (HC bs Hs) in Lp. destruct (HF sb s Lf) as [L | (hd & Hh & OL)]; [exact (H bs P so sb s Hs Lp L) |].
+  rewrite Hs in S1. injection S1 as <-. rewrite L1 in Lp. injection Lp as <- <-.
+  destruct (pool_surf_in _ _ _ _ _ _ (W hd Hh) OL) as (os & E & S). injection E as -> ->. exact (conj eq_refl S).
+Qed.
+Theorem area_cur_keep : forall (ge : genv) bm m m2,
+  (forall b, Genv.find_symbol ge level_update._gCurrentArea = Some b -> Mem.load Mint32 m2 b 0 = Mem.load Mint32 m b 0) ->
+  Mem.load Mint32 m2 bm PD_AREA = Mem.load Mint32 m bm PD_AREA -> area_cur ge bm m -> area_cur ge bm m2.
+Proof. intros ge bm m m2 HC HA H ga Hs. rewrite HA, (HC ga Hs). exact (H ga Hs). Qed.

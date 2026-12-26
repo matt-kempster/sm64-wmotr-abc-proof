@@ -257,9 +257,10 @@ Section HOLE.
                    /\ ObjCreate.KP pool (k0 * OW.OSZ) b z /\ ~ rgb lp [] b) g g1).
     { refine (Mem.unchanged_on_implies _ _ _ _ U _). intros b z (_ & HK & _) _ (-> & Hh).
       pose proof (HB _ Hh) as B. unfold ObjCreate.KP in HK. unfold OW.OSZ in *.
-      destruct HK as [HK | [HK | [HK | [HK | HK]]]]; [ exact (HK eq_refl) | lia | lia | | ].
+      destruct HK as [HK | [HK | [HK | [HK | [HK | HK]]]]]; [ exact (HK eq_refl) | lia | lia | | | ].
       - refine (HS 4 20 (z - k0 * OW.OSZ) _ _ Hh); [ unfold SlotHole.SPW; clear; lia | unfold OW.OSZ; lia ].
-      - refine (HS 96 108 (z - k0 * OW.OSZ) _ _ Hh); [ unfold SlotHole.SPW; clear; lia | unfold OW.OSZ; lia ]. }
+      - refine (HS 96 108 (z - k0 * OW.OSZ) _ _ Hh); [ unfold SlotHole.SPW; clear; lia | unfold OW.OSZ; lia ].
+      - refine (HS 0 2 (z - k0 * OW.OSZ) _ _ Hh); [ unfold SlotHole.SPW; clear; lia | unfold OW.OSZ; lia ]. }
     assert (R7' : forall b ofs b' o', SafeB b -> Mem.loadv Mptr g1 (Vptr b ofs) = Some (Vptr b' o') -> SafeB b').
     { pose proof Ok as (_ & _ & HM).
       apply (BhvStep.closed_nvB SafeB SafeB g g1 (BhvStep.nvB_mono _ _ _ _ PVs NV) (fun b H => H)).

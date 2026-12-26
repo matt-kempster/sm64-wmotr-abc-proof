@@ -20,6 +20,7 @@ From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 From SM64.Proofs.WMotRRequiresA Require Import FloorHeight FloorExec AirRun AirMatch AirMove FfClass NoAActions FfKeepCheck FfKeep
   RetOk BoxCheck FfRun KbRun FfWorld MvAlign.
 From SM64.Proofs.WMotRRequiresA Require WMotRWorld.
+From SM64.Proofs.WMotRRequiresA Require Import PoolData.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -419,10 +420,11 @@ Theorem ffw_rebuild_thr : forall G bm m m' d gp',
   ffw_surf_ok G bm d m m' ->
   ffw G bm m'.
 Proof.
-  intros G bm m m' d gp' F Hg0 FD Hnb Hperm Hld Hinc HC' K THR ((fl' & Lf' & Wf') & SP').
+  intros G bm m m' d gp' F Hg0 FD Hnb Hperm Hld Hinc HC' K THR ((fl' & Lf' & Wf') & SP' & SN').
+  pose proof (wptr_keep_rl G bm m m' d F Hg0 Hld) as WK.
   pose proof (Ple_trans _ _ _ Hg0 Hnb) as Hgn.
   pose proof (Wff_keep2 G m m' _ Hnb Hperm Hld _ _ Hinc (ff_W _ _ _ _ F)) as W'.
-  pose proof (floor_data_keep2 G m m' _ Hnb Hperm Hld _ (ff_W _ _ _ _ F) FD) as FD'.
+  pose proof (floor_data_keep2 G m m' _ Hnb Hperm Hld _ (ff_W _ _ _ _ F) WK FD) as FD'.
   assert (KM : forall z ch, In (z, ch) ffw_bm_cells -> Mem.load ch m' bm z = Mem.load ch m bm z).
   { intros z ch H; apply K; [left; split; [reflexivity | exact H] |].
     intros (E & _). exact (ff_D1 _ _ _ _ F (eq_sym E)). }
@@ -430,9 +432,11 @@ Proof.
   exists (mk_ffw_wit gp' (fw_bfi d) (fw_bmiss d) (fw_bcalls d) (fw_bsin d) (fw_ab d) (fw_biom d)
             (fw_bmq d) (fw_brm d) (fw_blk d) (fw_bpc d) (fw_bsr d) (fw_bsrc d) (fw_bsms d) (fw_bbs d)
             (fw_bfa d) (fw_bo d) (fw_oo d) (fw_bt d) (fw_ot d) fl' (fw_ar d) (fw_inp d) (fw_ctl d)).
+  pose proof (floor_slot_next G bm m m' WK SN') as SL'.
+  pose proof (area_cur_next G bm m m' WK (KM FFW_AREA Mint32 ltac:(unfold ffw_bm_cells; cbn [In]; auto 10)) (ff_Acur _ _ _ _ F)) as AC'.
   pose proof F as F0. destruct F0.
   eapply mk_ffw_facts; ffw_simpl;
-    try first [ assumption | exact HC' | exact W' | exact Lf' | exact SP' | right; exact THR
+    try first [ assumption | exact HC' | exact W' | exact Lf' | exact SP' | exact SL' | exact AC' | right; exact THR
           | exact (wfl_mono _ _ _ _ Hnb Wf')
           | apply (wblk_mono _ _ _ _ _ Hnb); assumption
           | apply Hinc; assumption
