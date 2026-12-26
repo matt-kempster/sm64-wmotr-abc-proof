@@ -273,7 +273,8 @@ Definition tab (Q : stg -> mem -> Prop) : list (statement * (mem -> Prop)) := ma
 Definition step (i j : stg) (f : ident) : Prop := OP.call_rel G (fun m => AA i m /\ HH i m) (HH j) f.
 Hypothesis Hclear : step Sb Sc OLP._clear_dynamic_surfaces.
 (* ring 11 (coin formations), then ring 9: the lids (LidUpd.upd_hold), the
-   boxes (BoxEntry.box_hold_ow), coin formations.  The walk needs a cursor (header, 3) *)
+   boxes (BoxEntry.box_hold_ow), coin formations.  The walk needs a cursor (header, 3).
+   PROVED: HoldWalk.terrain_hold, given HeightFrame.Hobj_step_terrain (its Hterow) *)
 Hypothesis Hterrain : step Sc St OLP._update_terrain_objects.
 (* gate -> gMarioPlatform = NULL; and it moves only gMarioStates *)
 Hypothesis Hplatform : step St Sn0 OLP._apply_mario_platform_displacement.

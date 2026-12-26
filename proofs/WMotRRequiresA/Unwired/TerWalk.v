@@ -51,6 +51,8 @@ Section Walk.
     Definition cur_row (b : bool) (f : function) : Prop :=
       forall L hd v k pre post rs pool la le m t le' m' out, (L = 11 \/ L = 9)%nat ->
         P m -> OW.tsa G m = b -> in_ring_l G bm ter_ls m hd v -> vbud G m v ->
+        (* vbud does not say that ITS slot number is in range; this one is k *)
+        (OW.tsa G m = false -> OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS) ->
         Genv.find_symbol G OLP._gObjectPool = Some pool -> Genv.find_symbol G OLP._gObjectListArray = Some la ->
         OW.rings m pool la = Some rs -> nth L rs [] = pre ++ k :: post -> v = OW.slot_v pool k ->
         Cu (todo L rs (k :: post)) m ->
@@ -110,7 +112,13 @@ Section Walk.
         pose proof (sumz_nonneg (OW.sdyn G pool m) post (sdyn_nonneg pool m)) as N1.
         pose proof (sumz_nonneg (OW.sdyn G pool m) (nth 9 rs []) (sdyn_nonneg pool m)) as N2.
         destruct (Nat.eqb L 11); lia. }
-      destruct (Hrow L hd v k pre post rs pool la le m t le' m' out HL HP Hts0 Hin Hvb Sp Sla Hrs Epre Ev HC Hv Ho Hx) as (HP' & Hin' & Hpost & H9 & HC').
+      assert (Hkb : OW.tsa G m = false -> OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS).
+      { intros Et. destruct Hb as [Hb | Hb]; [ rewrite Et in Hb; discriminate Hb | ].
+        cbn [map] in Hb. rewrite sumz_cons in Hb.
+        pose proof (sumz_nonneg (OW.sdyn G pool m) post (sdyn_nonneg pool m)) as N1.
+        pose proof (sumz_nonneg (OW.sdyn G pool m) (nth 9 rs []) (sdyn_nonneg pool m)) as N2.
+        destruct (Nat.eqb L 11); lia. }
+      destruct (Hrow L hd v k pre post rs pool la le m t le' m' out HL HP Hts0 Hin Hvb Hkb Sp Sla Hrs Epre Ev HC Hv Ho Hx) as (HP' & Hin' & Hpost & H9 & HC').
       split; [ exact (conj Hin' Hhd) | ].
       intros b o nx Evb Hl.
       destruct (ow_rs m' pool la (HPow m' HP') Sp Sla) as (rs' & _ & _ & _ & _ & _ & _ & Hrs' & _).
