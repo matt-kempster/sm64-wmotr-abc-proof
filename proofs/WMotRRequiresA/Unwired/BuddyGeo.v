@@ -7,6 +7,8 @@
 (*   his_floors  a floor on any partition list that is hit at (3684, 4660)   *)
 (*               is level: normal (+-0, 1, +-0), height in -8200 .. -2700.    *)
 (*               So object_step need not know which floor find_floor reports  *)
+(*   gfx_ok      gGfxPoolEnd points into gGfxPools (obj_orient_graph takes   *)
+(*               the throw matrix from there), a block H reads nothing of    *)
 (*   geo_b       the boolean check, for the real start (BuddyGeoStart)       *)
 (* object_step's other needs: gEnvironmentRegions is NULL in FfWorld.ffw     *)
 (* already (then GeoVals.wat_val gives the water level -11000).              *)
@@ -14,6 +16,7 @@
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs Clight.
+From SM64.Generated Require memory buffers.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld SquishStart.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold WallOff HoldMore.
@@ -38,6 +41,8 @@ Definition level (m : mem) (s : val) : Prop := forall h, ffl_hit m s (Vint BX) (
     /\ Float32.cmp Ceq nx f0 = true /\ Float32.cmp Ceq nz f0 = true /\ btw (-8200) (-2700) h = true.
 Definition his_floors (ge : genv) (m : mem) : Prop := forall hd s, floor_head ge m hd -> on_list m hd s -> level m s.
 Definition geo (ge : genv) (m : mem) : Prop := his_walls ge m /\ his_floors ge m.
+Definition gfx_ok (ge : genv) (m : mem) : Prop := exists bpe bg o, Genv.find_symbol ge memory._gGfxPoolEnd = Some bpe
+  /\ Genv.find_symbol ge buffers._gGfxPools = Some bg /\ Mem.load Mint32 m bpe 0 = Some (Vptr bg o).
 
 (* ---- 2. the check ---- *)
 Definition wall_b (m : mem) (s : val) : bool :=
@@ -97,3 +102,13 @@ Definition some_flr (ge : genv) (m : mem) : bool :=
 Definition geo_b (ge : genv) (m : mem) : bool := some_wall ge m && some_flr ge m && walls_b ge m && floors_b ge m.
 Theorem geo_ok : forall ge m, geo_b ge m = true -> geo ge m.
 Proof. intros ge m H. unfold geo_b in H. apply andb_prop in H as (H & F). apply andb_prop in H as (_ & W). exact (conj (walls_b_ok _ _ W) (floors_b_ok _ _ F)). Qed.
+Definition gfx_b (ge : genv) (m : mem) : bool :=
+  match Genv.find_symbol ge memory._gGfxPoolEnd, Genv.find_symbol ge buffers._gGfxPools with
+  | Some bpe, Some bg => match CM.load Mint32 m bpe 0 with Some (Vptr b _) => Pos.eqb b bg | _ => false end
+  | _, _ => false end.
+Lemma gfx_b_ok : forall ge m, gfx_b ge m = true -> gfx_ok ge m.
+Proof.
+  intros ge m H. unfold gfx_b in H. destruct (Genv.find_symbol ge memory._gGfxPoolEnd) as [bpe|] eqn:S1; [ | discriminate H ].
+  destruct (Genv.find_symbol ge buffers._gGfxPools) as [bg|] eqn:S2; [ | discriminate H ]. rewrite CM.load_eq in H.
+  destruct (Mem.load Mint32 m bpe 0) as [[]|] eqn:L; try discriminate H. apply Pos.eqb_eq in H as ->. exists bpe, bg. eauto.
+Qed.

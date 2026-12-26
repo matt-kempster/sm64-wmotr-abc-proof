@@ -15,7 +15,7 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Generated Require obj_behaviors save_file object_list_processor level_update camera behavior_script mario object_helpers mario_actions_cutscene.
+From SM64.Generated Require memory obj_behaviors save_file object_list_processor level_update camera behavior_script mario object_helpers mario_actions_cutscene.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing ObjAlloc FpuValue.
 From SM64.Proofs.WMotRRequiresA Require RenderAnim SndXc UnloadObj LsContract FpWalk.
@@ -248,18 +248,19 @@ Qed.
 
 (* ---- 3. a step on the cells H reads ---- *)
 Lemma st_re : forall (F : reg) m m' u act st ob rc b u' act' st' ob' rc', St m u act st ob rc b -> fr F m m' ->
-  (forall bl z, F bl z -> WB lp pool bms k0 bl z) -> (forall z, ~ F pool z) -> rd_unl G m' = Some u' ->
+  (forall bl z, F bl z -> WB lp pool bms k0 bl z) -> (forall z, ~ F pool z) -> (forall bl z, Genv.find_symbol G memory._gGfxPoolEnd = Some bl -> ~ F bl z) -> rd_unl G m' = Some u' ->
   Mem.load Mint32 m' bms 12 = Some (Vint (Int.repr act')) -> 0 <= act' <= 4294967295 ->
   Mem.load Mint16unsigned m' bms 24 = Some (Vint (Int.repr st')) -> 0 <= st' <= 4294967295 ->
   Mem.load Mint8unsigned m' bob 0 = Some (Vint (Int.repr ob')) -> 0 <= ob' <= 4294967295 ->
   Mem.load Mint8unsigned m' brc 0 = Some (Vint (Int.repr rc')) -> 0 <= rc' <= 4294967295 -> St m' u' act' st' ob' rc' b.
 Proof.
-  intros F m m' u act st ob rc b u' act' st' ob' rc' T Fr I N U A1 A2 S1 S2 O1 O2 R1 R2.
+  intros F m m' u act st ob rc b u' act' st' ob' rc' T Fr I N Ng U A1 A2 S1 S2 O1 O2 R1 R2.
   assert (V : Mem.valid_block m pool) by (eapply st_vb; eassumption).
   constructor; try (split; assumption); try assumption.
   - eapply fr_trans; [ exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | ]. eapply fr_impl; [ | exact Fr ]. intros bl z _. exact (I bl z).
   - eapply bud_eq; [ | exact (s_bud _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]. intros ch d _. apply (fr_load F m m' ch _ _ Fr V). intros i _. exact (N i).
   - eapply plc_eq; [ | exact (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]. intros ch d _. apply (fr_load F m m' ch _ _ Fr V). intros i _. exact (N i).
+  - eapply gfx_eq; [ exact Fr | intros; eapply st_vb; eassumption | intros bl z S; exact (Ng bl z S) | exact (s_gfx _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ].
 Qed.
 (* a store in the global bx, one of the camera's two cells *)
 Lemma cells_ne : bob <> brc /\ bob <> pool /\ brc <> pool /\ bob <> bms /\ brc <> bms.
@@ -277,6 +278,7 @@ Proof.
   eapply (st_re _ m m' u act st ob rc b u act st ob' rc' T Fr); try eassumption.
   - intros bl z' ->. right. right. left. exists id. split; [ destruct I as [<- | [<- | []]]; cbn [In BV]; auto | exact Sx ].
   - intros _ Eq. apply (sym_ne lp _ _ _ _ Hp Sx); [ destruct I as [<- | [<- | []]]; RenderAnim.neq | exact Eq ].
+  - intros bl z' Sg Eq. subst bl. apply (sym_ne lp _ _ _ _ Sg Sx); [ destruct I as [<- | [<- | []]]; RenderAnim.neq | reflexivity ].
   - rewrite (unl_eq lp _ m m' Fr V); [ exact (s_u _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | ]. intros id' bl z' I' S' Eq. subst bl.
     revert Sx. apply (fun K => K) in S'. intros Sx. apply (sym_ne lp _ _ _ _ S' Sx); [ | reflexivity ].
     destruct I as [<- | [<- | []]]; destruct I' as [<- | [<- | [<- | []]]]; RenderAnim.neq.
@@ -558,8 +560,9 @@ Proof.
   destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (O1 & O2). destruct (s_rc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (R1 & R2).
   eapply (st_re _ m m3 u act st ob rc b true act st ob rc T F3).
   - intros bl z [-> | ->]; [ right; right; left; exists SF._gSaveBuffer; split; [ left; reflexivity | exact Hsv ]
-      | right; left; exists SF._gSaveFileModified; split; [ apply in_or_app; right; cbn [In]; tauto | exact Sm ] ].
+      | right; left; exists SF._gSaveFileModified; split; [ apply in_eqb; vm_compute; reflexivity | exact Sm ] ].
   - intros z [K | K]; destruct (NE _ _ Hp ltac:(RenderAnim.neq) ltac:(RenderAnim.neq)); contradiction.
+  - intros bl z Sg [K | K]; destruct (NE _ _ Sg ltac:(RenderAnim.neq) ltac:(RenderAnim.neq)); contradiction.
   - assert (Lf3 : Mem.load Mint16signed m3 bf 0 = Some (Vint f)) by (rewrite (KL _ _ _ _ Sf) by RenderAnim.neq; assumption).
     assert (Lc3 : Mem.load Mint16signed m3 bc 0 = Some (Vint c)) by (rewrite (KL _ _ _ _ Sc) by RenderAnim.neq; assumption).
     unfold rd_unl. rewrite (gl_ld lp m3 _ _ _ _ Sf), (gl_ld lp m3 _ _ _ _ Sc), Lf3, Lc3. cbn [zs]. rewrite (gl_ld lp m3 _ _ _ _ Hsv).
@@ -679,6 +682,7 @@ Proof.
   eapply (st_re _ m m' u act st ob rc b u act' st' ob rc T Fr); try assumption.
   - intros bl z (-> & N). right. right. right. split; [ reflexivity | exact N ].
   - intros z (K & _). exact (sym_ne lp _ _ _ _ Hp Hms ltac:(RenderAnim.neq) K).
+  - intros bl z Sg (K & _). exact (sym_ne lp _ _ _ _ Sg Hms ltac:(RenderAnim.neq) K).
   - rewrite (unl_eq lp _ m m' Fr V); [ exact (s_u _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | ]. intros id bl z I Sx (K & _).
     apply (sym_ne lp _ _ _ _ Sx Hms); [ | exact K ]. destruct I as [<- | [<- | [<- | []]]]; RenderAnim.neq.
   - rewrite (KL _ _ _ _ Hob) by RenderAnim.neq. exact O1.
