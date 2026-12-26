@@ -4,18 +4,21 @@
 (*   l_tab_sem    every body of LinkWalk.ltab keeps LInv and LRel           *)
 (*   contents_leaf  exclamation_box_spawn_contents: the row it picks is one *)
 (*                of the 15 before the end mark, so TABS gives its script   *)
-(*   nat_ok       the box's actions 1 and 4, the lid's init and loop        *)
+(*   linv_of      LInv from obj_w's and lvl_w's clauses                     *)
+(*   ter_nat_ok   the box's action 1, the lid's init and loop, the coin     *)
+(*                formation's init;          act4_ok: the box's action 4    *)
 (* ===================================================================== *)
-From Coq Require Import ZArith List Lia Bool.
+From Coq Require Import ZArith List Lia Bool String.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep Linking.
 From SM64.Generated Require behavior_actions object_helpers object_list_processor area math_util.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame ObjSpawn.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld TailFoot Tabs ObjMake RenderAnim.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld TailFoot Tabs ObjMake RenderAnim FfWorld BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import TabDef Unwired.LinkWalk.
 Import ListNotations.
 Local Open Scope Z_scope.
+Local Open Scope list_scope.
 Module RA := RenderAnim.
 
 (* ---------------------------------------------------------------------- *)
@@ -360,8 +363,37 @@ Section BOX.
     split; [ exact I' | split; [ exact R' | discriminate ] ].
   Qed.
 
+  (* LInv from the clauses: obj_w's ow_gol, ow_rings, ow_free, ow_part, ow_gfx,
+     ow_scr; lvl_w's audio and TABS *)
+  Theorem linv_of : forall m rs fs, Ple (Genv.genv_next G) (Mem.nextblock m) ->
+    Mem.load Mint32 m gB 0 = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ))) -> Mem.load Mint32 m gol 0 = Some (Vptr la Ptrofs.zero) ->
+    OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some fs -> NoDup (concat rs ++ fs) ->
+    OW.gfx_ok G pool m -> FfWorld.aud_w G m -> OW.scr_ok G m -> TABS G m -> INV m.
+  Proof.
+    intros m rs fs N C O L1 L2 L3 GF A S T. constructor; [ exact N | exact C | exact O | exists rs, fs; exact (conj L1 (conj L2 L3)) | exact GF | exact A | | exact T ].
+    intros s b Hs Sb. pose proof (proj1 (forallb_forall _ _) bset_ok s Hs) as E. cbv beta in E. apply andb_prop in E as [E1 E2].
+    apply existsb_exists in E2 as (x & Hx & E2). apply Pos.eqb_eq in E2. subst x.
+    unfold sp_scr in E1. destruct (BhvVM.words s) as [| d l] eqn:W; [ discriminate E1 | ]. destruct d; try discriminate E1.
+    destruct (S s b 0%nat (Init_int32 i) Sb Hx ltac:(rewrite W; reflexivity)) as (v & L & V). cbn [OW.init_val] in V. subst v.
+    exists i. split; [ exact L | ]. cbv zeta in E1.
+    apply andb_prop in E1 as [E1 X10]. apply andb_prop in E1 as [E1 X5]. apply andb_prop in E1 as [X13 X4].
+    apply Z.ltb_lt in X13. apply negb_true_iff in X4, X5, X10. apply Z.eqb_neq in X4, X5, X10. exact (conj X13 (conj X4 (conj X5 X10))).
+  Qed.
+
   (* ---- the natives ---- *)
   Definition tab1 : atab := (BO._exclamation_box_spawn_contents, [AG BO._sExclamationBoxContents; any]) :: ltab_of.
+  Definition ter_nat : list ident := [BO._bhv_coin_formation_init;
+    Ctypesdefs.ident_of_string "bhv_cannon_closed_init"; Ctypesdefs.ident_of_string "bhv_cannon_closed_loop"; BO._exclamation_box_act_1]%string.
+  Lemma ter_nat_tab : forallb (fun f => match a_find f ltab_of with Some [] => true | _ => false end) ter_nat = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Theorem ter_nat_ok : forall f, In f ter_nat -> forall b fd, Genv.find_symbol G f = Some b ->
+    Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+    forall m t m' vr, eval_funcall function_entry2 G m fd [] t m' vr -> INV m -> INV m' /\ REL m m'.
+  Proof.
+    intros f Hin b fd Hs Hff m t m' vr Hev HI. pose proof (proj1 (forallb_forall _ _) ter_nat_tab f Hin) as E. cbv beta in E.
+    destruct (a_find f ltab_of) as [[| k l]|] eqn:Ef; try discriminate E.
+    destruct (l_tab_sem f [] Ef b fd Hs Hff m [] t m' vr Hev (Forall2_nil _) HI) as (A & B & _). exact (conj A B).
+  Qed.
   Lemma act4_chk : l_fun bset CEB tab1 lrft false [] BO.f_exclamation_box_act_4 = true.
   Proof. vm_compute. reflexivity. Qed.
   Theorem act4_ok : SEM (Internal BO.f_exclamation_box_act_4) [] false.
