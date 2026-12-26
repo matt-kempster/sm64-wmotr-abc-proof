@@ -1430,6 +1430,9 @@ Qed.
 Theorem upd_run : forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr ->
   exists l', rd_lid m' pool k0 = Some l' /\ rd_view G m' = Some (put v l') /\ upd1 u l l' /\ holdv (put v l') = true.
 Proof. intros t m' vr H. exact (proj1 (upd_both t m' vr H)). Qed.
+(* one frame of LidView's shape: the other slots, and the rings *)
+Theorem upd_rk : forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> rk m' /\ runs G pool m' k0 LIDS = true.
+Proof. intros t m' vr H. destruct (upd_both t m' vr H) as (_ & _ & R & N & _). exact (conj R N). Qed.
 (* the place clause goes through the update; a lid that is removed keeps it too
    (live = false, so its clock says nothing) *)
 Theorem upd_place : forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr ->

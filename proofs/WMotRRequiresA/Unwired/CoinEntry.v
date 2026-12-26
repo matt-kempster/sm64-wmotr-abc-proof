@@ -35,7 +35,8 @@ Theorem coin_hold_ow : forall pool la fl gol gmo sdp gdi bm bco bnp PB no m rs f
   (exists i, (0 < i < 12)%nat /\ In k (nth i rs [])) -> runs G pool m k COINF = true -> Mem.load Mint32 m bco 0 = Some (slot_v pool k) ->
   (forall b o, LidHold.gl G m Mint32 camera._gCamera 0 = Some (Vptr b o) -> (forall id, Genv.find_symbol G id <> Some b) /\ b <> PB) ->
   forall t m' vr, eval_funcall function_entry2 G m (Internal behavior_script.f_cur_obj_update) [] t m' vr -> LidPlace.holdp G m ->
-  LidPlace.holdp G m' /\ OtherKeep.Hk lp pool la PB rs k m m' /\ SurfSame.LK lp PB no m m' /\ OtherKeep.SDk lp pool k m m'.
+  LidPlace.holdp G m' /\ OtherKeep.Hk lp pool la PB rs k m m' /\ SurfSame.LK lp PB no m m' /\ OtherKeep.SDk lp pool k m m'
+    /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v).
 Proof.
   intros pool la fl gol gmo sdp gdi bm bco bnp PB no m rs fs k Hp Hl Hf Hgl Hmo Hco Snp L2 Pv OB W Au Ta N (i & Hi & Ik) Rk Lc Cam.
   assert (S : forall q g v, Linking.linkorder q lp -> (prog_defmap q) ! g = Some v -> exists b, Genv.find_symbol G g = Some b)

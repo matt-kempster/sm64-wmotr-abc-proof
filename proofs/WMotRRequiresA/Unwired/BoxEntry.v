@@ -44,7 +44,8 @@ Theorem box_hold_ow : forall pool la fl gol gmo sdp gdi bm bco m rs fs k,
      Genv.find_symbol G surface_load._gDynamicSurfacePartition = Some bdp ->
      Mem.load Mint32 m bnp 0 = Some (Vptr PB no) -> Mem.load Mint32 m bsp 0 = Some (Vptr PB so) -> BLD lp PB no so bnp bsp bna bsa bdp m) ->
   forall t m' vr, eval_funcall function_entry2 G m (Internal behavior_script.f_cur_obj_update) [] t m' vr -> LidPlace.holdp G m ->
-  LidPlace.holdp G m' /\ exists PB, OtherKeep.Hk lp pool la PB rs k m m' /\ OtherKeep.SDk lp pool k m m'.
+  LidPlace.holdp G m' /\ exists PB, OtherKeep.Hk lp pool la PB rs k m m' /\ OtherKeep.SDk lp pool k m m'
+    /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v).
 Proof.
   intros pool la fl gol gmo sdp gdi bm bco m rs fs k Hp Hl Hf Hgl Hmo Hco W Au Ta N Ik Rk Lc Cam Ls.
   assert (S : forall q g v, Linking.linkorder q lp -> (prog_defmap q) ! g = Some v -> exists b, Genv.find_symbol G g = Some b)
@@ -65,7 +66,8 @@ Proof.
   assert (Gv : forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m b) by (intros id b Sb; exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Sb) N)).
   assert (Pv : Mem.valid_block m PB) by (destruct B as (_ & lo & n & a & _ & _ & _ & B & _); exact (SurfObj.l_vP _ _ _ _ _ _ _ _ _ _ _ _ _ B)).
   destruct (ObjWorld.ow_bhv _ _ _ _ _ _ _ _ _ _ _ _ W) as (Bh & B3).
-  intros t m' vr Ev HH. enough (Go : LidPlace.holdp G m' /\ OtherKeep.Hk lp pool la PB rs k m m' /\ OtherKeep.SDk lp pool k m m')
+  intros t m' vr Ev HH. enough (Go : LidPlace.holdp G m' /\ OtherKeep.Hk lp pool la PB rs k m m' /\ OtherKeep.SDk lp pool k m m'
+    /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v))
     by (destruct Go as (Go1 & Go2); exact (conj Go1 (ex_intro _ PB Go2))).
   revert t m' vr Ev HH. refine (box_hold_ok lp H12 Hsq Hsv pool la bco bcc PB BB Hp Hl Hco Hcc fl bpg gol Hf Hb Hgl SBB Gl no so bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp (proj1 B)
     k rs m Hk Vr Ik Gv gmo Hmo Pv (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic) Rk _ _ _ _ _ _).

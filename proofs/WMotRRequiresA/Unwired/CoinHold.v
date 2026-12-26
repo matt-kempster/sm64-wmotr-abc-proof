@@ -382,13 +382,13 @@ Hypothesis Vc : forall j, In j (nth 9 rs []) \/ In j (nth 4 rs []) -> exists b o
 Hypothesis Vm : exists km, In km (nth 0 rs []) /\ km <> k0 /\ Mem.load Mint32 m0 gmo 0 = Some (slot_v pool km).
 Hypothesis Vk : forall b o, gl G m0 Mint32 camera._gCamera 0 = Some (Vptr b o) -> ~ LsContract.gblk G NBL b /\ b <> PB.
 Theorem coin_hold : forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> LP.holdp G m0 ->
-  LP.holdp G m' /\ HK m0 m' /\ LK m0 m' /\ SDk lp pool k0 m0 m'.
+  LP.holdp G m' /\ HK m0 m' /\ LK m0 m' /\ SDk lp pool k0 m0 m' /\ (forall v, rd_view G m0 = Some v -> rd_view G m' = Some v).
 Proof.
   intros t m' vr Ev HH. destruct (coin_core t m' vr Ev) as (K & L & S).
   assert (NR : forall id, id <> COINF -> runs G pool m0 k0 id = false).
   { intros id N. destruct (runs G pool m0 k0 id) eqn:E; [ | reflexivity ]. destruct (N (LU.runs_inj lp pool m0 k0 _ _ E Rn0)). }
   assert (SD : SDk lp pool k0 m0 m') by (eapply SurfSame.lk_sd; eassumption).
-  split; [ | exact (conj K (conj L SD)) ].
+  split; [ | split; [ exact K | split; [ exact L | split; [ exact SD | intros w; exact (view_same lp pool la gmo PB Hp Hl Hmo Gl rs k0 m0 Vr Vc Vm Vk (NR LIDS ltac:(discriminate)) (NR BUDS ltac:(discriminate)) m' w K S) ] ] ] ].
   refine (hold_same lp pool la gmo PB Hp Hl Hmo Gl rs k0 m0 Vr Vc Vm Vk (NR LIDS ltac:(discriminate)) (NR BUDS ltac:(discriminate)) m' K S SD _ HH).
   intros _ E. rewrite (NR BOXS ltac:(discriminate)) in E. discriminate E.
 Qed.

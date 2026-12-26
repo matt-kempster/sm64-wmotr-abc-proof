@@ -574,7 +574,7 @@ Theorem box_hold_ok : vm_ok G pool m0 k0 -> runs G pool m0 k0 BOXS = true -> BW 
   (exists km, In km (nth 0 rs []) /\ km <> k0 /\ Mem.load Mint32 m0 gmo 0 = Some (slot_v pool km)) ->
   (forall b o, gl G m0 Mint32 camera._gCamera 0 = Some (Vptr b o) -> ~ LsContract.gblk G NBL b /\ b <> PB) ->
   forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> LP.holdp G m0 ->
-  LP.holdp G m' /\ Hk lp pool la PB rs k0 m0 m' /\ SDk lp pool k0 m0 m'.
+  LP.holdp G m' /\ Hk lp pool la PB rs k0 m0 m' /\ SDk lp pool k0 m0 m' /\ (forall v, rd_view G m0 = Some v -> rd_view G m' = Some v).
 Proof.
   intros V R B Gs M Vc Vm Vk. exact (box_hold lp H12 Hsq pool la gmo bco bcc PB BB Hp Hl Hmo Hco Hcc SBB Gl k0 rs m0 Vr Ir gv PBv GLs BZ gss gxx
     nat_ok V R B Gs M Vc Vm Vk).
