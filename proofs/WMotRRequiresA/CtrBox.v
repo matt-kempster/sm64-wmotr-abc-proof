@@ -35,7 +35,7 @@ Module BO := behavior_actions.
 (* ---------------------------------------------------------------------- *)
 (* bytes 0-1, the graph links, the ring links, respawnInfoType,
    collisionData, respawnInfo, script cursor and stack *)
-Definition XB2 : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608); (460, 500)].
+Definition XB2 : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608); (460, 500); (524, 528)].
 Lemma XB2_XL : XB2 = LinkWalk.XL. Proof. reflexivity. Qed.
 Definition al2 : option (list ident) := Some OF.allow_n.
 Definition nm2 : list ident := [BO._obj_set_hitbox; BO._cur_obj_unhide; BO._cur_obj_become_tangible;

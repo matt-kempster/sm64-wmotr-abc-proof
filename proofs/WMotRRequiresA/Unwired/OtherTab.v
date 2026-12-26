@@ -1,0 +1,70 @@
+(* ======================================================================= *)
+(* OtherTab.v -- the natives of the other objects, walked by ONE table.      *)
+(*   otab        LinkWalk.ltab and 62 more bodies: 46 natives of the calm    *)
+(*               scripts (ObjLists.calm) with all they call.  The argument   *)
+(*               kinds were found by search, the weakest that pass           *)
+(*   other_hold  each of them, run by a slot that is no lid, buddy or box,   *)
+(*               keeps clause H (OtherKeep.Hk, SDk, holdp), what the next    *)
+(*               spawn asks (SpW), and the slot's own script cells           *)
+(* NEEDED IN LinkWalk: bset grew by the 11 scripts these bodies spawn, and   *)
+(* `behavior' (524..528) joined XL / RSL (kept, and never stored to).        *)
+(* NOT WALKABLE as the check is (failed probe; reasons BY READING the C):    *)
+(*   a store of Mario's oActiveParticleFlags (parentObj or gMarioObject):    *)
+(*     the white puffs', snow, sand, leaf and water mist spawners, the       *)
+(*     idle water wave, the Mario flame (also gMarioObject->prevObj)         *)
+(*   object_step: wing cap, normal cap (also save file), 1up walking / in    *)
+(*     pole;  bhv_1up_interact (MarioState): the 1-ups' loops                *)
+(*   another object found by a search or a parent: the pole trigger          *)
+(*     (oHidden1UpNumTouchedTriggers), the red coin's loop                   *)
+(*   obj_set_hitbox and cur_obj_set_behavior (writes `behavior'): yellow     *)
+(*     coin's init, CoinFormationSpawn; obj_set_hitbox: the red coin         *)
+(*   cur_obj_apply_drag_xz (addresses of own fields): the white puff         *)
+(*     explosion;  a call through a table: the cannon (FlgNat.cannon_nr)     *)
+(*   spawn_water_droplet: the water splash;  try_to_spawn_object and the     *)
+(*     random translate / scale: the sparkle spawn (reason not localized)    *)
+(* WHAT native_res_on ASKS THAT THIS WALK DOES NOT GIVE.  other_hold is the  *)
+(* footprint half.  The spine row (BhvStep.native_res_on at ObjInv.INVk)     *)
+(* asks a new GHOST: a memory g1 with Pobjc g1, m1 = g1 off the script       *)
+(* cells, nvB.  For that a walk must also carry, store by store:             *)
+(*   (a) values: every pointer stored is SafeB (SpawnNv.NI);                 *)
+(*   (b) at each spawn, SpawnRow.took_ghost, whose premises are met: the     *)
+(*       child's class (child_ok), its cells (SpawnOw.spawned), one slot     *)
+(*       taken;                                                              *)
+(*   (c) at each store to the running slot or a child, Pobjc is kept: true   *)
+(*       off ObjFrame.XBn for a generic script (gsfr_keep does it for the    *)
+(*       running slot only; a child needs the same with ITS slot as oc).     *)
+(* So no site of the spine is closed by this file.                           *)
+(* Not used by a capstone yet.                                               *)
+(* ======================================================================= *)
+From Coq Require Import ZArith List Bool String.
+From compcert Require Import AST Ctypesdefs.
+From SM64.Proofs.WMotRRequiresA Require Import ObjSelf LinkWalk.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import SpawnWalk SpawnHold.
+Import ListNotations.
+Local Open Scope Z_scope.
+
+Definition onames : list (string * nat * list ak) := [
+  ("bhv_tree_snow_or_leaf_loop", 9, []); ("bhv_punch_tiny_triangle_init", 9, []); ("bhv_1up_hidden_in_pole_spawner_loop", 43, []); 
+  ("bhv_pound_tiny_star_particle_init", 9, []); ("bhv_water_waves_init", 9, []); ("bhv_punch_tiny_triangle_loop", 9, []); ("bhv_pole_init", 9, []); 
+  ("bhv_pound_tiny_star_particle_loop", 9, []); ("bhv_red_coin_star_marker_init", 49, []); ("bhv_rotating_exclamation_box_loop", 9, []); 
+  ("cur_obj_rotate_face_angle_using_vel", 21, []); ("bhv_black_smoke_mario_loop", 9, []); ("bhv_bubble_splash_init", 9, []); 
+  ("bhv_bobomb_buddy_init", 43, []); ("bhv_tiny_star_particles_init", 9, []); ("bhv_1up_init", 43, []); ("bhv_1up_common_init", 43, []); 
+  ("is_point_within_radius_of_mario", 43, [any; any; any; any]); ("bhv_star_key_collection_puff_spawner_loop", 43, []); ("bhv_particle_init", 9, []); 
+  ("bhv_particle_loop", 9, []); ("scale_bubble_sin", 9, []); ("bhv_sound_spawner_init", 9, []); ("bhv_celebration_star_sparkle_loop", 43, []); 
+  ("bhv_cannon_barrel_loop", 9, []); ("cur_obj_disable_rendering", 21, []); ("cur_obj_enable_rendering", 21, []); ("bhv_coin_sparkles_loop", 9, []); 
+  ("bhv_white_puff_1_loop", 9, []); ("bhv_white_puff_2_loop", 9, []); ("bhv_wave_trail_shrink", 9, []); ("bhv_water_droplet_loop", 9, []); 
+  ("try_to_spawn_object", 21, [any; any; any; any; AB]); ("cur_obj_has_model", 21, [any]); ("bhv_water_droplet_splash_init", 9, []); 
+  ("obj_translate_xyz_random", 21, [fr1; any]); ("bhv_water_mist_loop", 9, []); ("bhv_wall_tiny_star_particle_loop", 9, []); 
+  ("cur_obj_set_pos_relative", 21, [any; any; any; any]); ("bhv_wind_loop", 9, []); ("cur_obj_move_using_fvel_and_gravity", 21, []); 
+  ("cur_obj_move_using_vel_and_gravity", 21, []); ("cur_obj_compute_vel_xz", 21, []); ("obj_set_billboard", 21, [fr1]); 
+  ("obj_translate_xz_random", 21, [fr1; any]); ("bhv_wing_cap_init", 43, []); ("bhv_golden_coin_sparkles_loop", 9, []); 
+  ("bhv_orange_number_init", 43, []); ("bhv_orange_number_loop", 43, []); ("bhv_object_bubble_init", 43, []); ("bhv_object_bubble_loop", 43, []); 
+  ("bhv_object_water_wave_init", 43, []); ("bhv_object_water_wave_loop", 43, []); ("cur_obj_update_floor_height", 21, []); ("bhv_init_room", 21, []); 
+  ("is_item_in_array", 21, [any; any]); ("bhv_yellow_coin_loop", 9, []); ("bhv_coin_sparkles_init", 9, []); ("segmented_to_virtual", 14, [any]); 
+  ("find_water_level", 12, [any; any]); ("find_floor", 12, [any; any; any; AK KNp]); ("find_floor_from_list", 12, [any; any; any; any; AK KNp])]%string%nat.
+Definition otab : list (ident * nat * list ak) := Eval vm_compute in
+  map (fun c : string * nat * list ak => let '(s, i, ks) := c in (ident_of_string s, i, ks)) onames ++ ltab.
+Lemma otab_ok : forallb (w_ent_ok [] (tof otab)) otab = true.
+Proof. vm_compute. reflexivity. Qed.
+Definition other_hold := fun lp H12 Hsq pool gB la fl bpg gol PB no so Hp HgB Hl Hf Hb Hgl Gl k0 Hk0 rs m Vr bnp bsp bna bsa bdp lo Snp Ssp Sna Ssa Sdp LY gmo Hmo =>
+  tab_hold lp H12 Hsq pool gB la fl bpg gol PB no so Hp HgB Hl Hf Hb Hgl Gl k0 Hk0 rs m Vr bnp bsp bna bsa bdp lo Snp Ssp Sna Ssa Sdp LY gmo Hmo otab otab_ok.

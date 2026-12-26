@@ -44,8 +44,8 @@ Definition a_find (f : ident) (t : atab) : option (list ak) := option_map snd (f
 Definition kc_find (t : ident) (kc : list (ident * int)) : option int := option_map snd (find (fun e => Pos.eqb (fst e) t) kc).
 
 (* type, graph links, ring links, respawnInfoType, collisionData, respawnInfo,
-   and the script cursor and stack: never stored to *)
-Definition XL : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608); (460, 500)].
+   the script cursor and stack, and behavior: never stored to *)
+Definition XL : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608); (460, 500); (524, 528)].
 Definition al4 : list ident := allow_n ++ [BO._sMistParticles].
 Definition XA4 : option (list ident) := Some al4.
 
@@ -146,7 +146,10 @@ Definition sp_scr (s : ident) : bool :=
   | _ => false end.
 Definition bset : list ident := [BD._bhvBreakBoxTriangle; BD._bhvRotatingExclamationMark; BD._bhvWhitePuffExplosion; BD._bhvCannon; BD._bhvSoundSpawner;
   BD._bhvCoinFormationSpawn; BD._bhvWingCap; BD._bhvMetalCap; BD._bhvVanishCap; BD._bhvKoopaShell; BD._bhvSingleCoinGetsSpawned; BD._bhvThreeCoinsSpawn;
-  BD._bhvTenCoinsSpawn; BD._bhv1UpWalking; BD._bhv1UpRunningAway; BD._bhvSpawnedStar].
+  BD._bhvTenCoinsSpawn; BD._bhv1UpWalking; BD._bhv1UpRunningAway; BD._bhvSpawnedStar;
+  (* the other objects' natives (Unwired/OtherTab) *)
+  BD._bhvObjectWaterSplash; BD._bhvGoldenCoinSparkles; BD._bhvWallTinyStarParticle; BD._bhvWaterDropletSplash; BD._bhvCoinSparkles; BD._bhvSmallParticle;
+  BD._bhvBubbleSplash; BD._bhvPoundTinyStarParticle; BD._bhvPunchTinyTriangle; BD._bhvHidden1UpInPole; BD._bhvHidden1UpInPoleTrigger].
 Lemma bset_ok : forallb (fun s => sp_scr s && existsb (Pos.eqb s) (map BhvVM.v_s BhvVM.vm_tab)) bset = true.
 Proof. vm_compute. reflexivity. Qed.
 
@@ -190,8 +193,8 @@ Definition l_ent_ok (tab : atab) (c : ident * nat * list ak) : bool :=
 Lemma ltab_ok : forallb (l_ent_ok ltab_of) ltab = true.
 Proof. vm_compute. reflexivity. Qed.
 
-(* the running slot's type, respawn cells, collisionData, script cursor and stack *)
-Definition RSL : list (Z * Z) := [(0, 2); (502, 504); (536, 540); (604, 608); (460, 500)].
+(* the running slot's type, respawn cells, collisionData, script cursor and stack, behavior *)
+Definition RSL : list (Z * Z) := [(0, 2); (502, 504); (536, 540); (604, 608); (460, 500); (524, 528)].
 
 (* globals the script loop and a surface load write, and no invariant reads *)
 Definition vmg : list ident := [behavior_script._gCurBhvCommand; surface_load._gDynamicSurfacePartition;
@@ -533,7 +536,7 @@ Section SOUND.
     assert (R : LRel m m').
     { assert (Q : forall b0 z, RSC b0 z -> ObjAlloc.AKEEP pool la fl bpg b0 z /\ ObjCreate.KP pool (k * OW.OSZ) b0 z /\ ~ LsContract.gblk G UnloadObj.ws_u b0).
       { intros b0 z (-> & r & Hr & Hz). change OW.OSZ with 608 in *.
-        assert (Hz' : exists d, z = k0 * 608 + d /\ (0 <= d < 2 \/ 502 <= d < 504 \/ 536 <= d < 540 \/ 604 <= d < 608 \/ 460 <= d < 500)).
+        assert (Hz' : exists d, z = k0 * 608 + d /\ (0 <= d < 2 \/ 502 <= d < 504 \/ 536 <= d < 540 \/ 604 <= d < 608 \/ 460 <= d < 500 \/ 524 <= d < 528)).
         { exists (z - k0 * 608). split; [ lia | ]. cbn [RSL In] in Hr. repeat (destruct Hr as [<- | Hr]; [ cbn [fst snd] in Hz; lia | ]). destruct Hr. }
         clear r Hr Hz. destruct Hz' as (d & -> & Hd). split; [ | split ].
         - split; [ intros [(_ & j & Hj & Q) | (Q & _)]; [ | exact (ne_g _ _ _ _ Hp Hb eq_refl Q) ]

@@ -11,8 +11,8 @@
 (*               the surface objects, but the running one; WInv from obj_w's *)
 (*               and lvl_w's clauses                                         *)
 (*   keep_hk, keep_sd   WRel gives OtherKeep.Hk and the surface half SDk     *)
-(*   spawn_hold  a native of the table keeps H, if its slot is no lid, buddy *)
-(*               or box                                                      *)
+(*   tab_hold    a native of a walked table keeps H and its own RSL cells,    *)
+(*               if its slot is no lid, buddy or box; spawn_hold: at ltab    *)
 (* Free slot and eviction (the pool full) both: ObjOrigin.origin_real.       *)
 (* Not used by a capstone yet.                                               *)
 (* ======================================================================= *)
@@ -578,10 +578,16 @@ Section KEEP.
     split; [ exact L' | split; [ | exact Sm ] ]. split; [ exact Q1 | split; [ intros k _ _; exact (Q2 pool k) | exact (Sm _) ] ].
   Qed.
 
-  (* ANY SPAWNING NATIVE OF THE TABLE KEEPS H *)
+  (* ANY NATIVE OF A TABLE (spawning or not) KEEPS H, and the running slot's
+     type, respawn cells, script cells and behavior (LinkWalk.RSL) *)
   Variable gmo : block.
   Hypothesis Hmo : Genv.find_symbol G OLP._gMarioObject = Some gmo.
-  Theorem spawn_hold : forall f b fd t m' vr n a, a_find f (tof ltab) = Some [] -> Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+  Section TAB.
+  Variable T : list (ident * nat * list ak).
+  Hypothesis Tok : forallb (w_ent_ok [] (tof T)) T = true.
+  Definition rsl_kept (m m' : mem) : Prop := forall ch d v, (exists r, In r RSL /\ fst r <= d /\ d + size_chunk ch <= snd r) ->
+    Mem.load ch m pool (oo + d) = Some v -> Mem.load ch m' pool (oo + d) = Some v.
+  Theorem tab_hold : forall f b fd t m' vr n a, a_find f (tof T) = Some [] -> Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
     eval_funcall function_entry2 G m fd [] t m' vr -> SpW m ->
     2908 <= lo -> lo <= n <= 7000 -> 0 <= a <= 2300 -> SurfObj.lst G PB no so bnp bsp bna bsa bdp lo m n a ->
     (forall j, In j (nth 9 rs []) \/ In j (nth 4 rs []) -> exists b o, Mem.load Mint32 m pool (j * OW.OSZ + OW.O_CMD) = Some (Vptr b o)) ->
@@ -589,14 +595,18 @@ Section KEEP.
     (exists km, In km (nth 0 rs []) /\ km <> k0 /\ Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool km)) ->
     LidView.cam_ok lp PB no so m ->
     OW.runs G pool m k0 OW.LIDS = false -> OW.runs G pool m k0 LidHold.BUDS = false -> OW.runs G pool m k0 OW.BOXS = false ->
-    SpW m' /\ OtherKeep.Hk lp pool la PB no so rs k0 m m' /\ OtherKeep.SDk lp pool k0 m m' /\ (LidPlace.holdp G m -> LidPlace.holdp G m').
+    SpW m' /\ OtherKeep.Hk lp pool la PB no so rs k0 m m' /\ OtherKeep.SDk lp pool k0 m m' /\ (LidPlace.holdp G m -> LidPlace.holdp G m') /\ rsl_kept m m'.
   Proof.
     intros f b fd t m' vr n a Hf0 Sf Ff Ev P B0 B1 B2 L Vc (bs & o & Lc) Vm Vk N1 N2 N3.
-    destruct (w_tab_sem lp H12 Hsq pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) trk _ _ trk0 f [] Hf0 b fd Sf Ff m [] t m' vr Ev (Forall2_nil _) (proj2 P))
+    destruct (tof_sem lp H12 Hsq pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) trk _ _ trk0 [] eq_refl T Tok f [] Hf0 b fd Sf Ff m [] t m' vr Ev (Forall2_nil _) (proj2 P))
       as (I' & R & _).
-    split; [ exact (spw_back m' _ I' (proj1 P)) | split; [ exact (keep_hk [] m m' P I' R) | split; [ exact (proj1 (proj2 (keep_sd [] m m' n a B0 R B1 B2 L))) | ] ] ].
+    split; [ exact (spw_back m' _ I' (proj1 P)) | split; [ exact (keep_hk [] m m' P I' R) | split; [ exact (proj1 (proj2 (keep_sd [] m m' n a B0 R B1 B2 L))) | split ] ] ].
+    2:{ intros ch d v (r & Ir & D1 & D2) Ld. refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj1 R) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) (proj1 P)) _) Ld).
+        intros z Hz. right. split; [ reflexivity | ]. exists r. split; [ exact Ir | lia ]. }
     refine (OtherKeep.hold_same lp pool la gmo PB no so Hp Hl Hmo Gl rs k0 m Vr Vc Vm Vk N1 N2 m' (keep_hk [] m m' P I' R) _ (proj1 (proj2 (keep_sd [] m m' n a B0 R B1 B2 L))) _).
     - exists bs, o, o. split; [ exact Lc | exact (keep_scr [] m m' _ P R Lc) ].
     - intros _ E. congruence.
   Qed.
+  End TAB.
+  Definition spawn_hold := tab_hold ltab all_ok.
 End KEEP.
