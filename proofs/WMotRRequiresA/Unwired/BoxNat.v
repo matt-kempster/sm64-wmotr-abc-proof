@@ -5,13 +5,17 @@
 (*   act0_run, act5_run   actions 0 and 5: two cells, and the next action    *)
 (*   RR         what a stretch of the native keeps (transitive); wn_rr: any  *)
 (*              frame inside the slot and the surface lists                  *)
+(*   gss, gxx   the surface lists' frame rules (BoxHold's Gss, Gxx)          *)
 (*   nat_ok     BoxHold's Nat; actions 1 and 4 (the spawns) are premises     *)
+(*   box_hold_ok   box_hold with those: left are Na (actions 1 and 4), Wd    *)
+(*              (their entry world) and the entry facts of ow_core           *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require object_helpers camera behavior_actions save_file.
+From SM64.Proofs Require SymbolicLinking.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
@@ -40,6 +44,8 @@ Proof.
   intros ge f m t m' vr P V R H. destruct (ObjAlloc.fcall_inv0 ge f m _ t m' vr V H) as (le & le' & out & _ & X & _). exact (rdo_st _ _ _ _ _ _ _ _ _ X R).
 Qed.
 
+Lemma dm_acts : (prog_defmap BA.prog) ! BA._sExclamationBoxActions = Some (Gvar BA.v_sExclamationBoxActions).
+Proof. vm_compute. reflexivity. Qed.
 (* ---- 2. actions 0 and 5 ---- *)
 Notation P05 := (fun d : Z => 240 <= d < 244 \/ 332 <= d < 336).
 (* g2, and both sides of a known condition *)
@@ -357,7 +363,7 @@ Proof.
   intros m t0 m' vr a t Ba Bt P M Ev. pose proof P as [Q1 Q2 Q3 Q4 (_ & _ & TB & _) [A1 A2 A3 (g & A4)] [C1 C2 C3 C4 C5 C6 C7]].
   pose proof (bw_o _ _ _ _ _ Q4) as Lc.
   assert (Sbt : exists bt, Genv.find_symbol G BA._sExclamationBoxActions = Some bt).
-  { exact (linkorder_resolves_symbol lp BA.prog _ (Gvar BA.v_sExclamationBoxActions) (linked12_LO_beh lp H12) ltac:(vm_compute; reflexivity)). }
+  { exact (SymbolicLinking.linkorder_resolves_symbol lp BA.prog _ (Gvar BA.v_sExclamationBoxActions) (linked12_LO_beh lp H12) dm_acts). }
   destruct Sbt as (bt & Sbt).
   destruct (loop_split G (Hcs lp H12) pool bco bt oo Hco Sbt Hoo' Nbp' ltac:(ne Sbt Hp) act_fn ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
     m a t0 m' vr Lc A1 Ba TB (gv_m m Q1 _ _ Sbt) Ev) as (mm & fn & t1 & vr1 & R & SC & An & Er).
@@ -394,4 +400,22 @@ Proof.
     apply (np_own P05 5 a' t mm m' Pm R1); [ unfold Dw; intros; lia | exact L | right; right; right; auto ].
 Qed.
 End HOME.
+
+(* ---- 5. the whole update ---- *)
+Variable gmo : block.
+Hypothesis Hmo : Genv.find_symbol G OLP._gMarioObject = Some gmo.
+Hypothesis PBv : Mem.valid_block m0 PB.
+Hypothesis Na : forall x y z, In (x, y, z) box_xyz -> forall a fn t m t0 m' vr, a = 1 /\ fn = BA.f_exclamation_box_act_1 \/ a = 4 /\ fn = BA.f_exclamation_box_act_4 ->
+  0 <= t <= Int.max_signed -> PRE lp pool la bco PB k0 rs x y z m0 GLs True a t m -> eval_funcall function_entry2 G m (Internal fn) [] t0 m' vr ->
+  NP lp pool la bco bcc PB k0 rs x y z BZ a t m m'.
+Theorem box_hold_ok : vm_ok G pool m0 k0 -> runs G pool m0 k0 BOXS = true -> BW lp pool bco k0 m0 -> GLs m0 ->
+  (forall l, rd_lid m0 pool k0 = Some l -> l_off l = 32 -> MS pool BB k0 m0) ->
+  (forall j, In j (nth 9 rs []) \/ In j (nth 4 rs []) -> exists b o, Mem.load Mint32 m0 pool (j * OSZ + O_CMD) = Some (Vptr b o)) ->
+  (exists km, In km (nth 0 rs []) /\ km <> k0 /\ Mem.load Mint32 m0 gmo 0 = Some (slot_v pool km)) ->
+  (forall b o, gl G m0 Mint32 camera._gCamera 0 = Some (Vptr b o) -> ~ LsContract.gblk G NBL b /\ b <> PB) ->
+  forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> LP.holdp G m0 -> LP.holdp G m'.
+Proof.
+  intros V R B Gs M Vc Vm Vk. exact (box_hold lp H12 Hsq pool la gmo bco bcc PB BB Hp Hl Hmo Hco Hcc SBB Gl k0 rs m0 Vr Ir gv PBv GLs BZ gss gxx
+    (fun x y z I => nat_ok x y z I (Na x y z I)) V R B Gs M Vc Vm Vk).
+Qed.
 End NAT.

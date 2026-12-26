@@ -8,10 +8,9 @@
 (*   box_step, box_nat, ist_cu, ist_bw   the premises Istep, Inat, Icu, Ibw  *)
 (*   box_core    entry, slot_upd, tail_slot: the box is at home again        *)
 (*   box_hold    THE BOX'S UPDATE KEEPS H (OtherKeep.hold_same)              *)
-(* STILL HYPOTHESES of the section, to be proved from BoxLoad.act2_run,      *)
-(* BoxUpd.act3_run, BoxTab.box_keep and the spawns: Nat (the native: NP),   *)
-(* and GLs / GLx (the loader's lists before / after an action, BLD and BLS of    *)
-(* BoxLoad, with the mesh, the sine table and TABS) with their frame rules.  *)
+(* HYPOTHESES of the sections, proved in BoxNat but for the spawns: Nat (the *)
+(* native: NP), Gss and Gxx (the frame rules of GLs / GLx, the loader's      *)
+(* lists before / after an action).                                          *)
 (* Not used by a capstone yet.                                               *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
