@@ -1,5 +1,5 @@
 (* ======================================================================= *)
-(* HoldKeep.v -- the generic "another object's update" step for clause H.   *)
+(* OtherKeep.v -- the generic "another object's update" step for clause H.   *)
 (*   Hk          what a stretch of code keeps, seen from the slot k0 whose   *)
 (*               update is running: the cells (off the list links) of every  *)
 (*               OTHER slot of the rings of Mario, the buddies and the       *)

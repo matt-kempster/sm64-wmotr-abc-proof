@@ -4,10 +4,10 @@
 (*   Cb          the clause box_at_home at (action, timer), beside the cells *)
 (*               that hold them (Ac)                                         *)
 (*   NP          what one run of the loop native must give (all six actions, *)
-(*               one shape; 1 and 4 spawn: HoldKeep.Hk allows it)            *)
+(*               one shape; 1 and 4 spawn: OtherKeep.Hk allows it)            *)
 (*   box_step, box_nat, ist_cu, ist_bw   the premises Istep, Inat, Icu, Ibw  *)
 (* OPEN: box_hold itself: the entry (IST 0 or 8 from box_at_home), slot_upd, *)
-(* SlotUpd.tail_slot, then HoldKeep.hold_same.                               *)
+(* SlotUpd.tail_slot, then OtherKeep.hold_same.                               *)
 (* STILL HYPOTHESES of the section, to be proved from BoxLoad.act2_run,      *)
 (* BoxUpd.act3_run, BoxTab.box_keep and the spawns: Nat (the native: NP),   *)
 (* and GLs / GLx (the loader's lists before / after an action, BLD and BLS of    *)
@@ -23,7 +23,7 @@ From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
 From SM64.Proofs.WMotRRequiresA Require RenderAnim UnloadObj LsContract ObjLoop BhvStep FpuFloor TabDef.
 From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf Unwired.SurfVerts Unwired.SurfTov Unwired.SurfRead Unwired.SurfObj.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView HoldKeep SlotUpd BoxLoop.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView OtherKeep SlotUpd BoxLoop.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd BoxUpd.
 Import ListNotations.
 Local Open Scope Z_scope.
