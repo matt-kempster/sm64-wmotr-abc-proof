@@ -191,15 +191,95 @@ Proof.
   exact (gap _ _ _ _ _ _ (S _ _ _ _ _ I T U P) N (distance _ W _ _ D)).
 Qed.
 
+(** A second question is whether the short bounce can open a 500-unit
+    gap over floor 1585. This bound only concerns full air updates. It
+    allows any steering, given the cumulative Z bound. The two extra
+    units include initial offset, height errors and other corrections. *)
+Definition rise n := (75/2)*n - 2*n*(n-1).
+Definition travel_at v n := v*n + (16/100)*n*(n+1)/2.
+Definition clearance_at v limit := forall n dz dy drop g : R,
+  0 <= n -> dz <= travel_at v n -> dy <= rise n ->
+  drop <= (95/1000)*dz -> g <= dy + drop + 2 -> g < limit.
+Definition clearance := clearance_at 245 497.
+Lemma clearance_ok : clearance.
+Proof.
+  intros n dz dy drop g N Z0 Y0 D G. unfold travel_at in Z0. unfold rise in Y0.
+  pose proof (Rle_0_sqr (n - 313913/19924)) as H. unfold Rsqr in H. nra.
+Qed.
+
+(** The wider allowance covers faster bounces. Even the upper envelope
+    with slope 95/1000 peaks below 500 at n = 314863/19924. *)
+Lemma clearance247_ok : clearance_at 247 500.
+Proof.
+  intros n dz dy drop g N Z0 Y0 D G. unfold travel_at in Z0. unfold rise in Y0.
+  pose proof (Rle_0_sqr (n - 314863/19924)) as H. unfold Rsqr in H. nra.
+Qed.
+
+Definition floor1585 : triangle :=
+  ((-6869,-4034,-1778),(-6869,-4490,3047),(-5845,-4490,3047))%Z.
+Lemma plane1585 x y z : E.projected floor1585 x y z ->
+  -4490 <= y <= -4034 /\ 4825*(y + 4490) = 456*(3047 - z).
+Proof.
+  intros (a&b&c&L&M&N&S&_&Y&Z0).
+  change (a*(-4034) + b*(-4490) + c*(-4490) = y) in Y.
+  change (a*(-1778) + b*3047 + c*3047 = z) in Z0. split; lra.
+Qed.
+
+(** Both projected floor points must be on triangle 1585. Use the whole
+    triangle's vertical span at n = 29, before terminal speed affects
+    the displacement. Negative clearance means that continuation above
+    this floor through that update would contradict the hypotheses. *)
+Definition bounce1585_at data v limit :=
+  face data 1585 = Some floor1585 /\
+  forall t x y z X Y Z0 n dy g,
+  face data 1585 = Some t ->
+  E.projected t x y z -> E.projected t X Y Z0 ->
+  0 <= n <= 29 -> Z0-z <= travel_at v n -> dy <= rise n ->
+  g <= dy + (y-Y) + 2 ->
+  (4825*(y-Y) = 456*(Z0-z) /\ g < limit /\ (n = 29 -> g < 0)).
+Lemma bounce1585_at_ok data v limit :
+  0 <= v -> clearance_at v limit ->
+  face data 1585 = Some floor1585 -> bounce1585_at data v limit.
+Proof.
+  intros V C T. split; [exact T|].
+  intros t x y z X Y Z0 n dy g F P Q N Z1 D G.
+  rewrite T in F. inversion F; subst t.
+  destruct (plane1585 _ _ _ P) as [H A0].
+  destruct (plane1585 _ _ _ Q) as [K A1].
+  split; [lra|]. split.
+  - apply (C n (Rmax 0 (Z0-z)) dy (y-Y) g); try assumption.
+    + lra.
+    + apply Rmax_lub; [unfold travel_at; nra|exact Z1].
+    + pose proof (Rmax_r 0 (Z0-z)). pose proof (Rmax_l 0 (Z0-z)). lra.
+  - intros E0. subst n. unfold rise in D. lra.
+Qed.
+
+Definition bounce1585 data := bounce1585_at data 245 497.
+Lemma bounce1585_ok data :
+  face data 1585 = Some floor1585 -> bounce1585 data.
+Proof. apply bounce1585_at_ok; [lra|exact clearance_ok]. Qed.
+
+Lemma bounce1585_247_ok data :
+  face data 1585 = Some floor1585 -> bounce1585_at data 247 500.
+Proof. apply bounce1585_at_ok; [lra|exact clearance247_ok]. Qed.
+
 Definition boundary :=
   supports E.jp /\ supports E.us /\ west F.jp /\ west F.us /\
-  obstruction E.jp F.jp /\ obstruction E.us F.us.
+  obstruction E.jp F.jp /\ obstruction E.us F.us /\
+  clearance /\ bounce1585 E.jp /\ bounce1585 E.us /\
+  clearance_at 247 500 /\ bounce1585_at E.jp 247 500 /\ bounce1585_at E.us 247 500.
 Theorem checked : boundary.
 Proof.
   pose proof (projected _ jp_map) as J. pose proof (projected _ us_map) as U.
   pose proof (west_ok _ F.jp_ok jp_scan) as A0.
   pose proof (west_ok _ F.us_ok us_scan) as B0.
-  exact (conj J (conj U (conj A0 (conj B0
-    (conj (exclusion _ _ J A0) (exclusion _ _ U B0)))))).
+  split; [exact J|]. split; [exact U|]. split; [exact A0|]. split; [exact B0|].
+  split; [exact (exclusion _ _ J A0)|]. split; [exact (exclusion _ _ U B0)|].
+  assert (JP : face E.jp 1585 = Some floor1585) by (vm_compute; reflexivity).
+  assert (US : face E.us 1585 = Some floor1585) by (vm_compute; reflexivity).
+  split; [exact clearance_ok|].
+  split; [exact (bounce1585_ok _ JP)|]. split; [exact (bounce1585_ok _ US)|].
+  split; [exact clearance247_ok|].
+  exact (conj (bounce1585_247_ok _ JP) (bounce1585_247_ok _ US)).
 Qed.
 End RoryApproach.
