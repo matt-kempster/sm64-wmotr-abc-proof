@@ -547,6 +547,7 @@ proofs/WMotRRequiresA/Unwired/LidPlace.v
 proofs/WMotRRequiresA/Unwired/WallOff.v
 proofs/WMotRRequiresA/Unwired/HoldMore.v
 proofs/WMotRRequiresA/Unwired/HoldKeep.v
+proofs/WMotRRequiresA/Unwired/CopyHold.v
 proofs/WMotRRequiresA/Unwired/LidStart.v
 proofs/WMotRRequiresA/Unwired/HoldMoreStart.v
 proofs/WMotRRequiresA/Unwired/WallStay.v

@@ -97,7 +97,7 @@
 (*   GAP 2 for the box's load   needs sqrtf_value (LidUpd has it)    ~250   *)
 (*   talking starts             push value (sine table), text walk   ~500   *)
 (*   6450 keeps x, z            a walk, on the wall lemma            ~200   *)
-(*   copy_mario_state_to_object object x, z := state x, z             ~80   *)
+(*   copy_mario_state_to_object PROVED: CopyHold.copy_hold                  *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats.
