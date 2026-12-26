@@ -586,6 +586,7 @@ proofs/WMotRRequiresA/Unwired/QStep.v
 proofs/WMotRRequiresA/Unwired/GravStep.v
 proofs/WMotRRequiresA/Unwired/AirStay.v
 proofs/WMotRRequiresA/Unwired/SpawnRun.v
+proofs/WMotRRequiresA/Unwired/MarioEma.v
 proofs/WMotRRequiresA/Unwired/LidStep.v
 proofs/WMotRRequiresA/Unwired/LidMove.v
 proofs/WMotRRequiresA/Unwired/LidReal.v

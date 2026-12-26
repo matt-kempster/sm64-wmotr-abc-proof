@@ -9,8 +9,9 @@
 (*              to 50; the same for the cell of the entry point, while a     *)
 (*              lid of an unlocked level is still there and Mario is at the  *)
 (*              entry                                                       *)
-(*   his_y      while he talks or is at the entry, Mario's y is in           *)
-(*              -8000 .. 8000 (over the death plane)                        *)
+(*   his_y      while he talks, or is at the entry and a lid of an unlocked  *)
+(*              level is still there, Mario's y is in -8000 .. 8000 (over    *)
+(*              the death plane)                                            *)
 (*   his_box    his hitbox: radius 0 .. 50, height 0 .. 160 (37 and 160     *)
 (*              once his script has run, 50 and 100 as he is spawned)        *)
 (* FOUND: "every dynamic wall is over 60 from the entry point" is false of   *)
@@ -59,7 +60,8 @@ Definition walls_off (ge : genv) (m : mem) (v : view) : Prop :=
   off_at ge m C_STRIP near
   /\ (v_unl v = true -> v_lids v <> [] -> entry v = true -> off_at ge m C_ENTRY at_entry).
 
-Definition his_y (ge : genv) (m : mem) (v : view) : Prop := talk v || entry v = true ->
+Definition his_y (ge : genv) (m : mem) (v : view) : Prop :=
+  talk v = true \/ v_unl v = true /\ v_lids v <> [] /\ entry v = true ->
   exists b y, Genv.find_symbol ge level_update._gMarioStates = Some b
     /\ Mem.load Mfloat32 m b M_PY = Some (Vsingle y) /\ btw (-8000) 8000 y = true.
 Definition his_box (ge : genv) (m : mem) : Prop :=

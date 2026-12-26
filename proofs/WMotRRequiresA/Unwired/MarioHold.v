@@ -99,6 +99,9 @@
 (*   6450 keeps x, z            PROVED: SpawnRun.spawn_run, from the list   *)
 (*                              walk (FWC) and set_mario_animation's HK    *)
 (*   copy_mario_state_to_object PROVED: CopyHold.copy_hold                  *)
+(*   the dispatch               PROVED: MarioEma.ema_hold, up to four named  *)
+(*                              facts of the call (run_quiet, run_entry,    *)
+(*                              run_talk, Htalk_start)                      *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats.
