@@ -158,7 +158,7 @@ Qed.
 
 (* ---- 3. the loop over ring 9, in one memory m ---- *)
 Section WALK.
-Variables (pool la bco bl : block) (m : mem) (k0 : Z) (R9 : list Z) (x1 z1 : float32).
+Variables (pool la bco bl : block) (m : mem) (k0 : Z) (R9 : list Z) (x1 y1 z1 : float32).
 Hypothesis Npl : pool <> la.
 Hypothesis Hco : Genv.find_symbol G OH._gCurrentObject = Some bco.
 Hypothesis Lco : Mem.load Mint32 m bco 0 = Some (slot_v pool k0).
@@ -168,7 +168,8 @@ Hypothesis R9_ring : ring_i m pool la 9 = Some R9.
 Hypothesis R9_rng : forall k, In k R9 -> 0 <= k < NSLOT /\ k <> k0.
 Hypothesis K0 : 0 <= k0 < NSLOT.
 Hypothesis Px : ldfl m pool (k0 * OSZ + 160) x1.
-Hypothesis Py : ldfl m pool (k0 * OSZ + 164) f_flr.
+Hypothesis Py : ldfl m pool (k0 * OSZ + 164) y1.
+Hypothesis Qy : SurfFloat.fin (-8200) (-2000) y1.
 Hypothesis Pz : ldfl m pool (k0 * OSZ + 168) z1.
 Hypothesis Qx : feq x1 3684 = true.
 Hypothesis Qz : feq z1 4660 = true.
@@ -261,7 +262,7 @@ Lemma test_aim : forall dv k L, In k R9 -> aim k -> lsub (env0 dv (slot_v pool k
   wp G empty_env f_test (fun o L1 mm => o = Out_normal /\ mm = m /\ exists md', lsub (env0 dv (slot_v pool k) (slot_v pool k) md') L1) L m.
 Proof.
   intros dv k L Ik Ak Ls. apply (wp_weak _ _ _ _ _ _ _ Ls). clear Ls. destruct (Haim k Ik Ak) as ((f & Lf & Nf) & Lb & x & y & z & X & Y & Z0 & D1 & D2 & D3).
-  destruct (R9_rng k Ik) as (Rk & Nk). destruct (BuddyFloat.dist_ok x1 z1 x y z Qx Qz D1 D2 D3) as (S1 & S2). unfold NSLOT, OSZ in *.
+  destruct (R9_rng k Ik) as (Rk & Nk). destruct (BuddyFloat.dist_ok x1 y1 z1 x y z Qy Qx Qz D1 D2 D3) as (S1 & S2). unfold NSLOT, OSZ in *.
   assert (Lco' : Mem.load Mint32 m bco 0 = Some (Vptr pool (Ptrofs.repr (k0 * 608)))) by exact Lco.
   change Int.zero with (Int.repr 0) in Nf.
   let s := eval cbv beta iota delta [f_test fn_body OH.f_cur_obj_find_nearest_object_with_behavior Swhile] in f_test in change f_test with s. set (Q := fun (o : outcome) (L1 : lenv) (mm : mem) => _). unfold env0, slot_v, OSZ.
@@ -270,7 +271,7 @@ Proof.
   assert (Eb : (Pos.eqb bl bl && (Ptrofs.unsigned Ptrofs.zero =? Ptrofs.unsigned Ptrofs.zero))%bool = true) by (rewrite Pos.eqb_refl; reflexivity).
   repeat first [ stp | gl; evs | ldk; evs | cp; first [ rewrite Eb | rewrite Ek ]; cbn [negb]; unfold Val.of_bool, Vtrue, Vfalse; evs | rewrite Nf; cbn [negb]; evs | casb; evs ].
   intros w m1 C. pose proof (dst_mem _ _ _ _ C) as ->.
-  apply (dist_val pool (k0 * 608) (k * 608) m w m x1 f_flr z1 x y z) in C; try assumption; try lia. subst w.
+  apply (dist_val pool (k0 * 608) (k * 608) m w m x1 y1 z1 x y z) in C; try assumption; try lia. subst w.
   repeat first [ stp | lazymatch goal with |- forall v, sem_binary_operation _ Olt _ _ _ _ _ = Some v -> _ => let E := fresh "E" in intros ? E; apply lt_f32 in E; unfold f0 in E; rewrite S2 in E; subst end;
     unfold Val.of_bool, Vtrue; evs ].
   unfold Q. split; [ reflexivity | split; [ reflexivity | ] ]. eexists. unfold env0. known.
@@ -381,7 +382,7 @@ Proof.
   { intros ch id bx z Sx N. rewrite <- !(gl_ld lp _ _ _ _ _ Sx). eapply k_gl; eassumption. }
   assert (Npl : pool <> la) by (apply (sym_ne lp _ _ _ _ Hp Hl); RenderAnim.neq).
   pose proof (k0r _ _ _ _ _ _ _ _ _ _ _ _ E) as K0.
-  destruct Bu as (_ & _ & _ & _ & Bx & Bz & _). destruct Pc as (By & _).
+  destruct Bu as (_ & _ & _ & _ & Bx & Bz & _). destruct Pc as ((yb & vb & By & _ & Yr) & _). assert (Qy : SurfFloat.fin (-8200) (-2000) yb) by (destruct Yr as (Fy & _ & Ry & _); exact (conj Fy Ry)).
   assert (Pb' := Pb). unfold placed in Pb'. apply andb_prop in Pb' as (Pb' & _). apply andb_prop in Pb' as (Pb' & _). apply andb_prop in Pb' as (Qx & Qz).
   assert (R9 : ring_i m1 pool la 9 = Some (nth 9 rs [])).
   { erewrite k_ring; [ | eassumption .. ]. exact (ObjLoop.rings_nth _ _ _ _ (e_rings _ _ _ _ _ _ _ _ _ _ _ _ E) 9%nat ltac:(unfold NLIST; lia)). }
@@ -405,7 +406,7 @@ Proof.
       injection Rl as <-. unfold live in Lv. cbn [l_flg] in Lv. pose proof (Int.eq_spec f Int.zero) as Es. destruct (Int.eq f Int.zero); [ | reflexivity ].
       subst f. discriminate Lv.
     - change (Genv.find_symbol G OB._bhvCannonClosed = Some bb) in Sb. rewrite Sbl in Sb. injection Sb as <-. exact Lb. }
-  destruct (find_real pool la bco bl m1 k0 (nth 9 rs []) (b_x b) (b_z b) Npl Hco Lco Lgl Lbl R9 R9r K0 Bx By Bz Qx Qz (fun k => aimb k = true)
+  destruct (find_real pool la bco bl m1 k0 (nth 9 rs []) (b_x b) yb (b_z b) Npl Hco Lco Lgl Lbl R9 R9r K0 Bx By Qy Bz Qx Qz (fun k => aimb k = true)
     (fun k => bool_dec (aimb k) true) Haim db t2 m2 w H) as ((vd & Sd) & Res).
   assert (T2 : St m2 u act st ob rc b) by (apply (Loc m1); [ exact T1 | apply (fr_store _ _ _ _ _ _ _ Sd); intros; reflexivity ]).
   evs. stp. stp. unfold Post. evs. apply cst_pp. intros mf Fr.

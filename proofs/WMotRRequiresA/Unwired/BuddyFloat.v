@@ -100,32 +100,30 @@ Qed.
 Definition d2of (x1 y1 z1 x y z : float32) : float32 :=
   Float32.add (Float32.add (Float32.mul (Float32.sub x1 x) (Float32.sub x1 x)) (Float32.mul (Float32.sub y1 y) (Float32.sub y1 y)))
     (Float32.mul (Float32.sub z1 z) (Float32.sub z1 z)).
-Lemma flr_val : F32 f_flr = true /\ R2 f_flr = -2738.
-Proof. apply (feq_val f_flr (-2738)); [ lia | vm_compute; reflexivity ]. Qed.
-Theorem dist_ok : forall x1 z1 x y z, LidHold.feq x1 3684 = true -> LidHold.feq z1 4660 = true ->
+Theorem dist_ok : forall x1 y1 z1 x y z, fin (-8200) (-2000) y1 -> LidHold.feq x1 3684 = true -> LidHold.feq z1 4660 = true ->
   fin 3700 8000 x \/ fin (-8000) 3000 x -> fb 8000 y -> fb 8000 z ->
-  sqrt_in (d2of x1 f_flr z1 x y z) = true /\ Float32.cmp Clt (Float32.sqrt (d2of x1 f_flr z1 x y z)) (Float32.of_int (Int.repr 131072)) = true.
+  sqrt_in (d2of x1 y1 z1 x y z) = true /\ Float32.cmp Clt (Float32.sqrt (d2of x1 y1 z1 x y z)) (Float32.of_int (Int.repr 131072)) = true.
 Proof.
-  intros x1 z1 x y z Hx1 Hz1 Hx (Fy & Hy) (Fz & Hz). destruct (feq_val x1 3684 ltac:(lia) Hx1) as (Fx1 & Vx1). destruct (feq_val z1 4660 ltac:(lia) Hz1) as (Fz1 & Vz1).
-  destruct flr_val as (Fy1 & Vy1). apply Rabs_le_inv in Hy, Hz.
+  intros x1 y1 z1 x y z (Fy1 & Vy1) Hx1 Hz1 Hx (Fy & Hy) (Fz & Hz). destruct (feq_val x1 3684 ltac:(lia) Hx1) as (Fx1 & Vx1). destruct (feq_val z1 4660 ltac:(lia) Hz1) as (Fz1 & Vz1).
+  apply Rabs_le_inv in Hy, Hz.
   assert (Dx : F32 (Float32.sub x1 x) = true /\ 10 <= Rabs (R2 (Float32.sub x1 x)) <= 13000).
   { destruct Hx as [(Fx & H) | (Fx & H)].
     - destruct (sub_ok x1 x (-13000) (-10)) as (F & S); try assumption; [ lia | lia | rewrite Vx1; lra | ]. split; [ exact F | rewrite Rabs_left1; lra ].
     - destruct (sub_ok x1 x 10 13000) as (F & S); try assumption; [ lia | lia | rewrite Vx1; lra | ]. split; [ exact F | rewrite Rabs_pos_eq; lra ]. }
-  destruct (sub_ok f_flr y (-13000) 13000) as (Fdy & Sy); try assumption; [ lia | lia | rewrite Vy1; lra | ].
+  destruct (sub_ok y1 y (-16200) 16200) as (Fdy & Sy); try assumption; [ lia | lia | lra | ].
   destruct (sub_ok z1 z (-13000) 13000) as (Fdz & Sz); try assumption; [ lia | lia | rewrite Vz1; lra | ].
   destruct Dx as (Fdx & Sx). unfold d2of.
   destruct (sq_ok _ 10 13000 Fdx ltac:(lra) ltac:(lra) Sx) as (A1 & A2).
-  destruct (sq_ok _ 0 13000 Fdy ltac:(lra) ltac:(lra)) as (B1 & B2); [ split; [ apply Rabs_pos | apply Rabs_le; lra ] | ].
+  destruct (sq_ok _ 0 16200 Fdy ltac:(lra) ltac:(lra)) as (B1 & B2); [ split; [ apply Rabs_pos | apply Rabs_le; lra ] | ].
   destruct (sq_ok _ 0 13000 Fdz ltac:(lra) ltac:(lra)) as (C1 & C2); [ split; [ apply Rabs_pos | apply Rabs_le; lra ] | ].
   assert (P : forall f, F32 f = true -> 0 <= R2 (Float32.mul f f) \/ bpow radix2 100 < Rabs (R2 f * R2 f)).
   { intros f F. destruct (Rle_or_lt (Rabs (R2 f * R2 f)) (bpow radix2 100)) as [L | L]; [ left | right; exact L ].
     destruct (f32_mul_val f f F F L) as (V & _). rewrite V, <- rnd_0. apply rnd_mono. exact (Rle_0_sqr (R2 f)). }
-  assert (Q : forall f, F32 f = true -> Rabs (R2 f) <= 13000 -> 0 <= R2 (Float32.mul f f)).
+  assert (Q : forall f, F32 f = true -> Rabs (R2 f) <= 16200 -> 0 <= R2 (Float32.mul f f)).
   { intros f F B. destruct (P f F) as [K | K]; [ exact K | exfalso ]. apply (Rlt_irrefl (bpow radix2 100)). eapply Rlt_le_trans; [ exact K | ].
     apply b30_le_b100. rewrite Rabs_mult. eapply Rle_trans; [ apply Rmult_le_compat; [ apply Rabs_pos | apply Rabs_pos | exact B | exact B ] | lra ]. }
   pose proof (Q _ Fdy ltac:(apply Rabs_le; lra)) as By. pose proof (Q _ Fdz ltac:(apply Rabs_le; lra)) as Bz.
-  destruct (add_ok _ _ 99 200000000 0 200000000 A1 B1) as (D1 & D2); try lra.
-  destruct (add_ok _ _ 98 500000000 0 200000000 D1 C1) as (E1 & E2); try lra.
+  destruct (add_ok _ _ 99 200000000 0 300000000 A1 B1) as (D1 & D2); try lra.
+  destruct (add_ok _ _ 98 600000000 0 200000000 D1 C1) as (E1 & E2); try lra.
   split; [ apply normal_in; [ exact E1 | lra ] | apply root_ok; [ exact E1 | lra ] ].
 Qed.

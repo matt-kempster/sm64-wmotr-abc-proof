@@ -2,8 +2,9 @@
 (* BuddyPlace.v -- the buddy's place: a clause beside LidPlace.places, what  *)
 (* the lid search and object_step ask of the slot of the cannon buddy and    *)
 (* LidHold's `placed` (x, z, forward speed, hitbox radius) does not say.     *)
-(*   settled   once his script has run its first words: oPosY is the floor's *)
-(*             height (-2738), the vertical speed is 0, gravity 2.5,         *)
+(*   settled   once his script has run its first words: oPosY and the        *)
+(*             vertical speed are in BuddyRange.yr (-2738 and 0 at the real  *)
+(*             start), gravity 2.5,                                          *)
 (*             friction 0.8, hitbox height 60 (his wall tests are 30 above   *)
 (*             his feet, over the top of every wall beside him)              *)
 (*   fresh     before that: oPosY is the level's value (-2712), the vertical *)
@@ -17,7 +18,7 @@ From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs Clight.
 From SM64.Generated Require object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold BuddyRange.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -30,7 +31,7 @@ Definition f_fric : float32 := fbits 1061997773.  (* 0.8 *)
 Definition f_hbh : float32 := fbits 1114636288.   (* 60 *)
 Definition ldfl (m : mem) (Ob : block) (z : Z) (f : float32) : Prop := Mem.load Mfloat32 m Ob z = Some (Vsingle f).
 Definition settled (m : mem) (Ob : block) (oo : Z) : Prop :=
-  ldfl m Ob (oo + 164) f_flr /\ ldfl m Ob (oo + 176) Float32.zero /\ ldfl m Ob (oo + 228) f_grav
+  (exists y v, ldfl m Ob (oo + 164) y /\ ldfl m Ob (oo + 176) v /\ yr y v) /\ ldfl m Ob (oo + 228) f_grav
   /\ ldfl m Ob (oo + 368) f_fric /\ ldfl m Ob (oo + 508) f_hbh.
 Definition fresh (m : mem) (Ob : block) (oo : Z) : Prop :=
   ldfl m Ob (oo + 164) f_hi /\ ldfl m Ob (oo + 176) Float32.zero.
@@ -59,7 +60,7 @@ Definition settledb (m : mem) (Ob : block) (oo : Z) : bool :=
 Lemma settledb_ok : forall m Ob oo, settledb m Ob oo = true -> settled m Ob oo.
 Proof.
   intros m Ob oo H. unfold settledb in H. repeat (let K := fresh "K" in apply andb_prop in H as (H & K); apply ldflb_ok in K).
-  apply ldflb_ok in H. unfold settled. auto 6.
+  apply ldflb_ok in H. unfold settled. split; [ exists f_flr, Float32.zero; split; [ exact H | split; [ assumption | exact (proj1 yr_real) ] ] | auto ].
 Qed.
 Definition freshb (m : mem) (Ob : block) (oo : Z) : bool := ldflb m Ob (oo + 164) f_hi && ldflb m Ob (oo + 176) Float32.zero.
 Lemma freshb_ok : forall m Ob oo, freshb m Ob oo = true -> fresh m Ob oo.
