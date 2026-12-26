@@ -30,7 +30,7 @@
         "drop1191"
       ],
       "why": "Supply a turn on 1509 at +316.587 with A held and Mario collects the star. The controller now gets back west in nine moves at −286.184. Only 75.059 of that speed points west. With the checked push limits, even perfect aim at 1184 and one bounce on 1189 or 1190 miss the required position or angle.",
-      "test": "Aim for a different departure from 1190. With C-up at (−42, −128) on 3626, Mario skips 1184 and returns west on 1509 at +295.171. Can he miss 1042 on the next move? Repeating the outside drop at 1191 still leaves him beyond 903 even with the extra steering allowed in the proof."
+      "test": "Can Mario start steering before 1184? At the end of 3668 the smallest angle change worth testing was 456. The next poll was already too late for the 30 inputs we tried. For a route that skips 1184, try reaching 1190 facing −7633 to −7618 and leaving at +318.587463 with two moves to go."
     },
     {
       "id": "slide",

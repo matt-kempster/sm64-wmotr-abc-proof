@@ -387,6 +387,21 @@
       "f1509",
       "Jules",
       "Change −72 to −70 on the stick and you get a westward return through 1184. Keep the rest of the poll the same. It takes until 3716. The bigger change to (−42, −128) skips 1184 and puts Mario on the floor 24 updates sooner. I’d check the next wall before calling that a time save. It undoes the turn."
+    ],
+    [
+      "f1509",
+      "Jules",
+      "11,984 matches sounds good until you check what matched. Position in a loose box and the right speed, with repeats. Require Mario to face the right way at the same instant and the count goes to zero. That covers six moves back, up to three ordinary turns, and the controller histories we saved."
+    ],
+    [
+      "w1184",
+      "Kit",
+      "On the approach to 1184, Mario was one small turn away from an angle worth testing. At the end of 3668 his facing needed to change from −2582 to −3038, a difference of 456. Both camera flags were on. The JP replay tested 30 changes on the next poll with A held and repeated them with A up. Mario hit 1184 every time. One update later the best two-wall idea needed 534 units the other way."
+    ],
+    [
+      "arch1220",
+      "Pip",
+      "Keep A down on the arch run. On 2103 press B with the stick at (0, 120). Now hold (−120, 0) for four updates. Watch the facing tick up by 512 each time. You’ll spend about 5.2 speed getting that turn. Rewind and go straight to the left stick on 2103 instead. In ordinary freefall the facing stays put."
     ]
   ],
   "proofs": [

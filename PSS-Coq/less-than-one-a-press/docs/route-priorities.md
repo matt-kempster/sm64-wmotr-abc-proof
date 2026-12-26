@@ -55,7 +55,7 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 Supply a turn on 1509 at +316.587 with A held and Mario collects the star. The controller now gets back west in nine moves at −286.184. Only 75.059 of that speed points west. With the checked push limits, even perfect aim at 1184 and one bounce on 1189 or 1190 miss the required position or angle.
 
-**Next test**  Aim for a different departure from 1190. With C-up at (−42, −128) on 3626, Mario skips 1184 and returns west on 1509 at +295.171. Can he miss 1042 on the next move? Repeating the outside drop at 1191 still leaves him beyond 903 even with the extra steering allowed in the proof.
+**Next test**  Can Mario start steering before 1184? At the end of 3668 the smallest angle change worth testing was 456. The next poll was already too late for the 30 inputs we tried. For a route that skips 1184, try reaching 1190 facing −7633 to −7618 and leaving at +318.587463 with two moves to go.
 
 [The clock at wall 1015](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1015) · [Going backward at wall 1201](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1201) · [Five moves from 1184](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1184) · [Plenty of speed on floor 1509](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1509) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11)
 

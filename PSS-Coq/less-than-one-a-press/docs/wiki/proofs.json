@@ -519,5 +519,21 @@
       "proofs/Cut1191.v",
       "instrumentation/fast-reset/turn-drop1191.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "Can three slide turns fix the bounce?",
+    "claim": "Three turns of 512 add up to 1536. Throw in a walking turn of 2048 and you have 3584. Mario needs at least 3928 to keep the turns at 1042 and 1189 and face the right way for the finish on 1509. We’re short by 344 even if he gets to use every bit of steering. A bounce can reverse an angle difference. It can’t make the difference bigger.",
+    "scope": "Start facing −6647 after 1190 and aim for −14032 through −14017. Without any steering, no single ordinary wall turn works. Eight pairs give the right angle. Every one ends on 824 or 828, at least 5411 units above floor 1509. That rules out those pairs as a quick local fix.",
+    "open": "What if we change the approach to 1190? With just that reflection and no more steering, come in facing −7633 through −7618. Allow two moves after it at one speed lost per move and we need at least +318.587463 on departure. The controller run gives +297.171204.",
+    "spots": [
+      "f1509",
+      "w1190",
+      "w1042"
+    ],
+    "refs": [
+      "proofs/Bidirectional.v",
+      "docs/bidirectional.md"
+    ]
   }
 ]
