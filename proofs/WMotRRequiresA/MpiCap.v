@@ -351,7 +351,11 @@ Section MC.
     { apply (MarioFoot.MF_trans _ _ _ _ _ K0).
       eapply HoleX.hx_MF with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := pb)
         (oo0 := Ptrofs.repr (km * 608)) (ow := 56) (wl := 0);
-        solve [eassumption | vm_compute; reflexivity | left; vm_compute; reflexivity]. }
+        lazymatch goal with
+        | |- MarioFoot.mf_free _ = true => vm_compute; reflexivity
+        | |- _ \/ _ => left; vm_compute; reflexivity
+        | _ => eassumption
+        end. }
     split.
     { eapply HoleX.hx_fworld with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := pb)
         (oo0 := Ptrofs.repr (km * 608)) (ow := 56) (wl := 0); eassumption. }
