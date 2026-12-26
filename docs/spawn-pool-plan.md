@@ -84,15 +84,15 @@ unlocks the cannon (generated constants: `SpinFree.lid_clock_value`):
   (star dance, sign, automatic dialog, save dialog, putting on a cap) cannot run.
 - A red coin star in flight: coin 8 comes before the dialog, its stop starts within 6 frames, the buddy needs 8 to speak.
   So the stop starts first, freezes him, and is over before U. (`obj_w` excludes it anyway: coin #2 is uncollected.)
-- Cannon already unlocked at entry: the lids go in frame 1. They load only if Mario is within 1000; he enters over 4000
-  away. No stop is set in frame 1.
+- Cannon already unlocked at entry: the lids go in frame 1. No stop is set in frame 1. In the game they load nothing (Mario
+  is over 1000 away), but H does not say so: that needs the value of `sqrtf` (TRUST 3.5).
 
 **Is the "spin rule" needed? No, given H, U1 and S1 (BY READING; not yet a lemma).** The rule was: a slot named by a
 surface is free, or does not run a spinner (`Unwired/SpinFree.v` holds its censuses). S1 with H replaces it:
 - Slots are freed only by an eviction (harmless, section 2) or by the unload that ends the object stage.
 - The unload frees a slot that a surface names only if it is a lid's: a box that deactivates loads nothing in that update.
-- For that lid H says: no stop is requested, or no surface names it (`LidHold.hold_T1`). So the next frame clears the
-  partition before anything can spawn. If a stop is on, no lid was freed and S1 was carried over.
+- For that lid H says: no stop is requested (`LidHold.hold_T1`). So the end of the frame leaves "time stopped" off, and the
+  next frame clears the partition before anything can spawn. If a stop is on, no lid was freed and S1 was carried over.
 - So every spawn site, also the three that spawn spinners, meets S1. What must be carried between frames is
   "S1, or no stop is requested", not S1 itself.
 
@@ -104,15 +104,24 @@ not. In the game Mario is in the dialog, about 400 units from the lid. Distance 
 about 265 units (level) from that lid, and it reaches action 4 about 8 frames after the hit.
 
 **Clause H** (`Unwired/LidHold.v`, `hold` between two object updates, `hold_b` between two frames). In words:
-- *Lids.* Locked: every lid is active, in action 0. Unlocked: each lid still in its ring (D0) has not run yet, and Mario is
-  still at the entry; or (D1) was removed by its first update, and no surface names it; or (D2) Mario is held and the
-  camera shot's clock is at most the lid's clock.
+- *Lids.* Locked: every lid is active, in action 0. Unlocked, each lid still in its ring is in one of:
+  - D0: it has not run yet, no stop is requested or running, and Mario is where he entered (`entry`: action
+    `ACT_SPAWN_NO_SPIN_AIRBORNE`, x = -67, z = -16).
+  - D1: its first update removed it; no stop is requested or running; Mario's object has |x| <= 2000 (`box`). Its surfaces
+    may be loaded.
+  - D2: Mario is held and the camera shot's clock is at most the lid's clock.
+  - In D0 and D1 every surface that names the lid has |x| >= 2500 (`off_box`; the lids are at x = -4456 and 3712).
+- *Why D1 is kept through its frame.* Order (`f_update_objects`): clear surfaces, lids, platform move, Mario, unload, platform
+  read, stop bits. So a D1 lid lives from ring 9 to the unload of one frame, and Mario moves once, after it. He starts at
+  `entry` on no object, and his action has forward speed 0. Mario's step needs `entry`, not only `box`: the
+  stage proof must carry `entry` from the frame's start to his update (OPEN; not a clause between frames).
 - *Held:* he reads the buddy's dialog (state 8) beside the buddy, the buddy waits for the camera, no stop is requested.
 - *Buddy:* he stands at (3684, 4660), speed 0, hitbox at most 100. Past idle, Mario waits or reads beside him.
 - *Time stop:* if requested, Mario's action or the camera's cutscene is one of those that request it.
 - *Camera:* no cutscene means both its counters are 0.
 - *Surfaces:* no dynamic surface reaches the strip beside the buddy.
-- *Between frames also:* no stop is running while an unlocked lid is left; Mario beside the buddy stands on no object;
+- *Between frames also:* no removed lid is left; no stop is running while an unlocked lid is left; Mario beside the buddy
+  or at the entry stands on no object;
   his state's x and z are his object's.
 
 | Checked | Where |
@@ -122,7 +131,8 @@ about 265 units (level) from that lid, and it reaches action 4 about 8 frames af
 | H implies no floor under Mario names a lid that is freed | `LidPlat.lid_floor` PROVED |
 | H at the real start and after one frame, cannon locked and unlocked | `LidStart.hold_start` PROVED (unlocked: the same start with the save bit set) |
 | The lid's natives and the end of its update do `lid_next`, then the timer step; that keeps `holdv` | `LidStep.loop_run`, `init_run`, `tail_run`, `holdv_step` PROVED (sound and spawn calls as hypotheses; not yet joined through the script) |
-| D0's first update loads no surface | OPEN: the distance is `sqrtf`'s value, and TRUST 3.5 only lets a run return the right root, it does not force one |
+| The surfaces a lid's first update may load are `off_box` | OPEN: a fact of the loader (`SurfLocm.lid_run`) |
+| Mario's one step from `entry` stays in `box` | OPEN |
 | H is kept by the other steps | BY READING only |
 
 Repairs made to the first draft (it was true, but no step could have kept it): the buddy's place and hitbox (without
@@ -137,7 +147,7 @@ state position = object position (platform displacement moves only the first, co
 
 | Who | Must show |
 |---|---|
-| Lid native (`bhvCannonClosed`, in `native_res_on`) | its clock steps by one (`clk_step`); D0 loads nothing (Mario over 1000 away) |
+| Lid native (`bhvCannonClosed`, in `native_res_on`) | its clock steps by one (`clk_step`); what D0's update loads is off the box |
 | Buddy native (`native_res_on`) | unlocks only with Mario in state 8 and no cutscene; finds a lid; never moves |
 | Other natives (`native_res_on`) | footprint: none writes a cell H reads; box surfaces stay off the strip |
 | Mario: interaction | talking starts only by touching the buddy: needs "he is in Mario's collision list, so within 137", a fact of the stage from `detect_object_collisions` to Mario's update, not a clause |

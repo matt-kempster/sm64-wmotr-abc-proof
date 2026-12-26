@@ -177,7 +177,7 @@ Proof.
   fstart OB.f_cannon_door_act_opening.
   apply wp_mid with (R := fun o _ mm => o = Out_normal /\ fr Q m mm /\ (t <> 0 -> mm = m)).
   { go. rewrite eq_repr by lia. destruct (t =? 0) eqn:E0; evs.
-    - go; [ eapply Hsnd; eassumption | intros K; apply Z.eqb_eq in E0; contradiction ].
+    - go. split; [ eapply Hsnd; eassumption | intros K; apply Z.eqb_eq in E0; contradiction ].
     - stp. split; [ reflexivity | split; [ apply fr_refl | reflexivity ] ]. }
   intros o L ms (-> & Fq & Fm).
   apply (q_keep _ _ _ _ _ _ Fq (or_intror eq_refl)) in Lc.
