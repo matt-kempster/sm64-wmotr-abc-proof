@@ -15,7 +15,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require obj_behaviors save_file object_list_processor area level_update camera.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
-From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
+From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
 From SM64.Proofs.WMotRRequiresA Require FullPool AudioInv RenderAnim SndXc UnloadObj LsContract ObjLoop.
 From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal.
@@ -23,6 +23,7 @@ Import ListNotations.
 Local Open Scope Z_scope.
 Local Open Scope opt_scope.
 
+Local Opaque CM.load.
 (* ---- 1. pure parts ---- *)
 Lemma upd1_loop : forall u l l1 l2, l_off l <> 0 -> l_k l1 = l_k l -> l_k l2 = l_k l1 ->
   l_p l1 = l_p l -> l_t l1 = l_t l -> live l2 = live l1 -> (l_a l2, l_p l2, l_t l2) = tailc (l_a l1) (l_p l1) (l_t l1) ->
@@ -118,6 +119,18 @@ Proof.
   intros i Hi. exact (off_pool own k0 k j d _ i Hj D1 D2 N O Hi).
 Qed.
 
+  Tactic Notation "one" hyp(P) hyp(H) constr(f) constr(ch) constr(O) := match type of H with
+    | match ?A with Some _ => _ | None => None end = Some _ =>
+      let E := fresh "E" in destruct A eqn:E; [ | discriminate H ];
+      rewrite (opt_keep f _ _ _ eq_refl (fun x => P ch O x ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate)) E) end.
+  Tactic Notation "glo" hyp(GK) hyp(H) constr(f) constr(ch) constr(id) constr(z) := match type of H with
+    | match ?A with Some _ => _ | None => None end = Some _ =>
+      let E := fresh "E" in destruct A eqn:E; [ | discriminate H ];
+      rewrite (opt_keep f _ _ _ eq_refl (fun x => GK ch id z x ltac:(vm_compute; reflexivity)) E) end.
+  Tactic Notation "slo" hyp(K) hyp(km) hyp(H) constr(f) constr(ch) constr(d) hyp(Rkm) hyp(Nkm) hyp(Nkm0) := match type of H with
+    | match ?A with Some _ => _ | None => None end = Some _ =>
+      let E := fresh "E" in destruct A eqn:E; [ | discriminate H ];
+      rewrite (opt_keep f _ _ _ eq_refl (fun x => pl_kp _ _ _ _ _ ch km d x K Rkm ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate) Nkm (or_introl Nkm0)) E) end.
 Lemma rd_lid_kp : forall own k0 k m m' j l, kp (OFF own k0 k) m m' -> 0 <= j < NSLOT -> j <> k0 -> j <> k ->
   rd_lid m pool j = Some l -> rd_lid m' pool j = Some l.
 Proof.
@@ -126,7 +139,7 @@ Proof.
     by (intros ch d x D1 D2; exact (pl_kp own k0 k m m' ch j d x K Hj D1 D2 N (or_introl N0))).
   unfold rd_lid, ld32 in *. cbv zeta in *.
   destruct (CM.load Mint32 m pool (j * OSZ + O_CMD)) as [[]|] eqn:E1; try discriminate H.
-  rewrite (P _ _ _ ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate) E1).
+  rewrite (P Mint32 O_CMD _ ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate) E1).
   destruct (zs (CM.load Mint16signed m pool (j * OSZ + O_FLAGS))) as [g|] eqn:E2; [ | discriminate H ].
   rewrite (opt_keep zs _ _ _ eq_refl (fun x => P Mint16signed O_FLAGS x ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate)) E2).
   destruct (zs (CM.load Mint32 m pool (j * OSZ + O_ACTION))) as [a|] eqn:E3; [ | discriminate H ].
@@ -144,10 +157,6 @@ Proof.
   assert (P : forall ch d x, 104 <= d -> d + size_chunk ch <= 608 -> CM.load ch m pool (j * OSZ + d) = Some x -> CM.load ch m' pool (j * OSZ + d) = Some x)
     by (intros ch d x D1 D2; exact (pl_kp own k0 k m m' ch j d x K Hj D1 D2 N (or_introl N0))).
   unfold rd_bud in *. cbv zeta in *.
-  Ltac one P H f ch O := match type of H with
-    | match ?A with Some _ => _ | None => None end = Some _ =>
-      let E := fresh "E" in destruct A eqn:E; [ | discriminate H ];
-      rewrite (opt_keep f _ _ _ eq_refl (fun x => P ch O x ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate)) E) end.
   one P H zs Mint32 O_ACTION. one P H zs Mint32 O_BSTAT. one P H zu Mint32 O_INTST. one P H zs Mint32 O_BROLE.
   one P H fs Mfloat32 O_POSX. one P H fs Mfloat32 O_POSZ. one P H fs Mfloat32 O_FVEL. one P H fs Mfloat32 O_HRAD.
   exact H.
@@ -222,10 +231,6 @@ Proof.
   assert (Nkm0 : km <> k0) by (intros ->; exact (nodup_concat_disj rs 0 9 k0 Vn ltac:(discriminate) Mi Vi)).
   assert (Nkm : km <> k) by (intros ->; exact (Nk 0%nat (or_introl eq_refl) Mi)).
   unfold rd_view in H |- *. rewrite Hp, Hl in H |- *.
-  Ltac glo GK H f ch id z := match type of H with
-    | match ?A with Some _ => _ | None => None end = Some _ =>
-      let E := fresh "E" in destruct A eqn:E; [ | discriminate H ];
-      rewrite (opt_keep f _ _ _ eq_refl (fun x => GK ch id z x ltac:(vm_compute; reflexivity)) E) end.
   destruct (rd_unl G m) as [u|] eqn:Eu; [ | discriminate H ].
   assert (Eu' : rd_unl G m' = Some u).
   { unfold rd_unl in Eu |- *. glo GK Eu zs Mint16signed save_file._gCurrSaveFileNum 0. glo GK Eu zs Mint16signed save_file._gCurrCourseNum 0.
@@ -234,19 +239,15 @@ Proof.
   glo GK H zu Mint32 level_update._gMarioStates M_ACT. glo GK H zu Mint16unsigned level_update._gMarioStates M_ST.
   glo GK H fs Mfloat32 level_update._gMarioStates M_PX. glo GK H fs Mfloat32 level_update._gMarioStates M_PZ.
   assert (GM : gl G m Mint32 OLP._gMarioObject 0 = Some (slot_v pool km)) by (unfold gl; rewrite Hmo, CM.load_eq; exact Ml).
-  rewrite (GK _ _ _ _ ltac:(vm_compute; reflexivity) GM). rewrite GM in H. unfold slot_v in H |- *.
+  rewrite (GK Mint32 OLP._gMarioObject 0 _ ltac:(vm_compute; reflexivity) GM). rewrite GM in H. unfold slot_v in H |- *.
   rewrite Ptrofs.unsigned_repr in H |- * by (change Ptrofs.max_unsigned with 4294967295; unfold NSLOT, OSZ in *; lia).
-  Ltac slo K km H f ch d Rkm Nkm Nkm0 := match type of H with
-    | match ?A with Some _ => _ | None => None end = Some _ =>
-      let E := fresh "E" in destruct A eqn:E; [ | discriminate H ];
-      rewrite (opt_keep f _ _ _ eq_refl (fun x => pl_kp _ _ _ _ _ ch km d x K Rkm ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate) Nkm (or_introl Nkm0)) E) end.
   slo K km H fs Mfloat32 O_POSX Rkm Nkm Nkm0. slo K km H fs Mfloat32 O_POSZ Rkm Nkm Nkm0.
   glo GK H zu Mint32 OLP._gTimeStopState 0.
   destruct (rd_cut G m) as [cut|] eqn:Ec; [ | discriminate H ].
   assert (Ec' : rd_cut G m' = Some cut).
   { unfold rd_cut in Ec |- *. destruct (gl G m Mint32 CA._gCamera 0) as [w|] eqn:Eg; [ | discriminate Ec ].
-    rewrite (GK _ _ _ _ ltac:(vm_compute; reflexivity) Eg). destruct w as [| | | | | b o]; try exact Ec.
-    refine (opt_keep zu _ _ _ eq_refl _ Ec). intros x. rewrite !CM.load_eq. apply K. intros i _. right. exact (Vcam b o Eg). }
+    rewrite (GK Mint32 CA._gCamera 0 _ ltac:(vm_compute; reflexivity) Eg). destruct w as [| | | | | b o]; try exact Ec.
+    refine (opt_keep zu _ _ _ eq_refl _ Ec). intros x. rewrite !CM.load_eq. apply K. intros i _. right. exact (Vcam b o eq_refl). }
   rewrite Ec'.
   glo GK H zs Mint16signed CA._gCutsceneTimer 0. glo GK H zs Mint16signed CA._sCutsceneShot 0.
   glo GK H zu Mint8unsigned CA._sObjectCutscene 0. glo GK H zu Mint8unsigned CA._gRecentCutscene 0.
@@ -262,12 +263,13 @@ Proof.
   rewrite F9, F4.
   destruct (all_some (map (rd_lid m pool) _)) as [ls|] eqn:El; [ | discriminate H ].
   destruct (all_some (map (rd_bud m pool) _)) as [bs|] eqn:Eb; [ | discriminate H ]. injection H as <-.
-  rewrite (lids_put m m' own k0 k l' _ ls K) with (4 := El); [ | | exact L' ].
-  2:{ intros j Ij. apply filter_In in Ij as (Ij & _). split; [ exact (ring_rng m rs 9 j Vr ltac:(unfold NLIST; lia) Ij) | intros ->; exact (Nk 9%nat ltac:(auto) Ij) ]. }
-  rewrite (buds_keep m m' own k0 k _ bs K) with (2 := Eb); [ reflexivity | ].
-  intros j Ij. apply filter_In in Ij as (Ij & _). split; [ exact (ring_rng m rs 4 j Vr ltac:(unfold NLIST; lia) Ij) | split ].
-  - intros ->. exact (nodup_concat_disj rs 4 9 k0 Vn ltac:(discriminate) Ij Vi).
-  - intros ->. exact (Nk 4%nat ltac:(auto) Ij).
+  assert (A9 : forall j, In j (filter (fun j => runs G pool m j LIDS) (nth 9 rs [])) -> 0 <= j < NSLOT /\ j <> k).
+  { intros j Ij. apply filter_In in Ij as (Ij & _). split; [ exact (ring_rng m rs 9 j Vr ltac:(unfold NLIST; lia) Ij) | intros ->; exact (Nk 9%nat ltac:(auto) Ij) ]. }
+  assert (A4 : forall j, In j (filter (fun j => runs G pool m j BUDS) (nth 4 rs [])) -> 0 <= j < NSLOT /\ j <> k0 /\ j <> k).
+  { intros j Ij. apply filter_In in Ij as (Ij & _). split; [ exact (ring_rng m rs 4 j Vr ltac:(unfold NLIST; lia) Ij) | split ].
+    - intros ->. exact (nodup_concat_disj rs 4 9 k0 Vn ltac:(discriminate) Ij Vi).
+    - intros ->. exact (Nk 4%nat ltac:(auto) Ij). }
+  rewrite (lids_put m m' own k0 k l' _ ls K A9 L' El), (buds_keep m m' own k0 k _ bs K A4 Eb). reflexivity.
 Qed.
 
 (* ---- 4. small facts of the view ---- *)
@@ -328,7 +330,8 @@ Lemma unl_real : forall own k0 k m mm u, kp (OFF own k0 k) m mm -> sav_ok m -> r
 Proof.
   intros own k0 k m mm u K ((f & Lf & Rf) & (c & Lc & Rc)) R v m' (b & fd & t & S & F & H).
   rewrite (is_fn_of lp _ _ _ (linked12_LO_save lp H12) dm_unl _ _ S F) in H.
-  apply (gl_kp _ _ _ _ _ _ _ _ _ K ltac:(vm_compute; reflexivity)) in Lf, Lc.
+  apply (gl_kp _ _ _ _ _ Mint16signed save_file._gCurrSaveFileNum 0 _ K ltac:(vm_compute; reflexivity)) in Lf.
+  apply (gl_kp _ _ _ _ _ Mint16signed save_file._gCurrCourseNum 0 _ K ltac:(vm_compute; reflexivity)) in Lc.
   apply (unl_run G (cenv_of lp _ (linked12_LO_save lp H12)) _ _ _ _ _ H (rd_unl_kp _ _ _ _ _ _ K R)).
   - intros f' E. rewrite Lf in E. injection E as <-. exact Rf.
   - intros c' E. rewrite Lc in E. injection E as <-. exact Rc.
@@ -336,10 +339,10 @@ Qed.
 Lemma view_unl : forall m v, rd_view G m = Some v -> rd_unl G m = Some (v_unl v).
 Proof.
   intros m v H. unfold rd_view in H. rewrite Hp, Hl in H. destruct (rd_unl G m) as [u|]; [ | discriminate H ].
-  repeat match type of H with
-    | match ?A with Some _ => _ | None => None end = _ => destruct A as [[]|]; try discriminate H
-    | match ?A with Some _ => _ | None => None end = _ => destruct A; [ | discriminate H ] end.
-  all: injection H as <-; reflexivity.
+  do 4 (match type of H with match ?A with Some _ => _ | None => None end = _ => destruct A; [ | discriminate H ] end).
+  destruct (gl G m Mint32 OLP._gMarioObject 0) as [[]|]; try discriminate H.
+  repeat match type of H with match ?A with Some _ => _ | None => None end = _ => destruct A; [ | discriminate H ] end.
+  injection H as <-. reflexivity.
 Qed.
 
 (* ---- 5. the native's frames ---- *)
@@ -447,7 +450,7 @@ Qed.
 Lemma slot_num : forall k, 0 <= k < NSLOT -> 0 <= k * OSZ /\ k * OSZ + 608 <= 4294967295.
 Proof. intros k H. unfold NSLOT, OSZ in *. lia. Qed.
 Lemma cur_kp : forall own k0 k m m' v, kp (OFF own k0 k) m m' -> Mem.load Mint32 m bco 0 = Some v -> Mem.load Mint32 m' bco 0 = Some v.
-Proof. intros own k0 k m m' v K L. apply (K _ _ _ _ (fun i _ => off_gl own k0 k _ _ i Hco ltac:(vm_compute; reflexivity)) L). Qed.
+Proof. intros own k0 k m m' v K L. apply (K _ _ _ _ (fun i _ => off_gl own k0 k OB._gCurrentObject _ i Hco ltac:(vm_compute; reflexivity)) L). Qed.
 
 (* what one native leaves of the lid: its action and flags; the rest as it was *)
 Definition nat_lid (l l1 : lid) (r : option Z) : Prop :=
