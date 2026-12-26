@@ -7,6 +7,11 @@
 (*   loop_run    bhv_cannon_closed_loop: lid_next, the lid's position,       *)
 (*               velocity and draw distance; or, at action 2 with timer 80,  *)
 (*               init_run                                                    *)
+(*   tail_run    cur_obj_update's timer and previous action = tailc         *)
+(*   holdv_step  a lid's whole update (upd1) keeps LidHold.holdv            *)
+(* Open here: the callees Hsnd (sound), Hsp (spawn); that rd_view after a   *)
+(* run is `put` (the frame of H's cells), so upd1 from the real script; and *)
+(* the first update's load: it needs sqrtf's VALUE, which no row gives.     *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -361,7 +366,7 @@ Theorem unl_run : forall m t m' vr u, eval_funcall function_entry2 ge m (Interna
   m' = m /\ vr = Vint (b2i u).
 Proof.
   intros m t m' vr u H R Hf Hc.
-  destruct (ObjAlloc.fcall_inv0 ge _ _ _ _ _ _ eq_refl H) as (le & le' & out & _ & X & Ov). clear H.
+  destruct (ObjAlloc.fcall_inv0 ge SF.f_save_file_is_cannon_unlocked m _ t m' vr eq_refl H) as (le & le' & out & _ & X & Ov). clear H.
   cbn [fn_body SF.f_save_file_is_cannon_unlocked] in X.
   assert (S1 : forall x a s le0 m0 t0 le1 m1 o, exec_stmt function_entry2 ge empty_env le0 m0 (Ssequence (Sset x a) s) t0 le1 m1 o ->
      exists v t2, eval_expr ge empty_env le0 m0 a v /\ exec_stmt function_entry2 ge empty_env (PTree.set x v le0) m0 s t2 le1 m1 o).
@@ -369,14 +374,69 @@ Proof.
       match goal with K1 : exec_stmt _ _ _ _ _ (Sset _ _) _ _ _ _ |- _ => inv K1 end; [ eauto | congruence ]. }
   apply S1 in X as (v1 & t1 & E1 & X). apply S1 in X as (v2 & t2 & E2 & X). apply S1 in X as (v3 & t3 & E3 & X). clear S1.
   inv X. match goal with K : eval_expr _ _ _ _ (Ebinop One _ _ _) _ |- _ => rename K into E4 end.
-  apply (RA.ev_gvar ge empty_env m' _ _ _ _ Mint16signed eq_refl eq_refl) in E1 as (b1 & Y1 & L1).
-  apply (RA.ev_gvar ge empty_env m' _ _ _ _ Mint16signed eq_refl eq_refl) in E2 as (b2 & Y2 & L2).
+  apply (fun K => RA.ev_gvar _ _ _ _ _ _ _ Mint16signed (eq_refl : empty_env ! _ = None) (eq_refl : access_mode tshort = _) K) in E1 as (b1 & Y1 & L1).
+  apply (fun K => RA.ev_gvar _ _ _ _ _ _ _ Mint16signed (eq_refl : empty_env ! _ = None) (eq_refl : access_mode tshort = _) K) in E2 as (b2 & Y2 & L2).
   cbn [Mem.loadv] in L1, L2. change (Ptrofs.unsigned Ptrofs.zero) with 0 in L1, L2.
   unfold rd_unl, gl in R. unfold gl in Hf, Hc. rewrite Y1, Y2 in R. rewrite Y1 in Hf. rewrite Y2 in Hc.
   rewrite CM.load_eq, L1 in Hf. rewrite CM.load_eq, L2 in Hc. rewrite !CM.load_eq, L1, L2 in R.
   destruct v1 as [ | f | | | | ]; try discriminate R. destruct v2 as [ | c | | | | ]; try discriminate R.
   cbn [zs] in R, Hf, Hc. pose proof (Hf _ eq_refl) as Rf. pose proof (Hc _ eq_refl) as Rc. clear Hf Hc.
   destruct (Genv.find_symbol ge SF._gSaveBuffer) as [bs|] eqn:Y3; [ | discriminate R ].
-  Show.
-Abort.
+  repeat match goal with
+  | K : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => apply RA.ev_binop in K as (? & ? & ? & ? & ?)
+  | K : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => apply RA.ev_temp in K; repeat (first [ rewrite PTree.gss in K | rewrite PTree.gso in K by (apply Pos.eqb_neq; vm_compute; reflexivity) ]); injection K as <-
+  | K : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ => apply RA.ev_const in K; subst
+  end.
+  assert (Er : forall le0 a v0, (access_mode (typeof a) = By_reference \/ access_mode (typeof a) = By_copy) -> eval_expr ge empty_env le0 m' a v0 ->
+     (exists x ty0, a = Evar x ty0) \/ (exists a0 ty0, a = Ederef a0 ty0) \/ (exists a0 f0 ty0, a = Efield a0 f0 ty0) ->
+     exists b0 o0 bf, eval_lvalue ge empty_env le0 m' a b0 o0 bf /\ v0 = Vptr b0 o0).
+  { intros le0 a v0 AM K Sh. assert (G : exists b0 o0 bf, eval_lvalue ge empty_env le0 m' a b0 o0 bf /\ deref_loc (typeof a) m' b0 o0 bf v0).
+    { destruct Sh as [(x9 & t9 & ->) | [(a9 & t9 & ->) | (a9 & f9 & t9 & ->)]]; inv K; do 3 eexists; split; eassumption. }
+    destruct G as (b0 & o0 & bf & G1 & G2). inv G2; [ destruct AM; congruence | do 3 eexists; split; [ eassumption | reflexivity ] | do 3 eexists; split; [ eassumption | reflexivity ] | ].
+    match goal with LB : load_bitfield _ _ _ _ _ _ _ _ |- _ => inv LB end.
+    match goal with TT : Tint ?z ?sg _ = typeof a |- _ => rewrite <- TT in AM; clear - AM end.
+    destruct AM as [AM | AM]; destruct sz; try discriminate AM; match type of AM with access_mode (Tint _ ?b _) = _ => destruct b; discriminate AM end. }
+  split; [ reflexivity | ].
+  inv E3. match goal with K : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv K end.
+  Ltac un := match goal with
+  | K : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => apply RA.ev_binop in K as (? & ? & ? & ? & ?)
+  | K : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => apply RA.ev_temp in K; repeat (first [ rewrite PTree.gss in K | rewrite PTree.gso in K by (apply Pos.eqb_neq; vm_compute; reflexivity) ]); injection K as <-
+  | K : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ => apply RA.ev_const in K; subst
+  end.
+  repeat (repeat un; match goal with
+  | K : eval_expr _ _ _ _ ?a _ |- _ =>
+      eapply Er in K; [ let E0 := fresh in destruct K as (? & ? & ? & K & E0); first [ injection E0 as ? ?; subst | subst ] | first [ left; reflexivity | right; reflexivity ] | first [ left; do 2 eexists; reflexivity | right; left; do 2 eexists; reflexivity | right; right; do 3 eexists; reflexivity ] ]; inv K; try discriminate;
+      repeat match goal with TT : Tstruct _ _ = Tstruct _ _ |- _ => injection TT as <- <- end
+  end). repeat un.
+  cbn [typeof] in *.
+  repeat match goal with TT : Tstruct _ _ = Tstruct ?i ?t |- _ => is_var i; injection TT; intros; clear TT; subst i; try subst t end.
+  match goal with FO : field_offset _ SF._files _ = _, C : _ ! SF._SaveBuffer = Some _ |- _ => rewrite (fo_files _ C) in FO; injection FO as <- <- end.
+  match goal with FO : field_offset _ SF._courseStars _ = _, C : _ ! SF._SaveFile = Some _ |- _ => rewrite (fo_stars _ C) in FO; injection FO as <- <- end.
+  match goal with K : sem_binary_operation _ Osub _ _ _ _ _ = Some _ |- _ => cbn in K; injection K as <- end.
+  assert (A1 : forall b1 o1 t1 n1 a1 i1 sz1 at1 v0, sem_binary_operation ge Oadd (Vptr b1 o1) (Tarray t1 n1 a1) (Vint i1) (Tint sz1 Signed at1) m' = Some v0 ->
+     v0 = Vptr b1 (padd o1 (sizeof ge t1 * Int.signed i1))).
+  { intros bb oo1 tt nn aa ii sz2 at2 vv K. destruct sz2; cbn -[sizeof] in K; rewrite padd_mul in K; congruence. }
+  repeat match goal with K : sem_binary_operation _ Oadd _ _ _ _ _ = Some _ |- _ => apply A1 in K; injection K as <- -> end. clear A1.
+  match goal with K : deref_loc _ _ _ _ _ _ |- _ => inv K; try discriminate end.
+  match goal with K : access_mode _ = By_value _ |- _ => injection K as <- end.
+  match goal with K : Mem.loadv _ _ _ = Some v3 |- _ => cbn [Mem.loadv] in K; rename K into L3 end.
+  assert (S8 : Int.signed (Int.sub f (Int.repr 1)) = Int.signed f - 1).
+  { unfold Int.sub. change (Int.unsigned (Int.repr 1)) with 1. pose proof (Int.signed_eq_unsigned f) as Eu.
+    pose proof (Int.signed_positive f) as Ps. rewrite (Int.signed_eq_unsigned f) in * by (apply Ps; lia). apply Int.signed_repr. num. }
+  cbn [sizeof] in L3. change (match (genv_cenv ge) ! SF._SaveFile with Some co => co_sizeof co | None => 0 end) with (sizeof ge (Tstruct SF._SaveFile noattr)) in L3.
+  rewrite sz_file, S8 in L3. rewrite !padd_add in L3. change (Int.signed (Int.repr 0)) with 0 in L3.
+  replace (match Int.signed c with 0 => 0 | Z.pos y' => Z.pos y' | Z.neg y' => Z.neg y' end) with (Int.signed c) in L3 by (destruct (Int.signed c); reflexivity).
+  change Ptrofs.zero with (Ptrofs.repr 0) in L3. unfold padd in L3. change (Z.max 0 2) with 2 in L3.
+  repeat match type of L3 with context [Ptrofs.unsigned (Ptrofs.repr ?x)] => rewrite (Ptrofs.unsigned_repr x) in L3 by num end.
+  assert (R' : zu (Some v3) = Some (match v3 with Vint i => Int.unsigned i | _ => 0 end) /\ u = Z.testbit (match v3 with Vint i => Int.unsigned i | _ => 0 end) 7).
+  { unfold S_FILE, S_STARS in R. rewrite CM.load_eq in R. match type of L3 with Mem.load _ _ _ ?z = _ => replace (112 * (Int.signed f - 1) + 12 + Int.signed c) with z in R by lia end.
+    match type of L3 with Mem.load _ _ ?b0 _ = _ => replace bs with b0 in R by congruence end. rewrite L3 in R. destruct v3; try discriminate R. split; [ reflexivity | ]. cbn [zu] in R. injection R as <-. reflexivity. }
+  destruct R' as (R1 & ->). destruct v3 as [ | xi | | | | ]; try discriminate R1. clear R1 L3 R.
+  match goal with K : sem_binary_operation _ Oshl _ _ _ _ _ = Some _ |- _ => cbn in K; injection K as <- end.
+  match goal with K : sem_binary_operation _ Oand _ _ _ _ _ = Some _ |- _ => cbn in K; injection K as <- end.
+  match goal with K : sem_binary_operation _ One _ _ _ _ _ = Some _ |- _ => cbn in K; injection K as <- end.
+  destruct Ov as (_ & Ov). unfold Val.of_bool in Ov. change (Int.repr 0) with Int.zero in *.
+  pose proof (bit7 xi) as B7. change (Int.repr 0) with Int.zero in B7. rewrite B7 in Ov.
+  destruct (Z.testbit (Int.unsigned xi) 7); cbn in Ov; injection Ov as <-; reflexivity.
+Qed.
 End SAVE.
