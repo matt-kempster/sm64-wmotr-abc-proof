@@ -31,12 +31,8 @@ Variable ge : genv.
 Hypothesis HC : cenv_has ge.
 Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
 Hypothesis Hcm : forall id co, (prog_comp_env mario.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
-Hypothesis FWC : forall m bd x y0 z oy r t m' vr,
-  Mem.load Mfloat32 m bd 0 = Some (Vsingle x) -> Mem.load Mfloat32 m bd 4 = Some (Vsingle y0) ->
-  Mem.load Mfloat32 m bd 8 = Some (Vsingle z) -> Mem.load Mfloat32 m bd 12 = Some (Vsingle oy) ->
-  Mem.load Mfloat32 m bd 16 = Some (Vsingle r) -> Float32.cmp Cle r f50 = true -> clean ge m x (Float32.add y0 oy) z r ->
-  eval_funcall function_entry2 ge m (Internal SC.f_find_wall_collisions) [Vptr bd (Ptrofs.repr 0)] t m' vr ->
-  vr = Vint (Int.repr 0) /\ fr (fun b i => b = bd /\ 22 <= i < 24 \/ numcalls ge b i) m m'.
+Hypothesis Rfl : resolves_to ge surface_collision._find_wall_collisions_from_list surface_collision.f_find_wall_collisions_from_list.
+Hypothesis Hnc : exists bn, Genv.find_symbol ge surface_collision._gNumCalls = Some bn.
 (* the names resolve to the real bodies *)
 Record q_pins : Prop := {
   p_fwc : resolves_to ge SC._find_wall_collisions SC.f_find_wall_collisions;
@@ -150,16 +146,17 @@ Proof using. intros F nb mk mk' (A & B & C) H N. repeat split; (eapply fr_keep; 
 Lemma res_np : forall mk nb oy t m' vr, sfr mk -> np nb mk -> ~ Mem.valid_block m nb -> F32 (Float32.add y1 oy) = true ->
   eval_funcall function_entry2 ge mk (Internal mario.f_resolve_and_return_wall_collisions) [Vptr nb (Ptrofs.repr 0); Vsingle oy; Vsingle f50] t m' vr ->
   vr = Vint (Int.repr 0) /\ sfr m' /\ np nb m' /\ Ple (Mem.nextblock mk) (Mem.nextblock m').
-Proof using WO QU FWC PI HC Hcenv.
+Proof using WO QU Rfl Hnc PI HC Hcenv.
   intros mk nb oy t m' vr S N Nn Fy EV. pose proof N as (N0 & N4 & N8).
   assert (GN : forall bn, Genv.find_symbol ge SC._gNumCalls = Some bn -> is_static ge bn).
   { intros bn E. exists SC._gNumCalls. split; [ | exact E ]. unfold ff_statics. cbn [In]. auto. }
-  eapply (res_stay ge HC Hcenv FWC (p_fwc PI) mk nb 0 x y1 z oy f50) in EV; [ | lia | assumption .. | | | | ].
+  eapply (res_stay ge HC Hcenv Rfl Hnc (p_fwc PI) mk nb 0 x y1 z oy f50) in EV; [ | lia | assumption .. | | | | | ].
   - destruct EV as (-> & F & A & B & C). split; [ reflexivity | ]. split; [ | split; [ split; [ exact A | split; [ exact B | exact C ] ] | exact (proj1 F) ] ].
     eapply sfr_step; [ exact S | exact F | ]. intros b i [(-> & _) | K]; [ right; exact Nn | left; exact (GN _ K) ].
   - vm_compute. reflexivity.
   - exact (tr_lists ge bm m mk WO (sfr_W _ S)).
   - intros bn E. split; [ exact (fr_valid _ _ _ _ S (w_st _ _ _ WO _ (GN _ E))) | intros ->; exact (Nn (w_st _ _ _ WO _ (GN _ E))) ].
+  - exact (proj1 QU).
   - apply (quiet_clean ge); [ exact (tr_quiet ge bm m mk WO (sfr_W _ S) _ _ QU) | exact Fy | vm_compute; reflexivity | vm_compute; reflexivity ].
 Qed.
 

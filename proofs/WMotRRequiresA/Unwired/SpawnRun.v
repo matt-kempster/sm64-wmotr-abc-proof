@@ -5,7 +5,7 @@
 (*              state only                                                  *)
 (*   hk_world, hk_quiet   the wall searches' world through HoldKeep.HK       *)
 (*   spawn_run  the handler                                                 *)
-(* Section hypotheses left: FWC (WallMiss, buddy branch); SMA, about          *)
+(* Section hypotheses left: SMA, about                                      *)
 (* set_mario_animation: HK and Mario's state kept (from SmaFoot.sma_foot by   *)
 (* off_hk).  The rest are facts of the memory at the call: vel y in          *)
 (* [-100, 100], waterLevel -11000, his object and body state off his state.  *)
@@ -59,7 +59,7 @@ Proof using All.
 Qed.
 Theorem hk_quiet : forall X Z, quiet ge m X Z -> quiet ge m' X Z.
 Proof using All.
-  intros X Z (c & Ec & Q). exists c. split; [ exact Ec | ]. intros hd s y r H O Fy Fr Hr.
+  intros X Z (Gr & c & Ec & Q). split; [ exact Gr | ]. exists c. split; [ exact Ec | ]. intros hd s y r H O Fy Fr Hr.
   pose proof (hk_wh _ _ H) as H0. pose proof (wh_ph ge _ _ _ H0 (w_rg _ _ _ WO _ _ H0)) as P. apply (on_iff ge m m' K _ _ P) in O.
   intros b o ->. destruct (Q hd _ y r H0 O Fy Fr Hr b o eq_refl) as (R & w & Wf & J). split; [ exact R | ]. exists w. split; [ | exact J ].
   assert (E : forall ch d, 0 <= d -> d + size_chunk ch <= 48 -> CM.load ch m' b (u o + d) = CM.load ch m b (u o + d)).
@@ -75,12 +75,8 @@ Variable ge : genv.
 Hypothesis HC : cenv_has ge.
 Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
 Hypothesis Hcm : forall id co, (prog_comp_env mario.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
-Hypothesis FWC : forall m bd x y0 z oy r t m' vr,
-  Mem.load Mfloat32 m bd 0 = Some (Vsingle x) -> Mem.load Mfloat32 m bd 4 = Some (Vsingle y0) ->
-  Mem.load Mfloat32 m bd 8 = Some (Vsingle z) -> Mem.load Mfloat32 m bd 12 = Some (Vsingle oy) ->
-  Mem.load Mfloat32 m bd 16 = Some (Vsingle r) -> Float32.cmp Cle r f50 = true -> clean ge m x (Float32.add y0 oy) z r ->
-  eval_funcall function_entry2 ge m (Internal SC.f_find_wall_collisions) [Vptr bd (Ptrofs.repr 0)] t m' vr ->
-  vr = Vint (Int.repr 0) /\ fr (fun b i => b = bd /\ 22 <= i < 24 \/ numcalls ge b i) m m'.
+Hypothesis Rfl : resolves_to ge surface_collision._find_wall_collisions_from_list surface_collision.f_find_wall_collisions_from_list.
+Hypothesis Hnc : exists bn, Genv.find_symbol ge surface_collision._gNumCalls = Some bn.
 Notation evf := (eval_funcall function_entry2 ge).
 Variables (bm : block).
 
@@ -187,7 +183,7 @@ Proof using All.
   assert (V2 : Mem.valid_block m2 bo) by (pose proof (fr_valid _ _ _ _ F1 Vo) as V; unfold Mem.valid_block in *; eapply Plt_Ple_trans; eassumption).
   rewrite <- E2 in Wx, Wz.
   stp. stp. stp. callee (res_f ge _ _ (p_as PS)) m3 EV.
-  apply (as_run ge HC Hcenv Hcm FWC (p_a PS) bm bb bo ob oo Nst Nbb Nbo Sbo Ro m2 y v vx vz W2 Q2) in EV; try assumption;
+  apply (as_run ge HC Hcenv Hcm Rfl Hnc (p_a PS) bm bb bo ob oo Nst Nbb Nbo Sbo Ro m2 y v vx vz W2 Q2) in EV; try assumption;
     try (apply K2; [ assumption | cbn [size_chunk]; lia ]).
   destruct EV as (F3 & X3 & Z3 & y3 & Y3 & C3).
   assert (W3 : Mem.load Mint16signed m3 bm 118 = Some (Vint (Int.repr (-11000)))).

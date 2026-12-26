@@ -136,12 +136,8 @@ Variable ge : genv.
 Hypothesis HC : cenv_has ge.
 Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
 Hypothesis Hcm : forall id co, (prog_comp_env mario.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
-Hypothesis FWC : forall m bd x y0 z oy r t m' vr,
-  Mem.load Mfloat32 m bd 0 = Some (Vsingle x) -> Mem.load Mfloat32 m bd 4 = Some (Vsingle y0) ->
-  Mem.load Mfloat32 m bd 8 = Some (Vsingle z) -> Mem.load Mfloat32 m bd 12 = Some (Vsingle oy) ->
-  Mem.load Mfloat32 m bd 16 = Some (Vsingle r) -> Float32.cmp Cle r f50 = true -> clean ge m x (Float32.add y0 oy) z r ->
-  eval_funcall function_entry2 ge m (Internal SC.f_find_wall_collisions) [Vptr bd (Ptrofs.repr 0)] t m' vr ->
-  vr = Vint (Int.repr 0) /\ fr (fun b i => b = bd /\ 22 <= i < 24 \/ numcalls ge b i) m m'.
+Hypothesis Rfl : resolves_to ge surface_collision._find_wall_collisions_from_list surface_collision.f_find_wall_collisions_from_list.
+Hypothesis Hnc : exists bn, Genv.find_symbol ge surface_collision._gNumCalls = Some bn.
 Record a_pins : Prop := {
   p_q : q_pins ge;
   p_qs : resolves_to ge MS._perform_air_quarter_step MS.f_perform_air_quarter_step;
@@ -283,7 +279,7 @@ Proof using All.
     clear S2 S3 S4 F1 V1.
     stp. stp. stp. vk. rewrite En. evs. pcast. icast. callee (res_f ge _ _ Pqs) m5 EV. fold f4 in *. set (yn := Float32.add yy (Float32.div vv f4)) in *.
     assert (Hyn : yk (k + 1) yn) by (apply qy_step; [ lia | exact Hyy | exact Hvv ]).
-    apply (qs_run ge HC Hcenv Hcm FWC PQ bm Nst m4 bi x yy yn z vv) in EV; try assumption.
+    apply (qs_run ge HC Hcenv Hcm Rfl Hnc PQ bm Nst m4 bi x yy yn z vv) in EV; try assumption.
     2: exact (tr_world ge bm m m4 WO (fq_W _ F4)).
     2: exact (tr_quiet ge bm m m4 WO (fq_W _ F4) _ _ QU).
     2: exact (yk_fin (k + 1) yn f150 ltac:(lia) Hyn (or_introl eq_refl)).
