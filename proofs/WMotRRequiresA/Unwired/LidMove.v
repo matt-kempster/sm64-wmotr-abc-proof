@@ -21,9 +21,11 @@ Definition FOUR : float32 := Float32.of_bits (Int.repr 1082130432).
 Definition nx (a t : Z) (f : float32) : float32 := if a =? 2 then if t <? 30 then f else Float32.add f FOUR else f.
 Definition ny (a t : Z) (f : float32) : float32 := if a =? 2 then if t <? 30 then Float32.add f HALF else f else f.
 
+Definition at_xy (Ob : block) (oo : Z) (m : mem) (f0 f1 : float32) : Prop :=
+  Mem.load Mfloat32 m Ob (oo + 160) = Some (Vsingle f0) /\ Mem.load Mfloat32 m Ob (oo + 164) = Some (Vsingle f1).
 (* go, with the floats kept *)
 Ltac gof := repeat (first [ stp | gl | ldk | ldu | fop | (split; [ reflexivity | ]) | stf | progress anyv ]; rewrite ?add_repr; cbn [Z.add]; evs).
-Ltac fin2 := split; match goal with
+Ltac fin2 := unfold at_xy, nx, ny; cbn [Z.eqb Pos.eqb]; repeat match goal with E : (_ <? _) = _ |- _ => rewrite E end; cbv iota; split; match goal with
   | L : Mem.load ?ch ?m ?b ?z = Some ?v |- Mem.load ?ch ?m ?b ?z' = Some ?v' => replace z' with z by num; exact L end.
 
 Section M.
@@ -40,8 +42,7 @@ Hypothesis Hsnd : forall va m v m', Mem.load Mint32 m bco 0 = Some (Vptr Ob (Ptr
 Hypothesis Fact : is_fn ge OB._cannon_door_act_opening OB.f_cannon_door_act_opening.
 Notation at_lid := (at_lid Ob bco oo).
 
-Definition at_xy (m : mem) (f0 f1 : float32) : Prop :=
-  Mem.load Mfloat32 m Ob (oo + 160) = Some (Vsingle f0) /\ Mem.load Mfloat32 m Ob (oo + 164) = Some (Vsingle f1).
+Notation at_xy := (at_xy Ob oo).
 
 Theorem act2_xy : forall m t0 t m' vr f0 f1, at_lid m 2 t -> 0 <= t < 80 -> at_xy m f0 f1 ->
   eval_funcall function_entry2 ge m (Internal OB.f_cannon_door_act_opening) [] t0 m' vr -> at_xy m' (nx 2 t f0) (ny 2 t f1).
@@ -56,8 +57,7 @@ Proof.
   assert (K : forall ch b z v, b = Ob \/ b = bco -> Mem.load ch m b z = Some v -> Mem.load ch ms b z = Some v).
   { intros ch b z v B Lz. apply (fr_keep _ _ _ _ _ _ _ Fq Lz). intros i _ X. destruct (HQ _ _ X) as (X1 & X2). destruct B; contradiction. }
   apply K in Lc; [ | right; reflexivity ]. apply K in La, Lt, L0, L1; try (left; reflexivity). clear K Fq.
-  pose proof (fr_refl (Rl Ob oo) ms) as F. unfold nx, ny. change (2 =? 2) with true. cbv iota.
-  forget. gof. rewrite lt_repr by lia. destruct (t <? 30) eqn:E30; gof.
+  pose proof (fr_refl (Rl Ob oo) ms) as F. forget. gof. rewrite lt_repr by lia. destruct (t <? 30) eqn:E30; gof.
   { unfold Post; evs. fin2. }
   rewrite eq_repr by lia. replace (t =? 80) with false by (symmetry; apply Z.eqb_neq; lia). gof. unfold Post; evs. fin2.
 Qed.
@@ -68,11 +68,11 @@ Theorem loop_xy : forall m t0 a t m' vr f0 f1, at_lid m a t -> 0 <= a <= 2 -> (a
 Proof.
   intros m t0 a t m' vr f0 f1 A Ha H1 H2 Hu XY H. pose proof (fr_refl (Rl Ob oo) m) as F.
   assert (C : a = 0 \/ a = 1 \/ a = 2) by lia. destruct C as [-> | [-> | ->]].
-  - destruct A as (Lc & La & Lt). destruct XY as (L0 & L1). unfold nx, ny. change (0 =? 2) with false. cbv iota.
+  - destruct A as (Lc & La & Lt). destruct XY as (L0 & L1).
     fstart OB.f_bhv_cannon_closed_loop. gof. swi. change (Int.unsigned (Int.repr 0)) with 0. rewrite sel_hit. cbn [seq_of_labeled_statement].
     gof. intros vu mu Cu. match goal with F1 : fr (Rl Ob oo) m ?mm |- _ => apply (Hu mm F1) in Cu as (-> & ->) end.
     evs. stp. rewrite b2i_one. destruct u; gof; unfold Post; evs; fin2.
-  - specialize (H1 eq_refl). destruct A as (Lc & La & Lt). destruct XY as (L0 & L1). unfold nx, ny. change (1 =? 2) with false. cbv iota.
+  - specialize (H1 eq_refl). destruct A as (Lc & La & Lt). destruct XY as (L0 & L1).
     fstart OB.f_bhv_cannon_closed_loop. gof. swi. change (Int.unsigned (Int.repr 1)) with 1. rewrite sel_1 by lia. cbn [seq_of_labeled_statement].
     gof. rewrite eq_repr by lia. destruct (t =? 60) eqn:E; gof; unfold Post; evs; fin2.
   - specialize (H2 eq_refl). pose proof A as (Lc & La & Lt). fstart OB.f_bhv_cannon_closed_loop. go. swi. change (Int.unsigned (Int.repr 2)) with 2.

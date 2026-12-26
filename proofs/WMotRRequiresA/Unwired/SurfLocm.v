@@ -366,7 +366,7 @@ Proof.
       + apply (dat_keep _ _ _ _ _ _ _ (g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G1)); [ | exact DTt ].
         intros z _ [I | (E & _)]; [ | exact (NBC E) ].
         destruct NBP as (Q1 & _ & Q2 & Q3 & Q4). revert I. apply far_Fld. exact (conj Q1 (conj Q2 (conj Q3 Q4))).
-      + apply (built_keep _ _ _ _ _ _ (g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G1)); [ | exact BT ].
+      + eapply built_keep; [ exact (g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G1) | | exact BT ].
         intros z _ [I | (E & _)]; [ | exact (NOC E) ].
         assert (Q4 : Ob <> bdp) by exact (ne_sym ge _ _ _ _ Sob Sdp eq_refl). assert (Q2 : Ob <> bna) by exact (ne_sym ge _ _ _ _ Sob Sna eq_refl).
         assert (Q3 : Ob <> bsa) by exact (ne_sym ge _ _ _ _ Sob Ssa eq_refl). revert I. apply far_Fld. exact (conj ObP (conj Q2 (conj Q3 Q4))).
@@ -397,8 +397,8 @@ Proof.
     + eapply fr_impl; [ | exact Fl2 ]. intros b z _ I. right. intros Vv. exact (Lcn b z Vv I).
   - destruct (EL Ts) as (LS & _). pose proof (ApX0 (l_vP _ _ _ _ _ _ _ _ _ _ _ _ _ LS)) as ApX.
     right. split; [ exact Ts | exists n', a'; split; [ exact Ha' | split ] ].
-    2: { apply (built_keep _ _ _ _ _ _ Fl2); [ intros z _ I; unfold Lc in I; destruct I as [I | [I | I]]; congruence | ].
-         apply (built_keep _ _ _ _ _ _ Fz); [ | exact BT' ]. intros z Hz [(_ & Q) | (_ & Q)]; lia. }
+    2: { eapply built_keep; [ exact Fl2 | intros z _ I; unfold Lc in I; destruct I as [I | [I | I]]; congruence | ].
+         eapply built_keep; [ exact Fz | | exact BT' ]. intros z Hz [(_ & Q) | (_ & Q)]; lia. }
     pose proof (g_n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') as Gn1. pose proof (g_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') as Ga1.
     pose proof (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') as Ls1. destruct (P19 _ _ Ga1 Ha' Gn1) as (Q1 & Q2 & Hn3).
     assert (Fe : fr BX mm mf).

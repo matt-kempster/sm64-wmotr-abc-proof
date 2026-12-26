@@ -54,7 +54,7 @@ Definition vsmall (sh : Z -> Z) (nv s : Z) : Prop := forall i, 0 <= i < nv -> vs
 Definition built (m : mem) (c : Z -> Z) : Prop :=
   exists tb to, Mem.load Mint32 m Ob (oo + 80) = Some (Vptr tb to) /\ mat m Ob (oo + 540) (c 3) c.
 Lemma built_keep : forall F m m' c, fr F m m' -> (forall z, oo + 80 <= z < oo + 84 \/ oo + 540 <= z < oo + 604 -> ~ F Ob z) -> built m c -> built m' c.
-Proof.
+Proof using Type.
   intros F m m' c H N (tb & to & A & MA). exists tb, to. split.
   - apply (fr_keep _ _ _ _ _ _ _ H A). cbn [size_chunk]. intros i Hi. apply N. lia.
   - apply (mat_keep _ _ _ _ _ _ _ H MA). intros i Hi. apply N. lia.
