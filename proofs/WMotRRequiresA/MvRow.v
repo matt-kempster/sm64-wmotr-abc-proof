@@ -150,7 +150,7 @@ Proof.
   pose proof (resolve_pin_fd lp _ _ _ _ HLO Hd Hr) as ->.
   intros m t m' vr c Hok Hfw (-> & Hact & Hfr) Hok' Hc Hb Hev.
   destruct Hok as (Vm & _).
-  exact (kb_reshape _ _ _ _ (kb_rowT lp H12 bm Hbm _ _ _ (incl_refl _) tmpcx false tm_start False
+  exact (kb_reshape _ _ _ _ _ (kb_rowT lp H12 bm Hbm _ _ _ (incl_refl _) tmpcx false tm_start False
            (mv_kfinal lp H12 Hdma Hsq Hsqf j mg acn fK tmpcx false tm_nlt Hjs Hw Hg Hnl)
            (or_introl Hsb) m t m' vr c Vm Hfw Hc Hb Hact Hfr Hev)).
 Qed.
@@ -171,7 +171,7 @@ Proof.
     by (intros st; unfold mode_of_action, roll_prep; vm_compute; reflexivity).
   assert (Hnl : Int.repr 67110001 <> ACT_LEDGE_GRAB) by (vm_compute; discriminate).
   assert (Hsb : Int.eq (Int.repr 67110001) (Int.repr SB_ACT) = false) by (vm_compute; reflexivity).
-  exact (kb_reshape _ _ _ _ (kb_rowT lp H12 bm Hbm 67110001 fl_fn _ (incl_refl _) tmpcx false tm_start False
+  exact (kb_reshape _ _ _ _ _ (kb_rowT lp H12 bm Hbm 67110001 fl_fn _ (incl_refl _) tmpcx false tm_start False
            (mq_kfinal lp H12 Hdma Hsq Hsqf 67110001 fl_fn fl_check12 Hg Hnl)
            (or_introl Hsb) m t m' vr c Vm Hfw Hc Hb Hact Hfr Hev')).
 Qed.

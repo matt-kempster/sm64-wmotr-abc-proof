@@ -148,7 +148,7 @@ Theorem pole_rowT : forall m t m' vres c0,
   read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> fresh bm m ->
   eval_funcall function_entry2 G m (Internal fK) [Vptr bm Ptrofs.zero] t m' vres ->
-  (fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+  (MarioFoot.MF (globalenv lp) bm m m' /\ fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
   /\ (vres = Vint Int.zero \/ fresh bm m').
 Proof.
   intros m t m' vres c0 Vm (Ha & HW & Hmob & Hd & FW & UO & AW & LV) RC Hbud Hact Hfr EV.
@@ -648,8 +648,8 @@ Proof.
     by (intros NN1; change (e_blk E RM) with bm in RT; exact (fresh_ret_ns bm m m' vres acn Hact
                      ltac:(destruct Hpa as [E0 | [E0 | [E0 | [E0 | [E0 | [E0 | []]]]]]]; rewrite <- E0; reflexivity)
                      Hfr RT (CM WL_OFF Mint16signed ltac:(mem_tac)) (CM 2 Mint16unsigned ltac:(mem_tac)) NN1)).
-  enough (FWN : (fworld lp bm m' /\ floor_nn bm m') /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
-    by (destruct FWN as ((FW1 & NN1) & C2); exact (conj (conj FW1 C2) (FIN NN1))).
+  enough (FWN : (MarioFoot.MF G bm m m' /\ fworld lp bm m' /\ floor_nn bm m') /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+    by (destruct FWN as ((MK & FW1 & NN1) & C2); exact (conj (conj MK (conj FW1 C2)) (FIN NN1))).
   split; [| exists c2; split; [exact RC2 | apply Relation_Operators.rt_step; exact RM2]].
   assert (CO : forall o ch, In (RO, o, ch) (fk_same RM RO RLD) ->
              Mem.load ch m' bo (Ptrofs.unsigned oo + o) = Mem.load ch m bo (Ptrofs.unsigned oo + o)).
@@ -671,6 +671,19 @@ Proof.
     rewrite B1, B2. clear -Hs Hz D1 D3 O1 O2 O3 O5 O6 O7 O8 OL OK OP OSR OSRC OSMS OBS OFA ZO Nr DA2.
     r0t_cases Hs; subst sz; unfold E; eplT;
       first [left; congruence | right; rewrite ?ZO; unfold SZ_OBJECT in *; lia | congruence]. }
+  (* what MarioFoot.MF names *)
+  split; [apply (MarioFoot.mf_off G bm Hbm m m' _ (conj Hgn (conj (ex_intro _ _ FWF) FD)) FWF LV NBm OFF OBJ);
+    [ destruct RC2 as (A2 & _); change (e_blk E RM) with bm in A2;
+      destruct (in_dec Z.eq_dec (Int.unsigned (c_action c2)) POLE_ACTS3) as [H3 | H3];
+      [ destruct (Hk H3) as (U1 & _); unfold E in U1; eplT_in U1;
+        exact (MarioFoot.us_used bm m m' _ Hact (or_intror acnT_pole) U1 (CM 136 Mint32 ltac:(mem_tac)))
+      | apply (MarioFoot.us_act bm m m' (c_action c2) A2);
+        intros Hu; apply H3; unfold POLE_OUT in Hout; apply in_app_or in Hout as [Ho | Ho]; [exact Ho |];
+        exfalso; unfold used_acts, pole_acts, ACT_IN_CANNON_Z in Hu; cbn in Ho; clear - Ho Hu; cbn in Ho, Hu; lia ]
+      | exact (CM 136 Mint32 ltac:(mem_tac))
+      | exact (CO NUMCOLL_OFF Mint16signed ltac:(mem_tac))
+      | apply MarioFoot.coll4; apply CO; mem_tac
+      | exact (CO 504 Mfloat32 ltac:(mem_tac)) ] |].
   (* the region list, through E' *)
   assert (RL' : map (den G m E') (wargs (R0T G)) = RL1 ++ [Some (Vptr bo uo)]).
   { rewrite <- RL. eapply map_den_ext; [| exact X].

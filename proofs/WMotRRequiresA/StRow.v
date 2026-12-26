@@ -245,7 +245,7 @@ Proof.
   intros m t m' vr c Hok Hfw (-> & Hact & Hfr & _ & Hq) Hok' Hc Hb Hev.
   destruct Hok as (Vm & _).
   assert (Hj : forall js0, Some js = Some js0 -> jhelp_ok js0) by (intros js0 E; injection E as <-; exact Hjs).
-  exact (kb_reshape _ _ _ _ (kb_rowTP lp H12 bm Hbm _ _ _ (incl_refl _) dpcx false dep0 dp_start False
+  exact (kb_reshape _ _ _ _ _ (kb_rowTP lp H12 bm Hbm _ _ _ (incl_refl _) dpcx false dep0 dp_start False
            (mv_kfinal lp H12 Hdma Hsq Hsqf (Some js) mg acn fK dpcx false dp_nlt Hj Hw Hg Hnl)
            (or_introl Hsb) m t m' vr c Vm Hfw Hc Hb Hact Hfr (Hq eq_refl) Hev)).
 Qed.

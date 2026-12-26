@@ -157,7 +157,7 @@ Theorem ledge_row : forall m t m' vres c0,
   read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> fresh bm m ->
   eval_funcall function_entry2 G m (Internal fK) [Vptr bm Ptrofs.zero] t m' vres ->
-  (fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+  (MarioFoot.MF (globalenv lp) bm m m' /\ fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
   /\ (vres = Vint Int.zero \/ fresh bm m').
 Proof.
   intros m t m' vres c0 Vm (Ha & HW & Hmob & Hd & FW & _ & AW & LV) RC Hbud Hact Hfr EV.
@@ -432,8 +432,8 @@ Proof.
   { intros NN1. change (e_blk E RM) with bm in RT. destruct RT as [RT | LG].
       - exact (fresh_ret_ns bm m m' vres acn Hact Hns Hfr RT (CM WL_OFF Mint16signed ltac:(mem_tac)) (CM 2 Mint16unsigned ltac:(mem_tac)) NN1).
       - right. exact (letgo_fresh bm m m' acn Hact Hns Hfr LG (CM WL_OFF Mint16signed ltac:(mem_tac)) (CM 2 Mint16unsigned ltac:(mem_tac)) NN1). }
-  enough (FWN : (fworld lp bm m' /\ floor_nn bm m') /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
-    by (destruct FWN as ((FW1 & NN1) & C2); exact (conj (conj FW1 C2) (FIN NN1))).
+  enough (FWN : (MarioFoot.MF G bm m m' /\ fworld lp bm m' /\ floor_nn bm m') /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+    by (destruct FWN as ((MK & FW1 & NN1) & C2); exact (conj (conj MK (conj FW1 C2)) (FIN NN1))).
   split; [| exists c2; exact (conj RC2 MV)].
   assert (CO : forall o ch, In (RO, o, ch) (fk_same RM RO RLD) ->
              Mem.load ch m' bo (Ptrofs.unsigned oo + o) = Mem.load ch m bo (Ptrofs.unsigned oo + o)).
@@ -457,6 +457,13 @@ Proof.
       [(-> & _) | [(-> & ->) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | (-> & _)]]]]]]]]]]]]]]]];
       unfold E; cbn [Eff e_blk e_base]; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA];
       first [left; congruence | right; rewrite ZO; lia]. }
+  (* what MarioFoot.MF names *)
+  split; [apply (MarioFoot.mf_off G bm Hbm m m' _ (conj Hgn (conj (ex_intro _ _ FWF) FD)) FWF LV NBm OFF OBJ);
+    [ destruct KA as (a & La' & _ & Nu); exact (MarioFoot.us_act bm m m' a La' Nu)
+      | exact (CM 136 Mint32 ltac:(mem_tac))
+      | exact (CO NUMCOLL_OFF Mint16signed ltac:(mem_tac))
+      | apply MarioFoot.coll4; apply CO; mem_tac
+      | exact (CO 504 Mfloat32 ltac:(mem_tac)) ] |].
   (* the region list, through E' *)
   assert (RL' : map (den G m E') (wargs (R0F G)) = RL0).
   { rewrite <- RL. eapply map_den_ext; [| exact X].
@@ -637,7 +644,7 @@ Qed.
 End LEDGEROW.
 
 (* ---- the two ledge cases of the automatic dispatcher ---- *)
-Lemma rs3 : forall A B C : Prop, (A /\ B) /\ C -> A /\ B /\ C.
+Lemma rs3 : forall A B C D : Prop, (A /\ B /\ D) /\ C -> A /\ B /\ D /\ C.
 Proof. tauto. Qed.
 
 Lemma dm_lg :(prog_defmap AUT.prog) ! AUT._act_ledge_grab = Some (Gfun (Internal AUT.f_act_ledge_grab)).
@@ -715,7 +722,7 @@ Proof.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_aut lp H12) dm_lg Hr) as ->.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
-    exact (rs3 _ _ _ (ledge_row lp H12 bm Hbm _ _
+    exact (rs3 _ _ _ _ (ledge_row lp H12 bm Hbm _ _
              (ledge_lfinal lp H12 Hdma _ _ lgcheck12 (in_ledge_in 134218571 eq_refl)) eq_refl
              m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
   destruct (Pos.eq_dec f AUT._act_ledge_climb_down) as [-> | Hne4].
@@ -723,7 +730,7 @@ Proof.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_aut lp H12) dm_lcd Hr) as ->.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
-    exact (rs3 _ _ _ (ledge_row lp H12 bm Hbm _ _
+    exact (rs3 _ _ _ _ (ledge_row lp H12 bm Hbm _ _
              (ledge_lfinal lp H12 Hdma _ _ lcdcheck12 (in_ledge_in 1358 eq_refl)) eq_refl
              m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
   exact (Hrest n f fd v Hin Hne1 Hne2 Hne0 Hne3 Hne4 Hr).
@@ -752,10 +759,10 @@ Proof.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
     destruct (lcs_label n Hin) as [-> | ->].
-    - exact (rs3 _ _ _ (ledge_row lp H12 bm Hbm _ _
+    - exact (rs3 _ _ _ _ (ledge_row lp H12 bm Hbm _ _
                (ledge_lfinal lp H12 Hdma _ _ lcslow1check12 (in_ledge_in 1356 eq_refl)) eq_refl
                m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)).
-    - exact (rs3 _ _ _ (ledge_row lp H12 bm Hbm _ _
+    - exact (rs3 _ _ _ _ (ledge_row lp H12 bm Hbm _ _
                (ledge_lfinal lp H12 Hdma _ _ lcslow2check12 (in_ledge_in 1357 eq_refl)) eq_refl
                m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
   destruct (Pos.eq_dec f AUT._act_ledge_climb_fast) as [-> | Hne6].
@@ -763,7 +770,7 @@ Proof.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_aut lp H12) dm_lcf Hr) as ->.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
-    exact (rs3 _ _ _ (ledge_row lp H12 bm Hbm _ _
+    exact (rs3 _ _ _ _ (ledge_row lp H12 bm Hbm _ _
              (ledge_lfinal lp H12 Hdma _ _ lcfastcheck12 (in_ledge_in 1359 eq_refl)) eq_refl
              m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
   exact (Hrest n f fd v Hin Hne1 Hne2 Hne0 Hne3 Hne4 Hne5 Hne6 Hr).

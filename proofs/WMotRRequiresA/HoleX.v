@@ -332,6 +332,29 @@ Section HX.
       ozx b z (size_chunk ch) -> Mem.load ch m' b z = Mem.load ch m b z.
     Hypothesis CLK : forall gp, closed_by gp m -> syms_mapped ge gp -> gp bm <> None ->
       exists gp', (forall b, gp b <> None -> gp' b <> None) /\ closed_by gp' m' /\ syms_mapped ge gp'.
+    (* what MarioFoot.MF names is kept, when XG has none of it (sObjectCutscene kept, or CUTSCENE_READ_MESSAGE) *)
+    Theorem hx_MF : ffw ge bm m -> lvl_w ge m -> MarioFoot.mf_free XG = true ->
+      (existsb (Pos.eqb camera._sObjectCutscene) XG = false
+       \/ forall b, Genv.find_symbol ge camera._sObjectCutscene = Some b ->
+            Mem.load Mint8unsigned m' b 0 = Mem.load Mint8unsigned m b 0
+            \/ Mem.load Mint8unsigned m' b 0 = Some (Vint MarioFoot.READ_MESSAGE)) ->
+      MarioFoot.MF ge bm m m'.
+    Proof.
+      intros Hf HL FR HC.
+      assert (BM : forall ch z, hzi z (size_chunk ch) -> Mem.load ch m' bm z = Mem.load ch m bm z).
+      { intros ch z H. apply (LD ch bm z); [| right; exact H | left; exact NBO].
+        apply (nchg_safe _ _ Hbm); [vm_compute; reflexivity | | vm_compute; reflexivity].
+        apply existsb_exists. exists level_update._gMarioStates. split; [left; reflexivity | apply Pos.eqb_refl]. }
+      apply (MarioFoot.mf_hole ge bm Hbm m m' ob oo0 (XIDS ++ XG) Hf HL NB OBJ).
+      - unfold MarioFoot.mf_free in *. rewrite forallb_app, FR. vm_compute. reflexivity.
+      - destruct HC as [HC | HC]; [left | right; exact HC]. rewrite existsb_app, HC. vm_compute. reflexivity.
+      - intros ch b z N Nb O. apply LD; [| left; exact Nb |].
+        + intros [(id & I & S) | (id & I & S)]; exact (N id (in_or_app _ _ _ ltac:(tauto)) S).
+        + destruct O as [O | O]; [left; exact O | right]. unfold ohz. unfold MarioFoot.ocell in O. lia.
+      - apply BM. unfold MARIOOBJ_OFF. hsi.
+      - apply MarioFoot.us_keep. intros o Ho. apply BM. unfold MARIOOBJ_OFF, USED_OFF in Ho.
+        destruct Ho as [-> | [-> | ->]]; hsi.
+    Qed.
     (* Mario's hitboxHeight (bytes 508..511, inside the hole) after: 100.0f
        or 160.0f (FfWorld.ff_HH) *)
     Hypothesis HHX : ffw_hh m' ob oo0.

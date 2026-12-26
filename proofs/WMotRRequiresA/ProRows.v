@@ -1018,6 +1018,27 @@ Section PR.
       split; [exact (hole_ffw Hf) |]. split; [exact (hole_used Hf Hu) |].
       split; [exact (hole_anim_w Hf Haw) |]. exact (hole_lvl Hf Haw Hl).
     Qed.
+
+    (* what MarioFoot.MF names is kept *)
+    Lemma hole_MF : ffw ge bm m -> lvl_w ge m -> Genv.find_symbol ge level_update._gMarioStates = Some bm ->
+      MarioFoot.MF ge bm m m'.
+    Proof.
+      intros Hf HL Hbm1. pose proof Hf as (_ & (d & F) & _). pose proof (ff_Lo _ _ _ _ F) as Lo1.
+      assert (BM : forall ch z, hz z (size_chunk ch) -> Mem.load ch m' bm z = Mem.load ch m bm z)
+        by (intros ch z H; exact (LD ch bm z NBR NBRC (or_intror H) (or_introl NBO))).
+      apply (MarioFoot.mf_hole ge bm Hbm1 m m' _ _ XIDS Hf HL NB Lo1).
+      - vm_compute. reflexivity.
+      - left. vm_compute. reflexivity.
+      - intros ch b z N Nb O.
+        assert (N1 : b <> bsr) by (intros ->; destruct SR0 as (id & I & S); exact (N id I S)).
+        assert (N2 : b <> bsrc) by (intros ->; destruct SRC0 as (id & I & S); exact (N id I S)).
+        apply (LD ch b z N1 N2 (or_introl Nb)). destruct OBJ as [-> | (oo' & Hl & ->)]; [left; exact N1 |].
+        change FFW_OBJ with MARIOOBJ_OFF in Lo1. rewrite Hl in Lo1. injection Lo1 as E1 E2. rewrite <- E1, <- E2 in O.
+        destruct O as [O | O]; [left; exact O | right]. unfold MarioFoot.ocell in O. lia.
+      - apply BM. unfold MARIOOBJ_OFF. hside.
+      - apply MarioFoot.us_keep. intros o Ho. apply BM. unfold MARIOOBJ_OFF, USED_OFF in Ho.
+        destruct Ho as [-> | [-> | ->]]; hside.
+    Qed.
   End HOLE.
 
   (* the two-block hole (no object hole): ob := bsr *)
@@ -1046,6 +1067,9 @@ Section PR.
     Proof. intros c Hf Hc. eapply hole_cells with (m := m) (m' := m') (bsr := bsr) (bsrc := bsrc) (ob := bsr) (oz := 0) (ow := 44) (wl := 12); h2. Qed.
     Lemma hole2_fresh : fresh bm m -> fresh bm m'.
     Proof. intros Hfr. eapply hole_fresh with (m := m) (m' := m') (bsr := bsr) (bsrc := bsrc) (ob := bsr) (oz := 0) (ow := 44) (wl := 12); h2. Qed.
+    Lemma hole2_MF : ffw ge bm m -> lvl_w ge m -> Genv.find_symbol ge level_update._gMarioStates = Some bm ->
+      MarioFoot.MF ge bm m m'.
+    Proof. intros A B C. eapply hole_MF with (m := m) (m' := m') (bsr := bsr) (bsrc := bsrc) (ob := bsr) (oz := 0) (ow := 44) (wl := 12); h2. Qed.
   End HOLE2.
 
   (* the walk's store: m->flags *)
@@ -1179,6 +1203,7 @@ Section PR.
     assert (XR : xsym bsr) by (exists AX._sSoundRequests; split; [left; reflexivity | exact SR]).
     assert (XRC : xsym bsrc) by (exists AX._sSoundRequestCount; split; [right; left; reflexivity | exact SRC]).
     assert (NBle : Ple (Mem.nextblock m) (Mem.nextblock m')) by (rewrite NB; apply Ple_refl).
+    split; [eapply hole2_MF with (bsr := bsr) (bsrc := bsrc); solve [eassumption | exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hw)))))))] |].
     split; [eapply hole2_fworld with (bsr := bsr) (bsrc := bsrc); eassumption |].
     split; [exists c; split; [eapply hole2_cells with (bsr := bsr) (bsrc := bsrc); eassumption | apply rt_refl] |].
     eapply hole2_fresh with (bsr := bsr) (bsrc := bsrc); eassumption.

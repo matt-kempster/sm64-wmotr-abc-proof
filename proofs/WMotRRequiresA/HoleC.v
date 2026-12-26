@@ -24,7 +24,7 @@ Import ListNotations.
 Local Open Scope Z_scope.
 
 (* every global a world fact reads *)
-Definition rd_ids : list ident := HoleX.safe_ids ++ aud_ls_ids.
+Definition rd_ids : list ident := HoleX.safe_ids ++ aud_ls_ids ++ MarioFoot.mf_ids.
 Definition xg_strict (XG : list ident) : bool := forallb (fun id => negb (existsb (Pos.eqb id) rd_ids)) XG.
 
 Lemma in_rd : forall id, In id rd_ids -> existsb (Pos.eqb id) rd_ids = true.
@@ -34,7 +34,9 @@ Proof. intros id H. unfold rd_ids, HoleX.safe_ids. rewrite !in_app_iff. tauto. Q
 Lemma rd_cam : forall id, In id cam_ids -> In id rd_ids.
 Proof. intros id H. unfold rd_ids, HoleX.safe_ids. rewrite !in_app_iff. tauto. Qed.
 Lemma rd_aud : forall id, In id aud_ls_ids -> In id rd_ids.
-Proof. intros id H. unfold rd_ids. rewrite in_app_iff. tauto. Qed.
+Proof. intros id H. unfold rd_ids. rewrite !in_app_iff. tauto. Qed.
+Lemma rd_mf : forall id, In id MarioFoot.mf_ids -> In id rd_ids.
+Proof. intros id H. unfold rd_ids. rewrite !in_app_iff. tauto. Qed.
 
 Section HC.
   Variable lp : Clight.program.
@@ -322,10 +324,11 @@ Section HC.
     fworld lp bm m' /\ pool_w ge bm m'
     /\ (forall ch z, Mem.load ch m' bm z = Mem.load ch m bm z)
     /\ (forall c, read_cells bm m c -> read_cells bm m' c)
-    /\ (fresh bm m -> fresh bm m').
+    /\ (fresh bm m -> fresh bm m')
+    /\ MarioFoot.MF ge bm m m'.
   Proof.
     intros (Ha & Hw & Hmo & Hd & Hf & Hu & Haw & Hl). pose proof (lvl_w_cam ge m Hl) as CW. pose proof (LM CW) as KM.
-    split; [| split; [exact (hc_pool CW Hf) | split; [exact KM | split]]].
+    split; [| split; [exact (hc_pool CW Hf) | split; [exact KM | split; [| split]]]].
     - split; [intros v Hl'; apply Ha; rewrite KM in Hl'; exact Hl' |].
       split; [exact (hc_world CW Hf Hw) |]. split; [exact (hc_mobj CW Hf Hmo) |].
       split; [rewrite (hc_adown CW Hf); exact Hd |]. split; [exact (hc_ffw CW Hf) |].
@@ -338,5 +341,17 @@ Section HC.
       + intros y fh L1 L2. rewrite KM in L1, L2. destruct (Ffl y fh L1 L2) as (FA & FB). split; [exact FA |]. rewrite KM. exact FB.
       + exact (inputs_ok_keep bm m m' (KM _ _) (KM _ _) Fin).
       + exact (floor_nn_keep bm m m' (KM _ _) Fnn).
+    - pose proof Hf as (_ & (d & F) & _).
+      apply (MarioFoot.mf_reg ge bm m m' _ _ _ _ (rgs_Wff CW _ _ (ff_W _ _ _ _ F)) (rgs_keep CW _) NB (ff_Lo _ _ _ _ F)).
+      + exact KM.
+      + exact (LO CW _ (ff_Spool _ _ _ _ F)).
+      + intros id b ch z I S. exact (LG CW id b S (in_rd _ (rd_mf _ I)) ch z).
+      + intros b S. exact (LG CW _ b S ltac:(vm_compute; reflexivity) _ _).
+      + intros bc b o S L. destruct (MarioFoot.cam_dyn ge m bc b o Hl S L) as (_ & P).
+        apply LD; [exact (HoleX.xg_dyn lp XG b P) |].
+        destruct CW as (_ & _ & (PIN & _) & _). destruct (PIN bc S b o L) as (ga & bad & o1 & Sg & Lg & Lc).
+        destruct CMB as (ga' & bad' & o1' & Sg' & Lg' & Lc').
+        rewrite Sg in Sg'. injection Sg' as <-. rewrite Lg in Lg'. injection Lg' as <- <-. rewrite Lc in Lc'. injection Lc' as _ <-.
+        right. right. lia.
   Qed.
 End HC.

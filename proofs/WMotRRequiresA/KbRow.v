@@ -163,7 +163,7 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma dm_fkb : (prog_defmap AIR.prog) ! AIR._act_forward_air_kb = Some (Gfun (Internal AIR.f_act_forward_air_kb)).
 Proof. vm_compute. reflexivity. Qed.
 
-Lemma kb_reshape : forall A B C D : Prop, (A /\ B) /\ C /\ D -> A /\ B /\ C.
+Lemma kb_reshape : forall A B C D E : Prop, (A /\ B /\ E) /\ C /\ D -> A /\ B /\ E /\ C.
 Proof. tauto. Qed.
 
 (* MvKeep.kfinalV for any run (a call, or one statement of a handler: StCut)
@@ -337,7 +337,7 @@ Theorem kb_rowR : forall m m' vres c0,
   read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> fresh bm m -> PX m ->
   Run (Vptr bm Ptrofs.zero) m m' vres ->
-  (fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+  (MarioFoot.MF (globalenv lp) bm m m' /\ fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
   /\ (floor_nn bm m' /\ Mem.load Mint16signed m' bm WL_OFF = Mem.load Mint16signed m bm WL_OFF
       /\ Mem.load Mint16unsigned m' bm 2 = Mem.load Mint16unsigned m bm 2
       /\ Mem.load Mfloat32 m' bm QSD_OFF = Mem.load Mfloat32 m bm QSD_OFF /\ Post bm m m' vres)
@@ -629,8 +629,8 @@ Proof.
     intros z Hz. destruct Hz as [-> | ->];
       [ pose proof (BX1 Bx RM 60 Mfloat32 ltac:(cbn; auto)) as H | pose proof (BX1 Bx RM 68 Mfloat32 ltac:(cbn; auto)) as H ];
       rewrite EM1, EM2 in H; exact (xboxo_box _ _ _ EB H). }
-  enough (FWN : (fworld lp bm m' /\ floor_nn bm m') /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
-    by (destruct FWN as ((FW1 & NN1) & C2); exact (conj (conj FW1 C2) (conj (conj NN1 (conj (CM WL_OFF Mint16signed ltac:(mem_tac)) (conj (CM 2 Mint16unsigned ltac:(mem_tac)) (conj (CM QSD_OFF Mfloat32 ltac:(mem_tac)) RT)))) PBX))).
+  enough (FWN : (MarioFoot.MF G bm m m' /\ fworld lp bm m' /\ floor_nn bm m') /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+    by (destruct FWN as ((MK & FW1 & NN1) & C2); exact (conj (conj MK (conj FW1 C2)) (conj (conj NN1 (conj (CM WL_OFF Mint16signed ltac:(mem_tac)) (conj (CM 2 Mint16unsigned ltac:(mem_tac)) (conj (CM QSD_OFF Mfloat32 ltac:(mem_tac)) RT)))) PBX))).
   split; [| exists c2; exact (conj RC2 MV)].
   assert (CO : forall o ch, In (RO, o, ch) (fk_sameT RM RO RLD) ->
              Mem.load ch m' bo (Ptrofs.unsigned oo + o) = Mem.load ch m bo (Ptrofs.unsigned oo + o)).
@@ -654,6 +654,13 @@ Proof.
       [(-> & _) | [(-> & ->) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | (-> & _)]]]]]]]]]]]]]]]];
       unfold E; cbn [Eff e_blk e_base]; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA];
       first [left; congruence | right; rewrite ZO; lia]. }
+  (* what MarioFoot.MF names *)
+  split; [apply (MarioFoot.mf_off G bm Hbm m m' _ (conj Hgn (conj (ex_intro _ _ FWF) FD)) FWF LV NBm OFF OBJ);
+    [ destruct KA as (a & La' & _ & Nu); exact (MarioFoot.us_act bm m m' a La' Nu)
+      | exact (CM 136 Mint32 ltac:(mem_tac))
+      | exact (CO NUMCOLL_OFF Mint16signed ltac:(mem_tac))
+      | apply MarioFoot.coll4; apply CO; mem_tac
+      | exact (CO 504 Mfloat32 ltac:(mem_tac)) ] |].
   (* the region list, through E' *)
   assert (RL' : map (den G m E') (wargs (R0F G)) = RL0).
   { rewrite <- RL. eapply map_den_ext; [| exact X].
@@ -868,7 +875,7 @@ Theorem kb_rowTP : forall lp (H12 : linked12 lp) bm
   read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> fresh bm m -> PX m ->
   eval_funcall function_entry2 (globalenv lp) m (Internal fK) [Vptr bm Ptrofs.zero] t m' vres ->
-  (fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+  (MarioFoot.MF (globalenv lp) bm m m' /\ fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
   /\ (stv st vres = Vint Int.zero \/ fresh bm m')
   /\ (bx -> pos_box bm m -> pos_box bm m').
 Proof.
@@ -919,7 +926,7 @@ Theorem kb_rowT : forall lp (H12 : linked12 lp) bm
   read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> fresh bm m ->
   eval_funcall function_entry2 (globalenv lp) m (Internal fK) [Vptr bm Ptrofs.zero] t m' vres ->
-  (fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+  (MarioFoot.MF (globalenv lp) bm m m' /\ fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
   /\ (stv st vres = Vint Int.zero \/ fresh bm m')
   /\ (bx -> pos_box bm m -> pos_box bm m').
 Proof.
@@ -968,21 +975,21 @@ Proof.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_air lp H12) dm_sb Hr) as ->.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
-    exact (kb_reshape _ _ _ _ (kb_row lp H12 bm Hbm _ _ (kb_kfinal lp H12 Hdma Hsq Hsqf _ _ sbcheck12 eq_refl)
+    exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (kb_kfinal lp H12 Hdma Hsq Hsqf _ _ sbcheck12 eq_refl)
              (or_intror (kb_kret0 lp H12 Hdma Hsq Hsqf _ _ sb0check12)) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
   destruct (Pos.eq_dec f AIR._act_backward_air_kb) as [-> | Hne3].
   { pose proof (bkb_label n Hin) as ->.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_air lp H12) dm_bkb Hr) as ->.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
-    exact (kb_reshape _ _ _ _ (kb_row lp H12 bm Hbm _ _ (kb_kfinal lp H12 Hdma Hsq Hsqf _ _ bkbcheck12 eq_refl)
+    exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (kb_kfinal lp H12 Hdma Hsq Hsqf _ _ bkbcheck12 eq_refl)
              (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
   destruct (Pos.eq_dec f AIR._act_forward_air_kb) as [-> | Hne4].
   { pose proof (fkb_label n Hin) as ->.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_air lp H12) dm_fkb Hr) as ->.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
-    exact (kb_reshape _ _ _ _ (kb_row lp H12 bm Hbm _ _ (kb_kfinal lp H12 Hdma Hsq Hsqf _ _ fkbcheck12 eq_refl)
+    exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (kb_kfinal lp H12 Hdma Hsq Hsqf _ _ fkbcheck12 eq_refl)
              (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
   exact (Hrest n f fd v Hin Hne Hne1 Hne2 Hne3 Hne4 Hr).
 Qed.
@@ -1007,7 +1014,7 @@ Proof.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_air lp H12) dm_gp Hr) as ->.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
-    exact (kb_reshape _ _ _ _ (kb_row lp H12 bm Hbm _ _ (gp_kfinal lp H12 Hdma Hsq Hsqf)
+    exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (gp_kfinal lp H12 Hdma Hsq Hsqf)
              (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
   exact (Hrest n f fd v Hin Hne Hne1 Hne2 Hne3 Hne4 Hne5 Hr).
 Qed.
@@ -1032,7 +1039,7 @@ Proof.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_air lp H12) dm_dv Hr) as ->.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
-    exact (kb_reshape _ _ _ _ (kb_row lp H12 bm Hbm _ _ (kb_kfinal lp H12 Hdma Hsq Hsqf _ _ dvcheck12 eq_refl)
+    exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (kb_kfinal lp H12 Hdma Hsq Hsqf _ _ dvcheck12 eq_refl)
              (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
   exact (Hrest n f fd v Hin Hne Hne1 Hne2 Hne3 Hne4 Hne5 Hne6 Hr).
 Qed.
@@ -1057,14 +1064,14 @@ Proof.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_air lp H12) dm_fr Hr) as ->.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
-    exact (kb_reshape _ _ _ _ (kb_row lp H12 bm Hbm _ _ (rl_kfinal_all lp H12 Hdma Hsq Hsqf _ _ rlfcheck12)
+    exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (rl_kfinal_all lp H12 Hdma Hsq Hsqf _ _ rlfcheck12)
              (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
   destruct (Pos.eq_dec f AIR._act_backward_rollout) as [-> | Hne8].
   { pose proof (br_label n Hin) as ->.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_air lp H12) dm_br Hr) as ->.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
-    exact (kb_reshape _ _ _ _ (kb_row lp H12 bm Hbm _ _ (rl_kfinal_all lp H12 Hdma Hsq Hsqf _ _ rlbcheck12)
+    exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (rl_kfinal_all lp H12 Hdma Hsq Hsqf _ _ rlbcheck12)
              (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
   exact (Hrest n f fd v Hin Hne Hne1 Hne2 Hne3 Hne4 Hne5 Hne6 Hne7 Hne8 Hr).
 Qed.
@@ -1092,7 +1099,7 @@ Proof.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_air lp H12) dm_bsa Hr) as ->.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
-    exact (kb_reshape _ _ _ _ (kb_row lp H12 bm Hbm _ _ (bs_kfinal_all lp H12 Hdma Hsq Hsqf _ bscheck12)
+    exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (bs_kfinal_all lp H12 Hdma Hsq Hsqf _ bscheck12)
              (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
   exact (Hrest n f fd v Hin Hne Hne1 Hne2 Hne3 Hne4 Hne5 Hne6 Hne7 Hne8 Hne9 Hr).
 Qed.
@@ -1109,7 +1116,7 @@ Proof.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_air lp H12) dm_sk Hr) as ->.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
-    exact (kb_reshape _ _ _ _ (kb_row lp H12 bm Hbm _ _ (sk_kfinal_all lp H12 Hdma Hsq Hsqf _ skcheck12)
+    exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (sk_kfinal_all lp H12 Hdma Hsq Hsqf _ skcheck12)
              (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
   exfalso. pose proof (air_case_fns_in n f Hin) as I. unfold air_case_fns in I.
   repeat (destruct I as [I | I]; [symmetry in I; contradiction |]). exact I.

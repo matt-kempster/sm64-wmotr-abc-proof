@@ -20,6 +20,7 @@ From Coq Require Import ZArith Reals List Lia Lra Bool.
 From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Ctypes Cop Clight.
 From SM64.Proofs Require Import Interp.SymExec2 HeightInvariant HeightMoveCatalog WMotRLevel.
 From SM64.Proofs.WMotRRequiresA Require Import FloorHeight AirMatch FfClass WMotRWorld PoleClass PoleSound.
+From SM64.Proofs.WMotRRequiresA Require MarioFoot.
 Import ListNotations.
 
 Local Open Scope R_scope.
@@ -32,7 +33,9 @@ Local Notation ic := (init_cell kv).
 (* the cells the cannon's outcome must leave as they were *)
 Definition cannon_cells : list (positive * Z * memory_chunk) :=
   [(rM, USED_OFF, Mint32); (rU, O_POSY, Mfloat32); (rU, O_INTERACT_TYPE, Mint32);
-   (rU, HITBOX_DOWN_OFF, Mfloat32); (rU, HITBOX_H_OFF, Mfloat32)].
+   (rU, HITBOX_DOWN_OFF, Mfloat32); (rU, HITBOX_H_OFF, Mfloat32)]
+  (* and what MarioFoot.MF keeps of a pool slot *)
+  ++ map (fun x : Z * memory_chunk => (rU, fst x, snd x)) MarioFoot.mf_cells.
 
 Definition cannon_keep (g : gst) : bool :=
   forallb (fun k : positive * Z * memory_chunk => let '(r, o, ch) := k in

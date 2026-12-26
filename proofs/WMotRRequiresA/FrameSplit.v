@@ -40,7 +40,7 @@ From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMo
   NoAActions FrameCalls.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld.
 From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep.
-From SM64.Proofs.WMotRRequiresA Require Import CollSlots.
+From SM64.Proofs.WMotRRequiresA Require Import CollSlots MarioFoot.
 From SM64.Proofs Require Import Generic.ClosedMem.
 Import ListNotations.
 
@@ -615,20 +615,40 @@ Section FrameSplit.
        play_infinite_stairs_music out of the audio code (ProRows) *)
     /\ lvl_w ge m.
 
-  Notation MC := (MoveChain wmotr_floor wmotr_pole wmotr_cannon).
+  Lemma fworld_bm : forall m, fworld m -> Genv.find_symbol ge level_update._gMarioStates = Some bm.
+  Proof.
+    intros m (_ & _ & _ & _ & _ & _ & (ab & bga & bauc & btab & otab & bt & ot & mb & mo & B & _) & _).
+    pose proof B as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _
+                     & _ & _ & _ & _ & _ & _ & _ & _ & Hbm0). exact Hbm0.
+  Qed.
 
-  (* the frame's state relative to its start cells c0 *)
-  Definition FS (c0 : cells) (m : mem) : Prop :=
-    mem_ok m /\ fworld m /\ exists c, read_cells bm m c /\ MC c0 c.
+  Notation MC := (MoveChain wmotr_floor wmotr_pole wmotr_cannon).
+  Implicit Types c0 : start.
+
+  (* the frame's state relative to its start: the start cells, and the
+     start memory's kept part (MarioFoot.MF, 2026-12-26) *)
+  Definition FS (c0 : start) (m : mem) : Prop :=
+    mem_ok m /\ fworld m /\ exists c, read_cells bm m c /\ MC c0 c /\ MF ge bm (st_m c0) m.
+
+  Lemma FS_start : forall c m, mem_ok m -> fworld m -> read_cells bm m c -> FS (Build_start c m) m.
+  Proof.
+    intros c m A B C. exact (conj A (conj B (ex_intro _ c (conj C (conj (rt_refl _ _ c) (MF_refl ge bm m)))))).
+  Qed.
+  Lemma FS_out : forall c m m', FS (Build_start c m) m' ->
+    MF ge bm m m' /\ fworld m' /\ exists c', read_cells bm m' c' /\ MC c c'.
+  Proof.
+    intros c m m' (_ & B & c' & C & D & E). exact (conj E (conj B (ex_intro _ c' (conj C D)))).
+  Qed.
 
   (* ---- THE ROW SHAPE: one call keeps the frame world and moves the cells
-     by a MoveChain.  It may assume GOAL 1's mem_ok before and after. ---- *)
+     by a MoveChain, and keeps what MarioFoot.MF names.  It may assume
+     GOAL 1's mem_ok before and after. ---- *)
   Definition seg_ok (fd : Clight.fundef) (vargs : list val) (pre : mem -> Prop) : Prop :=
     forall m t m' vr c,
       mem_ok m -> fworld m -> pre m -> mem_ok m' ->
       read_cells bm m c -> budget_ok c ->
       eval_funcall function_entry2 ge m fd vargs t m' vr ->
-      fworld m' /\ exists c', read_cells bm m' c' /\ MC c c'.
+      MF ge bm m m' /\ fworld m' /\ exists c', read_cells bm m' c' /\ MC c c'.
 
   (* the row shape with a postcondition on the memory after and the
      returned value (FrameStage: the dispatch's floor refresh) *)
@@ -638,12 +658,12 @@ Section FrameSplit.
       mem_ok m -> fworld m -> pre m -> mem_ok m' ->
       read_cells bm m c -> budget_ok c ->
       eval_funcall function_entry2 ge m fd vargs t m' vr ->
-      fworld m' /\ (exists c', read_cells bm m' c' /\ MC c c') /\ post m' vr.
+      MF ge bm m m' /\ fworld m' /\ (exists c', read_cells bm m' c' /\ MC c c') /\ post m' vr.
 
   Lemma seg_okR_ok : forall fd vargs pre post, seg_okR fd vargs pre post -> seg_ok fd vargs pre.
   Proof.
     intros fd vargs pre post H m t m' vr c A B C D E F G.
-    destruct (H m t m' vr c A B C D E F G) as (X & Y & _). exact (conj X Y).
+    destruct (H m t m' vr c A B C D E F G) as (K & X & Y & _). exact (conj K (conj X Y)).
   Qed.
 
   (* the argument of an `f(gMarioState)` call is the global's value *)
@@ -700,14 +720,14 @@ Section FrameSplit.
   Qed.
 
   Lemma chain_step : forall c0 m m' (Hstep : forall c, read_cells bm m c -> budget_ok c ->
-                         fworld m' /\ exists c', read_cells bm m' c' /\ MC c c'),
+                         MF ge bm m m' /\ fworld m' /\ exists c', read_cells bm m' c' /\ MC c c'),
     budget_ok c0 -> FS c0 m -> mem_ok m' -> FS c0 m'.
   Proof.
-    intros c0 m m' Hstep Hb (Hok & Hw & c & Hc & Hmc) Hok'.
+    intros c0 m m' Hstep Hb (Hok & Hw & c & Hc & Hmc & K0) Hok'.
     pose proof (chain_keeps_budget wmotr_floor wmotr_gap_proved wmotr_pole wmotr_poles_proved
                   wmotr_cannon wmotr_cannons_proved c0 c Hb Hmc) as Hbc.
-    destruct (Hstep c Hc Hbc) as (Hw' & c' & Hc' & Hmc').
-    refine (conj Hok' (conj Hw' (ex_intro _ c' (conj Hc' _)))).
+    destruct (Hstep c Hc Hbc) as (K & Hw' & c' & Hc' & Hmc').
+    refine (conj Hok' (conj Hw' (ex_intro _ c' (conj Hc' (conj _ (MF_trans _ _ _ _ _ K0 K)))))).
     exact (rt_trans _ _ _ _ _ Hmc Hmc').
   Qed.
 
@@ -1319,6 +1339,27 @@ Section FrameSplit.
     exact (Hchase 136 m mb mo marioObj_offset_mario HM Hlv).
   Qed.
 
+  (* the two stores are in Mario's own object, off the cells MF keeps *)
+  Lemma obj_store_MF : forall m m' ch lo v mb mo,
+    Mem.store ch m mb lo v = Some m' ->
+    Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr mb mo) -> mb <> bm ->
+    (lo = Ptrofs.unsigned mo + 2 /\ ch = Mint16signed)
+      \/ (lo = Ptrofs.unsigned mo + O_INTERACT_STATUS /\ ch = Mint32) ->
+    fworld m -> MF ge bm m m'.
+  Proof.
+    intros m m' ch lo v mb mo Hst Hmo Hmb Hlo Hw. pose proof Hw as (_ & _ & _ & _ & Hf & _ & _ & HL).
+    apply (mf_hole ge bm (fworld_bm m Hw) m m' mb mo [] Hf HL).
+    - rewrite (Mem.nextblock_store _ _ _ _ _ _ Hst). apply Ple_refl.
+    - exact Hmo.
+    - reflexivity.
+    - left. reflexivity.
+    - intros ch' b z _ _ H. apply (Mem.load_store_other _ _ _ _ _ _ Hst). unfold ocell, O_INTERACT_STATUS, RAW_OFF in *.
+      destruct H as [N | H]; [left; exact N | right].
+      destruct Hlo as [(-> & ->) | (-> & ->)]; cbn [size_chunk]; lia.
+    - apply (Mem.load_store_other _ _ _ _ _ _ Hst). left. exact (not_eq_sym Hmb).
+    - apply us_keep. intros o _. apply (Mem.load_store_other _ _ _ _ _ _ Hst). left. exact (not_eq_sym Hmb).
+  Qed.
+
   Lemma obj_store_FS : forall c0 m m' ch lo v mb mo,
     budget_ok c0 -> FS c0 m -> mem_ok m' ->
     Mem.store ch m mb lo v = Some m' ->
@@ -1339,7 +1380,7 @@ Section FrameSplit.
     assert (Hbc : forall bc oc, Mem.load Mptr m bm 156 = Some (Vptr bc oc) -> bc <> mb)
       by (intros bc oc Hl ->; exact (HnsBC m mb oc HM Hl Hsafe)).
     apply (chain_step c0 m m'); [ | exact Hb | exact (conj Hok (conj Hw Hcells)) | exact Hok' ].
-    intros c Hrc _. split.
+    intros c Hrc _. split; [exact (obj_store_MF m m' ch lo v mb mo Hst Hmo Hmb Hlo Hw) | split].
     - exact (obj_store_fworld m m' ch lo v mb mo Hst Hmo Hmb Hlo Hstat Hab Hbc Hw).
     - exists c. split; [exact (obj_store_cells m m' ch lo v mb mo Hst Hmo Hmb Hlo c Hrc) |].
       apply rt_refl.
@@ -1710,7 +1751,7 @@ Section FrameSplit.
       assert (v' = v0) as -> by (unfold tyMSp, tptr, sem_cast in Hcast; cbn in Hcast;
         destruct v0; try discriminate Hcast; injection Hcast as <-; reflexivity) end.
     pose proof (eval_gms _ _ _ Hgv0) as Hgv.
-    destruct HF as (Hok & Hw & c1 & Hrc & Hmc).
+    destruct HF as (Hok & Hw & c1 & Hrc & Hmc & K0).
     assert (Hok' : mem_ok m').
     { eapply (mem_ok_call f _ _ _ _ _ [v0] [tyMSp] rt cc (in_calls f Hin)
                 (ex_intro _ bf (conj Hbf Hff0)) Hty (is_wty_ms rt cc)); [ | | exact Hok | exact Hev ].
@@ -1721,8 +1762,8 @@ Section FrameSplit.
     pose proof (chain_keeps_budget wmotr_floor wmotr_gap_proved wmotr_pole wmotr_poles_proved
                   wmotr_cannon wmotr_cannons_proved c0 c1 Hb Hmc) as Hb1.
     destruct (Hrow _ v0 (ex_intro _ bf (conj Hbf Hff0)) _ _ _ _ c1 Hok Hw (conj (conj Hgv Hx) Hsp) Hok' Hrc Hb1 Hev)
-      as (Hw' & (c2 & Hrc2 & Hmc2) & Hpost).
-    split; [exact (conj Hok' (conj Hw' (ex_intro _ c2 (conj Hrc2 (rt_trans _ _ _ _ _ Hmc Hmc2))))) |].
+      as (K & Hw' & (c2 & Hrc2 & Hmc2) & Hpost).
+    split; [exact (conj Hok' (conj Hw' (ex_intro _ c2 (conj Hrc2 (conj (rt_trans _ _ _ _ _ Hmc Hmc2) (MF_trans _ _ _ _ _ K0 K)))))) |].
     split; [reflexivity |].
     do 6 eexists. split; [reflexivity |]. split; [reflexivity | exact Hpost].
   Qed.
@@ -1783,7 +1824,7 @@ Section FrameSplit.
   Proof.
     intros c0 s f P Q Pin Pout Hb Eg Hsr HP HQ Hs le m t le' m' out (Hp & Hsl) H.
     pose proof (Hs le m t le' m' out Hp H) as HQ'. split; [exact HQ' |].
-    destruct (HP m Hp) as ((Hok & Hw & c & Hc & Hmc) & Hx). destruct (HQ m' HQ') as (Hok' & _).
+    destruct (HP m Hp) as ((Hok & Hw & c & Hc & Hmc & _) & Hx). destruct (HQ m' HQ') as (Hok' & _).
     pose proof (chain_keeps_budget wmotr_floor wmotr_gap_proved wmotr_pole wmotr_poles_proved
                   wmotr_cannon wmotr_cannons_proved c0 c Hb Hmc) as Hbc.
     destruct (ocall_ev s f le m t le' m' out Eg H) as (fd & v & t1 & vr & Hr & Hgv & Hev).
@@ -1811,7 +1852,7 @@ Section FrameSplit.
   Qed.
 
   (* ---- the dispatch loop ---- *)
-  Definition J (c0 : cells) (le : temp_env) (m : mem) : Prop :=
+  Definition J (c0 : start) (le : temp_env) (m : mem) : Prop :=
     FS c0 m /\ (le ! mario._inLoop = Some (Vint Int.zero) \/ fresh bm m).
 
   Lemma disp_case_spec : forall s f, disp_case s = Some f ->
@@ -2055,8 +2096,8 @@ Section FrameSplit.
       end.
   Qed.
 
-  Definition FSf (c0 : cells) (m : mem) : Prop := FS c0 m /\ (floor_null bm m \/ fresh bm m).
-  Definition FSr (c0 : cells) (m : mem) : Prop := FS c0 m /\ fresh bm m.
+  Definition FSf (c0 : start) (m : mem) : Prop := FS c0 m /\ (floor_null bm m \/ fresh bm m).
+  Definition FSr (c0 : start) (m : mem) : Prop := FS c0 m /\ fresh bm m.
 
   (* the OOB guard and the rest: a NULL floor returns at the guard (the
      frame is frozen: no dispatch); a fall-through has a fresh floor *)

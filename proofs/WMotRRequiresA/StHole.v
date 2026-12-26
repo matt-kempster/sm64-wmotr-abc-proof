@@ -80,7 +80,8 @@ Module CAL := camera.
 Definition hole_ids_ok (ws : list ident) : bool :=
   forallb (fun id => negb (existsb (Pos.eqb id) HoleX.safe_ids) || existsb (Pos.eqb id) HoleX.warp_ids) ws
   && negb (existsb (Pos.eqb level_update._gMarioStates) ws)
-  && negb (existsb (Pos.eqb object_list_processor._gObjectPool) ws).
+  && negb (existsb (Pos.eqb object_list_processor._gObjectPool) ws)
+  && MarioFoot.mf_free ws.
 
 Section HK.
   Variable lp : Clight.program.
@@ -96,7 +97,12 @@ Section HK.
     fworld lp bm m'
     /\ (forall ch z, z + size_chunk ch <= 38 \/ 40 <= z -> Mem.load ch m' bm z = Mem.load ch m bm z)
     /\ (forall c, read_cells bm m c -> read_cells bm m' c)
-    /\ (fresh bm m -> fresh bm m').
+    /\ (fresh bm m -> fresh bm m')
+    /\ MarioFoot.MF ge bm m m'.
+  (* sObjectCutscene kept, or act_reading_sign's CUTSCENE_READ_MESSAGE *)
+  Definition cut_mf (m m' : mem) : Prop := forall b, Genv.find_symbol ge camera._sObjectCutscene = Some b ->
+    Mem.load Mint8unsigned m' b 0 = Mem.load Mint8unsigned m b 0
+    \/ Mem.load Mint8unsigned m' b 0 = Some (Vint MarioFoot.READ_MESSAGE).
 
   Lemma gblk_not : forall id b, Genv.find_symbol ge id = Some b ->
     existsb (Pos.eqb id) ws = false -> ~ gblk ge ws b.
@@ -111,11 +117,12 @@ Section HK.
   Theorem hole_keep : forall m m' fd vargs t vr,
     fworld lp bm m -> eval_funcall function_entry2 ge m fd vargs t m' vr ->
     (exists g0, closed_by g0 m /\ syms_mapped (lp_ge lp) g0 /\ Forall (vok g0) vargs) ->
-    Q2 (LtwFrame.aki lp ws bm) m m' -> AudioInv ge m' -> warp_w ge m' -> cut_w ge m' -> hole m m'.
+    Q2 (LtwFrame.aki lp ws bm) m m' -> AudioInv ge m' -> warp_w ge m' -> cut_w ge m' ->
+    existsb (Pos.eqb camera._sObjectCutscene) ws = false \/ cut_mf m m' -> hole m m'.
   Proof.
-    intros m m' fd vargs t vr Hw Hev Hva HQ AI1 HWW HCT.
+    intros m m' fd vargs t vr Hw Hev Hva HQ AI1 HWW HCT HCM.
     pose proof Hws as Hk. unfold hole_ids_ok in Hk.
-    apply andb_true_iff in Hk as [Hk K2]. apply andb_true_iff in Hk as [XGok K1].
+    apply andb_true_iff in Hk as [Hk FR]. apply andb_true_iff in Hk as [Hk K2]. apply andb_true_iff in Hk as [XGok K1].
     apply negb_true_iff in K1, K2.
     pose proof Hw as (_ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
     pose proof HF9 as (Hgn & EX & _).
@@ -159,6 +166,7 @@ Section HK.
     split; [exact KM |].
     split; [intros c Hc; eapply HoleX.hx_cells with (XG := ws) (m := m) (m' := m') (ob := bo)
                                 (oo0 := oo) (ow := 56) (wl := 0); eassumption |].
+    split; [| eapply HoleX.hx_MF with (XG := ws) (m := m) (m' := m') (ob := bo) (oo0 := oo) (ow := 56) (wl := 0); eassumption].
     intros (Ffl & Fin & Fnn). apply fresh_mk.
     - intros y fh L1 L2.
       rewrite KM in L1 by (unfold OFS_POSY; cbn [size_chunk]; lia).
@@ -176,13 +184,13 @@ Section HK.
     forall m m' fd vargs t vr, resolves lp f fd -> fworld lp bm m ->
     eval_funcall function_entry2 ge m fd vargs t m' vr ->
     (exists g0, closed_by g0 m /\ syms_mapped (lp_ge lp) g0 /\ Forall (vok g0) vargs) ->
-    existsb (Pos.eqb camera._sObjectCutscene) ws = false \/ cut_w ge m' -> hole m m'.
+    existsb (Pos.eqb camera._sObjectCutscene) ws = false \/ (cut_w ge m' /\ cut_mf m m') -> hole m m'.
   Proof.
     intros f HA Hwr m m' fd vargs t vr (b & Hs & Hff) Hw Hev Hva HC.
     rewrite Genv.find_funct_find_funct_ptr in Hff.
     pose proof Hw as (_ & _ & _ & _ & _ & _ & _ & HL).
     destruct (HA b fd Hs Hff m vargs t m' vr Hev (proj1 (aud_w_eq ge m) (lvl_w_aud ge m HL))) as (HQ & AI).
-    apply (hole_keep m m' fd vargs t vr Hw Hev Hva); [| exact AI | |].
+    apply (hole_keep m m' fd vargs t vr Hw Hev Hva); [| exact AI | | | destruct HC as [Nc | (_ & HC)]; [left; exact Nc | right; exact HC]].
     - exact (Q2_mono _ _ m m' (LtwFrame.aki_ak lp ws bm) HQ).
     - apply (SfRow.warp_w_keep ge m m'); [| exact (proj1 (proj2 (proj2 HL)))].
       intros id b0 ch Hin Hs0. apply (Q2_load _ _ _ HQ). intros i _.
@@ -191,7 +199,7 @@ Section HK.
       pose proof (proj1 (forallb_forall _ _) Hwr id Ix) as N. cbv beta in N. apply negb_true_iff in N.
       assert (T : existsb (Pos.eqb id) SfRow.wr_ids = true)
         by (apply existsb_exists; exists id; split; [exact Hin | apply Pos.eqb_refl]). congruence.
-    - destruct HC as [Nc | HC]; [| exact HC].
+    - destruct HC as [Nc | (HC & _)]; [| exact HC].
       apply (HoleX.cut_w_keep ge m m'); [| exact HL]. intros b0 Hs0.
       apply (Q2_load _ _ _ HQ). intros i _. exact (gblk_not _ b0 Hs0 Nc).
   Qed.

@@ -6,6 +6,9 @@
 (*   mf_ids whole; the camera's cutscene byte; m->marioObj and its collided *)
 (*   list; in every pool slot but Mario's the cells mf_cells; Mario's       *)
 (*   hitbox radius; the surface partition's nodes and surfaces.             *)
+(* The pool's cells are kept when usedObj, in a pole / cannon action, is a   *)
+(* pool slot (CollSlots.used_slot, which MF carries along: mf_us): the      *)
+(* cannon walk stores into usedObj, and fworld does not say it is aligned.  *)
 (* It lets two cells move, and says how:                                    *)
 (*   sObjectCutscene: kept, or CUTSCENE_READ_MESSAGE (act_reading_sign);    *)
 (*   oInteractStatus of another slot: kept, or the slot is `touched` (in    *)
@@ -15,12 +18,14 @@
 (* state, or the rest of his object.                                        *)
 (*   mf_off    MF from a walk's frame (KbRow's OFF and OBJ).  The camera is *)
 (*             off the walk's regions by lvl_w (cam_pins + cam_w).          *)
+(*   mf_dyn    MF from a call that changes only globals off mf_ids, Mario's *)
+(*             state and object, and touched slots' oInteractStatus.        *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs Clight.
 From SM64.Generated Require object_list_processor level_update camera save_file mario.
-From SM64.Proofs Require Import WMotRWorld.
-From SM64.Proofs.WMotRRequiresA Require Import FloorList RegRange FloorExec FfWorld.
+From SM64.Proofs Require Import HeightInvariant WMotRWorld.
+From SM64.Proofs.WMotRRequiresA Require Import FloorList RegRange FloorExec FfWorld CollSlots.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation u := Ptrofs.unsigned.
@@ -36,7 +41,19 @@ Definition mf_cells : list (Z * memory_chunk) :=
    (252, Mint32); (256, Mint32); (160, Mfloat32); (O_POSY, Mfloat32); (168, Mfloat32); (184, Mfloat32);
    (504, Mfloat32); (304, Mint32); (400, Mint32)].
 Definition MF_IST : Z := 308.
-Definition READ_MESSAGE : int := Int.repr 178.
+Lemma mf_cells_in : forall d ch, In (d, ch) mf_cells -> 0 <= d /\ d + size_chunk ch <= 608.
+Proof.
+  intros d ch I. unfold mf_cells in I. cbn [In] in I.
+  repeat (destruct I as [I | I]; [ injection I as <- <-; vm_compute; split; discriminate | ]). destruct I.
+Qed.
+Lemma mf_not_in : forall id, existsb (Pos.eqb id) mf_ids = false -> ~ In id mf_ids.
+Proof.
+  intros id H I. assert (T : existsb (Pos.eqb id) mf_ids = true) by (apply existsb_exists; exists id; split; [ exact I | apply Pos.eqb_refl ]).
+  congruence.
+Qed.
+(* a frame's start: Mario's cells and the memory (FrameSplit.FS) *)
+Record start := { st_c :> cells; st_m : mem }.
+Definition READ_MESSAGE : int := Int.repr 171.
 
 Definition same (m m' : mem) (ch : memory_chunk) (b : block) (z : Z) : Prop := Mem.load ch m' b z = Mem.load ch m b z.
 
@@ -73,9 +90,10 @@ Record MF (m m' : mem) : Prop := {
     same m m' Mint32 pool (u mo + COLL_OFF + 4 * i);
   mf_rad : forall pool mo, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) ->
     same m m' Mfloat32 pool (u mo + 504);
-  mf_pool : forall pool mo k d ch, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> 0 <= k < 240 ->
+  mf_us : used_slot bm m -> used_slot bm m';
+  mf_pool : used_slot bm m -> forall pool mo k d ch, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> 0 <= k < 240 ->
     apart_mo mo k -> In (d, ch) mf_cells -> same m m' ch pool (k * 608 + d);
-  mf_ist : forall pool mo k, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> 0 <= k < 240 ->
+  mf_ist : used_slot bm m -> forall pool mo k, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> 0 <= k < 240 ->
     apart_mo mo k -> same m m' Mint32 pool (k * 608 + MF_IST) \/ touched m pool mo k;
   mf_node : forall hd b o d, part_head ge m hd -> node m hd b o -> d = SN_NEXT \/ d = SN_SURF ->
     same m m' Mint32 b (u (Ptrofs.add o (Ptrofs.repr d)));
@@ -83,7 +101,7 @@ Record MF (m m' : mem) : Prop := {
     same m m' ch b (u (Ptrofs.add o (Ptrofs.repr d))) }.
 
 Lemma MF_refl : forall m, MF m m.
-Proof. intros m. split; intros; try reflexivity; left; reflexivity. Qed.
+Proof. intros m. split; intros; try reflexivity; try assumption; left; reflexivity. Qed.
 
 (* ---- the lists read the same ---- *)
 Section TWO.
@@ -111,13 +129,13 @@ Proof.
     + cbn [Mem.loadv] in *. rewrite (C bn on SN_NEXT (nd_here _ _ _) (or_introl eq_refl)). exact L.
     + apply IH. intros b1 o1 d N1. apply C. exact (nd_next _ _ _ _ _ _ L N1).
 Qed.
-Lemma touched_bk : forall pool mo k, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> 0 <= k < 240 ->
+Lemma touched_bk : used_slot bm m -> forall pool mo k, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> 0 <= k < 240 ->
   apart_mo mo k -> touched m' pool mo k -> touched m pool mo k.
 Proof.
-  intros pool mo k M R N [(n & i & Ln & Ri & R4 & Li) | (y & Iy & Ly)]; [ left | right ].
+  intros U pool mo k M R N [(n & i & Ln & Ri & R4 & Li) | (y & Iy & Ly)]; [ left | right ].
   - exists n, i. rewrite (mf_num _ _ K _ _ M) in Ln. rewrite (mf_coll _ _ K _ _ i M ltac:(lia)) in Li. auto.
   - exists y. split; [ exact Iy | ].
-    rewrite (mf_pool _ _ K pool mo k O_POSY Mfloat32 M R N ltac:(unfold mf_cells; cbn [In]; auto 20)) in Ly. exact Ly.
+    rewrite (mf_pool _ _ K U pool mo k O_POSY Mfloat32 M R N ltac:(unfold mf_cells; cbn [In]; auto 20)) in Ly. exact Ly.
 Qed.
 End TWO.
 
@@ -137,11 +155,12 @@ Proof.
   - intros pool mo M. exact (eq_trans (mf_num _ _ B _ _ (MO _ M)) (mf_num _ _ A _ _ M)).
   - intros pool mo i M I. exact (eq_trans (mf_coll _ _ B _ _ i (MO _ M) I) (mf_coll _ _ A _ _ i M I)).
   - intros pool mo M. exact (eq_trans (mf_rad _ _ B _ _ (MO _ M)) (mf_rad _ _ A _ _ M)).
-  - intros pool mo k d ch M R N I.
-    exact (eq_trans (mf_pool _ _ B _ _ _ _ _ (MO _ M) R N I) (mf_pool _ _ A _ _ _ _ _ M R N I)).
-  - intros pool mo k M R N. destruct (mf_ist _ _ B _ _ k (MO _ M) R N) as [E | T].
-    + destruct (mf_ist _ _ A _ _ k M R N) as [E1 | T]; [ left; exact (eq_trans E E1) | right; exact T ].
-    + right. exact (touched_bk _ _ A _ _ _ M R N T).
+  - intros U. exact (mf_us _ _ B (mf_us _ _ A U)).
+  - intros U pool mo k d ch M R N I.
+    exact (eq_trans (mf_pool _ _ B (mf_us _ _ A U) _ _ _ _ _ (MO _ M) R N I) (mf_pool _ _ A U _ _ _ _ _ M R N I)).
+  - intros U pool mo k M R N. destruct (mf_ist _ _ B (mf_us _ _ A U) _ _ k (MO _ M) R N) as [E | T].
+    + destruct (mf_ist _ _ A U _ _ k M R N) as [E1 | T]; [ left; exact (eq_trans E E1) | right; exact T ].
+    + right. exact (touched_bk _ _ A U _ _ _ M R N T).
   - intros hd b o d P N D.
     exact (eq_trans (mf_node _ _ B hd b o d (proj2 (part_iff _ _ A hd) P) (node_fw _ _ A hd b o P N) D) (mf_node _ _ A hd b o d P N D)).
   - intros hd b o ch d P O D1 D2.
@@ -206,19 +225,71 @@ Proof.
     + exact (NS _ _ Sx eq_refl).
 Qed.
 
-(* THE WALKS' FORM: KbRow / FfRow / AhwRow / LedgeRow / PoleRowT prove every
-   premise but the radius (OFF, OBJ, and CO for the object's cells). *)
-Theorem mf_off : forall m m' d, ffw ge bm m -> ffw_facts ge bm m d -> lvl_w ge m ->
+(* the four list cells, each by the walk *)
+Lemma coll4 : forall m m' b z, same m m' Mint32 b (z + COLL_OFF) -> same m m' Mint32 b (z + (COLL_OFF + 4)) ->
+  same m m' Mint32 b (z + (COLL_OFF + 8)) -> same m m' Mint32 b (z + (COLL_OFF + 12)) ->
+  forall i, 0 <= i < 4 -> same m m' Mint32 b (z + COLL_OFF + 4 * i).
+Proof.
+  intros m m' b z A B C D i Hi. assert (E : i = 0 \/ i = 1 \/ i = 2 \/ i = 3) by lia.
+  destruct E as [-> | [-> | [-> | ->]]].
+  - replace (z + COLL_OFF + 4 * 0) with (z + COLL_OFF) by lia. exact A.
+  - replace (z + COLL_OFF + 4 * 1) with (z + (COLL_OFF + 4)) by lia. exact B.
+  - replace (z + COLL_OFF + 4 * 2) with (z + (COLL_OFF + 8)) by lia. exact C.
+  - replace (z + COLL_OFF + 4 * 3) with (z + (COLL_OFF + 12)) by lia. exact D.
+Qed.
+
+(* used_slot after: the action is not a pole / cannon one, or usedObj is kept *)
+Lemma us_act : forall m m' a, Mem.load Mint32 m' bm 12 = Some (Vint a) -> ~ In (Int.unsigned a) used_acts ->
+  used_slot bm m -> used_slot bm m'.
+Proof. intros m m' a L N _ a' L' H. rewrite L in L'. injection L' as <-. destruct (N H). Qed.
+Lemma us_used : forall m m' a, Mem.load Mint32 m bm 12 = Some (Vint a) -> In (Int.unsigned a) used_acts ->
+  same m m' Mint32 bm USED_OFF -> same m m' Mint32 bm MARIOOBJ_OFF -> used_slot bm m -> used_slot bm m'.
+Proof.
+  intros m m' a L I E1 E2 U a' _ _. destruct (U a L I) as (mb & mo & k & R & L1 & L2).
+  exists mb, mo, k. rewrite E1, E2. auto.
+Qed.
+Lemma us_keep : forall m m', (forall o, o = MARIOOBJ_OFF \/ o = 12 \/ o = USED_OFF -> same m m' Mint32 bm o) ->
+  used_slot bm m -> used_slot bm m'.
+Proof.
+  intros m m' E U a L I. rewrite (E 12 ltac:(auto)) in L. destruct (U a L I) as (mb & mo & k & R & L1 & L2).
+  exists mb, mo, k. rewrite (E MARIOOBJ_OFF ltac:(auto)), (E USED_OFF ltac:(auto)). auto.
+Qed.
+
+(* the surface lists, off the regions of a world fact *)
+Lemma nodes_reg : forall m m' gp vs, Wff ge m gp SZ_SURFACE vs -> keepR vs m m' ->
+  (forall hd b o d, part_head ge m hd -> node m hd b o -> d = SN_NEXT \/ d = SN_SURF ->
+    same m m' Mint32 b (u (Ptrofs.add o (Ptrofs.repr d))))
+  /\ (forall hd b o ch d, part_head ge m hd -> on_list m hd (Vptr b o) -> 0 <= d -> d + size_chunk ch <= 48 ->
+    same m m' ch b (u (Ptrofs.add o (Ptrofs.repr d)))).
+Proof.
+  intros m m' gp vs (_ & _ & W3 & W4 & _) OFF. split.
+  - intros hd b o dd P N D. pose proof (W3 hd P) as W. clear P. induction N as [ b o | b o nx b' o' L N IH ].
+    + inversion W as [| bn on nx V O L W' ]; subst. apply OFF; [ exact V | exact (O dd D) ].
+    + inversion W as [| bn on nx' V O L' W' ]; subst. rewrite L in L'. injection L' as <-. exact (IH W').
+  - intros hd b o ch dd P O D1 D2. destruct (W4 hd _ P O) as (b' & o' & E & V & Oo & R & _). injection E as <- <-.
+    apply OFF; [ exact V | ]. pose proof (size_chunk_pos ch) as Sz. pose proof (Ptrofs.unsigned_range o) as Uo.
+    unfold SZ_SURFACE in *. assert (EM : Ptrofs.modulus = 4294967296) by reflexivity. assert (MU : Ptrofs.max_unsigned = 4294967295) by reflexivity.
+    assert (X : u (Ptrofs.add o (Ptrofs.repr dd)) = u o + dd).
+    { unfold Ptrofs.add. rewrite (Ptrofs.unsigned_repr dd) by lia. apply Ptrofs.unsigned_repr. lia. }
+    rewrite X. apply (roff_sub _ _ _ _ _ _ R); lia.
+Qed.
+
+(* the walks' form; the cannon's walk stores into usedObj, so its pool cells are its own *)
+Theorem mf_offP : forall m m' d, ffw ge bm m -> ffw_facts ge bm m d -> lvl_w ge m ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
   keepR (ff_rl_of bm d) m m' ->
-  (forall ch z, z + size_chunk ch <= u (fw_oo d) \/ u (fw_oo d) + SZ_OBJECT <= z -> same m m' ch (fw_bo d) z) ->
+  (used_slot bm m -> forall k dd ch, 0 <= k < 240 -> apart_mo (fw_oo d) k -> In (dd, ch) mf_cells ->
+     same m m' ch (fw_bo d) (k * 608 + dd)) ->
+  (used_slot bm m -> forall k, 0 <= k < 240 -> apart_mo (fw_oo d) k ->
+     same m m' Mint32 (fw_bo d) (k * 608 + MF_IST) \/ touched m (fw_bo d) (fw_oo d) k) ->
+  (used_slot bm m -> used_slot bm m') ->
   same m m' Mint32 bm MARIOOBJ_OFF ->
   same m m' Mint16signed (fw_bo d) (u (fw_oo d) + NUMCOLL_OFF) ->
   (forall i, 0 <= i < 4 -> same m m' Mint32 (fw_bo d) (u (fw_oo d) + COLL_OFF + 4 * i)) ->
   same m m' Mfloat32 (fw_bo d) (u (fw_oo d) + 504) ->
   MF m m'.
 Proof.
-  intros m m' d (GN & _ & _) F LV NB OFF OBJ MO NC CC RAD.
+  intros m m' d (GN & _ & _) F LV NB OFF PC IST US MO NC CC RAD.
   assert (MS : forall pool mo, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> pool = fw_bo d /\ mo = fw_oo d).
   { intros pool mo L. pose proof (ff_Lo _ _ _ _ F) as Lo. change FFW_OBJ with MARIOOBJ_OFF in Lo.
     rewrite Lo in L. injection L as <- <-. auto. }
@@ -227,7 +298,6 @@ Proof.
   assert (GK : forall id b ch z, existsb (Pos.eqb id) (level_update._gMarioStates :: object_list_processor._gObjectPool :: ffw_reg_ids) = false ->
     Genv.find_symbol ge id = Some b -> same m m' ch b z)
     by (intros id b ch z N S; exact (OFF ch b z (GB id b S) (not_rblk _ _ _ _ (sym_off m d id b F N S)))).
-  pose proof (ff_W _ _ _ _ F) as (_ & _ & W3 & W4 & _).
   split.
   - exact NB.
   - intros id b ch z I S. refine (GK id b ch z _ S). revert id I S. intros id I _.
@@ -240,21 +310,175 @@ Proof.
   - intros pool mo L. destruct (MS _ _ L) as (-> & ->). exact NC.
   - intros pool mo i L I. destruct (MS _ _ L) as (-> & ->). exact (CC i I).
   - intros pool mo L. destruct (MS _ _ L) as (-> & ->). exact RAD.
-  - intros pool mo k dd ch L R N I. destruct (MS _ _ L) as (-> & ->). apply OBJ. unfold apart_mo in N.
-    assert (B : 0 <= dd /\ dd + size_chunk ch <= 608).
-    { clear -I. unfold mf_cells in I. cbn [In] in I.
-      repeat (destruct I as [I | I]; [ injection I as <- <-; vm_compute; split; discriminate | ]). destruct I. }
-    unfold SZ_OBJECT. lia.
-  - intros pool mo k L R N. destruct (MS _ _ L) as (-> & ->). left. apply OBJ. unfold apart_mo in N.
-    unfold SZ_OBJECT, MF_IST. cbn [size_chunk]. lia.
-  - intros hd b o dd P N D. pose proof (W3 hd P) as W. clear P. induction N as [ b o | b o nx b' o' L N IH ].
-    + inversion W as [| bn on nx V O L W' ]; subst. apply OFF; [ exact V | exact (O dd D) ].
+  - exact US.
+  - intros U pool mo k dd ch L. destruct (MS _ _ L) as (-> & ->). exact (PC U k dd ch).
+  - intros U pool mo k L. destruct (MS _ _ L) as (-> & ->). exact (IST U k).
+  - exact (proj1 (nodes_reg m m' _ _ (ff_W _ _ _ _ F) OFF)).
+  - exact (proj2 (nodes_reg m m' _ _ (ff_W _ _ _ _ F) OFF)).
+Qed.
+
+(* THE WALKS' FORM: KbRow / FfRow / AhwRow / LedgeRow / PoleRowT *)
+Theorem mf_off : forall m m' d, ffw ge bm m -> ffw_facts ge bm m d -> lvl_w ge m ->
+  Ple (Mem.nextblock m) (Mem.nextblock m') ->
+  keepR (ff_rl_of bm d) m m' ->
+  (forall ch z, z + size_chunk ch <= u (fw_oo d) \/ u (fw_oo d) + SZ_OBJECT <= z -> same m m' ch (fw_bo d) z) ->
+  (used_slot bm m -> used_slot bm m') ->
+  same m m' Mint32 bm MARIOOBJ_OFF ->
+  same m m' Mint16signed (fw_bo d) (u (fw_oo d) + NUMCOLL_OFF) ->
+  (forall i, 0 <= i < 4 -> same m m' Mint32 (fw_bo d) (u (fw_oo d) + COLL_OFF + 4 * i)) ->
+  same m m' Mfloat32 (fw_bo d) (u (fw_oo d) + 504) ->
+  MF m m'.
+Proof.
+  intros m m' d Hf F LV NB OFF OBJ US. apply (mf_offP m m' d Hf F LV NB OFF); [ | | exact US ].
+  - intros _ k dd ch R N I. apply OBJ. unfold apart_mo in N. pose proof (mf_cells_in _ _ I). unfold SZ_OBJECT. lia.
+  - intros _ k R N. left. apply OBJ. unfold apart_mo in N. unfold SZ_OBJECT, MF_IST. cbn [size_chunk]. lia.
+Qed.
+
+(* ---- from a hole ---- *)
+Lemma cam_dyn : forall m bc b o, lvl_w ge m ->
+  Genv.find_symbol ge camera._gCamera = Some bc -> Mem.load Mint32 m bc 0 = Some (Vptr b o) ->
+  Plt b (Mem.nextblock m) /\ Ple (Genv.genv_next ge) b.
+Proof.
+  intros m bc b o LV S L.
+  destruct (lvl_w_cam _ _ LV) as (_ & CB & (PIN & _) & _).
+  destruct (PIN bc S b o L) as (ga & bad & o1 & Sg & Lg & Lc).
+  destruct (CB ga bad o1 Sg Lg) as (cb & co & Lc' & Pg & BT & (n & Ln & _) & _).
+  rewrite Lc in Lc'. injection Lc' as <- <-. split; [ | exact Pg ].
+  eapply Mem.valid_access_valid_block. eapply Mem.valid_access_implies; [ eapply Mem.load_valid_access; exact Ln | constructor ].
+Qed.
+
+(* the surface lists and the Camera are dynamic blocks (Wff's dyn_list, cam_w) *)
+Theorem mf_dyn : forall m m' pool mo, ffw ge bm m -> lvl_w ge m ->
+  Ple (Mem.nextblock m) (Mem.nextblock m') ->
+  Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) ->
+  (forall ch b z, Plt b (Mem.nextblock m) -> Ple (Genv.genv_next ge) b -> same m m' ch b z) ->
+  (forall id b ch z, In id mf_ids -> Genv.find_symbol ge id = Some b -> same m m' ch b z) ->
+  (forall b, Genv.find_symbol ge camera._sObjectCutscene = Some b ->
+     same m m' Mint8unsigned b 0 \/ Mem.load Mint8unsigned m' b 0 = Some (Vint READ_MESSAGE)) ->
+  same m m' Mint32 bm MARIOOBJ_OFF ->
+  same m m' Mint16signed pool (u mo + NUMCOLL_OFF) ->
+  (forall i, 0 <= i < 4 -> same m m' Mint32 pool (u mo + COLL_OFF + 4 * i)) ->
+  same m m' Mfloat32 pool (u mo + 504) ->
+  (used_slot bm m -> used_slot bm m') ->
+  (used_slot bm m -> forall k d ch, 0 <= k < 240 -> apart_mo mo k -> In (d, ch) mf_cells -> same m m' ch pool (k * 608 + d)) ->
+  (used_slot bm m -> forall k, 0 <= k < 240 -> apart_mo mo k -> same m m' Mint32 pool (k * 608 + MF_IST) \/ touched m pool mo k) ->
+  MF m m'.
+Proof.
+  intros m m' pool mo (_ & (d & F) & _) LV NB LO DY GL CUT MO NC CC RAD US PC IST.
+  pose proof (ff_W _ _ _ _ F) as (_ & _ & _ & W4 & _ & W6 & _).
+  split; try assumption.
+  - intros bc b o S L. destruct (cam_dyn m bc b o LV S L) as (V & G). exact (DY _ _ _ V G).
+  - intros pool' mo' L. rewrite LO in L. injection L as <- <-. exact NC.
+  - intros pool' mo' i L I. rewrite LO in L. injection L as <- <-. exact (CC i I).
+  - intros pool' mo' L. rewrite LO in L. injection L as <- <-. exact RAD.
+  - intros U pool' mo' k dd ch L. rewrite LO in L. injection L as <- <-. exact (PC U k dd ch).
+  - intros U pool' mo' k L. rewrite LO in L. injection L as <- <-. exact (IST U k).
+  - intros hd b o dd P N _. pose proof (proj1 (W6 hd P)) as W. clear P. induction N as [ b o | b o nx b' o' L N IH ].
+    + inversion W as [| bn on nx V O L W' ]; subst. apply DY; [ exact V | unfold Plt, Ple in *; lia ].
     + inversion W as [| bn on nx' V O L' W' ]; subst. rewrite L in L'. injection L' as <-. exact (IH W').
-  - intros hd b o ch dd P O D1 D2. destruct (W4 hd _ P O) as (b' & o' & E & V & Oo & R & _). injection E as <- <-.
-    apply OFF; [ exact V | ]. pose proof (size_chunk_pos ch) as Sz. pose proof (Ptrofs.unsigned_range o) as Uo.
-    unfold SZ_SURFACE in *. assert (EM : Ptrofs.modulus = 4294967296) by reflexivity. assert (MU : Ptrofs.max_unsigned = 4294967295) by reflexivity.
-    assert (X : u (Ptrofs.add o (Ptrofs.repr dd)) = u o + dd).
-    { unfold Ptrofs.add. rewrite (Ptrofs.unsigned_repr dd) by lia. apply Ptrofs.unsigned_repr. lia. }
-    rewrite X. apply (roff_sub _ _ _ _ _ _ R); lia.
+  - intros hd b o ch dd P O _ _. destruct (W4 hd _ P O) as (b' & o' & E & V & _). injection E as <- <-.
+    exact (DY _ _ _ V (proj2 (W6 hd P) b o O)).
+Qed.
+
+(* a call that keeps Mario's state, the pool and mf_ids whole (set_camera_mode's hole, HoleC) *)
+Lemma mf_reg : forall m m' gp vs pool mo, Wff ge m gp SZ_SURFACE vs -> keepR vs m m' ->
+  Ple (Mem.nextblock m) (Mem.nextblock m') ->
+  Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) ->
+  (forall ch z, same m m' ch bm z) -> (forall ch z, same m m' ch pool z) ->
+  (forall id b ch z, In id mf_ids -> Genv.find_symbol ge id = Some b -> same m m' ch b z) ->
+  (forall b, Genv.find_symbol ge camera._sObjectCutscene = Some b -> same m m' Mint8unsigned b 0) ->
+  (forall bc b o, Genv.find_symbol ge camera._gCamera = Some bc -> Mem.load Mint32 m bc 0 = Some (Vptr b o) ->
+    same m m' Mint8unsigned b (u o + 48)) ->
+  MF m m'.
+Proof.
+  intros m m' gp vs pool mo W R NB LO KM KO GL CUT CAM.
+  assert (P : forall pool' mo', Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool' mo') -> pool' = pool)
+    by (intros pool' mo' L; congruence).
+  split.
+  - exact NB.
+  - exact GL.
+  - intros b S. left. exact (CUT b S).
+  - exact CAM.
+  - apply KM.
+  - intros pool' mo' L. rewrite (P _ _ L). apply KO.
+  - intros pool' mo' i L _. rewrite (P _ _ L). apply KO.
+  - intros pool' mo' L. rewrite (P _ _ L). apply KO.
+  - apply us_keep. intros o _. apply KM.
+  - intros _ pool' mo' k d ch L _ _ _. rewrite (P _ _ L). apply KO.
+  - intros _ pool' mo' k L _ _. left. rewrite (P _ _ L). apply KO.
+  - exact (proj1 (nodes_reg m m' gp vs W R)).
+  - exact (proj2 (nodes_reg m m' gp vs W R)).
+Qed.
+
+(* k (relative to Mario's object, s bytes) is outside his object or in a cell of it MF keeps *)
+Definition ocell (k s : Z) : Prop := k + s <= 0 \/ 608 <= k \/ (112 <= k /\ k + s <= 136) \/ (504 <= k /\ k + s <= 508).
+
+(* a call that changes only the globals W, Mario's state and his object *)
+Definition mf_free (W : list ident) : bool :=
+  forallb (fun id => negb (existsb (Pos.eqb id) (object_list_processor._gObjectPool :: mf_ids))) W.
+Theorem mf_hole : forall m m' pool mo (W : list ident), ffw ge bm m -> lvl_w ge m ->
+  Ple (Mem.nextblock m) (Mem.nextblock m') ->
+  Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) ->
+  mf_free W = true ->
+  (existsb (Pos.eqb camera._sObjectCutscene) W = false
+   \/ forall b, Genv.find_symbol ge camera._sObjectCutscene = Some b ->
+        same m m' Mint8unsigned b 0 \/ Mem.load Mint8unsigned m' b 0 = Some (Vint READ_MESSAGE)) ->
+  (forall ch b z, (forall id, In id W -> Genv.find_symbol ge id <> Some b) -> b <> bm ->
+     b <> pool \/ ocell (z - u mo) (size_chunk ch) -> same m m' ch b z) ->
+  same m m' Mint32 bm MARIOOBJ_OFF -> (used_slot bm m -> used_slot bm m') ->
+  MF m m'.
+Proof.
+  intros m m' pool mo W Hf HL NB LO NW HC LD MO US.
+  pose proof Hf as (_ & (d & F) & _).
+  pose proof (ff_Spool _ _ _ _ F) as Sp. pose proof (ff_Lo _ _ _ _ F) as Lo.
+  change FFW_OBJ with MARIOOBJ_OFF in Lo. rewrite LO in Lo. injection Lo as E1 _. rewrite <- E1 in Sp. clear E1.
+  assert (SI : forall i j b, Genv.find_symbol ge i = Some b -> Genv.find_symbol ge j = Some b -> i = j)
+    by (intros i j b S1 S2; eapply Genv.genv_vars_inj; [ exact S1 | exact S2 ]).
+  assert (GN : forall id b, Genv.find_symbol ge id = Some b -> ~ Ple (Genv.genv_next ge) b)
+    by (intros id b S; pose proof (Genv.genv_symb_range ge _ S); unfold Plt, Ple in *; lia).
+  assert (NP : pool <> bm).
+  { intros E. rewrite E in Sp. pose proof (SI _ _ _ Sp Hbm) as X. vm_compute in X. discriminate X. }
+  assert (OP : forall ch z, ocell (z - u mo) (size_chunk ch) -> same m m' ch pool z).
+  { intros ch z O. apply LD; [ | exact NP | right; exact O ].
+    intros id I S. pose proof (proj1 (forallb_forall _ _) NW id I) as N. cbv beta in N.
+    rewrite (SI _ _ _ S Sp) in N. cbn [existsb] in N. rewrite Pos.eqb_refl in N. discriminate N. }
+  assert (G1 : forall id b ch z, Genv.find_symbol ge id = Some b -> existsb (Pos.eqb id) W = false ->
+             id <> level_update._gMarioStates -> id <> object_list_processor._gObjectPool -> same m m' ch b z).
+  { intros id b ch z S N N1 N2. apply LD.
+    - intros id' I S'. rewrite (SI _ _ _ S' S) in I.
+      assert (T : existsb (Pos.eqb id) W = true) by (apply existsb_exists; exists id; split; [ exact I | apply Pos.eqb_refl ]). congruence.
+    - intros ->. exact (N1 (SI _ _ _ S Hbm)).
+    - left. intros ->. exact (N2 (SI _ _ _ S Sp)). }
+  apply (mf_dyn m m' pool mo Hf HL NB LO).
+  - intros ch b z _ G. apply LD.
+    + intros id _ S. exact (GN _ _ S G).
+    + intros ->. exact (GN _ _ Hbm G).
+    + left. intros ->. exact (GN _ _ Sp G).
+  - intros id b ch z I S. apply (G1 id b ch z S).
+    + destruct (existsb (Pos.eqb id) W) eqn:E; [ | reflexivity ].
+      apply existsb_exists in E as (x & Ix & Ex). apply Pos.eqb_eq in Ex. subst x.
+      pose proof (proj1 (forallb_forall _ _) NW id Ix) as N. cbv beta in N. cbn [existsb] in N.
+      apply negb_true_iff, orb_false_iff in N as [_ N]. exfalso. exact (mf_not_in _ N I).
+    + intros ->. revert I. apply mf_not_in. vm_compute. reflexivity.
+    + intros ->. revert I. apply mf_not_in. vm_compute. reflexivity.
+  - intros b S. destruct HC as [HC | HC]; [ left | exact (HC b S) ].
+    apply (G1 _ _ _ _ S HC); intros E; vm_compute in E; discriminate E.
+  - exact MO.
+  - apply OP. right. right. left. unfold NUMCOLL_OFF. cbn [size_chunk]. lia.
+  - intros i I. apply OP. right. right. left. unfold COLL_OFF. cbn [size_chunk]. lia.
+  - apply OP. right. right. right. cbn [size_chunk]. lia.
+  - exact US.
+  - intros _ k dd ch K A I. apply OP. pose proof (mf_cells_in _ _ I). unfold apart_mo in A. unfold ocell. lia.
+  - intros _ k K A. left. apply OP. unfold apart_mo in A. unfold ocell, MF_IST. cbn [size_chunk]. lia.
+Qed.
+
+(* a call that changes only Mario's state *)
+Lemma mf_bm : forall m m', ffw ge bm m -> lvl_w ge m -> Ple (Mem.nextblock m) (Mem.nextblock m') ->
+  (forall ch b z, b <> bm -> same m m' ch b z) ->
+  (forall o, o = MARIOOBJ_OFF \/ o = 12 \/ o = USED_OFF -> same m m' Mint32 bm o) -> MF m m'.
+Proof.
+  intros m m' Hf HL NB LD MO. pose proof Hf as (_ & (d & F) & _).
+  exact (mf_hole m m' _ _ [] Hf HL NB (ff_Lo _ _ _ _ F) eq_refl (or_introl eq_refl) (fun ch b z _ N _ => LD ch b z N)
+           (MO _ (or_introl eq_refl)) (us_keep m m' MO)).
 Qed.
 End MF.

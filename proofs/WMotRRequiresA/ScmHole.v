@@ -182,8 +182,8 @@ Section SH.
        exists gp', (forall b, gp b <> None -> gp' b <> None) /\ closed_by gp' m' /\ CC.syms_mapped ge gp') -> holeP m m'.
   Proof.
     intros XG XS m m' cb co (HW & HP) CB NB PM LD CLK.
-    destruct (hc_keep lp bm XG XS m m' cb co Hbm CB HP NB PM LD CLK HW) as (A & P & K & R & F).
-    split; [| exact P]. split; [exact A |]. split; [intros ch z _; exact (K ch z) | exact (conj R F)].
+    destruct (hc_keep lp bm XG XS m m' cb co Hbm CB HP NB PM LD CLK HW) as (A & P & K & R & F & MK).
+    split; [| exact P]. split; [exact A |]. split; [intros ch z _; exact (K ch z) | exact (conj R (conj F MK))].
   Qed.
 
   Lemma area_cam : forall m, W0 m -> exists bad o cb co, Mem.load Mint32 m bm FFW_AREA = Some (Vptr bad o)

@@ -77,7 +77,7 @@ Theorem cannon_row : forall m t m' vres c0,
   read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr ACT_IN_CANNON_Z)) -> fresh bm m ->
   eval_funcall function_entry2 G m (Internal fK) [Vptr bm Ptrofs.zero] t m' vres ->
-  (fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+  (MarioFoot.MF (globalenv lp) bm m m' /\ fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
   /\ (vres = Vint Int.zero \/ fresh bm m').
 Proof.
   intros m t m' vres c0 Vm (Ha & HW & Hmob & Hd & FW & UO & AW & LV) RC Hbud Hact Hfr EV.
@@ -391,8 +391,8 @@ Proof.
   (* the outcome: FALSE, or the floor and the input cells kept *)
   assert (FIN : floor_nn bm m' -> vres = Vint Int.zero \/ fresh bm m')
     by (intros NN1; change (e_blk E RM) with bm in RT; exact (fresh_ret_ns bm m m' vres ACT_IN_CANNON_Z Hact ltac:(vm_compute; reflexivity) Hfr RT (CM WL_OFF Mint16signed ltac:(mem_tac)) (CM 2 Mint16unsigned ltac:(mem_tac)) NN1)).
-  enough (FWN : (fworld lp bm m' /\ floor_nn bm m') /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
-    by (destruct FWN as ((FW1 & NN1) & C2); exact (conj (conj FW1 C2) (FIN NN1))).
+  enough (FWN : (MarioFoot.MF G bm m m' /\ fworld lp bm m' /\ floor_nn bm m') /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+    by (destruct FWN as ((MK & FW1 & NN1) & C2); exact (conj (conj MK (conj FW1 C2)) (FIN NN1))).
   split; [| exists c2; split; [exact RC2 | apply Relation_Operators.rt_step; exact RM2]].
   assert (CO : forall o ch, In (RO, o, ch) (fk_same RM RO RLD) ->
              Mem.load ch m' bo (Ptrofs.unsigned oo + o) = Mem.load ch m bo (Ptrofs.unsigned oo + o)).
@@ -417,6 +417,31 @@ Proof.
     rewrite B1, B2. clear -Hs Hz Hzu D1 D3 O1 O2 O3 O5 O6 O7 O8 OL OK OP OSR OSRC OSMS OBS OFA ZO.
     r0p_cases Hs; subst sz; unfold E; epl;
       first [left; congruence | right; rewrite ?ZO; unfold SZ_OBJECT in *; lia]. }
+  (* usedObj is a pool slot (used_slot): the walk stores its oInteractStatus and keeps MF's cells of it *)
+  assert (IcU : In (Int.unsigned (Int.repr ACT_IN_CANNON_Z)) used_acts)
+    by (left; rewrite Int.unsigned_repr by (unfold ACT_IN_CANNON_Z; cbn; lia); reflexivity).
+  assert (US0 : CollSlots.used_slot bm m -> exists k0, 0 <= k0 < 240 /\ Ptrofs.unsigned uo = k0 * 608).
+  { intros U. destruct (U _ Hact IcU) as (mb & mo & k0 & Rk & L1 & L2). rewrite Lu in L2. injection L2 as _ E2.
+    exists k0. unfold CollSlots.SLOTS in Rk. split; [exact Rk |]. rewrite E2. unfold OBJ_SPAN. apply Ptrofs.unsigned_repr.
+    assert (MU : Ptrofs.max_unsigned = 4294967295) by reflexivity. lia. }
+  (* what MarioFoot.MF names *)
+  split; [apply (MarioFoot.mf_offP G bm Hbm m m' _ (conj Hgn (conj (ex_intro _ _ FWF) FD)) FWF LV NBm OFF);
+    [ intros U k dd ch Rk Ap I; destruct (US0 U) as (k0 & Rk0 & Euo); pose proof (MarioFoot.mf_cells_in _ _ I);
+      unfold MarioFoot.apart_mo in Ap; cbn [fw_oo fw_bo] in Ap |- *;
+      destruct (Z.eq_dec k k0) as [-> | Nk];
+      [ rewrite <- Euo; apply KU; unfold cannon_cells; apply in_or_app; right;
+        exact (in_map (fun x : Z * memory_chunk => (RU, fst x, snd x)) _ _ I)
+      | apply OBJ; unfold SZ_OBJECT; lia ]
+    | intros U k Rk Ap; destruct (US0 U) as (k0 & Rk0 & Euo);
+      unfold MarioFoot.apart_mo in Ap; cbn [fw_oo fw_bo] in Ap |- *;
+      destruct (Z.eq_dec k k0) as [-> | Nk];
+      [ right; right; rewrite <- Euo; exists yc; exact (conj Hyc P1)
+      | left; apply OBJ; unfold SZ_OBJECT, MarioFoot.MF_IST; cbn [size_chunk]; lia ]
+    | exact (MarioFoot.us_used bm m m' _ Hact IcU KUsed (CM 136 Mint32 ltac:(mem_tac)))
+      | exact (CM 136 Mint32 ltac:(mem_tac))
+      | exact (CO NUMCOLL_OFF Mint16signed ltac:(mem_tac))
+      | apply MarioFoot.coll4; apply CO; mem_tac
+      | exact (CO 504 Mfloat32 ltac:(mem_tac)) ] |].
   (* the region list, through E' *)
   assert (RL' : map (den G m E') (wargs (R0P G)) = RL0 ++ [Some (Vptr bo uo)]).
   { rewrite <- RL. eapply map_den_ext; [| exact X].
@@ -627,7 +652,7 @@ End CANNONROW.
 (* ---- the automatic dispatcher's IN_CANNON case (and CLIMBING_POLE's label) ---- *)
 From SM64.Proofs.WMotRRequiresA Require Import AutoSplit LedgeRow CannonWalk.
 
-Lemma rs3 : forall A B C : Prop, (A /\ B) /\ C -> A /\ B /\ C.
+Lemma rs3 : forall A B C D : Prop, (A /\ B /\ D) /\ C -> A /\ B /\ D /\ C.
 Proof. tauto. Qed.
 
 Lemma dm_ic :(prog_defmap AUT.prog) ! AUT._act_in_cannon = Some (Gfun (Internal AUT.f_act_in_cannon)).
@@ -687,7 +712,7 @@ Proof.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_aut lp H12) dm_ic Hr) as ->.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
-    exact (rs3 _ _ _ (cannon_row lp H12 bm Hbm _ cannon_cf
+    exact (rs3 _ _ _ _ (cannon_row lp H12 bm Hbm _ cannon_cf
              m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
   exact (Hrest n f fd v Hin Hne1 Hne2 Hne0 Hne3 Hne4 Hne5 Hne6 Hne7 Hr).
 Qed.
