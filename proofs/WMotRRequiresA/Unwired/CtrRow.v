@@ -76,7 +76,8 @@ Lemma sc_ne : OW.BOXS <> OW.LIDS /\ OW.COINF <> OW.BOXS /\ OW.COINF <> OW.LIDS.
 Proof. repeat split; vm_compute; discriminate. Qed.
 Lemma in_ts : forall st, In st vm_tab -> In (v_s st) sc3 -> In st TS.
 Proof.
-  intros st H1 H2. apply filter_In. split; [ exact H1 | exact (proj1 (forallb_forall _ _) ts_sc _ H2) ].
+  intros st H1 H2. pose proof (proj1 (forallb_forall _ _) ts_sc _ H2) as E. cbv beta in E. unfold TerCtrCensus.ter_states.
+  revert H1. generalize vm_tab. intros l H1. apply filter_In. exact (conj H1 E).
 Qed.
 Lemma op_w : forall st w op, word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = op -> op_of st = op.
 Proof. intros st w op H E. unfold op_of. rewrite H. exact E. Qed.
