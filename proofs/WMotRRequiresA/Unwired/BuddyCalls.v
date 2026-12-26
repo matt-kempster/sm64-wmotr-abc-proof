@@ -6,9 +6,10 @@
 (*   co_real, cod_real  the two camera requests           (Hco, Hcod)        *)
 (*   save_real   save_file_set_cannon_unlocked sets the bit (Hsave)          *)
 (*   npc1_real, npc0_real  set_mario_npc_dialog           (Hnpc1, Hnpc0)     *)
-(*   buddy_hold  the loop keeps hold, given step_ok and near_ok (both open)  *)
+(*   buddy_hold  the loop keeps hold, given step_ok (open) and near_ok       *)
+(*               (BuddyNear)                                                 *)
 (*   sqrtf_must  FpuValue.sqrtf_value ("can return the root") already gives  *)
-(*               "can return nothing else": what near_ok will need           *)
+(*               "can return nothing else"                                   *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -738,11 +739,8 @@ Lemma dm_loop : (prog_defmap OB.prog) ! OB._bobomb_buddy_cannon_dialog = Some (G
 Proof. vm_compute. repeat split; reflexivity. Qed.
 Definition step_ok : Prop := forall m u act st ob rc b v m', St m u act st ob rc b -> placed b = true -> calls G OB._object_step [] m v m' ->
   exists b', St m' u act st ob rc b' /\ placed b' = true /\ b_a b' = b_a b /\ b_s b' = b_s b /\ b_i b' = b_i b /\ b_r b' = b_r b.
-(* near_ok is NOT provable from St alone: the lid is found only when the root is
-   below 131072, and neither `ent` nor `placed` bounds the buddy's oPosY.  It
-   needs a clause for y (finite, small), the lids' places and script words, and
-   sqrtf_must below. *)
-Definition near_ok : Prop := forall m u act st ob rc b bl v m', St m u act st ob rc b -> Genv.find_symbol G OB._bhvCannonClosed = Some bl ->
+(* proved in BuddyNear (near_real), given what sqrtf returns *)
+Definition near_ok : Prop := forall m u act st ob rc b bl v m', St m u act st ob rc b -> placed b = true -> Genv.find_symbol G OB._bhvCannonClosed = Some bl ->
   calls G OB._cur_obj_nearest_object_with_behavior [Vptr bl (Ptrofs.repr 0)] m v m' ->
   St m' u act st ob rc b /\ (v = Vint (Int.repr 0) /\ forallb (fun l => negb (live l)) (v_lids v0) = true \/ exists o, v = Vptr pool o).
 Theorem buddy_hold : holdv v0 = true -> step_ok -> near_ok ->

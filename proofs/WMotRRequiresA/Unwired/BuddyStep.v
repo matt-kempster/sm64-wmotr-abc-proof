@@ -313,7 +313,7 @@ Hypothesis Hco : forall m u act st ob rc b o v m', St m u act st ob rc b ->
   \/ v = Vint (Int.repr (-1)) /\ cut = 0 /\ rc = 150 /\ St m' u act st ob rc b.
 Hypothesis Hsave : forall m u act st ob rc b v m', St m u act st ob rc b ->
   calls ge OB._save_file_set_cannon_unlocked [] m v m' -> St m' true act st ob rc b.
-Hypothesis Hnear : forall m u act st ob rc b bl v m', St m u act st ob rc b -> Genv.find_symbol ge OB._bhvCannonClosed = Some bl ->
+Hypothesis Hnear : forall m u act st ob rc b bl v m', St m u act st ob rc b -> placed b = true -> Genv.find_symbol ge OB._bhvCannonClosed = Some bl ->
   calls ge OB._cur_obj_nearest_object_with_behavior [Vptr bl (Ptrofs.repr 0)] m v m' ->
   St m' u act st ob rc b /\ (v = Vint (Int.repr 0) /\ forallb (fun l => negb (live l)) lids = true \/ exists o, v = Vptr Ob o).
 
@@ -497,13 +497,13 @@ Proof.
     + fin. destruct K as [(_ & T) | [(_ & T) | (_ & _ & T)]]; out T; apply fin_req; right; exact Nu.
     + apply Z.eqb_neq in Er. destruct K as [(E & _) | [(E & _) | (Ec & Eo & T)]]; [ contradiction | contradiction | ].
       intros vs m2 C. pose proof (Hsave _ _ _ _ _ _ _ _ _ T C) as T2. clear C T. rename T2 into T. lds T. sg.
-      intros vn m3 C. drop. destruct (Hnear _ _ _ _ _ _ _ _ _ _ T Sg C) as (T2 & K).
+      intros vn m3 C. drop. destruct (Hnear _ _ _ _ _ _ _ _ _ _ T (proj1 (proj2 (proj2 (prt v0 b0 H0 B0)))) Sg C) as (T2 & K).
       clear C T. rename T2 into T. lds T. destruct K as [(-> & D) | (o & ->)]; sq.
       * sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. rewrite A3. apply (fin_unl0 v0 b0 H0 B0 A3); [ lia | rewrite L0; exact D ].
       * sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. rewrite A3. apply (fin_unl v0 b0 H0 B0 A3); [ congruence | exact Es | exact R1 | reflexivity ].
   - (* the camera's shot *)
     replace (Int.unsigned (Int.repr (b_s b0))) with 1 by (rewrite Es; reflexivity). hit. LidStep.forget. sg.
-    intros vn m1 C. drop. destruct (Hnear _ _ _ _ _ _ _ _ _ _ T Sg C) as (T2 & _).
+    intros vn m1 C. drop. destruct (Hnear _ _ _ _ _ _ _ _ _ _ T (proj1 (proj2 (proj2 (prt v0 b0 H0 B0)))) Sg C) as (T2 & _).
     clear C T. rename T2 into T. sg. intros vc m2 C. apply (Hco _ _ _ _ _ _ _ _ _ _ T) in C. clear T.
     destruct C as [(-> & T) | [(-> & Ec & T) | (-> & Ec & Erc & T)]]; lds T; sq.
     + fin. out T. apply fin_req. left. split; reflexivity.
