@@ -83,7 +83,7 @@
 (*                                                                          *)
 (* 5. WORK LEFT, cheapest first (lines are guesses)                         *)
 (*   keep_* on the view         here                                        *)
-(*   WAIT / READ bodies         a walk with a finer final check      ~200   *)
+(*   WAIT / READ bodies         PROVED: MarioTalk.wait_run, read_run         *)
 (*   HK m m' gives rd_view m'   as LidView does for the lid          ~250   *)
 (*   HK through the rows        about 12 files, full rebuild         ~600   *)
 (*   the wall test misses       find_wall_collisions_from_list,             *)

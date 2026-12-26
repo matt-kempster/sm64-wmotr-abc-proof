@@ -114,7 +114,7 @@ Qed.
 Variable bm : block.
 Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
 
-Lemma st_start : forall inc m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh bm m ->
+Lemma st_start : forall (inc : bool) m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh bm m ->
   (exists s, Mem.load Mint16unsigned m bm 24 = Some (Vint (Int.repr s)) /\ (if inc then 0 <= s < 8 else s = 8)) ->
   e_blk E RM = bm -> e_base E RM = Ptrofs.zero ->
   (exists inp, Mem.load Mint16unsigned m bm 2 = Some (Vint inp)) ->
@@ -122,14 +122,12 @@ Lemma st_start : forall inc m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fre
 Proof.
   intros inc m gp E c0 RC Hb Hfr (s & Ls & Rs) EB EZ Hi f I. unfold stpcx in I. apply in_app_or in I as [I | I].
   - exact (tm_start lp bm m gp E c0 RC Hb Hfr EB EZ Hi f I).
-  - assert (D : den G m E s24 = Some (Vint (Int.repr s)))
-      by (unfold s24; cbn [den]; rewrite EZ, EB, Ptrofs.unsigned_zero, Z.add_0_l; exact Ls).
+  - assert (D : Mem.load Mint16unsigned m (e_blk E RM) (Ptrofs.unsigned (e_base E RM) + 24) = Some (Vint (Int.repr s)))
+      by (rewrite EZ, EB, Ptrofs.unsigned_zero, Z.add_0_l; exact Ls).
     assert (C : if inc then s = 0 \/ s = 1 \/ s = 2 \/ s = 3 \/ s = 4 \/ s = 5 \/ s = 6 \/ s = 7 else s = 8)
       by (destruct inc; lia).
-    cbn [In] in I. destruct I as [<- | [<- | [<- | [<- | []]]]]; unfold cmp24; cbn [fact_holds];
-      change (den G m E (Sbinop ?o s24 ?t ?c ?u)) with
-        (match den G m E s24 with Some v1 => match den G m E c with Some v2 => sem_binary_operation G o v1 t v2 u m | None => None end | None => None end);
-      rewrite D; cbn [den]; destruct inc;
+    cbn [In] in I. destruct I as [<- | [<- | [<- | [<- | []]]]]; unfold cmp24, s24; cbn [fact_holds den];
+      rewrite D; destruct inc;
       repeat destruct C as [-> | C]; try subst s; eexists; split; reflexivity.
 Qed.
 

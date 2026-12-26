@@ -180,7 +180,7 @@ state position = object position (platform displacement moves only the first, co
 | Buddy native (`native_res_on`) | unlocks only with Mario in state 8 and no cutscene; finds a lid; never moves |
 | Other natives (`native_res_on`) | footprint: none writes a cell H reads; box surfaces stay off the strip |
 | Mario: interaction | talking starts only by touching the buddy: needs "he is in Mario's collision list, so within 137", a fact of the stage from `detect_object_collisions` to Mario's update, not a clause |
-| Mario: waiting and reading rows | they do not move him or leave by themselves (both intangible) |
+| Mario: waiting and reading rows | they do not move him or leave by themselves (both intangible): handlers PROVED (`MarioTalk.wait_run`, `read_run`); wall pushes OPEN. Plan for all of Mario's code, and four facts H lacks: header of `Unwired/MarioHold.v` |
 | Mario: the 7 actions of `LidHold.STOPA` | they drop the request before they end |
 | Mario: every other action row | does not request a stop (`LidCensus.stop_callers`) |
 | Camera (`Hcam_phi`) | the four cutscene cells, the timers, the stop bits |
