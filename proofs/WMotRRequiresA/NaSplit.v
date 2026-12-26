@@ -1777,6 +1777,11 @@ Section NA.
       pose proof Hw as (_ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
       eapply HoleX.hx_warp_nw with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := bo) (oo0 := oo)
                                    (ow := 56) (wl := 0); eassumption. }
+    assert (HCT : cut_w ge m').
+    { assert (XN : existsb (Pos.eqb camera._sObjectCutscene) CapAudio.cap_ids = false) by (vm_compute; reflexivity).
+      pose proof Hw as (_ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
+      eapply HoleX.hx_cut_nw with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := bo) (oo0 := oo)
+                                  (ow := 56) (wl := 0); eassumption. }
     split; [eapply HoleX.hx_fworld with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := bo) (oo0 := oo)
                                        (ow := 56) (wl := 0); eassumption |].
     split; [exists c; split; [eapply HoleX.hx_cells with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := bo)
@@ -1880,6 +1885,10 @@ Section NA.
          - intros mb9 mo9 i L9 Hi. rewrite LO in L9. injection L9 as <- <-.
            apply (Q2_load _ _ _ HQ). intros j Hj. split; [exact NGo |].
            intros (E & _). exact (Nmo (eq_sym E)). }
+    assert (HCT : cut_w ge m').
+    { assert (XN : existsb (Pos.eqb camera._sObjectCutscene) LtwFrame.ltw_ws = false) by (vm_compute; reflexivity).
+      eapply HoleX.hx_cut_nw with (XG := LtwFrame.ltw_ws) (m := m) (m' := m') (ob := bo) (oo0 := oo)
+                                  (ow := 56) (wl := 0); eassumption. }
     split; [eapply HoleX.hx_fworld with (XG := LtwFrame.ltw_ws) (m := m) (m' := m') (ob := bo) (oo0 := oo)
                                        (ow := 56) (wl := 0); eassumption |].
     split; [exists c; split; [eapply HoleX.hx_cells with (XG := LtwFrame.ltw_ws) (m := m) (m' := m') (ob := bo)

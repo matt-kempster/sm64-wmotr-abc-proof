@@ -40,9 +40,12 @@ Import ListNotations.
 (* ---- the delayed-warp cells (2026-11-15) ----
    level_trigger_warp writes sDelayedWarpOp and sSourceWarpNodeId, two
    cells lvl_w's warp_w reads.  A hole may name them (XG below) when the
-   caller shows warp_w after the call (LtwFrame.ltw_warp_w). *)
+   caller shows warp_w after the call (LtwFrame.ltw_warp_w).
+   sObjectCutscene (cam_w's cut_w, 2026-12-25) likewise: act_reading_sign's
+   trigger_cutscene_dialog stores CUTSCENE_READ_MESSAGE into it; the caller
+   shows cut_w after. *)
 Definition warp_ids : list ident :=
-  [level_update._sDelayedWarpOp; level_update._sSourceWarpNodeId].
+  [level_update._sDelayedWarpOp; level_update._sSourceWarpNodeId; camera._sObjectCutscene].
 
 Lemma not_warp_sym : forall (G : genv) id b, Genv.find_symbol G id = Some b ->
   existsb (Pos.eqb id) warp_ids = false -> ~ ablk G warp_ids b.
@@ -54,38 +57,49 @@ Proof.
   congruence.
 Qed.
 
-Lemma cam_ids_not_warp : forall id, In id cam_ids -> existsb (Pos.eqb id) warp_ids = false.
+Lemma cam_ids_not_warp : forall id, In id cam_ids ->
+  Pos.eqb id camera._sObjectCutscene = false -> existsb (Pos.eqb id) warp_ids = false.
 Proof.
-  intros id Hin. unfold cam_ids in Hin. cbn [In] in Hin.
-  repeat (destruct Hin as [<- | Hin]; [ vm_compute; reflexivity | ]). destruct Hin.
+  intros id Hin Nc. unfold cam_ids in Hin. cbn [In] in Hin.
+  repeat (destruct Hin as [<- | Hin]; [ first [ vm_compute; reflexivity | vm_compute in Nc; discriminate Nc ] | ]).
+  destruct Hin.
 Qed.
+Lemma tab_not_cut : forall t, In t tab_ids -> Pos.eqb t camera._sObjectCutscene = false.
+Proof.
+  assert (E : forallb (fun t => negb (Pos.eqb t camera._sObjectCutscene)) tab_ids = true) by (vm_compute; reflexivity).
+  intros t Ht. pose proof (proj1 (forallb_forall _ _) E t Ht) as H. cbv beta in H. apply negb_true_iff in H. exact H.
+Qed.
+(* cut_w along an unchanged cell *)
+Lemma cut_w_keep : forall (G : genv) m m',
+  (forall b, Genv.find_symbol G camera._sObjectCutscene = Some b ->
+     Mem.load Mint8unsigned m' b 0 = Mem.load Mint8unsigned m b 0) -> lvl_w G m -> cut_w G m'.
+Proof. intros G m m' K HL b Hs. rewrite (K b Hs). exact (proj1 (lvl_w_cam G m HL) b Hs). Qed.
 
-(* lvl_w through a step that may change the audio blocks and the two
-   delayed-warp cells, given aud_w and warp_w after (FfWorld.lvl_w_unch_na
+(* lvl_w through a step that may change the audio blocks, the two
+   delayed-warp cells and sObjectCutscene, given aud_w, warp_w and cut_w after (FfWorld.lvl_w_unch_na
    with the warp cells left to the caller) *)
 Lemma lvl_w_unch_ww : forall (G : genv) m m',
   (forall b ch z, lw_blk G m b -> ~ ablk G aud_ls_ids b -> ~ ablk G warp_ids b ->
      Mem.load ch m' b z = Mem.load ch m b z) ->
   ab_same G m m' ->
-  aud_w G m' -> warp_w G m' -> lvl_w G m -> lvl_w G m'.
+  aud_w G m' -> warp_w G m' -> cut_w G m' -> lvl_w G m -> lvl_w G m'.
 Proof.
-  intros G m m' U0 UA AD' WW' ((L1 & LC) & L2 & _ & CW & AW & EW & CMW & _ & TW).
+  intros G m m' U0 UA AD' WW' CT' ((L1 & LC) & L2 & _ & CW & AW & EW & CMW & _ & TW).
   assert (CM' : cam_w G m').
-  { apply (cam_w_unch G m m'); [ | | exact UA | exact AW | exact CMW ].
+  { apply (cam_w_unch_x G m m'); [ | | | exact UA | exact CT' | exact AW | exact CMW ].
     - intros ga Sg. apply U0.
       + left. apply (lvl_sym_of G level_update._gCurrentArea ga); [ | exact Sg ].
         unfold lvl_ids; cbn [In]; auto 20.
       + apply (not_aud_sym G _ ga Sg). vm_compute. reflexivity.
       + apply (not_warp_sym G _ ga Sg). vm_compute. reflexivity.
-    - intros b ch z [Hb | Hb].
-      + pose proof Hb as (id & Hin & Hs).
-        apply U0; [ right; left; exact Hb
-                  | exact (not_aud_sym G id b Hs (cam_ids_not_aud id Hin))
-                  | exact (not_warp_sym G id b Hs (cam_ids_not_warp id Hin)) ].
-      + pose proof Hb as (co & ga & bad & o & Sg & Lg & Lc).
-        destruct (cam_w_cb G m CMW ga bad o Sg Lg) as (cb & co' & Lc' & Pg & _).
-        rewrite Lc in Lc'. injection Lc' as <- <-.
-        apply U0; [ right; right; left; exact Hb | | ];
+    - intros id b ch z Hin Nc Hs.
+      apply U0; [ right; left; exact (cam_sym_of G id b Hin Hs)
+                | exact (not_aud_sym G id b Hs (cam_ids_not_aud id Hin))
+                | exact (not_warp_sym G id b Hs (cam_ids_not_warp id Hin Nc)) ].
+    - intros cb co Hb. pose proof Hb as (ga & bad & o & Sg & Lg & Lc).
+      destruct (cam_w_cb G m CMW ga bad o Sg Lg) as (cb' & co' & Lc' & Pg & _).
+      rewrite Lc in Lc'. injection Lc' as <- <-.
+      apply U0; [ right; right; left; exists co; exact Hb | | ];
           intros (g & _ & Hs); pose proof (Genv.genv_symb_range _ _ Hs) as R; unfold Ple, Plt in *; lia. }
   assert (U' : forall id b, Genv.find_symbol G id = Some b -> In id lvl_ids ->
              existsb (Pos.eqb id) warp_ids = false -> forall ch z,
@@ -98,7 +112,7 @@ Proof.
     pose proof (tab_cam_ids t Ht) as Hin.
     apply U0; [ right; left; exact (cam_sym_of G t b Hin Hs)
               | exact (not_aud_sym G t b Hs (cam_ids_not_aud t Hin))
-              | exact (not_warp_sym G t b Hs (cam_ids_not_warp t Hin)) ]. }
+              | exact (not_warp_sym G t b Hs (cam_ids_not_warp t Hin (tab_not_cut t Ht))) ]. }
   clear CMW TW.
   Local Ltac uw U' H := rewrite (U' _ _ H ltac:(unfold lvl_ids; cbn [In]; auto 20) ltac:(vm_compute; reflexivity)).
   split; [| split; [| split; [ exact WW' | split]]].
@@ -138,7 +152,8 @@ Section HX.
 
   (* the changed globals besides the regions *)
   Variable XG : list ident.
-  (* no world global, except the two delayed-warp cells (2026-11-15) *)
+  (* no world global, except the two delayed-warp cells (2026-11-15) and
+     sObjectCutscene *)
   Hypothesis XGok : forallb (fun id => negb (existsb (Pos.eqb id) safe_ids)
                                        || existsb (Pos.eqb id) warp_ids) XG = true.
 
@@ -167,6 +182,17 @@ Section HX.
     intros id b Hs N T Wn [X | X].
     - exact (xsym_ne lp b id b X Hs N eq_refl).
     - exact (xg_not_safe id b Hs T Wn X).
+  Qed.
+
+  (* a global on neither list, world cell or not *)
+  Lemma nchg_id : forall id b, Genv.find_symbol ge id = Some b ->
+    existsb (Pos.eqb id) XIDS = false -> existsb (Pos.eqb id) XG = false -> ~ chg b.
+  Proof.
+    intros id b Hs N Nx [X | (id' & Hin & Hs')].
+    - exact (xsym_ne lp b id b X Hs N eq_refl).
+    - assert (E : id' = id) by (eapply Genv.genv_vars_inj; [exact Hs' | exact Hs]). subst id'.
+      assert (T : existsb (Pos.eqb id) XG = true)
+        by (apply existsb_exists; exists id; split; [exact Hin | apply Pos.eqb_refl]). congruence.
   Qed.
 
   (* a block lvl_w reads (its globals, or the Camera), other than the audio
@@ -699,12 +725,31 @@ Section HX.
        death warp; hx_warp_nw when the hole names neither cell) *)
     Hypothesis HWW : warp_w ge m'.
 
+    (* a hole that does not name sObjectCutscene keeps cut_w *)
+    Lemma hx_cut_nw : existsb (Pos.eqb camera._sObjectCutscene) XG = false ->
+      ffw ge bm m -> AnimWorld.anim_w ge bm m -> lvl_w ge m -> cut_w ge m'.
+    Proof.
+      intros XN Hf AW Hl. apply (cut_w_keep ge m m'); [| exact Hl]. intros b Hs.
+      assert (Hb : lw_blk ge m b)
+        by (right; left; exact (cam_sym_of ge _ b ltac:(unfold cam_ids; cbn [In]; auto) Hs)).
+      pose proof Hf as (_ & EX & _). ffw_unpack EX.
+      assert (Lo' : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr bo oo)) by exact Lo.
+      rewrite OBJ in Lo'. injection Lo' as E1 E2. subst bo oo.
+      apply (LXz Mint8unsigned b 0 (AnimKeep.lvl_rd_ne_bm ge bm m b AW Hl (or_introl Hb))).
+      - exact (nchg_id _ b Hs ltac:(vm_compute; reflexivity) XN).
+      - apply ozx_ne.
+        exact (lvl_rd_not_sym ge m b _ _ Hl (or_introl Hb) (ff_Spool _ _ _ _ FWF) ltac:(vm_compute; reflexivity)).
+    Qed.
+
+    (* sObjectCutscene after the hole (hx_cut_nw when the hole does not name it) *)
+    Hypothesis HCT : cut_w ge m'.
+
     Lemma hx_lvl : ffw ge bm m -> AnimWorld.anim_w ge bm m -> lvl_w ge m -> lvl_w ge m'.
     Proof.
       intros Hf AW Hl.
       pose proof (hx_rd_keep Hf AW Hl) as K.
       apply (lvl_w_unch_ww ge m m');
-        [ intros b ch z Hb Na Nw; exact (K b ch z (or_introl Hb) Na Nw) | | exact HAU | exact HWW | exact Hl ].
+        [ intros b ch z Hb Na Nw; exact (K b ch z (or_introl Hb) Na Nw) | | exact HAU | exact HWW | exact HCT | exact Hl ].
       intros ab9 Sa z9 _. apply (K ab9 Mint32 z9 (or_intror Sa)).
       - exact (not_aud_sym ge _ ab9 Sa ltac:(vm_compute; reflexivity)).
       - exact (not_warp_sym ge _ ab9 Sa ltac:(vm_compute; reflexivity)).

@@ -1607,6 +1607,11 @@ Definition cam_tb (G : genv) (m : mem) (cb : block) (co : ptrofs) : Prop :=
     bt <> cb \/ Ptrofs.unsigned ot + TABSZ <= Ptrofs.unsigned co
     \/ Ptrofs.unsigned co + CAM_SZ <= Ptrofs.unsigned ot.
 
+(* cam_w's first clause alone: sObjectCutscene is neither of the two
+   cutscenes cut_ok rules out *)
+Definition cut_w (G : genv) (m : mem) : Prop :=
+  forall b, Genv.find_symbol G camera._sObjectCutscene = Some b ->
+     exists n, Mem.load Mint8unsigned m b 0 = Some (Vint n) /\ cut_ok n.
 Definition cam_w (G : genv) (m : mem) : Prop :=
   (forall b, Genv.find_symbol G camera._sObjectCutscene = Some b ->
      exists n, Mem.load Mint8unsigned m b 0 = Some (Vint n) /\ cut_ok n)
@@ -1908,7 +1913,7 @@ Ltac cam_in := unfold cam_ids, aud_ls_ids; cbn [In app]; auto 20.
 Lemma cam_cb_unch : forall (G : genv) m m' cb co,
   (forall ga, Genv.find_symbol G level_update._gCurrentArea = Some ga ->
      Mem.load Mint32 m' ga 0 = Mem.load Mint32 m ga 0) ->
-  (forall b ch z, cam_sym G b -> Mem.load ch m' b z = Mem.load ch m b z) ->
+  (forall b ch z, Genv.find_symbol G area._gAreaData = Some b -> Mem.load ch m' b z = Mem.load ch m b z) ->
   area_w G m -> cam_cb G m cb co -> cam_cb G m' cb co.
 Proof.
   intros G m m' cb co UG U AW (ga & bad & o & Sg & Lg & Lc).
@@ -1916,33 +1921,34 @@ Proof.
   rewrite Lg in Lg'. injection Lg' as <- <-.
   exists ga, bad, o. split; [ exact Sg | split ].
   - rewrite (UG ga Sg). exact Lg.
-  - rewrite (U bad Mint32 _ (cam_sym_of G area._gAreaData bad ltac:(cam_in) Sad)). exact Lc.
+  - rewrite (U bad Mint32 _ Sad). exact Lc.
 Qed.
 
 (* cam_w reads gCurrentArea's cell, the camera blocks and gMarioAnimsBuf's
-   two pool pointers (ab_same) *)
-Lemma cam_w_unch_c : forall (G : genv) m m',
+   two pool pointers (ab_same).  sObjectCutscene may change (act_reading_sign's
+   trigger_cutscene_dialog stores CUTSCENE_READ_MESSAGE, 171): cut_w after *)
+Lemma cam_w_unch_x : forall (G : genv) m m',
   (forall ga, Genv.find_symbol G level_update._gCurrentArea = Some ga ->
      Mem.load Mint32 m' ga 0 = Mem.load Mint32 m ga 0) ->
-  (forall b ch z, cam_sym G b -> Mem.load ch m' b z = Mem.load ch m b z) ->
+  (forall id b ch z, In id cam_ids -> Pos.eqb id camera._sObjectCutscene = false ->
+     Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m b z) ->
   (* of the Camera only its cutscene cell is read (its block may hold the
      animation buffer) *)
   (forall cb co, cam_cb G m cb co ->
      Mem.load Mint8unsigned m' cb (Ptrofs.unsigned co + 48) = Mem.load Mint8unsigned m cb (Ptrofs.unsigned co + 48)) ->
   ab_same G m m' ->
-  area_w G m -> cam_w G m -> cam_w G m'.
+  cut_w G m' -> area_w G m -> cam_w G m -> cam_w G m'.
 Proof.
-  intros G m m' UG US UC UA AW (C1 & C2 & (P1 & P2 & P3) & BS).
+  intros G m m' UG US UC UA CT AW (_ & C2 & (P1 & P2 & P3) & BS).
   split; [ | split; [ | split ] ].
-  - intros b Hs. rewrite (US b Mint8unsigned 0 (cam_sym_of G camera._sObjectCutscene b ltac:(cam_in) Hs)).
-    exact (C1 b Hs).
+  - exact CT.
   - intros ga bad o Sg Lg.
     rewrite (UG ga Sg) in Lg.
     destruct (AW ga Sg) as (bad' & o' & Sad & Lg').
     rewrite Lg in Lg'. injection Lg' as <- <-.
     destruct (C2 ga bad o Sg Lg) as (cb & co & Lc & Pg & Ab & (n & Ln & Cn) & Sz & R3 & RS & TB).
     exists cb, co.
-    split; [ rewrite (US bad Mint32 _ (cam_sym_of G area._gAreaData bad ltac:(cam_in) Sad)); exact Lc | ].
+    split; [ rewrite (US area._gAreaData bad Mint32 _ ltac:(cam_in) eq_refl Sad); exact Lc | ].
     split; [ exact Pg | ].
     split; [ intros ab bt ot Sa La; rewrite (UA ab Sa 8 (or_intror eq_refl)) in La; exact (Ab ab bt ot Sa La) | ].
     split; [ | split; [ exact Sz | split; [ | split ] ] ].
@@ -1950,30 +1956,46 @@ Proof.
       rewrite (UC cb co (ex_intro _ ga (ex_intro _ bad (ex_intro _ o (conj Sg (conj Lg Lc)))))).
       exact Ln.
     + intros id k bs bp op Hin Hs Hl.
-      assert (Hid : In id cam_ids).
+      assert (Hid : In id cam_ids /\ Pos.eqb id camera._sObjectCutscene = false).
       { unfold cam_pools in Hin. cbn [In] in Hin.
-        destruct Hin as [E | [E | []]]; injection E as <- _; cam_in. }
-      rewrite (US bs Mint32 0 (cam_sym_of G _ bs Hid Hs)) in Hl.
+        destruct Hin as [E | [E | []]]; injection E as <- _; (split; [cam_in | reflexivity]). }
+      rewrite (US _ bs Mint32 0 (proj1 Hid) (proj2 Hid) Hs) in Hl.
       exact (R3 id k bs bp op Hin Hs Hl).
     + intros bs bp op Hs Hl.
-      rewrite (US bs Mint32 0 (cam_sym_of G surface_load._sSurfaceNodePool bs ltac:(cam_in) Hs)) in Hl.
+      rewrite (US surface_load._sSurfaceNodePool bs Mint32 0 ltac:(cam_in) eq_refl Hs) in Hl.
       exact (RS bs bp op Hs Hl).
     + intros ab bt ot Sa La. rewrite (UA ab Sa 0 (or_introl eq_refl)) in La. exact (TB ab bt ot Sa La).
   - split; [ | split ].
     + intros b Hs bb oo Hl.
-      rewrite (US b Mint32 0 (cam_sym_of G camera._gCamera b ltac:(cam_in) Hs)) in Hl.
-      exact (cam_cb_unch G m m' bb oo UG US AW (P1 b Hs bb oo Hl)).
+      rewrite (US camera._gCamera b Mint32 0 ltac:(cam_in) eq_refl Hs) in Hl.
+      exact (cam_cb_unch G m m' bb oo UG (fun b0 ch0 z0 H0 => US area._gAreaData b0 ch0 z0 ltac:(cam_in) eq_refl H0) AW (P1 b Hs bb oo Hl)).
     + intros x b Hx Hs bb oo Hl.
-      assert (Hid : In x cam_ids) by (cbn [In] in Hx; destruct Hx as [<- | [<- | []]]; cam_in).
-      rewrite (US b Mint32 0 (cam_sym_of G _ b Hid Hs)) in Hl.
+      assert (Hid : In x cam_ids /\ Pos.eqb x camera._sObjectCutscene = false)
+        by (cbn [In] in Hx; destruct Hx as [<- | [<- | []]]; (split; [cam_in | reflexivity])).
+      rewrite (US _ b Mint32 0 (proj1 Hid) (proj2 Hid) Hs) in Hl.
       exact (P2 x b Hx Hs bb oo Hl).
     + intros b Hs bb oo.
-      rewrite (US b Mint32 0 (cam_sym_of G camera._gSecondCameraFocus b ltac:(cam_in) Hs)).
+      rewrite (US camera._gSecondCameraFocus b Mint32 0 ltac:(cam_in) eq_refl Hs).
       exact (P3 b Hs bb oo).
   - intros ab z n b o Sa Hin La bs bp op Hs Hl.
     rewrite (UA ab Sa z (ab_ptrs_z z n Hin)) in La.
-    rewrite (US bs Mint32 0 (cam_sym_of G surface_load._sSurfaceNodePool bs ltac:(cam_in) Hs)) in Hl.
+    rewrite (US surface_load._sSurfaceNodePool bs Mint32 0 ltac:(cam_in) eq_refl Hs) in Hl.
     exact (BS ab z n b o Sa Hin La bs bp op Hs Hl).
+Qed.
+
+Lemma cam_w_unch_c : forall (G : genv) m m',
+  (forall ga, Genv.find_symbol G level_update._gCurrentArea = Some ga ->
+     Mem.load Mint32 m' ga 0 = Mem.load Mint32 m ga 0) ->
+  (forall b ch z, cam_sym G b -> Mem.load ch m' b z = Mem.load ch m b z) ->
+  (forall cb co, cam_cb G m cb co ->
+     Mem.load Mint8unsigned m' cb (Ptrofs.unsigned co + 48) = Mem.load Mint8unsigned m cb (Ptrofs.unsigned co + 48)) ->
+  ab_same G m m' ->
+  area_w G m -> cam_w G m -> cam_w G m'.
+Proof.
+  intros G m m' UG US UC UA AW CMW. apply (cam_w_unch_x G m m' UG); [ | exact UC | exact UA | | exact AW | exact CMW ].
+  - intros id b ch z Hin _ Hs. exact (US b ch z (cam_sym_of G id b Hin Hs)).
+  - intros b Hs. rewrite (US b Mint8unsigned 0 (cam_sym_of G camera._sObjectCutscene b ltac:(cam_in) Hs)).
+    exact (proj1 CMW b Hs).
 Qed.
 
 Lemma cam_w_unch : forall (G : genv) m m',

@@ -117,6 +117,7 @@ Hypothesis CLn : forall sb so, Mem.load Mint32 m' bm 100 = Some (Vptr sb so) -> 
 Hypothesis INn : exists i, Mem.load Mint16unsigned m' bm 2 = Some (Vint i) /\ Int.and i (Int.repr 2178) = Int.zero.
 Hypothesis HAU : aud_w ge m'.
 Hypothesis HWW : warp_w ge m'.
+Hypothesis HCT : cut_w ge m'.
 
 Lemma symv : forall id b, Genv.find_symbol ge id = Some b -> Plt b (Mem.nextblock m).
 Proof. intros id b H. exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ H) Hgn). Qed.
@@ -335,7 +336,7 @@ Proof.
     apply (LD ch b z (V b Hb) (HoleX.nchg_rd lp UG UGok m b Hl Hb Na Nw)).
     intros E. exfalso. exact (AnimKeep.lvl_rd_ne_bm ge bm m b AW Hl Hb E). }
   apply (HoleX.lvl_w_unch_ww ge m m');
-    [ intros b ch z Hb Na Nw; exact (K b ch z (or_introl Hb) Na Nw) | | exact HAU | exact HWW | exact Hl ].
+    [ intros b ch z Hb Na Nw; exact (K b ch z (or_introl Hb) Na Nw) | | exact HAU | exact HWW | exact HCT | exact Hl ].
   intros ab9 Sa z9 _. apply (K ab9 Mint32 z9 (or_intror Sa)).
   - exact (not_aud_sym ge _ ab9 Sa ltac:(vm_compute; reflexivity)).
   - exact (HoleX.not_warp_sym ge _ ab9 Sa ltac:(vm_compute; reflexivity)).
@@ -588,6 +589,11 @@ Proof.
     apply WWw. apply (SfRow.warp_w_keep ge m ma); [| exact (proj1 (proj2 (proj2 HL)))].
     intros g b ch Hin Hg. destruct (quiet_nb g b (quiet_wr g Hin) Hg) as (Ns & _ & Nb).
     exact (H2 ch b 0 (symv lp m Hgn g b Hg) Ns (fun E => False_ind _ (Nb Hbm E))). }
+  assert (HCT : cut_w ge m').
+  { apply (HoleX.cut_w_keep ge m m'); [| exact HL]. intros b Hs.
+    apply (LD Mint8unsigned b 0 (symv lp m Hgn _ b Hs)).
+    - exact (HoleX.nchg_id lp UG _ b Hs ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity)).
+    - intros E. exfalso. exact (AnimKeep.symne_ids ge _ _ _ _ Hs Hbm ltac:(vm_compute; reflexivity) E). }
   (* the new floor, floor height, height and ceiling *)
   destruct P as ((y & f & Ly & Yk & Lf & Hfl & HP) & _ & _ & Lfh & _).
   destruct Q as (_ & cl & Lcl & Hcl).
@@ -634,7 +640,7 @@ Proof.
   2: { intros HCS. split; [exact (ux_slots lp bm Hbm m m' d Hgn F LD HCS) |].
        intros y9 fh9 L1 L2. change OFS_POSY with 64 in L1. change OFS_FLOORH with 112 in L2.
        rewrite Ly' in L1. rewrite Lh' in L2. injection L1 as <-. injection L2 as <-. exact SLK. }
-  split; [exact (ux_fworld lp bm Hbm m m' d Hgn F FD NB PM LD CLK FLn SLn CLn INn HAU HWW Hw) |].
+  split; [exact (ux_fworld lp bm Hbm m m' d Hgn F FD NB PM LD CLK FLn SLn CLn INn HAU HWW HCT Hw) |].
   split.
   - (* the height cells: S_refresh, or S_oob *)
     destruct Hc as (L1 & L2 & L3 & L4 & L5 & L6 & bo & oo & L7 & L8).
