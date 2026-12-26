@@ -3,7 +3,7 @@
 (* entry point: Mario's x and z are what they were.                         *)
 (*   sma_run    set_mario_action(m, 4915, 0): bytes 4..8 and 12..32 of his   *)
 (*              state only                                                  *)
-(*   hk_world, hk_quiet   the wall searches' world through HoldKeep.HK       *)
+(*   hk_world, hk_quiet   the wall searches' world through HoldKeep.HK0      *)
 (*   spawn_run  the handler                                                 *)
 (* Section hypotheses left: SMA, about                                      *)
 (* set_mario_animation: HK and Mario's state kept (from SmaFoot.sma_foot by   *)
@@ -32,7 +32,7 @@ Local Notation z := (fi (-16)).
 (* ---- 1. the world through HK ---- *)
 Section HKW.
 Variables (ge : genv) (bm : block) (m m' : mem).
-Hypothesis K : HK ge m m'.
+Hypothesis K : HK0 ge m m'.
 Hypothesis N : Ple (Mem.nextblock m) (Mem.nextblock m').
 Hypothesis WO : world ge bm m.
 Lemma vb_up : forall b, Mem.valid_block m b -> Mem.valid_block m' b.
@@ -52,7 +52,6 @@ Proof using All.
   split.
   - intros b S. exact (vb_up _ (w_st _ _ _ WO _ S)).
   - intros id bp I S. destruct (w_pt _ _ _ WO _ _ I S) as (V & Nw). exact (conj (vb_up _ V) Nw).
-  - intros c hd H. exact (w_rg _ _ _ WO _ _ (hk_wh _ _ H)).
   - intros hd P. apply (part_iff ge m m' K) in P. exact (hk_wf hd P (w_ls _ _ _ WO _ P)).
   - intros hd b o P O. apply (part_iff ge m m' K) in P. apply (on_iff ge m m' K _ _ P) in O.
     destruct (w_sf _ _ _ WO _ _ _ P O) as (V & Nw). exact (conj (vb_up _ V) Nw).
@@ -60,7 +59,7 @@ Qed.
 Theorem hk_quiet : forall X Z, quiet ge m X Z -> quiet ge m' X Z.
 Proof using All.
   intros X Z (Gr & c & Ec & Q). split; [ exact Gr | ]. exists c. split; [ exact Ec | ]. intros hd s y r H O Fy Fr Hr.
-  pose proof (hk_wh _ _ H) as H0. pose proof (wh_ph ge _ _ _ H0 (w_rg _ _ _ WO _ _ H0)) as P. apply (on_iff ge m m' K _ _ P) in O.
+  pose proof (hk_wh _ _ H) as H0. pose proof (wh_ph ge _ _ _ H0 (cell_rg _ _ _ Gr Ec)) as P. apply (on_iff ge m m' K _ _ P) in O.
   intros b o ->. destruct (Q hd _ y r H0 O Fy Fr Hr b o eq_refl) as (R & w & Wf & J). split; [ exact R | ]. exists w. split; [ | exact J ].
   assert (E : forall ch d, 0 <= d -> d + size_chunk ch <= 48 -> CM.load ch m' b (u o + d) = CM.load ch m b (u o + d)).
   { intros ch d D1 D2. rewrite !CM.load_eq. pose proof (hk_surf _ _ _ K hd b o ch d P O D1 D2) as S. unfold samev, same, Ptrofs.add in S.

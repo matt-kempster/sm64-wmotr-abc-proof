@@ -88,7 +88,7 @@ Qed.
 (* the partition arrays are old blocks, and the wall lists are made of them *)
 Definition lists_ok (ge : genv) (m : mem) : Prop :=
   (forall id bp, In id part_ids -> Genv.find_symbol ge id = Some bp -> Mem.valid_block m bp)
-  /\ (forall c hd, wall_hd ge m c hd -> wf_list m (fun _ => False) hd).
+  /\ (forall c hd, 0 <= c <= Ptrofs.max_unsigned -> wall_hd ge m c hd -> wf_list m (fun _ => False) hd).
 Definition none : reg := fun _ _ => False.
 Lemma none_ld : forall m m' ch b z, fr none m m' -> Mem.valid_block m b -> Mem.load ch m' b z = Mem.load ch m b z.
 Proof. intros m m' ch b z H V. apply (fr_load none _ _ _ _ _ H V). intros i _ []. Qed.
@@ -102,11 +102,18 @@ Proof.
   intros m m' s x y z r H S b o E. destruct (S b o E) as (R & w & W & J). split; [ exact R | ]. exists w. split; [ | exact J ].
   pose proof (rd_wf_valid _ _ _ _ W) as V. unfold rd_wf in *. rewrite !CM.load_eq in *. rewrite !(none_ld _ _ _ _ _ H V). exact W.
 Qed.
-Lemma clean_new : forall ge m m' x y z r, fr none m m' -> lists_ok ge m -> clean ge m x y z r -> clean ge m' x y z r.
+Lemma cell_rg : forall x z c, grid x z -> cell_of x z = Some c -> 0 <= c <= Ptrofs.max_unsigned.
 Proof.
-  intros ge m m' x y z r H (V & WL) C c hd s Ec (id & bp & I & Hs & L) O.
+  intros x z c (X & Z & EX & EZ & RX & RZ) E. unfold cell_of in E. rewrite EX, EZ in E. injection E as <-. unfold wcell.
+  assert (A : 0 <= (Int.signed X + 8192) / 1024 < 16) by (split; [ apply Z.div_pos | apply Z.div_lt_upper_bound ]; lia).
+  assert (B : 0 <= (Int.signed Z + 8192) / 1024 < 16) by (split; [ apply Z.div_pos | apply Z.div_lt_upper_bound ]; lia).
+  change Ptrofs.max_unsigned with 4294967295. lia.
+Qed.
+Lemma clean_new : forall ge m m' x y z r, grid x z -> fr none m m' -> lists_ok ge m -> clean ge m x y z r -> clean ge m' x y z r.
+Proof.
+  intros ge m m' x y z r Gr H (V & WL) C c hd s Ec (id & bp & I & Hs & L) O.
   rewrite (none_ld _ _ _ _ _ H (V _ _ I Hs)) in L. assert (Wh : wall_hd ge m c hd) by (exists id, bp; auto).
-  apply (smiss_new _ _ _ _ _ _ _ H). apply (C c hd s Ec Wh). refine (on_list_back m _ hd (WL _ _ Wh) m' s _ O).
+  apply (smiss_new _ _ _ _ _ _ _ H). apply (C c hd s Ec Wh). refine (on_list_back m _ hd (WL _ _ (cell_rg _ _ _ Gr Ec) Wh) m' s _ O).
   eapply Mem.unchanged_on_implies; [ exact (proj2 H) | ]. intros b i (Vb & _) _. split; [ exact Vb | intros [] ].
 Qed.
 
@@ -155,8 +162,8 @@ Lemma fwc : forall m mm bd x y0 z oy r t m' vr, fr none m mm -> ~ Mem.valid_bloc
   eval_funcall function_entry2 ge mm (Internal SC.f_find_wall_collisions) [Vptr bd (Ptrofs.repr 0)] t m' vr ->
   vr = Vint (Int.repr 0) /\ fr (fun b i => b = bd /\ 22 <= i < 24 \/ numcalls b i) mm m'.
 Proof using All.
-  intros m mm bd x y0 z oy r t m' vr F0 NF LO (X & Z & EX & EZ & RX & RZ) CL L0 L4 L8 L12 L16 Hr EV. destruct Hnc as (bn & Sn).
-  pose proof (clean_new _ _ _ _ _ _ _ F0 LO CL) as CL'.
+  intros m mm bd x y0 z oy r t m' vr F0 NF LO Gr CL L0 L4 L8 L12 L16 Hr EV. destruct Hnc as (bn & Sn).
+  pose proof (clean_new _ _ _ _ _ _ _ Gr F0 LO CL) as CL'. pose proof (fun c => cell_rg x z c Gr) as Rg. destruct Gr as (X & Z & EX & EZ & RX & RZ).
   edestruct (WallMiss.walls_miss ge HC Hcenv) with (bnc := bn) (bd := bd) (od := Ptrofs.repr 0) (m := mm) (x := x) (y0 := y0) (z := z) (oy := oy) (r := r)
     (vx := Int.signed X) (vz := Int.signed Z) (t := t) (m' := m') (vr := vr) as (-> & m1 & v & S1 & S2);
     try (change (u (Ptrofs.repr 0)) with 0; cbn [Z.add]); try eassumption.
@@ -169,9 +176,9 @@ Proof using All.
     assert (Wm : wall_hd ge mm (wcell ((Int.signed Z + 8192) / 1024) ((Int.signed X + 8192) / 1024)) hd) by (exists id, bp; auto).
     assert (W0 : wall_hd ge m (wcell ((Int.signed Z + 8192) / 1024) ((Int.signed X + 8192) / 1024)) hd).
     { exists id, bp. split; [ exact I | split; [ exact Sp | ] ]. rewrite <- (none_ld _ _ _ _ _ F0 Vp). exact L. }
-    split; [ exact (wf_new _ _ _ _ F0 NF (WL _ _ W0)) | split ].
+    pose proof (Rg _ Ec) as Rc. split; [ exact (wf_new _ _ _ _ F0 NF (WL _ _ Rc W0)) | split ].
     + intros b o O ->. assert (O0 : on_list m hd (Vptr bd o)).
-      { refine (on_list_back m _ hd (WL _ _ W0) mm _ _ O). eapply Mem.unchanged_on_implies; [ exact (proj2 F0) | ]. intros b i (Vb & _) _. split; [ exact Vb | intros [] ]. }
+      { refine (on_list_back m _ hd (WL _ _ Rc W0) mm _ _ O). eapply Mem.unchanged_on_implies; [ exact (proj2 F0) | ]. intros b i (Vb & _) _. split; [ exact Vb | intros [] ]. }
       exact (NF (proj2 (smiss_wmiss _ _ _ _ _ _ _ (CL _ _ _ Ec W0 O0)))).
     + intros s O b o ->. exact (proj1 (smiss_wmiss _ _ _ _ _ _ _ (CL' _ _ _ Ec Wm O))).
   - split; [ reflexivity | ]. eapply fr_trans.

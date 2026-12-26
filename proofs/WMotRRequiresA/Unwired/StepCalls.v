@@ -198,7 +198,6 @@ Definition W (b : block) : Prop := b = bm \/ is_static ge b.
 Record world (m : mem) : Prop := {
   w_st : forall b, is_static ge b -> Mem.valid_block m b;
   w_pt : forall id bp, In id part_ids -> Genv.find_symbol ge id = Some bp -> Mem.valid_block m bp /\ ~ W bp;
-  w_rg : forall c hd, wall_hd ge m c hd -> 0 <= c <= Ptrofs.max_unsigned;
   w_ls : forall hd, part_head ge m hd -> wf_list m W hd;
   w_sf : forall hd b o, part_head ge m hd -> on_list m hd (Vptr b o) -> Mem.valid_block m b /\ ~ W b }.
 (* no wall of the cell of (x, z) pushes a point there, at any height *)
@@ -244,19 +243,18 @@ Proof using WO Fr.
   split.
   - intros b S. exact (fr_valid _ _ _ _ Fr (w_st _ WO _ S)).
   - intros id bp I S. destruct (w_pt _ WO _ _ I S) as (V & N). split; [ exact (fr_valid _ _ _ _ Fr V) | exact N ].
-  - intros c hd H. exact (w_rg _ WO _ _ (tr_wh _ _ H)).
   - intros hd P. apply tr_wf0; [ auto | exact (w_ls _ WO _ (tr_ph _ P)) ].
   - intros hd b o P O. destruct (w_sf _ WO _ _ _ (tr_ph _ P) (tr_ol _ _ P O)) as (V & N). split; [ exact (fr_valid _ _ _ _ Fr V) | exact N ].
 Qed.
 Lemma tr_lists : lists_ok ge mm.
 Proof using WO Fr.
   split; [ intros id bp I S; exact (proj1 (w_pt _ tr_world _ _ I S)) | ].
-  intros c hd H. apply tr_wf0; [ intros b _ _ [] | ]. apply (w_ls _ WO). exact (wh_ph _ _ _ (tr_wh _ _ H) (w_rg _ WO _ _ (tr_wh _ _ H))).
+  intros c hd Rc H. apply tr_wf0; [ intros b _ _ [] | ]. apply (w_ls _ WO). exact (wh_ph _ _ _ (tr_wh _ _ H) Rc).
 Qed.
 Lemma tr_quiet : forall x z, quiet m0 x z -> quiet mm x z.
 Proof using WO Fr.
   intros x z (Gr & c & Ec & Q). split; [ exact Gr | ]. exists c. split; [ exact Ec | ]. intros hd s y r H O Fy Fr0 Hr.
-  pose proof (tr_wh _ _ H) as H0. pose proof (wh_ph _ _ _ H (w_rg _ WO _ _ H0)) as P. pose proof (tr_ol _ _ P O) as O0.
+  pose proof (tr_wh _ _ H) as H0. pose proof (wh_ph _ _ _ H (cell_rg _ _ _ Gr Ec)) as P. pose proof (tr_ol _ _ P O) as O0.
   intros b o ->. destruct (Q hd _ y r H0 O0 Fy Fr0 Hr b o eq_refl) as (R & w & Wf & J). split; [ exact R | ]. exists w. split; [ | exact J ].
   destruct (w_sf _ WO _ _ _ (tr_ph _ P) O0) as (V & N). unfold rd_wf in *. rewrite !CM.load_eq in *. rewrite !(tr_ld _ _ _ V N). exact Wf.
 Qed.
