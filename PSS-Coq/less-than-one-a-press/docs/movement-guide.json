@@ -459,6 +459,67 @@
     ]
   },
   {
+    "id": "rorydown",
+    "group": "charge",
+    "evidence": "replay",
+    "a": "b",
+    "fast": false,
+    "precise": false,
+    "name": "Brake into Rory’s guardrail",
+    "setup": "Rollout · walk · C-up",
+    "yaw": "−31412 at contact",
+    "pace": "+71.400",
+    "how": "Use Kieran’s opening through 479. Press B with (−86, 60) on 480, then keep that stick without B through 501. Walk with (−110, 127) on 502. Tap centered C-up on 503 and center thereafter.",
+    "turn": "The walk turns by +2048. Braking begins on 1231 and holds the angle to walls 894 and 1050 on floor 1541. With either A history Mario touches both on 546.",
+    "speed": "Walking caps the speed at +48. Enter braking at +47.600 and reach +71.400 within 0.039 horizontal units of the pin. B on 546 can start an airborne butt slide at +72.149.",
+    "limit": "The next quarter-step falls short at every facing. From floor 982 the camera route reaches the pair at +281.884, but heads uphill in deceleration and falls away.",
+    "refs": [
+      "../instrumentation/fast-reset/rory-downhill.md",
+      "../instrumentation/fast-reset/rory-access.md",
+      "../instrumentation/fast-reset/rory-brake.md",
+      "rory-pin.md"
+    ]
+  },
+  {
+    "id": "rorypin",
+    "group": "charge",
+    "evidence": "prepared",
+    "a": "h",
+    "fast": true,
+    "precise": false,
+    "name": "Rory Coughlan’s guardrail pin",
+    "setup": "Braking · C-up · B · bounce · Z",
+    "yaw": "−24075 or −24368",
+    "pace": "+288 to +307.055",
+    "how": "Enter 1541 already braking downhill toward the corner. Hold centered C-up. The two walls alternately correct Mario at radii 50 and 24. Press B to launch a butt slide, steer across the road, bounce and use Z after freefall starts.",
+    "turn": "At +288 face −24368, brake 151 updates and use B with (−127, −12), then (−127, 0). Airborne butt slide turns up to 512 per update. Held A preserves the bounce height.",
+    "speed": "Braking gains about 0.12619 each update. The +288 setup launches at +301.060 and collects. Delaying release in Rory’s +295.8 setup can hold through +401.169 before falling away.",
+    "limit": "Both fast braking approaches are supplied. The original clip registers a new A at startup. The inherited-A replay reproduces the pickup. Reversing the facing and speed preserves the charge but changes the release to stomach slide or freefall.",
+    "refs": [
+      "rory-pin.md",
+      "../instrumentation/fast-reset/rory-brake.md"
+    ]
+  },
+  {
+    "id": "roryland",
+    "group": "finish",
+    "evidence": "prepared",
+    "a": "h",
+    "fast": true,
+    "precise": false,
+    "name": "Land straight into the guardrail launch",
+    "setup": "Freefall · slope slide · bounce · Z",
+    "yaw": "−24368 to −23859",
+    "pace": "+307.181 to +301.118",
+    "how": "Approach from the east in freefall over 1541 at +306.581 with vertical speed −20. Aim for (1480, −1942.605, −2786.195). On landing, the slope starts the slide immediately. Steer off the rail on the first update. This skips the charge, B and C-up.",
+    "turn": "Turn the raw stick with the camera to match the +288 finish’s intended directions. The bounce opens freefall above 500 units of clearance. Press Z for the box.",
+    "speed": "Four air updates build to +307.181. The slide launches at +301.118. Seven of 289 prepared starting positions collect with fixed inputs and 63 with camera compensation.",
+    "limit": "The incoming freefall is supplied. Extending it straight back points into empty space east of the road. No controller-only connection from the window warp has been demonstrated.",
+    "refs": [
+      "rory-pin.md"
+    ]
+  },
+  {
     "id": "local",
     "group": "charge",
     "evidence": "prepared",

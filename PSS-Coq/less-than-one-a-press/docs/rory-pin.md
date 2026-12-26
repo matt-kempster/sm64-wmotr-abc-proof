@@ -1,0 +1,125 @@
+# Rory Coughlan’s guardrail pin on Princess’s Secret Slide
+
+**The corner is reachable in braking from normal PSS entry. The fast approach remains open.** Rory Coughlan’s JP recording starts with Mario already braking at +295.799988. It demonstrates a box-star pickup by a different route from nim’s T11. I also got the star from a prepared +288 braking start and from a prepared freefall without braking or B. Neither setup has a controller-only prefix from the castle window.
+
+## Where to aim
+
+The target is the corner at the downhill end of **floor 1541**, where the short end face of the rail (wall 894) meets its long side (1050). They meet at X 1456, Z −2810. The game pushes Mario back to about **(1480, −1942.605, −2786.16)**. The supplied starting position is roughly 700 horizontal units away.
+
+| Approach | Forward speed | Facing | What happens |
+| --- | ---: | ---: | --- |
+| [Downhill from entry](../instrumentation/fast-reset/rory-downhill.md), 546 | +71.400 | −31412 | Braking, both walls once, then floor 1584 |
+| [Camera change after charging on 982](../instrumentation/fast-reset/rory-access.md), 3707 | +281.884 | −8901 | Both walls in deceleration, then freefall |
+| [Fast approach from 982](../instrumentation/fast-reset/rory-access.md), 3689 | +296.838 | −4196 | Within 3.181 units, only 1050 |
+| Rory’s edited state | +295.800 | −24075 | Already braking downhill, stays at the corner, collects |
+| Alternate prepared braking start | +288.000 | −24368 | Stays, launches at +301.060, collects |
+| Prepared freefall above 1541 | +306.581 | −24368 | Lands at the corner, leaves on the next update, collects |
+
+### How to reach it from normal entry
+
+Use Kieran’s opening through sample 479 after the standard castle window warp. The castle approach itself can be prepared. Keep A held across the warp, or leave A up throughout PSS for the access test. Press B with (−86, 60) on 480 to roll out of the dive slide. Keep that stick without B through 501. Use (−110, 127) on 502 for one walking update, centered C-up on 503 and center without C-up thereafter. Mario enters braking on the flatter road 1231 at +47.600. On 546, he reaches both walls **0.039 XZ units** from the pin. On 547, only 1050 pushes him. Even allowing any of the 4,096 sine-table directions on that next quarter-step, he moves about 17.79 units before corrections. The X gap to the end face alone is almost 24.
+
+In the other direction, the [982 camera route](../instrumentation/fast-reset/rory-access.md) reaches both walls within 0.020 units of the pin. Its velocity points uphill. First-person deceleration ignores the stick through the drop. In the calculator’s 1,381,711 starts, all 39,797 supported ground observations at magnitude at least 295.8 (game float) on 1220 or 1541 pointed uphill. These are repeated observations from a restricted family. They do not exhaust the controller paths.
+
+The [braking checks](../instrumentation/fast-reset/rory-brake.md) explain why a last-moment C-up tap does not fix the problem. On 1541, walking, turning around and crouch sliding check for a slide before entering braking. First-person input can keep an existing brake going. It also locks in existing deceleration, which has different wall behavior. The tested alternatives include neutral timing, delayed C-up, jump kick, Z plus C-up, dive, rollout, braking B, slide steering and camera changes. The closest approaches still lack a sustained fast pin. With B on 546, the downhill approach can go straight into airborne butt slide at +72.149, but the fastest example enters knockback one update later.
+
+## Why the corner works
+
+In the JP movement code, `act_braking` applies `apply_slope_decel` before the ground step. On this very slippery slope, braking subtracts 2 × 0.2, then the downhill term adds about 5.3 × 0.099282. The observed gain is **+0.126190 per update**. The corner cancels most travel while the game keeps that speed.
+
+The [local strip calculation](../instrumentation/fast-reset/rory_strip.cpp) reproduces the following steady cycle. The coordinates are the proposed XZ before wall resolution on the fourth braking update.
+
+| Quarter | X | Z | Pushes in order | Radius |
+| --- | ---: | ---: | --- | ---: |
+| 1 | 1425.459 | −2835.749 | 894 then 1050 | 50 |
+| 2 | 1451.311 | −2810.046 | 894 then 1050 | 24 |
+| 3 | 1425.459 | −2835.749 | 894 then 1050 | 50 |
+| 4 | 1451.311 | −2810.046 | 894 then 1050 | 24 |
+
+The last quarter ends with lower-body corrections. The upper wall check does not report a final bonk that would end braking. The JP replay also records the four pairs. Touching both walls once is a much weaker condition.
+
+**The quoted speeds are specific to Rory’s line.** At the original X, Y, Z and yaw, a sweep of 3,142 starting speeds (1.0 through 315.1 in steps of 0.1) found 118 values, +295.7 through +307.4, that reached +315.1 in the corner band. The calculator stops outside the two road triangles or on unsupported movement. It models downhill braking and does not include ceilings or general actions.
+
+Two adjacent single-precision inputs show the sensitivity of the third braking update. The calculator gives the proposed fourth-quarter Z and JP replays confirm the outcomes.
+
+| Start | Proposed Z | Result |
+| ---: | ---: | --- |
+| +295.651184082 | −2809.999756 | Misses 1050 and falls off |
+| +295.651214600 | −2810.000000 | Catches 1050, charges and collects after 155 total braking updates |
+
+This is a local boundary. A prepared +200 start at the original yaw stays in braking through +260.704 and falls out one update later. Changing the approach to (1950.092, −1895.611, −2315.490) and yaw −24528 lets **+283** reach +315.178 after 255 braking updates. I have no pickup from that setup. Holding the original +295.8 line without B reaches **+401.168793** on braking update 835 and falls off at +401.294983 on 836. No pickup was verified from that late departure. None of these checks is a global minimum or maximum proof.
+
+## How Rory gets the star
+
+The raw state gives X 1998.169678, Y −1895.657471, Z −2315.461914, speed +295.799988 and facing −24075. Its cached floor height is −4075.867188, while the static terrain query gives 1541 at −1895.611328, only 0.046143 above Mario. The first native observation, sample 0, is already one movement update later. This is why the recorded 153 centered C-up inputs correspond to 154 braking updates from the edited pose.
+
+| Movie sample | Observation in the native JP replay |
+| --- | --- |
+| 2 | Both walls catch Mario at +296.178558. |
+| 152–153 | Speed goes from +315.107086 to +315.233276. |
+| 154 | Release C-up, press B with (−117, −49). Airborne butt slide begins at +304.948914 and yaw −23604. |
+| 155 | The camera request clears. |
+| 194 | Bounce on 1585 with vertical speed +37.5. |
+| 210–211 | The height above 778 exceeds 500. Freefall begins at +254.592270. |
+| 220 | Press Z near (−6481.162, −4400.400, 5815.878) for ground pound. |
+| 224, 233, 336 | Box breaks, its star appears and the same object is collected. The star count goes from eight to nine. |
+
+B enters moving punch. The slide test runs before the inherited-A jump-kick test. Facing downhill selects butt slide. Its first movement uses the high velocity before the stored slide vector is capped. Mario leaves the ground on that update, and `update_air_with_turn` allows up to 512 yaw units of turn per update. The bounce redirects vertical speed. After 30 updates, `act_butt_slide_air` tests whether the height over the current floor is **strictly greater than 500** before moving. The reference JP simulation has 500.350 units at the end of 210. Freefall then allows Z.
+
+**A matters at the bounce.** The original recording begins with previous buttons clear and registers A plus C-up on sample 1. In a separate native control, only the previous A state was set to held before the first input. Sample 1 then registers C-up alone. All 457 logged records match the original outside the button columns, including the pickup. This demonstrates compatibility with inherited A from the supplied situation. The edited clip alone cannot certify a half-press route from entry.
+
+With A removed, the first difference outside the button columns occurs at 195. The ascent check in `mario_step.c` quarters +37.5 to +9.375 instead of applying ordinary gravity to +33.5. By 211 Mario is 386 units lower, still in airborne butt slide. Z on 220 misses the ground pound. This does not exclude a different zero-press finish.
+
+## Two ways to change the finish
+
+### Lower braking entry
+
+The [JP comparison](../instrumentation/fast-reset/rory_pin.py) supplies a braking pose and camera request once per branch in a separate game context. It then uses controller inputs. Sample numbers from B onward are aligned to Rory’s release, even when the hold duration changes.
+
+* Releasing one update earlier at +315.107086 works. Starting at +295.7 with the original timing also works.
+* From (1974.769, −1895.611, −2315.963), yaw −24272 and +290, hold centered C-up for 154 braking updates. B with (−127, 12) followed by (−120, −40) and the recorded tail collects.
+* From **(1966.603, −1895.512, −2314.601), yaw −24368 and +288**, brake for 151 updates to +307.054718. Use B with (−127, −12), then (−127, 0). The flight turns toward +1150 with the camera-relative stick choices in the script. Launch speed is +301.060486. The gap reaches 500.1875, enough for freefall and the pickup.
+* Reversing Rory’s speed and turning around by 32768 gives **−295.8 at yaw +8693**. The same pin reaches −315.233276. Facing uphill selects stomach slide when released. Among 66 B inputs, 58 stay in stomach slide and eight reach ordinary freefall. Rory’s B stick gives freefall at −307.398. None starts the steerable airborne butt slide. The [negative-speed test](../instrumentation/fast-reset/rory_landing.py) concerns these releases only.
+
+### Skip braking by landing directly
+
+The [landing test](../instrumentation/fast-reset/rory_landing.py) starts in prepared freefall at **(2199.199, −1863, −2095.079), +306.58091, yaw −24368, vertical speed −20**. A is already down. Four updates over the road lead to a landing on 1541 without either wall. The first landing cancel in `common_landing_cancels` takes the slope slide before the ordinary landing slowdown. No B or C-up is used. These sample labels align the launch with Rory’s 154.
+
+| Relative sample | Raw stick | Result |
+| --- | --- | --- |
+| 150–152 | (−89, 86), (−96, 77), (−103, 68) | Freefall, gap closes to 2.218 units |
+| 153 | (−108, 58) | Land at (1480.003, −1942.605, −2786.195) at +307.180878 |
+| 154 | (−43, −115) | Airborne butt slide at +301.118103 after pushes 894, 1050, 894, 894 |
+| 194–211 | Steer through the bounce | Gap reaches 500.282, then freefall |
+| 220 | Center plus Z | Ground pound, followed by pickup at 336 |
+
+The script converts the +288 finish’s intended directions to raw stick positions for the current camera. It then restores the prepared start and replays the selected raw inputs unchanged. Holding A works. Removing A with those same inputs misses.
+
+Varying initial X and Z independently from −48 to +48 in steps of six gives 289 prepared starts. **Seven** collect with the identical raw sequence. **63** collect when recalculating stick directions for the camera. Both checks require the scheduled landing at 153, airborne slide at 154, freefall at 211 and box by 228. They do not exclude later successes. These are samples on a grid, not a continuous tolerance or a probability.
+
+**The next target is a downhill approach from the east.** A useful search would check airborne or landing states above the road for negative X and negative Z velocity together. The demonstrated landing avoids having to enter braking at high speed, but it still needs the correct direction, height and timing. Backing up the straight flight takes Mario over the void east of the road. An earlier launch or direction change is still needed.
+
+## Reproduction
+
+The supplied JP movie and edited state belong to Rory Coughlan. Kieran’s opening supplies the ordinary PSS inputs. The user’s recordings, game data and native traces stay local. Mupen64-RR warned about the C.EQ.S comparison setting. The native runs reached the recorded pickup with A and wrote all 457 observations. The separate JP Wafel runs check the actions and events in a different game context. Their positions can differ slightly, for example by about 0.10 horizontal units at the reference ground pound. The alternate finishes are Wafel results.
+
+Run from the workspace in PowerShell with local copies of the inputs. The optional `--native` argument to `rory_pin.py` checks the three existing CSV logs in the specified folder. The scripts do not generate those logs.
+
+```powershell
+$study = 'reference-sm64-wmotr-abc-proof/PSS-Coq/less-than-one-a-press/instrumentation/fast-reset'
+$py = 'reference-sm64-wmotr-abc-proof/SSL-Coq/less-than-one-a-press/build/wafel-pilot/python/python.exe'
+$base = 'build/pss-tyler'
+$opening = "$base/into1044/fast44.m64"
+& $py -B "$study/rory_downhill.py" $opening
+& $py -B "$study/rory_pin.py" "$base/rory/pin.st" "$base/rory/pin.m64" $opening --native "$base/rory-emu"
+& $py -B "$study/rory_landing.py" "$base/rory/pin.st" "$base/rory/pin.m64" $opening
+```
+
+With the existing JP surface table and Ubuntu-24.04, run the local projection from the workspace.
+
+```sh
+study=reference-sm64-wmotr-abc-proof/PSS-Coq/less-than-one-a-press/instrumentation/fast-reset
+g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -Ireference-sm64-decomp/include "$study/rory_strip.cpp" -o build/pss-tyler/rory/pin
+cd build/pss-tyler/corner-study
+../rory/pin
+```
