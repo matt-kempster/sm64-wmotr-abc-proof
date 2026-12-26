@@ -19,6 +19,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs
 From SM64.Generated Require object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold BuddyRange.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -32,9 +33,9 @@ Definition f_hbh : float32 := fbits 1114636288.   (* 60 *)
 Definition ldfl (m : mem) (Ob : block) (z : Z) (f : float32) : Prop := Mem.load Mfloat32 m Ob z = Some (Vsingle f).
 Definition settled (m : mem) (Ob : block) (oo : Z) : Prop :=
   (exists y v, ldfl m Ob (oo + 164) y /\ ldfl m Ob (oo + 176) v /\ yr y v) /\ ldfl m Ob (oo + 228) f_grav
-  /\ ldfl m Ob (oo + 368) f_fric /\ ldfl m Ob (oo + 508) f_hbh.
+  /\ ldfl m Ob (oo + 368) f_fric /\ ldfl m Ob (oo + 508) f_hbh /\ LidPlace.bstill m Ob oo.
 Definition fresh (m : mem) (Ob : block) (oo : Z) : Prop :=
-  ldfl m Ob (oo + 164) f_hi /\ ldfl m Ob (oo + 176) Float32.zero.
+  ldfl m Ob (oo + 164) f_hi /\ ldfl m Ob (oo + 176) Float32.zero /\ LidPlace.bstill m Ob oo.
 (* between two updates his script stands at its first word or at its loop's
    body (word 15) *)
 Definition buddy_at_home (m : mem) (Ob : block) (k : Z) : Prop :=
@@ -56,15 +57,16 @@ Proof.
 Qed.
 Definition settledb (m : mem) (Ob : block) (oo : Z) : bool :=
   ldflb m Ob (oo + 164) f_flr && ldflb m Ob (oo + 176) Float32.zero && ldflb m Ob (oo + 228) f_grav
-  && ldflb m Ob (oo + 368) f_fric && ldflb m Ob (oo + 508) f_hbh.
+  && ldflb m Ob (oo + 368) f_fric && ldflb m Ob (oo + 508) f_hbh && LidPlace.bstillb m Ob oo.
 Lemma settledb_ok : forall m Ob oo, settledb m Ob oo = true -> settled m Ob oo.
 Proof.
-  intros m Ob oo H. unfold settledb in H. repeat (let K := fresh "K" in apply andb_prop in H as (H & K); apply ldflb_ok in K).
+  intros m Ob oo H. unfold settledb in H. apply andb_prop in H as (H & B). apply LidPlace.bstillb_ok in B. repeat (let K := fresh "K" in apply andb_prop in H as (H & K); apply ldflb_ok in K).
   apply ldflb_ok in H. unfold settled. split; [ exists f_flr, Float32.zero; split; [ exact H | split; [ assumption | exact (proj1 yr_real) ] ] | auto ].
 Qed.
-Definition freshb (m : mem) (Ob : block) (oo : Z) : bool := ldflb m Ob (oo + 164) f_hi && ldflb m Ob (oo + 176) Float32.zero.
+Definition freshb (m : mem) (Ob : block) (oo : Z) : bool := ldflb m Ob (oo + 164) f_hi && ldflb m Ob (oo + 176) Float32.zero && LidPlace.bstillb m Ob oo.
 Lemma freshb_ok : forall m Ob oo, freshb m Ob oo = true -> fresh m Ob oo.
-Proof. intros m Ob oo H. unfold freshb in H. apply andb_prop in H as (A & B). split; apply ldflb_ok; assumption. Qed.
+Proof. intros m Ob oo H. unfold freshb in H. apply andb_prop in H as (H & C). apply andb_prop in H as (A & B).
+  split; [ | split ]; [ apply ldflb_ok; assumption.. | exact (LidPlace.bstillb_ok _ _ _ C) ]. Qed.
 Definition buddy_b (m : mem) (Ob : block) (k : Z) : bool :=
   match CM.load Mint32 m Ob (k * OW.OSZ + OW.O_CMD) with
   | Some (Vptr _ w) => (Ptrofs.unsigned w =? 0) && freshb m Ob (k * OW.OSZ) || (Ptrofs.unsigned w =? 60) && settledb m Ob (k * OW.OSZ)

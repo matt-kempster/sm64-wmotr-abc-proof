@@ -5,7 +5,7 @@
 (*               a level floor under him (never "which one")                 *)
 (*   tail_ok     from obj_update_pos_vel_xz to the end                       *)
 (*   step_real   step_ok                                                     *)
-(*   buddy_hold1 BuddyCalls.buddy_hold with step_ok and near_ok discharged   *)
+(*   buddy_run1  BuddyCalls.buddy_run with step_ok and near_ok discharged    *)
 (* Premises (Section hypotheses, not in a capstone): what sqrtf returns      *)
 (* (FpuValue.sqrtf_value) and that it changes no memory (TRUST 3.5).         *)
 (* Not used by a capstone yet.                                              *)
@@ -19,7 +19,7 @@ From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing ObjAl
 From SM64.Proofs.WMotRRequiresA Require RenderAnim ObjLoop MplatKeep GeoVals LsContract.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts SurfRead.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat LidStep LidReal LidView WallOff HoldMore CopyHold WallStay SpawnStay StepCalls BuddyRange BuddyStep BuddyPlace BuddyReal BuddyCalls BuddyFeet BuddyWall BuddyObj.
-From SM64.Proofs.WMotRRequiresA.Unwired Require WallMiss BuddyGeo BuddyFloat BuddyNear OrientFoot.
+From SM64.Proofs.WMotRRequiresA.Unwired Require WallMiss BuddyGeo BuddyFloat BuddyNear OrientFoot LidPlace.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation F32 := (Binary.is_finite 24 128).
@@ -95,7 +95,8 @@ Hypothesis Hrc : Genv.find_symbol G camera._gRecentCutscene = Some brc.
 Hypothesis Hsv : Genv.find_symbol G save_file._gSaveBuffer = Some bsv.
 Variables (m0 : mem) (k0 : Z) (v0 : view) (b0 : bud) (rs : list (list Z)).
 Notation oo := (k0 * OSZ).
-Hypothesis E : ent lp pool la bco gmo bms bmp m0 k0 v0 b0 rs.
+Context {PL : Prop}.
+Hypothesis E : entq (PL := PL) lp pool la bco gmo bms bmp m0 k0 v0 b0 rs.
 Notation St := (St lp pool bms bob brc m0 k0).
 Notation WQ := (WQ lp pool k0).
 Notation WB := (WB lp pool bms k0).
@@ -248,8 +249,8 @@ Proof.
   { eapply st_own; [ eassumption .. | | | ].
     - eapply fr_impl; [ | exact F1 ]. intros bl z _ (-> & Y). split; [ reflexivity | ]. exists (z - oo). unfold ownb. lia.
     - unfold budc. repeat split; first [ assumption | rewrite Kp by (cbn [size_chunk]; lia); assumption | lia ].
-    - destruct Pc as ((y & v & P1 & P2 & Y) & P3 & P4 & P5). unfold settled, ldfl in *.
-      split; [ exists y, v; split; [ | split; [ | exact Y ] ] | split; [ | split ] ]; try assumption; rewrite Kp by (cbn [size_chunk]; lia); assumption. }
+    - destruct Pc as ((y & v & P1 & P2 & Y) & P3 & P4 & P5 & f & P6 & Fz). unfold settled, ldfl, LidPlace.bstill in *.
+      split; [ exists y, v; split; [ | split; [ | exact Y ] ] | split; [ | split; [ | split; [ | exists f; split; [ | exact Fz ] ] ] ] ]; try assumption; rewrite Kp by (cbn [size_chunk]; lia); assumption. }
   assert (Lc1 : Mem.load Mint32 m1 bco 0 = Some (Vptr pool (Ptrofs.repr oo))) by (edestruct st_rd as (Cu & _); [ .. | exact Cu ]; eassumption).
   destruct (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T1) as ((y & v & P1 & _ & (Fy & _ & Ry & _)) & _). unfold ldfl in P1.
   clear Lc B1 B2 B3 B4 Bx Bz Bv Bh R1 R2' R3 R4 Pc Kp F1 X1 Z1 T.
@@ -280,7 +281,7 @@ Proof.
   pose proof (Lcs _ _ T) as Lc. pose proof (s_bud _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as Bu. pose proof (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as Pc.
   assert (Pb' := Pb). unfold placed in Pb'. apply andb_prop in Pb' as (Pb' & Qh). apply andb_prop in Pb' as (Pb' & Qv). apply andb_prop in Pb' as (Qx & Qz).
   pose proof (f0_z _ Qv) as Zv.
-  destruct Bu as (_ & _ & _ & _ & Bx & Bz & Bv & Bh & _). destruct Pc as ((y & v & P1 & P2 & Y) & _ & _ & P5). unfold ldfl in P1, P2, P5.
+  destruct Bu as (_ & _ & _ & _ & Bx & Bz & Bv & Bh & _). destruct Pc as ((y & v & P1 & P2 & Y) & _ & _ & P5 & _). unfold ldfl in P1, P2, P5.
   assert (Fy : F32 y = true) by exact (proj1 Y). assert (Ry : (-8200 <= R2 y <= -2000)%R) by exact (proj1 (proj2 (proj2 Y))).
   assert (Gm : BuddyGeo.geo G m) by (eapply k_geo; [ eassumption .. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]).
   destruct sinex as (bsi & Hbs).
@@ -347,7 +348,7 @@ Proof.
     pose proof (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as F3. destruct (Lv m3 F3) as (N1 & N2 & N3).
     destruct (s_gfx _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as (bpe & bg & go & Spe & Sbg & Lpe).
     pose proof (s_bud _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as (B1 & B2 & B3 & B4 & Bx & Bz & Bv & Bh & R1 & R2' & R3 & R4).
-    destruct (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as ((yb & vb & P1 & P2 & Y3) & P3 & P4 & P5). unfold ldfl in P1, P2, P3, P4, P5.
+    destruct (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as ((yb & vb & P1 & P2 & Y3) & P3 & P4 & P5 & ff & P6 & Fz6). unfold ldfl in P1, P2, P3, P4, P5.
     assert (Npg : pool <> bg) by (apply (sym_ne lp _ _ _ _ Hp Sbg); RenderAnim.neq). assert (Npe : pool <> bpe) by (apply (sym_ne lp _ _ _ _ Hp Spe); RenderAnim.neq).
     apply (cy_run G Hcenv pool bco bpe bg oo Hco O1 O2 Spe) with (nx := nx) (nz := nz) (y := yb) (v := vb) (fv := b_v b) (op := go) in C;
       [ | apply (sym_ne lp _ _ _ _ Sbg Spe); RenderAnim.neq | exact Npe | exact Npg | exact n_cp | apply (sym_ne lp _ _ _ _ Hco Sbg); RenderAnim.neq | apply (sym_ne lp _ _ _ _ Hco Spe); RenderAnim.neq
@@ -368,16 +369,16 @@ Proof.
         + split; [ reflexivity | ]. exists d. split; [ | reflexivity ]. unfold rg in R. unfold ownb. lia.
       - unfold budc, b5. cbn [b_a b_s b_i b_r b_x b_z b_v b_h].
         ands; first [ assumption | rewrite Kp by (cbn [size_chunk]; unfold rg; lia); assumption | lia ].
-      - unfold settled, ldfl. split; [ exists y5, vb5; auto | ands; rewrite Kp by (cbn [size_chunk]; unfold rg; lia); assumption ].
+      - unfold settled, ldfl, LidPlace.bstill. split; [ exists y5, vb5; auto | split; [ | split; [ | split; [ | exists ff; split; [ | exact Fz6 ] ] ] ]; rewrite Kp by (cbn [size_chunk]; unfold rg; lia); assumption ].
       - exists bpe, bg, go'. auto. }
     assert (P5' : placed b5 = true) by (unfold placed, b5; cbn [b_x b_z b_v b_h]; rewrite Qx, Qz, (z_f0 _ Zf); exact Qh).
     evs. tl. eapply wp_sub; [ | eapply (tail_ok m5 _ _ _ _ _ b5 h (-11000) Q T5 P5' (or_introl eq_refl)); exact (HQ b5 P5' eq_refl eq_refl eq_refl eq_refl) ]. ls.
 Qed.
 
-(* ---- 6. the loop keeps hold ---- *)
-Theorem buddy_hold1 : holdv v0 = true ->
-  forall t0 m' vr, evf m0 (Internal OB.f_bhv_bobomb_buddy_loop) [] t0 m' vr -> hold G m'.
-Proof.
-  intros Hv. eapply buddy_hold; try eassumption; [ exact step_real | ]. eapply BuddyNear.near_real; eassumption.
-Qed.
+(* ---- 6. the loop ---- *)
+Theorem buddy_run1 : forall v1 b1, holdv v1 = true -> v_buds v1 = [b1] -> v_lids v1 = v_lids v0 -> v_cut v1 = v_cut v0 ->
+  forall m, St m (v_unl v1) (v_act v1) (v_st v1) (v_obj v1) (v_rec v1) b1 ->
+  forall t0 m' vr, evf m (Internal OB.f_bhv_bobomb_buddy_loop) [] t0 m' vr ->
+  exists u act st ob rc b, St m' u act st ob rc b /\ BuddyStep.Fin v1 u act st ob rc b.
+Proof. eapply buddy_run; try eassumption; [ exact step_real | ]. eapply BuddyNear.near_real; eassumption. Qed.
 End STAND.

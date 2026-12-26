@@ -6,8 +6,8 @@
 (*   co_real, cod_real  the two camera requests           (Hco, Hcod)        *)
 (*   save_real   save_file_set_cannon_unlocked sets the bit (Hsave)          *)
 (*   npc1_real, npc0_real  set_mario_npc_dialog           (Hnpc1, Hnpc0)     *)
-(*   buddy_hold  the loop keeps hold, given step_ok and near_ok; without     *)
-(*               them: BuddyStand.buddy_hold1                                *)
+(*   buddy_run   one run of the loop, given step_ok and near_ok; without     *)
+(*               them: BuddyStand.buddy_run1                                 *)
 (*   sqrtf_must  FpuValue.sqrtf_value ("can return the root") already gives  *)
 (*               "can return nothing else"                                   *)
 (* Not used by a capstone yet.                                              *)
@@ -129,7 +129,8 @@ Hypothesis Hrc : Genv.find_symbol G camera._gRecentCutscene = Some brc.
 Hypothesis Hsv : Genv.find_symbol G save_file._gSaveBuffer = Some bsv.
 Variables (m0 : mem) (k0 : Z) (v0 : view) (b0 : bud) (rs : list (list Z)).
 Notation oo := (k0 * OSZ).
-Hypothesis E : ent lp pool la bco gmo bms bmp m0 k0 v0 b0 rs.
+Context {PL : Prop}.
+Hypothesis E : entq (PL := PL) lp pool la bco gmo bms bmp m0 k0 v0 b0 rs.
 Notation St := (St lp pool bms bob brc m0 k0).
 Notation WQ := (WQ lp pool k0).
 
@@ -342,8 +343,8 @@ Qed.
 Lemma st_cut : forall m u act st ob rc b, St m u act st ob rc b -> forall bc w, Genv.find_symbol G CAM._gCamera = Some bc -> Mem.load Mint32 m bc 0 = Some w ->
   match w with Vptr cb co => Mem.load Mint8unsigned m cb (Ptrofs.unsigned (padd co 48)) = Some (Vint (Int.repr (v_cut v0))) /\ 0 <= v_cut v0 <= 4294967295 | Vint _ => True | _ => False end.
 Proof.
-  intros m u act st ob rc b T bc w Sc L. assert (V : rd_view G m = Some (vw v0 u act st ob rc b)) by (eapply st_view; eassumption).
-  apply view_cut in V. cbn [vw v_cut] in V. unfold rd_cut, gl in V. change CA._gCamera with CAM._gCamera in V. rewrite Sc, CM.load_eq, L in V.
+  intros m u act st ob rc b T bc w Sc L. pose proof (view_cut _ _ (e_view _ _ _ _ _ _ _ _ _ _ _ _ E)) as V.
+  erewrite <- k_cut in V; [ | eassumption .. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]. unfold rd_cut, gl in V. change CA._gCamera with CAM._gCamera in V. rewrite Sc, CM.load_eq, L in V.
   destruct w as [| | | | | cb co]; try discriminate V; try exact I. rewrite CM.load_eq in V. apply zu_inv in V.
   assert (Lc : gl G m0 Mint32 CAM._gCamera 0 = Some (Vptr cb co)).
   { rewrite <- (gl_ld lp m Mint32 _ _ 0 Sc) in L. rewrite <- L. symmetry. eapply k_gl; [ eassumption.. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | vm_compute; reflexivity ]. }
@@ -750,15 +751,18 @@ Definition step_ok : Prop := forall m u act st ob rc b v m', St m u act st ob rc
 Definition near_ok : Prop := forall m u act st ob rc b bl v m', St m u act st ob rc b -> placed b = true -> Genv.find_symbol G OB._bhvCannonClosed = Some bl ->
   calls G OB._cur_obj_nearest_object_with_behavior [Vptr bl (Ptrofs.repr 0)] m v m' ->
   St m' u act st ob rc b /\ (v = Vint (Int.repr 0) /\ forallb (fun l => negb (live l)) (v_lids v0) = true \/ exists o, v = Vptr pool o).
-Theorem buddy_hold : holdv v0 = true -> step_ok -> near_ok ->
-  forall t0 m' vr, eval_funcall function_entry2 G m0 (Internal OB.f_bhv_bobomb_buddy_loop) [] t0 m' vr -> hold G m'.
+(* one run of the loop, from any later state of the update: v1 is the view there *)
+Theorem buddy_run : step_ok -> near_ok -> forall v1 b1, holdv v1 = true -> v_buds v1 = [b1] -> v_lids v1 = v_lids v0 -> v_cut v1 = v_cut v0 ->
+  forall m, St m (v_unl v1) (v_act v1) (v_st v1) (v_obj v1) (v_rec v1) b1 ->
+  forall t0 m' vr, eval_funcall function_entry2 G m (Internal OB.f_bhv_bobomb_buddy_loop) [] t0 m' vr ->
+  exists u act st ob rc b, St m' u act st ob rc b /\ Fin v1 u act st ob rc b.
 Proof.
-  intros Hv Hstep Hnear t0 m' vr H. destruct dm_loop as (D1 & D2 & D3 & D4 & D5).
+  intros Hstep Hnear v1 b1 Hv Hb Hli Hcu m T t0 m' vr H. destruct dm_loop as (D1 & D2 & D3 & D4 & D5).
   assert (Fn : forall id f, (prog_defmap OB.prog) ! id = Some (Gfun (Internal f)) -> is_fn G id f) by (intros id f D; exact (is_fn_of lp _ _ _ (linked12_LO_obj_behaviors lp H12) D)).
-  eapply (loop_hold G Hcenv pool bco oo Hco or_ (v_lids v0) St) with (cut := v_cut v0) (v0 := v0) (b0 := b0); try eassumption; try reflexivity.
-  all: first [ exact (e_buds _ _ _ _ _ _ _ _ _ _ _ _ E) | apply Fn; assumption | exact quiet_real | exact npc1_real | exact npc0_real | exact cod_real | exact co_real | exact save_real
+  eapply (loop_run G Hcenv pool bco oo Hco or_ (v_lids v0) St) with (cut := v_cut v0) (v0 := v1) (b0 := b1); try eassumption; try reflexivity.
+  all: first [ apply Fn; assumption | exact quiet_real | exact npc1_real | exact npc0_real | exact cod_real | exact co_real | exact save_real
     | eapply st_rd; eassumption | eapply st_rng; eassumption | eapply st_a; eassumption | eapply st_s1; eassumption | eapply st_i; eassumption
-    | eapply st_o; eassumption | eapply st_f; eassumption | eapply st_l; eassumption | eapply st_v; eassumption | eapply st_0; eassumption ].
+    | eapply st_o; eassumption | eapply st_f; eassumption | eapply st_l; eassumption ].
 Qed.
 End CALLS.
 

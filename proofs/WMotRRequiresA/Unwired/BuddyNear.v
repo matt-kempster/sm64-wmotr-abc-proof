@@ -343,7 +343,8 @@ Hypothesis Hob : Genv.find_symbol G camera._sObjectCutscene = Some bob.
 Hypothesis Hrc : Genv.find_symbol G camera._gRecentCutscene = Some brc.
 Hypothesis Hsv : Genv.find_symbol G save_file._gSaveBuffer = Some bsv.
 Variables (m0 : mem) (k0 : Z) (v0 : view) (b0 : bud) (rs : list (list Z)).
-Hypothesis E : ent lp pool la bco gmo bms bmp m0 k0 v0 b0 rs.
+Context {PL : Prop}.
+Hypothesis E : entq (PL := PL) lp pool la bco gmo bms bmp m0 k0 v0 b0 rs.
 Notation St := (St lp pool bms bob brc m0 k0).
 
 Definition aimb (k : Z) : bool := runs G pool m0 k LIDS && match rd_lid m0 pool k with Some l => live l | None => false end.

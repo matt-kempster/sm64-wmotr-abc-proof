@@ -38,14 +38,14 @@
 (*    let Mario go while the unlocked lids are still there: H would break.  *)
 (*                                                                          *)
 (* PROVED here, from the generated code: every branch (idle_run, turn_run,   *)
-(* talk_run, cannon_run), the whole loop (loop_run), H after it (loop_hold). *)
+(* talk_run, cannon_run), the whole loop (loop_run).                       *)
 (* All of it is over an abstract state St, whose hypotheses are Section      *)
 (* hypotheses here.  BuddyReal gives St and proves every St_ hypothesis;    *)
 (* BuddyCalls proves Hquiet, Hnpc1, Hnpc0, Hcod, Hco and Hsave of the real   *)
-(* callees (BuddyCalls.buddy_hold).                                         *)
+(* callees (BuddyCalls.buddy_run).                                          *)
 (* Hnear (the search returns NULL only if no lid is live) is proved in       *)
 (* BuddyNear, given what sqrtf returns.                                     *)
-(* OPEN, still a premise of buddy_hold:                                     *)
+(* OPEN, still a premise of buddy_run:                                      *)
 (*  - Hstep: object_step keeps `placed` and the buddy's a, s, i, role.      *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -594,17 +594,4 @@ Proof.
   sg. quiet T. sg. sts St_i T. fin. do 6 eexists. split; [ exact T | exact F ].
 Qed.
 
-(* H itself.  St's meaning: the view, and the surfaces as at the entry *)
-Hypothesis St_v : forall m u act st ob rc b, St m u act st ob rc b ->
-  rd_view ge m = Some (vw v0 u act st ob rc b) /\ ds ge m
-  /\ (v_unl v0 = true -> held v0 = false -> forall l, In l (v_lids v0) -> off_box ge Ob m (l_k l)).
-Hypothesis Sp : Genv.find_symbol ge object_list_processor._gObjectPool = Some Ob.
-Theorem loop_hold : forall m t0 m' vr, S0 m ->
-  eval_funcall function_entry2 ge m (Internal OB.f_bhv_bobomb_buddy_loop) [] t0 m' vr -> hold ge m'.
-Proof.
-  intros m t0 m' vr T H. destruct (loop_run _ _ _ _ T H) as (u & act & st & ob & rc & b & T1 & F1 & F2).
-  destruct (St_v _ _ _ _ _ _ _ T1) as (V & D & O). split; [ exact D | ].
-  do 2 eexists. split; [ exact V | split; [ exact Sp | split; [ exact F1 | ] ] ].
-  intros l I U N. destruct (F2 l I U N) as (U0 & N0). exact (O U0 N0 l I).
-Qed.
 End RUN.
