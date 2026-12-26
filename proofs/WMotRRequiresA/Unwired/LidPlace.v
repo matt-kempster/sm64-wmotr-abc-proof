@@ -15,8 +15,8 @@
 From Coq Require Import ZArith Lia List Bool Reals.
 From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs Clight.
 From SM64.Generated Require object_list_processor.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld HeightFloatSteps.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.SurfFloat Unwired.SurfXf Unwired.SurfVerts Unwired.SurfTov.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld.
+From SM64.Proofs.WMotRRequiresA Require Import FloorBound Unwired.SurfFloat Unwired.SurfXf Unwired.SurfVerts Unwired.SurfTov.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlat.
 Import ListNotations.
@@ -87,7 +87,7 @@ Proof.
   assert (V : forall z, Z.abs z <= 30000 -> F32 (fi z) = true /\ R2 (fi z) = IZR z).
   { intros z Hz. assert (E : Int.signed (Int.repr z) = z) by (apply Int.signed_repr; unfold Int.min_signed, Int.max_signed; cbn; lia).
     destruct (of_int_val (Int.repr z)) as (R & F).
-    - rewrite E. rewrite <- abs_IZR. apply IZR_le. lia.
+    - rewrite E. rewrite <- abs_IZR. apply IZR_le. clear - Hz. lia.
     - rewrite E in R. split; assumption. }
   destruct (V lo Al) as (Fl & Rl). destruct (V hi Ah) as (Fh & Rh).
   pose proof (LidPlat.btw_fin _ _ _ Fl Fh B) as Ff. unfold btw in B. apply andb_prop in B as [H1 H2].

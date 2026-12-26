@@ -7,7 +7,7 @@
 (* The unlocked start is the locked one with the save file's cannon bit      *)
 (* set: nothing between boot and the first frame reads it (by reading).      *)
 (* Not vacuous: the check also counts the lids (2, or 0 once freed), the     *)
-(* boxes (7) and the buddy (1).  Checked by running the code (vm).                             *)
+(* boxes (7) and the buddy (1).  Checked by running the code (vm).           *)
 (* ======================================================================= *)
 From Coq Require Import String List ZArith Lia Bool.
 From compcert Require Import Coqlib Maps Integers Floats Values AST Memory Memdata Globalenvs
