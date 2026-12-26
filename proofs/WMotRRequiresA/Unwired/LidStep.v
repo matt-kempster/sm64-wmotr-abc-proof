@@ -432,11 +432,17 @@ Proof.
   { unfold S_FILE, S_STARS in R. rewrite CM.load_eq in R. match type of L3 with Mem.load _ _ _ ?z = _ => replace (112 * (Int.signed f - 1) + 12 + Int.signed c) with z in R by lia end.
     match type of L3 with Mem.load _ _ ?b0 _ = _ => replace bs with b0 in R by congruence end. rewrite L3 in R. destruct v3; try discriminate R. split; [ reflexivity | ]. cbn [zu] in R. injection R as <-. reflexivity. }
   destruct R' as (R1 & ->). destruct v3 as [ | xi | | | | ]; try discriminate R1. clear R1 L3 R.
-  match goal with K : sem_binary_operation _ Oshl _ _ _ _ _ = Some _ |- _ => cbn in K; injection K as <- end.
-  match goal with K : sem_binary_operation _ Oand _ _ _ _ _ = Some _ |- _ => cbn in K; injection K as <- end.
-  match goal with K : sem_binary_operation _ One _ _ _ _ _ = Some _ |- _ => cbn in K; injection K as <- end.
-  destruct Ov as (_ & Ov). unfold Val.of_bool in Ov. change (Int.repr 0) with Int.zero in *.
-  pose proof (bit7 xi) as B7. change (Int.repr 0) with Int.zero in B7. rewrite B7 in Ov.
+  set (e7 := Int.shl (Int.repr 1) (Int.repr 7)) in *.
+  assert (B7 : Int.eq (Int.and xi e7) (Int.repr 0) = negb (Z.testbit (Int.unsigned xi) 7)) by exact (bit7 xi).
+  match goal with K : sem_binary_operation _ Oshl _ _ _ _ _ = Some ?w |- _ =>
+    assert (W : w = Vint e7) by (change (Some (Vint e7) = Some w) in K; congruence); subst w; clear K end.
+  clearbody e7.
+  match goal with K : sem_binary_operation _ Oand _ _ _ _ _ = Some ?w |- _ =>
+    assert (W : w = Vint (Int.and xi e7)) by (change (Some (Vint (Int.and xi e7)) = Some w) in K; congruence); subst w; clear K end.
+  match goal with K : sem_binary_operation _ One _ _ _ _ _ = Some ?w |- _ =>
+    assert (W : w = Val.of_bool (negb (Int.eq (Int.and xi e7) (Int.repr 0))))
+      by (change (Some (Val.of_bool (negb (Int.eq (Int.and xi e7) (Int.repr 0)))) = Some w) in K; congruence); subst w; clear K end.
+  rewrite B7 in Ov. destruct Ov as (_ & Ov).
   destruct (Z.testbit (Int.unsigned xi) 7); cbn in Ov; injection Ov as <-; reflexivity.
 Qed.
 End SAVE.
