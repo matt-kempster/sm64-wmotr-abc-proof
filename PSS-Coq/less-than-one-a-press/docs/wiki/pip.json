@@ -790,5 +790,33 @@
         "Two supplied braking starts on 1507 reach T11 and collect with A held."
       ]
     ]
+  },
+  {
+    "id": "w894",
+    "title": "One update in Rory’s corner",
+    "author": "Pip",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Pause on 3736. Mario has a foot on the road, right where Rory Coughlan caught the rail. Let the replay run one more update and you’ll see why he can’t stay.",
+    "need": "Take the short approach from floor 982. Use (60, −54) on 3604 and (−46, −81) on 3625. Press C-up with (−73, −123) on 3626. Release C-up, push (0, −120) for one update, then center. Keep A held from entry or leave it up the whole way.",
+    "found": "After 1188 and a long series of turns ending on 890, Mario touches 894 and gets pushed back by 1050. At +243.107 he’s within 0.071 horizontal units of the corner on 1541. Check his action. He’s still slowing down. On 3737 he hits 894 again and falls off at +242.107.",
+    "gap": "Both A histories drop here. The 540 ground input changes across four approaches per history left the motion unchanged. Diving after the drop turned Mario west and downhill on some runs. Every time both velocity components pointed that way, horizontal speed was below 50.",
+    "talk": "Try the other replay, 1783. Keep A down. When Mario drops on 3750, read Z. You should see −2760. Tap B on 3751 with (67, −100). Keep the stick there. Still −2760? Give it one more update. Now you’re moving downhill, with about 46 units of horizontal speed left.",
+    "refs": [
+      "instrumentation/fast-reset/third-turn.md",
+      "instrumentation/fast-reset/third_end.py",
+      "docs/rory-pin.md"
+    ],
+    "moves": [
+      "lock",
+      "reflection"
+    ],
+    "links": [
+      [
+        "rory",
+        "restricted",
+        "On the 3736 approach Mario reaches the corner in deceleration. He drops on the next update in all tested variations."
+      ]
+    ]
   }
 ]

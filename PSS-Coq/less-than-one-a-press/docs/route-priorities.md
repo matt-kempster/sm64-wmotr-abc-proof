@@ -68,9 +68,9 @@ Steering works for one slide update above 350 speed. The next one can leave Mari
 
 ### 3. Skip the pin · 1–3%
 
-A prepared +307.181 touchdown on 1541 turns into a pickup without a long brake. The +304.364 controller drop nearby goes uphill. Every ordinary 1193 → 1188 pair in the tested incoming quadrant does the same. Rocq blocks the ordinary long approach to all 289 supplied starts within its bounds.
+A supplied +307.181 landing on 1541 leads to a pickup. The +304.364 controller drop goes uphill. Detours through 890 reach 894 and 1690, but neither turns Mario downhill. Rocq excludes a lone push with ground support away from X 1456 in this strip.
 
-**Next test**  Check whether 894 or 1690 can turn Mario west and downhill after 1188, or skip one of the two earlier turns. Require controller access to the drop, the landing on 1541 and the immediate slide.
+**Next test**  Change the turn before 890. Try to keep more speed and drift less far west. Look for 1050 to push Mario back onto 1541 after 894, then check for downhill movement and an immediate slide on the next update.
 
 [The three upper rail charges](https://pss-route-wiki.tra38.chatgpt.site/#spot/upper) · [A landing that skips the charge](https://pss-route-wiki.tra38.chatgpt.site/#spot/landing) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 

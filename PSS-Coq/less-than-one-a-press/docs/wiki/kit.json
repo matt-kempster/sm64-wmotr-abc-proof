@@ -492,5 +492,34 @@
         "The 903 and 1034 contact is one prepared T11 entry."
       ]
     ]
+  },
+  {
+    "id": "w1690",
+    "title": "The two pushes at 1690",
+    "author": "Kit",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Eight controller sequences brought Mario to the same post. Each time, it pushed him twice. He left the road still traveling uphill.",
+    "need": "Follow Kieran’s opening and the fast44 line through 3622. The first example uses (−40, −125), (−83, −118), (−103, −121) and (−121, −118), then C-up with (−75, −92) on 3627. Release C-up for (0, −120), then center. With A held from entry or up throughout, the turns are 1193, 1188, 1049 and 890.",
+    "found": "On 3739 Mario left the road at X 1428.536 with signed speed −249.784. In the first replay he was heading west at 137.815 and uphill at 208.324. None of the 1,560 airborne continuations per A history brought him any closer to the corner over the next 24 updates.",
+    "gap": "A separate calculation started Mario just before the post at +301 with his position and facing supplied. He turned downhill at X 1456, then fell off on the very next quarter-step. No replay from the window has produced that turn.",
+    "talk": "The first push on 3739 took Mario to Z −1743. The second put him at −1769. Both happened in the same quarter-step. By the time the game checked the floor, he was over the drop.",
+    "refs": [
+      "instrumentation/fast-reset/third-turn.md",
+      "instrumentation/fast-reset/third_late.py",
+      "instrumentation/fast-reset/third_border.cjs",
+      "proofs/RoryThird.v"
+    ],
+    "moves": [
+      "lock",
+      "reflection"
+    ],
+    "links": [
+      [
+        "landing",
+        "restricted",
+        "All eight approaches fell away from 1541. The separately supplied edge turn lost the road on its first quarter-step."
+      ]
+    ]
   }
 ]

@@ -160,6 +160,24 @@
       "shortcatch",
       "restricted",
       "On the +304.311 run, 30 input changes tried at each sample from 3668 to 3686 left the uphill drop unchanged."
+    ],
+    [
+      "w1188",
+      "w890",
+      "reachable",
+      "The post replay turns on 1049 on the way from 1188 to 890. The return to the corner takes a longer detour."
+    ],
+    [
+      "w890",
+      "w894",
+      "reachable",
+      "On the short template Mario turns on 890 at 3732, then reaches 894 on 3736."
+    ],
+    [
+      "w890",
+      "w1690",
+      "reachable",
+      "All eight post replays turn on 890 at 3733 before reaching 1690 on 3739."
     ]
   ],
   "notes": [
@@ -217,6 +235,16 @@
       "corner537",
       "Jules",
       "I checked the floor number before comparing speeds. The +95 freefall flies over 1541 and lands on 895. The faster landing I can still place on 1541 is +68, and that line slides straight past the pin."
+    ],
+    [
+      "w1188",
+      "Scout",
+      "I almost tossed out the slow line through 1008. It misses the end of 894 by 14.502 on Z. The run through 1009 misses by 14.549. Can we buy those last 15 units without giving up the speed we had on the +304 run?"
+    ],
+    [
+      "w1690",
+      "Jules",
+      "The comparison at the post turns on 27.464 units of X. The calculator starts its downhill leg at 1456. The controller run drops at 1428.536, already that far west of the road. I’d want to see where those 27 units come from before counting the turn."
     ]
   ],
   "proofs": [

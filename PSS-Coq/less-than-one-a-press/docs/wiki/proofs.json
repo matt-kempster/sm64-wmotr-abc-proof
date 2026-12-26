@@ -284,5 +284,24 @@
       "proofs/RoryCosine.v",
       "instrumentation/fast-reset/rory-bounces.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "What happens a tenth of a unit from the edge?",
+    "claim": "Move a tenth of a unit left from X 1456. The floor check drops the fraction from 1455.9 and reads 1455. There’s no road there. Try 1456.1 instead. Now you’re beyond the end of the wall. Only 1456 itself can pass both checks if the wall pushes along Z alone.",
+    "scope": "For both maps Rocq checks every static triangle. In the strip where the floor query has positive X and Z strictly between −2810 and −1719, a floor above the void needs X of at least 1456. Both 894 and 1690 end at 1456. The proof also limits the ordinary turns on 1193 and 1188. Coming in east and downhill in the stated facing ranges sends Mario west and uphill. For each 100 units uphill in the covered directions he travels at least 32 west. With the starting positions and allowances for extra movement in the report, that takes him past the post.",
+    "open": "What if 1050 pushes him sideways too? In one replay he ends up back on the road at X 1479.935. The single-wall argument no longer applies. And passing both checks still leaves the question of what he can do on the next update.",
+    "spots": [
+      "w1188",
+      "w1193",
+      "w894",
+      "w1690",
+      "w1050"
+    ],
+    "refs": [
+      "proofs/RoryThird.v",
+      "instrumentation/fast-reset/third-turn.md",
+      "instrumentation/fast-reset/third_turn.cpp"
+    ]
   }
 ]
