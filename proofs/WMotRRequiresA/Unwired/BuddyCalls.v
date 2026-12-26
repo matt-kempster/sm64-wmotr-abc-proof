@@ -598,7 +598,9 @@ Ltac cin := repeat match goal with
       lazymatch a with Z0 => idtac | Zpos _ => idtac | Zneg _ => idtac end; lazymatch b with Z0 => idtac | Zpos _ => idtac | Zneg _ => idtac end;
       lazymatch f with Int.and => idtac | Int.or => idtac | Int.shl => idtac | Int.add => idtac end;
       let r := eval vm_compute in (Int.unsigned (f (Int.repr a) (Int.repr b))) in change (f (Int.repr a) (Int.repr b)) with (Int.repr r)
-  | |- context [Int.lt (Int.repr ?a) (Int.repr ?b)] => rewrite (lt_repr a b) by lia end;
+  | |- context [Int.lt (Int.repr ?a) (Int.repr ?b)] => 
+      lazymatch a with Z0 => idtac | Zpos _ => idtac | Zneg _ => idtac end; lazymatch b with Z0 => idtac | Zpos _ => idtac | Zneg _ => idtac end;
+      let r := eval vm_compute in (Int.lt (Int.repr a) (Int.repr b)) in lazymatch r with true => idtac | false => idtac end; change (Int.lt (Int.repr a) (Int.repr b)) with r end;
   ieq; cbn [negb]; unfold Val.of_bool, Vtrue, Vfalse; change Int.one with (Int.repr 1); change Int.zero with (Int.repr 0).
 Ltac notb := lazymatch goal with |- forall v, sem_unary_operation Onotbool (Vint ?a) ?t ?m = Some v -> _ =>
   let E := fresh "E" in intros ? E; change (sem_unary_operation Onotbool (Vint a) t m) with (Some (Val.of_bool (Int.eq a Int.zero))) in E; injection E as <- end.
@@ -654,7 +656,7 @@ Proof.
     change (Int.unsigned (Int.repr 256)) with 256. hit. stp. stp. stp. stp. casb. apply cst_any. intros a' w m1 C.
     apply smc_real in C as (-> & ->). unfold RD. repeat n1. cbn [outcome_switch]. split; [ reflexivity | split; [ reflexivity | ] ]. known. }
   intros o L mm (-> & -> & Ls). apply (wp_weak _ _ _ _ _ _ _ Ls). clear Ls L.
-  Ltac n2 := first [ msa | mst | msl | stp | gl | ldk; evs | cmpc | notb; cin; evs | casb; evs | apply cst_any; intro | apply bop_any; intro | progress (cin; evs)
+  Ltac n2 := first [ msa | mst | msl | stp | gl | ldk; evs | cmpc | notb; cin; evs | casb; evs | lazymatch goal with |- cst _ _ _ _ _ => apply cst_any; intro | |- bop _ _ _ _ _ _ _ _ => apply bop_any; intro end | progress (cin; evs)
     | lazymatch goal with |- forall v, sem_unary_operation _ _ _ _ = Some v -> _ => intros ? _ | |- cond _ _ _ _ _ => apply cond_any end ].
   repeat n2; (split; [ assumption | split; assumption ]).
 Qed.
@@ -695,6 +697,32 @@ Proof.
   assert (Hmp' : Genv.find_symbol G MC._gMarioState = Some bmp) by exact Hmp. pose proof (fr_refl MR m) as Fr. unfold A_READ in *.
   assert (Nm : bmp <> bms) by (apply (sym_ne lp _ _ _ _ Hmp Hms); RenderAnim.neq).
   fstart MC.f_set_mario_npc_dialog. repeat n2.
-  all: match goal with |- ?X => idtac "N0" X end.
-Admitted.
+  all: unfold Post; evs; apply (st_ms m _ _ _ _ _ _ _ _ _ T); try assumption; lia.
+Qed.
+Theorem npc1_real : forall m u act st ob rc b v m', St m u act st ob rc b -> act = A_WAIT \/ act = A_READ /\ st <= 8 ->
+  calls G OB._set_mario_npc_dialog [Vint (Int.repr 1)] m v m' ->
+  act = A_READ /\ st = 8 /\ v = Vint (Int.repr 2) /\ St m' u act st ob rc b
+  \/ v = Vint (Int.repr 1) /\ (act = A_READ /\ St m' u act st ob rc b \/ act = A_WAIT /\ St m' u A_READ 0 ob rc b).
+Proof.
+  intros m u act st ob rc b v m' T Ha (bl & fd & t & S & F & H). rewrite (is_fn_of lp _ _ _ (linked12_LO_cut lp H12) dm_npc _ _ S F) in H. clear S F bl fd.
+  pose proof (st_ptr _ _ _ _ _ _ _ T) as Lp. destruct (s_act _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (A1 & A2). destruct (s_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (B1 & B2).
+  assert (Hmp' : Genv.find_symbol G MC._gMarioState = Some bmp) by exact Hmp. pose proof (fr_refl MR m) as Fr. unfold A_READ, A_WAIT in *.
+  assert (Nm : bmp <> bms) by (apply (sym_ne lp _ _ _ _ Hmp Hms); RenderAnim.neq).
+  assert (HR : forall m1 w m2, m1 = m -> calls G MC._mario_ready_to_speak [] m1 w m2 -> m2 = m /\ w = Vint (Int.repr (if act =? 4874 then 1 else 0))).
+  { intros m1 w m2 -> C. refine (rdy_real _ act _ _ Lp A1 _ C). unfold RD. destruct Ha as [Ha | (Ha & _)]; auto. }
+  Ltac n3 E1 E2 := first [ rewrite E1; evs | rewrite E2; cin; evs | n2 ].
+  destruct Ha as [-> | (-> & Hs)].
+  - fstart MC.f_set_mario_npc_dialog. repeat n2.
+    intros w m1 C. apply (HR m w m1 eq_refl) in C as (-> & ->). cbn [Z.eqb Pos.eqb]. repeat n2.
+    unfold vK at 1; evs. intros bo _. evs. intros vo _. repeat n2.
+    intros w m2 C. match goal with K : Mem.load Mint32 ?mx bmp 0 = Some _, C : calls _ _ _ ?mx _ _ |- _ => destruct (sma_real _ _ _ _ K C) as (F2 & L1 & L2) end.
+    match goal with Fr : fr MR m _ |- _ => pose proof (fr_trans _ _ _ _ Fr F2) as F3 end. unfold RD in *.
+    repeat n2. unfold Post; evs. right. split; [ reflexivity | right; split; [ reflexivity | ] ].
+    apply (st_ms m _ _ _ _ _ _ _ _ _ T F3 L1); [ lia | exact L2 | lia ].
+  - destruct (Z.eq_dec st 8) as [-> | N8].
+    + fstart MC.f_set_mario_npc_dialog. repeat n2. unfold Post; evs. left. split; [ reflexivity | split; [ reflexivity | split; [ reflexivity | exact T ] ] ].
+    + assert (E1 : Int.lt (Int.repr st) (Int.repr 8) = true) by (rewrite lt8 by lia; apply Z.ltb_lt; lia).
+      assert (E2 : Int.eq (Int.repr st) (Int.repr 8) = false) by (rewrite eq8 by lia; apply Z.eqb_neq; exact N8).
+      fstart MC.f_set_mario_npc_dialog. repeat n3 E1 E2. unfold Post; evs. right. split; [ reflexivity | left; split; [ reflexivity | exact T ] ].
+Qed.
 End CALLS.
