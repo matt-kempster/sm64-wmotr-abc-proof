@@ -6,7 +6,8 @@
 From Coq Require Import List Bool ZArith Reals Lra Lia.
 From compcert Require Import AST Floats Integers.
 From PSS.Proofs Require Import Mesh Source RailGate AxisSpeed GroundSource
-  GroundSpeed T11Ground T11Facing EarlyGround Rail1177 AirSteering Brake868.
+  GroundSpeed T11Ground T11Facing EarlyGround Rail1177 AirSteering Brake868
+  RoryCosine.
 Import PSSMesh ListNotations.
 
 Module RoryApproach.
@@ -263,11 +264,117 @@ Lemma bounce1585_247_ok data :
   face data 1585 = Some floor1585 -> bounce1585_at data 247 500.
 Proof. apply bounce1585_at_ok; [lra|exact clearance247_ok]. Qed.
 
+(** A change of floor is allowed. The three candidate landing faces
+    have a common plane. Every other upward static face either stays
+    above a parallel plane 2905/4825 lower or is at the death floor. *)
+Local Open Scope Z_scope.
+Definition offset (p : point) :=
+  4825*(B.y p+4034) + 456*(B.z p+1778).
+Definition road_row data j :=
+  match B.decode data (Z.of_nat j) with
+  | None => false
+  | Some t => (B.y (normal t) <=? 0) || (B.high B.y t <=? -8191) ||
+              (-2905 <=? B.low offset t)
+  end.
+Definition flat data k :=
+  match face data k with
+  | Some t => (B.low offset t =? 0) && (B.high offset t =? 0)
+  | None => false
+  end.
+Definition roads data :=
+  forallb (flat data) [1410;1417;1585] &&
+  forallb (road_row data) (seq 0 1126).
+Lemma roads_jp : roads E.jp = true. Proof. vm_compute. reflexivity. Qed.
+Lemma roads_us : roads E.us = true. Proof. vm_compute. reflexivity. Qed.
+
+Local Open Scope R_scope.
+Definition height_term y z := 4825*(y+4034) + 456*(z+1778).
+Lemma plane_span t x y z : E.projected t x y z ->
+  IZR (B.low offset t) <= height_term y z <= IZR (B.high offset t).
+Proof.
+  intros (a&b&c&L&M&N&Sum&_&Y&Z0).
+  pose proof (B.linear_bounds offset t _ _ _ L M N Sum) as H.
+  replace (height_term y z) with (B.value offset t a b c); [exact H|].
+  subst y z. destruct t as [[p q] r].
+  unfold height_term, B.value, E.mix, offset, B.y, B.z.
+  repeat (rewrite plus_IZR || rewrite mult_IZR). nra.
+Qed.
+
+Definition road_drop data :=
+  forall k t x y z i u X Y Z0,
+  In k [1410;1417;1585]%Z -> face data k = Some t ->
+  E.projected t x y z ->
+  (0 <= i < 1126)%Z -> B.decode data i = Some u ->
+  (0 < B.y (normal u))%Z -> E.projected u X Y Z0 ->
+  -8191 < Y -> 4825*(y-Y) <= 456*(Z0-z)+2905.
+Lemma road_drop_ok data : roads data = true -> road_drop data.
+Proof.
+  intros H k t x y z i u X Y Z0 K T P I U V Q Live.
+  unfold roads in H. rewrite andb_true_iff, !forallb_forall in H.
+  destruct H as [A D]. specialize (A k K).
+  unfold flat in A. rewrite T in A. rewrite andb_true_iff, !Z.eqb_eq in A.
+  pose proof (plane_span _ _ _ _ P) as F.
+  destruct A as [A C]. rewrite A,C in F.
+  specialize (D (Z.to_nat i) ltac:(apply in_seq;lia)).
+  unfold road_row in D. rewrite Z2Nat.id in D by lia. rewrite U in D.
+  rewrite !orb_true_iff, !Z.leb_le in D.
+  destruct D as [[D|D]|D]; [lia| |].
+  - destruct Q as (a&b&c&L&M&N&Sum&_&E0&_).
+    pose proof (B.linear_bounds B.y u _ _ _ L M N Sum) as HY.
+    change (B.value B.y u a b c = Y) in E0.
+    rewrite E0 in HY. apply IZR_le in D. lra.
+  - pose proof (plane_span _ _ _ _ Q) as G.
+    apply IZR_le in D. unfold height_term in *. lra.
+Qed.
+
+(** The maximum for integer updates is at 16. Between 15 and 16
+    the continuous parabola is slightly higher. Include one extra
+    unit of forward displacement and two units of height error. *)
+Lemma any_248 n dz dy drop g :
+  (0 <= n)%Z -> dz <= travel_at 248 (IZR n)+1 ->
+  dy <= rise (IZR n) -> 4825*drop <= 456*dz+2905 ->
+  g <= dy+drop+2 -> g < 499760/1000.
+Proof.
+  intros N Z0 Y D G. unfold travel_at in Z0. unfold rise in Y.
+  assert (S : 0 <= (IZR n-15)*(IZR n-16)).
+  { destruct (Z_le_gt_dec n 15) as [H|H].
+    - apply IZR_le in H. nra.
+    - assert (K : (16 <= n)%Z) by lia. apply IZR_le in K. nra. }
+  destruct (Z_le_gt_dec n 15) as [H|H].
+  - apply IZR_le in H. nra.
+  - assert (K : (16 <= n)%Z) by lia. apply IZR_le in K. nra.
+Qed.
+
+(** Both floor projections refer to the static mesh, but the second
+    one can be on any upward face above the void. Only the net Z
+    allowance matters. It includes any sideways gains and wall pushes. *)
+Definition cross_road data table :=
+  forall k t x y z i u X Y Z0 n dy g,
+  In k [1410;1417;1585]%Z -> face data k = Some t ->
+  E.projected t x y z ->
+  (0 <= i < 1126)%Z -> B.decode data i = Some u ->
+  (0 < B.y (normal u))%Z -> E.projected u X Y Z0 -> -8191 < Y ->
+  (0 <= n <= 29)%Z -> dy <= rise (IZR n) -> g <= dy+(y-Y)+2 ->
+  (Z0-z <= travel_at 248 (IZR n)+1 -> g < 499760/1000) /\
+  (forall dz, RoryCosine.projection table n dz -> Z0-z <= dz+1 -> g < 500).
+
+Lemma cross_road_ok data table :
+  roads data = true -> RoryCosine.clearance table -> cross_road data table.
+Proof.
+  intros R0 C k t x y z i u X Y Z0 n dy g K T P I U V Q Live [N EndN] H G.
+  pose proof (road_drop_ok _ R0 k t x y z i u X Y Z0 K T P I U V Q Live) as D.
+  split.
+  - intro W. exact (any_248 n (Z0-z) dy (y-Y) g N W H D G).
+  - intros dz F0 W. exact (C n dz (Z0-z) dy (y-Y) g F0 W H D G).
+Qed.
+
 Definition boundary :=
   supports E.jp /\ supports E.us /\ west F.jp /\ west F.us /\
   obstruction E.jp F.jp /\ obstruction E.us F.us /\
   clearance /\ bounce1585 E.jp /\ bounce1585 E.us /\
-  clearance_at 247 500 /\ bounce1585_at E.jp 247 500 /\ bounce1585_at E.us 247 500.
+  clearance_at 247 500 /\ bounce1585_at E.jp 247 500 /\ bounce1585_at E.us 247 500 /\
+  (road_drop E.jp /\ road_drop E.us) /\
+  (cross_road E.jp F.jp /\ cross_road E.us F.us).
 Theorem checked : boundary.
 Proof.
   pose proof (projected _ jp_map) as J. pose proof (projected _ us_map) as U.
@@ -280,6 +387,9 @@ Proof.
   split; [exact clearance_ok|].
   split; [exact (bounce1585_ok _ JP)|]. split; [exact (bounce1585_ok _ US)|].
   split; [exact clearance247_ok|].
-  exact (conj (bounce1585_247_ok _ JP) (bounce1585_247_ok _ US)).
+  split; [exact (bounce1585_247_ok _ JP)|]. split; [exact (bounce1585_247_ok _ US)|].
+  destruct RoryCosine.checked as [CJ CU].
+  exact (conj (conj (road_drop_ok _ roads_jp) (road_drop_ok _ roads_us))
+    (conj (cross_road_ok _ _ roads_jp CJ) (cross_road_ok _ _ roads_us CU))).
 Qed.
 End RoryApproach.

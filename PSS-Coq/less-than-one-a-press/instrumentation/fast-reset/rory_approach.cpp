@@ -90,4 +90,5 @@ int main(){
         cout<<out.str();
     }
     cerr<<"drops "<<drops<<" blocked "<<blocked<<" cutoff "<<(seeds.size()-drops-blocked)<<"\n";
+    return 0;
 }

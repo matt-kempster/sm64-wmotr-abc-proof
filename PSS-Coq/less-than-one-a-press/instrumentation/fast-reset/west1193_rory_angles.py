@@ -32,5 +32,6 @@ for sign in (1,-1):
     for w in (1045,1049,1048,1050,1185,890,894,881,1690):
         d=[heading(turn(w,c),-sign) for a,b,c in rows if turn(w,c)!=None]
         if w in (1048,1050,890):assert not d
+        if w in (881,894,1690):assert len(d)==1956 and all(v<-16384 for v in d)
         if w in (1045,1049,1185):assert all(0<v<16384 for v in d)
         print(w,bounds(d),bounds([v for v in d if v<-16384]))

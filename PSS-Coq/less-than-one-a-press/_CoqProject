@@ -67,4 +67,5 @@ proofs/YawDynamics.v
 proofs/SignAccess.v
 proofs/NeutralLanding.v
 proofs/RoryApproach.v
+proofs/RoryCosine.v
 proofs/MainTheorem.v

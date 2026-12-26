@@ -29,6 +29,8 @@ On `west`, change the action on 3626 and try center plus 64 angles at four radii
 
 The calculator screened 133,342 archived starts plus 1,248,369 projected last walks under uninterrupted deceleration through 3795, stopping on a drop, unsupported step or pre-update speed magnitude below 260. Counts include repeat visits and starts. Among 37,005 modeled turns at 1184, all 11,243 at magnitude 306 or above went east (6,874 at travel yaw +5434 and 4,369 at +8508). Of 2,324 westward turns, none had 1026 as the immediately preceding modeled turn. This finite check leaves other input histories and other actions open.
 
+[A C++ cross-check](recheck_turns.cpp) reproduced the counts with the JP ground model. It also checked the [1193 approach](west1193_rory.md) separately for each A history. Of 161 starts, 96 turned on 1193 and then 1188. The 329 observations in the corner region included 150 drops and no downhill motion. The two calculators share the input records and geometry, so any error in those inputs could affect both.
+
 From the workspace root, use the existing local wall-orders.html, bend1200, fixed-r, joint3603 and drop-direction data under build/pss-tyler. Use the project's JP Wafel Python for the replays.
 
 ```powershell
@@ -39,4 +41,14 @@ node "$f/steer1026.cjs"
 node "$f/steer1026.cjs" --walk
 & $py -B "$f/steer1026.py" $movie --menu
 & $py -B "$f/steer1026_slide.py" $movie
+```
+
+After generating the west1193 tables, run this from the workspace root in Ubuntu-24.04. The local corner-study directory supplies the JP surface table.
+
+```sh
+src=reference-sm64-wmotr-abc-proof/PSS-Coq/less-than-one-a-press/instrumentation/fast-reset
+mkdir -p build/pss-tyler/recheck-wsl
+g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -Ireference-sm64-decomp/include "$src/recheck_turns.cpp" -o build/pss-tyler/recheck-wsl/turns
+cd build/pss-tyler/corner-study
+OMP_NUM_THREADS=4 ../recheck-wsl/turns
 ```
