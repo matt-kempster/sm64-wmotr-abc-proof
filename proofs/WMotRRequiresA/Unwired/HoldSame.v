@@ -195,7 +195,7 @@ Proof.
   - destruct (HL j Ij) as (x & y & z & l1 & I & Rl & Pd & (Sc & St) & PG). exists x, y, z, l1. rewrite (lid_same m0 m j S).
     split; [ exact I | split; [ exact Rl | split; [ exact (LU.plw_kd PdK _ m0 m KJ ltac:(unfold PdK, LU.PRd; intros; lia) Pd) | split; [ split | ] ] ] ].
     + exact (LU.scl_kd PdK m0 m _ KJ ltac:(unfold PdK; intros; lia) Sc).
-    + exact (LU.stl_kd PdK m0 m KJ ltac:(unfold PdK; intros; lia) St).
+    + exact (LU.stf_kd PdK m0 m KJ ltac:(unfold PdK; intros; lia) St).
     + intros Lv1. destruct (PG Lv1) as (P0 & P1).
       split; [ exact (LU.psf_kd PdK m0 m 0 _ _ KJ ltac:(unfold PdK; intros; lia) P0) | exact (LU.psf_kd PdK m0 m 1 _ _ KJ ltac:(unfold PdK; intros; lia) P1) ].
   - destruct (HB j Ij) as (x & y & z & l1 & I & Rl & Pd & Sc & BB). exists x, y, z, l1. rewrite (lid_same m0 m j S).

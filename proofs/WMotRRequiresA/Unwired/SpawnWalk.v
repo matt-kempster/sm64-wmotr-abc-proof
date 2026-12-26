@@ -40,8 +40,11 @@ Section CHK.
   Variable rft : list ident.
   Variables (ss sn : list ident) (sf : list ident * list ident) (sb : list ident) (kc : list (ident * int)) (lv : list ident).
   Definition fsh (a : expr) : bool := negb (wx W) || selfv (fst sf) a.
+  (* a matrix argument with W: in a fresh slot *)
+  Definition am_ok (a : expr) : bool :=
+    match pad ce (fst sf) a with Some d => (0 <=? d) && (d + 64 <=? OSZ) && negb (hits XL d 64) | None => false end.
   Definition w_ak (k : ak) (ty : type) (a : expr) : bool :=
-    ak_ok bs ce ss sn sf sb lv k ty a && match k with AK KFresh => fsh a | AM => negb (wx W) | _ => true end.
+    ak_ok bs ce ss sn sf sb lv k ty a && match k with AK KFresh => fsh a | AM => negb (wx W) || am_ok a | _ => true end.
   Fixpoint w_args (ks : list ak) (tys : list type) (al : list expr) : bool :=
     match ks, tys, al with
     | [], [], [] => true
@@ -447,15 +450,20 @@ Section SOUND.
           by (destruct sz; try discriminate H4; reflexivity).
         rewrite E, H2 in Hc. injection Hc as <-. reflexivity.
       - intros b o E. subst v2. rewrite (CensusV2.sem_cast_vptr_inv _ _ _ _ _ _ Hc) in Hev.
-        destruct (pad ce (ss ++ fst sf) a') as [d|] eqn:Ed; [ | discriminate H ].
-        apply andb_prop in H as [H K3]. apply andb_prop in H as [K1 K2]. apply Z.leb_le in K1, K2. apply negb_true_iff in K3.
-        apply negb_true_iff in HX.
-        assert (Ht : forall t v, le ! t = Some v -> mem_i t (ss ++ fst sf) = true -> slotw v).
-        { intros t v Hg Hm. rewrite mem_i_app in Hm. apply orb_true_iff in Hm as [Hm | Hm];
-            [ exact (sv_slot HX v (proj1 (HT t v Hg) Hm)) | exact (t_fr _ _ _ _ _ _ T t v Hg Hm) ]. }
-        destruct (proj1 (pad_ex SLW _ Ht) _ _ Hev d Ed b o eq_refl) as (-> & o0 & Ho0 & ->).
-        change OSZ with OW.OSZ in K2. destruct (slw_off o0 d Ho0 ltac:(lia)) as (j & Hj & N1 & N2 & Eo).
-        split; [ reflexivity | exists j, d; auto 10 ].
+        assert (Go : forall ts d, (forall t v, le ! t = Some v -> mem_i t ts = true -> slotw v) -> pad ce ts a' = Some d ->
+          (0 <=? d) && (d + 64 <=? OSZ) && negb (hits XL d 64) = true ->
+          b = pool /\ exists j d, 0 <= j < OW.NSLOT /\ 0 <= d /\ d + 64 <= OW.OSZ /\ hits XL d 64 = false /\ ~ Q j /\ (wx W = true -> j <> k0) /\ Ptrofs.unsigned o = j * OW.OSZ + d).
+        { clear H HX. intros ts d Ht Ed H.
+          apply andb_prop in H as [H K3]. apply andb_prop in H as [K1 K2]. apply Z.leb_le in K1, K2. apply negb_true_iff in K3.
+          destruct (proj1 (pad_ex SLW _ Ht) _ _ Hev d Ed b o eq_refl) as (-> & o0 & Ho0 & ->).
+          change OSZ with OW.OSZ in K2. destruct (slw_off o0 d Ho0 ltac:(lia)) as (j & Hj & N1 & N2 & Eo).
+          split; [ reflexivity | exists j, d; auto 10 ]. }
+        apply orb_prop in HX as [HX | HX].
+        + apply negb_true_iff in HX. destruct (pad ce (ss ++ fst sf) a') as [d|] eqn:Ed; [ | discriminate H ]. apply (Go _ d) with (2 := Ed); [ | exact H ].
+          intros t v Hg Hm. rewrite mem_i_app in Hm. apply orb_true_iff in Hm as [Hm | Hm];
+            [ exact (sv_slot HX v (proj1 (HT t v Hg) Hm)) | exact (t_fr _ _ _ _ _ _ T t v Hg Hm) ].
+        + unfold am_ok in HX. destruct (pad ce (fst sf) a') as [d|] eqn:Ed; [ | discriminate HX ]. apply (Go _ d) with (2 := Ed); [ | exact HX ].
+          intros t v Hg Hm. exact (t_fr _ _ _ _ _ _ T t v Hg Hm).
     Qed.
     Lemma largs_sound : forall al tys vargs ks, eval_exprlist G e le m al tys vargs ->
       w_args W bset ce ss sn sf sb lv ks tys (map (sub kc) al) = true -> Forall2 akw ks vargs.

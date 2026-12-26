@@ -621,6 +621,11 @@ proofs/WMotRRequiresA/Unwired/LidUnl.v
 proofs/WMotRRequiresA/Unwired/HoldFrame.v
 proofs/WMotRRequiresA/Unwired/HoldSame.v
 proofs/WMotRRequiresA/Unwired/SurfSame.v
+proofs/WMotRRequiresA/Unwired/CoinNat.v
+proofs/WMotRRequiresA/Unwired/CoinHold.v
+proofs/WMotRRequiresA/Unwired/CoinEntry.v
+proofs/WMotRRequiresA/Unwired/LidEntry.v
+proofs/WMotRRequiresA/Unwired/TerWalk.v
 proofs/WMotRRequiresA/Unwired/HoldBody.v
 proofs/WMotRRequiresA/Unwired/HoldClear.v
 proofs/WMotRRequiresA/Unwired/UnlWalk.v
