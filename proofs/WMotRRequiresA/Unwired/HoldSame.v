@@ -27,8 +27,9 @@ Notation u := Ptrofs.unsigned.
 Local Opaque CM.load.
 Set Default Timeout 40.
 
-(* the slot's cells H may read: not the collision cells, nor the platform field *)
-Definition pd (d n : Z) : Prop := 0 <= d /\ (d + n <= 112 \/ 116 <= d /\ d + n <= 118 \/ 136 <= d /\ d + n <= 156
+(* the slot's cells H may read: not the graph node (below 16), the collision
+   cells, nor the platform field *)
+Definition pd (d n : Z) : Prop := 16 <= d /\ (d + n <= 112 \/ 116 <= d /\ d + n <= 118 \/ 136 <= d /\ d + n <= 156
   \/ 160 <= d /\ d + n <= 400 \/ 404 <= d /\ d + n <= 532 \/ 536 <= d /\ d + n <= 608).
 Definition PdK (d : Z) : Prop := 16 <= d < 112 \/ 116 <= d < 118 \/ 136 <= d < 156 \/ 160 <= d < 400 \/ 404 <= d < 532 \/ 536 <= d < 608.
 Definition vids : list ident := [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; save_file._gSaveBuffer;
@@ -121,8 +122,18 @@ Proof.
   intros m0 m i S. assert (Kl : forall z, OW.ld32 m la z = OW.ld32 m0 la z).
   { intros z. unfold OW.ld32. rewrite !CM.load_eq. apply (sv_g _ _ S OLP._gObjectListArray la); [ inl | exact Hl ]. }
   unfold OW.ring_i. rewrite Kl. destruct (OW.ld32 m0 la _); [ | reflexivity ].
-  apply PollKeep.ring_from_eq; [ | exact Kl ].
-  intros ch k off A B C D _. apply (sv_p _ _ S). unfold OW.ccl in D. destruct D as (D1 & D2 & D3 & D4 & _). unfold pd, OW.OSZ in *. pose proof (size_chunk_pos ch). lia.
+  generalize (Vptr la (Ptrofs.repr (Z.of_nat i * OW.NODESZ))) as prev. generalize (Z.of_nat i * OW.NODESZ) as ho. generalize v as cur.
+  assert (Kn : forall k d, d = OW.O_NEXT \/ d = OW.O_PREV -> OW.ld32 m pool (k * OW.OSZ + d) = OW.ld32 m0 pool (k * OW.OSZ + d)).
+  { intros k d D. apply (svp_cm m0 m _ k _ S). unfold OW.O_NEXT, OW.O_PREV in D. cbv [pd size_chunk]. lia. }
+  induction OW.WFUEL as [| n IH]; intros cur ho prev; cbn [OW.ring_from]; [ reflexivity | ].
+  destruct cur as [| | | | | b o]; try reflexivity.
+  destruct (eq_block b la && Z.eqb (Ptrofs.unsigned o) ho); [ rewrite Kl; reflexivity | ].
+  destruct (eq_block b pool); [ | reflexivity ].
+  destruct (OW.slot_of (Ptrofs.unsigned o)) as [k|] eqn:E; [ | reflexivity ].
+  destruct (PollKeep.slot_of_eq _ _ E) as (Eo & _). rewrite Eo, !Kn by auto.
+  destruct (OW.ld32 m0 pool (k * OW.OSZ + OW.O_PREV)); [ | reflexivity ].
+  destruct (OW.ld32 m0 pool (k * OW.OSZ + OW.O_NEXT)); [ | reflexivity ].
+  destruct (OW.veqb _ prev); [ | reflexivity ]. rewrite IH. reflexivity.
 Qed.
 Lemma rings_same : forall m0 m, SV m0 m -> OW.rings m pool la = OW.rings m0 pool la.
 Proof. intros m0 m S. unfold OW.rings. rewrite (map_ext _ _ (fun i => ring_same m0 m i S)). reflexivity. Qed.
