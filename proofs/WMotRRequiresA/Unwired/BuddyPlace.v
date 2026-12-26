@@ -5,7 +5,7 @@
 (*   settled   once his script has run its first words: oPosY and the        *)
 (*             vertical speed are BuddyRange.yr: -2738 and 0. Gravity 2.5,   *)
 (*                                                       *)
-(*             friction 0.8, hitbox height 60 (his wall tests are 30 above   *)
+(*             friction 0.8, hitbox radius 100, height 60 (his wall tests are 30 above   *)
 (*             his feet, over the top of every wall beside him)              *)
 (*   fresh     before that: oPosY is the level's value (-2712), the vertical *)
 (*             speed 0; the script sets the rest                             *)
@@ -30,12 +30,14 @@ Definition f_flr : float32 := fbits 3307937792.   (* -2738 *)
 Definition f_grav : float32 := fbits 1075838976.  (* 2.5 *)
 Definition f_fric : float32 := fbits 1061997773.  (* 0.8 *)
 Definition f_hbh : float32 := fbits 1114636288.   (* 60 *)
+Definition f_hbr : float32 := fi 100.
+Definition f_hbr0 : float32 := fbits 1112014848.  (* 50, allocate_object's *)
 Definition ldfl (m : mem) (Ob : block) (z : Z) (f : float32) : Prop := Mem.load Mfloat32 m Ob z = Some (Vsingle f).
 Definition settled (m : mem) (Ob : block) (oo : Z) : Prop :=
   (exists y v, ldfl m Ob (oo + 164) y /\ ldfl m Ob (oo + 176) v /\ yr y v) /\ ldfl m Ob (oo + 228) f_grav
-  /\ ldfl m Ob (oo + 368) f_fric /\ ldfl m Ob (oo + 508) f_hbh /\ LidPlace.bstill m Ob oo.
+  /\ ldfl m Ob (oo + 368) f_fric /\ ldfl m Ob (oo + 508) f_hbh /\ ldfl m Ob (oo + 504) f_hbr /\ LidPlace.bstill m Ob oo.
 Definition fresh (m : mem) (Ob : block) (oo : Z) : Prop :=
-  ldfl m Ob (oo + 164) f_hi /\ ldfl m Ob (oo + 176) Float32.zero /\ LidPlace.bstill m Ob oo.
+  ldfl m Ob (oo + 164) f_hi /\ ldfl m Ob (oo + 176) Float32.zero /\ ldfl m Ob (oo + 504) f_hbr0 /\ LidPlace.bstill m Ob oo.
 (* between two updates his script stands at its first word or at its loop's
    body (word 15) *)
 Definition buddy_at_home (m : mem) (Ob : block) (k : Z) : Prop :=
@@ -57,16 +59,16 @@ Proof.
 Qed.
 Definition settledb (m : mem) (Ob : block) (oo : Z) : bool :=
   ldflb m Ob (oo + 164) f_flr && ldflb m Ob (oo + 176) Float32.zero && ldflb m Ob (oo + 228) f_grav
-  && ldflb m Ob (oo + 368) f_fric && ldflb m Ob (oo + 508) f_hbh && LidPlace.bstillb m Ob oo.
+  && ldflb m Ob (oo + 368) f_fric && ldflb m Ob (oo + 508) f_hbh && ldflb m Ob (oo + 504) f_hbr && LidPlace.bstillb m Ob oo.
 Lemma settledb_ok : forall m Ob oo, settledb m Ob oo = true -> settled m Ob oo.
 Proof.
   intros m Ob oo H. unfold settledb in H. apply andb_prop in H as (H & B). apply LidPlace.bstillb_ok in B. repeat (let K := fresh "K" in apply andb_prop in H as (H & K); apply ldflb_ok in K).
   apply ldflb_ok in H. unfold settled. split; [ exists f_flr, Float32.zero; split; [ exact H | split; [ assumption | exact yr_real ] ] | auto ].
 Qed.
-Definition freshb (m : mem) (Ob : block) (oo : Z) : bool := ldflb m Ob (oo + 164) f_hi && ldflb m Ob (oo + 176) Float32.zero && LidPlace.bstillb m Ob oo.
+Definition freshb (m : mem) (Ob : block) (oo : Z) : bool := ldflb m Ob (oo + 164) f_hi && ldflb m Ob (oo + 176) Float32.zero && ldflb m Ob (oo + 504) f_hbr0 && LidPlace.bstillb m Ob oo.
 Lemma freshb_ok : forall m Ob oo, freshb m Ob oo = true -> fresh m Ob oo.
-Proof. intros m Ob oo H. unfold freshb in H. apply andb_prop in H as (H & C). apply andb_prop in H as (A & B).
-  split; [ | split ]; [ apply ldflb_ok; assumption.. | exact (LidPlace.bstillb_ok _ _ _ C) ]. Qed.
+Proof. intros m Ob oo H. unfold freshb in H. apply andb_prop in H as (H & C). apply andb_prop in H as (H & D). apply andb_prop in H as (A & B).
+  split; [ | split; [ | split ] ]; [ apply ldflb_ok; assumption.. | exact (LidPlace.bstillb_ok _ _ _ C) ]. Qed.
 Definition buddy_b (m : mem) (Ob : block) (k : Z) : bool :=
   match CM.load Mint32 m Ob (k * OW.OSZ + OW.O_CMD) with
   | Some (Vptr _ w) => (Ptrofs.unsigned w =? 0) && freshb m Ob (k * OW.OSZ) || (Ptrofs.unsigned w =? 60) && settledb m Ob (k * OW.OSZ)

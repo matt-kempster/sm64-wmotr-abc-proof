@@ -558,7 +558,7 @@ Qed.
 Lemma plc_eq : forall m m', (forall ch d, (forall x, d <= x < d + size_chunk ch -> rdc x) -> Mem.load ch m' pool (oo + d) = Mem.load ch m pool (oo + d)) ->
   settled m pool oo -> settled m' pool oo.
 Proof.
-  intros m m' K ((y & v & L1 & L2 & Y) & L3 & L4 & L5 & f & L6 & Fz). unfold settled, ldfl, LidPlace.bstill. rewrite !(K Mfloat32 228), !(K Mfloat32 368), !(K Mfloat32 508) by (unfold rdc; cbn [size_chunk]; intros; lia).
+  intros m m' K ((y & v & L1 & L2 & Y) & L3 & L4 & L5 & Lr & f & L6 & Fz). unfold settled, ldfl, LidPlace.bstill. rewrite !(K Mfloat32 228), !(K Mfloat32 368), !(K Mfloat32 508), !(K Mfloat32 504) by (unfold rdc; cbn [size_chunk]; intros; lia).
   split; [ | repeat (split; [ assumption | ]); exists f; split; [ rewrite K by (unfold rdc; cbn [size_chunk]; intros; lia); exact L6 | exact Fz ] ].
   exists y, v. rewrite !K by (unfold rdc; cbn [size_chunk]; intros; lia). auto.
 Qed.
@@ -690,8 +690,8 @@ Ltac cells S := unfold budc in *; cbn [bb b_a b_s b_i b_r b_x b_z b_v b_h];
   repeat split; try assumption; try lia;
   first [ rewrite (Mem.load_store_other _ _ _ _ _ _ S) by (right; cbn [size_chunk]; lia); assumption
         | rewrite (Mem.load_store_same _ _ _ _ _ _ S); reflexivity ].
-Ltac plcs S T := match goal with |- settled _ _ _ => idtac end; destruct (s_plc _ _ _ _ _ _ _ _ T) as ((y & v & P1 & P2 & Y) & P3 & P4 & P5 & f & P6 & Fz); unfold settled, ldfl, LidPlace.bstill in *;
-  split; [ exists y, v; split; [ | split; [ | exact Y ] ] | split; [ | split; [ | split; [ | exists f; split; [ | exact Fz ] ] ] ] ];
+Ltac plcs S T := match goal with |- settled _ _ _ => idtac end; destruct (s_plc _ _ _ _ _ _ _ _ T) as ((y & v & P1 & P2 & Y) & P3 & P4 & P5 & Pr & f & P6 & Fz); unfold settled, ldfl, LidPlace.bstill in *;
+  split; [ exists y, v; split; [ | split; [ | exact Y ] ] | split; [ | split; [ | split; [ | split; [ | exists f; split; [ | exact Fz ] ] ] ] ] ];
   rewrite (Mem.load_store_other _ _ _ _ _ _ S) by (right; cbn [size_chunk]; lia); assumption.
 Lemma oo_rng : 0 <= oo /\ oo + 608 <= 4294967295.
 Proof. pose proof k0r. unfold NSLOT, OSZ in *. lia. Qed.

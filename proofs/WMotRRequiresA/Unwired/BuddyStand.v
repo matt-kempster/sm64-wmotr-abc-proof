@@ -136,6 +136,16 @@ Definition lvl (P : block) (o : ptrofs) (nx nz : float32) : Prop := forall m1, f
   Mem.load Mfloat32 m1 P (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr 28))) = Some (Vsingle nx)
   /\ Mem.load Mfloat32 m1 P (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr 32))) = Some (Vsingle BuddyGeo.f1)
   /\ Mem.load Mfloat32 m1 P (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr 36))) = Some (Vsingle nz).
+(* the closed numbers of FloorTop.ff_top at his point: cell x 11, z 12 *)
+Lemma top_nums : ((-8192 < Int.signed BuddyGeo.BX < 8192) /\ (-8192 < Int.signed BuddyGeo.BZ < 8192)
+  /\ Int.sign_ext 16 (Int.and (Int.divs (Int.add BuddyGeo.BX (Int.repr 8192)) (Int.shl (Int.repr 1) (Int.repr 10))) (Int.repr 15)) = Int.repr 11
+  /\ Int.sign_ext 16 (Int.and (Int.divs (Int.add BuddyGeo.BZ (Int.repr 8192)) (Int.shl (Int.repr 1) (Int.repr 10))) (Int.repr 15)) = Int.repr 12
+  /\ 0 <= 11 < 16 /\ 0 <= 12 < 16 /\ Float32.cmp Cgt c11000 BuddyRange.f_flr0 = false)%Z.
+Proof.
+  assert (Eb : forall a b, Int.eq a b = true -> a = b) by (intros a b H; pose proof (Int.eq_spec a b) as Q; rewrite H in Q; exact Q).
+  split; [ vm_compute; split; reflexivity | ]. split; [ vm_compute; split; reflexivity | ]. split; [ apply Eb; vm_compute; reflexivity | ]. split; [ apply Eb; vm_compute; reflexivity | ].
+  split; [ lia | split; [ lia | ] ]. vm_compute. reflexivity.
+Qed.
 (* pfloor: a global, or a local of a caller (then P is not it: a list has a surface at the entry) *)
 Theorem ff_core : forall m yv bf t m' vr, fr WB m0 m -> (exists Y, ycast yv = Vint Y /\ In Y BuddyGeo.YS) -> Mem.valid_block m bf -> (forall id bl, In id ff_statics \/ In id part_ids -> Genv.find_symbol G id = Some bl -> bl <> bf) ->
   (exists id, Genv.find_symbol G id = Some bf) \/ ~ Mem.valid_block m0 bf /\ (exists id bp z hd s, In id part_ids /\ Genv.find_symbol G id = Some bp /\ Mem.load Mint32 m0 bp z = Some hd /\ on_list m0 hd s) ->
@@ -175,19 +185,21 @@ Proof.
   assert (Tv : vr = Vsingle BuddyRange.f_flr0).
   { assert (Fp : forall hd, floor_head G m hd -> exists id bp z, In id part_ids /\ Genv.find_symbol G id = Some bp /\ Mem.load Mint32 m bp z = Some hd).
     { intros hd (id & bp & zz & xx & I & S & _ & _ & L). cbn [Mem.loadv] in L. exists id, bp. eexists. exact (conj I (conj S L)). }
-    refine (FloorTop.ff_top G HC (MplatKeep.ffl_pin lp H12) m _ _ _ bf Ptrofs.zero t m' vr _ _ _ BuddyRange.f_flr0 BuddyGeo.YS 12 11 Yx EY Yz _ _ IY _ _ _ _ Vbf _ (proj2 (proj2 Gm)) _ _ _ _ _ _ H);
-      try (vm_compute; first [ reflexivity | split; first [ reflexivity | discriminate ] ]).
+    destruct top_nums as (N1 & N2 & N3 & N4 & N5 & N6 & N7).
+    refine (FloorTop.ff_top G HC (MplatKeep.ffl_pin lp H12) m _ _ _ bf Ptrofs.zero t m' vr _ _ _ BuddyRange.f_flr0 BuddyGeo.YS 12 11 Yx EY Yz N1 N2 IY N3 N4 N5 N6 Vbf _ (proj2 (proj2 Gm)) _ _ _ _ _ N7 H).
     - intros id bl I S. split; [ exact (V _ _ S) | exact (Sne id bl I S) ].
     - intros bp S. exact (proj2 (proj2 (Pne _ bp (or_introl eq_refl) S))).
     - intros hd Fh. destruct (Fp hd Fh) as (id & bp & z & I & S & L). refine (proj1 (K id bp z hd I S L) _ (fun Q => NA (or_intror Q))).
     - intros bp S. destruct (Pne _ bp (or_intror (or_introl eq_refl)) S) as (Q1 & _ & Q3). exact (conj Q1 Q3).
     - intros hd b o Fh O. destruct (Fp hd Fh) as (id & bp & z & I & S & L). destruct (proj2 (K id bp z hd I S L) _ O) as (o' & Eq & VP). injection Eq as -> _.
       split; [ exact (fr_valid _ _ _ _ F VP) | intros Q; exact (NA (or_intror Q)) ].
-    - intros h1 (hd & s & xv & zv & Fh & O & Hh & _). assert (Hq := Hh).
-      destruct (Float32.cmp Cgt h1 BuddyRange.f_flr0) eqn:Cg; [ exfalso | reflexivity ]. rewrite Yx, Yz in Hq.
+    - intros hd s h1 Fh O Hq.
+      destruct (Float32.cmp Cgt h1 BuddyRange.f_flr0) eqn:Cg; [ exfalso | reflexivity ].
       destruct (proj1 (proj2 Gm) hd s Fh O h1 Hq) as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Bh). unfold btw in Bh. apply andb_prop in Bh as (B1 & B2).
       assert (Q : BuddyRange.f_flr0 = fi (-2738)) by (apply bits_inj; vm_compute; reflexivity). rewrite Q in Cg.
-      unfold Float32.cmp in B2, Cg. destruct (Float32.compare h1 (fi (-2738))) as [[]|]; first [ discriminate B2 | discriminate Cg ]. }
+      destruct (BuddyFloat.fi_val (-2738) ltac:(lia)) as (_ & F2).
+      assert (Fh' : F32 h1 = true). { destruct h1 as [ s0 | [] | s0 pl e0 | s0 mm e0 B ]; first [ reflexivity | exfalso; vm_compute in B1; discriminate B1 | exfalso; vm_compute in B2; discriminate B2 ]. }
+      apply (cmp_R Cle) in B2; [ | exact Fh' | exact F2 ]. apply (cmp_R Cgt) in Cg; [ | exact Fh' | exact F2 ]. cbv iota in B2, Cg. lra. }
   exists h. split; [ exact Ev | ]. destruct FLv as [-> | (hd & (id & bp & o & I & S & L) & O)]; [ left; exact Lf | right ].
   destruct (proj2 (K id bp _ hd I S L) fl O) as (o' & -> & VP). clear hd id bp o I S L O. change (Val.load_result Mint32 (Vptr P o')) with (Vptr P o') in Lf.
   destruct (Pr _ Lf) as [[N | N] | (hd & Fh & O & (Ht & _))]; [ discriminate N | discriminate N | ].
@@ -276,8 +288,8 @@ Proof.
   { eapply st_own; [ eassumption .. | | | ].
     - eapply fr_impl; [ | exact F1 ]. intros bl z _ (-> & Y). split; [ reflexivity | ]. exists (z - oo). unfold ownb. lia.
     - unfold budc. repeat split; first [ assumption | rewrite Kp by (cbn [size_chunk]; lia); assumption | lia ].
-    - destruct Pc as ((y & v & P1 & P2 & Y) & P3 & P4 & P5 & f & P6 & Fz). unfold settled, ldfl, LidPlace.bstill in *.
-      split; [ exists y, v; split; [ | split; [ | exact Y ] ] | split; [ | split; [ | split; [ | exists f; split; [ | exact Fz ] ] ] ] ]; try assumption; rewrite Kp by (cbn [size_chunk]; lia); assumption. }
+    - destruct Pc as ((y & v & P1 & P2 & Y) & P3 & P4 & P5 & Pr & f & P6 & Fz). unfold settled, ldfl, LidPlace.bstill in *.
+      split; [ exists y, v; split; [ | split; [ | exact Y ] ] | split; [ | split; [ | split; [ | split; [ | exists f; split; [ | exact Fz ] ] ] ] ] ]; try assumption; rewrite Kp by (cbn [size_chunk]; lia); assumption. }
   assert (Lc1 : Mem.load Mint32 m1 bco 0 = Some (Vptr pool (Ptrofs.repr oo))) by (edestruct st_rd as (Cu & _); [ .. | exact Cu ]; eassumption).
   destruct (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T1) as ((y & v & P1 & _ & Y0) & _). destruct (yr_rng y v Y0) as (Fy & _ & Ry). unfold ldfl in P1.
   clear Lc B1 B2 B3 B4 Bx Bz Bv Bh R1 R2' R3 R4 Pc Kp F1 X1 Z1 T.
@@ -309,7 +321,7 @@ Proof.
   assert (Pb' := Pb). unfold placed in Pb'. apply andb_prop in Pb' as (Pb' & Qh). apply andb_prop in Pb' as (Pb' & Qv). apply andb_prop in Pb' as (Qx & Qz).
   pose proof (f0_z _ Qv) as Zv.
   destruct Bu as (_ & _ & _ & _ & Bx & Bz & Bv & Bh & _). destruct Pc as ((y & v & P1 & P2 & Y) & _ & _ & P5 & _). unfold ldfl in P1, P2, P5.
-  assert (Fy : F32 y = true) by exact (proj1 Y). assert (Ry : (-8200 <= R2 y <= -2000)%R) by exact (proj1 (proj2 (proj2 Y))).
+  assert (Fy : F32 y = true) by exact (proj1 (yr_rng _ _ Y)). assert (Ry : (-8200 <= R2 y <= -2000)%R) by exact (proj2 (proj2 (yr_rng _ _ Y))).
   assert (Gm : BuddyGeo.geo G m) by (eapply k_geo; [ eassumption .. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]).
   destruct sinex as (bsi & Hbs).
   pose proof (proj1 (proj2 (k_sin lp pool la bco gmo bms bmp Hp Hms m0 k0 v0 b0 rs E m (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) _ Hbs))) as Sv.
@@ -375,7 +387,7 @@ Proof.
     pose proof (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as F3. destruct (Lv m3 F3) as (N1 & N2 & N3).
     destruct (s_gfx _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as (bpe & bg & go & Spe & Sbg & Lpe).
     pose proof (s_bud _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as (B1 & B2 & B3 & B4 & Bx & Bz & Bv & Bh & R1 & R2' & R3 & R4).
-    destruct (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as ((yb & vb & P1 & P2 & Y3) & P3 & P4 & P5 & ff & P6 & Fz6). unfold ldfl in P1, P2, P3, P4, P5.
+    destruct (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as ((yb & vb & P1 & P2 & Y3) & P3 & P4 & P5 & Pr6 & ff & P6 & Fz6). unfold ldfl in P1, P2, P3, P4, P5.
     assert (Npg : pool <> bg) by (apply (sym_ne lp _ _ _ _ Hp Sbg); RenderAnim.neq). assert (Npe : pool <> bpe) by (apply (sym_ne lp _ _ _ _ Hp Spe); RenderAnim.neq).
     apply (cy_run G Hcenv pool bco bpe bg oo Hco O1 O2 Spe) with (nx := nx) (nz := nz) (y := yb) (v := vb) (fv := b_v b) (op := go) in C;
       [ | apply (sym_ne lp _ _ _ _ Sbg Spe); RenderAnim.neq | exact Npe | exact Npg | exact n_cp | apply (sym_ne lp _ _ _ _ Hco Sbg); RenderAnim.neq | apply (sym_ne lp _ _ _ _ Hco Spe); RenderAnim.neq
@@ -396,7 +408,7 @@ Proof.
         + split; [ reflexivity | ]. exists d. split; [ | reflexivity ]. unfold rg in R. unfold ownb. lia.
       - unfold budc, b5. cbn [b_a b_s b_i b_r b_x b_z b_v b_h].
         ands; first [ assumption | rewrite Kp by (cbn [size_chunk]; unfold rg; lia); assumption | lia ].
-      - unfold settled, ldfl, LidPlace.bstill. split; [ exists y5, vb5; auto | split; [ | split; [ | split; [ | exists ff; split; [ | exact Fz6 ] ] ] ]; rewrite Kp by (cbn [size_chunk]; unfold rg; lia); assumption ].
+      - unfold settled, ldfl, LidPlace.bstill. split; [ exists y5, vb5; auto | split; [ | split; [ | split; [ | split; [ | exists ff; split; [ | exact Fz6 ] ] ] ] ]; rewrite Kp by (cbn [size_chunk]; unfold rg; lia); assumption ].
       - exists bpe, bg, go'. auto. }
     assert (P5' : placed b5 = true) by (unfold placed, b5; cbn [b_x b_z b_v b_h]; rewrite Qx, Qz, (z_f0 _ Zf); exact Qh).
     evs. tl. eapply wp_sub; [ | eapply (tail_ok m5 _ _ _ _ _ b5 h (-11000) Q T5 P5' (or_introl eq_refl)); exact (HQ b5 P5' eq_refl eq_refl eq_refl eq_refl) ]. ls.

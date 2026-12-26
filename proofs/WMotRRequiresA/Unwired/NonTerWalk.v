@@ -198,10 +198,10 @@ Proof.
   - assert (Kf : forall k d f, 4 <= d -> d + 4 <= 608 -> BP.ldfl m pool (k * OW.OSZ + d) f -> BP.ldfl m' pool (k * OW.OSZ + d) f) by (intros k d f D1 D2 H; unfold BP.ldfl; rewrite K2 by (cbn [size_chunk]; lia); exact H).
     assert (Ks : forall k, LidPlace.bstill m pool (k * OW.OSZ) -> LidPlace.bstill m' pool (k * OW.OSZ)) by (intros k (f & L & Z); exists f; split; [ rewrite K2 by (cbn [size_chunk]; lia); exact L | exact Z ]).
     intros k I. destruct (B k I) as (b & w & L & D). exists b, w. split; [ rewrite K2; [ exact L | vm_compute; discriminate | vm_compute; discriminate ] | ].
-    destruct D as [(E & X1 & X2 & X3) | (E & (y & v & Y1 & Y2 & Y3) & X1 & X2 & X3 & X4)]; [ left | right ]; (split; [ exact E | ]).
-    + split; [ apply Kf; [ lia | lia | exact X1 ] | split; [ apply Kf; [ lia | lia | exact X2 ] | exact (Ks k X3) ] ].
+    destruct D as [(E & X1 & X2 & Xr & X3) | (E & (y & v & Y1 & Y2 & Y3) & X1 & X2 & X3 & Xr & X4)]; [ left | right ]; (split; [ exact E | ]).
+    + split; [ apply Kf; [ lia | lia | exact X1 ] | split; [ apply Kf; [ lia | lia | exact X2 ] | split; [ apply Kf; [ lia | lia | exact Xr ] | exact (Ks k X3) ] ] ].
     + split; [ exists y, v; split; [ apply Kf; [ lia | lia | exact Y1 ] | split; [ apply Kf; [ lia | lia | exact Y2 ] | exact Y3 ] ] | ].
-      split; [ apply Kf; [ lia | lia | exact X1 ] | split; [ apply Kf; [ lia | lia | exact X2 ] | split; [ apply Kf; [ lia | lia | exact X3 ] | exact (Ks k X4) ] ] ].
+      split; [ apply Kf; [ lia | lia | exact X1 ] | split; [ apply Kf; [ lia | lia | exact X2 ] | split; [ apply Kf; [ lia | lia | exact X3 ] | split; [ apply Kf; [ lia | lia | exact Xr ] | exact (Ks k X4) ] ] ] ].
 Qed.
 Lemma k_env : BE.buddy_env G m -> SavePin.sav_pin G m' -> BE.buddy_env G m'.
 Proof.

@@ -511,7 +511,7 @@ Proof.
 Qed.
 Lemma start_0 : dpw G m0 -> fresh m0 pool oo -> forall m, fr (PRg pool k0) m0 m -> PI 0 m.
 Proof.
-  intros Dw (Y & Z1 & (f & Lf & Zf)) m R.
+  intros Dw (Y & Z1 & _ & (f & Lf & Zf)) m R.
   destruct (st_core lp pool la bco gmo bms bmp bob brc Hp Hl Hms Hob Hrc m0 k0 v0 b0 rs E) as (_ & _ & _ & _ & _ & (C1 & C2 & C3 & C4 & C5 & C6 & C7 & C8 & _) & _).
   apply (pi_fr 0 _ m0 m R).
   - intros b z (-> & D). cbv beta in D. left. split; [ reflexivity | exists (z - oo); split; [ unfold ownw, ownb; lia | lia ] ].
@@ -546,7 +546,7 @@ Proof.
      m0 t m' vr st Ev Hst Es HV (bw_o _ _ _ _ _ Bw0) gvu I0) as (st' & bF & le & m3 & t3 & le3 & m6 & out & Hst' & Es' & X3 & HV' & XT & NF & RF).
   destruct X3 as (X3 & Ty3). pose proof (istx_cur _ _ X3) as Cu3. destruct X3 as (E15 & u & act & s1 & ob & rc & b & T & Fi).
   pose proof (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as F3. pose proof (fr_valid _ _ _ _ F3 (gvu _ _ Hp)) as V3.
-  assert (Bst : LidPlace.bstill m3 pool oo) by exact (proj2 (proj2 (proj2 (proj2 (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T))))).
+  assert (Bst : LidPlace.bstill m3 pool oo) by exact (proj2 (proj2 (proj2 (proj2 (proj2 (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T)))))).
   pose proof (tail_cells lp H12 SS pool bco bcc Hp Hco Hcc k0 Hk0 le m3 t3 le3 m6 out Cu3 V3 Bst XT) as R6.
   assert (T6 : Stv m3 m6 u act s1 ob rc b) by exact (st_quiet lp pool la bco gmo bms bmp bob brc Hp Hms Hob Hrc m0 k0 v0 b0 rs E m3 m3 m6 u act s1 ob rc b T (fr_impl _ _ _ _ (fun bl z _ => tq_wq bl z) R6)).
   assert (T7 : Stv m3 m' u act s1 ob rc b) by exact (st_loc lp pool la bco gmo bms bmp bob brc Hp Hms Hob Hrc m0 k0 v0 b0 rs E m3 bF m6 m' u act s1 ob rc b NF T6 RF).

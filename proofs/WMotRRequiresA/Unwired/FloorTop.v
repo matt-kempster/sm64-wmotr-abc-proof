@@ -6,7 +6,7 @@
 (*   topl_keep, topl_off   a step that keeps the nodes and the surfaces keeps topl       *)
 (*   ffl_top   find_floor_from_list then returns one of those surfaces       *)
 (*   ff_top    and find_floor returns f, if no surface of a floor list is    *)
-(*             hit above f                                                   *)
+(*             hit above f there                                             *)
 (* For the buddy (BuddyGeo.top): his floor is -2738, not the death plane,    *)
 (* which is under him too.                                                   *)
 (* Not used by a capstone yet.                                              *)
@@ -296,7 +296,7 @@ Hypothesis Hwfs : forall hd, floor_head ge m hd -> wf_list m (fun b => b = bpf) 
 Hypothesis Hdv : forall bp, Genv.find_symbol ge surface_collision._gDynamicSurfacePartition = Some bp -> Mem.valid_block m bp /\ bp <> bpf.
 Hypothesis Tfwd : forall M hd, Mem.unchanged_on (keep m (fun b => b = bpf)) m M -> floor_head ge m hd -> topl X Z f Ys m hd -> topl X Z f Ys M hd.
 Hypothesis Hsf : forall hd b o, floor_head ge m hd -> on_list m hd (Vptr b o) -> Mem.valid_block m b /\ b <> bpf.
-Hypothesis HB : forall h, Hit_at ge m h -> Float32.cmp Cgt h f = false.
+Hypothesis HB : forall hd s h, floor_head ge m hd -> on_list m hd s -> ffl_hit m s (Vint X) (Vint Z) h -> Float32.cmp Cgt h f = false.
 Hypothesis Hf11 : Float32.cmp Cgt c11000 f = false.
 
 Local Notation e := (ffe bH bD).
@@ -462,12 +462,9 @@ Proof using All.
     - cbn [Mem.storev] in Hst'. rewrite Ptrofs.unsigned_zero in Hst'.
       split; [exact (U_new _ _ _ _ _ _ U6 HnvD Hst') |].
       exists h'. split; [rewrite (Mem.load_store_same _ _ _ _ _ _ Hst'); reflexivity |].
-      apply HB. pose proof Hh' as Hq. destruct Hq as (bq & oq & X' & Z' & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Eq & _ & _ & _). subst dF.
+      pose proof Hh' as Hq. destruct Hq as (bq & oq & X' & Z' & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Eq & _ & _ & _). subst dF.
       pose proof (on_list_back _ _ _ (Hwfs _ FD) _ _ U6 OLd) as OLm. destruct (Hsf _ _ _ FD OLm) as (Vq & Nq).
-      exists vdl, (Vptr bq oq), (Vint X), (Vint Z). split; [exact FD | split; [exact OLm |]].
-      split; [exact (hit_transfer _ _ _ _ _ _ _ (fun ch z => ld_back _ ch bq z U6 Vq Nq) Hh') |].
-      split; [exists X; split; [reflexivity | exact (ycast_s16 _ _ HyX)]
-           | exists Z; split; [reflexivity | exact (ycast_s16 _ _ HyZ)]]. }
+      exact (HB vdl (Vptr bq oq) h' FD OLm (hit_transfer _ _ _ _ _ _ _ (fun ch z => ld_back _ ch bq z U6 Vq Nq) Hh')). }
   clear Hdc Sc. destruct DC as (UA & dh & LDA & Bdh).
   apply x_set in Ss as (vdf & Evdf & -> & -> & _).
   apply ev_tv in Evdf. rewrite PTree.gss in Evdf. injection Evdf as <-.
@@ -615,7 +612,7 @@ Theorem ff_top : forall (ge : genv), cenv_has ge -> ffl_pinned ge ->
       (forall hd, floor_head ge m hd -> wf_list m (fun b => b = bpf) hd) ->
       (forall bp, Genv.find_symbol ge surface_collision._gDynamicSurfacePartition = Some bp -> Mem.valid_block m bp /\ bp <> bpf) ->
       (forall hd b o, floor_head ge m hd -> on_list m hd (Vptr b o) -> Mem.valid_block m b /\ b <> bpf) ->
-      (forall h, Hit_at ge m h -> Float32.cmp Cgt h f = false) -> Float32.cmp Cgt c11000 f = false ->
+      (forall hd s h, floor_head ge m hd -> on_list m hd s -> ffl_hit m s (Vint X) (Vint Z) h -> Float32.cmp Cgt h f = false) -> Float32.cmp Cgt c11000 f = false ->
       eval_funcall function_entry2 ge m (Internal surface_collision.f_find_floor)
         [xv; yv; zv; Vptr bpf opf] t m' vres ->
       vres = Vsingle f.

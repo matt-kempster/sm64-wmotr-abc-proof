@@ -174,10 +174,10 @@ Proof.
     assert (Ks : LidPlace.bstill m pool (k * OW.OSZ) -> LidPlace.bstill m' pool (k * OW.OSZ))
       by (intros (f & L & Z); exists f; split; [ apply (c9 4%nat k); [ left; reflexivity | exact I4 | lia | cbn [size_chunk]; lia | exact L ] | exact Z ]).
     destruct (B k I) as (b & w & L & D). exists b, w. split; [ apply (c9 4%nat k); [ left; reflexivity | exact I4 | vm_compute; discriminate | vm_compute; discriminate | exact L ] | ].
-    destruct D as [(E & X1 & X2 & X3) | (E & (y & v & Y1 & Y2 & Y3) & X1 & X2 & X3 & X4)]; [ left | right ]; (split; [ exact E | ]).
-    + split; [ apply Kf; [ lia | lia | exact X1 ] | split; [ apply Kf; [ lia | lia | exact X2 ] | exact (Ks X3) ] ].
+    destruct D as [(E & X1 & X2 & Xr & X3) | (E & (y & v & Y1 & Y2 & Y3) & X1 & X2 & X3 & Xr & X4)]; [ left | right ]; (split; [ exact E | ]).
+    + split; [ apply Kf; [ lia | lia | exact X1 ] | split; [ apply Kf; [ lia | lia | exact X2 ] | split; [ apply Kf; [ lia | lia | exact Xr ] | exact (Ks X3) ] ] ].
     + split; [ exists y, v; split; [ apply Kf; [ lia | lia | exact Y1 ] | split; [ apply Kf; [ lia | lia | exact Y2 ] | exact Y3 ] ] | ].
-      split; [ apply Kf; [ lia | lia | exact X1 ] | split; [ apply Kf; [ lia | lia | exact X2 ] | split; [ apply Kf; [ lia | lia | exact X3 ] | exact (Ks X4) ] ] ].
+      split; [ apply Kf; [ lia | lia | exact X1 ] | split; [ apply Kf; [ lia | lia | exact X2 ] | split; [ apply Kf; [ lia | lia | exact X3 ] | split; [ apply Kf; [ lia | lia | exact Xr ] | exact (Ks X4) ] ] ] ].
 Qed.
 Lemma t_sav : SavePin.sav_pin G m -> SavePin.sav_pin G m'.
 Proof. intros (f & L & B). exists f. split; [ apply cg; [ vm_compute; reflexivity | exact L ] | exact B ]. Qed.

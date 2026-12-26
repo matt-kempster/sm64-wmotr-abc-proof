@@ -216,8 +216,8 @@ Theorem cy_run : forall m bs os h vx vz nx nz y v fv op t m' vr,
   /\ exists y' v' fv', Mem.load Mfloat32 m' pool (oo + 164) = Some (Vsingle y') /\ Mem.load Mfloat32 m' pool (oo + 176) = Some (Vsingle v')
        /\ Mem.load Mfloat32 m' pool (oo + 184) = Some (Vsingle fv') /\ yr y' v' /\ isz fv'.
 Proof.
-  intros m bs os h vx vz nx nz y v fv op t m' vr Lc Lnx Lny Lnz Znx Znz Zvx Zvz Zfv Y -> Ly Lv Lfv Lg Lf Lp Vg H.
-  destruct (yr_step y v Y) as (C75 & Y'). destruct (yr_f1 y v Y) as (Fv1 & Fv2).
+  intros m bs os h vx vz nx nz y v fv op t m' vr Lc Lnx Lny Lnz Znx Znz Zvx Zvz Zfv Y Eh Ly Lv Lfv Lg Lf Lp Vg H.
+  destruct (yr_step y v Y) as (C75 & Y'). rewrite <- Eh in Y'. clear Eh. destruct (yr_f1 y v Y) as (Fv1 & Fv2).
   change BuddyPlace.f_grav with f_g in *. fstartv OB.f_calc_new_obj_vel_and_pos_y.
   match goal with A1 : Mem.alloc m 0 _ = (?M1, ?b1) |- _ => rename b1 into bF; rename A1 into Al; rename M1 into mA end.
   assert (NF : ~ Mem.valid_block m bF) by exact (Mem.fresh_block_alloc _ _ _ _ _ Al).

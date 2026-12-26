@@ -384,7 +384,7 @@ Proof.
   { intros ch id bx z Sx N. rewrite <- !(gl_ld lp _ _ _ _ _ Sx). eapply k_gl; eassumption. }
   assert (Npl : pool <> la) by (apply (sym_ne lp _ _ _ _ Hp Hl); RenderAnim.neq).
   pose proof (k0r _ _ _ _ _ _ _ _ _ _ _ _ E) as K0.
-  destruct Bu as (_ & _ & _ & _ & Bx & Bz & _). destruct Pc as ((yb & vb & By & _ & Yr) & _). assert (Qy : SurfFloat.fin (-8200) (-2000) yb) by (destruct Yr as (Fy & _ & Ry & _); exact (conj Fy Ry)).
+  destruct Bu as (_ & _ & _ & _ & Bx & Bz & _). destruct Pc as ((yb & vb & By & _ & Yr) & _). assert (Qy : SurfFloat.fin (-8200) (-2000) yb) by (destruct (BuddyRange.yr_rng _ _ Yr) as (Fy & _ & Ry); exact (conj Fy Ry)).
   assert (Pb' := Pb). unfold placed in Pb'. apply andb_prop in Pb' as (Pb' & _). apply andb_prop in Pb' as (Pb' & _). apply andb_prop in Pb' as (Qx & Qz).
   assert (R9 : ring_i m1 pool la 9 = Some (nth 9 rs [])).
   { erewrite k_ring; [ | eassumption .. ]. exact (ObjLoop.rings_nth _ _ _ _ (e_rings _ _ _ _ _ _ _ _ _ _ _ _ E) 9%nat ltac:(unfold NLIST; lia)). }
