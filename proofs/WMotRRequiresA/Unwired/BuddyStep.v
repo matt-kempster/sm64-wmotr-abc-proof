@@ -67,7 +67,7 @@ Lemma apart : forall x, btw 3500 3870 x = true -> btw (-2000) 2000 x = true -> F
 Proof.
   intros x A B. destruct (LidPlat.btw_cast 3500 3870 x ltac:(lia) ltac:(lia) A) as (X & Ex & Rx).
   destruct (LidPlat.btw_cast (-2000) 2000 x ltac:(lia) ltac:(lia) B) as (Y & Ey & Ry).
-  rewrite Ex in Ey. injection Ey as Ey. lia.
+  rewrite Ex in Ey. injection Ey as Ey. subst Y. lia.
 Qed.
 Lemma ib : forall a b : bool, implb a b = true <-> (a = true -> b = true).
 Proof. intros [] []; cbn; intuition congruence. Qed.
@@ -209,7 +209,7 @@ Qed.
 (* THE UNLOCK: s = 0 and the first dialog is answered *)
 Lemma fin_unl : v_cut v0 = 0 -> b_s b0 = 0 -> b_r b0 = 1 -> forall ob, isin ob STOPC = false -> Fin true A_READ 8 ob 0 (bb b0 3 1 0).
 Proof.
-  intros C S0 R1 ob O. pose proof (nheld (or_intror (or_introl ltac:(rewrite S0; discriminate)))) as Nh.
+  intros C S0 R1 ob O. assert (N1 : b_s b0 <> 1) by lia. pose proof (nheld (or_intror (or_introl N1))) as Nh.
   assert (Hh : held (vw v0 true A_READ 8 ob 0 (bb b0 3 1 0)) = true).
   { pose proof tk as T. pose proof req as Q. rewrite C in Q. unfold talk in T. sb. unfold held.
     cbn [vw bb v_act v_st v_sx v_sz v_ox v_oz v_time v_cut v_obj v_buds b_a b_s b_r forallb]. rewrite R1, O, C.
@@ -231,3 +231,140 @@ Proof.
 Qed.
 End READ8.
 End PURE.
+
+(* ======================================================================= *)
+(* 2. The run.  St m u act st ob rc b: m's view is vw v0 u act st ob rc b,   *)
+(* the buddy is the running object, and the rest of the game's state is one  *)
+(* the callees can run from.  Section 3 gives it its meaning.                *)
+(* ======================================================================= *)
+Ltac nrm := unfold padd in *; num.
+Section RUN.
+Variable ge : genv.
+Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+Variables (Ob bco : block) (oo : Z).
+Hypothesis Sco : Genv.find_symbol ge OB._gCurrentObject = Some bco.
+Hypothesis Hoo : 0 <= oo /\ oo + 608 <= 4294967295.
+Notation self := (Vptr Ob (Ptrofs.repr oo)).
+Definition cel (j : Z) : Z := oo + 136 + 4 * j.
+
+Variable lids : list lid.
+Variable St : mem -> bool -> Z -> Z -> Z -> Z -> bud -> Prop.
+(* what St reads *)
+Hypothesis St_rd : forall m u act st ob rc b, St m u act st ob rc b ->
+  Mem.load Mint32 m bco 0 = Some self /\ Mem.load Mint32 m Ob (cel 49) = Some (Vint (Int.repr (b_a b)))
+  /\ Mem.load Mint32 m Ob (cel 30) = Some (Vint (Int.repr (b_s b))) /\ Mem.load Mint32 m Ob (cel 43) = Some (Vint (Int.repr (b_i b)))
+  /\ Mem.load Mint32 m Ob (cel 29) = Some (Vint (Int.repr (b_r b))).
+Hypothesis St_rng : forall m u act st ob rc b, St m u act st ob rc b ->
+  -2147483648 <= b_s b <= 2147483647 /\ 0 <= b_i b <= 4294967295 /\ -2147483648 <= b_r b <= 2147483647.
+(* the buddy's own stores: the action, the status, the interaction, others *)
+Hypothesis St_a : forall m u act st ob rc b x m', St m u act st ob rc b -> 0 <= x <= 3 ->
+  Mem.store Mint32 m Ob (cel 49) (Vint (Int.repr x)) = Some m' -> St m' u act st ob rc (bb b x (b_s b) (b_i b)).
+Hypothesis St_s : forall m u act st ob rc b x m', St m u act st ob rc b -> 0 <= x <= 3 ->
+  Mem.store Mint32 m Ob (cel 30) (Vint (Int.repr x)) = Some m' -> St m' u act st ob rc (bb b (b_a b) x (b_i b)).
+Hypothesis St_i : forall m u act st ob rc b m', St m u act st ob rc b ->
+  Mem.store Mint32 m Ob (cel 43) (Vint (Int.repr 0)) = Some m' -> St m' u act st ob rc (bb b (b_a b) (b_s b) 0).
+Hypothesis St_o : forall m u act st ob rc b ch j v m', St m u act st ob rc b -> In j [16; 28; 32; 33; 34] -> size_chunk ch = 4 ->
+  Mem.store ch m Ob (cel j) v = Some m' -> St m' u act st ob rc b.
+Hypothesis St_f : forall m u act st ob rc b v m', St m u act st ob rc b ->
+  Mem.store Mint16signed m Ob (oo + 116) v = Some m' -> St m' u act st ob rc b.
+(* a local variable *)
+Hypothesis St_l : forall m m1 lb u act st ob rc b, St m u act st ob rc b -> Mem.alloc m 0 4 = (m1, lb) ->
+  St m1 u act st ob rc b /\ forall m2 mf u act st ob rc b, St m2 u act st ob rc b -> Mem.free m2 lb 0 4 = Some mf -> St mf u act st ob rc b.
+
+(* ---- the callees ---- *)
+Hypothesis Hquiet : forall g, In g [OB._cur_obj_play_sound_2; OB._approach_s16_symmetric; OB._set_object_visibility; OB._curr_obj_random_blink] ->
+  forall va m u act st ob rc b v m', St m u act st ob rc b -> calls ge g va m v m' -> St m' u act st ob rc b.
+Hypothesis Hstep : forall m u act st ob rc b v m', St m u act st ob rc b -> placed b = true -> calls ge OB._object_step [] m v m' ->
+  exists b', St m' u act st ob rc b' /\ placed b' = true /\ b_a b' = b_a b /\ b_s b' = b_s b /\ b_i b' = b_i b /\ b_r b' = b_r b.
+Hypothesis Hnpc1 : forall m u act st ob rc b v m', St m u act st ob rc b -> act = A_WAIT \/ act = A_READ /\ st <= 8 ->
+  calls ge OB._set_mario_npc_dialog [Vint (Int.repr 1)] m v m' ->
+  act = A_READ /\ st = 8 /\ v = Vint (Int.repr 2) /\ St m' u act st ob rc b
+  \/ v = Vint (Int.repr 1) /\ (act = A_READ /\ St m' u act st ob rc b \/ act = A_WAIT /\ St m' u A_READ 0 ob rc b).
+Hypothesis Hnpc0 : forall m u ob rc b v m', St m u A_READ 8 ob rc b ->
+  calls ge OB._set_mario_npc_dialog [Vint (Int.repr 0)] m v m' -> St m' u A_READ 9 ob rc b.
+Variable cut : Z.
+(* the camera's request c with a dialog: sent, answered (r), or not now *)
+Hypothesis Hcod : forall m u act st ob rc b o d v m', St m u act st ob rc b ->
+  calls ge OB._cutscene_object_with_dialog [Vint (Int.repr 162); o; d] m v m' ->
+  exists r, v = Vint (Int.repr r) /\ 0 <= r < 256
+    /\ (r = 0 /\ St m' u act st ob rc b \/ r = 0 /\ St m' u act st 162 0 b \/ cut = 0 /\ ob = 0 /\ St m' u act st 0 0 b).
+Hypothesis Hco : forall m u act st ob rc b o v m', St m u act st ob rc b ->
+  calls ge OB._cutscene_object [Vint (Int.repr 150); o] m v m' ->
+  v = Vint (Int.repr 0) /\ St m' u act st ob rc b \/ v = Vint (Int.repr 1) /\ cut = 0 /\ St m' u act st 150 0 b
+  \/ v = Vint (Int.repr (-1)) /\ cut = 0 /\ rc = 150 /\ St m' u act st ob rc b.
+Hypothesis Hsave : forall m u act st ob rc b v m', St m u act st ob rc b ->
+  calls ge OB._save_file_set_cannon_unlocked [] m v m' -> St m' true act st ob rc b.
+Hypothesis Hnear : forall m u act st ob rc b bl v m', St m u act st ob rc b -> Genv.find_symbol ge OB._bhvCannonClosed = Some bl ->
+  calls ge OB._cur_obj_nearest_object_with_behavior [Vptr bl (Ptrofs.repr 0)] m v m' ->
+  St m' u act st ob rc b /\ (v = Vint (Int.repr 0) /\ forallb (fun l => negb (live l)) lids = true \/ exists o, v = Vptr Ob o).
+
+Lemma q1 : In OB._cur_obj_play_sound_2 [OB._cur_obj_play_sound_2; OB._approach_s16_symmetric; OB._set_object_visibility; OB._curr_obj_random_blink]. Proof. cbn; tauto. Qed.
+Lemma q2 : In OB._approach_s16_symmetric [OB._cur_obj_play_sound_2; OB._approach_s16_symmetric; OB._set_object_visibility; OB._curr_obj_random_blink]. Proof. cbn; tauto. Qed.
+Lemma q3 : In OB._set_object_visibility [OB._cur_obj_play_sound_2; OB._approach_s16_symmetric; OB._set_object_visibility; OB._curr_obj_random_blink]. Proof. cbn; tauto. Qed.
+Lemma q4 : In OB._curr_obj_random_blink [OB._cur_obj_play_sound_2; OB._approach_s16_symmetric; OB._set_object_visibility; OB._curr_obj_random_blink]. Proof. cbn; tauto. Qed.
+
+(* the known loads of the current memory, from T *)
+Ltac lds T := let K := fresh "K" in pose proof (St_rd _ _ _ _ _ _ _ T) as K; unfold cel in K; cbn [bb b_a b_s b_i b_r] in K;
+  destruct K as (? & ? & ? & ? & ?).
+Ltac drop := repeat match goal with K : Mem.load _ _ _ _ = Some _ |- _ => clear K end.
+Ltac ldx := lazymatch goal with |- forall _ : val, Mem.load _ _ _ _ = _ -> _ => first [ ldk | intros ? _ ] end.
+Ltac fld := lazymatch goal with |- forall (_ : ptrofs) (_ : bitfield), _ => let o := fresh "o" in let bf := fresh "bf" in intros o bf; destruct bf; unfold drf; evs end.
+Ltac hav := lazymatch goal with
+  | |- forall (v : val) (m1 : mem), calls _ _ _ _ _ _ -> _ => fail
+  | |- forall _ : val, Mem.load _ _ _ _ = _ -> _ => fail
+  | |- forall v : val, sem_binary_operation _ _ _ _ _ _ _ = Some v -> _ => intros ? _
+  | |- forall v : val, sem_unary_operation _ _ _ _ = Some v -> _ => intros ? _
+  | |- forall v : val, sem_cast _ _ _ _ = Some v -> _ => intros ? _
+  | |- forall _ : val, _ => let w := fresh "w" in intros w
+  | |- fK _ _ ?w _ => is_var w; destruct w; try exact I end.
+Ltac sg := repeat (first [ stp | gl | fld | ldx | hav | lazymatch goal with |- _ /\ _ => split; [ reflexivity | ] end | progress anyv ]; evs).
+(* a store: the new state by the lemma L *)
+Ltac sts L T := let m1 := fresh "mm" in let S := fresh "S" in intros m1 S; rewrite ?add_repr in S; cbn [Z.add Pos.add Pos.succ] in S; ofs S; drop;
+  match type of S with Mem.store ?ch ?m ?b ?z ?v = _ =>
+    let T' := fresh "T" in
+    lazymatch L with
+    | St_a => match v with Vint (Int.repr ?x) => assert (T' := St_a _ _ _ _ _ _ _ x _ T ltac:(lia) ltac:(unfold cel; replace z with (oo + 136 + 4 * 49) in S by num; exact S)) end
+    | St_s => match v with Vint (Int.repr ?x) => assert (T' := St_s _ _ _ _ _ _ _ x _ T ltac:(lia) ltac:(unfold cel; replace z with (oo + 136 + 4 * 30) in S by num; exact S)) end
+    | St_i => assert (T' := L _ _ _ _ _ _ _ _ T ltac:(unfold cel; replace z with (oo + 136 + 4 * 43) in S by num; exact S))
+    | St_f => assert (T' := L _ _ _ _ _ _ _ _ _ T ltac:(replace z with (oo + 116) in S by num; exact S))
+    end; clear S; clear T; rename T' into T; lds T end.
+Ltac sto_o j T := let m1 := fresh "mm" in let S := fresh "S" in intros m1 S; rewrite ?add_repr in S; cbn [Z.add Pos.add Pos.succ] in S; ofs S; drop;
+  match type of S with Mem.store ?ch ?m ?b ?z ?v = _ =>
+    let T' := fresh "T" in assert (T' := St_o _ _ _ _ _ _ _ ch j _ _ T ltac:(cbn; tauto) eq_refl ltac:(unfold cel; replace z with (oo + 136 + 4 * j) in S by num; exact S));
+    clear S; clear T; rename T' into T; lds T end.
+Ltac quiet q T := let v := fresh "vq" in let m1 := fresh "mm" in let C := fresh "C" in intros v m1 C; drop;
+  let T' := fresh "T" in pose proof (Hquiet _ q _ _ _ _ _ _ _ _ _ _ T C) as T'; clear C; clear T; rename T' into T; lds T.
+
+Variables (v0 : view) (b0 : bud).
+Hypothesis H0 : holdv v0 = true.
+Hypothesis B0 : v_buds v0 = [b0].
+Hypothesis L0 : v_lids v0 = lids.
+Hypothesis C0 : v_cut v0 = cut.
+Notation S0 m := (St m (v_unl v0) (v_act v0) (v_st v0) (v_obj v0) (v_rec v0) b0).
+Definition Ok (m : mem) : Prop := exists u act st ob rc b, St m u act st ob rc b /\ Fin v0 u act st ob rc (bb b (b_a b) (b_s b) 0).
+
+Theorem turn_run : forall m t0 m' vr, S0 m -> b_a b0 = 2 ->
+  eval_funcall function_entry2 ge m (Internal OB.f_bobomb_buddy_act_turn_to_talk) [] t0 m' vr -> Ok m'.
+Proof.
+  intros m t0 m' vr T A H. fstart OB.f_bobomb_buddy_act_turn_to_talk. lds T.
+  assert (Pl : placed b0 = true) by exact (proj1 (proj2 (proj2 (prt v0 b0 H0 B0)))).
+  assert (Bz : busy b0 = true) by (unfold busy; rewrite A; reflexivity).
+  apply wp_mid with (R := fun o _ mm => o = Out_normal /\ mm = m). { sg; try (split; reflexivity). all: match goal with |- ?G => idtac G end. }
+  intros o L1 m1 (-> & ->). LidStep.forget.
+  apply wp_mid with (R := fun o _ mm => o = Out_normal /\ S0 mm).
+  { apply wp_mid with (R := fun o _ mm => o = Out_normal /\ mm = m).
+    { stp. anyv. apply cond_any; sg; split; reflexivity. }
+    intros o L2 m2 (-> & ->). LidStep.forget. sg. apply cond_any; sg; [ quiet q1 T | ]; try (split; [ reflexivity | ]); exact T. }
+  intros o L2 m2 (-> & T2). LidStep.forget. clear T. rename T2 into T. drop. lds T.
+  apply wp_mid with (R := fun o _ mm => o = Out_normal /\ S0 mm).
+  { sg. quiet q2 T. sg. sto_o 16 T. split; [ reflexivity | exact T ]. }
+  intros o L3 m3 (-> & T2). LidStep.forget. clear T. rename T2 into T. drop. lds T.
+  apply wp_mid with (R := fun o _ mm => o = Out_normal /\ exists a, (a = 2 \/ a = 3) /\ St mm (v_unl v0) (v_act v0) (v_st v0) (v_obj v0) (v_rec v0) (bb b0 a (b_s b0) (b_i b0))).
+  { sg. apply cond_any; sg.
+    - sts St_a T. split; [ reflexivity | exists 3; split; [ right; reflexivity | exact T ] ].
+    - exists 2; split; [ left; reflexivity | rewrite <- A, bb_eta; exact T ]. }
+  intros o L4 m4 (-> & a & Ha & T2). LidStep.forget. clear T. rename T2 into T. drop. lds T.
+  sg. quiet q1 T. unfold Post; evs. do 6 eexists. split; [ exact T | ].
+  apply (fin_calm v0 b0 H0 B0); [ rewrite A; discriminate | exact Pl | destruct Ha as [-> | ->]; reflexivity | intros _; exact Bz ].
+Qed.
+End RUN.
