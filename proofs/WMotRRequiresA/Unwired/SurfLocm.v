@@ -34,6 +34,7 @@
 (*          box has no home or position pin (ObjWorld.coll_ok's note).    *)
 (*   sine_ok MISSING: gSineTable holds its initializer (values <= 1).     *)
 (*  Hsq     the accepted sqrtf floor (FpuFloor.sqrtf_spec).               *)
+(*  Hsv     its value clause (FpuValue.sqrtf_value).                      *)
 (*  fns, fns2, symbols: linked12.  Gl: spool_ok (P above the globals).    *)
 (*                                                                       *)
 (* DESIGN, Hobj_ter_ctr (ObjStep.ter_ctr_row).  Its premise is Pobj and   *)
@@ -71,6 +72,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require object_helpers object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require WMotRLevel ObjWorld FloorList.
 From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLists Unwired.SurfLeaves Unwired.SurfAdd Unwired.SurfFloat Unwired.SurfXf Unwired.SurfVerts Unwired.SurfTov Unwired.SurfRead Unwired.SurfObj.
+From SM64.Proofs.WMotRRequiresA Require Import FpuValue.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -104,6 +106,7 @@ Section L.
 Variable ge : genv.
 Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
 Hypothesis Hsq : forall va m v m', calls ge SL._sqrtf va m v m' -> m' = m.
+Hypothesis Hsv : forall x m v m', sqrt_in x = true -> calls ge SL._sqrtf [Vsingle x] m v m' -> v = Vsingle (Float32.sqrt x).
 
 Lemma dist_run : forall m t m' vr va, eval_funcall function_entry2 ge m (Internal OH.f_dist_between_objects) va t m' vr -> m' = m.
 Proof.
@@ -354,7 +357,7 @@ Proof.
       stp. change (negb (Int.eq (Int.repr 0) (Int.repr 65))) with true. evs. stp. stp. lv. lv. pcast. callee (f_los F2) mu EV.
       assert (DTs : dat mt B d (2 + 3 * nt) (fun i => sh (2 + 3 * nv + i))).
       { intros i Hi. destruct (DL i Hi) as (I1 & I2). rewrite <- I2. exact (DTt _ I1). }
-      apply (surfaces_run ge Hcenv P no so LY bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Sco Gl lo Hlo F Hsq V C B NCP NVP NBP
+      apply (surfaces_run ge Hcenv P no so LY bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Sco Gl lo Hlo F Hsq Hsv V C B NCP NVP NBP
                mt _ mu _ n a d nt nv (fun i => sh (2 + 3 * nv + i)) c Ob (Ptrofs.repr oo)
                P1 Hn1 Ha1 P4 P5 Hnt Hnv Hc (xf_r _ _ _ _ XF) P9 P10 P16 (proj1 (Z.sub_move_0_r _ _) P17) P18 Lt DTs VT LC3 LOt) in EV as (n1 & a1 & Ha' & G1 & LC1).
       stp. right. exists n1, a1. split; [ exact Ha' | split; [ | split; [ | split ] ] ].

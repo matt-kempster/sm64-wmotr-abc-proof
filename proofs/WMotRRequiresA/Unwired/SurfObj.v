@@ -13,6 +13,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require memory.
 From SM64.Proofs.WMotRRequiresA Require WMotRLevel WMotRLevel.
 From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLists Unwired.SurfLeaves Unwired.SurfAdd Unwired.SurfFloat Unwired.SurfXf Unwired.SurfVerts Unwired.SurfTov Unwired.SurfRead.
+From SM64.Proofs.WMotRRequiresA Require Import FpuValue.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -46,6 +47,7 @@ Record fns : Prop := {
   f_seg : is_fn ge SL._segmented_to_virtual memory.f_segmented_to_virtual }.
 Hypothesis F : fns.
 Hypothesis Hsq : forall va m v m', calls ge SL._sqrtf va m v m' -> m' = m.
+Hypothesis Hsv : forall x m v m', sqrt_in x = true -> calls ge SL._sqrtf [Vsingle x] m v m' -> v = Vsingle (Float32.sqrt x).
 
 Record lst (m : mem) (n a : Z) : Prop := {
   l_np : Mem.load Mint32 m bnp 0 = Some (Vptr P no);
@@ -74,8 +76,10 @@ Record grew (X : reg) (m m' : mem) (n n' a a' : Z) (obj : val) (c : Z -> Z) : Pr
   g_sv : forall i, a <= i < a' -> sverts P so m' i c }.
 Lemma sv_keep : forall X m m' i c, fr X m m' -> (forall z, S0 + 48 * i <= z < S0 + 48 * i + 48 -> ~ X P z) -> sverts P so m i c -> sverts P so m' i c.
 Proof.
-  intros X m m' i c H N (x1 & x2 & x3 & z1 & z2 & z3 & X1 & X2 & X3 & Z1 & Z2 & Z3 & R). exists x1, x2, x3, z1, z2, z3.
-  repeat (split; [ apply (fr_keep _ _ _ _ _ _ _ H); [ assumption | cbn [size_chunk]; intros y Hy; apply N; lia ] | ]). exact R.
+  intros X m m' i c H N (x1 & x2 & x3 & z1 & z2 & z3 & X1 & X2 & X3 & Z1 & Z2 & Z3 & R1 & R2 & R3 & R4 & R5 & R6 & ny & Y & Fy). exists x1, x2, x3, z1, z2, z3.
+  repeat (split; [ apply (fr_keep _ _ _ _ _ _ _ H); [ assumption | cbn [size_chunk]; intros y Hy; apply N; lia ] | ]).
+  repeat (split; [ assumption | ]). exists ny. split; [ | exact Fy ].
+  apply (fr_keep _ _ _ _ _ _ _ H); [ assumption | cbn [size_chunk]; intros y Hy; apply N; lia ].
 Qed.
 (* the extra stores X are not to a global the loader's state reads, nor to
    the pools' block (the object pool is a global, so not "no global") *)
@@ -186,7 +190,7 @@ Proof.
   pose proof (fr_keep _ _ _ _ _ _ _ H (l_np _ _ _ L) (fun i _ => NQ3 SL._sSurfaceNodePool _ i ltac:(inl) Snp D1)) as Lnp.
   pose proof (fr_keep _ _ _ _ _ _ _ H (l_sp _ _ _ L) (fun i _ => NQ3 SL._sSurfacePool _ i ltac:(inl) Ssp D2)) as Lsp.
   pose proof (fr_keep _ _ _ _ _ _ _ H (l_na _ _ _ L) (fun i _ => NQ3 SL._gSurfaceNodesAllocated _ i ltac:(inl) Sna D3)) as Lna.
-  destruct SV as (x1 & x2 & x3 & z1 & z2 & z3 & X1 & X2 & X3 & Z1 & Z2 & Z3 & Rx1 & Rx2 & Rx3 & Rz1 & Rz2 & Rz3). unfold near in *.
+  destruct SV as (x1 & x2 & x3 & z1 & z2 & z3 & X1 & X2 & X3 & Z1 & Z2 & Z3 & Rx1 & Rx2 & Rx3 & Rz1 & Rz2 & Rz3 & ny & Ly & Fy). unfold near in *.
   assert (NC : ncells x1 x2 x3 z1 z2 z3 <= 4) by (apply ncells_4; unfold min3, max3; lia).
   pose proof (ncells_256 x1 x2 x3 z1 z2 z3) as NC0.
   unshelve epose proof (add_surface_run ge Hcenv P no so LY bnp bna bsa bdp Snp Sna Ssa Sdp Gl lo Hlo (f_node F) (f_cell F) (f_min F) (f_max F) (f_low F) (f_upp F)
@@ -223,8 +227,8 @@ Proof.
     + right. lia.
     + right. lia.
     + left. exact (Gl _ _ Sdp).
-  - assert (KL : forall d0, 10 <= d0 <= 26 -> Mem.load Mint16signed m' P (S0 + 48 * a + d0) = Mem.load Mint16signed mq P (S0 + 48 * a + d0)).
-    { intros d0 Hd0. apply (chain_load _ Mint16signed P (S0 + 48 * a + d0) _ _) with (2 := Ch).
+  - assert (KL : forall ch0 d0, 10 <= d0 -> d0 + size_chunk ch0 <= 40 -> Mem.load ch0 m' P (S0 + 48 * a + d0) = Mem.load ch0 mq P (S0 + 48 * a + d0)).
+    { intros ch0 d0 Hd0 Hd1. pose proof (size_chunk_pos ch0). apply (chain_load _ ch0 P (S0 + 48 * a + d0) _ _) with (2 := Ch).
       intros ch b z v [(-> & _) | [(_ & A1 & A2) | [(_ & -> & (k & K1 & K2 & ->) & _) | [(_ & -> & j & J & ->) | (-> & _)]]]]; cbn [size_chunk].
       + left. exact (Gl _ _ Sna).
       + right. lia.
@@ -232,7 +236,8 @@ Proof.
       + right. lia.
       + left. exact (Gl _ _ Sdp). }
     intros i Hi. replace i with a by lia. exists x1, x2, x3, z1, z2, z3.
-    repeat (split; [ rewrite KL by lia; assumption | ]). unfold near. repeat split; lia.
+    repeat (split; [ rewrite KL by (cbn [size_chunk]; lia); assumption | ]). unfold near.
+    repeat (split; [ lia | ]). exists ny. split; [ rewrite KL by (cbn [size_chunk]; lia); exact Ly | exact Fy ].
 Qed.
 
 Lemma grew_X : forall (X X' : reg) m m' n n' a a' obj c, (forall b z, X b z -> X' b z) -> grew X m m' n n' a a' obj c -> grew X' m m' n n' a a' obj c.
@@ -365,7 +370,7 @@ Proof.
     replace (d + 4 + 6 * k) with (d + 2 * (2 + 3 * k)) by lia.
     split; [ | split ]; apply DTk; lia. }
   destruct T1 as (k1 & k2 & k3 & K1 & K2 & K3 & T1 & T2 & T3).
-  apply (read_run ge Hcenv P no so LY bsp bsa Ssp Ssa Gl (f_surf F) Hsq mk _ m2 _ V C B (d + 4 + 6 * k) k1 k2 k3 nv c a1) in EV;
+  apply (read_run ge Hcenv P no so LY bsp bsa Ssp Ssa Gl (f_surf F) Hsq Hsv mk _ m2 _ V C B (d + 4 + 6 * k) k1 k2 k3 nv c a1) in EV;
     [ | unfold OW.SP_CAP; lia | exact Hnv | exact Hc | exact Hr | lia | lia | exact K1 | exact K2 | exact K3 | exact LCk | exact T1 | exact T2 | exact T3 | exact VTk
       | exact (l_sp _ _ _ Ls) | exact (l_sa _ _ _ Ls) ].
   stp.
@@ -377,7 +382,7 @@ Proof.
       { eapply fr_chain; [ exact Ch | ]. intros ? ? ? ? i [(-> & -> & -> & _) | (-> & I1 & I2)] Hi; [ left | right; left ]; (split; [ reflexivity | cbn [size_chunk] in Hi; lia ]). }
       assert (LO2 : Mem.load Mint32 m2 bco 0 = Some (Vptr Ob oo)).
       { apply (fr_keep _ _ _ _ _ _ _ F5 LOk). destruct far_co as (Q1 & _ & Q2 & _). intros z _ [(E & _) | [(E & _) | []]]; congruence. }
-      clear LOk T1 T2 T3 Ch LCk. destruct SV as (x1 & x2 & x3 & z1 & z2 & z3 & X1 & X2 & X3 & Z1 & Z2 & Z3 & RR).
+      clear LOk T1 T2 T3 Ch LCk. destruct SV as (x1 & x2 & x3 & z1 & z2 & z3 & X1 & X2 & X3 & Z1 & Z2 & Z3 & R1 & R2 & R3 & R4 & R5 & R6 & ny & Ly & Fy).
       assert (Nab : bsa <> P) by exact (Gl _ _ Ssa).
       stp. stp. stp. stp. gl. evs. lds. stp. split; [ reflexivity | ]. evs. stov.
       stp. stp. split; [ reflexivity | ]. evs. stoh. stp. stp. stp. split; [ reflexivity | ]. evs. stoh.
@@ -388,7 +393,7 @@ Proof.
         frs; right; left; (split; [ reflexivity | lia ]). }
       assert (G2 : exists n2, grew none mk m3 n1 n2 a1 (a1 + 1) (Vptr Ob oo) c).
       { eapply (surf_step none mk mq m3 _ _ n1 a1 c (Vptr Ob oo) none_apart ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) (Hc 0 ltac:(lia)) (Hc 2 ltac:(lia)) Hr Ls F6);
-          [ kept | exists x1, x2, x3, z1, z2, z3; repeat (split; [ kept | ]); exact RR | kept | exact EV2 ]. }
+          [ kept | exists x1, x2, x3, z1, z2, z3; repeat (split; [ first [ kept | assumption ] | ]); exists ny; (split; [ kept | exact Fy ]) | kept | exact EV2 ]. }
       destruct G2 as (n2 & G2).
       split; [ reflexivity | split; [ exists n2, (a1 + 1); split; [ lia | exact G2 ] | unfold KO; known ] ]. }
   clear EV m2 T1 T2 T3 K1 K2 K3 k1 k2 k3 DTk VTk LOk.

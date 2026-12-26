@@ -96,7 +96,7 @@ Definition NBL : list ident := [OLP._gObjectPool; OLP._gObjectListArray; OLP._gF
 (* off them; and in the pool every slot but the lid k0 and the new slot k,
    and of the lid the offsets own *)
 Definition OFF (own : Z -> Prop) (k0 k : Z) : reg := fun b z =>
-  (b = pool /\ exists j d, 0 <= j < NSLOT /\ 104 <= d < 608 /\ z = j * OSZ + d /\ j <> k /\ (j <> k0 \/ own d))
+  (b = pool /\ exists j d, 0 <= j < NSLOT /\ (16 <= d < 96 \/ 104 <= d < 608) /\ z = j * OSZ + d /\ j <> k /\ (j <> k0 \/ own d))
   \/ (~ LsContract.gblk G NBL b /\ b <> PB).
 Lemma off_gl : forall own k0 k id b z, Genv.find_symbol G id = Some b -> existsb (Pos.eqb id) NBL = false -> OFF own k0 k b z.
 Proof. intros own k0 k id b z S N. right. exact (conj (UnloadObj.gblk_not G NBL id b S N) (Gl id b S)). Qed.
