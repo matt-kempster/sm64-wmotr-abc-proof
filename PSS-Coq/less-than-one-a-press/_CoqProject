@@ -84,4 +84,5 @@ proofs/Drop1191.v
 proofs/Cut1191.v
 proofs/YawDrop1191.v
 proofs/Turn1191.v
+proofs/Bidirectional.v
 proofs/MainTheorem.v
