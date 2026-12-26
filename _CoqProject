@@ -577,6 +577,7 @@ proofs/WMotRRequiresA/Unwired/LidUpd.v
 proofs/WMotRRequiresA/Unwired/BuddyStep.v
 proofs/WMotRRequiresA/Unwired/BuddyReal.v
 proofs/WMotRRequiresA/Unwired/BuddyCalls.v
+proofs/WMotRRequiresA/Unwired/BuddyStand.v
 proofs/WMotRRequiresA/Unwired/WallMiss.v
 proofs/WMotRRequiresA/Unwired/BoxTab.v
 proofs/WMotRRequiresA/Unwired/BoxUpd.v
