@@ -1,0 +1,389 @@
+(* ======================================================================= *)
+(* EmaCalls.v -- one real execute_mario_action, call by call, for a Mario    *)
+(* who must stay put: he waits for a dialog (4874), reads one (536875782),   *)
+(* or drops in at the entry point (6450).  THE TABLE (read off the generated *)
+(* body), then what is proved.  Not used by a capstone yet.                  *)
+(*                                                                          *)
+(* All three actions are intangible (bit 0x1000) and of the cutscene group   *)
+(* (& 0x1C0 = 0x100).  STAY keeps, exactly: his action, actionState, pos,    *)
+(* vel y, his object's x y z, gTimeStopState, sObjectCutscene, and the       *)
+(* oInteractStatus of every other pool slot.  Who can write one of these:    *)
+(*   gfx flags store                  none                                  *)
+(*   mario_reset_bodystate            none                   stay_reset      *)
+(*   update_mario_inputs              pos: two wall tests (50 and 24), the   *)
+(*                                    gfx copy if no floor                   *)
+(*   mario_handle_special_floors      nothing runs: cutscene group           *)
+(*   mario_process_interactions       no handler runs: intangible.  What is  *)
+(*                                    left: check_kick_or_punch_wall (vel x, *)
+(*                                    z; the action only from ACT_PUNCHING)  *)
+(*   mario_execute_cutscene_action    the handler: MarioTalk.wait_run,       *)
+(*                                    read_run, SpawnRun.spawn_run           *)
+(*   sink_mario_in_quicksand          none                   stay_sink       *)
+(*   squish_mario_model               none                   stay_squish     *)
+(*   set_submerged_cam_preset_...     memory unchanged       stay_ssc        *)
+(*   update_mario_health              none                   stay_health     *)
+(*   update_mario_info_for_cam        none                   stay_cam        *)
+(*   mario_update_hitbox_and_cap_...  none                   stay_hitbox     *)
+(*   the two wind blocks              dead: no wind floor in WMotR           *)
+(*   play_infinite_stairs_music       memory unchanged in this level         *)
+(*   his own oInteractStatus := 0     none                                  *)
+(* MF alone does not say this: it leaves Mario's own cells, gTimeStopState,  *)
+(* sObjectCutscene and touched slots' status open.                          *)
+(* ======================================================================= *)
+From Coq Require Import ZArith List Lia Relations.
+From compcert Require Import Coqlib Maps AST Integers Floats Values Events Memory
+  Globalenvs Ctypes Ctypesdefs Cop Clight ClightBigstep Linking.
+From SM64.Generated Require mario math_util camera mario_actions_moving object_list_processor level_update.
+From SM64.Proofs Require Import Flying Taint ActionValue ActionValueFrame
+  RealFrameValue RealFrameLinked AGates SymbolicLinking CensusV2 EngineV2Consumer NoAImpliesNoFlyLinked.
+From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMotRWorld NoAActions FrameCalls FrameSplit.
+From SM64.Proofs.WMotRRequiresA Require Import FfWorld AirSplit AutoSplit ProRows BodyFrame.
+From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep LsContract CapAudio HitboxFrame HoleX AudioInv MarioFoot.
+From SM64.Proofs.WMotRRequiresA Require Import NaSplit.
+From SM64.Proofs Require Import MarioModel.AudioBodies MarioModel.LinkedTwelve.
+Import ListNotations.
+Local Open Scope Z_scope.
+Local Notation u := Ptrofs.unsigned.
+
+(* ---- 1. what stays ---- *)
+Definition bm_cells : list (Z * memory_chunk) :=
+  [(12, Mint32); (24, Mint16unsigned); (60, Mfloat32); (64, Mfloat32); (68, Mfloat32); (76, Mfloat32); (136, Mint32)].
+Definition stay_ids : list ident := [object_list_processor._gTimeStopState; camera._sObjectCutscene].
+Section ST.
+Variables (ge : genv) (bm : block).
+Record STAY (m m' : mem) : Prop := {
+  sy_bm : forall z ch, In (z, ch) bm_cells -> Mem.load ch m' bm z = Mem.load ch m bm z;
+  sy_gl : forall id b ch z, In id stay_ids -> Genv.find_symbol ge id = Some b -> Mem.load ch m' b z = Mem.load ch m b z;
+  sy_obj : forall pool mo d, Mem.load Mint32 m bm 136 = Some (Vptr pool mo) -> d = 160 \/ d = 164 \/ d = 168 ->
+    Mem.load Mfloat32 m' pool (u mo + d) = Mem.load Mfloat32 m pool (u mo + d);
+  sy_ist : forall pool mo k, Mem.load Mint32 m bm 136 = Some (Vptr pool mo) -> 0 <= k < 240 -> MarioFoot.apart_mo mo k ->
+    Mem.load Mint32 m' pool (k * 608 + 308) = Mem.load Mint32 m pool (k * 608 + 308) }.
+Lemma STAY_refl : forall m, STAY m m.
+Proof. intros m. split; intros; reflexivity. Qed.
+Lemma STAY_trans : forall m1 m2 m3, STAY m1 m2 -> STAY m2 m3 -> STAY m1 m3.
+Proof.
+  intros m1 m2 m3 A B.
+  assert (MO : forall v, Mem.load Mint32 m1 bm 136 = Some v -> Mem.load Mint32 m2 bm 136 = Some v)
+    by (intros v L; rewrite (sy_bm _ _ A 136 Mint32 ltac:(unfold bm_cells; cbn [In]; auto 12)); exact L).
+  split.
+  - intros z ch I. exact (eq_trans (sy_bm _ _ B z ch I) (sy_bm _ _ A z ch I)).
+  - intros id b ch z I S. exact (eq_trans (sy_gl _ _ B id b ch z I S) (sy_gl _ _ A id b ch z I S)).
+  - intros pool mo d L D. exact (eq_trans (sy_obj _ _ B pool mo d (MO _ L) D) (sy_obj _ _ A pool mo d L D)).
+  - intros pool mo k L R N. exact (eq_trans (sy_ist _ _ B pool mo k (MO _ L) R N) (sy_ist _ _ A pool mo k L R N)).
+Qed.
+(* a footprint that misses the cells; his object is (bo, oo) *)
+Lemma stay_mk : forall m m' bo oo, Mem.load Mint32 m bm 136 = Some (Vptr bo oo) ->
+  (forall ch z, 8 <= z -> z + size_chunk ch <= 174 -> Mem.load ch m' bm z = Mem.load ch m bm z) ->
+  (forall id b ch z, In id stay_ids -> Genv.find_symbol ge id = Some b -> Mem.load ch m' b z = Mem.load ch m b z) ->
+  (forall ch z, u oo + 56 <= z /\ z + size_chunk ch <= u oo + 500 \/ z + size_chunk ch <= u oo \/ u oo + 608 <= z ->
+     Mem.load ch m' bo z = Mem.load ch m bo z) -> STAY m m'.
+Proof.
+  intros m m' bo oo L A B C. split.
+  - intros z ch I. unfold bm_cells in I. cbn [In] in I.
+    repeat (destruct I as [I | I]; [ injection I as <- <-; apply A; cbn [size_chunk]; lia | ]). destruct I.
+  - exact B.
+  - intros pool mo d L' D. rewrite L in L'. injection L' as <- <-. apply C. cbn [size_chunk]. lia.
+  - intros pool mo k L' R N. rewrite L in L'. injection L' as <- <-. apply C. unfold MarioFoot.apart_mo in N. cbn [size_chunk]. lia.
+Qed.
+End ST.
+
+(* ---- 2. the calls that write none of it ---- *)
+Section NA2.
+  Variable lp : Clight.program.
+  Hypothesis H12 : linked12 lp.
+  Variable bm : block.
+  Variable MWF : mem -> Prop.
+  Hypothesis Hgms : forall m, MWF m -> gms_cond_lp lp m bm.
+  Hypothesis Hlsf : AudioInv.ls_frame_ai lp.
+  Notation ge := (lp_ge lp).
+  Local Notation marg_of_gms := (NaSplit.marg_of_gms lp bm MWF Hgms).
+  Local Notation fld_store := (NaSplit.fld_store lp H12 bm).
+  Local Notation fld_step := (NaSplit.fld_step lp H12 bm).
+  Local Notation tp_step := (NaSplit.tp_step lp bm).
+  Local Notation tp_set := (NaSplit.tp_set lp H12 bm).
+  Local Notation v3_step := (NaSplit.v3_step lp H12 bm).
+  Local Notation sc_step := (NaSplit.sc_step lp H12).
+  Local Notation sc_callstep := (NaSplit.sc_callstep lp H12).
+  Local Notation sq_set := (NaSplit.sq_set lp H12 bm).
+  Local Notation qs_set := (NaSplit.qs_set lp H12 bm).
+  Local Notation qs_store := (NaSplit.qs_store lp H12).
+  Ltac ffw_open Hw :=
+    let Hf := fresh "Hf" in let Haw := fresh "Haw" in
+    pose proof Hw as (_ & _ & _ & _ & Hf & _ & Haw & _);
+    pose proof Hf as (Hgn & EX & _);
+    ffw_unpack EX;
+    pose proof Haw as (ab' & bga & bauc & btab & otab & bt' & ot' & mb' & mo' & B & _);
+    pose proof B as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _
+                     & _ & _ & _ & _ & _ & _ & _ & _ & Hbm0).
+  (* one call f(gMarioState), as FrameSplit.seg_okR takes it *)
+  Definition stays (f : function) : Prop := forall v m t m' vr c, mem_ok_lp bm MWF m -> fworld lp bm m -> gms_val lp v m ->
+    read_cells bm m c -> budget_ok c -> eval_funcall function_entry2 ge m (Internal f) [v] t m' vr -> STAY ge bm m m'.
+  (* a named global is not a stay_ids one *)
+  Ltac sid := let E := fresh in intros ->;
+    match goal with I : In ?id stay_ids, S : Genv.find_symbol _ ?id = Some ?b |- _ =>
+      unfold stay_ids in I; cbn [In] in I;
+      match goal with S2 : Genv.find_symbol _ ?id2 = Some b |- _ => lazymatch id2 with id => fail | _ =>
+        pose proof (Genv.genv_vars_inj _ _ _ S S2) as E; destruct I as [I | [I | []]]; rewrite E in I; vm_compute in I; discriminate I end end end.
+  (* Mario's object is in the pool: its block is no other named global's *)
+  Ltac pne := let E := fresh in let X := fresh in intros X;
+    match goal with S1 : Genv.find_symbol _ object_list_processor._gObjectPool = Some ?b, S2 : Genv.find_symbol _ ?id2 = Some ?b2 |- _ =>
+      lazymatch type of X with b = b2 => idtac | b2 = b => symmetry in X end;
+      rewrite <- X in S2; pose proof (Genv.genv_vars_inj _ _ _ S1 S2) as E; vm_compute in E; discriminate E end.
+
+  Lemma stay_ssc : stays mario.f_set_submerged_cam_preset_and_spawn_bubbles.
+  Proof.
+    intros v m t m' vr c Hok Hw Hgv Hc Hb Hev.
+    rewrite (NaSplit.ssc_mem lp H12 bm v m t m' vr (marg_of_gms v m Hok Hgv) (proj1 Hw) Hev). apply STAY_refl.
+  Qed.
+
+  Lemma stay_reset : stays mario.f_mario_reset_bodystate.
+  Proof.
+    intros v m t m' vr c Hok Hw Hgv Hc Hb Hev.
+    pose proof (marg_of_gms v m Hok Hgv) as Hmarg.
+    ffw_open Hw.
+    assert (NB1 : bm <> bbs) by exact (AnimKeep.symne_ids ge _ _ _ _ Hbm0 SBS eq_refl).
+    assert (NB2 : bm <> bpc) by exact (AnimKeep.symne_ids ge _ _ _ _ Hbm0 SP eq_refl).
+    assert (HQ : Q2 (PH bm bbs bpc) m m').
+    { refine (lw_body_frame ge (Q2 (PH bm bbs bpc) m) mario.f_mario_reset_bodystate
+                (fun le => le ! mario._m = Some v /\ tp_ok bbs bpc le)
+                tp_set_ok bs_store_ok no_call eq_refl reset_chk
+                _ _ _ m [v] t m' vr Hev _ (Q2_refl _ m)).
+      - intros id a le m1 v1 Hs Hp HQ1 Ea.
+        exact (tp_set v bbs bpc m id a le m1 v1 Hs Hp HQ1 Hmarg LBS LPC NB1 NB2 Ea).
+      - intros lv rhs le m1 t1 le1 m2 out Hs (Hp & Ht) Hx HQ1.
+        apply (Q2_trans _ _ _ _ HQ1).
+        apply orb_true_iff in Hs as [Hs | Hs].
+        + exact (fld_step v lv rhs le m1 t1 le1 m2 out bbs bpc Hs Hp Hmarg Hx).
+        + exact (tp_step bbs bpc lv rhs le m1 t1 le1 m2 out Hs Ht Hx).
+      - intros optid a al le m1 t1 le1 m2 out Hs. exact (False_ind _ (diff_false_true Hs)).
+      - intros le1 Hb1. exact (tp_init v mario.f_mario_reset_bodystate bbs bpc le1 eq_refl Hb1). }
+    apply (stay_mk ge bm m m' bo oo ltac:(exact Lo)).
+    - intros ch z Z1 Z2. apply (Q2_load _ _ _ HQ). cbn [size_chunk]. intros j Hj. unfold PH. split; [ assumption | split; [ assumption | ] ]. lia.
+    - intros id b ch z I S. apply (Q2_load _ _ _ HQ). intros j Hj. split; [ sid | split; [ sid | ] ].
+      intros (E & _). revert E. sid.
+    - intros ch z Z1. apply (Q2_load _ _ _ HQ). intros j Hj. split; [ pne | split; [ pne | ] ]. intros (E & _). exact (D1 E).
+  Qed.
+
+  Lemma stay_cam : stays mario.f_update_mario_info_for_cam.
+  Proof.
+    intros v m t m' vr c Hok Hw Hgv Hc Hb Hev.
+    pose proof (marg_of_gms v m Hok Hgv) as Hmarg.
+    ffw_open Hw.
+    assert (NB1 : bm <> bbs) by exact (AnimKeep.symne_ids ge _ _ _ _ Hbm0 SBS eq_refl).
+    assert (NB2 : bm <> bpc) by exact (AnimKeep.symne_ids ge _ _ _ _ Hbm0 SP eq_refl).
+    assert (Vbs : Plt bbs (Mem.nextblock m))
+      by exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ SBS) Hgn).
+    assert (Vpc : Plt bpc (Mem.nextblock m))
+      by exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ SP) Hgn).
+    assert (HQ : Q2 (PH bm bbs bpc) m m').
+    { refine (lw_body_frame ge (Q2 (PH bm bbs bpc) m) mario.f_update_mario_info_for_cam
+                (fun le => le ! mario._m = Some v /\ tp_ok bbs bpc le)
+                tp_set_ok bs_store_ok v3_call eq_refl cam_chk
+                _ _ _ m [v] t m' vr Hev _ (Q2_refl _ m)).
+      - intros id a le m1 v1 Hs Hp HQ1 Ea.
+        exact (tp_set v bbs bpc m id a le m1 v1 Hs Hp HQ1 Hmarg LBS LPC NB1 NB2 Ea).
+      - intros lv rhs le m1 t1 le1 m2 out Hs (Hp & Ht) Hx HQ1.
+        apply (Q2_trans _ _ _ _ HQ1).
+        apply orb_true_iff in Hs as [Hs | Hs].
+        + exact (fld_step v lv rhs le m1 t1 le1 m2 out bbs bpc Hs Hp Hmarg Hx).
+        + exact (tp_step bbs bpc lv rhs le m1 t1 le1 m2 out Hs Ht Hx).
+      - intros optid a al le m1 t1 le1 m2 out Hs (Hp & Ht) Hx HQ1.
+        assert (Nle : Ple (Mem.nextblock m) (Mem.nextblock m1)) by exact (proj1 (proj2 HQ1)).
+        destruct (v3_step bbs bpc optid a al le m1 t1 le1 m2 out Hs Ht
+                    (Plt_Ple_trans _ _ _ Vbs Nle) (Plt_Ple_trans _ _ _ Vpc Nle) Hx) as (HQ2 & ->).
+        split; [exact (Q2_trans _ _ _ _ HQ1 HQ2) | exact (conj Hp Ht)].
+      - intros le1 Hb1. exact (tp_init v mario.f_update_mario_info_for_cam bbs bpc le1 eq_refl Hb1). }
+    apply (stay_mk ge bm m m' bo oo ltac:(exact Lo)).
+    - intros ch z Z1 Z2. apply (Q2_load _ _ _ HQ). cbn [size_chunk]. intros j Hj. unfold PH. split; [ assumption | split; [ assumption | ] ]. lia.
+    - intros id b ch z I S. apply (Q2_load _ _ _ HQ). intros j Hj. split; [ sid | split; [ sid | ] ].
+      intros (E & _). revert E. sid.
+    - intros ch z Z1. apply (Q2_load _ _ _ HQ). intros j Hj. split; [ pne | split; [ pne | ] ]. intros (E & _). exact (D1 E).
+  Qed.
+
+  Lemma stay_health : stays mario.f_update_mario_health.
+  Proof.
+    intros v m t m' vr c Hok Hw Hgv Hc Hb Hev.
+    pose proof (marg_of_gms v m Hok Hgv) as Hmarg.
+    ffw_open Hw.
+    assert (HQ : Qrel bm bsr bsrc m m').
+    { refine (lw_body_frame ge (Qrel bm bsr bsrc m) mario.f_update_mario_health
+                (fun le => le ! mario._m = Some v)
+                (fun id _ => negb (Pos.eqb id mario._m)) (fld_store_ok mario._m) pffs_call_ok eq_refl hl_chk
+                _ _ _ m [v] t m' vr Hev _ _).
+      - intros id a le m1 v1 Hs Hp _ _. cbv beta in *.
+        rewrite PTree.gso; [exact Hp |]. intros E. rewrite E, Pos.eqb_refl in Hs. discriminate Hs.
+      - intros lv rhs le m1 t1 le1 m2 out Hs Hp Hx HQ1.
+        exact (fld_store v lv rhs le m m1 t1 le1 m2 out bsr bsrc Hs Hp Hmarg Hx HQ1).
+      - intros optid a al le m1 t1 le1 m2 out Hs Hp Hx HQ1.
+        exact (pffs_call lp H12 bm v optid a al le m m1 t1 le1 m2 out bsr bsrc SR SRC Hs Hp Hx HQ1).
+      - intros le1 Hb1. change (fn_params mario.f_update_mario_health) with [(mario._m, tyMSp)] in Hb1.
+        cbn [bind_parameter_temps] in Hb1. injection Hb1 as <-. apply PTree.gss.
+      - split; [apply Mem.unchanged_on_refl | split; [reflexivity | tauto]]. }
+    pose proof HQ as (U & N & _).
+    assert (KL : forall ch b z, Plt b (Mem.nextblock m) -> (forall j, z <= j < z + size_chunk ch -> PH bm bsr bsrc b j) ->
+      Mem.load ch m' b z = Mem.load ch m b z) by (intros ch b z V K; eapply Mem.load_unchanged_on_1; [ exact U | exact V | exact K ]).
+    assert (VG : forall id b, Genv.find_symbol ge id = Some b -> Plt b (Mem.nextblock m))
+      by (intros id b S; exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) Hgn)).
+    apply (stay_mk ge bm m m' bo oo ltac:(exact Lo)).
+    - intros ch z Z1 Z2. apply KL; [ exact (VG _ _ Hbm0) | ]. intros j Hj. split; [ | split ].
+      + exact (AnimKeep.symne_ids ge _ _ _ _ Hbm0 SR eq_refl).
+      + exact (AnimKeep.symne_ids ge _ _ _ _ Hbm0 SRC eq_refl).
+      + lia.
+    - intros id b ch z I S. apply KL; [ exact (VG _ _ S) | ]. intros j Hj. split; [ sid | split; [ sid | ] ].
+      intros (E & _). revert E. sid.
+    - intros ch z Z1. apply KL; [ exact (VG _ _ Spool) | ]. intros j Hj. split; [ pne | split; [ pne | ] ]. intros (E & _). exact (D1 E).
+  Qed.
+
+  Lemma stay_squish : stays mario.f_squish_mario_model.
+  Proof.
+    intros v m t m' vr c Hok Hw Hgv Hc Hb Hev.
+    pose proof (marg_of_gms v m Hok Hgv) as Hmarg.
+    ffw_open Hw.
+    assert (NB1 : bm <> bbs) by exact (AnimKeep.symne_ids ge _ _ _ _ Hbm0 SBS eq_refl).
+    assert (NB2 : bm <> bpc) by exact (AnimKeep.symne_ids ge _ _ _ _ Hbm0 SP eq_refl).
+    assert (NBO : bm <> bo) by exact (not_eq_sym D1).
+    assert (LO : Mem.load Mint32 m bm 136 = Some (Vptr bo oo)) by exact Lo.
+    assert (Hb56 : Ptrofs.unsigned oo + 56 <= Ptrofs.modulus) by (unfold SZ_OBJECT in Soo; lia).
+    assert (Vbo : Plt bo (Mem.nextblock m)).
+    { destruct Hc as (_ & _ & _ & _ & _ & _ & bo' & oo' & H7 & H8).
+      assert (H7' : Mem.load Mint32 m bm 136 = Some (Vptr bo' oo')) by exact H7.
+      rewrite LO in H7'. injection H7' as <- <-.
+      exact (Mem.valid_access_valid_block _ _ _ _
+               (Mem.valid_access_implies _ _ _ _ _ _ (Mem.load_valid_access _ _ _ _ _ H8) (perm_any_N _))). }
+    set (K := fun b z => PH bm bbs bpc b z /\ PHo bo oo b z).
+    assert (HQ : Q2 K m m').
+    { refine (lw_body_frame ge (Q2 K m) mario.f_squish_mario_model
+                (fun le => le ! mario._m = Some v /\ ot_ok bo oo le)
+                sq_set_ok sq_store_ok sc_call eq_refl sq_chk
+                _ _ _ m [v] t m' vr Hev _ (Q2_refl _ m)).
+      - intros id a le m1 v1 Hs Hp HQ1 Ea.
+        refine (sq_set K v bo oo m id a le m1 v1 Hs Hp HQ1 _ Hmarg LO Ea).
+        intros z Hz. split.
+        + split; [exact NB1 | split; [exact NB2 |]]. intros (_ & H). lia.
+        + intros (E & _). exact (NBO E).
+      - intros lv rhs le m1 t1 le1 m2 out Hs (Hp & Ht) Hx HQ1.
+        apply (Q2_trans _ _ _ _ HQ1).
+        apply orb_true_iff in Hs as [Hs | Hs].
+        + apply (Q2_mono (PH bm bbs bpc)); [intros b z (KA & _); exact KA |].
+          exact (fld_step v lv rhs le m1 t1 le1 m2 out bbs bpc Hs Hp Hmarg Hx).
+        + apply (Q2_mono (PHo bo oo)); [intros b z (_ & KB); exact KB |].
+          exact (sc_step bo oo lv rhs le m1 t1 le1 m2 out Hs Ht Hb56 Hx).
+      - intros optid a al le m1 t1 le1 m2 out Hs (Hp & Ht) Hx HQ1.
+        assert (Nle : Ple (Mem.nextblock m) (Mem.nextblock m1)) by exact (proj1 (proj2 HQ1)).
+        destruct (sc_callstep bo oo optid a al le m1 t1 le1 m2 out Hs Ht Hb56
+                    (Plt_Ple_trans _ _ _ Vbo Nle) Hx) as (HQ2 & ->).
+        split; [| exact (conj Hp Ht)].
+        apply (Q2_trans _ _ _ _ HQ1).
+        apply (Q2_mono (PHo bo oo)); [intros b z (_ & KB); exact KB | exact HQ2].
+      - intros le1 Hb1. exact (ot_init v mario.f_squish_mario_model bo oo le1 eq_refl Hb1). }
+    apply (stay_mk ge bm m m' bo oo LO).
+    - intros ch z Z1 Z2. apply (Q2_load _ _ _ HQ). intros j Hj. split; [ | intros (E & _); exact (NBO E) ].
+      split; [ assumption | split; [ assumption | ] ]. lia.
+    - intros id b ch z I S. apply (Q2_load _ _ _ HQ). intros j Hj. split; [ split; [ sid | split; [ sid | ] ] | ];
+        intros (E & _); revert E; sid.
+    - intros ch z Z1. apply (Q2_load _ _ _ HQ). intros j Hj. split; [ split; [ pne | split; [ pne | ] ] | ]; intros (E & J); [ exact (D1 E) | lia ].
+  Qed.
+
+  Lemma stay_sink : stays mario.f_sink_mario_in_quicksand.
+  Proof.
+    intros v m t m' vr c Hok Hw Hgv Hc Hb Hev.
+    pose proof (marg_of_gms v m Hok Hgv) as Hmarg.
+    ffw_open Hw.
+    pose proof Hw as (_ & (_ & _ & _ & _ & _ & LQ & _) & _).
+    assert (NBO : bm <> bo) by exact (not_eq_sym D1).
+    assert (NFA : bm <> bfa) by exact (AnimKeep.symne_ids ge _ _ _ _ Hbm0 SFA eq_refl).
+    assert (OFA : bo <> bfa)
+      by (destruct (D4 bfa ltac:(left; cbn; auto 20)) as (Of & _); exact (not_eq_sym Of)).
+    assert (LO : Mem.load Mint32 m bm 136 = Some (Vptr bo oo)) by exact Lo.
+    assert (Hb84 : Ptrofs.unsigned oo + 84 <= Ptrofs.modulus) by (unfold SZ_OBJECT in Soo; lia).
+    assert (Hb44 : Ptrofs.unsigned oo + 44 <= Ptrofs.modulus) by lia.
+    assert (LT : Mem.load Mint32 m bo (Ptrofs.unsigned oo + 80) = Some (Vint Int.zero)
+                 \/ exists o, Mem.load Mint32 m bo (Ptrofs.unsigned oo + 80) = Some (Vptr bfa o))
+      by exact LTM.
+    pose proof Hc as (_ & _ & _ & _ & _ & _ & bo' & oo' & H7 & H8).
+    assert (H7' : Mem.load Mint32 m bm 136 = Some (Vptr bo' oo')) by exact H7.
+    rewrite LO in H7'. injection H7' as <- <-.
+    assert (H8' : Mem.load Mfloat32 m bo (Ptrofs.unsigned oo + 36) = Some (Vsingle (c_gfxy c))) by exact H8.
+    destruct Hb as ((_ & _ & Fg & _) & _).
+    set (K := fun b z => b <> bfa /\ ~ (b = bo /\ Ptrofs.unsigned oo + 36 <= z < Ptrofs.unsigned oo + 40)).
+    assert (HQ : Q2 K m m' /\ Mem.load Mfloat32 m' bo (Ptrofs.unsigned oo + 36) = Some (Vsingle (c_gfxy c))).
+    { refine (lw_body_frame ge
+                (fun m1 => Q2 K m m1 /\ Mem.load Mfloat32 m1 bo (Ptrofs.unsigned oo + 36) = Some (Vsingle (c_gfxy c)))
+                mario.f_sink_mario_in_quicksand (qs_P v bo oo bfa (c_gfxy c))
+                qs_set_ok qs_store_ok qs_call eq_refl qs_chk
+                _ _ _ m [v] t m' vr Hev _ (conj (Q2_refl _ m) H8')).
+      - intros id a le m1 v1 Hs Hp (HQ1 & Hg1) Ea.
+        refine (qs_set K v bo oo bfa (c_gfxy c) m id a le m1 v1 Hs Hp HQ1 Hg1 _ _ Hmarg LO LQ LT Hb84 Ea).
+        + intros z Hz. split; [exact NFA |]. intros (E & _). exact (NBO E).
+        + intros z Hz. split; [exact OFA |]. intros (_ & Hz'). lia.
+      - intros lv rhs le m1 t1 le1 m2 out Hs Hp Hx (HQ1 & Hg1).
+        refine (qs_store K v bo oo bfa (c_gfxy c) m lv rhs le m1 t1 le1 m2 out Hs Hp _ OFA Fg Hb44 Hx HQ1 Hg1).
+        intros b z Hk. exact Hk.
+      - intros optid a al le m1 t1 le1 m2 out Hs. discriminate Hs.
+      - intros le1 Hb1. exact (qs_init v bo oo bfa (c_gfxy c) le1 Hb1). }
+    destruct HQ as (HQ & Hg').
+    apply (stay_mk ge bm m m' bo oo LO).
+    - intros ch z Z1 Z2. apply (Q2_load _ _ _ HQ). intros j Hj. split; [ exact NFA | intros (E & _); exact (NBO E) ].
+    - intros id b ch z I S. apply (Q2_load _ _ _ HQ). intros j Hj. split; [ sid | ]. intros (E & _); revert E; sid.
+    - intros ch z Z1. apply (Q2_load _ _ _ HQ). intros j Hj. split; [ exact OFA | ]. intros (E & J). lia.
+  Qed.
+
+  Lemma stay_hitbox : stays mario.f_mario_update_hitbox_and_cap_model.
+  Proof.
+    intros v m t m' vr c Hok Hw Hgv Hc Hb Hev.
+    pose proof (marg_of_gms v m Hok Hgv) as Hmarg.
+    ffw_open Hw.
+    destruct Hgv as (bg & Hbg & _).
+    assert (HLG : forall b o, Mem.load Mint32 m bg 0 = Some (Vptr b o) -> b = bm /\ o = Ptrofs.zero)
+      by (intros b o Hl; exact (Hgms m (proj2 (proj2 Hok)) bg b o Hbg Hl)).
+    assert (HLO : forall b o, Mem.load Mint32 m bm 136 = Some (Vptr b o) -> b = bo /\ o = oo).
+    { intros b o Hl. change 136 with FFW_OBJ in Hl. rewrite Lo in Hl. injection Hl as <- <-. split; reflexivity. }
+    assert (HLB : forall b o, Mem.load Mint32 m bm 152 = Some (Vptr b o) -> b = bbs).
+    { intros b o Hl. change 152 with FFW_BODY in Hl. rewrite LBS in Hl. injection Hl as <- _. reflexivity. }
+    assert (NGm : ~ LsContract.gblk ge CapAudio.cap_ids bm).
+    { intros (g & Hin & Hg).
+      assert (g = level_update._gMarioStates) by (eapply Genv.genv_vars_inj; [exact Hg | exact Hbm0]).
+      subst g. refine (NaSplit.not_in_ids level_update._gMarioStates CapAudio.cap_ids _ Hin). vm_compute. reflexivity. }
+    assert (Nmb : bm <> bbs) by exact (AnimKeep.symne_ids ge _ _ _ _ Hbm0 SBS eq_refl).
+    assert (Nmo : bm <> bo) by exact (not_eq_sym D1).
+    assert (Ngb : bg <> bbs) by exact (AnimKeep.symne_ids ge _ _ _ _ Hbg SBS eq_refl).
+    assert (Ngo : bg <> bo) by exact (AnimKeep.symne_ids ge _ _ _ _ Hbg Spool eq_refl).
+    assert (Hoo : Ptrofs.unsigned oo + 512 <= Ptrofs.modulus) by (unfold SZ_OBJECT in Soo; lia).
+    assert (Nbo : bbs <> bo) by exact (proj1 (D4 bbs ltac:(left; cbn; auto 20))).
+    (* the scoped audio contract (AudioInv.ls_frame_ai): AudioInv before
+       the call is lvl_w's aud_w; the body gives it after *)
+    assert (NLo : ~ LsContract.gblk ge LsContract.ls_ids bo).
+    { intros (g & Hin & Hg).
+      assert (g = object_list_processor._gObjectPool) by (eapply Genv.genv_vars_inj; [exact Hg | exact Spool]).
+      subst g. refine (NaSplit.not_in_ids _ LsContract.ls_ids _ Hin). vm_compute. reflexivity. }
+    assert (NLb : ~ LsContract.gblk ge LsContract.ls_ids bbs).
+    { intros (g & Hin & Hg).
+      assert (g = mario._gBodyStates) by (eapply Genv.genv_vars_inj; [exact Hg | exact SBS]).
+      subst g. refine (NaSplit.not_in_ids _ LsContract.ls_ids _ Hin). vm_compute. reflexivity. }
+    assert (AI0 : AudioInv.AudioInv ge m).
+    { apply AudioInv.aud_w_eq. pose proof Hw as (_ & _ & _ & _ & _ & _ & _ & HLW).
+      exact (lvl_w_aud ge m HLW). }
+    assert (HQH : (Q2 (HitboxFrame.K2 lp bm bbs bo oo) m m' /\ HitboxFrame.HH bo oo m') /\ AudioInv.AudioInv ge m')
+      by (eapply HitboxFrame.hitbox_hh_ai; eassumption).
+    destruct HQH as ((HQ & _) & _).
+    assert (NC : forall id b, existsb (Pos.eqb id) CapAudio.cap_ids = false -> Genv.find_symbol ge id = Some b -> ~ LsContract.gblk ge CapAudio.cap_ids b).
+    { intros id b E S (g & Hin & Hg). assert (g = id) by (eapply Genv.genv_vars_inj; [ exact Hg | exact S ]). subst g.
+      exact (NaSplit.not_in_ids _ _ E Hin). }
+    apply (stay_mk ge bm m m' bo oo ltac:(exact Lo)).
+    - intros ch z Z1 Z2. apply (Q2_load _ _ _ HQ). intros j Hj. unfold HitboxFrame.K2, HitboxFrame.K1, HitboxFrame.mhole.
+      split; [ split; [ exact NGm | ] | split ]; [ lia | exact Nmb | intros (E & _); exact (Nmo E) ].
+    - intros id b ch z I S. apply (Q2_load _ _ _ HQ). intros j Hj. unfold HitboxFrame.K2, HitboxFrame.K1.
+      split; [ split | split ].
+      + apply (NC id b); [ | exact S ]. unfold stay_ids in I. destruct I as [<- | [<- | []]]; vm_compute; reflexivity.
+      + intros (E & _). revert E. sid.
+      + sid.
+      + intros (E & _). revert E. sid.
+    - intros ch z Z1. apply (Q2_load _ _ _ HQ). intros j Hj. unfold HitboxFrame.K2, HitboxFrame.K1.
+      split; [ split | split ].
+      + apply (NC object_list_processor._gObjectPool bo); [ vm_compute; reflexivity | exact Spool ].
+      + intros (E & _). exact (D1 E).
+      + exact (not_eq_sym Nbo).
+      + intros (_ & E). lia.
+  Qed.
+
+End NA2.
