@@ -1,0 +1,794 @@
+[
+  {
+    "id": "entry",
+    "title": "Through the castle window",
+    "group": "start",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Start the replay just before Mario goes through the window. Watch the A button as he crosses. That's where the two versions of this challenge part ways.",
+    "need": "For a half press, A must already be held before the warp. You can let go once. Pressing A again inside the slide spoils the attempt. For zero presses, leave A up the whole way.",
+    "found": "The ordinary slide entrance works with either button history. Kieran's opening gives us a common run to branch from. The castle approach itself may be set up beforehand.",
+    "gap": "Every link in a winning route has to work in the same run. Loading a saved replay prefix is fine if we can repeat every input that made it.",
+    "talk": "I'd keep the A light visible when comparing two clips. The runs can look identical until Mario bounces.",
+    "refs": [
+      "docs/guide.md",
+      "hsg/README.md",
+      "instrumentation/east-charge/README.md",
+      "instrumentation/fast-reset/rory-downhill.md"
+    ],
+    "moves": [
+      "kick",
+      "carrya",
+      "ledge"
+    ],
+    "links": [
+      [
+        "sign",
+        "reachable",
+        "Mario can walk up to the entrance sign and read it."
+      ],
+      [
+        "tunnel",
+        "reachable",
+        "The ordinary downhill run carries Mario into the tunnel."
+      ],
+      [
+        "downhill",
+        "reachable",
+        "A B rollout on sample 480 starts the downhill approach to Rory’s corner."
+      ]
+    ]
+  },
+  {
+    "id": "sign",
+    "title": "A turn at the entrance sign",
+    "group": "start",
+    "author": "Pip",
+    "verdict": "restricted",
+    "intro": "Try walking into the readable side of the sign and tapping B. Mario lines himself up to read. When the text clears, your first walking input can send him off in a new direction.",
+    "need": "Get close enough for the sign to physically push Mario while he's still in an action that allows reading. Seeing the text prompt's range on a diagram won't tell you if he's close enough.",
+    "found": "At +6, both A histories read the sign. Starting already lined up at −350, the first walk after the dialog still carries −348.9. None of the 69,444 fast approaches tested got the read.",
+    "gap": "Rocq rules out first contact on the final quarter of a straight walking step of at least 300 units under the loaded-sign assumptions. Earlier collisions are a different case.",
+    "talk": "I'd save the frame before B. Which surface actually pushed Mario there?",
+    "refs": [
+      "docs/sign-access.md"
+    ],
+    "moves": [
+      "sign",
+      "signfast",
+      "walk"
+    ],
+    "links": [
+      [
+        "tunnel",
+        "open",
+        "A high-speed sign exit would still have to reach the downhill road with useful speed."
+      ]
+    ]
+  },
+  {
+    "id": "tunnel",
+    "title": "Braking down the tunnel",
+    "group": "start",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Watch the speed while Mario skids. On this stretch of the slide, he can actually get faster while braking.",
+    "need": "Tap C-up with the stick centered to enter braking on the tested approach. Stay centered. Mario needs to face into the downhill half of the slope for gravity to help him.",
+    "found": "The JP test at the ordinary spawn used level select. It reached +131.336 by update 272. The next collision flipped the sign, and knockback cut the speed to −32.806 one update later. Separate window-entry runs passed under floor 868.",
+    "gap": "The road goes right under the place we want to reach. A clean pass beneath it still leaves a substantial climb.",
+    "talk": "Pause at the first wall. That's where I'd check the next two speed readings before deciding how useful the skid was.",
+    "refs": [
+      "braking-speed/README.md",
+      "braking-speed/access-and-transfer.md",
+      "hsg/upper-charge/README.md",
+      "instrumentation/east-charge/README.md",
+      "hsg/README.md"
+    ],
+    "moves": [
+      "brake",
+      "climb",
+      "diveair"
+    ],
+    "links": [
+      [
+        "f868",
+        "open",
+        "The closest downhill approaches pass beneath the steep floor."
+      ],
+      [
+        "upper",
+        "reachable",
+        "The dive and beam route reaches the upper rail loops."
+      ],
+      [
+        "ledge",
+        "reachable",
+        "A rollout near the beam sets up the east ledge grab."
+      ],
+      [
+        "west",
+        "reachable",
+        "Kieran’s opening leads to the lower west rail."
+      ]
+    ]
+  },
+  {
+    "id": "f868",
+    "title": "The steep face above the tunnel",
+    "group": "charge",
+    "author": "Pip",
+    "verdict": "conditional",
+    "intro": "From overhead, Mario can look perfectly lined up with floor 868. Turn the view sideways and the problem becomes obvious. He's hundreds of units underneath it.",
+    "need": "The fast example starts on the steep surface, already braking at +35. A real approach would need enough height to land there and a way to keep braking.",
+    "found": "With the starting pose supplied, one departure reached +617.100. A separate descent got as far as floor 1510 in hard knockback at +107.999. From the window, an early rollout landed on 853 and later reached 1571 still 532.302 units too low.",
+    "gap": "The straight charge has a conditional Rocq ceiling of +626.88481. We have neither the high entry nor a useful high-speed return to the road.",
+    "talk": "Before trying another fast rollout I'd check the highest point while Mario is actually over 868. A high point back in the tunnel can't land him here.",
+    "refs": [
+      "braking-speed/access-and-transfer.md",
+      "docs/speed.md"
+    ],
+    "moves": [
+      "steepbrake",
+      "climb",
+      "brake"
+    ],
+    "links": [
+      [
+        "f1510",
+        "conditional",
+        "A supplied departure landed on 1510 in knockback with little of the original speed."
+      ]
+    ]
+  },
+  {
+    "id": "upper",
+    "title": "The three upper rail charges",
+    "group": "charge",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "On the crossbeam, let Mario stop. Walk him to the end, turn uphill, crouch-slide off, then guide him backward onto the narrow edge. Now the rail can catch him again and again.",
+    "need": "Line up a floor edge and a wall that can push Mario back. On the east crossbeam, a landing on floor 1541 at just −9.252 is enough to get started.",
+    "found": "Three controller routes build speed here. The crossbeam against 1667 reaches −200.874 in the recorded run. The east entrance against 881 reaches −200.853, and the west entrance on 1220 against 894 reaches −200.340.",
+    "gap": "The eight-reflection example starts at +360.845. Even getting to that starting position leaves us short of the speed and pointing the wrong way.",
+    "talk": "Check which side of 894 you see. Rory's braking corner and this backward slide share a wall but use different floors.",
+    "refs": [
+      "docs/speed.md",
+      "hsg/upper-charge/README.md",
+      "hsg/upper-alternatives/README.md",
+      "docs/rory-pin.md"
+    ],
+    "moves": [
+      "upper",
+      "rorypin",
+      "reflection"
+    ],
+    "links": [
+      [
+        "w1050",
+        "conditional",
+        "The first wall of the eight-turn route works with the fast launch supplied."
+      ],
+      [
+        "w1044",
+        "open",
+        "Skipping the opening reflections still calls for a fast approach to 1044."
+      ],
+      [
+        "rory",
+        "open",
+        "Reaching the same upper road leaves the downhill braking entry unresolved."
+      ]
+    ]
+  },
+  {
+    "id": "ledge",
+    "title": "The beam and the ledge on 895",
+    "group": "approach",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Watch Mario's hands as he drops beside wall 1050. A slow climb onto 895 sets the direction for the long ride to the lower east rail.",
+    "need": "On the A-up example, steer left from sample 483. Press B with (−15, 127) on 502 to roll onto the beam. Keep that stick through 514. The next B and braking inputs set up the fall and grab.",
+    "found": "The climb brings Mario to rest. His facing ends up just past a right angle to downhill. That tiny difference puts him on his stomach, sliding backward through the bends toward 982.",
+    "gap": "Arriving on his backside changes the return timing. The three airborne steps on the bouncing version use up too much speed for the same fast cycle.",
+    "talk": "I'd check Mario's landing animation first. Getting the stick right at the rail won't fix the wrong slide on the way in.",
+    "refs": [
+      "instrumentation/east-charge/README.md",
+      "instrumentation/east-rail/README.md"
+    ],
+    "moves": [
+      "ledge",
+      "buttloop",
+      "east"
+    ],
+    "links": [
+      [
+        "charge982",
+        "reachable",
+        "The backward stomach slide reaches floor 982 and starts the fast cycle."
+      ]
+    ]
+  },
+  {
+    "id": "charge982",
+    "title": "The east charge on floor 982",
+    "group": "charge",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Look for the tiny hop off the lower east rail. Mario seems almost stuck. Meanwhile, the speed display keeps ticking farther below zero. He's picking up speed backward.",
+    "need": "Let the stomach slide carry Mario just off the edge near X −5742, Z −1828. Use one airborne update to get back. Wall 768 helps keep him lined up. A landing at −42.049 works.",
+    "found": "The recorded controller run makes 1,334 returns before leaving at −401.121 on sample 3584. Both A histories work. The ordinary return stays below 401.126 in magnitude under the proof's assumptions, including at most one unit of sideways speed.",
+    "gap": "The room ahead takes a bite out of that speed. Mario needs to reverse course and steer uphill before he can spend it on the return.",
+    "talk": "I'd mark the last landing and the first turn separately. Two attempts can leave at the same speed and reach the turn on different frames.",
+    "refs": [
+      "instrumentation/east-charge/README.md",
+      "docs/charging-limit.md",
+      "docs/speed.md",
+      "instrumentation/oblique-982/README.md",
+      "instrumentation/fast-reset/unlocked_chain.md"
+    ],
+    "moves": [
+      "east",
+      "oblique",
+      "buttloop"
+    ],
+    "links": [
+      [
+        "rear",
+        "reachable",
+        "The standard release reaches the far wall of the finish room."
+      ],
+      [
+        "front",
+        "reachable",
+        "A different air stick lands Mario against the front of the platform."
+      ],
+      [
+        "oblique",
+        "reachable",
+        "A delayed return trades a little backward speed for sideways motion."
+      ],
+      [
+        "f1787",
+        "reachable",
+        "An east-side kick route reaches the corner on 1787."
+      ]
+    ]
+  },
+  {
+    "id": "west",
+    "title": "Kieran’s west rail on 1131",
+    "group": "charge",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Follow Kieran's dive, rollout, second dive and climb. At the bottom, watch the front of the west rail. The wall keeps returning Mario to nearly the same patch as his speed builds.",
+    "need": "Catch the edge of floor 1131 and return against wall 767 in one air step. The recorded landing at −85.883 starts the cycle. The slowest possible entry is still open.",
+    "found": "The A-up departure on sample 1987 reaches −401.375. The inherited-A version gets to −401.168. The ordinary release bound stays below 401.406 in magnitude with at most one unit of sideways return speed and the other stated conditions.",
+    "gap": "The big number on release still points Mario toward the finish room. Turning back uphill is where we spend it.",
+    "talk": "Watch the dive near 698 at half speed. You get one spectacular positive reading, and then it vanishes.",
+    "refs": [
+      "hsg/README.md",
+      "docs/speed.md",
+      "docs/charging-limit.md"
+    ],
+    "moves": [
+      "west",
+      "positive",
+      "diveair"
+    ],
+    "links": [
+      [
+        "w698",
+        "reachable",
+        "A dive produces +373.625 at 698, then knockback reduces the next reading to −16."
+      ],
+      [
+        "chute",
+        "open",
+        "A west release still needs a fast turnaround with a useful line through the opening."
+      ]
+    ]
+  },
+  {
+    "id": "oblique",
+    "title": "Taking the last 982 hop sideways",
+    "group": "charge",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Try delaying the last landing by one air update. The extra time lets Mario drift sideways as he comes back onto the rail.",
+    "need": "Begin changing the stick before release. In this run, start on sample 3581 with (−18, −69), then alternate the angle across the edge. The return has to land back on 982 to keep the next slide.",
+    "found": "On 3586 Mario lands at +8.455 across the rail and +398.607 along it. Both A histories work. Trying all 65,536 raw sticks on the next input gave a fastest departure of −399.817.",
+    "gap": "One particular route to wall 1042 wanted over 8.45 sideways and 401.214 total speed magnitude together. This run only cleared the sideways target.",
+    "talk": "I'd compare the landing and the release side by side. The best sideways reading happens one step before takeoff.",
+    "refs": [
+      "instrumentation/oblique-982/README.md",
+      "docs/transport-1042.md"
+    ],
+    "moves": [
+      "east",
+      "oblique",
+      "aircontrol"
+    ],
+    "links": [
+      [
+        "w1042",
+        "open",
+        "The delayed landing misses the combined speed and direction target for one 1042 transfer."
+      ]
+    ]
+  },
+  {
+    "id": "front",
+    "title": "Turn at the front of the platform",
+    "group": "approach",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Try reversing as soon as Mario reaches the front edge of the box platform. It cuts 1,204 units off the trip to the back wall. Does that get more speed into the chute?",
+    "need": "Steer west in the air after releasing from 982. On the recorded front line, use (91, 37) for the landing on 3603. Keep the platform in front of Mario through the brief neutral period.",
+    "found": "He turns against wall 1646 and crosses the mouth on 3611 at −358.168. The rear comparison arrives three updates later at −376.782.",
+    "gap": "The wider flight costs about 21.6 speed before the landing. Saving three updates only buys back three of it. This particular shortcut loses about 18.6 overall.",
+    "talk": "Freeze both clips on the first landing. You can already see almost the whole loss before Mario even starts back uphill.",
+    "refs": [
+      "instrumentation/early-turn/README.md",
+      "docs/speed.md"
+    ],
+    "moves": [
+      "front",
+      "neutral",
+      "sidestep"
+    ],
+    "links": [
+      [
+        "chute",
+        "reachable",
+        "The shorter platform return crosses the mouth at −358.168."
+      ]
+    ]
+  },
+  {
+    "id": "rear",
+    "title": "The fast turnaround at wall 735",
+    "group": "approach",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Ride the charge across the room to the back wall. When Mario sidesteps, watch which way his nose points. On this line, the wall restores a saved angle as he starts back uphill.",
+    "need": "With the fast 982 setup, tap C-up on 3607. Use (−128, −128) for one lane or (11, −39) for the other. On 3608 release C-up and hold (0, −120), then center.",
+    "found": "Both versions leave facing zero and reach the chute mouth at −376.784. One turns at 1135, the other at 1139. The early stick decides which lane Mario takes, even though both show the same angle.",
+    "gap": "Waiting until the angle resets to steer costs you the choice. Centering one update too soon stops this run.",
+    "talk": "If you want an extra turn, back up a few steps and look at the kick. The wall is a great place to save speed and a lousy place to aim.",
+    "refs": [
+      "instrumentation/fast-reset/README.md",
+      "instrumentation/fast-reset/other-actions.md",
+      "instrumentation/fast-reset/lip-walk.md",
+      "instrumentation/fast-reset/heading3618.md"
+    ],
+    "moves": [
+      "sidestep",
+      "lock",
+      "kick",
+      "deadzone"
+    ],
+    "links": [
+      [
+        "chute",
+        "reachable",
+        "The sidestep sends Mario through the opening at −376.784."
+      ],
+      [
+        "lip",
+        "reachable",
+        "Taking the west walk before the reset gives room for an inherited-A kick."
+      ],
+      [
+        "w770",
+        "reachable",
+        "An earlier charge release and a west walk set the approach to 770."
+      ]
+    ]
+  },
+  {
+    "id": "chute",
+    "title": "Back through the chute mouth",
+    "group": "approach",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Look at where Mario crosses the opening between the finish room and the slope. You can carry a lot of speed through here. It's much harder to keep a chance to steer.",
+    "need": "To change lanes using freefall, get outside the road far enough to leave the ground. Then steer back on the next input. One tight return uses (−23, 118) on 3615.",
+    "found": "That tiny correction changes X velocity by just −1.361 and gets Mario back onto floor 782 at −372.887. The faster straight entry on the other line keeps −376.784 but stays grounded until the bend.",
+    "gap": "The slope starts a slide as soon as Mario lands. None of 82 immediate returns got a walk. In 7,790 follow-ups per A history the second butt-slide update always fell below 100 in magnitude.",
+    "talk": "Watch the second slide update. A fast number on the first one can disappear almost immediately.",
+    "refs": [
+      "instrumentation/fast-reset/early-ground.md",
+      "instrumentation/fast-reset/README.md",
+      "docs/drop-direction.md",
+      "instrumentation/fast-reset/east-turn.md",
+      "instrumentation/fast-reset/heading3618.md",
+      "instrumentation/fast-reset/air-landing.md"
+    ],
+    "moves": [
+      "chutereturn",
+      "first",
+      "lock",
+      "aircontrol"
+    ],
+    "links": [
+      [
+        "w1135",
+        "reachable",
+        "The fast, straight return stays on the road to the bend."
+      ],
+      [
+        "w1139",
+        "reachable",
+        "The alternate sidestep makes 1139 the first wall that turns Mario."
+      ],
+      [
+        "w1140",
+        "reachable",
+        "A later C-up tap sends the west walk through the mouth at −361.884 and on to 1140."
+      ],
+      [
+        "w770",
+        "reachable",
+        "A different walk keeps yaw −5720 to the first turn at 770."
+      ]
+    ]
+  },
+  {
+    "id": "lip",
+    "title": "A second walk on the flat lip",
+    "group": "approach",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Keep A down and kick toward the flat strip beside the opening. If Mario lands a little too far down the slope he'll start sliding. Land short and there's time for one more aimed step.",
+    "need": "On the west approach, tap R on 3614 and C-down on 3623. Use B and C-up with (7, 112) on 3624. After landing on 1790, center for three updates, then walk with C-up and (83, −64).",
+    "found": "The extra step turns Mario from −1058 to −1725 and keeps −355.725. He eventually reaches the exact position of one working departure from wall 1189.",
+    "gap": "At 1189 he's still 25.967 speed short and needs another 19.39° of turn. The comparison collected after those two values were supplied.",
+    "talk": "I'd save the frame just before the second C-up tap. From there we can compare walking and another kick at the same time.",
+    "refs": [
+      "instrumentation/fast-reset/lip-walk.md",
+      "instrumentation/fast-reset/lip-timing.md",
+      "instrumentation/fast-reset/second-kick.md"
+    ],
+    "moves": [
+      "flat",
+      "neutral",
+      "kick",
+      "repeat"
+    ],
+    "links": [
+      [
+        "chute",
+        "reachable",
+        "The walk carries the chosen angle into the chute at −354.725."
+      ],
+      [
+        "w698",
+        "reachable",
+        "A change on 3638 selects the wall that catches the second kick."
+      ],
+      [
+        "w1139",
+        "reachable",
+        "On the aimed walk, 1139 turns Mario at +329.725."
+      ]
+    ]
+  },
+  {
+    "id": "f1787",
+    "title": "Two turns in the corner on 1787",
+    "group": "approach",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Mario looks stuck between walls 696 and 732 here. Watch his feet and his facing. He can take a walking step and turn without moving across the floor.",
+    "need": "On the east approach, keep A held, kick, then land on 1787. Give him three centered inputs and aim (−58, −127) on 3645. One extra centered input brings him to a stop.",
+    "found": "The first walk turns him 408 angle units at −347.029. Use (120, 0) next and he turns 2,048 units back the other way before falling off at −345.929. Of 456 tested aims, 75 got the stationary walk.",
+    "gap": "This corner is down in the finish room. The tested departures never got high enough to reach T11.",
+    "talk": "I'd keep this trick on the list for a higher corner. The stationary turn is the part worth copying.",
+    "refs": [
+      "instrumentation/fast-reset/unlocked_chain.md",
+      "docs/drop-direction.md"
+    ],
+    "moves": [
+      "cornerwalk",
+      "eastflight",
+      "neutral",
+      "walk"
+    ],
+    "links": [
+      [
+        "t11",
+        "open",
+        "The tested flights from this low corner lack the height to get onto the T11 road."
+      ]
+    ]
+  },
+  {
+    "id": "w698",
+    "title": "Getting a second kick past 698",
+    "group": "approach",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Play the two kicks side by side. Both show about −354 speed. In one Mario barely budges. In the other he shoots across the opening.",
+    "need": "After the flat-lip landing with A held, change the walking stick on 3638 from (14, −18) to (12, −18). On 3639 tap B with (−120, 0), then center.",
+    "found": "The first kick hits 698 and travels 40.488 units. The second catches 779 twice and travels 359.969. Wall 698 still touches Mario during the walk. The change keeps it out of the kick.",
+    "gap": "The next sloped landing spends most of the speed. With A up, these same inputs produce a moving punch and a walk. The older 29.596-unit stall was on a third kick.",
+    "talk": "I'd put a distance readout next to speed whenever a wall is this close. It's easy to mistake a stuck kick for a fast one.",
+    "refs": [
+      "instrumentation/fast-reset/second-kick.md",
+      "docs/wall-orders.md"
+    ],
+    "moves": [
+      "repeat",
+      "flat",
+      "kick",
+      "punch"
+    ],
+    "links": [
+      [
+        "chute",
+        "reachable",
+        "A two-unit stick change during the walk gets the second kick across the chute."
+      ]
+    ]
+  },
+  {
+    "id": "w770",
+    "title": "Crossing between walls 770 and 779",
+    "group": "approach",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Here the whole wall order can look right while the run quietly loses time. Count how many moves Mario needs to cross the road and come back.",
+    "need": "Finish the 982 charge 13 samples earlier and walk around the west side. The last C-up walk on 3614 sets yaw −5720. Keep that facing through 3618 to turn on 770 next.",
+    "found": "The faster controller example starts the crossing at −357.784. It repeats all eight turns and outgoing angles through 1191 with either A history. The prepared example started at −371.394 and a different position.",
+    "gap": "Two extra moves go into the crossing. Two more go into the trip toward 997. By 1191 the speed gap has grown to 17.610.",
+    "talk": "I'd write down Z at the first wall. It fixes Mario's X for us, but leaves about 520 units of difference along the road.",
+    "refs": [
+      "instrumentation/fast-reset/heading3618.md",
+      "instrumentation/fast-reset/crossing770.md",
+      "instrumentation/fast-reset/fast1001.md",
+      "instrumentation/fast-reset/early-ground.md"
+    ],
+    "moves": [
+      "walk",
+      "lock",
+      "reflection"
+    ],
+    "links": [
+      [
+        "w1139",
+        "reachable",
+        "The west walk crosses to 779, returns to 770 and continues through 1130 to 1139."
+      ],
+      [
+        "w1140",
+        "reachable",
+        "Another crossing turns on 1140 before the drop at 997."
+      ],
+      [
+        "w1001",
+        "conditional",
+        "The fast sidestep pickup via 1001 uses a supplied heading before 770 and another on the return."
+      ]
+    ]
+  },
+  {
+    "id": "w1135",
+    "title": "The first bend at 1135",
+    "group": "approach",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Watch for a change in direction, even if Mario has already touched a rail. At this bend he can brush several walls before one finally turns him.",
+    "need": "Use the straight rear-wall departure. Hold C-up with (−128, −128) on 3607, release it with (0, −120) on 3608, then center. The lane is already set by the time you see the bend.",
+    "found": "On sample 3637, 1135 turns Mario east at +353.784, facing +15514. A second set of 242 sticks touched 1135 too, but the turn came from 1139. Both A histories reproduced that distinction.",
+    "gap": "The straight −376.784 return stayed grounded before the bend in the tested inputs. Freefall gave us steering on slower approaches elsewhere.",
+    "talk": "Log the last push on the turning update. Counting every brush as a bounce makes two different routes look the same.",
+    "refs": [
+      "instrumentation/fast-reset/README.md",
+      "instrumentation/fast-reset/early-ground.md",
+      "instrumentation/fast-reset/air1026.md",
+      "docs/t11-routes.md"
+    ],
+    "moves": [
+      "sidestep",
+      "reflection",
+      "glance"
+    ],
+    "links": [
+      [
+        "w1008",
+        "reachable",
+        "One rear return turns on 1135, 1008, 1199 and 1194."
+      ],
+      [
+        "w1007",
+        "reachable",
+        "An adjusted approach turns on 1007 before 1204."
+      ],
+      [
+        "w1139",
+        "reachable",
+        "Some paths touch 1135 first and finish the turn against 1139."
+      ]
+    ]
+  },
+  {
+    "id": "w1139",
+    "title": "The eastward turn at 1139",
+    "group": "approach",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "On the second rear-wall line, let Mario brush 1136 and 1135. It's the push from 1139 that finally sends him across the road.",
+    "need": "Try (11, −39) with C-up on 3607. Release C-up with (0, −120), then center. The push near the mouth leaves Mario around 227 units behind the other fast line along the road.",
+    "found": "On 3638 the turn gives +352.784 at yaw +6614. The next turns come at 1063, 1140, 1062 and 1140 again. Another approach from the flat lip uses 1139 to reach 1055.",
+    "gap": "All 242 tested stick choices on the fast 1139 branch repeat the same 15 turns through 3684. With 306.784 speed left, Mario still hasn't crossed far enough east.",
+    "talk": "I'd count how often he crosses the same strip. The repeated trip to 1140 is where I'd look to save travel.",
+    "refs": [
+      "instrumentation/fast-reset/README.md",
+      "instrumentation/fast-reset/lip-walk.md",
+      "instrumentation/fast-reset/heading3618.md"
+    ],
+    "moves": [
+      "sidestep",
+      "reflection",
+      "flat"
+    ],
+    "links": [
+      [
+        "w1140",
+        "reachable",
+        "The fast sidestep line returns to 1140 twice via 1063 and 1062."
+      ],
+      [
+        "w1055",
+        "reachable",
+        "The flat-lip line goes through 1061 and 1209 before reaching 1055."
+      ],
+      [
+        "w997",
+        "reachable",
+        "The earlier west walk reaches 997 after turning on 1139 at yaw +12904."
+      ]
+    ]
+  },
+  {
+    "id": "w1140",
+    "title": "Staying on the road past 1140",
+    "group": "approach",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "One line here sails off by 997. Another stays on the road and makes it all the way to 1189. The difference starts with the stick back in the finish room.",
+    "need": "On the recorded west walk, set (−126, 44) on 3624. After the next walking step, tap C-up with (−15, −57) on 3626. Release it with (−31, 53), then center.",
+    "found": "Wall 1140 sends Mario east at +333.884. Wall 1001 turns him uphill, but leaves only +37.07 eastward velocity. He turns at 1198 and arrives at 1189 with −302.884.",
+    "gap": "The line that flies off by 997 still has +318.884. Unfortunately, it's already about 653 units below the direct T11 launch.",
+    "talk": "Put a marker on the road at the height of T11. It'll show why that faster air exit is such a tough sell.",
+    "refs": [
+      "instrumentation/fast-reset/east-turn.md",
+      "instrumentation/fast-reset/early-ground.md",
+      "instrumentation/fast-reset/into-1194.md"
+    ],
+    "moves": [
+      "reflection",
+      "lock",
+      "aircontrol"
+    ],
+    "links": [
+      [
+        "w997",
+        "reachable",
+        "A higher outgoing angle sends Mario into freefall beside 997."
+      ],
+      [
+        "w1001",
+        "reachable",
+        "The lower angle stays on the road and turns uphill at 1001."
+      ],
+      [
+        "w1038",
+        "reachable",
+        "A longer west walk uses 1140 and 1000 to set up 1194, 1038 and 1189."
+      ]
+    ]
+  },
+  {
+    "id": "w1007",
+    "title": "Choosing a lane at 1007",
+    "group": "approach",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Watch which wall Mario hits after 1007. Three nearby faces lead to very different trips around the bend.",
+    "need": "For the fast line through 1204, change the air stick on 3602 to (−58, −117). On 3607 tap C-up with (12, −43), use (0, −120) on 3608, then center. These numbers belong to the fast rear return.",
+    "found": "That replay reaches 1201 at +329.698. Other controller runs use 1203 instead to make 1010 or 1018 turn Mario. Going through 1202 can send him sliding past 1027 into 1191.",
+    "gap": "One 1204 route still carries +316.587 after 1184 but faces east where the working launch needs west. Changing that angle by hand gets a different result.",
+    "talk": "I'd sort the runs by the very next wall. A pile of successful hits on 1007 hides three separate problems.",
+    "refs": [
+      "instrumentation/fast-reset/bend-inputs.md",
+      "instrumentation/fast-reset/inner-bend.md",
+      "instrumentation/fast-reset/air1026.md"
+    ],
+    "moves": [
+      "reflection",
+      "glance",
+      "sidestep"
+    ],
+    "links": [
+      [
+        "w1201",
+        "reachable",
+        "The fast line goes via 1204 and 1015 to 1201."
+      ],
+      [
+        "w1018",
+        "reachable",
+        "The 1203 approach makes 1018 a turning wall."
+      ],
+      [
+        "w1191",
+        "reachable",
+        "One line via 1202 glances off 1027 before leaving 1191 at +301.884."
+      ]
+    ]
+  },
+  {
+    "id": "f1023",
+    "title": "Landing on the inside rail at 1023",
+    "group": "charge",
+    "author": "Pip",
+    "verdict": "restricted",
+    "intro": "After the drop from 1192, tap Z the moment Mario enters freefall. The ground pound catches a narrow rail near T11. Watch the speed when he lands.",
+    "need": "The recovery stops Mario. For the same trick as floor 982 to work here, we'd have to get off the edge and find a wall that puts him back on it.",
+    "found": "Four controller approaches reach 1023. All 65,536 stick choices at each landing start a butt slide. Across 1,172 longer trials Mario crossed onto 1033, and the fastest measured departure from the four rail floors was 57.477.",
+    "gap": "Rocq excludes the specified single-wall return on these four floors. A change in height, a combination of contacts or a different action needs its own check.",
+    "talk": "Try tracing the final wall push before the landing. Which bit of rail would Mario actually have under his feet?",
+    "refs": [
+      "instrumentation/rail-1023/README.md",
+      "instrumentation/bypass-1192/README.md",
+      "proofs/InsideRail.v"
+    ],
+    "moves": [
+      "recover",
+      "rail1033",
+      "road"
+    ],
+    "links": [
+      [
+        "rail1033",
+        "reachable",
+        "The short downhill slide reaches floor 1033 after the ground-pound stop."
+      ],
+      [
+        "t11",
+        "open",
+        "No repeatable high-speed charge on this rail has been shown to feed the overlap."
+      ]
+    ]
+  },
+  {
+    "id": "f1507",
+    "title": "A short braking run into T11",
+    "group": "charge",
+    "author": "Pip",
+    "verdict": "conditional",
+    "intro": "There's just enough downhill road here to add a little speed before T11. Four skidding steps can make the difference if Mario is already moving the right way.",
+    "need": "In one prepared finish Mario starts braking near X 1881, Z −5778 at +304.306, facing −14480. Center the stick. Don't use that speed as a minimum for every approach.",
+    "found": "The fourth step takes him into the two walls at +306.046. Both tested preparations collect with A held. Releasing A still lands him on 1033 but misses the box.",
+    "gap": "A real controller approach gets to 1507 going west at −308.943. Mario is in deceleration and passes uphill of the launch. Braking is a different action, with different acceleration.",
+    "talk": "Check the slide direction saved at landing. A stick that worked on the deceleration route can send this one off at the wrong angle.",
+    "refs": [
+      "instrumentation/near-charge/brake-local.md",
+      "instrumentation/near-charge/approach.md"
+    ],
+    "moves": [
+      "local",
+      "brake",
+      "pair",
+      "carrya"
+    ],
+    "links": [
+      [
+        "t11",
+        "conditional",
+        "Two supplied braking starts on 1507 reach T11 and collect with A held."
+      ]
+    ]
+  }
+]

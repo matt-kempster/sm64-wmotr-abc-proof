@@ -1,0 +1,426 @@
+[
+  {
+    "id": "downhill",
+    "title": "The downhill run to 1541",
+    "author": "Kit",
+    "group": "start",
+    "verdict": "reachable",
+    "intro": "From the window, Mario can get his shoes within a hair of Rory’s corner. He even gets there in the right action. Watch what happens as soon as the road bends.",
+    "need": "The trick is to start braking on the flat stretch. Wait until the slope and the game chooses a slide first.",
+    "found": "Follow Kieran’s opening through sample 479. Press B with the stick at (−86, 60) on 480. Keep the stick there through 501, releasing B. Walk with (−110, 127) on 502 and tap C-up with the stick centered on 503. Let go of C-up. Both A histories reach the pair on 546 at +71.400.",
+    "gap": "One quarter of the next movement covers at most about 18 units. Even the sideways gap alone is nearly 24. Mario continues downhill.",
+    "talk": "I’d put the two replays side by side at the second contact. The first one looks so good that it’s easy to stop watching a frame too soon.",
+    "refs": [
+      "instrumentation/fast-reset/rory-downhill.md",
+      "docs/rory-pin.md"
+    ],
+    "moves": [
+      "rorydown",
+      "diveair",
+      "brakeb"
+    ],
+    "links": [
+      [
+        "rory",
+        "reachable",
+        "The rollout reaches both walls once. The repeating charge is still missing."
+      ],
+      [
+        "landing",
+        "open",
+        "B can launch a slow slide here. A fast landing still needs an approach."
+      ]
+    ]
+  },
+  {
+    "id": "rory",
+    "title": "Rory’s guardrail pin",
+    "author": "Kit",
+    "group": "charge",
+    "verdict": "reachable",
+    "intro": "For five seconds Mario barely moves. His speed keeps climbing. Rory Coughlan’s recording shows how two pieces of rail can hold him in place while the slope does the work.",
+    "need": "At the downhill end of floor 1541, drive toward decreasing X and Z. In the supplied line Mario is already braking, facing −24075. Hold C-up with the stick centered. Walls 894 and 1050 push him back four times per update.",
+    "found": "The normal downhill replay touches the pair at +71.400. Floor 982 brings him within 0.02 units at +281.884, heading uphill in deceleration. A separate prepared start at +288 and yaw −24368 brakes for 151 updates, then B with (−127, −12) launches a winning slide at +301.060.",
+    "gap": "The fast charge still needs a way in. Facing backward and reversing speed holds the corner, but changes the slide on release. The tested releases lose the turning action.",
+    "talk": "I’d treat +295.8 as Rory’s entrance speed. His timing is so precise that a change of 0.000031 can decide one collision. Moving the starting point changes the threshold.",
+    "refs": [
+      "docs/rory-pin.md",
+      "instrumentation/fast-reset/rory-access.md",
+      "instrumentation/fast-reset/rory-brake.md",
+      "instrumentation/fast-reset/rory_pin.py"
+    ],
+    "moves": [
+      "rorypin",
+      "rorydown",
+      "brakeb",
+      "buttair"
+    ],
+    "links": [
+      [
+        "flight",
+        "conditional",
+        "With braking already set up, press B to leave the guardrail in an airborne butt slide."
+      ],
+      [
+        "landing",
+        "open",
+        "A separate line skips the charge by approaching the same corner from above."
+      ]
+    ]
+  },
+  {
+    "id": "landing",
+    "title": "A landing that skips the charge",
+    "author": "Kit",
+    "group": "approach",
+    "verdict": "conditional",
+    "intro": "Mario touches down for a single update. That is long enough for the slope to put him in the exact slide he needs. The long wait at Rory’s guardrail disappears.",
+    "need": "The working comparison begins in freefall above 1541 at (2199.199, −1863, −2095.079), forward speed +306.581, vertical speed −20 and facing −24368. These are coordinates to aim for. They are only one example.",
+    "found": "He lands at +307.181. The next stick, (−43, −115) with this camera, sends him out at +301.118. No B or C-up is needed. Seven of 289 prepared starting positions collect with those same raw inputs. Adjust the sticks for the camera and 63 collect.",
+    "gap": "Backing up the flight in a straight line puts Mario over empty space east of the slide. We still need a controller route into the air here.",
+    "talk": "Those seven and 63 are two ways of playing the same grid. They tell me when to try adjusting the camera. They don’t tell me how likely this is in a run.",
+    "refs": [
+      "docs/rory-pin.md",
+      "instrumentation/fast-reset/rory_landing.py"
+    ],
+    "moves": [
+      "roryland",
+      "aircontrol",
+      "first"
+    ],
+    "links": [
+      [
+        "flight",
+        "conditional",
+        "The automatic slide carries the landing speed off the rail and into the long turn."
+      ]
+    ]
+  },
+  {
+    "id": "flight",
+    "title": "The bounce across the slide",
+    "author": "Kit",
+    "group": "finish",
+    "verdict": "conditional",
+    "intro": "The crucial A input happens before Mario enters the level. It pays off much later, when he bounces on the far side of the course.",
+    "need": "Keep A held from before the window warp. The first descending contact in airborne butt slide must allow a bounce. After 30 updates, the gap above the current floor must exceed 500 for this switch to freefall.",
+    "found": "On floor 1585 the bounce sends Mario up at +37.5. One update later he still has +33.5 with A held, versus +9.375 with A up. In Rory’s line he clears the height test by about 0.35 and can ground pound on 220.",
+    "gap": "The edited movie registers a fresh A on startup. A control replay with A already held matches through the pickup. Neither establishes that the flight can be reached from the window.",
+    "talk": "The most telling number here may be 386. That’s how much lower Mario is by sample 211 if you take A away. By then he’s lost the chance to press Z in freefall.",
+    "refs": [
+      "docs/rory-pin.md",
+      "docs/air-butt-access.md",
+      "instrumentation/fast-reset/rory_pin.py"
+    ],
+    "moves": [
+      "buttair",
+      "carrya",
+      "bounce"
+    ],
+    "links": [
+      [
+        "box",
+        "conditional",
+        "The prepared flight reaches freefall, then Z breaks the box on sample 224."
+      ],
+      [
+        "star",
+        "conditional",
+        "The spawned star is collected on sample 336 in Rory’s JP setup."
+      ]
+    ]
+  },
+  {
+    "id": "box",
+    "title": "The yellow box",
+    "author": "Kit",
+    "group": "finish",
+    "verdict": "conditional",
+    "intro": "Breaking the box and taking its star are two different jobs. Even a hit from below can do the first and leave Mario stranded beneath the second.",
+    "need": "The box sits at (−6385, −4200, 5770). Its active lower edge is 274 units above the platform. Check the attack the game actually registers when Mario reaches it. A fast slide by itself is not an eligible hit.",
+    "found": "Rory’s recorded ground pound breaks it. So do two prepared freefalls starting a single unit apart. Only the higher of those two puts Mario in range when the star appears.",
+    "gap": "No continuous controller replay here starts at the normal window and ends with the box’s own star. Even a complete exclusion of T11 would leave other approaches.",
+    "talk": "If someone reports a broken box, the first detail I’d ask for is the height when the star becomes collectible. A screenshot of the break leaves that out.",
+    "refs": [
+      "README.md",
+      "docs/yaw-costs.md",
+      "docs/rory-pin.md"
+    ],
+    "moves": [
+      "attack",
+      "onez",
+      "twoz"
+    ],
+    "links": [
+      [
+        "star",
+        "conditional",
+        "Prepared pickups verify the object created by this box. The full route from entry is open."
+      ],
+      [
+        "rebound",
+        "open",
+        "Once the box is gone, a slide-kick rebound could supply extra height."
+      ]
+    ]
+  },
+  {
+    "id": "star",
+    "title": "The box star",
+    "author": "Kit",
+    "group": "finish",
+    "verdict": "conditional",
+    "intro": "The slide can award two stars. A fast finish earns the timer star. This investigation counts only the one that comes out of the yellow box.",
+    "need": "Follow the new star back to its parent box. Verify that Mario touches that very object after it becomes collectible. For the settled star and standard hitbox, horizontal separation must be below 117 and Mario’s feet between Y −4325 and −4115.",
+    "found": "The one-pound setup uses the box’s own star on tick 157. The two-pound setup succeeds on 181. In Rory’s JP recording the count rises from eight to nine on sample 336. These clocks start at different places.",
+    "gap": "One uninterrupted replay from ordinary PSS entry with a documented A history would answer the gameplay question. The proof of impossibility would have to cover alternative finishes too.",
+    "talk": "A star counter is a useful clue. The decisive detail is which object Mario used. I’d keep both in the record of any new run.",
+    "refs": [
+      "README.md",
+      "docs/rory-pin.md",
+      "docs/t11-routes.md"
+    ],
+    "moves": [
+      "attack",
+      "onez",
+      "twoz"
+    ],
+    "links": []
+  },
+  {
+    "id": "onez",
+    "title": "One ground pound beside the box",
+    "author": "Kit",
+    "group": "finish",
+    "verdict": "conditional",
+    "intro": "Move Mario down by a single unit. He still breaks the box, yet the star hangs just out of reach. In this comparison the difference comes down to when the game pauses him.",
+    "need": "In the Japanese test Mario starts in freefall 85 units east of the box center. His feet are 60 units above the platform. He is dropping at 16 with no horizontal motion. Press Z once.",
+    "found": "The startup lifts him. The star’s appearance holds him in place long enough for collection on tick 157. Start at 59 units instead and the break comes one update later. Mario has already fallen by the time he can collect.",
+    "gap": "This is a timing comparison at one position. Getting into freefall here with the right height and speed is still open.",
+    "talk": "I’d keep near misses even if they fall short of 60. Changing the horizontal offset could change when the box breaks, too.",
+    "refs": [
+      "README.md",
+      "verify.py"
+    ],
+    "moves": [
+      "onez",
+      "attack"
+    ],
+    "links": [
+      [
+        "box",
+        "conditional",
+        "Both heights in the recorded comparison break the box."
+      ],
+      [
+        "star",
+        "conditional",
+        "The higher start gives a verified pickup."
+      ]
+    ]
+  },
+  {
+    "id": "twoz",
+    "title": "A second pound from the box top",
+    "author": "Kit",
+    "group": "finish",
+    "verdict": "conditional",
+    "intro": "For a moment the box is solid enough to stand on. The winning input uses the instant Mario loses that support.",
+    "need": "Start centered above the box at Y −3950 and descend at 16. Ground pound onto the top at Y −4096. On tick 62 press Z again as the support goes away.",
+    "found": "The first pound breaks the box. The second keeps Mario high enough to collect the star on tick 181. Centering the stick and waiting lets him drop away.",
+    "gap": "A straight descent above the room runs into the roof. We need a way in from the side, or another source of height inside.",
+    "talk": "For a new flight I’d log which side of the roof Mario passes. A high number on the speed display can hide a very ordinary ceiling problem.",
+    "refs": [
+      "README.md",
+      "verify.py"
+    ],
+    "moves": [
+      "twoz",
+      "attack"
+    ],
+    "links": [
+      [
+        "box",
+        "conditional",
+        "The first pound lands on the intact top."
+      ],
+      [
+        "star",
+        "conditional",
+        "The second pound catches the spawned star."
+      ]
+    ]
+  },
+  {
+    "id": "rollout",
+    "title": "The finish platform",
+    "author": "Kit",
+    "group": "finish",
+    "verdict": "reachable",
+    "intro": "At the bottom of the slide Mario can roll out of a dive and reach high enough to touch the box. The star floats a little higher.",
+    "need": "From level ground B starts a recovery with upward speed 30. The eight rising movements add up to 128 units. With the full standing hitbox Mario can reach 288 above the floor.",
+    "found": "The bottom of the settled star is 319 above the platform. That leaves a gap of 31 even though the box starts 14 below the top of this reach.",
+    "gap": "Rollout and jump kick cannot go directly into ground pound. The height calculation covers the ordinary flat recovery. An edge or a change of action would need its own check.",
+    "talk": "That gap of 31 is small enough to tempt me into counting a kick twice. It’s worth checking which actions the game lets us link before doing the arithmetic.",
+    "refs": [
+      "README.md",
+      "docs/t11-routes.md"
+    ],
+    "moves": [
+      "diveair",
+      "kick",
+      "stored"
+    ],
+    "links": [
+      [
+        "box",
+        "open",
+        "A rising hit has enough reach in principle. The break and pickup still need the right timing."
+      ],
+      [
+        "stored",
+        "open",
+        "Can an edge preserve upward speed long enough to switch to freefall?"
+      ],
+      [
+        "star",
+        "restricted",
+        "The standard flat rollout falls 31 units short of the settled star."
+      ]
+    ]
+  },
+  {
+    "id": "stored",
+    "title": "The platform lip",
+    "author": "Kit",
+    "group": "finish",
+    "verdict": "open",
+    "intro": "A rising landing can leave some upward speed in memory. The question is whether Mario can spend it after he walks off the edge.",
+    "need": "The proposed sequence uses a walking punch at a drop, then freefall and Z. With +26 vertical speed an unobstructed arc reaches at least 60 units above launch during air updates three through eleven.",
+    "found": "The nearest lip is 319 units from the box center. Getting within the settled star’s horizontal reach would require over 202 units inward. That leaves very little time to turn.",
+    "gap": "There is no replay joining the storage, the release and the inward motion in this room.",
+    "talk": "I’d first check where the punch actually leaves the ground. The shortest line to the box points back across the very platform we just walked off.",
+    "refs": [
+      "README.md"
+    ],
+    "moves": [
+      "stored",
+      "punch",
+      "onez"
+    ],
+    "links": [
+      [
+        "onez",
+        "open",
+        "Releasing upward motion might bring Mario within ground-pound range."
+      ]
+    ]
+  },
+  {
+    "id": "rebound",
+    "title": "A slide kick after the break",
+    "author": "Kit",
+    "group": "finish",
+    "verdict": "open",
+    "intro": "Could Mario break the box first and come back for the star? One possibility depends on how fast he hits the ground during a slide kick.",
+    "need": "A first bounce can turn half the downward velocity into lift. The calculation assumes a clear rise and a full-height pickup hitbox.",
+    "found": "Landing at −48 after gravity gives 156 units of rise, three short. At −50 the rise would be 169, ten to spare. The ordinary edge supplies only a 103-unit drop.",
+    "gap": "We have no route into that deeper descent with the right action, or back into the star’s horizontal range.",
+    "talk": "The attractive part is the extra ten units. The part I’d measure first is the drop that has to come before them.",
+    "refs": [
+      "README.md"
+    ],
+    "moves": [
+      "postkick",
+      "slidekick"
+    ],
+    "links": [
+      [
+        "star",
+        "open",
+        "A sufficiently high rebound could reach the already exposed star."
+      ]
+    ]
+  },
+  {
+    "id": "f1481",
+    "title": "The drop from floor 1481",
+    "author": "Kit",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "The speed display reads +306.864. For an instant it looks like Mario has exactly what he needs. Look up and the rail is hundreds of units above him.",
+    "need": "The comparison is with the launch by nim’s T11. To make that approach useful, keep the height as well as the speed and move toward the overlap.",
+    "found": "A controller replay from 982 clears the camera restrictions on the first air input. The two A histories agree. But the departure is 331.612 units below the reference and points away.",
+    "gap": "Of 48,799 modeled drops, the 429 with speed magnitude at least 306 were all below Y −2699. The sample covers only the tested departures.",
+    "talk": "I’d sort this search by height before looking at speed. A fast dot below the road can look like a perfect hit on a map.",
+    "refs": [
+      "instrumentation/fast-reset/target-falls.md"
+    ],
+    "moves": [
+      "drop",
+      "aircontrol"
+    ],
+    "links": [
+      [
+        "t11",
+        "open",
+        "The observed fast departure passes below T11. A higher one remains open."
+      ]
+    ]
+  },
+  {
+    "id": "earlyair",
+    "title": "The descent from 1173 and 1174",
+    "author": "Kit",
+    "group": "return",
+    "verdict": "conditional",
+    "intro": "Landing on the right railing poses a second question. Which way will Mario go when his shoes touch it?",
+    "need": "Try an earlier fall toward the top of 1033. The useful return runs west, toward decreasing X.",
+    "found": "From supplied starts at 1173 and 1174, Mario arrives at +309.600 going east. A higher test from 1268 lands at +330.850 but only 8.119 of that goes west.",
+    "gap": "For the two recorded controller drops, changing the first air stick across 262,144 comparisons leaves Mario over the death plane. Earlier changes and different landing times remain open.",
+    "talk": "I’d mark the landing with an arrow showing direction. The two fastest examples would immediately stop looking like the best candidates.",
+    "refs": [
+      "instrumentation/fast-reset/early-1033.md",
+      "docs/t11-routes.md"
+    ],
+    "moves": [
+      "aircontrol",
+      "recover"
+    ],
+    "links": [
+      [
+        "rail1033",
+        "conditional",
+        "The prepared descent reaches the rail heading the wrong way."
+      ]
+    ]
+  },
+  {
+    "id": "w1034",
+    "title": "The inner rail at 1034",
+    "author": "Kit",
+    "group": "return",
+    "verdict": "conditional",
+    "intro": "The outside wall at T11 has more than one partner. Which inner face joins it matters when reading a speed limit.",
+    "need": "For this route the upper wall check must catch 903 and 1034 together. A clean direct start on 1510 and an exit at X of at least 919 are extra conditions in one proof.",
+    "found": "A prepared flight from the 1042 line works via 1034 at +329.102448. Another via 1038 works for a different recorded speed, +325.783966. Both figures belong to the approach.",
+    "gap": "The exclusion between +306 and +329.098 for the specified 1042 family relies on 1034. Applying it to the other face would discard a working example.",
+    "talk": "Put the wall numbers beside every quoted speed. The distinction between 1034 and 1038 matters more here than the last decimal place.",
+    "refs": [
+      "docs/t11-routes.md",
+      "docs/t11-minimum.md",
+      "docs/transport-1042.md"
+    ],
+    "moves": [
+      "pair",
+      "decelmin"
+    ],
+    "links": [
+      [
+        "t11",
+        "conditional",
+        "The 903 and 1034 contact is one prepared T11 entry."
+      ]
+    ]
+  }
+]

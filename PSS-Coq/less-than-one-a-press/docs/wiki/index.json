@@ -1,0 +1,387 @@
+{
+  "parts": [
+    "pip.json",
+    "scout.json",
+    "jules.json",
+    "kit.json"
+  ],
+  "groups": {
+    "start": "Entrance",
+    "charge": "Speed building",
+    "approach": "Approaches",
+    "return": "T11 return",
+    "finish": "Box & star"
+  },
+  "people": {
+    "Kit": [
+      "Reporter",
+      "A field report on what happened, who found it and the small details that changed the outcome."
+    ],
+    "Pip": [
+      "Replay coach",
+      "Watch the stick, follow the inputs and look at what changes on the very next frame."
+    ],
+    "Scout": [
+      "Route explorer",
+      "An informal speedrunner’s notebook. Odd detours, promising misses and questions worth testing."
+    ],
+    "Jules": [
+      "Technical reviewer",
+      "A second look at the assumptions behind the numbers. Which claim survives the next test?"
+    ],
+    "Tess": [
+      "Mathematician",
+      "One example at a time, with the limits of each theorem spelled out."
+    ]
+  },
+  "connections": [
+    [
+      "chute",
+      "w1136",
+      "reachable",
+      "The west-side line reaches 1136. A useful second turn is still missing."
+    ],
+    [
+      "charge982",
+      "f1481",
+      "reachable",
+      "A fast controller line leaves the road underneath the target."
+    ],
+    [
+      "charge982",
+      "rory",
+      "reachable",
+      "The camera change reaches the pair once, moving uphill in deceleration."
+    ],
+    [
+      "entry",
+      "rollout",
+      "reachable",
+      "A normal downhill run brings Mario to the platform. The rollout has a height limit here."
+    ],
+    [
+      "upper",
+      "landing",
+      "open",
+      "The working descent starts above 1541. No input history delivers it yet."
+    ],
+    [
+      "w1042",
+      "w1034",
+      "conditional",
+      "A supplied fast departure leads to the 1034 version of T11."
+    ],
+    [
+      "w1038",
+      "rail1176",
+      "reachable",
+      "One controller approach from 1192 can use Z to recover here."
+    ],
+    [
+      "w1038",
+      "w1177",
+      "open",
+      "Could a turn on the road side avoid the drop at 1177? This is a search question."
+    ],
+    [
+      "w1038",
+      "f1515",
+      "open",
+      "An approach through the neighbouring floor would need a different entry."
+    ],
+    [
+      "w1192",
+      "earlyair",
+      "open",
+      "Could an earlier departure deliver the approach to 1033?"
+    ],
+    [
+      "upper",
+      "under",
+      "open",
+      "A rising contact from below needs a launch that has yet to be found."
+    ],
+    [
+      "chute",
+      "w888",
+      "restricted",
+      "The studied ground route toward 1044 meets the rail."
+    ],
+    [
+      "w888",
+      "w1181",
+      "open",
+      "The proposed alternative would have to clear the next rail in the air."
+    ],
+    [
+      "rail1033",
+      "flight",
+      "conditional",
+      "Prepared returns can carry speed through the bounce. The Z recovery loses it."
+    ],
+    [
+      "rollout",
+      "twoz",
+      "open",
+      "An approach into the room from above is still needed."
+    ],
+    [
+      "rollout",
+      "onez",
+      "open",
+      "A recovery close to the box would have to turn into freefall before Z."
+    ],
+    [
+      "charge982",
+      "chuteair",
+      "open",
+      "The high-speed air transition needs a way to reach the launch corner."
+    ]
+  ],
+  "notes": [
+    [
+      "rory",
+      "Pip",
+      "Pause on the landing and look for a single pair of wall pushes. Can you get the same pair again a quarter-step later? At +71.4 Mario runs out of reach before he can catch the short end of the rail."
+    ],
+    [
+      "landing",
+      "Jules",
+      "I’d log the height above the road one update before touchdown. In the working run Mario has just 2.218 units to spare. An earlier landing could spend the one fast slide update before he reaches the edge."
+    ],
+    [
+      "rail1033",
+      "Scout",
+      "That Z press is a great way to get onto the rail. I’d keep the run going all the way under the box, though. Seeing the 114-unit gap tells us exactly what the next idea has to fix."
+    ],
+    [
+      "w1186",
+      "Kit",
+      "Has anyone kept about 333 speed while already going uphill toward decreasing X? An old replay’s action and heading at that instant could tell us which turn to study."
+    ],
+    [
+      "w1191",
+      "Tess",
+      "Take the two-turn answer −7329 and add one. It looks like a tiny correction, but that one step moves Mario into the next group of directions the game looks up. I’d ask which action can supply it before I add another wall."
+    ]
+  ],
+  "proofs": [],
+  "routes": [
+    [
+      "The final turn",
+      [
+        "w1189",
+        "t11",
+        "rail1033"
+      ],
+      "The even and odd headings each have successful preparations. The controller still needs the right entry angle."
+    ],
+    [
+      "Short returns",
+      [
+        "w1007",
+        "w1190",
+        "w1189"
+      ],
+      "The shorter path has to reach the right side of the road soon enough."
+    ],
+    [
+      "Eight turns via 1183",
+      [
+        "w1050",
+        "w890",
+        "w1048",
+        "w1183",
+        "w1044",
+        "w1186",
+        "w1041",
+        "w1189",
+        "t11"
+      ],
+      "Kieran’s setup gives a complete example from supplied motion. The first return across the road is still missing."
+    ],
+    [
+      "Eight turns via 1185",
+      [
+        "w1050",
+        "w890",
+        "w1048",
+        "w1185",
+        "w1044",
+        "w1186",
+        "w1041",
+        "w1189"
+      ],
+      "The lower-speed variant changes the fourth wall. Check which road crossings still fit."
+    ],
+    [
+      "Join at 1185",
+      [
+        "w1185",
+        "w1044"
+      ],
+      "The tested rear bend uses too much travel for this start."
+    ],
+    [
+      "Join at 1044 or 1186",
+      [
+        "w888",
+        "w1181",
+        "w1044",
+        "w1186"
+      ],
+      "Two rails complicate the direct return. Reaching a position leaves the heading to explain."
+    ],
+    [
+      "Join at 1041",
+      [
+        "w1008",
+        "f1512",
+        "w1041",
+        "w1189"
+      ],
+      "One 1512 arrival is short by 10.028 speed and needs a 90.64° turn."
+    ],
+    [
+      "Directly from 1042",
+      [
+        "w1042",
+        "w1189",
+        "w1034",
+        "w1038"
+      ],
+      "The two inner faces have different evidence. A bound for one cannot settle both."
+    ],
+    [
+      "Change action after 1042",
+      [
+        "w1042",
+        "w1190",
+        "t11"
+      ],
+      "A promising position still needs a way to alter both speed and direction."
+    ],
+    [
+      "The 1192 bypass",
+      [
+        "w1001",
+        "w1192",
+        "w1038",
+        "w1191"
+      ],
+      "Find a westward turn late enough to arrive on the useful side of the rail."
+    ],
+    [
+      "The direct corner",
+      [
+        "f1510",
+        "f1511",
+        "f1515",
+        "t11"
+      ],
+      "The sharp direct launch bound depends on clearance, floor and wall correction."
+    ],
+    [
+      "Steer in a slide",
+      [
+        "lip",
+        "w1136",
+        "w1177",
+        "chuteair"
+      ],
+      "Leaving the road on the first slide update can preserve speed. The landing is the hard part."
+    ],
+    [
+      "Other drops and recoveries",
+      [
+        "f1481",
+        "earlyair",
+        "rail1176",
+        "rail1033"
+      ],
+      "Height and travel direction decide whether a nearby landing helps."
+    ],
+    [
+      "The 1018 bend",
+      [
+        "w1018",
+        "w1010",
+        "w1027",
+        "w1031"
+      ],
+      "The angle of a glancing contact decides whether the wall turns Mario at all."
+    ],
+    [
+      "Rory’s pin",
+      [
+        "entry",
+        "downhill",
+        "rory",
+        "flight",
+        "box",
+        "star"
+      ],
+      "Both walls are reachable in braking. Holding them at the winning speed is the missing step."
+    ],
+    [
+      "Skip the pin",
+      [
+        "upper",
+        "landing",
+        "flight",
+        "box",
+        "star"
+      ],
+      "A prepared landing skips the charge. Follow the approach backward and the road runs out."
+    ],
+    [
+      "The finish room",
+      [
+        "rollout",
+        "stored",
+        "onez",
+        "twoz",
+        "box",
+        "rebound",
+        "star"
+      ],
+      "Consider a direct finish even if every T11 approach fails. The two Z setups are alternatives."
+    ]
+  ],
+  "related": {
+    "entry": [
+      "fixed",
+      "idle",
+      "crawl"
+    ],
+    "f868": [
+      "steep"
+    ],
+    "rear": [
+      "delay",
+      "earlywalk",
+      "dive",
+      "paired",
+      "crouch",
+      "landb"
+    ],
+    "west": [
+      "crouchb",
+      "westgap"
+    ],
+    "lip": [
+      "kickslide"
+    ],
+    "w698": [
+      "pin"
+    ],
+    "ledge": [
+      "ledgeflip"
+    ],
+    "w1136": [
+      "westair",
+      "airwall",
+      "slidewall"
+    ]
+  }
+}

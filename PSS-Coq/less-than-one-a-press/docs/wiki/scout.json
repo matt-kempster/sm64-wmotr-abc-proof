@@ -1,0 +1,1175 @@
+[
+  {
+    "id": "w1008",
+    "title": "The fork at wall 1008",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Want to see how much a landing can matter? Two runs keep exactly the same speed and facing for dozens of updates. One ends up at wall 1007. The other gets 1008.",
+    "need": "For the quick return through 1041, the important number is how many moves Mario has left before he runs out of speed.",
+    "found": "A neutral landing on the floor 982 route shifts Mario by 75 units. That’s enough to pick a different wall even with the same final C-up input. Both A histories work.",
+    "gap": "At one fast departure from 1008, Mario has 17 moves to match the planned speed. Trying every facing with neutral input took at least 20. Earlier arrivals are still in play.",
+    "talk": "I’d keep both landings in the search. If we only save the faster one, we throw away a tie that actually changes the route.",
+    "refs": [
+      "docs/t11-routes.md",
+      "docs/neutral-position.md",
+      "instrumentation/skip-1008/README.md"
+    ],
+    "moves": [
+      "neutral",
+      "lock",
+      "reflection"
+    ],
+    "links": [
+      [
+        "w1198",
+        "reachable",
+        "The controller return through 1198 and 1188 goes on to hit 1045."
+      ],
+      [
+        "w1205",
+        "reachable",
+        "Mario can reach 1205 at +300.784 but then comes right back here."
+      ],
+      [
+        "w1041",
+        "restricted",
+        "The fixed −333.127 departure misses the 17-move budget under neutral coasting."
+      ]
+    ]
+  },
+  {
+    "id": "w997",
+    "title": "The near-perfect miss at 997",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "The replay comes within five thousandths of a unit of the desired exit. If you just looked at Mario’s feet, you’d think we had it.",
+    "need": "One prepared run comes in at +340.777 with facing +8472. For this shortcut he needs to leave on a line that catches 1205 before the next bend.",
+    "found": "The close controller run leaves at −307.555 and facing +2322. Mario hits 1195 instead. The fastest incoming turn in a separate search was +320.884.",
+    "gap": "None of the 284,561 retained candidates supplied that fast arrival. Even the prepared route still needs a later change of facing at 1041.",
+    "talk": "I’d watch which wall Mario hits next. The distance at 997 makes this attempt look way better than it plays.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/to997.md",
+      "instrumentation/fast-reset/after1191.md",
+      "instrumentation/fast-reset/walk1205.md"
+    ],
+    "moves": [
+      "walk",
+      "lock",
+      "reflection"
+    ],
+    "links": [
+      [
+        "w1205",
+        "conditional",
+        "A prepared arrival at +340.777 turns through 1205."
+      ],
+      [
+        "w1014",
+        "reachable",
+        "The controller takes 1195 instead and continues to 1014."
+      ],
+      [
+        "w1198",
+        "reachable",
+        "A different approach uses 1198 on the way to 1191."
+      ],
+      [
+        "w1194",
+        "reachable",
+        "The +606 chute departure turns from 997 to 1194."
+      ]
+    ]
+  },
+  {
+    "id": "w1136",
+    "title": "Three exits from 1136",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "The tempting idea here was to turn a little farther at the chute and slip past two rails. We got past both. Then the next rail caught Mario.",
+    "need": "For the short way around, make 1009 the next real turn. A wall can push Mario sideways without turning him, so count changes in travel as well as touches.",
+    "found": "With a +1098 heading at the chute, 1063 and 1064 both push Mario but leave his facing alone. He turns on 1062 one update later. A different +604 approach actually reaches 1009.",
+    "gap": "Those walks start in different places. The small angle difference between them doesn’t tell us whether we can swap one continuation into the other.",
+    "talk": "I’d keep the +604 line as a control. Once 1009 appears in the replay, check where Mario leaves 1200 before celebrating.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/position1136.md",
+      "instrumentation/fast-reset/detour1062.md"
+    ],
+    "moves": [
+      "walk",
+      "glance",
+      "reflection"
+    ],
+    "links": [
+      [
+        "w1062",
+        "reachable",
+        "A +1098 approach squeezes past 1063 and 1064 to turn on 1062."
+      ],
+      [
+        "w1009",
+        "reachable",
+        "The +604 walk sends Mario through 1009 to 1200."
+      ],
+      [
+        "w997",
+        "reachable",
+        "Changing the earlier walk can select 997 instead."
+      ]
+    ]
+  },
+  {
+    "id": "w1062",
+    "title": "The long way around 1062",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "This detour is good at getting Mario close to the exit we want. It’s also pretty good at spending his speed along the way.",
+    "need": "Check the speed and facing at 1189 after the detour. Matching the spot on the rail only helps if he can still cross the gap to T11.",
+    "found": "The +1114 walk takes nine turns, starting with 1136 and 1062. It ends up just 10.651 horizontal units from the reference exit at +281.084, facing −8228.",
+    "gap": "A shorter walk through 997 saves time but finishes 431 units from the reference. Neither run enters the overlap at T11.",
+    "talk": "What happens if we score the detour halfway through, at 1192? I’d like to know whether we’ve already spent too much speed by then.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/detour1062.md",
+      "instrumentation/fast-reset/position1136.md"
+    ],
+    "moves": [
+      "walk",
+      "reflection"
+    ],
+    "links": [
+      [
+        "w1192",
+        "reachable",
+        "The 1062 detour takes 1211 and 1054 before reaching 1192."
+      ],
+      [
+        "w1189",
+        "reachable",
+        "The nine-turn return reaches 1189 at +281.084 but misses T11."
+      ]
+    ]
+  },
+  {
+    "id": "w1009",
+    "title": "One stick tick after 1009",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Here’s a controller comparison you can try. Move the stick one unit on the C-up input and watch where Mario goes after 1009.",
+    "need": "Use the same lead-in through sample 3625 for both tries. The deciding stick comes on 3626, well before the wall comes into view.",
+    "found": "With the recorded setup, (−73, −122) gives 1203 and then 1193. Change that to (−72, −122) and Mario goes to 1205 and 1014. This works with A held or released.",
+    "gap": "The 1205 branch hits 1202 next. The tempting shorter finish needs a turn on 1201 instead. Another path through 1200 does reach 1193 but misses T11.",
+    "talk": "I’d save the two input files side by side. This is a great reminder to test both neighbors of a promising stick value.",
+    "refs": [
+      "docs/t11-routes.md",
+      "docs/bend1200.md",
+      "instrumentation/fast-reset/detour1062.md"
+    ],
+    "moves": [
+      "walk",
+      "cturn",
+      "lock"
+    ],
+    "links": [
+      [
+        "w1200",
+        "reachable",
+        "The short route from 1136 uses 1009 to reach 1200."
+      ],
+      [
+        "w1205",
+        "reachable",
+        "One extra unit of stick X selects the turn to 1205."
+      ],
+      [
+        "w1193",
+        "reachable",
+        "The 1203 branch reaches 1193 at −303.884."
+      ]
+    ]
+  },
+  {
+    "id": "w1200",
+    "title": "A faster way into 1200",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "The surprise at 1200 is that arriving earlier and faster can actually make the next stretch longer.",
+    "need": "For the quick trip to 1193, Mario needs to leave 1200 pointed across the right part of the road. The usual line leaves at +326.692 and facing +21564.",
+    "found": "Going through 1015 gets him there one update earlier at +327.314. His facing changes to +13648. Now he takes 1018 and 1199, eventually reaching 1189 at +300.314.",
+    "gap": "A manually chosen facing inserts a turn on 1027 between 1200 and 1193. Neither batch of unassisted starts in the ground calculation found that extra turn.",
+    "talk": "I’d time the run to 1193 as well as 1200. A faster split on the first wall can hide a huge detour.",
+    "refs": [
+      "docs/t11-routes.md",
+      "docs/bend1200.md",
+      "docs/joint-landing.md"
+    ],
+    "moves": [
+      "cturn",
+      "earlycu",
+      "reflection"
+    ],
+    "links": [
+      [
+        "w1193",
+        "reachable",
+        "The standard 1009 approach makes the short trip to 1193."
+      ],
+      [
+        "w1018",
+        "reachable",
+        "Routing through 1015 changes the exit so the next turn is 1018."
+      ],
+      [
+        "w1027",
+        "conditional",
+        "Supplying facing +11397 after sample 3666 adds the turn on 1027."
+      ],
+      [
+        "w1192",
+        "reachable",
+        "The +604 walk from the chute skips 1193 and reaches 1192."
+      ]
+    ]
+  },
+  {
+    "id": "w1193",
+    "title": "Fast enough at 1193?",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Watch the wall number on the next bounce. This run keeps enough speed to look exciting and spends it on 1188, one wall away from the target.",
+    "need": "One known finish uses +312.692 at 1189 with facing −14033. The position along that wall matters too.",
+    "found": "With the controller alone Mario can take 1193 at −320.384 and leave 1188 at +314.384. Another try makes 1188 at almost exactly the speed of the reference.",
+    "gap": "In the second run, supplying a turn to −7617 puts him on 1189 with the desired speed and facing. He’s still 91.959 units from the working spot and runs into 1037.",
+    "talk": "Since even the borrowed turn lands short, I’d adjust where we hit 1193 before trying more late stick changes.",
+    "refs": [
+      "docs/t11-routes.md",
+      "docs/joint-landing.md",
+      "docs/bend1200.md"
+    ],
+    "moves": [
+      "earlycu",
+      "neutral",
+      "reflection"
+    ],
+    "links": [
+      [
+        "w1188",
+        "reachable",
+        "Keeping 1193 can deliver +314.384 at 1188."
+      ],
+      [
+        "w1189",
+        "conditional",
+        "A supplied facing gets the reference speed at 1189 but misses the exit position."
+      ],
+      [
+        "w1038",
+        "reachable",
+        "The shorter return through 997 goes from 1193 to 1038."
+      ]
+    ]
+  },
+  {
+    "id": "w1188",
+    "title": "The turn that arrives one wall early",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Mario turns on 1188 fast enough to tempt us into chasing the same line again. There’s another use for this turn. It sets up a possible return through 1041.",
+    "need": "Follow him for two more updates. We want the point on floor 1512 where a later bounce can send him back to 1189.",
+    "found": "On the controller route through 1136, 1009, 1200 and 1193, Mario gets to that point at +310.615. It works with either A history.",
+    "gap": "The star pickup from that position uses an extra 10.028 speed and a turn of about 91 degrees supplied by the tester. Normal controls haven’t done that.",
+    "talk": "I’m curious how wide the approach is. The successful ending has some leeway on 1041, so I’d keep nearby 1512 positions too.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/exit1041.md",
+      "docs/joint-landing.md"
+    ],
+    "moves": [
+      "lock",
+      "focus",
+      "reflection"
+    ],
+    "links": [
+      [
+        "f1512",
+        "reachable",
+        "Two updates after 1188, Mario reaches the location used for the prepared finish."
+      ],
+      [
+        "w1037",
+        "reachable",
+        "Another controller route goes by 1037 on its way to 1191."
+      ]
+    ]
+  },
+  {
+    "id": "w1018",
+    "title": "A brush or a bounce on 1018?",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Watch Mario after he brushes wall 1019. He touches 1018, 1010 and 1022 in three straight updates. It looks busy, but those touches don’t give us the turn we wanted.",
+    "need": "A useful bounce here would change Mario’s direction early enough to cut across the bend. A side push alone won’t do that.",
+    "found": "Rocq rules out an ordinary reflection here after the specified two turns through 1139 or 1140 and 1000 or 1002, with the checked starting angles. Change the approach to 1007 and 1203 and the controller actually turns Mario on 1018 at −307.384.",
+    "gap": "That new route spends more time going around the bend and reaches 1031 below 300 in speed magnitude.",
+    "talk": "I’d count the updates before the turn. We’ve shown we can make it happen. Can we afford it?",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/inner-bend.md",
+      "instrumentation/fast-reset/second-turn.md"
+    ],
+    "moves": [
+      "glance",
+      "lock",
+      "reflection"
+    ],
+    "links": [
+      [
+        "w1010",
+        "reachable",
+        "The quick brush on 1018 is followed by another glance on 1010."
+      ],
+      [
+        "w1031",
+        "reachable",
+        "After a real turn on 1018, Mario goes via 1197 to 1031."
+      ]
+    ]
+  },
+  {
+    "id": "w1010",
+    "title": "The inside of the bend at 1010",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Try moving the C-up stick one tick left on this stretch. With (−21, −127), Mario brushes the bend. With (−22, −127), he winds up in freefall near 1199.",
+    "need": "To get a real change of direction on 1010, we’ve had to change the earlier turns. The quick 1140 and 1000 approach only skims the wall.",
+    "found": "Going through 1007 and 1203 gets a genuine controller bounce at +308.884 on sample 3680. Mario reaches 1197 four updates later at −304.884.",
+    "gap": "The faster glancing route goes on to 1193. The tested ground path is already too far uphill there for the straight launch under the stated speed-loss assumptions.",
+    "talk": "Which costs less, getting the real bounce here or keeping the brush and finding a turn farther down? I’d compare both at the same crossing.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/inner-bend.md",
+      "instrumentation/fast-reset/second-turn.md"
+    ],
+    "moves": [
+      "cturn",
+      "glance",
+      "reflection"
+    ],
+    "links": [
+      [
+        "w1193",
+        "reachable",
+        "The glancing path passes 1022 and turns on 1193 at +308.784."
+      ]
+    ]
+  },
+  {
+    "id": "w1027",
+    "title": "The late turn on 1027",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "The wall is angled just right for a shortcut. Getting to the face that actually turns Mario is the tricky bit.",
+    "need": "A direct third turn after 1140 and 1002 passes the angle check at a departure heading of +10499. Mario also needs enough room to clear the intervening wall at 1022.",
+    "found": "A controller run goes around through 1019 and 1198. It turns on 1027 at +306.784, then takes 1194, 1038 and 1189. By then his speed is −294.784.",
+    "gap": "The short approach is excluded under the checked clearance and movement bounds. The long one still has 1,038 horizontal units to cover from 1027 to one low-speed launch example.",
+    "talk": "I’d look for a push that moves Mario sideways near 1022. A new heading alone won’t tell us if he gets past the corner.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/inner-bend.md",
+      "instrumentation/fast-reset/second-turn.md",
+      "docs/bend1200.md"
+    ],
+    "moves": [
+      "glance",
+      "reflection",
+      "blocked"
+    ],
+    "links": [
+      [
+        "w1194",
+        "reachable",
+        "The long route from 1198 turns through 1027 and then 1194."
+      ],
+      [
+        "w1193",
+        "conditional",
+        "The extra bounce between 1200 and 1193 needs a supplied turn in the known replay."
+      ]
+    ]
+  },
+  {
+    "id": "w1031",
+    "title": "The other side of the bend at 1031",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "For a quick comparison, keep the first four stick inputs of the 1027 experiment and change the last one. Mario takes a surprisingly different tour of the bend.",
+    "need": "After Kieran’s opening and the floor 982 charge, use the 1027 approach through sample 3626. On 3627 try C-up with (−34, −116) instead of (−35, −127).",
+    "found": "Mario takes 1015, 1198, 1022 and 1197. He finally turns on 1031 at +300.784 with facing +29034. Both A histories reproduce it.",
+    "gap": "That’s six updates later than the other run’s 1027 turn. Neither run reaches the two walls at T11 together.",
+    "talk": "I’d keep 1031 as a comparison for 1027. If both runs lose time before 1198, we know where to start changing inputs.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/inner-bend.md"
+    ],
+    "moves": [
+      "walk",
+      "lock",
+      "reflection"
+    ],
+    "links": [
+      [
+        "t11",
+        "open",
+        "The controller reaches 1031, but there’s no working return from this turn to T11."
+      ]
+    ]
+  },
+  {
+    "id": "w1205",
+    "title": "Getting the right side of 1205",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "There are two ways into this wall that look almost interchangeable on the map. One brings Mario straight back to where he came from.",
+    "need": "The prepared shortcut leaves 1205 at +336.777 facing +17648 and heads for 1014. Other approaches could work with different numbers.",
+    "found": "From 1008 Mario turns on 1205 at +300.784 and returns to 1008. From 1009 he leaves at +316.884, turns on 1014 and goes on to 1202.",
+    "gap": "The faster approach still misses the prepared speed by about 20 and the facing by roughly 11 degrees. The checked straight approach from 1008 or 1009 also misses the shortcut at its required angle.",
+    "talk": "I’d back up to 997. It gives a different approach angle, and 1195 is close enough to try as a second option.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/after1191.md",
+      "instrumentation/fast-reset/walk1205.md",
+      "docs/bend1200.md"
+    ],
+    "moves": [
+      "reflection",
+      "walk",
+      "lock"
+    ],
+    "links": [
+      [
+        "w1008",
+        "reachable",
+        "The slower route from 1008 loops straight back."
+      ],
+      [
+        "w1014",
+        "reachable",
+        "The faster approach from 1009 reaches 1014 before taking 1202."
+      ],
+      [
+        "w1201",
+        "conditional",
+        "The prepared shortcut uses 1014 to reach 1201 with more speed."
+      ]
+    ]
+  },
+  {
+    "id": "w1014",
+    "title": "The choice after 1014",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Getting the right two wall numbers in a row feels good right up until Mario takes 1202 instead of 1201.",
+    "need": "On the prepared 1205 shortcut, Mario leaves 1014 at −333.777 facing +7334. The point of that angle is to set up the next turn on 1201.",
+    "found": "The actual route through 1009 and 1205 gives −313.884 at 1014 with facing +9409. It heads to 1202. Another controller route via 997 and 1195 does take 1201, reaching it at +298.837.",
+    "gap": "That second run has the wall order we wanted, but by 1191 its speed has dropped to −287.837.",
+    "talk": "The 1195 route is worth keeping. It lets us test which earlier input picks 1201 without having to guess what Mario would do there.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/after1191.md",
+      "instrumentation/fast-reset/walk1205.md",
+      "docs/slide-gate.md"
+    ],
+    "moves": [
+      "reflection",
+      "lock",
+      "late390"
+    ],
+    "links": [
+      [
+        "w1202",
+        "reachable",
+        "The 1009 and 1205 route continues to 1202."
+      ],
+      [
+        "w1201",
+        "reachable",
+        "The approach from 1195 reaches 1201 before taking 1191."
+      ]
+    ]
+  },
+  {
+    "id": "w1201",
+    "title": "Going backward at wall 1201",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Can Mario get the +20560 direction? Yes, if we’re talking about which way he travels. The controller replay that does it has him facing backward.",
+    "need": "For an ordinary bounce to leave Mario facing exactly +20560, Rocq gives one incoming facing, +7290. A slide or another action can change the question.",
+    "found": "An inherited-A jump kick gets him traveling in the right direction at −265.358 while facing −12208. A much faster controller run leaves at +329.777 but faces +18402.",
+    "gap": "The pickup comparison takes the fast run, supplies +20560 here and changes the facing a second time at 1041. We haven’t joined those moves with inputs.",
+    "talk": "I’d put a little arrow for where Mario’s nose points beside the one for where he travels. This is exactly where I’d get the two mixed up.",
+    "refs": [
+      "docs/t11-routes.md",
+      "docs/yaw1201.md",
+      "instrumentation/fast-reset/before1184.md",
+      "instrumentation/fast-reset/walk1205.md"
+    ],
+    "moves": [
+      "kick",
+      "reflection",
+      "aircontrol"
+    ],
+    "links": [
+      [
+        "w1191",
+        "reachable",
+        "The route through 1195 and 1014 takes 1201 and continues to 1191."
+      ],
+      [
+        "w1192",
+        "reachable",
+        "The backward approach with travel direction +20560 reaches 1192."
+      ],
+      [
+        "w1184",
+        "reachable",
+        "Another line takes 1026 on the way to 1184."
+      ]
+    ]
+  },
+  {
+    "id": "w1202",
+    "title": "Skipping 1198 via 1202",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "If 1198 keeps giving us the wrong angle, can we skip it? Yes. The catch is how slowly Mario moves west afterward.",
+    "need": "An alternative route needs to turn Mario toward T11 while there’s still time to get across the road. Check his westward movement separately from the speed display.",
+    "found": "The controller gets 1007, 1202 and then 1191. Mario leaves 1191 at +301.884 facing −58. Only about 1.389 units of that velocity point west.",
+    "gap": "Another route uses a kick and a walk to get freefall at −336.950. On that attempt Mario heads too far west and loses travel against a wall.",
+    "talk": "I’d compare where both attempts actually end up after five updates. Those speed readings hide two very different problems.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/front1191.md",
+      "instrumentation/fast-reset/inner-bend.md",
+      "instrumentation/fast-reset/transition_routes.md",
+      "instrumentation/fast-reset/walk3637.md"
+    ],
+    "moves": [
+      "kick",
+      "walk",
+      "aircontrol"
+    ],
+    "links": [
+      [
+        "w1191",
+        "reachable",
+        "The route from 1007 makes the turn on 1191 without 1198."
+      ],
+      [
+        "w1027",
+        "reachable",
+        "A controller approach brushes 1027 without reversing speed."
+      ]
+    ]
+  },
+  {
+    "id": "w1055",
+    "title": "The slide that never starts at 1055",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "The speed looks great here. The stick choice looks great too. So why won’t Mario turn? He never starts the slide that would let the stick do its job.",
+    "need": "The proposed turn needs a fast first slide update and a way to leave the road before the next update cuts the speed.",
+    "found": "A C-up tap on sample 3626 keeps Mario in deceleration. The effect lasts through 3667. Without that tap he slides earlier, and by 3629 he’s down to −97.173.",
+    "gap": "In the model, even granting the proposed 390-unit turn, all 2,996 tested slides between 1055 and 1014 stay on the ground. Other takeoff points remain open.",
+    "talk": "I’d stop fine-tuning the stick here. Look for an edge first, then check if the slide actually starts beside it.",
+    "refs": [
+      "docs/t11-routes.md",
+      "docs/slide-gate.md",
+      "docs/steering-390.md",
+      "docs/bend1200.md"
+    ],
+    "moves": [
+      "late390",
+      "lock",
+      "first"
+    ],
+    "links": [
+      [
+        "w1014",
+        "restricted",
+        "The tested slide turns on this stretch all run out of ground speed before taking off."
+      ],
+      [
+        "w1201",
+        "reachable",
+        "A different controller line takes 1007 and then 1201 at −311.884."
+      ]
+    ]
+  },
+  {
+    "id": "w1001",
+    "title": "Eight correct turns through 1001",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "We finally got a real controller run to copy every one of the eight turns on a promising shortcut. Even the eight outgoing angles match. The clock is where it goes wrong.",
+    "need": "One prepared line starts the crossing on sample 3618 at −368.750 facing −5664. It also needs a later turn toward 1189.",
+    "found": "Two stick changes on an earlier floor 982 release get the exact −5664 facing at −355.509. Mario bounces off 1001, 1198 and 1191 in order. He spends five extra moves getting there.",
+    "gap": "By 1191 the gap in speed is 18.241. A separate, faster run needs two supplied turns to collect the star.",
+    "talk": "I’d put the two replays side by side at the first turn on 770. Where does the extra five-move bill start piling up?",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/west1001.md",
+      "instrumentation/fast-reset/fast1001.md",
+      "docs/t11-minimum.md"
+    ],
+    "moves": [
+      "walk",
+      "earlycu",
+      "reflection"
+    ],
+    "links": [
+      [
+        "w1198",
+        "reachable",
+        "The −5664 controller departure follows the correct turns through 1198 and 1191."
+      ],
+      [
+        "f1510",
+        "restricted",
+        "Four ordinary turns from 1001 through 1198, 1191 and 1189 miss the checked direct crossing at speed magnitude up to 338.5."
+      ]
+    ]
+  },
+  {
+    "id": "w1198",
+    "title": "The angle problem at 1198",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "We can get through 1198 at speed. The bigger issue is what the next two bounces do to Mario’s direction.",
+    "need": "One successful ending leaves 1189 facing −14322. Another uses −14034. Work backward through 1191 and 1198 and ask which incoming directions would actually bounce.",
+    "found": "The controller takes 997, 1198 and 1191. A separate route goes from 1198 to 1027. So we do have options at this junction.",
+    "gap": "Rocq rules out both target angles after three ordinary reflections on 1198, 1191 and 1189 with no other change of facing. That leaves different wall orders and changes of action open.",
+    "talk": "I’d stop hunting for a perfect stick angle at 997 for that exact ending. The last three walls already block it.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/after1198.md",
+      "docs/t11-minimum.md",
+      "instrumentation/fast-reset/inner-bend.md"
+    ],
+    "moves": [
+      "reflection",
+      "glance",
+      "late390"
+    ],
+    "links": [
+      [
+        "w1191",
+        "reachable",
+        "A controller line through 997 gets to 1191 at −300.784."
+      ],
+      [
+        "w1189",
+        "restricted",
+        "The ordinary three-turn sequence through 1191 cannot produce either tested finish angle."
+      ],
+      [
+        "w1027",
+        "reachable",
+        "The route through 1019 reaches 1027 at +306.784."
+      ]
+    ]
+  },
+  {
+    "id": "w1191",
+    "title": "Why the turn after 1191 is so hard",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Imagine you could turn Mario once, anywhere around 1191. Where would you spend it? On one fast test, every successful answer came on exactly the same update.",
+    "need": "The tester supplied the first angle on that run. Every successful second turn came two moves after leaving 1191, on floor 1508.",
+    "found": "In the ground calculation, all 15 successful directions were between −7328 and −7314 on sample 3673. With those angles supplied, all 15 JP replays collected with A held.",
+    "gap": "The tested controls kept the original motion until freefall. Steering came back twelve updates too late. Other approaches do reach 1191 with either sign of speed.",
+    "talk": "I’d log when the game first listens to the stick again. Finding the right direction twelve updates late isn’t much help on this road.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/late7328.md",
+      "instrumentation/fast-reset/front1191.md",
+      "instrumentation/fast-reset/after1191.md",
+      "instrumentation/fast-reset/detour1062.md",
+      "instrumentation/fast-reset/reset-bypass.md"
+    ],
+    "moves": [
+      "lock",
+      "clear",
+      "aircontrol"
+    ],
+    "links": [
+      [
+        "f1508",
+        "reachable",
+        "Several controller routes reach 1508 after turning on 1191."
+      ],
+      [
+        "w1037",
+        "reachable",
+        "The 1062 detour takes 1037 between 1191 and 1189."
+      ],
+      [
+        "w1041",
+        "restricted",
+        "An ordinary turn here followed by 1041 and 1189 cannot produce the desired exit sector with no other turn."
+      ],
+      [
+        "f1512",
+        "conditional",
+        "A prepared approach turns on 1512 to skip 1041 entirely."
+      ]
+    ]
+  },
+  {
+    "id": "w1192",
+    "title": "The 1192 bypass",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "There’s a way around both 1041 and 1189. You can even get Mario to the right patch of floor with the controller. The hard part is getting enough speed across the road.",
+    "need": "For one working setup, Mario leaves the corner on floor 1510 moving about 310 units west per update. That’s just one example.",
+    "found": "On a fast controller return, the speed display says −318.163 at 1192. Only 32.642 units of movement point west. Mario bounces off 1037 and heads back toward 1041.",
+    "gap": "Another attempt reaches the 1510 position at −270.074. Every possible facing misses the two T11 walls on its next neutral update at that speed.",
+    "talk": "I’d put the westward speed on screen beside total speed for this one. That 318 looks so promising until you see where it goes.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/bypass-1192/README.md",
+      "instrumentation/near-charge/approach.md",
+      "docs/joint-landing.md",
+      "instrumentation/rail-1023/README.md"
+    ],
+    "moves": [
+      "reflection",
+      "glance",
+      "pair"
+    ],
+    "links": [
+      [
+        "w1037",
+        "reachable",
+        "One controller approach reaches 1037 at +312.200 and continues to 1188."
+      ],
+      [
+        "w1038",
+        "reachable",
+        "Another takes 1038 at +311.985 before turning on 1190."
+      ],
+      [
+        "f1510",
+        "reachable",
+        "Mario reaches the corner on 1510, but a pickup there still takes supplied speed and facing."
+      ],
+      [
+        "f1023",
+        "reachable",
+        "On four controller routes, Z after the drop lands Mario on the inside rail."
+      ]
+    ]
+  },
+  {
+    "id": "w1190",
+    "title": "The 18-unit pass at 1190",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "This is the run where you can see Mario fly right past nim’s spot. He comes within 18.342 horizontal units. What if we press Z right there?",
+    "need": "For the tested rail landing, wait until he enters freefall after the last bounce on 1190. Press Z with the stick centered on the next update, sample 3715.",
+    "found": "It works. He lands on rail 1033 on sample 3730. He can slide all the way under the box, passing within 8.097 units horizontally. A held and A up give the same measurements.",
+    "gap": "The ground pound costs all +272.949 speed. At the closest pass there are still 114 vertical units between Mario’s hitbox and the box.",
+    "talk": "I’d keep this as our comparison for a low-speed finish. It’s the clearest example I know of how close an overhead view can look.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/near-pound.md",
+      "instrumentation/air-1190/README.md",
+      "instrumentation/near-charge/approach.md"
+    ],
+    "moves": [
+      "pound1033",
+      "recover",
+      "drop"
+    ],
+    "links": [
+      [
+        "rail1033",
+        "reachable",
+        "Z on the first available update lands Mario on the rail at zero speed."
+      ],
+      [
+        "w1037",
+        "reachable",
+        "The near pass uses 1190, then 1037, then 1190 again."
+      ],
+      [
+        "t11",
+        "conditional",
+        "A different setup supplies −363.942 and facing −8146 to reach T11 without 1189."
+      ],
+      [
+        "f1507",
+        "reachable",
+        "A different return through 1192, 1038 and 1190 reaches 1507 at −308.943 in deceleration."
+      ]
+    ]
+  },
+  {
+    "id": "w1037",
+    "title": "Why the right turn on 1037 lands wide",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "The wall can actually give Mario the exact −7328 facing we’ve been chasing. The trouble is where he’s standing when it happens.",
+    "need": "One pickup route wants Mario near X 1852 and Z −5646 when he turns. Check both coordinates before comparing the heading.",
+    "found": "On a prepared loop through 1191, 1037, 1190 and 1037 again, Mario gets −316.643 speed and exactly −7328. He’s still 760.926 horizontal units away from the target.",
+    "gap": "Rocq puts X below 1347 after a single upper-body push on 1037 in the checked area. Coasting along the working headings can’t make up the gap without extra displacement.",
+    "talk": "I’d try making 1037 the second-to-last turn instead. If something else can move Mario farther east, we can test the final angle there.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/return1191.md",
+      "instrumentation/fast-reset/feed1191.md",
+      "instrumentation/fast-reset/late7328.md",
+      "instrumentation/fast-reset/near-pound.md"
+    ],
+    "moves": [
+      "reflection",
+      "glance",
+      "focus"
+    ],
+    "links": [
+      [
+        "w1190",
+        "reachable",
+        "The controller’s 18-unit pass turns from 1037 back to 1190."
+      ],
+      [
+        "w1191",
+        "reachable",
+        "A route through 1188 and 1037 reaches 1191 at +279.360."
+      ],
+      [
+        "f1508",
+        "restricted",
+        "A single local upper push and simple coasting fall short of the tested 1508 target."
+      ]
+    ]
+  },
+  {
+    "id": "w1038",
+    "title": "Two very different jobs for 1038",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Sometimes we want Mario to bounce off 1038 and cross the road. Other times we need him to touch 1038 right after wall 903. Those are different events.",
+    "need": "For nim’s overlap the two pushes have to happen in order within one quarter of a movement update. A turn on 1038 by itself doesn’t count.",
+    "found": "The controller takes 1192, 1038 and 1190. Mario finally heads west at about 286 units per update. The crossing still happens over 240 units too far uphill.",
+    "gap": "A prepared finish does use 903 followed by 1038. Mario needs a different approach to reach that pair. Landing on the road nearby hasn’t reproduced it.",
+    "talk": "I’d mark the first contact on the replay. Seeing 903 pop up before 1038 would tell us a lot more than seeing 1038 again.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/near-charge/approach.md",
+      "instrumentation/bypass-1192/late-aim.md",
+      "docs/joint-landing.md",
+      "instrumentation/fast-reset/into-1194.md",
+      "instrumentation/fast-reset/front1191.md"
+    ],
+    "moves": [
+      "glance",
+      "pair",
+      "reflection"
+    ],
+    "links": [
+      [
+        "w1190",
+        "reachable",
+        "The fast bypass turns on 1190 and crosses the road uphill of T11."
+      ],
+      [
+        "w1191",
+        "reachable",
+        "An alternative controller approach leaves 1191 at −308.556."
+      ],
+      [
+        "w1189",
+        "reachable",
+        "A route from 1194 goes through 1038 and reaches 1189 at +285.218."
+      ],
+      [
+        "t11",
+        "conditional",
+        "Prepared 903 then 1038 contacts can give a pickup with inherited A."
+      ]
+    ]
+  },
+  {
+    "id": "w1194",
+    "title": "The shortcut through 1194",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "The good news is we can take 1194, 1038 and 1189 in order with the controller. The bad news is how far the final angle is from the one we want.",
+    "need": "For the ordinary three-turn version ending at −14033, Rocq gives an incoming facing of +213 before 1194 and −7617 after 1038.",
+    "found": "Going by 1140 and 1000 produces all three bounces, leaving 1189 at +285.218 with facing −6962. Another controller approach via 1054 gets +294.884.",
+    "gap": "Even the correct incoming angle needs a large extra push to reach the target area under the checked movement assumptions. A separate prepared detour gets within 0.106 units but hits 1037 next.",
+    "talk": "I’d measure how far the walls actually push Mario. Assuming we can make the turn tells us very little about where it ends.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/into-1194.md",
+      "instrumentation/bypass-1192/shortcut1194.md",
+      "docs/bend1200.md",
+      "instrumentation/fast-reset/detour1062.md"
+    ],
+    "moves": [
+      "reflection",
+      "focus",
+      "glance"
+    ],
+    "links": [
+      [
+        "w1038",
+        "reachable",
+        "The controller route through 1000 reaches 1038 on its way to 1189."
+      ],
+      [
+        "w1187",
+        "reachable",
+        "The earlier line through 1008 and 1199 takes Mario toward 1187."
+      ],
+      [
+        "w1189",
+        "restricted",
+        "The checked straight three-turn path needs extra displacement to hit the selected exit with facing −14033."
+      ]
+    ]
+  },
+  {
+    "id": "w1187",
+    "title": "A bounce too early on 1187",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "The controller gets Mario to the right neighborhood with about 314 speed left. Then he heads toward 1187 when we wanted 1189.",
+    "need": "On the line through 1135, 1008, 1199 and 1194, check his travel on sample 3670. He needs to move toward decreasing Z for this particular finish.",
+    "found": "Mario is actually going the other way at −314.473. Supply just one facing change to −7553 at that point and he takes 1189, reaches T11 and collects with inherited A.",
+    "gap": "That single angle is odd. Starting with an even facing, ordinary reflections preserve evenness. An even-angle alternative needs a slightly different position too.",
+    "talk": "I’d keep 1187 in the search even though it spoils this line. A separate prepared transfer actually uses it to feed 1041.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/window1190.md",
+      "instrumentation/even-1189/README.md",
+      "instrumentation/skip-1008/README.md"
+    ],
+    "moves": [
+      "reflection",
+      "focus",
+      "cturn"
+    ],
+    "links": [
+      [
+        "w1041",
+        "conditional",
+        "A prepared approach from 1048 uses 1187 to reach 1041 and then 1189."
+      ],
+      [
+        "w1189",
+        "conditional",
+        "A supplied turn just before contact sends Mario to 1189 and skips 1187."
+      ]
+    ]
+  },
+  {
+    "id": "w1177",
+    "title": "The drop from rail 1177",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "restricted",
+    "intro": "From above, the road looks close enough to step onto. The game measures the height difference too, and that’s what trips up three of our favorite approaches.",
+    "need": "For a ground step to continue from 1177 to 1507, the drop must fit within 100 units. A bigger drop starts an airborne transition.",
+    "found": "Rocq checked three narrow arrival regions on the Japanese and US maps. The smallest of the three required drops is 104.808 units. All exceed the limit under the specified ground-step conditions.",
+    "gap": "A prepared brake and B press can get Mario airborne here with more than 309 speed left. The fastest test flies over T11. Getting onto this rail in that action is still open.",
+    "talk": "I’d try to spend the drop deliberately. If we can leave the ground one step earlier, where does Mario come down?",
+    "refs": [
+      "docs/t11-routes.md",
+      "docs/rail-1177.md",
+      "instrumentation/near-charge/approach.md",
+      "instrumentation/bypass-1192/positive-join.md"
+    ],
+    "moves": [
+      "drop",
+      "brakeb",
+      "raillaunch"
+    ],
+    "links": [
+      [
+        "f1507",
+        "restricted",
+        "The three narrow ground approaches from 1177 require a drop above the 100-unit limit."
+      ],
+      [
+        "chuteair",
+        "open",
+        "A prepared rail slide gets airborne, but no matching delivery to the working airborne line has been shown."
+      ]
+    ]
+  },
+  {
+    "id": "w1184",
+    "title": "Five moves from 1184",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "I like this approach because Mario gets to a useful position with plenty of speed left. I’m less excited about the direction he’s facing when he gets there.",
+    "need": "The controller takes 1201, crosses 1026 and leaves 1184 facing +8508. Five moves later he needs to be traveling west to use the tested finish.",
+    "found": "One replay reaches 1184 at +321.784 and floor 1509 at +316.784. All 25,446 modeled crossings in the new stick tests climbed the slope on every quarter-step.",
+    "gap": "Rocq rules out the tested finishing directions in that five-move corridor with ordinary turns, the given start and end areas and the stated travel limits. A different departure could change that.",
+    "talk": "I’d move the experiment back to 1201. If we’re already facing +8508 in the checked patch on 1184, we’ve left it pretty late.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/air1026.md",
+      "instrumentation/fast-reset/front1191.md",
+      "instrumentation/fast-reset/transition_routes.md"
+    ],
+    "moves": [
+      "lock",
+      "earlycu",
+      "kick"
+    ],
+    "links": [
+      [
+        "f1509",
+        "reachable",
+        "The controller stays fast through all five updates to floor 1509."
+      ],
+      [
+        "t11",
+        "restricted",
+        "Within the checked five-move corridor the ordinary turns cannot give the two target directions."
+      ]
+    ]
+  },
+  {
+    "id": "f1509",
+    "title": "Plenty of speed on floor 1509",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Here’s one of our cleaner tests. Take the position and speed Mario got with the controller. Keep both, change only where he faces and watch what happens.",
+    "need": "At X 1221.522 and Z −5667.026 on sample 3674 he has +316.587. The tested finish works with any of sixteen facing values from −14032 to −14017.",
+    "found": "All sixteen prepared runs with A already held land on 1033 and collect the box’s own star. The A-up versions land but miss the box.",
+    "gap": "The real controller run faces +8508. First-person input still blocks ordinary steering. One manual turn is doing a lot of work in those successful replays.",
+    "talk": "I’d want to see that turn happen on a real input log before calling this close. The angle change is almost 124 degrees.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/front1191.md",
+      "instrumentation/fast-reset/air1026.md",
+      "instrumentation/bypass-1192/positive-join.md"
+    ],
+    "moves": [
+      "lock",
+      "clear",
+      "pair",
+      "carrya"
+    ],
+    "links": [
+      [
+        "t11",
+        "conditional",
+        "Supplying one of sixteen facings gives T11 on the next update at +315.587."
+      ]
+    ]
+  },
+  {
+    "id": "f1508",
+    "title": "The turn on floor 1508",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Saving two moves really does help this route. It buys Mario two more units of speed near the end. There’s still quite a turn to make.",
+    "need": "On one run through 997 and 1197, look three moves after 1191. A tested finish uses −314.378357 and facing −7536 at the position Mario reaches.",
+    "found": "The controller gives −299.676331 and facing −28977. Supply both missing values together and Mario collects with inherited A. Change either value alone and he misses T11.",
+    "gap": "The remaining speed gap is 14.702 and the facing change is nearly 118 degrees. Extra speed earlier on would change where he hits the walls too.",
+    "talk": "I’d keep this run as a benchmark when testing another first turn on 770. Does the time saving survive all the way to this floor?",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/join5841.md",
+      "instrumentation/fast-reset/walk5841.md",
+      "instrumentation/fast-reset/late7328.md"
+    ],
+    "moves": [
+      "earlycu",
+      "reflection",
+      "lock"
+    ],
+    "links": [
+      [
+        "w1189",
+        "conditional",
+        "The prepared turn on 1508 sets up the bounce on 1189 and then T11."
+      ],
+      [
+        "t11",
+        "restricted",
+        "At the fixed test position and −7536 facing, the five-move calculation excludes smaller magnitudes from 300 up to the first passing value."
+      ]
+    ]
+  },
+  {
+    "id": "f1512",
+    "title": "Two moves before 1041",
+    "author": "Scout",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Mario can get to the exact spot on 1512 that starts a working finish. Here’s the catch. The winning version turns him about a quarter of a circle and gives him extra speed.",
+    "need": "For the tested route, aim for X 1828.857 and Z −4838.272 on sample 3679. The successful replay starts there at +320.643 and facing −20696.",
+    "found": "The controller gets there at +310.615 facing −4196. Supply the two changes and he turns on 1041, then 1189, reaches T11 and takes the star with A held.",
+    "gap": "Working backward through six quarter-steps gives a 106.872-unit drop from rail 1180 for that exact setup under the static ground assumptions. Other arrivals remain open.",
+    "talk": "I’d widen the landing area. Several hundred nearby positions passed the ground calculation with borrowed movement, so why insist on this one point?",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/exit1041.md",
+      "instrumentation/fast-reset/yaw1512.md",
+      "instrumentation/fast-reset/inverse1041.md",
+      "instrumentation/fast-reset/reset-bypass.md"
+    ],
+    "moves": [
+      "focus",
+      "drop",
+      "lock"
+    ],
+    "links": [
+      [
+        "w1041",
+        "conditional",
+        "Supplying speed and facing two updates earlier feeds 1041 and gives the working 1189 exit."
+      ],
+      [
+        "w1189",
+        "conditional",
+        "A separate prepared direction change after 1191 skips both 1041 and 1045."
+      ]
+    ]
+  }
+]

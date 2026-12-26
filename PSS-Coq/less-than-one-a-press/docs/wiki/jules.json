@@ -1,0 +1,626 @@
+[
+  {
+    "id": "w1050",
+    "title": "Two jobs for wall 1050",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "reachable",
+    "intro": "Rory uses this wall to keep Mario in one place. The eight-turn route needs almost the opposite result. Mario has to bounce off it and immediately cross the road.",
+    "need": "One successful setup starts on floor 1541 at +360.845, facing −19498. The next movement covers about 344 units west and 106 downhill. A slower setup also works.",
+    "found": "A controller run gets within 0.008 units of that first starting point. Its westward movement is effectively zero. Another run reaches a working exit position at −245.213. Giving it −334.696 and facing −12919 completes the pickup with A held.",
+    "gap": "Both examples supply motion. Reaching the rail, even at high speed in braking, leaves the outgoing direction and action to explain.",
+    "talk": "I’d put the first movement beside the starting position in every comparison here. The positions look identical until you advance a frame.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/exit-1186/README.md",
+      "hsg/upper-charge/README.md",
+      "docs/rory-pin.md"
+    ],
+    "moves": [
+      "reflection",
+      "lock",
+      "rorypin"
+    ],
+    "links": [
+      [
+        "w890",
+        "conditional",
+        "On the prepared crossing Mario reaches 890 three updates after leaving 1050."
+      ],
+      [
+        "rory",
+        "reachable",
+        "A separate downhill rollout touches 894 and 1050 together in braking. Sustained charging is still open."
+      ]
+    ]
+  },
+  {
+    "id": "w890",
+    "title": "Crossing back at 890",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "reachable",
+    "intro": "Wall 890 is the second bounce in both long routes to nim’s T11. It’s useful because the next turn, at 1048, can feed two different paths.",
+    "need": "On one working line Mario leaves 890 at +331.696, facing −19849. A plus sign means travel along his facing. The next wall will reverse the sign.",
+    "found": "The controller reaches the same position at +224.334 and facing −13898. Five of 17 tested positions led to the box star once the researchers supplied the outgoing motion.",
+    "gap": "Starting the return all the way down at the chute makes this early turn expensive. Under the specified road crossings and one unit of speed loss per update, a chute speed of 376.808 still needs over 655 extra units of travel for this target.",
+    "talk": "I’d keep a separate column for where the charge began. That travel bound says very little about a charge already on the upper road.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/exit-1186/README.md",
+      "instrumentation/into-1044/README.md"
+    ],
+    "moves": [
+      "reflection",
+      "upper"
+    ],
+    "links": [
+      [
+        "w1048",
+        "conditional",
+        "Both prepared eight-turn routes go from 890 to 1048. The tested controller arrival lacks the speed and angle for that crossing."
+      ]
+    ]
+  },
+  {
+    "id": "w1048",
+    "title": "Which way off 1048?",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "reachable",
+    "intro": "The tempting comparison here is 307.784 against 328.696. If you strip the signs off those numbers, you’ll underestimate the problem.",
+    "need": "The tested pickup leaves 1048 at −328.696 with Mario facing −12797. He’s travelling backwards. Compare the direction his feet move across the road.",
+    "found": "The actual controller run arrives at +307.784 facing +7978. It had the speed magnitude we wanted 21 updates earlier, on a different part of the course. Of 198 positions, 47 led to pickups with the outgoing motion supplied.",
+    "gap": "The fast turn through 1135 needs over 547 extra units of travel under the three road crossings and speed assumptions in the local proof. Other bends and changes of action remain open.",
+    "talk": "How many updates can we save by joining after 1048? This is where I’d price the detour before trying to tune it.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/exit-1186/README.md",
+      "instrumentation/into-1185/README.md"
+    ],
+    "moves": [
+      "reflection",
+      "positive"
+    ],
+    "links": [
+      [
+        "w1183",
+        "conditional",
+        "The original eight-turn line takes 1183 next, with a three-update crossing."
+      ],
+      [
+        "w1185",
+        "conditional",
+        "A shifted crossing can finish the turn on 1185, sometimes after also touching 1183."
+      ]
+    ]
+  },
+  {
+    "id": "w1183",
+    "title": "The fork at 1183",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "reachable",
+    "intro": "Count where the turn ends. Mario can touch wall 1183 and finish turning on 1185 in the same movement. Those two records lead to different targets.",
+    "need": "One useful exit has +325.696 speed and facing −19971. It sets up 1044 across the slide. The original faster sequence left this wall at +348.845.",
+    "found": "Controller inputs brought Mario to one such position at +271.762 facing −15968. Three of four tested positions let him collect the star with A held once the outgoing motion was supplied.",
+    "gap": "Joining between this wall and 1044 could save a whole crossing. The known shortcuts still need a different incoming angle and a way to stay on the road.",
+    "talk": "Three successes out of four sounds encouraging until you ask what was fixed. The experiment held the location fixed and replaced the two quantities we’re struggling to deliver.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/exit-1186/README.md",
+      "instrumentation/exit-1186/shortcut.md"
+    ],
+    "moves": [
+      "reflection",
+      "glance"
+    ],
+    "links": [
+      [
+        "w1044",
+        "conditional",
+        "There are 33 working positions just before 1044 with a supplied speed and facing. None of those matching controller motions collected."
+      ],
+      [
+        "w1185",
+        "conditional",
+        "On a prepared variant the same turn finishes with a push from the neighboring triangle 1185."
+      ]
+    ]
+  },
+  {
+    "id": "w1185",
+    "title": "The downhill test at 1185",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "reachable",
+    "intro": "Here’s a cheap test before comparing any speeds. Check whether Z is decreasing as Mario leaves the wall. The successful route heads downhill toward 1044.",
+    "need": "A useful prepared departure has +324.842 speed and facing −19886. It gets to T11 at +308.842 and collects the star with A held.",
+    "found": "Two controller approaches leave 1185 at +292.308 and +286.884. Both head uphill toward 1048. The faster one is 33 updates late relative to that specific finish.",
+    "gap": "The travel proof constrains returns taking the specified bends and road crossings with ordinary losses. A shallower turn, a shorter crossing or extra displacement would change the calculation.",
+    "talk": "My first question about a new 1185 hit would be which wall came next. A faster trip back up to 1048 still takes us away from this target.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/into-1185/README.md",
+      "proofs/Direct1185.v"
+    ],
+    "moves": [
+      "reflection",
+      "lock"
+    ],
+    "links": [
+      [
+        "w1048",
+        "reachable",
+        "Two controller returns head back uphill to 1048."
+      ],
+      [
+        "w1044",
+        "conditional",
+        "The successful prepared turn goes downhill and leaves 1044 at −321.842."
+      ]
+    ]
+  },
+  {
+    "id": "w1044",
+    "title": "Joining halfway at 1044",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "reachable",
+    "intro": "Getting here would let us skip the first half of the eight-turn setup. In fact, Mario already reaches the exact location on the controller. What he does there is the problem.",
+    "need": "At that point, −321.975891 with any facing from −11692 through −11684 yields a pickup with A held. One slower example uses −321.841644 and −11683.",
+    "found": "The actual departure has −278.016602 and facing −23795. In a separate run, the controller follows all four walls in order. The gaps between turns are four, five and five updates, against three apiece in the original finish.",
+    "gap": "Those extra movements cost speed and move the next contact. Two direct approaches also run into drops at 888 and 1181.",
+    "talk": "Could we compare departures one movement earlier? A perfect hit on 1044 is easy to overvalue when the wrong approach still lands on exactly the same point.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/into-1044/README.md",
+      "instrumentation/sequence-entry/README.md"
+    ],
+    "moves": [
+      "reflection",
+      "focus"
+    ],
+    "links": [
+      [
+        "w1186",
+        "reachable",
+        "Controller inputs get from 1044 to 1186, but the slower crossing misses the required departure."
+      ]
+    ]
+  },
+  {
+    "id": "w888",
+    "title": "The drop off rail 888",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "restricted",
+    "intro": "A promising set of starts lies two movements before 1044. Running the last few steps backwards puts Mario on a rail. He has to get down without missing the wall.",
+    "need": "The starts use X 1802, speed +324.211304 and facing −19922. All 891 tested Z positions collect with A held once Mario is placed there.",
+    "found": "Reconstructing seven ordinary ground steps, each a quarter of an update, finds a 105.522-unit drop. Over 100 can send Mario airborne. A prepared dive on the third update restores the desired facing at 1044, but leaves just −48.75 speed.",
+    "gap": "The straight ground calculation is local. The separate route through 1185 already avoids this particular drop.",
+    "talk": "I’d be careful calling the dive a fix. A heading is only useful if there’s enough motion left to take the next turn.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/bend-1802/README.md",
+      "instrumentation/air-1044/README.md"
+    ],
+    "moves": [
+      "drop",
+      "diveair"
+    ],
+    "links": [
+      [
+        "w1044",
+        "restricted",
+        "The reconstructed ground path drops too far. The timed dive reaches 1044 with too little speed for this line."
+      ]
+    ]
+  },
+  {
+    "id": "w1181",
+    "title": "Clearing rail 1181",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "restricted",
+    "intro": "This is a nice example of why we record Mario’s action. Two runs can agree on position, floor, speed and facing and be hundreds of speed units apart two updates later.",
+    "need": "The working setup on floor 1518 has X 1700, Z −4294.916, speed +322.896 and facing −19890. It needs to reflect at 1044.",
+    "found": "Rocq checks that the specified two-update grounded approach crosses a drop of at least 104.898. Starting an earlier descent at vertical speed −65 can match the target. Then landing starts a butt slide. Two updates later the speed is −88.767 instead of −320.896.",
+    "gap": "The ordinary drop sends Mario over the wall under the tested height and travel bounds. These checks leave other directions and earlier action changes open.",
+    "talk": "I’d ask for the action on the first update after landing. That’s the cheapest way to tell these two replays apart.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/bypass-1192/rail1181.md",
+      "instrumentation/bypass-1192/air1181.md",
+      "instrumentation/fast-reset/access1181.md",
+      "proofs/Rail1181.v"
+    ],
+    "moves": [
+      "drop",
+      "aircontrol",
+      "first"
+    ],
+    "links": [
+      [
+        "w1044",
+        "restricted",
+        "Rocq rules out staying grounded over the specified drop. An earlier prepared landing starts a slide before the required fast turn."
+      ]
+    ]
+  },
+  {
+    "id": "w1186",
+    "title": "Before and after 1186",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "reachable",
+    "intro": "Two useful numbers here have opposite signs. One measures the approach to the wall. The other measures a departure. Comparing them directly can send a search in the wrong direction.",
+    "need": "A prepared route one update before 1186 uses −319.976 and facing −11687. A separate working departure after the bounce uses +319.696 and facing −20519.",
+    "found": "At that departure position the controller produces +290.112 facing −13765. Mario heads back toward 1044. Supplying the second combination instead sends him through 1041 and 1189 to the star.",
+    "gap": "Matching the magnitude by itself has already happened over 2,300 horizontal units from one target. The position, direction and update must line up together.",
+    "talk": "The 890 working starts before this turn are consecutive values in the game’s number format. That’s a fine-grained sweep of one coordinate. I wouldn’t read it as 890 independent routes.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/exit-1186/README.md",
+      "instrumentation/pre-1186-890/README.md",
+      "instrumentation/transfer-1042/README.md"
+    ],
+    "moves": [
+      "reflection",
+      "focus"
+    ],
+    "links": [
+      [
+        "w1044",
+        "reachable",
+        "One controller departure sends Mario back to 1044 with +290.112 speed."
+      ],
+      [
+        "w1041",
+        "reachable",
+        "The controller follows 1186 to 1041 on a slower line. Supplying the faster departure at the right angle leads to a pickup."
+      ]
+    ]
+  },
+  {
+    "id": "w1041",
+    "title": "The narrow approach to 1041",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "reachable",
+    "intro": "Two successful starts before 1041 were more than 251 units apart. That sounds like a lot of room. Almost all that separation was straight into the wall.",
+    "need": "On the grid without a starting push, the working positions span only 0.905 units along the wall. One approach uses +317.211304, facing −20470, one movement before the turn.",
+    "found": "At a matching position, the controller delivers +288.130 facing −9467 and turns on 1045 instead. Other controller routes hit 1041 directly. One leaves at −283.619, where supplying −316.366 and facing −7538 gives a pickup.",
+    "gap": "The successful grid measures a narrow strip for those settings. Its width says little about a landing or a different speed.",
+    "talk": "I’d rank a miss one unit along the wall as potentially worse than a miss 100 units across it. Ordinary straight-line distance hides which error the wall can correct.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/inverse1041.md",
+      "instrumentation/feed-1041/README.md",
+      "instrumentation/even-1189/README.md",
+      "instrumentation/air-1190/README.md"
+    ],
+    "moves": [
+      "focus",
+      "reflection"
+    ],
+    "links": [
+      [
+        "w1189",
+        "reachable",
+        "A slower controller sequence reaches 1189 from 1041. A prepared faster crossing also supplies the required outgoing angle."
+      ]
+    ]
+  },
+  {
+    "id": "w1042",
+    "title": "The expensive turn at 1042",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "reachable",
+    "intro": "Two different experiments are often called the 1042 route. In one Mario takes two turns uninterrupted. In the other the researchers change his motion after the first turn. Their launch speeds differ by about 20.",
+    "need": "The uninterrupted example starts at +336.102448 facing −9790 and launches at T11 at +329.102448. A separate finish after a correction launches at +308.692.",
+    "found": "One controller arrival misses an older departure point by less than 0.001 units. It has −287.258 speed. The successful comparison uses −335.896. A separate interval check excludes +306 through +329.098 for the specified straight return via 1034.",
+    "gap": "That interval check depends on wall choice, height and lateral limits. The narrower Rocq result covers the specified direct positive launch up to 310.",
+    "talk": "Before quoting the cheaper speed, I’d ask which input replaces the correction after wall one. That’s still the missing step.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/direct-1042/refined.md",
+      "instrumentation/into-1042/README.md",
+      "docs/transport-1042.md",
+      "docs/wall-ranges.md"
+    ],
+    "moves": [
+      "reflection",
+      "lock",
+      "late390"
+    ],
+    "links": [
+      [
+        "w1189",
+        "reachable",
+        "Controller runs take this turn order at lower speed. The uninterrupted pickup uses a prepared start."
+      ],
+      [
+        "w1190",
+        "conditional",
+        "A prepared route turns on 1190 and reaches the other inner face, 1038, at +325.784."
+      ]
+    ]
+  },
+  {
+    "id": "w1189",
+    "title": "The last turn at 1189",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "reachable",
+    "intro": "This wall can turn quite different approaches into nearly the same departure. It can also send Mario past the inside of T11 with the outside wall untouched.",
+    "need": "One example needs −314.211304 and facing −7554 before contact. At 255 prepared positions those settings give a pickup with A held. With A released, all 255 land but miss the box.",
+    "found": "A controller run reaches that exact speed within 1.125 horizontal units of the nearest position. Its facing is −24158. Supplying the working facing alone clips 1038. Adding one unit to Z as well gives the pickup.",
+    "gap": "Under the tested reflection rules, replacing just one of four walls cannot produce −7554 from facing zero. More turns, a different start or an action change remain possible.",
+    "talk": "That one-unit edit to Z matters. It turns a failed heading experiment into a successful two-variable experiment, which is a different result.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/even-1189/README.md",
+      "instrumentation/incoming-1189/README.md",
+      "instrumentation/controller-routing/README.md",
+      "instrumentation/fast-reset/inverse1041.md"
+    ],
+    "moves": [
+      "focus",
+      "reflection",
+      "lock"
+    ],
+    "links": [
+      [
+        "t11",
+        "conditional",
+        "The 255 prepared approaches reach both walls and collect with A held. Controller access to their incoming motion is missing."
+      ],
+      [
+        "w1038",
+        "reachable",
+        "The controller can touch the inside face alone and miss the outer face 903."
+      ]
+    ]
+  },
+  {
+    "id": "f1510",
+    "title": "The fast step off floor 1510",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "reachable",
+    "intro": "There are two defensible answers to “how fast?” here. The game calculates speed differently in a slide and in ordinary deceleration. The distinction is small enough to disappear if you round to whole units.",
+    "need": "Start clear of the inner walls, take one undisturbed quarter-step, touch both walls in order and finish at X of at least 919. Rocq gives a minimum of 305.9869995 for the slide calculation and 306.0458984 when speed follows facing.",
+    "found": "Prepared replays at both speeds collect the star. Taking 1192 brings Mario to 1510 at −270.074 by controller. At that position and speed, all 65,536 facings miss the pair on the next centered update.",
+    "gap": "These limits apply to this movement off 1510. The assumption about X still needs justification for other returns.",
+    "talk": "I’d keep launch speed and speed on arrival in different columns. The game changes the value before testing the walls.",
+    "refs": [
+      "docs/t11-routes.md",
+      "docs/t11-minimum.md",
+      "docs/t11-facing.md",
+      "instrumentation/contact-306/slide-components.md",
+      "README.md",
+      "instrumentation/bypass-1192/README.md"
+    ],
+    "moves": [
+      "decelmin",
+      "slidemin",
+      "road"
+    ],
+    "links": [
+      [
+        "t11",
+        "conditional",
+        "Both local minima have prepared pickups. Reaching either launch by controller is open."
+      ]
+    ]
+  },
+  {
+    "id": "f1511",
+    "title": "Slipping under the wall on 1511",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "reachable",
+    "intro": "The controller reaches this floor at +42.001 in a butt slide. A prepared start at +195.948 actually gets the two pushes. Check where Mario’s feet were when the walls met him.",
+    "need": "The prepared start puts him almost 60 units below the road. That lets him avoid an initial wall push and then touch 903 and 1038 together as he moves.",
+    "found": "He lands right back on 1511. Every one of the 65,536 single-stick choices tested with A held gives that same next landing. Another prepared slide matches the horizontal exit of a successful launch while passing more than 70 units below it.",
+    "gap": "The local proof puts these slower approaches inside the inner wall’s horizontal reach. It leaves the starting height open. No controller replay supplies the low start and recovery.",
+    "talk": "Try hiding the Y column on the second example. You can make a failed landing look identical to a working one.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/contact-306/neighbor.md",
+      "proofs/T11Neighbors.v",
+      "instrumentation/bypass-1192/late-aim.md"
+    ],
+    "moves": [
+      "low",
+      "pair"
+    ],
+    "links": [
+      [
+        "t11",
+        "conditional",
+        "The low contact misses the rail. A separate prepared approach after 1191 launches from 1511 and collects with A held."
+      ]
+    ]
+  },
+  {
+    "id": "f1515",
+    "title": "Does floor 1515 save speed?",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "restricted",
+    "intro": "The attraction of this neighboring triangle is the chance to begin inside the railing’s reach. Maybe Mario could take a shorter step and still catch both faces.",
+    "need": "For the direct ground test he needs to hit the two faces in order and end at X of at least 919 after their pushes. The calculation allows the apparent head start from overlapping the wall.",
+    "found": "Rocq still requires a horizontal velocity vector longer than 307.53 for that exit. A separate map calculation at 307 finds no eligible starting cells on 1515.",
+    "gap": "That rules out using this particular step to beat the cheaper 1510 launch. Extra pushes or a genuinely airborne arrival fall outside it.",
+    "talk": "The useful thing about this bound is how generous it is. Even granting Mario the overlap doesn’t buy a cheaper direct exit.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/contact-306/neighbor.md",
+      "proofs/T11Neighbors.v"
+    ],
+    "moves": [
+      "low",
+      "slidemin"
+    ],
+    "links": [
+      [
+        "t11",
+        "restricted",
+        "The specified two-wall exit is excluded through horizontal velocity length 307.53, even allowing overlap."
+      ]
+    ]
+  },
+  {
+    "id": "t11",
+    "title": "nim’s T11 overlap",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "conditional",
+    "intro": "At this bend the game can see both sides of one guardrail at once. Their pushes nearly cancel. Mario briefly leaves the track, then has a chance to land on top of the rail.",
+    "need": "Aim near X 919, Z −5600. The upper wall check must catch the outer face 903 and an inner face, 1034 or 1038. At one height in Kieran’s recording the shared window is barely 3.11 units wide along Z.",
+    "found": "nim identified the spot. Kieran’s recording demonstrates the fast crossing. Other prepared replays recover one or two updates later and collect the box star with A already held.",
+    "gap": "No controller history from entry has yet delivered both the paired push and a working finish. Low contacts and slow rail landings show why we check those steps separately.",
+    "talk": "Which measurement did we improve this time, contact speed, landing speed or actual pickups? They answer three different questions.",
+    "refs": [
+      "docs/t11-routes.md",
+      "README.md",
+      "docs/t11-minimum.md",
+      "instrumentation/lower-t11/README.md"
+    ],
+    "moves": [
+      "pair",
+      "twoair",
+      "carrya"
+    ],
+    "links": [
+      [
+        "rail1033",
+        "conditional",
+        "Working preparations land on 1033 one or two updates after contact and retain enough motion to continue."
+      ],
+      [
+        "f1511",
+        "conditional",
+        "The slow prepared contact from below returns Mario to 1511 instead."
+      ]
+    ]
+  },
+  {
+    "id": "rail1033",
+    "title": "Landing on rail 1033",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "reachable",
+    "intro": "You really can ground pound onto this rail from normal entry. It’s a useful test of what reaching the correct piece of scenery buys us.",
+    "need": "After the 1190, 1037, 1190 turns, press Z on sample 3715. The ground pound lifts Mario briefly before he comes down on 1033 at sample 3730.",
+    "found": "With A up or held, he gives up all +272.949 speed. The next slide takes him within 4.472 horizontal units of the T11 reference. He even passes within 8.097 units of the box’s center on the map. The vertical gap to a hit is still 114.",
+    "gap": "Prepared T11 returns land here with speed intact. The controller landing needs a way to retain motion or regain height.",
+    "talk": "I’d keep this replay as a control. A map alone makes the trip underneath the box look like a direct hit.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/near-pound.md",
+      "instrumentation/fast-reset/early-1033.md",
+      "instrumentation/lower-t11/README.md"
+    ],
+    "moves": [
+      "pound1033",
+      "rail1033",
+      "twoair"
+    ],
+    "links": [
+      [
+        "box",
+        "conditional",
+        "The fast prepared T11 landing allows a box hit. The controller ground pound ends in a pass underneath it."
+      ]
+    ]
+  },
+  {
+    "id": "rail1176",
+    "title": "Can rail 1176 recharge Mario?",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "reachable",
+    "intro": "The ground pound is good at putting Mario on a thin railing. It’s equally good at spending all the speed he brought with him. Could gravity pay that back here?",
+    "need": "On the route from 982 via floor 1502, press Z on sample 3701. Mario lands on 1176 at zero horizontal speed on 3716. A useful return needs a new source of motion.",
+    "found": "All 198 tested continuations enter a butt slide and leave the rail group below 18 speed. Even granting ordinary braking, the favorable slope adds about 0.282 per update against 0.4 of drag above the stopping speed.",
+    "gap": "That arithmetic covers one action. The controller comparisons cover varied buttons with fixed stick directions. A different sequence could still reach another surface.",
+    "talk": "I’d ask where this rail can take Mario next. Trying to hold the brake longer here would lose more speed.",
+    "refs": [
+      "docs/t11-routes.md",
+      "instrumentation/fast-reset/rail1176.md",
+      "instrumentation/fast-reset/target-falls.md"
+    ],
+    "moves": [
+      "recover",
+      "brake"
+    ],
+    "links": [
+      [
+        "t11",
+        "open",
+        "Landing on 1176 is possible. The tested slide off the rail lacks the speed for a known direct launch."
+      ]
+    ]
+  },
+  {
+    "id": "under",
+    "title": "Reaching T11 from below",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "conditional",
+    "intro": "The direct ground proof assumes Mario starts on the track. Here’s a counterexample to applying it to every contact. Start underneath the road and move up.",
+    "need": "The example begins around 302 units below the slide with horizontal speed 54.233 and upward speed +45.922. Both the height and the upward motion were supplied.",
+    "found": "With the stick centered, the two walls meet Mario on update five. He lands on a rail farther down on update 18. In 360 stationary ground-pound tests below the contact area, the walls pushed him out before the lift began.",
+    "gap": "We still need a controller route to the rising start and a continuation that reaches the box. This example establishes neither.",
+    "talk": "An upward crossing changes the whole question. What could put Mario underneath the track with another 300 units of climbing left?",
+    "refs": [
+      "docs/t11-routes.md",
+      "README.md",
+      "docs/t11-minimum.md"
+    ],
+    "moves": [
+      "low",
+      "recover"
+    ],
+    "links": [
+      [
+        "t11",
+        "conditional",
+        "A supplied upward trajectory touches both faces at low horizontal speed and lands farther downstream."
+      ]
+    ]
+  },
+  {
+    "id": "chuteair",
+    "title": "Flying into the road corner",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "conditional",
+    "intro": "A slide can carry high speed through the air. Timing the landing is the trick. Spend an extra update sliding on the ground and the stored speed limit can catch up.",
+    "need": "One prepared airborne butt slide starts 418 horizontal units upstream at +335.7, with vertical speed −64. Two centered stick updates deliver Mario to the corner at +333.",
+    "found": "Steering with (−80, 85) then gives the paired wall push and a pickup with A held. From normal entry the same neighborhood is accessible by ordinary slide at about +41. A separate high-speed release from 1177 flies over it.",
+    "gap": "The missing part is producing a flight with the right descent and westward travel at the same time. This is the approach to nim’s T11, distinct from Rory’s upper guardrail.",
+    "talk": "I’d record one extra number at each checkpoint, how far above the road Mario still is. A fast flyover can look perfect when viewed from overhead.",
+    "refs": [
+      "docs/t11-routes.md",
+      "README.md",
+      "instrumentation/near-charge/approach.md"
+    ],
+    "moves": [
+      "buttair",
+      "bounce",
+      "first"
+    ],
+    "links": [
+      [
+        "t11",
+        "conditional",
+        "The supplied airborne slide lands at +333 in the road corner and collects."
+      ]
+    ]
+  }
+]
