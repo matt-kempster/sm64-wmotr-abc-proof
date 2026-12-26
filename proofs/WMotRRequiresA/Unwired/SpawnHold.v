@@ -460,7 +460,7 @@ Section KEEP.
   Qed.
 
   (* the running slot's own steps before a spawn: off the links, the respawn cells *)
-  Definition Own (bcc : block) : SurfXf.reg := fun b z => b = bcc \/ (b = pool /\ exists d, z = oo + d /\ 20 <= d < 608 /\ ~ 96 <= d < 104 /\ ~ 502 <= d < 504 /\ ~ 604 <= d < 608).
+  Definition Own (bcc : block) : SurfXf.reg := fun b z => b = bcc \/ (b = pool /\ exists d, z = oo + d /\ (2 <= d < 4 \/ 20 <= d < 608) /\ ~ 96 <= d < 104 /\ ~ 502 <= d < 504 /\ ~ 604 <= d < 608).
   Theorem spw_own : forall bcc m m', Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> SurfXf.fr (Own bcc) m m' -> SpW m -> SpW m'.
   Proof.
     intros bcc m m' Hcc F (N & [[A1 A2 A3 A4 A5 A6 A7 A8 A9] B C]). pose proof F as (Nb & U).
@@ -473,7 +473,7 @@ Section KEEP.
     assert (LG : forall ch g b z, Genv.find_symbol G g = Some b -> Pos.eqb g POOL = false -> Pos.eqb g behavior_script._gCurBhvCommand = false ->
       Mem.load ch m' b z = Mem.load ch m b z).
     { intros ch g b z Sg E1 E2. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (V g b Sg)). intros i _. exact (PG g b i Sg E1 E2). }
-    assert (PS : forall j d, 0 <= j < OW.NSLOT -> 0 <= d < 608 -> (d < 20 \/ 96 <= d < 104 \/ 502 <= d < 504 \/ 604 <= d) -> P pool (j * OW.OSZ + d)).
+    assert (PS : forall j d, 0 <= j < OW.NSLOT -> 0 <= d < 608 -> (4 <= d < 20 \/ 96 <= d < 104 \/ 502 <= d < 504 \/ 604 <= d) -> P pool (j * OW.OSZ + d)).
     { intros j d Hj Hd D. split; [ exact (V _ _ Hp) | ]. intros [E | (_ & d' & E & D')]; [ exact (Ncp (eq_sym E)) | ]. change OW.OSZ with 608 in E. lia. }
     assert (LS : forall ch d, 0 <= d -> d + size_chunk ch <= 608 -> (forall i, d <= i < d + size_chunk ch -> 502 <= i < 504 \/ 604 <= i) ->
       Mem.load ch m' pool (oo + d) = Mem.load ch m pool (oo + d)).
