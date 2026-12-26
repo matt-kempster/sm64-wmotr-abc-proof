@@ -8,10 +8,22 @@
 (*   - scm_FP, camera.c's own state, find_floor's counters and the sound  *)
 (*     request queue;                                                     *)
 (*   - the first 48 bytes of the Camera (not c->cutscene, at 48).         *)
-(* No pin is needed: no body of the tree stores through sMarioCamState,   *)
-(* gCamera or gMarioState once the read-only parameters are any value     *)
-(* (scm_walk loosens CamFootTable's signatures by computation; the check  *)
-(* scm_walk_ok is on the result).                                         *)
+(* One pin: update_boss_fight_camera stores 0 through                     *)
+(* sMarioCamState->cameraEvent.  The other 58 bodies pass with no pin     *)
+(* once the read-only parameters are any value (scm_walk loosens          *)
+(* CamFootTable's signatures by computation; scm_walk_ok checks the       *)
+(* result).                                                               *)
+(*                                                                        *)
+(* OPEN.  Not stated on the link yet.  CamFootSound's theorem lets a pin's *)
+(* cell change to another value of its class (fF: ANY footprint block),   *)
+(* too weak for FfWorld.cam_pins, which wants gPlayerCameraState's.  No   *)
+(* body of the tree writes the pin: CamFootKit.fp_store needs a read-only *)
+(* pin (its Evar case false, no PCell in the footprint).                  *)
+(*   Then the world across the call: HoleX with a Camera byte range        *)
+(* (PoolFrame.pool_off_cam gives the lists), AND a fact pool_data lacks:   *)
+(* m->floor, when a pointer, is a surface-pool slot.  ffw_facts says only *)
+(* that it is past the globals and off the regions (ff_Spl, ff_Wf), so    *)
+(* the Camera's bytes may still be its type.                              *)
 (* ====================================================================== *)
 From Coq Require Import String List ZArith Lia Bool.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
@@ -19,6 +31,7 @@ From compcert Require Import Coqlib Maps AST Integers Values Events Memory
 From SM64.Generated Require camera math_util.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 Generic.PermWalk.
 From SM64.Proofs.WMotRRequiresA Require Import CamFootKit CamFootSound CamFootTable CamFootInst ObjTable.
+From SM64.Proofs.WMotRRequiresA Require StHole.
 From SM64.Proofs Require CameraModeBody MtxfBody FpuFloor.
 Import ListNotations.
 Import Clightdefs.ClightNotations.
@@ -36,7 +49,8 @@ Definition scm_FP : list ident := [
   $"s8DirModeYawOffset"; $"sCSideButtonYaw"; $"gFindFloorIncludeSurfaceIntangible"; $"sStatusFlags";
   $"s8DirModeBaseYaw"; $"sBehindMarioSoundTimer"; $"sFixedModeBasePosition"; $"sZoomAmount"; $"sCameraStoreCUp";
   $"sParTrackTransOff"; $"gCheckingSurfaceCollisionsForCamera"; $"sParTrackPath"; $"sCannonYOffset";
-  $"sParTrackIndex"; $"sAreaYawChange"].
+  $"sParTrackIndex"; $"sAreaYawChange"; $"gPlayerCameraState"].
+Definition scm_pins : list (ident * fcls) := [($"sMarioCamState", fF)].
 
 Definition scm_ids : list ident := [
   $"find_ceil_from_list"; $"calc_abs_dist"; $"camera_approach_f32_symmetric_bool"; $"rotate_in_xz"; $"vec3f_sub";
@@ -71,7 +85,7 @@ Definition scm_ent_ok (t : ftab) (e : went) : bool :=
   match nth_error lprogs i with
   | Some p =>
       match (prog_defmap p) ! fid with
-      | Some (Gfun (Internal f)) => fchk (prog_comp_env p) scm_FP [] t scm_it s f
+      | Some (Gfun (Internal f)) => fchk (prog_comp_env p) scm_FP scm_pins t scm_it s f
       | _ => false
       end
   | None => false
@@ -91,5 +105,20 @@ Definition scm_walk0 : list went :=
 Definition scm_walk : list went := Eval vm_compute in Nat.iter 8 sweep scm_walk0.
 Definition scm_tab : ftab := wtab scm_walk.
 
-Eval vm_compute in (map (fun f => (existsb (fun e : went => Pos.eqb (fst (fst e)) f && negb (scm_ent_ok scm_tab e)) scm_walk))
-  [$"update_parallel_tracking_camera"; $"update_boss_fight_camera"; $"update_fixed_camera"; $"update_spiral_stairs_camera"; $"update_behind_mario_camera"; $"update_c_up"; $"update_in_cannon"]).
+(* THE WALK: all 59 bodies *)
+Lemma scm_walk_ok : List.length scm_walk = 59%nat /\ forallb (scm_ent_ok scm_tab) scm_walk = true.
+Proof. split; vm_compute; reflexivity. Qed.
+
+(* every sModeTransitions target is walked, at the indirect call's class *)
+Lemma scm_trans_fit : forallb (fun id => match ft_find id scm_tab with
+    | Some se => ffits se ([fC scm_SZ; fFC 44; fFC 32], fN) | None => false end) CameraModeBody.trans_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+
+(* the entry: set_camera_mode(the Camera, any mode, any frames) *)
+Lemma scm_entry_sig : match ft_find camera._set_camera_mode scm_tab with
+    | Some se => ffits se ([fC scm_SZ; fN; fN], fN) | None => false end = true.
+Proof. vm_compute. reflexivity. Qed.
+
+(* its globals may all be a hole's: no world fact reads them *)
+Lemma scm_hole_ids : StHole.hole_ids_ok scm_FP = true.
+Proof. vm_compute. reflexivity. Qed.
