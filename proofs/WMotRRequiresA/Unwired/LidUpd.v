@@ -21,10 +21,10 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
-From SM64.Proofs.WMotRRequiresA Require FullPool AudioInv RenderAnim SndXc UnloadObj LsContract ObjLoop ObjInv ObjPhase BhvStep PreKeep PostWalk TailRun TailFoot SlotHole EnvSwap FpuFloor WMotRLevel.
+From SM64.Proofs.WMotRRequiresA Require FullPool AudioInv RenderAnim SndXc UnloadObj LsContract ObjLoop ObjInv ObjPhase BhvStep PreKeep PostWalk TailRun TailFoot SlotHole EnvSwap FpuFloor FpuValue WMotRLevel.
 From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf Unwired.SurfVerts Unwired.SurfTov Unwired.SurfRead Unwired.SurfObj Unwired.SurfLocm Unwired.CtrCell Unwired.CtrObj Unwired.CtrLocm.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidMove.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidMove SurfSqrt.
 From SM64.Proofs Require MarioModel.MtxfBody.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -125,6 +125,7 @@ Section UPD.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
 Hypothesis Hsq : FpuFloor.sqrtf_spec.
+Hypothesis Hsv : FpuValue.sqrtf_value.
 Notation G := (lp_ge lp).
 Variables pool la fl bpg gol bco gmo : block.
 Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
@@ -715,6 +716,9 @@ Qed.
 Lemma sq_real : forall va m x m', calls G SL._sqrtf va m x m' -> m' = m.
 Proof. intros va m x m' (b & fd & t & S & F & H). exact (MtxfBody.sqrtf_memid lp H12 Hsq b fd m va t m' x S F H). Qed.
 
+Lemma sqv_real : forall x m v m', FpuValue.sqrt_in x = true -> calls G SL._sqrtf [Vsingle x] m v m' -> v = Vsingle (Float32.sqrt x).
+Proof. intros x m v m' I (b & fd & t & S & F & H). exact (SurfSqrt.sqrtf_val lp H12 Hsv b fd x m t v m' I S F H). Qed.
+
 Hypothesis Mh : mesh_ok G LIDM (WMotRLevel.shorts WMotRLevel.lid_init) m0.
 Lemma rk_next : forall m, rk m -> KK m -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> mesh_ok G LIDM (WMotRLevel.shorts WMotRLevel.lid_init) m
   /\ forall g b, Genv.find_symbol G g = Some b -> Mem.valid_block m b.
@@ -757,7 +761,7 @@ Proof.
     - unfold LP.lidW in Wc. apply cases3; lia.
     - intros T. destruct (LS T) as (L1 & L2). exact (conj L1 (conj SC (conj XF L2))). }
   destruct EN as (lo & n & a & Hlo & EN).
-  destruct (lid_run G (Hcs lp H12) sq_real PB no so LY bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Hco Gl lo Hlo fns_real fns2_real pool oo Hp Hoo BL SBL m t m1 vr n a c EN H)
+  destruct (lid_run G (Hcs lp H12) sq_real sqv_real PB no so LY bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Hco Gl lo Hlo fns_real fns2_real pool oo Hp Hoo BL SBL m t m1 vr n a c EN H)
     as [F | (_ & n' & a' & _ & Gr & Bu)].
   - apply (plc_kd _ _ _ _ m m1); [ | exact (P x y z E) ]. apply (kd_fr _ _ _ _ F). intros d D [Q | Q]; unfold PRd in D; unfold rng in Q; lia.
   - destruct Gr as [_ _ F _ _ _ _].

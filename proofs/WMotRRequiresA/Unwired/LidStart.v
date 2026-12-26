@@ -58,15 +58,15 @@ Qed.
 
 Definition SF : nat := ObjWorld.SFUEL.
 (* every surface on a partition list passes the check *)
-Definition part_b (P : Z -> Z -> Z -> Z -> Z -> Z -> bool) (ge : genv) (m : mem) : bool :=
+Definition part_g (chk : mem -> val -> bool) (ge : genv) (m : mem) : bool :=
   forallb (fun id => match Genv.find_symbol ge id with
     | Some bp => forallb (fun j => match CM.load Mint32 m bp (4 * Z.of_nat j) with
-                          | Some hd => SQ.lwalk (dsb m P) SF m hd | None => true end) (seq 0 ObjWorld.PCELLS)
+                          | Some hd => SQ.lwalk (chk m) SF m hd | None => true end) (seq 0 ObjWorld.PCELLS)
     | None => true end) part_ids.
-Lemma part_b_sound : forall P ge m, ObjWorld.part_cells ge m -> part_b P ge m = true ->
-  forall s, LH.on_part ge m s -> LH.ds_at m P s.
+Lemma part_g_sound : forall chk (Pr : mem -> val -> Prop), (forall m s, chk m s = true -> Pr m s) ->
+  forall ge m, ObjWorld.part_cells ge m -> part_g chk ge m = true -> forall s, LH.on_part ge m s -> Pr m s.
 Proof.
-  intros P ge m PC H s (hd & (id & bp & o & Hin & Hs & L) & OL). unfold part_b in H. rewrite forallb_forall in H.
+  intros chk Pr CK ge m PC H s (hd & (id & bp & o & Hin & Hs & L) & OL). unfold part_g in H. rewrite forallb_forall in H.
   cbn [Mem.loadv] in L. specialize (H id Hin). rewrite Hs in H.
   pose proof (PC id bp _ hd Hin Hs L) as Bz.
   destruct (Mem.load_valid_access _ _ _ _ _ L) as (_ & (q & Eq)). cbn [align_chunk] in Eq.
@@ -76,22 +76,42 @@ Proof.
     by (apply Nat2Z.inj_lt; rewrite Z2Nat.id by lia; change (Z.of_nat ObjWorld.PCELLS) with 1536; lia).
   rewrite Ej in L. rewrite forallb_forall in H.
   specialize (H _ (proj2 (in_seq ObjWorld.PCELLS 0 (Z.to_nat q)) (conj (Nat.le_0_l _) Hj))). cbv beta in H.
-  rewrite CM.load_eq, L in H. exact (dsb_ok _ _ _ (SQ.lwalk_sound _ _ _ _ _ H OL)).
+  rewrite CM.load_eq, L in H. exact (CK _ _ (SQ.lwalk_sound _ _ _ _ _ H OL)).
 Qed.
-Definition ds_b (ge : genv) (m : mem) : bool :=
-  part_b LH.aside ge m &&
-  forallb (fun id => match Genv.find_symbol ge id with
-    | Some bp => SQ.slot_ok (dsb m LH.fat) SF m bp 0
-    | None => true end) part_ids.
-
+Definition part_b (P : Z -> Z -> Z -> Z -> Z -> Z -> bool) : genv -> mem -> bool := part_g (fun m => dsb m P).
+Lemma part_b_sound : forall P ge m, ObjWorld.part_cells ge m -> part_b P ge m = true ->
+  forall s, LH.on_part ge m s -> LH.ds_at m P s.
+Proof. intros P. exact (part_g_sound _ (fun m => LH.ds_at m P) (fun m => dsb_ok m P)). Qed.
+(* not a line seen from above, or a normal y of +-0 *)
+Definition fatb (m : mem) (s : val) : bool :=
+  match s with
+  | Vptr b o =>
+      match CM.load Mint32 m b (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr 44))) with
+      | Some (Vint i) => Int.eq i Int.zero | _ => false end
+      || match s16c m b o 10, s16c m b o 14, s16c m b o 16, s16c m b o 20, s16c m b o 22, s16c m b o 26,
+               CM.load Mfloat32 m b (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr 32))) with
+         | Some x1, Some z1, Some x2, Some z2, Some x3, Some z3, Some (Vsingle ny) =>
+             LH.fat x1 z1 x2 z2 x3 z3 || Float32.cmp Ceq ny (Float32.of_bits (Int.repr 0))
+         | _, _, _, _, _, _, _ => false end
+  | _ => true
+  end.
+Lemma fatb_ok : forall m s, fatb m s = true -> LH.fat_at m s.
+Proof.
+  intros m s H b o -> N. unfold fatb in H. rewrite !s16c_ok, !CM.load_eq in H.
+  apply orb_prop in H as [H | H].
+  - exfalso. apply N. cbn [LH.sobj Mem.loadv].
+    destruct (Mem.load Mint32 m b _) as [[]|]; try discriminate H. apply Int.same_if_eq in H. rewrite H. reflexivity.
+  - destruct (LH.s16 m b o 10) as [x1|]; [ | discriminate H ]. destruct (LH.s16 m b o 14) as [z1|]; [ | discriminate H ].
+    destruct (LH.s16 m b o 16) as [x2|]; [ | discriminate H ]. destruct (LH.s16 m b o 20) as [z2|]; [ | discriminate H ].
+    destruct (LH.s16 m b o 22) as [x3|]; [ | discriminate H ]. destruct (LH.s16 m b o 26) as [z3|]; [ | discriminate H ].
+    cbn [Mem.loadv]. destruct (Mem.load Mfloat32 m b _) as [[| | | | ny |]|]; try discriminate H.
+    exists x1, z1, x2, z2, x3, z3, ny. repeat (split; [ reflexivity | ]). apply orb_prop in H. exact H.
+Qed.
+Definition ds_b (ge : genv) (m : mem) : bool := part_b LH.aside ge m && part_g fatb ge m.
 Lemma ds_b_sound : forall ge m, ObjWorld.part_cells ge m -> ds_b ge m = true -> LH.ds ge m.
 Proof.
-  intros ge m PC H. unfold ds_b in H. apply andb_prop in H as [H1 H]. rewrite forallb_forall in H.
-  split; [ exact (part_b_sound _ _ _ PC H1) | ].
-  - intros s (hd & (id & bp & z & x & Hin & Hs & Hz & Hx & L) & OL).
-    specialize (H id Hin). rewrite Hs in H.
-    replace (384 * z + 24 * x) with (384 * z + 24 * x + 0) in L by lia.
-    exact (dsb_ok _ _ _ (SQ.slot_ok_sound _ _ _ _ _ _ _ _ _ H Hz Hx L OL)).
+  intros ge m PC H. unfold ds_b in H. apply andb_prop in H as [H1 H2].
+  split; [ exact (part_b_sound _ _ _ PC H1) | exact (part_g_sound _ _ fatb_ok _ _ PC H2) ].
 Qed.
 
 (* nl lids, unl: the cannon is unlocked *)

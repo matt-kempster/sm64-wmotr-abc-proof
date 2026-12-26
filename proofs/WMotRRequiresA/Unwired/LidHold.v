@@ -241,16 +241,13 @@ Definition holdv (v : view) : bool :=
 (* ---- 4. the surfaces ---- *)
 (* a surface on some partition list *)
 Definition on_part (ge : genv) (m : mem) (s : val) : Prop := exists hd, part_head ge m hd /\ on_list m hd s.
-Definition on_floor (ge : genv) (m : mem) (s : val) : Prop := exists hd, floor_head ge m hd /\ on_list m hd s.
 Definition sobj (m : mem) (s : val) : option val :=
   match s with Vptr b o => Mem.loadv Mint32 m (Vptr b (Ptrofs.add o (Ptrofs.repr 44))) | _ => None end.
 Definition s16 (m : mem) (b : block) (o : ptrofs) (d : Z) : option Z :=
   zs (Mem.loadv Mint16signed m (Vptr b (Ptrofs.add o (Ptrofs.repr d)))).
 (* a dynamic surface keeps off the strip: all three vertices on one outer
    side of it.  Walls and ceilings too: Mario must not be pushed while he
-   talks (the nearest side is 160 away, his wall tests reach 50).  A floor is
-   moreover not a line seen from above, so find_floor's edge tests reject a
-   point of the strip *)
+   talks (the nearest side is 160 away, his wall tests reach 50) *)
 Definition aside (x1 z1 x2 z2 x3 z3 : Z) : bool :=
   let all p := p x1 z1 && p x2 z2 && p x3 z3 in
   (all (fun _ z => 4970 <=? z) || all (fun _ z => z <=? 2000) || all (fun x _ => x <=? 3000))
@@ -263,6 +260,15 @@ Definition ds_at (m : mem) (P : Z -> Z -> Z -> Z -> Z -> Z -> bool) (s : val) : 
       s16 m b o 10 = Some x1 /\ s16 m b o 14 = Some z1 /\ s16 m b o 16 = Some x2
       /\ s16 m b o 20 = Some z2 /\ s16 m b o 22 = Some x3 /\ s16 m b o 26 = Some z3
       /\ P x1 z1 x2 z2 x3 z3 = true.
+(* moreover it is not a line seen from above, or its normal's y is +-0, which
+   find_floor skips: so find_floor's edge tests reject a point of the strip *)
+Definition fat_at (m : mem) (s : val) : Prop :=
+  forall b o, s = Vptr b o -> sobj m s <> Some (Vint Int.zero) ->
+    exists x1 z1 x2 z2 x3 z3 ny,
+      s16 m b o 10 = Some x1 /\ s16 m b o 14 = Some z1 /\ s16 m b o 16 = Some x2
+      /\ s16 m b o 20 = Some z2 /\ s16 m b o 22 = Some x3 /\ s16 m b o 26 = Some z3
+      /\ Mem.loadv Mfloat32 m (Vptr b (Ptrofs.add o (Ptrofs.repr 32))) = Some (Vsingle ny)
+      /\ (fat x1 z1 x2 z2 x3 z3 = true \/ Float32.cmp Ceq ny (Float32.of_bits (Int.repr 0)) = true).
 (* a lid of D0 or D1: its surfaces, if any, are off Mario's box.  The lids are
    at x = -4456 and 3712, 100 wide each way *)
 Definition outb (x1 _ x2 _ x3 _ : Z) : bool :=
@@ -270,7 +276,7 @@ Definition outb (x1 _ x2 _ x3 _ : Z) : bool :=
 Definition off_box (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   forall s, on_part ge m s -> sobj m s = Some (OW.slot_v pool k) -> ds_at m outb s.
 Definition ds (ge : genv) (m : mem) : Prop :=
-  (forall s, on_part ge m s -> ds_at m aside s) /\ (forall s, on_floor ge m s -> ds_at m fat s).
+  (forall s, on_part ge m s -> ds_at m aside s) /\ (forall s, on_part ge m s -> fat_at m s).
 
 (* ---- 5. H ---- *)
 Definition gplat (ge : genv) (m : mem) : option val := gl ge m Mint32 platform_displacement._gMarioPlatform 0.

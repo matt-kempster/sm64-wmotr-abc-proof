@@ -37,8 +37,31 @@ Proof.
   pose proof (P a b A B). pose proof (P c d C D). lia.
 Qed.
 (* an integer normal component, as a float *)
-Ltac norm n := stp; rewrite ?sub_repr, ?mul_repr, ?sub_repr; fop;
-  match goal with |- context [Float32.of_int (Int.repr ?z)] => change (Float32.of_int (Int.repr z)) with (si z); set (n := z) end.
+Lemma norm_int : forall a b c d e f g h,
+  Int.sub (Int.mul (Int.sub (Int.repr a) (Int.repr b)) (Int.sub (Int.repr c) (Int.repr d))) (Int.mul (Int.sub (Int.repr e) (Int.repr f)) (Int.sub (Int.repr g) (Int.repr h)))
+  = Int.repr ((a - b) * (c - d) - (e - f) * (g - h)).
+Proof. intros. rewrite !sub_repr, !mul_repr, sub_repr. reflexivity. Qed.
+Lemma bop_sub : forall ge m a b (K : val -> Prop), K (Vint (Int.sub a b)) -> bop ge m Osub tint tint (Vint a) (Vint b) K.
+Proof. intros ge m a b K H. exact H. Qed.
+Lemma bop_mul : forall ge m a b (K : val -> Prop), K (Vint (Int.mul a b)) -> bop ge m Omul tint tint (Vint a) (Vint b) K.
+Proof. intros ge m a b K H. exact H. Qed.
+(* its assignment (in one step: evs takes 30 s on the nested operators) *)
+Lemma wp_norm : forall ge, (forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co) ->
+  forall en x p1 p2 p3 p4 p5 p6 p7 p8 a b c d e f g h (Q : post) L m,
+  fnd L p1 = Some (Vint (Int.repr a)) -> fnd L p2 = Some (Vint (Int.repr b)) -> fnd L p3 = Some (Vint (Int.repr c)) -> fnd L p4 = Some (Vint (Int.repr d)) ->
+  fnd L p5 = Some (Vint (Int.repr e)) -> fnd L p6 = Some (Vint (Int.repr f)) -> fnd L p7 = Some (Vint (Int.repr g)) -> fnd L p8 = Some (Vint (Int.repr h)) ->
+  Q Out_normal (up x (Vsingle (si ((a - b) * (c - d) - (e - f) * (g - h)))) L) m ->
+  let t p := Etempvar p tint in
+  wp ge en (Sset x (Ecast (Ebinop Osub (Ebinop Omul (Ebinop Osub (t p1) (t p2) tint) (Ebinop Osub (t p3) (t p4) tint) tint)
+                                       (Ebinop Omul (Ebinop Osub (t p5) (t p6) tint) (Ebinop Osub (t p7) (t p8) tint) tint) tint) tfloat)) Q L m.
+Proof.
+  intros ge HC en x p1 p2 p3 p4 p5 p6 p7 p8 a b c d e f g h Q L m H1 H2 H3 H4 H5 H6 H7 H8 H t. unfold t. apply wp_set; [ exact HC | ].
+  cbn [evP typeof]. rewrite H1, H2, H3, H4, H5, H6, H7, H8.
+  apply bop_sub, bop_sub, bop_mul, bop_sub, bop_sub, bop_mul, bop_sub. rewrite norm_int.
+  intros v E. injection E as <-. exact H.
+Qed.
+Ltac norm n := eapply wp_norm; [ assumption | cbn [fnd up]; clo; reflexivity .. | ];
+  match goal with |- context [Vsingle (si ?z)] => set (n := z) end; evs.
 
 Section R.
 Variable ge : genv.
@@ -96,10 +119,12 @@ Proof.
   Ltac gr := repeat first [ stp | lds | rewrite padd_repr; repeat (rewrite Int.signed_repr by num) | rewrite mul_repr; sx ].
   do 3 (stp; stp; stp; lds; stp; stp; rewrite ?padd_repr; repeat (rewrite Int.signed_repr by num); lds; stp; rewrite mul_repr; sx).
   do 9 (stp; stp; rewrite ?padd_repr; repeat (rewrite Int.signed_repr by num); lds).
-  stp. norm na. stp. norm nb. stp. norm nc.
+  stp; norm na. stp; norm nb. stp; norm nc.
   assert (Ba : B22 na) by (unfold na; apply (cross_22 897); lia). assert (Bb : B22 nb) by (unfold nb; apply (cross_22 897); lia).
   assert (Bc : B22 nc) by (unfold nc; apply (cross_22 897); lia).
-  stp. stp. stp. repeat fop. fold (sumsq na nb nc). intros vq m2 EV.
+  assert (NB : forall f, (nb = 0 -> Float32.cmp Ceq f (Float32.of_bits (Int.repr 0)) = true) -> flat0 x1 z1 x2 z2 x3 z3 f) by (intros f Hf E; exact (Hf E)).
+  clearbody na nb nc. 
+  stp. stp. stp. repeat fop. fold (sumsq na nb nc). intros vq m2 EV. 
   pose proof (Hsv _ _ _ _ (sq_arg na nb nc Ba Bb Bc) EV) as ->. apply Hsq in EV. subst m2.
   stp. stp. stp.
   (* the least and greatest y are not tracked *)
@@ -121,7 +146,8 @@ Proof.
   intros v1 E1. change (Some (Vsingle (recip (Float32.sqrt (sumsq na nb nc)))) = Some v1) in E1. injection E1 as <-. evs.
   stp. sany. stp. stp. fop.
   assert (NF : flat0 x1 z1 x2 z2 x3 z3 (Float32.mul (si nb) (recip (Float32.sqrt (sumsq na nb nc))))).
-  { unfold flat0. intros E. change (nb = 0) in E. revert CB. rewrite E. exact (ny_flat na nc Ba Bc). }
+  { apply NB. intros E. revert CB. rewrite E. exact (ny_flat na nc Ba Bc). }
+  clear NB. 
   revert NF. generalize (Float32.mul (si nb) (recip (Float32.sqrt (sumsq na nb nc)))) as nyf. intros nyf NF.
   stp. sany. stp. stp. stp.
   callee Fas m2 EV. apply (alloc_surface_run ge Hcenv P no so LY bsp bsa Ssp Ssa m _ m2 _ a Ha Lsp Lsa) in EV as (-> & m1 & Q1 & Ch & _).

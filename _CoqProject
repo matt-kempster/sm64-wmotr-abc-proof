@@ -546,6 +546,7 @@ proofs/WMotRRequiresA/Unwired/LidStep.v
 proofs/WMotRRequiresA/Unwired/LidMove.v
 proofs/WMotRRequiresA/Unwired/LidReal.v
 proofs/WMotRRequiresA/Unwired/LidView.v
+proofs/WMotRRequiresA/Unwired/SurfSqrt.v
 proofs/WMotRRequiresA/Unwired/LidUpd.v
 proofs/WMotRRequiresA/Unwired/BoxTab.v
 proofs/WMotRRequiresA/Unwired/BoxUpd.v

@@ -78,13 +78,14 @@ Proof.
   intros ge m hd s xv zv h X Z (Dp & Df) FH OL (HH & Sx & Sz) -> -> N.
   apply s16v_rng in Sx, Sz.
   destruct HH as (bs & os & X' & Z' & x1 & z1 & x2 & z2 & x3 & z3 & nx & ny & nz & oo &
-                  Es & Ex & Ez & L1 & L2 & L3 & L4 & L5 & L6 & _ & _ & _ & _ & E1 & E2 & E3 & _).
+                  Es & Ex & Ez & L1 & L2 & L3 & L4 & L5 & L6 & _ & L8 & _ & _ & E1 & E2 & E3 & Ny & _).
   injection Ex as <-. injection Ez as <-.
   apply s16_val in L1, L2, L3, L4, L5, L6.
   destruct (Dp s (ex_intro _ hd (conj (floor_head_part _ _ _ FH) OL)) bs os Es N)
     as (a1 & c1 & a2 & c2 & a3 & c3 & K1 & K2 & K3 & K4 & K5 & K6 & A).
-  destruct (Df s (ex_intro _ hd (conj FH OL)) bs os Es N)
-    as (a1' & c1' & a2' & c2' & a3' & c3' & K1' & K2' & K3' & K4' & K5' & K6' & F).
+  destruct (Df s (ex_intro _ hd (conj (floor_head_part _ _ _ FH) OL)) bs os Es N)
+    as (a1' & c1' & a2' & c2' & a3' & c3' & ny' & K1' & K2' & K3' & K4' & K5' & K6' & K8' & F).
+  rewrite L8 in K8'. injection K8' as <-. destruct F as [F | F]; [ | congruence ].
   rewrite L1 in K1, K1'. rewrite L2 in K2, K2'. rewrite L3 in K3, K3'. rewrite L4 in K4, K4'.
   rewrite L5 in K5, K5'. rewrite L6 in K6, K6'.
   injection K1 as <-. injection K2 as <-. injection K3 as <-. injection K4 as <-. injection K5 as <-. injection K6 as <-.
