@@ -754,7 +754,7 @@ Proof.
   { exists g. split; [exact Cg |]. split; [exact Sg |]. rewrite <- HB.
     apply CC.temps_set; [apply CC.create_undef_ok | exact Vg]. }
   match goal with Hb1 : exec_stmt _ _ _ _ _ (fn_body fK) _ _ _ _ |- _ =>
-    destruct (gs_sound lp H12 Hdma Hsq Hsqf bm Hbm js mg pcx acts hl Hjs Hhl PX Hpcx Hnx PXk Hacts c Hb vo m 400 _ _ _ _ G1
+    destruct (gs_sound lp H12 Hdma Hsq Hsqf bm Hbm js mg pcx acts hl Hjs Hhl PX Hpcx Hnx PXk Hacts c Hb vo _ 400 _ _ _ _ G1
                 _ _ _ _ _ _ (conj Hfw (conj Hact (conj Hfr (conj (HPq _ Hq) (conj HO (ex_intro _ c (conj Hc (conj (rt_refl _ _ _) (MarioFoot.MF_refl _ _ _)))))))))
                 HT HC Hb1) as (k & a' & _ & _ & (W' & _ & F' & _ & _ & c' & R' & M' & K')) end.
   match goal with Hf : Mem.free_list _ (blocks_of_env _ empty_env) = Some _ |- _ =>
