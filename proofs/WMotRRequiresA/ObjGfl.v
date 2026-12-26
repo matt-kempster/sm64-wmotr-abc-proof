@@ -290,7 +290,10 @@ Section GF.
   Lemma gfl_rings : forall la, la <> pool -> OW.rings m1 pool la = OW.rings g pool la.
   Proof.
     intros la Nl. apply (PK.rings_eq g m1).
-    - intros ch' k off A B _ _ _. pose proof (size_chunk_pos ch'). apply LPs; [ lia | exact B | right; lia ].
+    - intros ch' k off A B _ _ _. pose proof (size_chunk_pos ch').
+      destruct (Z.eq_dec k k0) as [-> | Nk]; [ | apply LPs; [ lia | exact B | left; exact Nk ] ].
+      destruct (Z_le_gt_dec 4 off) as [A4 | A4]; [ apply LPs; [ lia | exact B | right; exact A4 ] | ].
+      apply (Mem.load_store_other _ _ _ _ _ _ S). right. left. lia.
     - intros z. apply PK.ld32_eq. intros ch' z'. exact (LO ch' la z' Nl).
   Qed.
 

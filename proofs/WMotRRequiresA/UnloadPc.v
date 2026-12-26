@@ -425,8 +425,13 @@ Section UP.
             by (vm_compute; reflexivity).
           exact (proj1 (negb_true_iff _) (proj1 (forallb_forall _ _) A s Hin)).
       - exact Ku.
-      - intros j Hj. apply LP. intros z Hz' (d & Hd & Hz). cbn [size_chunk] in Hz'.
-        destruct (UWLi d Hd) as (D2 & D3). unfold OW.OSZ, OW.NSLOT in *. lia. }
+      - intros j Hj. rewrite Z.add_0_r. apply LP. intros z' Hz'. cbn [size_chunk] in Hz'.
+        split; [ | split ].
+        + intros d n Hin. pose proof (UWLi d n Hin) as Hd. sz.
+          destruct (Z_lt_le_dec j k) as [Hlt | Hge]; [ left; nia | ].
+          destruct (Z.eq_dec j k) as [-> | Ne]; [ left; lia | right; nia ].
+        + intros j'. sz. destruct (Z_lt_le_dec j' j) as [Hlt | Hge]; [ right; nia | left; nia ].
+        + intros j'. sz. destruct (Z_lt_le_dec j' j) as [Hlt | Hge]; [ right; nia | left; nia ]. }
     exact (conj Ok' (conj Phi' (conj HD' (conj Hst' How')))).
   Qed.
 End UP.
