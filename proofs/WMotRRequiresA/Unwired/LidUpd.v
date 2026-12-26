@@ -716,8 +716,8 @@ Qed.
 Lemma sq_real : forall va m x m', calls G SL._sqrtf va m x m' -> m' = m.
 Proof. intros va m x m' (b & fd & t & S & F & H). exact (MtxfBody.sqrtf_memid lp H12 Hsq b fd m va t m' x S F H). Qed.
 
-Lemma sqv_real : forall x m v m', FpuValue.sqrt_in x = true -> calls G SL._sqrtf [Vsingle x] m v m' -> v = Vsingle (Float32.sqrt x).
-Proof. intros x m v m' I (b & fd & t & S & F & H). exact (SurfSqrt.sqrtf_val lp H12 Hsv b fd x m t v m' I S F H). Qed.
+Lemma sqv_real : forall x m w m', FpuValue.sqrt_in x = true -> calls G SL._sqrtf [Vsingle x] m v m' -> w = Vsingle (Float32.sqrt x).
+Proof. intros x m w m' I (b & fd & t & S & F & H). exact (SurfSqrt.sqrtf_val lp H12 Hsv b fd x m t w m' I S F H). Qed.
 
 Hypothesis Mh : mesh_ok G LIDM (WMotRLevel.shorts WMotRLevel.lid_init) m0.
 Lemma rk_next : forall m, rk m -> KK m -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> mesh_ok G LIDM (WMotRLevel.shorts WMotRLevel.lid_init) m

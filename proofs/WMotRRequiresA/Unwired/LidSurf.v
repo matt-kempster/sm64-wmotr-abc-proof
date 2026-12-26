@@ -132,7 +132,7 @@ Proof.
   - intros i Hin (x1 & x2 & x3 & z1 & z2 & z3 & X1 & X2 & X3 & Z1 & Z2 & Z3 & Rx1 & Rx2 & Rx3 & Rz1 & Rz2 & Rz3 & ny & Ly & Fy) b o0 E _.
     injection E as <- <-. exists x1, z1, x2, z2, x3, z3, ny. unfold SurfRead.near in *.
     repeat (split; [ apply s16_at; [ lia | lia | unfold SurfAdd.s16; lia | assumption ] | ]). split.
-    + cbn [Mem.loadv].
+    + change (Mem.load Mfloat32 m' P (Ptrofs.unsigned (Ptrofs.add (Ptrofs.repr (S0 + 48 * i)) (Ptrofs.repr 32))) = Some (Vsingle ny)).
       assert (E : Ptrofs.unsigned (Ptrofs.add (Ptrofs.repr (S0 + 48 * i)) (Ptrofs.repr 32)) = S0 + 48 * i + 32).
       { rewrite Ptrofs.add_unsigned, !Ptrofs.unsigned_repr; try reflexivity; change Ptrofs.max_unsigned with 4294967295;
           rewrite ?Ptrofs.unsigned_repr; try (change Ptrofs.max_unsigned with 4294967295); lia. }
