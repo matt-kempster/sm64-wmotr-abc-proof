@@ -532,6 +532,7 @@ proofs/WMotRRequiresA/Unwired/LidHold.v
 proofs/WMotRRequiresA/Unwired/LidCensus.v
 proofs/WMotRRequiresA/Unwired/LidPlat.v
 proofs/WMotRRequiresA/Unwired/LidStart.v
+proofs/WMotRRequiresA/Unwired/LidStep.v
 proofs/WMotRRequiresA/StartTerrain.v
 proofs/WMotRRequiresA/RegRange.v
 proofs/WMotRRequiresA/FloorExec.v
