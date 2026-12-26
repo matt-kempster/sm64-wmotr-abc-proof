@@ -483,6 +483,7 @@ proofs/WMotRRequiresA/Tabs.v
 proofs/WMotRRequiresA/Unwired/TabsSine.v
 proofs/WMotRRequiresA/SqFrame.v
 proofs/WMotRRequiresA/PoolData.v
+proofs/WMotRRequiresA/PoolStart.v
 proofs/WMotRRequiresA/PoolFrame.v
 proofs/WMotRRequiresA/CamFootRo.v
 proofs/WMotRRequiresA/ScmFoot.v

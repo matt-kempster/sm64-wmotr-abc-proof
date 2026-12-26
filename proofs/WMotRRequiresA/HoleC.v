@@ -156,10 +156,13 @@ Section HC.
       pose proof (Wff_keep2 ge m m' (rgs rl) NB hc_perm (rgs_keep rl) gp gp' Hinc W1) as W2.
       pose proof (LO bo Spool) as KO.
       assert (KA : forall ch z, Mem.load ch m' ab z = Mem.load ch m ab z) by exact (LG _ ab S5 ltac:(vm_compute; reflexivity)).
-      apply (ffw_rebuild ge bm m m' _ gp' FWF (Ple_trans _ _ _ Hgn NB) NB Hinc HC').
+      assert (WK : wptr_kept ge m m').
+      { intros id b Hin Hs. unfold wptr_ids in Hin. cbn [In] in Hin.
+        repeat (destruct Hin as [<- | Hin]; [exact (LG _ b Hs ltac:(vm_compute; reflexivity) Mint32 0) |]). destruct Hin. }
+      apply (ffw_rebuild ge bm m m' _ gp' FWF (Ple_trans _ _ _ Hgn NB) NB Hinc HC' WK).
       - apply (AnimWorld.Wff_app_l ge m' gp' SZ_SURFACE rl (HoleX.xgl lp XG) (HoleX.xgl_hd lp XG)).
         exact (AnimWorld.Wff_app_l ge m' gp' SZ_SURFACE _ (cam_rg cb co) cam_hd W2).
-      - exact (floor_data_keep2 ge m m' (rgs rl) NB hc_perm (rgs_keep rl) gp W1 FD).
+      - exact (floor_data_keep2 ge m m' (rgs rl) NB hc_perm (rgs_keep rl) gp W1 WK FD).
       - intros ch b z Hr. ffw_read_split Hr; first [apply LM | apply KA | apply KO].
       - apply (ffw_surf_ok_kept ge bm m m' _ FWF). intros z ch _. apply LM.
     Qed.
