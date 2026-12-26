@@ -561,7 +561,7 @@
     "intro": "The first Mario reaches wall 1015 on sample 3658. The second arrives 25 updates later. It’s the second one who gets past 1026.",
     "need": "To leave 1201 facing +19402 after two ordinary reflections, come into 1015 facing +19536. The turn sends Mario back across the road facing +8448.",
     "found": "Six controller replays turn on 3683. A seventh turns on 3684. Both A histories work. The fastest reaches freefall on 3699 at +288.171. Mario is traveling east when the camera releases.",
-    "gap": "Using 306.046 as a target at the drop, this run needs to turn by 3665. Keeping the four early rail crossings or passing through 1135 costs too much under the checked movement limits. Nobody has shown a controller arrival in the remaining 3663–3665 window on the ordinary road.",
+    "gap": "Sample 3665 is the deadline for keeping 306.046 at the drop on the measured speed budget. We now know this particular drop only needs 276.985 at the recorded position. Reaching the wall sooner would still leave Mario headed away from T11.",
     "talk": "On 3682 the replay still reads +19536. Advance once and the collision log shows six pushes on 1014 before two on 1015. The last wall gets the turn. The facing on the screen is now +8448.",
     "refs": [
       "instrumentation/fast-reset/timing1015-search.md",

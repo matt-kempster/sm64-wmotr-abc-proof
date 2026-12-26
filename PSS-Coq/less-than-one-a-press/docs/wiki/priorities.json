@@ -26,10 +26,11 @@
         "w1007",
         "w1135",
         "charge982",
-        "ledge"
+        "ledge",
+        "drop1191"
       ],
       "why": "Supply a turn on 1509 at +316.587 with A held and Mario collects the star. The controller now gets back west in nine moves at −286.184. Only 75.059 of that speed points west. With the checked push limits, even perfect aim at 1184 and one bounce on 1189 or 1190 miss the required position or angle.",
-      "test": "Change the chute entry by 3636. Try to avoid both the fourth rail crossing and 1135, then reach 1015 facing +19536. The current speed budget leaves 3663–3665 on the ordinary road. Another option is to start the same 73 moves with at least 379.046 speed. Either way, check whether Mario can turn back west."
+      "test": "Look for a change of direction before the drop beside 1191, or a landing on the road side that preserves speed. We already get airborne with 11.186 to spare. Saving time alone leaves Mario flying away from T11."
     },
     {
       "id": "slide",

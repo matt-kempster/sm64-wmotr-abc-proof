@@ -469,5 +469,37 @@
       "instrumentation/fast-reset/timing1015-search.md",
       "docs/t11-facing.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "The last fraction of a unit at 1191",
+    "claim": "Exactly 1683 still counts as touching the end of this wall. At the next speed up, Mario gets to 1683.000488. That tiny difference leaves him outside. The first speed that clears the corner here is 9,076,253 divided by 32,768, or 276.985260009765625.",
+    "scope": "Hold the sample-3698 position and yaw +19402 fixed. Use floor 1502 twice and both pushes from wall 1191 on the first quarter. On the second, require X above 1683 and Z below −6267. Rocq checks every smaller nonnegative movement speed in fifteen intervals, including the rounding in the pushes. Before losing one unit, he needs 277.985260009765625.",
+    "open": "The game replay checks that this speed really does produce freefall. A separate calculation tries all four quarters. Another starting point, contact sequence or heading can have another minimum.",
+    "spots": [
+      "drop1191",
+      "w1015"
+    ],
+    "refs": [
+      "proofs/Drop1191.v",
+      "instrumentation/fast-reset/threshold1191.md"
+    ]
+  },
+  {
+    "author": "Jules",
+    "title": "Could more speed bring Mario back?",
+    "claim": "Even at the stick extreme most favorable to the turn, Mario keeps moving east. Wall 903 is west of him. The longer he stays in the air doing this, the worse the problem gets.",
+    "scope": "At facing +19402 and updated forward speed 35 to 512, allow ten units either way for sideways speed. Each quarter can stop or continue with extra pushes to the east and toward decreasing Z. Rocq checks that 903’s collision test fails. For the nearby wall and height checks, use the projected contact and floor conditions in the report.",
+    "open": "A ground pound can interrupt the fall and reach the rail. It also stops the horizontal motion. The question for that recovery is what can happen after the landing.",
+    "spots": [
+      "drop1191",
+      "rail1176",
+      "w1201"
+    ],
+    "refs": [
+      "proofs/Flight1191.v",
+      "proofs/Void1191.v",
+      "instrumentation/fast-reset/after-drop1191.md"
+    ]
   }
 ]

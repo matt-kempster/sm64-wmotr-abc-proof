@@ -196,6 +196,12 @@
       "w1015",
       "reachable",
       "The fast approach turns on 1007 and 1204 and arrives facing +18536 on 3658."
+    ],
+    [
+      "w1201",
+      "drop1191",
+      "reachable",
+      "Leave 1201 at +19402 on the slower route. Twelve moves later Mario falls beside 1191."
     ]
   ],
   "notes": [
@@ -338,6 +344,11 @@
       "w1015",
       "Jules",
       "I’d put an asterisk next to 3665. The 306.046 figure comes from a launch on 1510. Here we’d still be in the air beside 1191 and going the wrong way. The clock tells us what it costs to keep that much speed. We still owe Mario a way back west."
+    ],
+    [
+      "drop1191",
+      "Pip",
+      "Try two runs with the same stick. In the first, tap Z as soon as the action changes to freefall. On the fast example that’s sample 3700. In the second, wait one update. The first lands on the rail and the second is already out over empty space. Watch the speed as you press Z."
     ]
   ],
   "proofs": [

@@ -55,7 +55,7 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 Supply a turn on 1509 at +316.587 with A held and Mario collects the star. The controller now gets back west in nine moves at −286.184. Only 75.059 of that speed points west. With the checked push limits, even perfect aim at 1184 and one bounce on 1189 or 1190 miss the required position or angle.
 
-**Next test**  Change the chute entry by 3636. Try to avoid both the fourth rail crossing and 1135, then reach 1015 facing +19536. The current speed budget leaves 3663–3665 on the ordinary road. Another option is to start the same 73 moves with at least 379.046 speed. Either way, check whether Mario can turn back west.
+**Next test**  Look for a change of direction before the drop beside 1191, or a landing on the road side that preserves speed. We already get airborne with 11.186 to spare. Saving time alone leaves Mario flying away from T11.
 
 [The clock at wall 1015](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1015) · [Going backward at wall 1201](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1201) · [Five moves from 1184](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1184) · [Plenty of speed on floor 1509](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1509) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11)
 

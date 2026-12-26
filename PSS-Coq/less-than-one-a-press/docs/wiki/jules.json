@@ -546,7 +546,7 @@
     "verdict": "reachable",
     "intro": "The ground pound gets Mario onto a sloping rail at zero horizontal speed. Can gravity build that speed back up? The answer depends on which action starts when he lands.",
     "need": "On the route from 982 via floor 1502, press Z on sample 3701. Mario lands on 1176 at zero horizontal speed on 3716. A useful return needs a new source of motion.",
-    "found": "All 198 tested continuations enter a butt slide and leave the rail group below 18 speed. Even granting ordinary braking, the favorable slope adds about 0.282 per update against 0.4 of drag above the stopping speed.",
+    "found": "All 198 continuations from that landing enter a butt slide and leave the rail group below 18 speed. On a different arrival, the 1191 drop, the fastest of the new follow-ups reaches 28.673 by the time Mario leaves the rail group. Even granting ordinary braking, the favorable slope adds about 0.282 per update against 0.4 of drag above the stopping speed.",
     "gap": "That arithmetic covers one action. The controller comparisons cover varied buttons with fixed stick directions. A different sequence could still reach another surface.",
     "talk": "Even in the favorable direction, ordinary braking above the stopping speed loses about 0.118 per update. How many of the 198 runs actually tested that prediction? Zero. Mario started a butt slide every time.",
     "refs": [
@@ -650,6 +650,45 @@
         "box",
         "open",
         "An approach outside the inner rail exclusion still needs a playable launch and enough clearance inside the tunnel."
+      ]
+    ]
+  },
+  {
+    "id": "drop1191",
+    "title": "How much speed buys the drop at 1191?",
+    "group": "return",
+    "author": "Jules",
+    "verdict": "reachable",
+    "intro": "Mario has 11.186 speed to spare. I’d happily trade it for a way to turn around.",
+    "need": "Freeze the comparison at the end of sample 3698 on floor 1502. Keep the position and facing +19402. After the two pushes on 1191, Mario needs to get past X 1683 on the second quarter of his next move.",
+    "found": "With the starting speed supplied, +277.985260 before the move leaves +276.985260 in freefall. One float lower and Mario stays on the road. The actual controller run with either A history drops at +288.171. On the next update all 65,536 sticks send him farther east.",
+    "gap": "At this facing, ordinary freefall can’t bring him back to T11 while he keeps the speed. Tap Z immediately and he can land on the rail. The speed display reads zero. A different action or landing still deserves a separate test.",
+    "talk": "I’m retiring the 18-update shortfall as an objection to getting airborne. We borrowed 306.046 from a launch on 1510. We’ve already got enough speed for this drop. What would make another approach interesting is seeing Mario leave it on the road side, or with some way to head west.",
+    "refs": [
+      "instrumentation/fast-reset/threshold1191.md",
+      "instrumentation/fast-reset/after-drop1191.md",
+      "instrumentation/fast-reset/threshold1191.py",
+      "instrumentation/fast-reset/threshold1191.cpp",
+      "instrumentation/fast-reset/after-drop1191.py",
+      "proofs/Drop1191.v",
+      "proofs/Flight1191.v",
+      "proofs/Void1191.v"
+    ],
+    "moves": [
+      "aircontrol",
+      "clear",
+      "recover"
+    ],
+    "links": [
+      [
+        "rail1176",
+        "reachable",
+        "Tap Z on 3700 on the fastest run. Mario lands on 1176 on 3715 at zero speed."
+      ],
+      [
+        "t11",
+        "restricted",
+        "The checked flight at +19402 misses wall 903. A new turn or an action change would need its own test."
       ]
     ]
   }
