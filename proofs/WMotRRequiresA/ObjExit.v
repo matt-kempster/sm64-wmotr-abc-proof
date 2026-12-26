@@ -498,11 +498,12 @@ Section EX.
     (v_s st' = OW.CANS -> (7 <= v_i st' /\ v_i st' < 1000)%nat) ->
     (OW.can_traj G pool g k0 -> OW.can_traj G pool m' k0) ->
     (OW.lid_at G pool g k0 -> OW.lid_at G pool m' k0) ->
+    OW.coll_set G pool m' k0 ->
     OW.obj_w G bm m2.
   Proof.
-    intros st0 st' H0 H1 V0 V1 HQ HCn HCt HLt.
+    intros st0 st' H0 H1 V0 V1 HQ HCn HCt HLt HCo.
     destruct Hg as (_ & _ & _ & _ & How).
-    assert (Kv : forall ch k off, (96 <= off \/ (4 <= off /\ off + size_chunk ch <= 16)) ->
+    assert (Kv : forall ch k off, (96 <= off \/ (4 <= off /\ off + size_chunk ch <= 16) \/ (0 <= off /\ off + size_chunk ch <= 2)) ->
               off + size_chunk ch <= OW.OSZ -> (off + size_chunk ch <= 532 \/ 536 <= off) ->
               OW.ccl off (off + size_chunk ch) -> (k <> k0 \/ ObjVmSwap.vmc off (off + size_chunk ch)) ->
               Mem.load ch m2 pool (k * OW.OSZ + off) = Mem.load ch g pool (k * OW.OSZ + off)).
@@ -566,7 +567,7 @@ Section EX.
       - unfold OW.ld32. rewrite !CM.load_eq. exact (LM' Mint32 _).
       - intros c _. exact (LM' (fst c) _). }
     exact (ObjVmSwap.obj_w_vm_swap g m2 G pool k0 Kv st0 st' H1 V0 (vm_at_cut st' V1) HQ (or_introl Hy0) Hpool
-             bm HCn HCt2 HLt2 (fun _ => Hy0 Mfloat32) K KS KC Kbm KSc KNC KMC KLS KFl How).
+             bm HCn HCt2 HLt2 (OW.coll_set_ext G pool m' m2 k0 (LM' Mint32 _) (LM' Mint32 _) HCo) (fun _ => Hy0 Mfloat32) K KS KC Kbm KSc KNC KMC KLS KFl How).
   Qed.
 
   (* ---- THE EXIT ---- *)
@@ -577,10 +578,11 @@ Section EX.
     (v_s st' = OW.CANS -> (7 <= v_i st' /\ v_i st' < 1000)%nat) ->
     (OW.can_traj G pool g k0 -> OW.can_traj G pool m' k0) ->
     (OW.lid_at G pool g k0 -> OW.lid_at G pool m' k0) ->
+    OW.coll_set G pool m' k0 ->
     Pc m2.
   Proof.
-    intros st0 st' H0 H1 V0 V1 HQ HCn HCt HLt.
-    exact (conj ok2 (conj phi2 (conj ad2 (conj ps2 (ow2 st0 st' H0 H1 V0 V1 HQ HCn HCt HLt))))).
+    intros st0 st' H0 H1 V0 V1 HQ HCn HCt HLt HCo.
+    exact (conj ok2 (conj phi2 (conj ad2 (conj ps2 (ow2 st0 st' H0 H1 V0 V1 HQ HCn HCt HLt HCo))))).
   Qed.
 
   Theorem exit_pc : forall st0 st', In st0 vm_tab -> In st' vm_tab ->
@@ -588,15 +590,16 @@ Section EX.
     (v_s st' = OW.CANS -> (7 <= v_i st' /\ v_i st' < 1000)%nat) ->
     (OW.can_traj G pool g k0 -> OW.can_traj G pool m' k0) ->
     (OW.lid_at G pool g k0 -> OW.lid_at G pool m' k0) ->
+    OW.coll_set G pool m' k0 ->
     Pc m'.
   Proof.
-    intros st0 st' H0 H1 V0 V1 HQ HCn HCt HLt.
+    intros st0 st' H0 H1 V0 V1 HQ HCn HCt HLt HCo.
     destruct Hg as (_ & Hphi & _).
     pose proof Hphi as (_ & _ & _ & Hf & _).
     pose proof Hf as (_ & (d & FWF) & _).
     refine (NewKeep.new_pcS lp bm Hbm_sym bc oc0 SafeB Hbc_sym (FfWorld.fw_gp d) m2 m'
              (CLm _ (ff_HC _ _ _ _ FWF) (ff_HS _ _ _ _ FWF)) (ff_HS _ _ _ _ FWF)
-             (cut_unch _ _ Hle) _ _ (ClearKeep.ps_map lp m2 m') (exit_cut st0 st' H0 H1 V0 V1 HQ HCn HCt HLt)).
+             (cut_unch _ _ Hle) _ _ (ClearKeep.ps_map lp m2 m') (exit_cut st0 st' H0 H1 V0 V1 HQ HCn HCt HLt HCo)).
   Qed.
 
   (* the trajectory pin carries when the command pointer stays in its
@@ -633,10 +636,11 @@ Section EX.
     (v_s st' = OW.CANS -> v_s st0 = OW.CANS /\ (v_i st0 < 1000)%nat /\ (v_i st' < 1000)%nat
        /\ OW.ccls (4 * Z.of_nat (v_i st0)) = OW.ccls (4 * Z.of_nat (v_i st'))) ->
     (OW.lid_at G pool g k0 -> OW.lid_at G pool m' k0) ->
+    OW.coll_set G pool m' k0 ->
     Pc m'.
   Proof.
-    intros st0 st' H0 H1 V0 V1 HQ HCn Hc HLt.
-    exact (exit_pc st0 st' H0 H1 V0 V1 HQ HCn (traj_same st0 st' V0 V1 Hc) HLt).
+    intros st0 st' H0 H1 V0 V1 HQ HCn Hc HLt HCo.
+    exact (exit_pc st0 st' H0 H1 V0 V1 HQ HCn (traj_same st0 st' V0 V1 Hc) HLt HCo).
   Qed.
 End EX.
 
@@ -658,9 +662,12 @@ Theorem inv_exit : forall {pf : ClearKeep.PFlag} lp bm bc oc0 SafeB go pool bcc 
   In st0 vm_tab -> In st' vm_tab -> ObjFamily.Qfam (v_s st0) st' ->
   ObjInv.INVok lp bm bc oc0 SafeB go pool (k0 * OW.OSZ) bcc st0 nb0 X st' m' -> ~ ObjInv.Wp st' ->
   BhvStep.Vo lp pool (k0 * OW.OSZ) m' st' -> BhvStep.ext st' ->
+  (* 2026-12-26: the slot's collisionData at its new cursor (ObjWorld.coll_set):
+     the caller's, from the run of the whole script (CtrCall) *)
+  OW.coll_set (lp_ge lp) pool m' k0 ->
   ClearKeep.Pobjc lp bm bc oc0 SafeB m'.
 Proof.
-  intros pf lp bm bc oc0 SafeB go pool bcc k0 st0 nb0 X m' st' Sbm Sbc Sp Sbcc HSc H0 H1 HQ HI Hnw HV' Hx.
+  intros pf lp bm bc oc0 SafeB go pool bcc k0 st0 nb0 X m' st' Sbm Sbc Sp Sbcc HSc H0 H1 HQ HI Hnw HV' Hx HCo.
   (* past the tail the ghost is a full Pobjl memory, slot k at st0 or (a
      cannon past SET_HOME) re-anchored at s8 *)
   destruct (ObjInv.inv_out lp bm bc oc0 SafeB go pool (k0 * OW.OSZ) bcc st0 nb0 X st' m' Hnw HI)
@@ -715,6 +722,6 @@ Proof.
       + apply Hh. unfold OW.LID_OFF. lia. }
   destruct (exit_pc_same lp bm Sbm bc oc0 SafeB Sbc pool bcc k0 Sp Sbcc HSc g m'
               (conj Ok (conj Phi (conj HD (conj Hst How)))) U NV sg st' Hg0 H1
-              (Vo_vm_at _ _ _ _ _ HV) (Vo_vm_at _ _ _ _ _ HV') HQg (ObjInv.ext_can st' Hx) Hc HLt) as (Ok' & Phi' & HD' & Hst' & How').
+              (Vo_vm_at _ _ _ _ _ HV) (Vo_vm_at _ _ _ _ _ HV') HQg (ObjInv.ext_can st' Hx) Hc HLt HCo) as (Ok' & Phi' & HD' & Hst' & How').
   exact (conj Ok' (conj Phi' (conj HD' (conj Hst' (conj (phiw_surf_apart lp bm _ m' Phi') How'))))).
 Qed.

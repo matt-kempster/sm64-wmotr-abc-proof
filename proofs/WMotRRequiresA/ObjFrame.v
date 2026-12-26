@@ -863,7 +863,7 @@ Qed.
 
 Definition XBn : list (Z * Z) :=
   [(4, 20); (96, 108); (304, 308); (460, 500); (502, 504); (524, 528); (536, 540); (604, 608);
-   (118, 120)].
+   (118, 120); (0, 2)].
 
 Definition allow_n : list ident :=
   [audio_external._sSoundRequests; audio_external._sSoundRequestCount; behavior_script._gRandomSeed16;

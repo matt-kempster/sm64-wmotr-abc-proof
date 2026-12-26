@@ -1,17 +1,17 @@
 (* ======================================================================= *)
-(* ObjGfl.v -- an int store into an object's graph-node head (the type /   *)
-(* flags words, slot offsets [0, 4)) keeps the objects phase's invariant   *)
+(* ObjGfl.v -- an int store into an object's graph-node head (the      *)
+(* flags word, slot offsets [2, 4)) keeps the objects phase's invariant   *)
 (* ClearKeep.Pc (GOAL 2 objects, 2026-11-07).                              *)
 (*                                                                         *)
 (* The objects loop's own stores (ObjLoop.loop_pre: gCurrentObject->       *)
 (* header.gfx.node.flags |= GRAPH_RENDER_HAS_ANIMATION, and in the time-   *)
 (* stop loop &= ~GRAPH_RENDER_HAS_ANIMATION) write slot k's flags word at  *)
-(* k * OSZ + 2.  No Pc clause reads [0, 4) of a slot:                      *)
+(* k * OSZ + 2.  No Pc clause reads [2, 4) of a slot:                      *)
 (*   - MWF_real: an int store into the (SafeB) pool forges no pointer,     *)
 (*     reads of bm / bc / the tables are other blocks (MWF_real_transfer); *)
 (*   - PhiW: RenderKeep.owinc reads Mario's object from 16 and far objects *)
 (*     from 136 (k_all_wc with no written global);                         *)
-(*   - obj_w: PollKeep.SKp reads a slot's [4, 16) and from 96              *)
+(*   - obj_w: PollKeep.SKp reads a slot's [0, 2), [4, 16), from 96            *)
 (*     (obj_w_slots_g);                                                    *)
 (*   - the A gate reads bm and bc; plat_still reads rawData from 136.     *)
 (* gfl_pc: PROVED.  Also: the store keeps the rings (ring links at 96 /   *)
@@ -55,7 +55,7 @@ Section GF.
 
   Variables (g m1 : mem) (ch : memory_chunk) (z0 : Z) (i0 : int).
   Hypothesis Hg : Pc g.
-  Hypothesis Hz : k0 * OW.OSZ <= z0 /\ z0 + size_chunk ch <= k0 * OW.OSZ + 4.
+  Hypothesis Hz : k0 * OW.OSZ + 2 <= z0 /\ z0 + size_chunk ch <= k0 * OW.OSZ + 4.
   Hypothesis S : Mem.store ch g pool z0 (Vint i0) = Some m1.
 
   Lemma LO : forall ch' b z, b <> pool -> Mem.load ch' m1 b z = Mem.load ch' g b z.
@@ -246,7 +246,11 @@ Section GF.
     destruct Hg as (_ & _ & _ & _ & How).
     assert (KP : forall pool', Genv.find_symbol G OLP._gObjectPool = Some pool' -> PK.SKp g m1 pool').
     { intros pool' Sp. rewrite Hpool in Sp. injection Sp as <-.
-      intros ch' k off A B _. pose proof (size_chunk_pos ch'). apply LPs; [ lia | exact B | right; lia ]. }
+      intros ch' k off A B _. pose proof (size_chunk_pos ch').
+      destruct (Z.eq_dec k k0) as [-> | Nk]; [ | apply LPs; [ lia | exact B | left; exact Nk ] ].
+      destruct (Z_le_gt_dec 4 off) as [A4 | A4]; [ apply LPs; [ lia | exact B | right; exact A4 ] | ].
+      (* bytes 0-1 (ObjWorld.node24): below the store *)
+      apply (Mem.load_store_other _ _ _ _ _ _ S). right. left. lia. }
     assert (K : forall id b, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false -> Genv.find_symbol G id = Some b ->
               forall ch' z, Mem.load ch' m1 b z = Mem.load ch' g b z).
     { intros id b Hin Hn Hs ch' z. apply (LOs id b ch' z Hs).

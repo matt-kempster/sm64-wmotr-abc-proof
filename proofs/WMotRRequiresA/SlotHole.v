@@ -307,7 +307,7 @@ End PHI.
 (* ---------------------------------------------------------------------- *)
 (* 2. obj_w across a change of one slot's bytes off SPW, whatever script   *)
 (*    it runs, bit 0 of its activeFlags kept (GsfrKeep's section GK with the hole off every cell a        *)
-(*    clause reads at a special slot).  SPW: the links and parents, the    *)
+(*    clause reads at a special slot).  SPW: the node type, links, parents, *)
 (*    flags and collision cells, the position, field 27, the angle         *)
 (*    velocities, the interact type / status, BP2, oAction, the home,      *)
 (*    oBehParams, the VM cells to oBehavior, collisionData, respawnInfo.   *)
@@ -316,12 +316,12 @@ End PHI.
 (* ---------------------------------------------------------------------- *)
 Definition SPWL : list (Z * Z) :=
   [(4, 20); (96, 108); (118, 136); (160, 172); (244, 248); (276, 288); (304, 312); (324, 328); (332, 336);
-   (356, 368); (392, 396); (460, 528); (536, 540); (604, 608)].
+   (356, 368); (392, 396); (460, 528); (536, 540); (604, 608); (0, 2)].
 Definition SPW (a b : Z) : Prop :=
   (4 <= a /\ b <= 20) \/ (96 <= a /\ b <= 108) \/ (118 <= a /\ b <= 136) \/ (160 <= a /\ b <= 172)
   \/ (244 <= a /\ b <= 248) \/ (276 <= a /\ b <= 288) \/ (304 <= a /\ b <= 312) \/ (324 <= a /\ b <= 328)
   \/ (332 <= a /\ b <= 336) \/ (356 <= a /\ b <= 368) \/ (392 <= a /\ b <= 396) \/ (460 <= a /\ b <= 528)
-  \/ (536 <= a /\ b <= 540) \/ (604 <= a /\ b <= 608).
+  \/ (536 <= a /\ b <= 540) \/ (604 <= a /\ b <= 608) \/ (0 <= a /\ b <= 2).
 Definition spw_b (a b : Z) : bool := existsb (fun r => (fst r <=? a) && (b <=? snd r)) SPWL.
 Lemma spw_b_ok : forall a b, spw_b a b = true -> SPW a b.
 Proof.
@@ -503,10 +503,9 @@ Section OWH.
   Lemma sdyn_d : forall k, OW.sdyn ge pool m' k = OW.sdyn ge pool m k.
   Proof. intros k. unfold OW.sdyn. rewrite !runs_d. reflexivity. Qed.
 
-  Lemma coll_pin_d : forall k, OW.coll_pin ge pool m k -> OW.coll_pin ge pool m' k.
+  Lemma coll_set_d : forall k, OW.coll_set ge pool m k -> OW.coll_set ge pool m' k.
   Proof.
-    intros k (C1 & C2). unfold OW.coll_pin. rewrite !runs_d.
-    rewrite (Kd Mint32 k OW.O_COLL) by sd. exact (conj C1 C2).
+    intros k. apply (OW.coll_set_ext ge pool m m' k); apply Kd; sd.
   Qed.
 
   (* the script keyed clauses: vacuous at k0 *)
@@ -631,7 +630,7 @@ Section OWH.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -693,7 +692,7 @@ Section OWH.
       + intros i k Hk. rewrite sdyn_d. exact (T1 i k Hk).
       + intros i k Hi Hk. rewrite !runs_d. exact (T2 i k Hi Hk).
       + rewrite (map_ext _ _ sdyn_d). exact T3.
-      + intros k Hk. exact (coll_pin_d k (T4 k Hk)).
+      + intros k Hk. exact (coll_set_d k (T4 k Hk)).
       + apply Kme; [ iow | vm_compute; reflexivity | exact T5 ].
       + apply Kme; [ iow | vm_compute; reflexivity | exact T6 ].
     - exact (OW.scr_ok_ext ge m m' (fun s b H => KSc s b (in_or_app _ _ _ (or_introl H))) Cscr).
@@ -790,5 +789,7 @@ Section OWH.
       intros k Hk. destruct (Z.eq_dec k k0) as [-> | Nk]; [ exact (HFl (Cfl k0 Hk)) | ].
       apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | exact (Cfl k Hk) ].
       intros s _ R. rewrite (runs_d k s) in R. exact R.
+    - (* NODE24 (2026-12-26): bytes 0-1 *)
+      apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kd; sd.
   Qed.
 End OWH.
