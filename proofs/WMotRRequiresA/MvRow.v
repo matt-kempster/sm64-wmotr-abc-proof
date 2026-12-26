@@ -9,7 +9,7 @@
 
 From Coq Require Import List ZArith.
 From compcert Require Import Coqlib Maps AST Integers Values Memory Globalenvs Ctypes Clight Linking.
-From SM64.Generated Require mario_actions_moving level_update.
+From SM64.Generated Require mario mario_actions_moving level_update.
 From SM64.Proofs Require Import MarioModel.LinkedTwelve MarioModel.OsDmaFloor HeightInvariant HeightMoveCatalog.
 From SM64.Proofs Require Import RealFrameLinked AirborneSurface Interp.SymExec2.
 From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirRun FfRun KbRun KbRow MovSplit MvRun MvJoin MvSk MvDs MvBr MvTa MvSl MvWk MvKa MvKb
@@ -102,7 +102,7 @@ Proof. exact (mv_walks_in _ mvkb_check12 _ _ _ _ (nth_error_In mvkb_list 2 eq_re
 
 Lemma lab_fl : lab 67110001 MOV._act_freefall_land = true. Proof. vm_compute. reflexivity. Qed.
 Lemma dm_fl : dm MOV._act_freefall_land MOV.f_act_freefall_land. Proof. vm_compute. reflexivity. Qed.
-Lemma dm_sja : dm MOV._set_jumping_action MOV.f_set_jumping_action. Proof. vm_compute. reflexivity. Qed.
+Lemma dm_sja : (prog_defmap mario.prog) ! MOV._set_jumping_action = Some (Gfun (Internal mario.f_set_jumping_action)). Proof. vm_compute. reflexivity. Qed.
 (* the live cases are the proved ones and act_freefall_land *)
 Lemma mov_all_b : forallb (fun x => existsb (Pos.eqb (snd x)) (MOV._act_freefall_land :: mov_done)) mov_case_list = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -165,13 +165,15 @@ Proof.
   pose proof (lvl_w_tabs _ _ (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hfw)))))))) as T.
   destruct (tini_lp lp H12 MOV._sFreefallLandAction (proj1 (tini_in _ _ (or_introl eq_refl)))) as (tv & Hd & _).
   apply Genv.find_def_symbol in Hd as (bt & Hbt & _).
-  destruct (SymbolicLinking.linkorder_resolves_funct lp _ _ _ (linked12_LO_mov lp H12) dm_sja) as (bj & Hbj & _).
+  destruct (SymbolicLinking.linkorder_resolves_funct lp _ _ _ (linked12_LO_mario lp H12) dm_sja) as (bj & Hbj & _).
   pose proof (fl_run lp H12 bm Hbm bt bj Hbt Hbj m t m' vr T Hev) as Hev'.
-  exact (kb_reshape _ _ _ _ (kb_rowT lp H12 bm Hbm _ _ _ (incl_refl _) tmpcx false tm_start False
-           (mq_kfinal lp H12 Hdma Hsq Hsqf 67110001 fl_fn fl_check12
-              ltac:(intros st; unfold mode_of_action, roll_prep; vm_compute; reflexivity)
-              ltac:(vm_compute; discriminate))
-           (or_introl ltac:(vm_compute; reflexivity)) m t m' vr c Vm Hfw Hc Hb Hact Hfr Hev')).
+  assert (Hg : forall st, mode_of_action (Int.repr 67110001) st = M_Ground)
+    by (intros st; unfold mode_of_action, roll_prep; vm_compute; reflexivity).
+  assert (Hnl : Int.repr 67110001 <> ACT_LEDGE_GRAB) by (vm_compute; discriminate).
+  assert (Hsb : Int.eq (Int.repr 67110001) (Int.repr SB_ACT) = false) by (vm_compute; reflexivity).
+  exact (kb_reshape _ _ _ _ (kb_rowT lp H12 bm Hbm 67110001 fl_fn _ (incl_refl _) tmpcx false tm_start False
+           (mq_kfinal lp H12 Hdma Hsq Hsqf 67110001 fl_fn fl_check12 Hg Hnl)
+           (or_introl Hsb) m t m' vr c Vm Hfw Hc Hb Hact Hfr Hev')).
 Qed.
 
 (* one proved case: its label, its body, its walk *)
