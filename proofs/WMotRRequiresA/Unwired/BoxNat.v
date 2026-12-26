@@ -92,9 +92,9 @@ Notation oo := (k0 * OSZ).
 Lemma cb_tail : forall a a' t m, a = 0 /\ (a' = 1 \/ a' = 2) \/ a = 1 /\ (a' = 1 \/ a' = 2) \/ a = 4 /\ (a' = 4 \/ a' = 5) \/ a = 5 /\ (a' = 5 \/ a' = 2) ->
   Cb pool k0 x y z True a t m -> let '(a2, _, t2) := tailc a' a t in Cb pool k0 x y z True a2 t2 m.
 Proof.
-  intros a a' t m T [C1 C2 C3 C4 (f & L5 & F5) C6 C7].
+  intros a a' t m T [C1 C2 C3 C4 (f & L5 & F5) C6 C7 C8].
   assert (Go : forall a2 t2, (a2 = 1 \/ a2 = 2 /\ t2 = 0 \/ a2 = 4 \/ a2 = 5) -> LP.by_n a t <= LP.by_n a2 t2 -> Cb pool k0 x y z True a2 t2 m).
-  { intros a2 t2 Q B. constructor; [ exact C1 | intros; lia | exact C3 | exact C4 | | exact C6 | intros; lia ].
+  { intros a2 t2 Q B. constructor; [ exact C1 | intros; lia | exact C3 | exact C4 | | exact C6 | intros; lia | exact C8 ].
     exists f. split; [ exact L5 | apply (fin_le _ _ _ _ _) with (3 := F5); lia ]. }
   assert (B : LP.by_n 0 t = 0 /\ LP.by_n 1 t = 0 /\ LP.by_n 4 t = 8 /\ LP.by_n 5 t = 8) by (split; [ | split; [ | split ] ]; reflexivity).
   assert (B2 : forall s, LP.by_n 1 s = 0 /\ LP.by_n 4 s = 8 /\ LP.by_n 5 s = 8) by (intros s; split; [ | split ]; reflexivity).
@@ -336,7 +336,10 @@ Qed.
 Lemma hb_of : forall m, TabDef.TABS G m -> hbx G pool m.
 Proof.
   intros m TB. destruct (SymbolicLinking.linkorder_resolves_symbol lp BA.prog BA._sExclamationBoxHitbox (Gvar BA.v_sExclamationBoxHitbox) (linked12_LO_beh lp H12) ltac:(vm_compute; reflexivity)) as (bh & Sb).
-  destruct (TB BA._sExclamationBoxHitbox bh ltac:(cbn; tauto) Sb) as (LI & _). cbn in LI. destruct LI as (L0 & _).
+  assert (I : exists l, In (BA._sExclamationBoxHitbox, Init_int32 (Int.repr 512) :: l) TabDef.tini_tab)
+    by (eexists; unfold TabDef.tini_tab; cbn [In gvar_init BA.v_sExclamationBoxHitbox]; tauto).
+  destruct I as (l & I). destruct (Tabs.tini_in _ _ I) as (It & E). destruct (TB _ bh It Sb) as (LI & _). rewrite E in LI.
+  destruct LI as (L0 & _).
   exists bh, (Int.repr 512). split; [ exact Sb | split; [ ne Sb Hp | split; [ exact L0 | vm_compute; reflexivity ] ] ].
 Qed.
 Lemma np2 : forall t m t0 m' vr, 0 <= t <= Int.max_signed -> PREx True 2 t m -> MS pool BB k0 m -> scales pool oo m 2 ->

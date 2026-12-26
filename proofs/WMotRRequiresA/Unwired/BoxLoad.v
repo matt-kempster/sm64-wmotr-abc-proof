@@ -10,6 +10,7 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
+From SM64.Proofs Require SymbolicLinking.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
@@ -166,7 +167,7 @@ Proof.
            { pose proof (lay no so LY) as Hl. rewrite Ptrofs.add_unsigned, !Ptrofs.unsigned_repr; try reflexivity; change Ptrofs.max_unsigned with 4294967295;
                rewrite ?Ptrofs.unsigned_repr; try (change Ptrofs.max_unsigned with 4294967295); lia. }
            rewrite Ea, Lo in E. apply Nk. symmetry. apply (slot_v_inj pool k0 k Hk0 Hk). unfold slot_v in *. congruence.
-      * refine (SurfMore.grew_sm G PB no so LY bnp bsp bna bsa bdp Snp Sna Ssa Sdp Gl lo ltac:(lia) (Sl pool oo) m m1 n n' a a' _ c _ (conj _ _) (conj _ _) Ls Gr); [ | lia .. ].
+      * refine (SurfMore.grew_sm G PB no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp Gl lo ltac:(lia) (Sl pool oo) m m1 n n' a a' _ c _ (conj _ _) (conj _ _) Ls Gr); [ | lia .. ].
         intros b i Q. apply (rg_ap (fun _ => True) b i). split; [ | exact I ]. destruct Q as [[(Q & _) | (Q & _)] | [(Q & _) | (Q & _)]]; exact Q.
 Qed.
 
@@ -187,7 +188,7 @@ Proof.
   assert (Oh : forall id f, (prog_defmap object_helpers.prog) ! id = Some (Gfun (Internal f)) -> is_fn G id f)
     by (intros id f D; exact (is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) D)).
   destruct (act2_pre G (Hcs lp H12) pool bco oo Hco bHoo Nco ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
-    ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
+    ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) (fun id co Hc => SymbolicLinking.linkorder_comp_env_extends lp object_helpers.prog id co (linked12_LO_object_helpers lp H12) Hc) ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
     m t0 m1 vr t y lo hi Ht J HB Ev) as (mm & a' & (b & fd & t1 & vr1 & Sb & Fb & Run) & F & Jm & Ha).
   assert (Jm' : at_box mm a' t y y y).
   { destruct (Z.eqb_spec t 0) as [E | N]; [ exact Jm | destruct (Ey N) as (-> & ->); exact Jm ]. }

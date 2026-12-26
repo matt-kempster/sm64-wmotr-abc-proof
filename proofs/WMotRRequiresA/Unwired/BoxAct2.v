@@ -99,26 +99,54 @@ Proof.
   all: callee Fgpp m1 EV1; apply gpp_run in EV1; subst m1; evs; g2.
   all: unfold Post; evs; assumption.
 Qed.
+(* surface_load's composites lack ObjectHitbox: read its first field by hand *)
+Hypothesis Hcoh : forall id co, (prog_comp_env OH.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+Lemma fo_it : fo1 (prog_comp_env OH.prog) OH._ObjectHitbox OH._interactType 0 = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma wp_hit : forall x y bh i0 (Q : post) L m, fnd L y = Some (Vptr bh (Ptrofs.repr 0)) -> Mem.load Mint32 m bh 0 = Some (Vint i0) ->
+  Q Out_normal (up x (Vint i0) L) m ->
+  wp ge empty_env (Sset x (Efield (Ederef (Etempvar y (tptr (Tstruct OH._ObjectHitbox noattr))) (Tstruct OH._ObjectHitbox noattr)) OH._interactType tuint)) Q L m.
+Proof.
+  intros x y bh i0 Q L m Fy Lb H le t le' m' out A X. inv X. exists (up x (Vint i0) L). split; [ | exact H ].
+  assert (E : v = Vint i0); [ | subst v; apply agree_up; exact A ].
+  match goal with K : eval_expr _ _ _ _ (Efield _ _ _) _ |- _ => inv K end.
+  match goal with K : eval_lvalue _ _ _ _ (Efield _ _ _) _ _ _ |- _ => inv K end;
+    match goal with K : typeof _ = _ |- _ => cbn [typeof] in K; try discriminate K; injection K as <- <- end.
+  match goal with C : _ ! _ = Some ?co, F : field_offset _ _ _ = OK _ |- _ => rewrite (fo1_lift _ _ _ _ _ _ fo_it Hcoh C) in F; injection F as <- <- end.
+  match goal with K : eval_expr _ _ _ _ (Ederef _ _) _ |- _ => inv K end.
+  match goal with K : eval_lvalue _ _ _ _ (Ederef _ _) _ _ _ |- _ => inv K end.
+  match goal with K : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => inv K; [ | match goal with K2 : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv K2 end ] end.
+  match goal with K : le ! y = Some _ |- _ => rewrite (A _ _ Fy) in K; injection K as <- <- end.
+  cbn [typeof] in *.
+  repeat match goal with K : deref_loc (Tstruct _ _) _ _ _ _ _ |- _ => inv K; try discriminate end.
+  match goal with K : deref_loc tuint _ _ _ _ _ |- _ => inv K; try discriminate end.
+  match goal with K : access_mode _ = By_value _ |- _ => injection K as <- end.
+  match goal with K : Mem.loadv _ ?mm (Vptr ?b _) = Some v |- _ => change (Mem.load Mint32 mm b 0 = Some v) in K; congruence end.
+Qed.
+Ltac hit := match goal with |- wp _ _ (Sset _ (Efield _ OH._interactType _)) _ _ _ => eapply wp_hit; [ reflexivity | eassumption | evs ] end.
+Ltac g2h := repeat (first [ hit | stp | progress (unfold vK at 1; evs) | gl | ldk | orr | ldu | fop | (split; [ reflexivity | ]) | stk2 | progress anyv | apply cond_any | glu | unk | sany ]; rewrite ?add_repr; cbn [Z.add]; evs).
 (* the type is the hitbox's own first word, or as it was *)
-Theorem hit_run : forall m bh oh t m' vr i0, cur m -> bstill m Ob oo -> bh <> Ob -> Mem.load Mint32 m bh (Ptrofs.unsigned oh) = Some (Vint i0) ->
+Theorem hit_run : forall m bh t m' vr i0, cur m -> bstill m Ob oo -> bh <> Ob -> Mem.load Mint32 m bh 0 = Some (Vint i0) ->
   Int.and i0 (Int.repr 2052) = Int.zero -> LidPlace.nodoor m Ob oo ->
-  eval_funcall function_entry2 ge m (Internal OH.f_obj_set_hitbox) [Vptr Ob (Ptrofs.repr oo); Vptr bh oh] t m' vr ->
+  eval_funcall function_entry2 ge m (Internal OH.f_obj_set_hitbox) [Vptr Ob (Ptrofs.repr oo); Vptr bh (Ptrofs.repr 0)] t m' vr ->
   fr (RG Ph) m m' /\ bstill m' Ob oo /\ LidPlace.nodoor m' Ob oo.
 Proof.
-  intros m bh oh t m' vr i0 Lc (f & Lf & Ef) Nbh Li Ei (j0 & Lj & Ej) H. pose proof (fr_refl (RG Ph) m) as F. pose proof (or30 f Ef) as Ef'. fstart OH.f_obj_set_hitbox. g2.
+  intros m bh t m' vr i0 Lc (f & Lf & Ef) Nbh Li Ei (j0 & Lj & Ej) H. pose proof (fr_refl (RG Ph) m) as F. pose proof (or30 f Ef) as Ef'. fstart OH.f_obj_set_hitbox. g2h.
   1: callee Ftan m1 EV1.
   1: match type of EV1 with eval_funcall _ _ ?mz _ _ _ _ _ => set (mz' := mz) in *;
     assert (Lm : cur mz') by assumption; assert (Fz : fr (RG Ph) m mz') by assumption;
-    assert (Lfz : Mem.load Mint32 mz' Ob (oo + 140) = Some (Vint (Int.or f (Int.shl (Int.repr 1) (Int.repr 30))))) by kept end.
+    assert (Lfz : Mem.load Mint32 mz' Ob (oo + 140) = Some (Vint (Int.or f (Int.shl (Int.repr 1) (Int.repr 30))))) by kept; assert (Lz : Mem.load Mint32 mz' Ob (oo + 304) = Some (Vint i0)) by kept end.
   1: pose proof (tan_run _ _ _ _ Lm EV1) as Fg; pose proof (cur_fr _ _ _ Nco _ _ _ Fg Lm) as Lcg.
   1: assert (Fm : fr (RG Ph) m m1) by (eapply fr_trans; [ exact Fz | refine (fr_impl _ _ _ _ _ Fg); intros b' i' _ (E & K'); split; [ exact E | unfold Ph, Ptg in *; lia ] ]).
   1: assert (Lfg : Mem.load Mint32 m1 Ob (oo + 140) = Some (Vint (Int.or f (Int.shl (Int.repr 1) (Int.repr 30)))))
       by (apply (ld_fr Ob oo Ptg _ mz' m1 _ _ Fg); [ cbn [size_chunk]; unfold Ptg; intros; lia | exact Lfz ]).
+  1: assert (Lzg : Mem.load Mint32 m1 Ob (oo + 304) = Some (Vint i0)) by (apply (ld_fr Ob oo Ptg _ mz' m1 _ _ Fg); [ cbn [size_chunk]; unfold Ptg; intros; lia | exact Lz ]).
   1: clear Fz F0 Fg EV1; evs.
   1: repeat match goal with K : Mem.load _ ?mz _ _ = _ |- _ => lazymatch mz with m1 => fail | _ => clear K end end.
   all: g2.
-  all: unfold Post; evs; (split; [ assumption | ]).
-  all: first [ exists f; split; [ kept | exact Ef ] | exists (Int.or f (Int.shl (Int.repr 1) (Int.repr 30))); split; [ kept | exact Ef' ] ].
+  all: unfold Post; evs; (split; [ assumption | split ]).
+  all: first [ exists f; split; [ kept | exact Ef ] | exists (Int.or f (Int.shl (Int.repr 1) (Int.repr 30))); split; [ kept | exact Ef' ]
+    | exists i0; split; [ kept | exact Ei ] | exists j0; split; [ kept | exact Ej ] ].
 Qed.
 
 (* the cells the clause asks of the running box, as one record *)
@@ -186,7 +214,7 @@ Proof.
   assert (Sco' : Genv.find_symbol ge BA._gCurrentObject = Some bco) by exact Sco.
   pose proof (j_cur _ _ _ _ _ _ J) as Lc. fstart BA.f_exclamation_box_act_2.
   match goal with |- wp _ _ (Ssequence ?a (Ssequence ?b ?c)) _ _ _ => change c with tl2 end.
-  g2. callee Fhit m1 EV1. destruct (hit_run _ _ _ _ _ _ i0 Lc (j_fl _ _ _ _ _ _ J) Nbh Li Ei (j_it _ _ _ _ _ _ J) EV1) as (F1 & S1 & I1).
+  g2. callee Fhit m1 EV1. destruct (hit_run _ _ _ _ _ i0 Lc (j_fl _ _ _ _ _ _ J) Nbh Li Ei (j_it _ _ _ _ _ _ J) EV1) as (F1 & S1 & I1).
   assert (J1 : bcs m1 2 t H lo hi).
   { destruct J as [J1 J2 J3 J4 J5 J6 J7]. constructor; [ exact (cur_fr _ _ _ Nco _ _ _ F1 J1) | | | exact S1 | | | exact I1 ].
     - apply (ld_fr Ob oo Ph _ m m1 _ _ F1); [ cbn [size_chunk]; unfold Ph; intros; lia | exact J2 ].
