@@ -312,6 +312,9 @@ Ltac fld := lazymatch goal with |- forall (_ : ptrofs) (_ : bitfield), _ => let 
 Ltac hav := lazymatch goal with
   | |- forall (v : val) (m1 : mem), calls _ _ _ _ _ _ -> _ => fail
   | |- forall _ : val, Mem.load _ _ _ _ = _ -> _ => fail
+  | |- forall v : val, sem_binary_operation ?g Oshl (Vint (Int.repr ?a)) ?t1 (Vint (Int.repr ?b)) ?t2 ?m = Some v -> _ =>
+      let E := fresh "E" in intros ? E;
+      change (sem_binary_operation g Oshl (Vint (Int.repr a)) t1 (Vint (Int.repr b)) t2 m) with (Some (Vint (Int.shl (Int.repr a) (Int.repr b)))) in E; injection E as <-
   | |- forall v : val, sem_binary_operation _ _ _ _ _ _ _ = Some v -> _ => intros ? _
   | |- forall v : val, sem_unary_operation _ _ _ _ = Some v -> _ => intros ? _
   | |- forall v : val, sem_cast _ _ _ _ = Some v -> _ => intros ? _
@@ -366,5 +369,55 @@ Proof.
   intros o L4 m4 (-> & a & Ha & T2). LidStep.forget. clear T. rename T2 into T. drop. lds T.
   sg. quiet q1 T. unfold Post; evs. do 6 eexists. split; [ exact T | ].
   apply (fin_calm v0 b0 H0 B0); [ rewrite A; discriminate | exact Pl | destruct Ha as [-> | ->]; reflexivity | intros _; exact Bz ].
+Qed.
+
+Ltac sgi := repeat (lazymatch goal with |- wp _ _ (Ssequence (Ssequence (Sifthenelse _ _ _) _) _) _ _ _ => fail | _ => idtac end;
+  first [ stp | gl | fld | ldx | hav | lazymatch goal with |- _ /\ _ => split; [ reflexivity | ] end | progress anyv ]; evs).
+Lemma b15 : forall z, 0 <= z <= 4294967295 -> Int.eq (Int.repr z) (Int.shl (Int.repr 1) (Int.repr 15)) = true -> z = 32768.
+Proof.
+  intros z Hz E. pose proof (Int.eq_spec (Int.repr z) (Int.shl (Int.repr 1) (Int.repr 15))) as K. rewrite E in K.
+  apply (f_equal Int.unsigned) in K. rewrite Int.unsigned_repr in K by num. exact K.
+Qed.
+Ltac out T := do 6 eexists; split; [ exact T | ].
+
+Theorem idle_run : forall m t0 m' vr, S0 m -> b_a b0 = 0 ->
+  eval_funcall function_entry2 ge m (Internal OB.f_bobomb_buddy_act_idle) [] t0 m' vr -> Ok m'.
+Proof.
+  intros m t0 m' vr T A H.
+  assert (Pl : placed b0 = true) by exact (proj1 (proj2 (proj2 (prt v0 b0 H0 B0)))).
+  refine (fn_wpv ge _ _ m _ m' vr (fun _ m2 => Ok m2) H _). clear H. intros e m1 AL. cbn [fn_vars OB.f_bobomb_buddy_act_idle] in AL.
+  inv AL. match goal with K : alloc_variables _ _ _ [] _ _ |- _ => inv K end.
+  match goal with K : Mem.alloc m 0 _ = _ |- _ => change (sizeof ge (tarray tuchar 4)) with 4 in K; destruct (St_l _ _ _ _ _ _ _ _ _ T K) as (T1 & Fr); clear K end.
+  match goal with |- context [PTree.set OB._filler (?lb, _) empty_env] =>
+    set (Pf := fun mm => forall mf, Mem.free mm lb 0 4 = Some mf -> Ok mf);
+    assert (EF : forall mm mf, Pf mm -> Mem.free_list mm (blocks_of_env ge (PTree.set OB._filler (lb, tarray tuchar 4) empty_env)) = Some mf -> Ok mf)
+      by (intros mm mf K F; change (blocks_of_env ge (PTree.set OB._filler (lb, tarray tuchar 4) empty_env)) with [(lb, 0, 4)] in F;
+          cbn [Mem.free_list] in F; destruct (Mem.free mm lb 0 4) eqn:E; [ | discriminate F ]; injection F as <-; exact (K _ E)) end.
+  assert (EO : forall mm u act st ob rc b, St mm u act st ob rc b -> Fin v0 u act st ob rc (bb b (b_a b) (b_s b) 0) -> Pf mm)
+    by (intros mm u act st ob rc b K1 K2 mf F; out (Fr _ _ _ _ _ _ _ _ K1 F); exact K2).
+  apply (wp_impl _ _ _ (fun _ _ mm => Pf mm)).
+  2:{ intros o L mm K. unfold retQ. destruct o as [ | | | [(w, ty)|] ]; try exact I; try (intros mf; exact (EF mm mf K)).
+      cbn [fn_return OB.f_bobomb_buddy_act_idle]. unfold cst, tvoid. destruct w; cbv iota beta; intros; eapply (EF _ _ K); eassumption. }
+  clear EF Fr T. rename T1 into T. clearbody Pf. LidStep.forget. cbn [fn_body OB.f_bobomb_buddy_act_idle]. lds T.
+  apply wp_mid with (R := fun o _ mm => o = Out_normal /\ mm = m1). { sg; split; reflexivity. }
+  intros o L1 mx (-> & ->). LidStep.forget.
+  sgi. sto_o 32 T. sgi. sto_o 33 T. sgi. sto_o 34 T. sgi.
+  intros vs m2 Cs. drop. destruct (Hstep _ _ _ _ _ _ _ _ _ T Pl Cs) as (b' & T2 & Pb & Ea & Es & Ei & Er). clear T Cs. rename T2 into T. lds T.
+  assert (FN : forall a, a = 0 \/ a = 2 /\ b_i b' = 32768 -> Fin v0 (v_unl v0) (v_act v0) (v_st v0) (v_obj v0) (v_rec v0) (bb b' a (b_s b') 0)).
+  { intros a Ha. apply (fin_calm v0 b0 H0 B0); [ rewrite A; discriminate | exact Pb | destruct Ha as [-> | (-> & _)]; reflexivity | ].
+    intros K. destruct Ha as [-> | (-> & E)]; [ discriminate K | ]. unfold busy. rewrite <- Ei, E. rewrite orb_true_r. reflexivity. }
+  sgi. LidStep.forget.
+  apply wp_mid with (R := fun o _ mm => o = Out_normal /\ St mm (v_unl v0) (v_act v0) (v_st v0) (v_obj v0) (v_rec v0) b').
+  { apply wp_mid with (R := fun o _ mm => o = Out_normal /\ mm = m2).
+    { stp. anyv. apply cond_any; sg; split; reflexivity. }
+    intros o L2 m3 (-> & ->). LidStep.forget. sg. apply cond_any; sg; [ quiet q1 T | ]; try (split; [ reflexivity | ]); exact T. }
+  intros o L2 m3 (-> & T2). LidStep.forget. clear T. rename T2 into T. drop. lds T.
+  apply wp_mid with (R := fun o _ mm => o = Out_normal /\ St mm (v_unl v0) (v_act v0) (v_st v0) (v_obj v0) (v_rec v0) b').
+  { sg. apply cond_any; sg; [ quiet q2 T; sg; sto_o 16 T | ]; try (split; [ reflexivity | ]); exact T. }
+  intros o L3 m4 (-> & T2). LidStep.forget. clear T. rename T2 into T. drop. lds T.
+  sg. destruct (Int.eq (Int.repr (b_i b')) (Int.shl (Int.repr 1) (Int.repr 15))) eqn:E; sg.
+  - sts St_a T. refine (EO _ _ _ _ _ _ _ T _). cbn [bb b_a b_s]. apply (FN 2). right. split; [ reflexivity | ].
+    apply b15; [ exact (proj1 (proj2 (St_rng _ _ _ _ _ _ _ T))) | exact E ].
+  - refine (EO _ _ _ _ _ _ _ T _). rewrite Ea, A. apply (FN 0). left. reflexivity.
 Qed.
 End RUN.
