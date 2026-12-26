@@ -73,14 +73,17 @@ Qed.
 Record run_quiet : Prop := {
   rq_time : Z.testbit tm T_REQ = true -> isin a STOPA = true \/ isin (v_cut v) STOPC = true;
   rq_talk : talk next = false }.
-Theorem ema_quiet : talk v = false -> no_unl v -> bud_free ge m -> run_quiet -> hold ge m' /\ more ge m'.
+Theorem ema_quietK : HK ge m m' -> talk v = false -> no_unl v -> run_quiet -> hold ge m' /\ more ge m'.
 Proof using All.
-  intros T N B [Q1 Q2]. pose proof (free_hk ge bm m m' km F U Rk G Mo B) as K.
+  intros K T N [Q1 Q2].
   destruct (quiet_hold ge m m' K A v a st sx sz ox oz tm H R S T N Q1) as (H' & ob & _ & R').
   split; [ exact H' | ]. apply (more_after ob K R').
   - unfold his_y. rewrite Q2. intros [X | (X & Y & _)]; [ discriminate X | destruct (Y (N X)) ].
   - intros X Y. destruct (Y (N X)).
 Qed.
+
+Theorem ema_quiet : talk v = false -> no_unl v -> bud_free ge m -> run_quiet -> hold ge m' /\ more ge m'.
+Proof using All. intros T N B Q. exact (ema_quietK (free_hk ge bm m m' km F U Rk G Mo B) T N Q). Qed.
 
 (* ---- (b) ---- *)
 Record run_entry : Prop := {

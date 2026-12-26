@@ -313,9 +313,12 @@ Proof.
   rewrite (IH r (fun y I => H y (or_intror I)) eq_refl). reflexivity.
 Qed.
 (* the view after, the buddy changed by g *)
+(* slot k is on the ring of the buddy's list (4) and runs his script: a freed slot can keep the script *)
+Definition in_ring (m0 : mem) (pool : block) (k : Z) : Prop := exists la bk, Genv.find_symbol ge OLP._gObjectListArray = Some la
+  /\ ring_runs ge m0 pool la 4 BUDS = Some bk /\ In k bk.
 Theorem hk_viewB : forall (g : bud -> bud) v a st sx sz ox oz tm,
   (forall pool km k, mslot m pool (Ptrofs.repr (km * OW.OSZ)) -> 0 <= km < OW.NSLOT -> 0 <= k < OW.NSLOT -> k <> km -> OW.runs ge pool m k BUDS = true ->
-     forall b, rd_bud m pool k = Some b -> rd_bud m' pool k = Some (g b)) ->
+     in_ring m pool k -> forall b, rd_bud m pool k = Some b -> rd_bud m' pool k = Some (g b)) ->
   rd_view ge m = Some v -> his m' a st sx sz ox oz tm ->
   exists ob, (ob = v_obj v \/ ob = 171) /\ (cut_same -> ob = v_obj v)
     /\ rd_view ge m' = Some (mput (with_obj ob v) a st sx sz ox oz tm (map g (v_buds v))).
@@ -351,7 +354,8 @@ Proof.
   rewrite L9. destruct (OW.all_some (map (rd_lid m pool) _)); [ | discriminate H ].
   destruct (OW.all_some (map (rd_bud m pool) _)) as [bs|] eqn:L4; [ | discriminate H ].
   rewrite (all_some_map _ _ (rd_bud m pool) (rd_bud m' pool) g _ bs); [ | | exact L4 ].
-  2: { intros k I. apply filter_In in I as (I & U). apply (GB pool km k M Rk); [ | | exact U ].
+  2: { intros k I0. assert (IR : in_ring m pool k) by (exists la; eexists; split; [ exact Sl | split; [ exact R4 | exact I0 ] ]).
+    apply filter_In in I0 as (I & U). apply (GB pool km k M Rk); [ | | exact U | exact IR ].
     - exact (proj1 (proj2 (ObjLoop.ring_i_spec _ _ _ _ _ E4) k I)).
     - intros ->. exact (N4 I). }
   injection H as <-. cbn [v_obj] in *. exists ob.
@@ -399,14 +403,15 @@ Proof. intros v (_ & v0 & _ & R0 & _ & V & _) R. rewrite R in R0. injection R0 a
 
 (* interact_text: he starts talking, the buddy's status becomes i *)
 Definition ist_set (i : int) : Prop := forall pool mo k, mslot m pool mo -> 0 <= k < OW.NSLOT -> u mo <> k * OW.OSZ ->
-  OW.runs ge pool m k BUDS = true -> Mem.load Mint32 m' pool (k * OW.OSZ + O_INTST) = Some (Vint i).
+  OW.runs ge pool m k BUDS = true ->
+  in_ring m pool k -> Mem.load Mint32 m' pool (k * OW.OSZ + O_INTST) = Some (Vint i).
 Theorem start_hold : forall i v st sx sz ox oz, ist_set i -> hold ge m -> rd_view ge m = Some v -> his m' A_WAIT st sx sz ox oz (v_time v) ->
   talk v = false -> no_unl v -> isin (v_act v) STOPA = false -> near sx sz = true -> near ox oz = true ->
   hold ge m' /\ exists ob, rd_view ge m' = Some (mput (with_obj ob v) A_WAIT st sx sz ox oz (v_time v) (map (set_i (Int.unsigned i)) (v_buds v))).
 Proof using K A.
   intros i v st sx sz ox oz I H R S T N Q N1 N2.
   destruct (hk_viewB (set_i (Int.unsigned i)) v A_WAIT st sx sz ox oz (v_time v)) as (ob & _ & _ & R'); [ | exact R | exact S | ].
-  { intros pool km k M Rk Rj Nk U. apply (bud_set pool km M Rk k i Rj Nk). exact (I pool _ k M Rj (km_ne km Rk k Rj Nk) U). }
+  { intros pool km k M Rk Rj Nk U IR. apply (bud_set pool km M Rk k i Rj Nk). exact (I pool _ k M Rj (km_ne km Rk k Rj Nk) U IR). }
   split; [ | exists ob; exact R' ]. apply (hold_of v _ H R R' eq_refl eq_refl).
   - exact (keep_start (with_obj ob v) st sx sz ox oz _ (holdv_obj ob v T (hold_v v H R)) T N Q N1 N2).
   - intros _ _ _. exact (held_no v T).
@@ -495,7 +500,7 @@ Theorem hk_viewO : forall v a st sx sz ox oz tm, rd_view ge m = Some v -> his m'
     /\ rd_view ge m' = Some (mput (with_obj ob v) a st sx sz ox oz tm (v_buds v)).
 Proof.
   intros v a st sx sz ox oz tm H S. pose proof (hk_viewB m m' K A (fun b => b) v a st sx sz ox oz tm) as X. rewrite map_id in X. apply X; [ | exact H | exact S ].
-  intros pool km k M Rk R N U b B. rewrite (bud_eq m m' K pool km M Rk K k R N U). exact B.
+  intros pool km k M Rk R N U _ b B. rewrite (bud_eq m m' K pool km M Rk K k R N U). exact B.
 Qed.
 Corollary hk_view : forall v a st sx sz ox oz tm, cut_same m m' -> rd_view ge m = Some v -> his m' a st sx sz ox oz tm ->
   rd_view ge m' = Some (mput v a st sx sz ox oz tm (v_buds v)).

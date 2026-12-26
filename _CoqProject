@@ -590,6 +590,7 @@ proofs/WMotRRequiresA/Unwired/MarioEma.v
 proofs/WMotRRequiresA/Unwired/TalkPush.v
 proofs/WMotRRequiresA/Unwired/TalkRun.v
 proofs/WMotRRequiresA/Unwired/TalkText.v
+proofs/WMotRRequiresA/Unwired/TalkStart.v
 proofs/WMotRRequiresA/Unwired/LidStep.v
 proofs/WMotRRequiresA/Unwired/LidMove.v
 proofs/WMotRRequiresA/Unwired/LidReal.v
