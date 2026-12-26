@@ -18,7 +18,7 @@ From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FfWorld.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve.
 From SM64.Generated Require level_update object_list_processor.
-From SM64.Proofs.WMotRRequiresA Require CollSlots MarioFoot ObjWorld ObjKit AirXc MpiPush MpiText CtrCall FpuFloor.
+From SM64.Proofs.WMotRRequiresA Require CollSlots MarioFoot ObjWorld ObjKit AirXc MpiPush MpiText CtrCall FpuFloor InteractFoot.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore HoldKeep CopyHold WallStay SpawnStay StepCalls SpawnRun TalkPush TalkRun.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -327,4 +327,54 @@ Proof using All.
   - exists bz. split; [ apply Lp; [ cbn [size_chunk]; lia | exact A11 ] | exact B11 ].
 Qed.
 End THREE.
+
+(* ---- interact_text on the buddy ---- *)
+Lemma res_ma : forall id f, (prog_defmap mario.prog) ! id = Some (Gfun (Internal f)) -> resolves_to G id f.
+Proof. intros id f D. exact (AirXc.res_link lp _ _ _ LOma D). Qed.
+Lemma res_in : forall id f, (prog_defmap INT.prog) ! id = Some (Gfun (Internal f)) -> resolves_to G id f.
+Proof. intros id f D. exact (AirXc.res_link lp _ _ _ LOi D). Qed.
+(* his cells flags, action .. actionArg, pos, interactObj, usedObj; the statics; the buddy's status *)
+Definition TK : reg := fun b i => b = bm /\ (4 <= i < 8 \/ 12 <= i < 32 \/ 60 <= i < 72 \/ 120 <= i < 124 \/ 128 <= i < 132)
+  \/ is_static G b \/ b = pool /\ k * 608 + 308 <= i < k * 608 + 312.
+Definition placed_at (x y z : float32) (m' : mem) : Prop := Mem.load Mfloat32 m' bm 64 = Some (Vsingle y)
+  /\ exists x' z', Mem.load Mfloat32 m' bm 60 = Some (Vsingle x') /\ Mem.load Mfloat32 m' bm 68 = Some (Vsingle z')
+     /\ (x' = x /\ z' = z \/ near x' z' = true).
+Inductive told (x y z : float32) (m m' : mem) : Prop :=
+  | t_push : pushed x y z m m' -> told x y z m m'
+  | t_talk : fr TK m m' -> placed_at x y z m' -> Mem.load Mint32 m' pool (k * 608 + 308) = Some (Vint TALKED) ->
+      Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr 4874)) -> Mem.load Mint16unsigned m' bm 24 = Some (Vint (Int.repr 0)) -> told x y z m m'.
+Lemma three_fr : forall m m3, three_st bm pool (k * 608) m m3 -> fr TK m m3.
+Proof.
+  intros m m3 (m1 & m2 & S1 & S2 & S3).
+  eapply fr_trans; [ eapply fr_store; [ exact S1 | ] | eapply fr_trans; [ eapply fr_store; [ exact S2 | ] | eapply fr_store; [ exact S3 | ] ] ];
+    cbn [size_chunk]; intros i Hi; unfold TK; [ right; right | left | left ]; (split; [ reflexivity | lia ]).
+Qed.
+Theorem text_run : forall x y z m ty s0 t m' vr, ffw G bm m -> lvl_w G m -> CollSlots.used_slot bm m ->
+  gl G m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm 136 -> MarioFoot.touched m pool (Ptrofs.repr (km * 608)) k ->
+  atb x y z m ->
+  Mem.load Mint32 m pool (k * 608 + 400) = Some (Vint s0) -> Int.eq (Int.and s0 NPC) Int.zero = false -> Int.and s0 SIGN = Int.zero ->
+  eval_funcall function_entry2 G m (Internal INT.f_interact_text) [Vptr bm (Ptrofs.repr 0); ty; Vptr pool (Ptrofs.repr (k * 608))] t m' vr ->
+  told x y z m m'.
+Proof using All.
+  intros x y z m ty s0 t m' vr FW LV US GO TO A L0 N1 N2 H.
+  assert (P3 : forall m3, three_st bm pool (k * 608) m m3 -> atb x y z m3) by (intros m3 T; exact (t3_atb m m3 T FW LV (ab_o _ _ _ _ A) TO x y z GO US A)).
+  assert (R : 0 <= k * 608 <= 900000) by lia.
+  pose proof (it_wp G cenv_sl cenv_ma (res_ma mario._set_mario_action_cutscene _ ltac:(vm_compute; reflexivity)) (res_ma INT._set_mario_action _ ltac:(vm_compute; reflexivity))
+    (res_in _ _ MpiText.dm_mct) (res_in _ _ InteractFoot.dm_moa) (res_in _ _ MpiText.dm_cnt) a2_calls bm pool (k * 608) R (atb x y z) (pushed x y z)
+    (push_lp x y z) m ty s0 t m' vr A P3 L0 N1 N2 H) as [Q | (m3 & m4 & T & (F4 & Y4 & x' & z' & X4 & Z4 & N4) & F5 & Ac & St)]; [ exact (t_push _ _ _ _ _ Q) | ].
+  pose proof pool_bm as Npb. pose proof nst_bm as Nst.
+  assert (Nps : ~ is_static G pool).
+  { intros (id & Hin & Hs). pose proof (Genv.genv_vars_inj _ _ _ Hs Hpb) as E. subst id. unfold ff_statics in Hin. cbn [In] in Hin.
+    destruct Hin as [E | [E | [E | []]]]; vm_compute in E; discriminate E. }
+  assert (Kp : forall d v, d = 60 \/ d = 64 \/ d = 68 -> Mem.load Mfloat32 m4 bm d = Some v -> Mem.load Mfloat32 m' bm d = Some v).
+  { intros d v D L. eapply fr_keep; [ exact F5 | exact L | ]. cbn [size_chunk]. intros i Hi (_ & J). lia. }
+  apply t_talk; [ .. | exact Ac | exact St ].
+  - eapply fr_trans; [ exact (three_fr _ _ T) | eapply fr_trans; [ eapply fr_impl; [ | exact F4 ] | eapply fr_impl; [ | exact F5 ] ] ].
+    + intros b i _ [(-> & J) | J]; [ left; split; [ reflexivity | lia ] | right; left; exact J ].
+    + intros b i _ (-> & J). left. split; [ reflexivity | lia ].
+  - split; [ apply Kp; auto | exists x', z'; split; [ apply Kp; auto | split; [ apply Kp; auto | exact N4 ] ] ].
+  - eapply fr_keep; [ exact F5 | eapply fr_keep; [ exact F4 | exact (t3_st m m3 T) | ] | ].
+    + intros i _ [(E & _) | J]; [ exact (Npb E) | exact (Nps J) ].
+    + intros i _ (E & _). exact (Npb E).
+Qed.
 End LINK.
