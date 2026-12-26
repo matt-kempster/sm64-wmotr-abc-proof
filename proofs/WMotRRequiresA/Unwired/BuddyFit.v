@@ -405,13 +405,17 @@ Proof.
 Qed.
 End TURN.
 
+(* the rings, gMarioObject and the other slots' script words (ObjLists) *)
+Definition kept_lists (k0 : Z) (m m' : mem) : Prop := rings m' pool la = rings m pool la
+  /\ (forall gmo, Genv.find_symbol G OLP._gMarioObject = Some gmo -> Mem.load Mint32 m' gmo 0 = Mem.load Mint32 m gmo 0)
+  /\ forall j, 0 <= j < NSLOT -> j <> k0 -> Mem.load Mint32 m' pool (j * OSZ + O_CMD) = Mem.load Mint32 m pool (j * OSZ + O_CMD).
 (* THE BUDDY'S CASE OF HoldFrame.Hnonterrain, before Mario's update (Sn0) or
    after it (Sn1): all of H, HoldMore's clauses, gMarioPlatform's, his place
    and what he asks besides *)
 Theorem buddy_turn : forall i m k0 t m' vr, i = HF.Sn0 \/ i = HF.Sn1 ->
   An m -> HH i m -> HM.more G m -> bplace G m -> buddy_env G m -> turn m k0 ->
   eval_funcall function_entry2 G m (Internal behavior_script.f_cur_obj_update) [] t m' vr ->
-  HH i m' /\ HM.more G m' /\ (HF.PL lp pool la m -> HF.PL lp pool la m') /\ bplace G m' /\ buddy_env G m' /\ turn m' k0.
+  HH i m' /\ HM.more G m' /\ (HF.PL lp pool la m -> HF.PL lp pool la m') /\ bplace G m' /\ buddy_env G m' /\ turn m' k0 /\ kept_lists k0 m m'.
 Proof.
   intros i m k0 t m' vr Hi A H Mo Bp Ev Tu X. pose proof H as (Hc & Hs). pose proof Hc as (Hh & St0).
   destruct (prem_of m k0 A Hh Mo Bp Ev Tu) as (v & b0 & rs & bco & bcc & gmo & bmp & bob & brc & bsv & P).
@@ -422,7 +426,7 @@ Proof.
     as (u & act & st & ob & rc & b & E' & F & Fr & Ty & _).
   pose proof (e_view _ _ _ _ _ _ _ _ _ _ _ _ E') as Rw. pose proof (e_run _ _ _ _ _ _ _ _ _ _ _ _ E') as Rn'. pose proof (e_view _ _ _ _ _ _ _ _ _ _ _ _ E) as Rv.
   assert (S1' : HF.S1 lp pool la m -> HF.S1 lp pool la m') by exact (t_S1 m k0 v b0 rs bco bcc gmo bmp bob brc bsv A P m' Fr _ Rw eq_refl).
-  split; [ | split; [ | split; [ | split; [ exact Bp' | split ] ] ] ].
+  split; [ | split; [ | split; [ | split; [ exact Bp' | split; [ | split ] ] ] ] ].
   - split; [ split; [ exact Hh' | split; [ exact (HoldSame.sf_stat lp m m' (t_sf m k0 v b0 rs bco bcc gmo bmp bob brc bsv A P m' Fr) (proj1 St0)) | exact (proj1 (e_sav _ _ _ _ _ _ _ _ _ _ _ _ E')) ] ] | ].
     destruct Hi as [-> | ->]; destruct Hs as ((v1 & Rv1 & Q) & S0); rewrite Rv in Rv1; injection Rv1 as <-; (split; [ | exact (S1' S0) ]); exists (vw v u act st ob rc b); (split; [ exact Rw | ]).
     + apply andb_prop in Q as (Q & Q3). apply andb_prop in Q as (Q1 & Q2). rewrite (weq_w v u act st ob rc b F Q1), (gent_w v u act st ob rc b F Q2), (nod0_w v u act st ob rc b F Q3). reflexivity.
@@ -436,5 +440,9 @@ Proof.
     + exact (e_gfx _ _ _ _ _ _ _ _ _ _ _ _ E').
   - split; [ exists rs; exact (conj (e_rings _ _ _ _ _ _ _ _ _ _ _ _ E') (e_in _ _ _ _ _ _ _ _ _ _ _ _ E')) | split; [ exact Rn' | ] ].
     unfold gl. rewrite Sco, CM.load_eq. exact (e_cur _ _ _ _ _ _ _ _ _ _ _ _ E').
+  - split; [ | split ].
+    + rewrite (e_rings _ _ _ _ _ _ _ _ _ _ _ _ E), (e_rings _ _ _ _ _ _ _ _ _ _ _ _ E'). reflexivity.
+    + intros g Sg. apply (t_gl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint32 _ g 0 Sg). vm_compute. reflexivity.
+    + intros j Hj N. apply (t_sl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint32 j O_CMD Hj); [ vm_compute; discriminate | vm_compute; discriminate | exact N ].
 Qed.
 End FIT.

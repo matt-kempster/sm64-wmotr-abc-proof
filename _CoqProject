@@ -569,6 +569,7 @@ proofs/WMotRRequiresA/Unwired/CopyHold.v
 proofs/WMotRRequiresA/Unwired/LidStart.v
 proofs/WMotRRequiresA/Unwired/BuddyRange.v
 proofs/WMotRRequiresA/Unwired/BuddyPlace.v
+proofs/WMotRRequiresA/Unwired/ObjLists.v
 proofs/WMotRRequiresA/Unwired/BuddyStart.v
 proofs/WMotRRequiresA/Unwired/BuddyFloat.v
 proofs/WMotRRequiresA/Unwired/BuddyNear.v
@@ -613,6 +614,7 @@ proofs/WMotRRequiresA/Unwired/BuddyFit.v
 proofs/WMotRRequiresA/Unwired/EnvUnl.v
 proofs/WMotRRequiresA/Unwired/EnvStage.v
 proofs/WMotRRequiresA/Unwired/NtWalk.v
+proofs/WMotRRequiresA/Unwired/NonTerWalk.v
 proofs/WMotRRequiresA/Unwired/BoxHold.v
 proofs/WMotRRequiresA/Unwired/SpawnWalk.v
 proofs/WMotRRequiresA/Unwired/SpawnHold.v
