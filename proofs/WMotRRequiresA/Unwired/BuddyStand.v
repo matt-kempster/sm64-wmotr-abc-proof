@@ -269,6 +269,9 @@ Qed.
 Ltac sn A := eapply sin_get; [ eassumption | A | reflexivity | ]; let v := fresh "v" in let k := fresh "k" in let E := fresh "E" in intros v k E;
   match goal with Sv : forall z v, Mem.load _ _ _ z = Some v -> _ |- _ => let f := fresh "f" in let F := fresh "F" in destruct (Sv _ _ E) as (f & -> & F); clear E end; evs.
 Ltac tl := let s := eval cbv [f_tail nsq fn_body OB.f_object_step] in f_tail in change s with f_tail.
+Ltac args := repeat first [ o1 | pcast | progress evs
+  | let w := fresh "w" in let Ew := fresh "Ew" in intros w Ew; change (Some (Vint Int.zero) = Some w) in Ew; injection Ew as <-; evs ].
+Ltac ands := repeat match goal with |- _ /\ _ => split end.
 Theorem step_real : step_ok lp pool bms bob brc m0 k0.
 Proof.
   intros m u act st ob rc b vr m' T Pb C. cal LOB dm_ost C. pose proof o_rng as (O1 & O2).
@@ -290,12 +293,91 @@ Proof.
     by (intros bb0 A1 A2 A3 A4 A5 w mf Tf; exists bb0; auto 10).
   clearbody Q. fstart OB.f_object_step. match goal with P := retQ _ _ |- _ => subst P end.
   (* the place, and the speed's two components: +-0 *)
-  cur. stp. repeat cpos. ldk. evs. cur. stp. repeat cpos. ldk. evs. cur. stp. repeat cpos. ldk. evs. sq. apply wp_seta. intros ?. evs.
+  cur. stp. repeat cpos. ldk. evs. cur. stp. repeat cpos. ldk. evs. cur. stp. repeat cpos. ldk. evs. sq.
+  stp. evs. intros w Ew. change (Some (Vint (Int.neg (Int.repr 11000))) = Some w) in Ew. injection Ew as <-. evs.
+  intros w Ew. match type of Ew with sem_cast (Vint ?a) _ _ _ = _ => change (Some (Vsingle (Float32.of_int a)) = Some w) in Ew;
+    assert (E10 : Float32.of_int a = Float32.of_int (Int.repr (-10000))) by (apply bits_inj; vm_compute; reflexivity) end. rewrite E10 in Ew. injection Ew as <-. clear E10. evs.
   cur. stp. ldk. evs. cur. apply wp_seta. intros ?. evs. sq. sn ltac:(left; reflexivity). stp. o1.
   pose proof (mulz _ _ Zv F) as Zx. revert Zx. generalize (Float32.mul (b_v b) f). intros vx Zx.
   cur. stp. ldk. evs. cur. apply wp_seta. intros ?. evs. sq. sn ltac:(right; eexists; reflexivity). stp. o1.
   pose proof (mulz _ _ Zv F0) as Zz. revert Zz. generalize (Float32.mul (b_v b) f0). intros vz Zz.
   apply wp_seq. apply wp_seta. intros ?. evs.
-  Show.
-Abort.
+  set (L1 := [(OB._objX, Vsingle (b_x b)); (OB._objY, Vsingle y); (OB._objZ, Vsingle (b_z b)); (OB._waterY, Vsingle (Float32.of_int (Int.repr (-10000))));
+    (OB._objVelX, Vsingle vx); (OB._objVelZ, Vsingle vz)]).
+  (* the walls *)
+  eapply (wp_join G empty_env _ _ _ L1 (fun mm => St mm u act st ob rc b)).
+  { stp. stp. repeat first [ o1 | progress evs ]. intros w m1 C. rewrite (Ax _ Zx), (Az _ Zz) in C. cal LOB dm_osw C.
+    assert (Ab : BuddyGeo.at_bud (b_x b) (b_z b) = true) by (rewrite ABx, ABz; vm_compute; reflexivity).
+    eapply (obj_wall_ok G HC Hcenv (cenv_of lp _ LOB) (fnd_fn _ _ _ LSC dm_fwl) (fnd_fn _ _ _ LSC dm_fwc) ncx bco m pool (Ptrofs.repr oo) f_hbh (b_h b)) in C as (_ & Fr);
+      [ | exact Hco | ofsg; num | exact Lc | ofsg; exact P5 | ofsg; exact Bh | exact (r100 _ Qh) | eapply st_lists; eassumption | intros bn Sn; exact (Vs _ _ _ _ T Sn)
+        | exact (proj2 (bud_near _ _ Ab)) | exact (his_clean' G m _ _ _ _ (proj1 Gm) Ab (up30 _ _ Y) Qh) ].
+    assert (T1 : St m1 u act st ob rc b).
+    { eapply st_quiet; [ eassumption .. | ]. apply (q_id m m1 _ Fr). intros bl z S. exists SC._gNumCalls. split; [ apply in_eqb; vm_compute; reflexivity | exact S ]. }
+    evs. repeat any1; split; [ reflexivity | split; [ ls | exact T1 ] | reflexivity | split; [ ls | exact T1 ] ]. }
+  clear T Lc Bx Bz Bv Bh P1 P2 P5 Gm Sv. intros m1 T.
+  (* the floor *)
+  unfold L1. evs. sq. stp. repeat first [ o1 | progress evs ]. intros bf Sf. evs. rewrite (Ax _ Zx), (Az _ Zz), ABx, ABz.
+  repeat first [ pcast | o1 | progress evs ].
+  intros w m2 C. cal LSC dm_flr C.
+  destruct (ff_step _ _ _ _ _ _ _ _ _ _ _ _ T Sf C) as (T2 & h & -> & Fl). clear C T m1. rename m2 into m2. evs. stp. evs. sq.
+  stp. evs. intros bf' Sf'. rewrite Sf in Sf'. injection Sf' as <-. evs. intros w Lw. change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in Lw.
+  destruct Fl as [Ln | (P & o & nx & nz & Ln & Lv & Znx & Znz & Fh & Rh)]; rewrite Ln in Lw; injection Lw as <-.
+  - (* no floor under him: his yaw turns, nothing moves *)
+    stp. args. intros w m3 C. cal LOB dm_trn C.
+    apply (turn_null G Hcenv pool bco oo Hco n_cp O1 O2 m2 h vx vz) in C as (-> & Fr); [ | exact (Lcs _ _ T2) ].
+    assert (T3 : St m3 u act st ob rc b).
+    { eapply st_quiet; [ eassumption .. | ]. eapply fr_impl; [ | exact Fr ]. intros bl z _ (-> & Hz). left. split; [ reflexivity | ].
+      exists (z - oo). unfold ownb, rdc. lia. }
+    evs. stp. repeat first [ BuddyNear.cmpv | progress evs ].
+    match goal with |- context [Int.eq ?a ?c] => change (Int.eq a c) with false end. unfold Val.of_bool, Vfalse. evs.
+    apply wp_seta. intros ?. evs. tl. eapply wp_sub; [ | eapply (tail_ok m3 _ _ _ _ _ b h (-10000) Q T3 Pb (or_intror (or_introl eq_refl))); exact (HQ b Pb eq_refl eq_refl eq_refl eq_refl) ]. ls.
+  - (* a level floor *)
+    stp. args. intros w m3 C. cal LOB dm_trn C.
+    apply (turn_flr G Hcenv m2 P o h vx vz) in C as (-> & Fr); [ | exact (proj1 (proj2 (Lv m2 (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T2)))) ].
+    assert (T3 : St m3 u act st ob rc b) by (eapply st_quiet; [ eassumption .. | ]; eapply fr_impl; [ | exact Fr ]; intros ? ? _ []).
+    assert (Ln3 : Mem.load Mint32 m3 bf 0 = Some (Vptr P o)) by (rewrite (none_ld _ _ _ _ _ Fr (Vs _ _ _ _ T2 Sf)); exact Ln). clear Ln Fr T2 m2.
+    evs. stp. repeat first [ BuddyNear.cmpv | progress evs ].
+    match goal with |- context [Int.eq ?a ?c] => change (Int.eq a c) with true end. unfold Val.of_bool, Vtrue. evs.
+    (* the water, far below *)
+    sq. stp. args. intros w m4 C. cal LSC dm_wat C. pose proof (wat_same G _ _ _ _ _ C) as Em. 
+    apply (GeoVals.wat_val G) in C; [ | eapply k_env; [ eassumption .. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) ] ]. subst m4 w. rewrite c11.
+    evs. stp. evs. stp. args. rewrite (low (-11000) y ltac:(lia) Fy (proj1 Ry)). apply WallMiss.cond_b; [ discriminate | intros _ ].
+    sq. stp. evs. intros bf' Sf'. rewrite Sf in Sf'. injection Sf' as <-. evs. intros w Lw. change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in Lw.
+    rewrite Ln3 in Lw. injection Lw as <-. evs. stp. args. intros w m5 C. cal LOB dm_cy C.
+    pose proof (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as F3. destruct (Lv m3 F3) as (N1 & N2 & N3).
+    destruct (s_gfx _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as (bpe & bg & go & Spe & Sbg & Lpe).
+    pose proof (s_bud _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as (B1 & B2 & B3 & B4 & Bx & Bz & Bv & Bh & R1 & R2' & R3 & R4).
+    destruct (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as ((yb & vb & P1 & P2 & Y3) & P3 & P4 & P5). unfold ldfl in P1, P2, P3, P4, P5.
+    assert (Npg : pool <> bg) by (apply (sym_ne lp _ _ _ _ Hp Sbg); RenderAnim.neq). assert (Npe : pool <> bpe) by (apply (sym_ne lp _ _ _ _ Hp Spe); RenderAnim.neq).
+    apply (cy_run G Hcenv pool bco bpe bg oo Hco O1 O2 Spe) with (nx := nx) (nz := nz) (y := yb) (v := vb) (fv := b_v b) (op := go) in C;
+      [ | apply (sym_ne lp _ _ _ _ Sbg Spe); RenderAnim.neq | exact Npe | exact Npg | exact n_cp | apply (sym_ne lp _ _ _ _ Hco Sbg); RenderAnim.neq | apply (sym_ne lp _ _ _ _ Hco Spe); RenderAnim.neq
+        | exact (fnd_fn _ _ _ (linked12_LO_memory lp H12) dm_adl) | exact (fnd_fn _ _ _ (linked12_LO_math lp H12) dm_atn) | exact (fnd_fn _ _ _ LOB dm_ori) | exact (fnd_fn _ _ _ LOB dm_fri)
+        | split; [ exact (fnd_fn _ _ _ (linked12_LO_math lp H12) (proj1 dm_v3)) | split; [ exact (fnd_fn _ _ _ (linked12_LO_math lp H12) (proj1 (proj2 dm_v3))) | exact (fnd_fn _ _ _ (linked12_LO_math lp H12) (proj2 (proj2 dm_v3))) ] ]
+        | exact Hsq | intros a ma va ma' Ha Ca; exact (proj1 (BuddyNear.sqrt_real lp H12 SV a ma va ma' Ha Ca))
+        | first [ assumption | exact (Lcs _ _ T3) | exact (Vs _ _ _ _ T3 Sbg) ] .. ].
+    destruct C as (Fr & (go' & Lpe') & y5 & vb5 & fv & Q1 & Q2 & Q3 & Y5 & Zf).
+    set (b5 := {| b_a := b_a b; b_s := b_s b; b_i := b_i b; b_r := b_r b; b_x := b_x b; b_z := b_z b; b_v := fv; b_h := b_h b |}).
+    assert (Kp : forall ch d, (forall x, d <= x < d + size_chunk ch -> ~ rg x) -> Mem.load ch m5 pool (oo + d) = Mem.load ch m3 pool (oo + d)).
+    { intros ch d Hd. apply (fr_load _ _ _ _ _ _ Fr); [ exact (load_valid _ _ _ _ _ Bx) | ]. intros i Hi [[K | K] | (_ & d' & R & Ei)]; [ exact (Npg K) | exact (Npe K) | ].
+      apply (Hd (i - oo)); [ lia | ]. replace (i - oo) with d' by lia. exact R. }
+    assert (T5 : St m5 u act st ob rc b5).
+    { eapply st_wide; [ eassumption .. | | | | ].
+      - eapply fr_impl; [ | exact Fr ]. intros bl z _ [[-> | ->] | (-> & d & R & ->)]; [ right | right | left ].
+        + exists buffers._gGfxPools. split; [ apply in_eqb; vm_compute; reflexivity | exact Sbg ].
+        + exists memory._gGfxPoolEnd. split; [ left; reflexivity | exact Spe ].
+        + split; [ reflexivity | ]. exists d. split; [ | reflexivity ]. unfold rg in R. unfold ownb. lia.
+      - unfold budc, b5. cbn [b_a b_s b_i b_r b_x b_z b_v b_h].
+        ands; first [ assumption | rewrite Kp by (cbn [size_chunk]; unfold rg; lia); assumption | lia ].
+      - unfold settled, ldfl. split; [ exists y5, vb5; auto | ands; rewrite Kp by (cbn [size_chunk]; unfold rg; lia); assumption ].
+      - exists bpe, bg, go'. auto. }
+    assert (P5' : placed b5 = true) by (unfold placed, b5; cbn [b_x b_z b_v b_h]; rewrite Qx, Qz, (z_f0 _ Zf); exact Qh).
+    evs. tl. eapply wp_sub; [ | eapply (tail_ok m5 _ _ _ _ _ b5 h (-11000) Q T5 P5' (or_introl eq_refl)); exact (HQ b5 P5' eq_refl eq_refl eq_refl eq_refl) ]. ls.
+Qed.
+
+(* ---- 6. the loop keeps hold ---- *)
+Theorem buddy_hold1 : holdv v0 = true ->
+  forall t0 m' vr, evf m0 (Internal OB.f_bhv_bobomb_buddy_loop) [] t0 m' vr -> hold G m'.
+Proof.
+  intros Hv. eapply buddy_hold; try eassumption; [ exact step_real | ]. eapply BuddyNear.near_real; eassumption.
+Qed.
 End STAND.
