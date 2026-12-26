@@ -70,7 +70,21 @@ Ltac bv := let b := fresh "b" in let E := fresh "E" in intros b E;
     let r := eval vm_compute in (negb (Int.eq i Int.zero)) in change (negb (Int.eq i Int.zero)) with r in E end; injection E as <-; cbv iota.
 Ltac cmpv c := let r := eval vm_compute in c in let v := fresh "v" in let E := fresh "E" in intros v E;
   lazymatch r with true => change (Some (Vint Int.one) = Some v) in E | false => change (Some (Vint Int.zero) = Some v) in E end; injection E as <-; evs.
+Lemma ole_f : forall (ce : composite_env) m a w (A B : Prop), (forall g, w = Vsingle g -> Float32.cmp Cle a g = true -> A) -> B ->
+  forall v, sem_binary_operation ce Ole (Vsingle a) tfloat w tfloat m = Some v -> cond v tint m A B.
+Proof.
+  intros ce m a w A B HA HB v H. destruct w; try discriminate H.
+  match type of H with _ => change (Some (Val.of_bool (Float32.cmp Cle a f)) = Some v) in H end.
+  injection H as <-. destruct (Float32.cmp Cle a f) eqn:E; [ exact (HA _ eq_refl E) | exact HB ].
+Qed.
+Lemma ole_b : forall ge m a w (A B : Prop), (forall g, w = Vsingle g -> Float32.cmp Cle a g = true -> A) -> B ->
+  bop ge m Ole tfloat tfloat (Vsingle a) w (fun v => cond v tint m A B).
+Proof. intros ge m a w A B HA HB. exact (ole_f ge m a w A B HA HB). Qed.
 Ltac any1 := lazymatch goal with
+  | |- bop _ _ Ole _ _ (Vsingle _) _ _ =>
+      apply ole_b; [ let g := fresh "g" in let Eg := fresh "Eg" in let Cg := fresh "Cg" in intros g Eg Cg; first [ injection Eg as <- | subst ] | ]
+  | |- forall v, sem_binary_operation _ Ole (Vsingle _) _ _ _ _ = Some v -> cond _ _ _ _ _ =>
+      apply ole_f; [ let g := fresh "g" in let Eg := fresh "Eg" in let Cg := fresh "Cg" in intros g Eg Cg; first [ injection Eg as <- | subst ] | ]
   | |- cst _ _ _ _ _ => first [ apply cst_any; intros ? ]
   | |- bop _ _ _ _ _ _ _ _ => apply bop_any; intros ?
   | |- cond _ _ _ _ _ => apply cond_any

@@ -2,7 +2,8 @@
 (* QStep.v -- perform_air_quarter_step(m, intendedPos, 0) in ACT_SPAWN_NO_    *)
 (* SPIN_AIRBORNE keeps x and z when intendedPos has Mario's x and z and no   *)
 (* wall of that cell pushes (StepCalls.quiet).                               *)
-(*   qs_run   the run: pos x, z are what they were; the landing result is 1; *)
+(*   qs_run   the run: pos x, z are what they were; landing (1) puts y at the  *)
+(*            intended height or above;                                     *)
 (*            otherwise y is the old or the intended one, vel y the old or 0  *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
@@ -88,13 +89,14 @@ Ltac fin P MF m5 := lazymatch goal with |- wp _ _ (Sreturn _) _ _ _ => stp; unfo
     let Q1 := fresh "Q" in let Q2 := fresh "Q" in let Q3 := fresh "Q" in let Q4 := fresh "Q" in
     let G := fresh "G" in assert (G : fr FQ m5 mk) by fq; destruct (MF mf mk Hf G ltac:(eassumption) ltac:(eassumption)) as (Q1 & Q2 & Q3 & Q4);
     split; [ exact Q1 | split; [ exact Q2 | split; [ exact Q3 | ] ] ];
-    first [ left; reflexivity
+    first [ left; split; [ reflexivity | eexists; split; [ apply Q4; eassumption | assumption ] ]
           | right; split; [ first [ left; reflexivity | right; reflexivity ] | do 2 eexists; split; [ | split; [ | split ] ]; [ .. | apply Q4; eassumption | apply Q4; eassumption ]; auto ] ] end.
 Ltac q1 := lazymatch goal with
   | |- wp _ _ (Sset _ (Ederef (Ebinop Oadd (Evar MS._nextPos _) _ _) _)) _ _ _ =>
       stp; vk; match goal with K : ?e ! MS._nextPos = Some _ |- _ => rewrite K end; evs; ldk; evs
   | |- wp _ _ (Sset _ (Ederef (Ebinop Oadd (Efield _ MS._vel _) _ _) _)) _ _ _ => gte 72 1; gkn
   | |- wp _ _ (Sset _ (Efield _ MS._action _)) _ _ _ => gt 12; gkn
+  | |- wp _ _ (Sset _ (Efield _ MS._floorHeight _)) _ _ _ => gt 112; first [ gkn | let w := fresh "w" in let Ew := fresh "Ew" in intros w Ew; evs ]
   | |- wp _ _ (Sset _ (Efield _ _ _)) _ _ _ => apply wp_seta; intros ?; evs
   | |- wp _ _ (Sset _ (Evar _ _)) _ _ _ => apply wp_seta; intros ?; evs
   | |- wp _ _ (Sassign (Ederef (Ebinop Oadd (Efield _ MS._pos _) (Econst_int (Int.repr ?i) _) _) _) _) _ _ _ => pte 60 i; evs
@@ -123,7 +125,8 @@ Hypothesis Fy2 : F32 (Float32.add y1 f30) = true.
 
 Definition q_post (vr : val) (m' : mem) : Prop :=
   fr FQ m m' /\ Mem.load Mfloat32 m' bm 60 = Some (Vsingle x) /\ Mem.load Mfloat32 m' bm 68 = Some (Vsingle z)
-  /\ (vr = Vint (Int.repr 1) \/ (vr = Vint (Int.repr 0) \/ vr = Vint (Int.repr 2)) /\ exists y v', (y = y0 \/ y = y1) /\ (v' = v \/ v' = f0)
+  /\ (vr = Vint (Int.repr 1) /\ (exists y, Mem.load Mfloat32 m' bm 64 = Some (Vsingle y) /\ Float32.cmp Cle y1 y = true)
+      \/ (vr = Vint (Int.repr 0) \/ vr = Vint (Int.repr 2)) /\ exists y v', (y = y0 \/ y = y1) /\ (v' = v \/ v' = f0)
       /\ Mem.load Mfloat32 m' bm 64 = Some (Vsingle y) /\ Mem.load Mfloat32 m' bm 76 = Some (Vsingle v')).
 
 (* during the searches: the statics and new blocks only *)
