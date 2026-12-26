@@ -12,7 +12,8 @@
 (*     Only its gated form is needed (weq), which every other step keeps.    *)
 (*  3. ONE INVARIANT PER WALK IS NOT ENOUGH.  LidUpd.upd_run asks a live     *)
 (*     lid, but after the first lid of ring 9 is removed the walk's one      *)
-(*     invariant no longer says that the next is live (WC: the cursor form). *)
+(*     invariant no longer says that the next is live: a cursor is needed    *)
+(*     (`every lid from here to the end of the ring is live`).               *)
 (*     Mario's step asks `entry` for the lids removed in this frame (gent),  *)
 (*     true only until his update: update_non_terrain_objects needs one      *)
 (*     invariant before ring 0 and another after (ObjLoop.nonterrain_keeps   *)
@@ -28,6 +29,12 @@
 (*  7. HeightFrame.seg_rest_spec (the labeled render walk) says nothing      *)
 (*     of H, so Hrest below follows from no proved fact: it needs a new      *)
 (*     conjunct there, i.e. a restated labeled premise.  NOT DONE: ask.      *)
+(* RESULTS.  uo_hold: HH Sb goes through the real update_objects;           *)
+(* frame_hold: through the frame.  plat_free: gMarioPlatform names no free   *)
+(* slot.  s1_free: in the object stage no surface names a free slot.         *)
+(* PROVED INSIDE: the unload's effect on H and T1 (unload_hold, from what    *)
+(* the unload leaves), the platform read (mplat_hold, LidUnl.mplat_unl), the *)
+(* stop bits' use (tsend_hold: ACTIVE goes off while an unlocked lid lives). *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
@@ -35,7 +42,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require platform_displacement object_list_processor area level_update mario.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop ClearKeep.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderAnim RenderKeep ClearKeep PollFlank MidKeep LevelFlank RenderFlank.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUnl.
 Import ListNotations.
@@ -233,7 +240,7 @@ Definition tab (Q : stg -> mem -> Prop) : list (statement * (mem -> Prop)) := ma
 Definition step (i j : stg) (f : ident) : Prop := OP.call_rel G (fun m => AA i m /\ HH i m) (HH j) f.
 Hypothesis Hclear : step Sb Sc OLP._clear_dynamic_surfaces.
 (* ring 11 (coin formations), then ring 9: the lids (LidUpd.upd_hold), the
-   boxes (BoxEntry.box_hold_ow), coin formations.  The walk's cursor: WC *)
+   boxes (BoxEntry.box_hold_ow), coin formations.  The walk needs a cursor (header, 3) *)
 Hypothesis Hterrain : step Sc St OLP._update_terrain_objects.
 (* gate -> gMarioPlatform = NULL; and it moves only gMarioStates *)
 Hypothesis Hplatform : step St Sn0 OLP._apply_mario_platform_displacement.
@@ -485,5 +492,60 @@ Proof.
   intros m rs fs k (_ & (_ & [P | (j & Hj & P & (rs' & R' & I'))]) & _) R N I Hk E; rewrite P in E; [ discriminate E | ].
   pose proof (f_equal (fun o => match o with Some v => v | None => Vundef end) E) as Y. cbv beta iota in Y.
   apply slot_inj in Y; [ subst j | assumption .. ]. rewrite R in R'. injection R' as <-. exact (r9_free rs fs k N I' I).
+Qed.
+
+(* ---- 8. THE FRAME (HeightFrame.play_frame_step's order) ---- *)
+(* gAreaUpdateCounter++ *)
+Hypothesis Hcounter : forall le m t le' m' out, A m -> HH Sb m ->
+  exec_stmt function_entry2 G empty_env le m OP.auo_counter t le' m' out -> A m' /\ HH Sb m'.
+Theorem objects_hold : forall m m', A m -> HH Sb m -> OP.objects_call lp m m' -> HH Sb m'.
+Proof.
+  intros m m' HA HB (t & vr & E). inv E.
+  match goal with Hfe : function_entry2 _ _ _ _ _ _ _ |- _ => inv Hfe end.
+  match goal with Hav : alloc_variables _ _ _ _ _ _ |- _ => rewrite OP.auo_vars in Hav; inv Hav end.
+  match goal with Hfr : Mem.free_list _ _ = Some _ |- _ => cbn in Hfr; injection Hfr as <- end.
+  match goal with Hx : exec_stmt _ _ _ _ _ (fn_body _) _ _ _ _ |- _ =>
+    change (fn_body area.f_area_update_objects) with (Ssequence OP.auo_counter (Scall None (Evar area._update_objects (Tfunction (tint :: nil) tvoid cc_default)) [Econst_int (Int.repr 0) tint])) in Hx;
+    rename Hx into X end.
+  apply RenderAnim.seq_inv in X as [(tq1 & leq1 & mq1 & tq2 & X1 & X2) | (X1 & Xn)]; [ | exact (proj2 (Hcounter _ _ _ _ _ _ HA HB X1)) ].
+  destruct (Hcounter _ _ _ _ _ _ HA HB X1) as (HA1 & HB1).
+  refine (OP.srel_call G empty_env (fun m0 => A m0 /\ HH Sb m0) (HH Sb) None area._update_objects (Tfunction (tint :: nil) tvoid cc_default) _ eq_refl (PTree.gempty _ _) _ _ _ _ _ _ _ (conj HA1 HB1) X2).
+  intros bf fd m0 va t0 m0' vr0 S F (Ha & Hb) Ev. rewrite (OP.auo_fun lp H12 bf fd S F) in Ev. exact (uo_hold m0 va t0 m0' vr0 Ha Hb Ev).
+Qed.
+
+(* what the spine has at every cut of the frame (HeightFrame.input_ok,
+   pre_ok, objects_ok, tail_ok) *)
+Definition Fw (m : mem) : Prop := mem_ok_lp bm (MWF_real lp bm bc oc0 SafeB) m /\ RenderKeep.phiw lp bm m /\ OW.obj_w G bm m.
+Hypothesis Hsrd : forall m m', Fw m -> HH Sb m -> PollFlank.srd_call lp m m' -> HH Sb m'.
+Hypothesis Hmid : forall m m', Fw m -> HH Sb m -> MidKeep.mid_call lp m m' -> HH Sb m'.
+Hypothesis Hrci : forall m m', Fw m -> HH Sb m -> PollFlank.rci_call lp m m' -> HH Sb m'.
+Hypothesis Hpre : forall m m', Fw m -> HH Sb m -> LevelFlank.level_pre_call lp m m' -> HH Sb m'.
+(* the camera (update_camera) is in this slice: others do it *)
+Hypothesis Hpost : forall m m', Fw m -> HH Sb m -> LevelFlank.level_post_call lp m m' -> HH Sb m'.
+(* RST is HeightFrame.seg_rest_spec: it does NOT give this (header, 7) *)
+Variable RST : mem -> mem -> Prop.
+Hypothesis Hrest : forall m m', Fw m -> HH Sb m -> RST m m' -> HH Sb m'.
+Hypothesis Hrender : forall m m', Fw m -> HH Sb m -> RenderFlank.render_call lp bm m m' -> HH Sb m'.
+
+Theorem poll_hold : forall m i0 i m0, Fw m -> Fw i0 -> Fw i -> HH Sb m ->
+  (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 -> HH Sb m0.
+Proof.
+  intros m i0 i m0 F F0 Fi H S M R. apply (Hrci i m0 Fi); [ | exact R ]. apply (Hmid i0 i F0); [ | exact M ].
+  destruct S as [-> | S]; [ exact H | exact (Hsrd m i0 F H S) ].
+Qed.
+(* CLAUSE H FROM ONE FRAME BOUNDARY TO THE NEXT (an idle frame: poll_hold) *)
+Theorem frame_hold : forall m i0 i m0 ma m3 m4 m5 m6 m',
+  Forall Fw [m; i0; i; m0; m3; m4; m5; m6] -> A ma ->
+  (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 ->
+  LevelFlank.level_pre_call lp m0 ma -> OP.objects_call lp ma m3 -> LevelFlank.level_post_call lp m3 m4 ->
+  RST m4 m5 -> (m6 = m5 \/ RenderFlank.render_call lp bm m5 m6) -> RST m6 m' ->
+  HH Sb m -> HH Sb m'.
+Proof.
+  intros m i0 i m0 ma m3 m4 m5 m6 m' F HA S M R Pr O Po R1 Rn R2 H.
+  assert (Q : forall x, In x [m; i0; i; m0; m3; m4; m5; m6] -> Fw x) by exact (proj1 (Forall_forall _ _) F).
+  assert (H0 : HH Sb m0) by (apply (poll_hold m i0 i m0); try assumption; apply Q; cbn; tauto).
+  assert (H3 : HH Sb m3) by exact (objects_hold ma m3 HA (Hpre m0 ma (Q m0 ltac:(cbn; tauto)) H0 Pr) O).
+  assert (H5 : HH Sb m5) by exact (Hrest m4 m5 (Q m4 ltac:(cbn; tauto)) (Hpost m3 m4 (Q m3 ltac:(cbn; tauto)) H3 Po) R1).
+  apply (Hrest m6 m' (Q m6 ltac:(cbn; tauto))); [ | exact R2 ]. destruct Rn as [-> | Rn]; [ exact H5 | exact (Hrender m5 m6 (Q m5 ltac:(cbn; tauto)) H5 Rn) ].
 Qed.
 End FRAME.
