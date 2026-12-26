@@ -163,9 +163,9 @@ Qed.
 
 Lemma far_near : forall x, btw (-2000) 2000 x = true -> btw 3500 3870 x = true -> False.
 Proof.
-  intros x B N. destruct (btw_cast _ _ x ltac:(lia) ltac:(lia) B) as (X & E & R).
-  destruct (btw_cast _ _ x ltac:(lia) ltac:(lia) N) as (X' & E' & R'). rewrite E in E'.
-  assert (X = X') by congruence. lia.
+  intros x B N. destruct (btw_cast (-2000) 2000 x ltac:(lia) ltac:(lia) B) as (X & E & R).
+  destruct (btw_cast 3500 3870 x ltac:(lia) ltac:(lia) N) as (X' & E' & R'). rewrite E in E'.
+  injection E' as <-. lia.
 Qed.
 
 (* he talks: action kept, still beside the buddy, and in the dialog the state
@@ -241,6 +241,4 @@ Proof.
     apply andb_prop in Q as (Q & Q3). apply andb_prop in Q as (Q1 & _).
     change (placed (set_i i b)) with (placed b). change (b_a (set_i i b)) with (b_a b).
     rewrite Q1, Q3. destruct (busy (set_i i b)); reflexivity.
-  - cbn [mput v_lids] in *. eapply fa_imp; [ | eassumption ]. intros l Hl Q. unfold lid_ok in *. cbn [mput v_unl] in *.
-    destruct (v_unl v) eqn:U; [ rewrite (N U) in Hl; destruct Hl | exact Q ].
 Qed.
