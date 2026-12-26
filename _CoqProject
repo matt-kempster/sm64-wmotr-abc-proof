@@ -511,8 +511,13 @@ proofs/WMotRRequiresA/FullPool.v
 proofs/WMotRRequiresA/GsfrKeep.v
 proofs/WMotRRequiresA/SlotHole.v
 proofs/WMotRRequiresA/PreKeep.v
-proofs/WMotRRequiresA/Unwired/ObjFlags.v
-proofs/WMotRRequiresA/Unwired/FlgStart.v
+proofs/WMotRRequiresA/ObjFlags.v
+proofs/WMotRRequiresA/TailFoot.v
+proofs/WMotRRequiresA/TailPe.v
+proofs/WMotRRequiresA/PostWalk.v
+proofs/WMotRRequiresA/TailRun.v
+proofs/WMotRRequiresA/PostKeep.v
+proofs/WMotRRequiresA/Unwired/FlgNat.v
 proofs/WMotRRequiresA/ObjStep.v
 proofs/WMotRRequiresA/StepAct.v
 proofs/WMotRRequiresA/TerCtrCensus.v

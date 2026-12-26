@@ -371,7 +371,7 @@ Section CS.
     { intros pool' Hs'. rewrite Sp in Hs'. injection Hs' as <-. intros ch' k' off' H1 H2 H3 H4.
       apply LPs; [ lia | unfold OW.OSZ in H2; exact H2 | right; exact H4 ]. }
     assert (How' : OW.obj_w G bm m2).
-    { apply (PollKeep.obj_w_slots_c m m2 G bm); [ | exact SKc | | | | | | | | exact How ].
+    { apply (PollKeep.obj_w_slots_c m m2 G bm); [ | exact SKc | | | | | | | | | exact How ].
       - intros id b Hin Hn Hs ch' z'. apply LO. intros ->.
         assert (E : id = OLP._gObjectPool) by (eapply Genv.genv_vars_inj; eassumption). subst id.
         vm_compute in Hn. discriminate Hn.
@@ -410,7 +410,11 @@ Section CS.
         destruct (Mj Lg') as (_ & _ & Nc). rewrite L2 in Le.
         change (Some (OW.slot_v pool j1) = Some (OW.slot_v pool j)) in Le.
         assert (E : OW.slot_v pool j1 = OW.slot_v pool j) by congruence.
-        apply (OW.slot_v_inj pool j1 j Hj1 Hj) in E. subst j1. exact Nc. }
+        apply (OW.slot_v_inj pool j1 j Hj1 Hj) in E. subst j1. exact Nc.
+      - (* FLG: oFlags [140, 144) is no collision cell *)
+        intros pool' k' Hs'. rewrite Sp in Hs'. injection Hs' as <-. unfold OW.O_OFLAGS. apply LPd.
+        destruct Hc as [(-> & ->) | [(-> & ->) | [(i & Hi & -> & ->) | [(-> & ->) | (-> & ->)]]]];
+          cbn [size_chunk]; unfold OW.OSZ; lia. }
     exact (conj Ok' (conj Phi' (conj HD' (conj Hst' How')))).
   Qed.
 End CS.
