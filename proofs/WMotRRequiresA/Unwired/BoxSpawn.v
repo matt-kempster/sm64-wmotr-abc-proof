@@ -148,7 +148,7 @@ Ltac gwp := repeat (first [ stp | progress (unfold vK at 1; evs) | gl | ldk | ld
 Theorem act4_run : forall m t0 t m' vr g6, at_lid Ob bco oo m 4 t -> I m -> Mem.load Mint16signed m Ob (oo + 116) = Some g6 ->
   eval_funcall function_entry2 ge m (Internal BA.f_exclamation_box_act_4) [] t0 m' vr ->
   I m' /\ R m m' /\ exists a', (a' = 4 /\ (exists p, Mem.load Mint32 m' Ob (oo + 324) = Some (Vint p) /\ 3 <= Int.signed p)
-      \/ a' = 5 /\ Mem.load Mint16signed m' Ob (oo + 116) = Some g6)
+      \/ a' = 5 /\ Mem.load Mint16signed m' Ob (oo + 116) = Some g6 /\ exists p, Mem.load Mint32 m' Ob (oo + 324) = Some (Vint p) /\ Int.signed p <= 2)
     /\ Mem.load Mint32 m' Ob (oo + 332) = Some (Vint (Int.repr a')).
 Proof.
   intros m t0 t m' vr g6 (Lc & La & Lt) HI L6 H. assert (Sco' : Genv.find_symbol ge BA._gCurrentObject = Some bco) by exact Sco.
@@ -167,7 +167,9 @@ Proof.
       assert (L5 : Mem.load Mint32 m5 Ob (oo + 332) = Some (Vint (Int.repr 4))) by (apply (fr_keep _ _ _ _ _ _ _ F5 L0); unfold Rg; cbn [size_chunk]; intros ? ? (? & ?); lia) end.
     assert (P5 : Mem.load Mint32 m5 Ob (oo + 324) = Some (Vint p)) by (apply (fr_keep _ _ _ _ _ _ _ F5 Ep); unfold Rg; cbn [size_chunk]; intros ? ? (? & ?); lia).
     unfold Post; evs. split; [ assumption | split; [ assumption | exists 4; split; [ left; split; [ reflexivity | exists p; exact (conj P5 Pp) ] | assumption ] ] ].
-  - callee Fhid m5 EV5. apply (hid_run) in EV5; [ | assumption ]. ow EV5.
-    unfold Post; evs. split; [ assumption | split; [ assumption | exists 5; split; [ right; split; [ reflexivity | assumption ] | assumption ] ] ].
+  - assert (Pp : Int.signed p <= 2).
+    { unfold Int.lt in El. destruct (zlt (Int.signed (Int.repr 2)) (Int.signed p)) as [Q | Q]; [ discriminate El | ]. change (Int.signed (Int.repr 2)) with 2 in Q. lia. }
+    callee Fhid m5 EV5. apply (hid_run) in EV5; [ | assumption ]. ow EV5.
+    unfold Post; evs. split; [ assumption | split; [ assumption | exists 5; split; [ right; split; [ reflexivity | split; [ assumption | exists p; split; assumption ] ] | assumption ] ] ].
 Qed.
 End B.
