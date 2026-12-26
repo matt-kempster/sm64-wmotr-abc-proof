@@ -728,8 +728,8 @@ Definition ctr_ok (ge : genv) (m : mem) : Prop :=
 (*   slot with dynamic surfaces is in list 9; lists 9 and 11 run only the *)
 (*   box, lid and bhvCoinFormation scripts (terrain_value: the reached    *)
 (*   scripts that BEGIN in 9 or 11); list 9's budgets sum to at most DS;  *)
-(*   a box / lid slot's collisionData is NULL (not yet loaded) or its     *)
-(*   mesh; both meshes hold their initializers (the arrays are writable   *)
+(*   a box / lid slot past LOAD_COLLISION_DATA has its mesh in            *)
+(*   collisionData (coll_set); both meshes hold their initializers (the arrays are writable   *)
 (*   globals, wmotr_level_data, so this is pinned, not assumed).          *)
 (*   NOT here: the node counter.  FOUND 2026-11-02: a per-step node bound *)
 (*   (4 per triangle) is false over states whose box / lid transform      *)
@@ -1481,12 +1481,44 @@ Definition sdyn (ge : genv) (pool : block) (m : mem) (k : Z) : Z :=
 
 Definition sumz (l : list Z) : Z := fold_right Z.add 0 l.
 
-Definition mesh_ptr (ge : genv) (id : ident) (ov : option val) : Prop :=
-  ov = Some (Vint Int.zero) \/ exists b, Genv.find_symbol ge id = Some b /\ ov = Some (Vptr b Ptrofs.zero).
+(* COLL (2026-12-26): a box / lid slot whose cursor is past the
+   LOAD_COLLISION_DATA command (words 2-3 of both scripts, coll_words; so byte
+   16 on) holds ITS mesh.  Before it the clause asks nothing.  It replaces
+   coll_pin (NULL or the mesh at any word), which let a slot past the command
+   hold NULL: phantom, and the terrain counter row (CtrRow) needs the mesh.
+   Checked by ow_chk at the real start and after frame 1. *)
+Definition COLL_OFF : Z := 16.
+Lemma coll_words :
+  nth_error (gvar_init behavior_data.v_bhvExclamationBox) 2 = Some (Init_int32 (Int.repr (42 * 2 ^ 24)))
+  /\ nth_error (gvar_init behavior_data.v_bhvExclamationBox) 3 = Some (Init_addrof BOXM Ptrofs.zero)
+  /\ nth_error (gvar_init behavior_data.v_bhvCannonClosed) 2 = Some (Init_int32 (Int.repr (42 * 2 ^ 24)))
+  /\ nth_error (gvar_init behavior_data.v_bhvCannonClosed) 3 = Some (Init_addrof LIDM Ptrofs.zero).
+Proof. repeat split; vm_compute; reflexivity. Qed.
 
-Definition coll_pin (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
-  (runs ge pool m k BOXS = true -> mesh_ptr ge BOXM (Mem.load Mint32 m pool (k * OSZ + O_COLL)))
-  /\ (runs ge pool m k LIDS = true -> mesh_ptr ge LIDM (Mem.load Mint32 m pool (k * OSZ + O_COLL))).
+Definition coll_set1 (ge : genv) (pool : block) (m : mem) (k : Z) (s mesh : ident) : Prop :=
+  forall b o, Genv.find_symbol ge s = Some b -> Mem.load Mint32 m pool (k * OSZ + O_CMD) = Some (Vptr b o) ->
+    COLL_OFF <= Ptrofs.unsigned o ->
+    exists mb, Genv.find_symbol ge mesh = Some mb /\ Mem.load Mint32 m pool (k * OSZ + O_COLL) = Some (Vptr mb Ptrofs.zero).
+Definition coll_set (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
+  coll_set1 ge pool m k BOXS BOXM /\ coll_set1 ge pool m k LIDS LIDM.
+
+(* the keep: a slot whose cursor and collisionData are unchanged *)
+Lemma coll_set_ext : forall (ge : genv) pool m m' k,
+  Mem.load Mint32 m' pool (k * OSZ + O_CMD) = Mem.load Mint32 m pool (k * OSZ + O_CMD) ->
+  Mem.load Mint32 m' pool (k * OSZ + O_COLL) = Mem.load Mint32 m pool (k * OSZ + O_COLL) ->
+  coll_set ge pool m k -> coll_set ge pool m' k.
+Proof. intros ge pool m m' k E1 E2 H. unfold coll_set, coll_set1. rewrite E1, E2. exact H. Qed.
+
+(* a slot running neither script *)
+Lemma coll_set_other : forall (ge : genv) pool m k,
+  runs ge pool m k BOXS = false -> runs ge pool m k LIDS = false -> coll_set ge pool m k.
+Proof.
+  intros ge pool m k Rb Rl.
+  assert (X : forall s mesh, runs ge pool m k s = false -> coll_set1 ge pool m k s mesh).
+  { intros s mesh R b o Hs L _. exfalso. unfold runs, ld32 in R. rewrite CM.load_eq, L in R.
+    unfold sym_is in R. rewrite Hs, Pos.eqb_refl in R. discriminate R. }
+  split; apply X; assumption.
+Qed.
 
 Definition mesh_ok (ge : genv) (id : ident) (l : list Z) (m : mem) : Prop :=
   exists b, Genv.find_symbol ge id = Some b
@@ -1497,7 +1529,7 @@ Definition ter_ok (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : Pr
   /\ (forall i k, (i = 9 \/ i = 11)%nat -> In k (nth i rs []) ->
         runs ge pool m k BOXS = true \/ runs ge pool m k LIDS = true \/ runs ge pool m k COINF = true)
   /\ sumz (map (sdyn ge pool m) (nth 9 rs [])) <= DS
-  /\ (forall k, In k (concat rs) -> coll_pin ge pool m k)
+  /\ (forall k, In k (concat rs) -> coll_set ge pool m k)
   /\ mesh_ok ge BOXM (shorts box_init) m /\ mesh_ok ge LIDM (shorts lid_init) m.
 
 Definition ctr_s_ok (ge : genv) (m : mem) : Prop :=
@@ -2672,6 +2704,34 @@ Lemma flg_zero : forall (ge : genv) pool m k,
   Mem.load Mint32 m pool (k * OSZ + O_OFLAGS) = Some (Vint Int.zero) -> flg_at ge pool m k.
 Proof. intros ge pool m k L s _ _. exists Int.zero. split; [ exact L | apply Int.and_zero_l ]. Qed.
 
+(* ---------------------------------------------------------------------- *)
+(* NODE24 (2026-12-26): every pool slot's header.gfx.node.type (bytes 0-1)  *)
+(* is 24 (GRAPH_NODE_TYPE_OBJECT), free slots too.  TRUTH: clear_objects    *)
+(* sets it at the area load, and no walked store reaches the two bytes      *)
+(* (the protected windows ObjFrame.XBn, SlotHole.SPW, ObjCreate.KP hold     *)
+(* them).  Used by the terrain counter row (CtrRow): with a number there    *)
+(* the slot's first word is no pointer into the surface pools.              *)
+(* Boot: ow_chk (node24_b).                                                 *)
+(* ---------------------------------------------------------------------- *)
+Definition node24 (pool : block) (m : mem) : Prop :=
+  forall k, 0 <= k < NSLOT -> Mem.load Mint16signed m pool (k * OSZ) = Some (Vint (Int.repr 24)).
+Definition node24_b (pool : block) (m : mem) : bool :=
+  forallb (fun k => match CM.load Mint16signed m pool (k * OSZ) with Some (Vint i) => Int.eq i (Int.repr 24) | _ => false end)
+    (map Z.of_nat (seq 0 240)).
+Lemma node24_b_sound : forall pool m, node24_b pool m = true -> node24 pool m.
+Proof.
+  intros pool m H k Hk. change NSLOT with 240 in Hk.
+  assert (Hin : In k (map Z.of_nat (seq 0 240))).
+  { rewrite <- (Z2Nat.id k) by lia. apply in_map, in_seq. lia. }
+  pose proof (proj1 (forallb_forall _ _) H k Hin) as E. cbv beta in E. rewrite CM.load_eq in E.
+  destruct (Mem.load Mint16signed m pool (k * OSZ)) as [[| i | | | |]|]; try discriminate E.
+  apply Int.same_if_eq in E. subst i. reflexivity.
+Qed.
+Lemma node24_ext : forall pool m m',
+  (forall k, 0 <= k < NSLOT -> Mem.load Mint16signed m' pool (k * OSZ + 0) = Mem.load Mint16signed m pool (k * OSZ + 0)) ->
+  node24 pool m -> node24 pool m'.
+Proof. intros pool m m' E H k Hk. pose proof (E k Hk) as X. rewrite Z.add_0_r in X. rewrite X. exact (H k Hk). Qed.
+
 Record ow_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : mem)
     (rs : list (list Z)) (fs : list Z) : Prop := {
   ow_gol : Mem.load Mint32 m gol 0 = Some (Vptr la Ptrofs.zero);
@@ -2734,7 +2794,9 @@ Record ow_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : mem)
   (* 2026-12-24: no collided entry of Mario's is red coin #2 *)
   ow_mc2 : mc2_ok ge pool gmo m;
   (* 2026-12-25: FLG, no moving flag at a pinned script *)
-  ow_flg : forall k, In k (concat rs) -> flg_at ge pool m k
+  ow_flg : forall k, In k (concat rs) -> flg_at ge pool m k;
+  (* 2026-12-26: NODE24, every slot *)
+  ow_n24 : node24 pool m
 }.
 
 Definition obj_w (ge : genv) (bm : block) (m : mem) : Prop :=
@@ -3359,33 +3421,33 @@ Proof.
   rewrite (veqb_eq _ _ E). reflexivity.
 Qed.
 
-Definition mesh_ptr_b (ge : genv) (id : ident) (ov : option val) : bool :=
-  match ov with
-  | Some (Vint i) => Int.eq i Int.zero
-  | Some (Vptr b o) => sym_is ge id b && Ptrofs.eq o Ptrofs.zero
-  | _ => false
-  end.
+Definition coll_set1_b (ge : genv) (pool : block) (m : mem) (k : Z) (s mesh : ident) : bool :=
+  match CM.load Mint32 m pool (k * OSZ + O_CMD) with
+  | Some (Vptr b o) =>
+      if sym_is ge s b && (COLL_OFF <=? Ptrofs.unsigned o)
+      then match CM.load Mint32 m pool (k * OSZ + O_COLL) with
+           | Some (Vptr mb z) => sym_is ge mesh mb && Ptrofs.eq z Ptrofs.zero
+           | _ => false end
+      else true
+  | _ => true end.
+Definition coll_set_b (ge : genv) (pool : block) (m : mem) (k : Z) : bool :=
+  coll_set1_b ge pool m k BOXS BOXM && coll_set1_b ge pool m k LIDS LIDM.
 
-Lemma mesh_ptr_b_sound : forall ge id ov, mesh_ptr_b ge id ov = true -> mesh_ptr ge id ov.
+Lemma coll_set1_b_sound : forall ge pool m k s mesh, coll_set1_b ge pool m k s mesh = true -> coll_set1 ge pool m k s mesh.
 Proof.
-  intros ge id [[| i | | | | b o]|] H; try discriminate H; cbn in H.
-  - left. apply Int.same_if_eq in H. subst i. reflexivity.
-  - right. apply andb_prop in H as [H1 H2]. unfold sym_is in H1.
-    destruct (Genv.find_symbol ge id) as [b'|] eqn:Hs; [ | discriminate H1 ].
-    apply Pos.eqb_eq in H1. subst b'. apply Ptrofs.same_if_eq in H2. subst o.
-    exists b. split; [ first [ exact Hs | reflexivity ] | reflexivity ].
+  intros ge pool m k s mesh H b o Hs Hl Ho. unfold coll_set1_b in H. rewrite !CM.load_eq, Hl in H.
+  unfold sym_is at 1 in H. rewrite Hs, Pos.eqb_refl in H.
+  rewrite (proj2 (Z.leb_le _ _) Ho) in H. cbn [andb] in H.
+  destruct (Mem.load Mint32 m pool (k * OSZ + O_COLL)) as [[| | | | | mb z]|]; try discriminate H.
+  apply andb_prop in H as [H1 H2]. unfold sym_is in H1.
+  destruct (Genv.find_symbol ge mesh) as [b'|] eqn:Hm; [ | discriminate H1 ].
+  apply Pos.eqb_eq in H1. subst b'. apply Ptrofs.same_if_eq in H2. subst z.
+  exists mb. split; reflexivity.
 Qed.
-
-Definition coll_pin_b (ge : genv) (pool : block) (m : mem) (k : Z) : bool :=
-  (negb (runs ge pool m k BOXS) || mesh_ptr_b ge BOXM (CM.load Mint32 m pool (k * OSZ + O_COLL)))
-  && (negb (runs ge pool m k LIDS) || mesh_ptr_b ge LIDM (CM.load Mint32 m pool (k * OSZ + O_COLL))).
-
-Lemma coll_pin_b_sound : forall ge pool m k, coll_pin_b ge pool m k = true -> coll_pin ge pool m k.
+Lemma coll_set_b_sound : forall ge pool m k, coll_set_b ge pool m k = true -> coll_set ge pool m k.
 Proof.
-  intros ge pool m k H. unfold coll_pin_b in H. rewrite CM.load_eq in H.
-  apply andb_prop in H as [H1 H2]. split; intros E.
-  - rewrite E in H1. exact (mesh_ptr_b_sound _ _ _ H1).
-  - rewrite E in H2. exact (mesh_ptr_b_sound _ _ _ H2).
+  intros ge pool m k H. apply andb_prop in H as [H1 H2].
+  split; apply coll_set1_b_sound; assumption.
 Qed.
 
 Definition ter_b (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : bool :=
@@ -3394,7 +3456,7 @@ Definition ter_b (ge : genv) (pool : block) (m : mem) (rs : list (list Z)) : boo
   && forallb (fun k => runs ge pool m k BOXS || runs ge pool m k LIDS || runs ge pool m k COINF)
              (nth 9 rs [] ++ nth 11 rs [])
   && (sumz (map (sdyn ge pool m) (nth 9 rs [])) <=? DS)
-  && forallb (coll_pin_b ge pool m) (concat rs)
+  && forallb (coll_set_b ge pool m) (concat rs)
   && mesh_b ge BOXM (shorts box_init) m && mesh_b ge LIDM (shorts lid_init) m.
 
 Lemma ter_b_sound : forall ge pool m rs, ter_b ge pool m rs = true -> ter_ok ge pool m rs.
@@ -3419,7 +3481,7 @@ Proof.
     + right. left. exact E.
     + right. right. exact E.
   - apply Z.leb_le. exact H3.
-  - intros k Hk. exact (coll_pin_b_sound _ _ _ _ (proj1 (forallb_forall _ _) H4 k Hk)).
+  - intros k Hk. exact (coll_set_b_sound _ _ _ _ (proj1 (forallb_forall _ _) H4 k Hk)).
   - exact (mesh_b_sound _ _ _ _ H5).
   - exact (mesh_b_sound _ _ _ _ H6).
 Qed.
@@ -4415,7 +4477,7 @@ Definition ow_chk_core (ge : genv) (pool la fl gol gmo sdp gdi bm : block) (m : 
       && existsb (coin2_b ge pool m) (concat rs) && rcount_b ge pool m rs && rc_tie_b ge pool m rs
       && hsl_b ge pool m rs
       && forallb (bhv_b ge pool m) (concat rs) && bh3_b ge m && mc2_b ge pool m k
-      && forallb (flg_slot_b ge pool m) (concat rs)
+      && forallb (flg_slot_b ge pool m) (concat rs) && node24_b pool m
       | None => false
       end
   | _, _, _ => false
@@ -4446,7 +4508,7 @@ Proof.
   destruct (ld32 m gmo 0) as [[| | | | | pb po]|] eqn:Hg;
     [ discriminate H .. | | discriminate H ].
   destruct (slot_of (Ptrofs.unsigned po)) as [k|] eqn:Hk; [ | discriminate H ].
-  apply andb_prop in H as [H Hflg].
+  apply andb_prop in H as [H Hn24]. apply andb_prop in H as [H Hflg].
   apply andb_prop in H as [H Hmc2]. apply andb_prop in H as [H Hbh3]. apply andb_prop in H as [H Hbh].
   apply andb_prop in H as [H Hhs].
   apply andb_prop in H as [H Hrt]. apply andb_prop in H as [H Hrc].
@@ -4533,6 +4595,7 @@ Proof.
   - apply (mc2_b_sound _ _ _ _ k (proj1 (slot_of_spec _ _ Hk))); [ | exact Hmc2 ].
     apply veqb_eq in Hpo. rewrite <- Hpo. unfold ld32 in Hg. rewrite CM.load_eq in Hg. exact Hg.
   - intros j Hj. exact (flg_slot_b_sound _ _ _ j (proj1 (forallb_forall _ _) Hflg j Hj)).
+  - exact (node24_b_sound _ _ Hn24).
 Qed.
 
 Definition ow_chk (ge : genv) (bm : block) (m : mem) : bool :=

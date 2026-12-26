@@ -566,9 +566,12 @@ Section AN.
     { intros _. apply OW.lid_at_mk. intros b o' Hb8 L'. exfalso.
       unfold OW.ld32 in L'. rewrite CM.load_eq in L'. unfold g8 in L'. rewrite Lc8 in L'. injection L' as <- _.
       assert (E := Genv.genv_vars_inj _ _ _ HbC Hb8). vm_compute in E. discriminate E. }
+    (* nor does it run the box or the lid: ObjWorld.coll_set asks nothing *)
+    assert (HCo8 : OW.coll_set G pool g8 k)
+      by (apply OW.coll_set_other; rewrite (ObjVmSwap.runs_vm_at G pool g8 k ObjInv.s8 _ V8); vm_compute; reflexivity).
     pose proof (ObjExit.exit_pc lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool bcc k Hpool Hbcc HSafeB_scr gc g8
                   Pcc (pk_unch gc bC 32) (pk_nv gc bC 32 ScrC) ObjInv.sL ObjInv.s8 ObjInv.sL_tab ObjInv.s8_tab
-                  Vgc V8 HQ8 ltac:(intros _; cbn; lia) HCt HLt) as Pc8.
+                  Vgc V8 HQ8 ltac:(intros _; cbn; lia) HCt HLt HCo8) as Pc8.
     pose proof (P_of_pc _ Pc8) as Pg8.
     assert (Vo8 : Vo g8 ObjInv.s8).
     { destruct V8 as (Hc8 & Hs8 & _). split; [ exact Hc8 | split; [ exact Hs8 | ] ].

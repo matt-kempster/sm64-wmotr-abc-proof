@@ -912,7 +912,7 @@ Definition ter_post (G : genv) (m m' : mem) (v : val) : Prop :=
     (forall L, In L ter_ls -> exists ext, nth L rs' [] = nth L rs [] ++ ext
                                     /\ Forall (fun k => OW.sdyn G pool m' k = 0) ext)
     /\ (forall k, In k (nth 11 rs []) \/ In k (nth 9 rs []) -> OW.sdyn G pool m' k = OW.sdyn G pool m k)
-    /\ (forall k, v = OW.slot_v pool k -> OW.ctrv G m' <= OW.ctrv G m + OW.dyn G pool m k)
+    /\ (forall k, 0 <= k < OW.NSLOT -> v = OW.slot_v pool k -> OW.ctrv G m' <= OW.ctrv G m + OW.dyn G pool m k)
     /\ OW.tsa G m' = OW.tsa G m.
 
 Definition ter_row (G : genv) (bm : block) (P : mem -> Prop) (f : function) : Prop :=
@@ -1455,7 +1455,7 @@ Section Real.
       - exists (pre ++ [k]). split; [ rewrite E', <- app_assoc; reflexivity | reflexivity ].
       - rewrite Hd. destruct (OW.tsa G m) eqn:Et; [ left; reflexivity | right ].
         destruct Hb as [Hb | Hb]; [ first [ discriminate Hb | rewrite Et in Hb; discriminate Hb ] | ].
-        specialize (Hc k Ev). unfold OW.dyn in Hc. rewrite Et in Hc.
+        specialize (Hc k Hkr Ev). unfold OW.dyn in Hc. rewrite Et in Hc.
         assert (Hpost_in : forall k', In k' post -> In k' (nth 11 rs []) \/ In k' (nth 9 rs [])).
         { intros k' Hk'. assert (In k' (nth L rs [])) by (rewrite Epre; apply in_or_app; right; right; exact Hk').
           destruct HL as [-> | ->]; [ left | right ]; assumption. }

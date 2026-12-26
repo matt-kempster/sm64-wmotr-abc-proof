@@ -188,11 +188,8 @@ Section J.
     Proof. intros id. unfold OW.runs. rewrite (ld32_SKj) by ks. reflexivity. Qed.
     Lemma sdyn_u : OW.sdyn ge pool m' j = OW.sdyn ge pool m j.
     Proof. unfold OW.sdyn. rewrite !runs_u. reflexivity. Qed.
-    Lemma coll_pin_u : OW.coll_pin ge pool m j -> OW.coll_pin ge pool m' j.
-    Proof.
-      intros (C1 & C2). unfold OW.coll_pin. rewrite !runs_u.
-      rewrite (SKj Mint32 OW.O_COLL) by ks. exact (conj C1 C2).
-    Qed.
+    Lemma coll_set_u : OW.coll_set ge pool m j -> OW.coll_set ge pool m' j.
+    Proof. apply (OW.coll_set_ext ge pool m m' j); apply SKj; ks. Qed.
     Lemma is_bhv_b_u : forall id, OW.is_bhv_b ge pool m' id j = OW.is_bhv_b ge pool m id j.
     Proof. intros id. unfold OW.is_bhv_b. rewrite (ld32_SKj) by ks. reflexivity. Qed.
 
@@ -383,13 +380,16 @@ Theorem obj_w_spawn : forall (ge : genv) bm pool la fl gol gmo sdp gdi m m' rs k
   (* every other slot *)
   (forall j, j <> k -> forall ch off, 104 <= off -> off + size_chunk ch <= OW.OSZ ->
      Mem.load ch m' pool (j * OW.OSZ + off) = Mem.load ch m pool (j * OW.OSZ + off)) ->
+  (* every slot's node type, k's too (ObjWorld.node24) *)
+  (forall j, 0 <= j < OW.NSLOT ->
+     Mem.load Mint16signed m' pool (j * OW.OSZ + 0) = Mem.load Mint16signed m pool (j * OW.OSZ + 0)) ->
   OW.ow_core ge pool la fl gol gmo sdp gdi bm m' (ObjRing.upd rs i (nth i rs [] ++ [k])) fs.
 Proof.
   intros ge bm pool la fl gol gmo sdp gdi m m' rs k fs i c bsc S1 S2 S4 S5 S6 C Rk Hi
     (Clive & Cbhv & (st0 & Hst0 & Es0 & Ei0 & Ek0) & Nc & N9 & N11 & C12) Hbsc (Fsurf & Fused & Fcoin) R' F' G' Sp
-    K KN Kbm KSc SK.
+    K KN Kbm KSc SK K24.
   destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl].
+                 Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
   pose proof Sp as (Lcmd & Lsx & Lbh & (tk & Lit & Itk & Tk1 & Tk2) & Lrt & Lnc & Lpar).
   assert (Hpl : pool <> la).
   { intros E. subst la. refine (Genv.global_addresses_distinct ge _ S1 S2 eq_refl). vm_compute. discriminate. }
@@ -525,8 +525,8 @@ Proof.
       rewrite (map_ext_in (OW.sdyn ge pool m') (OW.sdyn ge pool m)); [ exact T3 | ].
       intros j Hj. exact (sdyn_u ge pool m m' j (SK j (Nn j (in_nth_concat rs 9 j Hj)))).
     + intros j Hj. apply Inw in Hj as [-> | Hj].
-      * split; intros H; exfalso; [ rewrite Rb in H | rewrite Rl in H ]; discriminate H.
-      * exact (coll_pin_u ge pool m m' j (SK j (Nn j Hj)) (T4 j Hj)).
+      * exact (OW.coll_set_other ge pool m' k Rb Rl).
+      * exact (coll_set_u ge pool m m' j (SK j (Nn j Hj)) (T4 j Hj)).
     + apply Kme; [ unfold PollKeep.ow_ids; cbn [In]; inl | vm_compute; reflexivity | exact T5 ].
     + apply Kme; [ unfold PollKeep.ow_ids; cbn [In]; inl | vm_compute; reflexivity | exact T6 ].
   - exact (OW.scr_ok_ext ge m m' (fun s b H => KSc s b (in_or_app _ _ _ (or_introl H))) Cscr).
@@ -700,4 +700,5 @@ Proof.
     + pose proof (Nn j Hj) as Nj.
       apply (OW.flg_at_ext ge pool m m' j); [ | apply (SK j Nj); unfold OW.O_OFLAGS; ks | exact (Cfl j Hj) ].
       intros s _ R. rewrite (runs_u ge pool m m' j (SK j Nj)) in R. exact R.
+  - exact (OW.node24_ext pool m m' K24 Cn24).
 Qed.

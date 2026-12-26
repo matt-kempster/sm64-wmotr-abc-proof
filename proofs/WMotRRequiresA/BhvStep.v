@@ -7322,7 +7322,7 @@ Section Link.
 
   (* LOAD_COLLISION_DATA's row (opcode 42).  ONE pointer store into the CURRENT slot:
      collisionData (@536, O_COLL), of the script's own symbol address (the generated word).
-     Computed reachable users (vm_tab): bhvCannonClosed, bhvExclamationBox.  obj_w DOES read @536 (coll_pin: a LIDS / BOXS slot holds NULL or its mesh), so the discharge is the vm fact that these two scripts' word 1 is &cannon_lid / &exclamation_box_outline collision at offset 0. *)
+     Computed reachable users (vm_tab): bhvCannonClosed, bhvExclamationBox.  obj_w DOES read @536 (coll_set: a LIDS / BOXS slot past this command holds its mesh), so the discharge is the vm fact that these two scripts' word 1 is &cannon_lid / &exclamation_box_outline collision at offset 0. *)
   Definition lcd_keep : Prop := forall m st w ta oa bt m1, INV st m -> In st vm_tab -> Qs st ->
     word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = 42 ->
     nth_error (words (v_s st)) (v_i st + 1) = Some (Init_addrof ta oa) ->

@@ -559,7 +559,7 @@ Section CK.
                 cannon_xz_ok m1 pool (k0 * OW.OSZ)))).
     { right. split; [ exact (kind1 Kk) | split; [ exact RP | ] ].
       intros t Lt Hc Ht. destruct (T0 t Lt) as (_ & _ & T3). exact (xz1 (T3 Hc Ht)). }
-    assert (Kv : forall ch k off, (96 <= off \/ (4 <= off /\ off + size_chunk ch <= 16)) ->
+    assert (Kv : forall ch k off, (96 <= off \/ (4 <= off /\ off + size_chunk ch <= 16) \/ (0 <= off /\ off + size_chunk ch <= 2)) ->
               off + size_chunk ch <= OW.OSZ -> (off + size_chunk ch <= 532 \/ 536 <= off) ->
               OW.ccl off (off + size_chunk ch) -> (k <> k0 \/ ObjVmSwap.vmc off (off + size_chunk ch)) ->
               Mem.load ch m1 pool (k * OW.OSZ + off) = Mem.load ch g pool (k * OW.OSZ + off)).
@@ -631,8 +631,11 @@ Section CK.
     { rewrite (ObjVmSwap.runs_vm_at G pool g k0 st OW.MARIOS V0), (ObjVmSwap.runs_vm_at G pool g k0 st OW.REDS V0),
         (ObjVmSwap.runs_vm_at G pool g k0 st OW.HSTARS V0), Ecs.
       intros [F | [F | F]]; vm_compute in F; discriminate F. }
+    (* nor the box or the lid: ObjWorld.coll_set asks nothing *)
+    assert (HCo : OW.coll_set G pool m1 k0)
+      by (apply OW.coll_set_other; rewrite (ObjVmSwap.runs_vm_at G pool m1 k0 st' _ V1), Ecs'; vm_compute; reflexivity).
     exact (ObjVmSwap.obj_w_vm_swap g m1 G pool k0 Kv st st' Hst' V0 V1 HQ Hy0 Hpool
-             bm HCn HCt HLt HMy K KS KC Kbm KSc KNC KMC KLS KFl How).
+             bm HCn HCt HLt HCo HMy K KS KC Kbm KSc KNC KMC KLS KFl How).
   Qed.
 
   Theorem can_drop_pc : Pc m1.

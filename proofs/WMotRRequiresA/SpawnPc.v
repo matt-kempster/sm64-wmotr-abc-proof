@@ -210,6 +210,24 @@ Section PC.
       exact (notin_ne _ _ A3 OLP._gObjectPool ltac:(cbn; auto) eq_refl).
   Qed.
 
+  (* every slot's node type, k's too (ObjCreate.KP holds bytes 0-1) *)
+  Lemma L24 : forall j, 0 <= j < OW.NSLOT ->
+    Mem.load Mint16signed g1 pool (j * OW.OSZ + 0) = Mem.load Mint16signed g pool (j * OW.OSZ + 0).
+  Proof.
+    intros j Hj. destruct (Z.eq_dec j k) as [-> | Nj].
+    2: { apply LP; [ exact Nj | lia | unfold OW.OSZ; cbn [size_chunk]; lia | left; cbn [size_chunk]; lia ]. }
+    apply ld_u. intros z' Hz'. cbn [size_chunk] in Hz'.
+    split; [ split | split ].
+    - intros [(_ & j' & _ & Hj') | (E & _)]; [ | exact (Hpb E) ].
+      unfold ObjWorld.G_PREV, ObjWorld.G_CHILD, OW.OSZ in *. lia.
+    - intros [(_ & j' & _ & Hj') | [E | E]]; [ | exact (Hpl E) | exact (Hpf E) ].
+      unfold ObjWorld.O_NEXT, ObjWorld.O_PREV, OW.OSZ in *. lia.
+    - unfold ObjCreate.KP, OW.OSZ in *. lia.
+    - intros (id & Hin & Hs). assert (E : id = OLP._gObjectPool) by (eapply Genv.genv_vars_inj; eassumption).
+      subst id. destruct (ws_and _ Hin) as (_ & A3 & _).
+      exact (notin_ne _ _ A3 OLP._gObjectPool ltac:(cbn; auto) eq_refl).
+  Qed.
+
   Lemma Uj : forall j, 0 <= j < OW.NSLOT -> u (Ptrofs.repr (j * OW.OSZ)) = j * OW.OSZ.
   Proof.
     intros j Hj. apply Ptrofs.unsigned_repr. unfold OW.NSLOT, OW.OSZ in *. change Ptrofs.max_unsigned with 4294967295. lia.
@@ -530,6 +548,7 @@ Section TWO.
     - intros z _. eapply LBM; eassumption.
     - eapply Kscr; eassumption.
     - intros j Nj ch off A B. eapply LP; try eassumption; [ lia | right; right; exact A ].
+    - intros j Hj. eapply L24; eassumption.
   Qed.
 
   Variables (g g1 : mem) (rs : list (list Z)) (k : Z) (fs : list Z) (i : nat) (c : ident) (bsc : block).
@@ -645,7 +664,8 @@ Section TWO.
       - eapply LDy with (k := k); eassumption.
       - intros z _. eapply LBM with (k := k); eassumption.
       - eapply Kscr with (k := k); eassumption.
-      - exact Ku. }
+      - exact Ku.
+      - intros j Hj. eapply L24 with (k := k); eassumption. }
     assert (Vm : OW.script12_ok G pool gm k).
     { destruct V as (id & b & o & Hin & Hs & L). exists id, b, o. split; [ exact Hin | split; [ exact Hs | ] ].
       rewrite (Ku Mint32 k OW.O_CMD); [ exact L | | | right; right; right ]; unfold OW.O_CMD, OW.OSZ; cbn [size_chunk]; lia. }

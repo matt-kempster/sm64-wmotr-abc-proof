@@ -15,9 +15,7 @@
 (*  e_cur   gCurrentObject = the slot: the loop body's first store.       *)
 (*  e_gv    globals are valid blocks: true since start-up, but no clause  *)
 (*          of Pobj says it (a premise of the walkers' lemmas).           *)
-(*  e_col   collisionData = the mesh.  MISSING in part: coll_pin allows   *)
-(*          NULL at any script word; the game has the mesh from word 2    *)
-(*          (LOAD_COLLISION_DATA) on.                                     *)
+(*  e_col   collisionData = the mesh: ter_ok's coll_set.                  *)
 (*  e_mesh  ter_ok's mesh_ok (mesh_dat below).                            *)
 (*  e_n e_a room: a from vbud (NS + DS <= SP_CAP); n from the stage fact. *)
 (*  entl, asked only outside a time stop:                                 *)
@@ -36,20 +34,8 @@
 (*  Hsq     the accepted sqrtf floor (FpuFloor.sqrtf_spec).               *)
 (*  fns, fns2, symbols: linked12.  Gl: spool_ok (P above the globals).    *)
 (*                                                                       *)
-(* DESIGN, Hobj_ter_ctr (ObjStep.ter_ctr_row).  Its premise is Pobj and   *)
-(* vbud only: nothing bounds the node counter, so load_stage cannot be    *)
-(* used on the row as stated; it has to carry a stage fact.               *)
-(*  1. stg m := tsa m = true \/ exists n a, lst m n a /\ NN <= n <=       *)
-(*     NN + 4 (a - NS), beside vbud in ObjLoop's terrain walk.  Lists 11  *)
-(*     and 9 run first, so only terrain updates must keep it.             *)
-(*  2. Start: clear_lst.  A time-stop frame skips the clear but needs     *)
-(*     nothing (load_ts), so stg never crosses a frame.                   *)
-(*  3. Step: one call per update (TerCtrCensus) by load_stage; the other  *)
-(*     stores miss the pools, the partitions and the counters.            *)
-(*  4. To add to the invariant: stat_ok (static lists under NN / NS, the  *)
-(*     head cells' second words 0; never written after the level load),   *)
-(*     the sine table, and per box / lid slot: position, throwMatrix /    *)
-(*     transform, lid scale, mesh from word 2 on.                         *)
+(* The counter row (ObjStep.ter_ctr_row) does not use this file's stage    *)
+(* fact: CtrLocm.load_ctr bounds the counter for any node counter.         *)
 (*                                                                       *)
 (* DESIGN, the native site bhvCannonClosed@10 (native_res_on).            *)
 (*  load_run with e_col .. e_ld at INV_k gives the footprint; then per    *)
@@ -70,7 +56,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require object_helpers object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require WMotRLevel ObjWorld FloorList.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLists Unwired.SurfLeaves Unwired.SurfAdd Unwired.SurfFloat Unwired.SurfXf Unwired.SurfVerts Unwired.SurfTov Unwired.SurfRead Unwired.SurfObj.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLists SurfLeaves SurfAdd SurfFloat SurfXf SurfVerts SurfTov SurfRead SurfObj.
 Import ListNotations.
 Local Open Scope Z_scope.
 

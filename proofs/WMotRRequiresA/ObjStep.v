@@ -43,6 +43,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ClearKeep BhvS
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit ObjRows ObjGfl ObjFld ObjFldLo FieldWin FieldWinCensus.
 From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone StoreKeeps HsKeep HbKeep LcdKeep TyPosKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjFlags RestKeep SpawnOw SpawnRow NvTab NativeVals GsfrKeep PreKeep PostKeep.
+From SM64.Proofs.WMotRRequiresA Require CtrLoop CtrCall.
 From SM64.Proofs Require Generic.ClosedMem.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -119,18 +120,8 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma ts_pure : pure (nth 1 TSL Sskip) = true /\ pure (nth 2 TSL Sskip) = true.
 Proof. split; vm_compute; reflexivity. Qed.
 
-Lemma dm_bcc : exists gd, (prog_defmap BS.prog) ! BS._gCurBhvCommand = Some gd.
-Proof.
-  destruct ((prog_defmap BS.prog) ! BS._gCurBhvCommand) as [gd|] eqn:E;
-    [ exists gd; reflexivity | vm_compute in E; discriminate E ].
-Qed.
-
-Lemma dm_sb : exists gd, (prog_defmap BS.prog) ! BS._gRandomSeed16 = Some gd.
-Proof.
-  destruct ((prog_defmap BS.prog) ! BS._gRandomSeed16) as [gd|] eqn:E;
-    [ exists gd; reflexivity | vm_compute in E; discriminate E ].
-Qed.
-
+Notation dm_bcc := CtrCall.dm_bcc.
+Notation dm_sb := CtrCall.dm_sb.
 Lemma dm_cou : (prog_defmap BS.prog) ! BS._cur_obj_update = Some (Gfun (Internal BS.f_cur_obj_update)).
 Proof. vm_compute. reflexivity. Qed.
 
@@ -248,13 +239,13 @@ Proof.
 Qed.
 
 Lemma ter_post_of : forall G m m' v, ter_abd G m m' ->
-  (forall pool k, Genv.find_symbol G OLP._gObjectPool = Some pool -> v = OW.slot_v pool k ->
+  (forall pool k, Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT -> v = OW.slot_v pool k ->
      OW.ctrv G m' <= OW.ctrv G m + OW.dyn G pool m k) ->
   ObjLoop.ter_post G m m' v.
 Proof.
   intros G m m' v (T & A) C pool la rs rs' Sp Sl R R'.
   destruct (A pool la rs rs' Sp Sl R R') as (A1 & A2).
-  exact (conj A1 (conj A2 (conj (fun k Ev => C pool k Sp Ev) T))).
+  exact (conj A1 (conj A2 (conj (fun k Hk Ev => C pool k Sp Hk Ev) T))).
 Qed.
 
 Lemma runs_ld : forall G pool m m' j x,
@@ -274,15 +265,7 @@ Proof.
 Qed.
 
 (* the budget of the slot whose VM state is st reads st's script *)
-Lemma runs_Vo : forall lp pool k m st x, BhvStep.Vo lp pool (k * OW.OSZ) m st ->
-  (OW.runs (lp_ge lp) pool m k x = true <-> v_s st = x).
-Proof.
-  intros lp pool k m st x ((b & Hb & L) & _). unfold OW.runs. rewrite ld32_load, L. unfold OW.sym_is.
-  split.
-  - destruct (Genv.find_symbol (lp_ge lp) x) as [b'|] eqn:E; [ | discriminate ].
-    intros Eb. apply Pos.eqb_eq in Eb. subst b'. eapply Genv.genv_vars_inj; eassumption.
-  - intros <-. rewrite Hb. exact (Pos.eqb_refl b).
-Qed.
+Notation runs_Vo := CtrCall.runs_Vo.
 
 (* the family keeps the budget's scripts (ObjFamily.Qfam_id) *)
 Lemma sdyn_Vo : forall lp pool k g m' st0 st', BhvStep.Vo lp pool (k * OW.OSZ) g st0 ->
@@ -334,7 +317,7 @@ Definition ter_ctr_row (G : genv) (bm : block) (P : mem -> Prop) (f : function) 
     le ! OLP._firstObj = Some v -> le ! OLP._objList = Some hd ->
     exec_stmt function_entry2 G empty_env le m (ObjLoop.app_seq (ObjLoop.loop_pre f) Sskip) t le' m' out ->
     ActionValueFrame.action_sat Taint.not_tainted m' bm ->
-    forall pool k, Genv.find_symbol G OLP._gObjectPool = Some pool -> v = OW.slot_v pool k ->
+    forall pool k, Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT -> v = OW.slot_v pool k ->
       OW.ctrv G m' <= OW.ctrv G m + OW.dyn G pool m k.
 
 (* ---------------------------------------------------------------------- *)
@@ -735,7 +718,7 @@ Section STEP.
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m1.
   Proof.
     intros XF Hxs pool hd k st0 m m1 i Hp Hk Hd (HP & HV & HX) S.
-    assert (Hz : k * OW.OSZ <= k * OW.OSZ + 2 /\ k * OW.OSZ + 2 + size_chunk Mint16signed <= k * OW.OSZ + 4)
+    assert (Hz : k * OW.OSZ + 2 <= k * OW.OSZ + 2 /\ k * OW.OSZ + 2 + size_chunk Mint16signed <= k * OW.OSZ + 4)
       by (cbn [size_chunk]; lia).
     pose proof (P_of_pc _ (ObjGfl.gfl_pc lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool k Hp m m1 Mint16signed _ i
                              (pc_of_P _ HP) Hz S)) as HP1.
@@ -1456,11 +1439,7 @@ Section STEP.
      offset 0: that block's word 0 loads (scr_ok), so the pointer is valid;
      the three scripts BEGIN compares it with load their word 0 (bh3_ok) and
      are no live script (bhv_ids_n3), so none is that block *)
-  Lemma ld_vp : forall m b v, Mem.load Mint32 m b 0 = Some v -> Mem.valid_pointer m b 0 = true.
-  Proof.
-    intros m b v L. apply Mem.valid_pointer_nonempty_perm. apply (Mem.perm_implies m b 0 Cur Readable); [ | constructor ].
-    apply (proj1 (Mem.load_valid_access _ _ _ _ _ L)). cbn [size_chunk]. lia.
-  Qed.
+  Notation ld_vp := CtrLoop.ld_vp.
 
   Lemma begin_g : forall XF, xf_ring XF -> forall pool hd k st0,
     Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT ->
@@ -1536,7 +1515,7 @@ Section STEP.
      or bhvExclamationBox's (&exclamation_box_outline collision, offset
      0), its script a behavior_data global (lcd_ops_ok, vm).  The stored
      pointer is SafeB as la_g's (R7 chases it out of the SafeB script
-     block) and is exactly the slot's own mesh, so obj_w's coll_pin holds
+     block) and is exactly the slot's own mesh, so obj_w's coll_set holds
      after; LcdKeep.lcd_pc does the rest *)
   Lemma lcd_ops_ok : forallb (fun st => implb (opc st =? 42)
       (match (prog_defmap behavior_data.prog) ! (v_s st) with Some _ => true | None => false end
@@ -1585,10 +1564,14 @@ Section STEP.
       unfold OW.O_CMD, OW.O_COLL. cbn [size_chunk]. lia. }
     assert (Lm1 : Mem.load Mint32 m1 pool (k * OW.OSZ + OW.O_COLL) = Some (Vptr bt Ptrofs.zero))
       by exact (Mem.load_store_same _ _ _ _ _ _ S').
-    (* coll_pin at k: the stored pointer is the slot's own mesh *)
-    assert (Hcp : OW.coll_pin G pool m1 k).
-    { split; intros R; rewrite Rk in R; apply (runs_Vo lp pool k m st0 _ HV) in R;
-        right; exists bt; (split; [ | exact Lm1 ]).
+    (* coll_set at k: the stored pointer is the slot's own mesh *)
+    assert (Hcp : OW.coll_set G pool m1 k).
+    { assert (RL : forall s b o, Genv.find_symbol G s = Some b ->
+                Mem.load Mint32 m1 pool (k * OW.OSZ + OW.O_CMD) = Some (Vptr b o) -> v_s st0 = s).
+      { intros s b o Hs L. apply (runs_Vo lp pool k m st0 s HV). rewrite <- Rk.
+        unfold OW.runs. rewrite ld32_load, L. unfold OW.sym_is. rewrite Hs. apply Pos.eqb_refl. }
+      split; intros b o Hs L _; pose proof (RL _ _ _ Hs L) as R; clear Hs L;
+        exists bt; (split; [ | exact Lm1 ]).
       - apply (proj2 (ObjFamily.Qfam_id (v_s st0) st OW.BOXS ltac:(left; reflexivity) HQ)) in R.
         rewrite R in Ec. change (Pos.eqb OW.BOXS OW.LIDS) with false in Ec. rewrite Pos.eqb_refl in Ec.
         cbn [andb orb] in Ec. apply Pos.eqb_eq in Ec. subst ta. exact Hbt.
@@ -2338,8 +2321,25 @@ Section STEP.
                 m t m' vr st0 Hst0 HQ0 HV0 HI Hev) as (st' & Hst' & HQ' & HV' & HI' & Hx).
     (* the exit state follows a BREAK-type command: never in the pole window *)
     pose proof (ObjInv.ext_nW st' Hx) as Hnw.
+    (* the slot's mesh at the exit: a box / lid slot is in ring 9 (sdyn <> 0), so
+       CtrCall.call_ctr reads the whole call *)
+    assert (HCo : OW.coll_set G pool m' k).
+    { assert (X : forall s mesh, (s = OW.BOXS /\ mesh = OW.BOXM) \/ (s = OW.LIDS /\ mesh = OW.LIDM) -> OW.coll_set1 G pool m' k s mesh).
+      { intros s mesh Hsm b o Hs L _.
+        assert (R' : v_s st' = s).
+        { apply (runs_Vo lp pool k m' st' s HV'). unfold OW.runs. rewrite ld32_load, L. unfold OW.sym_is. rewrite Hs. apply Pos.eqb_refl. }
+        assert (R : OW.runs G pool m k s = true).
+        { apply (runs_Vo lp pool k m st0 s HV0).
+          refine (proj1 (ObjFamily.Qfam_id (v_s st0) st' s _ HQ') R'). destruct Hsm as [(-> & _) | (-> & _)]; [ left | right; left ]; reflexivity. }
+        assert (E9 : i = 9%nat).
+        { apply (proj1 (OW.ow_ter _ _ _ _ _ _ _ _ _ _ _ _ C) i k Hk'). unfold OW.sdyn.
+          destruct Hsm as [(-> & _) | (-> & _)]; rewrite R; [ discriminate | ].
+          destruct (OW.runs G pool m k OW.BOXS); discriminate. }
+        apply (proj2 (CtrCall.call_ctr lp H12 Hsq bm bc oc0 SafeB go pool k m t m' vr Hgo Hp Hk HP
+                 (ex_intro _ la (ex_intro _ rs (ex_intro _ i (conj Sl (conj Hr (conj (or_introl E9) Hk')))))) Hc Hev) s mesh Hsm R). }
+      split; apply X; [ left | right ]; split; reflexivity. }
     pose proof (ObjExit.inv_exit lp bm bc oc0 SafeB go pool bcc k st0 (Mem.nextblock m) (XF hd pool k) m' st'
-                  Hbm_sym Hbc_sym Hp Hbcc HSafeB_scr Hst0 Hst' HQ' HI' Hnw HV' Hx) as HP'.
+                  Hbm_sym Hbc_sym Hp Hbcc HSafeB_scr Hst0 Hst' HQ' HI' Hnw HV' Hx HCo) as HP'.
     split; [ exact HP' | ].
     destruct (ObjInv.inv_out lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 (Mem.nextblock m) (XF hd pool k) st' m' Hnw HI')
       as (_ & g & sg & Hg & HVg & HXg & Esg & _ & _ & U & _).
@@ -2397,7 +2397,7 @@ Section STEP.
     /\ forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings m1 pool la = OW.rings m pool la.
   Proof.
     intros go pool k m m1 i Hp Hpg S HP Hc.
-    assert (Hz : k * OW.OSZ <= k * OW.OSZ + 2 /\ k * OW.OSZ + 2 + size_chunk Mint16signed <= k * OW.OSZ + 4)
+    assert (Hz : k * OW.OSZ + 2 <= k * OW.OSZ + 2 /\ k * OW.OSZ + 2 + size_chunk Mint16signed <= k * OW.OSZ + 4)
       by (cbn [size_chunk]; lia).
     split; [ exact (P_of_pc _ (ObjGfl.gfl_pc lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool k Hp m m1 Mint16signed _ i
                                  (pc_of_P _ HP) Hz S)) | split ].

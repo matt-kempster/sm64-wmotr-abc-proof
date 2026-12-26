@@ -7,7 +7,7 @@ From Flocq Require Import Core Binary Bits.
 From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Globalenvs Ctypes Clight.
 From SM64.Generated Require math_util.
 From SM64.Proofs.WMotRRequiresA Require Import ObjKit Tabs.
-From SM64.Proofs.WMotRRequiresA Require Unwired.SurfFloat Unwired.SurfXf.
+From SM64.Proofs.WMotRRequiresA Require SurfFloat SurfXf.
 Import ListNotations.
 Local Open Scope Z_scope.
 

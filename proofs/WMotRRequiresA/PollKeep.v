@@ -334,7 +334,7 @@ Section OWK.
      node's prev / next / parent words [4, 16) (ow_gfx, 2026-11-03): what
      every obj_w clause reads of it *)
   Definition SKp (pool : block) : Prop :=
-    forall ch k off, (96 <= off \/ (4 <= off /\ off + size_chunk ch <= 16)) -> off + size_chunk ch <= OW.OSZ ->
+    forall ch k off, (96 <= off \/ (4 <= off /\ off + size_chunk ch <= 16) \/ (0 <= off /\ off + size_chunk ch <= 2)) -> off + size_chunk ch <= OW.OSZ ->
       (off + size_chunk ch <= 532 \/ 536 <= off) ->
       Mem.load ch m' pool (k * OW.OSZ + off) = Mem.load ch m pool (k * OW.OSZ + off).
 
@@ -344,7 +344,7 @@ Section OWK.
   (* the same off the collision cells too (OW.ccl, 2026-11-06): what every
      obj_w clause but ow_ncoll / ow_mcoll reads of the pool *)
   Definition SKc (pool : block) : Prop :=
-    forall ch k off, (96 <= off \/ (4 <= off /\ off + size_chunk ch <= 16)) -> off + size_chunk ch <= OW.OSZ ->
+    forall ch k off, (96 <= off \/ (4 <= off /\ off + size_chunk ch <= 16) \/ (0 <= off /\ off + size_chunk ch <= 2)) -> off + size_chunk ch <= OW.OSZ ->
       (off + size_chunk ch <= 532 \/ 536 <= off) -> OW.ccl off (off + size_chunk ch) ->
       Mem.load ch m' pool (k * OW.OSZ + off) = Mem.load ch m pool (k * OW.OSZ + off).
 
@@ -355,7 +355,7 @@ Section OWK.
      every obj_w clause but ow_ncoll / ow_mcoll and the cannon trajectory
      (OW.can_traj, a bhvCannon slot's home) reads of the pool (2026-11-09) *)
   Definition SKh (pool : block) : Prop :=
-    forall ch k off, (96 <= off \/ (4 <= off /\ off + size_chunk ch <= 16)) -> off + size_chunk ch <= OW.OSZ ->
+    forall ch k off, (96 <= off \/ (4 <= off /\ off + size_chunk ch <= 16) \/ (0 <= off /\ off + size_chunk ch <= 2)) -> off + size_chunk ch <= OW.OSZ ->
       (off + size_chunk ch <= 532 \/ 536 <= off) -> OW.ccl off (off + size_chunk ch) ->
       (off + size_chunk ch <= 356 \/ 368 <= off) ->
       Mem.load ch m' pool (k * OW.OSZ + off) = Mem.load ch m pool (k * OW.OSZ + off).
@@ -492,11 +492,10 @@ Section OWK.
     Lemma sdyn_eq : forall k, OW.sdyn ge pool m' k = OW.sdyn ge pool m k.
     Proof. intros k. unfold OW.sdyn. rewrite !runs_eq. reflexivity. Qed.
 
-    Lemma coll_pin_eq : forall k, OW.coll_pin ge pool m k -> OW.coll_pin ge pool m' k.
+    Lemma coll_set_eq : forall k, OW.coll_set ge pool m k -> OW.coll_set ge pool m' k.
     Proof.
-      intros k (C1 & C2). unfold OW.coll_pin. rewrite !runs_eq.
-      rewrite (Kp Mint32 k OW.O_COLL) by (unfold OW.O_COLL, OW.OSZ, OW.ccl, FieldWin.ucl_h; cbn [size_chunk]; lia).
-      exact (conj C1 C2).
+      intros k. apply (OW.coll_set_ext ge pool m m' k); apply Kp;
+        unfold OW.O_COLL, OW.O_CMD, OW.OSZ, OW.ccl, FieldWin.ucl_h; cbn [size_chunk]; lia.
     Qed.
   End POOL.
 
@@ -603,7 +602,7 @@ Section OWK.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj S1 (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
     assert (KG : forall id, In id ow_ids -> existsb (Pos.eqb id) ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -654,7 +653,7 @@ Section OWK.
       + intros i k Hk. rewrite (sdyn_eq ge pool Kp). exact (T1 i k Hk).
       + intros i k Hi Hk. rewrite !(runs_eq ge pool Kp). exact (T2 i k Hi Hk).
       + rewrite (map_ext _ _ (sdyn_eq ge pool Kp)). exact T3.
-      + intros k Hk. exact (coll_pin_eq ge pool Kp k (T4 k Hk)).
+      + intros k Hk. exact (coll_set_eq ge pool Kp k (T4 k Hk)).
       + apply Kme; [ unfold ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity | exact T5 ].
       + apply Kme; [ unfold ow_ids; cbn [In]; auto 30 | vm_compute; reflexivity | exact T6 ].
     - exact (OW.scr_ok_ext ge m m' (fun s b H => KSc s b (in_or_app _ _ _ (or_introl H))) Cscr).
@@ -770,6 +769,8 @@ Section OWK.
       intros j _ R. rewrite (runs_eq ge pool Kp j OW.REDS) in R. split; [ exact R | apply Kp; sk_side ].
     - (* FLG (2026-12-25) *)
       intros k Hk. exact (KFl pool k S1 (Cfl k Hk)).
+    - (* NODE24 (2026-12-26): bytes 0-1 *)
+      apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kp; sk_side.
   Qed.
 
   Theorem obj_w_slots_c : forall (ge : genv) bm,

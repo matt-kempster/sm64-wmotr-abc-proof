@@ -71,7 +71,7 @@ Section GK.
   Definition win (a b : Z) : Prop :=
     (4 <= a /\ b <= 20) \/ (96 <= a /\ b <= 108) \/ (118 <= a /\ b <= 120) \/ (304 <= a /\ b <= 308)
     \/ (460 <= a /\ b <= 500) \/ (502 <= a /\ b <= 504) \/ (524 <= a /\ b <= 528) \/ (536 <= a /\ b <= 540)
-    \/ (604 <= a /\ b <= 608).
+    \/ (604 <= a /\ b <= 608) \/ (0 <= a /\ b <= 2).
   Hypothesis Kd : forall ch k off, 0 <= off -> off + size_chunk ch <= OW.OSZ ->
     (k <> k0 \/ win off (off + size_chunk ch)) ->
     Mem.load ch m' pool (k * OW.OSZ + off) = Mem.load ch m pool (k * OW.OSZ + off).
@@ -231,10 +231,9 @@ Section GK.
   Lemma sdyn_d : forall k, OW.sdyn ge pool m' k = OW.sdyn ge pool m k.
   Proof. intros k. unfold OW.sdyn. rewrite !runs_d. reflexivity. Qed.
 
-  Lemma coll_pin_d : forall k, OW.coll_pin ge pool m k -> OW.coll_pin ge pool m' k.
+  Lemma coll_set_d : forall k, OW.coll_set ge pool m k -> OW.coll_set ge pool m' k.
   Proof.
-    intros k (C1 & C2). unfold OW.coll_pin. rewrite !runs_d.
-    rewrite (Kd Mint32 k OW.O_COLL) by sd. exact (conj C1 C2).
+    intros k. apply (OW.coll_set_ext ge pool m m' k); apply Kd; sd.
   Qed.
 
   (* the script keyed clauses: vacuous at k0 *)
@@ -361,7 +360,7 @@ Section GK.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -423,7 +422,7 @@ Section GK.
       + intros i k Hk. rewrite sdyn_d. exact (T1 i k Hk).
       + intros i k Hi Hk. rewrite !runs_d. exact (T2 i k Hi Hk).
       + rewrite (map_ext _ _ sdyn_d). exact T3.
-      + intros k Hk. exact (coll_pin_d k (T4 k Hk)).
+      + intros k Hk. exact (coll_set_d k (T4 k Hk)).
       + apply Kme; [ iow | vm_compute; reflexivity | exact T5 ].
       + apply Kme; [ iow | vm_compute; reflexivity | exact T6 ].
     - exact (OW.scr_ok_ext ge m m' (fun s b H => KSc s b (in_or_app _ _ _ (or_introl H))) Cscr).
@@ -520,6 +519,8 @@ Section GK.
         destruct (flg_key s Hs) as [-> | H]; [ exact Rr | exact (Rx s H) ].
       + apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | exact (Cfl k Hk) ].
         intros s _ R. rewrite (runs_d k s) in R. exact R.
+    - (* NODE24 (2026-12-26): bytes 0-1 *)
+      apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kd; sd.
   Qed.
 End GK.
 
@@ -653,9 +654,9 @@ Section GSFR.
     - right. destruct C as [C | C]; [ contradiction | ].
       assert (R : exists r, In r ObjFrame.XBn /\ fst r <= off /\ off + size_chunk ch <= snd r).
       { unfold win in C. unfold ObjFrame.XBn.
-        destruct C as [C | [C | [C | [C | [C | [C | [C | [C | C]]]]]]]];
+        destruct C as [C | [C | [C | [C | [C | [C | [C | [C | [C | C]]]]]]]]];
           [ exists (4, 20) | exists (96, 108) | exists (118, 120) | exists (304, 308) | exists (460, 500)
-          | exists (502, 504) | exists (524, 528) | exists (536, 540) | exists (604, 608) ];
+          | exists (502, 504) | exists (524, 528) | exists (536, 540) | exists (604, 608) | exists (0, 2) ];
           (split; [ cbn [In]; tauto | exact C ]). }
       destruct R as (r & Hr & R1 & R2). exists r. split; [ exact Hr | ]. rewrite Uk. lia.
     - left. unfold ObjSelf.own. rewrite Uk. unfold ObjFrame.OSZ, OW.OSZ in *. nia.
@@ -768,10 +769,11 @@ Section GSFR.
     { refine (Mem.unchanged_on_implies _ _ _ _ U _). intros b z (_ & HK & Na) V.
       unfold BhvStep.SFPn, ObjSelf.SFP, ObjSelf.PB. destruct (eq_block b pool) as [-> | Np].
       - left. split; [ reflexivity | ]. unfold ObjSelf.own, ObjSelf.obad. rewrite Uk. unfold ObjCreate.KP in HK.
-        destruct HK as [HK | [HK | [HK | [HK | HK]]]]; [ contradiction | left; lia | | right .. ].
+        destruct HK as [HK | [HK | [HK | [HK | [HK | HK]]]]]; [ contradiction | left; lia | | right .. ].
         + left. unfold ObjFrame.OSZ, OW.OSZ in *. lia.
         + exists (4, 20). split; [ left; reflexivity | cbn [fst snd]; lia ].
         + exists (96, 108). split; [ right; left; reflexivity | cbn [fst snd]; lia ].
+        + exists (0, 2). split; [ do 9 right; left; reflexivity | cbn [fst snd]; lia ].
       - right. right. exact (conj Np (conj V Na)). }
     assert (R7' : forall b ofs b' o', SafeB b -> Mem.loadv Mptr g1 (Vptr b ofs) = Some (Vptr b' o') -> SafeB b').
     { apply (BhvStep.closed_nvB SafeB SafeB g g1 (NvTab.nvB_mono _ _ _ _ (fun b H => H SafeB LCS) NV) (fun b H => H)).

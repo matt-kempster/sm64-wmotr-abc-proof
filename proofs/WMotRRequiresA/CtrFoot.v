@@ -1,5 +1,5 @@
 (* ===================================================================== *)
-(* CtrFoot (GOAL 2, toward ObjStep.ter_ctr_row; 2026-12-25; Unwired): the   *)
+(* CtrFoot (GOAL 2, toward ObjStep.ter_ctr_row): the   *)
 (* check "no store goes to gSurfacesAllocated", run by vm over the          *)
 (* generated bodies that a terrain update's natives reach.                  *)
 (*   ctr_tab_ok   the box's action functions 0, 1, 3, 4, 5, the lid's init  *)
@@ -13,7 +13,7 @@
 (* through sExclamationBoxActions).  The three vec3 leaves are listed in    *)
 (* lfs and are not walked: their destination is spilled to a local.         *)
 (* Soundness: CtrWalk.v has the store lemma and the leaves' walk (a_body);  *)
-(* the soundness of foot_ok itself is NOT PROVED yet.                       *)
+
 (* WHAT S NEEDS: the gs3 globals in S, S load-closed (MWF's R7 for SafeB,   *)
 (* TABS for tabs3), and the counter's block NOT in S.  Nothing in the       *)
 (* invariant gives the last one today: gSurfacesAllocated is not in         *)
@@ -28,7 +28,7 @@ From SM64.Proofs Require Import SymbolicLinking ActionValueFrame Taint RealFrame
 From SM64.Proofs Require MtxfBody Generic.PermWalk RetSurface FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require BhvStep ObjFrame ObjTable SpawnNv.
 From SM64.Proofs.WMotRRequiresA Require Import NvTab.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfXf Unwired.SurfVerts.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfXf SurfVerts.
 Import ListNotations.
 Import ClightNotations.
 Local Open Scope Z_scope.

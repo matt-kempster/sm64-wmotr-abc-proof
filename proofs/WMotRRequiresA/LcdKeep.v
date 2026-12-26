@@ -10,7 +10,7 @@
 (* 08025F78), both at offset 0.                                            *)
 (*                                                                         *)
 (* What reads @536:                                                        *)
-(*   - obj_w: coll_pin only (a LIDS / BOXS slot holds NULL or ITS mesh);   *)
+(*   - obj_w: coll_set only (a LIDS / BOXS slot past it holds ITS mesh);   *)
 (*     the caller re-proves it at k0 (Hcp: the stored pointer is that     *)
 (*     mesh);                                                              *)
 (*   - PhiW: nothing -- RenderKeep.owinc frames a slot's [136, 532) and    *)
@@ -18,7 +18,7 @@
 (*   - MWF_real: the stored pointer's block must be SafeB (Pv / PS, the   *)
 (*     caller's: R7 chases it out of the SafeB script block).              *)
 (* obj_w_lc: obj_w across any change confined to k0's [536, 540) with      *)
-(* coll_pin at k0 after.  lcd_pc: ClearKeep.Pc across the store.           *)
+(* coll_set at k0 after.  lcd_pc: ClearKeep.Pc across the store.           *)
 (* ======================================================================= *)
 
 From Coq Require Import ZArith Lia List Bool.
@@ -57,7 +57,7 @@ Section DC.
     (k <> k0 \/ off + size_chunk ch <= 536 \/ 540 <= off) ->
     Mem.load ch m' pool (k * OW.OSZ + off) = Mem.load ch m pool (k * OW.OSZ + off).
   (* k0's collision-data pin holds after (the caller's: the script's mesh) *)
-  Hypothesis Hcp : OW.coll_pin ge pool m' k0.
+  Hypothesis Hcp : OW.coll_set ge pool m' k0.
   Ltac sd := unfold OW.O_BHV, OW.O_CMD, OW.O_SIDX, OW.O_STK, OW.O_ACTION, OW.O_HSCOUNT, OW.O_BP2,
     OW.O_FLAGS, OW.O_NEXT, OW.O_PREV, OW.OSZ, O_INTERACT_TYPE, O_POSX, O_POSY, O_POSZ, HITBOX_DOWN_OFF,
     HITBOX_H_OFF, OW.O_RTYPE, OW.O_RINFO, OW.G_PREV, OW.G_NEXT, OW.G_PAR, OW.O_PARENT,
@@ -191,11 +191,10 @@ Section DC.
   Lemma sdyn_d : forall k, OW.sdyn ge pool m' k = OW.sdyn ge pool m k.
   Proof. intros k. unfold OW.sdyn. rewrite !runs_d. reflexivity. Qed.
 
-  Lemma coll_pin_d : forall k, OW.coll_pin ge pool m k -> OW.coll_pin ge pool m' k.
+  Lemma coll_set_d : forall k, OW.coll_set ge pool m k -> OW.coll_set ge pool m' k.
   Proof.
-    intros k (C1 & C2). destruct (Z.eq_dec k k0) as [-> | Nk]; [ exact Hcp | ].
-    unfold OW.coll_pin. rewrite !runs_d.
-    rewrite (Kd Mint32 k OW.O_COLL) by sd. exact (conj C1 C2).
+    intros k. destruct (Z.eq_dec k k0) as [-> | Nk]; [ intros _; exact Hcp | ].
+    apply (OW.coll_set_ext ge pool m m' k); apply Kd; sd.
   Qed.
 
   Lemma can_traj_d : forall k, OW.can_traj ge pool m k -> OW.can_traj ge pool m' k.
@@ -266,7 +265,7 @@ Section DC.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
       by (intros id Hin Hn b Hs; exact (K id b Hin Hn Hs)).
@@ -317,7 +316,7 @@ Section DC.
       + intros i k Hk. rewrite sdyn_d. exact (T1 i k Hk).
       + intros i k Hi Hk. rewrite !runs_d. exact (T2 i k Hi Hk).
       + rewrite (map_ext _ _ sdyn_d). exact T3.
-      + intros k Hk. exact (coll_pin_d k (T4 k Hk)).
+      + intros k Hk. exact (coll_set_d k (T4 k Hk)).
       + apply Kme; [ iow | vm_compute; reflexivity | exact T5 ].
       + apply Kme; [ iow | vm_compute; reflexivity | exact T6 ].
     - exact (OW.scr_ok_ext ge m m' (fun s b H => KSc s b (in_or_app _ _ _ (or_introl H))) Cscr).
@@ -413,6 +412,8 @@ Section DC.
       + intros j _ R. rewrite (runs_d j OW.REDS) in R. split; [ exact R | apply Kd; sd ].    - (* FLG (2026-12-25): oFlags, field 1 *)
       intros k Hk. apply (OW.flg_at_ext ge pool m m' k); [ | apply Kd; unfold OW.O_OFLAGS; sd | exact (Cfl k Hk) ].
       intros s _ R. rewrite (runs_d k s) in R. exact R.
+    - (* NODE24 (2026-12-26): bytes 0-1 *)
+      apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kd; sd.
   Qed.
 End DC.
 
@@ -441,7 +442,7 @@ Section LC.
   Hypothesis Hv : BhvStep.cvok Pv Mint32 v.
   Hypothesis S : Mem.store Mint32 g pool (k0 * OW.OSZ + OW.O_COLL) v = Some m1.
   Hypothesis Hg : Pc g.
-  Hypothesis Hcp : OW.coll_pin G pool m1 k0.
+  Hypothesis Hcp : OW.coll_set G pool m1 k0.
 
   Lemma LO : forall ch' b z, b <> pool -> Mem.load ch' m1 b z = Mem.load ch' g b z.
   Proof. intros ch' b z N. exact (Mem.load_store_other _ _ _ _ _ _ S _ _ _ (or_introl N)). Qed.

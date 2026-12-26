@@ -5,22 +5,15 @@
 (* (2026-12-25; toward ObjStep.ter_ctr_row).  load_ctr, then box_ctr (12)   *)
 (* and lid_ctr (2).  The hypotheses are CtrObj.Kc at the call, the mesh     *)
 (* cells, collisionData = the mesh, and "globals are valid blocks".         *)
-(* WHERE THEY COME FROM at the native call (box word 8, lid word 10):        *)
-(*  globals valid: ObjStep.sym_valid_P.  Pool pointers: spool_ok.  Mesh       *)
-(*  cells: ter_ok.  cl: CtrCell.cl_init.  STILL MISSING:                      *)
-(*   - collisionData = the mesh: coll_pin allows NULL at any script word; it   *)
-(*     must say Vptr mesh 0 for a box / lid whose cursor is past the           *)
-(*     LOAD_COLLISION_DATA word;                                              *)
-(*   - the pools' block P is valid (no clause found; needed because the        *)
-(*     loader's own locals are fresh blocks);                                 *)
-(*   - the slot's first word is no pointer, carried from loop_pre to the call. *)
+(* CtrCall gives them at the native call: spool_ok, ter_ok (mesh cells and   *)
+(* coll_set), node24, CtrClosed.cl_of, pool_valid.                          *)
 (* ===================================================================== *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require object_helpers object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require WMotRLevel ObjWorld FloorList.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLists Unwired.SurfLeaves Unwired.SurfAdd Unwired.SurfFloat Unwired.SurfXf Unwired.SurfVerts Unwired.SurfTov Unwired.SurfRead Unwired.SurfObj Unwired.SurfLocm Unwired.CtrCell Unwired.CtrTov Unwired.CtrObj.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLists SurfLeaves SurfAdd SurfFloat SurfXf SurfVerts SurfTov SurfRead SurfObj SurfLocm CtrCell CtrTov CtrObj.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -60,7 +53,8 @@ Hypothesis Hln : 5 + 3 * nv + 3 * nt <= Zlength l <= 1000000.
 Hypothesis Hsz : 0 <= nv <= 200 /\ 0 <= nt < 32768.
 
 (* everything the call may write, besides its own locals *)
-Definition Fall : reg := fun b z => b = P \/ b = bdp \/ b = bna \/ b = bsa \/ rng Ob oo 608 b z.
+Definition Fall : reg := fun b z => b = P \/ b = bdp \/ b = bna \/ b = bsa
+  \/ (b = Ob /\ (oo <= z < oo + 4 \/ oo + 80 <= z < oo + 84 \/ oo + 412 <= z < oo + 416 \/ oo + 540 <= z < oo + 604)).
 
 Theorem load_ctr : forall A m t m' vr a,
   (forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m b) ->
