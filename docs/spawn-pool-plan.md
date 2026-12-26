@@ -118,7 +118,7 @@ about 265 units (level) from that lid, and it reaches action 4 about 8 frames af
   `entry` on no object, and his action has forward speed 0. Mario's step needs `entry`, not only `box`: the
   stage proof must carry `entry` from the frame's start to his update (OPEN; not a clause between frames).
 - *Why D0 lasts until the lids' first update (BY READING).* Before ring 9 the frame runs only `warp_area`,
-  `check_instant_warp`, `clear_dynamic_surfaces` and ring 11 (boxes, coin formations). None moves Mario, sets his action
+  `check_instant_warp`, `clear_dynamic_surfaces` and ring 11 (coin formations; the boxes are in ring 9 with the lids, which got the first two slots). None moves Mario, sets his action
   or, without a warp, requests a stop (`LidCensus` has the stops).
 - *Held:* he reads the buddy's dialog (state 8) beside the buddy, the buddy waits for the camera, no stop is requested.
 - *Buddy:* he stands at (3684, 4660), speed 0, hitbox at most 100. Past idle, Mario waits or reads beside him.
@@ -155,7 +155,7 @@ state position = object position (platform displacement moves only the first, co
   (`coll_pin` allows NULL there: OPEN).
 - OPEN: the surface half (`ds`, `off_box`) across the loader's call. `SurfLocm.lid_run` now also says each new surface has
   its x and z within 224 * `c 3` + 1 of the translation (`g_sv`; `c 3` is 1 at angles 0, else 2). What is left:
-  1. *H's place clause* (`LidPlace.places`; H is `LidPlace.holdp`), for the lids in ring 9 and the boxes in ring 11:
+  1. *H's place clause* (`LidPlace.places`; H is `LidPlace.holdp`), for the lids and the boxes, all in ring 9:
      - each lid: x in home .. home + 200, y at most 31 under home, z = home, face angles 0, scale 1; while live, x and y also
        follow its clock (`lid_prog`). Each box: x, z = home; scale at most 2 in action 2 after its first update;
      - `throwMatrix` NULL, or `transform` built from such a place: for these two scripts only `transform_object_vertices`

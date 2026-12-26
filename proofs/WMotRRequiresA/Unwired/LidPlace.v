@@ -50,11 +50,10 @@ Definition lid_at_home (m : mem) (Ob : block) (k : Z) : Prop :=
 Definition box_at_home (m : mem) (Ob : block) (k : Z) : Prop :=
   exists x y z l, In (x, y, z) OW.box_xyz /\ rd_lid m Ob k = Some l
     /\ placed m Ob (k * OW.OSZ) (boxW x z) /\ (l_a l = 2 -> l_t l <> 0 -> scales Ob (k * OW.OSZ) m 2).
-Definition BOXR : nat := 11.           (* the boxes' ring *)
 Definition places (ge : genv) (m : mem) : Prop :=
   exists pool la lk bk, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool
     /\ Genv.find_symbol ge object_list_processor._gObjectListArray = Some la
-    /\ ring_runs ge m pool la 9 OW.LIDS = Some lk /\ ring_runs ge m pool la BOXR OW.BOXS = Some bk
+    /\ ring_runs ge m pool la 9 OW.LIDS = Some lk /\ ring_runs ge m pool la 9 OW.BOXS = Some bk
     /\ (forall k, In k lk -> lid_at_home m pool k) /\ (forall k, In k bk -> box_at_home m pool k).
 (* the whole of H *)
 Definition holdp (ge : genv) (m : mem) : Prop := hold ge m /\ places ge m.
@@ -189,7 +188,7 @@ Qed.
 Definition places_b (nl nb : nat) (ge : genv) (m : mem) : bool :=
   match Genv.find_symbol ge object_list_processor._gObjectPool, Genv.find_symbol ge object_list_processor._gObjectListArray with
   | Some pool, Some la =>
-      match ring_runs ge m pool la 9 OW.LIDS, ring_runs ge m pool la BOXR OW.BOXS with
+      match ring_runs ge m pool la 9 OW.LIDS, ring_runs ge m pool la 9 OW.BOXS with
       | Some lk, Some bk => Nat.eqb (length lk) nl && Nat.eqb (length bk) nb && forallb (lid_b m pool) lk && forallb (box_b m pool) bk
       | _, _ => false end
   | _, _ => false end.
@@ -198,7 +197,7 @@ Proof.
   intros nl nb ge m H. unfold places_b in H. destruct (Genv.find_symbol ge object_list_processor._gObjectPool) as [pool|] eqn:Sp; [ | discriminate H ].
   destruct (Genv.find_symbol ge object_list_processor._gObjectListArray) as [la|] eqn:Sl; [ | discriminate H ].
   destruct (ring_runs ge m pool la 9 OW.LIDS) as [lk|] eqn:Rl; [ | discriminate H ].
-  destruct (ring_runs ge m pool la BOXR OW.BOXS) as [bk|] eqn:Rb; [ | discriminate H ].
+  destruct (ring_runs ge m pool la 9 OW.BOXS) as [bk|] eqn:Rb; [ | discriminate H ].
   apply andb_prop in H as (H & B). apply andb_prop in H as (_ & A). rewrite forallb_forall in A, B.
   exists pool, la, lk, bk. repeat (split; [ assumption | ]). split; intros k I; [ exact (lid_b_ok _ _ _ (A k I)) | exact (box_b_ok _ _ _ (B k I)) ].
 Qed.
