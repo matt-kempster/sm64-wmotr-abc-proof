@@ -278,6 +278,10 @@ the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 | Standing, object and cutscene actions: `sta_cancel_row`, `st_rest_rows` | OPEN. The three dispatchers (`StatSplit`), the object group's cancel check (`StCan`) and 30 of their 32 action handlers (`StRow.st_done`) are proved; the other 2 handlers (`act_first_person`, `act_reading_sign`) and the standing group's cancel check are not |
 | Moving actions | PROVED: the dispatcher (`MovSplit.mov_row`), its cancels call (`MvCan`) and all 18 live handlers (`MvRow.mov_case_rows_all`). `act_freefall_land` rests on the invariant fixing the writable table `sFreefallLandAction` (`FfWorld.lvl_w_tabs`) |
 
+`sta_cancel_row` and `act_first_person` are **false as stated**, for states the game does not reach: both
+change the camera's mode, and the invariant does not say that Mario's floor and the loaded surfaces lie in
+the surface pool, away from the camera's memory. The repair adds that fact and needs no new assumption.
+
 These rows must also show that any level warp Mario starts is not a credits warp, which would break
 the level-phase proof.
 
