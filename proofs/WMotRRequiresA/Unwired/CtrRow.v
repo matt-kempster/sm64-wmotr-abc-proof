@@ -61,9 +61,10 @@ Definition node24_w (G : genv) (m : mem) : Prop := forall pool, Genv.find_symbol
 Definition coll_w (G : genv) (m : mem) : Prop := forall pool la rs k, Genv.find_symbol G OLP._gObjectPool = Some pool ->
   Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings m pool la = Some rs -> In k (concat rs) -> CollPin.coll_set G pool m k.
 
-Lemma dm_syms : forallb (fun pi => match (prog_defmap (fst pi)) ! (snd pi) with Some _ => true | None => false end)
-  [(SL.prog, SL._gSurfaceNodesAllocated); (SL.prog, SL._gSurfacesAllocated); (SL.prog, SL._gDynamicSurfacePartition); (BO.prog, BO._sExclamationBoxContents)] = true.
-Proof. vm_compute. reflexivity. Qed.
+Definition has_def (q : Clight.program) (g : ident) : bool := match (prog_defmap q) ! g with Some _ => true | None => false end.
+Lemma dm_syms : has_def SL.prog SL._gSurfaceNodesAllocated = true /\ has_def SL.prog SL._gSurfacesAllocated = true
+  /\ has_def SL.prog SL._gDynamicSurfacePartition = true /\ has_def BO.prog BO._sExclamationBoxContents = true.
+Proof. repeat split; vm_compute; reflexivity. Qed.
 
 (* FOUND (2026-12-26): ObjStep.ter_ctr_row (and ObjLoop.ter_post (c)) is
    FALSE at real states: its last quantifier takes ANY integer k with
@@ -95,9 +96,9 @@ Section STEP.
   Hypothesis Hoc0 : oc0 = Ptrofs.zero.
   Notation Pobjl := (ClearKeep.Pobjc lp bm bc oc0 SafeB).
 
-  Lemma sym_ex : forall q g, linkorder q lp -> (match (prog_defmap q) ! g with Some _ => true | None => false end) = true -> exists b, Genv.find_symbol G g = Some b.
+  Lemma sym_ex : forall q g, linkorder q lp -> has_def q g = true -> exists b, Genv.find_symbol G g = Some b.
   Proof.
-    intros q g LO E. destruct ((prog_defmap q) ! g) as [gd|] eqn:D; [ | discriminate E ]. exact (linkorder_resolves_symbol lp q _ _ LO D).
+    intros q g LO E. unfold has_def in E. destruct ((prog_defmap q) ! g) as [gd|] eqn:D; [ | discriminate E ]. exact (linkorder_resolves_symbol lp q _ _ LO D).
   Qed.
 
   (* one call of cur_obj_update on a listed terrain slot *)
@@ -120,7 +121,7 @@ Section STEP.
     destruct (linkorder_resolves_symbol lp BS.prog _ _ (linked12_LO_behavior_script lp H12) D1) as (bcc & Sbc).
     destruct (linkorder_resolves_symbol lp BS.prog _ _ (linked12_LO_behavior_script lp H12) D2) as (sb & Ssb).
     pose proof (ObjKit.oLO lp H12 31 SL.prog eq_refl) as LS. pose proof (ObjKit.oLO lp H12 9 BO.prog eq_refl) as LBo.
-    pose proof dm_syms as DS. cbn [forallb fst snd] in DS. rewrite !andb_true_iff in DS. destruct DS as (Da & Db & Dc & Dd & _).
+    destruct dm_syms as (Da & Db & Dc & Dd).
     destruct (sym_ex _ _ LS Da) as (bna & Sna). destruct (sym_ex _ _ LS Db) as (bsa & Ssa).
     destruct (sym_ex _ _ LS Dc) as (bdp & Sdp). destruct (sym_ex _ _ LBo Dd) as (tb & Stb). clear Da Db Dc Dd.
     pose proof (N24 k Hk) as L16.
@@ -194,9 +195,9 @@ Section STEP.
     rewrite Sob in Sp. injection Sp as <-. rewrite Sl in Sl'. injection Sl' as <-.
     pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as Lr.
     pose proof (OW.slot_v_inj Ob k k' Hk (ObjLoop.ring_k m Ob la rs i k' Lr Hi Hin) Ev) as Ek. subst k'.
-    assert (I2 : (i' = 9 \/ i' = 11)%nat) by (unfold ObjLoop.ter_ls in Hi'; cbn [In] in Hi'; tauto).
+    assert (I2 : (i' = 9 \/ i' = 11)%nat) by (destruct Hi' as [<- | [<- | []]]; [ right | left ]; reflexivity).
     assert (Ei : i = i').
-    { rewrite Eh in Eh'. unfold ObjLoop.head_v in Eh'. injection Eh' as Eh'. apply (f_equal Ptrofs.unsigned) in Eh'.
+    { rewrite Eh in Eh'. apply (f_equal (fun v => match v with Vptr _ o => Ptrofs.unsigned o | _ => 0 end)) in Eh'. unfold ObjLoop.head_v in Eh'.
       unfold OW.NLIST in Hi. unfold OW.NODESZ in Eh'.
       rewrite !Ptrofs.unsigned_repr in Eh' by (change Ptrofs.max_unsigned with 4294967295; lia). lia. }
     subst i'. destruct (ObjStep.gco_step lp H12 bm Hbm bc oc0 SafeB Hbc Hoc0 go Ob k m m1 Sgo Sob S HP) as (P1 & C1 & R1).
@@ -233,7 +234,7 @@ Section STEP.
     exec_stmt function_entry2 G empty_env le1 m1 ObjStep.CALL t2 le2 m2 out -> OW.ctrv G m2 <= OW.ctrv G m0 + OW.dyn G Ob m0 k.
   Proof.
     intros Ob go k m0 ta tb tc le m t1 le1 m1 t2 le2 m2 out Sgo Sob Hk Ne H X1 X2.
-    destruct (ObjStep.x_flg lp H12 go Ob _ ta tb tc _ le m t1 le1 m1 _ Sgo (hoc k Hk) (sne lp _ _ _ _ Sob Sgo eq_refl) Ne eq_refl (sf_c _ _ _ _ _ H) X1) as (i & S & _).
+    destruct (ObjStep.x_flg lp H12 go Ob _ ta tb tc (ObjStep.OR5 tc) le m t1 le1 m1 _ Sgo (hoc k Hk) (sne lp _ _ _ _ Sob Sgo eq_refl) Ne eq_refl (sf_c _ _ _ _ _ H) X1) as (i & S & _).
     pose proof (sf_flg Ob go k m0 m i m1 Sgo Sob H S) as H1. destruct (ObjStep.x_call lp H12 _ _ _ _ _ _ X2) as ((vr & Hev) & _).
     rewrite <- (sf_v _ _ _ _ _ H1), <- (sf_d _ _ _ _ _ H1).
     exact (call_ctr go Ob k m1 t2 m2 vr Sgo Sob Hk (sf_p _ _ _ _ _ H1) (sf_r _ _ _ _ _ H1) (sf_c _ _ _ _ _ H1) (sf_n _ _ _ _ _ H1) (sf_l _ _ _ _ _ H1) Hev).
