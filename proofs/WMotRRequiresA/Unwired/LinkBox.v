@@ -6,20 +6,23 @@
 (*                of the 15 before the end mark, so TABS gives its script   *)
 (*   linv_of      LInv from obj_w's and lvl_w's clauses                     *)
 (*   ter_nat_ok   the box's action 1, the lid's init and loop, the coin     *)
-(*                formation's init;          act4_ok: the box's action 4    *)
+(*                formation's init; act4_ok: the box's action 4             *)
+(*   coinf_loop_ok  the coin formation's loop: the walk, then one store     *)
+(*                through the slot's respawnInfo (ow_resp says where)       *)
 (* ===================================================================== *)
 From Coq Require Import ZArith List Lia Bool String.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep Linking.
-From SM64.Generated Require behavior_actions object_helpers object_list_processor area math_util.
+From SM64.Generated Require behavior_actions object_helpers object_list_processor area math_util wmotr_level_data.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame ObjSpawn.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld TailFoot Tabs ObjMake RenderAnim FfWorld BhvVM.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld TailFoot Tabs ObjMake RenderAnim FfWorld BhvVM ObjAlloc UnloadLoop ObjLoop SpawnNv.
 From SM64.Proofs.WMotRRequiresA Require Import TabDef Unwired.LinkWalk.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Open Scope list_scope.
 Module RA := RenderAnim.
+Module OLP := object_list_processor.
 
 (* ---------------------------------------------------------------------- *)
 (* 1. The contents table.                                                   *)
@@ -84,6 +87,17 @@ Lemma chk_call : cchk [BO._t'15] CALLS = true. Proof. vm_compute. reflexivity. Q
 Lemma chk_set13 : cchk [] (Sset BO._t'13 (Evar BO._gCurrentObject OBT)) = true. Proof. vm_compute. reflexivity. Qed.
 Lemma chk_mid : cchk [] (snd_s (fst_s BR)) = true. Proof. vm_compute. reflexivity. Qed.
 Lemma chk_rest : cchk [] (snd_s BR) = true. Proof. vm_compute. reflexivity. Qed.
+
+(* the coin formation's loop: the switch, then the respawn call *)
+Definition CFW : statement := Eval cbv in fst_s (fn_body BO.f_bhv_coin_formation_loop).
+Notation cfself := [BO._t'1; BO._t'2; BO._t'4; BO._t'6; BO._t'7; BO._t'9; BO._t'10; BO._t'12; BO._t'14; BO._t'15; BO._t'17; BO._t'19].
+Definition CFC : statement := Eval cbv in snd_s (snd_s (snd_s (snd_s (fn_body BO.f_bhv_coin_formation_loop)))).
+Definition CF2 : expr := Eval cbv in match snd_s (snd_s (fn_body BO.f_bhv_coin_formation_loop)) with Ssequence (Sset _ a) _ => a | _ => Econst_int Int.zero tint end.
+Definition CF3 : expr := Eval cbv in match snd_s (snd_s (snd_s (fn_body BO.f_bhv_coin_formation_loop))) with Ssequence (Sset _ a) _ => a | _ => Econst_int Int.zero tint end.
+Lemma cf_eq : fn_body BO.f_bhv_coin_formation_loop = Ssequence CFW (Ssequence (Sset BO._t'1 (Evar BO._gCurrentObject OBT))
+  (Ssequence (Sset BO._t'2 CF2) (Ssequence (Sset BO._t'3 CF3) CFC))).
+Proof. reflexivity. Qed.
+Lemma chk_cf : l_chk bset CEB ltab_of lrft cfself [] ([], []) [] [] [] false CFW = true. Proof. vm_compute. reflexivity. Qed.
 
 (* a statement that can only end by break *)
 Fixpoint brk (s : statement) : bool :=
@@ -363,14 +377,14 @@ Section BOX.
     split; [ exact I' | split; [ exact R' | discriminate ] ].
   Qed.
 
-  (* LInv from the clauses: obj_w's ow_gol, ow_rings, ow_free, ow_part, ow_gfx,
-     ow_scr; lvl_w's audio and TABS *)
+  (* LInv from the clauses: obj_w's ow_gol, ow_rings, ow_free, ow_part,
+     ow_resp, ow_gfx, ow_scr; the slot's list is not 12; lvl_w's audio and TABS *)
   Theorem linv_of : forall m rs fs, Ple (Genv.genv_next G) (Mem.nextblock m) ->
     Mem.load Mint32 m gB 0 = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ))) -> Mem.load Mint32 m gol 0 = Some (Vptr la Ptrofs.zero) ->
     OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some fs -> NoDup (concat rs ++ fs) ->
-    OW.gfx_ok G pool m -> FfWorld.aud_w G m -> OW.scr_ok G m -> TABS G m -> INV m.
+    (exists i, (i < 12)%nat /\ In k0 (nth i rs [])) -> OW.resp_ok G pool m k0 -> OW.gfx_ok G pool m -> FfWorld.aud_w G m -> OW.scr_ok G m -> TABS G m -> INV m.
   Proof.
-    intros m rs fs N C O L1 L2 L3 GF A S T. constructor; [ exact N | exact C | exact O | exists rs, fs; exact (conj L1 (conj L2 L3)) | exact GF | exact A | | exact T ].
+    intros m rs fs N C O L1 L2 L3 L4 RS GF A S T. constructor; [ exact N | exact C | exact O | exists rs, fs; exact (conj L1 (conj L2 (conj L3 L4))) | exact RS | exact GF | exact A | | exact T ].
     intros s b Hs Sb. pose proof (proj1 (forallb_forall _ _) bset_ok s Hs) as E. cbv beta in E. apply andb_prop in E as [E1 E2].
     apply existsb_exists in E2 as (x & Hx & E2). apply Pos.eqb_eq in E2. subst x.
     unfold sp_scr in E1. destruct (BhvVM.words s) as [| d l] eqn:W; [ discriminate E1 | ]. destruct d; try discriminate E1.
@@ -404,5 +418,81 @@ Section BOX.
       + apply Pos.eqb_eq in E. subst f. cbn in H. injection H as <-. exact (contents_leaf b fd Hs Hff).
       + exact (l_tab_sem f ks H b fd Hs Hff).
     - left. exists BO.f_exclamation_box_act_4, CEB. split; [ reflexivity | split; [ exact ceb_ext | exact act4_chk ] ].
+  Qed.
+  (* ---- bhv_coin_formation_loop: the walk, then one respawn store ---- *)
+  Lemma tm_undef : forall ts ss fr, TM ss [] (fr, []) [] [] (create_undef_temps ts).
+  Proof.
+    intros ts ss fr.
+    assert (U : forall x v, (create_undef_temps ts) ! x = Some v -> v = Vundef) by (intros x v Hg; exact (MtxfBody.create_undef_temps_get _ _ _ Hg)).
+    constructor.
+    - intros x v Hg. split; intros _ b0 o0 E; rewrite (U x v Hg) in E; discriminate E.
+    - intros x v Hg _ b0 o0 E. rewrite (U x v Hg) in E. discriminate E.
+    - intros x v _ E. discriminate E.
+    - intros x v _ E. discriminate E.
+    - intros x v n _ E. discriminate E.
+  Qed.
+  (* where a respawn store may land *)
+  Definition resp_tgt (b : block) : Prop :=
+    Genv.find_symbol G area._gPlayerSpawnInfos = Some b \/ Genv.find_symbol G wmotr_level_data._wmotr_seg7_macro_objs = Some b
+    \/ Ple (Genv.genv_next G) b.
+  Theorem coinf_loop_ok : forall m t m' vr, INV m -> OW.spool_ok G m ->
+    eval_funcall function_entry2 G m (Internal BO.f_bhv_coin_formation_loop) [] t m' vr ->
+    exists m1, INV m1 /\ REL m m1 /\ (m' = m1 \/ exists ch b o i, Mem.store ch m1 b o (Vint i) = Some m' /\ resp_tgt b).
+  Proof.
+    intros m t m' vr HI SP Hev. apply ObjAlloc.fcall_inv0 in Hev as (le & le' & out & Hb0 & Hx & _); [ | reflexivity ].
+    cbn [bind_parameter_temps fn_params BO.f_bhv_coin_formation_loop] in Hb0. injection Hb0 as <-.
+    pose proof (tm_undef (fn_temps BO.f_bhv_coin_formation_loop) cfself []) as T0.
+    pose proof (l_stmt_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 ltab_of lrft l_tab_good empty_env) as W.
+    rewrite cf_eq in Hx. apply RA.seq_inv in Hx as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & _)].
+    2:{ destruct (W _ _ _ _ _ _ _ X1 CEB cfself [] ([], []) [] [] [] false ceb_ext chk_cf T0 ei0 HI) as (I1 & R1 & _).
+        exists m'. split; [ exact I1 | split; [ exact R1 | left; reflexivity ] ]. }
+    destruct (W _ _ _ _ _ _ _ X1 CEB cfself [] ([], []) [] [] [] false ceb_ext chk_cf T0 ei0 HI) as (I1 & R1 & T1).
+    exists m1. split; [ exact I1 | split; [ exact R1 | ] ].
+    apply RA.seq_inv in X2 as [(t3 & le3 & m3 & t4 & X3 & X4) | (X3 & Hne)]; [ | apply RA.set_inv in X3 as (_ & _ & _ & _ & E); contradiction ].
+    apply RA.set_inv in X3 as (v1 & E1 & -> & -> & _).
+    assert (Ev1 : v1 = Vptr pool (Ptrofs.repr (k0 * OW.OSZ)))
+      by (eapply (gco_load XA4 G (Genv.genv_next G) pool gB _ HgB); [ exact ei0 | reflexivity | | exact (i_co _ _ _ _ _ _ _ _ I1) | exact E1 ]; reflexivity).
+    subst v1. apply RA.seq_inv in X4 as [(t5 & le5 & m5 & t6 & X5 & X6) | (X5 & Hne)]; [ | apply RA.set_inv in X5 as (_ & _ & _ & _ & E); contradiction ].
+    apply RA.set_inv in X5 as (v2 & _ & -> & -> & _).
+    apply RA.seq_inv in X6 as [(t7 & le7 & m7 & t8 & X7 & X8) | (X7 & Hne)]; [ | apply RA.set_inv in X7 as (_ & _ & _ & _ & E); contradiction ].
+    apply RA.set_inv in X7 as (v3 & _ & -> & -> & _).
+    assert (HL : SpawnNv.LV [] (Mem.nextblock m1) empty_env).
+    { split; [ intros x _; apply PTree.gempty | split; [ intros x b ty E; unfold empty_env in E; rewrite PTree.gempty in E; discriminate E | intros x E; discriminate E ] ]. }
+    destruct (SpawnNv.call_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ HL eq_refl X8) as (b1 & fd1 & va1 & vr1 & S1 & F1 & A1 & Q1 & _).
+    assert (Efd : fd1 = Internal OLP.f_set_object_respawn_info_bits)
+      by (refine (is_fn lp H12 16 _ _ _ _ _ S1 F1); vm_compute; reflexivity).
+    rewrite Efd in Q1. inversion A1 as [| a1 al1 ty1 tyl1 w1 w1' vl1 P1 C1 A2]; subst. inversion A2 as [| a2 al2' ty2 tyl2 w2 w2' vl2 P2 C2 A3]; subst. inv A3.
+    apply RA.ev_temp in P1. rewrite PTree.gso in P1 by RA.neq. rewrite PTree.gso in P1 by RA.neq. rewrite PTree.gss in P1. injection P1 as <-.
+    pose proof (CensusV2.sem_cast_vptr_ptr _ _ _ _ _ _ _ C1) as ->.
+    apply RA.ev_binop in P2 as (u1 & u2 & _ & U2 & U3). apply RA.ev_const in U2. subst u2.
+    assert (Eb : exists bits, w2' = Vint bits).
+    { destruct u1; cbn in U3; try discriminate U3. injection U3 as <-. cbn in C2. injection C2 as <-. eexists. reflexivity. }
+    destruct Eb as (bits & ->).
+    destruct (UnloadLoop.resp_walk G (ObjLoop.cenv_olp lp H12) pool m1 k0 bits _ _ _ Hk0 Q1) as [-> | (tt & b & o & ch & ii & Lt & Hch & Li & St)].
+    { left. reflexivity. }
+    right. exists ch, b, (Ptrofs.unsigned o), ii. split; [ exact St | ].
+    destruct (i_rs _ _ _ _ _ _ _ _ I1) as (t0 & Lt0 & B1 & B2). rewrite Lt in Lt0. injection Lt0 as <-.
+    destruct Hch as [(E & _) | (E & _)].
+    - destruct (B1 E) as (b2 & o2 & Li2 & D). rewrite Li in Li2. injection Li2 as <- <-.
+      destruct D as [(D & _) | (no & (bn & Sn & Ln) & _)]; [ left; exact D | right; right ].
+      destruct SP as (P & no2 & so2 & HP & _ & (bn2 & Sn2 & Ln2) & _). rewrite Sn in Sn2. injection Sn2 as <-.
+      rewrite (r_ld lp _ m m1 _ _ _ (i_nb _ _ _ _ _ _ _ _ HI) R1 Sn eq_refl) in Ln. rewrite Ln2 in Ln. injection Ln as <- _. exact HP.
+    - destruct (B2 E) as (b2 & o2 & Li2 & D & _). rewrite Li in Li2. injection Li2 as <- <-. right. left. exact D.
+  Qed.
+  (* a global neither allowed to the walk nor a respawn target *)
+  Theorem coinf_loop_ld : forall m t m' vr, INV m -> OW.spool_ok G m ->
+    eval_funcall function_entry2 G m (Internal BO.f_bhv_coin_formation_loop) [] t m' vr ->
+    forall g bg ch z, Genv.find_symbol G g = Some bg ->
+      mem_i g (area._gPlayerSpawnInfos :: wmotr_level_data._wmotr_seg7_macro_objs :: skipl) = false ->
+      Mem.load ch m' bg z = Mem.load ch m bg z.
+  Proof.
+    intros m t m' vr HI SP Hev g bg ch z Sg E. destruct (coinf_loop_ok m t m' vr HI SP Hev) as (m1 & _ & R1 & D).
+    cbn [mem_i existsb] in E. apply orb_false_iff in E as [E1 E]. apply orb_false_iff in E as [E2 E].
+    transitivity (Mem.load ch m1 bg z); [ | exact (r_ld lp ch m m1 g bg z (i_nb _ _ _ _ _ _ _ _ HI) R1 Sg E) ].
+    destruct D as [-> | (c & b & o & i & St & Tg)]; [ reflexivity | ].
+    apply (Mem.load_store_other _ _ _ _ _ _ St). left. intros ->. destruct Tg as [S | [S | S]].
+    - exact (ne_g lp _ _ _ _ Sg S E1 eq_refl).
+    - exact (ne_g lp _ _ _ _ Sg S E2 eq_refl).
+    - exact (Plt_strict _ (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Sg) S)).
   Qed.
 End BOX.
