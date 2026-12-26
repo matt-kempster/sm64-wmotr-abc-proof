@@ -55,6 +55,8 @@ Incoming yaw −5463 at the last 770 gives exactly −13643. Working backward fr
 
 ## Working backward from floor 1509
 
+The [bidirectional calculator](bidirectional.md) now tests this comparison against actual JP prefixes, including movement changes. [Rocq](../proofs/Bidirectional.v) checks the one- and two-turn exclusions below.
+
 The [assisted finish](../instrumentation/fast-reset/front1191.md) uses X 1221.522, Z −5667.026, speed +316.587463 and facing −14032 through −14017 with A held. Use that as a comparison, **not** a universal requirement. Consider a last turn on 1190 and two ordinary unit losses after the turn. With no extra turn or steering, the required speed immediately after 1190 would be +318.587463. Its normal is −10825, so the incoming facing must be −7633 through −7618. The speed immediately *before* the turning update would be −319.587463.
 
 The [controller line](../instrumentation/fast-reset/input1191.md) instead leaves 1190 at +297.171204 facing −6647, consistent with incoming facing −15003. Two moves later it reaches 1509 at +295.171204, X 1403.340, Z −5583.619. That is 21.416 short in speed, 181.818 farther east and 83.407 farther along +Z. The next turn at 1042 gives −294.171204 facing −11561. There is no independent speed boost from reflecting. The speed figures here use the unit decrement in this high-speed deceleration branch.

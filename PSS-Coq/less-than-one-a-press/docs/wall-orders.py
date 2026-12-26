@@ -243,7 +243,12 @@ if __name__ == "__main__":
     demos = {key: record for key, record in demos.items()
              if key in examples and record["query"] == examples[key]["query"]}
     atlas = '<a href="wall-ranges/index.html">Facing and travel by wall · JP replays and turn limits</a>'
-    page = PAGE.replace("__RANGES__", atlas if (OUT/"wall-ranges/index.html").is_file() else "")
+    links = [atlas] if (OUT/"wall-ranges/index.html").is_file() else []
+    for part in ("bidirectional/expanded/index.html", "bidirectional/index.html"):
+        if (OUT/part).is_file():
+            links.append(f'<a href="{part}">Bidirectional search · turn windows and measured steering costs</a>')
+            break
+    page = PAGE.replace("__RANGES__", "<br>".join(links))
     for key, data in (("CASES", examples), ("DEMOS", demos),
                       ("STUDIES", studies), ("STUDY_RESULTS", study_results),
                       ("WALLS", walls), ("MESH", mesh), ("SINES", read_sines()),

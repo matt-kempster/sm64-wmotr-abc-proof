@@ -1,0 +1,220 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PSS · Bidirectional search</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f4;color:#152e39;font:16px/1.5 system-ui,sans-serif;--sea:#00685f;--ink:#152e39}
+main,header>div{max-width:1180px;margin:auto;padding:24px 20px}
+header{background:#112f3b;color:white}header p{color:#d2e9e3;max-width:760px;margin:.3rem 0}header small{color:#84e0c8}
+h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(30px,5vw,48px);letter-spacing:-.04em}h2{font-size:22px;letter-spacing:-.02em}
+h3{font-size:16px;margin-top:16px}nav{display:flex;flex-wrap:wrap;gap:18px;margin-top:20px}nav a{font-size:14px;color:white;text-underline-offset:5px}
+small,summary{font-weight:700}small{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--sea)}
+section{padding:20px;margin-bottom:18px;background:white;border-radius:14px;border:1px solid #d2dfe1}
+.flex,.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(144px,1fr))}.flex{display:flex;align-items:end;flex-wrap:wrap}.flex label{flex:auto}
+label,.sub,details p{font-size:14px;color:#405961}label{font-weight:600}
+select,input,button{color:var(--ink);font:inherit;font-size:14px;border:1px solid #96b0b4;border-radius:7px;padding:10px 8px;max-width:100%;background:white}
+select,input{display:block;margin-top:4px;width:100%}input[type=checkbox]{display:inline;width:auto}
+button,summary{cursor:pointer}button{background:var(--sea);color:white;font-weight:650;padding:10px 16px;border-color:transparent}button:hover{background:#104b4c}button:disabled{opacity:.5}
+details{margin-top:14px}details[open] summary{margin-bottom:12px}
+.scroll{max-height:365px;overflow:auto;border:1px solid #e1e7e6;border-radius:8px}
+table{border-collapse:collapse;text-align:left;white-space:nowrap;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+td,th{padding:9px 12px;border-bottom:1px solid #e2ebeb}th{position:sticky;top:0;background:#eaf1f3}tr:hover{background:#f3faf9}
+aside{padding:12px 14px;background:#e3f5ef;border-left:4px solid var(--sea);margin:13px 0}
+.warn{background:#fff2df;border-left-color:#bd671e}.grid>div{padding:12px;border-radius:8px;background:#eff5f6;font-size:13px}
+b.value{display:block;color:var(--sea);font-size:24px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#coverage,#measure{margin-top:14px}.grid+div{margin-top:14px}code{font-size:13px;overflow-wrap:anywhere}
+@media(max-width:640px){main,header>div{padding:14px 9px}section{padding:13px}.flex label{width:100%}nav{gap:10px}}
+</style>
+<header><div><small>Princess’s Secret Slide &nbsp; / &nbsp; JP controller lab</small>
+<h1>Bidirectional route search</h1>
+<p>Start with the last movement a finish needs. Work back through the walls and meet a controller history from the slide.</p>
+<nav><a href="#search">Search</a><a href="#angles">Wall windows</a><a href="#forward">Recorded states</a><a href="#cost">Steering costs</a><a href="#validator">JP verification</a></nav>
+</div></header>
+<main>
+<section id="search"><small>01 &nbsp; Finish and limits</small>
+<h2>Where must Mario arrive?</h2>
+<div class="flex">
+<label>Endpoint<select id="goal"><option value="0">1509 · assisted box-star finish</option><option value="1">1189 · assisted exit window</option><option value="2">Control · 1190 → 1042 → 1189</option><option value="3">Control · 1220 airborne slide</option></select></label>
+<label>Charge<select id="source"><option value="all">Both sources</option><option>982</option><option>1220</option></select></label>
+<label>A history<select id="held"><option value="held">0.5× · inherited</option><option value="up">0× · released</option><option value="both">Both, separately</option></select></label>
+<label>Updates<input id="ticks" type="number" min="1" max="20" value="6"></label>
+<label>Turns at most<input id="turns" type="number" min="0" max="6" value="3"></label>
+<button id="run">Search</button></div>
+<details><summary>Target coordinates, yaw and steering allowance</summary>
+<div class="grid" id="params"></div>
+<div class="grid">
+<label>Walk edits<input type="number" id="walk" min="0" max="8" value="1"></label>
+<label>Slide edits<input type="number" id="slide" min="0" max="32" value="1"></label>
+<label>Wall padding<input type="number" id="pad" value="170" min="0" max="1000"></label>
+<label>XZ correction per move<input type="number" id="correction" value="200" min="0" max="1000"></label>
+</div>
+<label><input type="checkbox" id="techniques" checked> Include recorded movement alternatives and flag steering requests</label>
+<p>Change a field and press Search. The first three targets use deceleration. The 1220 control checks the recorded airborne slide only. The yaw interval wraps at ±32768 and may contain up to 256 integers. Walking and sliding count toward hypothetical facing changes at 2048 and 512 units per edit. These limits never grant a button or a speed. Recorded prefixes keep all their original actions.</p>
+</details>
+<aside id="targetNote">Loading the local replay archive…</aside>
+<div id="counts" class="grid"></div><div id="coverage" aria-live="polite"></div>
+<details><summary>Inspect the backward layers</summary><div id="layers"></div>
+<p>Every row adds one earlier movement. Each ordinary turn reverses the speed sign. Positive and negative counts are forward samples with a compatible speed, before the position test. Repeated histories can share samples.</p></details></section>
+<section><small>02 &nbsp; Intersections</small><h2>What lines up?</h2>
+<p class="sub">A recorded match reaches this checkpoint. A ground match still needs a JP replay. A steering request shows the missing angle on a possible wall order. Only a replay that launches at T11, breaks the box and collects its child counts as a solution.</p>
+<div id="matches"></div>
+<details open><summary>Closest recorded endpoints</summary><div id="miss"></div>
+<p>Ranking weighs horizontal distance, height, speed, facing, action and floor. Each row uses one actual history. A small gap in one column cannot compensate for a mismatch in another.</p></details>
+<button id="download">Save search results as JSON</button>
+<button id="queue">Save JP replay queue</button>
+<p class="sub">The queue includes every projected and recorded match. If there are none, it includes up to three steering requests and three nearby endpoints per A history. Each uses the selected preset’s original finish inputs, even if you change its coordinates.</p>
+</section>
+<section id="angles"><small>03 &nbsp; Backward</small><h2>Which wall can supply the final turn?</h2>
+<div class="flex"><label>Wall number<input id="wall" placeholder="All 606" inputmode="numeric"></label>
+<label>Show<select id="viable"><option value="space">Overlapping position and height</option><option value="angle">Allowed angle</option><option value="all">All walls</option></select></label></div>
+<p class="sub" id="totals"></p><div id="windows"></div>
+<p class="sub">Each row is a possible last turn followed by the displayed number of coasting updates. The speed minimum is the incoming magnitude before that turn. X, Y and Z enclose the corrected position at the end of its update. They depend on the padding and correction limits. A collision still has to occur on the correct quarter.</p></section>
+<section id="forward"><small>04 &nbsp; Forward</small><h2>Where did the controller actually go?</h2>
+<label>Filter recorded actions, walls or floors<input id="find" placeholder="Try wall 1190, floor 1509 or butt slide air"></label>
+<div id="observed"></div><p class="sub">Observed ranges summarize repeated samples. Inspect a single trace for combinations that really occurred.</p>
+<div class="flex"><label>Full JP history<select id="route"></select></label><button id="pads">Save controller inputs</button></div>
+<div id="history"></div></section>
+<section id="cost"><small>05 &nbsp; Movement techniques</small><h2>What did a turn cost?</h2>
+<p class="sub">Pick a saved checkpoint. Every alternative starts from that same controller history. The last two columns separate signed forward speed from loss of speed magnitude. A negative loss means Mario gained speed.</p>
+<div id="compare" class="scroll"></div><h3>Inspect an individual test</h3>
+<div class="flex"><label>Controller checkpoint<select id="window"></select></label><label>Input sequence<select id="edge"></select></label></div>
+<aside id="delta"></aside><div id="measure"></div>
+<details><summary>Compare all alternatives here</summary><div id="menu"></div></details>
+<h3>Can the chosen steering budget cover a wall order?</h3>
+<div class="flex"><label>Starting yaw<input type="number" id="from" value="-6647"></label><label>Wall order<input id="order" value="1042 1189"></label><button id="bound">Check allowance</button></div>
+<aside id="allow"></aside>
+<p class="sub">Each reflection reverses a yaw difference without enlarging its magnitude. A shortfall rules out that order under the selected edits. Passing still requires an executable action, suitable speed and an actual hit. A positive high-speed walk on a flat floor caps speed at 48. A kick can preserve direction and defer the turn to a later walk.</p></section>
+<section id="validator"><small>06 &nbsp; Original batch</small><h2>What did the JP replays verify?</h2>
+<div id="tests"></div>
+<p class="sub">This saved batch does not change when you run a new search. Positive controls recover known movements. The other groups check candidate or diagnostic approaches with original inputs and 30 alternatives. The opening uses Kieran’s recording from a prepared castle approach, then only controller inputs in PSS. Credit to nim for T11.</p>
+</section></main>
+<script type="application/json" id="archive">@@FORWARD@@</script>
+<script>
+@@KERNEL@@
+const model=@@MODEL@@, bank=JSON.parse(document.getElementById("archive").textContent), results=@@RESULTS@@;
+const join=makeJoin(model,bank,makeGround),goals=[...join.goals(),join.slideGoal()];
+const el=id=>document.getElementById(id),number=id=>Number(el(id).value);
+const fmt=v=>Number.isInteger(v)?String(v):v.toFixed(3);
+const opts=(list,what)=>list.map((x,i)=>'<option value="'+i+'">'+what(x)+'</option>').join("");
+const table=(id,cols,rows)=>{
+ el(id).innerHTML=rows.length?'<div class="scroll"><table><thead><tr>'+cols.split("|").map(c=>'<th>'+c+'</th>').join("")+'</tr></thead><tbody>'+rows.map(a=>'<tr>'+a.map(v=>'<td>'+v+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>':'<p class="sub">No rows in this selection.</p>';
+};
+const span=([a,b])=>a===b?fmt(a):fmt(a)+' … '+fmt(b);
+const intervals=list=>list.map(span).join(", ")||'Glance';
+const stats=(id,items)=>el(id).innerHTML=items.map(([k,v])=>'<div><b class="value">'+v.toLocaleString("en-US")+'</b>'+k+'</div>').join("");
+const save=(name,data)=>{
+ const a=document.createElement("a");a.download=name+".json";a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+const fields={x:"X",y:"Y",z:"Z",floor:"Floor",speed:"Signed speed",lo:"Yaw from",hi:"Yaw through",xz_tol:"XZ radius",y_tol:"Y tolerance",speed_tol:"Speed tolerance"};
+el("params").innerHTML=Object.entries(fields).map(([id,title])=>'<label>'+title+'<input type="number" step="any" id="'+id+'"></label>').join("");
+let report,selected,active;
+function preset(){
+ const t=goals[number("goal")];
+ for(const k of Object.keys(fields))el(k).value=k==="lo"?t.yaw[0]:k==="hi"?t.yaw[1]:t[k];
+ el("turns").value=t.action==="decelerating"?(t.id==="control"?2:3):0;
+ el("ticks").value=t.action==="decelerating"?6:4;
+ el("source").value=t.action==="decelerating"?"all":"1220";
+}
+function options(){
+ const target={...goals[number("goal")]};
+ for(const k of Object.keys(fields))if(k!=="lo"&&k!=="hi")target[k]=number(k);
+ target.yaw=[number("lo"),number("hi")];
+ return {target,ticks:number("ticks"),maxTurns:number("turns"),held:el("held").value,source:el("source").value,
+ walk:number("walk"),slide:number("slide"),pad:number("pad"),correction:number("correction"),techniques:el("techniques").checked};
+}
+function windows(){
+ const v=el("viable").value,w=el("wall").value.trim(),cat=report.catalog;
+ const list=cat.filter(x=>(!w||String(x.id).includes(w))&&(v==="all"||v==="angle"&&x.enter.length||x.windows.length));
+ if(!cat.length){el("totals").textContent="The airborne target uses actual controller branches. Ordinary wall deceleration does not end in this action.";el("windows").innerHTML="";return;}
+ el("totals").textContent=cat.filter(x=>x.enter.length).length+" of 606 admit the angle. "+cat.filter(x=>x.windows.length).length+" also overlap after the position and height checks. Showing "+list.length+" walls.";
+ table("windows","Wall|Normal|Incoming yaw|Coasts|Before turn|Min |X|Y|Z",list.flatMap(x=>(x.windows.length?x.windows:[null]).map(a=>
+ [x.id,x.normal,intervals(x.enter),...(a?[a.delay,fmt(a.speed),fmt(a.minAbs),...[0,2,4].map(i=>span(a.box.slice(i,i+2)))]:["—","—","—","—","—","—"])])));
+}
+function observed(){
+ const key=el("find").value.trim().toLowerCase();
+ table("observed","Surface|Action|Source|A|Samples|Speed range|Observed yaw|X|Y|Z|Example",report.observed.filter(a=>(a.where+" "+a.action).includes(key)).map(a=>
+ [a.where,a.action,a.source,a.held?"Held":"Up",a.count,span([a.lo[3],a.hi[3]]),intervals(a.yaw),...[0,1,2].map(j=>span([a.lo[j],a.hi[j]])),a.example]));
+}
+function history(){
+ const r=selected[number("route")];
+ if(!r){el("history").textContent="No controller histories in this selection.";return;}
+ table("history","Sample|Buttons · X · Y|Action|Floor|Turn|Pushes|Signed speed|Facing|X|Y|Z|VX|VY|VZ|Request / first",r.rows.map(p=>
+ [p.sample,p.pad.join(" · "),p.action,p.floor,p.turn||"—",p.pushes.join(" "),fmt(p.speed),p.yaw,...[p.x,p.y,p.z,p.vx,p.vy,p.vz].map(fmt),+p.request+" / "+(+p.first)]));
+}
+function sequence(){
+ if(!active.length)return;
+ const [r,s]=active[number("window")],k=number("edge"),b=s.branches[k];
+ const rows=join.edges(r,s,k);
+ el("delta").textContent="Yaw change "+b.delta.dyaw+" · speed loss "+fmt(b.delta.loss)+" · XZ travel between endpoints "+fmt(Math.hypot(b.delta.dx,b.delta.dz));
+ table("measure","Sample|Buttons · X · Y|Action|Floor|Facing|Yaw change|Travel heading|XZ moved|Pushes|Speed|Loss",rows.map(x=>[x.sample,x.pad.join(" · "),x.action,x.floor,x.facing,x.yaw,x.heading??"—",fmt(x.travel),x.pushes.join(" "),fmt(x.speed),fmt(x.cost)]));
+}
+function chooseWindow(){
+ for(const id of ["edge","delta","measure","menu"])el(id).innerHTML="";
+ if(!active.length){el("delta").textContent="No recorded alternatives in this selection.";return;}
+ const [,s]=active[number("window")];
+ const label=a=>a.family+" · "+a.direction;
+ el("edge").innerHTML=opts(s.branches,label);
+ const left=s.branches.findIndex(b=>b.family==="Sustained stick"&&b.pads[0][1]===-120);
+ el("edge").value=Math.max(0,left);
+ table("menu","Technique|Action at end|Yaw change|XZ distance|Final speed|Loss",s.branches.map(b=>
+ [label(b),b.rows.at(-1)?.action||"Exit",b.delta.dyaw,fmt(Math.hypot(b.delta.dx,b.delta.dz)),fmt(b.rows.at(-1)?.speed??0),fmt(b.delta.loss)]));
+ sequence();
+}
+function bound(){
+ if(report.target.action!=="decelerating"){el("allow").textContent="This control uses measured airborne steering. Select a ground target to test the ordinary wall-turn allowance.";return;}
+ const ids=el("order").value.trim().split(/[ ,→]+/).filter(Boolean).map(Number),h=number("from");
+ if(!Number.isInteger(h)||ids.some(i=>!model.rows[i])){el("allow").textContent="Use a signed integer yaw and valid PSS wall numbers.";return;}
+ const b=join.allowance(h,ids,report.target),n=number("walk")*2048+number("slide")*512;
+ el("allow").textContent="At least "+b.gap+" yaw units needed. Budget "+n+". "+(b.gap>n?"Short by "+(b.gap-n)+".":"Within the angular budget.")+" A single type of edit would need at least "+b.walk+" walk or "+b.slide+" slide adjustments.";
+}
+function render(){
+ const q=options();report=join.query(q);
+ const s=report.stats,t=q.target;
+ el("targetNote").textContent=t.action+" · Floor "+t.floor+" at ("+[t.x,t.y,t.z].map(fmt).join(", ")+"), speed "+t.speed.toFixed(6)+", facing "+span(t.yaw)+". "+(t.id==="control"?"Replay control only.":"The original finish used a supplied setup with A held. A new combination still needs replay.");
+ stats("counts",[["Controller histories",s.routes],["Alternative sequences",s.branches],["Reverse nodes",s.reverse],["Ground matches",s.staticMatches],["Recorded matches",s.measured]]);
+ el("coverage").className=s.limited?"warn":"sub";
+ el("coverage").textContent=(s.limited?"Work limit reached. This search is incomplete. ":"Finished within the selected limits. ")+s.boxMatches.toLocaleString()+" position and speed matches, "+s.angleMatches.toLocaleString()+" also matched yaw. "+s.beyondLog+" projections extend beyond the recording.";
+ table("layers","Moves back|Reverse states|Min speed magnitude|Forward +|Forward −|Yaw & box|Ground",report.layer.map(l=>[l.steps,l.nodes,l.speed.toFixed(6),l.positive,l.negative,l.joins,l.projections]));
+ const rows=[...report.measured,...report.hits,...report.budget];
+ table("matches","Evidence|Route|Branch|Start|Steps|Wall order|Start speed|Start yaw|Required yaw|Missing yaw|On tape",rows.map(r=>
+ [r.method,r.route,r.branch?.family||"Base",r.sample,r.steps,r.walls.join(" → ")||"—",fmt(r.start.speed),r.start.yaw,r.reverseYaw?intervals(r.reverseYaw):"—",r.deficit??0,r.kind==="measured"?"Yes":r.match===true?"Yes":r.match===false?"No":"—"]));
+ table("miss","Route|Branch|End|Action|Floor|Speed|Facing|XZ gap|Y gap|Speed gap|Yaw gap",report.closest.slice(0,80).map(r=>
+ [r.route,r.branch?.family||"Base",r.end.sample,r.end.action,r.end.floor,fmt(r.end.speed),r.end.yaw,fmt(r.gap.xz),fmt(r.gap.y),fmt(r.gap.speed),r.gap.angle]));
+ selected=bank.routes.filter(r=>(q.held==="both"||r.held===(q.held==="held"))&&(q.source==="all"||r.source===q.source));
+ active=selected.flatMap(r=>r.transitions.map(s=>[r,s]));
+ el("window").innerHTML=opts(active,([r,s])=>r.id+" · "+s.sample);
+ el("window").value=Math.max(0,active.findIndex(([r])=>r.id.startsWith("arch-slide")));
+ el("route").innerHTML=opts(selected,r=>r.id);
+ el("route").value=Math.max(0,selected.findIndex(r=>r.id.startsWith(t.id==="control"?"stick-42":t.id==="exit1189"?"exit-20945":"direct-14485")));
+ windows();observed();history();chooseWindow();bound();
+}
+function start(){
+ el("run").disabled=true;el("coverage").textContent="Checking wall orders…";
+ setTimeout(()=>{try{render();}catch(err){el("coverage").textContent=err.message;el("coverage").className="warn";}finally{el("run").disabled=false;}},10);
+}
+el("run").onclick=start;el("goal").onchange=()=>{preset();start()};
+el("wall").oninput=el("viable").onchange=windows;el("find").oninput=observed;
+el("route").onchange=history;el("window").onchange=chooseWindow;el("edge").onchange=sequence;
+el("bound").onclick=bound;el("download").onclick=()=>save("search-"+report.target.id,report);
+function queue(){
+ const jobs=new Map();
+ function add(a){
+   const {id,route,sample,steps,walls,target,branch}=a;
+   const kind=target.id==="control"?"control":a.kind==="measured"?"join":a.kind;
+   if(!jobs.has(id))jobs.set(id,{id,route,sample,steps,walls,target,branch,kind});
+ }
+ [...report.hits,...report.measured].forEach(add);
+ if(!jobs.size)for(const h of [true,false])for(const group of [report.budget,report.closest])
+   group.filter(c=>c.held===h).slice(0,3).forEach(add);
+ return {schema:1,candidates:[...jobs.values()]};
+}
+el("queue").onclick=()=>save("candidates",queue());
+el("pads").onclick=()=>{const r=selected[number("route")];if(r)save(r.id,{opening:bank.openings[r.opening],route:r});};
+if(results)table("tests","Role and A history|Starts|Attempts|State matches|Order and state|T11 launch|Box star",Object.entries(results.groups).map(([k,r])=>[k,r.candidates,r.attempts,r.matched,r.joined,r.launch||0,r.box_star]));
+else el("tests").textContent="Run the JP validator, then rebuild with --report.";
+const examples=bank.routes.filter(r=>r.held&&["arch-slide-held","arch-brake-held","lip-984-held","corner-1787-held"].includes(r.id));
+table("compare","A held · stick (−120, 0)|First poll|Action at end|Yaw change|Final speed|Loss",examples.map(r=>{
+ const s=r.transitions[0],e=s.branches.find(b=>b.family==="Sustained stick"&&b.pads[0][1]===-120);
+ return [r.id,s.sample,e.rows.at(-1).action,e.delta.dyaw,fmt(e.rows.at(-1).speed),fmt(e.delta.loss)];
+}));
+preset();start();
+</script></html>

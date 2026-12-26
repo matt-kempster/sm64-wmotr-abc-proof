@@ -152,3 +152,4 @@ function makeGround(mesh, rows, sines) {
     return wall;
   };
 }
+if(typeof module!=="undefined"&&module.exports)module.exports=makeGround;
