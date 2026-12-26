@@ -78,7 +78,8 @@ Proof. intros lp bm Xs m (_ & _ & _ & Hf & _). exact (surf_apart_ffw lp bm Xs m 
    other global is off the frame's regions by FfWorld's design B
    (AnimWorld.tab_apart_global). *)
 Definition core_ids : list ident :=
-  part_ids ++ [mario._gMarioAnimsBuf; game_init._gMarioAnims; level_update._gMarioStates].
+  part_ids ++ [mario._gMarioAnimsBuf; game_init._gMarioAnims; level_update._gMarioStates]
+    ++ wptr_ids.   (* the pointers pool_w reads (FfWorld, 2026-12-25) *)
 
 (* a list avoids another, decided *)
 Lemma avoid_of : forall (Xs ys : list ident),
