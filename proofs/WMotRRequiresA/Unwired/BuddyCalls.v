@@ -259,6 +259,7 @@ Proof.
   constructor; try (split; assumption); try assumption.
   - eapply fr_trans; [ exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | ]. eapply fr_impl; [ | exact Fr ]. intros bl z _. exact (I bl z).
   - eapply bud_eq; [ | exact (s_bud _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]. intros ch d _. apply (fr_load F m m' ch _ _ Fr V). intros i _. exact (N i).
+  - eapply plc_eq; [ | exact (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]. intros ch d _. apply (fr_load F m m' ch _ _ Fr V). intros i _. exact (N i).
 Qed.
 (* a store in the global bx, one of the camera's two cells *)
 Lemma cells_ne : bob <> brc /\ bob <> pool /\ brc <> pool /\ bob <> bms /\ brc <> bms.
