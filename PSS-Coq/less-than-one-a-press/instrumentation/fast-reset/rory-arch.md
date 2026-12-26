@@ -41,4 +41,21 @@ The (0, 120) branch ends at (1429.005, −1828.662, −1694.741), already west o
 
 At each of 2099–2103 the replay tries 65 B releases and the 30 standard movement alternatives. The last poll admits 23 airborne releases of 65. The other four each admit 22. After five polls the 30 alternatives starting on 2103 give 17 freefalls, five dives, five airborne butt slides and three grounded butt slides per A history. These are finite tests.
 
+## Two flights from the arch
+
+**At 2090, Mario can fly to the finish room.** Follow the input list above only through 2089. Press B with (67, 100) on 2090 to launch at +271.127411. In [the flight replay](rory_arch_flight.py), aim 9216 yaw units relative to facing for eight inputs, then 14336 through update 40. Aim 16384 until the yaw turns positive, then along Mario’s facing through update 69. The script recalculates raw sticks for camera motion and replays the identical stick sequence with A up.
+
+| Poll | A held from entry | A up throughout |
+| --- | --- | --- |
+| 2130 | Rebound on 1585 at +234.206528, yaw −5642 | Same |
+| 2131 | Vertical speed +33.5 | Vertical speed +9.375 |
+| Highest clearance after the rebound | 449.839355 | 183.845215 |
+| Return to ground | 2159, floor 1785 at +220.565536 | 2149, floor 1585 at +219.056412 |
+
+That difference comes after both versions get a rebound at +37.5. The A-held flight lands in the room at (−6631.365, −4587, 4792.488). Mario never gets the more than 500 units of clearance needed to re-enter freefall in time for a ground pound. With centered inputs after 2159 he hits wall 1637 four updates later.
+
+**At 2100, Mario can get height at the expense of direction.** Use B with (0, 120), then aim 13312 relative to facing through air update 27 and 16384 thereafter. On 2127 Mario rebounds on the raised platform 1394 at +248.535156. He enters freefall over 982 at +243.121307 on 2131. The gap with A held is 947.741 but the facing is −9822. He crosses westward along Z −1828 on the wrong side of walls 764, 765 and 766.
+
+For each flight and each A history the replay also checks the 30 movement alternatives at six points around the bounce and transition, following each for eight updates. No box, star spawn or pickup in those windows. Use `--csv` with an output file to record the exact controls and frame states from B onward.
+
 From the workspace run the JP Wafel Python with `-B`, [rory_arch.py](rory_arch.py) and `build/pss-tyler/into1044/fast44.m64`. The prepared castle approach is outside the in-level claim. No PSS state or heading is supplied.
