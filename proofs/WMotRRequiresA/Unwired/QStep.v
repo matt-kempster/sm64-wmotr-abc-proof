@@ -97,6 +97,18 @@ Proof using Hcm.
   eapply lv_arr with (P := fun b o => b = bm /\ o = Ptrofs.repr 60) in H; [ destruct H as (b & o & -> & -> & ->); reflexivity | reflexivity | exact I | ].
   intros b o bf K. destruct (ms_lv ge Hcm e bm MS._m _ _ _ _ _ _ _ _ 60 F T K) as (-> & -> & ->). auto.
 Qed.
+Lemma cp_args : forall e le mk vargs nb, e ! MS._nextPos = Some (nb, tarray tfloat 3) -> le ! MS._m = Some (Vptr bm (Ptrofs.repr 0)) ->
+  eval_exprlist ge e le mk [Efield (Ederef (Etempvar MS._m (tptr (Tstruct MS._MarioState noattr))) (Tstruct MS._MarioState noattr)) MS._pos (tarray tfloat 3);
+     Evar MS._nextPos (tarray tfloat 3)] [tptr tfloat; tptr tfloat] vargs -> vargs = [Vptr bm (Ptrofs.repr 60); Vptr nb (Ptrofs.repr 0)].
+Proof using Hcm.
+  intros e le mk vargs nb En T H. inv H. match goal with K : eval_exprlist _ _ _ _ [_] _ _ |- _ => inv K end.
+  match goal with K : eval_exprlist _ _ _ _ [] _ _ |- _ => inv K end.
+  match goal with K : eval_expr _ _ _ _ (Efield _ _ _) _ |- _ => apply (pos_arg _ _ _ _ T) in K; subst end.
+  match goal with K : eval_expr _ _ _ _ (Evar _ _) _ |- _ => eapply lv_arr with (P := fun b o => b = nb /\ o = Ptrofs.repr 0) in K;
+    [ destruct K as (b & o & -> & -> & ->) | reflexivity | exact I | ] end.
+  - repeat match goal with K : sem_cast (Vptr ?b ?o) _ _ _ = Some ?v |- _ => change (Some (Vptr b o) = Some v) in K; injection K as <- end. reflexivity.
+  - intros b o bf K. inv K; [ | congruence ]. split; [ reflexivity | ]. split; [ congruence | reflexivity ].
+Qed.
 Ltac gt d := eapply (get_g ge _ bm MS._m _ d); [ intros ? ? ? ? ? ?; eapply (ms_lv ge Hcm _ bm MS._m); [ vm_compute; reflexivity | assumption ] | exact I | reflexivity | lia | clo; reflexivity | ].
 Ltac gte d0 i := eapply (get_g ge _ bm MS._m _ (d0 + 4 * i)); [ intros ? ? ? ? ? ?; eapply (el_lv ge Hcm _ bm MS._m); [ vm_compute; reflexivity | lia | lia | assumption ] | exact I | reflexivity | lia | clo; reflexivity | ].
 Ltac pt d := eapply (put_g ge Hcenv _ bm MS._m _ d); [ intros ? ? ? ? ? ?; eapply (ms_lv ge Hcm _ bm MS._m); [ vm_compute; reflexivity | assumption ] | reflexivity | lia | clo; reflexivity | ].
@@ -285,7 +297,24 @@ Proof using All.
   clear S5 Lx Ly Lz Lv La Ix Iy Iz St. assert (Eg : e ! MS._vec3f_copy = None) by reflexivity. unfold e in MF. clearbody e.
   stp. pt 96. evs. intros m6 S6. carry S6.
   repeat q1; try fin Post MF m5.
-  eapply wp_call_ev; [ exact Eg | ]. intros le vargs Ag Ev vr7 m7 Cv. 
-  match goal with |- ?G => idtac "=====GG" G end.
-Abort.
+  eapply wp_call_ev; [ exact Eg | ]. intros le vargs Ag Ev vr7 m7 (b7 & fd & t7 & Sb & Fb7 & EV).
+  rewrite (res_f _ _ (p_cp PI) _ _ Sb Fb7) in EV. clear b7 fd Sb Fb7.
+  match type of Ag with agree ?L _ => assert (Tm : le ! MS._m = Some (Vptr bm (Ptrofs.repr 0))) by (apply Ag; reflexivity) end.
+  apply (cp_args _ _ _ _ _ En Tm) in Ev. subst vargs. clear Ag Tm.
+  assert (Vm6 : Mem.valid_block m6 bm) by (eapply load_valid; eassumption).
+  eapply (cp_run ge HC Hcenv m6 bm nb 60 0 x y1 z) in EV as (F7 & D0 & D4 & D8); [ | lia | lia | exact Vm6 | exact Nb' | assumption .. ].
+  assert (F56 : fr FQ m5 m7).
+  { eapply fr_trans; [ eapply fr_store; [ exact S6 | ] | eapply fr_impl; [ | exact F7 ] ].
+    - cbn [size_chunk]. intros i Hi. left. split; [ reflexivity | lia ].
+    - intros b i _ (-> & Hi). left. split; [ reflexivity | lia ]. }
+  match goal with K : Mem.load Mfloat32 m6 bm 76 = _ |- _ => assert (Dv : Mem.load Mfloat32 m7 bm 76 = Some (Vsingle v)) by
+    (eapply fr_keep; [ exact F7 | exact K | intros i Hi (_ & R); cbn [size_chunk] in Hi; lia ]) end.
+  change (60 + 4) with 64 in D4. change (60 + 8) with 68 in D8.
+  repeat match goal with K : Mem.load _ ?mm _ _ = _ |- _ => lazymatch mm with m7 => fail | _ => clear K end end.
+  clear S6 F7 Vm6.
+  assert (MF7 := fun mf mk Hf (Fk : fr FQ m7 mk) => MF mf mk Hf (fr_trans _ _ _ _ F56 Fk)). clear MF F56.
+  repeat q1.
+  let vt := fresh "vt" in let Et := fresh "Et" in intros vt Et; change (Some (Vint Int.zero) = Some vt) in Et; injection Et as <-.
+  repeat q1. fin Post MF7 m7.
+Qed.
 End Q.
