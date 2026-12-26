@@ -1,8 +1,10 @@
 (* ====================================================================== *)
 (* MvRow (GOAL 2): the moving cases proved by a walk (MvRun), taken out   *)
 (* of MovSplit.mov_case_rows.  KbRow.kb_rowT turns the walk's kfinalV      *)
-(* into the case's row; what is left is mov_rest_rows: one assumed row per *)
-(* case not on mov_done.                                                  *)
+(* into the case's row.  EVERY case is proved (mov_case_rows_all), none    *)
+(* assumed.  act_freefall_land (2026-12-25) reads its actions from the     *)
+(* writable table sFreefallLandAction: lvl_w's TABS pins it, LandSim turns *)
+(* the run into one of LandTab.fl_fn, and MvFl walks that.                 *)
 (* ====================================================================== *)
 
 From Coq Require Import List ZArith.
@@ -10,7 +12,8 @@ From compcert Require Import Coqlib Maps AST Integers Values Memory Globalenvs C
 From SM64.Generated Require mario_actions_moving level_update.
 From SM64.Proofs Require Import MarioModel.LinkedTwelve MarioModel.OsDmaFloor HeightInvariant HeightMoveCatalog.
 From SM64.Proofs Require Import RealFrameLinked AirborneSurface Interp.SymExec2.
-From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirRun FfRun KbRun KbRow MovSplit MvRun MvJoin MvSk MvDs MvBr MvTa MvSl MvWk MvKa MvKb.
+From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirRun FfRun KbRun KbRow MovSplit MvRun MvJoin MvSk MvDs MvBr MvTa MvSl MvWk MvKa MvKb
+  Tabs LandTab LandSim MvQs MvFl.
 Import ListNotations.
 
 Module MOV := mario_actions_moving.
@@ -97,6 +100,19 @@ Lemma dm_ground_bonk : dm MOV._act_ground_bonk MOV.f_act_ground_bonk. Proof. vm_
 Lemma w_ground_bonk : mv_walkX (Some mvkbH) tmpcx false mergeS 132198 MOV.f_act_ground_bonk = true.
 Proof. exact (mv_walks_in _ mvkb_check12 _ _ _ _ (nth_error_In mvkb_list 2 eq_refl)). Qed.
 
+Lemma lab_fl : lab 67110001 MOV._act_freefall_land = true. Proof. vm_compute. reflexivity. Qed.
+Lemma dm_fl : dm MOV._act_freefall_land MOV.f_act_freefall_land. Proof. vm_compute. reflexivity. Qed.
+Lemma dm_sja : dm MOV._set_jumping_action MOV.f_set_jumping_action. Proof. vm_compute. reflexivity. Qed.
+(* the live cases are the proved ones and act_freefall_land *)
+Lemma mov_all_b : forallb (fun x => existsb (Pos.eqb (snd x)) (MOV._act_freefall_land :: mov_done)) mov_case_list = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma mov_all : forall n f, In (n, f) mov_case_list -> f <> MOV._act_freefall_land -> In f mov_done.
+Proof.
+  intros n f H N. pose proof (proj1 (forallb_forall _ _) mov_all_b _ H) as X.
+  apply existsb_exists in X as (y & I & E). apply Pos.eqb_eq in E. cbn [snd] in E. subst y.
+  destruct I as [E | I]; [congruence | exact I].
+Qed.
+
 Section MVCASES.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -139,9 +155,24 @@ Proof.
            (or_introl Hsb) m t m' vr c Vm Hfw Hc Hb Hact Hfr Hev)).
 Qed.
 
-(* what stays assumed *)
-Definition mov_rest_rows : Prop :=
-  forall n f, In (n, f) mov_case_list -> ~ In f mov_done -> mov_case_row lp bm MWF n f.
+(* act_freefall_land *)
+Lemma fl_case_row : mov_case_row lp bm MWF 67110001 MOV._act_freefall_land.
+Proof.
+  intros fd v Hr.
+  pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_mov lp H12) dm_fl Hr) as ->.
+  intros m t m' vr c Hok Hfw (-> & Hact & Hfr) Hok' Hc Hb Hev.
+  destruct Hok as (Vm & _).
+  pose proof (lvl_w_tabs _ _ (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hfw)))))))) as T.
+  destruct (tini_lp lp H12 MOV._sFreefallLandAction (proj1 (tini_in _ _ (or_introl eq_refl)))) as (tv & Hd & _).
+  apply Genv.find_def_symbol in Hd as (bt & Hbt & _).
+  destruct (SymbolicLinking.linkorder_resolves_funct lp _ _ _ (linked12_LO_mov lp H12) dm_sja) as (bj & Hbj & _).
+  pose proof (fl_run lp H12 bm Hbm bt bj Hbt Hbj m t m' vr T Hev) as Hev'.
+  exact (kb_reshape _ _ _ _ (kb_rowT lp H12 bm Hbm _ _ _ (incl_refl _) tmpcx false tm_start False
+           (mq_kfinal lp H12 Hdma Hsq Hsqf 67110001 fl_fn fl_check12
+              ltac:(intros st; unfold mode_of_action, roll_prep; vm_compute; reflexivity)
+              ltac:(vm_compute; discriminate))
+           (or_introl ltac:(vm_compute; reflexivity)) m t m' vr c Vm Hfw Hc Hb Hact Hfr Hev')).
+Qed.
 
 (* one proved case: its label, its body, its walk *)
 Local Ltac mvcase L D W :=
@@ -152,9 +183,11 @@ Local Ltac mvcase L D W :=
     | intros st; unfold mode_of_action, roll_prep; vm_compute; reflexivity
     | vm_compute; discriminate | vm_compute; reflexivity ].
 
-Theorem mov_case_rows_rest : mov_rest_rows -> mov_case_rows lp bm MWF.
+Theorem mov_case_rows_all : mov_case_rows lp bm MWF.
 Proof.
-  intros Hrest n f Hin.
+  intros n f Hin.
+  destruct (Pos.eq_dec f MOV._act_freefall_land) as [-> | N0];
+    [rewrite (lab_ok _ _ lab_fl n Hin); exact fl_case_row |].
   destruct (Pos.eq_dec f MOV._act_slide_kick_slide) as [-> | N1]; [mvcase lab_sks dm_sks skscheck12 |].
   destruct (Pos.eq_dec f MOV._act_dive_slide) as [-> | N2]; [mvcase lab_ds dm_ds dscheck12 |].
   destruct (Pos.eq_dec f MOV._act_braking) as [-> | N3]; [mvcase lab_br dm_br brcheck12 |].
@@ -172,6 +205,6 @@ Proof.
   destruct (Pos.eq_dec f MOV._act_backward_ground_kb) as [-> | M10]; [mvcase lab_backward_ground_kb dm_backward_ground_kb w_backward_ground_kb |].
   destruct (Pos.eq_dec f MOV._act_forward_ground_kb) as [-> | M11]; [mvcase lab_forward_ground_kb dm_forward_ground_kb w_forward_ground_kb |].
   destruct (Pos.eq_dec f MOV._act_ground_bonk) as [-> | M12]; [mvcase lab_ground_bonk dm_ground_bonk w_ground_bonk |].
-  apply (Hrest n f Hin). unfold mov_done. cbn [In]. intuition congruence.
+  exfalso. pose proof (mov_all n f Hin N0) as I. unfold mov_done in I. cbn [In] in I. intuition congruence.
 Qed.
 End MVCASES.
