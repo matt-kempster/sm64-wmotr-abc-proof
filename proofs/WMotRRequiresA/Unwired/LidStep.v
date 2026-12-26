@@ -232,7 +232,7 @@ Definition tailc (a p t : Z) : Z * Z * Z := if a =? p then (a, p, if t <? 107374
 (* the lid's whole update: the script from its first word (l_off = 0) also
    runs init_run, which removes the lid when the cannon is unlocked *)
 Definition upd1 (u : bool) (l l' : lid) : Prop :=
-  l_k l' = l_k l /\
+  l_k l' = l_k l /\ l_off l' = 32 /\
   match (if (l_off l =? 0) && u then None else lid_next u (l_a l) (l_t l)) with
   | Some a' => live l' = live l /\ (l_a l', l_p l', l_t l') = tailc a' (l_p l) (l_t l)
   | None => live l' = false /\ l_a l' = 3
@@ -249,7 +249,7 @@ Proof. intros a p t H. unfold tailc, tail. replace (t <? 1073741823) with true b
 
 Theorem lid_step_ok : forall v l l', lid_ok v l = true -> live l = true -> upd1 (v_unl v) l l' -> lid_ok v l' = true.
 Proof.
-  intros v l l' H Lv (_ & U). unfold lid_ok in *. destruct (v_unl v) eqn:Un.
+  intros v l l' H Lv (_ & _ & U). unfold lid_ok in *. destruct (v_unl v) eqn:Un.
   - (* unlocked *)
     apply orb_prop in H as [H | H]; [ apply orb_prop in H as [H | H] | ].
     + unfold d0 in H. apply andb_prop in H as (H & B). repeat (apply andb_prop in H as (H & _)).
@@ -281,7 +281,10 @@ Theorem holdv_step : forall v l l', holdv v = true -> In l (v_lids v) -> live l 
   holdv (put v l') = true.
 Proof.
   intros v l l' H Hin Lv U. pose proof (lid_step_ok v l l' (holdv_lid v l H Hin) Lv U) as K.
-  unfold holdv in *. apply andb_prop in H as (H & Hl). apply andb_true_intro. split; [ exact H | ].
+  unfold holdv in *. apply andb_prop in H as (H & Hl). apply andb_prop in H as (H & Ha).
+  apply andb_true_intro. split; [ apply andb_true_intro; split; [ exact H | ] | ].
+  { cbn [put v_lids]. rewrite forallb_forall in *. intros x Hx. apply in_map_iff in Hx as (y & <- & Hy).
+    destruct (l_k y =? l_k l'); [ | exact (Ha y Hy) ]. destruct U as (_ & O & _). unfold at_start. rewrite O. reflexivity. }
   cbn [put v_lids]. rewrite forallb_forall in *. intros x Hx. apply in_map_iff in Hx as (y & <- & Hy).
   destruct (l_k y =? l_k l'); [ exact K | exact (Hl y Hy) ].
 Qed.

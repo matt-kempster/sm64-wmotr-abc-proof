@@ -25,12 +25,12 @@ Local Open Scope opt_scope.
 
 Local Opaque CM.load.
 (* ---- 1. pure parts ---- *)
-Lemma upd1_loop : forall u l l1 l2, l_off l <> 0 -> l_k l1 = l_k l -> l_k l2 = l_k l1 ->
+Lemma upd1_loop : forall u l l1 l2, l_off l2 = 32 -> l_off l <> 0 -> l_k l1 = l_k l -> l_k l2 = l_k l1 ->
   l_p l1 = l_p l -> l_t l1 = l_t l -> live l2 = live l1 -> (l_a l2, l_p l2, l_t l2) = tailc (l_a l1) (l_p l1) (l_t l1) ->
   match lid_next u (l_a l) (l_t l) with Some a' => live l1 = live l /\ l_a l1 = a' | None => live l1 = false /\ l_a l1 = 3 end ->
   upd1 u l l2.
 Proof.
-  intros u l l1 l2 O K1 K2 P T V E H. split; [ congruence | ].
+  intros u l l1 l2 O2 O K1 K2 P T V E H. split; [ congruence | split; [ exact O2 | ] ].
   replace (l_off l =? 0) with false by (symmetry; apply Z.eqb_neq; exact O). cbn [andb].
   destruct (lid_next u (l_a l) (l_t l)) as [a'|]; destruct H as (H1 & H2).
   - split; [ congruence | ]. rewrite E, P, T, H2. reflexivity.
@@ -38,10 +38,10 @@ Proof.
 Qed.
 (* from the script's first word, unlocked: init removes the lid, the loop
    finds action 3 and does nothing *)
-Lemma upd1_init : forall l l1 l2, l_off l = 0 -> l_k l1 = l_k l -> l_k l2 = l_k l1 -> live l1 = false -> l_a l1 = 3 ->
+Lemma upd1_init : forall l l1 l2, l_off l2 = 32 -> l_off l = 0 -> l_k l1 = l_k l -> l_k l2 = l_k l1 -> live l1 = false -> l_a l1 = 3 ->
   live l2 = live l1 -> (l_a l2, l_p l2, l_t l2) = tailc (l_a l1) (l_p l1) (l_t l1) -> upd1 true l l2.
 Proof.
-  intros l l1 l2 O K1 K2 V A V2 E. split; [ congruence | ]. rewrite O. cbn [Z.eqb andb]. split; [ congruence | ].
+  intros l l1 l2 O2 O K1 K2 V A V2 E. split; [ congruence | split; [ exact O2 | ] ]. rewrite O. cbn [Z.eqb andb]. split; [ congruence | ].
   rewrite A in E. unfold tailc in E. destruct (3 =? l_p l1); injection E as -> _ _; reflexivity.
 Qed.
 Lemma lid_clk : forall v l, lid_ok v l = true -> live l = true -> exists c, clk (l_a l) (l_p l) (l_t l) = Some c.

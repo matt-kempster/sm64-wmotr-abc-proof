@@ -226,11 +226,16 @@ Definition lid_ok (v : view) (l : lid) : bool :=
   if v_unl v then d0 v l || gone l && box v || d2 v l
   else live l && (l_a l =? 0) && (l_p l =? 0).
 
+(* an update starts at the script's first word, or at its loop's body (word
+   8): never on the way there *)
+Definition at_start (l : lid) : bool := (l_off l =? 0) || (l_off l =? 32).
+
 Definition holdv (v : view) : bool :=
   implb (v_cut v =? 0) ((v_ctm v =? 0) && (v_shot v =? 0))
   && implb (Z.testbit (v_time v) T_REQ) (isin (v_act v) STOPA || isin (v_cut v) STOPC)
   && (Z.of_nat (length (v_buds v)) <=? 1)
   && forallb (fun b => placed b && implb (busy b) (talk v) && isin (b_a b) [0; 2; 3]) (v_buds v)
+  && forallb at_start (v_lids v)
   && forallb (lid_ok v) (v_lids v).
 
 (* ---- 4. the surfaces ---- *)
@@ -293,6 +298,12 @@ Lemma holdv_lid : forall v l, holdv v = true -> In l (v_lids v) -> lid_ok v l = 
 Proof.
   intros v l H Hin. unfold holdv in H. apply andb_prop in H as (_ & H).
   exact (proj1 (forallb_forall _ _) H l Hin).
+Qed.
+
+Lemma holdv_at : forall v l, holdv v = true -> In l (v_lids v) -> l_off l = 0 \/ l_off l = 32.
+Proof.
+  intros v l H Hin. unfold holdv in H. apply andb_prop in H as (H & _). apply andb_prop in H as (_ & H).
+  pose proof (proj1 (forallb_forall _ _) H l Hin) as K. apply orb_prop in K as [K | K]; apply Z.eqb_eq in K; auto.
 Qed.
 
 (* ---- 6. T1 ---- *)

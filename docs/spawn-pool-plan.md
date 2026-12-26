@@ -110,11 +110,16 @@ about 265 units (level) from that lid, and it reaches action 4 about 8 frames af
   - D1: its first update removed it; no stop is requested or running; Mario's object has |x| <= 2000 (`box`). Its surfaces
     may be loaded.
   - D2: Mario is held and the camera shot's clock is at most the lid's clock.
+  - Every update starts at script word 0 or word 8 (`at_start`): from a word between them the init would run again and remove
+    an unlocked lid at any clock.
   - In D0 and D1 every surface that names the lid has |x| >= 2500 (`off_box`; the lids are at x = -4456 and 3712).
 - *Why D1 is kept through its frame.* Order (`f_update_objects`): clear surfaces, lids, platform move, Mario, unload, platform
   read, stop bits. So a D1 lid lives from ring 9 to the unload of one frame, and Mario moves once, after it. He starts at
   `entry` on no object, and his action has forward speed 0. Mario's step needs `entry`, not only `box`: the
   stage proof must carry `entry` from the frame's start to his update (OPEN; not a clause between frames).
+- *Why D0 lasts until the lids' first update (BY READING).* Before ring 9 the frame runs only `warp_area`,
+  `check_instant_warp`, `clear_dynamic_surfaces` and ring 11 (boxes, coin formations). None moves Mario, sets his action
+  or, without a warp, requests a stop (`LidCensus` has the stops).
 - *Held:* he reads the buddy's dialog (state 8) beside the buddy, the buddy waits for the camera, no stop is requested.
 - *Buddy:* he stands at (3684, 4660), speed 0, hitbox at most 100. Past idle, Mario waits or reads beside him.
 - *Time stop:* if requested, Mario's action or the camera's cutscene is one of those that request it.
@@ -138,6 +143,24 @@ about 265 units (level) from that lid, and it reaches action 4 about 8 frames af
 Repairs made to the first draft (it was true, but no step could have kept it): the buddy's place and hitbox (without
 them touching him does not put Mario near him); walls and ceilings, not only floors (a wall could push Mario away);
 state position = object position (platform displacement moves only the first, collision tests read the second).
+
+**Next: the lid's whole update** (`LidUpd.v`, not written). Goal: a real run of `cur_obj_update` at a live lid gives
+`rd_view m' = Some (put v l')` with `upd1`. All pieces exist:
+- Use `LidView.view_put_g` ONCE, from the update's entry to its end, with `own` = nothing: the script cursor moves, so `rd_lid`
+  is not readable in between. In between carry, from the entry memory m0: `kp (OFF none k0 k) m0 m`, rings 4 and 9, the lid's
+  action / timer / previous action / flag bit 0 as loads; and `est` with the full rings until the init or loop has spawned.
+- Loop: `BhvStep.copyin`, `dloop`, `copyout`, `ctl_rows`, `row_begin`, `row_or_int`, `row_load_collision_data`, `row_set_home`,
+  `row_call_native`. Do not use `cou_real`: its `row_keeps` holds `dtf_ff`, which is not vacuous at a lid. Copy its proof
+  (45 lines). Other opcodes: contradiction by `ObjInv.lid_facts`.
+- INV by word: up to 5, nothing happened; 7 and 8, removed if (`l_off` = 0 and unlocked), else nothing happened; 10 and 12,
+  the loop's result. INVx, INVo: the same result, then `tailc`.
+- Natives: `LidStep.init_run`, `loop_run` (after a removal `loop3`) with `LidView.spawn_step`, `LidReal.snd_real`, `unl_real`.
+- Before the script: `PreKeep.pre_walk` (a live lid has action = previous action, so no reset). After: the proof of
+  `TailRun.tail_run` without its value half (it needs `RCs`, the view does not), then at most one room counter.
+- Loader (word 10): needs its footprint in the lid's slot. `SurfLocm.lid_run` has it but asks for position, scale and sine
+  table; `CtrLocm.lid_ctr` asks less but allows the whole slot (`Fall`). Sharpen `Fall` to `SurfLocm.Sl` plus the slot's first word.
+- Premises on the entry: `begin_ok`'s behavior pointer, `cmdtab_ok`, `sav_ok`, the camera's block is neither a global nor the
+  surface pools' block.
 
 ## 4. Who asks more, and the STOP rule
 
