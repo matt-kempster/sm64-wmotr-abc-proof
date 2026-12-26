@@ -5,8 +5,9 @@
 (* here on is live'): once a lid has been removed no single P says it.       *)
 (*   Cu l m      the caller's fact; l = the ring 9 slots still to run        *)
 (*   cur_row     one object's step: ObjLoop.ter_row's claims, ring 9 as it   *)
-(*               was, and Cu for the rest                                    *)
-(*   ter_walk    P, Cu of all of ring 9 and post_clear, to P                 *)
+(*               was, and Cu for the rest; the first loop runs only outside  *)
+(*               a time stop, the second only in one (tsa)                   *)
+(*   ter_walk    P, Cu of all of ring 9 and post_clear, to P and Cu []       *)
 (* The steps are ObjLoop's TerrainIx, with the cursor beside the budget.     *)
 (* Not used by a capstone yet.                                               *)
 (* ======================================================================= *)
@@ -47,9 +48,9 @@ Section Walk.
     Hypothesis HPow : forall m, P m -> OW.obj_w G bm m.
     (* the slots of ring 9 still to run, seen from list L with suffix suf *)
     Definition todo (L : nat) (rs : list (list Z)) (suf : list Z) : list Z := if Nat.eqb L 11 then nth 9 rs [] else suf.
-    Definition cur_row (f : function) : Prop :=
+    Definition cur_row (b : bool) (f : function) : Prop :=
       forall L hd v k pre post rs pool la le m t le' m' out, (L = 11 \/ L = 9)%nat ->
-        P m -> in_ring_l G bm ter_ls m hd v -> vbud G m v ->
+        P m -> OW.tsa G m = b -> in_ring_l G bm ter_ls m hd v -> vbud G m v ->
         Genv.find_symbol G OLP._gObjectPool = Some pool -> Genv.find_symbol G OLP._gObjectListArray = Some la ->
         OW.rings m pool la = Some rs -> nth L rs [] = pre ++ k :: post -> v = OW.slot_v pool k ->
         Cu (todo L rs (k :: post)) m ->
@@ -57,8 +58,8 @@ Section Walk.
         exec_stmt function_entry2 G empty_env le m (app_seq (loop_pre f) Sskip) t le' m' out ->
         P m' /\ in_ring_l G bm ter_ls m' hd v /\ ter_post G m m' v
         /\ (forall rs', OW.rings m' pool la = Some rs' -> nth 9 rs' [] = nth 9 rs []) /\ Cu (todo L rs post) m'.
-    Hypothesis Hsa : cur_row OLP.f_update_objects_starting_at.
-    Hypothesis Hts : cur_row OLP.f_update_objects_during_time_stop.
+    Hypothesis Hsa : cur_row false OLP.f_update_objects_starting_at.
+    Hypothesis Hts : cur_row true OLP.f_update_objects_during_time_stop.
     Hypothesis Hctr : forall m b c m', P m -> Genv.find_symbol G OLP._gObjectCounter = Some b ->
       Mem.store Mint32 m b 0 (Vint c) = Some m' -> P m'.
     Hypothesis Hctu : forall l m b c m', P m -> Cu l m -> Genv.find_symbol G OLP._gObjectCounter = Some b ->
@@ -76,20 +77,21 @@ Section Walk.
                <= OW.NS + OW.DS)
         /\ Cu (todo L rs suf) m.
     Definition Pi (L : nat) (v : val) (m : mem) : Prop := P m /\ Bd L v m.
+    Definition Pib (b : bool) (L : nat) (v : val) (m : mem) : Prop := Pi L v m /\ OW.tsa G m = b.
     Definition entC (L : nat) (m : mem) : Prop :=
       forall la nx, Genv.find_symbol G OLP._gObjectListArray = Some la ->
         Mem.load Mint32 m la (Z.of_nat L * OW.NODESZ + OW.O_NEXT) = Some nx -> Bd L nx m.
     Definition Cu9 (m : mem) : Prop := forall pool la rs, Genv.find_symbol G OLP._gObjectPool = Some pool ->
       Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings m pool la = Some rs -> Cu (nth 9 rs []) m.
 
-    Lemma step_ix : forall f, cur_row f -> forall L, (L = 11 \/ L = 9)%nat ->
-      forall hd v le m t le' m' out, Pi L v m -> inr_L L m hd v ->
+    Lemma step_ix : forall bt f, cur_row bt f -> forall L, (L = 11 \/ L = 9)%nat ->
+      forall hd v le m t le' m' out, Pib bt L v m -> inr_L L m hd v ->
       le ! OLP._firstObj = Some v -> le ! OLP._objList = Some hd ->
       exec_stmt function_entry2 G empty_env le m (app_seq (loop_pre f) Sskip) t le' m' out ->
       inr_L L m' hd v /\ forall b o nx, v = Vptr b o ->
-        Mem.loadv Mint32 m' (Vptr b (Ptrofs.add o (Ptrofs.repr 96))) = Some nx -> Pi L nx m'.
+        Mem.loadv Mint32 m' (Vptr b (Ptrofs.add o (Ptrofs.repr 96))) = Some nx -> Pib bt L nx m'.
     Proof.
-      intros f Hrow L HL hd v le m t le' m' out (HP & pool & la & rs & suf & Sp & Sla & Hrs & (pre & Epre & Ev) & Hb & HC)
+      intros bt f Hrow L HL hd v le m t le' m' out ((HP & pool & la & rs & suf & Sp & Sla & Hrs & (pre & Epre & Ev) & Hb & HC) & Hts0)
         (Hin & Hhd) Hv Ho Hx.
       assert (HLt : (L < OW.NLIST)%nat) by (unfold OW.NLIST; destruct HL as [-> | ->]; lia).
       (* the cursor is a node: its suffix is k :: post *)
@@ -108,7 +110,7 @@ Section Walk.
         pose proof (sumz_nonneg (OW.sdyn G pool m) post (sdyn_nonneg pool m)) as N1.
         pose proof (sumz_nonneg (OW.sdyn G pool m) (nth 9 rs []) (sdyn_nonneg pool m)) as N2.
         destruct (Nat.eqb L 11); lia. }
-      destruct (Hrow L hd v k pre post rs pool la le m t le' m' out HL HP Hin Hvb Sp Sla Hrs Epre Ev HC Hv Ho Hx) as (HP' & Hin' & Hpost & H9 & HC').
+      destruct (Hrow L hd v k pre post rs pool la le m t le' m' out HL HP Hts0 Hin Hvb Sp Sla Hrs Epre Ev HC Hv Ho Hx) as (HP' & Hin' & Hpost & H9 & HC').
       split; [ exact (conj Hin' Hhd) | ].
       intros b o nx Evb Hl.
       destruct (ow_rs m' pool la (HPow m' HP') Sp Sla) as (rs' & _ & _ & _ & _ & _ & _ & Hrs' & _).
@@ -122,7 +124,7 @@ Section Walk.
       rewrite Ev in Evb. unfold OW.slot_v in Evb. injection Evb as <- <-.
       cbn [Mem.loadv] in Hl. rewrite add96 in Hl by (unfold OW.OSZ, OW.NSLOT in *; try rewrite maxu; lia).
       unfold OW.O_NEXT in Hlk. rewrite Hlk in Hl. injection Hl as <-.
-      split; [ exact HP' | ].
+      split; [ | rewrite Hd; exact Hts0 ]. split; [ exact HP' | ].
       exists pool, la, rs', (post ++ ext).
       split; [ exact Sp | split; [ exact Sla | split; [ exact Hrs' | split; [ | split ] ] ] ].
       - exists (pre ++ [k]). split; [ rewrite E', <- app_assoc; reflexivity | reflexivity ].
@@ -147,25 +149,52 @@ Section Walk.
         rewrite Ex, app_nil_r. exact HC'.
     Qed.
 
-    Lemma sa_keeps_ix : forall L, (L = 11 \/ L = 9)%nat -> forall m hd v0 t m' vr, Pi L v0 m ->
+    Lemma sa_keeps_ix : forall L, (L = 11 \/ L = 9)%nat -> forall m hd v0 t m' vr, Pib false L v0 m ->
       (v0 = hd \/ inr_L L m hd v0) ->
       eval_funcall function_entry2 G m (Internal OLP.f_update_objects_starting_at) [hd; v0] t m' vr ->
-      Pi L hd m' /\ exists c, vr = Vint c.
+      Pib false L hd m' /\ exists c, vr = Vint c.
     Proof.
       intros L HL.
-      exact (fn_loop_keeps_ix G (Pi L) (inr_L L) (next_L L) (hd_L L) fo_next
-               (loop_pre OLP.f_update_objects_starting_at) sa_ns sa_nb (step_ix _ Hsa L HL)
+      exact (fn_loop_keeps_ix G (Pib false L) (inr_L L) (next_L L) (hd_L L) fo_next
+               (loop_pre OLP.f_update_objects_starting_at) sa_ns sa_nb (step_ix _ _ Hsa L HL)
                OLP.f_update_objects_starting_at eq_refl eq_refl eq_refl sa_shape).
     Qed.
-    Lemma ts_keeps_ix : forall L, (L = 11 \/ L = 9)%nat -> forall m hd v0 t m' vr, Pi L v0 m ->
+    Lemma ts_keeps_ix : forall L, (L = 11 \/ L = 9)%nat -> forall m hd v0 t m' vr, Pib true L v0 m ->
       (v0 = hd \/ inr_L L m hd v0) ->
       eval_funcall function_entry2 G m (Internal OLP.f_update_objects_during_time_stop) [hd; v0] t m' vr ->
-      Pi L hd m' /\ exists c, vr = Vint c.
+      Pib true L hd m' /\ exists c, vr = Vint c.
     Proof.
       intros L HL.
-      exact (fn_loop_keeps_ix G (Pi L) (inr_L L) (next_L L) (hd_L L) fo_next
-               (loop_pre OLP.f_update_objects_during_time_stop) ts_ns ts_nb (step_ix _ Hts L HL)
+      exact (fn_loop_keeps_ix G (Pib true L) (inr_L L) (next_L L) (hd_L L) fo_next
+               (loop_pre OLP.f_update_objects_during_time_stop) ts_ns ts_nb (step_ix _ _ Hts L HL)
                OLP.f_update_objects_during_time_stop eq_refl eq_refl eq_refl ts_shape).
+    Qed.
+
+    (* the gate of update_objects_in_list reads what the loader reads *)
+    Lemma gate_tsa : forall le m g cv bb, Genv.find_symbol G OLP._gTimeStopState = Some g ->
+      Mem.load Mint32 m g 0 = Some cv -> le ! OLP._t'3 = Some cv ->
+      forall x, eval_expr G empty_env le m (Eunop Onotbool (Ebinop Oand (Etempvar OLP._t'3 tuint)
+        (Ebinop Oshl (Econst_int (Int.repr 1) tint) (Econst_int (Int.repr 6) tint) tint) tuint) tint) x ->
+      bool_val x tint m = Some bb -> OW.tsa G m = negb bb.
+    Proof.
+      intros le m g cv bb Sg Lg Lt x Ev Bv.
+      apply (ObjLoop.ev_unop lp) in Ev as (v1 & Ev & Eu). apply ev_binop in Ev as (a1 & a2 & A1 & A2 & Eb).
+      apply ev_temp in A1. rewrite Lt in A1. injection A1 as <-.
+      apply ev_binop in A2 as (c1 & c2 & C1 & C2 & Es). apply ev_const in C1, C2. subst c1 c2.
+      assert (Q : sem_binary_operation G Oshl (Vint (Int.repr 1)) tint (Vint (Int.repr 6)) tint m = Some (Vint (Int.shl (Int.repr 1) (Int.repr 6)))) by reflexivity.
+      cbn [typeof] in Es, Eb, Eu. rewrite Q in Es. injection Es as <-. clear Q.
+      destruct cv as [| i | | | | bp op ];
+        try (match type of Eb with ?L = _ => assert (Q : L = None) by reflexivity; rewrite Q in Eb; discriminate Eb end).
+      assert (Q : sem_binary_operation G Oand (Vint i) tuint (Vint (Int.shl (Int.repr 1) (Int.repr 6))) tint m
+                  = Some (Vint (Int.and i (Int.shl (Int.repr 1) (Int.repr 6))))) by reflexivity.
+      rewrite Q in Eb. injection Eb as <-. clear Q.
+      change (Int.shl (Int.repr 1) (Int.repr 6)) with (Int.repr 64) in Eu.
+      unfold OW.tsa. change surface_load._gTimeStopState with OLP._gTimeStopState. rewrite Sg, Lg.
+      assert (Q : sem_unary_operation Onotbool (Vint (Int.and i (Int.repr 64))) tuint m = Some (Val.of_bool (Int.eq (Int.and i (Int.repr 64)) Int.zero))).
+      { unfold sem_unary_operation, sem_notbool, bool_val. cbn [classify_bool typeconv remove_attributes change_attributes tuint]. cbn.
+        destruct (Int.eq (Int.and i (Int.repr 64)) Int.zero); reflexivity. }
+      rewrite Q in Eu. injection Eu as <-.
+      destruct (Int.eq (Int.and i (Int.repr 64)) Int.zero); injection Bv as <-; reflexivity.
     Qed.
 
     Theorem in_list_keeps_ix : forall L, (L = 11 \/ L = 9)%nat -> forall m la t m' vr, P m -> entC L m ->
@@ -205,18 +234,21 @@ Section Walk.
         [ | exfalso; exact (Xn (plain_out _ _ _ _ _ _ _ _ _ X3 eq_refl)) ].
       apply seq_inv in X3 as [(t5 & le5 & m5 & t6 & X5 & X6) | (X5 & Xn)];
         [ | exfalso; exact (Xn (plain_out _ _ _ _ _ _ _ _ _ X5 eq_refl)) ].
-      apply set_inv in X5 as (w & _ & -> & -> & _).
-      apply if_inv in X6 as (cv & bb & _ & _ & X6).
+      apply set_inv in X5 as (w & Ew & -> & -> & _).
+      apply if_inv in X6 as (cv & bb & Ecv & Bb & X6).
+      destruct (ev_gvar G empty_env m _ OLP._gTimeStopState tuint w Mint32 (PTree.gempty _ _) eq_refl Ew) as (g & Sg & Lg).
+      cbn [Mem.loadv] in Lg. rewrite Ptrofs.unsigned_zero in Lg.
+      pose proof (gate_tsa _ m g w bb Sg Lg (PTree.gss _ _ _) cv Ecv Bb) as Ts.
       assert (K : Pi L (head_v la L) m3 /\ exists c, le3 ! OLP._count = Some (Vint c)).
       { destruct bb.
-        - destruct (il_branch_q (Pi L (head_v la L)) _ _ _ _ _ _ _ _ _ (head_v la L) nv dm_sa
-                      (fun t0 m0' vr0 Hc => sa_keeps_ix L HL m _ _ t0 m0' vr0 HPn Hnx' Hc)
+        - destruct (il_branch_q (Pib false L (head_v la L)) _ _ _ _ _ _ _ _ _ (head_v la L) nv dm_sa
+                      (fun t0 m0' vr0 Hc => sa_keeps_ix L HL m _ _ t0 m0' vr0 (conj HPn Ts) Hnx' Hc)
                       X6 ltac:(getnorm_tac) ltac:(getnorm_tac)) as (HP3 & _ & Hc3).
-          exact (conj HP3 Hc3).
-        - destruct (il_branch_q (Pi L (head_v la L)) _ _ _ _ _ _ _ _ _ (head_v la L) nv dm_ts
-                      (fun t0 m0' vr0 Hc => ts_keeps_ix L HL m _ _ t0 m0' vr0 HPn Hnx' Hc)
+          exact (conj (proj1 HP3) Hc3).
+        - destruct (il_branch_q (Pib true L (head_v la L)) _ _ _ _ _ _ _ _ _ (head_v la L) nv dm_ts
+                      (fun t0 m0' vr0 Hc => ts_keeps_ix L HL m _ _ t0 m0' vr0 (conj HPn Ts) Hnx' Hc)
                       X6 ltac:(getnorm_tac) ltac:(getnorm_tac)) as (HP3 & _ & Hc3).
-          exact (conj HP3 Hc3). }
+          exact (conj (proj1 HP3) Hc3). }
       destruct K as (HP3 & c & Hc3).
       apply ret_inv in X4 as (-> & rv & Erv & ->). apply ev_temp in Erv. rewrite Hc3 in Erv. injection Erv as <-.
       cbn [fn_return OLP.f_update_objects_in_list outcome_result_value] in Hor. destruct Hor as (_ & Hcast).
@@ -244,6 +276,13 @@ Section Walk.
             rewrite Sla in Sl; injection Sl as <-; exact (pool_la _ _ Sp Sla (eq_sym E)) ].
       destruct B as [Ht | Hb]; [ left; exact Ht | right ].
       cbn [Nat.eqb map] in Hb |- *. unfold OW.sumz in Hb |- *. cbn [fold_right] in Hb. lia.
+    Qed.
+    (* at the head nothing is left to run *)
+    Lemma bd_end : forall m la, Genv.find_symbol G OLP._gObjectListArray = Some la -> Bd 9 (head_v la 9) m -> Cu [] m.
+    Proof.
+      intros m la Sla (pool & la' & rs & suf & Sp & Sl & R & A & _ & C). rewrite Sla in Sl. injection Sl as <-.
+      destruct suf as [| k post]; [ exact C | ].
+      exfalso. destruct A as (pre & _ & Ev). cbn [first_v] in Ev. unfold head_v, OW.slot_v in Ev. injection Ev as E _. exact (pool_la _ _ Sp Sla (eq_sym E)).
     Qed.
     Lemma Hctr_ix : forall L hd m b c m', Pi L hd m -> Genv.find_symbol G OLP._gObjectCounter = Some b ->
       Mem.store Mint32 m b 0 (Vint c) = Some m' -> Pi L hd m'.
@@ -312,7 +351,7 @@ Section Walk.
       split; [ exists la; exact (conj S2 HP') | split; [ reflexivity | exists c, (Vptr la Ptrofs.zero); reflexivity ] ].
     Qed.
 
-    Theorem ter_walk : ObjPhase.call_rel G (fun m => (P m /\ OW.post_clear G m) /\ Cu9 m) P OLP._update_terrain_objects.
+    Theorem ter_walk : ObjPhase.call_rel G (fun m => (P m /\ OW.post_clear G m) /\ Cu9 m) (fun m => P m /\ Cu [] m) OLP._update_terrain_objects.
     Proof.
       intros bf fd m vargs t m' vr Hs Hf ((HP & Hpc) & HC9) Hev.
       rewrite (fun_olp _ _ dm_ter bf fd Hs Hf) in Hev.
@@ -335,8 +374,9 @@ Section Walk.
       destruct (call_il_ix _ _ _ _ _ _ _ _ _ (Econst_int (Int.repr 9) tint) 9%nat (or_intror eq_refl) (proj1 HP1)
                   (entC9 _ la Sla (proj2 HP1)) (PTree.gempty _ _) (PTree.gempty _ _)
                   eq_refl (fun gv v Ev => ev_const _ _ _ _ _ _ _ Ev) X5)
-        as ((la5 & _ & HP5) & _ & c5 & gv5 & ->).
-      destruct (ctr_set P Hctr _ _ _ _ _ _ _ _ (proj1 HP5) (PTree.gempty _ _)
+        as ((la5 & Sla5 & HP5) & _ & c5 & gv5 & ->).
+      assert (HE : P m5 /\ Cu [] m5) by exact (conj (proj1 HP5) (bd_end _ la5 Sla5 (proj2 HP5))).
+      destruct (ctr_set (fun m0 => P m0 /\ Cu [] m0) (fun m0 b0 c0 m0' Q S0 St => conj (Hctr _ _ _ _ (proj1 Q) S0 St) (Hctu _ _ _ _ _ (proj1 Q) (proj2 Q) S0 St)) _ _ _ _ _ _ _ _ HE (PTree.gempty _ _)
                   (fun v Ev => tmp_int _ _ _ _ _ _ _ (PTree.gss _ _ _) Ev)
                   (or_introl eq_refl) X6) as (HP6 & -> & _).
       cbn in Hfr. injection Hfr as <-. exact HP6.
