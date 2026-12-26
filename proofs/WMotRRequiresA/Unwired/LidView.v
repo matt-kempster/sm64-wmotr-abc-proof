@@ -453,14 +453,9 @@ Proof.
     + exact (FullPool.took_unch lp pool la fl bpg _ _ _ _ _ _ _ T).
     + apply (Mem.unchanged_on_implies _ _ _ _ U). intros b' z (A1 & A2 & _) _. exact (conj A1 A2).
 Qed.
-Theorem spawn_step : forall m rs fs k0 v m1, est m rs fs -> rings m pool la = Some rs -> spawn G pool (k0 * OSZ) m v m1 ->
-  exists k, v = slot_v pool k /\ 0 <= k < NSLOT /\ (forall i, (i = 0 \/ i = 4 \/ i = 9)%nat -> ~ In k (nth i rs []))
-    /\ (exists rs', rings m1 pool la = Some rs' /\ nth 9 rs' [] = nth 9 rs [] /\ nth 4 rs' [] = nth 4 rs [])
-    /\ kp (OFF (fun _ => True) k0 k) m m1.
+Lemma off_spr : forall k0 k b z, OFF (fun _ => True) k0 k b z -> SPR k b z.
 Proof.
-  intros m rs fs k0 v m1 E0 Vr S. destruct (spawn_un m rs fs k0 v m1 E0 Vr S) as (k & Ev & Hk & Nk & R & U).
-  exists k. split; [ exact Ev | split; [ exact Hk | split; [ exact Nk | split; [ exact R | ] ] ] ].
-  apply (kp_un _ _ _ _ U).
+  intros k0 k.
   intros b' z [(-> & j & d & Hj & Hd & -> & Njk & _) | (N & _)].
   - split; [ split | split ].
     + unfold Gkeep, GCELL, G_PREV, G_CHILD, OSZ. intros [(_ & j' & Hj' & K) | (K & _)]; [ lia | exact (Npb lp pool bpg Hp Hb K) ].
@@ -476,6 +471,16 @@ Proof.
     + intros [(K & _) | [K | K]]; [ exact (M1 K) | exact (M2 K) | exact (M3 K) ].
     + left. exact M1.
     + intros K. exact (N (ws_nbl b' K)).
+Qed.
+Theorem spawn_step : forall m rs fs k0 v m1, est m rs fs -> rings m pool la = Some rs -> spawn G pool (k0 * OSZ) m v m1 ->
+  exists k, v = slot_v pool k /\ 0 <= k < NSLOT /\ (forall i, (i = 0 \/ i = 4 \/ i = 9)%nat -> ~ In k (nth i rs []))
+    /\ (exists rs', rings m1 pool la = Some rs' /\ nth 9 rs' [] = nth 9 rs [] /\ nth 4 rs' [] = nth 4 rs [])
+    /\ kp (OFF (fun _ => True) k0 k) m m1.
+Proof.
+  intros m rs fs k0 v m1 E0 Vr S. destruct (spawn_un m rs fs k0 v m1 E0 Vr S) as (k & Ev & Hk & Nk & R & U).
+  exists k. split; [ exact Ev | split; [ exact Hk | split; [ exact Nk | split; [ exact R | ] ] ] ].
+  apply (kp_un _ _ _ _ U).
+  exact (off_spr k0 k).
 Qed.
 
 (* ---- 7. the views ---- *)
