@@ -479,6 +479,7 @@ proofs/WMotRRequiresA/Unwired/CtrObj.v
 proofs/WMotRRequiresA/Unwired/CtrLocm.v
 proofs/WMotRRequiresA/Unwired/CtrFoot.v
 proofs/WMotRRequiresA/Unwired/CtrWalk.v
+proofs/WMotRRequiresA/Unwired/CtrSound.v
 proofs/WMotRRequiresA/Tabs.v
 proofs/WMotRRequiresA/Unwired/TabsSine.v
 proofs/WMotRRequiresA/Unwired/SqFrame.v
