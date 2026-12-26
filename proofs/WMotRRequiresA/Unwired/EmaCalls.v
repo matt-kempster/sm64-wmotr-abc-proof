@@ -11,8 +11,9 @@
 (*   gfx flags store                  none                                  *)
 (*   mario_reset_bodystate            none                   stay_reset      *)
 (*   update_mario_inputs              pos: two wall tests (50 and 24), the   *)
-(*                                    gfx copy if no floor                   *)
-(*   mario_handle_special_floors      nothing runs: cutscene group           *)
+(*                                    gfx copy if no floor.  stay_umi: only  *)
+(*                                    its geometry call can (GEO, open)      *)
+(*   mario_handle_special_floors      nothing runs: cutscene group  sf_mem   *)
 (*   mario_process_interactions       no handler runs: intangible.  What is  *)
 (*                                    left: check_kick_or_punch_wall (vel x, *)
 (*                                    z; the action only from ACT_PUNCHING)  *)
@@ -33,13 +34,14 @@
 From Coq Require Import ZArith List Lia Relations.
 From compcert Require Import Coqlib Maps AST Integers Floats Values Events Memory
   Globalenvs Ctypes Ctypesdefs Cop Clight ClightBigstep Linking.
-From SM64.Generated Require mario math_util camera mario_actions_moving object_list_processor level_update.
+From SM64.Generated Require interaction mario math_util camera mario_actions_moving object_list_processor level_update.
 From SM64.Proofs Require Import Flying Taint ActionValue ActionValueFrame
   RealFrameValue RealFrameLinked AGates SymbolicLinking CensusV2 EngineV2Consumer NoAImpliesNoFlyLinked.
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMotRWorld NoAActions FrameCalls FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AirSplit AutoSplit ProRows BodyFrame.
 From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep LsContract CapAudio HitboxFrame HoleX AudioInv MarioFoot.
 From SM64.Proofs.WMotRRequiresA Require Import NaSplit.
+From SM64.Proofs.WMotRRequiresA Require UmiFoot UmiSplit UmiRow GeoCalls SfRow RenderAnim.
 From SM64.Proofs Require Import MarioModel.AudioBodies MarioModel.LinkedTwelve.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -387,3 +389,99 @@ Section NA2.
   Qed.
 
 End NA2.
+
+(* ---- 3. mario_handle_special_floors in the cutscene group: returns at once ---- *)
+Lemma sb_shl_4_6 : forall (ce : composite_env) m,
+  sem_binary_operation ce Oshl (Vint (Int.repr 4)) tint (Vint (Int.repr 6)) tint m = Some (Vint (Int.repr 256)).
+Proof. reflexivity. Qed.
+Definition cut_grp (a : int) : Prop := Int.and a (Int.repr 448) = Int.repr 256.
+Lemma cut_grps : cut_grp (Int.repr 4874) /\ cut_grp (Int.repr 536875782) /\ cut_grp (Int.repr 6450).
+Proof. unfold cut_grp. vm_compute. auto. Qed.
+
+Section REST.
+  Variable lp : Clight.program.
+  Hypothesis H12 : linked12 lp.
+  Variable bm : block.
+  Notation ge := (lp_ge lp).
+  Theorem sf_mem : forall v m t m' vr a, marg_ok bm [v] -> Mem.load Mint32 m bm 12 = Some (Vint a) -> cut_grp a ->
+    eval_funcall function_entry2 ge m (Internal interaction.f_mario_handle_special_floors) [v] t m' vr -> m' = m.
+  Proof.
+    intros v m t m' vr a Hmarg La Ga Hev.
+    destruct (fc_entry ge m interaction.f_mario_handle_special_floors [v] t m' vr eq_refl Hev) as (le0 & le' & t' & out & Hbind & H).
+    assert (Hle : le0 ! interaction._m = Some v).
+    { change (fn_params interaction.f_mario_handle_special_floors) with [(interaction._m, tyMSp)] in Hbind.
+      cbn [bind_parameter_temps] in Hbind. injection Hbind as <-. apply PTree.gss. }
+    unfold interaction.f_mario_handle_special_floors in H. cbn [fn_body] in H.
+    assert (R : forall le1 t1 m1 o1, exec_stmt function_entry2 ge empty_env le0 m
+      (Ssequence (Sset interaction._t'6 (Efield (Ederef (Etempvar interaction._m (tptr (Tstruct interaction._MarioState noattr)))
+          (Tstruct interaction._MarioState noattr)) interaction._action tuint))
+        (Sifthenelse (Ebinop Oeq (Ebinop Oand (Etempvar interaction._t'6 tuint) (Econst_int (Int.repr 448) tint) tuint)
+             (Ebinop Oshl (Econst_int (Int.repr 4) tint) (Econst_int (Int.repr 6) tint) tint) tint) (Sreturn None) Sskip))
+      t1 le1 m1 o1 -> m1 = m /\ o1 <> Out_normal).
+    { clear H. intros le1 t1 m1 o1 H. apply (seq_set_inv lp) in H as (va & Ea & H).
+      destruct (ev_fld lp H12 bm interaction._m le0 m v interaction._action tuint Mint32 12 va Hle Hmarg
+                  action_fo ltac:(lia) eq_refl Ea) as (-> & L).
+      assert (va = Vint a) by congruence. subst va.
+      apply x_if in H as (vc & bc & Ec & Bc & H).
+      apply eval_expr_Ebinop_inv in Ec as (v1 & v2 & E1 & E2 & S1).
+      apply eval_expr_Ebinop_inv in E1 as (v3 & v4 & E3 & E4 & S3).
+      apply eval_expr_Etempvar_val in E3. rewrite PTree.gss in E3. injection E3 as <-.
+      apply eval_expr_Econst_int_val in E4. subst v4.
+      cbn [typeof] in S3. destruct (sw_and_448 _ _ _ _ S3) as (a2 & Ea2 & ->). injection Ea2 as <-.
+      apply eval_expr_Ebinop_inv in E2 as (v5 & v6 & E5 & E6 & S5).
+      apply eval_expr_Econst_int_val in E5. apply eval_expr_Econst_int_val in E6. subst v5 v6.
+      cbn [typeof] in S5. rewrite sb_shl_4_6 in S5. injection S5 as <-.
+      cbn [typeof] in S1, Bc. rewrite sb_eq_ui in S1. injection S1 as <-.
+      apply bv_of_bool in Bc. subst bc. rewrite Ga, Int.eq_true in H.
+      inv H. split; [ reflexivity | discriminate ]. }
+    inv H.
+    - match goal with K : exec_stmt _ _ _ le0 m _ _ _ _ Out_normal |- _ => apply R in K as (_ & Nn) end. destruct (Nn eq_refl).
+    - match goal with K : exec_stmt _ _ _ le0 m _ _ _ _ _ |- _ => exact (proj1 (R _ _ _ _ K)) end.
+  Qed.
+
+(* ---- 4. update_mario_inputs: all but its geometry call ---- *)
+  Hypothesis Hbm : Genv.find_symbol ge level_update._gMarioStates = Some bm.
+  (* a footprint on cells of his state and gCameraMovementFlags *)
+  Lemma stay_fpx : forall cells gl m m' bo oo, Mem.load Mint32 m bm 136 = Some (Vptr bo oo) ->
+    Genv.find_symbol ge object_list_processor._gObjectPool = Some bo ->
+    forallb (fun c => (0 <=? fst c) && (fst c <=? 4096)) cells = true ->
+    forallb (fun c => GeoCalls.off cells (fst c) (size_chunk (snd c))) bm_cells = true ->
+    (gl = [] \/ gl = [mario._gCameraMovementFlags]) -> UmiFoot.fpx ge bm cells gl m m' -> STAY ge bm m m'.
+  Proof.
+    intros cells gl m m' bo oo L P C1 C2 Gl F.
+    assert (NG : forall id b, Genv.find_symbol ge id = Some b -> id <> mario._gCameraMovementFlags -> ~ UmiFoot.gblk ge gl b).
+    { intros id b S N (x & I & X). pose proof (Genv.genv_vars_inj _ _ _ S X) as E. destruct Gl as [-> | ->]; [ destruct I | ].
+      destruct I as [<- | []]. exact (N E). }
+    assert (LD : forall id b ch z, Genv.find_symbol ge id = Some b -> id <> mario._gCameraMovementFlags -> id <> level_update._gMarioStates ->
+      Mem.load ch m' b z = Mem.load ch m b z).
+    { intros id b ch z S N1 N2. apply (UmiRow.fpx_ld lp bm cells gl m m' ch b z C1 F); [ | exact (NG id b S N1) ].
+      intros ->. destruct (N2 (Genv.genv_vars_inj _ _ _ S Hbm)). }
+    split.
+    - intros z ch I. apply (UmiRow.fpx_ld lp bm cells gl m m' ch bm z C1 F).
+      + intros _. rewrite forallb_forall in C2. exact (C2 _ I).
+      + apply (NG level_update._gMarioStates bm Hbm). intros E. vm_compute in E. discriminate E.
+    - intros id b ch z I S. apply (LD id b ch z S); intros ->; unfold stay_ids in I; cbn [In] in I;
+        destruct I as [I | [I | []]]; vm_compute in I; discriminate I.
+    - intros pool mo d L' _. rewrite L in L'. injection L' as <- <-.
+      apply (LD _ _ _ _ P); intros E; vm_compute in E; discriminate E.
+    - intros pool mo k L' _ _. rewrite L in L'. injection L' as <- <-.
+      apply (LD _ _ _ _ P); intros E; vm_compute in E; discriminate E.
+  Qed.
+  (* GEO: the geometry call from any memory that differs from m by the prefix.  True of the game: no wall within 50 of the
+     strip or the entry (HoldMore.walls_off), and a floor under him (y >= -8000), so the gfx copy does not run. *)
+  Theorem stay_umi : forall m t m' vr bo oo, Mem.load Mint32 m bm 136 = Some (Vptr bo oo) ->
+    Genv.find_symbol ge object_list_processor._gObjectPool = Some bo -> UmiSplit.ctl_ok bm m ->
+    (forall m1 t1 m2 vr1, UmiFoot.fpx ge bm UmiFoot.pre_cells [] m m1 ->
+       eval_funcall function_entry2 ge m1 (Internal mario.f_update_mario_geometry_inputs) [Vptr bm Ptrofs.zero] t1 m2 vr1 ->
+       STAY ge bm m1 m2 /\ UmiSplit.dbg_off lp m2) ->
+    eval_funcall function_entry2 ge m (Internal mario.f_update_mario_inputs) [Vptr bm Ptrofs.zero] t m' vr -> STAY ge bm m m'.
+  Proof.
+    intros m t m' vr bo oo L P C GEO Hev.
+    destruct (UmiSplit.umi_shape lp H12 bm Hbm m t m' vr Hev C) as (m1 & t1 & m2 & vr1 & F1 & _ & Hg & Suf).
+    destruct (GEO _ _ _ _ F1 Hg) as (S2 & D). destruct (Suf D) as (F3 & _).
+    pose proof (stay_fpx UmiFoot.pre_cells [] _ _ bo oo L P eq_refl eq_refl (or_introl eq_refl) F1) as S1.
+    pose proof (STAY_trans _ _ _ _ _ S1 S2) as S12. refine (STAY_trans _ _ _ _ _ S12 _).
+    refine (stay_fpx UmiFoot.suf_cells [mario._gCameraMovementFlags] _ _ bo oo _ P eq_refl eq_refl (or_intror eq_refl) F3).
+    rewrite (sy_bm _ _ _ _ S12 136 Mint32 ltac:(unfold bm_cells; cbn [In]; auto 12)). exact L.
+  Qed.
+End REST.
