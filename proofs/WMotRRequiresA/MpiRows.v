@@ -51,7 +51,8 @@ Section MR.
   Definition FR (m : mem) : Prop := floor_null bm m \/ fresh bm m.
 
   (* what a call leaves, from the cells c before it *)
-  Definition OUT (m' : mem) (c : cells) : Prop :=
+  Definition OUT (m m' : mem) (c : cells) : Prop :=
+    MarioFoot.MF ge bm m m' /\
     fworld lp bm m' /\ mpi_in bm m' /\ FR m' /\ exists c', read_cells bm m' c' /\ MCh c c'.
 
   (* Mario's object is slot km; his collided list holds NULL or other slots *)
@@ -115,10 +116,11 @@ Section MR.
 
   (* a step that keeps the value cells *)
   Lemma same_out : forall km m m' c, AT km m -> fworld lp bm m -> mpi_in bm m -> FR m -> read_cells bm m c ->
-    IF.Inv lp bm pb km m AUD 1 m' -> CLK m m' -> OUT m' c.
+    IF.Inv lp bm pb km m AUD 1 m' -> CLK m m' -> OUT m m' c.
   Proof.
     intros km m m' c (Hkm & Hmo & _) FW (CS & SK) HF Hc HI HK.
     destruct (MK.ms_all1 lp bm pb Hbm Hpb km 1 m m' Hkm Hmo CS FW HI HK eq_refl) as (A & B & C & D & E).
+    split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 1 m m' Hkm Hmo FW HI (proj2 B)) |].
     split; [exact A |]. split; [exact (conj B (D SK)) |]. split; [exact (E SK HF) |].
     exists c. split; [exact (C c Hc) | apply rt_refl].
   Qed.
@@ -132,14 +134,14 @@ Section MR.
       In (Int.unsigned ty, hid) IF.live_h -> mem_ok m' ->
       read_cells bm m c -> budget_ok c ->
       eval_funcall function_entry2 ge m (Internal f) [Vptr bm Ptrofs.zero; Vint ty; slotv k] t m' vr ->
-      OUT m' c.
+      OUT m m' c.
 
   (* check_kick_or_punch_wall's row (proved in MpiWall) *)
   Definition ckpw_row : Prop :=
     forall m t m' vr c, mem_ok m -> fworld lp bm m -> mpi_in bm m -> FR m -> mem_ok m' ->
       read_cells bm m c -> budget_ok c ->
       eval_funcall function_entry2 ge m (Internal INT.f_check_kick_or_punch_wall) [Vptr bm Ptrofs.zero] t m' vr ->
-      OUT m' c.
+      OUT m m' c.
 
   (* ==================================================================== *)
   Lemma coin_row : hrow INT._interact_coin INT.f_interact_coin.
@@ -189,7 +191,7 @@ Section MR.
                       m k ty t m' vr I0 Hk Lt Hev)). }
     destruct (IP.pole_val lp H12 bm pb km m AUD Hbm Hpb Hkm Hgn Hmo Hhe Hri Hac Hcl m k ty t m' vr I0 Hk Hev)
       as [(-> & _) | (_ & G)].
-    { split; [exact FW | split; [exact HIn | split; [exact HF |]]]. exists c. split; [exact Hc | apply rt_refl]. }
+    { split; [apply MarioFoot.MF_refl | split; [exact FW | split; [exact HIn | split; [exact HF |]]]]. exists c. split; [exact Hc | apply rt_refl]. }
     assert (Ety : Int.unsigned ty = INTERACT_POLE).
     { unfold IF.live_h in Hh. cbn [In] in Hh.
       destruct Hh as [E | [E | [E | [E | [E | [E | []]]]]]]; pose proof (f_equal snd E) as E1;
@@ -212,6 +214,9 @@ Section MR.
     { destruct Hw as [-> | ->]; (split; [cbn; tauto |]); (split; [reflexivity |]); (split; [reflexivity |]);
         (split; [cbn; lia | discriminate]). }
     destruct Wp as (Wp & Uw & Pw & Aw & Cw).
+    split.
+    { apply (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI).
+      intros a La _. exists pb, (Ptrofs.repr (km * 608)), k. split; [exact Hkr | split; [exact Lmo | exact LU]]. }
     split.
     { apply (MK.mk_fworld lp bm pb Hbm Hpb km 0 m m' Hkm Hmo CS FW HI HK).
       - intros a La. rewrite LA in La. injection La as <-. rewrite Uw. split; [| intros E; contradiction].
@@ -254,7 +259,7 @@ Section MR.
                       m k ty t m' vr I0 Hk Lt Hev)). }
     destruct (IP.cannon_val lp H12 bm pb km m AUD Hbm Hpb Hkm Hgn Hmo Hhe Hri Hac m k ty t m' vr I0 Hk Hev)
       as [-> | ((LA & S0a & S0b) & LU & U)].
-    { split; [exact FW | split; [exact HIn | split; [exact HF |]]]. exists c. split; [exact Hc | apply rt_refl]. }
+    { split; [apply MarioFoot.MF_refl | split; [exact FW | split; [exact HIn | split; [exact HF |]]]]. exists c. split; [exact Hc | apply rt_refl]. }
     assert (Ety : Int.unsigned ty = INTERACT_CANNON_BASE).
     { unfold IF.live_h in Hh. cbn [In] in Hh.
       destruct Hh as [E | [E | [E | [E | [E | [E | []]]]]]]; pose proof (f_equal snd E) as E1;
@@ -277,6 +282,9 @@ Section MR.
       by (apply KB; [unfold OFS_VELY; lia | unfold OFS_VELY; cbn [size_chunk]; lia | exact C5]).
     assert (KY : Mem.load Mfloat32 m' bm OFS_POSY = Mem.load Mfloat32 m bm OFS_POSY) by congruence.
     assert (UW : Int.unsigned (Int.repr 4977) = 4977) by reflexivity.
+    split.
+    { apply (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI).
+      intros a La _. exists pb, (Ptrofs.repr (km * 608)), k. split; [exact Hkr | split; [exact Lmo | exact LU]]. }
     split.
     { apply (MK.mk_fworld lp bm pb Hbm Hpb km 0 m m' Hkm Hmo CS FW HI HK).
       - intros a La. rewrite LA in La. injection La as <-. rewrite UW. split.

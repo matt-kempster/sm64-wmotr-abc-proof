@@ -623,7 +623,6 @@ Section FrameSplit.
   Qed.
 
   Notation MC := (MoveChain wmotr_floor wmotr_pole wmotr_cannon).
-  Implicit Types c0 : start.
 
   (* the frame's state relative to its start: the start cells, and the
      start memory's kept part (MarioFoot.MF, 2026-12-26) *)
@@ -719,7 +718,7 @@ Section FrameSplit.
     exact (conj Hv' (conj Hnt' HM')).
   Qed.
 
-  Lemma chain_step : forall c0 m m' (Hstep : forall c, read_cells bm m c -> budget_ok c ->
+  Lemma chain_step : forall (c0 : MarioFoot.start) m m' (Hstep : forall c, read_cells bm m c -> budget_ok c ->
                          MF ge bm m m' /\ fworld m' /\ exists c', read_cells bm m' c' /\ MC c c'),
     budget_ok c0 -> FS c0 m -> mem_ok m' -> FS c0 m'.
   Proof.
@@ -743,7 +742,7 @@ Section FrameSplit.
     unfold ema_calls. apply in_flat_map. exists (OCall f). split; [exact H | left; reflexivity].
   Qed.
 
-  Lemma ocall_ok : forall c0 f,
+  Lemma ocall_ok : forall (c0 : MarioFoot.start) f,
     budget_ok c0 -> In (OCall f) ema_obls ->
     (forall fd v, resolves f fd -> seg_ok fd [v] (gms_val v)) ->
     obl_ok ge mario._gMarioState tyMSp (FS c0) (OCall f).
@@ -767,7 +766,7 @@ Section FrameSplit.
     exact (Hrow fd v (ex_intro _ bf (conj Hbf Hff)) m t m' vr c Hok Hw Hgv Hok' Hrc Hbc Hf).
   Qed.
 
-  Lemma oany_ok : forall c0 f fty al,
+  Lemma oany_ok : forall (c0 : MarioFoot.start) f fty al,
     budget_ok c0 -> In (OAny f fty al) ema_obls ->
     (forall fd vargs, resolves f fd -> seg_ok fd vargs (fun _ => True)) ->
     obl_ok ge mario._gMarioState tyMSp (FS c0) (OAny f fty al).
@@ -1353,14 +1352,14 @@ Section FrameSplit.
     - exact Hmo.
     - reflexivity.
     - left. reflexivity.
-    - intros ch' b z _ _ H. apply (Mem.load_store_other _ _ _ _ _ _ Hst). unfold ocell, O_INTERACT_STATUS, RAW_OFF in *.
+    - intros ch' b z _ _ _ H. apply (Mem.load_store_other _ _ _ _ _ _ Hst). unfold ocell, O_INTERACT_STATUS, RAW_OFF in *.
       destruct H as [N | H]; [left; exact N | right].
       destruct Hlo as [(-> & ->) | (-> & ->)]; cbn [size_chunk]; lia.
     - apply (Mem.load_store_other _ _ _ _ _ _ Hst). left. exact (not_eq_sym Hmb).
     - apply us_keep. intros o _. apply (Mem.load_store_other _ _ _ _ _ _ Hst). left. exact (not_eq_sym Hmb).
   Qed.
 
-  Lemma obj_store_FS : forall c0 m m' ch lo v mb mo,
+  Lemma obj_store_FS : forall (c0 : MarioFoot.start) m m' ch lo v mb mo,
     budget_ok c0 -> FS c0 m -> mem_ok m' ->
     Mem.store ch m mb lo v = Some m' ->
     Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr mb mo) ->
@@ -1403,7 +1402,7 @@ Section FrameSplit.
     rewrite (Mem.load_store_other _ _ _ _ _ _ Hst) in Hl; [exact Hl | left; congruence].
   Qed.
 
-  Lemma oblk_flags_ok : forall c0, budget_ok c0 ->
+  Lemma oblk_flags_ok : forall (c0 : MarioFoot.start), budget_ok c0 ->
     obl_ok ge mario._gMarioState tyMSp (FS c0) (OBlk blk_flags_t).
   Proof.
     intros c0 Hb. cbn [obl_ok]. intros le m t le' m' out HF Hx.
@@ -1430,7 +1429,7 @@ Section FrameSplit.
     right. right. cbn [size_chunk]. unfold O_INTERACT_STATUS, RAW_OFF. lia.
   Qed.
 
-  Lemma oblk_status_ok : forall c0, budget_ok c0 ->
+  Lemma oblk_status_ok : forall (c0 : MarioFoot.start), budget_ok c0 ->
     obl_ok ge mario._gMarioState tyMSp (FS c0) (OBlk blk_status_t).
   Proof.
     intros c0 Hb. cbn [obl_ok]. intros le m t le' m' out HF Hx.
@@ -1539,7 +1538,7 @@ Section FrameSplit.
     reflexivity.
   Qed.
 
-  Lemma guard_hs : forall c0 s, dead_guard s = true -> forall le m t le' m' out,
+  Lemma guard_hs : forall (c0 : MarioFoot.start) s, dead_guard s = true -> forall le m t le' m' out,
     FS c0 m -> exec_stmt function_entry2 ge empty_env le m s t le' m' out -> FS c0 m'.
   Proof.
     intros c0 s Hd le m t le' m' out HF H.
@@ -1623,7 +1622,7 @@ Section FrameSplit.
   Qed.
 
   (* the plain calls' obligations *)
-  Lemma obl_FS : forall c0 o, seg_call_rows_fr -> seg_any_rows -> budget_ok c0 ->
+  Lemma obl_FS : forall (c0 : MarioFoot.start) o, seg_call_rows_fr -> seg_any_rows -> budget_ok c0 ->
     In o ema_live -> nonspecial o = true ->
     obl_ok ge mario._gMarioState tyMSp (FS c0) o.
   Proof.
@@ -1671,7 +1670,7 @@ Section FrameSplit.
     intros P Q s Hp HPQ le m t le' m' out HP H. rewrite (fs_pure_mem _ _ _ _ _ _ _ _ _ H Hp). exact (HPQ _ HP).
   Qed.
 
-  Lemma hs_cl : forall c0 s, seg_call_rows_fr -> seg_any_rows -> budget_ok c0 ->
+  Lemma hs_cl : forall (c0 : MarioFoot.start) s, seg_call_rows_fr -> seg_any_rows -> budget_ok c0 ->
     cl mario._gMarioState tyMSp s = Some (obls_of s) ->
     (forall o, In o (obls_of s) -> In o ema_live) ->
     forallb nonspecial (obls_of s) = true ->
@@ -1685,7 +1684,7 @@ Section FrameSplit.
   Qed.
 
   (* the path-sensitive collector is sound: a dead floor guard keeps FS *)
-  Lemma clw_sound : forall c0 s l, clw s = Some l ->
+  Lemma clw_sound : forall (c0 : MarioFoot.start) s l, clw s = Some l ->
     Forall (obl_ok ge mario._gMarioState tyMSp (FS c0)) l -> hs (FS c0) (FS c0) s.
   Proof.
     intros c0 s. induction s; intros ol E F; cbn [clw] in E;
@@ -1700,7 +1699,7 @@ Section FrameSplit.
         exact (cl_sound ge mario._gMarioState tyMSp (FS c0) _ x Hx Fx).
   Qed.
 
-  Lemma hs_clw : forall c0 s, seg_call_rows_fr -> seg_any_rows -> budget_ok c0 ->
+  Lemma hs_clw : forall (c0 : MarioFoot.start) s, seg_call_rows_fr -> seg_any_rows -> budget_ok c0 ->
     clw s = Some (obls_ofw s) ->
     (forall o, In o (obls_ofw s) -> In o ema_live) ->
     forallb nonspecial (obls_ofw s) = true ->
@@ -1714,7 +1713,7 @@ Section FrameSplit.
   Qed.
 
   (* one `t = gMarioState; f(t)` call, with its row's pre and post *)
-  Lemma ocall_stepR : forall c0 s f le m t le' m' out,
+  Lemma ocall_stepR : forall (c0 : MarioFoot.start) s f le m t le' m' out,
     budget_ok c0 -> gms_call mario._gMarioState tyMSp s = Some f -> In (OCall f) ema_obls ->
     (forall fd v, resolves f fd -> seg_okR fd [v] (row_pre f v) (post_of f)) ->
     FS c0 m -> xpre f m -> spre f m ->
@@ -1768,7 +1767,7 @@ Section FrameSplit.
     do 6 eexists. split; [reflexivity |]. split; [reflexivity | exact Hpost].
   Qed.
 
-  Lemma hs_call : forall c0 s f (Q : mem -> Prop) (P : mem -> Prop),
+  Lemma hs_call : forall (c0 : MarioFoot.start) s f (Q : mem -> Prop) (P : mem -> Prop),
     budget_ok c0 -> gms_call mario._gMarioState tyMSp s = Some f -> In (OCall f) ema_obls ->
     seg_call_rows_fr -> (forall m, P m -> FS c0 m /\ xpre f m /\ spre f m) ->
     (forall m vr, FS c0 m -> post_of f m vr -> Q m) ->
@@ -1817,7 +1816,7 @@ Section FrameSplit.
 
   (* a staged call before the interactions keeps the slots fact beside the
      frame state *)
-  Lemma hs_slots : forall c0 s f (P Q Pin Pout : mem -> Prop),
+  Lemma hs_slots : forall (c0 : MarioFoot.start) s f (P Q Pin Pout : mem -> Prop),
     budget_ok c0 -> gms_call mario._gMarioState tyMSp s = Some f -> slot_row Pin Pout f ->
     (forall m, P m -> FS c0 m /\ xpre f m) -> (forall m, Q m -> FS c0 m) ->
     hs P Q s -> hs (fun m => P m /\ Pin m) (fun m => Q m /\ Pout m) s.
@@ -1938,7 +1937,7 @@ Section FrameSplit.
   Qed.
 
   (* one case of the dispatch *)
-  Lemma case_J : forall c0 s f le m t le' m' out,
+  Lemma case_J : forall (c0 : MarioFoot.start) s f le m t le' m' out,
     budget_ok c0 -> seg_call_rows_fr -> disp_case s = Some f -> In f disps ->
     FS c0 m -> fresh bm m -> grp_ok f m ->
     exec_stmt function_entry2 ge empty_env le m s t le' m' out -> J c0 le' m'.
@@ -1980,7 +1979,7 @@ Section FrameSplit.
         congruence.
   Qed.
 
-  Lemma set_J : forall c0 le m x v, x <> mario._inLoop -> J c0 le m -> J c0 (PTree.set x v le) m.
+  Lemma set_J : forall (c0 : MarioFoot.start) le m x v, x <> mario._inLoop -> J c0 le m -> J c0 (PTree.set x v le) m.
   Proof. intros c0 le m x v Hx (HF & H). split; [exact HF |]. rewrite PTree.gso by (intros E; apply Hx; symmetry; exact E). exact H. Qed.
 
   (* one iteration: the test, then the loop body *)
@@ -1999,7 +1998,7 @@ Section FrameSplit.
     exists x1, e1, x2, e2, esw, ls. auto.
   Qed.
 
-  Lemma iter_J : forall c0 le m t le' m' out,
+  Lemma iter_J : forall (c0 : MarioFoot.start) le m t le' m' out,
     budget_ok c0 -> seg_call_rows_fr -> J c0 le m ->
     exec_stmt function_entry2 ge empty_env le m
       (Ssequence (Sifthenelse (Etempvar mario._inLoop tint) Sskip Sbreak) (p_lb EP)) t le' m' out ->
@@ -2076,7 +2075,7 @@ Section FrameSplit.
       apply set_J; [exact Ex2 |]. apply set_J; [exact Ex1 | exact HJ].
   Qed.
 
-  Lemma loop_J : forall c0 s1 s2 le m t le' m' out,
+  Lemma loop_J : forall (c0 : MarioFoot.start) s1 s2 le m t le' m' out,
     budget_ok c0 -> seg_call_rows_fr ->
     s1 = Ssequence (Sifthenelse (Etempvar mario._inLoop tint) Sskip Sbreak) (p_lb EP) -> s2 = Sskip ->
     J c0 le m -> exec_stmt function_entry2 ge empty_env le m (Sloop s1 s2) t le' m' out -> J c0 le' m'.
@@ -2101,7 +2100,7 @@ Section FrameSplit.
 
   (* the OOB guard and the rest: a NULL floor returns at the guard (the
      frame is frozen: no dispatch); a fall-through has a fresh floor *)
-  Lemma hs_fc : forall c0 s, hs (FSr c0) (FS c0) s ->
+  Lemma hs_fc : forall (c0 : MarioFoot.start) s, hs (FSr c0) (FS c0) s ->
     hs (FSf c0) (FS c0) (Ssequence (p_fc EP) s).
   Proof.
     intros c0 s Hs le m t le' m' out (HF & Hfl) H.
@@ -2123,7 +2122,7 @@ Section FrameSplit.
   (* THE STAGED SPLIT: one real execute_mario_action keeps the frame state,
      with the dispatch's floor refresh carried from update_mario_inputs to
      each dispatch case *)
-  Theorem frame_stage : forall c0 m vargs t m' vr,
+  Theorem frame_stage : forall (c0 : MarioFoot.start) m vargs t m' vr,
     seg_call_rows_fr -> slot_rows -> seg_any_rows ->
     budget_ok c0 -> FS c0 m -> coll_slots bm m ->
     eval_funcall function_entry2 ge m (Internal mario.f_execute_mario_action) vargs t m' vr ->

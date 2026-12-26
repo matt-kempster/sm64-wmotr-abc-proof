@@ -36,6 +36,7 @@ From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMo
 From SM64.Proofs.WMotRRequiresA Require Import FloorExec FfWorld AirSplit.
 From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep.
 From SM64.Proofs Require Import Generic.ClosedMem.
+From SM64.Proofs.WMotRRequiresA Require Import (coercions) MarioFoot.
 Import ListNotations.
 
 Module AUT := mario_actions_automatic.
@@ -241,7 +242,6 @@ Section AutSplitS.
   Notation ge := (lp_ge lp).
   Notation mem_ok := (mem_ok_lp bm MWF).
   Notation FSc := (FS lp bm MWF).
-  Implicit Types c0 : MarioFoot.start.
 
   Hypothesis Hnoa : forall m, MWF m -> NoA_real bm m.
   (* GOAL 1: MWF's window (NoAImpliesNoFlyTwelve.mwf_window_linked12) *)
@@ -462,7 +462,7 @@ Section AutSplitS.
       exact (Hwin m m' Mfloat32 QSD_OFF _ HM qsd_window Hst).
     Qed.
 
-    Lemma qsd_FS : forall c0, FSc c0 m -> FSc c0 m'.
+    Lemma qsd_FS : forall (c0 : MarioFoot.start), FSc c0 m -> FSc c0 m'.
     Proof.
       intros c0 (Hok & Hw & c & Hc & Hmc & K0).
       pose proof Hw as (_ & _ & _ & _ & Hf & _ & _ & HL).
@@ -500,7 +500,7 @@ Section AutSplitS.
   Qed.
 
   (* ---- the calls ---- *)
-  Lemma call_step_aut : forall c0 v le m f rt cc optid t le' m' out (pre : mem -> Prop)
+  Lemma call_step_aut : forall (c0 : MarioFoot.start) v le m f rt cc optid t le' m' out (pre : mem -> Prop)
       (post : mem -> val -> Prop),
     budget_ok c0 -> FSc c0 m -> le ! AUT._m = Some v -> marg_ok bm [v] -> pre m ->
     mem_id f automatic_callee_ids = true ->

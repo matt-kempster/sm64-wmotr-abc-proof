@@ -815,7 +815,7 @@ Section IF.
     \/ (460 <= d < 464) \/ (524 <= d < 528)
     (* C15: in every slot oPosY, hitboxHeight, hitboxDownOffset (a collided
        pole's coll_pole_ok cells: no handler writes them) *)
-    \/ (164 <= d < 168) \/ (508 <= d < 512) \/ (520 <= d < 524)
+    \/ (164 <= d < 168) \/ (504 <= d < 512) \/ (520 <= d < 524)
     (* 2026-12-24: every slot's header (gfx), and Mario's own oInteractStatus *)
     \/ (0 <= d < 136) \/ (k = km /\ 308 <= d < 312)
     (* 2026-12-26: a collided object keeps all but its oInteractStatus *)

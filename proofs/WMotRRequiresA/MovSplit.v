@@ -34,6 +34,7 @@ From SM64.Proofs Require Import MarioModel.LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require Import FloorExec FfWorld AirSplit AutoSplit ProRows.
 From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep.
 From SM64.Proofs Require Import Generic.ClosedMem.
+From SM64.Proofs.WMotRRequiresA Require Import (coercions) MarioFoot.
 Import ListNotations.
 
 Module MOV := mario_actions_moving.
@@ -219,7 +220,6 @@ Section MovSplitS.
   Notation ge := (lp_ge lp).
   Notation mem_ok := (mem_ok_lp bm MWF).
   Notation FSc := (FS lp bm MWF).
-  Implicit Types c0 : MarioFoot.start.
 
   Let LO_mario := linked12_LO_mario lp H12.
   Let LO_mov := linked12_LO_mov lp H12.
@@ -485,7 +485,7 @@ Section MovSplitS.
     (dc = 8 /\ ch = Mint32) \/ (dc = 192 /\ ch = Mfloat32 /\ y = Vsingle Float32.zero) ->
     (forall b o, x <> Vptr b o) -> (forall b o, y <> Vptr b o) ->
     Mem.store ch m bm dc x = Some m1 -> Mem.store ch m1 bm dc y = Some m' ->
-    forall c0, FSc c0 m -> FSc c0 m' /\ (fresh bm m -> fresh bm m').
+    forall (c0 : MarioFoot.start), FSc c0 m -> FSc c0 m' /\ (fresh bm m -> fresh bm m').
   Proof.
     intros m m1 m' ch dc x y Hcase Hx Hy H1 H2 c0 (Hok & Hw & c & Hc & Hmc & K0).
     destruct (st2_keep m m1 m' ch dc x y Hcase Hx Hy H1 H2 Hw) as (Hw' & Hc' & Hf' & Hok').
@@ -722,7 +722,7 @@ Section MovSplitS.
     split; [reflexivity |]. split; [congruence |]. right. exists m3, i, j. split; assumption.
   Qed.
 
-  Lemma call_step_mov : forall c0 v le m f rt cc optid t le' m' out (pre : mem -> Prop)
+  Lemma call_step_mov : forall (c0 : MarioFoot.start) v le m f rt cc optid t le' m' out (pre : mem -> Prop)
       (post : mem -> val -> Prop),
     budget_ok c0 -> FSc c0 m -> le ! AUT._m = Some v -> marg_ok bm [v] -> pre m ->
     mem_id f moving_callee_ids = true ->
@@ -895,7 +895,7 @@ Section MovSplitS.
 
   (* the quicksand prologue's call, at any sinking speed (0.25f here, 0.5f
      for the stationary and object dispatchers, StatSplit) *)
-  Lemma qs_callD : forall fb c0 v le m t le' m' out,
+  Lemma qs_callD : forall fb (c0 : MarioFoot.start) v le m t le' m' out,
     FSc c0 m -> fresh bm m -> le ! MOV._m = Some v -> marg_ok bm [v] ->
     exec_stmt function_entry2 ge empty_env le m
       (Scall (Some MOV._t'2)
@@ -928,7 +928,7 @@ Section MovSplitS.
     split; [reflexivity |]. split; [reflexivity |]. split; [exact HF' |].
     split; [exact (Hfr' Hfr) | exact (Mem.load_store_same _ _ _ _ _ _ S2)].
   Qed.
-  Lemma qs_call : forall fb c0 v le m t le' m' out,
+  Lemma qs_call : forall fb (c0 : MarioFoot.start) v le m t le' m' out,
     FSc c0 m -> fresh bm m -> le ! MOV._m = Some v -> marg_ok bm [v] ->
     exec_stmt function_entry2 ge empty_env le m
       (Scall (Some MOV._t'2)

@@ -35,6 +35,7 @@ From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMo
 From SM64.Proofs Require Import MarioModel.LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require Import FloorExec FfWorld AirSplit AutoSplit ProRows MovSplit.
 From SM64.Proofs Require Import Generic.ClosedMem.
+From SM64.Proofs.WMotRRequiresA Require Import (coercions) MarioFoot.
 Import ListNotations.
 
 Module STA := mario_actions_stationary.
@@ -143,7 +144,6 @@ Section StatSplitS.
   Notation ge := (lp_ge lp).
   Notation mem_ok := (mem_ok_lp bm MWF).
   Notation FSc := (FS lp bm MWF).
-  Implicit Types c0 : MarioFoot.start.
 
   Let LO_mario := linked12_LO_mario lp H12.
 
@@ -218,7 +218,7 @@ Section StatSplitS.
   (* ---------------------------------------------------------------------- *)
   Lemma st1_FS : forall m m' x,
     (forall b o, x <> Vptr b o) -> Mem.store Mint32 m bm 8 x = Some m' ->
-    forall c0, FSc c0 m -> FSc c0 m' /\ (fresh bm m -> fresh bm m').
+    forall (c0 : MarioFoot.start), FSc c0 m -> FSc c0 m' /\ (fresh bm m -> fresh bm m').
   Proof.
     intros m m' x Hx Hst c0 (Hok & Hw & c & Hc & Hmc & K0).
     destruct (st_facts bm m m' Mint32 8 x (or_introl eq_refl) eq_refl Hx Hst) as (L & N & P & C).
@@ -268,7 +268,7 @@ Section StatSplitS.
                  (conj Hv (conj Ha (conj Hf (conj (ex_intro _ i (conj Li E)) Hq)))) Hok' Hc Hb Hev).
     Qed.
 
-    Lemma call_step_grp : forall c0 v le m f rt cc optid t le' m' out (pre : mem -> Prop)
+    Lemma call_step_grp : forall (c0 : MarioFoot.start) v le m f rt cc optid t le' m' out (pre : mem -> Prop)
         (post : mem -> val -> Prop),
       budget_ok c0 -> FSc c0 m -> le ! MOV._m = Some v -> marg_ok bm [v] -> pre m ->
       mem_id f ids = true ->

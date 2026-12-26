@@ -33,6 +33,7 @@ From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMotRWorld
   NoAActions FrameCalls FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld.
+From SM64.Proofs.WMotRRequiresA Require Import (coercions) MarioFoot.
 Import ListNotations.
 
 Module AIR := mario_actions_airborne.
@@ -246,7 +247,6 @@ Section AirSplitS.
   Notation ge := (lp_ge lp).
   Notation mem_ok := (mem_ok_lp bm MWF).
   Notation FSc := (FS lp bm MWF).
-  Implicit Types c0 : MarioFoot.start.
 
   Hypothesis Hnoa : forall m, MWF m -> NoA_real bm m.
   (* GOAL 1: every airborne handler keeps mem_ok (air_leaves_linked12) *)
@@ -276,7 +276,7 @@ Section AirSplitS.
                   /\ fresh bm m)
         (fun m' vr => vr = Vint Int.zero \/ fresh bm m').
 
-  Lemma call_step : forall c0 v le m f rt cc optid t le' m' out (pre : mem -> Prop)
+  Lemma call_step : forall (c0 : MarioFoot.start) v le m f rt cc optid t le' m' out (pre : mem -> Prop)
       (post : mem -> val -> Prop),
     budget_ok c0 -> FSc c0 m -> le ! AIR._m = Some v -> marg_ok bm [v] -> pre m ->
     mem_id f airborne_callee_ids = true ->
