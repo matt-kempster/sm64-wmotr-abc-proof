@@ -22,6 +22,7 @@ From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderKeep ClearKeep DebugKeep CollWalk CollKeep FpuFloor
   LevelWalk LevelFlank LevelKeep RenderAnim PollFlank PollKeep MidKeep PlatformEff PlatformWalk PlatformKeep.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody.
+From SM64.Proofs.WMotRRequiresA.Unwired Require HoldClear.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -286,14 +287,22 @@ Proof.
   right. inv X. match goal with L : eval_lvalue _ _ _ _ _ ?b _ _, A : assign_loc _ _ _ ?b _ _ _ _ |- _ => apply DebugKeep.lv_gfld in L; exists b; inv A end.
   - do 3 eexists. split; [ eassumption | ]. match goal with S : Mem.storev _ _ _ _ = Some _ |- _ => exact S end.
   - match goal with Am : access_mode _ = By_copy |- _ => discriminate Am end.
-  - match goal with S : store_bitfield _ _ _ _ _ _ _ _ _ |- _ => inv S end. do 3 eexists. split; [ eassumption | ].
+  - match goal with S : store_bitfield _ _ _ _ _ _ _ _ _ _ |- _ => inv S end. do 3 eexists. split; [ eassumption | ].
     match goal with S : Mem.storev _ _ _ _ = Some _ |- _ => exact S end.
 Qed.
 Theorem h_pre : forall m m', Fw m -> HH Sb m -> LevelFlank.level_pre_call lp m m' -> HH Sb m'.
 Proof.
   intros m m' (Ok & Ph & O) H C.
-  destruct (LevelKeep.pre_timer lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 m m' C Ph Ok) as (le & t & le' & out & X).
+  destruct (LevelKeep.pre_timer lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 m m' C Ph Ok) as (le & t & le' & out & X).
   destruct (timer_store _ _ _ _ _ _ X) as [-> | (b & ch & z & v & S & St)]; [ exact H | ].
   exact (store_HH lp bm Hbm_sym bc oc0 SafeB pool la Hp Hl Sb level_update._gHudDisplay b ch z v m m' S ltac:(vm_compute; reflexivity) St O Ph H).
 Qed.
+(* ---- 7. HoldFrame's skeleton with these holes filled ---- *)
+Definition uo_steps_left := fun Hterrain Hnonterrain Hunload Hmplat Hspine =>
+  HoldClear.uo_hold_left lp H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0 pool la Hp Hl
+    Hterrain h_platform h_coll Hnonterrain Hunload Hmplat h_reset Hspine.
+(* an idle frame (the poll alone) keeps clause H: nothing left open *)
+Theorem poll_steps : forall m i0 i m0, Fw m -> Fw i0 -> Fw i -> PollFlank.pif_a_real G i = false -> HH Sb m ->
+  (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 -> HH Sb m0.
+Proof. exact (HF.poll_hold lp bm bc oc0 SafeB pool la h_srd h_mid h_rci). Qed.
 End STEPS.
