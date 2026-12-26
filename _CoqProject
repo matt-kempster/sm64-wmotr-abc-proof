@@ -490,6 +490,8 @@ proofs/WMotRRequiresA/Unwired/ScmFoot.v
 proofs/WMotRRequiresA/Unwired/ScmCall.v
 proofs/WMotRRequiresA/Unwired/HoleC.v
 proofs/WMotRRequiresA/Unwired/ScmHole.v
+proofs/WMotRRequiresA/Unwired/StaCan.v
+proofs/WMotRRequiresA/Unwired/FpRow.v
 proofs/WMotRRequiresA/Unwired/TabsStart.v
 proofs/WMotRRequiresA/ObjInv.v
 proofs/WMotRRequiresA/ObjVmSwap.v
