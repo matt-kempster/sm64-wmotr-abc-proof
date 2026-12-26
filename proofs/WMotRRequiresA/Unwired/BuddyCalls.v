@@ -725,4 +725,27 @@ Proof.
       assert (E2 : Int.eq (Int.repr st) (Int.repr 8) = false) by (rewrite eq8 by lia; apply Z.eqb_neq; exact N8).
       fstart MC.f_set_mario_npc_dialog. repeat n3 E1 E2. unfold Post; evs. right. split; [ reflexivity | left; split; [ reflexivity | exact T ] ].
 Qed.
+
+(* ---- 7. THE LOOP, over a real memory: two callees are left ---- *)
+Lemma dm_loop : (prog_defmap OB.prog) ! OB._bobomb_buddy_cannon_dialog = Some (Gfun (Internal OB.f_bobomb_buddy_cannon_dialog))
+  /\ (prog_defmap OB.prog) ! OB._bobomb_buddy_act_idle = Some (Gfun (Internal OB.f_bobomb_buddy_act_idle))
+  /\ (prog_defmap OB.prog) ! OB._bobomb_buddy_act_turn_to_talk = Some (Gfun (Internal OB.f_bobomb_buddy_act_turn_to_talk))
+  /\ (prog_defmap OB.prog) ! OB._bobomb_buddy_act_talk = Some (Gfun (Internal OB.f_bobomb_buddy_act_talk))
+  /\ (prog_defmap OB.prog) ! OB._bobomb_buddy_actions = Some (Gfun (Internal OB.f_bobomb_buddy_actions)).
+Proof. vm_compute. repeat split; reflexivity. Qed.
+Definition step_ok : Prop := forall m u act st ob rc b v m', St m u act st ob rc b -> placed b = true -> calls G OB._object_step [] m v m' ->
+  exists b', St m' u act st ob rc b' /\ placed b' = true /\ b_a b' = b_a b /\ b_s b' = b_s b /\ b_i b' = b_i b /\ b_r b' = b_r b.
+Definition near_ok : Prop := forall m u act st ob rc b bl v m', St m u act st ob rc b -> Genv.find_symbol G OB._bhvCannonClosed = Some bl ->
+  calls G OB._cur_obj_nearest_object_with_behavior [Vptr bl (Ptrofs.repr 0)] m v m' ->
+  St m' u act st ob rc b /\ (v = Vint (Int.repr 0) /\ forallb (fun l => negb (live l)) (v_lids v0) = true \/ exists o, v = Vptr pool o).
+Theorem buddy_hold : holdv v0 = true -> step_ok -> near_ok ->
+  forall t0 m' vr, eval_funcall function_entry2 G m0 (Internal OB.f_bhv_bobomb_buddy_loop) [] t0 m' vr -> hold G m'.
+Proof.
+  intros Hv Hstep Hnear t0 m' vr H. destruct dm_loop as (D1 & D2 & D3 & D4 & D5).
+  assert (Fn : forall id f, (prog_defmap OB.prog) ! id = Some (Gfun (Internal f)) -> is_fn G id f) by (intros id f D; exact (is_fn_of lp _ _ _ (linked12_LO_obj_behaviors lp H12) D)).
+  eapply (loop_hold G Hcenv pool bco oo Hco or_ (v_lids v0) St) with (cut := v_cut v0) (v0 := v0) (b0 := b0); try eassumption; try reflexivity.
+  all: first [ exact (e_buds _ _ _ _ _ _ _ _ _ _ _ _ E) | apply Fn; assumption | exact quiet_real | exact npc1_real | exact npc0_real | exact cod_real | exact co_real | exact save_real
+    | eapply st_rd; eassumption | eapply st_rng; eassumption | eapply st_a; eassumption | eapply st_s1; eassumption | eapply st_i; eassumption
+    | eapply st_o; eassumption | eapply st_f; eassumption | eapply st_l; eassumption | eapply st_v; eassumption | eapply st_0; eassumption ].
+Qed.
 End CALLS.
