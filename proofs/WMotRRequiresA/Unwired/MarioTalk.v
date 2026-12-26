@@ -145,7 +145,7 @@ Hypothesis Hnl : Int.repr acn <> ACT_LEDGE_GRAB.
 Theorem tk_run : forall m t m' vres c0, Plt bm (Mem.nextblock m) -> fworld lp bm m -> read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> fresh bm m -> PX m ->
   eval_funcall function_entry2 G m (Internal fK) [Vptr bm Ptrofs.zero] t m' vres ->
-  fworld lp bm m' /\ TKp inc acn bm m m'.
+  MarioFoot.MF G bm m m' /\ fworld lp bm m' /\ TKp inc acn bm m m'.
 Proof.
   intros m t m' vres c0 Vm FW RC Hb Ha Hf HP EV.
   set (Run := fun (v : val) (m0 m1 : mem) (r : val) => exists t0, eval_funcall function_entry2 G m0 (Internal fK) [v] t0 m1 r).
@@ -170,15 +170,15 @@ Proof.
     exists gp'. split; [| exact (conj HC' HS')]. intros b Hb'. destruct (gp b) as [[b1 d]|] eqn:E0; [| congruence].
     rewrite (J _ _ _ E0). discriminate. }
   destruct (kb_rowR lp H12 bm Hbm acn (kvM acn G) (incl_refl _) pcx PX Hpcx False Run Post HR HCL m m' vres c0 Vm FW RC Hb Ha Hf HP
-              (ex_intro _ t EV)) as ((FW' & _) & (_ & _ & _ & _ & P) & _).
-  exact (conj FW' P).
+              (ex_intro _ t EV)) as ((FM & FW' & _) & (_ & _ & _ & _ & P) & _).
+  exact (conj FM (conj FW' P)).
 Qed.
 End RUN.
 
 Theorem wait_run : forall m t m' vres c0, Plt bm (Mem.nextblock m) -> fworld lp bm m -> read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 4874)) -> fresh bm m ->
   eval_funcall function_entry2 G m (Internal CUT.f_act_waiting_for_dialog) [Vptr bm Ptrofs.zero] t m' vres ->
-  fworld lp bm m' /\ TKp false 4874 bm m m'.
+  MarioFoot.MF G bm m m' /\ fworld lp bm m' /\ TKp false 4874 bm m m'.
 Proof.
   intros m t m' vres c0 Vm FW RC Hb Ha Hf EV.
   refine (tk_run tmpcx false 4874 _ (fun _ => True) (or_introl eq_refl) _ _ _ m t m' vres c0 Vm FW RC Hb Ha Hf Logic.I EV).
@@ -192,7 +192,7 @@ Theorem read_run : forall m t m' vres c0 s, Plt bm (Mem.nextblock m) -> fworld l
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 536875782)) -> fresh bm m ->
   Mem.load Mint16unsigned m bm 24 = Some (Vint (Int.repr s)) -> 0 <= s <= 8 ->
   eval_funcall function_entry2 G m (Internal CUT.f_act_reading_npc_dialog) [Vptr bm Ptrofs.zero] t m' vres ->
-  fworld lp bm m' /\ Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr 536875782))
+  MarioFoot.MF G bm m m' /\ fworld lp bm m' /\ Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr 536875782))
   /\ Mem.load Mfloat32 m' bm 60 = Mem.load Mfloat32 m bm 60 /\ Mem.load Mfloat32 m' bm 68 = Mem.load Mfloat32 m bm 68
   /\ Mem.load Mint16unsigned m' bm 24 = Some (Vint (Int.repr (if s =? 8 then 8 else s + 1))).
 Proof.
@@ -206,8 +206,8 @@ Proof.
               (fun m0 => exists s0, Mem.load Mint16unsigned m0 bm 24 = Some (Vint (Int.repr s0)) /\ (if inc then 0 <= s0 < 8 else s0 = 8))
               J (st_start inc)
               ltac:(intros st; unfold mode_of_action, roll_prep; vm_compute; reflexivity) ltac:(vm_compute; discriminate)
-              m t m' vres c0 Vm FW RC Hb Ha Hf Q EV) as (FW' & P1 & P2 & P3 & P4).
-  split; [exact FW' |]. split; [exact P1 |]. split; [exact P2 |]. split; [exact P3 |].
+              m t m' vres c0 Vm FW RC Hb Ha Hf Q EV) as (FM & FW' & P1 & P2 & P3 & P4).
+  split; [exact FM |]. split; [exact FW' |]. split; [exact P1 |]. split; [exact P2 |]. split; [exact P3 |].
   rewrite (P4 s Ls Rs). unfold inc. destruct (Z.eqb_spec s 8) as [-> |]; reflexivity.
 Qed.
 End TK.
