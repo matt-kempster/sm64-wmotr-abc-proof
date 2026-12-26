@@ -276,7 +276,7 @@ the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 |---|---|
 | `update_mario_inputs` | PROVED (`UmiRow.umi_row`): the "squished", "stomped" and "in poison gas" bits end clear, the objects Mario touched are pool slots, and the floor is at most 140 above him. It rests on `sq_data` (WMotR's surfaces are intact), now part of the invariant (`FfWorld.ffw_sq`); the open rows must keep that too |
 | Standing, object and cutscene actions: `sta_cancel_row`, `st_rest_rows` | OPEN. The three dispatchers (`StatSplit`), the object group's cancel check (`StCan`) and 30 of their 32 action handlers (`StRow.st_done`) are proved; the other 2 handlers (`act_first_person`, `act_reading_sign`) and the standing group's cancel check are not |
-| Moving actions: `mov_rest_rows` | OPEN for one handler, `act_freefall_land`; the dispatcher (`MovSplit.mov_row`), its cancels call (`MvCan`) and every other live handler (`MvRow.mov_done`) are proved. It was false while the invariant allowed any contents of the writable global `sFreefallLandAction`; the invariant now fixes that table (`FfWorld.lvl_w_tabs`), but the handler's proof is not written |
+| Moving actions | PROVED: the dispatcher (`MovSplit.mov_row`), its cancels call (`MvCan`) and all 18 live handlers (`MvRow.mov_case_rows_all`). `act_freefall_land` rests on the invariant fixing the writable table `sFreefallLandAction` (`FfWorld.lvl_w_tabs`) |
 
 These rows must also show that any level warp Mario starts is not a credits warp, which would break
 the level-phase proof.
