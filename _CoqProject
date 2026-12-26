@@ -485,6 +485,7 @@ proofs/WMotRRequiresA/Unwired/SqFrame.v
 proofs/WMotRRequiresA/Unwired/PoolData.v
 proofs/WMotRRequiresA/Unwired/PoolOff.v
 proofs/WMotRRequiresA/Unwired/PoolFrame.v
+proofs/WMotRRequiresA/Unwired/ScmFoot.v
 proofs/WMotRRequiresA/Unwired/TabsStart.v
 proofs/WMotRRequiresA/ObjInv.v
 proofs/WMotRRequiresA/ObjVmSwap.v
