@@ -10,6 +10,7 @@
 (* NOT in: exclamation_box_spawn_contents (so action 4), and                *)
 (* spawn_object_relative (so the coin formation's loop: it stores at        *)
 (* rawData[posIndex]).                                                      *)
+(* Superseded by LinkWalk / LinkBox (2026-12-26), which prove it.          *)
 (* This is the check only.  Its soundness needs ObjSelf's GEN walk with one *)
 (* more carried fact: the links, which each spawn_object_at_origin call     *)
 (* needs and gives back (ObjOrigin.origin_real).                            *)

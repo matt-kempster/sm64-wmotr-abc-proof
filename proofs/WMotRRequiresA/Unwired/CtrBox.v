@@ -7,8 +7,8 @@
 (*              then CtrLocm.box_ctr                                         *)
 (*   box_loop_ctr  bhv_exclamation_box_loop: TABS makes the indirect call    *)
 (*              one of the six real actions; 0, 3, 5 write their own slot    *)
-(*              only (three_fr); 1 and 4 spawn: premise spawn_quiet, from    *)
-(*              Links (obj_w's rings, free list, graph links; lvl_w's audio)  *)
+(*              only (three_fr); 1 and 4 spawn: spawn_quiet, by LinkBox from  *)
+(*              Links (LinkWalk.LInv: LinkBox.linv_of)                        *)
 (* ===================================================================== *)
 From Coq Require Import ZArith List Lia Bool String.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
@@ -21,6 +21,7 @@ From SM64.Proofs.WMotRRequiresA Require BhvStep ObjFrame ObjTable SpawnNv ObjKit
 From SM64.Proofs.WMotRRequiresA Require Import NvTab ObjSelf.
 From SM64.Proofs.WMotRRequiresA Require Tabs FfWorld ObjAlloc ObjCreate.
 From SM64.Proofs.WMotRRequiresA Require Import TabDef.
+From SM64.Proofs.WMotRRequiresA Require Unwired.LinkWalk Unwired.LinkBox.
 From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf Unwired.SurfVerts Unwired.SurfObj Unwired.SurfLocm
   Unwired.CtrCell Unwired.CtrObj Unwired.CtrLocm Unwired.CtrFoot Unwired.CtrWalk Unwired.CtrSound.
 Import ListNotations.
@@ -32,8 +33,10 @@ Module BO := behavior_actions.
 (* ---------------------------------------------------------------------- *)
 (* 1. The own-slot table: what runs before the load.                        *)
 (* ---------------------------------------------------------------------- *)
-(* bytes 0-1, the graph links, the ring links, collisionData *)
-Definition XB2 : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (536, 540)].
+(* bytes 0-1, the graph links, the ring links, respawnInfoType,
+   collisionData, respawnInfo *)
+Definition XB2 : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608)].
+Lemma XB2_XL : XB2 = LinkWalk.XL. Proof. reflexivity. Qed.
 Definition al2 : option (list ident) := Some OF.allow_n.
 Definition nm2 : list ident := [BO._obj_set_hitbox; BO._cur_obj_unhide; BO._cur_obj_become_tangible;
   BO._cur_obj_was_attacked_or_ground_pounded; BO._cur_obj_become_intangible; BO._cur_obj_scale;
@@ -159,7 +162,7 @@ Section BOX.
   Lemma X2_pool : forall z, X2 Ob z -> ~ rng Ob oo 2 Ob z /\ ~ rng Ob (oo + 536) 4 Ob z.
   Proof.
     intros z [(_ & _ & N) | (x & Hx & Sx)]; [ | exfalso ].
-    { split; intros (_ & Hz); [ apply (N (0, 2) (or_introl eq_refl)) | apply (N (536, 540) (or_intror (or_intror (or_intror (or_introl eq_refl))))) ];
+    { split; intros (_ & Hz); [ apply (N (0, 2) (or_introl eq_refl)) | apply (N (536, 540) (or_intror (or_intror (or_intror (or_intror (or_introl eq_refl)))))) ];
         cbn [fst snd]; lia. }
     assert (E : x = object_list_processor._gObjectPool) by (eapply Genv.genv_vars_inj; eassumption). subst x.
     revert Hx. apply mem_i_false. reflexivity.
@@ -299,53 +302,35 @@ Section BOX.
   Qed.
 
   (* ---- the native ---- *)
-  Variables (la fl bpg : block) (k : Z).
+  Variables (la fl bpg gol : block) (k : Z).
   Hypothesis Sla : Genv.find_symbol G object_list_processor._gObjectListArray = Some la.
   Hypothesis Sfl : Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl.
   Hypothesis Sbp : Genv.find_symbol G area._gObjParentGraphNode = Some bpg.
+  Hypothesis Sgl : Genv.find_symbol G object_list_processor._gObjectLists = Some gol.
   Hypothesis Ek : oo = k * OW.OSZ.
   Hypothesis Hk : 0 <= k < OW.NSLOT.
 
-  (* THE LINKS: obj_w's ow_rings, ow_free, ow_part, ow_gfx, and lvl_w's
-     audio clause (what an eviction asks) *)
-  Definition Links (m : mem) : Prop :=
-    (exists rs fs, OW.rings m Ob la = Some rs /\ OW.free_list m Ob fl = Some fs /\ NoDup (concat rs ++ fs))
-    /\ OW.gfx_ok G Ob m /\ FfWorld.aud_w G m.
+  (* THE LINKS: LinkWalk's invariant (LinkBox.linv_of: from obj_w and lvl_w) *)
+  Definition Links (m : mem) : Prop := LinkWalk.LInv lp Ob bco la fl gol k m.
 
   Lemma X2_links : forall m m', globs_valid m -> fr X2 m m' -> Links m -> Links m'.
   Proof.
-    intros m m' GV R ((rs & fs & L1 & L2 & L3) & L4 & L5).
-    assert (Nl : Ob <> la) by exact (ne_sym G _ _ _ _ Sob Sla eq_refl).
-    assert (Nf : Ob <> fl) by exact (ne_sym G _ _ _ _ Sob Sfl eq_refl).
-    assert (Nb : Ob <> bpg) by exact (ne_sym G _ _ _ _ Sob Sbp eq_refl).
-    set (Q := fun b z => Mem.valid_block m b /\ ~ X2 b z).
-    assert (U : Mem.unchanged_on Q m m') by exact (proj2 R).
-    assert (QG : forall g b z, Genv.find_symbol G g = Some b -> mem_i g OF.allow_n = false ->
-      Pos.eqb g object_list_processor._gObjectPool = false -> Q b z).
-    { intros g b z Sg E1 E2. split; [ exact (GV _ _ Sg) | exact (X2_glob g b z Sg E1 E2) ]. }
-    assert (QP : forall j d, 0 <= j < OW.NSLOT -> 4 <= d < 20 \/ 96 <= d < 104 -> Q Ob (j * OW.OSZ + d)).
-    { intros j d Hj Hd. split; [ exact (GV _ _ Sob) | ]. intros [(_ & O & N) | (x & Hx & Sx)].
-      - change OF.OSZ with 608 in O. change OW.OSZ with 608 in *. destruct (Z.eq_dec j k) as [-> | Ne].
-        + destruct Hd as [Hd | Hd]; [ apply (N (4, 20) (or_intror (or_introl eq_refl))) | apply (N (96, 104) (or_intror (or_intror (or_introl eq_refl)))) ];
-            cbn [fst snd]; rewrite Ek; lia.
-        + rewrite Ek in O. destruct (Z_lt_le_dec j k); nia.
-      - assert (E : x = object_list_processor._gObjectPool) by (eapply Genv.genv_vars_inj; eassumption). subst x.
-        revert Hx. apply mem_i_false. reflexivity. }
-    assert (QR : forall j i, 0 <= j < OW.NSLOT -> j * OW.OSZ + OW.O_NEXT <= i < j * OW.OSZ + OW.O_PREV + 4 -> Q Ob i).
-    { intros j i Hj Hi. replace i with (j * OW.OSZ + (i - j * OW.OSZ)) by lia. apply QP; [ exact Hj | ].
-      unfold OW.O_NEXT, OW.O_PREV in Hi. lia. }
-    assert (QC : forall b z, ObjAlloc.GCELL Ob bpg b z -> Q b z).
-    { intros b z [(-> & j & Hj & Hz) | (-> & Hz)]; [ | exact (QG _ _ _ Sbp eq_refl eq_refl) ].
-      replace z with (j * OW.OSZ + (z - j * OW.OSZ)) by lia. apply QP; [ exact Hj | ]. unfold OW.G_PREV, OW.G_CHILD in Hz. lia. }
-    split; [ exists rs, fs; split; [ | split; [ | exact L3 ] ] | split ].
-    - exact (ObjAlloc.rings_keep Ob la Q QR (fun i => QG _ _ i Sla eq_refl eq_refl) _ m' _ Nl U L1).
-    - exact (ObjAlloc.free_keep Ob fl Q QR (fun i => QG _ _ i Sfl eq_refl eq_refl) _ m' _ U L2).
-    - apply (proj2 (ObjAlloc.gfx_at_iff Ob bpg Nb G m' Sbp)).
-      exact (ObjAlloc.gfx_keep Ob bpg Q _ m' U QC (proj1 (ObjAlloc.gfx_at_iff Ob bpg Nb G m Sbp) L4)).
-    - refine (FfWorld.aud_w_unch G m m' _ L5). intros b ch z (g & Hg & Sg). apply (fr_load _ _ _ _ _ _ R (GV _ _ Sg)).
-      intros i _. apply (X2_glob g b i Sg).
-      + apply negb_true_iff. exact (proj1 (forallb_forall (fun x => negb (mem_i x OF.allow_n)) FfWorld.aud_ls_ids) ltac:(vm_compute; reflexivity) g Hg).
-      + apply negb_true_iff. exact (proj1 (forallb_forall (fun x => negb (Pos.eqb x object_list_processor._gObjectPool)) FfWorld.aud_ls_ids) ltac:(vm_compute; reflexivity) g Hg).
+    intros m m' GV R H.
+    refine (proj1 (LinkWalk.d_inv lp Ob bco la fl bpg gol Sob Sco Sla Sfl Sbp Sgl k Hk m m' H _)).
+    refine (Mem.unchanged_on_implies _ _ _ _ (proj2 R) _). intros b z D V. split; [ exact V | ].
+    intros [(-> & O & N) | (x & Hx & Sx)].
+    - destruct D as [D | (_ & (j & r & Hj & Hr & Hz))]; [ exact (LinkWalk.pool_PB lp Ob bco Sob Sco D) | ].
+      rewrite <- XB2_XL in Hr. apply (N r Hr). rewrite Ek in *.
+      assert (Rr : 0 <= fst r /\ snd r <= 608).
+      { cbn [XB2 In] in Hr. repeat (destruct Hr as [<- | Hr]; [ cbn [fst snd]; lia | ]). destruct Hr. }
+      change OF.OSZ with 608 in O. change OW.OSZ with 608 in *. assert (j = k) by lia. subst j. exact Hz.
+    - assert (Ix : In x LinkWalk.al4) by (unfold LinkWalk.al4; apply in_or_app; left; exact Hx).
+      destruct D as [[-> | (_ & _ & D)] | (-> & _)].
+      + assert (E : x = SL._gCurrentObject) by (eapply Genv.genv_vars_inj; eassumption). subst x.
+        revert Hx. apply mem_i_false. reflexivity.
+      + apply D. exists x. split; [ exact Ix | exact Sx ].
+      + assert (E : x = object_list_processor._gObjectPool) by (eapply Genv.genv_vars_inj; eassumption). subst x.
+        revert Hx. apply mem_i_false. reflexivity.
   Qed.
 
   (* actions 0, 3 and 5 spawn nothing: the own-slot frame *)
@@ -367,13 +352,25 @@ Section BOX.
               _ _ _ b fd m [] t m' vr (T3_three f Hf) Hs Hff Hev (Forall2_nil _) H1 H2).
   Qed.
 
-  (* THE ONE OPEN PREMISE: the two spawning actions leave the counter alone,
-     from the links (CtrStores.link_tab_ok: action 1 passes the walk) *)
+  (* the two spawning actions leave the counter alone (LinkBox) *)
+  Variable tb : block.
+  Hypothesis Stb : Genv.find_symbol G BO._sExclamationBoxContents = Some tb.
   Definition two : list ident := [BO._exclamation_box_act_1; BO._exclamation_box_act_4].
-  Definition spawn_quiet : Prop := forall f A m a b fd t m' vr, In f two -> K A m a -> Need m -> Links m -> TABS G m ->
+  Lemma spawn_quiet : forall f m b fd t m' vr, In f two -> Links m ->
     Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
     eval_funcall function_entry2 G m fd [] t m' vr -> Mem.load Mint32 m' bsa 0 = Mem.load Mint32 m bsa 0.
-  Hypothesis Hq : spawn_quiet.
+  Proof.
+    intros f m b fd t m' vr Hin H Hs Hff Hev.
+    assert (R : LinkWalk.LRel lp m m').
+    { destruct Hin as [<- | [<- | []]].
+      - refine (proj2 (LinkBox.ter_nat_ok lp H12 Hsq Ob bco la fl bpg gol Sob Sco Sla Sfl Sbp Sgl k Hk _ _ b fd Hs Hff m t m' vr Hev H)).
+        do 3 right. left. reflexivity.
+      - assert (Efd : fd = Internal BO.f_exclamation_box_act_4)
+          by (refine (is_fn_lp 9 _ _ _ _ _ Hs Hff); vm_compute; reflexivity).
+        rewrite Efd in Hev.
+        exact (proj1 (proj2 (LinkBox.act4_ok lp H12 Hsq Ob bco la fl bpg gol Sob Sco Sla Sfl Sbp Sgl k Hk tb Stb m [] t m' vr Hev (Forall2_nil _) H))). }
+    exact (LinkWalk.r_ld lp Mint32 m m' _ bsa 0 (LinkWalk.i_nb _ _ _ _ _ _ _ _ H) R Ssa eq_refl).
+  Qed.
   Definition five : list ident := three ++ two.
 
   Lemma act_ctr : forall f, In f (BO._exclamation_box_act_2 :: five) -> forall A m t m' vr a b fd, K A m a -> Need m -> Links m -> TABS G m ->
@@ -387,7 +384,7 @@ Section BOX.
       rewrite Efd in Hev. exact (act2_ctr A m t m' vr a H N Hev).
     - exists a. split; [ apply bound0 | ]. apply in_app_iff in Hf as [Hf | Hf].
       + exact (k_sa _ _ _ _ _ _ _ _ _ _ _ _ _ (X2_kc A m m' a H (proj1 (proj2 N)) (three_fr f A m a b fd t m' vr Hf H (proj1 N) Hs Hff Hev))).
-      + rewrite (Hq f A m a b fd t m' vr Hf H N R T Hs Hff Hev). exact (k_sa _ _ _ _ _ _ _ _ _ _ _ _ _ H).
+      + rewrite (spawn_quiet f m b fd t m' vr Hf R Hs Hff Hev). exact (k_sa _ _ _ _ _ _ _ _ _ _ _ _ _ H).
   Qed.
 
   (* TABS: what a load of the action table gives *)
@@ -452,11 +449,11 @@ Section BOX.
       exact (act_ctr f Hf A m _ _ _ a b fd H N R T Sf Hff Hc) end.
   Qed.
 
-  Theorem box_loop_ctr : forall A m t m' vr a, K A m a -> Need m -> Links m -> TABS G m ->
+  Theorem box_loop_ctr : forall A m t m' vr a, K A m a -> Need m -> Links m ->
     eval_funcall function_entry2 G m (Internal BO.f_bhv_exclamation_box_loop) [] t m' vr ->
     exists a', bound m a a' /\ Mem.load Mint32 m' bsa 0 = Some (Vint (Int.repr a')).
   Proof.
-    intros A m t m' vr a H N R T Hev.
+    intros A m t m' vr a H N R Hev.
     inv Hev. match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
     match goal with Ha : alloc_variables _ _ _ _ _ _ |- _ => inv Ha end.
     match goal with Hb : bind_parameter_temps _ _ _ = Some _ |- _ => cbn in Hb; injection Hb as <- end.
@@ -480,13 +477,7 @@ Section BOX.
     destruct (X2_need m m1 (k_vO _ _ _ _ _ _ _ _ _ _ _ _ _ H) N R1) as (N1 & T1).
     pose proof (X2_kc A m m1 a H (proj1 (proj2 N)) R1) as K1.
     pose proof (X2_links m m1 (proj1 N) R1 R) as RR1.
-    assert (TT1 : TABS G m1).
-    { refine (tabs_keep G m m1 _ T). intros b ch z (x & Hx & Sx). apply (fr_load _ _ _ _ _ _ R1 (proj1 N _ _ Sx)).
-      intros i _. apply (X2_glob x b i Sx).
-      - apply tab_l_eq in Hx. apply negb_true_iff.
-        exact (proj1 (forallb_forall (fun x => negb (mem_i x OF.allow_n)) tab_l) ltac:(vm_compute; reflexivity) x Hx).
-      - apply tab_l_eq in Hx. apply negb_true_iff.
-        exact (proj1 (forallb_forall (fun x => negb (Pos.eqb x object_list_processor._gObjectPool)) tab_l) ltac:(vm_compute; reflexivity) x Hx). }
+    pose proof (LinkWalk.i_tb _ _ _ _ _ _ _ _ RR1) as TT1.
     inv E2. match goal with Hx : eval_exprlist _ _ _ _ [] _ _ |- _ => inv Hx end.
     match goal with Hx : eval_expr _ _ _ _ (Evar _ _) _ |- _ => inv Hx end.
     match goal with Hy : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv Hy; [ noenv | ] end.
