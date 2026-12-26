@@ -21,7 +21,7 @@ Local Open Scope Z_scope.
 Local Notation R2 := (Binary.B2R 24 128).
 
 (* what each callee, and the whole action before the load, may write *)
-Definition Ph (d : Z) : Prop := 140 <= d < 160 \/ 300 <= d < 312 \/ 380 <= d < 412 \/ 504 <= d < 528.
+Definition Ph (d : Z) : Prop := 140 <= d < 160 \/ 300 <= d < 312 \/ 380 <= d < 392 \/ 408 <= d < 412 \/ 504 <= d < 524.
 Definition Ptg (d : Z) : Prop := 156 <= d < 160.
 Definition Pvs (d : Z) : Prop := 2 <= d < 4.
 Definition Pin (d : Z) : Prop := 308 <= d < 312.
