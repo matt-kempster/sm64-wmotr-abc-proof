@@ -4,10 +4,13 @@
 (*                                                                          *)
 (* THE CELLS HK KEEPS, all read in the memory before the step:              *)
 (*   globals (whole blocks, hk_ids): gCurrSaveFileNum, gCurrCourseNum,       *)
-(*     gSaveBuffer, gCamera, gCutsceneTimer, sCutsceneShot, sObjectCutscene, *)
+(*     gSaveBuffer, gCamera, gCutsceneTimer, sCutsceneShot,                  *)
 (*     gRecentCutscene, gObjectListArray, gMarioObject, the static and the   *)
 (*     dynamic surface partition;                                           *)
 (*   the cutscene byte of the camera gCamera points to;                      *)
+(*   sObjectCutscene, or it becomes CUTSCENE_READ_MESSAGE (MF's form: the    *)
+(*     action code can only set it so); only `held` reads it, so talk_hold   *)
+(*     alone asks that it is kept (cut_same);                                *)
 (*   in every pool slot but Mario's, 17 cells (slot_cells): the ring links,  *)
 (*     flags, script cursor, action, previous action, timer, buddy role and  *)
 (*     status, x, z, forward speed, hitbox radius, interact type, subtype;   *)
@@ -33,13 +36,14 @@
 (*   quiet_hold   no talk, no unlocked lid: H again (keep_quiet on memory)   *)
 (*   stop_hold, box_hold, talk_hold    the same for keep_stop .. keep_talk   *)
 (*   hk_more      HoldMore's clauses again                                   *)
+(*   mf_hk        MarioFoot.MF gives HK, if Mario touches no buddy (bud_free) *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs Clight.
 From SM64.Generated Require object_list_processor level_update camera save_file surface_collision.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList RegRange FloorExec FfWorld.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjLoop ObjRing.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjLoop ObjRing CollSlots MarioFoot.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore MarioHold.
 Import ListNotations.
 Module OLP := object_list_processor.
@@ -54,7 +58,7 @@ Definition samev (m m' : mem) (ch : memory_chunk) (b : block) (o : ptrofs) (d : 
 
 Definition hk_ids : list ident :=
   [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; save_file._gSaveBuffer; CA._gCamera; CA._gCutsceneTimer;
-   CA._sCutsceneShot; CA._sObjectCutscene; CA._gRecentCutscene; OLP._gObjectListArray; OLP._gMarioObject] ++ part_ids.
+   CA._sCutsceneShot; CA._gRecentCutscene; OLP._gObjectListArray; OLP._gMarioObject] ++ part_ids.
 Definition slot_cells : list (Z * memory_chunk) :=
   [(OW.O_NEXT, Mint32); (OW.O_PREV, Mint32); (OW.O_FLAGS, Mint16signed); (OW.O_CMD, Mint32); (OW.O_ACTION, Mint32);
    (OW.O_PREVACT, Mint32); (OW.O_TIMER, Mint32); (O_BROLE, Mint32); (O_BSTAT, Mint32); (O_POSX, Mfloat32);
@@ -74,6 +78,8 @@ Definition mslot (m : mem) (pool : block) (mo : ptrofs) : Prop :=
 
 Record HK (m m' : mem) : Prop := {
   hk_gl : forall id b ch z, In id hk_ids -> Genv.find_symbol ge id = Some b -> same m m' ch b z;
+  hk_cut : forall b, Genv.find_symbol ge CA._sObjectCutscene = Some b ->
+    same m m' Mint8unsigned b 0 \/ Mem.load Mint8unsigned m' b 0 = Some (Vint (Int.repr 171));
   hk_cam : forall bc b o, Genv.find_symbol ge CA._gCamera = Some bc -> Mem.load Mint32 m bc 0 = Some (Vptr b o) ->
     same m m' Mint8unsigned b (u o + C_CUT);
   hk_pool : forall pool mo k d ch, mslot m pool mo -> 0 <= k < OW.NSLOT -> u mo <> k * OW.OSZ -> In (d, ch) slot_cells ->
@@ -86,7 +92,7 @@ Record HK (m m' : mem) : Prop := {
     samev m m' ch b o d }.
 
 Lemma HK_refl : forall m, HK m m.
-Proof. intros m. split; intros; reflexivity. Qed.
+Proof. intros m. split; intros; try left; reflexivity. Qed.
 
 Section TWO.
 Variables m m' : mem.
@@ -152,6 +158,8 @@ Lemma HK_trans : forall m1 m2 m3, HK m1 m2 -> HK m2 m3 -> HK m1 m3.
 Proof.
   intros m1 m2 m3 A B. unfold same, samev in *. split; unfold samev, same.
   - intros id b ch z I S. rewrite (hk_gl _ _ B id b ch z I S). exact (hk_gl _ _ A id b ch z I S).
+  - intros b S. destruct (hk_cut _ _ B b S) as [E | E]; [ | right; exact E ].
+    destruct (hk_cut _ _ A b S) as [E1 | E1]; [ left | right ]; rewrite E; exact E1.
   - intros bc b o S L. rewrite (hk_cam _ _ B bc b o S).
     + exact (hk_cam _ _ A bc b o S L).
     + rewrite (hk_gl _ _ A CA._gCamera bc Mint32 0 ltac:(cbn; auto 20) S). exact L.
@@ -273,14 +281,31 @@ Proof.
 Qed.
 End POOL.
 
-Theorem hk_view : forall v a st sx sz ox oz tm, rd_view ge m = Some v -> his m' a st sx sz ox oz tm ->
-  rd_view ge m' = Some (mput v a st sx sz ox oz tm (v_buds v)).
+(* sObjectCutscene after the step *)
+Definition cut_same : Prop := gl ge m' Mint8unsigned CA._sObjectCutscene 0 = gl ge m Mint8unsigned CA._sObjectCutscene 0.
+Lemma cut_or : cut_same \/ zu (gl ge m' Mint8unsigned CA._sObjectCutscene 0) = Some 171.
+Proof.
+  unfold cut_same, gl. destruct (Genv.find_symbol ge CA._sObjectCutscene) as [b|] eqn:S; [ | left; reflexivity ].
+  rewrite !CM.load_eq. destruct (hk_cut _ _ K b S) as [E | E]; [ left; exact E | right; rewrite E; reflexivity ].
+Qed.
+Theorem hk_viewO : forall v a st sx sz ox oz tm, rd_view ge m = Some v -> his m' a st sx sz ox oz tm ->
+  exists ob, (ob = v_obj v \/ ob = 171) /\ (cut_same -> ob = v_obj v)
+    /\ rd_view ge m' = Some (mput (with_obj ob v) a st sx sz ox oz tm (v_buds v)).
 Proof.
   intros v a st sx sz ox oz tm H [Ha Hs Hx Hz (b & o & Ho & Hox & Hoz) Ht].
   destruct A as (pool & la & km & M & Rk & Sl & Out). pose proof (proj1 M) as Sp.
   unfold rd_view in H |- *. rewrite Sp, Sl in H |- *. rewrite unl_eq, Ha, Hs, Hx, Hz, Ho, Hox, Hoz, Ht, cut_eq.
   rewrite (gl_eq Mint16signed CA._gCutsceneTimer 0 ltac:(ing)), (gl_eq Mint16signed CA._sCutsceneShot 0 ltac:(ing)),
-    (gl_eq Mint8unsigned CA._sObjectCutscene 0 ltac:(ing)), (gl_eq Mint8unsigned CA._gRecentCutscene 0 ltac:(ing)).
+    (gl_eq Mint8unsigned CA._gRecentCutscene 0 ltac:(ing)).
+  assert (CC : exists ob, zu (gl ge m' Mint8unsigned CA._sObjectCutscene 0) = Some ob
+    /\ (Some ob = zu (gl ge m Mint8unsigned CA._sObjectCutscene 0) \/ ob = 171)
+    /\ (cut_same -> Some ob = zu (gl ge m Mint8unsigned CA._sObjectCutscene 0))).
+  { destruct (zu (gl ge m Mint8unsigned CA._sObjectCutscene 0)) as [o0|] eqn:E0.
+    - destruct (cut_or) as [E | E].
+      + exists o0. unfold cut_same in E. rewrite E, E0. auto.
+      + exists 171. split; [ exact E | ]. split; [ right; reflexivity | ]. intros Q. unfold cut_same in Q. rewrite Q, E0 in E. symmetry. exact E.
+    - exfalso. clear -H. repeat match type of H with match ?X with _ => _ end = Some _ => destruct X; try discriminate H end. }
+  destruct CC as (ob & -> & Cor & Cs).
   repeat match type of H with
     | match ring_runs _ _ _ _ _ _ with _ => _ end = _ => fail 1
     | match ?X with _ => _ end = Some _ => destruct X eqn:?; try discriminate H end.
@@ -301,7 +326,15 @@ Proof.
     - intros ->. exact (N4 I). }
   rewrite L9, L4.
   destruct (OW.all_some (map (rd_lid m pool) _)); [ | discriminate H ]. destruct (OW.all_some (map (rd_bud m pool) _)); [ | discriminate H ].
-  injection H as <-. reflexivity.
+  injection H as <-. cbn [v_obj] in *. exists ob.
+  split; [ destruct Cor as [E | E]; [ left; injection E as ->; reflexivity | right; exact E ] | ].
+  split; [ intros Q; specialize (Cs Q); injection Cs as ->; reflexivity | ]. reflexivity.
+Qed.
+Corollary hk_view : forall v a st sx sz ox oz tm, cut_same -> rd_view ge m = Some v -> his m' a st sx sz ox oz tm ->
+  rd_view ge m' = Some (mput v a st sx sz ox oz tm (v_buds v)).
+Proof.
+  intros v a st sx sz ox oz tm C H S. destruct (hk_viewO v a st sx sz ox oz tm H S) as (ob & _ & E & R). rewrite (E C) in R.
+  destruct v. exact R.
 Qed.
 
 (* ---- 3. the surfaces ---- *)
@@ -331,16 +364,33 @@ Proof.
 Qed.
 
 (* ---- 4. H ---- *)
-Theorem hk_hold : forall v a st sx sz ox oz tm, hold ge m -> rd_view ge m = Some v -> his m' a st sx sz ox oz tm ->
+Lemma hold_of : forall v v', hold ge m -> rd_view ge m = Some v -> rd_view ge m' = Some v' ->
+  v_unl v' = v_unl v -> v_lids v' = v_lids v ->
+  holdv v' = true -> (v_unl v = true -> v_lids v <> [] -> held v' = false -> held v = false) -> hold ge m'.
+Proof.
+  intros v v' (D & v0 & pool & R0 & P & _ & O) R R' EU EL V Hh. rewrite R in R0. injection R0 as <-. split; [ exact (ds_eq D) | ].
+  exists v', pool. split; [ exact R' | ]. split; [ exact P | ]. split; [ exact V | ].
+  rewrite EU, EL. intros l Il U N. apply off_box_eq. apply (O l Il U). apply Hh; [ exact U | intros E | exact N ].
+  rewrite E in Il. exact Il.
+Qed.
+Theorem hk_hold : forall v a st sx sz ox oz tm, cut_same -> hold ge m -> rd_view ge m = Some v -> his m' a st sx sz ox oz tm ->
   let v' := mput v a st sx sz ox oz tm (v_buds v) in
   holdv v' = true -> (v_unl v = true -> v_lids v <> [] -> held v' = false -> held v = false) ->
   hold ge m' /\ rd_view ge m' = Some v'.
 Proof.
-  intros v a st sx sz ox oz tm (D & v0 & pool & R0 & P & _ & O) R H v' V Hh. rewrite R in R0. injection R0 as <-.
-  pose proof (hk_view v a st sx sz ox oz tm R H) as R'. split; [ | exact R' ]. split; [ exact (ds_eq D) | ].
-  exists v', pool. split; [ exact R' | ]. split; [ exact P | ]. split; [ exact V | ].
-  intros l Il U N. apply off_box_eq. apply (O l Il U). apply Hh; [ exact U | intros E | exact N ].
-  change (v_lids v') with (v_lids v) in Il. rewrite E in Il. exact Il.
+  intros v a st sx sz ox oz tm C H R S v' V Hh. pose proof (hk_view v a st sx sz ox oz tm C R S) as R'.
+  split; [ exact (hold_of v v' H R R' eq_refl eq_refl V Hh) | exact R' ].
+Qed.
+(* nobody talks: sObjectCutscene does not matter *)
+Definition after (v : view) (a st : Z) (sx sz ox oz : float32) (tm : Z) : Prop :=
+  exists ob, (ob = v_obj v \/ ob = 171) /\ rd_view ge m' = Some (mput (with_obj ob v) a st sx sz ox oz tm (v_buds v)).
+Theorem hk_holdO : forall v a st sx sz ox oz tm, hold ge m -> rd_view ge m = Some v -> his m' a st sx sz ox oz tm ->
+  talk v = false -> (forall ob, holdv (mput (with_obj ob v) a st sx sz ox oz tm (v_buds v)) = true) ->
+  hold ge m' /\ after v a st sx sz ox oz tm.
+Proof.
+  intros v a st sx sz ox oz tm H R S T V. destruct (hk_viewO v a st sx sz ox oz tm R S) as (ob & O & _ & R').
+  split; [ | exists ob; exact (conj O R') ]. apply (hold_of v _ H R R' eq_refl eq_refl (V ob)).
+  intros _ _ _. exact (held_no v T).
 Qed.
 
 Lemma hold_v : forall v, hold ge m -> rd_view ge m = Some v -> holdv v = true.
@@ -350,52 +400,42 @@ Proof. intros v (_ & v0 & _ & R0 & _ & V & _) R. rewrite R in R0. injection R0 a
 Theorem quiet_hold : forall v a st sx sz ox oz tm, hold ge m -> rd_view ge m = Some v -> his m' a st sx sz ox oz tm ->
   talk v = false -> no_unl v ->
   (Z.testbit tm T_REQ = true -> isin a STOPA = true \/ isin (v_cut v) STOPC = true) ->
-  hold ge m' /\ rd_view ge m' = Some (mput v a st sx sz ox oz tm (v_buds v)).
+  hold ge m' /\ after v a st sx sz ox oz tm.
 Proof.
-  intros v a st sx sz ox oz tm H R S T N Q.
-  apply (hk_hold v a st sx sz ox oz tm H R S); [ exact (keep_quiet v a st sx sz ox oz tm (hold_v v H R) T N Q) | ].
-  intros U L. exfalso. exact (L (N U)).
+  intros v a st sx sz ox oz tm H R S T N Q. apply (hk_holdO v a st sx sz ox oz tm H R S T). intros ob.
+  exact (keep_quiet (with_obj ob v) a st sx sz ox oz tm (holdv_obj ob v T (hold_v v H R)) T N Q).
 Qed.
 (* time stop kept, and his action before is none of STOPA *)
 Corollary move_hold : forall v a st sx sz ox oz, hold ge m -> rd_view ge m = Some v -> his m' a st sx sz ox oz (v_time v) ->
   talk v = false -> no_unl v -> isin (v_act v) STOPA = false ->
-  hold ge m' /\ rd_view ge m' = Some (mput v a st sx sz ox oz (v_time v) (v_buds v)).
+  hold ge m' /\ after v a st sx sz ox oz (v_time v).
 Proof.
-  intros v a st sx sz ox oz H R S T N Q.
-  apply (hk_hold v a st sx sz ox oz _ H R S); [ exact (keep_move v a st sx sz ox oz (hold_v v H R) T N Q) | ].
-  intros U L. exfalso. exact (L (N U)).
+  intros v a st sx sz ox oz H R S T N Q. apply (hk_holdO v a st sx sz ox oz _ H R S T). intros ob.
+  exact (keep_move (with_obj ob v) a st sx sz ox oz (holdv_obj ob v T (hold_v v H R)) T N Q).
 Qed.
 (* ACT_PUTTING_ON_CAP: it goes on, or it has dropped the request *)
 Corollary stop_hold : forall v a st sx sz ox oz tm, hold ge m -> rd_view ge m = Some v -> his m' a st sx sz ox oz tm ->
   talk v = false -> no_unl v -> a = 4925 \/ Z.testbit tm T_REQ = false ->
-  hold ge m' /\ rd_view ge m' = Some (mput v a st sx sz ox oz tm (v_buds v)).
+  hold ge m' /\ after v a st sx sz ox oz tm.
 Proof.
-  intros v a st sx sz ox oz tm H R S T N Q.
-  apply (hk_hold v a st sx sz ox oz tm H R S); [ exact (keep_stop v a st sx sz ox oz tm (hold_v v H R) T N Q) | ].
-  intros U L. exfalso. exact (L (N U)).
+  intros v a st sx sz ox oz tm H R S T N Q. apply (hk_holdO v a st sx sz ox oz tm H R S T). intros ob.
+  exact (keep_stop (with_obj ob v) a st sx sz ox oz tm (holdv_obj ob v T (hold_v v H R)) T N Q).
 Qed.
 (* the lids are removed but still in the ring *)
-Lemma held_talk : forall v, held v = true -> talk v = true.
-Proof.
-  intros v H. unfold held in H. repeat (apply andb_prop in H as (H & ?)). apply Z.eqb_eq in H.
-  unfold talk. rewrite H. apply andb_true_intro. split; [ apply andb_true_intro; split | ]; try assumption.
-  match goal with E : (v_st v =? 8) = true |- _ => apply Z.eqb_eq in E; rewrite E end. reflexivity.
-Qed.
 Theorem box_hold : forall v a st sx sz ox oz, hold ge m -> rd_view ge m = Some v -> his m' a st sx sz ox oz (v_time v) ->
   talk v = false -> v_unl v = true -> (forall l, In l (v_lids v) -> gone l = true) -> box v = true -> btw (-2000) 2000 ox = true ->
-  hold ge m' /\ rd_view ge m' = Some (mput v a st sx sz ox oz (v_time v) (v_buds v)).
+  hold ge m' /\ after v a st sx sz ox oz (v_time v).
 Proof.
-  intros v a st sx sz ox oz H R S T U L B X.
-  apply (hk_hold v a st sx sz ox oz _ H R S); [ exact (keep_box v a st sx sz ox oz (hold_v v H R) T U L B X) | ].
-  intros _ _ _. destruct (held v) eqn:E; [ | reflexivity ]. rewrite (held_talk v E) in T. discriminate T.
+  intros v a st sx sz ox oz H R S T U L B X. apply (hk_holdO v a st sx sz ox oz _ H R S T). intros ob.
+  exact (keep_box (with_obj ob v) a st sx sz ox oz (holdv_obj ob v T (hold_v v H R)) T U L B X).
 Qed.
 (* he talks *)
-Theorem talk_hold : forall v st sx sz ox oz, hold ge m -> rd_view ge m = Some v -> his m' (v_act v) st sx sz ox oz (v_time v) ->
+Theorem talk_hold : forall v st sx sz ox oz, cut_same -> hold ge m -> rd_view ge m = Some v -> his m' (v_act v) st sx sz ox oz (v_time v) ->
   talk v = true -> near sx sz = true -> near ox oz = true -> (v_act v = A_READ -> st = if v_st v =? 8 then 8 else v_st v + 1) ->
   hold ge m' /\ rd_view ge m' = Some (mput v (v_act v) st sx sz ox oz (v_time v) (v_buds v)).
 Proof.
-  intros v st sx sz ox oz H R S T N1 N2 Q.
-  apply (hk_hold v (v_act v) st sx sz ox oz _ H R S); [ exact (keep_talk v st sx sz ox oz (hold_v v H R) T N1 N2 Q) | ].
+  intros v st sx sz ox oz C H R S T N1 N2 Q.
+  apply (hk_hold v (v_act v) st sx sz ox oz _ C H R S); [ exact (keep_talk v st sx sz ox oz (hold_v v H R) T N1 N2 Q) | ].
   intros _ _ N. destruct (held v) eqn:E; [ | reflexivity ]. rewrite <- N. symmetry. clear N. unfold held in E |- *.
   cbn [mput v_act v_st v_sx v_sz v_ox v_oz v_time v_buds v_cut v_obj].
   repeat (apply andb_prop in E as (E & ?)). rewrite N1, N2, E, (Q (proj1 (Z.eqb_eq _ _) E)).
@@ -478,12 +518,12 @@ Lemma not_rblk : forall rl b z n, ~ rblk rl b -> roff rl b z n.
 Proof. intros rl b z n H b' o s I. left. intros ->. apply H. exists o. exact (regs_in _ _ _ _ I). Qed.
 Lemma sym_ne : forall id id' b b', id <> id' -> Genv.find_symbol ge id = Some b -> Genv.find_symbol ge id' = Some b' -> b <> b'.
 Proof. intros id id' b b' N S S'. exact (Genv.global_addresses_distinct ge N S S'). Qed.
-Lemma ids_off : forall m d id b, ffw_facts ge bm m d -> In id hk_ids -> Genv.find_symbol ge id = Some b -> ~ rblk (ff_rl_of bm d) b.
+Lemma ids_off : forall m d id b, ffw_facts ge bm m d -> In id (CA._sObjectCutscene :: hk_ids) -> Genv.find_symbol ge id = Some b -> ~ rblk (ff_rl_of bm d) b.
 Proof.
   intros m d id b F I S R.
-  assert (N : forall id', existsb (Pos.eqb id') hk_ids = false -> Genv.find_symbol ge id' = Some b -> False).
+  assert (N : forall id', existsb (Pos.eqb id') (CA._sObjectCutscene :: hk_ids) = false -> Genv.find_symbol ge id' = Some b -> False).
   { intros id' E S'. apply (sym_ne id id' b b); try assumption; [ | reflexivity ]. intros ->.
-    assert (X : existsb (Pos.eqb id') hk_ids = true) by (apply existsb_exists; exists id'; split; [ exact I | apply Pos.eqb_refl ]).
+    assert (X : existsb (Pos.eqb id') (CA._sObjectCutscene :: hk_ids) = true) by (apply existsb_exists; exists id'; split; [ exact I | apply Pos.eqb_refl ]).
     congruence. }
   destruct (ffw_rl_cases ge bm m d b F R) as [-> | [-> | [-> | (id' & I' & S')]]].
   - exact (N level_update._gMarioStates ltac:(vm_compute; reflexivity) Hbm).
@@ -513,7 +553,8 @@ Proof.
   { intros pool mo k c ch M R N (C1 & C2). destruct (MS _ _ M) as (-> & ->). apply OBJ. rewrite J in *. unfold SZ_OBJECT, OW.OSZ in *. lia. }
   pose proof (ff_W _ _ _ _ F) as (_ & _ & W3 & W4 & _).
   split.
-  - intros id b ch z I S. apply OFF; [ exact (GB id b S) | exact (not_rblk _ _ _ _ (ids_off m d id b F I S)) ].
+  - intros id b ch z I S. apply OFF; [ exact (GB id b S) | exact (not_rblk _ _ _ _ (ids_off m d id b F (or_intror I) S)) ].
+  - intros b S. left. apply OFF; [ exact (GB _ b S) | exact (not_rblk _ _ _ _ (ids_off m d _ b F (or_introl eq_refl) S)) ].
   - intros bc b o S L. destruct (CO bc b o S L) as (V & R). exact (OFF Mint8unsigned b _ V R).
   - intros pool mo k dd ch M R N I. apply (PO pool mo k dd ch M R N). clear -I. unfold slot_cells in I. cbn [In] in I.
     repeat (destruct I as [I | I]; [ injection I as <- <-; vm_compute; split; discriminate | ]). destruct I.
@@ -530,4 +571,48 @@ Proof.
     rewrite X. apply (roff_sub _ _ _ _ _ _ R); lia.
 Qed.
 End OFF.
+
+(* ---- 7. from MarioFoot.MF ---- *)
+(* Mario touches no buddy: none is in his collided list or at a cannon's height *)
+Definition bud_free (m : mem) : Prop := forall pool mo k, mslot m pool mo -> 0 <= k < OW.NSLOT -> u mo <> k * OW.OSZ ->
+  OW.runs ge pool m k BUDS = true -> ~ MarioFoot.touched m pool mo k.
+Lemma node_mf : forall m hd b o, node m hd b o -> MarioFoot.node m hd b o.
+Proof. intros m hd b o N. induction N; [ constructor | econstructor; eassumption ]. Qed.
+Theorem mf_hk : forall bm m m' km, MarioFoot.MF ge bm m m' -> CollSlots.used_slot bm m -> 0 <= km < OW.NSLOT ->
+  gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
+  (forall pool mo, mslot m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) ->
+  (forall pool mo k, mslot m pool mo -> 0 <= k < OW.NSLOT -> u mo <> k * OW.OSZ -> OW.runs ge pool m k BUDS = true ->
+     same m m' Mint32 pool (k * OW.OSZ + O_INTST)) -> HK m m'.
+Proof.
+  intros bm m m' km F U Rk G Mo I.
+  assert (ML : forall pool mo, mslot m pool mo -> Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo)).
+  { intros pool mo (_ & g & Sg & L). unfold gl in G. rewrite Sg, CM.load_eq, L in G. symmetry. exact G. }
+  assert (AP : forall pool mo k, mslot m pool mo -> 0 <= k < OW.NSLOT -> u mo <> k * OW.OSZ -> MarioFoot.apart_mo mo k).
+  { intros pool mo k M R N. rewrite (Mo pool mo M) in *. unfold MarioFoot.apart_mo.
+    rewrite Ptrofs.unsigned_repr in * by (change Ptrofs.max_unsigned with 4294967295; unfold OW.NSLOT, OW.OSZ in *; lia).
+    unfold OW.OSZ in *. lia. }
+  split.
+  - intros id b ch z J S. apply (MarioFoot.mf_gl _ _ _ _ F id b ch z); [ | exact S ]. exact J.
+  - intros b S. exact (MarioFoot.mf_cut _ _ _ _ F b S).
+  - intros bc b o S L. exact (MarioFoot.mf_cam _ _ _ _ F bc b o S L).
+  - intros pool mo k d ch M R N J. apply (MarioFoot.mf_pool _ _ _ _ F U pool mo k d ch (ML _ _ M) R (AP _ _ _ M R N)).
+    clear -J. unfold slot_cells in J. cbn [In] in J.
+    repeat (destruct J as [J | J]; [ injection J as <- <-; vm_compute; tauto | ]). destruct J.
+  - exact I.
+  - intros pool mo M. exact (MarioFoot.mf_rad _ _ _ _ F pool mo (ML _ _ M)).
+  - intros hd b o d P N D. exact (MarioFoot.mf_node _ _ _ _ F hd b o d P (node_mf _ _ _ _ N) D).
+  - intros hd b o ch d P O D1 D2. exact (MarioFoot.mf_surf _ _ _ _ F hd b o ch d P O D1 D2).
+Qed.
+Corollary free_hk : forall bm m m' km, MarioFoot.MF ge bm m m' -> CollSlots.used_slot bm m -> 0 <= km < OW.NSLOT ->
+  gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
+  (forall pool mo, mslot m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) -> bud_free m -> HK m m'.
+Proof.
+  intros bm m m' km F U Rk G Mo B. apply (mf_hk bm m m' km F U Rk G Mo). intros pool mo k M R N Ru.
+  assert (ML : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo)).
+  { destruct M as (_ & g & Sg & L). unfold gl in G. rewrite Sg, CM.load_eq, L in G. symmetry. exact G. }
+  destruct (MarioFoot.mf_ist _ _ _ _ F U pool mo k ML R) as [E | T]; [ | exact E | destruct (B pool mo k M R N Ru T) ].
+  rewrite (Mo pool mo M) in *. unfold MarioFoot.apart_mo.
+  rewrite Ptrofs.unsigned_repr in * by (change Ptrofs.max_unsigned with 4294967295; unfold OW.NSLOT, OW.OSZ in *; lia).
+  unfold OW.OSZ in *. lia.
+Qed.
 End HK.

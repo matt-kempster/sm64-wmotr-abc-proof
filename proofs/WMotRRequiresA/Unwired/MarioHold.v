@@ -249,3 +249,25 @@ Proof.
     change (placed (set_i i b)) with (placed b). change (b_a (set_i i b)) with (b_a b).
     rewrite Q1, Q3. destruct (busy (set_i i b)); reflexivity.
 Qed.
+
+(* ---- sObjectCutscene: only `held` reads it ---- *)
+Definition with_obj (ob : Z) (v : view) : view :=
+  {| v_unl := v_unl v; v_act := v_act v; v_st := v_st v; v_sx := v_sx v; v_sz := v_sz v; v_ox := v_ox v; v_oz := v_oz v;
+     v_time := v_time v; v_cut := v_cut v; v_ctm := v_ctm v; v_shot := v_shot v; v_obj := ob; v_rec := v_rec v;
+     v_lids := v_lids v; v_buds := v_buds v |}.
+Lemma held_talk : forall v, held v = true -> talk v = true.
+Proof.
+  intros v H. unfold held in H. repeat (apply andb_prop in H as (H & ?)). apply Z.eqb_eq in H.
+  unfold talk. rewrite H. apply andb_true_intro. split; [ apply andb_true_intro; split | ]; try assumption.
+  match goal with E : (v_st v =? 8) = true |- _ => apply Z.eqb_eq in E; rewrite E end. reflexivity.
+Qed.
+Lemma held_no : forall v, talk v = false -> held v = false.
+Proof. intros v T. destruct (held v) eqn:E; [ | reflexivity ]. rewrite (held_talk v E) in T. discriminate T. Qed.
+Lemma holdv_obj : forall ob v, talk v = false -> holdv v = true -> holdv (with_obj ob v) = true.
+Proof.
+  intros ob v T H. rewrite holdv_eq in H |- *. repeat (apply andb_prop in H as (H & ?)).
+  repeat (apply andb_true_intro; split); try assumption. cbn [with_obj v_lids]. eapply fa_imp; [ | eassumption ].
+  intros l _ Q. unfold lid_ok in *. change (v_unl (with_obj ob v)) with (v_unl v). destruct (v_unl v); [ | exact Q ].
+  unfold d2 in *. rewrite (held_no v T) in Q. cbn [andb] in Q. rewrite orb_false_r in Q.
+  change (d0 (with_obj ob v) l) with (d0 v l). change (box (with_obj ob v)) with (box v). rewrite Q. reflexivity.
+Qed.
