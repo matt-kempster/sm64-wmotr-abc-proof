@@ -1,6 +1,6 @@
 (* ======================================================================= *)
 (* BuddyGeo.v -- the surfaces at the cannon buddy's place, a clause beside   *)
-(* HoldMore.walls_off (which covers a radius of 50; his own is 100) and      *)
+(* HoldMore.walls_off (which has his_walls, his radius 100) and              *)
 (* FfWorld's sq_data (which gives a floor's height, not its normal).         *)
 (*   his_walls   no wall on the two wall lists of his cell pushes the point  *)
 (*               (3684, 4660), at any height, for a radius up to 100         *)
@@ -28,12 +28,10 @@ Local Notation u := Ptrofs.unsigned.
 (* ---- 1. the clause ---- *)
 Definition BX : int := Int.repr 3684.
 Definition BZ : int := Int.repr 4660.
-Definition f100 : float32 := fi 100.
+Notation f100 := HoldMore.f100.
+Notation at_bud := HoldMore.at_bud.
+Notation his_walls := HoldMore.his_walls.
 Definition f1 : float32 := fi 1.
-Definition at_bud (x z : float32) : bool := btw 3684 3684 x && btw 4660 4660 z.
-Definition his_walls (ge : genv) (m : mem) : Prop :=
-  forall hd s x y z r, wall_hd ge m C_STRIP hd -> on_list m hd s -> at_bud x z = true -> F32 y = true ->
-    F32 r = true -> Float32.cmp Cle r f100 = true -> smiss m s x y z r.
 Definition level (m : mem) (s : val) : Prop := forall h, ffl_hit m s (Vint BX) (Vint BZ) h ->
   exists b o nx nz, s = Vptr b o /\ Mem.loadv Mfloat32 m (Vptr b (Ptrofs.add o (Ptrofs.repr 28))) = Some (Vsingle nx)
     /\ Mem.loadv Mfloat32 m (Vptr b (Ptrofs.add o (Ptrofs.repr 32))) = Some (Vsingle f1)
@@ -45,26 +43,6 @@ Definition gfx_ok (ge : genv) (m : mem) : Prop := exists bpe bg o, Genv.find_sym
   /\ Genv.find_symbol ge buffers._gGfxPools = Some bg /\ Mem.load Mint32 m bpe 0 = Some (Vptr bg o).
 
 (* ---- 2. the check ---- *)
-Definition wall_b (m : mem) (s : val) : bool :=
-  match s with
-  | Vptr b o => (u o + 48 <=? Ptrofs.max_unsigned)
-      && match rd_wf m b (u o) with Some w => off_b_at 100 3684 3684 4660 4660 w | None => false end
-  | _ => true end.
-Definition walls_b (ge : genv) (m : mem) : bool :=
-  forallb (fun id => match Genv.find_symbol ge id with
-    | Some bp => match CM.load Mint32 m bp C_STRIP with Some hd => SQ.lwalk (wall_b m) OW.SFUEL m hd | None => true end
-    | None => true end) part_ids.
-Lemma walls_b_ok : forall ge m, walls_b ge m = true -> his_walls ge m.
-Proof.
-  intros ge m H hd s x y z r (id & bp & I & Hs & L) O P Fy Fr Hr.
-  unfold walls_b in H. rewrite forallb_forall in H. specialize (H id I). rewrite Hs, CM.load_eq, L in H.
-  pose proof (SQ.lwalk_sound _ _ _ _ _ H O) as K. intros b o ->. cbn [wall_b] in K. apply andb_prop in K as (K1 & K).
-  split; [ exact (proj1 (Z.leb_le _ _) K1) | ].
-  destruct (rd_wf m b (u o)) as [w|]; [ | discriminate K ]. exists w. split; [ reflexivity | ].
-  unfold at_bud in P. apply andb_prop in P as (Bx & Bz).
-  exact (off_ok_at 100 3684 3684 4660 4660 w x y z r ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) K Bx Bz Fy Fr Hr).
-Qed.
-
 Local Open Scope opt_scope.
 Definition flr_b (m : mem) (s : val) : bool :=
   match s with

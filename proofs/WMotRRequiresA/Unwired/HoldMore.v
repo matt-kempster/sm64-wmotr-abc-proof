@@ -8,7 +8,8 @@
 (*              push no point of the strip, at any height, for a radius up   *)
 (*              to 50; the same for the cell of the entry point, while a     *)
 (*              lid of an unlocked level is still there and Mario is at the  *)
-(*              entry                                                       *)
+(*              entry; and those of the buddy's point, for a radius up to    *)
+(*              100, his own (his_walls)                                    *)
 (*   his_y      while he talks or is at the entry, Mario's y is in           *)
 (*              -8000 .. 8000 (over the death plane)                        *)
 (*   his_box    his hitbox: radius 0 .. 50, height 0 .. 160 (37 and 160     *)
@@ -55,9 +56,17 @@ Definition off_at (ge : genv) (m : mem) (c : Z) (at_ : float32 -> float32 -> boo
   forall hd s x y z r, wall_hd ge m c hd -> on_list m hd s -> at_ x z = true -> F32 y = true ->
     F32 r = true -> Float32.cmp Cle r f50 = true -> smiss m s x y z r.
 Definition at_entry (x z : float32) : bool := feq x (-67) && feq z (-16).
+(* no wall of his cell pushes the buddy's point (3684, 4660), radius to 100.
+   A dynamic wall is at z >= 4970, x <= 3000 or z <= 2000 (LidHold.aside) *)
+Definition f100 : float32 := fi 100.
+Definition at_bud (x z : float32) : bool := btw 3684 3684 x && btw 4660 4660 z.
+Definition his_walls (ge : genv) (m : mem) : Prop :=
+  forall hd s x y z r, wall_hd ge m C_STRIP hd -> on_list m hd s -> at_bud x z = true -> F32 y = true ->
+    F32 r = true -> Float32.cmp Cle r f100 = true -> smiss m s x y z r.
 Definition walls_off (ge : genv) (m : mem) (v : view) : Prop :=
   off_at ge m C_STRIP near
-  /\ (v_unl v = true -> v_lids v <> [] -> entry v = true -> off_at ge m C_ENTRY at_entry).
+  /\ (v_unl v = true -> v_lids v <> [] -> entry v = true -> off_at ge m C_ENTRY at_entry)
+  /\ his_walls ge m.
 
 Definition his_y (ge : genv) (m : mem) (v : view) : Prop := talk v || entry v = true ->
   exists b y, Genv.find_symbol ge level_update._gMarioStates = Some b
@@ -115,6 +124,26 @@ Proof.
   destruct (A _ _ P) as (Bx & Bz). exact (off_ok x0 x1 z0 z1 w x y z r X0 X1 Z0 Z1 K Bx Bz Fy Fr Hr).
 Qed.
 
+Definition wall_b (m : mem) (s : val) : bool :=
+  match s with
+  | Vptr b o => (Ptrofs.unsigned o + 48 <=? Ptrofs.max_unsigned)
+      && match rd_wf m b (Ptrofs.unsigned o) with Some w => off_b_at 100 3684 3684 4660 4660 w | None => false end
+  | _ => true end.
+Definition walls_b (ge : genv) (m : mem) : bool :=
+  forallb (fun id => match Genv.find_symbol ge id with
+    | Some bp => match CM.load Mint32 m bp C_STRIP with Some hd => SQ.lwalk (wall_b m) OW.SFUEL m hd | None => true end
+    | None => true end) part_ids.
+Lemma walls_b_ok : forall ge m, walls_b ge m = true -> his_walls ge m.
+Proof.
+  intros ge m H hd s x y z r (id & bp & I & Hs & L) O P Fy Fr Hr.
+  unfold walls_b in H. rewrite forallb_forall in H. specialize (H id I). rewrite Hs, CM.load_eq, L in H.
+  pose proof (SQ.lwalk_sound _ _ _ _ _ H O) as K. intros b o ->. cbn [wall_b] in K. apply andb_prop in K as (K1 & K).
+  split; [ exact (proj1 (Z.leb_le _ _) K1) | ].
+  destruct (rd_wf m b (Ptrofs.unsigned o)) as [w|]; [ | discriminate K ]. exists w. split; [ reflexivity | ].
+  unfold at_bud in P. apply andb_prop in P as (Bx & Bz).
+  exact (off_ok_at 100 3684 3684 4660 4660 w x y z r ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) K Bx Bz Fy Fr Hr).
+Qed.
+
 Lemma ceq_cle : forall a b, Float32.cmp Ceq a b = true -> Float32.cmp Cle a b = true /\ Float32.cmp Cle b a = true.
 Proof.
   intros a b H. split; [ rewrite Float32.cmp_le_lt_eq, H; apply orb_true_r | ].
@@ -154,7 +183,7 @@ Definition more_b (ge : genv) (m : mem) : bool :=
   | Some v, Some pool, Some la =>
       match ring_runs ge m pool la 4 BUDS with
       | Some bk => Nat.eqb (List.length bk) 1 && some_wall ge m && forallb (bud_type_b m pool) bk
-          && cell_b 3500 3870 4480 4840 C_STRIP ge m && cell_b (-67) (-67) (-16) (-16) C_ENTRY ge m && y_b ge m && box_b ge m
+          && cell_b 3500 3870 4480 4840 C_STRIP ge m && cell_b (-67) (-67) (-16) (-16) C_ENTRY ge m && walls_b ge m && y_b ge m && box_b ge m
       | None => false end
   | _, _, _ => false end.
 Theorem more_ok : forall ge m, more_b ge m = true -> more ge m.
@@ -170,6 +199,6 @@ Proof.
   split; [ split | split; [ apply y_ok; assumption | apply box_ok; assumption ] ].
   - apply (cell_ok 3500 3870 4480 4840); try lia; [ | assumption ].
     intros x z N. unfold near in N. apply andb_prop in N. exact N.
-  - intros _ _ _. apply (cell_ok (-67) (-67) (-16) (-16)); try lia; [ | assumption ].
+  - split; [ | apply walls_b_ok; assumption ]. intros _ _ _. apply (cell_ok (-67) (-67) (-16) (-16)); try lia; [ | assumption ].
     intros x z N. unfold at_entry in N. apply andb_prop in N as (A & C). split; apply feq_btw; assumption.
 Qed.

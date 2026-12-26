@@ -441,7 +441,7 @@ Theorem hk_more : forall v v', more ge m -> rd_view ge m = Some v -> rd_view ge 
   v_unl v' = v_unl v -> v_lids v' = v_lids v ->
   his_y ge m' v' -> hgt m' -> (v_unl v = true -> v_lids v <> [] -> entry v' = true -> entry v = true) -> more ge m'.
 Proof.
-  intros v v' (v0 & pool & la & bk & R0 & Sp & Sl & Bk & BT & (W1 & W2) & _ & HB) R R' EU EL HY (gb & go & h & Lg & Lh & Bh) En.
+  intros v v' (v0 & pool & la & bk & R0 & Sp & Sl & Bk & BT & (W1 & W2 & W3) & _ & HB) R R' EU EL HY (gb & go & h & Lg & Lh & Bh) En.
   rewrite R in R0. injection R0 as <-. destruct A as (pool' & la' & km & M & Rk & Sl' & Out).
   pose proof (proj1 M) as Sp'. rewrite Sp in Sp'. injection Sp' as <-. rewrite Sl in Sl'. injection Sl' as <-.
   assert (Q4 := Bk). unfold ring_runs in Q4. destruct (OW.ring_i m pool la 4) as [r4|] eqn:E4; [ | discriminate Q4 ]. injection Q4 as Q4.
@@ -457,7 +457,9 @@ Proof.
       rewrite (hk_pool _ _ K pool _ k O_SUBT Mint32 M Rj (km_ne km Rk k Rj Nk) ltac:(ing)). exact Ls. }
   split; [ split | split; [ exact HY | ] ].
   - apply off_at_eq; [ vm_compute; split; discriminate | exact W1 ].
-  - rewrite EU, EL. intros U L E. apply off_at_eq; [ vm_compute; split; discriminate | exact (W2 U L (En U L E)) ].
+  - split. { rewrite EU, EL. intros U L E. apply off_at_eq; [ vm_compute; split; discriminate | exact (W2 U L (En U L E)) ]. }
+    intros hd s x y z r W O X Y Z Cr. apply whd_eq in W. pose proof (whd_part C_STRIP hd ltac:(vm_compute; split; discriminate) W) as Q. pose proof (proj1 (on_iff _ _ K hd s Q) O) as O0.
+    apply smiss_eq; [ exists hd; exact (conj Q O0) | exact (W3 hd s x y z r W O0 X Y Z Cr) ].
   - destruct HB as (bg & b & o & r & h0 & Sg & Lb & Lr & Br & _). pose proof (mslot_fw _ _ K _ _ M) as (_ & bg' & Sg' & Lb').
     rewrite Sg in Sg'. injection Sg' as <-. unfold gl in Lg. rewrite Sg, CM.load_eq in Lg.
     rewrite Lb' in Lg. injection Lg as <- <-. destruct M as (M1 & bg' & Sg' & Lm). rewrite Sg in Sg'. injection Sg' as <-.

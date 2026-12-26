@@ -1,6 +1,6 @@
 (* ======================================================================= *)
 (* BuddyEnv.v -- what the buddy's update needs beside clause H (HoldFrame),  *)
-(* the spine's invariant and BuddyPlace.bplace.  Five facts, no more:       *)
+(* the spine's invariant and BuddyPlace.bplace.  Four facts, no more:       *)
 (*   be_ptr   gMarioState is &gMarioStates[0].  Constant: nobody writes it.  *)
 (*            GOAL 1's MWF says it only IF the load succeeds                *)
 (*   be_file  gCurrSaveFileNum is 1 .. 4.  Constant in the level: only the   *)
@@ -8,9 +8,7 @@
 (*   be_flr   a static floor under his point (3684, 4660) is level, at a     *)
 (*            height -8200 .. -2700.  Level data.  (A dynamic one never is   *)
 (*            under him: LidHold.ds)                                        *)
-(*   be_wall  no wall of his cell pushes his point, for a radius up to 100.  *)
-(*            As HoldMore.walls_off (radius 50, the strip): level data and   *)
-(*            the loaded boxes and lids                                     *)
+(* No wall pushes his point: HoldMore.walls_off (his_walls).               *)
 (*   be_gfx   gGfxPoolEnd points into gGfxPools                             *)
 (* env_b checks them; BuddyStart runs it at the real start.                 *)
 (* Not used by a capstone yet.                                              *)
@@ -31,7 +29,6 @@ Record buddy_env (ge : genv) (m : mem) : Prop := {
     Mem.load Mint32 m bp 0 = Some (Vptr bs Ptrofs.zero);
   be_file : exists f, gl ge m Mint16signed save_file._gCurrSaveFileNum 0 = Some (Vint f) /\ 1 <= Int.signed f <= 4;
   be_flr : flr0 ge m;
-  be_wall : his_walls ge m;
   be_gfx : gfx_ok ge m }.
 
 Definition ptr_b (ge : genv) (m : mem) : bool :=
@@ -44,12 +41,11 @@ Definition env_b (ge : genv) (m : mem) : bool := ptr_b ge m && file_b ge m && ge
 Theorem env_ok : forall ge m, env_b ge m = true -> buddy_env ge m.
 Proof.
   intros ge m H. unfold env_b in H. apply andb_prop in H as (H & Gx). apply andb_prop in H as (H & Ge). apply andb_prop in H as (P & F).
-  destruct (geo_ok ge m Ge) as (W & Fl). constructor.
+  destruct (geo_ok ge m Ge) as (_ & Fl). constructor.
   - intros bp bs S1 S2. unfold ptr_b in P. rewrite S1, S2, CM.load_eq in P. destruct (Mem.load Mint32 m bp 0) as [[]|]; try discriminate P.
     apply andb_prop in P as (P1 & P2). apply Pos.eqb_eq in P1 as ->. pose proof (Ptrofs.eq_spec i Ptrofs.zero) as Q. rewrite P2 in Q. rewrite Q. reflexivity.
   - unfold file_b in F. destruct (gl ge m Mint16signed save_file._gCurrSaveFileNum 0) as [[ | f | | | | ]|]; try discriminate F.
     apply andb_prop in F as (F1 & F2). exists f. split; [ reflexivity | ]. apply Z.leb_le in F1, F2. lia.
   - intros hd s Fh O _. exact (Fl hd s Fh O).
-  - exact W.
   - exact (gfx_b_ok ge m Gx).
 Qed.

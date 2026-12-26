@@ -80,7 +80,7 @@ Qed.
 Lemma entry_clean : forall ge m v x y z r, walls_off ge m v -> v_unl v = true -> v_lids v <> [] -> entry v = true ->
   at_entry x z = true -> F32 y = true -> F32 r = true -> Float32.cmp Cle r f50 = true -> clean ge m x y z r.
 Proof.
-  intros ge m v x y z r (_ & W) U L En N Fy Fr Hr c hd s C H O. rewrite (entry_cell _ _ N) in C. injection C as <-.
+  intros ge m v x y z r (_ & W & _) U L En N Fy Fr Hr c hd s C H O. rewrite (entry_cell _ _ N) in C. injection C as <-.
   exact (W U L En hd s x y z r H O N Fy Fr Hr).
 Qed.
 
