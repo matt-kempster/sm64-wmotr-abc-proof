@@ -555,7 +555,10 @@ Qed.
 Definition Fw (m : mem) : Prop := mem_ok_lp bm (MWF_real lp bm bc oc0 SafeB) m /\ RenderKeep.phiw lp bm m /\ OW.obj_w G bm m.
 Hypothesis Hsrd : forall m m', Fw m -> HH Sb m -> PollFlank.srd_call lp m m' -> HH Sb m'.
 Hypothesis Hmid : forall m m', Fw m -> HH Sb m -> MidKeep.mid_call lp m m' -> HH Sb m'.
-Hypothesis Hrci : forall m m', Fw m -> HH Sb m -> PollFlank.rci_call lp m m' -> HH Sb m'.
+(* 2026-12-26: pif_a_real, the capstone's own no-A premise on the poll's memory
+   (HeightFrame's reachability has it for every i): PollFlank walks
+   read_controller_inputs only under it *)
+Hypothesis Hrci : forall m m', Fw m -> PollFlank.pif_a_real G m = false -> HH Sb m -> PollFlank.rci_call lp m m' -> HH Sb m'.
 Hypothesis Hpre : forall m m', Fw m -> HH Sb m -> LevelFlank.level_pre_call lp m m' -> HH Sb m'.
 (* the camera (update_camera) is in this slice: others do it *)
 Hypothesis Hpost : forall m m', Fw m -> HH Sb m -> LevelFlank.level_post_call lp m m' -> HH Sb m'.
@@ -564,21 +567,21 @@ Variable RST : mem -> mem -> Prop.
 Hypothesis Hrest : forall m m', Fw m -> HH Sb m -> RST m m' -> HH Sb m'.
 Hypothesis Hrender : forall m m', Fw m -> HH Sb m -> RenderFlank.render_call lp bm m m' -> HH Sb m'.
 
-Theorem poll_hold : forall m i0 i m0, Fw m -> Fw i0 -> Fw i -> HH Sb m ->
+Theorem poll_hold : forall m i0 i m0, Fw m -> Fw i0 -> Fw i -> PollFlank.pif_a_real G i = false -> HH Sb m ->
   (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 -> HH Sb m0.
 Proof.
-  intros m i0 i m0 F F0 Fi H S M R. apply (Hrci i m0 Fi); [ | exact R ]. apply (Hmid i0 i F0); [ | exact M ].
+  intros m i0 i m0 F F0 Fi Na H S M R. apply (Hrci i m0 Fi Na); [ | exact R ]. apply (Hmid i0 i F0); [ | exact M ].
   destruct S as [-> | S]; [ exact H | exact (Hsrd m i0 F H S) ].
 Qed.
 (* CLAUSE H FROM ONE FRAME BOUNDARY TO THE NEXT (an idle frame: poll_hold) *)
 Theorem frame_hold : forall m i0 i m0 ma m3 m4 m5 m6 m',
-  Forall Fw [m; i0; i; m0; m3; m4; m5; m6] -> A ma ->
+  Forall Fw [m; i0; i; m0; m3; m4; m5; m6] -> A ma -> PollFlank.pif_a_real G i = false ->
   (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 ->
   LevelFlank.level_pre_call lp m0 ma -> OP.objects_call lp ma m3 -> LevelFlank.level_post_call lp m3 m4 ->
   RST m4 m5 -> (m6 = m5 \/ RenderFlank.render_call lp bm m5 m6) -> RST m6 m' ->
   HH Sb m -> HH Sb m'.
 Proof.
-  intros m i0 i m0 ma m3 m4 m5 m6 m' F HA S M R Pr O Po R1 Rn R2 H.
+  intros m i0 i m0 ma m3 m4 m5 m6 m' F HA Na S M R Pr O Po R1 Rn R2 H.
   assert (Q : forall x, In x [m; i0; i; m0; m3; m4; m5; m6] -> Fw x) by exact (proj1 (Forall_forall _ _) F).
   assert (H0 : HH Sb m0) by (apply (poll_hold m i0 i m0); try assumption; apply Q; cbn; tauto).
   assert (H3 : HH Sb m3) by exact (objects_hold ma m3 HA (Hpre m0 ma (Q m0 ltac:(cbn; tauto)) H0 Pr) O).

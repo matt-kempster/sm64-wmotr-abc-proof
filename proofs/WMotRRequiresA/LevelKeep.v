@@ -234,9 +234,10 @@ Section Link.
   (* ===================================================================== *)
   (* 1. The PRE slice's effect: footprint lvl_safe_gvars (the timer).      *)
   (* ===================================================================== *)
-  Theorem pre_eff : forall m m',
+  (* 2026-12-26: under the pins PRE is its last statement, the timer *)
+  Lemma pre_timer : forall m m',
     level_pre_call lp m m' -> phiw lp bm m -> OF m ->
-    OF m' /\ fx lp bm lvl_safe_gvars m m' /\ cl_rel G m m' /\ aud_w G m'.
+    exists le t le' out, exec_stmt function_entry2 G empty_env le m lv_timer t le' m' out.
   Proof.
     intros m m' (Hmode & t & le' & out & Hx) Hphi Hf.
     pose proof Hphi as (_ & _ & _ & _ & _ & _ & Hlvl).
@@ -263,6 +264,14 @@ Section Link.
       [ | exfalso; apply Hout; exact (plain_normal _ _ _ _ _ _ _ _ _ Hc eq_refl) ].
     destruct (lu_call0 _ _ _ _ _ _ _ _ dm_ciw Hc) as (tc & vc & Hfc).
     pose proof (ciw_noop G (lu_cenv lp H12) bm _ _ _ _ bl Hbl (L1 bl Hbl) (fsafe m Hf Hphi) Hfc) as ->.
+    exact (ex_intro _ _ (ex_intro _ _ (ex_intro _ _ (ex_intro _ _ Hx)))).
+  Qed.
+  Theorem pre_eff : forall m m',
+    level_pre_call lp m m' -> phiw lp bm m -> OF m ->
+    OF m' /\ fx lp bm lvl_safe_gvars m m' /\ cl_rel G m m' /\ aud_w G m'.
+  Proof.
+    intros m m' Hc Hphi Hf. destruct (pre_timer m m' Hc Hphi Hf) as (le & t & le' & out & Hx).
+    pose proof Hphi as (_ & _ & _ & _ & _ & _ & Hlvl).
     (* the timer *)
     destruct chk_timer as (C1 & C2).
     destruct (lv_stmt lp H12 bm bc oc0 SafeB HSafeB_syms Hspawn Hfloor lvl_safe_gvars sb_safe nil lv_timer C1

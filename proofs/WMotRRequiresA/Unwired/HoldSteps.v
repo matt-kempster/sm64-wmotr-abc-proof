@@ -17,9 +17,10 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require platform_displacement object_list_processor area level_update mario camera save_file surface_load debug.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates OsDmaFloor.
+From SM64.Proofs Require NoAImpliesNoFlyTwelve.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderKeep ClearKeep DebugKeep CollWalk CollKeep FpuFloor
-  LevelWalk LevelGvars LevelFlank LevelKeep PollFlank PollKeep MidKeep PlatformEff PlatformWalk PlatformKeep.
+  LevelWalk LevelFlank LevelKeep RenderAnim PollFlank PollKeep MidKeep PlatformEff PlatformWalk PlatformKeep.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -131,7 +132,7 @@ Hypothesis Hsq : FpuFloor.sqrtf_spec.
 Theorem h_coll : step Sn0 Sn0 OLP._detect_object_collisions.
 Proof.
   intros bf fd m vargs t m' vr Sf Ff (HA & H) Ev. cbn [HF.AA] in HA.
-  destruct (coll_kc m m' (CollWalk.detect_foot lp H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0 Hsq bf fd pool m vargs t m' vr
+  destruct (coll_kc m m' (CollWalk.detect_foot lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 Hsq bf fd pool m vargs t m' vr
     Sf Ff Hp (pj_pc lp bm bc oc0 SafeB _ m HA) Ev)) as (K & Kb).
   apply (kc_HH Sn0 m m'); [ discriminate | discriminate | exact (pj_ow lp bm bc oc0 SafeB _ m HA) | exact (pj_ph lp bm bc oc0 SafeB _ m HA) | exact K | | exact H ].
   intros z _. apply Kb.
@@ -154,5 +155,145 @@ Proof.
   exact (store_HH lp bm Hbm_sym bc oc0 SafeB pool la Hp Hl Sb id bg ch z (Vint i) m1 m2 Sg N St O Ph H1).
 Qed.
 
-(*STEP3*)
+(* ---- 4. apply_mario_platform_displacement ---- *)
+(* away from the buddy and the entry (gate off) H reads neither the state's x
+   nor its z: talk and held ask the OBJECT's place too *)
+Lemma mk_free : forall v x z, gate v = false -> holdv v = true -> let w := mk v (v_time v) x z in
+  holdv w = true /\ held v = false /\ held w = false /\ weq w = true /\ gent w = gent v /\ nod0 w = nod0 v.
+Proof.
+  intros v x z Ga H w. pose proof Ga as Ga0. unfold gate in Ga. apply orb_false_iff in Ga as (Nr & _).
+  assert (Hv : held v = false) by (unfold held; rewrite Nr, !andb_false_r; reflexivity).
+  assert (Hw : held w = false) by (unfold held; change (near (v_ox w) (v_oz w)) with (near (v_ox v) (v_oz v)); rewrite Nr, !andb_false_r; reflexivity).
+  assert (Gw : gate w = false) by exact Ga0.
+  assert (Tv : talk v = false) by (unfold talk; rewrite Nr, andb_false_r; reflexivity).
+  assert (Tw : talk w = false) by (unfold talk; change (near (v_ox w) (v_oz w)) with (near (v_ox v) (v_oz v)); rewrite Nr, andb_false_r; reflexivity).
+  split; [ | split; [ exact Hv | split; [ exact Hw | split; [ unfold weq; rewrite Gw; reflexivity | split; [ unfold gent; rewrite Hv, Hw; reflexivity | reflexivity ] ] ] ] ].
+  unfold holdv in H |- *. rewrite Tv in H. rewrite Tw.
+  assert (L : forallb (lid_ok w) (v_lids w) = forallb (lid_ok v) (v_lids v)).
+  { assert (Lk : forall l, lid_ok w l = lid_ok v l) by (intros l; unfold lid_ok, d2; rewrite Hv, Hw; reflexivity).
+    change (v_lids w) with (v_lids v). clear -Lk. induction (v_lids v) as [| a r IH]; [ reflexivity | ]. cbn [forallb]. rewrite Lk, IH. reflexivity. }
+  rewrite L. exact H.
+Qed.
+Lemma eff_kc : forall bD m m', Genv.find_symbol G PlatformWalk.PD._D_8032FEC0 = Some bD -> PlatformEff.plat_eff bm bD m m' -> KC m m'.
+Proof.
+  intros bD m m' SD (_ & _ & _ & LD & LM & _).
+  assert (K : forall id b, Genv.find_symbol G id = Some b -> Pos.eqb id PlatformWalk.PD._D_8032FEC0 = false -> Pos.eqb id MS = false ->
+    forall ch z, Mem.load ch m' b z = Mem.load ch m b z).
+  { intros id b S N1 N2 ch z. apply LD; [ exact (sym_ne _ _ _ _ S SD N1) | exact (sym_ne _ _ _ _ S Hbm_sym N2) ]. }
+  constructor.
+  - intros id b I S. pose proof (proj1 (forallb_forall (fun j => negb (Pos.eqb j PlatformWalk.PD._D_8032FEC0) && negb (Pos.eqb j MS)) kids)
+      ltac:(vm_compute; reflexivity) id I) as Q. cbv beta in Q. apply andb_prop in Q as [Q1 Q2]. apply negb_true_iff in Q1. apply negb_true_iff in Q2.
+    exact (K id b S Q1 Q2).
+  - intros b N ch z. apply LD; intros ->; [ exact (sym_lt _ _ SD N) | exact (sym_lt _ _ Hbm_sym N) ].
+  - intros ch k d _. apply (K OLP._gObjectPool pool Hp); vm_compute; reflexivity.
+  - intros ch z Z. apply LM. left. unfold M_ACT, M_ST in Z. destruct ch; cbn [size_chunk]; lia.
+Qed.
+Theorem h_platform : step St Sn0 OLP._apply_mario_platform_displacement.
+Proof.
+  intros bf fd m vargs t m' vr Sf Ff (HA & H) Ev. cbn [HF.AA] in HA.
+  rewrite (OP.fun_of lp platform_displacement.prog platform_displacement._apply_mario_platform_displacement _
+    (linked12_LO_platform_displacement lp H12) eq_refl bf fd Sf Ff) in Ev.
+  pose proof (OP.funcall_nil_args G m platform_displacement.f_apply_mario_platform_displacement vargs t m' vr eq_refl Ev) as Va. subst vargs.
+  pose proof HA as (_ & Ph & _ & Pst & _ & O). change (PlatformKeep.plat_still lp m) in Pst.
+  destruct H as (Hc & (v & V & W) & _ & S). apply andb_prop in W as [W Nd]. apply andb_prop in W as [W Ge]. apply andb_prop in W as [Pv We].
+  destruct (gate v) eqn:Ga.
+  - (* beside the buddy or at the entry: no platform, nothing moves *)
+    unfold platv in Pv. rewrite Ga in Pv. cbn [implb] in Pv.
+    destruct (PlatformKeep.plat_p_sym lp H12) as (bp & Sb). unfold gplat, gl in Pv. rewrite Sb, CM.load_eq in Pv.
+    destruct (Mem.load Mint32 m bp 0) as [[| x | | | |]|] eqn:L; try discriminate Pv. cbn [is0] in Pv. apply Int.same_if_eq in Pv. subst x.
+    rewrite (PlatformWalk.ampd_null G bp Sb m t m' vr L Ev).
+    split; [ exact Hc | split; [ | exact S ] ]. exists v. split; [ exact V | ]. rewrite We, Ge, Nd. reflexivity.
+  - destruct (PlatformKeep.plat_D_sym lp H12) as (bD & SD).
+    pose proof (PlatformKeep.plat_step_eff lp H12 bm Hbm_sym bD m m' SD (proj1 (proj1 (proj2 (proj2 (proj2 Ph))))) (ex_intro _ t (ex_intro _ vr Ev)) Pst) as Ef.
+    pose proof (eff_kc bD m m' SD Ef) as K. destruct Ef as (_ & _ & _ & _ & _ & _ & Fl).
+    destruct (view_t lp pool la Hp Hl m v V) as (T0 & X0 & Z0).
+    assert (Fz : forall z f, z = 60 \/ z = 68 -> fs (gl G m Mfloat32 MS z) = Some f -> exists f', fs (gl G m' Mfloat32 MS z) = Some f').
+    { intros z f Hz E. unfold gl, MS in *. rewrite Hbm_sym, CM.load_eq in *. destruct (Mem.load Mfloat32 m bm z) as [[| | | | g |]|] eqn:L; try discriminate E.
+      destruct (Fl z Hz (ex_intro _ g L)) as (g' & L'). exists g'. rewrite L'. reflexivity. }
+    destruct (Fz M_PX _ (or_introl eq_refl) X0) as (x & X). destruct (Fz M_PZ _ (or_intror eq_refl) Z0) as (z & Z).
+    pose proof (kc_sv m m' Ph K) as Sv. pose proof (kc_sf m m' O K) as SFm.
+    assert (V' : rd_view G m' = Some (mk v (v_time v) x z)).
+    { apply (sv_view lp bm SafeB pool la Hp Hl m m' v (v_time v) x z O Sv V); [ | exact X | exact Z ].
+      rewrite (kc_gl m m' TS K ltac:(inl)). exact T0. }
+    pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
+    destruct (mk_free v x z Ga Hv) as (W1 & H0 & H1 & W2 & W3 & W4). set (w := mk v (v_time v) x z) in *.
+    split; [ | split ].
+    + exact (hs_core lp pool la Hp Hl m m' v w Sv SFm Hc V V' W1 eq_refl (fun U _ => conj U H0)).
+    + exists w. split; [ exact V' | ]. rewrite W2, W3, W4, Ge, Nd. reflexivity.
+    + exact (hs_S1 lp pool la Hl m m' v w Sv SFm V V' eq_refl S).
+Qed.
+
+(* ---- 5. a step that writes only listed globals (LevelWalk.fx) ---- *)
+Definition fx_off (Xs : list ident) : bool := forallb (fun id => negb (existsb (Pos.eqb id) Xs)) (OLP._gObjectPool :: MS :: kids).
+Lemma fx_HH : forall i Xs m0 m, i <> Su -> i <> Sc -> fx_off Xs = true -> LevelWalk.fx lp bm Xs m0 m ->
+  OW.obj_w G bm m0 -> phiw m0 -> HH i m0 -> HH i m.
+Proof.
+  intros i Xs m0 m N1 N2 Q F O Ph H.
+  assert (Nb : forall id b, In id (OLP._gObjectPool :: MS :: kids) -> Genv.find_symbol G id = Some b -> ~ LevelWalk.lvl_blk lp Xs b).
+  { intros id b I S (id' & I' & S'). rewrite (Genv.genv_vars_inj G _ _ S' S) in I'.
+    pose proof (proj1 (forallb_forall _ _) Q id I) as R. cbv beta in R. apply negb_true_iff in R.
+    assert (X : existsb (Pos.eqb id) Xs = true) by (apply existsb_exists; exists id; split; [ exact I' | apply Pos.eqb_refl ]). congruence. }
+  assert (K : forall b, ~ LevelWalk.lvl_blk lp Xs b -> b <> bm -> forall ch z, Mem.load ch m b z = Mem.load ch m0 b z).
+  { intros b N Ne ch z. apply (LevelWalk.fx_load lp bm Xs m0 m ch b z F). intros j _ [X | (X & _)]; contradiction. }
+  assert (Kb : forall ch z, z + size_chunk ch <= 168 -> Mem.load ch m bm z = Mem.load ch m0 bm z).
+  { intros ch z Z. apply (LevelWalk.fx_load lp bm Xs m0 m ch bm z F). intros j Hj [X | (_ & X)]; [ | lia ].
+    exact (Nb MS bm (or_intror (or_introl eq_refl)) Hbm_sym X). }
+  apply (kc_HH i m0 m N1 N2 O Ph); [ constructor | | exact H ].
+  - intros id b I S. apply K; [ exact (Nb id b (or_intror (or_intror I)) S) | ].
+    exact (kids_ne MS bm Hbm_sym ltac:(vm_compute; reflexivity) id b I S).
+  - intros b N. apply K; [ intros (id & _ & S); exact (sym_lt _ _ S N) | intros ->; exact (sym_lt _ _ Hbm_sym N) ].
+  - intros ch k d _. apply K; [ exact (Nb _ pool (or_introl eq_refl) Hp) | exact (sym_ne _ _ _ _ Hp Hbm_sym eq_refl) ].
+  - intros ch z Z. apply Kb. unfold M_ACT, M_ST in Z. destruct ch; cbn [size_chunk]; lia.
+  - intros z Z. apply Kb. unfold M_PX, M_PZ in Z. cbn [size_chunk]. lia.
+Qed.
+
+(* ---- 6. the poll and the level phase's first slice ---- *)
+Hypothesis Hfloor : os_dma_floor.
+Theorem h_srd : forall m m', Fw m -> HH Sb m -> PollFlank.srd_call lp m m' -> HH Sb m'.
+Proof.
+  intros m m' (_ & Ph & O) H C. refine (fx_HH Sb PollKeep.srd_gvars m m' ltac:(discriminate) ltac:(discriminate) ltac:(vm_compute; reflexivity) _ O Ph H).
+  exact (PollKeep.srd_fx lp H12 Hfloor bm m m' C).
+Qed.
+Theorem h_mid : forall m m', Fw m -> HH Sb m -> MidKeep.mid_call lp m m' -> HH Sb m'.
+Proof.
+  intros m m' (Ok & Ph & O) H (i & C1 & C2).
+  destruct (MidKeep.agt_keeps lp H12 Hfloor bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 m i C1 Ok Ph) as (_ & Ph1 & _ & O1).
+  assert (H1 : HH Sb i).
+  { refine (fx_HH Sb MidKeep.agt_gvars m i ltac:(discriminate) ltac:(discriminate) ltac:(vm_compute; reflexivity) _ O Ph H). destruct C1 as (t & v & E).
+    exact (proj2 (MidKeep.call_fx lp bm MidKeep.agt_gvars _ [] m i t v (MidKeep.fw_agt lp H12 Hfloor m) (MidKeep.PS_agt lp H12) E eq_refl)). }
+  refine (fx_HH Sb MidKeep.sgp_gvars i m' ltac:(discriminate) ltac:(discriminate) ltac:(vm_compute; reflexivity) _ (O1 O) Ph1 H1). destruct C2 as (t & v & E).
+  exact (proj2 (MidKeep.call_fx lp bm MidKeep.sgp_gvars _ MidKeep.fl_sgp i m' t v (MidKeep.fw_sgp lp H12 Hfloor i) (MidKeep.PS_sgp lp H12) E eq_refl)).
+Qed.
+Theorem h_rci : forall m m', Fw m -> PollFlank.pif_a_real G m = false -> HH Sb m -> PollFlank.rci_call lp m m' -> HH Sb m'.
+Proof.
+  intros m m' (Ok & Ph & O) Na H C. refine (fx_HH Sb PollFlank.rci_gvars m m' ltac:(discriminate) ltac:(discriminate) ltac:(vm_compute; reflexivity) _ O Ph H).
+  pose proof (NoAImpliesNoFlyTwelve.Hspawn lp H12 bm bc oc0 Hbm_sym Hbc_sym Hoc0) as Hsp.
+  pose proof Ph as (_ & _ & _ & Hf & _ & _ & (_ & _ & _ & Hcw & _)).
+  apply (PollKeep.rci_fx lp H12 Hfloor Hsq bm m m' C).
+  exact (proj2 (PollFlank.poll_ok_foot lp H12 Hfloor Hsq bm bc oc0 SafeB HSafeB_syms Hsp m m' Ok Hf Hcw Na C)).
+Qed.
+(* the slice's one store: gHudDisplay.timer++ (LevelKeep.pre_eff's list is
+   both slices', gSaveBuffer among them: too coarse for H) *)
+Lemma timer_store : forall le m t le' m' out, exec_stmt function_entry2 G empty_env le m LevelFlank.lv_timer t le' m' out ->
+  m' = m \/ exists b ch z v, Genv.find_symbol G level_update._gHudDisplay = Some b /\ Mem.store ch m b z v = Some m'.
+Proof.
+  intros le m t le' m' out X. let s := eval hnf in LevelFlank.lv_timer in change LevelFlank.lv_timer with s in X.
+  apply RenderAnim.seq_inv in X as [(t1 & le1 & m1 & t2 & X1 & X) | (X1 & N)];
+    destruct (LevelFlank.sets_only_mem _ _ _ _ _ _ _ _ _ X1 ltac:(vm_compute; reflexivity)) as (-> & E); [ clear X1 E | contradiction ].
+  apply RenderAnim.if_inv in X as (c & b & _ & _ & X). destruct b; [ | left; exact (proj1 (LevelFlank.sets_only_mem _ _ _ _ _ _ _ _ _ X eq_refl)) ].
+  apply RenderAnim.seq_inv in X as [(t3 & le3 & m3 & t4 & X1 & X) | (X1 & N)];
+    destruct (LevelFlank.sets_only_mem _ _ _ _ _ _ _ _ _ X1 ltac:(vm_compute; reflexivity)) as (-> & E); [ clear X1 E | contradiction ].
+  right. inv X. match goal with L : eval_lvalue _ _ _ _ _ ?b _ _, A : assign_loc _ _ _ ?b _ _ _ _ |- _ => apply DebugKeep.lv_gfld in L; exists b; inv A end.
+  - do 3 eexists. split; [ eassumption | ]. match goal with S : Mem.storev _ _ _ _ = Some _ |- _ => exact S end.
+  - match goal with Am : access_mode _ = By_copy |- _ => discriminate Am end.
+  - match goal with S : store_bitfield _ _ _ _ _ _ _ _ _ |- _ => inv S end. do 3 eexists. split; [ eassumption | ].
+    match goal with S : Mem.storev _ _ _ _ = Some _ |- _ => exact S end.
+Qed.
+Theorem h_pre : forall m m', Fw m -> HH Sb m -> LevelFlank.level_pre_call lp m m' -> HH Sb m'.
+Proof.
+  intros m m' (Ok & Ph & O) H C.
+  destruct (LevelKeep.pre_timer lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 m m' C Ph Ok) as (le & t & le' & out & X).
+  destruct (timer_store _ _ _ _ _ _ X) as [-> | (b & ch & z & v & S & St)]; [ exact H | ].
+  exact (store_HH lp bm Hbm_sym bc oc0 SafeB pool la Hp Hl Sb level_update._gHudDisplay b ch z v m m' S ltac:(vm_compute; reflexivity) St O Ph H).
+Qed.
 End STEPS.
