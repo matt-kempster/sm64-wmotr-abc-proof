@@ -138,6 +138,54 @@ Definition withm {A} (d : A) (f : genv -> mem -> A) : A :=
       | None => d end
   | _, _ => d end.
 
+Definition start_b (ge : genv) (m : mem) : bool :=
+  hchk 2 false ge m
+  && match frame ge m with Some m4 => hchk 2 false ge m4 | None => false end
+  && match unlock ge m with
+     | Some mu => hchk 2 true ge mu && match frame ge mu with Some m4 => hchk 0 true ge m4 | None => false end
+     | None => false end.
+
+Lemma pcells : forall lp, linked12 lp -> forall m0, Genv.init_mem lp = Some m0 ->
+  forall m, acc_keep m0 m -> ObjWorld.part_cells (lp_ge lp) m.
+Proof.
+  intros lp H12 m0 Hinit m (_ & K) id bp z hd Hin Hs L.
+  destruct (Mem.load_valid_access _ _ _ _ _ L) as (RP & _).
+  assert (Pz : Mem.perm m bp z Cur Readable) by (apply RP; cbn [size_chunk]; lia).
+  change (lp_ge lp) with (globalenv lp) in Hs.
+  assert (V : Plt bp (Mem.nextblock m0)) by exact (Genv.find_symbol_not_fresh _ Hinit Hs).
+  apply (perm_same m m0 bp z Cur Readable (K bp V)) in Pz.
+  pose proof (part_bound lp H12 m0 Hinit id bp Hin Hs z Cur Readable Pz) as B.
+  change (Z.of_nat ObjWorld.PCELLS) with 1536. lia.
+Qed.
+
+Local Opaque FUEL.
+Lemma hold_start_of : withm false start_b = true -> forall lp, linked12 lp -> forall m0, Genv.init_mem lp = Some m0 ->
+  exists m m4 mu mu4, aud_wit (lp_ge lp) m0 = Some m /\ facts 2 false (lp_ge lp) m
+    /\ (BootRun.world_ok (lp_ge lp) -> TS.frame_to (lp_ge lp) m m4) /\ facts 2 false (lp_ge lp) m4
+    /\ unlock (lp_ge lp) m = Some mu /\ facts 2 true (lp_ge lp) mu
+    /\ (BootRun.world_ok (lp_ge lp) -> TS.frame_to (lp_ge lp) mu mu4) /\ facts 0 true (lp_ge lp) mu4.
+Proof.
+  intros W lp H12 m0 Hinit. pose proof (pcells lp H12 m0 Hinit) as PC.
+  change (lp_ge lp) with (globalenv lp) in *. unfold withm in W.
+  rewrite (ge12_ok lp H12), (ast12_ok lp H12) in W. rewrite (init_mem_c _ _ Hinit) in W.
+  destruct (aud_wit (globalenv lp) m0) as [m|] eqn:Ew; [ | discriminate W ].
+  pose proof (TS.wit_keep _ _ _ Ew) as K1. unfold start_b, frame in W.
+  apply andb_prop in W as [W W3]. apply andb_prop in W as [W1 W2].
+  destruct (TS.frame_end _ _ m) as [m4|] eqn:Ef; [ | discriminate W2 ].
+  destruct (TS.frame_end_real (globalenv lp) m m4 Ef) as (K2 & E2).
+  destruct (unlock (globalenv lp) m) as [mu|] eqn:Eu; [ | discriminate W3 ].
+  apply andb_prop in W3 as [W3 W4]. pose proof (unlock_keep _ _ _ Eu) as K3.
+  destruct (TS.frame_end _ _ mu) as [mu4|] eqn:Ef4; [ | discriminate W4 ].
+  destruct (TS.frame_end_real (globalenv lp) mu mu4 Ef4) as (K4 & E4).
+  pose proof (acc_keep_trans _ _ _ K1 K3) as K13.
+  exists m, m4, mu, mu4. split; [ reflexivity | ].
+  split; [ exact (hchk_sound _ _ _ _ (PC _ K1) W1) | split; [ exact E2 | ] ].
+  split; [ exact (hchk_sound _ _ _ _ (PC _ (acc_keep_trans _ _ _ K1 K2)) W2) | split; [ reflexivity | ] ].
+  split; [ exact (hchk_sound _ _ _ _ (PC _ K13) W3) | split; [ exact E4 | ] ].
+  exact (hchk_sound _ _ _ _ (PC _ (acc_keep_trans _ _ _ K13 K4)) W4).
+Qed.
+
+Local Transparent FUEL.
 Definition vshow (ge : genv) (m : mem) :=
   (match LH.rd_view ge m with
    | Some v => Some ([LH.v_act v; LH.v_st v; LH.v_time v; LH.v_cut v; LH.v_ctm v; LH.v_shot v; LH.v_obj v; LH.v_rec v],
