@@ -348,13 +348,18 @@ Proof.
   intros P s o Q K -> D b o' Eq N. injection Eq as <- <-. specialize (D P o eq_refl). unfold sobj, s16 in *. cbn [Mem.loadv] in *.
   rewrite K in N. destruct (D N) as (x1 & z1 & x2 & z2 & x3 & z3 & D'). exists x1, z1, x2, z2, x3, z3. rewrite !K. exact D'.
 Qed.
+Lemma k_fat : forall P s o, (forall ch z, Mem.load ch m P z = Mem.load ch m0 P z) -> s = Vptr P o -> fat_at m0 s -> fat_at m s.
+Proof.
+  intros P s o K -> D b o' Eq N. injection Eq as <- <-. specialize (D P o eq_refl). unfold sobj, s16 in *. cbn [Mem.loadv] in *.
+  rewrite K in N. destruct (D N) as (x1 & z1 & x2 & z2 & x3 & z3 & ny & D'). exists x1, z1, x2, z2, x3, z3, ny. rewrite !K. exact D'.
+Qed.
 Lemma k_ds : ds G m.
 Proof.
   destruct k_surf as (P & KP & H). destruct (e_ds E) as (D1 & D2). split.
   - intros s (hd & (id & bp & o & I & S & L) & O). cbn [Mem.loadv] in L. destruct (H id bp _ hd I S L) as (L0 & Hs). destruct (Hs s O) as (O0 & os & Es & V).
     apply (k_at P s os _ (fun ch z => KP ch z V) Es). apply D1. exists hd. split; [ | exact O0 ]. exists id, bp, o. split; [ exact I | split; [ exact S | exact L0 ] ].
-  - intros s (hd & (id & bp & z & x & I & S & Rz & Rx & L) & O). cbn [Mem.loadv] in L. destruct (H id bp _ hd I S L) as (L0 & Hs). destruct (Hs s O) as (O0 & os & Es & V).
-    apply (k_at P s os _ (fun ch z => KP ch z V) Es). apply D2. exists hd. split; [ | exact O0 ]. exists id, bp, z, x. repeat (split; [ assumption | ]). exact L0.
+  - intros s (hd & (id & bp & o & I & S & L) & O). cbn [Mem.loadv] in L. destruct (H id bp _ hd I S L) as (L0 & Hs). destruct (Hs s O) as (O0 & os & Es & V).
+    apply (k_fat P s os (fun ch z => KP ch z V) Es). apply D2. exists hd. split; [ | exact O0 ]. exists id, bp, o. split; [ exact I | split; [ exact S | exact L0 ] ].
 Qed.
 Lemma k_off : forall k, off_box G pool m0 k -> off_box G pool m k.
 Proof.
