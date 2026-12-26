@@ -51,6 +51,17 @@ Module SI := sound_init.
 (* 1. Small inversions and the binary operations the bodies use.          *)
 (* ---------------------------------------------------------------------- *)
 
+(* the side goals of the hole lemmas' MF part, by shape: a blind eassumption
+   over the world's hypotheses does not end *)
+Ltac mf_sides Hw :=
+  lazymatch goal with
+  | |- lvl_w _ _ => exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hw)))))))
+  | |- MarioFoot.mf_free _ = true => vm_compute; reflexivity
+  | |- existsb _ _ = false \/ _ => left; vm_compute; reflexivity
+  | |- Genv.find_symbol _ _ = Some _ => first [eassumption | exact (fworld_bm _ _ _ Hw)]
+  | |- _ => eassumption
+  end.
+
 Section X.
   Variable ge : genv.
   Variable e : env.
@@ -1210,7 +1221,7 @@ Section PR.
     assert (XR : xsym bsr) by (exists AX._sSoundRequests; split; [left; reflexivity | exact SR]).
     assert (XRC : xsym bsrc) by (exists AX._sSoundRequestCount; split; [right; left; reflexivity | exact SRC]).
     assert (NBle : Ple (Mem.nextblock m) (Mem.nextblock m')) by (rewrite NB; apply Ple_refl).
-    split; [eapply hole2_MF with (bsr := bsr) (bsrc := bsrc); solve [eassumption | exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hw)))))))] |].
+    split; [eapply hole2_MF with (bsr := bsr) (bsrc := bsrc); mf_sides Hw |].
     split; [eapply hole2_fworld with (bsr := bsr) (bsrc := bsrc); eassumption |].
     split; [exists c; split; [eapply hole2_cells with (bsr := bsr) (bsrc := bsrc); eassumption | apply rt_refl] |].
     eapply hole2_fresh with (bsr := bsr) (bsrc := bsrc); eassumption.
