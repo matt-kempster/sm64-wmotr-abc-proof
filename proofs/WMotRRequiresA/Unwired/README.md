@@ -36,4 +36,5 @@ Freed cannon lids (`docs/spawn-pool-plan.md`, section 3):
   spawns them, and the constants of the lid's clock (censuses).
 - `LidHold.v`, `LidCensus.v`, `LidPlat.v`, `LidStart.v`: clause H, "Mario is not on a cannon lid that despawns"
   (`docs/spawn-pool-plan.md` section 3): the clause and its clocks, its constants, no freed lid under Mario, the start.
+- `LidFloor.v`: after a real `update_mario_platform`, gMarioPlatform is not a freed lid's slot (`mplat_lid`; premise `fl_same` across the unload is open).
 - `LidStep.v`, `LidReal.v`, `LidView.v`, `LidUpd.v`: one real `cur_obj_update` of a lid keeps the clause's view half (`upd_run`).
