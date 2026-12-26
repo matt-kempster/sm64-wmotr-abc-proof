@@ -82,6 +82,9 @@ Qed.
 Lemma op_w : forall st w op, word_at (v_s st) (v_i st) = Some w -> Z.shiftr w 24 = op -> op_of st = op.
 Proof. intros st w op H E. unfold op_of. rewrite H. exact E. Qed.
 
+(* conversion must not unfold the state table *)
+Local Opaque vm_tab TerCtrCensus.ter_states.
+
 (* the globals the loop's writers may touch *)
 Definition EX : list ident := area._gPlayerSpawnInfos :: wmotr_level_data._wmotr_seg7_macro_objs :: BS._gCurBhvCommand :: LW.skipl ++ LW.vmg.
 Lemma ex_scr : forallb (fun s => negb (mem_i s EX)) (map v_s vm_tab) = true.
@@ -115,6 +118,8 @@ Section ROW.
   Hypothesis Sbp : Genv.find_symbol G area._gObjParentGraphNode = Some bpg.
   Hypothesis Sgl : Genv.find_symbol G OLP._gObjectLists = Some gol.
   Hypothesis Hk : 0 <= k < OW.NSLOT.
+  Variable tb : block.
+  Hypothesis Stb : Genv.find_symbol G BO._sExclamationBoxContents = Some tb.
   Hypothesis HP : Ple (Genv.genv_next G) P.
   Variable nb0 : block.
   Hypothesis HPn : Plt P nb0.
@@ -353,7 +358,7 @@ Section ROW.
   Lemma qs_cl : forall st l st', In st vm_tab -> Qs st -> succs st = Some l -> In st' l -> Qs st'.
   Proof.
     intros st l st' H1 H2 E Hin. pose proof (st_edge st l st' H1 H2 E Hin) as H. unfold edge_b in H.
-    apply andb_prop in H as [H _]. apply Pos.eqb_eq in H. unfold Qs in *. congruence.
+    apply andb_prop in H as [H _]. apply Pos.eqb_eq in H. unfold Qs. rewrite H. exact H2.
   Qed.
   (* what an edge from any command but END_LOOP gives *)
   Lemma edge_f : forall st l st', In st vm_tab -> Qs st -> succs st = Some l -> In st' l -> op_of st <> 9 ->
@@ -518,11 +523,11 @@ Section ROW.
       intros E. destruct (T1 E) as (b & o & Li & D). exists b, o. split; [ exact Li | ].
       destruct D as [D | (n1 & (bn & Sn & Ln) & D)]; [ left; exact D | right ]. exists n1. split; [ | exact D ].
       exists bn. split; [ exact Sn | ]. rewrite (Lo _ _ _ (sne _ _ _ _ Sn Sob eq_refl)). exact Ln.
-    - exact (ObjAlloc.gfx_keep Ob bpg R _ m' U QC (proj1 (ObjAlloc.gfx_at_iff Ob bpg Nb G m Sbp) GF)).
+    - exact (proj2 (ObjAlloc.gfx_at_iff Ob bpg Nb G m' Sbp) (ObjAlloc.gfx_keep Ob bpg R _ m' U QC (proj1 (ObjAlloc.gfx_at_iff Ob bpg Nb G m Sbp) GF))).
     - refine (FfWorld.aud_w_unch G m m' _ AU). intros b ch z (g & Hg & Sg). apply Lo. exact (sne _ _ _ _ Sg Sob (TBn g (or_intror (or_intror Hg)))).
     - intros s b Hs Sb. destruct (SC s b Hs Sb) as (w & L & W0). exists w. split; [ | exact W0 ].
       rewrite (Lo _ _ _ (sne _ _ _ _ Sb Sob (TBn s (or_intror (or_introl Hs))))). exact L.
-    - refine (TabDef.tabs_keep G m m' _ TB). intros b ch z (x & Hx & Sx). apply LW.tab_l_eq in Hx.
+    - refine (TabDef.tabs_keep G m m' _ TB). intros b ch z (x & Hx & Sx). apply TabDef.tab_l_eq in Hx.
       apply Lo. exact (sne _ _ _ _ Sx Sob (TBn x (or_introl Hx))).
   Qed.
   Lemma F_coll : forall m m' v, F m -> Mem.store Mint32 m Ob (oc + 536) v = Some m' -> F m'.
@@ -653,7 +658,7 @@ Section ROW.
       apply Pos.eqb_eq in B1, B3. apply Nat.leb_le in B4. subst fid.
       assert (Efd : fd = Internal BO.f_bhv_exclamation_box_loop) by (refine (LW.is_fn lp H12 9 _ _ _ _ _ Hs Hff); vm_compute; reflexivity).
       rewrite Efd in Hev. unfold I. rewrite B2.
-      destruct (CB.box_loop_ctr lp H12 Hsq P no so bnp bsp bna bsa bdp go Snp Ssp Sna Ssa Sdp Sgo gl_P Ob oc Sob hoo la fl bpg gol k Sla Sfl Sbp Sgl eq_refl Hk nb0 nbg
+      destruct (CB.box_loop_ctr lp H12 Hsq P no so bnp bsp bna bsa bdp go Snp Ssp Sna Ssa Sdp Sgo gl_P Ob oc Sob hoo la fl bpg gol k Sla Sfl Sbp Sgl eq_refl Hk nb0 nbg tb Stb
         A m t m1 vres a0 (f_k m HF) (conj GV (conj (f_half m HF) (conj (f_box m HF) (proj1 (C B4) B3)))) LI Hev) as ((_ & R) & a' & Ra & La).
       apply (last_ok m m1 st HF Hst HV R). exists a'. split; [ | exact La ]. rewrite (f_ts m HF) in Ra. unfold bud. rewrite <- HQ, B3, Pos.eqb_refl. exact Ra.
     - (* the lid's load *)
