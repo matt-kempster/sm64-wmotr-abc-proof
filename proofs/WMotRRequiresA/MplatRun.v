@@ -8,7 +8,8 @@
 (* calls find_floor(x, y, z, &floor) and absf, and stores ONE value X     *)
 (* into gMarioPlatform and gMarioObject->platform (offset 532): NULL, or  *)
 (* floor->object (offset 44 of the Surface find_floor reported).         *)
-(* mplat_run states exactly that memory trace; MplatKeep reads the       *)
+(* mplat_run_at states that trace, with fx, fz read off gMarioObject;    *)
+(* mplat_run is the trace alone; MplatKeep reads the       *)
 (* invariants off it.                                                     *)
 (* ===================================================================== *)
 From Coq Require Import ZArith Lia List.
@@ -57,6 +58,43 @@ Lemma ret_none_inv : forall e le m t le' m' out,
   exec_stmt function_entry2 ge e le m (Sreturn None) t le' m' out ->
   m' = m /\ le' = le /\ out = Out_return None.
 Proof. intros. inv H. auto. Qed.
+
+Lemma cast_ff_same : forall v v' m, sem_cast v tfloat tfloat m = Some v' -> exists f, v = Vsingle f /\ v' = Vsingle f.
+Proof.
+  intros v v' m H. unfold sem_cast in H. cbn in H. destruct v; try discriminate H.
+  injection H as <-. eauto.
+Qed.
+
+(* gMarioObject->rawData.asF32[6 + j], read *)
+Lemma ev_pos : forall e m le p j v, 0 <= j < 3 ->
+  eval_expr ge e le m
+    (Ederef (Ebinop Oadd (Efield (Efield (Ederef (Etempvar p (tptr (Tstruct PD._Object noattr)))
+       (Tstruct PD._Object noattr)) PD._rawData (Tunion PD.__764 noattr)) PD._asF32 (tarray tfloat 80))
+       (Ebinop Oadd (Econst_int (Int.repr 6) tint) (Econst_int (Int.repr j) tint) tint) (tptr tfloat)) tfloat) v ->
+  exists b o, le ! p = Some (Vptr b o) /\
+    Mem.load Mfloat32 m b (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr (160 + 4 * j)))) = Some v.
+Proof.
+  intros e m le p j v Hj H.
+  assert (H' : eval_expr ge e le m
+    (Ederef (Ebinop Oadd (Efield (Efield (Ederef (Etempvar p (tptr (Tstruct PD._Object noattr)))
+       (Tstruct PD._Object noattr)) PD._rawData (Tunion PD.__764 noattr)) PD._asF32 (tarray tfloat 80))
+       (Econst_int (Int.repr (6 + j)) tint) (tptr tfloat)) tfloat) v).
+  { inv H. match goal with Hl : eval_lvalue _ _ _ _ (Ederef _ _) _ _ _ |- _ => inv Hl end.
+    eapply eval_Elvalue; [ | eassumption ]. apply eval_Ederef.
+    match goal with Hb : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ =>
+      apply ev_binop in Hb; destruct Hb as (v1 & v2 & E1 & E2 & E3) end.
+    apply ev_binop in E2. destruct E2 as (w1 & w2 & W1 & W2 & W3).
+    apply ev_const in W1. apply ev_const in W2. subst w1 w2.
+    assert (Ej : j = 0 \/ j = 1 \/ j = 2) by lia.
+    assert (E6 : v2 = Vint (Int.repr (6 + j)))
+      by (destruct Ej as [-> | [-> | ->]]; vm_compute in W3; injection W3 as <-; reflexivity).
+    subst v2. eapply eval_Ebinop; [ exact E1 | apply eval_Econst_int | exact E3 ]. }
+  destruct (ev_raw ge Hcenv e m le p PD._asF32 tfloat (6 + j) v Mfloat32 (ufo_f32 ge Hcenv) eq_refl H') as (b & o & Hp & L).
+  exists b, o. split; [ exact Hp | ]. cbn [Mem.loadv] in L. rewrite <- L. do 2 f_equal.
+  rewrite !Ptrofs.add_assoc. f_equal.
+  assert (Ej : j = 0 \/ j = 1 \/ j = 2) by lia.
+  destruct Ej as [-> | [-> | ->]]; vm_compute; reflexivity.
+Qed.
 
 Lemma break_inv : forall e le m t le' m' out,
   exec_stmt function_entry2 ge e le m Sbreak t le' m' out ->
@@ -124,6 +162,8 @@ Ltac pn :=
       eapply ev_gvar in H; [ destruct H as (? & ? & H); cbn [Mem.loadv] in H | envget | reflexivity ]
   | H : eval_expr _ _ _ _ (Evar _ (Tfunction _ _ _)) _ |- _ =>
       eapply ev_fun in H; [ destruct H as (? & ? & ?); subst | envget | reflexivity ]
+  | H : eval_expr _ _ _ _ (Ederef (Ebinop _ _ _ _) _) _ |- _ =>
+      apply ev_pos in H; [ destruct H as (? & ? & ? & H) | lia ]
   | H : eval_expr _ _ _ _ (Efield (Ederef (Etempvar _ _) _) PD._object _) _ |- _ =>
       eapply (ev_fld ge) in H; [ destruct H as (? & ? & ? & H); cbn [Mem.loadv] in H | exact fo_sobj | reflexivity ]
   | H : eval_lvalue _ _ _ _ (Efield (Ederef (Etempvar _ _) _) PD._platform _) _ _ _ |- _ =>
@@ -143,7 +183,7 @@ Ltac pn :=
   | H : sem_cast (Vint _) _ _ _ = Some _ |- _ => vm_compute in H; injection H; clear H; intros; subst
   | H : sem_cast _ (tptr _) (tptr _) _ = Some _ |- _ => apply cast_ptr_id in H; subst
   | H : sem_cast _ tfloat tfloat _ = Some _ |- _ =>
-      let E := fresh in pose proof (cast_ff_single _ _ _ H) as (? & E); clear H; subst
+      let E := fresh in pose proof (cast_ff_same _ _ _ H) as (? & ? & E); clear H; subst
   | H : bool_val (Vint _) _ _ = Some _ |- _ => vm_compute in H; first [ discriminate H | clear H ]
   | H : sem_switch_arg (Vint _) _ = Some _ |- _ => vm_compute in H; injection H; clear H; intros; subst
   | H : exec_stmt _ _ _ _ _ (seq_of_labeled_statement (select_switch 0 _)) _ _ _ _ |- _ =>
@@ -164,7 +204,8 @@ Ltac null_no Lgo :=
       try discriminate S; injection S as <-; vm_compute in B; discriminate B
   end.
 
-Theorem mplat_run : forall m t m' vres,
+(* fx and fz are the position cells of gMarioObject (oPosX 160, oPosZ 168) *)
+Theorem mplat_run_at : forall m t m' vres,
   eval_funcall function_entry2 ge m (Internal PD.f_update_mario_platform) [] t m' vres ->
   exists bF bX mA m1 m3,
     Mem.alloc m 0 4 = (mA, bF) /\ Mem.alloc mA 0 4 = (m1, bX)
@@ -173,6 +214,9 @@ Theorem mplat_run : forall m t m' vres,
         \/ exists fx fy fz t1 m2 vff X1 m2a pb2 po2 X2,
              eval_funcall function_entry2 ge m1 (Internal SC.f_find_floor)
                [Vsingle fx; Vsingle fy; Vsingle fz; Vptr bF Ptrofs.zero] t1 m2 vff
+          /\ (exists mb mo, Mem.load Mint32 m1 bgmo 0 = Some (Vptr mb mo)
+                /\ Mem.load Mfloat32 m1 mb (Ptrofs.unsigned (Ptrofs.add mo (Ptrofs.repr 160))) = Some (Vsingle fx)
+                /\ Mem.load Mfloat32 m1 mb (Ptrofs.unsigned (Ptrofs.add mo (Ptrofs.repr 168))) = Some (Vsingle fz))
           /\ Mem.store Mint32 m2 bgp 0 X1 = Some m2a
           /\ Mem.load Mint32 m2a bgmo 0 = Some (Vptr pb2 po2)
           /\ Mem.store Mint32 m2a pb2 (Ptrofs.unsigned (Ptrofs.add po2 (Ptrofs.repr 532))) X2 = Some m3
@@ -219,9 +263,37 @@ Proof.
   all: first
     [ left; split; [ reflexivity | intros gb go Lgo; exfalso; null_no Lgo ]
     | right; do 11 eexists;
-      split; [ eassumption | split; [ eassumption | split; [ eassumption | split; [ eassumption | ] ] ] ];
+      split; [ eassumption | split; [ do 2 eexists; split; [ eassumption | split; eassumption ]
+        | split; [ eassumption | split; [ eassumption | split; [ eassumption | ] ] ] ] ];
       first [ left; split; reflexivity
             | right; do 4 eexists; split; [ eassumption | split; [ eassumption | split; [ eassumption | eassumption ] ] ] ] ].
+Qed.
+
+Theorem mplat_run : forall m t m' vres,
+  eval_funcall function_entry2 ge m (Internal PD.f_update_mario_platform) [] t m' vres ->
+  exists bF bX mA m1 m3,
+    Mem.alloc m 0 4 = (mA, bF) /\ Mem.alloc mA 0 4 = (m1, bX)
+    /\ Mem.free_list m3 [(bX, 0, 4); (bF, 0, 4)] = Some m'
+    /\ ((m3 = m1 /\ forall b o, Mem.load Mint32 m1 bgmo 0 <> Some (Vptr b o))
+        \/ exists fx fy fz t1 m2 vff X1 m2a pb2 po2 X2,
+             eval_funcall function_entry2 ge m1 (Internal SC.f_find_floor)
+               [Vsingle fx; Vsingle fy; Vsingle fz; Vptr bF Ptrofs.zero] t1 m2 vff
+          /\ Mem.store Mint32 m2 bgp 0 X1 = Some m2a
+          /\ Mem.load Mint32 m2a bgmo 0 = Some (Vptr pb2 po2)
+          /\ Mem.store Mint32 m2a pb2 (Ptrofs.unsigned (Ptrofs.add po2 (Ptrofs.repr 532))) X2 = Some m3
+          /\ ((X1 = Vint Int.zero /\ X2 = Vint Int.zero)
+              \/ exists sb so sb2 so2,
+                   Mem.load Mint32 m2 bF 0 = Some (Vptr sb so)
+                /\ Mem.load Mint32 m2 sb (Ptrofs.unsigned (Ptrofs.add so (Ptrofs.repr 44))) = Some X1
+                /\ Mem.load Mint32 m2a bF 0 = Some (Vptr sb2 so2)
+                /\ Mem.load Mint32 m2a sb2 (Ptrofs.unsigned (Ptrofs.add so2 (Ptrofs.repr 44))) = Some X2)).
+Proof.
+  intros m t m' vres H.
+  destruct (mplat_run_at m t m' vres H) as (bF & bX & mA & m1 & m3 & A1 & A2 & F & [N | R]);
+    exists bF, bX, mA, m1, m3; (split; [ exact A1 | split; [ exact A2 | split; [ exact F | ] ] ]);
+    [ left; exact N | right ].
+  destruct R as (fx & fy & fz & t1 & m2 & vff & X1 & m2a & pb2 & po2 & X2 & E & _ & R).
+  exists fx, fy, fz, t1, m2, vff, X1, m2a, pb2, po2, X2. split; [ exact E | exact R ].
 Qed.
 
 End RUN.
