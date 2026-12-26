@@ -542,6 +542,7 @@ proofs/WMotRRequiresA/Unwired/LidPlat.v
 proofs/WMotRRequiresA/Unwired/LidPlace.v
 proofs/WMotRRequiresA/Unwired/LidStart.v
 proofs/WMotRRequiresA/Unwired/LidStep.v
+proofs/WMotRRequiresA/Unwired/LidMove.v
 proofs/WMotRRequiresA/Unwired/LidReal.v
 proofs/WMotRRequiresA/Unwired/LidView.v
 proofs/WMotRRequiresA/Unwired/LidUpd.v

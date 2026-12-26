@@ -4,7 +4,8 @@
 (* transform holds.  With LidHold.hold it is the whole of H (holdp).         *)
 (*   lid_at_home  a lid: x within home .. home + 200, y at most 31 under     *)
 (*                home, z = home, face angles 0, scale 1; while it is live   *)
-(*                its place also follows its clock (lid_prog)                *)
+(*                its place also follows its clock (lid_prog); its oFlags    *)
+(*                never move or turn it (still)                              *)
 (*   box_at_home  a box: x and z = home, scale at most 2 while it loads      *)
 (*   p_thr        throwMatrix is NULL, or `transform` was built from such a  *)
 (*                place (a frame that does not draw the object keeps it)     *)
@@ -39,12 +40,18 @@ Definition posf (m : mem) (Ob : block) (oo j lo hi : Z) : Prop :=
 (* a lid in action a with timer t: 30 updates down, half a unit each at most
    one, then 4 sideways per update *)
 Definition lt_of (a t : Z) : Z := if a =? 2 then t else 0.
+Definition prog (m : mem) (Ob : block) (oo x y t : Z) : Prop :=
+  posf m Ob oo 0 (x + 4 * Z.max 0 (t - 30)) (x + 4 * Z.max 0 (t - 30)) /\ posf m Ob oo 1 (y - Z.min 30 t) y.
 Definition lid_prog (m : mem) (Ob : block) (oo x y : Z) (l : lid) : Prop :=
-  live l = true -> let t := lt_of (l_a l) (l_t l) in
-    posf m Ob oo 0 (x + 4 * Z.max 0 (t - 30)) (x + 4 * Z.max 0 (t - 30)) /\ posf m Ob oo 1 (y - Z.min 30 t) y.
+  live l = true -> prog m Ob oo x y (lt_of (l_a l) (l_t l)).
+(* oFlags has none of the bits that move or turn the object in cur_obj_update's
+   tail: 1, 2 (move), 3, 4 (face angle = move angle), 9 (transform relative to
+   the parent), 11 (throwMatrix) *)
+Definition still (m : mem) (Ob : block) (oo : Z) : Prop :=
+  exists f, Mem.load Mint32 m Ob (oo + 140) = Some (Vint f) /\ Int.and f (Int.repr 2590) = Int.zero.
 Definition lid_at_home (m : mem) (Ob : block) (k : Z) : Prop :=
   exists x y z l, In (x, y, z) OW.cannon_lid_xyz /\ rd_lid m Ob k = Some l
-    /\ placed m Ob (k * OW.OSZ) (lidW x y z) /\ scales Ob (k * OW.OSZ) m 1 /\ lid_prog m Ob (k * OW.OSZ) x y l.
+    /\ placed m Ob (k * OW.OSZ) (lidW x y z) /\ (scales Ob (k * OW.OSZ) m 1 /\ still m Ob (k * OW.OSZ)) /\ lid_prog m Ob (k * OW.OSZ) x y l.
 (* bhv_exclamation_box loads its mesh only in action 2, whose first update
    (timer 0) sets the scale to 2 *)
 Definition box_at_home (m : mem) (Ob : block) (k : Z) : Prop :=
@@ -156,18 +163,25 @@ Definition scalesb (m : mem) (Ob : block) (oo s : Z) : bool := all3 (fun j => po
 Lemma scalesb_ok : forall m Ob oo s, scalesb m Ob oo s = true -> scales Ob oo m s.
 Proof. intros m Ob oo s H j Hj. destruct (posfb_ok _ _ _ _ _ (all3_ok _ H j Hj)) as (f & L & F). exists f. split; [ exact L | apply fb_fin; exact F ]. Qed.
 
+Definition stillb (m : mem) (Ob : block) (oo : Z) : bool :=
+  match CM.load Mint32 m Ob (oo + 140) with Some (Vint f) => Int.eq (Int.and f (Int.repr 2590)) Int.zero | _ => false end.
+Lemma stillb_ok : forall m Ob oo, stillb m Ob oo = true -> still m Ob oo.
+Proof.
+  intros m Ob oo H. unfold stillb in H. rewrite CM.load_eq in H. destruct (Mem.load _ _ _ _) as [[| f | | | | ]|] eqn:L; try discriminate H.
+  exists f. split; [ exact L | exact (Int.same_if_eq _ _ H) ].
+Qed.
 Definition lid_b (m : mem) (Ob : block) (k : Z) : bool :=
   match rd_lid m Ob k with
   | Some l => existsb (fun p => let '(x, y, z) := p in let oo := k * OW.OSZ in let t := lt_of (l_a l) (l_t l) in
-      placedb m Ob oo x z 1 (lidWb x y z) && scalesb m Ob oo 1
+      placedb m Ob oo x z 1 (lidWb x y z) && (scalesb m Ob oo 1 && stillb m Ob oo)
       && (negb (live l) || posfb m Ob (oo + 160 + 4 * 0) (x + 4 * Z.max 0 (t - 30)) (x + 4 * Z.max 0 (t - 30)) && posfb m Ob (oo + 160 + 4 * 1) (y - Z.min 30 t) y))
       OW.cannon_lid_xyz
   | None => false end.
 Lemma lid_b_ok : forall m Ob k, lid_b m Ob k = true -> lid_at_home m Ob k.
 Proof.
   intros m Ob k H. unfold lid_b in H. destruct (rd_lid m Ob k) as [l|] eqn:R; [ | discriminate H ].
-  apply existsb_exists in H as (((x & y) & z) & I & H). cbv zeta in H. apply andb_prop in H as (H & P). apply andb_prop in H as (A & S).
-  exists x, y, z, l. split; [ exact I | split; [ exact R | split; [ exact (placedb_ok _ _ _ _ _ _ _ _ (lidWb_ok x y z) A) | split; [ exact (scalesb_ok _ _ _ _ S) | ] ] ] ].
+  apply existsb_exists in H as (((x & y) & z) & I & H). cbv zeta in H. apply andb_prop in H as (H & P). apply andb_prop in H as (A & S). apply andb_prop in S as (S & S').
+  exists x, y, z, l. split; [ exact I | split; [ exact R | split; [ exact (placedb_ok _ _ _ _ _ _ _ _ (lidWb_ok x y z) A) | split; [ exact (conj (scalesb_ok _ _ _ _ S) (stillb_ok _ _ _ S')) | ] ] ] ].
   intros Lv. rewrite Lv in P. cbn [negb orb] in P. apply andb_prop in P as (P0 & P1).
   split; [ exact (posfb_ok _ _ _ _ _ P0) | exact (posfb_ok _ _ _ _ _ P1) ].
 Qed.

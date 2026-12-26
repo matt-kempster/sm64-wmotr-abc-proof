@@ -50,6 +50,16 @@ Definition scales (m : mem) (s : Z) : Prop :=
 Definition vs1 (s x y z : Z) : Prop := 2 * s * (Z.abs x + Z.abs y + Z.abs z) <= 448.
 Definition vsmall (sh : Z -> Z) (nv s : Z) : Prop := forall i, 0 <= i < nv -> vs1 s (sh (2 + 3 * i)) (sh (3 + 3 * i)) (sh (4 + 3 * i)).
 
+(* after a load: throwMatrix set, and `transform` built at c *)
+Definition built (m : mem) (c : Z -> Z) : Prop :=
+  exists tb to, Mem.load Mint32 m Ob (oo + 80) = Some (Vptr tb to) /\ mat m Ob (oo + 540) (c 3) c.
+Lemma built_keep : forall F m m' c, fr F m m' -> (forall z, oo + 80 <= z < oo + 84 \/ oo + 540 <= z < oo + 604 -> ~ F Ob z) -> built m c -> built m' c.
+Proof.
+  intros F m m' c H N (tb & to & A & MA). exists tb, to. split.
+  - apply (fr_keep _ _ _ _ _ _ _ H A). cbn [size_chunk]. intros i Hi. apply N. lia.
+  - apply (mat_keep _ _ _ _ _ _ _ H MA). intros i Hi. apply N. lia.
+Qed.
+
 Theorem transform_run : forall m t m' vr V C B O len sh nv s c,
   0 <= s <= 8 -> 0 <= nv <= 200 -> (forall j, 0 <= j < 3 -> -20000 <= c j <= 20000) ->
   2 + 3 * nv <= len -> sh 1 = nv -> 0 <= O -> O + 2 * len <= 4294967295 -> vsmall sh nv s ->
@@ -58,7 +68,7 @@ Theorem transform_run : forall m t m' vr V C B O len sh nv s c,
   dat m B O len sh -> Mem.load Mint32 m C 0 = Some (Vptr B (Ptrofs.repr (O + 2))) ->
   Mem.load Mint32 m bco 0 = Some (Vptr Ob (Ptrofs.repr oo)) -> scales m s -> xf_ok Ob oo m c -> sine_ok ge m -> Mem.valid_block m V ->
   eval_funcall function_entry2 ge m (Internal SL.f_transform_object_vertices) [Vptr C (Ptrofs.repr 0); Vptr V (Ptrofs.repr 0)] t m' vr ->
-  fr (Ftov V C nv) m m' /\ Mem.load Mint32 m' C 0 = Some (Vptr B (Ptrofs.repr (O + 2 * (2 + 3 * nv)))) /\ verts m' V nv c (224 * c 3).
+  fr (Ftov V C nv) m m' /\ Mem.load Mint32 m' C 0 = Some (Vptr B (Ptrofs.repr (O + 2 * (2 + 3 * nv)))) /\ verts m' V nv c (224 * c 3) /\ built m' c.
 Proof.
   intros m t m' vr V C B O len sh nv s c Hs Hnv Hc Hlen Snv HO1 HO2 VS N1 N2 N3 N4 N5 N6 N7 N8 SinL DT LC LO SC XF Sn VV H.
   destruct (SC 0 ltac:(lia)) as (s0 & S0 & Bs0). destruct (SC 1 ltac:(lia)) as (s1 & S1 & Bs1). destruct (SC 2 ltac:(lia)) as (s2 & S2 & Bs2).
@@ -95,7 +105,7 @@ Proof.
   clear XFa SCa DTa Sna NOC.
   stp. stp. lds. try replace (O + 2 + 2 * 1) with (O + 4) in * by lia. try replace (O + 2 + 2) with (O + 4) in * by lia.
   (* the transform is there, built now or before *)
-  apply wp_mid with (R := fun o L mm2 => o = Out_normal /\ mat mm2 Ob (oo + 540) (c 3) c /\ fr Fxf mm mm2 /\
+  apply wp_mid with (R := fun o L mm2 => o = Out_normal /\ built mm2 c /\ fr Fxf mm mm2 /\
     lsub [(SL._data, Vptr C (Ptrofs.repr 0)); (SL._vertexData, Vptr V (Ptrofs.repr 0)); (SL._objectTransform, Vptr Ob (Ptrofs.repr (oo + 540)));
           (SL._numVertices, Vint (Int.repr nv)); (SL._vertices, Vptr B (Ptrofs.repr (O + 4)))] L).
   { stp. stp. gl. evs. lds. stp. stp. destruct XFb as [(A & PO & AN) | (tb & to & A & MA & _)].
@@ -104,14 +114,17 @@ Proof.
       assert (F2 : fr Fxf mm mm0) by (eapply fr_store; [ eassumption | intros i Hi; left; split; [ reflexivity | cbn [size_chunk] in Hi; lia ] ]).
       stp. stp. gl. evs. lds. stp. sx. callee Fbld m5 EV.
       apply (build_run ge Hcenv Ob oo Hoo SinOb Frot mm0 _ m5 _ c) in EV as (F3 & MA).
-      + split; [ reflexivity | split; [ exact MA | split; [ | known ] ] ]. eapply fr_trans; [ exact F2 | ].
+      + split; [ reflexivity | split; [ | split; [ | known ] ] ].
+        { do 2 eexists. split; [ | exact MA ]. eapply fr_keep; [ exact F3 | match goal with S : Mem.store _ mm _ _ _ = Some mm0 |- _ => pose proof (Mem.load_store_same _ _ _ _ _ _ S) as K9; cbn [Val.load_result] in K9; match type of K9 with Mem.load _ _ _ ?z = _ => replace (oo + 80) with z by num end; exact K9 end | ].
+          cbn [size_chunk]. intros i Hi (_ & Q). lia. }
+        eapply fr_trans; [ exact F2 | ].
         eapply fr_impl; [ | exact F3 ]. intros b z _ I. right. exact I.
       + eapply sine_keep; [ exact F2 | intros b z Es [(-> & _) | (-> & _)]; exact (SinOb _ Es eq_refl) | exact Snb ].
       + intros j Hj. destruct (PO j Hj) as (f & L & Bf). exists f. split; [ | exact Bf ].
         rewrite (Mem.load_store_other _ _ _ _ _ _ ltac:(eassumption)); [ exact L | right; cbn [size_chunk]; lia ].
       + revert AN. apply ang_impl. intros z Hz L. rewrite (Mem.load_store_other _ _ _ _ _ _ ltac:(eassumption)); [ exact L | right; cbn [size_chunk]; lia ].
-    - lds. stp. intros v Ev. apply oeq_p0 in Ev as ->. evs. stp. split; [ reflexivity | split; [ exact MA | split; [ apply fr_refl | known ] ] ]. }
-  intros o L mm2 (-> & MA & F2 & Sb). apply (wp_weak _ _ _ _ _ _ _ Sb). clear Sb L XFb.
+    - lds. stp. intros v Ev. apply oeq_p0 in Ev as ->. evs. stp. split; [ reflexivity | split; [ exists tb, to; exact (conj A MA) | split; [ apply fr_refl | known ] ] ]. }
+  intros o L mm2 (-> & BT & F2 & Sb). assert (MA : mat mm2 Ob (oo + 540) (c 3) c) by (destruct BT as (? & ? & _ & Q); exact Q). apply (wp_weak _ _ _ _ _ _ _ Sb). clear Sb L XFb.
   assert (NOF : forall b z, b <> Ob -> ~ Fxf b z) by (intros b z Nb [(E & _) | (E & _)]; exact (Nb E)).
   pose proof (fr_keep _ _ _ _ _ _ _ F2 H (fun i _ => NOF B i N3)) as LN2.
   pose proof (fr_keep _ _ _ _ _ _ _ F2 H0 (fun i _ => NOF bco i NcO)) as LO2.
@@ -196,7 +209,7 @@ Proof.
   intros o L mx (-> & F4 & VT & Sb). apply (wp_weak _ _ _ _ _ _ _ Sb). clear Sb L.
   stp. split; [ reflexivity | ]. evs. stov. unfold Post; evs. intros mf Hf. apply fr_frees in Hf. clear Post.
   assert (F5 : fr (rng C 0 4) mx mm0) by (eapply fr_store; [ eassumption | intros i Hi; split; [ reflexivity | cbn [size_chunk] in Hi; lia ] ]).
-  split; [ | split ].
+  split; [ | split; [ | split ] ].
   - apply fr_new.
     eapply fr_trans; [ eapply fr_impl; [ | exact F0 ]; intros b z _ [] | ].
     eapply fr_trans; [ eapply fr_impl; [ | exact F1 ]; intros b z _ I; left; right; left; exact I | ].
@@ -209,5 +222,9 @@ Proof.
     apply (fr_keep _ _ _ _ _ _ _ Hf K). intros z _ I. inb I. congruence.
   - eapply verts_keep; [ exact Hf | intros z _ I; inb I; congruence | ].
     eapply verts_keep; [ exact F5 | intros z _ (E & _); congruence | exact VT ].
+  - apply (built_keep _ _ _ _ Hf); [ intros z _ I; inb I; congruence | ].
+    apply (built_keep _ _ _ _ F5); [ intros z _ (E & _); congruence | ].
+    apply (built_keep _ _ _ _ F4); [ intros z _ (E & _); congruence | ].
+    apply (built_keep _ _ _ _ F3); [ intros z _ (E & _); congruence | exact BT ].
 Qed.
 End T.
