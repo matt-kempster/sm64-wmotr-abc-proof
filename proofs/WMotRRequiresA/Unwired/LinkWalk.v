@@ -151,8 +151,7 @@ Definition fr1 : ak := AK KFresh.
 (* the leaves: proved by hand *)
 Definition l_leaves : atab :=
   [(SPAWN, [any; any; any; AB]); (math_util._sqrtf, [any]);
-   (math_util._mtxf_rotate_zxy_and_translate, [AM; any; any]);
-   (BO._exclamation_box_spawn_contents, [AG BO._sExclamationBoxContents; any])].
+   (math_util._mtxf_rotate_zxy_and_translate, [AM; any; any])].
 Definition ltab : list (ident * nat * list ak) := [
   (math_util._mtxf_identity, 13, [AK KNp]); (BO._save_file_get_flags, 19, []);
   (Ctypesdefs.ident_of_string "save_file_is_cannon_unlocked", 19, []);
@@ -172,7 +171,6 @@ Definition ltab : list (ident * nat * list ak) := [
   (Ctypesdefs.ident_of_string "bhv_cannon_closed_init", 43, []); (BO._create_sound_spawner, 46, [any]);
   (BO._spawn_mist_particles_variable, 9, [any; any; any]);
   (Ctypesdefs.ident_of_string "cannon_door_act_opening", 43, []); (Ctypesdefs.ident_of_string "bhv_cannon_closed_loop", 43, []);
-  (BO._exclamation_box_act_4, 9, []);
   (object_helpers._obj_translate_local, 21, [fr1; NUM 6; NUM 44]);
   (object_helpers._obj_build_transform_from_pos_and_angle, 21, [fr1; any; any]);
   (object_helpers._obj_build_relative_transform, 21, [fr1]);
@@ -181,10 +179,10 @@ Definition ltab : list (ident * nat * list ak) := [
 ]%string%nat.
 Definition ltab_of : atab := map (fun c => let '(g, _, ks) := c in (g, ks)) ltab ++ l_leaves.
 Definition lrft : list ident := [SPAWN; object_helpers._spawn_object; object_helpers._spawn_object_relative].
-Definition l_ent_ok (c : ident * nat * list ak) : bool :=
+Definition l_ent_ok (tab : atab) (c : ident * nat * list ak) : bool :=
   let '(fid, i, ks) := c in
-  match s_body fid i with Some (ce, f) => l_fun bset ce ltab_of lrft (mem_i fid lrft) ks f | None => false end.
-Lemma ltab_ok : forallb l_ent_ok ltab = true.
+  match s_body fid i with Some (ce, f) => l_fun bset ce tab lrft (mem_i fid lrft) ks f | None => false end.
+Lemma ltab_ok : forallb (l_ent_ok ltab_of) ltab = true.
 Proof. vm_compute. reflexivity. Qed.
 
 (* what the walk's frame says nothing about: the allowed globals, the pool,
@@ -838,4 +836,20 @@ Section SOUND.
 
   Theorem l_fun_ok : forall fd ks rf, l_good fd ks rf -> l_sem fd ks rf.
   Proof. intros fd ks rf Hg m vargs t m' vres Hev Hva HI. exact (proj2 (proj2 l_mutual _ _ _ _ _ _ Hev) ks rf Hg Hva HI). Qed.
+  Theorem l_stmt_ok : forall e le m s t le' m' out, exec_stmt function_entry2 G e le m s t le' m' out ->
+    forall ce ss sn sf sb kc lv rf, cext G ce -> l_chk bset ce tab rft ss sn sf sb kc lv rf s = true ->
+      Tm ss sn sf sb kc le -> EI' lv e -> LInv m -> LInv m' /\ LRel m m' /\ Tm ss sn sf sb kc le'.
+  Proof.
+    intros e le m s t le' m' out Hx ce ss sn sf sb kc lv rf Hce Hc T HE HI.
+    destruct (proj2 (proj1 l_mutual _ _ _ _ _ _ _ _ Hx) ce ss sn sf sb kc lv rf Hce Hc T HE HI) as (A & B & C & _). auto.
+  Qed.
 End SOUND.
+
+Lemma a_find_split : forall l (lf : atab) f ks, a_find f (map (fun c : ident * nat * list ak => let '(g, _, ks) := c in (g, ks)) l ++ lf) = Some ks ->
+  (exists i, In (f, i, ks) l) \/ a_find f lf = Some ks.
+Proof.
+  intros l lf f ks. induction l as [| [[g i] k] l IH]; intros H; [ right; exact H | ].
+  unfold a_find in H. cbn [map app find fst] in H. destruct (Pos.eqb g f) eqn:E.
+  - apply Pos.eqb_eq in E. subst g. cbn in H. injection H as <-. left. exists i. left. reflexivity.
+  - destruct (IH H) as [(j & Hj) | Hj]; [ left; exists j; right; exact Hj | right; exact Hj ].
+Qed.
