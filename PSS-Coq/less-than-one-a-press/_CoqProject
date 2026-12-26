@@ -68,4 +68,5 @@ proofs/SignAccess.v
 proofs/NeutralLanding.v
 proofs/RoryApproach.v
 proofs/RoryCosine.v
+proofs/RoryThird.v
 proofs/MainTheorem.v

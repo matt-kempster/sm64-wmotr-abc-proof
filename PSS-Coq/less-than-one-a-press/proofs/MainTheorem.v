@@ -9,7 +9,7 @@ From PSS.Proofs Require Import Mesh FloorWindow Source RailGate AxisSpeed
 From PSS.Proofs Require Import YawCosts YawDynamics.
 From PSS.Proofs Require Import SignAccess.
 From PSS.Proofs Require Import NeutralLanding.
-From PSS.Proofs Require Import RoryApproach.
+From PSS.Proofs Require Import RoryApproach RoryThird.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -173,7 +173,7 @@ Qed.
 End T11Cost.
 
 Theorem pss_speed_boundary :
-  RoryApproach.boundary /\
+  RoryThird.boundary /\ RoryApproach.boundary /\
   T11Cost.boundary /\
   NeutralLanding.boundary /\
   SignAccess.boundary /\
@@ -210,7 +210,7 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
-  split; [exact RoryApproach.checked|].
+  split; [exact RoryThird.checked|]. split; [exact RoryApproach.checked|].
   split; [exact T11Cost.checked|].
   split; [exact neutral_landing_checked|].
   split; [exact sign_access_checked|].
