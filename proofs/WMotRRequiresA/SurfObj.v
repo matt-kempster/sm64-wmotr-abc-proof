@@ -63,7 +63,9 @@ Record lst (m : mem) (n a : Z) : Prop := {
    dynamic node, the new surfaces, the dynamic partition's cells *)
 Definition Fld (n n' a a' : Z) : reg := fun b z =>
   rng bna 0 4 b z \/ rng bsa 0 4 b z \/ rng P (N0 + 8 * n) (8 * (n' - n)) b z
-  \/ (exists k, lo <= k < n /\ rng P (N0 + 8 * k) 4 b z) \/ rng P (S0 + 48 * a) (48 * (a' - a)) b z \/ rng bdp 0 6144 b z.
+  \/ (exists k, lo <= k < n /\ rng P (N0 + 8 * k) 4 b z) \/ rng P (S0 + 48 * a) (48 * (a' - a)) b z
+  (* a head's first word only: never the second (`surface`) *)
+  \/ (b = bdp /\ exists j, 0 <= j < 768 /\ 8 * j <= z < 8 * j + 4).
 Definition srng (a a' : Z) (s : val) : Prop := exists i, a <= i < a' /\ s = Vptr P (Ptrofs.repr (S0 + 48 * i)).
 (* c : the transform's translation, whole units; every new surface's x and z are near it *)
 Record grew (X : reg) (m m' : mem) (n n' a a' : Z) (obj : val) (c : Z -> Z) : Prop := {
@@ -157,7 +159,7 @@ Proof.
   - right; right; left. split; [ reflexivity | lia ].
   - do 3 right; left. exists k. split; [ lia | split; [ reflexivity | lia ] ].
   - do 4 right; left. split; [ reflexivity | lia ].
-  - do 5 right. split; [ reflexivity | lia ].
+  - do 5 right. split; [ reflexivity | exists j; lia ].
 Qed.
 
 (* surface a filled in, then linked *)

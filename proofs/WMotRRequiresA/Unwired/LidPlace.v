@@ -63,6 +63,14 @@ Definition by_n (a t : Z) : Z := if a =? 3 then t else if (a <=? 1) || (a =? 2) 
 Definition bstill (m : mem) (Ob : block) (oo : Z) : Prop :=
   exists f, Mem.load Mint32 m Ob (oo + 140) = Some (Vint f) /\ Int.and f (Int.repr 2582) = Int.zero.
 Definition cl (m : mem) (Ob : block) (z lo hi : Z) : Prop := exists f, Mem.load Mfloat32 m Ob z = Some (Vsingle f) /\ fin lo hi f.
+(* 2026-12-26: a time stop freezes the box: update_objects_during_time_stop
+   runs an object whose oInteractType has a door bit (2, 11) or whose
+   activeFlags has UNIMPORTANT (4) or INITIATED_TIME_STOP (5).  The box's type
+   is 0, then its hitbox's 512 *)
+Definition nodoor (m : mem) (Ob : block) (oo : Z) : Prop :=
+  exists i, Mem.load Mint32 m Ob (oo + 304) = Some (Vint i) /\ Int.and i (Int.repr 2052) = Int.zero.
+Definition calm (m : mem) (Ob : block) (oo : Z) : Prop :=
+  exists g, Mem.load Mint16signed m Ob (oo + 116) = Some (Vint g) /\ Int.and g (Int.repr 48) = Int.zero.
 Record boxs (m : mem) (Ob : block) (oo y : Z) (l : lid) : Prop := {
   bx_ap : l_a l = l_p l;
   bx_a : 0 <= l_a l <= 5;
@@ -72,7 +80,9 @@ Record boxs (m : mem) (Ob : block) (oo y : Z) (l : lid) : Prop := {
   bx_fv : cl m Ob (oo + 184) 0 0;                       (* oForwardVel *)
   bx_y : cl m Ob (oo + 164) (y - 8 * by_n (l_a l) (l_t l)) (y + 30 * by_n (l_a l) (l_t l));
   bx_hy : l_off l = 32 -> cl m Ob (oo + 360) y y;       (* oHomeY, set by the script *)
-  bx_3 : l_a l = 3 -> l_t l <= 7 /\ cl m Ob (oo + 176) 0 30 /\ cl m Ob (oo + 228) (-8) 0 }. (* oVelY, oGravity *)
+  bx_3 : l_a l = 3 -> l_t l <= 7 /\ cl m Ob (oo + 176) 0 30 /\ cl m Ob (oo + 228) (-8) 0; (* oVelY, oGravity *)
+  bx_it : nodoor m Ob oo;
+  bx_af : calm m Ob oo }.
 Definition box_at_home (m : mem) (Ob : block) (k : Z) : Prop :=
   exists x y z l, In (x, y, z) OW.box_xyz /\ rd_lid m Ob k = Some l
     /\ placed m Ob (k * OW.OSZ) (boxW x z) /\ (l_a l = 2 -> l_t l <> 0 -> scales Ob (k * OW.OSZ) m 2) /\ boxs m Ob (k * OW.OSZ) y l.
@@ -211,9 +221,23 @@ Proof.
   intros m Ob oo H. unfold bstillb in H. rewrite CM.load_eq in H. destruct (Mem.load _ _ _ _) as [[| f | | | | ]|] eqn:L; try discriminate H.
   exists f. split; [ exact L | exact (Int.same_if_eq _ _ H) ].
 Qed.
+Definition nodoorb (m : mem) (Ob : block) (oo : Z) : bool :=
+  match CM.load Mint32 m Ob (oo + 304) with Some (Vint i) => Int.eq (Int.and i (Int.repr 2052)) Int.zero | _ => false end.
+Lemma nodoorb_ok : forall m Ob oo, nodoorb m Ob oo = true -> nodoor m Ob oo.
+Proof.
+  intros m Ob oo H. unfold nodoorb in H. rewrite CM.load_eq in H. destruct (Mem.load _ _ _ _) as [[| f | | | | ]|] eqn:L; try discriminate H.
+  exists f. split; [ exact L | exact (Int.same_if_eq _ _ H) ].
+Qed.
+Definition calmb (m : mem) (Ob : block) (oo : Z) : bool :=
+  match CM.load Mint16signed m Ob (oo + 116) with Some (Vint g) => Int.eq (Int.and g (Int.repr 48)) Int.zero | _ => false end.
+Lemma calmb_ok : forall m Ob oo, calmb m Ob oo = true -> calm m Ob oo.
+Proof.
+  intros m Ob oo H. unfold calmb in H. rewrite CM.load_eq in H. destruct (Mem.load _ _ _ _) as [[| f | | | | ]|] eqn:L; try discriminate H.
+  exists f. split; [ exact L | exact (Int.same_if_eq _ _ H) ].
+Qed.
 Definition boxsb (m : mem) (Ob : block) (oo y : Z) (l : lid) : bool :=
   let n := by_n (l_a l) (l_t l) in
-  ((l_a l =? l_p l)
+  nodoorb m Ob oo && calmb m Ob oo && ((l_a l =? l_p l)
    && ((0 <=? l_a l)
    && ((l_a l <=? 5)
    && ((0 <=? l_t l)
@@ -226,6 +250,7 @@ Definition boxsb (m : mem) (Ob : block) (oo y : Z) (l : lid) : bool :=
 Lemma boxsb_ok : forall m Ob oo y l, boxsb m Ob oo y l = true -> boxs m Ob oo y l.
 Proof.
   intros m Ob oo y l H. unfold boxsb in H. cbv zeta in H.
+  apply andb_prop in H as (Hf & H). apply andb_prop in Hf as (Hi & Hg).
   apply andb_prop in H as (H1 & H). apply andb_prop in H as (H2 & H). apply andb_prop in H as (H3 & H). apply andb_prop in H as (H4 & H).
   apply andb_prop in H as (H5 & H). apply andb_prop in H as (H6 & H). apply andb_prop in H as (H7 & H). apply andb_prop in H as (H8 & H).
   apply andb_prop in H as (H9 & H). apply Z.eqb_eq in H1. apply Z.leb_le in H2, H3, H4.
@@ -240,6 +265,8 @@ Proof.
   - intros E. rewrite E in H9. exact (posfb_ok _ _ _ _ _ H9).
   - intros E. rewrite E in H. change (negb (3 =? 3)) with false in H. cbn [orb] in H. apply andb_prop in H as (H & V2). apply andb_prop in H as (T & V1).
     split; [ apply Z.leb_le; exact T | split; [ exact (posfb_ok _ _ _ _ _ V1) | exact (posfb_ok _ _ _ _ _ V2) ] ].
+  - exact (nodoorb_ok _ _ _ Hi).
+  - exact (calmb_ok _ _ _ Hg).
 Qed.
 Definition box_b (m : mem) (Ob : block) (k : Z) : bool :=
   match rd_lid m Ob k with

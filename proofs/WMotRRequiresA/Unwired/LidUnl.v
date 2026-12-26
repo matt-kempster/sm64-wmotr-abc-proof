@@ -32,7 +32,8 @@ Module SO := spawn_object.
 
 (* 2026-12-26: and the globals H's view reads, and the camera's cutscene byte *)
 Definition vw_ids : list ident := [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; save_file._gSaveBuffer; camera._gCamera;
-  camera._gCutsceneTimer; camera._sCutsceneShot; camera._sObjectCutscene; camera._gRecentCutscene; platform_displacement._gMarioPlatform; level_update._gMarioStates].
+  camera._gCutsceneTimer; camera._sCutsceneShot; camera._sObjectCutscene; camera._gRecentCutscene; platform_displacement._gMarioPlatform; level_update._gMarioStates;
+  surface_load._sSurfacePool].
 Definition fk_ids : list ident := OLP._gMarioObject :: surface_load._sSurfaceNodePool :: part_ids ++ vw_ids.
 
 (* ---- 1. the cells ---- *)

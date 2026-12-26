@@ -10,13 +10,14 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
+From SM64.Proofs Require SymbolicLinking.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
 From SM64.Proofs.WMotRRequiresA Require FpuFloor FpuValue WMotRLevel.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts SurfTov SurfRead SurfObj SurfLocm.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView BoxUpd BoxAct2.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidMove LidSurf LidUpd.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidMove LidSurf SurfMore LidUpd.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module LP := LidPlace.
@@ -60,11 +61,12 @@ Lemma bHoo : 0 <= oo /\ oo + 608 <= 4294967295. Proof. exact (slot_num k0 Hk0). 
 
 (* the surface lists: well formed; outside a time stop also the sine table
    and room for the box's twelve triangles *)
-Definition BLD (m : mem) : Prop := pool_lay no so /\ exists lo n a, 0 <= lo <= n /\ n <= NP_CAP /\ 0 <= a <= SP_CAP
+Definition BLD (m : mem) : Prop := pool_lay no so /\ exists lo n a, 2908 <= lo <= n /\ n <= NP_CAP /\ 0 <= a <= SP_CAP
   /\ lst G PB no so bnp bsp bna bsa bdp lo m n a /\ (tsa G m = false -> sine_ok G m /\ n + 48 <= NP_CAP /\ a + 12 <= SP_CAP).
 (* after it *)
-Definition BLS (m : mem) : Prop := exists lo n a, 0 <= lo <= n /\ n <= NP_CAP /\ 0 <= a <= SP_CAP /\ lst G PB no so bnp bsp bna bsa bdp lo m n a.
-Definition SDb (m m' : mem) : Prop := (ds G m -> ds G m') /\ forall k, 0 <= k < NSLOT -> k <> k0 -> off_box G pool m k -> off_box G pool m' k.
+Definition BLS (m : mem) : Prop := exists lo n a, 2908 <= lo <= n /\ n <= NP_CAP /\ 0 <= a <= SP_CAP /\ lst G PB no so bnp bsp bna bsa bdp lo m n a.
+Definition SDb (m m' : mem) : Prop := (ds G m -> ds G m') /\ (forall k, 0 <= k < NSLOT -> k <> k0 -> off_box G pool m k -> off_box G pool m' k)
+  /\ SurfMore.SM G (slot_v pool k0) m m'.
 (* what the load writes *)
 Definition Pld (d : Z) : Prop := 2 <= d < 4 \/ 80 <= d < 84 \/ 412 <= d < 416 \/ 540 <= d < 604.
 Definition Wld : reg := fun b z => Rg pool oo Pld b z \/ b = PB \/ b = bna \/ b = bsa \/ b = bdp.
@@ -74,15 +76,16 @@ Proof.
   assert (N : forallb (fun g => negb (Pos.eqb OLP._gObjectPool g)) ldr = true) by (vm_compute; reflexivity).
   rewrite forallb_forall in N. pose proof (N g Ig) as Q. cbv beta in Q. rewrite <- (Genv.genv_vars_inj G _ _ Sg Hp), Pos.eqb_refl in Q. discriminate Q.
 Qed.
-Lemma ld_rg : forall P m m' lo n a, pool_lay no so -> 0 <= lo <= n -> n <= NP_CAP -> 0 <= a <= SP_CAP -> fr (Rg pool oo P) m m' ->
+Lemma ld_rg : forall P m m' lo n a, pool_lay no so -> 2908 <= lo <= n -> n <= NP_CAP -> 0 <= a <= SP_CAP -> fr (Rg pool oo P) m m' ->
   lst G PB no so bnp bsp bna bsa bdp lo m n a -> lst G PB no so bnp bsp bna bsa bdp lo m' n a /\ SDb m m'.
 Proof.
   intros P m m' lo n a LY B1 B2 B3 R L. unfold NP_CAP, SP_CAP in *.
   destruct (LidSurf.quiet_sd G PB no so LY bnp bsp bna bsa bdp Sna Ssa Sdp Gl lo Snp Ssp _ m m' n a ltac:(lia) B3 (rg_ap P) L R) as (L' & Q1 & Q2).
-  split; [ exact L' | split; [ exact Q1 | intros k _ _; exact (Q2 pool k) ] ].
+  split; [ exact L' | split; [ exact Q1 | split; [ intros k _ _; exact (Q2 pool k) | ] ] ].
+  exact (SurfMore.quiet_sm G PB no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp Gl lo ltac:(lia) _ m m' n a ltac:(lia) B3 (rg_ap P) L R _).
 Qed.
 Lemma sd_t : forall a b c, SDb a b -> SDb b c -> SDb a c.
-Proof. intros a b c (A1 & A2) (B1 & B2). split; [ auto | ]. intros k Hk N O. exact (B2 k Hk N (A2 k Hk N O)). Qed.
+Proof. intros a b c (A1 & A2 & A3) (B1 & B2 & B3). split; [ auto | split; [ | exact (SurfMore.sm_t _ _ _ _ _ A3 B3) ] ]. intros k Hk N O. exact (B2 k Hk N (A2 k Hk N O)). Qed.
 Lemma tsa_rg : forall P m m', (forall g b, Genv.find_symbol G g = Some b -> Mem.valid_block m b) -> fr (Rg pool oo P) m m' -> tsa G m' = tsa G m.
 Proof.
   intros P m m' GV R. unfold tsa. destruct (Genv.find_symbol G surface_load._gTimeStopState) as [bt|] eqn:St; [ | reflexivity ].
@@ -151,7 +154,7 @@ Proof.
         -- left. exact (proj2 (proj2 (proj2 Wc0))).
       * right. destruct Bu as (tb & to & Tb & Mt). exists tb, to, c. exact (conj Tb (conj Wc Mt)).
     + exists lo, n', a'. split; [ lia | split; [ unfold NP_CAP; lia | split; [ unfold SP_CAP; lia | exact (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr) ] ] ].
-    + assert (Rc : -20000 <= c 0 <= 20000 /\ -20000 <= c 2 <= 20000 /\ 1 <= c 3 <= 2) by lia. split.
+    + assert (Rc : -20000 <= c 0 <= 20000 /\ -20000 <= c 2 <= 20000 /\ 1 <= c 3 <= 2) by lia. split; [ | split ].
       * exact (LidSurf.box_ds G PB no so bnp bsp bna bsa bdp lo LY Sna Ssa Sdp Gl (Sl pool oo) m m1 n n' a a' _ c NX ltac:(lia) ltac:(lia) Rc Ls Gr x y z I9 W0 W2 W3).
       * (* the new surfaces are the box's, not slot k's *)
         intros k Hk Nk. unfold off_box.
@@ -164,6 +167,8 @@ Proof.
            { pose proof (lay no so LY) as Hl. rewrite Ptrofs.add_unsigned, !Ptrofs.unsigned_repr; try reflexivity; change Ptrofs.max_unsigned with 4294967295;
                rewrite ?Ptrofs.unsigned_repr; try (change Ptrofs.max_unsigned with 4294967295); lia. }
            rewrite Ea, Lo in E. apply Nk. symmetry. apply (slot_v_inj pool k0 k Hk0 Hk). unfold slot_v in *. congruence.
+      * refine (SurfMore.grew_sm G PB no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp Gl lo ltac:(lia) (Sl pool oo) m m1 n n' a a' _ c _ (conj _ _) (conj _ _) Ls Gr); [ | lia .. ].
+        intros b i Q. apply (rg_ap (fun _ => True) b i). split; [ | exact I ]. destruct Q as [[(Q & _) | (Q & _)] | [(Q & _) | (Q & _)]]; exact Q.
 Qed.
 
 (* ---- action 2, whole ---- *)
@@ -173,18 +178,18 @@ Definition Wa2 : reg := fun b z => Rg pool oo Pa2 b z \/ b = PB \/ b = bna \/ b 
 Theorem act2_run : forall x y z m t0 m1 vr t, In (x, y, z) box_xyz -> 0 <= t <= Int.max_signed ->
   mesh_ok G BOXM BOXL m -> (forall g b, Genv.find_symbol G g = Some b -> Mem.valid_block m b) ->
   Mem.load Mint32 m pool (oo + 536) = Some (Vptr BB (Ptrofs.repr 0)) ->
-  BLD m -> LP.placed m pool oo (LP.boxW x z) -> scales pool oo m 2 -> (exists lo hi, at_box m 2 t y lo hi /\ (t <> 0 -> lo = y /\ hi = y)) ->
+  BLD m -> LP.placed m pool oo (LP.boxW x z) -> scales pool oo m 2 -> (exists lo hi, at_box m 2 t y lo hi /\ (t <> 0 -> lo = y /\ hi = y)) -> hbx G pool m ->
   eval_funcall function_entry2 G m (Internal BA.f_exclamation_box_act_2) [] t0 m1 vr ->
   exists a', at_box m1 a' t y y y /\ (a' = 2 \/ a' = 3 /\ LP.cl m1 pool (oo + 176) 0 30 /\ LP.cl m1 pool (oo + 228) (-8) 0)
     /\ LP.placed m1 pool oo (LP.boxW x z) /\ scales pool oo m1 2 /\ fr Wa2 m m1 /\ BLS m1 /\ SDb m m1.
 Proof.
-  intros x y z m t0 m1 vr t I9 Ht Mm GV M LD PL SC (lo & hi & J & Ey) Ev.
+  intros x y z m t0 m1 vr t I9 Ht Mm GV M LD PL SC (lo & hi & J & Ey) HB Ev.
   assert (Nco : bco <> pool) by (ne Hco Hp).
   assert (Oh : forall id f, (prog_defmap object_helpers.prog) ! id = Some (Gfun (Internal f)) -> is_fn G id f)
     by (intros id f D; exact (is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) D)).
   destruct (act2_pre G (Hcs lp H12) pool bco oo Hco bHoo Nco ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
-    ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
-    m t0 m1 vr t y lo hi Ht J Ev) as (mm & a' & (b & fd & t1 & vr1 & Sb & Fb & Run) & F & Jm & Ha).
+    ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) (fun id co Hc => SymbolicLinking.linkorder_comp_env_extends lp object_helpers.prog id co (linked12_LO_object_helpers lp H12) Hc) ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
+    m t0 m1 vr t y lo hi Ht J HB Ev) as (mm & a' & (b & fd & t1 & vr1 & Sb & Fb & Run) & F & Jm & Ha).
   assert (Jm' : at_box mm a' t y y y).
   { destruct (Z.eqb_spec t 0) as [E | N]; [ exact Jm | destruct (Ey N) as (-> & ->); exact Jm ]. }
   clear Jm Ey J. rewrite (LU.sl_fn lp H12 _ _ LU.dm_ld b fd Sb Fb) in Run.
@@ -210,13 +215,14 @@ Proof.
   assert (Kc1 : forall a lo0 hi0, 88 <= a -> a + 4 <= 400 -> LP.cl mm pool (oo + a) lo0 hi0 -> LP.cl m1 pool (oo + a) lo0 hi0)
     by (intros a lo0 hi0 A1 A2; apply (LU.cl_kd _ mm m1 _ _ _ K); unfold Pld; intros; lia).
   exists a'. split; [ | split; [ | split; [ exact P1 | split; [ | split; [ | split; [ exact BS1 | exact (sd_t _ _ _ D1 D2) ] ] ] ] ] ].
-  - destruct Jm' as [J1 J2 J3 J4 J5 J6]. constructor.
+  - destruct Jm' as [J1 J2 J3 J4 J5 J6 J7]. constructor.
     + apply (fr_keep _ _ _ _ _ _ _ FW J1). intros i _ [(E & _) | [E | [E | [E | E]]]]; [ exact (Nco E) | exact (Gl _ _ Hco E) | revert E; ne Hco Sna | revert E; ne Hco Ssa | revert E; ne Hco Sdp ].
     + apply (K Mint32 332 _); [ cbn [size_chunk]; unfold Pld; intros; lia | exact J2 ].
     + apply (K Mint32 340 _); [ cbn [size_chunk]; unfold Pld; intros; lia | exact J3 ].
     + exact (LU.bst_kd _ mm m1 K ltac:(unfold Pld; intros; lia) J4).
     + apply (Kc1 164); [ lia | lia | exact J5 ].
     + apply (Kc1 360); [ lia | lia | exact J6 ].
+    + exact (LU.nd_kd _ mm m1 K ltac:(unfold Pld; intros; lia) J7).
   - destruct Ha as [E | (E & V & Gv)]; [ left; exact E | right ]. split; [ exact E | split; [ apply (Kc1 176); [ lia | lia | exact V ] | apply (Kc1 228); [ lia | lia | exact Gv ] ] ].
   - apply (LU.scl_kd _ mm m1 _ K); [ unfold Pld; intros; lia | ]. exact (LU.scl_kd _ m mm _ K2 ltac:(unfold P2, Ph, Pvs; intros; lia) SC).
   - eapply fr_trans; [ refine (fr_impl _ _ _ _ _ F) | refine (fr_impl _ _ _ _ _ FW) ]; intros b0 i _ Q.

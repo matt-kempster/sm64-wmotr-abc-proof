@@ -27,7 +27,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing Tabs ObjMake RenderAnim
 From SM64.Proofs.WMotRRequiresA Require Import TabDef LinkWalk LinkBox.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import SpawnWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require BoxSpawn LidReal.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold LidView LidPlace LidUpd LidSurf OtherKeep.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold LidView LidPlace LidUpd LidSurf OtherKeep SurfMore.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module RA := RenderAnim.
@@ -568,12 +568,13 @@ Section KEEP.
   Hypothesis Ssa : Genv.find_symbol G surface_load._gSurfacesAllocated = Some bsa.
   Hypothesis Sdp : Genv.find_symbol G surface_load._gDynamicSurfacePartition = Some bdp.
   Hypothesis LY : OW.pool_lay no so.
-  Theorem keep_sd : forall W m1 m2 n a, WR (Mem.nextblock m1) W m1 m2 -> lo <= n <= 7000 -> 0 <= a <= 2300 ->
+  Theorem keep_sd : forall W m1 m2 n a, 2908 <= lo -> WR (Mem.nextblock m1) W m1 m2 -> lo <= n <= 7000 -> 0 <= a <= 2300 ->
     SurfObj.lst G PB no so bnp bsp bna bsa bdp lo m1 n a -> SurfObj.lst G PB no so bnp bsp bna bsa bdp lo m2 n a /\ OtherKeep.SDk lp pool k0 m1 m2.
   Proof.
-    intros W m1 m2 n a R B1 B2 L.
+    intros W m1 m2 n a B0 R B1 B2 L.
     destruct (LidSurf.quiet_sd G PB no so LY bnp bsp bna bsa bdp Sna Ssa Sdp Gl lo Snp Ssp _ m1 m2 n a B1 B2 fsk_apart L (wrel_fr W m1 m2 R)) as (L' & Q1 & Q2).
-    split; [ exact L' | split; [ exact Q1 | intros k _ _; exact (Q2 pool k) ] ].
+    split; [ exact L' | split; [ exact Q1 | split; [ intros k _ _; exact (Q2 pool k) | ] ] ].
+    exact (SurfMore.quiet_sm G PB no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp Gl lo B0 _ m1 m2 n a B1 B2 fsk_apart L (wrel_fr W m1 m2 R) _).
   Qed.
 
   (* ANY SPAWNING NATIVE OF THE TABLE KEEPS H *)
@@ -581,19 +582,19 @@ Section KEEP.
   Hypothesis Hmo : Genv.find_symbol G OLP._gMarioObject = Some gmo.
   Theorem spawn_hold : forall f b fd t m' vr n a, a_find f (tof ltab) = Some [] -> Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
     eval_funcall function_entry2 G m fd [] t m' vr -> SpW m ->
-    lo <= n <= 7000 -> 0 <= a <= 2300 -> SurfObj.lst G PB no so bnp bsp bna bsa bdp lo m n a ->
+    2908 <= lo -> lo <= n <= 7000 -> 0 <= a <= 2300 -> SurfObj.lst G PB no so bnp bsp bna bsa bdp lo m n a ->
     (forall j, In j (nth 9 rs []) \/ In j (nth 4 rs []) -> exists b o, Mem.load Mint32 m pool (j * OW.OSZ + OW.O_CMD) = Some (Vptr b o)) ->
     (exists b o, Mem.load Mint32 m pool (oo + OW.O_CMD) = Some (Vptr b o)) ->
     (exists km, In km (nth 0 rs []) /\ km <> k0 /\ Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool km)) ->
     (forall b o, LidHold.gl G m Mint32 camera._gCamera 0 = Some (Vptr b o) -> ~ LsContract.gblk G LidView.NBL b /\ b <> PB) ->
     OW.runs G pool m k0 OW.LIDS = false -> OW.runs G pool m k0 LidHold.BUDS = false -> OW.runs G pool m k0 OW.BOXS = false ->
-    SpW m' /\ (LidPlace.holdp G m -> LidPlace.holdp G m').
+    SpW m' /\ OtherKeep.Hk lp pool la PB rs k0 m m' /\ OtherKeep.SDk lp pool k0 m m' /\ (LidPlace.holdp G m -> LidPlace.holdp G m').
   Proof.
-    intros f b fd t m' vr n a Hf0 Sf Ff Ev P B1 B2 L Vc (bs & o & Lc) Vm Vk N1 N2 N3.
+    intros f b fd t m' vr n a Hf0 Sf Ff Ev P B0 B1 B2 L Vc (bs & o & Lc) Vm Vk N1 N2 N3.
     destruct (w_tab_sem lp H12 Hsq pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) trk _ _ trk0 f [] Hf0 b fd Sf Ff m [] t m' vr Ev (Forall2_nil _) (proj2 P))
       as (I' & R & _).
-    split; [ exact (spw_back m' _ I' (proj1 P)) | ].
-    refine (OtherKeep.hold_same lp pool la gmo PB Hp Hl Hmo Gl rs k0 m Vr Vc Vm Vk N1 N2 m' (keep_hk [] m m' P I' R) _ (proj2 (keep_sd [] m m' n a R B1 B2 L)) _).
+    split; [ exact (spw_back m' _ I' (proj1 P)) | split; [ exact (keep_hk [] m m' P I' R) | split; [ exact (proj2 (keep_sd [] m m' n a B0 R B1 B2 L)) | ] ] ].
+    refine (OtherKeep.hold_same lp pool la gmo PB Hp Hl Hmo Gl rs k0 m Vr Vc Vm Vk N1 N2 m' (keep_hk [] m m' P I' R) _ (proj2 (keep_sd [] m m' n a B0 R B1 B2 L)) _).
     - exists bs, o, o. split; [ exact Lc | exact (keep_scr [] m m' _ P R Lc) ].
     - intros _ E. congruence.
   Qed.

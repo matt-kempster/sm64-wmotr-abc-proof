@@ -20,7 +20,7 @@ From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing.
 From SM64.Proofs.WMotRRequiresA Require UnloadObj LsContract ObjLoop.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd SurfMore.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Open Scope opt_scope.
@@ -201,7 +201,8 @@ Proof.
 Qed.
 
 (* the surface half of a step that adds none, or only k0's own *)
-Definition SDk (m1 m2 : mem) : Prop := (ds G m1 -> ds G m2) /\ forall k, 0 <= k < NSLOT -> k <> k0 -> off_box G pool m1 k -> off_box G pool m2 k.
+Definition SDk (m1 m2 : mem) : Prop := (ds G m1 -> ds G m2) /\ (forall k, 0 <= k < NSLOT -> k <> k0 -> off_box G pool m1 k -> off_box G pool m2 k)
+  /\ SurfMore.SM G (slot_v pool k0) m1 m2.
 Lemma lid_kd : forall m' j, KD j LU.Dk m m' -> LP.lid_at_home m pool j -> LP.lid_at_home m' pool j.
 Proof.
   intros m' j KJ (x & y & z & l1 & I & Rl & PL & (SC & ST) & PG).
@@ -223,7 +224,7 @@ Theorem hold_same : forall m', Hk m m' -> same_scr m' -> SDk m m' ->
   (In k0 (nth 9 rs []) -> runs G pool m k0 BOXS = true -> LP.box_at_home m pool k0 -> LP.box_at_home m' pool k0) ->
   LP.holdp G m -> LP.holdp G m'.
 Proof.
-  intros m' K S (D' & O') BK ((D & v & p1 & Rv & Sp1 & Hv & U1) & (p2 & la2 & lk & bk & Sp2 & Sl2 & RL & RB & HL & HB)).
+  intros m' K S (D' & O' & _) BK ((D & v & p1 & Rv & Sp1 & Hv & U1) & (p2 & la2 & lk & bk & Sp2 & Sl2 & RL & RB & HL & HB)).
   rewrite Hp in Sp1, Sp2. injection Sp1 as <-. injection Sp2 as <-. rewrite Hl in Sl2. injection Sl2 as <-. split.
   - split; [ exact (D' D) | exists v, pool ]. split; [ exact (view_same m' v K S Rv) | split; [ exact Hp | split; [ exact Hv | ] ] ].
     intros l I2 Un Hd. destruct (view_lid v l Rv I2) as (B & N). exact (O' _ B N (U1 l I2 Un Hd)).
