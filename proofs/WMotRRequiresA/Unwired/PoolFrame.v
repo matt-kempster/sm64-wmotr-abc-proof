@@ -76,7 +76,7 @@ Definition fa_b (ge : genv) (m : mem) : bool :=
          | Some (Vptr b o), Some (Vptr b' o') => Pos.eqb b b' && Ptrofs.eq o o'
          | _, _ => false end
   | _, _, _ => false end.
-Lemma fa_b_sound : forall ge m bm, Genv.find_symbol ge level_update._gMarioStates = Some bm -> fa_b ge m = true ->
+Lemma fa_b_sound : forall (ge : genv) m bm, Genv.find_symbol ge level_update._gMarioStates = Some bm -> fa_b ge m = true ->
   floor_slot ge bm m /\ area_cur ge bm m.
 Proof.
   intros ge m bm Sb H. unfold fa_b in H. rewrite Sb in H.
