@@ -25,7 +25,10 @@ and the open native sites that read a writable table):
 - `TabsSine.v`: the surface loader's sine fact from `TABS` (`TabDef.v` and `Tabs.v` are on the spine).
 - `TabsStart.v`: `TABS` at the real start state and after the one real frame.
 - `SqFrame.v`: `sq_data` and the camera's clauses after the one real frame.
-- `PoolData.v`: the clause `pool_data` (listed surface nodes and surfaces are pool slots) and its keepers; approved as a
+- `PoolData.v`: the clause `pool_w` (listed surface nodes and surfaces, and `m->floor`, are pool slots; `m->area` is
+  `gCurrentArea`) and its keepers; `pool_data`, its first part, approved as a
   third conjunct of `FfWorld.world_data`, for `act_first_person` and `sta_cancel_row`, not threaded yet.
 - `PoolOff.v`: the pools' pointer cells are off the regions of `ffw` (for the threading).
 - `PoolFrame.v`: `pool_data` from `obj_w`, at the real start and after the first frame, and what it gives against the Camera.
+- `CamFootRo.v`: `CamFootSound`'s walk with read-only pins (a copy of its induction; the specs are its own).
+- `ScmFoot.v`: `scm_foot`, what any linked run of `set_camera_mode` may change: 37 globals and 48 Camera bytes.
