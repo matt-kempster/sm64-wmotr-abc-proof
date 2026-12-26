@@ -2,6 +2,8 @@
 (* BoxSpawn.v -- the exclamation box's two spawning actions, cut at their    *)
 (* spawns.                                                                   *)
 (*   hid_run, del_run   the callees that write only the box's own slot       *)
+(*   star_run   exclamation_box_spawn_contents' store for a star: raw 1 |= *)
+(*              1 << 14, a bit that does not move the box                    *)
 (*   act1_run   intangible; at timer 0 one spawn_object and a model; then    *)
 (*              perhaps action 2 and a model                                 *)
 (*   act4_run   the four spawning calls (contents, mist, triangles, sound),  *)
@@ -16,9 +18,20 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require behavior_actions object_helpers save_file behavior_data.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts SurfTov SurfRead.
+From SM64.Proofs.WMotRRequiresA Require LinkBox.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlace LidStep LidMove BoxUpd BoxAct2.
 Import ListNotations.
 Local Open Scope Z_scope.
+
+(* the star's branch of exclamation_box_spawn_contents *)
+Notation OB1 := (tptr (Tstruct BA._Object noattr)).
+Notation RAW1 t := (Ederef (Ebinop Oadd (Efield (Efield (Ederef (Etempvar t OB1) (Tstruct BA._Object noattr)) BA._rawData (Tunion BA.__764 noattr))
+  BA._asU32 (tarray tuint 80)) (Econst_int (Int.repr 1) tint) (tptr tuint)) tuint).
+Definition STB : statement := Ssequence (Sset BA._t'4 (Evar BA._gCurrentObject OB1)) (Ssequence (Sset BA._t'5 (Evar BA._gCurrentObject OB1))
+  (Ssequence (Sset BA._t'6 (RAW1 BA._t'5))
+    (Sassign (RAW1 BA._t'4) (Ebinop Oor (Etempvar BA._t'6 tuint) (Ebinop Oshl (Econst_int (Int.repr 1) tint) (Econst_int (Int.repr 14) tint) tint) tuint)))).
+Lemma stb_eq : STB = LinkBox.then_s (LinkBox.snd_s (LinkBox.fst_s (LinkBox.snd_s (LinkBox.snd_s (LinkBox.snd_s (LinkBox.snd_s (LinkBox.snd_s LinkBox.BR))))))).
+Proof. reflexivity. Qed.
 
 Section B.
 Variable ge : genv.
@@ -37,6 +50,21 @@ Proof. intros m t m' vr Lc H. pose proof (fr_refl (RG Pvs) m) as F. fstart OH.f_
 Theorem del_run : forall m t m' vr, eval_funcall function_entry2 ge m (Internal OH.f_obj_mark_for_deletion) [Vptr Ob (Ptrofs.repr oo)] t m' vr ->
   fr (RG Pdl) m m' /\ exists g, Mem.load Mint16signed m' Ob (oo + 116) = Some (Vint g).
 Proof. intros m t m' vr H. pose proof (fr_refl (RG Pdl) m) as F. fstart OH.f_obj_mark_for_deletion. g2. all: unfold Post; evs; split; [ assumption | eexists; kept ]. Qed.
+
+Theorem star_run : forall m le t le' m' out, cur m -> exec_stmt function_entry2 ge empty_env le m STB t le' m' out ->
+  exists v, Mem.store Mint32 m Ob (oo + 140) v = Some m' /\ forall f, Mem.load Mint32 m Ob (oo + 140) = Some (Vint f) -> v = Vint (Int.or f (Int.shl (Int.repr 1) (Int.repr 14))).
+Proof.
+  intros m le t le' m' out Lc H. assert (Sco' : Genv.find_symbol ge BA._gCurrentObject = Some bco) by exact Sco.
+  assert (W : wp ge empty_env STB (fun _ _ m2 => exists v, Mem.store Mint32 m Ob (oo + 140) v = Some m2 /\
+    forall f, Mem.load Mint32 m Ob (oo + 140) = Some (Vint f) -> v = Vint (Int.or f (Int.shl (Int.repr 1) (Int.repr 14)))) [] m).
+  { unfold STB. g3. intros v E. ofs E. replace (oo + 136 + 0 + 4 * 1) with (oo + 140) in E by lia.
+    assert (Fin : forall w m2, Mem.store Mint32 m Ob (oo + 140) w = Some m2 -> (forall f, v = Vint f -> w = Vint (Int.or f (Int.shl (Int.repr 1) (Int.repr 14)))) ->
+      exists v0, Mem.store Mint32 m Ob (oo + 140) v0 = Some m2 /\ forall f, Mem.load Mint32 m Ob (oo + 140) = Some (Vint f) -> v0 = Vint (Int.or f (Int.shl (Int.repr 1) (Int.repr 14)))).
+    { intros w m2 S0 X. exists w. split; [ exact S0 | intros f L; apply X; congruence ]. }
+    destruct v; repeat (first [ stp | progress (unfold vK at 1; evs) | gl | orr | (split; [ reflexivity | ]) | progress anyv ]; rewrite ?add_repr; cbn [Z.add]; evs).
+    all: intros mx Sx; ofs Sx; replace (oo + 136 + 0 + 4 * 1) with (oo + 140) in Sx by lia; apply (Fin _ _ Sx); intros g0 Ef; first [ discriminate Ef | injection Ef as <-; reflexivity ]. }
+  destruct (W le t le' m' out) as (_ & _ & Q); [ intros x v E; discriminate E | exact H | exact Q ].
+Qed.
 
 Hypothesis Fitn : is_fn ge OH._cur_obj_become_intangible OH.f_cur_obj_become_intangible.
 Hypothesis Fhid : is_fn ge OH._cur_obj_hide OH.f_cur_obj_hide.
