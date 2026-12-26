@@ -49,6 +49,7 @@ int trial(M &m,float target,int loud=0){
     } while(m.s<target && i<3200);
     return i;
 }
+#ifndef PSS_RORY_STRIP_LIBRARY
 int main(){
     init();
     // Test only the first quarter of 547, starting at the end of sample 546.
@@ -128,3 +129,4 @@ int main(){
         }
     }
 }
+#endif

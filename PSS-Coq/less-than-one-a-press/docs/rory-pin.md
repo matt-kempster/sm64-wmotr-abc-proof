@@ -63,6 +63,8 @@ Two adjacent single-precision inputs show the sensitivity of the third braking u
 
 This is a local boundary. A prepared +200 start at the original yaw stays in braking through +260.704 and falls out one update later. Changing the approach to (1950.092, −1895.611, −2315.490) and yaw −24528 lets **+283** reach +315.178 after 255 braking updates. I have no pickup from that setup. Holding the original +295.8 line without B reaches **+401.168793** on braking update 835 and falls off at +401.294983 on 836. No pickup was verified from that late departure. None of these checks is a global minimum or maximum proof.
 
+**[A slow start at the pin](../instrumentation/fast-reset/rory-archive/README.md)** can stay much longer than the +71.4 controller approach suggests. With position, braking and yaw −24544 supplied, +46.900002 reached +282.513031 after 1,867 updates in JP. Mario fell off one update later. In the separate calculator grid, +281.9 was the lowest sampled start to reach +315.1 at this position. No controller approach to either prepared start or pickup from them was established.
+
 ## How Rory gets the star
 
 The raw state gives X 1998.169678, Y −1895.657471, Z −2315.461914, speed +295.799988 and facing −24075. Its cached floor height is −4075.867188, while the static terrain query gives 1541 at −1895.611328, only 0.046143 above Mario. The first native observation, sample 0, is already one movement update later. This is why the recorded 153 centered C-up inputs correspond to 154 braking updates from the edited pose.
