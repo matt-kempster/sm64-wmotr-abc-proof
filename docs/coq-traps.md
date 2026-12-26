@@ -33,6 +33,8 @@ The one rule: tactics and the kernel must never reduce them.
 
 ## Stores, environments, conversion
 
+- A bare `discriminate` (or `eassumption`) with a `Mem.store .. = Some m1` hypothesis can evaluate it and
+  hang: name the hypothesis (`intros X; discriminate X`).
 - `repeat rewrite PTree.gso` under an evar hangs: use a counted `do N`.
 - `ltac:(vm_compute; reflexivity)` as a term whose type still holds an unresolved evar runs out of
   memory: `assert` the fact first, with the statement read off the hypothesis (`MpiBreak`'s `vkchk`).

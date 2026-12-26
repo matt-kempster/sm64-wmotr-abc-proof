@@ -991,7 +991,10 @@ Section STEP.
     let E1 := fresh "E1" in intros E1;
     refine (OF.f1_keep lp _ _ _ _ _ _ _ _ _ (proj1 (proj2 HG)) Hst HQ Hw _ E1 S _ _);
     [ rewrite Ho; unfold OF.F1OPS; cbn [In]; repeat (first [ left; reflexivity | right ]) | cbn [size_chunk]; lia
-    | rewrite Ho; first [ discriminate | intros _; split; [ reflexivity | eexists; split; [ eassumption | reflexivity ] ] ] ].
+    | rewrite Ho; first [ let X := fresh in intros X; discriminate X |
+        (* no bare discriminate / eassumption: they evaluate the Mem.store hypothesis and hang *)
+        intros _; match goal with L : Mem.load Mint32 _ _ _ = Some (Vint ?o) |- _ =>
+                    exact (conj eq_refl (ex_intro _ o (conj L eq_refl))) end ] ].
 
   Ltac wf_side := first [ rewrite FieldWinCensus.win_fields_ow_value; cbn [In]; repeat (first [ left; reflexivity | right ])
                         | cbn [size_chunk]; lia | exact I | cbn; exact I ].
