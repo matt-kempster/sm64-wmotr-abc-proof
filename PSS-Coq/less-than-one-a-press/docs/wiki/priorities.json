@@ -1,0 +1,336 @@
+{
+  "goal": "Could this approach yield one uninterrupted controller run from the normal castle window warp to the yellow box’s own star, without a new A press? The search favors inherited A (0.5×). A solution with A up throughout (0×) also counts.",
+  "method": "These are rough judgments about whether a route exists. A working pickup after one supplied change is stronger evidence than a near miss, but the controller still has to make that change. Wrong speed signs, forced actions and proven restrictions lower the estimate. Prepared successes and search counts are not trial odds. Routes overlap, so don’t add or multiply the ranges.",
+  "order": "I’d try the highest-ranked tests first. A test moves up if it can help several approaches or settle a separate question cheaply. The ranges overlap and the order within a range is a judgment call.",
+  "scale": {
+    "2–5%": "A concrete lead with a working finish and a sharply defined missing step.",
+    "1–3%": "A promising connection or technique with a substantial gap.",
+    "1–2%": "A specific payoff with several conditions still to match.",
+    "<1%": "A weak lead worth revisiting when the obstacle changes. It remains open."
+  },
+  "shared": [
+    "entry",
+    "box",
+    "star"
+  ],
+  "ranking": [
+    {
+      "id": "via-1184",
+      "name": "The 1184 return to floor 1509",
+      "chance": "2–5%",
+      "focus": [
+        "w1201",
+        "w1184",
+        "f1509",
+        "w1007",
+        "w1135",
+        "charge982",
+        "ledge"
+      ],
+      "why": "The controller already delivers +316.587 at the right place on 1509. Change facing alone from +8508 to −14032 through −14017 and Mario collects. That is still a turn of about 124°, and the ordinary five-move approach is blocked under the checked conditions.",
+      "test": "Change the line into 1026 before sample 3665. Keep a replay only if it reaches 1509 moving west at useful speed or restores steering before 3674. Then replay to pickup with the same inputs and no edits."
+    },
+    {
+      "id": "slide",
+      "name": "Steer in a slide",
+      "chance": "1–3%",
+      "focus": [
+        "lip",
+        "w1136",
+        "w1177",
+        "chuteair",
+        "w698",
+        "f1787",
+        "w1055",
+        "west",
+        "front",
+        "rear",
+        "chute",
+        "w1139"
+      ],
+      "why": "Steering works for one slide update above 350 speed. The next one can leave Mario below 100. Learning to take that first turn off an edge could help several different routes.",
+      "test": "Move the landing to an edge before selecting delayed C-up or braking B. Record the action, height and actual horizontal velocity on the first slide update and the next two. A big speed display by itself is insufficient."
+    },
+    {
+      "id": "skip-pin",
+      "name": "Skip the pin",
+      "chance": "1–3%",
+      "focus": [
+        "landing",
+        "flight"
+      ],
+      "why": "A prepared +307.181 touchdown on 1541 turns into a pickup without a long brake. The +304.311 controller drop nearby goes uphill. Rocq blocks the ordinary long approach to all 289 supplied starts within its bounds.",
+      "test": "Change the approach before 1193. Look for decreasing X and Z together at a high enough drop, then check for a landing on 1541 followed immediately by an airborne slide. Allow a different starting point."
+    },
+    {
+      "id": "finish-room",
+      "name": "The finish room",
+      "chance": "1–2%",
+      "focus": [
+        "rollout",
+        "stored",
+        "onez",
+        "twoz",
+        "rebound"
+      ],
+      "why": "A single ground pound can collect from a supplied freefall 85 units east and 60 units above the platform. Reaching it from the side would bypass both T11 and Rory’s rail. This is a useful independent test even at low odds.",
+      "test": "Try a walking punch off the platform lip. Measure height and movement back toward the box together, then try Z only once freefall begins. Track the box’s own star through pickup."
+    },
+    {
+      "id": "last-turn",
+      "name": "The final turn",
+      "chance": "1–3%",
+      "focus": [
+        "w1189",
+        "w1187",
+        "w1194",
+        "t11"
+      ],
+      "why": "A controller line has −314.211304 and gets within 1.125 units of a working position. The even heading −7554 works in 255 supplied examples. The real heading is about 91° away, and changing it alone still clips 1038.",
+      "test": "Work backward from the even-heading strip. Change the earlier wall contact and position together. Check the one-unit Z difference and the side of 1038 before replaying the finish."
+    },
+    {
+      "id": "brake-1507",
+      "name": "Brake on floor 1507",
+      "chance": "1–2%",
+      "focus": [
+        "f1507"
+      ],
+      "why": "Mario already reaches 1507 heading west at −308.943. The prepared pickup starts braking at +304.306. Deceleration, the opposite speed sign and an uphill offset still separate those runs.",
+      "test": "Enter braking on a flatter approach before the slope chooses a slide. Compare the next four steps with the working launch at +306.046."
+    },
+    {
+      "id": "direct-corner",
+      "name": "The direct corner",
+      "chance": "1–2%",
+      "focus": [
+        "f1510",
+        "f1511",
+        "f1515"
+      ],
+      "why": "The direct 1510 finish has a precise target near 306. At the controller arrival of −270.074 every facing missed on the next centered update. The local bound leaves unusual wall corrections open.",
+      "test": "Check a different approach that starts within reach of an inner wall. Record the order of corrections, height and speed on the quarter that meets 903."
+    },
+    {
+      "id": "via-1192",
+      "name": "The 1192 bypass",
+      "chance": "1–2%",
+      "focus": [
+        "w1192",
+        "w1038",
+        "w1140",
+        "w1062"
+      ],
+      "why": "The fast approach at −318.163 puts only 32.642 units of velocity west. A separate line through 1038 finally turns west, over 240 units too far uphill.",
+      "test": "Move the contact on 1192 downhill before the turn toward 1038. Reject a crossing that gains westward speed only by losing the height or position needed at T11."
+    },
+    {
+      "id": "rory-brake",
+      "name": "Rory’s pin",
+      "chance": "1–2%",
+      "focus": [
+        "downhill",
+        "rory"
+      ],
+      "why": "Rory’s pin can charge and release from a prepared +288 brake. The real downhill brake touches the pair at +71.4. The +281.884 controller contact goes uphill in the wrong action.",
+      "test": "Look for an earlier brake on flat road 1231 that avoids the walk cutting speed to 48. Require repeated wall pairs before testing release."
+    },
+    {
+      "id": "short-returns",
+      "name": "Short returns",
+      "chance": "1–2%",
+      "focus": [
+        "w1190",
+        "w1037"
+      ],
+      "why": "The 1190 loop passes within 18.342 horizontal units of T11. The height is still wrong and using Z to land costs the speed needed to return.",
+      "test": "Change the approach to 1037. Check for a descent onto 1033 without a ground pound, then measure how much westward motion survives the landing."
+    },
+    {
+      "id": "via-1041",
+      "name": "Join at 1041",
+      "chance": "1–2%",
+      "focus": [
+        "w1008",
+        "f1512",
+        "w1041",
+        "w1188"
+      ],
+      "why": "The 1512 position is reachable. The supplied pickup there needs 10.028 more speed and a 90.64° turn. The approach is sensitive to a drop off the rail.",
+      "test": "Try a different entry into 1512. Require the right side of 1041, then compare the actual 1189 departure with the winning one."
+    },
+    {
+      "id": "after-1191",
+      "name": "Turn after 1191",
+      "chance": "1–2%",
+      "focus": [
+        "w997",
+        "w1198",
+        "w1191",
+        "f1508",
+        "w1202",
+        "w770",
+        "w1001"
+      ],
+      "why": "The controller can leave 1191 with either sign of speed. The tested line through 1508 needs both 14.702 more speed and almost 118° of turn. Steering returns too late.",
+      "test": "Change the position before 1191, with 1202 as an alternative to 1198. Check whether 1508 allows a turn before the last useful update."
+    },
+    {
+      "id": "short-catch",
+      "name": "The short catch",
+      "chance": "<1%",
+      "focus": [
+        "shortcatch"
+      ],
+      "why": "A supplied +290 entry catches the rail and launches at +286.419. The best clearance after bouncing was 474.877. All 54 tested bounces on 1585 fit the travel bounds that keep the gap below 500 on that face.",
+      "test": "Reopen this if an earlier bounce reaches a lower floor or exceeds the displacement bound. Check 1417 separately. Getting to the fast edge from the window remains a second requirement."
+    },
+    {
+      "id": "after-1042",
+      "name": "Change action after 1042",
+      "chance": "<1%",
+      "focus": [],
+      "why": "A movement change could bypass the direct 1042 restrictions. The recorded shortcut still needs a substantial turn and more speed at the same place.",
+      "test": "Screen for an actual action change or extra collision before 1189. Keep the signed speed and yaw from that same replay."
+    },
+    {
+      "id": "via-1042",
+      "name": "Directly from 1042",
+      "chance": "<1%",
+      "focus": [
+        "w1042",
+        "w1034",
+        "oblique"
+      ],
+      "why": "One arrival matches the old position to within 0.001 but has −287.258 against −335.896. The checked 1034 restrictions leave the 1038 face open.",
+      "test": "Test the cheaper 1038 exit directly. Check which wall pushes first before comparing the speed with a 1034 bound."
+    },
+    {
+      "id": "via-1205",
+      "name": "The 1205 shortcut",
+      "chance": "<1%",
+      "focus": [
+        "w1205",
+        "w1014"
+      ],
+      "why": "After 1009 the controller leaves 1205 at +316.884 and reaches 1014, then turns on 1202. The prepared line is about 20 faster and 11° away.",
+      "test": "Change the approach before 1009. Record both the 1014 exit and which wall Mario actually turns on next."
+    },
+    {
+      "id": "join-1044",
+      "name": "Join at 1044 or 1186",
+      "chance": "<1%",
+      "focus": [
+        "w888",
+        "w1181",
+        "w1044",
+        "w1186"
+      ],
+      "why": "Controller inputs can reproduce four walls in order. They take four, five and five updates between turns instead of three each. The rail drops also remove straightforward entries.",
+      "test": "Try a new landing beyond 888 or 1181. Keep it only if the timing and velocity at 1186 survive."
+    },
+    {
+      "id": "join-1185",
+      "name": "Join at 1185",
+      "chance": "<1%",
+      "focus": [
+        "w1185"
+      ],
+      "why": "The faster controller approach leaves at +292.308 and heads back toward 1048. The working prepared departure needs +324.842 in a different direction.",
+      "test": "Check a shallower turn from the 1135 side. Count the travel needed to reach 1185 before refining inputs."
+    },
+    {
+      "id": "bend-1018",
+      "name": "The 1018 bend",
+      "chance": "<1%",
+      "focus": [
+        "w1018",
+        "w1010",
+        "w1027",
+        "w1031",
+        "w1200",
+        "w1009",
+        "w1193"
+      ],
+      "why": "The turns on 1027 and 1031 work separately. The route that fits the later turn gets there below 300. A glancing contact can also leave the original direction unchanged.",
+      "test": "Require the first reflection to change direction. Compare arrival time and speed at 1031 before extending the route."
+    },
+    {
+      "id": "other-drops",
+      "name": "Other drops and recoveries",
+      "chance": "<1%",
+      "focus": [
+        "f1481",
+        "earlyair",
+        "rail1176",
+        "rail1033",
+        "under",
+        "f1023"
+      ],
+      "why": "The fast 1481 drops are too low. Ground pounds can recover onto a rail but spend the speed that the next crossing needs.",
+      "test": "Look for a higher departure that allows a normal landing with speed intact. Reject a rescue that reaches the rail at rest."
+    },
+    {
+      "id": "eight-1185",
+      "name": "Eight turns via 1185",
+      "chance": "<1%",
+      "focus": [],
+      "why": "The 1185 version offers a cheaper prepared finish. The complete crossing still needs a fast approach from the upper road or a much shorter return from below.",
+      "test": "Check the travel budget through the first four contacts. If those consume the reserve, test joining later instead."
+    },
+    {
+      "id": "eight-1183",
+      "name": "Eight turns via 1183",
+      "chance": "<1%",
+      "focus": [
+        "w1050",
+        "w890",
+        "w1048",
+        "w1183"
+      ],
+      "why": "Kieran’s reference gives a working sequence with supplied motion. The run from 982 spends too much travel on the tested early crossings.",
+      "test": "Revisit the full sequence if a new charge reaches 1050 with the direction needed for 890. Verify the first crossing before working on the last seven."
+    },
+    {
+      "id": "upper-road",
+      "name": "Charge on the upper road",
+      "chance": "<1%",
+      "focus": [
+        "upper"
+      ],
+      "why": "The three accessible upper charges reach about −200. The working eight-turn start uses +360.845, and the direction is wrong as well.",
+      "test": "Look for an action that changes the charging cycle itself. Check the release velocity across both axes before testing a wall sequence."
+    },
+    {
+      "id": "slow-landing",
+      "name": "The slow landing",
+      "chance": "<1%",
+      "focus": [
+        "corner537"
+      ],
+      "why": "The route lands only 8.960 units from the example but at +52.533. All sticks after the demonstrated +53.038 launch give knockback.",
+      "test": "Return only with a much faster approach before the drop on 519. Changing the stick after that exact launch has already been exhausted."
+    },
+    {
+      "id": "tunnel-brake",
+      "name": "Brake above the tunnel",
+      "chance": "<1%",
+      "focus": [
+        "tunnel",
+        "f868"
+      ],
+      "why": "Braking on 868 can be extremely fast from a prepared start. The controller landing is hundreds of units too low and the high-speed return is missing too.",
+      "test": "Measure the launch height before the tunnel exit. Require controller access to 868 in braking before investing in speed transport."
+    },
+    {
+      "id": "sign",
+      "name": "Read the entrance sign at speed",
+      "chance": "<1%",
+      "focus": [
+        "sign"
+      ],
+      "why": "The sign can preserve a supplied high backward speed through dialog. The normal slow read works, but none of the fast approaches tested got the interaction.",
+      "test": "Look for an eligible contact outside the straight final-quarter exclusion. Check the read and the first walk afterward in one replay."
+    }
+  ]
+}

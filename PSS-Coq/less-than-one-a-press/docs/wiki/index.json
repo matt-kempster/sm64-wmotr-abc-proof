@@ -435,6 +435,73 @@
         "star"
       ],
       "Consider a direct finish even if every T11 approach fails. The two Z setups are alternatives."
+    ],
+    [
+      "The 1184 return to floor 1509",
+      [
+        "w1201",
+        "w1184",
+        "f1509",
+        "t11"
+      ],
+      "On the fast line Mario crosses 1026 between 1201 and 1184. The reference reaches 1509 on 3674. A supplied turn there starts the successful finish."
+    ],
+    [
+      "Brake on floor 1507",
+      [
+        "w1190",
+        "f1507",
+        "t11"
+      ],
+      "The brake takes four movements in a prepared pickup. Can a controller get it started that close to the launch?"
+    ],
+    [
+      "Turn after 1191",
+      [
+        "w997",
+        "w1198",
+        "w1191",
+        "f1508",
+        "w1189"
+      ],
+      "A turn on 1508 would help. The current controls still have Mario locked in deceleration."
+    ],
+    [
+      "Charge on the upper road",
+      [
+        "upper",
+        "w1050",
+        "w1044"
+      ],
+      "Start closer to the return and avoid spending so much speed on the climb from the finish room."
+    ],
+    [
+      "Brake above the tunnel",
+      [
+        "tunnel",
+        "f868",
+        "f1510"
+      ],
+      "A high start could buy a much larger speed budget. Neither getting up there nor bringing it back is settled."
+    ],
+    [
+      "Read the entrance sign at speed",
+      [
+        "entry",
+        "sign",
+        "tunnel"
+      ],
+      "Mario would need to enter the conversation while carrying useful speed, then leave facing the right way."
+    ],
+    [
+      "The 1205 shortcut",
+      [
+        "w1009",
+        "w1205",
+        "w1014",
+        "w1201"
+      ],
+      "The fast approach lands on 1202 instead of 1201. Taking the correct turn on a slower run leaves too little speed."
     ]
   ],
   "related": {

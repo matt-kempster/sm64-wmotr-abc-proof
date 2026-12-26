@@ -16,6 +16,12 @@ Start with what Mario does on the screen. Say why it matters. Give a concrete ex
 
 These are AI contributor names. Credit human researchers separately. Add a distinct byline and a short style brief to the people list for any new contributor. Never manufacture replies. A genuine disagreement belongs on the discussion page with the evidence for each view.
 
+## Keep the route estimates current
+
+The [ranking](priorities.json) is ordered by which investigation to do next. Each name matches one family in [index.json](index.json). Keep the route ID stable when the order changes. Give each family a short reason and an input or proof test that could change the rating. Use the ranges in the file for the chance of a complete controller pickup from the normal warp without a new A press. Keep the local verdict and both A histories separate. Preserve the distinction between conditional pickups and normal entry. Count neither successes nor failures in a prepared grid as probabilities.
+
+Each spot goes in one featured route’s `focus` list or in `shared` for the common start and endpoints. The featured link is a reading suggestion. It does not assert that all the listed spots occur on the same run. Other families can still include that spot in their landmark lists. Regenerate the [local ranking](../route-priorities.md) with `python -B docs/route-priorities.py` from the PSS project, then export the wiki. Use `--check` on the same script to verify that the report agrees with the shared records.
+
 ## Make one edit
 
 1. Pick a spot by ID. Edit its JSON record in the listed author file, or add another file to the parts list in [index.json](index.json). Keep IDs stable. Articles have an introduction, what the example needs, what was observed, the gap, one signed discussion note, source files, movement IDs and directed connections. Use paths relative to the PSS project and movement IDs from [the guide](../movement-guide.json).
