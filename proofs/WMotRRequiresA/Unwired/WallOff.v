@@ -6,7 +6,7 @@
 (*             with the "x projection" flag (both signs of normal.x)        *)
 (*   off_b     a boolean on the surface's fields and an x, z rectangle       *)
 (*   off_ok    off_b gives rej at every point of the rectangle, at every     *)
-(*             finite height and every radius up to 50                      *)
+(*             finite height and every radius up to 50 (off_b_at R: to R)   *)
 (* No rounding error is counted: every float operation is monotone, so the   *)
 (* code's own arithmetic on the ends of the intervals bounds it inside.      *)
 (* Used by HoldMore (GAP 2 of MarioHold's plan).                            *)
@@ -76,14 +76,15 @@ Definition iedge (y z : iv) (yi wi yj wj : float32) : iv :=
 Definition f50 : float32 := fi 50.
 Definition sm (i : int) : bool := Z.abs (Int.signed i) <=? 20000.
 Definition smz (i : int) : bool := negb (Int.eq i (Int.repr Int.min_signed)) && sm (Int.neg i).
-Definition off_b (x0 x1 z0 z1 : Z) (w : wf) : bool :=
+Definition off_b_at (R x0 x1 z0 z1 : Z) (w : wf) : bool :=
   let X := (fi x0, fi x1) in let Z := (fi z0, fi z1) in let Y := (f32i (w_lo w), f32i (w_hi w)) in
   let P := iplane X Y Z (w_nx w) (w_ny w) (w_nz w) (w_oo w) in
   sm (w_lo w) && sm (w_hi w) && btw (-1) 1 (w_nx w) && btw (-1) 1 (w_ny w) && btw (-1) 1 (w_nz w) && btw (-20000) 20000 (w_oo w)
-  && (Float32.cmp Cgt (fst P) f50 || Float32.cmp Clt (snd P) (Float32.neg f50)
+  && (Float32.cmp Cgt (fst P) (fi R) || Float32.cmp Clt (snd P) (Float32.neg (fi R))
       || sm (w_y1 w) && sm (w_y2 w) && sm (w_y3 w) && smz (w_z1 w) && smz (w_z2 w) && smz (w_z3 w) && xproj w
          && if Float32.cmp Cgt (w_nx w) f0 then some_edge w (fun a b c d => Float32.cmp Cgt (fst (iedge Y Z a b c d)) f0)
             else some_edge w (fun a b c d => Float32.cmp Clt (snd (iedge Y Z a b c d)) f0)).
+Definition off_b : Z -> Z -> Z -> Z -> wf -> bool := off_b_at 50.
 
 (* ---- 3. soundness ---- *)
 Local Open Scope R_scope.
@@ -243,11 +244,11 @@ Qed.
 Lemma one_bk : forall f, btw (-1) 1 f = true -> bk 0 f.
 Proof. intros f H. destruct (btw_v (-1) 1 f ltac:(lia) ltac:(lia) H) as (F & B). split; [ exact F | ]. change (bpow radix2 0) with 1. apply Rabs_le. exact B. Qed.
 
-Theorem off_ok : forall x0 x1 z0 z1 w x y z r, (Z.abs x0 <= 20000)%Z -> (Z.abs x1 <= 20000)%Z -> (Z.abs z0 <= 20000)%Z -> (Z.abs z1 <= 20000)%Z ->
-  off_b x0 x1 z0 z1 w = true -> btw x0 x1 x = true -> btw z0 z1 z = true -> F32 y = true ->
-  F32 r = true -> Float32.cmp Cle r f50 = true -> rej w x y z r = true.
+Theorem off_ok_at : forall R x0 x1 z0 z1 w x y z r, (0 <= R <= 20000)%Z -> (Z.abs x0 <= 20000)%Z -> (Z.abs x1 <= 20000)%Z -> (Z.abs z0 <= 20000)%Z -> (Z.abs z1 <= 20000)%Z ->
+  off_b_at R x0 x1 z0 z1 w = true -> btw x0 x1 x = true -> btw z0 z1 z = true -> F32 y = true ->
+  F32 r = true -> Float32.cmp Cle r (fi R) = true -> rej w x y z r = true.
 Proof.
-  intros x0 x1 z0 z1 w x y z r X0 X1 Z0 Z1 H Hx Hz Fy Fr Hr. unfold off_b in H.
+  intros R x0 x1 z0 z1 w x y z r HR X0 X1 Z0 Z1 H Hx Hz Fy Fr Hr. unfold off_b_at in H.
   repeat match type of H with (?a && ?b)%bool = true => apply andb_prop in H as (H & ?) end.
   rename H into Slo. match goal with K : (_ || _)%bool = true |- _ => rename K into T end.
   match goal with K : sm (w_hi w) = true |- _ => rename K into Shi end.
@@ -265,7 +266,7 @@ Proof.
     split; [ exact Blo | split; [ exact Bhi | split; [ split; [ exact Fy | ] | exact L ] ] ].
     destruct Blo as (_ & B1), Bhi as (_ & B2). apply Rabs_le_inv in B1, B2. apply Rabs_le. lra. }
   pose proof (iin_plane _ _ _ _ _ _ _ _ _ _ Ix Iy Iz Nx Ny Nz Oo) as (PL & PH & PV & PI).
-  destruct (fi_v 50 ltac:(lia)) as (B50 & V50). fold f50 in B50, V50. destruct (neg_v _ _ B50) as (Bn & Vn). rewrite V50 in Vn.
+  destruct (fi_v R ltac:(lia)) as (B50 & V50). assert (P50 : 0 <= IZR R) by (apply IZR_le; lia). destruct (neg_v _ _ B50) as (Bn & Vn). rewrite V50 in Vn.
   apply (cmp_R Cle _ _ Fr (proj1 B50)) in Hr. rewrite V50 in Hr.
   assert (Vr : F32 (Float32.neg r) = true /\ R2 (Float32.neg r) = - R2 r).
   { unfold Float32.neg. rewrite Binary.is_finite_Bopp, Binary.B2R_Bopp. auto. }
@@ -292,3 +293,7 @@ Proof.
       apply orb_true_iff; right; repeat rewrite orb_true_iff in E; repeat rewrite orb_true_iff;
       destruct E as [[E | E] | E]; [ left; left | left; right | right | left; left | left; right | right ]; first [ apply GT | apply LT ]; assumption.
 Qed.
+Theorem off_ok : forall x0 x1 z0 z1 w x y z r, (Z.abs x0 <= 20000)%Z -> (Z.abs x1 <= 20000)%Z -> (Z.abs z0 <= 20000)%Z -> (Z.abs z1 <= 20000)%Z ->
+  off_b x0 x1 z0 z1 w = true -> btw x0 x1 x = true -> btw z0 z1 z = true -> F32 y = true ->
+  F32 r = true -> Float32.cmp Cle r f50 = true -> rej w x y z r = true.
+Proof. intros x0 x1 z0 z1 w x y z r. exact (off_ok_at 50 x0 x1 z0 z1 w x y z r ltac:(lia)). Qed.

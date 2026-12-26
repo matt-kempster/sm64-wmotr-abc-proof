@@ -149,7 +149,7 @@ Qed.
 Lemma fwc : forall m mm bd x y0 z oy r t m' vr, fr none m mm -> ~ Mem.valid_block m bd -> lists_ok ge m -> grid x z -> clean ge m x (Float32.add y0 oy) z r ->
   Mem.load Mfloat32 mm bd 0 = Some (Vsingle x) -> Mem.load Mfloat32 mm bd 4 = Some (Vsingle y0) ->
   Mem.load Mfloat32 mm bd 8 = Some (Vsingle z) -> Mem.load Mfloat32 mm bd 12 = Some (Vsingle oy) ->
-  Mem.load Mfloat32 mm bd 16 = Some (Vsingle r) -> Float32.cmp Cle r f50 = true ->
+  Mem.load Mfloat32 mm bd 16 = Some (Vsingle r) -> Float32.cmp Cgt r WallMiss.c200 = false ->
   eval_funcall function_entry2 ge mm (Internal SC.f_find_wall_collisions) [Vptr bd (Ptrofs.repr 0)] t m' vr ->
   vr = Vint (Int.repr 0) /\ fr (fun b i => b = bd /\ 22 <= i < 24 \/ numcalls b i) mm m'.
 Proof using All.
@@ -159,7 +159,6 @@ Proof using All.
     (vx := Int.signed X) (vz := Int.signed Z) (t := t) (m' := m') (vr := vr) as (-> & m1 & v & S1 & S2);
     try (change (u (Ptrofs.repr 0)) with 0; cbn [Z.add]); try eassumption.
   all: try (intros mx w C; first [ exact (ycast_sem _ _ _ _ EX C) | exact (ycast_sem _ _ _ _ EZ C) ]).
-  all: try exact (r200 r Hr).
   all: try (unfold Ptrofs.max_unsigned; change Ptrofs.modulus with 4294967296; lia).
   - intros id bp hd I Sp L. destruct LO as (V & WL). pose proof (V id bp I Sp) as Vp. split; [ intros ->; exact (NF Vp) | ].
     replace (384 * WallMiss.cell (Int.signed Z) + 24 * WallMiss.cell (Int.signed X) + 16)
@@ -259,7 +258,7 @@ Proof using All.
   assert (NF : ~ Mem.valid_block m bF) by (eapply Mem.fresh_block_alloc; exact Al).
   assert (F0 : fr none m mm).
   { apply fr_new. eapply fr_trans; [ eapply fr_alloc; exact Al | ]. eapply fr_impl; [ | exact Fm ]. intros b' i _ N. right. exact N. }
-  destruct (fwc _ _ _ _ _ _ _ _ _ _ _ F0 NF LO Gr CL L0 L4 L8 L12 L16 Hr EV) as (-> & F1).
+  destruct (fwc _ _ _ _ _ _ _ _ _ _ _ F0 NF LO Gr CL L0 L4 L8 L12 L16 (r200 _ Hr) EV) as (-> & F1).
   split; [ reflexivity | ]. split.
   { eapply fr_trans; [ eapply fr_impl; [ | exact F0 ]; intros ? ? _ [] | ]. eapply fr_impl; [ | exact F1 ].
     intros b' i _ [(-> & _) | N]; [ right; exact NF | left; exact N ]. }
