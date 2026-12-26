@@ -11,6 +11,7 @@ From PSS.Proofs Require Import SignAccess.
 From PSS.Proofs Require Import NeutralLanding.
 From PSS.Proofs Require Import RoryApproach RoryThird Rory890 RoryArch RoryFlight RoryRail RoryPlatform.
 From PSS.Proofs Require Import Return1509.
+From PSS.Proofs Require Import Road1184.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -174,6 +175,7 @@ Qed.
 End T11Cost.
 
 Theorem pss_speed_boundary :
+  Road1184.boundary /\
   Return1509.boundary /\
   RoryPlatform.boundary /\
   RoryRail.boundary /\
@@ -216,6 +218,7 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
+  split; [exact Road1184.checked|].
   split; [exact Return1509.checked|].
   split; [exact RoryPlatform.checked|].
   split; [exact RoryRail.checked|].
