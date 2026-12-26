@@ -953,12 +953,12 @@ Proof.
   apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := N1) in Y1.
   destruct (BX.copyin lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg _ _ _ _ _ _ st Y1 (inv_cur _ _ I1) V1 Hst) as (_ & HVc & Uc).
   pose proof (inv_fr _ _ _ (pf_fr _ _ Uc) I1) as I2.
-  assert (Lp : forall t le m tt le' m' out, t = tt -> exec_stmt function_entry2 G (PTree.set BS._filler (bF, tarray tuchar 4) empty_env) le m BX.DLOOP tt le' m' out ->
-    VM m st -> INV st m -> out = Out_normal /\ exists st', In st' vm_tab /\ QL st' /\ VM m' st' /\ INVx st' m').
-  { intros _ le m tt le' m2 out _ Y V I. apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := N2) in Y.
+  assert (Lp : forall le mx tx le' mz out, exec_stmt function_entry2 G (PTree.set BS._filler (bF, tarray tuchar 4) empty_env) le mx BX.DLOOP tx le' mz out ->
+    VM mx st -> INV st mx -> out = Out_normal /\ exists st', In st' vm_tab /\ QL st' /\ VM mz st' /\ INVx st' mz).
+  { intros lx mx tx ly mz ox Y V I. apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := N2) in Y.
     exact (script _ _ _ _ _ _ st Y Hst HQ V I). }
-  apply RA.seq_inv in Y2 as [(r3 & re3 & rm3 & r4 & Y3 & Y4) | (Y3 & Xn)]; [ | exfalso; exact (Xn (proj1 (Lp _ _ _ _ _ _ _ eq_refl Y3 HVc I2))) ].
-  destruct (Lp _ _ _ _ _ _ _ eq_refl Y3 HVc I2) as (_ & st' & Hst' & HQ' & HV2 & E8 & R2). clear Lp.
+  apply RA.seq_inv in Y2 as [(r3 & re3 & rm3 & r4 & Y3 & Y4) | (Y3 & Xn)]; [ | exfalso; exact (Xn (proj1 (Lp _ _ _ _ _ _ Y3 HVc I2))) ].
+  destruct (Lp _ _ _ _ _ _ Y3 HVc I2) as (_ & st' & Hst' & HQ' & HV2 & E8 & R2). clear Lp.
   apply RA.seq_inv in Y4 as [(r5 & re5 & rm5 & r6 & Y5 & Y6) | (Y5 & Xn)]; [ | exfalso; exact (Xn (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ Y5 eq_refl)) ].
   apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := N3) in Y5.
   destruct (BX.copyout lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg _ _ _ _ _ _ st' Y5 (rk_cur _ (rend_rk _ R2) Lc) HV2 Hst') as (_ & V3 & U3).
@@ -1001,7 +1001,7 @@ Proof.
       { destruct rm; [ discriminate Nx | ]. unfold lid_next in Nx. destruct (l_a l =? 0); [ destruct u; injection Nx as <-; lia | ].
         destruct (l_a l =? 1); [ destruct (t0 =? 60); injection Nx as <-; lia | ].
         destruct (l_a l =? 2); [ destruct ((t0 =? 80) && u); [ discriminate Nx | injection Nx as <-; lia ] | injection Nx as <-; lia ]. }
-      destruct (Fin true a' Ba' R3) as (l' & L1 & L2 & L3 & L4 & L5 & L6). exists l'. rewrite Kl, Lv. auto 10.
+      destruct (Fin true a' Ba' R3) as (l' & L1 & L2 & L3 & L4 & L5 & L6). exists l'. rewrite Kl, Lv. exact (conj L1 (conj L2 (conj L3 (conj L4 (conj L5 L6))))).
     - destruct (Fin false 3 ltac:(lia) R3) as (l' & L1 & L2 & L3 & L4 & L5 & L6). exists l'. rewrite Kl.
       split; [ exact L1 | split; [ exact L2 | split; [ exact L3 | split; [ exact L4 | split; [ exact L5 | ] ] ] ] ].
       unfold tailc in L6. destruct (3 =? p0); injection L6 as -> _ _; reflexivity. }

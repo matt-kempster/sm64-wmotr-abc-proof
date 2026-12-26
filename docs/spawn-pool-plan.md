@@ -135,7 +135,7 @@ about 265 units (level) from that lid, and it reaches action 4 about 8 frames af
 | H implies T1; the lid's and the camera's clocks | `LidHold.hold_T1`, `T1`, `clk_step`, `cam_step` PROVED |
 | H implies no floor under Mario names a lid that is freed | `LidPlat.lid_floor` PROVED |
 | H at the real start and after one frame, cannon locked and unlocked | `LidStart.hold_start` PROVED (unlocked: the same start with the save bit set) |
-| The lid's natives and the end of its update do `lid_next`, then the timer step; that keeps `holdv` | `LidStep.loop_run`, `init_run`, `tail_run`, `holdv_step` PROVED (sound and spawn calls as hypotheses; not yet joined through the script) |
+| The lid's natives and the end of its update do `lid_next`, then the timer step; that keeps `holdv` | `LidStep.loop_run`, `init_run`, `tail_run`, `holdv_step` PROVED; joined through the script by `LidUpd.upd_run` |
 | The surfaces a lid's first update may load are `off_box` | OPEN: a fact of the loader (`SurfLocm.lid_run`) |
 | Mario's one step from `entry` stays in `box` | OPEN |
 | H is kept by the other steps | BY READING only |
@@ -144,23 +144,13 @@ Repairs made to the first draft (it was true, but no step could have kept it): t
 them touching him does not put Mario near him); walls and ceilings, not only floors (a wall could push Mario away);
 state position = object position (platform displacement moves only the first, collision tests read the second).
 
-**Next: the lid's whole update** (`LidUpd.v`, not written). Goal: a real run of `cur_obj_update` at a live lid gives
-`rd_view m' = Some (put v l')` with `upd1`. All pieces exist:
-- Use `LidView.view_put_g` ONCE, from the update's entry to its end, with `own` = nothing: the script cursor moves, so `rd_lid`
-  is not readable in between. In between carry, from the entry memory m0: `kp (OFF none k0 k) m0 m`, rings 4 and 9, the lid's
-  action / timer / previous action / flag bit 0 as loads; and `est` with the full rings until the init or loop has spawned.
-- Loop: `BhvStep.copyin`, `dloop`, `copyout`, `ctl_rows`, `row_begin`, `row_or_int`, `row_load_collision_data`, `row_set_home`,
-  `row_call_native`. Do not use `cou_real`: its `row_keeps` holds `dtf_ff`, which is not vacuous at a lid. Copy its proof
-  (45 lines). Other opcodes: contradiction by `ObjInv.lid_facts`.
-- INV by word: up to 5, nothing happened; 7 and 8, removed if (`l_off` = 0 and unlocked), else nothing happened; 10 and 12,
-  the loop's result. INVx, INVo: the same result, then `tailc`.
-- Natives: `LidStep.init_run`, `loop_run` (after a removal `loop3`) with `LidView.spawn_step`, `LidReal.snd_real`, `unl_real`.
-- Before the script: `PreKeep.pre_walk` (a live lid has action = previous action, so no reset). After: the proof of
-  `TailRun.tail_run` without its value half (it needs `RCs`, the view does not), then at most one room counter.
-- Loader (word 10): needs its footprint in the lid's slot. `SurfLocm.lid_run` has it but asks for position, scale and sine
-  table; `CtrLocm.lid_ctr` asks less but allows the whole slot (`Fall`). Sharpen `Fall` to `SurfLocm.Sl` plus the slot's first word.
-- Premises on the entry: `begin_ok`'s behavior pointer, `cmdtab_ok`, `sav_ok`, the camera's block is neither a global nor the
-  surface pools' block.
+**The lid's whole update** (`LidUpd.upd_run`, PROVED): a real run of `cur_obj_update` at a live lid gives
+`rd_view m' = Some (put v l')` with `upd1`, and `holdv` is kept (locked, waiting, opening, removal, unlocked at entry).
+- Its entry premises, beyond `ow_core`: `sav_ok`; the camera's block is neither a global nor the surface pools' block;
+  the loader's state (`CtrObj.Kc`); and, for an update that starts at the loop, `collisionData` = the mesh
+  (`coll_pin` allows NULL there: OPEN).
+- OPEN: the surface half (`ds`, `off_box`) across the loader's call. `SurfLocm.lid_run` gives the new surfaces, but asks for
+  the lid's position, scale, transform and the sine table, which no clause holds yet.
 
 ## 4. Who asks more, and the STOP rule
 
