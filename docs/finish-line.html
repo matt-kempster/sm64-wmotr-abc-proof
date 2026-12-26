@@ -101,8 +101,8 @@ svg text{font-family:"JetBrains Mono",monospace}
   <header>
     <div class="eyebrow" id="stamp">SM64 · WMotR A-Button-Challenge proof · estimate</div>
     <div class="headline">
-      <div class="big" id="pct">71<small>% there</small></div>
-      <div class="range" id="range">plausible range 49–78%</div>
+      <div class="big" id="pct">72<small>% there</small></div>
+      <div class="range" id="range">plausible range 50–79%</div>
     </div>
     <p class="lede">A gut estimate of how much of the total effort to a finished proof is behind us. It is low-confidence on purpose. Each gap's width is my guess at the work it still needs, and the whisker is how wrong that guess could be. The estimate gets a new dated snapshot at each milestone, so the trend below is the useful part.</p>
   </header>
@@ -164,13 +164,13 @@ const DONE = [
   {label:"GOAL 1: no A ⇒ no flying", share:12, what:"The capstone over the real linked code, from the real boot state, with its positive control and non-vacuity companions. Its step is Mario's own update only (see the gap 'GOAL 1 over the whole frame')."},
   {label:"GOAL 2 height machinery + Mario's update", share:22, what:"The height invariant Φ, the binary32 budget for every move, and the real level data. Proved from the real code: all 11 no-A air cases, Mario's input update, every live moving, standing, object and cutscene action, and all of Mario's interactions (coins, pole, cannon, breakable box, caps, signs, wall kicks and punches)."},
   {label:"Real starting state (one witness)", share:5, what:"Both capstones' start premises are proved of ONE starting memory, built by running the real entry code with eight listed shortcuts. It shows the invariant is not empty. It does not show that a real entry satisfies it (see 'Every real WMotR entry')."},
-  {label:"Most of a frame as real code", share:16, what:"The controller poll (libultra down to the PIF bytes), the platform step, the level phase, one real area_update_objects call and the render call are real code. The render walk outside Mario's node is still assumed inside the step's definition."},
+  {label:"Most of a frame as real code", share:17, what:"The controller poll (libultra down to the PIF bytes), the platform step, the level phase, one real area_update_objects call (with the count of surfaces the boxes and lids load) and the render call are real code. The render walk outside Mario's node is still assumed inside the step's definition."},
   {label:"Linking the real C", share:9, what:"53 real C files linked, so most external calls (collision, math, camera, HUD, audio bodies, spawn, print) are walked, not trusted. What remains are hardware and OS floors (DMA, FPU sqrt, audio load) as labeled trust rows. Linked is not the same as proved about."},
   {label:"Censuses and real-game tethers", share:7, what:"Store censuses (pos[1] writers, object stores, read-only tables, stale object pointers), the recorded-frame differential tester (600/600 match) and about 94.8k real no-A WMotR frames with Φ checked on each."}
 ];
 const GAPS = [
-  {id:"objects", label:"Objects phase as real code", est:8, lo:4, hi:16, risk:"high",
-   what:"The frame makes one real area_update_objects call, but three premises (Hobj_*) still stand for what one object's update does. They ask for 48 calls from object scripts into real functions, and the count of loaded surfaces. The steps before and after the script and 157 simple functions are proved. KNOWN FALSE as stated, three items: nothing points at a free object slot (an opened cannon lid leaves surfaces pointing at one); the exclamation box's code (it allows Mario to have been on a lid that despawned). The surface count is also false as stated, because it covers slot numbers out of range; a proof with the right range exists and is being added.",
+  {id:"objects", label:"Objects phase as real code", est:7, lo:4, hi:16, risk:"high",
+   what:"The frame makes one real area_update_objects call, but two premises (Hobj_*) still stand for what one object's update does. They ask for 48 calls from object scripts into real functions. The steps before and after the script and 157 simple functions are proved. The count of loaded surfaces is proved. KNOWN FALSE as stated, two items: nothing points at a free object slot (an opened cannon lid leaves surfaces pointing at one); the exclamation box's code (it allows Mario to have been on a lid that despawned).",
    next:"Prove 'Mario is not on a lid that despawns' (docs/spawn-pool-plan.md), then one general method for the 48 calls.",
    why:"Object code really does write Mario's state (pushes, 1-ups, NPC dialog, the cannon), so each escape needs its own proof."},
   {id:"mainloop", label:"A frame = one trip around the main loop", est:5, lo:3, hi:10, risk:"med",
@@ -352,10 +352,11 @@ const SNAPSHOTS = [
   {date:"2026-12-25", pct:74, lo:52, hi:80, live:true,  commit:"fe42bfad", note:"Up by one. PROVED: the code that runs after each object's script, for every kind of object; it is no longer assumed. It was false as stated, because nothing stopped a pinned object (a red coin, the cannon, a pole, Mario's own object) from having a flag that makes it move by itself. The invariant now rules that out, as the real scripts do; checked at the real start and after one real frame. All the bookkeeping around an object's script is now proved, before and after. What is left of an object's update is the 48 calls from scripts into real functions, which must keep the new fact too, and the loaded-surface count. Known false now: 3 (was 4)."},
   {date:"2026-12-26", pct:70, lo:48, hi:78, live:true,  commit:"56e84da8", note:"DOWN from 74%. No proof was lost: a gap that was only mentioned in passing is now counted. The theorem's 'frame' is partly described by hand (drawing, pausing, the outer loop) instead of being one real trip around the game's main loop. It is now a gap of its own, and 'all five frame phases are real code' is no longer claimed. FOUND: the loaded-surface assumption is false as stated for a technical reason: it covers slot numbers so large that they wrap around to a real slot. The proof with the correct range is done and is being added. Known false: 4 (was 3)."},
   {date:"2026-12-26", pct:71, lo:49, hi:78, live:true,  commit:"0bff5b80", note:"Up by one. PROVED: every action Mario can be in on a no-A run keeps our rules, if they hold when it starts, so that premise is gone from both theorems. It had been false as stated for two pieces that change the camera's mode. REPAIRED: the invariant now says Mario's floor and every loaded surface are in the game's surface pool, checked at the real start and after one real frame. The open object and camera premises must keep that too. Not claimed: Mario's whole object update (coin #2, stars) is still open. Known false: 3 (was 4)."},
+  {date:"2026-12-26", pct:72, lo:50, hi:79, live:true,  commit:"111778ef", note:"Up by one. PROVED: one update of an exclamation box or cannon lid loads only as many surfaces as we said, from the real loading code, so that premise is gone. REPAIRED: it was false as stated for slot numbers out of range. It needed two new facts in the invariant (every object slot has the same graph type; a box or lid that has set up its shape points at its own shape), checked at the real start and after one real frame. The 48 open calls must keep those too. Known false: 2 (was 3). Both wait on one argument: Mario is never on a cannon lid when it disappears. That argument is partly proved and not counted here."},
 ];
 const COUNTERS = [
-  {n:"3", label:"assumptions known to be false or to allow impossible states, each with a planned repair"},
-  {n:"5", label:"premises of GOAL 2 about game code still to prove: 3 for objects (Mario's object update is inside them), 2 for the camera"},
+  {n:"2", label:"assumptions known to be false or to allow impossible states, each with a planned repair"},
+  {n:"4", label:"premises of GOAL 2 about game code still to prove: 2 for objects (Mario's object update is inside them), 2 for the camera"},
   {n:"48", label:"calls from object scripts still open inside those"},
   {n:"0", label:"of Mario's live no-A actions left to prove, given the invariant when each starts"},
   {n:"600/600", label:"recorded real frames matched byte for byte (none stuck)"},

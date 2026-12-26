@@ -330,8 +330,8 @@ functions under `native_res_on` must now keep these two as well.
 One update of an exclamation box or the lid adds at most 12 or 2 surfaces: the real loader is walked
 once per update. This uses `TABS`, `node24` and `coll_set` from the invariant, and no new assumption.
 
-It is also **false as stated** for a technical reason: it covers slot numbers outside 0..239, which can
-wrap around to a real slot. The proof with that bound exists (branch work, not in this tree yet).
+The old premise was also false as stated for slot numbers outside 0..239, which can wrap around to a real
+slot; the proved form asks for a real slot (`0 <= k < NSLOT`), as the object loop has.
 
 **No object makes Mario fly** is no longer a row of its own (`StepAct`): it follows from `Hobj_cou_t`
 and `Hobj_cou_nt`, whose invariant already limits Mario's action. So for the non-terrain objects it
