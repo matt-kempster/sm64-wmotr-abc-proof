@@ -12,13 +12,16 @@ digest=$(sha256sum "$rom" | cut -d' ' -f1)
 mkdir "$2"
 out=$(realpath "$2")
 session=$(mktemp -d)
+session=$(realpath "$session")
 trap 'rm -rf -- "$session"' EXIT
 gcc -O2 -std=c99 -Wall -Wextra -Werror -fPIC -shared "$here/probe.c" -ldl -o "$session/probe.so"
 run_case() {
     local name=$1
     local dir="$session/$name"
     mkdir -p "$dir/config" "$dir/data" "$dir/shots"
-    printf 'run\n' | env XDG_CONFIG_HOME="$dir/config" XDG_DATA_HOME="$dir/data" \
+    # Keep xvfb-run's temporary paths short even on a long WSL mount.
+    # All files read or written by Mupen have absolute paths.
+    printf 'run\n' | env --chdir="$dir" TMPDIR=. XDG_CONFIG_HOME="$dir/config" XDG_DATA_HOME="$dir/data" \
         LIBGL_ALWAYS_SOFTWARE=1 PSS_DX="$2" PSS_Y="$3" PSS_SECOND="$4" \
         PSS_TRACE="$out/$name.csv" xvfb-run -a /usr/games/mupen64plus --debug --emumode 0 \
         --nosaveoptions --nospeedlimit --noosd --audio dummy --input "$session/probe.so" \
