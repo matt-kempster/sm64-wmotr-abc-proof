@@ -28,7 +28,7 @@ Module SW := SpawnWalk.
 Module SH := SpawnHold.
 
 (* ---- 1. the script: word, opcode, next word ---- *)
-Definition cwt : list (nat * (Z * nat)) := [(0, (0, 1)); (1, (17, 2)); (2, (12, 4)); (4, (8, 5)); (5, (12, 7)); (7, (9, 5))]%nat.
+Definition cwt : list (nat * (Z * nat)) := [(0%nat, (0, 1%nat)); (1%nat, (17, 2%nat)); (2%nat, (12, 4%nat)); (4%nat, (8, 5%nat)); (5%nat, (12, 7%nat)); (7%nat, (9, 5%nat))].
 Definition crb (st : BhvVM.vst) (r : nat * (Z * nat)) : bool :=
   Nat.eqb (v_i st) (fst r)
   && match word_at COINF (v_i st) with
@@ -166,7 +166,7 @@ Proof.
 Qed.
 Lemma free_lk : forall bF m m', ~ Mem.valid_block m0 bF -> fr (fun b _ => b = bF) m m' -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> LK m m'.
 Proof.
-  intros bF m m' N R P. apply (ap_lk _ m m'); [ | exact P | exact R ]. intros b z ->. split; [ intros ->; exact (N PBv) | intros g _ S; exact (N (cgv _ _ S)) ].
+  intros bF m m' N R P. apply (ap_lk (fun b _ => b = bF) m m'); [ | exact P | exact R ]. intros b z ->. split; [ intros ->; exact (N PBv) | intros g _ S; exact (N (cgv _ _ S)) ].
 Qed.
 
 (* ---- 3. the tail, for any oFlags ---- *)
@@ -189,7 +189,7 @@ Proof.
   { intros H0 mx my U I. apply (fr_impl _ _ _ _) with (2 := un_rg pool k0 _ _ _ _ U I). intros b z _ Q. left. exact Q. }
   apply (fr_trans _ m m1); [ apply (Go _ _ _ U1); unfold PostWalk.TH; intros; lia | ]. apply (fr_trans _ m1 mA); [ apply (Go _ _ _ U2); unfold PostWalk.TH; intros; lia | ].
   apply (fr_trans _ mA mB); [ exact (Go _ _ _ UB LU.xbg_in) | ]. apply (fr_trans _ mB mC); [ apply (Go _ _ _ U4); unfold PostWalk.LH; intros; lia | ].
-  destruct Ct4 as [-> | (id & b & i & I & S & St)]; [ apply fr_refl | ]. apply (fr_store _ _ _ _ _ _ _ St). intros _ _. right. exists id. split; [ | exact S ].
+  destruct Ct4 as [-> | (id & b & i & I & S & St)]; [ apply fr_refl | ]. apply (fr_store _ _ _ _ _ _ _ St). intros q _. right. exists id. split; [ | exact S ].
   destruct I as [<- | [<- | []]]; [ left; reflexivity | right; left; reflexivity ].
 Qed.
 
@@ -207,9 +207,9 @@ Proof.
   - exact (Ple_trans _ _ _ A (proj1 R)).
   - exact (hk_t _ _ _ _ _ _ _ _ _ B K).
   - exact (SurfSame.lk_t _ _ _ _ _ _ C (own_lk _ m m' ow_ownr A R)).
-  - apply (bw_ow lp pool la bco PB Hco Gl k0 rs m m' K); [ | | exact D ].
+  - apply (bw_ow lp pool la bco PB Gl k0 rs m m' K); [ | | exact D ].
     + apply (fr_keep _ _ _ _ _ _ _ R (bw_o _ _ _ _ _ D)). intros i _ [E | (E & _)]; revert E; [ ne Hco Hcc | ne Hco Hp ].
-    + apply (kd_ow pool k0 _ _ m m' R). intros b q [-> | (_ & Q)] E; [ revert E; ne Hcc Hp | lia ].
+    + apply (kd_ow pool k0 _ _ m m' R). intros b q [-> | (_ & Q)] E; [ exfalso; revert E; ne Hcc Hp | lia ].
 Qed.
 Lemma sp_ow : forall m m', fr (Ow pool bcc k0) m m' -> SpW m -> SpW m'.
 Proof.
@@ -245,7 +245,7 @@ Proof.
     + exact (Ple_trans _ _ _ A (proj1 F)).
     + exact (hk_t _ _ _ _ _ _ _ _ _ B K).
     + exact (SurfSame.lk_t _ _ _ _ _ _ C (ap_lk _ m m' (SH.fsk_apart lp PB Gl) A F)).
-    + apply (bw_ow lp pool la bco PB Hco Gl k0 rs m m' K); [ | | exact D ].
+    + apply (bw_ow lp pool la bco PB Gl k0 rs m m' K); [ | | exact D ].
       * exact (LinkWalk.i_co _ _ _ _ _ _ _ _ _ (SW.j_l _ _ _ _ _ _ _ _ _ _ _ _ I)).
       * intros ch d v W L. apply (KW ch d v); [ | exact L ]. intros i Hi. right. exact (W i Hi).
   - intros ch q v L. exact (SH.keep_gl lp pool k0 rs CoinNat.Wc m m' ch _ bcc q v R Hcc eq_refl L).
@@ -287,7 +287,7 @@ Proof.
       * exact (Gl _ _ S E).
     + intros c z Hz. destruct T as [S1 | [S1 | (E & T)]]; [ apply Ot; exact (not_eq_sym (Gl _ _ S1)) | apply Ot; exact (not_eq_sym (Gl _ _ S1)) | ].
       apply (Mem.load_store_other _ _ _ _ _ _ St). right. right. lia.
-  - apply (bw_ow lp pool la bco PB Hco Gl k0 rs m m' K); [ | apply KA | exact D ]. rewrite Ot by exact Nc. exact (bw_o _ _ _ _ _ D).
+  - apply (bw_ow lp pool la bco PB Gl k0 rs m m' K); [ | apply KA | exact D ]. rewrite Ot by exact Nc. exact (bw_o _ _ _ _ _ D).
 Qed.
 Lemma ks_t : forall a b c, KS a b /\ Bc a b -> KS b c /\ Bc b c -> KS a c /\ Bc a c.
 Proof. intros a b c (A1 & A2) (B1 & B2). split; [ exact (LU.kd_t _ a b c A1 B1) | intros ch q v L; exact (B2 _ _ _ (A2 _ _ _ L)) ]. Qed.
