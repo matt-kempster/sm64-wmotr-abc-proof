@@ -869,7 +869,7 @@ Section PRE.
     { unfold SlotHole.fb0. rewrite (h_ld pool k0 PreHole NoP g g1 CHg); [ reflexivity | ].
       intros _ i Hi. unfold PreHole, OW.O_FLAGS in *. cbn [size_chunk] in Hi. lia. }
     assert (HF0 : OW.flg_at G pool g k0 -> OW.flg_at G pool g1 k0).
-    { apply h_flg with (Hole := PreHole) (PV := NoP); [ exact ph_B | exact ph_S | exact CHg | unfold PreHole; intros; lia ]. }
+    { apply (h_flg lp pool k0 PreHole NoP ph_B ph_S g g1 CHg). unfold PreHole; intros; lia. }
     assert (HG0 : forall gmo, Genv.find_symbol G OLP._gMarioObject = Some gmo ->
       Mem.load Mint32 g gmo 0 = Some (OW.slot_v pool k0) -> forall i, 36 <= i < 40 -> ~ PreHole i)
       by (intros ? _ _ i Hi; unfold PreHole; lia).

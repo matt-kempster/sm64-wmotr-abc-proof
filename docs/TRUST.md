@@ -310,7 +310,7 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
 The code of `cur_obj_update` before and after the script is proved, not assumed (`PreKeep.v`,
 `PostKeep.v`). For that the object invariant now says that red coins, the hidden star, poles, the
 cannon, its lid, the boxes and Mario's object have no flag set that makes an object move by itself
-(`ObjWorld.ow_flg`; checked at the start state). The script commands keep this (`ObjFlags.v`); the
+(`ObjWorld.ow_flg`; checked at the start state and after the first real frame). The script commands keep this (`ObjFlags.v`); the
 `native_res_on` functions above must keep it too.
 
 **`Hobj_ter_ctr`.** One update of an exclamation box or cannon lid loads its collision surfaces at
