@@ -71,4 +71,6 @@ proofs/RoryCosine.v
 proofs/RoryThird.v
 proofs/Rory890.v
 proofs/RoryArch.v
+proofs/RorySteering.v
+proofs/RoryFlight.v
 proofs/MainTheorem.v

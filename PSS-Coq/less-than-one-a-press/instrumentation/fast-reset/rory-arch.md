@@ -58,4 +58,36 @@ That difference comes after both versions get a rebound at +37.5. The A-held fli
 
 For each flight and each A history the replay also checks the 30 movement alternatives at six points around the bounce and transition, following each for eight updates. No box, star spawn or pickup in those windows. Use `--csv` with an output file to record the exact controls and frame states from B onward.
 
-From the workspace run the JP Wafel Python with `-B`, [rory_arch.py](rory_arch.py) and `build/pss-tyler/into1044/fast44.m64`. The prepared castle approach is outside the in-level claim. No PSS state or heading is supplied.
+## Could better stick choices save the 1585 bounce?
+
+**Under the ordinary flight assumptions, the gap stays below 499.760.** The cutoff is strict. The airborne butt slide only changes into freefall after the timer passes 30 and the measured gap exceeds 500. An extra 50 units of height on the 2090 replay would still leave Mario short.
+
+### Every raw stick at three release times
+
+The [release check](rory_arch_sticks.py) restores one controller checkpoint at a time and tries B alone with every signed-byte X and Y pair. Counts are **per A history**. Both histories agree on the counts and extrema. This covers those three checkpoints and the named button combination.
+
+| B poll | Airborne slide | Grounded slide | Fastest airborne |
+| --- | ---: | ---: | ---: |
+| 2090 | 33,970 | 31,566 | +271.988617 |
+| 2100 | 37,922 | 27,614 | +273.250854 |
+| 2103 | 38,759 | 26,777 | +273.629425 |
+
+Every airborne result had zero vertical speed, Y at or below −1828.662, and yaw between −25080 and −24069. The table comes from JP Wafel. There is no claim that these were all possible departures from the arch.
+
+### What the proof covers
+
+[RorySteering](../../proofs/RorySteering.v) checks both generated direction tables and the positive high-speed calculation. Each ordinary airborne update spends a common stick input on acceleration and yaw. In particular, new speed + absolute yaw change divided by 256 is at most old speed + 1.16. Turning 512 units therefore costs at least 0.84 speed. We also use a separate gain cap of 0.16. The two bounds together are stronger than treating steering and speed as independent.
+
+[RoryFlight](../../proofs/RoryFlight.v) allows a fresh stick every update. Start with forward speed at most +274, yaw at least 24000 units away from positive Z, initial Y at most −1820, zero vertical speed and the ordinary fall. The speed model uses the binary32 speed calculation for inputs between +36 and +512, normalized magnitude in [0, 1] and up to 1.01 yaw units of error including integer conversion. It uses the same yaw and speed on either side of a first rebound on 1410, 1417 or 1585. The game can aim at any nonvoid upward static face afterward.
+
+* Through 44 incoming updates, the cost of the turn limits speed at the bounce. A faster arrival still faces farther away from the box. The proof counts lost forward distance for the first ten steering updates after the rebound. By then, even if we stop charging for the facing error, Mario cannot get a gap above 500.
+* From 45 incoming updates onward the bounce itself is too low. The hypothesis allows a landing 80 units above the height at the start of the landing update, with ordinary gravity and the −75 terminal fall. The lowest upward static floor above the death plane is at Y −4587.
+* After the rebound, allow the full +37.5 rise with gravity four through 29 updates, and a vertical change at most −100 thereafter. Allow one extra net unit of Z beyond the total of the velocity projections and two units of extra clearance beyond the unrounded planes and rise. The proof uses the 1,126 static mesh triangles for each version. These are motion and surface hypotheses. It does not prove every game execution follows the model.
+
+The [numeric replay check](rory_arch_model.py) compares each full airborne update of the 2090 route against the speed expression and yaw tolerance. It checks the start and queried floor projections, Z travel and gap from the bounce through the last full airborne update. The largest positive excess in Z was under 0.00053 and the largest excess in clearance was under 0.062, across both A histories. The check uses the actual raw controls recorded on the A-held branch for both.
+
+The 1394 platform, higher rails, a push beyond those allowances, a different action and a different kind of finish are still outside this result. Rory’s own 894/1050 launch also lies outside the +274 speed range.
+
+### Reproduce
+
+From the workspace run the JP Wafel Python with `-B`, [rory_arch.py](rory_arch.py) and `build/pss-tyler/into1044/fast44.m64`. The prepared castle approach is outside the in-level claim. No PSS state or heading is supplied. Run [rory_arch_sticks.py](rory_arch_sticks.py) and [rory_arch_flight.py](rory_arch_flight.py) with the same opening. For [rory_arch_model.py](rory_arch_model.py) give the opening followed by `build/pss-tyler/corner-study/surfaces`. The proof command inside PSS is `bash pipeline/discipline-check.sh --full-build`.
