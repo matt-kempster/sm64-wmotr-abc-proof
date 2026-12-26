@@ -30,7 +30,10 @@ Module OW := ObjWorld.
 Module OLP := object_list_processor.
 Module SO := spawn_object.
 
-Definition fk_ids : list ident := OLP._gMarioObject :: surface_load._sSurfaceNodePool :: part_ids.
+(* 2026-12-26: and the globals H's view reads, and the camera's cutscene byte *)
+Definition vw_ids : list ident := [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; save_file._gSaveBuffer; camera._gCamera;
+  camera._gCutsceneTimer; camera._sCutsceneShot; camera._sObjectCutscene; camera._gRecentCutscene; platform_displacement._gMarioPlatform; level_update._gMarioStates].
+Definition fk_ids : list ident := OLP._gMarioObject :: surface_load._sSurfaceNodePool :: part_ids ++ vw_ids.
 
 (* ---- 1. the cells ---- *)
 Section CELLS.
@@ -40,7 +43,8 @@ Section CELLS.
   Definition CF (m : mem) (b : block) (z n : Z) : Prop :=
     (exists id, In id fk_ids /\ Genv.find_symbol ge id = Some b)
     \/ (exists no, OW.gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr b no) m /\ u no <= z /\ Mem.valid_block m b)
-    \/ (b = pool /\ exists k, 0 <= k < OW.NSLOT /\ k * OW.OSZ + 136 <= z /\ z + n <= (k + 1) * OW.OSZ).
+    \/ (b = pool /\ exists k, 0 <= k < OW.NSLOT /\ k * OW.OSZ + 136 <= z /\ z + n <= (k + 1) * OW.OSZ)
+    \/ (exists co, OW.gcell ge camera._gCamera Mint32 (Vptr b co) m /\ Ple (Genv.genv_next ge) b /\ z = u co + 48 /\ n = 1 /\ Mem.valid_block m b).
 
   Definition FK (m0 m : mem) : Prop :=
     Ple (Mem.nextblock m0) (Mem.nextblock m)
@@ -51,7 +55,9 @@ Section CELLS.
 
   Lemma CF_mv : forall m0 m b z n, FK m0 m -> CF m0 b z n -> CF m b z n.
   Proof.
-    intros m0 m b z n (N & L) [H | [(no & (bc & Hs & Lc) & Hz & V) | H]]; [ left; exact H | right; left | right; right; exact H ].
+    intros m0 m b z n (N & L) [H | [(no & (bc & Hs & Lc) & Hz & V) | [H | (co & (bc & Hs & Lc) & Gd & Hz & Hn & V)]]]; [ left; exact H | right; left | right; right; left; exact H | right; right; right ].
+    2: { exists co. split; [ exists bc; split; [ exact Hs | ] | split; [ exact Gd | split; [ exact Hz | split; [ exact Hn | exact (Plt_Ple_trans _ _ _ V N) ] ] ] ].
+         rewrite L; [ exact Lc | left; exists camera._gCamera; split; [ apply ObjPhase.existsb_in; vm_compute; reflexivity | exact Hs ] ]. }
     exists no. split; [ exists bc; split; [ exact Hs | ] | split; [ exact Hz | exact (Plt_Ple_trans _ _ _ V N) ] ].
     rewrite L; [ exact Lc | left; exists surface_load._sSurfaceNodePool; exact (conj np_id Hs) ].
   Qed.
@@ -70,7 +76,7 @@ Section CELLS.
   Proof.
     intros Q m m2 G Hp U H. split; [ exact (Mem.unchanged_on_nextblock _ _ _ U) | ].
     intros ch b z C. apply (Mem.load_unchanged_on_1 Q m m2 ch b z U).
-    - destruct C as [(id & _ & Hs) | [(no & _ & _ & V) | (-> & _)]]; [ | exact V | ].
+    - destruct C as [(id & _ & Hs) | [(no & _ & _ & V) | [(-> & _) | (co & _ & _ & _ & _ & V)]]]; [ | exact V | | exact V ].
       + exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hs) G).
       + exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) G).
     - intros i Hi. exact (H b z _ i C Hi).
@@ -93,13 +99,14 @@ Section CELLS.
       assert (T : existsb (Pos.eqb id) (OLP._gObjectPool :: fk_ids) = true)
         by (apply existsb_exists; exists id; split; [ exact Hi | apply Pos.eqb_refl ]).
       rewrite T in Ne. discriminate Ne. }
-    destruct C as [(id' & Hi & Hs') | [(no & Gc & _) | (-> & _)]].
+    destruct C as [(id' & Hi & Hs') | [(no & Gc & _) | [(-> & _) | (co & _ & Gd & _)]]].
     - exact (Nid id' (or_intror Hi) Hs').
     - pose proof How as (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & _ & _ & _ & _ & _ & _ & _ & C0).
       destruct (OW.ow_spool _ _ _ _ _ _ _ _ _ _ _ _ C0) as (P & no2 & so2 & HPn & _ & (b2 & Hs2 & L2) & _).
       destruct Gc as (b1 & Hs1 & L1). rewrite Hs2 in Hs1. injection Hs1 as <-. rewrite L2 in L1. injection L1 as -> _.
       pose proof (Genv.genv_symb_range _ _ Hs) as R. unfold Plt, Ple in *. lia.
     - exact (Nid _ (or_introl eq_refl) Hp).
+    - pose proof (Genv.genv_symb_range _ _ Hs) as R. unfold Plt, Ple in *. lia.
   Qed.
 
   (* ---- 2. fl_same ---- *)
@@ -141,7 +148,7 @@ Section CELLS.
       assert (F0 : floor_head ge m0 hd).
       { destruct FH as (id & bp & z1 & x1 & Hi & Hs & Rz & Rx & Ld). exists id, bp, z1, x1.
         do 4 (split; [ assumption | ]). cbn [Mem.loadv] in *.
-        rewrite <- (Ls id bp _ _ (or_intror (or_intror Hi)) Hs). exact Ld. }
+        rewrite <- (Ls id bp _ _ (or_intror (or_intror (in_or_app part_ids vw_ids _ (or_introl Hi)))) Hs). exact Ld. }
       pose proof (floor_head_part _ _ _ F0) as (id & bp & o & Hi & Hs & Ld).
       destruct (SW id bp _ hd Hi Hs Ld) as (l & Hw & Fa).
       pose proof (ol_back m0 m P no K Gn hd s OL _ _ Hw) as O0.
@@ -160,7 +167,7 @@ Section CELLS.
       + cbn [sobj Mem.loadv]. symmetry. apply LS. lia.
     - intros bg pl k Hg Hk Lg. rewrite (Ls _ _ _ _ (or_introl eq_refl) Hg) in Lg.
       split; [ exact Lg | ]. pose proof (Hmp bg pl k Hg Hk Lg) as ->.
-      split; apply L; right; right; (split; [ reflexivity | exists k; split; [ exact Hk | ] ]);
+      split; apply L; right; right; left; (split; [ reflexivity | exists k; split; [ exact Hk | ] ]);
         change O_POSX with 160; change O_POSZ with 168; unfold OW.OSZ; cbn [size_chunk]; lia.
   Qed.
 End CELLS.
@@ -224,7 +231,7 @@ Section UNL.
     assert (PS : b = pool -> (forall d n0, In (d, n0) UnloadSharp.UWL -> z' < k * OW.OSZ + d \/ k * OW.OSZ + d + n0 <= z')
                  /\ (forall j, z' < j * OW.OSZ + ObjWorld.G_PREV \/ j * OW.OSZ + ObjWorld.G_CHILD <= z')
                  /\ (forall j, z' < j * OW.OSZ + ObjWorld.O_NEXT \/ j * OW.OSZ + ObjWorld.O_PREV + 4 <= z')).
-    { intros ->. destruct Cf as [(id & Hin & Hs) | [(no & Gc & _) | (_ & k1 & Hk1 & Z1 & Z2)]].
+    { intros ->. destruct Cf as [(id & Hin & Hs) | [(no & Gc & _) | [(_ & k1 & Hk1 & Z1 & Z2) | (co & _ & Gd & _)]]].
       - exfalso. assert (E : id = OLP._gObjectPool) by (eapply Genv.genv_vars_inj; eassumption). subst id.
         revert Hin. vm_compute. intros Hin. repeat (destruct Hin as [E | Hin]; [ discriminate E | ]). exact Hin.
       - exfalso. destruct (OW.ow_spool _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no2 & so2 & HPn & _ & (b2 & Hs2 & L2) & _).
@@ -236,7 +243,8 @@ Section UNL.
             repeat (destruct Hin as [E | Hin]; [ injection E as <- <-; lia | ]). destruct Hin. }
           destruct (Z.lt_trichotomy k1 k) as [Hlt | [-> | Hgt]]; [ left; nia | right; lia | right; nia ].
         + intros j. destruct (Z.lt_trichotomy j k1) as [Hlt | [-> | Hgt]]; [ right; nia | right; lia | left; nia ].
-        + intros j. destruct (Z.lt_trichotomy j k1) as [Hlt | [-> | Hgt]]; [ right; nia | right; lia | left; nia ]. }
+        + intros j. destruct (Z.lt_trichotomy j k1) as [Hlt | [-> | Hgt]]; [ right; nia | right; lia | left; nia ].
+      - exfalso. pose proof (Genv.genv_symb_range _ _ Hp) as R. unfold Plt, Ple in *. lia. }
     split; [ | split; [ | split; [ | exact NS ] ] ].
     - destruct (eq_block b pool) as [E | N]; [ right; exact (proj1 (PS E)) | left; exact N ].
     - intros [(E & j & _ & Hj) | (E & _)]; [ destruct (proj1 (proj2 (PS E)) j); lia | exact (N1 E) ].
@@ -262,13 +270,19 @@ Section UNL.
     destruct Hch as [(E1 & ->) | (E2 & ->)].
     - destruct (T1 E1) as (b1 & o1 & Li1 & [(Sps & Eo) | (no1 & Gc & Ino)]); rewrite Li in Li1; injection Li1 as <- <-.
       + left. exact (CF_ne G pool bm m _ bt b z n (pc_ow m HP) Hp Sps ltac:(vm_compute; reflexivity) Cf).
-      + destruct (eq_block b bt) as [-> | N]; [ right; right | left; exact N ].
+      + destruct (eq_block b bt) as [-> | N]; [ right | left; exact N ].
         destruct (OW.ow_spool _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no2 & so2 & HPn & _ & (b2 & Hs2 & L2) & _).
         destruct Gc as (b1 & Hs1 & L1). rewrite Hs2 in Hs1. injection Hs1 as <-. rewrite L2 in L1. injection L1 as -> ->.
-        destruct Cf as [(id & _ & Hs) | [(no & (b1 & Hs1 & L1) & Hz & _) | (-> & _)]].
+        destruct Cf as [(id & _ & Hs) | [(no & (b1 & Hs1 & L1) & Hz & _) | [(-> & _) | (co & (b1 & Hs1 & L1) & _ & -> & -> & _)]]].
         * exfalso. pose proof (Genv.genv_symb_range _ _ Hs) as R0. unfold Plt, Ple in *. lia.
         * rewrite Hs2 in Hs1. injection Hs1 as <-. rewrite L2 in L1. injection L1 as ->. cbn [size_chunk]. lia.
         * exfalso. pose proof (Genv.genv_symb_range _ _ Hp) as R0. unfold Plt, Ple in *. lia.
+        * (* the respawn cell is off the Camera: cam_si *)
+          pose proof HP as (_ & Ph & _). pose proof (FfWorld.lvl_w_cam _ _ (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Ph))))))) as Cw.
+          destruct (proj1 (FfWorld.cam_w_pins _ _ Cw) b1 Hs1 bt co L1) as (ga & bad & oa & Sa & La & Lc).
+          destruct (FfWorld.cam_w_si _ _ Cw ga bad oa Sa La) as (cb & co' & Lc2 & Sf). rewrite Lc in Lc2. injection Lc2 as <- <-.
+          destruct (Sf b2 bt _ Hs2 L2) as [N | N]; [ exfalso; exact (N eq_refl) | ].
+          unfold FfWorld.SI_SPAN, ObjWorld.SI_SPAN, FfWorld.CAM_SZ in *. cbn [size_chunk]. lia.
     - destruct (T2 E2) as (b1 & o1 & Li1 & Smo & _). rewrite Li in Li1. injection Li1 as <- <-.
       left. exact (CF_ne G pool bm m _ bt b z n (pc_ow m HP) Hp Smo ltac:(vm_compute; reflexivity) Cf).
   Qed.
@@ -333,8 +347,8 @@ Section UNL.
       intros b' z n i Cf _ ->.
       assert (NSy : forall id, Genv.find_symbol G id = Some b -> False).
       { intros id Hs'. pose proof (Genv.genv_symb_range _ _ Hs') as R. unfold Plt, Ple in *. lia. }
-      destruct Cf as [(id & _ & Hs') | [(no & (b1 & Hs1 & L1) & _) | (-> & _)]]; [ exact (NSy _ Hs') | | exact (NSy _ Hp) ].
-      exact (BlindKeep.rch g mx Hc Mint32 b1 0 b no (BlindKeep.mp_sym lp g Hsy _ _ Hs1) L1 Hgb).
+      destruct Cf as [(id & _ & Hs') | [(no & (b1 & Hs1 & L1) & _) | [(-> & _) | (no & (b1 & Hs1 & L1) & _)]]]; [ exact (NSy _ Hs') | | exact (NSy _ Hp) | ].
+      all: exact (BlindKeep.rch g mx Hc Mint32 b1 0 b no (BlindKeep.mp_sym lp g Hsy _ _ Hs1) L1 Hgb).
     - intros mx m1 b (((_ & _ & HM) & Hphi & _) & _) Ha.
       pose proof Hphi as (_ & _ & _ & (Hgn & (d & FWF) & _) & _).
       pose proof (Mem.alloc_result _ _ _ _ _ Ha) as Eb. subst b.

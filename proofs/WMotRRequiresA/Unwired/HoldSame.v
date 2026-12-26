@@ -423,8 +423,10 @@ Proof.
   split; [ exact S | split; [ | split; [ exact Gp | split; [ | exact Gm ] ] ] ].
   - apply sc_sf; [ exact O | ]. intros ch b z [(id & Hi & Sb) | (no & Gc & _)]; [ | exact (K ch b z (Np b no Gc)) ].
     apply (Kg id b); [ | exact Sb ]. destruct Hi as [<- | Hi]; [ inl | exact (Ip id Hi) ].
-  - split; [ exact N | ]. intros ch b z [(id & Hi & Sb) | [(no & Gc & _) | (-> & _)]]; [ | exact (K ch b z (Np b no Gc)) | exact (Kg OLP._gObjectPool pool ltac:(inl) Hp ch z) ].
-    apply (Kg id b); [ | exact Sb ]. destruct Hi as [<- | [<- | Hi]]; [ inl | inl | exact (Ip id Hi) ].
+  - split; [ exact N | ]. intros ch b z [(id & Hi & Sb) | [(no & Gc & _) | [(-> & _) | (co & (bg & Sg & Lg) & _)]]]; [ | exact (K ch b z (Np b no Gc)) | exact (Kg OLP._gObjectPool pool ltac:(inl) Hp ch z) | exact (K ch b z (R _ bg b co (or_introl eq_refl) Sg Lg)) ].
+    destruct (Pos.eqb_spec id MS) as [-> | Nm]; [ change (Genv.find_symbol G level_update._gMarioStates = Some b) in Sb; rewrite Hbm_sym in Sb; injection Sb as <-; exact (K ch bm z Nb) | ].
+    apply (Kg id b); [ | exact Sb ]. pose proof (proj1 (forallb_forall (fun j => Pos.eqb j MS || existsb (Pos.eqb j) hids) LidUnl.fk_ids) ltac:(vm_compute; reflexivity) id Hi) as Q.
+    cbv beta in Q. apply orb_true_iff in Q as [Q | Q]; [ apply Pos.eqb_eq in Q; contradiction | exact (OP.existsb_in _ _ Q) ].
 Qed.
 (* a store into a global H does not read *)
 Theorem store_HH : forall i id bg ch z x m0 m, Genv.find_symbol G id = Some bg -> existsb (Pos.eqb id) (TS :: MS :: hids) = false ->

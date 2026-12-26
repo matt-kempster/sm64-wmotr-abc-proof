@@ -70,28 +70,25 @@ Section LF.
   Notation G := (lp_ge lp).
   Variable bm : block.
 
-  Theorem mplat_lid : forall m0 m t m' vr v pool l,
+  (* the value stored: NULL, or the object of a floor hit at Mario's object *)
+  Theorem mplat_hit : forall m t m' vr pool bgmo k xx xz,
     eval_funcall function_entry2 G m (Internal PD.f_update_mario_platform) [] t m' vr ->
     Ple (Genv.genv_next G) (Mem.nextblock m) -> OW.obj_w G bm m ->
-    hold G m0 -> rd_view G m0 = Some v -> fl_same G m0 m ->
     Genv.find_symbol G object_list_processor._gObjectPool = Some pool ->
-    In l (v_lids v) -> live l = false ->
+    Genv.find_symbol G object_list_processor._gMarioObject = Some bgmo ->
+    0 <= k < OW.NSLOT -> Mem.load Mint32 m bgmo 0 = Some (OW.slot_v pool k) ->
+    Mem.load Mfloat32 m pool (k * OW.OSZ + O_POSX) = Some (Vsingle xx) ->
+    Mem.load Mfloat32 m pool (k * OW.OSZ + O_POSZ) = Some (Vsingle xz) ->
     forall bgp, Genv.find_symbol G PD._gMarioPlatform = Some bgp ->
-      Mem.load Mint32 m' bgp 0 <> Some (OW.slot_v pool (l_k l)).
+      Mem.load Mint32 m' bgp 0 = Some (Vint Int.zero)
+      \/ exists hd s h x, floor_head G m hd /\ on_list m hd s
+           /\ ffl_hit16 m s (ycast (Vsingle xx)) (ycast (Vsingle xz)) h
+           /\ sobj m s = Some x /\ Mem.load Mint32 m' bgp 0 = Some x.
   Proof.
-    intros m0 m t m' vr v pool0 l Hev Hgn How HH RV (FS & MS) Pl Hin Dead bgp Hgp.
-    destruct (MplatKeep.gmo_sym lp H12) as (bgmo & Hgmo).
+    intros m t m' vr pool0 bgmo k xx xz Hev Hgn How Pl Hgmo Rk Lg Lx Lz bgp Hgp.
     pose proof How as (pool & la & fl & gol & gmo & sdp & gdi & rs & fss & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     rewrite Pl in S1. injection S1 as ->.
-    assert (Egmo : gmo = bgmo) by (change object_list_processor._gMarioObject with PD._gMarioObject in S5; congruence).
-    subst gmo.
-    destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (k & Hk & Lg & _).
-    pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as Cr.
-    assert (H0 : (0 < OW.NLIST)%nat) by (unfold OW.NLIST; lia).
-    destruct (ObjLoop.ring_i_spec _ _ _ _ _ (ObjLoop.rings_nth _ _ _ _ Cr 0 H0)) as (_ & Hall).
-    destruct (Hall k Hk) as (Rk & _).
-    destruct (MS bgmo pool k S5 Rk Lg) as (Lg0 & Ex & Ez).
-    destruct (view_pos G m0 v bgmo pool k RV S5 Rk Lg0) as (Lx & Lz). rewrite <- Ex in Lx. rewrite <- Ez in Lz.
+    change (Genv.find_symbol G PD._gMarioObject = Some bgmo) in Hgmo.
     pose proof (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no & spo & HP & _ & _ & _ & SW).
     assert (Gv : forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m b)
       by exact (glob_valid_of_nextbound lp m Hgn).
@@ -198,21 +195,45 @@ Section LF.
       (L1 _ _ _ (Gv _ _ Hgmo)), Lg in Lg2.
     unfold OW.slot_v in Lg2. injection Lg2 as <- <-.
     rewrite (Mem.load_store_other _ _ _ _ _ _ St2) by (left; exact (not_eq_sym Npl)).
-    rewrite (Mem.load_store_same _ _ _ _ _ _ St1). intros EX. injection EX as EX.
-    destruct XX as [(-> & _) | (sb & so & _ & _ & Lf & Lx1 & _)]; [ discriminate EX | ].
-    assert (EX1 : X1 = OW.slot_v pool (l_k l))
-      by (unfold OW.slot_v in *; destruct X1; cbv [Val.load_result Archi.ptr64] in EX; congruence).
-    subst X1.
+    rewrite (Mem.load_store_same _ _ _ _ _ _ St1).
+    destruct XX as [(-> & _) | (sb & so & _ & _ & Lf & Lx1 & _)]; [ left; reflexivity | ].
+    assert (LR : Val.load_result Mint32 X1 = X1).
+    { pose proof (Mem.load_cast _ _ _ _ _ Lx1) as K0. cbn in K0. pose proof (Mem.load_type _ _ _ _ _ Lx1) as T0.
+      destruct X1; cbn in T0 |- *; try reflexivity; destruct T0. }
     destruct (FF (Vptr sb so)) as [[N | N] | (hd & FH & OL & Hit)]; [ exact Lf | discriminate N | discriminate N | ].
     assert (FHm : floor_head G m hd).
     { destruct FH as (id & bp & z & x & Hi & Hs & Rz & Rx & Ld). exists id, bp, z, x.
       do 4 (split; [ assumption | ]). cbn [Mem.loadv] in *. rewrite (L1 _ _ _ (Gv _ _ Hs)) in Ld. exact Ld. }
     pose proof (floor_head_part _ _ _ FHm) as PH. pose proof (OLb hd _ PH OL) as OLm.
     destruct (SF hd _ PH OLm) as (o & E & VP & Uo). injection E as -> ->.
-    destruct (FS hd (Vptr P o) _ _ h FHm OLm (hit16_transfer m1 m P o _ _ h (fun ch z => L1 ch P z VP) Hit))
-      as (F0 & O0 & H1 & Es).
-    apply (lid_floor G m0 v pool l HH RV Pl Hin Dead hd (Vptr P o) h F0 O0 H1).
-    rewrite Es. cbn [sobj Mem.loadv].
+    right. exists hd, (Vptr P o), h, X1. split; [ exact FHm | split; [ exact OLm | ] ].
+    split; [ exact (hit16_transfer m1 m P o _ _ h (fun ch z => L1 ch P z VP) Hit) | ].
+    split; [ | rewrite LR; reflexivity ]. cbn [sobj Mem.loadv].
     rewrite (L2 _ _ _ VP NsP (fun E => PnS VP (or_intror E))), (L1 _ _ _ VP) in Lx1. exact Lx1.
+  Qed.
+
+  Theorem mplat_lid : forall m0 m t m' vr v pool l,
+    eval_funcall function_entry2 G m (Internal PD.f_update_mario_platform) [] t m' vr ->
+    Ple (Genv.genv_next G) (Mem.nextblock m) -> OW.obj_w G bm m ->
+    hold G m0 -> rd_view G m0 = Some v -> fl_same G m0 m ->
+    Genv.find_symbol G object_list_processor._gObjectPool = Some pool ->
+    In l (v_lids v) -> live l = false ->
+    forall bgp, Genv.find_symbol G PD._gMarioPlatform = Some bgp ->
+      Mem.load Mint32 m' bgp 0 <> Some (OW.slot_v pool (l_k l)).
+  Proof.
+    intros m0 m t m' vr v pool0 l Hev Hgn How HH RV (FS & MS) Pl Hin Dead bgp Hgp EX.
+    pose proof How as (pool & la & fl & gol & gmo & sdp & gdi & rs & fss & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
+    rewrite Pl in S1. injection S1 as ->.
+    destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (k & Hk & Lg & _).
+    pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as Cr.
+    assert (H0 : (0 < OW.NLIST)%nat) by (unfold OW.NLIST; lia).
+    destruct (ObjLoop.ring_i_spec _ _ _ _ _ (ObjLoop.rings_nth _ _ _ _ Cr 0 H0)) as (_ & Hall).
+    destruct (Hall k Hk) as (Rk & _).
+    destruct (MS gmo pool k S5 Rk Lg) as (Lg0 & Ex & Ez).
+    destruct (view_pos G m0 v gmo pool k RV S5 Rk Lg0) as (Lx & Lz). rewrite <- Ex in Lx. rewrite <- Ez in Lz.
+    destruct (mplat_hit m t m' vr pool gmo k _ _ Hev Hgn How Pl S5 Rk Lg Lx Lz bgp Hgp) as [E | (hd & s & h & x & FH & OL & Hit & So & E)];
+      rewrite E in EX; [ discriminate EX | injection EX as -> ].
+    destruct (FS hd s _ _ h FH OL Hit) as (F0 & O0 & H1 & Es).
+    apply (lid_floor G m0 v pool l HH RV Pl Hin Dead hd s h F0 O0 H1). rewrite Es. exact So.
   Qed.
 End LF.
