@@ -317,14 +317,14 @@ Ltac cur2 vv := stp; stp; stp; vk; gl; evs; ldk; evs; stp; stp; ldk; evs;
   assert (Ne : Float32.cmp Cne (Float32.of_int (Int.repr 0)) (Float32.of_int (Int.repr 0)) = false) by (vm_compute; reflexivity).
   stp. stp. stp. repeat o1. rewrite Ne. apply WallMiss.cond_b; intros C; [ discriminate C | clear C ].
   stp. repeat o1. rewrite Ne. apply WallMiss.cst_b. evs. stp. apply WallMiss.cond_b; intros C; [ discriminate C | clear C ]. stp.
-  stp. stp. repeat first [ gl | pcast | o1 ]. callee Rr m3 EV. evs. idtac "F".
+  stp. stp. repeat first [ gl | pcast | o1 ]. callee Rr m3 EV. evs.
   destruct (fric_run m2 bF _ m3 _ N1 N2 ltac:(assumption) ltac:(assumption) EV) as (K3 & LF). clear EV.
   assert (Fr3 : fr (Rl m) m m3) by (eapply fr_trans; [ exact Fr | eapply fr_impl; [ | exact K3 ]; intros b i _ ->; right; exact NF ]).
   repeat match goal with K : Mem.load ?ch m2 ?b ?z = Some ?w |- _ =>
     assert (Mem.load ch m3 b z = Some w) by (apply (fr_keep _ _ _ _ _ _ _ K3 K); intros ? _ E; congruence); clear K end.
   clear K3 K2 Fr. rename Fr3 into Fr. stp. stp. repeat first [ pcast | o1 ].
   intros w m4 C. pose proof (Hsq _ _ _ _ C). subst m4. apply (Hsv sq00 _ _ _ (proj1 sq00_ok)) in C. subst w. evs.
-  destruct sq00_ok as (_ & Zs). cur1. idtac "I".
+  destruct sq00_ok as (_ & Zs). cur1.
   repeat nx2. uP. intros mf Hf. eapply Fin; [ exact Zs | eassumption | eexists; eassumption | eassumption.. ].
 Qed.
 End CY.

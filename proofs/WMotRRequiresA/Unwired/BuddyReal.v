@@ -572,6 +572,30 @@ Proof.
   - exact Pc'.
   - apply (gfx_eq _ m m' Fr V); [ | exact Gx ]. intros bl z S (W & _). apply (sne _ _ _ _ S Hp); [ RenderAnim.neq | exact W ].
 Qed.
+(* a step in his own slot, in what H does not read, and in the graphics pool's end pointer *)
+Definition WO : reg := fun bl z => (bl = pool /\ exists d, ownb d /\ z = oo + d) \/ LsContract.gblk G (memory._gGfxPoolEnd :: BQ) bl.
+Lemma st_wide : forall m m' u act st ob rc b b', St m u act st ob rc b -> fr WO m m' -> budc m' b' -> settled m' pool oo -> BuddyGeo.gfx_ok G m' -> St m' u act st ob rc b'.
+Proof.
+  intros m m' u act st ob rc b b' T Fr Sb' Pc' Gx'. pose proof (fun id bl => st_vb m u act st ob rc b id bl T) as V.
+  destruct T as [F Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb Pc Gx].
+  assert (N : forall id bl z, Genv.find_symbol G id = Some bl -> existsb (Pos.eqb id) (object_list_processor._gObjectPool :: memory._gGfxPoolEnd :: BQ) = false -> ~ WO bl z).
+  { intros id bl z S X W. cbn [existsb] in X. apply orb_false_elim in X as (X1 & X2). apply Pos.eqb_neq in X1.
+    destruct W as [(-> & _) | W]; [ exact (sne _ _ _ _ S Hp X1 eq_refl) | exact (UnloadObj.gblk_not G (memory._gGfxPoolEnd :: BQ) id bl S X2 W) ]. }
+  assert (K : forall ch id bl z, Genv.find_symbol G id = Some bl -> existsb (Pos.eqb id) (object_list_processor._gObjectPool :: memory._gGfxPoolEnd :: BQ) = false ->
+    Mem.load ch m' bl z = Mem.load ch m bl z) by (intros ch id bl z S X; exact (fr_load WO m m' ch bl z Fr (V _ _ S) (fun i _ => N id bl i S X))).
+  constructor.
+  - eapply fr_trans; [ exact F | ]. eapply fr_impl; [ | exact Fr ]. intros bl z _ [W | (id & [<- | I] & S)]; [ left; exact W | right; right; left | right; left ].
+    + exists memory._gGfxPoolEnd. split; [ unfold BV; cbn [In]; auto 6 | exact S ].
+    + exists id. split; assumption.
+  - rewrite (unl_eq WO m m' Fr V); [ exact Su | ]. intros id bl z I S. apply (N id bl z S). destruct I as [<- | [<- | [<- | []]]]; vm_compute; reflexivity.
+  - split; [ rewrite (K _ _ _ _ Hms) by (vm_compute; reflexivity); exact Sa | exact Ra ].
+  - split; [ rewrite (K _ _ _ _ Hms) by (vm_compute; reflexivity); exact Ss | exact Rs ].
+  - split; [ rewrite (K _ _ _ _ Hob) by (vm_compute; reflexivity); exact So | exact Ro ].
+  - split; [ rewrite (K _ _ _ _ Hrc) by (vm_compute; reflexivity); exact Sr | exact Rr ].
+  - exact Sb'.
+  - exact Pc'.
+  - exact Gx'.
+Qed.
 Lemma own_store : forall m ch d v m', Mem.store ch m pool (oo + d) v = Some m' -> (forall x, d <= x < d + size_chunk ch -> ownb x) ->
   fr (fun bl z => bl = pool /\ exists d, ownb d /\ z = oo + d) m m'.
 Proof. intros m ch d v m' S O. apply (fr_store _ _ _ _ _ _ _ S). intros i Hi. split; [ reflexivity | ]. exists (i - oo). split; [ apply O; lia | lia ]. Qed.
