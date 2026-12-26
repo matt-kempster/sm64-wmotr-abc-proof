@@ -3,6 +3,8 @@
     A turn away from a wall, or a coast outside the two displacement
     bounds, needs a different argument. *)
 From Coq Require Import List Bool ZArith Lia Reals Lra.
+From compcert Require Import AST.
+From PSS.Proofs Require Import RailGate Rail1177 T11Facing EastTurn SecondTurn.
 From PSS.Proofs Require Import Mesh EarlyGround Brake868 InsideRail Transport1042 WallOrders.
 Import ListNotations PSSMesh.
 Module Return1509.
@@ -145,11 +147,134 @@ Proof.
       * unfold B.length_at_most. repeat split; lra.
     + exists 2100,700. unfold B.length_at_most. repeat split; lra.
 Qed.
+(** A sign-changing final turn on either of the two eastern triangles.
+    Both signs of speed are considered. Only the positive exit was used
+    in the recorded successful comparison. *)
+Module F := T11Facing.
+Module S := SecondTurn.
+Local Open Scope Z_scope.
+Definition slot h := (if h <? 0 then 65536+h else h)/16.
+Definition wanted (neg:bool) r := if neg then 18736 <= r <= 18751 else -14032 <= r <= -14017.
+Definition need (neg:bool) i := if neg then 25135 <= i <= 25150 else -7633 <= i <= -7618.
+Definition at_slot tab j := nth_error (F.dirs tab) (Z.to_nat j).
+Definition test tab (neg:bool) j k :=
+  match at_slot tab j, at_slot tab k with
+  | Some (Init_float32 a, Init_float32 b), Some (Init_float32 c, Init_float32 e) =>
+    match Rail1177.scaled a, Rail1177.scaled b, Rail1177.scaled c, Rail1177.scaled e with
+    | Some u, Some v, Some w, Some z =>
+      if neg then (u+v <=? 0) && (0 <=? w-z) && (0 <=? w+3*z) &&
+                  (12*u+11*v <=? 0) && (0 <=? w+4*z)
+      else (0 <=? u+v) && (w-z <=? 0) && (w+3*z <=? 0) &&
+           (0 <=? 12*u+11*v) && (w+4*z <=? 0)
+    | _,_,_,_ => false end
+  | _,_ => false end.
+Definition tables d atan tab :=
+  map (EastTurn.yaw d atan) [1189;1190] = [Some (-10825);Some (-10825)] /\
+  (test tab true 1570 1171 && test tab true 1571 1171 &&
+   test tab false 3618 3219 && test tab false 3619 3219) = true.
+Lemma jp_tables : tables InsideRail.jp W.jp_atan F.jp.
+Proof. split; vm_compute; reflexivity. Qed.
+Lemma us_tables : tables InsideRail.us W.us_atan F.us.
+Proof. split; vm_compute; reflexivity. Qed.
+
+Lemma directions d atan tab w n neg i r :
+  tables d atan tab -> (w=1189 \/ w=1190) -> EastTurn.yaw d atan w = Some n ->
+  -32768 <= i <= 32767 -> S.turns n i r -> wanted neg r ->
+  need neg i /\ test tab neg (slot i) (slot r) = true.
+Proof.
+  intros [T C] W0 N I [_ A] R0.
+  cbn [map] in T. injection T as P Q.
+  assert (n= -10825) by (destruct W0; subst w; congruence). subst n.
+  unfold S.bounce,EastTurn.turn in A.
+  destruct (S.short_spec (-10825-(i- -10825))) as [_ [q B0]].
+  rewrite !andb_true_iff in C.
+  assert (L : need neg i) by (destruct neg; cbn [need wanted] in *; lia).
+  split; [exact L|]. destruct neg; cbn [wanted need] in L,R0.
+  - assert (J : slot i=1570 \/ slot i=1571).
+    { unfold slot. destruct (_ <? _)%Z eqn:D; [apply Z.ltb_lt in D; lia|].
+      pose proof (Z.div_mod i 16 ltac:(lia)).
+      pose proof (Z.mod_pos_bound i 16 ltac:(lia)). lia. }
+    assert (K : slot r=1171).
+    { unfold slot. destruct (_ <? _)%Z eqn:D; [apply Z.ltb_lt in D; lia|].
+      pose proof (Z.div_mod r 16 ltac:(lia)).
+      pose proof (Z.mod_pos_bound r 16 ltac:(lia)). lia. }
+    destruct J as [J|J]; rewrite J,K; tauto.
+  - assert (J : slot i=3618 \/ slot i=3619).
+    { unfold slot. destruct (_ <? _)%Z eqn:D; [|apply Z.ltb_ge in D; lia].
+      pose proof (Z.div_mod (65536+i) 16 ltac:(lia)).
+      pose proof (Z.mod_pos_bound (65536+i) 16 ltac:(lia)). lia. }
+    assert (K : slot r=3219).
+    { unfold slot. destruct (_ <? _)%Z eqn:D; [|apply Z.ltb_ge in D; lia].
+      pose proof (Z.div_mod (65536+r) 16 ltac:(lia)).
+      pose proof (Z.mod_pos_bound (65536+r) 16 ltac:(lia)). lia. }
+    destruct J as [J|J]; rewrite J,K; tauto.
+Qed.
+
+Local Open Scope R_scope.
+(** A straight leg has nonnegative total length scale p or q. The
+    displacement residuals include rounding and any wall pushes. *)
+Definition approach (tight:bool) tab (neg:bool) i r a b x z X Z0 :=
+  exists u v w h p q,
+    at_slot tab (slot i) = Some (Init_float32 u, Init_float32 v) /\
+    at_slot tab (slot r) = Some (Init_float32 w, Init_float32 h) /\
+    (if neg then 0 <= p /\ q <= 0 else p <= 0 /\ 0 <= q) /\
+    (x-a-p*real32 u)+(z-b-p*real32 v) <= 120 /\
+    coast 0 0 (X-x-q*real32 w) (Z0-z-q*real32 h) /\
+    (tight=true ->
+      12*(x-a-p*real32 u)+11*(z-b-p*real32 v) <= 1440 /\
+      (X-x-q*real32 w)+4*(Z0-z-q*real32 h) <= 100).
+
+Lemma rays tight tab neg i r a b x z X Z0 :
+  test tab neg (slot i) (slot r) = true ->
+  approach tight tab neg i r a b x z X Z0 ->
+  x+z <= a+b+120 /\ coast x z X Z0 /\
+  (tight=true -> 12*(x-a)+11*(z-b) <= 1440 /\ (X-x)+4*(Z0-z) <= 100).
+Proof.
+  intros C (u&v&w&h&p&q&U&V&D&A&B0&L0).
+  unfold test in C. rewrite U,V in C.
+  destruct (Rail1177.scaled u) as [uu|] eqn:E1; try discriminate.
+  destruct (Rail1177.scaled v) as [vv|] eqn:E2; try discriminate.
+  destruct (Rail1177.scaled w) as [ww|] eqn:E3; try discriminate.
+  destruct (Rail1177.scaled h) as [hh|] eqn:E4; try discriminate.
+  apply Rail1177.scaled_exact in E1,E2,E3,E4.
+  unfold coast in *. rewrite E1,E2 in A. rewrite E3,E4 in B0. rewrite E1,E2,E3,E4 in L0.
+  destruct neg; rewrite !andb_true_iff,!Z.leb_le in C;
+    destruct C as [[[[C1 C2] C3] C4] C5]; apply IZR_le in C1,C2,C3,C4,C5;
+    rewrite !plus_IZR in C1; rewrite !minus_IZR in C2;
+    rewrite !plus_IZR,!mult_IZR in C3,C4,C5; repeat rewrite mult_IZR in C4.
+  - destruct D as [D1 D2].
+    pose proof (Rmult_le_compat_l p _ _ D1 C4).
+    pose proof (Rmult_le_compat_l _ _ _ C5 D2).
+    split; [nra|]. split; [split; nra|]. intro HH. destruct (L0 HH) as [L1 L2]. split; nra.
+  - destruct D as [D1 D2].
+    pose proof (Rmult_le_compat_l _ _ _ C4 D1).
+    pose proof (Rmult_le_compat_l q _ _ D2 C5).
+    split; [nra|]. split; [split; nra|]. intro HH. destruct (L0 HH) as [L1 L2]. split; nra.
+Qed.
+Definition handoff d atan tab := forall tight w n neg i r a b x z X Z0,
+  (w=1189%Z \/ w=1190%Z) -> EastTurn.yaw d atan w = Some n ->
+  (-32768 <= i <= 32767)%Z -> S.turns n i r -> wanted neg r ->
+  (exists t, In (w,t) (W.walls d) /\ near t x z) -> window X Z0 ->
+  approach tight tab neg i r a b x z X Z0 ->
+  need neg i /\ -4254 < a+b /\ (tight=true -> -44577 < 12*a+11*b).
+Lemma handoff_ok d atan tab : mesh d -> tables d atan tab -> handoff d atan tab.
+Proof.
+  intros M T0 tight w n neg i r a b x z X Z0 W0 N I A D (t&H&L) U V.
+  destruct (directions _ _ _ _ _ _ _ _ T0 W0 N I A D) as [J C].
+  split; [exact J|]. destruct (rays _ _ _ _ _ _ _ _ _ _ _ C V) as [F0 [G K]].
+  assert (Y : turn d x z X Z0) by (split; [exact U|split; [exact G|now exists w,t]]).
+  pose proof (far _ _ _ _ _ M Y). unfold coast in G. unfold window in U.
+  split; [lra|]. intro A0. specialize (K A0). lra.
+Qed.
+
 Definition boundary := mesh InsideRail.jp /\ mesh InsideRail.us /\
+  handoff InsideRail.jp W.jp_atan F.jp /\ handoff InsideRail.us W.us_atan F.us /\
   example InsideRail.jp /\ example InsideRail.us /\ result InsideRail.jp /\ result InsideRail.us.
 Theorem checked : boundary.
 Proof.
   split; [exact jp_mesh|]. split; [exact us_mesh|].
+  split; [exact (handoff_ok _ _ _ jp_mesh jp_tables)|].
+  split; [exact (handoff_ok _ _ _ us_mesh us_tables)|].
   split; [exact (example_ok _ jp_mesh)|]. split; [exact (example_ok _ us_mesh)|].
   exact (conj (cost _ jp_mesh) (cost _ us_mesh)).
 Qed.

@@ -53,9 +53,9 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 ### 1. The 1184 return to floor 1509 · 2–5%
 
-The controller already delivers +316.587 at the right place on 1509. Change facing alone from +8508 to −14032 through −14017 and Mario collects. That is still a turn of about 124°, and the ordinary five-move approach is blocked under the checked conditions.
+With A held, supplying a turn on 1509 at +316.587 gives a pickup. The controller can return west through 1189 or 1190, but the fastest westbound crossing of 1509 found after 1184 had speed magnitude 275.884. Even a shorter wall detour from the fast line leaves at most 314 under the checked conditions.
 
-**Next test**  Look for an earlier action change or a different wall before 1184. The 1035 loop turned west with only 18.611 westward speed. All 11,243 modeled departures at speed magnitude 306 or more went east. Check X velocity on 1509 before replaying the finish.
+**Next test**  Try to restore steering before 1184 while keeping the speed of the direct run. Look for a way off the ground before crossing 1509. The fastest modeled drop after 1184 came at 302.784, long after Mario passed the target. Changing the heading alone on 1037 misses the checked approach.
 
 [Going backward at wall 1201](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1201) · [Five moves from 1184](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1184) · [Plenty of speed on floor 1509](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1509) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11)
 

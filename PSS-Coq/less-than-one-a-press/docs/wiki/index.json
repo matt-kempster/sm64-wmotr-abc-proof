@@ -291,6 +291,21 @@
       "archroad",
       "Jules",
       "The room and the box are different milestones. The replay reaches the room on the floor. The successful recording from Rory’s supplied pin reaches the box with room underneath Mario to ground pound. That’s the comparison to keep."
+    ],
+    [
+      "w1184",
+      "Pip",
+      "Try this on fast44. Pause after 3624, walk with (−123, −103), tap C-up with (−87, −126), then use (0, −120) and let the stick go. Leave A held. Look for 1190 on 3711. Two updates later the X velocity reads −217.492 on 1509. There’s your westward return. Check the clock as well. You’ve spent 24 moves since 1184."
+    ],
+    [
+      "f1509",
+      "Jules",
+      "Give Mario the ideal angle at 1037 for free. Where does he start? Add X and Z in our two replays and you get −4510 and −4569. The straight approach through 1189 or 1190 needs a sum above −4254 under the checked collision allowances. Even perfect steering from those two points would leave a position problem."
+    ],
+    [
+      "w1190",
+      "Scout",
+      "I got a little greedier on that 1190 → 1037 → 1190 pass. Row 105399 comes within 17.054 units of the same marker. Tap Z on 3715 and there’s the 1033 landing again, complete with a big fat zero on the speed display. This one skips 1184. The ground pounds I tried after the 1184 loop put me on 1023 instead."
     ]
   ],
   "proofs": [

@@ -384,5 +384,37 @@
       "proofs/RoryPlatform.v",
       "instrumentation/fast-reset/rory1394.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "How many moves does the detour cost?",
+    "claim": "Start at 321 and subtract one each move. Seven moves take you at most 321 + 320 + … + 315 = 2226 units. Give Mario 170 extra for pushes. That makes 2396. Even with that head start, a wall turn to come back west from the recorded part of 1184 needs an eighth move. That leaves at most 314 speed.",
+    "scope": "Rocq checks 606 walls in each version. Start within 10 on each axis of (93, −6731) and finish within 10 of (1222, −5667). A last turn within 120 of a wall point at or below height zero costs over 2400 total travel if the remaining leg adds at most 50 to X − Z and 100 to X + 3Z. Starting near any part of 1184 gives a weaker bound of 2210. The speed calculation assumes the first move after 1184 uses at most 321 and every subsequent move loses at least one.",
+    "open": "The direct eastbound run takes five moves and still has +316.587. A way to steer on the road without a wall could keep that advantage. The figure 314 says nothing about how little speed a different pickup might need.",
+    "spots": [
+      "w1184",
+      "f1509"
+    ],
+    "refs": [
+      "proofs/Return1509.v",
+      "instrumentation/fast-reset/west1509.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Can we keep the same spot on 1037?",
+    "claim": "At the start of one approach, X is about 1079 and Z is about −5589. Add them and you get −4510. The angle we need actually makes that sum smaller on the way to the last wall. Even with 120 units of extra movement in that sum, the start has to be above −4254.",
+    "scope": "Use two straight legs with a turn on 1189 or 1190. Keep the same 1509 window and wall allowance as in the detour proof. The positive exit needs incoming yaw −7633 to −7618 at negative speed. Reversing the speed signs needs +25135 to +25150. Rocq also checks a tighter test with two more limits on pushes and rounding. Allow 1440 extra in 12X + 11Z on the way in and 100 extra in X + 4Z on the way out. Then 12X + 11Z at the start must exceed −44577.",
+    "open": "The calculator found 733 approaches that cleared the sum test. None of the 12,176 samples cleared the tighter one. Those counts cover the sampled turns after 1184. A different collision, more room for a push or an action that lets Mario steer mid-leg would change the test.",
+    "spots": [
+      "w1037",
+      "w1189",
+      "w1190",
+      "f1509"
+    ],
+    "refs": [
+      "proofs/Return1509.v",
+      "instrumentation/fast-reset/west1509.md"
+    ]
   }
 ]

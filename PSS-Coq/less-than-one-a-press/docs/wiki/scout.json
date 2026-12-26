@@ -800,9 +800,10 @@
     "intro": "Mario’s just 18.342 horizontal units from nim’s spot when he goes into freefall. There’s a very tempting Z press here.",
     "need": "For the tested rail landing, wait until he enters freefall after the last bounce on 1190. Press Z with the stick centered on the next update, sample 3715.",
     "found": "It works. He lands on rail 1033 on sample 3730. He can slide all the way under the box, passing within 8.097 units horizontally. A held and A up give the same measurements.",
-    "gap": "The ground pound costs all +272.949 speed. At the closest pass there are still 114 vertical units between Mario’s hitbox and the box.",
-    "talk": "That overhead view is a heartbreaker. Just 8.097 units from the box horizontally and 114 short vertically. This is my pick for comparing slow finishes, preferably with a side view too.",
-    "refs": [
+      "gap": "The ground pound costs all +272.949 speed. At the closest pass there are still 114 vertical units between Mario’s hitbox and the box.",
+      "talk": "That overhead view is a heartbreaker. Just 8.097 units from the box horizontally and 114 short vertically. This is my pick for comparing slow finishes, preferably with a side view too.",
+      "refs": [
+        "instrumentation/fast-reset/west1509.md",
       "docs/t11-routes.md",
       "instrumentation/fast-reset/near-pound.md",
       "instrumentation/air-1190/README.md",
@@ -1044,9 +1045,10 @@
     "intro": "Five moves out from 1184, Mario’s still doing +316.784. Plenty to like about this run if you happen to be going east.",
     "need": "The controller takes 1201, crosses 1026 and leaves 1184 facing +8508. Five moves later he needs to be traveling west to use the tested finish.",
     "found": "One replay reaches 1184 at +321.784 and floor 1509 at +316.784. All 25,446 modeled crossings in the new stick tests climbed the slope on every quarter-step. You can loop back through 1035 and go west on the second visit. Trouble is, only 18.611 of that speed points west. I checked the faster turns too. All 11,243 at 306 speed or more went east in the calculator.",
-    "gap": "Rocq rules out the tested finishing directions in that five-move corridor with ordinary turns, the given start and end areas and the stated travel limits. A different departure could change that.",
-    "talk": "My vote’s to back up to 1201. By the time we’re facing +8508 on that patch of 1184, we’re asking an awful lot of five moves.",
-    "refs": [
+      "gap": "Tried taking the long way round. Turn off 1037, hit 1190 and sure enough, Mario comes back west. He’s doing −275.884 by then. A shorter wall detour from the fast line still costs at least eight moves under the proof’s conditions. We had five.",
+      "talk": "My vote’s to back up to 1201. By the time we’re facing +8508 on that patch of 1184, we’re asking an awful lot of five moves.",
+      "refs": [
+        "instrumentation/fast-reset/west1509.md",
       "docs/t11-routes.md",
       "instrumentation/fast-reset/air1026.md",
       "instrumentation/fast-reset/steer1026.md",
@@ -1079,10 +1081,11 @@
     "verdict": "reachable",
     "intro": "Keep the controller run’s position. Keep its speed. Let somebody turn Mario by hand and suddenly there are sixteen ways to get the star with A already held.",
     "need": "At X 1221.522 and Z −5667.026 on sample 3674 he has +316.587. The tested finish works with any of sixteen facing values from −14032 to −14017.",
-    "found": "All sixteen prepared runs with A already held land on 1033 and collect the box’s own star. The A-up versions land but miss the box.",
-    "gap": "The real controller run faces +8508. First-person input still blocks ordinary steering. One manual turn is doing a lot of work in those successful replays.",
-    "talk": "‘Only one turn’ sounds a whole lot worse once you see it’s almost 124 degrees. I want that swing in a real input log before I start calling this close.",
-    "refs": [
+    "found": "All sixteen prepared runs with A already held land on 1033 and collect the box’s own star. The A-up versions land but miss the box. The controller can actually come back west on 1509 now. My quickest example turns on 1190 and misses the comparison point by 205.532 units. Swapping in 1189 buys almost nothing.",
+      "gap": "The real controller run faces +8508. First-person input still blocks ordinary steering. One manual turn is doing a lot of work in those successful replays.",
+      "talk": "‘Only one turn’ sounds a whole lot worse once you see it’s almost 124 degrees. I want that swing in a real input log before I start calling this close.",
+      "refs": [
+        "instrumentation/fast-reset/west1509.md",
       "docs/t11-routes.md",
       "instrumentation/fast-reset/front1191.md",
       "instrumentation/fast-reset/air1026.md",
