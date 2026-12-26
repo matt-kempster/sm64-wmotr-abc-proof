@@ -145,7 +145,7 @@ Definition bset : list ident := [BD._bhvBreakBoxTriangle; BD._bhvRotatingExclama
 Lemma bset_ok : forallb (fun s => sp_scr s && existsb (Pos.eqb s) (map BhvVM.v_s BhvVM.vm_tab)) bset = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Local Notation I n := (AI (Int.repr n)).
+Local Notation NUM n := (AI (Int.repr n)).
 Definition any : ak := AK KAny.
 Definition fr1 : ak := AK KFresh.
 (* the leaves: proved by hand *)
@@ -173,7 +173,7 @@ Definition ltab : list (ident * nat * list ak) := [
   (BO._spawn_mist_particles_variable, 9, [any; any; any]);
   (Ctypesdefs.ident_of_string "cannon_door_act_opening", 43, []); (Ctypesdefs.ident_of_string "bhv_cannon_closed_loop", 43, []);
   (BO._exclamation_box_act_4, 9, []);
-  (object_helpers._obj_translate_local, 21, [fr1; I 6; I 44]);
+  (object_helpers._obj_translate_local, 21, [fr1; NUM 6; NUM 44]);
   (object_helpers._obj_build_transform_from_pos_and_angle, 21, [fr1; any; any]);
   (object_helpers._obj_build_relative_transform, 21, [fr1]);
   (object_helpers._spawn_object_relative, 21, [any; any; any; any; any; any; AB]);
@@ -398,7 +398,7 @@ Section SOUND.
     assert (N1 : Ple NB (Mem.nextblock m1)) by exact (Ple_trans _ _ _ N (Mem.unchanged_on_nextblock _ _ _ U1)).
     split; [ | split; [ exact R | ] ].
     2:{ intros _ b0 o0 E. rewrite Ev in E. injection E as <- <-. split; [ reflexivity | exists k; split; [ exact Hk | reflexivity ] ]. }
-    assert (Len : List.length rs = OW.NLIST) by exact (proj1 (proj1 (ObjAlloc.rings_iff pool m la rs (ne_g _ _ _ _ Hp Hl eq_refl)) L1)).
+    assert (Len : List.length rs = OW.NLIST) by exact (proj1 (proj1 (ObjRing.rings_iff pool m la rs (ne_g _ _ _ _ Hp Hl eq_refl)) L1)).
     assert (Hi : (Z.to_nat (ObjMake.bhv_list w) < OW.NLIST)%nat).
     { change OW.NLIST with 13%nat. pose proof (Int.unsigned_range (ObjMake.idx_v w)). unfold ObjMake.bhv_list in *. lia. }
     apply (inv_mk m m' H R); [ | exact Gx | ].
@@ -427,4 +427,415 @@ Section SOUND.
     intros b fd Hs Hff m vargs t m' vres Hev _ H. rewrite (MtxfBody.sqrtf_memid lp H12 Hsq b fd m vargs t m' vres Hs Hff Hev).
     split; [ exact H | split; [ apply rel_refl | discriminate ] ].
   Qed.
+
+  (* ---- expressions with the number parameters filled in ---- *)
+  Definition KCT (kc : list (ident * int)) (le : temp_env) : Prop := forall t v n, le ! t = Some v -> kc_find t kc = Some n -> v = Vint n.
+  Lemma sub_ty : forall kc a, typeof (sub kc a) = typeof a.
+  Proof.
+    intros kc a. destruct a; try reflexivity; cbn [sub].
+    - destruct (kc_find i kc); reflexivity.
+    - destruct b; try reflexivity. destruct (sub kc a1); try reflexivity. destruct t0 as [|[] [] | | | | | | |]; try reflexivity.
+      destruct (sub kc a2); try reflexivity. destruct t0 as [|[] [] | | | | | | |]; try reflexivity.
+      destruct t as [|[] [] | | | | | | |]; reflexivity.
+  Qed.
+  Lemma sub_ok : forall kc e le m, KCT kc le ->
+    (forall a v, eval_expr G e le m a v -> eval_expr G e le m (sub kc a) v)
+    /\ (forall a b o bf, eval_lvalue G e le m a b o bf -> eval_lvalue G e le m (sub kc a) b o bf).
+  Proof.
+    intros kc e le m HK. apply eval_expr_lvalue_ind; intros; cbn [sub]; try (econstructor; eassumption).
+    - destruct (kc_find id kc) as [n|] eqn:E; [ rewrite (HK _ _ _ H E); constructor | constructor; exact H ].
+    - econstructor; [ eassumption | rewrite sub_ty; assumption ].
+    - assert (D : eval_expr G e le m (Ebinop op (sub kc a1) (sub kc a2) ty) v).
+      { econstructor; [ eassumption | eassumption | rewrite !sub_ty; assumption ]. }
+      destruct op; try exact D. destruct (sub kc a1) eqn:E1; try exact D. destruct t as [|[] [] | | | | | | |]; try exact D.
+      destruct (sub kc a2) eqn:E2; try exact D. destruct t as [|[] [] | | | | | | |]; try exact D.
+      destruct ty as [|[] [] | | | | | | |]; try exact D.
+      inv D; [ | match goal with Hx : eval_lvalue _ _ _ _ (Ebinop _ _ _ _) _ _ _ |- _ => inv Hx end ].
+      repeat match goal with Hx : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ =>
+        inv Hx; [ | match goal with Hy : eval_lvalue _ _ _ _ (Econst_int _ _) _ _ _ |- _ => inv Hy end ] end.
+      match goal with Hx : sem_binary_operation _ _ (Vint _) _ (Vint _) _ _ = Some ?w |- _ => cbn in Hx; injection Hx as <- end. constructor.
+    - econstructor; [ eassumption | rewrite sub_ty; assumption ].
+    - destruct a; try (match goal with Hx : eval_lvalue _ _ _ _ _ _ _ _ |- _ => solve [ inv Hx ] end); cbn [sub] in *;
+        (eapply eval_Elvalue; [ eassumption | ]);
+        match goal with Hd : deref_loc ?t1 _ _ _ _ _ |- deref_loc ?t2 _ _ _ _ _ => exact Hd end.
+    - eapply eval_Efield_struct; [ eassumption | rewrite sub_ty; eassumption | eassumption | eassumption ].
+    - eapply eval_Efield_union; [ eassumption | rewrite sub_ty; eassumption | eassumption | eassumption ].
+  Qed.
+
+  (* ---- the temporaries ---- *)
+  Record Tm (ss sn : list ident) (sf : list ident * list ident) (sb : list ident) (kc : list (ident * int)) (le : temp_env) : Prop := {
+    t_ti : TI' ss sn le;
+    t_fr : forall t v, le ! t = Some v -> mem_i t (fst sf) = true -> slotv v;
+    t_ce : forall t v, le ! t = Some v -> mem_i t (snd sf) = true -> CVv' v;
+    t_b : forall t v, le ! t = Some v -> mem_i t sb = true -> BV v;
+    t_k : KCT kc le }.
+  Lemma sv_slot : forall v, SVv pool oc v -> slotv v.
+  Proof. intros v H b o E. destruct (H b o E) as (-> & ->). split; [ reflexivity | exists k0; split; [ exact Hk0 | reflexivity ] ]. Qed.
+
+  Section EX.
+    Variable ce : composite_env.
+    Hypothesis Hce : cext G ce.
+    Variables (ss sn : list ident) (sf : list ident * list ident) (sb : list ident) (kc : list (ident * int)) (lv : list ident).
+    Variables (e : env) (le : temp_env) (m : mem).
+    Hypothesis T : Tm ss sn sf sb kc le.
+    Hypothesis HE : EI' lv e.
+    Let HT := t_ti _ _ _ _ _ _ T.
+
+    Lemma slot_ex : forall a v, eval_expr G e le m a v -> selfv (fst sf) a || selfv ss a = true -> slotv v.
+    Proof.
+      intros a v Hev Hs. apply orb_true_iff in Hs as [Hs | Hs].
+      - exact (selfv_gen G (fun b o => b = pool /\ SLO o) e le m (fst sf) (fun t v0 Hg Hm => t_fr _ _ _ _ _ _ T t v0 Hg Hm) a v Hev Hs).
+      - exact (sv_slot v (selfv_sound XA4 G NB pool gB oc ss sn e le m HT a v Hev Hs)).
+    Qed.
+    Lemma pad_ex : forall ts, (forall t v, le ! t = Some v -> mem_i t ts = true -> slotv v) ->
+      (forall a v, eval_expr G e le m a v -> forall d, pad ce ts a = Some d -> forall b o, v = Vptr b o ->
+         b = pool /\ exists o0, SLO o0 /\ o = Ptrofs.add o0 (Ptrofs.repr d))
+      /\ (forall a b o bf, eval_lvalue G e le m a b o bf -> forall d, lad ce ts a = Some d ->
+         b = pool /\ (exists o0, SLO o0 /\ o = Ptrofs.add o0 (Ptrofs.repr d)) /\ bf = Full).
+    Proof.
+      intros ts Ht. exact (pad_gen XA4 G NB pool gB oc Hp HgB ce Hce ss sn e le m HT lv HE ts SLO Ht).
+    Qed.
+    Lemma ss_slot : forall t v, le ! t = Some v -> mem_i t ss = true -> slotv v.
+    Proof. intros t v Hg Hm. exact (sv_slot v (proj1 (HT t v Hg) Hm)). Qed.
+
+    Lemma d_slot : forall ts l loc ofs bf v m', (forall t v, le ! t = Some v -> mem_i t ts = true -> slotv v) ->
+      self_store ce ts OSZ l && own_ok XL ce ts l = true -> eval_lvalue G e le m l loc ofs bf ->
+      assign_loc G (typeof l) m loc ofs bf v m' -> DFR m m'.
+    Proof.
+      intros ts l loc ofs bf v m' Ht H Hl1 Ha. apply andb_prop in H as [H1 H2]. unfold self_store in H1. unfold own_ok in H2.
+      destruct (access_mode (typeof l)) eqn:Ea; try discriminate H1. destruct (lad ce ts l) as [d|] eqn:Ed; [ | discriminate H1 ].
+      apply negb_true_iff in H2. apply andb_prop in H1 as [H0 Hsz]. apply Z.leb_le in H0, Hsz.
+      destruct (proj2 (pad_ex ts Ht) _ _ _ _ Hl1 d Ed) as (-> & (o0 & Ho0 & ->) & ->). pose proof (size_chunk_pos m0) as Hpos.
+      change OSZ with OW.OSZ in Hsz.
+      destruct (slo_off o0 d Ho0 ltac:(lia)) as (j & Hj & Eo).
+      inv Ha; [ | congruence ].
+      match goal with Hx : access_mode _ = By_value _ |- _ => rewrite Ea in Hx; injection Hx as <- end.
+      match goal with Hs : Mem.storev _ _ _ _ = Some _ |- _ => unfold Mem.storev in Hs; rewrite Eo in Hs end.
+      eapply Mem.store_unchanged_on; [ eassumption | ]. intros i Hi [E | (_ & Hbd)]; [ exact (pool_PB E) | ].
+      exact (lk_off j d (size_chunk m0) i Hj H0 Hsz H2 Hi Hbd).
+    Qed.
+
+    Lemma d_store : forall l r loc ofs bf v m', st_store XA4 XL ce lv ss sn sf OSZ l r = true -> eval_lvalue G e le m l loc ofs bf ->
+      assign_loc G (typeof l) m loc ofs bf v m' -> DFR m m'.
+    Proof.
+      intros l r loc ofs bf v m' H Hl1 Ha. unfold st_store in H. apply andb_prop in H as [_ H].
+      apply orb_true_iff in H as [H | Hcel]; [ apply orb_true_iff in H as [H | Hfr]; [ apply orb_true_iff in H as [Hnp | Hself] | ] | ].
+      - destruct (proj1 (proj2 (s_eval XA4 G NB pool gB oc Hp HgB ce Hce ss sn e le m HT lv HE) _ _ _ _ Hl1) Hnp) as (Hq1 & Hq2).
+        apply (assign_loc_unch _ _ _ _ _ _ _ _ _ Ha). intros i [E | (E & _)]; [ exact (Hq2 E) | exact (Hq1 E) ].
+      - exact (d_slot ss l loc ofs bf v m' ss_slot Hself Hl1 Ha).
+      - exact (d_slot (fst sf) l loc ofs bf v m' (t_fr _ _ _ _ _ _ T) Hfr Hl1 Ha).
+      - unfold cel_store in Hcel. destruct l as [| | | | | | lp0 ty0 | | | | | | |]; try discriminate Hcel.
+        destruct lp0; try discriminate Hcel. apply andb_prop in Hcel as [Hm Hsz]. inv Hl1. cbn [typeof] in Ha.
+        match goal with He : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => inv He end;
+          [ | match goal with Hl' : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv Hl' end ].
+        match goal with Hg : le ! _ = Some _ |- _ => pose proof (t_ce _ _ _ _ _ _ T _ _ Hg Hm _ _ eq_refl) as Hcv end.
+        destruct Hcv as [(Hq1 & Hq2) | (-> & d & -> & D0 & D4 & Dh)].
+        + apply (assign_loc_unch _ _ _ _ _ _ _ _ _ Ha). intros i0 [E | (E & _)]; [ exact (Hq2 E) | exact (Hq1 E) ].
+        + destruct (access_mode ty0) eqn:Ea; try discriminate Hsz. apply Z.leb_le in Hsz.
+          change OSZ with OW.OSZ in D4.
+          destruct (slo_off oc d (ex_intro _ k0 (conj Hk0 eq_refl)) ltac:(lia)) as (j & Hj & Eo).
+          inv Ha; [ | congruence ].
+          match goal with Hx : access_mode _ = By_value _ |- _ => rewrite Ea in Hx; injection Hx as <- end.
+          match goal with Hs : Mem.storev _ _ _ _ = Some _ |- _ => unfold Mem.storev in Hs; rewrite Eo in Hs end.
+          eapply Mem.store_unchanged_on; [ eassumption | ]. intros z0 Hz0 [E | (_ & Hbd)]; [ exact (pool_PB E) | ].
+          refine (lk_off j d 4 z0 Hj D0 D4 Dh _ Hbd). lia.
+    Qed.
+
+    Lemma arr_glob : forall s t n a v, mem_i s lv = false -> eval_expr G e le m (Evar s (Tarray t n a)) v ->
+      exists b, Genv.find_symbol G s = Some b /\ v = Vptr b Ptrofs.zero.
+    Proof.
+      intros s t n a v Hlv Hev. inv Hev. match goal with Hx : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv Hx end.
+      { match goal with Hx : e ! s = Some _ |- _ => destruct (proj1 HE _ _ _ Hx) as (_ & _ & E); congruence end. }
+      match goal with Hd : deref_loc _ _ _ _ _ _ |- _ => inv Hd end;
+        try (match goal with Hz : access_mode _ = _ |- _ => cbn in Hz; discriminate Hz end).
+      eexists. split; [ eassumption | reflexivity ].
+    Qed.
+    Lemma cast_pp : forall b o ty1 ty2 v, sem_cast (Vptr b o) ty1 ty2 m = Some v -> ptr_ty ty2 = true -> v = Vptr b o.
+    Proof. intros b o ty1 ty2 v H H2. destruct ty2; try discriminate H2. exact (CensusV2.sem_cast_vptr_ptr _ _ _ _ _ _ _ H).
+  Qed.
+
+    Lemma ak_sound : forall k ty a v1 v2, ak_ok bset ce ss sn sf sb lv k ty (sub kc a) = true ->
+      eval_expr G e le m a v1 -> sem_cast v1 (typeof a) ty m = Some v2 -> akv k v2.
+    Proof.
+      intros k ty a v1 v2 H Hev0 Hc. pose proof (proj1 (sub_ok kc e le m (t_k _ _ _ _ _ _ T)) _ _ Hev0) as Hev.
+      rewrite <- (sub_ty kc a) in Hc. set (a' := sub kc a) in *. clearbody a'. clear Hev0 a.
+      pose proof (proj1 (s_eval XA4 G NB pool gB oc Hp HgB ce Hce ss sn e le m HT lv HE)) as SE.
+      destruct k as [k | | g | n | ]; cbn [akv]; unfold ak_ok in H.
+      - destruct k; cbn [karg_ok] in H; try discriminate H; try exact I; intros b o E; subst v2;
+          rewrite (CensusV2.sem_cast_vptr_inv _ _ _ _ _ _ Hc) in Hev.
+        + exact (selfv_sound XA4 G NB pool gB oc ss sn e le m HT _ _ Hev H b o eq_refl).
+        + exact (proj1 (SE _ _ Hev) H b o eq_refl).
+        + exact (slot_ex _ _ Hev H b o eq_refl).
+        + destruct (SE _ _ Hev) as (Hn & Hpd & _). apply orb_true_iff in H as [H | H]; [ left; exact (Hn H b o eq_refl) | ].
+          unfold cel_arg in H. destruct (pad ce ss a') as [d |].
+          * apply andb_prop in H as [H K3]. apply andb_prop in H as [K1 K2]. apply Z.leb_le in K1, K2. apply negb_true_iff in K3.
+            destruct (Hpd d eq_refl b o eq_refl) as (-> & ->).
+            right. split; [ reflexivity | exists d; exact (conj eq_refl (conj K1 (conj K2 K3))) ].
+          * destruct a'; try discriminate H.
+            inv Hev; [ | match goal with Hl' : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv Hl' end ].
+            match goal with Hg : le ! _ = Some _ |- _ => exact (t_ce _ _ _ _ _ _ T _ _ Hg H b o eq_refl) end.
+      - apply andb_prop in H as [Hty H]. destruct a'; try discriminate H.
+        + destruct t; try discriminate H. apply andb_prop in H as [H1 H2]. apply negb_true_iff in H2.
+          destruct (arr_glob _ _ _ _ _ H2 Hev) as (b & Sb & ->).
+          exists i, b. split; [ exact (mem_i_true _ _ H1) | split; [ exact Sb | exact (cast_pp _ _ _ _ _ Hc Hty) ] ].
+        + destruct t; try discriminate H.
+          inv Hev; [ | match goal with Hl' : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv Hl' end ].
+          match goal with Hg : le ! _ = Some _ |- _ => destruct (t_b _ _ _ _ _ _ T _ _ Hg H) as (s & b & Hin & Sb & ->) end.
+          exists s, b. split; [ exact Hin | split; [ exact Sb | exact (cast_pp _ _ _ _ _ Hc Hty) ] ].
+      - apply andb_prop in H as [Hty H]. destruct a'; try discriminate H. destruct t; try discriminate H.
+        apply andb_prop in H as [H1 H2]. apply negb_true_iff in H2. apply Pos.eqb_eq in H1. subst i.
+        destruct (arr_glob _ _ _ _ _ H2 Hev) as (b & Sb & ->). exists b. split; [ exact Sb | exact (cast_pp _ _ _ _ _ Hc Hty) ].
+      - apply andb_prop in H as [H H3]. apply andb_prop in H as [H1 H2].
+        destruct (cint a') as [k|] eqn:Ec; [ | discriminate H3 ]. apply Int.same_if_eq in H3. subst k.
+        rewrite (proj2 (proj2 (SE _ _ Hev)) n Ec) in Hc.
+        destruct (typeof a') as [|[] ? ? | | | | | | |]; try discriminate H1.
+        destruct ty as [|sz sg ? | | | | | | |]; try discriminate H2. cbn [int_to] in H2. apply andb_prop in H2 as [H2 H4].
+        apply Int.same_if_eq in H2. assert (E : sem_cast (Vint n) (Tint I32 s a) (Tint sz sg a0) m = Some (Vint (cast_int_int sz sg n)))
+          by (destruct sz; try discriminate H4; reflexivity).
+        rewrite E, H2 in Hc. injection Hc as <-. reflexivity.
+      - intros b o E. subst v2. rewrite (CensusV2.sem_cast_vptr_inv _ _ _ _ _ _ Hc) in Hev.
+        destruct (pad ce (ss ++ fst sf) a') as [d|] eqn:Ed; [ | discriminate H ].
+        apply andb_prop in H as [H K3]. apply andb_prop in H as [K1 K2]. apply Z.leb_le in K1, K2. apply negb_true_iff in K3.
+        assert (Ht : forall t v, le ! t = Some v -> mem_i t (ss ++ fst sf) = true -> slotv v).
+        { intros t v Hg Hm. rewrite mem_i_app in Hm. apply orb_true_iff in Hm as [Hm | Hm];
+            [ exact (ss_slot t v Hg Hm) | exact (t_fr _ _ _ _ _ _ T t v Hg Hm) ]. }
+        destruct (proj1 (pad_ex _ Ht) _ _ Hev d Ed b o eq_refl) as (-> & o0 & Ho0 & ->).
+        change OSZ with OW.OSZ in K2. destruct (slo_off o0 d Ho0 ltac:(lia)) as (j & Hj & Eo).
+        split; [ reflexivity | exists j, d; auto ].
+    Qed.
+    Lemma largs_sound : forall al tys vargs ks, eval_exprlist G e le m al tys vargs ->
+      l_args bset ce ss sn sf sb lv ks tys (map (sub kc) al) = true -> Forall2 akv ks vargs.
+    Proof.
+      intros al tys vargs ks H. revert ks. induction H as [| a bl ty tyl v1 v2 vl Hev Hc Hl' IH]; intros ks Hok;
+        destruct ks as [| k ks]; cbn [map l_args] in Hok; try discriminate Hok; [ constructor | ].
+      apply andb_prop in Hok as [Hk Hr]. constructor; [ exact (ak_sound k ty a v1 v2 Hk Hev Hc) | exact (IH ks Hr) ].
+    Qed.
+    Lemma tm_set : forall id v, l_free sb kc id = true ->
+      (mem_i id ss = true -> SVv pool oc v) -> (mem_i id sn = true -> NPv XA4 G NB pool gB v) ->
+      (mem_i id (fst sf) = true -> slotv v) -> (mem_i id (snd sf) = true -> CVv' v) -> Tm ss sn sf sb kc (PTree.set id v le).
+    Proof.
+      intros id v Hfr H1 H2 H3 H4. unfold l_free in Hfr. apply andb_prop in Hfr as [F1 F2]. apply negb_true_iff in F1.
+      constructor.
+      - intros t v' Hg. destruct (peq t id) as [-> | Ne]; [ rewrite PTree.gss in Hg; injection Hg as <-; split; assumption | ].
+        rewrite PTree.gso in Hg by exact Ne. exact (HT t v' Hg).
+      - intros t v' Hg Hm. destruct (peq t id) as [-> | Ne]; [ rewrite PTree.gss in Hg; injection Hg as <-; exact (H3 Hm) | ].
+        rewrite PTree.gso in Hg by exact Ne. exact (t_fr _ _ _ _ _ _ T t v' Hg Hm).
+      - intros t v' Hg Hm. destruct (peq t id) as [-> | Ne]; [ rewrite PTree.gss in Hg; injection Hg as <-; exact (H4 Hm) | ].
+        rewrite PTree.gso in Hg by exact Ne. exact (t_ce _ _ _ _ _ _ T t v' Hg Hm).
+      - intros t v' Hg Hm. destruct (peq t id) as [-> | Ne]; [ congruence | ].
+        rewrite PTree.gso in Hg by exact Ne. exact (t_b _ _ _ _ _ _ T t v' Hg Hm).
+      - intros t v' n Hg Hm. destruct (peq t id) as [-> | Ne]; [ rewrite Hm in F2; discriminate F2 | ].
+        rewrite PTree.gso in Hg by exact Ne. exact (t_k _ _ _ _ _ _ T t v' n Hg Hm).
+    Qed.
+    Lemma set_sound : forall id a v, LInv m -> l_set ss sn sf sb kc lv id a = true -> eval_expr G e le m a v ->
+      Tm ss sn sf sb kc (PTree.set id v le).
+    Proof.
+      intros id a v HI H Hev0. unfold l_set in H. apply andb_prop in H as [Hfr H].
+      pose proof (proj1 (sub_ok kc e le m (t_k _ _ _ _ _ _ T)) _ _ Hev0) as Hev. set (a' := sub kc a) in *. clearbody a'. clear Hev0 a.
+      unfold st_set in H. apply andb_prop in H as [H Hcl]. apply negb_true_iff in Hcl.
+      apply andb_prop in H as [H Hfs]. apply andb_prop in H as [Hs Hn].
+      apply tm_set; [ exact Hfr | | | | congruence ]; intros Hm.
+      - rewrite Hm in Hs. cbn in Hs.
+        destruct a'; cbn [selfdef] in Hs; try (eapply (selfv_sound XA4 G NB pool gB oc ss sn e le m HT); [ exact Hev | exact Hs ]).
+        apply andb_prop in Hs as [Hs Hty]. apply andb_prop in Hs as [Hx Hlv]. apply Pos.eqb_eq in Hx. subst i. apply negb_true_iff in Hlv.
+        assert (Ev : v = Vptr pool oc) by (eapply (gco_load XA4 G NB pool gB oc HgB); [ exact HE | exact Hlv | exact Hty | exact (i_co m HI) | exact Hev ]).
+        rewrite Ev. intros b o E. injection E as <- <-. auto.
+      - rewrite Hm in Hn. cbn in Hn. exact (proj1 (proj1 (s_eval XA4 G NB pool gB oc Hp HgB ce Hce ss sn e le m HT lv HE) _ _ Hev) Hn).
+      - rewrite Hm in Hfs. cbn in Hfs. exact (slot_ex _ _ Hev Hfs).
+    Qed.
+  End EX.
+
+  (* ---- the walk ---- *)
+  Variable tab : atab.
+  Variable rft : list ident.
+  Definition l_good (fd : Clight.fundef) (ks : list ak) (rf : bool) : Prop :=
+    (exists f ce, fd = Internal f /\ cext G ce /\ l_fun bset ce tab rft rf ks f = true) \/ l_sem fd ks rf.
+  Hypothesis HTab : forall f ks, a_find f tab = Some ks -> forall b fd, Genv.find_symbol G f = Some b ->
+    Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> l_good fd ks (mem_i f rft).
+
+  Definition lP (e : env) (le : temp_env) (m : mem) (s : statement) (t : trace) (le' : temp_env) (m' : mem) (out : outcome) : Prop :=
+    exec_stmt function_entry2 G e le m s t le' m' out /\
+    forall ce ss sn sf sb kc lv rf, cext G ce -> l_chk bset ce tab rft ss sn sf sb kc lv rf s = true ->
+      Tm ss sn sf sb kc le -> EI' lv e -> LInv m ->
+      LInv m' /\ LRel m m' /\ Tm ss sn sf sb kc le' /\ (forall v ty, out = Out_return (Some (v, ty)) -> rf = true -> slotv v).
+  Definition lF (m : mem) (fd : Clight.fundef) (vargs : list val) (t : trace) (m' : mem) (vres : val) : Prop :=
+    eval_funcall function_entry2 G m fd vargs t m' vres /\
+    forall ks rf, l_good fd ks rf -> Forall2 akv ks vargs -> LInv m -> LInv m' /\ LRel m m' /\ (rf = true -> slotv vres).
+
+  Lemma undef_in : forall tms t v, (create_undef_temps tms) ! t = Some v -> In t (map fst tms).
+  Proof.
+    induction tms as [| [x ty] tms IH]; intros t v H; cbn [create_undef_temps map fst In] in *; [ rewrite PTree.gempty in H; discriminate H | ].
+    destruct (peq t x) as [-> | Ne]; [ left; reflexivity | right ]. rewrite PTree.gso in H by exact Ne. exact (IH t v H).
+  Qed.
+  Lemma l_entry : forall ss sn sf sb kc ps ks tms vargs le, params_ok ss sn sf (map fst ps) (map proj ks) = true ->
+    l_params sb kc (map fst ps) ks = true -> forallb (fun t => l_free sb kc (fst t)) tms = true ->
+    Forall2 akv ks vargs -> bind_parameter_temps ps vargs (create_undef_temps tms) = Some le -> Tm ss sn sf sb kc le.
+  Proof.
+    intros ss sn sf sb kc ps ks tms vargs le Hpar Hlp Hfr Hva Hbp.
+    assert (Hpt : forall t0 v, le ! t0 = Some v ->
+              (mem_i t0 ss = true -> SVv pool oc v) /\ (mem_i t0 sn = true -> NPv XA4 G NB pool gB v)
+              /\ (mem_i t0 (fst sf) = true -> slotv v) /\ (mem_i t0 (snd sf) = true -> CVv' v)
+              /\ (mem_i t0 sb = true -> BV v) /\ (forall n, kc_find t0 kc = Some n -> v = Vint n)).
+    { intros t0 v Hgt. destruct (ObjHelpersBodies.bind_get _ _ _ _ _ _ Hbp Hgt) as [Hu | (i & Hi & Hvi)].
+      - pose proof (undef_in _ _ _ Hu) as Hin. apply in_map_iff in Hin as (p & <- & Hin).
+        pose proof (proj1 (forallb_forall _ _) Hfr p Hin) as Fr. cbv beta in Fr. unfold l_free in Fr.
+        apply andb_prop in Fr as [F1 F2]. apply negb_true_iff in F1.
+        apply MtxfBody.create_undef_temps_get in Hu. subst v.
+        split; [ | split; [ | split; [ | split; [ | split ] ] ] ]; try (intros _ b o E; discriminate E); [ congruence | ].
+        intros n E. rewrite E in F2. discriminate F2.
+      - destruct (PrintBodies.forall2_nth_l _ _ _ _ _ Hva Hvi) as (kk & Hkk).
+        pose proof (PrintBodies.forall2_nth _ _ _ _ _ _ Hva Hkk Hvi) as Hkv.
+        clear -Hpar Hlp Hi Hkk Hkv. revert i ks Hpar Hlp Hi Hkk.
+        induction (map fst ps) as [| p qs IH]; intros i ks Hpar Hlp Hi Hkk; [ destruct i; discriminate Hi | ].
+        destruct ks as [| k1 ks]; cbn [map params_ok l_params] in Hpar, Hlp; [ discriminate Hpar | ].
+        apply andb_prop in Hpar as [Hpk Hr]. apply andb_prop in Hpk as [Hpk Hp4].
+        apply andb_prop in Hpk as [Hpk Hp3]. apply andb_prop in Hpk as [Hp1 Hp2].
+        apply andb_prop in Hlp as [Hlp Hlr]. apply andb_prop in Hlp as [Hp5 Hp6].
+        destruct i as [| i]; cbn [nth_error] in Hi, Hkk; [ | exact (IH i ks Hr Hlr Hi Hkk) ].
+        injection Hi as <-. injection Hkk as <-.
+        split; [ | split; [ | split; [ | split; [ | split ] ] ] ].
+        * intros Hm. rewrite Hm in Hp1. destruct k1 as [[]| | | |]; try discriminate Hp1. exact Hkv.
+        * intros Hm. rewrite Hm in Hp2. destruct k1 as [[]| | | |]; try discriminate Hp2. exact Hkv.
+        * intros Hm. rewrite Hm in Hp3. destruct k1 as [[]| | | |]; try discriminate Hp3. exact Hkv.
+        * intros Hm. rewrite Hm in Hp4. destruct k1 as [[]| | | |]; try discriminate Hp4. exact Hkv.
+        * intros Hm. rewrite Hm in Hp5. destruct k1 as [[]| | | |]; try discriminate Hp5. exact Hkv.
+        * intros n Hm. rewrite Hm in Hp6. destruct k1 as [[]| | | |]; try discriminate Hp6.
+          apply Int.same_if_eq in Hp6. subst n0. exact Hkv. }
+    constructor.
+    - intros t v Hg. destruct (Hpt t v Hg) as (Q1 & Q2 & _). split; assumption.
+    - intros t v Hg. exact (proj1 (proj2 (proj2 (Hpt t v Hg)))).
+    - intros t v Hg. exact (proj1 (proj2 (proj2 (proj2 (Hpt t v Hg))))).
+    - intros t v Hg. exact (proj1 (proj2 (proj2 (proj2 (proj2 (Hpt t v Hg)))))).
+    - intros t v n Hg. exact (proj2 (proj2 (proj2 (proj2 (proj2 (Hpt t v Hg))))) n).
+  Qed.
+
+  Ltac chk H := unfold l_chk in H; cbn [SpawnBodies.sw_chk] in H.
+  Ltac noret := let E := fresh in intros ? ? E; discriminate E.
+
+  Lemma l_mutual :
+    (forall e le m s t le' m' out, exec_stmt function_entry2 G e le m s t le' m' out -> lP e le m s t le' m' out) /\
+    (forall m fd vargs t m' vres, eval_funcall function_entry2 G m fd vargs t m' vres -> lF m fd vargs t m' vres).
+  Proof.
+    apply (exec_stmt_funcall_ind function_entry2 G lP lF); unfold lP, lF.
+    - (* Sskip *) intros e le m. split; [ constructor | ]. intros ce ss sn sf sb kc lv rf _ _ T _ HI.
+      refine (conj HI (conj (rel_refl m) (conj T _))). noret.
+    - (* Sassign *) intros e le m a1 a2 loc ofs bf v2 v m' Hl1 Hr Hc Ha. split; [ eapply exec_Sassign; eassumption | ].
+      intros ce ss sn sf sb kc lv rf Hce Hchk T HE HI. chk Hchk. unfold l_store in Hchk.
+      rewrite <- (sub_ty kc a1) in Ha.
+      pose proof (d_store ce Hce ss sn sf sb kc lv e le m T HE _ _ _ _ _ _ _ Hchk (proj2 (sub_ok kc e le m (t_k _ _ _ _ _ _ T)) _ _ _ _ Hl1) Ha) as D.
+      destruct (d_inv m m' HI D) as (I' & R'). refine (conj I' (conj R' (conj T _))). noret.
+    - (* Sset *) intros e le m id a v Hev. split; [ exact (exec_Sset _ _ _ _ _ _ _ _ Hev) | ].
+      intros ce ss sn sf sb kc lv rf Hce Hchk T HE HI. chk Hchk.
+      refine (conj HI (conj (rel_refl m) (conj (set_sound ce Hce ss sn sf sb kc lv e le m T HE id a v HI Hchk Hev) _))). noret.
+    - (* Scall *) intros e le m optid a al targs tres cc vf vargs fd t m' vres Hcf Hev Hel Hff Hty _ IHf.
+      split; [ exact (exec_Scall _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hcf Hev Hel Hff Hty (proj1 IHf)) | ].
+      intros ce ss sn sf sb kc lv rf Hce Hchk T HE HI. chk Hchk. unfold l_call in Hchk. apply andb_prop in Hchk as [Hc Ho].
+      destruct a; try discriminate Hc. destruct t0; try discriminate Hc.
+      apply andb_prop in Hc as [Hc Hof]. apply andb_prop in Hc as [Hlv Hk]. apply negb_true_iff in Hlv.
+      cbn [typeof classify_fun] in Hcf. injection Hcf as <- <- <-.
+      destruct (a_find i tab) as [ks|] eqn:Ef; [ | discriminate Hk ].
+      assert (Hn : e ! i = None).
+      { destruct (e ! i) as [[b0 tq]|] eqn:E; [ | reflexivity ]. destruct (proj1 HE _ _ _ E) as (_ & _ & H). congruence. }
+      destruct (MathGeomGated.evar_fun_val _ _ _ _ _ _ _ _ _ Hev Hn) as (b & Hs & ->).
+      pose proof (HTab i ks Ef b fd Hs Hff) as Hg.
+      pose proof (largs_sound ce Hce ss sn sf sb kc lv e le m T HE al _ vargs ks Hel Hk) as Hva.
+      destruct (proj2 IHf ks (mem_i i rft) Hg Hva HI) as (I' & R' & Hres).
+      refine (conj I' (conj R' (conj _ _))); [ | noret ].
+      destruct optid as [tid|]; cbn [set_opttemp]; [ | exact T ].
+      apply andb_prop in Ho as [Ho H2]. apply andb_prop in Ho as [H0 H1]. apply negb_true_iff in H1, H2.
+      apply andb_prop in Hof as [Hof Hcl]. apply negb_true_iff in Hcl.
+      apply (tm_set ss sn sf sb kc le T tid vres H0); intros Hm; try congruence.
+      rewrite Hm in Hof. cbn in Hof. exact (Hres Hof).
+    - (* Sbuiltin *) intros e le m optid ef al targs vargs t m' vres Hel Hext.
+      split; [ exact (exec_Sbuiltin _ _ _ _ _ _ _ _ _ _ _ _ _ Hel Hext) | ].
+      intros ce ss sn sf sb kc lv rf _ Hchk. chk Hchk. discriminate Hchk.
+    - (* Sseq_1 *) intros e le m s1 s2 t1 le1 m1 t2 le2 m2 out D1 (_ & IH1) D2 (_ & IH2).
+      split; [ exact (exec_Sseq_1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ D1 D2) | ].
+      intros ce ss sn sf sb kc lv rf Hce Hchk T HE HI. chk Hchk. apply andb_prop in Hchk as [H1 H2].
+      destruct (IH1 ce ss sn sf sb kc lv rf Hce H1 T HE HI) as (I1 & R1 & T1 & _).
+      destruct (IH2 ce ss sn sf sb kc lv rf Hce H2 T1 HE I1) as (I2 & R2 & T2 & Q2).
+      exact (conj I2 (conj (rel_trans _ _ _ R1 R2) (conj T2 Q2))).
+    - (* Sseq_2 *) intros e le m s1 s2 t1 le1 m1 out D1 (_ & IH1) Hne. split; [ exact (exec_Sseq_2 _ _ _ _ _ _ _ _ _ _ _ D1 Hne) | ].
+      intros ce ss sn sf sb kc lv rf Hce Hchk T HE HI. chk Hchk. apply andb_prop in Hchk as [H1 _].
+      exact (IH1 ce ss sn sf sb kc lv rf Hce H1 T HE HI).
+    - (* Sifthenelse *) intros e le m a s1 s2 v1 b t le' m' out Hev Hbv D (_ & IH).
+      split; [ exact (exec_Sifthenelse _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hev Hbv D) | ].
+      intros ce ss sn sf sb kc lv rf Hce Hchk T HE HI. chk Hchk. apply andb_prop in Hchk as [H1 H2].
+      apply (IH ce ss sn sf sb kc lv rf Hce); [ destruct b; assumption | exact T | exact HE | exact HI ].
+    - (* Sreturn None *) intros e le m. split; [ constructor | ]. intros ce ss sn sf sb kc lv rf _ _ T _ HI.
+      refine (conj HI (conj (rel_refl m) (conj T _))). noret.
+    - (* Sreturn Some *) intros e le m a v Hev. split; [ exact (exec_Sreturn_some _ _ _ _ _ _ _ Hev) | ].
+      intros ce ss sn sf sb kc lv rf _ Hchk T _ HI. chk Hchk.
+      refine (conj HI (conj (rel_refl m) (conj T _))). intros v0 ty E Hrf. injection E as <- _.
+      unfold l_ret in Hchk. rewrite Hrf in Hchk. cbn [negb orb] in Hchk.
+      exact (slot_ex ss sn sf sb kc e le m T _ _ (proj1 (sub_ok kc e le m (t_k _ _ _ _ _ _ T)) _ _ Hev) Hchk).
+    - (* Sbreak *) intros e le m. split; [ constructor | ]. intros ce ss sn sf sb kc lv rf _ _ T _ HI.
+      refine (conj HI (conj (rel_refl m) (conj T _))). noret.
+    - (* Scontinue *) intros e le m. split; [ constructor | ]. intros ce ss sn sf sb kc lv rf _ _ T _ HI.
+      refine (conj HI (conj (rel_refl m) (conj T _))). noret.
+    - (* Sloop_stop1 *) intros e le m s1 s2 t le' m' out' out D (_ & IH) Hbr.
+      split; [ exact (exec_Sloop_stop1 _ _ _ _ _ _ _ _ _ _ _ _ D Hbr) | ].
+      intros ce ss sn sf sb kc lv rf Hce Hchk T HE HI. chk Hchk. apply andb_prop in Hchk as [H1 _].
+      destruct (IH ce ss sn sf sb kc lv rf Hce H1 T HE HI) as (I1 & R1 & T1 & Q1).
+      refine (conj I1 (conj R1 (conj T1 _))). intros v ty E. subst out. inv Hbr. exact (Q1 v ty eq_refl).
+    - (* Sloop_stop2 *) intros e le m s1 s2 t1 le1 m1 out1 t2 le2 m2 out2 out D1 (_ & IH1) Hnc D2 (_ & IH2) Hbr.
+      split; [ eapply exec_Sloop_stop2; [ exact D1 | exact Hnc | exact D2 | exact Hbr ] | ].
+      intros ce ss sn sf sb kc lv rf Hce Hchk T HE HI. chk Hchk. apply andb_prop in Hchk as [H1 H2].
+      destruct (IH1 ce ss sn sf sb kc lv rf Hce H1 T HE HI) as (I1 & R1 & T1 & _).
+      destruct (IH2 ce ss sn sf sb kc lv rf Hce H2 T1 HE I1) as (I2 & R2 & T2 & Q2).
+      refine (conj I2 (conj (rel_trans _ _ _ R1 R2) (conj T2 _))). intros v ty E. subst out. inv Hbr. exact (Q2 v ty eq_refl).
+    - (* Sloop_loop *) intros e le m s1 s2 t1 le1 m1 out1 t2 le2 m2 t3 le3 m3 out D1 (_ & IH1) Hnc D2 (_ & IH2) D3 (_ & IH3).
+      split; [ eapply exec_Sloop_loop; [ exact D1 | exact Hnc | exact D2 | exact D3 ] | ].
+      intros ce ss sn sf sb kc lv rf Hce Hchk T HE HI. pose proof Hchk as Hchk'. chk Hchk. apply andb_prop in Hchk as [H1 H2].
+      destruct (IH1 ce ss sn sf sb kc lv rf Hce H1 T HE HI) as (I1 & R1 & T1 & _).
+      destruct (IH2 ce ss sn sf sb kc lv rf Hce H2 T1 HE I1) as (I2 & R2 & T2 & _).
+      destruct (IH3 ce ss sn sf sb kc lv rf Hce Hchk' T2 HE I2) as (I3 & R3 & T3 & Q3).
+      exact (conj I3 (conj (rel_trans _ _ _ (rel_trans _ _ _ R1 R2) R3) (conj T3 Q3))).
+    - (* Sswitch *) intros e le m a t v n sl0 le1 m1 out Hev Hsw D (_ & IH).
+      split; [ eapply exec_Sswitch; [ exact Hev | exact Hsw | exact D ] | ].
+      intros ce ss sn sf sb kc lv rf Hce Hchk T HE HI. chk Hchk.
+      destruct (IH ce ss sn sf sb kc lv rf Hce (SpawnBodies.sw_chk_select _ _ _ _ _ _ Hchk) T HE HI) as (I1 & R1 & T1 & Q1).
+      refine (conj I1 (conj R1 (conj T1 _))). intros v0 ty E. destruct out; cbn in E; try discriminate E. exact (Q1 v0 ty E).
+    - (* internal *) intros m f vargs t e le1 le2 m1 m2 out vres m3 Hentry _ IHb Hor Hfree.
+      assert (D : eval_funcall function_entry2 G m (Internal f) vargs t m3 vres)
+        by (eapply eval_funcall_internal; [ exact Hentry | exact (proj1 IHb) | exact Hor | exact Hfree ]).
+      split; [ exact D | ]. intros ks rf Hg Hva HI.
+      destruct Hg as [(f' & ce & Ef & Hce & Hchk) | Hlf]; [ | exact (Hlf _ _ _ _ _ D Hva HI) ].
+      injection Ef as <-. unfold l_fun in Hchk. destruct (sets_of XA4 (map proj ks) f) as [ss sn].
+      set (sf := (fresh_of rft ss (map proj ks) f, kind_params KCel (map fst (fn_params f)) (map proj ks))) in Hchk.
+      set (sb := map fst (sel is_ab (map fst (fn_params f)) ks)) in Hchk. set (kc := sel is_ai (map fst (fn_params f)) ks) in Hchk.
+      clearbody sf sb kc.
+      apply andb_prop in Hchk as [Hchk Hq3]. apply andb_prop in Hchk as [Hchk Hq2]. apply andb_prop in Hchk as [Hbd Hq1].
+      inv Hentry.
+      match goal with H : alloc_variables _ _ _ _ _ _ |- _ => rename H into Hav end.
+      match goal with H : bind_parameter_temps _ _ _ = Some _ |- _ => rename H into Hbp end.
+      destruct (d_inv m m1 HI (av_unch _ _ _ _ _ _ _ Hav)) as (I1 & R1).
+      assert (HE : EI' (map fst (fn_vars f)) e).
+      { split; [ | intros x Hx; exact (alloc_vars_has _ _ _ _ _ _ Hav x (mem_i_true _ _ Hx)) ].
+        intros x b ty Hx. destruct (alloc_vars_fresh _ _ _ _ _ _ Hav x b ty Hx) as [Hq0 | (Hpl & Hin)];
+          [ rewrite PTree.gempty in Hq0; discriminate Hq0 | ].
+        assert (Hn : Ple NB b) by exact (Ple_trans _ _ _ (i_nb m HI) Hpl).
+        split; [ intros E; subst b; exact (Plt_strict _ (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) Hn)) | ].
+        split; [ | exact (mem_i_in _ _ Hin) ].
+        intros [E | (_ & Q & _)]; [ | exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q Hn)) ].
+        subst b. exact (Plt_strict _ (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ HgB) Hn)). }
+      pose proof (l_entry ss sn sf sb kc _ ks _ vargs le1 Hq1 Hq2 Hq3 Hva Hbp) as T.
+      destruct (proj2 IHb ce ss sn sf sb kc (map fst (fn_vars f)) rf Hce Hbd T HE I1) as (I2 & R2 & _ & Q2).
+      assert (D3 : DFR m2 m3).
+      { apply (fl_unch _ _ _ _ Hfree). intros b lo hi Hin i _ Hd. destruct (boe_in _ _ _ _ _ Hin) as (x & ty & Hx).
+        destruct (proj1 HE _ _ _ Hx) as (Hq & Hq' & _). destruct Hd as [E | (E & _)]; [ exact (Hq' E) | exact (Hq E) ]. }
+      destruct (d_inv m2 m3 I2 D3) as (I3 & R3).
+      refine (conj I3 (conj (rel_trans _ _ _ (rel_trans _ _ _ R1 R2) R3) _)).
+      intros Hrf b o E. subst vres.
+      destruct out as [ | | | [[v' t']|] ]; cbn in Hor; try (destruct (fn_return f); try contradiction; discriminate Hor).
+      destruct Hor as (_ & Hc). pose proof (CensusV2.sem_cast_vptr_inv _ _ _ _ _ _ Hc) as ->.
+      exact (Q2 _ _ eq_refl Hrf b o eq_refl).
+    - (* external *) intros m ef targs tres cc vargs t vres m' Hext.
+      assert (D : eval_funcall function_entry2 G m (External ef targs tres cc) vargs t m' vres) by (eapply eval_funcall_external; exact Hext).
+      split; [ exact D | ]. intros ks rf Hg Hva HI. destruct Hg as [(f' & ce & Ef & _) | Hlf]; [ discriminate Ef | ].
+      exact (Hlf _ _ _ _ _ D Hva HI).
+  Qed.
+
+  Theorem l_fun_ok : forall fd ks rf, l_good fd ks rf -> l_sem fd ks rf.
+  Proof. intros fd ks rf Hg m vargs t m' vres Hev Hva HI. exact (proj2 (proj2 l_mutual _ _ _ _ _ _ Hev) ks rf Hg Hva HI). Qed.
 End SOUND.
