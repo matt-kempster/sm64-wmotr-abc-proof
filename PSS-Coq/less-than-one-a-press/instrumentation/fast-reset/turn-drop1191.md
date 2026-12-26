@@ -22,6 +22,23 @@ On row 16526, 1191 reverses the speed on 3704. Four updates later Mario drops at
 
 What about pressing Z on the closest pass? With both A histories, a centered Z tap on 3716 lands on 1033 at 3731 with speed zero. Delay Z by one update and the area exits on 3805. Center throughout and it exits on 3797. None produced the pair or the box star.
 
+## What Rocq can rule out
+
+**There is a reason to aim for a different exit.** Row 103553 leaves the road on quarter two. Row 1456 gets there on quarter four. In both, Mario has just been pushed away from the face of 1191 and then takes one ground quarter on floor 1502 past the end of the wall. That last move has to overcome the push. It points so far away from the slide that a small turn in midair cannot undo it.
+
+| JP replay | Last radius-50 query on 1191, before that push | Next ground quarter, before any new push |
+| --- | --- | --- |
+| 103553, +288.171, yaw +19402 | Q1 at X 1633.234, Z −6271.333 | Q2 at X 1687.125, Z −6269.966 |
+| 1456, +292.084, yaw +18918 | Q3 at X 1629.952, Z −6273.521 | Q4 at X 1685.642, Z −6269.221 |
+
+Run the screen below with `--trace` in the surface directory to reconstruct these quarters from the two JP `before` rows. The screen checks the final X and Z against the JP replay. [Turn1191](../../proofs/Turn1191.v) checks the local branch at both speeds and at the just-sufficient +276.985260. For 1456 it starts from the reconstructed Q3 query and checks the exact two horizontal words at Q4. Rocq does not derive the input histories or the choice of floor.
+
+* **Any approach angle to this exit.** Use a radius-50 push on 1191 with pre-push X in [800, 1900], Z in [−7000, −5900] and signed plane distance in [−50, 50]. The next attempted quarter uses the grade of floor 1502 and goes past X 1683 and below Z −6267. [YawDrop1191](../../proofs/YawDrop1191.v) proves that the launch velocity satisfies 3·VZ − 2·VX < −728 for components within ±512. The proof accounts for rounding. It allows any earlier pushes. At signed forward speed magnitude up to 320, a launch using the sine table has to point within the sector 17216–36031, expressed as unsigned yaw with a half turn added for backward travel. Controller access could narrow that sector further.
+* **Allow a turn after launch.** Take every completed air quarter at a heading within 6144 units (33.75°) of launch, even if the controller cannot actually turn that much. Keep the speed sign and a magnitude of 210–500, allow up to 10 sideways speed either way, and use the ordinary airborne component formula. Then 3·Z − 2·X keeps decreasing. Throughout the map the rounded distance check for wall 903 fails. That rules out nim’s usual wall pair on this flight. The allowance is measured from launch each time. Three ordinary walking turns or twelve slide facing adjustments fit inside it if they only change heading. An action that replaces the velocity needs separate analysis.
+* **What about landing?** Within 2560 yaw units (14.0625°) the first completed quarter adds over six to X − Z, already above 7950. After allowing one unit of coordinate error per axis, [Cut1191](../../proofs/Cut1191.v) puts every projected upward static face above the death plane there at Y ≥ −2195. For a floor query at Y in [−8192, −2280] the game rejects those faces, even with its 78-unit tolerance. This assumes computed height at least the projected height minus one and at most 8192.
+
+Both flight results allow stops and additional pushes that do not increase 3·Z − 2·X or decrease X − Z on a completed quarter. Eastward and negative-Z pushes satisfy both. A wall sending Mario back across either bound, a different launch, a speed reversal, a large turn or a change to the height or velocity rules can leave this proof. In particular the ground pound can reach the rail after losing speed. The westbound 1190 departures in the table use a different exit.
+
 ## How much can a technique change?
 
 I tested the [30 movement alternatives](controller_transitions.py) on each line and each A history. These include the neutral threshold, C-up timing, braking with B, kicks, slide inputs and rollout. A sequence takes the place of the recorded polls starting at the tested sample, then the original controls resume. The counts include different schedules with the same outcome.
@@ -60,6 +77,7 @@ src=reference-sm64-wmotr-abc-proof/PSS-Coq/less-than-one-a-press/instrumentation
 mkdir -p build/pss-tyler/turn-drop1191
 g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -Ireference-sm64-decomp/include "$src/turn-drop1191.cpp" -o build/pss-tyler/turn-drop1191/screen
 (cd build/pss-tyler/corner-study && OMP_NUM_THREADS=3 ../turn-drop1191/screen > ../turn-drop1191/drops)
+(cd build/pss-tyler/corner-study && ../turn-drop1191/screen --trace)
 python3 "$src/turn-drop1191.py" --summary build/pss-tyler/turn-drop1191/drops
 ```
 

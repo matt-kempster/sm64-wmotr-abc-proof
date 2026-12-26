@@ -81,4 +81,7 @@ proofs/Timing1015.v
 proofs/Void1191.v
 proofs/Flight1191.v
 proofs/Drop1191.v
+proofs/Cut1191.v
+proofs/YawDrop1191.v
+proofs/Turn1191.v
 proofs/MainTheorem.v

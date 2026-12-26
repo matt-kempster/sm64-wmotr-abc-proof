@@ -188,6 +188,9 @@ def replay(movie,menu,early):
                 if j > max(schedule) and v["speed"]*ref[j-1]["speed"] < 0:
                     turns.append((j,v["wall"]))
             v = ref[d]
+            if p in (103553, 1456):
+                pre = ref[d-1]
+                print("before",held,p,*(pre[k] for k in ("x","y","z","speed","yaw","floor")))
             assert (v["action"],v["floor"]) == ("freefall",1653)
             assert all("pair" not in w["events"] for w in ref.values())
             speed,yaw = EXPECTED[p]

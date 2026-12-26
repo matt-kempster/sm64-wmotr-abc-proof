@@ -90,8 +90,23 @@ void survey(int bank,const vector<Seed>& rows,int expected){
     cerr<<"bank "<<bank<<" rows "<<rows.size()<<" blocked "<<blocked
         <<" air "<<air<<" retained "<<saved<<endl;
 }
-int main(){
+// Reconstruct just the last update from the two "before" rows of the
+// controller replay. The Rocq branch begins at the final radius-50 query.
+void quarters(M m,float x,float z){
+    Verbose trace;
+    int hit=frame(m,trace);
+    assert(hit==-1 && m.x==x && m.z==z);
+    printf("drop");m.print();puts("");
+}
+int main(int argc,char** argv){
     init();
+    if(argc==2 && string(argv[1])=="--trace"){
+        quarters({1471.51806640625f,-2300.58251953125f,-6296.64208984375f,
+                  293.08380126953125f,18918,1501},1685.6417236328125f,-6269.22119140625f);
+        quarters({1575.1424560546875f,-2287.62353515625f,-6266.39892578125f,
+                  289.17120361328125f,19402,1502},1687.125f,-6269.9658203125f);
+        return 0;
+    }
     survey(0,inputs(),1381711);
     survey(1,walks("../west1509/bends",100000),1477490);
     survey(2,walks("../west1509/seeds",10000),5092515);
