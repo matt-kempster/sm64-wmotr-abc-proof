@@ -5,7 +5,7 @@
 (* more_b asks the entry's walls to miss in all four, more than `more`.      *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Bool.
-From compcert Require Import Coqlib Globalenvs Memory Clight.
+From compcert Require Import Coqlib Globalenvs Memory Ctypes Clight.
 From SM64.Proofs Require Import Interp.LinkGenv Interp.InitMemC Interp.InterpFrame.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import TerrainRun AudioBoot.
