@@ -240,15 +240,6 @@ Definition put (v : view) (l' : lid) : view :=
      v_time := v_time v; v_cut := v_cut v; v_ctm := v_ctm v; v_shot := v_shot v; v_obj := v_obj v; v_rec := v_rec v;
      v_lids := map (fun x => if l_k x =? l_k l' then l' else x) (v_lids v); v_buds := v_buds v |}.
 
-Lemma d0_held : forall v l, d0 v l = true -> held v = false.
-Proof.
-  intros v l H. destruct (held v) eqn:E; [ exfalso | reflexivity ].
-  unfold d0 in H. apply andb_prop in H as (_ & H). unfold held in E. repeat (apply andb_prop in E as (E & ?)).
-  match goal with K : near (v_ox v) _ = true |- _ => unfold near in K; apply andb_prop in K as (K & _) end.
-  destruct (LidPlat.btw_cast (-2000) 2000 _ ltac:(lia) ltac:(lia) H) as (i & Ei & Ri).
-  match goal with K : btw 3500 3870 _ = true |- _ => destruct (LidPlat.btw_cast 3500 3870 _ ltac:(lia) ltac:(lia) K) as (j & Ej & Rj) end.
-  rewrite Ei in Ej. injection Ej as <-. lia.
-Qed.
 Lemma gone3 : forall l, live l = false -> l_a l = 3 -> gone l = true.
 Proof. intros l H E. unfold gone. rewrite H, E. reflexivity. Qed.
 Lemma tailc_tail : forall a p t, t <= 80 -> tailc a p t = tail a p t.
@@ -259,8 +250,8 @@ Proof.
   intros v l l' H Lv (_ & U). unfold lid_ok in *. destruct (v_unl v) eqn:Un.
   - (* unlocked *)
     apply orb_prop in H as [H | H]; [ apply orb_prop in H as [H | H] | ].
-    + pose proof (d0_held v l H) as Hh. unfold d0 in H. repeat (apply andb_prop in H as (H & ?)).
-      rewrite H in U. cbn [andb] in U. destruct U as (Lv' & A). rewrite (gone3 _ Lv' A), Hh. rewrite orb_true_r. reflexivity.
+    + unfold d0 in H. apply andb_prop in H as (H & B). repeat (apply andb_prop in H as (H & _)).
+      rewrite H in U. cbn [andb] in U. destruct U as (Lv' & A). rewrite (gone3 _ Lv' A), B. rewrite orb_true_r. reflexivity.
     + apply andb_prop in H as (H & _). apply gone_live in H. congruence.
     + unfold d2, lclk in H. rewrite Lv in H. apply andb_prop in H as (Hh & H).
       destruct (clk (l_a l) (l_p l) (l_t l)) as [c|] eqn:C; [ | discriminate H ].

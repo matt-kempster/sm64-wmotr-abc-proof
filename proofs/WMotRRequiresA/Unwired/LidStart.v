@@ -57,30 +57,39 @@ Proof.
 Qed.
 
 Definition SF : nat := ObjWorld.SFUEL.
-Definition ds_b (ge : genv) (m : mem) : bool :=
+(* every surface on a partition list passes the check *)
+Definition part_b (P : Z -> Z -> Z -> Z -> Z -> Z -> bool) (ge : genv) (m : mem) : bool :=
   forallb (fun id => match Genv.find_symbol ge id with
-    | Some bp =>
-        forallb (fun j => match CM.load Mint32 m bp (4 * Z.of_nat j) with
-                          | Some hd => SQ.lwalk (dsb m LH.aside) SF m hd | None => true end) (seq 0 ObjWorld.PCELLS)
-        && SQ.slot_ok (dsb m LH.fat) SF m bp 0
+    | Some bp => forallb (fun j => match CM.load Mint32 m bp (4 * Z.of_nat j) with
+                          | Some hd => SQ.lwalk (dsb m P) SF m hd | None => true end) (seq 0 ObjWorld.PCELLS)
+    | None => true end) part_ids.
+Lemma part_b_sound : forall P ge m, ObjWorld.part_cells ge m -> part_b P ge m = true ->
+  forall s, LH.on_part ge m s -> LH.ds_at m P s.
+Proof.
+  intros P ge m PC H s (hd & (id & bp & o & Hin & Hs & L) & OL). unfold part_b in H. rewrite forallb_forall in H.
+  cbn [Mem.loadv] in L. specialize (H id Hin). rewrite Hs in H.
+  pose proof (PC id bp _ hd Hin Hs L) as Bz.
+  destruct (Mem.load_valid_access _ _ _ _ _ L) as (_ & (q & Eq)). cbn [align_chunk] in Eq.
+  change (Z.of_nat ObjWorld.PCELLS) with 1536 in Bz.
+  assert (Ej : Ptrofs.unsigned o = 4 * Z.of_nat (Z.to_nat q)) by (rewrite Z2Nat.id by lia; lia).
+  assert (Hj : (Z.to_nat q < ObjWorld.PCELLS)%nat)
+    by (apply Nat2Z.inj_lt; rewrite Z2Nat.id by lia; change (Z.of_nat ObjWorld.PCELLS) with 1536; lia).
+  rewrite Ej in L. rewrite forallb_forall in H.
+  specialize (H _ (proj2 (in_seq ObjWorld.PCELLS 0 (Z.to_nat q)) (conj (Nat.le_0_l _) Hj))). cbv beta in H.
+  rewrite CM.load_eq, L in H. exact (dsb_ok _ _ _ (SQ.lwalk_sound _ _ _ _ _ H OL)).
+Qed.
+Definition ds_b (ge : genv) (m : mem) : bool :=
+  part_b LH.aside ge m &&
+  forallb (fun id => match Genv.find_symbol ge id with
+    | Some bp => SQ.slot_ok (dsb m LH.fat) SF m bp 0
     | None => true end) part_ids.
 
 Lemma ds_b_sound : forall ge m, ObjWorld.part_cells ge m -> ds_b ge m = true -> LH.ds ge m.
 Proof.
-  intros ge m PC H. unfold ds_b in H. rewrite forallb_forall in H. split.
-  - intros s (hd & (id & bp & o & Hin & Hs & L) & OL). cbn [Mem.loadv] in L.
-    specialize (H id Hin). rewrite Hs in H. apply andb_prop in H as [H _].
-    pose proof (PC id bp _ hd Hin Hs L) as Bz.
-    destruct (Mem.load_valid_access _ _ _ _ _ L) as (_ & (q & Eq)). cbn [align_chunk] in Eq.
-    change (Z.of_nat ObjWorld.PCELLS) with 1536 in Bz.
-    assert (Ej : Ptrofs.unsigned o = 4 * Z.of_nat (Z.to_nat q)) by (rewrite Z2Nat.id by lia; lia).
-    assert (Hj : (Z.to_nat q < ObjWorld.PCELLS)%nat)
-      by (apply Nat2Z.inj_lt; rewrite Z2Nat.id by lia; change (Z.of_nat ObjWorld.PCELLS) with 1536; lia).
-    rewrite Ej in L. rewrite forallb_forall in H.
-    specialize (H _ (proj2 (in_seq ObjWorld.PCELLS 0 (Z.to_nat q)) (conj (Nat.le_0_l _) Hj))). cbv beta in H.
-    rewrite CM.load_eq, L in H. exact (dsb_ok _ _ _ (SQ.lwalk_sound _ _ _ _ _ H OL)).
+  intros ge m PC H. unfold ds_b in H. apply andb_prop in H as [H1 H]. rewrite forallb_forall in H.
+  split; [ exact (part_b_sound _ _ _ PC H1) | ].
   - intros s (hd & (id & bp & z & x & Hin & Hs & Hz & Hx & L) & OL).
-    specialize (H id Hin). rewrite Hs in H. apply andb_prop in H as [_ H].
+    specialize (H id Hin). rewrite Hs in H.
     replace (384 * z + 24 * x) with (384 * z + 24 * x + 0) in L by lia.
     exact (dsb_ok _ _ _ (SQ.slot_ok_sound _ _ _ _ _ _ _ _ _ H Hz Hx L OL)).
 Qed.
@@ -89,7 +98,7 @@ Qed.
 Definition vchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool :=
   match LH.rd_view ge m with
   | Some v => LH.holdv_b v (LH.gplat ge m)
-      && forallb (fun l => negb (LH.gone l) || LH.held v || negb (LH.v_unl v)) (LH.v_lids v)
+      && (negb (LH.v_unl v) || Nat.eqb nl 0 || part_b LH.outb ge m)
       && Nat.eqb (List.length (LH.v_lids v)) nl && Nat.eqb (List.length (LH.v_buds v)) 1 && Bool.eqb (LH.v_unl v) unl
   | None => false end.
 Definition hchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool := vchk nl unl ge m && ds_b ge m.
@@ -109,8 +118,10 @@ Proof.
     exists pool. reflexivity. }
   destruct P as (pool & P). split; [ split | ].
   - split; [ exact (ds_b_sound _ _ PC D) | ]. exists v, pool. split; [ exact R | split; [ exact P | ] ].
-    split; [ unfold LH.holdv_b in Hv; do 4 (apply andb_prop in Hv as [Hv _]); exact Hv | ].
-    intros l Hin U G Hh. rewrite forallb_forall in Hg. specialize (Hg l Hin). rewrite U, G, Hh in Hg. discriminate Hg.
+    split; [ unfold LH.holdv_b in Hv; do 5 (apply andb_prop in Hv as [Hv _]); exact Hv | ].
+    intros l Hin U Hh. rewrite U in Hg. apply orb_prop in Hg as [Hg | Hg].
+    + apply Nat.eqb_eq in Hg. subst nl. destruct (LH.v_lids v); [ destruct Hin | discriminate Hg ].
+    + intros s Hs _. exact (part_b_sound _ _ _ PC Hg s Hs).
   - exists v. split; [ exact R | exact Hv ].
   - exists v. auto.
 Qed.

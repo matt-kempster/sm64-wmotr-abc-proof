@@ -4,9 +4,10 @@
 (*                                                                          *)
 (* In words.  While a cannon lid is in the surface ring and the save file   *)
 (* says "cannon unlocked", one of these holds for that lid:                 *)
-(*   D0  it has not run yet (unlocked at entry), Mario's object is still    *)
-(*       at the start, over 1000 away, and time is not stopped;             *)
-(*   D1  its first update removed it, and no surface names it;              *)
+(*   D0  it has not run yet (unlocked at entry), Mario is still where he    *)
+(*       entered (entry), and time is not stopped;                          *)
+(*   D1  its first update removed it, Mario's object is within 2000 of the  *)
+(*       level's middle (x), and time is not stopped (box);                 *)
 (*   D2  Mario is held: he reads the buddy's dialog (state 8) beside the    *)
 (*       buddy, the buddy waits for the camera, no time stop is requested,  *)
 (*       and the camera shot's clock is at most the lid's clock.            *)
@@ -16,9 +17,10 @@
 (* The clause is a boolean on the values H reads (view), so a step that     *)
 (* leaves those cells alone keeps it.  Two facts about surfaces are Props:  *)
 (* ds (a floor of a dynamic object is off the strip beside the buddy) and    *)
-(* unnamed (D1).                                                            *)
-(*   hold_T1     a lid removed in this frame: no stop is requested, or no    *)
-(*               surface names it                                           *)
+(* off_box (D0, D1: the lid's surfaces are over 2500 from the middle).      *)
+(* D1 allows the lid's surfaces to be loaded: that they are not needs the    *)
+(* value of sqrtf (is Mario within 1000?), which nothing here gives.         *)
+(*   hold_T1     a lid removed in this frame: no stop is requested           *)
 (*   clk_*       the lid's clock, one update at a time                      *)
 (*   cam_*       the camera may advance by one per frame and stays short    *)
 (* The platform half is LidPlat, the lid's own code LidStep, the check at   *)
@@ -209,13 +211,19 @@ Definition held (v : view) : bool :=
   && forallb (fun b => (b_a b =? 3) && (b_s b =? 1) && (b_r b =? 1)) (v_buds v)
   && (0 <=? v_cut v) && negb (isin (v_cut v) STOPC) && negb (isin (v_obj v) STOPC).
 
+(* Mario has not moved since the entry: action ACT_SPAWN_NO_SPIN_AIRBORNE
+   (no forward speed), at the entry warp's x and z (WMotREntry).  The frame
+   that updates the lids moves him after them: from here that one step keeps
+   him in the box below *)
+Definition entry (v : view) : bool := (v_act v =? 6450) && feq (v_ox v) (-67) && feq (v_oz v) (-16).
+Definition box (v : view) : bool :=
+  bitoff (v_time v) T_REQ && bitoff (v_time v) T_ACT && btw (-2000) 2000 (v_ox v).
 Definition d0 (v : view) (l : lid) : bool :=
-  (l_off l =? 0) && live l && (l_a l =? 0) && (l_p l =? 0)
-  && bitoff (v_time v) T_REQ && bitoff (v_time v) T_ACT && btw (-2000) 2000 (v_ox v).
+  (l_off l =? 0) && live l && (l_a l =? 0) && (l_p l =? 0) && entry v && box v.
 Definition d2 (v : view) (l : lid) : bool :=
   held v && match lclk l with Some c => cam v c | None => false end.
 Definition lid_ok (v : view) (l : lid) : bool :=
-  if v_unl v then d0 v l || gone l && negb (held v) || d2 v l
+  if v_unl v then d0 v l || gone l && box v || d2 v l
   else live l && (l_a l =? 0) && (l_p l =? 0).
 
 Definition holdv (v : view) : bool :=
@@ -231,9 +239,6 @@ Definition on_part (ge : genv) (m : mem) (s : val) : Prop := exists hd, part_hea
 Definition on_floor (ge : genv) (m : mem) (s : val) : Prop := exists hd, floor_head ge m hd /\ on_list m hd s.
 Definition sobj (m : mem) (s : val) : option val :=
   match s with Vptr b o => Mem.loadv Mint32 m (Vptr b (Ptrofs.add o (Ptrofs.repr 44))) | _ => None end.
-Definition unnamed (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
-  forall s, on_part ge m s -> sobj m s <> Some (OW.slot_v pool k).
-
 Definition s16 (m : mem) (b : block) (o : ptrofs) (d : Z) : option Z :=
   zs (Mem.loadv Mint16signed m (Vptr b (Ptrofs.add o (Ptrofs.repr d)))).
 (* a dynamic surface keeps off the strip: all three vertices on one outer
@@ -253,6 +258,12 @@ Definition ds_at (m : mem) (P : Z -> Z -> Z -> Z -> Z -> Z -> bool) (s : val) : 
       s16 m b o 10 = Some x1 /\ s16 m b o 14 = Some z1 /\ s16 m b o 16 = Some x2
       /\ s16 m b o 20 = Some z2 /\ s16 m b o 22 = Some x3 /\ s16 m b o 26 = Some z3
       /\ P x1 z1 x2 z2 x3 z3 = true.
+(* a lid of D0 or D1: its surfaces, if any, are off Mario's box.  The lids are
+   at x = -4456 and 3712, 100 wide each way *)
+Definition outb (x1 _ x2 _ x3 _ : Z) : bool :=
+  (2500 <=? x1) && (2500 <=? x2) && (2500 <=? x3) || (x1 <=? -2500) && (x2 <=? -2500) && (x3 <=? -2500).
+Definition off_box (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
+  forall s, on_part ge m s -> sobj m s = Some (OW.slot_v pool k) -> ds_at m outb s.
 Definition ds (ge : genv) (m : mem) : Prop :=
   (forall s, on_part ge m s -> ds_at m aside s) /\ (forall s, on_floor ge m s -> ds_at m fat s).
 
@@ -264,13 +275,14 @@ Definition hold (ge : genv) (m : mem) : Prop :=
   ds ge m /\ exists v pool, rd_view ge m = Some v
     /\ Genv.find_symbol ge object_list_processor._gObjectPool = Some pool
     /\ holdv v = true
-    /\ forall l, In l (v_lids v) -> v_unl v = true -> gone l = true -> held v = false -> unnamed ge pool m (l_k l).
+    /\ forall l, In l (v_lids v) -> v_unl v = true -> held v = false -> off_box ge pool m (l_k l).
 
-(* between two frames, moreover: a time stop is not running while a lid is
-   on its way, Mario beside the buddy stands on no object, and the state's
+(* between two frames, moreover: a removed lid has left the ring (so D1 lasts
+   from the lid's update to the end of that frame, and Mario moves once in it),
+   a time stop is not running while a lid is on its way, Mario beside the buddy stands on no object, and the state's
    position is the object's (so it is so again when Mario touches him) *)
 Definition holdv_b (v : view) (plat : option val) : bool :=
-  holdv v && (negb (v_unl v) || (Z.of_nat (length (v_lids v)) =? 0) || bitoff (v_time v) T_ACT)
+  holdv v && forallb live (v_lids v) && (negb (v_unl v) || (Z.of_nat (length (v_lids v)) =? 0) || bitoff (v_time v) T_ACT)
   && implb (near (v_ox v) (v_oz v)) (match plat with Some (Vint i) => Int.eq i Int.zero | _ => false end)
   && Float32.cmp Ceq (v_sx v) (v_ox v) && Float32.cmp Ceq (v_sz v) (v_oz v).
 Definition hold_b (ge : genv) (m : mem) : Prop :=
@@ -298,28 +310,28 @@ Proof.
   - unfold d2, lclk in K. rewrite D in K. destruct (gone l); [ reflexivity | rewrite andb_false_r in K; discriminate K ].
 Qed.
 
-(* a lid that leaves the pool at the end of this frame: Mario is held and no
-   stop is requested, or no surface names the slot.  So a frame that ends by
-   stopping time frees no slot that a surface names *)
-Theorem hold_T1 : forall ge m, hold ge m -> exists v pool, rd_view ge m = Some v
-  /\ Genv.find_symbol ge object_list_processor._gObjectPool = Some pool
-  /\ forall l, In l (v_lids v) -> live l = false ->
-       (held v = true /\ Z.testbit (v_time v) T_REQ = false) \/ unnamed ge pool m (l_k l).
+Lemma bitoff_f : forall x n, bitoff x n = true -> Z.testbit x n = false.
+Proof. intros x n H. apply negb_true_iff in H. exact H. Qed.
+
+(* unlocked, and Mario not held: he is in the box *)
+Lemma lid_box : forall v l, holdv v = true -> In l (v_lids v) -> v_unl v = true -> held v = false -> box v = true.
 Proof.
-  intros ge m (_ & v & pool & R & P & H & U). exists v, pool. split; [ exact R | split; [ exact P | ] ].
-  intros l Hin D. destruct (dead_gone v l H Hin D) as (Un & G).
-  destruct (held v) eqn:Hh; [ left | right; exact (U l Hin Un G eq_refl) ].
-  split; [ reflexivity | ]. unfold held in Hh. repeat (apply andb_prop in Hh as (Hh & ?)).
-  match goal with K : bitoff _ _ = true |- _ => apply negb_true_iff in K; exact K end.
+  intros v l H Hin Un Hh. pose proof (holdv_lid v l H Hin) as K. unfold lid_ok in K. rewrite Un in K.
+  unfold d2 in K. rewrite Hh in K. cbn [andb] in K. rewrite orb_false_r in K.
+  apply orb_prop in K as [K | K]; apply andb_prop in K as (_ & K); exact K.
 Qed.
 
-Corollary T1 : forall ge m v pool l, hold ge m -> rd_view ge m = Some v ->
-  Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
-  In l (v_lids v) -> live l = false -> Z.testbit (v_time v) T_REQ = true -> unnamed ge pool m (l_k l).
+(* a lid that leaves the pool at the end of this frame: no stop is requested
+   (Mario is held, or in the box).  So a frame that ends by stopping time
+   frees no lid *)
+Theorem hold_T1 : forall ge m v l, hold ge m -> rd_view ge m = Some v ->
+  In l (v_lids v) -> live l = false -> Z.testbit (v_time v) T_REQ = false.
 Proof.
-  intros ge m v pool l H R P Hin D S. destruct (hold_T1 ge m H) as (v' & pool' & R' & P' & K).
-  rewrite R in R'. injection R' as <-. rewrite P in P'. injection P' as <-.
-  destruct (K l Hin D) as [(_ & E) | E]; [ congruence | exact E ].
+  intros ge m v l (_ & v' & pool & R' & _ & H & _) R Hin D. rewrite R in R'. injection R' as <-.
+  destruct (dead_gone v l H Hin D) as (Un & _). destruct (held v) eqn:Hh.
+  - unfold held in Hh. repeat (apply andb_prop in Hh as (Hh & ?)). apply bitoff_f. assumption.
+  - pose proof (lid_box v l H Hin Un Hh) as B. unfold box in B. apply andb_prop in B as (B & _).
+    apply andb_prop in B as (B & _). apply bitoff_f. exact B.
 Qed.
 
 (* ---- 7. the clocks ---- *)
