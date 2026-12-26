@@ -6,7 +6,7 @@
 (* lid is no longer in the ring, so H is not asked of the call's memory m    *)
 (* (it would say nothing there) but of an earlier m0, before the unload;     *)
 (* fl_same ge m0 m is what the unload has to keep: Mario's object position   *)
-(* and the floor lists' surfaces.  That it does is OPEN (not proved here).   *)
+(* and the floor lists' surfaces.  That it does: LidUnl.unl_fl_same.        *)
 (*   MplatRun.mplat_run_at   find_floor is called at gMarioObject's position *)
 (*                           and the stored value is NULL or floor->object   *)
 (*   FloorHeight.ff_pair     the floor reported is NULL or a floor-list hit  *)

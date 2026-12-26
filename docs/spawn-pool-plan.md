@@ -193,7 +193,7 @@ platform fact, need H.
    3. `CamStep.v` (new): `play_cutscene` and the cutscene start keep the camera cells; feeds `Hcam_phi`.
    4. DONE (`Unwired/`): `MplatRun.mplat_run_at` says `fx`, `fz` are Mario's object position, and
       `LidFloor.mplat_lid` gets the platform clause from `LidPlat.lid_floor`. The call comes after the unload, so H
-      is taken at an earlier memory. OPEN: `fl_same`, that the unload keeps Mario's object position and the floor lists.
+      is taken before the unload. `LidUnl.mplat_unl`: the unload keeps Mario's object position and the floor lists.
    5. `ObjWorld.v` / `ObjStep.v`: add `hold`; `StartSat.v`: from `LidStart`; then `NativeSweep.v` and Mario's rows.
 4. S1 inside the object stage, with "S1, or no stop is requested" between frames; then `sc_free` and the 36 sites.
 
