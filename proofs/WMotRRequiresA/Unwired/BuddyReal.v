@@ -17,14 +17,16 @@
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
+From Coq Require RIneq.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require obj_behaviors save_file object_list_processor level_update camera behavior_script mario.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing ObjAlloc FloorList FloorHeight.
-From SM64.Proofs.WMotRRequiresA Require RenderAnim SndXc UnloadObj LsContract ObjLoop BhvKeep.
+From SM64.Proofs.WMotRRequiresA Require RenderAnim SndXc UnloadObj LsContract ObjLoop BhvKeep BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView BuddyStep.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView BuddyStep BuddyPlace.
+From SM64.Proofs.WMotRRequiresA.Unwired Require SurfFloat SurfVerts LidPlace.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Open Scope opt_scope.
@@ -39,7 +41,9 @@ Definition BV : list ident := [save_file._gSaveBuffer; camera._sObjectCutscene; 
 
 (* his slot's offsets: written, and read by rd_bud *)
 Definition ownb (d : Z) : Prop := 0 <= d < 608 /\ ~ (96 <= d < 104) /\ ~ (460 <= d < 464).
-Definition rdc (d : Z) : Prop := 332 <= d < 336 \/ 252 <= d < 260 \/ 308 <= d < 312 \/ 160 <= d < 164 \/ 168 <= d < 172 \/ 184 <= d < 188 \/ 504 <= d < 508.
+(* read by rd_bud, or by BuddyPlace.settled (the second line) *)
+Definition rdc (d : Z) : Prop := 332 <= d < 336 \/ 252 <= d < 260 \/ 308 <= d < 312 \/ 160 <= d < 164 \/ 168 <= d < 172 \/ 184 <= d < 188 \/ 504 <= d < 508
+  \/ 164 <= d < 168 \/ 176 <= d < 180 \/ 228 <= d < 232 \/ 368 <= d < 372 \/ 508 <= d < 512.
 
 Lemma swalk_rev : forall P no m0 m, (forall ch z, Mem.valid_block m0 P -> Mem.load ch m P z = Mem.load ch m0 P z) ->
   forall f hd l s, swalk P no m0 f hd = Some l -> on_list m hd s -> on_list m0 hd s.
@@ -88,6 +92,9 @@ Proof.
   intros s (o & Es & _ & [Lo | (k & _ & Lo & _)]); exists o; eexists; (split; [ exact Es | exact Lo ]).
 Qed.
 
+Lemma in_eqb : forall x l, existsb (Pos.eqb x) l = true -> In x l.
+Proof. intros x l H. apply existsb_exists in H as (y & I & E). apply Pos.eqb_eq in E. subst. exact I. Qed.
+
 Section REAL.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -102,6 +109,28 @@ Hypothesis Hmp : Genv.find_symbol G mario._gMarioState = Some bmp.
 Hypothesis Hob : Genv.find_symbol G camera._sObjectCutscene = Some bob.
 Hypothesis Hrc : Genv.find_symbol G camera._gRecentCutscene = Some brc.
 Hypothesis Hsv : Genv.find_symbol G save_file._gSaveBuffer = Some bsv.
+
+(* what the search needs of a lid: its `behavior` field, and a place that is
+   finite, small and not the buddy's *)
+Definition lid_near (m : mem) (k : Z) : Prop :=
+  is_bhv G pool m k LIDS
+  /\ exists x y z, ldfl m pool (k * OSZ + 160) x /\ ldfl m pool (k * OSZ + 164) y /\ ldfl m pool (k * OSZ + 168) z
+    /\ (SurfFloat.fin 3700 8000 x \/ SurfFloat.fin (-8000) 3000 x) /\ SurfFloat.fb 8000 y /\ SurfFloat.fb 8000 z.
+Lemma lid_near_of : forall m k, is_bhv G pool m k LIDS -> LidPlace.lid_at_home m pool k -> lid_near m k.
+Proof.
+  intros m k B (x & y & z & l & I & _ & [(c & (C0 & C1 & C2 & _) & PO & _) _] & _). split; [ exact B | ].
+  assert (R : ((3700 <=? x) && (x <=? 7000) || (-8000 <=? x) && (x <=? 2000)) && (-7000 <=? y) && (y <=? 7000) && (-7000 <=? z) && (z <=? 7000) = true).
+  { assert (A : forallb (fun p => let '(x, y, z) := p in ((3700 <=? x) && (x <=? 7000) || (-8000 <=? x) && (x <=? 2000)) && (-7000 <=? y) && (y <=? 7000) && (-7000 <=? z) && (z <=? 7000)) cannon_lid_xyz = true)
+      by (vm_compute; reflexivity). exact (proj1 (forallb_forall _ _) A _ I). }
+  repeat (apply andb_prop in R as (R & ?)). destruct (PO 0 ltac:(lia)) as (f0 & L0 & F0). destruct (PO 1 ltac:(lia)) as (f1 & L1 & F1). destruct (PO 2 ltac:(lia)) as (f2 & L2 & F2).
+  exists f0, f1, f2. unfold ldfl. replace (k * OSZ + 160 + 4 * 0) with (k * OSZ + 160) in L0 by lia. replace (k * OSZ + 160 + 4 * 1) with (k * OSZ + 164) in L1 by lia.
+  replace (k * OSZ + 160 + 4 * 2) with (k * OSZ + 168) in L2 by lia. repeat (split; [ assumption | ]).
+  assert (W : forall lo hi lo' hi' f, lo' <= lo -> hi <= hi' -> SurfFloat.fin lo hi f -> SurfFloat.fin lo' hi' f).
+  { intros lo hi lo' hi' f A1 A2 (Ff & Y1 & Y2). split; [ exact Ff | split; [ eapply RIneq.Rle_trans; [ apply RIneq.IZR_le; exact A1 | exact Y1 ] | eapply RIneq.Rle_trans; [ exact Y2 | apply RIneq.IZR_le; exact A2 ] ] ]. }
+  repeat match goal with K : (_ <=? _) = true |- _ => apply Z.leb_le in K end.
+  split; [ | split; apply SurfFloat.fb_fin; (eapply W; [ | | eassumption ]; lia) ].
+  apply orb_prop in R as [R | R]; apply andb_prop in R as (R1 & R2); apply Z.leb_le in R1, R2; [ left | right ]; (eapply W; [ | | eassumption ]; lia).
+Qed.
 
 (* THE ENTRY *)
 Record ent (m0 : mem) (k0 : Z) (v0 : view) (b0 : bud) (rs : list (list Z)) : Prop := {
@@ -119,9 +148,17 @@ Record ent (m0 : mem) (k0 : Z) (v0 : view) (b0 : bud) (rs : list (list Z)) : Pro
   e_cam : forall b o, gl G m0 Mint32 camera._gCamera 0 = Some (Vptr b o) -> Ptrofs.unsigned o + 48 <= Ptrofs.max_unsigned /\ forall id, Genv.find_symbol G id <> Some b;
   e_surf : surf_in G m0;
   e_sav : sav_ok lp m0;
-  e_nb : Ple (Genv.genv_next G) (Mem.nextblock m0) }.
+  e_nb : Ple (Genv.genv_next G) (Mem.nextblock m0);
+  e_plc : settled m0 pool (k0 * OSZ);
+  e_lids : forall k, In k (nth 9 rs []) -> runs G pool m0 k LIDS = true -> lid_near m0 k;
+  e_gol : forall b, Genv.find_symbol G object_list_processor._gObjectLists = Some b -> Mem.load Mint32 m0 b 0 = Some (Vptr la Ptrofs.zero);
+  e_scr : forall b, Genv.find_symbol G LIDS = Some b -> Mem.load Mint32 m0 b 0 = Some (Vint (Int.repr 589824)) }.
 
 Arguments e_view {m0 k0 v0 b0 rs} _.
+Arguments e_plc {m0 k0 v0 b0 rs} _.
+Arguments e_lids {m0 k0 v0 b0 rs} _.
+Arguments e_gol {m0 k0 v0 b0 rs} _.
+Arguments e_scr {m0 k0 v0 b0 rs} _.
 Arguments e_buds {m0 k0 v0 b0 rs} _.
 Arguments e_ds {m0 k0 v0 b0 rs} _.
 Arguments e_off {m0 k0 v0 b0 rs} _.
@@ -141,13 +178,17 @@ Variables (m0 : mem) (k0 : Z) (v0 : view) (b0 : bud) (rs : list (list Z)).
 Notation oo := (k0 * OSZ).
 (* the entry, from the invariant's clauses; asked besides: the running object,
    the camera's block, the gMarioState pin, the save file's indices *)
+Lemma lids_vm : In LIDS (map BhvVM.v_s BhvVM.vm_tab).
+Proof. apply (in_eqb LIDS). vm_compute. reflexivity. Qed.
 Lemma ent_ow : forall fl gol sdp gdi bm fs, ow_core G pool la fl gol gmo sdp gdi bm m0 rs fs -> hold G m0 ->
   rd_view G m0 = Some v0 -> v_buds v0 = [b0] -> In k0 (nth 4 rs []) -> runs G pool m0 k0 BUDS = true ->
   Mem.load Mint32 m0 bco 0 = Some (slot_v pool k0) -> Mem.load Mint32 m0 bmp 0 = Some (Vptr bms Ptrofs.zero) ->
   (forall b o, gl G m0 Mint32 camera._gCamera 0 = Some (Vptr b o) -> Ptrofs.unsigned o + 48 <= Ptrofs.max_unsigned /\ forall id, Genv.find_symbol G id <> Some b) ->
-  sav_ok lp m0 -> Ple (Genv.genv_next G) (Mem.nextblock m0) -> ent m0 k0 v0 b0 rs /\ holdv v0 = true.
+  sav_ok lp m0 -> Ple (Genv.genv_next G) (Mem.nextblock m0) ->
+  Genv.find_symbol G object_list_processor._gObjectLists = Some gol -> settled m0 pool (k0 * OSZ) -> LidPlace.places G m0 -> bplace G m0 ->
+  ent m0 k0 v0 b0 rs /\ holdv v0 = true.
 Proof.
-  intros fl gol sdp gdi bm fs W (D & v & pool' & V & Sp & Hv & O) R B I0 Rn Cu Pt Ca Sa Nb.
+  intros fl gol sdp gdi bm fs W (D & v & pool' & V & Sp & Hv & O) R B I0 Rn Cu Pt Ca Sa Nb Sg Pc Pl Bp.
   rewrite R in V. injection V as <-. rewrite Hp in Sp. injection Sp as <-. split; [ | exact Hv ].
   constructor; try assumption.
   - intros U N l I. exact (O l I U N).
@@ -155,6 +196,14 @@ Proof.
   - exact (NoDup_app_remove_r _ _ (proj1 (ow_part _ _ _ _ _ _ _ _ _ _ _ _ W))).
   - destruct (ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (km & I1 & L & _). exists km. split; assumption.
   - exact (surf_in_ow _ _ _ (ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ W)).
+  - intros k I Rk. destruct Pl as (p1 & l1 & lk & bk & Sp & Sl & Rl & _ & A & _). destruct Bp as (p2 & l2 & lk2 & bk2 & Sp2 & Sl2 & Rl2 & _ & A2 & _).
+    rewrite Hp in Sp, Sp2. injection Sp as <-. injection Sp2 as <-. rewrite Hl in Sl, Sl2. injection Sl as <-. injection Sl2 as <-.
+    rewrite Rl in Rl2. injection Rl2 as <-. unfold ring_runs in Rl. pose proof (ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W) as Rg.
+    rewrite (ObjLoop.rings_nth _ _ _ _ Rg 9) in Rl by (unfold NLIST; lia). injection Rl as <-.
+    assert (J : In k (filter (fun j => runs G pool m0 j LIDS) (nth 9 rs []))) by (apply filter_In; split; assumption).
+    exact (lid_near_of _ _ (A2 k J) (A k J)).
+  - intros b S. rewrite Sg in S. injection S as <-. exact (ow_gol _ _ _ _ _ _ _ _ _ _ _ _ W).
+  - intros b S. destruct (ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W LIDS b 0%nat (Init_int32 (Int.repr 589824)) S lids_vm eq_refl) as (v & L & Iv). rewrite Iv in L. exact L.
 Qed.
 Hypothesis E : ent m0 k0 v0 b0 rs.
 
@@ -206,6 +255,11 @@ Lemma wb_wq : forall b z, WQ b z -> b = pool \/ LsContract.gblk G BQ b.
 Proof. intros b z [(-> & _) | H]; auto. Qed.
 
 (* ---- 2. the cells kept from the entry ---- *)
+Lemma r9 : forall k, In k (nth 9 rs []) -> 0 <= k < NSLOT /\ k <> k0.
+Proof.
+  intros k I. split; [ exact (ring_rng pool la m0 rs 9 k (e_rings E) ltac:(unfold NLIST; lia) I) | ].
+  intros ->. exact (nodup_concat_disj rs 9 4 k0 (e_nd E) ltac:(lia) I (e_in E)).
+Qed.
 Section KEPT.
 Variable m : mem.
 Hypothesis F : fr WB m0 m.
@@ -310,6 +364,14 @@ Proof.
   - exists hd. split; [ | exact O0 ]. exists id, bp, o. split; [ exact I | split; [ exact S | exact L0 ] ].
   - subst s. unfold sobj in *. cbn [Mem.loadv] in *. rewrite KP in So by exact V. exact So.
 Qed.
+Lemma k_near : forall j, 0 <= j < NSLOT -> j <> k0 -> lid_near m0 j -> lid_near m j.
+Proof.
+  intros j Hj N ((b & S & L) & x & y & z & X & Y & Z0 & R).
+  assert (K : forall ch d, 0 <= d -> d + size_chunk ch <= 608 -> Mem.load ch m pool (j * OSZ + d) = Mem.load ch m0 pool (j * OSZ + d))
+    by (intros ch d D1 D2; rewrite <- !CM.load_eq; exact (k_sl ch j d Hj D1 D2 (or_introl N))).
+  split; [ exists b; split; [ exact S | rewrite K by (cbn; unfold O_BHV; lia); exact L ] | ].
+  exists x, y, z. unfold ldfl in *. rewrite !K by (cbn; lia). auto.
+Qed.
 End KEPT.
 
 (* ---- 3. the buddy's cells ---- *)
@@ -339,7 +401,8 @@ Record St (m : mem) (u : bool) (act st ob rc : Z) (b : bud) : Prop := {
   s_st : Mem.load Mint16unsigned m bms 24 = Some (Vint (Int.repr st)) /\ 0 <= st <= 4294967295;
   s_ob : Mem.load Mint8unsigned m bob 0 = Some (Vint (Int.repr ob)) /\ 0 <= ob <= 4294967295;
   s_rc : Mem.load Mint8unsigned m brc 0 = Some (Vint (Int.repr rc)) /\ 0 <= rc <= 4294967295;
-  s_bud : budc m b }.
+  s_bud : budc m b;
+  s_plc : settled m pool oo }.
 
 Lemma gl_ld : forall m ch id b z, Genv.find_symbol G id = Some b -> gl G m ch id z = Mem.load ch m b z.
 Proof. intros m ch id b z S. unfold gl. rewrite S, CM.load_eq. reflexivity. Qed.
@@ -356,7 +419,7 @@ Ltac nxt R := match type of R with match ?A with Some _ => _ | None => None end 
 
 Theorem st_view : forall m u act st ob rc b, St m u act st ob rc b -> rd_view G m = Some (vw v0 u act st ob rc b).
 Proof.
-  intros m u act st ob rc b [F Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb].
+  intros m u act st ob rc b [F Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb Pc].
   pose proof (e_view E) as R. pose proof (e_buds E) as B. destruct (e_mar E) as (km & Ik & Lk).
   pose proof (ring_rng pool la m0 rs 0 km (e_rings E) ltac:(unfold NLIST; lia) Ik) as Rkm.
   assert (Nk : km <> k0) by (intros ->; exact (nodup_concat_disj rs 0 4 k0 (e_nd E) ltac:(discriminate) Ik (e_in E))).
@@ -419,13 +482,21 @@ Proof.
   rewrite !K by (unfold rdc; cbn [size_chunk]; intros; lia). repeat (split; [ assumption | ]). exact R.
 Qed.
 
+Lemma plc_eq : forall m m', (forall ch d, (forall x, d <= x < d + size_chunk ch -> rdc x) -> Mem.load ch m' pool (oo + d) = Mem.load ch m pool (oo + d)) ->
+  settled m pool oo -> settled m' pool oo.
+Proof. intros m m' K (L1 & L2 & L3 & L4 & L5). unfold settled, ldfl. rewrite !K by (unfold rdc; cbn [size_chunk]; intros; lia). auto 6. Qed.
+
 (* a step off everything H reads *)
 Lemma st_quiet : forall m m' u act st ob rc b, St m u act st ob rc b -> fr WQ m m' -> St m' u act st ob rc b.
 Proof.
   intros m m' u act st ob rc b T Fr. pose proof (fun id bl => st_vb m u act st ob rc b id bl T) as V.
-  destruct T as [F Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb].
+  destruct T as [F Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb Pc].
   assert (K : forall ch id bl z, Genv.find_symbol G id = Some bl -> existsb (Pos.eqb id) (object_list_processor._gObjectPool :: BQ) = false ->
     Mem.load ch m' bl z = Mem.load ch m bl z) by (intros ch id bl z S N; exact (fr_load WQ m m' ch bl z Fr (V _ _ S) (fun i _ => nq id bl i S N))).
+  assert (KD : forall ch d, (forall x, d <= x < d + size_chunk ch -> rdc x) -> Mem.load ch m' pool (oo + d) = Mem.load ch m pool (oo + d)).
+  { intros ch d R. apply (fr_load WQ m m' ch _ _ Fr (V _ _ Hp)). intros i Hi [(_ & d' & _ & N & Eq) | W].
+    + apply N. replace d' with (i - oo) by lia. apply R. lia.
+    + exact (proj1 pool_nq W). }
   constructor.
   - eapply fr_trans; [ exact F | ]. eapply fr_impl; [ | exact Fr ]. intros bl z _. exact (wq_wb bl z).
   - rewrite (unl_eq WQ m m' Fr V); [ exact Su | ]. intros id bl z I S. apply (nq id bl z S). destruct I as [<- | [<- | [<- | []]]]; vm_compute; reflexivity.
@@ -433,15 +504,14 @@ Proof.
   - split; [ rewrite (K _ _ _ _ Hms) by (vm_compute; reflexivity); exact Ss | exact Rs ].
   - split; [ rewrite (K _ _ _ _ Hob) by (vm_compute; reflexivity); exact So | exact Ro ].
   - split; [ rewrite (K _ _ _ _ Hrc) by (vm_compute; reflexivity); exact Sr | exact Rr ].
-  - apply (bud_eq m m'); [ | exact Sb ]. intros ch d R. apply (fr_load WQ m m' ch _ _ Fr (V _ _ Hp)). intros i Hi [(_ & d' & _ & N & Eq) | W].
-    + apply N. replace d' with (i - oo) by lia. apply R. lia.
-    + exact (proj1 pool_nq W).
+  - apply (bud_eq m m'); [ | exact Sb ]. exact KD.
+  - apply (plc_eq m m'); [ | exact Pc ]. exact KD.
 Qed.
 (* a step in his own slot *)
-Lemma st_own : forall m m' u act st ob rc b b', St m u act st ob rc b -> fr (fun bl z => bl = pool /\ exists d, ownb d /\ z = oo + d) m m' -> budc m' b' -> St m' u act st ob rc b'.
+Lemma st_own : forall m m' u act st ob rc b b', St m u act st ob rc b -> fr (fun bl z => bl = pool /\ exists d, ownb d /\ z = oo + d) m m' -> budc m' b' -> settled m' pool oo -> St m' u act st ob rc b'.
 Proof.
-  intros m m' u act st ob rc b b' T Fr Sb'. pose proof (fun id bl => st_vb m u act st ob rc b id bl T) as V.
-  destruct T as [F Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb].
+  intros m m' u act st ob rc b b' T Fr Sb' Pc'. pose proof (fun id bl => st_vb m u act st ob rc b id bl T) as V.
+  destruct T as [F Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb Pc].
   assert (K : forall ch id bl z, Genv.find_symbol G id = Some bl -> id <> object_list_processor._gObjectPool -> Mem.load ch m' bl z = Mem.load ch m bl z)
     by (intros ch id bl z S N; exact (fr_load _ m m' ch bl z Fr (V _ _ S) (fun i _ W => sne _ _ _ _ S Hp N (proj1 W)))).
   constructor.
@@ -452,6 +522,7 @@ Proof.
   - split; [ rewrite (K _ _ _ _ Hob) by RenderAnim.neq; exact So | exact Ro ].
   - split; [ rewrite (K _ _ _ _ Hrc) by RenderAnim.neq; exact Sr | exact Rr ].
   - exact Sb'.
+  - exact Pc'.
 Qed.
 Lemma own_store : forall m ch d v m', Mem.store ch m pool (oo + d) v = Some m' -> (forall x, d <= x < d + size_chunk ch -> ownb x) ->
   fr (fun bl z => bl = pool /\ exists d, ownb d /\ z = oo + d) m m'.
@@ -462,6 +533,8 @@ Ltac cells S := unfold budc in *; cbn [bb b_a b_s b_i b_r b_x b_z b_v b_h];
   repeat split; try assumption; try lia;
   first [ rewrite (Mem.load_store_other _ _ _ _ _ _ S) by (right; cbn [size_chunk]; lia); assumption
         | rewrite (Mem.load_store_same _ _ _ _ _ _ S); reflexivity ].
+Ltac plcs S T := match goal with |- settled _ _ _ => idtac end; destruct (s_plc _ _ _ _ _ _ _ T) as (P1 & P2 & P3 & P4 & P5); unfold settled, ldfl in *;
+  repeat split; rewrite (Mem.load_store_other _ _ _ _ _ _ S) by (right; cbn [size_chunk]; lia); assumption.
 Lemma oo_rng : 0 <= oo /\ oo + 608 <= 4294967295.
 Proof. pose proof k0r. unfold NSLOT, OSZ in *. lia. Qed.
 Notation CEL := (cel oo).
@@ -470,19 +543,19 @@ Lemma st_a : forall m u act st ob rc b x m', St m u act st ob rc b -> 0 <= x <= 
   Mem.store Mint32 m pool (CEL 49) (Vint (Int.repr x)) = Some m' -> St m' u act st ob rc (bb b x (b_s b) (b_i b)).
 Proof.
   intros m u act st ob rc b x m' T Hx S. unfold cel in S. replace (oo + 136 + 4 * 49) with (oo + 332) in S by lia.
-  apply (st_own m m' _ _ _ _ _ b _ T); [ apply (own_store _ _ _ _ _ S); unfold ownb; cbn [size_chunk]; intros; lia | ]. pose proof (s_bud _ _ _ _ _ _ _ T) as B. cells S.
+  apply (st_own m m' _ _ _ _ _ b _ T); [ apply (own_store _ _ _ _ _ S); unfold ownb; cbn [size_chunk]; intros; lia | | plcs S T ]. pose proof (s_bud _ _ _ _ _ _ _ T) as B. cells S.
 Qed.
 Lemma st_s1 : forall m u act st ob rc b x m', St m u act st ob rc b -> 0 <= x <= 3 ->
   Mem.store Mint32 m pool (CEL 30) (Vint (Int.repr x)) = Some m' -> St m' u act st ob rc (bb b (b_a b) x (b_i b)).
 Proof.
   intros m u act st ob rc b x m' T Hx S. unfold cel in S. replace (oo + 136 + 4 * 30) with (oo + 256) in S by lia.
-  apply (st_own m m' _ _ _ _ _ b _ T); [ apply (own_store _ _ _ _ _ S); unfold ownb; cbn [size_chunk]; intros; lia | ]. pose proof (s_bud _ _ _ _ _ _ _ T) as B. cells S.
+  apply (st_own m m' _ _ _ _ _ b _ T); [ apply (own_store _ _ _ _ _ S); unfold ownb; cbn [size_chunk]; intros; lia | | plcs S T ]. pose proof (s_bud _ _ _ _ _ _ _ T) as B. cells S.
 Qed.
 Lemma st_i : forall m u act st ob rc b m', St m u act st ob rc b ->
   Mem.store Mint32 m pool (CEL 43) (Vint (Int.repr 0)) = Some m' -> St m' u act st ob rc (bb b (b_a b) (b_s b) 0).
 Proof.
   intros m u act st ob rc b m' T S. unfold cel in S. replace (oo + 136 + 4 * 43) with (oo + 308) in S by lia.
-  apply (st_own m m' _ _ _ _ _ b _ T); [ apply (own_store _ _ _ _ _ S); unfold ownb; cbn [size_chunk]; intros; lia | ]. pose proof (s_bud _ _ _ _ _ _ _ T) as B. cells S.
+  apply (st_own m m' _ _ _ _ _ b _ T); [ apply (own_store _ _ _ _ _ S); unfold ownb; cbn [size_chunk]; intros; lia | | plcs S T ]. pose proof (s_bud _ _ _ _ _ _ _ T) as B. cells S.
 Qed.
 Lemma st_store : forall m u act st ob rc b ch d v m', St m u act st ob rc b -> (forall x, d <= x < d + size_chunk ch -> ownb x /\ ~ rdc x) ->
   Mem.store ch m pool (oo + d) v = Some m' -> St m' u act st ob rc b.
@@ -499,6 +572,27 @@ Qed.
 Lemma st_f : forall m u act st ob rc b v m', St m u act st ob rc b ->
   Mem.store Mint16signed m pool (oo + 116) v = Some m' -> St m' u act st ob rc b.
 Proof. intros m u act st ob rc b v m' T S. refine (st_store _ _ _ _ _ _ _ _ _ _ _ T _ S). unfold ownb, rdc. cbn [size_chunk]. intros; lia. Qed.
+(* a step in a block the entry did not have (a local variable) *)
+Lemma st_loc : forall lb m2 mf u' act' st' ob' rc' b', ~ Mem.valid_block m0 lb -> St m2 u' act' st' ob' rc' b' -> fr (fun bl _ => bl = lb) m2 mf -> St mf u' act' st' ob' rc' b'.
+Proof.
+  intros lb m2 mf u' act' st' ob' rc' b' N0 T Fr.
+    pose proof (fun id bl => st_vb m2 _ _ _ _ _ _ id bl T) as V.
+    assert (NG : forall id bl, Genv.find_symbol G id = Some bl -> bl <> lb) by (intros id bl S ->; exact (N0 (gv _ _ S))).
+    assert (K : forall ch id bl z, Genv.find_symbol G id = Some bl -> Mem.load ch mf bl z = Mem.load ch m2 bl z)
+      by (intros ch id bl z S; exact (fr_load _ m2 mf ch bl z Fr (V _ _ S) (fun i _ => NG _ _ S))).
+    destruct T as [F0 Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb Pc]. constructor.
+    + destruct F0 as (N1 & U1). destruct Fr as (N2 & U2). split; [ eapply Ple_trans; eassumption | ].
+      eapply Mem.unchanged_on_trans; [ exact U1 | ]. eapply Mem.unchanged_on_implies; [ exact U2 | ].
+      intros bl z (Vb & _) _. split; [ unfold Mem.valid_block in *; eapply Plt_Ple_trans; eassumption | intros ->; exact (N0 Vb) ].
+    + rewrite (unl_eq _ m2 mf Fr V); [ exact Su | ]. intros id bl z _ S. exact (NG _ _ S).
+    + split; [ rewrite (K _ _ _ _ Hms); exact Sa | exact Ra ].
+    + split; [ rewrite (K _ _ _ _ Hms); exact Ss | exact Rs ].
+    + split; [ rewrite (K _ _ _ _ Hob); exact So | exact Ro ].
+    + split; [ rewrite (K _ _ _ _ Hrc); exact Sr | exact Rr ].
+  + apply (bud_eq m2 mf); [ | exact Sb ]. intros ch d _. exact (K _ _ _ _ Hp).
+  + apply (plc_eq m2 mf); [ | exact Pc ]. intros ch d _. exact (K _ _ _ _ Hp).
+Qed.
+
 Lemma st_l : forall m m1 lb u act st ob rc b, St m u act st ob rc b -> Mem.alloc m 0 4 = (m1, lb) ->
   St m1 u act st ob rc b /\ forall m2 mf u act st ob rc b, St m2 u act st ob rc b -> Mem.free m2 lb 0 4 = Some mf -> St mf u act st ob rc b.
 Proof.
@@ -510,20 +604,7 @@ Proof.
     assert (Fr : fr (fun bl _ => bl = lb) m2 mf).
     { split; [ rewrite (Mem.nextblock_free _ _ _ _ _ F); apply Ple_refl | ].
       eapply Mem.free_unchanged_on; [ exact F | ]. intros i _ (_ & N). exact (N eq_refl). }
-    pose proof (fun id bl => st_vb m2 _ _ _ _ _ _ id bl T) as V.
-    assert (NG : forall id bl, Genv.find_symbol G id = Some bl -> bl <> lb) by (intros id bl S ->; exact (N0 (gv _ _ S))).
-    assert (K : forall ch id bl z, Genv.find_symbol G id = Some bl -> Mem.load ch mf bl z = Mem.load ch m2 bl z)
-      by (intros ch id bl z S; exact (fr_load _ m2 mf ch bl z Fr (V _ _ S) (fun i _ => NG _ _ S))).
-    destruct T as [F0 Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb]. constructor.
-    + destruct F0 as (N1 & U1). destruct Fr as (N2 & U2). split; [ eapply Ple_trans; eassumption | ].
-      eapply Mem.unchanged_on_trans; [ exact U1 | ]. eapply Mem.unchanged_on_implies; [ exact U2 | ].
-      intros bl z (Vb & _) _. split; [ unfold Mem.valid_block in *; eapply Plt_Ple_trans; eassumption | intros ->; exact (N0 Vb) ].
-    + rewrite (unl_eq _ m2 mf Fr V); [ exact Su | ]. intros id bl z _ S. exact (NG _ _ S).
-    + split; [ rewrite (K _ _ _ _ Hms); exact Sa | exact Ra ].
-    + split; [ rewrite (K _ _ _ _ Hms); exact Ss | exact Rs ].
-    + split; [ rewrite (K _ _ _ _ Hob); exact So | exact Ro ].
-    + split; [ rewrite (K _ _ _ _ Hrc); exact Sr | exact Rr ].
-    + apply (bud_eq m2 mf); [ | exact Sb ]. intros ch d _. exact (K _ _ _ _ Hp).
+    exact (st_loc lb m2 mf _ _ _ _ _ _ N0 T Fr).
 Qed.
 Lemma st_rd : forall m u act st ob rc b, St m u act st ob rc b ->
   Mem.load Mint32 m bco 0 = Some (Vptr pool (Ptrofs.repr oo)) /\ Mem.load Mint32 m pool (CEL 49) = Some (Vint (Int.repr (b_a b)))
@@ -562,7 +643,7 @@ Proof.
   match goal with K : OW.all_some (map (rd_bud m0 pool) lk4) = Some _ |- _ => rewrite B in K; pose proof (one_bud _ K I4) as Elk; rewrite Elk in K; rename K into Kb end.
   cbn [map OW.all_some] in Kb. destruct (rd_bud m0 pool k0) as [bx|] eqn:Rb; [ | discriminate Kb ]. injection Kb as Kb.
   repeat match goal with K : zu (Mem.load _ _ _ _) = Some _ |- _ => apply zu_inv in K end.
-  constructor; try assumption; [ apply fr_refl | exact (V bx eq_refl Kb) ].
+  constructor; try assumption; [ apply fr_refl | exact (V bx eq_refl Kb) | exact (e_plc E) ].
 Qed.
 
 (* THE ENTRY LASTS while his script runs: steps that write only his unread
@@ -595,5 +676,9 @@ Proof.
     eapply Forall_impl; [ | exact Fa ]. intros s (o & v & Es & Lo). exists o, v. split; [ exact Es | rewrite (KP _ _ (load_valid _ _ _ _ _ Lo)); exact Lo ].
   - destruct (e_sav E) as (A & B). split; rewrite (k_gl m F) by (vm_compute; reflexivity); assumption.
   - eapply Ple_trans; [ exact (e_nb E) | exact (proj1 F) ].
+  - exact (s_plc _ _ _ _ _ _ _ T).
+  - intros k I Rk. destruct (r9 k I) as (Kr & Nk). rewrite (k_runs m F k LIDS Kr) in Rk. exact (k_near m F k Kr Nk (e_lids E k I Rk)).
+  - intros b S. rewrite (Kg _ _ _ _ S) by (vm_compute; reflexivity). exact (e_gol E b S).
+  - intros b S. rewrite (Kg _ _ _ _ S) by (vm_compute; reflexivity). exact (e_scr E b S).
 Qed.
 End REAL.
