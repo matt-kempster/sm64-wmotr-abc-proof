@@ -23,6 +23,7 @@ Module BS := behavior_script.
 Module OH := object_helpers.
 Module CAM := camera.
 Module MC := mario_actions_cutscene.
+Module SF := save_file.
 Local Opaque CM.load.
 
 (* ---- 1. lvalues with a known address, whatever the struct ---- *)
@@ -446,5 +447,127 @@ Proof.
       by (eapply st_quiet; [ eassumption.. | ]; apply (fr_store _ _ _ _ _ _ _ S2); intros i _; eapply q_gl; [ eassumption | vm_compute; reflexivity ]).
     all: rcst; pose proof (st_rc0 _ _ _ _ _ _ _ _ T2 Sr) as T3; rt; unfold Post; evs; ieq; exists 0; split; [ reflexivity | split; [ lia | ] ];
       right; left; split; [ reflexivity | exact T3 ].
+Qed.
+
+(* ---- 5. the save file ---- *)
+Let Hsf : forall id co, (prog_comp_env SF.prog) ! id = Some co -> (genv_cenv G) ! id = Some co := cenv_of lp _ (linked12_LO_save lp H12).
+Lemma dm_scu : (prog_defmap SF.prog) ! OB._save_file_set_cannon_unlocked = Some (Gfun (Internal SF.f_save_file_set_cannon_unlocked)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma fo_fi : fo1 (prog_comp_env SF.prog) SF._SaveBuffer SF._files 0 = true. Proof. vm_compute. reflexivity. Qed.
+Lemma fo_cs : fo1 (prog_comp_env SF.prog) SF._SaveFile SF._courseStars 12 = true. Proof. vm_compute. reflexivity. Qed.
+Lemma fo_fl : fo1 (prog_comp_env SF.prog) SF._SaveFile SF._flags 8 = true. Proof. vm_compute. reflexivity. Qed.
+Definition tSF : type := Tstruct SF._SaveFile noattr.
+Definition SAVT (tn : ident) : expr :=
+  Ederef (Ebinop Oadd (Ederef (Ebinop Oadd (Efield (Evar SF._gSaveBuffer (Tstruct SF._SaveBuffer noattr)) SF._files (tarray (tarray tSF 2) 4))
+    (Ebinop Osub (Etempvar tn tshort) (Econst_int (Int.repr 1) tint) tint) (tptr (tarray tSF 2))) (tarray tSF 2)) (Econst_int (Int.repr 0) tint) (tptr tSF)) tSF.
+Lemma lv_sav : forall le m tn f, le ! tn = Some (Vint f) -> 1 <= Int.signed f <= 4 -> LV G empty_env le m (SAVT tn) bsv (Ptrofs.repr (112 * (Int.signed f - 1))).
+Proof.
+  intros le m tn f L Rf.
+  assert (S8 : Int.signed (Int.sub f (Int.repr 1)) = Int.signed f - 1).
+  { rewrite Int.sub_signed. change (Int.signed (Int.repr 1)) with 1. apply Int.signed_repr. num. }
+  replace (Ptrofs.repr (112 * (Int.signed f - 1))) with
+    (padd (padd (padd (Ptrofs.repr 0) 0) (sizeof G (tarray tSF 2) * Int.signed (Int.sub f (Int.repr 1)))) (sizeof G tSF * Int.signed (Int.repr 0))).
+  - unfold SAVT. eapply lv_idx; [ | exact I | reflexivity | reflexivity | intros v K; exact (RenderAnim.ev_const _ _ _ _ _ _ _ K) ].
+    eapply lv_idx; [ | exact I | reflexivity | reflexivity | ].
+    + eapply lv_fld; [ apply lv_var; [ reflexivity | exact Hsv ] | exact I | reflexivity | exact fo_fi | exact Hsf ].
+    + intros v K. apply RenderAnim.ev_binop in K as (v1 & v2 & K1 & K2 & K3). apply RenderAnim.ev_temp in K1. apply RenderAnim.ev_const in K2.
+      rewrite L in K1. injection K1 as <-. subst v2. change (Some (Vint (Int.sub f (Int.repr 1))) = Some v) in K3. congruence.
+  - change (sizeof G (tarray tSF 2)) with (sizeof G tSF * 2). rewrite S8. change (Int.signed (Int.repr 0)) with 0.
+    pose proof (sz_file G Hsf) as Z. change (Tstruct SF._SaveFile noattr) with tSF in Z. rewrite Z. unfold padd.
+    repeat match goal with |- context [Ptrofs.unsigned (Ptrofs.repr ?x)] => rewrite (Ptrofs.unsigned_repr x) by num end. f_equal. lia.
+Qed.
+Lemma lv_star : forall le m tn tc f c, le ! tn = Some (Vint f) -> 1 <= Int.signed f <= 4 -> le ! tc = Some (Vint c) -> 0 <= Int.signed c <= 24 ->
+  LV G empty_env le m (Ederef (Ebinop Oadd (Efield (SAVT tn) SF._courseStars (tarray tuchar 25)) (Etempvar tc tshort) (tptr tuchar)) tuchar)
+    bsv (Ptrofs.repr (112 * (Int.signed f - 1) + 12 + Int.signed c)).
+Proof.
+  intros le m tn tc f c L Rf Lc Rc.
+  replace (Ptrofs.repr (112 * (Int.signed f - 1) + 12 + Int.signed c)) with (padd (padd (Ptrofs.repr (112 * (Int.signed f - 1))) 12) (sizeof G tuchar * Int.signed c)).
+  - eapply lv_idx; [ | exact I | reflexivity | reflexivity | intros v K; apply RenderAnim.ev_temp in K; congruence ].
+    eapply lv_fld; [ exact (lv_sav _ _ _ _ L Rf) | exact I | reflexivity | exact fo_cs | exact Hsf ].
+  - change (sizeof G tuchar) with 1. unfold padd.
+    repeat match goal with |- context [Ptrofs.unsigned (Ptrofs.repr ?x)] => rewrite (Ptrofs.unsigned_repr x) by num end. f_equal. lia.
+Qed.
+Lemma lv_flag : forall le m tn f, le ! tn = Some (Vint f) -> 1 <= Int.signed f <= 4 ->
+  LV G empty_env le m (Efield (SAVT tn) SF._flags tuint) bsv (Ptrofs.repr (112 * (Int.signed f - 1) + 8)).
+Proof.
+  intros le m tn f L Rf. replace (Ptrofs.repr (112 * (Int.signed f - 1) + 8)) with (padd (Ptrofs.repr (112 * (Int.signed f - 1))) 8).
+  - eapply lv_fld; [ exact (lv_sav _ _ _ _ L Rf) | exact I | reflexivity | exact fo_fl | exact Hsf ].
+  - unfold padd. rewrite Ptrofs.unsigned_repr by num. reflexivity.
+Qed.
+Lemma bit_set : forall x, Z.testbit (Int.unsigned (Int.zero_ext 8 (Int.zero_ext 8 (Int.or x (Int.repr 128))))) 7 = true.
+Proof.
+  intros x. change (Int.testbit (Int.zero_ext 8 (Int.zero_ext 8 (Int.or x (Int.repr 128)))) 7 = true).
+  rewrite !Int.bits_zero_ext by lia. rewrite Int.bits_or by (change Int.zwordsize with 32; lia). change (Int.testbit (Int.repr 128) 7) with true.
+  rewrite orb_true_r. reflexivity.
+Qed.
+
+Theorem save_real : forall m u act st ob rc b v m', St m u act st ob rc b ->
+  calls G OB._save_file_set_cannon_unlocked [] m v m' -> St m' true act st ob rc b.
+Proof.
+  intros m u act st ob rc b v m' T (bl & fd & t & S & F & H). rewrite (is_fn_of lp _ _ _ (linked12_LO_save lp H12) dm_scu _ _ S F) in H. clear S F bl fd.
+  destruct (e_sav _ _ _ _ _ _ _ _ _ _ _ _ E) as ((f & Lf & Rf) & (c & Lc & Rc)).
+  assert (Kg : forall ch id z, offid id = true -> gl G m ch id z = gl G m0 ch id z)
+    by (intros; eapply k_gl; [ eassumption.. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | assumption ]).
+  rewrite <- Kg in Lf by (vm_compute; reflexivity). rewrite <- Kg in Lc by (vm_compute; reflexivity). clear Kg.
+  pose proof (s_u _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as Ru. unfold rd_unl in Ru. rewrite Lf, Lc in Ru. cbn [zs] in Ru.
+  rewrite (gl_ld lp m _ _ _ _ Hsv) in Ru. unfold S_FILE, S_STARS in Ru.
+  set (zc := 112 * (Int.signed f - 1) + 12 + Int.signed c) in *.
+  destruct (Mem.load Mint8unsigned m bsv zc) as [[| x | | | |]|] eqn:Lx; try discriminate Ru. clear Ru.
+  unfold gl in Lf, Lc. destruct (Genv.find_symbol G SF._gCurrSaveFileNum) as [bf|] eqn:Sf; [ | discriminate Lf ].
+  destruct (Genv.find_symbol G SF._gCurrCourseNum) as [bc|] eqn:Sc; [ | discriminate Lc ]. rewrite CM.load_eq in Lf, Lc.
+  assert (Nf : bf <> bsv) by (apply (sym_ne lp _ _ _ _ Sf Hsv); RenderAnim.neq). assert (Nc : bc <> bsv) by (apply (sym_ne lp _ _ _ _ Sc Hsv); RenderAnim.neq).
+  fstart SF.f_save_file_set_cannon_unlocked.
+  do 3 stp. gl. ldk. evs. do 2 stp. gl. ldk. evs. do 2 stp. gl. ldk. evs. do 2 stp. gl. ldk. evs. stp.
+  assert (Zr : Ptrofs.unsigned (Ptrofs.repr zc) = zc) by (apply Ptrofs.unsigned_repr; subst zc; num).
+  Ltac tl A := apply A; cbn [fnd]; clo; reflexivity.
+  eapply (wp_setl G empty_env _ _ Mint8unsigned bsv (Ptrofs.repr zc)); [ intros le A; eapply (lv_star le m SF._t'6 SF._t'7 f c); [ tl A | exact Rf | tl A | exact Rc ] | exact I | reflexivity | ].
+  rewrite Zr. ldk. evs.
+  eapply (wp_asgl G empty_env Hcenv _ _ Mint8unsigned bsv (Ptrofs.repr zc)); [ intros le A; eapply (lv_star le m SF._t'4 SF._t'5 f c); [ tl A | exact Rf | tl A | exact Rc ] | reflexivity | ].
+  rewrite Zr. evs. cmpv. change (Int.shl (Int.repr 1) (Int.repr 7)) with (Int.repr 128). evs. cmpv. evs.
+  intros w Ew. change (Some (Vint (Int.zero_ext 8 (Int.or x (Int.repr 128)))) = Some w) in Ew. injection Ew as <-.
+  intros m1 S1. pose proof (Mem.load_store_same _ _ _ _ _ _ S1) as Ly. cbn [Val.load_result] in Ly.
+  set (y := Int.zero_ext 8 (Int.zero_ext 8 (Int.or x (Int.repr 128)))) in *. pose proof (bit_set x) as By. fold y in By. clearbody y.
+  assert (F1 : fr (fun bl _ => bl = bsv) m m1) by (apply (fr_store _ _ _ _ _ _ _ S1); intros; reflexivity).
+  clear Lx. carry S1. clear S1.
+  do 3 stp. gl. ldk. evs. do 2 stp. gl. ldk. evs. do 1 stp.
+  set (zf := 112 * (Int.signed f - 1) + 8). assert (Zr2 : Ptrofs.unsigned (Ptrofs.repr zf) = zf) by (apply Ptrofs.unsigned_repr; subst zf; num).
+  eapply (wp_setl G empty_env _ _ Mint32 bsv (Ptrofs.repr zf)); [ intros le A; eapply (lv_flag le m1 SF._t'2 f); [ tl A | exact Rf ] | exact I | reflexivity | ].
+  intros w Lw. evs.
+  eapply (wp_asgl G empty_env Hcenv _ _ Mint32 bsv (Ptrofs.repr zf)); [ intros le A; eapply (lv_flag le m1 SF._t'1 f); [ tl A | exact Rf ] | reflexivity | ].
+  rewrite Zr2. evs. cmpv. apply bop_any. intros w1. apply cst_any. intros w2 m2 S2.
+  assert (Ly2 : Mem.load Mint8unsigned m2 bsv zc = Some (Vint y)) by (rewrite (Mem.load_store_other _ _ _ _ _ _ S2); [ exact Ly | right; right; cbn [size_chunk]; subst zc zf; lia ]).
+  assert (F2 : fr (fun bl _ => bl = bsv) m1 m2) by (apply (fr_store _ _ _ _ _ _ _ S2); intros; reflexivity).
+  repeat match goal with K : Mem.load ?ch m1 ?bb 0 = Some ?w |- _ => lazymatch goal with _ : Mem.load ch m2 bb 0 = Some w |- _ => fail | _ =>
+    assert (Mem.load ch m2 bb 0 = Some w) by (rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (left; congruence); exact K) end end.
+  clear S2 Ly Lw. us. intros m3 S3.
+  match goal with K : Genv.find_symbol _ _ = Some ?bg |- _ => match type of S3 with Mem.store _ _ bg _ _ = _ => rename K into Sm; rename bg into bgm end end.
+  unfold Post; evs. 
+  assert (F3 : fr (fun bl _ => bl = bsv \/ bl = bgm) m m3).
+  { eapply fr_trans; [ eapply fr_impl; [ | exact F1 ]; auto | ]. eapply fr_trans; [ eapply fr_impl; [ | exact F2 ]; auto | ].
+    apply (fr_store _ _ _ _ _ _ _ S3). intros; right; reflexivity. }
+  assert (NE : forall id bl, Genv.find_symbol G id = Some bl -> id <> SF._gSaveBuffer -> id <> SF._gSaveFileModified -> bl <> bsv /\ bl <> bgm).
+  { intros id bl Sx N1 N2. split; [ exact (sym_ne lp _ _ _ _ Sx Hsv N1) | exact (sym_ne lp _ _ _ _ Sx Sm N2) ]. }
+  assert (KL : forall ch id bl z, Genv.find_symbol G id = Some bl -> id <> SF._gSaveBuffer -> id <> SF._gSaveFileModified -> Mem.load ch m3 bl z = Mem.load ch m bl z).
+  { intros ch id bl z Sx N1 N2. destruct (NE _ _ Sx N1 N2). apply (fr_load _ _ _ ch bl z F3); [ eapply st_vb; eassumption | intros i _ [K | K]; contradiction ]. }
+  destruct (s_act _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (A1 & A2). destruct (s_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (B1 & B2).
+  destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (O1 & O2). destruct (s_rc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (R1 & R2).
+  eapply (st_re _ m m3 u act st ob rc b true act st ob rc T F3).
+  - intros bl z [-> | ->]; [ right; right; left; exists SF._gSaveBuffer; split; [ left; reflexivity | exact Hsv ]
+      | right; left; exists SF._gSaveFileModified; split; [ apply in_or_app; right; cbn [In]; tauto | exact Sm ] ].
+  - intros z [K | K]; destruct (NE _ _ Hp ltac:(RenderAnim.neq) ltac:(RenderAnim.neq)); contradiction.
+  - assert (Lf3 : Mem.load Mint16signed m3 bf 0 = Some (Vint f)) by (rewrite (KL _ _ _ _ Sf) by RenderAnim.neq; assumption).
+    assert (Lc3 : Mem.load Mint16signed m3 bc 0 = Some (Vint c)) by (rewrite (KL _ _ _ _ Sc) by RenderAnim.neq; assumption).
+    unfold rd_unl. rewrite (gl_ld lp m3 _ _ _ _ Sf), (gl_ld lp m3 _ _ _ _ Sc), Lf3, Lc3. cbn [zs]. rewrite (gl_ld lp m3 _ _ _ _ Hsv).
+    unfold S_FILE, S_STARS. fold zc.
+    rewrite (Mem.load_store_other _ _ _ _ _ _ S3) by (left; exact (not_eq_sym (sym_ne lp _ _ _ _ Sm Hsv ltac:(RenderAnim.neq)))).
+    rewrite Ly2. cbn [zu]. rewrite By. reflexivity.
+  - rewrite (KL _ _ _ _ Hms) by RenderAnim.neq. exact A1.
+  - exact A2.
+  - rewrite (KL _ _ _ _ Hms) by RenderAnim.neq. exact B1.
+  - exact B2.
+  - rewrite (KL _ _ _ _ Hob) by RenderAnim.neq. exact O1.
+  - exact O2.
+  - rewrite (KL _ _ _ _ Hrc) by RenderAnim.neq. exact R1.
+  - exact R2.
 Qed.
 End CALLS.
