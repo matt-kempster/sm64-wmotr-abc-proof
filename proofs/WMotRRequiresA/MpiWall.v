@@ -482,16 +482,17 @@ Section MW.
   End POST.
 
   (* ==================================================================== *)
-  (* THE ROW                                                               *)
+  (* THE CALL, CUT AT THE WALL CALL: up to it nothing old changes but       *)
+  (* find_wall_collisions' statics; then kp_post, or nothing; then the      *)
+  (* local detector is freed                                               *)
   (* ==================================================================== *)
-  Theorem ckpw_ok : ckpw_row lp bm MWF.
+  Lemma ckpw_split : forall m t m' vr, fworld lp bm m ->
+    eval_funcall function_entry2 ge m (Internal INT.f_check_kick_or_punch_wall) [Vptr bm Ptrofs.zero] t m' vr ->
+    exists m1 mZ bD, ~ Mem.valid_block m bD /\ Stp [] m m1
+      /\ (mZ = m1 \/ exists le1 t1 le2 out1, PM le1 /\ xs le1 m1 kp_post t1 le2 mZ out1)
+      /\ Mem.free mZ bD 0 (sizeof ge (tarray tfloat 3)) = Some m'.
   Proof.
-    intros m t m' vr c Hok FW HIn HF _ Hc Hb Hev.
-    pose proof HIn as (CS & SK).
-    destruct (at_ lp bm pb Hpb m FW CS) as (km & HA). pose proof HA as (Hkm & Hmo & Hcl).
-    pose proof (w_gn lp bm m FW) as G.
-    pose proof (clk_call lp bm pb Hpb _ _ _ _ _ _ Hev
-                  ltac:(intros v [<- | []]; left; reflexivity)) as HK.
+    intros m t m' vr FW Hev. pose proof (w_gn lp bm m FW) as G.
     assert (FD : exists d, FfWorld.ffw_facts ge bm m d) by (destruct FW as (_ & _ & _ & _ & (_ & X & _) & _); exact X).
     destruct FD as (d & F).
     assert (Hsr : forall b, FloorList.is_static ge b -> RegRange.rblk (AnimKeep.ff_rlB bm d) b).
@@ -539,6 +540,22 @@ Section MW.
     match type of HF1 with match Mem.free ?a ?b ?c ?d with _ => _ end = _ =>
       destruct (Mem.free a b c d) as [m5 |] eqn:F1; [| discriminate HF1] end.
     injection HF1 as ->.
+    exists m1, mZ, bD. auto.
+  Qed.
+
+  (* ==================================================================== *)
+  (* THE ROW                                                               *)
+  (* ==================================================================== *)
+  Theorem ckpw_ok : ckpw_row lp bm MWF.
+  Proof.
+    intros m t m' vr c Hok FW HIn HF _ Hc Hb Hev.
+    pose proof HIn as (CS & SK).
+    destruct (at_ lp bm pb Hpb m FW CS) as (km & HA). pose proof HA as (Hkm & Hmo & Hcl).
+    pose proof (w_gn lp bm m FW) as G.
+    pose proof (clk_call lp bm pb Hpb _ _ _ _ _ _ Hev
+                  ltac:(intros v [<- | []]; left; reflexivity)) as HK.
+    assert (Vbm : Mem.valid_block m bm) by exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hbm) G).
+    destruct (ckpw_split m t m' vr FW Hev) as (m1 & mZ & bD & ND & S1 & R & F1). clear Hev.
     assert (HP : forall o, km * 608 <= o < km * 608 + 608 -> km * 608 <= o < km * 608 + 608) by auto.
     pose proof (stp_inv km 1 _ _ G S1) as I1.
     pose proof (kv_inv lp bm pb Hbm Hpb _ km AUD m m1 Hkm HP G I1) as K1.
