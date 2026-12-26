@@ -13,6 +13,8 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Spa
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderKeep ClearKeep ClearRun DebugKeep CollWalk RenderAnim FrameCalls.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody.
+From SM64.Proofs.WMotRRequiresA Require SurfLists SurfLeaves SurfObj.
+From SM64.Proofs.WMotRRequiresA.Unwired Require SurfStage LidSurf SurfMore.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -40,12 +42,53 @@ Notation fblk := (HF.fblk lp SafeB).
 Lemma no_list0 : forall m s, ~ on_list m (Vint Int.zero) s.
 Proof. intros m s H. inversion H. Qed.
 Lemma S1_of_empty : forall m, HF.stat0 lp m ->
-  (forall b o hd, Genv.find_symbol G SL._gDynamicSurfacePartition = Some b -> HF.hd_cell o -> Mem.loadv Mint32 m (Vptr b o) = Some hd -> hd = Vint Int.zero) ->
+  (forall b o hd, Genv.find_symbol G SL._gDynamicSurfacePartition = Some b -> HF.hd_cell o -> Mem.load Mint32 m b o = Some hd -> hd = Vint Int.zero) ->
   HF.S1 lp pool la m.
 Proof.
   intros m ((T1 & T2) & _) E s x (hd & (id & b & o & I & Sb & L) & O) X. left. destruct I as [<- | [<- | []]].
   all: first [ rewrite (T1 b o hd s Sb L O) in X; injection X as <-; reflexivity
-             | exfalso; pose proof (E b o hd Sb (T2 b o hd s Sb L O) L) as ->; exact (no_list0 m s O) ].
+             | exfalso; pose proof (E b _ hd Sb (T2 b _ hd s Sb L O) L) as ->; exact (no_list0 m s O) ].
+Qed.
+
+(* what SurfStage.clear_lst asks, from the pools' row and stat0 *)
+Lemma stat_of : forall m P no so bst bdp bsp bnp, OW.pool_lay no so -> HF.stat0 lp m ->
+  (forall id bp z hd, In id part_ids -> Genv.find_symbol G id = Some bp -> Mem.load Mint32 m bp z = Some hd -> exists l, OW.swalk P no m OW.SFUEL hd = Some l) ->
+  Genv.find_symbol G HF.SC._gStaticSurfacePartition = Some bst -> Genv.find_symbol G SL._gDynamicSurfacePartition = Some bdp ->
+  Genv.find_symbol G SL._sSurfacePool = Some bsp -> Genv.find_symbol G SL._sSurfaceNodePool = Some bnp ->
+  Mem.load Mint32 m bsp 0 = Some (Vptr P so) -> Mem.load Mint32 m bnp 0 = Some (Vptr P no) -> SurfStage.stat_ok P no so bdp bst m.
+Proof.
+  intros m P no so bst bdp bsp bnp LY ((_ & T2) & Sn) W Sst Sdp Ssp Snp Lsp Lnp. pose proof (SurfLeaves.lay0 no so LY) as Y0.
+  constructor; intros z hd L.
+  - destruct (W _ bst z hd (or_introl eq_refl) Sst L) as (l & Wl). destruct (SurfLists.swalk_nl P no Y0 m _ hd l Wl) as (ns & K).
+    destruct (Sn bst bnp bsp P no so z hd ns l Sst Snp Ssp Lnp Lsp L K) as (A & B). exists ns, l. exact (conj K (conj A B)).
+  - destruct (W _ bdp z hd (or_intror (or_introl eq_refl)) Sdp L) as (l & Wl). destruct (SurfLists.swalk_nl P no Y0 m _ hd l Wl) as (ns & K).
+    destruct K as [| o ns s ss nx I A B K]; [ right; reflexivity | left ].
+    destruct (T2 bdp z _ s Sdp L (LidSurf.nl_on P no Y0 _ _ _ _ (SurfLists.nl_cons P no m o ns s ss nx I A B K) s (or_introl eq_refl))) as (M8 & R).
+    exists (z / 8). pose proof (Z.div_mod z 8 ltac:(lia)). lia.
+Qed.
+Lemma clear_LST : forall m t m' vr, RenderKeep.phiw lp bm m -> OW.obj_w G bm m -> HF.stat0 lp m -> OW.tsa G m = false ->
+  eval_funcall function_entry2 G m (Internal SL.f_clear_dynamic_surfaces) [] t m' vr -> SurfMore.LST G m'.
+Proof.
+  intros m t m' vr Ph O St0 Ts Ev. pose proof O as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs & fs & E1 & E2 & E3 & E4 & E5 & E6 & E7 & C).
+  destruct (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no & so & Np & (bsp & Ssp & Lsp) & (bnp & Snp & Lnp) & LY & W).
+  destruct Ph as (_ & _ & _ & (Gn & (d & FWF) & _) & _).
+  pose proof (ClosedFrame.cf_reach _ m (FfWorld.ff_HC _ _ _ _ FWF) _ _ _ _ _ (FfWorld.ff_HS _ _ _ _ FWF _ _ Snp) Lnp) as RP.
+  assert (VP : Mem.valid_block m P).
+  { destruct (plt P (Mem.nextblock m)) as [V | V]; [ exact V | exfalso; apply RP; exact (Mem.mi_freeblocks _ _ _ (proj2 (FfWorld.ff_HC _ _ _ _ FWF)) P V) ]. }
+  assert (GV : forall g b, Genv.find_symbol G g = Some b -> Mem.valid_block m b).
+  { intros g b Sb. pose proof (Genv.genv_symb_range _ _ Sb) as R. unfold Mem.valid_block, Plt, Ple in *. lia. }
+  assert (Gl : forall x b, Genv.find_symbol G x = Some b -> b <> P).
+  { intros x b Sb ->. pose proof (Genv.genv_symb_range _ _ Sb) as R. unfold Plt, Ple in *. lia. }
+  pose proof (linked12_LO_surface_load lp H12) as LO.
+  destruct (linkorder_resolves_symbol lp SL.prog SL._gSurfaceNodesAllocated _ LO eq_refl) as (bna & Sna).
+  destruct (linkorder_resolves_symbol lp SL.prog SL._gSurfacesAllocated _ LO eq_refl) as (bsa & Ssa).
+  destruct (linkorder_resolves_symbol lp SL.prog SL._gDynamicSurfacePartition _ LO eq_refl) as (bdp & Sdp).
+  destruct (linkorder_resolves_symbol lp SL.prog SL._gStaticSurfacePartition _ LO eq_refl) as (bst & Sst).
+  exists P, no, so, bnp, bsp, bna, bsa, bdp. repeat (split; [ assumption | ]).
+  apply (SurfStage.clear_lst G (ClearKeep.cenv_G lp H12) P no so bnp bsp bna bsa bdp bst Snp Ssp Sna Ssa Sdp Sst Gl (ClearKeep.csp_G lp H12) m t m' vr Ts); try assumption.
+  - exact (OW.ow_spool _ _ _ _ _ _ _ _ _ _ _ _ C).
+  - apply (stat_of m P no so bst bdp bsp bnp LY St0); try assumption.
+    intros id bp z hd I Sb L. destruct (W id bp z hd I Sb L) as (l & Wl & _). exists l. exact Wl.
 Qed.
 
 Theorem h_clear : HF.step lp bm bc oc0 SafeB pool la Sb Sc OLP._clear_dynamic_surfaces.
@@ -54,9 +97,10 @@ Proof.
   rewrite (OP.fun_of lp _ _ _ (linked12_LO_surface_load lp H12) ClearKeep.dm_cds bf fd Sf Ff) in Ev.
   pose proof (OP.funcall_nil_args G m SL.f_clear_dynamic_surfaces vargs t m' vr eq_refl Ev) as Va. subst vargs.
   assert (Cv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv G) ! id = Some co) by exact (ClearKeep.cenv_G lp H12).
-  assert (Up : HH Sb m' -> HF.S1 lp pool la m' -> HH Sc m') by (intros (C & B & T & _) S; exact (conj C (conj B (conj T S)))).
+  assert (Up : HH Sb m' -> HF.S1 lp pool la m' -> (OW.tsa G m' = false -> SurfMore.LST G m') -> HH Sc m') by (intros (C & B & T & _) S Y; exact (conj C (conj B (conj T (conj S Y))))).
+  assert (Ls : OW.tsa G m = false -> SurfMore.LST G m') by (intros Ts; exact (clear_LST m t m' vr (pj_ph lp bm bc oc0 SafeB _ m HA) (pj_ow lp bm bc oc0 SafeB _ m HA) (proj2 (proj1 H)) Ts Ev)).
   destruct (ClearRun.cds_run G Cv (ClearKeep.csp_G lp H12) m t m' vr Ev) as [(-> & bts & x & Sb & L & N) | (bns & bsa & v1 & w1 & m1 & bnn & bna & v2 & w2 & m2 & bdp & S1a & S2 & L1 & C1 & St1 & S3 & S4 & L2 & C2 & St2 & S5 & D)].
-  - apply Up; [ exact H | ]. destruct H as (_ & _ & _ & [X | X]); [ exact X | exfalso ].
+  - apply Up; [ exact H | | exact Ls ]. destruct H as (_ & _ & _ & [X | X]); [ exact X | exfalso ].
     unfold OW.tsa in X. rewrite Sb, L, N in X. discriminate X.
   - destruct D as (Nb & _ & U & Z0 & _). pose proof (pj_ow lp bm bc oc0 SafeB _ m HA) as O. pose proof (pj_ph lp bm bc oc0 SafeB _ m HA) as Ph.
     set (W := fun b => b = bsa \/ b = bna \/ b = bdp).
@@ -86,9 +130,9 @@ Proof.
         rewrite X in E. discriminate E. }
       intros [X | [X | X]]; revert X; [ apply (Q _ _ (or_introl eq_refl) S2) | apply (Q _ _ (or_intror (or_introl eq_refl)) S4) | apply (Q _ _ (or_intror (or_intror (or_introl eq_refl))) S5) ]. }
     (* a head cell reads NULL *)
-    assert (Hz : forall o hd, HF.hd_cell o -> Mem.loadv Mint32 m' (Vptr bdp o) = Some hd -> hd = Vint Int.zero).
-    { intros o hd (M8 & Lt) L. cbn [Mem.loadv] in L. pose proof (Ptrofs.unsigned_range o) as R. pose proof (Z.div_mod (Ptrofs.unsigned o) 8 ltac:(lia)) as DM.
-      rewrite M8 in DM. replace (Ptrofs.unsigned o) with (8 * (Ptrofs.unsigned o / 8)) in L by lia. rewrite Z0 in L by lia. injection L as <-. reflexivity. }
+    assert (Hz : forall o hd, HF.hd_cell o -> Mem.load Mint32 m' bdp o = Some hd -> hd = Vint Int.zero).
+    { intros o hd (M8 & Lt) L. pose proof (Z.div_mod o 8 ltac:(lia)) as DM.
+      rewrite M8 in DM. replace o with (8 * (o / 8)) in L by lia. rewrite Z0 in L by lia. injection L as <-. reflexivity. }
     destruct (off_sv lp bm Hbm_sym pool Hp W m m' K) as (S & Gp & Gm).
     { intros id b I Sb. apply (Ne id b); [ | exact Sb ]. pose proof (proj1 (forallb_forall (fun j => negb (existsb (Pos.eqb j) [SL._gSurfacesAllocated; SL._gSurfaceNodesAllocated; SL._gDynamicSurfacePartition])) hid0) ltac:(vm_compute; reflexivity) id I) as Q.
       cbv beta in Q. apply negb_true_iff in Q. exact Q. }
@@ -99,22 +143,26 @@ Proof.
       - intros id b z I Sb. apply K. apply (Ne id b); [ | exact Sb ]. destruct I as [<- | [<- | [<- | []]]]; vm_compute; reflexivity.
       - intros P no (bg & Sg & L) ch z _. exact (K ch P z (Dy P (pool_dyn lp bm m O bg P no Sg L))).
       - intros id b o hd I Sb L. destruct I as [<- | [<- | []]].
-        all: first [ left; cbn [Mem.loadv] in *; rewrite <- (K _ _ _ (Ne HF.SC._gStaticSurfacePartition b ltac:(vm_compute; reflexivity) Sb)); exact L | idtac ].
+        all: first [ left; rewrite <- (K _ _ _ (Ne HF.SC._gStaticSurfacePartition b ltac:(vm_compute; reflexivity) Sb)); exact L | idtac ].
         assert (b = bdp) by (change (Genv.find_symbol G SL._gDynamicSurfacePartition = Some b) in Sb; congruence). subst b.
-        destruct (Z.eq_dec (Ptrofs.unsigned o mod 8) 0) as [M8 | M8]; [ destruct (zlt (Ptrofs.unsigned o) 6144) as [Lt | Ge] | ].
-        + right. intros s Ol. rewrite (Hz o hd (conj M8 Lt) L) in Ol. exact (no_list0 m' s Ol).
-        + left. cbn [Mem.loadv] in *. rewrite <- (K2 Mint32 bdp) by (first [ intros X; subst; pose proof (Genv.genv_vars_inj G _ _ S5 S2) as X; vm_compute in X; discriminate X | intros X; subst; pose proof (Genv.genv_vars_inj G _ _ S5 S4) as X; vm_compute in X; discriminate X ]).
+        destruct (Z.eq_dec (o mod 8) 0) as [M8 | M8]; [ destruct (zlt o 6144) as [Lt | Ge]; [ destruct (zle 0 o) as [Ge | Lt0] | ] | ].
+        + right. intros s Ol. rewrite (Hz o hd (conj M8 (conj Ge Lt)) L) in Ol. exact (no_list0 m' s Ol).
+        + left. rewrite <- (K2 Mint32 bdp) by (first [ intros X; subst; pose proof (Genv.genv_vars_inj G _ _ S5 S2) as X; vm_compute in X; discriminate X | intros X; subst; pose proof (Genv.genv_vars_inj G _ _ S5 S4) as X; vm_compute in X; discriminate X ]).
+          apply (Kc _ _ _ _ L). intros i Hi. right. cbn [size_chunk] in Hi. pose proof (Z.div_mod o 8 ltac:(lia)). lia.
+        + left. rewrite <- (K2 Mint32 bdp) by (first [ intros X; subst; pose proof (Genv.genv_vars_inj G _ _ S5 S2) as X; vm_compute in X; discriminate X | intros X; subst; pose proof (Genv.genv_vars_inj G _ _ S5 S4) as X; vm_compute in X; discriminate X ]).
           apply (Kc _ _ _ _ L). intros i Hi. right. cbn [size_chunk] in Hi. lia.
-        + left. cbn [Mem.loadv] in *. rewrite <- (K2 Mint32 bdp) by (first [ intros X; subst; pose proof (Genv.genv_vars_inj G _ _ S5 S2) as X; vm_compute in X; discriminate X | intros X; subst; pose proof (Genv.genv_vars_inj G _ _ S5 S4) as X; vm_compute in X; discriminate X ]).
+        + left. rewrite <- (K2 Mint32 bdp) by (first [ intros X; subst; pose proof (Genv.genv_vars_inj G _ _ S5 S2) as X; vm_compute in X; discriminate X | intros X; subst; pose proof (Genv.genv_vars_inj G _ _ S5 S4) as X; vm_compute in X; discriminate X ]).
           apply (Kc _ _ _ _ L). intros i Hi. right. cbn [size_chunk] in Hi. intros (_ & J).
           pose proof (Mem.load_valid_access _ _ _ _ _ L) as (_ & Al). cbn [align_chunk] in Al. destruct Al as (q & Al). rewrite Al in *.
           pose proof (Z.div_mod (q * 4) 8 ltac:(lia)). pose proof (Z.mod_pos_bound (q * 4) 8 ltac:(lia)). pose proof (Z.div_mod i 8 ltac:(lia)). pose proof (Z.mod_pos_bound i 8 ltac:(lia)). lia. }
     destruct (hh_view lp bm bc oc0 SafeB pool la Sb m H) as (v & V & _). destruct (view_t lp pool la Hp Hl m v V) as (T0 & _).
     assert (H' : HH Sb m').
-    { apply (hs_HH lp bm bc oc0 SafeB pool la Hp Hl Sb m m' (v_time v) O S F Gp); [ intros; apply Gm | | | discriminate | exact H ].
+    { apply (hs_HH lp bm bc oc0 SafeB pool la Hp Hl Sb m m' (v_time v) O S F Gp); [ intros; apply Gm | | | intros [X | X]; discriminate X | exact H ].
       - rewrite <- T0. unfold gl. destruct (Genv.find_symbol G TS) as [bt|] eqn:Sg; [ | reflexivity ]. rewrite !CM.load_eq, K; [ reflexivity | exact (Ne TS bt ltac:(vm_compute; reflexivity) Sg) ].
       - intros w0 V1. rewrite V in V1. injection V1 as <-. split; reflexivity. }
-    apply Up; [ exact H' | ]. apply S1_of_empty; [ exact (proj2 (proj1 H')) | ]. intros b o hd Sb Hc L. rewrite S5 in Sb. injection Sb as <-. exact (Hz o hd Hc L).
+    assert (Tm : OW.tsa G m' = OW.tsa G m).
+    { unfold OW.tsa. change surface_load._gTimeStopState with TS. destruct (Genv.find_symbol G TS) as [bt|] eqn:Sg; [ | reflexivity ]. rewrite K; [ reflexivity | exact (Ne TS bt ltac:(vm_compute; reflexivity) Sg) ]. }
+    apply Up; [ exact H' | | rewrite Tm; exact Ls ]. apply S1_of_empty; [ exact (proj2 (proj1 H')) | ]. intros b o hd Sb Hc L. rewrite S5 in Sb. injection Sb as <-. exact (Hz o hd Hc L).
 Qed.
 
 (* ---- the debug calls that store nothing ---- *)

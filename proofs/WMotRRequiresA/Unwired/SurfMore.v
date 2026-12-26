@@ -26,12 +26,11 @@ Local Open Scope Z_scope.
 Module SC := surface_collision.
 
 Definition names (ge : genv) (m : mem) (Q : val -> Prop) : Prop := forall s x, on_part ge m s -> sobj m s = Some x -> Q x.
-Definition hd_cell (o : ptrofs) : Prop := Ptrofs.unsigned o mod 8 = 0 /\ Ptrofs.unsigned o < 6144.
-(* HoldFrame.stat0, word for word *)
+Definition hd_cell (z : Z) : Prop := z mod 8 = 0 /\ 0 <= z < 6144.
 Definition st0 (ge : genv) (m : mem) : Prop := (forall b o hd s, Genv.find_symbol ge SC._gStaticSurfacePartition = Some b ->
   Mem.loadv Mint32 m (Vptr b o) = Some hd -> on_list m hd s -> sobj m s = Some (Vint Int.zero))
-  /\ (forall b o hd s, Genv.find_symbol ge SC._gDynamicSurfacePartition = Some b ->
-  Mem.loadv Mint32 m (Vptr b o) = Some hd -> on_list m hd s -> hd_cell o).
+  /\ (forall b z hd s, Genv.find_symbol ge SC._gDynamicSurfacePartition = Some b ->
+  Mem.load Mint32 m b z = Some hd -> on_list m hd s -> hd_cell z).
 (* 2026-12-26: and static surfaces below 1352 (what SurfStage.stat_ok asks) *)
 Definition sns (ge : genv) (m : mem) : Prop := forall bst bnp bsp P no so z hd ns ss, Genv.find_symbol ge SC._gStaticSurfacePartition = Some bst ->
   Genv.find_symbol ge SL._sSurfaceNodePool = Some bnp -> Genv.find_symbol ge SL._sSurfacePool = Some bsp ->
@@ -41,6 +40,13 @@ Definition sns (ge : genv) (m : mem) : Prop := forall bst bnp bsp P no so z hd n
 Definition nbd (ge : genv) (m : mem) : Prop := forall bna bsa n a, Genv.find_symbol ge SL._gSurfaceNodesAllocated = Some bna ->
   Genv.find_symbol ge SL._gSurfacesAllocated = Some bsa -> 0 <= n <= 7000 -> 0 <= a <= 2300 ->
   Mem.load Mint32 m bna 0 = Some (Vint (Int.repr n)) -> Mem.load Mint32 m bsa 0 = Some (Vint (Int.repr a)) -> n <= 4 * a - 2500.
+(* the lists right after the clear, outside a time stop: the static level's
+   counts, and no dynamic node *)
+Definition LST (ge : genv) (m : mem) : Prop := exists P no so bnp bsp bna bsa bdp, OW.pool_lay no so /\ Ple (Genv.genv_next ge) P
+  /\ Genv.find_symbol ge SL._sSurfaceNodePool = Some bnp /\ Genv.find_symbol ge SL._sSurfacePool = Some bsp
+  /\ Genv.find_symbol ge SL._gSurfaceNodesAllocated = Some bna /\ Genv.find_symbol ge SL._gSurfacesAllocated = Some bsa
+  /\ Genv.find_symbol ge SL._gDynamicSurfacePartition = Some bdp
+  /\ lst ge P no so bnp bsp bna bsa bdp OW.NN m OW.NN OW.NS.
 Record SM (ge : genv) (obj : val) (m m' : mem) : Prop := {
   sm_n : forall Q : val -> Prop, Q obj -> names ge m Q -> names ge m' Q;
   sm_0 : st0 ge m /\ sns ge m -> st0 ge m' /\ sns ge m';
@@ -56,6 +62,49 @@ Proof.
 Qed.
 Lemma on_nul : forall m s, on_list m (Vint Int.zero) s -> False.
 Proof. intros m s H. inversion H. Qed.
+
+(* what LST gives: a listed surface is static, so it names NULL; and nbd *)
+Lemma LST_nil : forall (ge : genv) (m : mem), LST ge m -> st0 ge m -> names ge m (fun x => x = Vint Int.zero).
+Proof.
+  intros ge m (P & no & so & bnp & bsp & bna & bsa & bdp & LY & Np & Snp & Ssp & Sna & Ssa & Sdp & L) (T1 & _) s x (hd & (id & b & o & I & Sb & Lh) & O) X.
+  destruct I as [<- | [<- | []]].
+  - rewrite (T1 b o hd s Sb Lh O) in X. injection X as <-. reflexivity.
+  - exfalso. assert (b = bdp) by (change (Genv.find_symbol ge SL._gDynamicSurfacePartition = Some b) in Sb; congruence). subst b. cbn [Mem.loadv] in Lh.
+    assert (Ph : phead ge SL._gDynamicSurfacePartition bdp) by (split; [ cbn; auto | exact Sdp ]).
+    destruct (l_ok _ _ _ _ _ _ _ _ _ _ _ _ _ L _ bdp _ hd Ph Lh) as (ns & ss & K & Hn & _).
+    pose proof (on_nl _ _ (lay0 no so LY) _ _ _ _ K s O) as Is. pose proof (l_lo _ _ _ _ _ _ _ _ _ _ _ _ _ L _ hd ns ss Lh K) as Lo.
+    destruct K as [| o1 ns s1 ss nx N A B K]; [ destruct Is | ]. pose proof (Hn _ (or_introl eq_refl)). pose proof (Lo _ (or_introl eq_refl)). lia.
+Qed.
+Lemma LST_nbd : forall (ge : genv) (m : mem), LST ge m -> nbd ge m.
+Proof.
+  intros ge m (P & no & so & bnp & bsp & bna & bsa & bdp & LY & Np & Snp & Ssp & Sna & Ssa & Sdp & L) bna1 bsa1 n1 a1 S1 S2 R1 R2 L1 L2.
+  rewrite Sna in S1. injection S1 as <-. rewrite Ssa in S2. injection S2 as <-.
+  rewrite (l_na _ _ _ _ _ _ _ _ _ _ _ _ _ L) in L1. rewrite (l_sa _ _ _ _ _ _ _ _ _ _ _ _ _ L) in L2. change OW.NN with 2908 in L1. change OW.NS with 1352 in L2.
+  assert (E1 : 2908 = n1) by (apply (irep 2908 n1 7000); [ lia | lia | lia | congruence ]). assert (E2 : 1352 = a1) by (apply (irep 1352 a1 2300); [ lia | lia | lia | congruence ]). lia.
+Qed.
+(* LST reads the counters, the pointers, the partitions and the pool's block *)
+Definition lst_ids : list ident := SL._gSurfaceNodesAllocated :: SL._gSurfacesAllocated :: SL._sSurfaceNodePool :: SL._sSurfacePool :: FloorList.part_ids.
+Lemma LST_same : forall (ge : genv) (m m' : mem), Ple (Mem.nextblock m) (Mem.nextblock m') ->
+  (forall id b z, In id lst_ids -> Genv.find_symbol ge id = Some b -> Mem.load Mint32 m' b z = Mem.load Mint32 m b z) ->
+  (forall b no bnp, Genv.find_symbol ge SL._sSurfaceNodePool = Some bnp -> Mem.load Mint32 m bnp 0 = Some (Vptr b no) -> forall z, Mem.load Mint32 m' b z = Mem.load Mint32 m b z) ->
+  LST ge m -> LST ge m'.
+Proof.
+  intros ge m m' N Kg Kp (P & no & so & bnp & bsp & bna & bsa & bdp & LY & Np & Snp & Ssp & Sna & Ssa & Sdp & [L1 L2 L3 L4 L5 L6 L7 L8]).
+  exists P, no, so, bnp, bsp, bna, bsa, bdp. repeat (split; [ assumption | ]). pose proof (Kp P no bnp Snp L1) as KP.
+  assert (KH : forall id bp z, phead ge id bp -> Mem.load Mint32 m' bp z = Mem.load Mint32 m bp z) by (intros id bp z (I & S); apply (Kg id bp z); [ right; right; right; right; exact I | exact S ]).
+  assert (Up : forall hd ns ss, nl P no m hd ns ss -> nl P no m' hd ns ss) by (intros hd ns ss K; apply (nl_ext P no m m' hd ns ss K); intros; split; apply KP).
+  constructor.
+  - rewrite (Kg _ _ _ (or_intror (or_intror (or_introl eq_refl))) Snp). exact L1.
+  - rewrite (Kg _ _ _ (or_intror (or_intror (or_intror (or_introl eq_refl)))) Ssp). exact L2.
+  - rewrite (Kg _ _ _ (or_introl eq_refl) Sna). exact L3.
+  - rewrite (Kg _ _ _ (or_intror (or_introl eq_refl)) Ssa). exact L4.
+  - intros id bp z hd Ph L. rewrite (KH id bp z Ph) in L. destruct (L5 id bp z hd Ph L) as (ns & ss & K & A). exists ns, ss. exact (conj (Up _ _ _ K) A).
+  - intros z hd ns ss L K. rewrite (KH SL._gDynamicSurfacePartition bdp z (conj (or_intror (or_introl eq_refl)) Sdp)) in L.
+    destruct (L5 SL._gDynamicSurfacePartition bdp z hd (conj (or_intror (or_introl eq_refl)) Sdp) L) as (ns1 & ss1 & K1 & _).
+    destruct (nl_det _ _ _ _ _ _ (Up _ _ _ K1) _ _ K) as (-> & ->). exact (L6 z hd ns1 ss1 L K1).
+  - exact (Plt_Ple_trans _ _ _ L7 N).
+  - intros id bp Ph. exact (Plt_Ple_trans _ _ _ (L8 id bp Ph) N).
+Qed.
 
 Section G.
 Variable ge : genv.
@@ -144,13 +193,13 @@ Proof.
   - intros b o hd s Sb Lh O. cbn [Mem.loadv] in Lh. destruct (stat_same b _ hd SN Sb Lh) as (Lh0 & ns & ss & K & K' & _ & J & _).
     pose proof (on_nl _ _ (lay0 no so LY) _ _ _ _ K' s O) as Is. rewrite (old_slot s (J s Is)).
     exact (A b o hd s Sb Lh0 (nl_on _ _ (lay0 no so LY) _ _ _ _ K s Is)).
-  - intros b o hd s Sb Lh O. cbn [Mem.loadv] in Lh. assert (E : b = bdp) by (change (Genv.find_symbol ge SL._gDynamicSurfacePartition = Some b) in Sb; congruence). subst b.
+  - intros b o hd s Sb Lh O. assert (E : b = bdp) by (change (Genv.find_symbol ge SL._gDynamicSurfacePartition = Some b) in Sb; congruence). subst b.
     assert (D : hd_cell o \/ ~ hd_cell o).
-    { unfold hd_cell. destruct (Z.eq_dec (Ptrofs.unsigned o mod 8) 0); destruct (Z_lt_dec (Ptrofs.unsigned o) 6144); tauto. }
+    { unfold hd_cell. destruct (Z.eq_dec (o mod 8) 0); destruct (Z_lt_dec o 6144); destruct (Z_le_dec 0 o); tauto. }
     destruct D as [D | D]; [ exact D | ].
     assert (Ph : phead ge SL._gDynamicSurfacePartition bdp) by (split; [ cbn; auto | exact Sdp ]).
-    assert (Al : (4 | Ptrofs.unsigned o)) by (apply Mem.load_valid_access in Lh; exact (proj2 Lh)).
-    assert (Lh0 : Mem.load Mint32 m bdp (Ptrofs.unsigned o) = Some hd).
+    assert (Al : (4 | o)) by (apply Mem.load_valid_access in Lh; exact (proj2 Lh)).
+    assert (Lh0 : Mem.load Mint32 m bdp o = Some hd).
     { rewrite <- Lh. symmetry. apply (fr_load _ _ _ _ _ _ (g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr) (l_vp _ _ _ _ _ _ _ _ _ _ _ _ _ L _ _ Ph)).
       cbn [size_chunk]. intros i Hi [[(E & _) | [(E & _) | [(E & _) | [(j & _ & (E & _)) | [(E & _) | (_ & j & Hj & Q)]]]]] | F].
       - exact (ne2 _ _ _ _ Sdp Sna eq_refl E).

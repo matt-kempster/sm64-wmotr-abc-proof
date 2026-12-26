@@ -209,8 +209,8 @@ Qed.
 Record SF (m0 m : mem) : Prop := {
   sf_s : forall s, on_part G m s -> on_part G m0 s /\ exists P o, s = Vptr P o /\ (forall ch d, 0 <= d -> d + size_chunk ch <= 48 ->
     Mem.loadv ch m (Vptr P (Ptrofs.add o (Ptrofs.repr d))) = Mem.loadv ch m0 (Vptr P (Ptrofs.add o (Ptrofs.repr d))));
-  sf_t : forall id b o hd s, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.loadv Mint32 m (Vptr b o) = Some hd -> on_list m hd s ->
-    Mem.loadv Mint32 m0 (Vptr b o) = Some hd /\ on_list m0 hd s;
+  sf_t : forall id b z hd s, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.load Mint32 m b z = Some hd -> on_list m hd s ->
+    Mem.load Mint32 m0 b z = Some hd /\ on_list m0 hd s;
   sf_n : SurfMore.sns G m0 -> SurfMore.sns G m }.
 (* the two pool pointers and the static heads *)
 Definition pps : list ident := [surface_load._sSurfaceNodePool; surface_load._sSurfacePool; HF.SC._gStaticSurfacePartition].
@@ -261,20 +261,20 @@ Qed.
 (* heads: kept, or (hd = NULL) emptied *)
 Lemma sf_mk : forall m0 m, OW.obj_w G bm m0 -> same_pps m0 m ->
   (forall P no, OW.gcell G surface_load._sSurfaceNodePool Mint32 (Vptr P no) m0 -> forall ch z, u no <= z -> Mem.load ch m P z = Mem.load ch m0 P z) ->
-  (forall id b o hd, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.loadv Mint32 m (Vptr b o) = Some hd ->
-     Mem.loadv Mint32 m0 (Vptr b o) = Some hd \/ (forall s, ~ on_list m hd s)) -> SF m0 m.
+  (forall id b z hd, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.load Mint32 m b z = Some hd ->
+     Mem.load Mint32 m0 b z = Some hd \/ (forall s, ~ on_list m hd s)) -> SF m0 m.
 Proof.
   intros m0 m O KN KP KH. pose proof (sns_back m0 m O KN (fun P no Gc => or_introl (KP P no Gc))) as Sn.
   destruct O as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs & fs & E1 & E2 & E3 & E4 & E5 & E6 & E7 & C).
   destruct (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no & so & Np & Gs & Gn & Ly & W).
-  assert (B : forall id b o hd s, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.loadv Mint32 m (Vptr b o) = Some hd -> on_list m hd s ->
-    Mem.loadv Mint32 m0 (Vptr b o) = Some hd /\ on_list m0 hd s /\ exists o', s = Vptr P o' /\ OW.in_sp so (u o') = true).
+  assert (B : forall id b z hd s, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.load Mint32 m b z = Some hd -> on_list m hd s ->
+    Mem.load Mint32 m0 b z = Some hd /\ on_list m0 hd s /\ exists o', s = Vptr P o' /\ OW.in_sp so (u o') = true).
   { intros id b o hd s I Sb L O. destruct (KH id b o hd I Sb L) as [L0 | N]; [ | destruct (N s O) ].
-    destruct (W id b (u o) hd I Sb L0) as (l & Wl & Fl). pose proof (ol_back m0 m P no (KP P no Gn) hd s O _ l Wl) as O0.
+    destruct (W id b o hd I Sb L0) as (l & Wl & Fl). pose proof (ol_back m0 m P no (KP P no Gn) hd s O _ l Wl) as O0.
     split; [ exact L0 | split; [ exact O0 | ] ]. pose proof (OW.swalk_on_list P no m0 hd s O0 _ l Wl) as Is.
     destruct (proj1 (Forall_forall _ _) Fl s Is) as (o' & -> & In' & _). exists o'. exact (conj eq_refl In'). }
   split.
-  - intros s (hd & (id & b & o & I & Sb & L) & O). destruct (B id b o hd s I Sb L O) as (L0 & O0 & o' & -> & In').
+  - intros s (hd & (id & b & o & I & Sb & L) & O). destruct (B id b (u o) hd s I Sb L O) as (L0 & O0 & o' & -> & In').
     split; [ exists hd; split; [ exists id, b, o; auto | exact O0 ] | ]. exists P, o'. split; [ reflexivity | ].
     intros ch d D0 D1. cbn [Mem.loadv]. apply (KP P no Gn). destruct Ly as (Ly & _). pose proof (OW.in_sp_spec _ _ In') as (A1 & A2). pose proof (OW.in_sp_lim _ _ In') as A3.
     pose proof (size_chunk_pos ch). unfold OW.SURF_SZ, OW.NP_SPAN, OW.NP_CAP, OW.SNODE_SZ in *.
@@ -287,7 +287,7 @@ Proof.
   intros m0 m O K. apply sf_mk; [ exact O | | | ].
   - intros id b z Hi Sb. apply K. left. exists id. split; [ destruct Hi as [<- | [<- | [<- | []]]]; inl | exact Sb ].
   - intros P no Gc ch z Z. apply K. right. exists no. exact (conj Gc Z).
-  - intros id b o hd I Sb L. left. cbn [Mem.loadv] in *. rewrite <- L. symmetry. apply K. left. exists id. split; [ right; right; exact I | exact Sb ].
+  - intros id b o hd I Sb L. left. rewrite <- L. symmetry. apply K. left. exists id. split; [ right; right; exact I | exact Sb ].
 Qed.
 Lemma sf_sobj : forall m0 m s, SF m0 m -> on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s.
 Proof. intros m0 m s F O. destruct (sf_s _ _ F s O) as (O0 & P & o & -> & L). split; [ exact O0 | ]. unfold sobj. apply L; cbn; lia. Qed.
@@ -309,7 +309,7 @@ Proof. intros m0 m k F H s O E. destruct (sf_sobj m0 m s F O) as (O0 & So). rewr
 Lemma sf_stat : forall m0 m, SF m0 m -> stat0 m0 -> stat0 m.
 Proof.
   intros m0 m F ((H & H2) & Hn). split; [ | exact (sf_n _ _ F Hn) ]. split; intros b o hd s Sb L O.
-  - destruct (sf_t _ _ F HF.SC._gStaticSurfacePartition b o hd s ltac:(inl) Sb L O) as (L0 & O0). rewrite <- (H b o hd s Sb L0 O0).
+  - destruct (sf_t _ _ F HF.SC._gStaticSurfacePartition b (u o) hd s ltac:(inl) Sb L O) as (L0 & O0). rewrite <- (H b o hd s Sb L0 O0).
     apply (sf_sobj m0 m s F). exists hd. split; [ | exact O ]. exists HF.SC._gStaticSurfacePartition, b, o. split; [ inl | exact (conj Sb L) ].
   - destruct (sf_t _ _ F HF.SC._gDynamicSurfacePartition b o hd s ltac:(inl) Sb L O) as (L0 & O0). exact (H2 b o hd s Sb L0 O0).
 Qed.
@@ -370,10 +370,12 @@ Proof.
 Qed.
 
 (* ---- 5. HH ---- *)
+(* what the stages Su and Sc read beside: the unload's cells; the counters and the lists *)
+Definition FKL (m0 m : mem) : Prop := LidUnl.FK G pool m0 m /\ (SurfMore.LST G m0 -> SurfMore.LST G m).
 Theorem hs_HH : forall i m0 m t, OW.obj_w G bm m0 -> SV m0 m -> SF m0 m -> gplat G m = gplat G m0 ->
   (forall z, z = M_PX \/ z = M_PZ -> gl G m Mfloat32 MS z = gl G m0 Mfloat32 MS z) ->
   zu (gl G m Mint32 TS 0) = Some t -> (forall v, rd_view G m0 = Some v -> same_t (v_time v) t) ->
-  (i = Su -> LidUnl.FK G pool m0 m) -> HH i m0 -> HH i m.
+  (i = Su \/ i = Sc -> FKL m0 m) -> HH i m0 -> HH i m.
 Proof.
   intros i m0 m t O S F Gp Px T Tb K (Hc & Hi). pose proof Hc as (((D & v & p1 & V & _ & Hv & _) & _) & _).
   destruct (view_t m0 v V) as (T0 & X0 & Z0). destruct (Tb v V) as (B1 & B6).
@@ -392,7 +394,7 @@ Proof.
   assert (Ts : OW.tsa G m = OW.tsa G m0) by (rewrite (tsa_bit m t T), (tsa_bit m0 _ T0); exact B6).
   split; [ exact C | ]. destruct i.
   - destruct Hi as (A & B & X). split; [ exact (By A) | split; [ exact (Q _ E4 B) | ] ]. rewrite Ts. destruct X as [X | X]; [ left; exact (S1' X) | right; exact X ].
-  - destruct Hi as (A & B & X). exact (conj (By A) (conj (Q _ E4 B) (S1' X))).
+  - destruct Hi as (A & B & X & Y). split; [ exact (By A) | split; [ exact (Q _ E4 B) | split; [ exact (S1' X) | ] ] ]. rewrite Ts. intros N. exact (proj2 (K (or_intror eq_refl)) (Y N)).
   - destruct Hi as (A & B & X). split; [ | exact (conj (hs_PL m0 m S Gp B) (S1' X)) ]. rewrite Gp. apply Q; [ | exact A ]. cbv beta. rewrite Ew, E5, E6. unfold platv. rewrite E3. reflexivity.
   - destruct Hi as (A & X). split; [ | exact (S1' X) ]. apply Q; [ | exact A ]. cbv beta. rewrite Ew, E5, E6. reflexivity.
   - destruct Hi as (A & X). split; [ | exact (S1' X) ]. apply Q; [ | exact A ]. cbv beta. rewrite Ew, E6. reflexivity.
@@ -401,7 +403,7 @@ Proof.
     + destruct X as [X | X]; [ left; exact (S1' X) | right; exact (Rq X) ].
     + exists mu. split; [ | split; [ exact Cu | split; [ exact Su' | split ] ] ].
       * destruct Un as (bf & fd & va & tr & m1 & vr & A1 & A2 & A3 & A4 & A5). exists bf, fd, va, tr, m1, vr.
-        exact (conj A1 (conj A2 (conj A3 (conj A4 (LidUnl.FK_trans G pool _ _ _ A5 (K eq_refl)))))).
+        exact (conj A1 (conj A2 (conj A3 (conj A4 (LidUnl.FK_trans G pool _ _ _ A5 (proj1 (K (or_introl eq_refl)))))))) .
       * intros k R Ak. exact (sv_r9 m0 m k S (Ru k R Ak)).
       * intros s Os. destruct (sf_sobj m0 m s F Os) as (O0 & So). rewrite So. exact (Qu s O0).
   - destruct Hi as (A & X). split; [ exact (By A) | ]. destruct X as [X | X]; [ left; exact (S1' X) | right; exact (Rq X) ].
@@ -410,7 +412,7 @@ Qed.
 
 (* ---- 6. a step that writes only blocks W ---- *)
 Definition hid0 : list ident := OLP._gObjectPool :: surface_load._sSurfaceNodePool :: surface_load._sSurfacePool :: PLA :: vids.
-Definition hids : list ident := hid0 ++ part_ids.
+Definition hids : list ident := hid0 ++ part_ids ++ [surface_load._gSurfaceNodesAllocated; surface_load._gSurfacesAllocated].
 Lemma cam_dyn : forall m, RenderKeep.phiw lp bm m -> forall bg b o, Genv.find_symbol G camera._gCamera = Some bg -> Mem.load Mint32 m bg 0 = Some (Vptr b o) ->
   Ple (Genv.genv_next G) b.
 Proof.
@@ -444,7 +446,7 @@ Lemma off_hs : forall (W : block -> Prop) m0 m, OW.obj_w G bm m0 -> Ple (Mem.nex
   (forall ch b z, ~ W b -> Mem.load ch m b z = Mem.load ch m0 b z) ->
   (forall id b, In id hids -> Genv.find_symbol G id = Some b -> ~ W b) -> ~ W bm ->
   (forall id bg b o, id = camera._gCamera \/ id = surface_load._sSurfaceNodePool -> Genv.find_symbol G id = Some bg -> Mem.load Mint32 m0 bg 0 = Some (Vptr b o) -> ~ W b) ->
-  SV m0 m /\ SF m0 m /\ gplat G m = gplat G m0 /\ LidUnl.FK G pool m0 m /\ (forall ch z, gl G m ch MS z = gl G m0 ch MS z).
+  SV m0 m /\ SF m0 m /\ gplat G m = gplat G m0 /\ FKL m0 m /\ (forall ch z, gl G m ch MS z = gl G m0 ch MS z).
 Proof.
   intros W m0 m O N K I Nb R.
   destruct (off_sv W m0 m K (fun id b Hi => I id b (in_or_app _ _ _ (or_introl Hi))) Nb (fun bg b o => R _ bg b o (or_introl eq_refl))) as (S & Gp & Gm).
@@ -452,11 +454,13 @@ Proof.
     by (intros id b Hi Sb ch z; exact (K ch b z (I id b Hi Sb))).
   assert (Np : forall P no, OW.gcell G surface_load._sSurfaceNodePool Mint32 (Vptr P no) m0 -> ~ W P)
     by (intros P no (bg & Sg & L); exact (R _ bg P no (or_intror eq_refl) Sg L)).
-  assert (Ip : forall id, In id part_ids -> In id hids) by (intros id H; unfold hids; apply in_or_app; right; exact H).
+  assert (Ip : forall id, In id part_ids -> In id hids) by (intros id H; unfold hids; apply in_or_app; right; apply in_or_app; left; exact H).
   split; [ exact S | split; [ | split; [ exact Gp | split; [ | exact Gm ] ] ] ].
   - apply sc_sf; [ exact O | ]. intros ch b z [(id & Hi & Sb) | (no & Gc & _)]; [ | exact (K ch b z (Np b no Gc)) ].
     apply (Kg id b); [ | exact Sb ]. destruct Hi as [<- | [<- | Hi]]; [ inl | inl | exact (Ip id Hi) ].
-  - split; [ exact N | ]. intros ch b z [(id & Hi & Sb) | [(no & Gc & _) | [(-> & _) | (co & (bg & Sg & Lg) & _)]]]; [ | exact (K ch b z (Np b no Gc)) | exact (Kg OLP._gObjectPool pool ltac:(inl) Hp ch z) | exact (K ch b z (R _ bg b co (or_introl eq_refl) Sg Lg)) ].
+  - split; [ | apply SurfMore.LST_same; [ exact N | | intros b no bnp Sb Lb z; exact (K _ b z (R _ bnp b no (or_intror eq_refl) Sb Lb)) ];
+      intros id b z Hi Sb; apply (Kg id b); [ apply OP.existsb_in; exact (proj1 (forallb_forall (fun j => existsb (Pos.eqb j) hids) SurfMore.lst_ids) ltac:(vm_compute; reflexivity) id Hi) | exact Sb ] ].
+    split; [ exact N | ]. intros ch b z [(id & Hi & Sb) | [(no & Gc & _) | [(-> & _) | (co & (bg & Sg & Lg) & _)]]]; [ | exact (K ch b z (Np b no Gc)) | exact (Kg OLP._gObjectPool pool ltac:(inl) Hp ch z) | exact (K ch b z (R _ bg b co (or_introl eq_refl) Sg Lg)) ].
     destruct (Pos.eqb_spec id MS) as [-> | Nm]; [ change (Genv.find_symbol G level_update._gMarioStates = Some b) in Sb; rewrite Hbm_sym in Sb; injection Sb as <-; exact (K ch bm z Nb) | ].
     apply (Kg id b); [ | exact Sb ]. pose proof (proj1 (forallb_forall (fun j => Pos.eqb j MS || existsb (Pos.eqb j) hids) LidUnl.fk_ids) ltac:(vm_compute; reflexivity) id Hi) as Q.
     cbv beta in Q. apply orb_true_iff in Q as [Q | Q]; [ apply Pos.eqb_eq in Q; contradiction | exact (OP.existsb_in _ _ Q) ].

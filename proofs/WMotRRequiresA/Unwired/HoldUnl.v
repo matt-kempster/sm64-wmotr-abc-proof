@@ -339,8 +339,8 @@ Lemma fk_sf : forall m, OW.obj_w G bm m0 -> FK m0 m -> SF lp m0 m.
 Proof.
   intros m O K. pose proof K as (_ & L). pose proof O as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs & fs & E1 & E2 & E3 & E4 & E5 & E6 & E7 & C).
   destruct (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no & so & Np & Gs & Gn & Ly & W).
-  assert (Lh : forall id b o, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.loadv Mint32 m (Vptr b o) = Mem.loadv Mint32 m0 (Vptr b o)).
-  { intros id b o I Sb. cbn [Mem.loadv]. apply L. left. exists id. split; [ right; right; apply in_or_app; left; exact I | exact Sb ]. }
+  assert (Lh : forall id b o, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.load Mint32 m b o = Mem.load Mint32 m0 b o).
+  { intros id b o I Sb. apply L. left. exists id. split; [ right; right; apply in_or_app; left; exact I | exact Sb ]. }
   assert (KN : same_pps lp m0 m).
   { intros id b z I Sb. apply L. left. exists id. split; [ destruct I as [<- | [<- | [<- | []]]]; inl | exact Sb ]. }
   destruct (plt P (Mem.nextblock m0)) as [V | V].
@@ -352,10 +352,10 @@ Proof.
     { intros hd s l Wl Fl Ol. pose proof (LidUnl.ol_back G pool m0 m P no K Gn hd s Ol _ l Wl) as O0. pose proof (OW.swalk_on_list P no m0 hd s O0 _ l Wl) as Is.
       destruct (proj1 (Forall_forall _ _) Fl s Is) as (o' & -> & _ & Ob). apply V.
       destruct Ob as [Lx | (k' & _ & Lx & _)]; apply Mem.load_valid_access in Lx; eapply Mem.valid_access_valid_block; (eapply Mem.valid_access_implies; [ exact Lx | constructor ]). }
-    assert (X : forall id b o hd s, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.loadv Mint32 m (Vptr b o) = Some hd -> on_list m hd s -> False).
+    assert (X : forall id b o hd s, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.load Mint32 m b o = Some hd -> on_list m hd s -> False).
     { intros id b o hd s I Sb Ld Ol. rewrite (Lh id b o I Sb) in Ld. destruct (W id b _ hd I Sb Ld) as (l & Wl & Fl). exact (Xl hd s l Wl Fl Ol). }
     split.
-    + intros s (hd & (id & b & o & I & Sb & Ld) & Ol). destruct (X id b o hd s I Sb Ld Ol).
+    + intros s (hd & (id & b & o & I & Sb & Ld) & Ol). destruct (X id b _ hd s I Sb Ld Ol).
     + intros id b o hd s I Sb Ld Ol. destruct (X id b o hd s I Sb Ld Ol).
     + apply (sns_back lp bm m0 m O KN). intros P' no' _. right. intros b z hd s Sb Ld Ol.
       rewrite (KN _ _ _ (or_intror (or_intror (or_introl eq_refl))) Sb) in Ld. destruct (W HF.SC._gStaticSurfacePartition b z hd ltac:(inl) Sb Ld) as (l & Wl & Fl).

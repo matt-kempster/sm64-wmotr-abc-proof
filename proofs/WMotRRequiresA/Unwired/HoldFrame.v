@@ -222,7 +222,7 @@ Definition S1 (m : mem) : Prop := forall s x, on_part G m s -> sobj m s = Some x
    (word 1 of a head node, or past the 768 heads) starts no list.  Without it
    Hclear below was FALSE: the clear writes the 768 heads only, and with
    S1 not known at Sb (time stop off) such a word could name any slot *)
-Definition hd_cell (o : ptrofs) : Prop := SurfMore.hd_cell o.
+Definition hd_cell (z : Z) : Prop := SurfMore.hd_cell z.
 (* st0: static surfaces name NULL, and the dynamic word above; sns: static
    lists use only the static nodes (below 2908) and surfaces (below 1352) *)
 Definition stat0 (m : mem) : Prop := SurfMore.st0 G m /\ SurfMore.sns G m.
@@ -246,7 +246,8 @@ Definition UNL (m0 m : mem) : Prop := exists bf fd vargs t m1 vr,
 Definition HH (i : stg) (m : mem) : Prop := core m /\
   match i with
   | Sb => bdy m /\ VW m tsoff /\ (S1 m \/ OW.tsa G m = false)
-  | Sc => bdy m /\ VW m tsoff /\ S1 m
+  (* outside a time stop the lists are the static level's: no surface names a slot *)
+  | Sc => bdy m /\ VW m tsoff /\ S1 m /\ (OW.tsa G m = false -> SurfMore.LST G m)
   | St => VW m (fun v => platv v (gplat G m) && weq v && gent v && nod0 v) /\ PL m /\ S1 m
   | Sn0 => VW m (fun v => weq v && gent v && nod0 v) /\ S1 m
   | Sn1 => VW m (fun v => weq v && nod0 v) /\ S1 m

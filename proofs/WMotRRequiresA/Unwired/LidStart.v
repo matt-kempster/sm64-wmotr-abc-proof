@@ -197,7 +197,7 @@ Proof.
     apply andb_prop in Q as [_ Q]. exact (nulb_ok _ _ (SQ.lwalk_sound _ _ _ _ _ Q O)).
   - intros b o hd s Sb L O. rewrite S2 in Sb. injection Sb as <-. destruct (CB _ _ L) as (j & Ej & Hj & Q). cbv beta in Q.
     apply orb_prop in Q as [Q | Q]; [ | exfalso; inversion O; subst; discriminate Q ].
-    apply Nat.even_spec in Q as (i & ->). unfold SurfMore.hd_cell. rewrite Ej. split; [ | lia ].
+    apply Nat.even_spec in Q as (i & ->). unfold SurfMore.hd_cell. rewrite Ej. split; [ | change (Z.of_nat ObjWorld.PCELLS) with 1536 in *; lia ].
     replace (4 * Z.of_nat (2 * i)) with (Z.of_nat i * 8) by lia. apply Z.mod_mul. lia.
   - intros bst' bnp' bsp' P' no' so' z hd ns ss E1 E3 E4 K3 K4 L K. rewrite S1 in E1. injection E1 as <-. rewrite S3 in E3. injection E3 as <-.
     rewrite S4 in E4. injection E4 as <-. rewrite L3 in K3. injection K3 as <- <-. rewrite L4 in K4. injection K4 as -> <-.

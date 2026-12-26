@@ -122,7 +122,7 @@ Qed.
 
 (* a store into gTimeStopState: everything but the time word *)
 Lemma time_cells : forall bg ch z x m0 m, Genv.find_symbol G TS = Some bg -> Mem.store ch m0 bg z x = Some m -> OW.obj_w G bm m0 -> RenderKeep.phiw lp bm m0 ->
-  SV lp pool m0 m /\ SF lp m0 m /\ gplat G m = gplat G m0 /\ LidUnl.FK G pool m0 m /\ (forall ch z, gl G m ch MS z = gl G m0 ch MS z).
+  SV lp pool m0 m /\ SF lp m0 m /\ gplat G m = gplat G m0 /\ FKL lp pool m0 m /\ (forall ch z, gl G m ch MS z = gl G m0 ch MS z).
 Proof.
   intros bg ch z x m0 m Sg St O Ph.
   assert (Dy : forall b, Ple (Genv.genv_next G) b -> b <> bg).
