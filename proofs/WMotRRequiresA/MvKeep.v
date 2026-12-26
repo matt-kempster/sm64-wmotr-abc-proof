@@ -40,7 +40,8 @@ Definition fk_sameT : list (positive * Z * memory_chunk) :=
    (rO, COLL_OFF, Mint32); (rO, COLL_OFF + 4, Mint32); (rO, COLL_OFF + 8, Mint32);
    (rO, COLL_OFF + 12, Mint32);
    (rO, O_INTERACT_TYPE, Mint32); (rO, O_POSY, Mfloat32); (rO, HITBOX_DOWN_OFF, Mfloat32);
-   (rO, HITBOX_H_OFF, Mfloat32); (rM, 118, Mint16signed); (rM, 152, Mint32)].
+   (rO, HITBOX_H_OFF, Mfloat32); (rM, 118, Mint16signed); (rM, 152, Mint32);
+   (rO, 504, Mfloat32)].
 
 Definition fkT_ok (g : gst) : bool :=
   let LD := sload nbase R0 kv g in

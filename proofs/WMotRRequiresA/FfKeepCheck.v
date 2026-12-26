@@ -47,6 +47,8 @@ Definition fk_same : list (positive * Z * memory_chunk) :=
    (rM, 118, Mint16signed);
    (* m->marioBodyState (FfWorld.FFW_BODY, 2026-10-23) *)
    (rM, 152, Mint32);
+   (* Mario's object's hitboxRadius (MarioFoot.mf_rad) *)
+   (rO, 504, Mfloat32);
    (* Mario's object's gfx.throwMatrix (FfWorld.FFW_THROW, 2026-10-24) *)
    (rO, 80, Mint32)].
 
