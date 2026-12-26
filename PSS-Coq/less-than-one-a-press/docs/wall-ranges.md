@@ -53,6 +53,49 @@ Incoming yaw −5463 at the last 770 gives exactly −13643. Working backward fr
 
 **Next search.** Prioritize a different middle section of the two 1135 routes. Keep the actual early turns and require both speed and position near 1189. Repeating the 1042 circuit gets close in yaw but uses six more updates between the two visits and still needs steering. Changing only the initial stick while keeping those repeated turns cannot reach any of the four references. A direct solution, another T11 exit and an impossibility result all remain open.
 
+## Working backward from floor 1509
+
+The [assisted finish](../instrumentation/fast-reset/front1191.md) uses X 1221.522, Z −5667.026, speed +316.587463 and facing −14032 through −14017 with A held. Use that as a comparison, **not** a universal requirement. Consider a last turn on 1190 and two ordinary unit losses after the turn. With no extra turn or steering, the required speed immediately after 1190 would be +318.587463. Its normal is −10825, so the incoming facing must be −7633 through −7618. The speed immediately *before* the turning update would be −319.587463.
+
+The [controller line](../instrumentation/fast-reset/input1191.md) instead leaves 1190 at +297.171204 facing −6647, consistent with incoming facing −15003. Two moves later it reaches 1509 at +295.171204, X 1403.340, Z −5583.619. That is 21.416 short in speed, 181.818 farther east and 83.407 farther along +Z. The next turn at 1042 gives −294.171204 facing −11561. There is no independent speed boost from reflecting. The speed figures here use the unit decrement in this high-speed deceleration branch.
+
+**Can a different wall fix the angle?** Inverting all 16 working yaws on all 606 wall triangles gives 5,312 allowed wall and yaw combinations on 332 triangles. Start at the actual −6647 after 1190. No single ordinary turn produces a target angle. Eight ordered pairs do, all through +2819 to −14027. The first turn would use 913, 923, 1053 or 1054, then 824 or 828. The second wall starts at Y +3154. Even the highest vertex on 1509 is at −2257. These pairs cannot supply a local two-turn correction on the lower road. This is a finite angle check. Additional turns, different approach angles, movement changes and other finishes remain open.
+
+Reproduce in Python from the PSS `docs` directory with the current Rocq wall table. Index each possible final wall by its required input, then look up the output of each possible first wall. On one local run the two stages took about 9.5 and 1.4 milliseconds respectively. This excludes loading the table, simulating motion and verifying controller access.
+
+```python
+import runpy, time
+from collections import defaultdict
+from wall_geometry import read_mesh
+calc = runpy.run_path('wall-ranges.py')
+turn = calc['turn']
+walls = calc['base']['read_table']()
+mesh = read_mesh()
+target = range(-14032, -14016)
+start = -6647
+t0 = time.perf_counter()
+need = defaultdict(list)
+for j, (n, *_) in walls.items():
+    for y in target:
+        h = turn(y, n)
+        if h is not None:
+            assert turn(h, n) == y
+            need[h].append((j, y))
+t1 = time.perf_counter()
+pairs = [(i,j,h,y) for i, (n,*_) in walls.items()
+         if (h := turn(start, n)) is not None for j,y in need.get(h, ())]
+t2 = time.perf_counter()
+assert len(walls) == 606 and not need.get(start)
+assert len({j for rows in need.values() for j,_ in rows}) == 332
+assert sum(map(len, need.values())) == 5312
+assert set(pairs) == {(i,j,2819,-14027)
+                      for i in (913,923,1053,1054) for j in (824,828)}
+print(pairs)
+print('ms',1000*(t1-t0),1000*(t2-t1))
+print(min(p[1] for _,j,_,_ in pairs for p in mesh[j][-1]),max(p[1] for p in mesh[1509][-1]))
+print('1190',sorted(h for h,rows in need.items() if any(j==1190 for j,y in rows)))
+```
+
 ## Reproduction
 
 Use the [guide](guide.md) variables and the existing PSS pipeline for the wall table. From the workspace in PowerShell run the following. The archived starts are optional for the JP and wall tabs.
