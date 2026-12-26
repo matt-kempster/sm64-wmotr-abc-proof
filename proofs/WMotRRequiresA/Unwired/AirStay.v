@@ -206,6 +206,8 @@ Ltac icast := let v := fresh "v" in let E := fresh "E" in intros v E; match type
 Ltac r1 := lazymatch goal with
   | |- wp _ _ (Scall _ _ _) _ _ _ => fail
   | |- wp _ _ (Sassign _ _) _ _ _ => fail
+  | |- wp _ _ (Sset _ (Ederef _ _)) _ _ _ => fail
+  | |- wp _ _ (Sset _ (Efield _ _ _)) _ _ _ => fail
   | |- wp _ _ _ _ _ _ => stp; ck
   | |- _ /\ _ => fail
   | |- _ => any1
@@ -282,6 +284,57 @@ Proof using All.
   assert (P2 : P m2).
   { split; [ | split; [ exact X2 | exact Z2 ] ]. eapply fr_impl; [ | exact F2 ]. unfold FQ, FA. intros b i _ [(-> & K) | K]; [ left; split; [ reflexivity | lia ] | right; left; exact K ]. }
   clear F2 X2 Z2.
-  Show.
-Abort.
+  assert (Ea : e ! MS._vec3f_copy = None) by reflexivity. assert (Eb : e ! MS._vec3s_set = None) by reflexivity.
+  apply wp_mid with (R := fun o L mk => o = Out_normal /\ lsub [(MS._m, Vptr bm (Ptrofs.repr 0))] L /\ P mk).
+  { stp. apply wp_seta. intros ?. evs. repeat r1.
+    - apply wp_seta. intros ?. evs. pt 188. evs. apply cst_any. intros ? ms Ss.
+      split; [ reflexivity | split; [ known | ] ]. apply (P_step (rgn bm 188 4) _ _ P2); [ eapply fr_store; [ exact Ss | intros i Hi; split; [ reflexivity | exact Hi ] ] | ].
+      cbn [size_chunk]. intros b i (-> & Hi). split; [ left; split; [ reflexivity | lia ] | intros _; right; lia ].
+    - split; [ reflexivity | split; [ known | exact P2 ] ]. }
+  intros o L m3 (-> & HL & P3). eapply wp_weak; [ exact HL | ]. clear HL L m2 P2.
+  stp. stp. stp. callee (res_f ge _ _ Pts) m4 EV. apply terrain_sound_value_contract in EV as (-> & (i4 & ->)). evs.
+  pt 20. evs. icast. intros m4 S4.
+  assert (P4 : P m4).
+  { apply (P_step (rgn bm 20 4) _ _ P3); [ eapply fr_store; [ exact S4 | intros i Hi; split; [ reflexivity | exact Hi ] ] | ].
+    cbn [size_chunk]. intros b i (-> & Hi). split; [ left; split; [ reflexivity | lia ] | intros _; left; lia ]. }
+  clear S4 P3 m3.
+  pose proof (P_ld _ _ _ _ P4 La ltac:(auto) ltac:(cbn; lia)) as A4.
+  assert (GF : forall mk mk', P mk -> fr (FG bm bb) mk mk' -> P mk').
+  { intros mk mk' A B. eapply P_step; [ exact A | exact B | ]. intros b i [(-> & Hi) | ->].
+    - split; [ left; split; [ reflexivity | lia ] | intros _; right; lia ].
+    - split; [ right; right; left; reflexivity | intros E; destruct (Nbb E) ]. }
+  stp. stp. gt 12. gkn. repeat r1. stp. callee (res_f ge _ _ Pgr) m5 EV.
+  apply (grav_fr ge Hcenv Hcm bm bb ob Nbb Pss m4 A4 (P_ld _ _ _ _ P4 Lb ltac:(auto) ltac:(cbn; lia))) in EV.
+  assert (P5 := GF _ _ P4 EV). clear EV P4 A4 m4.
+  stp. stp. callee (res_f ge _ _ Pwi) m6 EV.
+  apply (wind_fr ge Hcenv Hcm bm bb ob Nbb Pss m5 (P_ld _ _ _ _ P5 La ltac:(auto) ltac:(cbn; lia)) (P_ld _ _ _ _ P5 Lb ltac:(auto) ltac:(cbn; lia))) in EV.
+  assert (P6 := GF _ _ P5 EV). clear EV P5 m5.
+  assert (BF : forall mk mk' d sz, P mk -> fr (rgn bo (oo + d) sz) mk mk' -> 26 <= d -> d + sz <= 44 -> P mk').
+  { intros mk mk' d sz A B R1 R2. eapply P_step; [ exact A | exact B | ]. intros b i (-> & Hi).
+    split; [ right; right; right; split; [ reflexivity | lia ] | intros E; destruct (Nbo E) ]. }
+  pose proof (P_ld _ _ _ _ P6 Lo ltac:(auto) ltac:(cbn; lia)) as O6.
+  assert (G1 : fo1 (prog_comp_env mario.prog) mario._GraphNodeObject MS._pos 32 = true) by (vm_compute; reflexivity).
+  assert (G2 : fo1 (prog_comp_env mario.prog) mario._GraphNodeObject MS._angle 26 = true) by (vm_compute; reflexivity).
+  stp. stp. gt 136. gkn.
+  eapply wp_call_ev; [ exact Ea | ]. intros le vargs Ag Ev vr7 m7 (b7 & fd & t7 & Sb & Fb7 & EV).
+  rewrite (res_f ge _ _ (p_cp ge PQ) _ _ Sb Fb7) in EV. clear b7 fd Sb Fb7.
+  inv Ev. match goal with K : eval_exprlist _ _ _ _ [_] _ _ |- _ => inv K end. match goal with K : eval_exprlist _ _ _ _ [] _ _ |- _ => inv K end.
+  match goal with K : eval_expr _ _ _ _ (Efield (Efield _ _ _) _ _) _ |- _ => eapply (gfx_arg ge _ _ _ MS._t'8 _ _ _ _ bo oo 32 Hcm G1 ltac:(lia) ltac:(lia)) in K; [ subst | apply Ag; reflexivity ] end.
+  match goal with K : sem_cast (Vptr ?b ?o) (typeof (Efield (Efield _ _ _) _ _)) _ _ = Some ?w |- _ => change (Some (Vptr b o) = Some w) in K; injection K as <- end.
+  apply (cp_fr ge HC Hcenv) in EV; [ | lia | exact (fr_valid _ _ _ _ (proj1 P6) Vo) ].
+  assert (P7 := BF _ _ 32 12 P6 EV ltac:(lia) ltac:(lia)). clear EV Ag P6 O6.
+  pose proof (P_ld _ _ _ _ P7 Lo ltac:(auto) ltac:(cbn; lia)) as O7.
+  stp. stp. gt 136. gkn. stp. apply wp_seta. intros ?. evs.
+  eapply wp_call_ev; [ exact Eb | ]. intros le1 vargs Ag Ev vr8 m8 (b7 & fd & t8 & Sb & Fb7 & EV).
+  rewrite (res_f ge _ _ Pvs _ _ Sb Fb7) in EV. clear b7 fd Sb Fb7.
+  inv Ev. repeat match goal with K : eval_exprlist _ _ _ _ _ _ _ |- _ => inv K end.
+  match goal with K : eval_expr _ _ _ _ (Efield (Efield _ _ _) _ _) _ |- _ => eapply (gfx_arg ge _ _ _ MS._t'6 _ _ _ _ bo oo 26 Hcm G2 ltac:(lia) ltac:(lia)) in K; [ subst | apply Ag; reflexivity ] end.
+  match goal with K : sem_cast (Vptr ?b ?o) (typeof (Efield (Efield _ _ _) _ _)) _ _ = Some ?w |- _ => change (Some (Vptr b o) = Some w) in K; injection K as <- end.
+  apply (sset_run ge HC Hcenv) in EV; [ | lia | exact (fr_valid _ _ _ _ (proj1 P7) Vo) ].
+  assert (P8 := BF _ _ 26 6 P7 EV ltac:(lia) ltac:(lia)). clear EV Ag P7 O7.
+  stp. unfold Post. evs. intros ?. apply cst_any. intros ?. intros mf Hf. apply Fre in Hf. destruct P8 as (F8 & X8 & Z8).
+  split; [ | split; (eapply fr_keep; [ exact Hf | eassumption | intros i _ E; exact (Nib (eq_sym E)) ]) ].
+  apply fr_new. eapply fr_trans; [ eapply fr_impl; [ | exact F8 ]; intros b i _ K; left; exact K | ].
+  eapply fr_impl; [ | exact Hf ]. intros b i _ ->. right. exact Ni.
+Qed.
 End A.
