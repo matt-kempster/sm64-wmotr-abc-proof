@@ -5,7 +5,7 @@
 (*   lid_at_home  a lid: x within home .. home + 200, y at most 31 under     *)
 (*                home, z = home, face angles 0, scale 1; while it is live   *)
 (*                its place also follows its clock (lid_prog); its oFlags    *)
-(*                never move or turn it (still)                              *)
+(*                never move or turn it (still), and a time stop freezes it  *)
 (*   box_at_home  a box: x and z = home, scale at most 2 while it loads, y   *)
 (*                by action and timer, and the cells its code reads (boxs)   *)
 (*   p_thr        throwMatrix is NULL, or `transform` was built from such a  *)
@@ -50,9 +50,18 @@ Definition lid_prog (m : mem) (Ob : block) (oo x y : Z) (l : lid) : Prop :=
    the parent), 11 (throwMatrix) *)
 Definition still (m : mem) (Ob : block) (oo : Z) : Prop :=
   exists f, Mem.load Mint32 m Ob (oo + 140) = Some (Vint f) /\ Int.and f (Int.repr 2590) = Int.zero.
+(* A time stop freezes a lid and a box: update_objects_during_time_stop
+   runs an object whose oInteractType has a door bit (2, 11) or whose
+   activeFlags has UNIMPORTANT (4) or INITIATED_TIME_STOP (5).  A lid's type
+   is 0; a box's is 0, then its hitbox's 512 *)
+Definition nodoor (m : mem) (Ob : block) (oo : Z) : Prop :=
+  exists i, Mem.load Mint32 m Ob (oo + 304) = Some (Vint i) /\ Int.and i (Int.repr 2052) = Int.zero.
+Definition calm (m : mem) (Ob : block) (oo : Z) : Prop :=
+  exists g, Mem.load Mint16signed m Ob (oo + 116) = Some (Vint g) /\ Int.and g (Int.repr 48) = Int.zero.
+Definition frz (m : mem) (Ob : block) (oo : Z) : Prop := nodoor m Ob oo /\ calm m Ob oo.
 Definition lid_at_home (m : mem) (Ob : block) (k : Z) : Prop :=
   exists x y z l, In (x, y, z) OW.cannon_lid_xyz /\ rd_lid m Ob k = Some l
-    /\ placed m Ob (k * OW.OSZ) (lidW x y z) /\ (scales Ob (k * OW.OSZ) m 1 /\ still m Ob (k * OW.OSZ)) /\ lid_prog m Ob (k * OW.OSZ) x y l.
+    /\ placed m Ob (k * OW.OSZ) (lidW x y z) /\ (scales Ob (k * OW.OSZ) m 1 /\ still m Ob (k * OW.OSZ) /\ frz m Ob (k * OW.OSZ)) /\ lid_prog m Ob (k * OW.OSZ) x y l.
 (* bhv_exclamation_box loads its mesh only in action 2, whose first update
    (timer 0) sets the scale to 2 *)
 (* what the box's own code reads back (the table in BoxUpd).  n updates of
@@ -63,14 +72,6 @@ Definition by_n (a t : Z) : Z := if a =? 3 then t else if (a <=? 1) || (a =? 2) 
 Definition bstill (m : mem) (Ob : block) (oo : Z) : Prop :=
   exists f, Mem.load Mint32 m Ob (oo + 140) = Some (Vint f) /\ Int.and f (Int.repr 2582) = Int.zero.
 Definition cl (m : mem) (Ob : block) (z lo hi : Z) : Prop := exists f, Mem.load Mfloat32 m Ob z = Some (Vsingle f) /\ fin lo hi f.
-(* 2026-12-26: a time stop freezes the box: update_objects_during_time_stop
-   runs an object whose oInteractType has a door bit (2, 11) or whose
-   activeFlags has UNIMPORTANT (4) or INITIATED_TIME_STOP (5).  The box's type
-   is 0, then its hitbox's 512 *)
-Definition nodoor (m : mem) (Ob : block) (oo : Z) : Prop :=
-  exists i, Mem.load Mint32 m Ob (oo + 304) = Some (Vint i) /\ Int.and i (Int.repr 2052) = Int.zero.
-Definition calm (m : mem) (Ob : block) (oo : Z) : Prop :=
-  exists g, Mem.load Mint16signed m Ob (oo + 116) = Some (Vint g) /\ Int.and g (Int.repr 48) = Int.zero.
 Record boxs (m : mem) (Ob : block) (oo y : Z) (l : lid) : Prop := {
   bx_ap : l_a l = l_p l;
   bx_a : 0 <= l_a l <= 5;
@@ -199,28 +200,6 @@ Proof.
   intros m Ob oo H. unfold stillb in H. rewrite CM.load_eq in H. destruct (Mem.load _ _ _ _) as [[| f | | | | ]|] eqn:L; try discriminate H.
   exists f. split; [ exact L | exact (Int.same_if_eq _ _ H) ].
 Qed.
-Definition lid_b (m : mem) (Ob : block) (k : Z) : bool :=
-  match rd_lid m Ob k with
-  | Some l => existsb (fun p => let '(x, y, z) := p in let oo := k * OW.OSZ in let t := lt_of (l_a l) (l_t l) in
-      placedb m Ob oo x z 1 (lidWb x y z) && (scalesb m Ob oo 1 && stillb m Ob oo)
-      && (negb (live l) || posfb m Ob (oo + 160 + 4 * 0) (x + 4 * Z.max 0 (t - 30)) (x + 4 * Z.max 0 (t - 30)) && posfb m Ob (oo + 160 + 4 * 1) (y - Z.min 30 t) y))
-      OW.cannon_lid_xyz
-  | None => false end.
-Lemma lid_b_ok : forall m Ob k, lid_b m Ob k = true -> lid_at_home m Ob k.
-Proof.
-  intros m Ob k H. unfold lid_b in H. destruct (rd_lid m Ob k) as [l|] eqn:R; [ | discriminate H ].
-  apply existsb_exists in H as (((x & y) & z) & I & H). cbv zeta in H. apply andb_prop in H as (H & P). apply andb_prop in H as (A & S). apply andb_prop in S as (S & S').
-  exists x, y, z, l. split; [ exact I | split; [ exact R | split; [ exact (placedb_ok _ _ _ _ _ _ _ _ (lidWb_ok x y z) A) | split; [ exact (conj (scalesb_ok _ _ _ _ S) (stillb_ok _ _ _ S')) | ] ] ] ].
-  intros Lv. rewrite Lv in P. cbn [negb orb] in P. apply andb_prop in P as (P0 & P1).
-  split; [ exact (posfb_ok _ _ _ _ _ P0) | exact (posfb_ok _ _ _ _ _ P1) ].
-Qed.
-Definition bstillb (m : mem) (Ob : block) (oo : Z) : bool :=
-  match CM.load Mint32 m Ob (oo + 140) with Some (Vint f) => Int.eq (Int.and f (Int.repr 2582)) Int.zero | _ => false end.
-Lemma bstillb_ok : forall m Ob oo, bstillb m Ob oo = true -> bstill m Ob oo.
-Proof.
-  intros m Ob oo H. unfold bstillb in H. rewrite CM.load_eq in H. destruct (Mem.load _ _ _ _) as [[| f | | | | ]|] eqn:L; try discriminate H.
-  exists f. split; [ exact L | exact (Int.same_if_eq _ _ H) ].
-Qed.
 Definition nodoorb (m : mem) (Ob : block) (oo : Z) : bool :=
   match CM.load Mint32 m Ob (oo + 304) with Some (Vint i) => Int.eq (Int.and i (Int.repr 2052)) Int.zero | _ => false end.
 Lemma nodoorb_ok : forall m Ob oo, nodoorb m Ob oo = true -> nodoor m Ob oo.
@@ -233,6 +212,28 @@ Definition calmb (m : mem) (Ob : block) (oo : Z) : bool :=
 Lemma calmb_ok : forall m Ob oo, calmb m Ob oo = true -> calm m Ob oo.
 Proof.
   intros m Ob oo H. unfold calmb in H. rewrite CM.load_eq in H. destruct (Mem.load _ _ _ _) as [[| f | | | | ]|] eqn:L; try discriminate H.
+  exists f. split; [ exact L | exact (Int.same_if_eq _ _ H) ].
+Qed.
+Definition lid_b (m : mem) (Ob : block) (k : Z) : bool :=
+  match rd_lid m Ob k with
+  | Some l => existsb (fun p => let '(x, y, z) := p in let oo := k * OW.OSZ in let t := lt_of (l_a l) (l_t l) in
+      placedb m Ob oo x z 1 (lidWb x y z) && (scalesb m Ob oo 1 && (stillb m Ob oo && (nodoorb m Ob oo && calmb m Ob oo)))
+      && (negb (live l) || posfb m Ob (oo + 160 + 4 * 0) (x + 4 * Z.max 0 (t - 30)) (x + 4 * Z.max 0 (t - 30)) && posfb m Ob (oo + 160 + 4 * 1) (y - Z.min 30 t) y))
+      OW.cannon_lid_xyz
+  | None => false end.
+Lemma lid_b_ok : forall m Ob k, lid_b m Ob k = true -> lid_at_home m Ob k.
+Proof.
+  intros m Ob k H. unfold lid_b in H. destruct (rd_lid m Ob k) as [l|] eqn:R; [ | discriminate H ].
+  apply existsb_exists in H as (((x & y) & z) & I & H). cbv zeta in H. apply andb_prop in H as (H & P). apply andb_prop in H as (A & S). apply andb_prop in S as (S & S'). apply andb_prop in S' as (S' & S2). apply andb_prop in S2 as (S2 & S3).
+  exists x, y, z, l. split; [ exact I | split; [ exact R | split; [ exact (placedb_ok _ _ _ _ _ _ _ _ (lidWb_ok x y z) A) | split; [ exact (conj (scalesb_ok _ _ _ _ S) (conj (stillb_ok _ _ _ S') (conj (nodoorb_ok _ _ _ S2) (calmb_ok _ _ _ S3)))) | ] ] ] ].
+  intros Lv. rewrite Lv in P. cbn [negb orb] in P. apply andb_prop in P as (P0 & P1).
+  split; [ exact (posfb_ok _ _ _ _ _ P0) | exact (posfb_ok _ _ _ _ _ P1) ].
+Qed.
+Definition bstillb (m : mem) (Ob : block) (oo : Z) : bool :=
+  match CM.load Mint32 m Ob (oo + 140) with Some (Vint f) => Int.eq (Int.and f (Int.repr 2582)) Int.zero | _ => false end.
+Lemma bstillb_ok : forall m Ob oo, bstillb m Ob oo = true -> bstill m Ob oo.
+Proof.
+  intros m Ob oo H. unfold bstillb in H. rewrite CM.load_eq in H. destruct (Mem.load _ _ _ _) as [[| f | | | | ]|] eqn:L; try discriminate H.
   exists f. split; [ exact L | exact (Int.same_if_eq _ _ H) ].
 Qed.
 Definition boxsb (m : mem) (Ob : block) (oo y : Z) (l : lid) : bool :=

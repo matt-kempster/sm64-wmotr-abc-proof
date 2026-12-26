@@ -208,7 +208,7 @@ Proof.
   intros m' j KJ (x & y & z & l1 & I & Rl & PL & (SC & ST) & PG).
   exists x, y, z, l1. split; [ exact I | split; [ exact (rd_lid_kd m' j l1 KJ Rl) | split; [ exact (LU.plw_kd LU.Dk _ m m' KJ LU.prd_dk PL) | split; [ split | ] ] ] ].
   - exact (LU.scl_kd LU.Dk m m' _ KJ ltac:(unfold LU.Dk; intros; lia) SC).
-  - exact (LU.stl_kd LU.Dk m m' KJ ltac:(unfold LU.Dk; intros; lia) ST).
+  - exact (LU.stf_kd LU.Dk m m' KJ ltac:(unfold LU.Dk; intros; lia) ST).
   - intros Lv1. destruct (PG Lv1) as (P0 & P1).
     split; [ exact (LU.psf_kd LU.Dk m m' 0 _ _ KJ ltac:(unfold LU.Dk; intros; lia) P0) | exact (LU.psf_kd LU.Dk m m' 1 _ _ KJ ltac:(unfold LU.Dk; intros; lia) P1) ].
 Qed.
