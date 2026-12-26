@@ -1,5 +1,5 @@
 (* ===================================================================== *)
-(* LinkBox (GOAL 2, toward ObjStep.ter_ctr_row; Unwired): LinkWalk on the   *)
+(* LinkBox (GOAL 2, toward ObjStep.ter_ctr_row): LinkWalk on the   *)
 (* real spawning natives.                                                   *)
 (*   l_tab_sem    every body of LinkWalk.ltab keeps LInv and LRel           *)
 (*   contents_leaf  exclamation_box_spawn_contents: the row it picks is one *)
@@ -17,7 +17,7 @@ From SM64.Generated Require behavior_actions object_helpers object_list_processo
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame ObjSpawn.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld TailFoot Tabs ObjMake RenderAnim FfWorld BhvVM ObjAlloc UnloadLoop ObjLoop SpawnNv.
-From SM64.Proofs.WMotRRequiresA Require Import TabDef Unwired.LinkWalk.
+From SM64.Proofs.WMotRRequiresA Require Import TabDef LinkWalk.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Open Scope list_scope.

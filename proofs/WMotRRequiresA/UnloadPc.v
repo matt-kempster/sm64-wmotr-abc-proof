@@ -424,7 +424,9 @@ Section UP.
         + assert (A : forallb (fun g => negb (existsb (Pos.eqb g) UnloadObj.ws_u)) (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) = true)
             by (vm_compute; reflexivity).
           exact (proj1 (negb_true_iff _) (proj1 (forallb_forall _ _) A s Hin)).
-      - exact Ku. }
+      - exact Ku.
+      - intros j Hj. apply LP. intros z Hz' (d & Hd & Hz). cbn [size_chunk] in Hz'.
+        destruct (UWLi d Hd) as (D2 & D3). unfold OW.OSZ, OW.NSLOT in *. lia. }
     exact (conj Ok' (conj Phi' (conj HD' (conj Hst' How')))).
   Qed.
 End UP.

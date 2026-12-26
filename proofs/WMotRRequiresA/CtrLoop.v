@@ -1,5 +1,5 @@
 (* ===================================================================== *)
-(* CtrLoop (GOAL 2, toward ObjStep.ter_ctr_row; Unwired): one real          *)
+(* CtrLoop (GOAL 2, toward ObjStep.ter_ctr_row): one real                   *)
 (* cur_obj_update of a box, lid or coin formation moves the counter by at   *)
 (* most dyn (cou_ctr).                                                      *)
 (*   F          what a load needs, true until the update's one load:        *)
@@ -7,7 +7,8 @@
 (*              meshes, scr_ok, cmdtab_ok                                   *)
 (*   I / Ix     the script loop's invariant: F while the load is ahead      *)
 (*              (the counter is the start's); at END_LOOP and after the     *)
-(*              loop only "the counter is within dyn" (Cd)                  *)
+(*              loop only "the counter is within dyn" (Cd) and the slot's  *)
+(*              collisionData = its own mesh (CO)                           *)
 (*   edges      the script words' edges the proof reads (vm, ter_states)    *)
 (* ===================================================================== *)
 From Coq Require Import ZArith List Lia Bool.
@@ -17,9 +18,9 @@ From SM64.Generated Require behavior_script behavior_actions surface_load object
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve.
 From SM64.Proofs Require FpuFloor ActionValueFrame Taint.
 From SM64.Proofs.WMotRRequiresA Require Import ObjSelf.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjCensus ObjStep PreKeep ClearKeep FfComplete FloorExec FloorList ObjKit BhvStep BhvVM TerCtrCensus ObjLoop ObjAlloc TabDef FfWorld SpawnNv EnvSwap PostWalk WMotRLevel RenderAnim PollKeep.
-From SM64.Proofs.WMotRRequiresA Require Unwired.SurfXf Unwired.LinkWalk Unwired.LinkBox Unwired.CtrObj Unwired.CtrLocm Unwired.CtrCell Unwired.CtrBox Unwired.CtrLid
-  Unwired.CtrCou Unwired.CtrClosed Unwired.NodeTy Unwired.CollPin.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjCensus PreKeep ClearKeep FfComplete FloorExec FloorList ObjKit BhvStep BhvVM TerCtrCensus ObjLoop ObjAlloc TabDef FfWorld SpawnNv EnvSwap PostWalk WMotRLevel RenderAnim PollKeep.
+From SM64.Proofs.WMotRRequiresA Require SurfXf LinkWalk LinkBox CtrObj CtrLocm CtrCell CtrBox CtrLid
+  CtrCou CtrClosed.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Open Scope list_scope.
@@ -47,7 +48,7 @@ Definition sc3 : list ident := [OW.BOXS; OW.LIDS; OW.COINF].
 (* a CALL_NATIVE's native: a quiet one, or a last one before END_LOOP *)
 Definition nat_b (st : vst) (f : ident) (nx9 : bool) : bool :=
   (mem_i f quiet && negb nx9)
-  || (Pos.eqb f BO._bhv_coin_formation_loop && nx9)
+  || (Pos.eqb f BO._bhv_coin_formation_loop && Pos.eqb (v_s st) OW.COINF && nx9)
   || (Pos.eqb f BO._bhv_exclamation_box_loop && Pos.eqb (v_s st) OW.BOXS && Nat.leb 4 (v_i st) && nx9)
   || (Pos.eqb f LOCM && Pos.eqb (v_s st) OW.LIDS && Nat.leb 4 (v_i st) && nx9).
 Definition edge_b (st st' : vst) : bool :=
@@ -86,6 +87,12 @@ Proof. intros st w op H E. unfold op_of. rewrite H. exact E. Qed.
 
 (* conversion must not unfold the state table *)
 Local Opaque vm_tab TerCtrCensus.ter_states.
+
+Lemma ld_vp : forall m b v, Mem.load Mint32 m b 0 = Some v -> Mem.valid_pointer m b 0 = true.
+Proof.
+  intros m b v L. apply Mem.valid_pointer_nonempty_perm. apply (Mem.perm_implies m b 0 Cur Readable); [ | constructor ].
+  apply (proj1 (Mem.load_valid_access _ _ _ _ _ L)). cbn [size_chunk]. lia.
+Qed.
 
 (* the globals the loop's writers may touch *)
 Definition EX : list ident := area._gPlayerSpawnInfos :: wmotr_level_data._wmotr_seg7_macro_objs :: BS._gCurBhvCommand :: LW.skipl ++ LW.vmg.
@@ -232,9 +239,9 @@ Section ROW.
   Definition Cd (m : mem) : Prop := exists a, a0 <= a <= a0 + bud /\ Mem.load Mint32 m bsa 0 = Some (Vint (Int.repr a)).
   Notation cur := (BV.cur go Ob oc).
   Definition I (st : vst) (m : mem) : Prop :=
-    if op_of st =? 9 then cur m /\ OW.scr_ok G m /\ OW.cmdtab_ok G m /\ Cd m /\ gvs m
+    if op_of st =? 9 then cur m /\ OW.scr_ok G m /\ OW.cmdtab_ok G m /\ (Cd m /\ CO s0 m) /\ gvs m
     else F m /\ (v_i st = 0%nat -> BG m) /\ ((4 <= v_i st)%nat -> CO (v_s st) m).
-  Definition Ix (st : vst) (m : mem) : Prop := cur m /\ Cd m /\ gvs m.
+  Definition Ix (st : vst) (m : mem) : Prop := cur m /\ (Cd m /\ CO s0 m) /\ gvs m.
   Definition Qs (st : vst) : Prop := v_s st = s0.
 
   Lemma bud_pos : 0 <= bud.
@@ -291,8 +298,10 @@ Section ROW.
   Qed.
   Lemma CO_eq : forall s m m', Mem.load Mint32 m' Ob (oc + 536) = Mem.load Mint32 m Ob (oc + 536) -> CO s m -> CO s m'.
   Proof. intros s m m' E (C1 & C2). unfold CO, CO1. rewrite E. exact (conj C1 C2). Qed.
+  Lemma CO_qg : forall s m m', gvs m -> QU m m' -> CO s m -> CO s m'.
+  Proof. intros s m m' H U. apply CO_eq. apply (q_slot m m' Mint32 536 H U); unfold W; cbn [size_chunk]; intros; lia. Qed.
   Lemma CO_q : forall s m m', F m -> QU m m' -> CO s m -> CO s m'.
-  Proof. intros s m m' H U. apply CO_eq. apply (q_slot m m' Mint32 536 (f_gv m H) U); unfold W; cbn [size_chunk]; intros; lia. Qed.
+  Proof. intros s m m' H. exact (CO_qg s m m' (f_gv m H)). Qed.
   Lemma Cd_eq : forall m m', Mem.load Mint32 m' bsa 0 = Mem.load Mint32 m bsa 0 -> Cd m -> Cd m'.
   Proof. intros m m' E (a & R & L). exists a. rewrite E. exact (conj R L). Qed.
   Lemma Cd_q : forall m m', gvs m -> QU m m' -> Cd m -> Cd m'.
@@ -302,14 +311,14 @@ Section ROW.
   Lemma I_q : forall st m m', I st m -> QU m m' -> I st m'.
   Proof.
     intros st m m' H U. unfold I in *. destruct (op_of st =? 9).
-    - destruct H as (C & S & T & D & GV). pose proof (q_gs m m' GV U) as GSm.
+    - destruct H as (C & S & T & (D & CC) & GV). pose proof (q_gs m m' GV U) as GSm.
       exact (conj (cur_gs m m' GSm C) (conj (gs_scr m m' GSm S) (conj (gs_tab m m' GSm T)
-        (conj (Cd_q m m' GV U D) (gvs_nb m m' GV (Mem.unchanged_on_nextblock _ _ _ U)))))).
+        (conj (conj (Cd_q m m' GV U D) (CO_qg _ m m' GV U CC)) (gvs_nb m m' GV (Mem.unchanged_on_nextblock _ _ _ U)))))).
     - destruct H as (HF & B & C). exact (conj (F_q m m' HF U) (conj (fun E => BG_q m m' HF U (B E)) (fun E => CO_q _ m m' HF U (C E)))).
   Qed.
   Lemma Ix_q : forall st m m', Ix st m -> QU m m' -> Ix st m'.
   Proof.
-    intros st m m' (C & D & GV) U. exact (conj (cur_gs m m' (q_gs m m' GV U) C) (conj (Cd_q m m' GV U D) (gvs_nb m m' GV (Mem.unchanged_on_nextblock _ _ _ U)))).
+    intros st m m' (C & (D & CC) & GV) U. exact (conj (cur_gs m m' (q_gs m m' GV U) C) (conj (conj (Cd_q m m' GV U D) (CO_qg _ m m' GV U CC)) (gvs_nb m m' GV (Mem.unchanged_on_nextblock _ _ _ U)))).
   Qed.
   Lemma pfr_q : forall m m', BV.PfrN lp Ob oc bcc m m' -> QU m m'.
   Proof.
@@ -432,8 +441,8 @@ Section ROW.
     destruct (B E0) as ((id0 & Hid0 & b & Hb & L) & B3).
     destruct (OW.bhv_ids_ok id0 Hid0) as (Hs & n & Hn).
     destruct (f_scr m HF id0 b 0%nat _ Hb Hs Hn) as (v & Lv & _).
-    destruct (HX BV.hd_begin m st w t m' vr b Ptrofs.zero Hst HV (f_cur m HF) Hw Ho L (ObjStep.ld_vp m b v Lv)) as (l & st' & Hl & Hin & HV' & _ & -> & U); [ | exact Hev | ].
-    - intros id3 H3. destruct (B3 id3 H3) as (b3 & v3 & Hb3 & L3). exists b3. split; [ exact Hb3 | split; [ | exact (ObjStep.ld_vp m b3 v3 L3) ] ].
+    destruct (HX BV.hd_begin m st w t m' vr b Ptrofs.zero Hst HV (f_cur m HF) Hw Ho L (ld_vp m b v Lv)) as (l & st' & Hl & Hin & HV' & _ & -> & U); [ | exact Hev | ].
+    - intros id3 H3. destruct (B3 id3 H3) as (b3 & v3 & Hb3 & L3). exists b3. split; [ exact Hb3 | split; [ | exact (ld_vp m b3 v3 L3) ] ].
       intros ->. apply (OW.bhv_ids_n3 id0 id3 Hid0 H3). eapply Genv.genv_vars_inj; eassumption.
     - refine (fin st l st' m m' w 0 Hst HQ Hl Hin Hw Ho _ _ _ HI HV' (pfr_q m m' U)); discriminate.
   Qed.
@@ -593,13 +602,18 @@ Section ROW.
     intros m m' GV R z Z1 Z2. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ R (GV _ _ Sob)). intros i Hi. cbn [size_chunk] in Hi. right.
     split; [ split; [ reflexivity | exists (460, 500); split; [ do 4 right; left; reflexivity | cbn [fst snd]; lia ] ] | lia ].
   Qed.
-  (* a last native: the counter within dyn, everything else END_LOOP reads as before *)
-  Lemma last_ok : forall m m' st, F m -> In st vm_tab -> V m st -> CB.NR lp P bna bsa bdp Ob oc k nb0 m m' -> Cd m' ->
-    (cur m' /\ OW.scr_ok G m' /\ OW.cmdtab_ok G m' /\ Cd m' /\ gvs m') /\ V m' st.
+  Lemma co_nr : forall s m m', gvs m -> CB.NR lp P bna bsa bdp Ob oc k nb0 m m' -> CO s m -> CO s m'.
   Proof.
-    intros m m' st H Hst HV R D. pose proof (f_gv m H) as GV. pose proof (nr_gs m m' GV R) as GSm. split.
+    intros s m m' GV R. apply CO_eq. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ R (GV _ _ Sob)). intros i Hi. cbn [size_chunk] in Hi. right.
+    split; [ split; [ reflexivity | exists (536, 540); split; [ vm_compute; tauto | cbn [fst snd]; lia ] ] | lia ].
+  Qed.
+  (* a last native: the counter within dyn, everything else END_LOOP reads as before *)
+  Lemma last_ok : forall m m' st, F m -> In st vm_tab -> V m st -> CB.NR lp P bna bsa bdp Ob oc k nb0 m m' -> CO s0 m -> Cd m' ->
+    (cur m' /\ OW.scr_ok G m' /\ OW.cmdtab_ok G m' /\ (Cd m' /\ CO s0 m') /\ gvs m') /\ V m' st.
+  Proof.
+    intros m m' st H Hst HV R C0 D. pose proof (f_gv m H) as GV. pose proof (nr_gs m m' GV R) as GSm. split.
     - exact (conj (cur_gs m m' GSm (f_cur m H)) (conj (gs_scr m m' GSm (f_scr m H)) (conj (gs_tab m m' GSm (f_tab m H))
-        (conj D (gvs_nb m m' GV (Mem.unchanged_on_nextblock _ _ _ R)))))).
+        (conj (conj D (co_nr s0 m m' GV R C0)) (gvs_nb m m' GV (Mem.unchanged_on_nextblock _ _ _ R)))))).
     - exact (V_keep m m' st Hst GV (bcc_nr m m' GV R) (vm_nr m m' GV R) HV).
   Qed.
   Lemma quiet_in : forall f, mem_i f quiet = true -> In f LB.ter_nat.
@@ -636,7 +650,7 @@ Section ROW.
         intros z Z1 Z2. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ R (GV _ _ Sob)). intros i Hi. cbn [size_chunk] in Hi. right.
         split; [ reflexivity | exists (460, 500); split; [ do 4 right; left; reflexivity | cbn [fst snd]; lia ] ].
     - (* the coin formation's loop *)
-      apply andb_prop in B as [B1 B2]. apply Pos.eqb_eq in B1. subst fid.
+      apply andb_prop in B as [B B2]. apply andb_prop in B as [B1 Bc]. apply Pos.eqb_eq in B1, Bc. subst fid.
       assert (Efd : fd = Internal BO.f_bhv_coin_formation_loop) by (refine (LW.is_fn lp H12 9 _ _ _ _ _ Hs Hff); vm_compute; reflexivity).
       rewrite Efd in Hev. unfold I. rewrite B2.
       pose proof (OI LB.coinf_loop_ld m t m1 vres LI (f_sp m HF) Hev) as Ld.
@@ -647,7 +661,7 @@ Section ROW.
         rewrite (Mem.nextblock_store _ _ _ _ _ _ S). apply Ple_refl. }
       split.
       + exact (conj (cur_gs m m1 GSm (f_cur m HF)) (conj (gs_scr m m1 GSm (f_scr m HF)) (conj (gs_tab m m1 GSm (f_tab m HF))
-          (conj (Cd_eq m m1 (Ld _ _ Mint32 0 Ssa eq_refl) (f_cd m HF)) (gvs_nb m m1 GV Nx))))).
+          (conj (conj (Cd_eq m m1 (Ld _ _ Mint32 0 Ssa eq_refl) (f_cd m HF)) (CO_coin s0 m1 (eq_trans (eq_sym HQ) Bc))) (gvs_nb m m1 GV Nx))))).
       + refine (V_keep m m1 st Hst GV (Ld _ _ Mint32 0 Sbc eq_refl) _ HV). intros z Z1 Z2.
         transitivity (Mem.load Mint32 m2 Ob z).
         * destruct D as [-> | (ch & b & z0 & i & S & Tg)]; [ reflexivity | ]. apply (Mem.load_store_other _ _ _ _ _ _ S). left. intros <-.
@@ -662,7 +676,7 @@ Section ROW.
       rewrite Efd in Hev. unfold I. rewrite B2.
       destruct (CB.box_loop_ctr lp H12 Hsq P no so bnp bsp bna bsa bdp go Snp Ssp Sna Ssa Sdp Sgo gl_P Ob oc Sob hoo la fl bpg gol k Sla Sfl Sbp Sgl eq_refl Hk nb0 nbg tb Stb
         A m t m1 vres a0 (f_k m HF) (conj GV (conj (f_half m HF) (conj (f_box m HF) (proj1 (C B4) B3)))) LI Hev) as ((_ & R) & a' & Ra & La).
-      apply (last_ok m m1 st HF Hst HV R). exists a'. split; [ | exact La ]. rewrite (f_ts m HF) in Ra. unfold bud. rewrite <- HQ, B3, Pos.eqb_refl. exact Ra.
+      apply (last_ok m m1 st HF Hst HV R); [ rewrite <- HQ; exact (C B4) | ]. exists a'. split; [ | exact La ]. rewrite (f_ts m HF) in Ra. unfold bud. rewrite <- HQ, B3, Pos.eqb_refl. exact Ra.
     - (* the lid's load *)
       apply andb_prop in B as [B B2]. apply andb_prop in B as [B B4]. apply andb_prop in B as [B1 B3].
       apply Pos.eqb_eq in B1, B3. apply Nat.leb_le in B4. subst fid.
@@ -674,7 +688,7 @@ Section ROW.
       { refine (CB.X3_nr lp P bnp bsp bna bsa bdp go Snp Ssp Sna Ssa Sdp Sgo gl_P Ob oc Sob hoo k eq_refl Hk nb0 m m1 _).
         split; [ exact (proj1 R0) | ]. refine (Mem.unchanged_on_implies _ _ _ _ (proj2 R0) _). intros b z (Vb & Nf) _.
         split; [ exact Vb | intros Q0; exact (Nf (or_intror Q0)) ]. }
-      apply (last_ok m m1 st HF Hst HV R). exists a'. split; [ | exact La ]. rewrite (f_ts m HF) in Ra. unfold bud. rewrite <- HQ, B3.
+      apply (last_ok m m1 st HF Hst HV R); [ rewrite <- HQ; exact (C B4) | ]. exists a'. split; [ | exact La ]. rewrite (f_ts m HF) in Ra. unfold bud. rewrite <- HQ, B3.
       rewrite (proj2 (Pos.eqb_neq _ _) (fun E => proj1 sc_ne (eq_sym E))), Pos.eqb_refl. exact Ra.
   Qed.
 
@@ -695,7 +709,7 @@ Section ROW.
     intros st m H. unfold I in H. destruct (op_of st =? 9); [ destruct H as (C & _ & _ & _ & GV); exact (conj C GV) | exact (conj (f_cur m (proj1 H)) (f_gv m (proj1 H))) ].
   Qed.
   Theorem cou_ctr : forall m t m' vr st, In st vm_tab -> Qs st -> BV.Vo lp Ob oc m st -> I st m ->
-    eval_funcall function_entry2 G m (Internal BS.f_cur_obj_update) [] t m' vr -> Cd m'.
+    eval_funcall function_entry2 G m (Internal BS.f_cur_obj_update) [] t m' vr -> Cd m' /\ CO s0 m'.
   Proof.
     intros m t m' vr st Hst HQ HV HI H. destruct BV.cou_nofv as (N1 & N2 & N3).
     inv H.
@@ -738,12 +752,15 @@ Section ROW.
       [ | exfalso; exact (Xn (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ Y5 eq_refl)) ].
     apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _ Y5 (BV.cou_ag bF)) in N3.
     destruct (HX BV.copyout _ _ _ _ _ _ st3 N3 (proj1 I3) V3 Hst3) as (_ & _ & U4).
-    destruct (Ix_q st3 _ _ I3 (pfr_q _ _ U4)) as (C4 & D4 & GV4).
+    destruct (Ix_q st3 _ _ I3 (pfr_q _ _ U4)) as (C4 & (D4 & CO4) & GV4).
     pose proof (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _ Y6 (BV.cou_ag bF) PostWalk.post_nofv) as Y7.
-    pose proof (CtrCou.post_quiet lp H12 Hsq Ob go Sob Sgo k Hk bcc Sbc _ _ _ _ _ _ C4 (GV4 _ _ Sob) Y7 Mint32 _ bsa 0 Ssa (GV4 _ _ Ssa) eq_refl) as L5.
+    destruct (CtrCou.post_quiet lp H12 Hsq Ob go Sob Sgo k Hk bcc Sbc _ _ _ _ _ _ C4 (GV4 _ _ Sob) Y7) as (L5 & L6).
+    specialize (L5 Mint32 _ bsa 0 Ssa (GV4 _ _ Ssa) eq_refl).
     match goal with Hf : Mem.free_list ?M _ = Some ?R |- _ =>
       change (Mem.free_list M [(bF, 0, 4)] = Some R) in Hf; cbn [Mem.free_list] in Hf;
       destruct (Mem.free M bF 0 4) as [M5 |] eqn:F1; [ injection Hf as <- | discriminate Hf ] end.
-    refine (Cd_eq _ _ (eq_trans (Mem.load_free _ _ _ _ _ F1 _ _ _ _) L5) D4). left. intros <-. exact (HnF (proj2 (I_x st m HI) _ _ Ssa)).
+    split.
+    - refine (Cd_eq _ _ (eq_trans (Mem.load_free _ _ _ _ _ F1 _ _ _ _) L5) D4). left. intros <-. exact (HnF (proj2 (I_x st m HI) _ _ Ssa)).
+    - refine (CO_eq _ _ _ (eq_trans (Mem.load_free _ _ _ _ _ F1 _ _ _ _) L6) CO4). left. intros <-. exact (HnF (proj2 (I_x st m HI) _ _ Sob)).
   Qed.
 End ROW.

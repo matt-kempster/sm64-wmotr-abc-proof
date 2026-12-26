@@ -1,5 +1,5 @@
 (* ===================================================================== *)
-(* CtrSound (GOAL 2, toward ObjStep.ter_ctr_row; Unwired): SOUNDNESS of     *)
+(* CtrSound (GOAL 2, toward ObjStep.ter_ctr_row): SOUNDNESS of     *)
 (* CtrFoot's check.                                                         *)
 (*   shd_body   the vec3 leaves (their destination is spilled to a local)   *)
 (*   leaf_all   every leaf of CtrFoot.lfs                                   *)
@@ -17,7 +17,7 @@ From SM64.Proofs Require Import SymbolicLinking ActionValueFrame Taint RealFrame
 From SM64.Proofs Require MtxfBody Generic.PermWalk RetSurface FpuFloor SaveDoSaveBody MathGeomBodies.
 From SM64.Proofs.WMotRRequiresA Require BhvStep ObjFrame ObjTable SpawnNv ObjKit.
 From SM64.Proofs.WMotRRequiresA Require Import NvTab.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.SurfXf Unwired.SurfVerts Unwired.CtrFoot Unwired.CtrWalk.
+From SM64.Proofs.WMotRRequiresA Require Import SurfXf SurfVerts CtrFoot CtrWalk.
 Import ListNotations.
 Local Open Scope Z_scope.
 

@@ -155,14 +155,11 @@ Section NoAImpliesNoFlyFrame.
   (* the objects phase's rows (HeightFrame's HeightLinked12 section has the
      commentary; above: what GOAL 1 needs from each) *)
   (* 2026-11-08: the terrain rest row is PROVED (ObjStep, HeightFrame.
-     Hobj_step_rest_terrain) from two narrower rows: the keeps INV_k's
-     dispatch loop reads with the terrain ghost fact (Hobj_cou_t), and the
-     counter clause alone (Hobj_ter_ctr).  GOAL 1's statement only swapped
-     the one row for the narrower ones. *)
+     Hobj_step_rest_terrain) from a narrower row: the keeps INV_k's
+     dispatch loop reads with the terrain ghost fact (Hobj_cou_t).  The
+     counter clause is proved (CtrRow).  GOAL 1's statement only swapped the
+     one row for the narrower one. *)
   Hypothesis Hobj_cou_t : ObjStep.cou_keeps_t lp bm bc oc0 SafeB ObjLoop.ter_ls.
-  Hypothesis Hobj_ter_ctr :
-    ObjStep.ter_ctr_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_starting_at
-    /\ ObjStep.ter_ctr_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_during_time_stop.
   (* 2026-11-07: the non-terrain rest row is PROVED (ObjStep, HeightFrame.
      Hobj_step_rest_nonterrain) from this narrower row: per slot, the keeps
      cur_obj_update's dispatch loop reads at INV_k.  GOAL 1's statement only
@@ -194,7 +191,7 @@ Section NoAImpliesNoFlyFrame.
     exact (proj1 (HeightFrame.wmotr_noA_run_ok_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms
                     Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hseg_na_open Hdma_anim Hsqrtf Hsqrtf_float
                     Hcam_phi
-                    Hobj_cou_t Hobj_ter_ctr Hobj_cou_nt
+                    Hobj_cou_t Hobj_cou_nt
                     Hcam_ow_res
                     init is m Hok Hphi Hst How HA Hr)).
   Qed.

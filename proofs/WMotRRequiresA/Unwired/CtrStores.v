@@ -19,7 +19,7 @@ From Coq Require Import ZArith List Bool String.
 From compcert Require Import Coqlib Maps AST Integers Ctypes Cop Clightdefs Clight.
 From SM64.Generated Require behavior_actions object_helpers object_list_processor area math_util.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjSelf ObjFrame ObjSpawn.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.CtrFoot.
+From SM64.Proofs.WMotRRequiresA Require Import CtrFoot.
 Import ListNotations.
 Module BO := behavior_actions.
 Definition XL : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (536, 540)]%Z.

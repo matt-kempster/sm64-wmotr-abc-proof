@@ -13,7 +13,7 @@ From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require object_helpers math_util.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfFloat.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OH := object_helpers.

@@ -20,7 +20,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require object_helpers object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require WMotRLevel ObjWorld FloorList.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLists Unwired.SurfLeaves Unwired.SurfAdd Unwired.SurfFloat Unwired.SurfXf Unwired.SurfVerts Unwired.SurfTov Unwired.SurfRead Unwired.SurfObj Unwired.SurfLocm Unwired.CtrCell Unwired.CtrTov Unwired.CtrObj.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLists SurfLeaves SurfAdd SurfFloat SurfXf SurfVerts SurfTov SurfRead SurfObj SurfLocm CtrCell CtrTov CtrObj.
 Import ListNotations.
 Local Open Scope Z_scope.
 

@@ -1,13 +1,13 @@
-(* CtrClosed (GOAL 2, toward ObjStep.ter_ctr_row; Unwired): the closed node   *)
+(* CtrClosed (GOAL 2, toward ObjStep.ter_ctr_row): the closed node   *)
 (* set that CtrObj.Kc asks for is no new clause.  It is the set of nodes      *)
 (* ObjWorld.surf_obj_ok (obj_w) walks from a partition head; the slot's own   *)
-(* first word is no pointer by NodeTy.node24.                                 *)
+(* first word is no pointer by ObjWorld.node24.                                 *)
 From Coq Require Import ZArith List Lia Bool.
 From compcert Require Import Coqlib Maps AST Integers Values Memory Globalenvs Ctypes Clight.
 From SM64.Generated Require surface_load.
 From SM64.Proofs.Interp Require CMem.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld FloorList.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.CtrCell.
+From SM64.Proofs.WMotRRequiresA Require Import CtrCell.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OW := ObjWorld.

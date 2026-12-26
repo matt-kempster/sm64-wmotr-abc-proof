@@ -1,5 +1,5 @@
 (* ===================================================================== *)
-(* CtrCou (GOAL 2, toward ObjStep.ter_ctr_row; Unwired): cur_obj_update's  *)
+(* CtrCou (GOAL 2, toward ObjStep.ter_ctr_row): cur_obj_update's  *)
 (* code around the script loop leaves the counter alone.                    *)
 (*   pre_ok     COU_PRE (the distance / angle to Mario, the timer reset):   *)
 (*              LinkWalk's walk, so LInv and LRel                           *)
@@ -9,7 +9,7 @@
 (*   ter_words  the script commands the three terrain scripts reach         *)
 (*                                                                         *)
 (* Used by CtrLoop (the script loop and the whole call) and CtrRow (the     *)
-(* counter row).  Clauses still to thread: NodeTy.node24, CollPin.coll_set.  *)
+(* counter row).                                                           *)
 (* ===================================================================== *)
 From Coq Require Import ZArith List Lia Bool String.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
@@ -17,9 +17,9 @@ From compcert Require Import Coqlib Maps AST Integers Values Events Memory
 From SM64.Generated Require behavior_script object_helpers math_util object_list_processor.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame ObjSpawn.
-From SM64.Proofs.WMotRRequiresA Require BhvStep BhvVM TerCtrCensus ObjLoop PreKeep PostWalk TailRun TailPe ObjWorld.
-From SM64.Proofs.WMotRRequiresA Require Import TabDef Unwired.LinkWalk.
-From SM64.Proofs.WMotRRequiresA Require Unwired.LinkBox.
+From SM64.Proofs.WMotRRequiresA Require BhvStep BhvVM TerCtrCensus ObjLoop PreKeep PostWalk TailRun TailFoot TailPe ObjWorld.
+From SM64.Proofs.WMotRRequiresA Require Import TabDef LinkWalk.
+From SM64.Proofs.WMotRRequiresA Require LinkBox.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module BS := behavior_script.
@@ -28,6 +28,7 @@ Module LB := LinkBox.
 Module PR := PreKeep.
 Module PO := PostWalk.
 Module TR := TailRun.
+Module TF := TailFoot.
 Notation CEBS := (prog_comp_env BS.prog).
 
 (* ---------------------------------------------------------------------- *)
@@ -118,12 +119,12 @@ Section COU.
   Lemma off_un : forall H m m1, TR.UN pool (k0 * OW.OSZ) H m m1 -> OFF m m1.
   Proof. intros H m m1 U. refine (Mem.unchanged_on_implies _ _ _ _ U _). intros b z N _ (E & _). exact (N E). Qed.
 
-  Definition CK : True := I.
-  Print CK.
+  Notation NC := (fun i => ~ 536 <= i < 540).
   Theorem post_quiet : forall le m t le' m' out, Mem.load Mint32 m gB 0 = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ))) -> Mem.valid_block m pool ->
     exec_stmt function_entry2 G empty_env le m BhvStep.COU_POST t le' m' out ->
-    forall ch g b z, Genv.find_symbol G g = Some b -> Mem.valid_block m b -> mem_i g (POOL :: PO.CTRS) = false ->
-      Mem.load ch m' b z = Mem.load ch m b z.
+    (forall ch g b z, Genv.find_symbol G g = Some b -> Mem.valid_block m b -> mem_i g (POOL :: PO.CTRS) = false ->
+      Mem.load ch m' b z = Mem.load ch m b z)
+    /\ Mem.load Mint32 m' pool (k0 * OW.OSZ + 536) = Mem.load Mint32 m pool (k0 * OW.OSZ + 536).
   Proof.
     intros le m t le' m' out HC HV H. assert (HR : PO.R0 gB pool k0 m) by exact (conj HC HV).
     rewrite PO.post_shape in H.
@@ -141,6 +142,18 @@ Section COU.
     assert (U : OFF m mC).
     { eapply Mem.unchanged_on_trans; [ exact (off_un _ _ _ (proj1 C1)) | ]. eapply Mem.unchanged_on_trans; [ exact (off_un _ _ _ (proj1 C2)) | ].
       eapply Mem.unchanged_on_trans; [ exact (off_un _ _ _ UB) | exact (off_un _ _ _ (proj1 CC)) ]. }
+    assert (UC : TR.UN pool (k0 * OW.OSZ) NC m mC).
+    { eapply Mem.unchanged_on_trans; [ refine (TR.un_mono pool (k0 * OW.OSZ) PO.TH NC _ _ _ (proj1 C1)); unfold PO.TH; intros; lia | ].
+      eapply Mem.unchanged_on_trans; [ refine (TR.un_mono pool (k0 * OW.OSZ) PO.TH NC _ _ _ (proj1 C2)); unfold PO.TH; intros; lia | ].
+      eapply Mem.unchanged_on_trans; [ | refine (TR.un_mono pool (k0 * OW.OSZ) PO.LH NC _ _ _ (proj1 CC)); unfold PO.LH; intros; lia ].
+      refine (TR.un_mono pool (k0 * OW.OSZ) _ NC _ _ _ UB). intros i (_ & Hi). apply (Hi (536, 540)). cbn [In TF.XBg ObjFrame.XBn app]. tauto. }
+    split.
+    2: { transitivity (Mem.load Mint32 mC pool (k0 * OW.OSZ + 536)).
+         - destruct Ct as [-> | (id & b1 & i & Hid & S1 & St)]; [ reflexivity | ].
+           apply (Mem.load_store_other _ _ _ _ _ _ St). left. intros E.
+           assert (Q : id = POOL) by (rewrite <- E in S1; eapply Genv.genv_vars_inj; eassumption). subst id.
+           revert Hid. apply mem_i_false. vm_compute. reflexivity.
+         - apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ UC HV). intros z Hz (_ & N). apply N. cbn [size_chunk] in Hz. lia. }
     intros ch g b z Sg V E. cbn [mem_i existsb] in E. apply orb_false_iff in E as [E1 E].
     transitivity (Mem.load ch mC b z).
     - destruct Ct as [-> | (id & b1 & i & Hid & S1 & St)]; [ reflexivity | ].

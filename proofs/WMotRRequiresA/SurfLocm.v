@@ -36,7 +36,7 @@
 (*  Hsq     the accepted sqrtf floor (FpuFloor.sqrtf_spec).               *)
 (*  fns, fns2, symbols: linked12.  Gl: spool_ok (P above the globals).    *)
 (*                                                                       *)
-(* DESIGN, Hobj_ter_ctr (ObjStep.ter_ctr_row).  Its premise is Pobj and   *)
+(* DESIGN, the counter row (ObjStep.ter_ctr_row).  Its premise is Pobj and   *)
 (* vbud only: nothing bounds the node counter, so load_stage cannot be    *)
 (* used on the row as stated; it has to carry a stage fact.               *)
 (*  1. stg m := tsa m = true \/ exists n a, lst m n a /\ NN <= n <=       *)
@@ -70,7 +70,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require object_helpers object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require WMotRLevel ObjWorld FloorList.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLists Unwired.SurfLeaves Unwired.SurfAdd Unwired.SurfFloat Unwired.SurfXf Unwired.SurfVerts Unwired.SurfTov Unwired.SurfRead Unwired.SurfObj.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLists SurfLeaves SurfAdd SurfFloat SurfXf SurfVerts SurfTov SurfRead SurfObj.
 Import ListNotations.
 Local Open Scope Z_scope.
 

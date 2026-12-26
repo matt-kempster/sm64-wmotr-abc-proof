@@ -12,7 +12,7 @@ From compcert Require Import Coqlib Floats Integers Values AST Ctypes Cop Memory
 From Flocq Require Import Binary Bits Defs Raux Zaux Generic_fmt FLT Float_prop.
 From SM64.Proofs Require Import HeightInvariant.
 From SM64.Proofs.WMotRRequiresA Require Import HeightFloatSteps FloorBound PoleFloat.
-From SM64.Proofs.WMotRRequiresA Require Unwired.WpKit.
+From SM64.Proofs.WMotRRequiresA Require WpKit.
 Local Open Scope R_scope.
 Local Transparent Float32.add Float32.mul Float32.neg.
 
@@ -104,5 +104,5 @@ Proof.
   assert (R : (lo <= Int.signed i <= hi)%Z).
   { destruct V as (_ & V1 & V2). split; apply Zlt_succ_le; apply lt_IZR; unfold Z.succ; rewrite plus_IZR; lra. }
   exists (Int.signed i). split; [ | exact R ]. f_equal.
-  rewrite <- (Int.repr_signed i) at 1. apply Unwired.WpKit.sext_small. lia.
+  rewrite <- (Int.repr_signed i) at 1. apply WpKit.sext_small. lia.
 Qed.

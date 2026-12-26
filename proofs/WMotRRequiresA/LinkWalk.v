@@ -1,5 +1,5 @@
 (* ===================================================================== *)
-(* LinkWalk (GOAL 2, toward ObjStep.ter_ctr_row; Unwired): the walk for    *)
+(* LinkWalk (GOAL 2, toward ObjStep.ter_ctr_row): the walk for    *)
 (* bodies that SPAWN, carrying the object lists.                            *)
 (*   LInv       what every spawn needs: rings, free list, graph links,      *)
 (*              gObjectLists, the audio facts (an eviction), the spawned    *)

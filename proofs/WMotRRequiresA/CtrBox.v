@@ -1,5 +1,5 @@
 (* ===================================================================== *)
-(* CtrBox (GOAL 2, toward ObjStep.ter_ctr_row; Unwired): one call of the    *)
+(* CtrBox (GOAL 2, toward ObjStep.ter_ctr_row): one call of the    *)
 (* box's native moves gSurfacesAllocated by at most 12 (0 in a time stop).  *)
 (*   act2_ctr   exclamation_box_act_2: the code before its one              *)
 (*              load_object_collision_model writes only the running slot     *)
@@ -21,9 +21,9 @@ From SM64.Proofs.WMotRRequiresA Require BhvStep ObjFrame ObjTable SpawnNv ObjKit
 From SM64.Proofs.WMotRRequiresA Require Import NvTab ObjSelf.
 From SM64.Proofs.WMotRRequiresA Require Tabs FfWorld ObjAlloc ObjCreate.
 From SM64.Proofs.WMotRRequiresA Require Import TabDef.
-From SM64.Proofs.WMotRRequiresA Require Unwired.LinkWalk Unwired.LinkBox.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf Unwired.SurfVerts Unwired.SurfObj Unwired.SurfLocm
-  Unwired.CtrCell Unwired.CtrObj Unwired.CtrLocm Unwired.CtrFoot Unwired.CtrWalk Unwired.CtrSound.
+From SM64.Proofs.WMotRRequiresA Require LinkWalk LinkBox.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts SurfObj SurfLocm
+  CtrCell CtrObj CtrLocm CtrFoot CtrWalk CtrSound.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OF := ObjFrame.

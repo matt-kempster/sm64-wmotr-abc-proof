@@ -1,8 +1,8 @@
 (* ===================================================================== *)
-(* CtrLid (GOAL 2, toward ObjStep.ter_ctr_row; Unwired): the cannon lid.    *)
+(* CtrLid (GOAL 2, toward ObjStep.ter_ctr_row): the cannon lid.    *)
 (*   LSt        what the lid's load needs at the call: CtrObj.Kc, valid     *)
-(*              globals, a number at the slot's first half (NodeTy.node24), *)
-(*              the lid mesh and collisionData = it (CollPin.coll_set),     *)
+(*              globals, a number at the slot's first half (OW.node24), *)
+(*              the lid mesh and collisionData = it (OW.coll_set),     *)
 (*              and the walk invariant (LinkBox.linv_of)                    *)
 (*   lst_rel    LSt survives any walk step (LInv and LRel)                  *)
 (*   lid_nat_ctr  the lid's init and loop natives keep LSt, so the counter  *)
@@ -16,9 +16,9 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve.
 From SM64.Proofs Require FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld WMotRLevel ObjKit ObjTable.
 From SM64.Proofs.WMotRRequiresA Require Import ObjSelf.
-From SM64.Proofs.WMotRRequiresA Require Unwired.LinkWalk Unwired.LinkBox Unwired.NodeTy.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf Unwired.SurfVerts Unwired.SurfObj Unwired.SurfLocm
-  Unwired.CtrCell Unwired.CtrObj Unwired.CtrLocm Unwired.CtrBox.
+From SM64.Proofs.WMotRRequiresA Require LinkWalk LinkBox.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts SurfObj SurfLocm
+  CtrCell CtrObj CtrLocm CtrBox.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Open Scope list_scope.

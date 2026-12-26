@@ -79,7 +79,7 @@ From SM64.Proofs.WMotRRequiresA Require PoleXc PoleCasesT LsContract AudioInv.
 From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld PlatformKeep PollFlank.
 From SM64.Proofs.WMotRRequiresA Require LevelGvars LevelFlank LevelKeep PollKeep MidKeep CamRows MplatKeep ClearKeep ObjStores.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjWorld ObjLoop ObjStepSplit BhvVM UnloadKeep UnloadRows UnloadPc UnloadSi.
-From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep StepAct SpawnRow NvTab StarLink.
+From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep CtrRow StepAct SpawnRow NvTab StarLink.
 From SM64.Generated Require object_list_processor area platform_displacement.
 From SM64.Proofs Require OsDmaFloor LptBody ObjExtBodies UpdateCameraBody.
 From SM64.Proofs Require Import HeightInvariant HeightBudgetArith HeightMoveCatalog WMotRLevel
@@ -1600,15 +1600,16 @@ Section HeightLinked12.
      as the non-terrain one, with the ghost fact XT: the ring and ter_post's
      (a) / (b) / (d) from the step's start (ObjStep.ter_abd), carried across
      the loop's stores and cur_obj_update's exit (the running slot's budget
-     from its script family, ObjFamily.Qfam_id).  What remains is two
-     narrower rows: Hobj_cou_t, the keeps INV_k's dispatch loop reads with
-     that ghost fact (no Mario hole: terrain), and Hobj_ter_ctr, ter_post's
-     counter clause (c) alone -- a counter-only claim about the real update,
-     backed by TerCtrCensus.ter_ctr_value (one load per update at most). *)
+     from its script family, ObjFamily.Qfam_id).  What remains is the
+     narrower row Hobj_cou_t, the keeps INV_k's dispatch loop reads with
+     that ghost fact (no Mario hole: terrain).  ter_post's counter clause (c)
+     is PROVED since 2026-12-26 (Hobj_ter_ctr below, CtrRow: the real loader
+     walked once per update), from obj_w's node24 and coll_set. *)
   Hypothesis Hobj_cou_t : ObjStep.cou_keeps_t lp bm bc oc0 SafeB ObjLoop.ter_ls.
-  Hypothesis Hobj_ter_ctr :
+  Lemma Hobj_ter_ctr :
     ObjStep.ter_ctr_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_starting_at
     /\ ObjStep.ter_ctr_row (lp_ge lp) bm Pobjl object_list_processor.f_update_objects_during_time_stop.
+  Proof. exact (CtrRow.hobj_ter_ctr lp H12 Hsqrtf bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0). Qed.
   (* 2026-11-07 (ObjStep): the non-terrain rest row is PROVED from the real
      loop body (ObjStep.rest_sa / rest_ts): the gCurrentObject store, the
      gfx-flag stores, and cur_obj_update through BhvStep.cou_real at INV_k

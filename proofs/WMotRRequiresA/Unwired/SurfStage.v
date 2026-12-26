@@ -11,7 +11,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require surface_collision.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld FloorList ClearRun.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLists Unwired.SurfLeaves Unwired.SurfAdd Unwired.SurfXf Unwired.SurfObj.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLists SurfLeaves SurfAdd SurfXf SurfObj.
 Import ListNotations.
 Local Open Scope Z_scope.
 
