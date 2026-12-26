@@ -1360,7 +1360,7 @@ Proof.
     assert (SX' : SX m').
     { apply (sx_fr _ m6 m') with (2 := FF); [ | exact (ST6 SX3) ]. intros b z ->. split.
       - intros E. destruct Kk as (A9 & a9 & [_ _ _ _ _ VPB _ _]). exact (HnF (eq_ind _ (Mem.valid_block m0) VPB _ (eq_sym E))).
-      - intros g _ S. exact (NF _ _ S eq_refl). }
+      - intros g9 _ S9. exact (NF _ _ S9 eq_refl). }
     eexists. split; [ exact L' | split; [ | split; [ reflexivity | split; [ reflexivity | split; [ exact G2 | split; [ exact (conj eq_refl KT) | ] ] ] ] ] ].
     - apply (view_put_g lp pool la gmo Hp Hl Hmo PB Gl Noff k0 k m0 m' rs v _ V0); [ exact KA' | exact RN | exact Nk | | | exact L' | exact Rv ].
       + rewrite <- R9. exact (ObjLoop.rings_nth _ _ _ _ RF 9 ltac:(unfold NLIST; lia)).
@@ -1462,7 +1462,7 @@ Proof.
   - exists pool, la, lk, bk. rewrite !RK. repeat (split; [ assumption | ]). split; intros j Ij.
     + destruct (Z.eq_dec j k0) as [-> | N]; [ exact (upd_place t m' vr H LD (HL k0 Ik)) | ].
       destruct (IN _ _ _ RL Ij) as (B1 & B2 & _). exact (home_lid k m0 m' j K B1 B2 N (HL j Ij)).
-    + destruct (IN _ _ _ RB Ij) as (B1 & B2 & B3). refine (home_box k m0 m' j K B1 B2 _ (HB j Ij)).
-      intros ->. pose proof (runs_inj _ _ _ _ RL0 B3) as E. discriminate E.
+    + destruct (IN _ _ _ RB Ij) as (B1 & B2 & BR3). refine (home_box k m0 m' j K B1 B2 _ (HB j Ij)).
+      intros ->. pose proof (runs_inj _ _ _ _ RL0 BR3) as E. discriminate E.
 Qed.
 End UPD.

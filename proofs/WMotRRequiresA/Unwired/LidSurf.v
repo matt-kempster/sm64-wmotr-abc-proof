@@ -171,8 +171,8 @@ Proof.
   split; [ exact (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr) | split ].
   - intros (A & B). split.
     + intros s O. apply (T (fun m0 s => True -> ds_at m0 aside s)); [ intros i KE; exact (slot_ds (fun _ => True) aside m m' i KE) | intros s0 O0 _; exact (A s0 O0) | exact O | exact I ].
-    + apply (T fat_at); [ intros i KE; exact (slot_fat m m' i KE) | exact B ].
-  - intros pool k. apply (T (fun m0 s => sobj m0 s = Some (OW.slot_v pool k) -> ds_at m0 outb s)).
+    + exact (T fat_at (fun i KE => slot_fat m m' i KE) B).
+  - intros pool k. refine (T (fun m0 s => sobj m0 s = Some (OW.slot_v pool k) -> ds_at m0 outb s) _).
     intros i KE. exact (slot_ds (fun v => v = Some (OW.slot_v pool k)) outb m m' i KE).
 Qed.
 End G.
