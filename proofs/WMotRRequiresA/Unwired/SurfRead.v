@@ -2,12 +2,14 @@
 (* SurfRead (GOAL 2): read_surface_data, from its generated body          *)
 (* (2026-12-25).  Either it returns NULL and changes nothing (a           *)
 (* degenerate triangle), or it takes surface slot a, raises the counter,  *)
-(* and leaves the three vertices it read in the slot.                     *)
+(* and leaves in the slot the three vertices it read and a normal whose   *)
+(* y is +-0 when the triangle is a line seen from above.                  *)
 (* ===================================================================== *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLists Unwired.SurfLeaves Unwired.SurfAdd Unwired.SurfFloat Unwired.SurfXf Unwired.SurfVerts Unwired.SurfTov.
+From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLists Unwired.SurfLeaves Unwired.SurfAdd Unwired.SurfFloat Unwired.SurfXf Unwired.SurfVerts Unwired.SurfTov Unwired.SurfNy.
+From SM64.Proofs.WMotRRequiresA Require Import FpuValue.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -27,6 +29,17 @@ Lemma wp_set_any : forall ge e x a (Q : post) L m, (forall v, Q Out_normal (up x
 Proof. intros ge e x a Q L m H le t le' m' out A X. inv X. eexists. split; [ eapply agree_up; exact A | apply H ]. Qed.
 Ltac sany := apply wp_set_any; intro; evs.
 
+Lemma cross_22 : forall K a b c d, 0 <= K <= 1000 -> - K <= a <= K -> - K <= b <= K -> - K <= c <= K -> - K <= d <= K -> B22 (a * b - c * d).
+Proof.
+  intros K a b c d HK A B C D. unfold B22.
+  assert (P : forall x y, - K <= x <= K -> - K <= y <= K -> Z.abs (x * y) <= 1000 * 1000).
+  { intros x y X Y. rewrite Z.abs_mul. apply Z.mul_le_mono_nonneg; lia. }
+  pose proof (P a b A B). pose proof (P c d C D). lia.
+Qed.
+(* an integer normal component, as a float *)
+Ltac norm n := stp; rewrite ?sub_repr, ?mul_repr, ?sub_repr; fop;
+  match goal with |- context [Float32.of_int (Int.repr ?z)] => change (Float32.of_int (Int.repr z)) with (si z); set (n := z) end.
+
 Section R.
 Variable ge : genv.
 Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
@@ -41,9 +54,14 @@ Hypothesis Gl : forall x b, Genv.find_symbol ge x = Some b -> b <> P.
 Hypothesis Fas : is_fn ge SL._alloc_surface SL.f_alloc_surface.
 (* sqrtf changes no memory (docs/TRUST.md 3.5) *)
 Hypothesis Hsq : forall va m v m', calls ge SL._sqrtf va m v m' -> m' = m.
+(* and returns the rounded root: FpuValue.sqrtf_value (SurfNy.sqrtf_must) *)
+Hypothesis Hsv : forall x m v m', sqrt_in x = true -> calls ge SL._sqrtf [Vsingle x] m v m' -> v = Vsingle (Float32.sqrt x).
 
 Definition Wrd (a : Z) : wr := fun ch b z v => (b = bsa /\ ch = Mint32 /\ z = 0 /\ exists i, v = Vint i) \/ in_srf P so a ch b z v.
 Definition near (c : Z -> Z) (j z : Z) : Prop := c j - 224 * c 3 <= z <= c j + 1 + 224 * c 3.
+(* a stored normal y is +-0 if the triangle is a line seen from above *)
+Definition flat0 (x1 z1 x2 z2 x3 z3 : Z) (ny : float32) : Prop :=
+  (z2 - z1) * (x3 - x2) - (x2 - x1) * (z3 - z2) = 0 -> Float32.cmp Ceq ny (Float32.of_bits (Int.repr 0)) = true.
 (* the x and z coordinates in slot a *)
 Definition sverts (m : mem) (a : Z) (c : Z -> Z) : Prop := exists x1 x2 x3 z1 z2 z3,
   Mem.load Mint16signed m P (S0 + 48 * a + 10) = Some (Vint (Int.repr x1)) /\
@@ -52,7 +70,8 @@ Definition sverts (m : mem) (a : Z) (c : Z -> Z) : Prop := exists x1 x2 x3 z1 z2
   Mem.load Mint16signed m P (S0 + 48 * a + 14) = Some (Vint (Int.repr z1)) /\
   Mem.load Mint16signed m P (S0 + 48 * a + 20) = Some (Vint (Int.repr z2)) /\
   Mem.load Mint16signed m P (S0 + 48 * a + 26) = Some (Vint (Int.repr z3)) /\
-  near c 0 x1 /\ near c 0 x2 /\ near c 0 x3 /\ near c 2 z1 /\ near c 2 z2 /\ near c 2 z3.
+  near c 0 x1 /\ near c 0 x2 /\ near c 0 x3 /\ near c 2 z1 /\ near c 2 z2 /\ near c 2 z3 /\
+  exists ny, Mem.load Mfloat32 m P (S0 + 48 * a + 32) = Some (Vsingle ny) /\ flat0 x1 z1 x2 z2 x3 z3 ny.
 
 Theorem read_run : forall m t m' vr V C B d k1 k2 k3 nv c a, 0 <= a < OW.SP_CAP -> 0 <= nv <= 200 ->
   (forall j, 0 <= j < 3 -> -20000 <= c j <= 20000) -> 1 <= c 3 <= 2 -> 0 <= d -> d + 6 <= 4294967295 ->
@@ -77,20 +96,34 @@ Proof.
   Ltac gr := repeat first [ stp | lds | rewrite padd_repr; repeat (rewrite Int.signed_repr by num) | rewrite mul_repr; sx ].
   do 3 (stp; stp; stp; lds; stp; stp; rewrite ?padd_repr; repeat (rewrite Int.signed_repr by num); lds; stp; rewrite mul_repr; sx).
   do 9 (stp; stp; rewrite ?padd_repr; repeat (rewrite Int.signed_repr by num); lds).
-  stp. sany. stp. sany. stp. sany. stp. stp. stp. anyv. intros vq m2 EV. apply Hsq in EV. subst m2.
+  stp. norm na. stp. norm nb. stp. norm nc.
+  assert (Ba : B22 na) by (unfold na; apply (cross_22 897); lia). assert (Bb : B22 nb) by (unfold nb; apply (cross_22 897); lia).
+  assert (Bc : B22 nc) by (unfold nc; apply (cross_22 897); lia).
+  stp. stp. stp. repeat fop. fold (sumsq na nb nc). intros vq m2 EV.
+  pose proof (Hsv _ _ _ _ (sq_arg na nb nc Ba Bb Bc) EV) as ->. apply Hsq in EV. subst m2.
   stp. stp. stp.
   (* the least and greatest y are not tracked *)
   set (KR := [(SL._x1, Vint (Int.repr x1)); (SL._y1, Vint (Int.repr y1)); (SL._z1, Vint (Int.repr z1)); (SL._x2, Vint (Int.repr x2)); (SL._y2, Vint (Int.repr y2));
-    (SL._z2, Vint (Int.repr z2)); (SL._x3, Vint (Int.repr x3)); (SL._y3, Vint (Int.repr y3)); (SL._z3, Vint (Int.repr z3))]).
+    (SL._z2, Vint (Int.repr z2)); (SL._x3, Vint (Int.repr x3)); (SL._y3, Vint (Int.repr y3)); (SL._z3, Vint (Int.repr z3));
+    (SL._ny, Vsingle (si nb)); (SL._mag, Vsingle (Float32.sqrt (sumsq na nb nc)))]).
   clear X1 X2 X3 Y1 Y2 Y3 Z1 Z2 Z3 L1 L2 L3 LC.
   Ltac ymid KR m := apply wp_mid with (R := fun o L mm => o = Out_normal /\ mm = m /\ lsub KR L);
     [ stp; anyv; lazymatch goal with |- if ?c then _ else _ => destruct c | _ => apply cond_any end; stp; (split; [ reflexivity | split; [ reflexivity | unfold KR; known ] ])
     | let o := fresh "o" in let L := fresh "L" in let mm := fresh "mm" in let Sb := fresh "Sb" in
       intros o L mm (-> & -> & Sb); apply (wp_weak _ _ _ _ _ _ _ Sb); clear Sb L; unfold KR ].
   ymid KR m. ymid KR m. stp. stp. ymid KR m. ymid KR m.
-  stp. stp. anyv. apply cond_any; stp.
+  stp. stp. intros vb Eb.
+  change (Some (Val.of_bool (Float.cmp Clt (Float.of_single (Float32.sqrt (sumsq na nb nc))) dtiny)) = Some vb) in Eb. injection Eb as <-.
+  destruct (Float.cmp Clt (Float.of_single (Float32.sqrt (sumsq na nb nc))) dtiny) eqn:CB;
+    [ change (Val.of_bool true) with (Vint Int.one) | change (Val.of_bool false) with (Vint Int.zero) ]; evs; stp.
   { unfold Post; evs. left. split; reflexivity. }
-  stp. sany. stp. sany. stp. sany. stp. sany. stp. stp. stp.
+  stp. stp. intros v1 E1. change (Some (Vfloat (Float.div done (Float.of_single (Float32.sqrt (sumsq na nb nc))))) = Some v1) in E1. injection E1 as <-. evs.
+  intros v1 E1. change (Some (Vsingle (recip (Float32.sqrt (sumsq na nb nc)))) = Some v1) in E1. injection E1 as <-. evs.
+  stp. sany. stp. stp. fop.
+  assert (NF : flat0 x1 z1 x2 z2 x3 z3 (Float32.mul (si nb) (recip (Float32.sqrt (sumsq na nb nc))))).
+  { unfold flat0. intros E. change (nb = 0) in E. revert CB. rewrite E. exact (ny_flat na nc Ba Bc). }
+  revert NF. generalize (Float32.mul (si nb) (recip (Float32.sqrt (sumsq na nb nc)))) as nyf. intros nyf NF.
+  stp. sany. stp. stp. stp.
   callee Fas m2 EV. apply (alloc_surface_run ge Hcenv P no so LY bsp bsa Ssp Ssa m _ m2 _ a Ha Lsp Lsa) in EV as (-> & m1 & Q1 & Ch & _).
   pose proof (Gl _ _ Ssa) as Nsa.
   assert (Lsa2 : Mem.load Mint32 m2 bsa 0 = Some (Vint (Int.repr (a + 1)))).
@@ -101,13 +134,13 @@ Proof.
     left. repeat (split; [ reflexivity | ]). eexists; reflexivity. }
   unfold sverts, near in Post. unfold Wrd, in_srf in *.
   assert (Hw : 0 <= S0 + 48 * a /\ S0 + 48 * a + 48 <= 4294967295) by lia.
-  subst Post. clear Q1 Ch m1 Lsp Lsa. clear - Hcenv Nsa Hw Lsa2 Ch2 Hr C0 C1 C2 Rx1 Rx2 Rx3 Ry1 Ry2 Ry3 Rz1 Rz2 Rz3.
+  subst Post. clear Q1 Ch m1 Lsp Lsa. clear - Hcenv Nsa Hw Lsa2 Ch2 Hr C0 C1 C2 Rx1 Rx2 Rx3 Ry1 Ry2 Ry3 Rz1 Rz2 Rz3 NF.
   revert Hw Ch2 Lsa2. generalize (S0 + 48 * a) as w. generalize (Vint (Int.repr (a + 1))) as sa1. intros sa1 w Hw Ch2 Lsa2.
   Ltac gw := repeat first [ stp | rewrite padd_repr; repeat (rewrite Int.signed_repr by num) | (split; [ reflexivity | ]); evs ].
-  do 9 (gw; stoh). do 6 (gw; anyv; stou). gw.
+  do 9 (gw; stoh). gw; anyv; stou. gw; fop; stof. do 4 (gw; anyv; stou). gw.
   right. split; [ reflexivity | split; [ assumption | split ] ].
   - repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end. eapply chain_app; [ exact Ch2 | ].
     repeat (eapply ch_cons; [ | eassumption | ]); [ .. | apply ch_nil ]; (right; split; [ reflexivity | cbn [size_chunk]; lia ]).
-  - exists x1, x2, x3, z1, z2, z3. repeat (split; [ first [ kept | assumption ] | ]). assumption.
+  - exists x1, x2, x3, z1, z2, z3. repeat (split; [ first [ kept | assumption ] | ]). exists nyf. split; [ kept | exact NF ].
 Qed.
 End R.
