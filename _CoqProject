@@ -576,6 +576,7 @@ proofs/WMotRRequiresA/Unwired/BuddyNear.v
 proofs/WMotRRequiresA/Unwired/HoldMoreStart.v
 proofs/WMotRRequiresA/Unwired/WallStay.v
 proofs/WMotRRequiresA/Unwired/SpawnStay.v
+proofs/WMotRRequiresA/Unwired/FloorTop.v
 proofs/WMotRRequiresA/Unwired/BuddyGeo.v
 proofs/WMotRRequiresA/Unwired/BuddyGeoStart.v
 proofs/WMotRRequiresA/Unwired/BuddyWall.v
