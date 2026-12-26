@@ -197,9 +197,9 @@ Qed.
 (* a box's cells beside its place *)
 Definition PRb (d : Z) : Prop := 140 <= d < 144 \/ 164 <= d < 168 \/ 176 <= d < 180 \/ 184 <= d < 188 \/ 228 <= d < 232 \/ 360 <= d < 364.
 Lemma cl_kd : forall D m m' a lo hi, KDg D m m' -> (forall d, a <= d < a + 4 -> D d) -> LP.cl m pool (oo + a) lo hi -> LP.cl m' pool (oo + a) lo hi.
-Proof. intros D m m' a lo hi K H (f & L & B). exists f. split; [ | exact B ]. exact (K _ _ _ H L). Qed.
+Proof. intros D m m' a lo hi K H (f & L & B). exists f. split; [ exact (K Mfloat32 a _ H L) | exact B ]. Qed.
 Lemma bst_kd : forall D m m', KDg D m m' -> (forall d, 140 <= d < 144 -> D d) -> LP.bstill m pool oo -> LP.bstill m' pool oo.
-Proof. intros D m m' K H (f & L & B). exists f. split; [ exact (K _ _ _ H L) | exact B ]. Qed.
+Proof. intros D m m' K H (f & L & B). exists f. split; [ exact (K Mint32 140 _ H L) | exact B ]. Qed.
 Lemma bxs_kd : forall D m m' y l, KDg D m m' -> (forall d, PRb d -> D d) -> LP.boxs m pool oo y l -> LP.boxs m' pool oo y l.
 Proof.
   intros D m m' y l K H [A1 A2 A3 A4 A5 A6 A7 A8 A9]. unfold PRb in H.

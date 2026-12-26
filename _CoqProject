@@ -550,6 +550,7 @@ proofs/WMotRRequiresA/Unwired/SurfSqrt.v
 proofs/WMotRRequiresA/Unwired/LidUpd.v
 proofs/WMotRRequiresA/Unwired/BoxTab.v
 proofs/WMotRRequiresA/Unwired/BoxUpd.v
+proofs/WMotRRequiresA/Unwired/BoxAct2.v
 proofs/WMotRRequiresA/Unwired/LidFloor.v
 proofs/WMotRRequiresA/Unwired/LidUnl.v
 proofs/WMotRRequiresA/Unwired/LidSurf.v
