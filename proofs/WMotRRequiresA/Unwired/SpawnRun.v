@@ -193,6 +193,37 @@ Proof using All.
   { eapply fr_keep; [ exact F3 | apply K2; [ exact Lw | cbn [size_chunk]; lia ] | ]. cbn [size_chunk].
     intros i Hi [(_ & Q) | [Q | [Q | (Q & _)]]]; [ lia | exact (Nst Q) | congruence | congruence ]. }
   assert (R3 : S_ok m3) by (unfold S_ok; eauto 10).
-  Show.
-Abort.
+  assert (KS : forall mk, fr FS m3 mk -> S_ok mk).
+  { intros mk F. destruct R3 as (A & B & C & yy & D & E).
+    assert (KK : forall ch d w, Mem.load ch m3 bm d = Some w -> 60 <= d -> Mem.load ch mk bm d = Some w)
+      by (intros ch d w L R; eapply fr_keep; [ exact F | exact L | intros i Hi (_ & Q); lia ]).
+    unfold S_ok. repeat split; [ apply KK; [ exact A | lia ] | apply KK; [ exact B | lia ] | apply KK; [ exact C | lia ] | ].
+    exists yy. split; [ apply KK; [ exact D | lia ] | exact E ]. }
+  apply wp_seta. intros ?. evs. stp. stp. apply cond_any.
+  - stp. callee (res_f ge _ _ (p_ac PS)) m4 EV. apply sma_run in EV.
+    stp. unfold Post. evs. apply cst_any. intros ?. exact (KS _ EV).
+  - stp. stp. unfold Post. evs. apply cst_any. intros ?. exact R3.
+Qed.
+
+Lemma no_plunge : forall mk yy w, Float32.cmp Cle (fi (-8100)) yy = true ->
+  sem_binary_operation ge Olt (Vsingle yy) tfloat (Vint (Int.sub (Int.repr (-11000)) (Int.repr 100))) tint mk = Some w -> w = Vint (Int.repr 0).
+Proof using All.
+  intros mk yy w L E. change (Some (Val.of_bool (Float32.cmp Clt yy (fi (-11100)))) = Some w) in E.
+  assert (N : Float32.cmp Clt yy (fi (-11100)) = false).
+  { destruct (Float32.cmp Clt yy (fi (-11100))) eqn:C; [ exfalso | reflexivity ].
+    destruct (fi_v (-8100) ltac:(lia)) as ((Fa & _) & Va). destruct (fi_v (-11100) ltac:(lia)) as ((Fb & _) & Vb).
+    destruct (F32 yy) eqn:Fy.
+    - apply (cmp_R Cle) in L; [ | assumption .. ]. apply (cmp_R Clt) in C; [ | assumption .. ]. rewrite Va in L. rewrite Vb in C. lra.
+    - destruct yy as [s | [|] | s pl e | s mm e Hb]; try discriminate Fy; [ vm_compute in L; discriminate L | vm_compute in C; discriminate C | ].
+      vm_compute in L; discriminate L. }
+  rewrite N in E. injection E as <-. reflexivity.
+Qed.
+Theorem spawn_run : forall t m' vr, evf m (Internal CUT.f_act_spawn_no_spin_airborne) [Vptr bm (Ptrofs.repr 0)] t m' vr -> S_ok m'.
+Proof using All.
+  intros t m' vr H. fstart CUT.f_act_spawn_no_spin_airborne.
+  stp. stp. fcast. callee (res_f ge _ _ (p_la PS)) m1 EV. apply launch_run in EV. pose proof EV as (_ & _ & W1 & yy & Y1 & C1).
+  stp. stp. fgte ge Hcm bm CUT._m 60 1; gkn. stp. fgt ge Hcm bm CUT._m 118; gkn. stp.
+  intros w E. apply (no_plunge _ _ _ C1) in E. subst w. evs. ck.
+  stp. stp. unfold Post. evs. exact EV.
+Qed.
 End R.
