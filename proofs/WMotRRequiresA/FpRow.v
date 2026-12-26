@@ -133,29 +133,30 @@ Proof.
   destruct (fc_entry G m STA.f_act_first_person [V0] t m' vr eq_refl Hev) as (le0 & le' & t' & out & Hbind & X).
   change (fn_params STA.f_act_first_person) with [(mario._m, tyMSp)] in Hbind.
   pose proof (inv_start lp bm m Hw Pw _ _ Hbind) as I0.
-  assert (S0 : St lp bm P1 c ACT_FP m).
-  { split; [exact Hw | split; [exact Hact | split; [exact Hfr | split; [exact I |]]]]. exists c. split; [exact Hc | apply rt_refl]. }
-  assert (Fin : (exists a1, St lp bm P1 c a1 m') -> fworld lp bm m'
+  destruct (obj_start lp bm m Hw) as (vo & HO).
+  assert (S0 : St lp bm P1 c vo ACT_FP m).
+  { split; [exact Hw | split; [exact Hact | split; [exact Hfr | split; [exact I | split; [exact HO |]]]]]. exists c. split; [exact Hc | apply rt_refl]. }
+  assert (Fin : (exists a1, St lp bm P1 c vo a1 m') -> fworld lp bm m'
             /\ (exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c')
             /\ (vr = Vint Int.zero \/ fresh bm m')).
-  { intros (a1 & A & _ & B & _ & D). exact (conj A (conj D (or_intror B))). }
+  { intros (a1 & A & _ & B & _ & _ & D). exact (conj A (conj D (or_intror B))). }
   apply Fin. clear Fin.
   pose proof fpcheck12 as Wk. unfold fp_walk, with_ge in Wk. rewrite (ge12_ok lp H12) in Wk.
   apply andb_prop in Wk as [Wk W3]. apply andb_prop in Wk as [W1 W2].
   destruct (atom stH mergeS tmpcx G [] ACT_FP fp_store) as [o1 |] eqn:A1; [| discriminate W1].
   destruct (atom stH mergeS tmpcx G [] ACT_FP fp_leave) as [o2 |] eqn:A2; [| discriminate W2].
   destruct (atom stH mergeS tmpcx G [] ACT_FP fp_tail) as [o3 |] eqn:A3; [| discriminate W3]. clear W2 W3.
-  pose proof (fun a s o => atom_step lp H12 Hdma Hsq Hsqf bm Hbm stH mergeS [ACT_FP] stH_ok fp_acts_ok c a s o Hb) as AS.
+  pose proof (fun a s o => atom_step lp H12 Hdma Hsq Hsqf bm Hbm stH mergeS [ACT_FP] stH_ok fp_acts_ok c vo a s o Hb) as AS.
   pose proof (AS ACT_FP fp_store o1 (or_introl eq_refl) A1) as Q1.
   pose proof (AS ACT_FP fp_leave o2 (or_introl eq_refl) A2) as Q2.
   pose proof (AS ACT_FP fp_tail o3 (or_introl eq_refl) A3) as Q3. clear AS A2 A3.
   (* after the if: the action is still ACT_FIRST_PERSON, or the handler returned *)
   assert (K : forall le1 m1 t2 le2 m2 out2, Iv m m1 le1 -> xs le1 m1 (s1of (s2of fp_b)) t2 le2 m2 out2 ->
-            (out2 = Out_normal -> St lp bm P1 c ACT_FP m2 /\ Tm V0 [] le2) /\ exists a2, St lp bm P1 c a2 m2).
+            (out2 = Out_normal -> St lp bm P1 c vo ACT_FP m2 /\ Tm vo V0 [] le2) /\ exists a2, St lp bm P1 c vo a2 m2).
   { intros le1 m1 t2 le2 m2 out2 I1 Y.
-    assert (Done : forall m3 le3, Iv m m3 le3 -> (out2 = Out_normal -> St lp bm P1 c ACT_FP m3 /\ Tm V0 [] le3) /\ exists a2, St lp bm P1 c a2 m3).
-    { intros m3 le3 J. pose proof (inv_st lp bm c ACT_FP _ _ _ J S0) as SJ.
-      split; [intros _; exact (conj SJ (inv_tm lp bm _ _ _ J)) | exists ACT_FP; exact SJ]. }
+    assert (Done : forall m3 le3, Iv m m3 le3 -> (out2 = Out_normal -> St lp bm P1 c vo ACT_FP m3 /\ Tm vo V0 [] le3) /\ exists a2, St lp bm P1 c vo a2 m3).
+    { intros m3 le3 J. pose proof (inv_st lp bm c vo ACT_FP _ _ _ J S0) as SJ.
+      split; [intros _; exact (conj SJ (inv_tm lp bm vo _ _ _ J)) | exists ACT_FP; exact SJ]. }
     unfold fp_b, STA.f_act_first_person in Y. cbn [fn_body s1of s2of] in Y.
     apply seq_inv in Y as [(ta & lea & ma & tb & Ya & Y) | (ta & Ya & Hn)];
       destruct (set_step lp bm _ _ _ _ _ _ _ _ _ Ya I1 eq_refl) as (Ea & -> & I2); [| congruence].
@@ -165,7 +166,7 @@ Proof.
         destruct (hwb_step _ _ _ _ _ _ _ _ Yc I2 ltac:(vm_compute; reflexivity)) as (Ec & I3); [| exact (Done _ _ I3)].
       apply seq_inv in Y as [(te & lee & me & tf & Ye & Y) | (te & Ye & Hn)];
         destruct (hwb_step _ _ _ _ _ _ _ _ Ye I3 ltac:(vm_compute; reflexivity)) as (Ee & I4); [| exact (Done _ _ I4)].
-      destruct (Q1 _ _ _ _ _ _ (inv_st lp bm c ACT_FP _ _ _ I4 S0) (inv_tm lp bm _ _ _ I4) (proj2 (proj2 I4)) Y) as (k & a' & Ia & Km & S5).
+      destruct (Q1 _ _ _ _ _ _ (inv_st lp bm c vo ACT_FP _ _ _ I4 S0) (inv_tm lp bm vo _ _ _ I4) (proj2 (proj2 I4)) Y) as (k & a' & Ia & Km & S5).
       pose proof (proj1 (forallb_forall _ _) W1 _ Ia) as Ea'. cbv beta in Ea'. cbn [snd] in Ea'. apply Z.eqb_eq in Ea'. subst a'.
       split; [| exists ACT_FP; exact S5]. intros _. split; [exact S5 |]. split; [| intros ? ? []].
       inv Y. exact (proj1 (proj2 I4)).
@@ -177,7 +178,7 @@ Proof.
         destruct (hwb_step _ _ _ _ _ _ _ _ Ye I3 ltac:(vm_compute; reflexivity)) as (Ee & I4); [| exact (Done _ _ I4)].
       apply seq_inv in Y as [(tg & leg & mg & th & Yg & Y) | (tg & Yg & Hn)];
         destruct (hwb_step _ _ _ _ _ _ _ _ Yg I4 ltac:(vm_compute; reflexivity)) as (Eg & I5); [| exact (Done _ _ I5)].
-      destruct (Q2 _ _ _ _ _ _ (inv_st lp bm c ACT_FP _ _ _ I5 S0) (inv_tm lp bm _ _ _ I5) (proj2 (proj2 I5)) Y) as (k & a' & Ia & Km & S6).
+      destruct (Q2 _ _ _ _ _ _ (inv_st lp bm c vo ACT_FP _ _ _ I5 S0) (inv_tm lp bm vo _ _ _ I5) (proj2 (proj2 I5)) Y) as (k & a' & Ia & Km & S6).
       split; [| exists a'; exact S6]. intros ->.
       (* it returns *)
       exfalso. apply seq_inv in Y as [(tk & lek & mk & tl & _ & Y) | (tk & _ & Hn)]; [inv Y | exact (Hn eq_refl)]. }
@@ -185,7 +186,7 @@ Proof.
   change fp_b with (Ssequence (s1of fp_b) (Ssequence (s1of (s2of fp_b)) (Ssequence (s1of (s2of (s2of fp_b))) fp_tail))) in X.
   apply seq_inv in X as [(t1 & le1 & m1 & t2 & X1 & X) | (t1 & X1 & Hn)];
     destruct (hwb_step (s1of fp_b) _ _ _ _ _ _ _ X1 I0 ltac:(vm_compute; reflexivity)) as (_ & I1);
-    [| exists ACT_FP; exact (inv_st lp bm c ACT_FP _ _ _ I1 S0)].
+    [| exists ACT_FP; exact (inv_st lp bm c vo ACT_FP _ _ _ I1 S0)].
   apply seq_inv in X as [(t3 & le3 & m3 & t4 & X3 & X) | (t3 & X3 & Hn)];
     destruct (K _ _ _ _ _ _ I1 X3) as (N3 & D3); [| exact D3].
   destruct (N3 eq_refl) as (S3 & T3). pose proof (cl_exec lp _ _ _ _ _ _ _ X3 (proj2 (proj2 I1))) as C3.
@@ -193,7 +194,7 @@ Proof.
   unfold fp_b, STA.f_act_first_person in X. cbn [fn_body s1of s2of] in X.
   apply seq_inv in X as [(t5 & le5 & m5 & t6 & X5 & X) | (t5 & X5 & Hn)];
     destruct (no_lookup _ _ _ _ _ _ _ _ (proj1 T3) Hw3 Hf3 X5) as (-> & Eo & Hm5); [| congruence].
-  destruct (Q3 _ _ _ _ _ _ S3 (conj Hm5 (fun x i (H : In (x, i) []) => match H with end)) (cl_exec lp _ _ _ _ _ _ _ X5 C3) X)
+  destruct (Q3 _ _ _ _ _ _ S3 (conj Hm5 (fun x k (H : In (x, k) []) => match H with end)) (cl_exec lp _ _ _ _ _ _ _ X5 C3) X)
     as (k & a' & _ & _ & S7).
   exists a'. exact S7.
 Qed.

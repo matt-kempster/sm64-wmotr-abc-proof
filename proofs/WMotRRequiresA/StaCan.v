@@ -113,10 +113,10 @@ Proof.
   - exists g. exact (conj Cg (conj Sg V)).
 Qed.
 
-Lemma inv_st : forall c0 a m0 m le, Inv m0 m le -> St lp bm P1 c0 a m0 -> St lp bm P1 c0 a m.
-Proof. intros c0 a m0 m le ((HH & _) & _) HS. exact (hole_st lp bm P1 (fun _ _ _ P => P) c0 a m0 m HH HS). Qed.
-Lemma inv_tm : forall m0 m le, Inv m0 m le -> Tm V0 [] le.
-Proof. intros m0 m le (_ & Hm & _). split; [exact Hm | intros ? ? []]. Qed.
+Lemma inv_st : forall c0 vo a m0 m le, Inv m0 m le -> St lp bm P1 c0 vo a m0 -> St lp bm P1 c0 vo a m.
+Proof. intros c0 vo a m0 m le ((HH & _) & _) HS. exact (hole_st lp bm P1 (fun _ _ _ P => P) c0 vo a m0 m HH HS). Qed.
+Lemma inv_tm : forall vo m0 m le, Inv m0 m le -> Tm vo V0 [] le.
+Proof. intros vo m0 m le (_ & Hm & _). split; [exact Hm | intros ? ? []]. Qed.
 
 (* a handler's entry *)
 Lemma inv_start : forall m, fworld lp bm m -> pool_w (lp_ge lp) bm m -> forall temps le,
@@ -131,12 +131,12 @@ Qed.
 (* a walked piece *)
 Lemma atom_step : forall js mg acts, jhelp_ok js -> (forall a, In a acts -> (forall st, mode_of_action (Int.repr a) st = M_Ground)
     /\ Int.repr a <> ACT_LEDGE_GRAB /\ Int.eq (Int.repr a) (Int.repr SB_ACT) = false) ->
-  forall c0 a s o, budget_ok c0 -> In a acts -> atom js mg tmpcx G [] a s = Some o ->
-  forall le m t le' m' out, St lp bm P1 c0 a m -> Tm V0 [] le -> Cl lp le m -> xs le m s t le' m' out ->
-  exists k a', In (k, a') o /\ kmatch k out /\ St lp bm P1 c0 a' m'.
+  forall c0 vo a s o, budget_ok c0 -> In a acts -> atom js mg tmpcx G [] a s = Some o ->
+  forall le m t le' m' out, St lp bm P1 c0 vo a m -> Tm vo V0 [] le -> Cl lp le m -> xs le m s t le' m' out ->
+  exists k a', In (k, a') o /\ kmatch k out /\ St lp bm P1 c0 vo a' m'.
 Proof.
-  intros js mg acts Hjs HA c0 a s o Hb0 Ia At.
-  refine (atom_sound lp H12 Hdma Hsq Hsqf bm Hbm js mg tmpcx acts Hjs P1 _ tm_nlt (fun _ _ _ P => P) HA c0 Hb0 [] a s o Ia At).
+  intros js mg acts Hjs HA c0 vo a s o Hb0 Ia At.
+  refine (atom_sound lp H12 Hdma Hsq Hsqf bm Hbm js mg tmpcx acts Hjs P1 _ tm_nlt (fun _ _ _ P => P) HA c0 Hb0 vo [] a s o Ia At).
   intros m gp E c1 A B C _. exact (tm_start lp bm m gp E c1 A B C).
 Qed.
 
@@ -174,11 +174,12 @@ Proof.
   assert (Hle : le0 ! mario._m = Some v)
     by (cbn [bind_parameter_temps] in Hbind; injection Hbind as <-; apply PTree.gss).
   pose proof Hfr as (_ & (WL & _) & _).
-  assert (S0 : St lp bm P1 c n m).
-  { split; [exact Hw | split; [exact Hact | split; [exact Hfr | split; [exact I |]]]]. exists c. split; [exact Hc | apply rt_refl]. }
-  assert (Fin : forall c1 a1 m1, St lp bm P1 c1 a1 m1 -> c1 = c ->
+  destruct (obj_start lp bm m Hw) as (vo & HO).
+  assert (S0 : St lp bm P1 c vo n m).
+  { split; [exact Hw | split; [exact Hact | split; [exact Hfr | split; [exact I | split; [exact HO |]]]]]. exists c. split; [exact Hc | apply rt_refl]. }
+  assert (Fin : forall c1 a1 m1, St lp bm P1 c1 vo a1 m1 -> c1 = c ->
             fworld lp bm m1 /\ (exists c', read_cells bm m1 c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c') /\ fresh bm m1).
-  { intros c1 a1 m1 (A & _ & B & _ & D) ->. exact (conj A (conj D B)). }
+  { intros c1 a1 m1 (A & _ & B & _ & _ & D) ->. exact (conj A (conj D B)). }
   assert (Ia : In n sta_acts) by (unfold sta_acts; exact (in_map fst _ _ Hin)).
   unfold STA.f_check_common_stationary_cancels in X. cbn [fn_body] in X.
   apply seq_inv in X as [(t1 & le1 & m1 & t2 & X1 & X) | (t1 & X1 & Hn)];
@@ -191,7 +192,7 @@ Proof.
   pose proof (conj HH0 (conj Hle3 (cl_exec lp _ _ _ _ _ _ _ X3 HC1)) : Inv m m le3) as I3. clear X3 Eo.
   (* the health branch; else return 0 *)
   assert (K : forall t5 le5 m5 out5, xs le3 m (s1of (s2of (s2of (fn_body STA.f_check_common_stationary_cancels)))) t5 le5 m5 out5 ->
-            exists a5, St lp bm P1 c a5 m5).
+            exists a5, St lp bm P1 c vo a5 m5).
   { intros t5 le5 m5 out5 Y. change (s1of (s2of (s2of (fn_body STA.f_check_common_stationary_cancels)))) with
       (Ssequence (s1of (s1of (s2of (s2of (fn_body STA.f_check_common_stationary_cancels)))))
          (s2of (s1of (s2of (s2of (fn_body STA.f_check_common_stationary_cancels)))))) in Y.
@@ -205,8 +206,8 @@ Proof.
     apply seq_inv in Y as [(t6 & le6 & m6 & t7 & Y1 & Y2) | (t6 & Y1 & Hn)];
       destruct (usc_step _ _ _ _ _ _ _ _ _ _ eq_refl Y1 I5) as (E6 & I6); [| congruence].
     destruct (scn_walk_in lp H12 n f Hin) as (o & At).
-    destruct (atom_step [] mergeS sta_acts no_jhelp sta_acts_ok c n _ o Hb Ia At _ _ _ _ _ _
-                (inv_st c n _ _ _ I6 S0) (inv_tm _ _ _ I6) (proj2 (proj2 I6)) Y2) as (k & a' & _ & _ & S7).
+    destruct (atom_step [] mergeS sta_acts no_jhelp sta_acts_ok c vo n _ o Hb Ia At _ _ _ _ _ _
+                (inv_st c vo n _ _ _ I6 S0) (inv_tm vo _ _ _ I6) (proj2 (proj2 I6)) Y2) as (k & a' & _ & _ & S7).
     exists a'. exact S7. }
   apply seq_inv in X as [(t5 & le5 & m5 & t6 & X5 & X6) | (t5 & X5 & _)].
   - destruct (K _ _ _ _ X5) as (a5 & S5). rewrite (x_ret _ _ _ _ _ _ _ _ _ X6). exact (Fin _ _ _ S5 eq_refl).
