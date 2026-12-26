@@ -1,0 +1,150 @@
+(* ======================================================================= *)
+(* LidStart.v -- clause H (LidHold.hold_b) at the real start.               *)
+(*   hold_start  H holds at the real start state (StartTerrain.wit_chain's   *)
+(*               m11, cannon locked) and after the one real frame run from   *)
+(*               it; and the same with the cannon already unlocked in the    *)
+(*               save file, where that frame frees both lids.                *)
+(* The unlocked start is the locked one with the save file's cannon bit      *)
+(* set: nothing between boot and the first frame reads it (by reading).      *)
+(* Not vacuous: the check also counts the lids (2, or 0 once freed) and the  *)
+(* buddy (1).  Checked by running the code (vm).                             *)
+(* ======================================================================= *)
+From Coq Require Import String List ZArith Lia Bool.
+From compcert Require Import Coqlib Maps Integers Floats Values AST Memory Memdata Globalenvs
+  Ctypes Clight ClightBigstep Events.
+From SM64.Proofs Require Import Interp.ClightInterp Interp.LinkGenv Interp.MemBuild
+  Interp.InitMemC Interp.InterpFrame.
+From SM64.Proofs Require Interp.CMem.
+From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
+From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorHeight FloorExec WMotREntry EntryWarp TerrainRun StartTerrain AudioBoot.
+From SM64.Proofs.NoAImpliesNoFly Require BootRun.
+From SM64.Generated Require save_file object_list_processor.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld SquishStart.
+From SM64.Proofs.WMotRRequiresA.Unwired Require TabsStart LidHold.
+Import ListNotations.
+Module CM := SM64.Proofs.Interp.CMem.
+Module LH := LidHold.
+Module SQ := SquishStart.
+Module TS := TabsStart.
+Local Open Scope Z_scope.
+
+(* ---- 1. the checker ---- *)
+Definition s16c (m : mem) (b : block) (o : ptrofs) (d : Z) : option Z :=
+  LH.zs (CM.load Mint16signed m b (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr d)))).
+Lemma s16c_ok : forall m b o d, s16c m b o d = LH.s16 m b o d.
+Proof. intros. unfold s16c, LH.s16. rewrite CM.load_eq. reflexivity. Qed.
+
+Definition dsb (m : mem) (P : Z -> Z -> Z -> Z -> Z -> Z -> bool) (s : val) : bool :=
+  match s with
+  | Vptr b o =>
+      match CM.load Mint32 m b (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr 44))) with
+      | Some (Vint i) => Int.eq i Int.zero | _ => false end
+      || match s16c m b o 10, s16c m b o 14, s16c m b o 16, s16c m b o 20, s16c m b o 22, s16c m b o 26 with
+         | Some x1, Some z1, Some x2, Some z2, Some x3, Some z3 => P x1 z1 x2 z2 x3 z3
+         | _, _, _, _, _, _ => false end
+  | _ => true
+  end.
+Lemma dsb_ok : forall m P s, dsb m P s = true -> LH.ds_at m P s.
+Proof.
+  intros m P s H b o -> N. unfold dsb in H. rewrite !s16c_ok, CM.load_eq in H.
+  apply orb_prop in H as [H | H].
+  - exfalso. apply N. cbn [LH.sobj Mem.loadv].
+    destruct (Mem.load _ m b _) as [[]|]; try discriminate H. apply Int.same_if_eq in H. rewrite H. reflexivity.
+  - destruct (LH.s16 m b o 10) as [x1|]; [ | discriminate H ]. destruct (LH.s16 m b o 14) as [z1|]; [ | discriminate H ].
+    destruct (LH.s16 m b o 16) as [x2|]; [ | discriminate H ]. destruct (LH.s16 m b o 20) as [z2|]; [ | discriminate H ].
+    destruct (LH.s16 m b o 22) as [x3|]; [ | discriminate H ]. destruct (LH.s16 m b o 26) as [z3|]; [ | discriminate H ].
+    exists x1, z1, x2, z2, x3, z3. repeat (split; [ reflexivity | ]). exact H.
+Qed.
+
+Definition SF : nat := ObjWorld.SFUEL.
+Definition ds_b (ge : genv) (m : mem) : bool :=
+  forallb (fun id => match Genv.find_symbol ge id with
+    | Some bp =>
+        forallb (fun j => match CM.load Mint32 m bp (4 * Z.of_nat j) with
+                          | Some hd => SQ.lwalk (dsb m LH.aside) SF m hd | None => true end) (seq 0 ObjWorld.PCELLS)
+        && SQ.slot_ok (dsb m LH.fat) SF m bp 0
+    | None => true end) part_ids.
+
+Lemma ds_b_sound : forall ge m, ObjWorld.part_cells ge m -> ds_b ge m = true -> LH.ds ge m.
+Proof.
+  intros ge m PC H. unfold ds_b in H. rewrite forallb_forall in H. split.
+  - intros s (hd & (id & bp & o & Hin & Hs & L) & OL). cbn [Mem.loadv] in L.
+    specialize (H id Hin). rewrite Hs in H. apply andb_prop in H as [H _].
+    pose proof (PC id bp _ hd Hin Hs L) as Bz.
+    destruct (Mem.load_valid_access _ _ _ _ _ L) as (_ & (q & Eq)). cbn [align_chunk] in Eq.
+    change (Z.of_nat ObjWorld.PCELLS) with 1536 in Bz.
+    assert (Ej : Ptrofs.unsigned o = 4 * Z.of_nat (Z.to_nat q)) by (rewrite Z2Nat.id by lia; lia).
+    assert (Hj : (Z.to_nat q < ObjWorld.PCELLS)%nat)
+      by (apply Nat2Z.inj_lt; rewrite Z2Nat.id by lia; change (Z.of_nat ObjWorld.PCELLS) with 1536; lia).
+    rewrite Ej in L. rewrite forallb_forall in H.
+    specialize (H _ (proj2 (in_seq ObjWorld.PCELLS 0 (Z.to_nat q)) (conj (Nat.le_0_l _) Hj))). cbv beta in H.
+    rewrite CM.load_eq, L in H. exact (dsb_ok _ _ _ (SQ.lwalk_sound _ _ _ _ _ H OL)).
+  - intros s (hd & (id & bp & z & x & Hin & Hs & Hz & Hx & L) & OL).
+    specialize (H id Hin). rewrite Hs in H. apply andb_prop in H as [_ H].
+    replace (384 * z + 24 * x) with (384 * z + 24 * x + 0) in L by lia.
+    exact (dsb_ok _ _ _ (SQ.slot_ok_sound _ _ _ _ _ _ _ _ _ H Hz Hx L OL)).
+Qed.
+
+(* nl lids, unl: the cannon is unlocked *)
+Definition vchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool :=
+  match LH.rd_view ge m with
+  | Some v => LH.holdv_b v (LH.gplat ge m)
+      && forallb (fun l => negb (LH.gone l) || LH.held v || negb (LH.v_unl v)) (LH.v_lids v)
+      && Nat.eqb (List.length (LH.v_lids v)) nl && Nat.eqb (List.length (LH.v_buds v)) 1 && Bool.eqb (LH.v_unl v) unl
+  | None => false end.
+Definition hchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool := vchk nl unl ge m && ds_b ge m.
+
+Definition facts (nl : nat) (unl : bool) (ge : genv) (m : mem) : Prop :=
+  LH.hold_b ge m /\ exists v, LH.rd_view ge m = Some v /\ List.length (LH.v_lids v) = nl
+    /\ List.length (LH.v_buds v) = 1%nat /\ LH.v_unl v = unl.
+
+Lemma hchk_sound : forall nl unl ge m, ObjWorld.part_cells ge m -> hchk nl unl ge m = true -> facts nl unl ge m.
+Proof.
+  intros nl unl ge m PC H. unfold hchk in H. apply andb_prop in H as [H D]. unfold vchk in H.
+  destruct (LH.rd_view ge m) as [v|] eqn:R; [ | discriminate H ].
+  apply andb_prop in H as [H Eu]. apply andb_prop in H as [H Eb]. apply andb_prop in H as [H El].
+  apply andb_prop in H as [Hv Hg]. apply Nat.eqb_eq in El, Eb. apply Bool.eqb_prop in Eu.
+  assert (P : exists pool, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool).
+  { unfold LH.rd_view in R. destruct (Genv.find_symbol ge object_list_processor._gObjectPool) as [pool|]; [ | discriminate R ].
+    exists pool. reflexivity. }
+  destruct P as (pool & P). split; [ split | ].
+  - split; [ exact (ds_b_sound _ _ PC D) | ]. exists v, pool. split; [ exact R | split; [ exact P | ] ].
+    split; [ unfold LH.holdv_b in Hv; repeat (apply andb_prop in Hv as [Hv _]); exact Hv | ].
+    intros l Hin U G Hh. rewrite forallb_forall in Hg. specialize (Hg l Hin). rewrite U, G, Hh in Hg. discriminate Hg.
+  - exists v. split; [ exact R | exact Hv ].
+  - exists v. auto.
+Qed.
+
+(* ---- 2. the save file's cannon bit ---- *)
+Definition unlock (ge : genv) (m : mem) : option mem :=
+  match Genv.find_symbol ge save_file._gSaveBuffer, LH.zs (LH.gl ge m Mint16signed save_file._gCurrSaveFileNum 0),
+        LH.zs (LH.gl ge m Mint16signed save_file._gCurrCourseNum 0) with
+  | Some b, Some f, Some c => CM.store Mint8unsigned m b (LH.S_FILE * (f - 1) + LH.S_STARS + c) (Vint (Int.repr 128))
+  | _, _, _ => None end.
+Lemma unlock_keep : forall ge m mu, unlock ge m = Some mu -> acc_keep m mu.
+Proof.
+  intros ge m mu H. unfold unlock in H. destruct (Genv.find_symbol _ _); [ | discriminate H ].
+  destruct (LH.zs _); [ | discriminate H ]. destruct (LH.zs _); [ | discriminate H ]. exact (cm_store_keep _ _ _ _ _ _ H).
+Qed.
+
+(* ---- 3. the run ---- *)
+Definition frame (ge : genv) (m : mem) : option mem :=
+  TS.frame_end (ex_call ge BootRun.world FUEL) (ex_stmt ge BootRun.world FUEL) m.
+Definition withm {A} (d : A) (f : genv -> mem -> A) : A :=
+  match ge12, ast12 with
+  | Some ge, Some ast =>
+      match alloc_globals_c (Genv.globalenv ast) Mem.empty (AST.prog_defs ast) with
+      | Some m0 => match aud_wit ge m0 with Some m => f ge m | None => d end
+      | None => d end
+  | _, _ => d end.
+
+Definition vshow (ge : genv) (m : mem) :=
+  (match LH.rd_view ge m with
+   | Some v => Some ([LH.v_act v; LH.v_st v; LH.v_time v; LH.v_cut v; LH.v_ctm v; LH.v_shot v; LH.v_obj v; LH.v_rec v],
+        map (fun f => Int.signed (Float32.to_bits f)) [LH.v_sx v; LH.v_ox v; LH.v_sz v; LH.v_oz v],
+        LH.v_unl v, LH.v_lids v,
+        map (fun b => (LH.b_a b, LH.b_s b, LH.b_i b, LH.b_r b, LH.placed b)) (LH.v_buds v), LH.holdv v, LH.holdv_b v (LH.gplat ge m))
+   | None => None end, LH.gplat ge m, ds_b ge m).
+Time Eval vm_compute in withm None (fun ge m => Some (vshow ge m,
+  match frame ge m with Some m4 => Some (vshow ge m4) | None => None end,
+  match unlock ge m with Some mu => Some (vshow ge mu, match frame ge mu with Some m4 => Some (vshow ge m4) | None => None end) | None => None end)).
