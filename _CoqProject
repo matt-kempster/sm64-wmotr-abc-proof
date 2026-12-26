@@ -541,6 +541,7 @@ proofs/WMotRRequiresA/Unwired/LidHold.v
 proofs/WMotRRequiresA/Unwired/LidCensus.v
 proofs/WMotRRequiresA/Unwired/LidPlat.v
 proofs/WMotRRequiresA/Unwired/MarioHold.v
+proofs/WMotRRequiresA/Unwired/MarioTalkWk.v
 proofs/WMotRRequiresA/Unwired/MarioTalk.v
 proofs/WMotRRequiresA/Unwired/LidPlace.v
 proofs/WMotRRequiresA/Unwired/LidStart.v
