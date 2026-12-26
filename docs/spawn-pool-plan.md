@@ -134,7 +134,7 @@ about 265 units (level) from that lid, and it reaches action 4 about 8 frames af
 | Cells and constants against `generated/`; only Mario's code, among live scripts, can request a stop | `LidHold.cells_ok`, `LidCensus.v` PROVED |
 | H implies T1; the lid's and the camera's clocks | `LidHold.hold_T1`, `T1`, `clk_step`, `cam_step` PROVED |
 | H implies no floor under Mario names a lid that is freed | `LidPlat.lid_floor` PROVED |
-| H at the real start and after one frame, cannon locked and unlocked | `LidStart.hold_start` PROVED (unlocked: the same start with the save bit set) |
+| H with the place clause (`holdp_b`) at the real start and after one frame, cannon locked and unlocked | `LidStart.hold_start` PROVED (unlocked: the same start with the save bit set) |
 | The lid's natives and the end of its update do `lid_next`, then the timer step; that keeps `holdv` | `LidStep.loop_run`, `init_run`, `tail_run`, `holdv_step` PROVED; joined through the script by `LidUpd.upd_run` |
 | A lid's load keeps `off_box` and `aside` (both lids), given the place clause | `LidSurf.lid_off`, `lid_ds` PROVED |
 | A box's load keeps `aside`, given the place clause | `LidSurf.box_ds` PROVED |
