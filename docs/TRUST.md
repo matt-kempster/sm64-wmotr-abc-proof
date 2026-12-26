@@ -278,6 +278,10 @@ the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 | Standing, object and cutscene actions: `sta_cancel_row`, `st_rest_rows` | OPEN. The three dispatchers (`StatSplit`), the object group's cancel check (`StCan`) and 30 of their 32 action handlers (`StRow.st_done`) are proved; the other 2 handlers (`act_first_person`, `act_reading_sign`) and the standing group's cancel check are not |
 | Moving actions | PROVED: the dispatcher (`MovSplit.mov_row`), its cancels call (`MvCan`) and all 18 live handlers (`MvRow.mov_case_rows_all`). `act_freefall_land` rests on the invariant fixing the writable table `sFreefallLandAction` (`FfWorld.lvl_w_tabs`) |
 
+`sta_cancel_row` and `act_first_person` are **false as stated**, for states the game does not reach: both
+change the camera's mode, and the invariant does not say that Mario's floor and the loaded surfaces lie in
+the surface pool, away from the camera's memory. The repair adds that fact and needs no new assumption.
+
 These rows must also show that any level warp Mario starts is not a credits warp, which would break
 the level-phase proof.
 
@@ -311,10 +315,11 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   script (`pre_keep`) is proved, not assumed (`PreKeep.v`).
 
 **`Hobj_ter_ctr`.** One update of an exclamation box or cannon lid loads its collision surfaces at
-most once. Backed by a check over every script state (`TerCtrCensus.ter_ctr_value`). **False as
-stated**, for states the game does not reach: the box picks its action from a writable table that the game
-never writes, and the invariant does not say the table keeps its contents. A made-up table could load the
-surfaces twice. The repair (the table keeps its initial contents) needs no new assumption.
+most once. Backed by a check over every script state (`TerCtrCensus.ter_ctr_value`). It was false
+while the box's action table could hold anything; the invariant now fixes that writable table to its
+initial contents (`TABS`, in `FfWorld.lvl_w`). It is still not known to hold for every state the
+premise covers: the invariant's fact about which mesh an object points at (`coll_pin`) is too weak to
+finish the proof and must be sharpened first. That needs no new assumption.
 
 **No object makes Mario fly** is no longer a row of its own (`StepAct`): it follows from `Hobj_cou_t`
 and `Hobj_cou_nt`, whose invariant already limits Mario's action. So for the non-terrain objects it
@@ -336,8 +341,10 @@ globals (`CamFootInst.update_camera_foot`). Still assumed:
 That is true of the two kinds of solid object in WMotR (`AngleVelCensus`). But an opening cannon lid
 deletes itself while its surface is still loaded. If Mario stood on it, his platform pointer would be
 left on a freed slot that a spinning object could reuse. By reading, he is frozen in the buddy's
-dialog over 400 units away at that moment. This is not machine-checked, and falls inside the object
-rows.
+dialog about 400 units away at that moment. This is not machine-checked, and falls inside the object
+rows. It needs no time stop: an exclamation box breaking in the very next frame could reuse the slot
+for a spinning fragment. So the box's part of `native_res_on` is **false as stated**, for a state the
+game does not reach. The planned repair is a proof that Mario is not on a lid that despawns.
 
 ### Row 0.8: the level data
 
