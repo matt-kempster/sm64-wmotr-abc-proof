@@ -17,7 +17,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Spa
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderKeep ClearKeep PollKeep FfWorld UnloadSi.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUnl LidUpd LidView LidSurf SurfMore.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUnl LidUpd LidView LidSurf SurfMore SavePin.
 From SM64.Proofs.WMotRRequiresA Require SurfLists SurfLeaves SurfAdd.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -114,6 +114,8 @@ Lemma svp_cm : forall m0 m ch k d, SV m0 m -> pd d (size_chunk ch) -> CM.load ch
 Proof. intros. rewrite !CM.load_eq. apply (sv_p _ _ H); assumption. Qed.
 Lemma gl_eq : forall m0 m ch id z, SV m0 m -> In id vids -> gl G m ch id z = gl G m0 ch id z.
 Proof. intros m0 m ch id z S I. unfold gl. destruct (Genv.find_symbol G id) as [b|] eqn:E; [ | reflexivity ]. rewrite !CM.load_eq. exact (sv_g _ _ S id b I E ch z). Qed.
+Lemma sv_sav : forall m0 m, SV m0 m -> SavePin.sav_pin G m0 -> SavePin.sav_pin G m.
+Proof. intros m0 m S. apply SavePin.sav_pin_gl. intros x L. rewrite (gl_eq m0 m _ _ _ S); [ exact L | inl ]. Qed.
 Lemma ring_same : forall m0 m i, SV m0 m -> OW.ring_i m pool la i = OW.ring_i m0 pool la i.
 Proof.
   intros m0 m i S. assert (Kl : forall z, OW.ld32 m la z = OW.ld32 m0 la z).
@@ -318,9 +320,9 @@ Qed.
 Lemma hs_core : forall m0 m v w, SV m0 m -> SF m0 m -> core m0 -> rd_view G m0 = Some v -> rd_view G m = Some w ->
   holdv w = true -> v_lids w = v_lids v -> (v_unl w = true -> held w = false -> v_unl v = true /\ held v = false) -> core m.
 Proof.
-  intros m0 m v w S F ((Hh & Pl) & St) V W Hw Lw Hd. destruct Hh as (D & v1 & p1 & V1 & Sp1 & Hv & U1).
+  intros m0 m v w S F ((Hh & Pl) & St & Sa) V W Hw Lw Hd. destruct Hh as (D & v1 & p1 & V1 & Sp1 & Hv & U1).
   rewrite V in V1. injection V1 as <-. rewrite Hp in Sp1. injection Sp1 as <-.
-  split; [ split; [ | exact (sv_places m0 m S Pl) ] | exact (sf_stat m0 m F St) ].
+  split; [ split; [ | exact (sv_places m0 m S Pl) ] | exact (conj (sf_stat m0 m F St) (sv_sav m0 m S Sa)) ].
   split; [ exact (sf_dsall m0 m F D) | exists w, pool ]. split; [ exact W | split; [ exact Hp | split; [ exact Hw | ] ] ].
   intros l I Un H. rewrite Lw in I. destruct (Hd Un H) as (Un0 & H0). exact (sf_off m0 m _ F (U1 l I Un0 H0)).
 Qed.

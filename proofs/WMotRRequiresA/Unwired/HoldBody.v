@@ -17,7 +17,7 @@ From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderAnim RenderKeep ClearKeep ClearRun BlindKeep ObjStores FfWorld DebugKeep FrameCalls.
 From SM64.Proofs.Generic Require ClosedMem ClightClosed ClosedFrame.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidUnl.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidUnl SavePin.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -326,18 +326,18 @@ Qed.
 Theorem h_tsend : forall b le m t le' m' out v, fblk b -> Pj ClearKeep.pf_on m -> HH Sp m -> rd_view G m = Some v ->
   exec_stmt function_entry2 G (OP.uo_env b) le m (nth 24 HF.cps Sskip) t le' m' out ->
   rd_view G m' = Some (HF.with_time v (HF.t_end (v_time v))) /\ OW.tsa G m' = Z.testbit (HF.t_end (v_time v)) T_ACT /\ gplat G m' = gplat G m
-  /\ LP.places G m' /\ ds G m' /\ (forall k, off_box G pool m k -> off_box G pool m' k) /\ HF.stat0 lp m'
+  /\ LP.places G m' /\ ds G m' /\ (forall k, off_box G pool m k -> off_box G pool m' k) /\ (HF.stat0 lp m' /\ SavePin.sav_pin G m')
   /\ (forall k, HF.r9 pool la m k -> HF.r9 pool la m' k) /\ (forall k, HF.act0 pool m k -> HF.act0 pool m' k)
   /\ (forall s, on_part G m' s -> on_part G m s /\ sobj m' s = sobj m s).
 Proof.
-  intros b le m t le' m' out v _ HA ((((D & _) & Pl) & St0) & _) V X. rewrite c24_eq in X.
+  intros b le m t le' m' out v _ HA ((((D & _) & Pl) & St0 & Sa) & _) V X. rewrite c24_eq in X.
   destruct (time_at m v V) as (bt & x & Sg & L & Tv). destruct (c24_run b le m bt x t le' m' out Sg L X) as (y & St & Ey). rewrite <- Tv in Ey.
   destruct (time_cells bt _ 0 _ m m' Sg St (pj_ow _ m HA) (pj_ph _ m HA)) as (S & F & Gp & _ & Gm).
   pose proof (time_after bt m m' y Sg St) as Ta. rewrite Ey in Ta. destruct (view_t lp pool la Hp Hl m v V) as (_ & X0 & Z0).
   split; [ rewrite <- mk_time; apply (sv_view lp bm SafeB pool la Hp Hl m m' v _ _ _ (pj_ow _ m HA) S V Ta); rewrite Gm; assumption | ].
   split; [ exact (tsa_bit lp m' _ Ta) | split; [ exact Gp | ] ].
   split; [ exact (sv_places lp pool la Hp Hl m m' S Pl) | split; [ exact (sf_dsall lp m m' F D) | split; [ intros k; exact (sf_off lp pool m m' k F) | ] ] ].
-  split; [ exact (sf_stat lp m m' F St0) | split; [ intros k; exact (sv_r9 lp pool la Hl m m' k S) | split; [ intros k; exact (sv_act lp pool m m' k S) | ] ] ].
+  split; [ exact (conj (sf_stat lp m m' F St0) (sv_sav lp pool m m' S Sa)) | split; [ intros k; exact (sv_r9 lp pool la Hl m m' k S) | split; [ intros k; exact (sv_act lp pool m m' k S) | ] ] ].
   intros s O. exact (sf_sobj lp m m' s F O).
 Qed.
 End BODY.
