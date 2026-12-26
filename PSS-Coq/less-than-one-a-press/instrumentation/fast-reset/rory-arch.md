@@ -56,6 +56,8 @@ That difference comes after both versions get a rebound at +37.5. The A-held fli
 
 **At 2100, Mario can get height at the expense of direction.** Use B with (0, 120), then aim 13312 relative to facing through air update 27 and 16384 thereafter. On 2127 Mario rebounds on the raised platform 1394 at +248.535156. He enters freefall over 982 at +243.121307 on 2131. The gap with A held is 947.741 but the facing is −9822. He crosses westward along Z −1828 on the wrong side of walls 764, 765 and 766.
 
+**[Letting go of A after the rebound](rory1394.md)** puts him low enough to fit under the roof. A dive on 2134 gets through at +37.398. Launching on 2068 and bouncing on 1395 instead gets through at +219.522 in freefall and hits wall 772 one update later.
+
 For each flight and each A history the replay also checks the 30 movement alternatives at six points around the bounce and transition, following each for eight updates. No box, star spawn or pickup in those windows. Use `--csv` with an output file to record the exact controls and frame states from B onward.
 
 ## Could better stick choices save the 1585 bounce?

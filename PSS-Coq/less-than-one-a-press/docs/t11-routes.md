@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Getting under the roof from the raised platform](../instrumentation/fast-reset/rory1394.md)** works at +219.522 with inherited A released after the rebound or with A up throughout. On this controller line Mario hits 772 one update later for all 65,536 stick pairs without buttons. The original 1394 line can dive under the roof at much lower speed. The platform steering limit is a conditional numeric check.
+
 **[Flying from the arch](../instrumentation/fast-reset/rory-arch.md#two-flights-from-the-arch)** reaches the finish room from the normal window warp. The +271.127 launch on 2090 rebounds on 1585 at +234.207. With A held its gap peaks at 449.839. [Rocq](../proofs/RoryFlight.v) rules out getting the gap over 500 in the specified ordinary arch-to-road flights, accounting for the speed cost of steering. A different release on 2100 gets freefall through a high bounce on 1394 but heads west along wall 765. Neither breaks the box.
 
 **[Can Mario start braking on the flat road and stay at Rory’s pin?](rory-pin.md#can-a-fixed-braking-angle-get-in-and-stay)** Rocq excludes three consecutive paired contacts with one fixed direction from the specified non-roof starts, including a binary32 ground-step corollary. For the tested diagonal range −25600 through −22529, even the first such pair is excluded from the roof as well. The results require the contact boxes and motion bounds in the report. A landing or a large intervening push is still worth investigating.

@@ -4,6 +4,8 @@
 
 **[An upper arch now gives a real charge](../instrumentation/fast-reset/rory-arch.md).** From the ordinary PSS warp, Mario can hold the corner of 1687/1688 and 1689 on floor 1220 from 535 through 2102, then launch an airborne butt slide at +273.629425 using B and (0, 120). Both A histories reach the launch. It is 1,142 units uphill of Rory’s corner and leaves Mario traveling west off the road. [B on 2090](../instrumentation/fast-reset/rory-arch.md#two-flights-from-the-arch) instead gets Mario to the finish room through a +234.207 bounce on 1585, but the gap reaches only 449.839. B on 2100 gives a +248.535 bounce on platform 1394 and freefall with height to spare on the wrong side of wall 765. Neither gets the star.
 
+**[Releasing A after the platform bounce gets under the roof](../instrumentation/fast-reset/rory1394.md).** B with (100, 67) on 2068 leads to a rebound on 1395 at +223.560486. Let go of inherited A on 2096. On 2108 Mario is inside the tunnel in freefall at +219.521896 and yaw −9931. Keeping A held leaves him 289.5 units higher against 765. A up throughout reproduces the crossing. Every no-button stick on 2109 hits 772 in the JP check, then a centered input gives −16. A dive from the original 1394 rebound gets through at +37.398. Both crossings still lack a way down the tunnel at useful speed.
+
 ## Where to aim
 
 The target is the corner at the downhill end of **floor 1541**, where the short end face of the rail (wall 894) meets its long side (1050). They meet at X 1456, Z −2810. The game pushes Mario back to about **(1480, −1942.605, −2786.16)**. The supplied starting position is roughly 700 horizontal units away.
