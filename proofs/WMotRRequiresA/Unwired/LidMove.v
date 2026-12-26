@@ -5,14 +5,16 @@
 (*              is removed instead: LidStep.act2.)                           *)
 (*   prog_next  so LidPlace.prog goes from clock t to the clock after the    *)
 (*              tail (LidStep.tailc)                                         *)
+(*   prog_pos   a clock of at most 80 and z at home: the place is in lidW    *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
-From Coq Require Import ZArith Lia List Bool.
+From Coq Require Import ZArith Lia List Bool Reals.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require obj_behaviors.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfFloat Unwired.SurfXf Unwired.SurfRead.
+From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfFloat Unwired.SurfXf Unwired.SurfVerts Unwired.SurfRead.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlace LidStep.
+From Coq Require Import Lra.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -109,4 +111,31 @@ Proof.
     + replace (x + 4 * Z.max 0 (t + 1 - 30)) with (x + 4 * Z.max 0 (t - 30) + 4) by lia. apply add_fin; [ lia | lia | exact B0 | exact four_fin ].
     + replace (y - Z.min 30 (t + 1)) with (y - Z.min 30 t + -1) by lia. replace y with (y + 0) at 2 by lia. apply add_fin; [ lia | lia | exact B1 | exact half_fin ].
     + replace (Z.min 30 (t + 1)) with (Z.min 30 t) by lia. exact B1.
+Qed.
+
+(* ---- from the clock back to the place ---- *)
+Lemma fin_floor : forall lo hi f, fin lo hi f -> exists c, lo <= c <= hi /\ fin c (c + 1) f.
+Proof.
+  intros lo hi f (F & L & H). set (r := Binary.B2R 24 128 f) in *. destruct (archimed r) as (A1 & A2).
+  exists (Rdefinitions.up r - 1). assert (B1 : (IZR (Rdefinitions.up r - 1) <= r)%R) by (rewrite minus_IZR; lra).
+  assert (B2 : (r <= IZR (Rdefinitions.up r - 1 + 1))%R) by (replace (Rdefinitions.up r - 1 + 1) with (Rdefinitions.up r) by lia; lra).
+  split; [ split | exact (conj F (conj B1 B2)) ].
+  - assert (lo < Rdefinitions.up r) by (apply lt_IZR; lra). lia.
+  - apply le_IZR. lra.
+Qed.
+Lemma lid_rng : forall x y z, In (x, y, z) OW.cannon_lid_xyz -> -19000 <= x <= 19000 /\ -19000 <= y <= 19000 /\ -19000 <= z <= 19000.
+Proof.
+  assert (A : forallb (fun p => let '(x, y, z) := p in (-19000 <=? x) && (x <=? 19000) && ((-19000 <=? y) && (y <=? 19000)) && ((-19000 <=? z) && (z <=? 19000))) OW.cannon_lid_xyz = true) by (vm_compute; reflexivity).
+  intros x y z I. pose proof (proj1 (forallb_forall _ _) A _ I) as Q. cbv beta iota in Q. rewrite !andb_true_iff, !Z.leb_le in Q. lia.
+Qed.
+Lemma prog_pos : forall m Ob oo x y z n, 0 <= n <= 80 -> prog m Ob oo x y n -> posf m Ob oo 2 z (z + 1) ->
+  (forall i, 0 <= i < 3 -> Mem.load Mint32 m Ob (oo + 208 + 4 * i) = Some (Vint Int.zero)) ->
+  exists c, lidW x y z c /\ pos_ok Ob oo m c /\ ang_ok Ob oo m c.
+Proof.
+  intros m Ob oo x y z n Hn ((f0 & L0 & B0) & (f1 & L1 & B1)) (f2 & L2 & B2) A.
+  destruct (fin_floor _ _ _ B1) as (c1 & R1 & C1). destruct (fin_floor _ _ _ B0) as (c0 & R0 & C0).
+  exists (cof c0 c1 z 1). split; [ | split ].
+  - unfold lidW, cof. cbn [Z.eqb Pos.eqb]. lia.
+  - unfold pos_ok. apply cases3; [ exists f0 | exists f1 | exists f2 ]; (split; [ assumption | ]); assumption.
+  - right. split; [ reflexivity | exact A ].
 Qed.
