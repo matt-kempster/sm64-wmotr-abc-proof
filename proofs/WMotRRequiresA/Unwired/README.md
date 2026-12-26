@@ -39,3 +39,6 @@ Freed cannon lids (`docs/spawn-pool-plan.md`, section 3):
 - `LidPlace.v`: H's place clause for lids and boxes, and its check at the start (`places`, `placed_xf`, `places_b_ok`).
 - `LidSurf.v`: a real load keeps `off_box` (both lids) and `aside` (boxes and both lids), given the object's place (`lid_off`, `box_ds`, `lid_ds`).
 - `LidStep.v`, `LidReal.v`, `LidView.v`, `LidUpd.v`: one real `cur_obj_update` of a lid keeps the clause's view half (`upd_run`).
+- `SpawnWalk.v`, `SpawnHold.v`: any native LinkWalk's table holds keeps clause H across its spawns, free slot or eviction (`spawn_hold`).
+- `BoxSpawn.v`, `BoxNat.v`, `BoxHold.v`, `BoxEntry.v`: one real `cur_obj_update` of an exclamation box, spawns included, keeps clause H
+  (`box_hold_ow`, from `ow_core`; left: `BLD`, the surface lists at the entry).
