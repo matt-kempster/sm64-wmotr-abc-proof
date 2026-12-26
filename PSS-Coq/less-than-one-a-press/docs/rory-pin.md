@@ -6,6 +6,8 @@
 
 **[Releasing A after the platform bounce gets under the roof](../instrumentation/fast-reset/rory1394.md).** B with (100, 67) on 2068 leads to a rebound on 1395 at +223.560486. Let go of inherited A on 2096. On 2108 Mario is inside the tunnel in freefall at +219.521896 and yaw −9931. Keeping A held leaves him 289.5 units higher against 765. A up throughout reproduces the crossing. Every no-button stick on 2109 hits 772 in the JP check, then a centered input gives −16. A dive from the original 1394 rebound gets through at +37.398. Both crossings still lack a way down the tunnel at useful speed.
 
+**[The two rails near the tunnel](../instrumentation/fast-reset/rory-rail.md)** give different problems. From the upper arch, the controller reaches 1131 at +247.028 and 1133 at +240.108. Both rebounds give freefall over the void. [Rocq](../proofs/RoryRail.v) excludes landing on 981 or 982 on a terminal fall from Y −3650 to −3635 with the specified floor, yaw, steering, speed and net motion limits. It leaves earlier steering changes and larger pushes open.
+
 ## Where to aim
 
 The target is the corner at the downhill end of **floor 1541**, where the short end face of the rail (wall 894) meets its long side (1050). They meet at X 1456, Z −2810. The game pushes Mario back to about **(1480, −1942.605, −2786.16)**. The supplied starting position is roughly 700 horizontal units away.

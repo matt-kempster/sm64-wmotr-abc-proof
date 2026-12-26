@@ -40,6 +40,7 @@ vector<Input> readall(const char *name){
  while(in>>p.n>>p.x>>p.y>>m.x>>m.y>>m.z>>m.s>>m.a>>m.f>>p.a.vy)L.push_back(p);
  return L;
 }
+#ifndef PSS_RORY_FLIGHT_LIBRARY
 int main(){
  init(); auto L=readall("../rory890/arch-launches");
  map<int,pair<int,float>> A,B;assert(L.size()==996);printf("loaded %zu\n",L.size());
@@ -77,3 +78,4 @@ int main(){
  }
  for(auto m:{A,B})for(auto kv:m)cerr<<kv.first<<" "<<kv.second.first<<" "<<kv.second.second<<"\n";
 }
+#endif
