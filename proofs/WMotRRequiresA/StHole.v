@@ -23,7 +23,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked AGates CensusV2 
   WMotRWorld FrameSplit LinkedTwelve AudioBodies.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 From SM64.Proofs.WMotRRequiresA Require Import BodyFrame LsContract CapAudio AudioInv AudioWire FfWorld.
-From SM64.Proofs.WMotRRequiresA Require HoleX LtwFrame LtwAudio SfRow AnimWorld AnimKeep BhvStep RenderAnim.
+From SM64.Proofs.WMotRRequiresA Require HoleX LtwFrame LtwAudio SfRow AnimWorld AnimKeep ProRows RenderAnim.
 From SM64.Proofs Require MarioModel.BootMWF.
 From SM64.Proofs Require Import MarioModel.RealFrameValue.
 Import ListNotations.
@@ -369,7 +369,7 @@ Section CALLS.
       Mem.load Mint8unsigned m' b 0 = Some (Vint (Int.repr 171)).
   Proof.
     intros m t m' vr Hev b Hb.
-    apply BhvStep.fcall_inv in Hev as (le & le' & out & Hbd & Hx & _); [| reflexivity].
+    apply ProRows.fc_entry in Hev as (le & le' & t0 & out & Hbd & Hx); [| reflexivity].
     cbn in Hbd. injection Hbd as <-.
     unfold CAL.f_start_object_cutscene_without_focus in Hx. cbn [fn_body] in Hx.
     inv Hx; [| match goal with H : exec_stmt _ _ _ _ _ (Sassign _ _) _ _ _ _, N : _ <> Out_normal |- _ =>
@@ -407,7 +407,7 @@ Section CALLS.
     cut_w ge m -> cut_w ge m'.
   Proof.
     intros m vargs t m' vr Hev HC.
-    apply BhvStep.fcall_inv in Hev as (le & le' & out & _ & Hx & _); [| reflexivity].
+    apply ProRows.fc_entry in Hev as (le & le' & t0 & out & _ & Hx); [| reflexivity].
     unfold CAL.f_trigger_cutscene_dialog in Hx. cbn [fn_body] in Hx.
     Local Ltac s1 := match goal with
       | H : exec_stmt _ _ _ _ _ (Ssequence _ _) _ _ _ _ |- _ => inv H
