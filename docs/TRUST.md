@@ -337,8 +337,10 @@ globals (`CamFootInst.update_camera_foot`). Still assumed:
 That is true of the two kinds of solid object in WMotR (`AngleVelCensus`). But an opening cannon lid
 deletes itself while its surface is still loaded. If Mario stood on it, his platform pointer would be
 left on a freed slot that a spinning object could reuse. By reading, he is frozen in the buddy's
-dialog over 400 units away at that moment. This is not machine-checked, and falls inside the object
-rows.
+dialog about 400 units away at that moment. This is not machine-checked, and falls inside the object
+rows. It needs no time stop: an exclamation box breaking in the very next frame could reuse the slot
+for a spinning fragment. So the box's part of `native_res_on` is **false as stated**, for a state the
+game does not reach. The planned repair is a proof that Mario is not on a lid that despawns.
 
 ### Row 0.8: the level data
 
