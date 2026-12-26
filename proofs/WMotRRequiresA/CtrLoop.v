@@ -605,7 +605,7 @@ Section ROW.
   Lemma co_nr : forall s m m', gvs m -> CB.NR lp P bna bsa bdp Ob oc k nb0 m m' -> CO s m -> CO s m'.
   Proof.
     intros s m m' GV R. apply CO_eq. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ R (GV _ _ Sob)). intros i Hi. cbn [size_chunk] in Hi. right.
-    split; [ split; [ reflexivity | exists (536, 540); split; [ do 4 right; left; reflexivity | cbn [fst snd]; lia ] ] | lia ].
+    split; [ split; [ reflexivity | exists (536, 540); split; [ do 2 right; left; reflexivity | cbn [fst snd]; lia ] ] | lia ].
   Qed.
   (* a last native: the counter within dyn, everything else END_LOOP reads as before *)
   Lemma last_ok : forall m m' st, F m -> In st vm_tab -> V m st -> CB.NR lp P bna bsa bdp Ob oc k nb0 m m' -> CO s0 m -> Cd m' ->
