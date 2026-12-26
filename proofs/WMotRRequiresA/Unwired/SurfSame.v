@@ -14,11 +14,12 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events.
 From SM64.Generated Require surface_load.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld.
-From SM64.Proofs.WMotRRequiresA Require Import FloorList SurfLists SurfLeaves SurfObj.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase.
+From SM64.Proofs.WMotRRequiresA Require Import FloorList SurfLists SurfLeaves SurfAdd SurfXf SurfRead SurfObj.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold OtherKeep HoldSame SurfMore.
 Import ListNotations.
 Local Open Scope Z_scope.
+Module SL := surface_load.
 
 Section LK.
 Variable lp : Clight.program.
@@ -51,10 +52,10 @@ Proof.
   assert (Up : forall hd ns ss, nl P no m hd ns ss -> nl P no m' hd ns ss).
   { intros hd ns ss K. apply (nl_ext P no m m' hd ns ss K). intros y I. destruct (proj1 (in_np_iff no Y0 y) (nl_np P no m hd ns ss K y I)) as (k & Hk & ->). split; apply KP; lia. }
   constructor.
-  - rewrite (Kg _ _ _ _ ltac:(inl) Snp). exact L1.
-  - rewrite (Kg _ _ _ _ ltac:(inl) Ssp). exact L2.
-  - rewrite (Kg _ _ _ _ ltac:(inl) Sna). exact L3.
-  - rewrite (Kg _ _ _ _ ltac:(inl) Ssa). exact L4.
+  - rewrite (Kg SL._sSurfaceNodePool _ _ _ ltac:(inl) Snp). exact L1.
+  - rewrite (Kg SL._sSurfacePool _ _ _ ltac:(inl) Ssp). exact L2.
+  - rewrite (Kg SL._gSurfaceNodesAllocated _ _ _ ltac:(inl) Sna). exact L3.
+  - rewrite (Kg SL._gSurfacesAllocated _ _ _ ltac:(inl) Ssa). exact L4.
   - intros id bp z hd Ph L. rewrite (KH id bp z Ph) in L. destruct (L5 id bp z hd Ph L) as (ns & ss & K & A). exists ns, ss. exact (conj (Up _ _ _ K) A).
   - assert (Ph : phead G SL._gDynamicSurfacePartition bdp) by (split; [ inl | exact Sdp ]).
     intros z hd ns ss L K. rewrite (KH _ bdp z Ph) in L. destruct (L5 _ bdp z hd Ph L) as (ns1 & ss1 & K1 & _).
@@ -79,6 +80,6 @@ Proof.
   split; [ exact (HoldSame.sf_dsall lp m0 m F) | split; [ intros k _ _; exact (HoldSame.sf_off lp pool m0 m k F) | constructor ] ].
   - intros Q _ H s x Os E. destruct (HoldSame.sf_sobj lp m0 m s F Os) as (O0 & So). rewrite So in E. exact (H s x O0 E).
   - exact (HoldSame.sf_stat lp m0 m F).
-  - intros H b1 b2 n a S1 S2 R1 R2 L1 L2. rewrite (Kg _ _ _ _ ltac:(inl) S1) in L1. rewrite (Kg _ _ _ _ ltac:(inl) S2) in L2. exact (H b1 b2 n a S1 S2 R1 R2 L1 L2).
+  - intros H b1 b2 n a S1 S2 R1 R2 L1 L2. rewrite (Kg SL._gSurfaceNodesAllocated _ _ _ ltac:(inl) S1) in L1. rewrite (Kg SL._gSurfacesAllocated _ _ _ ltac:(inl) S2) in L2. exact (H b1 b2 n a S1 S2 R1 R2 L1 L2).
 Qed.
 End LK.
