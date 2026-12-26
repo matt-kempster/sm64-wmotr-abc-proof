@@ -618,9 +618,9 @@ Proof.
   destruct (mobj_set s1) as [x |] eqn:E; [| exact (conj T1 T2)].
   apply mobj_set_eq in E. subst s1. split; [exact T1 |].
   intros y k [Q | I]; [| exact (T2 _ _ I)]. injection Q as <- <-. inv X.
-  match goal with He : eval_expr _ _ _ _ mobj_e _ |- _ =>
-    destruct (ProRows.ev_fld lp H12 bm _ _ _ _ mario._marioObj _ Mint32 oMO _ (proj1 HT) (conj eq_refl eq_refl)
-                ltac:(vm_compute; reflexivity) ltac:(unfold oMO; lia) eq_refl He) as (_ & L) end.
+  match goal with He : eval_expr _ _ _ _ mobj_e _ |- _ => rename He into Hev0 end.
+  destruct (ProRows.ev_fld lp H12 bm _ _ _ _ mario._marioObj _ Mint32 oMO _ (proj1 HT) (conj eq_refl eq_refl)
+              ltac:(vm_compute; reflexivity) ltac:(unfold oMO; lia) eq_refl Hev0) as (_ & L).
   rewrite HO in L. injection L as <-. rewrite PTree.gss. reflexivity.
 Qed.
 

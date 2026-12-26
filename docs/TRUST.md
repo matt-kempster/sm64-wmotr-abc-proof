@@ -38,7 +38,7 @@ Most important first.
    Until they are restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover every object's
-   update (48 native call sites, plus the code around them), and the camera's effect on Mario's
+   update, Mario's included (48 native call sites, plus the code around them), and the camera's effect on Mario's
    world. A false case may still hide in any of them. See [0.7](#row-07-the-open-rows).
 3. **The starting state.** The theorems start from a memory satisfying a long invariant. One such
    memory is built by running the real level entry with eight labeled shortcuts. That the memory of
@@ -268,8 +268,11 @@ piece of real code keeps the invariant". "False" below means **false as stated**
 In each case the repair is to carry one more true fact, not to assume one. The live status list is
 the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 
-**Mario's own code: PROVED, no premise left** (`NaSplit.naFA_proved`; `Hseg_na_open` is gone). It covers
-the calls `execute_mario_action` makes, on states satisfying the invariant:
+**Mario's actions: PROVED** (`NaSplit.naFA_proved`; the row `Hseg_na_open` is gone). Precisely: the calls
+`execute_mario_action` makes keep the invariant, *given that the invariant holds* when they start.
+**This does not make Mario's code premise-free.** The game runs `execute_mario_action` inside Mario's object
+update (`native_res_on` at `bhvMario`, command 9), and that whole update is still assumed to keep the object
+invariant: coin #2, stars, water objects, his object's y (see "Objects" below).
 
 | Piece | Status |
 |---|---|
