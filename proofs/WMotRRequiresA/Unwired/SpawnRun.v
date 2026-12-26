@@ -85,17 +85,114 @@ Variables (bm : block).
 
 (* ---- 2. set_mario_action(m, 4915, 0) ---- *)
 Hypothesis Rcu : resolves_to ge mario._set_mario_action_cutscene mario.f_set_mario_action_cutscene.
+Ltac icast := let v := fresh "v" in let E := fresh "E" in intros v E; match type of E with sem_cast (Vint ?i) _ _ _ = _ => change (Some (Vint i) = Some v) in E end; injection E as <-; evs.
 Ltac pt d := fpt ge Hcenv Hcm bm mario._m d.
 Ltac sw := let n := fresh "n" in let E := fresh "E" in intros n E;
   match type of E with sem_switch_arg (Vint ?i) _ = _ => change (Some (Int.unsigned i) = Some n) in E;
     let r := eval vm_compute in (Int.unsigned i) in change (Int.unsigned i) with r in E end; injection E as <-;
-  cbn [select_switch select_switch_case select_switch_default seq_of_labeled_statement zeq Z.eq_dec]; 
-  match goal with |- wp _ _ ?s _ _ _ => let s' := eval vm_compute in s in idtac end.
+  unfold select_switch; cbn [select_switch_case select_switch_default];
+  repeat match goal with |- context [zeq ?a ?b] => let Hz := fresh "Hz" in destruct (zeq a b) as [Hz | Hz]; [ try discriminate Hz | try (exfalso; exact (Hz eq_refl)) ]; clear Hz end;
+  cbn [select_switch_default seq_of_labeled_statement].
 Theorem cut_same : forall m va t m' vr, evf m (Internal mario.f_set_mario_action_cutscene) [Vptr bm (Ptrofs.repr 0); Vint (Int.repr 4915); va] t m' vr ->
   m' = m /\ vr = Vint (Int.repr 4915).
 Proof using All.
   intros m va t m' vr H. fstart mario.f_set_mario_action_cutscene.
   stp. apply wp_switch; [ exact Hcenv | ]. evs. sw. 
-  match goal with |- ?G => idtac "=====GG" G end.
+stps. cbn [outcome_switch]. stp. unfold Post. evs. icast. auto.
+Qed.
+Definition FS : reg := fun b i => b = bm /\ (4 <= i < 8 \/ 12 <= i < 32).
+Lemma Rcu' : forall b fd, Genv.find_symbol ge mario._set_mario_action_cutscene = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
+  fd = Internal mario.f_set_mario_action_cutscene.
+Proof using Rcu. intros b fd S F. rewrite Genv.find_funct_find_funct_ptr in F. exact (Rcu _ _ S F). Qed.
+Ltac s1 := lazymatch goal with
+  | |- wp _ _ (Sset _ (Efield _ _ _)) _ _ _ => apply wp_seta; intros ?; evs
+  | |- wp _ _ (Sassign (Efield _ mario._flags _) _) _ _ _ => pt 4; evs
+  | |- wp _ _ (Sassign (Efield _ mario._action _) _) _ _ _ => pt 12; evs
+  | |- wp _ _ (Sassign (Efield _ mario._prevAction _) _) _ _ _ => pt 16; evs
+  | |- wp _ _ (Sassign (Efield _ mario._actionState _) _) _ _ _ => pt 24; evs
+  | |- wp _ _ (Sassign (Efield _ mario._actionTimer _) _) _ _ _ => pt 26; evs
+  | |- wp _ _ (Sassign (Efield _ mario._actionArg _) _) _ _ _ => pt 28; evs
+  | |- wp _ _ _ _ _ _ => stp; ck
+  | |- forall v, sem_cast _ _ _ _ = Some v -> _ => intros ? _
+  | |- fr _ _ _ => fail
+  | |- _ => any1
+  end.
+Theorem sma_run : forall m t m' vr, evf m (Internal mario.f_set_mario_action) [Vptr bm (Ptrofs.repr 0); Vint (Int.repr 4915); Vint (Int.repr 0)] t m' vr -> fr FS m m'.
+Proof using All.
+  intros m t m' vr H. fstart mario.f_set_mario_action.
+  stp. apply wp_switch; [ exact Hcenv | ]. evs. any1. sw.
+  stp. stp. stp. stp. icast. icast. callee Rcu' m1 EV. apply cut_same in EV as (-> & ->). evs.
+  stps. cbn [outcome_switch].
+  repeat s1; unfold Post; evs; repeat any1.
+  all: repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end; frs; (split; [ reflexivity | cbn [size_chunk] in *; lia ]).
+Qed.
+
+(* ---- 3. the handler ---- *)
+Record s_pins : Prop := {
+  p_a : a_pins ge;
+  p_fv : resolves_to ge CUT._mario_set_forward_vel mario.f_mario_set_forward_vel;
+  p_an : resolves_to ge CUT._set_mario_animation mario.f_set_mario_animation;
+  p_as : resolves_to ge CUT._perform_air_step MS.f_perform_air_step;
+  p_ac : resolves_to ge CUT._set_mario_action mario.f_set_mario_action;
+  p_la : resolves_to ge CUT._launch_mario_until_land CUT.f_launch_mario_until_land }.
+Hypothesis PS : s_pins.
+Variables (bb bo bs : block) (ob : ptrofs) (oo : Z).
+Hypothesis Nst : ~ is_static ge bm.
+Hypothesis Nbb : bb <> bm.
+Hypothesis Nbo : bo <> bm.
+Hypothesis Sbo : ~ is_static ge bo.
+Hypothesis Ro : 0 <= oo <= 900000.
+Hypothesis Hbs : Genv.find_symbol ge mario._gSineTable = Some bs.
+Hypothesis Nbs : bs <> bm.
+Variable m : mem.
+Variables (y v : float32).
+Hypothesis WO : world ge bm m.
+Hypothesis QU : quiet ge m x z.
+Hypothesis SO : sine_ok ge m.
+Hypothesis Lx : Mem.load Mfloat32 m bm 60 = Some (Vsingle x).
+Hypothesis Ly : Mem.load Mfloat32 m bm 64 = Some (Vsingle y).
+Hypothesis Lz : Mem.load Mfloat32 m bm 68 = Some (Vsingle z).
+Hypothesis Lv : Mem.load Mfloat32 m bm 76 = Some (Vsingle v).
+Hypothesis La : Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 6450)).
+Hypothesis Lo : Mem.load Mint32 m bm 136 = Some (Vptr bo (Ptrofs.repr oo)).
+Hypothesis Lb : Mem.load Mint32 m bm 152 = Some (Vptr bb ob).
+Hypothesis Lw : Mem.load Mint16signed m bm 118 = Some (Vint (Int.repr (-11000))).
+Hypothesis Vo : Mem.valid_block m bo.
+Hypothesis Hy : btw (-8000) 8000 y = true.
+Hypothesis Hv : btw (-100) 100 v = true.
+(* the animation load, from the memory after the velocity is set *)
+Hypothesis SMA : forall m1 t m2 vr, fr (Fv bm) m m1 ->
+  evf m1 (Internal mario.f_set_mario_animation) [Vptr bm (Ptrofs.repr 0); Vint (Int.repr 86)] t m2 vr ->
+  HK ge m1 m2 /\ Ple (Mem.nextblock m1) (Mem.nextblock m2) /\ forall ch d, Mem.load ch m2 bm d = Mem.load ch m1 bm d.
+
+(* x and z kept, y above -8100, the water level kept *)
+Definition S_ok (mk : mem) : Prop := Mem.load Mfloat32 mk bm 60 = Some (Vsingle x) /\ Mem.load Mfloat32 mk bm 68 = Some (Vsingle z)
+  /\ Mem.load Mint16signed mk bm 118 = Some (Vint (Int.repr (-11000)))
+  /\ exists yy, Mem.load Mfloat32 mk bm 64 = Some (Vsingle yy) /\ Float32.cmp Cle (fi (-8100)) yy = true.
+Lemma launch_run : forall t m' vr, evf m (Internal CUT.f_launch_mario_until_land)
+  [Vptr bm (Ptrofs.repr 0); Vint (Int.repr 4915); Vint (Int.repr 86); Vsingle (Float32.of_bits (Int.repr 0))] t m' vr -> S_ok m'.
+Proof using All.
+  intros t m' vr H. fstart CUT.f_launch_mario_until_land.
+  stp. stp. fcast. callee (res_f ge _ _ (p_fv PS)) m1 EV.
+  apply (fwd0_run ge Hcenv Hcm bm bs Hbs Nbs m _ _ _ SO) in EV as (F1 & vx & vz & Wx & Zx & Wz & Zz).
+  assert (K1 : forall ch d w, Mem.load ch m bm d = Some w -> d + size_chunk ch <= 72 \/ 76 <= d /\ d + size_chunk ch <= 80 \/ 96 <= d -> Mem.load ch m1 bm d = Some w).
+  { intros ch d w L R. eapply fr_keep; [ exact F1 | exact L | ]. intros i Hi (_ & Q). lia. }
+  assert (G1 : fr (fun b _ => W ge bm b) m m1) by (eapply fr_impl; [ | exact F1 ]; intros b i _ (-> & _); left; reflexivity).
+  pose proof (tr_world ge bm m m1 WO G1) as W1. pose proof (tr_quiet ge bm m m1 WO G1 _ _ QU) as Q1.
+  stp. stp. callee (res_f ge _ _ (p_an PS)) m2 EV. apply (SMA _ _ _ _ F1) in EV as (HK2 & N2 & E2).
+  pose proof (hk_world ge bm m1 m2 HK2 N2 W1) as W2. pose proof (hk_quiet ge bm m1 m2 HK2 N2 W1 _ _ Q1) as Q2.
+  assert (K2 : forall ch d w, Mem.load ch m bm d = Some w -> d + size_chunk ch <= 72 \/ 76 <= d /\ d + size_chunk ch <= 80 \/ 96 <= d -> Mem.load ch m2 bm d = Some w)
+    by (intros ch d w L R; rewrite E2; exact (K1 _ _ _ L R)).
+  assert (V2 : Mem.valid_block m2 bo) by (pose proof (fr_valid _ _ _ _ F1 Vo) as V; unfold Mem.valid_block in *; eapply Plt_Ple_trans; eassumption).
+  rewrite <- E2 in Wx, Wz.
+  stp. stp. stp. callee (res_f ge _ _ (p_as PS)) m3 EV.
+  apply (as_run ge HC Hcenv Hcm FWC (p_a PS) bm bb bo ob oo Nst Nbb Nbo Sbo Ro m2 y v vx vz W2 Q2) in EV; try assumption;
+    try (apply K2; [ assumption | cbn [size_chunk]; lia ]).
+  destruct EV as (F3 & X3 & Z3 & y3 & Y3 & C3).
+  assert (W3 : Mem.load Mint16signed m3 bm 118 = Some (Vint (Int.repr (-11000)))).
+  { eapply fr_keep; [ exact F3 | apply K2; [ exact Lw | cbn [size_chunk]; lia ] | ]. cbn [size_chunk].
+    intros i Hi [(_ & Q) | [Q | [Q | (Q & _)]]]; [ lia | exact (Nst Q) | congruence | congruence ]. }
+  assert (R3 : S_ok m3) by (unfold S_ok; eauto 10).
+  Show.
 Abort.
 End R.
