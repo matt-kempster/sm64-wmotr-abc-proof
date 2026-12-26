@@ -349,6 +349,7 @@ Qed.
 Definition ownR (d : Z) : Prop := ~ (160 <= d < 168 \/ 172 <= d < 180 \/ 412 <= d < 416 \/ 332 <= d < 336).
 Definition ownD (d : Z) : Prop := ~ (332 <= d < 336 \/ 116 <= d < 118).
 Definition ownT (d : Z) : Prop := ~ (336 <= d < 344 \/ 396 <= d < 400).
+Ltac owt := let y := fresh "y" in let Hy := fresh "Hy" in intros y Hy; cbv [size_chunk O_CMD O_FLAGS O_ACTION O_PREVACT O_TIMER RAW_OFF] in Hy; unfold ownR, ownD, ownT; lia.
 Lemma ps_nbl : forall b, LsContract.gblk G SndXc.ps_globals b -> LsContract.gblk G NBL b.
 Proof. intros b (g & I & S). exists g. split; [ unfold NBL; apply in_or_app; right; apply in_or_app; right; exact I | exact S ]. Qed.
 Lemma ws_nbl : forall b, LsContract.gblk G UnloadObj.ws_u b -> LsContract.gblk G NBL b.
@@ -388,7 +389,7 @@ Proof.
   destruct (ObjLoop.ring_i_spec _ _ _ _ _ (ObjLoop.rings_nth _ _ _ _ R 9 ltac:(unfold NLIST; lia))) as ((nx & L1 & _) & R9).
   destruct (R9 k0 I0) as (_ & nx2 & L2 & _). apply load_valid in L1, L2.
   refine (rings_keep pool la _ _ (fun i => conj L1 (H2 i)) _ _ _ (Npl lp pool la Hp Hl) U R).
-  intros j i Hj Hi. split; [ exact L2 | apply (H1 j i Hj). unfold O_NEXT, O_PREV in Hi. lia ].
+  intros j i Hj Hi. split; [ exact L2 | apply (H1 j i Hj); unfold O_NEXT, O_PREV in Hi; lia ].
 Qed.
 
 (* ---- 6. the entry of a spawn ---- *)
@@ -418,6 +419,7 @@ Proof.
   intros m rs fs k0 v m1 [E1 E2 E3 E4 E5 E6 E7] Vr (bc & Sbc & (b & fd & t & S & F & H)).
   rewrite (is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) dm_so _ _ S F) in H.
   destruct can_word as (Iv & w & Nw & Lw). destruct (E5 _ _ _ _ Sbc Iv Nw) as (vw & L & ->).
+  change (4 * Z.of_nat 0) with (Ptrofs.unsigned Ptrofs.zero) in L.
   destruct (spawn_real lp H12 pool la fl bpg gol Hp Hl Hf Hb Hgl m rs fs _ _ _ bc _ w _ _ _ Vr E1 E2 E3 E4 L
               ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) (fun Z => conj (E6 Z) E7) H)
     as (mu & rs1 & k & fs' & T & Hk & -> & R & U).
@@ -428,7 +430,7 @@ Proof.
   - assert (A : forall b z, OFF (fun _ => True) k0 k b z -> AKEEP pool la fl bpg b z /\ KP pool (k * OSZ) b z /\ ~ LsContract.gblk G UnloadObj.ws_u b).
     { intros b' z [(-> & j & d & Hj & Hd & -> & Njk & _) | N].
       - split; [ split | split ].
-        + unfold GCELL, G_PREV, G_CHILD, OSZ. intros [(_ & j' & Hj' & K) | (K & _)]; [ lia | exact (Npb lp pool bpg Hp Hb K) ].
+        + unfold Gkeep, GCELL, G_PREV, G_CHILD, OSZ. intros [(_ & j' & Hj' & K) | (K & _)]; [ lia | exact (Npb lp pool bpg Hp Hb K) ].
         + unfold RCELL, O_NEXT, O_PREV, OSZ. intros [(_ & j' & Hj' & K) | [K | K]]; [ lia | exact (Npl lp pool la Hp Hl K) | exact (Npf lp pool fl Hp Hf K) ].
         + unfold KP, OSZ in *. right. lia.
         + apply (UnloadObj.gblk_not G _ _ _ Hp). vm_compute. reflexivity.
@@ -437,8 +439,8 @@ Proof.
         assert (M3 : b' <> fl) by (intros ->; exact (N (in_nbl _ _ (or_intror (or_intror (or_introl eq_refl))) Hf))).
         assert (M4 : b' <> bpg) by (intros ->; exact (N (in_nbl _ _ (or_intror (or_intror (or_intror (or_introl eq_refl)))) Hb))).
         split; [ split | split ].
-        + intros [(K & _) | (K & _)]; contradiction.
-        + intros [(K & _) | [K | K]]; contradiction.
+        + intros [(K & _) | (K & _)]; [ exact (M1 K) | exact (M4 K) ].
+        + intros [(K & _) | [K | K]]; [ exact (M1 K) | exact (M2 K) | exact (M3 K) ].
         + left. exact M1.
         + intros K. exact (N (ws_nbl b' K)). }
     apply (kp_trans _ m mu m1).
@@ -483,7 +485,7 @@ Qed.
 Lemma iv_sp : forall mx vx m1, mx = m -> Mem.load Mint32 mx bco 0 = Some (Vptr pool (Ptrofs.repr (k0 * OSZ))) ->
   spawn G pool (k0 * OSZ) mx vx m1 -> sp_ok pool bco (k0 * OSZ) vx m1.
 Proof.
-  intros mx vx m1 -> _ S. destruct (spawn_step m rs fs k0 vx m1 E (vs_rings _ _ _ V) S) as (k & -> & Hk & Nk & _ & _ & K).
+  intros mx vx m1 -> _ S. destruct (spawn_step m rs fs k0 vx m1 E (vs_rings _ _ _ V) S) as (k & -> & Hk & Nk & _ & K).
   assert (N : k <> k0) by (intros ->; exact (Nk 9%nat ltac:(auto) (vs_in _ _ _ V))).
   split; [ exact (cur_kp _ _ _ _ _ _ K Lc) | ]. exists (k * OSZ). pose proof (slot_num k Hk). pose proof nk0.
   split; [ reflexivity | ]. unfold NSLOT, OSZ in *. lia.
@@ -497,9 +499,9 @@ Proof.
   assert (PK : forall ch d x, 104 <= d -> d + size_chunk ch <= 608 -> (forall y, d <= y < d + size_chunk ch -> ownR y) ->
     CM.load ch m pool (k0 * OSZ + d) = Some x -> CM.load ch m1 pool (k0 * OSZ + d) = Some x)
     by (intros ch d x D1 D2 O; exact (pl_kp ownR k0 (-1) m m1 ch k0 d x K Hk D1 D2 ltac:(lia) (or_intror O))).
-  apply PK in C1; [ | vm_compute; discriminate | vm_compute; discriminate | unfold ownR; cbn; lia ].
-  apply PK in G1; [ | vm_compute; discriminate | vm_compute; discriminate | unfold ownR; cbn; lia ].
-  apply PK in P; [ | vm_compute; discriminate | vm_compute; discriminate | unfold ownR; cbn; lia ].
+  apply PK in C1; [ | vm_compute; discriminate | vm_compute; discriminate | owt ].
+  apply PK in G1; [ | vm_compute; discriminate | vm_compute; discriminate | owt ].
+  apply PK in P; [ | vm_compute; discriminate | vm_compute; discriminate | owt ].
   rewrite <- CM.load_eq in A, T.
   pose proof (rd_lid_mk m1 k0 b w g a' (l_p l) (l_t l) C1 G1 A P T ltac:(num) lp_rng Bt) as L1.
   eexists. split; [ | split; [ exact L1 | ] ].
@@ -520,7 +522,7 @@ Proof.
   intros m1 (mu & co & S & (O1 & O2) & _ & F & _ & A & Fl). pose proof nk0 as Hk.
   destruct (spawn_step m rs fs k0 _ mu E (vs_rings _ _ _ V) S) as (k & Ek & Hk' & Nk & (rs' & R & R9 & R4) & K0).
   assert (Eco : co = k * OSZ).
-  { unfold slot_v in Ek. injection Ek as Ek. pose proof (slot_num k Hk') as B. apply (f_equal Ptrofs.unsigned) in Ek.
+  { unfold slot_v in Ek. pose proof (slot_num k Hk') as B. apply (f_equal (fun x => match x with Vptr _ o => Ptrofs.unsigned o | _ => 0 end)) in Ek.
     rewrite !Ptrofs.unsigned_repr in Ek by num. exact Ek. }
   subst co. assert (Nk0 : k0 <> k) by (intros ->; exact (Nk 9%nat ltac:(auto) (vs_in _ _ _ V))).
   assert (K : kp (OFF ownD k0 k) m m1).
@@ -530,9 +532,9 @@ Proof.
   assert (PK : forall ch d x, 104 <= d -> d + size_chunk ch <= 608 -> (forall y, d <= y < d + size_chunk ch -> ownD y) ->
     CM.load ch m pool (k0 * OSZ + d) = Some x -> CM.load ch m1 pool (k0 * OSZ + d) = Some x)
     by (intros ch d x D1 D2 O; exact (pl_kp ownD k0 k m m1 ch k0 d x K Hk D1 D2 Nk0 (or_intror O))).
-  apply PK in C1; [ | vm_compute; discriminate | vm_compute; discriminate | unfold ownD; cbn; lia ].
-  apply PK in P; [ | vm_compute; discriminate | vm_compute; discriminate | unfold ownD; cbn; lia ].
-  apply PK in T; [ | vm_compute; discriminate | vm_compute; discriminate | unfold ownD; cbn; lia ].
+  apply PK in C1; [ | vm_compute; discriminate | vm_compute; discriminate | owt ].
+  apply PK in P; [ | vm_compute; discriminate | vm_compute; discriminate | owt ].
+  apply PK in T; [ | vm_compute; discriminate | vm_compute; discriminate | owt ].
   rewrite <- CM.load_eq in A, Fl.
   pose proof (rd_lid_mk m1 k0 b w _ 3 (l_p l) (l_t l) C1 Fl A P T ltac:(num) lp_rng Bt) as L1.
   eexists. split; [ | split; [ exact L1 | ] ].
@@ -567,7 +569,7 @@ Proof.
   assert (C' : exists c, clk (l_a l) (l_a l) (l_t l) = Some c \/ 3 <= l_a l <= 100) by (destruct C as [(c & C) | C]; [ exists c; left; exact C | exists 0; right; exact C ]).
   destruct C' as (c & C').
   pose proof (loop_run G Hcv pool bco (k0 * OSZ) Hco Hoo Nco (v_unl v) (Qs lp) q_off
-    (snd_real lp H12 pool bco Hp Hco (k0 * OSZ) Hoo) (fun x => x = m) iv_sp
+    (snd_real lp H12 pool bco Hco (k0 * OSZ) Hoo) (fun x => x = m) iv_sp
     (is_fn_of lp _ _ _ (linked12_LO_obj_behaviors lp H12) dm_ini) (is_fn_of lp _ _ _ (linked12_LO_obj_behaviors lp H12) dm_act)
     m t0 (l_a l) (l_t l) c m1 vr eq_refl lid_at0 C' unl_mm H) as R.
   unfold ran in R. destruct (lid_next (v_unl v) (l_a l) (l_t l)) as [a'|] eqn:N; [ | exact (rem_view m1 R) ].
@@ -608,8 +610,8 @@ Proof.
   assert (PK : forall ch d x, 104 <= d -> d + size_chunk ch <= 608 -> (forall y, d <= y < d + size_chunk ch -> ownT y) ->
     CM.load ch m pool (k0 * OSZ + d) = Some x -> CM.load ch m1 pool (k0 * OSZ + d) = Some x)
     by (intros ch d x D1 D2 O; exact (pl_kp ownT k0 (-1) m m1 ch k0 d x K Hk D1 D2 ltac:(lia) (or_intror O))).
-  apply PK in C1; [ | vm_compute; discriminate | vm_compute; discriminate | unfold ownT; cbn; lia ].
-  apply PK in G1; [ | vm_compute; discriminate | vm_compute; discriminate | unfold ownT; cbn; lia ].
+  apply PK in C1; [ | vm_compute; discriminate | vm_compute; discriminate | owt ].
+  apply PK in G1; [ | vm_compute; discriminate | vm_compute; discriminate | owt ].
   rewrite <- CM.load_eq in A1, T1, P1.
   assert (B : a' = l_a l /\ (p' = l_a l \/ p' = l_p l) /\ Int.min_signed <= t' <= Int.max_signed).
   { unfold tailc in Et. destruct (l_a l =? l_p l); injection Et as <- <- <-.
