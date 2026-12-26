@@ -16,7 +16,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require surface_collision mario math_util level_update.
 From SM64.Proofs Require Import MarioModel.MathGeomGated.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList CeilList TerrainSound.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import WpKit SurfLeaves SurfXf SurfVerts LidHold LidPlat WallOff HoldMore CopyHold WallStay.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import WpKit SurfLeaves SurfXf SurfVerts LidHold LidPlat WallOff HoldMore CopyHold WallStay SpawnStay.
 Import ListNotations.
 Module MU := math_util.
 Local Open Scope Z_scope.
@@ -25,20 +25,84 @@ Local Notation F32 := (Binary.is_finite 24 128).
 
 Definition rgn (b0 : block) (lo sz : Z) : reg := fun b i => b = b0 /\ lo <= i < lo + sz.
 
+(* a call whose arguments are read by hand *)
+Lemma wp_call_ev : forall ge e opt g targs tres cc al (Q : post) L m, e ! g = None ->
+  (forall le vargs, agree L le -> eval_exprlist ge e le m al targs vargs -> forall vres m', calls ge g vargs m vres m' ->
+     Q Out_normal (match opt with Some x => up x vres L | None => L end) m') ->
+  wp ge e (Scall opt (Evar g (Tfunction targs tres cc)) al) Q L m.
+Proof.
+  intros ge e opt g targs tres cc al Q L m He H le t le' m' out A X. inv X.
+  match goal with C : classify_fun _ = _ |- _ => cbn in C; injection C as <- <- <- end.
+  exists (match opt with Some x => up x vres L | None => L end). split.
+  - destruct opt; [ exact (agree_up _ _ _ _ A) | exact A ].
+  - match goal with E : eval_exprlist _ _ _ _ _ _ _ |- _ => apply (H _ _ A E) end.
+    match goal with E : eval_expr _ _ _ _ (Evar _ _) _ |- _ => inv E end.
+    match goal with E : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv E; [ congruence | ] end.
+    match goal with E : deref_loc _ _ _ _ _ _ |- _ => inv E; cbn in *; try discriminate end.
+    eexists _, _, _. eauto.
+Qed.
+(* an array read as a pointer *)
+Lemma lv_arr : forall ge e le m a ty n v (P : block -> ptrofs -> Prop), typeof a = tarray ty n ->
+  match a with Efield _ _ _ | Evar _ _ => True | _ => False end ->
+  (forall b o bf, eval_lvalue ge e le m a b o bf -> bf = Full /\ P b o) -> eval_expr ge e le m a v -> exists b o, v = Vptr b o /\ P b o.
+Proof.
+  intros ge e le m a ty n v P T Sh LV H. destruct H; try contradiction. destruct (LV _ _ _ H) as (-> & K). rewrite T in H0.
+  inv H0; match goal with A : access_mode _ = _ |- _ => try discriminate A end. eauto.
+Qed.
+
+(* ---- tactics for the runs ---- *)
+Ltac vk := unfold vK; evs.
+Ltac flat := change Archi.ptr64 with false in *; cbv iota in *.
+Ltac fcast := let v := fresh "v" in let E := fresh "E" in intros v E;
+  lazymatch type of E with sem_cast (Vsingle ?f) _ _ _ = _ => change (Some (Vsingle f) = Some v) in E end; injection E as <-; evs.
+Ltac keepst S := match type of S with Mem.store Mfloat32 _ ?b ?z (Vsingle ?f) = Some ?m' =>
+    assert (Mem.load Mfloat32 m' b z = Some (Vsingle f)) by exact (Mem.load_store_same _ _ _ _ _ _ S) | _ => idtac end; carry S.
+
+(* closed integer tests *)
+Ltac ck := repeat match goal with |- context [Int.eq ?a ?b] =>
+  let r := eval vm_compute in (Int.eq a b) in lazymatch r with true => idtac | false => idtac end; change (Int.eq a b) with r end; cbn [negb andb orb]; evs.
+Ltac gkn := let v := fresh "v" in let E := fresh "E" in intros v E;
+  match type of E with Mem.load _ _ _ ?z = _ => let z' := eval vm_compute in z in change z with z' in E end;
+  match goal with K : Mem.load ?ch ?m ?b ?z = Some _ |- _ => match type of E with Mem.load ch m b z = _ => rewrite K in E; injection E as <- end end; evs.
+Ltac zst S := match type of S with Mem.store _ _ _ ?z _ = _ => let z' := eval vm_compute in z in change z with z' in S end.
+Ltac bv := let b := fresh "b" in let E := fresh "E" in intros b E;
+  match type of E with bool_val (Vint ?i) _ _ = _ => change (Some (negb (Int.eq i Int.zero)) = Some b) in E;
+    let r := eval vm_compute in (negb (Int.eq i Int.zero)) in change (negb (Int.eq i Int.zero)) with r in E end; injection E as <-; cbv iota.
+Ltac cmpv c := let r := eval vm_compute in c in let v := fresh "v" in let E := fresh "E" in intros v E;
+  lazymatch r with true => change (Some (Vint Int.one) = Some v) in E | false => change (Some (Vint Int.zero) = Some v) in E end; injection E as <-; evs.
+Ltac any1 := lazymatch goal with
+  | |- cst _ _ _ _ _ => first [ apply cst_any; intros ? ]
+  | |- bop _ _ _ _ _ _ _ _ => apply bop_any; intros ?
+  | |- cond _ _ _ _ _ => apply cond_any
+  | |- forall v, sem_binary_operation _ Oshl _ _ _ _ _ = Some v -> _ =>
+      let v := fresh "v" in let E := fresh "E" in intros v E; change (Some (Vint (Int.shl (Int.repr 1) (Int.repr 16))) = Some v) in E; injection E as <-; evs
+  | |- forall v, sem_binary_operation _ Oand (Vint ?a) _ (Vint ?b) _ _ = Some v -> _ =>
+      let v := fresh "v" in let E := fresh "E" in intros v E; change (Some (Vint (Int.and a b)) = Some v) in E; injection E as <-; evs
+  | |- forall v, sem_binary_operation _ Oeq (Vint ?a) _ (Vint ?b) _ _ = Some v -> _ => cmpv (Int.eq a b)
+  | |- forall v, sem_binary_operation _ One (Vint ?a) _ (Vint ?b) _ _ = Some v -> _ => cmpv (negb (Int.eq a b))
+  | |- forall v, sem_cast (Vint ?a) _ (Tint IBool _ _) _ = Some v -> _ => cmpv (negb (Int.eq a Int.zero))
+  | |- forall v, sem_binary_operation _ _ _ _ _ _ _ = Some v -> _ => intros ? _
+  | |- forall v, sem_cast (Vsingle _) _ _ _ = Some v -> _ => fcast
+  | |- forall b, bool_val (Vint _) _ _ = Some b -> _ => bv
+  | |- forall m', Mem.store _ _ _ _ _ = Some m' -> _ => let m1 := fresh "ms" in let S := fresh "S" in intros m1 S; zst S; keepst S
+  | |- _ /\ _ => split
+  end; evs.
+(* MarioState fields, by offset *)
+Ltac fgt ge Hcm bm X d := eapply (get_g ge _ bm X _ d); [ intros ? ? ? ? ? ?; eapply (ms_lv ge Hcm _ bm X); [ vm_compute; reflexivity | assumption ] | exact I | reflexivity | lia | clo; reflexivity | ].
+Ltac fgte ge Hcm bm X d0 i := eapply (get_g ge _ bm X _ (d0 + 4 * i)); [ intros ? ? ? ? ? ?; eapply (el_lv ge Hcm _ bm X); [ vm_compute; reflexivity | lia | lia | assumption ] | exact I | reflexivity | lia | clo; reflexivity | ].
+Ltac fpt ge Hcenv Hcm bm X d := eapply (put_g ge Hcenv _ bm X _ d); [ intros ? ? ? ? ? ?; eapply (ms_lv ge Hcm _ bm X); [ vm_compute; reflexivity | assumption ] | reflexivity | lia | clo; reflexivity | ].
+Ltac fpte ge Hcenv Hcm bm X d0 i := eapply (put_g ge Hcenv _ bm X _ (d0 + 4 * i)); [ intros ? ? ? ? ? ?; eapply (el_lv ge Hcm _ bm X); [ vm_compute; reflexivity | lia | lia | assumption ] | reflexivity | lia | clo; reflexivity | ].
+
 Section CALLS.
 Variable ge : genv.
 Hypothesis HC : cenv_has ge.
 Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
 Notation evf := (eval_funcall function_entry2 ge).
 
-Ltac fcast := let v := fresh "v" in let E := fresh "E" in intros v E;
-  lazymatch type of E with sem_cast (Vsingle ?f) _ _ _ = _ => change (Some (Vsingle f) = Some v) in E end; injection E as <-; evs.
-Ltac keepst S := match type of S with Mem.store ?ch _ ?b ?z ?w = Some ?m' =>
+Ltac keepstv S := match type of S with Mem.store ?ch _ ?b ?z ?w = Some ?m' =>
     assert (Mem.load ch m' b z = Some (Val.load_result ch w)) by exact (Mem.load_store_same _ _ _ _ _ _ S);
     cbn [Val.load_result] in * | _ => idtac end; carry S.
-Ltac pst := let m1 := fresh "mp" in let S := fresh "S" in split; [ reflexivity | ]; evs; try fcast; intros m1 S; ofs S; keepst S.
-Ltac vk := unfold vK; evs.
-Ltac flat := change Archi.ptr64 with false in *; cbv iota in *.
+Ltac pst := let m1 := fresh "mp" in let S := fresh "S" in split; [ reflexivity | ]; evs; try fcast; intros m1 S; ofs S; keepstv S.
 Ltac frl := repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end; frs.
 
 (* ---- 1. vec3f_copy, vec3s_set ---- *)
