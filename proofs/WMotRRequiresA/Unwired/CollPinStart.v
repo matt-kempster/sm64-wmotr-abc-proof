@@ -8,7 +8,7 @@ From compcert Require Import Coqlib Maps Integers Floats Values AST Memory Globa
 From SM64.Proofs Require Import Interp.ClightInterp Interp.LinkGenv Interp.MemBuild
   Interp.InitMemC Interp.InterpFrame.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
-From SM64.Proofs.WMotRRequiresA Require Import StartTerrain AudioBoot.
+From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec WMotREntry EntryWarp TerrainRun StartTerrain AudioBoot.
 From SM64.Proofs.NoAImpliesNoFly Require BootRun.
 From SM64.Generated Require object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld.
