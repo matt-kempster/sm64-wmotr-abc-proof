@@ -7,6 +7,7 @@
 (*             a slot still to run                                           *)
 (*   gco_keep, flg_keep  the loop's own two stores keep both                 *)
 (*   coin_unnamed        no surface names a coin formation                   *)
+(*   ts_frozen           a lid's or a box's row in the time-stop loop        *)
 (* Not used by a capstone yet.                                               *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -15,9 +16,9 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require platform_displacement object_list_processor behavior_script area level_update mario camera save_file surface_load.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderKeep ClearKeep FfWorld SurfLists SurfAdd SurfObj BhvVM.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderKeep ClearKeep FfWorld SurfLists SurfAdd SurfObj BhvVM ObjStep CollWalk ObjRing.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace SurfMore SavePin SurfSame.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace SurfMore SavePin SurfSame StopFrz LidView.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module BS := behavior_script.
@@ -203,5 +204,58 @@ Proof.
   pose proof (Genv.genv_vars_inj G _ _ S1' R) as Q. rewrite Q in Isp.
   assert (X : existsb (Pos.eqb OW.COINF) OW.sp_scripts = true) by (apply existsb_exists; exists OW.COINF; exact (conj Isp (Pos.eqb_refl _))).
   rewrite coin_nsp in X. discriminate X.
+Qed.
+(* ---- 5. the time-stop loop: a lid or a box is frozen ---- *)
+Hypothesis Hbc_sym : Genv.find_symbol G mario._gControllers = Some bc.
+Hypothesis Hoc0 : oc0 = Ptrofs.zero.
+Notation A := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_on).
+Lemma a_ow : forall m, A m -> OW.obj_w G bm m /\ RenderKeep.phiw lp bm m.
+Proof. intros m (_ & P & _ & _ & _ & O). exact (conj O P). Qed.
+(* in a time stop with the cannon open there is no lid (tsoff), so D0 asks nothing *)
+Lemma cl_tail : forall k l m, PW m -> OW.tsa G m = true -> CL (k :: l) m -> CL l m.
+Proof.
+  intros k l m (_ & (v1 & V1 & W) & _) T (v & V & A1 & _ & C). rewrite V in V1. injection V1 as <-.
+  exists v. split; [ exact V | split; [ intros x I J; exact (A1 x I (or_intror J)) | split; [ | intros E; congruence ] ] ].
+  intros U x I _. exfalso. unfold vok in W. apply andb_prop in W as [_ W]. unfold tsoff in W. rewrite U in W. cbn [negb orb] in W.
+  apply orb_true_iff in W as [W | W].
+  - destruct (v_lids v); [ destruct I | discriminate W ].
+  - pose proof (bitoff_f _ _ W) as Q. rewrite (tsa_bit lp m (v_time v) (proj1 (view_t lp pool la Hp Hl m v V))) in T. congruence.
+Qed.
+Lemma frz_of : forall m rs k, LP.places G m -> OW.rings m pool la = Some rs -> In k (nth 9 rs []) ->
+  OW.runs G pool m k OW.BOXS = true \/ OW.runs G pool m k OW.LIDS = true -> LP.frz m pool (k * OW.OSZ).
+Proof.
+  intros m rs k (p1 & l1 & lk & bk & E1 & E2 & RL & RB & HL & HB) R I D. rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
+  unfold ring_runs in RL, RB. rewrite (ObjLoop.rings_nth _ _ _ _ R 9 ltac:(unfold OW.NLIST; lia)) in RL, RB. injection RL as <-. injection RB as <-.
+  destruct D as [D | D].
+  - destruct (HB k ltac:(apply filter_In; exact (conj I D))) as (x & y & z & l & _ & _ & _ & _ & B). exact (conj (LP.bx_it _ _ _ _ _ B) (LP.bx_af _ _ _ _ _ B)).
+  - destruct (HL k ltac:(apply filter_In; exact (conj I D))) as (x & y & z & l & _ & _ & _ & (_ & _ & F) & _). exact F.
+Qed.
+Theorem ts_frozen : forall k pre post rs le m t le' m' out, A m -> PW m -> OW.tsa G m = true ->
+  OW.rings m pool la = Some rs -> nth 9 rs [] = pre ++ k :: post -> OW.runs G pool m k OW.BOXS = true \/ OW.runs G pool m k OW.LIDS = true ->
+  CL (k :: post) m -> le ! OLP._firstObj = Some (OW.slot_v pool k) ->
+  exec_stmt function_entry2 G empty_env le m (ObjLoop.app_seq (ObjLoop.loop_pre OLP.f_update_objects_during_time_stop) Sskip) t le' m' out ->
+  PW m' /\ CL post m' /\ OW.rings m' pool la = Some rs.
+Proof.
+  intros k pre post rs le m t le' m' out HA HP T R E D HC Hv Hx. destruct (a_ow m HA) as (O & Ph).
+  assert (I : In k (nth 9 rs [])) by (rewrite E; apply in_or_app; right; left; reflexivity).
+  pose proof (cl_tail k post m HP T HC) as HC'. pose proof HP as (((_ & Pl) & _) & _).
+  pose proof (frz_of m rs k Pl R I D) as Fz. pose proof O as O1.
+  destruct O1 as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs1 & fs & E1 & E2 & E3 & E4 & E5 & E6 & E7 & C).
+  rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
+  pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as R1. rewrite R in R1. injection R1 as <-.
+  pose proof (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ C) as (Nd & _). pose proof (NoDup_app_remove_r _ _ Nd) as Nr.
+  destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (km & I1 & Lm & _).
+  pose proof (LidView.ring_rng pool la m rs 9 k R ltac:(unfold OW.NLIST; lia) I) as Hk.
+  pose proof (LidView.ring_rng pool la m rs 0 km R ltac:(unfold OW.NLIST; lia) I1) as Hkm.
+  assert (N : k <> km) by (intros ->; exact (CollWalk.nodup_disj rs 0 9 km Nr ltac:(discriminate) I1 I)).
+  destruct (SymbolicLinking.linkorder_resolves_symbol lp BS.prog BS._gCurrentObject _ (linked12_LO_behavior_script lp H12) ltac:(vm_compute; reflexivity)) as (go & Sgo).
+  assert (Ne : forall id b, Genv.find_symbol G id = Some b -> Pos.eqb id BS._gCurrentObject = false -> b <> go).
+  { intros id b Sb Q ->. rewrite (Genv.genv_vars_inj G _ _ Sb Sgo), Pos.eqb_refl in Q. discriminate Q. }
+  destruct (StopFrz.frz_body lp H12 go pool gmo k km m le t le' m' out Sgo E5 (Ne _ _ Hp eq_refl) (Ne _ _ E5 eq_refl) Hk Hkm N Lm Fz Hv Hx) as (m1 & i & St1 & St2).
+  destruct (ObjStep.gco_step lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 go pool k m m1 Sgo Hp St1 HA) as (HA1 & Hc1 & R1).
+  destruct (ObjStep.flg_step lp bm Hbm_sym bc oc0 SafeB Hbc_sym go pool k m1 m' i Hp (Ne _ _ Hp eq_refl) St2 HA1 Hc1) as (_ & _ & R2).
+  destruct (a_ow m1 HA1) as (O1 & Ph1).
+  destruct (gco_keep go m m1 _ Sgo O Ph St1) as (K1 & K2). destruct (flg_keep go k m1 m' _ Sgo O1 Ph1 St2) as (K3 & K4).
+  split; [ exact (K3 (K1 HP)) | split; [ exact (K4 _ (K2 _ HC')) | rewrite (R2 la Hl), (R1 la Hl); exact R ] ].
 Qed.
 End TER.
