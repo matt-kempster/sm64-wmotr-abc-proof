@@ -158,7 +158,7 @@ Definition IST (i : nat) (m : mem) : Prop := if Nat.leb i 14 then PI i m else if
 Definition ISTx (i : nat) (m : mem) : Prop := i = 15%nat /\ DN m.
 
 Lemma st_re : forall mV m m' u act st ob rc b, Stv mV m u act st ob rc b -> fr (fun bl z => WQ bl z \/ WS bl z) m m' -> Stv m' m' u act st ob rc b.
-Proof. intros mV m m' u act st ob rc b T F. eapply st_gen; [ eassumption .. | split; reflexivity ]. Qed.
+Proof. intros mV m m' u act st ob rc b T F. eapply st_gen; [ eassumption .. | split; reflexivity | intros ? ? _; reflexivity ]. Qed.
 Lemma cu_ws : forall m m', fr (CU pool bcc k0) m m' -> fr (fun bl z => WQ bl z \/ WS bl z) m m'.
 Proof.
   intros m m'. apply fr_impl. intros b z _ [-> | (-> & D)]; right; [ right; exists BS._gCurBhvCommand; split; [ left; reflexivity | exact Hcc ] | left; split; [ reflexivity | lia ] ].
@@ -440,7 +440,7 @@ Qed.
 Lemma start_15 : settled m0 pool oo -> forall m, fr (PRg pool k0) m0 m -> RDY m.
 Proof.
   intros Pc m R. exists b0. split; [ exact (v1_same v0 b0 B0 Hv) | ].
-  eapply st_re; [ eapply (st_0 lp pool la bco gmo bms bmp bob brc) with (mV := m0); try eassumption; split; reflexivity | ].
+  eapply st_re; [ eapply (st_0 lp pool la bco gmo bms bmp bob brc) with (mV := m0); try eassumption; first [ split; reflexivity | intros ? ? _; reflexivity ] | ].
   eapply fr_impl; [ | exact R ]. intros b z _ (-> & D). cbv beta in D. left. left. split; [ reflexivity | exists (z - oo) ]. unfold ownb, rdc. lia.
 Qed.
 Lemma tq_wq : forall b z, TQr lp pool k0 b z -> WQ b z.

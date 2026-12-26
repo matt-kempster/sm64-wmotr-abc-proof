@@ -265,6 +265,7 @@ Proof.
   - eapply plc_eq; [ | exact (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]. intros ch d _. apply (fr_load F m m' ch _ _ Fr V). intros i _. exact (N i).
   - eapply gfx_eq; [ exact Fr | intros; eapply st_vb; eassumption | intros bl z S; exact (Ng bl z S) | exact (s_gfx _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ].
   - eapply (fun X1 X2 X3 X4 => vc_fr lp pool Hp k0 mV F m m' Fr X1 X2 X3 X4); [ intros; eapply st_vb; eassumption | intros z Fz; destruct (N z Fz) | exact Nc | exact (s_vm _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ].
+  - eapply (fun X => tc_fr pool k0 mV F m m' Fr V X); [ intros z Fz; destruct (N z Fz) | exact (s_ty _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ].
 Qed.
 (* a store in the global bx, one of the camera's two cells *)
 Lemma cells_ne : bob <> brc /\ bob <> pool /\ brc <> pool /\ bob <> bms /\ brc <> bms.
