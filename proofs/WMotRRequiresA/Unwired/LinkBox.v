@@ -169,7 +169,7 @@ Section BOX.
       + intros id co Hco. exact (linkorder_comp_env_extends lp p id co (oLO lp H12 i p Hn) Hco).
     - right. unfold a_find, l_leaves in Hl'. cbn [find fst] in Hl'.
       destruct (Pos.eqb SPAWN f) eqn:E1; [ apply Pos.eqb_eq in E1; subst f; injection Hl' as <-;
-        exact (spawn_leaf lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 nb0 Hnb0 b fd Hs Hff) | ].
+        exact (spawn_leaf lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 b fd Hs Hff) | ].
       destruct (Pos.eqb math_util._sqrtf f) eqn:E2; [ apply Pos.eqb_eq in E2; subst f; injection Hl' as <-;
         exact (sqrtf_leaf lp H12 Hsq pool gB la fl gol k0 nb0 b fd Hs Hff) | ].
       destruct (Pos.eqb math_util._mtxf_rotate_zxy_and_translate f) eqn:E3; [ apply Pos.eqb_eq in E3; subst f; injection Hl' as <-;

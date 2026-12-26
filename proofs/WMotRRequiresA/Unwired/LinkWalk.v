@@ -19,7 +19,7 @@
 From Coq Require Import ZArith List Lia Bool Permutation.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep Linking.
-From SM64.Generated Require behavior_actions object_helpers object_list_processor area math_util behavior_data.
+From SM64.Generated Require behavior_actions object_helpers object_list_processor area math_util behavior_data behavior_script surface_load.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs Require MtxfBody ObjHelpersBodies PrintBodies MathGeomGated CensusV2 SpawnBodies.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame ObjSpawn.
@@ -43,9 +43,9 @@ Definition atab := list (ident * list ak).
 Definition a_find (f : ident) (t : atab) : option (list ak) := option_map snd (find (fun e => Pos.eqb (fst e) f) t).
 Definition kc_find (t : ident) (kc : list (ident * int)) : option int := option_map snd (find (fun e => Pos.eqb (fst e) t) kc).
 
-(* type, graph links, ring links, respawnInfoType, collisionData, respawnInfo:
-   never stored to *)
-Definition XL : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608)].
+(* type, graph links, ring links, respawnInfoType, collisionData, respawnInfo,
+   and the script cursor and stack: never stored to *)
+Definition XL : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608); (460, 500)].
 Definition al4 : list ident := allow_n ++ [BO._sMistParticles].
 Definition XA4 : option (list ident) := Some al4.
 
@@ -190,6 +190,13 @@ Definition l_ent_ok (tab : atab) (c : ident * nat * list ak) : bool :=
 Lemma ltab_ok : forallb (l_ent_ok ltab_of) ltab = true.
 Proof. vm_compute. reflexivity. Qed.
 
+(* the running slot's type, respawn cells, collisionData, script cursor and stack *)
+Definition RSL : list (Z * Z) := [(0, 2); (502, 504); (536, 540); (604, 608); (460, 500)].
+
+(* globals the script loop and a surface load write, and no invariant reads *)
+Definition vmg : list ident := [behavior_script._gCurBhvCommand; surface_load._gDynamicSurfacePartition;
+  surface_load._gSurfaceNodesAllocated; surface_load._gSurfacesAllocated].
+
 (* what the walk's frame says nothing about: the allowed globals, the pool,
    the lists, the sound state *)
 Definition skipl : list ident := al4 ++ [POOL; OLP._gObjectListArray; OLP._gFreeObjectList; area._gObjParentGraphNode] ++ UnloadObj.ws_u.
@@ -233,8 +240,8 @@ Section SOUND.
   Definition DFP (b : block) (z : Z) : Prop := PB' b \/ (b = pool /\ LK z).
   Notation DFR := (Mem.unchanged_on DFP).
   Definition GK (b : block) (z : Z) : Prop := Plt b nb0 /\ forall g, mem_i g skipl = true -> Genv.find_symbol G g <> Some b.
-  (* the running slot's type, respawn cells and collisionData *)
-  Definition RSC (b : block) (z : Z) : Prop := b = pool /\ exists r, In r [(0, 2); (502, 504); (536, 540); (604, 608)] /\
+  (* the running slot's RSL cells *)
+  Definition RSC (b : block) (z : Z) : Prop := b = pool /\ exists r, In r RSL /\
     k0 * OW.OSZ + fst r <= z < k0 * OW.OSZ + snd r.
   Definition LRel (m m' : mem) : Prop := Mem.unchanged_on (fun b z => GK b z \/ RSC b z) m m'.
 
@@ -292,7 +299,7 @@ Section SOUND.
   Lemma rsc_dfp : forall b z, RSC b z -> DFP b z.
   Proof.
     intros b z (-> & r & Hr & Hz). right. split; [ reflexivity | ]. exists k0, r. split; [ exact Hk0 | split; [ | exact Hz ] ].
-    cbn [In] in Hr. cbn [XL In]. tauto.
+    cbn [RSL In] in Hr. cbn [XL In]. tauto.
   Qed.
   Lemma gk_dfp : forall b z, GK b z \/ RSC b z -> DFP b z.
   Proof.
@@ -322,7 +329,7 @@ Section SOUND.
     exact (Plt_strict _ (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Sg) Hlo)).
   Qed.
   Lemma r_ld_s : forall ch m m' d, Ple NB (Mem.nextblock m) -> LRel m m' ->
-    In (d, d + size_chunk ch) [(0, 2); (502, 504); (536, 540); (604, 608)] ->
+    In (d, d + size_chunk ch) RSL ->
     Mem.load ch m' pool (k0 * OW.OSZ + d) = Mem.load ch m pool (k0 * OW.OSZ + d).
   Proof.
     intros ch m m' d N U Hd. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (g_valid _ _ _ N Hp)).
@@ -362,47 +369,110 @@ Section SOUND.
   Lemma fb_in : forall (h : ident -> bool) l x, forallb h l = true -> In x l -> h x = true.
   Proof. intros h l x H I. exact (proj1 (forallb_forall h l) H x I). Qed.
 
-  Lemma inv_mk : forall m m', LInv m -> LRel m m' ->
+  (* LInv reads neither vmg's globals, nor a block that is no global (the
+     surface pools), nor the running slot's cursor, stack
+     and type: the script loop's own stores and a surface load keep it *)
+  Definition VMC (b : block) (z : Z) : Prop :=
+    (exists g, mem_i g vmg = true /\ Genv.find_symbol G g = Some b) \/ (forall g, Genv.find_symbol G g <> Some b) \/ (b = pool /\ (k0 * OW.OSZ + 460 <= z < k0 * OW.OSZ + 500 \/ k0 * OW.OSZ <= z < k0 * OW.OSZ + 2)).
+  Lemma vm_np : ~ exists g, mem_i g vmg = true /\ Genv.find_symbol G g = Some pool.
+  Proof. intros (g & Ig & Q). assert (g = POOL) by (eapply Genv.genv_vars_inj; eassumption). subst g. discriminate Ig. Qed.
+  Definition GK2 (b : block) (z : Z) : Prop := (GK b z \/ RSC b z) /\ ~ VMC b z.
+  Lemma vm_ld : forall ch m m' g b z, Ple NB (Mem.nextblock m) -> Mem.unchanged_on GK2 m m' -> Genv.find_symbol G g = Some b -> mem_i g skipl = false ->
+    mem_i g vmg = false -> Mem.load ch m' b z = Mem.load ch m b z.
+  Proof.
+    intros ch m m' g b z N U S E1 E2. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (g_valid _ _ _ N S)).
+    intros i _. split; [ left; exact (gk_glob g b i S E1) | ]. intros [(x & Ix & Q) | [Q | (Q & _)]].
+    - assert (x = g) by (eapply Genv.genv_vars_inj; eassumption). subst x. congruence.
+    - exact (Q g S).
+    - subst b. assert (x : g = POOL) by (eapply Genv.genv_vars_inj; eassumption). subst g. discriminate E1.
+  Qed.
+  Lemma vm_ld_s : forall ch m m' d, Ple NB (Mem.nextblock m) -> Mem.unchanged_on GK2 m m' ->
+    In (d, d + size_chunk ch) [(502, 504); (536, 540); (604, 608)] ->
+    Mem.load ch m' pool (k0 * OW.OSZ + d) = Mem.load ch m pool (k0 * OW.OSZ + d).
+  Proof.
+    intros ch m m' d N U Hd. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (g_valid _ _ _ N Hp)).
+    intros i Hi. split.
+    - right. split; [ reflexivity | ]. exists (d, d + size_chunk ch). split; [ cbn [RSL In]; cbn [In] in Hd; tauto | cbn [fst snd]; lia ].
+    - intros [Q | [Q | (_ & Q)]]; [ exact (vm_np Q) | exact (Q _ Hp) | ].
+      cbn [In] in Hd. repeat (destruct Hd as [Hd | Hd]; [ injection Hd as ? ?; lia | ]). destruct Hd.
+  Qed.
+  Lemma vm_resp : forall m m', Ple NB (Mem.nextblock m) -> Mem.unchanged_on GK2 m m' -> OW.resp_ok G pool m k0 -> OW.resp_ok G pool m' k0.
+  Proof.
+    intros m m' N R (t & L & T1 & T2).
+    pose proof (vm_ld_s Mint16signed m m' OW.O_RTYPE N R (or_introl eq_refl)) as E1.
+    pose proof (vm_ld_s Mint32 m m' OW.O_RINFO N R (or_intror (or_intror (or_introl eq_refl)))) as E2.
+    exists t. split; [ rewrite E1; exact L | rewrite E2; split; [ | exact T2 ] ].
+    intros E. destruct (T1 E) as (b & o & Li & D). exists b, o. split; [ exact Li | ].
+    destruct D as [D | (no & (bn & Sn & Ln) & D)]; [ left; exact D | right ]. exists no. split; [ | exact D ].
+    exists bn. split; [ exact Sn | ]. rewrite (vm_ld _ m m' _ _ _ N R Sn eq_refl eq_refl). exact Ln.
+  Qed.
+  Lemma bc_skip : forallb (fun t => negb (mem_i t vmg)) (tab_l ++ bset ++ FfWorld.aud_ls_ids) = true.
+  Proof. vm_compute. reflexivity. Qed.
+  Lemma bc_ne : forall t, In t tab_l \/ In t bset \/ In t FfWorld.aud_ls_ids -> mem_i t vmg = false.
+  Proof. intros t H. apply negb_true_iff. apply (fb_in _ _ t bc_skip). rewrite !in_app_iff. exact H. Qed.
+
+  Lemma inv_mk2 : forall m m', LInv m -> Mem.unchanged_on GK2 m m' ->
     (exists rs fs, OW.rings m' pool la = Some rs /\ OW.free_list m' pool fl = Some fs /\ NoDup (concat rs ++ fs)
        /\ exists i, (i < 12)%nat /\ In k0 (nth i rs [])) -> OW.gfx_ok G pool m' -> FfWorld.aud_w G m' -> LInv m'.
   Proof.
-    intros m m' [N C O _ RS _ _ S T] R L' GF A. constructor; [ | | | exact L' | exact (resp_keep m m' N R RS) | exact GF | exact A | | ].
+    intros m m' [N C O _ RS _ _ S T] R L' GF A. constructor; [ | | | exact L' | exact (vm_resp m m' N R RS) | exact GF | exact A | | ].
     - exact (Ple_trans _ _ _ N (Mem.unchanged_on_nextblock _ _ _ R)).
-    - rewrite (r_ld _ m m' _ _ _ N R HgB eq_refl). exact C.
-    - rewrite (r_ld _ m m' _ _ _ N R Hgl eq_refl). exact O.
+    - rewrite (vm_ld _ m m' _ _ _ N R HgB eq_refl eq_refl). exact C.
+    - rewrite (vm_ld _ m m' _ _ _ N R Hgl eq_refl eq_refl). exact O.
     - intros s b Hs Sb. destruct (S s b Hs Sb) as (w & L & W). exists w. split; [ | exact W ].
-      rewrite (r_ld _ m m' s b _ N R Sb); [ exact L | ]. apply negb_true_iff. exact (fb_in _ _ s bset_skip Hs).
-    - refine (tabs_keep G m m' _ T). intros b ch z (x & Hx & Sx). apply (r_ld _ m m' x b _ N R Sx).
-      apply tab_l_eq in Hx. apply negb_true_iff. exact (fb_in _ _ x tabs_skip Hx).
+      rewrite (vm_ld _ m m' s b _ N R Sb); [ exact L | | exact (bc_ne s (or_intror (or_introl Hs))) ].
+      apply negb_true_iff. exact (fb_in _ _ s bset_skip Hs).
+    - refine (tabs_keep G m m' _ T). intros b ch z (x & Hx & Sx). apply tab_l_eq in Hx.
+      apply (vm_ld _ m m' x b _ N R Sx); [ | exact (bc_ne x (or_introl Hx)) ].
+      apply negb_true_iff. exact (fb_in _ _ x tabs_skip Hx).
   Qed.
+  Lemma inv_mk : forall m m', LInv m -> LRel m m' ->
+    (exists rs fs, OW.rings m' pool la = Some rs /\ OW.free_list m' pool fl = Some fs /\ NoDup (concat rs ++ fs)
+       /\ exists i, (i < 12)%nat /\ In k0 (nth i rs [])) -> OW.gfx_ok G pool m' -> FfWorld.aud_w G m' -> LInv m'.
+  Proof. intros m m' H R. exact (inv_mk2 m m' H (Mem.unchanged_on_implies _ _ _ _ R (fun b z Hz _ => proj1 Hz))). Qed.
 
-  Lemma d_inv : forall m m', LInv m -> DFR m m' -> LInv m' /\ LRel m m'.
+  Definition DFP2 (b : block) (z : Z) : Prop := DFP b z /\ ~ VMC b z.
+  Lemma dvm_inv : forall m m', LInv m -> Mem.unchanged_on DFP2 m m' -> LInv m'.
   Proof.
-    intros m m' H U. assert (R : LRel m m') by exact (Mem.unchanged_on_implies _ _ _ _ U (fun b z Hz _ => gk_dfp b z Hz)).
-    split; [ | exact R ]. destruct (i_ls m H) as (rs & fs & L1 & L2 & L3).
+    intros m m' H U. assert (R : Mem.unchanged_on GK2 m m') by exact (Mem.unchanged_on_implies _ _ _ _ U (fun b z Hz _ => conj (gk_dfp b z (proj1 Hz)) (proj2 Hz))).
+    destruct (i_ls m H) as (rs & fs & L1 & L2 & L3).
     pose proof (i_nb m H) as N.
     assert (Nl : pool <> la) by exact (ne_g _ _ _ _ Hp Hl eq_refl).
     assert (Nb : pool <> bpg) by exact (ne_g _ _ _ _ Hp Hb eq_refl).
-    assert (Pl : forall i, DFP la i) by (intros i; left; exact (pb_glob _ _ Hl eq_refl eq_refl)).
-    assert (Pf : forall i, DFP fl i) by (intros i; left; exact (pb_glob _ _ Hf eq_refl eq_refl)).
-    assert (QR : forall j i, 0 <= j < OW.NSLOT -> j * OW.OSZ + OW.O_NEXT <= i < j * OW.OSZ + OW.O_PREV + 4 -> DFP pool i).
-    { intros j i Hj Hi. right. split; [ reflexivity | ]. exists j, (96, 104). split; [ exact Hj | split; [ cbn; tauto | ] ].
-      unfold OW.O_NEXT, OW.O_PREV in Hi. cbn [fst snd]. lia. }
-    assert (QC : forall b z, ObjAlloc.GCELL pool bpg b z -> DFP b z).
-    { intros b z [(-> & j & Hj & Hz) | (-> & Hz)]; [ | left; exact (pb_glob _ _ Hb eq_refl eq_refl) ].
-      right. split; [ reflexivity | ]. exists j, (4, 20). split; [ exact Hj | split; [ cbn; tauto | ] ].
-      unfold OW.G_PREV, OW.G_CHILD in Hz. cbn [fst snd]. lia. }
-    apply (inv_mk m m' H R).
-    - exists rs, fs. split; [ exact (ObjAlloc.rings_keep pool la DFP QR Pl _ m' _ Nl U L1) | split; [ | exact L3 ] ].
-      exact (ObjAlloc.free_keep pool fl DFP QR Pf _ m' _ U L2).
+    assert (NV : forall g b z, Genv.find_symbol G g = Some b -> Pos.eqb g POOL = false -> mem_i g vmg = false -> ~ VMC b z).
+    { intros g b z S E1 E2 [(x & Ix & Q) | [Q | (Q & _)]]; [ | exact (Q g S) | exact (ne_g _ _ _ _ S Hp E1 Q) ].
+      assert (x = g) by (eapply Genv.genv_vars_inj; eassumption). subst x. congruence. }
+    assert (NP : forall j d, 0 <= j < OW.NSLOT -> 2 <= d < 460 -> ~ VMC pool (j * OW.OSZ + d)).
+    { intros j d Hj Hd [Q | [Q | (_ & Q)]]; [ exact (vm_np Q) | exact (Q _ Hp) | ]. change OW.OSZ with 608 in Q. destruct (Z_lt_le_dec j k0); lia. }
+    assert (Pl : forall i, DFP2 la i) by (intros i; split; [ left; exact (pb_glob _ _ Hl eq_refl eq_refl) | exact (NV _ _ i Hl eq_refl eq_refl) ]).
+    assert (Pf : forall i, DFP2 fl i) by (intros i; split; [ left; exact (pb_glob _ _ Hf eq_refl eq_refl) | exact (NV _ _ i Hf eq_refl eq_refl) ]).
+    assert (QR : forall j i, 0 <= j < OW.NSLOT -> j * OW.OSZ + OW.O_NEXT <= i < j * OW.OSZ + OW.O_PREV + 4 -> DFP2 pool i).
+    { intros j i Hj Hi. unfold OW.O_NEXT, OW.O_PREV in Hi.
+      split; [ | replace i with (j * OW.OSZ + (i - j * OW.OSZ)) by lia; apply (NP j _ Hj); lia ]. right. split; [ reflexivity | ]. exists j, (96, 104). split; [ exact Hj | split; [ cbn; tauto | ] ].
+      cbn [fst snd]. lia. }
+    assert (QC : forall b z, ObjAlloc.GCELL pool bpg b z -> DFP2 b z).
+    { intros b z [(-> & j & Hj & Hz) | (-> & Hz)]; [ | split; [ left; exact (pb_glob _ _ Hb eq_refl eq_refl) | exact (NV _ _ z Hb eq_refl eq_refl) ] ].
+      unfold OW.G_PREV, OW.G_CHILD in Hz.
+      split; [ | replace z with (j * OW.OSZ + (z - j * OW.OSZ)) by lia; apply (NP j _ Hj); lia ]. right. split; [ reflexivity | ]. exists j, (4, 20). split; [ exact Hj | split; [ cbn; tauto | ] ].
+      cbn [fst snd]. lia. }
+    apply (inv_mk2 m m' H R).
+    - exists rs, fs. split; [ exact (ObjAlloc.rings_keep pool la DFP2 QR Pl _ m' _ Nl U L1) | split; [ | exact L3 ] ].
+      exact (ObjAlloc.free_keep pool fl DFP2 QR Pf _ m' _ U L2).
     - apply (proj2 (ObjAlloc.gfx_at_iff pool bpg Nb G m' Hb)).
-      exact (ObjAlloc.gfx_keep pool bpg DFP _ m' U QC (proj1 (ObjAlloc.gfx_at_iff pool bpg Nb G m Hb) (i_gf m H))).
+      exact (ObjAlloc.gfx_keep pool bpg DFP2 _ m' U QC (proj1 (ObjAlloc.gfx_at_iff pool bpg Nb G m Hb) (i_gf m H))).
     - refine (FfWorld.aud_w_unch G m m' _ (i_au m H)). intros b ch z (g & Hg & Sg).
       pose proof (fb_in _ _ g aud_al4 Hg) as E. cbv beta in E. apply andb_prop in E as [E1 E2]. apply negb_true_iff in E1, E2.
-      exact (d_ld ch m m' g b z N U Sg E1 E2).
+      apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (g_valid _ _ _ N Sg)). intros i _.
+      split; [ left; exact (pb_glob g b Sg E1 E2) | exact (NV g b i Sg E2 (bc_ne g (or_intror (or_intror Hg)))) ].
   Qed.
 
   (* ---- spawn_object_at_origin ---- *)
+  Lemma d_inv : forall m m', LInv m -> DFR m m' -> LInv m' /\ LRel m m'.
+  Proof.
+    intros m m' H U. split; [ exact (dvm_inv m m' H (Mem.unchanged_on_implies _ _ _ _ U (fun b z Hz _ => proj1 Hz))) | ].
+    exact (Mem.unchanged_on_implies _ _ _ _ U (fun b z Hz _ => gk_dfp b z Hz)).
+  Qed.
+
   Definition akv (k : ak) (v : val) : Prop :=
     match k with
     | AK KSelf => SVv pool oc v | AK KNp => NPv XA4 G NB pool gB v | AK KAny => True | AK KFresh => slotv v
@@ -463,8 +533,8 @@ Section SOUND.
     assert (R : LRel m m').
     { assert (Q : forall b0 z, RSC b0 z -> ObjAlloc.AKEEP pool la fl bpg b0 z /\ ObjCreate.KP pool (k * OW.OSZ) b0 z /\ ~ LsContract.gblk G UnloadObj.ws_u b0).
       { intros b0 z (-> & r & Hr & Hz). change OW.OSZ with 608 in *.
-        assert (Hz' : exists d, z = k0 * 608 + d /\ (0 <= d < 2 \/ 502 <= d < 504 \/ 536 <= d < 540 \/ 604 <= d < 608)).
-        { exists (z - k0 * 608). split; [ lia | ]. cbn [In] in Hr. repeat (destruct Hr as [<- | Hr]; [ cbn [fst snd] in Hz; lia | ]). destruct Hr. }
+        assert (Hz' : exists d, z = k0 * 608 + d /\ (0 <= d < 2 \/ 502 <= d < 504 \/ 536 <= d < 540 \/ 604 <= d < 608 \/ 460 <= d < 500)).
+        { exists (z - k0 * 608). split; [ lia | ]. cbn [RSL In] in Hr. repeat (destruct Hr as [<- | Hr]; [ cbn [fst snd] in Hz; lia | ]). destruct Hr. }
         clear r Hr Hz. destruct Hz' as (d & -> & Hd). split; [ | split ].
         - split; [ intros [(_ & j & Hj & Q) | (Q & _)]; [ | exact (ne_g _ _ _ _ Hp Hb eq_refl Q) ]
                  | intros [(_ & j & Hj & Q) | [Q | Q]]; [ | exact (ne_g _ _ _ _ Hp Hl eq_refl Q) | exact (ne_g _ _ _ _ Hp Hf eq_refl Q) ] ];

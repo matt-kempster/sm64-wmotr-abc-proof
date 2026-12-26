@@ -60,7 +60,8 @@ Hypothesis Hln : 5 + 3 * nv + 3 * nt <= Zlength l <= 1000000.
 Hypothesis Hsz : 0 <= nv <= 200 /\ 0 <= nt < 32768.
 
 (* everything the call may write, besides its own locals *)
-Definition Fall : reg := fun b z => b = P \/ b = bdp \/ b = bna \/ b = bsa \/ rng Ob oo 608 b z.
+Definition Fall : reg := fun b z => b = P \/ b = bdp \/ b = bna \/ b = bsa
+  \/ (b = Ob /\ (oo <= z < oo + 4 \/ oo + 80 <= z < oo + 84 \/ oo + 412 <= z < oo + 416 \/ oo + 540 <= z < oo + 604)).
 
 Theorem load_ctr : forall A m t m' vr a,
   (forall g b, Genv.find_symbol ge g = Some b -> Mem.valid_block m b) ->

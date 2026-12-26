@@ -34,8 +34,8 @@ Module BO := behavior_actions.
 (* 1. The own-slot table: what runs before the load.                        *)
 (* ---------------------------------------------------------------------- *)
 (* bytes 0-1, the graph links, the ring links, respawnInfoType,
-   collisionData, respawnInfo *)
-Definition XB2 : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608)].
+   collisionData, respawnInfo, script cursor and stack *)
+Definition XB2 : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608); (460, 500)].
 Lemma XB2_XL : XB2 = LinkWalk.XL. Proof. reflexivity. Qed.
 Definition al2 : option (list ident) := Some OF.allow_n.
 Definition nm2 : list ident := [BO._obj_set_hitbox; BO._cur_obj_unhide; BO._cur_obj_become_tangible;
@@ -263,9 +263,14 @@ Section BOX.
   Lemma fns2_lp : fns2 G.
   Proof. constructor; idx. Qed.
 
+  (* what the box's own code and one load may write *)
+  Definition X3 : reg := fun b z => X2 b z \/ Fall P bna bsa bdp Ob oo b z.
+  Lemma x2_3 : forall m m', fr X2 m m' -> fr X3 m m'.
+  Proof. intros m m' R. eapply fr_impl; [ | exact R ]. intros b z _ I. left. exact I. Qed.
+
   Lemma act2_ctr : forall A m t m' vr a, K A m a -> Need m ->
     eval_funcall function_entry2 G m (Internal BO.f_exclamation_box_act_2) [] t m' vr ->
-    exists a', bound m a a' /\ Mem.load Mint32 m' bsa 0 = Some (Vint (Int.repr a')).
+    fr X3 m m' /\ exists a', bound m a a' /\ Mem.load Mint32 m' bsa 0 = Some (Vint (Int.repr a')).
   Proof.
     intros A m t m' vr a H N Hev. destruct act2_shape as (s1 & s2 & s3 & E1 & E2).
     inv Hev. match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
@@ -296,9 +301,10 @@ Section BOX.
           by (refine (is_fn_lp 31 _ _ _ _ _ Hs Hff); vm_compute; reflexivity); rewrite Efd in Hc; rename Hc into HC end.
       destruct N1 as (V1 & _ & M1 & (B & SB & L1)).
       destruct (box_ctr G cenv_sl P no so bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Sco Gl fns_lp fns2_lp sq_calls Ob oo Sob Hoo
-                  B SB A m1 _ _ _ a V1 M1 K1 L1 HC) as (_ & Q). exact Q.
+                  B SB A m1 _ _ _ a V1 M1 K1 L1 HC) as (Rl & Q). split; [ | exact Q ].
+      eapply fr_trans; [ exact (x2_3 _ _ R) | eapply fr_impl; [ | exact Rl ] ]. intros b z _ I. right. exact I.
     - rewrite <- E2 in Hx. pose proof (PR _ _ _ _ _ Hx ltac:(eassumption)) as R.
-      exists a. split; [ apply bound0 | ]. exact (k_sa _ _ _ _ _ _ _ _ _ _ _ _ _ (X2_kc A m _ a H (proj1 (proj2 N)) R)).
+      split; [ exact (x2_3 _ _ R) | ]. exists a. split; [ apply bound0 | ]. exact (k_sa _ _ _ _ _ _ _ _ _ _ _ _ _ (X2_kc A m _ a H (proj1 (proj2 N)) R)).
   Qed.
 
   (* ---- the native ---- *)
@@ -335,6 +341,60 @@ Section BOX.
         revert Hx. apply mem_i_false. reflexivity.
   Qed.
 
+  (* THE NATIVE'S FRAME: every block under nb0 but skipl's globals and what a
+     load writes, and the running slot's RSL cells past the type *)
+  Definition GKb (b : block) (z : Z) : Prop :=
+    (LinkWalk.GK lp nb0 b z /\ b <> P /\ b <> bdp /\ b <> bna /\ b <> bsa) \/ (LinkWalk.RSC Ob k b z /\ oo + 2 <= z).
+  Definition NR (m m' : mem) : Prop := Mem.unchanged_on GKb m m'.
+  Lemma nr_trans : forall m1 m2 m3, NR m1 m2 -> NR m2 m3 -> NR m1 m3.
+  Proof. intros m1 m2 m3 A B. exact (Mem.unchanged_on_trans _ _ _ _ A B). Qed.
+  Lemma nr_rel : forall m m', LinkWalk.LRel lp Ob k nb0 m m' -> NR m m'.
+  Proof. intros m m' R. refine (Mem.unchanged_on_implies _ _ _ _ R _). intros b z [(H & _) | (H & _)] _; [ left | right ]; exact H. Qed.
+  Lemma oo_rng : 0 <= oo /\ oo + 608 <= 4294967296.
+  Proof. rewrite Ek. change OW.OSZ with 608. change OW.NSLOT with 240 in Hk. lia. Qed.
+  Lemma X3_nr : forall m m', fr X3 m m' -> NR m m'.
+  Proof.
+    intros m m' R. refine (Mem.unchanged_on_implies _ _ _ _ (proj2 R) _). intros b z D V. split; [ exact V | ].
+    pose proof (Nob G P bnp bna bdp Snp Sna Sdp Gl Ob Sob) as (O0 & _ & O2 & O3). pose proof (Nob2 G bsp bsa bco Ssp Ssa Sco Ob Sob) as (O4 & _ & _).
+    destruct D as [((Lt & Nx) & N1 & N2 & N3 & N4) | ((-> & r & Hr & Hz) & Hz2)].
+    - assert (NO : b <> Ob) by (intros ->; exact (Nx object_list_processor._gObjectPool eq_refl Sob)).
+      intros [[(E & _) | (x & Hx & Sx)] | [E | [E | [E | [E | (E & _)]]]]]; try contradiction.
+      refine (Nx x _ Sx). apply (LinkWalk.skip_l x [] LinkWalk.al4 _ eq_refl). unfold LinkWalk.al4. apply in_or_app. left. exact Hx.
+    - rewrite <- Ek in Hz. intros [[(_ & _ & N) | (x & Hx & Sx)] | [E | [E | [E | [E | (_ & E)]]]]]; try contradiction.
+      + apply (N r); [ | exact Hz ]. cbn [LinkWalk.RSL In] in Hr. cbn [XB2 In]. tauto.
+      + assert (E : x = object_list_processor._gObjectPool) by (eapply Genv.genv_vars_inj; eassumption). subst x.
+        revert Hx. apply mem_i_false. reflexivity.
+      + cbn [LinkWalk.RSL In] in Hr. repeat (destruct Hr as [<- | Hr]; [ cbn [fst snd] in Hz; lia | ]). destruct Hr.
+  Qed.
+  Lemma X3_links : forall m m', fr X3 m m' -> Links m -> Links m'.
+  Proof.
+    intros m m' R H.
+    refine (LinkWalk.dvm_inv lp Ob bco la fl bpg gol Sob Sco Sla Sfl Sbp Sgl k Hk nb0 Hnb0 m m' H _).
+    refine (Mem.unchanged_on_implies _ _ _ _ (proj2 R) _). intros b z (D & NV) V. split; [ exact V | ].
+    intros [[(-> & O & N) | (x & Hx & Sx)] | F].
+    - destruct D as [D | (_ & (j & r & Hj & Hr & Hz))]; [ exact (LinkWalk.pool_PB lp Ob bco Sob Sco nb0 D) | ].
+      rewrite <- XB2_XL in Hr. apply (N r Hr). rewrite Ek in *.
+      assert (Rr : 0 <= fst r /\ snd r <= 608).
+      { cbn [XB2 In] in Hr. repeat (destruct Hr as [<- | Hr]; [ cbn [fst snd]; lia | ]). destruct Hr. }
+      change OF.OSZ with 608 in O. change OW.OSZ with 608 in *. assert (j = k) by lia. subst j. exact Hz.
+    - assert (Ix : In x LinkWalk.al4) by (unfold LinkWalk.al4; apply in_or_app; left; exact Hx).
+      destruct D as [[-> | (_ & _ & D)] | (-> & _)].
+      + assert (E : x = SL._gCurrentObject) by (eapply Genv.genv_vars_inj; eassumption). subst x.
+        revert Hx. apply mem_i_false. reflexivity.
+      + apply D. exists x. split; [ exact Ix | exact Sx ].
+      + assert (E : x = object_list_processor._gObjectPool) by (eapply Genv.genv_vars_inj; eassumption). subst x.
+        revert Hx. apply mem_i_false. reflexivity.
+    - destruct F as [-> | [-> | [-> | [-> | (-> & F)]]]].
+      + apply NV. right. left. intros g Sg. exact (Gl g P Sg eq_refl).
+      + apply NV. left. eexists. split; [ | exact Sdp ]. reflexivity.
+      + apply NV. left. eexists. split; [ | exact Sna ]. reflexivity.
+      + apply NV. left. eexists. split; [ | exact Ssa ]. reflexivity.
+      + destruct D as [D | (_ & (j & r & Hj & Hr & Hz))]; [ exact (LinkWalk.pool_PB lp Ob bco Sob Sco nb0 D) | ].
+        assert (NV' : ~ (oo <= z < oo + 2)) by (intros Q; apply NV; right; right; split; [ reflexivity | right; rewrite <- Ek; exact Q ]).
+        rewrite Ek in *. change OW.OSZ with 608 in *.
+        cbn [LinkWalk.XL In] in Hr. repeat (destruct Hr as [<- | Hr]; [ cbn [fst snd] in Hz; lia | ]). destruct Hr.
+  Qed.
+
   (* actions 0, 3 and 5 spawn nothing: the own-slot frame *)
   Definition three : list ident := [BO._exclamation_box_act_0; BO._exclamation_box_act_3; BO._exclamation_box_act_5].
   Lemma T3_three : forall f, In f three -> In (f, 9%nat, []) T3.
@@ -360,17 +420,18 @@ Section BOX.
   Definition two : list ident := [BO._exclamation_box_act_1; BO._exclamation_box_act_4].
   Lemma spawn_quiet : forall f m b fd t m' vr, In f two -> Links m ->
     Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
-    eval_funcall function_entry2 G m fd [] t m' vr -> Mem.load Mint32 m' bsa 0 = Mem.load Mint32 m bsa 0.
+    eval_funcall function_entry2 G m fd [] t m' vr -> (Links m' /\ NR m m') /\ Mem.load Mint32 m' bsa 0 = Mem.load Mint32 m bsa 0.
   Proof.
     intros f m b fd t m' vr Hin H Hs Hff Hev.
-    assert (R : LinkWalk.LRel lp Ob k nb0 m m').
+    assert (R : Links m' /\ LinkWalk.LRel lp Ob k nb0 m m').
     { destruct Hin as [<- | [<- | []]].
-      - refine (proj2 (LinkBox.ter_nat_ok lp H12 Hsq Ob bco la fl bpg gol Sob Sco Sla Sfl Sbp Sgl k Hk nb0 Hnb0 _ _ b fd Hs Hff m t m' vr Hev H)).
+      - refine ((LinkBox.ter_nat_ok lp H12 Hsq Ob bco la fl bpg gol Sob Sco Sla Sfl Sbp Sgl k Hk nb0 Hnb0 _ _ b fd Hs Hff m t m' vr Hev H)).
         do 3 right. left. reflexivity.
       - assert (Efd : fd = Internal BO.f_exclamation_box_act_4)
           by (refine (is_fn_lp 9 _ _ _ _ _ Hs Hff); vm_compute; reflexivity).
         rewrite Efd in Hev.
-        exact (proj1 (proj2 (LinkBox.act4_ok lp H12 Hsq Ob bco la fl bpg gol Sob Sco Sla Sfl Sbp Sgl k Hk nb0 Hnb0 tb Stb m [] t m' vr Hev (Forall2_nil _) H))). }
+        destruct (LinkBox.act4_ok lp H12 Hsq Ob bco la fl bpg gol Sob Sco Sla Sfl Sbp Sgl k Hk nb0 Hnb0 tb Stb m [] t m' vr Hev (Forall2_nil _) H) as (Q1 & Q2 & _). exact (conj Q1 Q2). }
+    destruct R as (R0 & R). split; [ exact (conj R0 (nr_rel m m' R)) | ].
     exact (LinkWalk.r_ld lp Ob k nb0 Hnb0 Mint32 m m' _ bsa 0 (LinkWalk.i_nb _ _ _ _ _ _ _ _ _ H) R Ssa eq_refl).
   Qed.
   Definition five : list ident := three ++ two.
@@ -378,15 +439,18 @@ Section BOX.
   Lemma act_ctr : forall f, In f (BO._exclamation_box_act_2 :: five) -> forall A m t m' vr a b fd, K A m a -> Need m -> Links m -> TABS G m ->
     Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
     eval_funcall function_entry2 G m fd [] t m' vr ->
-    exists a', bound m a a' /\ Mem.load Mint32 m' bsa 0 = Some (Vint (Int.repr a')).
+    (Links m' /\ NR m m') /\ exists a', bound m a a' /\ Mem.load Mint32 m' bsa 0 = Some (Vint (Int.repr a')).
   Proof.
     intros f Hf A m t m' vr a b fd H N R T Hs Hff Hev. destruct Hf as [<- | Hf].
     - assert (Efd : fd = Internal BO.f_exclamation_box_act_2)
         by (refine (is_fn_lp 9 _ _ _ _ _ Hs Hff); vm_compute; reflexivity).
-      rewrite Efd in Hev. exact (act2_ctr A m t m' vr a H N Hev).
-    - exists a. split; [ apply bound0 | ]. apply in_app_iff in Hf as [Hf | Hf].
-      + exact (k_sa _ _ _ _ _ _ _ _ _ _ _ _ _ (X2_kc A m m' a H (proj1 (proj2 N)) (three_fr f A m a b fd t m' vr Hf H (proj1 N) Hs Hff Hev))).
-      + rewrite (spawn_quiet f m b fd t m' vr Hf R Hs Hff Hev). exact (k_sa _ _ _ _ _ _ _ _ _ _ _ _ _ H).
+      rewrite Efd in Hev. destruct (act2_ctr A m t m' vr a H N Hev) as (Rx & Q).
+      exact (conj (conj (X3_links m m' Rx R) (X3_nr m m' Rx)) Q).
+    - apply in_app_iff in Hf as [Hf | Hf].
+      + pose proof (three_fr f A m a b fd t m' vr Hf H (proj1 N) Hs Hff Hev) as Rx.
+        split; [ exact (conj (X3_links m m' (x2_3 _ _ Rx) R) (X3_nr m m' (x2_3 _ _ Rx))) | ]. exists a. split; [ apply bound0 | ].
+        exact (k_sa _ _ _ _ _ _ _ _ _ _ _ _ _ (X2_kc A m m' a H (proj1 (proj2 N)) Rx)).
+      + destruct (spawn_quiet f m b fd t m' vr Hf R Hs Hff Hev) as (Q & ->). split; [ exact Q | ]. exists a. split; [ apply bound0 | ]. exact (k_sa _ _ _ _ _ _ _ _ _ _ _ _ _ H).
   Qed.
 
   (* TABS: what a load of the action table gives *)
@@ -412,7 +476,7 @@ Section BOX.
   Lemma call_act_ctr : forall A m bt t m' vr a, K A m a -> Need m -> Links m -> TABS G m ->
     Genv.find_symbol G BO._sExclamationBoxActions = Some bt ->
     eval_funcall function_entry2 G m (Internal object_helpers.f_cur_obj_call_action_function) [Vptr bt Ptrofs.zero] t m' vr ->
-    exists a', bound m a a' /\ Mem.load Mint32 m' bsa 0 = Some (Vint (Int.repr a')).
+    (Links m' /\ NR m m') /\ exists a', bound m a a' /\ Mem.load Mint32 m' bsa 0 = Some (Vint (Int.repr a')).
   Proof.
     intros A m bt t m' vr a H N R T Sb Hev.
     inv Hev. match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
@@ -453,7 +517,7 @@ Section BOX.
 
   Theorem box_loop_ctr : forall A m t m' vr a, K A m a -> Need m -> Links m ->
     eval_funcall function_entry2 G m (Internal BO.f_bhv_exclamation_box_loop) [] t m' vr ->
-    exists a', bound m a a' /\ Mem.load Mint32 m' bsa 0 = Some (Vint (Int.repr a')).
+    (Links m' /\ NR m m') /\ exists a', bound m a a' /\ Mem.load Mint32 m' bsa 0 = Some (Vint (Int.repr a')).
   Proof.
     intros A m t m' vr a H N R Hev.
     inv Hev. match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
@@ -488,6 +552,7 @@ Section BOX.
       by (refine (is_fn_lp 21 _ _ _ _ _ S2 F2); vm_compute; reflexivity).
     rewrite Efd in Q2. rewrite <- T1.
     match goal with Hs : Genv.find_symbol _ BO._sExclamationBoxActions = Some ?bt |- _ =>
-      exact (call_act_ctr A m1 bt _ _ _ a K1 N1 RR1 TT1 Hs Q2) end.
+      destruct (call_act_ctr A m1 bt _ _ _ a K1 N1 RR1 TT1 Hs Q2) as ((L2 & R2) & Q);
+      exact (conj (conj L2 (nr_trans _ _ _ (X3_nr _ _ (x2_3 _ _ R1)) R2)) Q) end.
   Qed.
 End BOX.
