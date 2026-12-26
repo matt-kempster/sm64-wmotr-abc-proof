@@ -43,7 +43,7 @@ Lemma S1_of_empty : forall m, HF.stat0 lp m ->
   (forall b o hd, Genv.find_symbol G SL._gDynamicSurfacePartition = Some b -> HF.hd_cell o -> Mem.loadv Mint32 m (Vptr b o) = Some hd -> hd = Vint Int.zero) ->
   HF.S1 lp pool la m.
 Proof.
-  intros m (T1 & T2) E s x (hd & (id & b & o & I & Sb & L) & O) X. left. destruct I as [<- | [<- | []]].
+  intros m ((T1 & T2) & _) E s x (hd & (id & b & o & I & Sb & L) & O) X. left. destruct I as [<- | [<- | []]].
   all: first [ rewrite (T1 b o hd s Sb L O) in X; injection X as <-; reflexivity
              | exfalso; pose proof (E b o hd Sb (T2 b o hd s Sb L O) L) as ->; exact (no_list0 m s O) ].
 Qed.
@@ -96,6 +96,7 @@ Proof.
     { intros bg b o Sg L. exact (Dy b (cam_dyn lp bm m Ph bg b o Sg L)). }
     assert (F : SF lp m m').
     { apply (sf_mk lp bm m m' O).
+      - intros id b z I Sb. apply K. apply (Ne id b); [ | exact Sb ]. destruct I as [<- | [<- | [<- | []]]]; vm_compute; reflexivity.
       - intros P no (bg & Sg & L) ch z _. exact (K ch P z (Dy P (pool_dyn lp bm m O bg P no Sg L))).
       - intros id b o hd I Sb L. destruct I as [<- | [<- | []]].
         all: first [ left; cbn [Mem.loadv] in *; rewrite <- (K _ _ _ (Ne HF.SC._gStaticSurfacePartition b ltac:(vm_compute; reflexivity) Sb)); exact L | idtac ].

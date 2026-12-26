@@ -341,19 +341,25 @@ Proof.
   destruct (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no & so & Np & Gs & Gn & Ly & W).
   assert (Lh : forall id b o, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.loadv Mint32 m (Vptr b o) = Mem.loadv Mint32 m0 (Vptr b o)).
   { intros id b o I Sb. cbn [Mem.loadv]. apply L. left. exists id. split; [ right; right; apply in_or_app; left; exact I | exact Sb ]. }
+  assert (KN : same_pps lp m0 m).
+  { intros id b z I Sb. apply L. left. exists id. split; [ destruct I as [<- | [<- | [<- | []]]]; inl | exact Sb ]. }
   destruct (plt P (Mem.nextblock m0)) as [V | V].
-  - apply (sf_mk lp bm m0 m O).
+  - apply (sf_mk lp bm m0 m O KN).
     + intros P' no' Gn' ch z Hz. apply L. right. left. exists no'. split; [ exact Gn' | split; [ exact Hz | ] ].
       destruct Gn as (b1 & S1 & L1). destruct Gn' as (b2 & S2 & L2). rewrite S1 in S2. injection S2 as <-. rewrite L1 in L2. injection L2 as <- _. exact V.
     + intros id b o hd I Sb Ld. left. rewrite <- (Lh id b o I Sb). exact Ld.
-  - assert (X : forall id b o hd s, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.loadv Mint32 m (Vptr b o) = Some hd -> on_list m hd s -> False).
-    { intros id b o hd s I Sb Ld Ol. rewrite (Lh id b o I Sb) in Ld. destruct (W id b _ hd I Sb Ld) as (l & Wl & Fl).
-      pose proof (LidUnl.ol_back G pool m0 m P no K Gn hd s Ol _ l Wl) as O0. pose proof (OW.swalk_on_list P no m0 hd s O0 _ l Wl) as Is.
+  - assert (Xl : forall hd s l, OW.swalk P no m0 OW.SFUEL hd = Some l -> Forall (OW.surf_obj_at P so p1 m0) l -> on_list m hd s -> False).
+    { intros hd s l Wl Fl Ol. pose proof (LidUnl.ol_back G pool m0 m P no K Gn hd s Ol _ l Wl) as O0. pose proof (OW.swalk_on_list P no m0 hd s O0 _ l Wl) as Is.
       destruct (proj1 (Forall_forall _ _) Fl s Is) as (o' & -> & _ & Ob). apply V.
       destruct Ob as [Lx | (k' & _ & Lx & _)]; apply Mem.load_valid_access in Lx; eapply Mem.valid_access_valid_block; (eapply Mem.valid_access_implies; [ exact Lx | constructor ]). }
+    assert (X : forall id b o hd s, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.loadv Mint32 m (Vptr b o) = Some hd -> on_list m hd s -> False).
+    { intros id b o hd s I Sb Ld Ol. rewrite (Lh id b o I Sb) in Ld. destruct (W id b _ hd I Sb Ld) as (l & Wl & Fl). exact (Xl hd s l Wl Fl Ol). }
     split.
     + intros s (hd & (id & b & o & I & Sb & Ld) & Ol). destruct (X id b o hd s I Sb Ld Ol).
     + intros id b o hd s I Sb Ld Ol. destruct (X id b o hd s I Sb Ld Ol).
+    + apply (sns_back lp bm m0 m O KN). intros P' no' _. right. intros b z hd s Sb Ld Ol.
+      rewrite (KN _ _ _ (or_intror (or_intror (or_introl eq_refl))) Sb) in Ld. destruct (W HF.SC._gStaticSurfacePartition b z hd ltac:(inl) Sb Ld) as (l & Wl & Fl).
+      exact (Xl hd s l Wl Fl Ol).
 Qed.
 
 Variables (m : mem) (rs : list (list Z)).
@@ -556,7 +562,7 @@ Proof.
       rewrite !CM.load_eq, Kd; [ reflexivity | exact (cam_dyn lp bm m Ph bg cb co Sc Lc) ]. }
   assert (Sf : SF lp m m').
   { apply (sc_sf lp bm m m' O). intros ch b z [(id & Hi & Sb) | (no & (bg & Sn & Ln) & _)].
-    - apply (Kg id b Sb). pose proof (proj1 (forallb_forall (fun j => negb (existsb (Pos.eqb j) (ff_statics ++ [PDg._gMarioPlatform; OLP._gObjectPool]))) (surface_load._sSurfaceNodePool :: part_ids)) ltac:(vm_compute; reflexivity) id Hi) as Q.
+    - apply (Kg id b Sb). pose proof (proj1 (forallb_forall (fun j => negb (existsb (Pos.eqb j) (ff_statics ++ [PDg._gMarioPlatform; OLP._gObjectPool]))) (surface_load._sSurfaceNodePool :: surface_load._sSurfacePool :: part_ids)) ltac:(vm_compute; reflexivity) id Hi) as Q.
       cbv beta in Q. apply negb_true_iff in Q. exact Q.
     - exact (Kd ch b z (pool_dyn lp bm m O bg b no Sn Ln)). }
   destruct (view_t lp pool la Hp Hl m v V) as (T0 & X0 & Z0).
