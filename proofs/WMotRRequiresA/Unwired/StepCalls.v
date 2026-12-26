@@ -61,7 +61,7 @@ Ltac keepst S := match type of S with Mem.store Mfloat32 _ ?b ?z (Vsingle ?f) = 
 (* closed integer tests *)
 Ltac ck := repeat match goal with |- context [Int.eq ?a ?b] =>
   let r := eval vm_compute in (Int.eq a b) in lazymatch r with true => idtac | false => idtac end; change (Int.eq a b) with r end; cbn [negb andb orb]; evs.
-Ltac gkn := let v := fresh "v" in let E := fresh "E" in intros v E;
+Ltac gkn := let v := fresh "v" in let E := fresh "E" in intros v E; try change Mptr with Mint32 in E;
   match type of E with Mem.load _ _ _ ?z = _ => let z' := eval vm_compute in z in change z with z' in E end;
   match goal with K : Mem.load ?ch ?m ?b ?z = Some _ |- _ => match type of E with Mem.load ch m b z = _ => rewrite K in E; injection E as <- end end; evs.
 Ltac zst S := match type of S with Mem.store _ _ _ ?z _ = _ => let z' := eval vm_compute in z in change z with z' in S end.
@@ -74,14 +74,15 @@ Ltac any1 := lazymatch goal with
   | |- cst _ _ _ _ _ => first [ apply cst_any; intros ? ]
   | |- bop _ _ _ _ _ _ _ _ => apply bop_any; intros ?
   | |- cond _ _ _ _ _ => apply cond_any
-  | |- forall v, sem_binary_operation _ Oshl _ _ _ _ _ = Some v -> _ =>
-      let v := fresh "v" in let E := fresh "E" in intros v E; change (Some (Vint (Int.shl (Int.repr 1) (Int.repr 16))) = Some v) in E; injection E as <-; evs
+  | |- forall v, sem_binary_operation _ Oshl (Vint ?a) _ (Vint ?b) _ _ = Some v -> _ =>
+      let v := fresh "v" in let E := fresh "E" in intros v E; change (Some (Vint (Int.shl a b)) = Some v) in E; injection E as <-; evs
   | |- forall v, sem_binary_operation _ Oand (Vint ?a) _ (Vint ?b) _ _ = Some v -> _ =>
       let v := fresh "v" in let E := fresh "E" in intros v E; change (Some (Vint (Int.and a b)) = Some v) in E; injection E as <-; evs
   | |- forall v, sem_binary_operation _ Oeq (Vint ?a) _ (Vint ?b) _ _ = Some v -> _ => cmpv (Int.eq a b)
   | |- forall v, sem_binary_operation _ One (Vint ?a) _ (Vint ?b) _ _ = Some v -> _ => cmpv (negb (Int.eq a b))
   | |- forall v, sem_cast (Vint ?a) _ (Tint IBool _ _) _ = Some v -> _ => cmpv (negb (Int.eq a Int.zero))
   | |- forall v, sem_binary_operation _ _ _ _ _ _ _ = Some v -> _ => intros ? _
+  | |- forall v, sem_unary_operation _ _ _ _ = Some v -> _ => intros ? _
   | |- forall v, sem_cast (Vsingle _) _ _ _ = Some v -> _ => fcast
   | |- forall b, bool_val (Vint _) _ _ = Some b -> _ => bv
   | |- forall m', Mem.store _ _ _ _ _ = Some m' -> _ => let m1 := fresh "ms" in let S := fresh "S" in intros m1 S; zst S; keepst S
