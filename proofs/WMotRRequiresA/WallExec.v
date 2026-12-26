@@ -428,14 +428,16 @@ Proof.
                Mem.load Mint32 m' bpf (Ptrofs.unsigned op + 24 + 4 * Z.of_nat i) = Some w
                /\ exists bs os, w = Vptr bs os /\ Plt bs nb0
                     /\ Ptrofs.unsigned os + szS <= Ptrofs.modulus /\ roff vs bs (Ptrofs.unsigned os) szS /\ styp m0 bs os
-                    /\ Ple (Genv.genv_next ge) bs)).
+                    /\ Ple (Genv.genv_next ge) bs /\ known_surf ge m0 bs os)).
   { intros i. destruct (Z_lt_dec (Z.of_nat i) (Z.min c 4)) as [Lt | Ge].
     - destruct (HW1 (Z.of_nat i) ltac:(lia)) as (s & Ls & (hd & PH & OL)).
       pose proof (part_head_to_m0 ge nbase R0 gtab kv m0 uf gp szS E m g MMh hd HW PH) as PH0.
       destruct (WSurf hd s PH0 (on_list_to_m0 ge nbase R0 gtab kv m0 uf gp E m g MMh hd s (WL hd PH0) OL))
         as (bs & os & -> & Ob & Ro & NR & G).
       pose proof (WTy hd bs os PH0 (on_list_to_m0 ge nbase R0 gtab kv m0 uf gp E m g MMh hd _ (WL hd PH0) OL)) as Ty.
-      pose proof (proj2 (WNS hd PH0) bs os (on_list_to_m0 ge nbase R0 gtab kv m0 uf gp E m g MMh hd _ (WL hd PH0) OL)) as Pl.
+      pose proof (conj (proj2 (WNS hd PH0) bs os (on_list_to_m0 ge nbase R0 gtab kv m0 uf gp E m g MMh hd _ (WL hd PH0) OL))
+                    (or_introl (ex_intro _ hd (conj PH0 (on_list_to_m0 ge nbase R0 gtab kv m0 uf gp E m g MMh hd _ (WL hd PH0) OL)))
+                      : known_surf ge m0 bs os)) as Pl.
       exists (Vptr bs os). split; [exact G |]. intros _. split; [exact Ls |].
       exists bs, os. auto 7.
     - exists Vundef. split; [exact I | intros; lia]. }
@@ -473,7 +475,7 @@ Proof.
                  Mem.load Mint32 m' bpf (Ptrofs.unsigned op + 24 + 4 * Z.of_nat i) = Some w
                  /\ exists bs os, w = Vptr bs os /\ Plt bs nb0
                       /\ Ptrofs.unsigned os + szS <= Ptrofs.modulus /\ roff vs bs (Ptrofs.unsigned os) szS /\ styp m0 bs os
-                    /\ Ple (Genv.genv_next ge) bs)).
+                    /\ Ple (Genv.genv_next ge) bs /\ known_surf ge m0 bs os)).
   { intros i Hi. destruct i as [| [| [| [| i]]]]; [| | | | lia].
     - exists w0. split; [(unfold E8; cbn [SymExec2.den nm Nat.add g_nx gfresh]; repeat (first [rewrite upd_same | rewrite upd_other by lia]); reflexivity) | exact Pw0].
     - exists w1. split; [(unfold E8; cbn [SymExec2.den nm Nat.add g_nx gfresh]; repeat (first [rewrite upd_same | rewrite upd_other by lia]); reflexivity) | exact Pw1].

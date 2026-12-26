@@ -766,9 +766,10 @@ Section MK.
     { intros ch b z _ Nr. apply mLb. intros ->. apply (wreg_off _ _ _ _ Nr). exact (ffw_wregF_bo _ _ _ _ FWF). }
     destruct (CL gp HC Gmb HS) as (gp' & Hg & HC').
     assert (W2 : Wff G m' gp' SZ_SURFACE rl) by exact (Wff_keep2 G m m' rl NB Hperm Hld gp gp' Hg W).
-    apply (ffw_rebuild_ch G bm m m' _ gp' FWF (Ple_trans _ _ _ Hgn NB) NB Hg HC'); ffw_simpl.
+    pose proof (wptr_keep_rl G bm m m' _ FWF Hgn Hld) as WK.
+    apply (ffw_rebuild_ch G bm m m' _ gp' FWF (Ple_trans _ _ _ Hgn NB) NB Hg HC' WK); ffw_simpl.
     - exact W2.
-    - exact (floor_data_keep2 G m m' rl NB Hperm Hld gp W FD).
+    - exact (floor_data_keep2 G m m' rl NB Hperm Hld gp W WK FD).
     - intros z ch _. apply mLm.
     - exact (mLb Mint32 ab 8 Nab).
     - apply mLo; unfold FFW_THROW; cbn [size_chunk]; lia.
@@ -776,9 +777,7 @@ Section MK.
     - intros i cb co Hi Hl. rewrite mLo in Hl by (unfold FFW_COLL; cbn [size_chunk]; lia).
       exact (conj (Co i cb co Hi Hl) (Cd i cb co Hi Hl)).
     - exact HH.
-    - split.
-      + exists fl. split; [rewrite mLm; exact Lf | exact Wf].
-      + intros sb so Hl. rewrite mLm in Hl. exact (Spl sb so Hl).
+    - apply (ffw_surf_ok_kept G bm m m' _ FWF). intros z ch _. apply mLm.
   Qed.
 
   Lemma m_anim_w : ffw G bm m -> AnimWorld.anim_w G bm m -> AnimWorld.anim_w G bm m'.

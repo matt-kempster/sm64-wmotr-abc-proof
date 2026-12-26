@@ -217,8 +217,9 @@ Section K3.
 
     Lemma world_data_keep3 : world_data G m -> world_data G m2.
     Proof.
-      intros (FD & SQ).
-      exact (conj (floor_data_keep3 FD) (SquishData.sq_data_clear G m m2 bx gp rl Sbx Hld Hbx W SQ)).
+      intros (FD & SQ & PD).
+      exact (conj (floor_data_keep3 FD) (conj (SquishData.sq_data_clear G m m2 bx gp rl Sbx Hld Hbx W SQ)
+        (PoolData.pool_data_clear G m m2 bx Sbx Hld Hbx PD))).
     Qed.
 
     Lemma tab_apart_keep3 : forall bt, tab_apart G m bt -> tab_apart G m2 bt.
@@ -309,14 +310,15 @@ Section K3.
     - unfold Ple. rewrite Hnb. apply Pos.le_refl.
     - intros b H. exact H.
     - exact (CLk _ (ff_HC _ _ _ _ FWF) Gx).
+    - intros id b Hin Hs. apply Hld. apply (sym_nx id b Hs).
+      unfold wptr_ids in Hin. cbn [In] in Hin.
+      repeat (destruct Hin as [<- | Hin]; [ reflexivity | ]). destruct Hin.
     - exact (Wff_keep3 _ _ W _ (fun b H => H)).
     - exact (world_data_keep3 _ _ W FD).
     - intros ch b z H. apply Hld.
       destruct H as [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | (-> & _)]]]]];
         first [ exact Nbm | exact Nab | exact Nbo ].
-    - split.
-      + exists (fw_fl d). rewrite (Hld _ _ _ Nbm). exact (conj (ff_Lf _ _ _ _ FWF) (ff_Wf _ _ _ _ FWF)).
-      + intros sb so Hl. rewrite (Hld _ _ _ Nbm) in Hl. exact (ff_Spl _ _ _ _ FWF sb so Hl).
+    - apply (ffw_surf_ok_kept G bm m m2 d FWF). intros z ch _. exact (Hld _ _ _ Nbm).
   Qed.
 
   (* ---- the level cells: none is the partition ---- *)

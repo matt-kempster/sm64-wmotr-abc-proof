@@ -233,9 +233,17 @@ Section MK.
       assert (Nab : ab <> bm) by exact (AnimKeep.symne_ids ge _ _ _ _ S5 Hbm eq_refl).
       assert (Cab : ~ cg ab) by (apply (cg_kept _ _ S5); vm_compute; reflexivity).
       assert (Nabo : ab <> pb) by exact (proj1 (D4 ab ltac:(left; cbn; auto 10))).
-      apply (ffw_rebuild_hh ge bm m m' _ gp' FWF (Ple_trans _ _ _ Hgn NB) NB Hinc HC').
+      assert (WK : wptr_kept ge m m').
+      { intros id b Hin Hs. apply LXz; [ | | | exact (sv _ _ Hs) ].
+        - intros ->. unfold wptr_ids in Hin. cbn [In] in Hin.
+          repeat (destruct Hin as [<- | Hin]; [exact (AnimKeep.symne_ids ge _ _ _ _ Hs Hbm eq_refl eq_refl) |]). destruct Hin.
+        - intros ->. unfold wptr_ids in Hin. cbn [In] in Hin.
+          repeat (destruct Hin as [<- | Hin]; [exact (AnimKeep.symne_ids ge _ _ _ _ Hs Hpb eq_refl eq_refl) |]). destruct Hin.
+        - unfold wptr_ids in Hin. cbn [In] in Hin.
+          repeat (destruct Hin as [<- | Hin]; [apply (cg_kept _ _ Hs); vm_compute; reflexivity |]). destruct Hin. }
+      apply (ffw_rebuild_hh ge bm m m' _ gp' FWF (Ple_trans _ _ _ Hgn NB) NB Hinc HC' WK).
       - exact (AnimWorld.Wff_app_l ge m' gp' SZ_SURFACE rl (HoleX.xgl lp XGL) (HoleX.xgl_hd lp XGL) W2).
-      - exact (floor_data_keep2 ge m m' (rl ++ HoleX.xgl lp XGL) NB Hperm Hld gp W1 FD).
+      - exact (floor_data_keep2 ge m m' (rl ++ HoleX.xgl lp XGL) NB Hperm Hld gp W1 WK FD).
       - intros ch b z Hr Nh. ffw_read_split Hr;
           first [ solve [hxm; reflexivity]
                 | solve [exact (LXz Mint32 ab 8 Nab Nabo Cab (sv _ _ S5))]

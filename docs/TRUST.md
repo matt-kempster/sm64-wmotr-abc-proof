@@ -37,8 +37,8 @@ Most important first.
    the object rows (for one, a free object slot may still be pointed at when a script spawns into it).
    Until they are restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
-2. **The remaining open rows are unproved.** They cover Mario's own code (above), every object's
-   update (48 native call sites, plus the code around them), and the camera's effect on Mario's
+2. **The remaining open rows are unproved.** They cover every object's
+   update, Mario's included (48 native call sites, plus the code around them), and the camera's effect on Mario's
    world. A false case may still hide in any of them. See [0.7](#row-07-the-open-rows).
 3. **The starting state.** The theorems start from a memory satisfying a long invariant. One such
    memory is built by running the real level entry with eight labeled shortcuts. That the memory of
@@ -84,7 +84,6 @@ those marked †.
 | `Hdma_floor` † | OS, DMA and controller-hardware calls | 3.5 |
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | DMA delivers Mario's animation bytes unchanged | 0.8(f) |
-| `Hseg_na_open` | Mario's own code. **Known false in parts** | 0.7 |
 | `Hobj_cou_t`, `Hobj_cou_nt` | One object's update keeps the invariant, including "coin #2 is uncollected". **`Hobj_cou_nt` is known false in part** | 0.7, 0.3 |
 | `Hobj_ter_ctr` | One terrain object's update loads few enough surfaces | 0.7 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
@@ -275,20 +274,22 @@ piece of real code keeps the invariant". "False" below means **false as stated**
 In each case the repair is to carry one more true fact, not to assume one. The live status list is
 the "Open surface" section of `.claude/skills/proof-discipline/SKILL.md`.
 
-**Mario's own code: `Hseg_na_open` (`NaSplit.na_open_rows`)**
+**Mario's actions: PROVED** (`NaSplit.naFA_proved`; the row `Hseg_na_open` is gone). Precisely: the calls
+`execute_mario_action` makes keep the invariant, *given that the invariant holds* when they start.
+**This does not make Mario's code premise-free.** The game runs `execute_mario_action` inside Mario's object
+update (`native_res_on` at `bhvMario`, command 9), and that whole update is still assumed to keep the object
+invariant: coin #2, stars, water objects, his object's y (see "Objects" below).
 
 | Piece | Status |
 |---|---|
-| `update_mario_inputs` | PROVED (`UmiRow.umi_row`): the "squished", "stomped" and "in poison gas" bits end clear, the objects Mario touched are pool slots, and the floor is at most 140 above him. It rests on `sq_data` (WMotR's surfaces are intact), now part of the invariant (`FfWorld.ffw_sq`); the open rows must keep that too |
-| Standing, object and cutscene actions: `sta_cancel_row`, `st_rest_rows` | OPEN. The three dispatchers (`StatSplit`), the object group's cancel check (`StCan`) and 30 of their 32 action handlers (`StRow.st_done`) are proved; the other 2 handlers (`act_first_person`, `act_reading_sign`) and the standing group's cancel check are not |
-| Moving actions | PROVED: the dispatcher (`MovSplit.mov_row`), its cancels call (`MvCan`) and all 18 live handlers (`MvRow.mov_case_rows_all`). `act_freefall_land` rests on the invariant fixing the writable table `sFreefallLandAction` (`FfWorld.lvl_w_tabs`) |
+| `update_mario_inputs` | `UmiRow.umi_row`: the "squished", "stomped" and "in poison gas" bits end clear, the objects Mario touched are pool slots, and the floor is at most 140 above him. It rests on `sq_data` (WMotR's surfaces are intact), part of the invariant |
+| Standing, object and cutscene actions | The dispatchers (`StatSplit`), both cancel checks (`StaCan`, `StCan`) and all 32 live handlers (`StRow.st_done`, and `act_first_person` in `FpRow`) |
+| Moving actions | The dispatcher (`MovSplit.mov_row`), its cancels call (`MvCan`) and all 18 live handlers (`MvRow.mov_case_rows_all`). `act_freefall_land` rests on the invariant fixing the writable table `sFreefallLandAction` (`FfWorld.lvl_w_tabs`) |
 
-`sta_cancel_row` and `act_first_person` are **false as stated**, for states the game does not reach: both
-change the camera's mode, and the invariant does not say that Mario's floor and the loaded surfaces lie in
-the surface pool, away from the camera's memory. The repair adds that fact and needs no new assumption.
-
-These rows must also show that any level warp Mario starts is not a credits warp, which would break
-the level-phase proof.
+The standing cancel check and `act_first_person` change the camera's mode. For that the invariant now says
+that Mario's floor and every loaded surface lie in the surface pool, and that Mario's area is the current one
+(`PoolData.pool_w`, in `FfWorld.ffw`). It is checked at the starting state and
+after the first real frame (`PoolFrame.v`). The open object and camera rows must now keep it too.
 
 **Objects: `Hobj_cou_t` and `Hobj_cou_nt`.** One object's update (`cur_obj_update`) keeps the
 invariant, for terrain objects and for all others. The object loops, the behavior-script

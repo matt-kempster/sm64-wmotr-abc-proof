@@ -884,10 +884,9 @@ Section HeightLinked12.
      (AutoSplit.aut_seg) from its prologue (Hair_pro), the store
      m->quicksandDepth = 0 (proved to keep mem_ok, the frame world, Phi's
      cells and fresh) and the per-case rows Hauto_case below.
-     Since 2026-10-23 the row is SPLIT PER CALL (NaSplit.naFA_of_open):
-     NaSplit.ema_calls_eq lists the 15 calls it covered; the ones in
-     NaSplit.na_open_rows stay assumed here, the others are PROVED from the
-     generated bodies (NaSplit: set_submerged_cam_preset_and_spawn_bubbles,
+     Since 2026-10-23 the row is SPLIT PER CALL (NaSplit.naFA_proved):
+     NaSplit.ema_calls_eq lists the 15 calls it covered.  ALL ARE PROVED
+     (2026-12-25, no row is left) from the generated bodies (NaSplit: set_submerged_cam_preset_and_spawn_bubbles,
      memory unchanged under R_noA; mario_execute_submerged_action, vacuous
      since each dispatcher's row now assumes the action is in its own
      group, FrameSplit.grp_ok, proved at the real switch; update_mario_health;
@@ -901,8 +900,10 @@ Section HeightLinked12.
      proved (MvRow.mov_case_rows_all, 2026-12-25).  Split too are the
      stationary, object and cutscene ones (StatSplit): 18, 2 and 12 cases.
      mario_process_interactions is proved whole (MpiSplit.mpi_row,
-     2026-12-25). *)
-  Hypothesis Hseg_na_open : na_open_rows lp bm MWF.
+     2026-12-25).  The last two, the standing group's cancels call
+     (StaCan) and ACT_FIRST_PERSON (FpRow), needed the surface pool clause
+     (PoolData.pool_w, now in FfWorld.ffw): set_camera_mode writes the
+     Camera, which must be off every listed surface and Mario's floor. *)
   (* the body's other calls, PATH-SENSITIVE since 2026-10-23 (FrameSplit.clw):
      only play_infinite_stairs_music() (unlinked, no arguments) is left
      (FrameSplit.ema_live_anys, computed).  FOUND (phantom forall): the row
@@ -1083,7 +1084,7 @@ Section HeightLinked12.
   Lemma Hseg_call_na : seg_call_rows_naFA lp bm MWF.
   Proof.
     destruct call_facts as (_ & _ & Hgms & _).
-    exact (naFA_of_open lp H12 bm MWF Hgms (proj2 Hls)
+    exact (naFA_proved lp H12 bm MWF Hgms (proj2 Hls)
              (fun m0 HM => mwf_real_ctl lp bm bc oc0 SafeB m0 HM) Hbm_sym
              (mwf_window_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0)
              (MovLeaves.mov_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
@@ -1096,7 +1097,7 @@ Section HeightLinked12.
                 Hsqrtf (proj1 Hls) Hdma_floor)
              (IntLeaves.int_leaves_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0
                 Hsqrtf (proj1 Hls) Hdma_floor)
-             Hdma_floor Hsqrtf Hsqrtf_float Hseg_na_open).
+             Hdma_floor Hsqrtf Hsqrtf_float).
   Qed.
 
   (* the automatic dispatcher's row, from AutoSplit *)
