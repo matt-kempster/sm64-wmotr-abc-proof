@@ -731,12 +731,12 @@ Section HX.
     Proof.
       intros XN Hf AW Hl. apply (cut_w_keep ge m m'); [| exact Hl]. intros b Hs.
       assert (Hb : lw_blk ge m b)
-        by (right; left; exact (cam_sym_of ge _ b ltac:(unfold cam_ids; cbn [In]; auto) Hs)).
+        by (right; left; exact (cam_sym_of ge camera._sObjectCutscene b ltac:(unfold cam_ids; cbn [In]; auto) Hs)).
       pose proof Hf as (_ & EX & _). ffw_unpack EX.
       assert (Lo' : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr bo oo)) by exact Lo.
       rewrite OBJ in Lo'. injection Lo' as E1 E2. subst bo oo.
       apply (LXz Mint8unsigned b 0 (AnimKeep.lvl_rd_ne_bm ge bm m b AW Hl (or_introl Hb))).
-      - exact (nchg_id _ b Hs ltac:(vm_compute; reflexivity) XN).
+      - exact (nchg_id camera._sObjectCutscene b Hs ltac:(vm_compute; reflexivity) XN).
       - apply ozx_ne.
         exact (lvl_rd_not_sym ge m b _ _ Hl (or_introl Hb) (ff_Spool _ _ _ _ FWF) ltac:(vm_compute; reflexivity)).
     Qed.

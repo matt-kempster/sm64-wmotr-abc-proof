@@ -592,7 +592,7 @@ Proof.
   assert (HCT : cut_w ge m').
   { apply (HoleX.cut_w_keep ge m m'); [| exact HL]. intros b Hs.
     apply (LD Mint8unsigned b 0 (symv lp m Hgn _ b Hs)).
-    - exact (HoleX.nchg_id lp UG _ b Hs ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity)).
+    - exact (HoleX.nchg_id lp UG camera._sObjectCutscene b Hs ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity)).
     - intros E. exfalso. exact (AnimKeep.symne_ids ge _ _ _ _ Hs Hbm ltac:(vm_compute; reflexivity) E). }
   (* the new floor, floor height, height and ceiling *)
   destruct P as ((y & f & Ly & Yk & Lf & Hfl & HP) & _ & _ & Lfh & _).
