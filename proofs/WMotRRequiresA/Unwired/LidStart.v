@@ -6,7 +6,9 @@
 (*               save file, where that frame frees both lids; and the static *)
 (*               surface lists are well formed there (SurfMore.st0, sns);    *)
 (*               every box is live (LidPlace.blv); the save file number is   *)
-(*               1..4 (SavePin).                                             *)
+(*               1..4 (SavePin); and gCamera points into the surface pools'  *)
+(*               own block, its cutscene byte off what a walk writes there   *)
+(*               (cam_at, cam_at_ok: LidView.cam_ok is met).                 *)
 (* The unlocked start is the locked one with the save file's cannon bit      *)
 (* set: nothing between boot and the first frame reads it (by reading).      *)
 (* Not vacuous: the check also counts the lids (2, or 0 once freed), the     *)
@@ -21,10 +23,10 @@ From SM64.Proofs Require Interp.CMem.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorHeight FloorExec WMotREntry EntryWarp TerrainRun StartTerrain AudioBoot.
 From SM64.Proofs.NoAImpliesNoFly Require BootRun.
-From SM64.Generated Require save_file object_list_processor surface_load surface_collision.
+From SM64.Generated Require save_file object_list_processor surface_load surface_collision camera.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld SquishStart.
-From SM64.Proofs.WMotRRequiresA.Unwired Require TabsStart LidHold LidPlace SurfMore SavePin.
-From SM64.Proofs.WMotRRequiresA Require SurfLists SurfLeaves.
+From SM64.Proofs.WMotRRequiresA.Unwired Require TabsStart LidHold LidPlace SurfMore SavePin LidView.
+From SM64.Proofs.WMotRRequiresA Require SurfLists SurfLeaves LsContract.
 Import ListNotations.
 Module CM := SM64.Proofs.Interp.CMem.
 Module LH := LidHold.
@@ -206,6 +208,45 @@ Proof.
     destruct (CA _ _ L) as (j & _ & _ & Q). cbv beta in Q. apply andb_prop in Q as [Q _]. exact (stw_ok _ _ _ _ _ _ _ K _ Q).
 Qed.
 
+(* gCamera is in the pools' block, and LidView.cam_ok holds *)
+Definition cam_at (ge : genv) (m : mem) : Prop := exists P no so o,
+  ObjWorld.gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr P no) m /\ ObjWorld.gcell ge surface_load._sSurfacePool Mint32 (Vptr P so) m
+  /\ LH.gl ge m Mint32 camera._gCamera 0 = Some (Vptr P o)
+  /\ ~ LsContract.gblk ge LidView.NBL P /\ ~ LidView.PBW P no so P (Ptrofs.unsigned o + LH.C_CUT).
+Definition cam_b (ge : genv) (m : mem) : bool :=
+  match LH.gl ge m Mint32 surface_load._sSurfaceNodePool 0, LH.gl ge m Mint32 surface_load._sSurfacePool 0, LH.gl ge m Mint32 camera._gCamera 0 with
+  | Some (Vptr P no), Some (Vptr P1 so), Some (Vptr P2 o) =>
+      let z := Ptrofs.unsigned o + LH.C_CUT in
+      Pos.eqb P1 P && Pos.eqb P2 P
+      && forallb (fun id => match Genv.find_symbol ge id with Some b => negb (Pos.eqb b P) | None => true end) LidView.NBL
+      && negb ((Ptrofs.unsigned no - ObjWorld.SI_SPAN <=? z) && (z <? Ptrofs.unsigned no + 56000))
+      && negb ((Ptrofs.unsigned so <=? z) && (z <? Ptrofs.unsigned so + 110400))
+  | _, _, _ => false end.
+Lemma gl_gcell : forall ge m id v, LH.gl ge m Mint32 id 0 = Some v -> ObjWorld.gcell ge id Mint32 v m.
+Proof.
+  intros ge m id v H. unfold LH.gl in H. destruct (Genv.find_symbol ge id) as [b|] eqn:S; [ | discriminate H ].
+  exists b. split; [ exact S | rewrite CM.load_eq in H; exact H ].
+Qed.
+Lemma cam_b_ok : forall ge m, cam_b ge m = true -> cam_at ge m.
+Proof.
+  intros ge m H. unfold cam_b in H.
+  destruct (LH.gl ge m Mint32 surface_load._sSurfaceNodePool 0) as [[| | | | |P no]|] eqn:L1; try discriminate H.
+  destruct (LH.gl ge m Mint32 surface_load._sSurfacePool 0) as [[| | | | |P1 so]|] eqn:L2; try discriminate H.
+  destruct (LH.gl ge m Mint32 camera._gCamera 0) as [[| | | | |P2 o]|] eqn:L3; try discriminate H.
+  cbv zeta in H. apply andb_prop in H as [H R2]. apply andb_prop in H as [H R1]. apply andb_prop in H as [H N]. apply andb_prop in H as [E1 E2].
+  apply Pos.eqb_eq in E1, E2. subst P1 P2. exists P, no, so, o.
+  split; [ exact (gl_gcell _ _ _ _ L1) | split; [ exact (gl_gcell _ _ _ _ L2) | split; [ exact L3 | split ] ] ].
+  - intros (id & I & S). pose proof (proj1 (forallb_forall _ _) N id I) as Q. cbv beta in Q. rewrite S, Pos.eqb_refl in Q. discriminate Q.
+  - apply negb_true_iff in R1, R2. apply andb_false_iff in R1, R2. rewrite Z.leb_gt, Z.ltb_ge in R1, R2. intros (_ & [R | R]); lia.
+Qed.
+Lemma cam_at_ok : forall lp m, cam_at (lp_ge lp) m -> exists P no so o,
+  LidView.cam_ok lp P no so m /\ LH.gl (lp_ge lp) m Mint32 camera._gCamera 0 = Some (Vptr P o)
+  /\ ObjWorld.gcell (lp_ge lp) surface_load._sSurfaceNodePool Mint32 (Vptr P no) m /\ ObjWorld.gcell (lp_ge lp) surface_load._sSurfacePool Mint32 (Vptr P so) m.
+Proof.
+  intros lp m (P & no & so & o & C1 & C2 & L & N1 & N2). exists P, no, so, o. split; [ | auto ].
+  intros b o' L'. rewrite L in L'. injection L' as <- <-. exact (conj N1 N2).
+Qed.
+
 (* nl lids, unl: the cannon is unlocked *)
 Definition vchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool :=
   match LH.rd_view ge m with
@@ -213,15 +254,15 @@ Definition vchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool :=
       && (negb (LH.v_unl v) || Nat.eqb nl 0 || part_b LH.outb ge m)
       && Nat.eqb (List.length (LH.v_lids v)) nl && Nat.eqb (List.length (LH.v_buds v)) 1 && Bool.eqb (LH.v_unl v) unl
   | None => false end.
-Definition hchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool := vchk nl unl ge m && ds_b ge m && LidPlace.places_b nl 7 ge m && stat_b ge m && SavePin.sav_pin_b ge m.
+Definition hchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool := vchk nl unl ge m && ds_b ge m && LidPlace.places_b nl 7 ge m && stat_b ge m && SavePin.sav_pin_b ge m && cam_b ge m.
 
 Definition facts (nl : nat) (unl : bool) (ge : genv) (m : mem) : Prop :=
   (LidPlace.holdp_b ge m /\ (SurfMore.st0 ge m /\ SurfMore.sns ge m) /\ SavePin.sav_pin ge m) /\ exists v, LH.rd_view ge m = Some v /\ List.length (LH.v_lids v) = nl
-    /\ List.length (LH.v_buds v) = 1%nat /\ LH.v_unl v = unl.
+    /\ List.length (LH.v_buds v) = 1%nat /\ LH.v_unl v = unl /\ cam_at ge m.
 
 Lemma hchk_sound : forall nl unl ge m, ObjWorld.part_cells ge m -> hchk nl unl ge m = true -> facts nl unl ge m.
 Proof.
-  intros nl unl ge m PC H. unfold hchk in H. apply andb_prop in H as [H Sf]. apply SavePin.sav_pin_b_ok in Sf. apply andb_prop in H as [H Sb]. apply (stat_b_ok ge m PC) in Sb. pose proof (conj Sb Sf) as Sb'. clear Sb Sf. rename Sb' into Sb. apply andb_prop in H as [H Pl]. apply LidPlace.places_b_ok in Pl. apply andb_prop in H as [H D]. unfold vchk in H.
+  intros nl unl ge m PC H. unfold hchk in H. apply andb_prop in H as [H Cm]. apply cam_b_ok in Cm. apply andb_prop in H as [H Sf]. apply SavePin.sav_pin_b_ok in Sf. apply andb_prop in H as [H Sb]. apply (stat_b_ok ge m PC) in Sb. pose proof (conj Sb Sf) as Sb'. clear Sb Sf. rename Sb' into Sb. apply andb_prop in H as [H Pl]. apply LidPlace.places_b_ok in Pl. apply andb_prop in H as [H D]. unfold vchk in H.
   destruct (LH.rd_view ge m) as [v|] eqn:R; [ | discriminate H ].
   apply andb_prop in H as [H Eu]. apply andb_prop in H as [H Eb]. apply andb_prop in H as [H El].
   apply andb_prop in H as [Hv Hg]. apply Nat.eqb_eq in El, Eb. apply Bool.eqb_prop in Eu.
