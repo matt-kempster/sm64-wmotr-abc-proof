@@ -31,13 +31,25 @@ Module BO := behavior_actions.
 (* ---------------------------------------------------------------------- *)
 (* 1. The own-slot table: what runs before the load.                        *)
 (* ---------------------------------------------------------------------- *)
-Definition XB2 : list (Z * Z) := [(0, 2); (536, 540)].
+(* bytes 0-1, the graph links, the ring links, collisionData *)
+Definition XB2 : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (536, 540)].
 Definition al2 : option (list ident) := Some OF.allow_n.
 Definition nm2 : list ident := [BO._obj_set_hitbox; BO._cur_obj_unhide; BO._cur_obj_become_tangible;
   BO._cur_obj_was_attacked_or_ground_pounded; BO._cur_obj_become_intangible; BO._cur_obj_scale;
-  object_helpers._cur_obj_is_mario_ground_pounding_platform; object_helpers._obj_scale_xyz; object_helpers._obj_scale].
+  object_helpers._cur_obj_is_mario_ground_pounding_platform; object_helpers._obj_scale_xyz; object_helpers._obj_scale;
+  object_helpers._cur_obj_move_using_fvel_and_gravity; object_helpers._cur_obj_compute_vel_xz; object_helpers._cur_obj_move_using_vel_and_gravity;
+  object_helpers._cur_obj_within_12k_bounds; BO._cur_obj_hide].
 Definition T2 : list OF.s_cand := OF.s_rounds al2 XB2 8
   (flat_map (fun f => match OF.s_body f 21%nat with Some (_, fn) => [(f, 21%nat, any_kinds fn)] | None => [] end) nm2).
+(* the box's actions that spawn nothing *)
+Definition T3 : list OF.s_cand := OF.s_rounds al2 XB2 9
+  (T2 ++ match OF.s_body BO._save_file_get_flags 19%nat with Some (_, fn) => [(BO._save_file_get_flags, 19%nat, any_kinds fn)] | None => [] end
+   ++ flat_map (fun f => match OF.s_body f 9%nat with Some (_, fn) => [(f, 9%nat, any_kinds fn)] | None => [] end)
+     [BO._exclamation_box_act_0; BO._exclamation_box_act_3; BO._exclamation_box_act_5]).
+Lemma T3_acts : forallb (fun f => existsb (fun en => Pos.eqb (fst (fst en)) f) T3) [BO._exclamation_box_act_0; BO._exclamation_box_act_3; BO._exclamation_box_act_5] = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma T3_ok : forallb (OF.s_ent_ok al2 XB2 (OF.s_tab_of T3)) T3 = true.
+Proof. vm_compute. reflexivity. Qed.
 Lemma T2_ok : forallb (OF.s_ent_ok al2 XB2 (OF.s_tab_of T2)) T2 = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma T2_scale : exists k, In (BO._cur_obj_scale, 21%nat, [k]) T2 /\ (k = KAny \/ k = KNp).
@@ -113,7 +125,7 @@ Section BOX.
   Qed.
 
   (* ---- the frame of the code before the load ---- *)
-  Definition X2 : reg := fun b z => (b = Ob /\ ~ rng Ob oo 2 b z /\ ~ rng Ob (oo + 536) 4 b z)
+  Definition X2 : reg := fun b z => (b = Ob /\ forall r, In r XB2 -> ~ (oo + fst r <= z < oo + snd r))
     \/ exists x, In x OF.allow_n /\ Genv.find_symbol G x = Some b.
   Lemma ocu2 : Ptrofs.unsigned oc = oo.
   Proof. apply Ptrofs.unsigned_repr. change Ptrofs.max_unsigned with 4294967295. lia. Qed.
@@ -122,12 +134,14 @@ Section BOX.
     intros m m' GV H. split; [ exact (Mem.unchanged_on_nextblock _ _ _ H) | ].
     eapply Mem.unchanged_on_implies; [ exact H | ]. intros b z (V & N) _.
     destruct (peq b Ob) as [-> | Nb].
-    - left. split; [ reflexivity | ]. right. unfold obad. rewrite ocu2.
-      destruct (zle oo z), (zlt z (oo + 2));
-        [ exists (0, 2); split; [ left; reflexivity | cbn; lia ] | | | ].
-      all: destruct (zle (oo + 536) z), (zlt z (oo + 540));
-        [ exists (536, 540); split; [ right; left; reflexivity | cbn; lia ] | | | ].
-      all: exfalso; apply N; left; split; [ reflexivity | unfold rng; split; intros (_ & Q); lia ].
+    - left. split; [ reflexivity | ].
+      destruct (existsb (fun r => (oo + fst r <=? z) && (z <? oo + snd r)) XB2) eqn:E.
+      + right. unfold obad. rewrite ocu2. apply existsb_exists in E as (r & Hr & E). apply andb_prop in E as [E1 E2].
+        apply Z.leb_le in E1. apply Z.ltb_lt in E2. exists r. split; [ exact Hr | lia ].
+      + exfalso. apply N. left. split; [ reflexivity | ]. intros r Hr Hz.
+        assert (Q : existsb (fun r => (oo + fst r <=? z) && (z <? oo + snd r)) XB2 = true); [ | congruence ].
+        apply existsb_exists. exists r. split; [ exact Hr | ].
+        rewrite (proj2 (Z.leb_le _ _)), (proj2 (Z.ltb_lt _ _)) by lia. reflexivity.
     - right. right. split; [ exact Nb | split; [ exact V | ] ]. intros I. apply N. right. exact I.
   Qed.
 
@@ -141,7 +155,9 @@ Section BOX.
   Definition Half (m : mem) : Prop := exists i, Mem.load Mint16signed m Ob oo = Some (Vint i).
   Lemma X2_pool : forall z, X2 Ob z -> ~ rng Ob oo 2 Ob z /\ ~ rng Ob (oo + 536) 4 Ob z.
   Proof.
-    intros z [(_ & N) | (x & Hx & Sx)]; [ exact N | exfalso ].
+    intros z [(_ & N) | (x & Hx & Sx)]; [ | exfalso ].
+    { split; intros (_ & Hz); [ apply (N (0, 2) (or_introl eq_refl)) | apply (N (536, 540) (or_intror (or_intror (or_intror (or_introl eq_refl))))) ];
+        cbn [fst snd]; lia. }
     assert (E : x = object_list_processor._gObjectPool) by (eapply Genv.genv_vars_inj; eassumption). subst x.
     revert Hx. apply mem_i_false. reflexivity.
   Qed.
