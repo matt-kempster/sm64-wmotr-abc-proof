@@ -2,9 +2,12 @@
 (* WallMiss.v -- a wall search that hits nothing moves nothing.             *)
 (*   wmiss       the tests of find_wall_collisions_from_list on one surface *)
 (*               (height, plane distance, the edges of a wall whose flag    *)
-(*               says "x projection" and whose normal has x > 0) reject it  *)
+(*               says "x projection", either sign of the normal) reject it  *)
 (*   list_miss   every surface of the list rejects the point: the result is *)
 (*               0 and no memory changes                                    *)
+(*   walls_miss  find_wall_collisions, both lists of the point's cell: the  *)
+(*               result is 0; it writes only numWalls := 0 and gNumCalls    *)
+(* The point, the height offset and the radius (<= 200) are parameters.     *)
 (* For the buddy's object_step; Mario's wall tests need the same lemma.      *)
 (* Not used by a capstone yet.                                              *)
 (*                                                                          *)
@@ -27,7 +30,7 @@
 (*    gEnvironmentRegions = NULL; gGfxPoolEnd points into a block of its    *)
 (*      own (obj_orient_graph writes there).                                *)
 (*  BuddyReal.BQ gains sObjFloor, gGfxPoolEnd, that block and               *)
-(*  FloorList.ff_statics.  Left to walk: find_wall_collisions,              *)
+(*  FloorList.ff_statics.  Left to walk:                                    *)
 (*  obj_find_wall, obj_orient_graph with mtxf_align_terrain_normal,         *)
 (*  calc_new_obj_vel_and_pos_y, object_step.                                *)
 (* ======================================================================= *)
@@ -51,6 +54,7 @@ Definition edge (y z : float32) (yi wi yj wj : float32) : float32 :=
   Float32.sub (Float32.mul (Float32.sub yi y) (Float32.sub wj wi)) (Float32.mul (Float32.sub wi (Float32.neg z)) (Float32.sub yj yi)).
 Definition nw (z : int) : float32 := f32i (Int.neg z).
 Definition gt0 (f : float32) : bool := Float32.cmp Cgt f (Float32.of_bits (Int.repr 0)).
+Definition lt0 (f : float32) : bool := Float32.cmp Clt f (Float32.of_bits (Int.repr 0)).
 
 Record wmiss (m : mem) (b : block) (o : ptrofs) (x y z r : float32) : Prop := WM {
   wm_o : u o + 48 <= Ptrofs.max_unsigned;
@@ -64,9 +68,11 @@ Record wmiss (m : mem) (b : block) (o : ptrofs) (x y z r : float32) : Prop := WM
     /\ Mem.load Mint16signed m b (u o + 24) = Some (Vint y3) /\ Mem.load Mint16signed m b (u o + 26) = Some (Vint z3)
     /\ (Float32.cmp Clt y (f32i ly) || Float32.cmp Cgt y (f32i uy)
         || Float32.cmp Clt (plane x y z nx ny nz oo) (Float32.neg r) || Float32.cmp Cgt (plane x y z nx ny nz oo) r
-        || negb (Int.eq (Int.and fl (Int.repr 8)) Int.zero) && gt0 nx
-           && (gt0 (edge y z (f32i y1) (nw z1) (f32i y2) (nw z2)) || gt0 (edge y z (f32i y2) (nw z2) (f32i y3) (nw z3))
-               || gt0 (edge y z (f32i y3) (nw z3) (f32i y1) (nw z1))))%bool = true }.
+        || negb (Int.eq (Int.and fl (Int.repr 8)) Int.zero) 
+           && (if gt0 nx then gt0 (edge y z (f32i y1) (nw z1) (f32i y2) (nw z2)) || gt0 (edge y z (f32i y2) (nw z2) (f32i y3) (nw z3))
+                 || gt0 (edge y z (f32i y3) (nw z3) (f32i y1) (nw z1))
+               else lt0 (edge y z (f32i y1) (nw z1) (f32i y2) (nw z2)) || lt0 (edge y z (f32i y2) (nw z2) (f32i y3) (nw z3))
+                 || lt0 (edge y z (f32i y3) (nw z3) (f32i y1) (nw z1))))%bool = true }.
 Definition vmiss (m : mem) (s : val) (x y z r : float32) : Prop := forall b o, s = Vptr b o -> wmiss m b o x y z r.
 Definition lmiss (m : mem) (hd : val) (x y z r : float32) : Prop := forall s, on_list m hd s -> vmiss m s x y z r.
 
@@ -128,6 +134,19 @@ Lemma wp_edge : forall e ya wa yb wb a b (Q : post) L m y z f1 g1 f2 g2,
   fnd L SC._y = Some (Vsingle y) -> fnd L SC._pz = Some (Vsingle z) ->
   (gt0 (edge y z f1 g1 f2 g2) = true -> wp ge e a Q L m) -> (gt0 (edge y z f1 g1 f2 g2) = false -> wp ge e b Q L m) ->
   wp ge e (Sifthenelse (Ebinop Ogt (Ebinop Osub
+     (Ebinop Omul (Ebinop Osub (Etempvar ya tfloat) (Etempvar SC._y tfloat) tfloat) (Ebinop Osub (Etempvar wb tfloat) (Etempvar wa tfloat) tfloat) tfloat)
+     (Ebinop Omul (Ebinop Osub (Etempvar wa tfloat) (Eunop Oneg (Etempvar SC._pz tfloat) tfloat) tfloat) (Ebinop Osub (Etempvar yb tfloat) (Etempvar ya tfloat) tfloat) tfloat) tfloat)
+     (Econst_single (Float32.of_bits (Int.repr 0)) tfloat) tint) a b) Q L m.
+Proof.
+  intros e ya wa yb wb a b Q L m y z f1 g1 f2 g2 A1 A2 A3 A4 A5 A6 H1 H2. apply wp_if; [ assumption | ]. generalize dependent (wp ge e a Q L m). generalize dependent (wp ge e b Q L m).
+  intros P2 H2 P1 H1. evs. rewrite A1, A2, A3, A4, A5, A6. evs. repeat fcv.
+  apply cond_b; assumption.
+Qed.
+Lemma wp_edgel : forall e ya wa yb wb a b (Q : post) L m y z f1 g1 f2 g2,
+  fnd L ya = Some (Vsingle f1) -> fnd L wa = Some (Vsingle g1) -> fnd L yb = Some (Vsingle f2) -> fnd L wb = Some (Vsingle g2) ->
+  fnd L SC._y = Some (Vsingle y) -> fnd L SC._pz = Some (Vsingle z) ->
+  (lt0 (edge y z f1 g1 f2 g2) = true -> wp ge e a Q L m) -> (lt0 (edge y z f1 g1 f2 g2) = false -> wp ge e b Q L m) ->
+  wp ge e (Sifthenelse (Ebinop Olt (Ebinop Osub
      (Ebinop Omul (Ebinop Osub (Etempvar ya tfloat) (Etempvar SC._y tfloat) tfloat) (Ebinop Osub (Etempvar wb tfloat) (Etempvar wa tfloat) tfloat) tfloat)
      (Ebinop Omul (Ebinop Osub (Etempvar wa tfloat) (Eunop Oneg (Etempvar SC._pz tfloat) tfloat) tfloat) (Ebinop Osub (Etempvar yb tfloat) (Etempvar ya tfloat) tfloat) tfloat) tfloat)
      (Econst_single (Float32.of_bits (Int.repr 0)) tfloat) tint) a b) Q L m.
@@ -201,17 +220,141 @@ Proof.
   Ltac fin Done := try apply wp_cont; eapply Done; [ auto | eassumption | unfold env1; known ].
   wk; try (fin Done).
   unfold plane in T. repeat match goal with K : Float32.cmp _ _ _ = false |- _ => rewrite K in T end. cbn [orb] in T.
-  apply andb_prop in T as (T & T3). apply andb_prop in T as (T1 & T2). apply negb_true_iff in T1.
+  apply andb_prop in T as (T1 & T3). apply negb_true_iff in T1.
   intros v E. change (Some (Vint (Int.repr 8)) = Some v) in E. injection E as <-. evs.
   try (intros v E; change (Some (Vint (Int.and fl (Int.repr 8))) = Some v) in E; injection E as <-; evs).
-  rewrite T1. unfold gt0 in T2.
+  rewrite T1.
   Ltac go := repeat first [ stp | ld1 | fcv ].
-  go. apply cond_b; intro C0; [ | rewrite C0 in T2; discriminate T2 ].
-  Ltac ed := eapply wp_edge; [ cbn [fnd]; clo; reflexivity .. | | ].
-  apply orb_prop in T3. fold (nw z1) (nw z2) (nw z3). idtac "E1".
-  time (apply wp_seq; evs). time ed; intro C1; [ go; fin Done | ]. stp. idtac "E2".
-  apply wp_seq; evs. ed; intro C2; [ go; fin Done | ]. stp. idtac "E3".
-  time ed; intro C3; [ go; fin Done | ].
-  exfalso. unfold f32i in *. destruct T3 as [T3 | T3]; [ apply orb_prop in T3 as [T3 | T3] | ]; congruence.
-Time Qed.
+  go. apply cond_b; intro C0; change (gt0 nx) with (Float32.cmp Cgt nx (Float32.of_bits (Int.repr 0))) in T3; rewrite C0 in T3; apply orb_prop in T3.
+  Ltac ed W := eapply W; [ cbn [fnd]; clo; reflexivity .. | | ].
+  - apply wp_seq; evs. ed wp_edge; intro C1; [ go; fin Done | ]. stp.
+    apply wp_seq; evs. ed wp_edge; intro C2; [ go; fin Done | ]. stp.
+    ed wp_edge; intro C3; [ go; fin Done | ].
+    exfalso. unfold nw, f32i in *. destruct T3 as [T3 | T3]; [ apply orb_prop in T3 as [T3 | T3] | ]; congruence.
+  - apply wp_seq; evs. ed wp_edgel; intro C1; [ go; fin Done | ]. stp.
+    apply wp_seq; evs. ed wp_edgel; intro C2; [ go; fin Done | ]. stp.
+    ed wp_edgel; intro C3; [ go; fin Done | ].
+    exfalso. unfold nw, f32i in *. destruct T3 as [T3 | T3]; [ apply orb_prop in T3 as [T3 | T3] | ]; congruence.
+Qed.
 End WALK.
+
+(* ---- find_wall_collisions ---- *)
+Definition cell (v : Z) : Z := (v + 8192) / 1024.
+Lemma cell_rng : forall v, -8192 < v < 8192 -> 0 <= cell v < 16.
+Proof. intros v H. unfold cell. split; [ apply Z.div_pos; lia | apply Z.div_lt_upper_bound; lia ]. Qed.
+Lemma and15 : forall q, 0 <= q < 16 -> Int.and (Int.repr q) (Int.repr 15) = Int.repr q.
+Proof.
+  intros q H. assert (A : forallb (fun n => Int.eq (Int.and (Int.repr (Z.of_nat n)) (Int.repr 15)) (Int.repr (Z.of_nat n))) (seq 0 16) = true) by (vm_compute; reflexivity).
+  rewrite forallb_forall in A. specialize (A (Z.to_nat q) ltac:(apply in_seq; lia)). rewrite Z2Nat.id in A by lia. exact (Int.same_if_eq _ _ A).
+Qed.
+Lemma cst_p : forall mm v t1 a1 t2 a2 (K : val -> Prop), K v -> cst mm v (Tpointer t1 a1) (Tpointer t2 a2) K.
+Proof.
+  intros mm v t1 a1 t2 a2 K H. unfold cst. destruct v; try (intros v' E; cbn in E; first [ discriminate E | injection E as <-; exact H ]); exact H.
+Qed.
+Definition cellx (t : ident) : expr :=
+  Ecast (Ebinop Oand
+    (Ebinop Odiv (Ebinop Oadd (Etempvar t tshort) (Econst_int (Int.repr 8192) tint) tint) (Ebinop Oshl (Econst_int (Int.repr 1) tint) (Econst_int (Int.repr 10) tint) tint) tint)
+    (Ebinop Osub (Ebinop Odiv (Ebinop Omul (Econst_int (Int.repr 2) tint) (Econst_int (Int.repr 8192) tint) tint)
+       (Ebinop Oshl (Econst_int (Int.repr 1) tint) (Econst_int (Int.repr 10) tint) tint) tint) (Econst_int (Int.repr 1) tint) tint) tint) tshort.
+Lemma ev_shl : forall ge m v, sem_binary_operation ge Oshl (Vint (Int.repr 1)) tint (Vint (Int.repr 10)) tint m = Some v -> v = Vint (Int.repr 1024).
+Proof. intros ge m v E. change (Some (Vint (Int.repr 1024)) = Some v) in E. injection E as <-. reflexivity. Qed.
+Lemma wp_cell : forall ge e x t v (Q : post) L m, (forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co) ->
+  fnd L t = Some (Vint (Int.repr v)) -> -8192 < v < 8192 -> Q Out_normal (up x (Vint (Int.repr (cell v))) L) m -> wp ge e (Sset x (cellx t)) Q L m.
+Proof.
+  intros ge e x t v Q L m Hc F R H. unfold cellx. apply wp_set; [ exact Hc | ]. evs. rewrite F. evs.
+  intros v1 E. apply ev_shl in E. subst v1. evs. rewrite add_repr. intros v1 E.
+  rewrite (proj1 (div_ev ge m tint (v + 8192) 1024 eq_refl ltac:(lia) ltac:(lia))) in E. injection E as <-. evs.
+  intros v1 E. apply ev_shl in E. subst v1. evs. change (Int.mul (Int.repr 2) (Int.repr 8192)) with (Int.repr 16384). intros v1 E.
+  rewrite (proj1 (div_ev ge m tint 16384 1024 eq_refl ltac:(lia) ltac:(lia))) in E. injection E as <-. evs.
+  change (Int.sub (Int.repr (16384 / 1024)) (Int.repr 1)) with (Int.repr 15). pose proof (cell_rng v R) as C. fold (cell v). rewrite and15, sext_small by lia. exact H.
+Qed.
+
+Section FWC.
+Variables (ge : genv).
+Hypothesis HC : cenv_has ge.
+Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+Hypothesis Fl : is_fn ge SC._find_wall_collisions_from_list SC.f_find_wall_collisions_from_list.
+Variables (bnc : block).
+Hypothesis Hnc : Genv.find_symbol ge SC._gNumCalls = Some bnc.
+Variables (bd : block) (od : ptrofs).
+Hypothesis Hod : u od + 40 <= Ptrofs.max_unsigned.
+Variables (m : mem) (x y0 z oy r : float32) (vx vz : Z).
+Hypothesis Lx : Mem.load Mfloat32 m bd (u od) = Some (Vsingle x).
+Hypothesis Ly : Mem.load Mfloat32 m bd (u od + 4) = Some (Vsingle y0).
+Hypothesis Lz : Mem.load Mfloat32 m bd (u od + 8) = Some (Vsingle z).
+Hypothesis Lo : Mem.load Mfloat32 m bd (u od + 12) = Some (Vsingle oy).
+Hypothesis Lr : Mem.load Mfloat32 m bd (u od + 16) = Some (Vsingle r).
+Hypothesis Hr : Float32.cmp Cgt r c200 = false.
+(* the cell is found from the s16 casts of x and z *)
+Hypothesis Cx : forall m' v, sem_cast (Vsingle x) tfloat tshort m' = Some v -> v = Vint (Int.repr vx).
+Hypothesis Cz : forall m' v, sem_cast (Vsingle z) tfloat tshort m' = Some v -> v = Vint (Int.repr vz).
+Hypothesis Rx : -8192 < vx < 8192.
+Hypothesis Rz : -8192 < vz < 8192.
+(* both wall lists of the cell: they are not in the caller's record, and all miss *)
+Hypothesis Hls : forall id bp hd, In id part_ids -> Genv.find_symbol ge id = Some bp ->
+  Mem.load Mint32 m bp (384 * cell vz + 24 * cell vx + 16) = Some hd ->
+  bp <> bd /\ wf_list m (eq bd) hd /\ (forall b o, on_list m hd (Vptr b o) -> b <> bd) /\ lmiss m hd x (Float32.add y0 oy) z r.
+
+Lemma lv_cd : forall le mm f ty d, le ! SC._colData = Some (Vptr bd od) -> fo1 (prog_comp_env SC.prog) SC._WallCollisionData f d = true ->
+  LV ge empty_env le mm (Efield (Ederef (Etempvar SC._colData (tptr wcd_ty)) wcd_ty) f ty) bd (padd od d).
+Proof. intros le mm f ty d A F. eapply (lv_fld ge empty_env le mm (prog_comp_env SC.prog)); [ apply lv_dt; exact A | exact I | reflexivity | exact F | intros id co K; exact (HC id co K) ]. Qed.
+Lemma lv_nc : forall le mm, LV ge empty_env le mm (Efield (Evar SC._gNumCalls (Tstruct SC._NumTimesCalled noattr)) SC._wall tshort) bnc (padd (Ptrofs.repr 0) 4).
+Proof. intros le mm. eapply (lv_fld ge empty_env le mm (prog_comp_env SC.prog)); [ apply lv_var; [ reflexivity | exact Hnc ] | exact I | reflexivity | vm_compute; reflexivity | intros id co K; exact (HC id co K) ]. Qed.
+Lemma lmiss_keep : forall m1 hd, Mem.unchanged_on (keep m (eq bd)) m m1 -> wf_list m (eq bd) hd -> (forall b o, on_list m hd (Vptr b o) -> b <> bd) ->
+  lmiss m hd x (Float32.add y0 oy) z r -> lmiss m1 hd x (Float32.add y0 oy) z r.
+Proof.
+  intros m1 hd U W N M s O b o ->. pose proof (on_list_back m (eq bd) hd W m1 _ U O) as O0. pose proof (N b o O0) as Nb.
+  destruct (M _ O0 b o eq_refl) as [Ro (ly & uy & fl & nx & ny & nz & oo & y1 & z1 & y2 & z2 & y3 & z3 & T)].
+  assert (K : forall ch d v, Mem.load ch m b d = Some v -> Mem.load ch m1 b d = Some v).
+  { intros ch d v L. eapply Mem.load_unchanged_on; [ exact U | | exact L ]. intros i _. split; [ exact (load_valid _ _ _ _ _ L) | intros Eq; exact (Nb (eq_sym Eq)) ]. }
+  constructor; [ exact Ro | ]. exists ly, uy, fl, nx, ny, nz, oo, y1, z1, y2, z2, y3, z3.
+  repeat match goal with H : _ /\ _ |- _ => destruct H as (? & H) end. repeat (split; [ apply K; assumption | ]). assumption.
+Qed.
+
+Theorem walls_miss : forall t m' vr, eval_funcall function_entry2 ge m (Internal SC.f_find_wall_collisions) [Vptr bd od] t m' vr ->
+  vr = Vint (Int.repr 0) /\ exists m1 v, Mem.store Mint16signed m bd (u od + 22) (Vint (Int.repr 0)) = Some m1 /\ Mem.store Mint16signed m1 bnc 4 v = Some m'.
+Proof.
+  intros t m' vr H. fstart SC.f_find_wall_collisions. pose proof (Ptrofs.unsigned_range od) as Po.
+  pose proof (cell_rng _ Rx) as Bx. pose proof (cell_rng _ Rz) as Bz.
+  Ltac cd d := let le := fresh "le" in let A := fresh "A" in intros le A; apply (lv_cd _ _ _ _ d); [ apply A; cbn [fnd]; clo; reflexivity | vm_compute; reflexivity ].
+  stp. stp. stp. stp. eapply (wp_setl ge empty_env _ _ Mfloat32 bd); [ cd 0 | exact I | reflexivity | ]. intros v E; ofs E. rewrite Z.add_0_r, Lx in E. injection E as <-. evs.
+  stp. intros v E. apply Cx in E. subst v. evs.
+  stp. stp. eapply (wp_setl ge empty_env _ _ Mfloat32 bd); [ cd 8 | exact I | reflexivity | ]. intros v E; ofs E. rewrite Lz in E. injection E as <-. evs.
+  stp. intros v E. apply Cz in E. subst v. evs.
+  stp. eapply (wp_asgl ge empty_env Hcenv _ _ Mint16signed bd); [ cd 22 | reflexivity | ]. evs. rewrite sext_small by lia. intros m1 S; ofs S.
+  assert (U : Mem.unchanged_on (keep m (eq bd)) m m1).
+  { eapply Mem.store_unchanged_on; [ exact S | ]. intros i _ (_ & N). exact (N eq_refl). }
+  assert (Kd : forall z' v, z' + 4 <= u od + 22 -> Mem.load Mfloat32 m bd z' = Some v -> Mem.load Mfloat32 m1 bd z' = Some v)
+    by (intros z' v Hz L; rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact L | right; left; cbn [size_chunk]; lia ]).
+  assert (LM : forall hd v mm, lmiss m1 hd x (Float32.add y0 oy) z r ->
+     calls ge SC._find_wall_collisions_from_list [hd; Vptr bd od] m1 v mm -> v = Vint (Int.repr 0) /\ mm = m1).
+  { intros hd v mm M (b & fd & t0 & F1 & F2 & EV). rewrite (Fl _ _ F1 F2) in EV.
+    eapply (list_miss ge HC Hcenv bd od Hod m1 x y0 z oy r); try eassumption; apply Kd; try assumption; lia. }
+  assert (LS : forall id bp hd, In id part_ids -> Genv.find_symbol ge id = Some bp -> Mem.load Mint32 m1 bp (384 * cell vz + 24 * cell vx + 16) = Some hd ->
+    lmiss m1 hd x (Float32.add y0 oy) z r).
+  { intros id bp hd I0 Sy L. assert (Nb : bp <> bd).
+    { intros ->. destruct (Mem.load Mint32 m bd (384 * cell vz + 24 * cell vx + 16)) as [h|] eqn:L0; [ exact (proj1 (Hls id bd h I0 Sy L0) eq_refl) | ].
+      apply Mem.load_valid_access in L. eapply Mem.store_valid_access_2 in L; [ | exact S ]. apply Mem.valid_access_load in L as (h & L). congruence. }
+    rewrite (Mem.load_store_other _ _ _ _ _ _ S) in L by (left; exact Nb). destruct (Hls id bp hd I0 Sy L) as (_ & W & N & M). exact (lmiss_keep m1 hd U W N M). }
+  assert (B1 : forall v, -8192 < v < 8192 -> Int.lt (Int.repr (-8192)) (Int.repr v) = true /\ Int.lt (Int.repr v) (Int.repr 8192) = true).
+  { intros v Rv. unfold Int.lt. rewrite !Int.signed_repr by num. split; (destruct (zlt _ _); [ reflexivity | lia ]). }
+  destruct (B1 vx Rx) as (X1 & X2). destruct (B1 vz Rz) as (Z1 & Z2). clear B1.
+  Ltac neg82 := let v := fresh "v" in let E := fresh "E" in intros v E; change (Some (Vint (Int.repr (-8192))) = Some v) in E; injection E as <-; evs.
+  Ltac bl0 := let v := fresh "v" in let E := fresh "E" in intros v E; change (Some (Vint Int.zero) = Some v) in E; injection E as <-; evs.
+  Ltac bnd H1 H2 := repeat first [ stp | neg82 | rewrite H1; cbn [negb]; evs ]; rewrite H2; cbn [negb]; unfold b2i; evs; bl0; stp; stp.
+  bnd X1 X2. stp. bnd Z1 Z2.
+  stp. apply (wp_cell ge empty_env _ SC._x vx); [ exact Hcenv | cbn [fnd]; clo; reflexivity | exact Rx | ]. evs.
+  stp. apply (wp_cell ge empty_env _ SC._z vz); [ exact Hcenv | cbn [fnd]; clo; reflexivity | exact Rz | ]. evs.
+  stp. stp. intros bp Sp. evs. intros hd Lh. ofs Lh.
+  match type of Lh with Mem.load _ _ _ ?a = _ => replace a with (384 * cell vz + 24 * cell vx + 16) in Lh by lia end.
+  stp. stp. stp. repeat (apply cst_p; evs). intros v mm C. apply (LM _ _ _ (LS _ _ _ (or_intror (or_introl eq_refl)) Sp Lh)) in C as (-> & ->). evs. stp.
+  clear Lh Sp.
+  stp. stp. intros bp' Sp. evs. intros hd' Lh. ofs Lh.
+  match type of Lh with Mem.load _ _ _ ?a = _ => replace a with (384 * cell vz + 24 * cell vx + 16) in Lh by lia end.
+  stp. stp. stp. repeat (apply cst_p; evs). intros v mm C. apply (LM _ _ _ (LS _ _ _ (or_introl eq_refl) Sp Lh)) in C as (-> & ->). evs. stp.
+  stp. stp. eapply (wp_setl ge empty_env _ _ Mint16signed bnc); [ intros le A; apply lv_nc | exact I | reflexivity | ]. intros w Lw. evs.
+  eapply (wp_asgl ge empty_env Hcenv _ _ Mint16signed bnc); [ intros le A; apply lv_nc | reflexivity | ]. evs.
+  apply bop_any. intros w1. apply cst_any. intros w2 m2 S2. change (u (padd (Ptrofs.repr 0) 4)) with 4 in S2.
+  stp. unfold Post. evs. split; [ reflexivity | ]. exists m1, w2. split; assumption.
+Qed.
+End FWC.
