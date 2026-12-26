@@ -14,8 +14,8 @@ From SM64.Generated Require mario level_update mario_actions_cutscene.
 From SM64.Proofs Require Import Interp.SymExec2 Interp.SymJoin Interp.LinkGenv MarioModel.LinkedTwelve MarioModel.OsDmaFloor.
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMotRWorld RealFrameLinked FrameSplit.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
-From SM64.Proofs.WMotRRequiresA Require Import FpuFloor FloorExec FfWorld AirRun AirXc FfClass FfKeepCheck WithGe BoxCheck RetOk FfRun KbRun KbRow
-  MvKeep MvRun MvRow StWk StRow.
+From SM64.Proofs.WMotRRequiresA Require Import FpuFloor FloorExec FfWorld AirRun AirXc WallExec AirMatch AirMove SmaXc AirSum FfClass FfKeepCheck WithGe BoxCheck RetOk FfRun KbRun KbRow
+  MvKeep MvRun MvJoin MvRow StWk StRow.
 Import ListNotations.
 Local Open Scope Z_scope.
 
