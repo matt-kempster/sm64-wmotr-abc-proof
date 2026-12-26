@@ -1,0 +1,486 @@
+(* ======================================================================= *)
+(* HoldFrame.v -- clause H over one real frame, in the real call order.      *)
+(* Not used by a capstone yet.  Every step not proved is ONE named Section   *)
+(* hypothesis over the real call.                                            *)
+(*                                                                          *)
+(* WHERE THE PIECES DID NOT FIT (a fact a step needs that nobody gave).      *)
+(*  1. holdv_b's platform clause at the entry cannot be re-made at the end   *)
+(*     of a frame: nothing keeps box surfaces away from (-67, -16).  Only a  *)
+(*     lid still in D0 or just removed needs it, so it is gated (gate).      *)
+(*  2. state position = object position is false between the platform move    *)
+(*     and Mario's update, and no list walk says that Mario was updated.     *)
+(*     Only its gated form is needed (weq), which every other step keeps.    *)
+(*  3. ONE INVARIANT PER WALK IS NOT ENOUGH.  LidUpd.upd_run asks a live     *)
+(*     lid, but after the first lid of ring 9 is removed the walk's one      *)
+(*     invariant no longer says that the next is live (WC: the cursor form). *)
+(*     Mario's step asks `entry` for the lids removed in this frame (gent),  *)
+(*     true only until his update: update_non_terrain_objects needs one      *)
+(*     invariant before ring 0 and another after (ObjLoop.nonterrain_keeps   *)
+(*     has a single P).  So ObjPhase.objects_keep (one P) cannot carry H:    *)
+(*     uo_hold below walks the body with one predicate per stage (HH).       *)
+(*  4. S1 needs "a static surface's object is NULL" (stat0).  obj_w's        *)
+(*     surf_obj_ok allows a slot there.                                      *)
+(*  5. S1 at the unload needs more than "not free": a named slot is a ring-9 *)
+(*     slot that is active or a removed lid (S1).  So a box that removes     *)
+(*     itself must have loaded nothing in that frame.                        *)
+(*  6. Between frames gMarioPlatform must name a slot in ring 9 (PL).        *)
+(*     mplat_lid excludes the lids only; the rest is S1 before the unload.   *)
+(*  7. HeightFrame.seg_rest_spec (the labeled render walk) says nothing      *)
+(*     of H, so Hrest below follows from no proved fact: it needs a new      *)
+(*     conjunct there, i.e. a restated labeled premise.  NOT DONE: ask.      *)
+(* ======================================================================= *)
+From Coq Require Import ZArith Lia List Bool.
+From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
+  ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
+From SM64.Generated Require platform_displacement object_list_processor area level_update mario.
+From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates.
+From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop ClearKeep.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUnl.
+Import ListNotations.
+Local Open Scope Z_scope.
+Module LP := LidPlace.
+Module OLP := object_list_processor.
+Module OP := ObjPhase.
+Module SC := surface_collision.
+
+(* ---- 1. the stage facts on a view ---- *)
+Definition gate (v : view) : bool :=
+  near (v_ox v) (v_oz v) || (entry v && v_unl v && existsb (fun l => d0 v l || gone l) (v_lids v)).
+Definition weq (v : view) : bool :=
+  implb (gate v) (Float32.cmp Ceq (v_sx v) (v_ox v) && Float32.cmp Ceq (v_sz v) (v_oz v)).
+Definition is0 (p : option val) : bool := match p with Some (Vint i) => Int.eq i Int.zero | _ => false end.
+Definition platv (v : view) (p : option val) : bool := implb (gate v) (is0 p).
+(* a lid removed in this frame, Mario not held: he has not moved yet *)
+Definition gent (v : view) : bool := implb (v_unl v && negb (held v) && existsb gone (v_lids v)) (entry v).
+Definition nod0 (v : view) : bool := negb (v_unl v) || forallb (fun l => negb (d0 v l)) (v_lids v).
+Definition alive (v : view) : bool := forallb live (v_lids v).
+Definition tsoff (v : view) : bool := negb (v_unl v) || (Z.of_nat (length (v_lids v)) =? 0) || bitoff (v_time v) T_ACT.
+
+Definition with_lids (v : view) (ls : list lid) : view :=
+  {| v_unl := v_unl v; v_act := v_act v; v_st := v_st v; v_sx := v_sx v; v_sz := v_sz v; v_ox := v_ox v; v_oz := v_oz v;
+     v_time := v_time v; v_cut := v_cut v; v_ctm := v_ctm v; v_shot := v_shot v; v_obj := v_obj v; v_rec := v_rec v;
+     v_lids := ls; v_buds := v_buds v |}.
+Definition drop (v : view) : view := with_lids v (filter live (v_lids v)).
+Definition with_time (v : view) (t : Z) : view :=
+  {| v_unl := v_unl v; v_act := v_act v; v_st := v_st v; v_sx := v_sx v; v_sz := v_sz v; v_ox := v_ox v; v_oz := v_oz v;
+     v_time := t; v_cut := v_cut v; v_ctm := v_ctm v; v_shot := v_shot v; v_obj := v_obj v; v_rec := v_rec v;
+     v_lids := v_lids v; v_buds := v_buds v |}.
+(* update_objects' last test: ACTIVE := ENABLED *)
+Definition t_end (t : Z) : Z := if Z.testbit t T_REQ then Z.lor t 64 else Z.ldiff t 64.
+Lemma t_end_req : forall t, Z.testbit (t_end t) T_REQ = Z.testbit t T_REQ.
+Proof.
+  intros t. unfold t_end. destruct (Z.testbit t T_REQ) eqn:E; [ rewrite Z.lor_spec, E; reflexivity | ].
+  rewrite Z.ldiff_spec, E. reflexivity.
+Qed.
+Lemma t_end_act : forall t, Z.testbit (t_end t) T_ACT = Z.testbit t T_REQ.
+Proof.
+  intros t. unfold t_end. destruct (Z.testbit t T_REQ) eqn:E; [ rewrite Z.lor_spec | rewrite Z.ldiff_spec ];
+    change (Z.testbit 64 T_ACT) with true; destruct (Z.testbit t T_ACT); reflexivity.
+Qed.
+
+Lemma lid_ok_req : forall v l, holdv v = true -> In l (v_lids v) -> v_unl v = true -> Z.testbit (v_time v) T_REQ = false.
+Proof.
+  intros v l H I U. destruct (held v) eqn:Eh.
+  - unfold held in Eh. repeat (apply andb_prop in Eh as [Eh ?]). apply bitoff_f. assumption.
+  - pose proof (lid_box v l H I U Eh) as B. unfold box in B. repeat (apply andb_prop in B as [B ?]). exact (bitoff_f _ _ B).
+Qed.
+Lemma lid_ok_drop : forall v l ls, lid_ok (with_lids v ls) l = lid_ok v l.
+Proof. reflexivity. Qed.
+Lemma holdv_drop : forall v, holdv v = true -> holdv (drop v) = true.
+Proof.
+  intros v H. unfold holdv in *. repeat (apply andb_prop in H as [H ?]).
+  repeat (apply andb_true_intro; split); try assumption; cbn [v_lids drop with_lids].
+  - apply forallb_forall. intros l I. apply filter_In in I as [I _].
+    match goal with K : forallb at_start _ = true |- _ => exact (proj1 (forallb_forall _ _) K l I) end.
+  - apply forallb_forall. intros l I. apply filter_In in I as [I _]. unfold drop. rewrite lid_ok_drop.
+    match goal with K : forallb (lid_ok v) _ = true |- _ => exact (proj1 (forallb_forall _ _) K l I) end.
+Qed.
+Lemma holdv_time : forall v, holdv v = true -> holdv (with_time v (t_end (v_time v))) = true.
+Proof.
+  intros v H. pose proof (lid_ok_req v) as Q. specialize (fun l => Q l H). unfold holdv in *. repeat (apply andb_prop in H as [H ?]).
+  repeat (apply andb_true_intro; split); try assumption; cbn [v_lids v_time v_act v_cut with_time].
+  - rewrite t_end_req. assumption.
+  - apply forallb_forall. intros l I.
+    match goal with K : forallb (lid_ok v) _ = true |- _ => pose proof (proj1 (forallb_forall _ _) K l I) as L end.
+    unfold lid_ok in *. cbn [v_unl with_time]. destruct (v_unl v) eqn:U; [ | exact L ].
+    pose proof (Q l I eq_refl) as R.
+    assert (B : box v = true -> box (with_time v (t_end (v_time v))) = true).
+    { unfold box, bitoff. cbn [v_time v_ox with_time]. rewrite t_end_req, t_end_act, R. intros B.
+      apply andb_prop in B as [_ B]. rewrite B. reflexivity. }
+    assert (Hd : held (with_time v (t_end (v_time v))) = held v).
+    { unfold held, bitoff. cbn [v_time v_act v_st v_sx v_sz v_ox v_oz v_buds v_cut v_obj with_time]. rewrite t_end_req. reflexivity. }
+    apply orb_true_iff in L as [L | L]; [ apply orb_true_iff in L as [L | L] | ]; apply orb_true_iff; [ left | left | right ].
+    + apply orb_true_iff. left. unfold d0 in *. apply andb_prop in L as [L Bx]. rewrite (B Bx), andb_true_r. exact L.
+    + apply orb_true_iff. right. apply andb_prop in L as [L Bx]. rewrite L, (B Bx). reflexivity.
+    + unfold d2 in *. rewrite Hd. exact L.
+Qed.
+
+(* ---- 2. a body with one predicate per component ---- *)
+Fixpoint rebuild (l : list statement) : statement :=
+  match l with [] => Sskip | [s] => s | s :: r => Ssequence s (rebuild r) end.
+Fixpoint lastP (A : mem -> Prop) (l : list (statement * (mem -> Prop))) : mem -> Prop :=
+  match l with [] => A | (_, B) :: r => lastP B r end.
+Fixpoint chain (ge : genv) (e : env) (A : mem -> Prop) (l : list (statement * (mem -> Prop))) : Prop :=
+  match l with [] => True | (s, B) :: r => OP.srel ge e A B s /\ chain ge e B r end.
+Lemma chain_run : forall ge e l A, l <> [] -> forallb OP.falls (map fst l) = true -> chain ge e A l ->
+  OP.srel ge e A (lastP A l) (rebuild (map fst l)).
+Proof.
+  intros ge e l. induction l as [| (s, B) r IH]; intros A N F C; [ contradiction N; reflexivity | ].
+  cbn [map fst forallb] in F. apply andb_prop in F as [F1 F2]. destruct C as (C1 & C2).
+  destruct r as [| (s2, B2) r]; [ exact C1 | ].
+  intros le m t le' m' out HA H. cbn [map fst rebuild] in H. inv H.
+  - match goal with K1 : exec_stmt _ _ _ _ _ s _ _ _ Out_normal, K2 : exec_stmt _ _ _ _ _ _ _ _ _ out |- _ =>
+      exact (IH B ltac:(discriminate) F2 C2 _ _ _ _ _ _ (C1 _ _ _ _ _ _ HA K1) K2) end.
+  - exfalso. match goal with K : exec_stmt _ _ _ _ _ s _ _ _ out, Q : out <> Out_normal |- _ => exact (Q (OP.falls_out _ _ _ _ _ _ _ _ _ F1 K)) end.
+Qed.
+
+Definition cps : list statement := ObjLoop.comps (fn_body OLP.f_update_objects).
+Lemma cps_len : length cps = 27%nat.
+Proof. vm_compute. reflexivity. Qed.
+Lemma cps_falls : forallb OP.falls cps = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma cps_body : fn_body OLP.f_update_objects = rebuild cps.
+Proof. vm_compute. reflexivity. Qed.
+(* the calls among them *)
+Lemma cps_calls : map (fun i => nth i cps Sskip) [5; 6; 9; 11; 12; 14; 16; 18; 20; 23]%nat =
+  map OP.call0 [OLP._reset_debug_objectinfo; OLP._stub_debug_5; OLP._clear_dynamic_surfaces; OLP._update_terrain_objects;
+    OLP._apply_mario_platform_displacement; OLP._detect_object_collisions; OLP._update_non_terrain_objects;
+    OLP._unload_deactivated_objects; OLP._update_mario_platform; OLP._try_print_debug_mario_object_info].
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma slot_inj : forall pool j k, OW.slot_v pool j = OW.slot_v pool k -> 0 <= j < OW.NSLOT -> 0 <= k < OW.NSLOT -> j = k.
+Proof.
+  intros pool j k E Hj Hk. unfold OW.slot_v in E. apply (f_equal (fun v => match v with Vptr _ o => Ptrofs.unsigned o | _ => 0 end)) in E. cbv beta iota in E. unfold OW.NSLOT, OW.OSZ in *.
+  rewrite !Ptrofs.unsigned_repr in E by (rewrite ObjLoop.maxu; lia). lia.
+Qed.
+Lemma r9_free : forall (rs : list (list Z)) fs k, NoDup (concat rs ++ fs) -> In k (nth 9 rs []) -> In k fs -> False.
+Proof.
+  intros rs fs k N I F. assert (C : In k (concat rs)).
+  { destruct (le_lt_dec (length rs) 9) as [L | L]; [ rewrite nth_overflow in I by lia; destruct I | ].
+    apply in_concat. exists (nth 9 rs []). exact (conj (nth_In _ _ L) I). }
+  clear I. induction (concat rs) as [| x r IH]; [ destruct C | ]. cbn [app] in N. inv N. destruct C as [-> | C]; [ | exact (IH H2 C) ].
+  apply H1. apply in_or_app. right. exact F.
+Qed.
+
+(* ---- 3. the stage facts on a memory ---- *)
+Section FRAME.
+Variable lp : Clight.program.
+Hypothesis H12 : linked12 lp.
+Notation G := (lp_ge lp).
+Variable bm : block.
+Hypothesis Hbm_sym : Genv.find_symbol G level_update._gMarioStates = Some bm.
+Variables (bc : block) (oc0 : ptrofs) (SafeB : block -> Prop).
+Hypothesis HSafeB_syms : SafeB_syms_ok lp SafeB.
+Hypothesis Hbc_sym : Genv.find_symbol G mario._gControllers = Some bc.
+Hypothesis Hoc0 : oc0 = Ptrofs.zero.
+Variables pool la : block.
+Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
+Hypothesis Hl : Genv.find_symbol G OLP._gObjectListArray = Some la.
+
+Definition r9 (m : mem) (k : Z) : Prop := exists rs, OW.rings m pool la = Some rs /\ In k (nth 9 rs []).
+Definition act0 (m : mem) (k : Z) : Prop :=
+  exists g, Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_FLAGS) = Some (Vint g) /\ Z.testbit (Int.signed g) 0 = true.
+Definition dead (m : mem) (k : Z) : Prop := exists v l, rd_view G m = Some v /\ In l (v_lids v) /\ l_k l = k /\ live l = false.
+Definition nul : val := Vint Int.zero.
+(* S1: a slot that a surface names is in ring 9, and active or a removed lid *)
+Definition S1 (m : mem) : Prop := forall s x, on_part G m s -> sobj m s = Some x ->
+  x = nul \/ exists k, 0 <= k < OW.NSLOT /\ x = OW.slot_v pool k /\ r9 m k /\ (act0 m k \/ dead m k).
+Definition stat0 (m : mem) : Prop := forall b o hd s, Genv.find_symbol G SC._gStaticSurfacePartition = Some b ->
+  Mem.loadv Mint32 m (Vptr b o) = Some hd -> on_list m hd s -> sobj m s = Some nul.
+(* gMarioPlatform is NULL or names a slot of ring 9 *)
+Definition PL (m : mem) : Prop := gplat G m = Some nul \/ exists k, 0 <= k < OW.NSLOT /\ gplat G m = Some (OW.slot_v pool k) /\ r9 m k.
+Definition VW (m : mem) (P : view -> bool) : Prop := exists v, rd_view G m = Some v /\ P v = true.
+Definition req (m : mem) : Prop := VW m (fun v => bitoff (v_time v) T_REQ).
+
+(* the stages: before the clear; after it; after the terrain lists; after the
+   platform move (before Mario); after the non-terrain lists; after the
+   unload; after the platform read; the end *)
+Inductive stg : Type := Sb | Sc | St | Sn0 | Sn1 | Su | Sp | Se.
+Definition core (m : mem) : Prop := LP.holdp G m /\ stat0 m.
+(* the boundary, but for S1 *)
+Definition bdy (m : mem) : Prop := VW m (fun v => alive v && platv v (gplat G m) && weq v) /\ PL m.
+(* the unload from m0: what is left in m *)
+Definition UNL (m0 m : mem) : Prop := exists bf fd vargs t m1 vr,
+  Genv.find_symbol G OLP._unload_deactivated_objects = Some bf /\ Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd
+  /\ @ClearKeep.Pc lp bm bc oc0 SafeB ClearKeep.pf_off m0 /\ eval_funcall function_entry2 G m0 fd vargs t m1 vr
+  /\ LidUnl.FK G pool m1 m.
+Definition HH (i : stg) (m : mem) : Prop := core m /\
+  match i with
+  | Sb => bdy m /\ VW m tsoff /\ (S1 m \/ OW.tsa G m = false)
+  | Sc => bdy m /\ VW m tsoff /\ S1 m
+  | St => VW m (fun v => platv v (gplat G m) && weq v && gent v && nod0 v) /\ PL m /\ S1 m
+  | Sn0 => VW m (fun v => weq v && gent v && nod0 v) /\ S1 m
+  | Sn1 => VW m (fun v => weq v && nod0 v) /\ S1 m
+  | Su => VW m (fun v => alive v && weq v && nod0 v) /\ (S1 m \/ req m)
+          /\ exists m0, UNL m0 m /\ core m0 /\ S1 m0 /\ (forall k, r9 m0 k -> act0 m0 k -> r9 m k)
+             /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s)
+  | Sp => bdy m /\ (S1 m \/ req m)
+  | Se => bdy m /\ VW m tsoff /\ (S1 m \/ OW.tsa G m = false)
+  end.
+(* the spine's half: A with gMarioPlatform's fact, An without *)
+Notation A := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_on).
+Notation An := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_off).
+Definition AA (i : stg) (m : mem) : Prop :=
+  match i with Sc => A m /\ OW.post_clear G m | Sn0 | Sn1 | Su => An m | _ => A m end.
+
+(* where each of the 27 components leaves the frame *)
+Definition ends : list stg := [Sb; Sb; Sb; Sb; Sb; Sb; Sb; Sb; Sb; Sc; Sc; St; Sn0; Sn0; Sn0; Sn0; Sn1; Sn1; Su; Su; Sp; Sp; Sp; Sp; Se; Se; Se].
+Definition tab (Q : stg -> mem -> Prop) : list (statement * (mem -> Prop)) := map (fun n => (nth n cps Sskip, Q (nth n ends Se))) (seq 0 27).
+
+(* ---- 4. THE STEPS, H's half.  Each may use the spine's half ---- *)
+Definition step (i j : stg) (f : ident) : Prop := OP.call_rel G (fun m => AA i m /\ HH i m) (HH j) f.
+Hypothesis Hclear : step Sb Sc OLP._clear_dynamic_surfaces.
+(* ring 11 (coin formations), then ring 9: the lids (LidUpd.upd_hold), the
+   boxes (BoxEntry.box_hold_ow), coin formations.  The walk's cursor: WC *)
+Hypothesis Hterrain : step Sc St OLP._update_terrain_objects.
+(* gate -> gMarioPlatform = NULL; and it moves only gMarioStates *)
+Hypothesis Hplatform : step St Sn0 OLP._apply_mario_platform_displacement.
+Hypothesis Hcollisions : step Sn0 Sn0 OLP._detect_object_collisions.
+(* rings 10, 0, 5, 4, 2, 6, 8, 12: Mario and the buddy (others do them), and
+   the objects that are neither (OtherKeep.hold_same, SpawnHold.spawn_hold) *)
+Hypothesis Hnonterrain : step Sn0 Sn1 OLP._update_non_terrain_objects.
+(* the unload: only what it leaves; H after it is proved below *)
+Hypothesis Hunload : forall bf fd m0 vargs t m vr v,
+  Genv.find_symbol G OLP._unload_deactivated_objects = Some bf -> Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd ->
+  An m0 -> HH Sn1 m0 -> rd_view G m0 = Some v -> eval_funcall function_entry2 G m0 fd vargs t m vr ->
+  rd_view G m = Some (drop v) /\ LP.places G m /\ ds G m /\ (forall k, off_box G pool m0 k -> off_box G pool m k)
+  /\ (forall k, r9 m0 k -> act0 m0 k -> r9 m k /\ act0 m k)
+  /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s) /\ stat0 m.
+(* update_mario_platform writes gMarioPlatform only: NULL or the object of a
+   surface; beside the buddy it is NULL (LidPlat: ds) *)
+Hypothesis Hmplat : forall bf fd m vargs t m' vr v,
+  Genv.find_symbol G OLP._update_mario_platform = Some bf -> Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd ->
+  An m -> core m -> rd_view G m = Some v -> eval_funcall function_entry2 G m fd vargs t m' vr ->
+  core m' /\ rd_view G m' = Some v /\ (S1 m -> S1 m') /\ (forall k, r9 m k -> r9 m' k)
+  /\ (gplat G m' = Some nul \/ exists s x, on_part G m s /\ sobj m s = Some x /\ gplat G m' = Some x)
+  /\ (near (v_ox v) (v_oz v) = true -> gplat G m' = Some nul).
+Hypothesis Hdebug : step Sb Sb OLP._reset_debug_objectinfo /\ step Sb Sb OLP._stub_debug_5
+  /\ step Sp Sp OLP._try_print_debug_mario_object_info.
+
+(* 4b. the body's own stores and the clock calls, by component.  0, 8, 10, 13,
+   15, 17, 19, 21, 22: the frame block only; 1: gTimeStopState's bit 5; 2-4,
+   7, 25, 26: globals H does not read *)
+Definition small : list nat := [0; 1; 2; 3; 4; 7; 8; 10; 13; 15; 17; 19; 21; 22; 25; 26]%nat.
+Definition fro (n : nat) : stg := match n with O => Sb | S k => nth k ends Se end.
+Definition fblk (b : block) : Prop := Ple (Genv.genv_next G) b /\ ~ SafeB b.
+Hypothesis Hstores : forall b n, fblk b -> In n small ->
+  OP.srel G (OP.uo_env b) (fun m => (AA (fro n) m /\ OP.nrv G b m) /\ HH (fro n) m) (HH (nth n ends Se)) (nth n cps Sskip).
+(* 24: ACTIVE := ENABLED *)
+Hypothesis Htsend : forall b le m t le' m' out v, fblk b -> A m -> HH Sp m -> rd_view G m = Some v ->
+  exec_stmt function_entry2 G (OP.uo_env b) le m (nth 24 cps Sskip) t le' m' out ->
+  rd_view G m' = Some (with_time v (t_end (v_time v))) /\ OW.tsa G m' = Z.testbit (t_end (v_time v)) T_ACT /\ gplat G m' = gplat G m
+  /\ LP.places G m' /\ ds G m' /\ (forall k, off_box G pool m k -> off_box G pool m' k) /\ stat0 m'
+  /\ (forall k, r9 m k -> r9 m' k) /\ (forall k, act0 m k -> act0 m' k)
+  /\ (forall s, on_part G m' s -> on_part G m s /\ sobj m' s = sobj m s).
+(* a private frame block's alloc, stores and free do not show *)
+Hypothesis Hblind : forall b m m' i, fblk b -> A m -> HH i m -> OP.noref G b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m' -> HH i m'.
+(* the spine's half, the rows of ObjPhase.uo_keeps, piece by piece *)
+Hypothesis Hspine : forall b, fblk b -> chain G (OP.uo_env b) (fun m => AA Sb m /\ OP.nrv G b m) (tab (fun i m => AA i m /\ OP.nrv G b m)).
+Hypothesis Hfresh : forall m m1 b, A m -> Mem.alloc m 0 240 = (m1, b) -> fblk b /\ OP.noref G b m /\ OP.noref G b m1 /\ A m1.
+
+Lemma mp_fun : forall b fd, Genv.find_symbol G OLP._update_mario_platform = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+  fd = Internal platform_displacement.f_update_mario_platform.
+Proof.
+  intros b fd S F. apply (OP.fun_of lp platform_displacement.prog platform_displacement._update_mario_platform _ (linked12_LO_platform_displacement lp H12) eq_refl b fd S F).
+Qed.
+
+(* ---- 5. the two steps that are proved here ---- *)
+Lemma gate_drop : forall v, gate (drop v) = true -> gate v = true.
+Proof.
+  intros v H. unfold gate in *. cbn [v_ox v_oz v_unl v_lids drop with_lids] in H. apply orb_true_iff in H as [H | H]; apply orb_true_iff; [ left; exact H | right ].
+  apply andb_prop in H as [H1 H2]. change (entry (drop v)) with (entry v) in H1. rewrite H1. cbn [andb].
+  apply existsb_exists in H2 as (l & I & D). apply existsb_exists. exists l. apply filter_In in I as [I _]. exact (conj I D).
+Qed.
+Lemma an_ow : forall m, An m -> OW.obj_w G bm m.
+Proof. intros m H. exact (proj2 (proj2 (proj2 (proj2 (proj2 H))))). Qed.
+Lemma an_pc : forall m, An m -> @ClearKeep.Pc lp bm bc oc0 SafeB ClearKeep.pf_off m.
+Proof. intros m (a & b & c & d & _ & e). exact (conj a (conj b (conj c (conj d e)))). Qed.
+
+Lemma unload_hold : step Sn1 Su OLP._unload_deactivated_objects.
+Proof.
+  intros bf fd m0 vargs t m vr S F (HA & HB) E. pose proof HB as HB0. destruct HB as (Hc & (v & V & W) & Hs). cbn [AA] in HA.
+  destruct (Hunload bf fd m0 vargs t m vr v S F HA HB0 V E) as (V' & P' & D' & O' & R' & Q' & T').
+  pose proof Hc as ((Hh & _) & _). pose proof Hh as (_ & v1 & pl & V1 & Sp1 & Hv & Of). rewrite V in V1. injection V1 as <-.
+  rewrite Hp in Sp1. injection Sp1 as <-. apply andb_prop in W as [W N].
+  assert (AL : alive (drop v) = true).
+  { apply forallb_forall. intros l I. apply filter_In in I as [_ I]. exact I. }
+  split; [ split; [ split; [ | exact P' ] | exact T' ] | split; [ | split ] ].
+  - split; [ exact D' | ]. exists (drop v), pool. split; [ exact V' | split; [ exact Hp | split; [ exact (holdv_drop v Hv) | ] ] ].
+    intros l I U Hd. apply filter_In in I as [I _]. exact (O' _ (Of l I U Hd)).
+  - exists (drop v). split; [ exact V' | ]. rewrite AL. cbn [andb]. apply andb_true_intro. split.
+    + unfold weq in *. destruct (gate (drop v)) eqn:Ga; [ | reflexivity ]. rewrite (gate_drop v Ga) in W. exact W.
+    + unfold nod0 in *. change (v_unl (drop v)) with (v_unl v). destruct (v_unl v); [ | reflexivity ]. cbn [negb orb] in *.
+      apply forallb_forall. intros l I. apply filter_In in I as [I _]. exact (proj1 (forallb_forall _ _) N l I).
+  - destruct (alive v) eqn:Al.
+    + left. intros s x Os Ox. destruct (Q' s Os) as (Os0 & Es). rewrite Es in Ox. destruct (Hs s x Os0 Ox) as [-> | (k & Hk & -> & Rk & [Ak | (v2 & l & V2 & I & _ & Dl)])];
+        [ left; reflexivity | right; exists k; destruct (R' k Rk Ak); auto 6 | ].
+      rewrite V in V2. injection V2 as <-. rewrite (proj1 (forallb_forall _ _) Al l I) in Dl. discriminate Dl.
+    + right. exists (drop v). split; [ exact V' | ].
+      assert (X : exists l, In l (v_lids v) /\ live l = false).
+      { unfold alive in Al. clear -Al. induction (v_lids v) as [| l r IH]; [ discriminate Al | ]. cbn [forallb] in Al. destruct (live l) eqn:L.
+        - destruct (IH Al) as (l' & I & D). exists l'. split; [ right; exact I | exact D ].
+        - exists l. split; [ left; reflexivity | exact L ]. }
+      destruct X as (l & I & D). unfold bitoff. change (v_time (drop v)) with (v_time v). rewrite (hold_T1 G m0 v l Hh V I D). reflexivity.
+  - exists m0. split; [ exists bf, fd, vargs, t, m, vr | split; [ exact Hc | split; [ exact Hs | split; [ intros k Rk Ak; exact (proj1 (R' k Rk Ak)) | exact Q' ] ] ] ].
+    exact (conj S (conj F (conj (an_pc _ HA) (conj E (LidUnl.FK_refl _ _ _))))).
+Qed.
+
+Lemma mplat_hold : step Su Sp OLP._update_mario_platform.
+Proof.
+  intros bf fd m vargs t m' vr S F (HA & Hc & (v & V & W) & HS & (m0 & U & Hc0 & Hs0 & R0 & Q0)) E. cbn [AA] in HA.
+  destruct (Hmplat bf fd m vargs t m' vr v S F HA Hc V E) as (Hc' & V' & S' & R' & Pn & Nr).
+  apply andb_prop in W as [W N]. apply andb_prop in W as [Al W].
+  split; [ exact Hc' | split; [ split | ] ].
+  - exists v. split; [ exact V' | ]. rewrite Al, W, andb_true_r. cbn [andb]. unfold platv. destruct (gate v) eqn:Ga; [ | reflexivity ].
+    cbn [implb]. unfold gate in Ga. apply orb_true_iff in Ga as [Ga | Ga]; [ rewrite (Nr Ga); reflexivity | exfalso ].
+    apply andb_prop in Ga as [Ga X]. apply andb_prop in Ga as [_ Un]. apply existsb_exists in X as (l & I & X).
+    unfold nod0 in N. rewrite Un in N. cbn [negb orb] in N. pose proof (proj1 (forallb_forall _ _) N l I) as N1. cbv beta in N1.
+    pose proof (proj1 (forallb_forall _ _) Al l I) as L1. apply negb_true_iff in N1. rewrite N1 in X. cbn [orb] in X.
+    rewrite (gone_live l X) in L1. discriminate L1.
+  - destruct Pn as [Pn | (s & x & Os & Pn & Gx)]; [ left; exact Pn | ]. destruct (Q0 s Os) as (Os0 & Es).
+    rewrite Es in Pn. destruct (Hs0 s x Os0 Pn) as [-> | (k & Hk & -> & Rk & AD)]; [ left; exact Gx | ].
+    right. exists k. split; [ exact Hk | split; [ exact Gx | ] ]. destruct AD as [Ak | (v0 & l & V0 & I & <- & Dl)]; [ exact (R' k (R0 k Rk Ak)) | exfalso ].
+    destruct U as (bu & fu & vu & tu & m1 & vru & Su1 & Fu & Pu & Eu & Ku). rewrite (mp_fun bf fd S F) in E.
+    rewrite (OP.funcall_nil_args G m _ vargs t m' vr eq_refl E) in E.
+    unfold gplat, gl in Gx. destruct (Genv.find_symbol G platform_displacement._gMarioPlatform) as [bgp|] eqn:Sg; [ | discriminate Gx ].
+    rewrite CM.load_eq in Gx.
+    exact (LidUnl.mplat_unl lp H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0 pool Hp bu fu m0 vu tu m1 vru m t m' vr v0 l
+             Su1 Fu Pu Eu Ku (an_ow _ HA) E (proj1 (proj1 Hc0)) V0 I Dl bgp Sg Gx).
+  - destruct HS as [HS | (v2 & V2 & Rq)]; [ left; exact (S' HS) | right ]. rewrite V in V2. injection V2 as <-. exists v. exact (conj V' Rq).
+Qed.
+
+Lemma tsend_hold : forall b le m t le' m' out, fblk b -> A m -> HH Sp m ->
+  exec_stmt function_entry2 G (OP.uo_env b) le m (nth 24 cps Sskip) t le' m' out -> HH Se m'.
+Proof.
+  intros b le m t le' m' out Fb HA HB E. pose proof HB as (((Hh & Pl) & St) & ((v & V & W) & HP) & HS).
+  destruct (Htsend b le m t le' m' out v Fb HA HB V E) as (V' & Ts & Gp & P' & D' & O' & T' & R' & A' & Q').
+  destruct Hh as (Hd & v1 & pl & V1 & Sp1 & Hv & Of). rewrite V in V1. injection V1 as <-. rewrite Hp in Sp1. injection Sp1 as <-.
+  set (w := with_time v (t_end (v_time v))) in *. apply andb_prop in W as [W We]. apply andb_prop in W as [Al Pv].
+  assert (Gw : gate w = true -> gate v = true).
+  { unfold gate. change (v_ox w) with (v_ox v). change (v_oz w) with (v_oz v). intros Ga. apply orb_true_iff in Ga as [Ga | Ga]; apply orb_true_iff; [ left; exact Ga | right ].
+    apply andb_prop in Ga as [Ga X]. change (entry w) with (entry v) in Ga. change (v_unl w) with (v_unl v) in Ga. rewrite Ga. cbn [andb].
+    apply andb_prop in Ga as [_ Un]. apply existsb_exists in X as (l & I & X). change (v_lids w) with (v_lids v) in I. apply existsb_exists. exists l. split; [ exact I | ].
+    pose proof (holdv_lid v l Hv I) as L. unfold lid_ok in L. rewrite Un in L.
+    apply orb_true_iff in X as [X | X]; [ | rewrite X; apply orb_true_r ].
+    unfold d0 in X |- *. repeat (apply andb_prop in X as [X ?]). change (entry w) with (entry v) in *.
+    repeat match goal with K : ?a = true |- context [ ?a ] => rewrite K end.
+    assert (Hn : held v = false) by (unfold held; match goal with K : entry v = true |- _ => unfold entry in K; apply andb_prop in K as [K _]; apply andb_prop in K as [K _]; apply Z.eqb_eq in K; rewrite K; reflexivity end).
+    rewrite (lid_box v l Hv I Un Hn). reflexivity. }
+  assert (HS' : S1 m \/ req m) by exact HS.
+  assert (S1' : S1 m -> S1 m').
+  { intros H s x Os Ox. destruct (Q' s Os) as (Os0 & Es). rewrite Es in Ox. destruct (H s x Os0 Ox) as [-> | (k & Hk & -> & Rk & Ad)]; [ left; reflexivity | right ].
+    exists k. split; [ exact Hk | split; [ reflexivity | split; [ exact (R' k Rk) | ] ] ]. destruct Ad as [Ak | (v2 & l & V2 & I & El & Dl)]; [ left; exact (A' k Ak) | right ].
+    rewrite V in V2. injection V2 as <-. exists w, l. exact (conj V' (conj I (conj El Dl))). }
+  split; [ split; [ split; [ | exact P' ] | exact T' ] | split; [ split | split ] ].
+  - split; [ exact D' | ]. exists w, pool. split; [ exact V' | split; [ exact Hp | split; [ exact (holdv_time v Hv) | ] ] ].
+    intros l I U Hh. apply O'. apply (Of l I U). revert Hh. unfold held, bitoff, w. cbn [v_time v_act v_st v_sx v_sz v_ox v_oz v_buds v_cut v_obj with_time].
+    rewrite t_end_req. exact (fun x => x).
+  - exists w. split; [ exact V' | ]. rewrite Gp. change (alive w) with (alive v). rewrite Al. cbn [andb]. unfold platv, weq in *.
+    destruct (gate w) eqn:Ga; [ | reflexivity ]. rewrite (Gw eq_refl) in Pv, We. cbn [implb] in *. rewrite Pv. exact We.
+  - destruct HP as [HP | (k & Hk & HP & Rk)]; [ left; rewrite Gp; exact HP | right; exists k; rewrite Gp; exact (conj Hk (conj HP (R' k Rk))) ].
+  - exists w. split; [ exact V' | ]. unfold tsoff. change (v_unl w) with (v_unl v). change (v_lids w) with (v_lids v). destruct (v_unl v) eqn:Un; [ | reflexivity ].
+    destruct (v_lids v) as [| l r] eqn:Ls; [ reflexivity | ]. apply orb_true_iff. right. unfold bitoff. change (v_time w) with (t_end (v_time v)).
+    rewrite t_end_act, (lid_ok_req v l Hv ltac:(rewrite Ls; left; reflexivity) Un). reflexivity.
+  - destruct HS' as [H | (v2 & V2 & Rq)]; [ left; exact (S1' H) | right ]. rewrite V in V2. injection V2 as <-. rewrite Ts, t_end_act. exact (bitoff_f _ _ Rq).
+Qed.
+
+(* ---- 6. the body ---- *)
+Lemma cps_nth : cps = map (fun n => nth n cps Sskip) (seq 0 27).
+Proof. vm_compute. reflexivity. Qed.
+Lemma tab_fst : forall Q, map fst (tab Q) = cps.
+Proof. intros Q. unfold tab. rewrite map_map. cbn [fst]. symmetry. exact cps_nth. Qed.
+(* the spine's half rides along *)
+Lemma chain_and : forall e (X Y : stg -> mem -> Prop) k n,
+  (forall j, (n <= j < n + k)%nat -> OP.srel G e (fun m => X (fro j) m /\ Y (fro j) m) (Y (nth j ends Se)) (nth j cps Sskip)) ->
+  chain G e (X (fro n)) (map (fun j => (nth j cps Sskip, X (nth j ends Se))) (seq n k)) ->
+  chain G e (fun m => X (fro n) m /\ Y (fro n) m) (map (fun j => (nth j cps Sskip, fun m => X (nth j ends Se) m /\ Y (nth j ends Se) m)) (seq n k)).
+Proof.
+  intros e X Y k. induction k as [| k IH]; intros n S C; [ exact I | ]. cbn [seq map chain] in *. destruct C as (C1 & C2). split.
+  - intros le m t le' m' out (Hx & Hy) E. exact (conj (C1 _ _ _ _ _ _ Hx E) (S n ltac:(lia) _ _ _ _ _ _ (conj Hx Hy) E)).
+  - exact (IH (Datatypes.S n) (fun j Hj => S j ltac:(lia)) C2).
+Qed.
+Lemma call_srel : forall b i j f, In f OP.uo_callees -> step i j f ->
+  OP.srel G (OP.uo_env b) (fun m => (AA i m /\ OP.nrv G b m) /\ HH i m) (HH j) (OP.call0 f).
+Proof.
+  intros b i j f If S. apply OP.srel_call; [ reflexivity | | ].
+  - unfold OP.uo_env. rewrite PTree.gso; [ apply PTree.gempty | ]. intros ->.
+    pose proof (proj1 (forallb_forall _ _) OP.uo_env_callees _ If) as N. cbv beta in N. rewrite Pos.eqb_refl in N. discriminate N.
+  - intros bf fd m vargs t m' vr Sf Ff ((Ha & _) & Hh) E. exact (S bf fd m vargs t m' vr Sf Ff (conj Ha Hh) E).
+Qed.
+Lemma cnth : forall i n f, nth_error [5; 6; 9; 11; 12; 14; 16; 18; 20; 23]%nat i = Some n ->
+  nth_error [OLP._reset_debug_objectinfo; OLP._stub_debug_5; OLP._clear_dynamic_surfaces; OLP._update_terrain_objects;
+    OLP._apply_mario_platform_displacement; OLP._detect_object_collisions; OLP._update_non_terrain_objects;
+    OLP._unload_deactivated_objects; OLP._update_mario_platform; OLP._try_print_debug_mario_object_info] i = Some f -> nth n cps Sskip = OP.call0 f.
+Proof.
+  intros i n f N F. pose proof (f_equal (fun l => nth_error l i) cps_calls) as E. cbv beta in E.
+  rewrite (map_nth_error _ _ _ N), (map_nth_error _ _ _ F) in E. injection E as E. exact E.
+Qed.
+Lemma piece : forall b j, fblk b -> (0 <= j < 0 + 27)%nat ->
+  OP.srel G (OP.uo_env b) (fun m => (AA (fro j) m /\ OP.nrv G b m) /\ HH (fro j) m) (HH (nth j ends Se)) (nth j cps Sskip).
+Proof.
+  intros b j Fb Hj. destruct Hdebug as (D1 & D2 & D3).
+  assert (U : forall f, existsb (Pos.eqb f) OP.uo_callees = true -> In f OP.uo_callees) by (intros f; exact (OP.existsb_in f _)).
+  assert (C : forall i n f a c, nth_error [5; 6; 9; 11; 12; 14; 16; 18; 20; 23]%nat i = Some n ->
+    nth_error [OLP._reset_debug_objectinfo; OLP._stub_debug_5; OLP._clear_dynamic_surfaces; OLP._update_terrain_objects;
+      OLP._apply_mario_platform_displacement; OLP._detect_object_collisions; OLP._update_non_terrain_objects;
+      OLP._unload_deactivated_objects; OLP._update_mario_platform; OLP._try_print_debug_mario_object_info] i = Some f ->
+    existsb (Pos.eqb f) OP.uo_callees = true -> step a c f ->
+    OP.srel G (OP.uo_env b) (fun m => (AA a m /\ OP.nrv G b m) /\ HH a m) (HH c) (nth n cps Sskip)).
+  { intros i n f a c N F Uf S. rewrite (cnth i n f N F). exact (call_srel b a c f (U f Uf) S). }
+  destruct (in_dec Nat.eq_dec j small) as [I | I]; [ exact (Hstores b j Fb I) | ].
+  do 27 (destruct j as [| j]; [ first [ exfalso; apply I; vm_compute; tauto | idtac ] | ]); [ .. | lia ]; clear I.
+  - exact (C 0%nat _ _ Sb Sb eq_refl eq_refl eq_refl D1).
+  - exact (C 1%nat _ _ Sb Sb eq_refl eq_refl eq_refl D2).
+  - exact (C 2%nat _ _ Sb Sc eq_refl eq_refl eq_refl Hclear).
+  - exact (C 3%nat _ _ Sc St eq_refl eq_refl eq_refl Hterrain).
+  - exact (C 4%nat _ _ St Sn0 eq_refl eq_refl eq_refl Hplatform).
+  - exact (C 5%nat _ _ Sn0 Sn0 eq_refl eq_refl eq_refl Hcollisions).
+  - exact (C 6%nat _ _ Sn0 Sn1 eq_refl eq_refl eq_refl Hnonterrain).
+  - exact (C 7%nat _ _ Sn1 Su eq_refl eq_refl eq_refl unload_hold).
+  - exact (C 8%nat _ _ Su Sp eq_refl eq_refl eq_refl mplat_hold).
+  - exact (C 9%nat _ _ Sp Sp eq_refl eq_refl eq_refl D3).
+  - intros le m t le' m' out ((Ha & _) & Hh) E. exact (tsend_hold b le m t le' m' out Fb Ha Hh E).
+Qed.
+
+(* CLAUSE H THROUGH THE REAL update_objects *)
+Theorem uo_hold : forall m vargs t m' vr, A m -> HH Sb m ->
+  eval_funcall function_entry2 G m (Internal OLP.f_update_objects) vargs t m' vr -> HH Sb m'.
+Proof.
+  intros m vargs t m' vr HA HB Hev. inv Hev.
+  match goal with Hfe : function_entry2 _ _ _ _ _ _ _ |- _ => inv Hfe end.
+  match goal with Hav : alloc_variables _ _ _ _ _ _ |- _ => rewrite OP.uo_vars in Hav; inv Hav end.
+  match goal with Hav : alloc_variables _ _ _ nil _ _ |- _ => inv Hav end.
+  match goal with Ha : Mem.alloc _ 0 _ = (?mx, ?b) |- _ => change (sizeof G (tarray tlong 30)) with 240 in Ha; rename Ha into Hal; rename b into b1; rename mx into ma end.
+  destruct (Hfresh _ _ _ HA Hal) as (Fb & N0 & N1 & HA1).
+  assert (HB1 : HH Sb ma).
+  { apply (Hblind b1 m ma Sb Fb HA HB N0). apply (Mem.unchanged_on_implies (fun _ _ => True)); [ exact (Mem.alloc_unchanged_on _ _ _ _ _ _ Hal) | intros; exact I ]. }
+  match goal with Hx : exec_stmt _ _ _ _ _ (fn_body _) _ _ _ _ |- _ => rewrite cps_body in Hx; rename Hx into X end.
+  pose proof (chain_and (OP.uo_env b1) (fun i m0 => AA i m0 /\ OP.nrv G b1 m0) HH 27 0 (fun j Hj => piece b1 j Fb Hj) (Hspine b1 Fb)) as C.
+  pose proof (chain_run G (OP.uo_env b1) (tab (fun i m0 => (AA i m0 /\ OP.nrv G b1 m0) /\ HH i m0)) _ ltac:(discriminate)
+    ltac:(rewrite tab_fst; exact cps_falls) C) as R.
+  rewrite tab_fst in R.
+  destruct (R _ _ _ _ _ _ (conj (conj HA1 (conj (Mem.valid_new_block _ _ _ _ _ Hal) N1)) HB1) X) as ((HA2 & _ & Hn2) & HB2).
+  match goal with Hfr : Mem.free_list _ _ = Some _ |- _ => change (blocks_of_env G (OP.uo_env b1)) with [(b1, 0, 240)] in Hfr; apply OP.free_list_one in Hfr; rename Hfr into Hfree end.
+  apply (Hblind b1 _ _ Sb Fb HA2 HB2 Hn2). apply (Mem.free_unchanged_on _ _ _ _ _ _ Hfree). intros i _ N. exact (N eq_refl).
+Qed.
+
+(* ---- 7. the two conclusions ---- *)
+(* T1, S1: in the object stage no surface names a free slot, at any spawn;
+   between frames the same, or no time stop is running *)
+Theorem s1_free : forall m rs fs s k, S1 m -> OW.rings m pool la = Some rs -> NoDup (concat rs ++ fs) -> In k fs ->
+  on_part G m s -> 0 <= k < OW.NSLOT -> sobj m s <> Some (OW.slot_v pool k).
+Proof.
+  intros m rs fs s k H R N I Os Hk E. destruct (H s _ Os E) as [X | (j & Hj & X & (rs' & R' & I') & _)]; [ discriminate X | ].
+  apply slot_inj in X; [ subst j | assumption .. ]. rewrite R in R'. injection R' as <-. exact (r9_free rs fs k N I' I).
+Qed.
+(* gMarioPlatform names no free slot, so not a removed lid's *)
+Theorem plat_free : forall m rs fs k, HH Sb m -> OW.rings m pool la = Some rs -> NoDup (concat rs ++ fs) -> In k fs -> 0 <= k < OW.NSLOT ->
+  gplat G m <> Some (OW.slot_v pool k).
+Proof.
+  intros m rs fs k (_ & (_ & [P | (j & Hj & P & (rs' & R' & I'))]) & _) R N I Hk E; rewrite P in E; [ discriminate E | ].
+  pose proof (f_equal (fun o => match o with Some v => v | None => Vundef end) E) as Y. cbv beta iota in Y.
+  apply slot_inj in Y; [ subst j | assumption .. ]. rewrite R in R'. injection R' as <-. exact (r9_free rs fs k N I' I).
+Qed.
+End FRAME.

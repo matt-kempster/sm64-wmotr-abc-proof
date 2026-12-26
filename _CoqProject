@@ -581,6 +581,7 @@ proofs/WMotRRequiresA/Unwired/BoxNat.v
 proofs/WMotRRequiresA/Unwired/BoxEntry.v
 proofs/WMotRRequiresA/Unwired/LidFloor.v
 proofs/WMotRRequiresA/Unwired/LidUnl.v
+proofs/WMotRRequiresA/Unwired/HoldFrame.v
 proofs/WMotRRequiresA/Unwired/LidSurf.v
 proofs/WMotRRequiresA/StartTerrain.v
 proofs/WMotRRequiresA/RegRange.v
