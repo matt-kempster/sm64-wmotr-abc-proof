@@ -2,7 +2,7 @@
 (* ScriptEntry.v -- ScriptHold.script_hold with its entry facts read off the *)
 (* object world (ObjWorld.ow_core), as CoinEntry does for a coin formation.  *)
 (*   served       the calm scripts of rings 6, 8, 12 it covers (served_value *)
-(*                names them); a ring-12 one only if it calls no native      *)
+(*                names them); a ring-12 one only if no native of it spawns  *)
 (*   script_hold_ow  the update, for a slot of any ring but Mario's          *)
 (* Not used by a capstone yet.                                               *)
 (* ======================================================================= *)
@@ -23,7 +23,7 @@ Local Open Scope Z_scope.
 Definition served (L : nat) : list ident := filter (fun id => scr_chk id && (negb (Nat.eqb L 12) || negb (need_sp id))) (NonTerWalk.scripts L).
 Lemma served_value : served 10 = [] /\ served 6 = [behavior_data._bhvOrangeNumber; behavior_data._bhvHidden1UpInPoleSpawner]
   /\ served 8 = [behavior_data._bhvAirborneWarp; behavior_data._bhvGoldenCoinSparkles; behavior_data._bhvWaterDropletSplash; behavior_data._bhvCoinSparkles; behavior_data._bhvCarrySomething4; behavior_data._bhvCarrySomething5; behavior_data._bhvCarrySomething3; behavior_data._bhvStaticObject; behavior_data._bhvStarKeyCollectionPuffSpawner; behavior_data._bhvBubbleSplash; behavior_data._bhvRotatingExclamationMark]
-  /\ served 12 = [behavior_data._bhvObjectWaterSplash; behavior_data._bhvSparkle].
+  /\ served 12 = [behavior_data._bhvObjectWaterWave; behavior_data._bhvObjectWaterSplash; behavior_data._bhvWind; behavior_data._bhvWallTinyStarParticle; behavior_data._bhvWaterMist; behavior_data._bhvWhitePuff2; behavior_data._bhvCelebrationStarSparkle; behavior_data._bhvSoundSpawner; behavior_data._bhvSparkle; behavior_data._bhvBlackSmokeMario; behavior_data._bhvBreakBoxTriangle; behavior_data._bhvPoundTinyStarParticle; behavior_data._bhvPunchTinyTriangle; behavior_data._bhvTreeSnow; behavior_data._bhvTreeLeaf].
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
 Section ENTRY.
@@ -38,7 +38,7 @@ Theorem script_hold_ow : forall S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB 
   Genv.find_symbol G surface_load._sSurfaceNodePool = Some bnp -> Mem.load Mint32 m bnp 0 = Some (Vptr PB no) -> Mem.valid_block m PB ->
   Genv.find_symbol G surface_load._sSurfacePool = Some bsp -> Mem.load Mint32 m bsp 0 = Some (Vptr PB so) ->
   obj_w G bm m -> ow_core G pool la fl gol gmo sdp gdi bm m rs fs -> FfWorld.aud_w G m -> TabDef.TABS G m -> Ple (Genv.genv_next G) (Mem.nextblock m) ->
-  (* the running slot, on any list but Mario's; not on 12 if the script calls a native *)
+  (* the running slot, on any list but Mario's; not on 12 if a native of the script spawns *)
   (exists i, (0 < i < 13)%nat /\ In k (nth i rs []) /\ (need_sp S0 = true -> (i < 12)%nat)) -> runs G pool m k S0 = true -> Mem.load Mint32 m bco 0 = Some (slot_v pool k) ->
   FfWorld.cam_w G m ->
   forall t m' vr, eval_funcall function_entry2 G m (Internal behavior_script.f_cur_obj_update) [] t m' vr -> LidPlace.holdp G m ->

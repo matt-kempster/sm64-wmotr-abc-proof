@@ -59,6 +59,10 @@ Proof. intros i f g o A E. unfold cadb in A. rewrite E in A. apply Pos.eqb_eq. e
 Lemma dm_cl : (prog_defmap BA.prog) ! BA._bhv_coin_formation_loop = Some (Gfun (Internal BA.f_bhv_coin_formation_loop)).
 Proof. vm_compute. reflexivity. Qed.
 
+Definition oids : list ident := BS._gCurBhvCommand :: rooms ++ LinkWalk.al4.
+Lemma oids_ok : forallb (fun id => negb (Pos.eqb id OLP._gObjectPool) && negb (Pos.eqb id OLP._gObjectListArray) && existsb (Pos.eqb id) NBL && negb (existsb (Pos.eqb id) ldr)) oids = true.
+Proof. vm_compute. reflexivity. Qed.
+
 Section COIN.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -95,8 +99,9 @@ Lemma cgv : forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m0 b.
 Proof. intros id b S. exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) N0). Qed.
 
 (* ---- 2. frames that need no ring ---- *)
+(* the globals an own-slot step may write: the VM's cursor, the room tests', and the walk's allowed ones *)
 Definition ownr (F : reg) : Prop := forall b q, F b q ->
-  (b = pool /\ 0 <= q - oo < 608 /\ ~ 96 <= q - oo < 104) \/ exists id, In id (BS._gCurBhvCommand :: rooms) /\ Genv.find_symbol G id = Some b.
+  (b = pool /\ 0 <= q - oo < 608 /\ ~ 96 <= q - oo < 104) \/ exists id, In id oids /\ Genv.find_symbol G id = Some b.
 Lemma rgs_fr : forall (F : reg) m m', Ple (Mem.nextblock m0) (Mem.nextblock m) -> fr F m m' ->
   (forall j i, 0 <= j < NSLOT -> j * OSZ + 96 <= i < j * OSZ + 104 -> ~ F pool i) -> (forall i, ~ F la i) -> rings m pool la = Some rs -> rings m' pool la = Some rs.
 Proof.
@@ -113,10 +118,11 @@ Proof.
   - intros j i Hj Hi. unfold O_NEXT, O_PREV in Hi. split; [ exact (Plt_Ple_trans _ _ _ (cgv _ _ Hp) N) | exact (A j i Hj ltac:(lia)) ].
   - intros i. split; [ exact (Plt_Ple_trans _ _ _ (cgv _ _ Hl) N) | exact (B i) ].
 Qed.
-Lemma ow_ids : forall id, In id (BS._gCurBhvCommand :: rooms) ->
+Lemma ow_ids : forall id, In id oids ->
   id <> OLP._gObjectPool /\ id <> OLP._gObjectListArray /\ In id NBL /\ existsb (Pos.eqb id) ldr = false.
 Proof.
-  intros id [<- | [<- | [<- | []]]]; (split; [ discriminate | split; [ discriminate | split; [ apply in_nbl; vm_compute; reflexivity | vm_compute; reflexivity ] ] ]).
+  intros id I. pose proof (proj1 (forallb_forall _ _) oids_ok id I) as Q. cbv beta in Q. apply andb_prop in Q as (Q & Q4). apply andb_prop in Q as (Q & Q3). apply andb_prop in Q as (Q1 & Q2).
+  apply negb_true_iff in Q1, Q2, Q4. split; [ exact (proj1 (Pos.eqb_neq _ _) Q1) | split; [ exact (proj1 (Pos.eqb_neq _ _) Q2) | split; [ exact (in_nbl id Q3) | exact Q4 ] ] ].
 Qed.
 Lemma own_hk : forall F m m', ownr F -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> fr F m m' -> HK m0 m -> HK m m'.
 Proof.
@@ -155,7 +161,7 @@ Qed.
 Lemma ow_ownr : ownr (Ow pool bcc k0).
 Proof. intros b q [-> | (-> & D)]; [ right; exists BS._gCurBhvCommand; split; [ left; reflexivity | exact Hcc ] | left; split; [ reflexivity | lia ] ]. Qed.
 Lemma tl_ownr : ownr (TLr lp pool k0).
-Proof. intros b q [(-> & D) | (id & I & S)]; [ left; split; [ reflexivity | lia ] | right; exists id; exact (conj (or_intror I) S) ]. Qed.
+Proof. intros b q [(-> & D) | (id & I & S)]; [ left; split; [ reflexivity | lia ] | right; exists id; split; [ right; apply in_or_app; left; exact I | exact S ] ]. Qed.
 (* the freed local is no old block *)
 Lemma free_hk : forall bF m m', ~ Mem.valid_block m0 bF -> fr (fun b _ => b = bF) m m' -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> HK m0 m -> HK m0 m'.
 Proof.

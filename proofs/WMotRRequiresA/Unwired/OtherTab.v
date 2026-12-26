@@ -6,6 +6,7 @@
 (*   other_hold  each of them, run by a slot that is no lid, buddy or box,   *)
 (*               keeps clause H (OtherKeep.Hk, SDk, holdp), what the next    *)
 (*               spawn asks (SpW), and the slot's own script cells           *)
+(*   nstab       the bodies that do not spawn, by the own-slot walk          *)
 (* NEEDED IN LinkWalk: bset grew by the 11 scripts these bodies spawn, and   *)
 (* `behavior' (524..528) joined XL / RSL (kept, and never stored to).        *)
 (* NOT WALKABLE as the check is (failed probe; reasons BY READING the C):    *)
@@ -38,7 +39,7 @@
 (* ======================================================================= *)
 From Coq Require Import ZArith List Bool String.
 From compcert Require Import AST Ctypesdefs.
-From SM64.Proofs.WMotRRequiresA Require Import ObjSelf LinkWalk.
+From SM64.Proofs.WMotRRequiresA Require Import ObjSelf ObjFrame LinkWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import SpawnWalk SpawnHold.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -66,5 +67,17 @@ Definition otab : list (ident * nat * list ak) := Eval vm_compute in
   map (fun c : string * nat * list ak => let '(s, i, ks) := c in (ident_of_string s, i, ks)) onames ++ ltab.
 Lemma otab_ok : forallb (w_ent_ok [] (tof otab)) otab = true.
 Proof. vm_compute. reflexivity. Qed.
+(* THE SAME BODIES THAT DO NOT SPAWN, by the own-slot walk (ObjSelf): it needs no list, so it serves list 12 too.
+   nstab: what is left of otab's bodies when a body that calls an unlisted one is dropped, until nothing changes *)
+Definition nstab : list s_cand := Eval vm_compute in
+  s_rounds XA4 XL 40 (flat_map (fun c : ident * nat * list ak => let '(fid, i, _) := c in match s_body fid i with Some (_, f) => [(fid, i, any_kinds f)] | None => [] end) otab).
+Lemma nstab_ok : forallb (s_ent_ok XA4 XL (s_tab_of nstab)) nstab = true.
+Proof. vm_compute. reflexivity. Qed.
+Definition nst_in (f : ident) : bool := existsb (fun c : s_cand => Pos.eqb (fst (fst c)) f && match snd c with [] => true | _ => false end) nstab.
+Lemma nst_in_ok : forall f, nst_in f = true -> exists i, In (f, i, []) nstab.
+Proof.
+  intros f H. apply existsb_exists in H as (((g & i) & ks) & I & E). cbn [fst snd] in E. apply andb_prop in E as (E1 & E2). apply Pos.eqb_eq in E1. subst g.
+  exists i. destruct ks; [ exact I | discriminate E2 ].
+Qed.
 Definition other_hold := fun lp H12 Hsq pool gB la fl bpg gol PB no so Hp HgB Hl Hf Hb Hgl Gl k0 Hk0 rs m Vr bnp bsp bna bsa bdp lo Snp Ssp Sna Ssa Sdp LY gmo Hmo =>
   tab_hold lp H12 Hsq pool gB la fl bpg gol PB no so Hp HgB Hl Hf Hb Hgl Gl k0 Hk0 rs m Vr bnp bsp bna bsa bdp lo Snp Ssp Sna Ssa Sdp LY gmo Hmo otab otab_ok.
