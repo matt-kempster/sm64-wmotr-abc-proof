@@ -138,7 +138,7 @@ Proof.
 Qed.
 Lemma so_val : forall X m0 mA mk b, so X m0 mA mk -> Mem.valid_block mA b -> Mem.valid_block mk b.
 Proof. intros X m0 mA mk b (_ & B) V. unfold Mem.valid_block in *. eapply Plt_Ple_trans; eassumption. Qed.
-Ltac inx := let E := fresh "E" in intros ? ? E; subst; first [ right; assumption | left; auto ].
+Ltac inx := let E := fresh "E" in intros ? ? E; repeat match type of E with _ \/ _ => destruct E as [E | E] end; subst; first [ right; assumption | left; auto ].
 Ltac step K := match goal with S0 : so ?X ?m0 ?mA ?mk |- _ => match type of K with fr _ mk ?m' =>
   let Z := fresh "Z" in assert (Z : so X m0 mA m') by (refine (so_step X _ m0 mA mk _ S0 K _); inx); clear S0 K; rename Z into S0 end end.
 Ltac call1 R T := apply wp_call_ev; [ reflexivity | ];
@@ -206,6 +206,19 @@ Proof.
 Qed.
 
 (* ---- 5. obj_orient_graph ---- *)
+Lemma null_if : forall e x T a b (Q : post) L m, fnd L x = Some (Vint Int.zero) -> wp ge e a Q L m ->
+  wp ge e (Sifthenelse (Ebinop Oeq (Etempvar x (tptr T)) (Ecast (Econst_int (Int.repr 0) tint) (tptr tvoid)) tint) a b) Q L m.
+Proof.
+  intros e x T a b Q L m F Ha le t le' m' out A X. inv X.
+  match goal with K : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => apply RenderAnim.ev_binop in K as (v2 & v3 & K1 & K2 & K3) end.
+  apply RenderAnim.ev_temp in K1. rewrite (A _ _ F) in K1. injection K1 as <-.
+  inv K2; [ | match goal with K : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv K end ].
+  match goal with K : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ => inv K; [ | match goal with K' : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv K' end ] end.
+  match goal with K : sem_cast _ _ _ _ = _ |- _ => change (Some (Vint Int.zero) = Some v3) in K; injection K as <- end.
+  match type of K3 with _ = Some ?w => change (Some Vtrue = Some w) in K3 end. injection K3 as <-.
+  match goal with K : bool_val _ _ _ = Some ?bb |- _ => change (Some true = Some bb) in K; injection K as <- end.
+  match goal with K : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => exact (Ha _ _ _ _ _ A K) end.
+Qed.
 Hypothesis Ral : resolves_to ge GM._alloc_display_list GM.f_alloc_display_list.
 Hypothesis Rag : resolves_to ge MU._mtxf_align_terrain_normal MU.f_mtxf_align_terrain_normal.
 Theorem orient_run : forall m pool oo bpe bg o nx ny nz t m' vr, 0 <= oo -> oo + 608 <= 4294967295 ->
@@ -243,7 +256,30 @@ Proof.
   destruct LA as (oA & LA). destruct (alloc_run _ _ _ _ _ _ _ _ Sg LA C) as (K & LA1 & W). clear C LA.
   step K. evs. stp. evs.
   destruct W as [-> | (ow & ->)].
-  { stp. evs. apply if_any; [ stp; fin1 Fin | ]. all: admit. }
-  admit.
-Abort.
+  { stp. apply null_if; [ clo; reflexivity | ]. stp. fin1 Fin. }
+  Ltac stL K := match goal with LA : exists o', Mem.load Mint32 ?mk ?bpe 0 = Some (Vptr ?bg o') |- _ => match type of K with fr _ mk ?m' =>
+    let Z := fresh "Z" in assert (Z : exists o', Mem.load Mint32 m' bpe 0 = Some (Vptr bg o'))
+      by (let o := fresh "o" in let L := fresh "L" in destruct LA as (o & L); exists o; apply (fr_keep _ _ _ _ _ _ _ K L); let E := fresh "E" in intros ? _ E; intuition congruence);
+    clear LA; rename Z into LA end end; step K.
+  Ltac og := repeat lazymatch goal with
+    | |- wp _ _ (Ssequence _ _) _ _ _ => stp
+    | |- wp _ _ (Sset _ _) _ _ _ => apply wp_seta; intros ?; evs
+    | |- wp _ _ (Sassign (Ederef _ _) _) _ _ _ => asb; let m1 := fresh "m" in let K := fresh "K" in intros m1 K; stL K; evs end.
+  stp. apply if_any; [ stp; fin1 Fin | ]. stp. og.
+  apply wp_call_ev; [ reflexivity | ]. intros lx va A Ev vx my C.
+  match type of Ev with eval_exprlist ?g0 ?e0 ?l0 ?mm0 (?a1 :: ?a2 :: _) _ _ =>
+    assert (PA : PB g0 e0 l0 mm0 a1 bg) by pbk; assert (PC : PB g0 e0 l0 mm0 a2 x2) by pbk end.
+  pose proof (arg1 _ _ _ _ _ _ _ _ _ _ PA eq_refl Ev) as (o1 & vs & Eq1).
+  inversion Ev as [| ? ? ? ? ? ? ? _ _ Ev2]; subst. match goal with Y : _ :: _ = Vptr bg o1 :: vs |- _ => injection Y as -> ->  | _ => idtac end.
+  pose proof (arg1 _ _ _ _ _ _ _ _ _ _ PC eq_refl Ev2) as (o2 & vs2 & Eq2). subst.
+  repeat match goal with Y : eval_exprlist _ _ _ _ _ _ _ |- _ => inv Y end.
+  destruct C as (bf' & fd' & t2 & F1 & F2 & C). rewrite (res_f _ _ Rag _ _ F1 F2) in C. clear F1 F2 PA PC.
+  apply align_fr in C; [ | apply (so_val _ _ _ _ _ S0); assumption .. ]. stL C. evs.
+  stp. split; [ reflexivity | ]. evs. intros mz S. rewrite !padd_repr in S. rewrite Ptrofs.unsigned_repr in S by num.
+  assert (K3 : fr (fun b i => b = pool /\ oo + 80 <= i < oo + 84) my mz)
+    by (apply (fr_store _ _ _ _ _ _ _ S); cbn [size_chunk]; intros i Hi; split; [ reflexivity | lia ]).
+  clear S. match goal with LA : exists o', Mem.load Mint32 my bpe 0 = Some (Vptr bg o') |- _ => destruct LA as (o3 & L3) end.
+  assert (L4 : exists o', Mem.load Mint32 mz bpe 0 = Some (Vptr bg o')) by (exists o3; apply (fr_keep _ _ _ _ _ _ _ K3 L3); intros ? _ (E & _); congruence).
+  assert (S1 := so_step _ _ _ _ _ _ S0 K3 ltac:(intros ? ? (-> & ?); left; right; auto)). evs. fin1 Fin.
+Qed.
 End FOOT.
