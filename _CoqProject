@@ -612,6 +612,7 @@ proofs/WMotRRequiresA/Unwired/BuddyEnv.v
 proofs/WMotRRequiresA/Unwired/BuddyFit.v
 proofs/WMotRRequiresA/Unwired/EnvUnl.v
 proofs/WMotRRequiresA/Unwired/EnvStage.v
+proofs/WMotRRequiresA/Unwired/NtWalk.v
 proofs/WMotRRequiresA/Unwired/BoxHold.v
 proofs/WMotRRequiresA/Unwired/SpawnWalk.v
 proofs/WMotRRequiresA/Unwired/SpawnHold.v
