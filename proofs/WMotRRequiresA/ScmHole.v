@@ -17,7 +17,7 @@ From SM64.Proofs Require Import Generic.ClosedMem.
 From SM64.Proofs Require Generic.PermWalk.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec RegRange BodyFrame LsContract CapAudio AudioInv AudioWire FfWorld ProRows.
 From SM64.Proofs.WMotRRequiresA Require HoleX StHole SfRow StCut CamFootSound.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.PoolData Unwired.PoolFrame Unwired.ScmFoot Unwired.ScmCall Unwired.HoleC.
+From SM64.Proofs.WMotRRequiresA Require Import PoolData PoolFrame ScmFoot ScmCall HoleC.
 From SM64.Proofs Require FpuFloor.
 Import ListNotations.
 Local Open Scope Z_scope.

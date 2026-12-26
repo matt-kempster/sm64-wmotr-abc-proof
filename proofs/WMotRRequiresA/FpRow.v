@@ -20,7 +20,7 @@ From SM64.Proofs Require Import Interp.SymExec2 Interp.LinkGenv MarioModel.Linke
 From SM64.Proofs Require Import Generic.ClosedMem.
 From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirSplit AirXc AirRun AirSum
   FfRun KbRun WithGe MvKeep KbRow MovSplit StatSplit MvRun MvJoin MvRow ProRows StCut StWk.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.PoolData Unwired.ScmHole Unwired.StaCan.
+From SM64.Proofs.WMotRRequiresA Require Import PoolData ScmHole StaCan.
 Import ListNotations.
 Local Open Scope Z_scope.
 

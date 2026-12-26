@@ -14,7 +14,7 @@ From compcert Require Import Coqlib Integers Values AST Memory Globalenvs Clight
 From SM64.Generated Require surface_load area level_update.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec RegRange FfWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.PoolData Unwired.SqFrame.
+From SM64.Proofs.WMotRRequiresA Require Import PoolData SqFrame.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OW := ObjWorld.

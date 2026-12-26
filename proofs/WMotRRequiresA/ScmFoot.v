@@ -26,7 +26,7 @@ From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Globalenvs Ctypes Cop Clight ClightBigstep Linking Clightdefs.
 From SM64.Generated Require camera math_util.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 Generic.PermWalk.
-From SM64.Proofs.WMotRRequiresA Require Import CamFootKit CamFootSound CamFootTable CamFootInst ObjTable Unwired.CamFootRo.
+From SM64.Proofs.WMotRRequiresA Require Import CamFootKit CamFootSound CamFootTable CamFootInst ObjTable CamFootRo.
 From SM64.Proofs.WMotRRequiresA Require StHole.
 From SM64.Proofs.WMotRRequiresA Require CamFootSound.
 From SM64.Proofs Require CameraModeBody MtxfBody FpuFloor.

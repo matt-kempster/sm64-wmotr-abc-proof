@@ -245,7 +245,8 @@ Section BK.
 
   Lemma floor_data_b : forall gp rl, Wff G m gp SZ_SURFACE (rl ++ bblk) -> world_data G m -> world_data G m'.
   Proof.
-    intros gp rl W (FD & SQ). split; [ | exact (SquishData.sq_data_keep2 G m m' (rl ++ bblk) gp (ld_rl rl) W SQ) ].
+    intros gp rl W (FD & SQ & PD). split; [ | split; [ exact (SquishData.sq_data_keep2 G m m' (rl ++ bblk) gp (ld_rl rl) W SQ)
+      | exact (PoolData.pool_data_keep2 G m m' (rl ++ bblk) gp SZ_SURFACE (ld_rl rl) W (fun id x _ Hsy => ld _ x _ (mp_sym _ _ Hsy)) PD) ] ].
     intros h (hd & s & xv & zv & Hh & Hol & Hhit).
     pose proof (Wff_surf _ _ _ _ _ W) as WS. destruct W as (_ & W2 & W3 & _).
     set (rl' := rl ++ bblk) in *.
@@ -265,12 +266,12 @@ Section BK.
   Theorem ffw_rebuild_g : forall d gp',
     ffw_facts G bm m d ->
     Ple (Genv.genv_next G) (Mem.nextblock m') ->
-    syms_mapped G gp' -> closed_by gp' m' ->
+    syms_mapped G gp' -> closed_by gp' m' -> wptr_kept G m m' ->
     Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> world_data G m' ->
     ffw_kept bm d m m' -> ffw_surf_ok G bm d m m' ->
     ffw G bm m'.
   Proof.
-    intros d gp' F Hgn HS' HC' W' FD' K ((fl' & Lf' & Wf') & SP').
+    intros d gp' F Hgn HS' HC' WK W' FD' K ((fl' & Lf' & Wf') & SP' & SN').
     assert (KM : forall z ch, In (z, ch) ffw_bm_cells -> Mem.load ch m' bm z = Mem.load ch m bm z)
       by (intros z ch H; apply K; left; split; [ reflexivity | exact H ]).
     assert (HM' : gp' bm <> None) by exact (HS' _ _ Hbm_sym).
@@ -278,9 +279,11 @@ Section BK.
     exists (mk_ffw_wit gp' (fw_bfi d) (fw_bmiss d) (fw_bcalls d) (fw_bsin d) (fw_ab d) (fw_biom d)
               (fw_bmq d) (fw_brm d) (fw_blk d) (fw_bpc d) (fw_bsr d) (fw_bsrc d) (fw_bsms d) (fw_bbs d)
               (fw_bfa d) (fw_bo d) (fw_oo d) (fw_bt d) (fw_ot d) fl' (fw_ar d) (fw_inp d) (fw_ctl d)).
+    pose proof (floor_slot_next G bm m m' WK SN') as SL'.
+    pose proof (area_cur_next G bm m m' WK (KM FFW_AREA Mint32 ltac:(unfold ffw_bm_cells; cbn [In]; auto 10)) (ff_Acur _ _ _ _ F)) as AC'.
     pose proof F as F0. destruct F0.
     eapply mk_ffw_facts; ffw_simpl;
-      first [ assumption | exact HC' | exact W' | exact Lf' | exact SP' | exact HM' | exact HS'
+      first [ assumption | exact HC' | exact W' | exact Lf' | exact SP' | exact SL' | exact AC' | exact HM' | exact HS'
             | exact (wfl_mono _ _ _ _ nb Wf')
             | apply (wblk_mono _ _ _ _ _ nb); assumption
             | rewrite KM by (unfold ffw_bm_cells; cbn [In]; auto 10); assumption
@@ -296,6 +299,9 @@ Section BK.
               | right; right; left; split; [ reflexivity | ]; split; [ reflexivity | ]; exists i; auto ] ].
   Qed.
 
+  Lemma wptr_g : wptr_kept G m m'.
+  Proof. intros id x _ Hsy. exact (ld _ x _ (mp_sym _ _ Hsy)). Qed.
+
   Lemma blind_ffw : ffw G bm m -> ffw G bm m'.
   Proof.
     intros (Hgn & (d & F) & FD).
@@ -305,7 +311,7 @@ Section BK.
       by (intros id bp _ Hsy E; subst bp; exact (mp_sym _ _ Hsy Hgb)).
     pose proof (Wff_blk G m g rl b Ptrofs.zero Sy (tab_priv _ _ W0) W0) as W1.
     pose proof (Wff_keep_b rl W1) as W2.
-    apply (ffw_rebuild_g d g F (Ple_trans _ _ _ Hgn nb) Hs (cf_closed g m m' b Hc Hgb U)).
+    apply (ffw_rebuild_g d g F (Ple_trans _ _ _ Hgn nb) Hs (cf_closed g m m' b Hc Hgb U) wptr_g).
     - exact (Wff_app_l G m' g SZ_SURFACE rl bblk I W2).
     - exact (floor_data_b g rl W1 FD).
     - intros ch x z Hr. apply ld. ffw_read_split Hr;

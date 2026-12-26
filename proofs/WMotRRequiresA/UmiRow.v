@@ -29,6 +29,7 @@ From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep HoleX AudioInv LtwFra
   RenderAnim FloorBound FloorLow AirMatch FpWalk UmiFoot UmiSplit GeoCalls GeoSquish SquishData.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed MarioModel.OutParamSurface.
 From Coq Require Reals Lra.
+From SM64.Proofs.WMotRRequiresA Require Import PoolData.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -47,7 +48,7 @@ Theorem ffw_rebuild_in : forall G bm m m' d gp' i,
   ffw_facts G bm m d ->
   Ple (Genv.genv_next G) (Mem.nextblock m') ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
-  (forall b, fw_gp d b <> None -> gp' b <> None) -> closed_by gp' m' ->
+  (forall b, fw_gp d b <> None -> gp' b <> None) -> closed_by gp' m' -> wptr_kept G m m' ->
   Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> world_data G m' ->
   (forall z ch, In (z, ch) ffw_bm_cells -> z <> 2 -> Mem.load ch m' bm z = Mem.load ch m bm z) ->
   Mem.load Mint32 m' (fw_ab d) 8 = Mem.load Mint32 m (fw_ab d) 8 ->
@@ -56,16 +57,18 @@ Theorem ffw_rebuild_in : forall G bm m m' d gp' i,
   ffw_surf_ok G bm d m m' ->
   ffw G bm m'.
 Proof.
-  intros G bm m m' d gp' i F Hgn Hnb Hinc HC' W' FD' KM Kab KO Li' Ai' ((fl' & Lf' & Wf') & SP').
+  intros G bm m m' d gp' i F Hgn Hnb Hinc HC' WK W' FD' KM Kab KO Li' Ai' ((fl' & Lf' & Wf') & SP' & SN').
   split; [exact Hgn |]. split; [| exact FD'].
   exists (mk_ffw_wit gp' (fw_bfi d) (fw_bmiss d) (fw_bcalls d) (fw_bsin d) (fw_ab d) (fw_biom d)
             (fw_bmq d) (fw_brm d) (fw_blk d) (fw_bpc d) (fw_bsr d) (fw_bsrc d) (fw_bsms d) (fw_bbs d)
             (fw_bfa d) (fw_bo d) (fw_oo d) (fw_bt d) (fw_ot d) fl' (fw_ar d) i (fw_ctl d)).
   assert (HSx : forall id b, Genv.find_symbol G id = Some b -> gp' b <> None)
     by (intros id b Hs; apply Hinc; eapply ff_HS; [exact F | exact Hs]).
+  pose proof (floor_slot_next G bm m m' WK SN') as SL'.
+  pose proof (area_cur_next G bm m m' WK (KM FFW_AREA Mint32 ltac:(unfold ffw_bm_cells; cbn [In]; auto 10) ltac:(vm_compute; discriminate)) (ff_Acur _ _ _ _ F)) as AC'.
   pose proof F as F0. destruct F0.
   eapply mk_ffw_facts; ffw_simpl;
-    first [ assumption | exact HC' | exact W' | exact Lf' | exact SP'
+    first [ assumption | exact HC' | exact W' | exact Lf' | exact SP' | exact SL' | exact AC'
           | exact (wfl_mono _ _ _ _ Hnb Wf')
           | apply (wblk_mono _ _ _ _ _ Hnb); assumption
           | apply Hinc; assumption
@@ -472,7 +475,7 @@ Proof.
   intros fd v Hr m t m' vr c Hok Hw (Hgv & _) Hok' Hc Hb Hev.
   pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_mario lp H12) UmiFoot.dm_umi Hr) as ->.
   pose proof Hw as (_ & HWd & _ & Had & Hf & _ & HAW & HL).
-  pose proof Hf as (Hgn & (d & F) & FD). pose proof (proj2 FD) as SQ.
+  pose proof Hf as (Hgn & (d & F) & FD). pose proof (proj1 (proj2 FD)) as SQ.
   assert (Hbm : Genv.find_symbol ge level_update._gMarioStates = Some bm).
   { destruct HAW as (? & ? & ? & ? & ? & ? & ? & ? & ? & B & _). do 20 (destruct B as (_ & B)). exact B. }
   destruct (umi_ptr _ _ _ _ _ Hev) as (b0 & o0 & ->).
@@ -601,9 +604,11 @@ Proof.
   assert (INn : exists i, Mem.load Mint16unsigned m' bm 2 = Some (Vint i) /\ Int.and i (Int.repr 2178) = Int.zero)
     by (exists inp; split; [exact Li | exact (ib_and _ _ _ _ IA eq_refl Li)]).
   assert (FD1 : AirMatch.floor_data ge m1).
-  { refine (proj1 (_ : world_data ge m1)). apply (floor_data_keep2 ge m m1 (ff_rl_of bm d)) with (gp := fw_gp d);
-      [rewrite N1; apply Ple_refl | intros b o k p _ H; apply P1; exact H | | exact (ff_W _ _ _ _ F) | exact FD].
-    intros ch b z _ N. apply H1. intros E. exfalso. exact (NRm b _ _ N E). }
+  { assert (KR1 : keepR (ff_rl_of bm d) m m1)
+      by (intros ch b z _ N; apply H1; intros E; exfalso; exact (NRm b _ _ N E)).
+    refine (proj1 (_ : world_data ge m1)). apply (floor_data_keep2 ge m m1 (ff_rl_of bm d)) with (gp := fw_gp d);
+      [rewrite N1; apply Ple_refl | intros b o k p _ H; apply P1; exact H | exact KR1 | exact (ff_W _ _ _ _ F)
+      | exact (wptr_keep_rl ge bm m m1 d F Hgn KR1) | exact FD]. }
   destruct (budget_rng c Hb) as (Ry & Rg).
   assert (Y : yrng y) by (destruct Yk as [-> | ->]; auto).
   destruct (refresh_num ge m1 y hf FD1 Y HP) as (Rh & FRO & SLK).

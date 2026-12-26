@@ -28,6 +28,7 @@ From SM64.Proofs.WMotRRequiresA Require AnimData.
 From SM64.Proofs.WMotRRequiresA Require FfComplete.
 From SM64.Proofs.WMotRRequiresA Require AnimKeep RenderKeep PlatformKeep ObjWorld PollKeep.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
+From SM64.Proofs.WMotRRequiresA Require Import PoolData.
 Import ListNotations.
 
 Local Open Scope Z_scope.
@@ -225,12 +226,12 @@ Section NK.
   Theorem ffw_rebuild_n : forall d gp',
     ffw_facts G bm m d ->
     Ple (Genv.genv_next G) (Mem.nextblock m') ->
-    syms_mapped G gp' -> closed_by gp' m' ->
+    syms_mapped G gp' -> closed_by gp' m' -> wptr_kept G m m' ->
     Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> world_data G m' ->
     ffw_kept bm d m m' -> ffw_surf_ok G bm d m m' ->
     ffw G bm m'.
   Proof.
-    intros d gp' F Hgn HS' HC' W' FD' K ((fl' & Lf' & Wf') & SP').
+    intros d gp' F Hgn HS' HC' WK W' FD' K ((fl' & Lf' & Wf') & SP' & SN').
     assert (KM : forall z ch, In (z, ch) ffw_bm_cells -> Mem.load ch m' bm z = Mem.load ch m bm z)
       by (intros z ch H; apply K; left; split; [ reflexivity | exact H ]).
     assert (HM' : gp' bm <> None) by exact (HS' _ _ Hbm_sym).
@@ -238,9 +239,11 @@ Section NK.
     exists (mk_ffw_wit gp' (fw_bfi d) (fw_bmiss d) (fw_bcalls d) (fw_bsin d) (fw_ab d) (fw_biom d)
               (fw_bmq d) (fw_brm d) (fw_blk d) (fw_bpc d) (fw_bsr d) (fw_bsrc d) (fw_bsms d) (fw_bbs d)
               (fw_bfa d) (fw_bo d) (fw_oo d) (fw_bt d) (fw_ot d) fl' (fw_ar d) (fw_inp d) (fw_ctl d)).
+    pose proof (floor_slot_next G bm m m' WK SN') as SL'.
+    pose proof (area_cur_next G bm m m' WK (KM FFW_AREA Mint32 ltac:(unfold ffw_bm_cells; cbn [In]; auto 10)) (ff_Acur _ _ _ _ F)) as AC'.
     pose proof F as F0. destruct F0.
     eapply mk_ffw_facts; ffw_simpl;
-      first [ assumption | exact HC' | exact W' | exact Lf' | exact SP' | exact HM' | exact HS'
+      first [ assumption | exact HC' | exact W' | exact Lf' | exact SP' | exact SL' | exact AC' | exact HM' | exact HS'
             | exact (wfl_mono _ _ _ _ nb Wf')
             | apply (wblk_mono _ _ _ _ _ nb); assumption
             | rewrite KM by (unfold ffw_bm_cells; cbn [In]; auto 10); assumption
@@ -256,15 +259,18 @@ Section NK.
               | right; right; left; split; [ reflexivity | ]; split; [ reflexivity | ]; exists i; auto ] ].
   Qed.
 
+  Lemma wptr_g : wptr_kept G m m'.
+  Proof. intros id x _ Hsy. exact (ld _ x _ (mp_sym _ _ Hsy)). Qed.
+
   Lemma blind_ffw : ffw G bm m -> ffw G bm m'.
   Proof.
     intros (Hgn & (d & F) & FD).
     set (rl := ff_rl_of bm d).
     pose proof (Wff_regp _ _ (ff_W _ _ _ _ F)) as W0. fold rl in W0.
     pose proof (Wff_keep2 G m m' rl nb Hperm (Hld rl) g g (fun b H => H) W0) as W2.
-    apply (ffw_rebuild_n d g F (Ple_trans _ _ _ Hgn nb) Hs (grow_closed g m m' Hc U)).
+    apply (ffw_rebuild_n d g F (Ple_trans _ _ _ Hgn nb) Hs (grow_closed g m m' Hc U) wptr_g).
     - exact W2.
-    - exact (floor_data_keep2 G m m' rl nb Hperm (Hld rl) g W0 FD).
+    - exact (floor_data_keep2 G m m' rl nb Hperm (Hld rl) g W0 wptr_g FD).
     - intros ch x z Hr. apply ld. ffw_read_split Hr;
         first [ exact Mbm | exact (mp_sym _ _ (ff_S5 _ _ _ _ F)) | exact (rch _ _ _ _ _ Mbm (ff_Lo _ _ _ _ F)) ].
     - apply (ffw_surf_ok_kept G bm m m' d F). intros z ch _. exact (ld ch bm z Mbm).

@@ -44,6 +44,9 @@ From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorHeight FloorExec A
 From SM64.Proofs.WMotRRequiresA Require Import AnimData.
 From SM64.Proofs.WMotRRequiresA Require FfComplete FfBox.
 From SM64.Proofs.WMotRRequiresA Require Import SquishData TabDef.
+(* pool_data, floor_slot, area_cur (2026-12-25) *)
+From SM64.Proofs.WMotRRequiresA Require Import PoolData.
+From SM64.Generated Require surface_load object_list_processor.
 From SM64.Generated Require behavior_actions obj_behaviors math_util.
 Import ListNotations.
 
@@ -371,16 +374,25 @@ Record ffw_facts (m : mem) (d : ffw_wit) : Prop := mk_ffw_facts {
      (allocate_object's; nothing on Mario's path writes it) *)
   ff_HH : exists h, Mem.load Mfloat32 m (fw_bo d) (Ptrofs.unsigned (fw_oo d) + FFW_HH) = Some (Vsingle h)
             /\ (h = FFW_F100 \/ h = FFW_F160);
-  ff_HD : Mem.load Mfloat32 m (fw_bo d) (Ptrofs.unsigned (fw_oo d) + FFW_HD) = Some (Vsingle FFW_F0) }.
+  ff_HD : Mem.load Mfloat32 m (fw_bo d) (Ptrofs.unsigned (fw_oo d) + FFW_HD) = Some (Vsingle FFW_F0);
+  (* POOL_W's cells (2026-12-25, PoolData): Mario's state is gMarioStates[0];
+     m->floor, when a pointer, is a slot of the surface pool; m->area is
+     gCurrentArea.  FOUND (phantom forall): without them set_camera_mode(
+     m->area->camera), called by the standing cancel check and by
+     act_first_person, could write the floor Mario stands on *)
+  ff_Sbm : Genv.find_symbol G level_update._gMarioStates = Some bm;
+  ff_Slot : floor_slot G bm m;
+  ff_Acur : area_cur G bm m }.
 
-(* the facts about the listed surfaces: floor_data (AirMatch: every floor
+(* the facts about the listed surfaces (pool_data, PoolData: every listed
+   node and surface is a slot of its pool): floor_data (AirMatch: every floor
    height a hit reports is in the level data) and sq_data (SquishData,
    2026-12-25: every floor / ceiling hit lies in WMotR's own surfaces, and
    one off the object slabs has SURFACE_FLAG_DYNAMIC clear).
    REPAIRED (phantom forall): without sq_data update_mario_inputs' row
    ranged over memories with a made-up dynamic surface 0..150 under a
    ceiling, where the real code sets INPUT_SQUISHED. *)
-Definition world_data (m : mem) : Prop := floor_data G m /\ sq_data G m.
+Definition world_data (m : mem) : Prop := floor_data G m /\ sq_data G m /\ pool_data G m.
 
 Definition ffw (m : mem) : Prop :=
   Ple (Genv.genv_next G) (Mem.nextblock m)
@@ -390,7 +402,52 @@ Definition ffw (m : mem) : Prop :=
 Lemma ffw_floor : forall m, ffw m -> floor_data G m.
 Proof. intros m H. exact (proj1 (proj2 (proj2 H))). Qed.
 Lemma ffw_sq : forall m, ffw m -> sq_data G m.
-Proof. intros m H. exact (proj2 (proj2 (proj2 H))). Qed.
+Proof. intros m H. exact (proj1 (proj2 (proj2 (proj2 H)))). Qed.
+(* THE POOL CLAUSE (PoolData), read off the frame world *)
+Lemma ffw_pool : forall m, ffw m -> pool_w G bm m.
+Proof.
+  intros m (_ & (d & F) & (_ & _ & P)).
+  exact (conj P (conj (ff_Slot _ _ F) (ff_Acur _ _ F))).
+Qed.
+
+(* the pointer globals pool_w reads *)
+Definition wptr_ids : list ident :=
+  [surface_load._sSurfacePool; surface_load._sSurfaceNodePool; level_update._gCurrentArea].
+Definition wptr_kept (m m' : mem) : Prop :=
+  forall id b, In id wptr_ids -> Genv.find_symbol G id = Some b -> Mem.load Mint32 m' b 0 = Mem.load Mint32 m b 0.
+(* m->floor after is no pointer or a slot of the pool (before) *)
+Definition slot_next (m m' : mem) : Prop :=
+  forall bs P so sb s, Genv.find_symbol G surface_load._sSurfacePool = Some bs ->
+    Mem.load Mint32 m bs 0 = Some (Vptr P so) ->
+    Mem.load Mint32 m' bm FFW_FLOOR = Some (Vptr sb s) -> sb = P /\ slot_of so SURFS 48 s.
+
+Lemma pool_wptr : forall id, In id pool_ids -> In id wptr_ids.
+Proof. intros id [<- | [<- | []]]; unfold wptr_ids; cbn [In]; auto. Qed.
+
+Lemma floor_slot_next : forall m m', wptr_kept m m' -> slot_next m m' -> floor_slot G bm m'.
+Proof.
+  intros m m' K S bs P so sb s Hs Lp Lf.
+  rewrite (K _ bs (or_introl eq_refl) Hs) in Lp. exact (S bs P so sb s Hs Lp Lf).
+Qed.
+Lemma area_cur_next : forall m m', wptr_kept m m' ->
+  Mem.load Mint32 m' bm FFW_AREA = Mem.load Mint32 m bm FFW_AREA -> area_cur G bm m -> area_cur G bm m'.
+Proof.
+  intros m m' K A. apply area_cur_keep; [| exact A].
+  intros b Hs. exact (K _ b (or_intror (or_intror (or_introl eq_refl))) Hs).
+Qed.
+Lemma slot_next_kept : forall m m', floor_slot G bm m ->
+  Mem.load Mint32 m' bm FFW_FLOOR = Mem.load Mint32 m bm FFW_FLOOR -> slot_next m m'.
+Proof. intros m m' S E bs P so sb s Hs Lp Lf. rewrite E in Lf. exact (S bs P so sb s Hs Lp Lf). Qed.
+(* ... find_floor's result: a listed surface *)
+Lemma slot_next_listed : forall m m', pool_data G m ->
+  (forall sb s, Mem.load Mint32 m' bm FFW_FLOOR = Some (Vptr sb s) ->
+     (exists hd, part_head G m hd /\ on_list m hd (Vptr sb s))) -> slot_next m m'.
+Proof.
+  intros m m' (P0 & no & so0 & _ & (b1 & S1 & L1) & _ & _ & _ & W) HF bs P so sb s Hs Lp Lf.
+  destruct (HF sb s Lf) as (hd & Hh & OL).
+  rewrite Hs in S1. injection S1 as <-. rewrite L1 in Lp. injection Lp as <- <-.
+  destruct (pool_surf_in _ _ _ _ _ _ (W hd Hh) OL) as (os & E & S). injection E as -> ->. exact (conj eq_refl S).
+Qed.
 
 (* ---- the regions, of a witness record ---- *)
 
@@ -607,7 +664,8 @@ Definition ffw_kept_s (d : ffw_wit) (m m' : mem) : Prop :=
 Definition ffw_surf_ok (d : ffw_wit) (m m' : mem) : Prop :=
   (exists fl', Mem.load Mint32 m' bm FFW_FLOOR = Some fl' /\ wfl m (ff_rl_of bm d) fl')
   /\ (forall sb so,
-        Mem.load Mint32 m' bm FFW_FLOOR = Some (Vptr sb so) -> Ple (Genv.genv_next G) sb).
+        Mem.load Mint32 m' bm FFW_FLOOR = Some (Vptr sb so) -> Ple (Genv.genv_next G) sb)
+  /\ slot_next m m'.
 
 Lemma wblk_mono : forall m m' rl v n, Ple (Mem.nextblock m) (Mem.nextblock m') ->
   wblk m rl v n -> wblk m' rl v n.
@@ -626,12 +684,13 @@ Lemma ffw_surf_ok_kept : forall m m' d, ffw_facts m d ->
   (forall z ch, In (z, ch) ffw_surf_cells -> Mem.load ch m' bm z = Mem.load ch m bm z) ->
   ffw_surf_ok d m m'.
 Proof.
-  intros m m' d F K. split.
+  intros m m' d F K. split; [| split].
   - exists (fw_fl d). split; [| exact (ff_Wf _ _ F)].
     rewrite K by (unfold ffw_surf_cells; cbn [In]; auto). exact (ff_Lf _ _ F).
   - intros sb so Hl. rewrite K in Hl.
     + exact ((ff_Spl _ _ F) sb so Hl).
     + unfold ffw_surf_cells. cbn [In]. auto.
+  - apply (slot_next_kept m m' (ff_Slot _ _ F)). apply K. unfold ffw_surf_cells. cbn [In]. auto.
 Qed.
 
 (* THE REBUILD: ffw holds at m' when m' keeps the read set, the world facts
@@ -652,13 +711,13 @@ Theorem ffw_rebuild_hh : forall m m' d gp',
   ffw_facts m d ->
   Ple (Genv.genv_next G) (Mem.nextblock m') ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
-  (forall b, fw_gp d b <> None -> gp' b <> None) -> closed_by gp' m' ->
+  (forall b, fw_gp d b <> None -> gp' b <> None) -> closed_by gp' m' -> wptr_kept m m' ->
   Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> world_data m' ->
   (forall ch b z, ffw_read d ch b z -> ~ ffw_hh_cell d ch b z -> Mem.load ch m' b z = Mem.load ch m b z) ->
   ffw_hh m' (fw_bo d) (fw_oo d) -> ffw_surf_ok d m m' ->
   ffw m'.
 Proof.
-  intros m m' d gp' F Hgn Hnb Hinc HC' W' FD' K HH' ((fl' & Lf' & Wf') & SP').
+  intros m m' d gp' F Hgn Hnb Hinc HC' WK W' FD' K HH' ((fl' & Lf' & Wf') & SP' & SN').
   assert (KM : forall z ch, In (z, ch) ffw_bm_cells -> Mem.load ch m' bm z = Mem.load ch m bm z).
   { intros z ch H; apply K; [left; split; [reflexivity | exact H] |].
     intros (E & _). exact (ff_D1 _ _ F (eq_sym E)). }
@@ -670,8 +729,10 @@ Proof.
      the closer below does not depend on the field order *)
   pose proof F as F0. destruct F0.
   unfold ffw_hh in HH'.
+  pose proof (floor_slot_next m m' WK SN') as SL'.
+  pose proof (area_cur_next m m' WK (KM FFW_AREA Mint32 ltac:(unfold ffw_bm_cells; cbn [In]; auto 10)) (ff_Acur _ _ F)) as AC'.
   eapply mk_ffw_facts; ffw_simpl;
-    first [ assumption | exact HC' | exact W' | exact Lf' | exact SP'
+    first [ assumption | exact HC' | exact W' | exact Lf' | exact SP' | exact SL' | exact AC'
           | exact (wfl_mono _ _ _ _ Hnb Wf')
           | apply (wblk_mono _ _ _ _ _ Hnb); assumption
           | apply Hinc; assumption
@@ -705,7 +766,7 @@ Theorem ffw_rebuild_ch : forall m m' d gp',
   ffw_facts m d ->
   Ple (Genv.genv_next G) (Mem.nextblock m') ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
-  (forall b, fw_gp d b <> None -> gp' b <> None) -> closed_by gp' m' ->
+  (forall b, fw_gp d b <> None -> gp' b <> None) -> closed_by gp' m' -> wptr_kept m m' ->
   Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> world_data m' ->
   (forall z ch, In (z, ch) ffw_bm_cells -> Mem.load ch m' bm z = Mem.load ch m bm z) ->
   Mem.load Mint32 m' (fw_ab d) 8 = Mem.load Mint32 m (fw_ab d) 8 ->
@@ -721,15 +782,17 @@ Theorem ffw_rebuild_ch : forall m m' d gp',
   ffw_hh m' (fw_bo d) (fw_oo d) -> ffw_surf_ok d m m' ->
   ffw m'.
 Proof.
-  intros m m' d gp' F Hgn Hnb Hinc HC' W' FD' KM Kab Kth Khd KC HH' ((fl' & Lf' & Wf') & SP').
+  intros m m' d gp' F Hgn Hnb Hinc HC' WK W' FD' KM Kab Kth Khd KC HH' ((fl' & Lf' & Wf') & SP' & SN').
   split; [exact Hgn |]. split; [| exact FD'].
   exists (mk_ffw_wit gp' (fw_bfi d) (fw_bmiss d) (fw_bcalls d) (fw_bsin d) (fw_ab d) (fw_biom d)
             (fw_bmq d) (fw_brm d) (fw_blk d) (fw_bpc d) (fw_bsr d) (fw_bsrc d) (fw_bsms d) (fw_bbs d)
             (fw_bfa d) (fw_bo d) (fw_oo d) (fw_bt d) (fw_ot d) fl' (fw_ar d) (fw_inp d) (fw_ctl d)).
   pose proof F as F0. destruct F0.
   unfold ffw_hh in HH'.
+  pose proof (floor_slot_next m m' WK SN') as SL'.
+  pose proof (area_cur_next m m' WK (KM FFW_AREA Mint32 ltac:(unfold ffw_bm_cells; cbn [In]; auto 10)) (ff_Acur _ _ F)) as AC'.
   eapply mk_ffw_facts; ffw_simpl;
-    first [ assumption | exact HC' | exact W' | exact Lf' | exact SP'
+    first [ assumption | exact HC' | exact W' | exact Lf' | exact SP' | exact SL' | exact AC'
           | exact (wfl_mono _ _ _ _ Hnb Wf')
           | apply (wblk_mono _ _ _ _ _ Hnb); assumption
           | apply Hinc; assumption
@@ -749,16 +812,43 @@ Theorem ffw_rebuild : forall m m' d gp',
   ffw_facts m d ->
   Ple (Genv.genv_next G) (Mem.nextblock m') ->
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
-  (forall b, fw_gp d b <> None -> gp' b <> None) -> closed_by gp' m' ->
+  (forall b, fw_gp d b <> None -> gp' b <> None) -> closed_by gp' m' -> wptr_kept m m' ->
   Wff G m' gp' SZ_SURFACE (ff_rl_of bm d) -> world_data m' ->
   ffw_kept d m m' -> ffw_surf_ok d m m' ->
   ffw m'.
 Proof.
-  intros m m' d gp' F Hgn Hnb Hinc HC' W' FD' K S.
-  apply (ffw_rebuild_hh m m' d gp' F Hgn Hnb Hinc HC' W' FD'); [| | exact S].
+  intros m m' d gp' F Hgn Hnb Hinc HC' WK W' FD' K S.
+  apply (ffw_rebuild_hh m m' d gp' F Hgn Hnb Hinc HC' WK W' FD'); [| | exact S].
   - intros ch b z H _. exact (K ch b z H).
   - destruct (ff_HH _ _ F) as (h & Lh & Eh). exists h. split; [| exact Eh].
     rewrite K; [exact Lh |]. right; right; right; right; left; auto.
+Qed.
+
+(* the pointer globals pool_w reads are off every region *)
+Lemma wptr_regs : forallb (fun id => forallb (fun x => negb (Pos.eqb id x))
+  (level_update._gMarioStates :: object_list_processor._gObjectPool :: ffw_reg_ids)) wptr_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma wptr_off : forall m d id b, ffw_facts m d -> In id wptr_ids -> Genv.find_symbol G id = Some b ->
+  ~ rblk (ff_rl_of bm d) b.
+Proof.
+  intros m d id b F Hin Hs R.
+  pose proof (proj1 (forallb_forall _ _) wptr_regs id Hin) as X. cbv beta in X.
+  assert (N : forall x, In x (level_update._gMarioStates :: object_list_processor._gObjectPool :: ffw_reg_ids) ->
+            Genv.find_symbol G x <> Some b).
+  { intros x Ix Sx. pose proof (proj1 (forallb_forall _ _) X x Ix) as Y.
+    rewrite (Genv.genv_vars_inj _ _ _ Sx Hs), Pos.eqb_refl in Y. discriminate Y. }
+  destruct (ffw_rl_cases m d b F R) as [-> | [-> | [-> | (x & Ix & Sx)]]].
+  - exact (N _ (or_introl eq_refl) (ff_Sbm _ _ F)).
+  - exact (N _ (or_intror (or_introl eq_refl)) (ff_Spool _ _ F)).
+  - pose proof (ff_Dbt _ _ F) as D. pose proof (Genv.genv_symb_range _ _ Hs) as L. unfold Plt, Ple in *. lia.
+  - exact (N x (or_intror (or_intror Ix)) Sx).
+Qed.
+Lemma wptr_keep_rl : forall m m' d, ffw_facts m d -> Ple (Genv.genv_next G) (Mem.nextblock m) ->
+  keepR (ff_rl_of bm d) m m' -> wptr_kept m m'.
+Proof.
+  intros m m' d F Hgn K id b Hin Hs.
+  apply K; [exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hs) Hgn) |].
+  exact (roff_nblk _ _ _ _ (wptr_off m d id b F Hin Hs)).
 Qed.
 
 (* ---- transfer: a memory that differs from m only inside Mario's object ---- *)
@@ -867,10 +957,11 @@ Proof using Hnb Hperm Hld.
     exact (dp_lists_keepR G m m' rl Hld (fun bp Hs => Hp _ bp (or_introl eq_refl) Hs) W3 WS Wdp).
 Qed.
 
-Lemma floor_data_keep2 : forall gp, Wff G m gp SZ_SURFACE rl ->
+Lemma floor_data_keep2 : forall gp, Wff G m gp SZ_SURFACE rl -> wptr_kept m m' ->
   world_data m -> world_data m'.
 Proof using Hnb Hperm Hld.
-  intros gp W (FD & SQ). split; [| exact (sq_data_keep2 G m m' rl gp Hld W SQ)].
+  intros gp W WK (FD & SQ & PD). split; [| split; [exact (sq_data_keep2 G m m' rl gp Hld W SQ)
+    | exact (pool_data_keep2 G m m' rl gp SZ_SURFACE Hld W (fun id b Hi Hs => WK id b (pool_wptr id Hi) Hs) PD)]].
   intros h (hd & s & xv & zv & Hh & Hol & Hhit).
   pose proof (Wff_surf _ _ _ _ _ W) as WS. destruct W as (W1 & W2 & W3 & _).
   assert (Hp : forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp ->
@@ -918,11 +1009,11 @@ Proof using Hnb Hperm Hld.
 Qed.
 
 Lemma floor_data_keep : forall gp rl o0, In (bo0, o0, None) (rregs rl) -> Wff G m gp SZ_SURFACE rl ->
-  world_data m -> world_data m'.
+  wptr_kept m m' -> world_data m -> world_data m'.
 Proof using Hnb Hperm Hld.
-  intros gp rl o0 Ho W FD.
+  intros gp rl o0 Ho W WK FD.
   exact (floor_data_keep2 m m' rl ltac:(rewrite Hnb; apply Ple_refl) (fun b ofs k p _ => Hperm b ofs k p)
-           (keep_R rl o0 Ho) gp W FD).
+           (keep_R rl o0 Ho) gp W WK FD).
 Qed.
 
 Lemma wblk_keep : forall rl v n, wblk m rl v n -> wblk m' rl v n.
@@ -943,13 +1034,15 @@ Proof.
     destruct (fw_gp d bo0) as [[b' dl]|] eqn:G0; [| congruence].
     destruct (closed_flat _ _ _ _ _ (ff_HC _ _ F) G0) as (-> & ->). reflexivity. }
   pose proof (Hab _ (ff_S5 _ _ F)) as Hab0.
+  pose proof (wptr_keep_rl m m' d F Hgn (keep_R _ _ Ho)) as WK.
   apply (ffw_rebuild m m' d (fw_gp d) F).
   - rewrite Hnb. exact Hgn.
   - rewrite Hnb. apply Ple_refl.
   - exact (fun b H => H).
   - exact (HC' _ (ff_HC _ _ F) Gbo).
+  - exact WK.
   - exact (Wff_keep _ _ _ Ho (ff_W _ _ F)).
-  - exact (floor_data_keep _ _ _ Ho (ff_W _ _ F) FD).
+  - exact (floor_data_keep _ _ _ Ho (ff_W _ _ F) WK FD).
   - intros ch b z [(-> & _) | [(-> & -> & ->) | [(-> & -> & i & Hi & ->) | [(-> & -> & ->) | [(-> & -> & ->) | (-> & -> & ->)]]]]].
     + apply Hld. congruence.
     + apply Hld. exact Hab0.
@@ -973,9 +1066,10 @@ Theorem ffw_rebuild_off : forall m m' d gp',
   ffw m'.
 Proof.
   intros m m' d gp' Hgn F FD Hnb Hperm Hld Hinc HC' K S.
-  apply (ffw_rebuild m m' d gp' F (Ple_trans _ _ _ Hgn Hnb) Hnb Hinc HC'); [| | exact K | exact S].
+  pose proof (wptr_keep_rl m m' d F Hgn Hld) as WK.
+  apply (ffw_rebuild m m' d gp' F (Ple_trans _ _ _ Hgn Hnb) Hnb Hinc HC' WK); [| | exact K | exact S].
   - exact (Wff_keep2 m m' _ Hnb Hperm Hld _ _ Hinc (ff_W _ _ F)).
-  - exact (floor_data_keep2 m m' _ Hnb Hperm Hld _ (ff_W _ _ F) FD).
+  - exact (floor_data_keep2 m m' _ Hnb Hperm Hld _ (ff_W _ _ F) WK FD).
 Qed.
 
 (* ... and the surface cells kept too *)
@@ -1017,10 +1111,11 @@ Ltac ffw_unpack EX :=
   let Wc := fresh "Wc" in let Co := fresh "Co" in let LPC := fresh "LPC" in let LBS := fresh "LBS" in let LTM := fresh "LTM" in
   let Spl := fresh "Spl" in let Spool := fresh "Spool" in let Sar := fresh "Sar" in let Dbt := fresh "Dbt" in
   let Sctl := fresh "Sctl" in let Cd := fresh "Cd" in let HHt := fresh "HHt" in let HDo := fresh "HDo" in
+  let SbmW := fresh "SbmW" in let SlotW := fresh "SlotW" in let AcurW := fresh "AcurW" in
   pose proof FWF as [HC HS HM S1 S2 S3 S4 S5 S6 S7 S8 SL SP SR
                      SRC SMS SBS SFA Lo Soo La Lb Sot D1 D2 D3 D4 W
                      Lf Wf Lar War Li Ai Lc Wc Co LPC LBS LTM
-                     Spl Spool Sar Dbt Sctl Cd HHt HDo];
+                     Spl Spool Sar Dbt Sctl Cd HHt HDo SbmW SlotW AcurW];
   ffw_simpl_in HC; ffw_simpl_in HS; ffw_simpl_in HM; ffw_simpl_in S1; ffw_simpl_in S2; ffw_simpl_in S3; ffw_simpl_in S4; ffw_simpl_in S5;
   ffw_simpl_in S6; ffw_simpl_in S7; ffw_simpl_in S8; ffw_simpl_in SL; ffw_simpl_in SP; ffw_simpl_in SR; ffw_simpl_in SRC; ffw_simpl_in SMS;
   ffw_simpl_in SBS; ffw_simpl_in SFA; ffw_simpl_in Lo; ffw_simpl_in Soo; ffw_simpl_in La; ffw_simpl_in Lb; ffw_simpl_in Sot; ffw_simpl_in D1;

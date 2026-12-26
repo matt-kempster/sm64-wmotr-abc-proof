@@ -18,7 +18,7 @@ From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec RegRange FfWorld.
 From SM64.Proofs.WMotRRequiresA Require Import AnimData.
 From SM64.Proofs.WMotRRequiresA Require HoleX AnimWorld AnimKeep.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.PoolData Unwired.PoolFrame.
+From SM64.Proofs.WMotRRequiresA Require Import PoolData PoolFrame.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 Import ListNotations.
 Local Open Scope Z_scope.

@@ -15,7 +15,7 @@ From SM64.Generated Require camera level_update.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Generic.PermWalk.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec RegRange FfWorld.
 From SM64.Proofs.WMotRRequiresA Require CamFootSound.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.PoolData Unwired.PoolFrame Unwired.ScmFoot.
+From SM64.Proofs.WMotRRequiresA Require Import PoolData PoolFrame ScmFoot.
 From SM64.Proofs Require FpuFloor.
 Import ListNotations.
 Local Open Scope Z_scope.
