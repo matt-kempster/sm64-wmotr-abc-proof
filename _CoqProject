@@ -552,6 +552,7 @@ proofs/WMotRRequiresA/Unwired/LidStart.v
 proofs/WMotRRequiresA/Unwired/HoldMoreStart.v
 proofs/WMotRRequiresA/Unwired/WallStay.v
 proofs/WMotRRequiresA/Unwired/SpawnStay.v
+proofs/WMotRRequiresA/Unwired/StepCalls.v
 proofs/WMotRRequiresA/Unwired/LidStep.v
 proofs/WMotRRequiresA/Unwired/LidMove.v
 proofs/WMotRRequiresA/Unwired/LidReal.v
