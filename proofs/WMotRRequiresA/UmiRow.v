@@ -112,6 +112,7 @@ Hypothesis LD : forall ch b z, Plt b (Mem.nextblock m) -> ~ chg b ->
 Hypothesis CLK : forall gp, closed_by gp m -> syms_mapped ge gp -> gp bm <> None ->
   exists gp', (forall b, gp b <> None -> gp' b <> None) /\ closed_by gp' m' /\ syms_mapped ge gp'.
 Hypothesis FLn : exists f, Mem.load Mint32 m' bm 104 = Some f /\ (f = Vint Int.zero \/ surf f).
+Hypothesis SLn : slot_next ge bm m m'.
 Hypothesis CLn : forall sb so, Mem.load Mint32 m' bm 100 = Some (Vptr sb so) -> ~ wreg rl sb.
 Hypothesis INn : exists i, Mem.load Mint16unsigned m' bm 2 = Some (Vint i) /\ Int.and i (Int.repr 2178) = Int.zero.
 Hypothesis HAU : aud_w ge m'.
@@ -179,9 +180,12 @@ Proof.
   destruct (CLK _ (ff_HC _ _ _ _ F) (ff_HS _ _ _ _ F) (ff_HM _ _ _ _ F)) as (gp' & Hinc & HC' & HS').
   pose proof (Wff_keep2 ge m m' (rl ++ xgl) NB Hperm Hld _ gp' Hinc W1) as W2.
   destruct INn as (i & Li & Ai). destruct FLn as (f & Lf & Cf).
-  apply (ffw_rebuild_in ge bm m m' d gp' i F (Ple_trans _ _ _ Hgn NB) NB Hinc HC').
+  assert (WK : wptr_kept ge m m').
+  { intros id b Hin Hs. unfold wptr_ids in Hin. cbn [In] in Hin.
+    repeat (destruct Hin as [<- | Hin]; [refine (KS _ _ _ _ Hs _ _ _ _); vm_compute; reflexivity |]). destruct Hin. }
+  apply (ffw_rebuild_in ge bm m m' d gp' i F (Ple_trans _ _ _ Hgn NB) NB Hinc HC' WK).
   - exact (AnimWorld.Wff_app_l ge m' gp' SZ_SURFACE rl xgl (HoleX.xgl_hd lp UG) W2).
-  - exact (floor_data_keep2 ge m m' (rl ++ xgl) NB Hperm Hld _ W1 FD).
+  - exact (floor_data_keep2 ge m m' (rl ++ xgl) NB Hperm Hld _ W1 WK FD).
   - intros z ch Hin N2. apply KM. unfold ffw_bm_cells in Hin. cbn [In] in Hin.
     repeat (destruct Hin as [E | Hin]; [injection E as <- <-; first [reflexivity | exfalso; exact (N2 eq_refl)] |]).
     destruct Hin.
@@ -189,11 +193,12 @@ Proof.
   - exact KO.
   - exact Li.
   - exact Ai.
-  - split.
+  - split; [| split].
     + exists f. split; [exact Lf |]. destruct Cf as [-> | (b & o & -> & V & R & N & _)]; [right; reflexivity | left].
       exists b, o. split; [reflexivity |]. split; [exact V |]. split; [unfold SZ_SURFACE; lia |]. exact (conj R N).
     + intros sb so Hl. change FFW_FLOOR with 104 in Hl. rewrite Lf in Hl. injection Hl as ->.
       destruct Cf as [E | (b & o & E & _ & _ & _ & P & _)]; [discriminate E |]. injection E as <- _. exact P.
+    + exact SLn.
 Qed.
 
 Lemma ux_coll_obj : forall co, coll_obj_ok m (Vptr bo co) -> coll_obj_ok m' (Vptr bo co).
@@ -603,12 +608,21 @@ Proof.
     injection E as <- _. exact (wreg_off _ _ _ _ Nb). }
   assert (INn : exists i, Mem.load Mint16unsigned m' bm 2 = Some (Vint i) /\ Int.and i (Int.repr 2178) = Int.zero)
     by (exists inp; split; [exact Li | exact (ib_and _ _ _ _ IA eq_refl Li)]).
-  assert (FD1 : AirMatch.floor_data ge m1).
-  { assert (KR1 : keepR (ff_rl_of bm d) m m1)
-      by (intros ch b z _ N; apply H1; intros E; exfalso; exact (NRm b _ _ N E)).
-    refine (proj1 (_ : world_data ge m1)). apply (floor_data_keep2 ge m m1 (ff_rl_of bm d)) with (gp := fw_gp d);
+  assert (KR1 : keepR (ff_rl_of bm d) m m1)
+    by (intros ch b z _ N; apply H1; intros E; exfalso; exact (NRm b _ _ N E)).
+  pose proof (wptr_keep_rl ge bm m m1 d F Hgn KR1) as WK1.
+  assert (WD1 : world_data ge m1).
+  { apply (floor_data_keep2 ge m m1 (ff_rl_of bm d)) with (gp := fw_gp d);
       [rewrite N1; apply Ple_refl | intros b o k p _ H; apply P1; exact H | exact KR1 | exact (ff_W _ _ _ _ F)
-      | exact (wptr_keep_rl ge bm m m1 d F Hgn KR1) | exact FD]. }
+      | exact WK1 | exact FD]. }
+  pose proof (proj1 WD1) as FD1.
+  (* the new floor, a listed surface of m1, is a pool slot *)
+  assert (SLn : slot_next ge bm m m').
+  { intros bs P0 so sb s Hs Lp Lf9. change FFW_FLOOR with 104 in Lf9.
+    rewrite <- (WK1 _ bs (or_introl eq_refl) Hs) in Lp.
+    refine (slot_next_listed ge bm m1 m' (proj2 (proj2 WD1)) _ bs P0 so sb s Hs Lp Lf9).
+    intros sb9 s9 L9. change FFW_FLOOR with 104 in L9. rewrite H3m in L9 by (split; reflexivity).
+    rewrite Lf in L9. injection L9 as ->. destruct Hfl as [E | HL9]; [discriminate E | exact HL9]. }
   destruct (budget_rng c Hb) as (Ry & Rg).
   assert (Y : yrng y) by (destruct Yk as [-> | ->]; auto).
   destruct (refresh_num ge m1 y hf FD1 Y HP) as (Rh & FRO & SLK).
@@ -620,7 +634,7 @@ Proof.
   2: { intros HCS. split; [exact (ux_slots lp bm Hbm m m' d Hgn F LD HCS) |].
        intros y9 fh9 L1 L2. change OFS_POSY with 64 in L1. change OFS_FLOORH with 112 in L2.
        rewrite Ly' in L1. rewrite Lh' in L2. injection L1 as <-. injection L2 as <-. exact SLK. }
-  split; [exact (ux_fworld lp bm Hbm m m' d Hgn F FD NB PM LD CLK FLn CLn INn HAU HWW Hw) |].
+  split; [exact (ux_fworld lp bm Hbm m m' d Hgn F FD NB PM LD CLK FLn SLn CLn INn HAU HWW Hw) |].
   split.
   - (* the height cells: S_refresh, or S_oob *)
     destruct Hc as (L1 & L2 & L3 & L4 & L5 & L6 & bo & oo & L7 & L8).

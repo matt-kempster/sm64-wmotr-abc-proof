@@ -438,6 +438,18 @@ Qed.
 Lemma slot_next_kept : forall m m', floor_slot G bm m ->
   Mem.load Mint32 m' bm FFW_FLOOR = Mem.load Mint32 m bm FFW_FLOOR -> slot_next m m'.
 Proof. intros m m' S E bs P so sb s Hs Lp Lf. rewrite E in Lf. exact (S bs P so sb s Hs Lp Lf). Qed.
+(* a surface FloorExec.known_surf names is a slot *)
+Lemma known_slot : forall m bs P so sb s, Genv.find_symbol G level_update._gMarioStates = Some bm ->
+  pool_data G m -> floor_slot G bm m ->
+  Genv.find_symbol G surface_load._sSurfacePool = Some bs -> Mem.load Mint32 m bs 0 = Some (Vptr P so) ->
+  known_surf G m sb s -> sb = P /\ slot_of so SURFS 48 s.
+Proof.
+  intros m bs P so sb s Hbm (P0 & no & so0 & _ & (b1 & S1 & L1) & _ & _ & _ & W) SL Hs Lp
+    [(hd & Hh & OL) | (bm' & Hbm' & Lf)].
+  - rewrite Hs in S1. injection S1 as <-. rewrite L1 in Lp. injection Lp as <- <-.
+    destruct (pool_surf_in _ _ _ _ _ _ (W hd Hh) OL) as (os & E & S). injection E as -> ->. exact (conj eq_refl S).
+  - rewrite Hbm in Hbm'. injection Hbm' as <-. exact (SL bs P so sb s Hs Lp Lf).
+Qed.
 (* ... find_floor's result: a listed surface *)
 Lemma slot_next_listed : forall m m', pool_data G m ->
   (forall sb s, Mem.load Mint32 m' bm FFW_FLOOR = Some (Vptr sb s) ->

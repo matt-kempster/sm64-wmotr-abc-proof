@@ -25,7 +25,7 @@
 From Coq Require Import ZArith List Lia.
 From compcert Require Import Coqlib Errors Maps AST Integers Floats Values Memory Events
   Globalenvs Ctypes Cop Clight ClightBigstep.
-From SM64.Generated Require surface_collision.
+From SM64.Generated Require surface_collision level_update.
 From SM64.Proofs Require Import Interp.SymExec2 WMotRRequiresA.FloorList
   WMotRRequiresA.FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld.
@@ -151,10 +151,17 @@ Definition w_cells : list (ident * Z) :=
    caller needs to keep a stored surface pointer (m->floor, m->wall) a
    WMotR surface after the call; the block is dynamic (a surface-pool
    block, past every global), which keeps it off any changed global *)
+(* ... and WHICH surface it is: one on a list of m0 (what find_floor and the
+   wall search return), or the floor Mario's state already held.  With
+   PoolData.pool_data / floor_slot this makes it a slot of the surface pool *)
+Definition known_surf (ge : genv) (m0 : mem) (b : block) (o : ptrofs) : Prop :=
+  (exists hd, part_head ge m0 hd /\ on_list m0 hd (Vptr b o))
+  \/ (exists bm, Genv.find_symbol ge level_update._gMarioStates = Some bm
+        /\ Mem.load Mint32 m0 bm 104 = Some (Vptr b o)).
 Definition surf_on (ge : genv) (m0 : mem) (vs : list (option val)) : Prop :=
   match vs with
   | Some v :: rl => exists b o, v = Vptr b o /\ styp m0 b o /\ roff rl b (Ptrofs.unsigned o) SURFB
-                      /\ Ple (Genv.genv_next ge) b
+                      /\ Ple (Genv.genv_next ge) b /\ known_surf ge m0 b o
   | _ => False
   end.
 
@@ -583,6 +590,10 @@ Proof.
   { intros bs os ->. destruct Hfl as [Hn | (hd & PH & OL)]; [discriminate |].
     pose proof (part_head_to_m0 E m g MMh hd HW PH) as PH0.
     exact (proj2 (WNS hd PH0) bs os (on_list_to_m0 E m g MMh hd _ (WL hd PH0) OL)). }
+  assert (FKn : forall bs os, fl = Vptr bs os -> known_surf ge m0 bs os).
+  { intros bs os ->. destruct Hfl as [Hn | (hd & PH & OL)]; [discriminate |].
+    pose proof (part_head_to_m0 E m g MMh hd HW PH) as PH0.
+    left. exists hd. exact (conj PH0 (on_list_to_m0 E m g MMh hd _ (WL hd PH0) OL)). }
   assert (Ofl : val_old gp fl) by (destruct FLc as [-> | (bs & os & -> & Hb & _ & _ & G)]; cbn; auto).
   assert (LRfl : Val.load_result Mint32 fl = fl)
     by (destruct FLc as [-> | (bs & os & -> & _)]; reflexivity).
@@ -854,7 +865,7 @@ Proof.
         assert (WA : map (den E6) (wargs R0) = vs)
           by exact (wargs_den ge m0 E E6 R0 (proj1 RX) (proj1 (proj2 RX))).
         cbn [surf_on]. rewrite WA. exists bs, os. split; [reflexivity |].
-        split; [exact (FTy bs os Efl) |]. split; [exact (roff_sub _ _ _ _ _ _ NRbs (Z.le_refl _) (Zplus_le_compat_l _ _ _ Wsz48)) | exact (FPle bs os Efl)]. }
+        split; [exact (FTy bs os Efl) |]. split; [exact (roff_sub _ _ _ _ _ _ NRbs (Z.le_refl _) (Zplus_le_compat_l _ _ _ Wsz48)) | exact (conj (FPle bs os Efl) (FKn bs os Efl))]. }
     (* the box: both s16 casts passed find_floor's bounds tests *)
     assert (KX : forall gq a v, MM E6 m5 gq -> g_nx gq = g_nx gS ->
               den E a = Some v /\ sok nbase (g_nx g) a -> FfBox.s16box v ->
