@@ -54,6 +54,17 @@ Proof.
     eapply ol_next; [ cbn [Mem.loadv]; exact E2 | exact (IH _ _ _ Ew Ho) ].
 Qed.
 
+Lemma zs_inv : forall a x, zs a = Some x -> a = Some (Vint (Int.repr x)) /\ -2147483648 <= x <= 2147483647.
+Proof. intros [[]|] x H; try discriminate H. injection H as <-. rewrite Int.repr_signed. split; [ reflexivity | apply Int.signed_range ]. Qed.
+Lemma zu_inv : forall a x, zu a = Some x -> a = Some (Vint (Int.repr x)) /\ 0 <= x <= 4294967295.
+Proof. intros [[]|] x H; try discriminate H. injection H as <-. rewrite Int.repr_unsigned. split; [ reflexivity | apply Int.unsigned_range_2 ]. Qed.
+Lemma fs_inv : forall a x, fs a = Some x -> a = Some (Vsingle x).
+Proof. intros [[]|] x H; try discriminate H. injection H as <-. reflexivity. Qed.
+Lemma zs_of : forall x, -2147483648 <= x <= 2147483647 -> zs (Some (Vint (Int.repr x))) = Some x.
+Proof. intros x H. cbn. rewrite Int.signed_repr by num. reflexivity. Qed.
+Lemma zu_of : forall x, 0 <= x <= 4294967295 -> zu (Some (Vint (Int.repr x))) = Some x.
+Proof. intros x H. cbn. rewrite Int.unsigned_repr by num. reflexivity. Qed.
+
 Section REAL.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -106,7 +117,7 @@ Lemma sne : forall x y b c, Genv.find_symbol G x = Some b -> Genv.find_symbol G 
 Proof. exact (sym_ne lp). Qed.
 
 Lemma k0r : 0 <= k0 < NSLOT.
-Proof. exact (ring_rng lp pool la m0 rs 4 k0 (e_rings E) ltac:(unfold NLIST; lia) (e_in E)). Qed.
+Proof. exact (ring_rng pool la m0 rs 4 k0 (e_rings E) ltac:(unfold NLIST; lia) (e_in E)). Qed.
 
 (* a global off WB *)
 Definition offid (id : ident) : bool := negb (existsb (Pos.eqb id) (BQ ++ BV ++ [object_list_processor._gObjectPool; level_update._gMarioStates])).
@@ -172,23 +183,25 @@ Proof.
   { intros z. unfold ld32. rewrite !CM.load_eq. apply k_ld; [ exact (gv _ _ Hl) | intros x _; exact (wb_gl _ _ x Hl ltac:(vm_compute; reflexivity)) ]. }
   rewrite Kl. destruct (ld32 m0 la (Z.of_nat i * NODESZ + O_NEXT)); [ | reflexivity ].
   apply BhvKeep.ring_from_link; [ | exact Kl ]. intros k Hk. unfold ld32.
-  split; apply (k_sl Mint32 k _ Hk); try (vm_compute; discriminate); right; unfold O_PREV, O_NEXT, ownb; cbn [size_chunk]; intros; lia.
+  split.
+  - apply (k_sl Mint32 k O_PREV Hk); [ discriminate | discriminate | right; unfold O_PREV, ownb; cbn [size_chunk]; intros; lia ].
+  - apply (k_sl Mint32 k O_NEXT Hk); [ discriminate | discriminate | right; unfold O_NEXT, ownb; cbn [size_chunk]; intros; lia ].
 Qed.
 Lemma k_runs : forall j id, 0 <= j < NSLOT -> runs G pool m j id = runs G pool m0 j id.
 Proof.
   intros j id Hj. unfold runs, ld32.
-  rewrite (k_sl Mint32 j O_CMD Hj); [ reflexivity | vm_compute; discriminate | vm_compute; discriminate | right; unfold O_CMD, ownb; cbn [size_chunk]; intros; lia ].
+  rewrite (k_sl Mint32 j O_CMD Hj); [ reflexivity | discriminate | discriminate | right; unfold O_CMD, ownb; cbn [size_chunk]; intros; lia ].
 Qed.
 Lemma k_rr : forall i id, (i < NLIST)%nat -> ring_runs G m pool la i id = ring_runs G m0 pool la i id.
 Proof.
   intros i id Hi. unfold ring_runs. rewrite k_ring, (ObjLoop.rings_nth _ _ _ _ (e_rings E) i Hi). f_equal.
-  apply filter_ext_in. intros j Ij. apply k_runs. exact (ring_rng lp pool la m0 rs i j (e_rings E) Hi Ij).
+  apply filter_ext_in. intros j Ij. apply k_runs. exact (ring_rng pool la m0 rs i j (e_rings E) Hi Ij).
 Qed.
 Lemma k_lid : forall j, 0 <= j < NSLOT -> j <> k0 -> rd_lid m pool j = rd_lid m0 pool j.
 Proof.
   intros j Hj N. unfold rd_lid, ld32. cbv zeta.
   rewrite (k_sl Mint32 j O_CMD Hj), (k_sl Mint16signed j O_FLAGS Hj), (k_sl Mint32 j O_ACTION Hj), (k_sl Mint32 j O_PREVACT Hj), (k_sl Mint32 j O_TIMER Hj);
-    first [ left; exact N | vm_compute; discriminate | reflexivity ].
+    first [ reflexivity | left; exact N | discriminate ].
 Qed.
 Lemma k_cut : rd_cut G m = rd_cut G m0.
 Proof.
@@ -199,10 +212,10 @@ Proof.
   - (* not born at the entry: rd_view m0 read it *)
     exfalso. pose proof (e_view E) as R. unfold rd_view in R. rewrite Hp, Hl in R.
     repeat (match type of R with match ?A with Some _ => _ | None => None end = _ => lazymatch A with rd_cut _ _ => fail | _ => destruct A; [ | discriminate R ] end end).
-    destruct (gl G m0 Mint32 object_list_processor._gMarioObject 0) as [[]|]; try discriminate R.
+    match type of R with match ?w with Vptr _ _ => _ | _ => _ end = _ => destruct w; try discriminate R end.
     repeat (match type of R with match ?A with Some _ => _ | None => None end = _ => lazymatch A with rd_cut _ _ => fail | _ => destruct A; [ | discriminate R ] end end).
-    unfold rd_cut in R. change CA._gCamera with camera._gCamera in R. rewrite Eg, CM.load_eq in R.
-    destruct (Mem.load Mint8unsigned m0 b (Ptrofs.unsigned i + C_CUT)) eqn:L; [ exact (V (load_valid _ _ _ _ _ L)) | discriminate R ].
+    destruct (rd_cut G m0) as [c|] eqn:C; [ | discriminate R ].
+    unfold rd_cut in C. rewrite Eg, CM.load_eq in C. apply zu_inv in C as (C & _). exact (V (load_valid _ _ _ _ _ C)).
 Qed.
 
 (* the surfaces *)
@@ -250,16 +263,6 @@ Definition budc (m : mem) (b : bud) : Prop :=
   /\ Mem.load Mfloat32 m pool (oo + 160) = Some (Vsingle (b_x b)) /\ Mem.load Mfloat32 m pool (oo + 168) = Some (Vsingle (b_z b))
   /\ Mem.load Mfloat32 m pool (oo + 184) = Some (Vsingle (b_v b)) /\ Mem.load Mfloat32 m pool (oo + 504) = Some (Vsingle (b_h b))
   /\ -2147483648 <= b_a b <= 2147483647 /\ -2147483648 <= b_s b <= 2147483647 /\ 0 <= b_i b <= 4294967295 /\ -2147483648 <= b_r b <= 2147483647.
-Lemma zs_inv : forall a x, zs a = Some x -> a = Some (Vint (Int.repr x)) /\ -2147483648 <= x <= 2147483647.
-Proof. intros [[]|] x H; try discriminate H. injection H as <-. rewrite Int.repr_signed. split; [ reflexivity | apply Int.signed_range ]. Qed.
-Lemma zu_inv : forall a x, zu a = Some x -> a = Some (Vint (Int.repr x)) /\ 0 <= x <= 4294967295.
-Proof. intros [[]|] x H; try discriminate H. injection H as <-. rewrite Int.repr_unsigned. split; [ reflexivity | apply Int.unsigned_range_2 ]. Qed.
-Lemma fs_inv : forall a x, fs a = Some x -> a = Some (Vsingle x).
-Proof. intros [[]|] x H; try discriminate H. injection H as <-. reflexivity. Qed.
-Lemma zs_of : forall x, -2147483648 <= x <= 2147483647 -> zs (Some (Vint (Int.repr x))) = Some x.
-Proof. intros x H. cbn. rewrite Int.signed_repr by num. reflexivity. Qed.
-Lemma zu_of : forall x, 0 <= x <= 4294967295 -> zu (Some (Vint (Int.repr x))) = Some x.
-Proof. intros x H. cbn. rewrite Int.unsigned_repr by num. reflexivity. Qed.
 Lemma bud_iff : forall m b, rd_bud m pool k0 = Some b <-> budc m b.
 Proof.
   intros m b. unfold rd_bud, budc. cbv zeta. rewrite !CM.load_eq.
@@ -286,11 +289,11 @@ Lemma gl_ld : forall m ch id b z, Genv.find_symbol G id = Some b -> gl G m ch id
 Proof. intros m ch id b z S. unfold gl. rewrite S, CM.load_eq. reflexivity. Qed.
 
 (* the one entry of ring 4 that runs the script is the buddy *)
-Lemma one_bud : forall j, all_some (map (rd_bud m0 pool) j) = Some [b0] -> In k0 j -> j = [k0].
+Lemma one_bud : forall j, OW.all_some (map (rd_bud m0 pool) j) = Some [b0] -> In k0 j -> j = [k0].
 Proof.
-  intros [| a [| c r]] H I; [ destruct I | destruct I as [<- | []]; reflexivity | ]. exfalso. cbn [map all_some] in H.
+  intros [| a [| c r]] H I; [ destruct I | destruct I as [<- | []]; reflexivity | ]. exfalso. cbn [map OW.all_some] in H.
   destruct (rd_bud m0 pool a); [ | discriminate H ]. destruct (rd_bud m0 pool c); [ | discriminate H ].
-  destruct (all_some (map (rd_bud m0 pool) r)); discriminate H.
+  destruct (OW.all_some (map (rd_bud m0 pool) r)); discriminate H.
 Qed.
 Ltac nxt R := match type of R with match ?A with Some _ => _ | None => None end = Some _ =>
   let E := fresh "E" in destruct A eqn:E; [ | discriminate R ] end.
@@ -299,26 +302,33 @@ Theorem st_view : forall m u act st ob rc b, St m u act st ob rc b -> rd_view G 
 Proof.
   intros m u act st ob rc b [F Su (Sa & Ra) (Ss & Rs) (So & Ro) (Sr & Rr) Sb].
   pose proof (e_view E) as R. pose proof (e_buds E) as B. destruct (e_mar E) as (km & Ik & Lk).
-  pose proof (ring_rng lp pool la m0 rs 0 km (e_rings E) ltac:(unfold NLIST; lia) Ik) as Rkm.
+  pose proof (ring_rng pool la m0 rs 0 km (e_rings E) ltac:(unfold NLIST; lia) Ik) as Rkm.
   assert (Nk : km <> k0) by (intros ->; exact (nodup_concat_disj rs 0 4 k0 (e_nd E) ltac:(discriminate) Ik (e_in E))).
   unfold rd_view in R |- *. rewrite Hp, Hl in R |- *. rewrite Su.
   rewrite (gl_ld m Mint32 _ _ M_ACT Hms), (gl_ld m Mint16unsigned _ _ M_ST Hms). change M_ACT with 12. change M_ST with 24. rewrite Sa, Ss, !zu_of by assumption.
-  rewrite (k_ms m F Mfloat32 M_PX), (k_ms m F Mfloat32 M_PZ) by (vm_compute; discriminate).
+  rewrite (k_ms m F Mfloat32 M_PX), (k_ms m F Mfloat32 M_PZ) by discriminate.
   rewrite (k_gl m F Mint32 object_list_processor._gMarioObject 0) by (vm_compute; reflexivity).
   assert (GM : gl G m0 Mint32 object_list_processor._gMarioObject 0 = Some (slot_v pool km)) by (rewrite (gl_ld _ _ _ _ _ Hmo); exact Lk).
   rewrite GM in R |- *. unfold slot_v in R |- *.
   rewrite Ptrofs.unsigned_repr in R |- * by (change Ptrofs.max_unsigned with 4294967295; unfold NSLOT, OSZ in *; lia).
-  rewrite (k_sl m F Mfloat32 km O_POSX Rkm), (k_sl m F Mfloat32 km O_POSZ Rkm) by (first [ left; exact Nk | vm_compute; discriminate ]).
+  rewrite (k_sl m F Mfloat32 km O_POSX Rkm), (k_sl m F Mfloat32 km O_POSZ Rkm) by (first [ left; exact Nk | discriminate ]).
   rewrite (k_gl m F Mint32 object_list_processor._gTimeStopState 0), (k_cut m F), (k_gl m F Mint16signed CA._gCutsceneTimer 0), (k_gl m F Mint16signed CA._sCutsceneShot 0) by (vm_compute; reflexivity).
   rewrite (gl_ld m Mint8unsigned CA._sObjectCutscene _ 0 Hob), (gl_ld m Mint8unsigned CA._gRecentCutscene _ 0 Hrc), So, Sr, !zu_of by assumption.
   rewrite !(k_rr m F) by (unfold NLIST; lia).
-  do 5 nxt R. do 2 nxt R. do 9 nxt R. injection R as R.
-  match goal with K : ring_runs G m0 pool la 9 LIDS = Some ?lk |- _ =>
-    assert (K9 : map (rd_lid m pool) lk = map (rd_lid m0 pool) lk) end.
-  { apply map_ext_in. intros j Ij. unfold ring_runs in E13. rewrite (ObjLoop.rings_nth _ _ _ _ (e_rings E) 9 ltac:(unfold NLIST; lia)) in E13. injection E13 as <-.
-    apply filter_In in Ij as (Ij & _). apply (k_lid m F); [ exact (ring_rng lp pool la m0 rs 9 j (e_rings E) ltac:(unfold NLIST; lia) Ij) | ].
+  set (lk9 := filter (fun j => runs G pool m0 j LIDS) (nth 9 rs [])). set (lk4 := filter (fun j => runs G pool m0 j BUDS) (nth 4 rs [])).
+  assert (R9 : ring_runs G m0 pool la 9 LIDS = Some lk9)
+    by (unfold ring_runs; rewrite (ObjLoop.rings_nth _ _ _ _ (e_rings E) 9) by (unfold NLIST; lia); reflexivity).
+  assert (R4 : ring_runs G m0 pool la 4 BUDS = Some lk4)
+    by (unfold ring_runs; rewrite (ObjLoop.rings_nth _ _ _ _ (e_rings E) 4) by (unfold NLIST; lia); reflexivity).
+  rewrite R9, R4 in R |- *. cbv beta iota in R |- *.
+  assert (K9 : map (rd_lid m pool) lk9 = map (rd_lid m0 pool) lk9).
+  { apply map_ext_in. intros j Ij. apply filter_In in Ij as (Ij & _).
+    apply (k_lid m F); [ exact (ring_rng pool la m0 rs 9 j (e_rings E) ltac:(unfold NLIST; lia) Ij) | ].
     intros ->. exact (nodup_concat_disj rs 9 4 k0 (e_nd E) ltac:(discriminate) Ij (e_in E)). }
   rewrite K9.
-  rewrite <- R in B. cbn [v_buds] in B. subst.
-Admitted.
+  assert (I4 : In k0 lk4) by (apply filter_In; split; [ exact (e_in E) | exact (e_run E) ]).
+  repeat nxt R. injection R as R. rewrite <- R in B. cbn [v_buds] in B.
+  match goal with K : OW.all_some (map (rd_bud m0 pool) lk4) = Some _ |- _ => rewrite B in K; pose proof (one_bud _ K I4) as Elk end.
+  rewrite Elk. cbn [map OW.all_some]. rewrite (proj2 (bud_iff m b) Sb). rewrite <- R. reflexivity.
+Qed.
 End REAL.
