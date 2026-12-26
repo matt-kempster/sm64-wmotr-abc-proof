@@ -3,8 +3,8 @@
 (* lists, for HoldFrame's S1 and stat0 (LidSurf has ds and off_box).         *)
 (*   SM obj m m'   (n) a fact of all named objects that obj has too is kept: *)
 (*                 the step adds only surfaces that name obj                 *)
-(*                 (0) st0 and sns: static surfaces name NULL, static nodes  *)
-(*                 are below 2908, a dynamic word that is no head starts no  *)
+(*                 (0) st0 and sns: static surfaces name NULL and are below  *)
+(*                 1352, static nodes are below 2908, a dynamic word that is no head starts no  *)
 (*                 list                                                     *)
 (*                 (b) nbd: the nodes handed out are at most 4 a - 2500 (at  *)
 (*                 most four per surface over the 1352 static ones)          *)
@@ -32,9 +32,12 @@ Definition st0 (ge : genv) (m : mem) : Prop := (forall b o hd s, Genv.find_symbo
   Mem.loadv Mint32 m (Vptr b o) = Some hd -> on_list m hd s -> sobj m s = Some (Vint Int.zero))
   /\ (forall b o hd s, Genv.find_symbol ge SC._gDynamicSurfacePartition = Some b ->
   Mem.loadv Mint32 m (Vptr b o) = Some hd -> on_list m hd s -> hd_cell o).
-Definition sns (ge : genv) (m : mem) : Prop := forall bst bnp P no z hd ns ss, Genv.find_symbol ge SC._gStaticSurfacePartition = Some bst ->
-  Genv.find_symbol ge SL._sSurfaceNodePool = Some bnp -> Mem.load Mint32 m bnp 0 = Some (Vptr P no) ->
-  Mem.load Mint32 m bst z = Some hd -> nl P no m hd ns ss -> forall y, In y ns -> y < Ptrofs.unsigned no + 8 * 2908.
+(* 2026-12-26: and static surfaces below 1352 (what SurfStage.stat_ok asks) *)
+Definition sns (ge : genv) (m : mem) : Prop := forall bst bnp bsp P no so z hd ns ss, Genv.find_symbol ge SC._gStaticSurfacePartition = Some bst ->
+  Genv.find_symbol ge SL._sSurfaceNodePool = Some bnp -> Genv.find_symbol ge SL._sSurfacePool = Some bsp ->
+  Mem.load Mint32 m bnp 0 = Some (Vptr P no) -> Mem.load Mint32 m bsp 0 = Some (Vptr P so) ->
+  Mem.load Mint32 m bst z = Some hd -> nl P no m hd ns ss ->
+  (forall y, In y ns -> y < Ptrofs.unsigned no + 8 * 2908) /\ (forall s, In s ss -> srf P so 1352 s).
 Definition nbd (ge : genv) (m : mem) : Prop := forall bna bsa n a, Genv.find_symbol ge SL._gSurfaceNodesAllocated = Some bna ->
   Genv.find_symbol ge SL._gSurfacesAllocated = Some bsa -> 0 <= n <= 7000 -> 0 <= a <= 2300 ->
   Mem.load Mint32 m bna 0 = Some (Vint (Int.repr n)) -> Mem.load Mint32 m bsa 0 = Some (Vint (Int.repr a)) -> n <= 4 * a - 2500.
@@ -110,7 +113,7 @@ Proof. intros g h b1 b2 A B N ->. pose proof (Genv.genv_vars_inj ge _ _ A B) as 
 (* a static list is as it was *)
 Lemma stat_same : forall bst z hd', sns ge m -> Genv.find_symbol ge SC._gStaticSurfacePartition = Some bst -> Mem.load Mint32 m' bst z = Some hd' ->
   Mem.load Mint32 m bst z = Some hd' /\ exists ns ss, nl P no m hd' ns ss /\ nl P no m' hd' ns ss
-    /\ (forall y, In y ns -> y < N0 + 8 * 2908) /\ (forall s, In s ss -> srf P so a s).
+    /\ (forall y, In y ns -> y < N0 + 8 * 2908) /\ (forall s, In s ss -> srf P so a s) /\ (forall s, In s ss -> srf P so 1352 s).
 Proof.
   intros bst z hd' SN Sst Lz.
   assert (Ph : phead ge SC._gStaticSurfacePartition bst) by (split; [ cbn; auto | exact Sst ]).
@@ -118,8 +121,8 @@ Proof.
     [ | apply ldr_part; cbn; auto | exact (ne2 _ _ _ _ Sst Sna eq_refl) | exact (ne2 _ _ _ _ Sst Ssa eq_refl) | exact (ne2 _ _ _ _ Sst Sdp eq_refl)
       | exact (l_vp _ _ _ _ _ _ _ _ _ _ _ _ _ L _ _ Ph) ].
   split; [ exact Lz | ]. destruct (l_ok _ _ _ _ _ _ _ _ _ _ _ _ _ L _ bst z hd' Ph Lz) as (ns & ss & K & _ & J).
-  pose proof (SN bst bnp P no z hd' ns ss Sst Snp (l_np _ _ _ _ _ _ _ _ _ _ _ _ _ L) Lz K) as B.
-  exists ns, ss. split; [ exact K | split; [ | split; [ exact B | exact J ] ] ].
+  destruct (SN bst bnp bsp P no so z hd' ns ss Sst Snp Ssp (l_np _ _ _ _ _ _ _ _ _ _ _ _ _ L) (l_sp _ _ _ _ _ _ _ _ _ _ _ _ _ L) Lz K) as (B & B2).
+  exists ns, ss. split; [ exact K | split; [ | split; [ exact B | exact (conj J B2) ] ] ].
   apply (nl_ext P no m m' hd' ns ss K). intros y Iy. pose proof (B y Iy) as By.
   destruct (proj1 (in_np_iff no (lay0 no so LY) y) (nl_np P no m hd' ns ss K y Iy)) as (k & Hk & Ey).
   pose proof (lay no so LY) as Hl.
@@ -138,7 +141,7 @@ Qed.
 Lemma gr_st0 : st0 ge m /\ sns ge m -> st0 ge m' /\ sns ge m'.
 Proof.
   intros ((A & B) & SN). split; [ split | ].
-  - intros b o hd s Sb Lh O. cbn [Mem.loadv] in Lh. destruct (stat_same b _ hd SN Sb Lh) as (Lh0 & ns & ss & K & K' & _ & J).
+  - intros b o hd s Sb Lh O. cbn [Mem.loadv] in Lh. destruct (stat_same b _ hd SN Sb Lh) as (Lh0 & ns & ss & K & K' & _ & J & _).
     pose proof (on_nl _ _ (lay0 no so LY) _ _ _ _ K' s O) as Is. rewrite (old_slot s (J s Is)).
     exact (A b o hd s Sb Lh0 (nl_on _ _ (lay0 no so LY) _ _ _ _ K s Is)).
   - intros b o hd s Sb Lh O. cbn [Mem.loadv] in Lh. assert (E : b = bdp) by (change (Genv.find_symbol ge SL._gDynamicSurfacePartition = Some b) in Sb; congruence). subst b.
@@ -161,9 +164,11 @@ Proof.
     destruct (l_ok _ _ _ _ _ _ _ _ _ _ _ _ _ L _ bdp _ hd Ph Lh0) as (ns & ss & K & _ & _).
     destruct K as [| o1 ns s1 ss nx1 N1 L1 L2 K]; [ exfalso; exact (on_nul _ _ O) | ].
     refine (B bdp o _ s1 Sb Lh0 (nl_on _ _ (lay0 no so LY) _ _ _ _ (nl_cons P no m o1 ns s1 ss nx1 N1 L1 L2 K) s1 (or_introl eq_refl))).
-  - intros bst bnp1 P1 no1 z hd ns ss Sst Snp1 Lnp Lz K y Iy.
-    rewrite Snp in Snp1. injection Snp1 as <-. rewrite (l_np _ _ _ _ _ _ _ _ _ _ _ _ _ (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr)) in Lnp. injection Lnp as <- <-.
-    destruct (stat_same bst z hd SN Sst Lz) as (_ & ns1 & ss1 & _ & K1 & B1 & _). destruct (nl_det _ _ _ _ _ _ K1 _ _ K) as (-> & _). exact (B1 y Iy).
+  - intros bst bnp1 bsp1 P1 no1 so1 z hd ns ss Sst Snp1 Ssp1 Lnp Lsp Lz K.
+    rewrite Snp in Snp1. injection Snp1 as <-. rewrite Ssp in Ssp1. injection Ssp1 as <-.
+    rewrite (l_sp _ _ _ _ _ _ _ _ _ _ _ _ _ (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr)) in Lsp. injection Lsp as _ <-.
+    rewrite (l_np _ _ _ _ _ _ _ _ _ _ _ _ _ (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr)) in Lnp. injection Lnp as <- <-.
+    destruct (stat_same bst z hd SN Sst Lz) as (_ & ns1 & ss1 & _ & K1 & B1 & _ & B2). destruct (nl_det _ _ _ _ _ _ K1 _ _ K) as (-> & ->). exact (conj B1 B2).
 Qed.
 Lemma gr_nbd : nbd ge m -> nbd ge m'.
 Proof.

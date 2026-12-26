@@ -3,7 +3,8 @@
 (*   hold_start  H holds at the real start state (StartTerrain.wit_chain's   *)
 (*               m11, cannon locked) and after the one real frame run from   *)
 (*               it; and the same with the cannon already unlocked in the    *)
-(*               save file, where that frame frees both lids.                *)
+(*               save file, where that frame frees both lids; and the static *)
+(*               surface lists are well formed there (SurfMore.st0, sns).    *)
 (* The unlocked start is the locked one with the save file's cannon bit      *)
 (* set: nothing between boot and the first frame reads it (by reading).      *)
 (* Not vacuous: the check also counts the lids (2, or 0 once freed), the     *)
@@ -18,9 +19,10 @@ From SM64.Proofs Require Interp.CMem.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorHeight FloorExec WMotREntry EntryWarp TerrainRun StartTerrain AudioBoot.
 From SM64.Proofs.NoAImpliesNoFly Require BootRun.
-From SM64.Generated Require save_file object_list_processor.
+From SM64.Generated Require save_file object_list_processor surface_load surface_collision.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld SquishStart.
-From SM64.Proofs.WMotRRequiresA.Unwired Require TabsStart LidHold LidPlace.
+From SM64.Proofs.WMotRRequiresA.Unwired Require TabsStart LidHold LidPlace SurfMore.
+From SM64.Proofs.WMotRRequiresA Require SurfLists SurfLeaves.
 Import ListNotations.
 Module CM := SM64.Proofs.Interp.CMem.
 Module LH := LidHold.
@@ -114,6 +116,94 @@ Proof.
   split; [ exact (part_b_sound _ _ _ PC H1) | exact (part_g_sound _ _ fatb_ok _ _ PC H2) ].
 Qed.
 
+(* ---- 1b. the static lists (SurfMore.st0, sns): static nodes and surfaces
+   are the first 2908 and 1352, name no object; no other dynamic word starts a list ---- *)
+Definition srfb (P : block) (S0 : Z) (s : val) : bool :=
+  match s with
+  | Vptr b o => let d := Ptrofs.unsigned o - S0 in Pos.eqb b P && (d mod 48 =? 0) && (0 <=? d) && (d <? 48 * 1352)
+  | _ => false end.
+Fixpoint stw (P : block) (N0 S0 : Z) (f : nat) (m : mem) (v : val) : bool :=
+  match v with
+  | Vptr b o =>
+      match f with
+      | O => false
+      | S f => (Ptrofs.unsigned o <? N0 + 8 * 2908)
+          && match CM.load Mint32 m b (Ptrofs.unsigned o + 4) with Some s => srfb P S0 s | None => false end
+          && match CM.load Mint32 m b (Ptrofs.unsigned o) with Some nx => stw P N0 S0 f m nx | None => false end
+      end
+  | _ => true end.
+Lemma srfb_ok : forall P so s, srfb P (Ptrofs.unsigned so) s = true -> SurfLeaves.srf P so 1352 s.
+Proof.
+  intros P so s H. destruct s as [| | | | | b o]; try discriminate H. unfold srfb in H. cbv zeta in H.
+  apply andb_prop in H as [H H4]. apply andb_prop in H as [H H3]. apply andb_prop in H as [H1 H2].
+  apply Pos.eqb_eq in H1. subst b. apply Z.eqb_eq in H2. apply Z.leb_le in H3. apply Z.ltb_lt in H4.
+  set (d := Ptrofs.unsigned o - Ptrofs.unsigned so) in *. pose proof (Z.div_mod d 48 ltac:(lia)) as E.
+  exists (d / 48). split; [ lia | ]. replace (Ptrofs.unsigned so + 48 * (d / 48)) with (Ptrofs.unsigned o) by lia.
+  rewrite Ptrofs.repr_unsigned. reflexivity.
+Qed.
+Lemma stw_ok : forall P no so m v ns ss, SurfLists.nl P no m v ns ss -> forall f, stw P (Ptrofs.unsigned no) (Ptrofs.unsigned so) f m v = true ->
+  (forall y, In y ns -> y < Ptrofs.unsigned no + 8 * 2908) /\ (forall s, In s ss -> SurfLeaves.srf P so 1352 s).
+Proof.
+  intros P no so m v ns ss H. induction H as [| o ns s ss nx N L1 L2 K IH]; intros f W; [ split; intros ? [] | ].
+  destruct f as [| f]; [ discriminate W | ]. cbn [stw] in W. rewrite !CM.load_eq, L1, L2 in W.
+  apply andb_prop in W as [W W3]. apply andb_prop in W as [W1 W2]. apply Z.ltb_lt in W1. destruct (IH f W3) as (A & B).
+  split; [ intros y [<- | I]; [ exact W1 | exact (A y I) ] | intros x [<- | I]; [ exact (srfb_ok _ _ _ W2) | exact (B x I) ] ].
+Qed.
+Definition nulb (m : mem) (s : val) : bool :=
+  match s with
+  | Vptr b o => match CM.load Mint32 m b (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr 44))) with Some (Vint i) => Int.eq i Int.zero | _ => false end
+  | _ => false end.
+Lemma nulb_ok : forall m s, nulb m s = true -> LH.sobj m s = Some (Vint Int.zero).
+Proof.
+  intros m s H. destruct s as [| | | | | b o]; try discriminate H. unfold nulb in H. rewrite CM.load_eq in H. cbn [LH.sobj Mem.loadv].
+  destruct (Mem.load _ m b _) as [[]|]; try discriminate H. apply Int.same_if_eq in H. rewrite H. reflexivity.
+Qed.
+(* the 1536 words of a partition *)
+Definition cells (m : mem) (bp : block) (p : nat -> val -> bool) : bool :=
+  forallb (fun j => match CM.load Mint32 m bp (4 * Z.of_nat j) with Some hd => p j hd | None => true end) (seq 0 ObjWorld.PCELLS).
+Lemma cells_ok : forall ge m id bp p, ObjWorld.part_cells ge m -> In id part_ids -> Genv.find_symbol ge id = Some bp -> cells m bp p = true ->
+  forall z hd, Mem.load Mint32 m bp z = Some hd -> exists j, z = 4 * Z.of_nat j /\ (j < 1536)%nat /\ p j hd = true.
+Proof.
+  intros ge m id bp p PC Hin Hs H z hd L. pose proof (PC id bp _ hd Hin Hs L) as Bz.
+  destruct (Mem.load_valid_access _ _ _ _ _ L) as (_ & (q & Eq)). cbn [align_chunk] in Eq. change (Z.of_nat ObjWorld.PCELLS) with 1536 in Bz.
+  assert (Ej : z = 4 * Z.of_nat (Z.to_nat q)) by (rewrite Z2Nat.id by lia; lia).
+  assert (Hj : (Z.to_nat q < 1536)%nat) by (apply Nat2Z.inj_lt; rewrite Z2Nat.id by lia; change (Z.of_nat 1536) with 1536; lia).
+  exists (Z.to_nat q). split; [ exact Ej | split; [ exact Hj | ] ]. unfold cells in H. rewrite forallb_forall in H.
+  specialize (H _ (proj2 (in_seq ObjWorld.PCELLS 0 (Z.to_nat q)) (conj (Nat.le_0_l _) Hj))). cbv beta in H.
+  rewrite CM.load_eq, <- Ej, L in H. exact H.
+Qed.
+Definition stat_b (ge : genv) (m : mem) : bool :=
+  match Genv.find_symbol ge SurfMore.SC._gStaticSurfacePartition, Genv.find_symbol ge SurfMore.SC._gDynamicSurfacePartition,
+        Genv.find_symbol ge surface_load._sSurfaceNodePool, Genv.find_symbol ge surface_load._sSurfacePool with
+  | Some bst, Some bdp, Some bnp, Some bsp =>
+      match CM.load Mint32 m bnp 0, CM.load Mint32 m bsp 0 with
+      | Some (Vptr P no), Some (Vptr _ so) =>
+          cells m bst (fun _ hd => stw P (Ptrofs.unsigned no) (Ptrofs.unsigned so) SF m hd && SQ.lwalk (nulb m) SF m hd)
+          && cells m bdp (fun j hd => Nat.even j || match hd with Vptr _ _ => false | _ => true end)
+      | _, _ => false end
+  | _, _, _, _ => false end.
+Lemma stat_b_ok : forall ge m, ObjWorld.part_cells ge m -> stat_b ge m = true -> SurfMore.st0 ge m /\ SurfMore.sns ge m.
+Proof.
+  intros ge m PC H. unfold stat_b in H.
+  destruct (Genv.find_symbol ge SurfMore.SC._gStaticSurfacePartition) as [bst|] eqn:S1; [ | discriminate H ].
+  destruct (Genv.find_symbol ge SurfMore.SC._gDynamicSurfacePartition) as [bdp|] eqn:S2; [ | discriminate H ].
+  destruct (Genv.find_symbol ge surface_load._sSurfaceNodePool) as [bnp|] eqn:S3; [ | discriminate H ].
+  destruct (Genv.find_symbol ge surface_load._sSurfacePool) as [bsp|] eqn:S4; [ | discriminate H ].
+  rewrite !CM.load_eq in H. destruct (Mem.load Mint32 m bnp 0) as [[| | | | | P no]|] eqn:L3; try discriminate H.
+  destruct (Mem.load Mint32 m bsp 0) as [[| | | | | P2 so]|] eqn:L4; try discriminate H. apply andb_prop in H as [A B].
+  pose proof (cells_ok ge m surface_collision._gStaticSurfacePartition bst _ PC ltac:(cbn; auto) S1 A) as CA. pose proof (cells_ok ge m surface_collision._gDynamicSurfacePartition bdp _ PC ltac:(cbn; auto) S2 B) as CB.
+  split; [ split | ].
+  - intros b o hd s Sb L O. rewrite S1 in Sb. injection Sb as <-. destruct (CA _ _ L) as (j & _ & _ & Q). cbv beta in Q.
+    apply andb_prop in Q as [_ Q]. exact (nulb_ok _ _ (SQ.lwalk_sound _ _ _ _ _ Q O)).
+  - intros b o hd s Sb L O. rewrite S2 in Sb. injection Sb as <-. destruct (CB _ _ L) as (j & Ej & Hj & Q). cbv beta in Q.
+    apply orb_prop in Q as [Q | Q]; [ | exfalso; inversion O; subst; discriminate Q ].
+    apply Nat.even_spec in Q as (i & ->). unfold SurfMore.hd_cell. rewrite Ej. split; [ | lia ].
+    replace (4 * Z.of_nat (2 * i)) with (Z.of_nat i * 8) by lia. apply Z.mod_mul. lia.
+  - intros bst' bnp' bsp' P' no' so' z hd ns ss E1 E3 E4 K3 K4 L K. rewrite S1 in E1. injection E1 as <-. rewrite S3 in E3. injection E3 as <-.
+    rewrite S4 in E4. injection E4 as <-. rewrite L3 in K3. injection K3 as <- <-. rewrite L4 in K4. injection K4 as -> <-.
+    destruct (CA _ _ L) as (j & _ & _ & Q). cbv beta in Q. apply andb_prop in Q as [Q _]. exact (stw_ok _ _ _ _ _ _ _ K _ Q).
+Qed.
+
 (* nl lids, unl: the cannon is unlocked *)
 Definition vchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool :=
   match LH.rd_view ge m with
@@ -121,22 +211,22 @@ Definition vchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool :=
       && (negb (LH.v_unl v) || Nat.eqb nl 0 || part_b LH.outb ge m)
       && Nat.eqb (List.length (LH.v_lids v)) nl && Nat.eqb (List.length (LH.v_buds v)) 1 && Bool.eqb (LH.v_unl v) unl
   | None => false end.
-Definition hchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool := vchk nl unl ge m && ds_b ge m && LidPlace.places_b nl 7 ge m.
+Definition hchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool := vchk nl unl ge m && ds_b ge m && LidPlace.places_b nl 7 ge m && stat_b ge m.
 
 Definition facts (nl : nat) (unl : bool) (ge : genv) (m : mem) : Prop :=
-  LidPlace.holdp_b ge m /\ exists v, LH.rd_view ge m = Some v /\ List.length (LH.v_lids v) = nl
+  (LidPlace.holdp_b ge m /\ SurfMore.st0 ge m /\ SurfMore.sns ge m) /\ exists v, LH.rd_view ge m = Some v /\ List.length (LH.v_lids v) = nl
     /\ List.length (LH.v_buds v) = 1%nat /\ LH.v_unl v = unl.
 
 Lemma hchk_sound : forall nl unl ge m, ObjWorld.part_cells ge m -> hchk nl unl ge m = true -> facts nl unl ge m.
 Proof.
-  intros nl unl ge m PC H. unfold hchk in H. apply andb_prop in H as [H Pl]. apply LidPlace.places_b_ok in Pl. apply andb_prop in H as [H D]. unfold vchk in H.
+  intros nl unl ge m PC H. unfold hchk in H. apply andb_prop in H as [H Sb]. apply (stat_b_ok ge m PC) in Sb. apply andb_prop in H as [H Pl]. apply LidPlace.places_b_ok in Pl. apply andb_prop in H as [H D]. unfold vchk in H.
   destruct (LH.rd_view ge m) as [v|] eqn:R; [ | discriminate H ].
   apply andb_prop in H as [H Eu]. apply andb_prop in H as [H Eb]. apply andb_prop in H as [H El].
   apply andb_prop in H as [Hv Hg]. apply Nat.eqb_eq in El, Eb. apply Bool.eqb_prop in Eu.
   assert (P : exists pool, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool).
   { unfold LH.rd_view in R. destruct (Genv.find_symbol ge object_list_processor._gObjectPool) as [pool|]; [ | discriminate R ].
     exists pool. reflexivity. }
-  destruct P as (pool & P). split; [ split; [ split | exact Pl ] | ].
+  destruct P as (pool & P). split; [ split; [ split; [ split | exact Pl ] | exact Sb ] | ].
   - split; [ exact (ds_b_sound _ _ PC D) | ]. exists v, pool. split; [ exact R | split; [ exact P | ] ].
     split; [ unfold LH.holdv_b in Hv; do 5 (apply andb_prop in Hv as [Hv _]); exact Hv | ].
     intros l Hin U Hh. rewrite U in Hg. apply orb_prop in Hg as [Hg | Hg].
