@@ -94,7 +94,7 @@ Hypothesis K2 : forall ch k d, 4 <= d -> d + size_chunk ch <= 608 -> Mem.load ch
 Lemma k_gl : forall id ch z, In id kids -> gl G m' ch id z = gl G m ch id z.
 Proof. intros id ch z I. unfold gl. destruct (Genv.find_symbol G id) as [b|] eqn:E; [ | reflexivity ]. rewrite !CM.load_eq. exact (K1 id b ch z I E). Qed.
 Lemma k_rg : OW.rings m' pool la = OW.rings m pool la.
-Proof. exact (HoldSame.rings_same lp pool la Hp Hl m m' S). Qed.
+Proof. exact (HoldSame.rings_same lp pool la Hl m m' S). Qed.
 Lemma k_runs : forall k id, OW.runs G pool m' k id = OW.runs G pool m k id.
 Proof. intros k id. unfold OW.runs, OW.ld32. rewrite !CM.load_eq, K2; [ reflexivity | unfold OW.O_CMD; lia | unfold OW.O_CMD; cbn [size_chunk]; lia ]. Qed.
 Lemma k_rr : forall i id, (i < OW.NLIST)%nat -> forall l, ring_runs G m pool la i id = Some l -> ring_runs G m' pool la i id = Some l.
@@ -119,7 +119,7 @@ Proof.
   - intros w W. rewrite V in W. injection W as <-. split; reflexivity.
   - intros [E | E]; destruct Hi as [-> | ->]; discriminate E.
 Qed.
-Lemma k_miss : forall s x y z r, on_part G m' s -> smiss m s x y z r -> smiss m' s x y z r.
+Lemma k_miss : forall s x y z r, on_part G m' s -> WallOff.smiss m s x y z r -> WallOff.smiss m' s x y z r.
 Proof.
   intros s x y z r Op H b o Es. destruct (H b o Es) as (R & w & Rw & J). split; [ exact R | ]. exists w. split; [ | exact J ].
   destruct (HoldSame.sf_s _ _ _ F s Op) as (_ & P & o' & E' & L). rewrite Es in E'. injection E' as <- <-.
@@ -133,7 +133,7 @@ Proof. intros c hd s (id & bp & I & Sb & L) Ol _. destruct (HoldSame.sf_t _ _ _ 
 Lemma wcell_part : forall c hd s, c = HM.C_STRIP \/ c = HM.C_ENTRY -> HM.wall_hd G m' c hd -> on_list m' hd s -> on_part G m' s.
 Proof.
   intros c hd s Hc (id & bp & I & Sb & L) Ol. exists hd. split; [ | exact Ol ]. exists id, bp, (Ptrofs.repr c). split; [ exact I | split; [ exact Sb | ] ].
-  rewrite Ptrofs.unsigned_repr; [ exact L | destruct Hc as [-> | ->]; split; vm_compute; discriminate ].
+  cbn [Mem.loadv]. rewrite Ptrofs.unsigned_repr; [ exact L | destruct Hc as [-> | ->]; split; vm_compute; discriminate ].
 Qed.
 Lemma k_more : HM.more G m -> HM.more G m'.
 Proof.
@@ -143,13 +143,13 @@ Proof.
   - intros k I. destruct (Bt k I) as (t & Lt & D). exists t. split; [ rewrite K2; [ exact Lt | vm_compute; discriminate | vm_compute; discriminate ] | ].
     destruct D as [D | (Dt & s & Ls & D)]; [ left; exact D | right; split; [ exact Dt | exists s; split; [ | exact D ] ] ]. rewrite K2; [ exact Ls | vm_compute; discriminate | vm_compute; discriminate ].
   - assert (Off : forall c at_, c = HM.C_STRIP \/ c = HM.C_ENTRY -> HM.off_at G m c at_ -> HM.off_at G m' c at_).
-    { intros c at_ Hc H hd s x y z r W Ol A1 A2 A3 A4. pose proof (wcell_part c hd s Hc W Ol) as Op. destruct (k_wall c hd s W Ol Op) as (W0 & O0). exact (k_miss s x y z r Op (H hd s x y z r W0 O0 A1 A2 A3 A4)). }
+    { intros c at_ Hc H hd s x y z q W Ol A1 A2 A3 A4. pose proof (wcell_part c hd s Hc W Ol) as Op. destruct (k_wall c hd s W Ol Op) as (W0 & O0). exact (k_miss s x y z q Op (H hd s x y z q W0 O0 A1 A2 A3 A4)). }
     split; [ exact (Off _ _ (or_introl eq_refl) W1) | split; [ intros U N E; exact (Off _ _ (or_intror eq_refl) (W2 U N E)) | ] ].
-    intros hd s x y z r W Ol A1 A2 A3 A4. pose proof (wcell_part _ hd s (or_introl eq_refl) W Ol) as Op. destruct (k_wall _ hd s W Ol Op) as (W0 & O0). exact (k_miss s x y z r Op (W3 hd s x y z r W0 O0 A1 A2 A3 A4)).
+    intros hd s x y z q W Ol A1 A2 A3 A4. pose proof (wcell_part _ hd s (or_introl eq_refl) W Ol) as Op. destruct (k_wall _ hd s W Ol Op) as (W0 & O0). exact (k_miss s x y z q Op (W3 hd s x y z q W0 O0 A1 A2 A3 A4)).
   - intros T. destruct (Hy T) as (bs & y & Sb & Ly & By). exists bs, y. split; [ exact Sb | split; [ | exact By ] ]. rewrite (K1 HoldSame.MS bs); [ exact Ly | unfold kids; cbn; tauto | exact Sb ].
   - destruct O as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs & fs & E1 & E2 & _ & _ & E5 & _ & _ & C). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
     destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (km & I1 & Lm & _). rewrite E5 in Sg. injection Sg as <-. rewrite Lm in Lg. unfold OW.slot_v in Lg. injection Lg as <- <-.
-    pose proof (ObjLoop.ring_k _ _ _ _ _ _ (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) ltac:(unfold OW.NLIST; lia) I1) as Hk.
+    pose proof (ObjLoop.ring_k _ _ _ _ 0%nat _ (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) ltac:(unfold OW.NLIST; lia) I1) as Hk.
     exists gmo, pool, (Ptrofs.repr (km * OW.OSZ)), r, h. split; [ exact E5 | split; [ rewrite (K1 OLP._gMarioObject gmo); [ exact Lm | unfold kids; cbn; tauto | exact E5 ] | ] ].
     rewrite Ptrofs.unsigned_repr in * by (rewrite ObjLoop.maxu; unfold OW.OSZ, OW.NSLOT in *; lia).
     split; [ rewrite K2; [ exact Lr | vm_compute; discriminate | vm_compute; discriminate ] | split; [ exact Br | split; [ | exact Bh ] ] ].
@@ -273,7 +273,8 @@ Proof.
     - destruct (ObjStep.x_flg lp H12 go pool _ _ _ _ rhs _ _ _ _ _ _ Sgo Hoc Npg Nt Ty Hc X3) as (_ & _ & E). exfalso. exact (Xn E). }
   destruct If as [<- | [<- | []]].
   - rewrite ObjStep.sa_shape in Hx. destruct (Go _ Hx) as (go & m1 & t2 & Sgo & Npg & S1 & Hc & X2).
-    destruct (Fl go m1 _ _ _ _ _ _ _ _ _ Sgo Npg Hc ltac:(vm_compute; discriminate) eq_refl X2) as (i & m2 & le3 & t3 & S2 & X3).
+    assert (Ne3 : OLP._t'3 <> OLP._t'1) by (vm_compute; discriminate).
+    destruct (Fl go m1 OLP._t'1 OLP._t'2 OLP._t'3 (ObjStep.OR5 OLP._t'3) _ _ _ _ _ Sgo Npg Hc Ne3 eq_refl X2) as (i & m2 & le3 & t3 & S2 & X3).
     exists go, m1, i, m2. do 4 (split; [ assumption | ]). right.
     apply RA.seq_inv in X3 as [(t4 & le4 & m4 & t5 & X4 & X5) | (X4 & _)].
     + destruct (ObjStep.x_call lp H12 _ _ _ _ _ _ X4) as ((vr & Ev) & _). inv X5. exists t4, vr. exact Ev.
@@ -289,7 +290,8 @@ Proof.
                  (ObjStep.FLG OLP._t'3 OLP._t'4 OLP._t'5 (ObjStep.AND5 OLP._t'5))) t7 le7 m' o7).
     { apply RA.seq_inv in X6 as [(t7 & le7 & m7 & t8 & X7 & X8) | (X7 & _)]; [ inv X8 | ]; eexists _, _, _; exact X7. }
     destruct X7 as (le7 & t7 & o7 & X7). apply RA.if_inv in X7 as (cv & bb & _ & _ & XX). destruct bb.
-    + destruct (Fl go m1 _ _ _ _ _ _ _ _ _ Sgo Npg Hc ltac:(vm_compute; discriminate) eq_refl XX) as (i & m2 & le8 & t8 & S2 & X8).
+    + assert (Ne3 : OLP._t'8 <> OLP._t'6) by (vm_compute; discriminate).
+      destruct (Fl go m1 OLP._t'6 OLP._t'7 OLP._t'8 (ObjStep.OR5 OLP._t'8) _ _ _ _ _ Sgo Npg Hc Ne3 eq_refl XX) as (i & m2 & le8 & t8 & S2 & X8).
       exists go, m1, i, m2. do 4 (split; [ assumption | ]). right. destruct (ObjStep.x_call lp H12 _ _ _ _ _ _ X8) as ((vr & Ev) & _). exists t8, vr. exact Ev.
     + assert (Ne5 : OLP._t'5 <> OLP._t'3) by (vm_compute; discriminate).
       destruct (ObjStep.x_flg lp H12 go pool _ _ _ _ (ObjStep.AND5 OLP._t'5) _ _ _ _ _ _ Sgo Hoc Npg Ne5 eq_refl Hc XX) as (i & S2 & _).
@@ -390,7 +392,7 @@ Lemma pool_la : pool <> la.
 Proof. intros E. rewrite E in Hp. pose proof (Genv.genv_vars_inj G _ _ Hp Hl) as X. vm_compute in X. discriminate X. Qed.
 Lemma head_inj : forall i j, (i < 13)%nat -> (j < 13)%nat -> ObjLoop.head_v la i = ObjLoop.head_v la j -> i = j.
 Proof.
-  intros i j Hi Hj E. unfold ObjLoop.head_v in E. injection E as E. apply (f_equal Ptrofs.unsigned) in E.
+  intros i j Hi Hj E. unfold ObjLoop.head_v in E. apply (f_equal (fun v => match v with Vptr _ o => Ptrofs.unsigned o | _ => 0 end)) in E. cbv beta iota in E.
   rewrite !Ptrofs.unsigned_repr in E by (rewrite ObjLoop.maxu; unfold OW.NODESZ; lia). unfold OW.NODESZ in E. lia.
 Qed.
 Lemma ring_at : forall L m v, In L OL.nt_rings -> ObjLoop.in_ring G bm m (ObjLoop.head_v la L) v ->
@@ -423,7 +425,7 @@ Proof.
     destruct H' as (_ & _ & _ & _ & (p1 & l1 & gmo & rs1 & E1 & E2 & _ & R1 & (km & Ek & _) & _)). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
     rewrite R' in R1. injection R1 as <-. rewrite Ek in Hk2. destruct Hk2 as [<- | []].
     destruct (ObjLoop.ring_i_order _ _ _ _ _ (ObjLoop.rings_nth _ _ _ _ R' 0 ltac:(unfold OW.NLIST; lia))) as (_ & Sc). pose proof (Sc [] km [] Ek) as Lk. cbn [ObjLoop.first_v] in Lk.
-    pose proof (ObjLoop.ring_k _ _ _ _ _ 0%nat km R' ltac:(unfold OW.NLIST; lia) ltac:(rewrite Ek; left; reflexivity)) as Hkm.
+    pose proof (ObjLoop.ring_k _ _ _ _ 0%nat km R' ltac:(unfold OW.NLIST; lia) ltac:(rewrite Ek; left; reflexivity)) as Hkm.
     rewrite Ev2 in Eb. unfold OW.slot_v in Eb. injection Eb as <- <-. cbn [Mem.loadv] in Ln. rewrite ObjLoop.add96 in Ln by (unfold OW.OSZ, OW.NSLOT in *; try rewrite ObjLoop.maxu; lia).
     unfold OW.O_NEXT in Lk. rewrite Lk in Ln. injection Ln as X. rewrite En in X. unfold OW.slot_v in X. injection X as X _. exact (pool_la (eq_sym X)).
   - assert (E : si L = so L) by (unfold si, so; destruct (Nat.eqb L 10); [ reflexivity | ]; cbn [orb]; destruct (Nat.eqb_spec L 0) as [X | _]; [ destruct (N X) | reflexivity ]).
