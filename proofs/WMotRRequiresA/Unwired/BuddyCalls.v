@@ -6,6 +6,9 @@
 (*   co_real, cod_real  the two camera requests           (Hco, Hcod)        *)
 (*   save_real   save_file_set_cannon_unlocked sets the bit (Hsave)          *)
 (*   npc1_real, npc0_real  set_mario_npc_dialog           (Hnpc1, Hnpc0)     *)
+(*   buddy_hold  the loop keeps hold, given step_ok and near_ok (both open)  *)
+(*   sqrtf_must  FpuValue.sqrtf_value ("can return the root") already gives  *)
+(*               "can return nothing else": what near_ok will need           *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -13,8 +16,8 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require obj_behaviors save_file object_list_processor level_update camera behavior_script mario object_helpers mario_actions_cutscene.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
-From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing ObjAlloc.
-From SM64.Proofs.WMotRRequiresA Require RenderAnim SndXc UnloadObj LsContract.
+From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing ObjAlloc FpuValue.
+From SM64.Proofs.WMotRRequiresA Require RenderAnim SndXc UnloadObj LsContract FpWalk.
 From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf Unwired.SurfRead.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView BuddyStep BuddyReal.
 Import ListNotations.
@@ -735,6 +738,10 @@ Lemma dm_loop : (prog_defmap OB.prog) ! OB._bobomb_buddy_cannon_dialog = Some (G
 Proof. vm_compute. repeat split; reflexivity. Qed.
 Definition step_ok : Prop := forall m u act st ob rc b v m', St m u act st ob rc b -> placed b = true -> calls G OB._object_step [] m v m' ->
   exists b', St m' u act st ob rc b' /\ placed b' = true /\ b_a b' = b_a b /\ b_s b' = b_s b /\ b_i b' = b_i b /\ b_r b' = b_r b.
+(* near_ok is NOT provable from St alone: the lid is found only when the root is
+   below 131072, and neither `ent` nor `placed` bounds the buddy's oPosY.  It
+   needs a clause for y (finite, small), the lids' places and script words, and
+   sqrtf_must below. *)
 Definition near_ok : Prop := forall m u act st ob rc b bl v m', St m u act st ob rc b -> Genv.find_symbol G OB._bhvCannonClosed = Some bl ->
   calls G OB._cur_obj_nearest_object_with_behavior [Vptr bl (Ptrofs.repr 0)] m v m' ->
   St m' u act st ob rc b /\ (v = Vint (Int.repr 0) /\ forallb (fun l => negb (live l)) (v_lids v0) = true \/ exists o, v = Vptr pool o).
@@ -749,3 +756,31 @@ Proof.
     | eapply st_o; eassumption | eapply st_f; eassumption | eapply st_l; eassumption | eapply st_v; eassumption | eapply st_0; eassumption ].
 Qed.
 End CALLS.
+
+(* ---- 8. sqrtf returns the root and nothing else ---- *)
+From compcert Require Import Linking.
+Lemma dm_sqrtf : (prog_defmap OH.prog) ! OH._sqrtf = Some (Gfun (External (EF_external "sqrtf" sqrtf_sig) (tfloat :: nil) tfloat cc_default)).
+Proof. vm_compute. reflexivity. Qed.
+Lemma sqrtf_res : forall lp b fd, linked12 lp -> Genv.find_symbol (globalenv lp) OH._sqrtf = Some b ->
+  Genv.find_funct (globalenv lp) (Vptr b Ptrofs.zero) = Some fd -> fd = External (EF_external "sqrtf" sqrtf_sig) (tfloat :: nil) tfloat cc_default.
+Proof.
+  intros lp b fd H12 Hs Hf.
+  destruct (FpWalk.ext_resolve lp OH.prog OH._sqrtf [OH._sqrtf] "sqrtf" b fd H12 (linked12_LO_object_helpers lp H12) eq_refl FpWalk.sqrtf_ni
+    ltac:(rewrite dm_sqrtf; reflexivity) Hs Hf) as (sg & ta & tr & cc & ->).
+  assert (Hdm' : (prog_defmap lp) ! OH._sqrtf = Some (Gfun (External (EF_external "sqrtf" sg) ta tr cc))) by (apply LinkedTwelve.resolves_defmap; exists b; split; assumption).
+  pose proof (linked12_LO_object_helpers lp H12) as LO.
+  Local Transparent Linker_program.
+  unfold linkorder, Linker_program, linkorder_program in LO. destruct LO as [LO _].
+  destruct (prog_defmap_linkorder _ _ _ _ LO dm_sqrtf) as (gd & Hg & Hl).
+  change (prog_defmap (program_of_program lp)) with (prog_defmap lp) in Hg. rewrite Hdm' in Hg. injection Hg as <-.
+  inv Hl. match goal with H : linkorder _ _ |- _ => inv H end. reflexivity.
+Qed.
+Lemma sqrtf_must : sqrtf_value -> forall lp, linked12 lp -> forall b fd x m t v m', sqrt_in x = true ->
+  Genv.find_symbol (globalenv lp) OH._sqrtf = Some b -> Genv.find_funct (globalenv lp) (Vptr b Ptrofs.zero) = Some fd ->
+  eval_funcall function_entry2 (globalenv lp) m fd [Vsingle x] t m' v -> v = Vsingle (Float32.sqrt x) /\ m' = m.
+Proof.
+  intros SV lp H12 b fd x m t v m' Hx Hs Hf H. rewrite (sqrtf_res lp b fd H12 Hs Hf) in H. inv H.
+  match goal with K : external_call _ _ _ _ _ _ _ |- _ => rename K into K0 end. cbn [external_call] in K0.
+  destruct (ec_determ (external_functions_properties "sqrtf" sqrtf_sig) _ _ _ _ _ _ _ _ _ K0 (SV _ x m Hx)) as (M & Q).
+  inv M. destruct (Q eq_refl) as (-> & ->). split; reflexivity.
+Qed.
