@@ -33,6 +33,7 @@ Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
 Notation G := (lp_ge lp).
 Variables pool la gmo PB : block.
+Variables no so : ptrofs.
 Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
 Hypothesis Hl : Genv.find_symbol G OLP._gObjectListArray = Some la.
 Hypothesis Hmo : Genv.find_symbol G OLP._gMarioObject = Some gmo.
@@ -43,7 +44,7 @@ Notation trk i := (i = 0 \/ i = 4 \/ i = 9)%nat.
 
 Record Hk (m m' : mem) : Prop := {
   hk_s : forall i j, trk i -> In j (nth i rs []) -> j <> k0 -> KD j LU.Dk m m';
-  hk_g : forall ch b z v, ~ LsContract.gblk G NBL b -> b <> PB -> Mem.load ch m b z = Some v -> Mem.load ch m' b z = Some v;
+  hk_g : forall ch b z v, ~ LsContract.gblk G NBL b -> (forall i, z <= i < z + size_chunk ch -> ~ PBW PB no so b i) -> Mem.load ch m b z = Some v -> Mem.load ch m' b z = Some v;
   hk_r : exists rs', rings m' pool la = Some rs' /\ nth 9 rs' [] = nth 9 rs [] /\ nth 4 rs' [] = nth 4 rs [] }.
 Lemma hk_t : forall a b c, Hk a b -> Hk b c -> Hk a c.
 Proof.
@@ -54,7 +55,7 @@ Qed.
 Lemma hk_gl : forall m m' ch id z x, Hk m m' -> existsb (Pos.eqb id) NBL = false -> gl G m ch id z = Some x -> gl G m' ch id z = Some x.
 Proof.
   intros m m' ch id z x K N H. unfold gl in *. destruct (Genv.find_symbol G id) as [b|] eqn:S; [ | discriminate H ].
-  rewrite CM.load_eq in *. exact (hk_g _ _ K ch b z x (UnloadObj.gblk_not G NBL id b S N) (Gl id b S) H).
+  rewrite CM.load_eq in *. exact (hk_g _ _ K ch b z x (UnloadObj.gblk_not G NBL id b S N) (fun _ _ Q => Gl id b S (proj1 Q)) H).
 Qed.
 
 (* the entry *)
@@ -65,15 +66,15 @@ Proof. intros i j Hi. apply (ring_rng pool la m rs i j Vr). unfold NLIST. lia. Q
 Lemma hk_refl : Hk m m.
 Proof. constructor; [ intros i j _ _ _ ch d x _ L; exact L | auto | exists rs; auto ]. Qed.
 (* one step of LidView's shape, from any later state *)
-Lemma hk_kp : forall m1 m2 k, kp (OFF lp pool PB (fun _ => False) k0 k) m1 m2 -> (forall i, trk i -> ~ In k (nth i rs [])) ->
+Lemma hk_kp : forall m1 m2 k, kp (OFF lp pool PB no so (fun _ => False) k0 k) m1 m2 -> (forall i, trk i -> ~ In k (nth i rs [])) ->
   (exists rs', rings m2 pool la = Some rs' /\ nth 9 rs' [] = nth 9 rs [] /\ nth 4 rs' [] = nth 4 rs []) -> Hk m1 m2.
 Proof.
   intros m1 m2 k K N R. constructor; [ | | exact R ].
-  - intros i j Hi I Nj. apply (LU.kp_kd lp pool PB k0 k m1 m2 j K (trk_rng i j Hi I)); [ | exact Nj ]. intros ->. exact (N i Hi I).
-  - intros ch b z v N1 N2 L. apply (K ch b z v); [ | exact L ]. intros i _. right. exact (conj N1 N2).
+  - intros i j Hi I Nj. apply (LU.kp_kd lp pool PB no so k0 k m1 m2 j K (trk_rng i j Hi I)); [ | exact Nj ]. intros ->. exact (N i Hi I).
+  - intros ch b z v N1 N2 L. apply (K ch b z v); [ | exact L ]. intros i Hi. right. exact (conj N1 (N2 i Hi)).
 Qed.
 (* one frame *)
-Lemma hk_fr : forall F m1 m2, fr F m1 m2 -> (forall b z, F b z -> OFF lp pool PB (fun _ => False) k0 (-1) b z -> False) ->
+Lemma hk_fr : forall F m1 m2, fr F m1 m2 -> (forall b z, F b z -> OFF lp pool PB no so (fun _ => False) k0 (-1) b z -> False) ->
   (exists rs', rings m2 pool la = Some rs' /\ nth 9 rs' [] = nth 9 rs [] /\ nth 4 rs' [] = nth 4 rs []) -> Hk m1 m2.
 Proof.
   intros F m1 m2 R N. apply (hk_kp m1 m2 (-1)); [ exact (kp_fr _ _ _ _ R (fun b z O I => N b z I O)) | ].
@@ -117,7 +118,7 @@ Qed.
 (* what the view asks of the entry beside the rings; ow_core has it *)
 Hypothesis Vc : forall j, In j (nth 9 rs []) \/ In j (nth 4 rs []) -> exists b o, Mem.load Mint32 m pool (j * OSZ + O_CMD) = Some (Vptr b o).
 Hypothesis Vm : exists km, In km (nth 0 rs []) /\ km <> k0 /\ Mem.load Mint32 m gmo 0 = Some (slot_v pool km).
-Hypothesis Vk : forall b o, gl G m Mint32 camera._gCamera 0 = Some (Vptr b o) -> ~ LsContract.gblk G NBL b /\ b <> PB.
+Hypothesis Vk : cam_ok lp PB no so m.
 (* k0's saved command stays in its script *)
 Definition same_scr (m' : mem) : Prop := exists b o o', Mem.load Mint32 m pool (k0 * OSZ + O_CMD) = Some (Vptr b o)
   /\ Mem.load Mint32 m' pool (k0 * OSZ + O_CMD) = Some (Vptr b o').
@@ -167,7 +168,8 @@ Proof.
   assert (Ec' : rd_cut G m' = Some cut).
   { unfold rd_cut in Ec |- *. destruct (gl G m Mint32 CA._gCamera 0) as [w|] eqn:Eg; [ | discriminate Ec ].
     rewrite (GK Mint32 CA._gCamera 0 _ ltac:(vm_compute; reflexivity) Eg). destruct w as [| | | | | b o]; try exact Ec.
-    refine (opt_keep zu _ _ _ eq_refl _ Ec). intros x. rewrite !CM.load_eq. destruct (Vk b o eq_refl) as (N1 & N2). exact (hk_g _ _ K _ b _ x N1 N2). }
+    refine (opt_keep zu _ _ _ eq_refl _ Ec). intros x. rewrite !CM.load_eq. destruct (Vk b o Eg) as (N1 & N2). apply (hk_g _ _ K _ b _ x N1).
+    cbn [size_chunk]. intros i Hi. replace i with (Ptrofs.unsigned o + C_CUT) by lia. exact N2. }
   rewrite Ec'.
   glo GK H zs Mint16signed CA._gCutsceneTimer 0. glo GK H zs Mint16signed CA._sCutsceneShot 0.
   glo GK H zu Mint8unsigned CA._sObjectCutscene 0. glo GK H zu Mint8unsigned CA._gRecentCutscene 0.

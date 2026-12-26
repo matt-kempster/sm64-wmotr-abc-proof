@@ -3,7 +3,7 @@
 (* entry facts read off the object world (ow_core), as BoxEntry for a box.   *)
 (*   lid_hold_ow  holdp after; the view is LidStep.put of the new lid, upd1; *)
 (*                the other slots (Hk); the lists after (SXa: lst, SM)       *)
-(*   what stays asked: aud_w, TABS (through LD0), the camera pointer, the    *)
+(*   what stays asked: aud_w, TABS (through LD0), the camera (cam_w), the    *)
 (*   save file and course numbers (LidView.sav_ok), the lists (LD0)          *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
@@ -37,11 +37,11 @@ Theorem lid_hold_ow : forall pool la fl gol gmo sdp gdi bm bco m rs fs k v l PB 
   Mem.load Mint32 m bnp 0 = Some (Vptr PB no) -> Mem.load Mint32 m bsp 0 = Some (Vptr PB so) ->
   ow_core G pool la fl gol gmo sdp gdi bm m rs fs -> FfWorld.aud_w G m -> Ple (Genv.genv_next G) (Mem.nextblock m) ->
   In k (nth 9 rs []) -> runs G pool m k LIDS = true -> Mem.load Mint32 m bco 0 = Some (slot_v pool k) ->
-  (forall b o, gl G m Mint32 camera._gCamera 0 = Some (Vptr b o) -> (forall id, Genv.find_symbol G id <> Some b) /\ b <> PB) ->
+  FfWorld.cam_w G m ->
   sav_ok lp m -> LidUpd.LD0 lp PB no so bnp bsp bna bsa bdp m ->
   rd_view G m = Some v -> holdv v = true -> rd_lid m pool k = Some l -> live l = true ->
   forall t m' vr, eval_funcall function_entry2 G m (Internal behavior_script.f_cur_obj_update) [] t m' vr -> LidPlace.holdp G m ->
-  LidPlace.holdp G m' /\ OtherKeep.Hk lp pool la PB rs k m m' /\ runs G pool m' k LIDS = true
+  LidPlace.holdp G m' /\ OtherKeep.Hk lp pool la PB no so rs k m m' /\ runs G pool m' k LIDS = true
   /\ LidUpd.SXa lp pool PB no so bnp bsp bna bsa bdp k m m'
   /\ exists l', rd_lid m' pool k = Some l' /\ rd_view G m' = Some (put v l') /\ upd1 (v_unl v) l l' /\ holdv (put v l') = true.
 Proof.
@@ -76,19 +76,20 @@ Proof.
     { repeat match type of Rl' with context [zs ?x] => destruct (zs x); cbn in Rl'; [ | discriminate Rl' ] end. injection Rl' as <-. exact E. }
     unfold ld32 in Lk. rewrite ObjWorld.CM.load_eq in Lk.
     destruct (proj2 (Co k Ic) b w Rk' Lk ltac:(unfold COLL_OFF; lia)) as (mb & Sm & Lm). rewrite SBL in Sm. injection Sm as <-. exact Lm. }
-  assert (V0 : vst lp pool la gmo PB m rs k).
+  assert (V0 : vst lp pool la gmo PB no so m rs k).
   { constructor; [ exact Vr | exact Nr | exact Ik | exact Rk | | | ].
     - intros j Hj. destruct (ow_script _ _ _ _ _ _ _ _ _ _ _ _ W j) as (id & b & o & _ & _ & L); [ destruct Hj as [Hj | Hj]; exact (ObjRing.nth_in_concat _ _ _ Hj) | ].
       exists b, o. exact L.
     - destruct (ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (km & I1 & L & _). exists km. exact (conj I1 L).
-    - intros b o L. destruct (Cam b o L) as (Q1 & Q2). split; [ intros (id & _ & Sb); exact (Q1 id Sb) | exact Q2 ]. }
+    - exact (cam_ok_w lp PB no so m bnp bsp Cam Snp Ssp L2 L1). }
   assert (E0 : est lp pool la fl gol m rs fs).
   { constructor; [ exact (ow_free _ _ _ _ _ _ _ _ _ _ _ _ W) | exact Nd | exact (ow_gfx _ _ _ _ _ _ _ _ _ _ _ _ W) | exact (ow_gol _ _ _ _ _ _ _ _ _ _ _ _ W)
       | exact (ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W) | intros _; exact (proj1 (AudioInv.aud_w_eq _ _) Au) | exact N ]. }
   intros t m' vr Ev HP.
+  assert (H9 : exists x y z, LidUpd.E9 lp pool PB no so bnp bsp bna bsa bdp k m l x y z) by (eapply LidUpd.lid_e9; eassumption).
   assert (X : LidPlace.holdp G m') by (eapply LidUpd.upd_hold; eassumption).
   assert (Y : LidUpd.SXa lp pool PB no so bnp bsp bna bsa bdp k m m') by (eapply LidUpd.upd_sx; eassumption).
-  assert (Z : LidUpd.rk lp pool la PB k m rs m' /\ runs G pool m' k LIDS = true) by (eapply LidUpd.upd_rk; eassumption).
+  assert (Z : LidUpd.rk lp pool la PB no so k m rs m' /\ runs G pool m' k LIDS = true) by (eapply LidUpd.upd_rk; eassumption).
   destruct Z as (((k1 & K & Nk) & R) & Rn).
   split; [ exact X | split; [ | split; [ exact Rn | split; [ exact Y | eapply LidUpd.upd_run; eassumption ] ] ] ].
   eapply OtherKeep.hk_kp; eassumption.

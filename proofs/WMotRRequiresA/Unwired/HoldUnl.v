@@ -17,7 +17,7 @@ From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjAlloc ObjPhase ObjLoop RenderKeep ClearKeep ClearRun BlindKeep MplatKeep FfWorld
   UnloadRows UnloadSharp UnloadSi UnloadPc UnloadLoop UnloadObj AudioInv CapAudio.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody HoldClear.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUnl LidUpd LidFloor LidPlat UnlWalk.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUnl LidUpd LidFloor LidPlat UnlWalk SavePin.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -502,9 +502,9 @@ Theorem h_unload : forall bf fd m0 vargs t m vr v,
   An m0 -> HH Sn1 m0 -> rd_view G m0 = Some v -> eval_funcall function_entry2 G m0 fd vargs t m vr ->
   (exists t1 bs, dok v t1 bs /\ rd_view G m = Some (drop v t1 bs)) /\ LP.places G m /\ ds G m /\ (forall k, off_box G pool m0 k -> off_box G pool m k)
   /\ (forall k, r9 m0 k -> act0 m0 k -> r9 m k /\ act0 m k)
-  /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s) /\ HF.stat0 lp m.
+  /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s) /\ HF.stat0 lp m /\ SavePin.sav_pin G m.
 Proof.
-  intros bf fd m0 vargs t m vr v S F HA HB V E. destruct HB as (((Hh & Pl) & Sc0) & _). pose proof (HF.an_pc lp bm bc oc0 SafeB m0 HA) as HP.
+  intros bf fd m0 vargs t m vr v S F HA HB V E. destruct HB as (((Hh & Pl) & Sc0 & Sa) & _). pose proof (HF.an_pc lp bm bc oc0 SafeB m0 HA) as HP.
   pose proof (HF.an_ow lp bm bc oc0 SafeB m0 HA) as O.
   assert (R : exists rs0, OW.rings m0 pool la = Some rs0).
   { pose proof O as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs & fs & S1' & S2 & _ & _ & _ & _ & _ & C). rewrite Hp in S1'. injection S1' as <-. rewrite Hl in S2. injection S2 as <-.
@@ -516,7 +516,8 @@ Proof.
   split; [ exact (@places_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la Hp Hl m0 rs0 R0 m rs HI Pl) | ].
   split; [ exact (sf_dsall lp m0 m Sf (proj1 Hh)) | split; [ intros k Ob; exact (sf_off lp pool m0 m k Sf Ob) | ] ].
   split; [ exact (@r9_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la Hp Hl m0 rs0 R0 m rs HI) | ].
-  split; [ intros s Os; exact (sf_sobj lp m0 m s Sf Os) | exact (sf_stat lp m0 m Sf Sc0) ].
+  split; [ intros s Os; exact (sf_sobj lp m0 m s Sf Os) | split; [ exact (sf_stat lp m0 m Sf Sc0) | ] ].
+  refine (SavePin.sav_pin_gl G m0 m _ Sa). intros x L. rewrite (fk_gl lp pool m0 m (proj1 (proj2 HI))); [ exact L | inl ].
 Qed.
 
 Theorem h_mplat : forall bf fd m vargs t m' vr v,

@@ -414,6 +414,7 @@ Section KEEP.
   Hypothesis Hsq : sqrtf_spec.
   Notation G := (lp_ge lp).
   Variables pool gB la fl bpg gol PB : block.
+  Variables no so : ptrofs.
   Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
   Hypothesis HgB : Genv.find_symbol G OLP._gCurrentObject = Some gB.
   Hypothesis Hl : Genv.find_symbol G OLP._gObjectListArray = Some la.
@@ -500,7 +501,7 @@ Section KEEP.
         pose proof (LS Mint32 OW.O_RINFO ltac:(unfold OW.O_RINFO; lia) ltac:(vm_compute; discriminate) ltac:(unfold OW.O_RINFO; cbn [size_chunk]; intros; lia)) as E2.
         exists t. split; [ rewrite E1; exact L | rewrite E2; split; [ | exact T2 ] ].
         intros E. destruct (T1 E) as (b & o & Li & D). exists b, o. split; [ exact Li | ].
-        destruct D as [D | (no & (bn & Sn & Ln) & D)]; [ left; exact D | right ]. exists no. split; [ | exact D ].
+        destruct D as [D | (nq & (bn & Sn & Ln) & D)]; [ left; exact D | right ]. exists nq. split; [ | exact D ].
         exists bn. split; [ exact Sn | ]. rewrite (LG _ _ _ _ Sn eq_refl eq_refl). exact Ln.
       + apply (proj2 (ObjAlloc.gfx_at_iff pool bpg Npb G m' Hb)). exact (ObjAlloc.gfx_keep pool bpg P m m' U QG (proj1 (ObjAlloc.gfx_at_iff pool bpg Npb G m Hb) A6)).
       + refine (FfWorld.aud_w_unch G m m' _ A7). intros b ch z (g & Hg & Sg). destruct (NE g (or_intror (or_intror Hg))). apply (LG ch g b z Sg); assumption.
@@ -521,7 +522,7 @@ Section KEEP.
   Proof. vm_compute. reflexivity. Qed.
   Variable m : mem.
   Hypothesis Vr : OW.rings m pool la = Some rs.
-  Theorem keep_hk : forall W m1 m2, SpW m1 -> WI (Mem.nextblock m1) m2 -> WR (Mem.nextblock m1) W m1 m2 -> OtherKeep.Hk lp pool la PB rs k0 m1 m2.
+  Theorem keep_hk : forall W m1 m2, SpW m1 -> WI (Mem.nextblock m1) m2 -> WR (Mem.nextblock m1) W m1 m2 -> OtherKeep.Hk lp pool la PB no so rs k0 m1 m2.
   Proof.
     intros W m1 m2 (N & I1) I2 R. pose proof (wrel_fr W m1 m2 R) as F. constructor.
     - intros i j Hi Ij Nj ch d x D L. pose proof (OtherKeep.trk_rng pool la rs m Vr i j Hi Ij) as Rj.
@@ -561,7 +562,7 @@ Section KEEP.
   Qed.
 
   (* the surface half: a walked body stores nowhere the surface lists live *)
-  Variables (no so : ptrofs) (bnp bsp bna bsa bdp : block) (lo : Z).
+  Variables (bnp bsp bna bsa bdp : block) (lo : Z).
   Hypothesis Snp : Genv.find_symbol G surface_load._sSurfaceNodePool = Some bnp.
   Hypothesis Ssp : Genv.find_symbol G surface_load._sSurfacePool = Some bsp.
   Hypothesis Sna : Genv.find_symbol G surface_load._gSurfaceNodesAllocated = Some bna.
@@ -569,12 +570,12 @@ Section KEEP.
   Hypothesis Sdp : Genv.find_symbol G surface_load._gDynamicSurfacePartition = Some bdp.
   Hypothesis LY : OW.pool_lay no so.
   Theorem keep_sd : forall W m1 m2 n a, 2908 <= lo -> WR (Mem.nextblock m1) W m1 m2 -> lo <= n <= 7000 -> 0 <= a <= 2300 ->
-    SurfObj.lst G PB no so bnp bsp bna bsa bdp lo m1 n a -> SurfObj.lst G PB no so bnp bsp bna bsa bdp lo m2 n a /\ OtherKeep.SDk lp pool k0 m1 m2.
+    SurfObj.lst G PB no so bnp bsp bna bsa bdp lo m1 n a -> SurfObj.lst G PB no so bnp bsp bna bsa bdp lo m2 n a /\ OtherKeep.SDk lp pool k0 m1 m2 /\ forall obj, SurfMore.SM G obj m1 m2.
   Proof.
     intros W m1 m2 n a B0 R B1 B2 L.
     destruct (LidSurf.quiet_sd G PB no so LY bnp bsp bna bsa bdp Sna Ssa Sdp Gl lo Snp Ssp _ m1 m2 n a B1 B2 fsk_apart L (wrel_fr W m1 m2 R)) as (L' & Q1 & Q2).
-    split; [ exact L' | split; [ exact Q1 | split; [ intros k _ _; exact (Q2 pool k) | ] ] ].
-    exact (SurfMore.quiet_sm G PB no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp Gl lo B0 _ m1 m2 n a B1 B2 fsk_apart L (wrel_fr W m1 m2 R) _).
+    pose proof (SurfMore.quiet_sm G PB no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp Gl lo B0 _ m1 m2 n a B1 B2 fsk_apart L (wrel_fr W m1 m2 R)) as Sm.
+    split; [ exact L' | split; [ | exact Sm ] ]. split; [ exact Q1 | split; [ intros k _ _; exact (Q2 pool k) | exact (Sm _) ] ].
   Qed.
 
   (* ANY SPAWNING NATIVE OF THE TABLE KEEPS H *)
@@ -586,15 +587,15 @@ Section KEEP.
     (forall j, In j (nth 9 rs []) \/ In j (nth 4 rs []) -> exists b o, Mem.load Mint32 m pool (j * OW.OSZ + OW.O_CMD) = Some (Vptr b o)) ->
     (exists b o, Mem.load Mint32 m pool (oo + OW.O_CMD) = Some (Vptr b o)) ->
     (exists km, In km (nth 0 rs []) /\ km <> k0 /\ Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool km)) ->
-    (forall b o, LidHold.gl G m Mint32 camera._gCamera 0 = Some (Vptr b o) -> ~ LsContract.gblk G LidView.NBL b /\ b <> PB) ->
+    LidView.cam_ok lp PB no so m ->
     OW.runs G pool m k0 OW.LIDS = false -> OW.runs G pool m k0 LidHold.BUDS = false -> OW.runs G pool m k0 OW.BOXS = false ->
-    SpW m' /\ OtherKeep.Hk lp pool la PB rs k0 m m' /\ OtherKeep.SDk lp pool k0 m m' /\ (LidPlace.holdp G m -> LidPlace.holdp G m').
+    SpW m' /\ OtherKeep.Hk lp pool la PB no so rs k0 m m' /\ OtherKeep.SDk lp pool k0 m m' /\ (LidPlace.holdp G m -> LidPlace.holdp G m').
   Proof.
     intros f b fd t m' vr n a Hf0 Sf Ff Ev P B0 B1 B2 L Vc (bs & o & Lc) Vm Vk N1 N2 N3.
     destruct (w_tab_sem lp H12 Hsq pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) trk _ _ trk0 f [] Hf0 b fd Sf Ff m [] t m' vr Ev (Forall2_nil _) (proj2 P))
       as (I' & R & _).
-    split; [ exact (spw_back m' _ I' (proj1 P)) | split; [ exact (keep_hk [] m m' P I' R) | split; [ exact (proj2 (keep_sd [] m m' n a B0 R B1 B2 L)) | ] ] ].
-    refine (OtherKeep.hold_same lp pool la gmo PB Hp Hl Hmo Gl rs k0 m Vr Vc Vm Vk N1 N2 m' (keep_hk [] m m' P I' R) _ (proj2 (keep_sd [] m m' n a B0 R B1 B2 L)) _).
+    split; [ exact (spw_back m' _ I' (proj1 P)) | split; [ exact (keep_hk [] m m' P I' R) | split; [ exact (proj1 (proj2 (keep_sd [] m m' n a B0 R B1 B2 L))) | ] ] ].
+    refine (OtherKeep.hold_same lp pool la gmo PB no so Hp Hl Hmo Gl rs k0 m Vr Vc Vm Vk N1 N2 m' (keep_hk [] m m' P I' R) _ (proj1 (proj2 (keep_sd [] m m' n a B0 R B1 B2 L))) _).
     - exists bs, o, o. split; [ exact Lc | exact (keep_scr [] m m' _ P R Lc) ].
     - intros _ E. congruence.
   Qed.

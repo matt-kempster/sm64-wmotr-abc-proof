@@ -44,7 +44,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Spa
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderAnim RenderKeep ClearKeep PollFlank MidKeep LevelFlank RenderFlank.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUnl SurfMore.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUnl SurfMore SavePin.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module LP := LidPlace.
@@ -235,7 +235,9 @@ Definition req (m : mem) : Prop := VW m (fun v => bitoff (v_time v) T_REQ).
    platform move (before Mario); after the non-terrain lists; after the
    unload; after the platform read; the end *)
 Inductive stg : Type := Sb | Sc | St | Sn0 | Sn1 | Su | Sp | Se.
-Definition core (m : mem) : Prop := LP.holdp G m /\ stat0 m.
+(* sav_pin: gCurrSaveFileNum is 1..4 (LidView.sav_ok asks it); nobody in the
+   frame writes it *)
+Definition core (m : mem) : Prop := LP.holdp G m /\ stat0 m /\ SavePin.sav_pin G m.
 (* the boundary, but for S1 *)
 Definition bdy (m : mem) : Prop := VW m (fun v => alive v && platv v (gplat G m) && weq v) /\ PL m.
 (* the unload from m0: what is left in m *)
@@ -285,7 +287,7 @@ Hypothesis Hunload : forall bf fd m0 vargs t m vr v,
   An m0 -> HH Sn1 m0 -> rd_view G m0 = Some v -> eval_funcall function_entry2 G m0 fd vargs t m vr ->
   (exists t1 bs, dok v t1 bs /\ rd_view G m = Some (drop v t1 bs)) /\ LP.places G m /\ ds G m /\ (forall k, off_box G pool m0 k -> off_box G pool m k)
   /\ (forall k, r9 m0 k -> act0 m0 k -> r9 m k /\ act0 m k)
-  /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s) /\ stat0 m.
+  /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s) /\ stat0 m /\ SavePin.sav_pin G m.
 (* update_mario_platform writes gMarioPlatform only: NULL or the object of a
    surface; beside the buddy it is NULL (LidPlat: ds) *)
 Hypothesis Hmplat : forall bf fd m vargs t m' vr v,
@@ -309,7 +311,7 @@ Hypothesis Hstores : forall b n, fblk b -> In n small ->
 Hypothesis Htsend : forall b le m t le' m' out v, fblk b -> A m -> HH Sp m -> rd_view G m = Some v ->
   exec_stmt function_entry2 G (OP.uo_env b) le m (nth 24 cps Sskip) t le' m' out ->
   rd_view G m' = Some (with_time v (t_end (v_time v))) /\ OW.tsa G m' = Z.testbit (t_end (v_time v)) T_ACT /\ gplat G m' = gplat G m
-  /\ LP.places G m' /\ ds G m' /\ (forall k, off_box G pool m k -> off_box G pool m' k) /\ stat0 m'
+  /\ LP.places G m' /\ ds G m' /\ (forall k, off_box G pool m k -> off_box G pool m' k) /\ (stat0 m' /\ SavePin.sav_pin G m')
   /\ (forall k, r9 m k -> r9 m' k) /\ (forall k, act0 m k -> act0 m' k)
   /\ (forall s, on_part G m' s -> on_part G m s /\ sobj m' s = sobj m s).
 (* a private frame block's alloc, stores and free do not show *)
