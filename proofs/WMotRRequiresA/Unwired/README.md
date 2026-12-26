@@ -38,4 +38,5 @@ Freed cannon lids (`docs/spawn-pool-plan.md`, section 3):
   (`docs/spawn-pool-plan.md` section 3): the clause and its clocks, its constants, no freed lid under Mario, the start.
 - `LidFloor.v`: after a real `update_mario_platform`, gMarioPlatform is not a freed lid's slot (`mplat_lid`; its premise `fl_same` across the unload: `LidUnl`).
 - `LidUnl.v`: the end-of-frame unload keeps every floor list, its surfaces and Mario's object position (`unl_fl_same`), so `mplat_lid` holds from H before the unload (`mplat_unl`).
+- `LidSurf.v`: a real load keeps `off_box` (both lids) and `aside` (the boxes and the lid at x = -4456), given the object's place (`lid_off`, `box_ds`, `lid1_ds`).
 - `LidStep.v`, `LidReal.v`, `LidView.v`, `LidUpd.v`: one real `cur_obj_update` of a lid keeps the clause's view half (`upd_run`).

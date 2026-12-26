@@ -136,7 +136,9 @@ about 265 units (level) from that lid, and it reaches action 4 about 8 frames af
 | H implies no floor under Mario names a lid that is freed | `LidPlat.lid_floor` PROVED |
 | H at the real start and after one frame, cannon locked and unlocked | `LidStart.hold_start` PROVED (unlocked: the same start with the save bit set) |
 | The lid's natives and the end of its update do `lid_next`, then the timer step; that keeps `holdv` | `LidStep.loop_run`, `init_run`, `tail_run`, `holdv_step` PROVED; joined through the script by `LidUpd.upd_run` |
-| The surfaces a lid's first update may load are `off_box` | OPEN: a fact of the loader (`SurfLocm.lid_run`) |
+| A lid's load keeps `off_box`, given its x is home .. home + 200 | `LidSurf.lid_off` PROVED; that x is not in H yet |
+| A load keeps `aside`: the boxes at their level x, z; the lid at x = -4456 | `LidSurf.box_ds`, `lid1_ds` PROVED; places not in H yet |
+| `aside` for the lid beside the buddy; `fat` for any new floor | OPEN (below) |
 | Mario's one step from `entry` stays in `box` | OPEN |
 | H is kept by the other steps | BY READING only |
 
@@ -149,8 +151,19 @@ state position = object position (platform displacement moves only the first, co
 - Its entry premises, beyond `ow_core`: `sav_ok`; the camera's block is neither a global nor the surface pools' block;
   the loader's state (`CtrObj.Kc`); and, for an update that starts at the loop, `collisionData` = the mesh
   (`coll_pin` allows NULL there: OPEN).
-- OPEN: the surface half (`ds`, `off_box`) across the loader's call. `SurfLocm.lid_run` gives the new surfaces, but asks for
-  the lid's position, scale, transform and the sine table, which no clause holds yet.
+- OPEN: the surface half (`ds`, `off_box`) across the loader's call. `SurfLocm.lid_run` now also says each new surface has
+  its x and z within 449 of the transform's translation (`grew`'s `g_sv`; any angles, sines at most 1). What is left:
+  1. *H's place clause* (`LidHold`, for `ent`): for each lid, scale 1, x = home + 4 max(0, t - 30) in action 2 (else home),
+     z = home, y within 15 of home; for each box x, z = home. And `throwMatrix` NULL, or `transform` built from such a place:
+     for these two scripts only `transform_object_vertices` builds it (BY READING: the end of `cur_obj_update` does so only for
+     flags 0x200 and 0x800, which they do not set), and a frame that does not draw the object keeps it. So a stale matrix
+     lags the lid, inside the same x range. The sines: `TabsSine` (from `TABS`). An exact y is not needed.
+  2. *The lid at (3712, 5200).* Its real vertices have z >= 5089, but the 449 bound gives only 4752, inside the strip. So H
+     must also pin its three face angles to 0, and `SurfXf.rotate_run` needs a version for angle 0 (sine entries 0 and 1024
+     are 0 and 1): bound each matrix entry by its own number (0 or 1) in place of 2, and 448 becomes 112.
+  3. *`fat`* (floors only; box walls are not `fat`). `add_surface_to_cell` uses list 0 only for normal.y > 0.01, and then the
+     integer ny is not 0, whatever `sqrtf` gives. To say so per list, `cell_run` must know that a dynamic list shares no node
+     with another list (true after the clear, when they are empty; a fresh node keeps it): one more field of `lst`.
 
 ## 4. Who asks more, and the STOP rule
 

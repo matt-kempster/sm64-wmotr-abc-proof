@@ -115,7 +115,7 @@ Qed.
 
 Lemma strip_static : forall ge m hd s xv zv h X Z, ds ge m -> floor_head ge m hd -> on_list m hd s ->
   ffl_hit16 m s xv zv h -> xv = Vint X -> zv = Vint Z ->
-  3000 < Int.signed X <= 8192 -> 4400 < Int.signed Z < 5000 -> sobj m s = Some (Vint Int.zero).
+  3000 < Int.signed X <= 8192 -> 4400 < Int.signed Z < 4990 -> sobj m s = Some (Vint Int.zero).
 Proof.
   intros ge m hd s xv zv h X Z D FH OL HH Ex Ez HX HZ.
   assert (Dec : {sobj m s = Some (Vint Int.zero)} + {sobj m s <> Some (Vint Int.zero)}).
