@@ -309,16 +309,27 @@ Ltac lds T := let K := fresh "K" in pose proof (St_rd _ _ _ _ _ _ _ T) as K; unf
 Ltac drop := repeat match goal with K : Mem.load _ _ _ _ = Some _ |- _ => clear K end.
 Ltac ldx := lazymatch goal with |- forall _ : val, Mem.load _ _ _ _ = _ -> _ => first [ ldk | intros ? _ ] end.
 Ltac fld := lazymatch goal with |- forall (_ : ptrofs) (_ : bitfield), _ => let o := fresh "o" in let bf := fresh "bf" in intros o bf; destruct bf; unfold drf; evs end.
-Ltac hav := lazymatch goal with
-  | |- forall (v : val) (m1 : mem), calls _ _ _ _ _ _ -> _ => fail
-  | |- forall _ : val, Mem.load _ _ _ _ = _ -> _ => fail
+Ltac hav := match goal with
+  | |- forall (v : val) (m1 : mem), calls _ _ _ _ _ _ -> _ => fail 1
+  | |- forall _ : val, Mem.load _ _ _ _ = _ -> _ => fail 1
   | |- forall v : val, sem_binary_operation ?g Oshl (Vint (Int.repr ?a)) ?t1 (Vint (Int.repr ?b)) ?t2 ?m = Some v -> _ =>
       let E := fresh "E" in intros ? E;
       change (sem_binary_operation g Oshl (Vint (Int.repr a)) t1 (Vint (Int.repr b)) t2 m) with (Some (Vint (Int.shl (Int.repr a) (Int.repr b)))) in E; injection E as <-
   | |- forall v : val, sem_binary_operation _ _ _ _ _ _ _ = Some v -> _ => intros ? _
+  | |- forall v : val, sem_unary_operation Oneg (Vint (Int.repr ?a)) ?t ?m = Some v -> _ =>
+      let E := fresh "E" in intros ? E; change (sem_unary_operation Oneg (Vint (Int.repr a)) t m) with (Some (Vint (Int.repr (- a)))) in E; cbn [Z.opp] in E; injection E as <-
+  | |- forall v : val, sem_cast (Vptr ?b ?o) ?t1 ?t2 ?m = Some v -> _ =>
+      let E := fresh "E" in intros ? E; change (sem_cast (Vptr b o) t1 t2 m) with (Some (Vptr b o)) in E; injection E as <-
+  | |- forall v : val, sem_cast (Vint (Int.repr ?a)) ?t1 ?t2 ?m = Some v -> _ =>
+      lazymatch a with 162 => idtac | 150 => idtac end;
+      let E := fresh "E" in intros ? E; change (sem_cast (Vint (Int.repr a)) t1 t2 m) with (Some (Vint (Int.repr a))) in E; injection E as <-
   | |- forall v : val, sem_unary_operation _ _ _ _ = Some v -> _ => intros ? _
   | |- forall v : val, sem_cast _ _ _ _ = Some v -> _ => intros ? _
   | |- forall _ : val, _ => let w := fresh "w" in intros w
+  | |- vK _ _ _ => unfold vK at 1
+  | |- vK _ _ _ _ => unfold vK at 1
+  | |- vK _ _ _ _ _ => unfold vK at 1
+  | |- forall b : block, Genv.find_symbol _ _ = Some b -> _ => let bg := fresh "bg" in let Sg := fresh "Sg" in intros bg Sg
   | |- fK _ _ ?w _ => is_var w; destruct w; try exact I end.
 Ltac sg := repeat (first [ stp | gl | fld | ldx | hav | lazymatch goal with |- _ /\ _ => split; [ reflexivity | ] end | progress anyv ]; evs).
 (* a store: the new state by the lemma L *)
@@ -420,4 +431,86 @@ Proof.
     apply b15; [ exact (proj1 (proj2 (St_rng _ _ _ _ _ _ _ T))) | exact E ].
   - refine (EO _ _ _ _ _ _ _ T _). rewrite Ea, A. apply (FN 0). left. reflexivity.
 Qed.
+
+(* ---- talking ---- *)
+Ltac ieq := repeat match goal with
+  | |- context [Int.sign_ext 16 (Int.repr ?a)] => lazymatch a with Z0 => idtac | Zpos _ => idtac | Zneg _ => idtac end;
+      rewrite (sext_small a) by lia
+  | |- context [Int.eq (Int.repr ?a) (Int.repr ?b)] =>
+  lazymatch a with Z0 => idtac | Zpos _ => idtac | Zneg _ => idtac end; lazymatch b with Z0 => idtac | Zpos _ => idtac | Zneg _ => idtac end;
+  let r := eval vm_compute in (Int.eq (Int.repr a) (Int.repr b)) in change (Int.eq (Int.repr a) (Int.repr b)) with r end.
+Ltac sq := repeat (progress (sg; ieq; evs)).
+Ltac miss := unfold select_switch; rewrite ?LidStep.sel_miss by lia; cbn [select_switch_case select_switch_default].
+Ltac hit := miss; rewrite zeq_true; cbn [seq_of_labeled_statement].
+Lemma un_s : forall s k, -2147483648 <= s <= 2147483647 -> 0 <= k <= 3 -> s <> k -> Int.unsigned (Int.repr s) <> k.
+Proof.
+  intros s k Hs Hk N E. apply N. rewrite <- (Int.signed_repr s) by num. rewrite <- (Int.repr_unsigned (Int.repr s)), E. apply Int.signed_repr. num.
+Qed.
+Ltac sx16 := rewrite ?sext_small by lia.
+
+Section TALK.
+Hypothesis A3 : b_a b0 = 3.
+Lemma act8 : v_act v0 = A_READ -> v_st v0 <= 8.
+Proof. intros E. destruct (tk_act v0 b0 H0 B0 A3) as [K | (_ & K)]; [ rewrite E in K; discriminate K | exact K ]. Qed.
+Hypothesis Ar : v_act v0 = A_READ.
+Hypothesis S8 : v_st v0 = 8.
+Notation S8b m := (St m (v_unl v0) A_READ 8 (v_obj v0) (v_rec v0) b0).
+Lemma nuS : b_s b0 <> 1 \/ b_r b0 <> 1 -> none_unl v0.
+Proof. intros K. apply (nu_held v0 b0 H0 B0 A3). apply (nheld v0 b0 B0). tauto. Qed.
+(* nothing but the requests moved, and the lids do not care *)
+Lemma fin_req : forall ob rc, ob = v_obj v0 /\ rc = v_rec v0 \/ none_unl v0 -> Fin v0 (v_unl v0) A_READ 8 ob rc (bb b0 (b_a b0) (b_s b0) 0).
+Proof.
+  intros ob rc K. rewrite A3. destruct K as [(-> & ->) | K].
+  - apply (fin_cam v0 b0 H0 B0 A3); [ left; reflexivity | right; reflexivity ].
+  - apply (fin_free v0 b0 H0 B0 A3 K). left. lia.
+Qed.
+Lemma fin_go : none_unl v0 -> forall ob rc s, Fin v0 (v_unl v0) A_READ 9 ob rc (bb b0 0 s 0).
+Proof. intros K ob rc s. apply (fin_free v0 b0 H0 B0 A3 K). right. reflexivity. Qed.
+
+Ltac fin := try match goal with |- ?q _ _ _ => unfold q end; evs.
+Theorem cannon_run : forall m d1 d2 t0 m' vr, S8b m -> b_r b0 = 1 ->
+  eval_funcall function_entry2 ge m (Internal OB.f_bobomb_buddy_cannon_dialog) [d1; d2] t0 m' vr -> Ok m'.
+Proof.
+  intros m d1 d2 t0 m' vr T R1 H. pose proof (proj1 (St_rng _ _ _ _ _ _ _ T)) as Rs.
+  fstart OB.f_bobomb_buddy_cannon_dialog. lds T. sg. LidStep.swi.
+  destruct (Z.eq_dec (b_s b0) 0) as [Es | N0]; [ | destruct (Z.eq_dec (b_s b0) 1) as [Es | N1]; [ | destruct (Z.eq_dec (b_s b0) 2) as [Es | N2]; [ | destruct (Z.eq_dec (b_s b0) 3) as [Es | N3] ] ] ].
+  - (* the first dialog *)
+    assert (Nu : none_unl v0) by (apply nuS; left; lia).
+    replace (Int.unsigned (Int.repr (b_s b0))) with 0 by (rewrite Es; reflexivity). hit. LidStep.forget. sq.
+    intros vq m1 C. drop. destruct (Hcod _ _ _ _ _ _ _ _ _ _ _ T C) as (r & -> & Rr & K). clear C T.
+    sq. sx16. rewrite LidStep.eq_repr by lia. destruct (r =? 0) eqn:Er; sq.
+    + fin. destruct K as [(_ & T) | [(_ & T) | (_ & _ & T)]]; out T; apply fin_req; right; exact Nu.
+    + apply Z.eqb_neq in Er. destruct K as [(E & _) | [(E & _) | (Ec & Eo & T)]]; [ contradiction | contradiction | ].
+      intros vs m2 C. pose proof (Hsave _ _ _ _ _ _ _ _ _ T C) as T2. clear C T. rename T2 into T. lds T. sg.
+      intros vn m3 C. drop. destruct (Hnear _ _ _ _ _ _ _ _ _ _ T Sg C) as (T2 & K).
+      clear C T. rename T2 into T. lds T. destruct K as [(-> & D) | (o & ->)]; sq.
+      * sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. rewrite A3. apply (fin_unl0 v0 b0 H0 B0 A3); [ lia | rewrite L0; exact D ].
+      * sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. rewrite A3. apply (fin_unl v0 b0 H0 B0 A3); [ congruence | exact Es | exact R1 | reflexivity ].
+  - (* the camera's shot *)
+    replace (Int.unsigned (Int.repr (b_s b0))) with 1 by (rewrite Es; reflexivity). hit. LidStep.forget. sg.
+    intros vn m1 C. drop. destruct (Hnear _ _ _ _ _ _ _ _ _ _ T Sg C) as (T2 & _).
+    clear C T. rename T2 into T. sg. intros vc m2 C. apply (Hco _ _ _ _ _ _ _ _ _ _ T) in C. clear T.
+    destruct C as [(-> & T) | [(-> & Ec & T) | (-> & Ec & Erc & T)]]; lds T; sq.
+    + fin. out T. apply fin_req. left. split; reflexivity.
+    + fin. out T. rewrite A3. apply (fin_cam v0 b0 H0 B0 A3); [ right; reflexivity | left; split; [ congruence | discriminate ] ].
+    + sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. rewrite A3.
+      apply (fin_free v0 b0 H0 B0 A3); [ apply (nu_done v0 b0 H0 B0 A3); [ congruence | exact Erc ] | left; lia ].
+  - (* the second dialog *)
+    assert (Nu : none_unl v0) by (apply nuS; left; lia).
+    replace (Int.unsigned (Int.repr (b_s b0))) with 2 by (rewrite Es; reflexivity). hit. LidStep.forget. sq.
+    intros vq m1 C. drop. destruct (Hcod _ _ _ _ _ _ _ _ _ _ _ T C) as (r & -> & Rr & K). clear C T.
+    sq. sx16. rewrite LidStep.eq_repr by lia.
+    assert (T : exists ob rc, St m1 (v_unl v0) A_READ 8 ob rc b0) by (destruct K as [(_ & T) | [(_ & T) | (_ & _ & T)]]; do 2 eexists; exact T).
+    destruct T as (ob & rc & T). lds T. destruct (r =? 0); sq.
+    + fin. out T. apply fin_req. right. exact Nu.
+    + sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. rewrite A3. apply (fin_free v0 b0 H0 B0 A3 Nu). left. lia.
+  - (* let go *)
+    assert (Nu : none_unl v0) by (apply nuS; left; lia).
+    replace (Int.unsigned (Int.repr (b_s b0))) with 3 by (rewrite Es; reflexivity). hit. LidStep.forget. sq.
+    intros vq m1 C. drop. pose proof (Hnpc0 _ _ _ _ _ _ _ T C) as T2. clear C T. rename T2 into T. lds T. sg.
+    sts St_f T. sg. sto_o 28 T. sg. sts St_i T. sg. sts St_a T. sg. sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. apply fin_go. exact Nu.
+  - pose proof (un_s _ 0 Rs ltac:(lia) N0). pose proof (un_s _ 1 Rs ltac:(lia) N1). pose proof (un_s _ 2 Rs ltac:(lia) N2). pose proof (un_s _ 3 Rs ltac:(lia) N3).
+    miss. cbn [seq_of_labeled_statement]. sq. fin. out T. apply fin_req. left. split; reflexivity.
+Qed.
+End TALK.
 End RUN.
