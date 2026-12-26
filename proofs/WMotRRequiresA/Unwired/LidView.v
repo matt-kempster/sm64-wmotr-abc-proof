@@ -431,10 +431,12 @@ Proof.
     apply (nodup_concat_disj rs i 12 k N Hi I). rewrite E. left. reflexivity.
 Qed.
 
-Theorem spawn_step : forall m rs fs k0 v m1, est m rs fs -> rings m pool la = Some rs -> spawn G pool (k0 * OSZ) m v m1 ->
+(* what the spawn leaves alone, as a frame *)
+Definition SPR (k : Z) : reg := fun b z => AKEEP pool la fl bpg b z /\ KP pool (k * OSZ) b z /\ ~ LsContract.gblk G UnloadObj.ws_u b.
+Theorem spawn_un : forall m rs fs k0 v m1, est m rs fs -> rings m pool la = Some rs -> spawn G pool (k0 * OSZ) m v m1 ->
   exists k, v = slot_v pool k /\ 0 <= k < NSLOT /\ (forall i, (i = 0 \/ i = 4 \/ i = 9)%nat -> ~ In k (nth i rs []))
     /\ (exists rs', rings m1 pool la = Some rs' /\ nth 9 rs' [] = nth 9 rs [] /\ nth 4 rs' [] = nth 4 rs [])
-    /\ kp (OFF (fun _ => True) k0 k) m m1.
+    /\ Mem.unchanged_on (SPR k) m m1.
 Proof.
   intros m rs fs k0 v m1 [E1 E2 E3 E4 E5 E6 E7] Vr (bc & Sbc & (b & fd & t & S & F & H)).
   rewrite (is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) dm_so _ _ S F) in H.
@@ -447,25 +449,33 @@ Proof.
   exists k. split; [ reflexivity | split; [ exact Hk | split; [ | split ] ] ].
   - intros i Hi. exact (proj1 (TK i ltac:(lia))).
   - eexists. split; [ exact R | ]. rewrite !upd_nth_ne by discriminate. split; apply TK; discriminate.
-  - assert (A : forall b z, OFF (fun _ => True) k0 k b z -> AKEEP pool la fl bpg b z /\ KP pool (k * OSZ) b z /\ ~ LsContract.gblk G UnloadObj.ws_u b).
-    { intros b' z [(-> & j & d & Hj & Hd & -> & Njk & _) | (N & _)].
-      - split; [ split | split ].
-        + unfold Gkeep, GCELL, G_PREV, G_CHILD, OSZ. intros [(_ & j' & Hj' & K) | (K & _)]; [ lia | exact (Npb lp pool bpg Hp Hb K) ].
-        + unfold RCELL, O_NEXT, O_PREV, OSZ. intros [(_ & j' & Hj' & K) | [K | K]]; [ lia | exact (Npl lp pool la Hp Hl K) | exact (Npf lp pool fl Hp Hf K) ].
-        + unfold KP, OSZ in *. right. lia.
-        + apply (UnloadObj.gblk_not G _ _ _ Hp). vm_compute. reflexivity.
-      - assert (M1 : b' <> pool) by (intros ->; exact (N pool_nbl)).
-        assert (M2 : b' <> la) by (intros ->; exact (N (in_nbl _ _ (or_intror (or_introl eq_refl)) Hl))).
-        assert (M3 : b' <> fl) by (intros ->; exact (N (in_nbl _ _ (or_intror (or_intror (or_introl eq_refl))) Hf))).
-        assert (M4 : b' <> bpg) by (intros ->; exact (N (in_nbl _ _ (or_intror (or_intror (or_intror (or_introl eq_refl)))) Hb))).
-        split; [ split | split ].
-        + intros [(K & _) | (K & _)]; [ exact (M1 K) | exact (M4 K) ].
-        + intros [(K & _) | [K | K]]; [ exact (M1 K) | exact (M2 K) | exact (M3 K) ].
-        + left. exact M1.
-        + intros K. exact (N (ws_nbl b' K)). }
-    apply (kp_trans _ m mu m1).
-    + apply (kp_un _ _ _ _ (FullPool.took_unch lp pool la fl bpg _ _ _ _ _ _ _ T)). exact A.
-    + apply (kp_un _ _ _ _ U). intros b' z O. destruct (A b' z O) as (A1 & A2 & _). exact (conj A1 A2).
+  - apply (Mem.unchanged_on_trans _ m mu m1).
+    + exact (FullPool.took_unch lp pool la fl bpg _ _ _ _ _ _ _ T).
+    + apply (Mem.unchanged_on_implies _ _ _ _ U). intros b' z (A1 & A2 & _) _. exact (conj A1 A2).
+Qed.
+Theorem spawn_step : forall m rs fs k0 v m1, est m rs fs -> rings m pool la = Some rs -> spawn G pool (k0 * OSZ) m v m1 ->
+  exists k, v = slot_v pool k /\ 0 <= k < NSLOT /\ (forall i, (i = 0 \/ i = 4 \/ i = 9)%nat -> ~ In k (nth i rs []))
+    /\ (exists rs', rings m1 pool la = Some rs' /\ nth 9 rs' [] = nth 9 rs [] /\ nth 4 rs' [] = nth 4 rs [])
+    /\ kp (OFF (fun _ => True) k0 k) m m1.
+Proof.
+  intros m rs fs k0 v m1 E0 Vr S. destruct (spawn_un m rs fs k0 v m1 E0 Vr S) as (k & Ev & Hk & Nk & R & U).
+  exists k. split; [ exact Ev | split; [ exact Hk | split; [ exact Nk | split; [ exact R | ] ] ] ].
+  apply (kp_un _ _ _ _ U).
+  intros b' z [(-> & j & d & Hj & Hd & -> & Njk & _) | (N & _)].
+  - split; [ split | split ].
+    + unfold Gkeep, GCELL, G_PREV, G_CHILD, OSZ. intros [(_ & j' & Hj' & K) | (K & _)]; [ lia | exact (Npb lp pool bpg Hp Hb K) ].
+    + unfold RCELL, O_NEXT, O_PREV, OSZ. intros [(_ & j' & Hj' & K) | [K | K]]; [ lia | exact (Npl lp pool la Hp Hl K) | exact (Npf lp pool fl Hp Hf K) ].
+    + unfold KP, OSZ in *. right. lia.
+    + apply (UnloadObj.gblk_not G _ _ _ Hp). vm_compute. reflexivity.
+  - assert (M1 : b' <> pool) by (intros ->; exact (N pool_nbl)).
+    assert (M2 : b' <> la) by (intros ->; exact (N (in_nbl _ _ (or_intror (or_introl eq_refl)) Hl))).
+    assert (M3 : b' <> fl) by (intros ->; exact (N (in_nbl _ _ (or_intror (or_intror (or_introl eq_refl))) Hf))).
+    assert (M4 : b' <> bpg) by (intros ->; exact (N (in_nbl _ _ (or_intror (or_intror (or_intror (or_introl eq_refl)))) Hb))).
+    split; [ split | split ].
+    + intros [(K & _) | (K & _)]; [ exact (M1 K) | exact (M4 K) ].
+    + intros [(K & _) | [K | K]]; [ exact (M1 K) | exact (M2 K) | exact (M3 K) ].
+    + left. exact M1.
+    + intros K. exact (N (ws_nbl b' K)).
 Qed.
 
 (* ---- 7. the views ---- *)
