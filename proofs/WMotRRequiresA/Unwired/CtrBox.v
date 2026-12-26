@@ -6,19 +6,20 @@
 (*              (not bytes 0-1, not collisionData) and allow_n (pre2_fr);    *)
 (*              then CtrLocm.box_ctr                                         *)
 (*   box_loop_ctr  bhv_exclamation_box_loop: TABS makes the indirect call    *)
-(*              one of the six real actions; five store nothing there        *)
-(*              (CtrSound.ctr_all)                                           *)
+(*              one of the six real actions; 0, 3, 5 write their own slot    *)
+(*              only (three_fr); 1 and 4 spawn: premise spawn_quiet, from    *)
+(*              Links (obj_w's rings, free list, graph links; lvl_w's audio)  *)
 (* ===================================================================== *)
 From Coq Require Import ZArith List Lia Bool String.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep Linking.
-From SM64.Generated Require behavior_actions surface_load object_helpers object_list_processor.
+From SM64.Generated Require behavior_actions surface_load object_helpers object_list_processor area.
 From SM64.Proofs Require Import SymbolicLinking ActionValueFrame Taint RealFrameLinked AGates CensusV2 SpawnInit
   LinkedTwelve SpawnBodies.
 From SM64.Proofs Require FpuFloor SaveDoSaveBody MtxfBody.
 From SM64.Proofs.WMotRRequiresA Require BhvStep ObjFrame ObjTable SpawnNv ObjKit ObjWorld WMotRLevel.
 From SM64.Proofs.WMotRRequiresA Require Import NvTab ObjSelf.
-From SM64.Proofs.WMotRRequiresA Require Tabs.
+From SM64.Proofs.WMotRRequiresA Require Tabs FfWorld ObjAlloc ObjCreate.
 From SM64.Proofs.WMotRRequiresA Require Import TabDef.
 From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf Unwired.SurfVerts Unwired.SurfObj Unwired.SurfLocm
   Unwired.CtrCell Unwired.CtrObj Unwired.CtrLocm Unwired.CtrFoot Unwired.CtrWalk Unwired.CtrSound.
@@ -125,7 +126,7 @@ Section BOX.
   Qed.
 
   (* ---- the frame of the code before the load ---- *)
-  Definition X2 : reg := fun b z => (b = Ob /\ forall r, In r XB2 -> ~ (oo + fst r <= z < oo + snd r))
+  Definition X2 : reg := fun b z => (b = Ob /\ oo <= z < oo + OF.OSZ /\ forall r, In r XB2 -> ~ (oo + fst r <= z < oo + snd r))
     \/ exists x, In x OF.allow_n /\ Genv.find_symbol G x = Some b.
   Lemma ocu2 : Ptrofs.unsigned oc = oo.
   Proof. apply Ptrofs.unsigned_repr. change Ptrofs.max_unsigned with 4294967295. lia. Qed.
@@ -135,10 +136,12 @@ Section BOX.
     eapply Mem.unchanged_on_implies; [ exact H | ]. intros b z (V & N) _.
     destruct (peq b Ob) as [-> | Nb].
     - left. split; [ reflexivity | ].
+      destruct (zle oo z), (zlt z (oo + OF.OSZ)).
+      2, 3, 4: left; unfold own; rewrite ocu2; lia.
       destruct (existsb (fun r => (oo + fst r <=? z) && (z <? oo + snd r)) XB2) eqn:E.
       + right. unfold obad. rewrite ocu2. apply existsb_exists in E as (r & Hr & E). apply andb_prop in E as [E1 E2].
         apply Z.leb_le in E1. apply Z.ltb_lt in E2. exists r. split; [ exact Hr | lia ].
-      + exfalso. apply N. left. split; [ reflexivity | ]. intros r Hr Hz.
+      + exfalso. apply N. left. split; [ reflexivity | split; [ lia | ] ]. intros r Hr Hz.
         assert (Q : existsb (fun r => (oo + fst r <=? z) && (z <? oo + snd r)) XB2 = true); [ | congruence ].
         apply existsb_exists. exists r. split; [ exact Hr | ].
         rewrite (proj2 (Z.leb_le _ _)), (proj2 (Z.ltb_lt _ _)) by lia. reflexivity.
@@ -155,7 +158,7 @@ Section BOX.
   Definition Half (m : mem) : Prop := exists i, Mem.load Mint16signed m Ob oo = Some (Vint i).
   Lemma X2_pool : forall z, X2 Ob z -> ~ rng Ob oo 2 Ob z /\ ~ rng Ob (oo + 536) 4 Ob z.
   Proof.
-    intros z [(_ & N) | (x & Hx & Sx)]; [ | exfalso ].
+    intros z [(_ & _ & N) | (x & Hx & Sx)]; [ | exfalso ].
     { split; intros (_ & Hz); [ apply (N (0, 2) (or_introl eq_refl)) | apply (N (536, 540) (or_intror (or_intror (or_intror (or_introl eq_refl))))) ];
         cbn [fst snd]; lia. }
     assert (E : x = object_list_processor._gObjectPool) by (eapply Genv.genv_vars_inj; eassumption). subst x.
@@ -296,35 +299,95 @@ Section BOX.
   Qed.
 
   (* ---- the native ---- *)
-  Variable S : block -> Prop.
-  Hypothesis HS : forall x b, mem_id x gs3 = true -> Genv.find_symbol G x = Some b -> S b.
-  Hypothesis NS : ~ S bsa.
+  Variables (la fl bpg : block) (k : Z).
+  Hypothesis Sla : Genv.find_symbol G object_list_processor._gObjectListArray = Some la.
+  Hypothesis Sfl : Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl.
+  Hypothesis Sbp : Genv.find_symbol G area._gObjParentGraphNode = Some bpg.
+  Hypothesis Ek : oo = k * OW.OSZ.
+  Hypothesis Hk : 0 <= k < OW.NSLOT.
 
-  Definition five : list ident := [BO._exclamation_box_act_0; BO._exclamation_box_act_1; BO._exclamation_box_act_3;
-    BO._exclamation_box_act_4; BO._exclamation_box_act_5].
-  Lemma five_in : forall f, In f five -> In (f, true, true) (vt_of vt0 ctr_tab).
+  (* THE LINKS: obj_w's ow_rings, ow_free, ow_part, ow_gfx, and lvl_w's
+     audio clause (what an eviction asks) *)
+  Definition Links (m : mem) : Prop :=
+    (exists rs fs, OW.rings m Ob la = Some rs /\ OW.free_list m Ob fl = Some fs /\ NoDup (concat rs ++ fs))
+    /\ OW.gfx_ok G Ob m /\ FfWorld.aud_w G m.
+
+  Lemma X2_links : forall m m', globs_valid m -> fr X2 m m' -> Links m -> Links m'.
   Proof.
-    assert (C : forallb (fun f => existsb (fun en => let '(g, r, p) := en in Pos.eqb g f && r && p) (vt_of vt0 ctr_tab)) five = true)
-      by (vm_compute; reflexivity).
-    intros f Hf. pose proof (proj1 (forallb_forall _ _) C f Hf) as E. cbv beta in E.
-    apply existsb_exists in E as ([[g r] p] & Hin & E). apply andb_prop in E as [E E3]. apply andb_prop in E as [E1 E2].
-    apply Pos.eqb_eq in E1. subst g r p. exact Hin.
+    intros m m' GV R ((rs & fs & L1 & L2 & L3) & L4 & L5).
+    assert (Nl : Ob <> la) by exact (ne_sym G _ _ _ _ Sob Sla eq_refl).
+    assert (Nf : Ob <> fl) by exact (ne_sym G _ _ _ _ Sob Sfl eq_refl).
+    assert (Nb : Ob <> bpg) by exact (ne_sym G _ _ _ _ Sob Sbp eq_refl).
+    set (Q := fun b z => Mem.valid_block m b /\ ~ X2 b z).
+    assert (U : Mem.unchanged_on Q m m') by exact (proj2 R).
+    assert (QG : forall g b z, Genv.find_symbol G g = Some b -> mem_i g OF.allow_n = false ->
+      Pos.eqb g object_list_processor._gObjectPool = false -> Q b z).
+    { intros g b z Sg E1 E2. split; [ exact (GV _ _ Sg) | exact (X2_glob g b z Sg E1 E2) ]. }
+    assert (QP : forall j d, 0 <= j < OW.NSLOT -> 4 <= d < 20 \/ 96 <= d < 104 -> Q Ob (j * OW.OSZ + d)).
+    { intros j d Hj Hd. split; [ exact (GV _ _ Sob) | ]. intros [(_ & O & N) | (x & Hx & Sx)].
+      - change OF.OSZ with 608 in O. change OW.OSZ with 608 in *. destruct (Z.eq_dec j k) as [-> | Ne].
+        + destruct Hd as [Hd | Hd]; [ apply (N (4, 20) (or_intror (or_introl eq_refl))) | apply (N (96, 104) (or_intror (or_intror (or_introl eq_refl)))) ];
+            cbn [fst snd]; rewrite Ek; lia.
+        + rewrite Ek in O. destruct (Z_lt_le_dec j k); nia.
+      - assert (E : x = object_list_processor._gObjectPool) by (eapply Genv.genv_vars_inj; eassumption). subst x.
+        revert Hx. apply mem_i_false. reflexivity. }
+    assert (QR : forall j i, 0 <= j < OW.NSLOT -> j * OW.OSZ + OW.O_NEXT <= i < j * OW.OSZ + OW.O_PREV + 4 -> Q Ob i).
+    { intros j i Hj Hi. replace i with (j * OW.OSZ + (i - j * OW.OSZ)) by lia. apply QP; [ exact Hj | ].
+      unfold OW.O_NEXT, OW.O_PREV in Hi. lia. }
+    assert (QC : forall b z, ObjAlloc.GCELL Ob bpg b z -> Q b z).
+    { intros b z [(-> & j & Hj & Hz) | (-> & Hz)]; [ | exact (QG _ _ _ Sbp eq_refl eq_refl) ].
+      replace z with (j * OW.OSZ + (z - j * OW.OSZ)) by lia. apply QP; [ exact Hj | ]. unfold OW.G_PREV, OW.G_CHILD in Hz. lia. }
+    split; [ exists rs, fs; split; [ | split; [ | exact L3 ] ] | split ].
+    - exact (ObjAlloc.rings_keep Ob la Q QR (fun i => QG _ _ i Sla eq_refl eq_refl) _ m' _ Nl U L1).
+    - exact (ObjAlloc.free_keep Ob fl Q QR (fun i => QG _ _ i Sfl eq_refl eq_refl) _ m' _ U L2).
+    - apply (proj2 (ObjAlloc.gfx_at_iff Ob bpg Nb G m' Sbp)).
+      exact (ObjAlloc.gfx_keep Ob bpg Q _ m' U QC (proj1 (ObjAlloc.gfx_at_iff Ob bpg Nb G m Sbp) L4)).
+    - refine (FfWorld.aud_w_unch G m m' _ L5). intros b ch z (g & Hg & Sg). apply (fr_load _ _ _ _ _ _ R (GV _ _ Sg)).
+      intros i _. apply (X2_glob g b i Sg).
+      + apply negb_true_iff. exact (proj1 (forallb_forall (fun x => negb (mem_i x OF.allow_n)) FfWorld.aud_ls_ids) ltac:(vm_compute; reflexivity) g Hg).
+      + apply negb_true_iff. exact (proj1 (forallb_forall (fun x => negb (Pos.eqb x object_list_processor._gObjectPool)) FfWorld.aud_ls_ids) ltac:(vm_compute; reflexivity) g Hg).
   Qed.
 
-  Lemma act_ctr : forall f, In f (BO._exclamation_box_act_2 :: five) -> forall A m t m' vr a b fd, K A m a -> Need m -> RC3 lp S m ->
+  (* actions 0, 3 and 5 spawn nothing: the own-slot frame *)
+  Definition three : list ident := [BO._exclamation_box_act_0; BO._exclamation_box_act_3; BO._exclamation_box_act_5].
+  Lemma T3_three : forall f, In f three -> In (f, 9%nat, []) T3.
+  Proof.
+    assert (C : forallb (fun f => existsb (fun en => let '(g, i, ks) := en in Pos.eqb g f && Nat.eqb i 9 && match ks with [] => true | _ => false end) T3) three = true)
+      by (vm_compute; reflexivity).
+    intros f Hf. pose proof (proj1 (forallb_forall _ _) C f Hf) as E. cbv beta in E.
+    apply existsb_exists in E as ([[g i] ks] & Hin & E). apply andb_prop in E as [E E3]. apply andb_prop in E as [E1 E2].
+    apply Pos.eqb_eq in E1. apply Nat.eqb_eq in E2. destruct ks; [ | discriminate E3 ]. subst g i. exact Hin.
+  Qed.
+  Lemma three_fr : forall f A m a b fd t m' vr, In f three -> K A m a -> globs_valid m ->
+    Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+    eval_funcall function_entry2 G m fd [] t m' vr -> fr X2 m m'.
+  Proof.
+    intros f A m a b fd t m' vr Hf H V Hs Hff Hev. destruct (si_gv A m a H V) as (H1 & H2). apply (sfr_X2 m m' V).
+    exact (OF.obj_body_frame_x lp H12 Hsq Ob bco oc Sob Sco hoc2 al2 XB2 (Mem.nextblock m) T3 T3_ok
+              _ _ _ b fd m [] t m' vr (T3_three f Hf) Hs Hff Hev (Forall2_nil _) H1 H2).
+  Qed.
+
+  (* THE ONE OPEN PREMISE: the two spawning actions leave the counter alone,
+     from the links (CtrStores.link_tab_ok: action 1 passes the walk) *)
+  Definition two : list ident := [BO._exclamation_box_act_1; BO._exclamation_box_act_4].
+  Definition spawn_quiet : Prop := forall f A m a b fd t m' vr, In f two -> K A m a -> Need m -> Links m -> TABS G m ->
+    Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+    eval_funcall function_entry2 G m fd [] t m' vr -> Mem.load Mint32 m' bsa 0 = Mem.load Mint32 m bsa 0.
+  Hypothesis Hq : spawn_quiet.
+  Definition five : list ident := three ++ two.
+
+  Lemma act_ctr : forall f, In f (BO._exclamation_box_act_2 :: five) -> forall A m t m' vr a b fd, K A m a -> Need m -> Links m -> TABS G m ->
     Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
     eval_funcall function_entry2 G m fd [] t m' vr ->
     exists a', bound m a a' /\ Mem.load Mint32 m' bsa 0 = Some (Vint (Int.repr a')).
   Proof.
-    intros f Hf A m t m' vr a b fd H N R Hs Hff Hev. destruct Hf as [<- | Hf].
+    intros f Hf A m t m' vr a b fd H N R T Hs Hff Hev. destruct Hf as [<- | Hf].
     - assert (Efd : fd = Internal BO.f_exclamation_box_act_2)
         by (refine (is_fn_lp 9 _ _ _ _ _ Hs Hff); vm_compute; reflexivity).
       rewrite Efd in Hev. exact (act2_ctr A m t m' vr a H N Hev).
-    - pose proof (proj1 N _ _ Ssa) as V.
-      destruct (ctr_all lp H12 Hsq S HS bsa Ssa NS f true true (five_in f Hf) b fd Hs Hff m m [] t m' vr Hev
-                  ltac:(discriminate) R V (SpawnNv.NI_refl _ _)) as (Q & _).
-      exists a. split; [ apply bound0 | ]. rewrite (fr_load _ _ _ _ _ _ Q V); [ exact (k_sa _ _ _ _ _ _ _ _ _ _ _ _ _ H) | ].
-      intros i _ E. exact (E eq_refl).
+    - exists a. split; [ apply bound0 | ]. apply in_app_iff in Hf as [Hf | Hf].
+      + exact (k_sa _ _ _ _ _ _ _ _ _ _ _ _ _ (X2_kc A m m' a H (proj1 (proj2 N)) (three_fr f A m a b fd t m' vr Hf H (proj1 N) Hs Hff Hev))).
+      + rewrite (Hq f A m a b fd t m' vr Hf H N R T Hs Hff Hev). exact (k_sa _ _ _ _ _ _ _ _ _ _ _ _ _ H).
   Qed.
 
   (* TABS: what a load of the action table gives *)
@@ -338,7 +401,7 @@ Section BOX.
     rewrite Et in Hn. apply nth_error_In in Hn. cbn [gvar_init BO.v_sExclamationBoxActions In] in Hn.
     repeat (destruct Hn as [<- | Hn];
       [ cbn [Tabs.cell_val] in C; destruct C as (w & L1 & W); rewrite L in L1; injection L1 as <-;
-        destruct W as (b & Sb1 & ->); eexists; exists b; split; [ | split; [ exact Sb1 | reflexivity ] ]; cbn [In five]; tauto | ]).
+        destruct W as (b & Sb1 & ->); eexists; exists b; split; [ | split; [ exact Sb1 | reflexivity ] ]; cbn [In five three two app]; tauto | ]).
     destruct Hn.
   Qed.
 
@@ -347,7 +410,7 @@ Section BOX.
     inv Hy; try (match goal with Hz : access_mode _ = _ |- _ => cbn in Hz; discriminate Hz end) end.
   Ltac notmp := match goal with Hy : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv Hy end.
 
-  Lemma call_act_ctr : forall A m bt t m' vr a, K A m a -> Need m -> RC3 lp S m -> TABS G m ->
+  Lemma call_act_ctr : forall A m bt t m' vr a, K A m a -> Need m -> Links m -> TABS G m ->
     Genv.find_symbol G BO._sExclamationBoxActions = Some bt ->
     eval_funcall function_entry2 G m (Internal object_helpers.f_cur_obj_call_action_function) [Vptr bt Ptrofs.zero] t m' vr ->
     exists a', bound m a a' /\ Mem.load Mint32 m' bsa 0 = Some (Vint (Int.repr a')).
@@ -386,10 +449,10 @@ Section BOX.
     match goal with Hx : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => inv Hx; [ | notmp ] end.
     match goal with Hx : (PTree.set object_helpers._actionFunction _ _) ! _ = Some _ |- _ => rewrite PTree.gss in Hx; injection Hx as <- end.
     match goal with Hff : Genv.find_funct _ _ = Some ?fd, Hc : eval_funcall _ _ _ ?fd _ _ _ _ |- _ =>
-      exact (act_ctr f Hf A m _ _ _ a b fd H N R Sf Hff Hc) end.
+      exact (act_ctr f Hf A m _ _ _ a b fd H N R T Sf Hff Hc) end.
   Qed.
 
-  Theorem box_loop_ctr : forall A m t m' vr a, K A m a -> Need m -> RC3 lp S m -> TABS G m ->
+  Theorem box_loop_ctr : forall A m t m' vr a, K A m a -> Need m -> Links m -> TABS G m ->
     eval_funcall function_entry2 G m (Internal BO.f_bhv_exclamation_box_loop) [] t m' vr ->
     exists a', bound m a a' /\ Mem.load Mint32 m' bsa 0 = Some (Vint (Int.repr a')).
   Proof.
@@ -414,18 +477,9 @@ Section BOX.
     match goal with Hx : sem_cast _ _ _ _ = Some _ |- _ => cbn in Hx; injection Hx as <- end.
     assert (R1 : fr X2 m m1).
     { refine (scale_fr A m a b1 fd1 _ _ m1 vr1 H (proj1 N) S1 F1 _ Q1). intros; discriminate. }
-    assert (NI1 : SpawnNv.NI S m m1).
-    { assert (Hin : In (BO._cur_obj_scale, true, true) (vt_of vt0 ctr_tab)).
-      { assert (C : existsb (fun en => let '(g, r, p) := en in Pos.eqb g BO._cur_obj_scale && r && p) (vt_of vt0 ctr_tab) = true) by (vm_compute; reflexivity).
-        apply existsb_exists in C as ([[g r] p] & Hin & E). apply andb_prop in E as [E E3]. apply andb_prop in E as [E0 E4].
-        apply Pos.eqb_eq in E0. subst g r p. exact Hin. }
-      exact (proj1 (proj2 (ctr_all lp H12 Hsq S HS bsa Ssa NS _ true true Hin b1 fd1 S1 F1 m m _ _ m1 vr1 Q1
-               ltac:(discriminate) R V (SpawnNv.NI_refl _ _)))). }
     destruct (X2_need m m1 (k_vO _ _ _ _ _ _ _ _ _ _ _ _ _ H) N R1) as (N1 & T1).
     pose proof (X2_kc A m m1 a H (proj1 (proj2 N)) R1) as K1.
-    assert (RR1 : RC3 lp S m1).
-    { split; [ exact (SpawnNv.NI_R7 _ _ _ NI1 (proj1 R)) | ]. intros x b Hx Sx. destruct (proj2 R x b Hx Sx) as (Pb & Hc).
-      split; [ exact (fr_valid _ _ _ _ R1 Pb) | ]. intros v L. exact (SpawnNv.NI_cell _ _ _ _ _ _ NI1 Pb Hc L). }
+    pose proof (X2_links m m1 (proj1 N) R1 R) as RR1.
     assert (TT1 : TABS G m1).
     { refine (tabs_keep G m m1 _ T). intros b ch z (x & Hx & Sx). apply (fr_load _ _ _ _ _ _ R1 (proj1 N _ _ Sx)).
       intros i _. apply (X2_glob x b i Sx).
