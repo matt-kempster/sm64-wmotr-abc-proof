@@ -22,7 +22,7 @@ From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
 From SM64.Proofs.WMotRRequiresA Require FullPool AudioInv RenderAnim SndXc UnloadObj LsContract ObjLoop ObjInv ObjPhase BhvStep PreKeep PostWalk TailRun TailFoot SlotHole EnvSwap FpuFloor WMotRLevel.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf Unwired.SurfVerts Unwired.SurfRead Unwired.SurfObj Unwired.SurfLocm Unwired.CtrCell Unwired.CtrObj Unwired.CtrLocm.
+From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf Unwired.SurfVerts Unwired.SurfTov Unwired.SurfRead Unwired.SurfObj Unwired.SurfLocm Unwired.CtrCell Unwired.CtrObj Unwired.CtrLocm.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidMove.
 From SM64.Proofs Require MarioModel.MtxfBody.
@@ -744,7 +744,7 @@ Proof.
   { assert (Go : exists lo n a, 0 <= lo <= n /\ n + 8 <= NP_CAP /\ 0 <= a /\ a + 2 <= SP_CAP /\ (tsa G m = false -> lst G PB no so bnp bsp bna bsa bdp lo m n a /\ sine_ok G m)).
     { destruct (tsa G m0) eqn:T0; [ exists 0, 0, 0; unfold NP_CAP, SP_CAP; repeat (split; [ lia | ]); rewrite TS; discriminate | ].
       destruct (LD eq_refl) as (Sn & lo & n & a & B1 & B2 & B3 & B4 & Ls). exists lo, n, a. repeat (split; [ assumption | ]). intros _. split.
-      - refine (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (grew_quiet G PB no so bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp lo _ m0 m n a (Vint Int.zero) c (proj2 B1) _ Ls FX)).
+      - assert (AX : apart G PB (fun b z => ~ LV b z)); [ | destruct (grew_quiet G PB no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp lo _ m0 m n a (Vint Int.zero) c (proj2 B1) AX Ls FX) as [_ _ _ _ Q _ _]; exact Q ].
         intros b i N. split; [ intros ->; apply N; left; reflexivity | ]. intros g Ig Sg. apply N. apply (InX g b i); [ apply in_or_app; left; exact Ig | exact Sg ].
       - apply (sine_keep _ _ _ _ FX); [ | exact Sn ]. intros b i Sb N. apply N. apply (InX MU._gSineTable); [ apply in_or_app; right; left; reflexivity | exact Sb ]. }
     destruct Go as (lo & n & a & B1 & B2 & B3 & B4 & LS). exists lo, n, a. split; [ exact (proj1 B1) | ]. constructor.
@@ -760,7 +760,7 @@ Proof.
   destruct (lid_run G (Hcs lp H12) sq_real PB no so LY bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Hco Gl lo Hlo fns_real fns2_real pool oo Hp Hoo BL SBL m t m1 vr n a c EN H)
     as [F | (_ & n' & a' & _ & Gr & Bu)].
   - apply (plc_kd _ _ _ _ m m1); [ | exact (P x y z E) ]. apply (kd_fr _ _ _ _ F). intros d D [Q | Q]; unfold PRd in D; unfold rng in Q; lia.
-  - pose proof (g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr) as F.
+  - destruct Gr as [_ _ F _ _ _ _].
     assert (KL : KD (fun d => PRd d /\ ~ (80 <= d < 84 \/ 540 <= d < 604)) m m1).
     { apply (kd_fr _ _ _ _ F). intros d (D & N) [Q | [[Q | Q] | [Q | Q]]].
       - unfold Fld, rng in Q. destruct Q as [(Q & _) | [(Q & _) | [(Q & _) | [(j & _ & Q & _) | [(Q & _) | (Q & _)]]]]];
