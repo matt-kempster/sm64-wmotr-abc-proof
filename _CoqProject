@@ -491,6 +491,7 @@ proofs/WMotRRequiresA/Unwired/TabsStart.v
 proofs/WMotRRequiresA/Unwired/CollPin.v
 proofs/WMotRRequiresA/Unwired/CollPinStart.v
 proofs/WMotRRequiresA/Unwired/CtrStores.v
+proofs/WMotRRequiresA/Unwired/LinkWalk.v
 proofs/WMotRRequiresA/ObjInv.v
 proofs/WMotRRequiresA/ObjVmSwap.v
 proofs/WMotRRequiresA/NewKeep.v
