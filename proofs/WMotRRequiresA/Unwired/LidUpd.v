@@ -867,7 +867,7 @@ Proof.
   pose proof (TailRun.apt_un lp H12 Hsq bco pool bcc k0 Hco Hp Hk0 Npg Nbp _ mA mB _ _ _ UB (proj2 R2) (TailRun.xbg_apt lp H12 Hsq bco pool bcc k0 Hco Hp Hk0 Npg Nbp) AA) as AB.
   pose proof (TailRun.apt_un lp H12 Hsq bco pool bcc k0 Hco Hp Hk0 Npg Nbp PostWalk.LH mB mC _ _ _ U4 (proj2 R3) ltac:(unfold PostWalk.LH; intros; lia) AB) as (C1 & C2 & C3).
   assert (Go : forall (H0 : Z -> Prop) x y, Mem.unchanged_on (fun b o => ~ (b = pool /\ H0 (o - oo))) x y -> (forall i, H0 i -> 0 <= i < 608 /\ ~ 96 <= i < 104 /\ ~ 460 <= i < 500) -> fr TLg x y).
-  { intros H0 x y U I. apply (fr_impl _ _ _ _) with (2 := un_fr _ _ _ _ U I). intros b z _ Q. left. exact Q. }
+  { intros H0 mx my U I. apply (fr_impl _ _ _ _) with (2 := un_fr _ _ _ _ U I). intros b z _ Q. left. exact Q. }
   assert (F1 : fr TLg m m1) by (apply (Go _ _ _ U1); unfold PostWalk.TH; intros; lia).
   assert (F2 : fr TLg m1 mA) by (apply (Go _ _ _ U2); unfold PostWalk.TH; intros; lia).
   assert (F3 : fr TLg mA mB) by exact (Go _ _ _ UB xbg_in).
@@ -883,7 +883,7 @@ Proof.
       exact (TailRun.xbg_fl lp H12 Hsq bco pool bcc k0 Hco Hp Hk0 Npg Nbp (i - oo) ltac:(lia) Q). }
     unfold SlotHole.fb0 in F4. change (oo + OW.O_FLAGS) with (oo + 116) in F4. change (k0 * SlotHole.OW.OSZ) with oo in F4.
     rewrite GB in F4. destruct (Mem.load Mint16signed mC pool (oo + 116)) as [[| g' | | | | ]|]; try discriminate F4.
-    injection F4 as F4. exists g'. split; [ reflexivity | ]. rewrite bit0, (bit0_and _ _ F4), <- bit0. exact G2. }
+    assert (F6 : Int.and g' Int.one = Int.and g Int.one) by congruence. exists g'. split; [ reflexivity | ]. rewrite bit0, (bit0_and _ _ F6), <- bit0. exact G2. }
   (* the room counter *)
   assert (FD : fr (fun b _ => Kb b) mC m').
   { destruct Ct4 as [-> | (id & b & i & I & S & St)]; [ apply fr_refl | ]. apply (fr_store _ _ _ _ _ _ _ St). intros _ _.
@@ -895,5 +895,117 @@ Proof.
   - split; [ exact (proj1 R4) | split; [ exact C1 | rewrite E2; exact C3 ] ].
   - rewrite E1. exact C2.
   - exact G'.
+Qed.
+
+(* ---- 8. the whole update ---- *)
+Hypothesis Vk : vm_ok G pool m0 k0.
+Hypothesis Kk : KK m0.
+Hypothesis M0 : l_off l = 32 -> MS m0.
+
+Lemma start_st : exists st, In st vm_tab /\ QL st /\ BX.Vo lp pool oo m0 st /\ l_off l = 4 * Z.of_nat (v_i st) /\ (v_i st = 0 \/ v_i st = 8)%nat.
+Proof.
+  destruct (BX.vm_ok_Vo lp pool oo m0 k0 eq_refl Vk) as (st & Hst & HV). exists st. pose proof HV as ((b & S & Lb) & _).
+  destruct (rd_lid_inv _ _ _ _ Rl0) as ((b' & w & C1 & C2) & _). rewrite CM.load_eq in C1.
+  change (Mem.load Mint32 m0 pool (oo + 460) = Some (Vptr b (Ptrofs.repr (4 * Z.of_nat (v_i st))))) in Lb.
+  change (Mem.load Mint32 m0 pool (oo + 460) = Some (Vptr b' w)) in C1. rewrite Lb in C1. injection C1 as <- <-.
+  assert (Q : QL st).
+  { pose proof (vs_lid _ _ _ _ _ _ _ _ V0) as R. unfold runs, ld32 in R. rewrite CM.load_eq in R.
+    change (oo + O_CMD) with (oo + 460) in R. rewrite Lb in R. unfold sym_is in R. destruct (Genv.find_symbol G LIDS) as [bl|] eqn:SL0; [ | discriminate R ].
+    apply Pos.eqb_eq in R. subst bl. exact (Genv.genv_vars_inj G _ _ S SL0). }
+  pose proof (lid_at st Hst Q) as I.
+  assert (B : (v_i st <= 12)%nat) by (cbn [wtab map fst In] in I; repeat (destruct I as [I | I]; [ rewrite <- I; lia | ]); destruct I).
+  assert (O : l_off l = 4 * Z.of_nat (v_i st)) by (rewrite C2; apply Ptrofs.unsigned_repr; change Ptrofs.max_unsigned with 4294967295; lia).
+  split; [ exact Hst | split; [ exact Q | split; [ exact HV | split; [ exact O | ] ] ] ].
+  destruct (holdv_at v l Hh in_lids) as [E | E]; lia.
+Qed.
+
+Theorem upd_run : forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr ->
+  exists l', rd_lid m' pool k0 = Some l' /\ rd_view G m' = Some (put v l') /\ upd1 u l l' /\ holdv (put v l') = true.
+Proof.
+  intros t m' vr H. destruct start_st as (st & Hst & HQ & HV & O & I8). destruct BX.cou_nofv as (N1 & N2 & N3).
+  inv H. match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
+  match goal with Ha : alloc_variables _ _ _ _ _ _ |- _ => cbn [BS.f_cur_obj_update fn_vars] in Ha; inv Ha end.
+  match goal with Ha : alloc_variables _ _ _ [] _ _ |- _ => inv Ha end.
+  match goal with A1 : Mem.alloc m0 0 _ = (?M1, ?b1) |- _ => rename b1 into bF, A1 into HA, M1 into mA end.
+  assert (HnF : ~ Mem.valid_block m0 bF) by exact (Mem.fresh_block_alloc _ _ _ _ _ HA).
+  assert (FA : fr (fun _ _ => False) m0 mA) by (eapply fr_alloc; exact HA).
+  assert (Am0 : Am mA) by (split; [ exact (fr_impl _ _ _ _ (fun b z _ F => False_ind _ F) FA) | exact (rst_fr _ _ _ _ _ _ (fr_impl _ _ _ _ (fun b z _ F => False_ind _ F) FA) rst0) ]).
+  assert (KA : KK mA) by exact (kk_fr _ _ _ FA (fun b z F => False_ind _ F) Kk).
+  pose proof (vo_fr _ _ _ _ FA (fun z _ F => F) Hst HV) as VA.
+  assert (MA : l_off l = 32 -> MS mA) by (intros E; exact (fr_keep _ _ _ _ _ _ _ FA (M0 E) (fun _ _ F => F))).
+  pose proof (vp mA (r_rk _ _ _ _ _ (proj2 Am0)) (proj1 FA)) as VPA.
+  match goal with Hx : exec_stmt _ _ _ _ _ (fn_body _) _ _ _ _ |- _ => rename Hx into X end.
+  rewrite BX.cou_split in X.
+  apply ObjLoop.app_seq_inv in X as [(q1 & qe1 & qm1 & q2 & XP & XR) | ((q1 & XP) & Xn)];
+    [ | exfalso; exact (Xn (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ XP BX.cou_plain)) ].
+  apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := PreKeep.pre_nofv) in XP.
+  destruct (pre_st _ _ _ _ _ _ Am0 VPA XP) as (F1 & A1).
+  pose proof (kk_fr _ _ _ F1 (fun b z Q => ra_lv b z (prg_ra b z Q)) KA) as K1.
+  assert (V1 : BX.Vo lp pool oo qm1 st) by (apply (vo_fr _ _ _ _ F1); [ intros z Hz (_ & d & E & D); lia | exact Hst | exact VA ]).
+  assert (M1 : l_off l = 32 -> MS qm1).
+  { intros E. apply (fr_keep _ _ _ _ _ _ _ F1 (MA E)). intros i Hi (_ & d & E1 & D). cbn [size_chunk] in Hi. lia. }
+  pose proof (Ple_trans _ _ _ (proj1 FA) (proj1 F1)) as P1.
+  assert (I1 : INV st qm1).
+  { split; [ | exact P1 ]. destruct I8 as [E | E]; rewrite E in O |- *; cbn [Ist].
+    - exact (conj O (conj A1 K1)).
+    - change (4 * Z.of_nat 8) with 32 in O. unfold rm. rewrite O. cbn [Z.eqb andb]. exact (conj A1 (conj K1 (M1 O))). }
+  apply RA.seq_inv in XR as [(r1 & re1 & rm1 & r2 & Y1 & Y2) | (Y1 & Xn)]; [ | exfalso; exact (Xn (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ Y1 eq_refl)) ].
+  apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := N1) in Y1.
+  destruct (BX.copyin lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg _ _ _ _ _ _ st Y1 (inv_cur _ _ I1) V1 Hst) as (_ & HVc & Uc).
+  pose proof (inv_fr _ _ _ (pf_fr _ _ Uc) I1) as I2.
+  assert (Lp : forall t le m tt le' m' out, t = tt -> exec_stmt function_entry2 G (PTree.set BS._filler (bF, tarray tuchar 4) empty_env) le m BX.DLOOP tt le' m' out ->
+    VM m st -> INV st m -> out = Out_normal /\ exists st', In st' vm_tab /\ QL st' /\ VM m' st' /\ INVx st' m').
+  { intros _ le m tt le' m2 out _ Y V I. apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := N2) in Y.
+    exact (script _ _ _ _ _ _ st Y Hst HQ V I). }
+  apply RA.seq_inv in Y2 as [(r3 & re3 & rm3 & r4 & Y3 & Y4) | (Y3 & Xn)]; [ | exfalso; exact (Xn (proj1 (Lp _ _ _ _ _ _ _ eq_refl Y3 HVc I2))) ].
+  destruct (Lp _ _ _ _ _ _ _ eq_refl Y3 HVc I2) as (_ & st' & Hst' & HQ' & HV2 & E8 & R2). clear Lp.
+  apply RA.seq_inv in Y4 as [(r5 & re5 & rm5 & r6 & Y5 & Y6) | (Y5 & Xn)]; [ | exfalso; exact (Xn (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ Y5 eq_refl)) ].
+  apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := N3) in Y5.
+  destruct (BX.copyout lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg _ _ _ _ _ _ st' Y5 (rk_cur _ (rend_rk _ R2) Lc) HV2 Hst') as (_ & V3 & U3).
+  pose proof (rend_fr _ _ (fr_impl _ _ _ _ (fun b z _ => stz_fr b z) (pf_fr _ _ U3)) R2) as R3.
+  assert (VP5 : Mem.valid_block rm5 pool) by (destruct V3 as ((b & _ & Lb) & _); exact (load_valid _ _ _ _ _ Lb)).
+  apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := PostWalk.post_nofv) in Y6.
+  (* the local is freed *)
+  match goal with Hf : Mem.free_list ?M _ = Some ?R |- _ => rename Hf into HF; rename M into m6 end.
+  apply fr_frees in HF.
+  assert (FF : fr (fun b _ => b = bF) m6 m') by (eapply fr_impl; [ | exact HF ]; intros b z _ [E | []]; symmetry; exact E).
+  assert (NF : forall id b, Genv.find_symbol G id = Some b -> b <> bF) by (intros id b S ->; exact (HnF (gv _ _ S))).
+  destruct apt0 as (_ & Ba & Bp & Bt).
+  (* one tail, from the script's result *)
+  assert (Fin : forall lv a, 0 <= a <= 100 -> Rst lv a p0 t0 rm5 ->
+    exists l', rd_lid m' pool k0 = Some l' /\ rd_view G m' = Some (put v l') /\ l_k l' = k0 /\ l_off l' = 32 /\ live l' = lv /\ (l_a l', l_p l', l_t l') = tailc a p0 t0).
+  { intros lv a Ha RS. destruct (tail_st _ _ _ _ _ _ lv a p0 t0 RS VP5 Ha ltac:(lia) Bt Y6) as (F6 & RT).
+    pose proof (tail_int a p0 t0 Ha ltac:(lia) Bt) as TI. destruct (tailc a p0 t0) as ((a', p'), t'). destruct TI as (-> & _ & _ & Bp' & Bt').
+    assert (V6 : BX.Vo lp pool oo m6 st').
+    { apply (vo_fr _ _ _ _ F6); [ | exact Hst' | exact V3 ]. intros z Hz [(_ & d & E & D) | K]; [ lia | exact (kb_pool K) ]. }
+    pose proof (vo_fr _ _ _ _ FF (fun z _ E => NF _ _ Hp E) Hst' V6) as ((bl & Sbl & Lcm) & _).
+    destruct RT as [((k & K & Nk) & rs' & R1 & R9 & R4) (_ & A2 & A3) P (g & G1 & G2)].
+    assert (Kf : forall ch z x, Mem.load ch m6 pool z = Some x -> Mem.load ch m' pool z = Some x) by (intros ch z x L; exact (fr_keep _ _ _ _ _ _ _ FF L (fun i _ E => NF _ _ Hp E))).
+    apply Kf in A2, A3, P, G1. rewrite E8 in Lcm. change (4 * Z.of_nat 8) with 32 in Lcm. rewrite HQ' in Sbl.
+    rewrite <- CM.load_eq in A2, A3, P, G1, Lcm.
+    pose proof (rd_lid_mk pool m' k0 bl (Ptrofs.repr 32) g a p' t' Lcm G1 A2 P A3 ltac:(num) ltac:(num) Bt') as L'.
+    eexists. split; [ exact L' | split; [ | split; [ reflexivity | split; [ reflexivity | split; [ exact G2 | reflexivity ] ] ] ] ].
+    assert (RF : rings m' pool la = Some rs').
+    { apply (rings_fr lp pool la Hp Hl _ m6 m' rs' k0 ltac:(rewrite R9; exact (vs_in _ _ _ _ _ _ _ _ V0)) FF); [ intros j i _ _ E; exact (NF _ _ Hp E) | intros i E; exact (NF _ _ Hl E) | exact R1 ]. }
+    apply (view_put_g lp pool la gmo Hp Hl Hmo PB Gl Noff k0 k m0 m' rs v _ V0); [ | | exact Nk | | | exact L' | exact Rv ].
+    - (* what m0 had, m' has: the freed block was not there *)
+      intros ch b z x Q L. pose proof (K ch b z x Q L) as L6. apply (fr_keep _ _ _ _ _ _ _ FF L6). intros i _ ->. exact (HnF (load_valid _ _ _ _ _ L)).
+    - unfold runs, ld32. change (oo + O_CMD) with (oo + 460). change (CM.load Mint32 m' pool (oo + 460) = Some (Vptr bl (Ptrofs.repr 32))) in Lcm.
+      rewrite Lcm. unfold sym_is. rewrite Sbl. apply Pos.eqb_refl.
+    - rewrite <- R9. exact (ObjLoop.rings_nth _ _ _ _ RF 9 ltac:(unfold NLIST; lia)).
+    - rewrite <- R4. exact (ObjLoop.rings_nth _ _ _ _ RF 4 ltac:(unfold NLIST; lia)). }
+  assert (Kl : l_k l = k0) by exact (rd_lid_k pool _ _ _ Rl0).
+  assert (Up : exists l', rd_lid m' pool k0 = Some l' /\ rd_view G m' = Some (put v l') /\ upd1 u l l').
+  { unfold Rend in R3. unfold upd1. fold rm. destruct (if rm then None else lid_next u (l_a l) t0) as [a'|] eqn:Nx.
+    - assert (Ba' : 0 <= a' <= 100).
+      { destruct rm; [ discriminate Nx | ]. unfold lid_next in Nx. destruct (l_a l =? 0); [ destruct u; injection Nx as <-; lia | ].
+        destruct (l_a l =? 1); [ destruct (t0 =? 60); injection Nx as <-; lia | ].
+        destruct (l_a l =? 2); [ destruct ((t0 =? 80) && u); [ discriminate Nx | injection Nx as <-; lia ] | injection Nx as <-; lia ]. }
+      destruct (Fin true a' Ba' R3) as (l' & L1 & L2 & L3 & L4 & L5 & L6). exists l'. rewrite Kl, Lv. auto 10.
+    - destruct (Fin false 3 ltac:(lia) R3) as (l' & L1 & L2 & L3 & L4 & L5 & L6). exists l'. rewrite Kl.
+      split; [ exact L1 | split; [ exact L2 | split; [ exact L3 | split; [ exact L4 | split; [ exact L5 | ] ] ] ] ].
+      unfold tailc in L6. destruct (3 =? p0); injection L6 as -> _ _; reflexivity. }
+  destruct Up as (l' & L1 & L2 & L3). exists l'. split; [ exact L1 | split; [ exact L2 | split; [ exact L3 | ] ] ].
+  exact (holdv_step v l l' Hh in_lids Lv L3).
 Qed.
 End UPD.
