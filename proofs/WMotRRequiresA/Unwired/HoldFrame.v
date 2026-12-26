@@ -194,8 +194,15 @@ Definition nul : val := Vint Int.zero.
 (* S1: a slot that a surface names is in ring 9, and active or a removed lid *)
 Definition S1 (m : mem) : Prop := forall s x, on_part G m s -> sobj m s = Some x ->
   x = nul \/ exists k, 0 <= k < OW.NSLOT /\ x = OW.slot_v pool k /\ r9 m k /\ (act0 m k \/ dead m k).
-Definition stat0 (m : mem) : Prop := forall b o hd s, Genv.find_symbol G SC._gStaticSurfacePartition = Some b ->
-  Mem.loadv Mint32 m (Vptr b o) = Some hd -> on_list m hd s -> sobj m s = Some nul.
+(* 2026-12-26, REPAIRED: and a dynamic partition word that is no list head
+   (word 1 of a head node, or past the 768 heads) starts no list.  Without it
+   Hclear below was FALSE: the clear writes the 768 heads only, and with
+   S1 not known at Sb (time stop off) such a word could name any slot *)
+Definition hd_cell (o : ptrofs) : Prop := Ptrofs.unsigned o mod 8 = 0 /\ Ptrofs.unsigned o < 6144.
+Definition stat0 (m : mem) : Prop := (forall b o hd s, Genv.find_symbol G SC._gStaticSurfacePartition = Some b ->
+  Mem.loadv Mint32 m (Vptr b o) = Some hd -> on_list m hd s -> sobj m s = Some nul)
+  /\ (forall b o hd s, Genv.find_symbol G SC._gDynamicSurfacePartition = Some b ->
+  Mem.loadv Mint32 m (Vptr b o) = Some hd -> on_list m hd s -> hd_cell o).
 (* gMarioPlatform is NULL or names a slot of ring 9 *)
 Definition PL (m : mem) : Prop := gplat G m = Some nul \/ exists k, 0 <= k < OW.NSLOT /\ gplat G m = Some (OW.slot_v pool k) /\ r9 m k.
 Definition VW (m : mem) (P : view -> bool) : Prop := exists v, rd_view G m = Some v /\ P v = true.
