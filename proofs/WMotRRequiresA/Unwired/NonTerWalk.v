@@ -347,9 +347,10 @@ Hypothesis Hsp_sa : ObjLoop.step_row G An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls)
 Hypothesis Hsp_ts : ObjLoop.step_row G An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_during_time_stop.
 (* Mario's update: mario-hold's work *)
 Hypothesis Hmario_turn : forall k m m', FS HF.Sn0 m -> at_turn m 0 k behavior_data._bhvMario -> cou m m' -> H5 HF.Sn1 m'.
-(* every other object's: the poles before him, rings 6, 8, 12 after him *)
+(* every other object's: the poles before him, rings 6, 8, 12 after him; the
+   spine's invariant after the turn is the step row's *)
 Hypothesis Hother_turn : forall i L k id m m', (i = HF.Sn0 /\ L = 10%nat) \/ (i = HF.Sn1 /\ (L = 6 \/ L = 8 \/ L = 12)%nat) ->
-  FS i m -> at_turn m L k id -> cou m m' -> H5 i m'.
+  FS i m -> An m' -> at_turn m L k id -> cou m m' -> H5 i m'.
 
 Lemma cur_gl : forall go k m, Genv.find_symbol G BS._gCurrentObject = Some go -> BhvStep.cur go pool (k * OW.OSZ) m -> gl G m Mint32 BS._gCurrentObject 0 = Some (OW.slot_v pool k).
 Proof. intros go k m S C. unfold gl. rewrite S, CM.load_eq. exact C. Qed.
@@ -393,11 +394,11 @@ Lemma si_n : forall L, si L = HF.Sn0 \/ si L = HF.Sn1.
 Proof. intros L. unfold si. destruct (_ || _); auto. Qed.
 Lemma si_so : forall L m, H5 (si L) m -> H5 (so L) m.
 Proof. intros L m H. unfold si, so in *. destruct (Nat.eqb L 10); [ exact H | ]. cbn [orb] in H. destruct (Nat.eqb L 0); [ exact (h5_late m H) | exact H ]. Qed.
-Lemma one : forall f, In f loops -> forall L k rs le m t le' m' out, In L OL.nt_rings -> FS (si L) m -> OW.rings m pool la = Some rs -> In k (nth L rs []) ->
+Lemma one : forall f, In f loops -> forall L k rs le m t le' m' out, In L OL.nt_rings -> FS (si L) m -> An m' -> OW.rings m pool la = Some rs -> In k (nth L rs []) ->
   le ! OLP._firstObj = Some (OW.slot_v pool k) ->
   exec_stmt function_entry2 G empty_env le m (ObjLoop.app_seq (ObjLoop.loop_pre f) Sskip) t le' m' out -> H5 (so L) m'.
 Proof.
-  intros f If L k rs le m t le' m' out HL (HA & H) R Hk Hv Hx.
+  intros f If L k rs le m t le' m' out HL (HA & H) HA' R Hk Hv Hx.
   assert (HLt : (L < OW.NLIST)%nat) by (unfold OL.nt_rings in HL; cbn [In] in HL; unfold OW.NLIST; lia).
   pose proof (ObjLoop.ring_k _ _ _ _ _ _ R HLt Hk) as Hr.
   destruct (body f If k le m t le' m' out Hr Hv Hx) as (go & m1 & i & m2 & Sgo & Npg & S1 & S2 & D).
@@ -411,7 +412,7 @@ Proof.
   assert (T : at_turn m2 L k id) by exact (conj (ex_intro _ rs (conj R' Hk)) (conj Rn (conj Is (cur_gl go k m2 Sgo Hc2)))).
   destruct scripts_value as (V0 & V2 & V5 & V4 & _).
   unfold OL.nt_rings in HL. cbn [In] in HL. destruct HL as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]].
-  - exact (Hother_turn HF.Sn0 10 k id m2 m' (or_introl (conj eq_refl eq_refl)) (conj HA2 Hm2) T X).
+  - exact (Hother_turn HF.Sn0 10 k id m2 m' (or_introl (conj eq_refl eq_refl)) (conj HA2 Hm2) HA' T X).
   - pose proof Is as I0. rewrite V0 in I0. destruct I0 as [<- | []]. exact (Hmario_turn k m2 m' (conj HA2 Hm2) T X).
   - rewrite V5 in Is. destruct Is.
   - pose proof Is as I0. rewrite V4 in I0. destruct I0 as [<- | []]. destruct X as (t2 & vr & Ev). destruct Hm2 as (A & B & C & D & E). destruct T as (T1 & _ & _ & T4).
@@ -419,9 +420,9 @@ Proof.
       as (A' & B' & _ & C' & D' & (_ & Rn' & _) & KL).
     exact (conj A' (conj B' (conj C' (conj D' (buddy_lists m2 m' k E Rn Rn' KL))))).
   - rewrite V2 in Is. destruct Is.
-  - exact (Hother_turn HF.Sn1 6 k id m2 m' (or_intror (conj eq_refl (or_introl eq_refl))) (conj HA2 Hm2) T X).
-  - exact (Hother_turn HF.Sn1 8 k id m2 m' (or_intror (conj eq_refl (or_intror (or_introl eq_refl)))) (conj HA2 Hm2) T X).
-  - exact (Hother_turn HF.Sn1 12 k id m2 m' (or_intror (conj eq_refl (or_intror (or_intror eq_refl)))) (conj HA2 Hm2) T X).
+  - exact (Hother_turn HF.Sn1 6 k id m2 m' (or_intror (conj eq_refl (or_introl eq_refl))) (conj HA2 Hm2) HA' T X).
+  - exact (Hother_turn HF.Sn1 8 k id m2 m' (or_intror (conj eq_refl (or_intror (or_introl eq_refl)))) (conj HA2 Hm2) HA' T X).
+  - exact (Hother_turn HF.Sn1 12 k id m2 m' (or_intror (conj eq_refl (or_intror (or_intror eq_refl)))) (conj HA2 Hm2) HA' T X).
 Qed.
 
 (* ---- 7. the walk ---- *)
@@ -453,7 +454,7 @@ Proof.
   assert (Sp : An m' /\ ObjLoop.in_ring_l G bm ObjLoop.nt_ls m' (ObjLoop.head_v la L) v).
   { assert (I : ObjLoop.in_ring_l G bm ObjLoop.nt_ls m (ObjLoop.head_v la L) v) by (split; [ exact Hr | exists la, L; split; [ exact Hl | split; [ exact HL | reflexivity ] ] ]).
     destruct If as [<- | [<- | []]]; [ exact (Hsp_sa _ v le m t le' m' out (proj1 HF0) I Hv Ho Hx) | exact (Hsp_ts _ v le m t le' m' out (proj1 HF0) I Hv Ho Hx) ]. }
-  destruct Sp as (HA' & Hr' & _). rewrite Ev in Hv. pose proof (one f If L k rs le m t le' m' out HL HF0 R Hk Hv Hx) as H'.
+  destruct Sp as (HA' & Hr' & _). rewrite Ev in Hv. pose proof (one f If L k rs le m t le' m' out HL HF0 HA' R Hk Hv Hx) as H'.
   split; [ split; [ exact Hr' | exists la; split; [ exact Hl | reflexivity ] ] | ].
   intros b o nx Eb Ln. destruct (ObjLoop.ring_next G bm m' _ v Hr') as (b1 & o1 & nx1 & E1 & L1 & Hn). rewrite Eb in E1. injection E1 as <- <-. rewrite Ln in L1. injection L1 as <-.
   destruct Hn as [-> | Hn]; [ left; exact (conj eq_refl (conj HA' H')) | right ].

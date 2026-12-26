@@ -9,7 +9,7 @@
 (*                the script calls a native or the random stream, SpW        *)
 (*   nrows        one row per opcode of ops3 (SlotMore's six, and 1 5 6 10   *)
 (*                13 15 20 29 31 33 43 50 53)                                *)
-(*   script_hold  the update: H, Hk, LK, SDk, the view                       *)
+(*   script_hold  the update: H, Hk, LK, SDk, the view, LSR                  *)
 (* NOT HERE: 28 (SPAWN_CHILD); 30 (drop to floor, needs ff_ok); 51 (clears a *)
 (* bit of the PARENT'S raw word: Hk as stated keeps all of Mario's slot).    *)
 (* RING 12: SpW asks the running slot in a ring under 12 (LinkWalk.i_ls), so *)
@@ -26,7 +26,7 @@ From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCrea
 From SM64.Proofs.WMotRRequiresA Require RenderAnim UnloadObj LsContract ObjCensus ObjLoop BhvStep PreKeep PostWalk FpuFloor TabDef ObjSelf LinkWalk.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts SurfTov SurfRead SurfObj.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView OtherKeep SlotUpd BoxLoop BoxHold.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd SurfMore SurfSame SpawnWalk SpawnHold OtherTab SlotMore CoinHold.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd SurfMore SurfSame SpawnWalk SpawnHold OtherTab SlotMore CoinHold ListRel.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module BX := BhvStep.
@@ -110,25 +110,58 @@ Proof. intros id b S. exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) N0
 
 (* ---- 2. what every word keeps ---- *)
 Notation CO := (CH.CO lp pool la bco PB no so k0 rs m0).
-Definition CST (m : mem) : Prop := CO m /\ (need_sp S0 = true -> SpW m).
+Notation LSR := (ListRel.LSR G k0).
+Definition CSX (m : mem) : Prop := CO m /\ LSR m0 m.
+Definition CST (m : mem) : Prop := CSX m /\ (need_sp S0 = true -> SpW m).
+(* the running slot's own cells and the VM's globals: no ring, no other slot's script word *)
+Lemma ls_ids : forallb (fun g => negb (existsb (Pos.eqb g) (OLP._gObjectPool :: BS._gCurBhvCommand :: rooms))) (OLP._gMarioObject :: LinkWalk.bset) = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma ls_id : forall g x b, g = OLP._gMarioObject \/ In g LinkWalk.bset -> In x (OLP._gObjectPool :: BS._gCurBhvCommand :: rooms) -> Genv.find_symbol G g = Some b -> Genv.find_symbol G x = Some b -> False.
+Proof.
+  intros g x b I Ix S S'. pose proof (Genv.genv_vars_inj G _ _ S S') as E. subst x. assert (I' : In g (OLP._gMarioObject :: LinkWalk.bset)) by (destruct I as [-> | I]; [ left; reflexivity | right; exact I ]).
+  pose proof (proj1 (forallb_forall _ _) ls_ids g I') as Q. cbv beta in Q. apply negb_true_iff in Q.
+  assert (Y : existsb (Pos.eqb g) (OLP._gObjectPool :: BS._gCurBhvCommand :: rooms) = true) by (apply existsb_exists; exists g; split; [ exact Ix | apply Pos.eqb_refl ]). congruence.
+Qed.
+Lemma own_lsr : forall F m m', CH.ownr lp pool k0 F -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> fr F m m' -> LSR m m'.
+Proof.
+  intros F m m' O N R. apply (ListRel.lsr_keep G k0 pool la Hp Hl m m').
+  - intros rs1 R1. apply (CH.rgs_fr lp pool la Hp Hl rs1 m0 N0 F m m' N R); [ | | exact R1 ].
+    + intros j i Hj Hi Q. destruct (O _ _ Q) as [(_ & D) | (id & I & S)]; [ unfold OSZ in *; lia | exact (proj1 (CH.ow_ids id I) (Genv.genv_vars_inj G _ _ S Hp)) ].
+    + intros i Q. destruct (O _ _ Q) as [(E & _) | (id & I & S)]; [ revert E; ne Hl Hp | exact (proj1 (proj2 (CH.ow_ids id I)) (Genv.genv_vars_inj G _ _ S Hl)) ].
+  - intros g b v I S L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _ Q. destruct (O _ _ Q) as [(-> & _) | (id & Ii & S')].
+    + exact (ls_id g _ _ I (or_introl eq_refl) S Hp).
+    + exact (ls_id g id _ I (or_intror Ii) S S').
+  - intros j v Hj Nj L. apply (fr_keep _ _ _ _ _ _ _ R L). change ObjWorld.O_CMD with 460. change ObjWorld.OSZ with 608. cbn [size_chunk]. intros i Hi Q. destruct (O _ _ Q) as [(_ & D & _) | (id & Ii & S')].
+    + unfold OSZ in D. lia.
+    + exact (proj1 (CH.ow_ids id Ii) (Genv.genv_vars_inj G _ _ S' Hp)).
+Qed.
+Lemma free_lsr : forall bF m m', ~ Mem.valid_block m0 bF -> fr (fun b _ => b = bF) m m' -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> LSR m m'.
+Proof.
+  intros bF m m' N R P. assert (NG : forall id b, Genv.find_symbol G id = Some b -> b <> bF) by (intros id b S ->; exact (N (gv0 _ _ S))).
+  apply (ListRel.lsr_keep G k0 pool la Hp Hl m m').
+  - intros rs1 R1. apply (CH.rgs_fr lp pool la Hp Hl rs1 m0 N0 _ m m' P R); [ intros j i _ _ E; exact (NG _ _ Hp E) | intros i E; exact (NG _ _ Hl E) | exact R1 ].
+  - intros g b v _ S L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _ E. exact (NG _ _ S E).
+  - intros j v _ _ L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _ E. exact (NG _ _ Hp E).
+Qed.
 Definition OPd (d : Z) : Prop := 2 <= d < 4 \/ 44 <= d < 96 \/ 116 <= d < 118 \/ 136 <= d < 456 \/ 504 <= d < 524 \/ 536 <= d < 540.
 Definition OPc : reg := Rgs pool k0 OPd.
+Lemma co_cu : forall m m', fr CU m m' -> CSX m -> CSX m'.
+Proof.
+  intros m m' R (A & X). pose proof (fr_impl _ _ _ _ (fun b z _ => cu_ow pool bcc k0 b z) R) as R'. split.
+  - exact (CH.co_ow lp pool la bco bcc PB no so Hp Hl Hco Hcc Gl k0 rs m0 Vr N0 PBv m m' R' A).
+  - exact (ListRel.lsr_trans _ _ _ _ _ X (own_lsr _ m m' (CH.ow_ownr lp pool bcc Hcc k0) (CH.co_n _ _ _ _ _ _ _ _ _ _ _ A) R')).
+Qed.
 Lemma cst_cu : forall m m', fr CU m m' -> CST m -> CST m'.
 Proof.
-  intros m m' R (A & B). pose proof (fr_impl _ _ _ _ (fun b z _ => cu_ow pool bcc k0 b z) R) as R'. split.
-  - exact (CH.co_ow lp pool la bco bcc PB no so Hp Hl Hco Hcc Gl k0 rs m0 Vr N0 PBv m m' R' A).
-  - intros Q. exact (CH.sp_ow lp pool la fl bpg gol bco bcc Hp Hl Hf Hb Hgl Hco Hcc k0 rs Hk0 m m' R' (B Q)).
-Qed.
-Lemma co_cu : forall m m', fr CU m m' -> CO m -> CO m'.
-Proof.
-  intros m m' R A. pose proof (fr_impl _ _ _ _ (fun b z _ => cu_ow pool bcc k0 b z) R) as R'.
-  exact (CH.co_ow lp pool la bco bcc PB no so Hp Hl Hco Hcc Gl k0 rs m0 Vr N0 PBv m m' R' A).
+  intros m m' R (A & B). pose proof (fr_impl _ _ _ _ (fun b z _ => cu_ow pool bcc k0 b z) R) as R'. split; [ exact (co_cu m m' R A) | ].
+  intros Q. exact (CH.sp_ow lp pool la fl bpg gol bco bcc Hp Hl Hf Hb Hgl Hco Hcc k0 rs Hk0 m m' R' (B Q)).
 Qed.
 Lemma op_ownr : CH.ownr lp pool k0 OPc.
 Proof. intros b q (-> & D). left. unfold OPd in D. split; [ reflexivity | lia ]. Qed.
 Lemma cst_op : forall m m', fr OPc m m' -> CST m -> CST m'.
 Proof.
-  intros m m' R ([A B C D] & Sp). pose proof (CH.own_hk lp pool la PB no so Hp Hl k0 rs m0 Vr N0 OPc m m' op_ownr A R B) as K. split; [ constructor | ].
+  intros m m' R (([A B C D] & Xl) & Sp). pose proof (CH.own_hk lp pool la PB no so Hp Hl k0 rs m0 Vr N0 OPc m m' op_ownr A R B) as K.
+  split; [ split; [ constructor | exact (ListRel.lsr_trans _ _ _ _ _ Xl (own_lsr OPc m m' op_ownr A R)) ] | ].
   - exact (Ple_trans _ _ _ A (proj1 R)).
   - exact (hk_t _ _ _ _ _ _ _ _ _ _ _ B K).
   - exact (SurfSame.lk_t _ _ _ _ _ _ C (CH.own_lk lp pool PB no Hp Gl k0 m0 N0 PBv OPc m m' op_ownr A R)).
@@ -139,7 +172,7 @@ Proof.
     intros b z _ (-> & X). right. split; [ reflexivity | exists (z - oo); unfold OPd in X; lia ].
 Qed.
 Lemma cst_bw : forall m, CST m -> BW lp pool bco k0 m.
-Proof. intros m H. exact (CH.co_b _ _ _ _ _ _ _ _ _ _ _ (proj1 H)). Qed.
+Proof. intros m H. exact (CH.co_b _ _ _ _ _ _ _ _ _ _ _ (proj1 (proj1 H))). Qed.
 
 (* a native, or the random stream: a walk of a table *)
 Notation WI nb := (SW.WInv lp pool bco la fl gol k0 nb (SH.trk k0 rs) (nth 9 rs []) (nth 4 rs [])).
@@ -147,7 +180,7 @@ Notation WR nb := (SW.WRel lp pool k0 nb (SH.trk k0 rs) []).
 Notation KS := (KD (fun d => 460 <= d < 500 \/ 524 <= d < 528)).
 Lemma walk_cst : forall m m', CST m -> SpW m -> WI (Mem.nextblock m) m' -> WR (Mem.nextblock m) m m' -> CST m' /\ KS m m' /\ CH.Bc bcc m m'.
 Proof.
-  intros m m' ([A B C D] & _) P I R. pose proof (SH.keep_hk lp pool bco la fl gol PB no so Hp k0 rs m0 Vr [] m m' P I R) as K.
+  intros m m' (([A B C D] & Xl) & _) P I R. pose proof (SH.keep_hk lp pool bco la fl gol PB no so Hp k0 rs m0 Vr [] m m' P I R) as K.
   pose proof (SH.wrel_fr lp pool k0 rs [] m m' R) as F.
   assert (KW : KS m m').
   { intros ch d v W L. pose proof (size_chunk_pos ch) as Sz. pose proof (W d ltac:(lia)) as W1. pose proof (W (d + size_chunk ch - 1) ltac:(lia)) as W2.
@@ -159,7 +192,7 @@ Proof.
     destruct E as (r & Ir & D1 & D2).
     refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj1 R) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) (proj1 P)) _) L).
     intros z Hz. right. split; [ reflexivity | ]. exists r. split; [ exact Ir | unfold SW.OW.OSZ, OSZ in *; lia ]. }
-  split; [ split; [ constructor | ] | split; [ exact KW | ] ].
+  split; [ split; [ split; [ constructor | exact (ListRel.lsr_trans _ _ _ _ _ Xl (proj2 (proj2 R))) ] | ] | split; [ exact KW | ] ].
   - exact (Ple_trans _ _ _ A (proj1 F)).
   - exact (hk_t _ _ _ _ _ _ _ _ _ _ _ B K).
   - exact (SurfSame.lk_t _ _ _ _ _ _ C (CH.ap_lk lp PB no m0 N0 PBv _ m m' (SH.fsk_apart lp PB Gl) A F)).
@@ -196,7 +229,7 @@ Qed.
 (* ---- 3. the check, read at a state ---- *)
 Notation QL := (fun st : BhvVM.vst => v_s st = S0).
 Notation row := (BX.cmd_row_op lp pool oo bcc (fun (st : BhvVM.vst) (m : mem) => (fun (_ : nat) (m : mem) => CST m) (v_i st) m)
-  (fun (st : BhvVM.vst) (m : mem) => (fun (_ : nat) (m : mem) => CO m) (v_i st) m) QL).
+  (fun (st : BhvVM.vst) (m : mem) => (fun (_ : nat) (m : mem) => CSX m) (v_i st) m) QL).
 Lemma at3 : forall st, In st vm_tab -> v_s st = S0 -> op_b3 S0 st = true.
 Proof. exact (scr_tab_at vm_tab S0 Chk). Qed.
 Lemma tab_s3 : forall st l st', In st vm_tab -> v_s st = S0 -> succs st = Some l -> In st' l -> v_s st' = S0.
@@ -246,7 +279,7 @@ Proof.
   - refine (cst_op m m1 _ C). fs S.
 Qed.
 Notation IS := (fun (_ : nat) (m : mem) => CST m).
-Notation ISx := (fun (_ : nat) (m : mem) => CO m).
+Notation ISx := (fun (_ : nat) (m : mem) => CSX m).
 Lemma step2 : forall st w m m1 l st', In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> succs st = Some l -> In st' l ->
   SM.EFF2 lp pool k0 S0 (v_i st) w m m1 -> IS (v_i st) m -> if Z.shiftr w 24 =? 9 then ISx (v_i st') m1 else IS (v_i st') m1.
 Proof. intros st w m m1 l st' I E Hw _ _ Ef C. pose proof (eff_cst st w m m1 I E Hw Ef C) as Q. destruct (_ =? 9); [ exact (proj1 Q) | exact Q ]. Qed.
@@ -275,7 +308,7 @@ Lemma fin0 : forall op st l st' m', succs st = Some l -> In st' l -> VM m' st' -
     /\ BX.INVv (fun (st : BhvVM.vst) (m : mem) => IS (v_i st) m) (fun (st : BhvVM.vst) (m : mem) => ISx (v_i st) m) (Vint (Int.repr 0)) st0 m'
     /\ (Vint (Int.repr 0) = Vint (Int.repr 0) \/ (Vint (Int.repr 0) = Vint (Int.repr 1) /\ In op BX.brk_ops)).
 Proof. intros op st l st' m' Hs Hin V C. exists l, st'. split; [ exact Hs | split; [ exact Hin | split; [ exact V | split; [ exact C | left; reflexivity ] ] ] ]. Qed.
-Lemma fin1 : forall op st l st' m', In op BX.brk_ops -> succs st = Some l -> In st' l -> VM m' st' -> CO m' ->
+Lemma fin1 : forall op st l st' m', In op BX.brk_ops -> succs st = Some l -> In st' l -> VM m' st' -> CSX m' ->
   exists l0 st0, succs st = Some l0 /\ In st0 l0 /\ VM m' st0
     /\ BX.INVv (fun (st : BhvVM.vst) (m : mem) => IS (v_i st) m) (fun (st : BhvVM.vst) (m : mem) => ISx (v_i st) m) (Vint (Int.repr 1)) st0 m'
     /\ (Vint (Int.repr 1) = Vint (Int.repr 0) \/ (Vint (Int.repr 1) = Vint (Int.repr 1) /\ In op BX.brk_ops)).
@@ -405,7 +438,7 @@ Hypothesis Rn0 : runs G pool m0 k0 S0 = true.
 Hypothesis Bw0 : BW lp pool bco k0 m0.
 Hypothesis Sp0 : need_sp S0 = true -> SpW m0.
 Theorem script_core : forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr ->
-  HK m0 m' /\ LK m0 m' /\ same_scr pool k0 m0 m'.
+  HK m0 m' /\ LK m0 m' /\ same_scr pool k0 m0 m' /\ LSR m0 m'.
 Proof.
   intros t m' vr Ev. destruct (BX.vm_ok_Vo lp pool oo m0 k0 eq_refl Vk0) as (st & Hst & HV). pose proof HV as ((b0 & Sb0 & Lb0) & _).
   assert (Es : v_s st = S0).
@@ -413,19 +446,20 @@ Proof.
     change (oo + O_CMD) with (oo + 460) in R. change (Mem.load Mint32 m0 pool (oo + 460) = Some (Vptr b0 (Ptrofs.repr (4 * Z.of_nat (v_i st))))) in Lb0.
     rewrite Lb0 in R. unfold sym_is in R. destruct (Genv.find_symbol G S0) as [bl|] eqn:SL0; [ | discriminate R ].
     apply Pos.eqb_eq in R. subst bl. exact (Genv.genv_vars_inj G _ _ Sb0 SL0). }
-  assert (C0 : CO m0) by (constructor; [ apply Ple_refl | exact (hk_refl lp pool la PB no so rs k0 m0 Vr) | apply SurfSame.lk_r | exact Bw0 ]).
+  assert (C0 : CSX m0) by (split; [ | apply ListRel.lsr_refl ]; constructor; [ apply Ple_refl | exact (hk_refl lp pool la PB no so rs k0 m0 Vr) | apply SurfSame.lk_r | exact Bw0 ]).
   assert (I0 : forall m, fr (PRg pool k0) m0 m -> act_kept pool k0 m0 m -> IS (v_i st) m).
   { intros m R _. apply (cst_op m0 m); [ | exact (conj C0 Sp0) ]. refine (fr_impl _ _ _ _ _ R). intros b q _ (E & D). split; [ exact E | unfold OPd; lia ]. }
-  destruct (SM.slot_run lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 S0 IS ISx icu (fun _ => co_cu) (fun _ m (H : CO m) => bw_o _ _ _ _ _ (CH.co_b _ _ _ _ _ _ _ _ _ _ _ H)) ibw tab_s3 nrows
+  destruct (SM.slot_run lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 S0 IS ISx icu (fun _ => co_cu) (fun _ m (H : CSX m) => bw_o _ _ _ _ _ (CH.co_b _ _ _ _ _ _ _ _ _ _ _ (proj1 H))) ibw tab_s3 nrows
      m0 t m' vr st Ev Hst Es HV (bw_o _ _ _ _ _ Bw0) gv0 I0) as (st' & bF & le & m3 & t3 & le3 & m6 & out & Hst' & Es' & PO & HV' & XT & NF & RF).
-  destruct PO as [P1 P2 P3 P4].
+  destruct PO as ([P1 P2 P3 P4] & P5).
   assert (Vp : Mem.valid_block m3 pool) by exact (Plt_Ple_trans _ _ _ (gv0 _ _ Hp) P1).
   pose proof (CH.tail_any lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 le m3 t3 le3 m6 out (bw_o _ _ _ _ _ P4) Vp XT) as R6. pose proof (Ple_trans _ _ _ P1 (proj1 R6)) as P6.
   pose proof (hk_t _ _ _ _ _ _ _ _ _ _ _ P2 (CH.own_hk lp pool la PB no so Hp Hl k0 rs m0 Vr N0 _ m3 m6 (CH.tl_ownr lp pool k0) P1 R6 P2)) as H6.
   pose proof (CH.free_hk lp pool la PB no so Hp Hl k0 rs m0 N0 bF m6 m' NF RF P6 H6) as H7.
   pose proof (SurfSame.lk_t _ _ _ _ _ _ P3 (SurfSame.lk_t _ _ _ _ _ _ (CH.own_lk lp pool PB no Hp Gl k0 m0 N0 PBv _ m3 m6 (CH.tl_ownr lp pool k0) P1 R6)
     (CH.free_lk lp PB no m0 N0 PBv bF m6 m' NF RF P6))) as L7.
-  split; [ exact H7 | split; [ exact L7 | ] ].
+  pose proof (ListRel.lsr_trans _ _ _ _ _ P5 (ListRel.lsr_trans _ _ _ _ _ (own_lsr _ m3 m6 (CH.tl_ownr lp pool k0) P1 R6) (free_lsr bF m6 m' NF RF P6))) as X7.
+  split; [ exact H7 | split; [ exact L7 | split; [ | exact X7 ] ] ].
   destruct HV' as ((b & Sb & Lc) & _). rewrite Es' in Sb. rewrite Es in Sb0. rewrite Sb in Sb0. injection Sb0 as <-.
   exists b. eexists. eexists. split; [ exact Lb0 | ]. apply (fr_keep _ _ _ _ _ _ _ RF); [ | intros i _ E; subst bF; exact (NF (gv0 _ _ Hp)) ].
   apply (fr_keep _ _ _ _ _ _ _ R6 Lc). change O_CMD with 460. cbn [size_chunk]. intros i W [(_ & D) | (id & I & S)]; [ lia | ].
@@ -439,15 +473,15 @@ Hypothesis Vc : forall j, In j (nth 9 rs []) \/ In j (nth 4 rs []) -> exists b o
 Hypothesis Vm : exists km, In km (nth 0 rs []) /\ km <> k0 /\ Mem.load Mint32 m0 gmo 0 = Some (slot_v pool km).
 Hypothesis Vk : cam_ok lp PB no so m0.
 Theorem script_hold : forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> LP.holdp G m0 ->
-  LP.holdp G m' /\ HK m0 m' /\ LK m0 m' /\ SDk lp pool k0 m0 m' /\ (forall v, rd_view G m0 = Some v -> rd_view G m' = Some v) /\ same_scr pool k0 m0 m'.
+  LP.holdp G m' /\ HK m0 m' /\ LK m0 m' /\ SDk lp pool k0 m0 m' /\ (forall v, rd_view G m0 = Some v -> rd_view G m' = Some v) /\ same_scr pool k0 m0 m' /\ LSR m0 m'.
 Proof.
-  intros t m' vr Ev HH. destruct (script_core t m' vr Ev) as (K & L & S).
+  intros t m' vr Ev HH. destruct (script_core t m' vr Ev) as (K & L & S & X).
   assert (NR : forall id, In id [LIDS; BUDS; BOXS] -> runs G pool m0 k0 id = false).
   { intros id I. destruct (runs G pool m0 k0 id) eqn:E; [ | reflexivity ]. exfalso. 
     pose proof (proj1 (forallb_forall _ _) Oth id I) as Q. cbv beta in Q. rewrite (LU.runs_inj lp pool m0 k0 _ _ E Rn0), Pos.eqb_refl in Q. discriminate Q. }
   assert (NL := NR LIDS (or_introl eq_refl)). assert (NB := NR BUDS (or_intror (or_introl eq_refl))). assert (NX := NR BOXS (or_intror (or_intror (or_introl eq_refl)))).
   assert (SD : SDk lp pool k0 m0 m') by (eapply SurfSame.lk_sd; eassumption).
-  split; [ | split; [ exact K | split; [ exact L | split; [ exact SD | split; [ | exact S ] ] ] ] ].
+  split; [ | split; [ exact K | split; [ exact L | split; [ exact SD | split; [ | exact (conj S X) ] ] ] ] ].
   - refine (hold_same lp pool la gmo PB no so Hp Hl Hmo Gl rs k0 m0 Vr Vc Vm Vk NL NB m' K S SD _ HH). intros _ E. rewrite NX in E. discriminate E.
   - intros w. exact (view_same lp pool la gmo PB no so Hp Hl Hmo Gl rs k0 m0 Vr Vc Vm Vk NL NB m' w K S).
 Qed.

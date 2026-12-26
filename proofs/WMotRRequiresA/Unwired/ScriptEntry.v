@@ -16,7 +16,7 @@ From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing.
 From SM64.Proofs.WMotRRequiresA Require FfWorld LsContract ObjLoop FpuFloor TabDef CollWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidView SlotUpd ScriptHold.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold LidPlace OtherKeep SpawnHold SurfSame NonTerWalk.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold LidPlace OtherKeep SpawnHold SurfSame NonTerWalk ListRel.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -43,7 +43,7 @@ Theorem script_hold_ow : forall S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB 
   FfWorld.cam_w G m ->
   forall t m' vr, eval_funcall function_entry2 G m (Internal behavior_script.f_cur_obj_update) [] t m' vr -> LidPlace.holdp G m ->
   LidPlace.holdp G m' /\ OtherKeep.Hk lp pool la PB no so rs k m m' /\ SurfSame.LK lp PB no m m' /\ OtherKeep.SDk lp pool k m m'
-    /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v) /\ OtherKeep.same_scr pool k m m'.
+    /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v) /\ OtherKeep.same_scr pool k m m' /\ ListRel.LSR G k m m'.
 Proof.
   intros S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k C1 C2 Hp Hl Hf Hgl Hmo Hco Snp L2 Pv Ssp L1 OB W Au Ta N (i & Hi & Ik & I12) Rk Lc Cam.
   assert (S : forall q g v, Linking.linkorder q lp -> (prog_defmap q) ! g = Some v -> exists b, Genv.find_symbol G g = Some b)

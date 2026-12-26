@@ -403,7 +403,7 @@ Notation WR W a b := (SpawnWalk.WRel lp pool k0 (Mem.nextblock a) (SpawnHold.trk
 Lemma kd_w : forall (W : list (Z * Z)) (D : Z -> Prop) a b, Wd a -> WR W a b -> (forall i, D i -> exists r, In r W /\ fst r <= i < snd r) -> KD D a b.
 Proof.
   intros W D a b (N & _) R C ch d v H L.
-  refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj2 R) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) N) _) L).
+  refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj1 (proj2 R)) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) N) _) L).
   intros zz Hz. split; [ reflexivity | right ]. change ObjWorld.OSZ with OSZ in Hz. destruct (C (zz - oo) (H (zz - oo) ltac:(lia))) as (r & Ir1 & Hr). exists r. split; [ exact Ir1 | ]. change ObjWorld.OSZ with OSZ. lia.
 Qed.
 Lemma ixk : forall W a b, Ix a -> WI a b -> WR W a b -> (forall i, D2 i -> exists r, In r W /\ fst r <= i < snd r) -> (LP.bstill a pool oo -> LP.bstill b pool oo) -> Ix b /\ Kx a b.

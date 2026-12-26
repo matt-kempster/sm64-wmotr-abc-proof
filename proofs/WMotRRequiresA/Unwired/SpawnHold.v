@@ -155,7 +155,7 @@ Section BOX.
   Qed.
   Lemma rels_of : forall m m', INV m -> WRel lp pool k0 nb0 Q W0s m m' -> RELS m m'.
   Proof.
-    intros m m' H (R & U). split; [ split; [ exact R | ] | ].
+    intros m m' H (R & U & X). split; [ split; [ exact R | split; [ | exact X ] ] | ].
     - refine (Mem.unchanged_on_implies _ _ _ _ U (fun b z Hz _ => _)). destruct Hz as (E & [Hz | (r & Ir & Hz)]); (split; [ exact E | ]); [ left; exact Hz | right ].
       cbn [W0 In] in Ir. destruct Ir as [<- | [<- | [<- | [<- | []]]]]; cbn [fst snd] in Hz;
         [ exists (16, 96) | exists (104, 392) | exists (104, 392) | exists (396, 608) ]; (split; [ cbn; tauto | cbn [fst snd]; lia ]).
@@ -526,9 +526,9 @@ Section KEEP.
   Proof.
     intros W m1 m2 (N & I1) I2 R. pose proof (wrel_fr W m1 m2 R) as F. constructor.
     - intros i j Hi Ij Nj ch d x D L. pose proof (OtherKeep.trk_rng pool la rs m Vr i j Hi Ij) as Rj.
-      refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj2 R) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) N) _) L).
+      refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj1 (proj2 R)) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) N) _) L).
       intros z Hz. split; [ reflexivity | left ]. exists j, (z - j * OW.OSZ).
-      split; [ split; [ exact Nj | destruct Hi as [-> | [-> | ->]]; auto ] | split; [ exact Rj | split; [ exact (D (z - j * OW.OSZ) ltac:(lia)) | lia ] ] ].
+      split; [ split; [ exact Nj | destruct Hi as [-> | [-> | ->]]; auto ] | split; [ exact Rj | split; [ exact (proj1 (D (z - j * OW.OSZ) ltac:(lia))) | lia ] ] ].
     - intros ch b z v N1 _ L. apply (SurfXf.fr_keep _ _ _ _ _ _ _ F L). intros i _ (g & Hg & Sg). apply N1. exists g. split; [ | exact Sg ].
       pose proof (proj1 (forallb_forall _ _) skip_nbl g (mem_i_true _ _ Hg)) as E. apply existsb_exists in E as (y & Iy & Ey). apply Pos.eqb_eq in Ey. subst y. exact Iy.
     - destruct (i_ls _ _ _ _ _ _ _ _ _ (j_l _ _ _ _ _ _ _ _ _ _ _ _ I2)) as (rs' & fs' & L1 & _). exists rs'. split; [ exact L1 | ].
@@ -545,7 +545,7 @@ Section KEEP.
     Mem.load ch m1 pool (oo + d) = Some v -> Mem.load ch m2 pool (oo + d) = Some v.
   Proof.
     intros W m1 m2 ch d v (N & _) R (r & Ir & D1 & D2) L.
-    refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj2 R) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) N) _) L).
+    refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj1 (proj2 R)) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) N) _) L).
     intros z Hz. split; [ reflexivity | right ]. exists r. split; [ exact Ir | lia ].
   Qed.
   Lemma keep_gl : forall W m1 m2 ch g b z v, WR (Mem.nextblock m1) W m1 m2 -> Genv.find_symbol G g = Some b -> mem_i g skipl = false ->

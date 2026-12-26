@@ -3,7 +3,8 @@
 (*   Hk          what a stretch of code keeps, seen from the slot k0 whose   *)
 (*               update is running: the cells (off the list links) of every  *)
 (*               OTHER slot of the rings of Mario, the buddies and the       *)
-(*               surface objects, every global off LidView.NBL, those rings. *)
+(*               surface objects (but Mario's oActiveParticleFlags), every   *)
+(*               global off LidView.NBL, those rings.                        *)
 (*               Transitive, so any number of spawns is allowed (hk_kp:      *)
 (*               one spawn or one frame of LidView's shape is an Hk).        *)
 (*   view_same   the view is unchanged when k0 is not a lid or a buddy       *)
@@ -42,10 +43,20 @@ Variables (rs : list (list Z)) (k0 : Z).
 Notation KD := (LU.KDg pool).
 Notation trk i := (i = 0 \/ i = 4 \/ i = 9)%nat.
 
+(* 2026-12-26: all of Mario's slot but his oActiveParticleFlags (raw 22, 224..228): the particle
+   spawners and the script command 51 write it, and no clause of H reads it *)
+Definition DK (i : nat) (d : Z) : Prop := LU.Dk d /\ (i = 0%nat -> ~ 224 <= d < 228).
 Record Hk (m m' : mem) : Prop := {
-  hk_s : forall i j, trk i -> In j (nth i rs []) -> j <> k0 -> KD j LU.Dk m m';
+  hk_s : forall i j, trk i -> In j (nth i rs []) -> j <> k0 -> KD j (DK i) m m';
   hk_g : forall ch b z v, ~ LsContract.gblk G NBL b -> (forall i, z <= i < z + size_chunk ch -> ~ PBW PB no so b i) -> Mem.load ch m b z = Some v -> Mem.load ch m' b z = Some v;
   hk_r : exists rs', rings m' pool la = Some rs' /\ nth 9 rs' [] = nth 9 rs [] /\ nth 4 rs' [] = nth 4 rs [] }.
+Lemma dk_w : forall i j m m', KD j LU.Dk m m' -> KD j (DK i) m m'.
+Proof. intros i j m m' K ch d x W L. exact (K ch d x (fun z Hz => proj1 (W z Hz)) L). Qed.
+Lemma hk9 : forall m m' i j, Hk m m' -> (i = 4 \/ i = 9)%nat -> In j (nth i rs []) -> j <> k0 -> KD j LU.Dk m m'.
+Proof. intros m m' i j K Hi I N ch d x W L. apply (hk_s _ _ K i j ltac:(lia) I N ch d x); [ | exact L ]. intros z Hz. split; [ exact (W z Hz) | lia ]. Qed.
+Lemma hk0 : forall m m' j ch d x, Hk m m' -> In j (nth 0 rs []) -> j <> k0 -> 104 <= d -> d + size_chunk ch <= 608 -> d + size_chunk ch <= 224 \/ 228 <= d ->
+  Mem.load ch m pool (j * OSZ + d) = Some x -> Mem.load ch m' pool (j * OSZ + d) = Some x.
+Proof. intros m m' j ch d x K I N D1 D2 D3 L. apply (hk_s _ _ K 0%nat j ltac:(auto) I N ch d x); [ | exact L ]. intros z Hz. split; [ unfold LU.Dk; lia | intros _; lia ]. Qed.
 Lemma hk_t : forall a b c, Hk a b -> Hk b c -> Hk a c.
 Proof.
   intros a b c [A1 A2 _] [B1 B2 B3]. constructor; [ | | exact B3 ].
@@ -70,7 +81,7 @@ Lemma hk_kp : forall m1 m2 k, kp (OFF lp pool PB no so (fun _ => False) k0 k) m1
   (exists rs', rings m2 pool la = Some rs' /\ nth 9 rs' [] = nth 9 rs [] /\ nth 4 rs' [] = nth 4 rs []) -> Hk m1 m2.
 Proof.
   intros m1 m2 k K N R. constructor; [ | | exact R ].
-  - intros i j Hi I Nj. apply (LU.kp_kd lp pool PB no so k0 k m1 m2 j K (trk_rng i j Hi I)); [ | exact Nj ]. intros ->. exact (N i Hi I).
+  - intros i j Hi I Nj. apply dk_w. apply (LU.kp_kd lp pool PB no so k0 k m1 m2 j K (trk_rng i j Hi I)); [ | exact Nj ]. intros ->. exact (N i Hi I).
   - intros ch b z v N1 N2 L. apply (K ch b z v); [ | exact L ]. intros i Hi. right. exact (conj N1 (N2 i Hi)).
 Qed.
 (* one frame *)
@@ -127,7 +138,7 @@ Proof.
   intros m' i j id K (b & o & o' & L & L') Hi I. unfold runs, ld32. destruct (Z.eq_dec j k0) as [-> | N].
   - rewrite <- CM.load_eq in L, L'. rewrite L, L'. reflexivity.
   - destruct (Vc j ltac:(destruct Hi as [-> | ->]; auto)) as (b1 & o1 & L1). rewrite <- CM.load_eq in L1.
-    rewrite L1, (dk_ld m' j (hk_s _ _ K i j ltac:(lia) I N) Mint32 O_CMD _ ltac:(le_) ltac:(le_) L1). reflexivity.
+    rewrite L1, (dk_ld m' j (hk9 _ _ i j K Hi I N) Mint32 O_CMD _ ltac:(le_) ltac:(le_) L1). reflexivity.
 Qed.
 Lemma ringr_same : forall m' i id, Hk m m' -> same_scr m' -> (i = 4 \/ i = 9)%nat -> ring_runs G m' pool la i id = ring_runs G m pool la i id.
 Proof.
@@ -150,7 +161,8 @@ Proof.
   assert (GK : forall ch id z x, existsb (Pos.eqb id) NBL = false -> gl G m ch id z = Some x -> gl G m' ch id z = Some x)
     by (intros ch id z x; exact (hk_gl m m' ch id z x K)).
   destruct Vm as (km & Mi & Nkm & Ml). pose proof (trk_rng 0 km ltac:(auto) Mi) as Rkm.
-  pose proof (dk_ld m' km (hk_s _ _ K 0%nat km ltac:(auto) Mi Nkm)) as KM.
+  assert (KM : forall ch d x, 104 <= d -> d + size_chunk ch <= 224 -> CM.load ch m pool (km * OSZ + d) = Some x -> CM.load ch m' pool (km * OSZ + d) = Some x).
+  { intros ch d x D1 D2 L. rewrite CM.load_eq in *. exact (hk0 m m' km ch d x K Mi Nkm D1 ltac:(lia) (or_introl D2) L). }
   unfold rd_view in H |- *. rewrite Hp, Hl in H |- *.
   destruct (rd_unl G m) as [u|] eqn:Eu; [ | discriminate H ].
   assert (Eu' : rd_unl G m' = Some u).
@@ -179,8 +191,8 @@ Proof.
   destruct (all_some (map (rd_lid m pool) lk)) as [ls|] eqn:El; [ | discriminate H ].
   destruct (all_some (map (rd_bud m pool) bk)) as [bs|] eqn:Eb; [ | discriminate H ].
   rewrite (all_kd (rd_lid m pool) (rd_lid m' pool) lk ls), (all_kd (rd_bud m pool) (rd_bud m' pool) bk bs); [ exact H | | exact Eb | | exact El ].
-  - intros j x Ij. destruct (ringr_in 4 _ _ j ltac:(auto) Rb Ij) as (I4 & R). apply rd_bud_kd. apply (hk_s _ _ K 4%nat j ltac:(auto) I4). intros ->. congruence.
-  - intros j x Ij. destruct (ringr_in 9 _ _ j ltac:(auto) Rl Ij) as (I9 & R). apply rd_lid_kd. apply (hk_s _ _ K 9%nat j ltac:(auto) I9). intros ->. congruence.
+  - intros j x Ij. destruct (ringr_in 4 _ _ j ltac:(auto) Rb Ij) as (I4 & R). apply rd_bud_kd. apply (hk9 _ _ 4%nat j K ltac:(auto) I4). intros ->. congruence.
+  - intros j x Ij. destruct (ringr_in 9 _ _ j ltac:(auto) Rl Ij) as (I9 & R). apply rd_lid_kd. apply (hk9 _ _ 9%nat j K ltac:(auto) I9). intros ->. congruence.
 Qed.
 (* the view's lids are the ring's *)
 Lemma view_lid : forall v l, rd_view G m = Some v -> In l (v_lids v) -> 0 <= l_k l < NSLOT /\ l_k l <> k0.
@@ -232,8 +244,8 @@ Proof.
     intros l I2 Un Hd. destruct (view_lid v l Rv I2) as (B & N). exact (O' _ B N (U1 l I2 Un Hd)).
   - exists pool, la, lk, bk. rewrite !(ringr_same m' 9 _ K S ltac:(auto)). repeat (split; [ assumption | ]). split; intros j Ij.
     + destruct (ringr_in 9 _ _ j ltac:(auto) RL Ij) as (I9 & R). apply lid_kd; [ | exact (HL j Ij) ].
-      apply (hk_s _ _ K 9%nat j ltac:(auto) I9). intros ->. congruence.
+      apply (hk9 _ _ 9%nat j K ltac:(auto) I9). intros ->. congruence.
     + destruct (ringr_in 9 _ _ j ltac:(auto) RB Ij) as (I9 & R). destruct (Z.eq_dec j k0) as [-> | N]; [ exact (BK I9 R (HB k0 Ij)) | ].
-      apply box_kd; [ exact (hk_s _ _ K 9%nat j ltac:(auto) I9 N) | exact (HB j Ij) ].
+      apply box_kd; [ exact (hk9 _ _ 9%nat j K ltac:(auto) I9 N) | exact (HB j Ij) ].
 Qed.
 End HK.
