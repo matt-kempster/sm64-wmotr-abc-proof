@@ -17,7 +17,8 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require surface_collision mario mario_step mario_actions_cutscene level_update.
 From SM64.Proofs Require Import MarioModel.MathGeomGated.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList CeilList TerrainSound.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts LidHold LidPlat WallOff HoldMore HoldKeep CopyHold WallStay SpawnStay StepCalls QStep GravStep AirStay.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore HoldKeep CopyHold WallStay SpawnStay StepCalls QStep GravStep AirStay.
 Import ListNotations.
 Module MS := mario_step.
 Module SC := surface_collision.

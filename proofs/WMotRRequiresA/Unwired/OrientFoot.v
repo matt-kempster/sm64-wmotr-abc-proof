@@ -17,7 +17,8 @@ From SM64.Generated Require math_util memory surface_collision obj_behaviors.
 From SM64.Proofs.WMotRRequiresA Require RenderAnim.
 From SM64.Proofs Require Import MarioModel.MathGeomGated.
 From SM64.Proofs.WMotRRequiresA Require Import CeilList TerrainSound.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import WpKit SurfLeaves SurfXf SurfVerts LidHold LidPlat WallOff HoldMore CopyHold WallStay SpawnStay StepCalls.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore CopyHold WallStay SpawnStay StepCalls.
 Import ListNotations.
 Module MU := math_util.
 Module GM := SM64.Generated.memory.

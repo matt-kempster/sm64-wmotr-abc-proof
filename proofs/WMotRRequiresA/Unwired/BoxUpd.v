@@ -5,13 +5,32 @@
 (*   mvg_run    cur_obj_move_using_vel_and_gravity: x and z stay in their    *)
 (*              unit, y and oVelY by the bounds of oGravity                  *)
 (*   act3_run   exclamation_box_act_3: one update of the hit box             *)
+(* THE TABLE (vendor behaviors/exclamation_box.inc.c; H = oHomeY = the       *)
+(* spawn y; clause = LidPlace.boxs).  Every action first runs                *)
+(* cur_obj_scale(2.0), so the scale is 2 whenever the mesh loads.            *)
+(*  script  first run only: oFlags |= 0, 3; collisionData; oHomeX/Y/Z = oPos *)
+(*          (so oHomeY = H, asked once the saved command is the loop, 32)    *)
+(*  act 0   no place cell; next action 1 or 2, y = H                         *)
+(*  act 1   no place cell; timer 0 spawns the mark (another slot); y = H     *)
+(*  act 2   timer 0: oPosY = oHomeY (so y = H from timer 1 on, and whatever  *)
+(*          y action 5 left, inside H - 64 .. H + 240, is forgotten);        *)
+(*          obj_set_hitbox: oFlags |= 30; hit: oVelY = 30, oGravity = -8,    *)
+(*          action 3; then the load, at scale 2, y inside the range          *)
+(*  act 3   timers 0 .. 7: velY += gravity, y += velY: -8 .. +30 a frame, 8  *)
+(*          frames; velY < 0 clears velY and gravity; x, z += 0 because      *)
+(*          oForwardVel = 0 (never written by the box); scale squashed (no   *)
+(*          load); action 4 at timer 7                                       *)
+(*  act 4   spawns (other slots); oFlags |= 14; action 5 or deleted; y stays *)
+(*  act 5   no place cell; action 2 after 300 frames                         *)
+(*  tail    oFlags bits 1, 2, 4, 9, 11 are 0, so it moves nothing; bit 3     *)
+(*          turns the face angle, which scale 2 surfaces do not ask about    *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool Reals.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require behavior_actions object_helpers math_util.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfFloat Unwired.SurfXf Unwired.SurfVerts Unwired.SurfRead.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts SurfRead.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlace LidStep LidMove.
 From Coq Require Import Lra.
 Import ListNotations.

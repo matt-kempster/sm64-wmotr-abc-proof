@@ -17,7 +17,7 @@ From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require obj_behaviors save_file object_list_processor surface_load behavior_script.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf Unwired.SurfRead.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfRead.
 From SM64.Proofs.WMotRRequiresA Require RenderAnim ObjAlloc.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlat.

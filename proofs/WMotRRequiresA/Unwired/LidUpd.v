@@ -25,7 +25,7 @@ From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
 From SM64.Proofs.WMotRRequiresA Require FullPool AudioInv RenderAnim SndXc UnloadObj LsContract ObjLoop ObjInv ObjPhase BhvStep PreKeep PostWalk TailRun TailFoot SlotHole EnvSwap FpuFloor FpuValue WMotRLevel.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf Unwired.SurfVerts Unwired.SurfTov Unwired.SurfRead Unwired.SurfObj Unwired.SurfLocm Unwired.CtrCell Unwired.CtrObj Unwired.CtrLocm.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts SurfTov SurfRead SurfObj SurfLocm CtrCell CtrObj CtrLocm.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidMove LidSurf SurfSqrt.
 From SM64.Proofs Require MarioModel.MtxfBody.
@@ -194,6 +194,21 @@ Proof.
     intros j Hj. exact (psf_kd D m m' j _ _ K ltac:(intros; apply H; lia) (PO j Hj)).
   - apply (thr_kd D m m' _ K); [ intros; apply H; lia | exact TH ].
 Qed.
+(* a box's cells beside its place *)
+Definition PRb (d : Z) : Prop := 140 <= d < 144 \/ 164 <= d < 168 \/ 176 <= d < 180 \/ 184 <= d < 188 \/ 228 <= d < 232 \/ 360 <= d < 364.
+Lemma cl_kd : forall D m m' a lo hi, KDg D m m' -> (forall d, a <= d < a + 4 -> D d) -> LP.cl m pool (oo + a) lo hi -> LP.cl m' pool (oo + a) lo hi.
+Proof. intros D m m' a lo hi K H (f & L & B). exists f. split; [ exact (K Mfloat32 a _ H L) | exact B ]. Qed.
+Lemma bst_kd : forall D m m', KDg D m m' -> (forall d, 140 <= d < 144 -> D d) -> LP.bstill m pool oo -> LP.bstill m' pool oo.
+Proof. intros D m m' K H (f & L & B). exists f. split; [ exact (K Mint32 140 _ H L) | exact B ]. Qed.
+Lemma bxs_kd : forall D m m' y l, KDg D m m' -> (forall d, PRb d -> D d) -> LP.boxs m pool oo y l -> LP.boxs m' pool oo y l.
+Proof.
+  intros D m m' y l K H [A1 A2 A3 A4 A5 A6 A7 A8 A9]. unfold PRb in H.
+  constructor; [ exact A1 | exact A2 | exact A3 | exact A4 | apply (bst_kd D m m' K); [ intros; apply H; lia | exact A5 ] | | | | ].
+  - apply (cl_kd D m m' _ _ _ K); [ intros; apply H; lia | exact A6 ].
+  - apply (cl_kd D m m' _ _ _ K); [ intros; apply H; lia | exact A7 ].
+  - intros E. apply (cl_kd D m m' _ _ _ K); [ intros; apply H; lia | exact (A8 E) ].
+  - intros E. destruct (A9 E) as (T & V & Gv). split; [ exact T | split; (apply (cl_kd D m m' _ _ _ K); [ intros; apply H; lia | assumption ]) ].
+Qed.
 End PLC.
 Arguments kd_fr {pool k0}.
 Arguments kd_un {pool k0}.
@@ -208,6 +223,9 @@ Arguments plc_kd2 {pool k0}.
 Arguments plc_kd {pool k0}.
 Arguments plc_none {pool k0}.
 Arguments plw_kd {pool k0}.
+Arguments cl_kd {pool k0}.
+Arguments bst_kd {pool k0}.
+Arguments bxs_kd {pool k0}.
 
 Section UPD.
 Variable lp : Clight.program.
@@ -1419,9 +1437,10 @@ Proof.
 Qed.
 Lemma home_box : forall k m m' j, kp (OFF lp pool PB Noff k0 k) m m' -> 0 <= j < NSLOT -> j <> k -> j <> k0 -> LP.box_at_home m pool j -> LP.box_at_home m' pool j.
 Proof.
-  intros k m m' j K Hj N1 N2 (x & y & z & l1 & I & Rl & PL & SC). pose proof (kp_kd k m m' j K Hj N1 N2) as KJ.
-  exists x, y, z, l1. split; [ exact I | split; [ eapply rd_lid_kp; eassumption | split; [ exact (plw_kd Dk _ m m' KJ prd_dk PL) | ] ] ].
-  intros A T. exact (scl_kd Dk m m' _ KJ ltac:(unfold Dk; intros; lia) (SC A T)).
+  intros k m m' j K Hj N1 N2 (x & y & z & l1 & I & Rl & PL & SC & BB). pose proof (kp_kd k m m' j K Hj N1 N2) as KJ.
+  exists x, y, z, l1. split; [ exact I | split; [ eapply rd_lid_kp; eassumption | split; [ exact (plw_kd Dk _ m m' KJ prd_dk PL) | split ] ] ].
+  - intros A T. exact (scl_kd Dk m m' _ KJ ltac:(unfold Dk; intros; lia) (SC A T)).
+  - exact (bxs_kd Dk m m' _ _ KJ ltac:(unfold Dk, PRb; intros; lia) BB).
 Qed.
 Lemma runs_inj : forall m k a b, runs G pool m k a = true -> runs G pool m k b = true -> a = b.
 Proof.

@@ -12,7 +12,8 @@ From Coq Require Import ZArith Lia List Bool Reals.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require mario surface_load.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts LidHold LidPlat HoldMore CopyHold.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat HoldMore CopyHold.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation u := Ptrofs.unsigned.

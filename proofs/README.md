@@ -27,6 +27,8 @@ imports resolve by unique basename. Old file names: [`../docs/RENAMING.md`](../d
 
 ---
 
+Licensed under [Apache 2.0](LICENSE); see the main README for what that does not cover.
+
 ## Enforcement: `unused ⇒ unwired` (CI)
 
 `pipeline/check_unwired.py` (a CI step) enforces the idiom mechanically:

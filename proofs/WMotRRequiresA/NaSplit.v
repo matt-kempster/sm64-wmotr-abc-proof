@@ -13,9 +13,8 @@
 (*   sink_mario_in_quicksand, squish_mario_model,                          *)
 (*   set_submerged_cam_preset_and_spawn_bubbles, update_mario_health,      *)
 (*   update_mario_info_for_cam, mario_update_hitbox_and_cap_model.         *)
-(* This file proves seg_call_rows_naFA from one row per call: the calls in *)
-(* na_open_rows (HeightFrame.Hseg_na_open) stay assumed, the               *)
-(* others are PROVED here from the generated bodies:                       *)
+(* This file proves seg_call_rows_naFA (naFA_proved) from one row per     *)
+(* call, every one PROVED from the generated bodies:                       *)
 (*   - set_submerged_cam_preset_and_spawn_bubbles: its whole body sits     *)
 (*     under (m->action & ACT_GROUP_MASK) == ACT_GROUP_SUBMERGED, and no   *)
 (*     action of R_noA is submerged (R_noA_not_sub, computed), so memory   *)
@@ -83,7 +82,7 @@
 (*     check_kick_or_punch_wall (MpiWall), all proved.                     *)
 (*   - mario_execute_stationary_action, _object_action, _cutscene_action    *)
 (*     (2026-12-24, StatSplit.sta_row / obj_row / cut_row): the same (walked *)
-(*     cases: StRow.st_done), and                                          *)
+(*     cases: StRow.st_done, FpRow.st_rest_proved), and                    *)
 (*     check_for_instant_quicksand is proved.                               *)
 (* ======================================================================= *)
 
@@ -111,7 +110,7 @@ From SM64.Proofs.WMotRRequiresA Require UmiSplit.
 From SM64.Proofs.WMotRRequiresA Require GeoSquish.
 (* UmiRow.umi_row: this call's row AND its slot_row, PROVED (2026-12-25:
    FfWorld.ffw carries sq_data) *)
-From SM64.Proofs.WMotRRequiresA Require UmiRow.
+From SM64.Proofs.WMotRRequiresA Require UmiRow StaCan FpRow.
 From SM64.Proofs Require Import MarioModel.AudioBodies MarioModel.LinkedTwelve.
 From SM64.Proofs Require MarioModel.MovingSurface MarioModel.StationarySurface MarioModel.ObjectSurface
   MarioModel.CutsceneSurface.
@@ -569,19 +568,11 @@ Section NA.
 
   Notation ge := (lp_ge lp).
 
-  (* ==================================================================== *)
-  (* THE ROWS THAT STAY ASSUMED                                           *)
-  (* ==================================================================== *)
-  (* the moving dispatcher is PROVED whole (MovSplit.mov_row, MvCan,
-     MvRow.mov_case_rows_all, 2026-12-25) *)
-  Definition na_open_rows : Prop :=
-    (* the stationary, object and cutscene dispatchers
-       (StatSplit): the standing one's cancels call (the object one's is
-       PROVED, StCan.obj_cancel_proved), one row per live case *)
-    StatSplit.sta_cancel_row lp bm MWF
-    (* but for the cases proved by a walk (StRow.st_done) *)
-    /\ StRow.st_rest_rows lp bm MWF.
-
+  (* No row stays assumed (2026-12-25): the moving dispatcher is proved whole
+     (MovSplit.mov_row, MvCan, MvRow.mov_case_rows_all), and so are the
+     stationary, object and cutscene ones (StatSplit): their cancels calls
+     (StaCan.sta_cancel_proved, StCan.obj_cancel_proved) and every live case
+     (StRow's walks; FpRow.st_rest_proved). *)
   Lemma marg_of_gms : forall v m, mem_ok_lp bm MWF m -> gms_val lp v m -> marg_ok bm [v].
   Proof.
     intros v m Hok Hgv. destruct v; cbn; try exact I. destruct Hgv as (gb & Hg & Hl).
@@ -1777,6 +1768,11 @@ Section NA.
       pose proof Hw as (_ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
       eapply HoleX.hx_warp_nw with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := bo) (oo0 := oo)
                                    (ow := 56) (wl := 0); eassumption. }
+    assert (HCT : cut_w ge m').
+    { assert (XN : existsb (Pos.eqb camera._sObjectCutscene) CapAudio.cap_ids = false) by (vm_compute; reflexivity).
+      pose proof Hw as (_ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
+      eapply HoleX.hx_cut_nw with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := bo) (oo0 := oo)
+                                  (ow := 56) (wl := 0); eassumption. }
     split; [eapply HoleX.hx_fworld with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := bo) (oo0 := oo)
                                        (ow := 56) (wl := 0); eassumption |].
     split; [exists c; split; [eapply HoleX.hx_cells with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := bo)
@@ -1880,6 +1876,10 @@ Section NA.
          - intros mb9 mo9 i L9 Hi. rewrite LO in L9. injection L9 as <- <-.
            apply (Q2_load _ _ _ HQ). intros j Hj. split; [exact NGo |].
            intros (E & _). exact (Nmo (eq_sym E)). }
+    assert (HCT : cut_w ge m').
+    { assert (XN : existsb (Pos.eqb camera._sObjectCutscene) LtwFrame.ltw_ws = false) by (vm_compute; reflexivity).
+      eapply HoleX.hx_cut_nw with (XG := LtwFrame.ltw_ws) (m := m) (m' := m') (ob := bo) (oo0 := oo)
+                                  (ow := 56) (wl := 0); eassumption. }
     split; [eapply HoleX.hx_fworld with (XG := LtwFrame.ltw_ws) (m := m) (m' := m') (ob := bo) (oo0 := oo)
                                        (ow := 56) (wl := 0); eassumption |].
     split; [exists c; split; [eapply HoleX.hx_cells with (XG := LtwFrame.ltw_ws) (m := m) (m' := m') (ob := bo)
@@ -1951,9 +1951,11 @@ Section NA.
   Hypothesis Hsq : FpuFloor.sqrtf_spec.
   Hypothesis Hsqf : ExtInert.sqrtf_float.
 
-  Theorem naFA_of_open : na_open_rows -> seg_call_rows_naFA lp bm MWF.
+  Theorem naFA_proved : seg_call_rows_naFA lp bm MWF.
   Proof.
-    intros (Hsc & Hst) f fd v Hin Hna Hnu Hr.
+    pose proof (StaCan.sta_cancel_proved lp H12 Hdma Hsq Hsqf bm Hbm MWF) as Hsc.
+    pose proof (FpRow.st_rest_proved lp H12 Hdma Hsq Hsqf bm Hbm MWF) as Hst.
+    intros f fd v Hin Hna Hnu Hr.
     assert (Hc : In f ema_calls).
     { (* explicit instance: unifying against the computed call list hangs *)
       pose proof (proj2 (in_flat_map (fun o => match o with OCall f => [f] | _ => [] end)

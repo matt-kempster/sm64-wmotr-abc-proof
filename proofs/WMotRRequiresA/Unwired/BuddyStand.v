@@ -17,8 +17,8 @@ From SM64.Generated Require obj_behaviors save_file object_list_processor level_
 From SM64.Proofs Require Import Generic.SymbolicLinking MarioModel.MathGeomGated LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing ObjAlloc FloorList FloorHeight FpuValue HeightFloatSteps FloorBound.
 From SM64.Proofs.WMotRRequiresA Require RenderAnim ObjLoop MplatKeep GeoVals LsContract.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts SurfRead LidHold LidPlat LidStep LidReal LidView WallOff HoldMore CopyHold WallStay SpawnStay StepCalls
-  BuddyRange BuddyStep BuddyPlace BuddyReal BuddyCalls BuddyFeet BuddyWall BuddyObj.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts SurfRead.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat LidStep LidReal LidView WallOff HoldMore CopyHold WallStay SpawnStay StepCalls BuddyRange BuddyStep BuddyPlace BuddyReal BuddyCalls BuddyFeet BuddyWall BuddyObj.
 From SM64.Proofs.WMotRRequiresA.Unwired Require WallMiss BuddyGeo BuddyFloat BuddyNear OrientFoot.
 Import ListNotations.
 Local Open Scope Z_scope.

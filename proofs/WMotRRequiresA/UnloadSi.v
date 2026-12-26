@@ -211,9 +211,12 @@ Section SI.
     intros ch b z Hv R. exact (KR ch b z Hv (proj2 (proj1 (roff_app vs SIR b z _ Logic.I) R))).
   Qed.
 
+  Lemma wptr_si : wptr_kept G m m2.
+  Proof. intros id b _ Hs. apply LU. exact (sym_ne id b Hs). Qed.
+
   Lemma floor_data_si : forall gp vs, Wff G m gp SZ_SURFACE vs -> world_data G m -> world_data G m2.
   Proof.
-    intros gp vs W. exact (floor_data_keep2 G m m2 SIR HnbS HpS KR gp (Wff_s gp vs W)).
+    intros gp vs W. exact (floor_data_keep2 G m m2 SIR HnbS HpS KR gp (Wff_s gp vs W) wptr_si).
   Qed.
 
   Lemma closed_si : forall gp, closed_by gp m -> closed_by gp m2.
@@ -265,6 +268,7 @@ Section SI.
     - rewrite NB. apply Ple_refl.
     - intros b H. exact H.
     - exact (closed_si _ (ff_HC _ _ _ _ F)).
+    - exact wptr_si.
     - exact (Wff_si _ _ (ff_W _ _ _ _ F)).
     - exact (floor_data_si _ _ (ff_W _ _ _ _ F) FD).
     - intros ch b z Hr. apply LU.

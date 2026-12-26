@@ -20,7 +20,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require surface_load.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.SurfLists Unwired.SurfLeaves Unwired.SurfAdd Unwired.SurfXf Unwired.SurfRead Unwired.SurfObj.
+From SM64.Proofs.WMotRRequiresA Require Import SurfLists SurfLeaves SurfAdd SurfXf SurfRead SurfObj.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold.
 Import ListNotations.
 Local Open Scope Z_scope.

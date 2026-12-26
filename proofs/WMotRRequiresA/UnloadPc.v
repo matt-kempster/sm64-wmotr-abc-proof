@@ -424,7 +424,14 @@ Section UP.
         + assert (A : forallb (fun g => negb (existsb (Pos.eqb g) UnloadObj.ws_u)) (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3) = true)
             by (vm_compute; reflexivity).
           exact (proj1 (negb_true_iff _) (proj1 (forallb_forall _ _) A s Hin)).
-      - exact Ku. }
+      - exact Ku.
+      - intros j Hj. rewrite Z.add_0_r. apply LP. intros z' Hz'. cbn [size_chunk] in Hz'.
+        split; [ | split ].
+        + intros d n Hin. pose proof (UWLi d n Hin) as Hd. sz.
+          destruct (Z_lt_le_dec j k) as [Hlt | Hge]; [ left; nia | ].
+          destruct (Z.eq_dec j k) as [-> | Ne]; [ left; lia | right; nia ].
+        + intros j'. sz. destruct (Z_lt_le_dec j' j) as [Hlt | Hge]; [ right; nia | left; nia ].
+        + intros j'. sz. destruct (Z_lt_le_dec j' j) as [Hlt | Hge]; [ right; nia | left; nia ]. }
     exact (conj Ok' (conj Phi' (conj HD' (conj Hst' How')))).
   Qed.
 End UP.

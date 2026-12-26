@@ -129,7 +129,7 @@ Section VS.
 
   (* the pool unchanged where PollKeep.SKc says, except at slot k0's VM
      cells *)
-  Hypothesis Kv : forall ch k off, (96 <= off \/ (4 <= off /\ off + size_chunk ch <= 16)) ->
+  Hypothesis Kv : forall ch k off, (96 <= off \/ (4 <= off /\ off + size_chunk ch <= 16) \/ (0 <= off /\ off + size_chunk ch <= 2)) ->
     off + size_chunk ch <= OW.OSZ -> (off + size_chunk ch <= 532 \/ 536 <= off) ->
     OW.ccl off (off + size_chunk ch) -> (k <> k0 \/ vmc off (off + size_chunk ch)) ->
     Mem.load ch m' pool (k * OW.OSZ + off) = Mem.load ch m pool (k * OW.OSZ + off).
@@ -448,10 +448,12 @@ Section VS.
     intros k. unfold OW.sdyn. rewrite runs_b, runs_l. reflexivity.
   Qed.
 
-  Lemma coll_pin_all : forall k, OW.coll_pin ge pool m k -> OW.coll_pin ge pool m' k.
+  (* k0's cursor moves: past LOAD_COLLISION_DATA its mesh is the caller's
+     (CtrLoop's run of the script) *)
+  Lemma coll_set_all : OW.coll_set ge pool m' k0 -> forall k, OW.coll_set ge pool m k -> OW.coll_set ge pool m' k.
   Proof.
-    intros k (C1 & C2). unfold OW.coll_pin. rewrite runs_b, runs_l.
-    rewrite (Kv Mint32 k OW.O_COLL) by sv. exact (conj C1 C2).
+    intros H0' k. destruct (Z.eq_dec k k0) as [-> | Ne]; [ intros _; exact H0' | ].
+    apply (OW.coll_set_ext ge pool m m' k); apply Kv; sv.
   Qed.
 
   Lemma script_all : forall k, OW.script_ok ge pool m k -> OW.script_ok ge pool m' k.
@@ -478,6 +480,8 @@ Section VS.
     (v_s st' = OW.CANS -> (7 <= v_i st' /\ v_i st' < 1000)%nat) ->
     (OW.can_traj ge pool m k0 -> OW.can_traj ge pool m' k0) ->
     (OW.lid_at ge pool m k0 -> OW.lid_at ge pool m' k0) ->
+    (* 2026-12-26: k0's collisionData at its new cursor (ObjWorld.coll_set) *)
+    OW.coll_set ge pool m' k0 ->
     (* 2026-11-29 (C3): and at a bhvRedCoin k0 (ow_coin2 reads its oPosY) *)
     (* C6: and at a bhvHiddenRedCoinStar k0 (ow_coin2's hsl_ok reads its position) *)
     (OW.runs ge pool m k0 OW.MARIOS = true \/ OW.runs ge pool m k0 OW.REDS = true
@@ -500,7 +504,7 @@ Section VS.
     (forall k, Mem.load Mint32 m' pool (k * OW.OSZ + OW.O_OFLAGS) = Mem.load Mint32 m pool (k * OW.OSZ + OW.O_OFLAGS)) ->
     OW.obj_w ge bm m -> OW.obj_w ge bm m'.
   Proof.
-    intros bm HCn HCt HLt HMy K KS KC Kbm KSc KNC KMC KLS KFl
+    intros bm HCn HCt HLt HCo HMy K KS KC Kbm KSc KNC KMC KLS KFl
       (pool' & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     rewrite Hpool in S1. injection S1 as <-.
     assert (Kl := K object_list_processor._gObjectListArray la ltac:(iow) ltac:(vm_compute; reflexivity) S2).
@@ -512,7 +516,7 @@ Section VS.
     exists pool, la, fl, gol, gmo, sdp, gdi, rs, fs.
     refine (conj Hpool (conj S2 (conj S3 (conj S4 (conj S5 (conj S6 (conj S7 _))))))).
     destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
-                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl].
+                   Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
     assert (HMy1 := fun R => HMy (or_introl R)).
     assert (KG : forall id, In id PK.ow_ids -> existsb (Pos.eqb id) PK.ow_xc = false ->
                forall b, Genv.find_symbol ge id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
@@ -566,7 +570,7 @@ Section VS.
         rewrite runs_b, runs_l, runs_c.
         exact (T2 i k Hi Hk).
       + rewrite (map_ext _ _ sdyn_all). exact T3.
-      + intros k Hk. exact (coll_pin_all k (T4 k Hk)).
+      + intros k Hk. exact (coll_set_all HCo k (T4 k Hk)).
       + apply Kme; [ iow | vm_compute; reflexivity | exact T5 ].
       + apply Kme; [ iow | vm_compute; reflexivity | exact T6 ].
     - exact (OW.scr_ok_ext ge m m' (fun s b H => KSc s b (in_or_app _ _ _ (or_introl H))) Cscr).
@@ -741,5 +745,7 @@ Section VS.
         apply (Cfl k0 Hk (v_s st0) Hs0). rewrite (runs_vm_at ge pool m k0 st0 _ V0). apply Pos.eqb_refl.
       + apply (OW.flg_at_ext ge pool m m' k); [ | exact (KFl k) | exact (Cfl k Hk) ].
         intros s _ R. rewrite (runs_ne k Ne s) in R. exact R.
+    - (* NODE24 (2026-12-26): bytes 0-1 *)
+      apply (OW.node24_ext pool m m'); [ | exact Cn24 ]. intros k _. apply Kv; sv.
   Qed.
 End VS.

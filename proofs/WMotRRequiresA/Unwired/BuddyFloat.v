@@ -11,7 +11,8 @@ From compcert Require Import Coqlib Floats Integers Values AST.
 From Flocq Require Import Binary Bits Defs Raux Zaux Generic_fmt FLT Float_prop Digits.
 From SM64.Proofs Require Import HeightInvariant.
 From SM64.Proofs.WMotRRequiresA Require Import HeightFloatSteps FloorBound PoleFloat TerrainBound FpuValue.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import SurfFloat BuddyPlace.
+From SM64.Proofs.WMotRRequiresA Require Import SurfFloat.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import BuddyPlace.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold LidPlat.
 Local Open Scope R_scope.
 Local Transparent Float32.sqrt Float32.cmp.

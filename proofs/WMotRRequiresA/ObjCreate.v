@@ -256,15 +256,16 @@ Qed.
 (* 3. The slot-store walker.                                               *)
 (* ---------------------------------------------------------------------- *)
 (* the link cells a store must avoid: header.gfx.node.{prev,next,parent,
-   children} and header.{next,prev} *)
-Definition WX : list (Z * Z) := [(4, 20); (96, 104)].
+   children} and header.{next,prev}; and the node type (ObjWorld.node24) *)
+Definition WX : list (Z * Z) := [(4, 20); (96, 104); (0, 2)].
 Definition wr_ok (d n : Z) : bool :=
   (0 <=? d) && (d + n <=? OSZ) && (0 <? n)
   && forallb (fun r => (d + n <=? fst r) || (snd r <=? d)) WX.
 
 (* the bytes a walked statement keeps: everything but slot k's non-link bytes *)
 Definition KP (pool : block) (b0 : Z) (b : block) (z : Z) : Prop :=
-  b <> pool \/ z < b0 \/ b0 + OSZ <= z \/ (b0 + 4 <= z < b0 + 20) \/ (b0 + 96 <= z < b0 + 104).
+  b <> pool \/ z < b0 \/ b0 + OSZ <= z \/ (b0 + 4 <= z < b0 + 20) \/ (b0 + 96 <= z < b0 + 104)
+  \/ (b0 <= z < b0 + 2).
 
 Lemma wr_ok_nkp : forall pool b0 d n i, wr_ok d n = true -> b0 + d <= i < b0 + d + n -> ~ KP pool b0 pool i.
 Proof.

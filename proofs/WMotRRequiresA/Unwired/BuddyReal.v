@@ -24,9 +24,10 @@ From SM64.Generated Require obj_behaviors save_file object_list_processor level_
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing ObjAlloc FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require RenderAnim SndXc UnloadObj LsContract ObjLoop BhvKeep BhvVM.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView BuddyStep BuddyPlace.
-From SM64.Proofs.WMotRRequiresA.Unwired Require SurfFloat SurfVerts LidPlace BuddyGeo.
+From SM64.Proofs.WMotRRequiresA Require SurfFloat SurfVerts.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace BuddyGeo.
 From SM64.Generated Require memory buffers surface_collision.
 From SM64.Proofs.WMotRRequiresA Require GeoVals.
 Import ListNotations.

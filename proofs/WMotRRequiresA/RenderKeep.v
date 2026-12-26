@@ -78,7 +78,8 @@ Proof. intros lp bm Xs m (_ & _ & _ & Hf & _). exact (surf_apart_ffw lp bm Xs m 
    other global is off the frame's regions by FfWorld's design B
    (AnimWorld.tab_apart_global). *)
 Definition core_ids : list ident :=
-  part_ids ++ [mario._gMarioAnimsBuf; game_init._gMarioAnims; level_update._gMarioStates].
+  part_ids ++ [mario._gMarioAnimsBuf; game_init._gMarioAnims; level_update._gMarioStates]
+    ++ wptr_ids.   (* the pointers pool_w reads (FfWorld, 2026-12-25) *)
 
 (* a list avoids another, decided *)
 Lemma avoid_of : forall (Xs ys : list ident),
@@ -773,9 +774,15 @@ Section RK.
       destruct (CL gp HC Gmb HS) as (gp' & Hg & HC').
       assert (W2 : Wff G m' gp' SZ_SURFACE (rl ++ rgl))
         by exact (Wff_keep2 G m m' (rl ++ rgl) Hnb Hperm Hld gp gp' Hg W1).
-      apply (ffw_rebuild_ch G bm m m' _ gp' FWF (Ple_trans _ _ _ Hgn NB) Hnb Hg HC'); ffw_simpl.
+      assert (WK : wptr_kept G m m').
+      { intros id b Hin Hs. apply LHb.
+        - intros ->. apply (wptr_off G bm m _ id mb FWF Hin Hs). exact (ffw_rlF_bo _ _ _ _ FWF).
+        - intros ->. apply (wptr_off G bm m _ id bm FWF Hin Hs). exact (ffw_rlF_bm _ _ _ _ FWF).
+        - unfold wptr_ids in Hin. cbn [In] in Hin.
+          repeat (destruct Hin as [<- | Hin]; [exact (rgb_not _ b Hs ltac:(vm_compute; reflexivity)) |]). destruct Hin. }
+      apply (ffw_rebuild_ch G bm m m' _ gp' FWF (Ple_trans _ _ _ Hgn NB) Hnb Hg HC' WK); ffw_simpl.
       - exact (Wff_app_l G m' gp' SZ_SURFACE rl rgl rgl_hd W2).
-      - exact (floor_data_keep2 G m m' (rl ++ rgl) Hnb Hperm Hld gp W1 FD).
+      - exact (floor_data_keep2 G m m' (rl ++ rgl) Hnb Hperm Hld gp W1 WK FD).
       - intros z ch Hin. unfold ffw_bm_cells in Hin. ffw_in_split Hin; apply LHm; bmk_t.
       - exact (LHb Mint32 ab 8 Nab (ab_bm ab S5) Rab).
         (* throwMatrix (+80) lies outside the render footprint (+64..72) *)
@@ -787,9 +794,8 @@ Section RK.
         + split; [ reflexivity | unfold SZ_OBJECT; exact Ap ].
       - unfold ffw_hh. destruct HHt as (h & Lh & Eh). exists h. split; [ | exact Eh ].
         rewrite LHo by (unfold FieldWin.ucl; unfold FFW_HH; cbn [size_chunk]; lia). exact Lh.
-      - split.
-        + exists fl. split; [rewrite LHm by bmk_t; exact Lf | exact Wf].
-        + intros sb so Hl. rewrite LHm in Hl by bmk_t. exact (Spl sb so Hl).
+      - apply (ffw_surf_ok_kept G bm m m' _ FWF). intros z ch Hin. unfold ffw_surf_cells in Hin.
+        ffw_in_split Hin; apply LHm; bmk_t.
     Qed.
 
     (* ---- the animation world ---- *)

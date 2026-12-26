@@ -17,7 +17,8 @@ From Flocq Require Import Binary Bits Defs Raux Zaux Generic_fmt FLT Float_prop.
 From SM64.Proofs Require Import HeightInvariant.
 From SM64.Proofs.WMotRRequiresA Require Import HeightFloatSteps FloorBound PoleFloat.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold.
-From SM64.Proofs.WMotRRequiresA.Unwired Require SurfFloat LidPlat LidPlace.
+From SM64.Proofs.WMotRRequiresA Require SurfFloat.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlat LidPlace.
 Local Open Scope Z_scope.
 Local Notation u := Ptrofs.unsigned.
 

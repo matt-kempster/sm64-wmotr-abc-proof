@@ -19,7 +19,7 @@ From SM64.Generated Require memory obj_behaviors save_file object_list_processor
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing ObjAlloc FpuValue.
 From SM64.Proofs.WMotRRequiresA Require RenderAnim SndXc UnloadObj LsContract FpWalk.
-From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf Unwired.SurfRead.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfRead.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView BuddyStep BuddyReal.
 Import ListNotations.
 Local Open Scope Z_scope.
