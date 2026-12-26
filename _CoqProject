@@ -576,6 +576,7 @@ proofs/WMotRRequiresA/Unwired/SlotUpd.v
 proofs/WMotRRequiresA/Unwired/BoxHold.v
 proofs/WMotRRequiresA/Unwired/SpawnWalk.v
 proofs/WMotRRequiresA/Unwired/SpawnHold.v
+proofs/WMotRRequiresA/Unwired/BoxSpawn.v
 proofs/WMotRRequiresA/Unwired/BoxNat.v
 proofs/WMotRRequiresA/Unwired/LidFloor.v
 proofs/WMotRRequiresA/Unwired/LidUnl.v

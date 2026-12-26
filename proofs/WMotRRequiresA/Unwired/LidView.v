@@ -13,7 +13,7 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Generated Require obj_behaviors save_file object_list_processor area level_update camera behavior_script surface_load object_helpers.
+From SM64.Generated Require obj_behaviors save_file object_list_processor area level_update camera behavior_script surface_load object_helpers behavior_actions surface_collision.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
 From SM64.Proofs.WMotRRequiresA Require FullPool AudioInv RenderAnim SndXc UnloadObj LsContract ObjLoop.
@@ -90,9 +90,13 @@ Proof. intros P Q m m' U D ch b z v R L. exact (Mem.load_unchanged_on _ _ _ _ _ 
    loader's counters and lists, the room counters *)
 Definition upd_ids : list ident := [behavior_script._gCurBhvCommand; surface_load._gDynamicSurfacePartition; surface_load._gSurfaceNodesAllocated;
   surface_load._gSurfacesAllocated; object_helpers._gNumRoomedObjectsInMarioRoom; object_helpers._gNumRoomedObjectsNotInMarioRoom].
+(* what a spawning native writes besides (LinkWalk.skipl): the random state,
+   the mist table, find_floor's counters *)
+Definition spw_ids : list ident := [behavior_script._gRandomSeed16; behavior_actions._sMistParticles;
+  surface_collision._gFindFloorIncludeSurfaceIntangible; surface_collision._gNumFindFloorMisses; surface_collision._gNumCalls].
 (* the globals the lid's update may write *)
 Definition NBL : list ident := [OLP._gObjectPool; OLP._gObjectListArray; OLP._gFreeObjectList; area._gObjParentGraphNode]
-  ++ UnloadObj.ws_u ++ SndXc.ps_globals ++ upd_ids.
+  ++ (UnloadObj.ws_u ++ spw_ids) ++ SndXc.ps_globals ++ upd_ids.
 (* off them; and in the pool every slot but the lid k0 and the new slot k,
    and of the lid the offsets own *)
 Definition OFF (own : Z -> Prop) (k0 k : Z) : reg := fun b z =>
@@ -373,7 +377,7 @@ Ltac owt := let y := fresh "y" in let Hy := fresh "Hy" in intros y Hy; cbv [size
 Lemma ps_nbl : forall b, LsContract.gblk G SndXc.ps_globals b -> LsContract.gblk G NBL b.
 Proof. intros b (g & I & S). exists g. split; [ unfold NBL; apply in_or_app; right; apply in_or_app; right; apply in_or_app; left; exact I | exact S ]. Qed.
 Lemma ws_nbl : forall b, LsContract.gblk G UnloadObj.ws_u b -> LsContract.gblk G NBL b.
-Proof. intros b (g & I & S). exists g. split; [ unfold NBL; apply in_or_app; right; apply in_or_app; left; exact I | exact S ]. Qed.
+Proof. intros b (g & I & S). exists g. split; [ unfold NBL; apply in_or_app; right; apply in_or_app; left; apply in_or_app; left; exact I | exact S ]. Qed.
 Lemma pool_ps : ~ LsContract.gblk G SndXc.ps_globals pool.
 Proof. apply (UnloadObj.gblk_not G _ _ _ Hp). vm_compute. reflexivity. Qed.
 Lemma pool_nbl : LsContract.gblk G NBL pool.
