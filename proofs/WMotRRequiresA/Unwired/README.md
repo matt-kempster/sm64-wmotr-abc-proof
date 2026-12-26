@@ -32,3 +32,4 @@ and the open native sites that read a writable table):
 - `PoolFrame.v`: `pool_data` from `obj_w`, at the real start and after the first frame, and what it gives against the Camera.
 - `CamFootRo.v`: `CamFootSound`'s walk with read-only pins (a copy of its induction; the specs are its own).
 - `ScmFoot.v`: `scm_foot`, what any linked run of `set_camera_mode` may change: 37 globals and 48 Camera bytes.
+- `ScmCall.v`: `scm_call`, `set_camera_mode(m->area->camera, ..)` from `cam_w` and `pool_w`, as a hole's load facts.
