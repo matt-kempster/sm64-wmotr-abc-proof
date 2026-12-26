@@ -96,7 +96,8 @@
 (*                              list walk (WallMiss, buddy branch)          *)
 (*   GAP 2 for the box's load   needs sqrtf_value (LidUpd has it)    ~250   *)
 (*   talking starts             push value (sine table), text walk   ~500   *)
-(*   6450 keeps x, z            a walk, on the wall lemma            ~200   *)
+(*   6450 keeps x, z            started: SpawnStay (velocity +-0, pos +    *)
+(*                              vel / 4 = pos); the step is left     ~400   *)
 (*   copy_mario_state_to_object PROVED: CopyHold.copy_hold                  *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
