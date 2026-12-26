@@ -498,6 +498,7 @@ proofs/WMotRRequiresA/Unwired/LinkBox.v
 proofs/WMotRRequiresA/Unwired/CtrLid.v
 proofs/WMotRRequiresA/Unwired/CtrCou.v
 proofs/WMotRRequiresA/Unwired/CtrClosed.v
+proofs/WMotRRequiresA/Unwired/CtrLoop.v
 proofs/WMotRRequiresA/Unwired/CtrRow.v
 proofs/WMotRRequiresA/ObjInv.v
 proofs/WMotRRequiresA/ObjVmSwap.v
