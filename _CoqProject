@@ -584,6 +584,7 @@ proofs/WMotRRequiresA/Unwired/LidFloor.v
 proofs/WMotRRequiresA/Unwired/LidUnl.v
 proofs/WMotRRequiresA/Unwired/HoldFrame.v
 proofs/WMotRRequiresA/Unwired/HoldSame.v
+proofs/WMotRRequiresA/Unwired/SurfSame.v
 proofs/WMotRRequiresA/Unwired/HoldBody.v
 proofs/WMotRRequiresA/Unwired/HoldClear.v
 proofs/WMotRRequiresA/Unwired/UnlWalk.v

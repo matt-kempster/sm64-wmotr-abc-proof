@@ -13,7 +13,7 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Generated Require obj_behaviors save_file object_list_processor area level_update camera behavior_script surface_load object_helpers behavior_actions surface_collision.
+From SM64.Generated Require obj_behaviors save_file object_list_processor area wmotr_level_data level_update camera behavior_script surface_load object_helpers behavior_actions surface_collision.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
 From SM64.Proofs.WMotRRequiresA Require FullPool AudioInv RenderAnim SndXc UnloadObj LsContract ObjLoop.
@@ -89,7 +89,9 @@ Proof. intros P Q m m' U D ch b z v R L. exact (Mem.load_unchanged_on _ _ _ _ _ 
 (* what the rest of a lid's update writes: the script cursor, the surface
    loader's counters and lists, the room counters *)
 Definition upd_ids : list ident := [behavior_script._gCurBhvCommand; surface_load._gDynamicSurfacePartition; surface_load._gSurfaceNodesAllocated;
-  surface_load._gSurfacesAllocated; object_helpers._gNumRoomedObjectsInMarioRoom; object_helpers._gNumRoomedObjectsNotInMarioRoom].
+  surface_load._gSurfacesAllocated; object_helpers._gNumRoomedObjectsInMarioRoom; object_helpers._gNumRoomedObjectsNotInMarioRoom;
+  (* a coin formation's respawn bits (LinkBox.resp_tgt) *)
+  area._gPlayerSpawnInfos; wmotr_level_data._wmotr_seg7_macro_objs].
 (* what a spawning native writes besides (LinkWalk.skipl): the random state,
    the mist table, find_floor's counters *)
 Definition spw_ids : list ident := [behavior_script._gRandomSeed16; behavior_actions._sMistParticles;
