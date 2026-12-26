@@ -55,9 +55,9 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 Supply a turn on 1509 at +316.587 with A held and Mario collects the star. The controller now gets back west in nine moves at −286.184. Only 75.059 of that speed points west. With the checked push limits, even perfect aim at 1184 and one bounce on 1189 or 1190 miss the required position or angle.
 
-**Next test**  Try reaching 1015 facing +19536 sooner. The long route through 1062, 1211 and 1059 gets that angle and skips 1026, but it takes 26 more updates to reach 1201 than the fast run. Watch which way Mario travels when the camera lets go. Right now he’s airborne at +288.171 and moving east.
+**Next test**  Change the chute entry by 3636. Try to avoid both the fourth rail crossing and 1135, then reach 1015 facing +19536. The current speed budget leaves 3663–3665 on the ordinary road. Another option is to start the same 73 moves with at least 379.046 speed. Either way, check whether Mario can turn back west.
 
-[Going backward at wall 1201](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1201) · [Five moves from 1184](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1184) · [Plenty of speed on floor 1509](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1509) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11)
+[The clock at wall 1015](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1015) · [Going backward at wall 1201](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1201) · [Five moves from 1184](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1184) · [Plenty of speed on floor 1509](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1509) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11)
 
 ### 2. Steer in a slide · 1–3%
 

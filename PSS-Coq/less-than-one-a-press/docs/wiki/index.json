@@ -184,6 +184,18 @@
       "arch1220",
       "reachable",
       "After Kieran’s opening, change the dive slide on 462. The walk on 1230 lines up the post."
+    ],
+    [
+      "w1062",
+      "w1015",
+      "reachable",
+      "The longer way through 1211 and 1059 produces +19536 at 1015."
+    ],
+    [
+      "w1135",
+      "w1015",
+      "reachable",
+      "The fast approach turns on 1007 and 1204 and arrives facing +18536 on 3658."
     ]
   ],
   "notes": [
@@ -321,6 +333,11 @@
       "w1201",
       "Kit",
       "Just 11.599 units separate the two turns on 1201 in the overhead view. The difference shows up one wall earlier. Mario arrives at 1015 facing +18536 on the fast run and +19536 on the slow one. Only the slow run slips past 1026. By the time the camera releases on 3700, two rails have pushed him farther east."
+    ],
+    [
+      "w1015",
+      "Jules",
+      "I’d put an asterisk next to 3665. The 306.046 figure comes from a launch on 1510. Here we’d still be in the air beside 1191 and going the wrong way. The clock tells us what it costs to keep that much speed. We still owe Mario a way back west."
     ]
   ],
   "proofs": [
@@ -558,6 +575,7 @@
     [
       "The 1184 return to floor 1509",
       [
+        "w1015",
         "w1201",
         "w1184",
         "f1509",

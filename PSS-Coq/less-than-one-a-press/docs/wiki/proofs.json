@@ -451,5 +451,23 @@
       "instrumentation/fast-reset/launch1184.md",
       "instrumentation/fast-reset/sweep1184.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "How early is early enough at 1015?",
+    "claim": "Start with 361.171 speed on 3626. We can spend 55 units before we slip below 306.046. Set aside 16 for the trip from 1015 to freefall. That leaves 39 moves. Add 39 to 3626 and you get 3665. Passing through 1135 takes at least 40 moves to reach 1015, even if we can aim wherever we want.",
+    "scope": "Lose at least one unit per update. Allow 120 units of room at each wall. With up to 170 extra units of travel from pushes and rounding, any route via 1135 misses the deadline. On the two road sections in the proof, keeping 770 → 779 → 770 → 779 also misses it with up to 200 extra. With just those road sections and up to 49 extra, 3663 is the earliest the proof allows.",
+    "open": "Which of 3663, 3664 or 3665 can a controller actually reach with the right angle? The proof leaves all three open. A faster start or a shorter trip after 1015 would also change the deadline. The speed target is borrowed from a different launch.",
+    "spots": [
+      "w1015",
+      "w770",
+      "w1135",
+      "w1201"
+    ],
+    "refs": [
+      "proofs/Timing1015.v",
+      "instrumentation/fast-reset/timing1015-search.md",
+      "docs/t11-facing.md"
+    ]
   }
 ]
