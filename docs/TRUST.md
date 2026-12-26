@@ -282,7 +282,8 @@ invariant: coin #2, stars, water objects, his object's y (see "Objects" below).
 
 The standing cancel check and `act_first_person` change the camera's mode. For that the invariant now says
 that Mario's floor and every loaded surface lie in the surface pool, and that Mario's area is the current one
-(`PoolData.pool_w`, in `FfWorld.ffw`). It is checked at the starting state; the open rows must keep it too.
+(`PoolData.pool_w`, in `FfWorld.ffw`). It is checked at the starting state and
+after the first real frame (`PoolFrame.v`). The open object and camera rows must now keep it too.
 
 **Objects: `Hobj_cou_t` and `Hobj_cou_nt`.** One object's update (`cur_obj_update`) keeps the
 invariant, for terrain objects and for all others. The object loops, the behavior-script
