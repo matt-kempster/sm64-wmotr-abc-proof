@@ -63,11 +63,12 @@ Local Notation V0 := (Vptr bm Ptrofs.zero).
 Local Notation P1 := (fun _ : mem => True).
 Local Notation Iv := (Inv lp bm).
 
-Lemma hwb_step : forall s, match hw [] s with Some _ => true | None => false end = true ->
-  forall m0 le m t le' m' out, xs le m s t le' m' out -> Iv m0 m le ->
+Lemma hwb_step : forall s m0 le m t le' m' out, xs le m s t le' m' out -> Iv m0 m le ->
+  match hw [] s with Some _ => true | None => false end = true ->
   (out = Out_normal \/ exists r, out = Out_return r) /\ Iv m0 m' le'.
 Proof.
-  intros s Hh. destruct (hw [] s) as [k |] eqn:E; [| discriminate Hh]. exact (hw_step lp H12 Hsq bm Hbm s k E).
+  intros s m0 le m t le' m' out X J Hh. destruct (hw [] s) as [k |] eqn:E; [| discriminate Hh].
+  exact (hw_step lp H12 Hsq bm Hbm s k E m0 le m t le' m' out X J).
 Qed.
 
 (* the floor is no SURFACE_LOOK_UP_WARP *)
@@ -156,25 +157,25 @@ Proof.
       split; [intros _; exact (conj SJ (inv_tm lp bm _ _ _ J)) | exists ACT_FP; exact SJ]. }
     unfold fp_b, STA.f_act_first_person in Y. cbn [fn_body s1of s2of] in Y.
     apply seq_inv in Y as [(ta & lea & ma & tb & Ya & Y) | (ta & Ya & Hn)];
-      destruct (set_step lp bm _ _ _ _ _ _ _ _ _ eq_refl Ya I1) as (Ea & -> & I2); [| congruence].
+      destruct (set_step lp bm _ _ _ _ _ _ _ _ _ Ya I1 eq_refl) as (Ea & -> & I2); [| congruence].
     apply x_if in Y as (vc & bc & _ & _ & Y). destruct bc.
     - (* on entry *)
       apply seq_inv in Y as [(tc & lec & mc & td & Yc & Y) | (tc & Yc & Hn)];
-        destruct (hwb_step _ eq_refl _ _ _ _ _ _ _ Yc I2) as (Ec & I3); [| exact (Done _ _ I3)].
+        destruct (hwb_step _ _ _ _ _ _ _ _ Yc I2 ltac:(vm_compute; reflexivity)) as (Ec & I3); [| exact (Done _ _ I3)].
       apply seq_inv in Y as [(te & lee & me & tf & Ye & Y) | (te & Ye & Hn)];
-        destruct (hwb_step _ eq_refl _ _ _ _ _ _ _ Ye I3) as (Ee & I4); [| exact (Done _ _ I4)].
+        destruct (hwb_step _ _ _ _ _ _ _ _ Ye I3 ltac:(vm_compute; reflexivity)) as (Ee & I4); [| exact (Done _ _ I4)].
       destruct (Q1 _ _ _ _ _ _ (inv_st lp bm c ACT_FP _ _ _ I4 S0) (inv_tm lp bm _ _ _ I4) (proj2 (proj2 I4)) Y) as (k & a' & Ia & Km & S5).
       pose proof (proj1 (forallb_forall _ _) W1 _ Ia) as Ea'. cbv beta in Ea'. cbn [snd] in Ea'. apply Z.eqb_eq in Ea'. subst a'.
       split; [| exists ACT_FP; exact S5]. intros _. split; [exact S5 |]. split; [| intros ? ? []].
       inv Y. exact (proj1 (proj2 I4)).
     - (* later frames *)
       apply seq_inv in Y as [(tc & lec & mc & td & Yc & Y) | (tc & Yc & Hn)];
-        destruct (hwb_step _ eq_refl _ _ _ _ _ _ _ Yc I2) as (Ec & I3); [| exact (Done _ _ I3)].
+        destruct (hwb_step _ _ _ _ _ _ _ _ Yc I2 ltac:(vm_compute; reflexivity)) as (Ec & I3); [| exact (Done _ _ I3)].
       apply x_if in Y as (vd & bd & _ & _ & Y). destruct bd; [| apply x_skip in Y as (-> & -> & _); exact (Done _ _ I3)].
       apply seq_inv in Y as [(te & lee & me & tf & Ye & Y) | (te & Ye & Hn)];
-        destruct (hwb_step _ eq_refl _ _ _ _ _ _ _ Ye I3) as (Ee & I4); [| exact (Done _ _ I4)].
+        destruct (hwb_step _ _ _ _ _ _ _ _ Ye I3 ltac:(vm_compute; reflexivity)) as (Ee & I4); [| exact (Done _ _ I4)].
       apply seq_inv in Y as [(tg & leg & mg & th & Yg & Y) | (tg & Yg & Hn)];
-        destruct (hwb_step _ eq_refl _ _ _ _ _ _ _ Yg I4) as (Eg & I5); [| exact (Done _ _ I5)].
+        destruct (hwb_step _ _ _ _ _ _ _ _ Yg I4 ltac:(vm_compute; reflexivity)) as (Eg & I5); [| exact (Done _ _ I5)].
       destruct (Q2 _ _ _ _ _ _ (inv_st lp bm c ACT_FP _ _ _ I5 S0) (inv_tm lp bm _ _ _ I5) (proj2 (proj2 I5)) Y) as (k & a' & Ia & Km & S6).
       split; [| exists a'; exact S6]. intros ->.
       (* it returns *)
@@ -182,7 +183,7 @@ Proof.
   change (fn_body STA.f_act_first_person) with fp_b in X.
   change fp_b with (Ssequence (s1of fp_b) (Ssequence (s1of (s2of fp_b)) (Ssequence (s1of (s2of (s2of fp_b))) fp_tail))) in X.
   apply seq_inv in X as [(t1 & le1 & m1 & t2 & X1 & X) | (t1 & X1 & Hn)];
-    destruct (hwb_step (s1of fp_b) eq_refl _ _ _ _ _ _ _ X1 I0) as (_ & I1);
+    destruct (hwb_step (s1of fp_b) _ _ _ _ _ _ _ X1 I0 ltac:(vm_compute; reflexivity)) as (_ & I1);
     [| exists ACT_FP; exact (inv_st lp bm c ACT_FP _ _ _ I1 S0)].
   apply seq_inv in X as [(t3 & le3 & m3 & t4 & X3 & X) | (t3 & X3 & Hn)];
     destruct (K _ _ _ _ _ _ I1 X3) as (N3 & D3); [| exact D3].

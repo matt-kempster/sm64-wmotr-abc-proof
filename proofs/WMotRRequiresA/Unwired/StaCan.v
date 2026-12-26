@@ -83,10 +83,10 @@ Proof.
   split; [exact O | split; [exact (holeP_trans lp bm _ _ _ HH P) | split; [exact M | exact (cl_exec lp _ _ _ _ _ _ _ X HC)]]].
 Qed.
 
-Lemma set_step : forall m0 x e le m t le' m' out, Pos.eqb mario._m x = false ->
-  xs le m (Sset x e) t le' m' out -> Inv m0 m le -> out = Out_normal /\ m' = m /\ Inv m0 m le'.
+Lemma set_step : forall m0 x e le m t le' m' out,
+  xs le m (Sset x e) t le' m' out -> Inv m0 m le -> Pos.eqb mario._m x = false -> out = Out_normal /\ m' = m /\ Inv m0 m le'.
 Proof.
-  intros m0 x e le m t le' m' out N X (HH & Hm & HC). pose proof (cl_exec lp _ _ _ _ _ _ _ X HC) as HC'.
+  intros m0 x e le m t le' m' out X (HH & Hm & HC) N. pose proof (cl_exec lp _ _ _ _ _ _ _ X HC) as HC'.
   apply Pos.eqb_neq in N. inv X. split; [reflexivity | split; [reflexivity |]].
   split; [exact HH | split; [rewrite PTree.gso by exact N; exact Hm | exact HC']].
 Qed.
@@ -197,10 +197,10 @@ Proof.
          (s2of (s1of (s2of (s2of (fn_body STA.f_check_common_stationary_cancels)))))) in Y.
     cbn [s1of s2of fn_body STA.f_check_common_stationary_cancels] in Y.
     apply seq_inv in Y as [(ta & lea & ma & tb & Ya & Y) | (ta & Ya & Hn)];
-      destruct (set_step _ _ _ _ _ _ _ _ _ eq_refl Ya I3) as (Eo & -> & I4); [| congruence].
+      destruct (set_step _ _ _ _ _ _ _ _ _ Ya I3 eq_refl) as (Eo & -> & I4); [| congruence].
     apply x_if in Y as (vc & bc & _ & _ & Y). destruct bc; [| apply x_skip in Y as (_ & -> & _); exists n; exact S0].
     apply seq_inv in Y as [(tc & lec & mc & td & Yc & Y) | (tc & Yc & Hn)];
-      destruct (set_step _ _ _ _ _ _ _ _ _ eq_refl Yc I4) as (Ec & -> & I5); [| congruence].
+      destruct (set_step _ _ _ _ _ _ _ _ _ Yc I4 eq_refl) as (Ec & -> & I5); [| congruence].
     apply x_if in Y as (vd & bd & _ & _ & Y). destruct bd; [| apply x_skip in Y as (_ & -> & _); exists n; exact S0].
     apply seq_inv in Y as [(t6 & le6 & m6 & t7 & Y1 & Y2) | (t6 & Y1 & Hn)];
       destruct (usc_step _ _ _ _ _ _ _ _ _ _ eq_refl Y1 I5) as (E6 & I6); [| congruence].
