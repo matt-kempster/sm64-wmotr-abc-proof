@@ -6,7 +6,8 @@
 (*                home, z = home, face angles 0, scale 1; while it is live   *)
 (*                its place also follows its clock (lid_prog); its oFlags    *)
 (*                never move or turn it (still)                              *)
-(*   box_at_home  a box: x and z = home, scale at most 2 while it loads      *)
+(*   box_at_home  a box: x and z = home, scale at most 2 while it loads, y   *)
+(*                by action and timer, and the cells its code reads (boxs)   *)
 (*   p_thr        throwMatrix is NULL, or `transform` was built from such a  *)
 (*                place (a frame that does not draw the object keeps it)     *)
 (*   placed_xf    so the loader's xf_ok holds, with c in the level's range   *)
@@ -54,9 +55,27 @@ Definition lid_at_home (m : mem) (Ob : block) (k : Z) : Prop :=
     /\ placed m Ob (k * OW.OSZ) (lidW x y z) /\ (scales Ob (k * OW.OSZ) m 1 /\ still m Ob (k * OW.OSZ)) /\ lid_prog m Ob (k * OW.OSZ) x y l.
 (* bhv_exclamation_box loads its mesh only in action 2, whose first update
    (timer 0) sets the scale to 2 *)
+(* what the box's own code reads back (the table in BoxUpd).  n updates of
+   action 3 move y by -8n .. 30n; there are 8, and action 2's timer 0 puts y
+   back to oHomeY *)
+Definition by_n (a t : Z) : Z := if a =? 3 then t else if (a <=? 1) || (a =? 2) && negb (t =? 0) then 0 else 8.
+(* bits 1, 2, 4, 9, 11 (bit 3, face yaw = move yaw, is set in a box) *)
+Definition bstill (m : mem) (Ob : block) (oo : Z) : Prop :=
+  exists f, Mem.load Mint32 m Ob (oo + 140) = Some (Vint f) /\ Int.and f (Int.repr 2582) = Int.zero.
+Definition cl (m : mem) (Ob : block) (z lo hi : Z) : Prop := exists f, Mem.load Mfloat32 m Ob z = Some (Vsingle f) /\ fin lo hi f.
+Record boxs (m : mem) (Ob : block) (oo y : Z) (l : lid) : Prop := {
+  bx_ap : l_a l = l_p l;
+  bx_a : 0 <= l_a l <= 5;
+  bx_t : 0 <= l_t l;
+  bx_off : l_off l = 32 \/ l_off l = 0 /\ l_a l = 0;
+  bx_fl : bstill m Ob oo;
+  bx_fv : cl m Ob (oo + 184) 0 0;                       (* oForwardVel *)
+  bx_y : cl m Ob (oo + 164) (y - 8 * by_n (l_a l) (l_t l)) (y + 30 * by_n (l_a l) (l_t l));
+  bx_hy : l_off l = 32 -> cl m Ob (oo + 360) y y;       (* oHomeY, set by the script *)
+  bx_3 : l_a l = 3 -> l_t l <= 7 /\ cl m Ob (oo + 176) 0 30 /\ cl m Ob (oo + 228) (-8) 0 }. (* oVelY, oGravity *)
 Definition box_at_home (m : mem) (Ob : block) (k : Z) : Prop :=
   exists x y z l, In (x, y, z) OW.box_xyz /\ rd_lid m Ob k = Some l
-    /\ placed m Ob (k * OW.OSZ) (boxW x z) /\ (l_a l = 2 -> l_t l <> 0 -> scales Ob (k * OW.OSZ) m 2).
+    /\ placed m Ob (k * OW.OSZ) (boxW x z) /\ (l_a l = 2 -> l_t l <> 0 -> scales Ob (k * OW.OSZ) m 2) /\ boxs m Ob (k * OW.OSZ) y l.
 Definition places (ge : genv) (m : mem) : Prop :=
   exists pool la lk bk, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool
     /\ Genv.find_symbol ge object_list_processor._gObjectListArray = Some la
@@ -185,16 +204,54 @@ Proof.
   intros Lv. rewrite Lv in P. cbn [negb orb] in P. apply andb_prop in P as (P0 & P1).
   split; [ exact (posfb_ok _ _ _ _ _ P0) | exact (posfb_ok _ _ _ _ _ P1) ].
 Qed.
+Definition bstillb (m : mem) (Ob : block) (oo : Z) : bool :=
+  match CM.load Mint32 m Ob (oo + 140) with Some (Vint f) => Int.eq (Int.and f (Int.repr 2582)) Int.zero | _ => false end.
+Lemma bstillb_ok : forall m Ob oo, bstillb m Ob oo = true -> bstill m Ob oo.
+Proof.
+  intros m Ob oo H. unfold bstillb in H. rewrite CM.load_eq in H. destruct (Mem.load _ _ _ _) as [[| f | | | | ]|] eqn:L; try discriminate H.
+  exists f. split; [ exact L | exact (Int.same_if_eq _ _ H) ].
+Qed.
+Definition boxsb (m : mem) (Ob : block) (oo y : Z) (l : lid) : bool :=
+  let n := by_n (l_a l) (l_t l) in
+  ((l_a l =? l_p l)
+   && ((0 <=? l_a l)
+   && ((l_a l <=? 5)
+   && ((0 <=? l_t l)
+   && (((l_off l =? 32) || (l_off l =? 0) && (l_a l =? 0))
+   && (bstillb m Ob oo
+   && (posfb m Ob (oo + 184) 0 0
+   && (posfb m Ob (oo + 164) (y - 8 * n) (y + 30 * n)
+   && ((negb (l_off l =? 32) || posfb m Ob (oo + 360) y y)
+   && (negb (l_a l =? 3) || (l_t l <=? 7) && posfb m Ob (oo + 176) 0 30 && posfb m Ob (oo + 228) (-8) 0)))))))))).
+Lemma boxsb_ok : forall m Ob oo y l, boxsb m Ob oo y l = true -> boxs m Ob oo y l.
+Proof.
+  intros m Ob oo y l H. unfold boxsb in H. cbv zeta in H.
+  apply andb_prop in H as (H1 & H). apply andb_prop in H as (H2 & H). apply andb_prop in H as (H3 & H). apply andb_prop in H as (H4 & H).
+  apply andb_prop in H as (H5 & H). apply andb_prop in H as (H6 & H). apply andb_prop in H as (H7 & H). apply andb_prop in H as (H8 & H).
+  apply andb_prop in H as (H9 & H). apply Z.eqb_eq in H1. apply Z.leb_le in H2, H3, H4.
+  constructor.
+  - exact H1.
+  - lia.
+  - exact H4.
+  - apply orb_prop in H5 as [E | E]; [ left; apply Z.eqb_eq; exact E | right ]. apply andb_prop in E as (E1 & E2). apply Z.eqb_eq in E1, E2. auto.
+  - exact (bstillb_ok _ _ _ H6).
+  - exact (posfb_ok _ _ _ _ _ H7).
+  - exact (posfb_ok _ _ _ _ _ H8).
+  - intros E. rewrite E in H9. exact (posfb_ok _ _ _ _ _ H9).
+  - intros E. rewrite E in H. change (negb (3 =? 3)) with false in H. cbn [orb] in H. apply andb_prop in H as (H & V2). apply andb_prop in H as (T & V1).
+    split; [ apply Z.leb_le; exact T | split; [ exact (posfb_ok _ _ _ _ _ V1) | exact (posfb_ok _ _ _ _ _ V2) ] ].
+Qed.
 Definition box_b (m : mem) (Ob : block) (k : Z) : bool :=
   match rd_lid m Ob k with
   | Some l => existsb (fun p => let '(x, y, z) := p in
-      placedb m Ob (k * OW.OSZ) x z 2 (boxWb x z) && (negb (l_a l =? 2) || (l_t l =? 0) || scalesb m Ob (k * OW.OSZ) 2)) OW.box_xyz
+      placedb m Ob (k * OW.OSZ) x z 2 (boxWb x z) && (negb (l_a l =? 2) || (l_t l =? 0) || scalesb m Ob (k * OW.OSZ) 2)
+      && boxsb m Ob (k * OW.OSZ) y l) OW.box_xyz
   | None => false end.
 Lemma box_b_ok : forall m Ob k, box_b m Ob k = true -> box_at_home m Ob k.
 Proof.
   intros m Ob k H. unfold box_b in H. destruct (rd_lid m Ob k) as [l|] eqn:R; [ | discriminate H ].
-  apply existsb_exists in H as (((x & y) & z) & I & H). apply andb_prop in H as (A & S).
-  exists x, y, z, l. split; [ exact I | split; [ exact R | split; [ exact (placedb_ok _ _ _ _ _ _ _ _ (boxWb_ok x z) A) | ] ] ].
+  apply existsb_exists in H as (((x & y) & z) & I & H). apply andb_prop in H as (H & B). apply andb_prop in H as (A & S).
+  exists x, y, z, l. split; [ exact I | split; [ exact R | split; [ exact (placedb_ok _ _ _ _ _ _ _ _ (boxWb_ok x z) A) | split; [ | exact (boxsb_ok _ _ _ _ _ B) ] ] ] ].
   intros Ea Et. apply orb_prop in S as [S | S]; [ | exact (scalesb_ok _ _ _ _ S) ].
   rewrite (proj2 (Z.eqb_eq _ _) Ea), (proj2 (Z.eqb_neq _ _) Et) in S. discriminate S.
 Qed.
