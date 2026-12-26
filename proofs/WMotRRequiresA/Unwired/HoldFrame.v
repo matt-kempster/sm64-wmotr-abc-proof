@@ -343,7 +343,7 @@ Proof.
     rewrite Es in Pn. destruct (Hs0 s x Os0 Pn) as [-> | (k & Hk & -> & Rk & AD)]; [ left; exact Gx | ].
     right. exists k. split; [ exact Hk | split; [ exact Gx | ] ]. destruct AD as [Ak | (v0 & l & V0 & I & <- & Dl)]; [ exact (R' k (R0 k Rk Ak)) | exfalso ].
     destruct U as (bu & fu & vu & tu & m1 & vru & Su1 & Fu & Pu & Eu & Ku). rewrite (mp_fun bf fd S F) in E.
-    rewrite (OP.funcall_nil_args G m _ vargs t m' vr eq_refl E) in E.
+    pose proof (OP.funcall_nil_args G m platform_displacement.f_update_mario_platform vargs t m' vr eq_refl E) as Va. subst vargs.
     unfold gplat, gl in Gx. destruct (Genv.find_symbol G platform_displacement._gMarioPlatform) as [bgp|] eqn:Sg; [ | discriminate Gx ].
     rewrite CM.load_eq in Gx.
     exact (LidUnl.mplat_unl lp H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0 pool Hp bu fu m0 vu tu m1 vru m t m' vr v0 l
@@ -417,6 +417,9 @@ Proof.
   intros i n f N F. pose proof (f_equal (fun l => nth_error l i) cps_calls) as E. cbv beta in E.
   rewrite (map_nth_error _ _ _ N), (map_nth_error _ _ _ F) in E. injection E as E. exact E.
 Qed.
+Ltac byn n j I := lazymatch n with
+  | O => exfalso; lia
+  | S ?k => destruct j as [| j]; [ try (exfalso; apply I; vm_compute; tauto) | byn k j I ] end.
 Lemma piece : forall b j, fblk b -> (0 <= j < 0 + 27)%nat ->
   OP.srel G (OP.uo_env b) (fun m => (AA (fro j) m /\ OP.nrv G b m) /\ HH (fro j) m) (HH (nth j ends Se)) (nth j cps Sskip).
 Proof.
@@ -430,7 +433,7 @@ Proof.
     OP.srel G (OP.uo_env b) (fun m => (AA a m /\ OP.nrv G b m) /\ HH a m) (HH c) (nth n cps Sskip)).
   { intros i n f a c N F Uf S. rewrite (cnth i n f N F). exact (call_srel b a c f (U f Uf) S). }
   destruct (in_dec Nat.eq_dec j small) as [I | I]; [ exact (Hstores b j Fb I) | ].
-  do 27 (destruct j as [| j]; [ first [ exfalso; apply I; vm_compute; tauto | idtac ] | ]); [ .. | lia ]; clear I.
+  byn 27%nat j I; clear I.
   - exact (C 0%nat _ _ Sb Sb eq_refl eq_refl eq_refl D1).
   - exact (C 1%nat _ _ Sb Sb eq_refl eq_refl eq_refl D2).
   - exact (C 2%nat _ _ Sb Sc eq_refl eq_refl eq_refl Hclear).
