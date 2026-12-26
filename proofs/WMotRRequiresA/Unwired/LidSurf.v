@@ -3,7 +3,7 @@
 (* or a box's mesh (SurfLocm.lid_run / box_run give `grew`).                 *)
 (*   grew_ds    a per-surface fact of the partitions' surfaces goes through  *)
 (*              a load: old surfaces are untouched, each new one has its x   *)
-(*              and z within 449 of the object's                             *)
+(*              and z within 224 * c 3 + 1 of the object's                   *)
 (*   lid_off    so a lid's off_box is kept (its x is home .. home + 200)     *)
 (*   box_ds, lid_ds   and the first half of ds (aside), for the seven boxes *)
 (*              at their level x, z, and for both lids (angles 0: c 3 = 1,   *)
@@ -64,14 +64,14 @@ Qed.
 
 (* R: which objects' surfaces the fact is about; Q: the fact on x and z *)
 Theorem grew_ds : forall (R : option val -> Prop) (Q : Z -> Z -> Z -> Z -> Z -> Z -> bool) X m m' n n' a a' obj c,
-  (forall z, ~ X P z) -> n' <= 7000 -> 0 <= a -> a' <= 2300 -> -20000 <= c 0 <= 20000 -> -20000 <= c 2 <= 20000 ->
+  (forall z, ~ X P z) -> n' <= 7000 -> 0 <= a -> a' <= 2300 -> -20000 <= c 0 <= 20000 -> -20000 <= c 2 <= 20000 -> 1 <= c 3 <= 2 ->
   lst ge P no so bnp bsp bna bsa bdp lo m n a ->
   grew ge P no so bnp bsp bna bsa bdp lo X m m' n n' a a' obj c ->
   (forall x1 z1 x2 z2 x3 z3, SurfRead.near c 0 x1 -> SurfRead.near c 0 x2 -> SurfRead.near c 0 x3 -> SurfRead.near c 2 z1 -> SurfRead.near c 2 z2 -> SurfRead.near c 2 z3 -> Q x1 z1 x2 z2 x3 z3 = true) ->
   (forall s, on_part ge m s -> R (sobj m s) -> ds_at m Q s) ->
   forall s, on_part ge m' s -> R (sobj m' s) -> ds_at m' Q s.
 Proof.
-  intros R Q X m m' n n' a a' obj c NX Hn Ha Ha' C0 C2 L Gr HQ Old s (hd' & (id & bp & o & Hi & Hs & Lh) & OL) HR.
+  intros R Q X m m' n n' a a' obj c NX Hn Ha Ha' C0 C2 Hr L Gr HQ Old s (hd' & (id & bp & o & Hi & Hs & Lh) & OL) HR.
   pose proof (lay no so LY) as Hl. destruct Gr as [Ga Gn Fr Pg _ _ Sv]. cbn [Mem.loadv] in Lh.
   destruct (Pg id bp _ hd' (conj Hi Hs) Lh) as (hd & ns & ss & ns' & ss' & Lh0 & K & K' & _ & I2 & _).
   destruct (I2 s (on_nl _ _ (lay0 no so LY) _ _ _ _ K' s OL)) as [I | (i & Hin & ->)].
@@ -147,7 +147,7 @@ Variables (X : reg) (m m' : mem) (n n' a a' : Z) (obj : val) (c : Z -> Z).
 Hypothesis NX : forall z, ~ X P z.
 Hypothesis Rn : n' <= 7000.
 Hypothesis Ra : 0 <= a /\ a' <= 2300.
-Hypothesis Rc : -20000 <= c 0 <= 20000 /\ -20000 <= c 2 <= 20000.
+Hypothesis Rc : -20000 <= c 0 <= 20000 /\ -20000 <= c 2 <= 20000 /\ 1 <= c 3 <= 2.
 Hypothesis L : lst ge P no so bnp bsp bna bsa bdp lo m n a.
 Hypothesis Gr : grew ge P no so bnp bsp bna bsa bdp lo X m m' n n' a a' obj c.
 
@@ -157,7 +157,7 @@ Theorem lid_off : forall x y z pool k, In (x, y, z) OW.cannon_lid_xyz -> x <= c 
 Proof.
   intros x y z pool k I Hx E3. unfold off_box.
   apply (grew_ds ge P no so LY bnp bsp bna bsa bdp Sna Ssa Sdp Gl lo (fun v => v = Some (OW.slot_v pool k)) outb X m m' n n' a a' obj c NX Rn
-           (proj1 Ra) (proj2 Ra) (proj1 Rc) (proj2 Rc) L Gr).
+           (proj1 Ra) (proj2 Ra) (proj1 Rc) (proj1 (proj2 Rc)) (proj2 (proj2 Rc)) L Gr).
   intros x1 z1 x2 z2 x3 z3 N1 N2 N3 _ _ _. exact (lid_near x y z c x1 z1 x2 z2 x3 z3 I Hx E3 N1 N2 N3).
 Qed.
 Lemma aside_keep : (forall x1 z1 x2 z2 x3 z3, SurfRead.near c 0 x1 -> SurfRead.near c 0 x2 -> SurfRead.near c 0 x3 -> SurfRead.near c 2 z1 -> SurfRead.near c 2 z2 -> SurfRead.near c 2 z3 -> aside x1 z1 x2 z2 x3 z3 = true) ->
@@ -165,7 +165,7 @@ Lemma aside_keep : (forall x1 z1 x2 z2 x3 z3, SurfRead.near c 0 x1 -> SurfRead.n
 Proof.
   intros HQ Old s O.
   exact (grew_ds ge P no so LY bnp bsp bna bsa bdp Sna Ssa Sdp Gl lo (fun _ => True) aside X m m' n n' a a' obj c NX Rn
-           (proj1 Ra) (proj2 Ra) (proj1 Rc) (proj2 Rc) L Gr HQ (fun s0 O0 _ => Old s0 O0) s O I).
+           (proj1 Ra) (proj2 Ra) (proj1 Rc) (proj1 (proj2 Rc)) (proj2 (proj2 Rc)) L Gr HQ (fun s0 O0 _ => Old s0 O0) s O I).
 Qed.
 Theorem box_ds : forall x y z, In (x, y, z) OW.box_xyz -> c 0 = x -> c 2 = z -> c 3 = 2 ->
   (forall s, on_part ge m s -> ds_at m aside s) -> forall s, on_part ge m' s -> ds_at m' aside s.
