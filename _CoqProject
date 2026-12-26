@@ -556,6 +556,7 @@ proofs/WMotRRequiresA/Unwired/BoxLoop.v
 proofs/WMotRRequiresA/Unwired/OtherKeep.v
 proofs/WMotRRequiresA/Unwired/SlotUpd.v
 proofs/WMotRRequiresA/Unwired/BoxHold.v
+proofs/WMotRRequiresA/Unwired/BoxNat.v
 proofs/WMotRRequiresA/Unwired/LidFloor.v
 proofs/WMotRRequiresA/Unwired/LidUnl.v
 proofs/WMotRRequiresA/Unwired/LidSurf.v
