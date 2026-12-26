@@ -202,6 +202,24 @@
       "drop1191",
       "reachable",
       "Leave 1201 at +19402 on the slower route. Twelve moves later Mario falls beside 1191."
+    ],
+    [
+      "w1190",
+      "f984",
+      "reachable",
+      "After 1190 → 1037 → 1190 take the westbound fall on 3715. Three stick inputs and then center lead to 984 on 3744."
+    ],
+    [
+      "w1191",
+      "drop1191",
+      "reachable",
+      "On 1456 the last push at 1191 comes on quarter three. One quarter on 1502 takes Mario outside."
+    ],
+    [
+      "w1190",
+      "f1509",
+      "reachable",
+      "The (−42, −128) walk on 3626 sends Mario through 1190 on 3690 and onto 1509 two updates later."
     ]
   ],
   "notes": [
@@ -349,6 +367,26 @@
       "drop1191",
       "Pip",
       "Try two runs with the same stick. In the first, tap Z as soon as the action changes to freefall. On the fast example that’s sample 3700. In the second, wait one update. The first lands on the rail and the second is already out over empty space. Watch the speed as you press Z."
+    ],
+    [
+      "drop1191",
+      "Kit",
+      "On sample 3696 the faster replay leaves the road on the fourth quarter of the move. The old one leaves on the second quarter of 3699. Line them up at the last push instead of the start of the frame and the resemblance is clear. One more step on 1502 takes both past the end of the rail."
+    ],
+    [
+      "f1787",
+      "Pip",
+      "Try row 1456 with A already held. On 3628 use Z and C-up at (120, 0), then (0, −120), then B at (−120, 0). Let go of the stick through 3643. Push right on 3644. That’s when you get the full 2048 turn. The kick itself held the angle steady."
+    ],
+    [
+      "w1190",
+      "Scout",
+      "Row 18025 shaved the gap to the old marker down to 16.580. It’s 14.234 from the actual comparison drop. I’d still take the two wall contacts over either number. Hit Z right away and he lands on 1033 without a speck of speed. Wait one more update and he misses."
+    ],
+    [
+      "f1509",
+      "Jules",
+      "Change −72 to −70 on the stick and you get a westward return through 1184. Keep the rest of the poll the same. It takes until 3716. The bigger change to (−42, −128) skips 1184 and puts Mario on the floor 24 updates sooner. I’d check the next wall before calling that a time save. It undoes the turn."
     ]
   ],
   "proofs": [

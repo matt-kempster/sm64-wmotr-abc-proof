@@ -55,15 +55,15 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 Supply a turn on 1509 at +316.587 with A held and Mario collects the star. The controller now gets back west in nine moves at −286.184. Only 75.059 of that speed points west. With the checked push limits, even perfect aim at 1184 and one bounce on 1189 or 1190 miss the required position or angle.
 
-**Next test**  Look for a change of direction before the drop beside 1191, or a landing on the road side that preserves speed. We already get airborne with 11.186 to spare. Saving time alone leaves Mario flying away from T11.
+**Next test**  Aim for a different departure from 1190. With C-up at (−42, −128) on 3626, Mario skips 1184 and returns west on 1509 at +295.171. Can he miss 1042 on the next move? Repeating the outside drop at 1191 still leaves him beyond 903 even with the extra steering allowed in the proof.
 
 [The clock at wall 1015](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1015) · [Going backward at wall 1201](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1201) · [Five moves from 1184](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1184) · [Plenty of speed on floor 1509](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1509) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11)
 
 ### 2. Steer in a slide · 1–3%
 
-Steering works for one slide update above 350 speed. The next one can leave Mario below 100. Learning to take that first turn off an edge could help several different routes.
+Floor 984 gives two airborne slide updates up to +234.350. Six sideways inputs can change facing by 3072 on another continuation. The problem is getting that control at the height of the T11 road.
 
-**Next test**  Move the landing to an edge before selecting delayed C-up or braking B. Record the action, height and actual horizontal velocity on the first slide update and the next two. A big speed display by itself is insufficient.
+**Next test**  Look for a lip higher on the slide that lets the first fast slide update leave the ground, as on 984. Check speed and actual horizontal movement for two updates after the turn. The turn out of 1787 heads outside the chute.
 
 [A second walk on the flat lip](https://pss-route-wiki.tra38.chatgpt.site/#spot/lip) · [Three exits from 1136](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1136) · [The drop from rail 1177](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1177) · [Flying into the road corner](https://pss-route-wiki.tra38.chatgpt.site/#spot/chuteair)
 

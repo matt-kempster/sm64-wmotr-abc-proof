@@ -482,11 +482,13 @@
     "intro": "Cover the speed display for a moment. Between walls 696 and 732, Mario takes a walking step and turns on the spot. Now uncover it. He's still carrying −347.029.",
     "need": "On the east approach, keep A held, kick, then land on 1787. Give him three centered inputs and aim (−58, −127) on 3645. One extra centered input brings him to a stop.",
     "found": "The first walk turns him 408 angle units at −347.029. Use (120, 0) next and he turns 2,048 units back the other way before falling off at −345.929. Of 456 tested aims, 75 got the stationary walk.",
-    "gap": "This corner is down in the finish room. The tested departures never got high enough to reach T11.",
+    "gap": "Row 1456 also gets a full walking turn here at −321.022 after braking and a kick. All 32 airborne releases tested with a centered follow-through left the course. The finish room is much too low for a direct return to T11.",
     "talk": "See his nose turn on 3645 while his feet stay put? You got the walk. If he stops, check for a fourth centered input. Try the same three beats and a turn at a higher corner. Can you get him to turn in place there too?",
     "refs": [
       "instrumentation/fast-reset/unlocked_chain.md",
-      "docs/drop-direction.md"
+      "docs/drop-direction.md",
+      "instrumentation/fast-reset/brake-drop1191.md",
+      "instrumentation/fast-reset/brake-drop1191.py"
     ],
     "moves": [
       "cornerwalk",
@@ -856,6 +858,34 @@
         "archrails",
         "reachable",
         "Two sticks on 2040 reach the outer rail."
+      ]
+    ]
+  },
+  {
+    "id": "f984",
+    "title": "Steer off the lip on 984",
+    "group": "return",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Watch the action label just after the landing. You get one butt-slide update on the lip, then you’re steering in midair.",
+    "need": "Take archive 10, stick code 3631, through 1190 → 1037 → 1190. Once Mario drops on 3715, give him (11, 72), (−10, 108), then (−22, 121). Center through 3744. Either A history works.",
+    "found": "He lands at +232.939. For speed, hold (−57, 127) twice to get +234.350. For a steering test, center once instead, then aim sideways for six updates. Facing changes from −12117 to −9045 one way and −15184 the other. Both keep over 221.",
+    "gap": "Look at Y on the fast exit. It’s already down near −3782. We need that little step off a lip much higher up the slide.",
+    "talk": "You can actually land faster on 1408 from the very same fall. Try the other stick sequence in the report. You’ll see +278.347 on impact and +274.581 one update later. Let the game run one more update and it reads −90.682. That’s why I’d practice the slower landing on 984.",
+    "refs": [
+      "instrumentation/fast-reset/land-drop1191.md",
+      "instrumentation/fast-reset/land-drop1191.py",
+      "instrumentation/fast-reset/land-drop1191.cpp"
+    ],
+    "moves": [
+      "buttair",
+      "aircontrol"
+    ],
+    "links": [
+      [
+        "t11",
+        "open",
+        "The landing buys steering well below T11. A return uphill with enough height remains open."
       ]
     ]
   }

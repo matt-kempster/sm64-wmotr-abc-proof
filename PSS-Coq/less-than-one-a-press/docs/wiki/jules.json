@@ -661,8 +661,8 @@
     "verdict": "reachable",
     "intro": "Mario has 11.186 speed to spare. I’d happily trade it for a way to turn around.",
     "need": "Freeze the comparison at the end of sample 3698 on floor 1502. Keep the position and facing +19402. After the two pushes on 1191, Mario needs to get past X 1683 on the second quarter of his next move.",
-    "found": "With the starting speed supplied, +277.985260 before the move leaves +276.985260 in freefall. One float lower and Mario stays on the road. The actual controller run with either A history drops at +288.171. On the next update all 65,536 sticks send him farther east.",
-    "gap": "At this facing, ordinary freefall can’t bring him back to T11 while he keeps the speed. Tap Z immediately and he can land on the rail. The speed display reads zero. A different action or landing still deserves a separate test.",
+    "found": "The old line clears the edge at +276.985260 with speed supplied and at +288.171 on the controller. Row 1456 gets airborne three updates earlier at +292.084 facing +18918. Guess where the extra speed takes him. Farther east, into 974 and 975.",
+    "gap": "Try giving Mario three full walking turns’ worth of steering in the air. Even that generous allowance leaves him out of reach of 903 on this exit under the flight conditions below. We can still turn on 1191 earlier and drop somewhere else.",
     "talk": "I’m retiring the 18-update shortfall as an objection to getting airborne. We borrowed 306.046 from a launch on 1510. We’ve already got enough speed for this drop. What would make another approach interesting is seeing Mario leave it on the road side, or with some way to head west.",
     "refs": [
       "instrumentation/fast-reset/threshold1191.md",
@@ -672,7 +672,12 @@
       "instrumentation/fast-reset/after-drop1191.py",
       "proofs/Drop1191.v",
       "proofs/Flight1191.v",
-      "proofs/Void1191.v"
+      "proofs/Void1191.v",
+      "instrumentation/fast-reset/turn-drop1191.md",
+      "instrumentation/fast-reset/land-drop1191.md",
+      "proofs/YawDrop1191.v",
+      "proofs/Turn1191.v",
+      "proofs/Cut1191.v"
     ],
     "moves": [
       "aircontrol",
@@ -683,12 +688,12 @@
       [
         "rail1176",
         "reachable",
-        "Tap Z on 3700 on the fastest run. Mario lands on 1176 on 3715 at zero speed."
+        "On the +288.171 line, press Z on 3700. Mario lands on 1176 on 3715 at zero speed."
       ],
       [
         "t11",
         "restricted",
-        "The checked flight at +19402 misses wall 903. A new turn or an action change would need its own test."
+        "After the final push and the step off 1502, even 6144 yaw units miss wall 903 while Mario keeps speed and direction of travel within the checked limits."
       ]
     ]
   }

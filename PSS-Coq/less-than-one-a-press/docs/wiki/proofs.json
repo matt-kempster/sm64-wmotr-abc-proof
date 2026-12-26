@@ -501,5 +501,23 @@
       "proofs/Void1191.v",
       "instrumentation/fast-reset/after-drop1191.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "How far could three turns get us?",
+    "claim": "One walking update can turn Mario by 2048 angle units. Give him three such turns in the air for free. On this exit he still misses 903, the first wall in nim’s pair. With up to 2560 units of turning we can also rule out a low landing after the first complete quarter of flight.",
+    "scope": "Start with a push at radius 50 from 1191 and a step on 1502 past X 1683 and below Z −6267. Both +288.171 and +292.084 fit. The launch may use any yaw with speed magnitude up to 320. Keep the same speed sign and 210–500 magnitude in flight with at most 10 sideways speed. Measure every turn from the launch. The report gives the two limits on pushes. Floor queries use Y from −8192 to −2280 and the stated height and projection bounds.",
+    "open": "A different last wall, a speed reversal or a different action can leave this calculation. We also have a westbound fall where 1191 turns Mario four updates before he drops. That one needs its own test.",
+    "spots": [
+      "drop1191",
+      "w1191",
+      "t11"
+    ],
+    "refs": [
+      "proofs/Turn1191.v",
+      "proofs/YawDrop1191.v",
+      "proofs/Cut1191.v",
+      "instrumentation/fast-reset/turn-drop1191.md"
+    ]
   }
 ]

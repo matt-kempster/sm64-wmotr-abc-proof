@@ -989,17 +989,18 @@
     "fast": false,
     "precise": true,
     "name": "Airborne butt-slide steering",
-    "setup": "Upper road · poll 522",
+    "setup": "Upper road · poll 522 and floor 984 · poll 3745",
     "yaw": "Every integer ±512",
-    "pace": "About +106",
+    "pace": "+106 on the upper road and +234 off 984",
     "how": "Take the upper corner inputs through poll 494 and use (−36, 109) for 27 updates. Leave at +106.344 facing −29618. On poll 522, (−128, 110) gives +390 and (60, 52) gives −390.",
-    "turn": "Unlike ordinary freefall, this action turns facing each update. All 1,025 integer differences from −512 to +512 occurred on this pose. The term is 512 × stick fraction × sin(relative yaw) before conversion.",
-    "speed": "The two turns give +105.968 and +105.965. Another flight accelerated from +106.388 to +110.888 over 30 air updates before switching to freefall over the void.",
-    "limit": "Turning and acceleration share the same stick. Under the verified expression, speed magnitude 290–1000 and at most two units of turn error, a turn of at least 404 costs over 0.4 positive or 1.4 backward speed. Controller access here above 300 is open.",
+    "turn": "This action turns facing each update. All 1,025 integer changes from −512 to +512 occurred on the +106 example. On 984, center on 3745 and steer sideways for six updates. Yaw −12117 becomes −9045 or −15184 while retaining over 221 speed.",
+    "speed": "The two turns on 522 give +105.968 and +105.965. For the faster exit, use the 1190 → 1037 → 1190 landing on 984 at +232.939 and hold (−57, 127) on 3745 and 3746 to leave the lip and reach +234.350. This second branch tests speed.",
+    "limit": "Floor 984 is far west and below T11. Turning and acceleration share the stick. Under the verified expression, at speed magnitude 290–1000 and at most two units of turn error, a turn of at least 404 costs over 0.4 positive or 1.4 backward speed. Access above 300 using only the controller remains open.",
     "refs": [
       "air-butt-access.md",
       "steering-390.md",
-      "yaw-costs.md"
+      "yaw-costs.md",
+      "../instrumentation/fast-reset/land-drop1191.md"
     ]
   },
   {

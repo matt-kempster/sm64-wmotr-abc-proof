@@ -711,6 +711,8 @@
     "gap": "The tested controls kept the original motion until freefall. Steering came back twelve updates too late. Other approaches do reach 1191 with either sign of speed.",
     "talk": "Twelve updates late! Forget which way to hold the stick for a second. On the next approach, can we log the first update where Mario even cares what we’re holding?",
     "refs": [
+      "instrumentation/fast-reset/turn-drop1191.md",
+      "instrumentation/fast-reset/input1191.md",
       "docs/t11-routes.md",
       "instrumentation/fast-reset/late7328.md",
       "instrumentation/fast-reset/front1191.md",
@@ -804,6 +806,8 @@
       "gap": "The ground pound costs all +272.949 speed. At the closest pass there are still 114 vertical units between Mario’s hitbox and the box.",
       "talk": "That overhead view is a heartbreaker. Just 8.097 units from the box horizontally and 114 short vertically. This is my pick for comparing slow finishes, preferably with a side view too.",
       "refs": [
+      "instrumentation/fast-reset/turn-drop1191.md",
+      "instrumentation/fast-reset/land-drop1191.md",
         "instrumentation/fast-reset/west1509.md",
       "docs/t11-routes.md",
       "instrumentation/fast-reset/near-pound.md",
@@ -1085,9 +1089,10 @@
     "intro": "Keep the controller run’s position. Keep its speed. Let somebody turn Mario by hand and suddenly there are sixteen ways to get the star with A already held.",
     "need": "At X 1221.522 and Z −5667.026 on sample 3674 he has +316.587. The tested finish works with any of sixteen facing values from −14032 to −14017.",
     "found": "All sixteen prepared runs with A already held land on 1033 and collect the box’s own star. The A-up versions land but miss the box. My quickest westbound return from 1184 now does −286.184. It misses the mark by 372.455 units. I’d keep the slower one at −271.850 around too. It gets within 201.485.",
-    "gap": "The real controller run faces +8508. First-person input still blocks ordinary steering. One manual turn is doing a lot of work in those successful replays.",
+    "gap": "That +8508 controller run still needs a supplied turn. Skipping 1184 via 1190 gives a different shot at +295.171 on 1509. Then 1042 sends Mario east one move later.",
     "talk": "‘Only one turn’ sounds a whole lot worse once you see it’s almost 124 degrees. I want that swing in a real input log before I start calling this close.",
     "refs": [
+      "instrumentation/fast-reset/input1191.md",
       "instrumentation/fast-reset/sweep1184.md",
       "proofs/Road1184.v",
       "instrumentation/fast-reset/west1509.md",
