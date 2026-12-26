@@ -495,6 +495,7 @@ proofs/WMotRRequiresA/Unwired/NodeTyStart.v
 proofs/WMotRRequiresA/Unwired/CtrStores.v
 proofs/WMotRRequiresA/Unwired/LinkWalk.v
 proofs/WMotRRequiresA/Unwired/LinkBox.v
+proofs/WMotRRequiresA/Unwired/CtrLid.v
 proofs/WMotRRequiresA/ObjInv.v
 proofs/WMotRRequiresA/ObjVmSwap.v
 proofs/WMotRRequiresA/NewKeep.v

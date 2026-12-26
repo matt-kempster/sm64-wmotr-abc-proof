@@ -309,17 +309,19 @@ Section BOX.
   Hypothesis Sgl : Genv.find_symbol G object_list_processor._gObjectLists = Some gol.
   Hypothesis Ek : oo = k * OW.OSZ.
   Hypothesis Hk : 0 <= k < OW.NSLOT.
+  Variable nb0 : block.
+  Hypothesis Hnb0 : Ple (Genv.genv_next G) nb0.
 
   (* THE LINKS: LinkWalk's invariant (LinkBox.linv_of: from obj_w and lvl_w) *)
-  Definition Links (m : mem) : Prop := LinkWalk.LInv lp Ob bco la fl gol k m.
+  Definition Links (m : mem) : Prop := LinkWalk.LInv lp Ob bco la fl gol k nb0 m.
 
   Lemma X2_links : forall m m', globs_valid m -> fr X2 m m' -> Links m -> Links m'.
   Proof.
     intros m m' GV R H.
-    refine (proj1 (LinkWalk.d_inv lp Ob bco la fl bpg gol Sob Sco Sla Sfl Sbp Sgl k Hk m m' H _)).
+    refine (proj1 (LinkWalk.d_inv lp Ob bco la fl bpg gol Sob Sco Sla Sfl Sbp Sgl k Hk nb0 Hnb0 m m' H _)).
     refine (Mem.unchanged_on_implies _ _ _ _ (proj2 R) _). intros b z D V. split; [ exact V | ].
     intros [(-> & O & N) | (x & Hx & Sx)].
-    - destruct D as [D | (_ & (j & r & Hj & Hr & Hz))]; [ exact (LinkWalk.pool_PB lp Ob bco Sob Sco D) | ].
+    - destruct D as [D | (_ & (j & r & Hj & Hr & Hz))]; [ exact (LinkWalk.pool_PB lp Ob bco Sob Sco nb0 D) | ].
       rewrite <- XB2_XL in Hr. apply (N r Hr). rewrite Ek in *.
       assert (Rr : 0 <= fst r /\ snd r <= 608).
       { cbn [XB2 In] in Hr. repeat (destruct Hr as [<- | Hr]; [ cbn [fst snd]; lia | ]). destruct Hr. }
@@ -361,15 +363,15 @@ Section BOX.
     eval_funcall function_entry2 G m fd [] t m' vr -> Mem.load Mint32 m' bsa 0 = Mem.load Mint32 m bsa 0.
   Proof.
     intros f m b fd t m' vr Hin H Hs Hff Hev.
-    assert (R : LinkWalk.LRel lp m m').
+    assert (R : LinkWalk.LRel lp Ob k nb0 m m').
     { destruct Hin as [<- | [<- | []]].
-      - refine (proj2 (LinkBox.ter_nat_ok lp H12 Hsq Ob bco la fl bpg gol Sob Sco Sla Sfl Sbp Sgl k Hk _ _ b fd Hs Hff m t m' vr Hev H)).
+      - refine (proj2 (LinkBox.ter_nat_ok lp H12 Hsq Ob bco la fl bpg gol Sob Sco Sla Sfl Sbp Sgl k Hk nb0 Hnb0 _ _ b fd Hs Hff m t m' vr Hev H)).
         do 3 right. left. reflexivity.
       - assert (Efd : fd = Internal BO.f_exclamation_box_act_4)
           by (refine (is_fn_lp 9 _ _ _ _ _ Hs Hff); vm_compute; reflexivity).
         rewrite Efd in Hev.
-        exact (proj1 (proj2 (LinkBox.act4_ok lp H12 Hsq Ob bco la fl bpg gol Sob Sco Sla Sfl Sbp Sgl k Hk tb Stb m [] t m' vr Hev (Forall2_nil _) H))). }
-    exact (LinkWalk.r_ld lp Mint32 m m' _ bsa 0 (LinkWalk.i_nb _ _ _ _ _ _ _ _ H) R Ssa eq_refl).
+        exact (proj1 (proj2 (LinkBox.act4_ok lp H12 Hsq Ob bco la fl bpg gol Sob Sco Sla Sfl Sbp Sgl k Hk nb0 Hnb0 tb Stb m [] t m' vr Hev (Forall2_nil _) H))). }
+    exact (LinkWalk.r_ld lp Ob k nb0 Hnb0 Mint32 m m' _ bsa 0 (LinkWalk.i_nb _ _ _ _ _ _ _ _ _ H) R Ssa eq_refl).
   Qed.
   Definition five : list ident := three ++ two.
 
@@ -477,7 +479,7 @@ Section BOX.
     destruct (X2_need m m1 (k_vO _ _ _ _ _ _ _ _ _ _ _ _ _ H) N R1) as (N1 & T1).
     pose proof (X2_kc A m m1 a H (proj1 (proj2 N)) R1) as K1.
     pose proof (X2_links m m1 (proj1 N) R1 R) as RR1.
-    pose proof (LinkWalk.i_tb _ _ _ _ _ _ _ _ RR1) as TT1.
+    pose proof (LinkWalk.i_tb _ _ _ _ _ _ _ _ _ RR1) as TT1.
     inv E2. match goal with Hx : eval_exprlist _ _ _ _ [] _ _ |- _ => inv Hx end.
     match goal with Hx : eval_expr _ _ _ _ (Evar _ _) _ |- _ => inv Hx end.
     match goal with Hy : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv Hy; [ noenv | ] end.

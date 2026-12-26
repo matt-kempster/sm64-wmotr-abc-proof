@@ -129,10 +129,12 @@ Section BOX.
   Hypothesis Hgl : Genv.find_symbol G OLP._gObjectLists = Some gol.
   Variable k0 : Z.
   Hypothesis Hk0 : 0 <= k0 < OW.NSLOT.
-  Notation SEM := (l_sem lp pool gB la fl gol k0).
-  Notation INV := (LInv lp pool gB la fl gol k0).
-  Notation REL := (LRel lp).
-  Notation TM := (Tm lp pool gB k0).
+  Variable nb0 : block.
+  Hypothesis Hnb0 : Ple (Genv.genv_next G) nb0.
+  Notation SEM := (l_sem lp pool gB la fl gol k0 nb0).
+  Notation INV := (LInv lp pool gB la fl gol k0 nb0).
+  Notation REL := (LRel lp pool k0 nb0).
+  Notation TM := (Tm lp pool gB k0 nb0).
 
   Lemma rot_leaf : forall b fd, Genv.find_symbol G math_util._mtxf_rotate_zxy_and_translate = Some b ->
     Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> SEM fd [AM; any; any] false.
@@ -147,16 +149,16 @@ Section BOX.
     { intros b0 o E. destruct (P1 b0 o E) as (_ & j & d & Hj & D1 & D2 & _ & ->).
       change OW.OSZ with 608 in *. change OW.NSLOT with 240 in *. change Ptrofs.max_unsigned with 4294967295. lia. }
     specialize (U R).
-    destruct (d_inv lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 m m' HI) as (I' & R').
+    destruct (d_inv lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 m m' HI) as (I' & R').
     { refine (Mem.unchanged_on_implies _ _ _ _ U _). intros b0 z Hd _ (d0 & E & Hz).
       destruct (P1 b0 d0 E) as (-> & j & d & Hj & D1 & D2 & D3 & Eo).
-      destruct Hd as [Q | (_ & Q)]; [ exact (pool_PB lp pool gB Hp HgB Q) | ].
+      destruct Hd as [Q | (_ & Q)]; [ exact (pool_PB lp pool gB Hp HgB nb0 Q) | ].
       refine (lk_off j d 64 z Hj D1 D2 D3 _ Q). lia. }
     split; [ exact I' | split; [ exact R' | discriminate ] ].
   Qed.
 
   Lemma l_tab_good : forall f ks, a_find f ltab_of = Some ks -> forall b fd, Genv.find_symbol G f = Some b ->
-    Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> l_good lp pool gB la fl gol k0 ltab_of lrft fd ks (mem_i f lrft).
+    Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> l_good lp pool gB la fl gol k0 nb0 ltab_of lrft fd ks (mem_i f lrft).
   Proof.
     intros f ks H b fd Hs Hff. destruct (a_find_split ltab l_leaves f ks H) as [(i & Hin) | Hl'].
     - pose proof (proj1 (forallb_forall _ _) ltab_ok _ Hin) as Hc. unfold l_ent_ok, s_body in Hc.
@@ -167,9 +169,9 @@ Section BOX.
       + intros id co Hco. exact (linkorder_comp_env_extends lp p id co (oLO lp H12 i p Hn) Hco).
     - right. unfold a_find, l_leaves in Hl'. cbn [find fst] in Hl'.
       destruct (Pos.eqb SPAWN f) eqn:E1; [ apply Pos.eqb_eq in E1; subst f; injection Hl' as <-;
-        exact (spawn_leaf lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 b fd Hs Hff) | ].
+        exact (spawn_leaf lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 nb0 Hnb0 b fd Hs Hff) | ].
       destruct (Pos.eqb math_util._sqrtf f) eqn:E2; [ apply Pos.eqb_eq in E2; subst f; injection Hl' as <-;
-        exact (sqrtf_leaf lp H12 Hsq pool gB la fl gol k0 b fd Hs Hff) | ].
+        exact (sqrtf_leaf lp H12 Hsq pool gB la fl gol k0 nb0 b fd Hs Hff) | ].
       destruct (Pos.eqb math_util._mtxf_rotate_zxy_and_translate f) eqn:E3; [ apply Pos.eqb_eq in E3; subst f; injection Hl' as <-;
         exact (rot_leaf b fd Hs Hff) | discriminate Hl' ].
   Qed.
@@ -177,12 +179,12 @@ Section BOX.
     Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> SEM fd ks (mem_i f lrft).
   Proof.
     intros f ks H b fd Hs Hff.
-    exact (l_fun_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 ltab_of lrft l_tab_good fd ks _ (l_tab_good f ks H b fd Hs Hff)).
+    exact (l_fun_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 ltab_of lrft l_tab_good fd ks _ (l_tab_good f ks H b fd Hs Hff)).
   Qed.
 
   Lemma ceb_ext : cext G CEB.
   Proof. intros id co Hco. exact (linkorder_comp_env_extends lp _ id co (oLO lp H12 9 BO.prog eq_refl) Hco). Qed.
-  Lemma ei0 : EI XA4 G (Genv.genv_next G) pool gB [] empty_env.
+  Lemma ei0 : EI XA4 G nb0 pool gB [] empty_env.
   Proof. split; [ intros x b ty E; unfold empty_env in E; rewrite PTree.gempty in E; discriminate E | intros x E; discriminate E ]. Qed.
 
   (* ---- the loop of exclamation_box_spawn_contents ---- *)
@@ -202,7 +204,7 @@ Section BOX.
   Lemma tset : forall le id v, TM sself [] sfr [] [] le -> mem_i id (sself ++ fst sfr) = false -> TM sself [] sfr [] [] (PTree.set id v le).
   Proof.
     intros le id v T H. rewrite mem_i_app in H. apply orb_false_iff in H as [H1 H2].
-    apply (tm_set lp pool gB k0 _ _ _ _ _ le T id v eq_refl); intros Hm; try congruence; discriminate Hm.
+    apply (tm_set lp pool gB k0 nb0 _ _ _ _ _ le T id v eq_refl); intros Hm; try congruence; discriminate Hm.
   Qed.
   Lemma id_load : forall le m n v, INV m -> at_n n le -> eval_expr G empty_env le m (fld BO._id tuchar) v ->
     exists i, v = Vint i /\ ((n < 15)%nat -> Int.eq i (Int.repr 99) = false) /\ (n = 15%nat -> i = Int.repr 99).
@@ -211,7 +213,7 @@ Section BOX.
     destruct (RA.ev_fld G empty_env _ _ _ _ _ _ _ Mint8unsigned 0 (fo_c BO._id 0 ltac:(vm_compute; reflexivity)) (eq_refl (access_mode tuchar)) Hev) as (b & o & Eb & L).
     rewrite Hc in Eb. assert (Q : b = tb /\ o = Ptrofs.repr (8 * Z.of_nat n)) by (split; congruence). destruct Q as (-> & ->). unfold Mem.loadv in L. rewrite (off_n n 0 Hn ltac:(lia)), Z.add_0_r in L.
     destruct (cont_cells n Hn) as (i & Hin & A & B).
-    pose proof (Tabs.read_cell G m (i_tb _ _ _ _ _ _ _ _ HI) BO._sExclamationBoxContents CL tb _ _ ltac:(right; right; right; left; reflexivity) Htb Hin) as C.
+    pose proof (Tabs.read_cell G m (i_tb _ _ _ _ _ _ _ _ _ HI) BO._sExclamationBoxContents CL tb _ _ ltac:(right; right; right; left; reflexivity) Htb Hin) as C.
     cbn [Tabs.cell_val] in C. rewrite L in C. injection C as ->. exists (Int.zero_ext 8 i).
     split; [ reflexivity | split; [ intros X; exact (proj1 (A X)) | exact B ] ].
   Qed.
@@ -220,7 +222,7 @@ Section BOX.
     exec_stmt function_entry2 G empty_env le m BR t le' m' out -> INV m' /\ REL m m'.
   Proof.
     intros le m n t le' m' out HI (Hn & Hc & T) Hlt Hx.
-    pose proof (l_stmt_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 ltab_of lrft l_tab_good empty_env) as W.
+    pose proof (l_stmt_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 ltab_of lrft l_tab_good empty_env) as W.
     assert (PR : forall le m t le' m' out, INV m -> at_n n le -> exec_stmt function_entry2 G empty_env le m PRE3 t le' m' out ->
               INV m' /\ REL m m' /\ TM sself [] sfr [] [] le').
     { clear le m t le' m' out HI Hc T Hx Hn. intros le m t le' m' out HI (Hn & Hc & T) Hx. rewrite pre3_eq in Hx.
@@ -239,7 +241,7 @@ Section BOX.
       destruct (RA.ev_fld G empty_env _ _ _ _ _ _ _ Mint32 4 (fo_c BO._behavior 4 ltac:(vm_compute; reflexivity)) (eq_refl (access_mode (tptr tuint))) E5) as (b & o & Eb & L).
       rewrite PTree.gso in Eb by RA.neq. rewrite Hc1 in Eb. assert (Q : b = tb /\ o = Ptrofs.repr (8 * Z.of_nat n)) by (split; congruence). destruct Q as (-> & ->). unfold Mem.loadv in L. rewrite (off_n n 4 Hn ltac:(lia)) in L.
       destruct (cont_cells n Hn) as (i & _ & A & _). destruct (A Hlt) as (_ & s & Hin & Hs).
-      pose proof (Tabs.read_cell G m (i_tb _ _ _ _ _ _ _ _ HI) BO._sExclamationBoxContents CL tb _ _ ltac:(right; right; right; left; reflexivity) Htb Hin) as C.
+      pose proof (Tabs.read_cell G m (i_tb _ _ _ _ _ _ _ _ _ HI) BO._sExclamationBoxContents CL tb _ _ ltac:(right; right; right; left; reflexivity) Htb Hin) as C.
       destruct C as (w & Lw & (bs & Sbs & ->)). rewrite L in Lw. injection Lw as ->.
       assert (T5 : TM sself [] sfr [BO._t'15] [] (PTree.set BO._t'15 (Vptr bs Ptrofs.zero) (PTree.set BO._t'14 v3 le1))).
       { pose proof (tset _ BO._t'15 (Vptr bs Ptrofs.zero) (tset _ BO._t'14 v3 T1 eq_refl) eq_refl) as [Q1 Q2 Q3 _ Q5].
@@ -252,14 +254,14 @@ Section BOX.
       { apply RA.seq_inv in X1 as [(t3 & le3 & m3 & t4 & X3 & X4) | (X3 & Hne)]; [ | contradiction ].
         destruct (PR _ _ _ _ _ _ HI (conj Hn (conj Hc T)) X3) as (I3 & R3 & T3).
         destruct (W _ _ _ _ _ _ _ X4 CEB sself [] sfr [] [] [] false ceb_ext chk_mid T3 ei0 I3) as (I4 & R4 & T4).
-        exact (conj I4 (conj (rel_trans _ _ _ _ R3 R4) T4)). }
+        exact (conj I4 (conj (rel_trans _ _ _ _ _ _ _ R3 R4) T4)). }
       destruct A1 as (I1 & R1 & T1).
       destruct (W _ _ _ _ _ _ _ X2 CEB sself [] sfr [] [] [] false ceb_ext chk_rest T1 ei0 I1) as (I2 & R2 & _).
-      exact (conj I2 (rel_trans _ _ _ _ R1 R2)).
+      exact (conj I2 (rel_trans _ _ _ _ _ _ _ R1 R2)).
     - apply RA.seq_inv in X1 as [(t3 & le3 & m3 & t4 & X3 & X4) | (X3 & _)].
       + destruct (PR _ _ _ _ _ _ HI (conj Hn (conj Hc T)) X3) as (I3 & R3 & T3).
         destruct (W _ _ _ _ _ _ _ X4 CEB sself [] sfr [] [] [] false ceb_ext chk_mid T3 ei0 I3) as (I4 & R4 & T4).
-        exact (conj I4 (rel_trans _ _ _ _ R3 R4)).
+        exact (conj I4 (rel_trans _ _ _ _ _ _ _ R3 R4)).
       + destruct (PR _ _ _ _ _ _ HI (conj Hn (conj Hc T)) X3) as (I3 & R3 & _). exact (conj I3 R3).
   Qed.
 
@@ -335,7 +337,7 @@ Section BOX.
     - lia.
     - match goal with Hl1 : exec_stmt _ _ _ _ _ (Sloop _ _) _ _ _ _ |- _ =>
         destruct (IH (S n) ltac:(lia) _ _ _ _ _ _ I1 A2 Hl1) as (I2 & R2) end.
-      exact (conj I2 (rel_trans _ _ _ _ R1 R2)).
+      exact (conj I2 (rel_trans _ _ _ _ _ _ _ R1 R2)).
   Qed.
 
   Theorem contents_leaf : forall b fd, Genv.find_symbol G BO._exclamation_box_spawn_contents = Some b ->
@@ -371,7 +373,7 @@ Section BOX.
     assert (A : at_n 0 (PTree.set BO._contentsObj (Vint (Int.repr 0)) le0)).
     { split; [ lia | split ].
       - rewrite PTree.gso by RA.neq. unfold le0. rewrite PTree.gso by RA.neq. rewrite PTree.gss. reflexivity.
-      - apply (tm_set lp pool gB k0 _ _ _ _ _ le0 T0 BO._contentsObj (Vint (Int.repr 0)) eq_refl); intros Hm; try discriminate Hm.
+      - apply (tm_set lp pool gB k0 nb0 _ _ _ _ _ le0 T0 BO._contentsObj (Vint (Int.repr 0)) eq_refl); intros Hm; try discriminate Hm.
         intros b0 o0 E. discriminate E. }
     destruct (loop_ok 15 0 ltac:(lia) _ _ _ _ _ _ HI A X2) as (I' & R').
     split; [ exact I' | split; [ exact R' | discriminate ] ].
@@ -379,7 +381,7 @@ Section BOX.
 
   (* LInv from the clauses: obj_w's ow_gol, ow_rings, ow_free, ow_part,
      ow_resp, ow_gfx, ow_scr; the slot's list is not 12; lvl_w's audio and TABS *)
-  Theorem linv_of : forall m rs fs, Ple (Genv.genv_next G) (Mem.nextblock m) ->
+  Theorem linv_of : forall m rs fs, Ple nb0 (Mem.nextblock m) ->
     Mem.load Mint32 m gB 0 = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ))) -> Mem.load Mint32 m gol 0 = Some (Vptr la Ptrofs.zero) ->
     OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some fs -> NoDup (concat rs ++ fs) ->
     (exists i, (i < 12)%nat /\ In k0 (nth i rs [])) -> OW.resp_ok G pool m k0 -> OW.gfx_ok G pool m -> FfWorld.aud_w G m -> OW.scr_ok G m -> TABS G m -> INV m.
@@ -412,7 +414,7 @@ Section BOX.
   Proof. vm_compute. reflexivity. Qed.
   Theorem act4_ok : SEM (Internal BO.f_exclamation_box_act_4) [] false.
   Proof.
-    refine (l_fun_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 tab1 lrft _ _ _ _ _).
+    refine (l_fun_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 tab1 lrft _ _ _ _ _).
     - intros f ks H b fd Hs Hff. right. unfold a_find, tab1 in H. cbn [find fst] in H.
       destruct (Pos.eqb BO._exclamation_box_spawn_contents f) eqn:E.
       + apply Pos.eqb_eq in E. subst f. cbn in H. injection H as <-. exact (contents_leaf b fd Hs Hff).
@@ -442,7 +444,7 @@ Section BOX.
     intros m t m' vr HI SP Hev. apply ObjAlloc.fcall_inv0 in Hev as (le & le' & out & Hb0 & Hx & _); [ | reflexivity ].
     cbn [bind_parameter_temps fn_params BO.f_bhv_coin_formation_loop] in Hb0. injection Hb0 as <-.
     pose proof (tm_undef (fn_temps BO.f_bhv_coin_formation_loop) cfself []) as T0.
-    pose proof (l_stmt_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 ltab_of lrft l_tab_good empty_env) as W.
+    pose proof (l_stmt_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 ltab_of lrft l_tab_good empty_env) as W.
     rewrite cf_eq in Hx. apply RA.seq_inv in Hx as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & _)].
     2:{ destruct (W _ _ _ _ _ _ _ X1 CEB cfself [] ([], []) [] [] [] false ceb_ext chk_cf T0 ei0 HI) as (I1 & R1 & _).
         exists m'. split; [ exact I1 | split; [ exact R1 | left; reflexivity ] ]. }
@@ -451,7 +453,7 @@ Section BOX.
     apply RA.seq_inv in X2 as [(t3 & le3 & m3 & t4 & X3 & X4) | (X3 & Hne)]; [ | apply RA.set_inv in X3 as (_ & _ & _ & _ & E); contradiction ].
     apply RA.set_inv in X3 as (v1 & E1 & -> & -> & _).
     assert (Ev1 : v1 = Vptr pool (Ptrofs.repr (k0 * OW.OSZ)))
-      by (eapply (gco_load XA4 G (Genv.genv_next G) pool gB _ HgB); [ exact ei0 | reflexivity | | exact (i_co _ _ _ _ _ _ _ _ I1) | exact E1 ]; reflexivity).
+      by (eapply (gco_load XA4 G nb0 pool gB _ HgB); [ exact ei0 | reflexivity | | exact (i_co _ _ _ _ _ _ _ _ _ I1) | exact E1 ]; reflexivity).
     subst v1. apply RA.seq_inv in X4 as [(t5 & le5 & m5 & t6 & X5 & X6) | (X5 & Hne)]; [ | apply RA.set_inv in X5 as (_ & _ & _ & _ & E); contradiction ].
     apply RA.set_inv in X5 as (v2 & _ & -> & -> & _).
     apply RA.seq_inv in X6 as [(t7 & le7 & m7 & t8 & X7 & X8) | (X7 & Hne)]; [ | apply RA.set_inv in X7 as (_ & _ & _ & _ & E); contradiction ].
@@ -471,12 +473,12 @@ Section BOX.
     destruct (UnloadLoop.resp_walk G (ObjLoop.cenv_olp lp H12) pool m1 k0 bits _ _ _ Hk0 Q1) as [-> | (tt & b & o & ch & ii & Lt & Hch & Li & St)].
     { left. reflexivity. }
     right. exists ch, b, (Ptrofs.unsigned o), ii. split; [ exact St | ].
-    destruct (i_rs _ _ _ _ _ _ _ _ I1) as (t0 & Lt0 & B1 & B2). rewrite Lt in Lt0. injection Lt0 as <-.
+    destruct (i_rs _ _ _ _ _ _ _ _ _ I1) as (t0 & Lt0 & B1 & B2). rewrite Lt in Lt0. injection Lt0 as <-.
     destruct Hch as [(E & _) | (E & _)].
     - destruct (B1 E) as (b2 & o2 & Li2 & D). rewrite Li in Li2. injection Li2 as <- <-.
       destruct D as [(D & _) | (no & (bn & Sn & Ln) & _)]; [ left; exact D | right; right ].
       destruct SP as (P & no2 & so2 & HP & _ & (bn2 & Sn2 & Ln2) & _). rewrite Sn in Sn2. injection Sn2 as <-.
-      rewrite (r_ld lp _ m m1 _ _ _ (i_nb _ _ _ _ _ _ _ _ HI) R1 Sn eq_refl) in Ln. rewrite Ln2 in Ln. injection Ln as <- _. exact HP.
+      rewrite (r_ld lp pool k0 nb0 Hnb0 _ m m1 _ _ _ (i_nb _ _ _ _ _ _ _ _ _ HI) R1 Sn eq_refl) in Ln. rewrite Ln2 in Ln. injection Ln as <- _. exact HP.
     - destruct (B2 E) as (b2 & o2 & Li2 & D & _). rewrite Li in Li2. injection Li2 as <- <-. right. left. exact D.
   Qed.
   (* a global neither allowed to the walk nor a respawn target *)
@@ -488,7 +490,7 @@ Section BOX.
   Proof.
     intros m t m' vr HI SP Hev g bg ch z Sg E. destruct (coinf_loop_ok m t m' vr HI SP Hev) as (m1 & _ & R1 & D).
     cbn [mem_i existsb] in E. apply orb_false_iff in E as [E1 E]. apply orb_false_iff in E as [E2 E].
-    transitivity (Mem.load ch m1 bg z); [ | exact (r_ld lp ch m m1 g bg z (i_nb _ _ _ _ _ _ _ _ HI) R1 Sg E) ].
+    transitivity (Mem.load ch m1 bg z); [ | exact (r_ld lp pool k0 nb0 Hnb0 ch m m1 g bg z (i_nb _ _ _ _ _ _ _ _ _ HI) R1 Sg E) ].
     destruct D as [-> | (c & b & o & i & St & Tg)]; [ reflexivity | ].
     apply (Mem.load_store_other _ _ _ _ _ _ St). left. intros ->. destruct Tg as [S | [S | S]].
     - exact (ne_g lp _ _ _ _ Sg S E1 eq_refl).
