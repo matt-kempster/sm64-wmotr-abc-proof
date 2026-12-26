@@ -195,19 +195,25 @@ Proof.
   - apply (thr_kd D m m' _ K); [ intros; apply H; lia | exact TH ].
 Qed.
 (* a box's cells beside its place *)
-Definition PRb (d : Z) : Prop := 140 <= d < 144 \/ 164 <= d < 168 \/ 176 <= d < 180 \/ 184 <= d < 188 \/ 228 <= d < 232 \/ 360 <= d < 364.
+Definition PRb (d : Z) : Prop := 140 <= d < 144 \/ 164 <= d < 168 \/ 176 <= d < 180 \/ 184 <= d < 188 \/ 228 <= d < 232 \/ 360 <= d < 364 \/ 304 <= d < 308 \/ 116 <= d < 118.
+Lemma nd_kd : forall D m m', KDg D m m' -> (forall d, 304 <= d < 308 -> D d) -> LP.nodoor m pool oo -> LP.nodoor m' pool oo.
+Proof. intros D m m' K H (f & L & B). exists f. split; [ exact (K Mint32 304 _ H L) | exact B ]. Qed.
+Lemma calm_kd : forall D m m', KDg D m m' -> (forall d, 116 <= d < 118 -> D d) -> LP.calm m pool oo -> LP.calm m' pool oo.
+Proof. intros D m m' K H (f & L & B). exists f. split; [ exact (K Mint16signed 116 _ H L) | exact B ]. Qed.
 Lemma cl_kd : forall D m m' a lo hi, KDg D m m' -> (forall d, a <= d < a + 4 -> D d) -> LP.cl m pool (oo + a) lo hi -> LP.cl m' pool (oo + a) lo hi.
 Proof. intros D m m' a lo hi K H (f & L & B). exists f. split; [ exact (K Mfloat32 a _ H L) | exact B ]. Qed.
 Lemma bst_kd : forall D m m', KDg D m m' -> (forall d, 140 <= d < 144 -> D d) -> LP.bstill m pool oo -> LP.bstill m' pool oo.
 Proof. intros D m m' K H (f & L & B). exists f. split; [ exact (K Mint32 140 _ H L) | exact B ]. Qed.
 Lemma bxs_kd : forall D m m' y l, KDg D m m' -> (forall d, PRb d -> D d) -> LP.boxs m pool oo y l -> LP.boxs m' pool oo y l.
 Proof.
-  intros D m m' y l K H [A1 A2 A3 A4 A5 A6 A7 A8 A9]. unfold PRb in H.
-  constructor; [ exact A1 | exact A2 | exact A3 | exact A4 | apply (bst_kd D m m' K); [ intros; apply H; lia | exact A5 ] | | | | ].
+  intros D m m' y l K H [A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11]. unfold PRb in H.
+  constructor; [ exact A1 | exact A2 | exact A3 | exact A4 | apply (bst_kd D m m' K); [ intros; apply H; lia | exact A5 ] | | | | | | ].
   - apply (cl_kd D m m' _ _ _ K); [ intros; apply H; lia | exact A6 ].
   - apply (cl_kd D m m' _ _ _ K); [ intros; apply H; lia | exact A7 ].
   - intros E. apply (cl_kd D m m' _ _ _ K); [ intros; apply H; lia | exact (A8 E) ].
   - intros E. destruct (A9 E) as (T & V & Gv). split; [ exact T | split; (apply (cl_kd D m m' _ _ _ K); [ intros; apply H; lia | assumption ]) ].
+  - exact (nd_kd D m m' K ltac:(intros; apply H; lia) A10).
+  - exact (calm_kd D m m' K ltac:(intros; apply H; lia) A11).
 Qed.
 End PLC.
 Arguments kd_fr {pool k0}.
@@ -226,6 +232,8 @@ Arguments plw_kd {pool k0}.
 Arguments cl_kd {pool k0}.
 Arguments bst_kd {pool k0}.
 Arguments bxs_kd {pool k0}.
+Arguments nd_kd {pool k0}.
+Arguments calm_kd {pool k0}.
 
 Section UPD.
 Variable lp : Clight.program.

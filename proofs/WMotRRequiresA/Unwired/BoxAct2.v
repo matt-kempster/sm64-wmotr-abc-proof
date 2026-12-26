@@ -99,11 +99,13 @@ Proof.
   all: callee Fgpp m1 EV1; apply gpp_run in EV1; subst m1; evs; g2.
   all: unfold Post; evs; assumption.
 Qed.
-Theorem hit_run : forall m bh oh t m' vr, cur m -> bstill m Ob oo ->
+(* the type is the hitbox's own first word, or as it was *)
+Theorem hit_run : forall m bh oh t m' vr i0, cur m -> bstill m Ob oo -> bh <> Ob -> Mem.load Mint32 m bh (Ptrofs.unsigned oh) = Some (Vint i0) ->
+  Int.and i0 (Int.repr 2052) = Int.zero -> LidPlace.nodoor m Ob oo ->
   eval_funcall function_entry2 ge m (Internal OH.f_obj_set_hitbox) [Vptr Ob (Ptrofs.repr oo); Vptr bh oh] t m' vr ->
-  fr (RG Ph) m m' /\ bstill m' Ob oo.
+  fr (RG Ph) m m' /\ bstill m' Ob oo /\ LidPlace.nodoor m' Ob oo.
 Proof.
-  intros m bh oh t m' vr Lc (f & Lf & Ef) H. pose proof (fr_refl (RG Ph) m) as F. pose proof (or30 f Ef) as Ef'. fstart OH.f_obj_set_hitbox. g2.
+  intros m bh oh t m' vr i0 Lc (f & Lf & Ef) Nbh Li Ei (j0 & Lj & Ej) H. pose proof (fr_refl (RG Ph) m) as F. pose proof (or30 f Ef) as Ef'. fstart OH.f_obj_set_hitbox. g2.
   1: callee Ftan m1 EV1.
   1: match type of EV1 with eval_funcall _ _ ?mz _ _ _ _ _ => set (mz' := mz) in *;
     assert (Lm : cur mz') by assumption; assert (Fz : fr (RG Ph) m mz') by assumption;
@@ -126,13 +128,14 @@ Record bcs (m : mem) (a t H lo hi : Z) : Prop := {
   j_t : Mem.load Mint32 m Ob (oo + 340) = Some (Vint (Int.repr t));
   j_fl : bstill m Ob oo;
   j_y : cl m Ob (oo + 164) lo hi;
-  j_h : cl m Ob (oo + 360) H H }.
+  j_h : cl m Ob (oo + 360) H H;
+  j_it : LidPlace.nodoor m Ob oo }.
 Lemma cl_fr : forall P m m' a lo hi, fr (RG P) m m' -> (forall d, a <= d < a + 4 -> ~ P d) -> cl m Ob (oo + a) lo hi -> cl m' Ob (oo + a) lo hi.
 Proof. intros P m m' a lo hi F N C. apply (cel_fr Ob oo P m m' _ _ _ F); [ | exact C ]. intros i Hi. apply N. lia. Qed.
-Lemma bcs_fr : forall P m m' a t H lo hi, fr (RG P) m m' -> (forall d, P d -> d < 140 \/ 144 <= d < 164 \/ 220 <= d < 332) -> bcs m a t H lo hi -> bcs m' a t H lo hi.
+Lemma bcs_fr : forall P m m' a t H lo hi, fr (RG P) m m' -> (forall d, P d -> d < 140 \/ 144 <= d < 164 \/ 220 <= d < 304 \/ 308 <= d < 332) -> bcs m a t H lo hi -> bcs m' a t H lo hi.
 Proof.
-  intros P m m' a t H lo hi F N [J1 J2 J3 (f & J4 & J4') J5 J6].
-  assert (N' : forall d, 140 <= d < 144 \/ 164 <= d < 220 \/ 332 <= d -> ~ P d) by (intros d Hd Q; apply N in Q; lia).
+  intros P m m' a t H lo hi F N [J1 J2 J3 (f & J4 & J4') J5 J6 (i & J7 & J7')].
+  assert (N' : forall d, 140 <= d < 144 \/ 164 <= d < 220 \/ 304 <= d < 308 \/ 332 <= d -> ~ P d) by (intros d Hd Q; apply N in Q; lia).
   constructor.
   - exact (cur_fr _ _ _ Nco _ _ _ F J1).
   - apply (ld_fr Ob oo P _ m m' _ _ F); [ cbn [size_chunk]; intros; apply N'; lia | exact J2 ].
@@ -140,6 +143,7 @@ Proof.
   - exists f. split; [ | exact J4' ]. apply (ld_fr Ob oo P _ m m' _ _ F); [ cbn [size_chunk]; intros; apply N'; lia | exact J4 ].
   - apply (cl_fr P m m' _ _ _ F); [ intros; apply N'; lia | exact J5 ].
   - apply (cl_fr P m m' _ _ _ F); [ intros; apply N'; lia | exact J6 ].
+  - exists i. split; [ | exact J7' ]. apply (ld_fr Ob oo P _ m m' _ _ F); [ cbn [size_chunk]; intros; apply N'; lia | exact J7 ].
 Qed.
 Lemma fr_p2 : forall (P : Z -> Prop) m m1 m2, (forall d, P d -> P2 d) -> fr (RG P2) m m1 -> fr (RG P) m1 m2 -> fr (RG P2) m m2.
 Proof. intros P m m1 m2 S F1 F2. eapply fr_trans; [ exact F1 | refine (fr_impl _ _ _ _ _ F2) ]. intros b i _ (E & K). exact (conj E (S _ K)). Qed.
@@ -164,29 +168,32 @@ Proof.
   - g3. pose proof (j_cur _ _ _ _ _ _ J1) as Lc. callee Fitn m2 EV2. pose proof (itn_run _ _ _ _ Lc EV2) as F2.
     pose proof (bcs_fr Ptg _ _ _ _ _ _ _ F2 ltac:(unfold Ptg; intros; lia) J1) as J2.
     pose proof (fr_p2 Ptg _ _ _ ltac:(unfold P2, Ph, Ptg; intros; lia) F' F2) as F. clear EV2 J1 F' F2 Lc. evs.
-    destruct J2 as [Lc La Lt (f & Lf & Ef) (y & Ly & By) (h & Lh & Bh)]. g3.
+    destruct J2 as [Lc La Lt (f & Lf & Ef) (y & Ly & By) (h & Lh & Bh) (j & Lj & Ej)]. g3.
     intros vl ml (bl & fdl & tl & Q1 & Q2 & EVl). unfold Post; evs. eexists; exists 3. split; [ exists bl, fdl, tl, vl; exact (conj Q1 (conj Q2 EVl)) | split; [ eassumption | split ] ].
-    + constructor; [ assumption | kept | kept | exists f; split; [ kept | exact Ef ] | exists y; split; [ kept | exact By ] | exists h; split; [ kept | exact Bh ] ].
+    + constructor; [ assumption | kept | kept | exists f; split; [ kept | exact Ef ] | exists y; split; [ kept | exact By ] | exists h; split; [ kept | exact Bh ] | exists j; split; [ kept | exact Ej ] ].
     + right. split; [ reflexivity | split; eexists; (split; [ kept | first [ exact f30 | exact fm8 ] ]) ].
   - g3. intros vl ml (bl & fdl & tl & Q1 & Q2 & EVl). unfold Post; evs. exists m1, 2. split; [ exists bl, fdl, tl, vl; exact (conj Q1 (conj Q2 EVl)) | auto ].
 Qed.
-Theorem act2_pre : forall m t0 m' vr t H lo hi, 0 <= t <= Int.max_signed -> bcs m 2 t H lo hi ->
+(* the hitbox table's first word has no door bit *)
+Definition hbx (m : mem) : Prop := exists bh i, Genv.find_symbol ge BA._sExclamationBoxHitbox = Some bh /\ bh <> Ob
+  /\ Mem.load Mint32 m bh 0 = Some (Vint i) /\ Int.and i (Int.repr 2052) = Int.zero.
+Theorem act2_pre : forall m t0 m' vr t H lo hi, 0 <= t <= Int.max_signed -> bcs m 2 t H lo hi -> hbx m ->
   eval_funcall function_entry2 ge m (Internal BA.f_exclamation_box_act_2) [] t0 m' vr ->
   exists mm a', ldrun mm m' /\ fr (RG P2) m mm /\ bcs mm a' t H (if t =? 0 then H else lo) (if t =? 0 then H else hi)
     /\ (a' = 2 \/ a' = 3 /\ cl mm Ob (oo + 176) 0 30 /\ cl mm Ob (oo + 228) (-8) 0).
 Proof.
-  intros m t0 m' vr t H lo hi Ht J Ev. pose proof (fr_refl (RG P2) m) as F.
+  intros m t0 m' vr t H lo hi Ht J (bh & i0 & Sbh & Nbh & Li & Ei) Ev. pose proof (fr_refl (RG P2) m) as F.
   assert (Sco' : Genv.find_symbol ge BA._gCurrentObject = Some bco) by exact Sco.
   pose proof (j_cur _ _ _ _ _ _ J) as Lc. fstart BA.f_exclamation_box_act_2.
   match goal with |- wp _ _ (Ssequence ?a (Ssequence ?b ?c)) _ _ _ => change c with tl2 end.
-  g2. callee Fhit m1 EV1. destruct (hit_run _ _ _ _ _ _ Lc (j_fl _ _ _ _ _ _ J) EV1) as (F1 & S1).
+  g2. callee Fhit m1 EV1. destruct (hit_run _ _ _ _ _ _ i0 Lc (j_fl _ _ _ _ _ _ J) Nbh Li Ei (j_it _ _ _ _ _ _ J) EV1) as (F1 & S1 & I1).
   assert (J1 : bcs m1 2 t H lo hi).
-  { destruct J as [J1 J2 J3 J4 J5 J6]. constructor; [ exact (cur_fr _ _ _ Nco _ _ _ F1 J1) | | | exact S1 | | ].
+  { destruct J as [J1 J2 J3 J4 J5 J6 J7]. constructor; [ exact (cur_fr _ _ _ Nco _ _ _ F1 J1) | | | exact S1 | | | exact I1 ].
     - apply (ld_fr Ob oo Ph _ m m1 _ _ F1); [ cbn [size_chunk]; unfold Ph; intros; lia | exact J2 ].
     - apply (ld_fr Ob oo Ph _ m m1 _ _ F1); [ cbn [size_chunk]; unfold Ph; intros; lia | exact J3 ].
     - apply (cl_fr Ph m m1 _ _ _ F1); [ unfold Ph; intros; lia | exact J5 ].
     - apply (cl_fr Ph m m1 _ _ _ F1); [ unfold Ph; intros; lia | exact J6 ]. }
-  pose proof (fr_p2 Ph _ _ _ ltac:(unfold P2; tauto) F F1) as F'. clear EV1 S1 J F F1 Lc. pose proof J1 as [Lc La Lt _ _ _]. evs.
+  pose proof (fr_p2 Ph _ _ _ ltac:(unfold P2; tauto) F F1) as F'. clear EV1 S1 I1 J F F1 Lc. pose proof J1 as [Lc La Lt _ _ _ _]. evs.
   g3. assert (Eq0 : Int.eq (Int.repr t) (Int.repr 0) = (t =? 0)).
   { destruct (Z.eqb_spec t 0) as [-> | N]; [ reflexivity | ]. apply Int.eq_false. intros E. apply N.
     rewrite <- (Int.signed_repr t), E by (pose proof Int.min_signed_neg; lia). reflexivity. }
@@ -198,9 +205,9 @@ Proof.
     callee Ftan m3 EV3. pose proof (tan_run _ _ _ _ Lc EV3) as F3.
     pose proof (bcs_fr Ptg _ _ _ _ _ _ _ F3 ltac:(unfold Ptg; intros; lia) J2) as J3.
     pose proof (fr_p2 Ptg _ _ _ ltac:(unfold P2, Ph, Ptg; intros; lia) F F3) as F'. clear EV3 J2 F F3 Lc. evs.
-    destruct J3 as [Lc La Lt (f & Lf & Ef) (y & Ly & By) (h & Lh & Bh)]. g3.
+    destruct J3 as [Lc La Lt (f & Lf & Ef) (y & Ly & By) (h & Lh & Bh) (j & Lj & Ej)]. g3.
     all: match goal with |- wp _ _ _ _ _ ?mk => assert (JK : bcs mk 2 t H H H);
-      [ constructor; [ assumption | kept | kept | exists f; split; [ kept | exact Ef ] | exists h; split; [ kept | exact Bh ] | exists h; split; [ kept | exact Bh ] ]
+      [ constructor; [ assumption | kept | kept | exists f; split; [ kept | exact Ef ] | exists h; split; [ kept | exact Bh ] | exists h; split; [ kept | exact Bh ] | exists j; split; [ kept | exact Ej ] ]
       | refine (tl2_run m mk t H H H _ JK _); assumption ] end.
   - refine (tl2_run m m1 t H lo hi _ J1 F').
 Qed.

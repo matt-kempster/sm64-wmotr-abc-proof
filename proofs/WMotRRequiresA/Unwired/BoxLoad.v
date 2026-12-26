@@ -177,18 +177,18 @@ Definition Wa2 : reg := fun b z => Rg pool oo Pa2 b z \/ b = PB \/ b = bna \/ b 
 Theorem act2_run : forall x y z m t0 m1 vr t, In (x, y, z) box_xyz -> 0 <= t <= Int.max_signed ->
   mesh_ok G BOXM BOXL m -> (forall g b, Genv.find_symbol G g = Some b -> Mem.valid_block m b) ->
   Mem.load Mint32 m pool (oo + 536) = Some (Vptr BB (Ptrofs.repr 0)) ->
-  BLD m -> LP.placed m pool oo (LP.boxW x z) -> scales pool oo m 2 -> (exists lo hi, at_box m 2 t y lo hi /\ (t <> 0 -> lo = y /\ hi = y)) ->
+  BLD m -> LP.placed m pool oo (LP.boxW x z) -> scales pool oo m 2 -> (exists lo hi, at_box m 2 t y lo hi /\ (t <> 0 -> lo = y /\ hi = y)) -> hbx G pool m ->
   eval_funcall function_entry2 G m (Internal BA.f_exclamation_box_act_2) [] t0 m1 vr ->
   exists a', at_box m1 a' t y y y /\ (a' = 2 \/ a' = 3 /\ LP.cl m1 pool (oo + 176) 0 30 /\ LP.cl m1 pool (oo + 228) (-8) 0)
     /\ LP.placed m1 pool oo (LP.boxW x z) /\ scales pool oo m1 2 /\ fr Wa2 m m1 /\ BLS m1 /\ SDb m m1.
 Proof.
-  intros x y z m t0 m1 vr t I9 Ht Mm GV M LD PL SC (lo & hi & J & Ey) Ev.
+  intros x y z m t0 m1 vr t I9 Ht Mm GV M LD PL SC (lo & hi & J & Ey) HB Ev.
   assert (Nco : bco <> pool) by (ne Hco Hp).
   assert (Oh : forall id f, (prog_defmap object_helpers.prog) ! id = Some (Gfun (Internal f)) -> is_fn G id f)
     by (intros id f D; exact (is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) D)).
   destruct (act2_pre G (Hcs lp H12) pool bco oo Hco bHoo Nco ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
     ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
-    m t0 m1 vr t y lo hi Ht J Ev) as (mm & a' & (b & fd & t1 & vr1 & Sb & Fb & Run) & F & Jm & Ha).
+    m t0 m1 vr t y lo hi Ht J HB Ev) as (mm & a' & (b & fd & t1 & vr1 & Sb & Fb & Run) & F & Jm & Ha).
   assert (Jm' : at_box mm a' t y y y).
   { destruct (Z.eqb_spec t 0) as [E | N]; [ exact Jm | destruct (Ey N) as (-> & ->); exact Jm ]. }
   clear Jm Ey J. rewrite (LU.sl_fn lp H12 _ _ LU.dm_ld b fd Sb Fb) in Run.
@@ -214,13 +214,14 @@ Proof.
   assert (Kc1 : forall a lo0 hi0, 88 <= a -> a + 4 <= 400 -> LP.cl mm pool (oo + a) lo0 hi0 -> LP.cl m1 pool (oo + a) lo0 hi0)
     by (intros a lo0 hi0 A1 A2; apply (LU.cl_kd _ mm m1 _ _ _ K); unfold Pld; intros; lia).
   exists a'. split; [ | split; [ | split; [ exact P1 | split; [ | split; [ | split; [ exact BS1 | exact (sd_t _ _ _ D1 D2) ] ] ] ] ] ].
-  - destruct Jm' as [J1 J2 J3 J4 J5 J6]. constructor.
+  - destruct Jm' as [J1 J2 J3 J4 J5 J6 J7]. constructor.
     + apply (fr_keep _ _ _ _ _ _ _ FW J1). intros i _ [(E & _) | [E | [E | [E | E]]]]; [ exact (Nco E) | exact (Gl _ _ Hco E) | revert E; ne Hco Sna | revert E; ne Hco Ssa | revert E; ne Hco Sdp ].
     + apply (K Mint32 332 _); [ cbn [size_chunk]; unfold Pld; intros; lia | exact J2 ].
     + apply (K Mint32 340 _); [ cbn [size_chunk]; unfold Pld; intros; lia | exact J3 ].
     + exact (LU.bst_kd _ mm m1 K ltac:(unfold Pld; intros; lia) J4).
     + apply (Kc1 164); [ lia | lia | exact J5 ].
     + apply (Kc1 360); [ lia | lia | exact J6 ].
+    + exact (LU.nd_kd _ mm m1 K ltac:(unfold Pld; intros; lia) J7).
   - destruct Ha as [E | (E & V & Gv)]; [ left; exact E | right ]. split; [ exact E | split; [ apply (Kc1 176); [ lia | lia | exact V ] | apply (Kc1 228); [ lia | lia | exact Gv ] ] ].
   - apply (LU.scl_kd _ mm m1 _ K); [ unfold Pld; intros; lia | ]. exact (LU.scl_kd _ m mm _ K2 ltac:(unfold P2, Ph, Pvs; intros; lia) SC).
   - eapply fr_trans; [ refine (fr_impl _ _ _ _ _ F) | refine (fr_impl _ _ _ _ _ FW) ]; intros b0 i _ Q.

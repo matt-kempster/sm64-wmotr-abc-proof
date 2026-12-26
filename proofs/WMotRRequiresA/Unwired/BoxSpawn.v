@@ -48,8 +48,8 @@ Definition Pow (d : Z) : Prop := 2 <= d < 4 \/ 156 <= d < 160 \/ 332 <= d < 336.
 Theorem hid_run : forall m t m' vr, cur m -> eval_funcall function_entry2 ge m (Internal OH.f_cur_obj_hide) [] t m' vr -> fr (RG Pvs) m m'.
 Proof. intros m t m' vr Lc H. pose proof (fr_refl (RG Pvs) m) as F. fstart OH.f_cur_obj_hide. g2. all: unfold Post; evs; assumption. Qed.
 Theorem del_run : forall m t m' vr, eval_funcall function_entry2 ge m (Internal OH.f_obj_mark_for_deletion) [Vptr Ob (Ptrofs.repr oo)] t m' vr ->
-  fr (RG Pdl) m m' /\ exists g, Mem.load Mint16signed m' Ob (oo + 116) = Some (Vint g).
-Proof. intros m t m' vr H. pose proof (fr_refl (RG Pdl) m) as F. fstart OH.f_obj_mark_for_deletion. g2. all: unfold Post; evs; split; [ assumption | eexists; kept ]. Qed.
+  fr (RG Pdl) m m' /\ exists g, Mem.load Mint16signed m' Ob (oo + 116) = Some (Vint g) /\ Int.and g (Int.repr 48) = Int.zero.
+Proof. intros m t m' vr H. pose proof (fr_refl (RG Pdl) m) as F. fstart OH.f_obj_mark_for_deletion. g2. all: unfold Post; evs; split; [ assumption | eexists; split; [ kept | reflexivity ] ]. Qed.
 
 Theorem star_run : forall m le t le' m' out, cur m -> exec_stmt function_entry2 ge empty_env le m STB t le' m' out ->
   exists v, Mem.store Mint32 m Ob (oo + 140) v = Some m' /\ forall f, Mem.load Mint32 m Ob (oo + 140) = Some (Vint f) -> v = Vint (Int.or f (Int.shl (Int.repr 1) (Int.repr 14))).
@@ -85,7 +85,7 @@ Hypothesis Rr : forall a, R a a.
 Hypothesis Rt : forall a b c, R a b -> R b c -> R a c.
 Hypothesis Rk : forall a b, K a b -> R a b.
 Hypothesis Row : forall a b, fr (RG Pow) a b -> I a -> I b /\ R a b.
-Hypothesis Rdl : forall a b, fr (RG Pdl) a b -> (exists g, Mem.load Mint16signed b Ob (oo + 116) = Some (Vint g)) -> I a -> I b /\ R a b.
+Hypothesis Rdl : forall a b, fr (RG Pdl) a b -> (exists g, Mem.load Mint16signed b Ob (oo + 116) = Some (Vint g) /\ Int.and g (Int.repr 48) = Int.zero) -> I a -> I b /\ R a b.
 Hypothesis Kc : forall a b, K a b -> cur a -> cur b.
 Hypothesis Kl : forall a b ch d v, K a b -> 144 <= d -> d + size_chunk ch <= 392 -> Mem.load ch a Ob (oo + d) = Some v -> Mem.load ch b Ob (oo + d) = Some v.
 Variables rb tb : block.
