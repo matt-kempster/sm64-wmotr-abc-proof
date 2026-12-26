@@ -99,6 +99,53 @@ Lemma wp_join : forall ge e a b (Q : post) L0 (P : mem -> Prop) L m,
 Proof.
   intros ge e a b Q L0 P L m Ha Hb. apply wp_seq. eapply wp_mono; [ exact Ha | ]. intros o L' m' (-> & S & Pm). exact (wp_sub _ _ _ _ _ _ _ S (Hb m' Pm)).
 Qed.
+(* a float expression over known temps in one go: evs is exponential in its depth *)
+Definition isft (t : type) : bool := match t with Tfloat Ctypes.F32 (mk_attr false None) => true | _ => false end.
+Definition isit (t : type) : bool := match t with Tint I32 Signed (mk_attr false None) => true | _ => false end.
+Definition fop (op : binary_operation) (a b : float32) : option float32 :=
+  match op with Oadd => Some (Float32.add a b) | Osub => Some (Float32.sub a b) | Omul => Some (Float32.mul a b) | Odiv => Some (Float32.div a b) | _ => None end.
+Fixpoint fx (L : lenv) (a : expr) {struct a} : option float32 :=
+  match a with
+  | Etempvar x _ => match fnd L x with Some (Vsingle f) => Some f | _ => None end
+  | Econst_int n ty => if isit ty then Some (Float32.of_int n) else None
+  | Ebinop op a1 a2 _ => if isft (typeof a1) then match fx L a1 with
+      | Some f1 => if (isft (typeof a2) || match a2 with Econst_int _ _ => true | _ => false end)%bool then match fx L a2 with Some f2 => fop op f1 f2 | None => None end else None
+      | None => None end else None
+  | _ => None end.
+Lemma isft_e : forall t, isft t = true -> t = tfloat.
+Proof. intros t H. destruct t as [| ? ? ? | ? ? | [|] [[|] [?|]] | | | | |]; try discriminate H. reflexivity. Qed.
+Lemma isit_e : forall t, isit t = true -> t = tint.
+Proof. intros t H. destruct t as [| [| | |] [|] [[|] [?|]] | | | | | | |]; try discriminate H. reflexivity. Qed.
+Lemma fop_ok : forall op a b f, fop op a b = Some f -> forall ce m v,
+  (sem_binary_operation ce op (Vsingle a) tfloat (Vsingle b) tfloat m = Some v -> v = Vsingle f).
+Proof. intros op a b f H ce m v E. destruct op; try discriminate H; injection H as <-; injection E as <-; reflexivity. Qed.
+Lemma fop_oki : forall op a n f, fop op a (Float32.of_int n) = Some f -> forall ce m v,
+  (sem_binary_operation ce op (Vsingle a) tfloat (Vint n) tint m = Some v -> v = Vsingle f).
+Proof. intros op a b f H ce m v E. destruct op; try discriminate H; injection H as <-; injection E as <-; reflexivity. Qed.
+Lemma fx_ok : forall ge e le m L, (forall x v, fnd L x = Some v -> le ! x = Some v) -> forall a f v, fx L a = Some f -> eval_expr ge e le m a v ->
+  match a with Econst_int n _ => v = Vint n /\ f = Float32.of_int n /\ typeof a = tint | _ => v = Vsingle f end.
+Proof.
+  intros ge e le m L A. induction a; intros f0 v F Ev; try discriminate F; cbn [fx] in F.
+  - destruct (isit t) eqn:T; [ | discriminate F ]. injection F as <-. inversion Ev; subst; [ | match goal with K : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inversion K end ].
+    split; [ reflexivity | split; [ reflexivity | exact (isit_e _ T) ] ].
+  - destruct (fnd L i) as [[]|] eqn:N; try discriminate F. injection F as <-. apply A in N. inversion Ev; subst; [ congruence | match goal with K : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inversion K end ].
+  - destruct (isft (typeof a1)) eqn:T1; [ | discriminate F ]. destruct (fx L a1) as [g1 |] eqn:X1; [ | discriminate F ].
+    destruct (isft (typeof a2) || _)%bool eqn:T2; [ | discriminate F ]. destruct (fx L a2) as [g2 |] eqn:X2; [ | discriminate F ].
+    inversion Ev; subst; [ | match goal with K : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inversion K end ].
+    match goal with E1 : eval_expr _ _ _ _ a1 _, E2 : eval_expr _ _ _ _ a2 _ |- _ => specialize (IHa1 _ _ eq_refl E1); specialize (IHa2 _ _ eq_refl E2) end.
+    apply isft_e in T1. match goal with K : sem_binary_operation _ _ _ _ _ _ _ = _ |- _ => rename K into Sb end. rewrite T1 in Sb.
+    assert (V1 : v1 = Vsingle g1) by (destruct a1; try exact IHa1; cbn [typeof] in T1; destruct IHa1 as (_ & _ & Q); cbn [typeof] in Q; rewrite T1 in Q; discriminate Q). subst v1.
+    destruct a2; try (cbn [orb] in T2; rewrite orb_false_r in T2; apply isft_e in T2; rewrite T2 in Sb; subst v2; exact (fop_ok _ _ _ _ F _ _ _ Sb)).
+    destruct IHa2 as (-> & -> & Q). rewrite Q in Sb. exact (fop_oki _ _ _ _ F _ _ _ Sb).
+Qed.
+Lemma wp_setf : forall ge e x a (Q : post) L0 L m f, lsub L0 L -> fx L0 a = Some f -> (match a with Econst_int _ _ => false | _ => true end = true) ->
+  Q Out_normal (up x (Vsingle f) L) m -> wp ge e (Sset x a) Q L m.
+Proof.
+  intros ge e x a Q L0 L m f S F N H le t le' m' out A X. inversion X; subst.
+  match goal with E : eval_expr _ _ _ _ _ ?v |- _ => assert (V : v = Vsingle f) by
+    (pose proof (fx_ok _ _ _ _ L0 (fun y w K => A _ _ (S _ _ K)) a f v F E) as K; destruct a; try discriminate N; exact K); subst v end.
+  exists (up x (Vsingle f) L). exact (conj (agree_up _ _ _ _ A) H).
+Qed.
 Lemma padd2 : forall o a b, padd (padd o a) b = padd o (a + b).
 Proof. intros o a b. rewrite <- !padd_add, Ptrofs.add_assoc. f_equal. rewrite padd_add. unfold padd. apply Ptrofs.eqm_samerepr. apply Ptrofs.eqm_add; [ apply Ptrofs.eqm_unsigned_repr_l | ]; apply Ptrofs.eqm_refl. Qed.
 
@@ -256,14 +303,28 @@ Proof.
     assert (Mem.load ch m2 b z = Some w) by first [ exact Lp2 | (apply KK; [ congruence | congruence | intros _; cbn [size_chunk]; lia | exact K ]) | (apply KK; [ congruence | congruence | intros Q; congruence | exact K ]) ]; clear K end.
   clear KK Vp1 Vg1. match goal with K : fr (Rl m) m m1 |- _ => clear K end. rename Fr2 into Fr.
   (* the slope's push: +-0, set to 0 *)
-  Ltac cur2 := stp; stp; stp; vk; gl; evs; ldk; evs; stp; stp; ldk; evs; stp; repeat o1.
-  Ltac tst w Z := stp; stp; stp; repeat o1; dv; rewrite (proj1 (tiny_z w Z)); apply WallMiss.cond_b; let C := fresh "C" in intros C; [ clear C | discriminate C ];
-    stp; repeat o1; dv; rewrite (proj2 (tiny_z w Z)); apply WallMiss.cst_b; stp; apply WallMiss.cond_b; intros C; [ clear C | discriminate C ]; stp; repeat o1.
-  (* match the sum: vx itself is also in the list, and comparing the two by conversion hangs *)
-  cur2. match goal with |- context [(OB._objVelX, Vsingle (Float32.add ?a ?b))] =>
-    assert (Zx : isz (Float32.add a b)) by exact (push_z vx nx nz Zvx Znx Znz); set (wx := Float32.add a b) in * end. clearbody wx.
-  cur2. match goal with |- context [(OB._objVelZ, Vsingle (Float32.add ?a ?b))] =>
-    assert (Zz : isz (Float32.add a b)) by exact (push_z' vz nx nz Zvz Znx Znz); set (wz := Float32.add a b) in * end. clearbody wz.
-  Show.
-Abort.
+Ltac cur2 vv := stp; stp; stp; vk; gl; evs; ldk; evs; stp; stp; ldk; evs;
+    lazymatch goal with |- wp _ _ _ _ ?L _ => eapply (wp_setf _ _ _ _ _ vv) end;
+    [ known | cbv [fx fnd fop isft isit typeof tfloat tint noattr orb Pos.eqb OB._objVelX OB._objVelZ OB._floor_nX OB._floor_nY OB._floor_nZ OB._t'13 OB._t'11]; reflexivity | reflexivity | ]; evs.
+  Ltac tst w Z := stp; stp; stp; repeat o1; dv; rewrite (proj1 (tiny_z w Z)); apply WallMiss.cond_b; [ intros _ | (let C := fresh "C" in intros C; discriminate C) ];
+    stp; repeat o1; dv; rewrite (proj2 (tiny_z w Z)); apply WallMiss.cst_b; evs; stp; apply WallMiss.cond_b; [ intros _ | (let C := fresh "C" in intros C; discriminate C) ]; stp; repeat o1.
+  Ltac zz := repeat match goal with Z : isz ?x |- _ => revert Z end; clear; intros; repeat match goal with Z : isz ?x |- _ => destruct Z as ([] & ->) end; apply iszb_ok; vm_compute; reflexivity.
+  cur2 [(OB._objVelX, Vsingle vx); (OB._t'13, Vsingle f_g); (OB._floor_nX, Vsingle nx); (OB._floor_nY, Vsingle BuddyGeo.f1); (OB._floor_nZ, Vsingle nz)]. match goal with |- context [(OB._objVelX, Vsingle (Float32.add ?a ?b))] => set (wx := Float32.add a b) in * end.
+  assert (Zx : isz wx) by ((subst wx; clear - Zvx Znx Znz; zz)). clearbody wx.
+  cur2 [(OB._objVelZ, Vsingle vz); (OB._t'11, Vsingle f_g); (OB._floor_nX, Vsingle nx); (OB._floor_nY, Vsingle BuddyGeo.f1); (OB._floor_nZ, Vsingle nz)]. match goal with |- context [(OB._objVelZ, Vsingle (Float32.add ?a ?b))] => set (wz := Float32.add a b) in * end.
+  assert (Zz : isz wz) by ((subst wz; clear - Zvz Znx Znz; zz)). clearbody wz.
+  tst wx Zx. tst wz Zz.
+  assert (Ne : Float32.cmp Cne (Float32.of_int (Int.repr 0)) (Float32.of_int (Int.repr 0)) = false) by (vm_compute; reflexivity).
+  stp. stp. stp. repeat o1. rewrite Ne. apply WallMiss.cond_b; intros C; [ discriminate C | clear C ].
+  stp. repeat o1. rewrite Ne. apply WallMiss.cst_b. evs. stp. apply WallMiss.cond_b; intros C; [ discriminate C | clear C ]. stp.
+  stp. stp. repeat first [ gl | pcast | o1 ]. callee Rr m3 EV. evs. idtac "F".
+  destruct (fric_run m2 bF _ m3 _ N1 N2 ltac:(assumption) ltac:(assumption) EV) as (K3 & LF). clear EV.
+  assert (Fr3 : fr (Rl m) m m3) by (eapply fr_trans; [ exact Fr | eapply fr_impl; [ | exact K3 ]; intros b i _ ->; right; exact NF ]).
+  repeat match goal with K : Mem.load ?ch m2 ?b ?z = Some ?w |- _ =>
+    assert (Mem.load ch m3 b z = Some w) by (apply (fr_keep _ _ _ _ _ _ _ K3 K); intros ? _ E; congruence); clear K end.
+  clear K3 K2 Fr. rename Fr3 into Fr. stp. stp. repeat first [ pcast | o1 ].
+  intros w m4 C. pose proof (Hsq _ _ _ _ C). subst m4. apply (Hsv sq00 _ _ _ (proj1 sq00_ok)) in C. subst w. evs.
+  destruct sq00_ok as (_ & Zs). cur1. idtac "I".
+  repeat nx2. uP. intros mf Hf. eapply Fin; [ exact Zs | eassumption | eexists; eassumption | eassumption.. ].
+Qed.
 End CY.
