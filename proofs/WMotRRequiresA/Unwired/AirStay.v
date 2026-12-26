@@ -115,3 +115,127 @@ Proof.
   match goal with K : le ! X = Some (Vptr b _) |- _ => rewrite T in K; injection K as <- <- end.
   split; [ reflexivity | split; [ reflexivity | ] ]. rewrite !Ptrofs.add_zero. unfold Ptrofs.add. rewrite !Ptrofs.unsigned_repr by num. reflexivity.
 Qed.
+
+(* ---- 3. perform_air_step ---- *)
+Section A.
+Variable ge : genv.
+Hypothesis HC : cenv_has ge.
+Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+Hypothesis Hcm : forall id co, (prog_comp_env mario.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+Hypothesis FWC : forall m bd x y0 z oy r t m' vr,
+  Mem.load Mfloat32 m bd 0 = Some (Vsingle x) -> Mem.load Mfloat32 m bd 4 = Some (Vsingle y0) ->
+  Mem.load Mfloat32 m bd 8 = Some (Vsingle z) -> Mem.load Mfloat32 m bd 12 = Some (Vsingle oy) ->
+  Mem.load Mfloat32 m bd 16 = Some (Vsingle r) -> Float32.cmp Cle r f50 = true -> clean ge m x (Float32.add y0 oy) z r ->
+  eval_funcall function_entry2 ge m (Internal SC.f_find_wall_collisions) [Vptr bd (Ptrofs.repr 0)] t m' vr ->
+  vr = Vint (Int.repr 0) /\ fr (fun b i => b = bd /\ 22 <= i < 24 \/ numcalls ge b i) m m'.
+Record a_pins : Prop := {
+  p_q : q_pins ge;
+  p_qs : resolves_to ge MS._perform_air_quarter_step MS.f_perform_air_quarter_step;
+  p_ts : resolves_to ge MS._mario_get_terrain_sound_addend mario.f_mario_get_terrain_sound_addend;
+  p_gr : resolves_to ge MS._apply_gravity MS.f_apply_gravity;
+  p_ss : resolves_to ge MS._should_strengthen_gravity_for_jump_ascent MS.f_should_strengthen_gravity_for_jump_ascent;
+  p_wi : resolves_to ge MS._apply_vertical_wind MS.f_apply_vertical_wind;
+  p_vs : resolves_to ge MS._vec3s_set MU.f_vec3s_set }.
+Hypothesis PI : a_pins.
+Variables (bm bb bo : block) (ob : ptrofs) (oo : Z).
+Hypothesis Nst : ~ is_static ge bm.
+Hypothesis Nbb : bb <> bm.
+Hypothesis Nbo : bo <> bm.
+Hypothesis Sbo : ~ is_static ge bo.
+Hypothesis Ro : 0 <= oo <= 900000.
+
+(* what the step may change *)
+Definition FA : reg := fun b i =>
+  b = bm /\ (20 <= i < 24 \/ 60 <= i < 72 \/ 76 <= i < 80 \/ 96 <= i < 100 \/ 104 <= i < 108 \/ 112 <= i < 116 \/ 188 <= i < 192)
+  \/ is_static ge b \/ b = bb \/ b = bo /\ oo + 26 <= i < oo + 44.
+Local Notation x := (fi (-67)).
+Local Notation z := (fi (-16)).
+
+Variable m : mem.
+Variables (y v vx vz : float32).
+Hypothesis WO : world ge bm m.
+Hypothesis QU : quiet ge m x z.
+Hypothesis Lx : Mem.load Mfloat32 m bm 60 = Some (Vsingle x).
+Hypothesis Ly : Mem.load Mfloat32 m bm 64 = Some (Vsingle y).
+Hypothesis Lz : Mem.load Mfloat32 m bm 68 = Some (Vsingle z).
+Hypothesis Lvx : Mem.load Mfloat32 m bm 72 = Some (Vsingle vx).
+Hypothesis Lv : Mem.load Mfloat32 m bm 76 = Some (Vsingle v).
+Hypothesis Lvz : Mem.load Mfloat32 m bm 80 = Some (Vsingle vz).
+Hypothesis La : Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 6450)).
+Hypothesis Lo : Mem.load Mint32 m bm 136 = Some (Vptr bo (Ptrofs.repr oo)).
+Hypothesis Lb : Mem.load Mint32 m bm 152 = Some (Vptr bb ob).
+Hypothesis Vo : Mem.valid_block m bo.
+Hypothesis Hy : btw (-8000) 8000 y = true.
+Hypothesis Hv : vk v.
+Hypothesis Zx : isz vx.
+Hypothesis Zz : isz vz.
+
+Ltac gt d := fgt ge Hcm bm MS._m d.
+Ltac gte d0 i := fgte ge Hcm bm MS._m d0 i.
+Ltac pt d := fpt ge Hcenv Hcm bm MS._m d.
+Ltac fop := let w := fresh "w" in let E := fresh "E" in intros w E; lazymatch type of E with
+  | sem_binary_operation _ Odiv (Vsingle ?a) _ (Vsingle ?b) _ _ = _ => change (Some (Vsingle (Float32.div a b)) = Some w) in E
+  | sem_binary_operation _ Oadd (Vsingle ?a) _ (Vsingle ?b) _ _ = _ => change (Some (Vsingle (Float32.add a b)) = Some w) in E end; injection E as <-; evs.
+
+(* the loop: k quarter steps are done *)
+Record J (k : Z) (mk : mem) : Prop := {
+  j_fr : fr (FQ ge bm) m mk;
+  j_x : Mem.load Mfloat32 mk bm 60 = Some (Vsingle x);
+  j_z : Mem.load Mfloat32 mk bm 68 = Some (Vsingle z);
+  j_y : exists yy vv, Mem.load Mfloat32 mk bm 64 = Some (Vsingle yy) /\ yk k yy /\ Mem.load Mfloat32 mk bm 76 = Some (Vsingle vv) /\ vk vv }.
+Lemma j_ld : forall mk ch d w, fr (FQ ge bm) m mk -> Mem.load ch m bm d = Some w ->
+  (d + size_chunk ch <= 60 \/ 72 <= d /\ d + size_chunk ch <= 76 \/ 80 <= d /\ d + size_chunk ch <= 96 \/ 116 <= d) -> Mem.load ch mk bm d = Some w.
+Proof using All.
+  intros mk ch d w F L R. eapply fr_keep; [ exact F | exact L | ]. intros i Hi [(_ & K) | K]; [ lia | exact (Nst K) ].
+Qed.
+Lemma fq_W : forall mk, fr (FQ ge bm) m mk -> fr (fun b _ => W ge bm b) m mk.
+Proof using. intros mk F. eapply fr_impl; [ | exact F ]. intros b i _ [(-> & _) | K]; [ left; reflexivity | right; exact K ]. Qed.
+
+Theorem as_run : forall t m' vr,
+  eval_funcall function_entry2 ge m (Internal MS.f_perform_air_step) [Vptr bm (Ptrofs.repr 0); Vint (Int.repr 0)] t m' vr ->
+  fr FA m m' /\ Mem.load Mfloat32 m' bm 60 = Some (Vsingle x) /\ Mem.load Mfloat32 m' bm 68 = Some (Vsingle z).
+Proof using All.
+  intros t m' vr H. fstartv MS.f_perform_air_step.
+  match goal with A1 : Mem.alloc m 0 _ = (?M1, ?b1) |- _ => rename b1 into bi, A1 into Al, M1 into mA end.
+  assert (Ni : ~ Mem.valid_block m bi) by (eapply Mem.fresh_block_alloc; exact Al).
+  assert (Vi : Mem.valid_block mA bi) by exact (Mem.valid_new_block _ _ _ _ _ Al).
+  assert (F0 : fr (FQ ge bm) m mA) by (eapply fr_alloc; exact Al).
+  assert (Vm : Mem.valid_block m bm) by exact (load_valid _ _ _ _ _ Lx).
+  assert (Nib : bi <> bm) by (intros ->; exact (Ni Vm)). assert (Nib' : bm <> bi) by congruence.
+  assert (Nis : ~ is_static ge bi) by (intros K; exact (Ni (w_st _ _ _ WO _ K))).
+  match goal with |- wp _ ?E _ _ _ _ => set (e := E) end.
+  assert (En : e ! MS._intendedPos = Some (bi, tarray tfloat 3)) by reflexivity.
+  assert (Fre : forall mk mf, Mem.free_list mk (blocks_of_env ge e) = Some mf -> fr (fun b _ => b = bi) mk mf).
+  { intros mk mf Hf. eapply fr_impl; [ | exact (fr_frees _ _ _ Hf) ]. intros b i _ I. inb I; congruence. }
+  stp. stp. stp. pt 96. evs. intros m1 S1.
+  assert (J0 : J 0 m1).
+  { assert (F1 : fr (FQ ge bm) m m1).
+    { eapply fr_trans; [ exact F0 | eapply fr_store; [ exact S1 | ] ]. cbn [size_chunk]. intros i Hi. left. split; [ reflexivity | lia ]. }
+    assert (K : forall ch d w, Mem.load ch m bm d = Some w -> d + size_chunk ch <= 96 -> Mem.load ch m1 bm d = Some w).
+    { intros ch d w L R. rewrite (Mem.load_store_other _ _ _ _ _ _ S1) by (right; left; exact R). exact (Mem.load_alloc_other _ _ _ _ _ Al _ _ _ _ L). }
+    split; [ exact F1 | apply K; [ exact Lx | cbn; lia ] | apply K; [ exact Lz | cbn; lia ] | ].
+    exists y, v. split; [ apply K; [ exact Ly | cbn; lia ] | ]. split; [ exact Hy | ]. split; [ apply K; [ exact Lv | cbn; lia ] | exact Hv ]. }
+  assert (V1 : Mem.valid_block m1 bi) by (eapply Mem.store_valid_block_1; eassumption).
+  clear S1 F0 Vi Al mA. pose proof PI as [PQ Pqs Pts Pgr Pss Pwi Pvs].
+  apply wp_mid with (R := fun o L mk => o = Out_normal /\ lsub [(MS._m, Vptr bm (Ptrofs.repr 0))] L /\ Mem.valid_block mk bi /\ fr (FQ ge bm) m mk
+    /\ Mem.load Mfloat32 mk bm 60 = Some (Vsingle x) /\ Mem.load Mfloat32 mk bm 68 = Some (Vsingle z)).
+  { stp. stp.
+    apply wp_loop with (I := fun L mk => exists k, 0 <= k <= 4 /\ Mem.valid_block mk bi /\ J k mk
+      /\ lsub [(MS._m, Vptr bm (Ptrofs.repr 0)); (MS._stepArg, Vint (Int.repr 0)); (MS._i, Vint (Int.repr k))] L).
+    { exists 0. split; [ lia | split; [ exact V1 | split; [ exact J0 | known ] ] ]. }
+    clear J0 V1 m1. intros L m1 (k & Rk & V1 & [F1 X1 Z1 (yy & vv & Y1 & Hyy & Vv1 & Hvv)] & HL).
+    eapply wp_weak; [ exact HL | ]. clear HL L.
+    pose proof (j_ld _ _ _ _ F1 Lvx ltac:(cbn; lia)) as Wx. pose proof (j_ld _ _ _ _ F1 Lvz ltac:(cbn; lia)) as Wz.
+    pose proof (j_ld _ _ _ _ F1 La ltac:(cbn; lia)) as Wa.
+    stp. stp. rewrite lt_repr by lia. destruct (k <? 4) eqn:Ek; cbn [b2i]; ck; stp.
+    2: { split; [ reflexivity | ]. split; [ known | auto 10 ]. }
+    apply Z.ltb_lt in Ek.
+    stp. stp. gte 60 0; gkn. stp. gte 72 0; gkn. stp. vk. rewrite En. evs. split; [ reflexivity | ]. evs. fop. fop. fcast.
+    rewrite (step_same (-67) vx ltac:(cbn; auto) Zx). intros m2 S2. ofs S2. keepst S2.
+    stp. stp. gte 60 1; gkn. stp. gte 72 1; gkn. stp. vk. rewrite En. evs. split; [ reflexivity | ]. evs. fop. fop. fcast.
+    intros m3 S3. ofs S3. keepst S3.
+    stp. stp. gte 60 2; gkn. stp. gte 72 2; gkn. stp. vk. rewrite En. evs. split; [ reflexivity | ]. evs. fop. fop. fcast.
+    rewrite (step_same (-16) vz ltac:(cbn; auto) Zz). intros m4 S4. ofs S4. keepst S4.
+    Show.
+Abort.
+End A.
