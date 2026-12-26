@@ -10,7 +10,7 @@
 (*     first numCollidedObjs entries of his collidedObjs), outside the     *)
 (*     protected cells: in every slot the script cells (curBhvCommand     *)
 (*     460, behavior 524); in Mario's slot the collision cells [112,136); *)
-(*     in a collided slot oInteractType [304, 308);                       *)
+(*     in a collided slot all but oInteractStatus [308, 312);             *)
 (*   - global blocks other than mpi_kept (the object pool, Mario's state, *)
 (*     the handler table, the course and level numbers, the object        *)
 (*     lists and free list, gMarioObject, gObjectCounter);                *)
@@ -70,8 +70,8 @@
 (*     Hnb, Hitab, Hncoll, Htypes, Hheld, Hridden, Hact0, Hlvl from        *)
 (*     MWF_real and fworld's conjuncts; Hmo, Hcl, Hc0, Hcit stay.          *)
 (* C15 (2026-12-06): slot_prot also protects, in EVERY slot, oPosY 164,    *)
-(* hitboxHeight 508 and hitboxDownOffset 520 (raw_o_ok excludes rawData[7] *)
-(* from the walked o / marioObj stores; the walks still pass), so          *)
+(* hitboxHeight 508 and hitboxDownOffset 520 (raw_mo_ok excludes rawData[7] *)
+(* from the walked marioObj stores; the walks still pass), so              *)
 (* mpi_coll_pole: a collided pole that is coll_pole_ok (a LOW pole) at the *)
 (* call still is after it.  Hc_cap / Hc_text are read against this         *)
 (* stronger Inv (checked in the generated bodies: interact_cap's one o    *)
@@ -91,7 +91,7 @@ From SM64.Proofs Require AudioBodies SaveFileBody.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve MWFReal.
 From SM64.Proofs Require Import WMotRWorld NoAActions.
 From SM64.Proofs.WMotRRequiresA Require Import RenderAnim.
-From SM64.Proofs.WMotRRequiresA Require CollWalk FfWorld ObjLoop ObjPhase PlatformWalk HoleX.
+From SM64.Proofs.WMotRRequiresA Require CollWalk FfWorld ObjLoop ObjPhase PlatformWalk HoleX MarioFoot.
 From SM64.Proofs Require RealFrameValue ActionValueFrame.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -170,7 +170,9 @@ Definition mpi_kept : list ident :=
    mario._gCurrLevelNum; OLP._gFreeObjectList; OLP._gObjectListArray; OLP._gObjectLists;
    OLP._gObjectCounter; OLP._gMarioObject]
   (* 2026-12-24: and every global the frame world reads (HoleX.safe_ids) *)
-  ++ HoleX.safe_ids.
+  ++ HoleX.safe_ids
+  (* 2026-12-26: and those Mario's footprint keeps (MarioFoot.MF) *)
+  ++ MarioFoot.mf_ids.
 
 (* the audio heap's globals (FfWorld.aud_w): kept by every handler but
    interact_cap (its music); the walks check them, and FP keeps the part KX *)
@@ -552,15 +554,16 @@ Definition s_marr (lv : expr) : bool :=
   | _ => false
   end.
 
-(* o->rawData.fu[idx] / marioObj->rawData.fu[idx] := rhs *)
-Definition raw_o_ok (idx : Z) : bool :=
+(* o->rawData.fu[idx] / marioObj->rawData.fu[idx] := rhs.  The one cell of a collided object a live
+   handler stores is oInteractStatus (rawData[43]) *)
+Definition raw_o_ok (idx : Z) : bool := Z.eqb idx 43.
+(* Mario's own object *)
+Definition raw_mo_ok (idx : Z) : bool :=
   let lo := 136 + 4 * idx in
   ((lo + 4 <=? 304) || (308 <=? lo)) && ((lo + 4 <=? 460) || (464 <=? lo)) && ((lo + 4 <=? 524) || (528 <=? lo))
   (* C15: oPosY [164,168) is kept too (a collided pole's base) *)
-  && ((lo + 4 <=? 164) || (168 <=? lo)).
-(* Mario's own slot may also be a collided one, so its interact-type cell is kept too *)
-Definition raw_mo_ok (idx : Z) : bool :=
-  raw_o_ok idx && ((136 + 4 * idx + 4 <=? 308) || (312 <=? 136 + 4 * idx)).
+  && ((lo + 4 <=? 164) || (168 <=? lo))
+  && ((lo + 4 <=? 308) || (312 <=? lo)).
 Definition s_raw (c : HC) (lv : expr) : bool :=
   match raw_shape lv with
   | Some (x, fu, ety, idx) =>
@@ -812,9 +815,11 @@ Section IF.
     \/ (460 <= d < 464) \/ (524 <= d < 528)
     (* C15: in every slot oPosY, hitboxHeight, hitboxDownOffset (a collided
        pole's coll_pole_ok cells: no handler writes them) *)
-    \/ (164 <= d < 168) \/ (508 <= d < 512) \/ (520 <= d < 524)
+    \/ (164 <= d < 168) \/ (504 <= d < 512) \/ (520 <= d < 524)
     (* 2026-12-24: every slot's header (gfx), and Mario's own oInteractStatus *)
-    \/ (0 <= d < 136) \/ (k = km /\ 308 <= d < 312) \/ (1 <= BX /\ k = km).
+    \/ (0 <= d < 136) \/ (k = km /\ 308 <= d < 312)
+    (* 2026-12-26: a collided object keeps all but its oInteractStatus *)
+    \/ (k <> km /\ (d < 308 \/ 312 <= d)) \/ (1 <= BX /\ k = km).
   Definition act_slot (k : Z) : Prop := k = km \/ coll_at k.
 
   Definition FP (b : block) (ofs : Z) : Prop :=
@@ -1680,7 +1685,7 @@ Section IF.
       intros j Hj. cbv [size_chunk] in Hj. right. left. split; [ reflexivity | ].
       exists k. split; [ right; exact Hk | ].
       unfold CollWalk.OW.OSZ, SLOT in *. split; [ lia | ].
-      unfold slot_prot. pose proof (coll_ne k Hk). intros [[_ X] | [[_ X] | [X | [X | [X | [X | [X | [X | [[X _] | [_ X]]]]]]]]]]; first [ lia | contradiction ]. }
+      unfold slot_prot. pose proof (coll_ne k Hk). intros [[_ X] | [[_ X] | [X | [X | [X | [X | [X | [X | [[X _] | [[_ X] | [_ X]]]]]]]]]]]; first [ lia | contradiction ]. }
     assert (L5 : Mem.load Mint32 m5 bm 164 = Mem.load Mint32 m3 bm 164).
     { apply (Mem.load_store_other _ _ _ _ _ _ As). left. exact bm_pb. }
     (* the 100-coin star: dead, the course is 23 *)
@@ -2020,15 +2025,14 @@ Section IF.
       destruct (P2 _ Hxv) as [E | (Hk & E)]; [ discriminate E | injection E as -> -> ].
       destruct (raw_k3 pb b k idx o m ety (proj1 Hk) Hidx Hin Hs) as (-> & Eo).
       rewrite Eo in As.
-      unfold raw_o_ok in Hr. repeat rewrite andb_true_iff in Hr. repeat rewrite orb_true_iff in Hr.
-      repeat rewrite Z.leb_le in Hr.
+      apply Z.eqb_eq in Hr.
       apply (q_store_pool X m ch k (136 + 4 * idx) v m' Hq (or_intror Hk)); [ lia | unfold SLOT; lia | | exact As ].
       pose proof (coll_ne k Hk). intros j Hj. unfold slot_prot. rewrite Hch in Hj. lia.
     - apply imem_in in Hx.
       destruct (P3 _ _ Hx Hxv) as [E | E]; [ discriminate E | injection E as -> -> ].
       destruct (raw_k3 pb b km idx o m ety Hkm Hidx Hin Hs) as (-> & Eo).
       rewrite Eo in As.
-      unfold raw_mo_ok, raw_o_ok in Hr. repeat rewrite andb_true_iff in Hr. repeat rewrite orb_true_iff in Hr.
+      unfold raw_mo_ok in Hr. repeat rewrite andb_true_iff in Hr. repeat rewrite orb_true_iff in Hr.
       repeat rewrite Z.leb_le in Hr.
       apply (q_store_pool X m ch km (136 + 4 * idx) v m' Hq (or_introl eq_refl)); [ lia | unfold SLOT; lia | | exact As ].
       intros j Hj. unfold slot_prot. rewrite Hch in Hj. lia.
@@ -2737,8 +2741,7 @@ Section IF.
     destruct (P2 _ Hxv) as [E | (Hk & E)]; [ discriminate E | injection E as -> -> ].
     destruct (raw_k3 pb b k idx o m ety (proj1 Hk) Hidx Hin Hs) as (-> & Eo).
     rewrite Eo in As.
-    unfold raw_o_ok in Hr. repeat rewrite andb_true_iff in Hr. repeat rewrite orb_true_iff in Hr.
-    repeat rewrite Z.leb_le in Hr.
+    apply Z.eqb_eq in Hr.
     apply (q_store_pool X m ch k (136 + 4 * idx) v m' Hq (or_intror Hk)); [ lia | unfold SLOT; lia | | exact As ].
     pose proof (coll_ne k Hk). intros j Hj. unfold slot_prot. rewrite Hch in Hj. lia.
   Qed.

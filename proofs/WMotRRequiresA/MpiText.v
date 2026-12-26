@@ -182,7 +182,7 @@ Section MT.
 
     Notation PX := (fun o : Z => km * 608 <= o < km * 608 + 608).
     Notation VS0 := (VS bm (c_action c) (c_state c) (c_timer c) (c_posy c) (c_vely c)).
-    Notation OUTc := (fun m1 => OUT lp bm m1 c).
+    Notation OUTc := (fun m1 => OUT lp bm m m1 c).
 
     Let Hkm : 0 <= km < 240 := proj1 HA.
     Let Hmo : Mem.load Mint32 m bm 136 = Some (slotv km) := proj1 (proj2 HA).

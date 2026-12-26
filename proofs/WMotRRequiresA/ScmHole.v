@@ -119,12 +119,12 @@ Section SH.
   Lemma holeP_W : forall m m', holeP m m' -> W0 m'.
   Proof. intros m m' ((A & _) & P). exact (conj A P). Qed.
   Lemma holeP_refl : forall m, W0 m -> holeP m m.
-  Proof. intros m (A & P). split; [| exact P]. split; [exact A |]. split; [reflexivity | split; auto]. Qed.
+  Proof. intros m (A & P). split; [| exact P]. split; [exact A |]. split; [reflexivity | split; [auto | split; [auto | apply MarioFoot.MF_refl]]]. Qed.
   Lemma holeP_trans : forall m1 m2 m3, holeP m1 m2 -> holeP m2 m3 -> holeP m1 m3.
   Proof.
-    intros m1 m2 m3 ((_ & K1 & R1 & F1) & _) ((A & K2 & R2 & F2) & P). split; [| exact P].
+    intros m1 m2 m3 ((_ & K1 & R1 & F1 & MK1) & _) ((A & K2 & R2 & F2 & MK2) & P). split; [| exact P].
     split; [exact A |]. split; [intros ch z Hz; rewrite (K2 ch z Hz); exact (K1 ch z Hz) |].
-    split; [intros c Hc; exact (R2 c (R1 c Hc)) | intros Hf; exact (F2 (F1 Hf))].
+    split; [intros c Hc; exact (R2 c (R1 c Hc)) | split; [intros Hf; exact (F2 (F1 Hf)) | exact (MarioFoot.MF_trans _ _ _ _ _ MK1 MK2)]].
   Qed.
 
   (* ---- pool_w across a hole of named globals (and m->invincTimer) ---- *)
@@ -133,7 +133,7 @@ Section SH.
     pool_w ge bm m'.
   Proof.
     intros ws Hws m m' (_ & _ & _ & _ & (_ & EX & _) & _) (PD & FS & AC) K. ffw_unpack EX.
-    unfold H.hole_ids_ok in Hws. apply andb_true_iff in Hws as [Hk K2]. apply andb_true_iff in Hk as [XGok K1].
+    unfold H.hole_ids_ok in Hws. apply andb_true_iff in Hws as [Hk _]. apply andb_true_iff in Hk as [Hk K2]. apply andb_true_iff in Hk as [XGok K1].
     apply negb_true_iff in K1.
     match type of W with Wff _ _ _ _ ?rl0 => set (rl := rl0) in * end.
     pose proof (HoleX.Wff_xgl lp ws XGok m gp rl W) as W1.
@@ -182,8 +182,8 @@ Section SH.
        exists gp', (forall b, gp b <> None -> gp' b <> None) /\ closed_by gp' m' /\ CC.syms_mapped ge gp') -> holeP m m'.
   Proof.
     intros XG XS m m' cb co (HW & HP) CB NB PM LD CLK.
-    destruct (hc_keep lp bm XG XS m m' cb co Hbm CB HP NB PM LD CLK HW) as (A & P & K & R & F).
-    split; [| exact P]. split; [exact A |]. split; [intros ch z _; exact (K ch z) | exact (conj R F)].
+    destruct (hc_keep lp bm XG XS m m' cb co Hbm CB HP NB PM LD CLK HW) as (A & P & K & R & F & MK).
+    split; [| exact P]. split; [exact A |]. split; [intros ch z _; exact (K ch z) | exact (conj R (conj F MK))].
   Qed.
 
   Lemma area_cam : forall m, W0 m -> exists bad o cb co, Mem.load Mint32 m bm FFW_AREA = Some (Vptr bad o)

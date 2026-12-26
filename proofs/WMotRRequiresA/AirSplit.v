@@ -33,6 +33,7 @@ From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMotRWorld
   NoAActions FrameCalls FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld.
+From SM64.Proofs.WMotRRequiresA Require Import (coercions) MarioFoot.
 Import ListNotations.
 
 Module AIR := mario_actions_airborne.
@@ -275,7 +276,7 @@ Section AirSplitS.
                   /\ fresh bm m)
         (fun m' vr => vr = Vint Int.zero \/ fresh bm m').
 
-  Lemma call_step : forall c0 v le m f rt cc optid t le' m' out (pre : mem -> Prop)
+  Lemma call_step : forall (c0 : MarioFoot.start) v le m f rt cc optid t le' m' out (pre : mem -> Prop)
       (post : mem -> val -> Prop),
     budget_ok c0 -> FSc c0 m -> le ! AIR._m = Some v -> marg_ok bm [v] -> pre m ->
     mem_id f airborne_callee_ids = true ->
@@ -302,13 +303,13 @@ Section AirSplitS.
     destruct Hok as (Hv & Hnt & HM).
     destruct (tabled_call_pres lp LO_air bm (NoA_real bm) MWF Hnoa Hleaves f _ m [v] _ _ _ Hev Hmem
                 (ex_intro _ b (conj Hs Hff0)) Hmarg (Hnoa m HM) HM Hv Hnt) as (Hv' & Hnt' & HM' & _).
-    destruct Hcells as (c1 & Hrc & Hmc).
+    destruct Hcells as (c1 & Hrc & Hmc & K0).
     pose proof (chain_keeps_budget wmotr_floor wmotr_gap_proved wmotr_pole wmotr_poles_proved
                   wmotr_cannon wmotr_cannons_proved c0 c1 Hb Hmc) as Hb1.
     destruct (Hrow _ (ex_intro _ b (conj Hs Hff0)) m _ _ _ c1 (conj Hv (conj Hnt HM)) Hw Hpre
-                (conj Hv' (conj Hnt' HM')) Hrc Hb1 Hev) as (Hw' & (c2 & Hrc2 & Hmc2) & Hpost).
+                (conj Hv' (conj Hnt' HM')) Hrc Hb1 Hev) as (K & Hw' & (c2 & Hrc2 & Hmc2) & Hpost).
     split; [| split; [reflexivity | eexists; split; [reflexivity | exact Hpost]]].
-    refine (conj (conj Hv' (conj Hnt' HM')) (conj Hw' (ex_intro _ c2 (conj Hrc2 _)))).
+    refine (conj (conj Hv' (conj Hnt' HM')) (conj Hw' (ex_intro _ c2 (conj Hrc2 (conj _ (MarioFoot.MF_trans _ _ _ _ _ K0 K)))))).
     exact (rt_trans _ _ _ _ _ Hmc Hmc2).
   Qed.
 
@@ -343,7 +344,7 @@ Section AirSplitS.
     exact (Int.same_if_eq _ _ (R (n, f) H)).
   Qed.
 
-  Lemma sw_part : forall c v le m t le' m' out,
+  Lemma sw_part : forall (c : MarioFoot.start) v le m t le' m' out,
     air_case_rows -> budget_ok c -> FSc c m -> fresh bm m -> le ! AIR._m = Some v -> marg_ok bm [v] ->
     exec_stmt function_entry2 ge empty_env le m
       (Ssequence (Sset AIR._t'46 (Efield (Ederef (Etempvar AIR._m tyMSp) tyMS) AIR._action tuint))
@@ -418,9 +419,10 @@ Section AirSplitS.
       (fun m' vr => vr = Vint Int.zero \/ fresh bm m').
   Proof.
     intros v Hpro Hcase Hmarg m t m' vr c Hok Hw Hfr Hok' Hc Hb Hev.
-    assert (HF0 : FSc c m) by exact (conj Hok (conj Hw (ex_intro _ c (conj Hc (rt_refl _ _ c))))).
-    enough (HF : FSc c m' /\ (vr = Vint Int.zero \/ fresh bm m'))
-      by (destruct HF as ((_ & Hw' & HC) & HP); exact (conj Hw' (conj HC HP))).
+    set (cs := MarioFoot.Build_start c m).
+    assert (HF0 : FSc cs m) by exact (FS_start lp bm MWF c m Hok Hw Hc).
+    enough (HF : FSc cs m' /\ (vr = Vint Int.zero \/ fresh bm m'))
+      by (destruct HF as (HF & HP); destruct (FS_out lp bm MWF c m m' HF) as (K & Hw' & HC); exact (conj K (conj Hw' (conj HC HP)))).
     inv Hev.
     match goal with Hfe : function_entry2 _ _ _ _ _ _ _ |- _ => inv Hfe end.
     match goal with Hav : alloc_variables _ _ _ _ _ _ |- _ =>
@@ -441,22 +443,22 @@ Section AirSplitS.
                 seg_okR lp bm MWF fd [v] (fun m => marg_ok bm [v] /\ fresh bm m) (fun m' _ => fresh bm m'))
       by (intros f Hf fd Hr; apply (Hpro f fd v); [destruct Hf as [Hf | Hf]; auto | exact Hr]).
     (* the body ends with fresh, or returns `cancel` = 0 *)
-    match goal with |- FSc c ?M /\ _ => match type of Hres with outcome_result_value ?O _ _ _ =>
-    enough (HB' : FSc c M /\ (fresh bm M \/ O = Out_return (Some (Vint Int.zero, tuint)))) end end.
+    match goal with |- FSc cs ?M /\ _ => match type of Hres with outcome_result_value ?O _ _ _ =>
+    enough (HB' : FSc cs M /\ (fresh bm M \/ O = Out_return (Some (Vint Int.zero, tuint)))) end end.
     { destruct HB' as (HF & [Hf | ->]); [exact (conj HF (or_intror Hf)) |].
       split; [exact HF | left]. destruct Hres as [_ Hc0]. cbn in Hc0. injection Hc0 as <-. reflexivity. }
     (* prologue 1: cancels; if it says cancel, return *)
     destruct (seq_inv _ _ _ _ _ _ _ _ _ _ HB) as [(t1 & le1 & mm1 & t2 & J1 & J2) | (t1 & J1 & Hout)].
     2: { destruct (seq_inv _ _ _ _ _ _ _ _ _ _ J1) as [(ta & lea & ma & tb & Ha & Hb') | (ta & Ha & Hout')].
-         - destruct (call_step c v le0 _ AIR._check_common_airborne_cancels _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
+         - destruct (call_step cs v le0 _ AIR._check_common_airborne_cancels _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
                        (conj Hmarg Hfr) eq_refl (Hpro1 _ (or_introl eq_refl)) Ha) as (HFa & _ & _ & _ & Hfa).
            destruct (noset_le _ _ _ _ _ _ _ _ _ Hb' eq_refl) as [_ ->]. exact (conj HFa (or_introl Hfa)).
-         - destruct (call_step c v le0 _ AIR._check_common_airborne_cancels _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
+         - destruct (call_step cs v le0 _ AIR._check_common_airborne_cancels _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
                        (conj Hmarg Hfr) eq_refl (Hpro1 _ (or_introl eq_refl)) Ha) as (_ & -> & _).
            congruence. }
     destruct (seq_inv _ _ _ _ _ _ _ _ _ _ J1) as [(ta & lea & ma & tb & Ha & Hb') | (ta & Ha & Hout')].
     2: { congruence. }
-    destruct (call_step c v le0 _ AIR._check_common_airborne_cancels _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
+    destruct (call_step cs v le0 _ AIR._check_common_airborne_cancels _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
                 (conj Hmarg Hfr) eq_refl (Hpro1 _ (or_introl eq_refl)) Ha) as (HFa & _ & vr1 & -> & Hfa).
     destruct (noset_le _ _ _ _ _ _ _ _ _ Hb' eq_refl) as [-> ->].
     assert (Hle1 : (set_opttemp (Some AIR._t'1) vr1 le0) ! AIR._m = Some v)
@@ -464,21 +466,21 @@ Section AirSplitS.
     clear HB J1 Ha Hb'.
     (* prologue 2: play_far_fall_sound *)
     destruct (seq_inv _ _ _ _ _ _ _ _ _ _ J2) as [(t3 & le3 & m3 & t4 & J3 & J4) | (t3 & J3 & Hout)].
-    2: { destruct (call_step c v _ _ AIR._play_far_fall_sound _ _ _ _ _ _ _ _ _ Hb HFa Hle1 Hmarg
+    2: { destruct (call_step cs v _ _ AIR._play_far_fall_sound _ _ _ _ _ _ _ _ _ Hb HFa Hle1 Hmarg
                      (conj Hmarg Hfa) eq_refl (Hpro1 _ (or_intror eq_refl)) J3) as (_ & -> & _). congruence. }
-    destruct (call_step c v _ _ AIR._play_far_fall_sound _ _ _ _ _ _ _ _ _ Hb HFa Hle1 Hmarg
+    destruct (call_step cs v _ _ AIR._play_far_fall_sound _ _ _ _ _ _ _ _ _ Hb HFa Hle1 Hmarg
                 (conj Hmarg Hfa) eq_refl (Hpro1 _ (or_intror eq_refl)) J3) as (HF3 & _ & vr3 & -> & Hf3).
     cbn [set_opttemp] in J4.
     clear J2 J3.
     (* the switch, then return *)
     destruct (seq_inv _ _ _ _ _ _ _ _ _ _ J4) as [(t5 & le5 & m5 & t6 & J5 & J6) | (t5 & J5 & Hout)].
-    - destruct (sw_part c v _ _ _ _ _ _ Hcase Hb HF3 Hf3 Hle1 Hmarg J5) as (HF5 & [Hf5 | (_ & Hc5)]).
+    - destruct (sw_part cs v _ _ _ _ _ _ Hcase Hb HF3 Hf3 Hle1 Hmarg J5) as (HF5 & [Hf5 | (_ & Hc5)]).
       + destruct (noset_le _ _ _ _ _ _ _ _ _ J6 eq_refl) as [_ ->]. exact (conj HF5 (or_introl Hf5)).
       + inv J6. split; [exact HF5 | right].
         match goal with He : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ =>
           apply eval_expr_Etempvar_val in He; rewrite Hc5 in He; injection He as <- end.
         reflexivity.
-    - destruct (sw_part c v _ _ _ _ _ _ Hcase Hb HF3 Hf3 Hle1 Hmarg J5) as (HF5 & [Hf5 | (-> & _)]);
+    - destruct (sw_part cs v _ _ _ _ _ _ Hcase Hb HF3 Hf3 Hle1 Hmarg J5) as (HF5 & [Hf5 | (-> & _)]);
         [exact (conj HF5 (or_introl Hf5)) | congruence].
   Qed.
 

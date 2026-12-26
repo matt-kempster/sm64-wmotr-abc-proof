@@ -35,6 +35,7 @@ From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMo
 From SM64.Proofs Require Import MarioModel.LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require Import FloorExec FfWorld AirSplit AutoSplit ProRows MovSplit.
 From SM64.Proofs Require Import Generic.ClosedMem.
+From SM64.Proofs.WMotRRequiresA Require Import (coercions) MarioFoot.
 Import ListNotations.
 
 Module STA := mario_actions_stationary.
@@ -217,15 +218,15 @@ Section StatSplitS.
   (* ---------------------------------------------------------------------- *)
   Lemma st1_FS : forall m m' x,
     (forall b o, x <> Vptr b o) -> Mem.store Mint32 m bm 8 x = Some m' ->
-    forall c0, FSc c0 m -> FSc c0 m' /\ (fresh bm m -> fresh bm m').
+    forall (c0 : MarioFoot.start), FSc c0 m -> FSc c0 m' /\ (fresh bm m -> fresh bm m').
   Proof.
-    intros m m' x Hx Hst c0 (Hok & Hw & c & Hc & Hmc).
+    intros m m' x Hx Hst c0 (Hok & Hw & c & Hc & Hmc & K0).
     destruct (st_facts bm m m' Mint32 8 x (or_introl eq_refl) eq_refl Hx Hst) as (L & N & P & C).
     pose proof (or_introl eq_refl : 8 = 8 \/ 8 = 192) as Hd.
     assert (HQ : Mem.load Mfloat32 m' bm QSD_OFF = Mem.load Mfloat32 m bm QSD_OFF
                  \/ Mem.load Mfloat32 m' bm QSD_OFF = Some (Vsingle Float32.zero))
       by (left; apply L; right; right; unfold QSD_OFF; lia).
-    pose proof Hw as (_ & _ & _ & _ & Hf & _).
+    pose proof Hw as (_ & _ & _ & _ & Hf & _ & _ & HL).
     split; [| exact (cl_fresh bm m m' 8 Hd L)].
     split; [| split].
     - destruct Hok as (Hv & Hnt & HM).
@@ -233,7 +234,11 @@ Section StatSplitS.
       split; [exact (cl_action_sat bm m m' 8 Hd L _ Hnt) |].
       exact (Hwin _ _ _ _ _ HM pf_window Hst).
     - exact (cl_fworld lp bm Hbm m m' 8 Hd L N P C HQ Hw).
-    - exists c. split; [exact (cl_cells lp bm m m' 8 Hd L c Hf Hc) | exact Hmc].
+    - exists c. split; [exact (cl_cells lp bm m m' 8 Hd L c Hf Hc) |]. split; [exact Hmc |].
+      apply (MarioFoot.MF_trans _ _ _ _ _ K0), (MarioFoot.mf_bm ge bm Hbm m m' Hf HL).
+      + rewrite N. apply Ple_refl.
+      + intros ch b z Nb. apply L. left. exact Nb.
+      + intros o Ho. apply L. right. unfold MARIOOBJ_OFF, USED_OFF in Ho. cbn [size_chunk]. lia.
   Qed.
 
   Section GRP.
@@ -263,7 +268,7 @@ Section StatSplitS.
                  (conj Hv (conj Ha (conj Hf (conj (ex_intro _ i (conj Li E)) Hq)))) Hok' Hc Hb Hev).
     Qed.
 
-    Lemma call_step_grp : forall c0 v le m f rt cc optid t le' m' out (pre : mem -> Prop)
+    Lemma call_step_grp : forall (c0 : MarioFoot.start) v le m f rt cc optid t le' m' out (pre : mem -> Prop)
         (post : mem -> val -> Prop),
       budget_ok c0 -> FSc c0 m -> le ! MOV._m = Some v -> marg_ok bm [v] -> pre m ->
       mem_id f ids = true ->
@@ -290,17 +295,17 @@ Section StatSplitS.
       destruct Hok as (Hv & Hnt & HM).
       destruct (Hcp f Hmem _ m [v] _ _ _ Hev (ex_intro _ b (conj Hs Hff0)) Hmarg (Hnoa m HM) HM Hv Hnt)
         as (Hv' & Hnt' & HM' & _).
-      destruct Hcells as (c1 & Hrc & Hmc).
+      destruct Hcells as (c1 & Hrc & Hmc & K0).
       pose proof (chain_keeps_budget wmotr_floor wmotr_gap_proved wmotr_pole wmotr_poles_proved
                     wmotr_cannon wmotr_cannons_proved c0 c1 Hb Hmc) as Hb1.
       destruct (Hrow _ (ex_intro _ b (conj Hs Hff0)) m _ _ _ c1 (conj Hv (conj Hnt HM)) Hw Hpre
-                  (conj Hv' (conj Hnt' HM')) Hrc Hb1 Hev) as (Hw' & (c2 & Hrc2 & Hmc2) & Hpost).
+                  (conj Hv' (conj Hnt' HM')) Hrc Hb1 Hev) as (K & Hw' & (c2 & Hrc2 & Hmc2) & Hpost).
       split; [| split; [reflexivity | eexists; split; [reflexivity | exact Hpost]]].
-      refine (conj (conj Hv' (conj Hnt' HM')) (conj Hw' (ex_intro _ c2 (conj Hrc2 _)))).
+      refine (conj (conj Hv' (conj Hnt' HM')) (conj Hw' (ex_intro _ c2 (conj Hrc2 (conj _ (MarioFoot.MF_trans _ _ _ _ _ K0 K)))))).
       exact (rt_trans _ _ _ _ _ Hmc Hmc2).
     Qed.
 
-    Lemma sw_part : forall c v le m t le' m' out,
+    Lemma sw_part : forall (c : MarioFoot.start) v le m t le' m' out,
       budget_ok c -> FSc c m -> fresh bm m -> qs_done qs m -> le ! MOV._m = Some v -> marg_ok bm [v] ->
       exec_stmt function_entry2 ge empty_env le m
         (Ssequence (Sset tsw (Efield (Ederef (Etempvar MOV._m tyMSp) (Tstruct mario._MarioState noattr))
@@ -412,10 +417,10 @@ Section StatSplitS.
     Qed.
 
     (* the result a return point owes *)
-    Definition done (c : cells) (m : mem) (out : outcome) : Prop :=
+    Definition done (c : MarioFoot.start) (m : mem) (out : outcome) : Prop :=
       FSc c m /\ (fresh bm m \/ out = Out_return (Some (Vint Int.zero, tint))).
 
-    Lemma tail_run : forall c v le m t le' m' out,
+    Lemma tail_run : forall (c : MarioFoot.start) v le m t le' m' out,
       budget_ok c -> FSc c m -> fresh bm m -> qs_done qs m -> le ! MOV._m = Some v -> marg_ok bm [v] ->
       exec_stmt function_entry2 ge empty_env le m (tail_stmt tsw ls epi) t le' m' out -> done c m' out.
     Proof.
@@ -442,7 +447,7 @@ Section StatSplitS.
         reflexivity.
     Qed.
 
-    Lemma qs_tail_run : forall (b : bool) c v le m t le' m' out, b = qs ->
+    Lemma qs_tail_run : forall (b : bool) (c : MarioFoot.start) v le m t le' m' out, b = qs ->
       budget_ok c -> FSc c m -> fresh bm m -> le ! MOV._m = Some v -> marg_ok bm [v] ->
       exec_stmt function_entry2 ge empty_env le m
         (if b then Ssequence qs_stmt (tail_stmt tsw ls epi) else tail_stmt tsw ls epi) t le' m' out ->
@@ -471,16 +476,17 @@ Section StatSplitS.
         (fun m' vr => vr = Vint Int.zero \/ fresh bm m').
     Proof.
       intros v Hmarg m t m' vr c Hok Hw (Hlb & Hfr) Hok' Hc Hb Hev.
-      assert (HF0 : FSc c m) by exact (conj Hok (conj Hw (ex_intro _ c (conj Hc (rt_refl _ _ c))))).
-      enough (HF : FSc c m' /\ (vr = Vint Int.zero \/ fresh bm m'))
-        by (destruct HF as ((_ & Hw' & HC) & HP); exact (conj Hw' (conj HC HP))).
+      set (cs := MarioFoot.Build_start c m).
+    assert (HF0 : FSc cs m) by exact (FS_start lp bm MWF c m Hok Hw Hc).
+      enough (HF : FSc cs m' /\ (vr = Vint Int.zero \/ fresh bm m'))
+        by (destruct HF as (HF & HP); destruct (FS_out lp bm MWF c m m' HF) as (K & Hw' & HC); exact (conj K (conj Hw' (conj HC HP)))).
       destruct (fc_entry_r ge m F [v] t m' vr (g_vars _ _ _ _ _ _ _ GF) Hev)
         as (le0 & lef & t' & out & Hbind & HB & mr & Hres).
       assert (Hle0 : le0 ! MOV._m = Some v).
       { rewrite (g_params _ _ _ _ _ _ _ GF) in Hbind.
         cbn [bind_parameter_temps] in Hbind. injection Hbind as <-. apply PTree.gss. }
       clear Hbind Hev. rewrite (g_ret _ _ _ _ _ _ _ GF) in Hres. rewrite (g_body _ _ _ _ _ _ _ GF) in HB.
-      enough (HD : done c m' out).
+      enough (HD : done cs m' out).
       { destruct HD as (HF & [Hf | ->]); [exact (conj HF (or_intror Hf)) |].
         split; [exact HF | left]. destruct Hres as [_ Hc0]. cbn in Hc0. injection Hc0 as <-. reflexivity. }
       clear Hres.
@@ -489,18 +495,18 @@ Section StatSplitS.
       destruct (seq_inv _ _ _ _ _ _ _ _ _ _ HB) as [(t1 & le1 & mm1 & t2 & J1 & J2) | (t1 & J1 & Hout)];
         unfold chk_stmt in J1.
       2: { destruct (seq_inv _ _ _ _ _ _ _ _ _ _ J1) as [(ta & lea & ma & tb & Ha & Hb') | (ta & Ha & Hout')].
-           - destruct (call_step_grp c v le0 _ chk _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
+           - destruct (call_step_grp cs v le0 _ chk _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
                          (conj Hmarg (conj Hlb Hfr)) Hmc Hpro1 Ha) as (HFa & _ & _ & _ & Hfa).
              destruct (noset_le _ _ _ _ _ _ _ _ _ Hb' eq_refl) as [_ ->]. exact (conj HFa (or_introl Hfa)).
-           - destruct (call_step_grp c v le0 _ chk _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
+           - destruct (call_step_grp cs v le0 _ chk _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
                          (conj Hmarg (conj Hlb Hfr)) Hmc Hpro1 Ha) as (_ & -> & _).
              congruence. }
       destruct (seq_inv _ _ _ _ _ _ _ _ _ _ J1) as [(ta & lea & ma & tb & Ha & Hb') | (ta & Ha & Hout')].
       2: { congruence. }
-      destruct (call_step_grp c v le0 _ chk _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
+      destruct (call_step_grp cs v le0 _ chk _ _ _ _ _ _ _ _ _ Hb HF0 Hle0 Hmarg
                   (conj Hmarg (conj Hlb Hfr)) Hmc Hpro1 Ha) as (HFa & _ & vr1 & -> & Hfa).
       destruct (noset_le _ _ _ _ _ _ _ _ _ Hb' eq_refl) as [-> ->].
-      refine (qs_tail_run qs c v _ _ _ _ _ _ eq_refl Hb HFa Hfa _ Hmarg J2).
+      refine (qs_tail_run qs cs v _ _ _ _ _ _ eq_refl Hb HFa Hfa _ Hmarg J2).
       cbn [set_opttemp]. rewrite PTree.gso by (apply Pos.eqb_neq; vm_compute; reflexivity). exact Hle0.
     Qed.
 
@@ -548,7 +554,7 @@ Section StatSplitS.
     pose proof Hw as (_ & HW & _).
     unfold CUT.f_check_for_instant_quicksand in H. cbn [fn_body] in H.
     enough (E : m' = m).
-    { rewrite E. split; [exact Hw |]. split; [exists c; split; [exact Hc | apply rt_refl] |]. exact Hfr. }
+    { rewrite E. split; [apply MarioFoot.MF_refl | split; [exact Hw |]]. split; [exists c; split; [exact Hc | apply rt_refl] |]. exact Hfr. }
     clear Hok' Hev Hbind.
     (* t'2 := (type == 35 && ..) is 0 *)
     match type of H with exec_stmt _ _ _ _ _ (Ssequence (Ssequence (Ssequence ?p1 _) _) _) _ _ _ _ =>

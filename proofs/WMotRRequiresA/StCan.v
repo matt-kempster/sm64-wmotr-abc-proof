@@ -121,8 +121,8 @@ Proof.
   { intros f0 [<- | [<- | []]]; cbn [fact_nlt nlt]; repeat split; unfold Plt, NBF, RM; reflexivity. }
   destruct (kb_rowT lp H12 bm Hbm n OBJ.f_check_common_object_cancels _ (incl_refl _) ocnpcx true ocn_start False
               (mv_kfinal lp H12 Hdma Hsq Hsqf None mergeS n _ ocnpcx true NX ocn_no_help (ocn_walk_in n f Hin) Hg Hnl)
-              (or_introl Hsb) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev) as ((W & C) & [X | F] & _).
+              (or_introl Hsb) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev) as ((K & W & C) & [X | F] & _).
   - discriminate X.
-  - exact (conj W (conj C F)).
+  - exact (conj K (conj W (conj C F))).
 Qed.
 End CAN.

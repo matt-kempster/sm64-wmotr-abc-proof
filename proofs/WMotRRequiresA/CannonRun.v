@@ -217,7 +217,9 @@ Proof.
   split.
   - intros r0 o ch Hin0.
     assert (XR : e_blk E' r0 = e_blk E r0 /\ e_base E' r0 = e_base E r0).
-    { destruct Hin0 as [E0 | [E0 | [E0 | [E0 | [E0 | []]]]]]; injection E0 as <- <- <-;
+    { unfold cannon_cells in Hin0. apply in_app_or in Hin0 as [Hin0 | Hin0];
+        [| apply in_map_iff in Hin0 as (x & E0 & _); injection E0 as <- _ _; exact (conj BU BaU)].
+      destruct Hin0 as [E0 | [E0 | [E0 | [E0 | [E0 | []]]]]]; injection E0 as <- <- <-;
         first [exact (conj BM BaM) | exact (conj BU BaU)]. }
     destruct XR as (XB1 & XB2).
     pose proof (cannon_keep_sound G NBP (R0P G) gtabP (kvC acn yc G) m0 uf gp GPO RM RU E' m' gs MM KP

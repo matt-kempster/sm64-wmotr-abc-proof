@@ -302,10 +302,10 @@ Section MC.
   Qed.
 
   (* a call that changes only cap_ids' globals and keeps AudioInv *)
-  Lemma aud_step : forall m m' c, OUT lp bm m c -> CLK lp bm m m' ->
-    BodyFrame.Q2 (CapAudio.ak lp CapAudio.cap_ids) m m' -> AudioInv.AudioInv ge m' -> OUT lp bm m' c.
+  Lemma aud_step : forall m00 m m' c, OUT lp bm m00 m c -> CLK lp bm m m' ->
+    BodyFrame.Q2 (CapAudio.ak lp CapAudio.cap_ids) m m' -> AudioInv.AudioInv ge m' -> OUT lp bm m00 m' c.
   Proof.
-    intros m m' c (FW & (CS & SK) & HF & c' & Hc & HM) HK HQ AI1.
+    intros m00 m m' c (K0 & FW & (CS & SK) & HF & c' & Hc & HM) HK HQ AI1.
     destruct (at_ lp bm pb Hpb m FW CS) as (km & (Hkm & Hmo & Hcl)).
     assert (NG : forall id b, Genv.find_symbol ge id = Some b -> CensusV2.mem_id id CapAudio.cap_ids = false ->
               ~ LsContract.gblk ge CapAudio.cap_ids b).
@@ -347,6 +347,15 @@ Section MC.
     { assert (XN : existsb (Pos.eqb camera._sObjectCutscene) CapAudio.cap_ids = false) by (vm_compute; reflexivity).
       eapply HoleX.hx_cut_nw with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := pb)
         (oo0 := Ptrofs.repr (km * 608)) (ow := 56) (wl := 0); eassumption. }
+    split.
+    { apply (MarioFoot.MF_trans _ _ _ _ _ K0).
+      eapply HoleX.hx_MF with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := pb)
+        (oo0 := Ptrofs.repr (km * 608)) (ow := 56) (wl := 0);
+        lazymatch goal with
+        | |- MarioFoot.mf_free _ = true => vm_compute; reflexivity
+        | |- _ \/ _ => left; vm_compute; reflexivity
+        | _ => eassumption
+        end. }
     split.
     { eapply HoleX.hx_fworld with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := pb)
         (oo0 := Ptrofs.repr (km * 608)) (ow := 56) (wl := 0); eassumption. }
@@ -434,7 +443,7 @@ Section MC.
       split; [exact T | exact (vs_kv bm pb _ _ _ _ _ _ _ (KNP _ _ K) B)]. }
     assert (J12 : forall le m1, J1 le m1 -> J2 le m1) by (intros le m1 (A & B); split; [exact A | left; exact B]).
     (* the finish *)
-    assert (FIN : forall le m1, J2 le m1 -> OUT lp bm m1 c).
+    assert (FIN : forall le m1, J2 le m1 -> OUT lp bm m m1 c).
     { intros le m1 ((P & I1 & K) & [B | (T & (W1 & W2 & W3 & W4 & W5))]); pose proof (ck_clk _ _ _ K) as HK.
       - exact (fin_kv lp bm pb Hbm Hpb PX km m m1 c HA FW HIn HF Hc I1 HK (fun o H => H) B).
       - refine (fin_other lp bm pb Hbm Hpb km m m1 c (Int.repr 4925) Int.zero Int.zero (c_vely c)
@@ -458,7 +467,7 @@ Section MC.
     pose proof (fun le1 m1 H => FIN le1 m1 (J12 le1 m1 H)) as FIN1.
     cbv [INT.f_interact_cap fn_body] in Hx.
     assert (OK : forall le1 m1 t1 le2 m2 out2, J1 le1 m1 -> le1 ! INT._o = Some (Vptr pb (Ptrofs.repr (k * 608))) ->
-              xs le1 m1 cp_in t1 le2 m2 out2 -> OUT lp bm m2 c).
+              xs le1 m1 cp_in t1 le2 m2 out2 -> OUT lp bm m m2 c).
     { clear Hx J0 K0 Lm Lo le0 le' out Hev t vr m'.
       intros le1 m1 t1 le2 m2 out2 JJ Lo Hx. cbv [cp_in INT.f_interact_cap fn_body] in Hx.
       (* m->interactObj = o *)
@@ -523,7 +532,7 @@ Section MC.
       assert (MU : forall t9 le9 m9 out9, xs leB mB
                 (Sifthenelse (Ebinop One (Etempvar INT._capMusic tushort) (Econst_int (Int.repr 0) tint) tint)
                    (Scall None (Evar INT._play_cap_music (Tfunction (tushort :: nil) tvoid cc_default))
-                      (Etempvar INT._capMusic tushort :: nil)) Sskip) t9 le9 m9 out9 -> OUT lp bm m9 c).
+                      (Etempvar INT._capMusic tushort :: nil)) Sskip) t9 le9 m9 out9 -> OUT lp bm m m9 c).
       { intros t9 le9 m9 out9 H. apply if_inv in H as (vv & b & _ & _ & H). destruct b.
         2: { apply skip_inv in H as (-> & _). exact O7. }
         apply call_inv in H as (tya & tyr & cco & vf & vargs & fd & vres & Hcf & Evf & Eal & Hff & _ & Hcall & _ & _).
@@ -537,11 +546,11 @@ Section MC.
         assert (HK : CLK lp bm mB m9)
           by (refine (clk_call lp bm pb Hpb _ _ _ _ _ _ Hcall _); intros v [<- | []]; exact I).
         assert (AI0 : AudioInv.AudioInv ge mB)
-          by (apply AudioInv.aud_w_eq; exact (lvl_w_aud ge mB (w_lvl lp bm mB (proj1 O7)))).
+          by (apply AudioInv.aud_w_eq; exact (lvl_w_aud ge mB (w_lvl lp bm mB (proj1 (proj2 O7))))).
         assert (Hfp : Genv.find_funct_ptr ge bf = Some fd)
           by (rewrite <- Genv.find_funct_find_funct_ptr; exact Hff).
         destruct (ai_play_cap_music bf fd Hsf Hfp _ _ _ _ _ Hcall AI0) as (HQ2 & AI1).
-        exact (aud_step mB m9 c O7 HK HQ2 AI1). }
+        exact (aud_step m mB m9 c O7 HK HQ2 AI1). }
       apply seq_inv in Hx as [(t9 & le9 & m9 & t10 & H & Hr) | (H & _)]; [| exact (MU _ _ _ _ H)].
       apply ret_inv in Hr as (-> & _). exact (MU _ _ _ _ H). }
     (* the head: the flag, and the test *)
@@ -552,7 +561,7 @@ Section MC.
     match type of J0 with J1 ?l ?mm => rename l into leH; rename mm into mH end.
     assert (IFS : forall t9 le9 m9 out9, xs leH mH (match fn_body INT.f_interact_cap with
               | Ssequence _ (Ssequence _ (Ssequence _ (Ssequence a _))) => a | _ => Sskip end) t9 le9 m9 out9 ->
-              OUT lp bm m9 c).
+              OUT lp bm m m9 c).
     { intros t9 le9 m9 out9 H. cbv [INT.f_interact_cap fn_body] in H.
       peelo S1 J0 Lo LoK H FIN1.
       apply if_inv in H as (vv & b & _ & _ & H). destruct b.

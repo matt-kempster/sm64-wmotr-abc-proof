@@ -677,6 +677,7 @@ proofs/WMotRRequiresA/MvClass.v
 proofs/WMotRRequiresA/MvXc.v
 proofs/WMotRRequiresA/MvFoot.v
 proofs/WMotRRequiresA/MvAlign.v
+proofs/WMotRRequiresA/MarioFoot.v
 proofs/WMotRRequiresA/MvKeep.v
 proofs/WMotRRequiresA/MvRun.v
 proofs/WMotRRequiresA/MvSk.v

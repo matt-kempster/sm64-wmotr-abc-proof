@@ -474,7 +474,7 @@ Theorem umi_row : forall fd v, resolves lp mario._update_mario_inputs fd ->
   forall m t m' vr c, mem_ok_lp bm MWF m -> fworld lp bm m ->
     pre_of lp bm mario._update_mario_inputs v m -> mem_ok_lp bm MWF m' ->
     read_cells bm m c -> budget_ok c -> eval_funcall function_entry2 ge m fd [v] t m' vr ->
-    (fworld lp bm m' /\ (exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c')
+    (MarioFoot.MF ge bm m m' /\ fworld lp bm m' /\ (exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c')
      /\ post_of bm mario._update_mario_inputs m' vr)
     /\ (coll_slots bm m -> mpi_in bm m').
 Proof.
@@ -640,6 +640,15 @@ Proof.
   2: { intros HCS. split; [exact (ux_slots lp bm Hbm m m' d Hgn F LD HCS) |].
        intros y9 fh9 L1 L2. change OFS_POSY with 64 in L1. change OFS_FLOORH with 112 in L2.
        rewrite Ly' in L1. rewrite Lh' in L2. injection L1 as <-. injection L2 as <-. exact SLK. }
+  split.
+  { (* the stores: the statics, level_trigger_warp's globals and Mario's state *)
+    apply (MarioFoot.mf_hole ge bm Hbm m m' _ _ (XIDS ++ UG) Hf HL NB (ff_Lo _ _ _ _ F)).
+    - vm_compute. reflexivity.
+    - left. vm_compute. reflexivity.
+    - intros ch b z V N Nb _. apply (LD ch b z V); [| intros E; exfalso; exact (Nb E)].
+      intros [(id & I & S) | (id & I & S)]; [exact (N id (in_or_app _ _ _ (or_introl I)) S) | exact (N id (in_or_app _ _ _ (or_intror I)) S)].
+    - apply KMm. vm_compute. reflexivity.
+    - apply MarioFoot.us_keep. intros o [-> | [-> | ->]]; apply KMm; vm_compute; reflexivity. }
   split; [exact (ux_fworld lp bm Hbm m m' d Hgn F FD NB PM LD CLK FLn SLn CLn INn HAU HWW HCT Hw) |].
   split.
   - (* the height cells: S_refresh, or S_oob *)

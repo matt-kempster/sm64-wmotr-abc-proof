@@ -174,7 +174,7 @@ Theorem ahw_row : forall m t m' vres c0,
   read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 2215)) -> fresh bm m ->
   eval_funcall function_entry2 G m (Internal AIR.f_act_air_hit_wall) [Vptr bm Ptrofs.zero] t m' vres ->
-  (fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+  (MarioFoot.MF (globalenv lp) bm m m' /\ fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
   /\ (vres = Vint Int.zero \/ fresh bm m')
   /\ (pos_box bm m -> pos_box bm m').
 Proof.
@@ -454,8 +454,8 @@ Proof.
       rewrite EM1, EM2 in H; exact (xboxo_box _ _ _ EB H). }
   assert (FIN : floor_nn bm m' -> vres = Vint Int.zero \/ fresh bm m')
     by (intros NN1; change (e_blk E RM) with bm in RT; exact (fresh_ret_ns bm m m' vres _ Hact eq_refl Hfr RT (CM WL_OFF Mint16signed ltac:(mem_tac)) (CM 2 Mint16unsigned ltac:(mem_tac)) NN1)).
-  enough (FWN : (fworld lp bm m' /\ floor_nn bm m') /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
-    by (destruct FWN as ((FW1 & NN1) & C2); exact (conj (conj FW1 C2) (conj (FIN NN1) PBX))).
+  enough (FWN : (MarioFoot.MF G bm m m' /\ fworld lp bm m' /\ floor_nn bm m') /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+    by (destruct FWN as ((MK & FW1 & NN1) & C2); exact (conj (conj MK (conj FW1 C2)) (conj (FIN NN1) PBX))).
   split; [| exists c2; exact (conj RC2 MV)].
   assert (CO : forall o ch, In (RO, o, ch) (fk_same RM RO RLD) ->
              Mem.load ch m' bo (Ptrofs.unsigned oo + o) = Mem.load ch m bo (Ptrofs.unsigned oo + o)).
@@ -479,6 +479,13 @@ Proof.
       [(-> & _) | [(-> & ->) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | [(-> & _) | (-> & _)]]]]]]]]]]]]]]]];
       unfold E; cbn [Eff e_blk e_base]; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA];
       first [left; congruence | right; rewrite ZO; lia]. }
+  (* what MarioFoot.MF names *)
+  split; [apply (MarioFoot.mf_off G bm Hbm m m' _ (conj Hgn (conj (ex_intro _ _ FWF) FD)) FWF LV NBm OFF OBJ);
+    [ destruct KA as (a & La' & _ & Nu); exact (MarioFoot.us_act bm m m' a La' Nu)
+      | exact (CM 136 Mint32 ltac:(mem_tac))
+      | exact (CO NUMCOLL_OFF Mint16signed ltac:(mem_tac))
+      | apply MarioFoot.coll4; apply CO; mem_tac
+      | exact (CO 504 Mfloat32 ltac:(mem_tac)) ] |].
   (* the region list, through E' *)
   assert (RL' : map (den G m E') (wargs (R0F G)) = RL0).
   { rewrite <- RL. eapply map_den_ext; [| exact X].
@@ -679,8 +686,8 @@ Proof.
   pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_air lp H12) dm_ahw Hr) as ->.
   intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
   destruct Hok as (Vm & _).
-  destruct (ahw_row m t m' vr c Vm Hw Hc Hb Hact Hfr Hev) as ((Hw' & HC) & HP & _).
-  exact (conj Hw' (conj HC HP)).
+  destruct (ahw_row m t m' vr c Vm Hw Hc Hb Hact Hfr Hev) as ((K & Hw' & HC) & HP & _).
+  exact (conj K (conj Hw' (conj HC HP))).
 Qed.
 
 End AHWROW.

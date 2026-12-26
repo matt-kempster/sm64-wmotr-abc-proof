@@ -18,6 +18,7 @@ From SM64.Generated Require mario level_update object_list_processor area game_i
 From SM64.Proofs Require Import AGates SymbolicLinking RealFrameValue RealFrameLinked ActionValueFrame.
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRWorld NoAActions FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorExec FfWorld CollSlots.
+From SM64.Proofs.WMotRRequiresA Require MarioFoot.
 From SM64.Proofs.WMotRRequiresA Require AnimWorld AnimKeep HoleX InteractFoot CollWalk.
 From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 Import ListNotations.
@@ -536,6 +537,64 @@ Section MK.
       - intros ch z H. apply LXm. intros j Hj. specialize (H j Hj). unfold IF.bm_prot in *. lia.
       - apply LXo; [exact Hkm | unfold POLEPOS_OFF, RAW_OFF; lia | unfold POLEPOS_OFF, RAW_OFF; cbn; lia |].
         intros j Hj. unfold IF.slot_prot. lia.
+    Qed.
+
+    (* Mario's footprint: a slot he collides may change its oInteractStatus, no other cell of another object moves *)
+    Lemma mk_MF : used_slot bm m' -> MarioFoot.MF ge bm m m'.
+    Proof.
+      intros US. pose proof FW as (_ & _ & _ & _ & Hf & _ & _ & HL).
+      pose proof (us km Hkm) as Uk. pose proof HI as (U & _).
+      assert (Nbp : bm <> pb) by exact (IF.bm_pb lp bm pb Hbm Hpb).
+      assert (KP : forall k d ch, 0 <= d -> d + size_chunk ch <= 608 ->
+                (forall i, d <= i < d + size_chunk ch -> prot k i) -> MarioFoot.same m m' ch pb (k * 608 + d)).
+      { intros k d ch D1 D2 P. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sv _ _ Hpb)). intros i Hi.
+        replace i with (k * 608 + (i - k * 608)) by lia.
+        apply (IF.nfp_slot lp bm pb km m aud_ls_ids BX Hbm Hpb Hkm Hgn); [change IF.SLOT with 608; lia | apply P; lia]. }
+      assert (GL : forall id b ch z, In id IF.mpi_kept -> Genv.find_symbol ge id = Some b -> b <> bm -> b <> pb ->
+                MarioFoot.same m m' ch b z).
+      { intros id b ch z I S N1 N2. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sv _ _ S)). intros i _.
+        exact (IF.nfp_kept lp bm pb km m aud_ls_ids BX Hgn id b i I S N1 N2). }
+      assert (OBJ : MarioFoot.same m m' Mint32 bm MARIOOBJ_OFF).
+      { apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sv _ _ Hbm)). intros i Hi.
+        apply (IF.nfp_bm lp bm pb km m aud_ls_ids BX Hbm Hpb Hkm Hgn). unfold IF.bm_prot, MARIOOBJ_OFF in *. cbn [size_chunk] in Hi. lia. }
+      apply (MarioFoot.mf_dyn ge bm m m' pb oo0 Hf HL (Mem.unchanged_on_nextblock _ _ _ U) Hmo).
+      - intros ch b z V G. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U V). intros i _.
+        assert (NS : forall id, Genv.find_symbol ge id <> Some b)
+          by (intros id S; pose proof (Genv.genv_symb_range _ _ S); unfold Plt, Ple in *; lia).
+        intros [(E & _) | [(E & _) | [(id & S & _) | N]]].
+        + rewrite E in NS. exact (NS _ Hbm).
+        + rewrite E in NS. exact (NS _ Hpb).
+        + exact (NS _ S).
+        + exact (N V).
+      - intros id b ch z I S. apply (GL id b ch z); [exact (in_or_app _ _ _ (or_intror (in_or_app _ _ _ (or_intror I)))) | exact S | |];
+          intros ->; revert I; [rewrite (Genv.genv_vars_inj _ _ _ S Hbm) | rewrite (Genv.genv_vars_inj _ _ _ S Hpb)];
+          apply MarioFoot.mf_not_in; vm_compute; reflexivity.
+      - intros b S. left. apply (GL camera._sObjectCutscene b).
+        + apply in_or_app. right. apply in_or_app. left.
+          assert (T : existsb (Pos.eqb camera._sObjectCutscene) HoleX.safe_ids = true) by (vm_compute; reflexivity).
+          apply existsb_exists in T as (x & Hx & E). apply Pos.eqb_eq in E. subst x. exact Hx.
+        + exact S.
+        + intros ->. pose proof (Genv.genv_vars_inj _ _ _ S Hbm) as X. vm_compute in X. discriminate X.
+        + intros ->. pose proof (Genv.genv_vars_inj _ _ _ S Hpb) as X. vm_compute in X. discriminate X.
+      - exact OBJ.
+      - rewrite Uk. apply KP; unfold NUMCOLL_OFF; cbn [size_chunk]; [lia | lia |]. intros i Hi. unfold IF.slot_prot. lia.
+      - intros i Hi. rewrite Uk, <- Z.add_assoc. apply KP; unfold COLL_OFF; cbn [size_chunk]; [lia | lia |].
+        intros j Hj. unfold IF.slot_prot. lia.
+      - rewrite Uk. apply KP; cbn [size_chunk]; [lia | lia |]. intros i Hi. unfold IF.slot_prot. lia.
+      - intros _. exact US.
+      - intros _ k d ch Rk N I. pose proof (MarioFoot.mf_cells_in _ _ I) as (D1 & D2).
+        assert (Nk : k <> km) by (unfold MarioFoot.apart_mo in N; rewrite Uk in N; lia).
+        assert (D3 : d + size_chunk ch <= 308 \/ 312 <= d).
+        { clear - I. unfold MarioFoot.mf_cells in I. cbn [In] in I.
+          repeat (destruct I as [I | I]; [injection I as <- <-; unfold O_POSY; cbn; lia |]). destruct I. }
+        apply KP; [exact D1 | exact D2 |]. intros i Hi. unfold IF.slot_prot.
+        do 9 right. left. split; [exact Nk | lia].
+      - intros _ k Rk N. assert (Nk : k <> km) by (unfold MarioFoot.apart_mo in N; rewrite Uk in N; lia).
+        destruct (Classical_Prop.classic (IF.coll_at pb km m k)) as [(_ & n & i & Ln & Hi & Hi4 & Li) | NC].
+        + right. left. exists n, i. rewrite Uk. unfold NUMCOLL_OFF, COLL_OFF. change IF.SLOT with 608 in *. auto.
+        + left. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sv _ _ Hpb)). intros i Hi.
+          replace i with (k * 608 + (i - k * 608)) by lia. unfold MarioFoot.MF_IST in Hi. cbn [size_chunk] in Hi.
+          apply (IF.nfp_other lp bm pb km m aud_ls_ids BX Hbm Hpb Hkm Hgn); [change IF.SLOT with 608; lia | exact Nk | exact NC].
     Qed.
   End STEP.
 End MK.

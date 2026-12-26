@@ -327,6 +327,8 @@ Hypothesis Hb0 : budget_ok c0.
 
 (* Mario's object *)
 Variable vo : val.
+(* the memory at the case's entry *)
+Variable m00 : mem.
 
 Definition Tm (v : val) (kn : kl) (le : temp_env) : Prop :=
   le ! mario._m = Some v /\ forall x k, In (x, k) kn -> le ! x = Some (kvv vo k).
@@ -335,7 +337,7 @@ Definition Cl (le : temp_env) (m : mem) : Prop :=
 Definition St (a : Z) (m : mem) : Prop :=
   fworld lp bm m /\ Mem.load Mint32 m bm 12 = Some (Vint (Int.repr a)) /\ fresh bm m /\ PX m
   /\ Mem.load Mint32 m bm oMO = Some vo
-  /\ exists c, read_cells bm m c /\ MC c0 c.
+  /\ exists c, read_cells bm m c /\ MC c0 c /\ MarioFoot.MF G bm m00 m.
 Definition kmatch (k : exk) (o : outcome) : Prop :=
   match k, o with KN, Out_normal | KB, Out_break | KR, Out_return _ => True | _, _ => False end.
 
@@ -497,7 +499,7 @@ Lemma atom_sound : forall kn a s o, In a acts -> atom js mg pcx G kn a s = Some 
   forall le m t le' m' out, St a m -> Tm (Vptr bm Ptrofs.zero) kn le -> Cl le m -> xs le m s t le' m' out ->
   exists k a', In (k, a') o /\ kmatch k out /\ St a' m'.
 Proof.
-  intros kn a s o Ha At le m t le' m' out (HW & HA & HF & HP & HO & c & RC & MV) HT HC X.
+  intros kn a s o Ha At le m t le' m' out (HW & HA & HF & HP & HO & c & RC & MV & K0) HT HC X.
   destruct (Hacts a Ha) as (_ & _ & Hsb).
   pose proof (mc_budget _ _ Hb0 MV) as Hb.
   assert (HOv : forall b, Vptr bm Ptrofs.zero = Vptr b Ptrofs.zero -> Mem.load Mint32 m b oMO = Some vo)
@@ -505,7 +507,7 @@ Proof.
   destruct (kb_rowR lp H12 bm Hbm a (kvM a G) (incl_refl _) pcx PX Hpcx False (Runs kn s) (Posts o)
               (atom_kfinal kn a s o Ha At) (runs_closed kn s) m m' (out, le') c (cl_valid _ _ HC) HW RC Hb HA HF HP
               (ex_intro _ le (ex_intro _ t (conj HT (conj HC (conj X HOv))))))
-    as ((FW & c2 & RC2 & MV2) & (NN & K1 & K2 & K3 & ((k & a' & I & K & LA) & SL & MOK)) & _).
+    as ((KF & FW & c2 & RC2 & MV2) & (NN & K1 & K2 & K3 & ((k & a' & I & K & LA) & SL & MOK)) & _).
   exists k, a'. split; [exact I |]. split; [exact K |].
   split; [exact FW |]. split; [exact LA |]. split; [| split; [exact (PXk _ _ K3 HP) | split; [rewrite MOK; exact HO |]]].
   - destruct HF as (Ffl & Fin & _). apply fresh_mk; [| exact (inputs_ok_keep bm m m' K1 K2 Fin) | exact NN].
@@ -514,17 +516,17 @@ Proof.
       exfalso. rewrite HA in Q. assert (Eq : Int.repr a = Int.repr SB_ACT) by congruence. rewrite Eq, Int.eq_true in Hsb. discriminate Hsb. }
     intros y' fh' L1 L2. rewrite Ly in L1. rewrite Lh in L2. injection L1 as <-. injection L2 as <-.
     split; [exact FR | right; exact Sk].
-  - exists c2. split; [exact RC2 | exact (rt_trans _ _ _ _ _ MV MV2)].
+  - exists c2. split; [exact RC2 | split; [exact (rt_trans _ _ _ _ _ MV MV2) | exact (MarioFoot.MF_trans _ _ _ _ _ K0 KF)]].
 Qed.
 
 (* ---- a hole ---- *)
 Lemma hole_st : forall a m m', H.hole lp bm m m' -> St a m -> St a m'.
 Proof.
-  intros a m m' (A & K & RCk & Fk) (HW & HA & HF & HP & HO & c & RC & MV).
+  intros a m m' (A & K & RCk & Fk & KF) (HW & HA & HF & HP & HO & c & RC & MV & K0).
   split; [exact A |]. split; [rewrite K by (cbn [size_chunk]; lia); exact HA |].
   split; [exact (Fk HF) |]. split; [apply (PXk m m'); [apply K; unfold QSD_OFF; cbn [size_chunk]; lia | exact HP] |].
   split; [rewrite K by (unfold oMO; cbn [size_chunk]; lia); exact HO |].
-  exists c. split; [exact (RCk _ RC) | exact MV].
+  exists c. split; [exact (RCk _ RC) | exact (conj MV (MarioFoot.MF_trans _ _ _ _ _ K0 KF))].
 Qed.
 
 Lemma hole1_sound : forall f tyl rt cc al optid le m t le' m' out a,
@@ -752,10 +754,10 @@ Proof.
   { exists g. split; [exact Cg |]. split; [exact Sg |]. rewrite <- HB.
     apply CC.temps_set; [apply CC.create_undef_ok | exact Vg]. }
   match goal with Hb1 : exec_stmt _ _ _ _ _ (fn_body fK) _ _ _ _ |- _ =>
-    destruct (gs_sound lp H12 Hdma Hsq Hsqf bm Hbm js mg pcx acts hl Hjs Hhl PX Hpcx Hnx PXk Hacts c Hb vo 400 _ _ _ _ G1
-                _ _ _ _ _ _ (conj Hfw (conj Hact (conj Hfr (conj (HPq _ Hq) (conj HO (ex_intro _ c (conj Hc (rt_refl _ _ _))))))))
-                HT HC Hb1) as (k & a' & _ & _ & (W' & _ & F' & _ & _ & c' & R' & M')) end.
+    destruct (gs_sound lp H12 Hdma Hsq Hsqf bm Hbm js mg pcx acts hl Hjs Hhl PX Hpcx Hnx PXk Hacts c Hb vo _ 400 _ _ _ _ G1
+                _ _ _ _ _ _ (conj Hfw (conj Hact (conj Hfr (conj (HPq _ Hq) (conj HO (ex_intro _ c (conj Hc (conj (rt_refl _ _ _) (MarioFoot.MF_refl _ _ _)))))))))
+                HT HC Hb1) as (k & a' & _ & _ & (W' & _ & F' & _ & _ & c' & R' & M' & K')) end.
   match goal with Hf : Mem.free_list _ (blocks_of_env _ empty_env) = Some _ |- _ =>
     cbn in Hf; injection Hf as <- end.
-  split; [exact W' |]. split; [exists c'; exact (conj R' M') | right; exact F'].
+  split; [exact K' |]. split; [exact W' |]. split; [exists c'; exact (conj R' M') | right; exact F'].
 Qed.

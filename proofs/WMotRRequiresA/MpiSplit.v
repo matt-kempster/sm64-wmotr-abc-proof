@@ -138,8 +138,9 @@ Section MS.
   (* ---- the state between two steps ---- *)
   Variable c0 : cells.
   Hypothesis Hb0 : budget_ok c0.
+  Variable m00 : mem.
   Definition W (m : mem) : Prop :=
-    mem_ok m /\ fworld lp bm m /\ mpi_in bm m /\ FR m /\ exists c, read_cells bm m c /\ MCh c0 c.
+    mem_ok m /\ fworld lp bm m /\ mpi_in bm m /\ FR m /\ exists c, read_cells bm m c /\ MCh c0 c /\ MarioFoot.MF ge bm m00 m.
 
   Lemma w_bud : forall c, MCh c0 c -> budget_ok c.
   Proof.
@@ -147,10 +148,10 @@ Section MS.
                        wmotr_cannon wmotr_cannons_proved c0 c Hb0).
   Qed.
 
-  Lemma w_out : forall m c, mem_ok m -> OUT m c -> MCh c0 c -> W m.
+  Lemma w_out : forall m1 m c, mem_ok m -> OUT m1 m c -> MCh c0 c -> MarioFoot.MF ge bm m00 m1 -> W m.
   Proof.
-    intros m c Hok (A & B & C & c' & D & E) H. split; [exact Hok |]. split; [exact A |]. split; [exact B |].
-    split; [exact C |]. exists c'. split; [exact D | exact (rt_trans _ _ _ _ _ H E)].
+    intros m1 m c Hok (K & A & B & C & c' & D & E) H K0. split; [exact Hok |]. split; [exact A |]. split; [exact B |].
+    split; [exact C |]. exists c'. split; [exact D | exact (conj (rt_trans _ _ _ _ _ H E) (MarioFoot.MF_trans _ _ _ _ _ K0 K))].
   Qed.
 
   Lemma ok_same : forall m m', mem_ok m -> MWF m' -> Ple (Mem.nextblock m) (Mem.nextblock m') ->
@@ -164,9 +165,9 @@ Section MS.
   Lemma same_step : forall km m m', W m -> AT km m -> IF.Inv lp bm pb km m AUD 1 m' -> MWF m' ->
     CLK lp bm m m' -> W m'.
   Proof.
-    intros km m m' (Hok & FW & HIn & HF & c & Hc & HM) HA HI HM' HK.
+    intros km m m' (Hok & FW & HIn & HF & c & Hc & HM & K0) HA HI HM' HK.
     pose proof (same_out lp bm pb Hbm Hpb km m m' c HA FW HIn HF Hc HI HK) as HO.
-    exact (w_out m' c (ok_same m m' Hok HM' (Mem.unchanged_on_nextblock _ _ _ (proj1 HI)) (proj1 HO)) HO HM).
+    exact (w_out m m' c (ok_same m m' Hok HM' (Mem.unchanged_on_nextblock _ _ _ (proj1 HI)) (proj1 (proj2 HO))) HO HM K0).
   Qed.
 
   Lemma clk_refl : forall m, CLK lp bm m m.
@@ -304,13 +305,13 @@ Section MS.
     IF.coll_at pb km m k -> Mem.load Mint32 m pb (k * 608 + 304) = Some (Vint ty) ->
     eval_funcall function_entry2 ge m fd [Vptr bm Ptrofs.zero; Vint ty; slotv k] t m' vr -> W m'.
   Proof.
-    intros km m k ty h hb fd t m' vr (Hok & FW & HIn & HF & c & Hc & HM) HA Hin Hs Hf Hk Lt Hx.
+    intros km m k ty h hb fd t m' vr (Hok & FW & HIn & HF & c & Hc & HM & K0) HA Hin Hs Hf Hk Lt Hx.
     pose proof (w_bud c HM) as Hb.
     assert (R : forall f, hrow lp bm pb MWF h f -> In h interaction_handler_ids ->
                 (prog_defmap INT.prog) ! h = Some (Gfun (Internal f)) -> fd = Internal f -> W m').
     { intros f Hr Hi Hd ->.
       pose proof (Hih h f Hi Hd m ty _ _ t m' vr (proj1 (proj2 HA)) Hx Hok) as Hok'.
-      exact (w_out m' c Hok' (Hr km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hin Hok' Hc Hb Hx) HM). }
+      exact (w_out m m' c Hok' (Hr km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hin Hok' Hc Hb Hx) HM K0). }
     assert (I : In h [INT._interact_coin; INT._interact_cannon_base; INT._interact_pole; INT._interact_breakable;
                       INT._interact_cap; INT._interact_text]).
     { unfold IF.live_h in Hin. cbn [In] in Hin |- *.
@@ -563,8 +564,8 @@ Section MS.
     destruct (ObjLoop.exl1 _ _ _ _ _ _ _ Eal) as (ty1 & w1 & u1 & E & -> & E1 & C1).
     injection E as <-. apply ev_temp in E1. rewrite Hm9 in E1. injection E1 as <-. cbn in C1. injection C1 as <-.
     assert (HW11 : W m11).
-    { destruct HW9 as (Hok & FW & HIn & HF & c & Hc & HM). pose proof (Hckp (ex_intro _ bf (conj Hsf Hff)) _ _ _ _ Hcall Hok) as Hok'.
-      exact (w_out m11 c Hok' (ckpw_ok lp H12 bm pb MWF Hbm Hpb _ _ _ _ c Hok FW HIn HF Hok' Hc (w_bud c HM) Hcall) HM). }
+    { destruct HW9 as (Hok & FW & HIn & HF & c & Hc & HM & K0). pose proof (Hckp (ex_intro _ bf (conj Hsf Hff)) _ _ _ _ Hcall Hok) as Hok'.
+      exact (w_out _ m11 c Hok' (ckpw_ok lp H12 bm pb MWF Hbm Hpb _ _ _ _ c Hok FW HIn HF Hok' Hc (w_bud c HM) Hcall) HM K0). }
     exact (proj1 (ws_step _ _ _ _ _ _ _ HW11 Hm9 Hx ltac:(vm_compute; reflexivity))).
   Qed.
 End MS.
@@ -642,10 +643,10 @@ Proof.
     by (destruct FW as (_ & _ & _ & _ & (_ & (d & F) & _) & _); eexists; exact (ff_Spool _ _ _ _ F)).
   assert (HIn : mpi_in bm m) by (unfold spre, is_mpi in Hsp; rewrite Pos.eqb_refl in Hsp; exact Hsp).
   assert (HF : FR bm m) by (unfold xpre, is_fk in Hx; rewrite Pos.eqb_refl, !orb_true_r in Hx; exact Hx).
-  assert (HW : W lp bm MWF c m)
-    by (split; [exact Hok | split; [exact FW | split; [exact HIn | split; [exact HF | exists c; split; [exact Hc | apply rt_refl]]]]]).
+  assert (HW : W lp bm MWF c m m)
+    by (split; [exact Hok | split; [exact FW | split; [exact HIn | split; [exact HF | exists c; split; [exact Hc | exact (conj (rt_refl _ _ _) (MarioFoot.MF_refl _ _ _))]]]]]).
   destruct (mpi_W lp H12 bm pb MWF Hbm Hpb Hwin Lg Lt (fun hid f A B m0 ty mo o => Lh hid f A B m0 ty pb mo o) Lk
-              Hlsf Hsq c Hb m t m' vr HW Hev) as (_ & A & _ & C & D).
-  split; [exact A | split; [exact D |]].
+              Hlsf Hsq c Hb m m t m' vr HW Hev) as (_ & A & _ & C & c' & D1 & D2 & D3).
+  split; [exact D3 | split; [exact A | split; [exists c'; exact (conj D1 D2) |]]].
   unfold post_of, is_fk. rewrite Pos.eqb_refl, !orb_true_r. exact C.
 Qed.

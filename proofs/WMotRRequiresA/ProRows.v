@@ -51,6 +51,17 @@ Module SI := sound_init.
 (* 1. Small inversions and the binary operations the bodies use.          *)
 (* ---------------------------------------------------------------------- *)
 
+(* the side goals of the hole lemmas' MF part, by shape: a blind eassumption
+   over the world's hypotheses does not end *)
+Ltac mf_sides Hw :=
+  lazymatch goal with
+  | |- lvl_w _ _ => exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hw)))))))
+  | |- MarioFoot.mf_free _ = true => vm_compute; reflexivity
+  | |- existsb _ _ = false \/ _ => left; vm_compute; reflexivity
+  | |- Genv.find_symbol _ _ = Some _ => first [eassumption | exact (fworld_bm _ _ _ Hw)]
+  | |- _ => eassumption
+  end.
+
 Section X.
   Variable ge : genv.
   Variable e : env.
@@ -340,7 +351,7 @@ Section PR.
     intros m t m' vr c Hok Hw _ Hok' Hc Hb Hev.
     pose proof Hw as (_ & _ & _ & _ & _ & _ & _ & Hl).
     rewrite (pism_mem m vargs t m' vr Hl Hev).
-    split; [exact Hw |]. exists c. split; [exact Hc | apply rt_refl].
+    split; [apply MarioFoot.MF_refl |]. split; [exact Hw |]. exists c. split; [exact Hc | apply rt_refl].
   Qed.
 
   (* ==================================================================== *)
@@ -487,7 +498,7 @@ Section PR.
     destruct (plunge_skip _ _ _ _ _ _ _ _ _ _ _ c Hle Hmarg WL Hc Hb H1 eq_refl eq_refl eq_refl)
       as (-> & _ & _).
     rewrite (x_ret _ _ _ _ _ _ _ _ _ H2).
-    split; [exact Hw |]. split; [exists c; split; [exact Hc | apply rt_refl] |]. exact Hfr.
+    split; [apply MarioFoot.MF_refl |]. split; [exact Hw |]. split; [exists c; split; [exact Hc | apply rt_refl] |]. exact Hfr.
   Qed.
 
   (* ==================================================================== *)
@@ -585,6 +596,13 @@ Section PR.
          congruence. }
     destruct (qsd_eff lp LO_mario bm _ _ _ _ _ _ _ Hle5 (conj eq_refl eq_refl) H7) as (_ & _ & Hst).
     rewrite (x_ret _ _ _ _ _ _ _ _ _ H8).
+    split.
+    { pose proof Hw as (_ & _ & _ & _ & _ & _ & _ & HL).
+      apply (MarioFoot.mf_bm ge bm (fworld_bm lp bm _ Hw) _ _ Hf HL).
+      - rewrite (Mem.nextblock_store _ _ _ _ _ _ Hst). apply Ple_refl.
+      - intros ch b z N. exact (Mem.load_store_other _ _ _ _ _ _ Hst ch b z (or_introl N)).
+      - intros o Ho. apply (Mem.load_store_other _ _ _ _ _ _ Hst). right.
+        unfold MARIOOBJ_OFF, USED_OFF, QSD_OFF in *. cbn [size_chunk]. lia. }
     split; [exact (qsd_fworld lp bm _ _ Hst Hw) |].
     split; [exists c; split; [exact (qsd_cells lp bm _ _ Hst c Hf Hc) | apply rt_refl] |].
     exact (qsd_fresh bm _ _ Hst Hfr).
@@ -1018,6 +1036,27 @@ Section PR.
       split; [exact (hole_ffw Hf) |]. split; [exact (hole_used Hf Hu) |].
       split; [exact (hole_anim_w Hf Haw) |]. exact (hole_lvl Hf Haw Hl).
     Qed.
+
+    (* what MarioFoot.MF names is kept *)
+    Lemma hole_MF : ffw ge bm m -> lvl_w ge m -> Genv.find_symbol ge level_update._gMarioStates = Some bm ->
+      MarioFoot.MF ge bm m m'.
+    Proof.
+      intros Hf HL Hbm1. pose proof Hf as (_ & (d & F) & _). pose proof (ff_Lo _ _ _ _ F) as Lo1.
+      assert (BM : forall ch z, hz z (size_chunk ch) -> Mem.load ch m' bm z = Mem.load ch m bm z)
+        by (intros ch z H; exact (LD ch bm z NBR NBRC (or_intror H) (or_introl NBO))).
+      apply (MarioFoot.mf_hole ge bm Hbm1 m m' _ _ XIDS Hf HL NB Lo1).
+      - vm_compute. reflexivity.
+      - left. vm_compute. reflexivity.
+      - intros ch b z _ N Nb O.
+        assert (N1 : b <> bsr) by (intros ->; destruct SR0 as (id & I & S); exact (N id I S)).
+        assert (N2 : b <> bsrc) by (intros ->; destruct SRC0 as (id & I & S); exact (N id I S)).
+        apply (LD ch b z N1 N2 (or_introl Nb)). destruct OBJ as [-> | (oo' & Hl & ->)]; [left; exact N1 |].
+        change FFW_OBJ with MARIOOBJ_OFF in Lo1. rewrite Hl in Lo1. injection Lo1 as E1 E2. rewrite <- E1, <- E2 in O.
+        destruct O as [O | O]; [left; exact O | right]. unfold MarioFoot.ocell in O. lia.
+      - apply BM. unfold MARIOOBJ_OFF. hside.
+      - apply MarioFoot.us_keep. intros o Ho. apply BM. unfold MARIOOBJ_OFF, USED_OFF in Ho.
+        destruct Ho as [-> | [-> | ->]]; hside.
+    Qed.
   End HOLE.
 
   (* the two-block hole (no object hole): ob := bsr *)
@@ -1046,6 +1085,9 @@ Section PR.
     Proof. intros c Hf Hc. eapply hole_cells with (m := m) (m' := m') (bsr := bsr) (bsrc := bsrc) (ob := bsr) (oz := 0) (ow := 44) (wl := 12); h2. Qed.
     Lemma hole2_fresh : fresh bm m -> fresh bm m'.
     Proof. intros Hfr. eapply hole_fresh with (m := m) (m' := m') (bsr := bsr) (bsrc := bsrc) (ob := bsr) (oz := 0) (ow := 44) (wl := 12); h2. Qed.
+    Lemma hole2_MF : ffw ge bm m -> lvl_w ge m -> Genv.find_symbol ge level_update._gMarioStates = Some bm ->
+      MarioFoot.MF ge bm m m'.
+    Proof. intros A B C. eapply hole_MF with (m := m) (m' := m') (bsr := bsr) (bsrc := bsrc) (ob := bsr) (oz := 0) (ow := 44) (wl := 12); h2. Qed.
   End HOLE2.
 
   (* the walk's store: m->flags *)
@@ -1179,6 +1221,7 @@ Section PR.
     assert (XR : xsym bsr) by (exists AX._sSoundRequests; split; [left; reflexivity | exact SR]).
     assert (XRC : xsym bsrc) by (exists AX._sSoundRequestCount; split; [right; left; reflexivity | exact SRC]).
     assert (NBle : Ple (Mem.nextblock m) (Mem.nextblock m')) by (rewrite NB; apply Ple_refl).
+    split; [eapply hole2_MF with (bsr := bsr) (bsrc := bsrc); mf_sides Hw |].
     split; [eapply hole2_fworld with (bsr := bsr) (bsrc := bsrc); eassumption |].
     split; [exists c; split; [eapply hole2_cells with (bsr := bsr) (bsrc := bsrc); eassumption | apply rt_refl] |].
     eapply hole2_fresh with (bsr := bsr) (bsrc := bsrc); eassumption.
