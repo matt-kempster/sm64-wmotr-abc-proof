@@ -9,7 +9,7 @@
 (* ACT_STANDING_DEATH, walked as one StCut piece per live label.          *)
 (*   Inv / hw_step   ScmHole's walker along a handler: what holds before  *)
 (*   the first walked piece (FpRow uses it too)                           *)
-(* When pool_w is in the frame world this proves sta_cancel_row itself.   *)
+(* pool_w is in the frame world: sta_cancel_proved is sta_cancel_row.     *)
 (* ====================================================================== *)
 From Coq Require Import List ZArith Lia Bool Relations Reals.
 From compcert Require Import Coqlib Maps AST Integers Floats Values Events Memory Globalenvs
@@ -211,5 +211,13 @@ Proof.
   apply seq_inv in X as [(t5 & le5 & m5 & t6 & X5 & X6) | (t5 & X5 & _)].
   - destruct (K _ _ _ _ X5) as (a5 & S5). rewrite (x_ret _ _ _ _ _ _ _ _ _ X6). exact (Fin _ _ _ S5 eq_refl).
   - destruct (K _ _ _ _ X5) as (a5 & S5). exact (Fin _ _ _ S5 eq_refl).
+Qed.
+
+(* THE ROW: the frame world has pool_w (FfWorld.ffw_pool) *)
+Theorem sta_cancel_proved : sta_cancel_row lp bm MWF.
+Proof.
+  intros fd v Hr m t m' vr c Hok Hw Hp.
+  pose proof Hw as (_ & _ & _ & _ & Hf & _).
+  exact (sta_cancel_pool fd v Hr m t m' vr c Hok Hw (conj (ffw_pool (lp_ge lp) bm m Hf) Hp)).
 Qed.
 End SCN.

@@ -21,6 +21,7 @@ From SM64.Proofs Require Import Generic.ClosedMem.
 From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FfWorld FrameSplit AirSplit AirXc AirRun AirSum
   FfRun KbRun WithGe MvKeep KbRow MovSplit StatSplit MvRun MvJoin MvRow ProRows StCut StWk.
 From SM64.Proofs.WMotRRequiresA Require Import PoolData ScmHole StaCan.
+From SM64.Proofs.WMotRRequiresA Require StRow.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -195,5 +196,21 @@ Proof.
   destruct (Q3 _ _ _ _ _ _ S3 (conj Hm5 (fun x i (H : In (x, i) []) => match H with end)) (cl_exec lp _ _ _ _ _ _ _ X5 C3) X)
     as (k & a' & _ & _ & S7).
   exists a'. exact S7.
+Qed.
+
+(* THE LAST CASES of the standing, object and cutscene groups: every live
+   label is one of StRow's walked cases or ACT_FIRST_PERSON *)
+Lemma rest_cov : forallb (fun x => existsb (Pos.eqb (snd x)) StRow.st_done
+    || (Pos.eqb (snd x) STA._act_first_person && Z.eqb (fst x) ACT_FP)) StRow.st_case_list = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem st_rest_proved : StRow.st_rest_rows lp bm MWF.
+Proof.
+  intros q n f I N. pose proof (proj1 (forallb_forall _ _) rest_cov _ (StRow.st_listq_in _ _ I)) as X.
+  cbn beta in X. cbn [fst snd] in X. apply orb_true_iff in X as [X | X].
+  - exfalso. apply N. apply existsb_exists in X as (g & Ig & E). apply Pos.eqb_eq in E. subst g. exact Ig.
+  - apply andb_true_iff in X as [E1 E2]. apply Pos.eqb_eq in E1. apply Z.eqb_eq in E2. subst f n.
+    intros fd v Hr m t m' vr c Hok Hw Hp.
+    pose proof Hw as (_ & _ & _ & _ & Hf & _).
+    exact (fp_row_pool q fd v Hr m t m' vr c Hok Hw (conj (ffw_pool (lp_ge lp) bm m Hf) Hp)).
 Qed.
 End FP.

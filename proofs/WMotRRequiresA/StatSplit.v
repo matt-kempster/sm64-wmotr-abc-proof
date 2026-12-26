@@ -4,7 +4,7 @@
 (*                                                                         *)
 (* Until 2026-12-24 these three whole rows were entries of NaSplit.na_open.*)
 (* This file PROVES each of them (sta_row, obj_row, cut_row) from:         *)
-(*   - its cancels call: sta_cancel_row (open) / obj_cancel_row (PROVED,   *)
+(*   - its cancels call: sta_cancel_row (StaCan) / obj_cancel_row (PROVED,   *)
 (*     StCan), at one of the group's live labels; the cutscene           *)
 (*     one, check_for_instant_quicksand, is PROVED here (cifq_row: no      *)
 (*     WMotR floor is SURFACE_INSTANT_QUICKSAND; memory unchanged);        *)

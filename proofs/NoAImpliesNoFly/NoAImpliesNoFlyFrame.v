@@ -83,10 +83,8 @@
 (*    HeightFrame.obj_stores_linked12, ObjStores.)                       *)
 (*  (Hobj_counter / Hobj_ctr, the counters, are PROVED since 2026-11-03: *)
 (*    HeightFrame.obj_counter_linked12 / obj_ctr_linked12, ClearKeep.)   *)
-(*  - Hseg_na_open (Mario's frame, GOAL 2's per-call PhiW rows): GOAL 1  *)
-(*    needs only the world part (Mario's floor type, lvl_w, area_w, the  *)
-(*    frame world), not the height budget, but FrameSplit carries them   *)
-(*    jointly, so the row is needed whole.                                *)
+(*  (Hseg_na_open, Mario's frame, GOAL 2's per-call PhiW rows, is       *)
+(*    PROVED whole since 2026-12-25: NaSplit.naFA_proved.)               *)
 (*  - Hcam_phi (update_camera keeps PhiW): GOAL 1 needs floor_safe and   *)
 (*    lvl_w after the camera (the painting call's guard and the next     *)
 (*    frame's); the camera's own mem_ok carry is PROVED.                 *)
@@ -144,7 +142,6 @@ Section NoAImpliesNoFlyFrame.
   (* the model-boundary rows *)
   Hypothesis Hls : AudioInv.ls_contract_ai lp bm (NoA_real bm) MWF.
   Hypothesis Hdma_floor : OsDmaFloor.os_dma_floor.
-  Hypothesis Hseg_na_open : NaSplit.na_open_rows lp bm MWF.
   Hypothesis Hdma_anim : OsDmaFloor.pi_dma_anim_spec.
   Hypothesis Hsqrtf : FpuFloor.sqrtf_spec.
   Hypothesis Hsqrtf_float : ExtInert.sqrtf_float.
@@ -192,7 +189,7 @@ Section NoAImpliesNoFlyFrame.
     intros init is m Hok Hphi Hst How HA Hr.
     apply (mem_ok_not_flying_lp bm MWF m).
     exact (proj1 (HeightFrame.wmotr_noA_run_ok_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms
-                    Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hseg_na_open Hdma_anim Hsqrtf Hsqrtf_float
+                    Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float
                     Hcam_phi
                     Hobj_cou_t Hobj_ter_ctr Hobj_cou_nt
                     Hcam_ow_res
