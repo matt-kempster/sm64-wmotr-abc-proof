@@ -19,9 +19,10 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require obj_behaviors save_file object_list_processor surface_load behavior_script
   spawn_object object_helpers area spawn_sound audio_external level_update camera behavior_data.
 From SM64.Proofs Require Import SymbolicLinking LinkedTwelve RealFrameLinked.
-From SM64.Proofs.MarioModel Require AudioBodies.
+From SM64.Proofs.MarioModel Require AudioBodies CensusV2.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake ObjGeo ObjOrigin ObjCopy ObjChild.
-From SM64.Proofs.WMotRRequiresA Require FullPool AudioInv RenderAnim ObjSelf SndXc UnloadObj LsContract ObjLoop BhvVM.
+From SM64.Proofs.WMotRRequiresA Require FullPool AudioInv RenderAnim ObjSelf SndXc UnloadObj LsContract ObjLoop.
+From SM64.Proofs.WMotRRequiresA Require BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import Unwired.WpKit Unwired.SurfLeaves Unwired.SurfXf Unwired.SurfRead.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep.
 Import ListNotations.
@@ -43,7 +44,13 @@ Proof. vm_compute. reflexivity. Qed.
 (* the script of the cannon the lid spawns, and its list *)
 Lemma can_word : In OB._bhvCannon (map BhvVM.v_s BhvVM.vm_tab)
   /\ exists w, nth_error (BhvVM.words OB._bhvCannon) 0 = Some (Init_int32 w) /\ bhv_list w = 6.
-Proof. split; [ vm_compute; tauto | eexists; split; [ vm_compute; reflexivity | vm_compute; reflexivity ] ]. Qed.
+Proof.
+  split.
+  - assert (E : existsb (Pos.eqb OB._bhvCannon) (map BhvVM.v_s BhvVM.vm_tab) = true) by (vm_compute; reflexivity).
+    apply existsb_exists in E as (x & I & E). apply Pos.eqb_eq in E. subst x. exact I.
+  - assert (E : match nth_error (BhvVM.words OB._bhvCannon) 0 with Some (Init_int32 w) => bhv_list w =? 6 | _ => false end = true) by (vm_compute; reflexivity).
+    destruct (nth_error _ 0) as [[]|]; try discriminate E. eexists. split; [ reflexivity | apply Z.eqb_eq; exact E ].
+Qed.
 
 Section REAL.
 Variable lp : Clight.program.
@@ -89,7 +96,7 @@ Proof.
   intros m rs fs pb po mdl bs o w t m' vr Hr Hfl Hnd Hg Hgo Hw Hi13 Hi4 Hi5 Hi10 HA H.
   pose proof (is_fn_of _ _ _ (linked12_LO_object_helpers lp H12) dm_soo) as F1.
   pose proof (is_fn_of _ _ _ (linked12_LO_object_helpers lp H12) dm_cpa) as F2.
-  fstart OH.f_spawn_object. stp. stp. stp. evs. callee F1 m1 E1. evs.
+  pose proof Hcs as Hcenv. fstart OH.f_spawn_object. stp. stp. stp. evs. callee F1 m1 E1. evs.
   destruct (origin_real lp H12 pool la fl bpg gol Hp Hl Hf Hb Hgl m rs fs _ _ _ bs o w _ _ _
               Hr Hfl Hnd Hg Hgo Hw Hi13 Hi4 Hi5 Hi10 HA E1)
     as (mu & rsu & k & fs' & E & Hk & Ev & R & F & Gx & U & HF).
@@ -112,7 +119,7 @@ Lemma ps_real : forall m va t m' vr, eval_funcall function_entry2 G m (Internal 
 Proof.
   intros m va t m' vr H.
   set (blks := flat_map (fun g => match Genv.find_symbol G g with Some b => [b] | None => [] end) SndXc.ps_globals).
-  assert (HB : forall g b, OutParamSurface.mem_id g SndXc.ps_globals = true -> Genv.find_symbol G g = Some b -> In b blks).
+  assert (HB : forall g b, CensusV2.mem_id g SndXc.ps_globals = true -> Genv.find_symbol G g = Some b -> In b blks).
   { intros g b Hm Hs. apply existsb_exists in Hm as (x & Ix & Ex). apply Pos.eqb_eq in Ex. subst x.
     apply in_flat_map. exists g. split; [ exact Ix | rewrite Hs; left; reflexivity ]. }
   destruct (AudioBodies.fp_body lp SndXc.ps_globals blks HB m AX.f_play_sound eq_refl SndXc.ps_walk _ _ _ _ H) as (U & N & _).
@@ -129,6 +136,12 @@ Proof.
   pose proof (is_fn_of _ _ _ (linked12_LO_audio_external lp H12) dm_ps) as F1. pose proof Hcs as Hcenv.
   destruct va as [| v1 [| v2 va]]; [ inv H; match goal with K : function_entry2 _ _ _ _ _ _ _ |- _ => inv K; discriminate end | |
     inv H; match goal with K : function_entry2 _ _ _ _ _ _ _ |- _ => inv K; discriminate end ].
+  assert (Hco' : Genv.find_symbol G SS._gCurrentObject = Some bco) by exact Hco.
   fstart SS.f_cur_obj_play_sound_2. go.
-Admitted.
+  apply cond_any; go. 2:{ apply Mem.unchanged_on_refl. }
+  intros o' bf. unfold drf, cst. destruct bf; cbn [access_mode tarray tptr]; [ | intros w; destruct w ]; try unfold tptr; cbv iota beta; intros.
+  all: try (cbn [isp sint tarray orb]; intros).
+  all: match goal with K : calls _ _ _ _ _ _ |- _ => destruct K as (b1 & fd1 & t1 & S1 & F2 & H1) end.
+  all: rewrite (F1 _ _ S1 F2) in H1; unfold Post; evs; exact (ps_real _ _ _ _ _ H1).
+Qed.
 End REAL.

@@ -114,7 +114,7 @@ Definition spawn (m : mem) (v : val) (m1 : mem) : Prop :=
 Hypothesis Hsp : forall m v m1, Iv m -> Mem.load Mint32 m bco 0 = Some (Vptr Ob (Ptrofs.repr oo)) -> spawn m v m1 -> sp_ok v m1.
 
 Definition removed (m m' : mem) : Prop := exists m1 co, spawn m (Vptr Ob (Ptrofs.repr co)) m1
-  /\ (co + 608 <= oo \/ oo + 608 <= co) /\ fr (RD co) m1 m'
+  /\ (0 <= co /\ co + 608 <= 4294967295) /\ (co + 608 <= oo \/ oo + 608 <= co) /\ fr (RD co) m1 m'
   /\ Mem.load Mint32 m' bco 0 = Some (Vptr Ob (Ptrofs.repr oo))
   /\ Mem.load Mint32 m' Ob (oo + 332) = Some (Vint (Int.repr 3))
   /\ Mem.load Mint16signed m' Ob (oo + 116) = Some (Vint (Int.repr 0)).
@@ -127,7 +127,7 @@ Proof.
   evs. stp. rewrite b2i_one. destruct u; evs; [ | stp; unfold Post; evs; reflexivity ].
   go. lv. intros bc Sbc va Ea. cbn in Ea. injection Ea as <-. intros vc m1 Cs. assert (Ss : spawn m vc m1) by (exists bc; split; [ exact Sbc | exact Cs ]).
   destruct (Hsp _ _ _ HI Lc Ss) as (Lc1 & co & -> & Co1 & Co2 & Apt). clear Cs Lc. evs. pose proof (fr_refl (RD co) m1) as F.
-  go. unfold Post; evs. exists m1, co. split; [ exact Ss | split; [ exact Apt | split; [ assumption | split; [ assumption | ] ] ] ]. at2.
+  go. unfold Post; evs. exists m1, co. split; [ exact Ss | split; [ exact (conj Co1 Co2) | split; [ exact Apt | split; [ assumption | split; [ assumption | ] ] ] ] ]. at2.
 Qed.
 
 Theorem loop0 : forall m t0 t m' vr, at_lid m 0 t -> (forall mm, fr RL m mm -> unl_ok mm) ->
@@ -302,7 +302,7 @@ Hypothesis Sco : Genv.find_symbol ge behavior_script._gCurrentObject = Some bco.
 Hypothesis Hoo : 0 <= oo /\ oo + 608 <= 4294967295.
 Hypothesis Nco : bco <> Ob.
 Notation RT := (Rt Ob oo).
-Theorem tail_run : forall m a p t (Q : post), at_lid Ob bco oo m a t -> -32768 <= a < 65536 -> -32768 <= p < 65536 -> 0 <= t < 2147483647 ->
+Theorem tail_run : forall m a p t (Q : post), at_lid Ob bco oo m a t -> -32768 <= a < 65536 -> -32768 <= p < 65536 -> -2147483648 <= t <= 2147483647 ->
   Mem.load Mint32 m Ob (oo + 396) = Some (Vint (Int.repr p)) ->
   (forall L m', let '(a', p', t') := tailc a p t in fr RT m m' -> at_lid Ob bco oo m' a' t' ->
      Mem.load Mint32 m' Ob (oo + 396) = Some (Vint (Int.repr p')) -> Q Out_normal L m') ->
