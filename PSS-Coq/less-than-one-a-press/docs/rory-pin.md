@@ -2,6 +2,8 @@
 
 **The corner is reachable in braking from normal PSS entry. The fast approach remains open.** Rory Coughlan’s JP recording starts with Mario already braking at +295.799988. It demonstrates a box-star pickup by a different route from nim’s T11. I also got the star from a prepared +288 braking start and from a prepared freefall without braking or B. Neither setup has a controller-only prefix from the castle window.
 
+**[An upper arch now gives a real charge](../instrumentation/fast-reset/rory-arch.md).** From the ordinary PSS warp, Mario can hold the corner of 1687/1688 and 1689 on floor 1220 from 535 through 2102, then launch an airborne butt slide at +273.629425 using B and (0, 120). Both A histories reach the launch. It is 1,142 units uphill of Rory’s corner and leaves Mario traveling west off the road. The flight and the original faster pin are separate open questions.
+
 ## Where to aim
 
 The target is the corner at the downhill end of **floor 1541**, where the short end face of the rail (wall 894) meets its long side (1050). They meet at X 1456, Z −2810. The game pushes Mario back to about **(1480, −1942.605, −2786.16)**. The supplied starting position is roughly 700 horizontal units away.
