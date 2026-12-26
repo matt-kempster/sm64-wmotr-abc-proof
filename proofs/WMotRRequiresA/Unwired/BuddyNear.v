@@ -345,7 +345,8 @@ Hypothesis Hsv : Genv.find_symbol G save_file._gSaveBuffer = Some bsv.
 Variables (m0 : mem) (k0 : Z) (v0 : view) (b0 : bud) (rs : list (list Z)).
 Context {PL : Prop}.
 Hypothesis E : entq (PL := PL) lp pool la bco gmo bms bmp m0 k0 v0 b0 rs.
-Notation St := (St lp pool bms bob brc m0 k0).
+Variable mV : mem.
+Notation St := (Stv lp pool bms bob brc m0 k0 mV).
 
 Definition aimb (k : Z) : bool := runs G pool m0 k LIDS && match rd_lid m0 pool k with Some l => live l | None => false end.
 Lemma view_lid : forall l, In l (v_lids v0) -> live l = true -> exists k, In k (nth 9 rs []) /\ aimb k = true.
@@ -364,7 +365,7 @@ Proof.
   apply filter_In in J as (J & Rn). exists k. split; [ exact J | ]. unfold aimb. rewrite Rn, Rk. exact Lv.
 Qed.
 
-Theorem near_real : near_ok lp pool bms bob brc m0 k0 v0.
+Theorem near_real : near_ok lp pool bms bob brc m0 k0 v0 mV.
 Proof.
   intros m u act st ob rc b bl v m' T Pb Sbl (bf & fd & t & S & F & H).
   rewrite (is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) dm_nst _ _ S F) in H. clear S F bf fd.
@@ -372,13 +373,13 @@ Proof.
   intros e m1 Al. unfold OH.f_cur_obj_nearest_object_with_behavior in Al |- *. cbn [fn_vars fn_body fn_params fn_return] in Al |- *. inv Al.
   match goal with X : alloc_variables _ _ _ [] _ _ |- _ => inv X end. match goal with X : Mem.alloc m 0 _ = (?mm, ?bb) |- _ => rename X into A; rename bb into db; rename mm into m1 end.
   change (sizeof G tfloat) with 4 in A. pose proof (Mem.fresh_block_alloc _ _ _ _ _ A) as Nv.
-  assert (N0 : ~ Mem.valid_block m0 db) by (intros V; apply Nv; exact (fr_valid _ _ _ _ (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) V)).
+  assert (N0 : ~ Mem.valid_block m0 db) by (intros V; apply Nv; exact (fr_valid _ _ _ _ (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) V)).
   assert (T1 : St m1 u act st ob rc b /\ forall m2 mf u act st ob rc b, St m2 u act st ob rc b -> Mem.free m2 db 0 4 = Some mf -> St mf u act st ob rc b)
     by (eapply st_l; eassumption). destruct T1 as (T1 & Fre).
   assert (Loc : forall ma mb, St ma u act st ob rc b -> fr (fun bx _ => bx = db) ma mb -> St mb u act st ob rc b) by (intros ma mb Ta Fa; eapply st_loc; eassumption).
   match goal with |- wp _ _ _ ?q _ _ => set (Post := q) end. evs. stp. stp. stp. intros w m2 (bf & fd & t2 & S & F & H).
   rewrite (is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) dm_fnd _ _ S F) in H. clear S F bf fd.
-  pose proof (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T1) as F1. pose proof (s_bud _ _ _ _ _ _ _ _ _ _ _ _ _ _ T1) as Bu. pose proof (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T1) as Pc.
+  pose proof (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T1) as F1. pose proof (s_bud _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T1) as Bu. pose proof (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T1) as Pc.
   assert (KG : forall ch id bx z, Genv.find_symbol G id = Some bx -> offid id = true -> Mem.load ch m1 bx z = Mem.load ch m0 bx z).
   { intros ch id bx z Sx N. rewrite <- !(gl_ld lp _ _ _ _ _ Sx). eapply k_gl; eassumption. }
   assert (Npl : pool <> la) by (apply (sym_ne lp _ _ _ _ Hp Hl); RenderAnim.neq).

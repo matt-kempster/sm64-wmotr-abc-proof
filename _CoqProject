@@ -605,6 +605,8 @@ proofs/WMotRRequiresA/Unwired/BoxLoop.v
 proofs/WMotRRequiresA/Unwired/OtherKeep.v
 proofs/WMotRRequiresA/Unwired/SlotUpd.v
 proofs/WMotRRequiresA/Unwired/SlotMore.v
+proofs/WMotRRequiresA/Unwired/BuddyDrop.v
+proofs/WMotRRequiresA/Unwired/BuddyUpd.v
 proofs/WMotRRequiresA/Unwired/BoxHold.v
 proofs/WMotRRequiresA/Unwired/SpawnWalk.v
 proofs/WMotRRequiresA/Unwired/SpawnHold.v

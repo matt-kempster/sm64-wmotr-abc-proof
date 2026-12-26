@@ -97,23 +97,23 @@ Variables (m0 : mem) (k0 : Z) (v0 : view) (b0 : bud) (rs : list (list Z)).
 Notation oo := (k0 * OSZ).
 Context {PL : Prop}.
 Hypothesis E : entq (PL := PL) lp pool la bco gmo bms bmp m0 k0 v0 b0 rs.
-Notation St := (St lp pool bms bob brc m0 k0).
+Variable mV : mem.
+Notation St := (Stv lp pool bms bob brc m0 k0 mV).
 Notation WQ := (WQ lp pool k0).
 Notation WB := (WB lp pool bms k0).
 
 (* ---- 2. the partition lists, in any memory of St ---- *)
-Lemma sfs : forall m u act st ob rc b, St m u act st ob rc b -> exists P, (forall id, Genv.find_symbol G id <> Some P)
+Lemma sfs : exists P, (forall id, Genv.find_symbol G id <> Some P)
   /\ (forall m1 ch z, fr WB m0 m1 -> Mem.valid_block m0 P -> Mem.load ch m1 P z = Mem.load ch m0 P z)
-  /\ forall id bp z hd, In id part_ids -> Genv.find_symbol G id = Some bp -> Mem.load Mint32 m bp z = Some hd ->
+  /\ forall m, fr WB m0 m -> forall id bp z hd, In id part_ids -> Genv.find_symbol G id = Some bp -> Mem.load Mint32 m bp z = Some hd ->
       (forall A : block -> Prop, ~ A P -> wf_list m A hd) /\ forall s, on_list m hd s -> exists o, s = Vptr P o /\ Mem.valid_block m0 P.
 Proof.
-  intros m u act st ob rc b T. pose proof (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as F.
   destruct (e_surf _ _ _ _ _ _ _ _ _ _ _ _ E) as (P & no & NP & H).
   assert (NS : forall id, Genv.find_symbol G id <> Some P).
   { intros id S. pose proof (Genv.genv_symb_range _ _ S) as R. unfold Plt, Ple in *. lia. }
   assert (KP : forall m1 ch z, fr WB m0 m1 -> Mem.valid_block m0 P -> Mem.load ch m1 P z = Mem.load ch m0 P z).
   { intros m1 ch z F1 V. eapply k_ld; [ exact F1 | exact V | ]. intros i _ W. edestruct wb_sym as (id & S); [ .. | exact W | exact (NS _ S) ]; eassumption. }
-  exists P. split; [ exact NS | split; [ exact KP | ] ]. intros id bp z hd I S L.
+  exists P. split; [ exact NS | split; [ exact KP | ] ]. intros m F id bp z hd I S L.
   erewrite k_ld in L; [ | exact F | eapply gv; eassumption | intros i _; eapply wb_gl; [ eassumption .. | destruct I as [<- | [<- | []]]; vm_compute; reflexivity ] ].
   destruct (H id bp z hd I S L) as (l & W & Fa). split.
   - intros A NA. eapply MplatKeep.swalk_wf2; [ intros _; exact NA | exact (swalk_fwd P no m0 m (fun ch z => KP m ch z F) _ _ _ W) ].
@@ -123,7 +123,7 @@ Proof.
 Qed.
 Lemma st_lists : forall m u act st ob rc b, St m u act st ob rc b -> lists_ok G m.
 Proof.
-  intros m u act st ob rc b T. destruct (sfs _ _ _ _ _ _ _ T) as (P & NS & _ & K). split.
+  intros m u act st ob rc b T. destruct sfs as (P & NS & _ & K0). pose proof (K0 m (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T)) as K. split.
   - intros id bp _ S. eapply st_vb; eassumption.
   - intros c hd (id & bp & I & S & L). exact (proj1 (K id bp c hd I S L) _ (fun f => f)).
 Qed.
@@ -136,50 +136,62 @@ Definition lvl (P : block) (o : ptrofs) (nx nz : float32) : Prop := forall m1, f
   Mem.load Mfloat32 m1 P (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr 28))) = Some (Vsingle nx)
   /\ Mem.load Mfloat32 m1 P (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr 32))) = Some (Vsingle BuddyGeo.f1)
   /\ Mem.load Mfloat32 m1 P (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr 36))) = Some (Vsingle nz).
-Theorem ff_step : forall m u act st ob rc b yv bf t m' vr, St m u act st ob rc b -> Genv.find_symbol G obj_behaviors._sObjFloor = Some bf ->
+(* pfloor: a global, or a local of a caller (then P is not it: a list has a surface at the entry) *)
+Theorem ff_core : forall m yv bf t m' vr, fr WB m0 m -> Mem.valid_block m bf -> (forall id bl, In id ff_statics \/ In id part_ids -> Genv.find_symbol G id = Some bl -> bl <> bf) ->
+  (exists id, Genv.find_symbol G id = Some bf) \/ ~ Mem.valid_block m0 bf /\ (exists id bp z hd s, In id part_ids /\ Genv.find_symbol G id = Some bp /\ Mem.load Mint32 m0 bp z = Some hd /\ on_list m0 hd s) ->
   evf m (Internal surface_collision.f_find_floor) [Vsingle (fi 3684); yv; Vsingle (fi 4660); Vptr bf Ptrofs.zero] t m' vr ->
-  St m' u act st ob rc b /\ exists h, vr = Vsingle h /\ (Mem.load Mint32 m' bf 0 = Some (Vint Int.zero)
+  fr (fun bl _ => is_static G bl \/ bl = bf) m m' /\ exists h, vr = Vsingle h /\ (Mem.load Mint32 m' bf 0 = Some (Vint Int.zero)
     \/ exists P o nx nz, Mem.load Mint32 m' bf 0 = Some (Vptr P o) /\ lvl P o nx nz /\ isz nx /\ isz nz /\ F32 h = true /\ (-8200 <= R2 h <= -2700)%R).
 Proof.
-  intros m u act st ob rc b yv bf t m' vr T Sf H. destruct (sfs _ _ _ _ _ _ _ T) as (P & NS & KP & K).
-  assert (V : forall id bl, Genv.find_symbol G id = Some bl -> Mem.valid_block m bl) by (intros; eapply st_vb; eassumption).
+  intros m yv bf t m' vr F Vbf Nbf Old H. destruct sfs as (P & NS & KP & K0). pose proof (K0 m F) as K.
+  assert (V : forall id bl, Genv.find_symbol G id = Some bl -> Mem.valid_block m bl) by (intros id bl S; eapply fr_valid; [ exact F | eapply gv; eassumption ]).
   pose (A := fun bl => is_static G bl \/ bl = bf).
-  assert (NA : ~ A P) by (intros [(id & _ & S) | ->]; eapply NS; eassumption).
-  assert (Sne : forall id bl, In id ff_statics -> Genv.find_symbol G id = Some bl -> bl <> bf).
-  { intros id bl I S. apply (sym_ne lp _ _ _ _ S Sf). destruct I as [<- | [<- | [<- | []]]]; RenderAnim.neq. }
+  assert (NA : ~ A P).
+  { intros [(id & _ & S) | EP]; [ eapply NS; eassumption | ]. destruct Old as [(id & S) | (NV & id & bp & z & hd & s & I & S & L & O)].
+    - rewrite <- EP in S. exact (NS _ S).
+    - destruct (proj2 (K0 m0 (fr_refl _ _) id bp z hd I S L) s O) as (o & _ & VP). rewrite EP in VP. exact (NV VP). }
+  assert (Sne : forall id bl, In id ff_statics -> Genv.find_symbol G id = Some bl -> bl <> bf) by (intros id bl I S; exact (Nbf id bl (or_introl I) S)).
   assert (Pne : forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp -> Mem.valid_block m bp /\ ~ is_static G bp /\ bp <> bf).
   { intros id bp I S. split; [ exact (V _ _ S) | split ].
     - intros (id' & I' & S'). apply (sym_ne lp id id' bp bp S S'); [ | reflexivity ]. destruct I as [<- | [<- | []]]; destruct I' as [<- | [<- | [<- | []]]]; RenderAnim.neq.
-    - apply (sym_ne lp _ _ _ _ S Sf). destruct I as [<- | [<- | []]]; RenderAnim.neq. }
+    - exact (Nbf id bp (or_intror I) S). }
   assert (Wf : forall hd, part_head G m hd -> wf_list m A hd).
   { intros hd (id & bp & o & I & S & L). exact (proj1 (K id bp _ hd I S L) A NA). }
   assert (AS : forall bl, is_static G bl -> A bl /\ bl <> bf) by (intros bl S; split; [ left; exact S | destruct S as (id & I0 & Q); exact (Sne id bl I0 Q) ]).
   assert (AP : forall id bp, In id part_ids -> Genv.find_symbol G id = Some bp -> Mem.valid_block m bp /\ ~ A bp).
   { intros id bp I0 S. destruct (Pne id bp I0 S) as (Q1 & Q2 & Q3). split; [ exact Q1 | intros [X | X]; [ exact (Q2 X) | exact (Q3 X) ] ]. }
-  destruct (ff_value_contract G A HC (MplatKeep.ffl_pin lp H12) m (Vsingle (fi 3684)) yv (Vsingle (fi 4660)) bf Ptrofs.zero t m' vr (or_intror eq_refl) (V _ _ Sf)
+  destruct (ff_value_contract G A HC (MplatKeep.ffl_pin lp H12) m (Vsingle (fi 3684)) yv (Vsingle (fi 4660)) bf Ptrofs.zero t m' vr (or_intror eq_refl) Vbf
     AS AP Wf H)
     as (fl & FLv & Lf & (U & _) & _).
-  destruct (ff_pair G HC (MplatKeep.ffl_pin lp H12) m (Vsingle (fi 3684)) yv (Vsingle (fi 4660)) bf Ptrofs.zero t m' vr (V _ _ Sf) (fun id bl _ S => V id bl S) Pne Wf) as (h & Ev & _ & Pr); [ | exact Sne | exact H | ].
+  destruct (ff_pair G HC (MplatKeep.ffl_pin lp H12) m (Vsingle (fi 3684)) yv (Vsingle (fi 4660)) bf Ptrofs.zero t m' vr Vbf (fun id bl _ S => V id bl S) Pne Wf) as (h & Ev & _ & Pr); [ | exact Sne | exact H | ].
   { intros hd s (id & bp & o & I & S & L) O. destruct (proj2 (K id bp _ hd I S L) s O) as (o' & -> & VP). exists P, o'. split; [ reflexivity | ].
-    split; [ exact (fr_valid _ _ _ _ (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) VP) | ]. split; intros Q; apply NA; [ left | right ]; exact Q. }
+    split; [ exact (fr_valid _ _ _ _ F VP) | ]. split; intros Q; apply NA; [ left | right ]; exact Q. }
   cbn [Mem.loadv] in Lf, Pr. change (Ptrofs.unsigned Ptrofs.zero) with 0 in Lf, Pr. split.
-  { eapply st_quiet; [ eassumption .. | ]. eapply (q_id m m' (fun bl _ => is_static G bl \/ bl = bf)).
-    - split; [ exact (Mem.unchanged_on_nextblock _ _ _ U) | ]. eapply Mem.unchanged_on_implies; [ exact U | ].
-      intros bl i (Vb & N) _. split; [ exact Vb | ]. intros [(-> & _) | (id & sz & I & S & _)]; apply N; [ right; reflexivity | ].
-      left. exists id. split; [ | exact S ]. unfold ff_cells in I. unfold ff_statics. cbn [In] in I |- *. destruct I as [E1 | [E1 | [E1 | []]]]; injection E1 as <- _; auto.
-    - intros bl z [(id & I & S) | ->]; [ exists id; split; [ | exact S ]; unfold BQ; apply in_or_app; right; apply in_or_app; right; exact I | ].
-      exists obj_behaviors._sObjFloor. split; [ apply in_eqb; vm_compute; reflexivity | exact Sf ]. }
+  { split; [ exact (Mem.unchanged_on_nextblock _ _ _ U) | ]. eapply Mem.unchanged_on_implies; [ exact U | ].
+    intros bl i (Vb & N) _. split; [ exact Vb | ]. intros [(-> & _) | (id & sz & I & S & _)]; apply N; [ right; reflexivity | ].
+    left. exists id. split; [ | exact S ]. unfold ff_cells in I. unfold ff_statics. cbn [In] in I |- *. destruct I as [E1 | [E1 | [E1 | []]]]; injection E1 as <- _; auto. }
   exists h. split; [ exact Ev | ]. destruct FLv as [-> | (hd & (id & bp & o & I & S & L) & O)]; [ left; exact Lf | right ].
   destruct (proj2 (K id bp _ hd I S L) fl O) as (o' & -> & VP). clear hd id bp o I S L O. change (Val.load_result Mint32 (Vptr P o')) with (Vptr P o') in Lf.
   destruct (Pr _ Lf) as [[N | N] | (hd & Fh & O & (Ht & _))]; [ discriminate N | discriminate N | ].
-  assert (Gm : BuddyGeo.geo G m) by (eapply k_geo; [ eassumption .. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]).
+  assert (Gm : BuddyGeo.geo G m) by (eapply k_geo; [ eassumption .. | exact F ]).
   assert (Yx : ycast (Vsingle (fi 3684)) = Vint BuddyGeo.BX) by (vm_compute; reflexivity). assert (Yz : ycast (Vsingle (fi 4660)) = Vint BuddyGeo.BZ) by (vm_compute; reflexivity).
   rewrite Yx, Yz in Ht. destruct (proj2 Gm hd _ Fh O h Ht) as (bs & os & nx & nz & Es & L1 & L2 & L3 & Zx & Zz & Bh). injection Es as <- <-. cbn [Mem.loadv] in L1, L2, L3.
   exists P, o', nx, nz. split; [ exact Lf | split; [ | split; [ exact (ceq0_z _ Zx) | split; [ exact (ceq0_z _ Zz) | ] ] ] ].
-  - intros m1 F1. rewrite !(KP m1) by assumption. rewrite (KP m) in L1, L2, L3 by (first [ exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | exact VP ]). auto.
+  - intros m1 F1. rewrite !(KP m1) by assumption. rewrite (KP m) in L1, L2, L3 by (first [ exact F | exact VP ]). auto.
   - unfold btw in Bh. apply andb_prop in Bh as (B1 & B2). destruct (BuddyFloat.fi_val (-8200) ltac:(lia)) as (V1 & F1). destruct (BuddyFloat.fi_val (-2700) ltac:(lia)) as (V2 & F2).
     assert (Fh' : F32 h = true). { destruct h as [ s | [] | s pl e | s mm e B ]; first [ reflexivity | exfalso; vm_compute in B1; discriminate B1 | exfalso; vm_compute in B2; discriminate B2 ]. }
     split; [ exact Fh' | ]. apply (cmp_R Cle) in B1; [ | exact F1 | exact Fh' ]. apply (cmp_R Cle) in B2; [ | exact Fh' | exact F2 ]. rewrite V1 in B1. rewrite V2 in B2. lra.
+Qed.
+Theorem ff_step : forall m u act st ob rc b yv bf t m' vr, St m u act st ob rc b -> Genv.find_symbol G obj_behaviors._sObjFloor = Some bf ->
+  evf m (Internal surface_collision.f_find_floor) [Vsingle (fi 3684); yv; Vsingle (fi 4660); Vptr bf Ptrofs.zero] t m' vr ->
+  St m' u act st ob rc b /\ exists h, vr = Vsingle h /\ (Mem.load Mint32 m' bf 0 = Some (Vint Int.zero)
+    \/ exists P o nx nz, Mem.load Mint32 m' bf 0 = Some (Vptr P o) /\ lvl P o nx nz /\ isz nx /\ isz nz /\ F32 h = true /\ (-8200 <= R2 h <= -2700)%R).
+Proof.
+  intros m u act st ob rc b yv bf t m' vr T Sf H. destruct (ff_core m yv bf t m' vr) as (Fr & R); [ exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | eapply st_vb; eassumption | | left; eauto | exact H | ].
+  { intros id bl I S. apply (sym_ne lp _ _ _ _ S Sf). destruct I as [I | I]; [ destruct I as [<- | [<- | [<- | []]]] | destruct I as [<- | [<- | []]] ]; RenderAnim.neq. }
+  split; [ | exact R ]. eapply st_quiet; [ eassumption .. | ]. apply (q_id m m' _ Fr).
+  intros bl z [(id & I & S) | ->]; [ exists id; split; [ | exact S ]; unfold BQ; apply in_or_app; right; apply in_or_app; right; exact I | ].
+  exists obj_behaviors._sObjFloor. split; [ apply in_eqb; vm_compute; reflexivity | exact Sf ].
 Qed.
 
 (* ---- 4. from obj_update_pos_vel_xz to the end ---- *)
@@ -236,12 +248,12 @@ Proof.
   intros m u act st ob rc b h n Q T Pb Hn HQ. pose proof o_rng as (O1 & O2).
   let s := eval cbv [f_tail nsq fn_body OB.f_object_step] in f_tail in change f_tail with s.
   assert (Lc : Mem.load Mint32 m bco 0 = Some (Vptr pool (Ptrofs.repr oo))) by (edestruct st_rd as (Cu & _); [ .. | exact Cu ]; eassumption).
-  pose proof (s_bud _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as Bu. pose proof (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as Pc.
+  pose proof (s_bud _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as Bu. pose proof (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as Pc.
   assert (Pb' := Pb). unfold placed in Pb'. apply andb_prop in Pb' as (Pb' & _). apply andb_prop in Pb' as (Pb' & Qv). apply andb_prop in Pb' as (Qx & Qz).
   apply wp_seq. evs. stp. intros v1 m1 C. cal LOB dm_xz C.
   destruct Bu as (B1 & B2 & B3 & B4 & Bx & Bz & Bv & Bh & R1 & R2' & R3 & R4).
   destruct (xz_run G Hcenv pool bco oo Hco sinex n_cp O1 O2 m (b_v b) (b_x b) (b_z b) _ m1 v1
-    (k_sin lp pool la bco gmo bms bmp Hp Hms m0 k0 v0 b0 rs E m (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T)) Lc Bv (f0_z _ Qv) Bx Bz
+    (k_sin lp pool la bco gmo bms bmp Hp Hms m0 k0 v0 b0 rs E m (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T)) Lc Bv (f0_z _ Qv) Bx Bz
     (fun w => add_fix 3684 _ w (or_introl eq_refl) Qx) (fun w => add_fix 4660 _ w (or_intror (or_introl eq_refl)) Qz) C) as (F1 & X1 & Z1). clear C.
   assert (Kp : forall ch d, (forall x, d <= x < d + size_chunk ch -> ~ (160 <= x < 164 \/ 168 <= x < 172)) -> Mem.load ch m1 pool (oo + d) = Mem.load ch m pool (oo + d)).
   { intros ch d Hd. apply (fr_load _ _ _ _ _ _ F1); [ exact (load_valid _ _ _ _ _ Bx) | ]. intros i Hi (_ & Y). apply (Hd (i - oo)); lia. }
@@ -252,7 +264,7 @@ Proof.
     - destruct Pc as ((y & v & P1 & P2 & Y) & P3 & P4 & P5 & f & P6 & Fz). unfold settled, ldfl, LidPlace.bstill in *.
       split; [ exists y, v; split; [ | split; [ | exact Y ] ] | split; [ | split; [ | split; [ | exists f; split; [ | exact Fz ] ] ] ] ]; try assumption; rewrite Kp by (cbn [size_chunk]; lia); assumption. }
   assert (Lc1 : Mem.load Mint32 m1 bco 0 = Some (Vptr pool (Ptrofs.repr oo))) by (edestruct st_rd as (Cu & _); [ .. | exact Cu ]; eassumption).
-  destruct (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T1) as ((y & v & P1 & _ & (Fy & _ & Ry & _)) & _). unfold ldfl in P1.
+  destruct (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T1) as ((y & v & P1 & _ & (Fy & _ & Ry & _)) & _). unfold ldfl in P1.
   clear Lc B1 B2 B3 B4 Bx Bz Bv Bh R1 R2' R3 R4 Pc Kp F1 X1 Z1 T.
   set (L0 := [(OB._floorY, Vsingle h); (OB._waterY, Vsingle (Float32.of_int (Int.repr n)))]).
   eapply (wp_join G empty_env _ _ _ L0 (fun mm => mm = m1)).
@@ -273,19 +285,19 @@ Ltac tl := let s := eval cbv [f_tail nsq fn_body OB.f_object_step] in f_tail in 
 Ltac args := repeat first [ o1 | pcast | progress evs
   | let w := fresh "w" in let Ew := fresh "Ew" in intros w Ew; change (Some (Vint Int.zero) = Some w) in Ew; injection Ew as <-; evs ].
 Ltac ands := repeat match goal with |- _ /\ _ => split end.
-Theorem step_real : step_ok lp pool bms bob brc m0 k0.
+Theorem step_real : step_ok lp pool bms bob brc m0 k0 mV.
 Proof.
   intros m u act st ob rc b vr m' T Pb C. cal LOB dm_ost C. pose proof o_rng as (O1 & O2).
   assert (Vs : forall mm bb id bl, St mm u act st ob rc bb -> Genv.find_symbol G id = Some bl -> Mem.valid_block mm bl) by (intros; eapply st_vb; eassumption).
   assert (Lcs : forall mm bb, St mm u act st ob rc bb -> Mem.load Mint32 mm bco 0 = Some (Vptr pool (Ptrofs.repr oo))) by (intros mm bb Tm; edestruct st_rd as (Cu & _); [ .. | exact Cu ]; eassumption).
-  pose proof (Lcs _ _ T) as Lc. pose proof (s_bud _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as Bu. pose proof (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as Pc.
+  pose proof (Lcs _ _ T) as Lc. pose proof (s_bud _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as Bu. pose proof (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as Pc.
   assert (Pb' := Pb). unfold placed in Pb'. apply andb_prop in Pb' as (Pb' & Qh). apply andb_prop in Pb' as (Pb' & Qv). apply andb_prop in Pb' as (Qx & Qz).
   pose proof (f0_z _ Qv) as Zv.
   destruct Bu as (_ & _ & _ & _ & Bx & Bz & Bv & Bh & _). destruct Pc as ((y & v & P1 & P2 & Y) & _ & _ & P5 & _). unfold ldfl in P1, P2, P5.
   assert (Fy : F32 y = true) by exact (proj1 Y). assert (Ry : (-8200 <= R2 y <= -2000)%R) by exact (proj1 (proj2 (proj2 Y))).
-  assert (Gm : BuddyGeo.geo G m) by (eapply k_geo; [ eassumption .. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]).
+  assert (Gm : BuddyGeo.geo G m) by (eapply k_geo; [ eassumption .. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) ]).
   destruct sinex as (bsi & Hbs).
-  pose proof (proj1 (proj2 (k_sin lp pool la bco gmo bms bmp Hp Hms m0 k0 v0 b0 rs E m (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) _ Hbs))) as Sv.
+  pose proof (proj1 (proj2 (k_sin lp pool la bco gmo bms bmp Hp Hms m0 k0 v0 b0 rs E m (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) _ Hbs))) as Sv.
   assert (Ax : forall w, isz w -> Float32.add (b_x b) w = b_x b) by (intros w; exact (add_fix 3684 _ w (or_introl eq_refl) Qx)).
   assert (Az : forall w, isz w -> Float32.add (b_z b) w = b_z b) by (intros w; exact (add_fix 4660 _ w (or_intror (or_introl eq_refl)) Qz)).
   assert (ABx : b_x b = fi 3684) by exact (x_eq _ Qx). assert (ABz : b_z b = fi 4660) by exact (z_eq _ Qz).
@@ -334,21 +346,21 @@ Proof.
     apply wp_seta. intros ?. evs. tl. eapply wp_sub; [ | eapply (tail_ok m3 _ _ _ _ _ b h (-10000) Q T3 Pb (or_intror (or_introl eq_refl))); exact (HQ b Pb eq_refl eq_refl eq_refl eq_refl) ]. ls.
   - (* a level floor *)
     stp. args. intros w m3 C. cal LOB dm_trn C.
-    apply (turn_flr G Hcenv m2 P o h vx vz) in C as (-> & Fr); [ | exact (proj1 (proj2 (Lv m2 (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T2)))) ].
+    apply (turn_flr G Hcenv m2 P o h vx vz) in C as (-> & Fr); [ | exact (proj1 (proj2 (Lv m2 (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T2)))) ].
     assert (T3 : St m3 u act st ob rc b) by (eapply st_quiet; [ eassumption .. | ]; eapply fr_impl; [ | exact Fr ]; intros ? ? _ []).
     assert (Ln3 : Mem.load Mint32 m3 bf 0 = Some (Vptr P o)) by (rewrite (none_ld _ _ _ _ _ Fr (Vs _ _ _ _ T2 Sf)); exact Ln). clear Ln Fr T2 m2.
     evs. stp. repeat first [ BuddyNear.cmpv | progress evs ].
     match goal with |- context [Int.eq ?a ?c] => change (Int.eq a c) with true end. unfold Val.of_bool, Vtrue. evs.
     (* the water, far below *)
     sq. stp. args. intros w m4 C. cal LSC dm_wat C. pose proof (wat_same G _ _ _ _ _ C) as Em. 
-    apply (GeoVals.wat_val G) in C; [ | eapply k_env; [ eassumption .. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) ] ]. subst m4 w. rewrite c11.
+    apply (GeoVals.wat_val G) in C; [ | eapply k_env; [ eassumption .. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) ] ]. subst m4 w. rewrite c11.
     evs. stp. evs. stp. args. rewrite (low (-11000) y ltac:(lia) Fy (proj1 Ry)). apply WallMiss.cond_b; [ discriminate | intros _ ].
     sq. stp. evs. intros bf' Sf'. rewrite Sf in Sf'. injection Sf' as <-. evs. intros w Lw. change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in Lw.
     rewrite Ln3 in Lw. injection Lw as <-. evs. stp. args. intros w m5 C. cal LOB dm_cy C.
-    pose proof (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as F3. destruct (Lv m3 F3) as (N1 & N2 & N3).
-    destruct (s_gfx _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as (bpe & bg & go & Spe & Sbg & Lpe).
-    pose proof (s_bud _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as (B1 & B2 & B3 & B4 & Bx & Bz & Bv & Bh & R1 & R2' & R3 & R4).
-    destruct (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as ((yb & vb & P1 & P2 & Y3) & P3 & P4 & P5 & ff & P6 & Fz6). unfold ldfl in P1, P2, P3, P4, P5.
+    pose proof (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as F3. destruct (Lv m3 F3) as (N1 & N2 & N3).
+    destruct (s_gfx _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as (bpe & bg & go & Spe & Sbg & Lpe).
+    pose proof (s_bud _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as (B1 & B2 & B3 & B4 & Bx & Bz & Bv & Bh & R1 & R2' & R3 & R4).
+    destruct (s_plc _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T3) as ((yb & vb & P1 & P2 & Y3) & P3 & P4 & P5 & ff & P6 & Fz6). unfold ldfl in P1, P2, P3, P4, P5.
     assert (Npg : pool <> bg) by (apply (sym_ne lp _ _ _ _ Hp Sbg); RenderAnim.neq). assert (Npe : pool <> bpe) by (apply (sym_ne lp _ _ _ _ Hp Spe); RenderAnim.neq).
     apply (cy_run G Hcenv pool bco bpe bg oo Hco O1 O2 Spe) with (nx := nx) (nz := nz) (y := yb) (v := vb) (fv := b_v b) (op := go) in C;
       [ | apply (sym_ne lp _ _ _ _ Sbg Spe); RenderAnim.neq | exact Npe | exact Npg | exact n_cp | apply (sym_ne lp _ _ _ _ Hco Sbg); RenderAnim.neq | apply (sym_ne lp _ _ _ _ Hco Spe); RenderAnim.neq
