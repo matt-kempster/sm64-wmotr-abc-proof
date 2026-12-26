@@ -16,7 +16,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require obj_behaviors save_file object_list_processor area wmotr_level_data level_update camera behavior_script surface_load object_helpers behavior_actions surface_collision.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
-From SM64.Proofs.WMotRRequiresA Require FullPool AudioInv RenderAnim SndXc UnloadObj LsContract ObjLoop.
+From SM64.Proofs.WMotRRequiresA Require FfWorld FullPool AudioInv RenderAnim SndXc UnloadObj LsContract ObjLoop.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal.
 Import ListNotations.
@@ -60,6 +60,12 @@ Lemma opt_keep : forall {A} (f : option val -> option A) a b x, f None = None ->
   f a = Some x -> f b = Some x.
 Proof. intros A f a b x N K H. destruct a as [v|]; [ rewrite (K v eq_refl); exact H | congruence ]. Qed.
 
+(* THE BYTES OF THE MAIN POOL'S BLOCK A WALK WRITES: the spawn infos below the
+   node pool, the node pool, the surface pool.  The main pool is one block
+   (TRUST 3.6), and gCamera points into it too, so nothing here may ask for
+   another block: FfWorld.cam_w keeps the camera off these ranges. *)
+Definition PBW (PB : block) (no so : ptrofs) : reg := fun b z => b = PB /\
+  (Ptrofs.unsigned no - SI_SPAN <= z < Ptrofs.unsigned no + 56000 \/ Ptrofs.unsigned so <= z < Ptrofs.unsigned so + 110400).
 Section VIEW.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -74,6 +80,7 @@ Hypothesis Hco : Genv.find_symbol G OB._gCurrentObject = Some bco.
 Hypothesis Hmo : Genv.find_symbol G OLP._gMarioObject = Some gmo.
 (* the surface pools' block, which no symbol names *)
 Variable PB : block.
+Variables no so : ptrofs.
 Hypothesis Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB.
 
 (* ---- 2. the kept cells ---- *)
@@ -103,9 +110,29 @@ Definition NBL : list ident := [OLP._gObjectPool; OLP._gObjectListArray; OLP._gF
    and of the lid the offsets own *)
 Definition OFF (own : Z -> Prop) (k0 k : Z) : reg := fun b z =>
   (b = pool /\ exists j d, 0 <= j < NSLOT /\ (16 <= d < 96 \/ 104 <= d < 608) /\ z = j * OSZ + d /\ j <> k /\ (j <> k0 \/ own d))
-  \/ (~ LsContract.gblk G NBL b /\ b <> PB).
+  \/ (~ LsContract.gblk G NBL b /\ ~ PBW PB no so b z).
+(* the one byte of the camera that H reads (rd_cut: cutscene, +48) is off
+   what a walk writes; cam_ok_w gives it from the frame world *)
+Definition cam_ok (m : mem) : Prop := forall b o, gl G m Mint32 camera._gCamera 0 = Some (Vptr b o) ->
+  ~ LsContract.gblk G NBL b /\ ~ PBW PB no so b (Ptrofs.unsigned o + C_CUT).
+Theorem cam_ok_w : forall m bnp bsp, FfWorld.cam_w G m ->
+  Genv.find_symbol G surface_load._sSurfaceNodePool = Some bnp -> Genv.find_symbol G surface_load._sSurfacePool = Some bsp ->
+  Mem.load Mint32 m bnp 0 = Some (Vptr PB no) -> Mem.load Mint32 m bsp 0 = Some (Vptr PB so) -> cam_ok m.
+Proof.
+  intros m bnp bsp W Snp Ssp Ln Ls b o Lg. unfold gl in Lg. destruct (Genv.find_symbol G camera._gCamera) as [bg|] eqn:Sg; [ | discriminate Lg ].
+  rewrite CM.load_eq in Lg.
+  destruct (proj1 (FfWorld.cam_w_pins G m W) bg Sg b o Lg) as (ga & bad & o1 & Sa & La & Lc).
+  destruct (FfWorld.cam_w_cb G m W ga bad o1 Sa La) as (cb & co & Lc' & Pg & _ & _ & _ & Pl). rewrite Lc in Lc'. injection Lc' as <- <-.
+  destruct (FfWorld.cam_w_si G m W ga bad o1 Sa La) as (cb & co & Lc' & Si). rewrite Lc in Lc'. injection Lc' as <- <-.
+  split.
+  - intros (id & _ & S). exact (Plt_strict _ (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) Pg)).
+  - intros (E & R). subst b.
+    pose proof (Pl _ _ bsp PB so (or_introl eq_refl) Ssp Ls) as P1. pose proof (Pl _ _ bnp PB no (or_intror (or_introl eq_refl)) Snp Ln) as P2.
+    pose proof (Si bnp PB no Snp Ln) as P3. unfold FfWorld.CAM_SZ, FfWorld.SI_SPAN in *. unfold SI_SPAN in R. change C_CUT with 48 in R.
+    destruct P1 as [P1 | P1]; [ exact (P1 eq_refl) | ]. destruct P2 as [P2 | P2]; [ exact (P2 eq_refl) | ]. destruct P3 as [P3 | P3]; [ exact (P3 eq_refl) | ]. lia.
+Qed.
 Lemma off_gl : forall own k0 k id b z, Genv.find_symbol G id = Some b -> existsb (Pos.eqb id) NBL = false -> OFF own k0 k b z.
-Proof. intros own k0 k id b z S N. right. exact (conj (UnloadObj.gblk_not G NBL id b S N) (Gl id b S)). Qed.
+Proof. intros own k0 k id b z S N. right. exact (conj (UnloadObj.gblk_not G NBL id b S N) (fun K => Gl id b S (proj1 K))). Qed.
 Lemma off_pool : forall own k0 k j d n i, 0 <= j < NSLOT -> 104 <= d -> d + n <= 608 -> j <> k ->
   (j <> k0 \/ forall x, d <= x < d + n -> own x) -> j * OSZ + d <= i < j * OSZ + d + n -> OFF own k0 k pool i.
 Proof.
@@ -183,7 +210,7 @@ Qed.
 
 (* ---- 3. the lists ---- *)
 (* what the step needs to know of the entry: from ow_core (rings, scripts,
-   Mario's slot) and the camera's pins (its block is no global's) *)
+   Mario's slot) and the camera (cam_ok) *)
 Record vst (m : mem) (rs : list (list Z)) (k0 : Z) : Prop := {
   vs_rings : rings m pool la = Some rs;
   vs_nd : NoDup (concat rs);
@@ -192,7 +219,7 @@ Record vst (m : mem) (rs : list (list Z)) (k0 : Z) : Prop := {
   vs_cmd : forall j, In j (nth 9 rs []) \/ In j (nth 4 rs []) ->
     exists b o, Mem.load Mint32 m pool (j * OSZ + O_CMD) = Some (Vptr b o);
   vs_mar : exists km, In km (nth 0 rs []) /\ Mem.load Mint32 m gmo 0 = Some (slot_v pool km);
-  vs_cam : forall b o, gl G m Mint32 camera._gCamera 0 = Some (Vptr b o) -> ~ LsContract.gblk G NBL b /\ b <> PB }.
+  vs_cam : cam_ok m }.
 
 Lemma ring_rng : forall m rs i j, rings m pool la = Some rs -> (i < NLIST)%nat -> In j (nth i rs []) -> 0 <= j < NSLOT.
 Proof. intros m rs i j R Hi I. exact (proj1 (proj2 (ObjLoop.ring_i_spec _ _ _ _ _ (ObjLoop.rings_nth _ _ _ _ R i Hi)) j I)). Qed.
@@ -260,7 +287,7 @@ Proof.
   assert (Ec' : rd_cut G m' = Some cut).
   { unfold rd_cut in Ec |- *. destruct (gl G m Mint32 CA._gCamera 0) as [w|] eqn:Eg; [ | discriminate Ec ].
     rewrite (GK Mint32 CA._gCamera 0 _ ltac:(vm_compute; reflexivity) Eg). destruct w as [| | | | | b o]; try exact Ec.
-    refine (opt_keep zu _ _ _ eq_refl _ Ec). intros x. rewrite !CM.load_eq. apply K. intros i _. right. exact (Vcam b o eq_refl). }
+    refine (opt_keep zu _ _ _ eq_refl _ Ec). intros x. rewrite !CM.load_eq. apply K. cbn [size_chunk]. intros i Hi. right. replace i with (Ptrofs.unsigned o + C_CUT) by lia. exact (Vcam b o Eg). }
   rewrite Ec'.
   glo GK H zs Mint16signed CA._gCutsceneTimer 0. glo GK H zs Mint16signed CA._sCutsceneShot 0.
   glo GK H zu Mint8unsigned CA._sObjectCutscene 0. glo GK H zu Mint8unsigned CA._gRecentCutscene 0.
@@ -674,14 +701,13 @@ Qed.
 (* vst and est from the objects step's invariant *)
 Lemma vst_ow : forall m sdp gdi bm rs fs k0, ow_core G pool la fl gol gmo sdp gdi bm m rs fs ->
   In k0 (nth 9 rs []) -> runs G pool m k0 LIDS = true ->
-  (forall b o, gl G m Mint32 camera._gCamera 0 = Some (Vptr b o) -> b <> PB /\ forall id, Genv.find_symbol G id <> Some b) -> vst m rs k0.
+  cam_ok m -> vst m rs k0.
 Proof.
   intros m sdp gdi bm rs fs k0 W I0 R C. destruct (ow_part _ _ _ _ _ _ _ _ _ _ _ _ W) as (N & _).
-  constructor; [ exact (ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W) | exact (NoDup_app_remove_r _ _ N) | exact I0 | exact R | | | ].
+  constructor; [ exact (ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W) | exact (NoDup_app_remove_r _ _ N) | exact I0 | exact R | | | exact C ].
   - intros j Hj. destruct (ow_script _ _ _ _ _ _ _ _ _ _ _ _ W j) as (id & b & o & _ & _ & L); [ destruct Hj as [Hj | Hj]; exact (nth_in_concat _ _ _ Hj) | ].
     exists b, o. exact L.
   - destruct (ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (km & I1 & L & _). exists km. split; assumption.
-  - intros b o L. destruct (C b o L) as (C1 & C2). split; [ intros (id & _ & S); exact (C2 id S) | exact C1 ].
 Qed.
 Lemma est_ow : forall m sdp gdi bm rs fs, ow_core G pool la fl gol gmo sdp gdi bm m rs fs ->
   (fs = [] -> AudioInv.AudioInv G m) -> Ple (Genv.genv_next G) (Mem.nextblock m) -> est m rs fs.
