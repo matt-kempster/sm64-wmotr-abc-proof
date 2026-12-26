@@ -8697,9 +8697,10 @@ Section Link.
     exec_stmt function_entry2 G (cou_env b) le m (ObjLoop.app_seq COU_PRE Sskip) t le' m' out ->
     INV st m' /\ Vo m' st.
   (* the code after it.  Any temps: COU_POST re-reads objFlags; the one
-     temp it inherits, distanceFromMario, only picks a render-flag branch *)
+     temp it inherits, distanceFromMario, only picks a render-flag branch.
+     Asked at the states the loop exits in only (ext, 2026-12-25) *)
   Definition post_keep : Prop := forall b le m t le' m' out st,
-    INVx st m -> Vo m st -> In st vm_tab ->
+    INVx st m -> Vo m st -> In st vm_tab -> Qs st -> ext st ->
     exec_stmt function_entry2 G (cou_env b) le m COU_POST t le' m' out ->
     INVo st m' /\ Vo m' st.
   (* freeing a block allocated after an INV state (the local filler[4])
@@ -8756,7 +8757,7 @@ Section Link.
     apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _ Y5 (cou_ag bF)) in N3.
     destruct (seg Hk _ _ _ _ _ _ _ _ _ _ _ _ _ _ st Hst HQ HV1 HI1 N1 N2 N3)
       as (_ & _ & _ & st' & Hst' & HQ' & HV2 & HI2 & Hx2).
-    destruct (Hpost bF _ _ _ _ _ _ st' HI2 HV2 Hst' Y6) as (HI3 & HV3).
+    destruct (Hpost bF _ _ _ _ _ _ st' HI2 HV2 Hst' HQ' Hx2 Y6) as (HI3 & HV3).
     (* the local is freed *)
     match goal with Hf : Mem.free_list ?M _ = Some ?R |- _ =>
       change (Mem.free_list M [(bF, 0, 4)] = Some R) in Hf; cbn [Mem.free_list] in Hf;

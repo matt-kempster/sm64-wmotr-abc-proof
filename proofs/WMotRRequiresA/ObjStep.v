@@ -18,8 +18,8 @@
 (* ghost fact X := "the object is in its ring" (in_ring_tr: the links are  *)
 (* off the VM cells, so the ghost's rings are the real memory's).          *)
 (* What remains is cou_keeps: the keeps INV_k's dispatch loop reads       *)
-(* (ObjRows.ghost_keeps at the ghost, ObjRows.rest_keeps at INV_k) and the *)
-(* code after the segment (BhvStep.post_keep at INV_k), per                *)
+(* (ObjRows.ghost_keeps at the ghost, ObjRows.rest_keeps at INV_k; the code *)
+(* before and after the segment is PROVED: PreKeep, PostKeep), per         *)
 (* slot k, its start VM state st0, the entry's nextblock and the ring the  *)
 (* object runs in -- premises about Pobjl / INV_k memories only.           *)
 (* TERRAIN (2026-11-08): the same walk generic in the ghost fact (rest_saX *)
@@ -42,7 +42,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ClearKeep BhvS
   ObjStepSplit UnloadRows RenderAnim RenderKeep FpuFloor ObjSelf BhvKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit ObjRows ObjGfl ObjFld ObjFldLo FieldWin FieldWinCensus.
 From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone StoreKeeps HsKeep HbKeep LcdKeep TyPosKeep.
-From SM64.Proofs.WMotRRequiresA Require RestKeep SpawnOw SpawnRow NvTab NativeVals GsfrKeep PreKeep.
+From SM64.Proofs.WMotRRequiresA Require ObjFlags RestKeep SpawnOw SpawnRow NvTab NativeVals GsfrKeep PreKeep PostKeep.
 From SM64.Proofs Require Generic.ClosedMem.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -53,6 +53,7 @@ Module OLP := object_list_processor.
 Module BS := behavior_script.
 Module RA := RenderAnim.
 Module PK := PollKeep.
+Module OF := ObjFlags.
 Module CM := SM64.Proofs.Interp.CMem.
 
 (* ---------------------------------------------------------------------- *)
@@ -460,9 +461,7 @@ Section STEP.
       Genv.find_symbol G BS._gCurrentObject = Some go -> Genv.find_symbol G OLP._gObjectPool = Some pool ->
       Genv.find_symbol G BS._gCurBhvCommand = Some bcc -> Genv.find_symbol G BS._gRandomSeed16 = Some sb ->
       0 <= k < OW.NSLOT -> In st0 vm_tab ->
-      ObjRows.rest_keeps lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 (XF hd pool k)
-      /\ BhvStep.post_keep lp pool (k * OW.OSZ) (INVX go pool (k * OW.OSZ) bcc st0 nb0 (XF hd pool k))
-           (INVO go pool (k * OW.OSZ) bcc st0 nb0 (XF hd pool k)).
+      ObjRows.rest_keeps lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 (XF hd pool k).
 
   Definition cou_keeps (ls : list nat) : Prop := cou_keeps_g (XR ls).
 
@@ -829,9 +828,10 @@ Section STEP.
     Mem.store ch m pool z0 v = Some m1 ->
     (forall k', OW.can_traj G pool m k' -> OW.can_traj G pool m1 k') ->
     (forall k', OW.lid_at G pool m k' -> OW.lid_at G pool m1 k') ->
+    (forall k', OW.flg_at G pool m k' -> OW.flg_at G pool m1 k') ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m1.
   Proof.
-    intros Pv PS PG XF Hxs pool hd k js st0 m m1 ch z0 v d n Hp Hk Hj Hd Hdn H47 Hz Hv (HP & HV & HX) S KT KL.
+    intros Pv PS PG XF Hxs pool hd k js st0 m m1 ch z0 v d n Hp Hk Hj Hd Hdn H47 Hz Hv (HP & HV & HX) S KT KL KF.
     pose proof (pc_of_P _ HP) as Hpc.
     assert (HP1 : Pobjl m1) by (apply P_of_pc; eapply ObjFld.fld_pc_t; eassumption).
     split; [ exact HP1 | split ].
@@ -858,6 +858,7 @@ Section STEP.
     Mem.store ch m pool z0 v = Some m1 ->
     (forall k', OW.can_traj G pool m k' -> OW.can_traj G pool m1 k') ->
     (forall k', OW.lid_at G pool m k' -> OW.lid_at G pool m1 k') ->
+    (forall k', OW.flg_at G pool m k' -> OW.flg_at G pool m1 k') ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m1.
   Proof. exact (fld_gtP (fun _ => False) (fun b F => False_ind _ F) (fun b F => False_ind _ F)). Qed.
 
@@ -875,9 +876,10 @@ Section STEP.
     BhvStep.cvok Pv ch v ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m ->
     Mem.store ch m pool z0 v = Some m1 ->
+    (forall k', OW.flg_at G pool m k' -> OW.flg_at G pool m1 k') ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m1.
   Proof.
-    intros Pv PS PG XF Hxs pool hd k js st0 m m1 ch z0 v d n Hp Hk Hj Hd (D1 & D2 & Dh) Hz Hv HG S.
+    intros Pv PS PG XF Hxs pool hd k js st0 m m1 ch z0 v d n Hp Hk Hj Hd (D1 & D2 & Dh) Hz Hv HG S KF.
     assert (Hdn : 136 <= d /\ d <= n <= 460
      /\ forall off e, (e <= 156 \/ 160 <= off) -> (e <= 400 \/ 404 <= off) -> FieldWin.ucl off e ->
           e <= d \/ n <= off) by exact (conj D1 (conj D2 (ObjFld.dn_weak d n Dh))).
@@ -885,7 +887,7 @@ Section STEP.
     { destruct (Dh 324 328 ltac:(lia) ltac:(lia) ltac:(unfold FieldWin.ucl_h; lia)) as [L | L]; [ right | left ]; exact L. }
     pose proof (pc_of_P _ (proj1 HG)) as Hpc.
     apply (fld_gtP Pv PS PG XF Hxs pool hd k js st0 m m1 ch z0 v d n Hp Hk Hj Hd Hdn H47 Hz Hv HG S);
-      [ eapply ObjFld.kt_win | eapply ObjFld.kl_win ]; eassumption.
+      [ eapply ObjFld.kt_win; eassumption | eapply ObjFld.kl_win; eassumption | exact KF ].
   Qed.
 
   Lemma fld_g : forall XF, xf_st XF -> forall pool hd k js st0 m m1 ch z0 v d n,
@@ -898,6 +900,7 @@ Section STEP.
     BhvStep.cvok (fun _ => False) ch v ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m ->
     Mem.store ch m pool z0 v = Some m1 ->
+    (forall k', OW.flg_at G pool m k' -> OW.flg_at G pool m1 k') ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m1.
   Proof. exact (fld_gP (fun _ => False) (fun b F => False_ind _ F) (fun b F => False_ind _ F)). Qed.
 
@@ -907,11 +910,15 @@ Section STEP.
     In f FieldWinCensus.win_fields_ow -> size_chunk ch <= 4 -> BhvStep.cvok (fun _ => False) ch v ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m ->
     Mem.store ch m pool (k * OW.OSZ + 136 + 4 * f) v = Some m1 ->
+    (* FLG (2026-12-25): a store of oFlags itself *)
+    (f = 1 -> OW.flg_at G pool m k -> OW.flg_at G pool m1 k) ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m1.
   Proof.
-    intros XF Hxs pool hd k st0 m m1 ch f v Hp Hk H0 Hf Hs Hv HG S.
+    intros XF Hxs pool hd k st0 m m1 ch f v Hp Hk H0 Hf Hs Hv HG S H1f.
+    destruct (ObjFld.field_dn f Hf) as (F1 & F2 & _).
     apply (fld_g XF Hxs pool hd k k st0 m m1 ch (k * OW.OSZ + 136 + 4 * f) v (136 + 4 * f) (140 + 4 * f) Hp Hk Hk (PK.vm_depth st0 H0)
-             (ObjFld.field_dn f Hf)); [ lia | exact Hv | exact HG | exact S ].
+             (ObjFld.field_dn f Hf)); [ lia | exact Hv | exact HG | exact S | ].
+    exact (OF.flg_st G pool m m1 ch k f v S Hs ltac:(lia) H1f).
   Qed.
 
   (* the census (FieldWinCensus): every reachable SET_FLOAT / ADD_INT /
@@ -979,6 +986,16 @@ Section STEP.
       [ left; reflexivity | right; left; reflexivity | right; right; left; reflexivity | right; right; right; exact Hf ].
   Qed.
 
+  (* FLG: the running script's own store of field 1 (ObjFlags.f1_keep) *)
+  Ltac f1_side HG Hst HQ Hw Ho S :=
+    let E1 := fresh "E1" in intros E1;
+    refine (OF.f1_keep lp _ _ _ _ _ _ _ _ _ (proj1 (proj2 HG)) Hst HQ Hw _ E1 S _ _);
+    [ rewrite Ho; unfold OF.F1OPS; cbn [In]; repeat (first [ left; reflexivity | right ]) | cbn [size_chunk]; lia
+    | rewrite Ho; first [ let X := fresh in intros X; discriminate X |
+        (* no bare discriminate / eassumption: they evaluate the Mem.store hypothesis and hang *)
+        intros _; match goal with L : Mem.load Mint32 _ _ _ = Some (Vint ?o) |- _ =>
+                    exact (conj eq_refl (ex_intro _ o (conj L eq_refl))) end ] ].
+
   Ltac wf_side := first [ rewrite FieldWinCensus.win_fields_ow_value; cbn [In]; repeat (first [ left; reflexivity | right ])
                         | cbn [size_chunk]; lia | exact I | cbn; exact I ].
 
@@ -988,8 +1005,8 @@ Section STEP.
     BhvStep.setf_keep pool (k * OW.OSZ) (fun _ : vst => ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k))
       (ObjFamily.Qfam (v_s st0)).
   Proof.
-    intros XF Hxs pool hd k st0 Hp Hk H0 m st w m1 HG Hst _ Hw Ho S.
-    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 _ _ _ HG S); [ | wf_side | wf_side ].
+    intros XF Hxs pool hd k st0 Hp Hk H0 m st w m1 HG Hst HQ Hw Ho S.
+    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 _ _ _ HG S _); [ | wf_side | wf_side | f1_side HG Hst HQ Hw Ho S ].
     apply (win_op st w Hst Hw). rewrite Ho. cbn [In]. repeat (first [ left; reflexivity | right ]).
   Qed.
 
@@ -998,8 +1015,8 @@ Section STEP.
     BhvStep.addi_keep pool (k * OW.OSZ) (fun _ : vst => ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k))
       (ObjFamily.Qfam (v_s st0)).
   Proof.
-    intros XF Hxs pool hd k st0 Hp Hk H0 m st w old m1 HG Hst _ Hw Ho _ S.
-    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 _ _ _ HG S); [ | wf_side | wf_side ].
+    intros XF Hxs pool hd k st0 Hp Hk H0 m st w old m1 HG Hst HQ Hw Ho Lo S.
+    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 _ _ _ HG S _); [ | wf_side | wf_side | f1_side HG Hst HQ Hw Ho S ].
     apply (win_op st w Hst Hw). rewrite Ho. cbn [In]. repeat (first [ left; reflexivity | right ]).
   Qed.
 
@@ -1051,9 +1068,9 @@ Section STEP.
     BhvStep.sir_keep pool (k * OW.OSZ) sb (fun _ : vst => ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k))
       (ObjFamily.Qfam (v_s st0)).
   Proof.
-    intros XF Hxs pool hd k st0 sb Hp Hsb Hk H0 m st w z u ri m1 m2 HG Hst _ Hw Ho _ _ _ C S.
+    intros XF Hxs pool hd k st0 sb Hp Hsb Hk H0 m st w z u ri m1 m2 HG Hst HQ Hw Ho _ _ _ C S.
     pose proof (seed_gp XF Hxs pool hd k st0 sb m m1 Hp Hsb H0 HG C) as HG1.
-    refine (fld_win_g XF Hxs pool hd k st0 m1 m2 _ (byte2 w) _ Hp Hk H0 _ _ _ HG1 S); [ | wf_side | wf_side ].
+    refine (fld_win_g XF Hxs pool hd k st0 m1 m2 _ (byte2 w) _ Hp Hk H0 _ _ _ HG1 S _); [ | wf_side | wf_side | f1_side HG1 Hst HQ Hw Ho S ].
     apply (win_op st w Hst Hw). rewrite Ho. cbn [In]. repeat (first [ left; reflexivity | right ]).
   Qed.
 
@@ -1325,7 +1342,8 @@ Section STEP.
     destruct (srf_op st w Hst Hw Ho) as [E | Hf];
       [ exact (srf27_g XF Hxs pool hd k st0 sb Hp Hsb Hk H0 m st w z u m1 m2 HG Hst HQ Hw Ho E Hz Hu C S) | ].
     pose proof (seed_gp XF Hxs pool hd k st0 sb m m1 Hp Hsb H0 HG C) as HG1.
-    exact (fld_win_g XF Hxs pool hd k st0 m1 m2 Mfloat32 (byte2 w) _ Hp Hk H0 Hf ltac:(cbn [size_chunk]; lia) I HG1 S).
+    refine (fld_win_g XF Hxs pool hd k st0 m1 m2 Mfloat32 (byte2 w) _ Hp Hk H0 Hf ltac:(cbn [size_chunk]; lia) I HG1 S _).
+    f1_side HG1 Hst HQ Hw Ho S.
   Qed.
 
   Lemma ori_g : forall XF, xf_st XF -> forall pool hd k st0,
@@ -1333,8 +1351,8 @@ Section STEP.
     BhvStep.ori_keep pool (k * OW.OSZ) (fun _ : vst => ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k))
       (ObjFamily.Qfam (v_s st0)).
   Proof.
-    intros XF Hxs pool hd k st0 Hp Hk H0 m st w old m1 HG Hst _ Hw Ho _ S.
-    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 _ _ _ HG S); [ | wf_side | wf_side ].
+    intros XF Hxs pool hd k st0 Hp Hk H0 m st w old m1 HG Hst HQ Hw Ho Lo S.
+    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 _ _ _ HG S _); [ | wf_side | wf_side | f1_side HG Hst HQ Hw Ho S ].
     apply (win_op st w Hst Hw). rewrite Ho. cbn [In]. repeat (first [ left; reflexivity | right ]).
   Qed.
 
@@ -1343,8 +1361,8 @@ Section STEP.
     BhvStep.atex_keep pool (k * OW.OSZ) (fun _ : vst => ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k))
       (ObjFamily.Qfam (v_s st0)).
   Proof.
-    intros XF Hxs pool hd k st0 Hp Hk H0 m st w old m1 HG Hst _ Hw Ho _ S.
-    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 _ _ _ HG S); [ | wf_side | wf_side ].
+    intros XF Hxs pool hd k st0 Hp Hk H0 m st w old m1 HG Hst HQ Hw Ho Lo S.
+    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 _ _ _ HG S _); [ | wf_side | wf_side | f1_side HG Hst HQ Hw Ho S ].
     apply (win_op st w Hst Hw). rewrite Ho. cbn [In]. repeat (first [ left; reflexivity | right ]).
   Qed.
 
@@ -1361,11 +1379,11 @@ Section STEP.
     destruct (set_op st w Hst Hw Ho) as [E5 | [E42 | [E47 | Hf]]].
     3: { exfalso. exact (set47_live st w Hst Hw Ho E47 (ObjFamily.Qfam_live _ _ HQ)). }
     - rewrite E5 in S.
-      refine (fld_g XF Hxs pool hd k k st0 m m1 _ _ _ 156 160 Hp Hk Hk (PK.vm_depth st0 H0) _ _ _ HG S);
-        [ | cbn [size_chunk]; lia | exact I ].
+      refine (fld_g XF Hxs pool hd k k st0 m m1 _ _ _ 156 160 Hp Hk Hk (PK.vm_depth st0 H0) _ _ _ HG S _);
+        [ | cbn [size_chunk]; lia | exact I | exact (OF.flg_st G pool m m1 _ k 5 _ S ltac:(cbn [size_chunk]; lia) ltac:(lia) (fun E => ltac:(discriminate E))) ].
       split; [ lia | split; [ lia | ] ]. intros off e A _ _. exact A.
     - rewrite E42 in S. exact (K42 m st w m1 Hnw HG Hst HQ Hw Ho E42 S).
-    - refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 Hf _ _ HG S); wf_side.
+    - refine (fld_win_g XF Hxs pool hd k st0 m m1 _ (byte2 w) _ Hp Hk H0 Hf _ _ HG S _); [ wf_side | wf_side | f1_side HG Hst HQ Hw Ho S ].
   Qed.
 
   (* PARENT_BIT_CLEAR: the store into the PARENT's field 22 (a window).
@@ -1376,7 +1394,7 @@ Section STEP.
     BhvStep.pbc_keep pool (k * OW.OSZ) (fun _ : vst => ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k))
       (ObjFamily.Qfam (v_s st0)).
   Proof.
-    intros XF Hxs pool hd k st0 Hp Hk H0 m st w po a old m1 HG Hst _ Hw Ho Lp Hpo _ _ _ S.
+    intros XF Hxs pool hd k st0 Hp Hk H0 m st w po a old m1 HG Hst _ Hw Ho Lp Hpo _ _ Lo S.
     pose proof HG as ((_ & _ & _ & _ & _ & How) & _).
     pose proof How as (pool' & la & fl & gol & gmo' & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & C).
     rewrite Hp in S1. injection S1 as <-.
@@ -1390,9 +1408,17 @@ Section STEP.
       rewrite !Ptrofs.unsigned_repr in Ej by (change Ptrofs.max_unsigned with 4294967295; unfold OW.OSZ, OW.NSLOT in *; lia).
       exact Ej. }
     subst po.
+    assert (Hdnw := ObjFld.field_dn (byte2 w) (win_op st w Hst Hw ltac:(rewrite Ho; cbn [In]; repeat (first [ left; reflexivity | right ])))).
     refine (fld_g XF Hxs pool hd k j st0 m m1 _ _ _ (136 + 4 * byte2 w) (140 + 4 * byte2 w) Hp Hk Hj
-              (PK.vm_depth st0 H0) _ _ _ HG S); [ | cbn [size_chunk]; lia | exact I ].
-    apply ObjFld.field_dn. apply (win_op st w Hst Hw). rewrite Ho. cbn [In]. repeat (first [ left; reflexivity | right ]).
+              (PK.vm_depth st0 H0) Hdnw _ _ HG S _); [ cbn [size_chunk]; lia | exact I | ].
+    (* FLG: the store clears bits of the parent's field *)
+    destruct Hdnw as (F1 & F2 & _).
+    refine (OF.flg_st G pool m m1 _ j (byte2 w) _ S ltac:(cbn [size_chunk]; lia) ltac:(lia) _).
+    intros E F s Hs R. unfold OW.O_OFLAGS in *. rewrite E in Lo, S. change (136 + 4 * 1) with 140 in *.
+    rewrite (OF.runs_st G pool m m1 _ j 1 _ s S ltac:(cbn [size_chunk]; lia) ltac:(lia)) in R.
+    destruct (F s Hs R) as (f0 & L0 & A0). unfold OW.O_OFLAGS in L0. rewrite <- Z.add_assoc in Lo, S. change (136 + 4 * 1) with 140 in *.
+    rewrite Lo in L0. injection L0 as <-.
+    eexists. split; [ exact (Mem.load_store_same _ _ _ _ _ _ S) | exact (OF.flg_clear _ _ _ A0) ].
   Qed.
 
   (* M21: PARENT_BIT_CLEAR's parent (BhvStep.par51_ok).  Every reachable
@@ -1501,7 +1527,8 @@ Section STEP.
              (fun b (E : b = bt) => ex_intro (fun id => Genv.find_symbol G id = Some b) ta (eq_ind_r (fun x => Genv.find_symbol G ta = Some x) Hbt E))
              XF Hxs pool hd k k st0 m m1 Mint32 (k * OW.OSZ + 136 + 4 * 38) (Vptr bt oa) (136 + 4 * 38) (140 + 4 * 38)
              Hp Hk Hk (PK.vm_depth st0 H0) (ObjFld.field_dn 38 ltac:(wf_side)));
-      [ cbn [size_chunk]; lia | reflexivity | exact HG | exact S ].
+      [ cbn [size_chunk]; lia | reflexivity | exact HG | exact S
+      | exact (OF.flg_st G pool m m1 _ k 38 _ S ltac:(cbn [size_chunk]; lia) ltac:(lia) (fun E => ltac:(discriminate E))) ].
   Qed.
 
   (* M22: LOAD_COLLISION_DATA (BhvStep.lcd_keep).  Every reachable 0x2A
@@ -1808,7 +1835,8 @@ Section STEP.
       exact (fld_gt XF Hxs pool hd k k st0 g ga Mfloat32 (k * OW.OSZ + 136 + 4 * i) v 356 368 Hp Hk Hk Hd Hdn
                ltac:(right; lia) ltac:(cbn [size_chunk]; lia) I HGg S
                (kt_off pool k st0 g ga Mfloat32 (k * OW.OSZ + 136 + 4 * i) v S ltac:(lia) ltac:(cbn [size_chunk]; lia) Nc (proj1 (proj2 HGg)))
-               (kl_off pool k st0 g ga Mfloat32 (k * OW.OSZ + 136 + 4 * i) v S ltac:(lia) ltac:(cbn [size_chunk]; lia) L0 (proj1 (proj2 HGg)))). }
+               (kl_off pool k st0 g ga Mfloat32 (k * OW.OSZ + 136 + 4 * i) v S ltac:(lia) ltac:(cbn [size_chunk]; lia) L0 (proj1 (proj2 HGg)))
+               (OF.flg_st G pool g ga _ k i v S ltac:(cbn [size_chunk]; lia) ltac:(lia) (fun E => ltac:(exfalso; lia)))). }
     exact (Hst _ _ 57 _ (Hst _ _ 56 _ (Hst _ _ 55 _ HG ltac:(lia) S1) ltac:(lia) S2) ltac:(lia) S3).
   Qed.
 
@@ -1818,12 +1846,12 @@ Section STEP.
       (ObjFamily.Qfam (v_s st0)).
   Proof.
     intros XF Hxs pool hd k st0 Hp Hk H0 m st w z1 z2 z3 m1 m2 m3 m4 m5 m6 HG _ _ _ _ _ _ _ S1 S2 S3 S4 S5 S6.
-    refine (fld_win_g XF Hxs pool hd k st0 m5 m6 _ 59 _ Hp Hk H0 _ _ _ _ S6); [ wf_side | wf_side | wf_side | ].
-    refine (fld_win_g XF Hxs pool hd k st0 m4 m5 _ 58 _ Hp Hk H0 _ _ _ _ S5); [ wf_side | wf_side | wf_side | ].
-    refine (fld_win_g XF Hxs pool hd k st0 m3 m4 _ 41 _ Hp Hk H0 _ _ _ _ S4); [ wf_side | wf_side | wf_side | ].
-    refine (fld_win_g XF Hxs pool hd k st0 m2 m3 _ 52 _ Hp Hk H0 _ _ _ _ S3); [ wf_side | wf_side | wf_side | ].
-    refine (fld_win_g XF Hxs pool hd k st0 m1 m2 _ 23 _ Hp Hk H0 _ _ _ _ S2); [ wf_side | wf_side | wf_side | ].
-    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ 40 _ Hp Hk H0 _ _ _ HG S1); [ wf_side | wf_side | wf_side ].
+    refine (fld_win_g XF Hxs pool hd k st0 m5 m6 _ 59 _ Hp Hk H0 _ _ _ _ S6 (fun E => ltac:(discriminate E))); [ wf_side | wf_side | wf_side | ].
+    refine (fld_win_g XF Hxs pool hd k st0 m4 m5 _ 58 _ Hp Hk H0 _ _ _ _ S5 (fun E => ltac:(discriminate E))); [ wf_side | wf_side | wf_side | ].
+    refine (fld_win_g XF Hxs pool hd k st0 m3 m4 _ 41 _ Hp Hk H0 _ _ _ _ S4 (fun E => ltac:(discriminate E))); [ wf_side | wf_side | wf_side | ].
+    refine (fld_win_g XF Hxs pool hd k st0 m2 m3 _ 52 _ Hp Hk H0 _ _ _ _ S3 (fun E => ltac:(discriminate E))); [ wf_side | wf_side | wf_side | ].
+    refine (fld_win_g XF Hxs pool hd k st0 m1 m2 _ 23 _ Hp Hk H0 _ _ _ _ S2 (fun E => ltac:(discriminate E))); [ wf_side | wf_side | wf_side | ].
+    refine (fld_win_g XF Hxs pool hd k st0 m m1 _ 40 _ Hp Hk H0 _ _ _ HG S1 (fun E => ltac:(discriminate E))); [ wf_side | wf_side | wf_side ].
   Qed.
 
   (* ---- SCALE (2026-11-09): three f32 stores into slot k's header.gfx.scale
@@ -2201,7 +2229,13 @@ Section STEP.
       pose proof HV0 as ((b0 & Hb0 & L0) & _).
       rewrite Lb in L0. injection L0 as Eb _. subst b0.
       assert (Ei : v_s st0 = id) by (eapply Genv.genv_vars_inj; [ exact Hb0 | exact Hb ]). rewrite Ei. exact Hid. }
-    destruct (K go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hk Hst0) as (RK & KPOST).
+    pose proof (K go pool bcc sb hd k st0 (Mem.nextblock m) Hgo Hp Hbcc Hsb Hk Hst0) as RK.
+    (* the code after it (PostKeep, PROVED 2026-12-25 from obj_w's FLG) *)
+    pose proof (PostKeep.post_keep_flg lp H12 Hsq bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 HSafeB_scr HSafeB_gsv go pool bcc k
+                  Hgo Hp Hbcc Hk st0 (Mem.nextblock m) (XF hd pool k) Hst0
+                  (fun g la rs HXg Sl R => conj (Hxr pool hd k g Hp Hk HXg la rs Sl R)
+                     (fun Pf => Hxt Pf pool hd k g Hp Hk HXg la rs Sl R))
+                  (fun g g1 HPg HPg1 => Hxs pool hd k g g1 Hp HPg HPg1)) as KPOST.
     (* the code before the script loop (PreKeep, PROVED 2026-12-25) *)
     pose proof (PreKeep.pre_keep_pf lp H12 Hsq bm Hbm_sym bc oc0 SafeB Hbc_sym go pool bcc k Hgo Hp Hk Hpg Hbp st0 (Mem.nextblock m)
                   (XF hd pool k) Hst0
