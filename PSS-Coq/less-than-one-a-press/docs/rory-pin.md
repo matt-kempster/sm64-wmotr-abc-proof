@@ -107,7 +107,7 @@ Varying initial X and Z independently from −48 to +48 in steps of six gives 28
 
 **A [short catch](../instrumentation/fast-reset/rory-origin.md) trades the long fall for two other problems.** Supply an already decelerating +290 start at the corner and Mario drops at +289, gets pushed back onto 1541 on his first air quarter and can launch at +286.419. He can bounce on 1585, but the best tested clearance after the bounce was only 474.877. Rocq shows why extra steering alone is insufficient on that face under the stated motion bounds. A bounce with travel bounded by starting at 247 and gaining 0.16 per update stays strictly below 500. The new start itself still needs controller access.
 
-**What to test next.** Try changing the last turn before 890 so that Mario arrives with less westward drift and more speed. Compare the action and direction on the update after contact with 894. For the short catch, look for extra positive Z travel, extra height or a different starting plane. Crossing a seam after the bounce gives very little height here.
+**[The return through 890](../instrumentation/fast-reset/rory890.md).** The controller brings +269.884 through 890 into both walls. Rocq excludes ground support on the next quarter after the ordinary 890 or 1183 turn for an unchanged westward uphill heading, a next movement magnitude of 204–420, the small contact box on 1541 and the stated wall bounds. The other end of the road, 881, can turn Mario downhill but the observed +278.884 exit falls east. A different way to start braking on the way down now matters more than another faster uphill return.
 
 ## Different departures and a different bounce
 

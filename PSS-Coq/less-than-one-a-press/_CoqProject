@@ -69,4 +69,5 @@ proofs/NeutralLanding.v
 proofs/RoryApproach.v
 proofs/RoryCosine.v
 proofs/RoryThird.v
+proofs/Rory890.v
 proofs/MainTheorem.v
