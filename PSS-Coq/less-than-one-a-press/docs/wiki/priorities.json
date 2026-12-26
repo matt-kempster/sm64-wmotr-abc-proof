@@ -61,8 +61,21 @@
         "w894",
         "w1690"
       ],
-      "why": "A supplied +307.181 landing on 1541 leads to a pickup. The +304.364 controller drop goes uphill. Detours through 890 reach 894 and 1690, but neither turns Mario downhill. Rocq excludes a lone push with ground support away from X 1456 in this strip.",
-      "test": "Change the turn before 890. Try to keep more speed and drift less far west. Look for 1050 to push Mario back onto 1541 after 894, then check for downhill movement and an immediate slide on the next update."
+      "why": "The supplied landing on 1541 leads to a pickup. Skipping 1188 gets a real +269.884 catch after 890 and 1050 supplies the extra push. The next quarter still leaves the road under the proved uphill conditions.",
+      "test": "Look for downhill motion before the catch. Check a landing or action change near the lip, with the actual slide direction and speed on the first airborne update."
+    },
+    {
+      "id": "upper-arch",
+      "name": "The upper arch",
+      "chance": "1–2%",
+      "focus": [
+        "arch1220",
+        "archroad",
+        "archrails",
+        "archplatform"
+      ],
+      "why": "The charge and all three flights use controller inputs. The road bounce has too little height. The outer rail loses the road, and the inner rail is out of reach for the checked fast approaches. Releasing A after the high platform gets under the roof at +219.522, but Mario hits 772.",
+      "test": "Try a different release and bounce timing to keep steering longer. Check the floor at the timer test, the angle at 772 and the speed left toward the box. A bigger gap over the void alone does not help."
     },
     {
       "id": "finish-room",
@@ -134,8 +147,8 @@
         "downhill",
         "rory"
       ],
-      "why": "Rory’s pin can charge and release from a prepared +288 brake. The real downhill brake touches the pair at +71.4. The +281.884 controller contact goes uphill in the wrong action.",
-      "test": "Look for an earlier brake on flat road 1231 that avoids the walk cutting speed to 48. Require repeated wall pairs before testing release."
+      "why": "Rory Coughlan’s recording demonstrates a pickup. The ordinary brake touches both walls at +71.4. Rocq excludes three paired catches on the fixed-direction approach from the specified flat starts.",
+      "test": "Look for a way to start braking after a change of heading or a landing closer to the corner. Check for three consecutive pairs on 894 and 1050 before optimizing speed."
     },
     {
       "id": "short-returns",
@@ -300,7 +313,7 @@
       "focus": [
         "upper"
       ],
-      "why": "The three accessible upper charges reach about −200. The working eight-turn start uses +360.845, and the direction is wrong as well.",
+      "why": "The three earlier charges reach about −200. The separate upper arch reaches +272.800 but points off the road. Getting +360.845 and the right direction for the eight-turn start remains open.",
       "test": "Look for an action that changes the charging cycle itself. Check the release velocity across both axes before testing a wall sequence."
     },
     {

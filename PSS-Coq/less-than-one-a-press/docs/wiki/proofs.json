@@ -303,5 +303,86 @@
       "instrumentation/fast-reset/third-turn.md",
       "instrumentation/fast-reset/third_turn.cpp"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why doesn’t the push on 1050 buy another step?",
+    "claim": "After the turn on 890, the rail puts Mario back at X 1479.879. The edge is at 1456. That leaves just under 24 units of road. On his very next quarter-step he goes nearly 59 units west. His foot has already missed the slide by the time we see freefall.",
+    "scope": "Rocq checks the next quarter after the paired push in the stated part of floor 1541. Start near X 1480, Z −2786, with an ordinary turn from 890 or 1183, speed magnitude 204 through 420 and motion west and uphill. With the wall queries and floor bounds in the report, he loses support.",
+    "open": "One change worth looking for is a turn toward decreasing Z before the pair. A different action or another wall changing the motion could also take the next step outside the proof.",
+    "spots": [
+      "w890",
+      "w894",
+      "w1050",
+      "rory"
+    ],
+    "refs": [
+      "proofs/Rory890.v",
+      "instrumentation/fast-reset/rory890.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why the upper post works and the lower rail keeps slipping away",
+    "claim": "Picture two runners moving one unit downhill. One travels half a unit west each time. The other barely moves sideways. The first runs out of road before reaching Rory’s corner. The second can reach the end wall once, but struggles to get back to it after the push. The dividing line in the proof is 0.48 west for each unit downhill.",
+    "scope": "For the specified flat starts at Z of at least −3000, outside the roof, Rocq excludes three consecutive pairs on 894 and 1050. Facing and the sign of speed stay fixed. The result includes the stated tolerances for pushes and rounding. For the positive-speed diagonal headings from −25600 to −22529 even a first pair is excluded under the report’s movement limits, including starts on the roof.",
+    "open": "The post on 1220 comes 1,142 units sooner. Mario can still get far enough to the right for that one. At the lower pin, a new landing or a change of heading breaks the straight-line argument.",
+    "spots": [
+      "arch1220",
+      "rory",
+      "downhill",
+      "w894"
+    ],
+    "refs": [
+      "proofs/RoryArch.v",
+      "docs/rory-pin.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "The extra fifty units still leave a shortfall",
+    "claim": "The best gap on the 2090 replay is 449.839. Add 50 and you have 499.839. You need more than 500. Turning harder can improve the direction, but the same stick also controls acceleration. For example, steering by 512 yaw units costs at least 0.84 speed in the checked calculation.",
+    "scope": "Start at up to +274, facing at least 24000 yaw units away from positive Z, at Y no higher than −1820 with zero vertical speed. Under the ordinary fall, steering and rebound limits in the report, a first bounce on 1410, 1417 or 1585 keeps the gap below 499.760. The proof includes a change of static floor and allows a fresh stick each update.",
+    "open": "A raised platform or a bigger push can change the result. The prepared launch at Rory’s own pin starts above the speed range here.",
+    "spots": [
+      "arch1220",
+      "archroad",
+      "archrails"
+    ],
+    "refs": [
+      "proofs/RorySteering.v",
+      "proofs/RoryFlight.v",
+      "instrumentation/fast-reset/rory-arch.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Out of road before reaching rail height",
+    "claim": "On 2105 Mario still needs to fall 191 units to reach even the high end of the inner rail. At 75 per update that takes more than two and a half updates. He passes the whole rail in X in just one.",
+    "scope": "The JP and US proofs start at Y from −3650 through −3635 with a nearby floor and yaw −22000 through −8192. Keep speed between 175 and 281 after each turn, allow six extra units toward each positive axis and use the terminal fall with the specified landing allowance. No steering sequence within those bounds can land on 981 or 982.",
+    "open": "The proof is about an arrival from the air. Mario can still reach 982 on the ground and build speed there.",
+    "spots": [
+      "archrails",
+      "charge982"
+    ],
+    "refs": [
+      "proofs/RoryRail.v",
+      "instrumentation/fast-reset/rory-rail.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Three turns use up the platform",
+    "claim": "Add Mario’s first three speed readings after the bounce. They total 662.621. Even 95 percent of that is about 629. The platform spans at most 614 units in each of the three directions we use. Whichever way he steers, at least one of those measurements puts him off the platform.",
+    "scope": "Rocq checks the four high faces and every static support in both versions. With initial facing −24000 to −10245, up to four ordinary slide turns still leave him short of −8192. For a speed sum of 655 to 1116, Y in [−3005, −2930] and at most four units of net error on each axis, every eligible floor is more than 501 units below. At the timer check Mario loses the slide’s steering.",
+    "open": "To keep steering, try a later bounce that moves the timer check to a different height or a shorter trip across the platform. That change still needs enough speed to finish.",
+    "spots": [
+      "archplatform",
+      "arch1220"
+    ],
+    "refs": [
+      "proofs/RoryPlatform.v",
+      "instrumentation/fast-reset/rory1394.md"
+    ]
   }
 ]

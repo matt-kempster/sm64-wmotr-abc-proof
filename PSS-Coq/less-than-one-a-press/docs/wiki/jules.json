@@ -622,5 +622,35 @@
         "The supplied airborne slide lands at +333 in the road corner and collects."
       ]
     ]
+  },
+  {
+    "id": "archrails",
+    "title": "The two rails above the tunnel",
+    "group": "approach",
+    "author": "Jules",
+    "verdict": "reachable",
+    "intro": "The outer rail does give Mario enough height for freefall. The catch is where it happens. The game reports floor ID 1653, the floor at the bottom of the void.",
+    "need": "To use that height, he has to stay on the tunnel side of the outer wall. Landing on the inner rail instead would give him the width of the road to turn.",
+    "found": "B on 2040 with (100, 67) gives a +247.028 rebound on 1131. Use (111, 46) and change the steering to reach 1133 at +240.108. Both replays are west of the entrance when freefall begins. A separate rebound on 1404 gets inside with at most 414.368 clearance on the held replay.",
+    "gap": "The fast paths through the checked height and heading window cannot land on 981 or 982 with ordinary steering and the stated motion bounds. A larger wall push or an earlier change of action would call for a fresh calculation.",
+    "talk": "Counting 48,595 outer rail bounces sounds impressive until you ask where the next step goes. With the same hard turn, every one in the screen sees the void. Two controller runs reproduce that problem. I’d count those separately from the screen.",
+    "refs": [
+      "instrumentation/fast-reset/rory-rail.md",
+      "instrumentation/fast-reset/rory_rail.cpp",
+      "instrumentation/fast-reset/rory_rail.py",
+      "proofs/RoryRail.v"
+    ],
+    "moves": [
+      "buttair",
+      "bounce",
+      "aircontrol"
+    ],
+    "links": [
+      [
+        "box",
+        "open",
+        "An approach outside the inner rail exclusion still needs a playable launch and enough clearance inside the tunnel."
+      ]
+    ]
   }
 ]

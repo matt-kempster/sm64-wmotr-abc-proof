@@ -178,6 +178,12 @@
       "w1690",
       "reachable",
       "All eight post replays turn on 890 at 3733 before reaching 1690 on 3739."
+    ],
+    [
+      "entry",
+      "arch1220",
+      "reachable",
+      "After Kieran’s opening, change the dive slide on 462. The walk on 1230 lines up the post."
     ]
   ],
   "notes": [
@@ -245,6 +251,46 @@
       "w1690",
       "Jules",
       "The comparison at the post turns on 27.464 units of X. The calculator starts its downhill leg at 1456. The controller run drops at 1428.536, already that far west of the road. I’d want to see where those 27 units come from before counting the turn."
+    ],
+    [
+      "w890",
+      "Kit",
+      "Four updates after leaving 890 on 3715, Mario caught both walls at +269.884. Skipping 1188 saved more than 26 speed compared with the +243.107 replay. Both runs ended the same way, with a drop one update later."
+    ],
+    [
+      "w894",
+      "Jules",
+      "One replay came within 0.002 horizontal units of the reference point. Good enough to retire position as the first thing I’d check here. The action was still deceleration, and the outgoing motion still took Mario off the road."
+    ],
+    [
+      "rory",
+      "Tess",
+      "The upper arch gives a useful scale for the problem. At one unit west per unit downhill, moving the corner 1,142 units farther away would call for 1,142 more units of starting room on the right. The road here is only 819 units wide."
+    ],
+    [
+      "arch1220",
+      "Kit",
+      "The replay holds the post for 1,568 braking updates. The first 487 get two paired pushes apiece. The last 1,081 get four. On 2103 the same centered C-up input finally lets Mario fall."
+    ],
+    [
+      "archrails",
+      "Scout",
+      "I’d take the +207 rebound over the +247 one. The slower run actually gets into the tunnel. It also lands more than 3,200 units before the box along Z, so I’m keeping the stopwatch in my pocket."
+    ],
+    [
+      "archplatform",
+      "Pip",
+      "Pause on 2095. Wait for the vertical speed to read +37.5, then let go of A. Next update you want +9.375. If you see +33.5 you’ve kept A down for the higher bounce."
+    ],
+    [
+      "archplatform",
+      "Jules",
+      "I tried counting B and Z separately at the wall. Each of the four button choices got all 65,536 sticks. Z alone lets Mario avoid the collision by stopping dead for a ground pound. The other three leave him at −16 after a centered input. I’d move the experiment earlier."
+    ],
+    [
+      "archroad",
+      "Jules",
+      "The room and the box are different milestones. The replay reaches the room on the floor. The successful recording from Rory’s supplied pin reaches the box with room underneath Mario to ground pound. That’s the comparison to keep."
     ]
   ],
   "proofs": [
@@ -545,6 +591,19 @@
         "w1201"
       ],
       "The fast approach lands on 1202 instead of 1201. Taking the correct turn on a slower run leaves too little speed."
+    ],
+    [
+      "The upper arch",
+      [
+        "entry",
+        "arch1220",
+        "archroad",
+        "archrails",
+        "archplatform",
+        "box",
+        "star"
+      ],
+      "Choose one of three flights from the same charge. The road, rails and high platform are alternatives. None has delivered the star."
     ]
   ],
   "related": {

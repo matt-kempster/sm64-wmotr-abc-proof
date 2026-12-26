@@ -1172,5 +1172,35 @@
         "A separate prepared direction change after 1191 skips both 1041 and 1045."
       ]
     ]
+  },
+  {
+    "id": "archplatform",
+    "title": "Under the roof from 1395",
+    "group": "approach",
+    "author": "Scout",
+    "verdict": "reachable",
+    "intro": "I’d have bet on holding A over the raised platform. It buys us a much higher bounce on the road. Here it buys us a very good look at the wall above the tunnel.",
+    "need": "Leave the arch on 2068 with B and (100, 67). Aim 19200 relative to facing through 2082, then 17024 through the bounce on 2095. Let go of A on 2096. Follow the three turning inputs and freefall sticks in the replay.",
+    "found": "On 2108 Mario slips under the roof at +219.522. Keep holding A and he’s 289.5 units higher, stuck against 765. Starting with A up also gets through. A different bounce on 1394 gets in with a dive at +37.398.",
+    "gap": "The fast one has 8.798 units of room on the left. Mario needs a much gentler angle to slide along 772. He’s already in freefall, facing −9931, and the wall takes his speed on the next two updates.",
+    "talk": "I’d keep the replay with the ugly slow dive around. Compare where it enters. At X −6379 it’s practically lined up with the box. Our fast one is over 430 units farther left. I’d try buying some of that room before the bounce.",
+    "refs": [
+      "instrumentation/fast-reset/rory1394.md",
+      "instrumentation/fast-reset/rory1394.py",
+      "proofs/RoryPlatform.v"
+    ],
+    "moves": [
+      "aircontrol",
+      "glance",
+      "bounce",
+      "diveair"
+    ],
+    "links": [
+      [
+        "box",
+        "open",
+        "Getting through the entrance still leaves about 7,538 units along Z. The fast replay hits 772."
+      ]
+    ]
   }
 ]

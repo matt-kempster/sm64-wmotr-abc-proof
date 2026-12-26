@@ -818,5 +818,45 @@
         "On the 3736 approach Mario reaches the corner in deceleration. He drops on the next update in all tested variations."
       ]
     ]
+  },
+  {
+    "id": "arch1220",
+    "title": "The upper arch pin",
+    "group": "charge",
+    "author": "Pip",
+    "verdict": "reachable",
+    "intro": "Find the left post of the arch as you come down the slide. That’s where you want to hold Mario in place while his speed climbs. If Mario has already passed under the arch and reached Rory Coughlan’s rail, you’re 1,142 units too far down.",
+    "need": "Use Kieran’s opening through 461. Point (27, 127), then press B with (0, 127) on 480. Hold that stick through 501. Follow the thirteen walking inputs in the arch replay. Freeze on 514 and check for walking at +36, facing −24568. Center the stick and hold C-up from 515.",
+    "found": "From 535 through 2102, Mario stays on 1220 and keeps braking. Watch the speed climb to +272.800. Swap C-up for B with (0, 120) on 2103 and you’ll leave the road in an airborne butt slide at +273.629. Inherited A and A up both work.",
+    "gap": "You leave facing west and downhill. The box is down a tunnel you still have to turn into. The replays below use different timings for B.",
+    "talk": "Try B once with the stick centered. You’ll still see +268. Wait one update. Now it’s +98. The giveaway is Mario’s feet on the road. You need to be airborne on that first slide update.",
+    "refs": [
+      "instrumentation/fast-reset/rory-arch.md",
+      "instrumentation/fast-reset/rory_arch.py",
+      "instrumentation/fast-reset/rory_arch_sticks.py",
+      "docs/rory-pin.md"
+    ],
+    "moves": [
+      "rorypin",
+      "brakeb",
+      "buttair"
+    ],
+    "links": [
+      [
+        "archroad",
+        "reachable",
+        "B on 2090 leads to a bounce on the road and a flight into the finish room."
+      ],
+      [
+        "archplatform",
+        "reachable",
+        "B on 2068 or 2100 reaches opposite sides of the same high platform."
+      ],
+      [
+        "archrails",
+        "reachable",
+        "Two sticks on 2040 reach the outer rail."
+      ]
+    ]
   }
 ]

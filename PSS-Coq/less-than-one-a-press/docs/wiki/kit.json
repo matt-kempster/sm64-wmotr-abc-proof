@@ -521,5 +521,35 @@
         "All eight approaches fell away from 1541. The separately supplied edge turn lost the road on its first quarter-step."
       ]
     ]
+  },
+  {
+    "id": "archroad",
+    "title": "The road bounce into the finish room",
+    "group": "approach",
+    "author": "Kit",
+    "verdict": "reachable",
+    "intro": "The two replays agree all the way to the bottom of the fall. On update 2130 Mario bounces on floor 1585 with +37.5 vertical speed. One update later the run with A held is pulling ahead in height. It’s the one that reaches the finish room in the air.",
+    "need": "The launch comes from the arch on 1220. Kieran’s opening leads into a long brake. B with (67, 100) on 2090 sends Mario out at +271.127. Both runs use the same sticks from there.",
+    "found": "Holding A from the window leaves +33.5 vertical speed on 2131. Mario lands on 1785 at +220.566 on 2159. With A up from the start, he has +9.375 on 2131 and touches down on 1585 ten updates earlier.",
+    "gap": "To ground pound from this slide Mario needs freefall first. At its highest the held run clears the floor by 449.839. The game asks for more than 500.",
+    "talk": "On 2159 the camera has followed Mario into the room, but he’s already back on the floor. His Z is 4792.488. The yellow box is at 5770. There’s another stretch of nearly a thousand units to cover and no height left to spend.",
+    "refs": [
+      "instrumentation/fast-reset/rory-arch.md",
+      "instrumentation/fast-reset/rory_arch_flight.py",
+      "instrumentation/fast-reset/rory_arch_model.py",
+      "proofs/RoryFlight.v"
+    ],
+    "moves": [
+      "carrya",
+      "buttair",
+      "bounce"
+    ],
+    "links": [
+      [
+        "box",
+        "restricted",
+        "The ordinary low bounce stays below the freefall threshold within the proved bounds."
+      ]
+    ]
   }
 ]
