@@ -348,7 +348,7 @@ Section HX.
       apply (MarioFoot.mf_hole ge bm Hbm m m' ob oo0 (XIDS ++ XG) Hf HL NB OBJ).
       - unfold MarioFoot.mf_free in *. rewrite forallb_app, FR. vm_compute. reflexivity.
       - destruct HC as [HC | HC]; [left | right; exact HC]. rewrite existsb_app, HC. vm_compute. reflexivity.
-      - intros ch b z N Nb O. apply LD; [| left; exact Nb |].
+      - intros ch b z _ N Nb O. apply LD; [| left; exact Nb |].
         + intros [(id & I & S) | (id & I & S)]; exact (N id (in_or_app _ _ _ ltac:(tauto)) S).
         + destruct O as [O | O]; [left; exact O | right]. unfold ohz. unfold MarioFoot.ocell in O. lia.
       - apply BM. unfold MARIOOBJ_OFF. hsi.

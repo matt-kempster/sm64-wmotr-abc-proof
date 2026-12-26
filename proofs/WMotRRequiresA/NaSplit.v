@@ -621,7 +621,7 @@ Section NA.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_mario lp H12) dm_ssc Hr) as ->.
     intros m t m' vr c Hok Hw (Hgv & _) Hok' Hc Hb Hev.
     rewrite (ssc_mem v m t m' vr (marg_of_gms v m Hok Hgv) (proj1 Hw) Hev).
-    split; [exact Hw |]. split; [exists c; split; [exact Hc | apply rt_refl] |].
+    split; [apply MarioFoot.MF_refl |]. split; [exact Hw |]. split; [exists c; split; [exact Hc | apply rt_refl] |].
     destruct ssc_is as (Iu & Ik & Id).
     unfold post_of. rewrite Iu, Ik, Id. exact I.
   Qed.
@@ -744,6 +744,7 @@ Section NA.
     assert (XR : xsym lp bsr) by (exists AX._sSoundRequests; split; [left; reflexivity | exact SR]).
     assert (XRC : xsym lp bsrc) by (exists AX._sSoundRequestCount; split; [right; left; reflexivity | exact SRC]).
     assert (NBle : Ple (Mem.nextblock m) (Mem.nextblock m')) by (rewrite NB; apply Ple_refl).
+    split; [eapply hole2_MF with (bsr := bsr) (bsrc := bsrc); solve [eassumption | exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hw)))))))] |].
     split; [eapply hole2_fworld with (bsr := bsr) (bsrc := bsrc); eassumption |].
     split; [exists c; split; [eapply hole2_cells with (bsr := bsr) (bsrc := bsrc); eassumption | apply rt_refl] |].
     destruct health_is as (Iu & Ik & Id).
@@ -903,6 +904,11 @@ Section NA.
     destruct Hloc as [-> | ->]; [exact (A eq_refl) | exact (B eq_refl)].
   Qed.
 
+  Lemma fw_gms : forall m, fworld lp bm m -> Genv.find_symbol ge level_update._gMarioStates = Some bm.
+  Proof.
+    intros m (_ & _ & _ & _ & _ & _ & HAW & _).
+    destruct HAW as (? & ? & ? & ? & ? & ? & ? & ? & ? & B & _). do 20 (destruct B as (_ & B)). exact B.
+  Qed.
   (* the end of both rows: the hole lemmas over gBodyStates / gPlayerCameraState *)
   Lemma q2_end : forall f v m t m' vr c bbs bpc,
     fworld lp bm m -> marg_ok bm [v] -> read_cells bm m c ->
@@ -911,7 +917,7 @@ Section NA.
     bm <> bbs -> bm <> bpc ->
     eval_funcall function_entry2 ge m (Internal f) [v] t m' vr ->
     Q2 (PH bm bbs bpc) m m' ->
-    fworld lp bm m' /\ read_cells bm m' c.
+    MarioFoot.MF ge bm m m' /\ fworld lp bm m' /\ read_cells bm m' c.
   Proof.
     intros f v m t m' vr c bbs bpc Hw Hmarg Hc SBS SP NB1 NB2 Hev HQ.
     pose proof Hw as (_ & _ & _ & _ & Hf & _ & _ & _).
@@ -938,6 +944,7 @@ Section NA.
       by (exists mario._gBodyStates; split; [right; right; left; reflexivity | exact SBS]).
     assert (XP : xsym lp bpc)
       by (exists camera._gPlayerCameraState; split; [right; right; right; left; reflexivity | exact SP]).
+    split; [eapply hole2_MF with (bsr := bbs) (bsrc := bpc); solve [eassumption | exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hw))))))) | exact (fw_gms m Hw)] |].
     split; [eapply hole2_fworld with (bsr := bbs) (bsrc := bpc); eassumption |].
     eapply hole2_cells with (bsr := bbs) (bsrc := bpc); eassumption.
   Qed.
@@ -957,7 +964,7 @@ Section NA.
     forall m t m' vr c, mem_ok_lp bm MWF m -> fworld lp bm m ->
       pre_of lp bm mario._mario_reset_bodystate v m -> mem_ok_lp bm MWF m' ->
       read_cells bm m c -> budget_ok c -> eval_funcall function_entry2 ge m fd [v] t m' vr ->
-      (fworld lp bm m' /\ (exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c')
+      (MarioFoot.MF ge bm m m' /\ fworld lp bm m' /\ (exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c')
        /\ post_of bm mario._mario_reset_bodystate m' vr)
       /\ (coll_slots bm m -> coll_slots bm m').
   Proof.
@@ -982,7 +989,7 @@ Section NA.
         + exact (tp_step bbs bpc lv rhs le m1 t1 le1 m2 out Hs Ht Hx).
       - intros optid a al le m1 t1 le1 m2 out Hs. exact (False_ind _ (diff_false_true Hs)).
       - intros le1 Hb1. exact (tp_init v mario.f_mario_reset_bodystate bbs bpc le1 eq_refl Hb1). }
-    destruct (q2_end _ v m t m' vr c bbs bpc Hw Hmarg Hc SBS SP NB1 NB2 Hev HQ) as (Hw' & Hc').
+    destruct (q2_end _ v m t m' vr c bbs bpc Hw Hmarg Hc SBS SP NB1 NB2 Hev HQ) as (HK' & Hw' & Hc').
     split.
     2: { assert (LQ : forall ch b z, b <> bbs -> b <> bpc -> (b <> bm \/ 184 <= z \/ (8 <= z /\ z + size_chunk ch <= 174)) ->
            Mem.load ch m' b z = Mem.load ch m b z).
@@ -997,7 +1004,7 @@ Section NA.
            apply LQ; [| | left; exact D1];
              [ exact (not_eq_sym (proj1 (D4 bbs ltac:(left; cbn; auto 20))))
              | exact (not_eq_sym (proj1 (D4 bpc ltac:(left; cbn; auto 20)))) ]. }
-    split; [exact Hw' |]. split; [exists c; split; [exact Hc' | apply rt_refl] |].
+    split; [exact HK' |]. split; [exact Hw' |]. split; [exists c; split; [exact Hc' | apply rt_refl] |].
     destruct reset_is as (Iu & Ik & Id).
     unfold post_of. rewrite Iu, Ik, Id. exact I.
   Qed.
@@ -1036,8 +1043,8 @@ Section NA.
                     (Plt_Ple_trans _ _ _ Vbs Nle) (Plt_Ple_trans _ _ _ Vpc Nle) Hx) as (HQ2 & ->).
         split; [exact (Q2_trans _ _ _ _ HQ1 HQ2) | exact (conj Hp Ht)].
       - intros le1 Hb1. exact (tp_init v mario.f_update_mario_info_for_cam bbs bpc le1 eq_refl Hb1). }
-    destruct (q2_end _ v m t m' vr c bbs bpc Hw Hmarg Hc SBS SP NB1 NB2 Hev HQ) as (Hw' & Hc').
-    split; [exact Hw' |]. split; [exists c; split; [exact Hc' | apply rt_refl] |].
+    destruct (q2_end _ v m t m' vr c bbs bpc Hw Hmarg Hc SBS SP NB1 NB2 Hev HQ) as (HK' & Hw' & Hc').
+    split; [exact HK' |]. split; [exact Hw' |]. split; [exists c; split; [exact Hc' | apply rt_refl] |].
     destruct cam_is as (Iu & Ik & Id).
     unfold post_of. rewrite Iu, Ik, Id. exact I.
   Qed.
@@ -1265,6 +1272,8 @@ Section NA.
       by (right; exists oo; split; [exact LO | reflexivity]).
     assert (OWL : 36 <= 44 /\ 0 <= 12 /\ 44 + 12 <= 56) by lia.
     assert (HG40 : 40 <= 44) by lia.
+    split; [eapply hole_MF with (m := m) (m' := m') (bsr := bbs) (bsrc := bpc) (ob := bo)
+                                    (oz := Ptrofs.unsigned oo + 44) (ow := 44) (wl := 12); solve [eassumption | exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hw)))))))] |].
     split; [eapply hole_fworld with (m := m) (m' := m') (bsr := bbs) (bsrc := bpc) (ob := bo)
                                     (oz := Ptrofs.unsigned oo + 44) (ow := 44) (wl := 12); eassumption |].
     split; [exists c; split; [eapply hole_cells with (m := m) (m' := m') (bsr := bbs) (bsrc := bpc) (ob := bo)
@@ -1660,6 +1669,8 @@ Section NA.
                = Mem.load Mfloat32 m mb (Ptrofs.unsigned mo + OFS_GFXY)).
     { right. intros mb mo Hl. change MARIOOBJ_OFF with 136 in Hl. rewrite LO in Hl.
       injection Hl as <- <-. change OFS_GFXY with 36. rewrite Hg', H8'. reflexivity. }
+    split; [eapply hole_MF with (m := m) (m' := m') (bsr := bfa) (bsrc := bfa) (ob := bo)
+                                    (oz := Ptrofs.unsigned oo + 36) (ow := 36) (wl := 4); solve [eassumption | exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hw)))))))] |].
     split; [eapply hole_fworld with (m := m) (m' := m') (bsr := bfa) (bsrc := bfa) (ob := bo)
                                     (oz := Ptrofs.unsigned oo + 36) (ow := 36) (wl := 4); eassumption |].
     split; [exists c; split; [eapply hole_cells with (m := m) (m' := m') (bsr := bfa) (bsrc := bfa) (ob := bo)
@@ -1773,6 +1784,9 @@ Section NA.
       pose proof Hw as (_ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
       eapply HoleX.hx_cut_nw with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := bo) (oo0 := oo)
                                   (ow := 56) (wl := 0); eassumption. }
+    split; [eapply HoleX.hx_MF with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := bo) (oo0 := oo)
+                                       (ow := 56) (wl := 0);
+             solve [eassumption | exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hw))))))) | vm_compute; reflexivity | left; vm_compute; reflexivity] |].
     split; [eapply HoleX.hx_fworld with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := bo) (oo0 := oo)
                                        (ow := 56) (wl := 0); eassumption |].
     split; [exists c; split; [eapply HoleX.hx_cells with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := bo)
@@ -1804,7 +1818,7 @@ Section NA.
     forall m t m' vr c, mem_ok_lp bm MWF m -> fworld lp bm m ->
       pre_of lp bm mario._mario_handle_special_floors v m -> mem_ok_lp bm MWF m' ->
       read_cells bm m c -> budget_ok c -> eval_funcall function_entry2 ge m fd [v] t m' vr ->
-      (fworld lp bm m' /\ (exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c')
+      (MarioFoot.MF ge bm m m' /\ fworld lp bm m' /\ (exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c')
        /\ post_of bm mario._mario_handle_special_floors m' vr)
       /\ (mpi_in bm m -> mpi_in bm m').
   Proof.
@@ -1817,7 +1831,7 @@ Section NA.
     unfold post_of. rewrite Iu, Ik. cbn [orb].
     pose proof Hw as (_ & HWorld & _).
     destruct (SfRow.sf_shape lp H12 bm v m t m' vr Hmarg HWorld Hev) as [-> | (t1 & vr1 & Hcdb)].
-    { split; [| intros Hsl; exact Hsl]. split; [exact Hw |]. split; [exists c; split; [exact Hc | apply rt_refl] | exact Hxp]. }
+    { split; [| intros Hsl; exact Hsl]. split; [apply MarioFoot.MF_refl |]. split; [exact Hw |]. split; [exists c; split; [exact Hc | apply rt_refl] | exact Hxp]. }
     ffw_open Hw.
     pose proof Hw as (_ & _ & _ & _ & HF9 & _ & HAW9 & HLW9).
     assert (AI0 : AudioInv.AudioInv ge m) by (apply AudioInv.aud_w_eq; exact (lvl_w_aud ge m HLW9)).
@@ -1880,6 +1894,9 @@ Section NA.
     { assert (XN : existsb (Pos.eqb camera._sObjectCutscene) LtwFrame.ltw_ws = false) by (vm_compute; reflexivity).
       eapply HoleX.hx_cut_nw with (XG := LtwFrame.ltw_ws) (m := m) (m' := m') (ob := bo) (oo0 := oo)
                                   (ow := 56) (wl := 0); eassumption. }
+    split; [eapply HoleX.hx_MF with (XG := LtwFrame.ltw_ws) (m := m) (m' := m') (ob := bo) (oo0 := oo)
+                                       (ow := 56) (wl := 0);
+             solve [eassumption | exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hw))))))) | vm_compute; reflexivity | left; vm_compute; reflexivity] |].
     split; [eapply HoleX.hx_fworld with (XG := LtwFrame.ltw_ws) (m := m) (m' := m') (ob := bo) (oo0 := oo)
                                        (ow := 56) (wl := 0); eassumption |].
     split; [exists c; split; [eapply HoleX.hx_cells with (XG := LtwFrame.ltw_ws) (m := m) (m' := m') (ob := bo)

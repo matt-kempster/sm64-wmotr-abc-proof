@@ -417,7 +417,7 @@ Section CALLS.
 
   Lemma tcd_cut : forall m vargs t m' vr,
     eval_funcall function_entry2 ge m (Internal CAL.f_trigger_cutscene_dialog) vargs t m' vr ->
-    cut_w ge m -> cut_w ge m'.
+    cut_w ge m -> cut_w ge m' /\ cut_mf lp m m'.
   Proof.
     intros m vargs t m' vr Hev HC.
     apply ProRows.fc_entry in Hev as (le & le' & t0 & out & _ & Hx); [| reflexivity].
@@ -430,7 +430,7 @@ Section CALLS.
       | H : exec_stmt _ _ _ _ _ (Sifthenelse _ _ _) _ _ _ _ |- _ => inv H
       | H : exec_stmt _ _ _ _ _ (if ?c then _ else _) _ _ _ _ |- _ => destruct c
       | N : ?x <> ?x |- _ => elim N; reflexivity end.
-    repeat s1; try exact HC.
+    repeat s1; try (split; [exact HC | intros b0 _; left; reflexivity]).
     all: match goal with H : exec_stmt _ _ _ _ _ (Scall _ _ _) _ _ _ _ |- _ =>
       apply SfRow.call_inv in H as (b & fd & va & vres & Hs & Hff & Ha & Hc & _ & Ho); try (elim (fun N => N Ho); assumption) end.
     all: pose proof (resolve_pin_fd lp _ _ _ _ LOc dm_soc (ex_intro _ b (conj Hs Hff))) as ->.
@@ -438,8 +438,8 @@ Section CALLS.
       by (inv Ha; match goal with H : eval_exprlist _ _ _ _ nil _ _ |- _ => inv H end;
           match goal with H : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ => apply eval_expr_Econst_int_val in H; subst end;
           match goal with H : sem_cast _ _ _ _ = Some _ |- _ => vm_compute in H; injection H as <- end; reflexivity).
-    all: subst va; intros b0 Hb0; exists (Int.repr 171); split; [exact (soc_cut _ _ _ _ Hc b0 Hb0) |];
-      split; vm_compute; discriminate.
+    all: subst va; split; intros b0 Hb0; [| right; exact (soc_cut _ _ _ _ Hc b0 Hb0)];
+      exists (Int.repr 171); split; [exact (soc_cut _ _ _ _ Hc b0 Hb0) |]; split; vm_compute; discriminate.
   Qed.
 
   Definition cdib_ws : list ident := [IG._gDialogID; IG._gDialogBoxType].
@@ -448,15 +448,17 @@ Section CALLS.
 
   Lemma dlg_cut : forall f, In f [CAL._trigger_cutscene_dialog; IG._create_dialog_inverted_box] ->
     forall m m' fd vargs t vr, resolves lp f fd -> lvl_w ge m ->
-    eval_funcall function_entry2 ge m fd vargs t m' vr -> cut_w ge m'.
+    eval_funcall function_entry2 ge m fd vargs t m' vr -> cut_w ge m' /\ cut_mf lp m m'.
   Proof.
     intros f [<- | [<- | []]] m m' fd vargs t vr Hr HL Hev.
     - pose proof (resolve_pin_fd lp _ _ _ _ LOc dm_tcd Hr) as ->.
       exact (tcd_cut m vargs t m' vr Hev (proj1 (lvl_w_cam _ m HL))).
     - destruct Hr as (b & Hs & Hff). rewrite Genv.find_funct_find_funct_ptr in Hff.
       destruct (ho_cdib2 b fd Hs Hff m vargs t m' vr Hev (proj1 (aud_w_eq _ m) (lvl_w_aud _ m HL))) as (HQ & _).
-      apply (HoleX.cut_w_keep _ m m'); [| exact HL]. intros b0 Hs0.
-      apply (Q2_load _ _ _ HQ). intros i _. apply (gblk_not lp cdib_ws _ b0 Hs0). vm_compute. reflexivity.
+      assert (K : forall b0, Genv.find_symbol ge camera._sObjectCutscene = Some b0 ->
+                Mem.load Mint8unsigned m' b0 0 = Mem.load Mint8unsigned m b0 0);
+        [| split; [exact (HoleX.cut_w_keep _ m m' K HL) | intros b0 S; left; exact (K b0 S)]].
+      intros b0 Hs0. apply (Q2_load _ _ _ HQ). intros i _. apply (gblk_not lp cdib_ws _ b0 Hs0). vm_compute. reflexivity.
   Qed.
 
   Lemma dlg_ws_ok : hole_ids_ok dlg_ws = true. Proof. vm_compute. reflexivity. Qed.
@@ -497,5 +499,6 @@ Section CALLS.
     - apply (HoleX.cut_w_keep _ m m'); [| exact HL]. intros b Hb.
       exact (LtwFrame.ws_keep lp bm Hbm _ _ _ _ _ _ Hb ltac:(vm_compute; reflexivity) ltac:(RenderAnim.neq)
                (LtwFrame.ltw_frame lp H12 bm m _ t m' vr Hcall)).
+    - left. vm_compute. reflexivity.
   Qed.
 End CALLS.

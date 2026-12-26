@@ -88,7 +88,7 @@ Lemma sp_launch : forall m t m' vres c0,
   read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 6450)) -> fresh bm m ->
   eval_funcall function_entry2 G m (Internal spA) [Vptr bm Ptrofs.zero] t m' vres ->
-  (fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+  (MarioFoot.MF G bm m m' /\ fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
   /\ Mem.load Mint16signed m' bm WL_OFF = Mem.load Mint16signed m bm WL_OFF.
 Proof.
   intros m t m' vres c0 Vm W RC Hb Ha Hf EV.
@@ -138,7 +138,7 @@ Proof.
     - eapply exec_Sseq_1; [exact X1 | apply exec_Sreturn_some; constructor].
     - split; [discriminate | reflexivity].
     - reflexivity. }
-  destruct (sp_launch m1 _ m3 _ c Vm Hw Hc Hb Hact Hfr EV1) as ((W3 & c2 & RC2 & MV) & WL).
+  destruct (sp_launch m1 _ m3 _ c Vm Hw Hc Hb Hact Hfr EV1) as ((K3 & W3 & c2 & RC2 & MV) & WL).
   rewrite (proj1 (proj1 (proj2 Hfr))) in WL.
   assert (Hle : le3 ! CUT._m = Some (Vptr bm Ptrofs.zero)).
   { destruct (SfRow.call_inv _ _ _ _ _ _ _ _ _ _ _ _ _ X1) as (? & ? & ? & ? & _ & _ & _ & _ & -> & _).
@@ -153,6 +153,6 @@ Proof.
     match goal with E : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inversion E end. }
   destruct Q as (-> & ->). cbn in Hfl. injection Hfl as <-.
   destruct Ho as (_ & Ec). cbn in Ec. injection Ec as <-.
-  split; [exact W3 |]. split; [exists c2; exact (conj RC2 MV) | left; reflexivity].
+  split; [exact K3 |]. split; [exact W3 |]. split; [exists c2; exact (conj RC2 MV) | left; reflexivity].
 Qed.
 End SP.

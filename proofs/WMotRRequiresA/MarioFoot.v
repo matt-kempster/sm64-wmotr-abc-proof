@@ -423,7 +423,7 @@ Theorem mf_hole : forall m m' pool mo (W : list ident), ffw ge bm m -> lvl_w ge 
   (existsb (Pos.eqb camera._sObjectCutscene) W = false
    \/ forall b, Genv.find_symbol ge camera._sObjectCutscene = Some b ->
         same m m' Mint8unsigned b 0 \/ Mem.load Mint8unsigned m' b 0 = Some (Vint READ_MESSAGE)) ->
-  (forall ch b z, (forall id, In id W -> Genv.find_symbol ge id <> Some b) -> b <> bm ->
+  (forall ch b z, Plt b (Mem.nextblock m) -> (forall id, In id W -> Genv.find_symbol ge id <> Some b) -> b <> bm ->
      b <> pool \/ ocell (z - u mo) (size_chunk ch) -> same m m' ch b z) ->
   same m m' Mint32 bm MARIOOBJ_OFF -> (used_slot bm m -> used_slot bm m') ->
   MF m m'.
@@ -431,6 +431,8 @@ Proof.
   intros m m' pool mo W Hf HL NB LO NW HC LD MO US.
   pose proof Hf as (_ & (d & F) & _).
   pose proof (ff_Spool _ _ _ _ F) as Sp. pose proof (ff_Lo _ _ _ _ F) as Lo.
+  assert (VG : forall id b, Genv.find_symbol ge id = Some b -> Plt b (Mem.nextblock m))
+    by (intros id b S; exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) (proj1 Hf))).
   change FFW_OBJ with MARIOOBJ_OFF in Lo. rewrite LO in Lo. injection Lo as E1 _. rewrite <- E1 in Sp. clear E1.
   assert (SI : forall i j b, Genv.find_symbol ge i = Some b -> Genv.find_symbol ge j = Some b -> i = j)
     by (intros i j b S1 S2; eapply Genv.genv_vars_inj; [ exact S1 | exact S2 ]).
@@ -439,18 +441,18 @@ Proof.
   assert (NP : pool <> bm).
   { intros E. rewrite E in Sp. pose proof (SI _ _ _ Sp Hbm) as X. vm_compute in X. discriminate X. }
   assert (OP : forall ch z, ocell (z - u mo) (size_chunk ch) -> same m m' ch pool z).
-  { intros ch z O. apply LD; [ | exact NP | right; exact O ].
+  { intros ch z O. apply LD; [ exact (VG _ _ Sp) | | exact NP | right; exact O ].
     intros id I S. pose proof (proj1 (forallb_forall _ _) NW id I) as N. cbv beta in N.
     rewrite (SI _ _ _ S Sp) in N. cbn [existsb] in N. rewrite Pos.eqb_refl in N. discriminate N. }
   assert (G1 : forall id b ch z, Genv.find_symbol ge id = Some b -> existsb (Pos.eqb id) W = false ->
              id <> level_update._gMarioStates -> id <> object_list_processor._gObjectPool -> same m m' ch b z).
-  { intros id b ch z S N N1 N2. apply LD.
+  { intros id b ch z S N N1 N2. apply LD; [ exact (VG _ _ S) | | | ].
     - intros id' I S'. rewrite (SI _ _ _ S' S) in I.
       assert (T : existsb (Pos.eqb id) W = true) by (apply existsb_exists; exists id; split; [ exact I | apply Pos.eqb_refl ]). congruence.
     - intros ->. exact (N1 (SI _ _ _ S Hbm)).
     - left. intros ->. exact (N2 (SI _ _ _ S Sp)). }
   apply (mf_dyn m m' pool mo Hf HL NB LO).
-  - intros ch b z _ G. apply LD.
+  - intros ch b z V G. apply LD; [ exact V | | | ].
     + intros id _ S. exact (GN _ _ S G).
     + intros ->. exact (GN _ _ Hbm G).
     + left. intros ->. exact (GN _ _ Sp G).
@@ -478,7 +480,7 @@ Lemma mf_bm : forall m m', ffw ge bm m -> lvl_w ge m -> Ple (Mem.nextblock m) (M
   (forall o, o = MARIOOBJ_OFF \/ o = 12 \/ o = USED_OFF -> same m m' Mint32 bm o) -> MF m m'.
 Proof.
   intros m m' Hf HL NB LD MO. pose proof Hf as (_ & (d & F) & _).
-  exact (mf_hole m m' _ _ [] Hf HL NB (ff_Lo _ _ _ _ F) eq_refl (or_introl eq_refl) (fun ch b z _ N _ => LD ch b z N)
+  exact (mf_hole m m' _ _ [] Hf HL NB (ff_Lo _ _ _ _ F) eq_refl (or_introl eq_refl) (fun ch b z _ _ N _ => LD ch b z N)
            (MO _ (or_introl eq_refl)) (us_keep m m' MO)).
 Qed.
 End MF.

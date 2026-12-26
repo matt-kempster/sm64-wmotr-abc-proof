@@ -340,7 +340,7 @@ Section PR.
     intros m t m' vr c Hok Hw _ Hok' Hc Hb Hev.
     pose proof Hw as (_ & _ & _ & _ & _ & _ & _ & Hl).
     rewrite (pism_mem m vargs t m' vr Hl Hev).
-    split; [exact Hw |]. exists c. split; [exact Hc | apply rt_refl].
+    split; [apply MarioFoot.MF_refl |]. split; [exact Hw |]. exists c. split; [exact Hc | apply rt_refl].
   Qed.
 
   (* ==================================================================== *)
@@ -487,7 +487,7 @@ Section PR.
     destruct (plunge_skip _ _ _ _ _ _ _ _ _ _ _ c Hle Hmarg WL Hc Hb H1 eq_refl eq_refl eq_refl)
       as (-> & _ & _).
     rewrite (x_ret _ _ _ _ _ _ _ _ _ H2).
-    split; [exact Hw |]. split; [exists c; split; [exact Hc | apply rt_refl] |]. exact Hfr.
+    split; [apply MarioFoot.MF_refl |]. split; [exact Hw |]. split; [exists c; split; [exact Hc | apply rt_refl] |]. exact Hfr.
   Qed.
 
   (* ==================================================================== *)
@@ -585,6 +585,7 @@ Section PR.
          congruence. }
     destruct (qsd_eff lp LO_mario bm _ _ _ _ _ _ _ Hle5 (conj eq_refl eq_refl) H7) as (_ & _ & Hst).
     rewrite (x_ret _ _ _ _ _ _ _ _ _ H8).
+    split; [exact (qsd_MF lp bm _ _ Hst Hw) |].
     split; [exact (qsd_fworld lp bm _ _ Hst Hw) |].
     split; [exists c; split; [exact (qsd_cells lp bm _ _ Hst c Hf Hc) | apply rt_refl] |].
     exact (qsd_fresh bm _ _ Hst Hfr).
@@ -1029,7 +1030,7 @@ Section PR.
       apply (MarioFoot.mf_hole ge bm Hbm1 m m' _ _ XIDS Hf HL NB Lo1).
       - vm_compute. reflexivity.
       - left. vm_compute. reflexivity.
-      - intros ch b z N Nb O.
+      - intros ch b z _ N Nb O.
         assert (N1 : b <> bsr) by (intros ->; destruct SR0 as (id & I & S); exact (N id I S)).
         assert (N2 : b <> bsrc) by (intros ->; destruct SRC0 as (id & I & S); exact (N id I S)).
         apply (LD ch b z N1 N2 (or_introl Nb)). destruct OBJ as [-> | (oo' & Hl & ->)]; [left; exact N1 |].

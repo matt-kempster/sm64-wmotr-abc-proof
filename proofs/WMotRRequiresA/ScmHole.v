@@ -133,7 +133,7 @@ Section SH.
     pool_w ge bm m'.
   Proof.
     intros ws Hws m m' (_ & _ & _ & _ & (_ & EX & _) & _) (PD & FS & AC) K. ffw_unpack EX.
-    unfold H.hole_ids_ok in Hws. apply andb_true_iff in Hws as [Hk K2]. apply andb_true_iff in Hk as [XGok K1].
+    unfold H.hole_ids_ok in Hws. apply andb_true_iff in Hws as [Hk _]. apply andb_true_iff in Hk as [Hk K2]. apply andb_true_iff in Hk as [XGok K1].
     apply negb_true_iff in K1.
     match type of W with Wff _ _ _ _ ?rl0 => set (rl := rl0) in * end.
     pose proof (HoleX.Wff_xgl lp ws XGok m gp rl W) as W1.
