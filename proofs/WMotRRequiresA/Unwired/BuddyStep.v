@@ -291,8 +291,12 @@ Hypothesis St_l : forall m m1 lb u act st ob rc b, St m u act st ob rc b -> Mem.
   St m1 u act st ob rc b /\ forall m2 mf u act st ob rc b, St m2 u act st ob rc b -> Mem.free m2 lb 0 4 = Some mf -> St mf u act st ob rc b.
 
 (* ---- the callees ---- *)
-Hypothesis Hquiet : forall g, In g [OB._cur_obj_play_sound_2; OB._approach_s16_symmetric; OB._set_object_visibility; OB._curr_obj_random_blink] ->
-  forall va m u act st ob rc b v m', St m u act st ob rc b -> calls ge g va m v m' -> St m' u act st ob rc b.
+(* their arguments here: any write through a pointer lands in the buddy *)
+Definition qarg (g : ident) (va : list val) : Prop :=
+  g = OB._cur_obj_play_sound_2 \/ g = OB._approach_s16_symmetric \/ (g = OB._set_object_visibility /\ exists d, va = [self; d])
+  \/ (g = OB._curr_obj_random_blink /\ va = [Vptr Ob (Ptrofs.repr (cel 27))]).
+Hypothesis Hquiet : forall g va, qarg g va ->
+  forall m u act st ob rc b v m', St m u act st ob rc b -> calls ge g va m v m' -> St m' u act st ob rc b.
 Hypothesis Hstep : forall m u act st ob rc b v m', St m u act st ob rc b -> placed b = true -> calls ge OB._object_step [] m v m' ->
   exists b', St m' u act st ob rc b' /\ placed b' = true /\ b_a b' = b_a b /\ b_s b' = b_s b /\ b_i b' = b_i b /\ b_r b' = b_r b.
 Hypothesis Hnpc1 : forall m u act st ob rc b v m', St m u act st ob rc b -> act = A_WAIT \/ act = A_READ /\ st <= 8 ->
@@ -317,10 +321,9 @@ Hypothesis Hnear : forall m u act st ob rc b bl v m', St m u act st ob rc b -> G
   calls ge OB._cur_obj_nearest_object_with_behavior [Vptr bl (Ptrofs.repr 0)] m v m' ->
   St m' u act st ob rc b /\ (v = Vint (Int.repr 0) /\ forallb (fun l => negb (live l)) lids = true \/ exists o, v = Vptr Ob o).
 
-Lemma q1 : In OB._cur_obj_play_sound_2 [OB._cur_obj_play_sound_2; OB._approach_s16_symmetric; OB._set_object_visibility; OB._curr_obj_random_blink]. Proof. cbn; tauto. Qed.
-Lemma q2 : In OB._approach_s16_symmetric [OB._cur_obj_play_sound_2; OB._approach_s16_symmetric; OB._set_object_visibility; OB._curr_obj_random_blink]. Proof. cbn; tauto. Qed.
-Lemma q3 : In OB._set_object_visibility [OB._cur_obj_play_sound_2; OB._approach_s16_symmetric; OB._set_object_visibility; OB._curr_obj_random_blink]. Proof. cbn; tauto. Qed.
-Lemma q4 : In OB._curr_obj_random_blink [OB._cur_obj_play_sound_2; OB._approach_s16_symmetric; OB._set_object_visibility; OB._curr_obj_random_blink]. Proof. cbn; tauto. Qed.
+Ltac qar := unfold qarg; first [ left; reflexivity | right; left; reflexivity
+  | right; right; left; split; [ reflexivity | eexists; reflexivity ]
+  | right; right; right; split; [ reflexivity | unfold cel; ofsg; apply (f_equal (fun z => [Vptr Ob (Ptrofs.repr z)])); num ] ].
 
 (* the known loads of the current memory, from T *)
 Ltac lds T := let K := fresh "K" in pose proof (St_rd _ _ _ _ _ _ _ T) as K; unfold cel in K; cbn [bb b_a b_s b_i b_r] in K;
@@ -365,8 +368,9 @@ Ltac sto_o j T := let m1 := fresh "mm" in let S := fresh "S" in intros m1 S; rew
   match type of S with Mem.store ?ch ?m ?b ?z ?v = _ =>
     let T' := fresh "T" in assert (T' := St_o _ _ _ _ _ _ _ ch j _ _ T ltac:(cbn; tauto) eq_refl ltac:(unfold cel; replace z with (oo + 136 + 4 * j) in S by num; exact S));
     clear S; clear T; rename T' into T; lds T end.
-Ltac quiet q T := let v := fresh "vq" in let m1 := fresh "mm" in let C := fresh "C" in intros v m1 C; drop;
-  let T' := fresh "T" in pose proof (Hquiet _ q _ _ _ _ _ _ _ _ _ _ T C) as T'; clear C; clear T; rename T' into T; lds T.
+Ltac quiet T := let v := fresh "vq" in let m1 := fresh "mm" in let C := fresh "C" in intros v m1 C; drop;
+  let Q := fresh "Q" in match type of C with calls _ ?g ?va _ _ _ => assert (Q : qarg g va) by qar end;
+  let T' := fresh "T" in pose proof (Hquiet _ _ Q _ _ _ _ _ _ _ _ _ T C) as T'; clear Q C; clear T; rename T' into T; lds T.
 
 Variables (v0 : view) (b0 : bud).
 Hypothesis H0 : holdv v0 = true.
@@ -387,17 +391,17 @@ Proof.
   apply wp_mid with (R := fun o _ mm => o = Out_normal /\ S0 mm).
   { apply wp_mid with (R := fun o _ mm => o = Out_normal /\ mm = m).
     { stp. anyv. apply cond_any; sg; split; reflexivity. }
-    intros o L2 m2 (-> & ->). LidStep.forget. sg. apply cond_any; sg; [ quiet q1 T | ]; try (split; [ reflexivity | ]); exact T. }
+    intros o L2 m2 (-> & ->). LidStep.forget. sg. apply cond_any; sg; [ quiet T | ]; try (split; [ reflexivity | ]); exact T. }
   intros o L2 m2 (-> & T2). LidStep.forget. clear T. rename T2 into T. drop. lds T.
   apply wp_mid with (R := fun o _ mm => o = Out_normal /\ S0 mm).
-  { sg. quiet q2 T. sg. sto_o 16 T. split; [ reflexivity | exact T ]. }
+  { sg. quiet T. sg. sto_o 16 T. split; [ reflexivity | exact T ]. }
   intros o L3 m3 (-> & T2). LidStep.forget. clear T. rename T2 into T. drop. lds T.
   apply wp_mid with (R := fun o _ mm => o = Out_normal /\ exists a, (a = 2 \/ a = 3) /\ St mm (v_unl v0) (v_act v0) (v_st v0) (v_obj v0) (v_rec v0) (bb b0 a (b_s b0) (b_i b0))).
   { sg. apply cond_any; sg.
     - sts St_a T. split; [ reflexivity | exists 3; split; [ right; reflexivity | exact T ] ].
     - exists 2; split; [ left; reflexivity | rewrite <- A, bb_eta; exact T ]. }
   intros o L4 m4 (-> & a & Ha & T2). LidStep.forget. clear T. rename T2 into T. drop. lds T.
-  sg. quiet q1 T. unfold Post; evs. do 6 eexists. split; [ exact T | ].
+  sg. quiet T. unfold Post; evs. do 6 eexists. split; [ exact T | ].
   apply (fin_calm v0 b0 H0 B0); [ rewrite A; discriminate | exact Pl | destruct Ha as [-> | ->]; reflexivity | intros _; exact Bz ].
 Qed.
 
@@ -440,10 +444,10 @@ Proof.
   apply wp_mid with (R := fun o _ mm => o = Out_normal /\ St mm (v_unl v0) (v_act v0) (v_st v0) (v_obj v0) (v_rec v0) b').
   { apply wp_mid with (R := fun o _ mm => o = Out_normal /\ mm = m2).
     { stp. anyv. apply cond_any; sg; split; reflexivity. }
-    intros o L2 m3 (-> & ->). LidStep.forget. sg. apply cond_any; sg; [ quiet q1 T | ]; try (split; [ reflexivity | ]); exact T. }
+    intros o L2 m3 (-> & ->). LidStep.forget. sg. apply cond_any; sg; [ quiet T | ]; try (split; [ reflexivity | ]); exact T. }
   intros o L2 m3 (-> & T2). LidStep.forget. clear T. rename T2 into T. drop. lds T.
   apply wp_mid with (R := fun o _ mm => o = Out_normal /\ St mm (v_unl v0) (v_act v0) (v_st v0) (v_obj v0) (v_rec v0) b').
-  { sg. apply cond_any; sg; [ quiet q2 T; sg; sto_o 16 T | ]; try (split; [ reflexivity | ]); exact T. }
+  { sg. apply cond_any; sg; [ quiet T; sg; sto_o 16 T | ]; try (split; [ reflexivity | ]); exact T. }
   intros o L3 m4 (-> & T2). LidStep.forget. clear T. rename T2 into T. drop. lds T.
   sg. destruct (Int.eq (Int.repr (b_i b')) (Int.shl (Int.repr 1) (Int.repr 15))) eqn:E; sg.
   - sts St_a T. refine (EO _ _ _ _ _ _ _ T _). cbn [bb b_a b_s]. apply (FN 2). right. split; [ reflexivity | ].
@@ -579,7 +583,7 @@ Proof.
     - replace (Int.unsigned (Int.repr (b_a b0))) with 3 by (rewrite A; reflexivity). hit. sg. callee Ftalk m1 EV.
       pose proof (talk_run _ _ _ _ T A EV) as R. sg. exact R. }
   intros o L1 m1 (-> & R). LidStep.forget. destruct R as (u & act & st & ob & rc & b & T1 & F). drop. clear T. rename T1 into T. lds T.
-  sg. quiet q3 T. fin. out T. exact F.
+  sg. quiet T. fin. out T. exact F.
 Qed.
 
 (* THE LOOP: what the view is afterwards, and that it still satisfies H's
@@ -590,7 +594,7 @@ Theorem loop_run : forall m t0 m' vr, S0 m ->
 Proof.
   intros m t0 m' vr T H. fstart OB.f_bhv_bobomb_buddy_loop. sg. callee Facts m1 EV.
   destruct (actions_run _ _ _ _ T EV) as (u & act & st & ob & rc & b & T1 & F). clear T EV. rename T1 into T. lds T.
-  sg. quiet q4 T. sg. sts St_i T. fin. do 6 eexists. split; [ exact T | exact F ].
+  sg. quiet T. sg. sts St_i T. fin. do 6 eexists. split; [ exact T | exact F ].
 Qed.
 
 (* H itself.  St's meaning: the view, and the surfaces as at the entry *)
