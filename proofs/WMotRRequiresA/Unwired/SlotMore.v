@@ -157,7 +157,7 @@ Definition EFF2 (i : nat) (w : Z) (m m1 : mem) : Prop :=
   \/ op = 39 /\ (exists ta oa bt, nth_error (words S0) (i + 1) = Some (Init_addrof ta oa) /\ Genv.find_symbol G ta = Some bt
         /\ Mem.store Mint32 m pool (oo + 136 + 4 * byte2 w) (Vptr bt oa) = Some m1)
   \/ op = 40 /\ BX.an_post pool oo m m1 w
-  \/ op = 47 /\ (exists a, Mem.store Mint32 m pool (oo + 136 + 4 * 42) (Vint a) = Some m1).
+  \/ op = 47 /\ (exists a, word_at S0 (i + 1) = Some (Int.unsigned a) /\ Mem.store Mint32 m pool (oo + 136 + 4 * 42) (Vint a) = Some m1).
 Hypothesis Istep : forall st w m m1 l st', In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> succs st = Some l -> In st' l ->
   EFF2 (v_i st) w m m1 -> IST (v_i st) m -> if Z.shiftr w 24 =? 9 then ISTx (v_i st') m1 else IST (v_i st') m1.
 Hypothesis Inat : forall s0 w m fid bfn fd t m1 vr, In s0 vm_tab -> v_s s0 = S0 -> word_at S0 (v_i s0) = Some w -> Z.shiftr w 24 = 12 -> IST (v_i s0) m -> nth_error (words S0) (v_i s0 + 1) = Some (Init_addrof fid Ptrofs.zero) -> Genv.find_symbol G fid = Some bfn ->
@@ -228,8 +228,8 @@ Lemma srow47 : row 47.
 Proof.
   pre B. hdl 47 BS._bhv_cmd_set_interact_type BS.f_bhv_cmd_set_interact_type Hid Hhb Hfd Hev.
   destruct (BX.hd_set_interact_type lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg m st w t m' vr Hst (bw_s _ _ _ _ _ B) HV (bw_o _ _ _ _ _ B) Hw Ho Hev)
-    as (l1 & st' & Hs & Hin & HV' & _ & -> & a & m1 & _ & S1 & U).
-  refine (fin2 _ st w m m1 m' l1 st' Ho ltac:(discriminate) Hst HQ Hw Hs Hin HV' HI U _). unfold EFF2; cbv zeta. do 6 right. split; [ exact Ho | exists a; exact S1 ].
+    as (l1 & st' & Hs & Hin & HV' & _ & -> & a & m1 & Wa & S1 & U).
+  refine (fin2 _ st w m m1 m' l1 st' Ho ltac:(discriminate) Hst HQ Hw Hs Hin HV' HI U _). unfold EFF2; cbv zeta. do 6 right. split; [ exact Ho | exists a; rewrite HQ in Wa; exact (conj Wa S1) ].
 Qed.
 Lemma srows2 : forall op, row op.
 Proof.
