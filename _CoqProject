@@ -617,6 +617,7 @@ proofs/WMotRRequiresA/Unwired/ListKeep.v
 proofs/WMotRRequiresA/Unwired/NtWalk.v
 proofs/WMotRRequiresA/Unwired/NonTerWalk.v
 proofs/WMotRRequiresA/Unwired/BoxHold.v
+proofs/WMotRRequiresA/Unwired/ListRel.v
 proofs/WMotRRequiresA/Unwired/SpawnWalk.v
 proofs/WMotRRequiresA/Unwired/SpawnHold.v
 proofs/WMotRRequiresA/Unwired/OtherTab.v
