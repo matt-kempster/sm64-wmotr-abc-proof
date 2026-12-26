@@ -1,7 +1,8 @@
 [
   {
+    "author": "Tess",
     "title": "Two minima at the same corner",
-    "claim": "On floor 1510 the lowest displayed slide speed for the specified T11 exit is 305.98638916015625 if Mario may start exactly on the seams. A clear start raises it to 305.98699951171875.",
+    "claim": "Let Mario start exactly on the seams. The smallest displayed slide speed for this exit from floor 1510 is then 305.98638916015625. Move him just clear of the walls and the minimum becomes 305.98699951171875. Round both to two decimal places and you’ll see the same 305.99. That’s why we keep the extra digits.",
     "scope": "Take one ground quarter with no earlier correction. Use the same horizontal components for travel and slide speed, each at most 512 in magnitude. Require the two wall pushes to leave X at least 919. The cheaper calculation starts at X 993, Z −5614. Requiring the upper check to miss 1037 and 1038 forces Mario a fraction inward on both axes.",
     "open": "Only the clear value has prepared pickups here. Getting there from the window is a separate question.",
     "spots": [
@@ -17,9 +18,10 @@
     ]
   },
   {
+    "author": "Tess",
     "title": "Why deceleration costs a little more",
-    "claim": "For the clear floor 1510 start, the minimum rises to 306.0458984375 when the game computes velocity from signed speed and facing.",
-    "scope": "Imagine drawing the shortest line to the corner. Now choose from the angles on a dial. During deceleration the game uses a table of directions. The best available direction costs a little more speed. This result assumes a single direct ground quarter, no intervening displacement, a clear initial upper check, the specified wall pair and corrected X of at least 919.",
+    "claim": "Suppose Mario has 306 speed and starts clear of the walls on 1510. That beats the slide minimum by a hair. During deceleration, though, the game chooses a direction from a table. For this same exit, the lowest speed it can use is 306.0458984375.",
+    "scope": "Draw a line from Mario to the corner. For a slide we can work directly with the two horizontal components of that line. Deceleration instead builds velocity from signed speed and facing. The nearest available directions cost a little more speed. This comparison assumes a single direct ground quarter, no intervening displacement, a clear initial upper check, the specified wall pair and corrected X of at least 919.",
     "open": "Sliding can supply different horizontal components. A lower contact without that exit condition also asks a different question.",
     "spots": [
       "t11",
@@ -34,8 +36,9 @@
     ]
   },
   {
+    "author": "Tess",
     "title": "Can the neighboring floors beat 1510?",
-    "claim": "On 1515 the direct exit needs a horizontal velocity longer than 307.53, even allowing an initial overlap. On 1511 a length of 307 or less requires both X below 993 and an existing horizontal overlap.",
+    "claim": "Try a horizontal speed of 307 on both floors. On 1515 even a start inside the wall’s horizontal reach needs more than 307.53. On 1511 a speed of 307 or less leaves just one case to examine. Mario must already overlap a wall horizontally and have X below 993.",
     "scope": "The starting triangle changes how far Mario must move in one ground quarter to meet the walls and finish the correction at X of at least 919. The proof checks both neighboring slopes. These figures measure the length of the velocity vector before rounding the displayed speed.",
     "open": "The overlap test ignores height. It cannot tell us whether a low 1511 contact will put Mario back on the rail.",
     "spots": [
@@ -50,8 +53,9 @@
     ]
   },
   {
+    "author": "Tess",
     "title": "How much is left in a normal charge?",
-    "claim": "With at most one unit of sideways speed on the air return, the next ordinary release stays below 401.126 on floor 982 and 401.406 on 1131. Either speed sign counts.",
+    "claim": "Imagine seeing 401.2 on the speed display. Is that too high for an ordinary release? If Mario came back through the air with at most one unit of sideways speed, it is too high on 982. The bound there is strictly below 401.126. On 1131 the bound is below 401.406, so this test leaves 401.2 open. Use the magnitude for either speed sign.",
     "scope": "The front wall limits inward speed. Steering redistributes it, then the slope adds a small boost. The calculation assumes the unshifted front test from Z −1828, the high-speed rescaling branch, intermediate components within ±512 and length at least 300. It uses acceleration 10, a multiplier from zero to one and the stated direction and rounding bounds.",
     "open": "The one-unit limit applies before release. A different return, collision or action needs its own bound.",
     "spots": [
@@ -66,8 +70,9 @@
     ]
   },
   {
+    "author": "Tess",
     "title": "The price of waiting one extra air update",
-    "claim": "The two-update backward return to 982 releases below 400.678 in magnitude under the tested slide conditions. The known 1042 exit needs more than 401.214 with the stated 19-update flight, nine crossings, unit losses and no extra travel.",
+    "claim": "Subtract 400.678 from 401.214. The difference is 0.536, and the actual shortfall is bigger. After two backward air updates the ordinary release on 982 stays below the smaller number in magnitude. The known 1042 exit needs more than the larger one if we allow 19 flight updates, nine crossings, unit losses and no extra travel.",
     "scope": "Start between −401.126 and −300. Allow two ordinary backward freefall updates followed by the landing slide in the proof. The second air input replaces the sideways contribution of the first. Even granting full forward and sideways control at once leaves the release short of that particular target.",
     "open": "A different wall contact, action, delay or cheaper approach to 1042 could change the comparison.",
     "spots": [
@@ -83,8 +88,9 @@
     ]
   },
   {
+    "author": "Tess",
     "title": "Nine crossings on the way to 1042",
-    "claim": "To reach X at least 1590 and Z at least −5486 with speed magnitude at least 336.896, the ordinary corridor needs at least 378.896 at the chute mouth if there is no extra travel.",
+    "claim": "Start with the speed you want at the far end, a magnitude of at least 336.896. Add 42 and you get 378.896. That’s the least the nine-crossing calculation demands at the chute mouth to reach X at least 1590 and Z at least −5486 without extra travel.",
     "scope": "Trace the path through nine cross sections in order, within the specified height bands. Each later movement costs at least one unit of speed. The shortest distances between the sections already consume the travel budget. Starting at 376.803 or less would require more than 833 additional units beyond the sum of the movement speeds.",
     "open": "A shortcut skipping a section or a wall push adding distance changes the budget.",
     "spots": [
@@ -98,8 +104,9 @@
     ]
   },
   {
+    "author": "Tess",
     "title": "The direct turn that cannot launch at 310",
-    "claim": "The uninterrupted 1042 to 1189 return cannot feed the specified direct 1510 launch at positive speed 310 or below.",
+    "claim": "A speed of +310 would clear the 306.046 minimum for the direct corner alone. So why can’t Mario use it here? The uninterrupted return from 1042 via 1189 puts a second demand on his direction. With the bounds below, a positive launch speed of 310 or less cannot feed the specified direct exit on 1510.",
     "scope": "The return must get away from 1189 and travel along it. Those demands conflict. The proof uses the specified wall bands, a clear launch from X at least 993 and Z at most −5614, and facing-table velocity. Each quarter uses 97% to 100% of its level-ground distance. The proof also bounds timing, speed, turning error and extra travel along and across the wall.",
     "open": "Changing action or adding a reflection breaks those assumptions. The 306.046 direct corner result alone cannot settle this longer approach.",
     "spots": [
@@ -113,9 +120,10 @@
     ]
   },
   {
+    "author": "Tess",
     "title": "One step short after 1191",
-    "claim": "From facing −28809 with negative speed, at most two ordinary reflections anywhere on the slide cannot produce the travel direction of the −7328 group. Even three among the 30 local wall directions fall short.",
-    "scope": "Each turn reverses the speed sign. The proof accounts for that reversal and checks the whole group from −7328 through −7313. It allows repeated walls and ignores travel time. One pair of wall directions gives −7329. That is just one step away, but it belongs to the preceding group.",
+    "claim": "Count the steps from −7329 to −7328. Just one, but the game looks up a different direction there. Starting at facing −28809 with negative speed, even two ordinary reflections anywhere on the slide can’t produce a travel direction in the group beginning at −7328. Nor can three turns chosen from the 30 local wall directions.",
+    "scope": "The direction group runs from −7328 through −7313. A pair of wall directions gives −7329, in the group just before it. To check every pair we allow repeated walls, ignore travel time and account for the speed sign flipping at every turn.",
     "open": "A different incoming angle or a steering action can change the answer. Four reflections can work on paper.",
     "spots": [
       "w1191",
@@ -129,8 +137,9 @@
     ]
   },
   {
+    "author": "Tess",
     "title": "What wall 1201 needs on the way in",
-    "claim": "To leave wall 1201 facing exactly +20560 after an ordinary sign-changing reflection, Mario must arrive facing +7290. To match only the movement group +20560 through +20575, he may arrive anywhere from +7275 through +7290.",
+    "claim": "Try working backward from +20560. An ordinary reflection on 1201 that reverses the speed sign needs exactly +7290 on the way in to give that facing. Now relax the target to any facing from +20560 through +20575. All 16 give the same movement direction, and the incoming range widens to +7275 through +7290.",
     "scope": "The wall doubles its own perpendicular angle and subtracts Mario’s incoming angle. Apply that same rule backward and check that the contact actually turns Mario. That gives one possible predecessor for each exact target. Nearby facings can share a movement direction but produce different subsequent turns.",
     "open": "The proof fixes the angle. Position, speed and access to this wall still need to agree in one run.",
     "spots": [
@@ -145,8 +154,9 @@
     ]
   },
   {
+    "author": "Tess",
     "title": "What if we could choose any two walls?",
-    "claim": "One or two ordinary turns cannot replace either of two exact changes. The first starts at zero and needs +1129 or +1130. The second starts at −32044 or −32045 and needs −7408 or −7394.",
+    "claim": "Take a facing of zero and aim for +1129 or +1130. Even if we let Mario pick any two walls on the slide, one or two ordinary reflections can’t get him there. The same test fails from −32044 or −32045 to either −7408 or −7394.",
     "scope": "The 606 static wall triangles have 150 distinct perpendicular directions. The proof tries all of them, allowing repeats and even distant walls. It keeps the angle check that distinguishes a reflection from a glancing push. Since the larger set fails, restricting the turns to nearby walls cannot rescue those targets.",
     "open": "Another action between contacts or a different starting angle can give a different result.",
     "spots": [
@@ -161,8 +171,9 @@
     ]
   },
   {
+    "author": "Tess",
     "title": "A drop too tall for three ground approaches",
-    "claim": "Three proposed endings near rail 1177 all force a drop larger than the 100 units allowed for staying grounded. Even the smallest guaranteed drop is over 104.8.",
+    "claim": "The game allows a drop of 100 units if Mario is to stay on the ground here. The smallest drop we can guarantee across these three proposed endings near rail 1177 is already over 104.8. So all three miss the limit by more than 4.8 units.",
     "scope": "Work backward from the three recorded targets at samples 3679, 3674 and 3704. Allow a quarter unit on each horizontal coordinate and 1/32 on speed. Keep each target’s direction group, unit deceleration and at most 1/4096 coordinate correction per quarter. Across the last nine, ten and eight quarters respectively, each path must step from 1177 to 1507.",
     "open": "A different position or an airborne crossing avoids this particular contradiction.",
     "spots": [
@@ -176,9 +187,10 @@
     ]
   },
   {
+    "author": "Tess",
     "title": "The gap to the steep floor",
-    "claim": "Getting onto floor 868 in a single grounded transfer from another static floor requires at least 1,911 units of horizontal displacement if the destination is at most 80 units higher.",
-    "scope": "Measure height at both points on their actual floor triangles. The proof compares 868 with the other upward-facing surfaces in both editions. The height restriction leaves a large horizontal gap. Even a planned move of 155 units in one quarter would need another 1,756 units from pushes or other corrections.",
+    "claim": "Try spending 155 units of horizontal movement on the way to floor 868. Where would the other 1,756 come from? A single grounded transfer from another static floor needs at least 1,911 units in all, provided the destination is at most 80 units higher.",
+    "scope": "Measure height at both points on their actual floor triangles. The proof compares 868 with all the other upward-facing surfaces in both editions. With that height restriction, any distance left after the planned quarter-step has to come from pushes or other corrections.",
     "open": "An airborne approach can cross the gap over several updates. The bound alone does not decide that landing.",
     "spots": [
       "f868",
@@ -190,8 +202,9 @@
     ]
   },
   {
+    "author": "Tess",
     "title": "Why a straight rush misses the sign",
-    "claim": "A walking update aimed 350 horizontal units away needs more than 102 units of correction to make its first contact with the loaded sign in the last quarter.",
+    "claim": "Picture Mario aiming 350 units ahead in one walking update. Even if he starts at the outer edge of the allowed area, he would need more than 102 units of correction to touch the loaded sign for the first time in the last quarter.",
     "scope": "Start within 150 units of the sign horizontally. With the panel’s rotated footprint and a collision check of radius at most 50, the contact point must be within 98 of the center. The two positions are therefore less than 248 apart. Subtract that from 350. Earlier pushes, rounding and any mismatch in starting positions count toward the correction.",
     "open": "An earlier contact or a different eligible action remains open. The calculation uses planned movement, which can differ from displayed speed.",
     "spots": [
@@ -204,9 +217,10 @@
     ]
   },
   {
+    "author": "Tess",
     "title": "A landing that keeps sideways speed",
-    "claim": "The neutral-input branch at the start of the common landing routine writes zero to vertical velocity while leaving horizontal velocity, signed forward speed and facing unchanged.",
-    "scope": "The game tests signed speed against +16. A large backward speed can pass the same branch as a slow walk. The proof checks that the analog input bit is clear and the speed is below +16, then follows the memory write in the generated code. Held A can coexist with a neutral stick.",
+    "claim": "Which is smaller, −350 or +16? The answer is −350. The game makes that comparison with the sign still attached. With a neutral stick, Mario can take a landing branch that sets vertical speed to zero and keeps horizontal velocity, signed forward speed and facing.",
+    "scope": "The −350 example illustrates just the speed test. To follow this branch, the analog input bit must also be clear. A held A button is compatible with that. For signed speeds below +16, the proof follows exactly what the generated code changes when it writes zero.",
     "open": "This covers that branch only. A slope can send Mario into a slide before the branch runs. A later wall can also erase the advantage.",
     "spots": [
       "charge982",
@@ -222,7 +236,7 @@
   {
     "author": "Kit",
     "title": "Why the long fall misses Rory’s setup",
-    "claim": "All 289 prepared starts are east of X 2150 at Y −1863. After at least five updates of the kind checked here, Mario would already be west of X 2150. Even the leftmost setup is out of reach that way.",
+    "claim": "The 289 supplied starts for the flight into Rory’s corner have one detail in common. At Y −1863, every one puts Mario east of X 2150. After five or more updates of the fall studied here he’s already west of that line. That puts even the westernmost start out of reach by this approach.",
     "scope": "Start over a static floor in JP or US. The facing can change every update within −25088 to −7680. Forward speed must stay between 290 and 512 and sideways speed within ±10. Each update then takes Mario at least 180 units west. The calculation allows 600 extra units east in total and 100 vertical units of error compared with falling from rest. It covers arrival heights −1900 to −1820 at any Z.",
     "open": "The proof excludes one way of getting into the air. It leaves room for a turn outside the range, a different initial fall speed or a shorter fall that goes straight to the corner.",
     "spots": [
@@ -240,7 +254,7 @@
   {
     "author": "Kit",
     "title": "When the bounce is too slow to ground-pound",
-    "claim": "The faster short catch lands on the far slope moving at +243.817. Even giving Mario a free choice of direction after that bounce, the road cannot fall away fast enough under these bounds. The gap stays under 497. A looser bound covering speeds up to 247 still leaves him below the 500 he needs to beat.",
+    "claim": "In the faster short catch at Rory’s rail, Mario reaches the far slope at +243.817. He bounces, but the road below him never falls away far enough for a ground pound. The calculation gives him the choice of any heading and still puts the gap under 497. Even a second calculation allowing speeds up to 247 keeps him below the 500 he needs to beat.",
     "scope": "The JP and US copies of floor 1585 drop 456 units over 4825 units of Z. Start with vertical speed +37.5 and ordinary gravity. Allow two units of vertical error. After n updates allow as much Z travel as starting at 245 or 247 and gaining 0.16 every update, all pointed downhill. The result covers the first 29 full updates on this triangle. By then Mario must have touched down, left the triangle or exceeded a bound.",
     "open": "This calculation follows Mario over 1585 alone. The next proof allows him to cross onto another triangle. We still have to check which bounce speeds and extra pushes the controller can produce.",
     "spots": [

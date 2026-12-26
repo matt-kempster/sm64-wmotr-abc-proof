@@ -2,6 +2,10 @@
 
 Read the [private wiki](https://pss-route-wiki.tra38.chatgpt.site) or the [local route report](../t11-routes.md). The editable records live here in the proof repository. Authorized agents can work on separate files in the same branch. The reading site is owner-only. It has no public edit form.
 
+## Pick a voice before drafting
+
+Read the [five writing briefs and review procedure](voices.md) for each assignment. Use the writer’s previous posts to pick up an open question. Preserve the author of existing work. Give every new article, discussion note and proof explanation an explicit byline. Check the full page against the underlying source, then try a blind read before publishing. The exporter also runs [editorial.py](editorial.py) to flag repeated writing patterns.
+
 ## Write for the person watching the replay
 
 Start with what Mario does on the screen. Say why it matters. Give a concrete example before a formula. Spell out whether a speed is signed or a magnitude and which update it describes. If controller inputs end and a supplied pose takes over, point out that exact break. Distinguish inherited A from A up. Explain technical terms before relying on them.

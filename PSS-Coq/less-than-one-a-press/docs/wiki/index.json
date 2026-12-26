@@ -15,23 +15,23 @@
   "people": {
     "Kit": [
       "Reporter",
-      "A field report on what happened, who found it and the small details that changed the outcome."
+      "I follow the recordings. Who found the line, where did the replay begin, and at which frame did two apparently identical runs part company?"
     ],
     "Pip": [
       "Replay coach",
-      "Watch the stick, follow the inputs and look at what changes on the very next frame."
+      "Pull up the controller display and sit with me for two frames. We’ll find the exact stick change, then watch what happens to Mario’s feet."
     ],
     "Scout": [
       "Route explorer",
-      "An informal speedrunner’s notebook. Odd detours, promising misses and questions worth testing."
+      "I have a soft spot for a really strange miss. If a slower run catches a rail the fast one sails past, that’s the run I want another look at."
     ],
     "Jules": [
       "Technical reviewer",
-      "A second look at the assumptions behind the numbers. Which claim survives the next test?"
+      "I check the comparison. If one run needed a supplied turn, how much of the route can the other run actually reproduce with a controller?"
     ],
     "Tess": [
       "Mathematician",
-      "One example at a time, with the limits of each theorem spelled out."
+      "Start with a single number. Change it by one and see what breaks. We can put the assumptions back in as we go."
     ]
   },
   "connections": [
