@@ -2330,14 +2330,14 @@ Section STEP.
         { apply (runs_Vo lp pool k m' st' s HV'). unfold OW.runs. rewrite ld32_load, L. unfold OW.sym_is. rewrite Hs. apply Pos.eqb_refl. }
         assert (R : OW.runs G pool m k s = true).
         { apply (runs_Vo lp pool k m st0 s HV0).
-          refine (proj1 (ObjFamily.Qfam_id (v_s st0) st' s _ HQ') R'). cbn [In]. destruct Hsm as [(-> & _) | (-> & _)]; tauto. }
+          refine (proj1 (ObjFamily.Qfam_id (v_s st0) st' s _ HQ') R'). destruct Hsm as [(-> & _) | (-> & _)]; [ left | right; left ]; reflexivity. }
         assert (E9 : i = 9%nat).
         { apply (proj1 (OW.ow_ter _ _ _ _ _ _ _ _ _ _ _ _ C) i k Hk'). unfold OW.sdyn.
           destruct Hsm as [(-> & _) | (-> & _)]; rewrite R; [ discriminate | ].
           destruct (OW.runs G pool m k OW.BOXS); discriminate. }
         apply (proj2 (CtrCall.call_ctr lp H12 Hsq bm bc oc0 SafeB go pool k m t m' vr Hgo Hp Hk HP
                  (ex_intro _ la (ex_intro _ rs (ex_intro _ i (conj Sl (conj Hr (conj (or_introl E9) Hk')))))) Hc Hev) s mesh Hsm R). }
-      split; apply X; tauto. }
+      split; apply X; [ left | right ]; split; reflexivity. }
     pose proof (ObjExit.inv_exit lp bm bc oc0 SafeB go pool bcc k st0 (Mem.nextblock m) (XF hd pool k) m' st'
                   Hbm_sym Hbc_sym Hp Hbcc HSafeB_scr Hst0 Hst' HQ' HI' Hnw HV' Hx HCo) as HP'.
     split; [ exact HP' | ].

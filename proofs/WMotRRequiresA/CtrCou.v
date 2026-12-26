@@ -146,7 +146,7 @@ Section COU.
     { eapply Mem.unchanged_on_trans; [ refine (TR.un_mono pool (k0 * OW.OSZ) PO.TH NC _ _ _ (proj1 C1)); unfold PO.TH; intros; lia | ].
       eapply Mem.unchanged_on_trans; [ refine (TR.un_mono pool (k0 * OW.OSZ) PO.TH NC _ _ _ (proj1 C2)); unfold PO.TH; intros; lia | ].
       eapply Mem.unchanged_on_trans; [ | refine (TR.un_mono pool (k0 * OW.OSZ) PO.LH NC _ _ _ (proj1 CC)); unfold PO.LH; intros; lia ].
-      refine (TR.un_mono pool (k0 * OW.OSZ) _ NC _ _ _ UB). intros i (_ & Hi). apply (Hi (536, 540)). cbn [In TF.XBg ObjFrame.XBn app]. tauto. }
+      refine (TR.un_mono pool (k0 * OW.OSZ) _ NC _ _ _ UB). intros i (_ & Hi). apply (Hi (536, 540)). do 6 right. left. reflexivity. }
     split.
     2: { transitivity (Mem.load Mint32 mC pool (k0 * OW.OSZ + 536)).
          - destruct Ct as [-> | (id & b1 & i & Hid & S1 & St)]; [ reflexivity | ].

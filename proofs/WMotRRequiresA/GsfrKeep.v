@@ -773,7 +773,7 @@ Section GSFR.
         + left. unfold ObjFrame.OSZ, OW.OSZ in *. lia.
         + exists (4, 20). split; [ left; reflexivity | cbn [fst snd]; lia ].
         + exists (96, 108). split; [ right; left; reflexivity | cbn [fst snd]; lia ].
-        + exists (0, 2). split; [ unfold ObjFrame.XBn; cbn [In]; tauto | cbn [fst snd]; lia ].
+        + exists (0, 2). split; [ do 9 right; left; reflexivity | cbn [fst snd]; lia ].
       - right. right. exact (conj Np (conj V Na)). }
     assert (R7' : forall b ofs b' o', SafeB b -> Mem.loadv Mptr g1 (Vptr b ofs) = Some (Vptr b' o') -> SafeB b').
     { apply (BhvStep.closed_nvB SafeB SafeB g g1 (NvTab.nvB_mono _ _ _ _ (fun b H => H SafeB LCS) NV) (fun b H => H)).
