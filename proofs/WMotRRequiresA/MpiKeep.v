@@ -549,7 +549,7 @@ Section MK.
                 (forall i, d <= i < d + size_chunk ch -> prot k i) -> MarioFoot.same m m' ch pb (k * 608 + d)).
       { intros k d ch D1 D2 P. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sv _ _ Hpb)). intros i Hi.
         replace i with (k * 608 + (i - k * 608)) by lia.
-        apply (IF.nfp_slot lp bm pb km m aud_ls_ids BX Hbm Hpb Hgn); [change IF.SLOT with 608; lia | apply P; lia]. }
+        apply (IF.nfp_slot lp bm pb km m aud_ls_ids BX Hbm Hpb Hkm Hgn); [change IF.SLOT with 608; lia | apply P; lia]. }
       assert (GL : forall id b ch z, In id IF.mpi_kept -> Genv.find_symbol ge id = Some b -> b <> bm -> b <> pb ->
                 MarioFoot.same m m' ch b z).
       { intros id b ch z I S N1 N2. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sv _ _ S)). intros i _.
@@ -594,7 +594,7 @@ Section MK.
         + right. left. exists n, i. rewrite Uk. unfold NUMCOLL_OFF, COLL_OFF. change IF.SLOT with 608 in *. auto.
         + left. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sv _ _ Hpb)). intros i Hi.
           replace i with (k * 608 + (i - k * 608)) by lia. unfold MarioFoot.MF_IST in Hi. cbn [size_chunk] in Hi.
-          apply (IF.nfp_other lp bm pb km m aud_ls_ids BX Hbm Hpb Hgn); [change IF.SLOT with 608; lia | exact Nk | exact NC].
+          apply (IF.nfp_other lp bm pb km m aud_ls_ids BX Hbm Hpb Hkm Hgn); [change IF.SLOT with 608; lia | exact Nk | exact NC].
     Qed.
   End STEP.
 End MK.
