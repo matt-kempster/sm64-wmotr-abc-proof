@@ -572,7 +572,8 @@ Section MW.
     { intros ch d0 v L. rewrite <- L. apply (Mem.load_free _ _ _ _ _ F1). left. intros ->. exact (ND Vbm). }
     refine (fin_other lp bm pb Hbm Hpb km m m' c (Int.repr 8389719) (c_state c) (c_timer c) (c_vely c)
               HA FW HIn HF Hc I2 HK (LF _ _ _ W1) (LF _ _ _ W2) (LF _ _ _ W3) (LF _ _ _ W4) (LF _ _ _ W5) _
-              (punch_move c Hb Ea)).
-    apply flg_used. vm_compute. reflexivity.
+              (punch_move c Hb Ea) _).
+    { apply flg_used. vm_compute. reflexivity. }
+    intros I. exfalso. vm_compute in I. destruct I as [I | [I | []]]; discriminate I.
   Qed.
 End MW.

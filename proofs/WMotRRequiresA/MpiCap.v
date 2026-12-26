@@ -447,9 +447,10 @@ Section MC.
     { intros le m1 ((P & I1 & K) & [B | (T & (W1 & W2 & W3 & W4 & W5))]); pose proof (ck_clk _ _ _ K) as HK.
       - exact (fin_kv lp bm pb Hbm Hpb PX km m m1 c HA FW HIn HF Hc I1 HK (fun o H => H) B).
       - refine (fin_other lp bm pb Hbm Hpb km m m1 c (Int.repr 4925) Int.zero Int.zero (c_vely c)
-                  HA FW HIn HF Hc I1 HK W1 W2 W3 W4 W5 _ _).
+                  HA FW HIn HF Hc I1 HK W1 W2 W3 W4 W5 _ _ _).
         + apply cut_used. cbn. tauto.
-        + apply talk_move; [exact Hb | exact (Hac _ C1) | exact T | cbn; tauto]. }
+        + apply talk_move; [exact Hb | exact (Hac _ C1) | exact T | cbn; tauto].
+        + intros I. exfalso. vm_compute in I. destruct I as [I | [I | []]]; discriminate I. }
     (* the entry *)
     destruct (IF.fentry_r lp _ _ _ _ _ _ Hev eq_refl) as (le & le' & out & Hbp & Hx & _).
     pose proof (ck_init m _ _ _ Hbp (h_args bm pb ty k)) as K0.

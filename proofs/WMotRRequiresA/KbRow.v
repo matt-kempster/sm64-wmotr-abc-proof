@@ -603,6 +603,8 @@ Proof.
                 (fun vs H => H) FK) as KR.
   pose proof (fkT_action G NBF (R0F G) gtabF kv m (ufF G m gp) gp GPO E' m' gs RM RO RLD RFA kS clokT MM
                 (fun vs H => H) FK) as KA.
+  pose proof (fkT_dlg G NBF (R0F G) gtabF kv m (ufF G m gp) gp GPO E' m' gs RM RO RLD RFA kS clokT MM
+                (fun vs H => H) FK) as KD.
   pose proof (fkT_floor G NBF (R0F G) gtabF kv m (ufF G m gp) gp GPO E' m' gs RM RO RLD RFA kS clokT MM
                 (fun vs H => H) FK) as KF.
   pose proof (fkT_wall G NBF (R0F G) gtabF kv m (ufF G m gp) gp GPO E' m' gs RM RO RLD RFA kS clokT MM
@@ -617,6 +619,7 @@ Proof.
     unfold E; cbn [Eff e_base]; cbn [Pos.eqb RO RM RBUF]. rewrite Ptrofs.unsigned_zero. clear; lia. }
   destruct EM as (EM1 & EM2).
   rewrite EM1, !EM2 in KA, KF, FWl.
+  rewrite EM1, !EM2 in KD.
   (* the kept cells *)
   assert (CM : forall o ch, In (RM, o, ch) (fk_sameT RM RO RLD) -> Mem.load ch m' bm o = Mem.load ch m bm o).
   { intros o ch Hin. pose proof (FC _ _ _ Hin) as H. rewrite EM1, EM2 in H. exact H. }
@@ -656,7 +659,7 @@ Proof.
       first [left; congruence | right; rewrite ZO; lia]. }
   (* what MarioFoot.MF names *)
   split; [apply (MarioFoot.mf_off G bm Hbm m m' _ (conj Hgn (conj (ex_intro _ _ FWF) FD)) FWF LV NBm OFF OBJ);
-    [ destruct KA as (a & La' & _ & Nu); exact (MarioFoot.us_act bm m m' a La' Nu)
+    [ destruct KA as (a & La' & _ & Nu); exact (MarioFoot.us_act bm m m' a La' Nu (fun a' L' I' => or_introl (KD a' L' I')))
       | exact (CM 136 Mint32 ltac:(mem_tac))
       | exact (CO NUMCOLL_OFF Mint16signed ltac:(mem_tac))
       | apply MarioFoot.coll4; apply CO; mem_tac

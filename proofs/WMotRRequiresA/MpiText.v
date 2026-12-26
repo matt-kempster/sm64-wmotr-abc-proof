@@ -179,6 +179,8 @@ Section MT.
     Hypothesis Hk : IF.coll_at pb km m k.
     Hypothesis Hc : read_cells bm m c.
     Hypothesis Hb : budget_ok c.
+    (* the object is an INTERACT_TEXT one *)
+    Hypothesis HTK : MarioFoot.talked bm m.
 
     Notation PX := (fun o : Z => km * 608 <= o < km * 608 + 608).
     Notation VS0 := (VS bm (c_action c) (c_state c) (c_timer c) (c_posy c) (c_vely c)).
@@ -335,7 +337,7 @@ Section MT.
       destruct (st1 _ _ _ _ _ _ _ _ Q C H) as (_ & I2 & K2).
       destruct (sma256_vs lp H12 bm _ _ _ _ _ _ _ _ _ _ _ _ _ Hw (proj1 (proj1 Q)) V H) as (W1 & W2 & W3 & W4 & W5).
       refine (fin_other lp bm pb Hbm Hpb km m m2 c (Int.repr w) Int.zero Int.zero (c_vely c)
-                HA FW HIn HF Hc I2 (ck_clk lp bm _ _ _ K2) W1 W2 W3 W4 W5 (cut_used w Hw) _).
+                HA FW HIn HF Hc I2 (ck_clk lp bm _ _ _ K2) W1 W2 W3 W4 W5 (cut_used w Hw) _ (fun _ => or_intror HTK)).
       apply talk_move; [exact Hb | exact (w_act lp bm m FW _ (proj1 Hc)) | exact T | exact Hw].
     Qed.
 
@@ -538,6 +540,16 @@ Section MT.
   Theorem text_row : hrow lp bm pb MWF INT._interact_text INT.f_interact_text.
   Proof.
     intros km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hh _ Hc Hb Hev.
-    exact (text_ok km k m c FW HIn HF HA Hk Hc Hb ty t m' vr Hev).
+    assert (HTK : MarioFoot.talked bm m).
+    { pose proof HA as (Hkm & Hmo & Hcl). pose proof (IP.coll_ne pb km m Hcl k Hk) as Nk.
+      assert (Ety : ty = Int.repr MarioFoot.INTERACT_TEXT).
+      { rewrite <- (Int.repr_unsigned ty). f_equal. clear - Hh. unfold IF.live_h in Hh. cbn [In] in Hh.
+        repeat (destruct Hh as [Hh | Hh]; [injection Hh as E1 E2; first [exact (eq_sym E1) | vm_compute in E2; discriminate E2] |]).
+        destruct Hh. }
+      subst ty. pose proof Hk as (Hkr & n & i & Ln & Hi & Hi4 & Li). change IF.SLOT with 608 in *. change IF.NSL with 240 in Hkr.
+      exists pb, (Ptrofs.repr (km * 608)), k. split; [exact Hmo |]. split; [exact Hkr |].
+      split; [unfold MarioFoot.apart_mo; rewrite (us km Hkm); lia |]. split; [| exact Lt].
+      exists n, i. rewrite (us km Hkm). unfold NUMCOLL_OFF, COLL_OFF. auto. }
+    exact (text_ok km k m c FW HIn HF HA Hk Hc Hb HTK ty t m' vr Hev).
   Qed.
 End MT.

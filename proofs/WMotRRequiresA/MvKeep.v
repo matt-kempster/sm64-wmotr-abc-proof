@@ -52,6 +52,8 @@ Definition fkT_ok (g : gst) : bool :=
   match LD rM 12 Mint32 with
   | Some (Sconst (Vint a)) => existsb (Z.eqb (Int.unsigned a)) R_noA_list
                               && negb (existsb (Z.eqb (Int.unsigned a)) used_acts)
+                              && (negb (existsb (Z.eqb (Int.unsigned a)) dlg_acts)
+                                  || sveqb (Sconst (Vint a)) (init_cell kv rM 12 Mint32))
   | _ => false
   end
   && forallb same fk_sameT
@@ -112,6 +114,8 @@ Lemma fkT_parts :
   match LD rM 12 Mint32 with
   | Some (Sconst (Vint a)) => existsb (Z.eqb (Int.unsigned a)) R_noA_list
                               && negb (existsb (Z.eqb (Int.unsigned a)) used_acts)
+                              && (negb (existsb (Z.eqb (Int.unsigned a)) dlg_acts)
+                                  || sveqb (Sconst (Vint a)) (init_cell kv rM 12 Mint32))
   | _ => false
   end = true
   /\ forallb (fun k => let '(r, o, ch) := k in
@@ -145,11 +149,27 @@ Proof using gp_old MM HUS OK.
   destruct (LD rM 12 Mint32) as [s|] eqn:L; [| discriminate H].
   destruct s as [v | | | | | | | | |]; try discriminate H. destruct v; try discriminate H.
   exists i. split; [rewrite (fkT_ld _ _ _ _ L); reflexivity |].
-  apply andb_true_iff in H as [H Hn]. apply negb_true_iff in Hn. split.
+  apply andb_true_iff in H as [H _]. apply andb_true_iff in H as [H Hn]. apply negb_true_iff in Hn. split.
   - apply existsb_exists in H as (x & Hx & Hz). apply Z.eqb_eq in Hz. rewrite Hz. exact Hx.
   - intros Hin. assert (Hx : existsb (Z.eqb (Int.unsigned i)) used_acts = true)
       by (apply existsb_exists; exists (Int.unsigned i); split; [exact Hin | apply Z.eqb_refl]).
     congruence.
+Qed.
+
+(* a dialog action after was the action before *)
+Theorem fkT_dlg : forall a, Mem.load Mint32 m (e_blk E rM) (addr E rM 12) = Some (Vint a) ->
+  In (Int.unsigned a) dlg_acts -> Mem.load Mint32 m0 (e_blk E rM) (addr E rM 12) = Some (Vint a).
+Proof using gp_old MM HUS OK.
+  intros a La I. destruct fkT_parts as (H & _).
+  destruct (LD rM 12 Mint32) as [s|] eqn:L; [| discriminate H].
+  destruct s as [v | | | | | | | | |]; try discriminate H. destruct v; try discriminate H.
+  rewrite (fkT_ld _ _ _ _ L) in La. cbn [SymExec2.den] in La. injection La as ->.
+  apply andb_true_iff in H as [_ H]. apply orb_true_iff in H as [H | H].
+  - apply negb_true_iff in H. exfalso.
+    assert (Hx : existsb (Z.eqb (Int.unsigned a)) dlg_acts = true)
+      by (apply existsb_exists; exists (Int.unsigned a); split; [exact I | apply Z.eqb_refl]).
+    congruence.
+  - rewrite <- fkT_init, <- (fkT_sveq _ _ H). reflexivity.
 Qed.
 
 (* the kept cells *)
