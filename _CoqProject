@@ -560,6 +560,7 @@ proofs/WMotRRequiresA/Unwired/BuddyGeo.v
 proofs/WMotRRequiresA/Unwired/BuddyGeoStart.v
 proofs/WMotRRequiresA/Unwired/BuddyWall.v
 proofs/WMotRRequiresA/Unwired/StepCalls.v
+proofs/WMotRRequiresA/Unwired/OrientFoot.v
 proofs/WMotRRequiresA/Unwired/QStep.v
 proofs/WMotRRequiresA/Unwired/GravStep.v
 proofs/WMotRRequiresA/Unwired/AirStay.v
