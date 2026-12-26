@@ -130,8 +130,11 @@ Qed.
 (* ---- 3. the run ---- *)
 Definition frame (ge : genv) (m : mem) : option mem :=
   TS.frame_end (ex_call ge BootRun.world FUEL) (ex_stmt ge BootRun.world FUEL) m.
-Definition withm {A} (d : A) (f : genv -> mem -> A) : A :=
-  match ge12, ast12 with
+(* the linked objects are arguments: a definition that matches on ge12 itself
+   takes 22 minutes to elaborate *)
+Definition withm {A} (oge : option genv) (oast : option (AST.program (Ctypes.fundef function) type))
+    (d : A) (f : genv -> mem -> A) : A :=
+  match oge, oast with
   | Some ge, Some ast =>
       match alloc_globals_c (Genv.globalenv ast) Mem.empty (AST.prog_defs ast) with
       | Some m0 => match aud_wit ge m0 with Some m => f ge m | None => d end
@@ -152,14 +155,14 @@ Proof.
   destruct (Mem.load_valid_access _ _ _ _ _ L) as (RP & _).
   assert (Pz : Mem.perm m bp z Cur Readable) by (apply RP; cbn [size_chunk]; lia).
   change (lp_ge lp) with (globalenv lp) in Hs.
-  assert (V : Plt bp (Mem.nextblock m0)) by exact (Genv.find_symbol_not_fresh _ Hinit Hs).
+  assert (V : Plt bp (Mem.nextblock m0)) by exact (Genv.find_symbol_not_fresh _ _ Hinit Hs).
   apply (perm_same m m0 bp z Cur Readable (K bp V)) in Pz.
   pose proof (part_bound lp H12 m0 Hinit id bp Hin Hs z Cur Readable Pz) as B.
   change (Z.of_nat ObjWorld.PCELLS) with 1536. lia.
 Qed.
 
 Local Opaque FUEL.
-Lemma hold_start_of : withm false start_b = true -> forall lp, linked12 lp -> forall m0, Genv.init_mem lp = Some m0 ->
+Lemma hold_start_of : withm ge12 ast12 false start_b = true -> forall lp, linked12 lp -> forall m0, Genv.init_mem lp = Some m0 ->
   exists m m4 mu mu4, aud_wit (lp_ge lp) m0 = Some m /\ facts 2 false (lp_ge lp) m
     /\ (BootRun.world_ok (lp_ge lp) -> TS.frame_to (lp_ge lp) m m4) /\ facts 2 false (lp_ge lp) m4
     /\ unlock (lp_ge lp) m = Some mu /\ facts 2 true (lp_ge lp) mu
@@ -180,19 +183,18 @@ Proof.
   pose proof (acc_keep_trans _ _ _ K1 K3) as K13.
   exists m, m4, mu, mu4. split; [ reflexivity | ].
   split; [ exact (hchk_sound _ _ _ _ (PC _ K1) W1) | split; [ exact E2 | ] ].
-  split; [ exact (hchk_sound _ _ _ _ (PC _ (acc_keep_trans _ _ _ K1 K2)) W2) | split; [ reflexivity | ] ].
+  split; [ exact (hchk_sound _ _ _ _ (PC _ (acc_keep_trans _ _ _ K1 K2)) W2) | split; [ exact Eu | ] ].
   split; [ exact (hchk_sound _ _ _ _ (PC _ K13) W3) | split; [ exact E4 | ] ].
   exact (hchk_sound _ _ _ _ (PC _ (acc_keep_trans _ _ _ K13 K4)) W4).
 Qed.
 
 Local Transparent FUEL.
-Definition vshow (ge : genv) (m : mem) :=
-  (match LH.rd_view ge m with
-   | Some v => Some ([LH.v_act v; LH.v_st v; LH.v_time v; LH.v_cut v; LH.v_ctm v; LH.v_shot v; LH.v_obj v; LH.v_rec v],
-        map (fun f => Int.signed (Float32.to_bits f)) [LH.v_sx v; LH.v_ox v; LH.v_sz v; LH.v_oz v],
-        LH.v_unl v, LH.v_lids v,
-        map (fun b => (LH.b_a b, LH.b_s b, LH.b_i b, LH.b_r b, LH.placed b)) (LH.v_buds v), LH.holdv v, LH.holdv_b v (LH.gplat ge m))
-   | None => None end, LH.gplat ge m, ds_b ge m).
-Time Eval vm_compute in withm None (fun ge m => Some (vshow ge m,
-  match frame ge m with Some m4 => Some (vshow ge m4) | None => None end,
-  match unlock ge m with Some mu => Some (vshow ge mu, match frame ge mu with Some m4 => Some (vshow ge m4) | None => None end) | None => None end)).
+Lemma start_b_true : withm ge12 ast12 false start_b = true.
+Proof. vm_cast_no_check (eq_refl true). Qed.
+
+Theorem hold_start : forall lp, linked12 lp -> forall m0, Genv.init_mem lp = Some m0 ->
+  exists m m4 mu mu4, aud_wit (lp_ge lp) m0 = Some m /\ facts 2 false (lp_ge lp) m
+    /\ (BootRun.world_ok (lp_ge lp) -> TS.frame_to (lp_ge lp) m m4) /\ facts 2 false (lp_ge lp) m4
+    /\ unlock (lp_ge lp) m = Some mu /\ facts 2 true (lp_ge lp) mu
+    /\ (BootRun.world_ok (lp_ge lp) -> TS.frame_to (lp_ge lp) mu mu4) /\ facts 0 true (lp_ge lp) mu4.
+Proof. exact (hold_start_of start_b_true). Qed.
