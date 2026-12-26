@@ -563,7 +563,7 @@ Proof.
           [ apply (LU.cl_kd _ m mm 176 _ _ K) | apply (LU.cl_kd _ m mm 228 _ _ K) ]; first [ assumption | unfold Psc; intros; lia ].
       + exact (LU.nd_kd _ m mm K ltac:(unfold Psc; intros; lia) C8). }
   assert (Mm : MS pool BB k0 mm) by (apply (K Mint32 536 _); [ cbn [size_chunk]; unfold Psc; intros; lia | exact M ]).
-  destruct (gss m mm Q1 Ro (p_gl _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ P)) as (_ & S0).
+  destruct (gss m mm Q1 Ro (p_gl _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ P)) as (_ & S0).
   apply (np_pre a t m mm m'); [ apply wn_rr; [ apply (wn_rg _ m mm R); unfold Psc, Dw; intros; lia | exact Q2 | exact (proj1 S0) ] | exact S0 | exact Lc | ].
   assert (AT : at_lid pool bco oo mm a t) by exact (at_of a t mm Pm).
   assert (Ca : a = 0 \/ a = 1 \/ a = 2 \/ a = 3 \/ a = 4 \/ a = 5) by lia.
