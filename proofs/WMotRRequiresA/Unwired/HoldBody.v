@@ -14,7 +14,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require platform_displacement object_list_processor area level_update mario camera save_file surface_load.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderAnim RenderKeep ClearKeep ClearRun BlindKeep ObjStores FfWorld DebugKeep.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderAnim RenderKeep ClearKeep ClearRun BlindKeep ObjStores FfWorld DebugKeep FrameCalls.
 From SM64.Proofs.Generic Require ClosedMem ClightClosed ClosedFrame.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidUnl.
@@ -151,5 +151,193 @@ Proof.
   intros i bt m m' y v Sg St O Ph V Q H. destruct (time_cells bt _ 0 _ m m' Sg St O Ph) as (S & F & Gp & Fk & Gm).
   apply (hs_HH lp bm bc oc0 SafeB pool la Hp Hl i m m' (Int.unsigned y) O S F Gp); [ intros; apply Gm | exact (time_after bt m m' y Sg St) | | auto | exact H ].
   intros v1 V1. rewrite V in V1. injection V1 as <-. exact Q.
+Qed.
+
+(* ---- 3. update_objects' own stores ---- *)
+(* the frame block and the two clock stubs only *)
+Fixpoint ccs (s : statement) : bool :=
+  match s with
+  | Sskip | Sset _ _ => true
+  | Ssequence a b => ccs a && ccs b
+  | Scall _ (Evar f fty) _ => (Pos.eqb f OLP._get_current_clock || Pos.eqb f OLP._get_clock_difference) && FrameCalls.is_fun_ty fty
+  | Sassign a _ => ObjStores.cc_ok a
+  | _ => false end.
+Lemma ccs_safe : forall b R, (forall m m2, R m -> OP.noref G b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m2 -> R m2) ->
+  forall s, ccs s = true -> OP.srel G (OP.uo_env b) (fun m => R m /\ OP.noref G b m) (fun m => R m /\ OP.noref G b m) s.
+Proof.
+  intros b R RB. induction s; intros C; try discriminate C.
+  - intros le m t le' m' out H X. inv X. exact H.
+  - exact (ObjStores.cc_safe G b R RB _ _ C).
+  - intros le m t le' m' out H X. inv X. exact H.
+  - cbn [ccs] in C. destruct e; try discriminate C. apply andb_prop in C as (C & T). apply orb_true_iff in C.
+    assert (K : OP.call_rel G (fun m => R m /\ OP.noref G b m) (fun m => R m /\ OP.noref G b m) i /\ (OP.uo_env b) ! i = None).
+    { destruct C as [C | C]; apply Pos.eqb_eq in C; subst i; (split; [ | reflexivity ]).
+      - exact (proj1 (OP.clock_keeps lp H12 _)).
+      - exact (proj2 (OP.clock_keeps lp H12 _)). }
+    exact (OP.srel_call _ _ _ _ _ _ _ _ T (proj2 K) (proj1 K)).
+  - cbn [ccs] in C. apply andb_prop in C as (C1 & C2). exact (OP.srel_seq _ _ _ _ _ _ _ (IHs1 C1) (IHs2 C2) (fun _ H => H)).
+Qed.
+Definition gls (s : statement) : bool :=
+  match s with
+  | Sassign (Evar g ty) _ => negb (existsb (Pos.eqb g) (TS :: MS :: hids)) && negb (Pos.eqb g OLP._cycleCounts) && match access_mode ty with By_value _ => true | _ => false end
+  | _ => false end.
+Lemma gls_HH : forall b i s f, gls s = true -> OP.srel G (OP.uo_env b) (fun m => Pj f m /\ HH i m) (HH i) s.
+Proof.
+  intros b i s f C le m t le' m' out (HA & H) X. destruct s; try discriminate C. destruct e; try discriminate C. cbn [gls] in C.
+  apply andb_prop in C as (C & A). apply andb_prop in C as (C1 & C2). apply negb_true_iff in C1, C2. destruct (access_mode t0) as [ch| | |] eqn:Am; try discriminate A.
+  assert (E : (OP.uo_env b) ! i0 = None) by (unfold OP.uo_env; rewrite PTree.gso; [ apply PTree.gempty | intros ->; rewrite Pos.eqb_refl in C2; discriminate C2 ]).
+  destruct (asg_glob _ _ _ _ _ _ _ _ _ _ _ ch E Am X) as (bg & v0 & v & Sg & _ & _ & St).
+  exact (store_HH lp bm Hbm_sym bc oc0 SafeB pool la Hp Hl i i0 bg _ 0 _ m m' Sg C1 St (pj_ow _ m HA) (pj_ph _ m HA) H).
+Qed.
+Definition b5 : Int.int := Int.not (Int.repr 32).
+Definition c1 : statement := Ssequence (Sset OLP._t'20 (Evar OLP._gTimeStopState tuint))
+  (Sassign (Evar OLP._gTimeStopState tuint) (Ebinop Oand (Etempvar OLP._t'20 tuint)
+    (Eunop Onotint (Ebinop Oshl (Econst_int (Int.repr 1) tint) (Econst_int (Int.repr 5) tint) tint) tint) tuint)).
+Lemma c1_eq : nth 1 HF.cps Sskip = c1.
+Proof. vm_compute. reflexivity. Qed.
+Lemma small_ok : forallb (fun n => Nat.eqb n 1 || (ccs (nth n HF.cps Sskip) || gls (nth n HF.cps Sskip))) HF.small = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma small_st : forall n, In n HF.small -> HF.fro n = nth n HF.ends Se.
+Proof. intros n I. unfold HF.small in I. repeat (destruct I as [<- | I]; [ reflexivity | ]). destruct I. Qed.
+(* reading the time word into a temp *)
+Lemma set_time : forall b le m x t le' m' out, exec_stmt function_entry2 G (OP.uo_env b) le m (Sset x (Evar OLP._gTimeStopState tuint)) t le' m' out ->
+  out = Out_normal /\ m' = m /\ exists bt w, Genv.find_symbol G TS = Some bt /\ Mem.load Mint32 m bt 0 = Some w /\ le' = PTree.set x w le.
+Proof.
+  intros b le m x t le' m' out X. inv X. split; [ reflexivity | split; [ reflexivity | ] ].
+  match goal with H : eval_expr _ _ _ _ _ _ |- _ => inv H end.
+  match goal with H : eval_lvalue _ _ _ _ _ _ _ _ |- _ => apply (RenderAnim.lv_gvar G) in H; [ destruct H as (Sg & -> & ->) | reflexivity ] end.
+  match goal with H : deref_loc _ _ _ _ _ _ |- _ => inv H; match goal with A : access_mode _ = _ |- _ => cbn in A; try discriminate A end end.
+  match goal with A : By_value _ = By_value _ |- _ => injection A as <- end. eexists _, _. split; [ exact Sg | split; [ eassumption | reflexivity ] ].
+Qed.
+Lemma op_and : forall (ce : composite_env) x y m, sem_binary_operation ce Oand (Vint x) tuint (Vint y) tint m = Some (Vint (Int.and x y)).
+Proof. reflexivity. Qed.
+Lemma op_or : forall (ce : composite_env) x y m, sem_binary_operation ce Oor (Vint x) tuint (Vint y) tint m = Some (Vint (Int.or x y)).
+Proof. reflexivity. Qed.
+Lemma op_not : forall y m, sem_unary_operation Onotint (Vint y) tint m = Some (Vint (Int.not y)).
+Proof. reflexivity. Qed.
+Lemma op_cast : forall x m, sem_cast (Vint x) tuint tuint m = Some (Vint x).
+Proof. reflexivity. Qed.
+Lemma sh1 : Int.shl (Int.repr 1) (Int.repr 1) = Int.repr 2.
+Proof. apply Int.same_if_eq. vm_compute. reflexivity. Qed.
+Lemma sh6 : Int.shl (Int.repr 1) (Int.repr 6) = Int.repr 64.
+Proof. apply Int.same_if_eq. vm_compute. reflexivity. Qed.
+Ltac evs := repeat match goal with
+  | H : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => inv H
+  | H : eval_expr _ _ _ _ (Econst_int _ _) _ |- _ => inv H
+  | H : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => inv H
+  | H : eval_expr _ _ _ _ (Eunop _ _ _) _ |- _ => inv H
+  | H : eval_lvalue _ _ _ _ (Etempvar _ _) _ _ _ |- _ => inv H
+  | H : eval_lvalue _ _ _ _ (Econst_int _ _) _ _ _ |- _ => inv H
+  | H : eval_lvalue _ _ _ _ (Ebinop _ _ _ _) _ _ _ |- _ => inv H
+  | H : eval_lvalue _ _ _ _ (Eunop _ _ _) _ _ _ |- _ => inv H
+  | H : (PTree.set ?x _ _) ! ?x = Some _ |- _ => rewrite PTree.gss in H; injection H as <-
+  | H : sem_binary_operation _ Oshl _ _ _ _ _ = Some _ |- _ => cbn [typeof] in H; rewrite DebugKeep.op_shl_c in H by reflexivity; injection H as <-
+  | H : sem_binary_operation _ Oand _ _ _ _ _ = Some _ |- _ => cbn [typeof] in H; rewrite op_and in H; injection H as <-
+  | H : sem_binary_operation _ Oor _ _ _ _ _ = Some _ |- _ => cbn [typeof] in H; rewrite op_or in H; injection H as <-
+  | H : sem_unary_operation Onotint _ _ _ = Some _ |- _ => cbn [typeof] in H; rewrite op_not in H; injection H as <-
+  | H : sem_cast (Vint _) _ _ _ = Some _ |- _ => cbn [typeof] in H; rewrite op_cast in H; injection H as <-
+  end.
+Lemma tb : forall x n, 0 <= n < 32 -> Z.testbit (Int.unsigned x) n = Int.testbit x n.
+Proof. reflexivity. Qed.
+Lemma c1_HH : forall b i f, OP.srel G (OP.uo_env b) (fun m => Pj f m /\ HH i m) (HH i) c1.
+Proof.
+  clear Hoc0. intros b i f le m t le' m' out (HA & H) X. unfold c1 in X.
+  apply RenderAnim.seq_inv in X as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & N)]; [ | destruct (N (proj1 (set_time _ _ _ _ _ _ _ _ X1))) ].
+  destruct (set_time _ _ _ _ _ _ _ _ X1) as (_ & -> & bt & w & Sg & L & ->).
+  destruct (hh_view i m H) as (v & V & _). destruct (time_at m v V) as (bt' & x & Sg' & L' & Tv). rewrite Sg in Sg'. injection Sg' as <-. rewrite L in L'. injection L' as ->.
+  destruct (asg_glob G (OP.uo_env b) _ _ OLP._gTimeStopState tuint _ _ _ _ _ Mint32 eq_refl eq_refl X2) as (bg & v0 & v1 & Sb & Ev & Cs & St).
+  change (Genv.find_symbol G TS = Some bg) in Sb. rewrite Sg in Sb. injection Sb as <-. cbn [typeof] in Cs. evs.
+  refine (time_HH i bt m m' _ v Sg St (pj_ow _ m HA) (pj_ph _ m HA) V _ H). rewrite Tv.
+  split; unfold T_REQ, T_ACT; rewrite !tb by lia; rewrite Int.bits_and by (vm_compute; split; [ discriminate | reflexivity ]);
+    match goal with |- _ && ?c = _ => replace c with true by (vm_compute; reflexivity) end; apply andb_true_r.
+Qed.
+Theorem h_stores : forall b n, fblk b -> In n HF.small ->
+  OP.srel G (OP.uo_env b) (fun m => (AA (HF.fro n) m /\ OP.nrv G b m) /\ HH (HF.fro n) m) (HH (nth n HF.ends Se)) (nth n HF.cps Sskip).
+Proof.
+  intros b n Fb I le m t le' m' out ((HA & (_ & Hn)) & H) X. rewrite <- (small_st n I). apply aa_off in HA.
+  pose proof (proj1 (forallb_forall _ _) small_ok n I) as K. cbv beta in K. apply orb_true_iff in K as [K | K].
+  - apply Nat.eqb_eq in K. subst n. rewrite c1_eq in X. exact (c1_HH b _ _ _ _ _ _ _ _ (conj HA H) X).
+  - apply orb_true_iff in K as [K | K]; [ | exact (gls_HH b _ _ _ K _ _ _ _ _ _ (conj HA H) X) ].
+    refine (proj2 (proj1 (ccs_safe b (fun m0 => Pj ClearKeep.pf_off m0 /\ HH (HF.fro n) m0) _ _ K _ _ _ _ _ _ (conj (conj HA H) Hn) X))).
+    intros m0 m2 (A0 & H0) N0 U. exact (conj (pc_blind _ b m0 m2 Fb A0 N0 U) (h_blind _ b m0 m2 _ Fb A0 H0 N0 U)).
+Qed.
+
+(* ---- 4. ACTIVE := ENABLED ---- *)
+Definition tset (x : ident) (a : expr) : statement := Ssequence (Sset x (Evar OLP._gTimeStopState tuint)) (Sassign (Evar OLP._gTimeStopState tuint) a).
+Definition sh (k : Z) : expr := Ebinop Oshl (Econst_int (Int.repr 1) tint) (Econst_int (Int.repr k) tint) tint.
+Definition c24 : statement := Ssequence (Sset OLP._t'10 (Evar OLP._gTimeStopState tuint))
+  (Sifthenelse (Ebinop Oand (Etempvar OLP._t'10 tuint) (sh 1) tuint)
+    (tset OLP._t'12 (Ebinop Oor (Etempvar OLP._t'12 tuint) (sh 6) tuint))
+    (tset OLP._t'11 (Ebinop Oand (Etempvar OLP._t'11 tuint) (Eunop Onotint (sh 6) tint) tuint))).
+Lemma c24_eq : nth 24 HF.cps Sskip = c24.
+Proof. vm_compute. reflexivity. Qed.
+Lemma lor_u : forall x, Int.unsigned (Int.or x (Int.repr 64)) = Z.lor (Int.unsigned x) 64.
+Proof.
+  intros x. apply Z.bits_inj'. intros n Hn. rewrite Z.lor_spec. destruct (zlt n 32) as [L | L].
+  - change (Int.testbit (Int.or x (Int.repr 64)) n = Int.testbit x n || Z.testbit 64 n). rewrite Int.bits_or by (change Int.zwordsize with 32; lia).
+    rewrite (Int.testbit_repr 64 n) by (change Int.zwordsize with 32; lia). reflexivity.
+  - change (Int.testbit (Int.or x (Int.repr 64)) n = Int.testbit x n || Z.testbit 64 n). rewrite !Int.bits_above by (change Int.zwordsize with 32; lia).
+    symmetry. apply Z.bits_above_log2; [ lia | change (Z.log2 64) with 6; lia ].
+Qed.
+Lemma ldiff_u : forall x, Int.unsigned (Int.and x (Int.not (Int.repr 64))) = Z.ldiff (Int.unsigned x) 64.
+Proof.
+  intros x. apply Z.bits_inj'. intros n Hn. rewrite Z.ldiff_spec. destruct (zlt n 32) as [L | L].
+  - change (Int.testbit (Int.and x (Int.not (Int.repr 64))) n = Int.testbit x n && negb (Z.testbit 64 n)). rewrite Int.bits_and, Int.bits_not by (change Int.zwordsize with 32; lia).
+    rewrite (Int.testbit_repr 64 n) by (change Int.zwordsize with 32; lia). reflexivity.
+  - change (Int.testbit (Int.and x (Int.not (Int.repr 64))) n = Int.testbit x n && negb (Z.testbit 64 n)). rewrite !Int.bits_above by (change Int.zwordsize with 32; lia). reflexivity.
+Qed.
+Lemma and2 : forall x, negb (Int.eq (Int.and x (Int.repr 2)) Int.zero) = Z.testbit (Int.unsigned x) T_REQ.
+Proof.
+  intros x. change (Z.testbit (Int.unsigned x) T_REQ) with (Int.testbit x 1). change (Int.repr 2) with (Int.repr (two_p 1)).
+  destruct (Int.testbit x 1) eqn:E.
+  - apply negb_true_iff. destruct (Int.eq (Int.and x (Int.repr (two_p 1))) Int.zero) eqn:Q; [ | reflexivity ]. apply Int.same_if_eq in Q.
+    apply (f_equal (fun i => Int.testbit i 1)) in Q. rewrite Int.bits_and, E, Int.bits_zero in Q by (vm_compute; split; [ discriminate | reflexivity ]). vm_compute in Q. discriminate Q.
+  - apply negb_false_iff. assert (Q : Int.and x (Int.repr (two_p 1)) = Int.zero); [ | rewrite Q; apply Int.eq_true ].
+    apply Int.same_bits_eq. intros i Hi. rewrite Int.bits_and, Int.bits_zero by exact Hi. destruct (Z.eq_dec i 1) as [-> | N]; [ rewrite E; reflexivity | ].
+    replace (Int.testbit (Int.repr (two_p 1)) i) with false; [ apply andb_false_r | ]. rewrite Int.testbit_repr by exact Hi. symmetry. rewrite two_p_equiv.
+    apply Z.pow2_bits_false. lia.
+Qed.
+Lemma tset_run : forall b le m x bt w a t le' m' out, Genv.find_symbol G TS = Some bt -> Mem.load Mint32 m bt 0 = Some w ->
+  exec_stmt function_entry2 G (OP.uo_env b) le m (tset x a) t le' m' out ->
+  exists v0 v, eval_expr G (OP.uo_env b) (PTree.set x w le) m a v0 /\ sem_cast v0 (typeof a) tuint m = Some v /\ Mem.store Mint32 m bt 0 v = Some m'.
+Proof.
+  intros b le m x bt w a t le' m' out Sg L X.
+  apply RenderAnim.seq_inv in X as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & N)]; [ | destruct (N (proj1 (set_time _ _ _ _ _ _ _ _ X1))) ].
+  destruct (set_time _ _ _ _ _ _ _ _ X1) as (_ & -> & bt' & w' & Sg' & L' & ->). rewrite Sg in Sg'. injection Sg' as <-. rewrite L in L'. injection L' as <-.
+  destruct (asg_glob G (OP.uo_env b) _ _ OLP._gTimeStopState tuint _ _ _ _ _ Mint32 eq_refl eq_refl X2) as (bg & v0 & v1 & Sb & Ev & Cs & St).
+  change (Genv.find_symbol G TS = Some bg) in Sb. rewrite Sg in Sb. injection Sb as <-. exists v0, v1. auto.
+Qed.
+Lemma c24_run : forall b le m bt x t le' m' out, Genv.find_symbol G TS = Some bt -> Mem.load Mint32 m bt 0 = Some (Vint x) ->
+  exec_stmt function_entry2 G (OP.uo_env b) le m c24 t le' m' out ->
+  exists y, Mem.store Mint32 m bt 0 (Vint y) = Some m' /\ Int.unsigned y = HF.t_end (Int.unsigned x).
+Proof.
+  clear Hoc0. intros b le m bt x t le' m' out Sg L X. unfold c24 in X.
+  apply RenderAnim.seq_inv in X as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & N)]; [ | destruct (N (proj1 (set_time _ _ _ _ _ _ _ _ X1))) ].
+  destruct (set_time _ _ _ _ _ _ _ _ X1) as (_ & -> & bt' & w' & Sg' & L' & ->). rewrite Sg in Sg'. injection Sg' as <-. rewrite L in L'. injection L' as <-.
+  unfold HF.t_end. rewrite <- and2. inv X2.
+  match goal with K : eval_expr _ _ _ _ (Ebinop Oand _ _ _) _ |- _ => unfold sh in K; evs end. rewrite sh1 in *.
+  match goal with K : bool_val _ _ _ = Some _ |- _ => change (Some (negb (Int.eq (Int.and x (Int.repr 2)) Int.zero)) = Some b0) in K; injection K as <- end.
+  match goal with K : exec_stmt _ _ _ _ _ (if ?c then _ else _) _ _ _ _ |- _ =>
+    change c with (negb (Int.eq (Int.and x (Int.repr 2)) Int.zero)) in K; destruct (negb (Int.eq (Int.and x (Int.repr 2)) Int.zero));
+    destruct (tset_run _ _ _ _ bt _ _ _ _ _ _ Sg L K) as (v0 & v1 & Ev & Cs & St) end; unfold sh in Ev; cbn [typeof] in Cs; evs; rewrite sh6 in St; eexists; (split; [ exact St | ]).
+  - exact (lor_u x).
+  - exact (ldiff_u x).
+Qed.
+Theorem h_tsend : forall b le m t le' m' out v, fblk b -> Pj ClearKeep.pf_on m -> HH Sp m -> rd_view G m = Some v ->
+  exec_stmt function_entry2 G (OP.uo_env b) le m (nth 24 HF.cps Sskip) t le' m' out ->
+  rd_view G m' = Some (HF.with_time v (HF.t_end (v_time v))) /\ OW.tsa G m' = Z.testbit (HF.t_end (v_time v)) T_ACT /\ gplat G m' = gplat G m
+  /\ LP.places G m' /\ ds G m' /\ (forall k, off_box G pool m k -> off_box G pool m' k) /\ HF.stat0 lp m'
+  /\ (forall k, HF.r9 pool la m k -> HF.r9 pool la m' k) /\ (forall k, HF.act0 pool m k -> HF.act0 pool m' k)
+  /\ (forall s, on_part G m' s -> on_part G m s /\ sobj m' s = sobj m s).
+Proof.
+  intros b le m t le' m' out v _ HA ((((D & _) & Pl) & St0) & _) V X. rewrite c24_eq in X.
+  destruct (time_at m v V) as (bt & x & Sg & L & Tv). destruct (c24_run b le m bt x t le' m' out Sg L X) as (y & St & Ey). rewrite <- Tv in Ey.
+  destruct (time_cells bt _ 0 _ m m' Sg St (pj_ow _ m HA) (pj_ph _ m HA)) as (S & F & Gp & _ & Gm).
+  pose proof (time_after bt m m' y Sg St) as Ta. rewrite Ey in Ta. destruct (view_t lp pool la Hp Hl m v V) as (_ & X0 & Z0).
+  split; [ rewrite <- mk_time; apply (sv_view lp bm SafeB pool la Hp Hl m m' v _ _ _ (pj_ow _ m HA) S V Ta); rewrite Gm; assumption | ].
+  split; [ exact (tsa_bit lp m' _ Ta) | split; [ exact Gp | ] ].
+  split; [ exact (sv_places lp pool la Hp Hl m m' S Pl) | split; [ exact (sf_dsall lp m m' F D) | split; [ intros k; exact (sf_off lp pool m m' k F) | ] ] ].
+  split; [ exact (sf_stat lp m m' F St0) | split; [ intros k; exact (sv_r9 lp pool la Hl m m' k S) | split; [ intros k; exact (sv_act lp pool m m' k S) | ] ] ].
+  intros s O. exact (sf_sobj lp m m' s F O).
 Qed.
 End BODY.
