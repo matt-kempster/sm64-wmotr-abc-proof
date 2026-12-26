@@ -120,7 +120,7 @@ Proof.
   - split; [ exact (ds_b_sound _ _ PC D) | ]. exists v, pool. split; [ exact R | split; [ exact P | ] ].
     split; [ unfold LH.holdv_b in Hv; do 5 (apply andb_prop in Hv as [Hv _]); exact Hv | ].
     intros l Hin U Hh. rewrite U in Hg. apply orb_prop in Hg as [Hg | Hg].
-    + apply Nat.eqb_eq in Hg. subst nl. destruct (LH.v_lids v); [ destruct Hin | discriminate Hg ].
+    + apply Nat.eqb_eq in Hg. subst nl. destruct (LH.v_lids v); [ destruct Hin | discriminate El ].
     + intros s Hs _. exact (part_b_sound _ _ _ PC Hg s Hs).
   - exists v. split; [ exact R | exact Hv ].
   - exists v. auto.

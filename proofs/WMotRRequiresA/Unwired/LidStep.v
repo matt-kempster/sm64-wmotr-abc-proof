@@ -9,9 +9,8 @@
 (*               init_run                                                    *)
 (*   tail_run    cur_obj_update's timer and previous action = tailc         *)
 (*   holdv_step  a lid's whole update (upd1) keeps LidHold.holdv            *)
-(* Open here: the callees Hsnd (sound), Hsp (spawn); that rd_view after a   *)
-(* run is `put` (the frame of H's cells), so upd1 from the real script; and *)
-(* the first update's load: it needs sqrtf's VALUE, which no row gives.     *)
+(* The callees Hsnd (sound) and Hsp (spawn), and that rd_view after a run   *)
+(* is `put`, are discharged in LidReal.v.                                   *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -102,15 +101,17 @@ Definition unl_ok (m : mem) : Prop := forall v m', calls ge OB._save_file_is_can
 (* the sound's own cells *)
 Variable Q : reg.
 Hypothesis HQ : forall b z, Q b z -> b <> Ob /\ b <> bco.
-Hypothesis Hsnd : forall va m v m', calls ge OB._cur_obj_play_sound_2 va m v m' -> fr Q m m'.
-(* the spawn: another slot, and the lid still runs *)
+Hypothesis Hsnd : forall va m v m', Mem.load Mint32 m bco 0 = Some (Vptr Ob (Ptrofs.repr oo)) -> calls ge OB._cur_obj_play_sound_2 va m v m' -> fr Q m m'.
+(* the spawn, from a memory of Iv (rings, free list, graph): another slot, and
+   the lid still runs *)
+Variable Iv : mem -> Prop.
 Definition sp_ok (v : val) (m1 : mem) : Prop :=
   Mem.load Mint32 m1 bco 0 = Some (Vptr Ob (Ptrofs.repr oo))
   /\ exists co, v = Vptr Ob (Ptrofs.repr co) /\ 0 <= co /\ co + 608 <= 4294967295 /\ (co + 608 <= oo \/ oo + 608 <= co).
 Definition spawn (m : mem) (v : val) (m1 : mem) : Prop :=
   exists bc, Genv.find_symbol ge OB._bhvCannon = Some bc
     /\ calls ge OB._spawn_object [Vptr Ob (Ptrofs.repr oo); Vint (Int.repr 128); Vptr bc (Ptrofs.repr 0)] m v m1.
-Hypothesis Hsp : forall m v m1, Mem.load Mint32 m bco 0 = Some (Vptr Ob (Ptrofs.repr oo)) -> spawn m v m1 -> sp_ok v m1.
+Hypothesis Hsp : forall m v m1, Iv m -> Mem.load Mint32 m bco 0 = Some (Vptr Ob (Ptrofs.repr oo)) -> spawn m v m1 -> sp_ok v m1.
 
 Definition removed (m m' : mem) : Prop := exists m1 co, spawn m (Vptr Ob (Ptrofs.repr co)) m1
   /\ (co + 608 <= oo \/ oo + 608 <= co) /\ fr (RD co) m1 m'
@@ -118,14 +119,14 @@ Definition removed (m m' : mem) : Prop := exists m1 co, spawn m (Vptr Ob (Ptrofs
   /\ Mem.load Mint32 m' Ob (oo + 332) = Some (Vint (Int.repr 3))
   /\ Mem.load Mint16signed m' Ob (oo + 116) = Some (Vint (Int.repr 0)).
 
-Theorem init_run : forall m t0 m' vr, Mem.load Mint32 m bco 0 = Some (Vptr Ob (Ptrofs.repr oo)) -> unl_ok m ->
+Theorem init_run : forall m t0 m' vr, Iv m -> Mem.load Mint32 m bco 0 = Some (Vptr Ob (Ptrofs.repr oo)) -> unl_ok m ->
   eval_funcall function_entry2 ge m (Internal OB.f_bhv_cannon_closed_init) [] t0 m' vr ->
   if u then removed m m' else m' = m.
 Proof.
-  intros m t0 m' vr Lc Hu H. fstart OB.f_bhv_cannon_closed_init. stp. stp. intros vu mu Cu. apply Hu in Cu as (-> & ->).
+  intros m t0 m' vr HI Lc Hu H. fstart OB.f_bhv_cannon_closed_init. stp. stp. intros vu mu Cu. apply Hu in Cu as (-> & ->).
   evs. stp. rewrite b2i_one. destruct u; evs; [ | stp; unfold Post; evs; reflexivity ].
   go. lv. intros bc Sbc va Ea. cbn in Ea. injection Ea as <-. intros vc m1 Cs. assert (Ss : spawn m vc m1) by (exists bc; split; [ exact Sbc | exact Cs ]).
-  destruct (Hsp _ _ _ Lc Ss) as (Lc1 & co & -> & Co1 & Co2 & Apt). clear Cs Lc. evs. pose proof (fr_refl (RD co) m1) as F.
+  destruct (Hsp _ _ _ HI Lc Ss) as (Lc1 & co & -> & Co1 & Co2 & Apt). clear Cs Lc. evs. pose proof (fr_refl (RD co) m1) as F.
   go. unfold Post; evs. exists m1, co. split; [ exact Ss | split; [ exact Apt | split; [ assumption | split; [ assumption | ] ] ] ]. at2.
 Qed.
 
@@ -167,18 +168,18 @@ Proof.
   intros m m' ch b z v F B L. apply (fr_keep _ _ _ _ _ _ _ F L). intros i _ K. destruct (HQ _ _ K) as (K1 & K2). destruct B; contradiction.
 Qed.
 
-Theorem act2 : forall m t0 t m' vr, at_lid m 2 t -> 0 <= t <= 80 -> (forall mm, fr Ro m mm -> unl_ok mm) ->
+Theorem act2 : forall m t0 t m' vr, Iv m -> at_lid m 2 t -> 0 <= t <= 80 -> (forall mm, fr Ro m mm -> unl_ok mm) ->
   eval_funcall function_entry2 ge m (Internal OB.f_cannon_door_act_opening) [] t0 m' vr ->
-  if (t =? 80) && u then exists mm, fr Ro m mm /\ at_lid mm 2 t /\ removed mm m'
+  if (t =? 80) && u then removed m m'
   else fr Ro m m' /\ at_lid m' 2 t.
 Proof.
-  intros m t0 t m' vr (Lc & La & Lt) Ht Hu H.
+  intros m t0 t m' vr HI (Lc & La & Lt) Ht Hu H.
   fstart OB.f_cannon_door_act_opening.
-  apply wp_mid with (R := fun o _ mm => o = Out_normal /\ fr Q m mm).
-  { go. rewrite eq_repr by lia. destruct (t =? 0); evs.
-    - go. eapply Hsnd; eassumption.
-    - stp. split; [ reflexivity | apply fr_refl ]. }
-  intros o L ms (-> & Fq).
+  apply wp_mid with (R := fun o _ mm => o = Out_normal /\ fr Q m mm /\ (t <> 0 -> mm = m)).
+  { go. rewrite eq_repr by lia. destruct (t =? 0) eqn:E0; evs.
+    - go; [ eapply Hsnd; eassumption | intros K; apply Z.eqb_eq in E0; contradiction ].
+    - stp. split; [ reflexivity | split; [ apply fr_refl | reflexivity ] ]. }
+  intros o L ms (-> & Fq & Fm).
   apply (q_keep _ _ _ _ _ _ Fq (or_intror eq_refl)) in Lc.
   apply (q_keep _ _ _ _ _ _ Fq (or_introl eq_refl)) in La, Lt.
   pose proof (fr_refl RL ms) as F.
@@ -188,9 +189,10 @@ Proof.
   { apply Z.ltb_lt in E30. unfold Post; evs. replace (t =? 80) with false by (symmetry; apply Z.eqb_neq; lia). cbn [andb]. split; [ apply Fo; assumption | at3 ]. }
   rewrite eq_repr by lia. destruct (t =? 80) eqn:E80.
   - go. callee Fini m2 EV.
-    pose proof (init_run ms _ m2 _ ltac:(assumption) (Hu ms (Fo ms ltac:(assumption))) EV) as R.
+    assert (Em : ms = m) by (apply Fm; apply Z.eqb_eq in E80; lia).
+    pose proof (init_run ms _ m2 _ ltac:(rewrite Em; exact HI) ltac:(assumption) (Hu ms (Fo ms ltac:(assumption))) EV) as R.
     stp. unfold Post; evs. rewrite ?E80. destruct u; cbn [andb].
-    + exists ms. split; [ apply Fo; assumption | split; [ at3 | exact R ] ].
+    + rewrite <- Em. exact R.
     + subst m2. split; [ apply Fo; assumption | at3 ].
   - go. unfold Post; evs. rewrite ?E80. cbn [andb]. split; [ apply Fo; assumption | at3 ].
 Qed.
@@ -200,13 +202,13 @@ Qed.
 Definition ran (a t : Z) (m m' : mem) : Prop :=
   match lid_next u a t with
   | Some a' => fr Ro m m' /\ at_lid m' a' t
-  | None => exists mm, fr Ro m mm /\ at_lid mm a t /\ removed mm m'
+  | None => removed m m'
   end.
-Theorem loop_run : forall m t0 a t c m' vr, at_lid m a t -> (clk a a t = Some c \/ 3 <= a <= 100) ->
+Theorem loop_run : forall m t0 a t c m' vr, Iv m -> at_lid m a t -> (clk a a t = Some c \/ 3 <= a <= 100) ->
   (forall mm, fr Ro m mm -> unl_ok mm) ->
   eval_funcall function_entry2 ge m (Internal OB.f_bhv_cannon_closed_loop) [] t0 m' vr -> ran a t m m'.
 Proof.
-  intros m t0 a t c m' vr A C Hu H.
+  intros m t0 a t c m' vr HI A C Hu H.
   assert (Hl : forall mm, fr RL m mm -> fr Ro m mm) by (intros mm K; eapply fr_impl; [ | exact K ]; intros b z _ I; left; exact I).
   destruct C as [C | Ha].
   - apply clk_cases in C as [(-> & _ & _) | [(-> & _ & Ht & _) | (-> & _ & Ht & _)]]; unfold ran, lid_next; cbn [Z.eqb Pos.eqb].
@@ -214,7 +216,7 @@ Proof.
     + destruct (loop1 m t0 t m' vr A Ht H) as (F & A'). split; [ exact (Hl _ F) | exact A' ].
     + destruct A as (Lc & La & Lt). fstart OB.f_bhv_cannon_closed_loop. go. swi. change (Int.unsigned (Int.repr 2)) with 2.
       rewrite sel_2 by lia. cbn [seq_of_labeled_statement]. go. callee Fact m2 EV.
-      pose proof (act2 m _ t m2 _ (conj Lc (conj La Lt)) Ht Hu EV) as R. go. unfold Post; evs.
+      pose proof (act2 m _ t m2 _ HI (conj Lc (conj La Lt)) Ht Hu EV) as R. go. unfold Post; evs.
       destruct ((t =? 80) && u); exact R.
   - pose proof (loop3 m t0 a t m' vr A Ha H) as ->. unfold ran, lid_next.
     replace (a =? 0) with false by (symmetry; apply Z.eqb_neq; lia). replace (a =? 1) with false by (symmetry; apply Z.eqb_neq; lia).

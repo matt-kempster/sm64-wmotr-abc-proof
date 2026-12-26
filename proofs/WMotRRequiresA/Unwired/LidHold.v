@@ -279,11 +279,12 @@ Definition hold (ge : genv) (m : mem) : Prop :=
 
 (* between two frames, moreover: a removed lid has left the ring (so D1 lasts
    from the lid's update to the end of that frame, and Mario moves once in it),
-   a time stop is not running while a lid is on its way, Mario beside the buddy stands on no object, and the state's
+   a time stop is not running while a lid is on its way, Mario beside the buddy or at the
+   entry stands on no object, and the state's
    position is the object's (so it is so again when Mario touches him) *)
 Definition holdv_b (v : view) (plat : option val) : bool :=
   holdv v && forallb live (v_lids v) && (negb (v_unl v) || (Z.of_nat (length (v_lids v)) =? 0) || bitoff (v_time v) T_ACT)
-  && implb (near (v_ox v) (v_oz v)) (match plat with Some (Vint i) => Int.eq i Int.zero | _ => false end)
+  && implb (near (v_ox v) (v_oz v) || entry v) (match plat with Some (Vint i) => Int.eq i Int.zero | _ => false end)
   && Float32.cmp Ceq (v_sx v) (v_ox v) && Float32.cmp Ceq (v_sz v) (v_oz v).
 Definition hold_b (ge : genv) (m : mem) : Prop :=
   hold ge m /\ exists v, rd_view ge m = Some v /\ holdv_b v (gplat ge m) = true.
