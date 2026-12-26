@@ -75,7 +75,104 @@ Proof.
       ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity)).
 Qed.
 
+(** From either lower charge to the last direct 1510 quarter.
+    Loss means the difference of two speed magnitudes. It counts updates
+    only on a segment that loses at least one unit per update. The rear
+    flight and air/walk schedules are conditional as in their sources.
+    No path, wall order, or control history is presumed to realize them. *)
+Module T11Cost.
+
+Definition limits (v : R) :=
+  376784/1000 - v < 71 /\
+  (forall u l e, Transport1042.steps u v l e -> u <= 376784/1000 ->
+     l <= 71 * (376784/1000 - 35) + e) /\
+  forall side x z a b si co loss,
+    ChargeLimit.reset x z -> Rabs (real32 x) <= 10 ->
+    ChargeLimit.regular x z a b si co loss ->
+    let m := real32 (ChargeLimit.release side x z a b si co loss) in
+    m - v < 96 /\
+    Transport1042.rear_budget m - v <
+      match side with ChargeLimit.East => 71 | ChargeLimit.West => 72 end /\
+    (forall n, Before1190.retained m n v -> (n <= 57)%Z) /\
+    (side = ChargeLimit.East -> Rabs (real32 x) <= 1 -> 30604/100 <= v ->
+       forall n, Before1190.retained m n v -> (n <= 56)%Z).
+
+Lemma sufficient v : 30595/100 <= v -> limits v.
+Proof.
+  intro V. split; [lra|]. split.
+  - intros u l e S U. pose proof (Transport1042.at_most _ _ _ _ 70 (376784/1000)
+      S U ltac:(lra) ltac:(lra)) as D. lra.
+  - intros side x z a b si co loss R X G m.
+    destruct (ChargeLimit.release_checked side x z a b si co loss R X G) as [W N].
+    fold m in W, N.
+    assert (B : m < 401530/1000) by (destruct side; unfold ChargeLimit.wide in W; lra).
+    split; [lra|]. split.
+    + pose proof (Transport1042.rear_cost m).
+      destruct side; unfold ChargeLimit.wide in W; lra.
+    + split.
+      * intros n H. unfold Before1190.retained in H.
+        destruct (Z_le_gt_dec n 57); [assumption|].
+        assert (58 <= IZR n) by (apply IZR_le; lia). exfalso. lra.
+      * intros E Y L n H. subst side. specialize (N Y).
+        unfold ChargeLimit.narrow in N. unfold Before1190.retained in H.
+        destruct (Z_le_gt_dec n 56); [assumption|].
+        assert (57 <= IZR n) by (apply IZR_le; lia). exfalso. lra.
+Qed.
+
+(** The 57th unit is ruled out on the narrow east schedule for
+    a corrected facing-table exit, but not by the slide minimum alone. *)
+Definition facing d := forall p q h a b s,
+  In (Init_float32 a, Init_float32 b) (T11Facing.dirs d) ->
+  T11Ground.finite_position p -> T11Ground.finite_position q -> small_speed s ->
+  993 <= real32 p -> real32 q <= -5614 ->
+  let hit := fun exit => T11Facing.target exit p q (Float32.mul a s) (Float32.mul b s) h in
+  (hit false -> limits (Rabs (real32 s))) /\
+  (hit true -> limits (Rabs (real32 s)) /\ 30604/100 <= Rabs (real32 s)).
+
+Lemma facing_checked d : T11Facing.cases d -> facing d.
+Proof.
+  intros [C [_ [_ [E _]]]] p q h a b s I P Q S X Zs hit.
+  destruct C as [_ [_ [_ [_ [_ [_ [_ C]]]]]]].
+  destruct E as [_ [_ [_ [_ [_ [_ [_ E]]]]]]].
+  destruct (exact_int 993 ltac:(lia)) as [X0 _].
+  destruct (exact_int (-5614) ltac:(lia)) as [Z0 _].
+  change (real32 (single_int 993) = 993) in X0.
+  change (real32 (single_int (-5614)) = -5614) in Z0.
+  split; intro T.
+  - specialize (C _ _ _ _ _ _ I P Q S ltac:(lra) ltac:(lra) T).
+    apply sufficient. eapply Rle_trans; [|exact C].
+    change (30595/100 <= 10025676 * /32768). lra.
+  - specialize (E _ _ _ _ _ _ I P Q S ltac:(lra) ltac:(lra) T).
+    assert (L : 30604/100 <= Rabs (real32 s)).
+    { eapply Rle_trans; [|exact E].
+      change (30604/100 <= 10028504 * /32768). lra. }
+    split; [apply sufficient; lra|exact L].
+Qed.
+
+Definition slide := forall p q h a b,
+  T11Ground.finite_position p -> T11Ground.finite_position q ->
+  T11Floor.start false p q h -> small_speed a -> small_speed b ->
+  T11Facing.target true p q a b h -> limits (real32 (speed32 a b)).
+
+Lemma slide_checked : slide.
+Proof.
+  intros p q h a b P Q F A B T. apply sufficient.
+  pose proof (T11Sharp.displayed_min false p q h a b P Q F A B
+    (T11Sharp.target_necessary _ _ _ _ _ T)) as M.
+  eapply Rle_trans; [|exact M].
+  change (30595/100 <= 10026562 * /32768). lra.
+Qed.
+
+Definition boundary := slide /\ facing T11Facing.us /\ facing T11Facing.jp.
+Theorem checked : boundary.
+Proof.
+  destruct T11Facing.checked as [_ [_ [_ [U J]]]].
+  exact (conj slide_checked (conj (facing_checked _ U) (facing_checked _ J))).
+Qed.
+End T11Cost.
+
 Theorem pss_speed_boundary :
+  T11Cost.boundary /\
   NeutralLanding.boundary /\
   SignAccess.boundary /\
   YawCosts.boundary /\
@@ -111,6 +208,7 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
+  split; [exact T11Cost.checked|].
   split; [exact neutral_landing_checked|].
   split; [exact sign_access_checked|].
   split; [exact yaw_costs_checked|].

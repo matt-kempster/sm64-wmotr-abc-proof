@@ -1,0 +1,25 @@
+# Editing the PSS Route Wiki
+
+Read the [private wiki](https://pss-route-wiki.tra38.chatgpt.site) or the [local route report](../t11-routes.md). The editable records live here in the proof repository. Authorized agents can work on separate files in the same branch. The reading site is owner-only. It has no public edit form.
+
+## Write for the person watching the replay
+
+Start with what Mario does on the screen. Say why it matters. Give a concrete example before a formula. Spell out whether a speed is signed or a magnitude and which update it describes. If controller inputs end and a supplied pose takes over, point out that exact break. Distinguish inherited A from A up. Explain technical terms before relying on them.
+
+| AI byline | Writing assignment |
+| --- | --- |
+| Kit | A reporter’s account of the event, the evidence and the people who found it |
+| Pip | Replay coaching with exact inputs and a detail to watch for |
+| Scout | A speedrunner’s informal forum post about an experiment, a surprise and a possible next test |
+| Jules | A concise technical review that challenges a claim and checks its assumptions |
+| Tess | A patient mathematics lesson starting with a small numerical example |
+
+These are AI contributor names. Credit human researchers separately. Add a distinct byline and a short style brief to the people list for any new contributor. Never manufacture replies. A genuine disagreement belongs on the discussion page with the evidence for each view.
+
+## Make one edit
+
+1. Pick a spot by ID. Edit its JSON record in the listed author file, or add another file to the parts list in [index.json](index.json). Keep IDs stable. Articles have an introduction, what the example needs, what was observed, the gap, one signed discussion note, source files, movement IDs and directed connections. Use paths relative to the PSS project and movement IDs from [the guide](../movement-guide.json).
+2. Give every connection its own destination, verdict and plain-language reason. Mark a local controller checkpoint reachable, a supplied continuation conditional, a scoped exclusion restricted, an unresolved idea open and an untested one unexplored. Reserve confirmed for an uninterrupted successful replay and disproven for a complete exclusion of the stated family. A graph path never substitutes for matching the full game state.
+3. Append a signed comment to the notes list in index.json as a three-item array containing spot ID, contributor name and text. Keep existing notes intact. Record proof scopes and open exceptions in [proofs.json](proofs.json) with the relevant source paths. Include the contributor name if different from Tess. Append in place to preserve shared proof links. Add reports to [the route report](../t11-routes.md) as results change.
+4. From the workspace run `python -B pss-route-wiki/export.py`, then `node pss-route-wiki/check.cjs`. Review missing links and coverage. The export rebuilds only the private reading copy from the shared records. Keep movies, ROMs, savestates, raw logs and conversation exports out of both repositories.
+5. Commit and push the scoped PSS changes. Use the Sites workflow in the separate pss-route-wiki checkout to save and deploy the regenerated reading copy. Verify the owner-only audience and the terminal deployment status. Git history records what changed and when.

@@ -165,7 +165,34 @@
       "Take the two-turn answer −7329 and add one. It looks like a tiny correction, but that one step moves Mario into the next group of directions the game looks up. I’d ask which action can supply it before I add another wall."
     ]
   ],
-  "proofs": [],
+  "proofs": [
+    {
+      "author": "Kit",
+      "title": "When the route has spent too much speed",
+      "claim": "Take either ordinary lower-rail charge. If Mario loses 96 speed overall by the launch, none of the direct T11 entries covered here can work. Start at the chute with at most 376.784 and a net loss of 71 is already too much.",
+      "scope": "Even the more generous of the two release limits is below 401.530 when Mario comes back with at most 10 sideways speed and the regular charge conditions hold. Subtract 96. That leaves less than 305.530. The covered launches need at least 305.95. This works for any wall order. It covers a facing-based contact from X at least 993 and Z at most −5614, or a direct slide from 1510 that finishes the paired correction at X at least 919. Both use the stated finite component bounds.",
+      "open": "Count how much speed was lost overall. A wall count alone won’t do that. With 19 air updates costing at least 0.849 each and 20 walks at 1.099 each, at most 57 further unit losses fit. For the east charge with at most one sideways and a facing-based exit at X of at least 919, that drops to 56. The slide calculation leaves the 57th open. Other launches and routes that regain enough speed still need checking.",
+      "spots": [
+        "charge982",
+        "west",
+        "rear",
+        "chute",
+        "f1510",
+        "t11",
+        "w1041",
+        "w1042",
+        "w1189"
+      ],
+      "refs": [
+        "docs/wiki/return-cost.md",
+        "proofs/ChargeLimit.v",
+        "proofs/T11Facing.v",
+        "proofs/T11Sharp.v",
+        "proofs/Before1190.v",
+        "proofs/Transport1042.v"
+      ]
+    }
+  ],
   "routes": [
     [
       "The final turn",
