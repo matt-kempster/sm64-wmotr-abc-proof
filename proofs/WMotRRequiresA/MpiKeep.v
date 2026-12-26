@@ -566,11 +566,11 @@ Section MK.
         + rewrite E in NS. exact (NS _ Hpb).
         + exact (NS _ S).
         + exact (N V).
-      - intros id b ch z I S. apply (GL id b ch z); [unfold IF.mpi_kept; rewrite !in_app_iff; auto | exact S | |];
+      - intros id b ch z I S. apply (GL id b ch z); [exact (in_or_app _ _ _ (or_intror (in_or_app _ _ _ (or_intror I)))) | exact S | |];
           intros ->; revert I; [rewrite (Genv.genv_vars_inj _ _ _ S Hbm) | rewrite (Genv.genv_vars_inj _ _ _ S Hpb)];
           apply MarioFoot.mf_not_in; vm_compute; reflexivity.
       - intros b S. left. apply (GL camera._sObjectCutscene b).
-        + unfold IF.mpi_kept. rewrite !in_app_iff. left. right.
+        + apply in_or_app. right. apply in_or_app. left.
           assert (T : existsb (Pos.eqb camera._sObjectCutscene) HoleX.safe_ids = true) by (vm_compute; reflexivity).
           apply existsb_exists in T as (x & Hx & E). apply Pos.eqb_eq in E. subst x. exact Hx.
         + exact S.
@@ -588,7 +588,7 @@ Section MK.
         { clear - I. unfold MarioFoot.mf_cells in I. cbn [In] in I.
           repeat (destruct I as [I | I]; [injection I as <- <-; unfold O_POSY; cbn; lia |]). destruct I. }
         apply KP; [exact D1 | exact D2 |]. intros i Hi. unfold IF.slot_prot.
-        do 8 right. left. split; [exact Nk | lia].
+        do 9 right. left. split; [exact Nk | lia].
       - intros _ k Rk N. assert (Nk : k <> km) by (unfold MarioFoot.apart_mo in N; rewrite Uk in N; lia).
         destruct (Classical_Prop.classic (IF.coll_at pb km m k)) as [(_ & n & i & Ln & Hi & Hi4 & Li) | NC].
         + right. left. exists n, i. rewrite Uk. unfold NUMCOLL_OFF, COLL_OFF. change IF.SLOT with 608 in *. auto.
