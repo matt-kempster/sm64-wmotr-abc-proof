@@ -191,6 +191,26 @@ Qed.
 Lemma fq_W : forall mk, fr (FQ ge bm) m mk -> fr (fun b _ => W ge bm b) m mk.
 Proof using. intros mk F. eapply fr_impl; [ | exact F ]. intros b i _ [(-> & _) | K]; [ left; reflexivity | right; exact K ]. Qed.
 
+(* after the loop *)
+Definition P (mk : mem) : Prop := fr FA m mk /\ Mem.load Mfloat32 mk bm 60 = Some (Vsingle x) /\ Mem.load Mfloat32 mk bm 68 = Some (Vsingle z).
+Lemma P_step : forall (F : reg) mk mk', P mk -> fr F mk mk' -> (forall b i, F b i -> FA b i /\ (b = bm -> i < 60 \/ 72 <= i)) -> P mk'.
+Proof using All.
+  intros F mk mk' (A & B & C) H I. split; [ eapply fr_trans; [ exact A | eapply fr_impl; [ | exact H ]; intros b i _ K; exact (proj1 (I b i K)) ] | ].
+  split; (eapply fr_keep; [ exact H | eassumption | intros i Hi K; destruct (proj2 (I _ _ K) eq_refl); cbn [size_chunk] in Hi; lia ]).
+Qed.
+Lemma P_ld : forall mk ch d w, P mk -> Mem.load ch m bm d = Some w -> d = 12 \/ d = 136 \/ d = 152 -> size_chunk ch <= 4 -> Mem.load ch mk bm d = Some w.
+Proof using All.
+  intros mk ch d w (F & _) L D S. eapply fr_keep; [ exact F | exact L | ]. intros i Hi [(_ & K) | [K | [K | (K & _)]]]; [ lia | exact (Nst K) | congruence | congruence ].
+Qed.
+Ltac icast := let v := fresh "v" in let E := fresh "E" in intros v E; match type of E with sem_cast (Vint ?i) _ _ _ = _ => change (Some (Vint i) = Some v) in E end; injection E as <-; evs.
+Ltac r1 := lazymatch goal with
+  | |- wp _ _ (Scall _ _ _) _ _ _ => fail
+  | |- wp _ _ (Sassign _ _) _ _ _ => fail
+  | |- wp _ _ _ _ _ _ => stp; ck
+  | |- _ /\ _ => fail
+  | |- _ => any1
+  end.
+
 Theorem as_run : forall t m' vr,
   eval_funcall function_entry2 ge m (Internal MS.f_perform_air_step) [Vptr bm (Ptrofs.repr 0); Vint (Int.repr 0)] t m' vr ->
   fr FA m m' /\ Mem.load Mfloat32 m' bm 60 = Some (Vsingle x) /\ Mem.load Mfloat32 m' bm 68 = Some (Vsingle z).
@@ -236,6 +256,32 @@ Proof using All.
     intros m3 S3. ofs S3. keepst S3.
     stp. stp. gte 60 2; gkn. stp. gte 72 2; gkn. stp. vk. rewrite En. evs. split; [ reflexivity | ]. evs. fop. fop. fcast.
     rewrite (step_same (-16) vz ltac:(cbn; auto) Zz). intros m4 S4. ofs S4. keepst S4.
-    Show.
+    assert (F4 : fr (FQ ge bm) m m4).
+    { apply fr_new. eapply fr_trans; [ eapply fr_impl; [ | exact F1 ]; intros b i _ K; left; exact K | ].
+      repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end. frs; right; exact Ni. }
+    assert (V4 : Mem.valid_block m4 bi) by (do 3 (eapply Mem.store_valid_block_1; [ eassumption | ]); exact V1).
+    repeat match goal with K : Mem.load _ ?mm _ _ = _ |- _ => lazymatch mm with m4 => fail | m => fail | _ => clear K end end.
+    clear S2 S3 S4 F1 V1.
+    stp. stp. stp. vk. rewrite En. evs. pcast. icast. callee (res_f ge _ _ Pqs) m5 EV. fold f4 in *. set (yn := Float32.add yy (Float32.div vv f4)) in *.
+    assert (Hyn : yk (k + 1) yn) by (apply qy_step; [ lia | exact Hyy | exact Hvv ]).
+    apply (qs_run ge HC Hcenv Hcm FWC PQ bm Nst m4 bi x yy yn z vv) in EV; try assumption.
+    2: exact (tr_world ge bm m m4 WO (fq_W _ F4)).
+    2: exact (tr_quiet ge bm m m4 WO (fq_W _ F4) _ _ QU).
+    2: exact (yk_fin (k + 1) yn f150 ltac:(lia) Hyn (or_introl eq_refl)).
+    2: exact (yk_fin (k + 1) yn f30 ltac:(lia) Hyn (or_intror eq_refl)).
+    destruct EV as (F5 & X5 & Z5 & C5). assert (V5 := fr_valid _ _ _ _ F5 V4). assert (F6 := fr_trans _ _ _ _ F4 F5).
+    repeat match goal with K : Mem.load _ ?mm _ _ = _ |- _ => lazymatch mm with m5 => fail | m => fail | _ => clear K end end.
+    assert (NX : (exists y5 v5, (y5 = yy \/ y5 = yn) /\ (v5 = vv \/ v5 = f0) /\ Mem.load Mfloat32 m5 bm 64 = Some (Vsingle y5) /\ Mem.load Mfloat32 m5 bm 76 = Some (Vsingle v5)) -> J (k + 1) m5).
+    { intros (y5 & v5 & E5 & E5' & Y5 & W5). split; [ exact F6 | exact X5 | exact Z5 | ]. exists y5, v5. split; [ exact Y5 | split; [ | split; [ exact W5 | ] ] ].
+      - destruct E5 as [-> | ->]; [ exact (yk_le k (k + 1) yy ltac:(lia) ltac:(lia) Hyy) | exact Hyn ].
+      - destruct E5' as [-> | ->]; [ exact Hvv | exact vk0 ]. }
+    destruct C5 as [-> | ([-> | ->] & E5)].
+    { repeat r1. split; [ reflexivity | ]. split; [ known | auto 10 ]. }
+    all: specialize (NX E5); repeat r1; rewrite add_repr; exists (k + 1); split; [ lia | split; [ exact V5 | split; [ exact NX | known ] ] ]. }
+  intros o L m2 (-> & HL & V2 & F2 & X2 & Z2). eapply wp_weak; [ exact HL | ]. clear HL L J0 V1 m1 V2.
+  assert (P2 : P m2).
+  { split; [ | split; [ exact X2 | exact Z2 ] ]. eapply fr_impl; [ | exact F2 ]. unfold FQ, FA. intros b i _ [(-> & K) | K]; [ left; split; [ reflexivity | lia ] | right; left; exact K ]. }
+  clear F2 X2 Z2.
+  Show.
 Abort.
 End A.

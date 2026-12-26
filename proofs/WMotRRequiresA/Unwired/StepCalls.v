@@ -160,6 +160,23 @@ Proof using HC Hcenv.
   unfold rgn. frl; first [ right; assumption | left; split; [ reflexivity | cbn [size_chunk] in *; lia ] ].
 Qed.
 
+(* vec3f_copy as a footprint only: the source is any pointer *)
+Theorem cp_fr : forall m bd od vs t m' vr, 0 <= od <= 100000000 -> Mem.valid_block m bd ->
+  evf m (Internal MU.f_vec3f_copy) [Vptr bd (Ptrofs.repr od); vs] t m' vr -> fr (rgn bd od 12) m m'.
+Proof using HC Hcenv.
+  intros m bd od vs t m' vr Rd Vd H. fstartv MU.f_vec3f_copy.
+  match goal with A1 : Mem.alloc m 0 _ = (?M, ?bb) |- _ => rename bb into bF; rename A1 into Al; rename M into mA end.
+  assert (NF : ~ Mem.valid_block m bF) by (eapply Mem.fresh_block_alloc; exact Al).
+  assert (Nd : bF <> bd) by (intros ->; exact (NF Vd)). assert (Nd' : bd <> bF) by congruence.
+  stp. stp. vk. pst. flat.
+  do 3 (stp; stp; stp; vk; ldk; evs; stp; apply wp_seta; intros ?; evs; stp; split; [ reflexivity | ]; evs; apply cst_any;
+        let S := fresh "S" in intros ? ? S; ofs S; carry S).
+  stp. vk. unfold Post. evs. intros mf Hf. apply fr_frees in Hf.
+  apply fr_new. eapply fr_trans; [ eapply fr_alloc; exact Al | ].
+  eapply fr_trans; [ | eapply fr_impl; [ | exact Hf ]; intros b' i _ I; inb I; subst; right; exact NF ].
+  unfold rgn. frl; first [ right; assumption | left; split; [ reflexivity | cbn [size_chunk] in *; lia ] ].
+Qed.
+
 (* ---- 2. what the searches read is off Mario's state and the statics ---- *)
 Variable bm : block.
 Definition W (b : block) : Prop := b = bm \/ is_static ge b.
