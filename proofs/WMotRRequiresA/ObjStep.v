@@ -990,7 +990,7 @@ Section STEP.
   Ltac f1_side HG Hst HQ Hw Ho S :=
     let E1 := fresh "E1" in intros E1;
     refine (OF.f1_keep lp _ _ _ _ _ _ _ _ _ (proj1 (proj2 HG)) Hst HQ Hw _ E1 S _ _);
-    [ rewrite Ho; cbn [In]; tauto | cbn [size_chunk]; lia
+    [ rewrite Ho; unfold OF.F1OPS; cbn [In]; repeat (first [ left; reflexivity | right ]) | cbn [size_chunk]; lia
     | rewrite Ho; first [ discriminate | intros _; split; [ reflexivity | eexists; split; [ eassumption | reflexivity ] ] ] ].
 
   Ltac wf_side := first [ rewrite FieldWinCensus.win_fields_ow_value; cbn [In]; repeat (first [ left; reflexivity | right ])
