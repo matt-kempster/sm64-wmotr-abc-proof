@@ -11,6 +11,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rory_arch import charged, advance, check_a, B, CENTER, compact, tick
 from rory_bounces import aim
+from rory_arch_model import model_tick
 from controller_transitions import alternatives
 
 START = 2068
@@ -51,21 +52,28 @@ def compare(g, s, roots, pads, held):
 
 
 def all_sticks(g, cp):
-    """One specific crossing. Vary only the next stick, no buttons."""
-    outcomes = Counter()
-    walls = Counter()
+    """Vary only poll 2109, then center on 2110. No A in either input."""
+    z = 0x2000
     read = lambda field: g.read("gMarioState." + field)
-    for x in range(-128, 128):
-        for y in range(-128, 128):
-            g.load_state(cp)
-            tick(g, (0, x, y), False)
-            action = read("action")
-            walls[read("pos[0]")] += 1
-            tick(g, CENTER, False)
-            outcomes[(hex(action), hex(read("action")), read("forwardVel"))] += 1
-    print("sticks", outcomes, len(walls), min(walls), max(walls), flush=True)
-    assert outcomes == {("0x8a7", "0x10208b0", -16.0): 65536}
-    assert walls == {-6819.0: 65536}
+    for buttons, expected in (
+        (0, ("0x8a7", "0x10208b0", -16.0)),
+        (B, ("0x10208b0", "0x10208b0", -16.0)),
+        (z, ("0x8008a9", "0x8008a9", 0.0)),
+        (B|z, ("0x10208b0", "0x10208b0", -16.0)),
+    ):
+        outcomes = Counter()
+        walls = Counter()
+        for x in range(-128, 128):
+            for y in range(-128, 128):
+                g.load_state(cp)
+                tick(g, (buttons, x, y), False)
+                action = read("action")
+                walls[read("pos[0]")] += 1
+                tick(g, CENTER, False)
+                outcomes[(hex(action), hex(read("action")), read("forwardVel"))] += 1
+        print("sticks", buttons, outcomes, len(walls), min(walls), max(walls), flush=True)
+        assert outcomes == {expected: 65536}
+        assert walls == {(-6810.20166015625 if buttons == z else -6819.0): 65536}
 
 
 def geometry(g, surfaces):
@@ -180,6 +188,7 @@ def run(movie, exhaustive, surfaces):
                 pads.append(control(g, t))
             if t in BRANCHES:
                 roots[t] = g.save_state()
+            previous = p if t else None
             p = advance(g, s, pads[t], held(t))
             assert p and not {"box", "child", "pickup"}.intersection(p["events"])
             check_a(g, held(t))
@@ -191,6 +200,19 @@ def run(movie, exhaustive, surfaces):
                 print(case, t+START, pads[t], compact(p), flush=True)
             if t == 27:
                 assert p["floor"] == 1395 and p["vy"] == 37.5
+                assert -24000 <= p["yaw"] <= -10245
+                x0,z0 = int(p["x"]),int(p["z"])
+                total = dx = dz = 0
+            if 28 <= t <= 30:
+                assert p["action"] == "butt slide air"
+                dz += model_tick(g,previous,p)
+                dx += p["speed"] * g.read(f"gSineTable[{(p['yaw'] & 65535) >> 4}]")
+                total += p["speed"]
+            if t == 30:
+                assert 655 <= total <= 1116 and -3005 <= p["y"] <= -2930
+                assert abs(int(p["x"])-x0-dx) <= 4 and abs(int(p["z"])-z0-dz) <= 4
+                assert p["yaw"] < -8192 and p["floor"] == 1653 and p["y"]-p["floorHeight"] > 501
+                print("platform",case,total,dx,dz,p["y"]-p["floorHeight"],flush=True)
             if t == 28:
                 assert p["vy"] == (33.5 if held(t) else 9.375)
             if t == 31:

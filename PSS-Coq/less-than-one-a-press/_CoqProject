@@ -74,4 +74,5 @@ proofs/RoryArch.v
 proofs/RorySteering.v
 proofs/RoryFlight.v
 proofs/RoryRail.v
+proofs/RoryPlatform.v
 proofs/MainTheorem.v
