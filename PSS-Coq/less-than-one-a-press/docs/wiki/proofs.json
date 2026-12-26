@@ -242,7 +242,7 @@
     "title": "When the bounce is too slow to ground-pound",
     "claim": "The faster short catch lands on the far slope moving at +243.817. Even giving Mario a free choice of direction after that bounce, the road cannot fall away fast enough under these bounds. The gap stays under 497. A looser bound covering speeds up to 247 still leaves him below the 500 he needs to beat.",
     "scope": "The JP and US copies of floor 1585 drop 456 units over 4825 units of Z. Start with vertical speed +37.5 and ordinary gravity. Allow two units of vertical error. After n updates allow as much Z travel as starting at 245 or 247 and gaining 0.16 every update, all pointed downhill. The result covers the first 29 full updates on this triangle. By then Mario must have touched down, left the triangle or exceeded a bound.",
-    "open": "Changing floors matters. So would a push that carries Mario farther than this calculation allows. For a faster or differently placed bounce, we have to check again. The proof does not establish which bounce speeds the controller can produce.",
+    "open": "This calculation follows Mario over 1585 alone. The next proof allows him to cross onto another triangle. We still have to check which bounce speeds and extra pushes the controller can produce.",
     "spots": [
       "shortcatch",
       "flight",
@@ -252,6 +252,23 @@
       "proofs/RoryApproach.v",
       "instrumentation/fast-reset/rory-origin.md",
       "instrumentation/fast-reset/rory_short.py"
+    ]
+  },
+  {
+    "author": "Kit",
+    "title": "How much is a change of floor worth?",
+    "claim": "Mario bounced on 1417 in 103 trials from two supplied starts. Every follow-up put him over 1585 one update later. That change sounds promising until you look at the two triangles from the side. They lie on the same slope. Even the lowest other road triangle can add at most 0.603 units of clearance at the same Z. Mario needed more than 500 and the best of these trials gave him 472.987.",
+    "scope": "Rocq checks both editions. Bounce on 1410, 1417 or 1585. Look down at any upward static floor above Y −8191 during the first 29 full updates. With the travel available from +248, even aiming straight along positive Z keeps the gap below 499.760. With +259, start facing between −16384 and −6500 and turn up to 512 each update. Those first eight turns cost at least 177 units of potential Z travel. The gap stays below 500. Both calculations allow a speed gain of 0.16 each update, one extra unit of total Z travel and two units of height error above an ordinary +37.5 bounce.",
+    "open": "A push beyond that allowance, more lift or a different first bounce plane could change the result. The proof does not cover falling over the void. It also leaves open how Mario would get to either start from the castle window.",
+    "spots": [
+      "shortcatch",
+      "flight",
+      "landing"
+    ],
+    "refs": [
+      "proofs/RoryApproach.v",
+      "proofs/RoryCosine.v",
+      "instrumentation/fast-reset/rory-bounces.md"
     ]
   }
 ]

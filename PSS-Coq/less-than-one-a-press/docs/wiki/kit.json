@@ -7,11 +7,12 @@
     "verdict": "reachable",
     "intro": "Mario comes down on the same strip of road as the fast example, just nine units away. The game even gives him the same landing action. Trouble starts the instant you move the stick again.",
     "need": "Follow Kieran’s opening through 476. Use (40, 65) through 490 and (−127, 60) through 507. Tap B on 508 with (127, 10) and keep that stick through 518. Tap Z with (−10, −70) on 519. Use (58, 15) through 535, (57, 0) on 536 and (−127, 0) on 537. Start with A held or leave it up throughout.",
-    "found": "He lands on 1541 at +52.533, facing −28708. From there 11,911 stick pairs put Mario in an airborne butt slide. All hit wall 894 twice. Every input that caught the side wall 1050 kept him on the road. Both ways of handling A gave the same counts.",
+    "found": "He lands on 1541 at +52.533, facing −28708. From there 11,911 stick pairs put Mario in an airborne butt slide. All hit wall 894 twice. Every input that caught the side wall 1050 kept him on the road. Both ways of handling A gave the same counts. A later search raised the landing to +68.083 on 1541. Mario stayed on the road. The +95.234 freefall overshot the corner and landed on 895.",
     "gap": "The fast example landed at +307.181. From this slow landing no stick by itself on 538 gives an airborne slide with a push from 1050. Some successful prepared launches also miss 1050, so the wall order alone cannot rule a finish in or out.",
     "talk": "I’d watch the next second of gameplay. With (−127, −30) on 538, every one of the 65,536 stick positions on 539 gives backward knockback. We need to change something before that collision.",
     "refs": [
       "instrumentation/fast-reset/rory_upper.md",
+        "instrumentation/fast-reset/upperfast.md",
       "instrumentation/fast-reset/rory_upper.py"
     ],
     "moves": [
@@ -41,13 +42,15 @@
     "intro": "For a moment Mario has no road under him. Then the end of the rail catches him and the side wall puts him back on the slope. One quarter of an air update is enough.",
     "need": "This experiment starts with a supplied position on 1541 at X 1507.677, Z −2760. Mario is already decelerating at +290 and facing −24400. Reaching those conditions from the window remains open.",
     "found": "Centered C-up takes him off at +289. Release it and hold (106, 62) to catch 893 and 1050 at +287.078. Switch to (−119, −25) and Mario leaves at +286.419. He can cross the slide and bounce on 1585. Reverse speed and facing together at the start and the same inputs give a stomach slide.",
-    "gap": "We need two things. First, get to that edge with a controller. Second, find enough room above the road to ground-pound. The best turn we tested got 474.877 units of clearance after the bounce. The game checks for more than 500.",
+    "gap": "We need two things. First, get to that edge with a controller. Second, find enough room above the road to ground-pound. The best turn we tested got 474.877 units of clearance after the bounce. The game checks for more than 500. Bouncing on 1417 still puts Mario over 1585 on the next update in all the tested follow-ups. Those two faces share a slope.",
     "talk": "The four wall pushes in the older finish looked like a good way to pick a winner. Here they gave me only +276.118. The faster launch squeezed in another pair. I’d keep both in the search.",
     "refs": [
       "instrumentation/fast-reset/rory-origin.md",
       "instrumentation/fast-reset/rory_short.py",
+        "instrumentation/fast-reset/rory-bounces.md",
       "instrumentation/fast-reset/rory_quick.cpp",
       "instrumentation/fast-reset/rory_1188.py",
+        "instrumentation/fast-reset/west1193_rory.md",
       "proofs/RoryApproach.v"
     ],
     "moves": [
@@ -172,7 +175,7 @@
     "intro": "The crucial A input happens before Mario enters the level. It pays off much later, when he bounces on the far side of the course.",
     "need": "Keep A held from before the window warp. The first descending contact in airborne butt slide must allow a bounce. After 30 updates, the gap above the current floor must exceed 500 for this switch to freefall.",
     "found": "On floor 1585 the bounce sends Mario up at +37.5. One update later he still has +33.5 with A held, versus +9.375 with A up. In Rory’s line he clears the height test by about 0.35 and can ground pound on 220.",
-    "gap": "The edited movie registers a fresh A on startup. A control replay with A already held matches through the pickup. Neither establishes that the flight can be reached from the window.",
+    "gap": "The edited movie registers a fresh A on startup. A control replay with A already held reaches nine stars at sample 336 with no new A press. Releasing A leaves eight stars. Neither establishes that the flight can be reached from the window.",
     "talk": "The most telling number here may be 386. That’s how much lower Mario is by sample 211 if you take A away. By then he’s lost the chance to press Z in freefall.",
     "refs": [
       "docs/rory-pin.md",

@@ -54,7 +54,7 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 The controller already delivers +316.587 at the right place on 1509. Change facing alone from +8508 to −14032 through −14017 and Mario collects. That is still a turn of about 124°, and the ordinary five-move approach is blocked under the checked conditions.
 
-**Next test**  Change the line into 1026 before sample 3665. Keep a replay only if it reaches 1509 moving west at useful speed or restores steering before 3674. Then replay to pickup with the same inputs and no edits.
+**Next test**  Look for an earlier action change or a different wall before 1184. The 1035 loop turned west with only 18.611 westward speed. All 11,243 modeled departures at speed magnitude 306 or more went east. Check X velocity on 1509 before replaying the finish.
 
 [Going backward at wall 1201](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1201) · [Five moves from 1184](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1184) · [Plenty of speed on floor 1509](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1509) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11)
 
@@ -68,9 +68,9 @@ Steering works for one slide update above 350 speed. The next one can leave Mari
 
 ### 3. Skip the pin · 1–3%
 
-A prepared +307.181 touchdown on 1541 turns into a pickup without a long brake. The +304.311 controller drop nearby goes uphill. Rocq blocks the ordinary long approach to all 289 supplied starts within its bounds.
+A prepared +307.181 touchdown on 1541 turns into a pickup without a long brake. The +304.364 controller drop nearby goes uphill. Every ordinary 1193 → 1188 pair in the tested incoming quadrant does the same. Rocq blocks the ordinary long approach to all 289 supplied starts within its bounds.
 
-**Next test**  Change the approach before 1193. Look for decreasing X and Z together at a high enough drop, then check for a landing on 1541 followed immediately by an airborne slide. Allow a different starting point.
+**Next test**  Check whether 894 or 1690 can turn Mario west and downhill after 1188, or skip one of the two earlier turns. Require controller access to the drop, the landing on 1541 and the immediate slide.
 
 [The three upper rail charges](https://pss-route-wiki.tra38.chatgpt.site/#spot/upper) · [A landing that skips the charge](https://pss-route-wiki.tra38.chatgpt.site/#spot/landing) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
@@ -150,7 +150,7 @@ The controller can leave 1191 with either sign of speed. The tested line through
 
 A supplied +290 entry catches the rail and launches at +286.419. The best clearance after bouncing was 474.877. All 54 tested bounces on 1585 fit the travel bounds that keep the gap below 500 on that face.
 
-**Next test**  Reopen this if an earlier bounce reaches a lower floor or exceeds the displacement bound. Check 1417 separately. Getting to the fast edge from the window remains a second requirement.
+**Next test**  Find extra lift, a push beyond the travel allowance or a bounce on a different plane. Rocq now covers 1410, 1417 and 1585 under the stated bounds even if the floor changes afterward. The fast edge still needs a controller approach.
 
 [The east charge on floor 982](https://pss-route-wiki.tra38.chatgpt.site/#spot/charge982) · [A one-quarter catch at the edge](https://pss-route-wiki.tra38.chatgpt.site/#spot/shortcatch) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
@@ -236,7 +236,7 @@ The three accessible upper charges reach about −200. The working eight-turn st
 
 ### 24. The slow landing · <1%
 
-The route lands only 8.960 units from the example but at +52.533. All sticks after the demonstrated +53.038 launch give knockback.
+The +52.533 landing is only 8.960 units from the example. A different +68.083 landing on 1541 stays grounded, while the +95.234 freefall overshoots to 895. All sticks after the original +53.038 launch give knockback.
 
 **Next test**  Return only with a much faster approach before the drop on 519. Changing the stick after that exact launch has already been exhausted.
 

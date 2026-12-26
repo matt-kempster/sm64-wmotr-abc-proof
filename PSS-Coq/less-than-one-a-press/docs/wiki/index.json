@@ -202,6 +202,21 @@
       "w1188",
       "Kit",
       "I went back to 1188. By then Mario is locked in deceleration. Even starting two updates before 1193, the 30 variations all produced the same uphill drop. A different approach needs to start earlier on this line."
+    ],
+    [
+      "w1184",
+      "Pip",
+      "Watch 3689 and 3718 separately. Mario leaves 1184 twice. The second time his speed says −269.823, but only 18.611 of it points west. Check X velocity before cheering for that minus sign."
+    ],
+    [
+      "landing",
+      "Scout",
+      "I got the drop a hair faster and still watched the slide run away from me. Look at the Z speed. It’s +280 when we need it negative. The same two turns keep giving us the wrong sign."
+    ],
+    [
+      "corner537",
+      "Jules",
+      "I checked the floor number before comparing speeds. The +95 freefall flies over 1541 and lands on 895. The faster landing I can still place on 1541 is +68, and that line slides straight past the pin."
     ]
   ],
   "proofs": [

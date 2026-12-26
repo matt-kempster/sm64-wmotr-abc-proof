@@ -1043,12 +1043,13 @@
     "verdict": "reachable",
     "intro": "I like this approach because Mario gets to a useful position with plenty of speed left. I’m less excited about the direction he’s facing when he gets there.",
     "need": "The controller takes 1201, crosses 1026 and leaves 1184 facing +8508. Five moves later he needs to be traveling west to use the tested finish.",
-    "found": "One replay reaches 1184 at +321.784 and floor 1509 at +316.784. All 25,446 modeled crossings in the new stick tests climbed the slope on every quarter-step.",
+    "found": "One replay reaches 1184 at +321.784 and floor 1509 at +316.784. All 25,446 modeled crossings in the new stick tests climbed the slope on every quarter-step. You can loop back through 1035 and go west on the second visit. Trouble is, only 18.611 of that speed points west. I checked the faster turns too. All 11,243 at 306 speed or more went east in the calculator.",
     "gap": "Rocq rules out the tested finishing directions in that five-move corridor with ordinary turns, the given start and end areas and the stated travel limits. A different departure could change that.",
     "talk": "I’d move the experiment back to 1201. If we’re already facing +8508 in the checked patch on 1184, we’ve left it pretty late.",
     "refs": [
       "docs/t11-routes.md",
       "instrumentation/fast-reset/air1026.md",
+      "instrumentation/fast-reset/steer1026.md",
       "instrumentation/fast-reset/front1191.md",
       "instrumentation/fast-reset/transition_routes.md"
     ],
