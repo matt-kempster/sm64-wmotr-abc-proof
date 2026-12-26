@@ -412,6 +412,37 @@ Proof.
   apply (OW.mario_hb_at ge pool m k b o T Hs). unfold OW.ld32. rewrite OW.CM.load_eq. exact Lc.
 Qed.
 
+(* ---------------------------------------------------------------------- *)
+(* THE FOOTPRINT (2026-12-26): the walk writes only the collision cells of *)
+(* the pool's slots -- the types (112), numCollidedObjs (118), the four    *)
+(* collidedObjs (120), the intangible timer (156), raw word 66 (400, the *)
+(* hurtbox flag).  coll_off: the bytes that are none of these.                  *)
+(* ---------------------------------------------------------------------- *)
+Definition coll_off (pool b : block) (z : Z) : Prop :=
+  b = pool -> forall k off ch, 0 <= k < OW.NSLOT -> CollKeep.coll_cell off ch ->
+    ~ (k * OW.OSZ + off <= z < k * OW.OSZ + off + size_chunk ch).
+Definition coll_foot (pool : block) (m0 m : mem) : Prop :=
+  Mem.nextblock m = Mem.nextblock m0 /\ Mem.unchanged_on (coll_off pool) m0 m.
+Lemma cf_refl : forall pool m, coll_foot pool m m.
+Proof. intros. split; [ reflexivity | apply Mem.unchanged_on_refl ]. Qed.
+Lemma cf_store : forall pool m0 m m2 k off ch v, coll_foot pool m0 m -> 0 <= k < OW.NSLOT -> CollKeep.coll_cell off ch ->
+  Mem.store ch m pool (k * OW.OSZ + off) v = Some m2 -> coll_foot pool m0 m2.
+Proof.
+  intros pool m0 m m2 k off ch v (N & U) Hk Hc St. split; [ rewrite (Mem.nextblock_store _ _ _ _ _ _ St); exact N | ].
+  apply (Mem.unchanged_on_trans _ _ _ _ U). apply (Mem.store_unchanged_on _ _ _ _ _ _ _ St).
+  intros i Hi F. exact (F eq_refl k off ch Hk Hc Hi).
+Qed.
+(* a load that meets none of these cells reads the same, None included *)
+Lemma cf_load : forall pool m0 m ch b z, coll_foot pool m0 m ->
+  (forall i, z <= i < z + size_chunk ch -> coll_off pool b i) -> Mem.load ch m b z = Mem.load ch m0 b z.
+Proof.
+  intros pool m0 m ch b z (N & U) Q. destruct (plt b (Mem.nextblock m0)) as [V | V]; [ exact (Mem.load_unchanged_on_1 _ _ _ _ _ _ U V Q) | ].
+  assert (B : forall mx, Mem.nextblock mx = Mem.nextblock m0 -> Mem.load ch mx b z = None).
+  { intros mx E. destruct (Mem.load ch mx b z) eqn:L; [ exfalso; apply V | reflexivity ]. rewrite <- E.
+    apply Mem.load_valid_access in L. eapply Mem.valid_access_valid_block. eapply Mem.valid_access_implies; [ exact L | constructor ]. }
+  rewrite (B m N), (B m0 eq_refl). reflexivity.
+Qed.
+
 Section CW.
   Variable lp : Clight.program.
   Context {pf : ClearKeep.PFlag}.
@@ -685,6 +716,8 @@ Section CW.
   Hypothesis Hgol : Genv.find_symbol G OLP._gObjectLists = Some gol.
   Hypothesis Hgmo : Genv.find_symbol G OLP._gMarioObject = Some gmo.
   Variable rs : list (list Z).
+  (* 2026-12-26 (footprint): the memory the walk started from *)
+  Variable mbase : mem.
 
   (* 2026-11-29 (contact): slot km's collided list is in vertical contact --
      each listed partner j passed detect_object_hitbox_overlap's two height
@@ -696,11 +729,13 @@ Section CW.
       /\ Mem.load Mint32 m pool (km * OW.OSZ + (120 + 4 * i)) = Some (OW.slot_v pool j)
       /\ obj_contact m pool (km * OW.OSZ) pool (j * OW.OSZ).
 
-  (* the walk's invariant: Pc, the rings fixed, and Mario's slot either
-     satisfies the ghost Pk (not yet cleared) or has its list in contact *)
+  (* the walk's invariant: Pc, the rings fixed, Mario's slot either
+     satisfies the ghost Pk (not yet cleared) or has its list in contact,
+     and off the slots' collision cells memory is mbase's *)
   Definition Rp (Pk : Z -> Prop) (m : mem) : Prop :=
     Pc m /\ OW.rings m pool la = Some rs
-    /\ forall km, 0 <= km < OW.NSLOT -> Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool km) -> Pk km \/ mct m km.
+    /\ (forall km, 0 <= km < OW.NSLOT -> Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool km) -> Pk km \/ mct m km)
+    /\ coll_foot pool mbase m.
 
   Section RP.
   Variable Pk : Z -> Prop.
@@ -838,8 +873,9 @@ Section CW.
   Lemma cstore : forall m m2 k off ch v, R m -> 0 <= k < OW.NSLOT -> CollKeep.coll_cell off ch ->
     CollKeep.coll_val lp pool gmo m k off v -> Mem.store ch m pool (k * OW.OSZ + off) v = Some m2 -> MK m m2 -> R m2.
   Proof.
-    intros m m2 k off ch v (HP & Hr & Hm) Hk Hc Hv St HK.
-    split; [ | split; [ | intros km Hkm Lg; rewrite (gmo_st _ _ _ _ _ St) in Lg; exact (HK km Hkm Lg (Hm km Hkm Lg)) ] ].
+    intros m m2 k off ch v (HP & Hr & Hm & Hf) Hk Hc Hv St HK.
+    split; [ | split; [ | split; [ intros km Hkm Lg; rewrite (gmo_st _ _ _ _ _ St) in Lg; exact (HK km Hkm Lg (Hm km Hkm Lg))
+                                 | exact (cf_store pool mbase m m2 k off ch v Hf Hk Hc St) ] ] ].
     - eapply CollKeep.coll_store_pc; eassumption.
     - rewrite <- Hr. apply (PollKeep.rings_eq m m2 pool la).
       + intros ch' k' off' H1 H2 H3 H4 _. eapply Mem.load_store_other; [ exact St | right ].
@@ -1188,8 +1224,8 @@ Section CW.
     clear Hx. clear dependent m. clear dependent t.
     intros le m t le1 m1 out1 (HR & Ha & pre & post & Epp & Hs & Hpre) H.
     assert (Fin : post = [] -> Rp (fun km => Pk km /\ ~ In km (nth i rs [])) m).
-    { intros ->. rewrite app_nil_r in Epp. destruct HR as (HP & Hr & Hm).
-      split; [ exact HP | split; [ exact Hr | ] ].
+    { intros ->. rewrite app_nil_r in Epp. destruct HR as (HP & Hr & Hm & Hf).
+      split; [ exact HP | split; [ exact Hr | split; [ | exact Hf ] ] ].
       intros km Hkm Lg. destruct (in_dec Z.eq_dec km (nth i rs [])) as [Hin | Nin].
       - right. apply Hpre. rewrite <- Epp. exact Hin.
       - destruct (Hm km Hkm Lg) as [Hp | Hc]; [ left; split; assumption | right; exact Hc ]. }
@@ -1978,7 +2014,7 @@ Section CW.
 
   Lemma Rp_mono : forall (P Q : Z -> Prop), (forall km, P km -> Q km) -> forall m, Rp P m -> Rp Q m.
   Proof.
-    intros P Q H m (HP & Hr & Hm). split; [ exact HP | split; [ exact Hr | ] ].
+    intros P Q H m (HP & Hr & Hm & Hf). split; [ exact HP | split; [ exact Hr | split; [ | exact Hf ] ] ].
     intros km Hk Lg. destruct (Hm km Hk Lg) as [Hp | Hc]; [ left; exact (H km Hp) | right; exact Hc ].
   Qed.
 
@@ -2018,7 +2054,7 @@ Section CW.
     destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ Hc) as (km & Hin & Hg & Hbm & _).
     pose proof (R_range _ m' km R' (in_nth_concat _ _ _ Hin)) as Hkm.
     destruct (R_ncoll _ m' km R' (in_nth_concat _ _ _ Hin)) as (n0 & Ln0 & Rn0).
-    destruct R' as (_ & _ & Hmk).
+    destruct R' as (_ & _ & Hmk & _).
     destruct (Hmk km Hkm Hg) as [Hp | Hm]; [ exfalso; exact (Hp Hin) | ].
     intros mb mo n Lm Ln i cb co Hi Lc.
     rewrite Hbm in Lm. unfold OW.slot_v in Lm. injection Lm as <- <-.
@@ -2042,8 +2078,24 @@ Section CW.
     subst vargs.
     pose proof HP as (_ & _ & _ & _ & (pool & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & Hc)).
     pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ Hc) as Hr.
-    enough (X : Rp pool la gmo rs (fun km => ~ In km (nth 0 rs [])) m') by exact (proj1 X).
-    eapply detect_ok; first [ exact Hev | exact (conj HP (conj Hr (fun _ _ _ => or_introl I))) | eassumption ].
+    enough (X : Rp pool la gmo rs m (fun km => ~ In km (nth 0 rs [])) m') by exact (proj1 X).
+    eapply detect_ok; first [ exact Hev | exact (conj HP (conj Hr (conj (fun _ _ _ => or_introl I) (cf_refl pool m)))) | eassumption ].
+  Qed.
+
+  (* ---- 12b. The footprint of the real call ---- *)
+  Theorem detect_foot : forall bf fd pool m vargs t m' vr,
+    Genv.find_symbol G OLP._detect_object_collisions = Some bf ->
+    Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd -> Genv.find_symbol G OLP._gObjectPool = Some pool ->
+    Pc m -> eval_funcall function_entry2 G m fd vargs t m' vr -> coll_foot pool m m'.
+  Proof.
+    intros bf fd pool m vargs t m' vr Hs Hf Sp HP Hev.
+    rewrite (fun_oc _ _ dm_detect bf fd Hs Hf) in Hev.
+    pose proof (ObjPhase.funcall_nil_args G m OC.f_detect_object_collisions vargs t m' vr eq_refl Hev) as Ev. subst vargs.
+    pose proof HP as (_ & _ & _ & _ & (p1 & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & Hc)).
+    rewrite Sp in S1. injection S1 as <-.
+    pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ Hc) as Hr.
+    enough (X : Rp pool la gmo rs m (fun km => ~ In km (nth 0 rs [])) m') by exact (proj2 (proj2 (proj2 X))).
+    eapply detect_ok; first [ exact Hev | exact (conj HP (conj Hr (conj (fun _ _ _ => or_introl I) (cf_refl pool m)))) | eassumption ].
   Qed.
 
   (* ---- 13. The contact clause: after the real detection, Mario's collided
@@ -2062,7 +2114,7 @@ Section CW.
     subst vargs.
     pose proof HP as (_ & _ & _ & _ & (pool & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & S3 & S4 & S5 & S6 & S7 & Hc)).
     pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ Hc) as Hr.
-    eapply detect_mc; first [ exact Hev | exact (conj HP (conj Hr (fun _ _ _ => or_introl I))) | eassumption ].
+    eapply detect_mc; first [ exact Hev | exact (conj HP (conj Hr (conj (fun _ _ _ => or_introl I) (cf_refl pool m)))) | eassumption ].
   Qed.
 End CW.
 
