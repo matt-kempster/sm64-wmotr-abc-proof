@@ -13,7 +13,7 @@
 (*   from hold: the view, ds, off_box;  from obj_w: the rings, Mario's slot, *)
 (*   the surface pools (ent_ow);  and: the buddy k0 is gCurrentObject and    *)
 (*   runs his script, gCamera's block is no global's (LidView.vst_ow asks    *)
-(*   the same), gMarioState points at gMarioStates, sav_ok (LidView).        *)
+(*   the same) and its field cutscene does not wrap, gMarioState points at gMarioStates, sav_ok (LidView).        *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -116,7 +116,7 @@ Record ent (m0 : mem) (k0 : Z) (v0 : view) (b0 : bud) (rs : list (list Z)) : Pro
   e_cur : Mem.load Mint32 m0 bco 0 = Some (slot_v pool k0);
   e_mar : exists km, In km (nth 0 rs []) /\ Mem.load Mint32 m0 gmo 0 = Some (slot_v pool km);
   e_ptr : Mem.load Mint32 m0 bmp 0 = Some (Vptr bms Ptrofs.zero);
-  e_cam : forall b o, gl G m0 Mint32 camera._gCamera 0 = Some (Vptr b o) -> forall id, Genv.find_symbol G id <> Some b;
+  e_cam : forall b o, gl G m0 Mint32 camera._gCamera 0 = Some (Vptr b o) -> Ptrofs.unsigned o + 48 <= Ptrofs.max_unsigned /\ forall id, Genv.find_symbol G id <> Some b;
   e_surf : surf_in G m0;
   e_sav : sav_ok lp m0;
   e_nb : Ple (Genv.genv_next G) (Mem.nextblock m0) }.
@@ -144,7 +144,7 @@ Notation oo := (k0 * OSZ).
 Lemma ent_ow : forall fl gol sdp gdi bm fs, ow_core G pool la fl gol gmo sdp gdi bm m0 rs fs -> hold G m0 ->
   rd_view G m0 = Some v0 -> v_buds v0 = [b0] -> In k0 (nth 4 rs []) -> runs G pool m0 k0 BUDS = true ->
   Mem.load Mint32 m0 bco 0 = Some (slot_v pool k0) -> Mem.load Mint32 m0 bmp 0 = Some (Vptr bms Ptrofs.zero) ->
-  (forall b o, gl G m0 Mint32 camera._gCamera 0 = Some (Vptr b o) -> forall id, Genv.find_symbol G id <> Some b) ->
+  (forall b o, gl G m0 Mint32 camera._gCamera 0 = Some (Vptr b o) -> Ptrofs.unsigned o + 48 <= Ptrofs.max_unsigned /\ forall id, Genv.find_symbol G id <> Some b) ->
   sav_ok lp m0 -> Ple (Genv.genv_next G) (Mem.nextblock m0) -> ent m0 k0 v0 b0 rs /\ holdv v0 = true.
 Proof.
   intros fl gol sdp gdi bm fs W (D & v & pool' & V & Sp & Hv & O) R B I0 Rn Cu Pt Ca Sa Nb.
@@ -264,7 +264,7 @@ Proof.
   unfold rd_cut. rewrite (k_gl Mint32 camera._gCamera 0) by (vm_compute; reflexivity).
   destruct (gl G m0 Mint32 camera._gCamera 0) as [[]|] eqn:Eg; try reflexivity. rewrite !CM.load_eq.
   destruct (plt b (Mem.nextblock m0)) as [V | V].
-  - f_equal. apply k_ld; [ exact V | ]. intros x _ W. apply wb_sym in W as (id & S). exact (e_cam E _ _ Eg id S).
+  - f_equal. apply k_ld; [ exact V | ]. intros x _ W. apply wb_sym in W as (id & S). exact (proj2 (e_cam E _ _ Eg) id S).
   - (* not born at the entry: rd_view m0 read it *)
     exfalso. pose proof (e_view E) as R. unfold rd_view in R. rewrite Hp, Hl in R.
     repeat (match type of R with match ?A with Some _ => _ | None => None end = _ => lazymatch A with rd_cut _ _ => fail | _ => destruct A; [ | discriminate R ] end end).

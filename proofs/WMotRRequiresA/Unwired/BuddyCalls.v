@@ -316,6 +316,135 @@ Proof.
   clear T1 S2 O1 O2.
   assert (Kq : forall mc id bg ch v1 m1, St mc u act st c 0 b -> Genv.find_symbol G id = Some bg -> existsb (Pos.eqb id) BQ = true -> Mem.store ch mc bg 0 v1 = Some m1 -> St m1 u act st c 0 b).
   { intros mc id bg ch v1 mx F1 Sg I S. eapply st_quiet; [ eassumption.. | ]. apply (fr_store _ _ _ _ _ _ _ S). intros i _. exact (q_gl _ _ _ Sg I). }
-  us. all: match goal with |- forall _ : mem, _ -> _ => intros m3 S3 | _ => idtac end.
-Admitted.
+  us. intros m3 S3. match goal with K : Genv.find_symbol _ _ = Some ?bg |- _ => match type of S3 with Mem.store _ _ bg _ _ = _ => pose proof (Kq _ _ _ _ _ _ T2 K ltac:(vm_compute; reflexivity) S3) as T3 end end.
+  us. intros m4 S4. match goal with K : Genv.find_symbol _ _ = Some ?bg |- _ => match type of S4 with Mem.store _ _ bg _ _ = _ => pose proof (Kq _ _ _ _ _ _ T3 K ltac:(vm_compute; reflexivity) S4) as T4 end end.
+  unfold Post; evs. exact T4.
+Qed.
+
+Lemma view_cut : forall m v, rd_view G m = Some v -> rd_cut G m = Some (v_cut v).
+Proof.
+  intros m v R. unfold rd_view in R. rewrite Hp, Hl in R.
+  repeat (match type of R with match ?A with Some _ => _ | None => None end = _ => lazymatch A with rd_cut _ _ => fail | _ => destruct A; [ | discriminate R ] end end).
+  match type of R with match ?w with Vptr _ _ => _ | _ => _ end = _ => destruct w; try discriminate R end.
+  repeat (match type of R with match ?A with Some _ => _ | None => None end = _ => lazymatch A with rd_cut _ _ => fail | _ => destruct A; [ | discriminate R ] end end).
+  destruct (rd_cut G m) as [c|] eqn:C; [ | discriminate R ].
+  repeat (match type of R with match ?A with Some _ => _ | None => None end = _ => destruct A; [ | discriminate R ] end).
+  injection R as <-. reflexivity.
+Qed.
+Lemma st_cut : forall m u act st ob rc b, St m u act st ob rc b -> forall bc w, Genv.find_symbol G CAM._gCamera = Some bc -> Mem.load Mint32 m bc 0 = Some w ->
+  match w with Vptr cb co => Mem.load Mint8unsigned m cb (Ptrofs.unsigned (padd co 48)) = Some (Vint (Int.repr (v_cut v0))) /\ 0 <= v_cut v0 <= 4294967295 | Vint _ => True | _ => False end.
+Proof.
+  intros m u act st ob rc b T bc w Sc L. assert (V : rd_view G m = Some (vw v0 u act st ob rc b)) by (eapply st_view; eassumption).
+  apply view_cut in V. cbn [vw v_cut] in V. unfold rd_cut, gl in V. change CA._gCamera with CAM._gCamera in V. rewrite Sc, CM.load_eq, L in V.
+  destruct w as [| | | | | cb co]; try discriminate V; try exact I. rewrite CM.load_eq in V. apply zu_inv in V.
+  assert (Lc : gl G m0 Mint32 CAM._gCamera 0 = Some (Vptr cb co)).
+  { rewrite <- (gl_ld lp m Mint32 _ _ 0 Sc) in L. rewrite <- L. symmetry. eapply k_gl; [ eassumption.. | exact (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) | vm_compute; reflexivity ]. }
+  destruct (e_cam _ _ _ _ _ _ _ _ _ _ _ _ E _ _ Lc) as (Bd & _). unfold padd. rewrite Ptrofs.unsigned_repr by (pose proof (Ptrofs.unsigned_range co); lia). exact V.
+Qed.
+
+(* values of the tests on small unsigned cells *)
+Ltac cmpv := lazymatch goal with |- forall v, sem_binary_operation ?g ?op (Vint ?a) ?t1 (Vint ?b) ?t2 ?m = Some v -> _ =>
+  let r := lazymatch op with Oeq => constr:(Val.of_bool (Int.eq a b)) | One => constr:(Val.of_bool (negb (Int.eq a b))) | Olt => constr:(Val.of_bool (Int.lt a b))
+    | Oand => constr:(Vint (Int.and a b)) | Oor => constr:(Vint (Int.or a b)) | Oadd => constr:(Vint (Int.add a b)) | Oshl => constr:(Vint (Int.shl a b)) end in
+  let E := fresh "E" in intros ? E; change (sem_binary_operation g op (Vint a) t1 (Vint b) t2 m) with (Some r) in E; injection E as <- end.
+Ltac tst := match goal with |- context [Val.of_bool (Int.eq ?a ?b)] => destruct (Int.eq a b) eqn:? | |- context [Val.of_bool (negb (Int.eq ?a ?b))] => destruct (Int.eq a b) eqn:? end;
+  cbn [negb]; unfold Val.of_bool, Vtrue, Vfalse; evs.
+Ltac casb := lazymatch goal with |- forall v, sem_cast (Vint ?a) ?t1 ?t2 ?m = Some v -> _ =>
+  let E := fresh "E" in intros ? E; let r := eval vm_compute in (sem_cast (Vint a) t1 t2 Mem.empty) in
+  lazymatch r with Some (Vint ?q) => let z := eval vm_compute in (Int.unsigned q) in change (sem_cast (Vint a) t1 t2 m) with (Some (Vint (Int.repr z))) in E; injection E as <- end end.
+Lemma eq_r : forall a b, 0 <= a <= 4294967295 -> 0 <= b <= 4294967295 -> Int.eq (Int.repr a) (Int.repr b) = true -> a = b.
+Proof.
+  intros a b Ha Hb H. pose proof (Int.eq_spec (Int.repr a) (Int.repr b)) as K. rewrite H in K. apply (f_equal Int.unsigned) in K.
+  rewrite !Int.unsigned_repr in K by num. exact K.
+Qed.
+
+Ltac rt := repeat stp.
+Ltac ieq := repeat match goal with
+  | |- context [Int.sign_ext 16 (Int.repr ?a)] => lazymatch a with Z0 => idtac | Zpos _ => idtac | Zneg _ => idtac end;
+      rewrite (sext_small a) by lia
+  | |- context [Int.sign_ext 16 Int.one] => change (Int.sign_ext 16 Int.one) with (Int.repr 1)
+  | |- context [Int.eq (Int.repr ?a) (Int.repr ?b)] =>
+  lazymatch a with Z0 => idtac | Zpos _ => idtac | Zneg _ => idtac end; lazymatch b with Z0 => idtac | Zpos _ => idtac | Zneg _ => idtac end;
+  let r := eval vm_compute in (Int.eq (Int.repr a) (Int.repr b)) in change (Int.eq (Int.repr a) (Int.repr b)) with r end.
+Theorem co_real : forall m u act st ob rc b o v m', St m u act st ob rc b ->
+  calls G OB._cutscene_object [Vint (Int.repr 150); o] m v m' ->
+  v = Vint (Int.repr 0) /\ St m' u act st ob rc b \/ v = Vint (Int.repr 1) /\ v_cut v0 = 0 /\ St m' u act st 150 0 b
+  \/ v = Vint (Int.repr (-1)) /\ v_cut v0 = 0 /\ rc = 150 /\ St m' u act st ob rc b.
+Proof.
+  intros m u act st ob rc b o v m' T (bl & fd & t & S & F & H). rewrite (is_fn_of lp _ _ _ (linked12_LO_camera lp H12) dm_co _ _ S F) in H. clear S F bl fd.
+  assert (Hob' : Genv.find_symbol G CAM._sObjectCutscene = Some bob) by exact Hob. assert (Hrc' : Genv.find_symbol G CAM._gRecentCutscene = Some brc) by exact Hrc.
+  destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (O1 & O2). destruct (s_rc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (R1 & R2).
+  fstart CAM.f_cutscene_object.
+  do 6 stp. intros bc Sc. evs. intros w Lw. change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in Lw.
+  pose proof (st_cut m _ _ _ _ _ _ T bc w Sc Lw) as K. destruct w as [| | | | | cb co]; try contradiction.
+  { stp. stp. exact I. }
+  destruct K as (C1 & C2). stp.
+  eapply (wp_setl G empty_env _ _ Mint8unsigned cb (padd co 48));
+    [ intros le A; eapply lv_fld; [ apply lv_dt; apply A; cbn [fnd]; clo; reflexivity | exact I | reflexivity | exact fo_cut | exact (cenv_of lp _ (linked12_LO_camera lp H12)) ] | exact I | reflexivity | ].
+  intros w Lc. rewrite C1 in Lc. injection Lc as <-. evs.
+  stp. cmpv. tst.
+  2:{ rt. unfold Post; evs. ieq. left. split; [ reflexivity | exact T ]. }
+  match goal with Q : Int.eq _ _ = true |- _ => apply eq_r in Q; [ rename Q into C0 | lia | lia ] end.
+  stp. stp. gl. ldk. evs. stp. cmpv. tst; casb; evs.
+  2:{ rt. unfold Post; evs. ieq. left. split; [ reflexivity | exact T ]. }
+  rt. gl. ldk. evs. rt. cmpv. tst.
+  - match goal with Q : Int.eq _ _ = true |- _ => apply eq_r in Q; [ rename Q into Q150 | lia | lia ] end.
+    rt. intros w Ew. change (Some (Vint (Int.repr (-1))) = Some w) in Ew. injection Ew as <-. evs. rt. unfold Post; evs. ieq.
+    right. right. split; [ reflexivity | split; [ exact C0 | split; [ exact Q150 | exact T ] ] ].
+  - rt. casb. apply cst_any. intros o' w m1 C. pose proof (soc_real _ _ _ _ _ _ _ 150 _ _ _ T ltac:(lia) C) as T1.
+    rt. unfold Post; evs. ieq. right. left. split; [ reflexivity | split; [ exact C0 | exact T1 ] ].
+Qed.
+
+(* the cell gRecentCutscene, cleared *)
+Lemma st_rc0 : forall m u act st ob rc b m', St m u act st ob rc b -> Mem.store Mint8unsigned m brc 0 (Vint (Int.repr 0)) = Some m' -> St m' u act st ob 0 b.
+Proof.
+  intros m u act st ob rc b m' T S. destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (O1 & O2).
+  eapply (st_glb m _ _ _ _ _ _ _ _ _ _ _ _ _ T Hrc); [ right; left; reflexivity | exact S | | exact O2 | | lia ].
+  - rewrite (Mem.load_store_other _ _ _ _ _ _ S) by (left; exact (proj1 cells_ne)). exact O1.
+  - rewrite (Mem.load_store_same _ _ _ _ _ _ S). reflexivity.
+Qed.
+Lemma ld8u : forall m b z v, Mem.load Mint8unsigned m b z = Some v -> v = Vundef \/ exists r, v = Vint (Int.repr r) /\ 0 <= r < 256.
+Proof.
+  intros m b z v L. pose proof (Mem.load_cast _ _ _ _ _ L) as C. pose proof (Mem.load_type _ _ _ _ _ L) as Ty. cbn in C, Ty.
+  destruct v; try contradiction; try discriminate C; [ left; reflexivity | right ]. exists (Int.unsigned i). rewrite Int.repr_unsigned. split; [ reflexivity | ].
+  cbn [Val.zero_ext] in C. injection C as C. rewrite C, Int.zero_ext_mod by (change Int.zwordsize with 32; lia). apply Z.mod_pos_bound. reflexivity.
+Qed.
+
+(* the statement gRecentCutscene = 0 *)
+Ltac rcst := rt; unfold vK at 1; evs; gl; split; [ reflexivity | ]; evs; casb; let m1 := fresh "mr" in intros m1 Sr; change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in Sr.
+Theorem cod_real : forall m u act st ob rc b o d v m', St m u act st ob rc b ->
+  calls G OB._cutscene_object_with_dialog [Vint (Int.repr 162); o; d] m v m' ->
+  exists r, v = Vint (Int.repr r) /\ 0 <= r < 256
+    /\ (r = 0 /\ St m' u act st ob rc b \/ r = 0 /\ St m' u act st 162 0 b \/ v_cut v0 = 0 /\ ob = 0 /\ St m' u act st 0 0 b).
+Proof.
+  intros m u act st ob rc b o d v m' T (bl & fd & t & S & F & H). rewrite (is_fn_of lp _ _ _ (linked12_LO_camera lp H12) dm_cod _ _ S F) in H. clear S F bl fd.
+  assert (Hob' : Genv.find_symbol G CAM._sObjectCutscene = Some bob) by exact Hob. assert (Hrc' : Genv.find_symbol G CAM._gRecentCutscene = Some brc) by exact Hrc.
+  destruct (s_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (O1 & O2). destruct (s_rc _ _ _ _ _ _ _ _ _ _ _ _ _ _ T) as (R1 & R2).
+  fstart CAM.f_cutscene_object_with_dialog.
+  do 6 stp. intros bc Sc. evs. intros w Lw. change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in Lw.
+  pose proof (st_cut m _ _ _ _ _ _ T bc w Sc Lw) as K. destruct w as [| | | | | cb co]; try contradiction.
+  { stp. stp. exact I. }
+  destruct K as (C1 & C2). stp.
+  eapply (wp_setl G empty_env _ _ Mint8unsigned cb (padd co 48));
+    [ intros le A; eapply lv_fld; [ apply lv_dt; apply A; cbn [fnd]; clo; reflexivity | exact I | reflexivity | exact fo_cut | exact (cenv_of lp _ (linked12_LO_camera lp H12)) ] | exact I | reflexivity | ].
+  intros w Lc. rewrite C1 in Lc. injection Lc as <-. evs.
+  stp. cmpv. tst.
+  2:{ rt. unfold Post; evs. ieq. exists 0. split; [ reflexivity | split; [ lia | left; split; [ reflexivity | exact T ] ] ]. }
+  match goal with Q : Int.eq _ _ = true |- _ => apply eq_r in Q; [ rename Q into C0 | lia | lia ] end.
+  stp. stp. gl. ldk. evs. stp. cmpv. tst; casb; evs.
+  2:{ rt. unfold Post; evs. ieq. exists 0. split; [ reflexivity | split; [ lia | left; split; [ reflexivity | exact T ] ] ]. }
+  match goal with Q : Int.eq _ _ = true |- _ => apply eq_r in Q; [ rename Q into Ob0 | lia | lia ] end.
+  rt. gl. ldk. evs. rt. cmpv. tst.
+  - rt. intros bd Sd. evs. intros w Lr. rt.
+    destruct (ld8u _ _ _ _ Lr) as [-> | (r & -> & Rr)]; [ intros w Ew; discriminate Ew | ].
+    intros w Ew. change (Some (Vint (Int.sign_ext 16 (Int.repr r))) = Some w) in Ew. injection Ew as <-. rewrite sext_small by lia.
+    rcst. pose proof (st_rc0 _ _ _ _ _ _ _ _ T Sr) as T1. rewrite Ob0 in T1.
+    rt. unfold Post; evs. rewrite sext_small by lia. exists r. split; [ reflexivity | split; [ exact Rr | ] ]. right. right. split; [ exact C0 | split; [ exact Ob0 | exact T1 ] ].
+  - rt. casb. apply cst_any. intros o' w m1 C. pose proof (soc_real _ _ _ _ _ _ _ 162 _ _ _ T ltac:(lia) C) as T1.
+    rt. apply bop_any. intros vb. apply cond_any.
+    all: rt; us; intros m2 S2; assert (T2 : St m2 u act st 162 0 b)
+      by (eapply st_quiet; [ eassumption.. | ]; apply (fr_store _ _ _ _ _ _ _ S2); intros i _; eapply q_gl; [ eassumption | vm_compute; reflexivity ]).
+    all: rcst; pose proof (st_rc0 _ _ _ _ _ _ _ _ T2 Sr) as T3; rt; unfold Post; evs; ieq; exists 0; split; [ reflexivity | split; [ lia | ] ];
+      right; left; split; [ reflexivity | exact T3 ].
+Qed.
 End CALLS.
