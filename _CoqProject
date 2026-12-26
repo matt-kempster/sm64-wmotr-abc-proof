@@ -610,6 +610,7 @@ proofs/WMotRRequiresA/Unwired/BuddyDrop.v
 proofs/WMotRRequiresA/Unwired/BuddyUpd.v
 proofs/WMotRRequiresA/Unwired/BuddyEnv.v
 proofs/WMotRRequiresA/Unwired/BuddyFit.v
+proofs/WMotRRequiresA/Unwired/EnvUnl.v
 proofs/WMotRRequiresA/Unwired/EnvStage.v
 proofs/WMotRRequiresA/Unwired/BoxHold.v
 proofs/WMotRRequiresA/Unwired/SpawnWalk.v

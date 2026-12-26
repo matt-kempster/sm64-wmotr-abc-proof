@@ -423,7 +423,7 @@ Proof.
   pose proof (e_view _ _ _ _ _ _ _ _ _ _ _ _ E') as Rw. pose proof (e_run _ _ _ _ _ _ _ _ _ _ _ _ E') as Rn'. pose proof (e_view _ _ _ _ _ _ _ _ _ _ _ _ E) as Rv.
   assert (S1' : HF.S1 lp pool la m -> HF.S1 lp pool la m') by exact (t_S1 m k0 v b0 rs bco bcc gmo bmp bob brc bsv A P m' Fr _ Rw eq_refl).
   split; [ | split; [ | split; [ | split; [ exact Bp' | split ] ] ] ].
-  - split; [ split; [ exact Hh' | exact (HoldSame.sf_stat lp m m' (t_sf m k0 v b0 rs bco bcc gmo bmp bob brc bsv A P m' Fr) St0) ] | ].
+  - split; [ split; [ exact Hh' | split; [ exact (HoldSame.sf_stat lp m m' (t_sf m k0 v b0 rs bco bcc gmo bmp bob brc bsv A P m' Fr) (proj1 St0)) | exact (proj1 (e_sav _ _ _ _ _ _ _ _ _ _ _ _ E')) ] ] | ].
     destruct Hi as [-> | ->]; destruct Hs as ((v1 & Rv1 & Q) & S0); rewrite Rv in Rv1; injection Rv1 as <-; (split; [ | exact (S1' S0) ]); exists (vw v u act st ob rc b); (split; [ exact Rw | ]).
     + apply andb_prop in Q as (Q & Q3). apply andb_prop in Q as (Q1 & Q2). rewrite (weq_w v u act st ob rc b F Q1), (gent_w v u act st ob rc b F Q2), (nod0_w v u act st ob rc b F Q3). reflexivity.
     + apply andb_prop in Q as (Q1 & Q3). rewrite (weq_w v u act st ob rc b F Q1), (nod0_w v u act st ob rc b F Q3). reflexivity.

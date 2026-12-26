@@ -6,25 +6,22 @@
 (*   KE        what a stage leaves alone: the surfaces (HoldSame.SF) and the *)
 (*             words of gMarioState and gGfxPoolEnd                          *)
 (*   ke_env    KE keeps env3                                                *)
-(*   e_blind, e_counter, e_stores, e_tsend, e_debug2, e_mplat, e_platform     *)
-(*             the stages; e_unload_flr: be_flr only                         *)
-(* LEFT: the clear (HoldClear.h_clear has the surface half SF inside its     *)
-(* proof, not in a statement); be_ptr and be_gfx over the unload (add the    *)
-(* two names of `two` to LidUnl.vw_ids and HoldSame.vids); and              *)
-(* detect_object_collisions, reset_debug_objectinfo, whose half of clause H  *)
-(* is open too: CollWalk and DebugKeep state no footprint.                  *)
+(*   e_blind, e_counter, e_stores, e_tsend, e_debug2, e_mplat, e_platform,   *)
+(*   e_clear, e_unload (with EnvUnl.unl_two)   the stages                   *)
+(* LEFT: detect_object_collisions and reset_debug_objectinfo, whose half of  *)
+(* clause H is open too: CollWalk and DebugKeep state no footprint.          *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Generated Require platform_displacement object_list_processor area level_update mario camera save_file surface_load memory debug.
+From SM64.Generated Require platform_displacement object_list_processor area level_update mario camera save_file surface_load surface_collision memory debug.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.Generic Require ClosedFrame.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderAnim RenderKeep ClearKeep MplatKeep PlatformKeep DebugKeep CollWalk FfWorld.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop ClearRun RenderAnim RenderKeep ClearKeep MplatKeep PlatformKeep DebugKeep CollWalk FfWorld.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody HoldClear HoldUnl.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidUnl BuddyGeo BuddyEnv.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidUnl BuddyGeo BuddyEnv EnvUnl.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -32,7 +29,7 @@ Module BE := BuddyEnv.
 Module BG := BuddyGeo.
 Set Default Timeout 60.
 
-Definition two : list ident := [mario._gMarioState; memory._gGfxPoolEnd].
+Notation two := EnvUnl.two.
 
 Section ENV.
 Variable lp : Clight.program.
@@ -113,11 +110,11 @@ Proof.
   destruct (off_hs lp bm Hbm_sym pool Hp (fun b => b = bg) m0 m O) as (S & F & _).
   - rewrite (Mem.nextblock_store _ _ _ _ _ _ St). apply Ple_refl.
   - intros ch' b z' N. apply (Mem.load_store_other _ _ _ _ _ _ St). left. exact N.
-  - intros id' b Hi Sb. exact (Ne id' b (or_intror (in_or_app _ _ _ (or_intror Hi))) Sb).
+  - intros id' b Hi Sb. exact (Ne id' b (or_intror (in_or_app two hids id' (or_intror Hi))) Sb).
   - exact (Ne MS bm (or_introl eq_refl) Hbm_sym).
   - intros id' bg' b o [-> | ->] Sg' L; apply Dy; [ exact (cam_dyn lp bm m0 Ph bg' b o Sg' L) | exact (pool_dyn lp bm m0 O bg' b o Sg' L) ].
   - apply (ke_env m0 m); [ | exact E ]. constructor; [ exact F | ]. intros id' b Hi Sb. apply (Mem.load_store_other _ _ _ _ _ _ St). left.
-    exact (Ne id' b (or_intror (in_or_app _ _ _ (or_introl Hi))) Sb).
+    exact (Ne id' b (or_intror (in_or_app two hids id' (or_introl Hi))) Sb).
 Qed.
 Theorem e_counter : forall le m t le' m' out, Pj ClearKeep.pf_on m -> env3 m ->
   exec_stmt function_entry2 G empty_env le m OP.auo_counter t le' m' out -> env3 m'.
@@ -134,7 +131,7 @@ Proof.
   apply andb_prop in C as (C & A). apply andb_prop in C as (C1 & C2). apply negb_true_iff in C1, C2. destruct (access_mode t0) as [ch| | |] eqn:Am; try discriminate A.
   assert (N : (OP.uo_env b) ! i = None) by (unfold OP.uo_env; rewrite PTree.gso; [ apply PTree.gempty | intros ->; rewrite Pos.eqb_refl in C2; discriminate C2 ]).
   destruct (asg_glob _ _ _ _ _ _ _ _ _ _ _ ch N Am X) as (bg & v0 & v & Sg & _ & _ & St).
-  apply (e_store f i bg _ 0 _ m m' Sg) with (3 := HA); [ | exact St | exact E ]. cbn [existsb] in C1. apply orb_false_iff in C1 as (_ & C1). apply orb_false_iff in C1 as (C1 & C3).
+  refine (e_store f i bg _ 0 _ m m' Sg _ St HA E). cbn [existsb] in C1. apply orb_false_iff in C1 as (_ & C1). apply orb_false_iff in C1 as (C1 & C3).
   change (Pos.eqb i MS || existsb (Pos.eqb i) (two ++ hids) = false). rewrite existsb_app. apply orb_false_iff. split; [ exact C1 | apply orb_false_iff; split; [ exact C0 | exact C3 ] ].
 Qed.
 (* a read, then one store into the time word *)
@@ -189,6 +186,16 @@ Proof.
   exact (sf_flr m0 m (fk_sf lp bm pool m0 m O (proj1 (proj2 HI))) H).
 Qed.
 
+Theorem e_unload : OP.call_rel G (fun m => Pj ClearKeep.pf_off m /\ env3 m) env3 OLP._unload_deactivated_objects.
+Proof.
+  intros bf fd m0 vargs t m vr S F (HA & [A B (bpe & bg & o & S1 & S2 & L)]) E.
+  pose proof (EnvUnl.unl_two lp (pf := ClearKeep.pf_off) H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0 pool Hp bf fd m0 vargs t m vr S F (HF.an_pc lp bm bc oc0 SafeB m0 HA) E) as K.
+  constructor.
+  - intros bp bs Sb Ss. rewrite (K _ bp (or_introl eq_refl) Sb). exact (A bp bs Sb Ss).
+  - exact (e_unload_flr bf fd m0 vargs t m vr S F (conj HA B) E).
+  - exists bpe, bg, o. split; [ exact S1 | split; [ exact S2 | ] ]. rewrite (K _ bpe (or_intror (or_introl eq_refl)) S1). exact L.
+Qed.
+
 (* a step that writes only the globals W, and no block that is no global's *)
 Lemma ke_loads : forall W m0 m, OW.obj_w G bm m0 ->
   (forall id b, Genv.find_symbol G id = Some b -> existsb (Pos.eqb id) W = false -> forall ch z, Mem.load ch m b z = Mem.load ch m0 b z) ->
@@ -217,8 +224,8 @@ Proof.
     apply L; [ exact (MplatKeep.not_static lp id b Sb Q1) | | left ]; intros ->.
     + pose proof (Genv.genv_vars_inj G _ _ Sb Sg) as X. rewrite X, Pos.eqb_refl in Q2. discriminate Q2.
     + pose proof (Genv.genv_vars_inj G _ _ Sb Hp) as X. rewrite X, Pos.eqb_refl in Q3. discriminate Q3.
-  - intros b N ch z. apply L; [ intros (id & _ & Hs); pose proof (Genv.genv_symb_range _ _ Hs) as R | intros ->; pose proof (Genv.genv_symb_range _ _ Sg) as R | left; intros ->; pose proof (Genv.genv_symb_range _ _ Hp) as R ];
-      unfold Plt, Ple in *; lia.
+  - intros b N ch z. assert (Z : forall id, Genv.find_symbol G id = Some b -> False) by (intros id Hs; exact (Plt_strict _ (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hs) N))).
+    apply L; [ intros (id & _ & Hs); exact (Z id Hs) | intros ->; exact (Z _ Sg) | left; intros ->; exact (Z _ Hp) ].
 Qed.
 Lemma dm_apmd : (prog_defmap PDg.prog) ! OLP._apply_mario_platform_displacement = Some (Gfun (Internal PDg.f_apply_mario_platform_displacement)).
 Proof. vm_compute. reflexivity. Qed.
@@ -230,5 +237,57 @@ Proof.
   destruct (PlatformKeep.plat_loads lp H12 bm Hbm_sym bc oc0 SafeB m m' Mk (ex_intro _ t (ex_intro _ vr E)) St) as (LG & _ & LN).
   refine (ke_env m m' _ H). apply (ke_loads [PDg._D_8032FEC0; level_update._gMarioStates] m m' O); [ | exact LN | vm_compute; reflexivity ].
   intros id b Sb Q. cbn [existsb] in Q. apply orb_false_iff in Q as [Q1 Q2]. apply orb_false_iff in Q2 as [Q2 _]. apply Pos.eqb_neq in Q1, Q2. exact (LG id b Sb Q1 Q2).
+Qed.
+
+(* ---- 4. the clear ---- *)
+Lemma no_list0 : forall m s, ~ on_list m (Vint Int.zero) s.
+Proof. intros m s H. inversion H. Qed.
+(* the static heads and the pools' block as they were, the dynamic heads NULL *)
+Lemma clr_flr : forall m0 m, OW.obj_w G bm m0 ->
+  (forall b, Genv.find_symbol G surface_collision._gStaticSurfacePartition = Some b -> forall z, Mem.load Mint32 m b z = Mem.load Mint32 m0 b z) ->
+  (forall b, Ple (Genv.genv_next G) b -> forall ch z, Mem.load ch m b z = Mem.load ch m0 b z) ->
+  (forall b, Genv.find_symbol G surface_load._gDynamicSurfacePartition = Some b -> forall j, 0 <= j < 768 -> Mem.load Mint32 m b (8 * j) = Some (Vint Int.zero)) ->
+  BE.flr0 G m0 -> BE.flr0 G m.
+Proof.
+  intros m0 m O Ks Kd Kz B hd s (id & bp & zz & xx & I & Sb & Rz & Rx & Ld) Ol So. pose proof Ld as Ld0. cbn [Mem.loadv] in Ld. rewrite Ptrofs.unsigned_repr in Ld by (rewrite ObjLoop.maxu; lia).
+  destruct (Pos.eqb_spec id surface_load._gDynamicSurfacePartition) as [-> | Nd].
+  { exfalso. replace (384 * zz + 24 * xx) with (8 * (48 * zz + 3 * xx)) in Ld by lia. rewrite (Kz bp Sb (48 * zz + 3 * xx)) in Ld by lia. injection Ld as <-. exact (no_list0 m s Ol). }
+  assert (Es : id = surface_collision._gStaticSurfacePartition) by (destruct I as [<- | [<- | []]]; [ reflexivity | destruct Nd; reflexivity ]). subst id.
+  rewrite (Ks bp Sb) in Ld. destruct O as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs & fs & _ & _ & _ & _ & _ & _ & _ & C).
+  destruct (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no & so & Np & _ & _ & _ & W). destruct (W _ bp _ hd I Sb Ld) as (l & Wl & Fl).
+  pose proof (HoldSame.ol_back m0 m P no (fun ch z _ => Kd P Np ch z) hd s Ol _ l Wl) as O0. pose proof (OW.swalk_on_list P no m0 hd s O0 _ l Wl) as Is.
+  destruct (proj1 (Forall_forall _ _) Fl s Is) as (o' & -> & _ & _). refine (ke_level m0 m _ _ (B hd _ _ O0 _)).
+  - exists P, o'. split; [ reflexivity | ]. intros ch d _ _. cbn [Mem.loadv]. exact (Kd P Np ch _).
+  - exists surface_collision._gStaticSurfacePartition, bp, zz, xx. repeat (split; [ assumption | ]). cbn [Mem.loadv]. rewrite Ptrofs.unsigned_repr by (rewrite ObjLoop.maxu; lia). exact Ld.
+  - cbn [sobj Mem.loadv] in *. rewrite <- (Kd P Np). exact So.
+Qed.
+Theorem e_clear : OP.call_rel G (fun m => Pj ClearKeep.pf_on m /\ env3 m) env3 OLP._clear_dynamic_surfaces.
+Proof.
+  intros bf fd m vargs t m' vr Sf Ff (HA & [A B C]) Ev. pose proof (pj_ow lp bm bc oc0 SafeB _ m HA) as O. pose proof (pj_ph lp bm bc oc0 SafeB _ m HA) as Ph.
+  rewrite (OP.fun_of lp _ _ _ (linked12_LO_surface_load lp H12) ClearKeep.dm_cds bf fd Sf Ff) in Ev.
+  pose proof (OP.funcall_nil_args G m surface_load.f_clear_dynamic_surfaces vargs t m' vr eq_refl Ev) as Va. subst vargs.
+  destruct (ClearRun.cds_run G (ClearKeep.cenv_G lp H12) (ClearKeep.csp_G lp H12) m t m' vr Ev) as [(-> & _) | (bns & bsa & v1 & w1 & m1 & bnn & bna & v2 & w2 & m2 & bdp & _ & S2 & _ & _ & St1 & _ & S4 & _ & _ & St2 & S5 & D)];
+    [ constructor; assumption | ].
+  destruct D as (Nb & _ & U & Z0 & _).
+  set (W := [surface_load._gSurfacesAllocated; surface_load._gSurfaceNodesAllocated; surface_load._gDynamicSurfacePartition]).
+  assert (Gm2 : Ple (Genv.genv_next G) (Mem.nextblock m2)).
+  { rewrite (Mem.nextblock_store _ _ _ _ _ _ St2), (Mem.nextblock_store _ _ _ _ _ _ St1). exact (proj1 (proj1 (proj2 (proj2 (proj2 Ph))))). }
+  assert (K : forall ch b z, b <> bsa -> b <> bna -> b <> bdp -> Mem.load ch m' b z = Mem.load ch m b z).
+  { intros ch b z N1 N2 N3. rewrite <- (Mem.load_store_other _ _ _ _ _ _ St1 ch b z) by (left; exact N1). rewrite <- (Mem.load_store_other _ _ _ _ _ _ St2 ch b z) by (left; exact N2).
+    destruct (plt b (Mem.nextblock m2)) as [V | V]; [ apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U V); intros i _; left; exact N3 | ].
+    assert (Bad : forall mx, Mem.nextblock mx = Mem.nextblock m2 -> Mem.load ch mx b z = None).
+    { intros mx E. destruct (Mem.load ch mx b z) eqn:L; [ exfalso; apply V | reflexivity ]. rewrite <- E.
+      apply Mem.load_valid_access in L. eapply Mem.valid_access_valid_block. eapply Mem.valid_access_implies; [ exact L | constructor ]. }
+    rewrite (Bad m' Nb), (Bad m2 eq_refl). reflexivity. }
+  assert (Kg : forall id b, Genv.find_symbol G id = Some b -> existsb (Pos.eqb id) W = false -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z).
+  { intros id b Sb Q ch z. unfold W in Q. cbn [existsb] in Q. apply orb_false_iff in Q as (Q1 & Q). apply orb_false_iff in Q as (Q2 & Q). apply orb_false_iff in Q as (Q3 & _).
+    apply Pos.eqb_neq in Q1, Q2, Q3. apply K; intros ->; [ apply Q1 | apply Q2 | apply Q3 ]; eapply Genv.genv_vars_inj; eassumption. }
+  assert (Kd : forall b, Ple (Genv.genv_next G) b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z).
+  { intros b N ch z. pose proof (Genv.genv_symb_range G _ S2). pose proof (Genv.genv_symb_range G _ S4). pose proof (Genv.genv_symb_range G _ S5). apply K; intros ->; unfold Ple, Plt in *; lia. }
+  constructor.
+  - intros bp bs Sb Ss. rewrite (Kg _ bp Sb eq_refl). exact (A bp bs Sb Ss).
+  - apply (clr_flr m m' O); [ intros b Sb z; exact (Kg _ b Sb eq_refl _ z) | exact Kd | | exact B ].
+    intros b Sb j Hj. change (Genv.find_symbol G surface_load._gDynamicSurfacePartition = Some bdp) in S5. rewrite S5 in Sb. injection Sb as <-. exact (Z0 j Hj).
+  - destruct C as (bpe & bg & o & E1 & E2 & L). exists bpe, bg, o. split; [ exact E1 | split; [ exact E2 | ] ]. rewrite (Kg _ bpe E1 eq_refl). exact L.
 Qed.
 End ENV.
