@@ -330,4 +330,84 @@ Proof.
   { cbn [Nat.leb]. unfold yr. change (R2 Float32.zero) with 0%R. split; [ exact Fh | split; [ reflexivity | lra ] ]. }
   apply KA in C1, C2, C3, C4, C5, C6, C7, C9, C10, C11. cbn [Nat.leb Cl app all]. cells.
 Qed.
+
+Lemma w_16 : forall m t m1 vr, evf m (Internal OB.f_bhv_bobomb_buddy_loop) [] t m1 vr -> RDY m -> DN m1 /\ vcells lp pool k0 m m1.
+Proof.
+  intros m t m1 vr Ev (b1 & (V1a & V1b) & T).
+  destruct (buddy_run1 lp H12 SV Hsq pool la bco gmo bms bmp bob brc bsv Hp Hl Hco Hms Hmp Hob Hrc Hsv m0 k0 v0 b0 rs E m (vb v0 b1) b1 V1a eq_refl eq_refl eq_refl m T _ _ _ Ev)
+    as (u & act & st & ob & rc & b & T1 & (F1 & F2)).
+  split; [ | exact (s_vm _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T1) ].
+  exists u, act, st, ob, rc, b. split; [ eapply st_re; [ exact T1 | apply fr_refl ] | ]. split; [ exact F1 | ].
+  intros l I U N. destruct (F2 l I U N) as (A1 & A2). split; [ exact A1 | ].
+  destruct (held v0) eqn:Hh; [ rewrite (V1b eq_refl) in A2; discriminate A2 | reflexivity ].
+Qed.
+Let LOB := linked12_LO_obj_behaviors lp H12.
+Ltac ef X := unfold EFF2, EFF in X; cbv zeta in X;
+  repeat match type of X with _ \/ _ => destruct X as [X | X] end;
+  let O := fresh "O" in destruct X as (O & X); try (exfalso; vm_compute in O; repeat (destruct O as [O | O]); discriminate O); clear O.
+Ltac b2 X := match type of X with context [byte2 ?w] => let v := eval vm_compute in (byte2 w) in change (byte2 w) with v in X end.
+Ltac slots := unfold ownw, ownb, rds; cbn [size_chunk]; intros; lia.
+Theorem word_step : forall i j w m m1, In (i, j) wt -> word_at BUDS i = Some w -> EFF2 lp pool k0 BUDS i w m m1 -> IST i m ->
+  if Z.shiftr w 24 =? 9 then ISTx j m1 else IST j m1.
+Proof.
+  intros i j w m m1 I Hw X P. cbn [wt In] in I.
+  repeat (destruct I as [Q | I]; [ injection Q as <- <-; vm_compute in Hw; injection Hw as <-; ef X;
+    match goal with |- if ?c then _ else _ => let v := eval vm_compute in c in change c with v end; cbv iota | ]); [ .. | destruct I ].
+  - subst m1. exact P.
+  - destruct X as (old & L & Q). b2 L. b2 Q. replace (oo + 136 + 4 * 1) with (oo + 140) in L, Q by lia. exact (w_1 m m1 old L Q P).
+  - destruct X as (ta & oa & bt & _ & _ & Q). b2 Q. replace (oo + 136 + 4 * 38) with (oo + 288) in Q by lia. exact (pi_st 2 _ _ _ _ _ Q ltac:(slots) P).
+  - destruct X as (a & Q). replace (oo + 136 + 4 * 42) with (oo + 304) in Q by lia. exact (pi_st 4 _ _ _ _ _ Q ltac:(slots) P).
+  - exact (w_6 m m1 X P).
+  - destruct X as (z & m2 & Wz & Q1 & Q2). vm_compute in Wz. injection Wz as <-.
+    refine (w_7 m m2 m1 _ _ P); [ refine (eq_trans _ Q1) | refine (eq_trans _ Q2) ]; do 2 f_equal; apply fdec; vm_compute; reflexivity.
+  - destruct X as [-> | (bt & ot & va & v1 & v3 & ma & mb & mc & _ & _ & Q1 & Q2 & Q3 & Q4)]; [ exact P | ].
+    replace (oo + 56 + 4) with (oo + 60) in Q1 by lia. replace (oo + 56 + 8) with (oo + 64) in Q2 by lia. replace (oo + 56 + 16) with (oo + 72) in Q3 by lia. replace (oo + 56 + 2) with (oo + 58) in Q4 by lia.
+    exact (pi_st 9 _ _ _ _ _ Q4 ltac:(slots) (pi_st 9 _ _ _ _ _ Q3 ltac:(slots) (pi_st 9 _ _ _ _ _ Q2 ltac:(slots) (pi_st 9 _ _ _ _ _ Q1 ltac:(slots) P)))).
+  - b2 X. replace (oo + 136 + 4 * 29) with (oo + 252) in X by lia. refine (w_10 m m1 _ P). refine (eq_trans _ X). f_equal; vm_compute; reflexivity.
+  - destruct X as (f1 & f2 & f3 & a1 & a2 & _ & Q1 & _ & Q2 & _ & Q3).
+    exact (pi_st 11 _ _ _ _ _ Q3 ltac:(slots) (pi_st 11 _ _ _ _ _ Q2 ltac:(slots) (pi_st 11 _ _ _ _ _ Q1 ltac:(slots) P))).
+  - destruct X as (fid & bfn & fd & t & vr & Hn & Sf & Ff & Ev). change (Some (Init_addrof OB._bhv_bobomb_buddy_init Ptrofs.zero) = Some (Init_addrof fid Ptrofs.zero)) in Hn. injection Hn as <-.
+    rewrite (is_fn_of lp _ _ _ LOB dm_ini _ _ Sf Ff) in Ev. exact (w_12 m t m1 vr Ev P).
+  - subst m1. exact (pi_rdy m P).
+  - b2 X. replace (oo + 136 + 4 * 5) with (oo + 156) in X by lia. destruct P as (b1 & V & T). exists b1. split; [ exact V | ].
+    eapply st_re; [ eapply st_store; [ .. | exact T | | exact X ]; try eassumption; unfold ownb, rdc; cbn [size_chunk]; intros; lia | apply fr_refl ].
+  - destruct X as (fid & bfn & fd & t & vr & Hn & Sf & Ff & Ev). change (Some (Init_addrof OB._bhv_bobomb_buddy_loop Ptrofs.zero) = Some (Init_addrof fid Ptrofs.zero)) in Hn. injection Hn as <-.
+    rewrite (is_fn_of lp _ _ _ LOB dm_lop _ _ Sf Ff) in Ev. exact (proj1 (w_16 m t m1 vr Ev P)).
+  - subst m1. exact (conj eq_refl P).
+Qed.
+Lemma vm_vc : forall m m1 st, vcells lp pool k0 m m1 -> In st vm_tab -> VM m st -> VM m1 st.
+Proof.
+  intros m m1 st (K1 & K2) Ist V. destruct (BX.st_facts st Ist) as (_ & _ & Hd & _). destruct V as ((b & Sb & Lb) & Li & Lk). split; [ | split ].
+  - exists b. split; [ exact Sb | ]. rewrite (K2 _ _ _ Hcc). exact Lb.
+  - rewrite K1; [ exact Li | unfold OW.O_SIDX; cbn [size_chunk]; lia .. ].
+  - intros n f Hf. assert (Hlt : (n < List.length (v_k st))%nat) by (apply nth_error_Some; rewrite Hf; discriminate).
+    rewrite K1; [ exact (Lk n f Hf) | unfold OW.O_STK; cbn [size_chunk]; lia .. ].
+Qed.
+Lemma word_nat : forall s0 w m fid bfn fd t m1 vr, In s0 vm_tab -> v_s s0 = BUDS -> word_at BUDS (v_i s0) = Some w -> Z.shiftr w 24 = 12 -> IST (v_i s0) m ->
+  nth_error (words BUDS) (v_i s0 + 1) = Some (Init_addrof fid Ptrofs.zero) -> Genv.find_symbol G fid = Some bfn ->
+  Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd -> evf m fd [] t m1 vr -> forall st, In st vm_tab -> VM m st -> VM m1 st.
+Proof.
+  intros s0 w m fid bfn fd t m1 vr I Es Hw Ho P Hn Sf Ff Ev st Ist V.
+  assert (C : v_i s0 = 12%nat \/ v_i s0 = 16%nat).
+  { pose proof (bud_i s0 I Es) as Bi. clear - Hw Ho Bi. destruct s0 as [ss ii kk]. cbn [v_i] in *.
+    do 19 (destruct ii as [| ii]; [ vm_compute in Hw; first [ discriminate Hw | injection Hw as <-; first [ discriminate Ho | auto ] ] | ]). lia. }
+  destruct C as [C | C]; rewrite C in P, Hn.
+  - change (Some (Init_addrof OB._bhv_bobomb_buddy_init Ptrofs.zero) = Some (Init_addrof fid Ptrofs.zero)) in Hn. injection Hn as <-.
+    rewrite (is_fn_of lp _ _ _ LOB dm_ini _ _ Sf Ff) in Ev. destruct (ini_run _ _ _ _ (cur_i 12 m P) Ev) as (a & b & c & x & z & Q1 & Q2 & Q3 & Q4).
+    assert (R : fr (fun b z => b = pool /\ z < oo + 460) m m1).
+    { eapply fr_trans; [ apply (fr_store _ _ _ _ _ _ _ Q1) | eapply fr_trans; [ apply (fr_store _ _ _ _ _ _ _ Q2) | eapply fr_trans; [ apply (fr_store _ _ _ _ _ _ _ Q3) | apply (fr_store _ _ _ _ _ _ _ Q4) ] ] ];
+        cbn [size_chunk]; intros; (split; [ reflexivity | lia ]). }
+    apply (vm_vc m m1 st); [ | exact Ist | exact V ]. pose proof (ist_wb 12 m P) as F.
+    apply (vc_fr lp pool Hp k0 m _ m m1 R); [ intros id q Sq; exact (fr_valid _ _ _ _ F (gvu _ _ Sq)) | intros q (_ & D); lia | | split; reflexivity ].
+    intros bl q Sq (Q & _). exact (sne lp _ _ _ _ Sq Hp ltac:(RenderAnim.neq) Q).
+  - change (Some (Init_addrof OB._bhv_bobomb_buddy_loop Ptrofs.zero) = Some (Init_addrof fid Ptrofs.zero)) in Hn. injection Hn as <-.
+    rewrite (is_fn_of lp _ _ _ LOB dm_lop _ _ Sf Ff) in Ev. exact (vm_vc m m1 st (proj2 (w_16 m t m1 vr Ev P)) Ist V).
+Qed.
+Lemma word_ff : forall i m, IST i m -> ObjFloorH.ff_ok G m.
+Proof.
+  intros i m P. pose proof (ist_wb i m P) as F. destruct (sfs lp pool la bco gmo bms bmp Hp Hms m0 k0 v0 b0 rs E) as (P1 & NS & _ & K). split; [ | split ].
+  - intros b (id & _ & Sb). exact (fr_valid _ _ _ _ F (gvu _ _ Sb)).
+  - intros id bp _ Sb. exact (fr_valid _ _ _ _ F (gvu _ _ Sb)).
+  - intros hd (id & bp & o & I & Sb & L). apply (proj1 (K m F id bp _ hd I Sb L)). intros (id' & _ & S'). exact (NS _ S').
+Qed.
 End UPD.
