@@ -6,7 +6,8 @@
 (*   be_file  gCurrSaveFileNum is 1 .. 4.  Constant in the level: only the   *)
 (*            file menu writes it                                           *)
 (*   be_flr   a static floor under his point (3684, 4660) is level, at a     *)
-(*            height -8200 .. -2700.  Level data.  (A dynamic one never is   *)
+(*            height -8200 .. -2738, and the first one that passes on his cell's    *)
+(*            list is -2738 (BuddyGeo.top).  Level data.  (A dynamic one never is   *)
 (*            under him: LidHold.ds)                                        *)
 (* No wall pushes his point: HoldMore.walls_off (his_walls).               *)
 (*   be_gfx   gGfxPoolEnd points into gGfxPools                             *)
@@ -24,11 +25,12 @@ Local Open Scope Z_scope.
 
 Definition flr0 (ge : genv) (m : mem) : Prop :=
   forall hd s, floor_head ge m hd -> on_list m hd s -> sobj m s = Some (Vint Int.zero) -> level m s.
+Definition flr1 (ge : genv) (m : mem) : Prop := flr0 ge m /\ top ge m.
 Record buddy_env (ge : genv) (m : mem) : Prop := {
   be_ptr : forall bp bs, Genv.find_symbol ge mario._gMarioState = Some bp -> Genv.find_symbol ge level_update._gMarioStates = Some bs ->
     Mem.load Mint32 m bp 0 = Some (Vptr bs Ptrofs.zero);
   be_file : exists f, gl ge m Mint16signed save_file._gCurrSaveFileNum 0 = Some (Vint f) /\ 1 <= Int.signed f <= 4;
-  be_flr : flr0 ge m;
+  be_flr : flr1 ge m;
   be_gfx : gfx_ok ge m }.
 
 Definition ptr_b (ge : genv) (m : mem) : bool :=
@@ -41,11 +43,11 @@ Definition env_b (ge : genv) (m : mem) : bool := ptr_b ge m && file_b ge m && ge
 Theorem env_ok : forall ge m, env_b ge m = true -> buddy_env ge m.
 Proof.
   intros ge m H. unfold env_b in H. apply andb_prop in H as (H & Gx). apply andb_prop in H as (H & Ge). apply andb_prop in H as (P & F).
-  destruct (geo_ok ge m Ge) as (_ & Fl). constructor.
+  destruct (geo_ok ge m Ge) as (_ & Fl & Tp). constructor.
   - intros bp bs S1 S2. unfold ptr_b in P. rewrite S1, S2, CM.load_eq in P. destruct (Mem.load Mint32 m bp 0) as [[]|]; try discriminate P.
     apply andb_prop in P as (P1 & P2). apply Pos.eqb_eq in P1 as ->. pose proof (Ptrofs.eq_spec i Ptrofs.zero) as Q. rewrite P2 in Q. rewrite Q. reflexivity.
   - unfold file_b in F. destruct (gl ge m Mint16signed save_file._gCurrSaveFileNum 0) as [[ | f | | | | ]|]; try discriminate F.
     apply andb_prop in F as (F1 & F2). exists f. split; [ reflexivity | ]. apply Z.leb_le in F1, F2. lia.
-  - intros hd s Fh O _. exact (Fl hd s Fh O).
+  - split; [ intros hd s Fh O _; exact (Fl hd s Fh O) | exact Tp ].
   - exact (gfx_b_ok ge m Gx).
 Qed.

@@ -184,7 +184,7 @@ Lemma wal_of : forall m, HM.more G m -> HM.his_walls G m.
 Proof. intros m (v & p & l & bk & _ & _ & _ & _ & _ & (_ & _ & W) & _). exact W. Qed.
 Lemma geo_of : forall m, ds G m -> HM.more G m -> buddy_env G m -> BuddyGeo.geo G m.
 Proof.
-  intros m D Mo E. split; [ exact (wal_of m Mo) | ]. intros hd s Fh O h Hh. refine (be_flr _ _ E hd s Fh O _ h Hh).
+  intros m D Mo E. split; [ exact (wal_of m Mo) | split; [ | exact (proj2 (be_flr _ _ E)) ] ]. intros hd s Fh O h Hh. refine (proj1 (be_flr _ _ E) hd s Fh O _ h Hh).
   assert (HX : 3000 < Int.signed BuddyGeo.BX <= 8192) by (vm_compute; split; [ reflexivity | discriminate ]).
   assert (HZ : 4400 < Int.signed BuddyGeo.BZ < 4970) by (vm_compute; split; reflexivity).
   assert (SX : s16v (Vint BuddyGeo.BX)) by (exists BuddyGeo.BX; split; [ reflexivity | vm_compute; reflexivity ]).

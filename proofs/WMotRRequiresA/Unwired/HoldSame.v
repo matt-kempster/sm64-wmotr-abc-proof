@@ -19,6 +19,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderKeep Cle
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUnl LidUpd LidView LidSurf SurfMore SavePin.
 From SM64.Proofs.WMotRRequiresA Require SurfLists SurfLeaves SurfAdd.
+From SM64.Proofs.WMotRRequiresA.Unwired Require FloorTop.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module HF := HoldFrame.
@@ -224,7 +225,9 @@ Record SF (m0 m : mem) : Prop := {
     Mem.loadv ch m (Vptr P (Ptrofs.add o (Ptrofs.repr d))) = Mem.loadv ch m0 (Vptr P (Ptrofs.add o (Ptrofs.repr d))));
   sf_t : forall id b z hd s, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.load Mint32 m b z = Some hd -> on_list m hd s ->
     Mem.load Mint32 m0 b z = Some hd /\ on_list m0 hd s;
-  sf_n : SurfMore.sns G m0 -> SurfMore.sns G m }.
+  sf_n : SurfMore.sns G m0 -> SurfMore.sns G m;
+  (* the order of a static list, up to the first floor that passes *)
+  sf_c : forall X Z f Ys z, FloorTop.ctop X Z f Ys z G m0 -> FloorTop.ctop X Z f Ys z G m }.
 (* the two pool pointers and the static heads *)
 Definition pps : list ident := [surface_load._sSurfaceNodePool; surface_load._sSurfacePool; HF.SC._gStaticSurfacePartition].
 Definition same_pps (m0 m : mem) : Prop := forall id b z, In id pps -> Genv.find_symbol G id = Some b -> Mem.load Mint32 m b z = Mem.load Mint32 m0 b z.
@@ -294,6 +297,12 @@ Proof.
     pose proof (Ptrofs.unsigned_range o'). rewrite Ptrofs.add_unsigned, (Ptrofs.unsigned_repr d) by lia. rewrite Ptrofs.unsigned_repr by lia. lia.
   - intros id b o hd s I Sb L O. destruct (B id b o hd s I Sb L O) as (L0 & O0 & _). exact (conj L0 O0).
   - exact Sn.
+  - intros X Z0 f Ys z (bp & hd & Sb & L & T). exists bp, hd. split; [ exact Sb | split; [ rewrite (KN _ _ _ (or_intror (or_intror (or_introl eq_refl))) Sb); exact L | ] ].
+    destruct (W _ bp z hd (or_introl eq_refl) Sb L) as (l & Wl & Fl). refine (FloorTop.topl_keep _ _ _ _ m0 m P no (KP P no Gn) hd T _ l Wl _).
+    refine (Forall_impl _ _ Fl). intros s (o' & -> & In' & _). exists o'. split; [ reflexivity | ].
+    intros ch d D0 D1. cbn [Mem.loadv]. apply (KP P no Gn). destruct Ly as (Ly & _). pose proof (OW.in_sp_spec _ _ In') as (A1 & A2). pose proof (OW.in_sp_lim _ _ In') as A3.
+    pose proof (size_chunk_pos ch). unfold OW.SURF_SZ, OW.NP_SPAN, OW.NP_CAP, OW.SNODE_SZ in *.
+    pose proof (Ptrofs.unsigned_range o'). rewrite Ptrofs.add_unsigned, (Ptrofs.unsigned_repr d) by lia. rewrite Ptrofs.unsigned_repr by lia. lia.
 Qed.
 Lemma sc_sf : forall m0 m, OW.obj_w G bm m0 -> SC m0 m -> SF m0 m.
 Proof.

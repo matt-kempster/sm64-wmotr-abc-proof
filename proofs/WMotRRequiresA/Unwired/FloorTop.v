@@ -3,7 +3,7 @@
 (* the static list that it accepts is known.                                *)
 (*   topl      going down the list, every surface up to one that passes at   *)
 (*             (X, Y, Z), each Y of Ys, is hit at height f only, type not 18 *)
-(*   topl_keep a step that keeps the nodes and the surfaces keeps topl       *)
+(*   topl_keep, topl_off   a step that keeps the nodes and the surfaces keeps topl       *)
 (*   ffl_top   find_floor_from_list then returns one of those surfaces       *)
 (*   ff_top    and find_floor returns f, if no surface of a floor list is    *)
 (*             hit above f                                                   *)
@@ -21,6 +21,7 @@ Module OW := ObjWorld.
 Import ListNotations.
 
 (* ---- 1. the clause ---- *)
+Notation SCP := surface_collision._gStaticSurfacePartition.
 Definition only (X Z : int) (f : float32) (m : mem) (s : val) : Prop :=
   (forall h, ffl_hit m s (Vint X) (Vint Z) h -> h = f)
   /\ exists ty, Mem.loadv Mint16signed m s = Some (Vint ty) /\ Int.signed ty <> 18%Z.
@@ -64,12 +65,27 @@ Proof.
     apply tl_next with s nx; [ cbn [Mem.loadv]; rewrite K by (apply Ao; unfold SN_SURF; lia); exact Ls | cbn [Mem.loadv]; rewrite K by (apply Ao; unfold SN_NEXT; lia); exact Ln
       | exact (only_keep _ _ _ _ _ _ _ Fs O) | exact (IH n l' W' Fr) ].
 Qed.
-Lemma topl_on : forall X Z f Ys m hd, topl X Z f Ys m hd -> forall Y, In Y Ys -> exists s, on_list m hd s /\ pass m s X Y Z.
+(* the same, from a list whose nodes and surfaces are off a set of blocks *)
+Lemma topl_off : forall X Z f Ys m m' (A : block -> Prop), (forall ch b z, Mem.valid_block m b -> ~ A b -> Mem.load ch m' b z = Mem.load ch m b z) ->
+  forall hd, topl X Z f Ys m hd -> wf_list m A hd -> (forall b o, on_list m hd (Vptr b o) -> Mem.valid_block m b /\ ~ A b) -> topl X Z f Ys m' hd.
 Proof.
-  intros X Z f Ys m hd T Y I. induction T as [bn on s Ls O Ps | bn on s nx Ls Ln O T (s1 & O1 & P1)].
-  - exists s. split; [ exact (ol_here _ _ _ _ Ls) | exact (Ps Y I) ].
-  - exists s1. split; [ exact (ol_next _ _ _ _ _ Ln O1) | exact P1 ].
+  intros X Z f Ys m m' A K hd T.
+  assert (Kl : forall ch b z v, ~ A b -> Mem.load ch m b z = Some v -> Mem.load ch m' b z = Some v).
+  { intros ch b z v N L. rewrite K; [ exact L | | exact N ]. eapply Mem.valid_access_valid_block. eapply Mem.valid_access_implies; [ eapply Mem.load_valid_access; exact L | constructor ]. }
+  assert (Ss : forall s, only X Z f m s -> (forall b o, s = Vptr b o -> Mem.valid_block m b /\ ~ A b) -> exists P, same_s P m m' s).
+  { intros s (_ & ty & L & _) H. destruct s as [| | | | | b o]; try discriminate L. destruct (H b o eq_refl) as (V & N). exists b, o. split; [ reflexivity | ].
+    intros ch d _ _. cbn [Mem.loadv]. exact (K _ _ _ V N). }
+  induction T as [bn on s Ls O Ps | bn on s nx Ls Ln O T IH]; intros W H; inversion W; subst.
+  - destruct (Ss s O (fun b o E => H b o (ol_here _ _ _ _ (eq_trans Ls (f_equal Some E))))) as (P & Sm).
+    apply tl_here with s; [ cbn [Mem.loadv] in *; apply Kl; assumption | exact (only_keep _ _ _ _ _ _ _ Sm O) | intros Y I; exact (pass_keep _ _ _ _ _ _ _ Sm (Ps Y I)) ].
+  - destruct (Ss s O (fun b o E => H b o (ol_here _ _ _ _ (eq_trans Ls (f_equal Some E))))) as (P & Sm).
+    apply tl_next with s nx; [ cbn [Mem.loadv] in *; apply Kl; assumption | cbn [Mem.loadv] in *; apply Kl; assumption | exact (only_keep _ _ _ _ _ _ _ Sm O) | ].
+    apply IH; [ match goal with Q : Mem.loadv _ _ _ = Some ?n1, Qw : wf_list _ _ ?n1 |- _ => rewrite Ln in Q; injection Q as <-; exact Qw end
+              | intros b o Ol; exact (H b o (ol_next _ _ _ _ _ Ln Ol)) ].
 Qed.
+(* the static cell z of the partition *)
+Definition ctop (X Z : int) (f : float32) (Ys : list int) (z : BinNums.Z) (ge : genv) (m : mem) : Prop :=
+  exists bp hd, Genv.find_symbol ge surface_collision._gStaticSurfacePartition = Some bp /\ Mem.load Mint32 m bp z = Some hd /\ topl X Z f Ys m hd.
 
 Lemma ffl_iter_cur : forall ge e m le t le1 m1 out1 node0 ph xv yv zv bn on s,
     cenv_has ge ->
@@ -593,13 +609,11 @@ Theorem ff_top : forall (ge : genv), cenv_has ge -> ffl_pinned ge ->
       Mem.valid_block m bpf ->
       (forall id b, In id ff_statics -> Genv.find_symbol ge id = Some b ->
          Mem.valid_block m b /\ b <> bpf) ->
-      (exists bp hd, Genv.find_symbol ge surface_collision._gStaticSurfacePartition = Some bp
-         /\ Mem.load Mint32 m bp (384 * kz + 24 * kx) = Some hd /\ topl X Z f Ys m hd) ->
+      ctop X Z f Ys (384 * kz + 24 * kx) ge m ->
       (forall bp, Genv.find_symbol ge surface_collision._gStaticSurfacePartition = Some bp ->
          bp <> bpf) ->
       (forall hd, floor_head ge m hd -> wf_list m (fun b => b = bpf) hd) ->
       (forall bp, Genv.find_symbol ge surface_collision._gDynamicSurfacePartition = Some bp -> Mem.valid_block m bp /\ bp <> bpf) ->
-      (forall M hd, Mem.unchanged_on (keep m (fun b => b = bpf)) m M -> floor_head ge m hd -> topl X Z f Ys m hd -> topl X Z f Ys M hd) ->
       (forall hd b o, floor_head ge m hd -> on_list m hd (Vptr b o) -> Mem.valid_block m b /\ b <> bpf) ->
       (forall h, Hit_at ge m h -> Float32.cmp Cgt h f = false) -> Float32.cmp Cgt c11000 f = false ->
       eval_funcall function_entry2 ge m (Internal surface_collision.f_find_floor)
@@ -607,7 +621,10 @@ Theorem ff_top : forall (ge : genv), cenv_has ge -> ffl_pinned ge ->
       vres = Vsingle f.
 Proof.
   intros ge HC Hpin m xv yv zv bpf opf t m' vres X Y Z f Ys kz kx HyX HyY HyZ HbX HbZ HYs Hcx Hcz Rkx Rkz Hpv Hst Htp Hsp
-    Hwfs Hdv Tfwd Hsf HB Hf11 H.
+    Hwfs Hdv Hsf HB Hf11 H.
+  assert (Tfwd : forall M hd, Mem.unchanged_on (keep m (fun b => b = bpf)) m M -> floor_head ge m hd -> topl X Z f Ys m hd -> topl X Z f Ys M hd).
+  { intros M hd U Fh T. refine (topl_off _ _ _ _ m M (fun b => b = bpf) _ hd T (Hwfs hd Fh) (fun b o => Hsf hd b o Fh)).
+    intros ch b z V N. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U V). intros i _. split; assumption. }
   inv H.
   match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
   match goal with Ha : alloc_variables _ _ _ _ _ _ |- _ =>

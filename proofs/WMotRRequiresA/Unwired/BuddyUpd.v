@@ -316,7 +316,7 @@ Proof.
   { pose proof Hv as K. unfold holdv in K. rewrite B0 in K. cbn [forallb] in K. repeat rewrite andb_true_iff in K. tauto. }
   unfold placed in Pb. repeat rewrite andb_true_iff in Pb. destruct Pb as (((P1 & P2) & _) & _).
   apply BuddyFloat.feq_eq in P1; [ | lia .. ]. apply BuddyFloat.feq_eq in P2; [ | lia .. ]. rewrite P1, P2 in Ev.
-  destruct (drop_real lp H12 pool la bco gmo bms bmp Hp Hms m0 k0 v0 b0 rs E Dw m tc mA h (wi_wb _ _ F) Ev) as (Fh & Rh).
+  destruct (drop_real lp H12 pool la bco gmo bms bmp Hp Hms m0 k0 v0 b0 rs E Dw m tc mA h (wi_wb _ _ F) Ev) as Rh.
   assert (FA : fr WI m mA).
   { split; [ exact (Mem.unchanged_on_nextblock _ _ _ U) | ]. apply (Mem.unchanged_on_implies _ _ _ _ U). intros b z (_ & N) V. split; [ exact V | ].
     intros (id & I & Sb). apply N. right. exists id. split; [ right; unfold BQ; apply in_or_app; right; apply in_or_app; right; exact I | exact Sb ]. }
@@ -328,7 +328,7 @@ Proof.
   split; [ exact Dw | split ].
   { eapply fr_trans; [ exact F | ]. eapply fr_trans; [ exact FA | ]. eapply fr_trans; [ apply (wi_st _ _ _ _ _ Q1) | apply (wi_st _ _ _ _ _ Q2) ]; cbn [size_chunk]; unfold ownw, ownb; lia. }
   exists h, f. split; [ | split; [ exact Z0 | ] ].
-  { cbn [Nat.leb]. unfold yr. change (R2 Float32.zero) with 0%R. split; [ exact Fh | split; [ reflexivity | lra ] ]. }
+  { cbn [Nat.leb]. split; [ exact Rh | reflexivity ]. }
   apply KA in C1, C2, C3, C4, C5, C6, C7, C9, C10, C11. cbn [Nat.leb Cl app all]. cells.
 Qed.
 

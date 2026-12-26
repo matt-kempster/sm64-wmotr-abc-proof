@@ -360,6 +360,10 @@ Proof.
     + apply (sns_back lp bm m0 m O KN). intros P' no' _. right. intros b z hd s Sb Ld Ol.
       rewrite (KN _ _ _ (or_intror (or_intror (or_introl eq_refl))) Sb) in Ld. destruct (W HF.SC._gStaticSurfacePartition b z hd ltac:(inl) Sb Ld) as (l & Wl & Fl).
       exact (Xl hd s l Wl Fl Ol).
+    + intros X0 Z0 f Ys z (bp & hd & Sb & Ld & T). exfalso. destruct (W _ bp z hd (or_introl eq_refl) Sb Ld) as (l & Wl & Fl).
+      assert (H0 : exists s, on_list m0 hd s) by (inversion T; subst; eexists; eapply ol_here; eassumption). destruct H0 as (s & O0).
+      pose proof (OW.swalk_on_list P no m0 hd s O0 _ l Wl) as Is. destruct (proj1 (Forall_forall _ _) Fl s Is) as (o' & -> & _ & Ob). apply V.
+      destruct Ob as [Lx | (k' & _ & Lx & _)]; apply Mem.load_valid_access in Lx; eapply Mem.valid_access_valid_block; (eapply Mem.valid_access_implies; [ exact Lx | constructor ]).
 Qed.
 
 Variables (m : mem) (rs : list (list Z)).

@@ -3,8 +3,8 @@
 (* the lid search and object_step ask of the slot of the cannon buddy and    *)
 (* LidHold's `placed` (x, z, forward speed, hitbox radius) does not say.     *)
 (*   settled   once his script has run its first words: oPosY and the        *)
-(*             vertical speed are in BuddyRange.yr (-2738 and 0 at the real  *)
-(*             start), gravity 2.5,                                          *)
+(*             vertical speed are BuddyRange.yr: -2738 and 0. Gravity 2.5,   *)
+(*                                                       *)
 (*             friction 0.8, hitbox height 60 (his wall tests are 30 above   *)
 (*             his feet, over the top of every wall beside him)              *)
 (*   fresh     before that: oPosY is the level's value (-2712), the vertical *)
@@ -61,7 +61,7 @@ Definition settledb (m : mem) (Ob : block) (oo : Z) : bool :=
 Lemma settledb_ok : forall m Ob oo, settledb m Ob oo = true -> settled m Ob oo.
 Proof.
   intros m Ob oo H. unfold settledb in H. apply andb_prop in H as (H & B). apply LidPlace.bstillb_ok in B. repeat (let K := fresh "K" in apply andb_prop in H as (H & K); apply ldflb_ok in K).
-  apply ldflb_ok in H. unfold settled. split; [ exists f_flr, Float32.zero; split; [ exact H | split; [ assumption | exact (proj1 yr_real) ] ] | auto ].
+  apply ldflb_ok in H. unfold settled. split; [ exists f_flr, Float32.zero; split; [ exact H | split; [ assumption | exact yr_real ] ] | auto ].
 Qed.
 Definition freshb (m : mem) (Ob : block) (oo : Z) : bool := ldflb m Ob (oo + 164) f_hi && ldflb m Ob (oo + 176) Float32.zero && LidPlace.bstillb m Ob oo.
 Lemma freshb_ok : forall m Ob oo, freshb m Ob oo = true -> fresh m Ob oo.
