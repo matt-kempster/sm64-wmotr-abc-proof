@@ -244,20 +244,26 @@ Proof.
   match goal with K : Mem.load Mint32 m1 bpe 0 = Some _ |- _ => rename K into Lp1 end.
   assert (Vp1 : Mem.valid_block m1 pool) by (eapply load_valid; match goal with K : Mem.load _ m1 pool _ = Some _ |- _ => exact K end).
   assert (Vg1 : Mem.valid_block m1 bg) by exact (fr_valid _ _ _ _ Fr Vg).
-  stp. stp. stp. vk. gl. evs. ldk. evs. stp. callee Ro m2 EV. evs.
-  eapply OrientFoot.orient_run in EV; [ | eassumption .. ]. destruct EV as (K2 & o2 & Lp2).
+  stp. stp. stp. vk. gl. evs. ldk. evs. stp. repeat first [ pcast | o1 ]. callee Ro m2 EV. evs.
+  assert (X : fr (fun b i => (b = bg \/ b = bpe) \/ (b = pool /\ oo + 80 <= i < oo + 84)) m1 m2 /\ exists o', Mem.load Mint32 m2 bpe 0 = Some (Vptr bg o'))
+    by (eapply OrientFoot.orient_run; try exact EV; eassumption).
+  destruct X as (K2 & o2 & Lp2). clear EV.
   assert (KK : forall ch b z w, b <> bg -> b <> bpe -> (b = pool -> z + size_chunk ch <= oo + 80 \/ oo + 84 <= z) -> Mem.load ch m1 b z = Some w -> Mem.load ch m2 b z = Some w).
   { intros ch b z w A1 A2 A3 L. apply (fr_keep _ _ _ _ _ _ _ K2 L). intros i Hi [[E | E] | (E & R)]; try contradiction. specialize (A3 E). lia. }
   assert (Fr2 : fr (Rl m) m m2).
   { eapply fr_trans; [ exact Fr | ]. eapply fr_impl; [ | exact K2 ]. intros b i _ [E | (E & R)]; left; [ left; exact E | right; split; [ exact E | exists (i - oo); unfold rg; lia ] ]. }
   repeat match goal with K : Mem.load ?ch m1 ?b ?z = Some ?w |- _ =>
     assert (Mem.load ch m2 b z = Some w) by first [ exact Lp2 | (apply KK; [ congruence | congruence | intros _; cbn [size_chunk]; lia | exact K ]) | (apply KK; [ congruence | congruence | intros Q; congruence | exact K ]) ]; clear K end.
-  clear KK Fr Vp1 Vg1 I1. rename Fr2 into Fr.
+  clear KK Vp1 Vg1. match goal with K : fr (Rl m) m m1 |- _ => clear K end. rename Fr2 into Fr.
   (* the slope's push: +-0, set to 0 *)
   Ltac cur2 := stp; stp; stp; vk; gl; evs; ldk; evs; stp; stp; ldk; evs; stp; repeat o1.
   Ltac tst w Z := stp; stp; stp; repeat o1; dv; rewrite (proj1 (tiny_z w Z)); apply WallMiss.cond_b; let C := fresh "C" in intros C; [ clear C | discriminate C ];
     stp; repeat o1; dv; rewrite (proj2 (tiny_z w Z)); apply WallMiss.cst_b; stp; apply WallMiss.cond_b; intros C; [ clear C | discriminate C ]; stp; repeat o1.
-  cur2. match goal with |- context [up OB._objVelX (Vsingle ?w)] => assert (Zx : isz w) by exact (push_z vx nx nz Zvx Znx Znz); set (wx := w) in * | |- context [(OB._objVelX, Vsingle ?w)] => assert (Zx : isz w) by exact (push_z vx nx nz Zvx Znx Znz); set (wx := w) in * end.
+  (* match the sum: vx itself is also in the list, and comparing the two by conversion hangs *)
+  cur2. match goal with |- context [(OB._objVelX, Vsingle (Float32.add ?a ?b))] =>
+    assert (Zx : isz (Float32.add a b)) by exact (push_z vx nx nz Zvx Znx Znz); set (wx := Float32.add a b) in * end. clearbody wx.
+  cur2. match goal with |- context [(OB._objVelZ, Vsingle (Float32.add ?a ?b))] =>
+    assert (Zz : isz (Float32.add a b)) by exact (push_z' vz nx nz Zvz Znx Znz); set (wz := Float32.add a b) in * end. clearbody wz.
   Show.
 Abort.
 End CY.
