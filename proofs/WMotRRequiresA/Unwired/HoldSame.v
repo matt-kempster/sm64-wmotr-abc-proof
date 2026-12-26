@@ -1,0 +1,441 @@
+(* ======================================================================= *)
+(* HoldSame.v -- a step that leaves alone what clause H reads keeps every    *)
+(* stage of HoldFrame.HH.  Not used by a capstone yet.                       *)
+(*   SV       the view's cells (but gTimeStopState and Mario's state x, z)   *)
+(*   SC       the surface half: partition heads, the block of the pools      *)
+(*   sv_view  the view after the step: only those three cells may move       *)
+(*   hs_HH    SV, SC, same gMarioPlatform, same x, z and time bits: HH is    *)
+(*            kept at every stage                                            *)
+(*   off_hs   a step that changes only blocks H never reads is such a step   *)
+(*   cam_dyn  the camera's block is no global's (cam_pins, cam_w)            *)
+(* ======================================================================= *)
+From Coq Require Import ZArith Lia List Bool.
+From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
+  ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
+From SM64.Generated Require platform_displacement object_list_processor area level_update mario camera save_file surface_load.
+From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates.
+From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderKeep ClearKeep PollKeep FfWorld UnloadSi.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUnl LidUpd LidView.
+Import ListNotations.
+Local Open Scope Z_scope.
+Module HF := HoldFrame.
+Module LU := LidUpd.
+Notation u := Ptrofs.unsigned.
+Local Opaque CM.load.
+Set Default Timeout 40.
+
+(* the slot's cells H may read: not the collision cells, nor the platform field *)
+Definition pd (d n : Z) : Prop := 0 <= d /\ (d + n <= 112 \/ 116 <= d /\ d + n <= 118 \/ 136 <= d /\ d + n <= 156
+  \/ 160 <= d /\ d + n <= 400 \/ 404 <= d /\ d + n <= 532 \/ 536 <= d /\ d + n <= 608).
+Definition PdK (d : Z) : Prop := 16 <= d < 112 \/ 116 <= d < 118 \/ 136 <= d < 156 \/ 160 <= d < 400 \/ 404 <= d < 532 \/ 536 <= d < 608.
+Definition vids : list ident := [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; save_file._gSaveBuffer;
+  OLP._gMarioObject; OLP._gObjectListArray; camera._gCamera; camera._gCutsceneTimer; camera._sCutsceneShot; camera._sObjectCutscene; camera._gRecentCutscene].
+(* membership in a list of names *)
+Ltac inl := apply OP.existsb_in; vm_compute; reflexivity.
+Definition TS : ident := OLP._gTimeStopState.
+Definition PLA : ident := platform_displacement._gMarioPlatform.
+Definition MS : ident := level_update._gMarioStates.
+(* the view with another time word and another state x, z *)
+Definition mk (v : view) (t : Z) (x z : float32) : view :=
+  {| v_unl := v_unl v; v_act := v_act v; v_st := v_st v; v_sx := x; v_sz := z; v_ox := v_ox v; v_oz := v_oz v;
+     v_time := t; v_cut := v_cut v; v_ctm := v_ctm v; v_shot := v_shot v; v_obj := v_obj v; v_rec := v_rec v;
+     v_lids := v_lids v; v_buds := v_buds v |}.
+Definition same_t (t t' : Z) : Prop := Z.testbit t' T_REQ = Z.testbit t T_REQ /\ Z.testbit t' T_ACT = Z.testbit t T_ACT.
+
+Lemma mk_time : forall v t, mk v t (v_sx v) (v_sz v) = with_time v t.
+Proof. reflexivity. Qed.
+Lemma holdv_t : forall v t, Z.testbit t T_REQ = Z.testbit (v_time v) T_REQ -> Z.testbit t T_ACT = Z.testbit (v_time v) T_ACT ->
+  holdv (with_time v t) = holdv v /\ held (with_time v t) = held v /\ gate (with_time v t) = gate v /\ tsoff (with_time v t) = tsoff v
+  /\ gent (with_time v t) = gent v /\ nod0 (with_time v t) = nod0 v.
+Proof.
+  intros v t R A.
+  assert (Hd : held (with_time v t) = held v) by (unfold held, bitoff; cbn -[Z.testbit T_REQ T_ACT]; rewrite R; reflexivity).
+  assert (D0 : forall l, d0 (with_time v t) l = d0 v l) by (intros l; unfold d0, box, bitoff; cbn -[Z.testbit T_REQ T_ACT]; rewrite R, A; reflexivity).
+  assert (LO : forall l, lid_ok (with_time v t) l = lid_ok v l).
+  { intros l. unfold lid_ok, d2. rewrite D0, Hd. unfold box, bitoff. cbn -[Z.testbit T_REQ T_ACT]. rewrite R, A. reflexivity. }
+  split; [ | split; [ exact Hd | split; [ | split; [ | split ] ] ] ].
+  - unfold holdv. change (v_lids (with_time v t)) with (v_lids v).
+    assert (E : forallb (lid_ok (with_time v t)) (v_lids v) = forallb (lid_ok v) (v_lids v)).
+    { induction (v_lids v) as [| a r IH]; [ reflexivity | ]. cbn [forallb]. rewrite LO, IH. reflexivity. }
+    rewrite E. cbn [v_time with_time v_cut v_ctm v_shot v_act v_buds]. rewrite R. reflexivity.
+  - unfold gate. change (v_lids (with_time v t)) with (v_lids v). change (v_ox (with_time v t)) with (v_ox v). change (v_oz (with_time v t)) with (v_oz v).
+    change (v_unl (with_time v t)) with (v_unl v). change (entry (with_time v t)) with (entry v). f_equal. f_equal.
+    induction (v_lids v) as [| a r IH]; [ reflexivity | ]. cbn [existsb]. rewrite D0, IH. reflexivity.
+  - unfold tsoff, bitoff. cbn -[Z.testbit T_REQ T_ACT]. rewrite A. reflexivity.
+  - unfold gent. rewrite Hd. reflexivity.
+  - unfold nod0. change (v_lids (with_time v t)) with (v_lids v). change (v_unl (with_time v t)) with (v_unl v). f_equal.
+    induction (v_lids v) as [| a r IH]; [ reflexivity | ]. cbn [forallb]. rewrite D0, IH. reflexivity.
+Qed.
+
+Lemma pd_K : forall d n, (forall i, d <= i < d + n -> PdK i) -> 0 < n -> d + n <= 608 -> pd d n.
+Proof.
+  intros d n H P B. unfold pd, PdK in *. pose proof (H d ltac:(lia)) as A. split; [ lia | ].
+  assert (Q : forall c, c = 112 \/ c = 118 \/ c = 156 \/ c = 400 \/ c = 532 -> d <= c -> d + n <= c \/ d = c).
+  { intros c C L. destruct (Z_le_gt_dec (d + n) c); [ left; assumption | right ].
+    pose proof (H c ltac:(lia)). lia. }
+  pose proof (Q 112 ltac:(auto)). pose proof (Q 118 ltac:(auto)). pose proof (Q 156 ltac:(auto)). pose proof (Q 400 ltac:(auto)).
+  pose proof (Q 532 ltac:(auto 10)). lia.
+Qed.
+
+Section HS.
+Variable lp : Clight.program.
+Hypothesis H12 : linked12 lp.
+Notation G := (lp_ge lp).
+Variable bm : block.
+Hypothesis Hbm_sym : Genv.find_symbol G level_update._gMarioStates = Some bm.
+Variables (bc : block) (oc0 : ptrofs) (SafeB : block -> Prop).
+Variables pool la : block.
+Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
+Hypothesis Hl : Genv.find_symbol G OLP._gObjectListArray = Some la.
+Notation HH := (HF.HH lp bm bc oc0 SafeB pool la).
+Notation core := (HF.core lp).
+Notation S1 := (HF.S1 lp pool la).
+Notation r9 := (HF.r9 pool la).
+Notation act0 := (HF.act0 pool).
+Notation dead := (HF.dead lp).
+Notation stat0 := (HF.stat0 lp).
+Notation PL := (HF.PL lp pool la).
+
+(* ---- 1. the cells ---- *)
+Record SV (m0 m : mem) : Prop := {
+  sv_g : forall id b, In id vids -> Genv.find_symbol G id = Some b -> forall ch z, Mem.load ch m b z = Mem.load ch m0 b z;
+  sv_a : forall ch z, z = M_ACT \/ z = M_ST -> gl G m ch MS z = gl G m0 ch MS z;
+  sv_p : forall ch k d, pd d (size_chunk ch) -> Mem.load ch m pool (k * OW.OSZ + d) = Mem.load ch m0 pool (k * OW.OSZ + d);
+  sv_c : rd_cut G m = rd_cut G m0 }.
+Definition SCc (m : mem) (b : block) (z : Z) : Prop :=
+  (exists id, In id (surface_load._sSurfaceNodePool :: part_ids) /\ Genv.find_symbol G id = Some b)
+  \/ (exists no, OW.gcell G surface_load._sSurfaceNodePool Mint32 (Vptr b no) m /\ u no <= z).
+Definition SC (m0 m : mem) : Prop := forall ch b z, SCc m0 b z -> Mem.load ch m b z = Mem.load ch m0 b z.
+
+Lemma svp_cm : forall m0 m ch k d, SV m0 m -> pd d (size_chunk ch) -> CM.load ch m pool (k * OW.OSZ + d) = CM.load ch m0 pool (k * OW.OSZ + d).
+Proof. intros. rewrite !CM.load_eq. apply (sv_p _ _ H); assumption. Qed.
+Lemma gl_eq : forall m0 m ch id z, SV m0 m -> In id vids -> gl G m ch id z = gl G m0 ch id z.
+Proof. intros m0 m ch id z S I. unfold gl. destruct (Genv.find_symbol G id) as [b|] eqn:E; [ | reflexivity ]. rewrite !CM.load_eq. exact (sv_g _ _ S id b I E ch z). Qed.
+Lemma ring_same : forall m0 m i, SV m0 m -> OW.ring_i m pool la i = OW.ring_i m0 pool la i.
+Proof.
+  intros m0 m i S. assert (Kl : forall z, OW.ld32 m la z = OW.ld32 m0 la z).
+  { intros z. unfold OW.ld32. rewrite !CM.load_eq. apply (sv_g _ _ S OLP._gObjectListArray la); [ inl | exact Hl ]. }
+  unfold OW.ring_i. rewrite Kl. destruct (OW.ld32 m0 la _); [ | reflexivity ].
+  apply PollKeep.ring_from_eq; [ | exact Kl ].
+  intros ch k off A B C D _. apply (sv_p _ _ S). unfold OW.ccl in D. destruct D as (D1 & D2 & D3 & D4 & _). unfold pd, OW.OSZ in *. pose proof (size_chunk_pos ch). lia.
+Qed.
+Lemma rings_same : forall m0 m, SV m0 m -> OW.rings m pool la = OW.rings m0 pool la.
+Proof. intros m0 m S. unfold OW.rings. rewrite (map_ext _ _ (fun i => ring_same m0 m i S)). reflexivity. Qed.
+Ltac pds := cbv [pd size_chunk OW.O_CMD OW.O_FLAGS OW.O_ACTION OW.O_PREVACT OW.O_TIMER O_BSTAT O_INTST O_BROLE O_FVEL O_HRAD O_POSX O_POSZ raw RAW_OFF]; lia.
+Lemma runs_same : forall m0 m k id, SV m0 m -> OW.runs G pool m k id = OW.runs G pool m0 k id.
+Proof. intros m0 m k id S. unfold OW.runs, OW.ld32. rewrite (svp_cm m0 m _ k _ S) by pds. reflexivity. Qed.
+Lemma rr_same : forall m0 m i id, SV m0 m -> ring_runs G m pool la i id = ring_runs G m0 pool la i id.
+Proof.
+  intros m0 m i id S. unfold ring_runs. rewrite (ring_same m0 m i S). destruct (OW.ring_i m0 pool la i) as [l|]; [ | reflexivity ].
+  f_equal. induction l as [| a l IH]; [ reflexivity | ]. cbn [filter]. rewrite (runs_same m0 m a id S), IH. reflexivity.
+Qed.
+Lemma lid_same : forall m0 m k, SV m0 m -> rd_lid m pool k = rd_lid m0 pool k.
+Proof. intros m0 m k S. unfold rd_lid, OW.ld32. cbv zeta. rewrite !(svp_cm m0 m _ k _ S) by pds. reflexivity. Qed.
+Lemma bud_same : forall m0 m k, SV m0 m -> rd_bud m pool k = rd_bud m0 pool k.
+Proof. intros m0 m k S. unfold rd_bud. cbv zeta. rewrite !(svp_cm m0 m _ k _ S) by pds. reflexivity. Qed.
+
+(* Mario's object is a slot of the pool *)
+Lemma gmo_slot : forall m, OW.obj_w G bm m -> exists km, 0 <= km < OW.NSLOT /\ gl G m Mint32 OLP._gMarioObject 0 = Some (OW.slot_v pool km).
+Proof.
+  intros m (p1 & l1 & fl & gol & gmo & sdp & gdi & rs & fs & E1 & E2 & E3 & E4 & E5 & E6 & E7 & C).
+  rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
+  destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (k & I & L & _). exists k. split.
+  - exact (LidView.ring_rng pool la m rs 0 k (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) ltac:(unfold OW.NLIST; lia) I).
+  - unfold gl. rewrite E5, CM.load_eq. exact L.
+Qed.
+
+Lemma unl_same : forall m0 m, SV m0 m -> rd_unl G m = rd_unl G m0.
+Proof.
+  intros m0 m S. unfold rd_unl. rewrite (gl_eq m0 m _ save_file._gCurrSaveFileNum _ S), (gl_eq m0 m _ save_file._gCurrCourseNum _ S) by inl.
+  destruct (zs (gl G m0 _ save_file._gCurrSaveFileNum 0)); [ | reflexivity ]. destruct (zs (gl G m0 _ save_file._gCurrCourseNum 0)); [ | reflexivity ].
+  rewrite (gl_eq m0 m _ save_file._gSaveBuffer _ S) by inl. reflexivity.
+Qed.
+Lemma sv_view : forall m0 m v t x z, OW.obj_w G bm m0 -> SV m0 m -> rd_view G m0 = Some v ->
+  zu (gl G m Mint32 TS 0) = Some t -> fs (gl G m Mfloat32 MS M_PX) = Some x -> fs (gl G m Mfloat32 MS M_PZ) = Some z ->
+  rd_view G m = Some (mk v t x z).
+Proof.
+  intros m0 m v t x z O S V T X Z. destruct (gmo_slot m0 O) as (km & Hk & Mo).
+  unfold rd_view in *. rewrite Hp, Hl in *. rewrite (unl_same m0 m S). unfold MS, TS in *.
+  assert (GE : forall ch id z, In id vids -> gl G m ch id z = gl G m0 ch id z) by (intros; apply gl_eq; assumption).
+  assert (E_gCurrSaveFileNum : forall ch z, gl G m ch save_file._gCurrSaveFileNum z = gl G m0 ch save_file._gCurrSaveFileNum z) by (intros; apply GE; inl).
+  assert (E_gCurrCourseNum : forall ch z, gl G m ch save_file._gCurrCourseNum z = gl G m0 ch save_file._gCurrCourseNum z) by (intros; apply GE; inl).
+  assert (E_gSaveBuffer : forall ch z, gl G m ch save_file._gSaveBuffer z = gl G m0 ch save_file._gSaveBuffer z) by (intros; apply GE; inl).
+  assert (E_gMarioObject : forall ch z, gl G m ch OLP._gMarioObject z = gl G m0 ch OLP._gMarioObject z) by (intros; apply GE; inl).
+  assert (E_gCutsceneTimer : forall ch z, gl G m ch camera._gCutsceneTimer z = gl G m0 ch camera._gCutsceneTimer z) by (intros; apply GE; inl).
+  assert (E_sCutsceneShot : forall ch z, gl G m ch camera._sCutsceneShot z = gl G m0 ch camera._sCutsceneShot z) by (intros; apply GE; inl).
+  assert (E_sObjectCutscene : forall ch z, gl G m ch camera._sObjectCutscene z = gl G m0 ch camera._sObjectCutscene z) by (intros; apply GE; inl).
+  assert (E_gRecentCutscene : forall ch z, gl G m ch camera._gRecentCutscene z = gl G m0 ch camera._gRecentCutscene z) by (intros; apply GE; inl).
+  rewrite E_gMarioObject.
+  rewrite (sv_a _ _ S _ M_ACT), (sv_a _ _ S _ M_ST) by tauto. unfold MS. rewrite T, X, Z. rewrite Mo in V |- *.
+  unfold OW.slot_v in V |- *. cbv beta iota in V |- *. rewrite Ptrofs.unsigned_repr in V |- * by (rewrite ObjLoop.maxu; unfold OW.NSLOT, OW.OSZ in *; lia).
+  rewrite !(svp_cm m0 m _ km _ S) by pds. rewrite (sv_c _ _ S), !(rr_same m0 m _ _ S), E_gCutsceneTimer, E_sCutsceneShot, E_sObjectCutscene, E_gRecentCutscene.
+  repeat match type of V with
+  | match ring_runs _ _ _ _ 9 _ with Some _ => _ | None => None end = _ => fail 1
+  | match ?A with _ => _ end = Some _ => destruct A; try discriminate V end.
+  destruct (ring_runs G m0 pool la 9 OW.LIDS) as [lk|]; [ | discriminate V ]. destruct (ring_runs G m0 pool la 4 BUDS) as [bk|]; [ | discriminate V ].
+  rewrite (map_ext _ _ (fun k => lid_same m0 m k S)), (map_ext _ _ (fun k => bud_same m0 m k S)).
+  destruct (OW.all_some (map (rd_lid m0 pool) lk)); [ | discriminate V ]. destruct (OW.all_some (map (rd_bud m0 pool) bk)); [ | discriminate V ].
+  injection V as <-. reflexivity.
+Qed.
+
+(* ---- 2. the places ---- *)
+Lemma sv_kd : forall m0 m k, SV m0 m -> LU.KDg pool k PdK m0 m.
+Proof.
+  intros m0 m k S ch d x W L. rewrite (sv_p _ _ S); [ exact L | ]. pose proof (size_chunk_pos ch).
+  apply pd_K; [ exact W | lia | ]. pose proof (W (d + size_chunk ch - 1) ltac:(lia)) as Q. unfold PdK in Q. lia.
+Qed.
+Lemma sv_places : forall m0 m, SV m0 m -> LP.places G m0 -> LP.places G m.
+Proof.
+  intros m0 m S (p2 & la2 & lk & bk & Sp2 & Sl2 & RL & RB & HL & HB).
+  rewrite Hp in Sp2. injection Sp2 as <-. rewrite Hl in Sl2. injection Sl2 as <-. exists pool, la, lk, bk.
+  rewrite !(rr_same m0 m _ _ S). repeat (split; [ assumption | ]). split; intros j Ij; pose proof (sv_kd m0 m j S) as KJ.
+  - destruct (HL j Ij) as (x & y & z & l1 & I & Rl & Pd & (Sc & St) & PG). exists x, y, z, l1. rewrite (lid_same m0 m j S).
+    split; [ exact I | split; [ exact Rl | split; [ exact (LU.plw_kd PdK _ m0 m KJ ltac:(unfold PdK, LU.PRd; intros; lia) Pd) | split; [ split | ] ] ] ].
+    + exact (LU.scl_kd PdK m0 m _ KJ ltac:(unfold PdK; intros; lia) Sc).
+    + exact (LU.stl_kd PdK m0 m KJ ltac:(unfold PdK; intros; lia) St).
+    + intros Lv1. destruct (PG Lv1) as (P0 & P1).
+      split; [ exact (LU.psf_kd PdK m0 m 0 _ _ KJ ltac:(unfold PdK; intros; lia) P0) | exact (LU.psf_kd PdK m0 m 1 _ _ KJ ltac:(unfold PdK; intros; lia) P1) ].
+  - destruct (HB j Ij) as (x & y & z & l1 & I & Rl & Pd & Sc & BB). exists x, y, z, l1. rewrite (lid_same m0 m j S).
+    split; [ exact I | split; [ exact Rl | split; [ exact (LU.plw_kd PdK _ m0 m KJ ltac:(unfold PdK, LU.PRd; intros; lia) Pd) | split ] ] ].
+    + intros A T. exact (LU.scl_kd PdK m0 m _ KJ ltac:(unfold PdK; intros; lia) (Sc A T)).
+    + exact (LU.bxs_kd PdK m0 m _ _ KJ ltac:(unfold PdK, LU.PRb; intros; lia) BB).
+Qed.
+
+(* ---- 3. the surfaces ---- *)
+(* what a step may do to the lists: a surface on one was on it, unchanged *)
+Record SF (m0 m : mem) : Prop := {
+  sf_s : forall s, on_part G m s -> on_part G m0 s /\ exists P o, s = Vptr P o /\ (forall ch d, 0 <= d -> d + size_chunk ch <= 48 ->
+    Mem.loadv ch m (Vptr P (Ptrofs.add o (Ptrofs.repr d))) = Mem.loadv ch m0 (Vptr P (Ptrofs.add o (Ptrofs.repr d))));
+  sf_t : forall b o hd s, Genv.find_symbol G HF.SC._gStaticSurfacePartition = Some b -> Mem.loadv Mint32 m (Vptr b o) = Some hd -> on_list m hd s ->
+    Mem.loadv Mint32 m0 (Vptr b o) = Some hd /\ on_list m0 hd s }.
+Lemma ol_back : forall m0 m P no, (forall ch z, u no <= z -> Mem.load ch m P z = Mem.load ch m0 P z) ->
+  forall hd s, on_list m hd s -> forall f l, OW.swalk P no m0 f hd = Some l -> on_list m0 hd s.
+Proof.
+  intros m0 m P no L hd s O.
+  induction O as [bn on s Hl0 | bn on nx s Hl0 O IH]; intros f l Hw;
+    (destruct f as [| f]; [ discriminate Hw | ]); cbn [OW.swalk] in Hw;
+    (destruct (Pos.eqb bn P && OW.in_np no (u on)) eqn:E; [ | discriminate Hw ]);
+    apply andb_prop in E as [E N]; apply Pos.eqb_eq in E; subst bn; rewrite !OW.CM.load_eq in Hw;
+    destruct (Mem.load Mint32 m0 P (u (Ptrofs.add on (Ptrofs.repr SN_SURF)))) as [s0|] eqn:L1; try discriminate Hw;
+    destruct (Mem.load Mint32 m0 P (u (Ptrofs.add on (Ptrofs.repr SN_NEXT)))) as [n0|] eqn:L2; try discriminate Hw;
+    assert (LL : forall d, 0 <= d <= 4 -> Mem.load Mint32 m P (u (Ptrofs.add on (Ptrofs.repr d)))
+                                          = Mem.load Mint32 m0 P (u (Ptrofs.add on (Ptrofs.repr d))))
+      by (intros d Hd; apply L; exact (UnloadSi.hi_np no on d N ltac:(lia))).
+  - apply ol_here. cbn [Mem.loadv] in *. rewrite <- LL by (unfold SN_SURF; lia). exact Hl0.
+  - cbn [Mem.loadv] in Hl0. rewrite LL, L2 in Hl0 by (unfold SN_NEXT; lia). injection Hl0 as ->.
+    destruct (OW.swalk P no m0 f nx) as [l'|] eqn:Hw'; [ | discriminate Hw ].
+    apply ol_next with nx; [ exact L2 | exact (IH f l' Hw') ].
+Qed.
+(* heads: kept, or (hd = NULL) emptied *)
+Lemma sf_mk : forall m0 m, OW.obj_w G bm m0 ->
+  (forall P no, OW.gcell G surface_load._sSurfaceNodePool Mint32 (Vptr P no) m0 -> forall ch z, u no <= z -> Mem.load ch m P z = Mem.load ch m0 P z) ->
+  (forall id b o hd, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.loadv Mint32 m (Vptr b o) = Some hd ->
+     Mem.loadv Mint32 m0 (Vptr b o) = Some hd \/ (forall s, ~ on_list m hd s)) -> SF m0 m.
+Proof.
+  intros m0 m (p1 & l1 & fl & gol & gmo & sdp & gdi & rs & fs & E1 & E2 & E3 & E4 & E5 & E6 & E7 & C) KP KH.
+  destruct (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no & so & Np & Gs & Gn & Ly & W).
+  assert (B : forall id b o hd s, In id part_ids -> Genv.find_symbol G id = Some b -> Mem.loadv Mint32 m (Vptr b o) = Some hd -> on_list m hd s ->
+    Mem.loadv Mint32 m0 (Vptr b o) = Some hd /\ on_list m0 hd s /\ exists o', s = Vptr P o' /\ OW.in_sp so (u o') = true).
+  { intros id b o hd s I Sb L O. destruct (KH id b o hd I Sb L) as [L0 | N]; [ | destruct (N s O) ].
+    destruct (W id b (u o) hd I Sb L0) as (l & Wl & Fl). pose proof (ol_back m0 m P no (KP P no Gn) hd s O _ l Wl) as O0.
+    split; [ exact L0 | split; [ exact O0 | ] ]. pose proof (OW.swalk_on_list P no m0 hd s O0 _ l Wl) as Is.
+    destruct (proj1 (Forall_forall _ _) Fl s Is) as (o' & -> & In' & _). exists o'. exact (conj eq_refl In'). }
+  split.
+  - intros s (hd & (id & b & o & I & Sb & L) & O). destruct (B id b o hd s I Sb L O) as (L0 & O0 & o' & -> & In').
+    split; [ exists hd; split; [ exists id, b, o; auto | exact O0 ] | ]. exists P, o'. split; [ reflexivity | ].
+    intros ch d D0 D1. cbn [Mem.loadv]. apply (KP P no Gn). destruct Ly as (Ly & _). pose proof (OW.in_sp_spec _ _ In') as (A1 & A2). pose proof (OW.in_sp_lim _ _ In') as A3.
+    pose proof (size_chunk_pos ch). unfold OW.SURF_SZ, OW.NP_SPAN, OW.NP_CAP, OW.SNODE_SZ in *.
+    pose proof (Ptrofs.unsigned_range o'). rewrite Ptrofs.add_unsigned, (Ptrofs.unsigned_repr d) by lia. rewrite Ptrofs.unsigned_repr by lia. lia.
+  - intros b o hd s Sb L O. assert (I : In HF.SC._gStaticSurfacePartition part_ids) by inl.
+    destruct (B _ b o hd s I Sb L O) as (L0 & O0 & _). exact (conj L0 O0).
+Qed.
+Lemma sc_sf : forall m0 m, OW.obj_w G bm m0 -> SC m0 m -> SF m0 m.
+Proof.
+  intros m0 m O K. apply sf_mk; [ exact O | | ].
+  - intros P no Gc ch z Z. apply K. right. exists no. exact (conj Gc Z).
+  - intros id b o hd I Sb L. left. cbn [Mem.loadv] in *. rewrite <- L. symmetry. apply K. left. exists id. split; [ right; exact I | exact Sb ].
+Qed.
+Lemma sf_sobj : forall m0 m s, SF m0 m -> on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s.
+Proof. intros m0 m s F O. destruct (sf_s _ _ F s O) as (O0 & P & o & -> & L). split; [ exact O0 | ]. unfold sobj. apply L; cbn; lia. Qed.
+Lemma sf_ds : forall m0 m s Q, SF m0 m -> on_part G m s -> ds_at m0 Q s -> ds_at m Q s.
+Proof.
+  intros m0 m s Q F O D b o E N. destruct (sf_sobj m0 m s F O) as (_ & So). destruct (sf_s _ _ F s O) as (_ & P & o' & E' & L).
+  rewrite E in E'. injection E' as <- <-. rewrite So in N. destruct (D b o E N) as (x1 & z1 & x2 & z2 & x3 & z3 & X). exists x1, z1, x2, z2, x3, z3.
+  unfold s16 in *. rewrite !L by (cbn; lia). exact X.
+Qed.
+Lemma sf_dsall : forall m0 m, SF m0 m -> ds G m0 -> ds G m.
+Proof.
+  intros m0 m F (A & B). split; intros s O; destruct (sf_sobj m0 m s F O) as (O0 & So); [ exact (sf_ds m0 m s _ F O (A s O0)) | ].
+  intros b o E N. destruct (sf_s _ _ F s O) as (_ & P & o' & E' & L). rewrite E in E'. injection E' as <- <-. rewrite So in N.
+  destruct (B s O0 b o E N) as (x1 & z1 & x2 & z2 & x3 & z3 & ny & X). exists x1, z1, x2, z2, x3, z3, ny.
+  unfold s16 in *. rewrite !L by (cbn; lia). exact X.
+Qed.
+Lemma sf_off : forall m0 m k, SF m0 m -> off_box G pool m0 k -> off_box G pool m k.
+Proof. intros m0 m k F H s O E. destruct (sf_sobj m0 m s F O) as (O0 & So). rewrite So in E. exact (sf_ds m0 m s _ F O (H s O0 E)). Qed.
+Lemma sf_stat : forall m0 m, SF m0 m -> stat0 m0 -> stat0 m.
+Proof.
+  intros m0 m F H b o hd s Sb L O. destruct (sf_t _ _ F b o hd s Sb L O) as (L0 & O0). rewrite <- (H b o hd s Sb L0 O0).
+  apply (sf_sobj m0 m s F). exists hd. split; [ | exact O ]. exists HF.SC._gStaticSurfacePartition, b, o. split; [ inl | exact (conj Sb L) ].
+Qed.
+
+(* ---- 4. core, S1, PL ---- *)
+Lemma hs_core : forall m0 m v w, SV m0 m -> SF m0 m -> core m0 -> rd_view G m0 = Some v -> rd_view G m = Some w ->
+  holdv w = true -> v_lids w = v_lids v -> (v_unl w = true -> held w = false -> v_unl v = true /\ held v = false) -> core m.
+Proof.
+  intros m0 m v w S F ((Hh & Pl) & St) V W Hw Lw Hd. destruct Hh as (D & v1 & p1 & V1 & Sp1 & Hv & U1).
+  rewrite V in V1. injection V1 as <-. rewrite Hp in Sp1. injection Sp1 as <-.
+  split; [ split; [ | exact (sv_places m0 m S Pl) ] | exact (sf_stat m0 m F St) ].
+  split; [ exact (sf_dsall m0 m F D) | exists w, pool ]. split; [ exact W | split; [ exact Hp | split; [ exact Hw | ] ] ].
+  intros l I Un H. rewrite Lw in I. destruct (Hd Un H) as (Un0 & H0). exact (sf_off m0 m _ F (U1 l I Un0 H0)).
+Qed.
+Lemma sv_r9 : forall m0 m k, SV m0 m -> r9 m0 k -> r9 m k.
+Proof. intros m0 m k S (rs & R & I). exists rs. rewrite (rings_same m0 m S). exact (conj R I). Qed.
+Lemma sv_act : forall m0 m k, SV m0 m -> act0 m0 k -> act0 m k.
+Proof. intros m0 m k S (g & L & T). exists g. rewrite (sv_p _ _ S) by pds. exact (conj L T). Qed.
+Lemma hs_S1 : forall m0 m v w, SV m0 m -> SF m0 m -> rd_view G m0 = Some v -> rd_view G m = Some w -> v_lids w = v_lids v -> S1 m0 -> S1 m.
+Proof.
+  intros m0 m v w S F V W Lw H s x O E. destruct (sf_sobj m0 m s F O) as (O0 & So). rewrite So in E.
+  destruct (H s x O0 E) as [-> | (k & Hk & -> & R & AD)]; [ left; reflexivity | right ]. exists k.
+  split; [ exact Hk | split; [ reflexivity | split; [ exact (sv_r9 m0 m k S R) | ] ] ].
+  destruct AD as [A | (v1 & l & V1 & I & El & Dl)]; [ left; exact (sv_act m0 m k S A) | right ].
+  rewrite V in V1. injection V1 as <-. exists w, l. rewrite Lw. auto.
+Qed.
+Lemma hs_PL : forall m0 m, SV m0 m -> gplat G m = gplat G m0 -> PL m0 -> PL m.
+Proof.
+  intros m0 m S E [H | (k & Hk & H & R)]; [ left; rewrite E; exact H | right ]. exists k. rewrite E. exact (conj Hk (conj H (sv_r9 m0 m k S R))).
+Qed.
+(* TIME_STOP_ACTIVE as the loader reads it *)
+Lemma tsa_bit : forall m t, zu (gl G m Mint32 TS 0) = Some t -> OW.tsa G m = Z.testbit t T_ACT.
+Proof.
+  intros m t H. unfold OW.tsa. unfold gl in H. change surface_load._gTimeStopState with TS. destruct (Genv.find_symbol G TS) as [b|]; [ | discriminate H ].
+  rewrite CM.load_eq in H. destruct (Mem.load Mint32 m b 0) as [[| x | | | |]|]; try discriminate H. cbn [zu] in H. injection H as <-.
+  change (Int.repr 64) with (Int.repr (two_p 6)). change (Z.testbit (Int.unsigned x) T_ACT) with (Int.testbit x 6).
+  destruct (Int.testbit x 6) eqn:E.
+  - apply negb_true_iff. destruct (Int.eq (Int.and x (Int.repr (two_p 6))) Int.zero) eqn:Q; [ | reflexivity ]. apply Int.same_if_eq in Q.
+    apply (f_equal (fun i => Int.testbit i 6)) in Q. rewrite Int.bits_and, E, Int.bits_zero in Q by (vm_compute; split; [ discriminate | reflexivity ]). vm_compute in Q. discriminate Q.
+  - apply negb_false_iff. assert (Q : Int.and x (Int.repr (two_p 6)) = Int.zero); [ | rewrite Q; apply Int.eq_true ].
+    apply Int.same_bits_eq. intros i Hi. rewrite Int.bits_and, Int.bits_zero by exact Hi. destruct (Z.eq_dec i 6) as [-> | N]; [ rewrite E; reflexivity | ].
+    replace (Int.testbit (Int.repr (two_p 6)) i) with false; [ apply andb_false_r | ]. rewrite Int.testbit_repr by exact Hi. symmetry. rewrite two_p_equiv.
+    apply Z.pow2_bits_false. lia.
+Qed.
+Lemma view_t : forall m v, rd_view G m = Some v -> zu (gl G m Mint32 TS 0) = Some (v_time v)
+  /\ fs (gl G m Mfloat32 MS M_PX) = Some (v_sx v) /\ fs (gl G m Mfloat32 MS M_PZ) = Some (v_sz v).
+Proof.
+  intros m v V. unfold rd_view in V. rewrite Hp, Hl in V. unfold TS, MS.
+  destruct (rd_unl G m); [ | discriminate V ]. destruct (zu (gl G m Mint32 level_update._gMarioStates M_ACT)); [ | discriminate V ].
+  destruct (zu (gl G m Mint16unsigned level_update._gMarioStates M_ST)); [ | discriminate V ].
+  destruct (fs (gl G m Mfloat32 level_update._gMarioStates M_PX)); [ | discriminate V ].
+  destruct (fs (gl G m Mfloat32 level_update._gMarioStates M_PZ)); [ | discriminate V ].
+  destruct (gl G m Mint32 OLP._gMarioObject 0) as [[| | | | | mb mo]|]; try discriminate V.
+  destruct (fs (CM.load Mfloat32 m mb (u mo + O_POSX))); [ | discriminate V ]. destruct (fs (CM.load Mfloat32 m mb (u mo + O_POSZ))); [ | discriminate V ].
+  destruct (zu (gl G m Mint32 OLP._gTimeStopState 0)); [ | discriminate V ].
+  repeat match type of V with match ?A with _ => _ end = Some _ => destruct A; try discriminate V end.
+  injection V as <-. auto.
+Qed.
+
+(* ---- 5. HH ---- *)
+Theorem hs_HH : forall i m0 m t, OW.obj_w G bm m0 -> SV m0 m -> SF m0 m -> gplat G m = gplat G m0 ->
+  (forall z, z = M_PX \/ z = M_PZ -> gl G m Mfloat32 MS z = gl G m0 Mfloat32 MS z) ->
+  zu (gl G m Mint32 TS 0) = Some t -> (forall v, rd_view G m0 = Some v -> same_t (v_time v) t) ->
+  (i = Su -> LidUnl.FK G pool m0 m) -> HH i m0 -> HH i m.
+Proof.
+  intros i m0 m t O S F Gp Px T Tb K (Hc & Hi). pose proof Hc as (((D & v & p1 & V & _ & Hv & _) & _) & _).
+  destruct (view_t m0 v V) as (T0 & X0 & Z0). destruct (Tb v V) as (B1 & B6).
+  assert (W : rd_view G m = Some (with_time v t)).
+  { rewrite <- mk_time. apply (sv_view m0 m v t _ _ O S V T); rewrite Px by auto; assumption. }
+  destruct (holdv_t v t B1 B6) as (E1 & E2 & E3 & E4 & E5 & E6). set (w := with_time v t) in *.
+  assert (C : core m) by (apply (hs_core m0 m v w S F Hc V W); [ rewrite E1; exact Hv | reflexivity | rewrite E2; auto ]).
+  assert (S1' : S1 m0 -> S1 m) by exact (hs_S1 m0 m v w S F V W eq_refl).
+  assert (Q : forall Q : view -> bool, Q w = Q v -> HF.VW lp m0 Q -> HF.VW lp m Q).
+  { intros Q0 E (v1 & V1 & H1). rewrite V in V1. injection V1 as <-. exists w. rewrite E. exact (conj W H1). }
+  assert (Ew : weq w = weq v) by (unfold weq; rewrite E3; reflexivity).
+  assert (Ep : platv w (gplat G m) = platv v (gplat G m0)) by (unfold platv; rewrite E3, Gp; reflexivity).
+  assert (By : HF.bdy lp pool la m0 -> HF.bdy lp pool la m).
+  { intros (A & B). split; [ | exact (hs_PL m0 m S Gp B) ]. rewrite Gp. apply Q; [ | exact A ]. cbv beta. rewrite Ew. unfold platv. rewrite E3. reflexivity. }
+  assert (Rq : HF.req lp m0 -> HF.req lp m) by (apply Q; unfold bitoff; change (v_time w) with t; rewrite B1; reflexivity).
+  assert (Ts : OW.tsa G m = OW.tsa G m0) by (rewrite (tsa_bit m t T), (tsa_bit m0 _ T0); exact B6).
+  split; [ exact C | ]. destruct i.
+  - destruct Hi as (A & B & X). split; [ exact (By A) | split; [ exact (Q _ E4 B) | ] ]. rewrite Ts. destruct X as [X | X]; [ left; exact (S1' X) | right; exact X ].
+  - destruct Hi as (A & B & X). exact (conj (By A) (conj (Q _ E4 B) (S1' X))).
+  - destruct Hi as (A & B & X). split; [ | exact (conj (hs_PL m0 m S Gp B) (S1' X)) ]. rewrite Gp. apply Q; [ | exact A ]. cbv beta. rewrite Ew, E5, E6. unfold platv. rewrite E3. reflexivity.
+  - destruct Hi as (A & X). split; [ | exact (S1' X) ]. apply Q; [ | exact A ]. cbv beta. rewrite Ew, E5, E6. reflexivity.
+  - destruct Hi as (A & X). split; [ | exact (S1' X) ]. apply Q; [ | exact A ]. cbv beta. rewrite Ew, E6. reflexivity.
+  - destruct Hi as (A & X & (mu & Un & Cu & Su' & Ru & Qu)). split; [ | split ].
+    + apply Q; [ | exact A ]. cbv beta. rewrite Ew, E6. reflexivity.
+    + destruct X as [X | X]; [ left; exact (S1' X) | right; exact (Rq X) ].
+    + exists mu. split; [ | split; [ exact Cu | split; [ exact Su' | split ] ] ].
+      * destruct Un as (bf & fd & va & tr & m1 & vr & A1 & A2 & A3 & A4 & A5). exists bf, fd, va, tr, m1, vr.
+        exact (conj A1 (conj A2 (conj A3 (conj A4 (LidUnl.FK_trans G pool _ _ _ A5 (K eq_refl)))))).
+      * intros k R Ak. exact (sv_r9 m0 m k S (Ru k R Ak)).
+      * intros s Os. destruct (sf_sobj m0 m s F Os) as (O0 & So). rewrite So. exact (Qu s O0).
+  - destruct Hi as (A & X). split; [ exact (By A) | ]. destruct X as [X | X]; [ left; exact (S1' X) | right; exact (Rq X) ].
+  - destruct Hi as (A & B & X). split; [ exact (By A) | split; [ exact (Q _ E4 B) | ] ]. rewrite Ts. destruct X as [X | X]; [ left; exact (S1' X) | right; exact X ].
+Qed.
+
+(* ---- 6. a step that writes only blocks W ---- *)
+Definition hids : list ident := OLP._gObjectPool :: surface_load._sSurfaceNodePool :: PLA :: vids ++ part_ids.
+Lemma cam_dyn : forall m, RenderKeep.phiw lp bm m -> forall bg b o, Genv.find_symbol G camera._gCamera = Some bg -> Mem.load Mint32 m bg 0 = Some (Vptr b o) ->
+  Ple (Genv.genv_next G) b.
+Proof.
+  intros m Ph bg b o Sg L. pose proof (FfWorld.lvl_w_cam _ _ (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Ph))))))) as C.
+  destruct (proj1 (FfWorld.cam_w_pins _ _ C) bg Sg b o L) as (ga & bad & oa & Sa & La & Lc).
+  destruct (FfWorld.cam_w_cb _ _ C ga bad oa Sa La) as (cb & co & Lc2 & N & _). rewrite Lc in Lc2. injection Lc2 as <- <-. exact N.
+Qed.
+Lemma off_hs : forall (W : block -> Prop) m0 m, OW.obj_w G bm m0 -> Ple (Mem.nextblock m0) (Mem.nextblock m) ->
+  (forall ch b z, ~ W b -> Mem.load ch m b z = Mem.load ch m0 b z) ->
+  (forall id b, In id hids -> Genv.find_symbol G id = Some b -> ~ W b) -> ~ W bm ->
+  (forall id bg b o, id = camera._gCamera \/ id = surface_load._sSurfaceNodePool -> Genv.find_symbol G id = Some bg -> Mem.load Mint32 m0 bg 0 = Some (Vptr b o) -> ~ W b) ->
+  SV m0 m /\ SF m0 m /\ gplat G m = gplat G m0 /\ LidUnl.FK G pool m0 m /\ (forall ch z, gl G m ch MS z = gl G m0 ch MS z).
+Proof.
+  intros W m0 m O N K I Nb R.
+  assert (Kg : forall id b, In id hids -> Genv.find_symbol G id = Some b -> forall ch z, Mem.load ch m b z = Mem.load ch m0 b z)
+    by (intros id b Hi Sb ch z; exact (K ch b z (I id b Hi Sb))).
+  assert (Gm : forall ch z, gl G m ch MS z = gl G m0 ch MS z).
+  { intros ch z. unfold gl, MS. rewrite Hbm_sym, !CM.load_eq. exact (K ch bm z Nb). }
+  assert (Np : forall P no, OW.gcell G surface_load._sSurfaceNodePool Mint32 (Vptr P no) m0 -> ~ W P)
+    by (intros P no (bg & Sg & L); exact (R _ bg P no (or_intror eq_refl) Sg L)).
+  assert (Ip : forall id, In id part_ids -> In id hids) by (intros id H; unfold hids; right; right; right; apply in_or_app; right; exact H).
+  split; [ | split; [ | split; [ | split; [ | exact Gm ] ] ] ].
+  - constructor.
+    + intros id b Hi. apply Kg. unfold hids. right. right. right. apply in_or_app. left. exact Hi.
+    + intros ch z _. exact (Gm ch z).
+    + intros ch k d _. exact (Kg _ pool (or_introl eq_refl) Hp ch _).
+    + unfold rd_cut, gl. destruct (Genv.find_symbol G CA._gCamera) as [bg|] eqn:Sg; [ | reflexivity ].
+      rewrite !CM.load_eq, (Kg CA._gCamera bg ltac:(inl) Sg). destruct (Mem.load Mint32 m0 bg 0) as [[]|] eqn:L; try reflexivity.
+      rewrite !CM.load_eq, (K _ b _ (R _ bg b i (or_introl eq_refl) Sg L)). reflexivity.
+  - apply sc_sf; [ exact O | ]. intros ch b z [(id & Hi & Sb) | (no & Gc & _)]; [ | exact (K ch b z (Np b no Gc)) ].
+    apply (Kg id b); [ | exact Sb ]. destruct Hi as [<- | Hi]; [ inl | exact (Ip id Hi) ].
+  - unfold gplat, gl. destruct (Genv.find_symbol G platform_displacement._gMarioPlatform) as [bg|] eqn:Sg; [ | reflexivity ].
+    rewrite !CM.load_eq. exact (Kg PLA bg ltac:(inl) Sg _ 0).
+  - split; [ exact N | ]. intros ch b z [(id & Hi & Sb) | [(no & Gc & _) | (-> & _)]]; [ | exact (K ch b z (Np b no Gc)) | exact (Kg _ pool (or_introl eq_refl) Hp ch z) ].
+    apply (Kg id b); [ | exact Sb ]. destruct Hi as [<- | [<- | Hi]]; [ inl | inl | exact (Ip id Hi) ].
+Qed.
+(* a store into a global H does not read *)
+Theorem store_HH : forall i id bg ch z x m0 m, Genv.find_symbol G id = Some bg -> existsb (Pos.eqb id) (TS :: MS :: hids) = false ->
+  Mem.store ch m0 bg z x = Some m -> OW.obj_w G bm m0 -> RenderKeep.phiw lp bm m0 -> HH i m0 -> HH i m.
+Proof.
+  intros i id bg ch z x m0 m Sg Ni St O Ph H.
+  assert (Ne : forall id' b, In id' (TS :: MS :: hids) -> Genv.find_symbol G id' = Some b -> b <> bg).
+  { intros id' b Hi Sb ->. pose proof (Genv.genv_vars_inj G _ _ Sg Sb) as E. subst id'.
+    assert (X : existsb (Pos.eqb id) (TS :: MS :: hids) = true) by (apply existsb_exists; exists id; split; [ exact Hi | apply Pos.eqb_refl ]). congruence. }
+  assert (K : forall ch' b z', b <> bg -> Mem.load ch' m b z' = Mem.load ch' m0 b z')
+    by (intros ch' b z' N; apply (Mem.load_store_other _ _ _ _ _ _ St); left; exact N).
+  assert (Dy : forall b, Ple (Genv.genv_next G) b -> b <> bg).
+  { intros b N ->. pose proof (Genv.genv_symb_range G _ Sg) as Q. unfold Ple, Plt in *. lia. }
+  destruct (off_hs (fun b => b = bg) m0 m O) as (S & F & Gp & Fk & Gm).
+  - rewrite (Mem.nextblock_store _ _ _ _ _ _ St). apply Ple_refl.
+  - exact K.
+  - intros id' b Hi Sb. exact (Ne id' b (or_intror (or_intror Hi)) Sb).
+  - exact (Ne MS bm (or_intror (or_introl eq_refl)) Hbm_sym).
+  - intros id' bg' b o [-> | ->] Sg' L; apply Dy; [ exact (cam_dyn m0 Ph bg' b o Sg' L) | ].
+    destruct O as (? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ? & C). destruct (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no & so & Np & _ & (b2 & S2 & L2) & _).
+    rewrite Sg' in S2. injection S2 as <-. rewrite L in L2. injection L2 as -> ->. exact Np.
+  - destruct H as (Hc & Hi). pose proof Hc as (((_ & v & p1 & V & _) & _) & _). destruct (view_t m0 v V) as (T0 & _).
+    assert (Tq : zu (gl G m Mint32 TS 0) = Some (v_time v)).
+    { rewrite <- T0. unfold gl. destruct (Genv.find_symbol G TS) as [bt|] eqn:Sb; [ | reflexivity ]. rewrite !CM.load_eq, K; [ reflexivity | exact (Ne TS bt (or_introl eq_refl) Sb) ]. }
+    apply (hs_HH i m0 m (v_time v) O S F Gp); [ intros; apply Gm | exact Tq | | auto | exact (conj Hc Hi) ].
+    intros v1 V1. rewrite V in V1. injection V1 as <-. split; reflexivity.
+Qed.
+End HS.
