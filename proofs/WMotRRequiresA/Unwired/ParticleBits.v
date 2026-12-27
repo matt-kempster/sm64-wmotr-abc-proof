@@ -84,7 +84,7 @@ Definition funs : list (ident * function) :=
   flat_map (fun p : Clight.program => flat_map (fun d : ident * globdef Clight.fundef type => match d with (id, Gfun (Internal f)) => [(id, f)] | _ => [] end) (prog_defs p)) ObjTable.lprogs.
 Definition names (t : statement -> bool) : list ident := map fst (filter (fun x : ident * function => existsb t (subs (fn_body (snd x)))) funs).
 
-Lemma pf_census : names bad_st = [CUT._act_fall_after_star_grab; SUB._set_swimming_at_surface_particles; SUB._act_water_plunge].
+Lemma pf_census : names bad_st = [SUB._set_swimming_at_surface_particles; SUB._act_water_plunge; CUT._act_fall_after_star_grab].
 Proof. vm_compute. reflexivity. Qed.
 Lemma pf_addr : names (fun s => existsb adr_pf (st_es s)) = [].
 Proof. vm_compute. reflexivity. Qed.
@@ -113,7 +113,7 @@ Proof. split; vm_compute; reflexivity. Qed.
 (* ---- 4. the two handlers ---- *)
 Definition HB : list ident := [CUT._act_fall_after_star_grab; SUB._act_water_plunge].
 Definition uses_h (s : statement) : bool := existsb (fun e => existsb (fun f => uses f e) HB) (st_es s).
-Lemma hb_users : names uses_h = [CUT._mario_execute_cutscene_action; SUB._mario_execute_submerged_action].
+Lemma hb_users : names uses_h = [SUB._mario_execute_submerged_action; CUT._mario_execute_cutscene_action].
 Proof. vm_compute. reflexivity. Qed.
 Fixpoint leaves (s : statement) : bool :=
   match s with Sbreak | Sreturn _ => true | Ssequence a b => leaves a || leaves b | _ => false end.

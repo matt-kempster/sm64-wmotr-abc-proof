@@ -15,10 +15,10 @@
 (* ======================================================================= *)
 From Coq Require Import ZArith List Lia Bool.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory Globalenvs Ctypes Cop Clight ClightBigstep.
-From SM64.Generated Require object_list_processor area surface_load level_update.
+From SM64.Generated Require object_helpers object_list_processor area surface_load level_update.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjSelf.
-From SM64.Proofs.WMotRRequiresA Require Import LinkWalk.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld SurfObj.
+From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame ObjSpawn TabDef LinkWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import SpawnWalk SpawnHold.
 From SM64.Proofs.WMotRRequiresA.Unwired Require OtherKeep SurfMore ListRel.
 Import ListNotations.
