@@ -30,18 +30,19 @@ Hypothesis Hl : Genv.find_symbol ge OLP._gObjectListArray = Some la.
 Hypothesis Rk0 : 0 <= k0 < OW.NSLOT.
 Hypothesis Lo : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ))).
 
+Let Fz : MF.MFzg ge bm m m' := MF.mf_z _ _ _ _ F.
 Lemma in_ids : forall id, existsb (Pos.eqb id) MF.mf_ids = true -> In id MF.mf_ids.
 Proof. intros id H. apply existsb_exists in H as (x & I & E). apply Pos.eqb_eq in E. subst x. exact I. Qed.
 Lemma gk : forall id b ch z, existsb (Pos.eqb id) MF.mf_ids = true -> Genv.find_symbol ge id = Some b -> Mem.load ch m' b z = Mem.load ch m b z.
-Proof. intros id b ch z H S. exact (MF.mf_gl _ _ _ _ F id b ch z (in_ids id H) S). Qed.
+Proof. intros id b ch z H S. exact (MF.mf_gl _ _ _ _ Fz id b ch z (in_ids id H) S). Qed.
 Lemma u0 : Ptrofs.unsigned (Ptrofs.repr (k0 * OW.OSZ)) = k0 * 608.
 Proof. unfold OW.NSLOT, OW.OSZ in *. apply Ptrofs.unsigned_repr. change Ptrofs.max_unsigned with 4294967295. lia. Qed.
 Lemma apart : forall k, 0 <= k < OW.NSLOT -> k <> k0 -> MF.apart_mo (Ptrofs.repr (k0 * OW.OSZ)) k.
 Proof. intros k R N. unfold MF.apart_mo. rewrite u0. lia. Qed.
 Lemma oth : forall k d ch, 0 <= k < OW.NSLOT -> k <> k0 -> MF.offist d ch -> Mem.load ch m' pool (k * OW.OSZ + d) = Mem.load ch m pool (k * OW.OSZ + d).
-Proof. intros k d ch R N O. exact (MF.mf_all _ _ _ _ F U pool _ k d ch Lo R (apart k R N) O). Qed.
+Proof. intros k d ch R N O. exact (MF.mf_all _ _ _ _ Fz U pool _ k d ch Lo R (apart k R N) O). Qed.
 Lemma own : forall d ch, In (d, ch) FfKeepCheck.own_cells -> Mem.load ch m' pool (k0 * OW.OSZ + d) = Mem.load ch m pool (k0 * OW.OSZ + d).
-Proof. intros d ch I. pose proof (MF.mf_his _ _ _ _ F pool _ d ch Lo I) as E. unfold MF.same in E. rewrite u0 in E. exact E. Qed.
+Proof. intros d ch I. pose proof (MF.mf_his _ _ _ _ Fz pool _ d ch Lo I) as E. unfold MF.same in E. rewrite u0 in E. exact E. Qed.
 Theorem kd_oth : forall k, 0 <= k < OW.NSLOT -> k <> k0 -> LidUpd.KDg pool k (fun d => 0 <= d < 608 /\ ~ 308 <= d < 312) m m'.
 Proof.
   intros k R N ch d v W L. rewrite (oth k d ch R N); [ exact L | ]. pose proof (size_chunk_pos ch) as Sz.

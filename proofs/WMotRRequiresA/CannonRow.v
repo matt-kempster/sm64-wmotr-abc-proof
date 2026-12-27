@@ -465,7 +465,7 @@ Proof.
       | exact (CO NUMCOLL_OFF Mint16signed ltac:(mem_tac))
       | apply MarioFoot.coll4; apply CO; mem_tac
       | exact (CO 504 Mfloat32 ltac:(mem_tac))
-      | intros U k dd ch Rk Ap (I1 & I2 & I3); destruct (US0 U) as (k0 & Rk0 & Euo); unfold MarioFoot.apart_mo in Ap; unfold MarioFoot.MF_IST in I3;
+      | intros U k dd ch Rk Ap (I1 & I2 & I3); change (MarioFoot.apart_mo oo k) in Ap; destruct (US0 U) as (k0 & Rk0 & Euo); unfold MarioFoot.apart_mo in Ap; unfold MarioFoot.MF_IST in I3;
           apply OBU; unfold SZ_OBJECT; [ clear - Ap I1 I2; lia | rewrite Euo; clear - I1 I2 I3; destruct (Z.eq_dec k k0) as [-> | Nk]; lia ]
       | intros dd ch I; exact (CO dd ch (fk_own RM RO RLD dd ch I)) ] |].
   (* the region list, through E' *)
