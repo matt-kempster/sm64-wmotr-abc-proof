@@ -423,7 +423,7 @@ Proof.
     split; [ | split ].
     + apply (cst_op0 mA m1); [ refine (fr_impl _ _ _ _ _ R2); intros b q _ (E & X); split; [ exact E | unfold OPd0; lia ] | | exact CA ].
       split; [ intros X; rewrite (star_pbs S0 Es) in X; discriminate X | split; [ intros _ | ] ].
-      2:{ apply (gx_fr _ mA m1 R2); [ intros b Sb z (E & _); revert E; ne Sb Hp | exact (proj2 (proj2 (proj2 (proj2 (proj1 CA))))) ]. }
+      2:{ apply (gx_fr _ mA m1 R2); [ intros bx Sbx z (E & _); revert E; ne Sbx Hp | exact (proj2 (proj2 (proj2 (proj2 (proj1 CA))))) ]. }
       split; [ | split ].
       * apply (fr_keep _ _ _ _ _ _ _ R2 (KA 332 _ (or_introl eq_refl) La)). cbn [size_chunk]. intros i Hi (_ & X). lia.
       * exists (Int.repr (8 - n)). split; [ exact (Mem.load_store_same _ _ _ _ _ _ St) | rewrite Int.signed_repr by (change Int.min_signed with (-2147483648); change Int.max_signed with 2147483647; lia); lia ].
