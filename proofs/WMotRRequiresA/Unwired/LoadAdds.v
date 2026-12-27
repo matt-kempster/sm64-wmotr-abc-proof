@@ -28,6 +28,7 @@ Ltac lv := unfold vK at 1; evs.
 Ltac inl := unfold ldr; cbn [app In]; tauto.
 Ltac forget := match goal with |- wp _ _ _ _ ?L _ => apply (wp_weak _ _ _ _ _ _ _ (lsub_nil L)) end.
 
+Set Default Timeout 60.
 Section L.
 Variable ge : genv.
 Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
@@ -71,7 +72,7 @@ Local Notation Sl := (SurfLocm.Sl Ob oo).
 Local Notation Gr := (grew ge P no so bnp bsp bna bsa bdp lo).
 Local Notation sepP := (sep1 ge P no bdp).
 Local Notation addsP := (adds ge P no so bdp).
-Local Notation dist_run := (SurfLocm.dist_run ge Hcenv).
+Local Notation dist_run := (SurfLocm.dist_run ge Hcenv Hsq).
 Local Notation f_rot := (f_rot ge). Local Notation f_bld := (f_bld ge). Local Notation f_scl := (f_scl ge).
 Local Notation f_tov := (f_tov ge). Local Notation f_los := (f_los ge). Local Notation f_dist := (f_dist ge).
 Definition tovU (m : mem) (U : Z -> Z -> Z -> Z -> Prop) : Prop := forall mx t1 mt v1 V C,
@@ -233,10 +234,10 @@ Proof.
     repeat match goal with K : Mem.load _ m2 _ _ = _ |- _ => first [ constr_eq K LO2; fail 1 | constr_eq K LC2; fail 1 | clear K ] end.
     clear S2. forget. stp. stp. lv. lv. pcast. callee (f_tov F2) mt EV.
     assert (HUt : forall i x y z, 0 <= i < nv -> vat mt V i x y z -> U i x y z).
-    { apply (HU m2 _ mt _ V C) in EV; [ exact EV | | exact LC2 | exact VC | exact NV | exact NC | exact VV2 ].
+    { intros i x y z Hi0 VA. refine (HU m2 _ mt _ V C _ LC2 VC NV NC VV2 EV i x y z Hi0 VA).
       eapply fr_trans; [ eapply fr_impl; [ | exact Fm ] | eapply fr_impl; [ | exact Fc ] ].
-      - intros b z _ [I | I]; [ right; intros Vv; exact (Lcn b z Vv I) | left; exact I ].
-      - intros b z _ (-> & _). right. exact NC. }
+      - intros b q _ [I | I]; [ right; intros Vv; exact (Lcn b q Vv I) | left; exact I ].
+      - intros b q _ (-> & _). right. exact NC. }
     apply (transform_run ge Hcenv Ob oo Hoo SinO (f_rot F2) (f_bld F2) (f_scl F2) bco Sco coO m2 _ mt _ V C B 0 len sh nv s c) in EV as (F3 & LC3 & VT & BT);
       [ | exact Hs | exact Hnv | exact Hc | exact P20 | exact M1 | discriminate | exact P21 | exact M5 | congruence | congruence | exact BO | exact NBV | exact NBC | exact VC | exact NcoV | exact NcoC
         | exact SinL | exact DT2 | exact LC2 | exact LO2 | exact SC2 | exact XF2 | exact Sn2 | exact VV2 ].
@@ -271,9 +272,9 @@ Proof.
       stp. change (negb (Int.eq (Int.repr 0) (Int.repr 65))) with true. evs. stp. stp. lv. lv. pcast. callee (f_los F2) mu EV.
       assert (DTs : dat mt B d (2 + 3 * nt) (fun i => sh (2 + 3 * nv + i))).
       { intros i Hi. destruct (DL i Hi) as (I1 & I2). rewrite <- I2. exact (DTt _ I1). }
-      apply (surfaces_adds ge Hcenv P no so LY bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Sco Gl lo Hlo F Hsq Hsv V C B NCP NVP NBP
+      apply (surfaces_adds ge Hcenv P no so LY bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Sco Gl lo Hlo F Hsq Hsv V C B NCP NVP NBP U
                mt _ mu _ n a d nt nv (fun i => sh (2 + 3 * nv + i)) c Ob (Ptrofs.repr oo)
-               P1 Hn1 Ha1 P4 P5 Hnt Hnv Hc (xf_r _ _ _ _ XF) P9 P10 P16 (proj1 (Z.sub_move_0_r _ _) P17) P18 Lt DTs VT LC3 LOt) with (U := U) in EV as (n1 & a1 & Ha' & G1 & LC1 & A1); [ | exact (ad_sep _ _ _ _ _ _ _ _ _ _ At) | exact HUt ].
+               P1 Hn1 Ha1 P4 P5 Hnt Hnv Hc (xf_r _ _ _ _ XF) P9 P10 P16 (proj1 (Z.sub_move_0_r _ _) P17) P18 Lt DTs VT LC3 LOt) in EV as (n1 & a1 & Ha' & G1 & LC1 & A1); [ | exact (ad_sep _ _ _ _ _ _ _ _ _ _ At) | exact HUt ].
       stp. right. exists n1, a1. split; [ exact Ha' | split; [ | split; [ | split; [ | split ] ] ] ].
       + pose proof (g_n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G1) as Gn1. pose proof (g_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G1) as Ga1.
         destruct (P19 _ _ Ga1 Ha' Gn1) as (Q1 & Q2 & _).
