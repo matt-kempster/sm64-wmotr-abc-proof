@@ -23,9 +23,14 @@ Set Default Timeout 120.
 
 (* the load is there word for word (conversion on the float normals does not end) *)
 Ltac kk := match goal with K : Mem.load ?c ?m ?b ?z = Some ?v |- Mem.load ?c ?m ?b ?z = Some ?v => exact K end.
-(* a triangle whose vertices are mesh vertices of one of the nt index triples *)
-Definition TU (U : Z -> Z -> Z -> Z -> Prop) (nt : Z) (sh : Z -> Z) (t : vx) : Prop := exists k, 0 <= k < nt
+(* a triangle near c whose vertices are mesh vertices of one of the nt index triples *)
+Definition TU (c : Z -> Z) (U : Z -> Z -> Z -> Z -> Prop) (nt : Z) (sh : Z -> Z) (t : vx) : Prop := nears c t /\ exists k, 0 <= k < nt
   /\ U (sh (2 + 3 * k)) (tx1 t) (ty1 t) (tz1 t) /\ U (sh (2 + (3 * k + 1))) (tx2 t) (ty2 t) (tz2 t) /\ U (sh (2 + (3 * k + 2))) (tx3 t) (ty3 t) (tz3 t).
+Lemma nears_s16 : forall c t, (forall j, 0 <= j < 3 -> -20000 <= c j <= 20000) -> 1 <= c 3 <= 2 -> nears c t ->
+  (s16 (tx1 t) /\ s16 (ty1 t) /\ s16 (tz1 t)) /\ (s16 (tx2 t) /\ s16 (ty2 t) /\ s16 (tz2 t)) /\ (s16 (tx3 t) /\ s16 (ty3 t) /\ s16 (tz3 t)).
+Proof.
+  intros c t Hc Hr N. pose proof (Hc 0 ltac:(lia)). pose proof (Hc 1 ltac:(lia)). pose proof (Hc 2 ltac:(lia)). unfold nears, near, s16 in *. lia.
+Qed.
 Lemma vat_back : forall F m m' V i x y z, fr F m m' -> Mem.valid_block m V -> (forall q, ~ F V q) -> vat m' V i x y z -> vat m V i x y z.
 Proof.
   intros F m m' V i x y z H Vv N (A & B & C). unfold vat.
@@ -180,7 +185,7 @@ Local Notation force_run := (SurfObj.force_run ge Hcenv).
 Local Notation ad_sep := (SurfPut.ad_sep ge P no so bdp).
 Local Notation KO := (SurfObj.KO V C).
 Variable U : Z -> Z -> Z -> Z -> Prop.
-Notation TU := (TU U).
+Notation TU c := (TU c U).
 Definition KF (nt k : Z) : lenv := (SL._flags, Vint (Int.repr 1)) :: KO nt k.
 
 Theorem surfaces_adds : forall m t m' vr n a d nt nv sh c Ob oo, 0 <= n -> lo <= n -> 0 <= a -> a + nt <= OW.SP_CAP -> n + 4 * nt <= OW.NP_CAP ->
@@ -189,9 +194,9 @@ Theorem surfaces_adds : forall m t m' vr n a d nt nv sh c Ob oo, 0 <= n -> lo <=
   lst m n a -> dat m B d (2 + 3 * nt) sh -> verts m V nv c (224 * c 3) -> Mem.load Mint32 m C 0 = Some (Vptr B (Ptrofs.repr d)) ->
   Mem.load Mint32 m bco 0 = Some (Vptr Ob oo) ->
   eval_funcall function_entry2 ge m (Internal SL.f_load_object_surfaces) [Vptr C (Ptrofs.repr 0); Vptr V (Ptrofs.repr 0)] t m' vr ->
-  sepP m -> (forall i x y z, 0 <= i < nv -> vat m V i x y z -> U i x y z) ->
+  sepP m -> (forall i x y z, 0 <= i < nv -> s16 x -> s16 y -> s16 z -> vat m V i x y z -> U i x y z) ->
   exists n' a', a' <= a + nt /\ grew Xc m m' n n' a a' (Vptr Ob oo) c /\ Mem.load Mint32 m' C 0 = Some (Vptr B (Ptrofs.repr (d + 4 + 6 * nt)))
-    /\ addsP (TU nt sh) m m' a a'.
+    /\ addsP (TU c nt sh) m m' a a'.
 Proof.
   intros m t m' vr n a d nt nv sh c Ob oo H1 H2 H3 H4 H5 H6 Hnv Hc Hr Hd1 Hd2 Sh0 Sh1 Shi L DT VT LC LO H SP HU. unfold OW.SP_CAP, OW.NP_CAP in *.
   destruct (DT 0 ltac:(lia)) as (L0 & _). destruct (DT 1 ltac:(lia)) as (L1 & _). rewrite Sh0 in L0. rewrite Sh1 in L1.
@@ -221,14 +226,14 @@ Proof.
       intros i Hi; (split; [ reflexivity | cbn [size_chunk] in Hi; lia ]). }
   assert (G0 : grew Xc m m0 n n a a obj c).
   { exact (grew_quiet Xc m m0 n a obj c H2 Xc_apart L' FX0). }
-  assert (A0 : addsP (TU nt sh) m m0 a a) by exact (quiet_adds _ Xc m m0 n a Xc_apart L' FX0 SP).
+  assert (A0 : addsP (TU c nt sh) m m0 a a) by exact (quiet_adds _ Xc m m0 n a Xc_apart L' FX0 SP).
     assert (Far : forall D mk n1 a1, far D -> D <> C -> grew Xc m mk n n1 a a1 obj c -> forall z, ~ (Fld n n1 a a1 D z \/ Xc D z)).
   { intros D mk n1 a1 FD NC _ z [I | (E & _)]; [ exact (far_Fld _ _ _ _ _ _ FD I) | exact (NC E) ]. }
   assert (LOm : Mem.load Mint32 m bco 0 = Some obj) by exact (LO0 tt).
   repeat match goal with K : Mem.load _ m0 bco _ = _ |- _ => clear K | K : Mem.load _ m0 B _ = _ |- _ => clear K | S : Mem.store _ _ _ _ _ = Some _ |- _ => clear S end.
   stp. stp.
   apply wp_loop with (I := fun L mk => exists k n1 a1, 0 <= k <= nt /\ a1 <= a + k /\ grew Xc m mk n n1 a a1 obj c
-     /\ Mem.load Mint32 mk C 0 = Some (Vptr B (Ptrofs.repr (d + 4 + 6 * k))) /\ addsP (TU nt sh) m mk a a1 /\ lsub (KF nt k) L).
+     /\ Mem.load Mint32 mk C 0 = Some (Vptr B (Ptrofs.repr (d + 4 + 6 * k))) /\ addsP (TU c nt sh) m mk a a1 /\ lsub (KF nt k) L).
   { exists 0, n, a. split; [ lia | split; [ lia | split; [ exact G0 | split; [ replace (d + 4 + 6 * 0) with (d + 4) by lia; exact LC0 | split; [ exact A0 | unfold KF, KO; cbn [app]; known ] ] ] ] ]. }
   clear LC0 G0 A0. intros Lx mk (k & n1 & a1 & Hk & Ha1 & G & LCk & AD & Sb). apply (wp_weak _ _ _ _ _ _ _ Sb). clear Sb Lx. unfold KF, KO; cbn [app].
   stp. stp. rewrite lt_repr by lia. destruct (Z.ltb_spec k nt) as [Ek | Ek]; cbn [negb]; stp.
@@ -246,8 +251,8 @@ Proof.
     replace (d + 4 + 6 * k + 2) with (d + 2 * (2 + (3 * k + 1))) by lia. replace (d + 4 + 6 * k + 4) with (d + 2 * (2 + (3 * k + 2))) by lia.
     replace (d + 4 + 6 * k) with (d + 2 * (2 + 3 * k)) by lia.
     split; [ | split ]; apply DTk; lia. }
-  assert (HUk : forall i x y z, 0 <= i < nv -> vat mk V i x y z -> U i x y z).
-  { intros i x y z Hi0 VA. apply (HU i x y z Hi0). refine (vat_back _ _ _ _ _ _ _ _ (g_fr _ _ _ _ _ _ _ _ _ G) _ _ VA).
+  assert (HUk : forall i x y z, 0 <= i < nv -> s16 x -> s16 y -> s16 z -> vat mk V i x y z -> U i x y z).
+  { intros i x y z Hi0 Sx Sy Sz VA. apply (HU i x y z Hi0 Sx Sy Sz). refine (vat_back _ _ _ _ _ _ _ _ (g_fr _ _ _ _ _ _ _ _ _ G) _ _ VA).
     - destruct (VT' i 0 Hi0 ltac:(lia)) as (? & Q & _). exact (load_valid _ _ _ _ _ Q).
     - intros q. exact (Far V mk n1 a1 far_V (proj1 (proj2 NVP)) G q). }
   destruct T1 as (k1 & k2 & k3 & Ek3 & K1 & K2 & K3 & T1 & T2 & T3).
@@ -257,14 +262,16 @@ Proof.
     [ | unfold OW.SP_CAP; lia | exact Hnv | exact Hc | exact Hr | lia | lia | exact K1 | exact K2 | exact K3 | exact LCk | exact T1 | exact T2 | exact T3 | exact VTk
       | exact (l_sp _ _ _ Ls) | exact (l_sa _ _ _ Ls) ].
   stp.
-  apply wp_mid with (R := fun o L mq => o = Out_normal /\ (exists n2 a2, a2 <= a1 + 1 /\ grew none mk mq n1 n2 a1 a2 obj c /\ addsP (TU nt sh) mk mq a1 a2) /\ lsub (KF nt k) L).
+  apply wp_mid with (R := fun o L mq => o = Out_normal /\ (exists n2 a2, a2 <= a1 + 1 /\ grew none mk mq n1 n2 a1 a2 obj c /\ addsP (TU c nt sh) mk mq a1 a2) /\ lsub (KF nt k) L).
   { pose proof (ad_sep _ _ _ _ _ AD) as SPk. destruct EV as [(-> & ->) | (-> & Lsa2 & Ch & SV)].
     - stp. change (negb (Int.eq (Int.repr 0) (Int.repr 0))) with false. cbn [negb]. stp.
       split; [ reflexivity | split; [ exists n1, a1; split; [ lia | split; [ exact (grew_refl _ _ _ _ _ _ Ls) | exact (quiet_adds _ none mk mk n1 a1 none_apart Ls (fr_refl _ _) SPk) ] ] | unfold KF, KO; cbn [app]; known ] ].
     - destruct EF as [(EF & _) | (_ & _ & tr & V1 & V2 & V3 & Nt & TR)]; [ discriminate EF | ].
-      assert (HT : TU nt sh tr) by (exists k; destruct Ek3 as (<- & <- & <-); split; [ lia | split; [ exact (HUk _ _ _ _ K1 V1) | split; [ exact (HUk _ _ _ _ K2 V2) | exact (HUk _ _ _ _ K3 V3) ] ] ]).
+      assert (HT : TU c nt sh tr).
+      { split; [ exact Nt | ]. exists k. destruct Ek3 as (<- & <- & <-). destruct (nears_s16 c tr Hc Hr Nt) as ((S1' & S2' & S3') & (S4' & S5' & S6') & (S7' & S8' & S9')).
+        split; [ lia | split; [ exact (HUk _ _ _ _ K1 S1' S2' S3' V1) | split; [ exact (HUk _ _ _ _ K2 S4' S5' S6' V2) | exact (HUk _ _ _ _ K3 S7' S8' S9' V3) ] ] ]. }
       clear V1 V2 V3 HUk Ek3. pose proof (t_fl _ _ _ _ _ _ TR) as Lfl.
-      destruct TR as [R1' R2' R3' R4' R5' R6' R7' R8' R9' R10' R11' R12' R13' (l & h & L6 & L8 & Rlh) _]. unfold wd in *.
+      destruct TR as [R1' R2' R3' R4' R5' R6' R7' R8' R9' R10' R11' R12' R13' (l & h & L6 & L8 & Rlh) _ (oof & L40)]. unfold wd in *.
       pose proof (lay no so LY) as Hl. unfold obj in *. assert (F5 : fr (fun b z => rng bsa 0 4 b z \/ rng P (S0 + 48 * a1) 48 b z \/ none b z) mk m2).
       { eapply fr_chain; [ exact Ch | ]. intros ? ? ? ? i [(-> & -> & -> & _) | (-> & I1 & I2)] Hi; [ left | right; left ]; (split; [ reflexivity | cbn [size_chunk] in Hi; lia ]). }
       assert (LO2 : Mem.load Mint32 m2 bco 0 = Some (Vptr Ob oo)).
@@ -281,12 +288,12 @@ Proof.
       assert (F6 : fr (fun b z => rng bsa 0 4 b z \/ rng P (Ptrofs.unsigned so + 48 * a1) 48 b z \/ none b z) mk mq).
       { eapply fr_trans; [ exact F5 | ]. repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end.
         frs; right; left; (split; [ reflexivity | lia ]). }
-      assert (AA : addsP (TU nt sh) mk m3 a1 (a1 + 1)).
-      { eapply (surf_add none mk mq m3 _ _ n1 a1 c tr (TU nt sh) none_apart ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) (Hc 0 ltac:(lia)) (Hc 2 ltac:(lia)) Hr Ls F6 SPk HT Nt);
+      assert (AA : addsP (TU c nt sh) mk m3 a1 (a1 + 1)).
+      { eapply (surf_add none mk mq m3 _ _ n1 a1 c tr (TU c nt sh) none_apart ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) (Hc 0 ltac:(lia)) (Hc 2 ltac:(lia)) Hr Ls F6 SPk HT Nt);
           [ | exact EV2 ].
-        constructor; unfold wd; unfold fl8; cbv iota; try kk; [ exact R13' | ].
+        constructor; unfold wd; unfold fl8; cbv iota; try kk; [ exact R13' | | exists oof; kk ].
         exists l, h. split; [ kk | split; [ kk | exact Rlh ] ]. }
-      repeat match goal with K : Mem.load _ _ _ _ = Some ?v |- _ => lazymatch v with context [tr] => clear K | context [l] => clear K | context [h] => clear K end end.
+      repeat match goal with K : Mem.load _ _ _ _ = Some ?v |- _ => lazymatch v with context [tr] => clear K | context [l] => clear K | context [h] => clear K | context [oof] => clear K end end.
       clear R13' Rlh HT Nt.
       assert (G2 : exists n2, grew none mk m3 n1 n2 a1 (a1 + 1) (Vptr Ob oo) c).
       { eapply (surf_step none mk mq m3 _ _ n1 a1 c (Vptr Ob oo) none_apart ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) (Hc 0 ltac:(lia)) (Hc 2 ltac:(lia)) Hr Ls F6);
@@ -309,9 +316,9 @@ Proof.
     + apply (grew_quiet Xc mq me n2 a2 obj c); [ lia | exact Xc_apart | exact (g_st _ _ _ _ _ _ _ _ _ G2) | exact F7 ].
   - replace (d + 4 + 6 * (k + 1)) with (d + 4 + 6 * k + 2 * 3) by lia. assumption.
   - assert (Gq : grew Xc mq me n2 n2 a2 a2 obj c) by (apply (grew_quiet Xc mq me n2 a2 obj c); [ lia | exact Xc_apart | exact (g_st _ _ _ _ _ _ _ _ _ G2) | exact F7 ]).
-    pose proof (quiet_adds (TU nt sh) Xc mq me n2 a2 Xc_apart (g_st _ _ _ _ _ _ _ _ _ G2) F7 (ad_sep _ _ _ _ _ AQ)) as AE.
-    refine (trans_adds (TU nt sh) Xc m mq me n2 n2 a a2 a2 obj c Xc_apart _ _ _ _ _ (g_st _ _ _ _ _ _ _ _ _ G2) Gq _ AE); try lia.
-    refine (trans_adds (TU nt sh) none m mk mq n1 n2 a a1 a2 obj c none_apart _ _ _ _ _ Ls G2 AD AQ); lia.
+    pose proof (quiet_adds (TU c nt sh) Xc mq me n2 a2 Xc_apart (g_st _ _ _ _ _ _ _ _ _ G2) F7 (ad_sep _ _ _ _ _ AQ)) as AE.
+    refine (trans_adds (TU c nt sh) Xc m mq me n2 n2 a a2 a2 obj c Xc_apart _ _ _ _ _ (g_st _ _ _ _ _ _ _ _ _ G2) Gq _ AE); try lia.
+    refine (trans_adds (TU c nt sh) none m mk mq n1 n2 a a1 a2 obj c none_apart _ _ _ _ _ Ls G2 AD AQ); lia.
   - unfold KF, KO; cbn [app]; known.
 Qed.
 End O.
