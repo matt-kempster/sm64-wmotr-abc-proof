@@ -19,17 +19,25 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require object_list_processor area level_update mario camera surface_load debug platform_displacement.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates FpuFloor.
 From SM64.Proofs.Generic Require ClosedFrame.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderAnim RenderKeep ClearKeep DebugKeep CollWalk PlatformKeep PlatformWalk PlatformEff.
+From SM64.Proofs.WMotRRequiresA Require WMotRWorld ObjWorld ObjPhase ObjLoop RenderAnim RenderKeep ClearKeep DebugKeep CollWalk PlatformKeep PlatformWalk PlatformEff.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody.
 From SM64.Proofs.WMotRRequiresA.Unwired Require HoldMore BuddyEnv BuddyPlace ObjLists EnvUnl EnvStage NonTerWalk SavePin HoldClear HoldSteps HoldUnl LidUnl LidPlace.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module NW := NonTerWalk.
+Module HM := HoldMore.
+Module BP := BuddyPlace.
+Module BE := BuddyEnv.
 Local Opaque CM.load.
 Set Default Timeout 120.
 
-(* the unload's cells, on numerals *)
-Ltac sdk := unfold HoldUnl.sd; first [ left; split; vm_compute; discriminate | right; split; vm_compute; discriminate ].
+(* the unload's cells, on numerals.  By a boolean: a failing `discriminate'
+   tries every hypothesis, and ran for minutes on the unload's *)
+Definition sdb (d n : Z) : bool := (16 <=? d) && (d + n <=? 96) || (104 <=? d) && (d + n <=? 608).
+Lemma sdb_ok : forall d n, sdb d n = true -> HoldUnl.sd d n.
+Proof. intros d n H. unfold sdb in H. unfold HoldUnl.sd. apply orb_true_iff in H as [H | H]; apply andb_prop in H as (A & B); apply Z.leb_le in A, B; [ left | right ]; split; assumption. Qed.
+Ltac sdk := apply sdb_ok; vm_compute; reflexivity.
+Ltac lek := apply Z.leb_le; vm_compute; reflexivity.
 Section EX.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -177,7 +185,7 @@ Theorem ex_stores : forall b n, fblk b -> In n HF.small ->
   OP.srel G (OP.uo_env b) (fun m => (AA (HF.fro n) m /\ OP.nrv G b m) /\ X5 (HF.fro n) m) EX (nth n HF.cps Sskip).
 Proof.
   intros b n Fb I le m t le' m' out ((HA0 & Hn0) & (Hh & H)) X.
-  pose proof (h_stores lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 pool la Hp Hl b n Fb I _ _ _ _ _ _ (conj (conj HA0 Hn0) Hh) X) as Hh'.
+  pose proof (h_stores lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym pool la Hp Hl b n Fb I _ _ _ _ _ _ (conj (conj HA0 Hn0) Hh) X) as Hh'.
   pose proof (aa_off lp bm bc oc0 SafeB _ _ HA0) as HA. destruct Hn0 as (_ & Hn).
   pose proof (proj1 (forallb_forall _ _) small_gl3 n I) as K. cbv beta in K. apply orb_true_iff in K as [K | K].
   - apply Nat.eqb_eq in K. subst n. rewrite c1_eq in X. exact (ex_tset _ _ b _ _ _ _ _ _ _ _ HA H X Hh').
@@ -219,7 +227,7 @@ Qed.
 Theorem ex_clear : step5 Sb OLP._clear_dynamic_surfaces.
 Proof.
   intros bf fd m vargs t m' vr Sf Ff (HA & (Hh & H)) Ev.
-  destruct (HoldClear.h_clear2 lp H12 bm Hbm_sym bc oc0 SafeB pool la Hp Hl bf fd m vargs t m' vr Sf Ff (conj HA Hh) Ev) as (_ & [-> | (S & F & K)]); [ exact H | ].
+  destruct (HoldClear.h_clear2 lp H12 bm Hbm_sym bc oc0 SafeB Hoc0 pool la Hp Hl bf fd m vargs t m' vr Sf Ff (conj HA Hh) Ev) as (_ & [-> | (S & F & K)]); [ exact H | ].
   pose proof (pj_ow lp bm bc oc0 SafeB _ m HA) as O. refine (NW.k_ex lp bm SafeB pool la Hp Hl m m' O S F _ _ H).
   - intros id b ch z I Sb. apply (K id b); [ | exact Sb ].
     assert (Q : forallb (fun j => negb (existsb (Pos.eqb j) HoldClear.clr3)) NW.kids = true) by (vm_compute; reflexivity).
@@ -286,7 +294,7 @@ Proof.
       pose proof (proj1 (forallb_forall _ _) Q id I) as N. cbv beta in N. apply andb_prop in N as (N1 & N2). apply negb_true_iff in N1, N2. exact (Kg id b Sb N1 N2 ch z).
     + intros k _ x L. exists x. split; [ rewrite (Kg OLP._gObjectPool pool Hp eq_refl eq_refl); exact L | reflexivity ].
     + intros v1 V1. rewrite V in V1. injection V1 as <-. destruct (hh_v Sn0 m' Hh') as (w & Vw). destruct (view_t lp pool la Hp Hl m' w Vw) as (_ & Xw & Zw).
-      assert (Tw : zu (gl G m' Mint32 TS 0) = Some (v_time v)) by (rewrite (HoldSteps.kc_gl lp pool m m' TS K ltac:(inl)); exact (proj1 (view_t lp pool la Hp Hl m v V))).
+      assert (Tw : zu (gl G m' Mint32 TS 0) = Some (v_time v)) by (rewrite (HoldSteps.kc_gl lp bm pool m m' TS K ltac:(inl)); exact (proj1 (view_t lp pool la Hp Hl m v V))).
       pose proof (sv_view lp bm SafeB pool la Hp Hl m m' v _ _ _ O Sv V Tw Xw Zw) as Vm. rewrite Vw in Vm. injection Vm as Ew. exists w. split; [ exact Vw | ].
       assert (Hw : holdv w = true) by (pose proof (proj1 Hh') as (((_ & v2 & p2 & V2 & _ & Hv & _) & _) & _); rewrite Vw in V2; injection V2 as <-; exact Hv).
       split; [ rewrite Ew; reflexivity | split; [ rewrite Ew; reflexivity | split; [ rewrite Ew; reflexivity | ] ] ].
@@ -308,7 +316,7 @@ Proof.
 Qed.
 Lemma u_rr : forall i id l, (i < OW.NLIST)%nat -> (exists j, (j < 10)%nat /\ nth j OW.upd_order 0 = Z.of_nat i) -> ring_runs G m0 pool la i id = Some l ->
   ring_runs G m pool la i id = Some (filter act l) /\ forall k, In k (filter act l) -> HoldUnl.KS pool m0 m k.
-Proof. exact (@HoldUnl.rr_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la m0 rs0 R0 m rs HI). Qed.
+Proof. exact (@HoldUnl.rr_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la Hp Hl m0 rs0 R0 m rs HI). Qed.
 Lemma u_gl : forall ch id b z, In id LidUnl.fk_ids -> Genv.find_symbol G id = Some b -> Mem.load ch m b z = Mem.load ch m0 b z.
 Proof. intros ch id b z I Sb. apply (proj2 (proj1 (proj2 HI))). left. exists id. exact (conj I Sb). Qed.
 Lemma u_slot : forall ch k d, 0 <= k < OW.NSLOT -> 136 <= d -> d + size_chunk ch <= 608 -> Mem.load ch m pool (k * OW.OSZ + d) = Mem.load ch m0 pool (k * OW.OSZ + d).
@@ -322,10 +330,10 @@ Proof.
   destruct (u_rr 4%nat BUDS bk ltac:(unfold OW.NLIST; lia) HoldUnl.d4 Rb) as (Rb' & Kb).
   assert (Nl : v_lids (HF.drop v t0 bs0) <> [] -> v_lids v <> []) by (intros N E; apply N; cbn [HF.drop v_lids]; rewrite E; reflexivity).
   exists (HF.drop v t0 bs0), pool, la, (filter act bk). split; [ exact V' | split; [ exact Hp | split; [ exact Hl | split; [ exact Rb' | split; [ | split; [ | split ] ] ] ] ] ].
-  - intros k I. pose proof (Kb k I) as S. apply filter_In in I as (I & _). destruct (Bt k I) as (t & Lt & D). exists t.
-    split; [ rewrite (S Mint32 304) by (unfold HoldUnl.sd; cbn [size_chunk]; lia); exact Lt | ].
+  - intros k I. assert (S : forall ch d, HoldUnl.sd d (size_chunk ch) -> Mem.load ch m pool (k * OW.OSZ + d) = Mem.load ch m0 pool (k * OW.OSZ + d)) by exact (Kb k I). apply filter_In in I as (I & _). destruct (Bt k I) as (t & Lt & D). exists t.
+    split; [ rewrite (S Mint32 WMotRWorld.O_INTERACT_TYPE ltac:(sdk)); exact Lt | ].
     destruct D as [D | (Dt & s & Ls & D)]; [ left; exact D | right; split; [ exact Dt | exists s; split; [ | exact D ] ] ].
-    rewrite (S Mint32 400) by (unfold HoldUnl.sd; cbn [size_chunk]; lia). exact Ls.
+    rewrite (S Mint32 HM.O_SUBT ltac:(sdk)). exact Ls.
   - assert (Off : forall c at_, c = HM.C_STRIP \/ c = HM.C_ENTRY -> HM.off_at G m0 c at_ -> HM.off_at G m c at_).
     { intros c at_ Hc H hd s x y z q W Ol A1 A2 A3 A4. pose proof (NW.wcell_part lp m c hd s Hc W Ol) as Op. destruct (NW.k_wall lp m0 m F c hd s W Ol Op) as (W0 & O0).
       exact (NW.k_miss lp m0 m F s x y z q Op (H hd s x y z q W0 O0 A1 A2 A3 A4)). }
@@ -339,16 +347,16 @@ Proof.
     pose proof (ObjLoop.ring_k _ _ _ _ 0%nat _ (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) ltac:(unfold OW.NLIST; lia) I1) as Hk.
     exists gmo, pool, (Ptrofs.repr (km * OW.OSZ)), r, h. split; [ exact E5 | split; [ rewrite (u_gl Mint32 OLP._gMarioObject gmo 0 ltac:(inl) E5); exact Lm | ] ].
     rewrite Ptrofs.unsigned_repr in * by (rewrite ObjLoop.maxu; unfold OW.OSZ, OW.NSLOT in *; lia).
-    split; [ rewrite u_slot; [ exact Lr | exact Hk | vm_compute; discriminate | vm_compute; discriminate ] | split; [ exact Br | split; [ | exact Bh ] ] ].
-    rewrite u_slot; [ exact Lh | exact Hk | vm_compute; discriminate | vm_compute; discriminate ].
+    split; [ rewrite u_slot; [ exact Lr | exact Hk | lek | lek ] | split; [ exact Br | split; [ | exact Bh ] ] ].
+    rewrite u_slot; [ exact Lh | exact Hk | lek | lek ].
 Qed.
 Lemma u_place : BP.bplace G m0 -> BP.bplace G m.
 Proof.
   intros (p1 & l1 & lk & bk & Sp1 & Sl1 & R9 & R4 & A & B). rewrite Hp in Sp1. injection Sp1 as <-. rewrite Hl in Sl1. injection Sl1 as <-.
   destruct (u_rr 9%nat _ lk ltac:(unfold OW.NLIST; lia) HoldUnl.d9 R9) as (R9' & K9). destruct (u_rr 4%nat _ bk ltac:(unfold OW.NLIST; lia) HoldUnl.d4 R4) as (R4' & K4).
   exists pool, la, (filter act lk), (filter act bk). split; [ exact Hp | split; [ exact Hl | split; [ exact R9' | split; [ exact R4' | split ] ] ] ].
-  - intros k I. pose proof (K9 k I) as S. apply filter_In in I as (I & _). destruct (A k I) as (b & Sb & L). exists b. split; [ exact Sb | rewrite S; [ exact L | sdk ] ].
-  - intros k I. pose proof (K4 k I) as S. apply filter_In in I as (I & _).
+  - intros k I. assert (S : forall ch d, HoldUnl.sd d (size_chunk ch) -> Mem.load ch m pool (k * OW.OSZ + d) = Mem.load ch m0 pool (k * OW.OSZ + d)) by exact (K9 k I). apply filter_In in I as (I & _). destruct (A k I) as (b & Sb & L). exists b. split; [ exact Sb | rewrite S; [ exact L | sdk ] ].
+  - intros k I. assert (S : forall ch d, HoldUnl.sd d (size_chunk ch) -> Mem.load ch m pool (k * OW.OSZ + d) = Mem.load ch m0 pool (k * OW.OSZ + d)) by exact (K4 k I). apply filter_In in I as (I & _).
     assert (Kf : forall d f, HoldUnl.sd d 4 -> BP.ldfl m0 pool (k * OW.OSZ + d) f -> BP.ldfl m pool (k * OW.OSZ + d) f) by (intros d f D1 H; unfold BP.ldfl; rewrite (S Mfloat32 d D1); exact H).
     assert (Ks : LidPlace.bstill m0 pool (k * OW.OSZ) -> LidPlace.bstill m pool (k * OW.OSZ)) by (intros (f & L & Z); exists f; split; [ rewrite S by sdk; exact L | exact Z ]).
     destruct (B k I) as (b & w & L & D). exists b, w. split; [ rewrite S; [ exact L | sdk ] | ].
@@ -371,7 +379,7 @@ Proof.
     rewrite (Dr 0%nat I0), E0 in I1 |- *. cbn [filter] in I1 |- *. destruct (act k0); [ reflexivity | destruct I1 ].
   - intros L k HL Hk. pose proof Hk as Hk0. rewrite (Dr L HL) in Hk0. apply filter_In in Hk0 as (Hk0 & _). destruct (W L k HL Hk0) as (id & b & o & A & B & C & D). exists id, b, o.
     assert (Ln : (L < OW.NLIST)%nat) by (unfold ObjLists.nt_rings in HL; cbn [In] in HL; unfold OW.NLIST; lia).
-    rewrite (u_slot Mint32 k OW.O_CMD (ObjLoop.ring_k _ _ _ _ _ _ R0 Ln Hk0)) by (vm_compute; discriminate). exact (conj A (conj B (conj C D))).
+    rewrite (u_slot Mint32 k OW.O_CMD (ObjLoop.ring_k _ _ _ _ _ _ R0 Ln Hk0)) by lek. exact (conj A (conj B (conj C D))).
 Qed.
 End UNLOAD.
 Theorem ex_unload : step5 Sn1 OLP._unload_deactivated_objects.
