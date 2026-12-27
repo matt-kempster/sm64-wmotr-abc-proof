@@ -27,7 +27,7 @@ From PSS.Proofs Require Import RightArch.
 From PSS.Proofs Require Import RightWindow.
 From PSS.Proofs Require Import LipOpt.
 From PSS.Proofs Require Import Return1502.
-From PSS.Proofs Require Import Landing1494 SkipPin SkipCorrection SkipGround SkipDistance Lift1021 Drift SkipFlight.
+From PSS.Proofs Require Import Landing1494 SkipPin SkipCorrection SkipGround SkipDistance Lift1021 Drift SkipFlight ArchExit.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -198,6 +198,7 @@ Theorem pss_speed_boundary :
   Lift1021.boundary /\
   Drift.boundary /\
   SkipFlight.boundary /\
+  ArchExit.boundary /\
   Return1502.boundary /\
   LipOpt.boundary /\
   RightWindow.boundary /\
@@ -263,6 +264,7 @@ Proof.
   split; [exact lift_1021_checked|].
   split; [exact drift_checked|].
   split; [exact skip_flight_checked|].
+  split; [exact arch_exit_checked|].
   split; [exact return_1502_checked|].
   split; [exact departure_1040_checked|].
   split; [exact right_window_checked|].

@@ -110,4 +110,7 @@ proofs/Height1021.v
 proofs/Lift1021.v
 proofs/Drift.v
 proofs/SkipFlight.v
+proofs/ArchBins.v
+proofs/ArchBudget.v
+proofs/ArchExit.v
 proofs/MainTheorem.v

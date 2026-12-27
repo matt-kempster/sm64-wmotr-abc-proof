@@ -23,6 +23,28 @@ The update counts on the right come from the [calculator](skip_flight.py). If yo
 
 **Scope.** The speed calculation uses the ordinary high positive branch from 36 through 512. The path model also admits any slower output of magnitude at most 40, with at most 10 sideways. It grants any fraction of each step from zero to one. The vertical model grants a start from rest, normal gravity to −75, up to 80 units at each ending query, and the stated optional rebound. These are local source checks and conditional mathematical results. They do not establish execution from the level entrance. A larger correction, extra upward velocity, a restart on the ground or a different action calls for another calculation.
 
+## How long would the fast arch flight have to keep turning?
+
+The left-post charge is fast. On the [recorded B release](../instrumentation/fast-reset/rory-arch.md), Mario leaves at +273.629425, facing −24602. His X is 1429.005 and Z is −1694.741. That leaves him **266 units worse off** than the generous starting line X + Z = 0 used below.
+
+The trouble is the first part of the turn. Mario spends speed going west before he can start gaining Z. In the first 30 updates, every allowed heading has a negative sum of its X and Z components. Even if his forward speed falls as quickly as the ordinary air update allows, he travels too far west. Ordinary freefall keeps the facing that Mario had at the switch. Side drift alone cannot bring him back in time.
+
+Give Mario a target extending west to X −6800 and starting at Z 5400. At that target X + Z must be at least −1400. The last column gives the minimum correction beyond the sum of the full intended movement vectors. It can include wall pushes, movement lost to partial updates, rounding and other position corrections. If a wall changes the heading it can instead take the whole flight outside the model.
+
+| Initial speed range | Last update allowed to turn | Required correction to X + Z |
+| --- | ---: | ---: |
+| 160–274 | 30 | ≥1,013.23250 |
+| 180–274 | 31 | ≥1,424.75620 |
+| 200–274 | 32 | ≥1,138.74100 |
+| 230–274 | 33 | ≥1,138.17508 |
+| 260–274 | 34 | ≥1,156.87948 |
+
+These are separate tests. The initial speed range changes on each row. With at most 500 help in each axis, none of these flights can make the approach. The 35-update row for speeds 260–274 needs about 396 in the [same calculator](arch_budget.py). That weaker bound leaves the case undecided. It does not identify a successful switch.
+
+[ArchBins](../proofs/ArchBins.v) checks the directions in the generated JP and US tables. [ArchBudget](../proofs/ArchBudget.v) sums the largest possible change at each update. [ArchExit](../proofs/ArchExit.v) connects these to the two local binary32 air updates and derives the correction requirement. It allows up to 513 yaw units per steering update, speed losses up to 2.86 or gains up to 0.16 and even credits the largest possible freefall drift throughout. It uses the release yaw interval −25080 through −24069, X + Z ≤ 0, Z ≤ −1200, Y ≤ −1820, the ordinary high positive branch throughout, no facing change after the stated cutoff and the one-rebound height allowance. The proof limits positive Z correction to 500 and proves the required sum of corrections. It does not bound what a particular wall actually supplies. All contact residuals must be counted, particularly any unused movement on the bounce. A new landing and another ground launch are separate routes.
+
+Run `python -B docs/arch_budget.py` to reproduce the table. When controller testing resumes, check the timing and residuals first on the 1394, 1395 and 1585 flights. Count steering updates after release, record any change of facing from a collision and split the unused quarters from the wall pushes.
+
 ## Tests to keep for later
 
 * Check the action, timer, vertical speed and whether the rebound has been spent before comparing a new release to a row. Preserve the exact sequence of controller inputs. Keep inherited A, releasing inherited A and A up throughout separate.
