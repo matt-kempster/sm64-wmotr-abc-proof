@@ -91,9 +91,9 @@ Hypothesis FW : fworld lp bm m.
 Hypothesis F : ffw_facts G bm m d.
 Hypothesis La : Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 6450)).
 Variable km : Z.
-Hypothesis Rk : 0 <= km < HK.OW.NSLOT.
+Hypothesis Rk : 0 <= km < LidHold.OW.NSLOT.
 Hypothesis Gm : LidHold.gl G m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF.
-Hypothesis Mo : forall pool mo, HK.mslot G m pool mo -> mo = Ptrofs.repr (km * HK.OW.OSZ).
+Hypothesis Mo : forall pool mo, HK.mslot G m pool mo -> mo = Ptrofs.repr (km * LidHold.OW.OSZ).
 Let Hf : ffw G bm m := proj1 (proj2 (proj2 (proj2 (proj2 FW)))).
 Let HA : AnimWorld.anim_w G bm m := proj1 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 FW)))))).
 Let HL : lvl_w G m := proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 FW)))))).
@@ -108,7 +108,7 @@ Proof. intros id id' b b' S S' N ->. rewrite (Genv.genv_vars_inj _ _ _ S S'), Po
 Lemma oo_eq : u (fw_oo d) = km * 608.
 Proof.
   pose proof (Mo (fw_bo d) (fw_oo d)) as E. rewrite E.
-  - apply Ptrofs.unsigned_repr. unfold HK.OW.NSLOT, HK.OW.OSZ in *. change Ptrofs.max_unsigned with 4294967295. lia.
+  - apply Ptrofs.unsigned_repr. unfold LidHold.OW.NSLOT, LidHold.OW.OSZ in *. change Ptrofs.max_unsigned with 4294967295. lia.
   - split; [ exact (ff_Spool _ _ _ _ F) | ]. change MARIOOBJ_OFF with 136 in Gm. rewrite Lo in Gm. unfold LidHold.gl in Gm.
     destruct (Genv.find_symbol G OLP._gMarioObject) as [g|] eqn:S; [ | discriminate Gm ]. rewrite LidHold.CM.load_eq in Gm. exists g. auto.
 Qed.
@@ -117,19 +117,20 @@ Qed.
 (* what it and the speed store before it may change *)
 Definition FM : SurfXf.reg := fun b i => SpawnStay.Fv bm b i
   \/ SmaFoot.Wa (fw_ab d) (fw_bt d) (fw_biom d) (fw_bmq d) (fw_brm d) (fw_ot d) (fw_bo d) (fw_oo d) b i.
+Ltac nx E := match goal with N : forall _ _, In _ _ -> _ |- _ => match type of E with _ = ?x => exact (N x Ptrofs.zero ltac:(cbn [In]; auto 20) E) end end.
 Lemma fm_off : forall b z n, roff (ff_rl_of bm d) b z n -> forall i, z <= i < z + n -> ~ FM b i.
 Proof using Type.
   intros b z n R i Hi.
   assert (N : forall b' o, In (b', o, None) (rregs (ff_rl_of bm d)) -> b <> b') by (intros b' o I; exact (roff_whole _ _ _ _ _ _ R I)).
   rewrite ffw_rregs in N. pose proof (ffw_roff_bt bm d b z n R) as BT.
   intros [(E & _) | [[[W | [W | [W | W]]] | W] | W]].
-  - exact (N _ Ptrofs.zero ltac:(cbn [In]; auto 20) E).
+  - nx E.
   - destruct W as (E & W). destruct BT as [BT | BT]; [ exact (BT E) | lia ].
-  - exact (N _ Ptrofs.zero ltac:(cbn [In]; auto 20) (proj1 W)).
-  - exact (N _ Ptrofs.zero ltac:(cbn [In]; auto 20) (proj1 W)).
-  - exact (N _ Ptrofs.zero ltac:(cbn [In]; auto 20) (proj1 W)).
-  - exact (N _ Ptrofs.zero ltac:(cbn [In]; auto 20) (proj1 W)).
-  - exact (N _ (fw_oo d) ltac:(cbn [In]; auto 20) (proj1 W)).
+  - apply proj1 in W. nx W.
+  - apply proj1 in W. nx W.
+  - apply proj1 in W. nx W.
+  - apply proj1 in W. nx W.
+  - exact (N (fw_bo d) (fw_oo d) ltac:(cbn [In]; auto 20) (proj1 W)).
 Qed.
 (* a named global that is none of its blocks *)
 Lemma fm_sym : forall id b i, existsb (Pos.eqb id) (level_update._gMarioStates :: OLP._gObjectPool :: ffw_reg_ids) = false ->
@@ -144,14 +145,15 @@ Proof using Hbm F.
   assert (N : forall id b, In id ffw_reg_ids -> Genv.find_symbol G id = Some b -> fw_bo d <> b).
   { intros id b I S. assert (E : forallb (fun id => negb (Pos.eqb OLP._gObjectPool id)) ffw_reg_ids = true) by (vm_compute; reflexivity).
     rewrite forallb_forall in E. exact (sym_ne _ _ _ _ Sp S (proj1 (negb_true_iff _) (E id I))). }
-  destruct W as [(E & _) | [[[W | [W | [W | W]]] | W] | W]]; try (exfalso; apply proj1 in W; revert W).
+  destruct W as [(E & _) | [[[W | [W | [W | W]]] | W] | W]].
+  7: { destruct W as (_ & W). lia. }
+  2-6: exfalso; apply proj1 in W; revert W.
   - destruct (ff_D1 _ _ _ _ F E).
   - intros E. exact (ff_D3 _ _ _ _ F (eq_sym E)).
   - apply (N memory._gDmaIoMesg); [ unfold ffw_reg_ids; cbn [In]; auto 20 | exact (ff_S6 _ _ _ _ F) ].
   - apply (N memory._gDmaMesgQueue); [ unfold ffw_reg_ids; cbn [In]; auto 20 | exact (ff_S7 _ _ _ _ F) ].
   - apply (N memory._gMainReceivedMesg); [ unfold ffw_reg_ids; cbn [In]; auto 20 | exact (ff_S8 _ _ _ _ F) ].
   - apply (N mario._gMarioAnimsBuf); [ unfold ffw_reg_ids; cbn [In]; auto 20 | exact (ff_S5 _ _ _ _ F) ].
-  - destruct W as (_ & W). lia.
 Qed.
 Lemma fm_bm : forall i, FM bm i -> SpawnStay.Fv bm bm i.
 Proof using Hbm F.
@@ -286,20 +288,20 @@ Proof using All.
   assert (KM : forall b i, KC b i -> ~ FM b i).
   { intros b i K W. pose proof (KF b i K) as (N1 & _). destruct K as [(-> & R) | [S | (-> & R)]].
     - exact (N1 (fm_bm i W)).
-    - exact (fm_sym _ b i ltac:(vm_compute; reflexivity) S W).
+    - exact (fm_sym OLP._gTimeStopState b i ltac:(vm_compute; reflexivity) S W).
     - apply fm_bo in W. lia. }
   destruct RC as (_ & _ & _ & _ & Lv & _). change OFS_VELY with 76 in Lv.
   pose proof HB as ((_ & Fv & _ & _ & _ & _ & Rv) & _).
   assert (Eoo : Ptrofs.repr (u (fw_oo d)) = fw_oo d) by apply Ptrofs.repr_unsigned.
   destruct (Genv.find_symbol G mario._gSineTable) as [bs|] eqn:Sbs; [ | pose proof (ff_S4 _ _ _ _ F); congruence ].
   assert (R : SpawnRun.S_ok bm m' /\ Mem.unchanged_on KC m m').
-  { refine (SpawnRun.spawn_run G (GeoCalls.cenv_has_link lp Ls) (TalkText.cenv_sl lp H12) (EmaDisp.cenv_ma lp H12)
+  { refine (SpawnRun.spawn_run G (AirXc.cenv_has_link lp Ls) (TalkText.cenv_sl lp H12) (EmaDisp.cenv_ma lp H12)
       (AirXc.res_link lp _ _ _ Ls AirXc.dm_wfl) (GeoStay.numcalls_sym lp H12) bm _ pins (fw_bbs d) (fw_bo d) bs Ptrofs.zero (u (fw_oo d))
       Nst (fun E => Nmb (eq_sym E)) Nbo Sbo _ Sbs (sym_ne _ _ _ _ Sbs Hbm eq_refl) m y (c_vely c) world_w (calm_quiet _ _ C)
       (TabsSine.read_sine G m (lvl_w_tabs _ _ HL)) Lx Ly Lz Lv La _ (ff_LBS _ _ _ _ F) (proj1 (fresh_inputs _ _ FR))
       (sym_v _ _ (ff_Spool _ _ _ _ F)) By (vel_btw _ Fv Rv) KC KV KF _ t m' vr EV).
     - lnk Lm.
-    - unfold HK.OW.NSLOT in Rk. lia.
+    - unfold LidHold.OW.NSLOT in Rk. lia.
     - rewrite Eoo. exact Lo.
     - intros m1 t1 m2 vr1 F1 E1. pose proof (sma_fr m1 t1 m2 vr1 _ F1 E1) as F2.
       split; [ apply (sma_hk m1 m2) | split; [ exact (proj1 F2) | split ] ].
@@ -346,9 +348,11 @@ Proof.
   assert (En : LidHold.entry v = true).
   { unfold HF.gent in Ge. rewrite U, Hd, EL in Ge. cbn [existsb negb andb] in Ge. rewrite G0 in Ge. exact Ge. }
   split; [ intros l I; exact (proj1 (GB l I)) | split; [ exact Bx | split; [ exact En | ] ] ].
-  unfold HF.weq, HF.gate in W. rewrite En, U, EL in W. cbn [existsb] in W. rewrite G0, !orb_true_r in W. cbn [orb andb] in W. rewrite orb_true_r in W. cbn [implb] in W.
+  assert (GT : HF.gate v = true).
+  { unfold HF.gate. rewrite En, U, EL. cbn [existsb]. rewrite G0, (orb_true_r (LidHold.d0 v l0)). cbn [orb andb]. apply orb_true_r. }
+  unfold HF.weq in W. rewrite GT in W. cbn [implb] in W.
   apply andb_prop in W as (W1 & W2). unfold LidHold.entry in En. apply andb_prop in En as (En & E2). apply andb_prop in En as (_ & E1).
-  apply (BuddyFloat.feq_eq _ _ ltac:(lia) ltac:(lia)) in E1. apply (BuddyFloat.feq_eq _ _ ltac:(lia) ltac:(lia)) in E2.
+  apply (BuddyFloat.feq_eq _ (-67) ltac:(lia) ltac:(lia)) in E1. apply (BuddyFloat.feq_eq _ (-16) ltac:(lia) ltac:(lia)) in E2.
   rewrite E1 in W1. rewrite E2 in W2.
   split; [ exact (BuddyFloat.feq_eq _ (-67) ltac:(lia) ltac:(lia) W1) | exact (BuddyFloat.feq_eq _ (-16) ltac:(lia) ltac:(lia) W2) ].
 Qed.
@@ -392,9 +396,9 @@ Qed.
 
 (* the handler, through the dispatcher *)
 Lemma disp_drop : forall m t m' vr c km y, fworld lp bm m -> read_cells bm m c -> budget_ok c -> fresh bm m ->
-  Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 6450)) -> 0 <= km < HK.OW.NSLOT ->
+  Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 6450)) -> 0 <= km < LidHold.OW.NSLOT ->
   LidHold.gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
-  (forall pool mo, HK.mslot ge m pool mo -> mo = Ptrofs.repr (km * HK.OW.OSZ)) ->
+  (forall pool mo, HK.mslot ge m pool mo -> mo = Ptrofs.repr (km * LidHold.OW.OSZ)) ->
   calm ge m (fi (-67)) (fi (-16)) -> Pos3 bm m (fi (-67)) y (fi (-16)) -> LidHold.btw (-7900) 8000 y = true ->
   evf m (Internal CUT.f_mario_execute_cutscene_action) [Vptr bm Ptrofs.zero] t m' vr -> vr = Vint Int.zero /\ DROP ge bm m m'.
 Proof using H12 Hbm Hdma.
@@ -417,15 +421,14 @@ Theorem entry_closed : forall c m m' km v a st sx sz ox oz tm, budget_ok c -> FS
   LidHold.hold ge m -> more ge m -> LidHold.rd_view ge m = Some v -> LidHold.talk v = false -> LidHold.v_unl v = true -> LidHold.v_lids v <> [] ->
   (* the stage facts at Mario's update *)
   HF.gent v = true -> HF.nod0 v = true -> HF.weq v = true -> over_low m ->
-  0 <= km < HK.OW.NSLOT ->
+  0 <= km < LidHold.OW.NSLOT ->
   LidHold.gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
-  (forall pool mo, HK.mslot ge m pool mo -> mo = Ptrofs.repr (km * HK.OW.OSZ)) -> MF.MF ge bm m m' ->
+  (forall pool mo, HK.mslot ge m pool mo -> mo = Ptrofs.repr (km * LidHold.OW.OSZ)) -> MF.MF ge bm m m' ->
   HK.his ge m' a st sx sz ox oz tm ->
   forall vargs t vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> MarioEma.run_entry ge m' v a st sx sz ox oz tm.
 Proof using All.
   intros c m m' km v a st sx sz ox oz tm Hb HF0 Hsl Ho M R T Un NL Gt N0 Wq (y & Ly & Ylo) Rk Gm Mo F S vargs t vr Hev.
-  assert (Hv : LidHold.holdv v = true).
-  { destruct Ho as (v1 & R1 & Ho). rewrite R in R1. injection R1 as <-. tauto. }
+  pose proof (HK.hold_v ge m v Ho R) as Hv.
   destruct (stage_entry v Hv Gt N0 Wq T Un NL) as (Gn & Bx & En & Esx & Esz).
   destruct (EmaTalk.view_cells _ _ _ R) as [Ca _ Cx Cz (b & o & Co & Cox & Coz) Ct _]. rewrite (gl_bm m) in Ca, Cx, Cz.
   apply EmaTalk.zu_v in Ca. apply EmaTalk.fs_v in Cx, Cz. rewrite Esx in Cx. rewrite Esz in Cz.
@@ -437,7 +440,7 @@ Proof using All.
   assert (By' : LidHold.btw (-7900) 8000 y = true).
   { unfold LidHold.btw in By |- *. apply andb_prop in By as (_ & By). rewrite Ylo, By. reflexivity. }
   assert (P : Pos3 bm m (fi (-67)) y (fi (-16))) by exact (conj Cx (conj Ly Cz)).
-  assert (C : calm ge m (fi (-67)) (fi (-16))) by exact (entry_calm ge m v _ _ WO Un NL En ltac:(vm_compute; reflexivity)).
+  assert (C : calm ge m (fi (-67)) (fi (-16))) by exact (entry_calm ge m v (fi (-67)) (fi (-16)) WO Un NL En ltac:(vm_compute; reflexivity)).
   assert (QQ : FS lp bm MWF (MF.Build_start c m) m' /\ DROP ge bm m m').
   { refine (ema_chain lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore HnsBM HnsAB HnsBC Hrc Hrr Hra Hlsf Hbm Hwin Hintl
               c m 6450 _ y _ (DROP ge bm m) Hb HF0 Hsl Ca (or_intror (or_intror eq_refl)) P By C (drop_stay ge bm m) _ vargs t m' vr Hev).
@@ -454,7 +457,7 @@ Proof using All.
     exact (conj Z (stay_drop _ _ _ _ _ Y D)). }
   destruct QQ as (HF1 & D). destruct S as [Sa _ _ _ (b' & o' & So & Sox & Soz) St].
   rewrite (mobj_eq _ _ F), Co in So. injection So as <- <-. rewrite Co in Gm. symmetry in Gm. change MARIOOBJ_OFF with 136 in Gm.
-  rewrite LidHold.CM.load_eq in Cox, Coz, Sox, Soz. change LidHold.O_POSX with 160 in *. change LidHold.O_POSZ with 168 in *.
+  rewrite LidHold.CM.load_eq in Cox, Coz, Sox, Soz. change O_POSX with 160 in *. change O_POSZ with 168 in *.
   rewrite (dr_ob _ _ _ _ D b o 160 Gm (or_introl eq_refl)), Cox in Sox. rewrite (dr_ob _ _ _ _ D b o 168 Gm (or_intror eq_refl)), Coz in Soz.
   injection Sox as <-. injection Soz as <-.
   assert (Et : LidHold.gl ge m' Mint32 OLP._gTimeStopState 0 = LidHold.gl ge m Mint32 OLP._gTimeStopState 0).
@@ -464,9 +467,9 @@ Proof using All.
   - intros _. exact Ea.
   - intros _. destruct (dr_y _ _ _ _ D) as (y2 & Ly2 & Lo2). exists bm, y2. split; [ exact Hbm | split; [ exact Ly2 | ] ].
     unfold LidHold.btw. rewrite Lo2. cbn [andb].
-    destruct (FS_rd lp bm MWF (MF.Build_start c m) Hb m' HF1) as (_ & _ & _ & c2 & (_ & _ & _ & Py & _) & (((Fy & _) & Bd & _))).
+    destruct (FS_rd lp bm MWF (MF.Build_start c m) Hb m' HF1) as (_ & _ & _ & c2 & (_ & _ & _ & Py & _) & ((Fy & _) & Bd & _)).
     change OFS_POSY with 64 in Py. rewrite Ly2 in Py. injection Py as ->.
-    pose proof (credit_nonneg (c_action c2) (state_of c2) (timer_of c2) (HeightInvariant.R2 (c_vely c2))) as Cn. unfold credit_of, PHI_K, PHI_A in Bd.
+    pose proof (credit_nonneg (c_action c2) (state_of c2) (timer_of c2) (Binary.B2R 24 128 (c_vely c2))) as Cn. unfold credit_of, PHI_K, PHI_A in Bd.
     destruct (fi_v 8000 ltac:(lia)) as ((F2 & _) & V2). apply (cmp_R Cle); [ exact Fy | exact F2 | ]. rewrite V2. lra.
 Qed.
 End ENTRY.
