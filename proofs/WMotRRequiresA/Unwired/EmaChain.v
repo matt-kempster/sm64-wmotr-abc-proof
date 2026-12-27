@@ -361,7 +361,7 @@ Proof using All.
   intros c m a x y z Q Hb HF Hsl La A P By C Qst HAND vargs t m' vr Hev. set (c0 := MF.Build_start c m) in *.
   assert (Hb0 : budget_ok (MF.st_c c0)) by exact Hb.
   destruct (stay_facts a A) as (Az & Ag & Ac & Ai).
-  destruct (ProRows.fc_entry ge m _ vargs t m' vr eq_refl Hev) as (le & le' & t' & out & _ & X). clear Hev. rewrite body_shape in X.
+  destruct (ProRows.fc_entry ge m mario.f_execute_mario_action vargs t m' vr eq_refl Hev) as (le & le' & t' & out & _ & X). clear Hev. rewrite body_shape in X.
   pose proof pieces_strt as PS. cbn [forallb] in PS. repeat rewrite andb_true_iff in PS. destruct PS as (S0 & S8 & S9 & Sf & Sr & Su & Sh & Sm & _).
   pose proof pieces_nas as PN. cbn [forallb] in PN. repeat rewrite andb_true_iff in PN. destruct PN as (N8 & N9 & Nf & Nr & Nu & Nh & Nm & Nc & _).
   destruct pieces_calls as (Cu & Ch & Cmp). destruct pieces_cl as (Lfl & Lrs & _). destruct pieces_early as (Efl & Crs).
