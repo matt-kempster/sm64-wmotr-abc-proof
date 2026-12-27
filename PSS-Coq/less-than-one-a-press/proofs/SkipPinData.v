@@ -20,21 +20,22 @@ Local Open Scope Z_scope.
 (** A broad first pass using X, Z and height. Test the actual binary32
     slope only when the cheaper bounds leave a possible contact. *)
 Definition phi p := 11*B.z p-4*B.px p.
-Definition tilt p := phi p + 20*(B.y p+2835).
+Definition tilt p := phi p + 25*(B.y p+2835).
 Definition sumxz p := B.px p+B.z p.
+Definition flank p := sumxz p - B.y p.
 Definition region t :=
   (-3060 <=? B.low B.y t) &&
   ((859 <=? B.low B.px t) ||
-   ((-2590 <=? B.low B.y t) && (B.high sumxz t <=? -7133)) ||
+   ((-2590 <=? B.low B.y t) && (B.high sumxz t <=? -7133) && (B.high flank t <=? -4687)) ||
    ((-53825 <=? B.low phi t) && (-53825 <=? B.low tilt t))).
 Definition high_enough t :=
   Float32.cmp Cge (normal_y (normal t)) (word 1065098332).
 Definition row t :=
  (B.y (normal t) <=? 0) || (B.high B.y t <=? -8191) ||
  (-2342 <? B.low B.y t) ||
- (75*B.high B.px t-102*B.low B.y t <? 161652) ||
- (-586677 <? 75*B.low B.z t+102*B.low B.y t) ||
- (75*B.high B.z t-102*B.low B.y t <? -283923) ||
+ (75*B.high B.px t-102*B.low B.y t <? 147402) ||
+ (-572427 <? 75*B.low B.z t+102*B.low B.y t) ||
+ (75*B.high B.z t-102*B.low B.y t <? -298173) ||
  region t || negb (high_enough t).
 Definition mesh d := headers d && forallb (fun n =>
  match B.decode d (Z.of_nat n) with Some t => row t | _ => false end)

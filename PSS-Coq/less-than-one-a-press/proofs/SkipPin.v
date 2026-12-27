@@ -17,8 +17,8 @@ Local Open Scope R_scope.
 
 Definition candidates X Y Z0 :=
  -3060 <= Y /\
- (859 <= X \/ (-2590 <= Y /\ X+Z0 <= -7133) \/
-  (-53825 <= 11*Z0-4*X /\ -53825 <= 11*Z0-4*X+20*(Y+2835))).
+ (859 <= X \/ (-2590 <= Y /\ X+Z0 <= -7133 /\ X+Z0-Y <= -4687) \/
+  (-53825 <= 11*Z0-4*X /\ -53825 <= 11*Z0-4*X+25*(Y+2835))).
 
 Lemma regional t X Y Z0 : E.projected t X Y Z0 -> region t = true ->
  candidates X Y Z0.
@@ -32,19 +32,24 @@ Proof.
  pose proof (B.linear_bounds phi t _ _ _ A D G S) as U.
  pose proof (B.linear_bounds tilt t _ _ _ A D G S) as V.
  pose proof (B.linear_bounds sumxz t _ _ _ A D G S) as W.
+ pose proof (B.linear_bounds flank t _ _ _ A D G S) as L0.
  assert (M:B.value phi t a b c=11*Z0-4*X).
  { rewrite <- L,<- H. destruct t as [[p q] r]. unfold B.value,E.mix,phi.
    rewrite !minus_IZR,!mult_IZR. ring. }
- assert (N:B.value tilt t a b c=B.value phi t a b c+20*(Y+2835)).
+ assert (N:B.value tilt t a b c=B.value phi t a b c+25*(Y+2835)).
  { rewrite <- J. destruct t as [[p q] r]. unfold B.value,E.mix,tilt.
    rewrite !plus_IZR,!mult_IZR,!plus_IZR. replace c with (1-a-b) by lra. ring. }
  assert (O:B.value sumxz t a b c=X+Z0).
  { rewrite <- L,<- H. destruct t as [[p q] r]. unfold B.value,E.mix,sumxz.
    rewrite !plus_IZR. ring. }
+ assert (U0:B.value flank t a b c=X+Z0-Y).
+ { rewrite <- O,<- J. destruct t as [[p q] r]. unfold B.value,E.mix,flank.
+   rewrite !minus_IZR. ring. }
+ rewrite U0 in L0.
  rewrite H in P. rewrite J in Q. rewrite N,M in V. rewrite M in U. rewrite O in W.
  unfold region in R. rewrite !andb_true_iff,!orb_true_iff,!andb_true_iff,!Z.leb_le in R.
- destruct R as [R [[R1|[R1 R2]]|[R1 R2]]]; unfold candidates;
-   apply IZR_le in R,R1; try apply IZR_le in R2; intuition lra.
+ destruct R as [R [[R1|[[R1 R2] R3]]|[R1 R2]]]; unfold candidates;
+   apply IZR_le in R,R1; try apply IZR_le in R2; try apply IZR_le in R3; intuition lra.
 Qed.
 
 Definition support data i t X Y Z0 :=
@@ -52,8 +57,8 @@ Definition support data i t X Y Z0 :=
  (0 < B.y (normal t))%Z /\ E.projected t X Y Z0 /\ -8191 < Y.
 Lemma reduce data i t X Y Z0 : mesh data = true -> support data i t X Y Z0 ->
  high_enough t = true -> Y <= -2342 ->
- 161652 <= 75*X-102*Y -> 75*Z0+102*Y <= -586677 ->
- -283923 <= 75*Z0-102*Y -> candidates X Y Z0.
+ 147402 <= 75*X-102*Y -> 75*Z0+102*Y <= -572427 ->
+ -298173 <= 75*Z0-102*Y -> candidates X Y Z0.
 Proof.
  intros H (I&T&U&P&Y0) G H0 H1 H2 H3.
  apply andb_true_iff in H as [_ H]. rewrite forallb_forall in H.
@@ -216,7 +221,7 @@ Proof.
  { destruct (Z_le_gt_dec n 20); [assumption|].
    assert (L1:(21<=n)%Z) by lia. apply IZR_le in L1. lra. }
  specialize (W N1). destruct W as [W P].
- destruct T as [T|[[T T0]|[T T0]]]; [lra| |].
+ destruct T as [T|[[T [T0 _]]|[T T0]]]; [lra| |].
  - assert (N2:(n<=12)%Z).
    { destruct (Z_le_gt_dec n 12) as [E0|E0];[exact E0|].
      assert (A1:(13<=n)%Z) by lia. apply IZR_le in A1. lra. }

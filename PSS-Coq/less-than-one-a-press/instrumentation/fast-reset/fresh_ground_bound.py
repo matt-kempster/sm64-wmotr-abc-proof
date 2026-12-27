@@ -65,8 +65,32 @@ def check_plane(floor,group,cap,plane):
     assert min(margins)[0]>0
 
 
+def certificate(floor):
+    """Verify SkipGround.normals on every non-death pair in the road band."""
+    planes=[(-3,0,10),(-1,4,24),(-4,-3,24),(-1,1,6),(-2,-1,8),(-1,-2,20),
+            (-1,2,8),(0,1,10),(-1,0,5),(-4,1,2),(0,1,5)]
+    table=bounds(floor,[(1,0,0),(0,1,0),(0,0,1)]+planes)
+    checks=0
+    hits=[0]*len(planes)
+    for src in range(1404,1519):
+        L,H=table[src]
+        for dest,(lo,hi) in table.items():
+            if dest in (1652,1653):continue
+            checks+=1
+            if H[2]-lo[2]<98:continue
+            if any(H[j]+200<lo[j] or L[j]-200>hi[j] for j in (0,1)):continue
+            for i,(a,b,c) in enumerate(planes):
+                if c>=0 and H[3+i]+200*(abs(a)+abs(b))<lo[3+i]+98*c:
+                    hits[i]+=1
+                    break
+            else:
+                raise AssertionError((src,dest))
+    print('1404-1518 pairs',checks,'after axis checks',sum(hits),'by plane',hits)
+
+
 def main(path):
     floor=floors(path)
+    certificate(floor)
     check_plane(floor,range(1473,1491),200,(-1,2,10))
     check_plane(floor,range(1473,1499),120,(-2,3,16))
     check_plane(floor,RETURNS,200,(-1,2,10))

@@ -1,7 +1,7 @@
 """Screen whole families of first landings after the upper guardrail bypass.
 
 Use the airborne launch exported by launch1028.py, before the next poll.
-An accepted row meets SkipPin.eligible. Application to gameplay also needs
+An accepted row meets SkipPin.eligible or, with --wide, SkipCorrection.eligible. Application to gameplay also needs
 the air, first_probe and support assumptions of proofs/SkipPin.v.
 """
 import csv
@@ -26,7 +26,29 @@ def bounds(x, y, z, yaw, speed):
     return applies, slack
 
 
-def screen(path):
+def correction_bounds(x, y, z, yaw, speed):
+    """SkipCorrection.eligible, keeping the same launch convention as bounds.
+
+    An accepted launch excludes ordinary first bounces for projected
+    residuals (ex,ez) satisfying the wide correction budget. This includes
+    any resultant of length at most 105. All arguments must be exact.
+    """
+    h = max(0, (yaw + 20596) / Q(1026))
+    gain15 = (speed + Q(16, 5)) * (15*h + 60)
+    gain16 = (speed + Q(16, 5)) * (16*h + 68)
+    far = -53825 - (11*z - 4*x + 1230)
+    border = x + z - 150
+    rate = Q(1415, 1000) * (speed + 2)
+    slack = dict(west=far - gain15, west_late=far - gain16 - 25*(y+2480),
+                 outer=border + 7133 - 10*rate,
+                 outer11=border + 4687 - 11*rate - (y-110))
+    if y >= -2439:
+        slack['outer12'] = border + 4687 - 12*rate - (y-151)
+    applies, _ = bounds(x, y, z, yaw, speed)
+    return applies, slack
+
+
+def screen(path, test=bounds):
     totals = Counter()
     tight = {}
     distinct = set()
@@ -38,7 +60,7 @@ def screen(path):
             yaw = int(row['yaw'])
             rest = float(row['vy']) == 0.0
             distinct.add((*xyz, yaw, speed, row['vy'], row['vx'], row['vz']))
-            applicable, gaps = bounds(*xyz, yaw, speed)
+            applicable, gaps = test(*xyz, yaw, speed)
             if not rest or not applicable:
                 totals['outside launch range'] += 1
             elif min(gaps.values()) <= 0:
@@ -55,4 +77,4 @@ def screen(path):
 
 
 if __name__ == '__main__':
-    screen(sys.argv[1])
+    screen(sys.argv[1], correction_bounds if '--wide' in sys.argv else bounds)

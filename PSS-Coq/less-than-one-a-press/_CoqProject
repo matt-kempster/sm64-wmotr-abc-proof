@@ -103,4 +103,7 @@ proofs/Return1502.v
 proofs/Landing1494.v
 proofs/SkipPinData.v
 proofs/SkipPin.v
+proofs/SkipCorrection.v
+proofs/SkipGround.v
+proofs/SkipDistance.v
 proofs/MainTheorem.v

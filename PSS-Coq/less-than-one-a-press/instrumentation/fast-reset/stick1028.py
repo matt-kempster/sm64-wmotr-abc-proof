@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from launch1028 import line, aim, step, tick, TURN, LATE, SLIDE, FLY
-from skip_pin import bounds
+from skip_pin import bounds, correction_bounds
 
 
 def classify(g, floors):
@@ -32,7 +32,7 @@ def classify(g, floors):
                 launch = (*read('pos'), read('faceAngle[1]'), read('forwardVel'))
                 if launch not in verdict:
                     args = [Q(a) for a in launch]
-                    inside, slack = bounds(*args)
+                    inside, slack = (correction_bounds if '--wide' in sys.argv else bounds)(*args)
                     verdict[launch] = ('outside range' if not inside else
                                        'open inequality' if min(slack.values()) <= 0 else
                                        'inside')
