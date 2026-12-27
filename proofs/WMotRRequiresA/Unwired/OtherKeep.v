@@ -45,9 +45,29 @@ Notation trk i := (i = 0 \/ i = 4 \/ i = 9)%nat.
 
 (* 2026-12-26: LU.Dk leaves out raw 22 (224..228) and raw 27 (244..248): the particle spawners write it in Mario's slot
    (oActiveParticleFlags), the script command 51 in the parent's, and no clause of H reads it *)
+(* 2026-12-27: and a load that takes only some bytes of Mario's state x or z (@60, @68) is not kept: the pole's push
+   stores those two floats, and PoleHold makes the relation again after the same two stores on both sides *)
+Definition xz_ok (ch : memory_chunk) (b : block) (z : Z) : Prop := Genv.find_symbol G level_update._gMarioStates = Some b ->
+  z + size_chunk ch <= 60 \/ 72 <= z \/ (64 <= z /\ z + size_chunk ch <= 68) \/ (ch = Mfloat32 /\ (z = 60 \/ z = 68)).
+Definition xzb (ch : memory_chunk) (id : ident) (z : Z) : bool := negb (Pos.eqb id level_update._gMarioStates) || (z + size_chunk ch <=? 60) || (72 <=? z)
+  || ((64 <=? z) && (z + size_chunk ch <=? 68)) || (match ch with Mfloat32 => true | _ => false end && ((z =? 60) || (z =? 68))).
+Lemma xzb_ok : forall ch id b z, xzb ch id z = true -> Genv.find_symbol G id = Some b -> xz_ok ch b z.
+Proof.
+  intros ch id b z H S Sm. pose proof (Genv.genv_vars_inj G _ _ S Sm) as ->. unfold xzb in H. rewrite Pos.eqb_refl in H. cbn [negb orb] in H.
+  apply orb_prop in H as [H | H]; [ apply orb_prop in H as [H | H]; [ apply orb_prop in H as [H | H] | ] | ].
+  - left. apply Z.leb_le. exact H.
+  - right. left. apply Z.leb_le. exact H.
+  - right. right. left. apply andb_prop in H as (H1 & H2). apply Z.leb_le in H1, H2. exact (conj H1 H2).
+  - right. right. right. apply andb_prop in H as (H1 & H2). split; [ destruct ch; try discriminate H1; reflexivity | ]. apply orb_prop in H2 as [H2 | H2]; apply Z.eqb_eq in H2; auto.
+Qed.
+Lemma nxi_xzb : forall ch id z, LinkWalk.nxi id = true -> xzb ch id z = true.
+Proof.
+  intros ch id z H. unfold LinkWalk.nxi, LinkWalk.xcs in H. cbn [forallb fst] in H. apply andb_prop in H as (H & _). apply andb_prop in H as (H & _).
+  unfold xzb. rewrite Pos.eqb_sym, H. reflexivity.
+Qed.
 Record Hk (m m' : mem) : Prop := {
   hk_s : forall i j, trk i -> In j (nth i rs []) -> j <> k0 -> KD j LU.Dk m m';
-  hk_g : forall ch b z v, ~ LsContract.gblk G NBL b -> (forall i, z <= i < z + size_chunk ch -> ~ PBW PB no so b i /\ ~ LinkWalk.xcb G b i) -> Mem.load ch m b z = Some v -> Mem.load ch m' b z = Some v;
+  hk_g : forall ch b z v, ~ LsContract.gblk G NBL b -> (forall i, z <= i < z + size_chunk ch -> ~ PBW PB no so b i /\ ~ LinkWalk.xcb G b i) -> xz_ok ch b z -> Mem.load ch m b z = Some v -> Mem.load ch m' b z = Some v;
   hk_r : exists rs', rings m' pool la = Some rs' /\ nth 9 rs' [] = nth 9 rs [] /\ nth 4 rs' [] = nth 4 rs [] }.
 Lemma hk9 : forall m m' i j, Hk m m' -> (i = 4 \/ i = 9)%nat -> In j (nth i rs []) -> j <> k0 -> KD j LU.Dk m m'.
 Proof. intros m m' i j K Hi I N. exact (hk_s _ _ K i j ltac:(lia) I N). Qed.
@@ -58,14 +78,14 @@ Lemma hk_t : forall a b c, Hk a b -> Hk b c -> Hk a c.
 Proof.
   intros a b c [A1 A2 _] [B1 B2 B3]. constructor; [ | | exact B3 ].
   - intros i j Hi I N. exact (LU.kd_t _ a b c (A1 i j Hi I N) (B1 i j Hi I N)).
-  - intros ch b0 z v N1 N2 L. exact (B2 ch b0 z v N1 N2 (A2 ch b0 z v N1 N2 L)).
+  - intros ch b0 z v N1 N2 N3 L. exact (B2 ch b0 z v N1 N2 N3 (A2 ch b0 z v N1 N2 N3 L)).
 Qed.
 (* a global's cell that Hk keeps *)
-Definition g_ok (ch : memory_chunk) (id : ident) (z : Z) : bool := negb (existsb (Pos.eqb id) NBL) && LinkWalk.nx id z (z + size_chunk ch).
+Definition g_ok (ch : memory_chunk) (id : ident) (z : Z) : bool := negb (existsb (Pos.eqb id) NBL) && LinkWalk.nx id z (z + size_chunk ch) && xzb ch id z.
 Lemma hk_gb : forall m m' ch id b z x, Hk m m' -> g_ok ch id z = true -> Genv.find_symbol G id = Some b -> Mem.load ch m b z = Some x -> Mem.load ch m' b z = Some x.
 Proof.
-  intros m m' ch id b z x K N S H. apply andb_prop in N as (N & X). apply negb_true_iff in N.
-  exact (hk_g _ _ K ch b z x (UnloadObj.gblk_not G NBL id b S N) (fun i Hi => conj (fun Q => Gl id b S (proj1 Q)) (LinkWalk.nx_ok G id b _ _ S X i Hi)) H).
+  intros m m' ch id b z x K N S H. apply andb_prop in N as (N & X3). apply andb_prop in N as (N & X). apply negb_true_iff in N.
+  exact (hk_g _ _ K ch b z x (UnloadObj.gblk_not G NBL id b S N) (fun i Hi => conj (fun Q => Gl id b S (proj1 Q)) (LinkWalk.nx_ok G id b _ _ S X i Hi)) (xzb_ok ch id b z X3 S) H).
 Qed.
 Lemma hk_gl : forall m m' ch id z x, Hk m m' -> g_ok ch id z = true -> gl G m ch id z = Some x -> gl G m' ch id z = Some x.
 Proof.
@@ -86,7 +106,7 @@ Lemma hk_kp : forall m1 m2 k, kp (OFF lp pool PB no so (fun _ => False) k0 k) m1
 Proof.
   intros m1 m2 k K N R. constructor; [ | | exact R ].
   - intros i j Hi I Nj. apply (LU.kp_kd lp pool PB no so k0 k m1 m2 j K (trk_rng i j Hi I)); [ | exact Nj ]. intros ->. exact (N i Hi I).
-  - intros ch b z v N1 N2 L. apply (K ch b z v); [ | exact L ]. intros i Hi. right. exact (conj N1 (proj1 (N2 i Hi))).
+  - intros ch b z v N1 N2 _ L. apply (K ch b z v); [ | exact L ]. intros i Hi. right. exact (conj N1 (proj1 (N2 i Hi))).
 Qed.
 (* one frame *)
 Lemma hk_fr : forall F m1 m2, fr F m1 m2 -> (forall b z, F b z -> OFF lp pool PB no so (fun _ => False) k0 (-1) b z -> False) ->
@@ -192,7 +212,8 @@ Proof.
   { unfold rd_cut in Ec |- *. destruct (gl G m Mint32 CA._gCamera 0) as [w|] eqn:Eg; [ | discriminate Ec ].
     rewrite (GK Mint32 CA._gCamera 0 _ ltac:(vm_compute; reflexivity) Eg). destruct w as [| | | | | b o]; try exact Ec.
     refine (opt_keep zu _ _ _ eq_refl _ Ec). intros x. rewrite !CM.load_eq. destruct (Vk b o Eg) as (N1 & N2). apply (hk_g _ _ K _ b _ x (fun '(ex_intro _ g (conj _ Sg)) => N1 g Sg)).
-    cbn [size_chunk]. intros i Hi. replace i with (Ptrofs.unsigned o + C_CUT) by lia. split; [ exact N2 | intros [(g & lo & hi & _ & Sg & _) | (g & _ & Sg)]; exact (N1 g Sg) ]. }
+    cbn [size_chunk]. intros i Hi. replace i with (Ptrofs.unsigned o + C_CUT) by lia. split; [ exact N2 | intros [(g & lo & hi & _ & Sg & _) | (g & _ & Sg)]; exact (N1 g Sg) ].
+    intros Sg. destruct (N1 _ Sg). }
   rewrite Ec'.
   glo GK H zs Mint16signed CA._gCutsceneTimer 0. glo GK H zs Mint16signed CA._sCutsceneShot 0.
   glo GK H zu Mint8unsigned CA._sObjectCutscene 0. glo GK H zu Mint8unsigned CA._gRecentCutscene 0.

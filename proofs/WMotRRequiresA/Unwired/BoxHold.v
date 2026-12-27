@@ -196,7 +196,7 @@ Lemma bw_ow2 : forall m m', HK m m' -> cur m' -> bhv_at G pool m' k0 -> BW lp po
 Proof.
   intros m m' K C Bh [B1 (bt & St & B2) _ _ B5].
   assert (Kg : forall id b ch q v, Genv.find_symbol G id = Some b -> existsb (Pos.eqb id) NBL = false -> LinkWalk.nxi id = true -> Mem.load ch m b q = Some v -> Mem.load ch m' b q = Some v)
-    by (intros id1 b1 ch q v S N X L1; refine (hk_gb lp pool la PB no so Gl rs k0 m m' ch id1 b1 q v K _ S L1); unfold g_ok; rewrite N, (LinkWalk.nxi_ok _ _ _ X); reflexivity).
+    by (intros id1 b1 ch q v S N X L1; refine (hk_gb lp pool la PB no so Gl rs k0 m m' ch id1 b1 q v K _ S L1); unfold g_ok; rewrite N, (LinkWalk.nxi_ok _ _ _ X), (nxi_xzb _ _ _ X); reflexivity).
   constructor; [ | | exact C | | ].
   - intros s bs i d S Is N. destruct (B1 s bs i d S Is N) as (v & Lv & Q). exists v. split; [ | exact Q ].
     apply (Kg s bs _ _ _ S); [ | exact (proj1 (forallb_forall _ _) scr_nxi s Is) | exact Lv ]. apply negb_true_iff. exact (proj1 (forallb_forall _ _) LU.scr_nbl s Is).
@@ -439,7 +439,7 @@ Proof.
   assert (NG : forall id b, Genv.find_symbol G id = Some b -> b <> bF) by (intros id b S ->; exact (N (gv _ _ S))).
   constructor.
   - intros i j Hi I Nj ch d v W L. apply (fr_keep _ _ _ _ _ _ _ R (K1 i j Hi I Nj ch d v W L)). intros q _ E. exact (NG _ _ Hp E).
-  - intros ch b q v N1 N2 L. apply (fr_keep _ _ _ _ _ _ _ R (K2 ch b q v N1 N2 L)). intros i _ ->. exact (N (load_valid _ _ _ _ _ L)).
+  - intros ch b q v N1 N2 N3 L. apply (fr_keep _ _ _ _ _ _ _ R (K2 ch b q v N1 N2 N3 L)). intros i _ ->. exact (N (load_valid _ _ _ _ _ L)).
   - exists rs'. split; [ | auto ]. apply (rings_fr lp pool la Hp Hl _ m m' rs' k0 ltac:(rewrite R9; exact Ir) R); [ | | exact R1 ].
     + intros j i _ _ E. exact (NG _ _ Hp E).
     + intros i E. exact (NG _ _ Hl E).

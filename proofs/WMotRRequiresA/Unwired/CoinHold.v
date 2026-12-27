@@ -168,7 +168,7 @@ Proof.
   intros bF m m' N R P [K1 K2 K3]. assert (NG : forall id b, Genv.find_symbol G id = Some b -> b <> bF) by (intros id b S ->; exact (N (cgv _ _ S))).
   constructor.
   - intros i j Hi I Nj ch d v W L. apply (fr_keep _ _ _ _ _ _ _ R (K1 i j Hi I Nj ch d v W L)). intros q _ E. exact (NG _ _ Hp E).
-  - intros ch b q v N1 N2 L. apply (fr_keep _ _ _ _ _ _ _ R (K2 ch b q v N1 N2 L)). intros i _ ->. exact (N (load_valid _ _ _ _ _ L)).
+  - intros ch b q v N1 N2 N3 L. apply (fr_keep _ _ _ _ _ _ _ R (K2 ch b q v N1 N2 N3 L)). intros i _ ->. exact (N (load_valid _ _ _ _ _ L)).
   - apply (rgs_ex _ m m' P R); [ intros j i _ _ E; exact (NG _ _ Hp E) | intros i E; exact (NG _ _ Hl E) | exact K3 ].
 Qed.
 Lemma free_lk : forall bF m m', ~ Mem.valid_block m0 bF -> fr (fun b _ => b = bF) m m' -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> LK m m'.
@@ -280,7 +280,7 @@ Proof.
   assert (K : HK m m').
   { constructor.
     - intros i0 j _ _ _. apply KA.
-    - intros c b1 z v N1 N2 L. destruct T as [S | [S | (-> & T1 & T2)]].
+    - intros c b1 z v N1 N2 _ L. destruct T as [S | [S | (-> & T1 & T2)]].
       3:{ rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact L | ]. destruct (peq b1 PB) as [-> | N]; [ right | left; exact N ].
           destruct (zle (z + size_chunk c) o) as [Q | Q]; [ left; exact Q | right ]. destruct (zle (o + size_chunk ch) z) as [Q1 | Q1]; [ exact Q1 | exfalso ].
           pose proof (size_chunk_pos c). pose proof (size_chunk_pos ch).
