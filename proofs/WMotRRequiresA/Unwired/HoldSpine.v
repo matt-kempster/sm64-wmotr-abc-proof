@@ -92,9 +92,9 @@ Theorem spine : forall b j, fblk b -> (j < 27)%nat -> j <> 11%nat -> j <> 16%nat
 Proof.
   intros b j Fb Hj N11 N16. destruct Hdebug as (D1 & D2 & D3).
   pose proof (fun f i => blk f b i Fb) as B.
-  do 27 (destruct j as [| j]; [ first
+  do 27 (try (destruct j as [| j]; [ first
     [ exact (False_ind _ (N11 eq_refl)) | exact (False_ind _ (N16 eq_refl))
-    | exact (B ClearKeep.pf_on _ ltac:(cbn [In blks]; tauto)) | exact (B ClearKeep.pf_off _ ltac:(cbn [In blks]; tauto))
+    | refine (B ClearKeep.pf_on _ _); cbn [In blks]; clear; tauto | refine (B ClearKeep.pf_off _ _); cbn [In blks]; clear; tauto
     | exact (call_at b _ 0 _ _ _ eq_refl eq_refl ltac:(vm_compute; reflexivity) D1)
     | exact (call_at b _ 1 _ _ _ eq_refl eq_refl ltac:(vm_compute; reflexivity) D2)
     | exact (call_at b _ 2 _ _ _ eq_refl eq_refl ltac:(vm_compute; reflexivity) Hclear)
@@ -102,7 +102,7 @@ Proof.
     | exact (call_at b _ 7 _ _ _ eq_refl eq_refl ltac:(vm_compute; reflexivity) Hunl)
     | exact (call_at b _ 8 _ _ _ eq_refl eq_refl ltac:(vm_compute; reflexivity) Hmplat)
     | exact (call_at b _ 9 _ _ _ eq_refl eq_refl ltac:(vm_compute; reflexivity) D3)
-    | idtac ] | ]); [ | | exfalso; lia ].
+    | idtac ] | ])); [ | | exfalso; lia ].
   - (* 10: the window after the clear also keeps post_clear *)
     intros le m t le' m' out ((Ha & Hr) & Hn) X.
     destruct (B ClearKeep.pf_on 10%nat ltac:(cbn [In blks]; tauto) _ _ _ _ _ _ (conj Ha Hn) X) as (Ha' & Hn').
