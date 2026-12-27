@@ -86,8 +86,8 @@ Section CCHK.
   Variable ce : composite_env.
   Variable tab : atab.
   Variable rft : list ident.
-  Variables (ss sn : list ident) (sf : list ident * list ident) (sb : list ident) (kc : list (ident * int)).
-  Notation wc := (w_chk [] bs ce tab rft ss sn sf sb kc [] false).
+  Variables (ss sn : list ident) (sf : list ident * list ident) (sb : list ident) (kc : list (ident * int)) (lv : list ident).
+  Notation wc := (w_chk [] bs ce tab rft ss sn sf sb kc lv false).
   Definition m32 (ty : type) : bool := match access_mode ty with By_value Mint32 => true | _ => false end.
   Fixpoint tl_chk (a : ident) (s : statement) : bool :=
     match s with
@@ -97,7 +97,7 @@ Section CCHK.
     end.
   Definition blk (s : statement) : bool :=
     match s with
-    | Ssequence (Sset a (Evar g ty) as s1) s2 => m32 ty && wc s1 &&
+    | Ssequence (Sset a (Evar g ty) as s1) s2 => m32 ty && negb (mem_i g lv) && wc s1 &&
         ((Pos.eqb g OLP._gMarioObject && tl_chk a s2)
          || (Pos.eqb g OLP._gCurrentObject && match s2 with
              | Ssequence (Sset b (Efield _ _ _ as l) as s3) s4 => m32 (typeof l) && wc s3 && match lad ce [a] l with Some d => d =? 104 | None => false end && tl_chk b s4
@@ -114,9 +114,9 @@ Definition c_fun (bs : list ident) (ce : composite_env) (tab : atab) (rft : list
   let sf := (fresh_of rft ss sk f, kind_params KCel ps sk) in
   let sb := map fst (sel is_ab ps ks) in
   let kc := sel is_ai ps ks in
-  c_chk bs ce tab rft ss sn sf sb kc (fn_body f)
+  c_chk bs ce tab rft ss sn sf sb kc (map fst (fn_vars f)) (fn_body f)
   && params_ok ss sn sf ps sk && l_params sb kc ps ks
-  && forallb (fun t => l_free sb kc (fst t)) (fn_temps f) && match fn_vars f with [] => true | _ => false end.
+  && forallb (fun t => l_free sb kc (fst t)) (fn_temps f).
 Lemma bset9 : forallb (fun s => match BhvVM.words s with Init_int32 w :: _ => negb (ObjMake.bhv_list w =? 9) | _ => false end) bset = true.
 Proof. vm_compute. reflexivity. Qed.
 
@@ -798,38 +798,37 @@ Section SOUND.
   (* ---- a body with a clear of the particle flags ---- *)
   Hypothesis W0 : W = [].
   Section CLR.
-    Variables (ce : composite_env) (ss sn : list ident) (sf : list ident * list ident) (sb : list ident) (kc : list (ident * int)).
+    Variables (ce : composite_env) (ss sn : list ident) (sf : list ident * list ident) (sb : list ident) (kc : list (ident * int)) (lv : list ident) (e : env).
     Hypothesis Hce : cext G ce.
-    Notation wc := (w_chk [] bset ce tab rft ss sn sf sb kc [] false).
+    Hypothesis ei_e : EI' lv e.
+    Notation wc := (w_chk [] bset ce tab rft ss sn sf sb kc lv false).
     Notation TT := (Tw ss sn sf sb kc).
-    Notation ex := (exec_stmt function_entry2 G empty_env).
+    Notation ex := (exec_stmt function_entry2 G e).
     Definition slv (v : val) : Prop := forall b o, v = Vptr b o -> exists j, 0 <= j < OW.NSLOT /\ Vptr b o = OW.slot_v pool j.
     Definition SA (o : ptrofs) : Prop := exists j, 0 <= j < OW.NSLOT /\ o = Ptrofs.repr (j * OW.OSZ).
-    Lemma ei_e : EI' [] empty_env.
-    Proof. split; [ intros x b ty E; unfold empty_env in E; rewrite PTree.gempty in E; discriminate E | intros x E; discriminate E ]. Qed.
     Lemma wc_ok : forall s le m t le' m' out, wc s = true -> ex le m s t le' m' out -> WInv m -> TT le -> WInv m' /\ WRel m m' /\ TT le'.
-    Proof. intros s le m t le' m' out C X I T. rewrite <- W0 in C. exact (w_stmt_ok _ _ _ _ _ _ _ _ X ce ss sn sf sb kc [] false Hce C T ei_e I). Qed.
+    Proof. intros s le m t le' m' out C X I T. rewrite <- W0 in C. exact (w_stmt_ok _ _ _ _ _ _ _ _ X ce ss sn sf sb kc lv false Hce C T ei_e I). Qed.
     Lemma m32_e : forall ty, m32 ty = true -> access_mode ty = By_value Mint32.
     Proof. intros ty H. unfold m32 in H. destruct (access_mode ty) as [[]| | |]; try discriminate H. reflexivity. Qed.
-    Lemma lad_at : forall le m a l loc ofs bf d, TT le -> (forall v, le ! a = Some v -> slv v) -> eval_lvalue G empty_env le m l loc ofs bf -> lad ce [a] l = Some d -> 0 <= d <= 608 ->
+    Lemma lad_at : forall le m a l loc ofs bf d, TT le -> (forall v, le ! a = Some v -> slv v) -> eval_lvalue G e le m l loc ofs bf -> lad ce [a] l = Some d -> 0 <= d <= 608 ->
       loc = pool /\ bf = Full /\ exists j, 0 <= j < OW.NSLOT /\ Ptrofs.unsigned ofs = j * OW.OSZ + d /\ exists o0, SA o0 /\ o0 = Ptrofs.repr (j * OW.OSZ).
     Proof.
       intros le m a l loc ofs bf d T Ha Hl1 Ed Hd.
       assert (Ht : forall t v, le ! t = Some v -> mem_i t [a] = true -> forall b o, v = Vptr b o -> b = pool /\ SA o).
       { intros t v L M b o E. apply mem_i_true in M. destruct M as [<- | []]. destruct (Ha v L b o E) as (j & Hj & Qe). unfold OW.slot_v in Qe. injection Qe as -> ->. split; [ reflexivity | exists j; auto ]. }
-      destruct (proj2 (pad_ex ce Hce ss sn sf sb kc [] empty_env le m T ei_e SA [a] Ht) _ _ _ _ Hl1 d Ed) as (-> & (o0 & (j & Hj & Eo) & ->) & ->).
+      destruct (proj2 (pad_ex ce Hce ss sn sf sb kc lv e le m T ei_e SA [a] Ht) _ _ _ _ Hl1 d Ed) as (-> & (o0 & (j & Hj & Eo) & ->) & ->).
       split; [ reflexivity | split; [ reflexivity | exists j ] ]. split; [ exact Hj | split; [ | exists o0; split; [ exists j; auto | exact Eo ] ] ].
       subst o0. change OW.OSZ with 608 in *. change OW.NSLOT with 240 in *. rewrite Ptrofs.add_unsigned, !Ptrofs.unsigned_repr; change Ptrofs.max_unsigned with 4294967295; try lia.
       rewrite !Ptrofs.unsigned_repr; change Ptrofs.max_unsigned with 4294967295; lia.
     Qed.
-    Lemma tl_ok : forall s a, tl_chk bset ce tab rft ss sn sf sb kc a s = true -> forall le m t le' m' out, ex le m s t le' m' out -> WInv m -> TT le ->
+    Lemma tl_ok : forall s a, tl_chk bset ce tab rft ss sn sf sb kc lv a s = true -> forall le m t le' m' out, ex le m s t le' m' out -> WInv m -> TT le ->
       (forall v, le ! a = Some v -> slv v) -> WInv m' /\ WRel m m' /\ TT le'.
     Proof.
       induction s; intros a C le m t le' m' out X I T Ha; try discriminate C.
-      - cbn [tl_chk] in C. apply andb_prop in C as (C1 & C2). apply m32_e in C1. destruct (lad ce [a] e) as [d |] eqn:Ed; [ | discriminate C2 ].
+      - cbn [tl_chk] in C. apply andb_prop in C as (C1 & C2). apply m32_e in C1. destruct (lad ce [a] e0) as [d |] eqn:Ed; [ | discriminate C2 ].
         assert (Hd : d = 108 \/ d = 224) by (apply orb_true_iff in C2 as [Q0 | Q0]; apply Z.eqb_eq in Q0; auto).
         apply RenderAnim.assign_inv in X as (b' & o' & bf & v2 & v & Hlv & _ & _ & Has & -> & _).
-        destruct (lad_at le m a e b' o' bf d T Ha Hlv Ed ltac:(lia)) as (-> & -> & j & Hj & Eo & _).
+        destruct (lad_at le m a e0 b' o' bf d T Ha Hlv Ed ltac:(lia)) as (-> & -> & j & Hj & Eo & _).
         inv Has; [ | congruence ]. match goal with Hx : access_mode _ = By_value _ |- _ => rewrite C1 in Hx; injection Hx as <- end.
         match goal with Hs : Mem.storev _ _ _ _ = Some _ |- _ => unfold Mem.storev in Hs; rewrite Eo in Hs; rename Hs into St end.
         destruct (w_inv m m' I) as (I' & R'); [ | exact (conj I' (conj R' T)) ].
@@ -844,14 +843,16 @@ Section SOUND.
         destruct (wc_ok _ _ _ _ _ _ _ C2 X1 I T) as (I1 & R1 & T1). apply RenderAnim.set_inv in X1 as (v & _ & -> & -> & _).
         exact (IHs2 a C3 _ _ _ _ _ _ X2 I1 T1 ltac:(intros v0 L; rewrite PTree.gso in L by congruence; exact (Ha v0 L))).
     Qed.
-    Lemma blk_ok : forall s, blk bset ce tab rft ss sn sf sb kc s = true -> forall le m t le' m' out, ex le m s t le' m' out -> WInv m -> TT le ->
+    Lemma blk_ok : forall s, blk bset ce tab rft ss sn sf sb kc lv s = true -> forall le m t le' m' out, ex le m s t le' m' out -> WInv m -> TT le ->
       WInv m' /\ WRel m m' /\ TT le'.
     Proof.
       intros s C le m t le' m' out X I T. destruct s; try discriminate C. destruct s1 as [ | | a r | | | | | | | | | | | ]; try discriminate C. destruct r as [ | | | | g ty | | | | | | | | | ]; try discriminate C.
-      cbn [blk] in C. apply andb_prop in C as (C & C3). apply andb_prop in C as (C1 & C2). apply m32_e in C1.
+      cbn [blk] in C. apply andb_prop in C as (C & C3). apply andb_prop in C as (C1 & C2). apply andb_prop in C1 as (C1 & Cv). apply m32_e in C1. apply negb_true_iff in Cv.
+      assert (Eg0 : e ! g = None).
+      { destruct (e ! g) as [(bx, tx) |] eqn:Q0; [ | reflexivity ]. destruct (proj1 ei_e _ _ _ Q0) as (_ & _ & Iv). congruence. }
       apply RenderAnim.seq_inv in X as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & Hne)]; [ | exact (wc_ok _ _ _ _ _ _ _ C2 X1 I T) ].
       destruct (wc_ok _ _ _ _ _ _ _ C2 X1 I T) as (I1 & R1 & T1). apply RenderAnim.set_inv in X1 as (v & Ev & -> & -> & _).
-      destruct (RenderAnim.ev_gvar G empty_env m le g ty v Mint32 (PTree.gempty _ _) C1 Ev) as (bg & Sg & Lg). cbn [Mem.loadv] in Lg. rewrite Ptrofs.unsigned_zero in Lg.
+      destruct (RenderAnim.ev_gvar G e m le g ty v Mint32 Eg0 C1 Ev) as (bg & Sg & Lg). cbn [Mem.loadv] in Lg. rewrite Ptrofs.unsigned_zero in Lg.
       apply orb_true_iff in C3 as [C3 | C3]; apply andb_prop in C3 as (Eg & C3); apply Pos.eqb_eq in Eg; subst g.
       - refine (tl_ok s2 a C3 _ _ _ _ _ _ X2 I1 T1 _). intros v0 L. rewrite PTree.gss in L. injection L as <-. intros b o ->. exact (proj2 (j_o m I) bg b o Sg Lg).
       - destruct s2; try discriminate C3. destruct s2_1 as [ | | b l | | | | | | | | | | | ]; try discriminate C3. destruct l as [ | | | | | | | | | | | l0 fi tf | | ]; try discriminate C3.
@@ -863,7 +864,7 @@ Section SOUND.
         rewrite HgB in Sg. injection Sg as <-. pose proof (i_co _ _ _ _ _ _ _ _ _ (j_l m I)) as Lc. rewrite Lg in Lc. injection Lc as ->.
         inv Ew. match goal with Hx : eval_lvalue _ _ _ _ _ _ _ _ |- _ => rename Hx into Hlv end.
         assert (Ha : forall v0, (PTree.set a (Vptr pool oc) le) ! a = Some v0 -> v0 = Vptr pool oc) by (intros v0 L; rewrite PTree.gss in L; congruence).
-        destruct (proj2 (pad_ex ce Hce ss sn sf sb kc [] empty_env _ m T1 ei_e (fun o => o = oc) [a]
+        destruct (proj2 (pad_ex ce Hce ss sn sf sb kc lv e _ m T1 ei_e (fun o => o = oc) [a]
           ltac:(intros t0 v0 L M b0 o0 E; apply mem_i_true in M; destruct M as [<- | []]; rewrite (Ha v0 L) in E; injection E as <- <-; auto)) _ _ _ _ Hlv 104 Ed) as (-> & (o0 & -> & ->) & ->).
         match goal with Hx : deref_loc _ _ _ _ _ _ |- _ => inv Hx end; try congruence.
         match goal with Hx : access_mode _ = By_value _ |- _ => rewrite C4 in Hx; injection Hx as <- end.
@@ -871,7 +872,7 @@ Section SOUND.
         apply (proj1 (j_o m I)). rewrite <- Lp. f_equal. change OW.OSZ with 608 in *. change OW.NSLOT with 240 in *.
         rewrite Ptrofs.add_unsigned, !Ptrofs.unsigned_repr; change Ptrofs.max_unsigned with 4294967295; try lia. rewrite !Ptrofs.unsigned_repr; change Ptrofs.max_unsigned with 4294967295; lia.
     Qed.
-    Lemma c_ok : forall s, c_chk bset ce tab rft ss sn sf sb kc s = true -> forall le m t le' m' out, ex le m s t le' m' out -> WInv m -> TT le ->
+    Lemma c_ok : forall s, c_chk bset ce tab rft ss sn sf sb kc lv s = true -> forall le m t le' m' out, ex le m s t le' m' out -> WInv m -> TT le ->
       WInv m' /\ WRel m m' /\ TT le'.
     Proof.
       induction s; intros C le m t le' m' out X I T; cbn [c_chk] in C; apply orb_true_iff in C as [C | C];
@@ -884,11 +885,25 @@ Section SOUND.
   Theorem c_fun_ok : forall ce ks f, cext G ce -> c_fun bset ce tab rft ks f = true -> w_sem (Internal f) ks false.
   Proof.
     intros ce ks f Hce C m vargs t m' vres Hev Hva HI. unfold c_fun in C. destruct (sets_of XA4 (map proj ks) f) as (ss, sn).
-    apply andb_prop in C as (C & C5). apply andb_prop in C as (C & C4). apply andb_prop in C as (C & C3). apply andb_prop in C as (C1 & C2).
-    assert (Nv : fn_vars f = []) by (destruct (fn_vars f); [ reflexivity | discriminate C5 ]).
-    destruct (ObjAlloc.fcall_inv0 G f m vargs t m' vres Nv Hev) as (le & le' & out & Hbp & Hx & _).
+    apply andb_prop in C as (C & C4). apply andb_prop in C as (C & C3). apply andb_prop in C as (C1 & C2).
+    inv Hev. match goal with Hx : function_entry2 _ _ _ _ _ _ _ |- _ => inversion Hx as [_ _ _ Hav Hbp]; subst; clear Hx end.
+    match type of Hav with alloc_variables _ _ _ _ ?e0 ?m1 => rename e0 into e; rename m1 into ma end.
+    assert (D1 : DFW m ma) by exact (av_unch _ _ _ _ _ _ _ Hav).
+    destruct (w_inv m ma HI D1) as (I1 & R1).
+    assert (HE : EI' (map fst (fn_vars f)) e).
+    { split; [ | intros x Hx; exact (alloc_vars_has _ _ _ _ _ _ Hav x (mem_i_true _ _ Hx)) ].
+        intros x b ty Hx. destruct (alloc_vars_fresh _ _ _ _ _ _ Hav x b ty Hx) as [Hq0 | (Hpl & Hin)];
+          [ rewrite PTree.gempty in Hq0; discriminate Hq0 | ].
+        assert (Hn : Ple NB b) by exact (Ple_trans _ _ _ (w_nb m HI) Hpl).
+        split; [ intros E; subst b; exact (Plt_strict _ (Plt_Ple_trans _ _ _ (g_lt lp nb0 Hnb0 _ _ Hp) Hn)) | ].
+        split; [ | exact (mem_i_in _ _ Hin) ].
+        intros [E | (_ & Q0 & _)]; [ | exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q0 Hn)) ].
+        subst b. exact (Plt_strict _ (Plt_Ple_trans _ _ _ (g_lt lp nb0 Hnb0 _ _ HgB) Hn)). }
     pose proof (w_entry _ _ _ _ _ _ ks _ vargs _ C2 C3 C4 Hva Hbp) as T.
-    destruct (c_ok ce _ _ _ _ _ Hce _ C1 _ _ _ _ _ _ Hx HI T) as (I2 & R2 & _).
-    split; [ exact I2 | split; [ exact R2 | discriminate ] ].
+    match goal with Hx : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => destruct (c_ok ce _ _ _ _ _ _ e Hce HE _ C1 _ _ _ _ _ _ Hx I1 T) as (I2 & R2 & _) end.
+    match goal with Hx : Mem.free_list ?m2 _ = Some _ |- _ => assert (D3 : DFW m2 m');
+      [ apply (fl_unch _ _ _ _ Hx); intros b lo hi Hin i _; destruct (boe_in _ _ _ _ _ Hin) as (x & ty & Hx1); destruct (proj1 HE _ _ _ Hx1) as (Hq & Hq' & _); exact (dfx_np b i Hq Hq')
+      | destruct (w_inv m2 m' I2 D3) as (I3 & R3) ] end.
+    split; [ exact I3 | split; [ exact (wrel_trans _ _ _ (wrel_trans _ _ _ R1 R2) R3) | discriminate ] ].
   Qed.
 End SOUND.
