@@ -146,11 +146,11 @@ Proof using All.
   all: stp; stp; unfold outcome_switch; evs.
   all: stp; stp; apply TalkText.wp_if_any; evs; [ stp; apply wp_seta; intros ?; evs; apply wp_seta; intros ?; evs | apply wp_seta; intros ?; evs ].
   all: apply TalkText.wp_if_any; evs; [ stp; apply wp_seta; intros ?; evs; fpt ge Hcenv Hcm bm CUT._m 8; evs | stp ].
-  1, 3, 5: any1; any1; any1; intros m3 S; stp.
-  all: unfold Post; evs; unfold cst; intros v9 E9; change (Some (Vint (Int.repr 0)) = Some v9) in E9; injection E9 as <-; (split; [ reflexivity | ]);
+  1, 3, 5, 7, 9, 11: any1; any1; any1; intros m3 S.
+  all: stp.
+  all: unfold Post; evs; (split; [ reflexivity | ]);
     exists t2, m2; (split; [ exact EV | ]).
-  1-3: right; eexists; match goal with S : Mem.store _ _ _ _ _ = Some _ |- _ => ofs S; exact S end.
-  all: left; reflexivity.
+  all: first [ left; reflexivity | right; eexists; match goal with S : Mem.store _ _ _ _ _ = Some _ |- _ => exact S end ].
 Qed.
 End W.
 
@@ -185,7 +185,8 @@ Theorem disp_run : forall a m t m' vr, stay_act a -> Mem.load Mint32 m bm 12 = S
     /\ (m' = m1 \/ exists w, Mem.store Mint32 m1 bm 8 w = Some m').
 Proof using H12.
   intros a m t m' vr A La H.
-  refine (disp_wp G (TalkText.cenv_sl lp H12) cenv_ma (res_cut _ _ ltac:(vm_compute; reflexivity)) bm a A _ m t m' vr La H).
+  assert (Rq : resolves_to G CUT._check_for_instant_quicksand CUT.f_check_for_instant_quicksand) by (apply res_cut; vm_compute; reflexivity).
+  refine (disp_wp G (TalkText.cenv_sl lp H12) cenv_ma Rq bm a A _ m t m' vr La H).
   apply res_cut. unfold hand. destruct (a =? 4874); [ | destruct (a =? 536875782) ]; vm_compute; reflexivity.
 Qed.
 
