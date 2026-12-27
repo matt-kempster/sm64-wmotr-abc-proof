@@ -65,6 +65,7 @@ b.value{display:block;color:var(--sea);font-size:24px;letter-spacing:-.03em;font
 <p class="sub">A recorded match reaches this checkpoint. A ground match still needs a JP replay. A steering request shows the missing angle on a possible wall order. Only a replay that launches at T11, breaks the box and collects its child counts as a solution.</p>
 <div id="matches"></div>
 <div id="pushed"></div>
+<p id="railScope" class="sub"></p>
 <details open><summary>Closest recorded endpoints</summary><div id="miss"></div>
 <p>Ranking weighs horizontal distance, height, speed, facing, action and floor. Each row uses one actual history. A small gap in one column cannot compensate for a mismatch in another.</p></details>
 <button id="download">Save search results as JSON</button>
@@ -204,6 +205,10 @@ function render(){
  [r.method,r.route,r.branch?.family||"Base",r.sample,r.steps,r.walls.join(" → ")||"—",fmt(r.start.speed),r.start.yaw,r.reverseYaw?intervals(r.reverseYaw):"—",r.deficit??0,r.kind==="measured"?"Yes":r.match===true?"Yes":r.match===false?"No":"—"]));
  const touch=report.contacts;
  el("pushed").innerHTML="";
+ el("railScope").textContent="";
+ if(report.lastWalls.some(id=>id===975||id===976)&&q.coast1509){
+   el("railScope").textContent="Rocq check for 975 and 976. An isolated upper push leaves Mario over 48 units beyond static support. With the bounded companion pushes in Outer975.blocked, he cannot both stay supported and coast to this 1509 window. The search still lists angle requests so you can test other actions or larger corrections.";
+ }
  if(report.lastWalls.length){
    const selectedTurns=touch.filter(c=>report.lastWalls.includes(c.turn));
    const neg=touch.filter(c=>c.before?.speed<0);

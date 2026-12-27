@@ -232,6 +232,12 @@
       "f1509",
       "restricted",
       "From yaw −6647 after 1190, keeping 1042 → 1189 costs at least 3928 extra yaw units to face the right way on 1509. One walking turn and three slide adjustments total at most 3584."
+    ],
+    [
+      "w1190",
+      "outer975",
+      "reachable",
+      "On the 1038 approach the last road pushes come from 1190 and 1191. One update later Mario touches 975 in freefall."
     ]
   ],
   "notes": [
@@ -434,6 +440,16 @@
       "w1201",
       "Scout",
       "I’d been rooting for that 456-unit turn. Turns out you can give Mario any approach you like into 1026 and still come up 26 short. Taking 1022 buys us the same headache. I’d keep the extra walk for steering him somewhere else, well away from this pair."
+    ],
+    [
+      "outer975",
+      "Pip",
+      "Pick outer-free-held in the calculator. Stay on the 2728 line through 3626, then press C-up with (−51, −126). Release C-up with (0, −120) on 3628. Center through 3701. Now try (−84, 127) for one update. Switch to outer-aim-held for the same stick with B. Watch X on the following update. It goes up in both runs."
+    ],
+    [
+      "f1509",
+      "Jules",
+      "The second walk looked 85 angle units short of 1027 → 1355 → 975. That comparison gave us the speed exactly. It also gave us the wrong floor. All 744 replays of the shortlisted requests turned on 1184 and finished the comparison on 1503. I’d want a replay with a different first wall before spending time on the last 85 units."
     ]
   ],
   "proofs": [

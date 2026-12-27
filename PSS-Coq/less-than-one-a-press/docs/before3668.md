@@ -61,7 +61,7 @@ Keep the 1184 return **reachable** and the pickup **conditional**. The new restr
 
 A separate calculator check inverts the 16-yaw bins containing −14033, −14096, −14322 and −13916 plus their opposite bins, as in the [exit study](wall-ranges.md). With ordinary turns only, none works through 1201 → 1026 → 1184 → 1189, 1191 → 1041 → 1189 or 1198 → 1191 → 1189. The shorter 1184 → 1189 and both eight-turn lines via 1183 or 1185 each admit angles in all eight bins. This finite angle check gives no guarantee of compatible speed, height or position.
 
-**Next test.** Look for a negative-speed approach that leaves one of the four surviving walls with positive speed. For two coast updates to the exact comparison, target −319.587463 before the turning update and +318.587463 after. Prioritize a line that reaches the correct side of the wall before trying to improve yaw.
+**[Follow-up on 975 and 976](outer975.md).** We looked for a negative-speed approach that leaves one of the four surviving walls with positive speed. For two coast updates to the exact comparison, target −319.587463 before the turning update and +318.587463 after. The controller reached 975 only after leaving the road. The exact direct target also fails the new [ground check](rail-1177.md).
 
 ## Reproduction
 

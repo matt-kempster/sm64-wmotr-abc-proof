@@ -27,10 +27,11 @@
         "w1135",
         "charge982",
         "ledge",
-        "drop1191"
+        "drop1191",
+        "outer975"
       ],
-      "why": "The controller reaches 1509 at +316.587. One supplied turn gives a pickup with A held. A second walk can keep the speed, but its angle disappears on the next update. Switching from 1026 to 1022 leaves the same facing. Both shortcuts through 900 need further steering after that turn.",
-      "test": "Look for a fast approach that turns from negative to positive speed on 975, 976, 1189 or 1190. For the tested coast into 1509 we need incoming yaw −7589 to −7574 on the first pair or −7633 to −7618 on the second. The archived starts gave no fast positive departure there."
+      "why": "The controller reaches 1509 at +316.587. A supplied turn gives a pickup with A held. Contact with 975 comes in freefall. A supported outer turn fails the bounded coast check, and ten ordinary ground quarter-steps into the exact westward finish would cross a drop too large to stay grounded.",
+      "test": "Look for a landing or action change in the final ten quarter-steps that lets Mario turn west after the drop. Also compare the separate 1189 exit on floor 1507 at +315.642700 and yaw −14322."
     },
     {
       "id": "slide",

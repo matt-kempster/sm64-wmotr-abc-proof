@@ -1,5 +1,7 @@
 # Which controller histories reach a working finish?
 
+**[Outer rail search](outer975.md)** adds a required final turn and separates every recorded push from the wall that turned Mario. Use **Inspect 975 and 976** in `build/pss-tyler/bidirectional/outer975/index.html` for the airborne contact and B comparison. Selecting a different goal clears the final turn field.
+
 **[Follow-up on the 456-unit request](before3668.md)** checks steering before the rear reset. The calculator now has optional movement and final coast limits. The results below describe the original run with those switches off.
 
 The [wall calculator](wall-ranges.md) now works from both ends. Run the instructions below to open **build/pss-tyler/bidirectional/expanded/index.html** offline. Try the 1190 control, then switch to the target on floor 1509. The same controller history that gets through 1042 and 1189 misses the working angle for 1509.

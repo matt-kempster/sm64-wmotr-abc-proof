@@ -586,5 +586,37 @@
       "docs/before3668.md",
       "instrumentation/fast-reset/steering3668.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "How far would the rail have to push Mario back?",
+    "claim": "Imagine turning the slide off just after 975 pushes Mario out. How far would we have to move him to put a floor under his feet? Even allowing the game to round his position to whole units, more than 48. The same goes for 976. If both sides can push on the same check, getting lined up for the straight return takes more than 297 units from where the check began.",
+    "scope": "This covers the upper collision check on both versions of the slide. Allow the nearby walls one push each under the direction and distance limits in the report, plus 40 horizontal units for everything else. Mario cannot stay supported and coast into the small target on 1509 within those limits.",
+    "open": "A fall is outside this calculation. That matters because the real contact with 975 happens in midair. It still leaves the question of how to turn before landing.",
+    "spots": [
+      "outer975",
+      "w1190",
+      "f1509"
+    ],
+    "refs": [
+      "proofs/Outer975.v",
+      "docs/outer975.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Counting ten quarter-steps back from the pickup line",
+    "claim": "Start where the successful test turns Mario by hand on 1509. Give him that westward heading a little earlier. Following the last ten quarter-steps backward brings us to a drop from 1177 onto 1507 of at least 108.13 units. Mario leaves the ground once the drop exceeds 100.",
+    "scope": "Keep the final position within a quarter unit on each horizontal axis, speed within 1/32 of +316.587463 and facing between −14032 and −14017. The ground calculation allows only tiny corrections. The calculator also found two places where 1189 and 1190 might push together. The proof checks that both need the wrong height. The list of places comes from the calculator.",
+    "open": "The controller run gets there facing +8508, so there’s no contradiction. Can Mario land or change action late enough to turn after the drop? A different exit on 1507 also remains open.",
+    "spots": [
+      "f1509",
+      "w1189"
+    ],
+    "refs": [
+      "proofs/Rail1177.v",
+      "proofs/Rail1177Contacts.v",
+      "docs/rail-1177.md"
+    ]
   }
 ]

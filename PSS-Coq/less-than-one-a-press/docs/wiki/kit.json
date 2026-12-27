@@ -581,5 +581,35 @@
         "Enter 1015 at +19536 on the slower line and four updates later Mario leaves 1201 facing +19402."
       ]
     ]
+  },
+  {
+    "id": "outer975",
+    "title": "One update too late at the outside rail",
+    "author": "Kit",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Mario found the back of the rail one update after he ran out of road. On the way down, wall 974 pushed him first. Then came 975, the wall we’d been trying to reach at negative speed.",
+    "need": "The replay follows Kieran’s opening into the slide and builds speed on floor 982. Watch for 1201, 1192 and 1038 in that order. This approach uses controller inputs from the window onward. Keeping A held and leaving it up both work.",
+    "found": "At the edge on 3701 Mario had −280.086. On 3702 he still had −279.236. Yet his facing read −9206 before and after the collision. He was already falling when 975 pushed him away from the road.",
+    "gap": "The other face, 976, sits lower here. In 308 replays that touched 975, even the lowest collision check cleared the top of 976 by 890 units at that point along the rail. Farther along, the dividing line rises.",
+    "talk": "On 3702 the replays part company. Mario keeps falling in one and dives in the other. For a single update the dive shows +264.236. By the time the game moves him again the number is −16. Both runs carry him east.",
+    "refs": [
+      "instrumentation/fast-reset/approach975.md",
+      "docs/outer975.md",
+      "instrumentation/fast-reset/height975.py",
+      "proofs/Outer975.v"
+    ],
+    "moves": [
+      "lock",
+      "reflection",
+      "aircontrol"
+    ],
+    "links": [
+      [
+        "f1509",
+        "restricted",
+        "A push from the outside face alone leaves Mario too far from any road surface. The tested combination with an inward push cannot leave him on the ground with a straight return to 1509 under the stated bounds."
+      ]
+    ]
   }
 ]

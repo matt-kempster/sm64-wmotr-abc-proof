@@ -85,6 +85,7 @@ assert.throws(()=>join.query({target:goals[0],lastWalls:[975],maxTurns:0}));
 assert.throws(()=>join.query({target:goals[3],lastWalls:[975]}));
 elements.held.value="both";elements.outer.onclick();
 assert.deepEqual(api.get().lastWalls,[975,976]);
+assert.match(elements.railScope.textContent,/48 units/);
 assert.equal(api.get().stats.limited,false);
 assert.equal(api.get().contacts.filter(c=>c.turn===975||c.turn===976).length,0);
 assert.ok(!api.get().hits.length&&!api.get().measured.length);
@@ -101,6 +102,7 @@ if(bank.routes.some(r=>r.id==="outer-free-held")){
 elements.held.value="held";
 elements.goal.value="1";elements.goal.onchange();
 assert.equal(api.get().target.floor,1507);
+assert.equal(elements.railScope.textContent,"");
 elements.goal.value="2";elements.goal.onchange();
 assert.ok(api.get().hits.some(r=>r.route==="stick-42-held"&&r.sample===3690&&r.match&&r.walls.join()==="1042,1189"));
 assert.equal(api.get().stats.drift,0);
