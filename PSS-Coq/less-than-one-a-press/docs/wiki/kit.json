@@ -754,16 +754,19 @@
     "author": "Kit",
     "group": "approach",
     "verdict": "reachable",
-    "intro": "Mario landed on the road for a single update. On the next he was airborne again. At that spot above the bend, the stick changed his speed and direction. All 65,536 stick inputs sent him over the edge.",
-    "need": "Use Kieran’s opening through 461. Keep the stick at (−18, 127) through 479. Tap B at (−6, 127) on 480 and keep that stick through 501. Pull back on 502 and tap C-up at center on 503. Stay centered until B at (80, 127) on 521. The replay notes give the sticks past the rail and onto 1040.",
-    "found": "The turn kept Mario above +104 where walking left him at +48. He passed Rory Coughlan’s rail on the road side at +118.478 on 524 and bounced on 1584. He landed on 1040 at +119.440 on 545. With no extra buttons on 546, the fastest stick was (18, 121), giving +120.973. Both A histories gave the same range of speeds and headings.",
-    "gap": "The fastest stick carried Mario above 1509 at +121.423. He landed on 1501 and hit 1192 two updates later. A separate run flew within 0.060 horizontal units of the reference on 1509 at +113.368. Mario was still well above the road and heading the wrong way for the known finish.",
-    "talk": "On the landing at 1040 the speed display was a poll ahead of the distance traveled. Mario moved less than 30 units on takeoff. On the next update he covered just over 121.",
+    "intro": "On sample 524 Mario slipped past Rory Coughlan’s rail at +118.478. Three runs from there landed on 1040 at exactly the same time. One was fastest off the edge. A second almost matched the coordinates of a successful test farther down the road. A third got a bounce that let Mario come back uphill.",
+    "need": "Use Kieran’s opening through 461. Keep the stick at (−18, 127) through 479. Tap B at (−6, 127) on 480 and keep that stick through 501. Pull back on 502 and tap C-up at center on 503. Stay centered until B at (80, 127) on 521. Follow the rail replay through 524. The fast and close runs use different sticks from 525. The departure study gives the fast sequence and the joint steering study gives the close one.",
+    "found": "On the fast line he touched down on 545 at +120.604. Five stick positions tied at +122.136353 on takeoff. With (15, 80) followed by (0, 121) he crossed 1509 at +122.586 on 549. Both A histories gave the same result. A separate line flew within 0.001381 horizontal units of the reference at +121.868, one update earlier than the previous close pass.",
+    "gap": "Mario was 157.276 units above the road on that close pass. The pickup test began on the ground with a supplied turn. Another run turned back at 1191 and reached 1038 but never caught both walls at nim’s spot.",
+    "talk": "At takeoff the faster route traveled about 30 units downhill. The slower one covered almost 89. Look back one poll and the reason comes into view. Mario landed farther uphill on the slower route and got three quarters of movement before leaving the road.",
     "refs": [
       "instrumentation/fast-reset/carry544.md",
       "instrumentation/fast-reset/early544.md",
       "instrumentation/fast-reset/air1509.md",
-      "docs/rory-pin.md"
+      "docs/rory-pin.md",
+      "instrumentation/fast-reset/departure1040.md",
+      "instrumentation/fast-reset/lip1040.md",
+      "instrumentation/fast-reset/exit1040.md"
     ],
     "moves": [
       "turn502",
@@ -780,6 +783,48 @@
         "t11",
         "open",
         "Neither the faster pass nor the closer one produced the two wall pushes at nim’s spot."
+      ],
+      [
+        "f1502",
+        "reachable",
+        "The original landing on 1040 leaves enough room to change the stick after takeoff and bounce again on 1502."
+      ]
+    ]
+  },
+  {
+    "id": "f1502",
+    "title": "A second bounce before wall 1191",
+    "author": "Kit",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Mario rose from the road a second time. On one run he was still airborne when he hit the rail. On another he touched down just in time to turn back uphill.",
+    "need": "Follow the original 1040 landing on 545. Use the return sequence in the landing study starting with (19, 103) on 546. Watch for the bounce on 1502 on 556 and a grounded slide on 1501 one update later.",
+    "found": "On 558 the slide hit 1191. Sideways velocity went from +40.635 to −62.656. By 568 he was at 1038 with −93.610 signed speed, about 100 units from the T11 reference. A second run got within 97.749. Both worked with A inherited or up.",
+    "gap": "To use nim’s spot he needs the paired wall pushes. Here he reached 1038 by itself and got pushed away. None of the five recorded routes hit the box or collected the star through 624.",
+    "talk": "At first, poll 557 seemed an easy place to save speed. The fastest stick raised the reading from +109.017 to +111.158. Eleven updates later it left Mario about 17 units farther from the target.",
+    "refs": [
+      "instrumentation/fast-reset/exit1040.md",
+      "instrumentation/fast-reset/exit1040.py",
+      "instrumentation/fast-reset/departure1040.md"
+    ],
+    "moves": [
+      "lip1040"
+    ],
+    "links": [
+      [
+        "w1191",
+        "reachable",
+        "Landing before the wall gives a grounded turn back uphill."
+      ],
+      [
+        "w1038",
+        "reachable",
+        "Mario reaches this wall after 1191. The other wall in the pair is missing."
+      ],
+      [
+        "t11",
+        "open",
+        "Changing the bounce or the position of the 1191 turn could change which rail Mario reaches first."
       ]
     ]
   },

@@ -53,11 +53,11 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 ### 1. Skip the pin · 1–3%
 
-The turn on 502 still gives the fastest crossing at +118.478. The right post now gives both a grounded return and a steerable bounce. Neither carries the full charge to the rail. The downhill pickup still starts from a supplied landing.
+The +118.478 crossing now leads to +122.136 off 1040. A second bounce reaches 1038 from 1191. The close pass over 1509 still misses vertically by 157.276. Extra speed from the ordinary 1040 release is tightly limited.
 
-**Next test**  Keep the +118.478 crossing on 524. Vary the last grounded turn and the first airborne stick separately on 1040. Compare height, X velocity and steering time over 1509 before 1192.
+**Next test**  Move the bounce on 1502 before the turn on 1191. Check for 903 before 1038 and compare the actual return direction on 1511. Keep the slower landings in the search.
 
-[The three upper rail charges](https://pss-route-wiki.tra38.chatgpt.site/#spot/upper) · [A landing that skips the charge](https://pss-route-wiki.tra38.chatgpt.site/#spot/landing) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
+[The three upper rail charges](https://pss-route-wiki.tra38.chatgpt.site/#spot/upper) · [A landing that skips the charge](https://pss-route-wiki.tra38.chatgpt.site/#spot/landing) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [Past the end of the rail on 544](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1584) · [Back in the air after one landing on 1040](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1040) · [A second bounce before wall 1191](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1502) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
 ### 2. The final turn · 1–2%
 

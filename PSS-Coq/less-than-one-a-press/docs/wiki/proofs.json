@@ -758,5 +758,23 @@
       "proofs/RightWindow.v",
       "instrumentation/fast-reset/right-window.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "How much room is left at the edge of 1040?",
+    "claim": "Take +122.136353 and add 0.15 three times. You’d expect +122.586353. The game actually gives +122.586357 because it rounds along the way. Keeping those tiny differences lets us tell which stick wins. On the fastest landing we tested, (15, 80) reaches the exact takeoff maximum. Aiming nearly straight for three updates also reaches the speed ceiling over 1509.",
+    "scope": "The proof starts from three specific landings on 545. Their exact takeoff maxima round to +120.973221, +121.430550 and +122.136353. Now let the landing vary. Starting at +118.478394 on 524, 21 ordinary airborne updates allow at most +121.628426 before landing. With the slide length, steering and friction bounds in the study, taking off on 546 gives less than +123.19.",
+    "open": "Even the fastest landing leaves about 12.38 horizontal units to the reference on 549 when you maximize speed. A different approach gets far closer. Neither matches the grounded pickup. The wider bound leaves other actions, different timing and exceptional collisions open.",
+    "spots": [
+      "f1040",
+      "f1584"
+    ],
+    "refs": [
+      "proofs/LipOpt.v",
+      "proofs/Departure1040.v",
+      "proofs/LipBound.v",
+      "proofs/AirMaximum.v",
+      "instrumentation/fast-reset/departure1040.md"
+    ]
   }
 ]

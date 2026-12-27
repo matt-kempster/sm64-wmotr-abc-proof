@@ -650,6 +650,26 @@
       "f1584",
       "Jules",
       "Separate movement from the earlier wall check. Only 1676 pushed during the tested movement steps at the two fast releases, always east. The proof assumes a position after the earlier wall check. That distinction matters because the earlier check can move Mario almost four units west."
+    ],
+    [
+      "f1040",
+      "Pip",
+      "Freeze the fast approach on 545. Tap (15, 80), then hold (0, 121) for three polls. Rewind to 546. This time try (−121, 0), (−121, −10), (−121, −13). You’ve bought nearly 33 units west for 4.5 speed. Look down on 549. The floor under you has changed from 1509 to 1510. For the close run, load its own 545 landing first. Try (16, 117), (−7, 121), (12, 126), (19, 119). Check X and Z on 549, then look at the height."
+    ],
+    [
+      "f1040",
+      "Jules",
+      "Two coordinates match to within a thousandth each. Height is off by 157.276. The comparison run starts on the ground and uses a supplied turn. Counting the airborne pass as a connection would hide both differences."
+    ],
+    [
+      "f1502",
+      "Scout",
+      "I’d keep the slower landing in the search. The fastest one makes the turn at 1191 just fine and then sends Mario farther from the seam. If I could move one thing here, it’d be the spot where he bounces. I want to see 903 before 1038."
+    ],
+    [
+      "w1038",
+      "Jules",
+      "The return from 1502 reaches this wall on 568 with nearly 94 units of speed. Check the order in the contact log. Four pushes from 1038 alone don’t give the 903 then 1038 launch."
     ]
   ],
   "proofs": [
@@ -843,10 +863,13 @@
         "upper",
         "landing",
         "flight",
+        "f1584",
+        "f1040",
+        "f1502",
         "box",
         "star"
       ],
-      "A prepared landing skips the charge. The ordinary westward fall runs out of road before it can reach the setup."
+      "Mario can clear the short rail, bounce and take off again from 1040. A later bounce leads to 1038. The last connection to a pickup remains open."
     ],
     [
       "The slow landing",

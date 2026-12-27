@@ -1610,14 +1610,17 @@
     "precise": false,
     "name": "Leave 1040 after a single landing update",
     "setup": "Bounce on 1584 · Land on 1040 on 545",
-    "yaw": "−31815 to −30795 observed",
-    "pace": "+120.973 at takeoff",
-    "how": "After clearing the rail on 524, aim 8192 yaw units from facing for five polls, then along facing through 545. Use (18, 121) on 546 and (0, 121) on 547.",
-    "turn": "All 65,536 raw stick pairs with no extra buttons returned Mario to airborne butt slide on 546 in each A history. The extreme headings differ by 1020. He can steer again on 547.",
-    "speed": "The fastest stick leaves +120.973 on the speed display. Only 29.89 units of movement happen on takeoff. Travel returns to 121.12 on 547.",
-    "limit": "This covers one controller landing. On the straight continuation Mario lands on 1501 and his speed falls to +98.880 on the update that hits 1192.",
+    "yaw": "−31647 to −30623 on the fast approach",
+    "pace": "+122.136353 off 1040 · +122.586357 over 1509",
+    "how": "Keep the +118.478 crossing on 524. Follow the fast line in the departure study through 545. Use (15, 80) on 546 and (0, 121) on 547–549. For the close pass use the other approach, then (16, 117), (−7, 121), (12, 126), (19, 119).",
+    "turn": "On the fast approach (96, 9) and (−125, 33) reach opposite ends of the 512-unit turn allowance. With the fastest release instead, three airborne turns can move Mario nearly 33 units farther west for 4.5 speed.",
+    "speed": "The original landing tops out at +120.973. Changing the approach raises it to +122.136. A different landing gives a pass just 0.001381 horizontal units from the reference, 157.276 above it.",
+    "limit": "Rocq checks three individual speed maxima. The wider bound below +123.19 assumes 21 ordinary airborne updates from 524 and the stated slide conditions. The separate bounce on 1502 leads to 1038 without the required pair.",
     "refs": [
-      "../instrumentation/fast-reset/carry544.md"
+      "../instrumentation/fast-reset/carry544.md",
+      "../instrumentation/fast-reset/departure1040.md",
+      "../instrumentation/fast-reset/lip1040.md",
+      "../instrumentation/fast-reset/exit1040.md"
     ]
   },
   {
