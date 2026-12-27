@@ -169,19 +169,22 @@ Proof.
     + intros E k _ _ (s & Os & X). pose proof (SurfMore.LST_nil G m (Ls E) (proj1 (proj1 (proj2 Co))) s _ Os X) as Q. discriminate Q.
 Qed.
 (* Hterrain *)
-Theorem terrain_hold : forall EX : mem -> Prop, (forall m, EX m -> SpawnWalk.PIN lp m) ->
-  ObjPhase.call_rel G (fun m => HF.AA lp bm bc oc0 SafeB Sc m /\ HF.X5 lp bm bc oc0 SafeB pool la EX Sc m) (HF.HH lp bm bc oc0 SafeB pool la St) OLP._update_terrain_objects.
+Theorem terrain_both : forall EX : mem -> Prop, (forall m, EX m -> SpawnWalk.PIN lp m) ->
+  ObjPhase.call_rel G (fun m => HF.AA lp bm bc oc0 SafeB Sc m /\ HF.X5 lp bm bc oc0 SafeB pool la EX Sc m) (fun m => HF.AA lp bm bc oc0 SafeB St m /\ HF.HH lp bm bc oc0 SafeB pool la St m) OLP._update_terrain_objects.
 Proof.
   intros EX Pin bf fd m vargs t m' vr S F H Ev. pose proof (ter_entry EX Pin m H) as H0. clear H.
   destruct (TerWalk.ter_walk lp H12 bm PP CL (fun m0 H => proj1 (a_ow lp bm bc oc0 SafeB m0 (proj1 H))) sa_cur ts_cur) with (bf := bf) (fd := fd) (m := m) (vargs := vargs) (t := t) (m' := m') (vr := vr)
-    as ((_ & HP') & HC'); try assumption.
+    as ((HA' & HP') & HC'); try assumption.
   - intros m0 b c m1 (X & Y) Sb St. destruct (ctr_tw m0 b c m1 X Sb St) as (X' & Y' & _). exact (conj X' (Y' Y)).
   - intros l m0 b c m1 (X & _) Y Sb St. destruct (ctr_tw m0 b c m1 X Sb St) as (_ & _ & Y'). exact (Y' l Y).
-  - destruct HP' as (Co' & (w & V' & W') & P' & Hs' & _). destruct HC' as (w1 & V1 & _ & N & _). rewrite V' in V1. injection V1 as <-.
+  - split; [ exact HA' | ]. destruct HP' as (Co' & (w & V' & W') & P' & Hs' & _). destruct HC' as (w1 & V1 & _ & N & _). rewrite V' in V1. injection V1 as <-.
     split; [ exact Co' | split; [ | exact (conj P' Hs') ] ]. exists w. split; [ exact V' | ]. unfold vok in W'. apply andb_prop in W' as [W' _]. rewrite W'. cbn [andb].
     unfold nod0, lead. destruct (v_unl w); [ cbn [negb orb] | reflexivity ].
     assert (L : forall x, In x (v_lids w) -> d0 w x = false /\ lag w x = false).
     { intros x I. apply orb_false_iff. change (late w x = false). destruct (late w x) eqn:D; [ destruct (N eq_refl x I D) | reflexivity ]. }
     apply andb_true_intro. split; apply forallb_forall; intros x I; destruct (L x I) as (L1 & L2); [ rewrite L1 | rewrite L2 ]; reflexivity.
 Qed.
+Theorem terrain_hold : forall EX : mem -> Prop, (forall m, EX m -> SpawnWalk.PIN lp m) ->
+  ObjPhase.call_rel G (fun m => HF.AA lp bm bc oc0 SafeB Sc m /\ HF.X5 lp bm bc oc0 SafeB pool la EX Sc m) (HF.HH lp bm bc oc0 SafeB pool la St) OLP._update_terrain_objects.
+Proof. intros EX Pin bf fd m vargs t m' vr S F H Ev. exact (proj2 (terrain_both EX Pin bf fd m vargs t m' vr S F H Ev)). Qed.
 End WALK.
