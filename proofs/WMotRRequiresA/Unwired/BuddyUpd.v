@@ -316,7 +316,7 @@ Proof.
   { pose proof Hv as K. unfold holdv in K. rewrite B0 in K. cbn [forallb] in K. repeat rewrite andb_true_iff in K. tauto. }
   unfold placed in Pb. repeat rewrite andb_true_iff in Pb. destruct Pb as (((P1 & P2) & _) & _).
   apply BuddyFloat.feq_eq in P1; [ | lia .. ]. apply BuddyFloat.feq_eq in P2; [ | lia .. ]. rewrite P1, P2 in Ev.
-  destruct (drop_real lp H12 pool la bco gmo bms bmp Hp Hms m0 k0 v0 b0 rs E Dw m tc mA h (wi_wb _ _ F) Ev) as Rh.
+  pose proof (drop_real lp H12 pool la bco gmo bms bmp Hp Hms m0 k0 v0 b0 rs E Dw m tc mA h (wi_wb _ _ F) Ev) as Rh.
   assert (FA : fr WI m mA).
   { split; [ exact (Mem.unchanged_on_nextblock _ _ _ U) | ]. apply (Mem.unchanged_on_implies _ _ _ _ U). intros b z (_ & N) V. split; [ exact V | ].
     intros (id & I & Sb). apply N. right. exists id. split; [ right; unfold BQ; apply in_or_app; right; apply in_or_app; right; exact I | exact Sb ]. }

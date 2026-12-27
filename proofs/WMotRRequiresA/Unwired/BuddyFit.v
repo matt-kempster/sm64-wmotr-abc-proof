@@ -436,7 +436,7 @@ Proof.
   - constructor.
     + intros bp bs Sb1 Sb2. rewrite Smp in Sb1. injection Sb1 as <-. rewrite Hms in Sb2. injection Sb2 as <-. exact (e_ptr _ _ _ _ _ _ _ _ _ _ _ _ E').
     + exact (proj1 (e_sav _ _ _ _ _ _ _ _ _ _ _ _ E')).
-    + intros hd s Fh O _. exact (proj2 (e_geo _ _ _ _ _ _ _ _ _ _ _ _ E') hd s Fh O).
+    + destruct (e_geo _ _ _ _ _ _ _ _ _ _ _ _ E') as (_ & Gf & Gt). split; [ intros hd s Fh O _; exact (Gf hd s Fh O) | exact Gt ].
     + exact (e_gfx _ _ _ _ _ _ _ _ _ _ _ _ E').
   - split; [ exists rs; exact (conj (e_rings _ _ _ _ _ _ _ _ _ _ _ _ E') (e_in _ _ _ _ _ _ _ _ _ _ _ _ E')) | split; [ exact Rn' | ] ].
     unfold gl. rewrite Sco, CM.load_eq. exact (e_cur _ _ _ _ _ _ _ _ _ _ _ _ E').
