@@ -26,8 +26,11 @@ From SM64.Generated Require object_list_processor level_update math_util.
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FpuValue.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjLoop ObjCensus CollWalk.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldMore HoldKeep BuddyPlace TalkStart TalkStage TouchNear SurfSqrt CollBud.
-From SM64.Proofs.WMotRRequiresA.Unwired Require EmaTalk ObjLists SavePin.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldMore HoldKeep BuddyPlace.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import TalkStart TalkStage TouchNear.
+From SM64.Proofs.WMotRRequiresA Require Import SurfSqrt CollBud.
+From SM64.Proofs.WMotRRequiresA.Unwired Require EmaTalk.
+From SM64.Proofs.WMotRRequiresA Require ObjLists SavePin.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation u := Ptrofs.unsigned.

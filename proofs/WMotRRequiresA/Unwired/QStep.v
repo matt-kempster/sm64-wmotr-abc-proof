@@ -16,7 +16,8 @@ From SM64.Generated Require surface_collision mario math_util mario_step level_u
 From SM64.Proofs Require Import MarioModel.MathGeomGated.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList CeilList.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore CopyHold WallStay SpawnStay StepCalls BuddyGeo EntryFloor.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlat WallOff HoldMore CopyHold WallStay SpawnStay StepCalls BuddyGeo.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import EntryFloor.
 Import ListNotations.
 Module MU := math_util.
 Module MS := mario_step.

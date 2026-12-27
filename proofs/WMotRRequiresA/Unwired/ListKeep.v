@@ -18,7 +18,7 @@ From compcert Require Import Coqlib Integers Values AST Memory Globalenvs Clight
 From SM64.Generated Require object_list_processor.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjCensus BhvVM ObjMake ObjLoop.
-From SM64.Proofs.WMotRRequiresA.Unwired Require HoldSame ObjLists.
+From SM64.Proofs.WMotRRequiresA Require HoldSame ObjLists.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OL := ObjLists.

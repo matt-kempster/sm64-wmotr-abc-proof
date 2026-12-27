@@ -22,9 +22,14 @@ From SM64.Proofs Require Import MarioModel.LinkedTwelve MarioModel.OsDmaFloor.
 From SM64.Proofs Require MarioModel.MWFReal.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FfWorld CollSlots SurfFloat SurfXf.
 From SM64.Proofs.WMotRRequiresA Require InteractFoot MpiRows MpiWall MpiSplit AudioInv NaSplit MarioFoot FpuFloor ExtInert FfKeepCheck.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore HoldKeep MarioHold EmaCalls GeoStay MpiStay EmaDisp EmaHand EmaChain
-  StepCalls TalkPush TalkText MarioEma TalkStart EmaQuiet.
-From SM64.Proofs.WMotRRequiresA.Unwired Require HoldFrame EmaTalk EmaEntry EmaDlg BuddyFit SpawnRun.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlat WallOff HoldMore HoldKeep MarioHold.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaCalls GeoStay MpiStay EmaDisp EmaHand EmaChain.
+From SM64.Proofs.WMotRRequiresA Require Import StepCalls.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import TalkPush TalkText MarioEma TalkStart EmaQuiet.
+From SM64.Proofs.WMotRRequiresA Require HoldFrame.
+From SM64.Proofs.WMotRRequiresA.Unwired Require EmaTalk EmaEntry EmaDlg.
+From SM64.Proofs.WMotRRequiresA Require BuddyFit.
+From SM64.Proofs.WMotRRequiresA.Unwired Require SpawnRun.
 From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
 Local Open Scope Z_scope.

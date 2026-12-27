@@ -19,8 +19,10 @@ From SM64.Proofs Require Import MarioModel.LinkedTwelve.
 From SM64.Proofs Require MarioModel.OutParamSurface.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FfWorld CollSlots.
 From SM64.Proofs.WMotRRequiresA Require RenderAnim UmiFoot GeoFoot MpiSplit InteractFoot ObjPhase AudioInv ProRows MarioFoot.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import WallOff HoldMore WallStay EmaCalls EmaBits GeoStay MpiStay EmaDisp.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat HoldKeep MarioHold MarioEma EmaHand EmaChain.
+From SM64.Proofs.WMotRRequiresA Require Import WallOff HoldMore WallStay.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaCalls EmaBits GeoStay MpiStay EmaDisp.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlat HoldKeep MarioHold.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import MarioEma EmaHand EmaChain.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaTalk EmaQuiet.
 From SM64.Proofs.WMotRRequiresA.Unwired Require MarioTalk9.
 From SM64.Proofs Require Import MarioModel.OsDmaFloor.

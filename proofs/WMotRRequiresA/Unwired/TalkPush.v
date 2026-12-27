@@ -20,7 +20,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require mario level_update.
 From SM64.Proofs Require Import MarioModel.MathGeomGated.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore MarioHold CopyHold SpawnStay StepCalls.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlat WallOff HoldMore MarioHold CopyHold SpawnStay StepCalls.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation F32 := (Binary.is_finite 24 128).

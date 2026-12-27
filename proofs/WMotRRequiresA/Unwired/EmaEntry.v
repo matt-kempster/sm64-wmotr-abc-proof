@@ -28,8 +28,14 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve OsD
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import RegRange FloorList FloorHeight FloorExec FfWorld CollSlots.
 From SM64.Proofs.WMotRRequiresA Require AnimData AnimWorld AnimKeep SmaFoot AirXc GeoCalls GeoSquish SurfXf MarioFoot ObjPhase.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import WallOff HoldMore WallStay EmaCalls GeoStay.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold SavePin HoldKeep SpawnStay StepCalls BuddyGeo EntryFloor QStep AirStay SpawnRun TalkText TabsSine EmaDisp HoldFrame BuddyFloat MarioEma EmaTalk EmaQuiet.
+From SM64.Proofs.WMotRRequiresA Require Import WallOff HoldMore WallStay.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaCalls GeoStay.
+From SM64.Proofs.WMotRRequiresA Require LidHold SavePin HoldKeep SpawnStay StepCalls BuddyGeo.
+From SM64.Proofs.WMotRRequiresA.Unwired Require EntryFloor QStep AirStay SpawnRun TalkText.
+From SM64.Proofs.WMotRRequiresA Require TabsSine.
+From SM64.Proofs.WMotRRequiresA.Unwired Require EmaDisp.
+From SM64.Proofs.WMotRRequiresA Require HoldFrame BuddyFloat.
+From SM64.Proofs.WMotRRequiresA.Unwired Require MarioEma EmaTalk EmaQuiet.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaChain.
 From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.

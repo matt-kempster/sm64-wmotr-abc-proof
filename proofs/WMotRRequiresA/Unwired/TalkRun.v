@@ -16,7 +16,8 @@ From SM64.Generated Require surface_collision mario interaction.
 From SM64.Proofs Require Import MarioModel.MathGeomGated.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList CeilList TerrainSound.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore CopyHold WallStay SpawnStay StepCalls TalkPush.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlat WallOff HoldMore CopyHold WallStay SpawnStay StepCalls.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import TalkPush.
 Import ListNotations.
 Module INT := interaction.
 Local Open Scope Z_scope.

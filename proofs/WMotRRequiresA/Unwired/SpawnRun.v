@@ -17,7 +17,8 @@ From SM64.Generated Require surface_collision mario mario_step mario_actions_cut
 From SM64.Proofs Require Import MarioModel.MathGeomGated.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList CeilList TerrainSound.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore HoldKeep CopyHold WallStay SpawnStay StepCalls BuddyGeo EntryFloor QStep GravStep AirStay.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlat WallOff HoldMore HoldKeep CopyHold WallStay SpawnStay StepCalls BuddyGeo.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import EntryFloor QStep GravStep AirStay.
 Import ListNotations.
 Module MS := mario_step.
 Module SC := surface_collision.

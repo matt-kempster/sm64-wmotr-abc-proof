@@ -19,7 +19,8 @@ From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FfWorld.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve.
 From SM64.Generated Require level_update object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require CollSlots MarioFoot ObjWorld ObjKit AirXc MpiPush MpiText CtrCall FpuFloor InteractFoot.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore HoldKeep CopyHold WallStay SpawnStay StepCalls SpawnRun TalkPush TalkRun.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlat WallOff HoldMore HoldKeep CopyHold WallStay SpawnStay StepCalls.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import SpawnRun TalkPush TalkRun.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation u := Ptrofs.unsigned.

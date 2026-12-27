@@ -12,8 +12,8 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require surface_collision.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorHeight FloorComplete FloorBound.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff StepCalls.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import FloorTop BuddyGeo.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlat WallOff StepCalls.
+From SM64.Proofs.WMotRRequiresA Require Import FloorTop BuddyGeo.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation u := Ptrofs.unsigned.

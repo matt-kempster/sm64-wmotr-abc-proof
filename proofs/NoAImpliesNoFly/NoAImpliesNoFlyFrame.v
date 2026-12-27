@@ -120,7 +120,7 @@ From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
 From SM64.Proofs Require FpuFloor OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require NaSplit ExtInert LsContract AudioInv LevelKeep LevelFlank
   ObjPhase ObjLoop ObjWorld FrameCalls PlatformKeep PollFlank PollKeep HeightFrame UnloadRows UnloadPc ObjStep FpuValue.
-From SM64.Proofs.WMotRRequiresA.Unwired Require HoldReal.
+From SM64.Proofs.WMotRRequiresA Require HoldReal.
 
 Section NoAImpliesNoFlyFrame.
   Variable lp : Clight.program.

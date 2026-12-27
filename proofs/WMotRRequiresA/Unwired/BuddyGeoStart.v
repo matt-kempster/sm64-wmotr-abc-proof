@@ -8,7 +8,7 @@ From compcert Require Import Coqlib Globalenvs Memory Ctypes Clight.
 From SM64.Proofs Require Import Interp.LinkGenv Interp.InitMemC Interp.InterpFrame.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import TerrainRun AudioBoot.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidStart BuddyGeo.
+From SM64.Proofs.WMotRRequiresA Require LidStart BuddyGeo.
 Module LS := LidStart.
 Module BG := BuddyGeo.
 

@@ -55,7 +55,7 @@ From SM64.Proofs.WMotRRequiresA Require Import TabDef.
 From SM64.Proofs.WMotRRequiresA Require AudioBoot.
 From Coq Require String.
 Import String.StringSyntax.
-From SM64.Proofs.WMotRRequiresA.Unwired Require HoldReal RuleStart.
+From SM64.Proofs.WMotRRequiresA Require HoldReal RuleStart.
 From SM64.Generated Require object_list_processor.
 Import ListNotations.
 Arguments Done {A}.

@@ -23,8 +23,10 @@ From SM64.Proofs Require Import MarioModel.LinkedTwelve.
 From SM64.Proofs Require MarioModel.OutParamSurface.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FfWorld CollSlots.
 From SM64.Proofs.WMotRRequiresA Require RenderAnim UmiFoot GeoFoot MpiSplit InteractFoot ObjPhase AudioInv ProRows MarioFoot.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import WallOff HoldMore WallStay EmaCalls EmaBits GeoStay MpiStay EmaDisp.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold LidPlat BuddyGeo EntryFloor.
+From SM64.Proofs.WMotRRequiresA Require Import WallOff HoldMore WallStay.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaCalls EmaBits GeoStay MpiStay EmaDisp.
+From SM64.Proofs.WMotRRequiresA Require LidHold LidPlat BuddyGeo.
+From SM64.Proofs.WMotRRequiresA.Unwired Require EntryFloor.
 From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
 Local Open Scope Z_scope.

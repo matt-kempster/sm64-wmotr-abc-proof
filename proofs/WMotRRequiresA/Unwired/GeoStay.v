@@ -25,12 +25,14 @@ From SM64.Proofs Require Import AGates NoAImpliesNoFlyLinked NoAActions EngineV2
 From SM64.Proofs.WMotRRequiresA Require UmiRow.
 From SM64.Proofs.WMotRRequiresA Require WMotRWorld HeightInvariant FfWorld AnimKeep FrameSplit RenderAnim UmiSplit FfComplete
   AirMatch FloorLow FloorBound SurfXf SurfFloat MplatKeep.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidReal LidPlat LidHold LidPlace TalkPush.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import WallOff HoldMore WallStay EmaCalls.
+From SM64.Proofs.WMotRRequiresA Require LidReal LidPlat LidHold LidPlace.
+From SM64.Proofs.WMotRRequiresA.Unwired Require TalkPush.
+From SM64.Proofs.WMotRRequiresA Require Import WallOff HoldMore WallStay.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaCalls.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
-Module CM := SM64.Proofs.WMotRRequiresA.Unwired.LidHold.CM.
+Module CM := SM64.Proofs.WMotRRequiresA.LidHold.CM.
 Module RA := RenderAnim.
 Module LU := SM64.Generated.level_update.
 Module SC := surface_collision.

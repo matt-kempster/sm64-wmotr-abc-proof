@@ -103,7 +103,7 @@ rotated about it. So the box site of `native_res_on` (`bhvExclamationBox`@8) is 
 not. In the game Mario is in the dialog, about 400 units from the lid. Distance to the box does not help: one is
 about 265 units (level) from that lid, and it reaches action 4 about 8 frames after the hit.
 
-**Clause H** (`Unwired/LidHold.v`, `hold` between two object updates, `hold_b` between two frames). In words:
+**Clause H** (`LidHold.v`, `hold` between two object updates, `hold_b` between two frames). In words:
 - *Lids.* Locked: every lid is active, in action 0. Unlocked, each lid still in its ring is in one of:
   - D0: it has not run yet, no stop is requested or running, and Mario is where he entered (`entry`: action
     `ACT_SPAWN_NO_SPIN_AIRBORNE`, x = -67, z = -16).
@@ -181,7 +181,7 @@ state position = object position (platform displacement moves only the first, co
 | Buddy native (`native_res_on`) | unlocks only with Mario in state 8 and no cutscene; finds a lid; never moves |
 | Other natives (`native_res_on`) | footprint: none writes a cell H reads; box surfaces stay off the strip |
 | Mario: interaction | talking starts only by touching the buddy: needs "he is in Mario's collision list, so within 137", a fact of the stage from `detect_object_collisions` to Mario's update, not a clause |
-| Mario: waiting and reading rows | they do not move him or leave by themselves (both intangible): handlers PROVED (`MarioTalk.wait_run`, `read_run`); wall pushes OPEN. Plan for all of Mario's code, and four facts H lacks: header of `Unwired/MarioHold.v` |
+| Mario: waiting and reading rows | they do not move him or leave by themselves (both intangible): handlers PROVED (`MarioTalk.wait_run`, `read_run`); wall pushes OPEN. Plan for all of Mario's code, and four facts H lacks: header of `MarioHold.v` |
 | Mario: the 7 actions of `LidHold.STOPA` | they drop the request before they end |
 | Mario: every other action row | does not request a stop (`LidCensus.stop_callers`) |
 | Camera (`Hcam_phi`) | the four cutscene cells, the timers, the stop bits |
