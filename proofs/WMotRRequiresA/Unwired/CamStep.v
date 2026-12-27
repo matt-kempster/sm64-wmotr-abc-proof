@@ -289,7 +289,8 @@ Qed.
    of the 496 bodies change none of the cells nor Mario's state (byte 48 is a
    hole, the globals are out of FP).  They also never turn on bit 11 of
    the flags (CamHole.FK, for r_ini).  CamEff.ef_sound: the effects of 61 of
-   the 71 live bodies left.  Left: update_camera's own body, play_cutscene
+   the 71 live bodies left.  CamLeft: start_cutscene.  CamKnow: init_camera,
+   camera_course_processing, cutscene_door_mode (known cells: KF_tabs).  Left: update_camera's own body, play_cutscene
    and the rest of CamEffTab.ef_left.
    Needed on top, by reading (without them Hcam is false on phantom states):
    the shot arrays, sCameraTriggers and the dance tables hold their

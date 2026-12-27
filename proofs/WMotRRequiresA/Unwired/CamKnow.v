@@ -14,8 +14,8 @@ From SM64.Generated Require camera.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve CensusV2 Generic.PermWalk.
 From SM64.Proofs.WMotRRequiresA Require Import CamFootKit CamFootSound CamFootTable ObjTable CamFootInst.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import CamFlag CamHoleTab CamHole CamEffTab CamEff CamKnowTab.
-From SM64.Proofs Require FpuFloor OsDmaFloor.
-From SM64.Proofs.WMotRRequiresA Require AudioInv.
+From SM64.Proofs Require FpuFloor OsDmaFloor MathGeomGated.
+From SM64.Proofs.WMotRRequiresA Require AudioInv TabDef Tabs.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
@@ -182,10 +182,16 @@ Section KNOW.
     rewrite (kev_ok _ _ _ _ _ _ _ _ K Kf Kk E X), (bool_m _ _ _ Mem.empty) in B. congruence.
   Qed.
 
+  (* what a function does from a memory with the known cells *)
+  Definition kfsd (fd : Clight.fundef) (s : fsig) (l : list eff) : Prop := forall m vargs t m' vres, KF m -> eval_funcall function_entry2 ge m fd vargs t m' vres ->
+    Forall2 (vokm m) (fst s) vargs -> St m -> FR XP2 m m' /\ St m' /\ vokm m' (snd s) vres /\ FK m m' /\ exists x, In x l /\ EF x m m'.
+  Definition KT (t3 : etab) : Prop := forall g s l, et_find g t3 = Some (s, l) -> forall b fd, Genv.find_symbol ge g = Some b ->
+    Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> kfsd fd s l.
   Section W.
-  Variables (ce : composite_env) (lv : list ident) (tc : ident -> fcls) (rc : fcls) (t2 : etab).
+  Variables (ce : composite_env) (lv : list ident) (tc : ident -> fcls) (rc : fcls) (t2 t3 : etab).
   Hypothesis Hce : CEok ce.
   Hypothesis Ht2 : TG lp cb co nl t2.
+  Hypothesis Ht3 : KT t3.
   Notation Snd0 := (Sound lp cb co nl ce lv tc rc).
   Definition KS (k : PTree.t int) (s : statement) (r : res) (k' : PTree.t int) : Prop :=
     forall e le m t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out -> KF m -> Kok k le -> KEIL m lv e -> KTP m tc le -> St m ->
@@ -201,7 +207,19 @@ Section KNOW.
   Proof. intros s r k E. apply ks_kill. intros e le m t le' m' out X _ _. exact (proj1 (es_sound lp H12 Hsq Hlsai Hfloor cb co HSZ Hgcb nl HG Hcbnl ce lv tc rc t2 Hce Ht2) _ _ E _ _ _ _ _ _ _ X). Qed.
   Lemma ks_opt : forall s k r k', option_map (fun r => (r, kkill k s)) (es ce lv tc rc t2 s) = Some (r, k') -> KS k s r k'.
   Proof. intros s k r k' H. destruct (es ce lv tc rc t2 s) as [x|] eqn:E; [ | discriminate H ]. injection H as <- <-. exact (ks_es _ _ _ E). Qed.
-  Theorem kw_sound : forall s k r k', kw ce lv tc rc t2 k s = Some (r, k') -> KS k s r k'.
+  Lemma k_call_ok : forall k a al l, k_call ce lv tc t3 a al = Some l -> KS k (Scall None a al) (r_one l) (kkill k (Scall None a al)).
+  Proof.
+    intros k a al l H. apply ks_kill. intros e le m t le' m' out X Kf Kk K P S. unfold k_call in H.
+    destruct a as [ | | | | g [ | | | | | | targs' tres' cc' | | ] | | | | | | | | | ]; try discriminate H. destruct (mem_idf g lv) eqn:Ng; [ discriminate H | ].
+    destruct (et_find g t3) as [[[pcs rc'] l']|] eqn:Eg; [ | discriminate H ]. destruct (fargs_ok ce ch_FP ch_pins lv tc al pcs) eqn:Ea; [ | discriminate H ]. injection H as <-.
+    inv X. match goal with C : classify_fun _ = _ |- _ => cbn in C; injection C as <- <- <- end.
+    match goal with C : eval_expr _ _ _ _ (Evar g _) _ |- _ => destruct (MathGeomGated.evar_fun_val _ _ _ _ _ _ _ _ _ C (nv_none _ _ m e g K Ng)) as (bf & Sy & ->) end.
+    match goal with C : Genv.find_funct _ _ = Some _, D : eval_exprlist _ _ _ _ _ _ _, X0 : eval_funcall _ _ _ _ _ _ _ _ |- _ =>
+      pose proof (fargs_sound ge e le m ce ch_FP ch_pins lv tc cb co cf_SZ nl Hce HSZ P (proj1 K) (proj2 K) (proj1 (proj1 S)) _ _ _ D _ Ea) as A;
+      destruct (Ht3 g _ _ Eg bf _ Sy C _ _ _ _ _ Kf X0 A S) as (F & S' & _ & Fk & E0) end.
+    exact (conj F (conj S' (conj (CamFootSound.KTP_mono ge ch_FP cb co cf_SZ nl _ _ _ _ (FR_n lp cb co nl _ _ _ F) P) (conj I (conj Fk E0))))).
+  Qed.
+  Theorem kw_sound : forall s k r k', kw ce lv tc rc t2 t3 k s = Some (r, k') -> KS k s r k'.
   Proof.
     induction s; intros k r k' H; cbn [kw] in H; try exact (ks_opt _ _ _ _ H).
     - (* set *) destruct (good ce lv tc rc (Sset i e)) eqn:G; [ | discriminate H ]. injection H as <- <-. intros e0 le m t le' m' out X Kf Kk K P S.
@@ -211,8 +229,9 @@ Section KNOW.
       + intros _ x n Q. inv X. match goal with A : eval_expr _ _ _ _ e _ |- _ => rename A into Xe end. destruct (kev lv k e) as [n0|] eqn:Ke.
         * rewrite PTree.gsspec in *. destruct (peq x i); [ injection Q as <-; f_equal; exact (kev_ok _ _ _ _ _ _ _ _ K Kf Kk Ke Xe) | exact (Kk _ _ Q) ].
         * rewrite PTree.grspec in Q. destruct (PTree.elt_eq x i) as [| N]; [ discriminate Q | ]. rewrite PTree.gso by exact N. exact (Kk _ _ Q).
+    - (* call *) destruct o; [ exact (ks_opt _ _ _ _ H) | ]. destruct (k_call ce lv tc t3 e l) as [l1|] eqn:Ec; [ injection H as <- <-; exact (k_call_ok _ _ _ _ Ec) | exact (ks_opt _ _ _ _ H) ].
     - (* seq *) destruct (fl_pair lv s1 s2); [ exact (ks_opt (Ssequence s1 s2) _ _ _ H) | ].
-      destruct (kw ce lv tc rc t2 k s1) as [[x k1]|] eqn:E1; [ | discriminate H ]. destruct (kw ce lv tc rc t2 k1 s2) as [[y k2]|] eqn:E2; [ | discriminate H ]. injection H as <- <-.
+      destruct (kw ce lv tc rc t2 t3 k s1) as [[x k1]|] eqn:E1; [ | discriminate H ]. destruct (kw ce lv tc rc t2 t3 k1 s2) as [[y k2]|] eqn:E2; [ | discriminate H ]. injection H as <- <-.
       pose proof (IHs1 _ _ _ E1) as Ha. pose proof (IHs2 _ _ _ E2) as Hb. intros e le m t le' m' out X Kf Kk K P S. inv X.
       + match goal with A : exec_stmt _ _ _ _ _ s1 _ _ _ _, B : exec_stmt _ _ _ _ _ s2 _ _ _ _ |- _ => rename A into Xa; rename B into Xb end.
         destruct (Ha _ _ _ _ _ _ _ Xa Kf Kk K P S) as (F1 & S1 & P1 & _ & K1 & D1 & Q1).
@@ -228,7 +247,7 @@ Section KNOW.
       + intros e0 le m t le' m' out X Kf Kk K P S. inv X.
         match goal with A : eval_expr _ _ _ _ e _, B : bool_val _ _ _ = Some _ |- _ => pose proof (ktest_ok _ _ _ _ _ _ _ _ _ K Kf Kk Kt A B); subst end.
         destruct b; [ eapply (IHs1 _ _ _ H) | eapply (IHs2 _ _ _ H) ]; eassumption.
-      + destruct (kw ce lv tc rc t2 k s1) as [[x k1]|] eqn:E1; [ | discriminate H ]. destruct (kw ce lv tc rc t2 k s2) as [[y k2]|] eqn:E2; [ | discriminate H ]. injection H as <- <-.
+      + destruct (kw ce lv tc rc t2 t3 k s1) as [[x k1]|] eqn:E1; [ | discriminate H ]. destruct (kw ce lv tc rc t2 t3 k s2) as [[y k2]|] eqn:E2; [ | discriminate H ]. injection H as <- <-.
         apply ks_kill. intros e0 le m t le' m' out X Kf Kk K P S. inv X. match goal with A : exec_stmt _ _ _ _ _ (if ?q then _ else _) _ _ _ _ |- _ => rename A into Xc; destruct q end;
           [ destruct (IHs1 _ _ _ E1 _ _ _ _ _ _ _ Xc Kf Kk K P S) as (F & S' & P' & O & Fk & D & _) | destruct (IHs2 _ _ _ E2 _ _ _ _ _ _ _ Xc Kf Kk K P S) as (F & S' & P' & O & Fk & D & _) ];
           refine (conj F (conj S' (conj P' (conj O (conj Fk _))))); unfold CamEff.did in *; destruct out; cbn [pick r_un r_n r_b r_r] in *; auto; destruct D as (u & Iu & Eu); exists u;
@@ -246,15 +265,15 @@ Section KNOW.
   End W.
   (* a body without a return falls through *)
   Definition outs (f : Clight.function) (r : res) : list eff := if noret (fn_body f) then r_n r else un (r_n r) (r_r r).
-  Theorem kw_fun : forall ce t2 f pcs rc r k' tc, CEok ce -> TG lp cb co nl t2 -> tc = ftc_of ce ch_FP ch_pins (ch_tab ++ et_sig t2)%list ch_it pcs f ->
-    fpar_ok tc (map fst (fn_params f)) pcs = true -> kw ce (map fst (fn_vars f)) tc rc t2 (PTree.empty _) (fn_body f) = Some (r, k') ->
+  Theorem kw_fun : forall ce t2 t3 f pcs rc r k' tc, CEok ce -> TG lp cb co nl t2 -> KT t3 -> tc = ftc_of ce ch_FP ch_pins (ch_tab ++ et_sig t2)%list ch_it pcs f ->
+    fpar_ok tc (map fst (fn_params f)) pcs = true -> kw ce (map fst (fn_vars f)) tc rc t2 t3 (PTree.empty _) (fn_body f) = Some (r, k') ->
     forall m vargs t m' vres, KF m -> eval_funcall function_entry2 ge m (Internal f) vargs t m' vres -> Forall2 (vokm m) pcs vargs -> St m ->
       FR XP2 m m' /\ St m' /\ vokm m' rc vres /\ FK m m' /\ exists x, In x (outs f r) /\ EF x m m'.
   Proof.
-    intros ce t2 f pcs rc r k' tc Hce Ht _ Hp Kw m vargs t m' vres Kf X A S.
+    intros ce t2 t3 f pcs rc r k' tc Hce Ht Ht3 _ Hp Kw m vargs t m' vres Kf X A S.
     refine (body_gen lp cb co Hgcb nl HG Hcbnl f pcs rc _ tc (outs f r) KF eq_refl Hp _ m vargs t m' vres X A S (fun m1 L => KF_old m m1 L Kf)).
     intros e le m0 t0 le' m1 out Xb Kf0 K P S1. unfold outs.
-    destruct (kw_sound ce _ tc rc t2 Hce Ht _ _ _ _ Kw _ _ _ _ _ _ _ Xb Kf0 ltac:(intros x n Q; rewrite PTree.gempty in Q; discriminate Q) K P S1) as (F & S' & _ & O & Fk & D & _).
+    destruct (kw_sound ce _ tc rc t2 t3 Hce Ht Ht3 _ _ _ _ Kw _ _ _ _ _ _ _ Xb Kf0 ltac:(intros x n Q; rewrite PTree.gempty in Q; discriminate Q) K P S1) as (F & S' & _ & O & Fk & D & _).
     refine (conj F (conj S' (conj O (conj Fk _)))). unfold CamEff.did in D. destruct out; cbn [pick] in D; auto; destruct D as (u & Iu & Eu); exists u; (split; [ | exact Eu ]).
     - destruct (noret (fn_body f)); [ exact Iu | apply un_l; exact Iu ].
     - destruct (noret (fn_body f)) eqn:Nr; [ exfalso; exact (noret_ok _ _ _ _ _ _ _ _ _ Xb Nr _ eq_refl) | apply un_r; exact Iu ].
@@ -265,21 +284,38 @@ Section KNOW.
   Lemma cam_int : forall g f b fd, (prog_defmap camera.prog) ! g = Some (Gfun (Internal f)) -> Genv.find_symbol ge g = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> fd = Internal f.
   Proof. intros g f b fd D. exact (find_int lp H12 _ 34%nat g f b fd eq_refl D). Qed.
   (* a camera function, called on the Camera in WMotR *)
-  Definition cfun (g : ident) (l : list eff) : Prop := forall b fd, Genv.find_symbol ge g = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
-    forall m vargs t m' vres, KF m -> eval_funcall function_entry2 ge m fd vargs t m' vres -> Forall2 (vokm m) [fC cf_SZ] vargs -> St m ->
-      FR XP2 m m' /\ St m' /\ vokm m' fN vres /\ FK m m' /\ exists x, In x l /\ EF x m m'.
-  Definition kc_ok (t2 : etab) (f : Clight.function) (l : list eff) : bool :=
-    let tc := ftc_of (prog_comp_env camera.prog) ch_FP ch_pins (ch_tab ++ et_sig t2)%list ch_it [fC cf_SZ] f in
+  Notation S1 := ([fC cf_SZ], fN).
+  Definition cfun (g : ident) (l : list eff) : Prop := forall b fd, Genv.find_symbol ge g = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> kfsd fd S1 l.
+  Definition kc_ok (t3 : etab) (f : Clight.function) (l : list eff) : bool :=
+    let tc := ftc_of (prog_comp_env camera.prog) ch_FP ch_pins (ch_tab ++ et_sig ef_tab)%list ch_it [fC cf_SZ] f in
     fpar_ok tc (map fst (fn_params f)) [fC cf_SZ] &&
-    match kw (prog_comp_env camera.prog) (map fst (fn_vars f)) tc fN t2 (PTree.empty _) (fn_body f) with Some (r, _) => eff_same (outs f r) l | None => false end.
-  Lemma kc_fun : forall g f l, (prog_defmap camera.prog) ! g = Some (Gfun (Internal f)) -> kc_ok ef_tab f l = true -> cfun g l.
+    match kw (prog_comp_env camera.prog) (map fst (fn_vars f)) tc fN ef_tab t3 (PTree.empty _) (fn_body f) with Some (r, _) => eff_same (outs f r) l | None => false end.
+  Lemma kc_fun : forall t3 g f l, KT t3 -> (prog_defmap camera.prog) ! g = Some (Gfun (Internal f)) -> kc_ok t3 f l = true -> cfun g l.
   Proof.
-    intros g f l D H b fd S F m vargs t m' vres Kf X A S0. rewrite (cam_int g f b fd D S F) in X. unfold kc_ok in H. apply andb_prop in H as (H1 & H3).
-    destruct (kw _ _ _ _ _ _ _) as [[r k']|] eqn:Kw; [ | discriminate H3 ]. unfold eff_same in H3. destruct (list_eq_dec eff_eq (outs f r) l) as [<- | ]; [ | discriminate H3 ].
-    exact (kw_fun _ ef_tab f [fC cf_SZ] fN r k' _ cam_ce (ef_sound lp H12 Hsq Hlsai Hfloor cb co HSZ Hgcb nl HG Hcbnl) eq_refl H1 Kw m vargs t m' vres Kf X A S0).
+    intros t3 g f l Ht3 D H b fd S F m vargs t m' vres Kf X A S0. rewrite (cam_int g f b fd D S F) in X. unfold kc_ok in H. apply andb_prop in H as (H1 & H3).
+    destruct (kw _ _ _ _ _ _ _ _) as [[r k']|] eqn:Kw; [ | discriminate H3 ]. unfold eff_same in H3. destruct (list_eq_dec eff_eq (outs f r) l) as [<- | ]; [ | discriminate H3 ].
+    exact (kw_fun _ ef_tab t3 f [fC cf_SZ] fN r k' _ cam_ce (ef_sound lp H12 Hsq Hlsai Hfloor cb co HSZ Hgcb nl HG Hcbnl) Ht3 eq_refl H1 Kw m vargs t m' vres Kf X A S0).
+  Qed.
+  Lemma KT_nil : KT [].
+  Proof. intros g s l H. discriminate H. Qed.
+  Lemma KT_cons : forall g l t, cfun g l -> KT t -> KT ((g, (S1, l)) :: t).
+  Proof.
+    intros g l t C T h s l0 H. unfold et_find in H. cbn [find fst] in H. destruct (Pos.eqb_spec g h) as [<- | N]; [ injection H as <- <-; exact C | exact (T h s l0 H) ].
   Qed.
   Theorem init_fun : cfun camera._init_camera [E true None None].
-  Proof. apply (kc_fun _ camera.f_init_camera); vm_compute; reflexivity. Qed.
+  Proof. apply (kc_fun [] _ camera.f_init_camera); [ exact KT_nil | vm_compute; reflexivity .. ]. Qed.
   Theorem course_fun : cfun camera._camera_course_processing [e_id].
-  Proof. apply (kc_fun _ camera.f_camera_course_processing); vm_compute; reflexivity. Qed.
+  Proof. apply (kc_fun [] _ camera.f_camera_course_processing); [ exact KT_nil | vm_compute; reflexivity .. ]. Qed.
+  Theorem door_fun : cfun camera._cutscene_door_mode [E true (Some (-32768)) None; e_id].
+  Proof.
+    apply (kc_fun [(camera._camera_course_processing, (S1, [e_id]))] _ camera.f_cutscene_door_mode); [ exact (KT_cons _ _ _ course_fun KT_nil) | vm_compute; reflexivity .. ].
+  Qed.
 End KNOW.
+(* the known cells, from the frame world's level pin and TABS *)
+Lemma KF_tabs : forall lp m, TabDef.TABS (lp_ge lp) m ->
+  (forall b, Genv.find_symbol (lp_ge lp) camera._gCurrLevelNum = Some b -> Mem.load Mint16signed m b 0 = Some (Vint (Int.repr 31))) -> KF lp m.
+Proof.
+  intros lp m T L x ch z v b [E | [E | []]] S; injection E as <- <- <- <-; [ exact (L b S) | ].
+  assert (Q : Tabs.cell_val (lp_ge lp) m b 124 (Init_int32 Int.zero)); [ | destruct Q as (w & Lw & Ew); rewrite Lw; cbn in Ew; subst w; reflexivity ].
+  refine (Tabs.tabs_cell _ m _ b 124 (Init_int32 Int.zero) T _ S _); [ apply (nth_error_In TabDef.tab_ids 11) | apply (nth_error_In _ 31) ]; vm_compute; reflexivity.
+Qed.

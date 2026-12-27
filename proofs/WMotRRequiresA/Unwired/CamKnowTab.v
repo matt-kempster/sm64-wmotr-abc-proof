@@ -48,8 +48,14 @@ Fixpoint asgd (s : statement) : list ident :=
   | _ => [] end
 with asgd_ls (l : labeled_statements) : list ident := match l with LSnil => [] | LScons _ s r => asgd s ++ asgd_ls r end.
 Definition kkill (k : PTree.t int) (s : statement) : PTree.t int := fold_right (fun t k0 => PTree.remove t k0) k (asgd s).
+(* t3: callees whose effect holds from known cells only *)
+Definition k_call (ce : composite_env) (lv : list ident) (tc : ident -> fcls) (t3 : etab) (a : expr) (al : list expr) : option (list eff) :=
+  match a with
+  | Evar g (Tfunction _ _ _) => if mem_idf g lv then None else match et_find g t3 with
+      | Some ((pcs, _), l) => if fargs_ok ce ch_FP ch_pins lv tc al pcs then Some l else None | None => None end
+  | _ => None end.
 Section KW.
-Variables (ce : composite_env) (lv : list ident) (tc : ident -> fcls) (rc : fcls) (t2 : etab).
+Variables (ce : composite_env) (lv : list ident) (tc : ident -> fcls) (rc : fcls) (t2 t3 : etab).
 Notation es' := (es ce lv tc rc t2).
 Fixpoint kw (k : PTree.t int) (s : statement) : option (res * PTree.t int) :=
   match s with
@@ -63,12 +69,7 @@ Fixpoint kw (k : PTree.t int) (s : statement) : option (res * PTree.t int) :=
       | Some n, Tint _ _ _ => match es' (seq_of_labeled_statement (select_switch (Int.unsigned n) l)) with
           | Some x => Some (R (un (r_n x) (r_b x)) [] (r_r x), kkill k s) | None => None end
       | _, _ => option_map (fun r => (r, kkill k s)) (es' s) end
+  | Scall None a al => match k_call ce lv tc t3 a al with Some l => Some (r_one l, kkill k s) | None => option_map (fun r => (r, kkill k s)) (es' s) end
   | _ => option_map (fun r => (r, kkill k s)) (es' s)
   end.
 End KW.
-Definition kw_body (ce : composite_env) (t2 : etab) (s : fsig) (f : Clight.function) : option (list eff) :=
-  let lv := map fst (fn_vars f) in
-  let tc := ftc_of ce ch_FP ch_pins (ch_tab ++ et_sig t2)%list ch_it (fst s) f in
-  if fpar_ok tc (map fst (fn_params f)) (fst s) && Nat.eqb (List.length (fn_params f)) (List.length (fst s)) then
-    match kw ce lv tc (snd s) t2 (PTree.empty _) (fn_body f) with Some (x, _) => Some (un (r_n x) (r_r x)) | None => None end
-  else None.
