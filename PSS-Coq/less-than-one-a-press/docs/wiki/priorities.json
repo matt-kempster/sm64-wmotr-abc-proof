@@ -31,8 +31,8 @@
         "rail1173",
         "f1025"
       ],
-      "why": "Mario can reach 1033 directly or turn west toward increasing Z for eight airborne updates off 1025. He can also slide onto 1476 after landing on 1478. The first bounce is ruled out across the static mesh for a family of launches under the checked flight conditions.",
-      "test": "Screen whole families at takeoff. Keep launches outside the joint limits, action changes, larger wall corrections and fresh flights after a grounded landing. Varying the last stick alone kept all three tested approaches inside the limits."
+      "why": "Mario can leave 1021 and travel west and downhill for eleven airborne updates with either A history. He lands on 1481 at +85.371. On a separate approach, releasing inherited A after the 1502 bounce gets him to 1476 at +101.750. We still need a way to turn that progress into height or speed.",
+      "test": "Test the landings as a group for an action change or a new charge. Set aside ordinary drops between nearby road floors on 1404–1518 under the proved bounds. A single flight with one bounce falls short for all 6,896 earlier takeoffs under the distance assumptions."
     },
     {
       "id": "last-turn",

@@ -711,6 +711,21 @@
       "f1025",
       "Scout",
       "I’d keep the run that slides onto 1476. Look at the four pushes on 1202 at sample 590. If that corner can give Mario a fresh takeoff, the flat stretch gets a second job. We can retire the hunt for a magic last stick on the way in."
+    ],
+    [
+      "f1502",
+      "Pip",
+      "Watch the very first poll after the +22 bounce. Let go of A on 560 and the vertical speed reads +5.5. Wait until 561 and it was already down to +18 on 560, too low to get the same cut. The early release puts Mario on the road in time to turn at 1194."
+    ],
+    [
+      "f1025",
+      "Scout",
+      "I’d take the slower launch here. The +104 run off 1023 carries Mario uphill at nearly 95 units a frame. Try 1024 into 1021 instead. He’s doing +89 when he leaves, and you can count eleven frames of westward travel back toward the finish before his feet touch 1481."
+    ],
+    [
+      "f1025",
+      "Jules",
+      "The four pushes at 1202 come after touchdown. Even if you move the stick just before the first one, the new road calculation still applies whenever the two floor points stay within 200 on each axis and the heights agree closely enough. I’d check what can actually end the slide on this stretch."
     ]
   ],
   "proofs": [

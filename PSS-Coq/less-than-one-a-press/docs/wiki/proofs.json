@@ -828,5 +828,40 @@
       "instrumentation/fast-reset/skip_pin.py",
       "instrumentation/fast-reset/stick1028.py"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "How far can the road fall in one step?",
+    "claim": "Imagine the road drops by 98 units under Mario. Even with two more units of height error, he would still be at the cutoff of 100. Leaving the ground this way takes more than 100. Across this part of the road we can even keep the drop below 98.",
+    "scope": "Start on any of the 115 triangles from 1404 through 1518. End on an ordinary upward static floor above the death planes. Each horizontal coordinate of the two floor points can change by at most 200 in one quarter of an update. Include all pushes in that allowance. The calculator checks 53,475 pairs. Rocq proves the bound across both versions, with up to two units of combined error in the height difference.",
+    "open": "The upper lip on 1021 lies outside that stretch and really does let Mario launch. A missing floor, a different action or an unusually large displacement also needs its own check.",
+    "spots": [
+      "f1025",
+      "f1494"
+    ],
+    "refs": [
+      "proofs/SkipGround.v",
+      "instrumentation/fast-reset/ground-series.md",
+      "instrumentation/fast-reset/fresh_ground_bound.py",
+      "instrumentation/fast-reset/return1021.py"
+    ]
+  },
+  {
+    "author": "Jules",
+    "title": "Where the extra pushes matter",
+    "claim": "A wall can move Mario more than 30 units. We measured a combined 120 along Z on 1193. That happened after a bounce. The earlier question was whether a push could get him the first bounce in the first place.",
+    "scope": "For the launches passing the revised test, a net shift of up to 105 units in any direction still leaves the first bounce out of reach under the flight assumptions. A separate calculation lets Mario head straight toward increasing Z and grants another 500 units. Even with a bounce, all 6,896 earlier takeoffs fall short of Z 5400 at ordinary road height in that model.",
+    "open": "An intervening grounded action breaks the distance calculation. The replay off 1021 demonstrates exactly why a new takeoff deserves a fresh calculation.",
+    "spots": [
+      "f1025",
+      "f1502"
+    ],
+    "refs": [
+      "proofs/SkipCorrection.v",
+      "proofs/SkipDistance.v",
+      "instrumentation/fast-reset/early_skip_family.py",
+      "instrumentation/fast-reset/walls_skip.py",
+      "instrumentation/fast-reset/ground-series.md"
+    ]
   }
 ]

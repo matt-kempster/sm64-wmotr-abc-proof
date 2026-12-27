@@ -60,6 +60,10 @@ All 196,608 took off in airborne butt slide with zero vertical speed. This finit
 
 **Search decision.** Stop trying to rescue these launches by changing the stick alone. Screen new takeoffs with the joint test. Keep a trajectory if it leaves the launch conditions, changes action, exceeds the allowed correction or lands and takes off again. In particular a grounded visit to 1476 could matter as a way into a fresh flight. The result only closes the first bounce.
 
+## What happened when we tried those exceptions?
+
+[The follow-up report](ground-series.md) checks the 1202 corner, larger corrections and earlier departures. The original 30-unit result above still applies. A separate proof accepts a net shift of length 105 for launches meeting the revised joint conditions. All three fixed approaches pass both screens. A fresh launch from 1021 now produces eleven westward, downhill airborne updates.
+
 ## Reproduce
 
 Use the [workspace variables](../../docs/guide.md) and an existing local output directory. The joint conditions use exact rational values recovered from round-trip launch coordinates and speeds.

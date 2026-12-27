@@ -1001,6 +1001,9 @@
       "instrumentation/fast-reset/wing1025.py",
       "instrumentation/fast-reset/skip-pin.md",
       "instrumentation/fast-reset/launch1028.py",
+      "instrumentation/fast-reset/ground-series.md",
+      "instrumentation/fast-reset/return1021.py",
+      "proofs/SkipGround.v",
       "proofs/Landing1494.v"
     ],
     "moves": [
@@ -1010,7 +1013,7 @@
       [
         "box",
         "open",
-        "The westward crossing still needs more height or a second takeoff."
+        "A neighboring route gets a second takeoff on 1021. It lands on 1481 with the box still far away."
       ]
     ]
   }

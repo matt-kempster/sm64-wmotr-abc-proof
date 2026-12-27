@@ -122,6 +122,8 @@ def search(movie, total, output, clean=False, collect=None):
                         tags.add('bounce')
                         offer('bounce'+str(floor),-vx+vz)
                     else:
+                        if collect is not None:
+                            collect('landing', i, ground, tuple(launch), (n, floor, plan[:n-520], tuple(summary(g))))
                         break
                 elif act==SLIDE:
                     tags.add('post')
