@@ -45,7 +45,7 @@ Theorem script_hold_ow : forall S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB 
   SpawnWalk.PIN lp m ->
   forall t m' vr, eval_funcall function_entry2 G m (Internal behavior_script.f_cur_obj_update) [] t m' vr -> LidPlace.holdp G m ->
   LidPlace.holdp G m' /\ OtherKeep.Hk lp pool la PB no so rs k m m' /\ SurfSame.LK lp PB no m m' /\ OtherKeep.SDk lp pool k m m'
-    /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v) /\ OtherKeep.same_scr pool k m m' /\ ListRel.LSR G k m m'.
+    /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v) /\ OtherKeep.same_scr pool k m m' /\ ListRel.LSR G k m m' /\ SpawnWalk.GFP lp m'.
 Proof.
   intros S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k C1 C2 Hp Hl Hf Hgl Hmo Hco Snp L2 Pv Ssp L1 OB W Au Ta N (i & Hi & Ik & I12) Rk Lc Cam Pin.
   assert (S : forall q g v, Linking.linkorder q lp -> (prog_defmap q) ! g = Some v -> exists b, Genv.find_symbol G g = Some b)
@@ -72,7 +72,7 @@ Proof.
       split; [ exact La | split; [ exists c; exact (conj Lc2 C8) | exists bl; exact (conj Sbl Lbl) ] ].
     - intros ->. pose proof (LidUpd.runs_inj lp pool m k _ _ Rk Rn2) as X. vm_compute in X. discriminate X. }
   refine (script_hold lp H12 Hsq pool la fl bpg gol gmo bco bcc PB no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Gl S0 C1 C2 k rs m Hk Vr N Pv k2 St0 _ _
-    (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic) Rk _ _ bnp bm Snp L2 OB _ _ _).
+    (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic) Rk _ (proj2 (proj2 Pin)) _ bnp bm Snp L2 OB _ _ _).
   - intros Ip. exact (proj2 (ObjWorld.ow_par _ _ _ _ _ _ _ _ _ _ _ _ W) k S0 Ic Ip Rk).
   - intros id bp z hd Ip Sp Lz. destruct (ObjWorld.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ W) as (P9 & no9 & so9 & _ & _ & (b9 & Sb9 & Lb9) & _ & Q9).
     rewrite Snp in Sb9. injection Sb9 as <-. rewrite L2 in Lb9. injection Lb9 as <- <-.

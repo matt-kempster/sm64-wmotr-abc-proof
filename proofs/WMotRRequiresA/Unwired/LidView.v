@@ -101,7 +101,7 @@ Definition upd_ids : list ident := [behavior_script._gCurBhvCommand; surface_loa
   area._gPlayerSpawnInfos; wmotr_level_data._wmotr_seg7_macro_objs].
 (* what a spawning native writes besides (LinkWalk.skipl): the random state,
    the mist table, find_floor's counters, the red-coin count *)
-Definition spw_ids : list ident := [behavior_script._gRandomSeed16; behavior_actions._sMistParticles; obj_behaviors._gRedCoinsCollected;
+Definition spw_ids : list ident := [behavior_script._gRandomSeed16; behavior_actions._sMistParticles; obj_behaviors._gRedCoinsCollected; obj_behaviors._sObjFloor;
   surface_collision._gFindFloorIncludeSurfaceIntangible; surface_collision._gNumFindFloorMisses; surface_collision._gNumCalls].
 (* the globals the lid's update may write *)
 Definition NBL : list ident := [OLP._gObjectPool; OLP._gObjectListArray; OLP._gFreeObjectList; area._gObjParentGraphNode]

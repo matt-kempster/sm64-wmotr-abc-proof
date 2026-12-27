@@ -39,8 +39,13 @@ Record buddy_env (ge : genv) (m : mem) : Prop := {
 (* SpawnWalk.PIN *)
 Lemma be_pin : forall ge m, buddy_env ge m -> (forall bp bs, Genv.find_symbol ge mario._gMarioState = Some bp -> Genv.find_symbol ge level_update._gMarioStates = Some bs ->
     Mem.load Mint32 m bp 0 = Some (Vptr bs Ptrofs.zero))
-  /\ forall b, Genv.find_symbol ge behavior_data._bhvBowserCourseRedCoinStar = Some b -> Mem.load Mint32 m b 0 = Some (Vint (Int.repr 393216)).
-Proof. intros ge m E. exact (conj (be_ptr _ _ E) (be_rcs _ _ E)). Qed.
+  /\ (forall b, Genv.find_symbol ge behavior_data._bhvBowserCourseRedCoinStar = Some b -> Mem.load Mint32 m b 0 = Some (Vint (Int.repr 393216)))
+  /\ (forall bpe bg, Genv.find_symbol ge SM64.Generated.memory._gGfxPoolEnd = Some bpe -> Genv.find_symbol ge SM64.Generated.buffers._gGfxPools = Some bg ->
+    exists o, Mem.load Mint32 m bpe 0 = Some (Vptr bg o)).
+Proof.
+  intros ge m E. split; [ exact (be_ptr _ _ E) | split; [ exact (be_rcs _ _ E) | ] ]. intros bpe bg S1 S2. destruct (be_gfx _ _ E) as (b1 & b2 & o & T1 & T2 & L).
+  rewrite S1 in T1. rewrite S2 in T2. injection T1 as <-. injection T2 as <-. exists o. exact L.
+Qed.
 
 Definition ptr_b (ge : genv) (m : mem) : bool :=
   match Genv.find_symbol ge mario._gMarioState, Genv.find_symbol ge level_update._gMarioStates with

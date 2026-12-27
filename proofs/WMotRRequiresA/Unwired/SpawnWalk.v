@@ -26,7 +26,7 @@
 From Coq Require Import ZArith List Lia Bool Permutation.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep Linking.
-From SM64.Generated Require behavior_actions object_helpers object_list_processor area math_util behavior_data behavior_script surface_load mario level_update.
+From SM64.Generated Require behavior_actions object_helpers object_list_processor area math_util behavior_data behavior_script surface_load mario level_update memory buffers.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs Require MtxfBody ObjHelpersBodies PrintBodies MathGeomGated CensusV2 SpawnBodies.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame ObjSpawn.
@@ -244,11 +244,15 @@ Section SOUND.
     (forall b o, Mem.load Mint32 m pool (k0 * OW.OSZ + 104) = Some (Vptr b o) -> exists j, 0 <= j < OW.NSLOT /\ Vptr b o = OW.slot_v pool j)
     /\ (forall g b o, Genv.find_symbol G OLP._gMarioObject = Some g -> Mem.load Mint32 m g 0 = Some (Vptr b o) -> exists j, 0 <= j < OW.NSLOT /\ Vptr b o = OW.slot_v pool j)
     /\ OW.bhv_at G pool m k0.
+  (* the display-list pool's end points into the pool (BuddyEnv.be_gfx) *)
+  Definition GFP (m : mem) : Prop := forall bpe bg, Genv.find_symbol G memory._gGfxPoolEnd = Some bpe -> Genv.find_symbol G buffers._gGfxPools = Some bg ->
+    exists o, Mem.load Mint32 m bpe 0 = Some (Vptr bg o).
   (* gMarioState is &gMarioStates[0] (BuddyEnv.be_ptr) *)
   Definition PIN (m : mem) : Prop := (forall bp bs, Genv.find_symbol G mario._gMarioState = Some bp -> Genv.find_symbol G level_update._gMarioStates = Some bs ->
     Mem.load Mint32 m bp 0 = Some (Vptr bs Ptrofs.zero))
     (* and the Bowser course coin star's script starts with BEGIN(OBJ_LIST_LEVEL) (BuddyEnv.be_rcs) *)
-    /\ forall b, Genv.find_symbol G RCS = Some b -> Mem.load Mint32 m b 0 = Some (Vint (Int.repr 393216)).
+    /\ (forall b, Genv.find_symbol G RCS = Some b -> Mem.load Mint32 m b 0 = Some (Vint (Int.repr 393216)))
+    /\ GFP m.
   (* the first words of the scripts searched for *)
   Definition NWP (m : mem) : Prop := forall s b, In s nset -> Genv.find_symbol G s = Some b -> Mem.load Mint32 m b 0 = Some (Vint (Int.repr 393216)).
   Record WInv (m : mem) : Prop := {
@@ -296,11 +300,16 @@ Section SOUND.
     - exact KP.
     - intros g b o Sg L. apply (B g b o Sg). rewrite <- L. symmetry. refine (x_ld Mint32 m m' _ g 0 (w_nb m H) R Sg _ _); vm_compute; reflexivity.
   Qed.
-  Lemma pin_keep : forall m m', WInv m -> LRel0 m m' -> PIN m'.
+  Lemma gfp_l : forall m m', WInv m -> LRelF m m' -> GFP m'.
   Proof.
-    intros m m' H R. split.
+    intros m m' H R bpe bg S1 S2. destruct (proj2 (proj2 (j_m m H)) bpe bg S1 S2) as (o & L). exists o. rewrite <- L.
+    refine (r_ld lp pool k0 nb0 Hnb0 Mint32 m m' _ bpe 0 (w_nb m H) R S1 _). vm_compute. reflexivity.
+  Qed.
+  Lemma pin_keep : forall m m', WInv m -> LRel0 m m' -> GFP m' -> PIN m'.
+  Proof.
+    intros m m' H R KG. split; [ | split; [ | exact KG ] ].
     - intros bp bs Sb Ss. rewrite <- (proj1 (j_m m H) bp bs Sb Ss). refine (x_ld Mint32 m m' _ bp 0 (w_nb m H) R Sb _ _); vm_compute; reflexivity.
-    - intros b Sb. rewrite <- (proj2 (j_m m H) b Sb). refine (x_ld Mint32 m m' _ b 0 (w_nb m H) R Sb _ _); vm_compute; reflexivity.
+    - intros b Sb. rewrite <- (proj1 (proj2 (j_m m H)) b Sb). refine (x_ld Mint32 m m' _ b 0 (w_nb m H) R Sb _ _); vm_compute; reflexivity.
   Qed.
   Lemma nw_keep : forall m m', WInv m -> LRel0 m m' -> NWP m'.
   Proof.
@@ -324,7 +333,7 @@ Section SOUND.
     2:{ apply (ListRel.lsr_keep G k0 pool la Hp Hl m m' KR (ls_glob m m' H R')). intros k v Hk _ L.
       refine (Mem.load_unchanged_on _ _ _ _ _ _ _ U0 _ L). intros z Hz. right. split; [ reflexivity | ]. exists k, (460, 500).
       split; [ exact Hk | split; [ cbn; tauto | unfold OW.O_CMD in Hz; cbn [fst snd size_chunk] in *; lia ] ]. }
-    constructor; [ exact I' | | exact (j9_keep m m' H R') | exact (opt_keep m m' H R' (psl_l m m' H RF) KB) | exact (pin_keep m m' H R') | exact (nw_keep m m' H R') ].
+    constructor; [ exact I' | | exact (j9_keep m m' H R') | exact (opt_keep m m' H R' (psl_l m m' H RF) KB) | exact (pin_keep m m' H R' (gfp_l m m' H RF)) | exact (nw_keep m m' H R') ].
     destruct (i_ls _ _ _ _ _ _ _ _ _ (j_l m H)) as (rs & fs & L1 & _). intros rs' L1'.
     rewrite (KR rs L1) in L1'. injection L1' as <-. exact (j_r m H rs L1).
   Qed.
@@ -436,7 +445,7 @@ Section SOUND.
       + intros b0 z (-> & Hz). split; [ reflexivity | ]. replace z with (k0 * OW.OSZ + (z - k0 * OW.OSZ)) by lia. apply (QB k0 _ (fun E => Nk (eq_sym E)) Hk0). unfold Dt. lia.
       + intros z Hz. unfold OW.O_BHV in Hz. cbn [size_chunk] in Hz. split; [ reflexivity | lia ]. }
     split; [ | split; [ split; [ exact Rl | split ] | ] ].
-    - constructor; [ exact I' | | exact (j9_keep m m' HX Rl) | exact (opt_keep m m' HX Rl (psl_l m m' HX RF) KB) | exact (pin_keep m m' HX Rl) | exact (nw_keep m m' HX Rl) ]. intros rs' E. rewrite R' in E. injection E as <-. split; [ | split ].
+    - constructor; [ exact I' | | exact (j9_keep m m' HX Rl) | exact (opt_keep m m' HX Rl (psl_l m m' HX RF) KB) | exact (pin_keep m m' HX Rl (gfp_l m m' HX RF)) | exact (nw_keep m m' HX Rl) ]. intros rs' E. rewrite R' in E. injection E as <-. split; [ | split ].
       + rewrite ObjRing.upd_nth_ne by lia. rewrite (proj2 (TK 9%nat ltac:(lia))). exact Q9.
       + rewrite ObjRing.upd_nth_ne by lia. rewrite (proj2 (TK 4%nat ltac:(lia))). exact Q4.
       + intros j Qj. destruct (QQ j Qj) as (Rj & i & Hi12 & I). split; [ exact Rj | exists i ]. split; [ exact Hi12 | ].
@@ -914,14 +923,16 @@ Section SOUND.
       exists level_update._gMarioStates. split; [ vm_compute; reflexivity | exact Sb ]. }
     assert (KP : PSL m').
     { intros b o L. apply (proj1 (j_o m H)). rewrite <- L. symmetry. apply (Mem.load_store_other _ _ _ _ _ _ St). left. congruence. }
-    assert (R' : LRel0 m m') by (apply U; intros z Hz (_ & X & _); apply X; exists level_update._gMarioStates, 173, 174; split; [ left; reflexivity | auto ]).
+    assert (KG : GFP m').
+    { intros bpe bg S1 S2. destruct (proj2 (proj2 (j_m m H)) bpe bg S1 S2) as (o & L). exists o. rewrite <- L. apply (Mem.load_store_other _ _ _ _ _ _ St). left. exact (ne_g lp _ _ _ _ S1 Sb eq_refl). }
+    assert (R' : LRel0 m m') by (apply U; intros z Hz (_ & X & _); apply X; left; exists level_update._gMarioStates, 173, 174; split; [ left; reflexivity | auto ]).
     assert (KR : forall rs, OW.rings m pool la = Some rs -> OW.rings m' pool la = Some rs).
     { intros rs L1. refine (ObjAlloc.rings_keep pool la (fun b _ => b <> bs) _ _ _ m' _ (ne_g lp _ _ _ _ Hp Hl eq_refl) (U (fun b _ => b <> bs) (fun z _ X => X eq_refl)) L1).
       - intros j i _ _. congruence.
       - intros i. exact (ne_g lp _ _ _ _ Hl Sb eq_refl). }
     assert (KB : OW.bhv_at G pool m' k0).
     { apply (OW.bhv_at_eq G pool m m' k0); [ | exact (proj2 (proj2 (j_o m H))) ]. apply (Mem.load_store_other _ _ _ _ _ _ St). left. congruence. }
-    split; [ constructor; [ exact I' | | exact (j9_keep m m' H R') | exact (opt_keep m m' H R' KP KB) | exact (pin_keep m m' H R') | exact (nw_keep m m' H R') ] | split; [ exact R' | split ] ].
+    split; [ constructor; [ exact I' | | exact (j9_keep m m' H R') | exact (opt_keep m m' H R' KP KB) | exact (pin_keep m m' H R' KG) | exact (nw_keep m m' H R') ] | split; [ exact R' | split ] ].
     - destruct (i_ls _ _ _ _ _ _ _ _ _ (j_l m H)) as (rs & fs & L1 & _). intros rs' L1'. rewrite (KR rs L1) in L1'. injection L1' as <-. exact (j_r m H rs L1).
     - apply U. intros z _ (E & _). exact (Np E).
     - apply (ListRel.lsr_keep G k0 pool la Hp Hl m m' KR (ls_glob m m' H R')). intros k w _ _ L.
@@ -1102,6 +1113,8 @@ Section SOUND.
       { apply (dvm_inv lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 m m' (j_l m H)). apply U. intros z Hz (_ & V). apply V. right. right. split; [ reflexivity | right; right; right; exact Hz ]. }
       assert (KP : PSL m').
       { intros b o L. rewrite (Mem.load_store_same _ _ _ _ _ _ St) in L. apply (Sv b o). injection L as L. destruct v; try discriminate L; exact L. }
+      assert (KG : GFP m').
+      { intros bpe bg S1 S2. destruct (proj2 (proj2 (j_m m H)) bpe bg S1 S2) as (o & L). exists o. rewrite <- L. apply (Mem.load_store_other _ _ _ _ _ _ St). left. exact (ne_g lp _ _ _ _ S1 Hp eq_refl). }
       assert (R' : LRel0 m m') by (apply U; intros z Hz (_ & _ & X); apply X; split; [ reflexivity | exact Hz ]).
       set (RC := fun b z => b = la \/ b = pool /\ exists j, 0 <= j < OW.NSLOT /\ j * OW.OSZ + 96 <= z < j * OW.OSZ + 104).
       assert (URC : Mem.unchanged_on RC m m').
@@ -1112,7 +1125,7 @@ Section SOUND.
         - intros i. left. reflexivity. }
       assert (KB : OW.bhv_at G pool m' k0).
       { apply (OW.bhv_at_eq G pool m m' k0); [ | exact (proj2 (proj2 (j_o m H))) ]. apply (Mem.load_store_other _ _ _ _ _ _ St). right. unfold OW.O_BHV. cbn [size_chunk]. lia. }
-      split; [ constructor; [ exact I' | | exact (j9_keep m m' H R') | exact (opt_keep m m' H R' KP KB) | exact (pin_keep m m' H R') | exact (nw_keep m m' H R') ] | split; [ exact R' | split ] ].
+      split; [ constructor; [ exact I' | | exact (j9_keep m m' H R') | exact (opt_keep m m' H R' KP KB) | exact (pin_keep m m' H R' KG) | exact (nw_keep m m' H R') ] | split; [ exact R' | split ] ].
       - destruct (i_ls _ _ _ _ _ _ _ _ _ (j_l m H)) as (rs & fs & L1 & _). intros rs' L1'. rewrite (KR rs L1) in L1'. injection L1' as <-. exact (j_r m H rs L1).
       - apply U. intros z Hz (_ & [(j & d & Qj & Hj & D & E) | (r & Ir & _)]); [ | rewrite W0 in Ir; destruct Ir ]. unfold Dq in D. change OW.OSZ with 608 in *. change OW.NSLOT with 240 in *.
         assert (j = k0) by lia. subst j. exact (HQ Qj).

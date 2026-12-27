@@ -47,7 +47,8 @@ Definition kc_find (t : ident) (kc : list (ident * int)) : option int := option_
    the script cursor and stack, behavior and parentObj: never stored to *)
 Definition XL : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608); (460, 500); (524, 528); (104, 108)].
 (* gRedCoinsCollected: the HUD count the hidden star stores each frame *)
-Definition al4 : list ident := allow_n ++ [BO._sMistParticles; obj_behaviors._gRedCoinsCollected].
+(* sObjFloor: object_step's out-cell *)
+Definition al4 : list ident := allow_n ++ [BO._sMistParticles; obj_behaviors._gRedCoinsCollected; obj_behaviors._sObjFloor].
 Definition XA4 : option (list ident) := Some al4.
 
 (* number parameters read as constants *)
@@ -212,16 +213,20 @@ Definition vmg : list ident := [behavior_script._gCurBhvCommand; surface_load._g
 Definition vmw : list ident := vmg ++ [level_update._gMarioStates; memory._gGfxPoolEnd; buffers._gGfxPools; save_file._gSaveBuffer].
 (* cells of a kept global that such a leaf writes and clause H does not read: gMarioStates[0].numLives (a 1-up) *)
 Definition xcs : list (ident * Z * Z) := [(level_update._gMarioStates, 173, 174)].
-Definition xcb (ge : genv) (b : block) (z : Z) : Prop := exists g lo hi, In (g, lo, hi) xcs /\ Genv.find_symbol ge g = Some b /\ lo <= z < hi.
-Definition nx (id : ident) (lo hi : Z) : bool := forallb (fun c : ident * Z * Z => let '(g, a, b) := c in negb (Pos.eqb g id) || (hi <=? a) || (b <=? lo)) xcs.
-Definition nxi (id : ident) : bool := forallb (fun c : ident * Z * Z => negb (Pos.eqb (fst (fst c)) id)) xcs.
+(* and whole globals: the display-list pool and its end pointer (obj_orient_graph takes a matrix there; Unwired/OrientLeaf) *)
+Definition xgl : list ident := [memory._gGfxPoolEnd; buffers._gGfxPools].
+Definition xcb (ge : genv) (b : block) (z : Z) : Prop := (exists g lo hi, In (g, lo, hi) xcs /\ Genv.find_symbol ge g = Some b /\ lo <= z < hi)
+  \/ exists g, In g xgl /\ Genv.find_symbol ge g = Some b.
+Definition nx (id : ident) (lo hi : Z) : bool := forallb (fun c : ident * Z * Z => let '(g, a, b) := c in negb (Pos.eqb g id) || (hi <=? a) || (b <=? lo)) xcs && negb (mem_i id xgl).
+Definition nxi (id : ident) : bool := forallb (fun c : ident * Z * Z => negb (Pos.eqb (fst (fst c)) id)) xcs && negb (mem_i id xgl).
 Lemma nxi_ok : forall id lo hi, nxi id = true -> nx id lo hi = true.
 Proof.
-  intros id lo hi H. apply forallb_forall. intros ((g & a) & b) I. pose proof (proj1 (forallb_forall _ _) H _ I) as Q. cbv beta in Q. cbn [fst] in Q. rewrite Q. reflexivity.
+  intros id lo hi H. unfold nxi in H. apply andb_prop in H as (H & X). unfold nx. rewrite X, andb_true_r. apply forallb_forall. intros ((g & a) & b) I. pose proof (proj1 (forallb_forall _ _) H _ I) as Q. cbv beta in Q. cbn [fst] in Q. rewrite Q. reflexivity.
 Qed.
 Lemma nx_ok : forall (ge : genv) id b lo hi, Genv.find_symbol ge id = Some b -> nx id lo hi = true -> forall i, lo <= i < hi -> ~ xcb ge b i.
 Proof.
-  intros ge id b lo hi S H i Hi (g & a & c & I & Sg & Hz). pose proof (Genv.genv_vars_inj ge _ _ S Sg) as E. subst g.
+  intros ge id b lo hi S H i Hi X. unfold nx in H. apply andb_prop in H as (H & NX). destruct X as [(g & a & c & I & Sg & Hz) | (g & I & Sg)]; pose proof (Genv.genv_vars_inj ge _ _ S Sg) as E; subst g.
+  2:{ apply negb_true_iff in NX. apply mem_i_in in I. congruence. }
   pose proof (proj1 (forallb_forall _ _) H _ I) as Q. cbv beta iota in Q. rewrite Pos.eqb_refl in Q. cbn [negb orb] in Q.
   apply orb_true_iff in Q as [Q | Q]; apply Z.leb_le in Q; lia.
 Qed.

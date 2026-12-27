@@ -26,7 +26,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing Tabs ObjMake RenderAnim
   SurfXf SurfObj WpKit.
 From SM64.Proofs.WMotRRequiresA Require Import TabDef LinkWalk LinkBox.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import SpawnWalk.
-From SM64.Proofs.WMotRRequiresA.Unwired Require SetBhv.
+From SM64.Proofs.WMotRRequiresA.Unwired Require OrientLeaf SetBhv.
 From SM64.Proofs.WMotRRequiresA.Unwired Require BoxSpawn LidReal.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold LidView LidPlace LidUpd LidSurf OtherKeep SurfMore.
 Import ListNotations.
@@ -41,7 +41,7 @@ Definition w_ent_ok (W : list (Z * Z)) (tab : atab) (c : ident * nat * list ak) 
 Definition tof (T : list (ident * nat * list ak)) : atab := map (fun c : ident * nat * list ak => let '(g, _, ks) := c in (g, ks)) T ++ l_leaves.
 (* the second layer: clear_particle_flags as a leaf, and bodies with a clear of their own *)
 Definition CPF : ident := BO._clear_particle_flags.
-Definition tab2 (T : list (ident * nat * list ak)) : atab := (CPF, [any]) :: (SetBhv.SBH, [AG SetBhv.YC]) :: tof T.
+Definition tab2 (T : list (ident * nat * list ak)) : atab := (CPF, [any]) :: (SetBhv.SBH, [AG SetBhv.YC]) :: (OrientLeaf.ORI, [AK KSelf; any; any; any]) :: tof T.
 (* a list of such bodies, each checked over the ones after it *)
 Definition tabx (T X : list (ident * nat * list ak)) : atab := map (fun c : ident * nat * list ak => let '(g, _, ks) := c in (g, ks)) X ++ tab2 T.
 Fixpoint lay_ok (T X : list (ident * nat * list ak)) : bool :=
@@ -205,6 +205,9 @@ Section BOX.
     - destruct (Pos.eqb SetBhv.SBH f) eqn:E2.
       { apply Pos.eqb_eq in E2. subst f. cbn [option_map snd] in H. injection H as <-. change (mem_i SetBhv.SBH lrft) with false.
         exact (SetBhv.sbh_w lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q L9 L4 HQ b fd Hs Hff). }
+      destruct (Pos.eqb OrientLeaf.ORI f) eqn:E3.
+      { apply Pos.eqb_eq in E3. subst f. cbn [option_map snd] in H. injection H as <-. change (mem_i OrientLeaf.ORI lrft) with false.
+        exact (OrientLeaf.ori_w lp H12 Hsq pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q L9 L4 HQ b fd Hs Hff). }
       exact (tof_sem [] eq_refl T Tok f ks H b fd Hs Hff).
   Qed.
   Theorem x_sem : forall X, lay_ok T X = true -> forall f i ks, In (f, i, ks) X -> forall b fd, Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> WSEM [] fd ks false.
@@ -631,8 +634,9 @@ Section KEEP.
 
   (* ---- WRel, as frames ---- *)
   Definition Fsk : SurfXf.reg := fun b z => (exists g, mem_i g skipl = true /\ Genv.find_symbol G g = Some b) \/ xcb G b z.
-  Lemma fsk_g : forall b z, Fsk b z -> exists g, In g (level_update._gMarioStates :: skipl) /\ Genv.find_symbol G g = Some b.
-  Proof. intros b z [(g & Hg & Sg) | (g & lo0 & hi & [E | []] & Sg & _)]; exists g; (split; [ | exact Sg ]); [ right; exact (mem_i_true _ _ Hg) | left; injection E as <- _ _; reflexivity ]. Qed.
+  Lemma fsk_g : forall b z, Fsk b z -> exists g, In g (level_update._gMarioStates :: xgl ++ skipl) /\ Genv.find_symbol G g = Some b.
+  Proof. intros b z [(g & Hg & Sg) | [(g & lo0 & hi & [E | []] & Sg & _) | (g & Ig & Sg)]]; exists g; (split; [ | exact Sg ]);
+    [ right; apply in_or_app; right; exact (mem_i_true _ _ Hg) | left; injection E as <- _ _; reflexivity | right; apply in_or_app; left; exact Ig ]. Qed.
   Lemma wrel_fr : forall W m m', WR (Mem.nextblock m) W m m' -> SurfXf.fr Fsk m m'.
   Proof.
     intros W m m' (R & _). split; [ exact (Mem.unchanged_on_nextblock _ _ _ R) | ]. refine (Mem.unchanged_on_implies _ _ _ _ R (fun b z Hz _ => _)).
@@ -654,7 +658,7 @@ Section KEEP.
     - destruct (i_ls _ _ _ _ _ _ _ _ _ (j_l _ _ _ _ _ _ _ _ _ _ _ _ I2)) as (rs' & fs' & L1 & _). exists rs'. split; [ exact L1 | ].
       destruct (j_r _ _ _ _ _ _ _ _ _ _ _ _ I2 rs' L1) as (E9 & E4 & _). auto.
   Qed.
-  Lemma ldr_skip : forallb (fun g => negb (mem_i g (level_update._gMarioStates :: skipl))) SurfObj.ldr = true.
+  Lemma ldr_skip : forallb (fun g => negb (mem_i g (level_update._gMarioStates :: xgl ++ skipl))) SurfObj.ldr = true.
   Proof. vm_compute. reflexivity. Qed.
   Lemma fsk_apart : SurfObj.apart G PB Fsk.
   Proof.
@@ -668,7 +672,7 @@ Section KEEP.
     refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj1 (proj2 R)) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) N) _) L).
     intros z Hz. split; [ reflexivity | right ]. exists r. split; [ exact Ir | lia ].
   Qed.
-  Lemma keep_gl : forall W m1 m2 ch g b z v, WR (Mem.nextblock m1) W m1 m2 -> Genv.find_symbol G g = Some b -> mem_i g (level_update._gMarioStates :: skipl) = false ->
+  Lemma keep_gl : forall W m1 m2 ch g b z v, WR (Mem.nextblock m1) W m1 m2 -> Genv.find_symbol G g = Some b -> mem_i g (level_update._gMarioStates :: xgl ++ skipl) = false ->
     Mem.load ch m1 b z = Some v -> Mem.load ch m2 b z = Some v.
   Proof.
     intros W m1 m2 ch g b z v R Sg E L. apply (SurfXf.fr_keep _ _ _ _ _ _ _ (wrel_fr W m1 m2 R) L). intros i _ FF. destruct (fsk_g _ _ FF) as (g' & Hg & Sg'). apply mem_i_in in Hg.

@@ -81,6 +81,8 @@ Section SB.
       repeat (destruct Ir as [<- | Ir]; [ cbn [fst snd] in Hr; lia | ]). destruct Ir. }
     assert (KP : PSL pool k0 m').
     { intros b o L. apply (proj1 (j_o _ _ _ _ _ _ _ _ _ _ _ m H)). rewrite <- L. symmetry. apply (Mem.load_store_other _ _ _ _ _ _ St). right. cbn [size_chunk]. lia. }
+    assert (KG : GFP lp m').
+    { intros bpe bg S1 S2. destruct (proj2 (proj2 (j_m _ _ _ _ _ _ _ _ _ _ _ m H)) bpe bg S1 S2) as (o & L). exists o. rewrite <- L. apply (Mem.load_store_other _ _ _ _ _ _ St). left. exact (NG _ _ S1 eq_refl). }
     set (RC := fun b z => b = la \/ b = pool /\ exists j, 0 <= j < OW.NSLOT /\ j * OW.OSZ + 96 <= z < j * OW.OSZ + 104).
     assert (URC : Mem.unchanged_on RC m m').
     { apply U. intros z Hz [E | (_ & j & Hj & Hr)]; [ exact (NG _ _ Hl eq_refl (eq_sym E)) | change OW.OSZ with 608 in *; lia ]. }
@@ -92,7 +94,7 @@ Section SB.
     { exists YC. split; [ exact (mem_i_true _ _ yc_live) | ]. exists yc. split; [ exact Sy | ].
       exact (Mem.load_store_same _ _ _ _ _ _ St). }
     split; [ | split; [ exact R' | split ] ].
-    - constructor; [ exact I' | | exact (j9_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (opt_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R' KP KB) | exact (pin_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (nw_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R') ].
+    - constructor; [ exact I' | | exact (j9_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (opt_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R' KP KB) | exact (pin_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R' KG) | exact (nw_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R') ].
       destruct (i_ls _ _ _ _ _ _ _ _ _ HL) as (rs & fs & L1 & _). intros rs' L1'. rewrite (KR rs L1) in L1'. injection L1' as <-. exact (j_r _ _ _ _ _ _ _ _ _ _ _ m H rs L1).
     - apply U. intros z Hz (_ & [(j & d & Qj & Hj & D & E) | (r & [] & _)]). unfold Dq in D. change OW.OSZ with 608 in *. change OW.NSLOT with 240 in *.
       assert (j = k0) by lia. subst j. exact (HQ Qj).

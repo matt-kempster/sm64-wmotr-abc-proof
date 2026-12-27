@@ -20,7 +20,7 @@ From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight 
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjLoop ObjCensus BhvVM RenderKeep ClearKeep FfWorld CollWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace SavePin HoldMore SurfSame WallOff BuddyPlace BuddyEnv BuddyFit EnvStage EnvUnl ObjLists NonTerWalk
-  OtherKeep LidUpd ListRel ScriptHold ScriptEntry.
+  OtherKeep LidUpd ListRel SpawnWalk ScriptHold ScriptEntry.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -95,6 +95,7 @@ Hypothesis S : OtherKeep.same_scr pool k0 m m'.
 Hypothesis F : SF m m'.
 Hypothesis X : ListRel.LSR G k0 m m'.
 Hypothesis Vw : forall v, rd_view G m = Some v -> rd_view G m' = Some v.
+Hypothesis Gx : SpawnWalk.GFP lp m'.
 Hypothesis O' : OW.obj_w G bm m'.
 Let Vr : OW.rings m pool la = Some rs := OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W.
 Lemma ne_k0 : forall i j, i <> L0 -> In j (nth i rs []) -> j <> k0.
@@ -186,8 +187,7 @@ Proof.
   intros E. apply (EnvStage.env_mk lp); [ | exact (t_sav (BE.be_file _ _ E)) ]. constructor.
   - intros bp bs Sb Ss. apply (cgb _ mario._gMarioState); [ vm_compute; reflexivity | exact Sb | exact (BE.be_ptr _ _ E bp bs Sb Ss) ].
   - exact (EnvStage.sf_flr lp m m' F (BE.be_flr _ _ E)).
-  - destruct (BE.be_gfx _ _ E) as (bpe & bg & o & S1 & S2 & L). exists bpe, bg, o. split; [ exact S1 | split; [ exact S2 | ] ].
-    apply (cgb _ memory._gGfxPoolEnd); [ vm_compute; reflexivity | exact S1 | exact L ].
+  - destruct (BE.be_gfx _ _ E) as (bpe & bg & o & S1 & S2 & L). destruct (Gx bpe bg S1 S2) as (o' & L'). exists bpe, bg, o'. exact (conj S1 (conj S2 L')).
   - intros b Sb. apply (cgb _ behavior_data._bhvBowserCourseRedCoinStar); [ vm_compute; reflexivity | exact Sb | exact (BE.be_rcs _ _ E b Sb) ].
 Qed.
 Lemma t_lists : OL.lists_ok G m -> OL.runs_in G pool m L0 k0 -> OL.lists_ok G m'.
@@ -233,10 +233,10 @@ Proof.
   { exists L. split; [ lia | split; [ exact Ik | ] ]. intros E. pose proof (Ns E) as Q. apply Nat.eqb_neq in Q. lia. }
   destruct (ScriptEntry.script_hold_ow lp H12 SS0 id pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k C1 C2 Hp Hl Sf Sgl Smo Sco Snp L2 Pv Ssp L1 O W
     (FfWorld.lvl_w_aud _ _ Lv) (FfWorld.lvl_w_tabs _ _ Lv) Hgn Wh Rn Cu
-    (FfWorld.lvl_w_cam _ _ Lv) (BE.be_pin _ _ (proj1 (proj2 (proj2 (proj2 (conj H1 H2)))))) t m' vr Ev HH0) as (H' & K & LK & _ & Vw & S & X).
+    (FfWorld.lvl_w_cam _ _ Lv) (BE.be_pin _ _ (proj1 (proj2 (proj2 (proj2 (conj H1 H2)))))) t m' vr Ev HH0) as (H' & K & LK & _ & Vw & S & X & Gx).
   assert (Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB).
   { intros id0 b Sb ->. pose proof (Genv.genv_symb_range _ _ Sb) as Q. exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q Np)). }
-  refine (keep_h5 m m' k fl gol gmo sdp gdi PB no so rs fs L W Smo Gl Ik _ ltac:(lia) K S (SurfSame.lk_sf lp PB no bnp Snp bm m O L2 m' LK) X Vw (NW.an_ow lp bm bc oc0 SafeB m' HA') i Hi H' (conj H1 H2)).
+  refine (keep_h5 m m' k fl gol gmo sdp gdi PB no so rs fs L W Smo Gl Ik _ ltac:(lia) K S (SurfSame.lk_sf lp PB no bnp Snp bm m O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') i Hi H' (conj H1 H2)).
   unfold OL.nt_rings. cbn [In]. lia.
 Qed.
 
