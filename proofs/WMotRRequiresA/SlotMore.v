@@ -56,7 +56,7 @@ Notation act_kept := (act_kept pool k0).
 Variable S0 : ident.
 Variable IST : nat -> mem -> Prop.
 Variable ISTx : nat -> mem -> Prop.
-Hypothesis Icu : forall i m m', fr CU m m' -> IST i m -> IST i m'.
+Hypothesis Icu : forall i m m', fr (CUk pool bcc k0) m m' -> IST i m -> IST i m'.
 Hypothesis Xcu : forall i m m', fr CU m m' -> ISTx i m -> ISTx i m'.
 Hypothesis Xcur : forall i m, ISTx i m -> cur m.
 Hypothesis Ibw : forall i m, IST i m -> BW m.
@@ -65,6 +65,7 @@ Notation INVx := (fun (st : BhvVM.vst) (m : mem) => ISTx (v_i st) m).
 Notation QL := (fun st : BhvVM.vst => v_s st = S0).
 Notation row := (BX.cmd_row_op lp pool oo bcc INV INVx QL).
 Notation pf_cu := (SlotUpd.pf_cu lp pool bcc k0).
+Notation pfk_cu := (SlotUpd.pfk_cu lp pool bcc k0).
 
 (* ---- 1. the whole update, from its rows ---- *)
 Section RUN.
@@ -112,7 +113,7 @@ Proof.
   apply RA.seq_inv in XR as [(r1 & re1 & rm1 & r2 & Y1 & Y2) | (Y1 & Xn)]; [ | exfalso; exact (Xn (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ Y1 eq_refl)) ].
   apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := N1) in Y1.
   destruct (BX.copyin lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg _ _ _ _ _ _ st Y1 (bw_o _ _ _ _ _ (Ibw _ _ I1)) V1 Hst) as (_ & HVc & Uc).
-  pose proof (Icu _ _ _ (pf_cu _ _ Uc) I1) as I2.
+  pose proof (Icu _ _ _ (pfk_cu _ _ Uc) I1) as I2.
   assert (Lp : forall le mx tx le' mz out, exec_stmt function_entry2 G (PTree.set BS._filler (bF, tarray tuchar 4) empty_env) le mx BX.DLOOP tx le' mz out ->
     VM mx st -> IST (v_i st) mx -> out = Out_normal /\ exists st', In st' vm_tab /\ v_s st' = S0 /\ VM mz st' /\ ISTx (v_i st') mz).
   { intros lx mx tx ly mz ox Y V I. apply (EnvSwap.exec_swap _ _ _ _ _ _ _ _ _ _ _) with (2 := BX.cou_ag bF) (3 := N2) in Y.
@@ -174,13 +175,13 @@ Ltac hdl op id f Hid Hhb Hfd Hev :=
   rewrite (BX.fun_bs lp H12 id f ltac:(vm_compute; reflexivity) _ _ Hhb Hfd) in Hev; clear E.
 Ltac pre B := intros m st w id hb fd t m' vr Hst HQ HV HI Hw Ho Hid Hhb Hfd Hev; cbv beta in HQ, HI; pose proof (Ibw _ _ HI) as B.
 Lemma step_i2 : forall st w m m1 m' l st', In st vm_tab -> v_s st = S0 -> word_at (v_s st) (v_i st) = Some w -> succs st = Some l -> In st' l ->
-  EFF2 (v_i st) w m m1 -> IST (v_i st) m -> Z.shiftr w 24 <> 9 -> PF m1 m' -> IST (v_i st') m'.
+  EFF2 (v_i st) w m m1 -> IST (v_i st) m -> Z.shiftr w 24 <> 9 -> BX.PfkN lp pool oo bcc m1 m' -> IST (v_i st') m'.
 Proof.
   intros st w m m1 m' l st' Hst HQ Hw Hs Hin E HI N U. rewrite HQ in Hw. pose proof (Istep st w m m1 l st' Hst HQ Hw Hs Hin E HI) as Q.
-  destruct (Z.eqb_spec (Z.shiftr w 24) 9) as [E9 | _]; [ contradiction | ]. exact (Icu _ _ _ (pf_cu _ _ U) Q).
+  destruct (Z.eqb_spec (Z.shiftr w 24) 9) as [E9 | _]; [ contradiction | ]. exact (Icu _ _ _ (pfk_cu _ _ U) Q).
 Qed.
 Lemma fin2 : forall op st w m m1 m' l st', Z.shiftr w 24 = op -> op <> 9 -> In st vm_tab -> v_s st = S0 -> word_at (v_s st) (v_i st) = Some w -> succs st = Some l -> In st' l ->
-  VM m' st' -> IST (v_i st) m -> PF m1 m' -> EFF2 (v_i st) w m m1 ->
+  VM m' st' -> IST (v_i st) m -> BX.PfkN lp pool oo bcc m1 m' -> EFF2 (v_i st) w m m1 ->
   exists l0 st0, succs st = Some l0 /\ In st0 l0 /\ VM m' st0 /\ BX.INVv INV INVx (Vint (Int.repr 0)) st0 m'
     /\ (Vint (Int.repr 0) = Vint (Int.repr 0) \/ (Vint (Int.repr 0) = Vint (Int.repr 1) /\ In op BX.brk_ops)).
 Proof.

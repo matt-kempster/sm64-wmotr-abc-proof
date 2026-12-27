@@ -687,7 +687,7 @@ Qed.
 Lemma step1 : forall st w m m1 l st', In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> succs st = Some l -> In st' l ->
   EFF lp pool k0 S0 (v_i st) w m m1 -> IS (v_i st) m -> if Z.shiftr w 24 =? 9 then ISx (v_i st') m1 else IS (v_i st') m1.
 Proof. intros st w m m1 l st' I E Hw Hs Hin Ef C. apply (step2 st w m m1 l st' I E Hw Hs Hin); [ | exact C ]. unfold SM.EFF2. cbv zeta. left. exact Ef. Qed.
-Definition icu : forall (i : nat) m m', fr CU m m' -> IS i m -> IS i m' := it_cu.
+Definition icu : forall (i : nat) m m', fr (SlotUpd.CUk pool bcc k0) m m' -> IS i m -> IS i m' := fun i m m' R => it_cu i m m' (SlotUpd.cuk_cu pool bcc k0 m m' R).
 Definition ibw : forall (i : nat) m, IS i m -> BW lp pool bco k0 m := it_bw.
 Lemma inat : forall s0 w m fid bfn fd t m1 vr, In s0 vm_tab -> v_s s0 = S0 -> word_at S0 (v_i s0) = Some w -> Z.shiftr w 24 = 12 -> IS (v_i s0) m ->
   nth_error (words S0) (v_i s0 + 1) = Some (Init_addrof fid Ptrofs.zero) -> Genv.find_symbol G fid = Some bfn ->
