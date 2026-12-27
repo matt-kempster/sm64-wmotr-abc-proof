@@ -599,7 +599,7 @@ Section MK.
         + left. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sv _ _ Hpb)). intros i Hi.
           replace i with (k * 608 + (i - k * 608)) by lia. unfold MarioFoot.MF_IST in Hi. cbn [size_chunk] in Hi.
           apply (IF.nfp_other lp bm pb km m aud_ls_ids BX Hbm Hpb Hkm Hgn); [change IF.SLOT with 608; lia | exact Nk | exact NC].
-      - intros _ k d ch Rk N (D1 & D2 & D3). left. assert (Nk : k <> km) by (unfold MarioFoot.apart_mo in N; rewrite Uk in N; lia).
+      - intros _ k d ch Rk N (D1 & D2 & D3). assert (Nk : k <> km) by (unfold MarioFoot.apart_mo in N; rewrite Uk in N; lia).
         unfold MarioFoot.MF_IST in D3. apply KP; [exact D1 | exact D2 |]. intros i Hi. unfold IF.slot_prot. do 9 right. left. split; [exact Nk | lia].
       - intros d ch I. rewrite Uk.
         assert (B : (4 <= d /\ d + size_chunk ch <= 136) \/ (140 <= d /\ d + size_chunk ch <= 144) \/ (460 <= d /\ d + size_chunk ch <= 504)

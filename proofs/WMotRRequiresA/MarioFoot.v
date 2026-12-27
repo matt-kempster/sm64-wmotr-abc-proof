@@ -5,7 +5,7 @@
 (* MF is reflexive and transitive, and reads memory only.  It keeps:        *)
 (*   mf_ids whole; the camera's cutscene byte; m->marioObj and its collided *)
 (*   list; in every pool slot but Mario's the cells mf_cells, and all but    *)
-(*   oInteractStatus if it is no cannon; his own cells own_cells; Mario's    *)
+(*   oInteractStatus, whatever the chunk; his own cells own_cells; Mario's   *)
 (*   hitbox radius; the surface partition's nodes and surfaces.             *)
 (* The pool's cells are kept when usedObj, in a pole / cannon action, is a   *)
 (* pool slot (CollSlots.used_slot, which MF carries along: mf_us): the      *)
@@ -158,9 +158,9 @@ Record MFzg (m m' : mem) : Prop := {
     apart_mo mo k -> In (d, ch) mf_cells -> same m m' ch pool (k * 608 + d);
   mf_ist : used_slot bm m -> forall pool mo k, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> 0 <= k < 240 ->
     apart_mo mo k -> same m m' Mint32 pool (k * 608 + MF_IST) \/ marked m pool mo k;
-  (* every cell but oInteractStatus of a slot that is no cannon *)
+  (* every cell of another slot but oInteractStatus *)
   mf_all : used_slot bm m -> forall pool mo k d ch, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> 0 <= k < 240 ->
-    apart_mo mo k -> offist d ch -> same m m' ch pool (k * 608 + d) \/ cannon_obj_ok m pool (k * 608);
+    apart_mo mo k -> offist d ch -> same m m' ch pool (k * 608 + d);
   (* his own object's cells *)
   mf_his : forall pool mo d ch, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> In (d, ch) own_cells ->
     same m m' ch pool (u mo + d);
@@ -298,10 +298,7 @@ Proof.
   - intros U pool mo k M R N. destruct (mf_ist _ _ B (mf_us _ _ A U) _ _ k (MO _ M) R N) as [E | T].
     + destruct (mf_ist _ _ A U _ _ k M R N) as [E1 | T]; [ left; exact (eq_trans E E1) | right; exact T ].
     + right. exact (marked_bk _ _ A U _ _ _ M R N T).
-  - intros U pool mo k d ch M R N I. destruct (mf_all _ _ B (mf_us _ _ A U) _ _ k d ch (MO _ M) R N I) as [E | (y & Iy & Ly)].
-    + destruct (mf_all _ _ A U _ _ k d ch M R N I) as [E1 | T]; [ left; exact (eq_trans E E1) | right; exact T ].
-    + right. exists y. split; [ exact Iy | ].
-      rewrite (mf_pool _ _ A U pool mo k O_POSY Mfloat32 M R N ltac:(unfold mf_cells; cbn [In]; auto 20)) in Ly. exact Ly.
+  - intros U pool mo k d ch M R N I. exact (eq_trans (mf_all _ _ B (mf_us _ _ A U) _ _ k d ch (MO _ M) R N I) (mf_all _ _ A U _ _ k d ch M R N I)).
   - intros pool mo d ch M I. exact (eq_trans (mf_his _ _ B _ _ _ _ (MO _ M) I) (mf_his _ _ A _ _ _ _ M I)).
   - intros hd b o d P N D.
     exact (eq_trans (mf_node _ _ B hd b o d (proj2 (part_iff _ _ A hd) P) (node_fw _ _ A hd b o P N) D) (mf_node _ _ A hd b o d P N D)).
@@ -442,7 +439,7 @@ Theorem mf_offP : forall m m' d, ffw ge bm m -> ffw_facts ge bm m d -> lvl_w ge 
   (forall i, 0 <= i < 4 -> same m m' Mint32 (fw_bo d) (u (fw_oo d) + COLL_OFF + 4 * i)) ->
   same m m' Mfloat32 (fw_bo d) (u (fw_oo d) + 504) ->
   (used_slot bm m -> forall k dd ch, 0 <= k < 240 -> apart_mo (fw_oo d) k -> offist dd ch ->
-     same m m' ch (fw_bo d) (k * 608 + dd) \/ cannon_obj_ok m (fw_bo d) (k * 608)) ->
+     same m m' ch (fw_bo d) (k * 608 + dd)) ->
   (forall dd ch, In (dd, ch) own_cells -> same m m' ch (fw_bo d) (u (fw_oo d) + dd)) ->
   MFt m m'.
 Proof.
@@ -494,7 +491,7 @@ Proof.
   intros m m' d Hf F LV NB OFF OBJ US MO NC CC RAD HIS. apply (mf_offP m m' d Hf F LV NB OFF); [ | | exact US | exact MO | exact NC | exact CC | exact RAD | | exact HIS ].
   - intros _ k dd ch R N I. apply OBJ. unfold apart_mo in N. pose proof (mf_cells_in _ _ I). unfold SZ_OBJECT. lia.
   - intros _ k R N. left. apply OBJ. unfold apart_mo in N. unfold SZ_OBJECT, MF_IST. cbn [size_chunk]. lia.
-  - intros _ k dd ch R N (I1 & I2 & _). left. apply OBJ. unfold apart_mo in N. unfold SZ_OBJECT. lia.
+  - intros _ k dd ch R N (I1 & I2 & _). apply OBJ. unfold apart_mo in N. unfold SZ_OBJECT. lia.
 Qed.
 
 (* ---- from a hole ---- *)
@@ -526,7 +523,7 @@ Theorem mf_dyn : forall m m' pool mo, ffw ge bm m -> lvl_w ge m ->
   (used_slot bm m -> forall k d ch, 0 <= k < 240 -> apart_mo mo k -> In (d, ch) mf_cells -> same m m' ch pool (k * 608 + d)) ->
   (used_slot bm m -> forall k, 0 <= k < 240 -> apart_mo mo k -> same m m' Mint32 pool (k * 608 + MF_IST) \/ marked m pool mo k) ->
   (used_slot bm m -> forall k dd ch, 0 <= k < 240 -> apart_mo mo k -> offist dd ch ->
-     same m m' ch pool (k * 608 + dd) \/ cannon_obj_ok m pool (k * 608)) ->
+     same m m' ch pool (k * 608 + dd)) ->
   (forall dd ch, In (dd, ch) own_cells -> same m m' ch pool (u mo + dd)) ->
   MFz m m'.
 Proof.
@@ -576,7 +573,7 @@ Proof.
   - exact (proj2 (us_keep m m' (fun o _ => KM Mint32 o))).
   - intros _ pool' mo' k d ch L _ _ _. rewrite (P _ _ L). apply KO.
   - intros _ pool' mo' k L _ _. left. rewrite (P _ _ L). apply KO.
-  - intros _ pool' mo' k d ch L _ _ _. left. rewrite (P _ _ L). apply KO.
+  - intros _ pool' mo' k d ch L _ _ _. rewrite (P _ _ L). apply KO.
   - intros pool' mo' d ch L _. rewrite (P _ _ L). apply KO.
   - exact (proj1 (nodes_reg m m' gp vs W R)).
   - exact (proj2 (nodes_reg m m' gp vs W R)).
@@ -653,7 +650,7 @@ Proof.
   - exact US.
   - intros _ k dd ch K A I. apply OP. pose proof (mf_cells_in _ _ I). unfold apart_mo in A. unfold ocell. lia.
   - intros _ k K A. left. apply OP. unfold apart_mo in A. unfold ocell, MF_IST. cbn [size_chunk]. lia.
-  - intros _ k dd ch K A (I1 & I2 & _). left. apply OP. unfold apart_mo in A. unfold ocell. lia.
+  - intros _ k dd ch K A (I1 & I2 & _). apply OP. unfold apart_mo in A. unfold ocell. lia.
   - intros dd ch I. apply OP. replace (u mo + dd - u mo) with dd by lia. exact (own_ocell dd ch I).
 Qed.
 

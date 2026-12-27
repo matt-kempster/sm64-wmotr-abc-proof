@@ -305,7 +305,7 @@ Proof using All.
     repeat (destruct I as [I | I]; [ injection I as <- <-; cbn [size_chunk]; lia | ]). destruct I.
   - intros _ j Rj _. destruct (Z.eq_dec j k) as [-> | Nj]; [ right; exact (conj TO (or_introl Logic.I)) | left ].
     change MarioFoot.MF_IST with 308. apply t3_ld; [ intros _; cbn [size_chunk]; lia | intros E; exfalso; exact (Npb E) ].
-  - intros _ j dd ch Rj _ (B1 & B2 & B3). left. change MarioFoot.MF_IST with 308 in B3. apply t3_ld; [ intros _ | intros E; exfalso; exact (Npb E) ].
+  - intros _ j dd ch Rj _ (B1 & B2 & B3). change MarioFoot.MF_IST with 308 in B3. apply t3_ld; [ intros _ | intros E; exfalso; exact (Npb E) ].
     destruct (Z.eq_dec j k) as [-> | Nj]; lia.
   - intros dd ch I. apply t3_ld; [ intros _ | intros E; exfalso; exact (Npb E) ].
     pose proof (MarioFoot.own_ocell dd ch I) as O. unfold MarioFoot.ocell in O. lia.

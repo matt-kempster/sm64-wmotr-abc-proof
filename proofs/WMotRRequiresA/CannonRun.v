@@ -62,7 +62,7 @@ Definition g0C : gst := mkg nil pc0C NBP nil nil.
 
 (* each outcome: the move class and the kept cannon, the kept world, the return *)
 Definition ck_ok (c : cpath) : bool :=
-  cannon_ok NBP (R0P g) kvC RM RO RU yc (fst c)
+  cannon_ok NBP (R0P g) kvC RM RO RU yc (fst c) && PoleKeep.reg_in RU 308 312 (fst c)
   && fkp_ok NBP (R0P g) kvC RM RO RLD kS clokF (fst c)
   && ret_ok NBP (R0P g) kvC RM c.
 End CFG.
@@ -185,6 +185,7 @@ Theorem cannon_final : forall E t m' vres c0,
     /\ RET (e_blk E RM) m0 m' vres
     /\ (forall r o ch, In (r, o, ch) (cannon_cells RM RU) ->
           Mem.load ch m' (e_blk E r) (addr E r o) = Mem.load ch m0 (e_blk E r) (addr E r o))
+    /\ PoleKeep.reg_in RU 308 312 gs = true   (* the cannon: only oInteractStatus written *)
     /\ exists c2, read_cells (e_blk E RM) m' c2
        /\ RangedMove wmotr_floor wmotr_pole wmotr_cannon c0 c2
        /\ c_action c2 = Int.repr ACT_IN_CANNON_Z.
@@ -202,7 +203,7 @@ Proof.
               GPO MC xcC_sound 3000 (g0C G) _ argsF cs E m0 _ t m' vres RUN MM0 ARGS EV) as (c & Hin & CMc).
   destruct c as [gs r]. destruct CMc as (E' & X & MM & DR & _).
   pose proof (W _ Hin) as OK. unfold ck_ok in OK. cbn [fst] in OK.
-  apply andb_true_iff in OK as [OK RT]. apply andb_true_iff in OK as [CO FK].
+  apply andb_true_iff in OK as [OK RT]. apply andb_true_iff in OK as [CO FK]. apply andb_true_iff in CO as [CO RI].
   exists E', gs. split; [exact X | split; [exact MM | split; [exact FK |]]].
   destruct EO as (_ & _ & _ & GT & KV & _).
   destruct (GT level_update._gMarioStates RM eq_refl) as (_ & HbM & _).
@@ -225,7 +226,7 @@ Proof.
     pose proof (cannon_keep_sound G NBP (R0P G) gtabP (kvC acn yc G) m0 uf gp GPO RM RU E' m' gs MM KP
                   r0 o ch Hin0) as K.
     unfold addr in K |- *. rewrite XB1, XB2 in K. exact K.
-  - exists c2. rewrite <- BM. split; [exact RC2 |]. split; [exact RM2 | exact Ha].
+  - split; [exact RI |]. exists c2. rewrite <- BM. split; [exact RC2 |]. split; [exact RM2 | exact Ha].
 Qed.
 End LP.
 
@@ -249,6 +250,7 @@ Definition cfinal (lp : Clight.program) (acn yc : Z) (fK : function) : Prop :=
     /\ RET (e_blk E RM) m0 m' vres
     /\ (forall r o ch, In (r, o, ch) (cannon_cells RM RU) ->
           Mem.load ch m' (e_blk E r) (addr E r o) = Mem.load ch m0 (e_blk E r) (addr E r o))
+    /\ PoleKeep.reg_in RU 308 312 gs = true   (* the cannon: only oInteractStatus written *)
     /\ exists c2, read_cells (e_blk E RM) m' c2
        /\ RangedMove wmotr_floor wmotr_pole wmotr_cannon c0 c2
        /\ c_action c2 = Int.repr ACT_IN_CANNON_Z.

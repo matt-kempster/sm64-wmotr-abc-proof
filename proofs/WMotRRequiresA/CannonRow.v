@@ -355,7 +355,7 @@ Proof.
   { unfold E; epl. rewrite Ptrofs.add_zero. exact EV. }
   assert (IR0 : InRange c0) by exact (proj1 Hbud).
   destruct (Hfin yc Hyc m gp GPO MCg (proj1 FD) E t m' vres c0 EO PC EV' ltac:(exact RC) IR0)
-    as (E' & gs & X & MM & FK & RT & KC & c2 & RC2 & RM2 & Hac2).
+    as (E' & gs & X & MM & FK & RT & KC & RI & c2 & RC2 & RM2 & Hac2).
   (* the kept cannon cells *)
   assert (KU : forall z ch, In (RU, z, ch) (cannon_cells RM RU) ->
              Mem.load ch m' bo (Ptrofs.unsigned uo + z) = Mem.load ch m bo (Ptrofs.unsigned uo + z)).
@@ -417,6 +417,20 @@ Proof.
     rewrite B1, B2. clear -Hs Hz Hzu D1 D3 O1 O2 O3 O5 O6 O7 O8 OL OK OP OSR OSRC OSMS OBS OFA ZO.
     r0p_cases Hs; subst sz; unfold E; epl;
       first [left; congruence | right; rewrite ?ZO; unfold SZ_OBJECT in *; lia]. }
+  (* ... and the cannon but for its oInteractStatus *)
+  assert (OBU : forall ch z, z + size_chunk ch <= Ptrofs.unsigned oo \/ Ptrofs.unsigned oo + SZ_OBJECT <= z ->
+             z + size_chunk ch <= Ptrofs.unsigned uo + 308 \/ Ptrofs.unsigned uo + 312 <= z ->
+             Mem.load ch m' bo z = Mem.load ch m bo z).
+  { intros ch z Hz Hzu.
+    apply (PoleKeep.fkp_frame_but G NBP (R0P G) gtabP (kvC ACT_IN_CANNON_Z yc G) m (ufP G m gp) gp GPO E' m' gs RM RO RLD kS clokF MM
+             (fun vs H => H) FK RU 308 312 RI ltac:(vm_compute; intuition discriminate) bo z ch Vo).
+    - destruct (XB RU ltac:(vm_compute; reflexivity)) as (B1 & B2). rewrite B1, B2. unfold E; epl. right. clear -Hzu. lia.
+    - intros r sz Nr Hs.
+      destruct (XB r (proj1 (PoleRow.pl_sizes lp H12 bm bo bfi bmiss bcalls bsin ab bt biom bmq brm bau blk bpc bsr bsrc bsms bbs bfa bbt bgp blv oo uo ot Soo
+                               ltac:(unfold SZ_OBJECT; lia) Sot r sz Hs))) as (B1 & B2).
+      rewrite B1, B2. clear -Hs Nr Hz D1 D3 O1 O2 O3 O5 O6 O7 O8 OL OK OP OSR OSRC OSMS OBS OFA ZO.
+      r0p_cases Hs; subst sz; unfold E; epl;
+        first [exfalso; apply Nr; reflexivity | left; congruence | right; rewrite ?ZO; unfold SZ_OBJECT in *; lia]. }
   (* usedObj is a pool slot (used_slot): the walk stores its oInteractStatus and keeps MF's cells of it *)
   assert (IcU : In (Int.unsigned (Int.repr ACT_IN_CANNON_Z)) used_acts)
     by (left; rewrite Int.unsigned_repr by (unfold ACT_IN_CANNON_Z; cbn; clear; lia); reflexivity).
@@ -451,8 +465,8 @@ Proof.
       | exact (CO NUMCOLL_OFF Mint16signed ltac:(mem_tac))
       | apply MarioFoot.coll4; apply CO; mem_tac
       | exact (CO 504 Mfloat32 ltac:(mem_tac))
-      | intros U k dd ch Rk Ap (I1 & I2 & _); destruct (US0 U) as (k0 & Rk0 & Euo); destruct (Z.eq_dec k k0) as [-> | Nk];
-          [ right; rewrite <- Euo; exists yc; exact (conj Hyc P1) | left; apply (OBK k dd ch Ap I1 I2); rewrite Euo; exact (UAP k k0 Nk) ]
+      | intros U k dd ch Rk Ap (I1 & I2 & I3); destruct (US0 U) as (k0 & Rk0 & Euo); unfold MarioFoot.apart_mo in Ap; unfold MarioFoot.MF_IST in I3;
+          apply OBU; unfold SZ_OBJECT; [ clear - Ap I1 I2; lia | rewrite Euo; clear - I1 I2 I3; destruct (Z.eq_dec k k0) as [-> | Nk]; lia ]
       | intros dd ch I; exact (CO dd ch (fk_own RM RO RLD dd ch I)) ] |].
   (* the region list, through E' *)
   assert (RL' : map (den G m E') (wargs (R0P G)) = RL0 ++ [Some (Vptr bo uo)]).
