@@ -601,6 +601,7 @@ proofs/WMotRRequiresA/Unwired/HoldTer.v
 proofs/WMotRRequiresA/Unwired/HoldRow.v
 proofs/WMotRRequiresA/Unwired/HoldWalk.v
 proofs/WMotRRequiresA/Unwired/HoldSteps.v
+proofs/WMotRRequiresA/Unwired/CamStep.v
 proofs/WMotRRequiresA/Unwired/SavePin.v
 proofs/WMotRRequiresA/StartTerrain.v
 proofs/WMotRRequiresA/RegRange.v
