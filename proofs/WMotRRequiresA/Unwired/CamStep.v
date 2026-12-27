@@ -41,7 +41,7 @@ From SM64.Generated Require platform_displacement object_list_processor area lev
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase RenderKeep FfWorld LevelWalk LevelGvars CamRows CamFootTable CamFootKit CamFootInst.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldSteps.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody HoldSteps.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -279,6 +279,14 @@ Definition off_ok (Xs : list ident) : bool := forallb (fun id => negb (existsb (
 Lemma lvl_off : off_ok LevelGvars.lvl_safe_gvars && off_ok LevelGvars.level_gvars = true
   /\ existsb (Pos.eqb save_file._gSaveBuffer) LevelGvars.lvl_safe_gvars = true.
 Proof. vm_compute. split; reflexivity. Qed.
+Lemma view_c : forall m v, rd_view G m = Some v -> rd_cut G m = Some (v_cut v)
+  /\ zs (gl G m Mint16signed CA._gCutsceneTimer 0) = Some (v_ctm v) /\ zs (gl G m Mint16signed CA._sCutsceneShot 0) = Some (v_shot v)
+  /\ zu (gl G m Mint8unsigned CA._sObjectCutscene 0) = Some (v_obj v) /\ zu (gl G m Mint8unsigned CA._gRecentCutscene 0) = Some (v_rec v).
+Proof.
+  intros m v V. unfold rd_view in V. rewrite Hp, Hl in V.
+  repeat match type of V with match ?A with _ => _ end = Some _ => destruct A eqn:?; try discriminate V end.
+  injection V as <-. cbn [v_cut v_ctm v_shot v_obj v_rec]. repeat split; assumption || reflexivity.
+Qed.
 Theorem fx_sav : forall Xs m0 m v, off_ok Xs = true -> LevelWalk.fx lp bm Xs m0 m -> rd_unl G m = rd_unl G m0 ->
   OW.obj_w G bm m0 -> RenderKeep.phiw lp bm m0 -> rd_view G m0 = Some v -> HH Sb m0 -> HH Sb m /\ rd_view G m = Some v.
 Proof.
@@ -308,17 +316,16 @@ Proof.
   { apply (sc_sf lp bm m0 m O). intros ch b z [(id & Hi & Sb) | (no & (bg & Sg & L) & _)].
     - apply (Kg id b); [ | | exact Sb ]; repeat (destruct Hi as [<- | Hi]; [ first [ inl | reflexivity ] | ]); destruct Hi.
     - exact (Kd b (pool_dyn lp bm m0 O bg b no Sg L) ch z). }
-  destruct (view_t lp pool la Hp Hl m0 v V) as (T0 & X0 & Z0). pose proof V as V0. unfold rd_view in V0. rewrite Hp, Hl in V0.
+  destruct (view_t lp pool la Hp Hl m0 v V) as (T0 & X0 & Z0).
   assert (Rc : rd_cut G m = rd_cut G m0).
   { unfold rd_cut. rewrite Gg by (first [ inl | reflexivity ]). destruct (gl G m0 Mint32 CA._gCamera 0) as [[| | | | | b o]|] eqn:E; try reflexivity.
     unfold gl in E. destruct (Genv.find_symbol G CA._gCamera) as [bg|] eqn:Sg; [ | discriminate E ]. rewrite CM.load_eq in E.
     rewrite !CM.load_eq, (Kd b (cam_dyn lp bm m0 Ph bg b o Sg E)). reflexivity. }
   assert (W : rd_view G m = Some v).
-  { destruct (gmo_slot lp bm SafeB pool la Hp Hl m0 O) as (km & _ & Mo). rewrite Mo in V0. unfold OW.slot_v in V0.
-    repeat match type of V0 with match ?A with _ => _ end = Some _ => destruct A eqn:?; try discriminate V0 end.
-    injection V0 as V0. subst v. cbn [v_time v_sx v_sz] in *.
-    erewrite (sv_view0 lp bm SafeB pool la Hp Hl m0 m _ _ _ _ _ _ _ O Sv V Un);
-      try (first [ rewrite Kb by (cbv; discriminate) | rewrite Rc | rewrite Gg by (first [ inl | reflexivity ]) ]; eassumption). reflexivity. }
+  { destruct (view_c m0 v V) as (A1 & A2 & A3 & A4 & A5).
+    rewrite (sv_view0 lp bm SafeB pool la Hp Hl m0 m v (v_time v) (v_cut v) (v_ctm v) (v_shot v) (v_obj v) (v_rec v) O Sv V Un);
+      [ destruct v; reflexivity | | | | | | | | ];
+      first [ rewrite Kb by (cbv; discriminate) | rewrite Rc | rewrite Gg by (first [ inl | reflexivity ]) ]; assumption. }
   split; [ | exact W ]. destruct H as (Hc & ((v1 & V1 & B1) & P) & (v2 & V2 & T2) & X). rewrite V in V1, V2. injection V1 as <-. injection V2 as <-.
   assert (Gp : gplat G m = gplat G m0) by (apply (Gg Mint32 PLA 0); [ inl | reflexivity ]).
   pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
@@ -333,7 +340,11 @@ Qed.
 (* THE SLICE: HUD, camera, warps and pause (LevelKeep.post_split cuts the real
    level_post_call so, with these footprints).  Its premises, each at its place:
      ready     from the objects phase (REPAIR above);
-     Hcam      camr: what update_camera does to the shared cells (NOT PROVED);
+     camr      what update_camera does to the shared cells (NOT PROVED).  From
+       every state it is FALSE: with CAM_MOVE_INIT_CAMERA set in a cutscene,
+       init_camera zeroes the cutscene and leaves timer and shot.  Only
+       reset_camera sets the flag, and no cutscene plays then: whoever proves
+       camr needs `flag clear or cutscene 0` carried;
      the two rd_unl: the HUD's is true of the code (it calls no save function),
        only the footprint is coarse.  The warps' is FALSE at one real step:
        initiate_delayed_warp at WARP_OP_GAME_OVER runs save_file_reload, which
