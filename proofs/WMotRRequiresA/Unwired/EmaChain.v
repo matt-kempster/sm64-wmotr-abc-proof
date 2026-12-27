@@ -356,7 +356,7 @@ Theorem ema_chain : forall c m a x y z (Q : mem -> Prop),
   (forall m1 m2, Q m1 -> STAY ge bm m1 m2 -> Q m2) ->
   (forall m1 t1 m2 vr1 c1, mem_ok m1 -> fworld lp bm m1 -> read_cells bm m1 c1 -> budget_ok c1 -> fresh bm m1 -> STAY ge bm m m1 -> MF.MF ge bm m m1 ->
      evf m1 (Internal CUT.f_mario_execute_cutscene_action) [Vptr bm Ptrofs.zero] t1 m2 vr1 -> vr1 = Vint Int.zero /\ Q m2) ->
-  forall vargs t m' vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> Q m'.
+  forall vargs t m' vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> FS lp bm MWF (MF.Build_start c m) m' /\ Q m'.
 Proof using All.
   intros c m a x y z Q Hb HF Hsl La A P By C Qst HAND vargs t m' vr Hev. set (c0 := MF.Build_start c m) in *.
   assert (Hb0 : budget_ok (MF.st_c c0)) by exact Hb.
@@ -478,7 +478,7 @@ Proof using All.
     - destruct (loop_cut _ _ _ _ _ _ _ (proj2 (proj2 Ok)) K2 La4 Ag
           (fun t1 m1 vr1 Ev => proj1 (HAND m16 t1 m1 vr1 c1 Ok FW Rc Bc Fr Y4 Kf Ev)) X1) as (t20 & Ev).
       exact (proj2 (HAND m16 t20 m0 _ c1 Ok FW Rc Bc Fr Y4 Kf Ev)). }
-  apply RA.seq_inv in X as [(t20 & le20 & m20 & t21 & X1 & X) | (X1 & _)]; [ | exact (proj2 (HL _ _ _ _ X1)) ].
-  exact (proj2 (suf_K c0 Hb0 Q Qst _ _ _ _ _ _ (HL _ _ _ _ X1) X)).
+  apply RA.seq_inv in X as [(t20 & le20 & m20 & t21 & X1 & X) | (X1 & _)]; [ | exact (HL _ _ _ _ X1) ].
+  exact (suf_K c0 Hb0 Q Qst _ _ _ _ _ _ (HL _ _ _ _ X1) X).
 Qed.
 End CH.

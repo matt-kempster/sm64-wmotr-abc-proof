@@ -379,7 +379,10 @@ Proof.
     destruct (unl_w v u act st ob rc b F En l ltac:(rewrite El; left; reflexivity) U) as (U0 & _).
     apply t_off. apply W2; [ exact U0 | discriminate | exact (proj1 (proj2 (proj2 (ent_w v u act st ob rc b F En)))) ].
   - intros T. destruct Hy as (bs & y & Sb & Ly & By).
-    { apply orb_true_iff. apply orb_true_iff in T as [T | T]; [ left; exact (talk_w v u act st ob rc b F T) | right; exact (proj1 (proj2 (proj2 (ent_w v u act st ob rc b F T)))) ]. }
+    { destruct T as [T | (U & NE & T)]; [ left; exact (talk_w v u act st ob rc b F T) | right ].
+      cbn [vw v_unl v_lids] in U, NE. destruct (v_lids v) as [| l r] eqn:El; [ destruct (NE eq_refl) | ].
+      destruct (unl_w v u act st ob rc b F T l ltac:(rewrite El; left; reflexivity) U) as (U0 & _).
+      split; [ exact U0 | split; [ discriminate | exact (proj1 (proj2 (proj2 (ent_w v u act st ob rc b F T)))) ] ]. }
     exists bs, y. split; [ exact Sb | split; [ | exact By ] ]. rewrite <- Ly.
     pose proof (k_ms lp pool la bco gmo bm bmp Hp Hms m k0 v b0 rs E m' Fr Mfloat32 HM.M_PY ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate)) as K.
     unfold gl in K. rewrite Sb, !CM.load_eq in K. exact K.
