@@ -266,7 +266,7 @@ Lemma os_still : still m'.
 Proof. destruct (gs_s _ _ Q) as (f & L & Z0). exists f. split; [ | exact Z0 ]. exact (eq_trans (os_p m m' R g_n0 Mint32 (oo + 140) ltac:(cbn [size_chunk]; lia)) L). Qed.
 Lemma os_lists : OL.lists_ok G m'.
 Proof.
-  refine (ObjLists.lists_g_same OL.calm G m m' _ _ _ (proj2 (proj2 (proj2 (proj2 (gs_h _ _ Q)))))).
+  refine (ObjLists.lists_g_same OL.calm G m m' _ _ _ (proj1 (proj2 (proj2 (proj2 (proj2 (gs_h _ _ Q))))))).
   - intros p1 l1 E1 E2. rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-. exact (eq_trans (os_r rs m m' R g_n0 g_r) (eq_sym g_r)).
   - intros g E. exact (cg OLP._gMarioObject g Mint32 0 ltac:(discriminate) E).
   - intros p1 k E1 Hk. rewrite Hp in E1. injection E1 as <-. exact (os_cmd m m' R g_n0 k Hk).
@@ -285,7 +285,7 @@ Lemma os_gs : LidPlace.holdp G m' -> SavePin.pins G m' -> HF.VW lp m' (fun v => 
 Proof.
   intros A1 A2 A3 A4 A5. constructor.
   - split; [ split; [ split; [ exact A1 | split; [ exact (HoldSame.sf_stat lp m m' os_sf (proj1 (proj2 (proj1 (proj1 (gs_h _ _ Q)))))) | exact A2 ] ] | exact (conj A3 A4) ]
-      | exact (conj A5 (conj os_place (conj os_env os_lists))) ].
+      | exact (conj A5 (conj os_place (conj os_env (conj os_lists (MarioStill.mf_of G m' pool gmo k0 Hp Hmo Hk0 (eq_trans (cg OLP._gMarioObject gmo Mint32 0 ltac:(discriminate) Hmo) (gs_m _ _ Q)) os_still))))) ].
   - exact os_kb.
   - exact (gs_i _ _ Q).
   - refine (eq_trans (cg OLP._gMarioObject gmo Mint32 0 ltac:(discriminate) Hmo) _). exact (gs_m _ _ Q).

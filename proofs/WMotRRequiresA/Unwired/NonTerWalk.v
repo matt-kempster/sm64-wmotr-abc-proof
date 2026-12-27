@@ -2,7 +2,8 @@
 (* NonTerWalk.v -- the non-terrain walk keeps clause H (HoldFrame's         *)
 (* Hnonterrain), object by object.                                         *)
 (*   H5 i     what is carried: HoldFrame.HH at stage i, HoldMore.more,      *)
-(*            BuddyPlace.bplace, BuddyEnv.buddy_env, ObjLists.lists_ok      *)
+(*            BuddyPlace.bplace, BuddyEnv.buddy_env, ObjLists.lists_ok,     *)
+(*            MarioStill.mflg (his oFlags)                                  *)
 (*   scripts L   the scripts a slot of ring L can run: calm, of that list,  *)
 (*            with a VM state, and in ring 12 a dry one                    *)
 (*   body     the two loops' body: two stores, then his update or (time     *)
@@ -14,9 +15,8 @@
 (* invariant through one object, HeightFrame.Hobj_step_nonterrain, already   *)
 (* used there); Hmario_turn is Mario's update; Hother_turn every other       *)
 (* script's (rings 10, 6, 8, 12), for real slots only.                     *)
-(* THE TABLE for Hother_turn (57 scripts, 2026-12-26; four more nothing in  *)
-(* WMotR spawns are out of the lists, ObjLists.waves: Hmario_turn owes them). *)
-(* PROVED for all 57 (NonTerTurn.other_turn, pole_turn; ScriptEntry.served_value, NonTerTurn.rest_value):
+(* THE TABLE for Hother_turn (60 scripts)                                   *)
+(* PROVED for all 60 (NonTerTurn.other_turn, pole_turn; ScriptEntry.served_value, NonTerTurn.rest_value):
      ring 6   1Up (gMarioState->numLives++: that byte is LinkWalk.xcs, left
               out of the walk's relation and of Hk), OrangeNumber,
               Hidden1UpInPoleSpawner, YellowCoin,
@@ -34,10 +34,11 @@
               LinkWalk.al4; obj_orient_graph is a leaf, OrientLeaf; the
               graphics pool is out of the walk's relation and of Hk, and
               SpawnWalk.GFP carries BuddyEnv.be_gfx)
-     ring 8   all 27 (seven of them clear raw word 22 of the parent or of
+     ring 8   all 29 (WaterSplash: SplashNat, its droplets' script is a load
+              from sWaterSplashDropletParams; eight of them clear raw word 22 of the parent or of
               Mario, SpawnWalk.c_fun; Fire also writes Mario's prevObj, which
               no cell of H reads)
-     ring 12  all (SparkleSpawn: SparkNat; it spawns only if the free list is
+     ring 12  all (SparkleSpawn, SmallParticle: SparkNat; they spawn only if the free list is
               not empty, so the running slot is never evicted)
               Cannon (its native calls one of the seven entries of
               sOpenedCannonActions, TabDef.TABS: CanNat; gMarioShotFromCannon
@@ -60,7 +61,7 @@ From SM64.Proofs.Generic Require ClosedFrame.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight FpuValue.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop ObjStep ObjCensus BhvVM BhvStep RenderAnim RenderKeep ClearKeep FfWorld.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace SavePin HoldMore HoldTer SurfSame WallOff BuddyPlace BuddyEnv BuddyFit EnvStage EnvUnl NtWalk ObjLists.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace SavePin HoldMore HoldTer SurfSame WallOff BuddyPlace BuddyEnv BuddyFit EnvStage EnvUnl NtWalk ObjLists MarioStill.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -106,7 +107,7 @@ Notation fblk := (HF.fblk lp SafeB).
 Notation SV := (HoldSame.SV lp pool).
 Notation SF := (HoldSame.SF lp).
 
-Definition H5 (i : HF.stg) (m : mem) : Prop := HH i m /\ HM.more G m /\ BP.bplace G m /\ BE.buddy_env G m /\ OL.lists_ok G m.
+Definition H5 (i : HF.stg) (m : mem) : Prop := HH i m /\ HM.more G m /\ BP.bplace G m /\ BE.buddy_env G m /\ OL.lists_ok G m /\ MarioStill.mflg G m.
 Definition FS (i : HF.stg) (m : mem) : Prop := An m /\ H5 i m.
 Lemma hh_late : forall m, HH HF.Sn0 m -> HH HF.Sn1 m.
 Proof.
@@ -207,6 +208,12 @@ Proof.
   - intros gmo Sg. apply (K1 OLP._gMarioObject); [ unfold kidn; cbn; tauto | exact Sg ].
   - intros p1 k E1 _. rewrite Hp in E1. injection E1 as <-. apply K2; [ vm_compute; discriminate | vm_compute; discriminate ].
 Qed.
+Lemma k_mf : MarioStill.mflg G m -> MarioStill.mflg G m'.
+Proof.
+  apply MarioStill.mf_same.
+  - intros gmo Sg. apply (K1 OLP._gMarioObject); [ unfold kidn; cbn; tauto | exact Sg ].
+  - intros p1 g k f E1 _ _ _ L. rewrite Hp in E1. injection E1 as <-. rewrite <- L. apply K2; [ vm_compute; discriminate | vm_compute; discriminate ].
+Qed.
 (* and gMarioStates *)
 Hypothesis Km : forall b ch z, Genv.find_symbol G HoldSame.MS = Some b -> Mem.load ch m' b z = Mem.load ch m b z.
 Lemma k_ms : forall ch z, gl G m' ch HoldSame.MS z = gl G m ch HoldSame.MS z.
@@ -231,9 +238,9 @@ Proof.
 Qed.
 Theorem k_h5a : forall i, i = HF.Sn0 \/ i = HF.Sn1 -> H5 i m -> H5 i m'.
 Proof.
-  intros i Hi (A & B & C & D & E). pose proof (k_hh i Hi A) as A'. split; [ exact A' | split; [ exact (k_more B) | split; [ exact (k_place C) | split ] ] ].
+  intros i Hi (A & B & C & D & E & Ef). pose proof (k_hh i Hi A) as A'. split; [ exact A' | split; [ exact (k_more B) | split; [ exact (k_place C) | split ] ] ].
   - exact (k_env D (proj1 (proj2 (proj2 (proj1 A'))))).
-  - exact (k_lists E).
+  - exact (conj (k_lists E) (k_mf Ef)).
 Qed.
 End KEEP.
 Theorem k_h5 : forall m m', OW.obj_w G bm m -> SV m m' -> SF m m' -> gplat G m' = gplat G m ->
@@ -247,20 +254,20 @@ Proof.
 Qed.
 
 (* H5 beside HH (HoldFrame's EX): a step that leaves alone what they read *)
-Definition EX (m : mem) : Prop := HM.more G m /\ BP.bplace G m /\ BE.buddy_env G m /\ OL.lists_ok G m.
+Definition EX (m : mem) : Prop := HM.more G m /\ BP.bplace G m /\ BE.buddy_env G m /\ OL.lists_ok G m /\ MarioStill.mflg G m.
 Theorem k_ex : forall m m', OW.obj_w G bm m -> SV m m' -> SF m m' ->
   (forall id b ch z, In id kids -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m b z) ->
   (forall ch k d, 4 <= d -> d + size_chunk ch <= 608 -> Mem.load ch m' pool (k * OW.OSZ + d) = Mem.load ch m pool (k * OW.OSZ + d)) ->
   EX m -> EX m'.
 Proof.
-  intros m m' O S F K1 K2 (B & C & D & E).
+  intros m m' O S F K1 K2 (B & C & D & E & Ef).
   assert (Kn : forall id b ch z, In id kidn -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m b z) by (intros id b ch z I; exact (K1 id b ch z (kidn_s id I))).
   assert (Km : forall b ch z, Genv.find_symbol G HoldSame.MS = Some b -> Mem.load ch m' b z = Mem.load ch m b z) by (intros b ch z; apply (K1 HoldSame.MS b ch z); unfold kids; cbn; tauto).
   split; [ | split; [ | split ] ].
   - eapply k_more; eassumption.
   - eapply k_place; eassumption.
   - eapply k_env; [ exact F | exact Kn | exact D | exact (HoldSame.sv_sav0 lp pool m m' (HoldSame.sv_sv0 lp pool m m' S) (BE.be_file _ _ D)) ].
-  - eapply k_lists; eassumption.
+  - split; [ eapply k_lists; eassumption | eapply k_mf; eassumption ].
 Qed.
 
 (* ---- 3. a store to a global nobody reads; the frame block; the flags ---- *)
@@ -423,7 +430,21 @@ Proof.
   destruct (Z.eq_dec k k0) as [-> | N].
   - destruct (OL.runs_load _ _ _ _ _ Rn) as (b1 & o1 & S1 & L1). destruct (OL.runs_load _ _ _ _ _ Rn') as (b2 & o2 & S2 & L2).
     rewrite Ld in L1. injection L1 as Eb _. subst b1. rewrite S1 in S2. injection S2 as <-. exists id, b, o2. exact (conj A (conj B (conj Sb L2))).
-  - exists id, b, o. split; [ exact A | split; [ exact B | split; [ exact Sb | rewrite (KC k Hr N); exact Ld ] ] ].
+  - exists id, b, o. split; [ exact A | split; [ exact B | split; [ exact Sb | rewrite (proj1 (KC k Hr N)); exact Ld ] ] ].
+Qed.
+
+(* he is not the buddy, and the buddy's turn leaves the others' oFlags *)
+Lemma buddy_mf : forall m m' k0 rs L, An m -> OW.rings m pool la = Some rs -> In k0 (nth L rs []) -> (0 < L)%nat ->
+  BuddyFit.kept_lists lp pool la k0 m m' -> MarioStill.mflg G m -> MarioStill.mflg G m'.
+Proof.
+  intros m m' k0 rs L HA R Ik HL (KR & KM & KC). apply MarioStill.mf_same; [ exact KM | ]. intros p1 g k f E1 Sg Hk Lg Lf. rewrite Hp in E1. injection E1 as <-.
+  rewrite <- Lf. apply (KC k Hk). intros ->.
+  destruct (an_ow m HA) as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs1 & fs & E1 & E2 & _ & _ & Smo & _ & _ & W). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
+  pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W) as R1. rewrite R in R1. injection R1 as <-. rewrite Sg in Smo. injection Smo as <-.
+  destruct (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ W) as (Nd & _). pose proof (NoDup_app_remove_r _ _ Nd) as Nr.
+  destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (km & I1 & Lm & _). pose proof (ObjLoop.ring_k _ _ _ _ 0%nat _ R ltac:(unfold OW.NLIST; lia) I1) as Hkm.
+  rewrite Lg in Lm. assert (E : OW.slot_v pool k0 = OW.slot_v pool km) by congruence. apply CollWalk.slot_inj in E; [ subst km | exact Hk | exact Hkm ].
+  exact (CollWalk.nodup_disj rs 0 L k0 Nr ltac:(lia) I1 Ik).
 Qed.
 
 (* ---- 6. one object's step ---- *)
@@ -448,17 +469,17 @@ Proof.
   pose proof (flg_h5 (si L) go k _ m1 m2 (si_n L) Sgo S2 HA1 Hm1) as Hm2.
   destruct D as [-> | X]; [ exact (si_so L m2 Hm2) | ].
   assert (R' : OW.rings m2 pool la = Some rs) by (rewrite (R2 la Hl), (R1 la Hl); exact R).
-  destruct (script_of m2 L k rs HA2 (proj2 (proj2 (proj2 (proj2 Hm2)))) HL R' Hk) as (id & Is & Rn).
+  destruct (script_of m2 L k rs HA2 (proj1 (proj2 (proj2 (proj2 (proj2 Hm2))))) HL R' Hk) as (id & Is & Rn).
   assert (T : at_turn m2 L k id) by exact (conj (ex_intro _ rs (conj R' Hk)) (conj Rn (conj Is (cur_gl go k m2 Sgo Hc2)))).
   destruct scripts_value as (V0 & V2 & V5 & V4 & _).
   unfold OL.nt_rings in HL. cbn [In] in HL. destruct HL as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]].
   - exact (Hother_turn HF.Sn0 10 k id m2 m' (or_introl (conj eq_refl eq_refl)) (conj HA2 Hm2) HA' T X).
   - pose proof Is as I0. rewrite V0 in I0. destruct I0 as [<- | []]. exact (Hmario_turn k m2 m' (conj HA2 Hm2) HA' T X).
   - rewrite V5 in Is. destruct Is.
-  - pose proof Is as I0. rewrite V4 in I0. destruct I0 as [<- | []]. destruct X as (t2 & vr & Ev). destruct Hm2 as (A & B & C & D & E). destruct T as (T1 & _ & _ & T4).
+  - pose proof Is as I0. rewrite V4 in I0. destruct I0 as [<- | []]. destruct X as (t2 & vr & Ev). destruct Hm2 as (A & B & C & D & E & Ef). destruct T as (T1 & _ & _ & T4).
     destruct (BuddyFit.buddy_turn lp H12 SV0 SS0 bm bc oc0 SafeB Hbm_sym pool la Hp Hl HF.Sn1 m2 k t2 m' vr (or_intror eq_refl) HA2 A B C D (conj T1 (conj Rn T4)) Ev)
       as (A' & B' & _ & C' & D' & (_ & Rn' & _) & KL).
-    exact (conj A' (conj B' (conj C' (conj D' (buddy_lists m2 m' k E Rn Rn' KL))))).
+    exact (conj A' (conj B' (conj C' (conj D' (conj (buddy_lists m2 m' k E Rn Rn' KL) (buddy_mf m2 m' k rs 4%nat HA2 R' Hk ltac:(lia) KL Ef)))))).
   - rewrite V2 in Is. destruct Is.
   - exact (Hother_turn HF.Sn1 6 k id m2 m' (or_intror (conj eq_refl (or_introl eq_refl))) (conj HA2 Hm2) HA' T X).
   - exact (Hother_turn HF.Sn1 8 k id m2 m' (or_intror (conj eq_refl (or_intror (or_introl eq_refl)))) (conj HA2 Hm2) HA' T X).

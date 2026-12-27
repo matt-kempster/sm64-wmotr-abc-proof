@@ -60,7 +60,7 @@ Definition spk (S0 : ident) : bool := ObjSelf.mem_i S0 SparkNat.SPKS.
 Lemma spk_eq : forall S0, spk S0 = true -> stb S0 = false /\ pbs S0 = false.
 Proof.
   assert (C : forallb (fun x => negb (stb x) && negb (pbs x)) SparkNat.SPKS = true) by (vm_compute; reflexivity).
-  intros S0 E. pose proof (proj1 (forallb_forall _ _) C S0 (LinkWalk.mem_i_true _ _ E)) as Q. cbv beta in Q. apply andb_prop in Q as (A & B). split; apply negb_true_iff; assumption.
+  intros S0 E. pose proof (proj1 (forallb_forall _ _) C S0 (ObjSelf.mem_i_true _ _ E)) as Q. cbv beta in Q. apply andb_prop in Q as (A & B). split; apply negb_true_iff; assumption.
 Qed.
 Lemma stb_spk : forall S0, stb S0 = true -> spk S0 = false.
 Proof. intros S0 E. apply Pos.eqb_eq in E. subst S0. vm_compute. reflexivity. Qed.
@@ -614,7 +614,7 @@ Lemma nat3 : forall st f o, nat_ok S0 (v_i st) = true -> nth_error (words S0) (v
 Proof.
   intros st f o Q E Epo. unfold nat_ok in Q. rewrite E in Q. destruct (stb S0) eqn:Es.
   { left. split; [ exact Es | ]. apply orb_true_iff in Q as [Q | Q]; apply Pos.eqb_eq in Q; auto. }
-  destruct (spk S0) eqn:Ek; [ right; left; split; [ exact Ek | exact (LinkWalk.mem_i_true _ _ Q) ] | ].
+  destruct (spk S0) eqn:Ek; [ right; left; split; [ exact Ek | exact (ObjSelf.mem_i_true _ _ Q) ] | ].
   rewrite Epo in Q. right. right. split; [ exact Es | split; [ exact Ek | split; [ exact Epo | ] ] ].
   destruct (can S0) eqn:Ecn; [ left; split; [ reflexivity | apply Pos.eqb_eq; exact Q ] | right ]. apply orb_true_iff in Q as [Q | Q]; [ | right; right; apply Pos.eqb_eq; exact Q ].
   apply orb_true_iff in Q as [Q | Q]; [ left | right; left; apply andb_prop in Q as (Q & Q2); split; [ apply negb_true_iff; exact Q2 | exact (OtherTab.x_in_ok f Q) ] ].

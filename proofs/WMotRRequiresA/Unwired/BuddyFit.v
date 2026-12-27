@@ -416,7 +416,8 @@ End TURN.
 (* the rings, gMarioObject and the other slots' script words (ObjLists) *)
 Definition kept_lists (k0 : Z) (m m' : mem) : Prop := rings m' pool la = rings m pool la
   /\ (forall gmo, Genv.find_symbol G OLP._gMarioObject = Some gmo -> Mem.load Mint32 m' gmo 0 = Mem.load Mint32 m gmo 0)
-  /\ forall j, 0 <= j < NSLOT -> j <> k0 -> Mem.load Mint32 m' pool (j * OSZ + O_CMD) = Mem.load Mint32 m pool (j * OSZ + O_CMD).
+  /\ forall j, 0 <= j < NSLOT -> j <> k0 -> Mem.load Mint32 m' pool (j * OSZ + O_CMD) = Mem.load Mint32 m pool (j * OSZ + O_CMD)
+    /\ Mem.load Mint32 m' pool (j * OSZ + 140) = Mem.load Mint32 m pool (j * OSZ + 140).
 (* THE BUDDY'S CASE OF HoldFrame.Hnonterrain, before Mario's update (Sn0) or
    after it (Sn1): all of H, HoldMore's clauses, gMarioPlatform's, his place
    and what he asks besides *)
@@ -460,6 +461,7 @@ Proof.
   - split; [ | split ].
     + rewrite (e_rings _ _ _ _ _ _ _ _ _ _ _ _ E), (e_rings _ _ _ _ _ _ _ _ _ _ _ _ E'). reflexivity.
     + intros g Sg. apply (t_gl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint32 _ g 0 Sg). vm_compute. reflexivity.
-    + intros j Hj N. apply (t_sl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint32 j O_CMD Hj); [ vm_compute; discriminate | vm_compute; discriminate | exact N ].
+    + intros j Hj N. split; [ apply (t_sl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint32 j O_CMD Hj) | apply (t_sl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint32 j 140 Hj) ];
+        first [ exact N | vm_compute; discriminate ].
 Qed.
 End FIT.

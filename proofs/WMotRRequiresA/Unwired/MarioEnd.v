@@ -69,15 +69,10 @@ Set Default Timeout 120.
 (* his cells that neither the frame's first writes nor his script's words before the native touch *)
 Definition DA (d : Z) : Prop := 0 <= d < 608 /\ ~ 96 <= d < 104 /\ ~ 140 <= d < 144 /\ ~ 148 <= d < 152 /\ ~ 156 <= d < 160 /\ ~ 336 <= d < 344 /\ ~ 348 <= d < 356
   /\ ~ 396 <= d < 400 /\ ~ 460 <= d < 502 /\ ~ 504 <= d < 512.
-Definition WS : ident := object_list_processor._bhvWaterSplash.
-Definition PLB : ident := object_list_processor._bhvPlungeBubble.
-Lemma tab_two : forall s, In s (map snd ParticleBits.TAB) -> In s LinkWalk.bset \/ s = WS \/ s = PLB.
+Lemma tab_bset : forall s, In s (map snd ParticleBits.TAB) -> In s LinkWalk.bset.
 Proof.
-  assert (C : forallb (fun s => existsb (Pos.eqb s) LinkWalk.bset || Pos.eqb s WS || Pos.eqb s PLB) (map snd ParticleBits.TAB) = true) by (vm_compute; reflexivity).
-  intros s I. pose proof (proj1 (forallb_forall _ _) C s I) as Q. cbv beta in Q. apply orb_prop in Q as [Q | Q]; [ apply orb_prop in Q as [Q | Q] | ].
-  - left. exact (ObjPhase.existsb_in _ _ Q).
-  - right. left. apply Pos.eqb_eq. exact Q.
-  - right. right. apply Pos.eqb_eq. exact Q.
+  assert (C : forallb (fun s => existsb (Pos.eqb s) LinkWalk.bset) (map snd ParticleBits.TAB) = true) by (vm_compute; reflexivity).
+  intros s I. exact (ObjPhase.existsb_in _ _ (proj1 (forallb_forall _ _) C s I)).
 Qed.
 
 (* no run gives a block back: the next block only grows *)
@@ -181,21 +176,13 @@ Record EMB PB no so (k0 : Z) (rs : list (list Z)) (m0 m m' : mem) : Prop := {
 (* a memory execute_mario_action is called in *)
 Definition CALL PB no so k0 rs m0 m : Prop := An m0 /\ H5 HF.Sn0 m0 /\ (forall id b, Genv.find_symbol G id = Some b -> b <> PB) /\ GS PB no so k0 rs m0 /\ ENTRY PB no so k0 rs m0 m.
 
-Hypothesis Hstill : forall k m, An m -> H5 HF.Sn0 m -> NW.at_turn lp pool la m 0 k bhvM -> still k m.
 Hypothesis Hema : forall PB no so k0 rs m0, OP.call_rel G (CALL PB no so k0 rs m0) (fun m' => LidPlace.holdp G m' /\ HoldMore.more G m') OLP._execute_mario_action.
 Hypothesis Hemb : forall PB no so k0 rs m0 m, CALL PB no so k0 rs m0 m -> OP.call_rel G (fun x => x = m) (fun m' => exists rs', EMB PB no so k0 rs' m0 m m') OLP._execute_mario_action.
-(* the spawn of a row whose script is s *)
-Definition PROW (s : ident) : Prop := forall PB no so k0 rs m bf fd a b bs t m' vr, Genv.find_symbol G MarioPart.SPP = Some bf -> Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd ->
-  (forall id b, Genv.find_symbol G id = Some b -> b <> PB) -> 0 <= k0 < OW.NSLOT -> SPW k0 rs m -> Mem.valid_block m PB -> Genv.find_symbol G s = Some bs ->
-  eval_funcall function_entry2 G m fd [a; b; Vptr bs Ptrofs.zero] t m' vr -> PSTEP PB no so k0 rs m m'.
-Hypothesis Hsplash : PROW WS.
-Hypothesis Hplunge : PROW PLB.
-
 (* ---- 1. the turn's start ---- *)
 Lemma gs_start : forall k m, An m -> H5 HF.Sn0 m -> NW.at_turn lp pool la m 0 k bhvM -> exists PB no so rs,
   (forall id b, Genv.find_symbol G id = Some b -> b <> PB) /\ 0 <= k < OW.NSLOT /\ GS PB no so k rs m /\ ME.DBG lp m /\ OW.vm_ok G pool m k.
 Proof.
-  intros k m HA H T. pose proof (Hstill k m HA H T) as Fs. destruct T as ((rs & R & Ik) & Rn & _ & Cu).
+  intros k m HA H T. destruct T as ((rs & R & Ik) & Rn & _ & Cu).
   pose proof (NW.an_ow lp bm bc oc0 SafeB m HA) as O. pose proof (NW.an_ph lp bm bc oc0 SafeB m HA) as Ph. pose proof (BuddyFit.phi_lvl lp bm m Ph) as Lv.
   pose proof Ph as (_ & _ & _ & (Hgn & _) & _).
   pose proof O as (p1 & l1 & fl1 & gol1 & gmo1 & sdp & gdi & rs1 & fs & E1 & E2 & E3 & E4 & E5 & E6 & E7 & W). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
@@ -209,11 +196,11 @@ Proof.
   assert (Lc : Mem.load Mint32 m bco 0 = Some (OW.slot_v pool k)).
   { unfold gl in Cu. change (Genv.find_symbol G behavior_script._gCurrentObject) with (Genv.find_symbol G OLP._gCurrentObject) in Cu. rewrite Hco, CM.load_eq in Cu. exact Cu. }
   destruct (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ W) as (Nd & _). destruct (OW.ow_bhv _ _ _ _ _ _ _ _ _ _ _ _ W) as (Bh & B3).
-  pose proof H as (((Hh & Hst & Hsv) & (v & V & Qv) & Hs1) & Hmr & Hpl & Hev & Hli).
+  pose proof H as (((Hh & Hst & Hsv) & (v & V & Qv) & Hs1) & Hmr & Hpl & Hev & Hli & Hfl).
   exists PB, no, so, rs. split; [ | split; [ exact Hk | split; [ | split ] ] ].
   - intros id b Sb ->. pose proof (Genv.genv_symb_range _ _ Sb) as Q. exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q Np)).
   - constructor.
-    + split; [ split; [ exact (conj Hh (conj Hst Hsv)) | split; [ exists v; split; [ exact V | ] | exact Hs1 ] ] | exact (conj Hmr (conj Hpl (conj Hev Hli))) ].
+    + split; [ split; [ exact (conj Hh (conj Hst Hsv)) | split; [ exists v; split; [ exact V | ] | exact Hs1 ] ] | exact (conj Hmr (conj Hpl (conj Hev (conj Hli Hfl)))) ].
       apply andb_prop in Qv as (Qv & Q3). apply andb_prop in Qv as (Qv & Q2). apply andb_prop in Qv as (Q1 & _). rewrite Q1, Q2, Q3. reflexivity.
     + exact (NT.kb_of lp bm pool la _ _ _ _ _ _ _ _ W).
     + exact Ik.
@@ -238,7 +225,9 @@ Proof.
     + exact Pv.
     + constructor; [ exact (OW.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W) | exact (OW.ow_cmdtab _ _ _ _ _ _ _ _ _ _ _ _ W) | exact Lc | exact (Bh k Ic) | exact B3 ].
     + exact (LidView.cam_ok_w lp PB no so m bnp bsp (FfWorld.lvl_w_cam _ _ Lv) Snp Ssp L2 L1).
-    + exact Fs.
+    + destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (kn & I1 & Lm & _). pose proof Hli as (p2 & l2 & g2 & rs2 & F1 & F2 & _ & R2 & (kh & Eh & _) & _).
+      rewrite Hp in F1. injection F1 as <-. rewrite Hl in F2. injection F2 as <-. rewrite R in R2. injection R2 as <-.
+      rewrite Eh in I1, Ik. cbn [In] in I1, Ik. destruct I1 as [<- | []]. destruct Ik as [<- | []]. exact (Hfl pool gmo kh Hp Hmo Hk Lm).
   - intros b Sb. change (Genv.find_symbol G debug._sDebugPage = Some sdp) in E6. rewrite E6 in Sb. injection Sb as <-. exact (proj1 (OW.ow_debug _ _ _ _ _ _ _ _ _ _ _ _ W)).
   - exact (OW.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic).
 Qed.
@@ -292,7 +281,7 @@ Proof.
   destruct (Hema PB no so k0 rs0 m0 bf fd mU vs t m' vr S F C Ev) as (HH1 & HM1). destruct (Hemb PB no so k0 rs0 m0 mU C bf fd mU vs t m' vr S F eq_refl Ev) as (rs & B).
   destruct B as [B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 B11 B12 B13 B14 B15 B16 B17 B18 B19 B20 B21 B22 B23].
   split; [ split; [ exists rs; constructor; try assumption | exact B21 ] | split; [ exact B22 | split; [ exact B19 | split; [ | exact B23 ] ] ] ].
-  - split; [ split; [ exact (conj HH1 (conj B1 B2)) | exact (conj B3 B4) ] | exact (conj HM1 (conj B5 (conj B6 B7))) ].
+  - split; [ split; [ exact (conj HH1 (conj B1 B2)) | exact (conj B3 B4) ] | exact (conj HM1 (conj B5 (conj B6 (conj B7 (MarioStill.mf_of G m' pool gmo k0 Hp Hmo Hk0 B10 B20))))) ].
   - exact (Ple_trans _ _ _ nU (proj2 (nb_mono G) _ _ _ _ _ _ Ev)).
 Qed.
 Lemma raw_p1 : forall le m t le' m' out, P1 m -> exec_stmt function_entry2 G empty_env le m MarioTurn.RAW t le' m' out -> P1 m'.
@@ -321,10 +310,7 @@ Proof.
   destruct P as (rs & g & Q & C & N & L & W & V). destruct (gs_clos _ _ _ _ rs g Q) as (Vr & N0 & PBv).
   assert (Pv : Mem.valid_block m PB) by exact (Plt_Ple_trans _ _ _ PBv (ME.l_n _ _ _ _ _ _ _ _ _ _ _ (proj1 L))).
   assert (PS : PSTEP PB no so k0 rs m m').
-  { destruct (tab_two s Is) as [I | [-> | ->]].
-    - eapply ME.ps_bset; try eassumption. exists x, y, s, bs. exact (conj eq_refl (conj I Ss)).
-    - exact (Hsplash PB no so k0 rs m bf fd x y bs t m' vr S F Gl Hk0 W Pv Ss Ev).
-    - exact (Hplunge PB no so k0 rs m bf fd x y bs t m' vr S F Gl Hk0 W Pv Ss Ev). }
+  { eapply ME.ps_bset; try eassumption. exists x, y, s, bs. exact (conj eq_refl (conj (tab_bset s Is) Ss)). }
   assert (LW : LSk rs g ME.DL m' /\ SPW k0 rs m') by (eapply ME.ps_ls; eassumption).
   exists rs, g. split; [ exact Q | split; [ exact C | split; [ exact N | split; [ exact (proj1 LW) | split; [ exact (proj2 LW) | ] ] ] ] ].
   destruct PS as (_ & _ & _ & _ & Kc & Kg & _). destruct V as (V1 & V2). split.
