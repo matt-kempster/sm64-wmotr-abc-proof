@@ -26,6 +26,7 @@ From PSS.Proofs Require Import Arch544.
 From PSS.Proofs Require Import RightArch.
 From PSS.Proofs Require Import RightWindow.
 From PSS.Proofs Require Import LipOpt.
+From PSS.Proofs Require Import Return1502.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -189,6 +190,7 @@ Qed.
 End T11Cost.
 
 Theorem pss_speed_boundary :
+  Return1502.boundary /\
   LipOpt.boundary /\
   RightWindow.boundary /\
   RightArch.boundary /\
@@ -246,6 +248,7 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
+  split; [exact return_1502_checked|].
   split; [exact departure_1040_checked|].
   split; [exact right_window_checked|].
   split; [exact right_arch_checked|].
