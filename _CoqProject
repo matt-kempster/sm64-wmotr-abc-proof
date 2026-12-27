@@ -603,6 +603,7 @@ proofs/WMotRRequiresA/Unwired/TalkStage.v
 proofs/WMotRRequiresA/Unwired/TouchNear.v
 proofs/WMotRRequiresA/Unwired/TalkNear.v
 proofs/WMotRRequiresA/Unwired/TalkTouch.v
+proofs/WMotRRequiresA/Unwired/EmaAll.v
 proofs/WMotRRequiresA/Unwired/EmaCalls.v
 proofs/WMotRRequiresA/Unwired/GeoStay.v
 proofs/WMotRRequiresA/Unwired/MpiStay.v

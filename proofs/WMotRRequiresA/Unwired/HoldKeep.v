@@ -651,9 +651,10 @@ Qed.
 End OFF.
 
 (* ---- 7. from MarioFoot.MF ---- *)
-(* Mario touches no buddy: none is in his collided list or at a cannon's height *)
+(* Mario touches no buddy: none is in his collided list, none on the buddies' ring at a cannon's height.
+   FOUND: without `in_ring' the second half also spoke of freed slots, of which no clause of H says anything *)
 Definition bud_free (m : mem) : Prop := forall pool mo k, mslot m pool mo -> 0 <= k < OW.NSLOT -> u mo <> k * OW.OSZ ->
-  OW.runs ge pool m k BUDS = true -> ~ MarioFoot.touched m pool mo k.
+  OW.runs ge pool m k BUDS = true -> ~ MarioFoot.in_coll m pool mo k /\ (in_ring m pool k -> ~ MarioFoot.touched m pool mo k).
 Lemma node_mf : forall m hd b o, node m hd b o -> MarioFoot.node m hd b o.
 Proof. intros m hd b o N. induction N; [ constructor | econstructor; eassumption ]. Qed.
 Theorem mf_hk0 : forall bm m m' km, MarioFoot.MFw ge bm m m' -> CollSlots.used_slot bm m -> 0 <= km < OW.NSLOT ->
@@ -688,10 +689,10 @@ Corollary free_hk : forall bm m m' km, MarioFoot.MFw ge bm m m' -> CollSlots.use
   gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
   (forall pool mo, mslot m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) -> bud_free m -> HK m m'.
 Proof.
-  intros bm m m' km F U Rk G Mo B. apply (mf_hk bm m m' km F U Rk G Mo). intros pool mo k M R N Ru _.
+  intros bm m m' km F U Rk G Mo B. apply (mf_hk bm m m' km F U Rk G Mo). intros pool mo k M R N Ru Ir.
   assert (ML : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo)).
   { destruct M as (_ & g & Sg & L). unfold gl in G. rewrite Sg, CM.load_eq, L in G. symmetry. exact G. }
-  destruct (MarioFoot.mf_ist _ _ _ _ F U pool mo k ML R) as [E | T]; [ | exact E | destruct (B pool mo k M R N Ru (proj1 T)) ].
+  destruct (MarioFoot.mf_ist _ _ _ _ F U pool mo k ML R) as [E | T]; [ | exact E | destruct (proj2 (B pool mo k M R N Ru) Ir (proj1 T)) ].
   rewrite (Mo pool mo M) in *. unfold MarioFoot.apart_mo.
   rewrite Ptrofs.unsigned_repr in * by (change Ptrofs.max_unsigned with 4294967295; unfold OW.NSLOT, OW.OSZ in *; lia).
   unfold OW.OSZ in *. lia.

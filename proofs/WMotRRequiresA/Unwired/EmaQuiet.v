@@ -103,7 +103,7 @@ Proof using Hbm R U Rk G Mo F W S.
       pose proof (MarioFoot.mf_mo _ _ _ _ F) as E. unfold MarioFoot.same in E. rewrite E, L in Lo. injection Lo as -> ->.
       split; [ exact (ff_Spool _ _ _ _ FD) | ]. rewrite L in G. unfold gl in G.
       destruct (Genv.find_symbol ge OLP._gMarioObject) as [g|] eqn:Sg; [ | discriminate G ]. rewrite CM.load_eq in G. eauto. }
-    refine (B pool mo k M Rk' _ (TB pool mo k M Rk' C Ty) (or_introl C)).
+    refine (proj1 (B pool mo k M Rk' _ (TB pool mo k M Rk' C Ty)) C).
     unfold MarioFoot.apart_mo in Ap. unfold OW.OSZ. lia.
 Qed.
 
