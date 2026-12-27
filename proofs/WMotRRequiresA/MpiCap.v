@@ -468,7 +468,7 @@ Section MC.
     (* the finish *)
     assert (FIN : forall le m1, J2 le m1 -> OUT lp bm False m m1 c /\ OTH bm pb k m m1).
     { intros le m1 ((P & I0 & K) & X). split; [| exact (oth_inv lp bm pb Hbm Hpb km k m m1 (proj1 Hkr) FW HA I0)].
-      pose proof (IF.inv_wide lp bm pb km m AUD (- 1 - k) m1 (proj1 (Z.leb_le _ _) B1) I0) as I1. destruct X as [B | (T & (W1 & W2 & W3 & W4 & W5))]); pose proof (ck_clk _ _ _ K) as HK.
+      pose proof (IF.inv_wide lp bm pb km m AUD (- 1 - k) m1 (proj1 (Z.leb_le _ _) B1) I0) as I1. destruct X as [B | (T & (W1 & W2 & W3 & W4 & W5))]; pose proof (ck_clk _ _ _ K) as HK.
       - exact (fin_kv lp bm pb Hbm Hpb PX km m m1 c HA FW HIn HF Hc I1 HK (fun o H => H) B).
       - refine (fin_other lp bm pb Hbm Hpb km m m1 c (Int.repr 4925) Int.zero Int.zero (c_vely c)
                   HA FW HIn HF Hc I1 HK W1 W2 W3 W4 W5 _ _ _).

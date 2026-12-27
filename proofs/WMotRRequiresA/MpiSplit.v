@@ -366,7 +366,7 @@ Section MS.
       split; [exact (out_y lp bm _ _ _ O Hc) | split; [exact (Ho km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hin Hok' Hc Hb Hx) | exact (proj1 O)]]. }
     assert (I : In h [INT._interact_coin; INT._interact_cannon_base; INT._interact_pole; INT._interact_breakable; INT._interact_cap]).
     { unfold IF.live_h in Hin. cbn [In] in Hin |- *.
-      destruct Hin as [E | [E | [E | [E | [E | [E | []]]]]]]; injection E as _ <-; try tauto. exfalso; exact (Nt eq_refl). }
+      destruct Hin as [E | [E | [E | [E | [E | [E | []]]]]]]; injection E as _ <-; try tauto. }
     assert (J : In h interaction_handler_ids).
     { apply BootMWF.mem_id_true_in. cbn [In] in I. destruct I as [<- | [<- | [<- | [<- | [<- | []]]]]]; vm_compute; reflexivity. }
     cbn [In] in I. destruct I as [<- | [<- | [<- | [<- | [<- | []]]]]].
