@@ -192,7 +192,7 @@ Proof.
   { unfold rd_cut in Ec |- *. destruct (gl G m Mint32 CA._gCamera 0) as [w|] eqn:Eg; [ | discriminate Ec ].
     rewrite (GK Mint32 CA._gCamera 0 _ ltac:(vm_compute; reflexivity) Eg). destruct w as [| | | | | b o]; try exact Ec.
     refine (opt_keep zu _ _ _ eq_refl _ Ec). intros x. rewrite !CM.load_eq. destruct (Vk b o Eg) as (N1 & N2). apply (hk_g _ _ K _ b _ x (fun '(ex_intro _ g (conj _ Sg)) => N1 g Sg)).
-    cbn [size_chunk]. intros i Hi. replace i with (Ptrofs.unsigned o + C_CUT) by lia. split; [ exact N2 | intros (g & lo & hi & _ & Sg & _); exact (N1 g Sg) ]. }
+    cbn [size_chunk]. intros i Hi. replace i with (Ptrofs.unsigned o + C_CUT) by lia. split; [ exact N2 | intros [(g & lo & hi & _ & Sg & _) | (g & _ & Sg)]; exact (N1 g Sg) ]. }
   rewrite Ec'.
   glo GK H zs Mint16signed CA._gCutsceneTimer 0. glo GK H zs Mint16signed CA._sCutsceneShot 0.
   glo GK H zu Mint8unsigned CA._sObjectCutscene 0. glo GK H zu Mint8unsigned CA._gRecentCutscene 0.

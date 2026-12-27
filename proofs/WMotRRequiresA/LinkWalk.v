@@ -155,7 +155,7 @@ Definition bset : list ident := [BD._bhvBreakBoxTriangle; BD._bhvRotatingExclama
   (* by the script command 28, and by Mario's particle spawners *)
   BD._bhvWhitePuff1; BD._bhvWhitePuff2; BD._bhvCannonBarrel; BD._bhvBlackSmokeMario; BD._bhvWaterMist; BD._bhvTreeSnow; BD._bhvTreeLeaf; BD._bhvSparkle;
   (* by the coins, the 1-ups and object_step *)
-  BD._bhvSparkleSpawn; BD._bhvObjectBubble; BD._bhvOrangeNumber;
+  BD._bhvSparkleSpawn; BD._bhvObjectBubble; BD._bhvOrangeNumber; BD._bhvObjectWaterWave;
   (* by the hidden red coin star *)
   BD._bhvRedCoinStarMarker].
 Lemma bset_ok : forallb (fun s => sp_scr s && existsb (Pos.eqb s) (map BhvVM.v_s BhvVM.vm_tab)) bset = true.

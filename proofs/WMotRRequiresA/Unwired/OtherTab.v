@@ -12,10 +12,6 @@
 (* NOT WALKABLE as the check is (failed probe; reasons BY READING the C):    *)
 (*   (a store of Mario's oActiveParticleFlags or prevObj: walked by the      *)
 (*     second layer, xtab)                                                   *)
-(*   object_step: wing cap, normal cap (also save file), 1up walking / in    *)
-(*     pole;  bhv_1up_interact (MarioState): the 1-ups' loops                *)
-(*   another object found by a search or a parent: the pole trigger          *)
-(*     (oHidden1UpNumTouchedTriggers), the red coin's loop                   *)
 (*   a call through a table: the cannon (FlgNat.cannon_nr)                   *)
 (*   spawn_water_droplet: the water splash;  try_to_spawn_object and the     *)
 (*     random translate / scale: the sparkle spawn (reason not localized)    *)
@@ -59,7 +55,14 @@ Definition onames : list (string * nat * list ak) := [
   ("bhv_object_water_wave_init", 43, []); ("bhv_object_water_wave_loop", 43, []); ("cur_obj_update_floor_height", 21, []); ("bhv_init_room", 21, []); 
   ("is_item_in_array", 21, [any; any]); ("bhv_yellow_coin_loop", 9, []); ("bhv_coin_sparkles_init", 9, []); ("segmented_to_virtual", 14, [any]); 
   ("spawn_mist_from_global", 9, []); ("obj_scale_random", 21, [fr1; any; any]); ("find_water_level", 12, [any; any]); ("find_floor", 12, [any; any; any; AK KNp]); ("find_floor_from_list", 12, [any; any; any; any; AK KNp]);
-  ("apply_drag_to_value", 21, [AK KCel; any]); ("cur_obj_apply_drag_xz", 21, [any]); ("bhv_white_puff_exploding_loop", 9, []); ("obj_set_hitbox", 21, [fr1; any]); ("absf", 21, [any]); ("bit_shift_left", 21, [any])]%string%nat.
+  ("apply_drag_to_value", 21, [AK KCel; any]); ("cur_obj_apply_drag_xz", 21, [any]); ("bhv_white_puff_exploding_loop", 9, []); ("obj_set_hitbox", 21, [fr1; any]); ("absf", 21, [any]); ("bit_shift_left", 21, [any]);
+  (* what object_step, the wing cap and the 1-ups that move call, but for the bodies that orient an object *)
+  ("obj_find_wall", 43, [any; any; any; any; any]); ("find_wall_collisions", 12, [AK KNp]); ("find_wall_collisions_from_list", 12, [any; AK KNp]);
+  ("turn_obj_away_from_surface", 43, [any; any; any; any; any; AK KNp; AK KNp]); ("turn_obj_away_from_steep_floor", 43, [any; any; any; any]);
+  ("calc_obj_friction", 43, [AK KNp; any]); ("obj_update_pos_vel_xz", 43, []); ("obj_splash", 43, [any; any]); ("atan2s", 13, [any; any]); ("atan2_lookup", 13, [any; any]);
+  ("obj_flicker_and_disappear", 43, [fr1; any]); ("one_up_loop_in_air", 43, []); ("cap_check_quicksand", 43, []); ("cap_scale_vertically", 43, []);
+  ("cap_sink_quicksand", 43, []); ("cap_despawn", 43, []); ("cap_set_hitbox", 43, []);
+  ("obj_turn_toward_object", 21, [any; any; AI (Integers.Int.repr 16); any]); ("approach_s16_symmetric", 21, [any; any; any])]%string%nat.
 Definition otab : list (ident * nat * list ak) := Eval vm_compute in
   map (fun c : string * nat * list ak => let '(s, i, ks) := c in (ident_of_string s, i, ks)) onames ++ ltab.
 Lemma otab_ok : forallb (w_ent_ok [] (tof otab)) otab = true.
@@ -68,7 +71,12 @@ Lemma otab_lok : forallb (l_ent_ok (tof otab)) otab = true.
 Proof. vm_compute. reflexivity. Qed.
 (* THE SECOND LAYER (SpawnWalk.c_fun): natives that clear raw word 22 through his parentObj or gMarioObject
    (and the flame, which also writes Mario's prevObj); they call the first layer, clear_particle_flags and bodies further on in this list *)
-Definition xnames : list (string * nat) := [("bhv_pound_white_puffs_init", 9); ("bhv_ground_snow_init", 9); ("bhv_ground_sand_init", 9); ("bhv_water_mist_spawn_loop", 9);
+Definition xnames : list (string * nat * list ak) := map (fun s => (s, [])) [
+  (* object_step (OrientLeaf: obj_orient_graph) and its callers *)
+  ("bhv_1up_hidden_in_pole_loop", 43); ("pole_1up_move_towards_mario", 43); ("bhv_1up_walking_loop", 43); ("bhv_wing_vanish_cap_loop", 43);
+  ("wing_vanish_cap_act_0", 43); ("object_step", 43)]%string%nat
+  ++ [("calc_new_obj_vel_and_pos_y", 43, [any; any; any; any]); ("calc_new_obj_vel_and_pos_y_underwater", 43, [any; any; any; any; any])]%string%nat
+  ++ map (fun s => (s, [])) [("bhv_pound_white_puffs_init", 9); ("bhv_ground_snow_init", 9); ("bhv_ground_sand_init", 9); ("bhv_water_mist_spawn_loop", 9);
   ("bhv_flame_mario_loop", 9); ("bhv_snow_leaf_particle_spawn_init", 9); ("bhv_idle_water_wave_loop", 9);
   (* the 1-up: gMarioState->numLives (LinkWalk.xcs) *)
   ("bhv_1up_loop", 43); ("bhv_1up_interact", 43);
@@ -78,7 +86,7 @@ Definition xnames : list (string * nat) := [("bhv_pound_white_puffs_init", 9); (
   ("bhv_1up_hidden_in_pole_trigger_loop", 43);
   (* the red coin: his parentObj is the coin star the search finds, or NULL; the loop counts in its raw word 27 *)
   ("bhv_red_coin_init", 43); ("bhv_red_coin_loop", 43); ("coin_collected", 43)]%string%nat.
-Definition xtab : list (ident * nat * list ak) := Eval vm_compute in map (fun s : string * nat => (ident_of_string (fst s), snd s, [])) xnames.
+Definition xtab : list (ident * nat * list ak) := Eval vm_compute in map (fun c : string * nat * list ak => let '(s, i, ks) := c in (ident_of_string s, i, ks)) xnames.
 Lemma xtab_ok : lay_ok otab xtab = true.
 Proof. vm_compute. reflexivity. Qed.
 Definition x_in (f : ident) : bool := existsb (fun c : ident * nat * list ak => Pos.eqb (fst (fst c)) f && match snd c with [] => true | _ => false end) xtab.

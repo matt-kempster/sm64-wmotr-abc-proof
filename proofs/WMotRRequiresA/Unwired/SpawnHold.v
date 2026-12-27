@@ -551,7 +551,7 @@ Section KEEP.
     - exact OP.
     - exact PI.
     - intros s b Is Sb. pose proof (proj1 (forallb_forall _ _) nset_ok s Is) as E. cbv beta in E. apply andb_prop in E as (E & E2). apply andb_prop in E as (E & _). apply andb_prop in E as (E1 & _).
-      apply orb_true_iff in E1 as [E1 | E1]; [ apply Pos.eqb_eq in E1; subst s; exact (proj2 PI b Sb) | ].
+      apply orb_true_iff in E1 as [E1 | E1]; [ apply Pos.eqb_eq in E1; subst s; exact (proj1 (proj2 PI) b Sb) | ].
       apply existsb_exists in E1 as (x & Hx & E1). apply Pos.eqb_eq in E1. subst x.
       destruct (BhvVM.words s) as [| d l] eqn:X; [ discriminate E2 | ]. destruct d; try discriminate E2. apply Int.same_if_eq in E2. subst i.
       destruct (Sc s b 0%nat (Init_int32 (Int.repr 393216)) Sb Hx ltac:(rewrite X; reflexivity)) as (v & Lv & V). cbn [OW.init_val] in V. subst v. exact Lv.
@@ -626,7 +626,7 @@ Section KEEP.
       + intros g b o Sg L. apply (D2 g b o Sg). rewrite <- L. symmetry. apply (LG _ _ _ _ Sg); reflexivity.
       + apply (OW.bhv_at_eq G pool m m' k0); [ | exact D3 ]. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (V _ _ Hp)). intros i Hi. unfold OW.O_BHV in Hi. cbn [size_chunk] in Hi.
         replace i with (oo + (i - oo)) by lia. apply PS; [ exact Hk0 | lia | lia ].
-    - destruct Pin0 as (Pi1 & Pi2). split; [ intros bp bs Sb Ss; rewrite <- (Pi1 bp bs Sb Ss) | intros b Sb; rewrite <- (Pi2 b Sb) ]; apply (LG _ _ _ _ Sb); reflexivity.
+    - destruct Pin0 as (Pi1 & Pi2 & Pi3). split; [ intros bp bs Sb Ss; rewrite <- (Pi1 bp bs Sb Ss) | split; [ intros b Sb; rewrite <- (Pi2 b Sb) | intros bp bs Sb Ss; destruct (Pi3 bp bs Sb Ss) as (o & Lo); exists o; rewrite <- Lo ] ]; apply (LG _ _ _ _ Sb); reflexivity.
     - intros s b Is Sb. rewrite <- (Nw0 s b Is Sb). cbn [nset In] in Is. destruct Is as [<- | [<- | [<- | [<- | []]]]]; apply (LG _ _ _ _ Sb); reflexivity.
   Qed.
   Theorem spw_own : forall bcc m m', Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> SurfXf.fr (Own bcc) m m' -> SpW m -> SpW m'.
