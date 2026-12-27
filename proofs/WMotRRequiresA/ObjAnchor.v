@@ -342,7 +342,7 @@ Section AN.
         unfold O_POSY, RAW_OFF, OW.O_SIDX; cbn [size_chunk]; lia.
       - intros n f Hn. destruct n; discriminate Hn. }
     assert (X1 : X g1).
-    { apply (HXm st0 ObjInv.sL g g1 HQL HP Pg1 HV0 Vo1); [ | | | split; [ exact eq_refl | exact (conj (Nat.leb_le 7 7 eq_refl) (Nat.leb_le 7 8 eq_refl)) ] | exact HX ].
+    { apply (HXm st0 ObjInv.sL g g1 HQL HP Pg1 HV0 Vo1); [ | | | split; [ exact eq_refl | exact (conj (proj1 (Nat.leb_le 7 7) eq_refl) (proj1 (Nat.leb_le 7 8) eq_refl)) ] | exact HX ].
       - intros la2 Sl2.
         exact (CannonKeep.can_rings pool k st0 ObjInv.sL y g (pk g bC 28) g1 Ec EsL HviL
                  (fun ch' b z0 H => pk_load g bC 28 ch' b z0 H) (pk_nb g bC 28) Sg la2
@@ -577,7 +577,7 @@ Section AN.
     { destruct V8 as (Hc8 & Hs8 & _). split; [ exact Hc8 | split; [ exact Hs8 | ] ].
       intros n f Hn. destruct n; discriminate Hn. }
     assert (X8 : X g8).
-    { apply (HXm ObjInv.sL ObjInv.s8 g g8 HQ8 HP Pg8 HV Vo8); [ | | | split; [ exact eq_refl | exact (conj (Nat.leb_le 7 8 eq_refl) (Nat.leb_le 8 8 eq_refl)) ] | exact HX ].
+    { apply (HXm ObjInv.sL ObjInv.s8 g g8 HQ8 HP Pg8 HV Vo8); [ | | | split; [ exact eq_refl | exact (conj (proj1 (Nat.leb_le 7 8) eq_refl) (proj1 (Nat.leb_le 8 8) eq_refl)) ] | exact HX ].
       - intros la2 Sl2. assert (Npl : la2 <> pool) by exact (SNE _ _ _ _ Sl2 Hpool ltac:(vm_compute; discriminate)).
         apply (CannonKeep.rings_eq' g g8 pool la2).
         + intros j off Hoff. unfold OW.ld32. rewrite !CM.load_eq.
