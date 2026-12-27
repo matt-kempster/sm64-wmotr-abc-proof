@@ -3,6 +3,8 @@
 (* stay put (4874, 536875782, 6450), over FrameSplit.body_shape.             *)
 (*   suf_K       the calls after the dispatch keep whatever STAY keeps       *)
 (*   loop_cut    the action loop is one call of the cutscene dispatcher      *)
+(*   ema_head    any action: STAY up to the interactions.  ema_tail and       *)
+(*               tail_hs: from after them to the end                        *)
 (*   ema_chain   STAY up to the dispatcher; then what the handler gives (Q)  *)
 (*               and FS hold at the end.  He has a floor, so the frame does  *)
 (*               not stop at `floor == NULL` before the dispatch             *)
@@ -324,7 +326,6 @@ Proof using H12 Hgms.
       match goal with B : out_normal_or_continue _ |- _ => inversion B end.
 Qed.
 
-(* ---- 3. the whole call ---- *)
 Lemma fc_on : forall le m t le' m' out, MWF m -> ~ floor_null bm m -> xs le m (p_fc EP) t le' m' out -> m' = m /\ out = Out_normal.
 Proof using H12 Hgms.
   intros le m t le' m' out HM Nn H. rewrite pieces_fc in H.
@@ -350,18 +351,25 @@ Lemma stay_facts : forall a, stay_act a -> Int.eq (Int.repr a) Int.zero = false 
   /\ cut_grp (Int.repr a) /\ Int.eq (Int.and (Int.repr a) (Int.repr 4096)) Int.zero = false.
 Proof. destruct cut_grps as (G1 & G2 & G3). intros a [-> | [-> | ->]]; (split; [ | split; [ | split ] ]); try assumption; vm_compute; reflexivity. Qed.
 
-Theorem ema_chain : forall c m a x y z (Q : mem -> Prop),
-  budget_ok c -> FS lp bm MWF (MF.Frame_start c m) m -> coll_slots bm m ->
-  Mem.load Mint32 m bm 12 = Some (Vint (Int.repr a)) -> stay_act a ->
-  Pos3 bm m x y z -> LidHold.btw (-8000) 8000 y = true -> calm ge m x z ->
-  (forall m1 m2, Q m1 -> STAY ge bm m1 m2 -> Q m2) ->
-  (forall m1 t1 m2 vr1 c1, mem_ok m1 -> fworld lp bm m1 -> read_cells bm m1 c1 -> budget_ok c1 -> fresh bm m1 -> STAY ge bm m m1 -> MF.MFw ge bm m m1 ->
-     evf m1 (Internal CUT.f_mario_execute_cutscene_action) [Vptr bm Ptrofs.zero] t1 m2 vr1 -> vr1 = Vint Int.zero /\ Q m2) ->
-  forall vargs t m' vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> FS lp bm MWF (MF.Frame_start c m) m' /\ Q m'.
+(* ---- 3. the whole call: up to the interactions, and from there on ---- *)
+Notation TAIL := (Ssequence (p_fc EP) (Ssequence (Sloop (Ssequence (Sifthenelse (p_ei EP) Sskip Sbreak) (p_lb EP)) Sskip) (p_suf EP))).
+(* what the calls before mario_process_interactions leave, whatever he does: it runs from m14 to m16, TAIL from m16 *)
+Record head (c0 : MF.start) (m m' m14 m16 : mem) (v vr : val) (t : trace) : Prop := {
+  hd_fs : FSf lp bm MWF c0 m14;
+  hd_in : mpi_in bm m14;
+  hd_st : STAY ge bm m m14;
+  hd_nn : ~ floor_null bm m14;
+  hd_gv : gms_val lp v m14;
+  hd_ev : evf m14 (Internal interaction.f_mario_process_interactions) [v] t m16 vr;
+  hd_f2 : FSf lp bm MWF c0 m16;
+  hd_tl : exists le t1 le1 o1, le ! mario._inLoop = Some (Vint Int.one) /\ xs le m16 TAIL t1 le1 m' o1 }.
+Theorem ema_head : forall c m a x y z, budget_ok c -> FS lp bm MWF (MF.Frame_start c m) m -> coll_slots bm m ->
+  Mem.load Mint32 m bm 12 = Some (Vint a) -> Pos3 bm m x y z -> LidHold.btw (-8000) 8000 y = true -> calm ge m x z ->
+  forall vargs t m' vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr ->
+  a = Int.zero /\ m' = m \/ exists m14 m16 v vr1 t1, head (MF.Frame_start c m) m m' m14 m16 v vr1 t1.
 Proof using All.
-  intros c m a x y z Q Hb HF Hsl La A P By C Qst HAND vargs t m' vr Hev. set (c0 := MF.Frame_start c m) in *.
+  intros c m a x y z Hb HF Hsl La P By C vargs t m' vr Hev. set (c0 := MF.Frame_start c m) in *.
   assert (Hb0 : budget_ok (MF.st_c c0)) by exact Hb.
-  destruct (stay_facts a A) as (Az & Ag & Ac & Ai).
   destruct (ProRows.fc_entry ge m mario.f_execute_mario_action vargs t m' vr eq_refl Hev) as (le & le' & t' & out & _ & X). clear Hev. rewrite body_shape in X.
   pose proof pieces_strt as PS. cbn [forallb] in PS. repeat rewrite andb_true_iff in PS. destruct PS as (S0 & S8 & S9 & Sf & Sr & Su & Sh & Sm & _).
   pose proof pieces_nas as PN. cbn [forallb] in PN. repeat rewrite andb_true_iff in PN. destruct PN as (N8 & N9 & Nf & Nr & Nu & Nh & Nm & Nc & _).
@@ -371,6 +379,8 @@ Proof using All.
   assert (Irs : forall o, In o (obls_of (p_rs EP)) -> In o ema_live) by (intros o Ho; unfold ema_live; apply in_or_app; right; apply in_or_app; left; exact Ho).
   assert (Iu : In (OCall mario._update_mario_inputs) ema_obls)
     by (rewrite ema_obls_split; apply in_or_app; right; apply in_or_app; right; apply in_or_app; left; left; reflexivity).
+  assert (Ih : In (OCall mario._mario_handle_special_floors) ema_obls)
+    by (rewrite ema_obls_split; apply in_or_app; right; apply in_or_app; right; apply in_or_app; left; right; left; reflexivity).
   assert (Imp : In (OCall mario._mario_process_interactions) ema_obls)
     by (rewrite ema_obls_split; apply in_or_app; right; apply in_or_app; right; apply in_or_app; left; right; right; left; reflexivity).
   pose proof specials_distinct as (_ & _ & _ & D4 & D5 & _ & _).
@@ -395,7 +405,9 @@ Proof using All.
   pose proof HF as ((_ & _ & HM) & _).
   pose proof (act_of_tmp lp LOm bm MWF Hgms _ _ _ _ _ HM E1 E2) as L2. rewrite La in L2. injection L2 as <-. clear E1 E2.
   apply RA.if_inv in X as (vc & b & Ec & Bc & X). apply RA.ev_temp in Ec. rewrite PTree.gss in Ec. injection Ec as <-.
-  change (Some (negb (Int.eq (Int.repr a) Int.zero)) = Some b) in Bc. rewrite Az in Bc. injection Bc as <-. cbv iota in X. rename K9 into L1.
+  change (Some (negb (Int.eq a Int.zero)) = Some b) in Bc. destruct (Int.eq a Int.zero) eqn:Az; injection Bc as <-; cbn [negb] in X.
+  { left. apply RA.skip_inv in X as (-> & _). split; [ exact (Int.same_if_eq _ _ Az) | reflexivity ]. }
+  right. rename K9 into L1.
   match type of X with exec_stmt _ _ _ ?L _ _ _ _ _ _ => set (lea := L) in * end. clearbody lea. clear le1.
   (* the flags *)
   apply UmiFoot.seq_n in X as (t8 & le8 & m8 & t9 & X1 & X); [ | exact Sf ].
@@ -435,16 +447,23 @@ Proof using All.
     destruct (stay_umi2 lp H12 bm MWF Hgms Hnoa v _ _ _ _ c1 x y z Ok FW Gv Rc Bc P2 By (calm_mf _ _ _ _ _ _ Kf C) Ev) as (T & Nn).
     exact (conj (STAY_trans _ _ _ _ _ Y2 T) Nn). }
   destruct Y3 as (Y3 & Nn). clear X1 F2 Z2 Y2 K2.
-  (* mario_handle_special_floors: nothing *)
+  (* mario_handle_special_floors *)
   apply UmiFoot.seq_n in X as (t14 & le14 & m14 & t15 & X1 & X); [ | exact Sh ].
   pose proof (nas_ok _ _ _ _ _ _ _ _ _ _ X1 Nh) as K2. rewrite K1 in K2.
-  assert (La3 : Mem.load Mint32 m12 bm 12 = Some (Vint (Int.repr a)))
-    by (rewrite (sy_bm _ _ _ _ Y3 12 Mint32 ltac:(unfold bm_cells; cbn [In]; auto 12)); exact La).
-  assert (Em : m14 = m12).
+  assert (HS : hs lp (FSf lp bm MWF c0) (FSf lp bm MWF c0) (p_h EP)).
+  { apply (hs_call lp LOm bm SafeB MWF Hcall Hgms Hnoa c0 _ _ _ _ Hb0 Ch Ih (fun _ => Logic.I) Hrc).
+    - intros m0 (H0 & H1). split; [ exact H0 | ]. split; [ unfold xpre, is_fk; rewrite Pos.eqb_refl; exact H1 | exact I ].
+    - intros m0 vr0 H0 Hp. unfold post_of, is_fk in Hp. rewrite Pos.eqb_refl, orb_true_r in Hp. exact (conj H0 Hp). }
+  assert (XH : forall m0, FSf lp bm MWF c0 m0 -> FS lp bm MWF c0 m0 /\ xpre bm mario._mario_handle_special_floors m0)
+    by (intros m0 (H0 & H1); split; [ exact H0 | unfold xpre, is_fk; rewrite Pos.eqb_refl; exact H1 ]).
+  destruct (hs_slots lp bm MWF c0 _ _ (FSf lp bm MWF c0) (FSf lp bm MWF c0) _ _ Hb0 Ch (proj2 (proj2 Hrr)) XH (fun _ H0 => proj1 H0) HS
+              _ _ _ _ _ _ (conj F3 Z3) X1) as (F5 & Z5). clear HS XH.
+  assert (Y5 : STAY ge bm m m14 /\ ~ floor_null bm m14).
   { destruct (call1 _ _ _ _ _ _ _ _ Ch X1) as (_ & _ & _ & _ & fd & v & t16 & vr2 & _ & (bf & S & F) & Gv & Ev & _).
     rewrite (InteractFoot.fun_int lp H12 _ _ Dh bf fd S F) in Ev.
-    exact (sf_mem lp H12 bm v _ _ _ _ _ (NaSplit.marg_of_gms lp bm MWF Hgms v m12 (proj1 (proj1 F3)) Gv) La3 Ac Ev). }
-  subst m14. clear X1 K1.
+    destruct (sf_stay lp H12 bm Hbm v _ _ _ _ (NaSplit.marg_of_gms lp bm MWF Hgms v m12 (proj1 (proj1 F3)) Gv) (proj1 (proj2 (proj1 F3))) Ev) as (T & Lf).
+    split; [ exact (STAY_trans _ _ _ _ _ Y3 T) | ]. intros N. apply Nn. unfold floor_null in N |- *. rewrite <- Lf. exact N. }
+  destruct Y5 as (Y5 & Nn5). clear X1 F3 Z3 Y3 Nn K1 m12.
   (* mario_process_interactions *)
   apply UmiFoot.seq_n in X as (t16 & le16 & m16 & t17 & X1 & X); [ | exact Sm ].
   pose proof (nas_ok _ _ _ _ _ _ _ _ _ _ X1 Nm) as K1. rewrite K2 in K1.
@@ -453,33 +472,85 @@ Proof using All.
     - intros m0 ((H0 & H1) & H2). split; [ exact H0 | ].
       split; [ unfold xpre, is_fk; rewrite Pos.eqb_refl, orb_true_r; exact H1 | ]. unfold spre, is_mpi. rewrite Pos.eqb_refl. exact H2.
     - intros m0 vr0 H0 Hp. unfold post_of, is_fk in Hp. rewrite Pos.eqb_refl, !orb_true_r in Hp. exact (conj H0 Hp). }
-  pose proof (HP _ _ _ _ _ _ (conj F3 Z3) X1) as F4. clear HP.
-  assert (Y4 : STAY ge bm m m16 /\ ~ floor_null bm m16).
-  { destruct (call1 _ _ _ _ _ _ _ _ Cmp X1) as (_ & _ & _ & _ & fd & v & t18 & vr2 & _ & (bf & S & F) & Gv & Ev & _).
-    rewrite (InteractFoot.fun_int lp H12 _ _ Dm bf fd S F) in Ev.
-    destruct (FS_rd c0 Hb0 m12 (proj1 F3)) as (Ok & FW & _ & c1 & Rc & Bc).
-    assert (Ec : c_action c1 = Int.repr a) by (destruct Rc as (R1 & _); change OFS_ACTION with 12 in R1; rewrite La3 in R1; injection R1 as <-; reflexivity).
-    destruct (mpi_stay lp H12 bm MWF Hbm (fun m0 v0 => NaSplit.marg_of_gms lp bm MWF Hgms v0 m0) Hwin Hintl v _ _ _ _ c1 Ok FW Gv Z3 (proj2 F3) Rc
-                ltac:(rewrite Ec; exact Ai) Ev) as (T & Lf).
-    split; [ exact (STAY_trans _ _ _ _ _ Y3 T) | ]. unfold floor_null. rewrite Lf. exact Nn. }
-  destruct Y4 as (Y4 & Nn4). clear X1 F3 Z3 Y3 Nn La3 K2 m12.
-  (* he has a floor: on to the dispatch *)
-  destruct F4 as (F4 & Fr). destruct Fr as [Fr | Fr]; [ destruct (Nn4 Fr) | ].
+  pose proof (HP _ _ _ _ _ _ (conj F5 Z5) X1) as F4. clear HP.
+  destruct (call1 _ _ _ _ _ _ _ _ Cmp X1) as (_ & _ & _ & _ & fd & v & t18 & vr2 & _ & (bf & S & F) & Gv & Ev & _).
+  rewrite (InteractFoot.fun_int lp H12 _ _ Dm bf fd S F) in Ev.
+  exists m14, m16, v, vr2, t18. split; try assumption. eauto 8.
+Qed.
+
+(* TAIL, any action *)
+Lemma tail_hs : forall c0, budget_ok (MF.st_c c0) -> hs lp (FSf lp bm MWF c0) (FS lp bm MWF c0) TAIL.
+Proof using All.
+  intros c0 Hb. apply (hs_fc lp LOm bm MWF Hgms).
+  assert (Isuf : forall o, In o (obls_ofw (p_suf EP)) -> In o ema_live) by (intros o Ho; unfold ema_live; do 2 (apply in_or_app; right); exact Ho).
+  apply (hs_seq lp _ (FS lp bm MWF c0)); [ | | intros; assumption ].
+  - intros le m0 t0 le' m1 out (HF0 & Hf0) Hx. rewrite pieces_test in Hx.
+    exact (proj1 (loop_J lp LOm bm SafeB MWF Hcall Hgms Hnoa c0 _ _ le m0 t0 le' m1 out Hb Hrc eq_refl eq_refl (conj HF0 (or_intror Hf0)) Hx)).
+  - exact (hs_clw lp LOm bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore HnsBM HnsAB HnsBC c0 _ Hrc Hra Hb suf_clw Isuf suf_w_nonspecial).
+Qed.
+
+(* TAIL, for a Mario who must stay put.  Without a floor the frame stops at once *)
+Theorem ema_tail : forall c0 a (Q : mem -> Prop) le m16 t le' m' out, budget_ok (MF.st_c c0) -> FSf lp bm MWF c0 m16 ->
+  le ! mario._inLoop = Some (Vint Int.one) -> Mem.load Mint32 m16 bm 12 = Some (Vint (Int.repr a)) -> stay_act a ->
+  (forall m1 m2, Q m1 -> STAY ge bm m1 m2 -> Q m2) -> (floor_null bm m16 -> Q m16) ->
+  (forall t1 m2 vr1 c1, mem_ok m16 -> fworld lp bm m16 -> read_cells bm m16 c1 -> budget_ok c1 -> fresh bm m16 ->
+     evf m16 (Internal CUT.f_mario_execute_cutscene_action) [Vptr bm Ptrofs.zero] t1 m2 vr1 -> vr1 = Vint Int.zero /\ Q m2) ->
+  xs le m16 TAIL t le' m' out -> FS lp bm MWF c0 m' /\ Q m'.
+Proof using All.
+  intros c0 a Q le16 m16 t17 le' m' out Hb0 (F4 & Fr) K1 La4 A Qst Qn HAND X.
+  destruct (stay_facts a A) as (_ & Ag & _ & _).
   destruct (FS_rd c0 Hb0 m16 F4) as (Ok & FW & Kf & c1 & Rc & Bc).
+  pose proof pieces_pure as PP. repeat rewrite andb_true_iff in PP. destruct PP as ((_ & Pfc) & _).
+  pose proof pieces_nas as PN. cbn [forallb] in PN. repeat rewrite andb_true_iff in PN. destruct PN as (_ & _ & _ & _ & _ & _ & _ & Nc & _).
+  assert (Dn : floor_null bm m16 \/ ~ floor_null bm m16).
+  { unfold floor_null. destruct (Mem.load Mint32 m16 bm FFW_FLOOR) as [w | ]; [ | right; discriminate ].
+    destruct (Val.eq w Vnullptr) as [-> | N]; [ left; reflexivity | right; congruence ]. }
+  destruct Dn as [N0 | Nn4].
+  { assert (m' = m16) as ->; [ | exact (conj F4 (Qn N0)) ].
+    apply RA.seq_inv in X as [(t18 & le18 & m18 & t19 & X1 & _) | (X1 & _)]; [ | exact (fs_pure_mem _ _ _ _ _ _ _ _ _ X1 Pfc) ].
+    pose proof (fs_pure_mem _ _ _ _ _ _ _ _ _ X1 Pfc) as E. subst m18.
+    destruct (fc_null_returns lp LOm bm MWF Hgms _ _ _ _ _ (proj2 (proj2 Ok)) N0 X1). }
+  destruct Fr as [Fr | Fr]; [ destruct (Nn4 Fr) | ].
   assert (HFC : forall t0 le0 m0 o0, xs le16 m16 (p_fc EP) t0 le0 m0 o0 -> m0 = m16 /\ o0 = Out_normal)
     by (intros t0 le0 m0 o0 X1; exact (fc_on _ _ _ _ _ _ (proj2 (proj2 Ok)) Nn4 X1)).
   apply RA.seq_inv in X as [(t18 & le18 & m18 & t19 & X1 & X) | (X1 & N)]; destruct (HFC _ _ _ _ X1) as (-> & O); [ clear O | destruct (N O) ].
   pose proof (nas_ok _ _ _ _ _ _ _ _ _ _ X1 Nc) as K2. rewrite K1 in K2. clear X1 HFC K1.
-  assert (La4 : Mem.load Mint32 m16 bm 12 = Some (Vint (Int.repr a)))
-    by (rewrite (sy_bm _ _ _ _ Y4 12 Mint32 ltac:(unfold bm_cells; cbn [In]; auto 12)); exact La).
   rewrite pieces_test in X.
   assert (HL : forall t0 le0 m0 o0, xs le18 m16 (Sloop LB Sskip) t0 le0 m0 o0 -> PK c0 Q m0).
   { intros t0 le0 m0 o0 X1. split.
     - exact (proj1 (loop_J lp LOm bm SafeB MWF Hcall Hgms Hnoa c0 _ _ le18 m16 t0 le0 m0 o0 Hb0 Hrc eq_refl eq_refl (conj F4 (or_intror Fr)) X1)).
     - destruct (loop_cut _ _ _ _ _ _ _ (proj2 (proj2 Ok)) K2 La4 Ag
-          (fun t1 m1 vr1 Ev => proj1 (HAND m16 t1 m1 vr1 c1 Ok FW Rc Bc Fr Y4 Kf Ev)) X1) as (t20 & Ev).
-      exact (proj2 (HAND m16 t20 m0 _ c1 Ok FW Rc Bc Fr Y4 Kf Ev)). }
+          (fun t1 m1 vr1 Ev => proj1 (HAND t1 m1 vr1 c1 Ok FW Rc Bc Fr Ev)) X1) as (t20 & Ev).
+      exact (proj2 (HAND t20 m0 _ c1 Ok FW Rc Bc Fr Ev)). }
   apply RA.seq_inv in X as [(t20 & le20 & m20 & t21 & X1 & X) | (X1 & _)]; [ | exact (HL _ _ _ _ X1) ].
   exact (suf_K c0 Hb0 Q Qst _ _ _ _ _ _ (HL _ _ _ _ X1) X).
+Qed.
+
+Theorem ema_chain : forall c m a x y z (Q : mem -> Prop),
+  budget_ok c -> FS lp bm MWF (MF.Frame_start c m) m -> coll_slots bm m ->
+  Mem.load Mint32 m bm 12 = Some (Vint (Int.repr a)) -> stay_act a ->
+  Pos3 bm m x y z -> LidHold.btw (-8000) 8000 y = true -> calm ge m x z ->
+  (forall m1 m2, Q m1 -> STAY ge bm m1 m2 -> Q m2) ->
+  (forall m1 t1 m2 vr1 c1, mem_ok m1 -> fworld lp bm m1 -> read_cells bm m1 c1 -> budget_ok c1 -> fresh bm m1 -> STAY ge bm m m1 -> MF.MFw ge bm m m1 ->
+     evf m1 (Internal CUT.f_mario_execute_cutscene_action) [Vptr bm Ptrofs.zero] t1 m2 vr1 -> vr1 = Vint Int.zero /\ Q m2) ->
+  forall vargs t m' vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> FS lp bm MWF (MF.Frame_start c m) m' /\ Q m'.
+Proof using All.
+  intros c m a x y z Q Hb HF Hsl La A P By C Qst HAND vargs t m' vr Hev. set (c0 := MF.Frame_start c m) in *.
+  assert (Hb0 : budget_ok (MF.st_c c0)) by exact Hb.
+  destruct (stay_facts a A) as (Az & _ & _ & Ai).
+  destruct (ema_head c m _ x y z Hb HF Hsl La P By C vargs t m' vr Hev) as [(E & _) | (m12 & m16 & v & vr1 & t1 & [F3 Z3 Y3 Nn Gv Ev F4 (le & t2 & le1 & o1 & L1 & X)])].
+  { rewrite E, Int.eq_true in Az. discriminate Az. }
+  destruct (FS_rd c0 Hb0 m12 (proj1 F3)) as (Ok & FW & _ & c1 & Rc & Bc).
+  assert (La3 : Mem.load Mint32 m12 bm 12 = Some (Vint (Int.repr a)))
+    by (rewrite (sy_bm _ _ _ _ Y3 12 Mint32 ltac:(unfold bm_cells; cbn [In]; auto 12)); exact La).
+  assert (Ec : c_action c1 = Int.repr a) by (destruct Rc as (R1 & _); change OFS_ACTION with 12 in R1; rewrite La3 in R1; injection R1 as <-; reflexivity).
+  destruct (mpi_stay lp H12 bm MWF Hbm (fun m0 v0 => NaSplit.marg_of_gms lp bm MWF Hgms v0 m0) Hwin Hintl v _ _ _ _ c1 Ok FW Gv Z3 (proj2 F3) Rc
+              ltac:(rewrite Ec; exact Ai) Ev) as (T & Lf).
+  pose proof (STAY_trans _ _ _ _ _ Y3 T) as Y4.
+  refine (ema_tail c0 a Q _ _ _ _ _ _ Hb0 F4 L1 _ A Qst _ _ X).
+  - rewrite (sy_bm _ _ _ _ Y4 12 Mint32 ltac:(unfold bm_cells; cbn [In]; auto 12)). exact La.
+  - intros N. destruct Nn. unfold floor_null in N |- *. rewrite <- Lf. exact N.
+  - intros t3 m2 vr3 c3 Ok3 FW3 Rc3 Bc3 Fr3 Ev3. destruct (FS_rd c0 Hb0 m16 (proj1 F4)) as (_ & _ & Kf & _).
+    exact (HAND m16 t3 m2 vr3 c3 Ok3 FW3 Rc3 Bc3 Fr3 Y4 Kf Ev3).
 Qed.
 End CH.

@@ -15,6 +15,7 @@
 (*                                    its geometry call can; GeoStay         *)
 (*                                    (stay_umi2): it does not               *)
 (*   mario_handle_special_floors      nothing runs: cutscene group  sf_mem   *)
+(*                                    any action: sf_stay                   *)
 (*   mario_process_interactions       no handler runs: intangible.  What is  *)
 (*                                    left: check_kick_or_punch_wall (vel x, *)
 (*                                    z; the action only from ACT_PUNCHING). *)
@@ -446,6 +447,39 @@ Section REST.
 
 (* ---- 4. update_mario_inputs: all but its geometry call ---- *)
   Hypothesis Hbm : Genv.find_symbol ge level_update._gMarioStates = Some bm.
+  (* any action: at most a delayed warp starts (check_death_barrier), and his invincTimer moves *)
+  Theorem sf_stay : forall v m t m' vr, marg_ok bm [v] -> FrameSplit.fworld lp bm m ->
+    eval_funcall function_entry2 ge m (Internal interaction.f_mario_handle_special_floors) [v] t m' vr ->
+    STAY ge bm m m' /\ Mem.load Mint32 m' bm FFW_FLOOR = Mem.load Mint32 m bm FFW_FLOOR.
+  Proof.
+    intros v m t m' vr Hmarg Hw Hev. pose proof Hw as (_ & HWorld & _ & _ & (_ & (d & F) & _) & _ & _ & HLW).
+    destruct (SfRow.sf_shape lp H12 bm v m t m' vr Hmarg HWorld Hev) as [-> | (t1 & vr1 & Hcdb)];
+      [ split; [ apply STAY_refl | reflexivity ] | ].
+    assert (AI0 : AudioInv.AudioInv ge m) by (apply AudioInv.aud_w_eq; exact (lvl_w_aud ge m HLW)).
+    assert (WW0 : warp_w ge m) by exact (proj1 (proj2 (proj2 HLW))).
+    destruct (SfRow.cdb_keep lp H12 bm Hbm m t1 m' vr1 Hcdb AI0 WW0) as (HQ & _ & _).
+    assert (NG : forall id b, Genv.find_symbol ge id = Some b -> existsb (Pos.eqb id) LtwFrame.ltw_ws = false -> ~ LsContract.gblk ge LtwFrame.ltw_ws b).
+    { intros id b Hs N (g & Hin & Hg). assert (g = id) by (eapply Genv.genv_vars_inj; [ exact Hg | exact Hs ]). subst g.
+      assert (T : existsb (Pos.eqb id) LtwFrame.ltw_ws = true) by (apply existsb_exists; exists id; split; [ exact Hin | apply Pos.eqb_refl ]). congruence. }
+    assert (LO : forall id b ch z, Genv.find_symbol ge id = Some b -> existsb (Pos.eqb id) LtwFrame.ltw_ws = false -> id <> level_update._gMarioStates ->
+              Mem.load ch m' b z = Mem.load ch m b z).
+    { intros id b ch z Hs N Ne. apply (Q2_load _ _ _ HQ). intros j Hj. split; [ exact (NG id b Hs N) | ].
+      intros (-> & _). exact (Ne (Genv.genv_vars_inj _ _ _ Hs Hbm)). }
+    assert (KM : forall ch z, z + size_chunk ch <= 38 \/ 40 <= z -> Mem.load ch m' bm z = Mem.load ch m bm z).
+    { intros ch z Hz. apply (Q2_load _ _ _ HQ). intros j Hj. split; [ exact (NG _ bm Hbm ltac:(vm_compute; reflexivity)) | ].
+      intros (_ & Hm). unfold LtwFrame.OFS_INV in Hm. lia. }
+    pose proof (ff_Lo _ _ _ _ F) as Lo. change FFW_OBJ with 136 in Lo. pose proof (ff_Spool _ _ _ _ F) as Sp.
+    assert (KP : forall pool mo ch z, Mem.load Mint32 m bm 136 = Some (Vptr pool mo) -> Mem.load ch m' pool z = Mem.load ch m pool z).
+    { intros pool mo ch z L. rewrite Lo in L. injection L as <- _. apply (LO _ _ ch z Sp); [ vm_compute; reflexivity | ].
+      intros E. vm_compute in E. discriminate E. }
+    split; [ split | apply KM; unfold FFW_FLOOR; cbn [size_chunk]; lia ].
+    - intros z ch I. unfold bm_cells in I. cbn [In] in I.
+      repeat (destruct I as [I | I]; [ injection I as <- <-; apply KM; cbn [size_chunk]; lia | ]). destruct I.
+    - intros id b ch z I S. unfold stay_ids in I. cbn [In] in I.
+      destruct I as [<- | [<- | []]]; (apply (LO _ _ ch z S); [ vm_compute; reflexivity | intros E; vm_compute in E; discriminate E ]).
+    - intros pool mo dd L _. exact (KP _ _ _ _ L).
+    - intros pool mo k L _ _. exact (KP _ _ _ _ L).
+  Qed.
   (* a footprint on cells of his state and gCameraMovementFlags *)
   Lemma stay_fpx : forall cells gl m m' bo oo, Mem.load Mint32 m bm 136 = Some (Vptr bo oo) ->
     Genv.find_symbol ge object_list_processor._gObjectPool = Some bo ->

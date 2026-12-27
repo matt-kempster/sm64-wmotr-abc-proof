@@ -546,9 +546,9 @@ Section MW.
   (* ==================================================================== *)
   (* THE ROW                                                               *)
   (* ==================================================================== *)
-  (* his x and z, and every other slot's oInteractStatus, are kept; no dialog starts; his action and actionState are
+  (* his x, y and z, and every other slot's oInteractStatus, are kept; no dialog starts; his action and actionState are
      kept, or his action goes from ACT_PUNCHING to ACT_MOVE_PUNCHING *)
-  Definition WAL (m m' : mem) : Prop := (exists km, AT bm pb km m /\ OTH bm pb km m m') /\ @MarioFoot.MFtg False True ge bm m m'
+  Definition WAL (m m' : mem) : Prop := Mem.load Mfloat32 m' bm 64 = Mem.load Mfloat32 m bm 64 /\ (exists km, AT bm pb km m /\ OTH bm pb km m m') /\ @MarioFoot.MFtg False True ge bm m m'
     /\ (Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12 /\ Mem.load Mint16unsigned m' bm 24 = Mem.load Mint16unsigned m bm 24
         \/ Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 8389504)) /\ Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr 8389719))).
   Theorem ckpw_both : forall m t m' vr c, mem_ok m -> fworld lp bm m -> mpi_in bm m -> FR bm m -> mem_ok m' ->
@@ -565,7 +565,7 @@ Section MW.
     assert (Fin : OUT lp bm False m m' c -> IF.Inv lp bm pb km m AUD B m' ->
               (Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12 /\ Mem.load Mint16unsigned m' bm 24 = Mem.load Mint16unsigned m bm 24
                \/ Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 8389504)) /\ Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr 8389719))) -> OUT lp bm False m m' c /\ WAL m m').
-    { intros O I X. split; [exact O |]. split; [exists km; split; [exact HA | exact (oth_inv lp bm pb Hbm Hpb km km m m' (proj1 Hkm) FW HA I)] |].
+    { intros O I X. split; [exact O |]. split; [exact (out_y lp bm _ _ _ O Hc) |]. split; [exists km; split; [exact HA | exact (oth_inv lp bm pb Hbm Hpb km km m m' (proj1 Hkm) FW HA I)] |].
       split; [exact (proj1 O) | exact X]. }
     assert (Kva : forall PX, MpiVal.KV bm pb PX m m' ->
               Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12 /\ Mem.load Mint16unsigned m' bm 24 = Mem.load Mint16unsigned m bm 24).

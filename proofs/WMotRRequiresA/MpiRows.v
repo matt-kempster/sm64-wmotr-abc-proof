@@ -54,7 +54,7 @@ Section MR.
   (* tk: it may start a dialog (interact_text) *)
   Definition OUT (tk : Prop) (m m' : mem) (c : cells) : Prop :=
     @MarioFoot.MFtg tk True ge bm m m' /\
-    fworld lp bm m' /\ mpi_in bm m' /\ FR m' /\ exists c', read_cells bm m' c' /\ MCh c c'.
+    fworld lp bm m' /\ mpi_in bm m' /\ FR m' /\ exists c', read_cells bm m' c' /\ MCh c c' /\ c_posy c' = c_posy c.
 
   (* Mario's object is slot km; his collided list holds NULL or other slots *)
   Definition AT (km : Z) (m : mem) : Prop :=
@@ -130,7 +130,7 @@ Section MR.
     destruct (MK.ms_all1 lp bm pb Hbm Hpb km 1 m m' Hkm Hmo CS FW HI HK eq_refl) as (A & B & C & D & E).
     split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 1 m m' Hkm Hmo FW HI (proj2 B) _ (dlg_c m m' c Hc (C c Hc))) |].
     split; [exact A |]. split; [exact (conj B (D SK)) |]. split; [exact (E SK HF) |].
-    exists c. split; [exact (C c Hc) | apply rt_refl].
+    exists c. split; [exact (C c Hc) | split; [apply rt_refl | reflexivity]].
   Qed.
 
   (* ONE HANDLER'S ROW: the real body, on Mario and a collided object of a
@@ -159,6 +159,12 @@ Section MR.
       read_cells bm m c -> budget_ok c ->
       eval_funcall function_entry2 ge m (Internal f) [Vptr bm Ptrofs.zero; Vint ty; slotv k] t m' vr ->
       OTH k m m'.
+
+  Lemma out_y {tk : Prop} : forall m m' c, OUT tk m m' c -> read_cells bm m c -> Mem.load Mfloat32 m' bm 64 = Mem.load Mfloat32 m bm 64.
+  Proof.
+    intros m m' c (_ & _ & _ & _ & c' & (_ & _ & _ & Y' & _) & _ & E) (_ & _ & _ & Y & _). change OFS_POSY with 64 in Y, Y'.
+    rewrite Y, Y', E. reflexivity.
+  Qed.
 
   Lemma at_uniq : forall m a b, AT a m -> AT b m -> a = b.
   Proof.
@@ -243,7 +249,7 @@ Section MR.
                       m k ty t m' vr I0 (IF.own0 _ _ _ _ k eq_refl Hk) Lt Hev)). }
     destruct (IP.pole_val lp H12 bm pb km m AUD Hbm Hpb Hkm Hgn Hmo Hhe Hri Hac Hcl m k ty t m' vr I0 Hk Hev)
       as [(-> & _) | (_ & G)].
-    { split; [apply MarioFoot.MFt_refl | split; [exact FW | split; [exact HIn | split; [exact HF |]]]]. exists c. split; [exact Hc | apply rt_refl]. }
+    { split; [apply MarioFoot.MFt_refl | split; [exact FW | split; [exact HIn | split; [exact HF |]]]]. exists c. split; [exact Hc | split; [apply rt_refl | reflexivity]]. }
     assert (Ety : Int.unsigned ty = INTERACT_POLE).
     { unfold IF.live_h in Hh. cbn [In] in Hh.
       destruct Hh as [E | [E | [E | [E | [E | [E | []]]]]]]; pose proof (f_equal snd E) as E1;
@@ -290,7 +296,7 @@ Section MR.
       split; [cbn [c_floorh]; rewrite (MK.mk_floorh lp bm pb Hbm Hpb km 0 m m' Hkm FW HI); exact C6 |].
       exists pb, (Ptrofs.repr (km * 608)). split; [exact Lmo |]. cbn [c_gfxy].
       rewrite (MK.mk_gfxy lp bm pb Hbm Hpb km 0 m m' Hkm FW HI). exact C8. }
-    apply rt_step. split.
+    split; [| reflexivity]. apply rt_step. split.
     - destruct Hb as ((R1 & _ & R3 & R4 & R5 & R6 & _) & _). destruct f32_zero as (Z1 & Z2).
       unfold InRange. cbn [c_posy c_vely c_gfxy c_floorh].
       split; [exact R1 | split; [exact Z1 | split; [exact R3 | split; [exact R4 | split; [exact R5 |
@@ -312,7 +318,7 @@ Section MR.
                       m k ty t m' vr I0 (IF.own0 _ _ _ _ k eq_refl Hk) Lt Hev)). }
     destruct (IP.cannon_val lp H12 bm pb km m AUD Hbm Hpb Hkm Hgn Hmo Hhe Hri Hac m k ty t m' vr I0 Hk Hev)
       as [-> | ((LA & S0a & S0b) & LU & U)].
-    { split; [apply MarioFoot.MFt_refl | split; [exact FW | split; [exact HIn | split; [exact HF |]]]]. exists c. split; [exact Hc | apply rt_refl]. }
+    { split; [apply MarioFoot.MFt_refl | split; [exact FW | split; [exact HIn | split; [exact HF |]]]]. exists c. split; [exact Hc | split; [apply rt_refl | reflexivity]]. }
     assert (Ety : Int.unsigned ty = INTERACT_CANNON_BASE).
     { unfold IF.live_h in Hh. cbn [In] in Hh.
       destruct Hh as [E | [E | [E | [E | [E | [E | []]]]]]]; pose proof (f_equal snd E) as E1;
@@ -371,7 +377,7 @@ Section MR.
       split; [cbn [c_floorh]; rewrite (MK.mk_floorh lp bm pb Hbm Hpb km 0 m m' Hkm FW HI); exact C6 |].
       exists pb, (Ptrofs.repr (km * 608)). split; [exact Lmo |]. cbn [c_gfxy].
       rewrite (MK.mk_gfxy lp bm pb Hbm Hpb km 0 m m' Hkm FW HI). exact C8. }
-    apply rt_step. split; [exact (proj1 Hb) |].
+    split; [| reflexivity]. apply rt_step. split; [exact (proj1 Hb) |].
     apply S_pend; cbn; first [reflexivity | left; reflexivity].
   Qed.
   Lemma coin_oth : hrowO INT._interact_coin INT.f_interact_coin.

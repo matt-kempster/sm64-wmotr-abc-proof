@@ -305,7 +305,7 @@ Section VK.
       - intros a L Ia. rewrite La in L. injection L as <-. exfalso. exact (Nu Ia).
       - exact (MK.mk_slack lp bm pb Hbm Hpb km 0 m m' Hkm FW HI SK KY). }
     split; [exact (MK.mk_fresh lp bm pb Hbm Hpb km 0 m m' Hkm FW HI HF KY SK) |].
-    exists (mkCells a' s' t' (c_posy c) v' (c_floorh c) (c_gfxy c)). split; [| exact HM].
+    exists (mkCells a' s' t' (c_posy c) v' (c_floorh c) (c_gfxy c)). split; [| exact (conj HM eq_refl)].
     change OFS_MARIOOBJ with 136 in C7. change Mptr with Mint32 in C7. rewrite Hmo in C7. injection C7 as <- <-.
     split; [exact La |]. split; [exact Ls |]. split; [exact Lt |]. split; [exact Ly |]. split; [exact Lv |].
     split; [cbn [c_floorh]; rewrite (MK.mk_floorh lp bm pb Hbm Hpb km 0 m m' Hkm FW HI); exact C6 |].
@@ -343,7 +343,7 @@ Section VK.
     destruct (MK.ms_all lp bm pb Hbm Hpb km 0 m m' Hkm Hmo CS FW HI HK S1 S2) as (A & B & C & D & E).
     split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI (proj2 B) _ (dlg_c bm m m' c Hc (C c Hc))) |].
     split; [exact A |]. split; [exact (conj B (D SK)) |]. split; [exact (E SK HF) |].
-    exists c. split; [exact (C c Hc) | apply rt_refl].
+    exists c. split; [exact (C c Hc) | split; [apply rt_refl | reflexivity]].
   Qed.
 
   (* the action change the attack handlers make: ACT_PUNCHING -> ACT_MOVE_PUNCHING *)

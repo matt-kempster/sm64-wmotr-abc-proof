@@ -150,7 +150,7 @@ Section MS.
 
   Lemma w_out {tk : Prop} : forall m1 m c, mem_ok m -> OUT tk m1 m c -> MCh c0 c -> MarioFoot.MFtw ge bm m00 m1 -> W m.
   Proof.
-    intros m1 m c Hok (K & A & B & C & c' & D & E) H K0. split; [exact Hok |]. split; [exact A |]. split; [exact B |].
+    intros m1 m c Hok (K & A & B & C & c' & D & E & _) H K0. split; [exact Hok |]. split; [exact A |]. split; [exact B |].
     split; [exact C |]. exists c'. split; [exact D | exact (conj (rt_trans _ _ _ _ _ H E) (MarioFoot.MFt_trans _ _ _ _ _ K0 (MarioFoot.mft_w _ _ _ _ _ _ K)))].
   Qed.
 
@@ -347,8 +347,8 @@ Section MS.
     - exact (R _ _ (text_row lp H12 bm pb MWF Hbm Hpb Hsq) J IF.dm_text (IF.fun_int lp H12 _ _ IF.dm_text _ _ Hs Hf)).
   Qed.
 
-  (* the five handlers but interact_text: they start no dialog, move him in no x or z, and mark their own slot only *)
-  Definition QUI (k : Z) (m m' : mem) : Prop := OTH bm pb k m m' /\ @MarioFoot.MFtg False True ge bm m m'.
+  (* the five handlers but interact_text: they start no dialog, do not move him, and mark their own slot only *)
+  Definition QUI (k : Z) (m m' : mem) : Prop := Mem.load Mfloat32 m' bm 64 = Mem.load Mfloat32 m bm 64 /\ OTH bm pb k m m' /\ @MarioFoot.MFtg False True ge bm m m'.
   Lemma live_oth : forall km m k ty h hb fd t m' vr, W m -> AT km m ->
     In (Int.unsigned ty, h) IF.live_h -> Genv.find_symbol ge h = Some hb ->
     Genv.find_funct ge (Vptr hb Ptrofs.zero) = Some fd ->
@@ -362,7 +362,8 @@ Section MS.
                 (prog_defmap INT.prog) ! h = Some (Gfun (Internal f)) -> fd = Internal f -> QUI k m m').
     { intros f Hr Ho Hi Hd ->.
       pose proof (Hih h f Hi Hd m ty _ _ t m' vr (proj1 (proj2 HA)) Hx Hok) as Hok'.
-      split; [exact (Ho km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hin Hok' Hc Hb Hx) | exact (proj1 (Hr km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hin Hok' Hc Hb Hx))]. }
+      pose proof (Hr km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hin Hok' Hc Hb Hx) as O.
+      split; [exact (out_y lp bm _ _ _ O Hc) | split; [exact (Ho km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hin Hok' Hc Hb Hx) | exact (proj1 O)]]. }
     assert (I : In h [INT._interact_coin; INT._interact_cannon_base; INT._interact_pole; INT._interact_breakable; INT._interact_cap]).
     { unfold IF.live_h in Hin. cbn [In] in Hin |- *.
       destruct Hin as [E | [E | [E | [E | [E | [E | []]]]]]]; injection E as _ <-; try tauto. exfalso; exact (Nt eq_refl). }
