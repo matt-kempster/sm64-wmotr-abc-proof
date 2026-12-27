@@ -85,8 +85,8 @@ Proof using Hbm G Mo Rk.
   { destruct M as (_ & g & Sg & Lg). rewrite <- G. unfold gl. rewrite Sg, CM.load_eq. exact Lg. }
   destruct (CLv pool la rs mo n i S1 S2 (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) Lm Ln Ri) as (j & Rj & Ij & Lj).
   assert (k = j) as ->.
-  { rewrite Lc in Lj. unfold OW.slot_v in Lj. injection Lj as E. unfold OW.NSLOT, OW.OSZ in *.
-    apply (f_equal u) in E. rewrite !Ptrofs.unsigned_repr in E by (change Ptrofs.max_unsigned with 4294967295; lia). lia. }
+  { rewrite Lc in Lj. unfold OW.slot_v in Lj. unfold OW.NSLOT, OW.OSZ in *.
+    assert (E : Ptrofs.unsigned (Ptrofs.repr (k * 608)) = Ptrofs.unsigned (Ptrofs.repr (j * 608))) by congruence. clear Lj. rewrite !Ptrofs.unsigned_repr in E by (change Ptrofs.max_unsigned with 4294967295; lia). lia. }
   destruct (OW.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ C j Ij) as (T & _). exact (proj2 (proj2 (proj2 (T _ Lt))) eq_refl).
 Qed.
 

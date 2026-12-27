@@ -12,7 +12,7 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs Clight.
 From SM64.Generated Require object_list_processor.
-From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld.
+From SM64.Proofs.WMotRRequiresA Require Import WMotRLevel WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldKeep BuddyPlace TalkStart.
 Import ListNotations.
