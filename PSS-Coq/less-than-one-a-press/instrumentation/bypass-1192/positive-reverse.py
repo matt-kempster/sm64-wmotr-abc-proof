@@ -1,4 +1,8 @@
-"""Conditional reverse calculation at the 3679, 3674 and 3704 joins.
+"""Conditional reverse calculation at the 3679, 3674, 3704 and direct-14485 joins.
+
+From the workspace containing build/pss-tyler/corner-study/surfaces, run
+python -B reference-sm64-wmotr-abc-proof/PSS-Coq/less-than-one-a-press/instrumentation/bypass-1192/positive-reverse.py
+with assertions enabled.
 
 Reuse the static road, wall, rounding and query assumptions of
 before-1190/reverse.py. Require full ordinary first-person deceleration
@@ -52,6 +56,14 @@ def check(label,center,s,yaws,count):
         # pre-movement tests 50 then 24.
         assert walls==(1189,1190)
         assert (q,r) in {(6,50),(7,50),(8,24),(8,50),(9,24)}
+        if label=="direct-14485":
+            # Match the rounded-out raw query rectangles and the full
+            # set of reflected directions in Rail1177Contacts.v.
+            x,X,z,Z = {(8,50):(1927,1929,-5865,-5863),
+                       (9,24):(1919,1921,-5833,-5831)}[q,r]
+            assert x<=b[0]<=b[1]<=X and z<=b[2]<=b[3]<=Z
+            if r==50:
+                assert {P["incoming"](wall,a) for wall,a in product(walls,yaws)} == set(range(-7633,-7617))
         h = 30 if r==24 else 60
         lo,hi = b[4]-h-F(1,10),b[5]-h+F(1,10)
         if r==50:
@@ -107,3 +119,5 @@ if __name__=="__main__":
     check("1191", (1294.105224609375,-5689.0205078125),315.683746337890625,[-13952],9)
     check("1184", (1220.09,-5667.73),316.33,range(-14000,-13984),10)
     check("1189", (1326.428955078125,-5713.15625),346.05,[-13562],8)
+    check("direct-14485", (1221.5218505859375,-5667.02587890625),
+          316.58746337890625,range(-14032,-14016),10)

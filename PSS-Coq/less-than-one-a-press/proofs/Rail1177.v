@@ -1,4 +1,4 @@
-(** The last uninterrupted ground quarters before three positive PSS arrivals.
+(** The last uninterrupted ground quarters before four positive PSS arrivals.
     The discrete search runs backwards. Bounds are integer multiples of 1/8192,
     including the negative Z coordinate. Speed endpoints use 1/32768 units.
     We check floor probes on the generated mesh, without assuming their IDs. *)
@@ -20,6 +20,10 @@ Definition a74 := Aim (-14000) (10364477,10366526)
   ((9992929,9997026),(-46432093,-46427996)) 10.
 Definition a04 := Aim (-13562) (11338342,11340391)
   ((10864058,10868154),(-46804224,-46800128)) 8.
+(** The direct-14485 assisted endpoint. All 16 yaws -14032 through
+    -14017 share one table entry. This tests access, not the pickup. *)
+Definition direct14485 := Aim (-14032) (10372914,10374962)
+  ((10004659,10008755),(-46426324,-46422228)) 10.
 
 (** Exact conversion for the binades used by these sines, cosines and grades.
     Reject anything outside the supported exponent range. *)
@@ -86,7 +90,8 @@ Definition tri_eq (x y : triangle) : {x=y}+{x<>y}.
 Proof. repeat decide equality. Defined.
 Definition minimum a :=
   word (if yaw a =? -13952 then 1121502016
-        else if yaw a =? -14000 then 1121491744 else 1121033664).
+        else if yaw a =? -14000 then 1121491744
+        else if yaw a =? -14032 then 1121469152 else 1121033664).
 Definition guard t p u r :=
   Float32.cmp Cgt (height t p) (Float32.add (height u r) (single_int 100)).
 Definition drops a t p u r :=
@@ -133,7 +138,7 @@ Definition verify fs table a :=
   end.
 Definition batch d table :=
   let fs := faces d in
-  (Z.of_nat (length fs), map (verify fs table) [a79;a74;a04]).
+  (Z.of_nat (length fs), map (verify fs table) [a79;a74;a04;direct14485]).
 Local Open Scope R_scope.
 
 Definition within (p : interval) x :=
@@ -321,14 +326,16 @@ Proof.
 Qed.
 
 Definition edition d table := distinct d /\
-  restriction d table a79 /\ restriction d table a74 /\ restriction d table a04.
+  restriction d table a79 /\ restriction d table a74 /\ restriction d table a04 /\
+  restriction d table direct14485.
 Lemma confirm d table : distinct d ->
-  batch d table = (17,[true;true;true])%Z -> edition d table.
+  batch d table = (17,[true;true;true;true])%Z -> edition d table.
 Proof.
   intros D B. unfold batch in B. cbn [map] in B.
-  injection B as _ A C F. split; [exact D|].
+  injection B as _ A C F G. split; [exact D|].
   exact (conj (restrict d table a79 A)
-           (conj (restrict d table a74 C) (restrict d table a04 F))).
+           (conj (restrict d table a74 C)
+             (conj (restrict d table a04 F) (restrict d table direct14485 G)))).
 Qed.
 
 Definition boundary :=
@@ -338,6 +345,7 @@ Definition boundary :=
   real32 (minimum a79) = 443930 / 4096 /\
   real32 (minimum a74) = 443609 / 4096 /\
   real32 (minimum a04) = 429294 / 4096 /\
+  real32 (minimum direct14485) = 442903 / 4096 /\
   edition InsideRail.us T11Facing.us /\ edition InsideRail.jp T11Facing.jp.
 
 Theorem checked : boundary.
@@ -347,6 +355,7 @@ Proof.
   split; [change (14205760 * /131072 = 443930 / 4096); field|].
   split; [change (14195488 * /131072 = 443609 / 4096); field|].
   split; [change (13737408 * /131072 = 429294 / 4096); field|].
+  split; [change (14172896 * /131072 = 442903 / 4096); field|].
   split; apply confirm; [unfold distinct; repeat split| |unfold distinct; repeat split|];
     vm_compute; reflexivity.
 Qed.

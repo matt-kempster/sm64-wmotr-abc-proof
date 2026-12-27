@@ -1,4 +1,4 @@
-(** Five residual two-wall cases from the horizontal clipping calculation
+(** Seven residual two-wall cases from the horizontal clipping calculation
     in positive-reverse.py.  The clipping and the exhaustiveness of this
     list are external.  Recheck the incompatible vertical coordinates on
     both maps, including the possible reflected directions. *)
@@ -20,12 +20,18 @@ Definition cases := [
   Case a79 8 false (rect 1915 1917 (-5843) (-5841));
   Case a74 8 true  (rect 1926 1928 (-5868) (-5866));
   Case a74 9 false (rect 1918 1920 (-5836) (-5834));
-  Case a04 6 true  (rect 1894 1896 (-5895) (-5893)) ].
+  Case a04 6 true  (rect 1894 1896 (-5895) (-5893));
+  Case direct14485 8 true  (rect 1927 1929 (-5865) (-5863));
+  Case direct14485 9 false (rect 1919 1921 (-5833) (-5831)) ].
 
 Definition phase c := ago c mod 4 =? 0.
 Definition approaches c :=
   (yaw (target c),false) ::
-  (if phase c && upper c then [(-7665,true);(-7650,true)] else []).
+  (if phase c && upper c then
+     (* The new reflected range -7633 through -7618 spans two table bins. *)
+     if yaw (target c) =? -14032 then [(-7633,true);(-7618,true)]
+     else [(-7665,true);(-7650,true)]
+   else []).
 Definition heading table (m : Z * bool) :=
   let n := Z.to_nat ((65536 + fst m)/16) in
   match nth_error (T11Facing.dirs table) n with
@@ -66,7 +72,7 @@ Lemma needed c x z h : In c cases -> inside (raw c) x z ->
   seam c (real32 z) h -> IZR (low c) <= h <= IZR (high c).
 Proof.
   intros H [_ Zs] D. unfold cases in H.
-  destruct H as [<-|[<-|[<-|[<-|[<-|[]]]]]];
+  destruct H as [<-|[<-|[<-|[<-|[<-|[<-|[<-|[]]]]]]]];
     cbv [raw rect within snd fst seam low high upper] in Zs, D |- *;
     rewrite !mult_IZR in Zs; lra.
 Qed.
