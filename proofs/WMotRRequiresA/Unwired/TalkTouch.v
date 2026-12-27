@@ -396,13 +396,15 @@ Proof using All.
   { intros D I. apply rs_push.
     - intros p2 m2 j Bj. assert (p2 = pool) as -> by (pose proof (proj1 (proj1 Bj)); congruence).
       assert (Em : m2 = Ptrofs.repr (km * 608)) by exact (Mo pool m2 (proj1 Bj)). subst m2. exact (I j Bj).
-    - split; [ exact (quiet_time ge bm m m' v Hbm H R F a st sx sz ox oz tm S) | ].
+    - assert (DD : is_dlg a -> a = v_act v).
+      { intros Da. assert (E : aj = ai) by (apply D; rewrite Ea'; unfold FfKeepCheck.dlg_acts; cbn [In]; destruct Da as [-> | ->]; auto). congruence. }
+      split; [ exact (quiet_time ge bm m m' v Hbm H R F a st sx sz ox oz tm S) | | ]; cycle 1.
+      { intros Da. pose proof (DD Da) as E2. unfold on_dlg in OD. rewrite <- E2 in OD. exact (proj2 (OD Da eq_refl) Da). }
       destruct (talk (next v a st sx sz ox oz tm)) eqn:T; [ exfalso | reflexivity ].
       assert (Da : is_dlg a).
       { unfold talk, next, mput in T. cbn [v_act] in T. apply andb_prop in T as (T & _). apply andb_prop in T as (T & _).
         apply orb_prop in T as [T | T]; [ left | right; apply andb_prop in T as (T & _) ]; apply Z.eqb_eq in T; exact T. }
-      assert (E : aj = ai) by (apply D; rewrite Ea'; unfold FfKeepCheck.dlg_acts; cbn [In]; destruct Da as [-> | ->]; auto).
-      assert (E2 : a = v_act v) by congruence. unfold on_dlg in OD. rewrite <- E2 in OD. rewrite (OD Da eq_refl) in T. discriminate T. }
+      pose proof (DD Da) as E2. unfold on_dlg in OD. rewrite <- E2 in OD. rewrite (proj1 (OD Da eq_refl)) in T. discriminate T. }
   destruct (ema_head lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore HnsBM HnsAB HnsBC Hrc Hrr Hra Hlsf Hbm Hwin Hintl
               c m ai (v_sx v) y (v_sz v) Hb HF Hsl La P (ab_h _ _ _ _ _ _ _ _ _ AB) (strip_calm _ _ _ _ _ WO Ns) vargs t m' vr Hev)
     as [(_ & ->) | (ma & m2 & w & vr1 & t1 & [Fa Ia Y _ Gv Ev F2 (le & t2 & le1 & o1' & L1 & X)])].

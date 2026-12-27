@@ -3,7 +3,8 @@
 (* talking actions, run for real, keep Mario's action, x and z, and move     *)
 (* actionState as MarioHold.keep_talk asks.                                 *)
 (*   act_waiting_for_dialog    actionState kept                              *)
-(*   act_reading_npc_dialog    s < 8 goes to s + 1; 8 stays 8                *)
+(*   act_reading_npc_dialog    s <= 22 goes to s + 1, but 8 stays 8          *)
+(*                             (at 23 he stops reading: MarioTalk9)          *)
 (* The same walks as StRow's (StWk), from two more start facts about         *)
 (* actionState, with a finer check of the end state (tk_ok).                 *)
 (* TKf (wk_TKf): his y, vel y, his object's x y z, the globals and the pool  *)
@@ -21,7 +22,10 @@ From SM64.Proofs.WMotRRequiresA Require Import FpuFloor ExtInert FloorExec FfWor
 Import ListNotations.
 Local Open Scope Z_scope.
 
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import MarioTalkWk.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import MarioTalkWk MarioTalkWk9.
+
+(* the walks: tk_list's three, and READ at actionState 9 .. 22 *)
+Definition tkl : list (list fact * bool * Z * function) := tk_list ++ [e9].
 
 Section TK.
 Variable lp : Clight.program.
@@ -31,12 +35,14 @@ Hypothesis Hdma : os_dma_floor.
 Hypothesis Hsq : sqrtf_spec.
 Hypothesis Hsqf : sqrtf_float.
 
-Lemma tk_in : forall w, In w tk_list -> tk1 G w = true.
+Lemma tk_in : forall w, In w tkl -> tk1 G w = true.
 Proof.
-  intros w I. pose proof tk_check12 as W. unfold with_ge in W. rewrite (ge12_ok lp H12) in W.
+  intros w I. unfold tkl in I. apply in_app_or in I as [I | [<- | []]]; cycle 1.
+  { pose proof e9_check12 as W. unfold with_ge in W. rewrite (ge12_ok lp H12) in W. apply andb_prop in W as (W & _). exact W. }
+  pose proof tk_check12 as W. unfold with_ge in W. rewrite (ge12_ok lp H12) in W.
   exact (proj1 (forallb_forall _ _) W w I).
 Qed.
-Lemma tk_walk : forall pcx inc acn fK, In (pcx, inc, acn, fK) tk_list -> mv_walkX (Some stH) pcx false mergeS acn fK = true.
+Lemma tk_walk : forall pcx inc acn fK, In (pcx, inc, acn, fK) tkl -> mv_walkX (Some stH) pcx false mergeS acn fK = true.
 Proof.
   intros pcx inc acn fK I. pose proof (tk_in _ I) as W. unfold tk1 in W.
   unfold mv_walkX, with_ge. rewrite (ge12_ok lp H12).
@@ -44,25 +50,29 @@ Proof.
   apply forallb_forall. intros c Hc. pose proof (proj1 (forallb_forall _ _) W c Hc) as K. cbv beta in K.
   apply andb_prop in K as (K & _). exact K.
 Qed.
-Lemma pcx_nlt : forall pcx inc acn fK, In (pcx, inc, acn, fK) tk_list -> forall f, In f pcx -> fact_nlt NBF f.
+Lemma pcx_nlt : forall pcx inc acn fK, In (pcx, inc, acn, fK) tkl -> forall f, In f pcx -> fact_nlt NBF f.
 Proof.
   intros pcx inc acn fK I f Hf.
   assert (S : forall i g, In g (stpcx i) -> fact_nlt NBF g).
   { intros i g Hg. unfold stpcx in Hg. apply in_app_or in Hg as [Hg | Hg]; [ exact (tm_nlt g Hg) | ].
     cbn [In] in Hg. destruct Hg as [<- | [<- | [<- | [<- | []]]]]; cbn [cmp24 s24 fact_nlt nlt];
       repeat split; unfold Plt, NBF, RM; reflexivity. }
-  cbn [tk_list In] in I.
-  destruct I as [E | [E | [E | []]]]; injection E as <- <- <- <-; [ exact (tm_nlt f Hf) | exact (S _ f Hf) | exact (S _ f Hf) ].
+  assert (S9 : forall g, In g pcx9 -> fact_nlt NBF g).
+  { intros g Hg. unfold pcx9 in Hg. apply in_app_or in Hg as [Hg | Hg]; [ exact (tm_nlt g Hg) | ].
+    cbn [In] in Hg. destruct Hg as [<- | [<- | [<- | [<- | []]]]]; cbn [cmp24 s24 fact_nlt nlt];
+      repeat split; unfold Plt, NBF, RM; reflexivity. }
+  unfold tkl, e9 in I. cbn [tk_list app In] in I.
+  destruct I as [E | [E | [E | [E | []]]]]; injection E as <- <- <- <-; [ exact (tm_nlt f Hf) | exact (S _ f Hf) | exact (S _ f Hf) | exact (S9 f Hf) ].
 Qed.
 
 (* what one run leaves in Mario's state block b *)
 Definition TKp (inc : bool) (acn : Z) (b : block) (m0 m' : mem) : Prop :=
   Mem.load Mint32 m' b 12 = Some (Vint (Int.repr acn))
   /\ Mem.load Mfloat32 m' b 60 = Mem.load Mfloat32 m0 b 60 /\ Mem.load Mfloat32 m' b 68 = Mem.load Mfloat32 m0 b 68
-  /\ forall s, Mem.load Mint16unsigned m0 b 24 = Some (Vint (Int.repr s)) -> 0 <= s <= 8 ->
+  /\ forall s, Mem.load Mint16unsigned m0 b 24 = Some (Vint (Int.repr s)) -> 0 <= s <= 22 ->
        Mem.load Mint16unsigned m' b 24 = Some (Vint (Int.repr (if inc then s + 1 else s))).
 
-Theorem tk_final : forall pcx inc acn fK, In (pcx, inc, acn, fK) tk_list ->
+Theorem tk_final : forall pcx inc acn fK, In (pcx, inc, acn, fK) tkl ->
   forall (m0 : mem) (gp : meminj),
   (forall b x, gp b = Some x -> Plt b (Mem.nextblock m0)) ->
   (forall ch b z v, gp b <> None -> Mem.load ch m0 b z = Some v -> val_old gp v) ->
@@ -120,7 +130,8 @@ Proof.
   intros s Ls Rs. rewrite K4. unfold e24. destruct inc; [ | unfold s24; rewrite DI; exact Ls ].
   unfold s24. cbn [den]. change (Mem.load Mint16unsigned m0 (e_blk E' RM) (Ptrofs.unsigned (e_base E' RM) + 24))
     with (den G m0 E' (Sinit RM 24 Mint16unsigned)). rewrite DI, Ls.
-  assert (C : s = 0 \/ s = 1 \/ s = 2 \/ s = 3 \/ s = 4 \/ s = 5 \/ s = 6 \/ s = 7 \/ s = 8) by lia.
+  assert (C : s = 0 \/ s = 1 \/ s = 2 \/ s = 3 \/ s = 4 \/ s = 5 \/ s = 6 \/ s = 7 \/ s = 8
+    \/ s = 9 \/ s = 10 \/ s = 11 \/ s = 12 \/ s = 13 \/ s = 14 \/ s = 15 \/ s = 16 \/ s = 17 \/ s = 18 \/ s = 19 \/ s = 20 \/ s = 21 \/ s = 22) by lia.
   repeat destruct C as [-> | C]; try subst s; reflexivity.
 Qed.
 
@@ -226,10 +237,32 @@ Proof.
       repeat destruct C as [-> | C]; try subst s; eexists; split; reflexivity.
 Qed.
 
+(* the facts on actionState, from its value *)
+Lemma st_gen : forall (xs : list fact) s m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh bm m ->
+  Mem.load Mint16unsigned m bm 24 = Some (Vint (Int.repr s)) ->
+  (den G m E s24 = Some (Vint (Int.repr s)) -> forall f, In f xs -> fact_holds G (R0F G) m (ufF G m gp) E f) ->
+  e_blk E RM = bm -> e_base E RM = Ptrofs.zero -> (exists inp, Mem.load Mint16unsigned m bm 2 = Some (Vint inp)) ->
+  forall f, In f (tmpcx ++ xs) -> fact_holds G (R0F G) m (ufF G m gp) E f.
+Proof.
+  intros xs s m gp E c0 RC Hb Hfr Ls X EB EZ Hi f I. apply in_app_or in I as [I | I].
+  - exact (tm_start lp bm m gp E c0 RC Hb Hfr EB EZ Hi f I).
+  - apply X; [ | exact I ]. unfold s24. cbn [den]. rewrite EZ, EB, Ptrofs.unsigned_zero, Z.add_0_l. exact Ls.
+Qed.
+Lemma st_start9 : forall m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh bm m ->
+  (exists s, Mem.load Mint16unsigned m bm 24 = Some (Vint (Int.repr s)) /\ 9 <= s <= 22) ->
+  e_blk E RM = bm -> e_base E RM = Ptrofs.zero -> (exists inp, Mem.load Mint16unsigned m bm 2 = Some (Vint inp)) ->
+  forall f, In f pcx9 -> fact_holds G (R0F G) m (ufF G m gp) E f.
+Proof.
+  intros m gp E c0 RC Hb Hfr (s & Ls & Rs) EB EZ Hi. refine (st_gen _ s m gp E c0 RC Hb Hfr Ls _ EB EZ Hi).
+  intros D f I. assert (C : s = 9 \/ s = 10 \/ s = 11 \/ s = 12 \/ s = 13 \/ s = 14 \/ s = 15 \/ s = 16 \/ s = 17 \/ s = 18 \/ s = 19 \/ s = 20 \/ s = 21 \/ s = 22) by lia.
+  cbn [In] in I. unfold cmp24 in I. destruct I as [<- | [<- | [<- | [<- | []]]]]; cbn [fact_holds den]; unfold s24 in D; cbn [den] in D;
+    rewrite D; repeat destruct C as [-> | C]; try subst s; eexists; split; reflexivity.
+Qed.
+
 (* one real run of the handler, from the frame world *)
 Section RUN.
 Variables (pcx : list fact) (inc : bool) (acn : Z) (fK : function) (PX : mem -> Prop).
-Hypothesis I : In (pcx, inc, acn, fK) tk_list.
+Hypothesis I : In (pcx, inc, acn, fK) tkl.
 Hypothesis Hpcx : forall m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh bm m -> PX m ->
   e_blk E RM = bm -> e_base E RM = Ptrofs.zero ->
   (exists inp, Mem.load Mint16unsigned m bm 2 = Some (Vint inp)) ->
@@ -243,7 +276,7 @@ Theorem tk_run : forall m t m' vres c0, Plt bm (Mem.nextblock m) -> fworld lp bm
   MarioFoot.MF G bm m m' /\ fworld lp bm m' /\ TKp inc acn bm m m' /\ TKf bm m m'.
 Proof.
   intros m t m' vres c0 Vm FW RC Hb Ha Hf HP EV.
-  assert (NS : MarioFoot.nostop acn = true) by (cbn [tk_list In] in I; destruct I as [Q | [Q | [Q | []]]]; injection Q as _ _ <- _; reflexivity).
+  assert (NS : MarioFoot.nostop acn = true) by (unfold tkl, e9 in I; cbn [tk_list app In] in I; destruct I as [Q | [Q | [Q | [Q | []]]]]; injection Q as _ _ <- _; reflexivity).
   set (Run := fun (v : val) (m0 m1 : mem) (r : val) => exists t0, eval_funcall function_entry2 G m0 (Internal fK) [v] t0 m1 r).
   set (Post := fun (b : block) (m0 m1 : mem) (_ : val) => TKp inc acn b m0 m1 /\ TKf b m0 m1).
   assert (Hj : forall js0, Some stH = Some js0 -> jhelp_ok js0) by (intros js0 E; injection E as <-; exact stH_ok).
@@ -288,16 +321,22 @@ Qed.
 (* the dialog: the state keep_talk asks for *)
 Theorem read_run : forall m t m' vres c0 s, Plt bm (Mem.nextblock m) -> fworld lp bm m -> read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 536875782)) -> fresh bm m ->
-  Mem.load Mint16unsigned m bm 24 = Some (Vint (Int.repr s)) -> 0 <= s <= 8 ->
+  Mem.load Mint16unsigned m bm 24 = Some (Vint (Int.repr s)) -> 0 <= s <= 22 ->
   eval_funcall function_entry2 G m (Internal CUT.f_act_reading_npc_dialog) [Vptr bm Ptrofs.zero] t m' vres ->
   MarioFoot.MF G bm m m' /\ fworld lp bm m' /\ Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr 536875782))
   /\ Mem.load Mfloat32 m' bm 60 = Mem.load Mfloat32 m bm 60 /\ Mem.load Mfloat32 m' bm 68 = Mem.load Mfloat32 m bm 68
   /\ Mem.load Mint16unsigned m' bm 24 = Some (Vint (Int.repr (if s =? 8 then 8 else s + 1)))
   /\ TKf bm m m'.
 Proof.
-  intros m t m' vres c0 s Vm FW RC Hb Ha Hf Ls Rs EV.
+  intros m t m' vres c0 s Vm FW RC Hb Ha Hf Ls Rs EV. destruct (Z_le_gt_dec s 8) as [S8 | S9].
+  2: { destruct (tk_run pcx9 true 536875782 _ (fun m0 => exists s0, Mem.load Mint16unsigned m0 bm 24 = Some (Vint (Int.repr s0)) /\ 9 <= s0 <= 22)
+              (or_intror (or_intror (or_intror (or_introl eq_refl)))) st_start9
+              ltac:(intros st; unfold mode_of_action, roll_prep; vm_compute; reflexivity) ltac:(vm_compute; discriminate)
+              m t m' vres c0 Vm FW RC Hb Ha Hf (ex_intro _ s (conj Ls (conj (ltac:(lia) : 9 <= s) (proj2 Rs)))) EV) as (FM & FW' & (P1 & P2 & P3 & P4) & PF).
+    split; [exact FM |]. split; [exact FW' |]. split; [exact P1 |]. split; [exact P2 |]. split; [exact P3 |]. split; [| exact PF].
+    rewrite (P4 s Ls Rs). destruct (Z.eqb_spec s 8); [ lia | reflexivity ]. }
   set (inc := negb (s =? 8)).
-  assert (J : In (stpcx inc, inc, 536875782, CUT.f_act_reading_npc_dialog) tk_list)
+  assert (J : In (stpcx inc, inc, 536875782, CUT.f_act_reading_npc_dialog) tkl)
     by (destruct inc; [right; left; reflexivity | right; right; left; reflexivity]).
   assert (Q : exists s0, Mem.load Mint16unsigned m bm 24 = Some (Vint (Int.repr s0)) /\ (if inc then 0 <= s0 < 8 else s0 = 8))
     by (exists s; split; [exact Ls | unfold inc; destruct (Z.eqb_spec s 8); cbn [negb]; lia]).

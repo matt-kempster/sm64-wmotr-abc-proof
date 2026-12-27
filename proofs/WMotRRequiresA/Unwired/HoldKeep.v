@@ -454,9 +454,9 @@ Definition hgt (m1 : mem) : Prop := exists b o h, gl ge m1 Mint32 OLP._gMarioObj
   /\ Mem.load Mfloat32 m1 b (u o + O_HHGT) = Some (Vsingle h) /\ btw 0 160 h = true.
 Theorem hk_more : forall v v', more ge m -> rd_view ge m = Some v -> rd_view ge m' = Some v' ->
   v_unl v' = v_unl v -> v_lids v' = v_lids v ->
-  his_y ge m' v' -> hgt m' -> (v_unl v = true -> v_lids v <> [] -> entry v' = true -> entry v = true) -> more ge m'.
+  his_y ge m' v' -> dlg_ok ge m' v' -> hgt m' -> (v_unl v = true -> v_lids v <> [] -> entry v' = true -> entry v = true) -> more ge m'.
 Proof.
-  intros v v' (v0 & pool & la & bk & R0 & Sp & Sl & Bk & BT & (W1 & W2) & _ & HB) R R' EU EL HY (gb & go & h & Lg & Lh & Bh) En.
+  intros v v' (v0 & pool & la & bk & R0 & Sp & Sl & Bk & BT & (W1 & W2) & _ & HB & _) R R' EU EL HY HD (gb & go & h & Lg & Lh & Bh) En.
   rewrite R in R0. injection R0 as <-. destruct A as (pool' & la' & km & M & Rk & Sl' & Out).
   pose proof (proj1 M) as Sp'. rewrite Sp in Sp'. injection Sp' as <-. rewrite Sl in Sl'. injection Sl' as <-.
   assert (Q4 := Bk). unfold ring_runs in Q4. destruct (OW.ring_i m pool la 4) as [r4|] eqn:E4; [ | discriminate Q4 ]. injection Q4 as Q4.
@@ -470,7 +470,7 @@ Proof.
     - rewrite (hk_pool _ _ K pool _ k O_INTERACT_TYPE Mint32 M Rj (km_ne km Rk k Rj Nk) ltac:(ing)). exact Lt.
     - destruct Ht as [Ht | (Ht & s & Ls & Hs)]; [ left; exact Ht | right ]. split; [ exact Ht | ]. exists s. split; [ | exact Hs ].
       rewrite (hk_pool _ _ K pool _ k O_SUBT Mint32 M Rj (km_ne km Rk k Rj Nk) ltac:(ing)). exact Ls. }
-  split; [ split | split; [ exact HY | ] ].
+  split; [ split | split; [ exact HY | split; [ | exact HD ] ] ].
   - apply off_at_eq; [ vm_compute; split; discriminate | exact W1 ].
   - rewrite EU, EL. intros U L E. apply off_at_eq; [ vm_compute; split; discriminate | exact (W2 U L (En U L E)) ].
   - destruct HB as (bg & b & o & r & h0 & Sg & Lb & Lr & Br & _). pose proof (mslot_fw _ _ K _ _ M) as (_ & bg' & Sg' & Lb').
@@ -487,7 +487,7 @@ Theorem start_more : forall i v st sx sz ox oz, ist_set i -> hold ge m -> more g
   hgt m' -> hold ge m' /\ more ge m'.
 Proof using K A.
   intros i v st sx sz ox oz I H M R S T N Q N1 N2 Y G. destruct (start_hold i v st sx sz ox oz I H R S T N Q N1 N2) as (H' & ob & R').
-  split; [ exact H' | ]. apply (hk_more v _ M R R' eq_refl eq_refl (fun _ => Y) G). intros _ _ E. discriminate E.
+  split; [ exact H' | ]. apply (hk_more v _ M R R' eq_refl eq_refl (fun _ => Y) (fun _ => conj N1 (conj (fun X => ltac:(discriminate X)) Y)) G). intros _ _ E. discriminate E.
 Qed.
 End STEP.
 

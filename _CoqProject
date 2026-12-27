@@ -562,7 +562,9 @@ proofs/WMotRRequiresA/Unwired/LidCensus.v
 proofs/WMotRRequiresA/Unwired/LidPlat.v
 proofs/WMotRRequiresA/Unwired/MarioHold.v
 proofs/WMotRRequiresA/Unwired/MarioTalkWk.v
+proofs/WMotRRequiresA/Unwired/MarioTalkWk9.v
 proofs/WMotRRequiresA/Unwired/MarioTalk.v
+proofs/WMotRRequiresA/Unwired/MarioTalk9.v
 proofs/WMotRRequiresA/Unwired/LidPlace.v
 proofs/WMotRRequiresA/Unwired/WallOff.v
 proofs/WMotRRequiresA/Unwired/HoldMore.v
@@ -603,6 +605,7 @@ proofs/WMotRRequiresA/Unwired/EmaDisp.v
 proofs/WMotRRequiresA/Unwired/EmaChain.v
 proofs/WMotRRequiresA/Unwired/EmaTalk.v
 proofs/WMotRRequiresA/Unwired/EmaQuiet.v
+proofs/WMotRRequiresA/Unwired/EmaDlg.v
 proofs/WMotRRequiresA/Unwired/EmaEntry.v
 proofs/WMotRRequiresA/Unwired/LidStep.v
 proofs/WMotRRequiresA/Unwired/LidMove.v

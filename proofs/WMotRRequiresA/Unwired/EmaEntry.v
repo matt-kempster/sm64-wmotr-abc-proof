@@ -24,7 +24,7 @@ From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMo
 From SM64.Proofs.WMotRRequiresA Require Import RegRange FloorList FloorHeight FloorExec FfWorld CollSlots.
 From SM64.Proofs.WMotRRequiresA Require AnimData AnimWorld AnimKeep SmaFoot AirXc GeoCalls GeoSquish SurfXf MarioFoot ObjPhase.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import WallOff HoldMore WallStay EmaCalls GeoStay.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold HoldKeep SpawnStay StepCalls QStep AirStay SpawnRun TalkText TabsSine EmaDisp HoldFrame BuddyFloat MarioEma EmaTalk.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold HoldKeep SpawnStay StepCalls QStep AirStay SpawnRun TalkText TabsSine EmaDisp HoldFrame BuddyFloat MarioEma EmaTalk EmaQuiet.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaChain.
 From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
@@ -429,10 +429,10 @@ Theorem entry_closed : forall c m m' km v a st sx sz ox oz tm, budget_ok c -> FS
   0 <= km < LidHold.OW.NSLOT ->
   LidHold.gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
   (forall pool mo, HK.mslot ge m pool mo -> mo = Ptrofs.repr (km * LidHold.OW.OSZ)) -> MF.MFw ge bm m m' ->
-  HK.his ge m' a st sx sz ox oz tm ->
+  HK.his ge m' a st sx sz ox oz tm -> bud_free ge m -> EmaQuiet.text_bud ge m ->
   forall vargs t vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> MarioEma.run_entry ge m' v a st sx sz ox oz tm.
 Proof using All.
-  intros c m m' km v a st sx sz ox oz tm Hb HF0 Hsl Ho M R T Un NL Gt N0 Wq (y & Ly & Ylo) Rk Gm Mo F S vargs t vr Hev.
+  intros c m m' km v a st sx sz ox oz tm Hb HF0 Hsl Ho M R T Un NL Gt N0 Wq (y & Ly & Ylo) Rk Gm Mo F S BF TB vargs t vr Hev.
   pose proof (HK.hold_v ge m v Ho R) as Hv.
   destruct (stage_entry v Hv Gt N0 Wq T Un NL) as (Gn & Bx & En & Esx & Esz).
   destruct (EmaTalk.view_cells _ _ _ R) as [Ca _ Cx Cz (b & o & Co & Cox & Coz) Ct _]. rewrite (gl_bm m) in Ca, Cx, Cz.
@@ -460,7 +460,11 @@ Proof using All.
                 (fun pool mo Ms => Mo pool mo (Mb pool mo Ms)) (calm_mf _ _ _ _ _ _ Kf C)
                 ltac:(destruct P as (P1 & P2 & P3); unfold Pos3; rewrite !K by (unfold bm_cells; cbn [In]; auto 12); auto) By' Ev) as (Z & D).
     exact (conj Z (stay_drop _ _ _ _ _ Y D)). }
-  destruct QQ as (HF1 & D). destruct S as [Sa _ _ _ (b' & o' & So & Sox & Soz) St].
+  destruct QQ as (HF1 & D).
+  assert (ND : ~ is_dlg a).
+  { intros Da. pose proof (EmaQuiet.quiet_start ge bm m m' km v Hbm R (proj2 Hsl) Rk Gm Mo F
+      (proj1 (proj2 (proj2 (proj2 (proj2 (proj1 (proj2 HF1))))))) a st sx sz ox oz tm S BF TB Da) as E. rewrite Ea in E. destruct Da; congruence. }
+  destruct S as [Sa _ _ _ (b' & o' & So & Sox & Soz) St].
   rewrite (mobj_eq _ _ F), Co in So. injection So as <- <-. rewrite Co in Gm. symmetry in Gm. change MARIOOBJ_OFF with 136 in Gm.
   rewrite LidHold.CM.load_eq in Cox, Coz, Sox, Soz. change O_POSX with 160 in *. change O_POSZ with 168 in *.
   rewrite (dr_ob _ _ _ _ D b o 160 Gm (or_introl eq_refl)), Cox in Sox. rewrite (dr_ob _ _ _ _ D b o 168 Gm (or_intror eq_refl)), Coz in Soz.

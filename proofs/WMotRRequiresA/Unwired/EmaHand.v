@@ -2,7 +2,7 @@
 (* EmaHand.v -- the handlers of the two talking actions, in EmaCalls' terms.  *)
 (*   STAYX       STAY without actionState                                    *)
 (*   wait_stay   act_waiting_for_dialog: STAYX, actionState kept             *)
-(*   read_stay   act_reading_npc_dialog: STAYX, s < 8 goes to s + 1, 8 stays *)
+(*   read_stay   act_reading_npc_dialog: STAYX, s <= 22: to s + 1, 8 stays   *)
 (* (sObjectCutscene is kept by both: neither handler writes the camera.)     *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
@@ -78,7 +78,7 @@ Qed.
 Theorem wait_stay : forall m t m' vr c, Plt bm (Mem.nextblock m) -> fworld lp bm m -> read_cells bm m c -> budget_ok c ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 4874)) -> fresh bm m ->
   eval_funcall function_entry2 ge m (Internal mario_actions_cutscene.f_act_waiting_for_dialog) [Vptr bm Ptrofs.zero] t m' vr ->
-  STAYX ge bm m m' /\ forall s, Mem.load Mint16unsigned m bm 24 = Some (Vint (Int.repr s)) -> 0 <= s <= 8 ->
+  STAYX ge bm m m' /\ forall s, Mem.load Mint16unsigned m bm 24 = Some (Vint (Int.repr s)) -> 0 <= s <= 22 ->
     Mem.load Mint16unsigned m' bm 24 = Some (Vint (Int.repr s)).
 Proof.
   intros m t m' vr c V FW RC Hb Ha Hf EV.
@@ -87,7 +87,7 @@ Proof.
 Qed.
 Theorem read_stay : forall m t m' vr c s, Plt bm (Mem.nextblock m) -> fworld lp bm m -> read_cells bm m c -> budget_ok c ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 536875782)) -> fresh bm m ->
-  Mem.load Mint16unsigned m bm 24 = Some (Vint (Int.repr s)) -> 0 <= s <= 8 ->
+  Mem.load Mint16unsigned m bm 24 = Some (Vint (Int.repr s)) -> 0 <= s <= 22 ->
   eval_funcall function_entry2 ge m (Internal mario_actions_cutscene.f_act_reading_npc_dialog) [Vptr bm Ptrofs.zero] t m' vr ->
   STAYX ge bm m m' /\ Mem.load Mint16unsigned m' bm 24 = Some (Vint (Int.repr (if s =? 8 then 8 else s + 1))).
 Proof.

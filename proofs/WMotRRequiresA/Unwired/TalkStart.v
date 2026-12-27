@@ -106,7 +106,7 @@ Hypothesis CN : contact_near ge m v.
 (* the frame's end when buddy k0 was touched: he was only pushed, or he talks *)
 Inductive run_start (pool : block) (mo : ptrofs) (k0 : Z) : Prop :=
   | rs_push : (forall pool' mo' k, a_bud ge m pool' mo' k -> same m m' Mint32 pool' (k * OW.OSZ + O_INTST)) ->
-      run_quiet v a st sx sz ox oz tm -> run_start pool mo k0
+      run_quiet ge m' v a st sx sz ox oz tm -> run_start pool mo k0
   | rs_talk : a = A_WAIT -> near sx sz = true -> ox = v_ox v -> oz = v_oz v -> tm = v_time v ->
       isin (v_act v) STOPA = false ->      (* only an idle or walking Mario can talk *)
       Mem.load Mint32 m' pool (k0 * OW.OSZ + O_INTST) = Some (Vint TALKED) ->
@@ -158,7 +158,7 @@ Proof using All.
   match goal with K : forallb _ (v_buds v) = true |- _ => rewrite forallb_forall in K; specialize (K b Ib) as Pb end.
   apply andb_prop in Pb as (Pb & _). apply andb_prop in Pb as (Pb & _). unfold placed in Pb.
   apply andb_prop in Pb as (Pb & P4). apply andb_prop in Pb as (Pb & _). apply andb_prop in Pb as (P1 & P2).
-  destruct M as (v0 & p0 & l0 & b0 & R0 & _ & _ & _ & _ & WO & _ & (bg & bo & oo & r & h & Sg' & Lg' & Lr & Br & _)).
+  destruct M as (v0 & p0 & l0 & b0 & R0 & _ & _ & _ & _ & WO & _ & (bg & bo & oo & r & h & Sg' & Lg' & Lr & Br & _) & _).
   rewrite R in R0. injection R0 as <-. rewrite Sg in Sg'. injection Sg' as <-. rewrite Lg in Lg'. injection Lg' as <- <-.
   assert (UK : u (Ptrofs.repr (km * 608)) = km * 608) by (apply Ptrofs.unsigned_repr; change Ptrofs.max_unsigned with 4294967295; unfold OW.NSLOT in Rm; lia).
   rewrite UK in Lr. unfold rd_bud in Eb. cbv zeta in Eb.

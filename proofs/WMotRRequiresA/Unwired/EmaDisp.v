@@ -196,7 +196,7 @@ Hypothesis Hsqf : ExtInert.sqrtf_float.
 (* READ's actionState s goes to s + 1, 8 stays *)
 Theorem disp_talk : forall a m t m' vr c s, a = 4874 \/ a = 536875782 -> Plt bm (Mem.nextblock m) -> fworld lp bm m ->
   read_cells bm m c -> budget_ok c -> Mem.load Mint32 m bm 12 = Some (Vint (Int.repr a)) -> fresh bm m ->
-  (a = 536875782 -> Mem.load Mint16unsigned m bm 24 = Some (Vint (Int.repr s)) /\ 0 <= s <= 8) ->
+  (a = 536875782 -> Mem.load Mint16unsigned m bm 24 = Some (Vint (Int.repr s)) /\ 0 <= s <= 22) ->
   eval_funcall function_entry2 G m (Internal CUT.f_mario_execute_cutscene_action) [Vptr bm Ptrofs.zero] t m' vr ->
   vr = Vint Int.zero /\ STAYX G bm m m' /\ (a = 536875782 -> Mem.load Mint16unsigned m' bm 24 = Some (Vint (Int.repr (if s =? 8 then 8 else s + 1)))).
 Proof using All.

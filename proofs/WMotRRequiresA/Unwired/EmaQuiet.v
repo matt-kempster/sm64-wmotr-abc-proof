@@ -8,8 +8,8 @@
 (*                script (BehaviorScripts.closure_itypes_value lists no      *)
 (*                other giver of that type)                                  *)
 (*     on_dlg     he is ALREADY in WAIT or READ, and nobody `talk`s (READ    *)
-(*                past actionState 8, or away from the buddy): MF does not   *)
-(*                say that he does not come back into `talk`                 *)
+(*                past actionState 8): he does not come back into `talk`.    *)
+(*                PROVED: EmaDlg.dlg_closed                                  *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -74,7 +74,6 @@ Qed.
 (* only of a slot he collided with: ObjWorld.pin_ok speaks of live slots, so it could never give it of a freed one *)
 Definition text_bud : Prop := forall pool mo k, mslot ge m pool mo -> 0 <= k < OW.NSLOT -> MarioFoot.in_coll m pool mo k ->
   Mem.load Mint32 m pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint (Int.repr INTERACT_TEXT)) -> OW.runs ge pool m k BUDS = true.
-Definition is_dlg (x : Z) : Prop := x = A_WAIT \/ x = A_READ.
 
 Theorem quiet_start : bud_free ge m -> text_bud -> is_dlg a -> v_act v = a.
 Proof using Hbm R U Rk G Mo F W S.
@@ -93,15 +92,17 @@ Proof using Hbm R U Rk G Mo F W S.
     unfold MarioFoot.apart_mo in Ap. unfold OW.OSZ. lia.
 Qed.
 
-(* a dialog under way that is not `talk` does not come back into it *)
-Definition on_dlg : Prop := is_dlg (v_act v) -> a = v_act v -> talk (next v a st sx sz ox oz tm) = false.
-Theorem quiet_run : bud_free ge m -> text_bud -> on_dlg -> run_quiet v a st sx sz ox oz tm.
+(* a dialog under way that is not `talk` does not come back into it, and keeps HoldMore's dlg_ok *)
+Definition on_dlg : Prop := is_dlg (v_act v) -> a = v_act v ->
+  talk (next v a st sx sz ox oz tm) = false /\ dlg_ok ge m' (next v a st sx sz ox oz tm).
+Theorem quiet_run : bud_free ge m -> text_bud -> on_dlg -> run_quiet ge m' v a st sx sz ox oz tm.
 Proof using All.
-  intros B TB O. split; [ exact quiet_time | ].
+  intros B TB O. split; [ exact quiet_time | | ]; cycle 1.
+  { intros D. pose proof (quiet_start B TB D) as E. exact (proj2 (O ltac:(rewrite E; exact D) (eq_sym E)) D). }
   destruct (talk (next v a st sx sz ox oz tm)) eqn:T; [ exfalso | reflexivity ].
   assert (D : is_dlg a).
   { unfold talk, next, mput in T. cbn [v_act] in T. apply andb_prop in T as (T & _). apply andb_prop in T as (T & _).
     apply orb_prop in T as [T | T]; [ left | right; apply andb_prop in T as (T & _) ]; apply Z.eqb_eq in T; exact T. }
-  pose proof (quiet_start B TB D) as E. specialize (O ltac:(rewrite E; exact D) (eq_sym E)). congruence.
+  pose proof (quiet_start B TB D) as E. specialize (O ltac:(rewrite E; exact D) (eq_sym E)). destruct O. congruence.
 Qed.
 End QUIET.

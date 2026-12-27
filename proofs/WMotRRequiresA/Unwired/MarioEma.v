@@ -85,22 +85,24 @@ Qed.
 
 (* a view after that differs from `next` in sObjectCutscene alone *)
 Lemma more_after : forall ob, HK ge m m' -> rd_view ge m' = Some (mput (with_obj ob v) a st sx sz ox oz tm (v_buds v)) ->
-  his_y ge m' next -> (v_unl v = true -> v_lids v <> [] -> entry next = true -> entry v = true) -> more ge m'.
+  his_y ge m' next -> dlg_ok ge m' next -> (v_unl v = true -> v_lids v <> [] -> entry next = true -> entry v = true) -> more ge m'.
 Proof using All.
-  intros ob K R' Y E.
-  exact (hk_more ge m m' K A v _ M R R' eq_refl eq_refl Y hgt_after E).
+  intros ob K R' Y D E.
+  exact (hk_more ge m m' K A v _ M R R' eq_refl eq_refl Y D hgt_after E).
 Qed.
 
 (* ---- (c) ---- *)
 Record run_quiet : Prop := {
   rq_time : Z.testbit tm T_REQ = true -> isin a STOPA = true \/ isin (v_cut v) STOPC = true;
-  rq_talk : talk next = false }.
+  rq_talk : talk next = false;
+  rq_dlg : dlg_ok ge m' next }.
 Theorem ema_quietK : HK ge m m' -> talk v = false -> no_unl v -> run_quiet -> hold ge m' /\ more ge m'.
 Proof using All.
-  intros K T N [Q1 Q2].
+  intros K T N [Q1 Q2 Q3].
   destruct (quiet_hold ge m m' K A v a st sx sz ox oz tm H R S T N Q1) as (H' & ob & _ & R').
   split; [ exact H' | ]. apply (more_after ob K R').
   - unfold his_y. rewrite Q2. intros [X | (X & Y & _)]; [ discriminate X | destruct (Y (N X)) ].
+  - exact Q3.
   - intros X Y. destruct (Y (N X)).
 Qed.
 
@@ -115,14 +117,15 @@ Record run_entry : Prop := {
   re_ox : ox = v_ox v;
   re_oz : oz = v_oz v;
   re_act : a = 6450 -> v_act v = 6450;
+  re_dlg : ~ is_dlg a;
   re_y : his_y ge m' next }.
 Theorem ema_entry : talk v = false -> v_unl v = true -> bud_free ge m -> run_entry -> hold ge m' /\ more ge m'.
 Proof using All.
-  intros T N B [Q1 Q2 Q3 Q4 Q5 Q6 Q7]. pose proof (free_hk ge bm m m' km F U Rk G Mo B) as K.
+  intros T N B [Q1 Q2 Q3 Q4 Q5 Q6 Q6d Q7]. pose proof (free_hk ge bm m m' km F U Rk G Mo B) as K.
   assert (X : btw (-2000) 2000 ox = true) by (rewrite Q4; unfold box in Q2; apply andb_prop in Q2 as (_ & Q2); exact Q2).
   pose proof S as S0. rewrite Q3 in S0.
   destruct (box_hold ge m m' K A v a st sx sz ox oz H R S0 T N Q1 Q2 X) as (H' & ob & _ & R').
-  split; [ exact H' | ]. rewrite <- Q3 in R'. apply (more_after ob K R' Q7).
+  split; [ exact H' | ]. rewrite <- Q3 in R'. apply (more_after ob K R' Q7 (fun D => False_ind _ (Q6d D))).
   intros _ _ E. unfold entry in E |- *. cbn [next mput v_act v_ox v_oz] in E. rewrite <- Q4, <- Q5.
   apply andb_prop in E as (E & E3). apply andb_prop in E as (E1 & E2). apply Z.eqb_eq in E1. rewrite (Q6 E1), E2, E3. reflexivity.
 Qed.
@@ -144,7 +147,14 @@ Proof using All.
   pose proof S as S0. rewrite Q1, Q5 in S0.
   destruct (talk_hold ge m m' K A v st sx sz ox oz Q6 H R S0 T Q3 Q4 Q2) as (H' & R').
   split; [ exact H' | ]. rewrite <- Q1, <- Q5 in R'.
-  apply (hk_more ge m m' K A v next M R R' eq_refl eq_refl Q8 hgt_after).
+  assert (T' : talk next = true).
+  { unfold talk in T |- *. cbn [next mput v_act v_st v_sx v_sz v_ox v_oz]. rewrite Q1, Q3, Q4, !andb_true_r. apply andb_prop in T as (T & _). apply andb_prop in T as (T & _).
+    apply orb_true_iff in T as [T | T]; [ rewrite T; reflexivity | ]. apply andb_prop in T as (T & T8). rewrite T. rewrite (Q2 (proj1 (Z.eqb_eq _ _) T)).
+    apply orb_true_iff. right. cbn [andb]. apply Z.leb_le in T8. apply Z.leb_le. destruct (Z.eqb_spec (v_st v) 8); lia. }
+  assert (DO : dlg_ok ge m' next).
+  { intros _. split; [ exact Q3 | split; [ | exact (Q8 (or_introl T')) ] ]. intros Er. unfold talk in T'. apply andb_prop in T' as (T' & _). apply andb_prop in T' as (T' & _).
+    rewrite Er in T'. cbn [orb] in T'. change (A_READ =? A_WAIT) with false in T'. rewrite Z.eqb_refl in T'. cbn [orb andb] in T'. apply Z.leb_le in T'. lia. }
+  apply (hk_more ge m m' K A v next M R R' eq_refl eq_refl Q8 DO hgt_after).
   intros _ _ E. exfalso. unfold entry in E. cbn [next mput v_act] in E. rewrite Q1 in E.
   apply andb_prop in E as (E & _). apply andb_prop in E as (E & _). apply Z.eqb_eq in E.
   unfold talk in T. rewrite E in T. discriminate T.
@@ -155,7 +165,7 @@ Theorem ema_hold :
   (* case (d) *)
   forall (Htalk_start : talk v = false -> bud_free ge m \/ (hold ge m' /\ more ge m')),
   (talk v = false -> no_unl v -> bud_free ge m -> run_quiet) ->
-  (talk v = false -> v_unl v = true -> v_lids v <> [] -> run_entry) ->
+  (talk v = false -> v_unl v = true -> v_lids v <> [] -> bud_free ge m -> run_entry) ->
   (talk v = true -> run_talk) ->
   hold ge m' /\ more ge m'.
 Proof using All.
@@ -164,7 +174,7 @@ Proof using All.
   destruct (v_unl v) eqn:N.
   - destruct (v_lids v) as [ | l ls] eqn:L.
     + assert (NU : no_unl v) by (intros _; exact L). exact (ema_quiet T NU B (Q eq_refl NU B)).
-    + apply (ema_entry T N B). apply (E eq_refl eq_refl). discriminate.
+    + apply (ema_entry T N B). apply (E eq_refl eq_refl); [ discriminate | exact B ].
   - assert (NU : no_unl v) by (intros X; congruence). exact (ema_quiet T NU B (Q eq_refl NU B)).
 Qed.
 End EMA.
