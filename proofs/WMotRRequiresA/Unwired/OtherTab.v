@@ -62,7 +62,7 @@ Definition onames : list (string * nat * list ak) := [
   ("bhv_object_water_wave_init", 43, []); ("bhv_object_water_wave_loop", 43, []); ("cur_obj_update_floor_height", 21, []); ("bhv_init_room", 21, []); 
   ("is_item_in_array", 21, [any; any]); ("bhv_yellow_coin_loop", 9, []); ("bhv_coin_sparkles_init", 9, []); ("segmented_to_virtual", 14, [any]); 
   ("spawn_mist_from_global", 9, []); ("obj_scale_random", 21, [fr1; any; any]); ("find_water_level", 12, [any; any]); ("find_floor", 12, [any; any; any; AK KNp]); ("find_floor_from_list", 12, [any; any; any; any; AK KNp]);
-  ("apply_drag_to_value", 21, [AK KCel; any]); ("cur_obj_apply_drag_xz", 21, [any]); ("bhv_white_puff_exploding_loop", 9, []); ("obj_set_hitbox", 21, [fr1; any]); ("absf", 9, [any]); ("bit_shift_left", 21, [any])]%string%nat.
+  ("apply_drag_to_value", 21, [AK KCel; any]); ("cur_obj_apply_drag_xz", 21, [any]); ("bhv_white_puff_exploding_loop", 9, []); ("obj_set_hitbox", 21, [fr1; any]); ("absf", 21, [any]); ("bit_shift_left", 21, [any])]%string%nat.
 Definition otab : list (ident * nat * list ak) := Eval vm_compute in
   map (fun c : string * nat * list ak => let '(s, i, ks) := c in (ident_of_string s, i, ks)) onames ++ ltab.
 Lemma otab_ok : forallb (w_ent_ok [] (tof otab)) otab = true.
