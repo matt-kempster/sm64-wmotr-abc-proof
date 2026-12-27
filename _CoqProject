@@ -598,6 +598,7 @@ proofs/WMotRRequiresA/Unwired/MpiStay.v
 proofs/WMotRRequiresA/Unwired/EmaBits.v
 proofs/WMotRRequiresA/Unwired/EmaHand.v
 proofs/WMotRRequiresA/Unwired/EmaDisp.v
+proofs/WMotRRequiresA/Unwired/EmaChain.v
 proofs/WMotRRequiresA/Unwired/LidStep.v
 proofs/WMotRRequiresA/Unwired/LidMove.v
 proofs/WMotRRequiresA/Unwired/LidReal.v

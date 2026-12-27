@@ -232,7 +232,7 @@ Qed.
 
 (* ---- STAY from the region ---- *)
 Lemma rr_stay : forall m m' oo, (forall id b, Genv.find_symbol ge id = Some b -> Mem.valid_block m b) ->
-  Mem.load Mint32 m bm 136 = Some (Vptr pb oo) -> RR m m' -> STAY ge bm m m'.
+  Mem.load Mint32 m bm 136 = Some (Vptr pb oo) -> RR m m' -> STAY ge bm m m' /\ Mem.load Mint32 m' bm FFW_FLOOR = Mem.load Mint32 m bm FFW_FLOOR.
 Proof.
   intros m m' oo Vb Lo (F & La).
   assert (NG : forall id b, existsb (Pos.eqb id) mgl = false -> Genv.find_symbol ge id = Some b -> ~ LsContract.gblk ge mgl b).
@@ -248,7 +248,7 @@ Proof.
   assert (BM : forall ch z, forallb (fun p => (z + size_chunk ch <=? fst p) || (fst p + snd p <=? z)) c2 = true -> Mem.load ch m' bm z = Mem.load ch m bm z).
   { intros ch z O. apply (SX.fr_load _ _ _ _ _ _ F (Vb _ _ Hbm)). intros i Hi [(_ & d & s0 & I & R) | K]; [ | exact (NG _ _ EB Hbm K) ].
     rewrite forallb_forall in O. specialize (O _ I). cbn [fst snd] in O. apply orb_true_iff in O as [O | O]; apply Z.leb_le in O; lia. }
-  split.
+  split; [ | apply BM; reflexivity ]. split.
   - intros z ch I. unfold bm_cells in I. cbn [In] in I.
     destruct I as [I | [I | [I | [I | [I | [I | [I | []]]]]]]]; injection I as <- <-; first [ exact La | apply BM; reflexivity ].
   - intros id b ch z I S. apply (GL id b); [ | exact S ]. unfold stay_ids in I. destruct I as [<- | [<- | []]]; vm_compute; reflexivity.
@@ -265,7 +265,8 @@ Theorem mpi_stay : forall lp (H12 : linked12 lp) bm (MWF : mem -> Prop),
   int_leaves lp bm MWF ->
   forall v m t m' vr c, mem_ok_lp bm MWF m -> fworld lp bm m -> gms_val lp v m -> mpi_in bm m -> FR bm m -> read_cells bm m c ->
   Int.eq (Int.and (c_action c) (Int.repr 4096)) Int.zero = false ->
-  eval_funcall function_entry2 (lp_ge lp) m (Internal INT.f_mario_process_interactions) [v] t m' vr -> STAY (lp_ge lp) bm m m'.
+  eval_funcall function_entry2 (lp_ge lp) m (Internal INT.f_mario_process_interactions) [v] t m' vr ->
+  STAY (lp_ge lp) bm m m' /\ Mem.load Mint32 m' bm FFW_FLOOR = Mem.load Mint32 m bm FFW_FLOOR.
 Proof.
   intros lp H12 bm MWF Hbm Hgms Hwin (Lg & _) v m t m' vr c Hok FW Hgv HIn HF Hc Ha H.
   pose proof (Hgms m v Hok Hgv) as Hmarg.
