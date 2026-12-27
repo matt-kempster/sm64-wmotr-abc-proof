@@ -12,6 +12,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Proofs Require SymbolicLinking.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LoadSm.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
 From SM64.Proofs.WMotRRequiresA Require FpuFloor FpuValue WMotRLevel.
@@ -168,7 +169,9 @@ Proof.
            { pose proof (lay no so LY) as Hl. rewrite Ptrofs.add_unsigned, !Ptrofs.unsigned_repr; try reflexivity; change Ptrofs.max_unsigned with 4294967295;
                rewrite ?Ptrofs.unsigned_repr; try (change Ptrofs.max_unsigned with 4294967295); lia. }
            rewrite Ea, Lo in E. apply Nk. symmetry. apply (slot_v_inj pool k0 k Hk0 Hk). unfold slot_v in *. congruence.
-      * refine (SurfMore.grew_sm G PB no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp Gl lo ltac:(lia) (Sl pool oo) m m1 n n' a a' _ c _ (conj _ _) (conj _ _) Ls Gr); [ | lia .. ].
+      * refine (SurfMore.grew_sm G PB no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp Gl lo ltac:(lia) (Sl pool oo) m m1 n n' a a' _ c _ (conj _ _) (conj _ _) Ls Gr _); [ | lia .. | ].
+        2: { exact (LoadSm.box_wr G (Hcs lp H12) (LU.sq_real lp H12 Hsq) (LU.sqv_real lp H12 Hsv) PB no so LY bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Hco Gl lo Hlo
+               (LU.fns_real lp H12) (LU.fns2_real lp H12) pool oo Hp bHoo BB SBB x y z I9 m t m1 vr n n' a a' _ c W0 (proj1 (proj2 Wc)) W2 W3 ltac:(lia) ltac:(lia) ltac:(lia) EN Ls Gr H). }
         intros b i Q. apply (rg_ap (fun _ => True) b i). split; [ | exact I ]. destruct Q as [[(Q & _) | (Q & _)] | [(Q & _) | (Q & _)]]; exact Q.
 Qed.
 

@@ -571,6 +571,7 @@ proofs/WMotRRequiresA/Unwired/SurfPut.v
 proofs/WMotRRequiresA/Unwired/SurfAdds.v
 proofs/WMotRRequiresA/Unwired/SurfRel.v
 proofs/WMotRRequiresA/Unwired/LoadAdds.v
+proofs/WMotRRequiresA/Unwired/LoadSm.v
 proofs/WMotRRequiresA/Unwired/SepWalk.v
 proofs/WMotRRequiresA/Unwired/HoldMore.v
 proofs/WMotRRequiresA/Unwired/HoldKeep.v
