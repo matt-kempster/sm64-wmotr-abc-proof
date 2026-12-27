@@ -58,7 +58,7 @@ Proof.
   intros ge bm m m' x z K (Gr & C). split; [ exact Gr | ]. intros y r Fy Fr Hr c hd s Ec H O.
   assert (H0 : wall_hd ge m c hd).
   { destruct H as (id & bp & I & S & L). exists id, bp. split; [ exact I | split; [ exact S | ] ].
-    pose proof (MF.mf_gl _ _ _ _ K id bp Mint32 c (in_or_app _ _ _ (or_intror I)) S) as E. unfold MF.same in E. congruence. }
+    pose proof (MF.mf_gl _ _ _ _ K id bp Mint32 c (in_or_app _ _ _ (or_intror (in_or_app _ _ _ (or_introl I)))) S) as E. unfold MF.same in E. congruence. }
   assert (Ph : part_head ge m hd).
   { pose proof (cell_rg _ _ _ Gr Ec) as R. destruct H0 as (id & bp & I & S & L). exists id, bp, (Ptrofs.repr c). split; [ exact I | split; [ exact S | ] ].
     cbn [Mem.loadv]. rewrite Ptrofs.unsigned_repr by exact R. exact L. }
