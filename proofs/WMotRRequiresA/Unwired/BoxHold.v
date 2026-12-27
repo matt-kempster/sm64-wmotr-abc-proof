@@ -456,7 +456,7 @@ Hypothesis Bxyz : In (x, y, z) box_xyz.
 Theorem box_core : forall l t m' vr, rd_lid m0 pool k0 = Some l -> l_a l = a0 -> l_t l = t0 -> (l_off l = 32 -> MS m0) ->
   LP.placed m0 pool oo (LP.boxW x z) -> (l_a l = 2 -> l_t l <> 0 -> scales pool oo m0 2) -> LP.boxs m0 pool oo y l ->
   eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr ->
-  HK m0 m' /\ SD m0 m' /\ same_scr pool k0 m0 m' /\ LP.box_at_home m' pool k0 /\ (lbit pool k0 m' \/ forall obj, SurfMore.SM G obj m0 m').
+  HK m0 m' /\ SD m0 m' /\ same_scr pool k0 m0 m' /\ LP.box_at_home m' pool k0 /\ (lbit pool k0 m' \/ forall obj, SurfMore.SM G obj m0 m') /\ GLx m'.
 Proof.
   intros l t m' vr Rl Ea Et M0 PL SC [B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 B11 B12] Ev.
   destruct (box_st l Vk0 Rn0 Rl ltac:(tauto)) as (st & Hst & Es & HV & Hi).
@@ -494,7 +494,7 @@ Proof.
   destruct (Cm (ex_intro _ g3 (conj D4 Z4))) as (g6 & G6 & Z6).
   pose proof (Ple_trans _ _ _ P1 (proj1 R6)) as P6.
   pose proof (hk_t _ _ _ _ _ _ _ _ _ _ _ P2 (tl_hk m3 m6 R6 P2)) as H6. pose proof (new_hk bF m6 m' NF RF P6 H6) as H7.
-  destruct (Gxx _ m3 m6 qu_tl P1 R6 P5) as (X6 & S6). destruct (Gxx _ m6 m' (qu_new bF NF) P6 RF X6) as (_ & S7).
+  destruct (Gxx _ m3 m6 qu_tl P1 R6 P5) as (X6 & S6). destruct (Gxx _ m6 m' (qu_new bF NF) P6 RF X6) as (X7 & S7).
   assert (Kf : forall ch q v, Mem.load ch m6 pool q = Some v -> Mem.load ch m' pool q = Some v).
   { intros ch q v L. apply (fr_keep _ _ _ _ _ _ _ RF L). intros i _ E. subst bF. exact (NF (gv _ _ Hp)). }
   destruct HV' as ((b & Sb & Lc) & _). rewrite E8 in Lc. rewrite Es' in Sb. change (4 * Z.of_nat 8) with 32 in Lc.
@@ -517,7 +517,7 @@ Proof.
     destruct C' as [C1 C2 C3 C4 C5 C6 C7 C8]. exists x, y, z. eexists. split; [ exact Bxyz | split; [ exact Rl' | split; [ exact C1 | split; [ exact C2 | ] ] ] ].
     constructor; cbn [l_a l_p l_t l_off]; [ reflexivity | exact Ba2 | exact (proj1 Bt2) | left; reflexivity | exact C3 | exact C4 | exact C5 | intros _; exact (C6 I) | exact C7 | exact C8 | exists g6; split; [ rewrite <- CM.load_eq; exact G6 | exact Z6 ] | ].
     destruct BL as [BL | (E & BL)]; [ left; exact BL | right; split; [ exact (eq_trans Ea2 E) | exact BL ] ].
-  - destruct BL as [BL | (E & _)]; [ left; exact BL | right; exact (proj2 (SQf E)) ].
+  - split; [ destruct BL as [BL | (E & _)]; [ left; exact BL | right; exact (proj2 (SQf E)) ] | exact X7 ].
 Qed.
 End BOX.
 
@@ -565,7 +565,7 @@ Qed.
    none: action 4 loads nothing) *)
 Theorem box_hold : forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> LP.holdp G m0 ->
   LP.holdp G m' /\ Hk lp pool la PB no so rs k0 m0 m' /\ SDk lp pool k0 m0 m' /\ (forall v, rd_view G m0 = Some v -> rd_view G m' = Some v)
-    /\ (lbit pool k0 m' \/ forall obj, SurfMore.SM G obj m0 m').
+    /\ (lbit pool k0 m' \/ forall obj, SurfMore.SM G obj m0 m') /\ GLx m'.
 Proof.
   intros t m' vr Ev HH. pose proof HH as (_ & (p2 & la2 & lk & bk & Sp2 & Sl2 & RL & RB & HL & HB)).
   rewrite Hp in Sp2. injection Sp2 as <-. rewrite Hl in Sl2. injection Sl2 as <-.

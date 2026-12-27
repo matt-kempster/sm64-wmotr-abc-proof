@@ -3,7 +3,7 @@
 (*   PW        the walk's invariant: core, the stage facts, gMarioPlatform,  *)
 (*             S1, and outside a time stop the surface lists (LLS)           *)
 (*   CL l      TerWalk's cursor fact: a lid still to run is live, a lid in   *)
-(*             D0 is still to run, and outside a time stop no surface names  *)
+(*             D0 or behind the shot's clock is still to run, and outside a time stop no surface names  *)
 (*             a slot still to run                                           *)
 (*   gco_keep, flg_keep  the loop's own two stores keep both                 *)
 (*   coin_unnamed        no surface names a coin formation                   *)
@@ -57,7 +57,7 @@ Definition vok (m : mem) (v : view) : bool := platv v (gplat G m) && weq v && ge
 Definition PW (m : mem) : Prop := core m /\ VW lp m (vok m) /\ PL m /\ S1 m /\ (OW.tsa G m = false -> LLS m).
 Definition CL (l : list Z) (m : mem) : Prop := exists v, rd_view G m = Some v
   /\ (forall x, In x (v_lids v) -> In (l_k x) l -> live x = true)
-  /\ (v_unl v = true -> forall x, In x (v_lids v) -> d0 v x = true -> In (l_k x) l)
+  /\ (v_unl v = true -> forall x, In x (v_lids v) -> late v x = true -> In (l_k x) l)
   /\ (OW.tsa G m = false -> forall k, In k l -> 0 <= k < OW.NSLOT -> ~ named m (OW.slot_v pool k)).
 
 (* ---- 2. a step off the view and off the surface pools ---- *)
@@ -86,7 +86,7 @@ Proof.
   - intros (C & (v & V & W) & P & Hs & Ls). pose proof (Vw v V) as V'.
     pose proof C as ((( _ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
     split; [ | split; [ | split; [ | split ] ] ].
-    + exact (hs_core lp pool la Hp Hl m m' v v S F C V V' Hv eq_refl (fun a b => conj a b)).
+    + exact (hs_core lp pool la Hp Hl m m' v v S F C V V' Hv eq_refl (fun a b => conj a b) (sv_sav lp pool m m' S)).
     + exists v. split; [ exact V' | ]. unfold vok in *. rewrite Gp. exact W.
     + exact (hs_PL lp pool la Hl m m' S Gp P).
     + exact (hs_S1 lp pool la Hl m m' v v S F V V' eq_refl Hs).

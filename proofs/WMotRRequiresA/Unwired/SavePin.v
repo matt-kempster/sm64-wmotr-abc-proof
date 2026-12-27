@@ -3,11 +3,19 @@
 (*   LidView.sav_ok asks it, for the read of the cannon's bit in the save    *)
 (*   file; FfWorld.lvl_w pins the course number only.  Any of the four       *)
 (*   files, not a fixed one.  True at the real start: LidStart.              *)
+(*   pins: moreover update_camera's init_camera, which zeroes a cutscene and *)
+(*   leaves its clock and shot, runs only with no cutscene on (cam_ini):     *)
+(*   CAM_MOVE_INIT_CAMERA (0x0800) is set by reset_camera at the entry only, *)
+(*   where Camera.cutscene is 0, and the first update_camera clears it.      *)
+(*   cut_no (2026-12-27): neither Camera.cutscene nor sObjectCutscene is    *)
+(*   CUTSCENE_CAP_SWITCH_PRESS (161): only the cap switch asks for it        *)
+(*   (behaviors/capswitch.inc.c), and WMotR has none.  Its shot is the only  *)
+(*   way from the camera to save_file_do_save (CamStep.r_unl).               *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia Bool.
 From compcert Require Import Coqlib Integers Values AST Memory Globalenvs Clight.
-From SM64.Generated Require save_file.
+From SM64.Generated Require save_file camera.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold.
 Local Open Scope Z_scope.
 
@@ -30,4 +38,53 @@ Lemma sav_pin_ld : forall (ge : genv) m m', (forall b, Genv.find_symbol ge save_
 Proof.
   intros ge m m' K. apply sav_pin_gl. intros x L. unfold gl in *. destruct (Genv.find_symbol ge save_file._gCurrSaveFileNum) as [b|]; [ | discriminate L ].
   rewrite CM.load_eq in *. rewrite (K b eq_refl). exact L.
+Qed.
+Definition cam_ini (ge : genv) (m : mem) : Prop :=
+  exists f, gl ge m Mint16signed CA._gCameraMovementFlags 0 = Some (Vint f) /\ (Int.testbit f 11 = false \/ rd_cut ge m = Some 0).
+Definition CAPSW : Z := 161.
+Definition rd_obj (ge : genv) (m : mem) : option Z := zu (gl ge m Mint8unsigned CA._sObjectCutscene 0).
+Definition cut_no (ge : genv) (m : mem) : Prop := rd_cut ge m <> Some CAPSW /\ rd_obj ge m <> Some CAPSW.
+Definition cam_pin (ge : genv) (m : mem) : Prop := cam_ini ge m /\ cut_no ge m.
+Definition is_cap (o : option Z) : bool := match o with Some c => c =? CAPSW | None => false end.
+Lemma is_cap_ok : forall o, is_cap o = false -> o <> Some CAPSW.
+Proof. intros o H ->. discriminate H. Qed.
+Definition pins (ge : genv) (m : mem) : Prop := sav_pin ge m /\ cam_pin ge m.
+Definition pins_b (ge : genv) (m : mem) : bool := sav_pin_b ge m && negb (is_cap (rd_cut ge m)) && negb (is_cap (rd_obj ge m)) &&
+  match gl ge m Mint16signed CA._gCameraMovementFlags 0 with
+  | Some (Vint f) => negb (Int.testbit f 11) || match rd_cut ge m with Some c => c =? 0 | None => false end | _ => false end.
+Lemma pins_b_ok : forall ge m, pins_b ge m = true -> pins ge m.
+Proof.
+  intros ge m H. unfold pins_b in H. apply andb_prop in H as (A & B).
+  apply andb_prop in A as (A & N2). apply andb_prop in A as (A & N1). apply negb_true_iff in N1, N2.
+  split; [ exact (sav_pin_b_ok ge m A) | split; [ | exact (conj (is_cap_ok _ N1) (is_cap_ok _ N2)) ] ].
+  destruct (gl _ _ _ _ _) as [[| f | | | | ]|] eqn:E; try discriminate B. exists f. split; [ exact E | ].
+  apply orb_prop in B as [B | B]; [ left; apply negb_true_iff; exact B | right ].
+  destruct (rd_cut ge m) as [c|]; [ | discriminate B ]. apply Z.eqb_eq in B. subst c. reflexivity.
+Qed.
+Lemma pins_gl : forall (ge : genv) m m',
+  (forall id x, id = save_file._gCurrSaveFileNum \/ id = CA._gCameraMovementFlags -> gl ge m Mint16signed id 0 = Some x -> gl ge m' Mint16signed id 0 = Some x) ->
+  rd_cut ge m' = rd_cut ge m -> rd_obj ge m' = rd_obj ge m -> pins ge m -> pins ge m'.
+Proof.
+  intros ge m m' K C O (S & (f & L & F) & N). split; [ apply (sav_pin_gl ge m m'); [ intros x; apply K; left; reflexivity | exact S ] | split; [ | unfold cut_no; rewrite C, O; exact N ] ].
+  exists f. rewrite C. exact (conj (K _ _ (or_intror eq_refl) L) F).
+Qed.
+Lemma view_cut : forall ge m v, rd_view ge m = Some v -> rd_cut ge m = Some (v_cut v).
+Proof.
+  intros ge m v H. unfold rd_view in H.
+  repeat match type of H with
+  | match rd_cut ge m with Some _ => _ | None => None end = _ => fail 1
+  | match ?A with _ => _ end = Some _ => destruct A; try discriminate H end.
+  destruct (rd_cut ge m) as [c|]; [ | discriminate H ].
+  repeat match type of H with match ?A with _ => _ end = Some _ => destruct A; try discriminate H end.
+  injection H as <-. reflexivity.
+Qed.
+Lemma view_obj : forall ge m v, rd_view ge m = Some v -> rd_obj ge m = Some (v_obj v).
+Proof.
+  intros ge m v H. unfold rd_view in H. unfold rd_obj.
+  repeat match type of H with
+  | match zu (gl ge m Mint8unsigned CA._sObjectCutscene 0) with Some _ => _ | None => None end = _ => fail 1
+  | match ?A with _ => _ end = Some _ => destruct A; try discriminate H end.
+  destruct (zu (gl ge m Mint8unsigned CA._sObjectCutscene 0)) as [c|]; [ | discriminate H ].
+  repeat match type of H with match ?A with _ => _ end = Some _ => destruct A; try discriminate H end.
+  injection H as <-. reflexivity.
 Qed.

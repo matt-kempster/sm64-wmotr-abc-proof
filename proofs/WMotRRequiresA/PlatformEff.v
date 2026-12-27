@@ -62,7 +62,7 @@ Variables (bm bD nb : block).
 Inductive sop : mem -> mem -> Prop :=
   | sop_local : forall m ch b z v m', Ple nb b -> Mem.store ch m b z v = Some m' -> sop m m'
   | sop_D : forall m ch z v m', (forall b o, v <> Vptr b o) -> Mem.store ch m bD z v = Some m' -> sop m m'
-  | sop_xz : forall m z v m', (z = 60 \/ z = 68) -> Mem.store Mfloat32 m bm z v = Some m' -> sop m m'
+  | sop_xz : forall m z f m', (z = 60 \/ z = 68) -> Mem.store Mfloat32 m bm z (Vsingle f) = Some m' -> sop m m'
   | sop_y : forall m f m', Mem.load Mfloat32 m bm 64 = Some (Vsingle f) ->
       Mem.store Mfloat32 m bm 64 (Vsingle f) = Some m' -> sop m m'.
 
@@ -124,6 +124,23 @@ Proof.
   - rewrite <- Hl. symmetry. eapply Mem.load_store_other; [ eassumption | left; exact (not_eq_sym Nbm) ].
   - rewrite <- Hl. symmetry. eapply Mem.load_store_other; [ eassumption | left; exact (not_eq_sym Nbm) ].
 Qed.
+
+(* 2026-12-26: x and z stay floats (the values stored are float sums) *)
+Definition isf (m : mem) (z : Z) : Prop := exists f, Mem.load Mfloat32 m bm z = Some (Vsingle f).
+Lemma sop_f : forall m m', sop m m' -> Plt bm nb -> bm <> bD -> forall z, z = 60 \/ z = 68 -> isf m z -> isf m' z.
+Proof.
+  intros m m' H Hb HD z Hz (g & L). unfold isf. inversion H; subst.
+  - exists g. rewrite <- L. eapply Mem.load_store_other; [ eassumption | left ].
+    intro E; subst; match goal with Hp : Ple nb ?x, Hq : Plt ?x nb |- _ =>
+      exact (Plt_strict x (Plt_Ple_trans _ _ _ Hq Hp)) end.
+  - exists g. rewrite <- L. eapply Mem.load_store_other; [ eassumption | left; exact HD ].
+  - match goal with Hz0 : ?z0 = 60 \/ ?z0 = 68, Hs : Mem.store _ _ _ ?z0 _ = Some _ |- _ => destruct (Z.eq_dec z z0) as [-> | N];
+      [ eexists; rewrite (Mem.load_store_same _ _ _ _ _ _ Hs); reflexivity
+      | exists g; rewrite <- L; apply (Mem.load_store_other _ _ _ _ _ _ Hs); right; cbn [size_chunk]; lia ] end.
+  - exists g. rewrite <- L. eapply Mem.load_store_other; [ eassumption | right; cbn [size_chunk]; lia ].
+Qed.
+Lemma sruns_f : forall m m', sruns m m' -> Plt bm nb -> bm <> bD -> forall z, z = 60 \/ z = 68 -> isf m z -> isf m' z.
+Proof. intros m m' H; induction H; intros Hb HD z Hz F; [ exact F | ]. apply IHsruns; try assumption. eapply sop_f; eauto. Qed.
 
 Lemma sruns_pD : forall m m', sruns m m' -> Plt bD nb -> bm <> bD ->
   forall ch z b' o', Mem.load ch m' bD z = Some (Vptr b' o') -> Mem.load ch m bD z = Some (Vptr b' o').
@@ -291,11 +308,12 @@ Definition plat_eff (bm bD : block) (m m' : mem) : Prop :=
   /\ (forall b ofs k p, Mem.perm m' b ofs k p -> Plt b (Mem.nextblock m))
   /\ (forall ch b z, b <> bD -> b <> bm -> Mem.load ch m' b z = Mem.load ch m b z)
   /\ (forall ch z, bmw ch z -> Mem.load ch m' bm z = Mem.load ch m bm z)
-  /\ (forall ch z b' o', Mem.load ch m' bD z = Some (Vptr b' o') -> Mem.load ch m bD z = Some (Vptr b' o')).
+  /\ (forall ch z b' o', Mem.load ch m' bD z = Some (Vptr b' o') -> Mem.load ch m bD z = Some (Vptr b' o'))
+  /\ (forall z, z = 60 \/ z = 68 -> isf bm m z -> isf bm m' z).
 
 Lemma plat_eff_refl : forall bm bD m, plat_eff bm bD m m.
 Proof.
-  intros bm bD m. split; [ apply Ple_refl |]. split; [ auto |]. split; [| split; [| split]; auto ].
+  intros bm bD m. split; [ apply Ple_refl |]. split; [ auto |]. split; [| split; [| split; [| split]]; auto ].
   intros b ofs k p Hp. exact (Mem.perm_valid_block _ _ _ _ _ Hp).
 Qed.
 
@@ -333,7 +351,9 @@ Proof.
       destruct (Mem.load ch m' b z) eqn:E1; [| reflexivity ].
       exfalso. apply Hb. apply Mem.load_valid_access in E1. destruct E1 as (Hr & _).
       apply (NP b z Cur Readable). apply Hr. destruct ch; cbn; lia.
-  - split.
+  - split; [| split ].
+    3: { intros z Hz (f & L). unfold isf. rewrite (FL Mfloat32 bm z Vbm).
+         apply (sruns_f _ _ _ _ _ Hs Vbm Nbm z Hz). exists f. rewrite (AL Mfloat32 bm z Vbm). exact L. }
     + intros ch z Hw. rewrite (FL ch bm z Vbm), (sruns_lm _ _ _ _ _ Hs Vbm Nbm ch z Hw). exact (AL ch bm z Vbm).
     + intros ch z b' o' Hl. rewrite (FL ch bD z VbD) in Hl.
       rewrite <- (AL ch bD z VbD). exact (sruns_pD _ _ _ _ _ Hs VbD Nbm ch z b' o' Hl).

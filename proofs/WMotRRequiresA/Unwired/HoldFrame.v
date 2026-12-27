@@ -63,6 +63,14 @@ Definition platv (v : view) (p : option val) : bool := implb (gate v) (is0 p).
 Definition gent (v : view) : bool := implb (v_unl v && negb (held v) && existsb gone (v_lids v)) (entry v).
 Definition nod0 (v : view) : bool := negb (v_unl v) || forallb (fun l => negb (d0 v l)) (v_lids v).
 Definition alive (v : view) : bool := forallb live (v_lids v).
+(* the shot's clock is behind the lid's: true once a lid has been updated in
+   this frame, false again after the camera.  The camera step needs it
+   (CamStep.no_lead).  lag: this lid still has to run *)
+Definition lag (v : view) (l : lid) : bool :=
+  live l && (v_cut v =? PREP) && match lclk l with Some c => c <=? v_ctm v | None => false end.
+Definition lead (v : view) : bool := negb (v_unl v) || forallb (fun l => negb (lag v l)) (v_lids v).
+Definition late (v : view) (l : lid) : bool := d0 v l || lag v l.
+Definition ready (v : view) : bool := nod0 v && lead v.
 Definition tsoff (v : view) : bool := negb (v_unl v) || (Z.of_nat (length (v_lids v)) =? 0) || bitoff (v_time v) T_ACT.
 
 Definition with_time (v : view) (t : Z) : view :=
@@ -120,6 +128,7 @@ Proof.
   intros v t bs D H. pose proof D as (T1 & T2 & Ib & Lb). unfold holdv in *. repeat (apply andb_prop in H as [H ?]).
   repeat (apply andb_true_intro; split); cbn [v_lids v_time v_buds v_act v_cut drop].
   - exact H.
+  - assumption.
   - rewrite T1. assumption.
   - match goal with K : (Z.of_nat _ <=? 1) = true |- _ => apply Z.leb_le in K end. apply Z.leb_le. lia.
   - apply forallb_forall. intros b I. match goal with K : forallb _ (v_buds v) = true |- _ => exact (proj1 (forallb_forall _ _) K b (Ib b I)) end.
@@ -235,9 +244,11 @@ Definition req (m : mem) : Prop := VW m (fun v => bitoff (v_time v) T_REQ).
    platform move (before Mario); after the non-terrain lists; after the
    unload; after the platform read; the end *)
 Inductive stg : Type := Sb | Sc | St | Sn0 | Sn1 | Su | Sp | Se.
-(* sav_pin: gCurrSaveFileNum is 1..4 (LidView.sav_ok asks it); nobody in the
-   frame writes it *)
-Definition core (m : mem) : Prop := LP.holdp G m /\ stat0 m /\ SavePin.sav_pin G m.
+(* pins: gCurrSaveFileNum is 1..4 (LidView.sav_ok asks it; nobody in the
+   frame writes it), and CAM_MOVE_INIT_CAMERA is clear or no cutscene is on
+   (CamStep.Hcam asks it).  Of the open rows only Hnonterrain asks more by it:
+   Mario's camera calls (set_camera_mode, ..) must not set that bit *)
+Definition core (m : mem) : Prop := LP.holdp G m /\ stat0 m /\ SavePin.pins G m.
 (* the boundary, but for S1 *)
 Definition bdy (m : mem) : Prop := VW m (fun v => alive v && platv v (gplat G m) && weq v) /\ PL m.
 (* the unload from m0: what is left in m *)
@@ -250,15 +261,18 @@ Definition HH (i : stg) (m : mem) : Prop := core m /\
   | Sb => bdy m /\ VW m tsoff /\ (S1 m \/ OW.tsa G m = false)
   (* outside a time stop the lists are the static level's: no surface names a slot *)
   | Sc => bdy m /\ VW m tsoff /\ S1 m /\ (OW.tsa G m = false -> SurfMore.LST G m)
-  | St => VW m (fun v => platv v (gplat G m) && weq v && gent v && nod0 v) /\ PL m /\ S1 m
-  | Sn0 => VW m (fun v => weq v && gent v && nod0 v) /\ S1 m
-  | Sn1 => VW m (fun v => weq v && nod0 v) /\ S1 m
-  | Su => VW m (fun v => alive v && weq v && nod0 v) /\ (S1 m \/ req m)
+  | St => VW m (fun v => platv v (gplat G m) && weq v && gent v && nod0 v && lead v) /\ PL m /\ S1 m
+  | Sn0 => VW m (fun v => weq v && gent v && nod0 v && lead v) /\ S1 m
+  | Sn1 => VW m (fun v => weq v && nod0 v && lead v) /\ S1 m
+  | Su => VW m (fun v => alive v && weq v && nod0 v && lead v) /\ (S1 m \/ req m)
           /\ exists m0, UNL m0 m /\ core m0 /\ S1 m0 /\ (forall k, r9 m0 k -> act0 m0 k -> r9 m k)
              /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s)
-  | Sp => bdy m /\ (S1 m \/ req m)
-  | Se => bdy m /\ VW m tsoff /\ (S1 m \/ OW.tsa G m = false)
+  | Sp => bdy m /\ (S1 m \/ req m) /\ VW m ready
+  | Se => bdy m /\ VW m tsoff /\ (S1 m \/ OW.tsa G m = false) /\ VW m ready
   end.
+(* the frame boundary does not ask ready: the lids' update makes it again *)
+Lemma se_sb : forall m, HH Se m -> HH Sb m.
+Proof. intros m (A & B & C & D & _). exact (conj A (conj B (conj C D))). Qed.
 (* the spine's half: A with gMarioPlatform's fact, An without *)
 Notation A := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_on).
 Notation An := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_off).
@@ -273,13 +287,16 @@ Definition tab (Q : stg -> mem -> Prop) : list (statement * (mem -> Prop)) := ma
 Definition step (i j : stg) (f : ident) : Prop := OP.call_rel G (fun m => AA i m /\ HH i m) (HH j) f.
 Hypothesis Hclear : step Sb Sc OLP._clear_dynamic_surfaces.
 (* ring 11 (coin formations), then ring 9: the lids (LidUpd.upd_hold), the
-   boxes (BoxEntry.box_hold_ow), coin formations.  The walk needs a cursor (header, 3) *)
+   boxes (BoxEntry.box_hold_ow), coin formations.  The walk needs a cursor (header, 3).
+   PROVED: HoldWalk.terrain_hold, given HeightFrame.Hobj_step_terrain (its Hterow) *)
 Hypothesis Hterrain : step Sc St OLP._update_terrain_objects.
 (* gate -> gMarioPlatform = NULL; and it moves only gMarioStates *)
 Hypothesis Hplatform : step St Sn0 OLP._apply_mario_platform_displacement.
 Hypothesis Hcollisions : step Sn0 Sn0 OLP._detect_object_collisions.
 (* rings 10, 0, 5, 4, 2, 6, 8, 12: Mario and the buddy (others do them), and
    the objects that are neither (OtherKeep.hold_same, SpawnHold.spawn_hold) *)
+(* Sn1 asks nod0 and lead: a lid unlocked in this walk (the buddy) must find
+   the prepare-cannon shot not on yet *)
 Hypothesis Hnonterrain : step Sn0 Sn1 OLP._update_non_terrain_objects.
 (* the unload: only what it leaves; H after it is proved below *)
 Hypothesis Hunload : forall bf fd m0 vargs t m vr v,
@@ -287,7 +304,7 @@ Hypothesis Hunload : forall bf fd m0 vargs t m vr v,
   An m0 -> HH Sn1 m0 -> rd_view G m0 = Some v -> eval_funcall function_entry2 G m0 fd vargs t m vr ->
   (exists t1 bs, dok v t1 bs /\ rd_view G m = Some (drop v t1 bs)) /\ LP.places G m /\ ds G m /\ (forall k, off_box G pool m0 k -> off_box G pool m k)
   /\ (forall k, r9 m0 k -> act0 m0 k -> r9 m k /\ act0 m k)
-  /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s) /\ stat0 m /\ SavePin.sav_pin G m.
+  /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s) /\ stat0 m /\ SavePin.pins G m.
 (* update_mario_platform writes gMarioPlatform only: NULL or the object of a
    surface; beside the buddy it is NULL (LidPlat: ds) *)
 Hypothesis Hmplat : forall bf fd m vargs t m' vr v,
@@ -311,7 +328,7 @@ Hypothesis Hstores : forall b n, fblk b -> In n small ->
 Hypothesis Htsend : forall b le m t le' m' out v, fblk b -> A m -> HH Sp m -> rd_view G m = Some v ->
   exec_stmt function_entry2 G (OP.uo_env b) le m (nth 24 cps Sskip) t le' m' out ->
   rd_view G m' = Some (with_time v (t_end (v_time v))) /\ OW.tsa G m' = Z.testbit (t_end (v_time v)) T_ACT /\ gplat G m' = gplat G m
-  /\ LP.places G m' /\ ds G m' /\ (forall k, off_box G pool m k -> off_box G pool m' k) /\ (stat0 m' /\ SavePin.sav_pin G m')
+  /\ LP.places G m' /\ ds G m' /\ (forall k, off_box G pool m k -> off_box G pool m' k) /\ (stat0 m' /\ SavePin.pins G m')
   /\ (forall k, r9 m k -> r9 m' k) /\ (forall k, act0 m k -> act0 m' k)
   /\ (forall s, on_part G m' s -> on_part G m s /\ sobj m' s = sobj m s).
 (* a private frame block's alloc, stores and free do not show *)
@@ -334,6 +351,11 @@ Proof.
   apply existsb_exists in H2 as (l & I & X). apply existsb_exists. exists l. apply filter_In in I as [I _]. split; [ exact I | ].
   unfold d0, box, bitoff in *. cbn [v_time v_ox drop] in X. rewrite T1, T2 in X. exact X.
 Qed.
+Lemma lead_drop : forall v t bs, lead v = true -> lead (drop v t bs) = true.
+Proof.
+  intros v t bs H. unfold lead in *. change (v_unl (drop v t bs)) with (v_unl v). destruct (v_unl v); [ cbn [negb orb] in * | reflexivity ].
+  apply forallb_forall. intros l I. apply filter_In in I as [I _]. exact (proj1 (forallb_forall _ _) H l I).
+Qed.
 Lemma an_ow : forall m, An m -> OW.obj_w G bm m.
 Proof. intros m H. exact (proj2 (proj2 (proj2 (proj2 (proj2 H))))). Qed.
 Lemma an_pc : forall m, An m -> @ClearKeep.Pc lp bm bc oc0 SafeB ClearKeep.pf_off m.
@@ -344,14 +366,14 @@ Proof.
   intros bf fd m0 vargs t m vr S F (HA & HB) E. pose proof HB as HB0. destruct HB as (Hc & (v & V & W) & Hs). cbn [AA] in HA.
   destruct (Hunload bf fd m0 vargs t m vr v S F HA HB0 V E) as ((t1 & bs & Dk & V') & P' & D' & O' & R' & Q' & T'). set (w := drop v t1 bs) in *. pose proof Dk as (T1 & T2 & _).
   pose proof Hc as ((Hh & _) & _). pose proof Hh as (_ & v1 & pl & V1 & Sp1 & Hv & Of). rewrite V in V1. injection V1 as <-.
-  rewrite Hp in Sp1. injection Sp1 as <-. apply andb_prop in W as [W N].
+  rewrite Hp in Sp1. injection Sp1 as <-. apply andb_prop in W as [W Ld]. apply andb_prop in W as [W N].
   assert (AL : alive w = true).
   { apply forallb_forall. intros l I. apply filter_In in I as [_ I]. exact I. }
   split; [ split; [ split; [ | exact P' ] | exact T' ] | split; [ | split ] ].
   - split; [ exact D' | ]. exists w, pool. split; [ exact V' | split; [ exact Hp | split; [ exact (holdv_drop v t1 bs Dk Hv) | ] ] ].
     intros l I U Hd. apply filter_In in I as [I _]. refine (O' _ (Of l I U _)). destruct (held v) eqn:Eh; [ | reflexivity ].
     unfold w in Hd. rewrite (held_drop v t1 bs Dk Eh) in Hd. discriminate Hd.
-  - exists w. split; [ exact V' | ]. rewrite AL. cbn [andb]. apply andb_true_intro. split.
+  - exists w. split; [ exact V' | ]. rewrite AL, (lead_drop v t1 bs Ld : lead w = true), andb_true_r. cbn [andb]. apply andb_true_intro. split.
     + unfold weq in *. destruct (gate w) eqn:Ga; [ | reflexivity ]. rewrite (gate_drop v t1 bs Dk Ga) in W. exact W.
     + unfold nod0 in *. change (v_unl w) with (v_unl v). destruct (v_unl v); [ | reflexivity ]. cbn [negb orb] in *.
       apply forallb_forall. intros l I. apply filter_In in I as [I _]. pose proof (proj1 (forallb_forall _ _) N l I) as N1. cbv beta in N1.
@@ -374,8 +396,8 @@ Lemma mplat_hold : step Su Sp OLP._update_mario_platform.
 Proof.
   intros bf fd m vargs t m' vr S F (HA & Hc & (v & V & W) & HS & (m0 & U & Hc0 & Hs0 & R0 & Q0)) E. cbn [AA] in HA.
   destruct (Hmplat bf fd m vargs t m' vr v S F HA Hc V E) as (Hc' & V' & S' & R' & Pn & Nr).
-  apply andb_prop in W as [W N]. apply andb_prop in W as [Al W].
-  split; [ exact Hc' | split; [ split | ] ].
+  apply andb_prop in W as [W Ld]. apply andb_prop in W as [W N]. apply andb_prop in W as [Al W].
+  split; [ exact Hc' | split; [ split | split ] ].
   - exists v. split; [ exact V' | ]. rewrite Al, W, andb_true_r. cbn [andb]. unfold platv. destruct (gate v) eqn:Ga; [ | reflexivity ].
     cbn [implb]. unfold gate in Ga. apply orb_true_iff in Ga as [Ga | Ga]; [ rewrite (Nr Ga); reflexivity | exfalso ].
     apply andb_prop in Ga as [Ga X]. apply andb_prop in Ga as [_ Un]. apply existsb_exists in X as (l & I & X).
@@ -392,31 +414,33 @@ Proof.
     exact (LidUnl.mplat_unl lp H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0 pool Hp bu fu m0 vu tu m1 vru m t m' vr v0 l
              Su1 Fu Pu Eu Ku (an_ow _ HA) E (proj1 (proj1 Hc0)) V0 I Dl bgp Sg Gx).
   - destruct HS as [HS | (v2 & V2 & Rq)]; [ left; exact (S' HS) | right ]. rewrite V in V2. injection V2 as <-. exists v. exact (conj V' Rq).
+  - exists v. split; [ exact V' | ]. unfold ready. rewrite N, Ld. reflexivity.
 Qed.
 
 Lemma tsend_hold : forall b le m t le' m' out, fblk b -> A m -> HH Sp m ->
   exec_stmt function_entry2 G (OP.uo_env b) le m (nth 24 cps Sskip) t le' m' out -> HH Se m'.
 Proof.
-  intros b le m t le' m' out Fb HA HB E. pose proof HB as (((Hh & Pl) & St) & ((v & V & W) & HP) & HS).
+  intros b le m t le' m' out Fb HA HB E. pose proof HB as (((Hh & Pl) & St) & ((v & V & W) & HP) & HS & (vr & Vr & Rd)).
+  rewrite V in Vr. injection Vr as <-.
   destruct (Htsend b le m t le' m' out v Fb HA HB V E) as (V' & Ts & Gp & P' & D' & O' & T' & R' & A' & Q').
   destruct Hh as (Hd & v1 & pl & V1 & Sp1 & Hv & Of). rewrite V in V1. injection V1 as <-. rewrite Hp in Sp1. injection Sp1 as <-.
   set (w := with_time v (t_end (v_time v))) in *. apply andb_prop in W as [W We]. apply andb_prop in W as [Al Pv].
+  assert (D0w : forall l, In l (v_lids v) -> v_unl v = true -> d0 w l = true -> d0 v l = true).
+  { intros l I Un X. unfold d0 in X |- *. repeat (apply andb_prop in X as [X ?]). change (entry w) with (entry v) in *.
+    repeat match goal with K : ?a = true |- context [ ?a ] => rewrite K end.
+    assert (Hn : held v = false) by (unfold held; match goal with K : entry v = true |- _ => unfold entry in K; apply andb_prop in K as [K _]; apply andb_prop in K as [K _]; apply Z.eqb_eq in K; rewrite K; reflexivity end).
+    rewrite (lid_box v l Hv I Un Hn). reflexivity. }
   assert (Gw : gate w = true -> gate v = true).
   { unfold gate. change (v_ox w) with (v_ox v). change (v_oz w) with (v_oz v). intros Ga. apply orb_true_iff in Ga as [Ga | Ga]; apply orb_true_iff; [ left; exact Ga | right ].
     apply andb_prop in Ga as [Ga X]. change (entry w) with (entry v) in Ga. change (v_unl w) with (v_unl v) in Ga. rewrite Ga. cbn [andb].
     apply andb_prop in Ga as [_ Un]. apply existsb_exists in X as (l & I & X). change (v_lids w) with (v_lids v) in I. apply existsb_exists. exists l. split; [ exact I | ].
-    pose proof (holdv_lid v l Hv I) as L. unfold lid_ok in L. rewrite Un in L.
-    apply orb_true_iff in X as [X | X]; [ | rewrite X; apply orb_true_r ].
-    unfold d0 in X |- *. repeat (apply andb_prop in X as [X ?]). change (entry w) with (entry v) in *.
-    repeat match goal with K : ?a = true |- context [ ?a ] => rewrite K end.
-    assert (Hn : held v = false) by (unfold held; match goal with K : entry v = true |- _ => unfold entry in K; apply andb_prop in K as [K _]; apply andb_prop in K as [K _]; apply Z.eqb_eq in K; rewrite K; reflexivity end).
-    rewrite (lid_box v l Hv I Un Hn). reflexivity. }
+    apply orb_true_iff in X as [X | X]; [ rewrite (D0w l I Un X); reflexivity | rewrite X; apply orb_true_r ]. }
   assert (HS' : S1 m \/ req m) by exact HS.
   assert (S1' : S1 m -> S1 m').
   { intros H s x Os Ox. destruct (Q' s Os) as (Os0 & Es). rewrite Es in Ox. destruct (H s x Os0 Ox) as [-> | (k & Hk & -> & Rk & Ad)]; [ left; reflexivity | right ].
     exists k. split; [ exact Hk | split; [ reflexivity | split; [ exact (R' k Rk) | ] ] ]. destruct Ad as [Ak | (v2 & l & V2 & I & El & Dl)]; [ left; exact (A' k Ak) | right ].
     rewrite V in V2. injection V2 as <-. exists w, l. exact (conj V' (conj I (conj El Dl))). }
-  split; [ split; [ split; [ | exact P' ] | exact T' ] | split; [ split | split ] ].
+  split; [ split; [ split; [ | exact P' ] | exact T' ] | split; [ split | split; [ | split ] ] ].
   - split; [ exact D' | ]. exists w, pool. split; [ exact V' | split; [ exact Hp | split; [ exact (holdv_time v Hv) | ] ] ].
     intros l I U Hh. apply O'. apply (Of l I U). revert Hh. unfold held, bitoff, w. cbn [v_time v_act v_st v_sx v_sz v_ox v_oz v_buds v_cut v_obj with_time].
     rewrite t_end_req. exact (fun x => x).
@@ -427,6 +451,10 @@ Proof.
     destruct (v_lids v) as [| l r] eqn:Ls; [ reflexivity | ]. apply orb_true_iff. right. unfold bitoff. change (v_time w) with (t_end (v_time v)).
     rewrite t_end_act, (lid_ok_req v l Hv ltac:(rewrite Ls; left; reflexivity) Un). reflexivity.
   - destruct HS' as [H | (v2 & V2 & Rq)]; [ left; exact (S1' H) | right ]. rewrite V in V2. injection V2 as <-. rewrite Ts, t_end_act. exact (bitoff_f _ _ Rq).
+  - exists w. split; [ exact V' | ]. unfold ready in *. apply andb_prop in Rd as [N Ld]. change (lead w) with (lead v). rewrite Ld, andb_true_r.
+    unfold nod0 in *. change (v_unl w) with (v_unl v). change (v_lids w) with (v_lids v). destruct (v_unl v) eqn:Un; [ cbn [negb orb] in * | reflexivity ].
+    apply forallb_forall. intros l I. pose proof (proj1 (forallb_forall _ _) N l I) as N1. cbv beta in N1. apply negb_true_iff in N1.
+    destruct (d0 w l) eqn:D; [ rewrite (D0w l I eq_refl D) in N1; discriminate N1 | reflexivity ].
 Qed.
 
 (* ---- 6. the body ---- *)
@@ -492,7 +520,7 @@ Qed.
 
 (* CLAUSE H THROUGH THE REAL update_objects *)
 Theorem uo_hold : forall m vargs t m' vr, A m -> HH Sb m ->
-  eval_funcall function_entry2 G m (Internal OLP.f_update_objects) vargs t m' vr -> HH Sb m'.
+  eval_funcall function_entry2 G m (Internal OLP.f_update_objects) vargs t m' vr -> HH Se m'.
 Proof.
   intros m vargs t m' vr HA HB Hev. inv Hev.
   match goal with Hfe : function_entry2 _ _ _ _ _ _ _ |- _ => inv Hfe end.
@@ -509,7 +537,7 @@ Proof.
   rewrite tab_fst in R.
   destruct (R _ _ _ _ _ _ (conj (conj HA1 (conj (Mem.valid_new_block _ _ _ _ _ Hal) N1)) HB1) X) as ((HA2 & _ & Hn2) & HB2).
   match goal with Hfr : Mem.free_list _ _ = Some _ |- _ => change (blocks_of_env G (OP.uo_env b1)) with [(b1, 0, 240)] in Hfr; apply OP.free_list_one in Hfr; rename Hfr into Hfree end.
-  apply (Hblind b1 _ _ Sb Fb HA2 HB2 Hn2). apply (Mem.free_unchanged_on _ _ _ _ _ _ Hfree). intros i _ N. exact (N eq_refl).
+  apply (Hblind b1 _ _ Se Fb HA2 HB2 Hn2). apply (Mem.free_unchanged_on _ _ _ _ _ _ Hfree). intros i _ N. exact (N eq_refl).
 Qed.
 
 (* ---- 7. the two conclusions ---- *)
@@ -534,7 +562,7 @@ Qed.
 (* gAreaUpdateCounter++ *)
 Hypothesis Hcounter : forall le m t le' m' out, A m -> HH Sb m ->
   exec_stmt function_entry2 G empty_env le m OP.auo_counter t le' m' out -> A m' /\ HH Sb m'.
-Theorem objects_hold : forall m m', A m -> HH Sb m -> OP.objects_call lp m m' -> HH Sb m'.
+Theorem objects_hold : forall m m', A m -> HH Sb m -> OP.objects_call lp m m' -> HH Se m'.
 Proof.
   intros m m' HA HB (t & vr & E). inv E.
   match goal with Hfe : function_entry2 _ _ _ _ _ _ _ |- _ => inv Hfe end.
@@ -543,45 +571,65 @@ Proof.
   match goal with Hx : exec_stmt _ _ _ _ _ (fn_body _) _ _ _ _ |- _ =>
     change (fn_body area.f_area_update_objects) with (Ssequence OP.auo_counter (Scall None (Evar area._update_objects (Tfunction (tint :: nil) tvoid cc_default)) [Econst_int (Int.repr 0) tint])) in Hx;
     rename Hx into X end.
-  apply RenderAnim.seq_inv in X as [(tq1 & leq1 & mq1 & tq2 & X1 & X2) | (X1 & Xn)]; [ | exact (proj2 (Hcounter _ _ _ _ _ _ HA HB X1)) ].
+  apply RenderAnim.seq_inv in X as [(tq1 & leq1 & mq1 & tq2 & X1 & X2) | (X1 & Xn)]; [ | exfalso; refine (Xn (OP.falls_out _ _ _ _ _ _ _ _ _ _ X1)); vm_compute; reflexivity ].
   destruct (Hcounter _ _ _ _ _ _ HA HB X1) as (HA1 & HB1).
-  refine (OP.srel_call G empty_env (fun m0 => A m0 /\ HH Sb m0) (HH Sb) None area._update_objects (Tfunction (tint :: nil) tvoid cc_default) _ eq_refl (PTree.gempty _ _) _ _ _ _ _ _ _ (conj HA1 HB1) X2).
+  refine (OP.srel_call G empty_env (fun m0 => A m0 /\ HH Sb m0) (HH Se) None area._update_objects (Tfunction (tint :: nil) tvoid cc_default) _ eq_refl (PTree.gempty _ _) _ _ _ _ _ _ _ (conj HA1 HB1) X2).
   intros bf fd m0 va t0 m0' vr0 S F (Ha & Hb) Ev. rewrite (OP.auo_fun lp H12 bf fd S F) in Ev. exact (uo_hold m0 va t0 m0' vr0 Ha Hb Ev).
 Qed.
 
 (* what the spine has at every cut of the frame (HeightFrame.input_ok,
    pre_ok, objects_ok, tail_ok) *)
 Definition Fw (m : mem) : Prop := mem_ok_lp bm (MWF_real lp bm bc oc0 SafeB) m /\ RenderKeep.phiw lp bm m /\ OW.obj_w G bm m.
-Hypothesis Hsrd : forall m m', Fw m -> HH Sb m -> PollFlank.srd_call lp m m' -> HH Sb m'.
-Hypothesis Hmid : forall m m', Fw m -> HH Sb m -> MidKeep.mid_call lp m m' -> HH Sb m'.
-Hypothesis Hrci : forall m m', Fw m -> HH Sb m -> PollFlank.rci_call lp m m' -> HH Sb m'.
+(* THE LEVEL IS ENDING: sCurrPlayMode = PLAY_MODE_CHANGE_LEVEL.  Only the
+   POST slice's game-over exit needs it: initiate_delayed_warp at
+   WARP_OP_GAME_OVER copies the backup save over the live one
+   (save_file_reload), so the cannon bit may change (unlocking writes the
+   live copy only) with a lid in any state.  It then calls warp_special(-3),
+   which sets this mode, and no later frame updates objects in this level:
+   level_pre_call asks NORMAL.  HB is the frame boundary's clause. *)
+Definition endg (m : mem) : Prop :=
+  exists b, Genv.find_symbol G level_update._sCurrPlayMode = Some b /\ Mem.load Mint16signed m b 0 = Some (Vint (Int.repr 4)).
+Definition HB (m : mem) : Prop := HH Sb m \/ endg m.
+Lemma pre_live : forall m m', HB m -> LevelFlank.level_pre_call lp m m' -> HH Sb m.
+Proof.
+  intros m m' [H | (b & S & L)] (N & _); [ exact H | exfalso ]. pose proof (N b S) as L0. cbn [Mem.loadv] in L0.
+  change (Ptrofs.unsigned Ptrofs.zero) with 0 in L0. rewrite L in L0. vm_compute in L0. discriminate L0.
+Qed.
+Hypothesis Hsrd : forall m m', Fw m -> HB m -> PollFlank.srd_call lp m m' -> HB m'.
+Hypothesis Hmid : forall m m', Fw m -> HB m -> MidKeep.mid_call lp m m' -> HB m'.
+(* 2026-12-26: pif_a_real, the capstone's own no-A premise on the poll's memory
+   (HeightFrame's reachability has it for every i): PollFlank walks
+   read_controller_inputs only under it *)
+Hypothesis Hrci : forall m m', Fw m -> PollFlank.pif_a_real G m = false -> HB m -> PollFlank.rci_call lp m m' -> HB m'.
 Hypothesis Hpre : forall m m', Fw m -> HH Sb m -> LevelFlank.level_pre_call lp m m' -> HH Sb m'.
-(* the camera (update_camera) is in this slice: others do it *)
-Hypothesis Hpost : forall m m', Fw m -> HH Sb m -> LevelFlank.level_post_call lp m m' -> HH Sb m'.
+(* the camera (update_camera) is in this slice (CamStep).  2026-12-26,
+   REPAIRED twice: from HH Sb it was FALSE (CamStep.no_lead), HH Se carries
+   ready; and HH Sb after it was FALSE at the game-over exit (endg) *)
+Hypothesis Hpost : forall m m', Fw m -> HH Se m -> LevelFlank.level_post_call lp m m' -> HB m'.
 (* RST is HeightFrame.seg_rest_spec: it does NOT give this (header, 7) *)
 Variable RST : mem -> mem -> Prop.
-Hypothesis Hrest : forall m m', Fw m -> HH Sb m -> RST m m' -> HH Sb m'.
-Hypothesis Hrender : forall m m', Fw m -> HH Sb m -> RenderFlank.render_call lp bm m m' -> HH Sb m'.
+Hypothesis Hrest : forall m m', Fw m -> HB m -> RST m m' -> HB m'.
+Hypothesis Hrender : forall m m', Fw m -> HB m -> RenderFlank.render_call lp bm m m' -> HB m'.
 
-Theorem poll_hold : forall m i0 i m0, Fw m -> Fw i0 -> Fw i -> HH Sb m ->
-  (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 -> HH Sb m0.
+Theorem poll_hold : forall m i0 i m0, Fw m -> Fw i0 -> Fw i -> PollFlank.pif_a_real G i = false -> HB m ->
+  (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 -> HB m0.
 Proof.
-  intros m i0 i m0 F F0 Fi H S M R. apply (Hrci i m0 Fi); [ | exact R ]. apply (Hmid i0 i F0); [ | exact M ].
+  intros m i0 i m0 F F0 Fi Na H S M R. apply (Hrci i m0 Fi Na); [ | exact R ]. apply (Hmid i0 i F0); [ | exact M ].
   destruct S as [-> | S]; [ exact H | exact (Hsrd m i0 F H S) ].
 Qed.
 (* CLAUSE H FROM ONE FRAME BOUNDARY TO THE NEXT (an idle frame: poll_hold) *)
 Theorem frame_hold : forall m i0 i m0 ma m3 m4 m5 m6 m',
-  Forall Fw [m; i0; i; m0; m3; m4; m5; m6] -> A ma ->
+  Forall Fw [m; i0; i; m0; m3; m4; m5; m6] -> A ma -> PollFlank.pif_a_real G i = false ->
   (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 ->
   LevelFlank.level_pre_call lp m0 ma -> OP.objects_call lp ma m3 -> LevelFlank.level_post_call lp m3 m4 ->
   RST m4 m5 -> (m6 = m5 \/ RenderFlank.render_call lp bm m5 m6) -> RST m6 m' ->
-  HH Sb m -> HH Sb m'.
+  HB m -> HB m'.
 Proof.
-  intros m i0 i m0 ma m3 m4 m5 m6 m' F HA S M R Pr O Po R1 Rn R2 H.
+  intros m i0 i m0 ma m3 m4 m5 m6 m' F HA Na S M R Pr O Po R1 Rn R2 H.
   assert (Q : forall x, In x [m; i0; i; m0; m3; m4; m5; m6] -> Fw x) by exact (proj1 (Forall_forall _ _) F).
-  assert (H0 : HH Sb m0) by (apply (poll_hold m i0 i m0); try assumption; apply Q; cbn; tauto).
-  assert (H3 : HH Sb m3) by exact (objects_hold ma m3 HA (Hpre m0 ma (Q m0 ltac:(cbn; tauto)) H0 Pr) O).
-  assert (H5 : HH Sb m5) by exact (Hrest m4 m5 (Q m4 ltac:(cbn; tauto)) (Hpost m3 m4 (Q m3 ltac:(cbn; tauto)) H3 Po) R1).
+  assert (H0 : HB m0) by (apply (poll_hold m i0 i m0); try assumption; apply Q; cbn; tauto).
+  assert (H3 : HH Se m3) by exact (objects_hold ma m3 HA (Hpre m0 ma (Q m0 ltac:(cbn; tauto)) (pre_live m0 ma H0 Pr) Pr) O).
+  assert (H5 : HB m5) by exact (Hrest m4 m5 (Q m4 ltac:(cbn; tauto)) (Hpost m3 m4 (Q m3 ltac:(cbn; tauto)) H3 Po) R1).
   apply (Hrest m6 m' (Q m6 ltac:(cbn; tauto))); [ | exact R2 ]. destruct Rn as [-> | Rn]; [ exact H5 | exact (Hrender m5 m6 (Q m5 ltac:(cbn; tauto)) H5 Rn) ].
 Qed.
 End FRAME.

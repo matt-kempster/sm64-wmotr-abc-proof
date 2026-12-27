@@ -48,7 +48,7 @@ Proof.
   destruct H as (Eh & H). injection Eh as <- <-. rewrite <- !L in H by (cbn [size_chunk]; lia).
   repeat (match goal with |- exists _, _ => eexists end). split; [ reflexivity | exact H ].
 Qed.
-Theorem topl_keep : forall X Z f Ys m m' P no, (forall ch z, Ptrofs.unsigned no <= z -> Mem.load ch m' P z = Mem.load ch m P z) ->
+Theorem topl_keepr : forall X Z f Ys m m' P no, (forall ch z, Ptrofs.unsigned no <= z -> z + size_chunk ch <= Ptrofs.unsigned no + OW.NP_SPAN -> Mem.load ch m' P z = Mem.load ch m P z) ->
   forall hd, topl X Z f Ys m hd -> forall n l, OW.swalk P no m n hd = Some l -> Forall (same_s P m m') l -> topl X Z f Ys m' hd.
 Proof.
   intros X Z f Ys m m' P no K hd T. induction T as [bn on s Ls O Ps | bn on s nx Ls Ln O T IH]; intros n l W Fa;
@@ -56,15 +56,21 @@ Proof.
     (destruct (Pos.eqb bn P && OW.in_np no (Ptrofs.unsigned on)) eqn:E; [ | discriminate W ]);
     apply andb_prop in E as [E N]; apply Pos.eqb_eq in E; subst bn; rewrite !OW.CM.load_eq in W; cbn [Mem.loadv] in Ls;
     destruct (OW.in_np_spec _ _ N) as (N1 & _); pose proof (OW.in_np_lim _ _ N) as Sm; pose proof (Ptrofs.unsigned_range on) as R;
+    destruct (OW.in_np_spec _ _ N) as (_ & N2);
     assert (Ao : forall d, 0 <= d <= 4 -> Ptrofs.unsigned no <= Ptrofs.unsigned (Ptrofs.add on (Ptrofs.repr d)))
       by (intros d Hd; rewrite OW.uadd_small by (unfold OW.SNODE_SZ in *; lia); lia);
+    assert (Au : forall d, 0 <= d <= 4 -> Ptrofs.unsigned (Ptrofs.add on (Ptrofs.repr d)) + size_chunk Mint32 <= Ptrofs.unsigned no + OW.NP_SPAN)
+      by (intros d Hd; rewrite OW.uadd_small by (unfold OW.SNODE_SZ in *; lia); unfold OW.SNODE_SZ in *; cbn [size_chunk]; lia);
     rewrite Ls in W; destruct (Mem.load Mint32 m P (Ptrofs.unsigned (Ptrofs.add on (Ptrofs.repr SN_NEXT)))) as [nx0|] eqn:Ln0; try discriminate W;
     destruct (OW.swalk P no m n nx0) as [l'|] eqn:W'; [ | discriminate W | | discriminate W ]; cbn in W; injection W as <-; inversion Fa as [| ? ? Fs Fr]; subst.
-  - apply tl_here with s; [ cbn [Mem.loadv]; rewrite K by (apply Ao; unfold SN_SURF; lia); exact Ls | exact (only_keep _ _ _ _ _ _ _ Fs O) | intros Y I; exact (pass_keep _ _ _ _ _ _ _ Fs (Ps Y I)) ].
+  - apply tl_here with s; [ cbn [Mem.loadv]; rewrite K by (first [ apply Ao | apply Au ]; unfold SN_SURF; lia); exact Ls | exact (only_keep _ _ _ _ _ _ _ Fs O) | intros Y I; exact (pass_keep _ _ _ _ _ _ _ Fs (Ps Y I)) ].
   - cbn [Mem.loadv] in Ln. assert (nx0 = nx) by congruence. subst nx0.
-    apply tl_next with s nx; [ cbn [Mem.loadv]; rewrite K by (apply Ao; unfold SN_SURF; lia); exact Ls | cbn [Mem.loadv]; rewrite K by (apply Ao; unfold SN_NEXT; lia); exact Ln
+    apply tl_next with s nx; [ cbn [Mem.loadv]; rewrite K by (first [ apply Ao | apply Au ]; unfold SN_SURF; lia); exact Ls | cbn [Mem.loadv]; rewrite K by (first [ apply Ao | apply Au ]; unfold SN_NEXT; lia); exact Ln
       | exact (only_keep _ _ _ _ _ _ _ Fs O) | exact (IH n l' W' Fr) ].
 Qed.
+Theorem topl_keep : forall X Z f Ys m m' P no, (forall ch z, Ptrofs.unsigned no <= z -> Mem.load ch m' P z = Mem.load ch m P z) ->
+  forall hd, topl X Z f Ys m hd -> forall n l, OW.swalk P no m n hd = Some l -> Forall (same_s P m m') l -> topl X Z f Ys m' hd.
+Proof. intros X Z f Ys m m' P no K. apply topl_keepr. auto. Qed.
 (* the same, from a list whose nodes and surfaces are off a set of blocks *)
 Lemma topl_off : forall X Z f Ys m m' (A : block -> Prop), (forall ch b z, Mem.valid_block m b -> ~ A b -> Mem.load ch m' b z = Mem.load ch m b z) ->
   forall hd, topl X Z f Ys m hd -> wf_list m A hd -> (forall b o, on_list m hd (Vptr b o) -> Mem.valid_block m b /\ ~ A b) -> topl X Z f Ys m' hd.

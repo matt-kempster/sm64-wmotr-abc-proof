@@ -161,7 +161,7 @@ Section Link.
     pose proof (spawn_Hbc_bm lp init bm bc oc0 Hspawn) as Hbc_bm.
     destruct plat_D_sym as (bD & HbD).
     pose proof HM as ((_ & _ & _ & _ & _ & _ & _ & Hgn) & R1 & _).
-    destruct (plat_step_eff bD m m' HbD Hgn Hc Hst) as (NB & _ & _ & LD & LM & PD6).
+    destruct (plat_step_eff bD m m' HbD Hgn Hc Hst) as (NB & _ & _ & LD & LM & PD6 & _).
     assert (Hval : forall b, Mem.valid_block m b -> Mem.valid_block m' b)
       by (intros b Hb; unfold Mem.valid_block in *; exact (Plt_Ple_trans _ _ _ Hb NB)).
     split; [ exact (Hval _ Hv) | split ].

@@ -590,6 +590,36 @@ Ltac o1 :=
   | H : bool_val (Vint _) _ _ = Some _ |- _ => vm_compute in H; first [ discriminate H | clear H ]
   end.
 
+(* 2026-12-26: no platform (gMarioPlatform = NULL): nothing at all is written *)
+Theorem ampd_null : forall m t m' vres, Mem.load Mint32 m bp 0 = Some (Vint Int.zero) ->
+  eval_funcall function_entry2 ge m (Internal PD.f_apply_mario_platform_displacement) [] t m' vres -> m' = m.
+Proof.
+  intros m t m' vres Lz H.
+  inv H.
+  match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inv He end.
+  match goal with Ha : alloc_variables _ _ _ _ _ _ |- _ =>
+    cbn [PD.f_apply_mario_platform_displacement fn_vars] in Ha; inv Ha end.
+  match goal with Hb : bind_parameter_temps _ _ _ = Some _ |- _ =>
+    cbn [bind_parameter_temps PD.f_apply_mario_platform_displacement fn_params] in Hb; injection Hb as <- end.
+  match goal with Hf : Mem.free_list _ _ = Some _ |- _ =>
+    unfold blocks_of_env in Hf; cbn in Hf; injection Hf as <- end.
+  match goal with Hx : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ =>
+    cbn [PD.f_apply_mario_platform_displacement fn_body] in Hx end.
+  repeat walk1.
+  all: try reflexivity.
+  all: repeat o1.
+  all: match goal with Hs : Genv.find_symbol _ PD._gMarioPlatform = Some ?x, Hl : Mem.loadv _ _ (Vptr ?x _) = Some ?v |- _ =>
+         rewrite Hbp in Hs; injection Hs as <-;
+         assert (Lp : Mem.load Mint32 m1 bp 0 = Some v) by exact Hl; clear Hl; rewrite Lz in Lp; injection Lp as <- end.
+  exfalso.
+  repeat match goal with
+  | H : sem_cast (Vint _) _ _ _ = Some _ |- _ => vm_compute in H; injection H; clear H; intros; subst
+  | H : sem_binary_operation _ _ (Vint _) _ (Vint _) _ _ = Some _ |- _ =>
+      vm_compute in H; injection H; clear H; intros; subst
+  | H : bool_val (Vint _) _ _ = Some _ |- _ => vm_compute in H; discriminate H
+  end.
+Qed.
+
 Theorem ampd_eff : forall m t m' vres,
   Plt bm (Mem.nextblock m) -> Plt bD (Mem.nextblock m) -> bm <> bD ->
   (forall v, Mem.load Mint32 m bp 0 = Some v ->
