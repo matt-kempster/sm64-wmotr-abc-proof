@@ -202,6 +202,8 @@ Proof.
   - intros id x [-> | ->] L; (apply cg; [ vm_compute; reflexivity | exact L ]).
   - rewrite (SavePin.view_cut _ _ _ V), (SavePin.view_cut _ _ _ V'). reflexivity.
   - rewrite (SavePin.view_obj _ _ _ V), (SavePin.view_obj _ _ _ V'). reflexivity.
+  - intros x L. unfold SavePin.hgt in *. apply cg; [ vm_compute; reflexivity | exact L ].
+  - exact (SavePin.low_vw G m m' v v V V' (fun X => X)).
 Qed.
 Lemma t_env : BE.buddy_env G m -> BE.buddy_env G m'.
 Proof.
@@ -321,7 +323,12 @@ Proof.
   destruct Wv as (x & z & Vg). destruct (mk_same v x z Nn Ne) as (Q1 & Q2 & Q3 & Q4 & Q5 & Q6 & Q7 & Q8 & Q9 & Q10). set (w := HoldSame.mk v (v_time v) x z) in *.
   destruct H as (A & B & C & D & E). destruct A as (Hc & Hs). pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
   assert (Cg : HF.core lp g).
-  { refine (HoldSame.hs_core lp pool la Hp Hl m g v w S F Hc V Vg _ eq_refl (fun U _ => conj U Q3) (HoldSame.sv_sav lp pool m g S)). rewrite Q1. exact Hv. }
+  { refine (HoldSame.hs_core lp pool la Hp Hl m g v w S F Hc V Vg _ eq_refl (fun U _ => conj U Q3) (HoldSame.sv_sav lp pool m g S _ (SavePin.low_vw G m g v w V Vg _))).
+    - rewrite Q1. exact Hv.
+    - intros y Y. destruct P as (x1 & z1 & m1 & S1 & S2). unfold SavePin.hgt, gl in *. rewrite Hbm_sym, CM.load_eq in *.
+      rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; vm_compute; discriminate).
+      rewrite (Mem.load_store_other _ _ _ _ _ _ S1) by (right; right; vm_compute; discriminate). exact Y.
+    - unfold SavePin.low_at. rewrite Q5. intros X. discriminate X. }
   assert (S1g : HF.S1 lp pool la m -> HF.S1 lp pool la g) by exact (HoldSame.hs_S1 lp pool la Hl m g v w S F V Vg eq_refl).
   split; [ split; [ exact Cg | ] | split; [ | split; [ | split ] ] ].
   - destruct Hi as [-> | ->]; destruct Hs as ((v1 & V1 & Q) & S1); rewrite V in V1; injection V1 as <-; (split; [ exists w; split; [ exact Vg | ] | exact (S1g S1) ]).

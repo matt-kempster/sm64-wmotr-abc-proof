@@ -10,10 +10,7 @@
 (* DONE behind these: CamCut.play_run (play_cutscene whole: PLAY gives       *)
 (*   play_cam's premises); gCamera's cell is kept by every body but          *)
 (*   update_camera (CamHole.GK, a part of FK; read it with gc_same).         *)
-(* LEFT for CamStep.Hcam: update_camera.  Its store gCamera = c by hand;     *)
-(*   init_camera's `if' by hand (cam_ini: the bit is on only with no         *)
-(*   cutscene), the rest by CamKnow.kw; then CamStat.get_val,                *)
-(*   CamLeft.start_fun, and play_cam or idle_cam.                            *)
+(* Used by CamEnd.cam_ok (CamStep.Hcam), with CamUpd.upd_run.               *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import List ZArith Lia Bool.

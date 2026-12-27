@@ -366,7 +366,7 @@ Lemma row_same : forall rs k PB no so m m' lst lst', Ple (Genv.genv_next G) PB -
 Proof.
   intros rs k PB no so m m' lst lst' Np Gx HP' St Rg Hk0 K Vw NL Nm Nk Ls HP HC (J1 & J2). pose proof HP as ((_ & _ & Sp) & (v & V & _) & _).
   assert (Co : core m').
-  { split; [ exact HP' | split; [ exact St | ] ]. apply (SavePin.pins_gl G m m'); [ | rewrite (SavePin.view_cut G m v V), (SavePin.view_cut G m' v (Vw v V)); reflexivity | rewrite (SavePin.view_obj G m v V), (SavePin.view_obj G m' v (Vw v V)); reflexivity | exact Sp ].
+  { split; [ exact HP' | split; [ exact St | ] ]. apply (SavePin.pins_gl G m m'); [ | rewrite (SavePin.view_cut G m v V), (SavePin.view_cut G m' v (Vw v V)); reflexivity | rewrite (SavePin.view_obj G m v V), (SavePin.view_obj G m' v (Vw v V)); reflexivity | intros x E; exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m m' Mfloat32 level_update._gMarioStates SavePin.M_PY x K ltac:(vm_compute; reflexivity) E) | exact (SavePin.low_vw G m m' v v V (Vw v V) (fun X => X)) | exact Sp ].
     intros id x [-> | ->] E;
       [ exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m m' Mint16signed save_file._gCurrSaveFileNum 0 x K ltac:(vm_compute; reflexivity) E)
       | exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m m' Mint16signed CA._gCameraMovementFlags 0 x K ltac:(vm_compute; reflexivity) E) ]. }
@@ -486,7 +486,9 @@ Proof.
   { destruct (live l') eqn:Lx; [ left | right; exists (LS.put v l'), l'; exact (conj V' (conj Il' (conj Ek' Lx))) ].
     destruct (LidView.rd_lid_inv pool m' k l' Rl') as (_ & (g & Lg & Eg) & _). rewrite CM.load_eq in Lg. exists g. split; [ exact Lg | rewrite <- Eg; exact Lx ]. }
   assert (Co : core m').
-  { split; [ exact HP' | split; [ exact (SurfMore.sm_0 _ _ _ _ SMk St) | ] ]. apply (SavePin.pins_gl G m2 m'); [ | rewrite (SavePin.view_cut G m2 v V), (SavePin.view_cut G m' _ V'); reflexivity | rewrite (SavePin.view_obj G m2 v V), (SavePin.view_obj G m' _ V'); reflexivity | exact Sp ].
+  { split; [ exact HP' | split; [ exact (SurfMore.sm_0 _ _ _ _ SMk St) | ] ]. apply (SavePin.pins_gl G m2 m'); [ | rewrite (SavePin.view_cut G m2 v V), (SavePin.view_cut G m' _ V'); reflexivity | rewrite (SavePin.view_obj G m2 v V), (SavePin.view_obj G m' _ V'); reflexivity | intros x E; exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m2 m' Mfloat32 level_update._gMarioStates SavePin.M_PY x K ltac:(vm_compute; reflexivity) E) | | exact Sp ].
+    2: { apply (SavePin.low_vw G m2 m' v _ V V'). unfold SavePin.low_at. change (entry (LS.put v l')) with (entry v). change (v_unl (LS.put v l')) with (v_unl v).
+         destruct (v_lids v); [ destruct Iv | intros X; apply andb_prop in X as (X & _); rewrite X; reflexivity ]. }
     intros id x [-> | ->] E;
       [ exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m2 m' Mint16signed save_file._gCurrSaveFileNum 0 x K ltac:(vm_compute; reflexivity) E)
       | exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m2 m' Mint16signed CA._gCameraMovementFlags 0 x K ltac:(vm_compute; reflexivity) E) ]. }
