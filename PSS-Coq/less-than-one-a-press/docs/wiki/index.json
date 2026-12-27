@@ -274,6 +274,18 @@
       "w1008",
       "reachable",
       "A jump kick with A held, a landing on 1790 and an aimed walk deliver yaw −20470 while moving backward before 1008."
+    ],
+    [
+      "f1584",
+      "f1040",
+      "reachable",
+      "The faster version of the bypass clears the rail on 524, bounces on 1584 and touches 1040 on 545."
+    ],
+    [
+      "arch1220",
+      "f1584",
+      "restricted",
+      "Within 14 ordinary airborne slide updates the tested arch starts need at least 135 extra units east to join the road-side launch area at speed 90 or more, allowing 20 extra units downhill."
     ]
   ],
   "notes": [
@@ -576,6 +588,21 @@
       "landing",
       "Kit",
       "The new returns turned downhill on two short walls east of the road. On the closest pass at road height Mario reached Z −2774, almost level with the corner. He was still about 896 units east of it. Both A histories gave the same result."
+    ],
+    [
+      "f1584",
+      "Pip",
+      "Save right after Mario lands on poll 501. Try (0, 127), then center the stick and tap C-up. Watch +104 drop to +48 on that first step. Rewind. Try (0, −120) instead and repeat the C-up tap at center. Look at Mario’s nose. He still faces downhill and you have +103.714 to work with."
+    ],
+    [
+      "arch1220",
+      "Scout",
+      "Maybe we just stayed on the left post too long? I went back through the +140 launches. Same problem as the +273 launch. You’re already headed out over the drop. I’d try the right post before spending another evening nudging B earlier."
+    ],
+    [
+      "f1509",
+      "Jules",
+      "The horizontal miss fell from 0.095 to 0.060. The real difference is the action. Try the same 160 stick and button sequences. On the older pass every one leaves Mario sliding on the ground for the next update. Here he stays in airborne butt slide 161 units above the road at +113.368 before the test. Every choice keeps him airborne for another update."
     ]
   ],
   "proofs": [

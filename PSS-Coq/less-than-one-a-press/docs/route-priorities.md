@@ -53,9 +53,9 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 ### 1. Skip the pin · 1–3%
 
-Two real approaches each have part of the solution. A B tap on 544 gets Mario around the rail at +69.658. The +304.384 flight from 982 goes uphill. The pickup from a supplied downhill landing still needs a way in.
+The turn on 502 nearly doubles the speed past the rail, from +61.538 to +118.478. Mario can bounce, leave 1040 and steer over 1509. The faster +273.629 arch launch drifts west. The downhill pickup still starts from a supplied landing.
 
-**Next test**  Try a downhill departure on the road side of the rail. Watch for room to steer before landing on 1541. The straight return from 1191 via 1701 or 1663 leaves Mario too far east under the freefall bounds.
+**Next test**  Try the other post at the upper arch. Can Mario charge farther east and turn back onto the line over 1584? Check the second takeoff on 1040 and measure actual travel on the following update.
 
 [The three upper rail charges](https://pss-route-wiki.tra38.chatgpt.site/#spot/upper) · [A landing that skips the charge](https://pss-route-wiki.tra38.chatgpt.site/#spot/landing) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 

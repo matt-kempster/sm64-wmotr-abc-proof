@@ -713,5 +713,20 @@
       "proofs/PinReturn.v",
       "instrumentation/fast-reset/pinReturn.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "How far east would a push have to carry Mario?",
+    "claim": "Start at X 1480. Move 210 units west and you are at 1270. The road-side launch area starts at 1405, leaving 135 units to make up. Why 210? Cover 500 units toward negative Z in the first six updates and at least 42% of that distance also goes west. Take longer and the speed needed at the end forces those first six updates to cover at least 210 west anyway. Mario still cannot turn east during the remaining eight.",
+    "scope": "Start an ordinary airborne butt slide at X 1480 or less, Z −1880 or greater and yaw −25080 through −24069. Allow up to 14 updates including a partial last one, final speed at least +90 and up to 20 extra units downhill. To reach X 1405 or greater by a point at Z −2400 or below requires at least 135 extra units east. Reaching as far east as face 894 at its Z needs at least 84. Both game versions pass.",
+    "open": "The proof charges any push or rounding to those extra distances. It does not limit how much a new collision could supply. A later landing, a new action or an arch departure farther east changes the question.",
+    "spots": [
+      "arch1220",
+      "f1584"
+    ],
+    "refs": [
+      "proofs/Arch544.v",
+      "instrumentation/fast-reset/arch544.md"
+    ]
   }
 ]

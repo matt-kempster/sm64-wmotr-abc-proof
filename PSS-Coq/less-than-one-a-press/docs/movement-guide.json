@@ -1580,5 +1580,44 @@
       "bend1200.md",
       "slide-gate.md"
     ]
+  },
+  {
+    "id": "turn502",
+    "group": "slide",
+    "evidence": "replay",
+    "a": "b",
+    "fast": false,
+    "precise": false,
+    "name": "Interrupt a rollout turn with C-up",
+    "setup": "Window entry · Rollout landing on 1231",
+    "yaw": "Keep −32097 from the rollout",
+    "pace": "+118.478 past 894",
+    "how": "From Kieran’s opening, use (−18, 127) on 462–479 and (−6, 127) on 480–501 with B on 480. Pull back to (0, −120) on 502. Center and tap C-up on 503. Stay centered until B with (80, 127) on 521.",
+    "turn": "The back stick starts a turn. Braking interrupts it before Mario faces the other way. Set up the direction before the rollout, then steer in the air after B.",
+    "speed": "Walking cuts +104.514 to +48. The interrupted turn gives +103.714 in braking. Mario launches at +118.555 and passes the rail on the road side at +118.478.",
+    "limit": "Centering one poll early drops speed to zero. The faster launch still comes well short of the supplied example that reached the box.",
+    "refs": [
+      "../instrumentation/fast-reset/carry544.md",
+      "../instrumentation/fast-reset/early544.md"
+    ]
+  },
+  {
+    "id": "lip1040",
+    "group": "air",
+    "evidence": "replay",
+    "a": "b",
+    "fast": false,
+    "precise": false,
+    "name": "Leave 1040 after a single landing update",
+    "setup": "Bounce on 1584 · Land on 1040 on 545",
+    "yaw": "−31815 to −30795 observed",
+    "pace": "+120.973 at takeoff",
+    "how": "After clearing the rail on 524, aim 8192 yaw units from facing for five polls, then along facing through 545. Use (18, 121) on 546 and (0, 121) on 547.",
+    "turn": "All 65,536 raw stick pairs with no extra buttons returned Mario to airborne butt slide on 546 in each A history. The extreme headings differ by 1020. He can steer again on 547.",
+    "speed": "The fastest stick leaves +120.973 on the speed display. Only 29.89 units of movement happen on takeoff. Travel returns to 121.12 on 547.",
+    "limit": "This covers one controller landing. On the straight continuation Mario lands on 1501 and his speed falls to +98.880 on the update that hits 1192.",
+    "refs": [
+      "../instrumentation/fast-reset/carry544.md"
+    ]
   }
 ]

@@ -728,11 +728,12 @@
     "intro": "Mario passed the short end of Rory Coughlan’s rail without touching it. He was still in the air when the long side gave him a single push. Nine updates later he was sliding down the next stretch of road.",
     "need": "Follow Kieran’s opening through sample 479. Tap B on 480 with the stick at (−120, 44). Keep the stick there through 501. Use (−110, 127) on 502 and tap C-up at center on 503. Stay centered until a tap of B on 544. Steer a quarter turn left of Mario’s facing for 15 updates. The report gives the raw inputs.",
     "found": "At launch Mario has +69.658 speed. On 550 he clears 894 and touches 1050 at +61.538. He lands on the road side on 1584 at +49.390 on 559. The same inputs work with inherited A and with A up throughout.",
-    "gap": "The landing above the rail that led to a star began from a supplied state and launched at +301.118. The slower run from the window gives up its height on the road. It has yet to produce a long flight toward the box.",
+    "gap": "The newer turn on 502 brings the crossing up to +118.478 on 524 and gives Mario a second takeoff on 1040. The flight that collected the star from a supplied state began at +301.118. We still need to connect a real approach to the box.",
     "talk": "Watch the three updates after B. On the older line Mario is still braking when he reaches it. Here he has already begun to turn in the air.",
     "refs": [
       "instrumentation/fast-reset/pinBypass.md",
       "instrumentation/fast-reset/pinBypass.py",
+      "instrumentation/fast-reset/carry544.md",
       "docs/rory-pin.md"
     ],
     "moves": [
@@ -744,6 +745,41 @@
         "flight",
         "open",
         "The low launch gets past the rail. Mario lands back on the road before he can turn toward the finish room."
+      ]
+    ]
+  },
+  {
+    "id": "f1040",
+    "title": "Back in the air after one landing on 1040",
+    "author": "Kit",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Mario landed on the road for a single update. On the next he was airborne again. At that spot above the bend, the stick changed his speed and direction. All 65,536 stick inputs sent him over the edge.",
+    "need": "Use Kieran’s opening through 461. Keep the stick at (−18, 127) through 479. Tap B at (−6, 127) on 480 and keep that stick through 501. Pull back on 502 and tap C-up at center on 503. Stay centered until B at (80, 127) on 521. The replay notes give the sticks past the rail and onto 1040.",
+    "found": "The turn kept Mario above +104 where walking left him at +48. He passed Rory Coughlan’s rail on the road side at +118.478 on 524 and bounced on 1584. He landed on 1040 at +119.440 on 545. With no extra buttons on 546, the fastest stick was (18, 121), giving +120.973. Both A histories gave the same range of speeds and headings.",
+    "gap": "The fastest stick carried Mario above 1509 at +121.423. He landed on 1501 and hit 1192 two updates later. A separate run flew within 0.060 horizontal units of the reference on 1509 at +113.368. Mario was still well above the road and heading the wrong way for the known finish.",
+    "talk": "On the landing at 1040 the speed display was a poll ahead of the distance traveled. Mario moved less than 30 units on takeoff. On the next update he covered just over 121.",
+    "refs": [
+      "instrumentation/fast-reset/carry544.md",
+      "instrumentation/fast-reset/early544.md",
+      "instrumentation/fast-reset/air1509.md",
+      "docs/rory-pin.md"
+    ],
+    "moves": [
+      "turn502",
+      "brakeb",
+      "lip1040"
+    ],
+    "links": [
+      [
+        "f1509",
+        "reachable",
+        "Mario flies over 1509 after the bounce and a second takeoff. The controller reaches the area in a different action from the successful setup."
+      ],
+      [
+        "t11",
+        "open",
+        "Neither the faster pass nor the closer one produced the two wall pushes at nim’s spot."
       ]
     ]
   }
