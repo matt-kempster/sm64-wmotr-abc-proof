@@ -4,7 +4,7 @@
 (* 22 and 27 (LidUpd.Dk: a particle spawn writes 22, bhv_mario_update's own  *)
 (* store writes 27).                                                        *)
 (*   hold_same_m   H through such a step                                    *)
-(*   mario_h5      all of NonTerWalk.H5 (NonTerTurn.keep_h5 at ring 0)       *)
+(* All of NonTerWalk.H5: NonTerTurn.keep_h5 takes ring 0 too (its L4).      *)
 (* The copy of his state (raw 6..11, 15..20, 35..37) is not of this shape:   *)
 (* CopyHold.                                                                *)
 (* Not used by a capstone yet.                                              *)
@@ -47,7 +47,6 @@ Hypothesis Mi : In km (nth 0 rs []).
 Hypothesis Ml : Mem.load Mint32 m gmo 0 = Some (slot_v pool km).
 Hypothesis Vk : cam_ok lp PB no so m.
 Hypothesis N9 : ~ In km (nth 9 rs []).
-Hypothesis N4 : ~ In km (nth 4 rs []).
 Hypothesis Nl : runs G pool m km LIDS = false.
 Hypothesis Nb : runs G pool m km BUDS = false.
 Notation same_scr := (OtherKeep.same_scr pool km m).
