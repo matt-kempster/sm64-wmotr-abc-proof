@@ -54,7 +54,7 @@ Definition onames : list (string * nat * list ak) := [
   ("obj_translate_xyz_random", 21, [fr1; any]); ("bhv_water_mist_loop", 9, []); ("bhv_wall_tiny_star_particle_loop", 9, []); 
   ("cur_obj_set_pos_relative", 21, [any; any; any; any]); ("bhv_wind_loop", 9, []); ("cur_obj_move_using_fvel_and_gravity", 21, []); 
   ("cur_obj_move_using_vel_and_gravity", 21, []); ("cur_obj_compute_vel_xz", 21, []); ("obj_set_billboard", 21, [fr1]); 
-  ("obj_translate_xz_random", 21, [fr1; any]); ("bhv_wing_cap_init", 43, []); ("bhv_golden_coin_sparkles_loop", 9, []); 
+  ("obj_translate_xz_random", 21, [fr1; any]); ("bhv_wing_cap_init", 43, []); ("spawn_orange_number", 43, [any; any; any; any]); ("bhv_golden_coin_sparkles_loop", 9, []); 
   ("bhv_orange_number_init", 43, []); ("bhv_orange_number_loop", 43, []); ("bhv_object_bubble_init", 43, []); ("bhv_object_bubble_loop", 43, []); 
   ("bhv_object_water_wave_init", 43, []); ("bhv_object_water_wave_loop", 43, []); ("cur_obj_update_floor_height", 21, []); ("bhv_init_room", 21, []); 
   ("is_item_in_array", 21, [any; any]); ("bhv_yellow_coin_loop", 9, []); ("bhv_coin_sparkles_init", 9, []); ("segmented_to_virtual", 14, [any]); 
@@ -63,6 +63,8 @@ Definition onames : list (string * nat * list ak) := [
 Definition otab : list (ident * nat * list ak) := Eval vm_compute in
   map (fun c : string * nat * list ak => let '(s, i, ks) := c in (ident_of_string s, i, ks)) onames ++ ltab.
 Lemma otab_ok : forallb (w_ent_ok [] (tof otab)) otab = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma otab_lok : forallb (l_ent_ok (tof otab)) otab = true.
 Proof. vm_compute. reflexivity. Qed.
 (* THE SECOND LAYER (SpawnWalk.c_fun): natives that clear raw word 22 through his parentObj or gMarioObject
    (and the flame, which also writes Mario's prevObj); they call the first layer, clear_particle_flags and bodies further on in this list *)
@@ -73,7 +75,9 @@ Definition xnames : list (string * nat) := [("bhv_pound_white_puffs_init", 9); (
   (* these name themselves a yellow coin (SetBhv); the second also marks itself collected in his parent's raw word 27 *)
   ("bhv_yellow_coin_init", 9); ("bhv_coin_formation_spawn_loop", 9);
   (* the trigger counts itself in the hidden 1-up the search finds (its raw word 27) *)
-  ("bhv_1up_hidden_in_pole_trigger_loop", 43)]%string%nat.
+  ("bhv_1up_hidden_in_pole_trigger_loop", 43);
+  (* the red coin: his parentObj is the coin star the search finds, or NULL; the loop counts in its raw word 27 *)
+  ("bhv_red_coin_init", 43); ("bhv_red_coin_loop", 43); ("coin_collected", 43)]%string%nat.
 Definition xtab : list (ident * nat * list ak) := Eval vm_compute in map (fun s : string * nat => (ident_of_string (fst s), snd s, [])) xnames.
 Lemma xtab_ok : lay_ok otab xtab = true.
 Proof. vm_compute. reflexivity. Qed.

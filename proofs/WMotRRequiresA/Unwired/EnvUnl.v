@@ -7,7 +7,7 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Generated Require object_list_processor spawn_object area level_update mario memory.
+From SM64.Generated Require object_list_processor spawn_object area level_update mario memory behavior_data.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderKeep ClearKeep FfWorld AudioInv CapAudio BlindKeep
@@ -20,7 +20,7 @@ Module OLP := object_list_processor.
 Module SO := spawn_object.
 Set Default Timeout 60.
 
-Definition two : list ident := [mario._gMarioState; memory._gGfxPoolEnd].
+Definition two : list ident := [mario._gMarioState; memory._gGfxPoolEnd; behavior_data._bhvBowserCourseRedCoinStar].
 Section UNL.
   Variable lp : Clight.program.
   Context {pf : ClearKeep.PFlag}.

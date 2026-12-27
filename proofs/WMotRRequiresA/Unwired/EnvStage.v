@@ -15,7 +15,7 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Generated Require platform_displacement object_list_processor area level_update mario camera save_file surface_load surface_collision memory debug.
+From SM64.Generated Require platform_displacement object_list_processor area level_update mario camera save_file surface_load surface_collision memory debug behavior_data.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.Generic Require ClosedFrame.
@@ -53,11 +53,12 @@ Record env3 (m : mem) : Prop := {
   e3_ptr : forall bp bs, Genv.find_symbol G mario._gMarioState = Some bp -> Genv.find_symbol G level_update._gMarioStates = Some bs ->
     Mem.load Mint32 m bp 0 = Some (Vptr bs Ptrofs.zero);
   e3_flr : BE.flr1 G m;
-  e3_gfx : BG.gfx_ok G m }.
+  e3_gfx : BG.gfx_ok G m;
+  e3_rcs : forall b, Genv.find_symbol G behavior_data._bhvBowserCourseRedCoinStar = Some b -> Mem.load Mint32 m b 0 = Some (Vint (Int.repr 393216)) }.
 Lemma env_of3 : forall m, BE.buddy_env G m -> env3 m.
-Proof. intros m E. constructor; [ exact (BE.be_ptr _ _ E) | exact (BE.be_flr _ _ E) | exact (BE.be_gfx _ _ E) ]. Qed.
+Proof. intros m E. constructor; [ exact (BE.be_ptr _ _ E) | exact (BE.be_flr _ _ E) | exact (BE.be_gfx _ _ E) | exact (BE.be_rcs _ _ E) ]. Qed.
 Lemma env_mk : forall m, env3 m -> (exists f, gl G m Mint16signed save_file._gCurrSaveFileNum 0 = Some (Vint f) /\ 1 <= Int.signed f <= 4) -> BE.buddy_env G m.
-Proof. intros m [A B C] F. constructor; assumption. Qed.
+Proof. intros m [A B C D] F. constructor; assumption. Qed.
 
 Record KE (m0 m : mem) : Prop := {
   ke_sf : SF lp m0 m;
@@ -80,10 +81,11 @@ Proof.
 Qed.
 Lemma ke_env : forall m0 m, KE m0 m -> env3 m0 -> env3 m.
 Proof.
-  intros m0 m [F K] [A B (bpe & bg & o & S1 & S2 & L)]. constructor.
+  intros m0 m [F K] [A B (bpe & bg & o & S1 & S2 & L) Rc]. constructor.
   - intros bp bs Sb Ss. rewrite (K _ bp (or_introl eq_refl) Sb). exact (A bp bs Sb Ss).
   - exact (sf_flr m0 m F B).
   - exists bpe, bg, o. split; [ exact S1 | split; [ exact S2 | ] ]. rewrite (K _ bpe (or_intror (or_introl eq_refl)) S1). exact L.
+  - intros b Sb. rewrite (K _ b (or_intror (or_intror (or_introl eq_refl))) Sb). exact (Rc b Sb).
 Qed.
 
 (* ---- 2. the private frame block, the counter, the body's own stores ---- *)

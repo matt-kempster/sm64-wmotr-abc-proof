@@ -16,7 +16,7 @@
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs Clight.
-From SM64.Generated Require level_update mario save_file.
+From SM64.Generated Require level_update mario save_file behavior_data.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold BuddyGeo.
@@ -31,7 +31,15 @@ Record buddy_env (ge : genv) (m : mem) : Prop := {
     Mem.load Mint32 m bp 0 = Some (Vptr bs Ptrofs.zero);
   be_file : exists f, gl ge m Mint16signed save_file._gCurrSaveFileNum 0 = Some (Vint f) /\ 1 <= Int.signed f <= 4;
   be_flr : flr1 ge m;
-  be_gfx : gfx_ok ge m }.
+  be_gfx : gfx_ok ge m;
+  (* the Bowser course coin star's script: the red coin's init reads its first word (its list); no slot of WMotR runs it *)
+  be_rcs : forall b, Genv.find_symbol ge behavior_data._bhvBowserCourseRedCoinStar = Some b -> Mem.load Mint32 m b 0 = Some (Vint (Int.repr 393216)) }.
+
+(* SpawnWalk.PIN *)
+Lemma be_pin : forall ge m, buddy_env ge m -> (forall bp bs, Genv.find_symbol ge mario._gMarioState = Some bp -> Genv.find_symbol ge level_update._gMarioStates = Some bs ->
+    Mem.load Mint32 m bp 0 = Some (Vptr bs Ptrofs.zero))
+  /\ forall b, Genv.find_symbol ge behavior_data._bhvBowserCourseRedCoinStar = Some b -> Mem.load Mint32 m b 0 = Some (Vint (Int.repr 393216)).
+Proof. intros ge m E. exact (conj (be_ptr _ _ E) (be_rcs _ _ E)). Qed.
 
 Definition ptr_b (ge : genv) (m : mem) : bool :=
   match Genv.find_symbol ge mario._gMarioState, Genv.find_symbol ge level_update._gMarioStates with
@@ -39,10 +47,13 @@ Definition ptr_b (ge : genv) (m : mem) : bool :=
   | _, _ => false end.
 Definition file_b (ge : genv) (m : mem) : bool :=
   match gl ge m Mint16signed save_file._gCurrSaveFileNum 0 with Some (Vint f) => (1 <=? Int.signed f) && (Int.signed f <=? 4) | _ => false end.
-Definition env_b (ge : genv) (m : mem) : bool := ptr_b ge m && file_b ge m && geo_b ge m && gfx_b ge m.
+Definition rcs_b (ge : genv) (m : mem) : bool :=
+  match Genv.find_symbol ge behavior_data._bhvBowserCourseRedCoinStar with
+  | Some b => match CM.load Mint32 m b 0 with Some (Vint w) => Int.eq w (Int.repr 393216) | _ => false end | None => true end.
+Definition env_b (ge : genv) (m : mem) : bool := ptr_b ge m && file_b ge m && geo_b ge m && gfx_b ge m && rcs_b ge m.
 Theorem env_ok : forall ge m, env_b ge m = true -> buddy_env ge m.
 Proof.
-  intros ge m H. unfold env_b in H. apply andb_prop in H as (H & Gx). apply andb_prop in H as (H & Ge). apply andb_prop in H as (P & F).
+  intros ge m H. unfold env_b in H. apply andb_prop in H as (H & Rc). apply andb_prop in H as (H & Gx). apply andb_prop in H as (H & Ge). apply andb_prop in H as (P & F).
   destruct (geo_ok ge m Ge) as (_ & Fl & Tp). constructor.
   - intros bp bs S1 S2. unfold ptr_b in P. rewrite S1, S2, CM.load_eq in P. destruct (Mem.load Mint32 m bp 0) as [[]|]; try discriminate P.
     apply andb_prop in P as (P1 & P2). apply Pos.eqb_eq in P1 as ->. pose proof (Ptrofs.eq_spec i Ptrofs.zero) as Q. rewrite P2 in Q. rewrite Q. reflexivity.
@@ -50,4 +61,5 @@ Proof.
     apply andb_prop in F as (F1 & F2). exists f. split; [ reflexivity | ]. apply Z.leb_le in F1, F2. lia.
   - split; [ intros hd s Fh O _; exact (Fl hd s Fh O) | exact Tp ].
   - exact (gfx_b_ok ge m Gx).
+  - intros b Sb. unfold rcs_b in Rc. rewrite Sb, CM.load_eq in Rc. destruct (Mem.load Mint32 m b 0) as [[ | w | | | | ]|]; try discriminate Rc. apply Int.same_if_eq in Rc. subst w. reflexivity.
 Qed.

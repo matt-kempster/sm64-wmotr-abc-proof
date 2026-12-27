@@ -438,6 +438,8 @@ Proof.
     + exact (proj1 (e_sav _ _ _ _ _ _ _ _ _ _ _ _ E')).
     + destruct (e_geo _ _ _ _ _ _ _ _ _ _ _ _ E') as (_ & Gf & Gt). split; [ intros hd s Fh O _; exact (Gf hd s Fh O) | exact Gt ].
     + exact (e_gfx _ _ _ _ _ _ _ _ _ _ _ _ E').
+    + intros g Sg. rewrite (t_gl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint32 _ g 0 Sg); [ | vm_compute; reflexivity ].
+      match goal with Ev : buddy_env G m |- _ => exact (be_rcs _ _ Ev g Sg) end.
   - split; [ exists rs; exact (conj (e_rings _ _ _ _ _ _ _ _ _ _ _ _ E') (e_in _ _ _ _ _ _ _ _ _ _ _ _ E')) | split; [ exact Rn' | ] ].
     unfold gl. rewrite Sco, CM.load_eq. exact (e_cur _ _ _ _ _ _ _ _ _ _ _ _ E').
   - split; [ | split ].

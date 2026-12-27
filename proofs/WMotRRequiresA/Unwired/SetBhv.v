@@ -77,8 +77,10 @@ Section SB.
     assert (I' : LInv lp pool gB la fl gol k0 nb0 m').
     { apply (dvm_inv lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 m m' HL). apply U. intros z Hz (_ & V). apply V. right. right. split; [ reflexivity | right; right; left; exact Hz ]. }
     assert (R' : LRel0 lp pool k0 nb0 m m').
-    { apply U. intros z Hz ([(_ & K) | (_ & r & Ir & Hr)] & _); [ exact (K POOL eq_refl Hp) | ]. change OW.OSZ with 608 in *. cbn [RSL In] in Ir.
+    { apply U. intros z Hz ([(_ & K) | (_ & r & Ir & Hr)] & _ & _); [ exact (K POOL eq_refl Hp) | ]. change OW.OSZ with 608 in *. cbn [RSL In] in Ir.
       repeat (destruct Ir as [<- | Ir]; [ cbn [fst snd] in Hr; lia | ]). destruct Ir. }
+    assert (KP : PSL pool k0 m').
+    { intros b o L. apply (proj1 (j_o _ _ _ _ _ _ _ _ _ _ _ m H)). rewrite <- L. symmetry. apply (Mem.load_store_other _ _ _ _ _ _ St). right. cbn [size_chunk]. lia. }
     set (RC := fun b z => b = la \/ b = pool /\ exists j, 0 <= j < OW.NSLOT /\ j * OW.OSZ + 96 <= z < j * OW.OSZ + 104).
     assert (URC : Mem.unchanged_on RC m m').
     { apply U. intros z Hz [E | (_ & j & Hj & Hr)]; [ exact (NG _ _ Hl eq_refl (eq_sym E)) | change OW.OSZ with 608 in *; lia ]. }
@@ -90,11 +92,11 @@ Section SB.
     { exists YC. split; [ exact (mem_i_true _ _ yc_live) | ]. exists yc. split; [ exact Sy | ].
       exact (Mem.load_store_same _ _ _ _ _ _ St). }
     split; [ | split; [ exact R' | split ] ].
-    - constructor; [ exact I' | | exact (j9_keep lp pool gB la fl gol k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (opt_keep lp pool gB la fl gol Hp k0 Hk0 nb0 Hnb0 Q R9 R4 m m' H R' KB) | exact (pin_keep lp pool gB la fl gol k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (nw_keep lp pool gB la fl gol k0 nb0 Hnb0 Q R9 R4 m m' H R') ].
+    - constructor; [ exact I' | | exact (j9_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (opt_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R' KP KB) | exact (pin_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (nw_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R') ].
       destruct (i_ls _ _ _ _ _ _ _ _ _ HL) as (rs & fs & L1 & _). intros rs' L1'. rewrite (KR rs L1) in L1'. injection L1' as <-. exact (j_r _ _ _ _ _ _ _ _ _ _ _ m H rs L1).
     - apply U. intros z Hz (_ & [(j & d & Qj & Hj & D & E) | (r & [] & _)]). unfold Dq in D. change OW.OSZ with 608 in *. change OW.NSLOT with 240 in *.
       assert (j = k0) by lia. subst j. exact (HQ Qj).
-    - apply (ListRel.lsr_keep G k0 pool la Hp Hl m m' KR (ls_glob lp pool gB la fl gol k0 nb0 Hnb0 Q R9 R4 m m' H R')). intros k v Hk _ L.
+    - apply (ListRel.lsr_keep G k0 pool la Hp Hl m m' KR (ls_glob lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R')). intros k v Hk _ L.
       rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact L | right ]. unfold OW.O_CMD. change OW.OSZ with 608 in *. cbn [size_chunk]. lia.
   Qed.
   Theorem sbh_w : forall b fd, Genv.find_symbol G SBH = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
