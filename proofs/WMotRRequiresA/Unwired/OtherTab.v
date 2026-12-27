@@ -62,11 +62,24 @@ Definition onames : list (string * nat * list ak) := [
   ("bhv_orange_number_init", 43, []); ("bhv_orange_number_loop", 43, []); ("bhv_object_bubble_init", 43, []); ("bhv_object_bubble_loop", 43, []); 
   ("bhv_object_water_wave_init", 43, []); ("bhv_object_water_wave_loop", 43, []); ("cur_obj_update_floor_height", 21, []); ("bhv_init_room", 21, []); 
   ("is_item_in_array", 21, [any; any]); ("bhv_yellow_coin_loop", 9, []); ("bhv_coin_sparkles_init", 9, []); ("segmented_to_virtual", 14, [any]); 
-  ("find_water_level", 12, [any; any]); ("find_floor", 12, [any; any; any; AK KNp]); ("find_floor_from_list", 12, [any; any; any; any; AK KNp])]%string%nat.
+  ("spawn_mist_from_global", 9, []); ("obj_scale_random", 21, [fr1; any; any]); ("find_water_level", 12, [any; any]); ("find_floor", 12, [any; any; any; AK KNp]); ("find_floor_from_list", 12, [any; any; any; any; AK KNp])]%string%nat.
 Definition otab : list (ident * nat * list ak) := Eval vm_compute in
   map (fun c : string * nat * list ak => let '(s, i, ks) := c in (ident_of_string s, i, ks)) onames ++ ltab.
 Lemma otab_ok : forallb (w_ent_ok [] (tof otab)) otab = true.
 Proof. vm_compute. reflexivity. Qed.
+(* THE SECOND LAYER (SpawnWalk.c_fun): natives that clear raw word 22 through his parentObj or gMarioObject
+   (and the flame, which also writes Mario's prevObj); they call the first layer and clear_particle_flags *)
+Definition xnames : list string := ["bhv_pound_white_puffs_init"; "bhv_ground_snow_init"; "bhv_ground_sand_init"; "bhv_water_mist_spawn_loop";
+  "bhv_flame_mario_loop"; "bhv_snow_leaf_particle_spawn_init"; "bhv_idle_water_wave_loop"]%string.
+Definition xtab : list (ident * nat * list ak) := Eval vm_compute in map (fun s => (ident_of_string s, 9%nat, [])) xnames.
+Lemma xtab_ok : forallb (x_ent_ok otab) xtab = true.
+Proof. vm_compute. reflexivity. Qed.
+Definition x_in (f : ident) : bool := existsb (fun c : ident * nat * list ak => Pos.eqb (fst (fst c)) f && match snd c with [] => true | _ => false end) xtab.
+Lemma x_in_ok : forall f, x_in f = true -> exists i, In (f, i, []) xtab.
+Proof.
+  intros f H. apply existsb_exists in H as (((g & i) & ks) & I & E). cbn [fst snd] in E. apply andb_prop in E as (E1 & E2). apply Pos.eqb_eq in E1. subst g.
+  exists i. destruct ks; [ exact I | discriminate E2 ].
+Qed.
 (* THE SAME BODIES THAT DO NOT SPAWN, by the own-slot walk (ObjSelf): it needs no list, so it serves list 12 too.
    nstab: what is left of otab's bodies when a body that calls an unlisted one is dropped, until nothing changes *)
 Definition nstab : list s_cand := Eval vm_compute in

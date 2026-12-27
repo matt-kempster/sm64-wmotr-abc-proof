@@ -44,7 +44,9 @@ Module CH := CoinHold.
 Definition ops3 : list Z := [0; 14; 17; 42; 45; 12; 16; 35; 39; 40; 47; 8; 5; 1; 6; 9; 10; 13; 15; 20; 31; 33; 43; 50; 29; 53; 51; 28; 30].
 Definition raw_ops : list Z := [13; 14; 15; 16; 17; 20; 31; 39].
 Definition nat_ok (S0 : ident) (i : nat) : bool := match nth_error (words S0) (i + 1) with
-  | Some (Init_addrof f _) => match LinkWalk.a_find f (SH.tof OtherTab.otab) with Some [] => true | _ => false end | _ => false end.
+  | Some (Init_addrof f _) => match LinkWalk.a_find f (SH.tof OtherTab.otab) with Some [] => true | _ => false end || OtherTab.x_in f | _ => false end.
+(* a native of the first layer (otab) or of the second (xtab: it clears raw word 22 of his parent or of Mario) *)
+Definition natp (f : ident) : Prop := LinkWalk.a_find f (SH.tof OtherTab.otab) = Some [] \/ exists i, In (f, i, []) OtherTab.xtab.
 (* the command 28's child is one of the scripts the spawn walk knows *)
 Definition ch_ok (S0 : ident) (i : nat) : bool := match nth_error (words S0) (i + 2) with
   | Some (Init_addrof c _) => ObjSelf.mem_i c LinkWalk.bset | _ => false end.
@@ -251,13 +253,16 @@ Proof.
   - intros _. exact (SH.spw_back lp pool bco la fl gol k0 rs m' _ I (proj1 P)).
   - intros ch q v L. exact (SH.keep_gl lp pool k0 rs [] m m' ch _ bcc q v R Hcc eq_refl L).
 Qed.
-Lemma nat_cst : forall fid bfn fd m t m1 vr, LinkWalk.a_find fid (SH.tof OtherTab.otab) = Some [] -> Genv.find_symbol G fid = Some bfn ->
+Lemma nat_cst : forall fid bfn fd m t m1 vr, natp fid -> Genv.find_symbol G fid = Some bfn ->
   Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd -> eval_funcall function_entry2 G m fd [] t m1 vr -> CST m -> SpW m -> CST m1 /\ KS m m1 /\ CH.Bc bcc m m1.
 Proof.
-  intros fid bfn fd m t m1 vr F S Ff Ev C P.
-  destruct (SH.tof_sem lp H12 Hsq pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) _ _ (SH.trk0 k0 rs) [] eq_refl
-    OtherTab.otab OtherTab.otab_ok fid [] F bfn fd S Ff m [] t m1 vr Ev (Forall2_nil _) (proj2 P)) as (I' & R & _).
-  exact (walk_cst m m1 C P I' R).
+  intros fid bfn fd m t m1 vr F S Ff Ev C P. destruct F as [F | (i & I)].
+  - destruct (SH.tof_sem lp H12 Hsq pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) _ _ (SH.trk0 k0 rs) [] eq_refl
+      OtherTab.otab OtherTab.otab_ok fid [] F bfn fd S Ff m [] t m1 vr Ev (Forall2_nil _) (proj2 P)) as (I' & R & _).
+    exact (walk_cst m m1 C P I' R).
+  - destruct (SH.x_sem lp H12 Hsq pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) _ _ (SH.trk0 k0 rs)
+      OtherTab.otab OtherTab.otab_ok OtherTab.xtab OtherTab.xtab_ok fid i [] I bfn fd S Ff m [] t m1 vr Ev (Forall2_nil _) (proj2 P)) as (I' & R & _).
+    exact (walk_cst m m1 C P I' R).
 Qed.
 (* a native that does not spawn: the own-slot walk; it needs no list fact *)
 Definition OwF : reg := fun b z => (b = pool /\ 0 <= z - oo < 608 /\ forall r, In r LinkWalk.XL -> ~ fst r <= z - oo < snd r) \/ exists g, In g LinkWalk.al4 /\ Genv.find_symbol G g = Some b.
@@ -379,8 +384,11 @@ Lemma ctr2 : forall a b : bool, (a = false -> b = true) -> b = false -> a = true
 Proof. intros [] b H E; [ reflexivity | rewrite (H eq_refl) in E; discriminate E ]. Qed.
 Lemma need3 : forall st w, In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> Z.shiftr w 24 = 12 -> need_sp S0 = false -> nst_op S0 (v_i st) = true.
 Proof. intros st w I E Hw O. exact (ctr2 _ _ (need3a st w I E Hw O)). Qed.
-Lemma nat3 : forall st f o, nat_ok S0 (v_i st) = true -> nth_error (words S0) (v_i st + 1) = Some (Init_addrof f o) -> LinkWalk.a_find f (SH.tof OtherTab.otab) = Some [].
-Proof. intros st f o Q E. unfold nat_ok in Q. rewrite E in Q. destruct (LinkWalk.a_find f (SH.tof OtherTab.otab)) as [[| ? ?]|]; [ reflexivity | discriminate Q | discriminate Q ]. Qed.
+Lemma nat3 : forall st f o, nat_ok S0 (v_i st) = true -> nth_error (words S0) (v_i st + 1) = Some (Init_addrof f o) -> natp f.
+Proof.
+  intros st f o Q E. unfold nat_ok in Q. rewrite E in Q. apply orb_true_iff in Q as [Q | Q]; [ left | right; exact (OtherTab.x_in_ok f Q) ].
+  destruct (LinkWalk.a_find f (SH.tof OtherTab.otab)) as [[| ? ?]|]; [ reflexivity | discriminate Q | discriminate Q ].
+Qed.
 
 Lemma nat_any : forall st w m fid o bfn fd t m1 vr, In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> Z.shiftr w 24 = 12 ->
   nth_error (words S0) (v_i st + 1) = Some (Init_addrof fid o) -> Genv.find_symbol G fid = Some bfn -> Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->
