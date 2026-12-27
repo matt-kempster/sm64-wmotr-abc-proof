@@ -33,6 +33,20 @@ For each position all 16 integer facings **−14000 through −13985** share a m
 
 The unchanged 36145 reaches X = 1445.706, Z = −5454.875 on 3675 without touching a wall. Turning to −14000 requires a change of 22,508 yaw units, about **123.64°**. The [late controller checks](positive-controls.py) found no change in position, velocity, speed, facing, action, floor, two camera bits, camera mode or wall order through 3675. For each row test inherited A, release at the first changed sample and stay released, or A up throughout. Each case has 9,472 plans, **56,832 in total**. Start on 3669 through 3675 with each of 256 B, Z, L, R and C-button combinations, holding, alternating with zero or alternating with its complement while cycling sticks. Also test all 64 × 64 pairs without C-left or C-right on 3674 and 3675 with opposite diagonal sticks. This leaves changes earlier in the route open.
 
+### Watch the 1509 turn
+
+For a demonstration of an actual box-star pickup, I’d pick row **36437**. It uses the speed Mario already has at the position he actually reaches. The remaining gap is a big one. He needs to turn about 124° in time for the next update. The controller tests above haven’t produced that turn.
+
+The three local videos are in `build/pss-tyler/turn1509-film/` in the workspace. The JP recording starts PSS through level select with A already down. Mario holds it throughout. The right panel marks the one change inside the course, from facing +8508 to −14000 after sample 3674. The game supplies the sound. The speed, facing, position and action readings match the separate JP replay on every sample from 34 through 3965.
+
+| Video | What to watch for |
+| --- | --- |
+| `PSS-T11-Full.mp4` | Entry through the star dance at normal speed. The release from 982 starts at 1:59.77. The last unedited sample is at 2:02.73. The box breaks at 2:04.80 and Mario takes its own star at 2:08.53. |
+| `PSS-T11-Finish.mp4` | The same finish from sample 3560. Watch the turn at 3.83 s and the grab at 9.60 s. |
+| `PSS-T11-Turn.mp4` | Side by side at quarter speed from sample 3615 through 3774, with the assisted run’s sound slowed to match. Both sides use the same inputs. The first different picture is at 8.00 s. This clip ends after the star appears. |
+
+Pause the comparison at sample **3675**. Both speeds read **+315.332**, and the stick is centered. On the left Mario is still decelerating on 1509 at X = 1445.739, moving away from the rail. On the right he has already hit 903 then 1038 at nim’s T11 and entered freefall at X = 921.274. Two updates later he lands on 1033. The left run misses the box. The right run needs no further edits.
+
 ## A pickup by supplying only speed
 
 On [the closest raw 1038 approach](late-branches.md), short row 590 turns on 1190 → 1042 → 1189 → 1042 → 1189. The last turn is on 3702. At 3704 the controller reaches (1326.428955, −2333.166016, −5713.156250), **+281.646545**, yaw **−13562**. Two neutral updates give five pushes from 1038 alone on 3706.
