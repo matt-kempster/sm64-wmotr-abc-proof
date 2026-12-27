@@ -83,7 +83,7 @@ Definition w_fun (W : list (Z * Z)) (bs : list ident) (ce : composite_env) (tab 
   && params_ok ss sn sf ps sk && l_params sb kc ps ks
   && forallb (fun t => l_free sb kc (fst t)) (fn_temps f).
 (* a clear of the particle flags: a temp loaded from gMarioObject, or from the running slot's parentObj, then
-   sets, then one store to raw word 22 (224..228) or prevObj (108..112) of the slot it names *)
+   sets, then one store to raw word 22 (224..228), raw word 27 (244..248) or prevObj (108..112) of the slot it names *)
 Section CCHK.
   Variable bs : list ident.
   Variable ce : composite_env.
@@ -95,7 +95,7 @@ Section CCHK.
   Fixpoint tl_chk (a : ident) (s : statement) : bool :=
     match s with
     | Ssequence (Sset x r as s1) s2 => negb (Pos.eqb x a) && wc s1 && tl_chk a s2
-    | Sassign l _ => m32 (typeof l) && match lad ce [a] l with Some d => (d =? 108) || (d =? 224) | None => false end
+    | Sassign l _ => m32 (typeof l) && match lad ce [a] l with Some d => (d =? 108) || (d =? 224) || (d =? 244) | None => false end
     | _ => false
     end.
   Definition blk (s : statement) : bool :=
@@ -160,8 +160,8 @@ Section SOUND.
   Definition SLW (o : ptrofs) : Prop := exists j, 0 <= j < OW.NSLOT /\ o = Ptrofs.repr (j * OW.OSZ) /\ ~ Q j /\ (wx W = true -> j <> k0).
   Definition slotw (v : val) : Prop := forall b o, v = Vptr b o -> b = pool /\ SLW o.
   (* the tracked cells *)
-  (* of a tracked slot: not prevObj (Mario's: the flame writes it) nor raw word 22 (the particle flags a native clears) *)
-  Definition Dq (d : Z) : Prop := 16 <= d < 96 \/ 104 <= d < 108 \/ 112 <= d < 224 \/ 228 <= d < 608.
+  (* of a tracked slot: not prevObj (Mario's: the flame writes it) nor raw words 22 and 27 (what a native writes in his parent or in Mario) *)
+  Definition Dq (d : Z) : Prop := 16 <= d < 96 \/ 104 <= d < 108 \/ 112 <= d < 224 \/ 228 <= d < 244 \/ 248 <= d < 608.
   Lemma dq_t : forall d, Dq d -> Dt d.
   Proof. unfold Dq, Dt. intros. lia. Qed.
   Definition QCt (z : Z) : Prop := exists j d, Q j /\ 0 <= j < OW.NSLOT /\ Dq d /\ z = j * OW.OSZ + d.
@@ -174,9 +174,11 @@ Section SOUND.
   Definition RQ (rs : list (list Z)) : Prop := nth 9 rs [] = R9 /\ nth 4 rs [] = R4 /\
     forall j, Q j -> 0 <= j < OW.NSLOT /\ exists i, (i < 12)%nat /\ In j (nth i rs []).
   (* his parentObj, when a pointer, and gMarioObject are slots: what a clear of the particle flags writes through *)
+  (* and his `behavior' names a live script (BEGIN reads it; a coin sets it, SetBhv) *)
   Definition OPT (m : mem) : Prop :=
     (forall b o, Mem.load Mint32 m pool (k0 * OW.OSZ + 104) = Some (Vptr b o) -> exists j, 0 <= j < OW.NSLOT /\ Vptr b o = OW.slot_v pool j)
-    /\ (forall g b o, Genv.find_symbol G OLP._gMarioObject = Some g -> Mem.load Mint32 m g 0 = Some (Vptr b o) -> exists j, 0 <= j < OW.NSLOT /\ Vptr b o = OW.slot_v pool j).
+    /\ (forall g b o, Genv.find_symbol G OLP._gMarioObject = Some g -> Mem.load Mint32 m g 0 = Some (Vptr b o) -> exists j, 0 <= j < OW.NSLOT /\ Vptr b o = OW.slot_v pool j)
+    /\ OW.bhv_at G pool m k0.
   Record WInv (m : mem) : Prop := {
     j_l : LInv0 m;
     j_r : forall rs, OW.rings m pool la = Some rs -> RQ rs;
@@ -207,9 +209,9 @@ Section SOUND.
     intros m m' H R g b v I Sg L. rewrite <- L. refine (r_ld lp pool k0 nb0 Hnb0 Mint32 m m' g b 0 (w_nb m H) R Sg _).
     apply negb_true_iff. refine (fb_in _ _ g skip_ls _). destruct I as [-> | I]; [ left; reflexivity | right; exact I ].
   Qed.
-  Lemma opt_keep : forall m m', WInv m -> LRel0 m m' -> OPT m'.
+  Lemma opt_keep : forall m m', WInv m -> LRel0 m m' -> OW.bhv_at G pool m' k0 -> OPT m'.
   Proof.
-    intros m m' H R. destruct (j_o m H) as (A & B). split.
+    intros m m' H R KB. destruct (j_o m H) as (A & B & _). split; [ | split; [ | exact KB ] ].
     - intros b o L. apply A. rewrite <- L. symmetry. refine (r_ld_s lp pool Hp k0 nb0 Hnb0 Mint32 m m' 104 (w_nb m H) R _). cbn [size_chunk]. unfold RSL. cbn [In]. tauto.
     - intros g b o Sg L. apply (B g b o Sg). rewrite <- L. symmetry. refine (r_ld lp pool k0 nb0 Hnb0 Mint32 m m' _ g 0 (w_nb m H) R Sg _). vm_compute. reflexivity.
   Qed.
@@ -222,11 +224,14 @@ Section SOUND.
       - intros j i Hj Hi. unfold OW.O_NEXT, OW.O_PREV in Hi. right. split; [ reflexivity | ]. exists j, (96, 104).
         split; [ exact Hj | split; [ cbn; tauto | cbn [fst snd]; lia ] ].
       - intros i. left. exact (pb_glob lp pool gB Hp nb0 Hnb0 _ _ Hl eq_refl eq_refl). }
+    assert (KB : OW.bhv_at G pool m' k0).
+    { apply (OW.bhv_at_eq G pool m m' k0); [ | exact (proj2 (proj2 (j_o m H))) ]. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U0 (g_valid lp nb0 Hnb0 _ _ _ (w_nb m H) Hp)).
+      intros z Hz. right. split; [ reflexivity | ]. exists k0, (524, 528). split; [ exact Hk0 | split; [ cbn; tauto | unfold OW.O_BHV in Hz; cbn [fst snd size_chunk] in *; lia ] ]. }
     split; [ | split; [ exact R' | split; [ exact (Mem.unchanged_on_implies _ _ _ _ U (fun b z Hz _ => or_intror Hz)) | ] ] ].
     2:{ apply (ListRel.lsr_keep G k0 pool la Hp Hl m m' KR (ls_glob m m' H R')). intros k v Hk _ L.
       refine (Mem.load_unchanged_on _ _ _ _ _ _ _ U0 _ L). intros z Hz. right. split; [ reflexivity | ]. exists k, (460, 500).
       split; [ exact Hk | split; [ cbn; tauto | unfold OW.O_CMD in Hz; cbn [fst snd size_chunk] in *; lia ] ]. }
-    constructor; [ exact I' | | exact (j9_keep m m' H R') | exact (opt_keep m m' H R') ].
+    constructor; [ exact I' | | exact (j9_keep m m' H R') | exact (opt_keep m m' H R' KB) ].
     destruct (i_ls _ _ _ _ _ _ _ _ _ (j_l m H)) as (rs & fs & L1 & _). intros rs' L1'.
     rewrite (KR rs L1) in L1'. injection L1' as <-. exact (j_r m H rs L1).
   Qed.
@@ -332,8 +337,13 @@ Section SOUND.
       + refine (Mem.unchanged_on_implies _ _ _ _ U1 (fun x z Hz _ => _)). destruct (QA x z Hz) as (E & A1 & A2). split; [ exact A1 | split; [ exact A2 | ] ].
         rewrite E. apply (UnloadObj.gblk_not G _ _ _ Hp). vm_compute. reflexivity.
       + exact (Mem.unchanged_on_implies _ _ _ _ U (fun x z Hz _ => proj2 (QA x z Hz))). }
+    assert (KB : OW.bhv_at G pool m' k0).
+    { apply (OW.bhv_at_eq G pool m m' k0); [ | exact (proj2 (proj2 (j_o m HX))) ].
+      refine (Mem.load_unchanged_on_1 (fun b0 z => b0 = pool /\ k0 * OW.OSZ + 524 <= z < k0 * OW.OSZ + 528) _ _ _ _ _ (UP _ _) (g_valid lp nb0 Hnb0 _ _ _ N Hp) _).
+      + intros b0 z (-> & Hz). split; [ reflexivity | ]. replace z with (k0 * OW.OSZ + (z - k0 * OW.OSZ)) by lia. apply (QB k0 _ (fun E => Nk (eq_sym E)) Hk0). unfold Dt. lia.
+      + intros z Hz. unfold OW.O_BHV in Hz. cbn [size_chunk] in Hz. split; [ reflexivity | lia ]. }
     split; [ | split; [ split; [ exact Rl | split ] | ] ].
-    - constructor; [ exact I' | | exact (j9_keep m m' HX Rl) | exact (opt_keep m m' HX Rl) ]. intros rs' E. rewrite R' in E. injection E as <-. split; [ | split ].
+    - constructor; [ exact I' | | exact (j9_keep m m' HX Rl) | exact (opt_keep m m' HX Rl KB) ]. intros rs' E. rewrite R' in E. injection E as <-. split; [ | split ].
       + rewrite ObjRing.upd_nth_ne by lia. rewrite (proj2 (TK 9%nat ltac:(lia))). exact Q9.
       + rewrite ObjRing.upd_nth_ne by lia. rewrite (proj2 (TK 4%nat ltac:(lia))). exact Q4.
       + intros j Qj. destruct (QQ j Qj) as (Rj & i & Hi12 & I). split; [ exact Rj | exists i ]. split; [ exact Hi12 | ].
@@ -829,14 +839,14 @@ Section SOUND.
     Proof.
       induction s; intros a C le m t le' m' out X I T Ha; try discriminate C.
       - cbn [tl_chk] in C. apply andb_prop in C as (C1 & C2). apply m32_e in C1. destruct (lad ce [a] e0) as [d |] eqn:Ed; [ | discriminate C2 ].
-        assert (Hd : d = 108 \/ d = 224) by (apply orb_true_iff in C2 as [Q0 | Q0]; apply Z.eqb_eq in Q0; auto).
+        assert (Hd : d = 108 \/ d = 224 \/ d = 244) by (apply orb_true_iff in C2 as [Q0 | Q0]; [ apply orb_true_iff in Q0 as [Q0 | Q0] | ]; apply Z.eqb_eq in Q0; auto).
         apply RenderAnim.assign_inv in X as (b' & o' & bf & v2 & v & Hlv & _ & _ & Has & -> & _).
         destruct (lad_at le m a e0 b' o' bf d T Ha Hlv Ed ltac:(lia)) as (-> & -> & j & Hj & Eo & _).
         inv Has; [ | congruence ]. match goal with Hx : access_mode _ = By_value _ |- _ => rewrite C1 in Hx; injection Hx as <- end.
         match goal with Hs : Mem.storev _ _ _ _ = Some _ |- _ => unfold Mem.storev in Hs; rewrite Eo in Hs; rename Hs into St end.
         destruct (w_inv m m' I) as (I' & R'); [ | exact (conj I' (conj R' T)) ].
         eapply Mem.store_unchanged_on; [ exact St | ]. cbn [size_chunk]. intros i Hi.
-        refine (dfx_off j d 4 i Hj ltac:(lia) ltac:(change OW.OSZ with 608; lia) _ Hi _); [ destruct Hd as [-> | ->]; vm_compute; reflexivity | ].
+        refine (dfx_off j d 4 i Hj ltac:(lia) ltac:(change OW.OSZ with 608; lia) _ Hi _); [ destruct Hd as [-> | [-> | ->]]; vm_compute; reflexivity | ].
         intros (_ & [(j' & d' & _ & Hj' & D' & E) | (r & Ir & _)]); [ | rewrite W0 in Ir; destruct Ir ].
         unfold Dq in D'. change OW.OSZ with 608 in *. lia.
       - destruct s1; try discriminate C. cbn [tl_chk] in C. apply andb_prop in C as (C & C3). apply andb_prop in C as (C1 & C2).
@@ -857,7 +867,7 @@ Section SOUND.
       destruct (wc_ok _ _ _ _ _ _ _ C2 X1 I T) as (I1 & R1 & T1). apply RenderAnim.set_inv in X1 as (v & Ev & -> & -> & _).
       destruct (RenderAnim.ev_gvar G e m le g ty v Mint32 Eg0 C1 Ev) as (bg & Sg & Lg). cbn [Mem.loadv] in Lg. rewrite Ptrofs.unsigned_zero in Lg.
       apply orb_true_iff in C3 as [C3 | C3]; apply andb_prop in C3 as (Eg & C3); apply Pos.eqb_eq in Eg; subst g.
-      - refine (tl_ok s2 a C3 _ _ _ _ _ _ X2 I1 T1 _). intros v0 L. rewrite PTree.gss in L. injection L as <-. intros b o ->. exact (proj2 (j_o m I) bg b o Sg Lg).
+      - refine (tl_ok s2 a C3 _ _ _ _ _ _ X2 I1 T1 _). intros v0 L. rewrite PTree.gss in L. injection L as <-. intros b o ->. exact (proj1 (proj2 (j_o m I)) bg b o Sg Lg).
       - destruct s2; try discriminate C3. destruct s2_1 as [ | | b l | | | | | | | | | | | ]; try discriminate C3. destruct l as [ | | | | | | | | | | | l0 fi tf | | ]; try discriminate C3.
         apply andb_prop in C3 as (C3 & C7). apply andb_prop in C3 as (C3 & C6). apply andb_prop in C3 as (C4 & C5). apply m32_e in C4.
         destruct (lad ce [a] (Efield l0 fi tf)) as [d |] eqn:Ed; [ | discriminate C6 ]. apply Z.eqb_eq in C6. subst d.

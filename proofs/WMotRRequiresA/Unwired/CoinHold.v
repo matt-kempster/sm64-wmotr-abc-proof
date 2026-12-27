@@ -355,7 +355,7 @@ Proof.
   { apply orb_prop in Q as [Q | Q]; apply Nat.eqb_eq in Q; rewrite Q in HI, At.
     - change (2 + 1)%nat with 3%nat in At. rewrite (cadb_of 3 _ _ _ AD3 At) in S. exact (proj2 (init_co m bfn fd t m1 vr HI S F Ev)).
     - change (5 + 1)%nat with 6%nat in At. rewrite (cadb_of 6 _ _ _ AD6 At) in S. exact (proj2 (loop_co m bfn fd t m1 vr HI S F Ev)). }
-  destruct K as (K & Kc). exact (vm_kd lp pool bcc k0 m m1 st Hst Kc K HV).
+  destruct K as (K & Kc). exact (vm_kd lp pool bcc k0 m m1 st Hst Kc (fun ch d v W L => K ch d v (fun i0 Hi => or_introl (W i0 Hi)) L) HV).
 Qed.
 
 (* ---- 7. the whole update ---- *)

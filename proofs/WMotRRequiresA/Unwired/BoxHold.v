@@ -188,9 +188,9 @@ Proof.
   - apply N. unfold OSZ in *. lia.
   - apply N. exists OLP._gObjectPool. split; [ left; reflexivity | exact Hp ].
 Qed.
-Lemma bw_ow : forall m m', HK m m' -> cur m' -> KD (fun d => 524 <= d < 528) m m' -> BW lp pool bco k0 m -> BW lp pool bco k0 m'.
+Lemma bw_ow2 : forall m m', HK m m' -> cur m' -> bhv_at G pool m' k0 -> BW lp pool bco k0 m -> BW lp pool bco k0 m'.
 Proof.
-  intros m m' K C KB [B1 (bt & St & B2) _ (id & I & b & Sb & L) B5].
+  intros m m' K C Bh [B1 (bt & St & B2) _ _ B5].
   assert (Kg : forall id b ch q v, Genv.find_symbol G id = Some b -> existsb (Pos.eqb id) NBL = false -> Mem.load ch m b q = Some v -> Mem.load ch m' b q = Some v)
     by (intros id1 b1 ch q v S N L1; exact (hk_g _ _ _ _ _ _ _ _ _ _ K ch b1 q v (UnloadObj.gblk_not G NBL id1 b1 S N) (fun _ _ Q => Gl id1 b1 S (proj1 Q)) L1)).
   constructor; [ | | exact C | | ].
@@ -198,9 +198,14 @@ Proof.
     apply (Kg s bs _ _ _ S); [ | exact Lv ]. apply negb_true_iff. exact (proj1 (forallb_forall _ _) LU.scr_nbl s Is).
   - exists bt. split; [ exact St | ]. intros j id1 Hj. destruct (B2 j id1 Hj) as (hb & Sh & Lh). exists hb. split; [ exact Sh | ].
     exact (Kg _ _ _ _ _ St ltac:(vm_compute; reflexivity) Lh).
-  - exists id. split; [ exact I | exists b ]. split; [ exact Sb | ]. apply (KB Mint32 524 _); [ cbn [size_chunk]; intros; lia | exact L ].
+  - exact Bh.
   - intros id3 I3. destruct (B5 id3 I3) as (b3 & v3 & S3 & L3). exists b3, v3. split; [ exact S3 | ].
     apply (Kg _ _ _ _ _ S3); [ | exact L3 ]. apply negb_true_iff. exact (proj1 (forallb_forall _ _) LU.bh3_nbl id3 I3).
+Qed.
+Lemma bw_ow : forall m m', HK m m' -> cur m' -> KD (fun d => 524 <= d < 528) m m' -> BW lp pool bco k0 m -> BW lp pool bco k0 m'.
+Proof.
+  intros m m' K C KB D. apply (bw_ow2 m m' K C); [ | exact D ]. destruct (bw_b _ _ _ _ _ D) as (id & I & b & Sb & L).
+  exists id. split; [ exact I | exists b ]. split; [ exact Sb | ]. apply (KB Mint32 524 _); [ cbn [size_chunk]; intros; lia | exact L ].
 Qed.
 Lemma sd_tr : forall a b c, SD a b -> SD b c -> SD a c.
 Proof. intros a b c (A1 & A2 & A3) (B1 & B2 & B3). split; [ auto | split; [ | exact (SurfMore.sm_t _ _ _ _ _ A3 B3) ] ]. intros k Hk N O. exact (B2 k Hk N (A2 k Hk N O)). Qed.
@@ -353,7 +358,7 @@ Proof.
   - subst m1. split; [ reflexivity | exact HI ].
 Qed.
 Lemma vm_kd : forall m m' st, In st vm_tab -> (forall ch q v, Mem.load ch m bcc q = Some v -> Mem.load ch m' bcc q = Some v) ->
-  KD (fun d => 460 <= d < 500 \/ 524 <= d < 528) m m' -> VM m st -> VM m' st.
+  KD (fun d => 460 <= d < 500) m m' -> VM m st -> VM m' st.
 Proof.
   intros m m' st Hst Kc K ((b & S & Lc) & Li & Lk). destruct (BX.st_facts st Hst) as (_ & _ & Hd & _).
   assert (Kp : forall ch q v, oo + 460 <= q -> q + size_chunk ch <= oo + 500 -> Mem.load ch m pool q = Some v -> Mem.load ch m' pool q = Some v).
@@ -369,7 +374,7 @@ Lemma box_nat : forall s0 w m fid bfn fd t m1 vr, In s0 vm_tab -> v_s s0 = BOXS 
 Proof.
   intros s0 w m fid bfn fd t m1 vr I E Hw Ho HI At S F Ev st Hst HV. pose proof (proj1 (forallb_forall _ _) box_12 s0 I) as Q. cbv beta in Q.
   rewrite E, Pos.eqb_refl, Hw, Ho in Q. cbn [negb orb Z.eqb Pos.eqb] in Q. apply Nat.eqb_eq in Q. rewrite Q in HI, At. destruct HI as (P & M).
-  destruct (nat_np m bfn fd fid t m1 vr P M At S F Ev) as (_ & _ & _ & _ & _ & Kc & K & _). exact (vm_kd m m1 st Hst Kc K HV).
+  destruct (nat_np m bfn fd fid t m1 vr P M At S F Ev) as (_ & _ & _ & _ & _ & Kc & K & _). exact (vm_kd m m1 st Hst Kc (fun ch d v W L => K ch d v (fun i0 Hi => or_introl (W i0 Hi)) L) HV).
 Qed.
 (* ---- 5. the whole update ---- *)
 Lemma sd_refl : forall m, SD m m.

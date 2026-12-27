@@ -225,7 +225,7 @@ Proof. intros m H. exact (CH.co_b _ _ _ _ _ _ _ _ _ _ _ (proj1 (proj1 H))). Qed.
 (* a native, or the random stream: a walk of a table *)
 Notation WI nb := (SW.WInv lp pool bco la fl gol k0 nb (SH.trk k0 rs) (nth 9 rs []) (nth 4 rs [])).
 Notation WR nb := (SW.WRel lp pool k0 nb (SH.trk k0 rs) []).
-Notation KS := (KD (fun d => 460 <= d < 500 \/ 524 <= d < 528)).
+Notation KS := (KD (fun d => 460 <= d < 500)).
 Lemma walk_cst : forall m m', CST m -> SpW m -> WI (Mem.nextblock m) m' -> WR (Mem.nextblock m) m m' -> CST m' /\ KS m m' /\ CH.Bc bcc m m'.
 Proof.
   intros m m' (([A B C D] & Xl & Pk) & _) P I R. pose proof (SH.keep_hk lp pool bco la fl gol PB no so Hp k0 rs m0 Vr [] m m' P I R) as K.
@@ -235,21 +235,16 @@ Proof.
     intros z Hz. right. split; [ reflexivity | ]. exists r. split; [ exact Ir | unfold SW.OW.OSZ, OSZ in *; lia ]. }
   assert (KW : KS m m').
   { intros ch d v W L. pose proof (size_chunk_pos ch) as Sz. pose proof (W d ltac:(lia)) as W1. pose proof (W (d + size_chunk ch - 1) ltac:(lia)) as W2.
-    assert (E : exists r, In r LinkWalk.RSL /\ fst r <= d /\ d + size_chunk ch <= snd r).
-    { destruct W1 as [W1 | W1].
-      - exists (460, 500). cbn [fst snd]. split; [ unfold LinkWalk.RSL; cbn [In]; tauto | ].
-        destruct (Z_lt_le_dec (d + size_chunk ch) 501) as [Q | Q]; [ lia | pose proof (W 500 ltac:(lia)); lia ].
-      - exists (524, 528). cbn [fst snd]. split; [ unfold LinkWalk.RSL; cbn [In]; tauto | lia ]. }
-    destruct E as (r & Ir & D1 & D2). exact (KR r ch d v Ir D1 D2 L). }
+    refine (KR (460, 500) ch d v _ _ _ L); [ unfold LinkWalk.RSL; cbn [In]; tauto | cbn [fst]; lia | cbn [snd]; lia ]. }
   assert (KP : PK m').
   { intros v L. apply (KR (104, 108) Mint32 104 v); [ unfold LinkWalk.RSL; cbn [In]; tauto | cbn [fst]; lia | cbn [snd size_chunk]; lia | exact (Pk v L) ]. }
   split; [ split; [ split; [ constructor | exact (conj (ListRel.lsr_trans _ _ _ _ _ Xl (proj2 (proj2 R))) KP) ] | ] | split; [ exact KW | ] ].
   - exact (Ple_trans _ _ _ A (proj1 F)).
   - exact (hk_t _ _ _ _ _ _ _ _ _ _ _ B K).
   - exact (SurfSame.lk_t _ _ _ _ _ _ C (CH.ap_lk lp PB no m0 N0 PBv _ m m' (SH.fsk_apart lp PB Gl) A F)).
-  - apply (bw_ow lp pool la bco PB no so Gl k0 rs m m' K); [ | | exact D ].
+  - apply (bw_ow2 lp pool la bco PB no so Gl k0 rs m m' K); [ | | exact D ].
     + exact (LinkWalk.i_co _ _ _ _ _ _ _ _ _ (SW.j_l _ _ _ _ _ _ _ _ _ _ _ _ I)).
-    + intros ch d v W L. apply (KW ch d v); [ | exact L ]. intros i Hi. right. exact (W i Hi).
+    + exact (proj2 (proj2 (SW.j_o _ _ _ _ _ _ _ _ _ _ _ _ I))).
   - intros _. exact (SH.spw_back lp pool bco la fl gol k0 rs m' _ I (proj1 P)).
   - intros ch q v L. exact (SH.keep_gl lp pool k0 rs [] m m' ch _ bcc q v R Hcc eq_refl L).
 Qed.
@@ -285,17 +280,14 @@ Proof.
   { intros r D0 Ir W. apply (kd_ow pool k0 _ _ m m' R). intros b q [(_ & _ & N) | (g & I & S)] E Q; [ exact (N r Ir (W _ Q)) | subst b; exact (al4_ne g _ _ Ep I S Hp) ]. }
   assert (KW : KS m m').
   { intros ch d v W L. pose proof (size_chunk_pos ch) as Sz. pose proof (W d ltac:(lia)) as W1.
-    destruct W1 as [W1 | W1]; [ refine (KX (460, 500) (fun i => 460 <= i < 500) _ (fun i Hi => Hi) ch d v _ L) | refine (KX (524, 528) (fun i => 524 <= i < 528) _ (fun i Hi => Hi) ch d v _ L) ].
-    1,3: unfold LinkWalk.XL; cbn [In]; tauto.
-    2:{ intros i Hi. pose proof (W i Hi). lia. }
-    intros i Hi. pose proof (W i Hi). destruct (Z_lt_le_dec i 500) as [Q | Q]; [ lia | ]. pose proof (W 500 ltac:(lia)). lia. }
+    refine (KX (460, 500) (fun i => 460 <= i < 500) _ (fun i Hi => Hi) ch d v _ L); [ unfold LinkWalk.XL; cbn [In]; tauto | intros i Hi; exact (W i Hi) ]. }
   split; [ split; [ constructor | split; [ exact (ListRel.lsr_trans _ _ _ _ _ Xl (own_lsr OwF m m' owf_ownr A R)) | apply (pk_t m m' Pk); apply (KX (104, 108)); [ unfold LinkWalk.XL; cbn [In]; tauto | intros d Hd; exact Hd ] ] ] | split; [ exact KW | ] ].
   - exact (Ple_trans _ _ _ A (proj1 R)).
   - exact (hk_t _ _ _ _ _ _ _ _ _ _ _ B K).
   - exact (SurfSame.lk_t _ _ _ _ _ _ C (CH.own_lk lp pool PB no Hp Gl k0 m0 N0 PBv OwF m m' owf_ownr A R)).
   - apply (bw_ow lp pool la bco PB no so Gl k0 rs m m' K); [ | | exact D ].
     + apply (fr_keep _ _ _ _ _ _ _ R (bw_o _ _ _ _ _ D)). intros i _ [(E & _) | (g & I & S)]; [ revert E; ne Hco Hp | exact (al4_ne g _ _ Eo I S Hco) ].
-    + intros ch d v W L. apply (KW ch d v); [ | exact L ]. intros i Hi. right. exact (W i Hi).
+    + apply (KX (524, 528)); [ unfold LinkWalk.XL; cbn [In]; tauto | intros d Hd; exact Hd ].
   - intros ch q v L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _ [(E & _) | (g & I & S)]; [ revert E; ne Hcc Hp | exact (al4_ne g _ _ Ec I S Hcc) ].
 Qed.
 Lemma own_nat : forall fid i bfn fd m t m1 vr, In (fid, i, []) OtherTab.nstab -> Genv.find_symbol G fid = Some bfn -> Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd ->

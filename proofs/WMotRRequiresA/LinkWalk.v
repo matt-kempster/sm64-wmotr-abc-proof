@@ -151,7 +151,9 @@ Definition bset : list ident := [BD._bhvBreakBoxTriangle; BD._bhvRotatingExclama
   BD._bhvObjectWaterSplash; BD._bhvGoldenCoinSparkles; BD._bhvWallTinyStarParticle; BD._bhvWaterDropletSplash; BD._bhvCoinSparkles; BD._bhvSmallParticle;
   BD._bhvBubbleSplash; BD._bhvPoundTinyStarParticle; BD._bhvPunchTinyTriangle; BD._bhvHidden1UpInPole; BD._bhvHidden1UpInPoleTrigger;
   (* by the script command 28, and by Mario's particle spawners *)
-  BD._bhvWhitePuff1; BD._bhvWhitePuff2; BD._bhvCannonBarrel; BD._bhvBlackSmokeMario; BD._bhvWaterMist; BD._bhvTreeSnow; BD._bhvTreeLeaf; BD._bhvSparkle].
+  BD._bhvWhitePuff1; BD._bhvWhitePuff2; BD._bhvCannonBarrel; BD._bhvBlackSmokeMario; BD._bhvWaterMist; BD._bhvTreeSnow; BD._bhvTreeLeaf; BD._bhvSparkle;
+  (* by the coins, the 1-ups and object_step *)
+  BD._bhvSparkleSpawn; BD._bhvObjectBubble; BD._bhvOrangeNumber].
 Lemma bset_ok : forallb (fun s => sp_scr s && existsb (Pos.eqb s) (map BhvVM.v_s BhvVM.vm_tab)) bset = true.
 Proof. vm_compute. reflexivity. Qed.
 
@@ -195,8 +197,9 @@ Definition l_ent_ok (tab : atab) (c : ident * nat * list ak) : bool :=
 Lemma ltab_ok : forallb (l_ent_ok ltab_of) ltab = true.
 Proof. vm_compute. reflexivity. Qed.
 
-(* the running slot's type, respawn cells, collisionData, script cursor and stack, behavior *)
-Definition RSL : list (Z * Z) := [(0, 2); (502, 504); (536, 540); (604, 608); (460, 500); (524, 528); (104, 108)].
+(* the running slot's type, respawn cells, collisionData, script cursor and stack, parentObj (not behavior: a coin sets
+   its own, Unwired/SetBhv) *)
+Definition RSL : list (Z * Z) := [(0, 2); (502, 504); (536, 540); (604, 608); (460, 500); (104, 108)].
 
 (* globals the script loop and a surface load write, and no invariant reads *)
 Definition vmg : list ident := [behavior_script._gCurBhvCommand; surface_load._gDynamicSurfacePartition;
@@ -378,7 +381,7 @@ Section SOUND.
      surface pools), nor the running slot's cursor, stack
      and type: the script loop's own stores and a surface load keep it *)
   Definition VMC (b : block) (z : Z) : Prop :=
-    (exists g, mem_i g vmg = true /\ Genv.find_symbol G g = Some b) \/ (forall g, Genv.find_symbol G g <> Some b) \/ (b = pool /\ (k0 * OW.OSZ + 460 <= z < k0 * OW.OSZ + 500 \/ k0 * OW.OSZ <= z < k0 * OW.OSZ + 2)).
+    (exists g, mem_i g vmg = true /\ Genv.find_symbol G g = Some b) \/ (forall g, Genv.find_symbol G g <> Some b) \/ (b = pool /\ (k0 * OW.OSZ + 460 <= z < k0 * OW.OSZ + 500 \/ k0 * OW.OSZ <= z < k0 * OW.OSZ + 2 \/ k0 * OW.OSZ + 524 <= z < k0 * OW.OSZ + 528)).
   Lemma vm_np : ~ exists g, mem_i g vmg = true /\ Genv.find_symbol G g = Some pool.
   Proof. intros (g & Ig & Q). assert (g = POOL) by (eapply Genv.genv_vars_inj; eassumption). subst g. discriminate Ig. Qed.
   Definition GK2 (b : block) (z : Z) : Prop := (GK b z \/ RSC b z) /\ ~ VMC b z.

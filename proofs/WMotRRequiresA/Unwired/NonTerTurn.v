@@ -109,9 +109,9 @@ Lemma c9 : forall i j ch d x, (i = 4 \/ i = 9)%nat -> In j (nth i rs []) -> Othe
 Proof.
   intros i j ch d x Hi I D L. apply OtherKeep.rd_cE in D. refine (OtherKeep.hk9 lp pool la PB no so rs k0 m m' i j K Hi I (ne_k0 i j ltac:(lia) I) ch d x _ L). intros z Hz. unfold LidUpd.Dk. lia.
 Qed.
-Lemma c0 : forall j ch d x, In j (nth 0 rs []) -> 228 <= d -> d + size_chunk ch <= 608 ->
+Lemma c0 : forall j ch d x, In j (nth 0 rs []) -> 248 <= d -> d + size_chunk ch <= 608 ->
   Mem.load ch m pool (j * OW.OSZ + d) = Some x -> Mem.load ch m' pool (j * OW.OSZ + d) = Some x.
-Proof. intros j ch d x I D1 D2 L. exact (OtherKeep.hk0 lp pool la PB no so rs k0 m m' j ch d x K I (ne_k0 0%nat j ltac:(lia) I) ltac:(lia) D2 (or_intror D1) L). Qed.
+Proof. intros j ch d x I D1 D2 L. exact (OtherKeep.hk0 lp pool la PB no so rs k0 m m' j ch d x K I (ne_k0 0%nat j ltac:(lia) I) ltac:(lia) D2 (or_intror (or_intror D1)) L). Qed.
 Lemma cg : forall ch id z x, existsb (Pos.eqb id) LidView.NBL = false -> gl G m ch id z = Some x -> gl G m' ch id z = Some x.
 Proof. intros ch id z x N H. exact (OtherKeep.hk_gl lp pool la PB no so Gl rs k0 m m' ch id z x K N H). Qed.
 Lemma cgb : forall ch id b z x, existsb (Pos.eqb id) LidView.NBL = false -> Genv.find_symbol G id = Some b -> Mem.load ch m b z = Some x -> Mem.load ch m' b z = Some x.
