@@ -113,8 +113,8 @@ Proof.
   - intros k I. destruct (OW.ow_script _ _ _ _ _ _ _ _ _ _ _ _ W k I) as (id & b & o & _ & _ & L). exists b, o. exact L.
   - exact (OW.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W).
 Qed.
-(* his cells that are read: his object's x and z, his hitbox *)
-Definition DH (d : Z) : Prop := MarioKeep.DM d \/ 504 <= d < 512.
+(* his cells that are read beside the view: his hitbox *)
+Definition DH (d : Z) : Prop := 504 <= d < 512.
 Section KEEP.
 Variables (m m' : mem) (k0 : Z) (gmo PB : block) (no so : ptrofs) (rs : list (list Z)) (L0 : nat).
 Hypothesis W : KB gmo m rs.
