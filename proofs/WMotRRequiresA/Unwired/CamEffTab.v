@@ -9,7 +9,7 @@
 (* body gets the list of effects of its paths by computation (es).           *)
 (* A statement CamHoleTab's walk accepts has the effect e_id.                *)
 (* cutscene_event(f, c, ..) runs f or nothing.                               *)
-(* A census; its soundness is still to do (CamEff).                          *)
+(* Soundness: CamEff.v.                                                     *)
 (* ======================================================================= *)
 From Coq Require Import ZArith List Bool String.
 From compcert Require Import Coqlib Maps AST Integers Ctypes Clight Clightdefs Errors.
@@ -51,6 +51,7 @@ Definition good (s : statement) : bool :=
   && ch_stm ce ch_FP ch_pins lv tc s && fl_stm lv s.
 (* the store of a cell *)
 Definition e_store (l r : expr) : option eff :=
+  if negb (fp_storeF (fun x => Pos.eqb x TIMER) ce ch_FP ch_pins lv tc l r) then None else
   match kval r with
   | Some n =>
       match l with
@@ -132,7 +133,7 @@ Fixpoint ef_chk (t : etab) : bool :=
   match t with
   | [] => true
   | (x, (s, l)) :: t' => ef_chk t' && match find (fun e => Pos.eqb (fst (fst e)) x) ef_live with
-      | Some (_, i, s0) => match ef_ent t' (x, i, s0) with Some l' => eff_same l l' | None => false end
+      | Some (_, i, _) => match ef_ent t' (x, i, s) with Some l' => eff_same l l' | None => false end
       | None => false end
   end%bool.
 Lemma ef_tab_ok : ef_chk ef_tab = true.
