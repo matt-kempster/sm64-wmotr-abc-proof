@@ -38,6 +38,8 @@ Theorem box_hold_ow : forall pool la fl gol gmo sdp gdi bm bco m rs fs k,
   (* the running slot is a box *)
   In k (nth 9 rs []) -> runs G pool m k BOXS = true -> Mem.load Mint32 m bco 0 = Some (slot_v pool k) ->
   FfWorld.cam_w G m ->
+  (* gMarioState is &gMarioStates[0]: BuddyEnv.be_ptr *)
+  SpawnWalk.PIN lp m ->
   (* the surface lists *)
   (forall PB no so bnp bsp bna bsa bdp, Genv.find_symbol G surface_load._sSurfaceNodePool = Some bnp -> Genv.find_symbol G surface_load._sSurfacePool = Some bsp ->
      Genv.find_symbol G surface_load._gSurfaceNodesAllocated = Some bna -> Genv.find_symbol G surface_load._gSurfacesAllocated = Some bsa ->
@@ -48,7 +50,7 @@ Theorem box_hold_ow : forall pool la fl gol gmo sdp gdi bm bco m rs fs k,
     /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v)
     /\ (SlotUpd.lbit pool k m' \/ forall obj, SurfMore.SM G obj m m').
 Proof.
-  intros pool la fl gol gmo sdp gdi bm bco m rs fs k Hp Hl Hf Hgl Hmo Hco W Au Ta N Ik Rk Lc Cam Ls.
+  intros pool la fl gol gmo sdp gdi bm bco m rs fs k Hp Hl Hf Hgl Hmo Hco W Au Ta N Ik Rk Lc Cam Pin Ls.
   assert (S : forall q g v, Linking.linkorder q lp -> (prog_defmap q) ! g = Some v -> exists b, Genv.find_symbol G g = Some b)
     by (intros q g v L D; exact (SymbolicLinking.linkorder_resolves_symbol lp q g v L D)).
   pose proof (ObjWorld.ow_part _ _ _ _ _ _ _ _ _ _ _ _ W) as (Nd & _). pose proof (NoDup_app_remove_r _ _ Nd) as Nr.

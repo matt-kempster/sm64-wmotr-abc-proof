@@ -232,7 +232,7 @@ Proof.
   pose proof (SH.wrel_fr lp pool k0 rs [] m m' R) as F.
   assert (KR : forall r ch d v, In r LinkWalk.RSL -> fst r <= d -> d + size_chunk ch <= snd r -> Mem.load ch m pool (oo + d) = Some v -> Mem.load ch m' pool (oo + d) = Some v).
   { intros r ch d v Ir D1 D2 L. refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj1 R) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) (proj1 P)) _) L).
-    intros z Hz. right. split; [ reflexivity | ]. exists r. split; [ exact Ir | unfold SW.OW.OSZ, OSZ in *; lia ]. }
+    intros z Hz. split; [ right | exact (SW.x_pool lp pool Hp z) ]. split; [ reflexivity | ]. exists r. split; [ exact Ir | unfold SW.OW.OSZ, OSZ in *; lia ]. }
   assert (KW : KS m m').
   { intros ch d v W L. pose proof (size_chunk_pos ch) as Sz. pose proof (W d ltac:(lia)) as W1. pose proof (W (d + size_chunk ch - 1) ltac:(lia)) as W2.
     refine (KR (460, 500) ch d v _ _ _ L); [ unfold LinkWalk.RSL; cbn [In]; tauto | cbn [fst]; lia | cbn [snd]; lia ]. }

@@ -188,19 +188,23 @@ Proof.
   - apply N. unfold OSZ in *. lia.
   - apply N. exists OLP._gObjectPool. split; [ left; reflexivity | exact Hp ].
 Qed.
+Lemma scr_nxi : forallb LinkWalk.nxi (map BhvVM.v_s BhvVM.vm_tab) = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma bh3_nxi : forallb LinkWalk.nxi LU.BH3 = true.
+Proof. vm_compute. reflexivity. Qed.
 Lemma bw_ow2 : forall m m', HK m m' -> cur m' -> bhv_at G pool m' k0 -> BW lp pool bco k0 m -> BW lp pool bco k0 m'.
 Proof.
   intros m m' K C Bh [B1 (bt & St & B2) _ _ B5].
-  assert (Kg : forall id b ch q v, Genv.find_symbol G id = Some b -> existsb (Pos.eqb id) NBL = false -> Mem.load ch m b q = Some v -> Mem.load ch m' b q = Some v)
-    by (intros id1 b1 ch q v S N L1; exact (hk_g _ _ _ _ _ _ _ _ _ _ K ch b1 q v (UnloadObj.gblk_not G NBL id1 b1 S N) (fun _ _ Q => Gl id1 b1 S (proj1 Q)) L1)).
+  assert (Kg : forall id b ch q v, Genv.find_symbol G id = Some b -> existsb (Pos.eqb id) NBL = false -> LinkWalk.nxi id = true -> Mem.load ch m b q = Some v -> Mem.load ch m' b q = Some v)
+    by (intros id1 b1 ch q v S N X L1; refine (hk_gb lp pool la PB no so Gl rs k0 m m' ch id1 b1 q v K _ S L1); unfold g_ok; rewrite N, (LinkWalk.nxi_ok _ _ _ X); reflexivity).
   constructor; [ | | exact C | | ].
   - intros s bs i d S Is N. destruct (B1 s bs i d S Is N) as (v & Lv & Q). exists v. split; [ | exact Q ].
-    apply (Kg s bs _ _ _ S); [ | exact Lv ]. apply negb_true_iff. exact (proj1 (forallb_forall _ _) LU.scr_nbl s Is).
+    apply (Kg s bs _ _ _ S); [ | exact (proj1 (forallb_forall _ _) scr_nxi s Is) | exact Lv ]. apply negb_true_iff. exact (proj1 (forallb_forall _ _) LU.scr_nbl s Is).
   - exists bt. split; [ exact St | ]. intros j id1 Hj. destruct (B2 j id1 Hj) as (hb & Sh & Lh). exists hb. split; [ exact Sh | ].
-    exact (Kg _ _ _ _ _ St ltac:(vm_compute; reflexivity) Lh).
+    exact (Kg _ _ _ _ _ St ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) Lh).
   - exact Bh.
   - intros id3 I3. destruct (B5 id3 I3) as (b3 & v3 & S3 & L3). exists b3, v3. split; [ exact S3 | ].
-    apply (Kg _ _ _ _ _ S3); [ | exact L3 ]. apply negb_true_iff. exact (proj1 (forallb_forall _ _) LU.bh3_nbl id3 I3).
+    apply (Kg _ _ _ _ _ S3); [ | exact (proj1 (forallb_forall _ _) bh3_nxi id3 I3) | exact L3 ]. apply negb_true_iff. exact (proj1 (forallb_forall _ _) LU.bh3_nbl id3 I3).
 Qed.
 Lemma bw_ow : forall m m', HK m m' -> cur m' -> KD (fun d => 524 <= d < 528) m m' -> BW lp pool bco k0 m -> BW lp pool bco k0 m'.
 Proof.

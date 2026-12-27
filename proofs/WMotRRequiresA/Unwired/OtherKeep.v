@@ -18,7 +18,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require save_file object_list_processor level_update camera.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing.
-From SM64.Proofs.WMotRRequiresA Require UnloadObj LsContract ObjLoop.
+From SM64.Proofs.WMotRRequiresA Require UnloadObj LsContract ObjLoop LinkWalk.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd SurfMore.
@@ -47,7 +47,7 @@ Notation trk i := (i = 0 \/ i = 4 \/ i = 9)%nat.
    (oActiveParticleFlags), the script command 51 in the parent's, and no clause of H reads it *)
 Record Hk (m m' : mem) : Prop := {
   hk_s : forall i j, trk i -> In j (nth i rs []) -> j <> k0 -> KD j LU.Dk m m';
-  hk_g : forall ch b z v, ~ LsContract.gblk G NBL b -> (forall i, z <= i < z + size_chunk ch -> ~ PBW PB no so b i) -> Mem.load ch m b z = Some v -> Mem.load ch m' b z = Some v;
+  hk_g : forall ch b z v, ~ LsContract.gblk G NBL b -> (forall i, z <= i < z + size_chunk ch -> ~ PBW PB no so b i /\ ~ LinkWalk.xcb G b i) -> Mem.load ch m b z = Some v -> Mem.load ch m' b z = Some v;
   hk_r : exists rs', rings m' pool la = Some rs' /\ nth 9 rs' [] = nth 9 rs [] /\ nth 4 rs' [] = nth 4 rs [] }.
 Lemma hk9 : forall m m' i j, Hk m m' -> (i = 4 \/ i = 9)%nat -> In j (nth i rs []) -> j <> k0 -> KD j LU.Dk m m'.
 Proof. intros m m' i j K Hi I N. exact (hk_s _ _ K i j ltac:(lia) I N). Qed.
@@ -60,10 +60,17 @@ Proof.
   - intros i j Hi I N. exact (LU.kd_t _ a b c (A1 i j Hi I N) (B1 i j Hi I N)).
   - intros ch b0 z v N1 N2 L. exact (B2 ch b0 z v N1 N2 (A2 ch b0 z v N1 N2 L)).
 Qed.
-Lemma hk_gl : forall m m' ch id z x, Hk m m' -> existsb (Pos.eqb id) NBL = false -> gl G m ch id z = Some x -> gl G m' ch id z = Some x.
+(* a global's cell that Hk keeps *)
+Definition g_ok (ch : memory_chunk) (id : ident) (z : Z) : bool := negb (existsb (Pos.eqb id) NBL) && LinkWalk.nx id z (z + size_chunk ch).
+Lemma hk_gb : forall m m' ch id b z x, Hk m m' -> g_ok ch id z = true -> Genv.find_symbol G id = Some b -> Mem.load ch m b z = Some x -> Mem.load ch m' b z = Some x.
+Proof.
+  intros m m' ch id b z x K N S H. apply andb_prop in N as (N & X). apply negb_true_iff in N.
+  exact (hk_g _ _ K ch b z x (UnloadObj.gblk_not G NBL id b S N) (fun i Hi => conj (fun Q => Gl id b S (proj1 Q)) (LinkWalk.nx_ok G id b _ _ S X i Hi)) H).
+Qed.
+Lemma hk_gl : forall m m' ch id z x, Hk m m' -> g_ok ch id z = true -> gl G m ch id z = Some x -> gl G m' ch id z = Some x.
 Proof.
   intros m m' ch id z x K N H. unfold gl in *. destruct (Genv.find_symbol G id) as [b|] eqn:S; [ | discriminate H ].
-  rewrite CM.load_eq in *. exact (hk_g _ _ K ch b z x (UnloadObj.gblk_not G NBL id b S N) (fun _ _ Q => Gl id b S (proj1 Q)) H).
+  rewrite CM.load_eq in *. exact (hk_gb m m' ch id b z x K N S H).
 Qed.
 
 (* the entry *)
@@ -79,7 +86,7 @@ Lemma hk_kp : forall m1 m2 k, kp (OFF lp pool PB no so (fun _ => False) k0 k) m1
 Proof.
   intros m1 m2 k K N R. constructor; [ | | exact R ].
   - intros i j Hi I Nj. apply (LU.kp_kd lp pool PB no so k0 k m1 m2 j K (trk_rng i j Hi I)); [ | exact Nj ]. intros ->. exact (N i Hi I).
-  - intros ch b z v N1 N2 L. apply (K ch b z v); [ | exact L ]. intros i Hi. right. exact (conj N1 (N2 i Hi)).
+  - intros ch b z v N1 N2 L. apply (K ch b z v); [ | exact L ]. intros i Hi. right. exact (conj N1 (proj1 (N2 i Hi))).
 Qed.
 (* one frame *)
 Lemma hk_fr : forall F m1 m2, fr F m1 m2 -> (forall b z, F b z -> OFF lp pool PB no so (fun _ => False) k0 (-1) b z -> False) ->
@@ -162,7 +169,7 @@ Hypothesis Nb : runs G pool m k0 BUDS = false.
 Theorem view_same : forall m' v, Hk m m' -> same_scr m' -> rd_view G m = Some v -> rd_view G m' = Some v.
 Proof.
   intros m' v K S H.
-  assert (GK : forall ch id z x, existsb (Pos.eqb id) NBL = false -> gl G m ch id z = Some x -> gl G m' ch id z = Some x)
+  assert (GK : forall ch id z x, g_ok ch id z = true -> gl G m ch id z = Some x -> gl G m' ch id z = Some x)
     by (intros ch id z x; exact (hk_gl m m' ch id z x K)).
   destruct Vm as (km & Mi & Nkm & Ml). pose proof (trk_rng 0 km ltac:(auto) Mi) as Rkm.
   assert (KM : forall ch d x, rd_c ch d && (d + size_chunk ch <=? 224) = true -> CM.load ch m pool (km * OSZ + d) = Some x -> CM.load ch m' pool (km * OSZ + d) = Some x).
@@ -184,8 +191,8 @@ Proof.
   assert (Ec' : rd_cut G m' = Some cut).
   { unfold rd_cut in Ec |- *. destruct (gl G m Mint32 CA._gCamera 0) as [w|] eqn:Eg; [ | discriminate Ec ].
     rewrite (GK Mint32 CA._gCamera 0 _ ltac:(vm_compute; reflexivity) Eg). destruct w as [| | | | | b o]; try exact Ec.
-    refine (opt_keep zu _ _ _ eq_refl _ Ec). intros x. rewrite !CM.load_eq. destruct (Vk b o Eg) as (N1 & N2). apply (hk_g _ _ K _ b _ x N1).
-    cbn [size_chunk]. intros i Hi. replace i with (Ptrofs.unsigned o + C_CUT) by lia. exact N2. }
+    refine (opt_keep zu _ _ _ eq_refl _ Ec). intros x. rewrite !CM.load_eq. destruct (Vk b o Eg) as (N1 & N2). apply (hk_g _ _ K _ b _ x (fun '(ex_intro _ g (conj _ Sg)) => N1 g Sg)).
+    cbn [size_chunk]. intros i Hi. replace i with (Ptrofs.unsigned o + C_CUT) by lia. split; [ exact N2 | intros (g & lo & hi & _ & Sg & _); exact (N1 g Sg) ]. }
   rewrite Ec'.
   glo GK H zs Mint16signed CA._gCutsceneTimer 0. glo GK H zs Mint16signed CA._sCutsceneShot 0.
   glo GK H zu Mint8unsigned CA._sObjectCutscene 0. glo GK H zu Mint8unsigned CA._gRecentCutscene 0.

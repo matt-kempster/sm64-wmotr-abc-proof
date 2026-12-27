@@ -114,7 +114,7 @@ Definition OFF (own : Z -> Prop) (k0 k : Z) : reg := fun b z =>
 (* the one byte of the camera that H reads (rd_cut: cutscene, +48) is off
    what a walk writes; cam_ok_w gives it from the frame world *)
 Definition cam_ok (m : mem) : Prop := forall b o, gl G m Mint32 camera._gCamera 0 = Some (Vptr b o) ->
-  ~ LsContract.gblk G NBL b /\ ~ PBW PB no so b (Ptrofs.unsigned o + C_CUT).
+  (forall id, Genv.find_symbol G id <> Some b) /\ ~ PBW PB no so b (Ptrofs.unsigned o + C_CUT).
 Theorem cam_ok_w : forall m bnp bsp, FfWorld.cam_w G m ->
   Genv.find_symbol G surface_load._sSurfaceNodePool = Some bnp -> Genv.find_symbol G surface_load._sSurfacePool = Some bsp ->
   Mem.load Mint32 m bnp 0 = Some (Vptr PB no) -> Mem.load Mint32 m bsp 0 = Some (Vptr PB so) -> cam_ok m.
@@ -125,7 +125,7 @@ Proof.
   destruct (FfWorld.cam_w_cb G m W ga bad o1 Sa La) as (cb & co & Lc' & Pg & _ & _ & _ & Pl). rewrite Lc in Lc'. injection Lc' as <- <-.
   destruct (FfWorld.cam_w_si G m W ga bad o1 Sa La) as (cb & co & Lc' & Si). rewrite Lc in Lc'. injection Lc' as <- <-.
   split.
-  - intros (id & _ & S). exact (Plt_strict _ (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) Pg)).
+  - intros id S. exact (Plt_strict _ (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) Pg)).
   - intros (E & R). subst b.
     pose proof (Pl _ _ bsp PB so (or_introl eq_refl) Ssp Ls) as P1. pose proof (Pl _ _ bnp PB no (or_intror (or_introl eq_refl)) Snp Ln) as P2.
     pose proof (Si bnp PB no Snp Ln) as P3. unfold FfWorld.CAM_SZ, FfWorld.SI_SPAN in *. unfold SI_SPAN in R. change C_CUT with 48 in R.
@@ -287,7 +287,7 @@ Proof.
   assert (Ec' : rd_cut G m' = Some cut).
   { unfold rd_cut in Ec |- *. destruct (gl G m Mint32 CA._gCamera 0) as [w|] eqn:Eg; [ | discriminate Ec ].
     rewrite (GK Mint32 CA._gCamera 0 _ ltac:(vm_compute; reflexivity) Eg). destruct w as [| | | | | b o]; try exact Ec.
-    refine (opt_keep zu _ _ _ eq_refl _ Ec). intros x. rewrite !CM.load_eq. apply K. cbn [size_chunk]. intros i Hi. right. replace i with (Ptrofs.unsigned o + C_CUT) by lia. exact (Vcam b o Eg). }
+    refine (opt_keep zu _ _ _ eq_refl _ Ec). intros x. rewrite !CM.load_eq. apply K. cbn [size_chunk]. intros i Hi. right. replace i with (Ptrofs.unsigned o + C_CUT) by lia. destruct (Vcam b o Eg) as (N1 & N2). split; [ intros (g & _ & Sg); exact (N1 g Sg) | exact N2 ]. }
   rewrite Ec'.
   glo GK H zs Mint16signed CA._gCutsceneTimer 0. glo GK H zs Mint16signed CA._sCutsceneShot 0.
   glo GK H zu Mint8unsigned CA._sObjectCutscene 0. glo GK H zu Mint8unsigned CA._gRecentCutscene 0.

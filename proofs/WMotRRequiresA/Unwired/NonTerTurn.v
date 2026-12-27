@@ -112,9 +112,9 @@ Qed.
 Lemma c0 : forall j ch d x, In j (nth 0 rs []) -> 248 <= d -> d + size_chunk ch <= 608 ->
   Mem.load ch m pool (j * OW.OSZ + d) = Some x -> Mem.load ch m' pool (j * OW.OSZ + d) = Some x.
 Proof. intros j ch d x I D1 D2 L. exact (OtherKeep.hk0 lp pool la PB no so rs k0 m m' j ch d x K I (ne_k0 0%nat j ltac:(lia) I) ltac:(lia) D2 (or_intror (or_intror D1)) L). Qed.
-Lemma cg : forall ch id z x, existsb (Pos.eqb id) LidView.NBL = false -> gl G m ch id z = Some x -> gl G m' ch id z = Some x.
+Lemma cg : forall ch id z x, OtherKeep.g_ok ch id z = true -> gl G m ch id z = Some x -> gl G m' ch id z = Some x.
 Proof. intros ch id z x N H. exact (OtherKeep.hk_gl lp pool la PB no so Gl rs k0 m m' ch id z x K N H). Qed.
-Lemma cgb : forall ch id b z x, existsb (Pos.eqb id) LidView.NBL = false -> Genv.find_symbol G id = Some b -> Mem.load ch m b z = Some x -> Mem.load ch m' b z = Some x.
+Lemma cgb : forall ch id b z x, OtherKeep.g_ok ch id z = true -> Genv.find_symbol G id = Some b -> Mem.load ch m b z = Some x -> Mem.load ch m' b z = Some x.
 Proof. intros ch id b z x N Sb H. pose proof (cg ch id z x N) as Q. unfold gl in Q. rewrite Sb, !CM.load_eq in Q. exact (Q H). Qed.
 Lemma Vc : forall j, In j (nth 9 rs []) \/ In j (nth 4 rs []) -> exists b o, Mem.load Mint32 m pool (j * OW.OSZ + OW.O_CMD) = Some (Vptr b o).
 Proof.
@@ -232,7 +232,7 @@ Proof.
   { exists L. split; [ lia | split; [ exact Ik | ] ]. intros E. pose proof (Ns E) as Q. apply Nat.eqb_neq in Q. lia. }
   destruct (ScriptEntry.script_hold_ow lp H12 SS0 id pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k C1 C2 Hp Hl Sf Sgl Smo Sco Snp L2 Pv Ssp L1 O W
     (FfWorld.lvl_w_aud _ _ Lv) (FfWorld.lvl_w_tabs _ _ Lv) Hgn Wh Rn Cu
-    (FfWorld.lvl_w_cam _ _ Lv) t m' vr Ev HH0) as (H' & K & LK & _ & Vw & S & X).
+    (FfWorld.lvl_w_cam _ _ Lv) (BE.be_ptr _ _ (proj1 (proj2 (proj2 (proj2 (conj H1 H2)))))) t m' vr Ev HH0) as (H' & K & LK & _ & Vw & S & X).
   assert (Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB).
   { intros id0 b Sb ->. pose proof (Genv.genv_symb_range _ _ Sb) as Q. exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q Np)). }
   refine (keep_h5 m m' k fl gol gmo sdp gdi PB no so rs fs L W Smo Gl Ik _ ltac:(lia) K S (SurfSame.lk_sf lp PB no bnp Snp bm m O L2 m' LK) X Vw (NW.an_ow lp bm bc oc0 SafeB m' HA') i Hi H' (conj H1 H2)).

@@ -19,7 +19,7 @@
 From Coq Require Import ZArith List Lia Bool Permutation.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep Linking.
-From SM64.Generated Require behavior_actions object_helpers object_list_processor area math_util behavior_data behavior_script surface_load.
+From SM64.Generated Require behavior_actions object_helpers object_list_processor area math_util behavior_data behavior_script surface_load level_update memory buffers save_file.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs Require MtxfBody ObjHelpersBodies PrintBodies MathGeomGated CensusV2 SpawnBodies.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame ObjSpawn.
@@ -205,6 +205,24 @@ Definition RSL : list (Z * Z) := [(0, 2); (502, 504); (536, 540); (604, 608); (4
 Definition vmg : list ident := [behavior_script._gCurBhvCommand; surface_load._gDynamicSurfacePartition;
   surface_load._gSurfaceNodesAllocated; surface_load._gSurfacesAllocated].
 
+(* and globals no clause of LInv reads: a leaf of the other objects' walk (Unwired/SpawnWalk) may write them *)
+Definition vmw : list ident := vmg ++ [level_update._gMarioStates; memory._gGfxPoolEnd; buffers._gGfxPools; save_file._gSaveBuffer].
+(* cells of a kept global that such a leaf writes and clause H does not read: gMarioStates[0].numLives (a 1-up) *)
+Definition xcs : list (ident * Z * Z) := [(level_update._gMarioStates, 173, 174)].
+Definition xcb (ge : genv) (b : block) (z : Z) : Prop := exists g lo hi, In (g, lo, hi) xcs /\ Genv.find_symbol ge g = Some b /\ lo <= z < hi.
+Definition nx (id : ident) (lo hi : Z) : bool := forallb (fun c : ident * Z * Z => let '(g, a, b) := c in negb (Pos.eqb g id) || (hi <=? a) || (b <=? lo)) xcs.
+Definition nxi (id : ident) : bool := forallb (fun c : ident * Z * Z => negb (Pos.eqb (fst (fst c)) id)) xcs.
+Lemma nxi_ok : forall id lo hi, nxi id = true -> nx id lo hi = true.
+Proof.
+  intros id lo hi H. apply forallb_forall. intros ((g & a) & b) I. pose proof (proj1 (forallb_forall _ _) H _ I) as Q. cbv beta in Q. cbn [fst] in Q. rewrite Q. reflexivity.
+Qed.
+Lemma nx_ok : forall (ge : genv) id b lo hi, Genv.find_symbol ge id = Some b -> nx id lo hi = true -> forall i, lo <= i < hi -> ~ xcb ge b i.
+Proof.
+  intros ge id b lo hi S H i Hi (g & a & c & I & Sg & Hz). pose proof (Genv.genv_vars_inj ge _ _ S Sg) as E. subst g.
+  pose proof (proj1 (forallb_forall _ _) H _ I) as Q. cbv beta iota in Q. rewrite Pos.eqb_refl in Q. cbn [negb orb] in Q.
+  apply orb_true_iff in Q as [Q | Q]; apply Z.leb_le in Q; lia.
+Qed.
+
 (* what the walk's frame says nothing about: the allowed globals, the pool,
    the lists, the sound state *)
 Definition skipl : list ident := al4 ++ [POOL; OLP._gObjectListArray; OLP._gFreeObjectList; area._gObjParentGraphNode] ++ UnloadObj.ws_u.
@@ -381,12 +399,12 @@ Section SOUND.
      surface pools), nor the running slot's cursor, stack
      and type: the script loop's own stores and a surface load keep it *)
   Definition VMC (b : block) (z : Z) : Prop :=
-    (exists g, mem_i g vmg = true /\ Genv.find_symbol G g = Some b) \/ (forall g, Genv.find_symbol G g <> Some b) \/ (b = pool /\ (k0 * OW.OSZ + 460 <= z < k0 * OW.OSZ + 500 \/ k0 * OW.OSZ <= z < k0 * OW.OSZ + 2 \/ k0 * OW.OSZ + 524 <= z < k0 * OW.OSZ + 528)).
-  Lemma vm_np : ~ exists g, mem_i g vmg = true /\ Genv.find_symbol G g = Some pool.
+    (exists g, mem_i g vmw = true /\ Genv.find_symbol G g = Some b) \/ (forall g, Genv.find_symbol G g <> Some b) \/ (b = pool /\ (k0 * OW.OSZ + 460 <= z < k0 * OW.OSZ + 500 \/ k0 * OW.OSZ <= z < k0 * OW.OSZ + 2 \/ k0 * OW.OSZ + 524 <= z < k0 * OW.OSZ + 528 \/ k0 * OW.OSZ + 104 <= z < k0 * OW.OSZ + 108)).
+  Lemma vm_np : ~ exists g, mem_i g vmw = true /\ Genv.find_symbol G g = Some pool.
   Proof. intros (g & Ig & Q). assert (g = POOL) by (eapply Genv.genv_vars_inj; eassumption). subst g. discriminate Ig. Qed.
   Definition GK2 (b : block) (z : Z) : Prop := (GK b z \/ RSC b z) /\ ~ VMC b z.
   Lemma vm_ld : forall ch m m' g b z, Ple NB (Mem.nextblock m) -> Mem.unchanged_on GK2 m m' -> Genv.find_symbol G g = Some b -> mem_i g skipl = false ->
-    mem_i g vmg = false -> Mem.load ch m' b z = Mem.load ch m b z.
+    mem_i g vmw = false -> Mem.load ch m' b z = Mem.load ch m b z.
   Proof.
     intros ch m m' g b z N U S E1 E2. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (g_valid _ _ _ N S)).
     intros i _. split; [ left; exact (gk_glob g b i S E1) | ]. intros [(x & Ix & Q) | [Q | (Q & _)]].
@@ -414,9 +432,9 @@ Section SOUND.
     destruct D as [D | (no & (bn & Sn & Ln) & D)]; [ left; exact D | right ]. exists no. split; [ | exact D ].
     exists bn. split; [ exact Sn | ]. rewrite (vm_ld _ m m' _ _ _ N R Sn eq_refl eq_refl). exact Ln.
   Qed.
-  Lemma bc_skip : forallb (fun t => negb (mem_i t vmg)) (tab_l ++ bset ++ FfWorld.aud_ls_ids) = true.
+  Lemma bc_skip : forallb (fun t => negb (mem_i t vmw)) (tab_l ++ bset ++ FfWorld.aud_ls_ids) = true.
   Proof. vm_compute. reflexivity. Qed.
-  Lemma bc_ne : forall t, In t tab_l \/ In t bset \/ In t FfWorld.aud_ls_ids -> mem_i t vmg = false.
+  Lemma bc_ne : forall t, In t tab_l \/ In t bset \/ In t FfWorld.aud_ls_ids -> mem_i t vmw = false.
   Proof. intros t H. apply negb_true_iff. apply (fb_in _ _ t bc_skip). rewrite !in_app_iff. exact H. Qed.
 
   Lemma inv_mk2 : forall m m', LInv m -> Mem.unchanged_on GK2 m m' ->
@@ -447,10 +465,10 @@ Section SOUND.
     pose proof (i_nb m H) as N.
     assert (Nl : pool <> la) by exact (ne_g _ _ _ _ Hp Hl eq_refl).
     assert (Nb : pool <> bpg) by exact (ne_g _ _ _ _ Hp Hb eq_refl).
-    assert (NV : forall g b z, Genv.find_symbol G g = Some b -> Pos.eqb g POOL = false -> mem_i g vmg = false -> ~ VMC b z).
+    assert (NV : forall g b z, Genv.find_symbol G g = Some b -> Pos.eqb g POOL = false -> mem_i g vmw = false -> ~ VMC b z).
     { intros g b z S E1 E2 [(x & Ix & Q) | [Q | (Q & _)]]; [ | exact (Q g S) | exact (ne_g _ _ _ _ S Hp E1 Q) ].
       assert (x = g) by (eapply Genv.genv_vars_inj; eassumption). subst x. congruence. }
-    assert (NP : forall j d, 0 <= j < OW.NSLOT -> 2 <= d < 460 -> ~ VMC pool (j * OW.OSZ + d)).
+    assert (NP : forall j d, 0 <= j < OW.NSLOT -> 2 <= d < 104 -> ~ VMC pool (j * OW.OSZ + d)).
     { intros j d Hj Hd [Q | [Q | (_ & Q)]]; [ exact (vm_np Q) | exact (Q _ Hp) | ]. change OW.OSZ with 608 in Q. destruct (Z_lt_le_dec j k0); lia. }
     assert (Pl : forall i, DFP2 la i) by (intros i; split; [ left; exact (pb_glob _ _ Hl eq_refl eq_refl) | exact (NV _ _ i Hl eq_refl eq_refl) ]).
     assert (Pf : forall i, DFP2 fl i) by (intros i; split; [ left; exact (pb_glob _ _ Hf eq_refl eq_refl) | exact (NV _ _ i Hf eq_refl eq_refl) ]).

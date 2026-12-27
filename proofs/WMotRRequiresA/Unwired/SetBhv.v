@@ -76,8 +76,8 @@ Section SB.
     assert (NG : forall g b, Genv.find_symbol G g = Some b -> Pos.eqb g POOL = false -> b <> pool) by (intros g b S E; exact (ne_g lp _ _ _ _ S Hp E)).
     assert (I' : LInv lp pool gB la fl gol k0 nb0 m').
     { apply (dvm_inv lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 m m' HL). apply U. intros z Hz (_ & V). apply V. right. right. split; [ reflexivity | right; right; exact Hz ]. }
-    assert (R' : LRel lp pool k0 nb0 m m').
-    { apply U. intros z Hz [(_ & K) | (_ & r & Ir & Hr)]; [ exact (K POOL eq_refl Hp) | ]. change OW.OSZ with 608 in *. cbn [RSL In] in Ir.
+    assert (R' : LRel0 lp pool k0 nb0 m m').
+    { apply U. intros z Hz ([(_ & K) | (_ & r & Ir & Hr)] & _); [ exact (K POOL eq_refl Hp) | ]. change OW.OSZ with 608 in *. cbn [RSL In] in Ir.
       repeat (destruct Ir as [<- | Ir]; [ cbn [fst snd] in Hr; lia | ]). destruct Ir. }
     set (RC := fun b z => b = la \/ b = pool /\ exists j, 0 <= j < OW.NSLOT /\ j * OW.OSZ + 96 <= z < j * OW.OSZ + 104).
     assert (URC : Mem.unchanged_on RC m m').
@@ -90,7 +90,7 @@ Section SB.
     { exists YC. split; [ exact (mem_i_true _ _ yc_live) | ]. exists yc. split; [ exact Sy | ].
       exact (Mem.load_store_same _ _ _ _ _ _ St). }
     split; [ | split; [ exact R' | split ] ].
-    - constructor; [ exact I' | | exact (j9_keep lp pool gB la fl gol k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (opt_keep lp pool gB la fl gol Hp k0 Hk0 nb0 Hnb0 Q R9 R4 m m' H R' KB) ].
+    - constructor; [ exact I' | | exact (j9_keep lp pool gB la fl gol k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (opt_keep lp pool gB la fl gol Hp k0 Hk0 nb0 Hnb0 Q R9 R4 m m' H R' KB) | exact (pin_keep lp pool gB la fl gol k0 nb0 Hnb0 Q R9 R4 m m' H R') ].
       destruct (i_ls _ _ _ _ _ _ _ _ _ HL) as (rs & fs & L1 & _). intros rs' L1'. rewrite (KR rs L1) in L1'. injection L1' as <-. exact (j_r _ _ _ _ _ _ _ _ _ _ _ m H rs L1).
     - apply U. intros z Hz (_ & [(j & d & Qj & Hj & D & E) | (r & [] & _)]). unfold Dq in D. change OW.OSZ with 608 in *. change OW.NSLOT with 240 in *.
       assert (j = k0) by lia. subst j. exact (HQ Qj).
