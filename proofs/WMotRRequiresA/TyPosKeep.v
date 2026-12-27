@@ -875,7 +875,7 @@ Section TP.
       intros i v1 Hi Hi4 Hl. left. exists n0. split; [ exact Ln | split; [ lia | ] ].
       rewrite <- Z.add_assoc in Hl |- *.
       rewrite LPk in Hl; [ exact Hl | lia | unfold OW.OSZ; cbn [size_chunk]; lia ]. }
-    destruct Hcase as [(tv & Ez & Ech & Ev & Hin & Np & Ec) | (Ez & Hs & Rr)].
+    destruct Hcase as [(tv & Ez & Ech & Ev & Hin & Np & Ec & _) | (Ez & Hs & Rr)].
     - (* the type: re-pinned *)
       set (Qy := Q0).
       assert (QC : forall i1 co, 0 <= i1 < 4 ->
