@@ -166,7 +166,7 @@ Section BOX.
     intros f ks H b fd Hs Hff. right. unfold a_find, tab2 in H. cbn [find fst] in H. destruct (Pos.eqb CPF f) eqn:E.
     - apply Pos.eqb_eq in E. subst f. cbn [option_map snd] in H. injection H as <-. pose proof cpf_ok as C. destruct (s_body CPF 9) as [(ce, fn) |] eqn:B; [ | discriminate C ].
       destruct (body_at _ _ _ _ _ _ B Hs Hff) as (-> & Hce). change (mem_i CPF lrft) with false.
-      refine (c_fun_ok lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] L9 L4 HQ eq_refl [] [] _ eq_refl ce [any] fn Hce C).
+      refine (c_fun_ok lp H12 Hsq pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] L9 L4 HQ eq_refl [] [] _ eq_refl ce [any] fn Hce C).
       intros f ks H. discriminate H.
     - destruct (Pos.eqb SetBhv.SBH f) eqn:E2.
       { apply Pos.eqb_eq in E2. subst f. cbn [option_map snd] in H. injection H as <-. change (mem_i SetBhv.SBH lrft) with false.
@@ -179,7 +179,7 @@ Section BOX.
     apply andb_prop in Ok as (Ok & Or). apply andb_prop in Ok as (Nr & C).
     destruct I as [E | I]; [ | exact (IH Or f i ks I b fd Hs Hff) ]. injection E as -> -> ->.
     destruct (s_body f i) as [(ce, fn) |] eqn:B; [ | discriminate C ]. destruct (body_at _ _ _ _ _ _ B Hs Hff) as (-> & Hce).
-    refine (c_fun_ok lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] L9 L4 HQ eq_refl (tabx T r) lrft _ eq_refl ce ks fn Hce C).
+    refine (c_fun_ok lp H12 Hsq pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] L9 L4 HQ eq_refl (tabx T r) lrft _ eq_refl ce ks fn Hce C).
     intros f1 ks1 F b1 fd1 S1 F1. destruct (a_find_split r (tab2 T) f1 ks1 F) as [(i1 & I1) | F2]; [ | ].
     - right. replace (mem_i f1 lrft) with false; [ exact (IH Or f1 i1 ks1 I1 b1 fd1 S1 F1) | ].
       clear -Or I1. induction r as [| ((g2 & j2) & k2) r IHr]; [ destruct I1 | ]. cbn [lay_ok] in Or. apply andb_prop in Or as (O1 & O2). apply andb_prop in O1 as (O1 & _).
@@ -487,7 +487,7 @@ Section KEEP.
   (* what a spawn asks of the memory it starts in *)
   Definition SpW (m : mem) : Prop := Ple (Genv.genv_next G) (Mem.nextblock m) /\ WI (Mem.nextblock m) m.
   Lemma wi_nb : forall nb nb' m, WI nb m -> Ple nb' (Mem.nextblock m) -> WI nb' m.
-  Proof. intros nb nb' m [[A1 A2 A3 A4 A5 A6 A7 A8 A9] B C D E] P. constructor; [ constructor; assumption | exact B | exact C | exact D | exact E ]. Qed.
+  Proof. intros nb nb' m [[A1 A2 A3 A4 A5 A6 A7 A8 A9] B C D E F] P. constructor; [ constructor; assumption | exact B | exact C | exact D | exact E | exact F ]. Qed.
   Lemma spw_back : forall m nb, WI nb m -> Ple (Genv.genv_next G) nb -> SpW m.
   Proof.
     intros m nb H P. split; [ exact (Ple_trans _ _ _ P (w_nb _ _ _ _ _ _ _ _ _ _ _ _ H)) | exact (wi_nb nb _ m H (Ple_refl _)) ].
@@ -513,6 +513,10 @@ Section KEEP.
       change (4 * Z.of_nat 0) with 0 in Lv. rewrite L in Lv. injection Lv as ->. apply negb_true_iff in E. exact (proj1 (Z.eqb_neq _ _) E).
     - exact OP.
     - exact PI.
+    - intros s b Is Sb. pose proof (proj1 (forallb_forall _ _) nset_ok s Is) as E. cbv beta in E. apply andb_prop in E as (E & E2). apply andb_prop in E as (E & _). apply andb_prop in E as (E1 & _).
+      apply existsb_exists in E1 as (x & Hx & E1). apply Pos.eqb_eq in E1. subst x.
+      destruct (BhvVM.words s) as [| d l] eqn:X; [ discriminate E2 | ]. destruct d; try discriminate E2. apply Int.same_if_eq in E2. subst i.
+      destruct (Sc s b 0%nat (Init_int32 (Int.repr 393216)) Sb Hx ltac:(rewrite X; reflexivity)) as (v & Lv & V). cbn [OW.init_val] in V. subst v. exact Lv.
   Qed.
 
   (* OPT from obj_w: ObjWorld.par_ok's FIRST half, true of every slot whatever its script, and ow_mario.
@@ -533,7 +537,7 @@ Section KEEP.
   Definition Ow22 (bcc : block) : SurfXf.reg := fun b z => Own bcc b z \/ (b = pool /\ exists j, 0 <= j < OW.NSLOT /\ j * 608 + 224 <= z < j * 608 + 228).
   Theorem spw_own22 : forall bcc m m', Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> SurfXf.fr (Ow22 bcc) m m' -> SpW m -> SpW m'.
   Proof.
-    intros bcc m m' Hcc F (N & [[A1 A2 A3 A4 A5 A6 A7 A8 A9] B C Opt0 Pin0]). pose proof F as (Nb & U).
+    intros bcc m m' Hcc F (N & [[A1 A2 A3 A4 A5 A6 A7 A8 A9] B C Opt0 Pin0 Nw0]). pose proof F as (Nb & U).
     assert (Nl : pool <> la) by exact (ne_g lp _ _ _ _ Hp Hl eq_refl). assert (Npb : pool <> bpg) by exact (ne_g lp _ _ _ _ Hp Hb eq_refl).
     assert (Ncp : bcc <> pool) by exact (ne_g lp _ _ _ _ Hcc Hp eq_refl).
     set (P := fun b z => Mem.valid_block m b /\ ~ Ow22 bcc b z).
@@ -585,6 +589,7 @@ Section KEEP.
       + apply (OW.bhv_at_eq G pool m m' k0); [ | exact D3 ]. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (V _ _ Hp)). intros i Hi. unfold OW.O_BHV in Hi. cbn [size_chunk] in Hi.
         replace i with (oo + (i - oo)) by lia. apply PS; [ exact Hk0 | lia | lia ].
     - intros bp bs Sb Ss. rewrite <- (Pin0 bp bs Sb Ss). apply (LG _ _ _ _ Sb); reflexivity.
+    - intros s b Is Sb. rewrite <- (Nw0 s b Is Sb). cbn [nset In] in Is. destruct Is as [<- | [<- | []]]; apply (LG _ _ _ _ Sb); reflexivity.
   Qed.
   Theorem spw_own : forall bcc m m', Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> SurfXf.fr (Own bcc) m m' -> SpW m -> SpW m'.
   Proof. intros bcc m m' S F. exact (spw_own22 bcc m m' S (SurfXf.fr_impl _ _ _ _ (fun b z _ Q => or_introl Q) F)). Qed.

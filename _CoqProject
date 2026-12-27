@@ -573,6 +573,7 @@ proofs/WMotRRequiresA/Unwired/ObjLists.v
 proofs/WMotRRequiresA/Unwired/BuddyStart.v
 proofs/WMotRRequiresA/Unwired/BuddyFloat.v
 proofs/WMotRRequiresA/Unwired/BuddyNear.v
+proofs/WMotRRequiresA/Unwired/NearAny.v
 proofs/WMotRRequiresA/Unwired/HoldMoreStart.v
 proofs/WMotRRequiresA/Unwired/WallStay.v
 proofs/WMotRRequiresA/Unwired/SpawnStay.v

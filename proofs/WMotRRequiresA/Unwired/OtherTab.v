@@ -71,7 +71,9 @@ Definition xnames : list (string * nat) := [("bhv_pound_white_puffs_init", 9); (
   (* the 1-up: gMarioState->numLives (LinkWalk.xcs) *)
   ("bhv_1up_loop", 43); ("bhv_1up_interact", 43);
   (* these name themselves a yellow coin (SetBhv); the second also marks itself collected in his parent's raw word 27 *)
-  ("bhv_yellow_coin_init", 9); ("bhv_coin_formation_spawn_loop", 9)]%string%nat.
+  ("bhv_yellow_coin_init", 9); ("bhv_coin_formation_spawn_loop", 9);
+  (* the trigger counts itself in the hidden 1-up the search finds (its raw word 27) *)
+  ("bhv_1up_hidden_in_pole_trigger_loop", 43)]%string%nat.
 Definition xtab : list (ident * nat * list ak) := Eval vm_compute in map (fun s : string * nat => (ident_of_string (fst s), snd s, [])) xnames.
 Lemma xtab_ok : lay_ok otab xtab = true.
 Proof. vm_compute. reflexivity. Qed.

@@ -90,7 +90,7 @@ Section SB.
     { exists YC. split; [ exact (mem_i_true _ _ yc_live) | ]. exists yc. split; [ exact Sy | ].
       exact (Mem.load_store_same _ _ _ _ _ _ St). }
     split; [ | split; [ exact R' | split ] ].
-    - constructor; [ exact I' | | exact (j9_keep lp pool gB la fl gol k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (opt_keep lp pool gB la fl gol Hp k0 Hk0 nb0 Hnb0 Q R9 R4 m m' H R' KB) | exact (pin_keep lp pool gB la fl gol k0 nb0 Hnb0 Q R9 R4 m m' H R') ].
+    - constructor; [ exact I' | | exact (j9_keep lp pool gB la fl gol k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (opt_keep lp pool gB la fl gol Hp k0 Hk0 nb0 Hnb0 Q R9 R4 m m' H R' KB) | exact (pin_keep lp pool gB la fl gol k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (nw_keep lp pool gB la fl gol k0 nb0 Hnb0 Q R9 R4 m m' H R') ].
       destruct (i_ls _ _ _ _ _ _ _ _ _ HL) as (rs & fs & L1 & _). intros rs' L1'. rewrite (KR rs L1) in L1'. injection L1' as <-. exact (j_r _ _ _ _ _ _ _ _ _ _ _ m H rs L1).
     - apply U. intros z Hz (_ & [(j & d & Qj & Hj & D & E) | (r & [] & _)]). unfold Dq in D. change OW.OSZ with 608 in *. change OW.NSLOT with 240 in *.
       assert (j = k0) by lia. subst j. exact (HQ Qj).
