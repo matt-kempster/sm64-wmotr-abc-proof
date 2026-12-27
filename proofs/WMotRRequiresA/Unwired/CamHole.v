@@ -261,6 +261,18 @@ Section BYTE.
 End BYTE.
 
 (* ---- 2. on the link ---- *)
+Lemma ch_ent_inv : forall tab fid i s, ch_ent tab (fid, i, s) = true -> exists p f, nth_error lprogs i = Some p /\
+  (prog_defmap p) ! fid = Some (Gfun (Internal f)) /\ fchk (prog_comp_env p) ch_FP ch_pins tab ch_it s f = true /\ bodyK ch_FP ch_pins tab ch_it (prog_comp_env p) s f = true.
+Proof.
+  intros tab fid i s H. unfold ch_ent in H. destruct (nth_error lprogs i) as [p|]; [ | discriminate H ].
+  destruct ((prog_defmap p) ! fid) as [[[f|ef]|v]|] eqn:Edm; try discriminate H. apply andb_prop in H as (A & B).
+  exists p, f. unfold ch_body in B. unfold bodyK. auto.
+Qed.
+Lemma ch_tab_find : forall fid s, ft_find fid ch_tab = Some s -> (exists i, In (fid, i, s) ch_walk) \/ ft_find fid ch_leaf = Some s.
+Proof.
+  unfold ch_tab, ch_tabof. generalize ch_walk, ch_leaf. intros w l fid s H.
+  destruct (ft_find_app _ _ _ _ H) as [Hw | Hl]; [ left; exact (ft_find_walk _ _ _ Hw) | right; exact Hl ].
+Qed.
 Lemma ch_sds_fp : forallb (fun g => mem_idf g ch_FP) CamFootSave.sds_gvars = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma ch_aud_in : forallb (fun g => mem_idf g ch_FP || mem_idf g cf_XP) AudioWire.cam_aud_ids = true.
@@ -486,10 +498,9 @@ Section CH.
   Lemma ch_tab_good : forall fid s, ft_find fid ch_tab = Some s -> forall b fd, Genv.find_symbol ge fid = Some b ->
     Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> GoodC fd s.
   Proof.
-    intros fid s Hf b fd Hs Hff. unfold ch_tab, ch_tabof in Hf. destruct (ft_find_app _ _ _ _ Hf) as [Hw | Hl]; [ | right; exists fid, b; auto ].
-    destruct (ft_find_walk _ _ _ Hw) as (i & Hin). pose proof (proj1 (forallb_forall _ _) (proj1 ch_walk_ok) _ Hin) as Hc. unfold ch_ent in Hc.
-    destruct (nth_error lprogs i) as [p|] eqn:Hn; [ | discriminate Hc ]. destruct ((prog_defmap p) ! fid) as [[[f|ef]|v]|] eqn:Edm; try discriminate Hc.
-    apply andb_prop in Hc as (Hc & Hb). left. exists f, (prog_comp_env p). split; [ | split; [ | exact (conj Hc Hb) ] ].
+    intros fid s Hf b fd Hs Hff. destruct (ch_tab_find _ _ Hf) as [(i & Hin) | Hl]; [ | right; exists fid, b; auto ].
+    destruct (ch_ent_inv _ _ _ _ (proj1 (forallb_forall _ _) (proj1 ch_walk_ok) _ Hin)) as (p & f & Hn & Edm & Hc & Hb).
+    left. exists f, (prog_comp_env p). split; [ | split; [ | exact (conj Hc Hb) ] ].
     - destruct (linkorder_resolves_funct lp _ _ _ (cfLO lp H12 i p Hn) Edm) as (b' & Hs' & Hff'). unfold lp_ge in Hs, Hff. rewrite Hs in Hs'. injection Hs' as <-.
       rewrite Hff' in Hff. injection Hff as <-. reflexivity.
     - intros id c Hc'. exact (linkorder_comp_env_extends lp p id c (cfLO lp H12 i p Hn) Hc').
