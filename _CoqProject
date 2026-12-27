@@ -589,6 +589,7 @@ proofs/WMotRRequiresA/Unwired/StepCalls.v
 proofs/WMotRRequiresA/Unwired/OrientFoot.v
 proofs/WMotRRequiresA/Unwired/BuddyFeet.v
 proofs/WMotRRequiresA/Unwired/BuddyObj.v
+proofs/WMotRRequiresA/Unwired/EntryFloor.v
 proofs/WMotRRequiresA/Unwired/QStep.v
 proofs/WMotRRequiresA/Unwired/GravStep.v
 proofs/WMotRRequiresA/Unwired/AirStay.v

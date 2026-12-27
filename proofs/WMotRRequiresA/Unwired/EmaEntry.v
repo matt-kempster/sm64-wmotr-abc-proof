@@ -24,7 +24,7 @@ From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMo
 From SM64.Proofs.WMotRRequiresA Require Import RegRange FloorList FloorHeight FloorExec FfWorld CollSlots.
 From SM64.Proofs.WMotRRequiresA Require AnimData AnimWorld AnimKeep SmaFoot AirXc GeoCalls GeoSquish SurfXf MarioFoot ObjPhase.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import WallOff HoldMore WallStay EmaCalls GeoStay.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold HoldKeep SpawnStay StepCalls QStep AirStay SpawnRun TalkText TabsSine EmaDisp HoldFrame BuddyFloat MarioEma EmaTalk EmaQuiet.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold HoldKeep SpawnStay StepCalls BuddyGeo EntryFloor QStep AirStay SpawnRun TalkText TabsSine EmaDisp HoldFrame BuddyFloat MarioEma EmaTalk EmaQuiet.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaChain.
 From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
@@ -40,10 +40,13 @@ Module OLP := object_list_processor.
 Notation fi := LidHold.fi.
 
 (* ---- 1. what the handler leaves ---- *)
+(* the floor under the entry point is 1669 or more, and so is his y *)
+Definition LOm (ge : genv) (bm : block) (m : mem) : Prop :=
+  BuddyGeo.etop ge m /\ exists y, Mem.load Mfloat32 m bm 64 = Some (Vsingle y) /\ EntryFloor.lo y.
 Record DROP (ge : genv) (bm : block) (m m' : mem) : Prop := {
   dr_x : Mem.load Mfloat32 m' bm 60 = Mem.load Mfloat32 m bm 60;
   dr_z : Mem.load Mfloat32 m' bm 68 = Mem.load Mfloat32 m bm 68;
-  dr_y : exists y, Mem.load Mfloat32 m' bm 64 = Some (Vsingle y) /\ Float32.cmp Cle (fi (-8000)) y = true;
+  dr_y : exists y, Mem.load Mfloat32 m' bm 64 = Some (Vsingle y) /\ Float32.cmp Cle (fi (-8000)) y = true /\ (LOm ge bm m -> EntryFloor.lo y);
   dr_mo : Mem.load Mint32 m' bm 136 = Mem.load Mint32 m bm 136;
   dr_tm : forall b, Genv.find_symbol ge OLP._gTimeStopState = Some b -> Mem.load Mint32 m' b 0 = Mem.load Mint32 m b 0;
   dr_ob : forall pool mo d, Mem.load Mint32 m bm 136 = Some (Vptr pool mo) -> d = 160 \/ d = 168 ->
@@ -60,14 +63,14 @@ Proof.
   - intros b Sb. rewrite (sy_gl _ _ _ _ S OLP._gTimeStopState b Mint32 0 ltac:(left; reflexivity) Sb). exact (T b Sb).
   - intros pool mo d L D. rewrite (sy_obj _ _ _ _ S pool mo d); [ exact (O pool mo d L D) | rewrite M; exact L | tauto ].
 Qed.
-Lemma stay_drop : forall ge bm m m1 m2, STAY ge bm m m1 -> DROP ge bm m1 m2 -> DROP ge bm m m2.
+Lemma stay_drop : forall ge bm m m1 m2, (LOm ge bm m -> LOm ge bm m1) -> STAY ge bm m m1 -> DROP ge bm m1 m2 -> DROP ge bm m m2.
 Proof.
-  intros ge bm m m1 m2 S [A B C M T O].
+  intros ge bm m m1 m2 Q S [A B (y & C & Cy & L) M T O].
   assert (K : forall z ch, In (z, ch) bm_cells -> Mem.load ch m1 bm z = Mem.load ch m bm z) by exact (sy_bm _ _ _ _ S).
   split.
   - rewrite A. apply K. unfold bm_cells; cbn [In]; auto 12.
   - rewrite B. apply K. unfold bm_cells; cbn [In]; auto 12.
-  - exact C.
+  - exists y. auto.
   - rewrite M. apply K. unfold bm_cells; cbn [In]; auto 12.
   - intros b Sb. rewrite (T b Sb). exact (sy_gl _ _ _ _ S OLP._gTimeStopState b Mint32 0 ltac:(left; reflexivity) Sb).
   - intros pool mo d L D. rewrite (O pool mo d); [ apply (sy_obj _ _ _ _ S pool mo d L); tauto | | exact D ].
@@ -299,7 +302,7 @@ Proof using All.
   pose proof HB as ((_ & Fv & _ & _ & _ & _ & Rv) & _).
   assert (Eoo : Ptrofs.repr (u (fw_oo d)) = fw_oo d) by apply Ptrofs.repr_unsigned.
   destruct (Genv.find_symbol G mario._gSineTable) as [bs|] eqn:Sbs; [ | pose proof (ff_S4 _ _ _ _ F); congruence ].
-  assert (R : SpawnRun.S_ok bm m' /\ Mem.unchanged_on KC m m').
+  assert (R : SpawnRun.S_ok G bm m y m' /\ Mem.unchanged_on KC m m').
   { refine (SpawnRun.spawn_run G (AirXc.cenv_has_link lp Ls) (TalkText.cenv_sl lp H12) (EmaDisp.cenv_ma lp H12)
       (AirXc.res_link lp _ _ _ Ls AirXc.dm_wfl) (GeoStay.numcalls_sym lp H12) bm _ pins (fw_bbs d) (fw_bo d) bs Ptrofs.zero (u (fw_oo d))
       Nst (fun E => Nmb (eq_sym E)) Nbo Sbo _ Sbs (sym_ne _ _ _ _ Sbs Hbm eq_refl) m y (c_vely c) world_w (calm_quiet _ _ C)
@@ -315,11 +318,11 @@ Proof using All.
       + intros ch z. apply (SurfXf.fr_load _ _ _ _ _ _ F2 (SurfXf.fr_valid _ _ _ _ F1 (sym_v _ _ Hbm))). intros i _ (K & N). exact (N (fm_bm i K)).
       + eapply Mem.unchanged_on_implies; [ exact (proj2 F2) | ]. intros b i K _.
         split; [ exact (SurfXf.fr_valid _ _ _ _ F1 (KV b i K)) | intros (Q & _); exact (KM b i K Q) ]. }
-  destruct R as ((X & Z & _ & yy & Y & CY) & UU).
+  destruct R as ((X & Z & _ & yy & Y & CY & CL) & UU).
   split.
   - rewrite X, Lx. reflexivity.
   - rewrite Z, Lz. reflexivity.
-  - eauto.
+  - exists yy. split; [ exact Y | split; [ exact CY | ] ]. intros (T & y1 & L1 & Lo1). rewrite Ly in L1. injection L1 as <-. exact (CL (conj T Lo1)).
   - eapply Mem.load_unchanged_on_1; [ exact UU | exact (sym_v _ _ Hbm) | ]. intros i Hi. left. cbn [size_chunk] in Hi. split; [ reflexivity | lia ].
   - intros b S. eapply Mem.load_unchanged_on_1; [ exact UU | exact (sym_v _ _ S) | ]. intros i _. right. left. exact S.
   - intros pool mo dd L D. rewrite Lo in L. injection L as <- <-.

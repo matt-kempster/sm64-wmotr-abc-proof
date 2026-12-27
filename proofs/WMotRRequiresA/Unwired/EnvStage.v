@@ -74,7 +74,7 @@ Proof.
 Qed.
 Lemma sf_flr : forall m0 m, SF lp m0 m -> BE.flr1 G m0 -> BE.flr1 G m.
 Proof.
-  intros m0 m F (B & Tp). split; [ | exact (sf_c _ _ _ F _ _ _ _ _ Tp) ]. intros hd s Fh O So. pose proof Fh as (id & bp & zz & xx & I & Sb & Rz & Rx & Ld). destruct (sf_t _ _ _ F id bp _ hd s I Sb Ld O) as (L0 & O0).
+  intros m0 m F (B & Tp & Te). split; [ | exact (conj (sf_c _ _ _ F _ _ _ _ _ Tp) (sf_c _ _ _ F _ _ _ _ _ Te)) ]. intros hd s Fh O So. pose proof Fh as (id & bp & zz & xx & I & Sb & Rz & Rx & Ld). destruct (sf_t _ _ _ F id bp _ hd s I Sb Ld O) as (L0 & O0).
   assert (Op : on_part G m s) by (exists hd; exact (conj (floor_head_part _ _ _ Fh) O)).
   destruct (sf_sobj lp m0 m s F Op) as (_ & Es). rewrite Es in So.
   apply (ke_level m0 m s (proj2 (sf_s _ _ _ F s Op))). refine (B hd s _ O0 So). exists id, bp, zz, xx. auto 8.
@@ -253,13 +253,14 @@ Lemma clr_flr : forall m0 m, OW.obj_w G bm m0 ->
   (forall b, Genv.find_symbol G surface_load._gDynamicSurfacePartition = Some b -> forall j, 0 <= j < 768 -> Mem.load Mint32 m b (8 * j) = Some (Vint Int.zero)) ->
   BE.flr1 G m0 -> BE.flr1 G m.
 Proof.
-  intros m0 m O Ks Kd Kz (B & Tp). split.
-  2:{ destruct Tp as (bp & hd & Sb & L & T). exists bp, hd. split; [ exact Sb | split; [ rewrite (Ks bp Sb); exact L | ] ].
+  intros m0 m O Ks Kd Kz (B & Tp & Te). split.
+  2:{ assert (KT : forall X Z f Ys z, FloorTop.ctop X Z f Ys z G m0 -> FloorTop.ctop X Z f Ys z G m); [ | exact (conj (KT _ _ _ _ _ Tp) (KT _ _ _ _ _ Te)) ].
+    clear Tp Te. intros X Z f Ys z Tp. destruct Tp as (bp & hd & Sb & L & T). exists bp, hd. split; [ exact Sb | split; [ rewrite (Ks bp Sb); exact L | ] ].
     destruct O as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs & fs & _ & _ & _ & _ & _ & _ & _ & C).
     destruct (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no & so & Np & _ & _ & _ & W). destruct (W _ bp _ hd (or_introl eq_refl) Sb L) as (l & Wl & Fl).
     refine (FloorTop.topl_keep _ _ _ _ m0 m P no (fun ch z _ => Kd P Np ch z) hd T _ l Wl _). refine (Forall_impl _ _ Fl). intros s (o' & -> & _). exists o'. split; [ reflexivity | ].
     intros ch d _ _. cbn [Mem.loadv]. exact (Kd P Np ch _). }
-  intros hd s (id & bp & zz & xx & I & Sb & Rz & Rx & Ld) Ol So. pose proof Ld as Ld0. cbn [Mem.loadv] in Ld. rewrite Ptrofs.unsigned_repr in Ld by (rewrite ObjLoop.maxu; lia).
+  clear Tp Te. intros hd s (id & bp & zz & xx & I & Sb & Rz & Rx & Ld) Ol So. pose proof Ld as Ld0. cbn [Mem.loadv] in Ld. rewrite Ptrofs.unsigned_repr in Ld by (rewrite ObjLoop.maxu; lia).
   destruct (Pos.eqb_spec id surface_load._gDynamicSurfacePartition) as [-> | Nd].
   { exfalso. replace (384 * zz + 24 * xx) with (8 * (48 * zz + 3 * xx)) in Ld by lia. rewrite (Kz bp Sb (48 * zz + 3 * xx)) in Ld by lia. injection Ld as <-. exact (no_list0 m s Ol). }
   assert (Es : id = surface_collision._gStaticSurfacePartition) by (destruct I as [<- | [<- | []]]; [ reflexivity | destruct Nd; reflexivity ]). subst id.

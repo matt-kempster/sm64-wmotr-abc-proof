@@ -5,6 +5,8 @@
 (*   qs_run   the run: pos x, z are what they were; landing (1) puts y at the  *)
 (*            intended height or above;                                     *)
 (*            otherwise y is the old or the intended one, vel y the old or 0  *)
+(*            At the entry point (LOW: the floor there is 1669 or more), y is 1669 or more after it, landed or not:  *)
+(*            a floor is found, he lands on it, or he is over it (EntryFloor)                                         *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -14,7 +16,7 @@ From SM64.Generated Require surface_collision mario math_util mario_step level_u
 From SM64.Proofs Require Import MarioModel.MathGeomGated.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList CeilList.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore CopyHold WallStay SpawnStay StepCalls.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore CopyHold WallStay SpawnStay StepCalls BuddyGeo EntryFloor.
 Import ListNotations.
 Module MU := math_util.
 Module MS := mario_step.
@@ -25,6 +27,31 @@ Local Notation F32 := (Binary.is_finite 24 128).
 Local Notation f0 := (Float32.of_bits (Int.repr 0)).
 Definition f150 : float32 := Float32.of_bits (Int.repr 1125515264).
 Definition f30 : float32 := Float32.of_bits (Int.repr 1106247680).
+
+(* the two sides of y1 <= g *)
+Lemma ole_f2 : forall (ce : composite_env) m a w (A B : Prop), (forall g, w = Vsingle g -> Float32.cmp Cle a g = true -> A) ->
+  (forall g, w = Vsingle g -> Float32.cmp Cle a g = false -> B) ->
+  forall v, sem_binary_operation ce Ole (Vsingle a) tfloat w tfloat m = Some v -> cond v tint m A B.
+Proof.
+  intros ce m a w A B HA HB v H. destruct w; try discriminate H.
+  match type of H with _ => change (Some (Val.of_bool (Float32.cmp Cle a f)) = Some v) in H end.
+  injection H as <-. destruct (Float32.cmp Cle a f) eqn:E; [ exact (HA _ eq_refl E) | exact (HB _ eq_refl E) ].
+Qed.
+Ltac ole2 := let g := fresh "g" in let Eg := fresh "Eg" in let Cg := fresh "Cg" in intros g Eg Cg; first [ injection Eg as <- | subst ].
+Ltac any2 := lazymatch goal with
+  | |- bop _ _ Ole _ _ (Vsingle _) _ _ => refine (ole_f2 _ _ _ _ _ _ _ _); ole2
+  | |- forall v, sem_binary_operation _ Ole (Vsingle _) _ _ _ _ = Some v -> cond _ _ _ _ _ => apply ole_f2; ole2
+  | |- _ => any1 end.
+(* a pointer is not NULL *)
+Lemma nul_c : forall ge m fv t (Q : Prop) (A B : Prop), (Q -> exists b o, fv = Vptr b o) -> ((Q -> False) -> A) -> B ->
+  forall v, sem_binary_operation ge Oeq fv (tptr t) (Vint (Int.repr 0)) (tptr tvoid) m = Some v -> cond v tint m A B.
+Proof.
+  intros ge m fv t Q A B HQ HA HB v H. destruct fv as [| | | | | b o]; try (assert (NQ : Q -> False) by (intros K; destruct (HQ K) as (? & ? & E); discriminate E);
+    specialize (HA NQ); apply cond_any; [ exact HA | exact HB ]).
+  unfold sem_binary_operation, sem_cmp in H. cbn in H. unfold cmp_ptr in H. cbn in H.
+  destruct (Val.cmpu_bool _ _ _ _) as [bb |] eqn:E in H; [ | discriminate H ]. cbn in E.
+  repeat match type of E with (if ?c then _ else _) = _ => destruct c; try discriminate E end; injection E as <-. cbn in H. injection H as <-. exact HB.
+Qed.
 
 Section Q.
 Variable ge : genv.
@@ -81,13 +108,6 @@ Ltac pt d := fpt ge Hcenv Hcm bm MS._m d.
 Ltac pte d0 i := fpte ge Hcenv Hcm bm MS._m d0 i.
 Ltac fq := repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end; frs;
   left; (split; [ reflexivity | cbn [size_chunk] in *; lia ]).
-Ltac fin P MF m5 := lazymatch goal with |- wp _ _ (Sreturn _) _ _ _ => stp; unfold P; evs end; let mf := fresh "mf" in let Hf := fresh "Hf" in intros mf Hf;
-  match type of Hf with Mem.free_list ?mk _ = _ =>
-    let Q1 := fresh "Q" in let Q2 := fresh "Q" in let Q3 := fresh "Q" in let Q4 := fresh "Q" in
-    let G := fresh "G" in assert (G : fr FQ m5 mk) by fq; destruct (MF mf mk Hf G ltac:(eassumption) ltac:(eassumption)) as (Q1 & Q2 & Q3 & Q4);
-    split; [ exact Q1 | split; [ exact Q2 | split; [ exact Q3 | ] ] ];
-    first [ left; split; [ reflexivity | eexists; split; [ apply Q4; eassumption | assumption ] ]
-          | right; split; [ first [ left; reflexivity | right; reflexivity ] | do 2 eexists; split; [ | split; [ | split ] ]; [ .. | apply Q4; eassumption | apply Q4; eassumption ]; auto ] ] end.
 Ltac q1 := lazymatch goal with
   | |- wp _ _ (Sset _ (Ederef (Ebinop Oadd (Evar MS._nextPos _) _ _) _)) _ _ _ =>
       stp; vk; match goal with K : ?e ! MS._nextPos = Some _ |- _ => rewrite K end; evs; ldk; evs
@@ -103,7 +123,7 @@ Ltac q1 := lazymatch goal with
   | |- wp _ _ (Scall _ _ _) _ _ _ => fail
   | |- wp _ _ (Sreturn _) _ _ _ => fail
   | |- wp _ _ _ _ _ _ => stp; ck
-  | |- _ => any1
+  | |- _ => any2
   end.
 
 Variables (m : mem) (bi : block) (x y0 y1 z v : float32).
@@ -120,11 +140,32 @@ Hypothesis Iz : Mem.load Mfloat32 m bi 8 = Some (Vsingle z).
 Hypothesis Fy1 : F32 (Float32.add y1 f150) = true.
 Hypothesis Fy2 : F32 (Float32.add y1 f30) = true.
 
+(* at the entry point, y0 at 1669 or more, and the step no longer than 29 *)
+Definition LOW : Prop := etop ge m /\ x = fi (-67) /\ z = fi (-16) /\ lo y0 /\ btw 1640 8200 y1 = true.
+Lemma low_fy : LOW -> F32 y1 = true.
+Proof using. intros (_ & _ & _ & _ & B). exact (proj1 (btw_v 1640 8200 y1 ltac:(lia) ltac:(lia) B)). Qed.
+Lemma low_y0 : LOW -> lo y0.
+Proof using. intros (_ & _ & _ & L & _). exact L. Qed.
+Ltac los LO := first [ exact (low_y0 LO)
+  | match goal with HL : LOW -> lo ?h |- lo ?h => exact (HL LO) end
+  | match goal with HL : LOW -> lo ?h, C : Float32.cmp Cle y1 ?h = false |- lo y1 => exact (lo_over _ _ (low_fy LO) (HL LO) C) end
+  | match goal with HL : LOW -> lo ?h, C : Float32.cmp Cle y1 ?h = false, D : Float32.cmp Cle y1 ?g = true |- lo ?g =>
+      exact (lo_up _ _ (low_fy LO) (lo_over _ _ (low_fy LO) (HL LO) C) D) end ].
+Ltac fin P MF m5 := lazymatch goal with |- wp _ _ (Sreturn _) _ _ _ => stp; unfold P; evs end; let mf := fresh "mf" in let Hf := fresh "Hf" in intros mf Hf;
+  match type of Hf with Mem.free_list ?mk _ = _ =>
+    let Q1 := fresh "Q" in let Q2 := fresh "Q" in let Q3 := fresh "Q" in let Q4 := fresh "Q" in
+    let G := fresh "G" in assert (G : fr FQ m5 mk) by fq; destruct (MF mf mk Hf G ltac:(eassumption) ltac:(eassumption)) as (Q1 & Q2 & Q3 & Q4);
+    split; [ exact Q1 | split; [ exact Q2 | split; [ exact Q3 | ] ] ];
+    split; [ | let LO := fresh "LO" in intros LO; first [ exfalso; match goal with N : LOW -> False |- _ => exact (N LO) end
+      | eexists; split; [ apply Q4; eassumption | los LO ] ] ];
+    first [ left; split; [ reflexivity | eexists; split; [ apply Q4; eassumption | assumption ] ]
+          | right; split; [ first [ left; reflexivity | right; reflexivity ] | do 2 eexists; split; [ | split; [ | split ] ]; [ .. | apply Q4; eassumption | apply Q4; eassumption ]; auto ] ] end.
 Definition q_post (vr : val) (m' : mem) : Prop :=
   fr FQ m m' /\ Mem.load Mfloat32 m' bm 60 = Some (Vsingle x) /\ Mem.load Mfloat32 m' bm 68 = Some (Vsingle z)
-  /\ (vr = Vint (Int.repr 1) /\ (exists y, Mem.load Mfloat32 m' bm 64 = Some (Vsingle y) /\ Float32.cmp Cle y1 y = true)
+  /\ ((vr = Vint (Int.repr 1) /\ (exists y, Mem.load Mfloat32 m' bm 64 = Some (Vsingle y) /\ Float32.cmp Cle y1 y = true)
       \/ (vr = Vint (Int.repr 0) \/ vr = Vint (Int.repr 2)) /\ exists y v', (y = y0 \/ y = y1) /\ (v' = v \/ v' = f0)
-      /\ Mem.load Mfloat32 m' bm 64 = Some (Vsingle y) /\ Mem.load Mfloat32 m' bm 76 = Some (Vsingle v')).
+      /\ Mem.load Mfloat32 m' bm 64 = Some (Vsingle y) /\ Mem.load Mfloat32 m' bm 76 = Some (Vsingle v'))
+  /\ (LOW -> exists y, Mem.load Mfloat32 m' bm 64 = Some (Vsingle y) /\ lo y)).
 
 (* during the searches: the statics and new blocks only *)
 Definition sfr (mk : mem) : Prop := fr (fun b _ => is_static ge b) m mk.
@@ -210,7 +251,11 @@ Proof using All.
   clear S2 P2 Hc2 Hf2 L3. pose proof P3 as (N0 & N4 & N8).
   stp. stp. stp. stp. vk. rewrite En. evs. ldk. evs. stp. stp. vk. rewrite En. evs. ldk. evs. stp. stp. vk. rewrite En. evs. ldk. evs.
   stp. fcast. fcast. fcast. vk. rewrite Ef. evs. callee (res_f _ _ (p_ff PI)) m4 EV.
+  match type of EV with eval_funcall _ _ _ _ _ _ ?r => assert (FL : LOW -> exists h, r = Vsingle h /\ lo h /\ exists b o, Mem.load Mint32 m4 bf 0 = Some (Vptr b o)) end.
+  { intros (T & Ex & Ez & _ & By). pose proof EV as EV'. rewrite Ex, Ez in EV'. exact (floor_lo ge HC (p_ffl PI) bm m m3 bf WO (sfr_W _ S3) Nf Hf3 y1 _ _ _ T By EV'). }
   apply (ff_fr ge HC Hcenv bm (p_ffl PI) (p_fcl PI) (p_fc PI) m m3 bf 0 WO (sfr_W _ S3) Nf Hf3 ltac:(lia)) in EV as ((h1 & ->) & F4). evs. stp.
+  assert (HL : LOW -> lo h1) by (intros LO; destruct (FL LO) as (h & Eh & Lh & _); injection Eh as ->; exact Lh).
+  assert (FV : LOW -> exists b o, Mem.load Mint32 m4 bf 0 = Some (Vptr b o)) by (intros LO; destruct (FL LO) as (_ & _ & _ & K); exact K). clear FL.
   assert (P4 : np nb m4) by (apply (np_keep _ _ _ _ P3 F4); intros i [(E & _) | E]; [ exact (Nnf E) | exact (Nn (St _ E)) ]).
   assert (S4 : sfr m4) by (eapply sfr_step; [ exact S3 | exact F4 | intros b i [(-> & _) | E]; [ right; exact Nf | left; exact E ] ]).
   assert (Hc4 := fr_valid _ _ _ _ F4 Hc3). clear F4 N0 N4 N8 P3 S3 Hc3 Hf3.
@@ -218,7 +263,9 @@ Proof using All.
   apply (vfc_fr ge HC Hcenv bm (p_ffl PI) (p_fcl PI) (p_fc PI) m m4 bc 0 WO (sfr_W _ S4) Nc Hc4 ltac:(lia)) in EV. rename EV into F5. evs. stp.
   assert (P5 : np nb m5) by (apply (np_keep _ _ _ _ P4 F5); intros i [(E & _) | E]; [ exact (Nnc E) | exact (Nn (St _ E)) ]).
   assert (S5 : sfr m5) by (eapply sfr_step; [ exact S4 | exact F5 | intros b i [(-> & _) | E]; [ right; exact Nc | left; exact E ] ]).
-  clear F5 P4 S4 Hc4. destruct P5 as (N0 & N4 & N8).
+  assert (FV5 : LOW -> exists b o, Mem.load Mint32 m5 bf 0 = Some (Vptr b o)).
+  { intros LO. destruct (FV LO) as (b & o & K). exists b, o. eapply fr_keep; [ exact F5 | exact K | ]. intros i _ [(E & _) | E]; [ exact (Ncf (eq_sym E)) | exact (Nf (St _ E)) ]. }
+  clear FV F5 P4 S4 Hc4. destruct P5 as (N0 & N4 & N8).
   stp. stp. stp. stp. vk. rewrite En. evs. ldk. evs. stp. stp. vk. rewrite En. evs. ldk. evs.
   stp. fcast. fcast. callee (res_f _ _ (p_wat PI)) m6 EV. apply (wat_same ge) in EV. subst m6. evs. stp.
   assert (B0 := sfr_bm _ _ _ _ S5 Lx). assert (B4 := sfr_bm _ _ _ _ S5 Ly). assert (B8 := sfr_bm _ _ _ _ S5 Lz).
@@ -239,7 +286,12 @@ Proof using All.
     eapply fr_impl; [ | exact Hf ]. intros b i _ I. inb I; subst; right; assumption. }
   clear S5 Lx Ly Lz Lv La Ix Iy Iz St. assert (Eg : e ! MS._vec3f_copy = None) by reflexivity. unfold e in MF. clearbody e.
   stp. pt 96. evs. intros m6 S6. carry S6.
-  repeat q1; try fin Post MF m5.
+  assert (FV6 : LOW -> exists b o, Mem.load Mint32 m6 bf 0 = Some (Vptr b o)).
+  { intros LO. destruct (FV5 LO) as (b & o & K). exists b, o. rewrite (Mem.load_store_other _ _ _ _ _ _ S6) by (left; exact Fb). exact K. }
+  clear FV5. stp. stp. stp. vk. rewrite Ef. evs. intros fv Efv. ofs Efv.
+  assert (FV : LOW -> exists b o, fv = Vptr b o) by (intros LO; destruct (FV6 LO) as (b & o & K); rewrite K in Efv; injection Efv as <-; eauto). clear FV6 Efv.
+  evs. stp. evs. refine (nul_c _ _ _ _ _ _ _ FV _ _); [ intros NL | ].
+  all: repeat q1; try fin Post MF m5.
   eapply wp_call_ev; [ exact Eg | ]. intros le vargs Ag Ev vr7 m7 (b7 & fd & t7 & Sb & Fb7 & EV).
   rewrite (res_f _ _ (p_cp PI) _ _ Sb Fb7) in EV. clear b7 fd Sb Fb7.
   match type of Ag with agree ?L _ => assert (Tm : le ! MS._m = Some (Vptr bm (Ptrofs.repr 0))) by (apply Ag; reflexivity) end.
