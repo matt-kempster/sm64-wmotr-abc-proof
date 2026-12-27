@@ -576,6 +576,7 @@ proofs/WMotRRequiresA/Unwired/BuddyPlace.v
 proofs/WMotRRequiresA/Unwired/ObjLists.v
 proofs/WMotRRequiresA/Unwired/BuddyStart.v
 proofs/WMotRRequiresA/Unwired/MarioStillStart.v
+proofs/WMotRRequiresA/Unwired/EntryStart.v
 proofs/WMotRRequiresA/Unwired/BuddyFloat.v
 proofs/WMotRRequiresA/Unwired/BuddyNear.v
 proofs/WMotRRequiresA/Unwired/NearAny.v
@@ -590,6 +591,7 @@ proofs/WMotRRequiresA/Unwired/StepCalls.v
 proofs/WMotRRequiresA/Unwired/OrientFoot.v
 proofs/WMotRRequiresA/Unwired/BuddyFeet.v
 proofs/WMotRRequiresA/Unwired/BuddyObj.v
+proofs/WMotRRequiresA/Unwired/EntryFloor.v
 proofs/WMotRRequiresA/Unwired/QStep.v
 proofs/WMotRRequiresA/Unwired/GravStep.v
 proofs/WMotRRequiresA/Unwired/AirStay.v

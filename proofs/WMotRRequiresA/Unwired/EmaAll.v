@@ -6,7 +6,7 @@
 (*   ema_HM     hold and more after.  Asked of m: HeightFrame's frame facts  *)
 (*              (FS, coll_slots), H's clauses, the stage's gent, nod0, weq,   *)
 (*              contact_near, bud_rad, bud_y, text_bud (TalkNear.contact_ex,  *)
-(*              EmaQuiet.text_live), and his y at the entry (over_low);       *)
+(*              EmaQuiet.text_live), SavePin.low_y (given back too) and etop; *)
 (*              of m': MFw and ffw (Hframe_keeps_MF, _world) and that the     *)
 (*              cells H reads of him hold numbers (HoldKeep.his)              *)
 (* Not used by a capstone yet.                                              *)
@@ -26,7 +26,7 @@ From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff H
   StepCalls TalkPush TalkText MarioEma TalkStart EmaQuiet.
 From SM64.Proofs.WMotRRequiresA.Unwired Require HoldFrame EmaTalk EmaEntry EmaDlg BuddyFit SpawnRun.
 From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
-From SM64.Proofs.WMotRRequiresA.Unwired Require SavePin TalkTouch.
+From SM64.Proofs.WMotRRequiresA.Unwired Require SavePin TalkTouch BuddyGeo.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation u := Ptrofs.unsigned.
@@ -101,15 +101,17 @@ Hypothesis Hsq : FpuFloor.sqrtf_spec.
 Hypothesis Hsqf : ExtInert.sqrtf_float.
 Theorem ema_HM : forall c m m' km v, budget_ok c -> FS lp bm MWF (MF.Frame_start c m) m -> coll_slots bm m ->
   hold ge m -> more ge m -> rd_view ge m = Some v -> apart ge m ->
-  HF.gent v = true -> HF.nod0 v = true -> HF.weq v = true -> (SavePin.low_at v = true -> EmaEntry.over_low bm m) ->
+  HF.gent v = true -> HF.nod0 v = true -> HF.weq v = true -> SavePin.low_y ge m -> BuddyGeo.etop ge m ->
   contact_near ge m v -> bud_rad v -> bud_y ge m -> text_bud ge m ->
   0 <= km < OW.NSLOT -> gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
   (forall pool mo, mslot ge m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) -> MF.MFw ge bm m m' -> ffw ge bm m' ->
   (exists a st sx sz ox oz tm, his ge m' a st sx sz ox oz tm) ->
-  forall vargs t vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> hold ge m' /\ more ge m'.
+  forall vargs t vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr ->
+  (hold ge m' /\ more ge m') /\ SavePin.low_y ge m'.
 Proof using All.
-  intros c m m' km v Hb HF0 Hsl H M R A Gt N0 Wq OL CN RA BY TB Rk Gm Mo F W (a & st & sx & sz & ox & oz & tm & S) vargs t vr Hev.
+  intros c m m' km v Hb HF0 Hsl H M R A Gt N0 Wq LY ET CN RA BY TB Rk Gm Mo F W (a & st & sx & sz & ox & oz & tm & S) vargs t vr Hev.
   pose proof (proj2 Hsl) as U.
+  split; [ | eapply EmaEntry.low_step with (km := km); try eassumption; intros T; eapply EmaTalk.talk_closed with (km := km); eassumption ].
   refine (MarioEma.ema_hold ge bm m m' km v H M R A U Rk Gm Mo F W a st sx sz ox oz tm S _ _ _ _).
   - intros T. pose proof A as (pool & la & km0 & Ms & _). pose proof (Mo pool _ Ms) as Emo. rewrite Emo in Ms.
     destruct (coll_dec ge m pool (Ptrofs.repr (km * OW.OSZ))) as [(k & Hk & Ne & Ru & C) | X].
@@ -123,10 +125,7 @@ Proof using All.
   - intros T NU BF. refine (EmaQuiet.quiet_run ge bm m m' km v Hbm H R U Rk Gm Mo F W a st sx sz ox oz tm S BF TB _).
     eapply EmaDlg.dlg_closed; eassumption.
   - intros T Un NL BF.
-    assert (LA : SavePin.low_at v = true).
-    { destruct (EmaEntry.stage_entry v (hold_v ge m v H R) Gt N0 Wq T Un NL) as (_ & _ & En & _). unfold SavePin.low_at. rewrite En, Un.
-      destruct (v_lids v); [ destruct (NL eq_refl) | reflexivity ]. }
-    pose proof (OL LA) as Lo. eapply EmaEntry.entry_closed with (km := km); eassumption.
+    eapply EmaEntry.entry_closed with (km := km); eassumption.
   - intros T. eapply EmaTalk.talk_closed with (km := km); eassumption.
 Qed.
 End START.

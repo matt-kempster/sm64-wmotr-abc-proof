@@ -36,7 +36,7 @@
 (*            eb_st eb_s1 eb_o eb_n; eb_p from nb_mono                      *)
 (*      (e) what he does, not a frame: his cells are numbers (his), eb_vw   *)
 (*          (weq, nod0, lead of the view after), eb_ev, and low_y and same_y*)
-(*          in eb_sv (low_step on mario-hold)                               *)
+(*          in eb_sv (low_y is given by EmaAll.ema_HM)                      *)
 (*             (a), (b), (d) are new fields of MarioFoot.MF from keepR in   *)
 (*             mf_offP; (c) is a new premise of mf_offP and mf_dyn, proved  *)
 (*             in the seven files that call them (Ahw, Cannon, Ff, Kb, Ledge,*)

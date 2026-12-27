@@ -192,7 +192,7 @@ Lemma wal_of : forall m, HM.more G m -> HM.his_walls G m.
 Proof. intros m (v & p & l & bk & _ & _ & _ & _ & _ & (_ & _ & W) & _). exact W. Qed.
 Lemma geo_of : forall m, ds G m -> HM.more G m -> buddy_env G m -> BuddyGeo.geo G m.
 Proof.
-  intros m D Mo E. split; [ exact (wal_of m Mo) | split; [ | exact (proj2 (be_flr _ _ E)) ] ]. intros hd s Fh O h Hh. refine (proj1 (be_flr _ _ E) hd s Fh O _ h Hh).
+  intros m D Mo E. split; [ exact (wal_of m Mo) | split; [ | exact (proj1 (proj2 (be_flr _ _ E))) ] ]. intros hd s Fh O h Hh. refine (proj1 (be_flr _ _ E) hd s Fh O _ h Hh).
   assert (HX : 3000 < Int.signed BuddyGeo.BX <= 8192) by (vm_compute; split; [ reflexivity | discriminate ]).
   assert (HZ : 4400 < Int.signed BuddyGeo.BZ < 4970) by (vm_compute; split; reflexivity).
   assert (SX : s16v (Vint BuddyGeo.BX)) by (exists BuddyGeo.BX; split; [ reflexivity | vm_compute; reflexivity ]).
@@ -484,7 +484,8 @@ Proof.
   - constructor.
     + intros bp bs Sb1 Sb2. rewrite Smp in Sb1. injection Sb1 as <-. rewrite Hms in Sb2. injection Sb2 as <-. exact (e_ptr _ _ _ _ _ _ _ _ _ _ _ _ E').
     + exact (proj1 (e_sav _ _ _ _ _ _ _ _ _ _ _ _ E')).
-    + destruct (e_geo _ _ _ _ _ _ _ _ _ _ _ _ E') as (_ & Gf & Gt). split; [ intros hd s Fh O _; exact (Gf hd s Fh O) | exact Gt ].
+    + destruct (e_geo _ _ _ _ _ _ _ _ _ _ _ _ E') as (_ & Gf & Gt). split; [ intros hd s Fh O _; exact (Gf hd s Fh O) | split; [ exact Gt | ] ].
+      exact (k_top lp pool la bco gmo bm bmp Hp Hms m k0 v b0 rs E m' Fr _ _ _ _ _ (proj2 (proj2 (be_flr _ _ Ev)))).
     + exact (e_gfx _ _ _ _ _ _ _ _ _ _ _ _ E').
     + intros g Sg. rewrite (t_gl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint32 _ g 0 Sg); [ | vm_compute; reflexivity ].
       match goal with Ev : buddy_env G m |- _ => exact (be_rcs _ _ Ev g Sg) end.

@@ -24,7 +24,7 @@ From SM64.Proofs Require MarioModel.OutParamSurface.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FfWorld CollSlots.
 From SM64.Proofs.WMotRRequiresA Require RenderAnim UmiFoot GeoFoot MpiSplit InteractFoot ObjPhase AudioInv ProRows MarioFoot.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import WallOff HoldMore WallStay EmaCalls EmaBits GeoStay MpiStay EmaDisp.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold LidPlat.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold LidPlat BuddyGeo EntryFloor.
 From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -44,6 +44,15 @@ Proof.
     apply ol_next with nx; [ exact L0 | ]. apply IH. intros b1 o1 d N1. apply C. exact (MF.nd_next _ _ _ _ _ _ L0 N1).
 Qed.
 (* no wall there, across the calls: MF keeps the partition lists and their surfaces *)
+Lemma etop_mf {p1 p2 : Prop} : forall ge bm m m', @MF.MFg p1 p2 ge bm m m' -> BuddyGeo.etop ge m -> BuddyGeo.etop ge m'.
+Proof.
+  intros ge bm m m' K. apply (EntryFloor.etop_same ge m m' (MF.node m)).
+  - intros b o. exact (MF.nd_here _ _ _).
+  - intros b o nx b' o' L Nd. exact (MF.nd_next _ _ _ _ _ _ L Nd).
+  - intros bp z S. exact (MF.mf_gl _ _ _ _ K surface_collision._gStaticSurfacePartition bp Mint32 z ltac:(vm_compute; auto 40) S).
+  - intros hd b o d P Nd D. exact (MF.mf_node _ _ _ _ K hd b o d P Nd D).
+  - intros hd b o ch d P O D1 D2. exact (MF.mf_surf _ _ _ _ K hd b o ch d P O D1 D2).
+Qed.
 Lemma calm_mf {p1 p2 : Prop} : forall ge bm m m' x z, @MF.MFg p1 p2 ge bm m m' -> calm ge m x z -> calm ge m' x z.
 Proof.
   intros ge bm m m' x z K (Gr & C). split; [ exact Gr | ]. intros y r Fy Fr Hr c hd s Ec H O.

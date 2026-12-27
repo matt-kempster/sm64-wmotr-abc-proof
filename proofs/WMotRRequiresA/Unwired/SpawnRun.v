@@ -17,7 +17,7 @@ From SM64.Generated Require surface_collision mario mario_step mario_actions_cut
 From SM64.Proofs Require Import MarioModel.MathGeomGated.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList CeilList TerrainSound.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore HoldKeep CopyHold WallStay SpawnStay StepCalls QStep GravStep AirStay.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore HoldKeep CopyHold WallStay SpawnStay StepCalls BuddyGeo EntryFloor QStep GravStep AirStay.
 Import ListNotations.
 Module MS := mario_step.
 Module SC := surface_collision.
@@ -54,6 +54,15 @@ Proof using All.
   - intros hd P. apply (part_iff ge m m' K) in P. exact (hk_wf hd P (w_ls _ _ _ WO _ P)).
   - intros hd b o P O. apply (part_iff ge m m' K) in P. apply (on_iff ge m m' K _ _ P) in O.
     destruct (w_sf _ _ _ WO _ _ _ P O) as (V & Nw). exact (conj (vb_up _ V) Nw).
+Qed.
+Theorem hk_etop : etop ge m -> etop ge m'.
+Proof using K.
+  apply (etop_same ge m m' (node m)).
+  - intros b o. exact (nd_here _ _ _).
+  - intros b o nx b' o' L Nd. exact (nd_next _ _ _ _ _ _ L Nd).
+  - intros bp z S. exact (hk_gl _ _ _ K surface_collision._gStaticSurfacePartition bp Mint32 z ltac:(vm_compute; auto 20) S).
+  - intros hd b o d P Nd D. exact (hk_node _ _ _ K hd b o d P Nd D).
+  - intros hd b o ch d P O D1 D2. exact (hk_surf _ _ _ K hd b o ch d P O D1 D2).
 Qed.
 Theorem hk_quiet : forall X Z, quiet ge m X Z -> quiet ge m' X Z.
 Proof using All.
@@ -173,7 +182,7 @@ Hypothesis SMA : forall m1 t m2 vr, fr (Fv bm) m m1 ->
 (* x and z kept, y above -8000, the water level kept *)
 Definition S_ok (mk : mem) : Prop := Mem.load Mfloat32 mk bm 60 = Some (Vsingle x) /\ Mem.load Mfloat32 mk bm 68 = Some (Vsingle z)
   /\ Mem.load Mint16signed mk bm 118 = Some (Vint (Int.repr (-11000)))
-  /\ exists yy, Mem.load Mfloat32 mk bm 64 = Some (Vsingle yy) /\ Float32.cmp Cle (fi (-8000)) yy = true.
+  /\ exists yy, Mem.load Mfloat32 mk bm 64 = Some (Vsingle yy) /\ Float32.cmp Cle (fi (-8000)) yy = true /\ (LO0 ge m y -> lo yy).
 Lemma launch_run : forall t m' vr, evf m (Internal CUT.f_launch_mario_until_land)
   [Vptr bm (Ptrofs.repr 0); Vint (Int.repr 4915); Vint (Int.repr 86); Vsingle (Float32.of_bits (Int.repr 0))] t m' vr -> S_ok m' /\ Mem.unchanged_on KC m m'.
 Proof using All.
@@ -192,7 +201,8 @@ Proof using All.
   stp. stp. stp. callee (res_f ge _ _ (p_as PS)) m3 EV.
   apply (as_run ge HC Hcenv Hcm Rfl Hnc (p_a PS) bm bb bo ob oo Nst Nbb Nbo Sbo Ro m2 y v vx vz W2 Q2) in EV; try assumption;
     try (apply K2; [ assumption | cbn [size_chunk]; lia ]).
-  destruct EV as (F3 & X3 & Z3 & y3 & Y3 & C3).
+  destruct EV as (F3 & X3 & Z3 & y3 & Y3 & C3 & L3).
+  assert (Lo3 : LO0 ge m y -> lo y3) by (intros (T & Ly0); apply L3; exact (conj (hk_etop ge m m2 HK2 T) Ly0)). clear L3.
   assert (W3 : Mem.load Mint16signed m3 bm 118 = Some (Vint (Int.repr (-11000)))).
   { eapply fr_keep; [ exact F3 | apply K2; [ exact Lw | cbn [size_chunk]; lia ] | ]. cbn [size_chunk].
     intros i Hi [(_ & Q) | [Q | [Q | (Q & _)]]]; [ lia | exact (Nst Q) | congruence | congruence ]. }
@@ -229,7 +239,7 @@ Qed.
 Theorem spawn_run : forall t m' vr, evf m (Internal CUT.f_act_spawn_no_spin_airborne) [Vptr bm (Ptrofs.repr 0)] t m' vr -> S_ok m' /\ Mem.unchanged_on KC m m'.
 Proof using All.
   intros t m' vr H. fstart CUT.f_act_spawn_no_spin_airborne.
-  stp. stp. fcast. callee (res_f ge _ _ (p_la PS)) m1 EV. apply launch_run in EV. pose proof EV as ((_ & _ & W1 & yy & Y1 & C1) & _).
+  stp. stp. fcast. callee (res_f ge _ _ (p_la PS)) m1 EV. apply launch_run in EV. pose proof EV as ((_ & _ & W1 & yy & Y1 & C1 & _) & _).
   stp. stp. fgte ge Hcm bm CUT._m 60 1; gkn. stp. fgt ge Hcm bm CUT._m 118; gkn. stp.
   intros w E. apply (no_plunge _ _ _ C1) in E. subst w. evs. ck.
   stp. stp. unfold Post. evs. exact EV.
