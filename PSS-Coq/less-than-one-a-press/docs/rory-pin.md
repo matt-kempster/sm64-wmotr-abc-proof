@@ -87,6 +87,38 @@ This is a local boundary. A prepared +200 start at the original yaw stays in bra
 
 **[A slow start at the pin](../instrumentation/fast-reset/rory-archive/README.md)** can stay much longer than the +71.4 controller approach suggests. With position, braking and yaw −24544 supplied, +46.900002 reached +282.513031 after 1,867 updates in JP. Mario fell off one update later. In the separate calculator grid, +281.9 was the lowest sampled start to reach +315.1 at this position. No controller approach to either prepared start or pickup from them was established.
 
+## How much speed can the pin hold?
+
+**+418.456848 is the highest confirmed braking reading in this test.** That requires supplying Mario already at the corner with a different facing. Rory’s own starting pose holds to +401.168793. The fastest successful release I found from his pose was much earlier, at **+316.242798**. These are separate prepared JP tests with inherited A. None starts with a controller route into the high-speed pin.
+
+| Prepared start at +295.799988 | Yaw | Last braking update | Still pinned | Next update in freefall | Speed after B instead |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rory’s incoming position | −24075 | 835 | +401.168793 | +401.294983 | +386.637878 |
+| Same position, changed facing | −24128 | 848 | +402.809265 | +402.935455 | +388.166473 |
+| Already at the corner | −24544 | 972 | +418.456848 | +418.583038 | +403.039520 |
+
+The [braking calculator](../instrumentation/fast-reset/rory_speed.cpp) tries one yaw per sine-table bin at each position. It ranks at least two consecutive updates with both pushes in all four quarters, ending in the band on 1541. Four bins qualify from the incoming position and 58 from the [prepared corner](../instrumentation/fast-reset/rory-archive/README.md#at-the-original-pin). JP Wafel reproduced the two best holds. Pressing B on the next input instead of continuing to brake gives the last column with Rory’s stick. All three late departures go into knockback before the road bounce.
+
+**Why the speed eventually runs out.** In the ordinary cycle a radius-24 correction leaves X in [1479.6, 1480.05] and Z in [−2786.7, −2785.95]. To catch both walls with radius 50, take the next proposed X ≤ 1456.05 and Z ≤ −2809.95. The static planes require Z ≥ −2860.05 at 894 and then X ≥ 1405.60 at 1050, allowing 0.01 distance error. That leaves at most 74.45 X and 74.10 Z movement. With 0.001 more per axis for position arithmetic, floor normal Y ≥ 0.995 and direction length ≥ 0.99999, the quarter’s speed is below **422.286**. This is a local calculator bound for a direct 24-to-50 pair on 1541. It excludes neither different contact patterns nor larger corrections. The global maximum is unknown.
+
+## Does waiting longer help the pickup?
+
+The [release replay](../instrumentation/fast-reset/rory_release.py) tests every hold from braking update 3 through 835 on Rory’s prepared line. It shifts the entire recorded tail with B. The movie labels from 154 onward stay relative to that input. **Five of 833 holds collect** with the recorded sticks, updates 153 through 157 inclusive. All five break the box, spawn its star and collect it.
+
+| Braking updates | Speed before B | What happens |
+| ---: | ---: | --- |
+| 152 | +314.980896 | The gap at movie label 210 is 499.775, below the freefall requirement. |
+| 153 | +315.107086 | The gap is 500.062. Mario collects. |
+| 154 | +315.233276 | Rory’s timing. The gap is 500.350. Mario collects. |
+| 157 | +315.611847 | The gap is 500.925. Mario collects after launching at +305.310. |
+| 158 | +315.738037 | Wall 767 gives backward air knockback at label 188. |
+| 192 | +320.028503 | Wall 766 gives knockback. |
+| 270 | +329.871338 | B leaves Mario in grounded butt slide. |
+
+A second test varies only the B stick on 19 selected later holds. Of 2,432 combinations, 1,512 go straight into airborne butt slide. Five of those reach freefall on the reference label 211 and collect. **Hold for 162 total braking updates, then press B with (−127, −61)** and use Rory’s inputs from label 155 onward. Speed goes from +316.242798 to +305.221619 at yaw −23616. The clearance is 500.542. This buys eight extra charging updates compared with the movie, while keeping the launch near +305. Other follow-ups may allow a wider range.
+
+The +401 to +418 speeds cannot be assigned to the [upper arch](../instrumentation/fast-reset/rory-arch.md) or the [985 relaunch](../instrumentation/fast-reset/rebound1585.md). They occur at different walls. The unresolved part of Rory’s line is entering and holding the corner at useful speed. The prepared +288 pickup already shows that getting all the way to +401 is unnecessary.
+
 ## How Rory gets the star
 
 The raw state gives X 1998.169678, Y −1895.657471, Z −2315.461914, speed +295.799988 and facing −24075. Its cached floor height is −4075.867188, while the static terrain query gives 1541 at −1895.611328, only 0.046143 above Mario. The first native observation, sample 0, is already one movement update later. This is why the recorded 153 centered C-up inputs correspond to 154 braking updates from the edited pose.
@@ -169,6 +201,7 @@ $base = 'build/pss-tyler'
 $opening = "$base/into1044/fast44.m64"
 & $py -B "$study/rory_downhill.py" $opening
 & $py -B "$study/rory_pin.py" "$base/rory/pin.st" "$base/rory/pin.m64" $opening --native "$base/rory-emu"
+& $py -B "$study/rory_release.py" "$base/rory/pin.st" "$base/rory/pin.m64" $opening
 & $py -B "$study/rory_landing.py" "$base/rory/pin.st" "$base/rory/pin.m64" $opening
 ```
 
@@ -177,6 +210,8 @@ With the existing JP surface table and Ubuntu-24.04, run the local projection fr
 ```sh
 study=reference-sm64-wmotr-abc-proof/PSS-Coq/less-than-one-a-press/instrumentation/fast-reset
 g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -Ireference-sm64-decomp/include "$study/rory_strip.cpp" -o build/pss-tyler/rory/pin
+g++ -std=c++17 -O3 -ffp-contract=off -fopenmp -Ireference-sm64-decomp/include "$study/rory_speed.cpp" -o build/pss-tyler/rory/rory_speed
 cd build/pss-tyler/corner-study
 ../rory/pin
+../rory/rory_speed
 ```
