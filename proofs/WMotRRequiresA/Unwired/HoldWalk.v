@@ -15,7 +15,7 @@ From SM64.Generated Require object_list_processor level_update mario surface_loa
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop ClearKeep CollWalk FpuFloor FpuValue.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldTer HoldRow.
-From SM64.Proofs.WMotRRequiresA.Unwired Require SurfMore TerWalk LidView LidUpd SurfSame HoldBody.
+From SM64.Proofs.WMotRRequiresA.Unwired Require SurfMore TerWalk LidView LidUpd SurfSame HoldBody SavePin.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -137,6 +137,7 @@ Proof.
   assert (Gm : forall ch z, gl G m' ch MS z = gl G m ch MS z).
   { intros ch z. unfold gl, MS. rewrite Hbm_sym, !CM.load_eq. exact (KL ch bm z (Ne _ _ Hbm_sym eq_refl)). }
   eapply same_keep; [ .. | exact Lk ]; try eassumption.
+  - intros x X. unfold SavePin.hgt in *. change level_update._gMarioStates with MS in *. rewrite Gm. exact X.
   - exact (SurfSame.lk_sf lp PB no bnp Sn bm m O Ln m' (Lk PB no bnp Sn Ln)).
   - unfold OW.tsa. destruct (Genv.find_symbol G surface_load._gTimeStopState) as [bt|] eqn:Et; [ | reflexivity ].
     rewrite (KL Mint32 bt 0 (Ne _ _ Et eq_refl)). reflexivity.

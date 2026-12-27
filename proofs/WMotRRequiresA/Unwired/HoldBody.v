@@ -334,10 +334,14 @@ Proof.
   destruct (time_at m v V) as (bt & x & Sg & L & Tv). destruct (c24_run b le m bt x t le' m' out Sg L X) as (y & St & Ey). rewrite <- Tv in Ey.
   destruct (time_cells bt _ 0 _ m m' Sg St (pj_ow _ m HA) (pj_ph _ m HA)) as (S & F & Gp & _ & Gm).
   pose proof (time_after bt m m' y Sg St) as Ta. rewrite Ey in Ta. destruct (view_t lp pool la Hp Hl m v V) as (_ & X0 & Z0).
-  split; [ rewrite <- mk_time; apply (sv_view lp bm SafeB pool la Hp Hl m m' v _ _ _ (pj_ow _ m HA) S V Ta); rewrite Gm; assumption | ].
+  assert (Vt : rd_view G m' = Some (HF.with_time v (HF.t_end (v_time v)))).
+  { rewrite <- mk_time. apply (sv_view lp bm SafeB pool la Hp Hl m m' v _ _ _ (pj_ow _ m HA) S V Ta); rewrite Gm; assumption. }
+  assert (Ky : forall x, SavePin.hgt G m = Some x -> SavePin.hgt G m' = Some x) by (intros x0 X1; unfold SavePin.hgt in *; change level_update._gMarioStates with MS in *; rewrite Gm; exact X1).
+  pose proof (SavePin.low_vw G m m' v _ V Vt (fun X => X)) as Ev.
+  split; [ exact Vt | ].
   split; [ exact (tsa_bit lp m' _ Ta) | split; [ exact Gp | ] ].
   split; [ exact (sv_places lp pool la Hp Hl m m' S Pl) | split; [ exact (sf_dsall lp m m' F D) | split; [ intros k; exact (sf_off lp pool m m' k F) | ] ] ].
-  split; [ exact (conj (sf_stat lp m m' F St0) (sv_sav lp pool m m' S Sa)) | split; [ intros k; exact (sv_r9 lp pool la Hl m m' k S) | split; [ intros k; exact (sv_act lp pool m m' k S) | ] ] ].
+  split; [ exact (conj (sf_stat lp m m' F St0) (sv_sav lp pool m m' S Ky Ev Sa)) | split; [ intros k; exact (sv_r9 lp pool la Hl m m' k S) | split; [ intros k; exact (sv_act lp pool m m' k S) | ] ] ].
   intros s O. exact (sf_sobj lp m m' s F O).
 Qed.
 End BODY.

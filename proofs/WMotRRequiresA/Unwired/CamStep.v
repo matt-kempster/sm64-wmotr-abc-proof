@@ -178,6 +178,19 @@ Proof.
   intros v w C E S T. unfold cam. rewrite E, S, T. split; [ reflexivity | ]. destruct (c_prep v w C E S ltac:(lia)) as (-> & -> & ->). rewrite T. reflexivity.
 Qed.
 
+(* a ready view with all lids live has none of the entry frame's *)
+Lemma low_none : forall v, holdv v = true -> alive v = true -> ready v = true -> SavePin.low_at v = false.
+Proof.
+  intros v H Al Rd. destruct (SavePin.low_at v) eqn:A; [ | reflexivity ]. unfold SavePin.low_at in A. apply andb_prop in A as (A & N). apply andb_prop in A as (En & Un).
+  destruct (v_lids v) as [| l r] eqn:Ls; [ discriminate N | ]. assert (I : In l (v_lids v)) by (rewrite Ls; left; reflexivity).
+  pose proof (holdv_lid v l H I) as K. unfold lid_ok in K. rewrite Un in K.
+  assert (Hn : held v = false) by (unfold held; unfold entry in En; apply andb_prop in En as [En _]; apply andb_prop in En as [En _]; apply Z.eqb_eq in En; rewrite En; reflexivity).
+  unfold d2 in K. rewrite Hn in K. cbn [andb] in K. rewrite orb_false_r in K.
+  unfold ready, nod0 in Rd. rewrite Un in Rd. cbn [negb orb] in Rd. apply andb_prop in Rd as (Rd & _).
+  pose proof (proj1 (forallb_forall _ _) Rd l I) as R1. cbv beta in R1. apply negb_true_iff in R1. rewrite R1 in K. cbn [orb] in K.
+  apply andb_prop in K as (K & _). apply gone_live in K. pose proof (proj1 (forallb_forall _ _) Al l I) as L1. rewrite K in L1. discriminate L1.
+Qed.
+
 (* ---- 2. on memories ---- *)
 Section MEM.
 Variable lp : Clight.program.
@@ -266,7 +279,10 @@ Proof.
     rewrite !CM.load_eq. exact (fp_glob m0 m Ph F PLA bg ltac:(inl) Sg _ _). }
   assert (S' : HF.S1 lp pool la m0 -> HF.S1 lp pool la m) by exact (hs_S1 lp pool la Hl m0 m v w S Sf V W Li).
   split; [ | split; [ split | split ] ].
-  - apply (hs_core lp pool la Hp Hl m0 m v w S Sf Hc V W (cam_holdv v w C Hv Al Rd) Li). 2: { intros (P1 & P2). exact (conj (sv_sav0 lp pool m0 m S P1) (r_ini _ _ _ _ R P2)). }
+  - apply (hs_core lp pool la Hp Hl m0 m v w S Sf Hc V W (cam_holdv v w C Hv Al Rd) Li).
+    2: { intros (P1 & P2 & _). split; [ exact (sv_sav0 lp pool m0 m S P1) | split; [ exact (r_ini _ _ _ _ R P2) | ] ].
+         (* no lid of the entry frame is left at Se: his height is not asked *)
+         intros w0 W0 A. rewrite W in W0. injection W0 as <-. rewrite (c_mk _ _ C) in A. change (SavePin.low_at v = true) in A. rewrite (low_none v Hv Al Rd) in A. discriminate A. }
     intros Uw Hw. rewrite U in Uw. split; [ exact Uw | ].
     destruct (held v) eqn:H; [ rewrite (c_held v w C H) in Hw; discriminate Hw | reflexivity ].
   - exists w. split; [ exact W | ]. rewrite E2, E1, Al, We, Gp. unfold platv in *. rewrite (cam_gate v w C Hv Al Rd), Pv. reflexivity.
@@ -390,7 +406,9 @@ Proof.
     destruct (Fb bf Sf0 f L) as (f' & L' & E). exists f'. unfold gl. rewrite Sf0, CM.load_eq, E, Cu. exact (conj L' D). }
   split; [ | split; [ split | split ] ].
   - apply (hs_core lp pool la Hp Hl m0 m v v S Sf Hc V W Hv eq_refl (fun U0 H0 => conj U0 H0)).
-    intros (P1 & P2). exact (conj (sv_sav0 lp pool m0 m S P1) (Ci P2)).
+    intros (P1 & P2 & P3). split; [ exact (sv_sav0 lp pool m0 m S P1) | split; [ exact (Ci P2) | ] ].
+    apply (SavePin.low_gl G m0 m); [ | exact (SavePin.low_vw G m0 m v v V W (fun X => X)) | exact P3 ].
+    intros x0 L0. unfold SavePin.hgt in *. change level_update._gMarioStates with MS in *. rewrite Kb by (vm_compute; discriminate). exact L0.
   - exists v. split; [ exact W | ]. unfold platv in *. rewrite Gp. exact B.
   - exact (hs_PL lp pool la Hl m0 m S Gp P).
   - destruct Ts as (v1 & V1 & T1). rewrite V in V1. injection V1 as <-. exists v. exact (conj W T1).

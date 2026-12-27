@@ -517,12 +517,16 @@ Proof.
   split; [ exact (sf_dsall lp m0 m Sf (proj1 Hh)) | split; [ intros k Ob; exact (sf_off lp pool m0 m k Sf Ob) | ] ].
   split; [ exact (@r9_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la Hp Hl m0 rs0 R0 m rs HI) | ].
   split; [ intros s Os; exact (sf_sobj lp m0 m s Sf Os) | split; [ exact (sf_stat lp m0 m Sf Sc0) | ] ].
-  refine (SavePin.pins_gl G m0 m _ _ _ Sa).
+  refine (SavePin.pins_gl G m0 m _ _ _ _ _ Sa).
   - intros id x [-> | ->] L; (rewrite (fk_gl lp pool m0 m (proj1 (proj2 HI))); [ exact L | inl ]).
   - destruct (@view_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la Hp Hl m0 rs0 R0 m rs HI HP v V) as (t1 & bs & _ & V1).
     rewrite (SavePin.view_cut G m _ V1), (SavePin.view_cut G m0 v V). reflexivity.
   - destruct (@view_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la Hp Hl m0 rs0 R0 m rs HI HP v V) as (t1 & bs & _ & V1).
     rewrite (SavePin.view_obj G m _ V1), (SavePin.view_obj G m0 v V). reflexivity.
+  - intros x L. unfold SavePin.hgt in *. rewrite (fk_gl lp pool m0 m (proj1 (proj2 HI))); [ exact L | inl ].
+  - destruct (@view_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la Hp Hl m0 rs0 R0 m rs HI HP v V) as (t1 & bs & _ & V1).
+    apply (SavePin.low_vw G m0 m v _ V V1). unfold SavePin.low_at. change (entry (HF.drop v t1 bs)) with (entry v). cbn [HF.drop v_unl v_lids].
+    destruct (v_lids v) as [| l r]; [ exact (fun X => X) | intros X; apply andb_prop in X as (X & _); rewrite X; reflexivity ].
 Qed.
 
 Theorem h_mplat : forall bf fd m vargs t m' vr v,
@@ -574,12 +578,13 @@ Proof.
   destruct (view_t lp pool la Hp Hl m v V) as (T0 & X0 & Z0).
   assert (V' : rd_view G m' = Some v).
   { rewrite (sv_view lp bm SafeB pool la Hp Hl m m' v (v_time v) (v_sx v) (v_sz v) O Sv V); [ destruct v; reflexivity | | | ]; unfold TS, MS in *; rewrite Kgl by (vm_compute; reflexivity); assumption. }
+  assert (Ky : forall x, SavePin.hgt G m = Some x -> SavePin.hgt G m' = Some x) by (intros x X; unfold SavePin.hgt in *; rewrite Kgl by (vm_compute; reflexivity); exact X).
   pose proof Hc as (((Hds & v1 & pl & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
   destruct (gmo_slot lp bm pool la Hp Hl m O) as (km & Hkm & Mo). unfold gl in Mo. destruct (Genv.find_symbol G OLP._gMarioObject) as [bgmo|] eqn:Sm; [ | discriminate Mo ]. rewrite CM.load_eq in Mo.
   destruct (LidFloor.view_pos G m v bgmo pool km V Sm Hkm Mo) as (Lx & Lz).
   pose proof (LidFloor.mplat_hit lp H12 bm m t m' vr pool bgmo km _ _ E (LidUnl.pc_nb lp bm bc oc0 SafeB m HP) O Hp Sm Hkm Mo Lx Lz bgp Sg) as Hit.
   assert (Gp : gplat G m' = Mem.load Mint32 m' bgp 0) by (unfold gplat, gl; rewrite Sg, CM.load_eq; reflexivity).
-  split; [ exact (hs_core lp pool la Hp Hl m m' v v Sv Sf Hc V V' Hv eq_refl (fun A B => conj A B) (sv_sav lp pool m m' Sv)) | split; [ exact V' | ] ].
+  split; [ exact (hs_core lp pool la Hp Hl m m' v v Sv Sf Hc V V' Hv eq_refl (fun A B => conj A B) (sv_sav lp pool m m' Sv Ky (SavePin.low_vw G m m' v v V V' (fun X => X)))) | split; [ exact V' | ] ].
   split; [ exact (hs_S1 lp pool la Hl m m' v v Sv Sf V V' eq_refl) | split; [ intros j; exact (sv_r9 lp pool la Hl m m' j Sv) | ] ].
   rewrite Gp. split.
   - destruct Hit as [Z | (hd & s & h & x & FH & Ol & _ & So & Lp)]; [ left; exact Z | right ]. exists s, x. split; [ exists hd; exact (conj (floor_head_part _ _ _ FH) Ol) | exact (conj So Lp) ].

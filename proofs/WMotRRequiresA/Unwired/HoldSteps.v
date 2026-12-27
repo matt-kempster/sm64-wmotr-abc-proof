@@ -22,7 +22,7 @@ From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderKeep ClearKeep DebugKeep CollWalk CollKeep FpuFloor
   LevelWalk LevelFlank LevelKeep RenderAnim PollFlank PollKeep MidKeep PlatformEff PlatformWalk PlatformKeep.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody.
-From SM64.Proofs.WMotRRequiresA.Unwired Require HoldClear.
+From SM64.Proofs.WMotRRequiresA.Unwired Require HoldClear SavePin.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -84,7 +84,7 @@ Qed.
 (* the step keeps clause H at every stage but Sc and Su (their extra facts
    read more cells) *)
 Theorem kc_HH : forall i m0 m, i <> Su -> i <> Sc -> OW.obj_w G bm m0 -> phiw m0 -> KC m0 m ->
-  (forall z, z = M_PX \/ z = M_PZ -> Mem.load Mfloat32 m bm z = Mem.load Mfloat32 m0 bm z) -> HH i m0 -> HH i m.
+  (forall z, z = M_PX \/ z = M_PZ \/ z = SavePin.M_PY -> Mem.load Mfloat32 m bm z = Mem.load Mfloat32 m0 bm z) -> HH i m0 -> HH i m.
 Proof.
   intros i m0 m N1 N2 O Ph K Px H. destruct (hh_view lp bm bc oc0 SafeB pool la i m0 H) as (v & V & _).
   destruct (view_t lp pool la Hp Hl m0 v V) as (T0 & _).
@@ -159,6 +159,15 @@ Qed.
 (* ---- 4. apply_mario_platform_displacement ---- *)
 (* away from the buddy and the entry (gate off) H reads neither the state's x
    nor its z: talk and held ask the OBJECT's place too *)
+(* at the entry with a lid of an unlocked level: the gate is on *)
+Lemma low_gate : forall v, holdv v = true -> gate v = false -> SavePin.low_at v = false.
+Proof.
+  intros v H Ga. destruct (SavePin.low_at v) eqn:A; [ | reflexivity ]. unfold SavePin.low_at in A. apply andb_prop in A as (A & N). apply andb_prop in A as (En & Un).
+  destruct (v_lids v) as [| l r] eqn:Ls; [ discriminate N | ]. pose proof (holdv_lid v l H ltac:(rewrite Ls; left; reflexivity)) as K. unfold lid_ok in K. rewrite Un in K.
+  assert (Hn : held v = false) by (unfold held; unfold entry in En; apply andb_prop in En as [En _]; apply andb_prop in En as [En _]; apply Z.eqb_eq in En; rewrite En; reflexivity).
+  unfold d2 in K. rewrite Hn in K. cbn [andb] in K. rewrite orb_false_r in K. unfold gate in Ga. rewrite En, Un, Ls in Ga. cbn [andb existsb] in Ga.
+  apply orb_false_iff in Ga as (_ & Ga). apply orb_false_iff in Ga as (Ga & _). apply orb_false_iff in Ga as (G1 & G2). rewrite G1, G2 in K. discriminate K.
+Qed.
 Lemma mk_free : forall v x z, gate v = false -> holdv v = true -> let w := mk v (v_time v) x z in
   holdv w = true /\ held v = false /\ held w = false /\ weq w = true /\ gent w = gent v /\ nod0 w = nod0 v.
 Proof.
@@ -219,7 +228,11 @@ Proof.
     pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
     destruct (mk_free v x z Ga Hv) as (W1 & H0 & H1 & W2 & W3 & W4). set (w := mk v (v_time v) x z) in *.
     split; [ | split ].
-    + exact (hs_core lp pool la Hp Hl m m' v w Sv SFm Hc V V' W1 eq_refl (fun U _ => conj U H0) (sv_sav lp pool m m' Sv)).
+    + refine (hs_core lp pool la Hp Hl m m' v w Sv SFm Hc V V' W1 eq_refl (fun U _ => conj U H0) (fun P => _)).
+      (* his height moved, but then no lid needs it: gate is off *)
+      assert (La : SavePin.low_at v = false) by exact (low_gate v Hv Ga).
+      split; [ exact (sv_sav0 lp pool m m' Sv (proj1 P)) | split; [ exact (sv_cam lp pool m m' Sv (proj1 (proj2 P))) | ] ].
+      intros w0 V0 A0. rewrite V' in V0. injection V0 as <-. change (SavePin.low_at v = true) in A0. rewrite La in A0. discriminate A0.
     + exists w. split; [ exact V' | ]. rewrite W2, W3, W4, Ge, Nd. exact Ld.
     + exact (hs_S1 lp pool la Hl m m' v w Sv SFm V V' eq_refl S).
 Qed.
@@ -245,7 +258,7 @@ Proof.
   - intros b N. apply K; [ intros (id & _ & S); exact (sym_lt _ _ S N) | intros ->; exact (sym_lt _ _ Hbm_sym N) ].
   - intros ch k d _. apply K; [ exact (Nb _ pool (or_introl eq_refl) Hp) | exact (sym_ne _ _ _ _ Hp Hbm_sym eq_refl) ].
   - intros ch z Z. apply Kb. unfold M_ACT, M_ST in Z. destruct ch; cbn [size_chunk]; lia.
-  - intros z Z. apply Kb. unfold M_PX, M_PZ in Z. cbn [size_chunk]. lia.
+  - intros z Z. apply Kb. unfold M_PX, M_PZ, SavePin.M_PY in Z. cbn [size_chunk]. lia.
 Qed.
 
 (* ---- 6. the poll and the level phase's first slice ---- *)

@@ -77,16 +77,16 @@ Qed.
 Lemma named_sf : forall m m' x, SF m m' -> named m' x -> named m x.
 Proof. intros m m' x F (s & Os & E). destruct (sf_sobj lp m m' s F Os) as (O0 & Eq). exists s. rewrite Eq in E. exact (conj O0 E). Qed.
 
-Theorem same_keep : forall m m', SV m m' -> SF m m' -> gplat G m' = gplat G m -> OW.tsa G m' = OW.tsa G m ->
+Theorem same_keep : forall m m', SV m m' -> (forall x, SavePin.hgt G m = Some x -> SavePin.hgt G m' = Some x) -> SF m m' -> gplat G m' = gplat G m -> OW.tsa G m' = OW.tsa G m ->
   (forall v, rd_view G m = Some v -> rd_view G m' = Some v) ->
   (forall PB no bnp, Genv.find_symbol G SL._sSurfaceNodePool = Some bnp -> Mem.load Mint32 m bnp 0 = Some (Vptr PB no) -> LK PB no m m') ->
   (PW m -> PW m') /\ forall l, CL l m -> CL l m'.
 Proof.
-  intros m m' S F Gp T Vw K. split.
+  intros m m' S Ky F Gp T Vw K. split.
   - intros (C & (v & V & W) & P & Hs & Ls). pose proof (Vw v V) as V'.
     pose proof C as ((( _ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
     split; [ | split; [ | split; [ | split ] ] ].
-    + exact (hs_core lp pool la Hp Hl m m' v v S F C V V' Hv eq_refl (fun a b => conj a b) (sv_sav lp pool m m' S)).
+    + exact (hs_core lp pool la Hp Hl m m' v v S F C V V' Hv eq_refl (fun a b => conj a b) (sv_sav lp pool m m' S Ky (SavePin.low_vw G m m' v v V V' (fun X => X)))).
     + exists v. split; [ exact V' | ]. unfold vok in *. rewrite Gp. exact W.
     + exact (hs_PL lp pool la Hl m m' S Gp P).
     + exact (hs_S1 lp pool la Hl m m' v v S F V V' eq_refl Hs).
@@ -165,7 +165,7 @@ Theorem two_keep : (PW m -> PW m') /\ forall l, CL l m -> CL l m'.
 Proof.
   destruct O as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs & fs & E1 & E2 & E3 & E4 & E5 & E6 & E7 & C).
   destruct (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P & no1 & so & Np & _ & (b2 & S2 & L2) & _).
-  apply same_keep; [ exact two_sv | exact (SurfSame.lk_sf lp P no1 b2 S2 bm m O L2 m' (two_lk P no1 b2 S2 L2)) | | exact two_tsa | exact two_view | exact two_lk ].
+  apply same_keep; [ exact two_sv | intros x0 X0; unfold SavePin.hgt in *; rewrite two_gl by (vm_compute; reflexivity); exact X0 | exact (SurfSame.lk_sf lp P no1 b2 S2 bm m O L2 m' (two_lk P no1 b2 S2 L2)) | | exact two_tsa | exact two_view | exact two_lk ].
   unfold gplat. apply two_gl; vm_compute; reflexivity.
 Qed.
 End TWO.
