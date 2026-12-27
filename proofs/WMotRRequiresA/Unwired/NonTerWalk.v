@@ -15,34 +15,43 @@
 (* used there); Hmario_turn is Mario's update; Hother_turn every other       *)
 (* script's (rings 10, 6, 8, 12), for real slots only.                     *)
 (* THE TABLE for Hother_turn (61 scripts, 2026-12-26).                       *)
-(* PROVED for 45 (NonTerTurn.other_turn; ScriptEntry.served_value):         *)
-(*   ring 6   OrangeNumber, Hidden1UpInPoleSpawner                          *)
-(*   ring 8   28, all but WaterSplash (seven of them clear raw word 22 of   *)
-(*            the parent or of Mario, SpawnWalk.c_fun; Fire also writes     *)
-(*            Mario's prevObj, which no cell of H reads)                    *)
-(*   ring 12  all but the three below                                       *)
-(* LEFT, 16 (NonTerTurn.rest_value), by what stops each:                    *)
-(*   WaterSplash: spawn_water_droplet reads the child's script from a       *)
-(*     static table, a pointer the walk does not know to be a listed script *)
-(*   ring 12: SmallParticle, SparkleSpawn spawn by try_to_spawn_object,     *)
-(*     which spawns only if the free list is not empty, so the running      *)
-(*     slot is never evicted; the walk does not carry that test.            *)
-(*     WhitePuffExplosion: its native is not walked                         *)
-(* and those with natives OtherTab does not walk (a guide by reading, not a  *)
-(* proof; OWN: writes cells of H):                                           *)
-(* ring 10 bhvPoleGrabbing OWN: cur_obj_push_mario_away writes Mario's       *)
-(*          state x, z (weq, talk, held read them).  Harmless: it needs his *)
-(*          object within 70 of the pole, and the poles (WMotRLevel.        *)
-(*          wmotr_pole_xz_list) are over 600 from the buddy's box and over  *)
-(*          3900 from the entry (-67, -16), so gate is false               *)
-(* ring 0  bhvMario OWN: Hmario_turn.   ring 4  the buddy: PROVED           *)
-(* ring 6  YellowCoin, RedCoin, CoinFormationSpawn, WingCap, Cannon,        *)
-(*          Hidden1UpInPoleTrigger                                          *)
-(*         1Up, 1UpWalking, Hidden1UpInPole OWN, light: bhv_1up_interact    *)
-(*          writes a MarioState field that H does not read (numLives)       *)
-(*         NormalCap OWN: gSaveBuffer flags (v_unl reads the save file)     *)
-(*         HiddenRedCoinStar OWN: gTimeStopState, sObjectCutscene,          *)
-(*          gRecentCutscene, all behind 8 red coins (red_ok: fewer than 8)  *)
+(* PROVED for 48 (NonTerTurn.other_turn; ScriptEntry.served_value):
+     ring 6   OrangeNumber, Hidden1UpInPoleSpawner, YellowCoin,
+              CoinFormationSpawn (SetBhv: it names itself a yellow coin; it
+              writes raw word 27 of its parent, which no cell of H reads)
+     ring 8   28, all but WaterSplash (seven of them clear raw word 22 of
+              the parent or of Mario, SpawnWalk.c_fun; Fire also writes
+              Mario's prevObj, which no cell of H reads)
+     ring 12  all but the two below
+   LEFT, 13 (NonTerTurn.rest_value), by the store or call the walk refuses
+   (a check run over every body they reach, 2026-12-26, not a lemma: all
+   their other stores and calls pass, given a table entry):
+     1Up      gMarioState->numLives++ (bhv_1up_interact), only that.  Hk.hk_g
+              keeps the whole of gMarioStates: leave out numLives' cell
+     RedCoin  raw 27 of parentObj, and parentObj itself := the nearest coin
+              star or NULL (OPT needs: the search returns a slot or NULL)
+     Hidden1UpInPoleTrigger   raw 27 of the slot the same search returns
+     1UpWalking, Hidden1UpInPole   numLives; object_step: sObjFloor, and in
+              obj_orient_graph gGfxPoolEnd and the matrix it hands out
+              (OrientFoot.orient_run); obj_turn_toward_object (InPole only)
+              stores at a computed index
+     WingCap  object_step only
+     NormalCap   object_step; gSaveBuffer flags and cap position (v_unl
+              reads the save file)
+     Cannon   the call through sOpenedCannonActions; gMarioShotFromCannon
+     HiddenRedCoinStar   gRedCoinsCollected; spawn_star behind 8 red coins:
+              gTimeStopState, sObjectCutscene, gRecentCutscene (red_ok)
+     WaterSplash   spawn_water_droplet reads the child's script from a
+              static table, a pointer the walk does not know to be listed
+     SmallParticle, SparkleSpawn   try_to_spawn_object spawns only if the
+              free list is not empty, so the running slot is never evicted;
+              the walk does not carry that test
+     PoleGrabbing (ring 10)   cur_obj_push_mario_away writes Mario's state x,
+              z (weq, talk, held read them).  Harmless: it needs his object
+              within 70 of the pole, and the poles (WMotRLevel.
+              wmotr_pole_xz_list) are over 600 from the buddy's box and over
+              3900 from the entry (-67, -16), so gate is false
+   ring 0  bhvMario OWN: Hmario_turn.   ring 4  the buddy: PROVED            *)
 (* (stars are live nowhere: ObjWorld.star_cut)                              *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)

@@ -390,7 +390,7 @@ Section BOX.
       + apply NV. left. eexists. split; [ | exact Sna ]. reflexivity.
       + apply NV. left. eexists. split; [ | exact Ssa ]. reflexivity.
       + destruct D as [D | (_ & (j & r & Hj & Hr & Hz))]; [ exact (LinkWalk.pool_PB lp Ob bco Sob Sco nb0 D) | ].
-        assert (NV' : ~ (oo <= z < oo + 2)) by (intros Q; apply NV; right; right; split; [ reflexivity | right; rewrite <- Ek; exact Q ]).
+        assert (NV' : ~ (oo <= z < oo + 2)) by (intros Q; apply NV; right; right; split; [ reflexivity | right; left; rewrite <- Ek; exact Q ]).
         rewrite Ek in *. change OW.OSZ with 608 in *.
         cbn [LinkWalk.XL In] in Hr. repeat (destruct Hr as [<- | Hr]; [ cbn [fst snd] in Hz; lia | ]). destruct Hr.
   Qed.

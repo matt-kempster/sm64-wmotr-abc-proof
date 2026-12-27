@@ -43,7 +43,7 @@ Variables (rs : list (list Z)) (k0 : Z).
 Notation KD := (LU.KDg pool).
 Notation trk i := (i = 0 \/ i = 4 \/ i = 9)%nat.
 
-(* 2026-12-26: LU.Dk leaves out raw 22 (224..228): the particle spawners write it in Mario's slot
+(* 2026-12-26: LU.Dk leaves out raw 22 (224..228) and raw 27 (244..248): the particle spawners write it in Mario's slot
    (oActiveParticleFlags), the script command 51 in the parent's, and no clause of H reads it *)
 Record Hk (m m' : mem) : Prop := {
   hk_s : forall i j, trk i -> In j (nth i rs []) -> j <> k0 -> KD j LU.Dk m m';
@@ -89,7 +89,7 @@ Proof.
   intros i Hi I. pose proof (trk_rng i _ Hi I). lia.
 Qed.
 
-(* a cell of a slot's own fields, off raw 22 *)
+(* a cell of a slot's own fields, off raw 22 and raw 27 *)
 Definition rd_c (ch : memory_chunk) (d : Z) : bool := (112 <=? d) && (d + size_chunk ch <=? 608) && ((d + size_chunk ch <=? 224) || ((228 <=? d) && (d + size_chunk ch <=? 244)) || (248 <=? d)).
 Lemma rd_cE : forall ch d, rd_c ch d = true -> 112 <= d /\ d + size_chunk ch <= 608 /\ (d + size_chunk ch <= 224 \/ 228 <= d /\ d + size_chunk ch <= 244 \/ 248 <= d).
 Proof.
