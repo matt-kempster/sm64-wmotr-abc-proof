@@ -62,7 +62,9 @@ Definition onames : list (string * nat * list ak) := [
   ("calc_obj_friction", 43, [AK KNp; any]); ("obj_update_pos_vel_xz", 43, []); ("obj_splash", 43, [any; any]); ("atan2s", 13, [any; any]); ("atan2_lookup", 13, [any; any]);
   ("obj_flicker_and_disappear", 43, [fr1; any]); ("one_up_loop_in_air", 43, []); ("cap_check_quicksand", 43, []); ("cap_scale_vertically", 43, []);
   ("cap_sink_quicksand", 43, []); ("cap_despawn", 43, []); ("cap_set_hitbox", 43, []);
-  ("obj_turn_toward_object", 21, [any; any; AI (Integers.Int.repr 16); any]); ("approach_s16_symmetric", 21, [any; any; any])]%string%nat.
+  ("obj_turn_toward_object", 21, [any; any; AI (Integers.Int.repr 16); any]); ("approach_s16_symmetric", 21, [any; any; any]);
+  (* the cannon base: the entries of sOpenedCannonActions (CanNat) *)
+  ("opened_cannon_act_0", 9, []); ("opened_cannon_act_1", 9, []); ("opened_cannon_act_2", 9, []); ("opened_cannon_act_3", 9, []); ("opened_cannon_act_4", 9, []); ("opened_cannon_act_5", 9, []); ("opened_cannon_act_6", 9, [])]%string%nat.
 Definition otab : list (ident * nat * list ak) := Eval vm_compute in
   map (fun c : string * nat * list ak => let '(s, i, ks) := c in (ident_of_string s, i, ks)) onames ++ ltab.
 Lemma otab_ok : forallb (w_ent_ok [] (tof otab)) otab = true.

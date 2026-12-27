@@ -48,7 +48,8 @@ Definition kc_find (t : ident) (kc : list (ident * int)) : option int := option_
 Definition XL : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608); (460, 500); (524, 528); (104, 108)].
 (* gRedCoinsCollected: the HUD count the hidden star stores each frame *)
 (* sObjFloor: object_step's out-cell *)
-Definition al4 : list ident := allow_n ++ [BO._sMistParticles; obj_behaviors._gRedCoinsCollected; obj_behaviors._sObjFloor].
+(* gMarioShotFromCannon: the cannon's action 1; no invariant reads it *)
+Definition al4 : list ident := allow_n ++ [BO._sMistParticles; obj_behaviors._gRedCoinsCollected; obj_behaviors._sObjFloor; BO._gMarioShotFromCannon].
 Definition XA4 : option (list ident) := Some al4.
 
 (* number parameters read as constants *)

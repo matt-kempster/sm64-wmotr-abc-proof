@@ -29,7 +29,7 @@ From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCrea
 From SM64.Proofs.WMotRRequiresA Require RenderAnim ObjSpawn UnloadObj LsContract ObjCensus ObjLoop BhvStep PreKeep PostWalk FpuFloor TabDef ObjSelf LinkWalk FloorList ObjFloorH.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts SurfTov SurfRead SurfObj.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView OtherKeep SlotUpd BoxLoop BoxHold.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd SurfMore SurfSame SpawnWalk SpawnHold OtherTab SlotMore CoinHold ListRel ChildRun StarNat SparkNat PoleNat.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd SurfMore SurfSame SpawnWalk SpawnHold OtherTab SlotMore CoinHold ListRel ChildRun StarNat SparkNat PoleNat CanNat.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module BX := BhvStep.
@@ -70,13 +70,18 @@ Lemma pol_eq : forall S0, pol S0 = true -> stb S0 = false /\ spk S0 = false /\ p
 Proof. intros S0 E. apply Pos.eqb_eq in E. subst S0. vm_compute. repeat split; reflexivity. Qed.
 Lemma ex_pol : forall S0, stb S0 = true \/ spk S0 = true -> pol S0 = false.
 Proof. intros S0 H. destruct (pol S0) eqn:E; [ exfalso | reflexivity ]. destruct (pol_eq S0 E) as (A & B & _). destruct H as [H | H]; congruence. Qed.
+(* the cannon base: its one native calls through a table of seven actions, then writes two own words (CanNat) *)
+Definition can (S0 : ident) : bool := Pos.eqb S0 ObjWorld.CANS.
+Lemma can_eq : forall S0, can S0 = true -> stb S0 = false /\ spk S0 = false /\ pol S0 = false /\ pbs S0 = false.
+Proof. intros S0 E. apply Pos.eqb_eq in E. subst S0. vm_compute. repeat split; reflexivity. Qed.
 Definition nat_ok (S0 : ident) (i : nat) : bool := match nth_error (words S0) (i + 1) with
   | Some (Init_addrof f _) => if stb S0 then Pos.eqb f ST.INI || Pos.eqb f ST.LOP
       else if spk S0 then Pos.eqb f SparkNat.SLOOP
       else if pol S0 then Pos.eqb f PINI || (Pos.eqb f PLOP && Nat.eqb i 9)
+      else if can S0 then Pos.eqb f CanNat.CLOOP
       else match LinkWalk.a_find f (SH.tof OtherTab.otab) with Some [] => true | _ => false end || (OtherTab.x_in f && negb (pbs S0)) | _ => false end.
 (* a native of the first layer (otab) or of the second (xtab: it clears raw word 22 of his parent or of Mario) *)
-Definition natp (S0 f : ident) : Prop := (stb S0 = true /\ (f = ST.INI \/ f = ST.LOP)) \/ (spk S0 = true /\ f = SparkNat.SLOOP) \/ (stb S0 = false /\ spk S0 = false /\ pol S0 = false /\ (LinkWalk.a_find f (SH.tof OtherTab.otab) = Some [] \/ (pbs S0 = false /\ exists i, In (f, i, []) OtherTab.xtab))).
+Definition natp (S0 f : ident) : Prop := (stb S0 = true /\ (f = ST.INI \/ f = ST.LOP)) \/ (spk S0 = true /\ f = SparkNat.SLOOP) \/ (stb S0 = false /\ spk S0 = false /\ pol S0 = false /\ ((can S0 = true /\ f = CanNat.CLOOP) \/ LinkWalk.a_find f (SH.tof OtherTab.otab) = Some [] \/ (pbs S0 = false /\ exists i, In (f, i, []) OtherTab.xtab))).
 Lemma star_nst : OtherTab.nst_in ST.INI = false /\ OtherTab.nst_in ST.LOP = false.
 Proof. vm_compute. split; reflexivity. Qed.
 Lemma nst_st : forall S0 f, natp S0 f -> OtherTab.nst_in f = true -> stb S0 = false.
@@ -505,21 +510,45 @@ Proof.
     split; [ | apply (ks_np _ m m1 R); intros q; [ ne Hp Sr | ne Hcc Sr ] ]. apply (al4_cst m m1); [ | exact C ].
     refine (fr_impl _ _ _ _ _ R). intros b z _ ->. exists SM64.Generated.obj_behaviors._gRedCoinsCollected. split; [ vm_compute; inl_ | exact Sr ].
 Qed.
-Lemma nat_cst : forall fid bfn fd m t m1 vr, natp S0 fid -> Genv.find_symbol G fid = Some bfn ->
+(* a body of the first layer *)
+Lemma tab_cst : forall fid bfn fd m t m1 vr, stb S0 = false /\ spk S0 = false /\ pol S0 = false -> LinkWalk.a_find fid (SH.tof OtherTab.otab) = Some [] -> Genv.find_symbol G fid = Some bfn ->
   Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd -> eval_funcall function_entry2 G m fd [] t m1 vr -> CST m -> SpW m -> CST m1 /\ KS m m1 /\ CH.Bc bcc m m1.
 Proof.
-  intros fid bfn fd m t m1 vr F S Ff Ev C P. destruct F as [(Est & F) | [(Esp & ->) | (Est & Esp & Epo & [F | (Np & (i & I))])]].
-  { exact (star_cst fid bfn fd m t m1 vr Est F S Ff Ev C P). }
-  { destruct (spk_eq S0 Esp) as (N1 & N2). rewrite (SparkNat.spark_fn lp H12 _ _ S Ff) in Ev.
-    destruct (SparkNat.spark_w lp H12 pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) _ _ (SH.trk0 k0 rs) m t m1 vr Ev (proj2 P)) as (I' & R).
-    pose proof (ex_pol S0 (or_intror Esp)) as N3. refine (walk_cst m m1 C P I' R _). split; [ | split ]; intros X; congruence. }
-  all: pose proof (HLM Esp) as HL; pose proof (SW.winv_lm HL (proj2 P)) as P12.
-  - destruct (SH.tof_sem lp H12 Hsq pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) _ _ (SH.trk0 k0 rs) [] eq_refl
+  intros fid bfn fd m t m1 vr (Est & Esp & Epo) F S Ff Ev C P. pose proof (HLM Esp) as HL; pose proof (SW.winv_lm HL (proj2 P)) as P12.
+  destruct (SH.tof_sem lp H12 Hsq pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) _ _ (SH.trk0 k0 rs) [] eq_refl
       OtherTab.otab OtherTab.otab_ok fid [] F bfn fd S Ff m [] t m1 vr Ev (Forall2_nil _) P12) as (I' & R & _).
     apply (SW.winv_lm (eq_sym HL)) in I'. refine (walk_cst m m1 C P I' R _). split; [ | split; intros X; congruence ]. intros _ v. apply (SH.l_par lp pool Hp k0 Hk0 (Mem.nextblock m) (proj1 P) m m1 v (Ple_refl _)).
     exact (proj1 (proj2 (SH.lof_sem lp H12 Hsq pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) OtherTab.otab OtherTab.otab_lok fid [] F bfn fd S Ff
       m [] t m1 vr Ev (Forall2_nil _) (SW.j_l _ _ _ _ _ _ _ _ _ _ _ _ P12)))).
-  - destruct (SH.x_sem lp H12 Hsq pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) _ _ (SH.trk0 k0 rs)
+Qed.
+(* the cannon base's: an action, then raw words 28 and 43 of his *)
+Lemma can_cst : forall bfn fd m t m1 vr, can S0 = true -> Genv.find_symbol G CanNat.CLOOP = Some bfn ->
+  Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd -> eval_funcall function_entry2 G m fd [] t m1 vr -> CST m -> SpW m -> CST m1 /\ KS m m1 /\ CH.Bc bcc m m1.
+Proof.
+  intros bfn fd m t m1 vr Ecn S Ff Ev C P. destruct (can_eq S0 Ecn) as (Est & Esp & Epo & _).
+  rewrite (LidReal.is_fn_of lp _ _ _ (linked12_LO_beh lp H12) CanNat.dm_loop _ _ S Ff) in Ev.
+  destruct (CanNat.can_run lp H12 bco pool oo m t m1 vr (fun mA => CST mA /\ KS m mA /\ CH.Bc bcc m mA) Hco ltac:(unfold OSZ, NSLOT in *; lia) ltac:(unfold OSZ, NSLOT in *; lia) ltac:(ne Hco Hp)
+    (LinkWalk.i_tb _ _ _ _ _ _ _ _ _ (SW.j_l _ _ _ _ _ _ _ _ _ _ _ _ (proj2 P)))) as (mA & (CA & KA & BA) & R).
+  - intros f b fd1 t1 m2 v1 F S1 F1 E1. exact (tab_cst f b fd1 m t1 m2 v1 (conj Est (conj Esp Epo)) F S1 F1 E1 C P).
+  - intros m2 (C2 & _). exact (bw_o _ _ _ _ _ (cst_bw m2 C2)).
+  - exact Ev.
+  - split; [ | split ].
+    + apply (cst_op mA m1); [ | exact CA ]. refine (fr_impl _ _ _ _ _ R). intros b q _ (X & Y). split; [ exact X | unfold OPd, OPd0; split; [ lia | split; intros X1; congruence ] ].
+    + intros ch d v W L. assert (K2 : KS mA m1) by (apply (kd_ow pool k0 _ _ mA m1 R); intros b q (_ & X) _ Y; cbv beta in Y; lia). exact (K2 ch d v W (KA ch d v W L)).
+    + intros ch q v L. apply (fr_keep _ _ _ _ _ _ _ R (BA ch q v L)). intros i _ (E & _). revert E. ne Hcc Hp.
+Qed.
+Lemma nat_cst : forall fid bfn fd m t m1 vr, natp S0 fid -> Genv.find_symbol G fid = Some bfn ->
+  Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd -> eval_funcall function_entry2 G m fd [] t m1 vr -> CST m -> SpW m -> CST m1 /\ KS m m1 /\ CH.Bc bcc m m1.
+Proof.
+  intros fid bfn fd m t m1 vr F S Ff Ev C P. destruct F as [(Est & F) | [(Esp & ->) | (Est & Esp & Epo & [(Ecn & ->) | [F | (Np & (i & I))]])]].
+  { exact (star_cst fid bfn fd m t m1 vr Est F S Ff Ev C P). }
+  { destruct (spk_eq S0 Esp) as (N1 & N2). rewrite (SparkNat.spark_fn lp H12 _ _ S Ff) in Ev.
+    destruct (SparkNat.spark_w lp H12 pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) _ _ (SH.trk0 k0 rs) m t m1 vr Ev (proj2 P)) as (I' & R).
+    pose proof (ex_pol S0 (or_intror Esp)) as N3. refine (walk_cst m m1 C P I' R _). split; [ | split ]; intros X; congruence. }
+  { exact (can_cst bfn fd m t m1 vr Ecn S Ff Ev C P). }
+  { exact (tab_cst fid bfn fd m t m1 vr (conj Est (conj Esp Epo)) F S Ff Ev C P). }
+  pose proof (HLM Esp) as HL; pose proof (SW.winv_lm HL (proj2 P)) as P12.
+  destruct (SH.x_sem lp H12 Hsq pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) _ _ (SH.trk0 k0 rs)
       OtherTab.otab OtherTab.otab_ok OtherTab.xtab OtherTab.xtab_ok fid i [] I bfn fd S Ff m [] t m1 vr Ev (Forall2_nil _) P12) as (I' & R & _).
     apply (SW.winv_lm (eq_sym HL)) in I'. refine (walk_cst m m1 C P I' R _). split; [ | split ]; intros X; congruence.
 Qed.
@@ -571,7 +600,8 @@ Proof.
   intros st f o Q E Epo. unfold nat_ok in Q. rewrite E in Q. destruct (stb S0) eqn:Es.
   { left. split; [ exact Es | ]. apply orb_true_iff in Q as [Q | Q]; apply Pos.eqb_eq in Q; auto. }
   destruct (spk S0) eqn:Ek; [ right; left; split; [ exact Ek | apply Pos.eqb_eq; exact Q ] | ].
-  rewrite Epo in Q. right. right. split; [ exact Es | split; [ exact Ek | split; [ exact Epo | ] ] ]. apply orb_true_iff in Q as [Q | Q]; [ left | right; apply andb_prop in Q as (Q & Q2); split; [ apply negb_true_iff; exact Q2 | exact (OtherTab.x_in_ok f Q) ] ].
+  rewrite Epo in Q. right. right. split; [ exact Es | split; [ exact Ek | split; [ exact Epo | ] ] ].
+  destruct (can S0) eqn:Ecn; [ left; split; [ reflexivity | apply Pos.eqb_eq; exact Q ] | right ]. apply orb_true_iff in Q as [Q | Q]; [ left | right; apply andb_prop in Q as (Q & Q2); split; [ apply negb_true_iff; exact Q2 | exact (OtherTab.x_in_ok f Q) ] ].
   destruct (LinkWalk.a_find f (SH.tof OtherTab.otab)) as [[| ? ?]|]; [ reflexivity | discriminate Q | discriminate Q ].
 Qed.
 
