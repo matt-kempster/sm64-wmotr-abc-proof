@@ -820,7 +820,11 @@ Section IF.
     \/ (0 <= d < 136) \/ (k = km /\ 308 <= d < 312)
     (* 2026-12-26: a collided object keeps all but its oInteractStatus *)
     \/ (k <> km /\ (d < 308 \/ 312 <= d)) \/ (1 <= BX /\ k = km).
-  Definition act_slot (k : Z) : Prop := k = km \/ coll_at k.
+  (* BX = -1 - k: of the collided slots only slot k may change (one handler's call, on its own object) *)
+  Definition own_at (k : Z) : Prop := coll_at k /\ (BX < 0 -> k = - BX - 1).
+  Lemma own0 : forall k, (BX <? 0) = false -> coll_at k -> own_at k.
+  Proof. intros k B H. apply Z.ltb_ge in B. split; [ exact H | intros X; lia ]. Qed.
+  Definition act_slot (k : Z) : Prop := k = km \/ own_at k.
 
   Definition FP (b : block) (ofs : Z) : Prop :=
     (b = bm /\ ~ bm_prot ofs)
@@ -898,6 +902,16 @@ Section IF.
 
   (* a slot neither Mario's nor collided: every byte is out of FP *)
   Lemma nfp_other : forall k d, 0 <= d < SLOT -> k <> km -> ~ coll_at k -> ~ FP pb (k * SLOT + d).
+  Proof.
+    intros k d Hd N1 N2 [(E & _) | [(_ & k' & Ha & Hw & _) | [(id' & Hs' & Hn & _) | Hf]]].
+    - exact (bm_pb (eq_sym E)).
+    - assert (k' = k) by (apply (win_uniq k' k (k * SLOT + d)); [ exact Hw | lia ]). subst k'.
+      destruct Ha as [E | C]; [ exact (N1 E) | exact (N2 (proj1 C)) ].
+    - apply Hn. refine (kept_in _ _ _ Hpb _ Hs'). cbn [mpi_kept app In]. tauto.
+    - exact (Hf (sym_valid _ _ Hpb)).
+  Qed.
+  (* ... and for one handler's call (BX = -1 - k) every slot but his and k *)
+  Lemma nfp_own : forall k d, 0 <= d < SLOT -> k <> km -> ~ own_at k -> ~ FP pb (k * SLOT + d).
   Proof.
     intros k d Hd N1 N2 [(E & _) | [(_ & k' & Ha & Hw & _) | [(id' & Hs' & Hn & _) | Hf]]].
     - exact (bm_pb (eq_sym E)).
@@ -1625,7 +1639,7 @@ Section IF.
   (* ---- the handler contracts ---- *)
   (* the footprint is kept, and so is m->collidedObjInteractTypes *)
   Definition hcon (f : function) : Prop :=
-    forall m k ty t m' vr, Inv m -> coll_at k ->
+    forall m k ty t m' vr, Inv m -> own_at k ->
       Mem.load Mint32 m pb (k * SLOT + 304) = Some (Vint ty) ->
       eval_funcall function_entry2 ge m (Internal f)
         [Vptr bm Ptrofs.zero; Vint ty; Vptr pb (Ptrofs.repr (k * SLOT))] t m' vr ->
@@ -1748,7 +1762,7 @@ Section IF.
   (* the world at the call, for the handlers: Mario holds and rides nothing
      and his action is a no-A one (FrameSplit.fworld: wmotr_world's
      HELD_OFF / RIDDEN_OFF cells, action_sat R_noA) *)
-  Hypothesis HBX0 : BX = 0.
+  Hypothesis HBX0 : (BX <=? 0) = true.
   Hypothesis Hheld : Mem.load Mint32 m0 bm 124 = Some Vnullptr.
   Hypothesis Hridden : Mem.load Mint32 m0 bm 132 = Some Vnullptr.
   Hypothesis Hact0 : forall a, Mem.load Mint32 m0 bm 12 = Some (Vint a) -> R_noA a.
@@ -1795,7 +1809,7 @@ Section IF.
 
   Definition PT (c : HC) (k : Z) (le : temp_env) : Prop :=
     le ! INT._m = Some (Vptr bm Ptrofs.zero)
-    /\ (forall v, le ! INT._o = Some v -> v = Vundef \/ (coll_at k /\ v = Vptr pb (Ptrofs.repr (k * SLOT))))
+    /\ (forall v, le ! INT._o = Some v -> v = Vundef \/ (own_at k /\ v = Vptr pb (Ptrofs.repr (k * SLOT))))
     /\ CL (h_mo c) R_mo le /\ CL (h_nt c) R_nt le /\ CL (h_at c) R_at le
     /\ CL (h_zt c) R_nt le /\ CL (h_kt c) R_kt le.
 
@@ -2023,11 +2037,11 @@ Section IF.
     apply orb_true_iff in Hw as [Hw | Hw]; apply andb_prop in Hw as [Hx Hr].
     - apply Pos.eqb_eq in Hx. subst x.
       destruct (P2 _ Hxv) as [E | (Hk & E)]; [ discriminate E | injection E as -> -> ].
-      destruct (raw_k3 pb b k idx o m ety (proj1 Hk) Hidx Hin Hs) as (-> & Eo).
+      destruct (raw_k3 pb b k idx o m ety (proj1 (proj1 Hk)) Hidx Hin Hs) as (-> & Eo).
       rewrite Eo in As.
       apply Z.eqb_eq in Hr.
       apply (q_store_pool X m ch k (136 + 4 * idx) v m' Hq (or_intror Hk)); [ lia | unfold SLOT; lia | | exact As ].
-      pose proof (coll_ne k Hk). intros j Hj. unfold slot_prot. rewrite Hch in Hj. lia.
+      pose proof (coll_ne k (proj1 Hk)). intros j Hj. unfold slot_prot. rewrite Hch in Hj. lia.
     - apply imem_in in Hx.
       destruct (P3 _ _ Hx Hxv) as [E | E]; [ discriminate E | injection E as -> -> ].
       destruct (raw_k3 pb b km idx o m ety Hkm Hidx Hin Hs) as (-> & Eo).
@@ -2199,7 +2213,7 @@ Section IF.
   Definition ak_val (k : AK) (v : val) : Prop :=
     match k with
     | AM => v = Vptr bm Ptrofs.zero
-    | AO => v = Vundef \/ exists k', coll_at k' /\ v = Vptr pb (Ptrofs.repr (k' * SLOT))
+    | AO => v = Vundef \/ exists k', own_at k' /\ v = Vptr pb (Ptrofs.repr (k' * SLOT))
     | AX => True
     end.
   Definition KA (fid : ident) : Prop :=
@@ -2338,7 +2352,7 @@ Section IF.
 
   (* the parameters' temps, any parameters: only the tracked temps must start undefined *)
   Lemma pt_gen : forall c k le, le ! INT._m = Some (Vptr bm Ptrofs.zero) ->
-    (forall v, le ! INT._o = Some v -> v = Vundef \/ (coll_at k /\ v = Vptr pb (Ptrofs.repr (k * SLOT)))) ->
+    (forall v, le ! INT._o = Some v -> v = Vundef \/ (own_at k /\ v = Vptr pb (Ptrofs.repr (k * SLOT)))) ->
     (forall y w, In y (h_mo c ++ h_nt c ++ h_at c ++ h_zt c ++ h_kt c) -> le ! y = Some w -> w = Vundef) ->
     PT c k le.
   Proof.
@@ -2355,7 +2369,7 @@ Section IF.
 
   (* the parameters' temps *)
   Lemma pt_base : forall c k le, cls_ok c = true -> le ! INT._m = Some (Vptr bm Ptrofs.zero) ->
-    (forall v, le ! INT._o = Some v -> v = Vundef \/ (coll_at k /\ v = Vptr pb (Ptrofs.repr (k * SLOT)))) ->
+    (forall v, le ! INT._o = Some v -> v = Vundef \/ (own_at k /\ v = Vptr pb (Ptrofs.repr (k * SLOT)))) ->
     (forall y w, y <> INT._m -> y <> INT._o -> y <> INT._interactType -> le ! y = Some w -> w = Vundef) ->
     PT c k le.
   Proof.
@@ -2383,7 +2397,7 @@ Section IF.
       exact (MtxfBody.create_undef_temps_get _ _ _ Hw).
   Qed.
 
-  Lemma pt_h : forall c k temps vi, cls_ok c = true -> coll_at k ->
+  Lemma pt_h : forall c k temps vi, cls_ok c = true -> own_at k ->
     PT c k (PTree.set INT._o (Vptr pb (Ptrofs.repr (k * SLOT)))
               (PTree.set INT._interactType vi
                  (PTree.set INT._m (Vptr bm Ptrofs.zero) (create_undef_temps temps)))).
@@ -2711,7 +2725,7 @@ Section IF.
 
   (* ---- attack_object: o->oInteractStatus, through o only ---- *)
   Definition ofact (k : Z) (le : temp_env) : Prop :=
-    forall v, le ! INT._o = Some v -> v = Vundef \/ (coll_at k /\ v = Vptr pb (Ptrofs.repr (k * SLOT))).
+    forall v, le ! INT._o = Some v -> v = Vundef \/ (own_at k /\ v = Vptr pb (Ptrofs.repr (k * SLOT))).
 
   Lemma ao_store_sound : forall k X lv rhs le m t le' m' out, ao_store_ok lv rhs = true -> ofact k le ->
     exec_stmt function_entry2 ge empty_env le m (Sassign lv rhs) t le' m' out -> QX X m -> QX X m'.
@@ -2739,11 +2753,11 @@ Section IF.
     set (ch := if teq ety tfloat then Mfloat32 else Mint32) in As.
     assert (Hch : size_chunk ch = 4) by (unfold ch; destruct (teq ety tfloat); reflexivity).
     destruct (P2 _ Hxv) as [E | (Hk & E)]; [ discriminate E | injection E as -> -> ].
-    destruct (raw_k3 pb b k idx o m ety (proj1 Hk) Hidx Hin Hs) as (-> & Eo).
+    destruct (raw_k3 pb b k idx o m ety (proj1 (proj1 Hk)) Hidx Hin Hs) as (-> & Eo).
     rewrite Eo in As.
     apply Z.eqb_eq in Hr.
     apply (q_store_pool X m ch k (136 + 4 * idx) v m' Hq (or_intror Hk)); [ lia | unfold SLOT; lia | | exact As ].
-    pose proof (coll_ne k Hk). intros j Hj. unfold slot_prot. rewrite Hch in Hj. lia.
+    pose proof (coll_ne k (proj1 Hk)). intros j Hj. unfold slot_prot. rewrite Hch in Hj. lia.
   Qed.
 
   Lemma fa2 : forall (A B : Type) (R : A -> B -> Prop) a1 a2 vs, Forall2 R [a1; a2] vs ->
@@ -2761,7 +2775,7 @@ Section IF.
   Qed.
 
   Lemma ao_k : forall v, ak_val AO v ->
-    exists k, v = Vundef \/ (coll_at k /\ v = Vptr pb (Ptrofs.repr (k * SLOT))).
+    exists k, v = Vundef \/ (own_at k /\ v = Vptr pb (Ptrofs.repr (k * SLOT))).
   Proof. intros v [-> | (k & Hk & ->)]; [ exists 0; left; reflexivity | exists k; right; auto ]. Qed.
 
   Lemma ka_atk : KA INT._attack_object.
@@ -2869,6 +2883,7 @@ Section IF.
 
   Hypothesis Hc_cap : hcon INT.f_interact_cap.
   Hypothesis Hc_text : hcon INT.f_interact_text.
+  Hypothesis HB1 : (BX <? 0) = false.
 
   (* m->collidedObjInteractTypes names only types a collided object has *)
   Variable c0 : int.
@@ -2887,7 +2902,7 @@ Section IF.
   Lemma live_call : forall m k t h hb fd t' m' vr,
     In (Int.unsigned t, h) live_h -> Genv.find_symbol ge h = Some hb ->
     Genv.find_funct ge (Vptr hb Ptrofs.zero) = Some fd ->
-    Inv m -> coll_at k -> Mem.load Mint32 m pb (k * SLOT + 304) = Some (Vint t) ->
+    Inv m -> own_at k -> Mem.load Mint32 m pb (k * SLOT + 304) = Some (Vint t) ->
     eval_funcall function_entry2 ge m fd [Vptr bm Ptrofs.zero; Vint t; Vptr pb (Ptrofs.repr (k * SLOT))] t' m' vr ->
     Inv m' /\ Mem.load Mint32 m' bm 164 = Mem.load Mint32 m bm 164.
   Proof.
@@ -3064,7 +3079,7 @@ Section IF.
     injection E as <- <- <-. apply ev_temp in E1. apply ev_temp in E2. apply ev_temp in E3.
     getnorm E1. rewrite Hm in E1. injection E1 as <-. getnorm E2. injection E2 as <-. getnorm E3. injection E3 as <-.
     cbn in C1, C2, C3. injection C1 as <-. injection C2 as <-. injection C3 as <-.
-    destruct (live_call m' k t h hb fd' _ _ _ Hlive Hhb Hff' HI2 Hk Lk' Hcall') as (HI3 & Hcit3).
+    destruct (live_call m' k t h hb fd' _ _ _ Hlive Hhb Hff' HI2 (own0 _ HB1 Hk) Lk' Hcall') as (HI3 & Hcit3).
     assert (HC3 : cit_ok m17) by (destruct HC2 as (c' & Lc' & Hs'); exists c'; split; [ rewrite Hcit3; exact Lc' | exact Hs' ]).
     apply if_inv in H as (vc4 & bc4 & _ & _ & H). destruct bc4.
     - apply brk_inv in H as (-> & -> & ->). split; [ exact HI3 | split; [ exact HC3 | ] ].

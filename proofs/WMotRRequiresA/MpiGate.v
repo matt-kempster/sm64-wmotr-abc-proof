@@ -245,7 +245,7 @@ Theorem mpi_row : forall lp (H12 : linked12 lp) bm (MWF : mem -> Prop),
       Mem.store ch mm bm delta vv = Some mm' -> MWF mm') ->
   int_leaves lp bm MWF -> AudioInv.ls_frame_ai lp -> FpuFloor.sqrtf_spec ->
   forall fd v, resolves lp mario._mario_process_interactions fd ->
-    seg_okR lp bm MWF fd [v] (row_pre lp bm mario._mario_process_interactions v)
+    seg_okG lp bm MWF True fd [v] (row_pre lp bm mario._mario_process_interactions v)
       (post_of bm mario._mario_process_interactions).
 Proof.
   intros lp H12 bm MWF Hbm Hgms Hwin Hintl Hlsf Hsq fd v Hr m t m' vr c Hok FW Hp Hok' Hc Hb Hev.

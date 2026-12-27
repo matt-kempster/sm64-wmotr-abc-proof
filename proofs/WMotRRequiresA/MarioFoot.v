@@ -17,6 +17,8 @@
 (* No dialog starts by itself (mf_dlg): ACT_WAITING_FOR_DIALOG or          *)
 (*   ACT_READING_NPC_DIALOG after is his action before, or he has touched   *)
 (*   an INTERACT_TEXT object (`talked`: a buddy or a sign, interact_text).  *)
+(* The interaction call alone does that, and alone marks a collided slot:   *)
+(*   MFw allows both, MF (every other call) neither.  tk is the switch.     *)
 (* A stop request set after has an owner (mf_time, time_ok): his action     *)
 (*   after is one of stop_acts, or the time-stop word is kept and his       *)
 (*   action before was none of them.  Inside a handler this is FALSE:       *)
@@ -63,7 +65,10 @@ Proof.
   congruence.
 Qed.
 (* a frame's start: Mario's cells and the memory (FrameSplit.FS) *)
-Record start := { st_c :> cells; st_m : mem }.
+(* ... st_tk: the interaction call may come (it may start a dialog and mark a collided slot) *)
+Record start := mk_start { st_c :> cells; st_m : mem; st_tk : Prop }.
+Definition Build_start (c : cells) (m : mem) : start := mk_start c m False.
+Definition Frame_start (c : cells) (m : mem) : start := mk_start c m True.
 Definition READ_MESSAGE : int := Int.repr 171.
 Definition TSS : ident := object_list_processor._gTimeStopState.
 (* his actions that call enable_time_stop: automatic dialog, star dances (exit, water, no exit), sign,
@@ -82,6 +87,8 @@ Inductive node (m : mem) : val -> block -> ptrofs -> Prop :=
       node m nx b' o' -> node m (Vptr b o) b' o'.
 
 Section MF.
+(* is this mario_process_interactions, or a stretch with it?  Only that call may do what tk guards *)
+Context {tk : Prop}.
 Variable ge : genv.
 Variable bm : block.
 
@@ -103,7 +110,10 @@ Definition talked (m : mem) : Prop :=
     /\ in_coll m pool mo k /\ Mem.load Mint32 m pool (k * 608 + 304) = Some (Vint (Int.repr INTERACT_TEXT)).
 Definition dlg_ok (m m' : mem) : Prop :=
   forall a, Mem.load Mint32 m' bm 12 = Some (Vint a) -> In (Int.unsigned a) dlg_acts ->
-    Mem.load Mint32 m bm 12 = Some (Vint a) \/ talked m.
+    Mem.load Mint32 m bm 12 = Some (Vint a) \/ (tk /\ talked m).
+(* a slot whose oInteractStatus the call may write: a cannon; a collided one only for tk *)
+Definition marked (m : mem) (pool : block) (mo : ptrofs) (k : Z) : Prop :=
+  touched m pool mo k /\ (tk \/ cannon_obj_ok m pool (k * 608)).
 (* what a call does to the action and usedObj *)
 Definition act_ok (m m' : mem) : Prop := (used_slot bm m -> used_slot bm m') /\ (used_slot bm m -> dlg_ok m m').
 
@@ -114,7 +124,7 @@ Definition treq (m : mem) : Prop :=
 Definition stopa (m : mem) : Prop := exists a, Mem.load Mint32 m bm 12 = Some (Vint a) /\ In (Int.unsigned a) stop_acts.
 Definition time_ok (m m' : mem) : Prop := treq m' -> stopa m' \/ (time_same m m' /\ ~ stopa m).
 
-Record MFz (m m' : mem) : Prop := {
+Record MFzg (m m' : mem) : Prop := {
   mf_nb : Ple (Mem.nextblock m) (Mem.nextblock m');
   mf_gl : forall id b ch z, In id mf_ids -> Genv.find_symbol ge id = Some b -> same m m' ch b z;
   mf_cut : forall b, Genv.find_symbol ge camera._sObjectCutscene = Some b ->
@@ -133,13 +143,16 @@ Record MFz (m m' : mem) : Prop := {
   mf_pool : used_slot bm m -> forall pool mo k d ch, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> 0 <= k < 240 ->
     apart_mo mo k -> In (d, ch) mf_cells -> same m m' ch pool (k * 608 + d);
   mf_ist : used_slot bm m -> forall pool mo k, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> 0 <= k < 240 ->
-    apart_mo mo k -> same m m' Mint32 pool (k * 608 + MF_IST) \/ touched m pool mo k;
+    apart_mo mo k -> same m m' Mint32 pool (k * 608 + MF_IST) \/ marked m pool mo k;
   mf_node : forall hd b o d, part_head ge m hd -> node m hd b o -> d = SN_NEXT \/ d = SN_SURF ->
     same m m' Mint32 b (u (Ptrofs.add o (Ptrofs.repr d)));
   mf_surf : forall hd b o ch d, part_head ge m hd -> on_list m hd (Vptr b o) -> 0 <= d -> d + size_chunk ch <= 48 ->
     same m m' ch b (u (Ptrofs.add o (Ptrofs.repr d))) }.
-Definition MFt (m m' : mem) : Prop := MFz m m' /\ time_same m m'.
-Record MF (m m' : mem) : Prop := { mf_z :> MFz m m'; mf_time : time_ok m m' }.
+Local Notation MFz := MFzg.
+Definition MFtg (m m' : mem) : Prop := MFz m m' /\ time_same m m'.
+Local Notation MFt := MFtg.
+Record MFg (m m' : mem) : Prop := { mf_z :> MFz m m'; mf_time : time_ok m m' }.
+Local Notation MF := MFg.
 
 Lemma stopa_dec : forall m, stopa m \/ ~ stopa m.
 Proof.
@@ -233,6 +246,14 @@ Proof.
 Qed.
 End TWO.
 
+Lemma marked_bk : forall m m', MFz m m' -> used_slot bm m -> forall pool mo k, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> 0 <= k < 240 ->
+  apart_mo mo k -> marked m' pool mo k -> marked m pool mo k.
+Proof.
+  intros m m' K U pool mo k M R N (T & C). split; [ exact (touched_bk m m' K U pool mo k M R N T) | ].
+  destruct C as [C | (y & Iy & Ly)]; [ left; exact C | right ]. exists y. split; [ exact Iy | ].
+  rewrite (mf_pool _ _ K U pool mo k O_POSY Mfloat32 M R N ltac:(unfold mf_cells; cbn [In]; auto 20)) in Ly. exact Ly.
+Qed.
+
 Lemma MFz_trans : forall m1 m2 m3, MFz m1 m2 -> MFz m2 m3 -> MFz m1 m3.
 Proof.
   intros m1 m2 m3 A B.
@@ -250,13 +271,13 @@ Proof.
   - intros pool mo i M I. exact (eq_trans (mf_coll _ _ B _ _ i (MO _ M) I) (mf_coll _ _ A _ _ i M I)).
   - intros pool mo M. exact (eq_trans (mf_rad _ _ B _ _ (MO _ M)) (mf_rad _ _ A _ _ M)).
   - intros U. exact (mf_us _ _ B (mf_us _ _ A U)).
-  - intros U a L I. destruct (mf_dlg _ _ B (mf_us _ _ A U) a L I) as [E | T]; [ exact (mf_dlg _ _ A U a E I) | ].
-    right. exact (talked_bk _ _ A U T).
+  - intros U a L I. destruct (mf_dlg _ _ B (mf_us _ _ A U) a L I) as [E | (Tk & T)]; [ exact (mf_dlg _ _ A U a E I) | ].
+    right. exact (conj Tk (talked_bk _ _ A U T)).
   - intros U pool mo k d ch M R N I.
     exact (eq_trans (mf_pool _ _ B (mf_us _ _ A U) _ _ _ _ _ (MO _ M) R N I) (mf_pool _ _ A U _ _ _ _ _ M R N I)).
   - intros U pool mo k M R N. destruct (mf_ist _ _ B (mf_us _ _ A U) _ _ k (MO _ M) R N) as [E | T].
     + destruct (mf_ist _ _ A U _ _ k M R N) as [E1 | T]; [ left; exact (eq_trans E E1) | right; exact T ].
-    + right. exact (touched_bk _ _ A U _ _ _ M R N T).
+    + right. exact (marked_bk _ _ A U _ _ _ M R N T).
   - intros hd b o d P N D.
     exact (eq_trans (mf_node _ _ B hd b o d (proj2 (part_iff _ _ A hd) P) (node_fw _ _ A hd b o P N) D) (mf_node _ _ A hd b o d P N D)).
   - intros hd b o ch d P O D1 D2.
@@ -265,7 +286,7 @@ Qed.
 Lemma MFt_trans : forall m1 m2 m3, MFt m1 m2 -> MFt m2 m3 -> MFt m1 m3.
 Proof. intros m1 m2 m3 (A & S) (B & T). exact (conj (MFz_trans _ _ _ A B) (time_same_trans _ _ _ S T)). Qed.
 Lemma MF_trans : forall m1 m2 m3, MF m1 m2 -> MF m2 m3 -> MF m1 m3.
-Proof. intros m1 m2 m3 [A S] [B T]. exact (Build_MF _ _ (MFz_trans _ _ _ A B) (time_ok_trans _ _ _ S T)). Qed.
+Proof. intros m1 m2 m3 [A S] [B T]. exact (Build_MFg _ _ (MFz_trans _ _ _ A B) (time_ok_trans _ _ _ S T)). Qed.
 
 (* ---- from a walk's frame ---- *)
 Hypothesis Hbm : Genv.find_symbol ge level_update._gMarioStates = Some bm.
@@ -340,7 +361,7 @@ Qed.
 
 (* used_slot after: the action is not a pole / cannon one, or usedObj is kept *)
 Lemma dlg_act : forall m m' a, Mem.load Mint32 m' bm 12 = Some (Vint a) ->
-  (In (Int.unsigned a) dlg_acts -> Mem.load Mint32 m bm 12 = Some (Vint a) \/ talked m) -> dlg_ok m m'.
+  (In (Int.unsigned a) dlg_acts -> Mem.load Mint32 m bm 12 = Some (Vint a) \/ (tk /\ talked m)) -> dlg_ok m m'.
 Proof. intros m m' a L D a' L' I. rewrite L in L'. injection L' as <-. exact (D I). Qed.
 Lemma dlg_none : forall m m' a, Mem.load Mint32 m' bm 12 = Some (Vint a) ->
   existsb (Z.eqb (Int.unsigned a)) dlg_acts = false -> dlg_ok m m'.
@@ -389,7 +410,7 @@ Theorem mf_offP : forall m m' d, ffw ge bm m -> ffw_facts ge bm m d -> lvl_w ge 
   (used_slot bm m -> forall k dd ch, 0 <= k < 240 -> apart_mo (fw_oo d) k -> In (dd, ch) mf_cells ->
      same m m' ch (fw_bo d) (k * 608 + dd)) ->
   (used_slot bm m -> forall k, 0 <= k < 240 -> apart_mo (fw_oo d) k ->
-     same m m' Mint32 (fw_bo d) (k * 608 + MF_IST) \/ touched m (fw_bo d) (fw_oo d) k) ->
+     same m m' Mint32 (fw_bo d) (k * 608 + MF_IST) \/ marked m (fw_bo d) (fw_oo d) k) ->
   act_ok m m' ->
   same m m' Mint32 bm MARIOOBJ_OFF ->
   same m m' Mint16signed (fw_bo d) (u (fw_oo d) + NUMCOLL_OFF) ->
@@ -471,7 +492,7 @@ Theorem mf_dyn : forall m m' pool mo, ffw ge bm m -> lvl_w ge m ->
   same m m' Mfloat32 pool (u mo + 504) ->
   act_ok m m' ->
   (used_slot bm m -> forall k d ch, 0 <= k < 240 -> apart_mo mo k -> In (d, ch) mf_cells -> same m m' ch pool (k * 608 + d)) ->
-  (used_slot bm m -> forall k, 0 <= k < 240 -> apart_mo mo k -> same m m' Mint32 pool (k * 608 + MF_IST) \/ touched m pool mo k) ->
+  (used_slot bm m -> forall k, 0 <= k < 240 -> apart_mo mo k -> same m m' Mint32 pool (k * 608 + MF_IST) \/ marked m pool mo k) ->
   MFz m m'.
 Proof.
   intros m m' pool mo (_ & (d & F) & _) LV NB LO DY GL CUT MO NC CC RAD US PC IST.
@@ -618,3 +639,25 @@ Proof.
   exact (proj2 (mf_hole_t m m' _ _ [] Hf HL NB (ff_Lo _ _ _ _ F) eq_refl (or_introl eq_refl) (fun ch b z _ _ N _ => LD ch b z N) MO)).
 Qed.
 End MF.
+
+(* The two kinds.  MF: any call but mario_process_interactions; it starts no dialog at all, and marks no slot but a
+   cannon.  MFw: a stretch that may hold the interaction call. *)
+Notation MFz := (@MFzg False).
+Notation MFt := (@MFtg False).
+Notation MF := (@MFg False).
+Notation MFtw := (@MFtg True).
+Notation MFw := (@MFg True).
+Lemma mfz_mono : forall (a b : Prop) ge bm m m', (a -> b) -> @MFzg a ge bm m m' -> @MFzg b ge bm m m'.
+Proof.
+  intros a b ge bm m m' I K. destruct K. split; try assumption.
+  - intros U x L J. destruct (mf_dlg0 U x L J) as [E | (T & E)]; [ left; exact E | right; exact (conj (I T) E) ].
+  - intros U pool mo k M R N. destruct (mf_ist0 U pool mo k M R N) as [E | (T & [C | C])]; [ left; exact E | right; exact (conj T (or_introl (I C))) | right; exact (conj T (or_intror C)) ].
+Qed.
+Lemma mft_mono : forall (a b : Prop) ge bm m m', (a -> b) -> @MFtg a ge bm m m' -> @MFtg b ge bm m m'.
+Proof. intros a b ge bm m m' I (K & T). exact (conj (mfz_mono a b ge bm m m' I K) T). Qed.
+Lemma mf_mono : forall (a b : Prop) ge bm m m', (a -> b) -> @MFg a ge bm m m' -> @MFg b ge bm m m'.
+Proof. intros a b ge bm m m' I [K T]. split; [ exact (mfz_mono a b ge bm m m' I K) | exact T ]. Qed.
+Lemma mf_w : forall ge bm m m', MF ge bm m m' -> MFw ge bm m m'.
+Proof. intros ge bm m m'. exact (mf_mono False True ge bm m m' (False_ind _)). Qed.
+Lemma mft_w : forall ge bm m m', MFt ge bm m m' -> MFtw ge bm m m'.
+Proof. intros ge bm m m'. exact (mft_mono False True ge bm m m' (False_ind _)). Qed.

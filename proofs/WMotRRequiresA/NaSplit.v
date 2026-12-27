@@ -1980,8 +1980,9 @@ Section NA.
     all: first
       [ exfalso; exact (Hna eq_refl)
       | exfalso; exact (Hnu eq_refl)
-      | exact (MpiGate.mpi_row lp H12 bm MWF Hbm (fun m9 v9 => marg_of_gms v9 m9) Hwin Hintl Hlsf Hsq fd v Hr)
-      | apply (seg_okR_pre lp bm MWF fd [v] _ _ _ (fun m9 H9 => proj1 H9)) ].
+      | refine (seg_okG_mono lp bm MWF True _ fd [v] _ _ (fun _ => eq_refl) _); exact (MpiGate.mpi_row lp H12 bm MWF Hbm (fun m9 v9 => marg_of_gms v9 m9) Hwin Hintl Hlsf Hsq fd v Hr)
+      | apply (seg_okG_mono lp bm MWF False _ fd [v] _ _ (False_ind _));
+        apply (seg_okR_pre lp bm MWF False fd [v] _ _ _ (fun m9 H9 => proj1 H9)) ].
     all: first
       [ (intros m t m' vr c A B C D E F G;
          exact (proj1 (UmiRow.umi_row lp H12 bm MWF Hgms Hnoa fd v Hr m t m' vr c A B C D E F G)))

@@ -540,7 +540,7 @@ Section MK.
     Qed.
 
     (* Mario's footprint: a slot he collides may change its oInteractStatus, no other cell of another object moves *)
-    Lemma mk_MF : used_slot bm m' -> MarioFoot.dlg_ok bm m m' -> MarioFoot.MFt ge bm m m'.
+    Lemma mk_MF : used_slot bm m' -> @MarioFoot.dlg_ok True bm m m' -> MarioFoot.MFtw ge bm m m'.
     Proof.
       intros US DLG. pose proof FW as (_ & _ & _ & _ & Hf & _ & _ & HL).
       pose proof (us km Hkm) as Uk. pose proof HI as (U & _).
@@ -595,7 +595,7 @@ Section MK.
         do 9 right. left. split; [exact Nk | lia].
       - intros _ k Rk N. assert (Nk : k <> km) by (unfold MarioFoot.apart_mo in N; rewrite Uk in N; lia).
         destruct (Classical_Prop.classic (IF.coll_at pb km m k)) as [(_ & n & i & Ln & Hi & Hi4 & Li) | NC].
-        + right. left. exists n, i. rewrite Uk. unfold NUMCOLL_OFF, COLL_OFF. change IF.SLOT with 608 in *. auto.
+        + right. split; [left | left; exact I]. exists n, i. rewrite Uk. unfold NUMCOLL_OFF, COLL_OFF. change IF.SLOT with 608 in *. auto.
         + left. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sv _ _ Hpb)). intros i Hi.
           replace i with (k * 608 + (i - k * 608)) by lia. unfold MarioFoot.MF_IST in Hi. cbn [size_chunk] in Hi.
           apply (IF.nfp_other lp bm pb km m aud_ls_ids BX Hbm Hpb Hkm Hgn); [change IF.SLOT with 608; lia | exact Nk | exact NC].

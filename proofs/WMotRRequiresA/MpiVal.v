@@ -294,7 +294,7 @@ Section VK.
     split.
     { apply (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI).
       { intros a L Ia. rewrite La in L. injection L as <-. exfalso. exact (Nu Ia). }
-      apply (MarioFoot.dlg_act bm m m' a' La). intros I. destruct (HD I) as [-> | T]; [left; exact C1 | right; exact T]. }
+      apply (MarioFoot.dlg_act bm m m' a' La). intros I. destruct (HD I) as [-> | T]; [left; exact C1 | right; exact (conj Logic.I T)]. }
     split.
     { apply (MK.mk_fworld lp bm pb Hbm Hpb km 0 m m' Hkm Hmo CS FW HI HK).
       - exact (used_ok_other bm m' a' La Nu).

@@ -52,7 +52,7 @@ Section MR.
 
   (* what a call leaves, from the cells c before it *)
   Definition OUT (m m' : mem) (c : cells) : Prop :=
-    MarioFoot.MFt ge bm m m' /\
+    MarioFoot.MFtw ge bm m m' /\
     fworld lp bm m' /\ mpi_in bm m' /\ FR m' /\ exists c', read_cells bm m' c' /\ MCh c c'.
 
   (* Mario's object is slot km; his collided list holds NULL or other slots *)
@@ -115,7 +115,7 @@ Section MR.
   Proof. intros ty k v [<- | [<- | [<- | []]]]; auto. Qed.
 
   (* his action is kept: no dialog starts (MarioFoot.mf_dlg) *)
-  Lemma dlg_c : forall m m' c, read_cells bm m c -> read_cells bm m' c -> MarioFoot.dlg_ok bm m m'.
+  Lemma dlg_c : forall m m' c, read_cells bm m c -> read_cells bm m' c -> @MarioFoot.dlg_ok True bm m m'.
   Proof.
     intros m m' c (L & _) (L' & _). change OFS_ACTION with 12 in L, L'.
     apply (MarioFoot.dlg_act bm m m' _ L'). intros _. left. exact L.
@@ -157,7 +157,7 @@ Section MR.
     pose proof HA as (Hkm & Hmo & Hcl).
     apply (same_out km m m' c HA FW HIn HF Hc); [| exact (clk_call _ _ _ _ _ _ Hev (h_args ty k))].
     exact (proj1 (IF.coin_hcon lp H12 bm pb km m AUD 1 Hbm Hpb Hkm (w_gn m FW) Hcl (w_lvl m FW)
-                    m k ty t m' vr (IF.Inv_refl _ _ _ _ _ _ _) Hk Lt Hev)).
+                    m k ty t m' vr (IF.Inv_refl _ _ _ _ _ _ _) (IF.own0 _ _ _ _ k eq_refl Hk) Lt Hev)).
   Qed.
 
   (* ==================================================================== *)
@@ -195,7 +195,7 @@ Section MR.
     pose proof (clk_call _ _ _ _ _ _ Hev (h_args ty k)) as HK.
     assert (HI : IF.Inv lp bm pb km m AUD 0 m').
     { exact (proj1 (IF.pole_hcon lp H12 bm pb km m AUD 0 Hbm Hpb Hkm Hgn Hmo Hcl (incl_refl _) eq_refl Hhe Hri Hac
-                      m k ty t m' vr I0 Hk Lt Hev)). }
+                      m k ty t m' vr I0 (IF.own0 _ _ _ _ k eq_refl Hk) Lt Hev)). }
     destruct (IP.pole_val lp H12 bm pb km m AUD Hbm Hpb Hkm Hgn Hmo Hhe Hri Hac Hcl m k ty t m' vr I0 Hk Hev)
       as [(-> & _) | (_ & G)].
     { split; [apply MarioFoot.MFt_refl | split; [exact FW | split; [exact HIn | split; [exact HF |]]]]. exists c. split; [exact Hc | apply rt_refl]. }
@@ -264,7 +264,7 @@ Section MR.
     pose proof (clk_call _ _ _ _ _ _ Hev (h_args ty k)) as HK.
     assert (HI : IF.Inv lp bm pb km m AUD 0 m').
     { exact (proj1 (IF.cannon_hcon lp H12 bm pb km m AUD 0 Hbm Hpb Hkm Hgn Hmo Hcl (incl_refl _) eq_refl Hhe Hri Hac
-                      m k ty t m' vr I0 Hk Lt Hev)). }
+                      m k ty t m' vr I0 (IF.own0 _ _ _ _ k eq_refl Hk) Lt Hev)). }
     destruct (IP.cannon_val lp H12 bm pb km m AUD Hbm Hpb Hkm Hgn Hmo Hhe Hri Hac m k ty t m' vr I0 Hk Hev)
       as [-> | ((LA & S0a & S0b) & LU & U)].
     { split; [apply MarioFoot.MFt_refl | split; [exact FW | split; [exact HIn | split; [exact HF |]]]]. exists c. split; [exact Hc | apply rt_refl]. }

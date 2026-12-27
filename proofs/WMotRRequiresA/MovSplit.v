@@ -756,7 +756,7 @@ Section MovSplitS.
     destruct (Hrow _ (ex_intro _ b (conj Hs Hff0)) m _ _ _ c1 (conj Hv (conj Hnt HM)) Hw Hpre
                 (conj Hv' (conj Hnt' HM')) Hrc Hb1 Hev) as (K & Hw' & (c2 & Hrc2 & Hmc2) & Hpost).
     split; [| split; [reflexivity | eexists; split; [reflexivity | exact Hpost]]].
-    refine (conj (conj Hv' (conj Hnt' HM')) (conj Hw' (ex_intro _ c2 (conj Hrc2 (conj _ (MarioFoot.MF_trans _ _ _ _ _ K0 K)))))).
+    refine (conj (conj Hv' (conj Hnt' HM')) (conj Hw' (ex_intro _ c2 (conj Hrc2 (conj _ (MarioFoot.MF_trans _ _ _ _ _ K0 (MarioFoot.mf_mono _ _ _ _ _ _ (False_ind _) K))))))).
     exact (rt_trans _ _ _ _ _ Hmc Hmc2).
   Qed.
 

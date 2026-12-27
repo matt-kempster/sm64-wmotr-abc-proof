@@ -627,7 +627,7 @@ Section FrameSplit.
   (* the frame's state relative to its start: the start cells, and the
      start memory's kept part (MarioFoot.MF, 2026-12-26) *)
   Definition FS (c0 : start) (m : mem) : Prop :=
-    mem_ok m /\ fworld m /\ exists c, read_cells bm m c /\ MC c0 c /\ MF ge bm (st_m c0) m.
+    mem_ok m /\ fworld m /\ exists c, read_cells bm m c /\ MC c0 c /\ @MFg (st_tk c0) ge bm (st_m c0) m.
 
   Lemma FS_start : forall c m, mem_ok m -> fworld m -> read_cells bm m c -> FS (Build_start c m) m.
   Proof.
@@ -651,13 +651,20 @@ Section FrameSplit.
 
   (* the row shape with a postcondition on the memory after and the
      returned value (FrameStage: the dispatch's floor refresh) *)
-  Definition seg_okR (fd : Clight.fundef) (vargs : list val) (pre : mem -> Prop)
+  (* tk: the call is mario_process_interactions (MarioFoot.MFg) *)
+  Definition seg_okG (tk : Prop) (fd : Clight.fundef) (vargs : list val) (pre : mem -> Prop)
       (post : mem -> val -> Prop) : Prop :=
     forall m t m' vr c,
       mem_ok m -> fworld m -> pre m -> mem_ok m' ->
       read_cells bm m c -> budget_ok c ->
       eval_funcall function_entry2 ge m fd vargs t m' vr ->
-      MF ge bm m m' /\ fworld m' /\ (exists c', read_cells bm m' c' /\ MC c c') /\ post m' vr.
+      @MFg tk ge bm m m' /\ fworld m' /\ (exists c', read_cells bm m' c' /\ MC c c') /\ post m' vr.
+  Definition seg_okR := seg_okG False.
+  Lemma seg_okG_mono : forall (a b : Prop) fd vargs pre post, (a -> b) -> seg_okG a fd vargs pre post -> seg_okG b fd vargs pre post.
+  Proof.
+    intros a b fd vargs pre post I H m t m' vr c A B C D E F G.
+    destruct (H m t m' vr c A B C D E F G) as (K & X). exact (conj (mf_mono a b ge bm m m' I K) X).
+  Qed.
 
   Lemma seg_okR_ok : forall fd vargs pre post, seg_okR fd vargs pre post -> seg_ok fd vargs pre.
   Proof.
@@ -726,7 +733,7 @@ Section FrameSplit.
     pose proof (chain_keeps_budget wmotr_floor wmotr_gap_proved wmotr_pole wmotr_poles_proved
                   wmotr_cannon wmotr_cannons_proved c0 c Hb Hmc) as Hbc.
     destruct (Hstep c Hc Hbc) as (K & Hw' & c' & Hc' & Hmc').
-    refine (conj Hok' (conj Hw' (ex_intro _ c' (conj Hc' (conj _ (MF_trans _ _ _ _ _ K0 K)))))).
+    refine (conj Hok' (conj Hw' (ex_intro _ c' (conj Hc' (conj _ (MF_trans _ _ _ _ _ K0 (mf_mono _ _ _ _ _ _ (False_ind _) K))))))).
     exact (rt_trans _ _ _ _ _ Hmc Hmc').
   Qed.
 
@@ -1598,21 +1605,21 @@ Section FrameSplit.
     /\ slot_row mpi_in mpi_in mario._mario_handle_special_floors.
 
   (* a row with a weaker assumption is a row *)
-  Lemma seg_okR_pre : forall fd vargs (pre pre' : mem -> Prop) post,
-    (forall m, pre' m -> pre m) -> seg_okR fd vargs pre post -> seg_okR fd vargs pre' post.
+  Lemma seg_okR_pre : forall tk fd vargs (pre pre' : mem -> Prop) post,
+    (forall m, pre' m -> pre m) -> seg_okG tk fd vargs pre post -> seg_okG tk fd vargs pre' post.
   Proof.
-    intros fd vargs pre pre' post Hp H m t m' vr c A B C D E F G.
+    intros tk fd vargs pre pre' post Hp H m t m' vr c A B C D E F G.
     exact (H m t m' vr c A B (Hp m C) D E F G).
   Qed.
 
   (* THE ROWS: every `f(gMarioState)` call of the body *)
   Definition seg_call_rows_fr : Prop :=
-    forall f fd v, In (OCall f) ema_obls -> resolves f fd -> seg_okR fd [v] (row_pre f v) (post_of f).
+    forall f fd v, In (OCall f) ema_obls -> resolves f fd -> seg_okG (is_mpi f = true) fd [v] (row_pre f v) (post_of f).
 
   (* ... the airborne dispatcher's apart (AirSplit.air_seg proves it) *)
   Definition seg_call_rows_naF : Prop :=
     forall f fd v, In (OCall f) ema_obls -> f <> mario._mario_execute_airborne_action ->
-      resolves f fd -> seg_okR fd [v] (row_pre f v) (post_of f).
+      resolves f fd -> seg_okG (is_mpi f = true) fd [v] (row_pre f v) (post_of f).
 
   Lemma seg_ok_pre : forall fd vargs (pre pre' : mem -> Prop),
     (forall m, pre' m -> pre m) -> seg_ok fd vargs pre -> seg_ok fd vargs pre'.
@@ -1628,7 +1635,8 @@ Section FrameSplit.
     intros c0 o Hrc Hra Hb Hlive Hns. pose proof (ema_live_incl o Hlive) as Hin.
     destruct o as [f | f fty al | st].
     - apply (ocall_ok c0 f Hb Hin). intros fd v Hr.
-      apply (seg_ok_pre fd [v] (row_pre f v)); [| exact (seg_okR_ok _ _ _ _ (Hrc f fd v Hin Hr))].
+      apply (seg_ok_pre fd [v] (row_pre f v)); [| refine (seg_okR_ok _ _ _ _ (seg_okG_mono _ False _ _ _ _ _ (Hrc f fd v Hin Hr)));
+        intros E; unfold is_mpi in E; cbn [nonspecial] in Hns; unfold is_fk in Hns; rewrite E, !orb_true_r in Hns; discriminate Hns].
       intros m Hg. cbn [nonspecial] in Hns.
       assert (Hsp : spre f m).
       { unfold spre, is_mpi. destruct (Pos.eqb f mario._mario_process_interactions) eqn:E; [| exact I].
@@ -1713,8 +1721,8 @@ Section FrameSplit.
 
   (* one `t = gMarioState; f(t)` call, with its row's pre and post *)
   Lemma ocall_stepR : forall (c0 : MarioFoot.start) s f le m t le' m' out,
-    budget_ok c0 -> gms_call mario._gMarioState tyMSp s = Some f -> In (OCall f) ema_obls ->
-    (forall fd v, resolves f fd -> seg_okR fd [v] (row_pre f v) (post_of f)) ->
+    budget_ok c0 -> gms_call mario._gMarioState tyMSp s = Some f -> In (OCall f) ema_obls -> (is_mpi f = true -> st_tk c0) ->
+    (forall fd v, resolves f fd -> seg_okG (is_mpi f = true) fd [v] (row_pre f v) (post_of f)) ->
     FS c0 m -> xpre f m -> spre f m ->
     exec_stmt function_entry2 ge empty_env le m s t le' m' out ->
     FS c0 m' /\ out = Out_normal
@@ -1723,7 +1731,7 @@ Section FrameSplit.
                (Scall o (Evar f (Tfunction [tyMSp] rt cc)) [Etempvar tv tyMSp])
          /\ le' = set_opttemp o vr (PTree.set tv v le) /\ post_of f m' vr.
   Proof.
-    intros c0 s f le m t le' m' out Hb Eg Hin Hrow HF Hx Hsp H.
+    intros c0 s f le m t le' m' out Hb Eg Hin Htk Hrow HF Hx Hsp H.
     destruct (gms_call_spec mario._gMarioState tyMSp s f Eg) as (tv & o & rt & cc & ->).
     inv H; [| match goal with E2 : exec_stmt _ _ _ _ _ (Sset _ _) _ _ _ _ |- _ => inv E2 end;
               congruence].
@@ -1761,20 +1769,20 @@ Section FrameSplit.
                   wmotr_cannon wmotr_cannons_proved c0 c1 Hb Hmc) as Hb1.
     destruct (Hrow _ v0 (ex_intro _ bf (conj Hbf Hff0)) _ _ _ _ c1 Hok Hw (conj (conj Hgv Hx) Hsp) Hok' Hrc Hb1 Hev)
       as (K & Hw' & (c2 & Hrc2 & Hmc2) & Hpost).
-    split; [exact (conj Hok' (conj Hw' (ex_intro _ c2 (conj Hrc2 (conj (rt_trans _ _ _ _ _ Hmc Hmc2) (MF_trans _ _ _ _ _ K0 K)))))) |].
+    split; [exact (conj Hok' (conj Hw' (ex_intro _ c2 (conj Hrc2 (conj (rt_trans _ _ _ _ _ Hmc Hmc2) (MF_trans _ _ _ _ _ K0 (mf_mono _ _ _ _ _ _ Htk K))))))) |].
     split; [reflexivity |].
     do 6 eexists. split; [reflexivity |]. split; [reflexivity | exact Hpost].
   Qed.
 
   Lemma hs_call : forall (c0 : MarioFoot.start) s f (Q : mem -> Prop) (P : mem -> Prop),
-    budget_ok c0 -> gms_call mario._gMarioState tyMSp s = Some f -> In (OCall f) ema_obls ->
+    budget_ok c0 -> gms_call mario._gMarioState tyMSp s = Some f -> In (OCall f) ema_obls -> (is_mpi f = true -> st_tk c0) ->
     seg_call_rows_fr -> (forall m, P m -> FS c0 m /\ xpre f m /\ spre f m) ->
     (forall m vr, FS c0 m -> post_of f m vr -> Q m) ->
     hs P Q s.
   Proof.
-    intros c0 s f Q P Hb Eg Hin Hrc HP HQ le m t le' m' out Hp H.
+    intros c0 s f Q P Hb Eg Hin Htk Hrc HP HQ le m t le' m' out Hp H.
     destruct (HP m Hp) as (HF & Hx & Hsp).
-    destruct (ocall_stepR c0 s f le m t le' m' out Hb Eg Hin (fun fd v Hr => Hrc f fd v Hin Hr) HF Hx Hsp H)
+    destruct (ocall_stepR c0 s f le m t le' m' out Hb Eg Hin Htk (fun fd v Hr => Hrc f fd v Hin Hr) HF Hx Hsp H)
       as (HF' & _ & _ & _ & _ & _ & _ & vr & _ & _ & Hpost).
     exact (HQ m' vr HF' Hpost).
   Qed.
@@ -1936,6 +1944,12 @@ Section FrameSplit.
   Qed.
 
   (* one case of the dispatch *)
+  Lemma disp_tk : forall f (P : Prop), In f disps -> is_mpi f = true -> P.
+  Proof.
+    intros f P Hf E. exfalso. assert (X : forallb (fun f => negb (is_mpi f)) disps = true) by (vm_compute; reflexivity).
+    rewrite forallb_forall in X. specialize (X f Hf). rewrite E in X. discriminate X.
+  Qed.
+
   Lemma case_J : forall (c0 : MarioFoot.start) s f le m t le' m' out,
     budget_ok c0 -> seg_call_rows_fr -> disp_case s = Some f -> In f disps ->
     FS c0 m -> fresh bm m -> grp_ok f m ->
@@ -1951,7 +1965,7 @@ Section FrameSplit.
               FS c0 m2 /\ out1 = Out_normal
               /\ exists vr, le2 ! y = Some vr /\ (vr = Vint Int.zero \/ fresh bm m2)).
     { intros le1 m1 t1 le2 m2 out1 H1 ->.
-      destruct (ocall_stepR c0 _ f le1 m t1 le2 m2 out1 Hb Eg (in_disp_obls f Hf)
+      destruct (ocall_stepR c0 _ f le1 m t1 le2 m2 out1 Hb Eg (in_disp_obls f Hf) (disp_tk f _ Hf)
                   (fun fd v Hr => Hrc f fd v (in_disp_obls f Hf) Hr) HF (disp_xpre f m Hf Hfr Hgr)
                   (disp_spre f m Hf) H1)
         as (HF2 & Ho & tv' & o' & rt' & cc' & v & vr & Eq & -> & Hpost).
@@ -2122,12 +2136,12 @@ Section FrameSplit.
      with the dispatch's floor refresh carried from update_mario_inputs to
      each dispatch case *)
   Theorem frame_stage : forall (c0 : MarioFoot.start) m vargs t m' vr,
-    seg_call_rows_fr -> slot_rows -> seg_any_rows ->
+    seg_call_rows_fr -> slot_rows -> seg_any_rows -> st_tk c0 ->
     budget_ok c0 -> FS c0 m -> coll_slots bm m ->
     eval_funcall function_entry2 ge m (Internal mario.f_execute_mario_action) vargs t m' vr ->
     FS c0 m'.
   Proof.
-    intros c0 m vargs t m' vr Hrc (Rrs & Ru & Rh) Hra Hb HF Hsl0 Hev.
+    intros c0 m vargs t m' vr Hrc (Rrs & Ru & Rh) Hra Htk Hb HF Hsl0 Hev.
     pose proof pieces_pure as PP. repeat rewrite andb_true_iff in PP.
     destruct PP as ((((Pa0 & Ps8) & Ps9) & Pfc) & Pr0).
     destruct pieces_calls as (Cu & Ch & Cmp).
@@ -2153,17 +2167,17 @@ Section FrameSplit.
     assert (Ssuf : hs (FS c0) (FS c0) (p_suf EP))
       by exact (hs_clw c0 _ Hrc Hra Hb suf_clw Isuf suf_w_nonspecial).
     assert (Su : hs (FS c0) (FSf c0) (p_u EP)).
-    { apply (hs_call c0 _ _ _ _ Hb Cu Iu Hrc).
+    { apply (hs_call c0 _ _ _ _ Hb Cu Iu (fun _ => Htk) Hrc).
       - intros m0 H0. split; [exact H0 |]. split; [unfold xpre; rewrite D5, D4; exact I | exact I].
       - intros m0 vr0 H0 Hp. unfold post_of in Hp. unfold is_umi in Hp. rewrite Pos.eqb_refl in Hp.
         exact (conj H0 Hp). }
     assert (Sh : hs (FSf c0) (FSf c0) (p_h EP)).
-    { apply (hs_call c0 _ _ _ _ Hb Ch Ih Hrc).
+    { apply (hs_call c0 _ _ _ _ Hb Ch Ih (fun _ => Htk) Hrc).
       - intros m0 (H0 & H1). split; [exact H0 |]. split; [unfold xpre, is_fk; rewrite Pos.eqb_refl; exact H1 | exact I].
       - intros m0 vr0 H0 Hp. unfold post_of, is_fk in Hp. rewrite Pos.eqb_refl, orb_true_r in Hp.
         exact (conj H0 Hp). }
     assert (Smp : hs (fun m0 => FSf c0 m0 /\ mpi_in m0) (FSf c0) (p_mp EP)).
-    { apply (hs_call c0 _ _ _ _ Hb Cmp Imp Hrc).
+    { apply (hs_call c0 _ _ _ _ Hb Cmp Imp (fun _ => Htk) Hrc).
       - intros m0 ((H0 & H1) & H2). split; [exact H0 |].
         split; [unfold xpre, is_fk; rewrite Pos.eqb_refl, orb_true_r; exact H1 |].
         unfold spre, is_mpi. rewrite Pos.eqb_refl. exact H2.

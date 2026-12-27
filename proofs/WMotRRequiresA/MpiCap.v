@@ -349,7 +349,7 @@ Section MC.
         (oo0 := Ptrofs.repr (km * 608)) (ow := 56) (wl := 0); eassumption. }
     split.
     { apply (MarioFoot.MFt_trans _ _ _ _ _ K0).
-      refine (proj1 (_ : MarioFoot.MFt ge bm m m' /\ MarioFoot.MF ge bm m m')). eapply HoleX.hx_MFt with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := pb)
+      refine (MarioFoot.mft_w _ _ _ _ (proj1 (_ : MarioFoot.MFt ge bm m m' /\ MarioFoot.MF ge bm m m'))). eapply HoleX.hx_MFt with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := pb)
         (oo0 := Ptrofs.repr (km * 608)) (ow := 56) (wl := 0);
         lazymatch goal with
         | |- MarioFoot.mf_freet _ = true => vm_compute; reflexivity
@@ -412,7 +412,7 @@ Section MC.
     { intros g Hg. apply (vg_of_kg lp bm pb Hbm Hpb PX km g Hkm HP). intros m0 G0.
       exact (KGS 1 m0 G0 [] (incl_nil_l _) g Hg). }
     (* the footprint side of a step *)
-    set (HQ := fun (le : temp_env) (m1 : mem) => IF.PT bm pb km m c_cap k le /\ IF.Inv lp bm pb km m AUD 0 m1 /\ CK m le m1).
+    set (HQ := fun (le : temp_env) (m1 : mem) => IF.PT bm pb km m 0 c_cap k le /\ IF.Inv lp bm pb km m AUD 0 m1 /\ CK m le m1).
     assert (ST1 : forall le m1 s t1 le1 m2 out, HQ le m1 -> IF.hw_chk c_cap s = true -> xs le m1 s t1 le1 m2 out -> HQ le1 m2).
     { intros le m1 s t1 le1 m2 out (P & I1 & K) Hs Hx.
       destruct (IF.hw_walk lp H12 bm pb km m AUD 0 Hbm Hpb Hkm Hgn Hmo Hcl (incl_refl _) eq_refl Hhe Hri Hac
@@ -464,7 +464,7 @@ Section MC.
     intros le0 K0 Hx Lm Lo.
     assert (J0 : J1 le0 m).
     { split; [| apply kv_refl]. split; [| split; [apply IF.Inv_refl | exact K0]].
-      apply IF.pt_gen; [exact Hkm | exact Lm | intros v Hv; right; split; [exact Hk |]; rewrite Lo in Hv; injection Hv as <-; reflexivity | intros y w []]. }
+      apply IF.pt_gen; [exact Hkm | exact Lm | intros v Hv; right; split; [exact (IF.own0 _ _ _ _ k eq_refl Hk) |]; rewrite Lo in Hv; injection Hv as <-; reflexivity | intros y w []]. }
     pose proof (fun le1 m1 H => FIN le1 m1 (J12 le1 m1 H)) as FIN1.
     cbv [INT.f_interact_cap fn_body] in Hx.
     assert (OK : forall le1 m1 t1 le2 m2 out2, J1 le1 m1 -> le1 ! INT._o = Some (Vptr pb (Ptrofs.repr (k * 608))) ->

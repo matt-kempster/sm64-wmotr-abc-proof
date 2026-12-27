@@ -140,7 +140,7 @@ Section MS.
   Hypothesis Hb0 : budget_ok c0.
   Variable m00 : mem.
   Definition W (m : mem) : Prop :=
-    mem_ok m /\ fworld lp bm m /\ mpi_in bm m /\ FR m /\ exists c, read_cells bm m c /\ MCh c0 c /\ MarioFoot.MFt ge bm m00 m.
+    mem_ok m /\ fworld lp bm m /\ mpi_in bm m /\ FR m /\ exists c, read_cells bm m c /\ MCh c0 c /\ MarioFoot.MFtw ge bm m00 m.
 
   Lemma w_bud : forall c, MCh c0 c -> budget_ok c.
   Proof.
@@ -148,7 +148,7 @@ Section MS.
                        wmotr_cannon wmotr_cannons_proved c0 c Hb0).
   Qed.
 
-  Lemma w_out : forall m1 m c, mem_ok m -> OUT m1 m c -> MCh c0 c -> MarioFoot.MFt ge bm m00 m1 -> W m.
+  Lemma w_out : forall m1 m c, mem_ok m -> OUT m1 m c -> MCh c0 c -> MarioFoot.MFtw ge bm m00 m1 -> W m.
   Proof.
     intros m1 m c Hok (K & A & B & C & c' & D & E) H K0. split; [exact Hok |]. split; [exact A |]. split; [exact B |].
     split; [exact C |]. exists c'. split; [exact D | exact (conj (rt_trans _ _ _ _ _ H E) (MarioFoot.MFt_trans _ _ _ _ _ K0 K))].
@@ -704,7 +704,7 @@ Theorem mpi_rowT : forall lp (H12 : linked12 lp) bm (MWF : mem -> Prop),
   forall fd v, resolves lp mario._mario_process_interactions fd ->
   forall m t m' vr c, mem_ok_lp bm MWF m -> fworld lp bm m -> row_pre lp bm mario._mario_process_interactions v m ->
     mem_ok_lp bm MWF m' -> read_cells bm m c -> budget_ok c -> eval_funcall function_entry2 (lp_ge lp) m fd [v] t m' vr ->
-    MarioFoot.MFt (lp_ge lp) bm m m' /\ fworld lp bm m'
+    MarioFoot.MFtw (lp_ge lp) bm m m' /\ fworld lp bm m'
     /\ (exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c')
     /\ post_of bm mario._mario_process_interactions m' vr.
 Proof.
