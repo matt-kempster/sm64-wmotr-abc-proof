@@ -106,4 +106,6 @@ proofs/SkipPin.v
 proofs/SkipCorrection.v
 proofs/SkipGround.v
 proofs/SkipDistance.v
+proofs/Height1021.v
+proofs/Lift1021.v
 proofs/MainTheorem.v
