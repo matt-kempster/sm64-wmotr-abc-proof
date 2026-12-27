@@ -26,7 +26,8 @@
 (* Ghost: Rp Pk carries "Pk km \/ mct km" for gMarioObject's slot km; a   *)
 (* clear of list i drops km in i from Pk (its list is then empty); Mario  *)
 (* is in list 0, cleared, so after the walk the mct disjunct holds.  The  *)
-(* XZ radius test is not carried (sqrtf's value is unconstrained).        *)
+(* XZ radius test is carried as the code computed it (obj_touch: what the *)
+(* call of sqrtf returned; its value is FpuValue.sqrtf_value's business). *)
 (* PHANTOM CHECK: the only premise is Pc (and sqrtf's memory, TRUST 4.1). *)
 (* ====================================================================== *)
 
@@ -133,6 +134,14 @@ Qed.
 Lemma gt_ff : forall (G : genv) a b m v,
   sem_binary_operation G Ogt (Vsingle a) tfloat (Vsingle b) tfloat m = Some v -> v = Val.of_bool (Float32.cmp Cgt a b).
 Proof. intros. cbv [sem_binary_operation sem_cmp] in H. unfold sem_binarith in H. simpl in H. congruence. Qed.
+Lemma gt_ff_l : forall (G : genv) a v m w b, sem_binary_operation G Ogt (Vsingle a) tfloat v tfloat m = Some w -> bool_val w tint m = Some b ->
+  exists r, v = Vsingle r /\ Float32.cmp Cgt a r = b.
+Proof.
+  intros G a v m w b H B. destruct v as [| | | | r |]; cbv [sem_binary_operation sem_cmp] in H; unfold sem_binarith in H; simpl in H; try discriminate H.
+  injection H as <-. rewrite bool_of_bool in B. injection B as B. exists r. split; [ reflexivity | exact B ].
+Qed.
+Lemma mul_ff : forall (G : genv) a b v m, sem_binary_operation G Omul (Vsingle a) tfloat (Vsingle b) tfloat m = Some v -> v = Vsingle (Float32.mul a b).
+Proof. intros. cbv [sem_binary_operation sem_mul] in H. unfold sem_binarith in H. simpl in H. congruence. Qed.
 Lemma lt_ff : forall (G : genv) a b m v,
   sem_binary_operation G Olt (Vsingle a) tfloat (Vsingle b) tfloat m = Some v -> v = Val.of_bool (Float32.cmp Clt a b).
 Proof. intros. cbv [sem_binary_operation sem_cmp] in H. unfold sem_binarith in H. simpl in H. congruence. Qed.
@@ -412,7 +421,43 @@ Proof.
   apply (OW.mario_hb_at ge pool m k b o T Hs). unfold OW.ld32. rewrite OW.CM.load_eq. exact Lc.
 Qed.
 
-(* every object on Mario's collided list is on a ring (not freed) *)
+(* detect_object_hitbox_overlap(a, b)'s two tests, passed by the objects at o1 and o2 of the pool (either one was a):
+   the height test (obj_contact) and collisionRadius > sqrtf(dx * dx + dz * dz), r being what a call of sqrtf returned *)
+Definition sq_call (ge : genv) (x r : float32) : Prop := exists b fd t m m', Genv.find_symbol ge math_util._sqrtf = Some b
+  /\ Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd /\ eval_funcall function_entry2 ge m fd [Vsingle x] t m' (Vsingle r).
+Definition xzr (m : mem) (b : block) (o : Z) (x z r : float32) : Prop :=
+  Mem.load Mfloat32 m b (o + 160) = Some (Vsingle x) /\ Mem.load Mfloat32 m b (o + 168) = Some (Vsingle z)
+  /\ Mem.load Mfloat32 m b (o + 504) = Some (Vsingle r).
+Definition round1 (ge : genv) (m : mem) (b : block) (o1 o2 : Z) : Prop := exists x1 z1 r1 x2 z2 r2 d,
+  xzr m b o1 x1 z1 r1 /\ xzr m b o2 x2 z2 r2
+  /\ sq_call ge (Float32.add (Float32.mul (Float32.sub x1 x2) (Float32.sub x1 x2)) (Float32.mul (Float32.sub z1 z2) (Float32.sub z1 z2))) d
+  /\ Float32.cmp Cgt (Float32.add r1 r2) d = true.
+Definition obj_touch (ge : genv) (m : mem) (b : block) (o1 o2 : Z) : Prop :=
+  obj_contact m b o1 b o2 /\ (round1 ge m b o1 o2 \/ round1 ge m b o2 o1).
+Lemma obj_touch_sym : forall ge m b o1 o2, obj_touch ge m b o1 o2 -> obj_touch ge m b o2 o1.
+Proof. intros ge m b o1 o2 (C & R). split; [ exact (obj_contact_sym _ _ _ _ _ C) | tauto ]. Qed.
+Lemma obj_touch_eq : forall ge m m' b o1 o2,
+  (forall o z, o = o1 \/ o = o2 -> (z = O_POSY \/ z = HITBOX_DOWN_OFF \/ z = HITBOX_H_OFF) \/ z = 160 \/ z = 168 \/ z = 504 ->
+     Mem.load Mfloat32 m' b (o + z) = Mem.load Mfloat32 m b (o + z)) ->
+  obj_touch ge m b o1 o2 -> obj_touch ge m' b o1 o2.
+Proof.
+  intros ge m m' b o1 o2 K (C & R).
+  assert (X : forall o x z r, o = o1 \/ o = o2 -> xzr m b o x z r -> xzr m' b o x z r).
+  { intros o x z r O (A1 & A2 & A3). split; [ | split ]; (rewrite K; [ assumption | exact O | tauto ]). }
+  split; [ revert C; apply obj_contact_eq; intros b0 o B z Z; destruct B as [(-> & ->) | (-> & ->)]; apply K; tauto | ].
+  destruct R as [R | R]; [ left | right ]; destruct R as (x1 & z1 & r1 & x2 & z2 & r2 & d & A & B & D);
+    exists x1, z1, r1, x2, z2, r2, d; (split; [ apply X; [ tauto | exact A ] | split; [ apply X; [ tauto | exact B ] | exact D ] ]).
+Qed.
+
+(* every object on Mario's collided list is on a ring (not freed) and passed both tests *)
+Definition coll_touch (ge : genv) (bm : block) (m : mem) : Prop :=
+  forall pool la rs mo n i, Genv.find_symbol ge OLP._gObjectPool = Some pool ->
+    Genv.find_symbol ge OLP._gObjectListArray = Some la -> OW.rings m pool la = Some rs ->
+    Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) ->
+    Mem.load Mint16signed m pool (Ptrofs.unsigned mo + NUMCOLL_OFF) = Some (Vint n) -> 0 <= i < Int.signed n ->
+    exists j, 0 <= j < OW.NSLOT /\ In j (concat rs)
+      /\ Mem.load Mint32 m pool (Ptrofs.unsigned mo + COLL_OFF + 4 * i) = Some (OW.slot_v pool j)
+      /\ obj_touch ge m pool (Ptrofs.unsigned mo) (j * OW.OSZ).
 Definition coll_live (ge : genv) (bm : block) (m : mem) : Prop :=
   forall pool la rs mo n i, Genv.find_symbol ge OLP._gObjectPool = Some pool ->
     Genv.find_symbol ge OLP._gObjectListArray = Some la -> OW.rings m pool la = Some rs ->
@@ -420,6 +465,11 @@ Definition coll_live (ge : genv) (bm : block) (m : mem) : Prop :=
     Mem.load Mint16signed m pool (Ptrofs.unsigned mo + NUMCOLL_OFF) = Some (Vint n) -> 0 <= i < Int.signed n ->
     exists j, 0 <= j < OW.NSLOT /\ In j (concat rs)
       /\ Mem.load Mint32 m pool (Ptrofs.unsigned mo + COLL_OFF + 4 * i) = Some (OW.slot_v pool j).
+
+Lemma touch_live : forall ge bm m, coll_touch ge bm m -> coll_live ge bm m.
+Proof.
+  intros ge bm m T pool la rs mo n i S1 S2 R M N I. destruct (T pool la rs mo n i S1 S2 R M N I) as (j & A & B & C & _). eauto.
+Qed.
 
 Section CW.
   Variable lp : Clight.program.
@@ -477,6 +527,9 @@ Section CW.
   Proof. fot. Qed.
   Lemma fo_height : forall co, (genv_cenv G) ! OC._Object = Some co ->
     field_offset G OC._hitboxHeight (co_members co) = OK (HITBOX_H_OFF, Full).
+  Proof. fot. Qed.
+  Lemma fo_rad : forall co, (genv_cenv G) ! OC._Object = Some co ->
+    field_offset G OC._hitboxRadius (co_members co) = OK (504, Full).
   Proof. fot. Qed.
   Lemma sz_nd : sizeof G (Tstruct OC._ObjectNode noattr) = OW.NODESZ.
   Proof. exact (ObjLoop.sz_ok_lift _ _ _ _ sz_ok_oc cenv_oc). Qed.
@@ -696,14 +749,14 @@ Section CW.
   Variable rs : list (list Z).
 
   (* 2026-11-29 (contact): slot km's collided list is in vertical contact --
-     each listed partner j passed detect_object_hitbox_overlap's two height
-     tests (WMotRWorld.obj_contact), and is on a ring (rs) *)
+     each listed partner j passed detect_object_hitbox_overlap's tests
+     (obj_touch), and is on a ring (rs) *)
   Definition mct (m : mem) (km : Z) : Prop :=
     forall n, Mem.load Mint16signed m pool (km * OW.OSZ + 118) = Some (Vint n) ->
     forall i, 0 <= i < Int.signed n -> i < 4 ->
     exists j, (0 <= j < OW.NSLOT /\ In j (concat rs))
       /\ Mem.load Mint32 m pool (km * OW.OSZ + (120 + 4 * i)) = Some (OW.slot_v pool j)
-      /\ obj_contact m pool (km * OW.OSZ) pool (j * OW.OSZ).
+      /\ obj_touch G m pool (km * OW.OSZ) (j * OW.OSZ).
 
   (* the walk's invariant: Pc, the rings fixed, and Mario's slot either
      satisfies the ghost Pk (not yet cleared) or has its list in contact *)
@@ -903,7 +956,7 @@ Section CW.
   (* ---- 4b. The contact ghost under the code's stores ---- *)
   (* oPosY (164), hitboxHeight (508), hitboxDownOffset (520) miss every collision cell *)
   Lemma fld_dj : forall off ch k k' z, CollKeep.coll_cell off ch -> 0 <= k -> 0 <= k' ->
-    (z = O_POSY \/ z = HITBOX_DOWN_OFF \/ z = HITBOX_H_OFF) ->
+    (z = O_POSY \/ z = HITBOX_DOWN_OFF \/ z = HITBOX_H_OFF) \/ z = 160 \/ z = 168 \/ z = 504 ->
     k' * OW.OSZ + z + size_chunk Mfloat32 <= k * OW.OSZ + off \/ k * OW.OSZ + off + size_chunk ch <= k' * OW.OSZ + z.
   Proof.
     intros off ch k k' z Hc Hk Hk' Hz. pose proof (CollKeep.cc_range off ch Hc) as (R1 & R2).
@@ -914,11 +967,11 @@ Section CW.
 
   Lemma oc_store : forall m m2 k off ch v k1 k2, Mem.store ch m pool (k * OW.OSZ + off) v = Some m2 ->
     CollKeep.coll_cell off ch -> 0 <= k -> 0 <= k1 -> 0 <= k2 ->
-    obj_contact m pool (k1 * OW.OSZ) pool (k2 * OW.OSZ) -> obj_contact m2 pool (k1 * OW.OSZ) pool (k2 * OW.OSZ).
+    obj_touch G m pool (k1 * OW.OSZ) (k2 * OW.OSZ) -> obj_touch G m2 pool (k1 * OW.OSZ) (k2 * OW.OSZ).
   Proof.
-    intros m m2 k off ch v k1 k2 St Hc Hk H1 H2. apply obj_contact_eq.
-    intros b o Hbo z Hz.
-    destruct Hbo as [(-> & ->) | (-> & ->)];
+    intros m m2 k off ch v k1 k2 St Hc Hk H1 H2. apply obj_touch_eq.
+    intros o z Hbo Hz.
+    destruct Hbo as [-> | ->];
       (eapply Mem.load_store_other; [ exact St | right; apply fld_dj; assumption ]).
   Qed.
 
@@ -954,7 +1007,7 @@ Section CW.
     Mem.load Mint16signed m pool (km * OW.OSZ + 118) = Some (Vint na) ->
     Int.signed (Int.sign_ext 16 x) = Int.signed na + 1 -> 0 <= Int.signed na < 4 ->
     Mem.load Mint32 m pool (km * OW.OSZ + (120 + 4 * Int.signed na)) = Some (OW.slot_v pool j) ->
-    obj_contact m pool (km * OW.OSZ) pool (j * OW.OSZ) ->
+    obj_touch G m pool (km * OW.OSZ) (j * OW.OSZ) ->
     mct m km -> mct m2 km.
   Proof.
     intros m m2 km x na j St Hkm Hj Ln0 Hx Hna Lc Ct Hm n Ln i Hi Hi4.
@@ -1004,7 +1057,7 @@ Section CW.
     0 <= k < OW.NSLOT -> 0 <= j < OW.NSLOT /\ In j (concat rs) -> Mem.load Mint16signed m pool (k * OW.OSZ + 118) = Some (Vint na) ->
     Int.signed (Int.sign_ext 16 x) = Int.signed na + 1 -> 0 <= Int.signed na < 4 ->
     Mem.load Mint32 m pool (k * OW.OSZ + (120 + 4 * Int.signed na)) = Some (OW.slot_v pool j) ->
-    obj_contact m pool (k * OW.OSZ) pool (j * OW.OSZ) -> MK m m2.
+    obj_touch G m pool (k * OW.OSZ) (j * OW.OSZ) -> MK m m2.
   Proof.
     intros m m2 k x na j St Hk Hj Ln Hx Hna Lc Ct km Hkm _ [Hp | Hm]; [ left; exact Hp | right ].
     destruct (Z.eq_dec k km) as [<- | N].
@@ -1110,33 +1163,37 @@ Section CW.
     rewrite slot_cell in Hl by assumption. exact Hl.
   Qed.
 
-  (* p->rawData.asF32[6 + 1] (oPosY), read, at a slot *)
-  Lemma ev_posy : forall le m x k v,
+  (* p->rawData.asF32[6 + i] (oPosX, oPosY, oPosZ), read, at a slot *)
+  Lemma ev_pos : forall i le m x k v, 0 <= i < 3 ->
     eval_expr G empty_env le m
       (Ederef (Ebinop Oadd (Efield (Efield (Ederef (Etempvar x tobj) (Tstruct OC._Object noattr))
           OC._rawData (Tunion OC.__764 noattr)) OC._asF32 (tarray tfloat 80))
-         (Ebinop Oadd (Econst_int (Int.repr 6) tint) (Econst_int (Int.repr 1) tint) tint) (tptr tfloat)) tfloat) v ->
+         (Ebinop Oadd (Econst_int (Int.repr 6) tint) (Econst_int (Int.repr i) tint) tint) (tptr tfloat)) tfloat) v ->
     le ! x = Some (OW.slot_v pool k) -> 0 <= k < OW.NSLOT ->
-    Mem.load Mfloat32 m pool (k * OW.OSZ + O_POSY) = Some v.
+    Mem.load Mfloat32 m pool (k * OW.OSZ + (160 + 4 * i)) = Some v.
   Proof.
-    intros le m x k v H Hx Hk. inv H.
+    intros i le m x k v Hi H Hx Hk. inv H.
     match goal with Hl : eval_lvalue _ _ _ _ _ _ _ _ |- _ =>
       destruct (lv_rawf _ _ _ _ _ _ _ Hl) as (b0 & o0 & vi & Hx' & -> & Ei & E3) end.
     destruct (slot_eq _ _ _ _ _ Hx Hx') as (-> & ->).
     apply ev_binop in Ei as (w1 & w2 & W1 & W2 & W3). apply ev_const in W1. apply ev_const in W2. subst w1 w2.
-    assert (W4 : sem_binary_operation G Oadd (Vint (Int.repr 6)) tint (Vint (Int.repr 1)) tint m
-                 = Some (Vint (Int.repr 7))) by reflexivity.
+    assert (Eq : exists q, q = 6 + i) by eauto. destruct Eq as (q & Eq).
+    assert (W4 : sem_binary_operation G Oadd (Vint (Int.repr 6)) tint (Vint (Int.repr i)) tint m
+                 = Some (Vint (Int.repr q)))
+      by (rewrite Eq; assert (i = 0 \/ i = 1 \/ i = 2) as [-> | [-> | ->]] by lia; reflexivity).
     cbn [typeof] in W3. rewrite W4 in W3. injection W3 as <-. cbn [typeof] in E3.
     rewrite Ptrofs.add_zero in E3.
     assert (E2 : sem_binary_operation G Oadd (Vptr pool (Ptrofs.add (Ptrofs.repr (k * OW.OSZ)) (Ptrofs.repr 136)))
-                   (tarray tfloat 80) (Vint (Int.repr 7)) tint m
+                   (tarray tfloat 80) (Vint (Int.repr q)) tint m
                  = Some (Vptr pool (Ptrofs.add (Ptrofs.add (Ptrofs.repr (k * OW.OSZ)) (Ptrofs.repr 136))
-                                     (Ptrofs.mul (Ptrofs.repr 4) (Ptrofs.of_ints (Int.repr 7)))))) by reflexivity.
+                                     (Ptrofs.mul (Ptrofs.repr 4) (Ptrofs.of_ints (Int.repr q)))))) by reflexivity.
     rewrite E2 in E3. injection E3 as <- <-. rewrite ofs4 in * by lia.
     match goal with Hd : deref_loc _ _ _ _ _ _ |- _ => inv Hd end; kill_r.
     match goal with Ha : access_mode _ = By_value _ |- _ => cbn in Ha; injection Ha as <- end.
-    cbn [Mem.loadv] in *. unfold OW.OSZ, OW.NSLOT, O_POSY, RAW_OFF in *.
-    match goal with Hl : Mem.load _ _ _ (Ptrofs.unsigned _) = _ |- _ => rewrite u3 in Hl by (rewrite ?maxu; lia); exact Hl end.
+    cbn [Mem.loadv] in *. unfold OW.OSZ, OW.NSLOT in *.
+    replace (k * 608 + (160 + 4 * i)) with (k * 608 + (136 + 4 * (6 + i))) by lia.
+    match goal with Hl : Mem.load _ _ _ (Ptrofs.unsigned _) = _ |- _ => rename Hl into HL0 end.
+    rewrite u3 in HL0 by (rewrite ?maxu; lia). exact HL0.
   Qed.
 
   Lemma op_ge_si : forall a b m, sem_binary_operation G Oge (Vint a) tshort (Vint b) tint m
@@ -1156,17 +1213,23 @@ Section CW.
   Qed.
 
   (* t = sqrtf(...): memory unchanged (TRUST 4.1) *)
-  Lemma call_sqrtf : forall le m tmp args t le' m' out,
+  Lemma call_sqrtf : forall le m tmp e t le' m' out,
     exec_stmt function_entry2 G empty_env le m
-      (Scall (Some tmp) (Evar OC._sqrtf (Tfunction (tfloat :: nil) tfloat cc_default)) args) t le' m' out ->
-    m' = m /\ out = Out_normal /\ exists v, le' = PTree.set tmp v le.
+      (Scall (Some tmp) (Evar OC._sqrtf (Tfunction (tfloat :: nil) tfloat cc_default)) (e :: nil)) t le' m' out ->
+    m' = m /\ out = Out_normal /\ exists v, le' = PTree.set tmp v le
+      /\ exists x, eval_expr G empty_env le m e x /\ (typeof e = tfloat -> forall q r, x = Vsingle q -> v = Vsingle r -> sq_call G q r).
   Proof.
-    intros le m tmp args t le' m' out H.
+    intros le m tmp e t le' m' out H.
     apply call_inv in H as (tya & tyr & cc & vf & vargs & fd & vres & Hcf & Evf & Eal & Hff & _ & Hcall & -> & ->).
     destruct (evf G m le OC._sqrtf _ vf Evf eq_refl) as (bf & Hs & ->).
     change OC._sqrtf with math_util._sqrtf in Hs.
-    rewrite (MtxfBody.sqrtf_memid lp H12 Hsq bf fd m vargs t m' vres Hs Hff Hcall).
-    split; [ reflexivity | split; [ reflexivity | exists vres; reflexivity ] ].
+    pose proof (MtxfBody.sqrtf_memid lp H12 Hsq bf fd m vargs t m' vres Hs Hff Hcall) as Em. subst m'.
+    split; [ reflexivity | split; [ reflexivity | exists vres; split; [ reflexivity | ] ] ].
+    cbn in Hcf. injection Hcf as <- <- <-. inv Eal.
+    match goal with Hx : eval_exprlist _ _ _ _ nil _ _ |- _ => inv Hx end.
+    eexists. split; [ eassumption | ]. intros Te q r -> ->.
+    match goal with Hc : sem_cast _ _ _ _ = Some _ |- _ => rewrite Te in Hc; cbn in Hc; injection Hc as <- end.
+    exists bf, fd, t, m, m. auto.
   Qed.
 
   (* ---- 6. clear_object_collision(head of list i) ---- *)
@@ -1340,9 +1403,9 @@ Section CW.
     unfold OC.f_detect_object_hitbox_overlap in H; cbn [fn_body] in H.
     (* the two bottoms: sp3C = a.posY - a.hitboxDownOffset, sp38 = b's *)
     sx H Y1. sx H D1. sx H S1. sx H Y2. sx H D2. sx H S2.
-    pose proof (ev_posy _ _ _ _ _ Y1 ltac:(lk) Hka) as LY1.
+    pose proof (ev_pos 1 _ _ _ _ _ ltac:(lia) Y1 ltac:(lk) Hka) as LY1.
     pose proof (ev_slot _ _ _ _ _ _ _ _ _ D1 fo_down eq_refl ltac:(unfold HITBOX_DOWN_OFF; lia) ltac:(lk) Hka) as LD1.
-    pose proof (ev_posy _ _ _ _ _ Y2 ltac:(lk) Hkb) as LY2.
+    pose proof (ev_pos 1 _ _ _ _ _ ltac:(lia) Y2 ltac:(lk) Hkb) as LY2.
     pose proof (ev_slot _ _ _ _ _ _ _ _ _ D2 fo_down eq_refl ltac:(unfold HITBOX_DOWN_OFF; lia) ltac:(lk) Hkb) as LD2.
     clear Y1 D1 Y2 D2.
     apply ev_binop in S1 as (w1 & w2 & W1 & W2 & W3). apply ev_temp in W1. apply ev_temp in W2.
@@ -1351,18 +1414,47 @@ Section CW.
     apply ev_binop in S2 as (w1 & w2 & W1 & W2 & W3). apply ev_temp in W1. apply ev_temp in W2.
     getnorm W1. getnorm W2. injection W1 as <-. injection W2 as <-. cbn [typeof] in W3.
     destruct (sub_ff _ _ _ _ _ W3) as (y2 & d2 & -> & -> & ->). clear W3.
-    do 10 sx_ H.
+    (* dx, dz, the radii's sum *)
+    sx H EX1. sx H EX2. sx H S1. sx_ H. sx H EZ1. sx H EZ2. sx H S2. sx H D1. sx H D2. sx H S3.
+    pose proof (ev_pos 0 _ _ _ _ _ ltac:(lia) EX1 ltac:(lk) Hka) as LX1. pose proof (ev_pos 0 _ _ _ _ _ ltac:(lia) EX2 ltac:(lk) Hkb) as LX2.
+    pose proof (ev_pos 2 _ _ _ _ _ ltac:(lia) EZ1 ltac:(lk) Hka) as LZ1. pose proof (ev_pos 2 _ _ _ _ _ ltac:(lia) EZ2 ltac:(lk) Hkb) as LZ2.
+    pose proof (ev_slot _ _ _ _ _ _ _ _ _ D1 fo_rad eq_refl ltac:(lia) ltac:(lk) Hka) as LR1.
+    pose proof (ev_slot _ _ _ _ _ _ _ _ _ D2 fo_rad eq_refl ltac:(lia) ltac:(lk) Hkb) as LR2.
+    clear EX1 EX2 EZ1 EZ2 D1 D2.
+    apply ev_binop in S1 as (w1 & w2 & W1 & W2 & W3). apply ev_temp in W1. apply ev_temp in W2.
+    getnorm W1. getnorm W2. injection W1 as <-. injection W2 as <-. cbn [typeof] in W3.
+    destruct (sub_ff _ _ _ _ _ W3) as (px1 & px2 & -> & -> & ->). clear W3.
+    apply ev_binop in S2 as (w1 & w2 & W1 & W2 & W3). apply ev_temp in W1. apply ev_temp in W2.
+    getnorm W1. getnorm W2. injection W1 as <-. injection W2 as <-. cbn [typeof] in W3.
+    destruct (sub_ff _ _ _ _ _ W3) as (pz1 & pz2 & -> & -> & ->). clear W3.
+    apply ev_binop in S3 as (w1 & w2 & W1 & W2 & W3). apply ev_temp in W1. apply ev_temp in W2.
+    getnorm W1. getnorm W2. injection W1 as <-. injection W2 as <-. cbn [typeof] in W3.
+    destruct (add_ff _ _ _ _ _ W3) as (hr1 & hr2 & -> & -> & ->). clear W3.
     fl H. apply seq_inv in H. destruct H as [(? & ? & ? & ? & Q & H) | (Q & Hn)];
-      apply call_sqrtf in Q as (-> & Eo & ? & ->); [ | exfalso; exact (Hn Eo) ].
-    sx_ H.
+      apply call_sqrtf in Q as (-> & Eo & dv & -> & xv & Ea & Sq); [ | exfalso; exact (Hn Eo) ].
+    specialize (Sq eq_refl).
+    apply ev_binop in Ea as (w1 & w2 & W1 & W2 & W3). cbn [typeof] in W3.
+    apply ev_binop in W1 as (u1 & u2 & U1 & U2 & U3). apply ev_temp in U1. apply ev_temp in U2.
+    getnorm U1. getnorm U2. injection U1 as <-. injection U2 as <-. cbn [typeof] in U3. apply mul_ff in U3. subst w1.
+    apply ev_binop in W2 as (u1 & u2 & U1 & U2 & U3). apply ev_temp in U1. apply ev_temp in U2.
+    getnorm U1. getnorm U2. injection U1 as <-. injection U2 as <-. cbn [typeof] in U3. apply mul_ff in U3. subst w2.
+    destruct (add_ff _ _ _ _ _ W3) as (qq1 & qq2 & Q1 & Q2 & ->). injection Q1 as <-. injection Q2 as <-. clear W3.
+    sx H Ed. apply ev_temp in Ed. getnorm Ed. injection Ed as <-.
     match type of H with exec_stmt _ _ _ ?le0 _ (Ssequence ?S _) _ _ _ _ =>
       assert (Hbig : forall t1 le1 m1 out1, exec_stmt function_entry2 G empty_env le0 m S t1 le1 m1 out1 -> R m1) end.
     2: { fl H. apply seq_inv in H. destruct H as [(? & ? & m1 & ? & B & H) | (B & Hn)].
          - pose proof (Hbig _ _ _ _ B) as R1. apply ret_inv in H as (-> & _). exact R1.
          - exact (Hbig _ _ _ _ B). }
     intros t1 le1 mF out1 B. clear H.
-    apply if_inv in B as (? & cb & _ & _ & B). destruct cb; cbv iota in B;
+    apply if_inv in B as (? & cb & Er & Eb & B). destruct cb; cbv iota in B;
       [ | apply skip_inv in B as (-> & _ & _); exact HR ].
+    assert (Rd : round1 G m pool (ka * OW.OSZ) (kb * OW.OSZ)).
+    { apply ev_binop in Er as (u1 & u2 & U1 & U2 & U3). apply ev_temp in U1. apply ev_temp in U2.
+      getnorm U1. getnorm U2. injection U1 as <-. injection U2 as <-. cbn [typeof] in U3, Eb.
+      destruct (gt_ff_l _ _ _ _ _ _ U3 Eb) as (d & -> & Cd).
+      exists px1, pz1, hr1, px2, pz2, hr2, d.
+      split; [ exact (conj LX1 (conj LZ1 LR1)) | split; [ exact (conj LX2 (conj LZ2 LR2)) | split; [ exact (Sq _ _ eq_refl eq_refl) | exact Cd ] ] ]. }
+    clear Er Eb Sq LX1 LX2 LZ1 LZ2 LR1 LR2.
     (* the two tops: sp20 = a.hitboxHeight + sp3C, sp1C = b's *)
     sx B H1e. sx B T1. sx B H2e. sx B T2.
     pose proof (ev_slot _ _ _ _ _ _ _ _ _ H1e fo_height eq_refl ltac:(unfold HITBOX_H_OFF; lia) ltac:(lk) Hka) as LH1.
@@ -1377,8 +1469,8 @@ Section CW.
     sif B Ec1 Eb1; try assumption.
     sif B Ec2 Eb2; try assumption.
     (* went on: the two height tests failed -- the objects are in contact *)
-    assert (Ct : obj_contact m pool (ka * OW.OSZ) pool (kb * OW.OSZ)).
-    { apply ev_binop in Ec1 as (u1 & u2 & U1 & U2 & U3). apply ev_temp in U1. apply ev_temp in U2.
+    assert (Ct : obj_touch G m pool (ka * OW.OSZ) (kb * OW.OSZ)).
+    { split; [ | left; exact Rd ]. apply ev_binop in Ec1 as (u1 & u2 & U1 & U2 & U3). apply ev_temp in U1. apply ev_temp in U2.
       getnorm U1. getnorm U2. injection U1 as <-. injection U2 as <-. cbn [typeof] in U3, Eb1.
       apply gt_ff in U3. rewrite U3, bool_of_bool in Eb1. injection Eb1 as G1.
       apply ev_binop in Ec2 as (u1 & u2 & U1 & U2 & U4). apply ev_temp in U1. apply ev_temp in U2.
@@ -1407,7 +1499,7 @@ Section CW.
     destruct (asg_coll _ _ _ _ _ _ _ _ _ ka na (OW.slot_v pool kb) A1 ltac:(lk) Hka ltac:(lk) ltac:(lk) ltac:(lia))
       as (St1 & -> & _).
     pose proof (cstore m m1 ka (120 + 4 * Int.signed na) Mint32 _ HR Hka (cc_c (Int.signed na) ltac:(lia))
-                  (cv_partner m ka kb (120 + 4 * Int.signed na) HR Ha Hb (not_eq_sym Nab) ltac:(lia) Ct) St1
+                  (cv_partner m ka kb (120 + 4 * Int.signed na) HR Ha Hb (not_eq_sym Nab) ltac:(lia) (proj1 Ct)) St1
                   (mk_e m m1 ka na _ St1 Hka ltac:(lia) Lna)) as R1.
     pose proof (oc_store _ _ _ _ _ _ ka kb St1 (cc_c (Int.signed na) ltac:(lia)) ltac:(lia) ltac:(lia) ltac:(lia) Ct) as Ct1.
     (* b->collidedObjs[b->numCollidedObjs] = a *)
@@ -1419,7 +1511,7 @@ Section CW.
     destruct (asg_coll _ _ _ _ _ _ _ _ _ kb nb (OW.slot_v pool ka) A2 ltac:(lk) Hkb ltac:(lk) ltac:(lk) ltac:(lia))
       as (St2 & -> & _).
     pose proof (cstore m1 m2 kb (120 + 4 * Int.signed nb) Mint32 _ R1 Hkb (cc_c (Int.signed nb) ltac:(lia))
-                  (cv_partner m1 kb ka (120 + 4 * Int.signed nb) R1 Hb Ha Nab ltac:(lia) (obj_contact_sym _ _ _ _ _ Ct1)) St2
+                  (cv_partner m1 kb ka (120 + 4 * Int.signed nb) R1 Hb Ha Nab ltac:(lia) (proj1 (obj_touch_sym _ _ _ _ _ Ct1))) St2
                   (mk_e m1 m2 kb nb _ St2 Hkb ltac:(lia) Lnb1)) as R2.
     pose proof (oc_store _ _ _ _ _ _ ka kb St2 (cc_c (Int.signed nb) ltac:(lia)) ltac:(lia) ltac:(lia) ltac:(lia) Ct1) as Ct2.
     (* the two type ORs *)
@@ -1459,7 +1551,7 @@ Section CW.
     getnorm E1. injection E1 as <-. cbn [typeof] in E3, Hc. rewrite op_add_s in E3. injection E3 as <-.
     rewrite cast_i_s in Hc. injection Hc as <-.
     pose proof (cstore m4 m5 ka 118 Mint16signed _ R4 Hka cc_n
-                  (cv_inc m4 ka kb na R4 Ha Hb (not_eq_sym Nab) ltac:(lia) Ct4 L4 C4) St5
+                  (cv_inc m4 ka kb na R4 Ha Hb (not_eq_sym Nab) ltac:(lia) (proj1 Ct4) L4 C4) St5
                   (mk_inc m4 m5 ka _ na kb St5 Hka (conj Hkb Hb) L4 ltac:(rewrite sext16_idem; apply sx_add1; lia) ltac:(lia) C4 Ct4))
       as R5.
     pose proof (oc_store _ _ _ _ _ _ ka kb St5 cc_n ltac:(lia) ltac:(lia) ltac:(lia) Ct4) as Ct5.
@@ -1479,9 +1571,9 @@ Section CW.
     getnorm E1. injection E1 as <-. cbn [typeof] in E3, Hc. rewrite op_add_s in E3. injection E3 as <-.
     rewrite cast_i_s in Hc. injection Hc as <-.
     pose proof (cstore m5 m6 kb 118 Mint16signed _ R5 Hkb cc_n
-                  (cv_inc m5 kb ka nb R5 Hb Ha Nab ltac:(lia) (obj_contact_sym _ _ _ _ _ Ct5) L5 C5) St6
+                  (cv_inc m5 kb ka nb R5 Hb Ha Nab ltac:(lia) (proj1 (obj_touch_sym _ _ _ _ _ Ct5)) L5 C5) St6
                   (mk_inc m5 m6 kb _ nb ka St6 Hkb (conj Hka Ha) L5 ltac:(rewrite sext16_idem; apply sx_add1; lia) ltac:(lia) C5
-                     (obj_contact_sym _ _ _ _ _ Ct5)))
+                     (obj_touch_sym _ _ _ _ _ Ct5)))
       as R6.
     apply ret_inv in B as (-> & _). exact R6.
   Qed.
@@ -1521,7 +1613,7 @@ Section CW.
     unfold OC.f_detect_object_hurtbox_overlap in H; cbn [fn_body] in H.
     do 16 sx_ H.
     fl H. apply seq_inv in H. destruct H as [(? & ? & ? & ? & Q & H) | (Q & Hn)];
-      apply call_sqrtf in Q as (-> & Eo & ? & ->); [ | exfalso; exact (Hn Eo) ].
+      apply call_sqrtf in Q as (-> & Eo & ? & -> & _); [ | exfalso; exact (Hn Eo) ].
     sx_ H. sx_ H.
     fl H. apply seq_inv in H. destruct H as [(? & le1 & m1 & ? & B & H) | (B & Hn)].
     2: { exfalso. apply ifas_inv in B as (E & _). exact (Hn E). }
@@ -2036,10 +2128,10 @@ Section CW.
     destruct (Hm n0 Ln0 i Hi ltac:(lia)) as (j & (Hj & _) & Lc' & Ct).
     replace (km * OW.OSZ + 120 + 4 * i) with (km * OW.OSZ + (120 + 4 * i)) in Lc by lia.
     rewrite Lc' in Lc. unfold OW.slot_v in Lc. injection Lc as <- <-.
-    rewrite u_slot by exact Hj. exact Ct.
+    rewrite u_slot by exact Hj. exact (proj1 Ct).
   Qed.
   Lemma detect_lv : forall m t m' vr, Rp (fun _ => True) m ->
-    eval_funcall function_entry2 G m (Internal OC.f_detect_object_collisions) [] t m' vr -> coll_live G bm m'.
+    eval_funcall function_entry2 G m (Internal OC.f_detect_object_collisions) [] t m' vr -> coll_touch G bm m'.
   Proof.
     intros m t m' vr HR Hev. pose proof (detect_ok m t m' vr HR Hev) as R'.
     destruct (R_core _ m' R') as (fl & sdp & gdi & fs & Hc).
@@ -2053,8 +2145,8 @@ Section CW.
     rewrite Hbm in Lm. unfold OW.slot_v in Lm. injection Lm as <-.
     rewrite u_slot in * by exact Hkm. unfold NUMCOLL_OFF, COLL_OFF in *.
     rewrite Ln0 in Ln. injection Ln as <-.
-    destruct (Hm n0 Ln0 i Hi ltac:(lia)) as (j & (Hj & Ij) & Lc' & _).
-    exists j. split; [ exact Hj | split; [ exact Ij | ] ].
+    destruct (Hm n0 Ln0 i Hi ltac:(lia)) as (j & (Hj & Ij) & Lc' & Ct).
+    exists j. split; [ exact Hj | split; [ exact Ij | split; [ | exact Ct ] ] ].
     replace (km * OW.OSZ + 120 + 4 * i) with (km * OW.OSZ + (120 + 4 * i)) by lia. exact Lc'.
   Qed.
   End RW.
@@ -2092,10 +2184,10 @@ Section CW.
     pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ Hc) as Hr.
     eapply detect_mc; first [ exact Hev | exact (conj HP (conj Hr (fun _ _ _ => or_introl I))) | eassumption ].
   Qed.
-  Theorem detect_live : forall bf fd m vargs t m' vr,
+  Theorem detect_touch : forall bf fd m vargs t m' vr,
     Genv.find_symbol G OLP._detect_object_collisions = Some bf ->
     Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd ->
-    Pc m -> eval_funcall function_entry2 G m fd vargs t m' vr -> coll_live G bm m'.
+    Pc m -> eval_funcall function_entry2 G m fd vargs t m' vr -> coll_touch G bm m'.
   Proof.
     intros bf fd m vargs t m' vr Hs Hf HP Hev.
     rewrite (fun_oc _ _ dm_detect bf fd Hs Hf) in Hev.
@@ -2107,6 +2199,11 @@ Section CW.
     pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ Hc) as Hr.
     eapply detect_lv; first [ exact Hev | exact (conj HP (conj Hr (fun _ _ _ => or_introl I))) | eassumption ].
   Qed.
+  Theorem detect_live : forall bf fd m vargs t m' vr,
+    Genv.find_symbol G OLP._detect_object_collisions = Some bf ->
+    Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd ->
+    Pc m -> eval_funcall function_entry2 G m fd vargs t m' vr -> coll_live G bm m'.
+  Proof. intros bf fd m vargs t m' vr Hs Hf HP Hev. exact (touch_live _ _ _ (detect_touch bf fd m vargs t m' vr Hs Hf HP Hev)). Qed.
 End CW.
 
 From Coq Require Import Reals.
