@@ -36,10 +36,13 @@ b.value{display:block;color:var(--sea);font-size:24px;letter-spacing:-.03em;font
 <label>Endpoint<select id="goal"><option value="0">1509 · assisted box-star finish</option><option value="1">1189 · assisted exit window</option><option value="2">Control · 1190 → 1042 → 1189</option><option value="3">Control · 1220 airborne slide</option></select></label>
 <label>Charge<select id="source"><option value="all">Both sources</option><option>982</option><option>1220</option></select></label>
 <label>Required final turn<input id="lastWalls" placeholder="Any · try 975 976" inputmode="text"></label>
+<label><input type="checkbox" id="turnAtEnd"> Turn on the last update</label>
+<label>Previous turn<input id="penultimate" placeholder="Optional · 1041 1045"></label>
+<label>Updates between turn samples<input id="turnGap" type="number" min="0" max="19" value="0"></label>
 <label>A history<select id="held"><option value="held">0.5× · inherited</option><option value="up">0× · released</option><option value="both">Both, separately</option></select></label>
 <label>Updates<input id="ticks" type="number" min="1" max="20" value="6"></label>
 <label>Turns at most<input id="turns" type="number" min="0" max="6" value="3"></label>
-<button id="run">Search</button><button id="outer">Inspect 975 and 976</button></div>
+<button id="run">Search</button><button id="outer">Inspect 975 and 976</button><button id="exitPair">Inspect 1041 or 1045 to 1189</button></div>
 <details><summary>Target coordinates, yaw and steering allowance</summary>
 <div class="grid" id="params"></div>
 <div class="grid">
@@ -56,6 +59,7 @@ b.value{display:block;color:var(--sea);font-size:24px;letter-spacing:-.03em;font
 <label>Extra horizontal travel over the whole approach<input type="number" id="extra" value="120" min="0"></label>
 <p class="sub">The optional Rocq test concerns the positive 1509 finish at yaw −14032 through −14017. Assume the last turn ends within 120 horizontal units of its triangle at Y ≤ 0. Keep the final direction. For the total correction (dx, dz) after that turn, assume dx − dz ≤ 50, dx + 3dz ≤ 100 and −2dx − 9dz ≤ 600. The extra travel field caps the sum of distances beyond the speed allowance over all remaining updates, including the turn. Measured controller histories remain visible.</p>
 <p>Enter one wall number or a list of alternatives separated by spaces. Leave the field blank to allow any last turn or none. Press Search. The first three targets use deceleration. The 1220 control checks the recorded airborne slide only. The yaw interval wraps at ±32768 and may contain up to 256 integers. Walking and sliding count toward hypothetical facing changes at 2048 and 512 units per edit. These limits never grant a button or a speed. Recorded prefixes keep all their original actions.</p>
+<p>For a departure on 1189, require the turn on the last update. Add 1041 and 1045 in the previous turn field with a gap of 3 to test either wall three updates earlier. Leave previous turn blank and the gap at zero to allow any earlier approach.</p>
 </details>
 <aside id="targetNote">Loading the local replay archive…</aside>
 <div id="counts" class="grid"></div><div id="coverage" aria-live="polite"></div>
@@ -127,13 +131,15 @@ function preset(){
  el("source").value=t.action==="decelerating"?"all":"1220";
  el("coast").checked=false;el("approach").checked=false;
  el("lastWalls").value="";
+ el("turnAtEnd").checked=false;el("penultimate").value="";el("turnGap").value="0";
 }
 function options(){
  const target={...goals[number("goal")]};
  for(const k of Object.keys(fields))if(k!=="lo"&&k!=="hi")target[k]=number(k);
  target.yaw=[number("lo"),number("hi")];
  const lastWalls=el("lastWalls").value.trim().split(/[ ,]+/).filter(Boolean).map(Number);
- return {target,lastWalls,ticks:number("ticks"),maxTurns:number("turns"),held:el("held").value,source:el("source").value,
+ return {target,lastWalls,turnAtEnd:el("turnAtEnd").checked,turnGap:number("turnGap"),
+ penultimate:el("penultimate").value.trim().split(/[ ,]+/).filter(Boolean).map(Number),ticks:number("ticks"),maxTurns:number("turns"),held:el("held").value,source:el("source").value,
  walk:number("walk"),slide:number("slide"),pad:number("pad"),correction:number("correction"),techniques:el("techniques").checked,
  coast1509:el("coast").checked,approach:el("approach").checked,minRun:number("minRun"),extra:number("extra")};
 }
@@ -199,6 +205,11 @@ function render(){
  el("coverage").className=s.limited?"warn":"sub";
  el("coverage").textContent=(s.limited?"Work limit reached. This search is incomplete. ":"Finished within the selected limits. ")+s.boxMatches.toLocaleString()+" position and speed matches, "+s.angleMatches.toLocaleString()+" also matched yaw. "+s.beyondLog+" projections extend beyond the recording.";
  if(q.coast1509)el("coverage").textContent+=" Bounded coast on. "+s.shortTravel.toLocaleString()+" speed-compatible samples lack the travel needed for a later turn.";
+ if(s.smallestGap){
+   const b=s.smallestGap;
+   el("coverage").textContent+=" The smallest yaw gap within the position and speed bounds is "+b.yaw+" on "+b.route+
+      " at "+b.sample+". This compares headings before testing the actual collisions or access to steering.";
+ }
  table("layers","Moves back|Reverse states|Min speed magnitude|Forward +|Forward −|Yaw & box|Ground",report.layer.map(l=>[l.steps,l.nodes,l.speed.toFixed(6),l.positive,l.negative,l.joins,l.projections]));
  const rows=[...report.measured,...report.hits,...report.budget];
  table("matches","Evidence|Route|Branch|Start|Steps|Wall order|Start speed|Start yaw|Required yaw|Missing yaw|On tape",rows.map(r=>
@@ -212,7 +223,8 @@ function render(){
  if(report.lastWalls.length){
    const selectedTurns=touch.filter(c=>report.lastWalls.includes(c.turn));
    const neg=touch.filter(c=>c.before?.speed<0);
-   el("coverage").textContent+=" Final turn required within the search window on "+report.lastWalls.join(" or ")+".";
+   el("coverage").textContent+=" Final turn required "+(q.turnAtEnd?"on the last update":"within the search window")+" on "+report.lastWalls.join(" or ")+".";
+   if(q.penultimate.length)el("coverage").textContent+=" Previous turn on "+q.penultimate.join(" or ")+" exactly "+q.turnGap+" updates earlier. The push table includes all contacts, even ones that fail the turn order.";
    table("pushed","JP record|Sample|Incoming action|Speed before|Pushes in order|Recorded turn|Action after|Speed after|Facing after",
      [...touch].sort((a,b)=>(a.before?.speed??Infinity)-(b.before?.speed??Infinity)).slice(0,100).map(c=>
      [c.route+(c.branch?" · "+c.branch.family:""),c.sample,c.before?.action??"—",c.before?fmt(c.before.speed):"—",c.pushes.join(" → "),c.turn||"—",c.after.action,fmt(c.after.speed),c.after.yaw]));
@@ -226,6 +238,13 @@ function render(){
  el("window").value=Math.max(0,active.findIndex(([r])=>r.id.startsWith("arch-slide")));
  el("route").innerHTML=opts(selected,r=>r.id);
  el("route").value=Math.max(0,selected.findIndex(r=>report.lastWalls.length?touch.some(c=>c.route===r.id&&c.before?.speed<0):r.id.startsWith(t.id==="control"?"stick-42":t.id==="exit1189"?"exit-20945":"direct-14485")));
+ if(report.turnAtEnd&&report.lastWalls.includes(1189)&&t.id==="exit1189"){
+   if(q.penultimate.includes(1041)&&q.turnGap===3&&t.yaw[0]===-14322&&t.yaw[1]===-14322){
+     el("railScope").textContent="The ordinary turn on 1189 needs incoming yaw −7328. Reaching it from 1041 or 1045 requires −20696 before that earlier turn. With three updates between turns, the speed just before the earlier turn is "+fmt(t.speed+4)+". An angle match still needs collision and controller checks.";
+   }
+   const index=selected.findIndex(r=>r.id.startsWith("screen-nearTurn-"));
+   if(index>=0)el("route").value=index;
+ }
  if(report.lastWalls.includes(975)){
    const index=selected.findIndex(r=>r.id.startsWith("outer-free-"));
    if(index>=0)el("route").value=index;
@@ -237,6 +256,11 @@ function start(){
  setTimeout(()=>{try{render();}catch(err){el("coverage").textContent=err.message;el("coverage").className="warn";}finally{el("run").disabled=false;}},10);
 }
 el("run").onclick=start;el("goal").onchange=()=>{preset();start()};
+el("exitPair").onclick=()=>{
+ el("goal").value="1";preset();el("lastWalls").value="1189";el("turnAtEnd").checked=true;
+ el("wall").value="";el("viable").value="space";el("penultimate").value="1041 1045";
+ el("turnGap").value="3";el("approach").checked=true;el("turns").value="4";el("ticks").value="12";start();
+};
 el("outer").onclick=()=>{
  el("goal").value="0";preset();el("lastWalls").value="975 976";
  el("wall").value="";el("viable").value="space";

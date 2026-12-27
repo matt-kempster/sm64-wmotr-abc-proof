@@ -103,6 +103,35 @@ elements.held.value="held";
 elements.goal.value="1";elements.goal.onchange();
 assert.equal(api.get().target.floor,1507);
 assert.equal(elements.railScope.textContent,"");
+elements.exitPair.onclick();
+assert.deepEqual(api.get().penultimate,[1041,1045]);
+assert.equal(api.get().turnAtEnd,true);
+assert.equal(api.get().turnGap,3);
+assert.equal(api.get().stats.limited,false);
+assert.deepEqual(api.get().catalog.find(w=>w.id===1189).windows.map(x=>x.delay),[0]);
+assert.deepEqual(api.get().catalog.find(w=>w.id===1189).enter,[[-7328,-7328]]);
+assert.deepEqual(join.fixedOrder([1045,1189],goals[1]).enter,[[-20696,-20696]]);
+// Positive static calibration only. No assisted row goes into the JP bank.
+const fixture={x:1586,y:-2170,z:-4977,yaw:-20696,speed:319.6427001953125,floor:1514,
+               sample:3670,action:"decelerating",pushes:[],turn:null};
+const timed={target:goals[2],lastWalls:[1189],turnAtEnd:true,penultimate:[1042],turnGap:3,ticks:6,maxTurns:2};
+const calibration1041=join.simulate(fixture,4);
+assert.deepEqual(calibration1041.steps.map(s=>s.wall),[1041,0,0,1189]);
+assert.equal(calibration1041.end.speed,goals[1].speed);
+assert.equal(calibration1041.end.yaw,-14322);
+assert.ok(Math.hypot(calibration1041.end.x-goals[1].x,calibration1041.end.z-goals[1].z)<.5);
+const isolated=require("./wall-join.js")(model,{routes:[{id:"isolated",source:"calibration",rows:[fixture]}]},require("./wall-ground.js"));
+assert.ok(isolated.query({...timed,penultimate:[1041,1045],approach:true,target:goals[1]})
+  .hits.some(r=>r.sample===3670&&r.steps===4&&r.match===null));
+for(const d of [0,-2,1.5,6])assert.throws(()=>join.query({...timed,turnGap:d}));
+assert.throws(()=>join.query({...timed,lastWalls:[]}));
+assert.throws(()=>join.query({...timed,turnAtEnd:false}));
+for(const [opts,expected] of [[{},true],[{turnGap:2},false],[{penultimate:[1041]},false]]){
+  const result=join.query({...timed,...opts});
+  for(const list of [result.hits,result.measured])
+    assert.equal(list.some(r=>r.route==="stick-42-held"&&r.sample===3690),expected);
+}
+
 elements.goal.value="2";elements.goal.onchange();
 assert.ok(api.get().hits.some(r=>r.route==="stick-42-held"&&r.sample===3690&&r.match&&r.walls.join()==="1042,1189"));
 assert.equal(api.get().stats.drift,0);

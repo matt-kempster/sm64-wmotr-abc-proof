@@ -184,7 +184,7 @@ function makeJoin(model, forward, makeGround) {
         lastAllowed:(!opt.coast1509 || last1509(w.id))&&
           (!opt.lastWalls?.length||opt.lastWalls.includes(w.id))};
     });
-    for(let delay=0;delay<opt.ticks;delay++){
+    for(let delay=0;delay<opt.ticks&&(!opt.turnAtEnd||!delay);delay++){
       const speed=t.speed+Math.sign(t.speed)*delay;
       for(const a of all)if(a.enter.length && a.lastAllowed){
         const hit=overlap(contactBox(a,opt.pad),box);
@@ -277,6 +277,12 @@ function makeJoin(model, forward, makeGround) {
     // A required last turn must occur inside the compared suffix. A push
     // earlier in the same quarter or in freefall does not establish it.
     const last=new Set(q.lastWalls||[]);
+    const previous=new Set(q.penultimate||[]),delay=q.turnGap||0;
+    if([...previous].some(id=>!Number.isInteger(id)||!rows[id]))throw Error("Enter valid previous walls.");
+    if((previous.size||delay)&&(!q.turnAtEnd||!previous.size||!Number.isInteger(delay)||
+       delay<1||delay>=q.ticks||q.maxTurns<2))
+      throw Error("For two timed turns, enter both walls, check last update, and set a positive gap shorter than the search.");
+    if(q.turnAtEnd&&!last.size)throw Error("Specify a required final wall for a turn on the last update.");
     if([...last].some(id=>!Number.isInteger(id)||!rows[id]))throw Error("Enter valid PSS turning walls.");
     if(last.size&&(!ground||!q.maxTurns))throw Error("Choose a ground target and allow at least one turn.");
     const contacts=[];
@@ -327,7 +333,9 @@ function makeJoin(model, forward, makeGround) {
           }
           // The window can also contain other actions. Only count a
           // measured join if the required last ordinary turn is present.
-          if(latest<=0||i-latest>=q.ticks||!last.has(r.rows[latest].turn))continue;
+          if((q.turnAtEnd&&i!==latest)||latest<=0||i-latest>=q.ticks||!last.has(r.rows[latest].turn))continue;
+          if(previous.size&&(i<=delay||!previous.has(r.rows[i-delay].turn)||
+            r.rows.slice(i-delay+1,i).some(x=>x.turn)))continue;
         }
         if(!i)continue;
         const exact=meets(p,t,g);
@@ -394,10 +402,13 @@ function makeJoin(model, forward, makeGround) {
     for(let k=1;ground&&k<=q.ticks;k++){
       const next=[];
       for(const n of level){
-        parents(n,null,n.count,next);
+        // With a fixed gap, take exactly one previous turn at that depth.
+        if((!q.turnAtEnd||k>1)&&(!previous.size||k!==delay+1))parents(n,null,n.count,next);
+        if(previous.size&&k>1&&k<=delay)continue;
         if(n.count<q.maxTurns)
           for(const wall of active){
             if(n.count===0&&!wall.lastAllowed)continue;
+            if(previous.size&&k===delay+1&&!previous.has(wall.id))continue;
             if(!overlap(n.box,wall.box)){stats.heightOrPosition++;continue;}
             parents(n,wall,n.count+1,next);
             if(stats.limited)break;
@@ -421,7 +432,7 @@ function makeJoin(model, forward, makeGround) {
         eligible[sign]=q.coast1509?slots[sign].filter(({p})=>extra1509(p,k,t)<=q.extra+1e-6):slots[sign];
         stats.shortTravel+=slots[sign].length-eligible[sign].length;
       }
-      const compareNodes=last.size?next.filter(n=>n.count>0):next;
+      const compareNodes=last.size?next.filter(n=>n.count>=(previous.size?2:1)):next;
       compare: for(const n of compareNodes)for(const {r,p,i} of (n.count?eligible:slots)[Math.sign(n.s)]){
         if(++stats.checks>30000000 || hits.length>=5000){stats.limited=true;break compare;}
         if(!has(n.box,p))continue;
@@ -429,6 +440,10 @@ function makeJoin(model, forward, makeGround) {
         stats.boxMatches++;
         let deficit=32768;
         for(const a of n.dir)deficit=Math.min(deficit,difference(p.yaw,a));
+        if(!stats.smallestGap||deficit<stats.smallestGap.yaw){
+          stats.smallestGap={yaw:deficit,route:r.id,sample:p.sample,steps:k,from:p.yaw,
+            required:ranges(n.dir),walls:pathOf(n).filter(Boolean)};
+        }
         if(deficit){
           // A bounded change is a request, not an available controller move.
           if(!q.techniques||deficit>q.walk*2048+q.slide*512)continue;
@@ -464,7 +479,7 @@ function makeJoin(model, forward, makeGround) {
     }
     budget.sort((a,b)=>a.deficit-b.deficit||a.score-b.score);
     const observed=Array.from(envelope.values(),e=>({...e,yaw:ranges(e.yaw)}));
-    return {target:t,lastWalls:[...last],contacts,stats,layer,catalog,observed,budget,hits,measured,closest};
+    return {target:t,turnAtEnd:!!q.turnAtEnd,lastWalls:[...last],penultimate:[...previous],turnGap:delay,contacts,stats,layer,catalog,observed,budget,hits,measured,closest};
   }
   return {query,goals,slideGoal,at,transitions,reflect,allowance,defaultQuery,simulate,costRecord,edges,fixedOrder,last1509,in1509,extra1509,leading,canLead};
 }

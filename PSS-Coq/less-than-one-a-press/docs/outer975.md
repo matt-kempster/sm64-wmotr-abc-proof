@@ -45,7 +45,7 @@ Under these conditions the outer push cannot leave Mario supported and able to c
 
 There is a separate problem with the exact destination. [Rail 1177](rail-1177.md) now covers direct-14485. Ten uninterrupted ordinary ground quarters into that narrow westbound target would require a drop of at least 108.130615, above the 100-unit limit. Two remaining proposed 1189/1190 seam contacts fail the height check. The separate horizontal calculation supplies that list. This leaves other approaches open.
 
-**Next test.** Prefer the [1189 departure on floor 1507](../instrumentation/fast-reset/exit1041.md) at +315.642700 facing −14322. It has its own assisted finish. For the existing 1509 location, look for an action change or landing within the last ten quarters that allows a late turn.
+**[Follow-up](exit1507.md).** We tested the [1189 departure on floor 1507](../instrumentation/fast-reset/exit1041.md) at +315.642700 facing −14322. It has its own assisted finish. The [late landing tests](../instrumentation/fast-reset/late1509.md) also checked the final ten ground quarters of the 1509 approach.
 
 ## Repeat the checks
 

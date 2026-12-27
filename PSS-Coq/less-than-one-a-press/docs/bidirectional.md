@@ -1,5 +1,7 @@
 # Which controller histories reach a working finish?
 
+**[Timed turns into the 1189 exit](exit1507.md)** require the final turn on the selected update. Use **Inspect 1041 or 1045 to 1189** in `build/pss-tyler/bidirectional/exit1507/index.html`. It selects a three-update gap, recovers the ordinary angle requirements, and lets you compare the JP histories that got the right speed, position or heading separately.
+
 **[Outer rail search](outer975.md)** adds a required final turn and separates every recorded push from the wall that turned Mario. Use **Inspect 975 and 976** in `build/pss-tyler/bidirectional/outer975/index.html` for the airborne contact and B comparison. Selecting a different goal clears the final turn field.
 
 **[Follow-up on the 456-unit request](before3668.md)** checks steering before the rear reset. The calculator now has optional movement and final coast limits. The results below describe the original run with those switches off.
