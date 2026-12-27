@@ -16,7 +16,7 @@
 (* script's (rings 10, 6, 8, 12), for real slots only.                     *)
 (* THE TABLE for Hother_turn (57 scripts, 2026-12-26; four more nothing in  *)
 (* WMotR spawns are out of the lists, ObjLists.waves: Hmario_turn owes them). *)
-(* PROVED for 55 (NonTerTurn.other_turn; ScriptEntry.served_value):
+(* PROVED for all 57 (NonTerTurn.other_turn, pole_turn; ScriptEntry.served_value, NonTerTurn.rest_value):
      ring 6   1Up (gMarioState->numLives++: that byte is LinkWalk.xcs, left
               out of the walk's relation and of Hk), OrangeNumber,
               Hidden1UpInPoleSpawner, YellowCoin,
@@ -39,15 +39,14 @@
               no cell of H reads)
      ring 12  all (SparkleSpawn: SparkNat; it spawns only if the free list is
               not empty, so the running slot is never evicted)
-   LEFT, 2 (NonTerTurn.rest_value), by the store or call the walk refuses
-   (a check run over every body they reach, 2026-12-26, not a lemma: all
-   their other stores and calls pass, given a table entry):
-     Cannon   the call through sOpenedCannonActions; gMarioShotFromCannon
-     PoleGrabbing (ring 10)   cur_obj_push_mario_away writes Mario's state x,
-              z (weq, talk, held read them).  Harmless: it needs his object
+              Cannon (its native calls one of the seven entries of
+              sOpenedCannonActions, TabDef.TABS: CanNat; gMarioShotFromCannon
+              is in LinkWalk.al4)
+     ring 10  PoleGrabbing (cur_obj_push_mario_away writes Mario's state x, z,
+              which weq, talk and held read: PoleHold.  It needs his object
               within 70 of the pole, and the poles (WMotRLevel.
               wmotr_pole_xz_list) are over 600 from the buddy's box and over
-              3900 from the entry (-67, -16), so gate is false
+              3900 from the entry (-67, -16), so gate is false)
    ring 0  bhvMario OWN: Hmario_turn.   ring 4  the buddy: PROVED            *)
 (* (stars are live nowhere: ObjWorld.star_cut)                              *)
 (* Not used by a capstone yet.                                              *)

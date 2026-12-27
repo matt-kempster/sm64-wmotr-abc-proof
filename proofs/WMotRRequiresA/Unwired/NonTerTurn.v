@@ -5,8 +5,11 @@
 (*               slots it spawned and the evicted one) gives back all of H5: *)
 (*               HH, HoldMore.more, bplace, buddy_env, lists_ok              *)
 (*   other_turn  Hother_turn for every script ScriptEntry.served names       *)
-(*   rest        the 2 scripts left, computed; nonter_rest is nonter_hold with *)
-(*               them as the one hypothesis Hrest_turn                       *)
+(*   h5_push     the pole's push (Mario's state x, z) keeps H5 when his       *)
+(*               object is neither beside the buddy nor at the entry          *)
+(*   pole_turn   Hother_turn for the pole: keep_h5 from the pushed memory     *)
+(*   rest_value  no script is left; nonter_all is nonter_hold with Mario's    *)
+(*               turn (and the spine's two step rows) as its hypotheses       *)
 (* lists_ok uses obj_w AFTER the turn (the spine's step row gives it): the   *)
 (* walk says calm or a spawned script, obj_w says live.                      *)
 (* Not used by a capstone yet.                                               *)
@@ -17,10 +20,10 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require platform_displacement object_list_processor behavior_script area level_update mario camera save_file surface_load behavior_data object_helpers memory.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight FpuValue.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjLoop ObjCensus BhvVM RenderKeep ClearKeep FfWorld CollWalk.
+From SM64.Proofs.WMotRRequiresA Require PoleNative ObjWorld ObjRing ObjLoop ObjCensus BhvVM RenderKeep ClearKeep FfWorld CollWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace SavePin HoldMore SurfSame WallOff BuddyPlace BuddyEnv BuddyFit EnvStage EnvUnl ObjLists NonTerWalk
-  OtherKeep LidUpd ListRel SpawnWalk ScriptHold ScriptEntry.
+  OtherKeep LidUpd ListRel SpawnWalk ScriptHold ScriptEntry PoleNat PoleHold.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -37,7 +40,11 @@ Lemma left_or : forall sv l id, In id l -> In id sv \/ In id (left_of sv l).
 Proof.
   intros sv l id I. destruct (OL.mem_i id sv) eqn:E; [ left; apply OL.mem_i_in; exact E | right ]. apply filter_In. split; [ exact I | ]. cbv beta. rewrite E. reflexivity.
 Qed.
-Definition rest (L : nat) : list ident := left_of (ScriptEntry.served L) (NW.scripts L).
+(* the pole's update is PoleHold's *)
+Definition poles (L : nat) : list ident := if Nat.eqb L 10 then [ObjWorld.POLES] else [].
+Definition rest (L : nat) : list ident := left_of (ScriptEntry.served L ++ poles L) (NW.scripts L).
+Lemma rest_or : forall L id, In id (NW.scripts L) -> In id (ScriptEntry.served L ++ poles L) \/ In id (rest L).
+Proof. intros L id. unfold rest. exact (left_or (ScriptEntry.served L ++ poles L) (NW.scripts L) id). Qed.
 Lemma srv_in : forall (f g : ident -> bool) (n : bool) l id, In id (filter (fun x => f x && (negb n || negb (g x))) l) -> f id = true /\ (g id = true -> n = false).
 Proof.
   intros f g n l id I. apply filter_In in I as (_ & I). apply andb_prop in I as (A & B). split; [ exact A | ]. intros E. rewrite E in B. destruct n; [ discriminate B | reflexivity ].
@@ -62,9 +69,9 @@ Proof.
   intros L id I. destruct (served_in L id I) as (A & B). destruct (chk_two ScriptHold.scr_tab ScriptHold.scr_oth BhvVM.vm_tab id A) as (A1 & A2). exact (conj A1 (conj A2 B)).
 Qed.
 
-(* 2 scripts: 55 of the 57 are done *)
-Lemma rest_value : rest 10 = [behavior_data._bhvPoleGrabbing]
-  /\ rest 6 = [behavior_data._bhvCannon]
+(* all 57 are done *)
+Lemma rest_value : rest 10 = []
+  /\ rest 6 = []
   /\ rest 8 = []
   /\ rest 12 = [].
 Proof. vm_compute. repeat split; reflexivity. Qed.
@@ -247,18 +254,168 @@ Proof.
   unfold OL.nt_rings. cbn [In]. lia.
 Qed.
 
-(* ---- 3. the walk, with the scripts left ---- *)
+(* ---- 3. the pole ---- *)
+(* a view with other state x, z, his object at neither place *)
+Lemma mk_same : forall v x z, near (v_ox v) (v_oz v) = false -> feq (v_ox v) (-67) && feq (v_oz v) (-16) = false ->
+  let w := HoldSame.mk v (v_time v) x z in
+  holdv w = holdv v /\ held w = false /\ held v = false /\ talk w = false /\ entry w = false /\ entry v = false /\ HF.weq w = true /\ HF.gent w = HF.gent v /\ HF.nod0 w = HF.nod0 v.
+Proof.
+  intros v x z N E w. assert (H1 : held w = false) by (unfold held, w; cbn [HoldSame.mk v_ox v_oz]; rewrite N, !andb_false_r; reflexivity).
+  assert (H2 : held v = false) by (unfold held; rewrite N, !andb_false_r; reflexivity).
+  assert (T1 : talk w = false) by (unfold talk, w; cbn [HoldSame.mk v_ox v_oz]; rewrite N, !andb_false_r; reflexivity).
+  assert (T2 : talk v = false) by (unfold talk; rewrite N, !andb_false_r; reflexivity).
+  assert (E2 : entry v = false) by (unfold entry; rewrite <- andb_assoc, E, andb_false_r; reflexivity).
+  assert (E1 : entry w = false) by exact E2.
+  assert (LO : forall l, lid_ok w l = lid_ok v l) by (intros l; unfold lid_ok, d2; rewrite H1, H2; reflexivity).
+  split; [ | split; [ exact H1 | split; [ exact H2 | split; [ exact T1 | split; [ exact E1 | split; [ exact E2 | split; [ | split ] ] ] ] ] ] ].
+  - unfold holdv. rewrite T1, T2. change (v_lids w) with (v_lids v).
+    assert (Q : forallb (lid_ok w) (v_lids v) = forallb (lid_ok v) (v_lids v)) by (induction (v_lids v) as [| a r IH]; [ reflexivity | cbn [forallb]; rewrite LO, IH; reflexivity ]).
+    rewrite Q. reflexivity.
+  - unfold HF.weq, HF.gate. rewrite E1. change (near (v_ox w) (v_oz w)) with (near (v_ox v) (v_oz v)). rewrite N. reflexivity.
+  - unfold HF.gent. rewrite H1, H2. reflexivity.
+  - reflexivity.
+Qed.
+Lemma h5_push : forall i m g v, i = HF.Sn0 \/ i = HF.Sn1 -> An m -> H5 i m -> PoleNative.push2 bm m g -> rd_view G m = Some v ->
+  near (v_ox v) (v_oz v) = false -> feq (v_ox v) (-67) && feq (v_oz v) (-16) = false -> H5 i g.
+Proof.
+  intros i m g v Hi HA H P V Nn Ne. pose proof (NW.an_ow lp bm bc oc0 SafeB m HA) as O. pose proof (NW.an_ph lp bm bc oc0 SafeB m HA) as Ph.
+  pose proof (PoleHold.ldo bm m g P) as L.
+  assert (Nid : forall id b, Genv.find_symbol G id = Some b -> Pos.eqb id level_update._gMarioStates = false -> b <> bm) by exact (PoleHold.nbm lp bm Hbm_sym).
+  assert (Nl : forall ids, forallb (fun id => negb (Pos.eqb id level_update._gMarioStates)) ids = true -> forall id b, In id ids -> Genv.find_symbol G id = Some b -> b <> bm).
+  { intros ids Q id b I Sb. apply (Nid id b Sb). apply negb_true_iff. exact (proj1 (forallb_forall _ _) Q id I). }
+  pose proof (Nid _ _ Hp eq_refl) as Np.
+  assert (S : HoldSame.SV lp pool m g).
+  { constructor.
+    - intros id b I Sb ch z. apply L. exact (Nl HoldSame.vids ltac:(vm_compute; reflexivity) id b I Sb).
+    - intros ch z Hz. unfold gl, HoldSame.MS. rewrite Hbm_sym, !CM.load_eq. destruct P as (x & y & m1 & S1 & S2).
+      assert (B : z + size_chunk ch <= 60) by (destruct Hz as [-> | ->]; destruct ch; vm_compute; discriminate).
+      rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; cbn [size_chunk]; lia). apply (Mem.load_store_other _ _ _ _ _ _ S1). right; left; cbn [size_chunk]; lia.
+    - intros ch k d _. exact (L ch pool _ Np).
+    - unfold rd_cut, gl. destruct (Genv.find_symbol G CA._gCamera) as [bg|] eqn:Sg; [ | reflexivity ]. rewrite !CM.load_eq, (L Mint32 bg 0 (Nid _ _ Sg eq_refl)).
+      destruct (Mem.load Mint32 m bg 0) as [[| | | | | cb co]|] eqn:Lb; try reflexivity. rewrite !CM.load_eq, L; [ reflexivity | ].
+      intros ->. pose proof (HoldSame.cam_dyn lp bm m Ph bg bm co Sg Lb) as Q. pose proof (Genv.genv_symb_range _ _ Hbm_sym) as R. unfold Plt, Ple in *. lia. }
+  assert (F : SF m g).
+  { pose proof O as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs1 & fs & _ & _ & _ & _ & _ & _ & _ & W).
+    destruct (OW.ow_spool _ _ _ _ _ _ _ _ _ _ _ _ W) as (PB & no & so & Npb & _ & (bnp & Snp & L2) & _).
+    apply (SurfSame.lk_sf lp PB no bnp Snp bm m O L2 g). split; [ rewrite (proj2 (PoleHold.frB bm m g P)); apply Ple_refl | split ].
+    - intros id b ch z I Sb. apply L. exact (Nl SurfObj.ldr ltac:(vm_compute; reflexivity) id b I Sb).
+    - intros ch z _. apply L. intros ->. pose proof (Genv.genv_symb_range _ _ Hbm_sym) as R. unfold Plt, Ple in *. lia. }
+  assert (K1 : forall id b ch z, In id NW.kidn -> Genv.find_symbol G id = Some b -> Mem.load ch g b z = Mem.load ch m b z).
+  { intros id b ch z I Sb. apply L. exact (Nl NW.kidn ltac:(vm_compute; reflexivity) id b I Sb). }
+  assert (K2 : forall ch k d, 4 <= d -> d + size_chunk ch <= 608 -> Mem.load ch g pool (k * OW.OSZ + d) = Mem.load ch m pool (k * OW.OSZ + d)) by (intros ch k d _ _; exact (L ch pool _ Np)).
+  assert (Eg : gplat G g = gplat G m).
+  { unfold gplat, gl. destruct (Genv.find_symbol G platform_displacement._gMarioPlatform) as [bg|] eqn:Sg; [ | reflexivity ]. rewrite !CM.load_eq. exact (L Mint32 bg 0 (Nid _ _ Sg eq_refl)). }
+  destruct (HoldSame.view_t lp pool la Hp Hl m v V) as (T0 & _ & _).
+  assert (Wv : exists x z, rd_view G g = Some (HoldSame.mk v (v_time v) x z)).
+  { pose proof P as (x & z & m1 & S1 & S2). exists x, z. apply (HoldSame.sv_view lp bm SafeB pool la Hp Hl m g v (v_time v) x z O S V).
+    - rewrite (NW.k_gl lp m g K1) by (unfold NW.kidn; cbn; tauto). exact T0.
+    - unfold gl, HoldSame.MS, M_PX. rewrite Hbm_sym, CM.load_eq, (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; cbn [size_chunk]; lia). rewrite (Mem.load_store_same _ _ _ _ _ _ S1). reflexivity.
+    - unfold gl, HoldSame.MS, M_PZ. rewrite Hbm_sym, CM.load_eq, (Mem.load_store_same _ _ _ _ _ _ S2). reflexivity. }
+  destruct Wv as (x & z & Vg). destruct (mk_same v x z Nn Ne) as (Q1 & Q2 & Q3 & Q4 & Q5 & Q6 & Q7 & Q8 & Q9). set (w := HoldSame.mk v (v_time v) x z) in *.
+  destruct H as (A & B & C & D & E). destruct A as (Hc & Hs). pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
+  assert (Cg : HF.core lp g).
+  { refine (HoldSame.hs_core lp pool la Hp Hl m g v w S F Hc V Vg _ eq_refl (fun U _ => conj U Q3)). rewrite Q1. exact Hv. }
+  assert (S1g : HF.S1 lp pool la m -> HF.S1 lp pool la g) by exact (HoldSame.hs_S1 lp pool la Hl m g v w S F V Vg eq_refl).
+  split; [ split; [ exact Cg | ] | split; [ | split; [ | split ] ] ].
+  - destruct Hi as [-> | ->]; destruct Hs as ((v1 & V1 & Q) & S1); rewrite V in V1; injection V1 as <-; (split; [ exists w; split; [ exact Vg | ] | exact (S1g S1) ]).
+    + rewrite Q7, Q8, Q9. apply andb_prop in Q as (Q & R2). apply andb_prop in Q as (_ & R1). rewrite R1, R2. reflexivity.
+    + rewrite Q7, Q9. apply andb_prop in Q as (_ & R2). rewrite R2. reflexivity.
+  - refine (NW.k_more_v lp bm SafeB pool la Hp Hl m g O S F K1 K2 _ _ B).
+    + intros v1 V1. rewrite V in V1. injection V1 as <-. exists w. split; [ exact Vg | split; [ reflexivity | split; [ reflexivity | split; [ reflexivity | ] ] ] ].
+      intros X. rewrite Q4, Q5 in X. discriminate X.
+    + intros b Sb. rewrite Hbm_sym in Sb. injection Sb as <-. destruct P as (x0 & z0 & m1 & S1 & S2). unfold HM.M_PY.
+      rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; cbn [size_chunk]; lia). apply (Mem.load_store_other _ _ _ _ _ _ S1). right; right; cbn [size_chunk]; lia.
+  - exact (NW.k_place lp bm pool la Hp Hl m g O S K2 C).
+  - exact (NW.k_env lp m g F K1 D (proj2 (proj2 Cg))).
+  - exact (NW.k_lists lp bm SafeB pool la Hp Hl m g S K1 K2 E).
+Qed.
+(* the view's object x, z, as loads *)
+Lemma view_obj : forall m v gmo km, rd_view G m = Some v -> Genv.find_symbol G OLP._gMarioObject = Some gmo -> Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool km) -> 0 <= km < OW.NSLOT ->
+  Mem.load Mfloat32 m pool (km * OW.OSZ + 160) = Some (Vsingle (v_ox v)) /\ Mem.load Mfloat32 m pool (km * OW.OSZ + 168) = Some (Vsingle (v_oz v)).
+Proof.
+  intros m v gmo km V Smo Lm Hk. unfold rd_view in V. rewrite Hp, Hl in V.
+  destruct (rd_unl G m); [ | discriminate V ]. destruct (zu (gl G m Mint32 level_update._gMarioStates M_ACT)); [ | discriminate V ].
+  destruct (zu (gl G m Mint16unsigned level_update._gMarioStates M_ST)); [ | discriminate V ].
+  destruct (fs (gl G m Mfloat32 level_update._gMarioStates M_PX)); [ | discriminate V ].
+  destruct (fs (gl G m Mfloat32 level_update._gMarioStates M_PZ)); [ | discriminate V ].
+  unfold gl at 1 in V. rewrite Smo, CM.load_eq, Lm in V. unfold OW.slot_v in V. cbv beta iota in V.
+  rewrite Ptrofs.unsigned_repr in V by (rewrite ObjLoop.maxu; unfold OW.NSLOT, OW.OSZ in *; lia). rewrite !CM.load_eq in V.
+  change O_POSX with 160 in V. change O_POSZ with 168 in V.
+  destruct (Mem.load Mfloat32 m pool (km * OW.OSZ + 160)) as [[| | | | f1 |]|]; try discriminate V. destruct (Mem.load Mfloat32 m pool (km * OW.OSZ + 168)) as [[| | | | f2 |]|]; try discriminate V.
+  cbn [fs] in V. repeat match type of V with match ?A with _ => _ end = Some _ => destruct A; try discriminate V end.
+  injection V as <-. split; reflexivity.
+Qed.
+Theorem pole_turn : forall k m m', FS HF.Sn0 m -> An m' -> NW.at_turn lp pool la m 10 k OW.POLES -> NW.cou lp m m' -> H5 HF.Sn0 m'.
+Proof.
+  intros k m m' (HA & H) HA' ((rs & R & Ik) & Rn & _ & Cu) (t & vr & Ev).
+  pose proof (NW.an_ow lp bm bc oc0 SafeB m HA) as O. pose proof (NW.an_ph lp bm bc oc0 SafeB m HA) as Ph.
+  pose proof Ph as (_ & _ & _ & (Hgn & _) & _).
+  pose proof O as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs1 & fs & E1 & E2 & Sf & Sgl & Smo & _ & _ & W). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
+  pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W) as R1. rewrite R in R1. injection R1 as <-.
+  destruct (OW.ow_spool _ _ _ _ _ _ _ _ _ _ _ _ W) as (PB & no & so & Np & (bsp & Ssp & L1) & (bnp & Snp & L2) & _).
+  destruct (BuddyFit.pool_val lp bm bc oc0 SafeB m PB no HA (ex_intro _ bnp (conj Snp L2))) as (_ & Pv).
+  unfold gl in Cu. destruct (Genv.find_symbol G behavior_script._gCurrentObject) as [bco|] eqn:Sco; [ | discriminate Cu ]. rewrite CM.load_eq in Cu.
+  assert (Sy : forall q g v, Linking.linkorder q lp -> (prog_defmap q) ! g = Some v -> exists b, Genv.find_symbol G g = Some b)
+    by (intros q g v L D; exact (SymbolicLinking.linkorder_resolves_symbol lp q g v L D)).
+  destruct (Sy behavior_script.prog behavior_script._gCurBhvCommand _ (linked12_LO_behavior_script lp H12) ltac:(vm_compute; reflexivity)) as (bcc & Hcc).
+  destruct (Sy area.prog area._gObjParentGraphNode _ (linked12_LO_area lp H12) ltac:(vm_compute; reflexivity)) as (bpg & Hb).
+  assert (Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB).
+  { intros id0 b Sb ->. pose proof (Genv.genv_symb_range _ _ Sb) as Q. exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q Np)). }
+  pose proof (ObjRing.nth_in_concat _ _ _ Ik) as Ic. pose proof (ObjLoop.ring_k _ _ _ _ 10%nat _ R ltac:(unfold OW.NLIST; lia) Ik) as Hk.
+  destruct (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ W) as (Nd & _). pose proof (NoDup_app_remove_r _ _ Nd) as Nr.
+  destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (km & I1 & Lm & _). pose proof (ObjLoop.ring_k _ _ _ _ 0%nat _ R ltac:(unfold OW.NLIST; lia) I1) as Hkm.
+  assert (Nk : km <> k) by (intros ->; exact (CollWalk.nodup_disj rs 0 10 k Nr ltac:(lia) I1 Ik)).
+  destruct (OW.ow_bhv _ _ _ _ _ _ _ _ _ _ _ _ W) as (Bh & B3).
+  assert (Vv : exists v, rd_view G m = Some v) by (destruct H as ((_ & (v & V & _) & _) & _); exists v; exact V). destruct Vv as (v & V).
+  destruct (view_obj m v gmo km V Smo Lm Hkm) as (Lx & Lz).
+  destruct (proj1 (proj2 (OW.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ W k Ic)) Rn) as (px & pz & pb & pt & pp & Ip & Lpx & _ & Lpz & _).
+  assert (Bw : SlotUpd.BW lp pool bco k m).
+  { constructor; [ exact (OW.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W) | exact (OW.ow_cmdtab _ _ _ _ _ _ _ _ _ _ _ _ W) | exact Cu | exact (Bh k Ic) | exact B3 ]. }
+  assert (Gx0 : SpawnWalk.GFP lp m) by exact (proj2 (proj2 (BE.be_pin _ _ (proj1 (proj2 (proj2 (proj2 H))))))).
+  assert (Wk : forall id bp z hd, In id FloorList.part_ids -> Genv.find_symbol G id = Some bp -> Mem.load Mint32 m bp z = Some hd -> exists l, OW.swalk PB no m OW.SFUEL hd = Some l).
+  { intros id bp z hd Ip0 Sp Lh. destruct (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ W) as (P9 & no9 & so9 & _ & _ & (b9 & Sb9 & Lb9) & _ & Q9).
+    rewrite Snp in Sb9. injection Sb9 as <-. rewrite L2 in Lb9. injection Lb9 as <- <-. destruct (Q9 id bp z hd Ip0 Sp Lh) as (l & Hw & _). exists l. exact Hw. }
+  pose proof (OW.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic) as Vm.
+  pose proof (PoleHold.pole_run lp H12 pool la fl gol bco bcc bm PB no so Hp Hl Sf bpg Hb Sgl Sco Hcc Hbm_sym Gl k 0 rs Hk SV0 SS0 gmo m km (v_ox v) (v_oz v) Smo R Hgn Pv Rn Vm Bw Gx0 Wk
+    I1 Nk Hkm Lm Lx Lz px pz pb pt Ip Lpx Lpz t m' vr Ev) as (g & Dg & Cg).
+  (* from g on the push is over *)
+  assert (HG : An g /\ H5 HF.Sn0 g /\ OW.rings g pool la = Some rs /\ OW.runs G pool g k OW.POLES = true /\ Mem.load Mint32 g bnp 0 = Some (Vptr PB no) /\ Mem.load Mint32 g bsp 0 = Some (Vptr PB so)).
+  { destruct Dg as [-> | (P & By)]; [ exact (conj HA (conj H (conj R (conj Rn (conj L2 L1))))) | ]. unfold PoleNat.by_him in By. apply orb_false_iff in By as (By1 & By2).
+    pose proof (PoleHold.ldo bm m g P) as Lo. pose proof (PoleHold.nbm lp bm Hbm_sym) as Nb.
+    split; [ exact (@PoleNative.push2_keep lp ClearKeep.pf_off H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 m g P HA) | split; [ exact (h5_push HF.Sn0 m g v (or_introl eq_refl) HA H P V By1 By2) | split; [ | split; [ | split ] ] ] ].
+    - exact (PoleHold.ring_p lp pool la bm Hp Hl Hbm_sym m g P rs R).
+    - rewrite <- Rn. unfold OW.runs, OW.ld32. rewrite !CM.load_eq, Lo by exact (Nb _ _ Hp eq_refl). reflexivity.
+    - rewrite Lo by exact (Nb _ _ Snp eq_refl). exact L2.
+    - rewrite Lo by exact (Nb _ _ Ssp eq_refl). exact L1. }
+  clear Ev Dg Bw Gx0 Wk Vm Bh B3 W O Ph Lm Lx Lz Lpx Lpz H HA R Rn Cu Hgn V Pv L2 L1 Nd Nr. destruct HG as (HA & H & R & Rn & L2 & L1).
+  pose proof (NW.an_ow lp bm bc oc0 SafeB g HA) as O. pose proof (NW.an_ph lp bm bc oc0 SafeB g HA) as Ph. pose proof (BuddyFit.phi_lvl lp bm g Ph) as Lv.
+  pose proof O as (p1 & l1 & fl1 & gol1 & gmo1 & sdp1 & gdi1 & rs1 & fs1 & E1 & E2 & _ & _ & E5 & _ & _ & W). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-. rewrite Smo in E5. injection E5 as <-.
+  pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W) as R1. rewrite R in R1. injection R1 as <-.
+  destruct (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ W) as (Nd & _). pose proof (NoDup_app_remove_r _ _ Nd) as Nr.
+  destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (kn & I2 & Ln & _).
+  assert (Vc : forall j, In j (nth 9 rs []) \/ In j (nth 4 rs []) -> exists b o, Mem.load Mint32 g pool (j * OW.OSZ + OW.O_CMD) = Some (Vptr b o)).
+  { intros j Hj. destruct (OW.ow_script _ _ _ _ _ _ _ _ _ _ _ _ W j) as (id & b & o & _ & _ & L); [ destruct Hj as [Hj | Hj]; exact (ObjRing.nth_in_concat _ _ _ Hj) | ]. exists b, o. exact L. }
+  assert (Vk : LidView.cam_ok lp PB no so g) by exact (LidView.cam_ok_w lp PB no so g bnp bsp (FfWorld.lvl_w_cam _ _ Lv) Snp Ssp L2 L1).
+  destruct (ScriptHold.hold_end lp pool la gmo PB no so Hp Hl Smo Gl OW.POLES (proj2 PoleHold.chk_pole) k rs g R Rn bnp bm Snp L2 O Vc
+    (ex_intro _ kn (conj I2 (conj (fun E => CollWalk.nodup_disj rs 0 10 k Nr ltac:(lia) (eq_ind kn (fun j => In j (nth 0 rs [])) I2 k E) Ik) Ln))) Vk m' Cg (proj1 (proj1 (proj1 H)))) as (H' & K & LK & _ & Vw & S & X & Gx).
+  refine (keep_h5 g m' k fl1 gol1 gmo sdp1 gdi1 PB no so rs fs1 10%nat W Smo Gl Ik _ ltac:(lia) K S (SurfSame.lk_sf lp PB no bnp Snp bm g O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') HF.Sn0 (or_introl eq_refl) H' H).
+  unfold OL.nt_rings. cbn [In]. lia.
+Qed.
+
+(* ---- 4. the walk ---- *)
 Hypothesis Hsp_sa : ObjLoop.step_row G An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_starting_at.
 Hypothesis Hsp_ts : ObjLoop.step_row G An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_during_time_stop.
 Hypothesis Hmario_turn : forall k m m', FS HF.Sn0 m -> NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' -> H5 HF.Sn1 m'.
-Hypothesis Hrest_turn : forall i L k id m m', (i = HF.Sn0 /\ L = 10%nat) \/ (i = HF.Sn1 /\ (L = 6 \/ L = 8 \/ L = 12)%nat) -> In id (rest L) ->
-  FS i m -> An m' -> NW.at_turn lp pool la m L k id -> NW.cou lp m m' -> H5 i m'.
-Theorem nonter_rest : OP.call_rel G (FS HF.Sn0) (FS HF.Sn1) OLP._update_non_terrain_objects.
+Theorem nonter_all : OP.call_rel G (FS HF.Sn0) (FS HF.Sn1) OLP._update_non_terrain_objects.
 Proof.
   refine (NW.nonter_hold lp H12 SV0 SS0 bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 pool la Hp Hl Hsp_sa Hsp_ts Hmario_turn _).
-  intros i L k id m m' HL H HA' T X. pose proof T as (_ & _ & Is & _). destruct (left_or (ScriptEntry.served L) (NW.scripts L) id Is) as [Sv | Rs].
-  - destruct HL as [(-> & ->) | (-> & HL)]; [ destruct ScriptEntry.served_value as (V & _); rewrite V in Sv; destruct Sv | ].
-    exact (other_turn HF.Sn1 L k id m m' (or_intror eq_refl) HL Sv H HA' T X).
-  - exact (Hrest_turn i L k id m m' HL Rs H HA' T X).
+  intros i L k id m m' HL H HA' T X. pose proof T as (_ & _ & Is & _). destruct (rest_or L id Is) as [Sv | Rs].
+  - apply in_app_or in Sv as [Sv | Sv].
+    + destruct HL as [(-> & ->) | (-> & HL)]; [ destruct ScriptEntry.served_value as (V & _); rewrite V in Sv; destruct Sv | ].
+      exact (other_turn HF.Sn1 L k id m m' (or_intror eq_refl) HL Sv H HA' T X).
+    + destruct HL as [(-> & ->) | (-> & HL)]; [ | destruct HL as [-> | [-> | ->]]; destruct Sv ].
+      destruct Sv as [<- | []]. exact (pole_turn k m m' H HA' T X).
+  - exfalso. destruct rest_value as (R10 & R6 & R8 & R12).
+    destruct HL as [(_ & ->) | (_ & [-> | [-> | ->]])]; [ rewrite R10 in Rs | rewrite R6 in Rs | rewrite R8 in Rs | rewrite R12 in Rs ]; destruct Rs.
 Qed.
 End TURN.
