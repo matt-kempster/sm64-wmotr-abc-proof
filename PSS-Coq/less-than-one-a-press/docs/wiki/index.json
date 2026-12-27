@@ -286,6 +286,12 @@
       "f1584",
       "restricted",
       "Within 14 ordinary airborne slide updates the tested arch starts need at least 135 extra units east to join the road-side launch area at speed 90 or more, allowing 20 extra units downhill."
+    ],
+    [
+      "entry",
+      "right1541",
+      "reachable",
+      "A rightward walk on 1230 followed by C-up sends Mario to the post on 1541. The charge works with both A histories."
     ]
   ],
   "notes": [
@@ -603,6 +609,21 @@
       "f1509",
       "Jules",
       "The horizontal miss fell from 0.095 to 0.060. The real difference is the action. Try the same 160 stick and button sequences. On the older pass every one leaves Mario sliding on the ground for the next update. Here he stays in airborne butt slide 161 units above the road at +113.368 before the test. Every choice keeps him airborne for another update."
+    ],
+    [
+      "arch1220",
+      "Scout",
+      "Tried the other post. It won the speed contest by all of 0.072 and promptly threw Mario off the east side. I’m going back to the left post for the next landing test. At least that one lets us pick what to bounce off."
+    ],
+    [
+      "right1541",
+      "Pip",
+      "On the faster walk, save after poll 2102. Tap B with (10, 64). See that +272? Advance once. Now rewind and use B with (7, 127). Advance once more and check X. On the first run Mario is stuck at 2251. On the second he’s already past 2481."
+    ],
+    [
+      "f1584",
+      "Jules",
+      "The right post met the position requirement exactly. It missed the nearest straight heading by 16,382 yaw units. That comparison alone leaves a curved approach open. The flight calculation now covers changing the stick on every update for the fast launches. A useful objection would be a collision during the first update."
     ]
   ],
   "proofs": [
@@ -910,13 +931,14 @@
       [
         "entry",
         "arch1220",
+        "right1541",
         "archroad",
         "archrails",
         "archplatform",
         "box",
         "star"
       ],
-      "Choose one of three flights from the same charge. The road, rails and high platform are alternatives. None has delivered the star."
+      "Choose a post. The left one leads to the road, rails or high platform. The right one holds slightly more speed but sends Mario east. No flight has delivered the star."
     ]
   ],
   "related": {

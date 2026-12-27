@@ -728,5 +728,20 @@
       "proofs/Arch544.v",
       "instrumentation/fast-reset/arch544.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why turning west can still miss the road",
+    "claim": "Try adding 100 to X while subtracting 100 from Z. The difference X − Z grows by 200. It can keep growing even after Mario turns west, as long as he goes downhill faster. On the part of the course we checked, every point has X at most 2378 and X − Z at most 8095. At first Mario travels at least 70 too far east. By update 19 his X − Z is already at least 115 beyond the limit.",
+    "scope": "Start at X 2298 or farther east, Z −1618 or farther downhill, speed +255 to +274 and facing +24000 to +25100. From the end of update one through update 30 the projected flight stays beyond at least one of those limits by the stated margin. This includes the quarter steps in between and allows a new stick direction on every update. The mesh check covers static surfaces above Y −8191 through Y −1400 in both versions.",
+    "open": "Any correction from pushes, rounding or collision reach must fit inside both margins for this exclusion to apply. The first update before its endpoint, a new action and a slower release need separate checks.",
+    "spots": [
+      "right1541",
+      "f1584"
+    ],
+    "refs": [
+      "proofs/RightArch.v",
+      "instrumentation/fast-reset/right-release.md"
+    ]
   }
 ]

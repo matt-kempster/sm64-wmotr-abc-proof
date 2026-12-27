@@ -1619,5 +1619,26 @@
     "refs": [
       "../instrumentation/fast-reset/carry544.md"
     ]
+  },
+  {
+    "id": "rightpost",
+    "group": "charge",
+    "evidence": "replay",
+    "a": "b",
+    "fast": true,
+    "precise": false,
+    "name": "Charge on the right arch post",
+    "setup": "Floor 1541 · Start braking on 514",
+    "yaw": "Hold +24578 toward the post",
+    "pace": "+272.872 held, +273.701 airborne",
+    "how": "Use the rightward walking turn on 502–513 in the replay notes. Hold C-up at center from 514 through 2102. The corner starts catching Mario on 534. Tap B with (7, 127) on 2103.",
+    "turn": "The side pushes west and the front pushes uphill, repeatedly putting Mario back on 1541. His facing stays east and downhill throughout the charge. B gives him airborne steering.",
+    "speed": "With inherited A or A up, the faster hold ends at +272.872. Letting braking continue gives +272.998 in freefall. B at (10, 64) leaves +272.731 on the ground but at most +100.704 on the next tested inputs.",
+    "limit": "The air launch at +273.701 heads out of the course. The old straight line to the bypass requires almost a quarter turn before departure. The proof covers ordinary flight after the fast release.",
+    "refs": [
+      "../instrumentation/fast-reset/right-inside.md",
+      "../instrumentation/fast-reset/right-release.md",
+      "../instrumentation/fast-reset/right-shape.md"
+    ]
   }
 ]

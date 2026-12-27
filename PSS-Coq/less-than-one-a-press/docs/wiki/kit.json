@@ -782,5 +782,39 @@
         "Neither the faster pass nor the closer one produced the two wall pushes at nim’s spot."
       ]
     ]
+  },
+  {
+    "id": "right1541",
+    "title": "The right post at the upper arch",
+    "author": "Kit",
+    "group": "charge",
+    "verdict": "reachable",
+    "intro": "For more than 1,500 updates Mario kept gaining speed in the same corner of the arch. When the two walls finally let go, he was at the very point picked out for the run to Rory Coughlan’s rail. He faced almost a quarter turn away from it.",
+    "need": "Follow Kieran’s opening through 461. Use (−23, 127) for 18 polls. Tap B on 480 with (0, 127) and keep that stick through 501. The twelve walking inputs in the replay notes turn Mario toward the right post. Hold C-up at center from 514 through 2102, then tap B with (7, 127).",
+    "found": "On 534 the right side and front of the post began pushing Mario back onto floor 1541. By 2102 he had +272.872 at X 2251, Z −1644. He took off at +273.701 on the next update. The same controller sequence worked with A held before entry and with A up throughout.",
+    "gap": "The road runs west of the right post. Mario launched east. On the longer charge he could turn back west while still above +250, by which time he was roughly 1,500 units east of the road edge at the post. The direct return still needs something to change that first part of the flight.",
+    "talk": "The speed display barely distinguished two B taps. One sent Mario out over the drop at +273.701. The other left him on the post at +272.731. One poll later the second run had lost more than 170 speed.",
+    "refs": [
+      "instrumentation/fast-reset/right-inside.md",
+      "instrumentation/fast-reset/right-release.md",
+      "instrumentation/fast-reset/right-shape.md",
+      "proofs/RightArch.v"
+    ],
+    "moves": [
+      "rightpost",
+      "brakeb"
+    ],
+    "links": [
+      [
+        "f1584",
+        "restricted",
+        "The fast launch heads beyond the road. Even continuous steering leaves a gap under the ordinary flight assumptions for the first 30 updates after takeoff."
+      ],
+      [
+        "flight",
+        "open",
+        "An earlier movement change or a different collision would have to get Mario west sooner."
+      ]
+    ]
   }
 ]
