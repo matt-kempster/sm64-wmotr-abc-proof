@@ -23,6 +23,7 @@ From PSS.Proofs Require Import AirLip.
 From PSS.Proofs Require Import Wall758 Even758.
 From PSS.Proofs Require Import PinReturn.
 From PSS.Proofs Require Import Arch544.
+From PSS.Proofs Require Import RightArch.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -186,6 +187,7 @@ Qed.
 End T11Cost.
 
 Theorem pss_speed_boundary :
+  RightArch.boundary /\
   Arch544.boundary /\
   PinReturn.boundary /\
   Wall758.boundary /\ Even758.boundary /\
@@ -240,6 +242,7 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
+  split; [exact right_arch_checked|].
   split; [exact arch544_checked|].
   split; [exact pin_return_checked|].
   split; [exact wall758_checked|].

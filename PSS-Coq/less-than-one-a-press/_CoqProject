@@ -93,4 +93,5 @@ proofs/Wall758.v
 proofs/Even758.v
 proofs/PinReturn.v
 proofs/Arch544.v
+proofs/RightArch.v
 proofs/MainTheorem.v
