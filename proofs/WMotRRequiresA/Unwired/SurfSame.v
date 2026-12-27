@@ -75,10 +75,16 @@ Proof.
   - intros id b z hd I S L. left. rewrite <- L. symmetry. exact (Kg id b _ z (ldr_part id I) S).
 Qed.
 (* no list and no surface changes: SurfRel's two facts *)
+Lemma lay_o : exists so1, OW.pool_lay no so1.
+Proof.
+  destruct O as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs & fs & _ & _ & _ & _ & _ & _ & _ & C).
+  destruct (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P1 & no1 & so1 & _ & _ & (b1 & S1 & L1) & LY1 & _).
+  change (Genv.find_symbol G SL._sSurfaceNodePool = Some b1) in S1. rewrite Snp in S1. injection S1 as <-. rewrite Lnp in L1. injection L1 as <- <-. exists so1. exact LY1.
+Qed.
 Lemma lk_nl : forall m, LK m0 m -> forall hd ns ss, nl P no m hd ns ss -> nl P no m0 hd ns ss.
 Proof.
-  intros m (_ & _ & KP) hd ns ss K. apply (nl_ext P no m m0 hd ns ss K). intros y Iy.
-  destruct (proj1 (in_np_iff no (lay0 no so LY) y) (nl_np P no m hd ns ss K y Iy)) as (k & Hk & ->). split; symmetry; apply KP; lia.
+  intros m (_ & _ & KP) hd ns ss K. destruct lay_o as (so1 & LY1). apply (nl_ext P no m m0 hd ns ss K). intros y Iy.
+  destruct (proj1 (in_np_iff no (lay0 no so1 LY1) y) (nl_np P no m hd ns ss K y Iy)) as (k & Hk & ->). split; symmetry; apply KP; lia.
 Qed.
 Lemma lk_rel : forall m, LK m0 m -> SurfRel.SEP G m0 -> SurfRel.SEP G m /\ SurfRel.WR G m0 m.
 Proof.
