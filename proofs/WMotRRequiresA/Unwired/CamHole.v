@@ -376,8 +376,6 @@ Qed.
 Definition ch_XP : list ident := FLGID :: cf_XP.
 Lemma ch_flg_chk : mem_idf FLGID ch_FP = false /\ mem_idf FLGID (map fst ch_pins) = false /\ mem_idf FLGID cf_XP = false /\ mem_idf FLGID LsContract.ls_ids = false.
 Proof. repeat split; vm_compute; reflexivity. Qed.
-Lemma ch_sds_fp : forallb (fun g => mem_idf g ch_FP) CamFootSave.sds_gvars = true.
-Proof. vm_compute. reflexivity. Qed.
 Lemma ch_aud_in : forallb (fun g => mem_idf g ch_FP || mem_idf g cf_XP) AudioWire.cam_aud_ids = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma ch_ls_off : forallb (fun g => negb (mem_idf g ch_FP) && negb (mem_idf g (map fst ch_pins))) LsContract.ls_ids = true.
@@ -466,7 +464,7 @@ Section CH.
       apply Pos.eqb_eq in E; subst fid; cbv beta iota in Hf; injection Hf as <-;
       eapply aud_leaf; [ apply lem; assumption | exact Hs | exact Hff ].
 
-    Lemma lf48 : forall fid b fd s, ft_find fid cf_leaf = Some s -> fid <> $"set_mario_npc_dialog" ->
+    Lemma lf48 : forall fid b fd s, ft_find fid cf_leaf = Some s -> (fid <> $"set_mario_npc_dialog" /\ fid <> $"save_file_do_save") ->
       Genv.find_symbol ge fid = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> fspecC fd s.
     Proof.
       intros fid b fd s Hf Hnpc Hs Hff.
@@ -493,20 +491,9 @@ Section CH.
       destruct (Pos.eqb $"begin_background_music_fade" fid) eqn:Ea7.
       { aud_case Ea7 fid Hf Hs Hff AudioWire.cai_bbmf. }
       destruct (Pos.eqb $"save_file_do_save" fid) eqn:E3.
-      { apply Pos.eqb_eq in E3. subst fid. cbv beta iota in Hf; injection Hf as <-.
-        intros m vargs t m' vres Hevf _ (HP & Hnl).
-        destruct (CamFootSave.sds_foot lp H12 Hfloor b fd m vargs t m' vres Hs Hff Hevf) as (PKm & U).
-        assert (U' : Mem.unchanged_on (fun b0 z => ~ A0 ge ch_FP cb co 48 nl b0 z) m m').
-        { eapply Mem.unchanged_on_implies; [ exact U | ].
-          intros b0 z N0 _ (g & Hg & Hsg). apply N0. left. exists g. split; [ | exact Hsg ].
-          exact (proj1 (forallb_forall _ _) ch_sds_fp g Hg). }
-        split; [ split | split; [ split | intros bb oo _; exact I ] ].
-        - exact PKm.
-        - eapply Mem.unchanged_on_implies; [ exact U' | ]. intros b0 z (H0 & _) _. exact H0.
-        - exact (pins_unch ge ch_FP [] cb co 48 nl HG P0fp P0cb AI (ch_HInv 48 [] (or_introl eq_refl)) m m' HP Hnl U').
-        - exact (Ple_trans _ _ _ Hnl (proj1 PKm)). }
+      { apply Pos.eqb_eq in E3. exfalso. exact (proj2 Hnpc (eq_sym E3)). }
       destruct (Pos.eqb $"set_mario_npc_dialog" fid) eqn:E4.
-      { apply Pos.eqb_eq in E4. exfalso. exact (Hnpc (eq_sym E4)). }
+      { apply Pos.eqb_eq in E4. exfalso. exact (proj1 Hnpc (eq_sym E4)). }
       destruct (Pos.eqb $"vec3f_copy" fid) eqn:E5.
       { apply Pos.eqb_eq in E5. subst fid. cbv beta iota in Hf; injection Hf as <-.
         rewrite (math_resolve lp H12 $"vec3f_copy" math_util.f_vec3f_copy b fd ltac:(vm_compute; reflexivity) Hs Hff).
@@ -549,16 +536,15 @@ Section CH.
     forallb (fun c => match c with fA => true | _ => false end) (match pcs with fFC k :: r => if Z.leb k 12 then r else pcs | _ => pcs end).
   Lemma lf_shapes : forallb (fun e => lf_shape (fst (snd e))) cf_leaf = true.
   Proof. vm_compute. reflexivity. Qed.
-  Lemma ch_leaf_inv : forall fid s, ft_find fid ch_leaf = Some s -> fid <> $"set_mario_npc_dialog" /\
+  Lemma ch_leaf_inv : forall fid s, ft_find fid ch_leaf = Some s -> (fid <> $"set_mario_npc_dialog" /\ fid <> $"save_file_do_save") /\
     exists pcs rc, ft_find fid cf_leaf = Some (pcs, rc) /\ s = (to72 pcs, rc) /\ lf_shape pcs = true.
   Proof.
     intros fid s. unfold ch_leaf. generalize lf_shapes. generalize cf_leaf. unfold ft_find. intros l. induction l as [| [g [pcs rc]] l IH]; intros Sh H; [ discriminate H | ].
     cbn [forallb fst snd] in Sh. apply andb_prop in Sh as (S1 & Sh). cbn [filter fst] in H. cbn [find fst].
-    destruct (Pos.eqb g ($"set_mario_npc_dialog")) eqn:E; cbn [negb] in H.
-    - destruct (IH Sh H) as (N & X). split; [ exact N | ]. destruct (Pos.eqb g fid) eqn:Eg; [ | exact X ].
-      apply Pos.eqb_eq in E, Eg. subst g. congruence.
-    - cbn [map find fst] in H. destruct (Pos.eqb g fid) eqn:Eg; [ | exact (IH Sh H) ].
-      apply Pos.eqb_eq in Eg. subst g. apply Pos.eqb_neq in E. split; [ exact E | ]. injection H as <-. exists pcs, rc. auto.
+    destruct (Pos.eqb_spec g ($"set_mario_npc_dialog")) as [E | E]; [ | destruct (Pos.eqb_spec g ($"save_file_do_save")) as [E2 | E2] ]; cbn [negb andb] in H.
+    1, 2: destruct (IH Sh H) as (N & X); split; [ exact N | ]; destruct (Pos.eqb_spec g fid) as [Eg | Eg]; [ destruct N; congruence | exact X ].
+    cbn [map find fst] in H. destruct (Pos.eqb_spec g fid) as [Eg | Eg]; [ | exact (IH Sh H) ].
+    subst g. split; [ exact (conj E E2) | ]. injection H as <-. exists pcs, rc. auto.
   Qed.
   Lemma arg48 : forall m pcs vs, lf_shape pcs = true -> Forall2 (vokm ge ch_FP cb co cf_SZ nl m) (to72 pcs) vs -> Forall2 (vokm ge ch_FP cb co 48 nl m) pcs vs.
   Proof.

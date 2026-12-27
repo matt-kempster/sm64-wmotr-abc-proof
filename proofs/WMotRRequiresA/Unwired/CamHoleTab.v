@@ -6,11 +6,13 @@
 (* Camera must stay off its byte 48 (cutscene).  ch_bad is the list of      *)
 (* bodies that fail: the writers and their callers.                         *)
 (* gCameraMovementFlags: named stores only, bit 11 never turned on.        *)
+(* gSaveBuffer too (2026-12-27): save_file_do_save is no leaf here, and its *)
+(* one way in is the cap switch's shot (SavePin.cut_no).                    *)
 (* Soundness: CamHole.v.                                                    *)
 (* ======================================================================= *)
 From Coq Require Import ZArith List Bool String.
 From compcert Require Import Coqlib Maps AST Integers Ctypes Clight Clightdefs Errors.
-From SM64.Generated Require camera object_list_processor level_update.
+From SM64.Generated Require camera object_list_processor level_update save_file.
 From SM64.Proofs.WMotRRequiresA Require Import CamFootKit CamFootTable CamFootInst ObjTable.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import CamFlag.
 From SM64.Proofs Require UcTable CameraModeBody.
@@ -19,7 +21,7 @@ Local Open Scope Z_scope.
 
 Definition ch_cells : list ident :=
   [camera._gCutsceneTimer; camera._sCutsceneShot; camera._gRecentCutscene; camera._sObjectCutscene; object_list_processor._gTimeStopState;
-   level_update._gMarioStates].
+   level_update._gMarioStates; save_file._gSaveBuffer].
 (* the movement flags leave FP too; they are written by name only (ch_spc) *)
 Definition FLGID : ident := camera._gCameraMovementFlags.
 Definition ch_spc (x : ident) : bool := Pos.eqb x FLGID.
@@ -65,7 +67,7 @@ Definition ch_pins : list (ident * fcls) :=
    when 72 bytes of the Camera are left *)
 Definition ch_leaf : ftab :=
   map (fun e => let '(fid, (pcs, rc)) := e in (fid, (match pcs with fFC _ :: r => fFC 72 :: r | _ => pcs end, rc)))
-    (filter (fun e => negb (Pos.eqb (fst e) ($"set_mario_npc_dialog"))) cf_leaf).
+    (filter (fun e => negb (Pos.eqb (fst e) ($"set_mario_npc_dialog")) && negb (Pos.eqb (fst e) ($"save_file_do_save"))) cf_leaf).
 Definition ch_it : fitab := [(CameraModeBody.trans_ty, ([fC cf_SZ; fFC 104; fFC 92], fN))].
 
 Local Close Scope string_scope.
@@ -128,10 +130,10 @@ Definition ch_bad : list ident :=
    $"cutscene_ending_mario_fall"; $"cutscene_ending_kiss"; $"cutscene_ending_cake_for_mario"; $"cutscene_end_waving";
    $"cutscene_dialog_start"; $"cutscene_death_stomach"; $"cutscene_death_standing"; $"cutscene_dance_fly_away";
    $"cutscene_dance_closeup"; $"cutscene_credits"; $"cutscene_cap_switch_press"; $"cutscene_bowser_arena_mario_dialog";
-   $"cutscene_bowser_arena"; $"cutscene_bbh_death"; $"cam_ssl_enter_pyramid_top"; $"cam_castle_hmc_start_pool_cutscene" ].
+   $"cutscene_bowser_arena"; $"cutscene_bbh_death"; $"cam_ssl_enter_pyramid_top"; $"cam_castle_hmc_start_pool_cutscene"; $"cap_switch_save" ].
 Definition ch_walk : list (ident * nat * fsig) := filter (fun e => negb (mem_idf (fst (fst e)) ch_bad)) cf_walk.
 Definition ch_tab : ftab := ch_tabof ch_walk.
-Lemma ch_walk_ok : forallb (ch_ent ch_tab) ch_walk = true /\ List.length ch_walk = 412%nat.
+Lemma ch_walk_ok : forallb (ch_ent ch_tab) ch_walk = true /\ List.length ch_walk = 411%nat.
 Proof. split; vm_compute; reflexivity. Qed.
 (* each bad one fails for itself *)
 Lemma ch_bad_real : forallb (fun e => negb (ch_ent ch_tab e)) (filter (fun e => mem_idf (fst (fst e)) ch_bad) cf_walk) = true.

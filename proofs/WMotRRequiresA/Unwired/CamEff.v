@@ -33,13 +33,16 @@ Proof. intros. apply nodup_In, in_or_app. auto. Qed.
 Lemma cp_in : forall a b x y, In x a -> In y b -> In (e_seq x y) (cp a b).
 Proof. intros a b x y A B. apply nodup_In, in_flat_map. exists x. split; [ exact A | apply in_map; exact B ]. Qed.
 
-Definition TSF (x : ident) : bool := Pos.eqb x TIMER || Pos.eqb x TS.
-Definition XP2 : list ident := TIMER :: TS :: ch_XP.
-Lemma tsf_chk : forall x, TSF x = true -> mem_idf x [TIMER; TS] = true /\ mem_idf x (map fst ch_pins) = false.
-Proof. intros x H. apply orb_prop in H as [H | H]; apply Pos.eqb_eq in H; subst x; split; vm_compute; reflexivity. Qed.
-Lemma tsf_ls : forallb (fun x => negb (mem_idf x LsContract.ls_ids)) [TIMER; TS] = true.
+Definition X5 : list ident := [TIMER; TS; OBJC; RECC; SHOT].
+Definition TSF (x : ident) : bool := mem_idf x X5.
+Definition XP2 : list ident := X5 ++ ch_XP.
+Lemma x5_in : forall x, TSF x = true -> In x X5.
+Proof. intros x H. apply existsb_exists in H as (y & I & E). apply Pos.eqb_eq in E. subst y. exact I. Qed.
+Lemma tsf_chk : forall x, TSF x = true -> mem_idf x X5 = true /\ mem_idf x (map fst ch_pins) = false.
+Proof. intros x H. split; [ exact H | ]. apply x5_in in H. repeat (destruct H as [<- | H]; [ vm_compute; reflexivity | ]). destruct H. Qed.
+Lemma tsf_ls : forallb (fun x => negb (mem_idf x LsContract.ls_ids)) X5 = true.
 Proof. vm_compute. reflexivity. Qed.
-Lemma tsf_flg : mem_idf FLGID [TIMER; TS] = false.
+Lemma tsf_flg : mem_idf FLGID X5 = false.
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma suf_select : forall (P : labeled_statements -> Prop), (forall o s r, P (LScons o s r) -> P r) ->
@@ -83,6 +86,10 @@ Section EFF.
 
   Definition gkeep (ch : memory_chunk) (id : ident) (m m' : mem) : Prop :=
     forall b, Genv.find_symbol ge id = Some b -> Mem.load ch m' b 0 = Mem.load ch m b 0.
+  Definition zk (z : bool) (id : ident) (m m' : mem) : Prop :=
+    if z then forall b, Genv.find_symbol ge id = Some b -> Mem.load Mint8unsigned m' b 0 = Some (Vint Int.zero) else gkeep Mint8unsigned id m m'.
+  (* the shot number is never written by a tabled body *)
+  Definition EF2 (x : eff) (m m' : mem) : Prop := zk (e_obj x) OBJC m m' /\ zk (e_rec x) RECC m m' /\ gkeep Mint16signed SHOT m m'.
   (* one effect, between two memories *)
   Definition EF (x : eff) (m m' : mem) : Prop :=
     (if e_cut x then Mem.load Mint8unsigned m' cb (co + 48) = Some (Vint Int.zero)
@@ -93,10 +100,19 @@ Section EFF.
     match e_ts x with
     | Some on => forall b f, Genv.find_symbol ge TS = Some b -> Mem.load Mint32 m b 0 = Some (Vint f) ->
         exists f', Mem.load Mint32 m' b 0 = Some (Vint f') /\ Int.testbit f' 1 = on /\ Int.testbit f' 6 = Int.testbit f 6
-    | None => gkeep Mint32 TS m m' end.
+    | None => gkeep Mint32 TS m m' end /\ EF2 x m m'.
+  Lemma zk_seq : forall x y id a b c, zk x id a b -> zk y id b c -> zk (x || y) id a c.
+  Proof. intros x y id a b c A B. destruct y; [ rewrite orb_true_r; exact B | rewrite orb_false_r ]. unfold zk in *. destruct x; intros g S; rewrite (B g S); exact (A g S). Qed.
+  (* a store of another global keeps a cell *)
+  Lemma st_keep : forall g b ch z v m m', Genv.find_symbol ge g = Some b -> Mem.store ch m b z v = Some m' -> forall ch' id, Pos.eqb id g = false -> gkeep ch' id m m'.
+  Proof.
+    intros g b ch z v m m' S X ch' id N b' S'. apply (Mem.load_store_other _ _ _ _ _ _ X). left. intros ->.
+    rewrite (Genv.genv_vars_inj ge _ _ S' S), Pos.eqb_refl in N. discriminate N.
+  Qed.
   Lemma EF_seq : forall x y a b c, EF x a b -> EF y b c -> EF (e_seq x y) a c.
   Proof.
-    intros [cx tx sx] [cy ty sy] a b c (A1 & A2 & A3) (B1 & B2 & B3). unfold EF, e_seq, later. cbn [e_cut e_tim e_ts] in *. split; [ | split ].
+    intros [cx tx sx ox rx] [cy ty sy oy ry] a b c (A1 & A2 & A3 & A4 & A5 & A6) (B1 & B2 & B3 & B4 & B5 & B6). unfold EF, e_seq, later. cbn [e_cut e_tim e_ts e_obj e_rec] in *.
+    split; [ | split; [ | split; [ | split; [ exact (zk_seq _ _ _ _ _ _ A4 B4) | split; [ exact (zk_seq _ _ _ _ _ _ A5 B5) | intros g S; rewrite (B6 g S); exact (A6 g S) ] ] ] ] ].
     - destruct cy; [ rewrite orb_true_r; exact B1 | rewrite orb_false_r, B1; exact A1 ].
     - destruct ty as [n|]; [ exact B2 | ]. destruct tx as [n|]; intros g S; rewrite (B2 g S); exact (A2 g S).
     - destruct sy as [n|].
@@ -105,12 +121,14 @@ Section EFF.
         * rewrite <- (A3 g S) in L. exact (B3 g f S L).
       + destruct sx as [k|]; [ intros g f S L; rewrite (B3 g S); exact (A3 g f S L) | intros g S; rewrite (B3 g S); exact (A3 g S) ].
   Qed.
+  Lemma EF2_seq : forall x y a b c, EF2 x a b -> EF2 y b c -> EF2 (e_seq x y) a c.
+  Proof. intros x y a b c (A4 & A5 & A6) (B4 & B5 & B6). exact (conj (zk_seq _ _ _ _ _ _ A4 B4) (conj (zk_seq _ _ _ _ _ _ A5 B5) (fun g S => eq_trans (B6 g S) (A6 g S)))). Qed.
   Lemma EF_refl : forall m, EF e_id m m.
-  Proof. intros m. split; [ reflexivity | split; intros g _; reflexivity ]. Qed.
+  Proof. intros m. repeat split; intros g _; reflexivity. Qed.
   Lemma EF_id : forall m m', FR ch_XP m m' -> HB cb co m m' -> St m -> EF e_id m m'.
   Proof.
     intros m m' F B (_ & Nl). split; [ exact (ch_cut_same cb co nl Hcbnl m m' B Nl) | ].
-    split; intros b S; refine (ch_cell_same lp cb co Hgcb nl HG m m' F Nl _ b _ S _ _); unfold ch_cells, TIMER, TS; cbn [In]; tauto.
+    repeat split; intros b S; refine (ch_cell_same lp cb co Hgcb nl HG m m' F Nl _ b _ S _ _); unfold ch_cells, TIMER, TS, OBJC, RECC, SHOT; cbn [In]; tauto.
   Qed.
 
   Lemma FR_tr : forall X a b c, FR X a b -> FR X b c -> FR X a c.
@@ -126,21 +144,20 @@ Section EFF.
   Proof. intros a bf f S L. exists f. auto. Qed.
   Lemma XP2_ch : forall m m', FR ch_XP m m' -> FR XP2 m m'.
   Proof.
-    intros m m'. apply (fr_mono lp cb co nl). intros x H. unfold XP2. cbn [mem_idf existsb]. unfold mem_idf in H. rewrite H, !orb_true_r. reflexivity.
+    intros m m'. apply (fr_mono lp cb co nl). intros x H. unfold XP2, mem_idf in *. rewrite existsb_app, H. apply orb_true_r.
   Qed.
-  Lemma XP2_ts : forall m m', FR [TIMER; TS] m m' -> FR XP2 m m' /\ FK m m'.
+  Lemma XP2_ts : forall m m', FR X5 m m' -> FR XP2 m m' /\ FK m m'.
   Proof.
     intros m m' F. split.
-    - revert F. apply (fr_mono lp cb co nl). intros x H. unfold XP2. cbn [mem_idf existsb] in *. unfold mem_idf in H. cbn [existsb] in H.
-      apply orb_prop in H as [H | H]; [ rewrite H; reflexivity | ]. rewrite orb_false_r in H. rewrite H, !orb_true_r. reflexivity.
-    - exact (fk_fr ge ch_FP ch_pins cb co nl HG Hgcb ch_XP ch_spc_ok (proj1 ch_flg_chk) [TIMER; TS] m m' tsf_flg F).
+    - revert F. apply (fr_mono lp cb co nl). intros x H. unfold XP2, mem_idf in *. rewrite existsb_app, H. reflexivity.
+    - exact (fk_fr ge ch_FP ch_pins cb co nl HG Hgcb ch_XP ch_spc_ok (proj1 ch_flg_chk) X5 m m' tsf_flg F).
   Qed.
   Lemma tsf_InvS : forall x b, TSF x = true -> Genv.find_symbol ge x = Some b -> forall ch m z v m', Mem.store ch m b z v = Some m' -> AI m -> AI m'.
   Proof.
     intros x b E S ch m z v m' St0. apply AudioInv.AudioInv_unch. intros b' ch' z' (g & Hg & Hs).
     apply (Mem.load_store_other _ _ _ _ _ _ St0). left. intros ->. rewrite (Genv.genv_vars_inj ge _ _ Hs S) in Hg.
     destruct (tsf_chk x E) as (Q & _).
-    assert (I : In x [TIMER; TS]) by (unfold TSF in E; cbn [In]; apply orb_prop in E as [E | E]; apply Pos.eqb_eq in E; auto).
+    pose proof (x5_in x E) as I.
     pose proof (proj1 (forallb_forall _ _) tsf_ls x I) as N. cbv beta in N. rewrite (In_mem_idf _ _ Hg) in N. discriminate N.
   Qed.
   (* a store of the timer or the stop word by name, or into the footprint *)
@@ -148,7 +165,7 @@ Section EFF.
     KEIL m lv e -> KTP m tc le -> St m -> exec_stmt function_entry2 ge e le m (Sassign l r) t le' m' out -> FR XP2 m m' /\ FK m m' /\ St m'.
   Proof.
     intros ce lv tc e l r le m t le' m' out Hce Ok K P S X.
-    destruct (CamFlag.sf_store ge ch_FP ch_pins cb co cf_SZ nl HSZ HG (fun x c H => proj1 (ch_pin_off x c H)) (fun x _ b _ Q => Hgcb x b Q) [TIMER; TS] AI
+    destruct (CamFlag.sf_store ge ch_FP ch_pins cb co cf_SZ nl HSZ HG (fun x c H => proj1 (ch_pin_off x c H)) (fun x _ b _ Q => Hgcb x b Q) X5 AI
       (ch_HInv lp cb co Hgcb nl HG cf_SZ ch_pins (or_intror eq_refl)) TSF tsf_chk tsf_InvS ce Hce lv tc e l r le m t le' m' out Ok K P S X) as (F & S').
     destruct (XP2_ts _ _ F) as (F2 & Fk). auto.
   Qed.
@@ -222,7 +239,7 @@ Section EFF.
     assert (Z : exists bt v, Genv.find_symbol ge TS = Some bt /\ Mem.store Mint32 m bt 0 v = Some m').
     { inv X1. match goal with H : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv H; [ unfold empty_env in *; rewrite PTree.gempty in *; discriminate | ] end.
       match goal with H : assign_loc _ _ _ _ _ _ _ _ |- _ => inv H; try am_no end. match goal with H : access_mode _ = _ |- _ => injection H as <- end. eexists _, _. split; eassumption. }
-    destruct Z as (bt & v & Sb & Sv). destruct (st_ts _ _ _ _ Sb Sv) as (E1 & E2 & _). split; [ exact E1 | split; [ exact E2 | ] ]. cbn [e_ts].
+    destruct Z as (bt & v & Sb & Sv). destruct (st_ts _ _ _ _ Sb Sv) as (E1 & E2 & _). split; [ exact E1 | split; [ exact E2 | split; [ | repeat split; exact (st_keep _ _ _ _ _ _ _ Sb Sv _ _ eq_refl) ] ] ]. cbn [e_ts].
     intros b0 f Sb0 L. pose proof (st_ts _ _ _ _ Sb0 (St1 b0 f Sb0 L)) as (_ & _ & L'). eexists. split; [ exact L' | ].
     destruct on.
     - rewrite !Int.bits_or by (change Int.zwordsize with 32; lia). rewrite B1, B6, orb_true_r, orb_false_r. auto.
@@ -310,10 +327,11 @@ Section EFF.
   Qed.
   Lemma did_id : forall r out m m', (forall l, pick r out = Some l -> In e_id l) -> EF e_id m m' -> did r out m m'.
   Proof. intros r out m m' H E. unfold did. destruct (pick r out) as [l|]; [ exists e_id; exact (conj (H l eq_refl) E) | exact I ]. Qed.
-  Lemma storeF_mono : forall l r, fp_storeF (fun x => Pos.eqb x TIMER) ce ch_FP ch_pins lv tc l r = true -> fp_storeF TSF ce ch_FP ch_pins lv tc l r = true.
+  Lemma storeF_mono : forall l r, fp_storeF TSC ce ch_FP ch_pins lv tc l r = true -> fp_storeF TSF ce ch_FP ch_pins lv tc l r = true.
   Proof.
     intros l r H. unfold fp_storeF in *. apply orb_prop in H as [H | H]; [ rewrite H; reflexivity | ]. apply orb_true_iff. right.
-    destruct l; try discriminate H. unfold TSF. apply andb_prop in H as (A & B). rewrite A, B. reflexivity.
+    destruct l; try discriminate H. apply andb_prop in H as (A & B). rewrite B, andb_true_r. unfold TSC in A.
+    apply orb_prop in A as [A | A]; [ apply orb_prop in A as [A | A] | ]; apply Pos.eqb_eq in A; subst i; reflexivity.
   Qed.
   Lemma s_store : forall l r x, e_store ce lv tc l r = Some x -> forall e le m t le' m' out, exec_stmt function_entry2 ge e le m (Sassign l r) t le' m' out ->
     KEIL m lv e -> KTP m tc le -> St m -> le' = le /\ out = Out_normal /\ FR XP2 m m' /\ St m' /\ FK m m' /\ EF x m m'.
@@ -326,16 +344,27 @@ Section EFF.
     match goal with C : eval_lvalue _ _ _ _ l _ _ _ |- _ => rename C into Hl end.
     refine (conj eq_refl (conj eq_refl (conj F (conj S' (conj Fk _))))). rewrite Tr in Hc.
     destruct l as [ | | | | y ty | | | | | | | a f ty | | ]; try discriminate H.
-    - destruct (Pos.eqb_spec y TIMER) as [-> | N]; [ | discriminate H ]. destruct (mem_idf TIMER lv) eqn:Nl; [ discriminate H | ]. destruct (type_eq ty tshort) as [-> | ]; [ | discriminate H ].
-      cbn [negb andb proj_sumbool] in H. injection H as <-. cbn [typeof] in Hc, Ha. cbn in Hc. injection Hc as <-.
+    - destruct (Pos.eqb_spec y TIMER) as [-> | N]; cbn [andb] in H; [ destruct (mem_idf TIMER lv) eqn:Nl; [ discriminate H | ]; destruct (type_eq ty tshort) as [-> | ]; [ | discriminate H ]; cbn [negb andb proj_sumbool] in H; injection H as <- | ].
+      { cbn [typeof] in Hc, Ha. cbn in Hc. injection Hc as <-.
       inv Hl. { match goal with E : e ! TIMER = Some _ |- _ => destruct (proj1 K _ _ _ E) as (Q & _); congruence end. }
       match goal with E : Genv.find_symbol _ TIMER = Some _ |- _ => rename E into Sy end.
       inv Ha; try am_no. match goal with E : access_mode _ = _ |- _ => injection E as <- end. cbn [Mem.storev] in *. change (Ptrofs.unsigned Ptrofs.zero) with 0 in *.
-      match goal with E : Mem.store _ _ _ _ _ = Some _ |- _ => rename E into St0 end. split; [ | split ]; cbn [e_cut e_tim e_ts].
+      match goal with E : Mem.store _ _ _ _ _ = Some _ |- _ => rename E into St0 end. split; [ | split; [ | split; [ | repeat split; exact (st_keep _ _ _ _ _ _ _ Sy St0 _ _ eq_refl) ] ] ]; cbn [e_cut e_tim e_ts].
       + apply (Mem.load_store_other _ _ _ _ _ _ St0). left. intros E. exact (Hgcb _ _ Sy (eq_sym E)).
       + intros b Sb. rewrite Sb in Sy. injection Sy as <-. rewrite (Mem.load_store_same _ _ _ _ _ _ St0). cbn [Val.load_result].
         rewrite Int.sign_ext_idem by lia. rewrite Int.repr_signed. reflexivity.
-      + intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ St0). left. intros E. exact (tt_ne _ _ Sy Sb (eq_sym E)).
+      + intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ St0). left. intros E. exact (tt_ne _ _ Sy Sb (eq_sym E)). }
+      destruct (Pos.eqb y OBJC || Pos.eqb y RECC) eqn:Ey; [ | discriminate H ]. destruct (mem_idf y lv) eqn:Nl; [ discriminate H | ]. destruct (type_eq ty tuchar) as [-> | ]; [ | discriminate H ].
+      destruct (Int.eq n Int.zero) eqn:En; [ | discriminate H ]. pose proof (Int.eq_spec n Int.zero) as Z0. rewrite En in Z0. subst n.
+      cbn [negb andb proj_sumbool] in H. injection H as <-. cbn [typeof] in Hc, Ha. cbn in Hc. injection Hc as <-.
+      inv Hl. { match goal with E : e ! y = Some _ |- _ => destruct (proj1 K _ _ _ E) as (Q & _); congruence end. }
+      match goal with E : Genv.find_symbol _ y = Some _ |- _ => rename E into Sy end.
+      inv Ha; try am_no. match goal with E : access_mode _ = _ |- _ => injection E as <- end. cbn [Mem.storev] in *. change (Ptrofs.unsigned Ptrofs.zero) with 0 in *.
+      match goal with E : Mem.store _ _ _ _ _ = Some _ |- _ => rename E into St0 end.
+      assert (Z1 : forall b, Genv.find_symbol ge y = Some b -> Mem.load Mint8unsigned m' b 0 = Some (Vint Int.zero)).
+      { intros b Sb. rewrite Sb in Sy. injection Sy as <-. exact (Mem.load_store_same _ _ _ _ _ _ St0). }
+      split; [ apply (Mem.load_store_other _ _ _ _ _ _ St0); left; intros E; exact (Hgcb _ _ Sy (eq_sym E)) | ]. unfold EF2. cbn [e_tim e_ts e_obj e_rec].
+      apply orb_prop in Ey as [Ey | Ey]; apply Pos.eqb_eq in Ey; subst y; repeat split; first [ exact Z1 | exact (st_keep _ _ _ _ _ _ _ Sy St0 _ _ eq_refl) ].
     - destruct (Pos.eqb_spec f camera._cutscene) as [-> | N]; [ | discriminate H ]. destruct (type_eq ty tuchar) as [-> | ]; [ | discriminate H ].
       destruct (Int.eq n Int.zero) eqn:En; [ | discriminate H ]. pose proof (Int.eq_spec n Int.zero) as Z0. rewrite En in Z0. subst n.
       destruct (Z.eqb_spec (ch_off ce (typeof a) camera._cutscene) 48) as [Eo | N]; [ | discriminate H ].
@@ -354,7 +383,8 @@ Section EFF.
       assert (Eo : Ptrofs.unsigned (Ptrofs.add ofs0 (Ptrofs.repr 48)) = co + 48).
       { unfold cf_SZ in *. rewrite Ptrofs.add_unsigned, (Ptrofs.unsigned_repr 48), Ptrofs.unsigned_repr; [ lia | lia | split; [ lia | ] ]. vm_compute; discriminate. }
       inv Ha; try am_no. match goal with E : access_mode _ = _ |- _ => injection E as <- end. cbn [Mem.storev] in *. rewrite Eo in *.
-      match goal with E : Mem.store _ _ _ _ _ = Some _ |- _ => rename E into St0 end. split; [ | split ]; cbn [e_cut e_tim e_ts].
+      match goal with E : Mem.store _ _ _ _ _ = Some _ |- _ => rename E into St0 end.
+      split; [ | split; [ | split; [ | repeat split; intros b Sb; apply (Mem.load_store_other _ _ _ _ _ _ St0); left; exact (Hgcb _ _ Sb) ] ] ]; cbn [e_cut e_tim e_ts].
       + rewrite (Mem.load_store_same _ _ _ _ _ _ St0). reflexivity.
       + intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ St0). left. exact (Hgcb _ _ Sb).
       + intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ St0). left. exact (Hgcb _ _ Sb).
@@ -587,7 +617,10 @@ Section EFF.
     - intros bf f0 S L. rewrite <- (Ka bf _ _ (HG _ _ S)) in L. destruct (Fk bf f0 S L) as (f1 & L1 & Q). exists f1. rewrite (Kf bf _ _ (HG _ _ S)). auto.
     - assert (E0 : exists u, In u l0 /\ EF u m1 m2).
       { match type of Hor with outcome_result_value ?o _ _ _ => destruct o end; cbn [outcome_result_value] in *; try contradiction; exact D. }
-      destruct E0 as (u & Iu & (E1 & E2 & E3)). exists u. split; [ exact Iu | ]. unfold EF, gkeep in *. split; [ | split ].
+      destruct E0 as (u & Iu & (E1 & E2 & E3 & E4 & E5 & E6)). exists u. split; [ exact Iu | ].
+      assert (Zk : forall z id, zk z id m1 m2 -> zk z id m m3).
+      { intros z id Q. unfold zk, gkeep in *. destruct z; intros b Sb; rewrite (Kf b _ _ (HG _ _ Sb)); [ | rewrite <- (Ka b _ _ (HG _ _ Sb)) ]; exact (Q b Sb). }
+      unfold EF, gkeep in *. split; [ | split; [ | split; [ | split; [ exact (Zk _ _ E4) | split; [ exact (Zk _ _ E5) | intros b Sb; rewrite (Kf b _ _ (HG _ _ Sb)), <- (Ka b _ _ (HG _ _ Sb)); exact (E6 b Sb) ] ] ] ] ].
       + rewrite (Kf cb) by exact Hcbnl. rewrite <- (Ka cb) by exact Hcbnl. exact E1.
       + destruct (e_tim u); intros b Sb; rewrite (Kf b _ _ (HG _ _ Sb)); [ | rewrite <- (Ka b _ _ (HG _ _ Sb)) ]; exact (E2 b Sb).
       + destruct (e_ts u).

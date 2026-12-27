@@ -5,6 +5,7 @@
 (*   e_tim   gCutsceneTimer := a constant (the last one stored), or kept     *)
 (*   e_ts    gTimeStopState: TIME_STOP_ENABLED | TIME_STOP_DIALOG turned on  *)
 (*           (true) or off (false), or kept                                  *)
+(*   e_obj, e_rec   sObjectCutscene, gRecentCutscene := 0, or kept           *)
 (* Everything else clause H reads is kept.  Effects compose (e_seq), so a    *)
 (* body gets the list of effects of its paths by computation (es).           *)
 (* A statement CamHoleTab's walk accepts has the effect e_id.                *)
@@ -22,12 +23,13 @@ From SM64.Proofs Require CameraModeBody MtxfBody SpawnBodies.
 Import ListNotations.
 Local Open Scope Z_scope.
 
-Record eff : Type := E { e_cut : bool; e_tim : option Z; e_ts : option bool }.
+Record eff : Type := E5 { e_cut : bool; e_tim : option Z; e_ts : option bool; e_obj : bool; e_rec : bool }.
+Notation E c t s := (E5 c t s false false).
 Definition e_id : eff := E false None None.
 Definition later {A} (a b : option A) : option A := match b with Some _ => b | None => a end.
-Definition e_seq (a b : eff) : eff := E (e_cut a || e_cut b) (later (e_tim a) (e_tim b)) (later (e_ts a) (e_ts b)).
+Definition e_seq (a b : eff) : eff := E5 (e_cut a || e_cut b) (later (e_tim a) (e_tim b)) (later (e_ts a) (e_ts b)) (e_obj a || e_obj b) (e_rec a || e_rec b).
 Definition eff_eq : forall a b : eff, {a = b} + {a <> b}.
-Proof. decide equality; [ apply option_eq, bool_dec | apply option_eq, Z.eq_dec | apply bool_dec ]. Defined.
+Proof. decide equality; [ apply bool_dec | apply bool_dec | apply option_eq, bool_dec | apply option_eq, Z.eq_dec | apply bool_dec ]. Defined.
 Definition un (a b : list eff) : list eff := nodup eff_eq (a ++ b).
 Definition cp (a b : list eff) : list eff := nodup eff_eq (flat_map (fun x => map (e_seq x) b) a).
 (* the effects of the paths that fall through, break and return *)
@@ -42,6 +44,10 @@ Definition et_find (x : ident) (t : etab) : option (fsig * list eff) :=
 Definition et_sig (t : etab) : ftab := map (fun e => (fst e, fst (snd e))) t.
 Definition TIMER : ident := camera._gCutsceneTimer.
 Definition TS : ident := object_list_processor._gTimeStopState.
+Definition OBJC : ident := camera._sObjectCutscene.
+Definition RECC : ident := camera._gRecentCutscene.
+Definition SHOT : ident := camera._sCutsceneShot.
+Definition TSC (x : ident) : bool := Pos.eqb x TIMER || Pos.eqb x OBJC || Pos.eqb x RECC.
 
 Section ES.
 Variables (ce : composite_env) (lv : list ident) (tc : ident -> fcls) (rc : fcls) (t2 : etab).
@@ -51,11 +57,12 @@ Definition good (s : statement) : bool :=
   && ch_stm ce ch_FP ch_pins lv tc s && fl_stm lv s.
 (* the store of a cell *)
 Definition e_store (l r : expr) : option eff :=
-  if negb (fp_storeF (fun x => Pos.eqb x TIMER) ce ch_FP ch_pins lv tc l r) then None else
+  if negb (fp_storeF TSC ce ch_FP ch_pins lv tc l r) then None else
   match kval r with
   | Some n =>
       match l with
-      | Evar x ty => if Pos.eqb x TIMER && negb (mem_idf x lv) && proj_sumbool (type_eq ty tshort) then Some (E false (Some (Int.signed (Int.sign_ext 16 n))) None) else None
+      | Evar x ty => if Pos.eqb x TIMER && negb (mem_idf x lv) && proj_sumbool (type_eq ty tshort) then Some (E false (Some (Int.signed (Int.sign_ext 16 n))) None)
+          else if (Pos.eqb x OBJC || Pos.eqb x RECC) && negb (mem_idf x lv) && proj_sumbool (type_eq ty tuchar) && Int.eq n Int.zero then Some (E5 false None None (Pos.eqb x OBJC) (Pos.eqb x RECC)) else None
       | Efield a f ty => if Pos.eqb f camera._cutscene && proj_sumbool (type_eq ty tuchar) && Int.eq n Int.zero && Z.eqb (ch_off ce (typeof a) f) 48
             && match flv ce ch_FP ch_pins lv tc a with fC k => Z.eqb k cf_SZ | _ => false end then Some (E true None None) else None
       | _ => None end
@@ -140,7 +147,7 @@ Lemma ef_tab_ok : ef_chk ef_tab = true.
 Proof. vm_compute. reflexivity. Qed.
 Definition names (l : list ident) : list string := map CamWrites.string_of_ident l.
 Definition ef_left : list string := names (filter (fun x => match et_find x ef_tab with Some _ => false | None => true end) (map (fun e => fst (fst e)) ef_live)).
-Lemma ef_left_value : (List.length ef_live, List.length ef_tab) = (71%nat, 61%nat) /\ ef_left =
+Lemma ef_left_value : (List.length ef_live, List.length ef_tab) = (72%nat, 62%nat) /\ ef_left =
   ["clear_time_stop_flags"; "set_time_stop_flags"; "cutscene_event"; "cutscene_door_mode"; "start_cutscene"; "get_cutscene_from_mario_status";
    "play_cutscene"; "camera_course_processing"; "init_camera"; "update_camera"]%string.
 Proof. split; vm_compute; reflexivity. Qed.

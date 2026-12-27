@@ -85,7 +85,7 @@ Section LEFT.
   Qed.
   Lemma cut_write : forall e le m t r tr le' m' out n, le ! t = Some cp -> exec_stmt function_entry2 ge e le m (Sassign (cutf t) r) tr le' m' out ->
     typeof r = tuchar -> (forall v, eval_expr ge e le m r v -> v = Vint n) ->
-    le' = le /\ out = Out_normal /\ rdc m' = Some (Vint (Int.zero_ext 8 n)) /\ gkeep lp Mint16signed TIMER m m' /\ gkeep lp Mint32 TS m m'.
+    le' = le /\ out = Out_normal /\ rdc m' = Some (Vint (Int.zero_ext 8 n)) /\ gkeep lp Mint16signed TIMER m m' /\ gkeep lp Mint32 TS m m' /\ EF2 lp e_id m m'.
   Proof.
     intros e le m t r tr le' m' out n L X Tr V. inv X.
     match goal with H : eval_lvalue _ _ _ _ _ _ _ _ |- _ => destruct (cut_lv _ _ _ _ _ _ _ L H) as (-> & Eo & ->) end.
@@ -94,7 +94,7 @@ Section LEFT.
     match goal with A : assign_loc _ _ _ _ _ _ _ _ |- _ => inv A; try am_no end.
     match goal with E : access_mode _ = _ |- _ => injection E as <- end. cbn [Mem.storev] in *. rewrite Eo in *.
     match goal with E : Mem.store _ _ _ _ _ = Some _ |- _ => rename E into St0 end.
-    split; [ reflexivity | split; [ reflexivity | split; [ | split ] ] ].
+    split; [ reflexivity | split; [ reflexivity | split; [ | split; [ | split; [ | repeat split; intros b Sb; apply (Mem.load_store_other _ _ _ _ _ _ St0); left; exact (Hgcb _ _ Sb) ] ] ] ] ].
     - rewrite (Mem.load_store_same _ _ _ _ _ _ St0). cbn [Val.load_result]. rewrite Int.zero_ext_idem by lia. reflexivity.
     - intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ St0). left. exact (Hgcb _ _ Sb).
     - intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ St0). left. exact (Hgcb _ _ Sb).
@@ -114,7 +114,7 @@ Section LEFT.
 
   Theorem start_fun : forall b fd, Genv.find_symbol ge camera._start_cutscene = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
     forall m n t m' vres, eval_funcall function_entry2 ge m fd [cp; Vint n] t m' vres -> Int.zero_ext 8 n = n -> St m ->
-    FR XP2 m m' /\ St m' /\ FK m m' /\ gkeep lp Mint16signed TIMER m m' /\ gkeep lp Mint32 TS m m' /\ rdc m' = Some (Vint n).
+    FR XP2 m m' /\ St m' /\ FK m m' /\ gkeep lp Mint16signed TIMER m m' /\ gkeep lp Mint32 TS m m' /\ rdc m' = Some (Vint n) /\ EF2 lp e_id m m'.
   Proof.
     intros b fd S F m n t m' vres X Zn S0.
     assert (fd = Internal camera.f_start_cutscene) by (eapply (find_int lp H12 _ 34%nat); try exact S; try exact F; try reflexivity; vm_compute; reflexivity). subst fd.
@@ -142,7 +142,7 @@ Section LEFT.
         destruct (peq tq camera._c) as [-> | _]; [ injection Hg as <-; exact (cp_ok m) | ].
         rewrite PTree.gempty in Hg; discriminate Hg. }
       destruct (ts_store lp cb co HSZ Hgcb nl HG ce [] st_tc empty_env _ _ _ _ _ _ _ _ cam_ce st_asg_ok (empty_keil nl m) P S0 XA) as (F1 & K1 & S1).
-      destruct (cut_write _ _ _ camera._c _ _ _ _ _ n Lc XA eq_refl (fun v E => tv_inv _ _ _ _ _ _ _ _ E Ln)) as (-> & _ & W1 & T1 & U1). rewrite Zn in W1.
+      destruct (cut_write _ _ _ camera._c _ _ _ _ _ n Lc XA eq_refl (fun v E => tv_inv _ _ _ _ _ _ _ _ E Ln)) as (-> & _ & W1 & T1 & U1 & Z1). rewrite Zn in W1.
       inv XC. match goal with H : classify_fun _ = _ |- _ => cbn in H; injection H as <- <- <- end.
       match goal with H : eval_expr _ _ _ _ (Evar _ _) _ |- _ => inv H end.
       match goal with H : eval_lvalue _ _ _ _ (Evar _ _) _ _ _ |- _ => inv H; [ match goal with Q : empty_env ! _ = Some _ |- _ => unfold empty_env in Q; rewrite PTree.gempty in Q; discriminate Q end | ] end.
@@ -152,13 +152,13 @@ Section LEFT.
       match goal with C : sem_cast cp _ _ _ = Some _ |- _ => cbn in C; injection C as <- end.
       match goal with Sy : Genv.find_symbol _ camera._clear_cutscene_vars = Some _, Ff : Genv.find_funct _ _ = Some _, Ev : eval_funcall _ _ _ _ _ _ _ _ |- _ =>
         destruct (ch_fsd lp H12 Hsq Hlsai Hfloor cb co HSZ Hgcb nl HG Hcbnl _ _ ccv_tab _ _ Sy Ff _ _ _ _ _ Ev (Forall2_cons _ _ (cp_ok _) (Forall2_nil _)) S1)
-          as (F2 & S2 & _ & K2 & u & [<- | []] & (C2 & T2 & U2)) end.
+          as (F2 & S2 & _ & K2 & u & [<- | []] & (C2 & T2 & U2 & Z2)) end.
       cbn [e_cut e_tim e_ts e_id] in C2, T2, U2.
-      refine (conj (FR_tr lp cb co nl _ _ _ _ F1 F2) (conj S2 (conj (FK_tr lp _ _ _ K1 K2) (conj _ (conj _ _))))).
+      refine (conj (FR_tr lp cb co nl _ _ _ _ F1 F2) (conj S2 (conj (FK_tr lp _ _ _ K1 K2) (conj _ (conj _ (conj _ (EF2_seq lp e_id e_id _ _ _ Z1 Z2))))))).
       + intros g Sg. rewrite (T2 g Sg). exact (T1 g Sg).
       + intros g Sg. rewrite (U2 g Sg). exact (U1 g Sg).
       + rewrite C2. exact W1.
-    - inv X. refine (conj (CamFootSound.FR_refl _ _ _ _ _ _ _ _ _) (conj S0 (conj (FK_rf lp _) (conj (fun g _ => eq_refl) (conj (fun g _ => eq_refl) _))))).
+    - inv X. refine (conj (CamFootSound.FR_refl _ _ _ _ _ _ _ _ _) (conj S0 (conj (FK_rf lp _) (conj (fun g _ => eq_refl) (conj (fun g _ => eq_refl) (conj _ (conj (fun g _ => eq_refl) (conj (fun g _ => eq_refl) (fun g _ => eq_refl))))))))).
       rewrite Rd. f_equal.
       match goal with H : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => inv H; [ | match goal with Q : eval_lvalue _ _ _ _ (Ebinop _ _ _ _) _ _ _ |- _ => inv Q end ] end.
       match goal with E : eval_expr _ _ _ _ (Etempvar camera._t'1 _) ?w |- _ => assert (w = k) by (refine (tv_inv _ _ _ _ _ _ _ _ E _); reflexivity); subst w end.
