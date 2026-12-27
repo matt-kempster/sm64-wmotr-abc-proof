@@ -535,5 +535,56 @@
       "proofs/Bidirectional.v",
       "docs/bidirectional.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why switching to 1022 gives the same problem",
+    "claim": "Imagine you could choose any angle going into 1026. The closest angle Mario could leave with for the 969 → 907 → 900 shortcut is −3012. He needs −3038 or lower. Even the best possible approach leaves 26 units of turning to do. Switch to wall 1022 and the answer is identical.",
+    "scope": "Aim for −14032 through −14017 on floor 1509. After an ordinary turn on 1022 or 1026, the alternative through 1184 → 1027 → 900 needs at least 104 more units of steering. Finish with 1184 or 1196 as the last turn and the angle gap alone is at least 4851. These bounds do not depend on where Mario hit the wall.",
+    "open": "The actual departure at −2582 needs a much larger change. A different chain of turns, or an action that restores steering after contact, might still work. Reaching 1509 itself is already possible.",
+    "spots": [
+      "w1201",
+      "w1184",
+      "f1509"
+    ],
+    "refs": [
+      "proofs/Last900.v",
+      "docs/before3668.md",
+      "instrumentation/fast-reset/steering3668.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Which walls can be the last turn?",
+    "claim": "Start with the 606 wall triangles. Give Mario 120 units of room around his last contact and let him coast toward the working patch on 1509. Under the limits below only four triangles survive. They’re 975, 976, 1189 and 1190. Wall 900 is too far out of line.",
+    "scope": "The finish is within ten units along each horizontal axis of X 1222, Z −5667, facing −14032 through −14017 at positive speed. The last wall point is at or below height zero. The report gives the three bounds on extra movement after that turn. If Mario also loses at least one speed per update and keeps at least 316.587, from the direct run’s 3668 position he needs more than 529 extra units of travel beyond his speed allowance to make a later turn and get back.",
+    "open": "That last figure measures distance. It says nothing about how much a different action can push Mario. A finish outside this patch, a landing in place of a coast or a different speed change needs a new check.",
+    "spots": [
+      "f1509",
+      "w1189",
+      "w1190"
+    ],
+    "refs": [
+      "proofs/Last900.v",
+      "docs/before3668.md",
+      "docs/bidirectional.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Seven angle units away, on the wrong side of the rail",
+    "claim": "The second walk makes 907 → 1355 → 975 look tempting. On sample 3666 Mario faces −2582. The first working angle on paper is −2575. Can seven units really be enough? Multiply Mario’s X by three and add Z. You get about −6398. To reach 907 on that line the answer has to be at least −6360.",
+    "scope": "This test uses backward motion toward 907, up to 80 units of correction and a point within 120 units of the wall at or below height zero. After 1355, any of 975, 976, 1189 and 1190 may be the final turn toward the sixteen assisted angles. A separate check rules out 1027 → 1355 → 1189 or 1190 from the same position if Mario travels at least 300 along his backward heading before that first turn under the same limits.",
+    "open": "A shorter movement or a larger push might escape the second test. Getting a change of direction with the controller is still a separate problem. On this walk the very next update resets the facing.",
+    "spots": [
+      "f1509",
+      "w1027",
+      "w1184"
+    ],
+    "refs": [
+      "proofs/Last900.v",
+      "docs/before3668.md",
+      "instrumentation/fast-reset/steering3668.md"
+    ]
   }
 ]

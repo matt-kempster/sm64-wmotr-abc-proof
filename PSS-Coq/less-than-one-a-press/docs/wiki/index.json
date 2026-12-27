@@ -220,6 +220,18 @@
       "f1509",
       "reachable",
       "The (−42, −128) walk on 3626 sends Mario through 1190 on 3690 and onto 1509 two updates later."
+    ],
+    [
+      "w1201",
+      "f1509",
+      "restricted",
+      "After turning on 1022 or 1026, neither 969 → 907 → 900 nor 1184 → 1027 → 900 gives the sixteen working angles on 1509 without more steering. The ordinary trip to the floor still works."
+    ],
+    [
+      "w1042",
+      "f1509",
+      "restricted",
+      "From yaw −6647 after 1190, keeping 1042 → 1189 costs at least 3928 extra yaw units to face the right way on 1509. One walking turn and three slide adjustments total at most 3584."
     ]
   ],
   "notes": [
@@ -402,6 +414,26 @@
       "arch1220",
       "Pip",
       "Keep A down on the arch run. On 2103 press B with the stick at (0, 120). Now hold (−120, 0) for four updates. Watch the facing tick up by 512 each time. You’ll spend about 5.2 speed getting that turn. Rewind and go straight to the left stick on 2103 instead. In ordinary freefall the facing stays put."
+    ],
+    [
+      "w1184",
+      "Kit",
+      "The first change shows up at the rear wall, sixty updates before the turn at 1184. On sample 3607, moving the stick from (9, −31) to (8, −17) with C-up sends Mario to 1022 instead of 1026. He keeps all his speed. On 3668 he’s about fourteen units from the old line, still facing −2582. Both triangles send him out at exactly the same angle."
+    ],
+    [
+      "f1509",
+      "Pip",
+      "Want to see the second walk? Keep A down. On the direct run use (−11, −106) and (−74, −116) on 3602 and 3603. Keep the usual three neutral polls. Walk with (13, −90), then C-up with (−120, 0). Pause there. Mario just turned 2048 units at −382.587 speed. Give him (0, −120) and watch what the wall does to that turn. Back to zero. He gets here one move late."
+    ],
+    [
+      "w1191",
+      "Jules",
+      "There’s a useful difference between two tests of 1189. Let 1184 lead straight there and all four familiar exit directions pass the angle check. Put 1201 and 1026 in front of those two turns and all four fail. So do 1191 → 1041 → 1189 and 1198 → 1191 → 1189. This checks ordinary reflections only. A steering action in the middle changes the calculation."
+    ],
+    [
+      "w1201",
+      "Scout",
+      "I’d been rooting for that 456-unit turn. Turns out you can give Mario any approach you like into 1026 and still come up 26 short. Taking 1022 buys us the same headache. I’d keep the extra walk for steering him somewhere else, well away from this pair."
     ]
   ],
   "proofs": [
