@@ -20,11 +20,13 @@ From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold LidPlace OtherKeep Spawn
 Import ListNotations.
 Local Open Scope Z_scope.
 
-Definition served (L : nat) : list ident := filter (fun id => scr_chk id && (negb (Nat.eqb L 12) || negb (need_sp id))) (NonTerWalk.scripts L).
+(* a native that spawns may run from a list under 12 only, but for the sparkle spawner's (SparkNat) *)
+Definition nsp (id : ident) : bool := need_sp id && negb (spk id).
+Definition served (L : nat) : list ident := filter (fun id => scr_chk id && (negb (Nat.eqb L 12) || negb (nsp id))) (NonTerWalk.scripts L).
 Lemma served_value : served 10 = [] /\ served 6 = [behavior_data._bhvYellowCoin; behavior_data._bhvOrangeNumber; behavior_data._bhvWingCap; behavior_data._bhvCoinFormationSpawn; behavior_data._bhv1UpWalking; behavior_data._bhv1Up; behavior_data._bhvRedCoin;
     behavior_data._bhvHidden1UpInPoleSpawner; behavior_data._bhvHidden1UpInPole; behavior_data._bhvHidden1UpInPoleTrigger; behavior_data._bhvHiddenRedCoinStar]
   /\ List.length (served 8) = 27%nat /\ forallb (fun id => existsb (Pos.eqb id) (served 8)) [behavior_data._bhvMistCircParticleSpawner; behavior_data._bhvSnowParticleSpawner; behavior_data._bhvDirtParticleSpawner; behavior_data._bhvBreathParticleSpawner; behavior_data._bhvFireParticleSpawner; behavior_data._bhvLeafParticleSpawner; behavior_data._bhvIdleWaterWave; behavior_data._bhvAirborneWarp; behavior_data._bhvGoldenCoinSparkles; behavior_data._bhvWaterDropletSplash; behavior_data._bhvCoinSparkles; behavior_data._bhvCarrySomething4; behavior_data._bhvCarrySomething5; behavior_data._bhvCarrySomething3; behavior_data._bhvStaticObject; behavior_data._bhvStarKeyCollectionPuffSpawner; behavior_data._bhvBubbleSplash; behavior_data._bhvRotatingExclamationMark; behavior_data._bhvTriangleParticleSpawner; behavior_data._bhvHorStarParticleSpawner; behavior_data._bhvVertStarParticleSpawner; behavior_data._bhvSparkleParticleSpawner; behavior_data._bhvWhitePuff1; behavior_data._bhvWaveTrail; behavior_data._bhvMistParticleSpawner; behavior_data._bhvCannonBarrel; behavior_data._bhvRedCoinStarMarker] = true
-  /\ served 12 = [behavior_data._bhvObjectWaterWave; behavior_data._bhvObjectWaterSplash; behavior_data._bhvWind; behavior_data._bhvWallTinyStarParticle; behavior_data._bhvWaterMist; behavior_data._bhvWhitePuffExplosion; behavior_data._bhvWhitePuff2; behavior_data._bhvCelebrationStarSparkle; behavior_data._bhvSoundSpawner; behavior_data._bhvSparkle; behavior_data._bhvBlackSmokeMario; behavior_data._bhvBreakBoxTriangle; behavior_data._bhvPoundTinyStarParticle; behavior_data._bhvPunchTinyTriangle; behavior_data._bhvTreeSnow; behavior_data._bhvTreeLeaf].
+  /\ served 12 = [behavior_data._bhvObjectWaterWave; behavior_data._bhvObjectWaterSplash; behavior_data._bhvWind; behavior_data._bhvWallTinyStarParticle; behavior_data._bhvWaterMist; behavior_data._bhvWhitePuffExplosion; behavior_data._bhvWhitePuff2; behavior_data._bhvCelebrationStarSparkle; behavior_data._bhvSoundSpawner; behavior_data._bhvSparkleSpawn; behavior_data._bhvSparkle; behavior_data._bhvBlackSmokeMario; behavior_data._bhvBreakBoxTriangle; behavior_data._bhvPoundTinyStarParticle; behavior_data._bhvPunchTinyTriangle; behavior_data._bhvTreeSnow; behavior_data._bhvTreeLeaf].
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
 Section ENTRY.
@@ -40,7 +42,7 @@ Theorem script_hold_ow : forall S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB 
   Genv.find_symbol G surface_load._sSurfacePool = Some bsp -> Mem.load Mint32 m bsp 0 = Some (Vptr PB so) ->
   obj_w G bm m -> ow_core G pool la fl gol gmo sdp gdi bm m rs fs -> FfWorld.aud_w G m -> TabDef.TABS G m -> Ple (Genv.genv_next G) (Mem.nextblock m) ->
   (* the running slot, on any list but Mario's; not on 12 if a native of the script spawns *)
-  (exists i, (0 < i < 13)%nat /\ In k (nth i rs []) /\ (need_sp S0 = true -> (i < 12)%nat)) -> runs G pool m k S0 = true -> Mem.load Mint32 m bco 0 = Some (slot_v pool k) ->
+  (exists i, (0 < i < 13)%nat /\ In k (nth i rs []) /\ (nsp S0 = true -> (i < 12)%nat)) -> runs G pool m k S0 = true -> Mem.load Mint32 m bco 0 = Some (slot_v pool k) ->
   FfWorld.cam_w G m ->
   (* gMarioState is &gMarioStates[0]: BuddyEnv.be_ptr *)
   SpawnWalk.PIN lp m ->
@@ -72,7 +74,7 @@ Proof.
       destruct Q as (b & o & Sh & Ld). destruct (hstar_at G pool m k b o (proj2 (proj2 (proj2 (proj2 (ObjWorld.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ W k Ic))))) Sh Ld) as (La & c & Lc2 & C8).
       split; [ exact La | split; [ exists c; exact (conj Lc2 C8) | exists bl; exact (conj Sbl Lbl) ] ].
     - intros ->. pose proof (LidUpd.runs_inj lp pool m k _ _ Rk Rn2) as X. vm_compute in X. discriminate X. }
-  refine (script_hold lp H12 Hsq pool la fl bpg gol gmo bco bcc PB no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Gl S0 C1 C2 k rs m Hk Vr N Pv k2 St0 _ _
+  refine (script_hold (LM := if spk S0 then 13%nat else 12%nat) lp H12 Hsq pool la fl bpg gol gmo bco bcc PB no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Gl S0 C1 C2 ltac:(intros E; rewrite E; reflexivity) k rs m Hk Vr N Pv k2 St0 _ _
     (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic) Rk _ (proj2 (proj2 Pin)) _ bnp bm Snp L2 OB _ _ _).
   - intros Ip. exact (proj2 (ObjWorld.ow_par _ _ _ _ _ _ _ _ _ _ _ _ W) k S0 Ic Ip Rk).
   - intros id bp z hd Ip Sp Lz. destruct (ObjWorld.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ W) as (P9 & no9 & so9 & _ & _ & (b9 & Sb9 & Lb9) & _ & Q9).
@@ -82,7 +84,7 @@ Proof.
   - intros Q. apply (SpawnHold.spw_of lp pool bco la fl gol k rs m fs); try assumption.
     + exact (ObjWorld.ow_gol _ _ _ _ _ _ _ _ _ _ _ _ W).
     + exact (ObjWorld.ow_free _ _ _ _ _ _ _ _ _ _ _ _ W).
-    + exists i. exact (conj (I12 Q) Ik).
+    + exists i. split; [ | exact Ik ]. unfold nsp in I12. rewrite Q in I12. destruct (spk S0); [ exact (proj2 Hi) | exact (I12 eq_refl) ].
     + exact (ObjWorld.ow_resp _ _ _ _ _ _ _ _ _ _ _ _ W k Ic).
     + exact (ObjWorld.ow_gfx _ _ _ _ _ _ _ _ _ _ _ _ W).
     + exact (ObjWorld.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W).

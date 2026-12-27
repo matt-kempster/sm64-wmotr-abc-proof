@@ -16,7 +16,7 @@
 (* script's (rings 10, 6, 8, 12), for real slots only.                     *)
 (* THE TABLE for Hother_turn (57 scripts, 2026-12-26; four more nothing in  *)
 (* WMotR spawns are out of the lists, ObjLists.waves: Hmario_turn owes them). *)
-(* PROVED for 54 (NonTerTurn.other_turn; ScriptEntry.served_value):
+(* PROVED for 55 (NonTerTurn.other_turn; ScriptEntry.served_value):
      ring 6   1Up (gMarioState->numLives++: that byte is LinkWalk.xcs, left
               out of the walk's relation and of Hk), OrangeNumber,
               Hidden1UpInPoleSpawner, YellowCoin,
@@ -37,14 +37,12 @@
      ring 8   all 27 (seven of them clear raw word 22 of the parent or of
               Mario, SpawnWalk.c_fun; Fire also writes Mario's prevObj, which
               no cell of H reads)
-     ring 12  all but SparkleSpawn
-   LEFT, 3 (NonTerTurn.rest_value), by the store or call the walk refuses
+     ring 12  all (SparkleSpawn: SparkNat; it spawns only if the free list is
+              not empty, so the running slot is never evicted)
+   LEFT, 2 (NonTerTurn.rest_value), by the store or call the walk refuses
    (a check run over every body they reach, 2026-12-26, not a lemma: all
    their other stores and calls pass, given a table entry):
      Cannon   the call through sOpenedCannonActions; gMarioShotFromCannon
-     SparkleSpawn   try_to_spawn_object spawns only if the free list is not
-              empty, so the running slot is never evicted; the walk does not
-              carry that test
      PoleGrabbing (ring 10)   cur_obj_push_mario_away writes Mario's state x,
               z (weq, talk, held read them).  Harmless: it needs his object
               within 70 of the pole, and the poles (WMotRLevel.

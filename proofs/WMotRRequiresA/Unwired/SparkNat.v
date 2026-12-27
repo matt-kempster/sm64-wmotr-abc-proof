@@ -110,7 +110,7 @@ Section SPARK.
     assert (HL : SpawnNv.LV [] (Mem.nextblock m) empty_env).
     { split; [ intros x _; apply PTree.gempty | split; [ intros x b ty E; unfold empty_env in E; rewrite PTree.gempty in E; discriminate E | intros x E; discriminate E ] ]. }
     destruct (SpawnNv.call_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ HL eq_refl X) as (b & fd & va & vr & S1 & F1 & A1 & Q1 & ->).
-    pose proof (largs_sound lp pool gB Hp HgB k0 Hk0 nb0 Hnb0 Q [] CEH ceh_ext [] [] (SF1, []) [OH._behavior] [] [] empty_env le m T ee0 al _ va ks A1 C) as Va.
+    pose proof (largs_sound lp pool gB Hp HgB k0 Hk0 nb0 Q [] HQ CEH ceh_ext [] [] (SF1, []) [OH._behavior] [] [] empty_env le m T ee0 al _ va ks A1 C) as Va.
     destruct (Sem b fd S1 F1 m va t m' vr Q1 Va I R) as (I' & R' & V). split; [ exact I' | split; [ exact R' | ] ]. cbn [set_opttemp].
     apply (tm_set lp pool gB k0 nb0 Q [] [] [] (SF1, []) [OH._behavior] [] le T OH._t'1 vr eq_refl); intros Hm; try discriminate Hm. exact V.
   Qed.
@@ -128,7 +128,7 @@ Section SPARK.
   Proof.
     intros b fd S F m va t m' vr Ev Va I R. assert (Efd : fd = Internal OH.f_spawn_object) by (refine (is_fn lp H12 21 _ _ _ _ _ S F); vm_compute; reflexivity).
     rewrite Efd in Ev. apply ObjAlloc.fcall_inv0 in Ev as (le & le' & out & Hb0 & Hx & Hr); [ | reflexivity ].
-    pose proof (w_entry lp pool gB k0 nb0 Q [] [] [] (SF1, []) [OH._behavior] [] _ [any; any; AB] _ va le eq_refl eq_refl eq_refl Va Hb0) as T.
+    pose proof (w_entry lp pool gB k0 nb0 Q [] [] [] (SF1, []) [OH._behavior] [] (fn_params OH.f_spawn_object) [any; any; AB] (fn_temps OH.f_spawn_object) va le eq_refl eq_refl eq_refl Va Hb0) as T.
     change (fn_body OH.f_spawn_object) with (Ssequence (Ssequence (fst_s (fst_s (fn_body OH.f_spawn_object))) (snd_s (fst_s (fn_body OH.f_spawn_object)))) (snd_s (fn_body OH.f_spawn_object))) in Hx.
     destruct so_chk as (C1 & C2).
     apply RA.seq_inv in Hx as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & Hne)].
@@ -139,7 +139,7 @@ Section SPARK.
     - exfalso. apply RA.seq_inv in X1 as [(t3 & le3 & m3 & t4 & X3 & X4) | (X3 & _)]; [ apply RA.set_inv in X4 as (_ & _ & _ & _ & E) | inv X3 ]; congruence.
   Qed.
   (* the free list's test *)
-  Lemma fo_nx : forall co, (genv_cenv G) ! OH._ObjectNode = Some co -> field_offset G OH._next (co_members co) = OK (96, Full).
+  Lemma fo_nx : forall co, (genv_cenv G) ! OH._ObjectNode = Some co -> field_offset G OH._next (co_members co) = Errors.OK (96, Full).
   Proof. apply (RA.fo_ok_lift CEH); [ vm_compute; reflexivity | exact ceh_ext ]. Qed.
   Lemma ev_free : forall m le v, eval_expr G empty_env le m (Efield (Evar OH._gFreeObjectList (Tstruct OH._ObjectNode noattr)) OH._next (tptr (Tstruct OH._ObjectNode noattr))) v ->
     Mem.load Mint32 m fl 96 = Some v.
@@ -147,10 +147,10 @@ Section SPARK.
     intros m le v H. inv H. match goal with X : eval_lvalue _ _ _ _ (Efield _ _ _) _ _ _ |- _ => inv X end;
       match goal with Ht : typeof _ = _ |- _ => cbn in Ht; try discriminate Ht end.
     match goal with Ht : Tstruct _ _ = Tstruct _ _ |- _ => injection Ht as <- <- end.
-    match goal with Hf0 : field_offset _ _ (co_members ?co) = OK _, Hc : _ ! _ = Some ?co |- _ => rewrite (fo_nx _ Hc) in Hf0; injection Hf0; intros; subst end.
+    match goal with Hf0 : field_offset _ _ (co_members ?co) = Errors.OK _, Hc : _ ! _ = Some ?co |- _ => rewrite (fo_nx _ Hc) in Hf0; injection Hf0; intros; subst end.
     match goal with He : eval_expr _ _ _ _ (Evar _ _) _ |- _ => inv He end.
     match goal with X : eval_lvalue _ _ _ _ (Evar _ _) _ _ _ |- _ => apply RA.lv_gvar in X as (Sf & -> & ->); [ | apply PTree.gempty ] end.
-    change (Genv.find_symbol G OLP._gFreeObjectList = Some loc) in Sf. rewrite Hf in Sf. injection Sf as <-.
+    pose proof (eq_trans (eq_sym Hf) Sf) as Q0. injection Q0 as <-.
     match goal with Hd2 : deref_loc (typeof (Evar _ _)) _ _ _ _ _ |- _ => inv Hd2 end; try (match goal with Ha : access_mode _ = _ |- _ => cbn in Ha; discriminate Ha end).
     match goal with Hd : deref_loc _ _ _ _ _ _ |- _ => inv Hd end; try (match goal with Ha : access_mode _ = _ |- _ => cbn in Ha; discriminate Ha end).
     match goal with Ha : access_mode _ = By_value _ |- _ => cbn in Ha; injection Ha as <- end.
@@ -159,7 +159,7 @@ Section SPARK.
   Lemma room : forall m v ty b, Mem.load Mint32 m fl 96 = Some v -> sem_binary_operation G One v (tptr (Tstruct OH._ObjectNode noattr)) Vnullptr (tptr tvoid) m = Some b ->
     bool_val b ty m = Some true -> ty = tint -> ROOM pool fl m.
   Proof.
-    intros m v ty b L E B ->. right. intros fs Fr ->. unfold OW.free_list, OW.ld32 in Fr. change OW.O_NEXT with 96 in Fr. rewrite CM.load_eq, L in Fr.
+    intros m v ty b L E B ->. right. intros fs Fr ->. unfold OW.free_list, OW.ld32 in Fr. change OW.O_NEXT with 96 in Fr. rewrite OW.CM.load_eq, L in Fr.
     assert (Z0 : v = Vnullptr).
     { unfold OW.WFUEL in Fr. cbn [OW.free_from] in Fr. unfold OW.veqb in Fr. destruct (Val.eq v Vnullptr) as [X | X]; [ exact X | exfalso ].
       repeat match type of Fr with match ?x with _ => _ end = _ => destruct x; try discriminate Fr end. }
@@ -170,7 +170,7 @@ Section SPARK.
   Proof.
     intros b fd S F m va t m' vr Ev Va I. assert (Efd : fd = Internal OH.f_try_to_spawn_object) by (refine (is_fn lp H12 21 _ _ _ _ _ S F); vm_compute; reflexivity).
     rewrite Efd in Ev. apply ObjAlloc.fcall_inv0 in Ev as (le & le' & out & Hb0 & Hx & Hr); [ | reflexivity ].
-    pose proof (w_entry lp pool gB k0 nb0 Q [] [] [] (SF1, []) [OH._behavior] [] _ [any; any; any; any; AB] _ va le eq_refl eq_refl eq_refl Va Hb0) as T.
+    pose proof (w_entry lp pool gB k0 nb0 Q [] [] [] (SF1, []) [OH._behavior] [] (fn_params OH.f_try_to_spawn_object) [any; any; any; any; AB] (fn_temps OH.f_try_to_spawn_object) va le eq_refl eq_refl eq_refl Va Hb0) as T.
     apply RA.seq_inv in Hx as [(t1 & le1 & m1 & t2 & X1 & X2) | (X1 & Hne)]; [ | apply RA.set_inv in X1 as (_ & _ & _ & _ & E); contradiction ].
     destruct (h_stmt _ _ _ _ _ _ _ false X1 eq_refl T I) as (I1 & R1 & T1 & _). apply RA.set_inv in X1 as (v & Ev1 & -> & -> & _). apply ev_free in Ev1.
     apply RA.if_inv in X2 as (w & c & Ec & Bc & X2). apply RA.ev_binop in Ec as (v1 & v2 & E1 & E2 & Ec). apply RA.ev_temp in E1. rewrite PTree.gss in E1. injection E1 as <-.
@@ -203,7 +203,8 @@ Section SPARK.
     destruct (w_fun_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] R9 R4 HQ eq_refl btab [TRY] Good _ _ _ Gl m [] t m' vr Ev (Forall2_nil _) I) as (A & B & _). exact (conj A B).
   Qed.
 End SPARK.
-Lemma spark_dm : (prog_defmap BO.prog) ! SLOOP = Some (Gfun (Internal BO.f_bhv_sparkle_spawn_loop)).
-Proof. vm_compute. reflexivity. Qed.
+Lemma spark_fn : forall lp, linked12 lp -> forall b fd, Genv.find_symbol (lp_ge lp) SLOOP = Some b -> Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some fd ->
+  fd = Internal BO.f_bhv_sparkle_spawn_loop.
+Proof. intros lp H12 b fd S F. refine (is_fn lp H12 9 _ _ _ _ _ S F). vm_compute. reflexivity. Qed.
 Lemma spark_nst : OtherTab.nst_in SLOOP = false.
 Proof. vm_compute. reflexivity. Qed.

@@ -218,9 +218,9 @@ Proof.
     + apply (fr_keep _ _ _ _ _ _ _ R (bw_o _ _ _ _ _ D)). intros i _ [E | (E & _)]; revert E; [ ne Hco Hcc | ne Hco Hp ].
     + apply (kd_ow pool k0 _ _ m m' R). intros b q [-> | (_ & Q)] E; [ exfalso; revert E; ne Hcc Hp | lia ].
 Qed.
-Lemma sp_ow : forall m m', fr (Ow pool bcc k0) m m' -> SpW m -> SpW m'.
+Lemma sp_ow : forall {lm : LinkWalk.RLim} m m', fr (Ow pool bcc k0) m m' -> SH.SpW (LM := lm) lp pool bco la fl gol k0 rs m -> SH.SpW (LM := lm) lp pool bco la fl gol k0 rs m'.
 Proof.
-  intros m m' R. apply (SH.spw_own lp pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 rs bcc m m' Hcc). refine (fr_impl _ _ _ _ _ R).
+  intros lm m m' R. apply (SH.spw_own lp pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 rs bcc m m' Hcc). refine (fr_impl _ _ _ _ _ R).
   intros b z _ [-> | (-> & D)]; [ left; reflexivity | right ]. split; [ reflexivity | exists (z - oo); split; [ lia | lia ] ].
 Qed.
 Lemma cst_ow : forall i m m', fr (Ow pool bcc k0) m m' -> CST i m -> CST i m'.
