@@ -67,7 +67,7 @@ Hypothesis Rk : 0 <= km < OW.NSLOT.
 Hypothesis G : gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF.
 Hypothesis Mo : forall pool mo, mslot ge m pool mo -> mo = Ptrofs.repr (km * OW.OSZ).
 (* the call: Hframe_keeps_MF, Hframe_keeps_world *)
-Hypothesis F : MarioFoot.MF ge bm m m'.
+Hypothesis F : MarioFoot.MFw ge bm m m'.
 Hypothesis W : ffw ge bm m'.
 (* what it leaves in his cells *)
 Variables (a st : Z) (sx sz ox oz : float32) (tm : Z).

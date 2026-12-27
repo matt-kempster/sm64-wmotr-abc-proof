@@ -1704,7 +1704,7 @@ Section IF.
       intros j Hj. cbv [size_chunk] in Hj. right. left. split; [ reflexivity | ].
       exists k. split; [ right; exact Hk | ].
       unfold CollWalk.OW.OSZ, SLOT in *. split; [ lia | ].
-      unfold slot_prot. pose proof (coll_ne k Hk). intros [[_ X] | [[_ X] | [X | [X | [X | [X | [X | [X | [[X _] | [[_ X] | [_ X]]]]]]]]]]]; first [ lia | contradiction ]. }
+      unfold slot_prot. pose proof (coll_ne k (proj1 Hk)). intros [[_ X] | [[_ X] | [X | [X | [X | [X | [X | [X | [[X _] | [[_ X] | [[_ [X _]] | [_ X]]]]]]]]]]]]; first [ lia | contradiction ]. }
     assert (L5 : Mem.load Mint32 m5 bm 164 = Mem.load Mint32 m3 bm 164).
     { apply (Mem.load_store_other _ _ _ _ _ _ As). left. exact bm_pb. }
     (* the 100-coin star: dead, the course is 23 *)

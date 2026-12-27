@@ -650,7 +650,7 @@ Definition bud_free (m : mem) : Prop := forall pool mo k, mslot m pool mo -> 0 <
   OW.runs ge pool m k BUDS = true -> ~ MarioFoot.touched m pool mo k.
 Lemma node_mf : forall m hd b o, node m hd b o -> MarioFoot.node m hd b o.
 Proof. intros m hd b o N. induction N; [ constructor | econstructor; eassumption ]. Qed.
-Theorem mf_hk0 : forall bm m m' km, MarioFoot.MF ge bm m m' -> CollSlots.used_slot bm m -> 0 <= km < OW.NSLOT ->
+Theorem mf_hk0 : forall bm m m' km, MarioFoot.MFw ge bm m m' -> CollSlots.used_slot bm m -> 0 <= km < OW.NSLOT ->
   gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
   (forall pool mo, mslot m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) -> HK0 m m'.
 Proof.
@@ -672,20 +672,20 @@ Proof.
   - intros hd b o d P N D. exact (MarioFoot.mf_node _ _ _ _ F hd b o d P (node_mf _ _ _ _ N) D).
   - intros hd b o ch d P O D1 D2. exact (MarioFoot.mf_surf _ _ _ _ F hd b o ch d P O D1 D2).
 Qed.
-Corollary mf_hk : forall bm m m' km, MarioFoot.MF ge bm m m' -> CollSlots.used_slot bm m -> 0 <= km < OW.NSLOT ->
+Corollary mf_hk : forall bm m m' km, MarioFoot.MFw ge bm m m' -> CollSlots.used_slot bm m -> 0 <= km < OW.NSLOT ->
   gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
   (forall pool mo, mslot m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) ->
   (forall pool mo k, mslot m pool mo -> 0 <= k < OW.NSLOT -> u mo <> k * OW.OSZ -> OW.runs ge pool m k BUDS = true ->
      same m m' Mint32 pool (k * OW.OSZ + O_INTST)) -> HK m m'.
 Proof. intros bm m m' km F U Rk G Mo I. split; [ exact (mf_hk0 bm m m' km F U Rk G Mo) | exact I ]. Qed.
-Corollary free_hk : forall bm m m' km, MarioFoot.MF ge bm m m' -> CollSlots.used_slot bm m -> 0 <= km < OW.NSLOT ->
+Corollary free_hk : forall bm m m' km, MarioFoot.MFw ge bm m m' -> CollSlots.used_slot bm m -> 0 <= km < OW.NSLOT ->
   gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
   (forall pool mo, mslot m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) -> bud_free m -> HK m m'.
 Proof.
   intros bm m m' km F U Rk G Mo B. apply (mf_hk bm m m' km F U Rk G Mo). intros pool mo k M R N Ru.
   assert (ML : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo)).
   { destruct M as (_ & g & Sg & L). unfold gl in G. rewrite Sg, CM.load_eq, L in G. symmetry. exact G. }
-  destruct (MarioFoot.mf_ist _ _ _ _ F U pool mo k ML R) as [E | T]; [ | exact E | destruct (B pool mo k M R N Ru T) ].
+  destruct (MarioFoot.mf_ist _ _ _ _ F U pool mo k ML R) as [E | T]; [ | exact E | destruct (B pool mo k M R N Ru (proj1 T)) ].
   rewrite (Mo pool mo M) in *. unfold MarioFoot.apart_mo.
   rewrite Ptrofs.unsigned_repr in * by (change Ptrofs.max_unsigned with 4294967295; unfold OW.NSLOT, OW.OSZ in *; lia).
   unfold OW.OSZ in *. lia.

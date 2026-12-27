@@ -393,7 +393,7 @@ Hypothesis Hdma : os_dma_floor.
 
 Lemma gl_bm : forall m0 ch d, LidHold.gl ge m0 ch level_update._gMarioStates d = Mem.load ch m0 bm d.
 Proof using Hbm. intros m0 ch d. unfold LidHold.gl. rewrite Hbm. apply LidHold.CM.load_eq. Qed.
-Lemma mobj_eq : forall m m', MF.MF ge bm m m' -> LidHold.gl ge m' Mint32 OLP._gMarioObject 0 = LidHold.gl ge m Mint32 OLP._gMarioObject 0.
+Lemma mobj_eq {a b : Prop} : forall m m', @MF.MFg a b ge bm m m' -> LidHold.gl ge m' Mint32 OLP._gMarioObject 0 = LidHold.gl ge m Mint32 OLP._gMarioObject 0.
 Proof using Type.
   intros m m' F. unfold LidHold.gl. destruct (Genv.find_symbol ge OLP._gMarioObject) as [g|] eqn:Sg; [ | reflexivity ]. rewrite !LidHold.CM.load_eq.
   exact (MF.mf_gl _ _ _ _ F OLP._gMarioObject g Mint32 0 ltac:(unfold MF.mf_ids; cbn [In app]; auto 20) Sg).
@@ -422,13 +422,13 @@ Qed.
    HoldFrame's stages (Sb .. Sn0) would have to carry it, as they do gent *)
 Definition over_low (m : mem) : Prop := exists y, Mem.load Mfloat32 m bm 64 = Some (Vsingle y) /\ Float32.cmp Cle (fi (-7900)) y = true.
 
-Theorem entry_closed : forall c m m' km v a st sx sz ox oz tm, budget_ok c -> FS lp bm MWF (MF.Build_start c m) m -> coll_slots bm m ->
+Theorem entry_closed : forall c m m' km v a st sx sz ox oz tm, budget_ok c -> FS lp bm MWF (MF.Frame_start c m) m -> coll_slots bm m ->
   LidHold.hold ge m -> more ge m -> LidHold.rd_view ge m = Some v -> LidHold.talk v = false -> LidHold.v_unl v = true -> LidHold.v_lids v <> [] ->
   (* the stage facts at Mario's update *)
   HF.gent v = true -> HF.nod0 v = true -> HF.weq v = true -> over_low m ->
   0 <= km < LidHold.OW.NSLOT ->
   LidHold.gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
-  (forall pool mo, HK.mslot ge m pool mo -> mo = Ptrofs.repr (km * LidHold.OW.OSZ)) -> MF.MF ge bm m m' ->
+  (forall pool mo, HK.mslot ge m pool mo -> mo = Ptrofs.repr (km * LidHold.OW.OSZ)) -> MF.MFw ge bm m m' ->
   HK.his ge m' a st sx sz ox oz tm ->
   forall vargs t vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> MarioEma.run_entry ge m' v a st sx sz ox oz tm.
 Proof using All.
@@ -446,7 +446,7 @@ Proof using All.
   { unfold LidHold.btw in By |- *. apply andb_prop in By as (_ & By). rewrite Ylo, By. reflexivity. }
   assert (P : Pos3 bm m (fi (-67)) y (fi (-16))) by exact (conj Cx (conj Ly Cz)).
   assert (C : calm ge m (fi (-67)) (fi (-16))) by exact (entry_calm ge m v (fi (-67)) (fi (-16)) WO Un NL En ltac:(vm_compute; reflexivity)).
-  assert (QQ : FS lp bm MWF (MF.Build_start c m) m' /\ DROP ge bm m m').
+  assert (QQ : FS lp bm MWF (MF.Frame_start c m) m' /\ DROP ge bm m m').
   { refine (ema_chain lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore HnsBM HnsAB HnsBC Hrc Hrr Hra Hlsf Hbm Hwin Hintl
               c m 6450 _ y _ (DROP ge bm m) Hb HF0 Hsl Ca (or_intror (or_intror eq_refl)) P By C (drop_stay ge bm m) _ vargs t m' vr Hev).
     intros m1 t1 m2 vr1 c1 Ok FW Rc Bc Fr Y Kf Ev.
@@ -472,7 +472,7 @@ Proof using All.
   - intros _. exact Ea.
   - intros _. destruct (dr_y _ _ _ _ D) as (y2 & Ly2 & Lo2). exists bm, y2. split; [ exact Hbm | split; [ exact Ly2 | ] ].
     unfold LidHold.btw. rewrite Lo2. cbn [andb].
-    destruct (FS_rd lp bm MWF (MF.Build_start c m) Hb m' HF1) as (_ & _ & _ & c2 & (_ & _ & _ & Py & _) & ((Fy & _) & Bd & _)).
+    destruct (FS_rd lp bm MWF (MF.Frame_start c m) Hb m' HF1) as (_ & _ & _ & c2 & (_ & _ & _ & Py & _) & ((Fy & _) & Bd & _)).
     change OFS_POSY with 64 in Py. rewrite Ly2 in Py. injection Py as ->.
     pose proof (credit_nonneg (c_action c2) (state_of c2) (timer_of c2) (Binary.B2R 24 128 (c_vely c2))) as Cn. unfold credit_of, PHI_K, PHI_A in Bd.
     destruct (fi_v 8000 ltac:(lia)) as ((F2 & _) & V2). apply (cmp_R Cle); [ exact Fy | exact F2 | ]. rewrite V2. lra.

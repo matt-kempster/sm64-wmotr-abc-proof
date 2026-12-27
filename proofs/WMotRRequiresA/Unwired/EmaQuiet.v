@@ -34,7 +34,7 @@ Hypothesis U : CollSlots.used_slot bm m.
 Hypothesis Rk : 0 <= km < OW.NSLOT.
 Hypothesis G : gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF.
 Hypothesis Mo : forall pool mo, mslot ge m pool mo -> mo = Ptrofs.repr (km * OW.OSZ).
-Hypothesis F : MarioFoot.MF ge bm m m'.
+Hypothesis F : MarioFoot.MFw ge bm m m'.
 Hypothesis W : ffw ge bm m'.
 Variables (a st : Z) (sx sz ox oz : float32) (tm : Z).
 Hypothesis S : his ge m' a st sx sz ox oz tm.
@@ -81,7 +81,7 @@ Proof using Hbm R U Rk G Mo F W S.
   destruct (q_act m (v_act v) (co_a _ _ _ (view_cells _ _ _ R))) as (i & Li & Ei).
   assert (I : In (Int.unsigned j) FfKeepCheck.dlg_acts).
   { rewrite Ej. unfold FfKeepCheck.dlg_acts. cbn [In]. destruct D as [-> | ->]; auto. }
-  destruct (MarioFoot.mf_dlg _ _ _ _ F U j Lj I) as [E | (pool & mo & k & L & Rk' & Ap & C & Ty)].
+  destruct (MarioFoot.mf_dlg _ _ _ _ F U j Lj I) as [E | (_ & pool & mo & k & L & Rk' & Ap & C & Ty)].
   - rewrite E in Li. injection Li as <-. congruence.
   - exfalso. assert (M : mslot ge m pool mo).
     { destruct W as (_ & (d & FD) & _). pose proof (ff_Lo _ _ _ _ FD) as Lo. change FFW_OBJ with MARIOOBJ_OFF in Lo.

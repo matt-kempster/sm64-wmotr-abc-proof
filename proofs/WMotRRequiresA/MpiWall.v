@@ -547,10 +547,10 @@ Section MW.
   (* THE ROW                                                               *)
   (* ==================================================================== *)
   (* his x and z, and every other slot's oInteractStatus, are kept; no dialog starts; his action and actionState are
-     kept, or his action is ACT_MOVE_PUNCHING *)
+     kept, or his action goes from ACT_PUNCHING to ACT_MOVE_PUNCHING *)
   Definition WAL (m m' : mem) : Prop := (exists km, AT bm pb km m /\ OTH bm pb km m m') /\ @MarioFoot.MFtg False True ge bm m m'
     /\ (Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12 /\ Mem.load Mint16unsigned m' bm 24 = Mem.load Mint16unsigned m bm 24
-        \/ Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr 8389719))).
+        \/ Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 8389504)) /\ Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr 8389719))).
   Theorem ckpw_both : forall m t m' vr c, mem_ok m -> fworld lp bm m -> mpi_in bm m -> FR bm m -> mem_ok m' ->
       read_cells bm m c -> budget_ok c ->
       eval_funcall function_entry2 ge m (Internal INT.f_check_kick_or_punch_wall) [Vptr bm Ptrofs.zero] t m' vr ->
@@ -564,7 +564,7 @@ Section MW.
     set (B := - 1 - km). assert (B1 : (B <=? 0) = true) by exact (bx1 km (proj1 Hkm)). assert (B0 : B <= 0) by exact (proj1 (Z.leb_le _ _) B1).
     assert (Fin : OUT lp bm False m m' c -> IF.Inv lp bm pb km m AUD B m' ->
               (Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12 /\ Mem.load Mint16unsigned m' bm 24 = Mem.load Mint16unsigned m bm 24
-               \/ Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr 8389719))) -> OUT lp bm False m m' c /\ WAL m m').
+               \/ Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 8389504)) /\ Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr 8389719))) -> OUT lp bm False m m' c /\ WAL m m').
     { intros O I X. split; [exact O |]. split; [exists km; split; [exact HA | exact (oth_inv lp bm pb Hbm Hpb km km m m' (proj1 Hkm) FW HA I)] |].
       split; [exact (proj1 O) | exact X]. }
     assert (Kva : forall PX, MpiVal.KV bm pb PX m m' ->
@@ -607,7 +607,7 @@ Section MW.
     { exact (Fin (fin_kv lp bm pb Hbm Hpb _ km m m' c HA FW HIn HF Hc I2 HK HP (KF (kv_trans _ _ _ _ _ _ K1 K2))) I3 (or_introl (Kva _ (KF (kv_trans _ _ _ _ _ _ K1 K2))))). }
     assert (LF : forall ch d v, Mem.load ch mZ bm d = Some v -> Mem.load ch m' bm d = Some v).
     { intros ch d0 v L. rewrite <- L. apply (Mem.load_free _ _ _ _ _ F1). left. intros ->. exact (ND Vbm). }
-    refine (Fin _ I3 (or_intror (LF _ _ _ W1))).
+    refine (Fin _ I3 (or_intror (conj (eq_trans C1 (f_equal (fun i => Some (Vint i)) Ea)) (LF _ _ _ W1)))).
     refine (fin_other lp bm pb Hbm Hpb km m m' c (Int.repr 8389719) (c_state c) (c_timer c) (c_vely c)
               HA FW HIn HF Hc I2 HK (LF _ _ _ W1) (LF _ _ _ W2) (LF _ _ _ W3) (LF _ _ _ W4) (LF _ _ _ W5) _
               (punch_move c Hb Ea) _).

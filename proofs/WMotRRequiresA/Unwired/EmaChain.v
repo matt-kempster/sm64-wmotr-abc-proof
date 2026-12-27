@@ -32,7 +32,7 @@ Module RA := RenderAnim.
 Module MF := MarioFoot.
 Module CUT := mario_actions_cutscene.
 
-Lemma on_bk : forall ge bm m m', MF.MF ge bm m m' -> forall hd s, part_head ge m hd -> on_list m' hd s -> on_list m hd s.
+Lemma on_bk {a b : Prop} : forall ge bm m m', @MF.MFg a b ge bm m m' -> forall hd s, part_head ge m hd -> on_list m' hd s -> on_list m hd s.
 Proof.
   intros ge bm m m' K hd s P. pose proof (fun b o d => MF.mf_node _ _ _ _ K hd b o d P) as C. clear P. unfold MF.same in C. intros O.
   induction O as [ bn on s L | bn on nx s L O IH ].
@@ -42,7 +42,7 @@ Proof.
     apply ol_next with nx; [ exact L0 | ]. apply IH. intros b1 o1 d N1. apply C. exact (MF.nd_next _ _ _ _ _ _ L0 N1).
 Qed.
 (* no wall there, across the calls: MF keeps the partition lists and their surfaces *)
-Lemma calm_mf : forall ge bm m m' x z, MF.MF ge bm m m' -> calm ge m x z -> calm ge m' x z.
+Lemma calm_mf {a b : Prop} : forall ge bm m m' x z, @MF.MFg a b ge bm m m' -> calm ge m x z -> calm ge m' x z.
 Proof.
   intros ge bm m m' x z K (Gr & C). split; [ exact Gr | ]. intros y r Fy Fr Hr c hd s Ec H O.
   assert (H0 : wall_hd ge m c hd).
@@ -173,7 +173,7 @@ Section FRAME.
 Variable c0 : MF.start.
 Hypothesis Hb : budget_ok (MF.st_c c0).
 Notation FSc := (FS lp bm MWF c0).
-Lemma FS_rd : forall m, FSc m -> mem_ok m /\ fworld lp bm m /\ MF.MF ge bm (MF.st_m c0) m /\ exists c, read_cells bm m c /\ budget_ok c.
+Lemma FS_rd : forall m, FSc m -> mem_ok m /\ fworld lp bm m /\ MF.MFq (MF.st_tk c0) ge bm (MF.st_m c0) m /\ exists c, read_cells bm m c /\ budget_ok c.
 Proof.
   intros m (A & B & c & C & D & E). split; [ exact A | split; [ exact B | split; [ exact E | ] ] ]. exists c. split; [ exact C | ].
   exact (chain_keeps_budget wmotr_floor wmotr_gap_proved wmotr_pole wmotr_poles_proved wmotr_cannon wmotr_cannons_proved _ c Hb D).
@@ -351,15 +351,15 @@ Lemma stay_facts : forall a, stay_act a -> Int.eq (Int.repr a) Int.zero = false 
 Proof. destruct cut_grps as (G1 & G2 & G3). intros a [-> | [-> | ->]]; (split; [ | split; [ | split ] ]); try assumption; vm_compute; reflexivity. Qed.
 
 Theorem ema_chain : forall c m a x y z (Q : mem -> Prop),
-  budget_ok c -> FS lp bm MWF (MF.Build_start c m) m -> coll_slots bm m ->
+  budget_ok c -> FS lp bm MWF (MF.Frame_start c m) m -> coll_slots bm m ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr a)) -> stay_act a ->
   Pos3 bm m x y z -> LidHold.btw (-8000) 8000 y = true -> calm ge m x z ->
   (forall m1 m2, Q m1 -> STAY ge bm m1 m2 -> Q m2) ->
-  (forall m1 t1 m2 vr1 c1, mem_ok m1 -> fworld lp bm m1 -> read_cells bm m1 c1 -> budget_ok c1 -> fresh bm m1 -> STAY ge bm m m1 -> MF.MF ge bm m m1 ->
+  (forall m1 t1 m2 vr1 c1, mem_ok m1 -> fworld lp bm m1 -> read_cells bm m1 c1 -> budget_ok c1 -> fresh bm m1 -> STAY ge bm m m1 -> MF.MFw ge bm m m1 ->
      evf m1 (Internal CUT.f_mario_execute_cutscene_action) [Vptr bm Ptrofs.zero] t1 m2 vr1 -> vr1 = Vint Int.zero /\ Q m2) ->
-  forall vargs t m' vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> FS lp bm MWF (MF.Build_start c m) m' /\ Q m'.
+  forall vargs t m' vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> FS lp bm MWF (MF.Frame_start c m) m' /\ Q m'.
 Proof using All.
-  intros c m a x y z Q Hb HF Hsl La A P By C Qst HAND vargs t m' vr Hev. set (c0 := MF.Build_start c m) in *.
+  intros c m a x y z Q Hb HF Hsl La A P By C Qst HAND vargs t m' vr Hev. set (c0 := MF.Frame_start c m) in *.
   assert (Hb0 : budget_ok (MF.st_c c0)) by exact Hb.
   destruct (stay_facts a A) as (Az & Ag & Ac & Ai).
   destruct (ProRows.fc_entry ge m mario.f_execute_mario_action vargs t m' vr eq_refl Hev) as (le & le' & t' & out & _ & X). clear Hev. rewrite body_shape in X.
@@ -418,7 +418,7 @@ Proof using All.
   apply UmiFoot.seq_n in X as (t12 & le12 & m12 & t13 & X1 & X); [ | exact Su ].
   pose proof (nas_ok _ _ _ _ _ _ _ _ _ _ X1 Nu) as K1. rewrite K2 in K1.
   assert (HU : hs lp (FS lp bm MWF c0) (FSf lp bm MWF c0) (p_u EP)).
-  { apply (hs_call lp LOm bm SafeB MWF Hcall Hgms Hnoa c0 _ _ _ _ Hb0 Cu Iu Hrc).
+  { apply (hs_call lp LOm bm SafeB MWF Hcall Hgms Hnoa c0 _ _ _ _ Hb0 Cu Iu (fun _ => Logic.I) Hrc).
     - intros m0 H0. split; [ exact H0 | ]. split; [ unfold xpre; rewrite D5, D4; exact I | exact I ].
     - intros m0 vr0 H0 Hp. unfold post_of, is_umi in Hp. rewrite Pos.eqb_refl in Hp. exact (conj H0 Hp). }
   assert (XU : forall m0, FS lp bm MWF c0 m0 -> FS lp bm MWF c0 m0 /\ xpre bm mario._update_mario_inputs m0)
@@ -449,7 +449,7 @@ Proof using All.
   apply UmiFoot.seq_n in X as (t16 & le16 & m16 & t17 & X1 & X); [ | exact Sm ].
   pose proof (nas_ok _ _ _ _ _ _ _ _ _ _ X1 Nm) as K1. rewrite K2 in K1.
   assert (HP : hs lp (fun m0 => FSf lp bm MWF c0 m0 /\ mpi_in bm m0) (FSf lp bm MWF c0) (p_mp EP)).
-  { apply (hs_call lp LOm bm SafeB MWF Hcall Hgms Hnoa c0 _ _ _ _ Hb0 Cmp Imp Hrc).
+  { apply (hs_call lp LOm bm SafeB MWF Hcall Hgms Hnoa c0 _ _ _ _ Hb0 Cmp Imp (fun _ => Logic.I) Hrc).
     - intros m0 ((H0 & H1) & H2). split; [ exact H0 | ].
       split; [ unfold xpre, is_fk; rewrite Pos.eqb_refl, orb_true_r; exact H1 | ]. unfold spre, is_mpi. rewrite Pos.eqb_refl. exact H2.
     - intros m0 vr0 H0 Hp. unfold post_of, is_fk in Hp. rewrite Pos.eqb_refl, !orb_true_r in Hp. exact (conj H0 Hp). }

@@ -274,7 +274,7 @@ Hypothesis Lo : Mem.load Mint32 m bm 136 = Some (Vptr pool (Ptrofs.repr (km * 60
 Hypothesis TO : MarioFoot.touched m pool (Ptrofs.repr (km * 608)) k.
 Lemma ukm : u (Ptrofs.repr (km * 608)) = km * 608.
 Proof using All. apply Ptrofs.unsigned_repr. change Ptrofs.max_unsigned with 4294967295. lia. Qed.
-Lemma t3_mf : MarioFoot.MF G bm m m3.
+Lemma t3_mf : MarioFoot.MFw G bm m m3.
 Proof using All.
   pose proof ukm as U. pose proof pool_bm as Npb.
   assert (GL : forall id b ch z, Genv.find_symbol G id = Some b -> id <> level_update._gMarioStates -> id <> object_list_processor._gObjectPool ->
@@ -303,7 +303,7 @@ Proof using All.
     destruct (Z.eq_dec j k) as [-> | Nj]; [ | lia ].
     unfold MarioFoot.mf_cells in I. cbn [In] in I. change O_POSY with 164 in I.
     repeat (destruct I as [I | I]; [ injection I as <- <-; cbn [size_chunk]; lia | ]). destruct I.
-  - intros _ j Rj _. destruct (Z.eq_dec j k) as [-> | Nj]; [ right; exact TO | left ].
+  - intros _ j Rj _. destruct (Z.eq_dec j k) as [-> | Nj]; [ right; exact (conj TO (or_introl Logic.I)) | left ].
     change MarioFoot.MF_IST with 308. apply t3_ld; [ intros _; cbn [size_chunk]; lia | intros E; exfalso; exact (Npb E) ].
 Qed.
 Lemma t3_atb : forall x y z, gl G m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm 136 -> CollSlots.used_slot bm m -> atb x y z m -> atb x y z m3.

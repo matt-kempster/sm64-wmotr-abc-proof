@@ -92,7 +92,7 @@ Variables (m m' : mem) (v : view) (a st : Z) (sx sz ox oz : float32) (tm : Z).
 Hypothesis R : rd_view ge m = Some v.
 Hypothesis G : gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF.
 Hypothesis X : STAYX ge bm m m'.
-Hypothesis F : MF.MF ge bm m m'.
+Hypothesis F : MF.MFw ge bm m m'.
 Hypothesis S : his ge m' a st sx sz ox oz tm.
 Lemma gl_bm : forall m0 ch d, gl ge m0 ch level_update._gMarioStates d = Mem.load ch m0 bm d.
 Proof. intros m0 ch d. unfold gl. rewrite Hbm. apply CM.load_eq. Qed.
@@ -117,10 +117,10 @@ Proof using All.
 Qed.
 End READ.
 
-Theorem talk_closed : forall c m m' km v a st sx sz ox oz tm, budget_ok c -> FS lp bm MWF (MF.Build_start c m) m -> coll_slots bm m ->
+Theorem talk_closed : forall c m m' km v a st sx sz ox oz tm, budget_ok c -> FS lp bm MWF (MF.Frame_start c m) m -> coll_slots bm m ->
   more ge m -> rd_view ge m = Some v -> talk v = true -> 0 <= km < OW.NSLOT ->
   gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
-  (forall pool mo, mslot ge m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) -> MF.MF ge bm m m' ->
+  (forall pool mo, mslot ge m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) -> MF.MFw ge bm m m' ->
   his ge m' a st sx sz ox oz tm ->
   forall vargs t vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> run_talk ge m m' v a st sx sz ox oz tm.
 Proof using All.
