@@ -60,8 +60,7 @@ Ltac inl := unfold hc; repeat (first [ left; reflexivity | right ]).
 Lemma k_rings : OW.rings m' pool la = OW.rings m pool la.
 Proof.
   apply ObjStep.rings_link.
-  - intros k R. unfold OW.ld32. rewrite !CM.load_eq. exact (ka k 96 Mint32 R ltac:(inl)).
-  - intros k R. unfold OW.ld32. rewrite !CM.load_eq. exact (ka k 100 Mint32 R ltac:(inl)).
+  - intros k R. unfold OW.ld32, OW.O_PREV, OW.O_NEXT. rewrite !CM.load_eq. split; [ exact (ka k 100 Mint32 R ltac:(inl)) | exact (ka k 96 Mint32 R ltac:(inl)) ].
   - intros z. unfold OW.ld32. rewrite !CM.load_eq. exact (Kg _ la Mint32 z ltac:(gkc) Hl).
 Qed.
 Lemma k_free : OW.free_list m' pool fl = OW.free_list m pool fl.
@@ -87,6 +86,10 @@ Proof.
   intros rs i id Vr Hi. pose proof k_rings as E. rewrite Vr in E. unfold ring_runs. rewrite (ObjLoop.rings_nth _ _ _ _ Vr i Hi), (ObjLoop.rings_nth _ _ _ _ E i Hi).
   cbv beta iota. f_equal. apply filter_ext_in. intros k I. apply k_run. exact (ObjLoop.ring_k _ _ _ _ i _ Vr Hi I).
 Qed.
+Lemma all_len : forall x rs, OW.rings x pool la = Some rs -> List.length rs = OW.NLIST.
+Proof.
+  intros x rs E. refine (proj1 (proj1 (ObjRing.rings_iff pool x la rs _) E)). intros X. subst la. pose proof (Genv.genv_vars_inj G _ _ Hl Hp) as Y. discriminate Y.
+Qed.
 Lemma k_mo : Mem.load Mint32 m' gmo 0 = Mem.load Mint32 m gmo 0.
 Proof. exact (Kg _ gmo Mint32 0 ltac:(gkc) Hmo). Qed.
 Lemma k_scr : OW.scr_ok G m -> OW.scr_ok G m'.
@@ -105,8 +108,8 @@ Proof.
   - intros j Ij. change OW.O_CMD with 460. destruct (Z.eq_dec j k0) as [-> | N].
     + destruct (run_word m' RUN) as (b & o & _ & L'). exists b, o. exact L'.
     + destruct (D j Ij) as (b & o & L'). exists b, o. rewrite (k_cmd j); [ exact L' | | exact N ].
-      apply in_concat in Ij as (l & Il & Ik). destruct (In_nth _ _ [] Il) as (i & Hi & <-). refine (ObjLoop.ring_k _ _ _ _ i _ A _ Ik).
-      rewrite <- (ObjRing.rings_len _ _ _ _ A). exact Hi.
+      apply in_concat in Ij as (l & Il & Ik). destruct (In_nth _ _ [] Il) as (i & Hi & <-). refine (ObjLoop.ring_k m pool la rs i _ A _ Ik).
+      pose proof (all_len m rs A) as El. lia.
   - exact (k_scr E).
 Qed.
 Theorem k_lists : OL.lists_ok G m -> OL.lists_ok G m'.
