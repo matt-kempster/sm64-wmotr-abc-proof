@@ -1,8 +1,8 @@
 (* ======================================================================= *)
 (* WallMiss.v -- a wall search that hits nothing moves nothing.             *)
 (*   wmiss       the tests of find_wall_collisions_from_list on one surface *)
-(*               (height, plane distance, the edges of a wall whose flag    *)
-(*               says "x projection", either sign of the normal) reject it  *)
+(*               (height, plane distance, the edges of a wall in either     *)
+(*               projection, either sign of the normal) reject it           *)
 (*   list_miss   every surface of the list rejects the point: the result is *)
 (*               0 and no memory changes                                    *)
 (*   walls_miss  find_wall_collisions, both lists of the point's cell: the  *)
@@ -56,13 +56,16 @@ Definition plane (x y z nx ny nz oo : float32) : float32 :=
 (* the code's edge test, w = -z *)
 Definition edge (y z : float32) (yi wi yj wj : float32) : float32 :=
   Float32.sub (Float32.mul (Float32.sub yi y) (Float32.sub wj wi)) (Float32.mul (Float32.sub wi (Float32.neg z)) (Float32.sub yj yi)).
+(* without the flag "x projection": w = x *)
+Definition xedge (y x : float32) (yi wi yj wj : float32) : float32 :=
+  Float32.sub (Float32.mul (Float32.sub yi y) (Float32.sub wj wi)) (Float32.mul (Float32.sub wi x) (Float32.sub yj yi)).
 Definition nw (z : int) : float32 := f32i (Int.neg z).
 Definition gt0 (f : float32) : bool := Float32.cmp Cgt f (Float32.of_bits (Int.repr 0)).
 Definition lt0 (f : float32) : bool := Float32.cmp Clt f (Float32.of_bits (Int.repr 0)).
 
 Record wmiss (m : mem) (b : block) (o : ptrofs) (x y z r : float32) : Prop := WM {
   wm_o : u o + 48 <= Ptrofs.max_unsigned;
-  wm_t : exists ly uy fl nx ny nz oo y1 z1 y2 z2 y3 z3,
+  wm_t : exists ly uy fl nx ny nz oo y1 z1 y2 z2 y3 z3 x1 x2 x3,
     Mem.load Mint16signed m b (u o + 6) = Some (Vint ly) /\ Mem.load Mint16signed m b (u o + 8) = Some (Vint uy)
     /\ Mem.load Mint8signed m b (u o + 4) = Some (Vint fl)
     /\ Mem.load Mfloat32 m b (u o + 28) = Some (Vsingle nx) /\ Mem.load Mfloat32 m b (u o + 32) = Some (Vsingle ny)
@@ -70,13 +73,18 @@ Record wmiss (m : mem) (b : block) (o : ptrofs) (x y z r : float32) : Prop := WM
     /\ Mem.load Mint16signed m b (u o + 12) = Some (Vint y1) /\ Mem.load Mint16signed m b (u o + 14) = Some (Vint z1)
     /\ Mem.load Mint16signed m b (u o + 18) = Some (Vint y2) /\ Mem.load Mint16signed m b (u o + 20) = Some (Vint z2)
     /\ Mem.load Mint16signed m b (u o + 24) = Some (Vint y3) /\ Mem.load Mint16signed m b (u o + 26) = Some (Vint z3)
+    /\ Mem.load Mint16signed m b (u o + 10) = Some (Vint x1) /\ Mem.load Mint16signed m b (u o + 16) = Some (Vint x2)
+    /\ Mem.load Mint16signed m b (u o + 22) = Some (Vint x3)
     /\ (Float32.cmp Clt y (f32i ly) || Float32.cmp Cgt y (f32i uy)
         || Float32.cmp Clt (plane x y z nx ny nz oo) (Float32.neg r) || Float32.cmp Cgt (plane x y z nx ny nz oo) r
         || negb (Int.eq (Int.and fl (Int.repr 8)) Int.zero) 
            && (if gt0 nx then gt0 (edge y z (f32i y1) (nw z1) (f32i y2) (nw z2)) || gt0 (edge y z (f32i y2) (nw z2) (f32i y3) (nw z3))
                  || gt0 (edge y z (f32i y3) (nw z3) (f32i y1) (nw z1))
                else lt0 (edge y z (f32i y1) (nw z1) (f32i y2) (nw z2)) || lt0 (edge y z (f32i y2) (nw z2) (f32i y3) (nw z3))
-                 || lt0 (edge y z (f32i y3) (nw z3) (f32i y1) (nw z1))))%bool = true }.
+                 || lt0 (edge y z (f32i y3) (nw z3) (f32i y1) (nw z1)))
+        || Int.eq (Int.and fl (Int.repr 8)) Int.zero
+           && (if gt0 nz then gt0 (xedge y x (f32i y1) (f32i x1) (f32i y2) (f32i x2)) || gt0 (xedge y x (f32i y2) (f32i x2) (f32i y3) (f32i x3)) || gt0 (xedge y x (f32i y3) (f32i x3) (f32i y1) (f32i x1))
+               else lt0 (xedge y x (f32i y1) (f32i x1) (f32i y2) (f32i x2)) || lt0 (xedge y x (f32i y2) (f32i x2) (f32i y3) (f32i x3)) || lt0 (xedge y x (f32i y3) (f32i x3) (f32i y1) (f32i x1))))%bool = true }.
 Definition vmiss (m : mem) (s : val) (x y z r : float32) : Prop := forall b o, s = Vptr b o -> wmiss m b o x y z r.
 Definition lmiss (m : mem) (hd : val) (x y z r : float32) : Prop := forall s, on_list m hd s -> vmiss m s x y z r.
 
@@ -159,6 +167,33 @@ Proof.
   intros P2 H2 P1 H1. evs. rewrite A1, A2, A3, A4, A5, A6. evs. repeat fcv.
   apply cond_b; assumption.
 Qed.
+(* the same without the flag: px for -pz *)
+Lemma wp_xedge : forall e ya wa yb wb a b (Q : post) L m y z f1 g1 f2 g2,
+  fnd L ya = Some (Vsingle f1) -> fnd L wa = Some (Vsingle g1) -> fnd L yb = Some (Vsingle f2) -> fnd L wb = Some (Vsingle g2) ->
+  fnd L SC._y = Some (Vsingle y) -> fnd L SC._px = Some (Vsingle z) ->
+  (gt0 (xedge y z f1 g1 f2 g2) = true -> wp ge e a Q L m) -> (gt0 (xedge y z f1 g1 f2 g2) = false -> wp ge e b Q L m) ->
+  wp ge e (Sifthenelse (Ebinop Ogt (Ebinop Osub
+     (Ebinop Omul (Ebinop Osub (Etempvar ya tfloat) (Etempvar SC._y tfloat) tfloat) (Ebinop Osub (Etempvar wb tfloat) (Etempvar wa tfloat) tfloat) tfloat)
+     (Ebinop Omul (Ebinop Osub (Etempvar wa tfloat) (Etempvar SC._px tfloat) tfloat) (Ebinop Osub (Etempvar yb tfloat) (Etempvar ya tfloat) tfloat) tfloat) tfloat)
+     (Econst_single (Float32.of_bits (Int.repr 0)) tfloat) tint) a b) Q L m.
+Proof.
+  intros e ya wa yb wb a b Q L m y z f1 g1 f2 g2 A1 A2 A3 A4 A5 A6 H1 H2. apply wp_if; [ assumption | ]. generalize dependent (wp ge e a Q L m). generalize dependent (wp ge e b Q L m).
+  intros P2 H2 P1 H1. evs. rewrite A1, A2, A3, A4, A5, A6. evs. repeat fcv.
+  apply cond_b; assumption.
+Qed.
+Lemma wp_xedgel : forall e ya wa yb wb a b (Q : post) L m y z f1 g1 f2 g2,
+  fnd L ya = Some (Vsingle f1) -> fnd L wa = Some (Vsingle g1) -> fnd L yb = Some (Vsingle f2) -> fnd L wb = Some (Vsingle g2) ->
+  fnd L SC._y = Some (Vsingle y) -> fnd L SC._px = Some (Vsingle z) ->
+  (lt0 (xedge y z f1 g1 f2 g2) = true -> wp ge e a Q L m) -> (lt0 (xedge y z f1 g1 f2 g2) = false -> wp ge e b Q L m) ->
+  wp ge e (Sifthenelse (Ebinop Olt (Ebinop Osub
+     (Ebinop Omul (Ebinop Osub (Etempvar ya tfloat) (Etempvar SC._y tfloat) tfloat) (Ebinop Osub (Etempvar wb tfloat) (Etempvar wa tfloat) tfloat) tfloat)
+     (Ebinop Omul (Ebinop Osub (Etempvar wa tfloat) (Etempvar SC._px tfloat) tfloat) (Ebinop Osub (Etempvar yb tfloat) (Etempvar ya tfloat) tfloat) tfloat) tfloat)
+     (Econst_single (Float32.of_bits (Int.repr 0)) tfloat) tint) a b) Q L m.
+Proof.
+  intros e ya wa yb wb a b Q L m y z f1 g1 f2 g2 A1 A2 A3 A4 A5 A6 H1 H2. apply wp_if; [ assumption | ]. generalize dependent (wp ge e a Q L m). generalize dependent (wp ge e b Q L m).
+  intros P2 H2 P1 H1. evs. rewrite A1, A2, A3, A4, A5, A6. evs. repeat fcv.
+  apply cond_b; assumption.
+Qed.
 Variables (bd : block) (od : ptrofs).
 Hypothesis Hod : u od + 40 <= Ptrofs.max_unsigned.
 
@@ -219,15 +254,25 @@ Proof.
   stp. stp. intros nd' En. rewrite <- padd_add in En.
   assert (HL' : lmiss m nd' x y z r) by (intros s' O; apply HL; eapply ol_next; [ exact En | exact O ]).
   clear HL Es En. destruct s as [ | | | | | b o ]; try (stp; stp; stp; stp; exact I).
-  destruct (Hs b o eq_refl) as (Ro & ly & uy & fl & nx & ny & nz & oo & y1 & z1 & y2 & z2 & y3 & z3 & Lly & Luy & Lfl & Lnx & Lny & Lnz & Loo & Ly1 & Lz1 & Ly2 & Lz2 & Ly3 & Lz3 & T).
+  destruct (Hs b o eq_refl) as (Ro & ly & uy & fl & nx & ny & nz & oo & y1 & z1 & y2 & z2 & y3 & z3 & x1 & x2 & x3 & Lly & Luy & Lfl & Lnx & Lny & Lnz & Loo & Ly1 & Lz1 & Ly2 & Lz2 & Ly3 & Lz3 & Lx1 & Lx2 & Lx3 & T).
   pose proof (Ptrofs.unsigned_range o) as Po.
   Ltac fin Done := try apply wp_cont; eapply Done; [ auto | eassumption | unfold env1; known ].
   wk; try (fin Done).
   unfold plane in T. repeat match goal with K : Float32.cmp _ _ _ = false |- _ => rewrite K in T end. cbn [orb] in T.
-  apply andb_prop in T as (T1 & T3). apply negb_true_iff in T1.
   intros v E. change (Some (Vint (Int.repr 8)) = Some v) in E. injection E as <-. evs.
   try (intros v E; change (Some (Vint (Int.and fl (Int.repr 8))) = Some v) in E; injection E as <-; evs).
-  rewrite T1.
+  destruct (Int.eq (Int.and fl (Int.repr 8)) Int.zero) eqn:T1; cbn [negb andb orb] in T; rename T into T3; rewrite ?orb_false_r in T3.
+  Ltac gox := repeat first [ stp | ld1 | fcv ].
+  Ltac edx W := eapply W; [ cbn [fnd]; clo; reflexivity .. | | ].
+  1: { gox. apply cond_b; intro C0; change (gt0 nz) with (Float32.cmp Cgt nz (Float32.of_bits (Int.repr 0))) in T3; rewrite C0 in T3; apply orb_prop in T3.
+    - apply wp_seq; evs. edx wp_xedge; intro C1; [ gox; fin Done | ]. stp.
+      apply wp_seq; evs. edx wp_xedge; intro C2; [ gox; fin Done | ]. stp.
+      edx wp_xedge; intro C3; [ gox; fin Done | ].
+      exfalso. unfold f32i in *. destruct T3 as [T3 | T3]; [ apply orb_prop in T3 as [T3 | T3] | ]; congruence.
+    - apply wp_seq; evs. edx wp_xedgel; intro C1; [ gox; fin Done | ]. stp.
+      apply wp_seq; evs. edx wp_xedgel; intro C2; [ gox; fin Done | ]. stp.
+      edx wp_xedgel; intro C3; [ gox; fin Done | ].
+      exfalso. unfold f32i in *. destruct T3 as [T3 | T3]; [ apply orb_prop in T3 as [T3 | T3] | ]; congruence. }
   Ltac go := repeat first [ stp | ld1 | fcv ].
   go. apply cond_b; intro C0; change (gt0 nx) with (Float32.cmp Cgt nx (Float32.of_bits (Int.repr 0))) in T3; rewrite C0 in T3; apply orb_prop in T3.
   Ltac ed W := eapply W; [ cbn [fnd]; clo; reflexivity .. | | ].
@@ -308,10 +353,10 @@ Lemma lmiss_keep : forall m1 hd, Mem.unchanged_on (keep m (eq bd)) m m1 -> wf_li
   lmiss m hd x (Float32.add y0 oy) z r -> lmiss m1 hd x (Float32.add y0 oy) z r.
 Proof.
   intros m1 hd U W N M s O b o ->. pose proof (on_list_back m (eq bd) hd W m1 _ U O) as O0. pose proof (N b o O0) as Nb.
-  destruct (M _ O0 b o eq_refl) as [Ro (ly & uy & fl & nx & ny & nz & oo & y1 & z1 & y2 & z2 & y3 & z3 & T)].
+  destruct (M _ O0 b o eq_refl) as [Ro (ly & uy & fl & nx & ny & nz & oo & y1 & z1 & y2 & z2 & y3 & z3 & x1 & x2 & x3 & T)].
   assert (K : forall ch d v, Mem.load ch m b d = Some v -> Mem.load ch m1 b d = Some v).
   { intros ch d v L. eapply Mem.load_unchanged_on; [ exact U | | exact L ]. intros i _. split; [ exact (load_valid _ _ _ _ _ L) | intros Eq; exact (Nb (eq_sym Eq)) ]. }
-  constructor; [ exact Ro | ]. exists ly, uy, fl, nx, ny, nz, oo, y1, z1, y2, z2, y3, z3.
+  constructor; [ exact Ro | ]. exists ly, uy, fl, nx, ny, nz, oo, y1, z1, y2, z2, y3, z3, x1, x2, x3.
   repeat match goal with H : _ /\ _ |- _ => destruct H as (? & H) end. repeat (split; [ apply K; assumption | ]). assumption.
 Qed.
 

@@ -127,16 +127,17 @@ Proof.
     apply (cmp_R Cle) in H; [ | exact F | reflexivity ]. apply (cmp_R Cgt) in G; [ | exact F | reflexivity ]. apply (cmp_R Cle) in A; [ | reflexivity | reflexivity ]. lra.
   - destruct r as [ s | [] | s pl e | s mm e B ]; first [ discriminate F | discriminate H | reflexivity ].
 Qed.
-Lemma bsh : forall a b c d x g e1 e2 : bool, a || b || c || d || x && g && e1 || x && negb g && e2 = true ->
-  a || b || c || d || x && (if g then e1 else e2) = true.
-Proof. intros [] [] [] [] [] [] [] []; cbn; intro H; first [ reflexivity | exact H ]. Qed.
+Lemma bsh : forall a b c d x g e1 e2 h f1 f2 : bool, a || b || c || d || negb x && g && e1 || negb x && negb g && e2
+    || negb (negb x) && h && f1 || negb (negb x) && negb h && f2 = true ->
+  a || b || c || d || negb x && (if g then e1 else e2) || x && (if h then f1 else f2) = true.
+Proof. intros [] [] [] [] [] [] [] [] [] [] []; cbn; intro H; first [ reflexivity | exact H ]. Qed.
 Lemma smiss_wmiss : forall m b o x y z r, smiss m (Vptr b o) x y z r -> WallMiss.wmiss m b o x y z r /\ Mem.valid_block m b.
 Proof.
   intros m b o x y z r S. destruct (S b o eq_refl) as (R & w & W & J). split; [ | exact (rd_wf_valid _ _ _ _ W) ]. constructor; [ exact R | ].
   unfold rd_wf in W. rewrite !CM.load_eq in W.
   repeat match type of W with match ?f ?A with Some _ => _ | None => None end = Some _ => destruct A as [[]|] eqn:?; try discriminate W; cbn [vi fs] in W end.
-  injection W as <-. unfold rej, xproj, some_edge in J. cbn [w_lo w_hi w_fl w_nx w_ny w_nz w_oo w_y1 w_z1 w_y2 w_z2 w_y3 w_z3] in J.
-  do 13 eexists. repeat (split; [ first [ reflexivity | eassumption ] | ]).
+  injection W as <-. unfold rej, xproj, some_edge, some_xedge in J. cbn [w_lo w_hi w_fl w_nx w_ny w_nz w_oo w_y1 w_z1 w_y2 w_z2 w_y3 w_z3 w_x1 w_x2 w_x3] in J.
+  do 16 eexists. repeat (split; [ first [ reflexivity | eassumption ] | ]).
   apply bsh in J. exact J.
 Qed.
 Lemma wf_new : forall m m' bd hd, fr none m m' -> ~ Mem.valid_block m bd -> wf_list m (fun _ => False) hd -> wf_list m' (eq bd) hd.
