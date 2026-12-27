@@ -1,5 +1,7 @@
 # Turning back from the right arch
 
+**Follow-up.** With [steering relative to the slide direction](right-ground.md), the grounded B exit on 2103 actually does return to the road at +92.592 past 894. The earlier 740 exit crosses at +99.682. [Turning before charging](right-entry.md) gives a separate airborne crossing. The [first-step and slower-flight checks](right-window.md) address the other air launches. The comparisons below used the earlier steering choices.
+
 **Mario can turn west at +252.013, but he does it beyond the road.** The [two controller charges](right-inside.md) reached X 2251, Z −1644 on 1541. The new fast launch at +273.701141 beats the left post’s +273.629425 by just 0.072. It sends Mario away from the [road-side guardrail bypass](carry544.md).
 
 These are JP controller replays from the ordinary window warp after castle setup, following Kieran’s opening. No fresh A press or in-course state assignment is used. All counts below are **per A history**. Inherited A and A up throughout gave the same airborne launch records.

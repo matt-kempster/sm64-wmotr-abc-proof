@@ -292,6 +292,12 @@
       "right1541",
       "reachable",
       "A rightward walk on 1230 followed by C-up sends Mario to the post on 1541. The charge works with both A histories."
+    ],
+    [
+      "right1541",
+      "w1662",
+      "reachable",
+      "Keep Mario sliding on the ground for the first few updates. The side of the post can then turn him west, even after charging."
     ]
   ],
   "notes": [
@@ -624,6 +630,26 @@
       "f1584",
       "Jules",
       "The right post met the position requirement exactly. It missed the nearest straight heading by 16,382 yaw units. That comparison alone leaves a curved approach open. The flight calculation now covers changing the stick on every update for the fast launches. A useful objection would be a collision during the first update."
+    ],
+    [
+      "right1541",
+      "Pip",
+      "Keep the run where he looks stuck on 2103. Use (−102, −70), (−99, −73), (−97, −77), (−94, −80), then (−92, −83). Watch X on 2108. It drops to 2225. Now check the direction he’s sliding before you try to steer."
+    ],
+    [
+      "w1662",
+      "Scout",
+      "That +27177 facing fooled me. I’d have thrown the run out for going east. Look at the slide instead. Mario’s already moving 43 units west per update. Filtering on the sign of his facing would lose the whole turn."
+    ],
+    [
+      "w1662",
+      "Jules",
+      "A horizontal miss of 0.026 sounds better than 0.091. Check Y before ranking those runs. The first is on the ground. The second is 151 units up with six more steering updates. Neither matches the action or speed in the pickup test."
+    ],
+    [
+      "f1584",
+      "Jules",
+      "Separate movement from the earlier wall check. Only 1676 pushed during the tested movement steps at the two fast releases, always east. The proof assumes a position after the earlier wall check. That distinction matters because the earlier check can move Mario almost four units west."
     ]
   ],
   "proofs": [
@@ -932,13 +958,14 @@
         "entry",
         "arch1220",
         "right1541",
+        "w1662",
         "archroad",
         "archrails",
         "archplatform",
         "box",
         "star"
       ],
-      "Choose a post. The left one leads to the road, rails or high platform. The right one holds slightly more speed but sends Mario east. No flight has delivered the star."
+      "The fast right launch sends Mario east. Stay grounded for the side turn and he can return to the road. The left post has its own landings. Neither charge has produced a pickup."
     ]
   ],
   "related": {

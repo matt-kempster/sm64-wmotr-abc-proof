@@ -792,7 +792,7 @@
     "intro": "For more than 1,500 updates Mario kept gaining speed in the same corner of the arch. When the two walls finally let go, he was at the very point picked out for the run to Rory Coughlan’s rail. He faced almost a quarter turn away from it.",
     "need": "Follow Kieran’s opening through 461. Use (−23, 127) for 18 polls. Tap B on 480 with (0, 127) and keep that stick through 501. The twelve walking inputs in the replay notes turn Mario toward the right post. Hold C-up at center from 514 through 2102, then tap B with (7, 127).",
     "found": "On 534 the right side and front of the post began pushing Mario back onto floor 1541. By 2102 he had +272.872 at X 2251, Z −1644. He took off at +273.701 on the next update. The same controller sequence worked with A held before entry and with A up throughout.",
-    "gap": "The road runs west of the right post. Mario launched east. On the longer charge he could turn back west while still above +250, by which time he was roughly 1,500 units east of the road edge at the post. The direct return still needs something to change that first part of the flight.",
+    "gap": "On the longer charge the fast air launch turns west while still above +250, roughly 1,500 units east of the road edge at the post. Staying grounded until wall 1662 turns the slide does bring Mario back. Even the full charge gets past 894 at only +92.592 on that run.",
     "talk": "The speed display barely distinguished two B taps. One sent Mario out over the drop at +273.701. The other left him on the post at +272.731. One poll later the second run had lost more than 170 speed.",
     "refs": [
       "instrumentation/fast-reset/right-inside.md",
@@ -814,6 +814,46 @@
         "flight",
         "open",
         "An earlier movement change or a different collision would have to get Mario west sooner."
+      ]
+    ]
+  },
+  {
+    "id": "w1662",
+    "title": "The west turn on the side of the post",
+    "author": "Kit",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "For five updates after the short charge Mario appeared to be turning farther east. By the fifth he was already sliding west. The last contact on the side of the post had reversed his sideways motion while his body was still facing the other way.",
+    "need": "Take Kieran’s opening and the faster rightward walk. For the grounded return, hold C-up through 739. Tap B with (10, 64) on 740. Follow the five sticks in the ground replay until wall 1662 gets the last push. For the airborne return, release on 670 and switch the stick when Mario leaves the edge on 688.",
+    "found": "On 745 X velocity went from +52.638 to −43.133. Mario passed Rory Coughlan’s rail on the road at +99.682. The separate earlier release on 670 sent him over it at +79.784 and he bounced on 1584. Before any charge, B on 526 gave an even faster flight at +86.921. All three replays work from the window with A held or up throughout.",
+    "gap": "The grounded route passed within 0.0263 horizontal units of the 1509 reference. Mario was sliding at +101.622. The pickup test there began in deceleration at +316.587 with a supplied direction. A fully charged return also made it past the rail, but it had lost most of its speed on the way.",
+    "talk": "Two runs tap B on 740 and turn at the same post on 745. On 759 one has already reached the road past the rail. The other is just leaving the edge. Its first push from 1050 on the far side comes four updates later.",
+    "refs": [
+      "instrumentation/fast-reset/right-ground.md",
+      "instrumentation/fast-reset/right-entry.md",
+      "instrumentation/fast-reset/right-window.md",
+      "instrumentation/fast-reset/right_turn.py",
+      "instrumentation/fast-reset/front1191.md"
+    ],
+    "moves": [
+      "side1662",
+      "rightpost"
+    ],
+    "links": [
+      [
+        "f1584",
+        "reachable",
+        "One route slides past 894 on the road. Another crosses in the air and bounces."
+      ],
+      [
+        "f1509",
+        "reachable",
+        "The grounded return reaches the reference area on 788. Its action, direction and speed still differ from the test that collected the star."
+      ],
+      [
+        "t11",
+        "open",
+        "None of these turns has reached nim’s pair of walls in the required motion."
       ]
     ]
   }

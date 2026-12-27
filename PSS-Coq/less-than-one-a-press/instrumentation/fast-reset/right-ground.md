@@ -51,6 +51,26 @@ For the full charge, keep the faster approach through 2102, then use these input
 2123  (−26,119)
 ~~~
 
+## Getting airborne after charging
+
+**The grounded turn can feed an airborne crossing.** Keep the [faster walk](right-inside.md), change the B stick and separate the steering before and after takeoff. The [three complete input lists](right_turn.py) are under `REPLAYS`. Each begins with B on the indicated poll. All other sticks in that list use only the chosen A history. The replays run continuously from the normal warp until the crossing, first with inherited A and then with A up.
+
+| B poll and stick | Speed on B | Next speed | West on 1662 | Airborne | Cross over 1584 | Speed at crossing |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 670 (10, 64) | +92.527 | +90.127 | 674 | 688 | 693 | **+79.784325** |
+| 740 (−45, −94) | +97.802 | +95.195 | 745 | 759 | 763 | +78.913887 |
+| 2103 (8, −63) | +260.123 | +95.999 | 2109 | 2123 | 2127 | +78.244240 |
+
+On 688 the slide takes Mario off the edge at X 1455.961, Z −2459.133 with X velocity −64.352. Now change the stick from (−119, 28) to (100, 72). On 689 his X velocity is just −3.309 as air steering follows his facing. By 691 he moves east. He avoids 894 and gets a push from 1050 on 693. All three routes do this without carrying the full speed of the charge. The [turn before charging](right-entry.md) is faster in the air at +86.921.
+
+Each of these three crossings got 165 steering schedules per A history, aiming at 33 relative angles for 2, 4, 6, 8 or 10 updates and then along facing. All bounced over 1584 and passed over 1508 or 1509. None produced a T11 pair or box-star event during the follow-up of up to 56 polls, stopping below Y −3500 or on leaving the level. Passing over a floor does not establish a usable landing.
+
+To reproduce, use `right_turn.py` with the same movie as below and one of these modes.
+
+* `both` tests 63 B release times. After the first westward and downhill turn, 5,967 continuations per A history kept aiming relative to slide yaw. Of these, 2,963 passed the road checkpoint and 2,692 went airborne, with no overlap under the recorded filters.
+* `lip` tries 61 release times with inherited A, changes to aiming relative to facing in the air, and replays the winner with A up. The 9,408 ground continuations gave 7,513 takeoffs before the stopping conditions. Five aiming choices at takeoff gave 1,421 airborne crossings. The best was +78.527 on 693. These first two grids also differ in release times and ground steering choices.
+* `refine` varies the B stick and later inputs in 1,301 trials at each of 670, 740 and 2103 with inherited A. It found 230, 167 and 166 airborne passes respectively, including repeated schedules. `replay` verifies all three winners in both histories and performs the follow-up comparisons.
+
 ## Search scope
 
 * `search` tests five B sticks on each of 15 polls. For grounded outcomes it tries 64 relative steering directions with inherited A. Of 4,352 follow-ups, 1,090 showed negative X velocity while still grounded within 25 updates. The screen checks the velocity sign, not completion of the route.

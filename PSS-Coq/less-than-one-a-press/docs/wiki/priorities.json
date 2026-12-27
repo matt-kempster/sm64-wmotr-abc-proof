@@ -24,10 +24,11 @@
         "w894",
         "w1690",
         "f1584",
-        "f1040"
+        "f1040",
+        "w1662"
       ],
-      "why": "The turn on 502 nearly doubles the crossing speed to +118.478. Mario can bounce and steer over 1509. Both arch charges send him away from this approach. The downhill pickup still starts from a supplied landing.",
-      "test": "Keep the 524 crossing. Change the landing on 1040 to launch farther west, then check how much speed and turning room remain over 1509 before 1192."
+      "why": "The turn on 502 still gives the fastest crossing at +118.478. The right post now gives both a grounded return and a steerable bounce. Neither carries the full charge to the rail. The downhill pickup still starts from a supplied landing.",
+      "test": "Keep the +118.478 crossing on 524. Vary the last grounded turn and the first airborne stick separately on 1040. Compare height, X velocity and steering time over 1509 before 1192."
     },
     {
       "id": "last-turn",
@@ -77,7 +78,7 @@
         "archrails",
         "archplatform"
       ],
-      "why": "Both posts can charge. The right launches at +273.701, but the fast flights turn back beyond the road. The left reaches real landing surfaces. The road bounce is low and the path under the roof still meets 772.",
+      "why": "The right post can return to the road after charging, even with a later takeoff. That turn costs most of the speed. The direct fast air launch goes east. The left post still has the more useful fast landings.",
       "test": "On the left post, compare the early releases near +140 with the later ones above +260. Look for a different landing or rebound before giving up airborne steering."
     },
     {

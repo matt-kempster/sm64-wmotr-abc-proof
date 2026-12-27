@@ -53,9 +53,9 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 ### 1. Skip the pin · 1–3%
 
-The turn on 502 nearly doubles the crossing speed to +118.478. Mario can bounce and steer over 1509. Both arch charges send him away from this approach. The downhill pickup still starts from a supplied landing.
+The turn on 502 still gives the fastest crossing at +118.478. The right post now gives both a grounded return and a steerable bounce. Neither carries the full charge to the rail. The downhill pickup still starts from a supplied landing.
 
-**Next test**  Keep the 524 crossing. Change the landing on 1040 to launch farther west, then check how much speed and turning room remain over 1509 before 1192.
+**Next test**  Keep the +118.478 crossing on 524. Vary the last grounded turn and the first airborne stick separately on 1040. Compare height, X velocity and steering time over 1509 before 1192.
 
 [The three upper rail charges](https://pss-route-wiki.tra38.chatgpt.site/#spot/upper) · [A landing that skips the charge](https://pss-route-wiki.tra38.chatgpt.site/#spot/landing) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
@@ -77,11 +77,11 @@ The arch gives two steering updates high on the slide at a launch speed of +273.
 
 ### 4. The upper arch · 1–2%
 
-Both posts can charge. The right launches at +273.701, but the fast flights turn back beyond the road. The left reaches real landing surfaces. The road bounce is low and the path under the roof still meets 772.
+The right post can return to the road after charging, even with a later takeoff. That turn costs most of the speed. The direct fast air launch goes east. The left post still has the more useful fast landings.
 
 **Next test**  On the left post, compare the early releases near +140 with the later ones above +260. Look for a different landing or rebound before giving up airborne steering.
 
-[Through the castle window](https://pss-route-wiki.tra38.chatgpt.site/#spot/entry) · [The upper arch pin](https://pss-route-wiki.tra38.chatgpt.site/#spot/arch1220) · [The right post at the upper arch](https://pss-route-wiki.tra38.chatgpt.site/#spot/right1541) · [The road bounce into the finish room](https://pss-route-wiki.tra38.chatgpt.site/#spot/archroad) · [The two rails above the tunnel](https://pss-route-wiki.tra38.chatgpt.site/#spot/archrails) · [Under the roof from 1395](https://pss-route-wiki.tra38.chatgpt.site/#spot/archplatform) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
+[Through the castle window](https://pss-route-wiki.tra38.chatgpt.site/#spot/entry) · [The upper arch pin](https://pss-route-wiki.tra38.chatgpt.site/#spot/arch1220) · [The right post at the upper arch](https://pss-route-wiki.tra38.chatgpt.site/#spot/right1541) · [The west turn on the side of the post](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1662) · [The road bounce into the finish room](https://pss-route-wiki.tra38.chatgpt.site/#spot/archroad) · [The two rails above the tunnel](https://pss-route-wiki.tra38.chatgpt.site/#spot/archrails) · [Under the roof from 1395](https://pss-route-wiki.tra38.chatgpt.site/#spot/archplatform) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
 ### 5. The 1184 return to floor 1509 · 1–2%
 

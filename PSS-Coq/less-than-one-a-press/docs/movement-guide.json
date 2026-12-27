@@ -1640,5 +1640,26 @@
       "../instrumentation/fast-reset/right-release.md",
       "../instrumentation/fast-reset/right-shape.md"
     ]
+  },
+  {
+    "id": "side1662",
+    "group": "slide",
+    "evidence": "replay",
+    "a": "b",
+    "fast": false,
+    "precise": false,
+    "name": "Turn west off the right post",
+    "setup": "Right arch · Slide into the side on 1541",
+    "yaw": "Watch X velocity while Mario still faces east",
+    "pace": "+99.682 past 894 after a short hold",
+    "how": "Use the faster right-post approach through 739. Tap B with (10, 64) on 740. Aim 13312 yaw units to the right of the slide for five updates, then −768 from slide yaw. The replay notes give each stick. For an airborne crossing instead, try B with (94, 81) on 526 before the hold.",
+    "turn": "The last push on 745 is from 1662. Mario faces +27177, yet his X velocity changes from +52.638 to −43.133. The slippery wall reflects the slide direction. Aim using that direction until his facing catches up.",
+    "speed": "After a full charge Mario crosses at +92.592 on the ground. Tapping B on 670 and changing the stick at takeoff gives +79.784 in the air. Turning before the hold gives +86.921 in the air and a second takeoff from 1040. Both A histories work from the window.",
+    "limit": "When the slide stays on the ground, it loses the extra charge almost immediately. Launching straight into the air at +273 sends Mario east. These lines reach the road without reproducing the prepared pickup.",
+    "refs": [
+      "../instrumentation/fast-reset/right-entry.md",
+      "../instrumentation/fast-reset/right-ground.md",
+      "../instrumentation/fast-reset/right-window.md"
+    ]
   }
 ]

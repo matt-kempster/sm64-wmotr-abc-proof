@@ -743,5 +743,20 @@
       "proofs/RightArch.v",
       "instrumentation/fast-reset/right-release.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "Which side of the post can the next step reach?",
+    "claim": "Start at X 2298. Add just under 40 per quarter step and allow a quarter unit of error to the west. At the first check Mario is already past 2337. A wall at 2327 can still reach him with a 50-unit push. At the second check he is past 2377, so even that wall is too far away. The only possible face in the checked box pushes east.",
+    "scope": "After the initial wall adjustment, take X at least 2298, speed at least +259, facing +24000 to +25100 and an ordinary air slide update. The wall check uses Y from −1860 to −1600 and Z from −2300 to −1540 with the projection tolerances in the study. A separate calculation starts at X 2275 or farther east, speed +130.5 to +144 and facing +24000 to +24571. It allows a new stick on every update. From the end of update two through 30 Mario’s projected X stays at least 57 east of the static mesh above −8191 through −1400 in both games.",
+    "open": "That gap must cover rounding, collision reach and any extra westward motion. Neither calculation rules out a change of action or an earlier grounded turn. The slide off 1662 is a real example of the difference.",
+    "spots": [
+      "right1541",
+      "w1662"
+    ],
+    "refs": [
+      "proofs/RightWindow.v",
+      "instrumentation/fast-reset/right-window.md"
+    ]
   }
 ]
