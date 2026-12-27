@@ -361,7 +361,7 @@ Proof.
     rewrite Int.signed_zero. cbn [In] in Hbt. lia.
   - split; [ | split; [ | split; [ | split ] ] ].
     + intros t Lt'. rewrite Lt in Lt'. injection Lt' as <-. rewrite Int.unsigned_zero.
-      unfold INTERACT_POLE, INTERACT_CANNON_BASE. split; [ intros E; discriminate E | split; [ intros E; discriminate E | ] ].
+      unfold INTERACT_POLE, INTERACT_CANNON_BASE. split; [ intros E; discriminate E | split; [ intros E; discriminate E | split; [ | intros E; discriminate E ] ] ].
       intros _ _. exists x, z, (y + CANNON_SEAT), 0. split; [ exact (lid_xzy x y z Hin) | split; [ left; reflexivity | ] ].
       rewrite Z.add_0_r, Z.add_0_r. replace (y + CANNON_SEAT - CANNON_SEAT) with y by lia.
       exact (conj Lx (conj Ly Lz)).

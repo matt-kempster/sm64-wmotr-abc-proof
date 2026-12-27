@@ -44,7 +44,7 @@ Definition clsw (sp l12 lv pbc : list ident) (s : ident) : list bool :=
   [memi s sp; memi s l12; memi s lv; memi s pbc;
    Pos.eqb s OW.BOXS; Pos.eqb s OW.LIDS; Pos.eqb s OW.COINF;
    (* 2026-11-09: the pole and the cannon base (ObjWorld.pin_ok reads them) *)
-   Pos.eqb s OW.POLES; Pos.eqb s OW.CANS]
+   Pos.eqb s OW.POLES; Pos.eqb s OW.CANS; Pos.eqb s OW.TEXTS]
   (* 2026-11-13: the slot table's scripts (ObjWorld.slot_tab) *)
   ++ map (Pos.eqb s) OW.tab_scripts.
 
@@ -140,11 +140,11 @@ Proof.
     [ apply (g_eqb s s' 4) | apply (g_eqb s s' 5) | apply (g_eqb s s' 6) ]; reflexivity.
 Qed.
 
-Lemma g_id2 : forall s s' x, In x [OW.POLES; OW.CANS] ->
+Lemma g_id2 : forall s s' x, In x [OW.POLES; OW.CANS; OW.TEXTS] ->
   clsw sp l12 lv pbc s = clsw sp l12 lv pbc s' -> (s = x <-> s' = x).
 Proof.
-  intros s s' x Hx. destruct Hx as [<- | [<- | []]];
-    [ apply (g_eqb s s' 7) | apply (g_eqb s s' 8) ]; reflexivity.
+  intros s s' x Hx. destruct Hx as [<- | [<- | [<- | []]]];
+    [ apply (g_eqb s s' 7) | apply (g_eqb s s' 8) | apply (g_eqb s s' 9) ]; reflexivity.
 Qed.
 (* the slot table's scripts: the class's tail is one bit per script *)
 Lemma map_eqb_id : forall (l : list ident) s s' x, map (Pos.eqb s) l = map (Pos.eqb s') l -> In x l ->
@@ -158,7 +158,7 @@ Qed.
 Lemma g_tab : forall s s' x, In x OW.tab_scripts ->
   clsw sp l12 lv pbc s = clsw sp l12 lv pbc s' -> (s = x <-> s' = x).
 Proof.
-  intros s s' x Hx E. unfold clsw in E. apply (f_equal (skipn 9)) in E. cbn [app skipn] in E.
+  intros s s' x Hx E. unfold clsw in E. apply (f_equal (skipn 10)) in E. cbn [app skipn] in E.
   exact (map_eqb_id _ s s' x E Hx).
 Qed.
 End Generic.
@@ -246,7 +246,7 @@ Lemma Qfam_id : forall s0 st x, In x [OW.BOXS; OW.LIDS; OW.COINF] -> Qfam s0 st 
   (v_s st = x <-> s0 = x).
 Proof. intros s0 st x Hx (E & _). exact (g_id _ _ _ _ _ _ _ Hx E). Qed.
 
-Lemma Qfam_id2 : forall s0 st x, In x [OW.POLES; OW.CANS] -> Qfam s0 st ->
+Lemma Qfam_id2 : forall s0 st x, In x [OW.POLES; OW.CANS; OW.TEXTS] -> Qfam s0 st ->
   (v_s st = x <-> s0 = x).
 Proof. intros s0 st x Hx (E & _). exact (g_id2 _ _ _ _ _ _ _ Hx E). Qed.
 

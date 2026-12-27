@@ -81,8 +81,10 @@ Proof.
   apply flr_b_ok. refine (SQ.slot_ok_sound _ _ _ _ _ _ _ _ _ H Rz Rx _ O). rewrite Z.add_0_r. exact L.
 Qed.
 
-(* the first floor that passes *)
-Definition ys_b (h : float32) : bool := forallb (fun Y => negb (Float32.cmp Clt (Float32.sub (Float32.of_int Y) (Float32.add h (Float32.neg c78))) Float32.zero)) YS.
+(* the first floor that passes, at any point *)
+Section TOP.
+Variables (X0 Z0 : int) (F0 : float32) (Ys : list int) (cell : Z).
+Definition ys_b (h : float32) : bool := forallb (fun Y => negb (Float32.cmp Clt (Float32.sub (Float32.of_int Y) (Float32.add h (Float32.neg c78))) Float32.zero)) Ys.
 Definition top_s (m : mem) (s : val) : option bool :=
   match s with
   | Vptr b o =>
@@ -92,14 +94,14 @@ Definition top_s (m : mem) (s : val) : option bool :=
       do x1 <- i 10; do z1 <- i 14; do x2 <- i 16; do z2 <- i 20; do x3 <- i 22; do z3 <- i 26;
       do nx <- f 28; do ny <- f 32; do nz <- f 36; do oo <- f 40;
       if Int.eq ty (Int.repr 18) then None else
-      if edge_ok BX BZ x1 z1 x2 z2 && edge_ok BX BZ x2 z2 x3 z3 && edge_ok BX BZ x3 z3 x1 z1 && negb (Float32.cmp Ceq ny (Float32.of_bits (Int.repr 0))) then
-        if Float32.eq_dec (plane_h BX BZ nx ny nz oo) BuddyRange.f_flr0 then
+      if edge_ok X0 Z0 x1 z1 x2 z2 && edge_ok X0 Z0 x2 z2 x3 z3 && edge_ok X0 Z0 x3 z3 x1 z1 && negb (Float32.cmp Ceq ny (Float32.of_bits (Int.repr 0))) then
+        if Float32.eq_dec (plane_h X0 Z0 nx ny nz oo) F0 then
           Some (negb (Int.eq ty (Int.repr 114)) && Int.eq (Int.and fl (Int.repr 2)) Int.zero
-                && ys_b (plane_h BX BZ nx ny nz oo))
+                && ys_b (plane_h X0 Z0 nx ny nz oo))
         else None
       else Some false
   | _ => None end.
-Lemma top_s_ok : forall m s c, top_s m s = Some c -> FloorTop.only BX BZ BuddyRange.f_flr0 m s /\ (c = true -> forall Y, In Y YS -> FloorComplete.pass m s BX Y BZ).
+Lemma top_s_ok : forall m s c, top_s m s = Some c -> FloorTop.only X0 Z0 F0 m s /\ (c = true -> forall Y, In Y Ys -> FloorComplete.pass m s X0 Y Z0).
 Proof.
   intros m s c H. unfold top_s in H. destruct s as [| | | | | b o]; try discriminate H. cbv zeta in H. rewrite !CM.load_eq in H.
   repeat match type of H with
@@ -130,7 +132,7 @@ Fixpoint top_l (n : nat) (m : mem) (hd : val) : bool :=
       | Some s, Some nx => match top_s m s with Some true => true | Some false => top_l n m nx | None => false end
       | _, _ => false end
   | _, _ => false end.
-Lemma top_l_ok : forall n m hd, top_l n m hd = true -> FloorTop.topl BX BZ BuddyRange.f_flr0 YS m hd.
+Lemma top_l_ok : forall n m hd, top_l n m hd = true -> FloorTop.topl X0 Z0 F0 Ys m hd.
 Proof.
   induction n as [| n IH]; intros m hd H; [ discriminate H | ]. destruct hd as [| | | | | b o]; try discriminate H. cbn [top_l] in H. rewrite !CM.load_eq in H.
   destruct (Mem.load Mint32 m b (u (Ptrofs.add o (Ptrofs.repr SN_SURF)))) as [s|] eqn:L1; [ | discriminate H ].
@@ -139,15 +141,24 @@ Proof.
   - exact (FloorTop.tl_here _ _ _ _ _ _ _ _ L1 O (P eq_refl)).
   - exact (FloorTop.tl_next _ _ _ _ _ _ _ _ _ L1 L2 O (IH _ _ H)).
 Qed.
-Definition top_b (ge : genv) (m : mem) : bool :=
+Definition top_g (ge : genv) (m : mem) : bool :=
   match Genv.find_symbol ge FloorTop.SCP with
-  | Some bp => match CM.load Mint32 m bp (384 * 12 + 24 * 11) with Some hd => top_l OW.SFUEL m hd | None => false end
+  | Some bp => match CM.load Mint32 m bp (cell) with Some hd => top_l OW.SFUEL m hd | None => false end
   | None => false end.
-Lemma top_b_ok : forall ge m, top_b ge m = true -> top ge m.
+Lemma top_g_ok : forall ge m, top_g ge m = true -> FloorTop.ctop X0 Z0 F0 Ys cell ge m.
 Proof.
-  intros ge m H. unfold top_b in H. destruct (Genv.find_symbol ge FloorTop.SCP) as [bp|] eqn:S; [ | discriminate H ]. rewrite CM.load_eq in H.
-  destruct (Mem.load Mint32 m bp (384 * 12 + 24 * 11)) as [hd|] eqn:L; [ | discriminate H ]. exists bp, hd. exact (conj S (conj L (top_l_ok _ _ _ H))).
+  intros ge m H. unfold top_g in H. destruct (Genv.find_symbol ge FloorTop.SCP) as [bp|] eqn:S; [ | discriminate H ]. rewrite CM.load_eq in H.
+  destruct (Mem.load Mint32 m bp (cell)) as [hd|] eqn:L; [ | discriminate H ]. exists bp, hd. exact (conj S (conj L (top_l_ok _ _ _ H))).
 Qed.
+End TOP.
+Definition top_b : genv -> mem -> bool := top_g BX BZ BuddyRange.f_flr0 YS (384 * 12 + 24 * 11).
+Lemma top_b_ok : forall ge m, top_b ge m = true -> top ge m.
+Proof. exact (top_g_ok BX BZ BuddyRange.f_flr0 YS (384 * 12 + 24 * 11)). Qed.
+(* Mario's entry point (-67, -16): the first floor that passes at y = 1640 is at 1669 (SavePin.entry_floors) *)
+Definition etop : genv -> mem -> Prop := FloorTop.ctop (Int.repr (-67)) (Int.repr (-16)) (fi 1669) [Int.repr 1640] (384 * 7 + 24 * 7).
+Definition etop_b : genv -> mem -> bool := top_g (Int.repr (-67)) (Int.repr (-16)) (fi 1669) [Int.repr 1640] (384 * 7 + 24 * 7).
+Lemma etop_b_ok : forall ge m, etop_b ge m = true -> etop ge m.
+Proof. exact (top_g_ok _ _ _ _ _). Qed.
 
 (* a floor of his cell is hit, so the check is not empty *)
 Definition some_flr (ge : genv) (m : mem) : bool :=

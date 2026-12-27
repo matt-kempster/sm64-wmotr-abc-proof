@@ -14,7 +14,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Spa
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderKeep ClearKeep FfWorld SurfLists SurfAdd SurfObj BhvVM BhvStep ObjStep CollWalk ObjRing CtrRow TabDef FpuFloor FpuValue.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldTer.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidStep SurfMore SavePin SurfSame StopFrz LidView LidUpd OtherKeep SlotUpd BoxLoad SpawnWalk BoxEntry LidEntry CoinEntry TabsSine EnvUnl.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidStep SurfMore SavePin HoldMore SurfSame StopFrz LidView LidUpd OtherKeep SlotUpd BoxLoad SpawnWalk BoxEntry LidEntry CoinEntry TabsSine EnvUnl.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module LS := LidStep.
@@ -364,7 +364,7 @@ Definition XR (Q : block -> ptrofs -> mem -> Prop) (rs : list (list Z)) (k : Z) 
   Genv.find_symbol G BS._gCurrentObject = Some go /\ TW m m2 /\ PW m2 /\ Mem.load Mint32 m2 go 0 = Some (OW.slot_v pool k)
   /\ eval_funcall function_entry2 G m2 (Internal BS.f_cur_obj_update) [] t m' vr
   /\ Ple (Genv.genv_next G) PB /\ OtherKeep.Hk lp pool la PB no so rs k m2 m' /\ SpawnWalk.GFP lp m'
-  /\ (forall v, rd_view G m2 = Some v -> exists w, rd_view G m' = Some w /\ v_unl w = v_unl v /\ (v_lids w <> [] -> v_lids v <> []) /\ entry w = entry v /\ talk w = talk v)
+  /\ (forall v, rd_view G m2 = Some v -> exists w, rd_view G m' = Some w /\ v_unl w = v_unl v /\ (v_lids w <> [] -> v_lids v <> []) /\ entry w = entry v /\ talk w = talk v /\ HoldMore.dlgv w = HoldMore.dlgv v)
   /\ Q PB no m2.
 Lemma not_lid : forall m v rs k x, rd_view G m = Some v -> OW.rings m pool la = Some rs -> OW.runs G pool m k OW.LIDS = false -> In x (v_lids v) -> l_k x <> k.
 Proof. intros m v rs k x V R N I E. destruct (lids_of m v rs x V R I) as (_ & Q & _). rewrite E in Q. congruence. Qed.
@@ -372,15 +372,29 @@ Lemma not_lids : forall m k id, OW.runs G pool m k id = true -> Pos.eqb id OW.LI
 Proof.
   intros m k id R N. destruct (OW.runs G pool m k OW.LIDS) eqn:E; [ | reflexivity ]. rewrite (LidUpd.runs_inj lp pool m k _ _ R E), Pos.eqb_refl in N. discriminate N.
 Qed.
+(* Mario's slot is in ring 0, so an update of a slot of another ring leaves his object's height *)
+Lemma hk_hob : forall rs k PB no so m m', Ple (Genv.genv_next G) PB -> OW.obj_w G bm m -> OW.rings m pool la = Some rs ->
+  (exists i, (0 < i)%nat /\ In k (nth i rs [])) -> OtherKeep.Hk lp pool la PB no so rs k m m' -> forall x, SavePin.hob G m x -> SavePin.hob G m' x.
+Proof.
+  intros rs k PB no so m m' Np O Rg (i & Hi & Ik) K x (p1 & j & Sp & Hj & Mo & L). rewrite Hp in Sp. injection Sp as <-.
+  destruct (ow_c m O) as (fl & gol & gmo & sdp & gdi & rs1 & fs & E3 & E4 & E5 & C & R1). rewrite Rg in R1. injection R1 as <-.
+  destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (j1 & I1 & L1 & _).
+  pose proof (LidView.ring_rng pool la m rs 0 j1 Rg ltac:(unfold OW.NLIST; lia) I1) as Hj1.
+  assert (j1 = j) as ->. { apply (OW.slot_v_inj pool j1 j Hj1 Hj). unfold gl in Mo. rewrite E5 in Mo. rewrite CM.load_eq in Mo. congruence. }
+  assert (ND : NoDup (concat rs)). { pose proof (proj1 (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ C)) as Q. exact (NoDup_app_remove_r _ _ Q). }
+  exists pool, j. split; [ exact Hp | split; [ exact Hj | split ] ].
+  - exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m m' Mint32 OLP._gMarioObject 0 _ K ltac:(vm_compute; reflexivity) Mo).
+  - refine (OtherKeep.hk0 lp pool la PB no so rs k m m' j Mfloat32 164 _ K I1 _ _ _ _ L); [ intros ->; exact (CollWalk.nodup_disj rs 0 i k ND ltac:(lia) I1 Ik) | cbn [size_chunk]; lia .. ].
+Qed.
 (* the view unchanged: a coin formation or a box *)
 Lemma row_same : forall rs k PB no so m m' lst lst', Ple (Genv.genv_next G) PB -> SpawnWalk.GFP lp m' -> LP.holdp G m' -> SurfMore.st0 G m' /\ SurfMore.sns G m' ->
   OW.rings m pool la = Some rs -> 0 <= k < OW.NSLOT -> OtherKeep.Hk lp pool la PB no so rs k m m' -> (forall v, rd_view G m = Some v -> rd_view G m' = Some v) ->
   OW.runs G pool m k OW.LIDS = false -> (forall x, named m' x -> QN rs m m' k x) -> ~ named m (OW.slot_v pool k) -> (OW.tsa G m = false -> LLS m') ->
-  PW m -> CL lst m -> nxt k lst lst' -> done rs lst' m'.
+  PW m -> CL lst m -> nxt k lst lst' -> OW.obj_w G bm m -> (exists i, (0 < i)%nat /\ In k (nth i rs [])) -> done rs lst' m'.
 Proof.
-  intros rs k PB no so m m' lst lst' Np Gx HP' St Rg Hk0 K Vw NL Nm Nk Ls HP HC (J1 & J2). pose proof HP as ((_ & _ & Sp) & (v & V & _) & _).
+  intros rs k PB no so m m' lst lst' Np Gx HP' St Rg Hk0 K Vw NL Nm Nk Ls HP HC (J1 & J2) O Ik. pose proof HP as ((_ & _ & Sp) & (v & V & _) & _).
   assert (Co : core m').
-  { split; [ exact HP' | split; [ exact St | ] ]. apply (SavePin.pins_gl G m m'); [ | rewrite (SavePin.view_cut G m v V), (SavePin.view_cut G m' v (Vw v V)); reflexivity | rewrite (SavePin.view_obj G m v V), (SavePin.view_obj G m' v (Vw v V)); reflexivity | exact Sp ].
+  { split; [ exact HP' | split; [ exact St | ] ]. apply (SavePin.pins_gl G m m'); [ | rewrite (SavePin.view_cut G m v V), (SavePin.view_cut G m' v (Vw v V)); reflexivity | rewrite (SavePin.view_obj G m v V), (SavePin.view_obj G m' v (Vw v V)); reflexivity | intros x E; exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m m' Mfloat32 level_update._gMarioStates SavePin.M_PY x K ltac:(vm_compute; reflexivity) E) | exact (hk_hob rs k PB no so m m' Np O Rg Ik K) | exact (SavePin.low_vw G m m' v v V (Vw v V) (fun X => X) (fun X => X)) | exact Sp ].
     intros id x [-> | ->] E;
       [ exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m m' Mint16signed save_file._gCurrSaveFileNum 0 x K ltac:(vm_compute; reflexivity) E)
       | exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m m' Mint16signed CA._gCameraMovementFlags 0 x K ltac:(vm_compute; reflexivity) E) ]. }
@@ -404,13 +418,14 @@ Proof.
     (ex_intro _ i (conj Hi Ik)) Rk Lc Cam (proj2 (proj2 (proj2 (proj2 (proj2 HP2))))) t m' vr Ev (conj Hh Pl)) as (HP' & K & LKm & (_ & _ & SMk) & Vw & Gx & Sx).
   specialize (Gx (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 HP2)))))))).
   pose proof (SurfSame.lk_sf lp PB no bnp Snp bm m2 O L2 m' LKm) as F.
-  split; [ | exists go, m2, PB, no, so, t, vr; repeat (split; [ assumption | ]); split; [ intros v0 V0; exists v0; split; [ exact (Vw v0 V0) | auto ] | exact (conj Sx (conj LKm (ex_intro _ bnp (conj Snp L2)))) ] ].
+  split; [ | exists go, m2, PB, no, so, t, vr; repeat (split; [ assumption | ]); split; [ intros v0 V0; exists v0; split; [ exact (Vw v0 V0) | split; [ reflexivity | split; [ exact (fun h => h) | split; [ reflexivity | split; reflexivity ] ] ] ] | exact (conj Sx (conj LKm (ex_intro _ bnp (conj Snp L2)))) ] ].
   apply (row_same rs k PB no so m2 m' lst lst'); try assumption.
   - exact (SurfMore.sm_0 _ _ _ _ SMk St).
   - exact (not_lids m2 k _ Rk ltac:(vm_compute; reflexivity)).
   - intros x N. left. eapply named_sf; eassumption.
   - eapply coin_unnamed; eassumption.
   - intros E. refine ((fun Q => _) (proj1 (proj2 (proj2 (proj2 (proj2 HP2)))) E)). eapply lls_lk; [ eassumption .. | | exact Q ]. intros PB1 no1 bnp1 S1' L1'. rewrite Snp in S1'. injection S1' as <-. rewrite L2 in L1'. injection L1' as <- <-. exact LKm.
+  - exists i. split; [ lia | exact Ik ].
 Qed.
 (* room in the pools: the counts, from nbd and the loop's budget *)
 Lemma room : forall m d, LLS m -> 0 <= d -> OW.ctrv G m + d <= OW.NS + OW.DS -> forall PB no so bnp bsp bna bsa bdp,
@@ -455,7 +470,7 @@ Proof.
   { intros PB no so bnp bsp bna bsa bdp S1' S2 S3 S4 S5 L2 L1.
     destruct (room m2 12 Ls ltac:(lia) Bd PB no so bnp bsp bna bsa bdp S1' S2 S3 S4 S5 L2 L1) as (LY & lo & n & a & B1 & B2 & B3 & L & N1 & N2).
     split; [ exact LY | exists lo, n, a ]. repeat (split; [ assumption | ]). intros _. split; [ exact (TabsSine.read_sine G m2 Ta) | lia ]. }
-  split; [ | exists go, m2, PB, no, so, t, vr; repeat (split; [ assumption | ]); split; [ intros v0 V0; exists v0; split; [ exact (Vw v0 V0) | auto ] | exact (conj Sx SMk) ] ].
+  split; [ | exists go, m2, PB, no, so, t, vr; repeat (split; [ assumption | ]); split; [ intros v0 V0; exists v0; split; [ exact (Vw v0 V0) | split; [ reflexivity | split; [ exact (fun h => h) | split; [ reflexivity | split; reflexivity ] ] ] ] | exact (conj Sx SMk) ] ].
   apply (row_same rs k PB no so m2 m' lst lst'); try assumption.
   - exact (SurfMore.sm_0 _ _ _ _ SMk St).
   - exact (not_lids m2 k _ Rk ltac:(vm_compute; reflexivity)).
@@ -464,6 +479,7 @@ Proof.
     + apply (sm_qn rs k m2 m' HF.nul (Al HF.nul)). right. left. reflexivity.
   - destruct HC2 as (_ & _ & _ & _ & N). exact (N Ts k Il Hk0).
   - intros _. split; [ | exact (SurfMore.sm_b _ _ _ _ SMk (proj2 Ls)) ]. exists PB, no, so, bnp, bsp, bna, bsa, bdp, lo, n, a. repeat (split; [ assumption | ]). exact L.
+  - exists 9%nat. split; [ lia | exact Ik ].
 Qed.
 Theorem lid_row : forall rs k m m' lst lst', RUN k m m' -> A m -> PW m -> OW.tsa G m = false -> OW.rings m pool la = Some rs -> In k (nth 9 rs []) ->
   OW.runs G pool m k OW.LIDS = true -> OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS -> In k lst -> CL lst m -> nxt k lst lst' -> done rs lst' m' /\ XR (fun _ _ m2 => (OtherKeep.same_scr pool k m2 m' /\ LidUpd.KX G pool k m2 m') /\ SurfMore.SM G (OW.slot_v pool k) m2 m') rs k m m'.
@@ -501,12 +517,14 @@ Proof.
   { destruct (live l') eqn:Lx; [ left | right; exists (LS.put v l'), l'; exact (conj V' (conj Il' (conj Ek' Lx))) ].
     destruct (LidView.rd_lid_inv pool m' k l' Rl') as (_ & (g & Lg & Eg) & _). rewrite CM.load_eq in Lg. exists g. split; [ exact Lg | rewrite <- Eg; exact Lx ]. }
   assert (Co : core m').
-  { split; [ exact HP' | split; [ exact (SurfMore.sm_0 _ _ _ _ SMk St) | ] ]. apply (SavePin.pins_gl G m2 m'); [ | rewrite (SavePin.view_cut G m2 v V), (SavePin.view_cut G m' _ V'); reflexivity | rewrite (SavePin.view_obj G m2 v V), (SavePin.view_obj G m' _ V'); reflexivity | exact Sp ].
+  { split; [ exact HP' | split; [ exact (SurfMore.sm_0 _ _ _ _ SMk St) | ] ]. apply (SavePin.pins_gl G m2 m'); [ | rewrite (SavePin.view_cut G m2 v V), (SavePin.view_cut G m' _ V'); reflexivity | rewrite (SavePin.view_obj G m2 v V), (SavePin.view_obj G m' _ V'); reflexivity | intros x E; exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m2 m' Mfloat32 level_update._gMarioStates SavePin.M_PY x K ltac:(vm_compute; reflexivity) E) | exact (hk_hob rs k PB no so m2 m' Np O Rg (ex_intro _ 9%nat (conj (Nat.lt_0_succ 8) Ik)) K) | | exact Sp ].
+    2: { apply (SavePin.low_vw G m2 m' v _ V V'); [ | exact (fun X => X) ]. unfold SavePin.low_at. change (entry (LS.put v l')) with (entry v). change (v_unl (LS.put v l')) with (v_unl v).
+         destruct (v_lids v); [ destruct Iv | intros X; apply andb_prop in X as (X & _); rewrite X; reflexivity ]. }
     intros id x [-> | ->] E;
       [ exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m2 m' Mint16signed save_file._gCurrSaveFileNum 0 x K ltac:(vm_compute; reflexivity) E)
       | exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m2 m' Mint16signed CA._gCameraMovementFlags 0 x K ltac:(vm_compute; reflexivity) E) ]. }
   pose proof (Gx Gx0) as Gx1.
-  split; [ | exists go, m2, PB, no, so, t, vr; repeat (split; [ assumption | ]); split; [ intros v0 V0; rewrite V in V0; injection V0 as <-; exists (LS.put v l'); split; [ exact V' | split; [ reflexivity | split; [ intros N E; apply N; cbn [LS.put v_lids]; rewrite E; reflexivity | split; reflexivity ] ] ] | exact (conj XK SMk) ] ].
+  split; [ | exists go, m2, PB, no, so, t, vr; repeat (split; [ assumption | ]); split; [ intros v0 V0; rewrite V in V0; injection V0 as <-; exists (LS.put v l'); split; [ exact V' | split; [ reflexivity | split; [ intros N E; apply N; cbn [LS.put v_lids]; rewrite E; reflexivity | split; [ reflexivity | split; reflexivity ] ] ] ] | exact (conj XK SMk) ] ].
   destruct (row_keep rs k PB no so m2 m' v (LS.put v l') lst lst' (pb_glob PB Np) Co (Gx Gx0) Rg Hk0 K V V' eq_refl) as (_ & R); [ .. | exact R ]; try assumption.
   - intros p. exact (put_vok v l l' p Hv Iv Al U).
   - intros x I N. apply put_other; [ exact I | rewrite Ek'; exact N ].

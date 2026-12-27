@@ -47,8 +47,10 @@ Hypothesis Hbm : Genv.find_symbol G level_update._gMarioStates = Some bm.
 Variable acn : Z.
 Variable fK : function.
 Hypothesis Hfin : lfinal lp acn fK.
-(* the case is not SOFT_BONK *)
-Hypothesis Hns : Int.eq (Int.repr acn) (Int.repr SB_ACT) = false.
+(* the case is not SOFT_BONK, nor one that requests a time stop *)
+Hypothesis Hns0 : Int.eq (Int.repr acn) (Int.repr SB_ACT) || negb (MarioFoot.nostop acn) = false.
+Let Hns : Int.eq (Int.repr acn) (Int.repr SB_ACT) = false := proj1 (proj1 (orb_false_iff _ _) Hns0).
+Let Hnt : MarioFoot.nostop acn = true := proj1 (negb_false_iff _) (proj2 (proj1 (orb_false_iff _ _) Hns0)).
 
 Lemma ff_layout : AirRun.fo G mario._MarioState mario._marioObj = FFW_OBJ
   /\ AirRun.fo G mario._MarioState mario._animList = FFW_ANIM
@@ -461,7 +463,7 @@ Proof.
       unfold E; cbn [Eff e_blk e_base]; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA];
       first [left; congruence | right; rewrite ZO; lia]. }
   (* what MarioFoot.MF names *)
-  split; [apply (MarioFoot.mf_off G bm Hbm m m' _ (conj Hgn (conj (ex_intro _ _ FWF) FD)) FWF LV NBm OFF OBJ);
+  split; [refine (MarioFoot.mf_of_no G bm m m' _ (MarioFoot.stopa_ns bm m _ Hact Hnt)); apply (MarioFoot.mf_off G bm Hbm m m' _ (conj Hgn (conj (ex_intro _ _ FWF) FD)) FWF LV NBm OFF OBJ);
     [ destruct KA as (a & La' & _ & Nu); exact (MarioFoot.us_act bm m m' a La' Nu (fun a' L' I' => or_introl (KD a' L' I')))
       | exact (CM 136 Mint32 ltac:(mem_tac))
       | exact (CO NUMCOLL_OFF Mint16signed ltac:(mem_tac))

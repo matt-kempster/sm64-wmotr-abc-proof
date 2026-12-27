@@ -42,7 +42,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require platform_displacement object_list_processor area level_update mario.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderAnim RenderKeep ClearKeep PollFlank MidKeep LevelFlank RenderFlank.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop StepFree RenderAnim RenderKeep ClearKeep PollFlank MidKeep LevelFlank RenderFlank.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUnl SurfMore SavePin.
 Import ListNotations.
@@ -301,7 +301,13 @@ Hypothesis Hcollisions : step Sn0 Sn0 OLP._detect_object_collisions.
    the prepare-cannon shot not on yet *)
 (* EX: what the walk needs beside HH and gives back (NonTerWalk.H5's other
    four: HoldMore.more, bplace, buddy_env, lists_ok; HoldAll fills it) *)
-Hypothesis Hnonterrain : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m) (X5 Sn1) OLP._update_non_terrain_objects.
+(* CB: what the detection leaves for Mario's update (CollBud.coll_bud): made
+   by component 14, kept by 15 (the frame block), used by 16 *)
+Variable CB : mem -> Prop.
+Hypothesis Hcb14 : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m) CB OLP._detect_object_collisions.
+Hypothesis Hcb15 : forall b, (Ple (Genv.genv_next G) b /\ ~ SafeB b) ->
+  OP.srel G (OP.uo_env b) (fun m => (AA Sn0 m /\ OP.nrv G b m) /\ X5 Sn0 m /\ CB m) CB (nth 15 cps Sskip).
+Hypothesis Hnonterrain : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m /\ CB m) (X5 Sn1) OLP._update_non_terrain_objects.
 (* the unload: only what it leaves; H after it is proved below *)
 Hypothesis Hunload : forall bf fd m0 vargs t m vr v,
   Genv.find_symbol G OLP._unload_deactivated_objects = Some bf -> Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd ->
@@ -341,8 +347,13 @@ Hypothesis Hex : forall b j, fblk b -> (j < 27)%nat -> j <> 16%nat ->
   OP.srel G (OP.uo_env b) (fun m => (AA (fro j) m /\ OP.nrv G b m) /\ X5 (fro j) m) EX (nth j cps Sskip).
 Hypothesis Hexb : forall b m m', fblk b -> A m -> EX m -> OP.noref G b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m' -> EX m'.
 Hypothesis Hblind : forall b m m' i, fblk b -> A m -> HH i m -> OP.noref G b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m' -> HH i m'.
-(* the spine's half, the rows of ObjPhase.uo_keeps, piece by piece *)
-Hypothesis Hspine : forall b, fblk b -> chain G (OP.uo_env b) (fun m => AA Sb m /\ OP.nrv G b m) (tab (fun i m => AA i m /\ OP.nrv G b m)).
+(* the spine's half, the rows of ObjPhase.uo_keeps, piece by piece; the two
+   walks over the object lists come from the joint induction instead: their
+   step rows assume S1 (and PL), which the spine alone does not carry *)
+Hypothesis Hspine : forall b j, fblk b -> (j < 27)%nat -> j <> 11%nat -> j <> 16%nat ->
+  OP.srel G (OP.uo_env b) (fun m => AA (fro j) m /\ OP.nrv G b m) (fun m => AA (nth j ends Se) m /\ OP.nrv G b m) (nth j cps Sskip).
+Hypothesis Hsp_ter : OP.call_rel G (fun m => AA Sc m /\ X5 Sc m) (AA St) OLP._update_terrain_objects.
+Hypothesis Hsp_nt : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m /\ CB m) (AA Sn1) OLP._update_non_terrain_objects.
 Hypothesis Hfresh : forall m m1 b, A m -> Mem.alloc m 0 240 = (m1, b) -> fblk b /\ OP.noref G b m /\ OP.noref G b m1 /\ A m1.
 
 Lemma mp_fun : forall b fd, Genv.find_symbol G OLP._update_mario_platform = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
@@ -471,10 +482,10 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma tab_fst : forall Q, map fst (tab Q) = cps.
 Proof. intros Q. unfold tab. rewrite map_map. cbn [fst]. symmetry. exact cps_nth. Qed.
 (* the spine's half rides along *)
-Lemma chain_and : forall e (X Y : stg -> mem -> Prop) k n,
-  (forall j, (n <= j < n + k)%nat -> OP.srel G e (fun m => X (fro j) m /\ Y (fro j) m) (Y (nth j ends Se)) (nth j cps Sskip)) ->
+Lemma chain_and : forall e (X : stg -> mem -> Prop) (Y : nat -> mem -> Prop) k n,
+  (forall j, (n <= j < n + k)%nat -> OP.srel G e (fun m => X (fro j) m /\ Y j m) (Y (S j)) (nth j cps Sskip)) ->
   chain G e (X (fro n)) (map (fun j => (nth j cps Sskip, X (nth j ends Se))) (seq n k)) ->
-  chain G e (fun m => X (fro n) m /\ Y (fro n) m) (map (fun j => (nth j cps Sskip, fun m => X (nth j ends Se) m /\ Y (nth j ends Se) m)) (seq n k)).
+  chain G e (fun m => X (fro n) m /\ Y n m) (map (fun j => (nth j cps Sskip, fun m => X (nth j ends Se) m /\ Y (S j) m)) (seq n k)).
 Proof.
   intros e X Y k. induction k as [| k IH]; intros n S C; [ exact I | ]. cbn [seq map chain] in *. destruct C as (C1 & C2). split.
   - intros le m t le' m' out (Hx & Hy) E. exact (conj (C1 _ _ _ _ _ _ Hx E) (S n ltac:(lia) _ _ _ _ _ _ (conj Hx Hy) E)).
@@ -524,15 +535,17 @@ Proof.
   - intros le m t le' m' out ((Ha & _) & Hh) E. exact (tsend_hold b le m t le' m' out Fb Ha Hh E).
 Qed.
 
-Lemma piece5 : forall b j, fblk b -> (0 <= j < 0 + 27)%nat ->
-  OP.srel G (OP.uo_env b) (fun m => (AA (fro j) m /\ OP.nrv G b m) /\ X5 (fro j) m) (X5 (nth j ends Se)) (nth j cps Sskip).
+(* X5 before component j, and CB between the detection and the non-terrain walk *)
+Definition Y5 (j : nat) (m : mem) : Prop := X5 (fro j) m /\ (j = 15%nat \/ j = 16%nat -> CB m).
+Lemma piece5a : forall b j, fblk b -> (0 <= j < 0 + 27)%nat ->
+  OP.srel G (OP.uo_env b) (fun m => (AA (fro j) m /\ OP.nrv G b m) /\ X5 (fro j) m /\ (j = 16%nat -> CB m)) (X5 (nth j ends Se)) (nth j cps Sskip).
 Proof.
   intros b j Fb Hj. destruct (Nat.eq_dec j 16) as [-> | N].
   - rewrite (cnth 6%nat 16%nat OLP._update_non_terrain_objects eq_refl eq_refl). apply OP.srel_call; [ reflexivity | | ].
     + unfold OP.uo_env. rewrite PTree.gso; [ apply PTree.gempty | ]. intros E.
       pose proof (proj1 (forallb_forall _ _) OP.uo_env_callees OLP._update_non_terrain_objects (OP.existsb_in OLP._update_non_terrain_objects OP.uo_callees ltac:(vm_compute; reflexivity))) as Q. cbv beta in Q. rewrite E, Pos.eqb_refl in Q. discriminate Q.
-    + intros bf fd m vargs t m' vr Sf Ff ((Ha & _) & Hh) E. exact (Hnonterrain bf fd m vargs t m' vr Sf Ff (conj Ha Hh) E).
-  - intros le m t le' m' out (Ha & Hh) E.
+    + intros bf fd m vargs t m' vr Sf Ff ((Ha & _) & Hh & Hc) E. exact (Hnonterrain bf fd m vargs t m' vr Sf Ff (conj Ha (conj Hh (Hc eq_refl))) E).
+  - intros le m t le' m' out (Ha & Hh & _) E.
     refine (conj _ (Hex b j Fb ltac:(lia) N _ _ _ _ _ _ (conj Ha Hh) E)).
     destruct (Nat.eq_dec j 11) as [-> | N1]; [ | exact (piece b j Fb Hj N1 N _ _ _ _ _ _ (conj Ha (proj1 Hh)) E) ].
     revert le m t le' m' out Ha Hh E. enough (X : OP.srel G (OP.uo_env b) (fun m => (AA (fro 11) m /\ OP.nrv G b m) /\ X5 (fro 11) m) (HH St) (nth 11 cps Sskip))
@@ -543,6 +556,49 @@ Proof.
     + intros bf fd m vargs t m' vr Sf Ff ((Ha & _) & Hh) E. exact (Hterrain bf fd m vargs t m' vr Sf Ff (conj Ha Hh) E).
 Qed.
 
+Lemma piece5 : forall b j, fblk b -> (0 <= j < 0 + 27)%nat ->
+  OP.srel G (OP.uo_env b) (fun m => (AA (fro j) m /\ OP.nrv G b m) /\ Y5 j m) (Y5 (S j)) (nth j cps Sskip).
+Proof.
+  intros b j Fb Hj le m t le' m' out (Ha & Hx & Hc) E. split.
+  - exact (piece5a b j Fb Hj _ _ _ _ _ _ (conj Ha (conj Hx (fun Q => Hc (or_intror Q)))) E).
+  - intros [Q | Q]; injection Q as ->.
+    + clear Hc. revert le m t le' m' out Ha Hx E. enough (X : OP.srel G (OP.uo_env b) (fun m => (AA Sn0 m /\ OP.nrv G b m) /\ X5 Sn0 m) CB (nth 14 cps Sskip))
+        by (intros le m t le' m' out Ha Hh E; exact (X le m t le' m' out (conj Ha Hh) E)).
+      rewrite (cnth 5%nat 14%nat OLP._detect_object_collisions eq_refl eq_refl). apply OP.srel_call; [ reflexivity | | ].
+      * unfold OP.uo_env. rewrite PTree.gso; [ apply PTree.gempty | ]. intros E.
+        pose proof (proj1 (forallb_forall _ _) OP.uo_env_callees OLP._detect_object_collisions (OP.existsb_in OLP._detect_object_collisions OP.uo_callees ltac:(vm_compute; reflexivity))) as Q. cbv beta in Q. rewrite E, Pos.eqb_refl in Q. discriminate Q.
+      * intros bf fd m vargs t m' vr Sf Ff ((Ha & _) & Hh) E. exact (Hcb14 bf fd m vargs t m' vr Sf Ff (conj Ha Hh) E).
+    + exact (Hcb15 b Fb _ _ _ _ _ _ (conj Ha (conj Hx (Hc (or_introl eq_refl)))) E).
+Qed.
+(* the spine's half at every component *)
+Definition Z5 (b : block) (j : nat) (m : mem) : Prop := (AA (fro j) m /\ OP.nrv G b m) /\ Y5 j m.
+Lemma walk_srel : forall b f (P Q : mem -> Prop), In f OP.uo_callees -> OP.call_rel G P Q f ->
+  OP.srel G (OP.uo_env b) (fun m => P m /\ OP.nrv G b m) (fun m => Q m /\ OP.nrv G b m) (OP.call0 f).
+Proof.
+  intros b f P Q If R. apply OP.srel_call; [ reflexivity | | ].
+  - unfold OP.uo_env. rewrite PTree.gso; [ apply PTree.gempty | ]. intros ->.
+    pose proof (proj1 (forallb_forall _ _) OP.uo_env_callees _ If) as N. cbv beta in N. rewrite Pos.eqb_refl in N. discriminate N.
+  - intros bf fd m vargs t m' vr Sf Ff (Hx & Hn) E.
+    exact (conj (R bf fd m vargs t m' vr Sf Ff Hx E) (OP.noref_uo lp H12 b f If bf fd m vargs t m' vr Sf Ff Hn E)).
+Qed.
+Lemma piece_a : forall b j, fblk b -> (0 <= j < 0 + 27)%nat ->
+  OP.srel G (OP.uo_env b) (Z5 b j) (fun m => AA (nth j ends Se) m /\ OP.nrv G b m) (nth j cps Sskip).
+Proof.
+  intros b j Fb Hj le m t le' m' out ((Ha & Hn) & (Hx & Hc)) E.
+  destruct (Nat.eq_dec j 11) as [-> | N1]; [ | destruct (Nat.eq_dec j 16) as [-> | N2] ].
+  - rewrite (cnth 3%nat 11%nat OLP._update_terrain_objects eq_refl eq_refl) in E.
+    exact (walk_srel b _ _ _ (OP.existsb_in OLP._update_terrain_objects OP.uo_callees ltac:(vm_compute; reflexivity)) Hsp_ter le m t le' m' out (conj (conj Ha Hx) Hn) E).
+  - rewrite (cnth 6%nat 16%nat OLP._update_non_terrain_objects eq_refl eq_refl) in E.
+    exact (walk_srel b _ _ _ (OP.existsb_in OLP._update_non_terrain_objects OP.uo_callees ltac:(vm_compute; reflexivity)) Hsp_nt le m t le' m' out (conj (conj Ha (conj Hx (Hc (or_intror eq_refl)))) Hn) E).
+  - exact (Hspine b j Fb (proj2 Hj) N1 N2 le m t le' m' out (conj Ha Hn) E).
+Qed.
+Lemma chain_z : forall e (Z : nat -> mem -> Prop) k n,
+  (forall j, (n <= j < n + k)%nat -> OP.srel G e (Z j) (Z (S j)) (nth j cps Sskip)) ->
+  chain G e (Z n) (map (fun j => (nth j cps Sskip, Z (S j))) (seq n k)).
+Proof.
+  intros e Z k. induction k as [| k IH]; intros n H; [ exact I | ]. cbn [seq map chain].
+  exact (conj (H n ltac:(lia)) (IH (S n) (fun j Hj => H j ltac:(lia)))).
+Qed.
 (* CLAUSE H THROUGH THE REAL update_objects *)
 Theorem uo_hold : forall m vargs t m' vr, A m -> X5 Sb m ->
   eval_funcall function_entry2 G m (Internal OLP.f_update_objects) vargs t m' vr -> X5 Se m'.
@@ -557,11 +613,14 @@ Proof.
   { assert (Un : Mem.unchanged_on (fun b' _ => b' <> b1) m ma) by (apply (Mem.unchanged_on_implies (fun _ _ => True)); [ exact (Mem.alloc_unchanged_on _ _ _ _ _ _ Hal) | intros; exact I ]).
     exact (conj (Hblind b1 m ma Sb Fb HA (proj1 HB) N0 Un) (Hexb b1 m ma Fb HA (proj2 HB) N0 Un)). }
   match goal with Hx : exec_stmt _ _ _ _ _ (fn_body _) _ _ _ _ |- _ => rewrite cps_body in Hx; rename Hx into X end.
-  pose proof (chain_and (OP.uo_env b1) (fun i m0 => AA i m0 /\ OP.nrv G b1 m0) X5 27 0 (fun j Hj => piece5 b1 j Fb Hj) (Hspine b1 Fb)) as C.
-  pose proof (chain_run G (OP.uo_env b1) (tab (fun i m0 => (AA i m0 /\ OP.nrv G b1 m0) /\ X5 i m0)) _ ltac:(discriminate)
-    ltac:(rewrite tab_fst; exact cps_falls) C) as R.
-  rewrite tab_fst in R.
-  destruct (R _ _ _ _ _ _ (conj (conj HA1 (conj (Mem.valid_new_block _ _ _ _ _ Hal) N1)) HB1) X) as ((HA2 & _ & Hn2) & HB2).
+  assert (Pz : forall j, (0 <= j < 0 + 27)%nat -> OP.srel G (OP.uo_env b1) (Z5 b1 j) (Z5 b1 (S j)) (nth j cps Sskip)).
+  { intros j Hj x1 x2 x3 x4 x5 x6 X0 E0. exact (conj (piece_a b1 j Fb Hj x1 x2 x3 x4 x5 x6 X0 E0) (piece5 b1 j Fb Hj x1 x2 x3 x4 x5 x6 X0 E0)). }
+  pose proof (chain_z (OP.uo_env b1) (Z5 b1) 27 0 Pz) as C.
+  pose proof (chain_run G (OP.uo_env b1) (map (fun j => (nth j cps Sskip, fun m0 => (AA (nth j ends Se) m0 /\ OP.nrv G b1 m0) /\ Y5 (S j) m0)) (seq 0 27)) _ ltac:(discriminate)
+    ltac:(rewrite map_map; cbn [fst]; rewrite <- cps_nth; exact cps_falls) C) as R.
+  rewrite map_map in R. cbn [fst] in R. rewrite <- cps_nth in R.
+  assert (HY0 : Y5 0 ma) by (split; [ exact HB1 | intros [Q | Q]; discriminate Q ]).
+  destruct (R _ _ _ _ _ _ (conj (conj HA1 (conj (Mem.valid_new_block _ _ _ _ _ Hal) N1)) HY0) X) as ((HA2 & _ & Hn2) & HB2 & _).
   match goal with Hfr : Mem.free_list _ _ = Some _ |- _ => change (blocks_of_env G (OP.uo_env b1)) with [(b1, 0, 240)] in Hfr; apply OP.free_list_one in Hfr; rename Hfr into Hfree end.
   assert (Un : Mem.unchanged_on (fun b' _ => b' <> b1) _ m') by (apply (Mem.free_unchanged_on _ _ _ _ _ _ Hfree); intros i _ N; exact (N eq_refl)).
   exact (conj (Hblind b1 _ _ Se Fb HA2 (proj1 HB2) Hn2 Un) (Hexb b1 _ _ Fb HA2 (proj2 HB2) Hn2 Un)).
@@ -583,6 +642,21 @@ Proof.
   intros m rs fs k (_ & (_ & [P | (j & Hj & P & (rs' & R' & I'))]) & _) R N I Hk E; rewrite P in E; [ discriminate E | ].
   pose proof (f_equal (fun o => match o with Some v => v | None => Vundef end) E) as Y. cbv beta iota in Y.
   apply slot_inj in Y; [ subst j | assumption .. ]. rewrite R in R'. injection R' as <-. exact (r9_free rs fs k N I' I).
+Qed.
+
+(* the same two as the facts the spine's step rows assume (StepFree) *)
+Theorem s1_nr9 : forall m, S1 m -> StepFree.nr9 G m.
+Proof.
+  intros m H pool1 la1 rs k Q1 Q2 R Hk N (hd & P & o & Ph & Ol & E).
+  rewrite Hp in Q1. injection Q1 as <-. rewrite Hl in Q2. injection Q2 as <-.
+  destruct (H (Vptr P o) (OW.slot_v pool k) (ex_intro _ hd (conj Ph Ol)) E) as [X | (j & Hj & X & (rs1 & R1 & I) & _)]; [ discriminate X | ].
+  apply slot_inj in X; [ subst j | assumption .. ]. rewrite R in R1. injection R1 as <-. exact (N I).
+Qed.
+Theorem pl_pl9 : forall m, PL m -> StepFree.pl9 G m.
+Proof.
+  intros m H b v Sb L. assert (E : gplat G m = Some v) by (unfold gplat, gl; rewrite Sb, OW.CM.load_eq; exact L).
+  destruct H as [P | (k & Hk & P & (rs & R & I))]; rewrite E in P; injection P as ->; [ left; reflexivity | right ].
+  exists pool, la, rs, k. exact (conj Hp (conj Hl (conj R (conj Hk (conj eq_refl I))))).
 Qed.
 
 (* ---- 8. THE FRAME (HeightFrame.play_frame_step's order) ---- *)

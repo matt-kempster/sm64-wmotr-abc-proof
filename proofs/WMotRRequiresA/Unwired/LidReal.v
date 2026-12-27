@@ -20,6 +20,7 @@ From SM64.Generated Require obj_behaviors save_file object_list_processor surfac
   spawn_object object_helpers area spawn_sound audio_external level_update camera behavior_data.
 From SM64.Proofs Require Import SymbolicLinking LinkedTwelve RealFrameLinked.
 From SM64.Proofs.MarioModel Require AudioBodies CensusV2.
+From SM64.Proofs.WMotRRequiresA Require FrFoot.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake ObjGeo ObjOrigin ObjCopy ObjChild.
 From SM64.Proofs.WMotRRequiresA Require FullPool AudioInv RenderAnim ObjSelf SndXc UnloadObj LsContract ObjLoop.
 From SM64.Proofs.WMotRRequiresA Require BhvVM.
@@ -116,19 +117,9 @@ Proof.
 Qed.
 
 (* ---- 2. the sound ---- *)
-Definition Qs : reg := fun b _ => LsContract.gblk G SndXc.ps_globals b.
+Definition Qs : reg := FrFoot.Qs lp.
 Lemma ps_real : forall m va t m' vr, eval_funcall function_entry2 G m (Internal AX.f_play_sound) va t m' vr -> fr Qs m m'.
-Proof.
-  intros m va t m' vr H.
-  set (blks := flat_map (fun g => match Genv.find_symbol G g with Some b => [b] | None => [] end) SndXc.ps_globals).
-  assert (HB : forall g b, CensusV2.mem_id g SndXc.ps_globals = true -> Genv.find_symbol G g = Some b -> In b blks).
-  { intros g b Hm Hs. apply existsb_exists in Hm as (x & Ix & Ex). apply Pos.eqb_eq in Ex. subst x.
-    apply in_flat_map. exists g. split; [ exact Ix | rewrite Hs; left; reflexivity ]. }
-  destruct (AudioBodies.fp_body lp SndXc.ps_globals blks HB m AX.f_play_sound eq_refl SndXc.ps_walk _ _ _ _ H) as (U & N & _).
-  split; [ rewrite N; apply Ple_refl | ]. apply (Mem.unchanged_on_implies _ _ _ _ U).
-  intros b z (_ & K) _ (I & _). apply K. apply in_flat_map in I as (g & Ig & I).
-  destruct (Genv.find_symbol G g) as [b'|] eqn:S; [ | destruct I ]. destruct I as [<- | []]. exists g. split; assumption.
-Qed.
+Proof. exact (FrFoot.ps_real lp). Qed.
 Lemma snd_real : forall oo, 0 <= oo /\ oo + 608 <= 4294967295 -> forall va m v m',
   Mem.load Mint32 m bco 0 = Some (Vptr pool (Ptrofs.repr oo)) ->
   calls G OB._cur_obj_play_sound_2 va m v m' -> fr Qs m m'.

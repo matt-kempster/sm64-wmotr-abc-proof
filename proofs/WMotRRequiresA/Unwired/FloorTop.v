@@ -7,6 +7,7 @@
 (*   ffl_top   find_floor_from_list then returns one of those surfaces       *)
 (*   ff_top    and find_floor returns f, if no surface of a floor list is    *)
 (*             hit above f there                                             *)
+(*   ff_low    without that: f or higher, and a floor is found (EntryFloor)  *)
 (* For the buddy (BuddyGeo.top): his floor is -2738, not the death plane,    *)
 (* which is under him too.                                                   *)
 (* Not used by a capstone yet.                                              *)
@@ -302,7 +303,6 @@ Hypothesis Hwfs : forall hd, floor_head ge m hd -> wf_list m (fun b => b = bpf) 
 Hypothesis Hdv : forall bp, Genv.find_symbol ge surface_collision._gDynamicSurfacePartition = Some bp -> Mem.valid_block m bp /\ bp <> bpf.
 Hypothesis Tfwd : forall M hd, Mem.unchanged_on (keep m (fun b => b = bpf)) m M -> floor_head ge m hd -> topl X Z f Ys m hd -> topl X Z f Ys M hd.
 Hypothesis Hsf : forall hd b o, floor_head ge m hd -> on_list m hd (Vptr b o) -> Mem.valid_block m b /\ b <> bpf.
-Hypothesis HB : forall hd s h, floor_head ge m hd -> on_list m hd s -> ffl_hit m s (Vint X) (Vint Z) h -> Float32.cmp Cgt h f = false.
 Hypothesis Hf11 : Float32.cmp Cgt c11000 f = false.
 
 Local Notation e := (ffe bH bD).
@@ -377,6 +377,10 @@ Tactic Notation "sq" ident(S) ident(L) ident(M) :=
 
 Ltac lk H := ptg; exact H.
 
+(* the result: f, or the height of a surface hit above it *)
+Definition over (r : float32) : Prop := r = f \/ Float32.cmp Cgt r f = true
+  /\ exists hd s, floor_head ge m hd /\ on_list m hd s /\ ffl_hit m s (Vint X) (Vint Z) r.
+
 (* THE WALK: every execution of find_floor's body, from the entry state,
    stores a non-NULL floor into *pfloor *)
 Lemma body_c : forall le0 M0 t le' M' out,
@@ -385,7 +389,8 @@ Lemma body_c : forall le0 M0 t le' M' out,
     le0 ! surface_collision._pfloor = Some (Vptr bpf opf) ->
     Mem.unchanged_on KP m M0 ->
     exec_stmt function_entry2 ge e le0 M0 (fn_body surface_collision.f_find_floor) t le' M' out ->
-    out = Out_return (Some (Vsingle f, tfloat)).
+    exists r, out = Out_return (Some (Vsingle r, tfloat)) /\ over r
+      /\ exists b o, Mem.load Mint32 M' bpf (Ptrofs.unsigned opf) = Some (Vptr b o).
 Proof using All.
   intros le0 M0 t le' M' out Lx Ly Lz Lp U0 Hx.
   cbn [fn_body surface_collision.f_find_floor] in Hx.
@@ -462,15 +467,17 @@ Proof using All.
     [| exact (ffe_D bH bD) | ptg; reflexivity | ptg; reflexivity | ptg; reflexivity].
   destruct Hargs as (Lnd1 & -> & -> & -> & ->).
   assert (nd = vdl) by (revert Lnd1; ptg; intros E; congruence). subst nd.
-  assert (DC : Mem.unchanged_on KP m MA /\ exists dh, Mem.load Mfloat32 MA bD 0 = Some (Vsingle dh) /\ Float32.cmp Cgt dh f = false).
+  assert (DC : Mem.unchanged_on KP m MA /\ exists dh, Mem.load Mfloat32 MA bD 0 = Some (Vsingle dh)
+    /\ (Float32.cmp Cgt dh f = true -> over dh /\ exists b o, dF = Vptr b o)).
   { destruct Hdc as [(-> & ->) | (OLd & h' & Hst' & _ & Hh')].
-    - split; [exact U6 | exists c11000; split; [exact LD6 | exact Hf11]].
+    - split; [exact U6 | exists c11000; split; [exact LD6 | intros K; rewrite Hf11 in K; discriminate K]].
     - cbn [Mem.storev] in Hst'. rewrite Ptrofs.unsigned_zero in Hst'.
       split; [exact (U_new _ _ _ _ _ _ U6 HnvD Hst') |].
       exists h'. split; [rewrite (Mem.load_store_same _ _ _ _ _ _ Hst'); reflexivity |].
       pose proof Hh' as Hq. destruct Hq as (bq & oq & X' & Z' & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Eq & _ & _ & _). subst dF.
       pose proof (on_list_back _ _ _ (Hwfs _ FD) _ _ U6 OLd) as OLm. destruct (Hsf _ _ _ FD OLm) as (Vq & Nq).
-      exact (HB vdl (Vptr bq oq) h' FD OLm (hit_transfer _ _ _ _ _ _ _ (fun ch z => ld_back _ ch bq z U6 Vq Nq) Hh')). }
+      intros K. split; [| eauto]. right. split; [exact K |]. exists vdl, (Vptr bq oq). split; [exact FD | split; [exact OLm |]].
+      exact (hit_transfer _ _ _ _ _ _ _ (fun ch z => ld_back _ ch bq z U6 Vq Nq) Hh'). }
   clear Hdc Sc. destruct DC as (UA & dh & LDA & Bdh).
   apply x_set in Ss as (vdf & Evdf & -> & -> & _).
   apply ev_tv in Evdf. rewrite PTree.gss in Evdf. injection Evdf as <-.
@@ -525,7 +532,7 @@ Proof using All.
   apply ev_tv in Evfl. rewrite PTree.gss in Evfl. injection Evfl as <-.
   (* the SURFACE_INTANGIBLE test: never re-searches *)
   sq S le15 M15.
-  assert (IG : le15 ! surface_collision._floor = Some (Vptr bf ofl)
+  assert (IG : (le15 ! surface_collision._floor = Some (Vptr bf ofl) /\ le15 ! surface_collision._dynamicFloor = Some dF)
                /\ le15 ! surface_collision._pfloor = Some (Vptr bpf opf)
                /\ forall ch b z w, (b = bH \/ b = bD) ->
                     Mem.load ch MS b z = Some w -> Mem.load ch M15 b z = Some w).
@@ -549,21 +556,22 @@ Proof using All.
       apply x_ite in S4 as (v4 & b4 & Ev4 & Hb4 & S4).
       apply ev_tv in Ev4. revert Ev4; ptg; intros Ev4. injection Ev4 as <-.
       cbn in Hb4. injection Hb4 as <-. cbv beta iota in S4. inv S4.
-      split; [ptg; reflexivity | split; [ptg; exact Lp | auto]].
+      split; [split; ptg; reflexivity | split; [ptg; exact Lp | auto]].
     - apply x_asg in S2 as (bg & og & bfg & vg & vg' & Hlg & _ & _ & Hag & -> & _).
       eapply (lv_static ge bH bD) in Hlg as (Hsg & -> & ->); [| left; reflexivity].
       destruct (Hst _ _ ltac:(left; reflexivity) Hsg) as (Vg & _).
-      split; [ptg; reflexivity | split; [ptg; exact Lp |]].
+      split; [split; ptg; reflexivity | split; [ptg; exact Lp |]].
       intros ch b z w Hb Lw. eapply ld_keep_asg; [exact Hag | | exact Lw].
       intros ->. destruct Hb as [-> | ->]; contradiction. }
-  clear S. destruct IG as (IGf & IGp & IGl).
+  clear S. destruct IG as ((IGf & Df14) & IGp & IGl).
   (* the miss counter: floor is not NULL *)
   sq S le16 M16.
   apply x_ite in S as (vm & bm & Evm & Hbm & S).
   eapply eqn_false in Evm; [| exact IGf | exact Hbm]. rewrite Evm in S. cbv beta iota in S. inv S.
   (* dynamicHeight > height ? *)
   sq S le17 M17.
-  assert (DY : le17 ! surface_collision._pfloor = Some (Vptr bpf opf) /\ Mem.load Mfloat32 M17 bH 0 = Some (Vsingle f)).
+  assert (DY : le17 ! surface_collision._pfloor = Some (Vptr bpf opf) /\ exists r, Mem.load Mfloat32 M17 bH 0 = Some (Vsingle r) /\ over r
+    /\ exists b o, le17 ! surface_collision._floor = Some (Vptr b o)).
   { apply x_seq in S as [(? & ? & ? & ? & S1 & S2) | (S1 & Hn)]; [| noab S1 Hn].
     apply x_set in S1 as (v9 & Ev9 & -> & -> & _).
     pose proof (ev_lvar _ _ _ _ _ _ _ (ffe_D bH bD) Ev9) as L9.
@@ -574,13 +582,29 @@ Proof using All.
     apply x_ite in S4 as (vc & bc & Evc & Hbc & S4).
     rewrite (IGl _ _ _ _ (or_intror eq_refl) DS) in L9. injection L9 as <-.
     eapply ev_fgt in Evc; [| ptg; reflexivity | ptg; reflexivity]. rewrite Evc in Hbc.
-    rewrite Bdh in Hbc. cbn in Hbc. injection Hbc as <-. cbv beta iota in S4. inv S4.
-    split; [ptg; exact IGp | exact (IGl _ _ _ _ (or_introl eq_refl) LH)]. }
-  clear S. destruct DY as (LP & LH17).
+    destruct (Float32.cmp Cgt dh f) eqn:Cd; cbn in Hbc; injection Hbc as <-; cbv beta iota in S4.
+    - destruct (Bdh eq_refl) as (Ov & bd & od & Ed). subst dF.
+      apply x_seq in S4 as [(? & ? & ? & ? & S5 & S6) | (S5 & Hn)]; [| noab S5 Hn].
+      apply x_set in S5 as (v11 & Ev11 & -> & -> & _). apply ev_tv in Ev11. revert Ev11; ptg; intros Ev11. rewrite Df14 in Ev11. injection Ev11 as <-.
+      apply x_seq in S6 as [(? & ? & ? & ? & S7 & S8) | (S7 & Hn)]; [| noab S7 Hn].
+      apply x_set in S7 as (v12 & Ev12 & -> & -> & _). pose proof (ev_lvar _ _ _ _ _ _ _ (ffe_D bH bD) Ev12) as L12.
+      rewrite (IGl _ _ _ _ (or_intror eq_refl) DS) in L12. injection L12 as <-.
+      destruct (x_asg_lvar _ _ _ _ _ _ _ _ _ _ _ (ffe_H bH bD) S8) as (w1 & w1' & Ew1 & Cw1 & Sw & -> & _).
+      apply ev_tv in Ew1. rewrite PTree.gss in Ew1. injection Ew1 as <-. cbn in Cw1. injection Cw1 as <-.
+      split; [ptg; exact IGp |]. exists dh. split; [rewrite (Mem.load_store_same _ _ _ _ _ _ Sw); reflexivity | split; [exact Ov |]].
+      exists bd, od. ptg. reflexivity.
+    - inv S4. split; [ptg; exact IGp |]. exists f. split; [exact (IGl _ _ _ _ (or_introl eq_refl) LH) | split; [left; reflexivity |]].
+      exists bf, ofl. ptg. exact IGf. }
+  clear S. destruct DY as (LP & r & LH17 & Ovr & bfr & ofr & Lfr).
   (* *pfloor := floor *)
   sq S le18 M18.
-  apply x_asg in S as (b18 & o18 & bf18 & v18 & v18' & Hl18 & _ & _ & Ha18 & -> & _).
+  apply x_asg in S as (b18 & o18 & bf18 & v18 & v18' & Hl18 & Ev18 & Ec18 & Ha18 & -> & _).
   eapply lv_deref_tv in Hl18 as (E18a & E18b & E18c); [| exact LP]. subst b18 o18 bf18.
+  match goal with K : eval_expr _ _ _ _ (Etempvar surface_collision._floor _) v18 |- _ => apply ev_tv in K; rewrite Lfr in K; injection K as <- end.
+  match goal with K : sem_cast (Vptr bfr ofr) _ _ _ = Some v18' |- _ => change (Some (Vptr bfr ofr) = Some v18') in K; injection K as <- end.
+  assert (PF18 : Mem.load Mint32 M18 bpf (Ptrofs.unsigned opf) = Some (Vptr bfr ofr)).
+  { pose proof Ha18 as St18. cbn [typeof] in St18. eapply (asg_store _ _ _ _ _ _ _ Mint32) in St18; [| reflexivity].
+    rewrite (Mem.load_store_same _ _ _ _ _ _ St18). reflexivity. }
   pose proof (ld_keep_asg _ _ _ _ _ _ _ _ _ _ _ _ Ha18 bH_v LH17) as L18.
   (* gNumCalls.floor++ *)
   sq S le19 M19.
@@ -588,21 +612,35 @@ Proof using All.
   apply x_set in S1 as (? & _ & -> & -> & _).
   apply x_asg in S2 as (bc & oc & bfc & vc & vc' & Hlc & _ & _ & Hac & -> & _).
   destruct (lv_calls_floor ge bH bD HC _ _ _ _ _ Hlc) as (Hsc & -> & ->).
-  destruct (Hst _ _ ltac:(right; right; left; reflexivity) Hsc) as (Vnc & _).
+  destruct (Hst _ _ ltac:(right; right; left; reflexivity) Hsc) as (Vnc & Npf).
   assert (Nnc : bH <> bc) by (intros ->; exact (HnvH Vnc)).
   pose proof (ld_keep_asg _ _ _ _ _ _ _ _ _ _ _ _ Hac Nnc L18) as L19.
+  pose proof (ld_keep_asg _ _ _ _ _ _ _ _ _ _ _ _ Hac (not_eq_sym Npf) PF18) as PF19.
   (* return height *)
   apply x_seq in Hx as [(? & ? & ? & ? & S1 & S2) | (S1 & Hn)]; [| noab S1 Hn].
   apply x_set in S1 as (v20 & Ev20 & -> & -> & _).
   pose proof (ev_lvar _ _ _ _ _ _ _ (ffe_H bH bD) Ev20) as L20. rewrite L19 in L20. injection L20 as <-.
   inv S2. match goal with Ht : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => apply ev_tv in Ht; rewrite PTree.gss in Ht; injection Ht as <- end.
-  reflexivity.
+  exists r. split; [reflexivity | split; [exact Ovr | eauto]].
 Qed.
 
 End FT.
 
-(* THE THEOREM *)
-Theorem ff_top : forall (ge : genv), cenv_has ge -> ffl_pinned ge ->
+Lemma fr_two : forall ge bH bD (M m' : mem), Mem.free_list M (blocks_of_env ge (ffe bH bD)) = Some m' ->
+  forall b, b <> bH -> b <> bD -> forall ch z, Mem.load ch m' b z = Mem.load ch M b z.
+Proof.
+  intros ge bH bD M m' H b N1 N2 ch z.
+  assert (G : forall l, (forall x, In x l -> fst (fst x) <> b) -> forall M0, Mem.free_list M0 l = Some m' -> Mem.load ch m' b z = Mem.load ch M0 b z).
+  { induction l as [| [[b0 lo] hi] l IH]; intros A M0 E; cbn [Mem.free_list] in E; [injection E as ->; reflexivity |].
+    destruct (Mem.free M0 b0 lo hi) as [M1 |] eqn:F; [| discriminate E]. rewrite (IH (fun x I => A x (or_intror I)) M1 E).
+    eapply Mem.load_free; [exact F |]. left. intros <-. exact (A (b, lo, hi) (or_introl eq_refl) eq_refl). }
+  apply (G _) with (2 := H). intros x I. unfold blocks_of_env in I. apply in_map_iff in I as ((id & (b0 & ty)) & <- & I).
+  apply PTree.elements_complete in I. unfold ffe in I. rewrite !PTree.gsspec in I. cbn.
+  destruct (peq _ _) in I; [injection I as <- _; congruence |]. destruct (peq _ _) in I; [injection I as <- _; congruence |].
+  rewrite PTree.gempty in I. discriminate I.
+Qed.
+(* THE THEOREMS: f or higher, and a floor is found *)
+Theorem ff_low : forall (ge : genv), cenv_has ge -> ffl_pinned ge ->
     forall m xv yv zv bpf opf t m' vres X Y Z f Ys kz kx,
       ycast xv = Vint X -> ycast yv = Vint Y -> ycast zv = Vint Z ->
       (-8192 < Int.signed X < 8192)%Z -> (-8192 < Int.signed Z < 8192)%Z -> In Y Ys ->
@@ -618,13 +656,13 @@ Theorem ff_top : forall (ge : genv), cenv_has ge -> ffl_pinned ge ->
       (forall hd, floor_head ge m hd -> wf_list m (fun b => b = bpf) hd) ->
       (forall bp, Genv.find_symbol ge surface_collision._gDynamicSurfacePartition = Some bp -> Mem.valid_block m bp /\ bp <> bpf) ->
       (forall hd b o, floor_head ge m hd -> on_list m hd (Vptr b o) -> Mem.valid_block m b /\ b <> bpf) ->
-      (forall hd s h, floor_head ge m hd -> on_list m hd s -> ffl_hit m s (Vint X) (Vint Z) h -> Float32.cmp Cgt h f = false) -> Float32.cmp Cgt c11000 f = false ->
+      Float32.cmp Cgt c11000 f = false ->
       eval_funcall function_entry2 ge m (Internal surface_collision.f_find_floor)
         [xv; yv; zv; Vptr bpf opf] t m' vres ->
-      vres = Vsingle f.
+      exists r, vres = Vsingle r /\ over f ge m X Z r /\ exists b o, Mem.load Mint32 m' bpf (Ptrofs.unsigned opf) = Some (Vptr b o).
 Proof.
   intros ge HC Hpin m xv yv zv bpf opf t m' vres X Y Z f Ys kz kx HyX HyY HyZ HbX HbZ HYs Hcx Hcz Rkx Rkz Hpv Hst Htp Hsp
-    Hwfs Hdv Hsf HB Hf11 H.
+    Hwfs Hdv Hsf Hf11 H.
   assert (Tfwd : forall M hd, Mem.unchanged_on (keep m (fun b => b = bpf)) m M -> floor_head ge m hd -> topl X Z f Ys m hd -> topl X Z f Ys M hd).
   { intros M hd U Fh T. refine (topl_off _ _ _ _ m M (fun b => b = bpf) _ hd T (Hwfs hd Fh) (fun b o => Hsf hd b o Fh)).
     intros ch b z V N. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U V). intros i _. split; assumption. }
@@ -648,9 +686,38 @@ Proof.
   match goal with Hb : bind_parameter_temps _ _ _ = Some _ |- _ =>
     cbn [bind_parameter_temps surface_collision.f_find_floor fn_params] in Hb; injection Hb as <- end.
   match goal with Hx : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ =>
+    rename Hx into HBD end.
     eapply (body_c f Ys kz kx ge m bpf bH bD opf xv yv zv X Y Z HC Hpin HnvH HnvD HHD Hpv HyX HyY HyZ
-              HbX HbZ Hst HYs Hcx Hcz Rkx Rkz Htp Hsp Hwfs Hdv Tfwd Hsf HB Hf11) in Hx;
-      [| ptg; reflexivity | ptg; reflexivity | ptg; reflexivity | ptg; reflexivity | exact U0] end.
-  subst. match goal with Ho : outcome_result_value _ _ _ _ |- _ => destruct Ho as (_ & Hc) end.
-  change (Some (Vsingle f) = Some vres) in Hc. injection Hc as <-. reflexivity.
+              HbX HbZ Hst HYs Hcx Hcz Rkx Rkz Htp Hsp Hwfs Hdv Tfwd Hsf Hf11) in HBD;
+      [| ptg; reflexivity | ptg; reflexivity | ptg; reflexivity | ptg; reflexivity | exact U0].
+  destruct HBD as (r & -> & Ov & bb & oo & Lb). match goal with Ho : outcome_result_value _ _ _ _ |- _ => destruct Ho as (_ & Hc) end.
+  change (Some (Vsingle r) = Some vres) in Hc. injection Hc as <-. exists r. split; [reflexivity | split; [exact Ov |]]. exists bb, oo.
+  match goal with K : Mem.free_list _ _ = Some m' |- _ => rename K into Hfr end.
+  rewrite (fr_two ge bH bD _ _ Hfr); [exact Lb | intros ->; contradiction | intros ->; contradiction].
+Qed.
+Theorem ff_top : forall (ge : genv), cenv_has ge -> ffl_pinned ge ->
+    forall m xv yv zv bpf opf t m' vres X Y Z f Ys kz kx,
+      ycast xv = Vint X -> ycast yv = Vint Y -> ycast zv = Vint Z ->
+      (-8192 < Int.signed X < 8192)%Z -> (-8192 < Int.signed Z < 8192)%Z -> In Y Ys ->
+      Int.sign_ext 16 (Int.and (Int.divs (Int.add X (Int.repr 8192)) (Int.shl (Int.repr 1) (Int.repr 10))) (Int.repr 15)) = Int.repr kx ->
+      Int.sign_ext 16 (Int.and (Int.divs (Int.add Z (Int.repr 8192)) (Int.shl (Int.repr 1) (Int.repr 10))) (Int.repr 15)) = Int.repr kz ->
+      (0 <= kx < 16)%Z -> (0 <= kz < 16)%Z ->
+      Mem.valid_block m bpf ->
+      (forall id b, In id ff_statics -> Genv.find_symbol ge id = Some b ->
+         Mem.valid_block m b /\ b <> bpf) ->
+      ctop X Z f Ys (384 * kz + 24 * kx) ge m ->
+      (forall bp, Genv.find_symbol ge surface_collision._gStaticSurfacePartition = Some bp ->
+         bp <> bpf) ->
+      (forall hd, floor_head ge m hd -> wf_list m (fun b => b = bpf) hd) ->
+      (forall bp, Genv.find_symbol ge surface_collision._gDynamicSurfacePartition = Some bp -> Mem.valid_block m bp /\ bp <> bpf) ->
+      (forall hd b o, floor_head ge m hd -> on_list m hd (Vptr b o) -> Mem.valid_block m b /\ b <> bpf) ->
+      (forall hd s h, floor_head ge m hd -> on_list m hd s -> ffl_hit m s (Vint X) (Vint Z) h -> Float32.cmp Cgt h f = false) -> Float32.cmp Cgt c11000 f = false ->
+      eval_funcall function_entry2 ge m (Internal surface_collision.f_find_floor)
+        [xv; yv; zv; Vptr bpf opf] t m' vres ->
+      vres = Vsingle f.
+Proof.
+  intros ge HC Hpin m xv yv zv bpf opf t m' vres X Y Z f Ys kz kx H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 HB Hf11 H.
+  destruct (ff_low ge HC Hpin m xv yv zv bpf opf t m' vres X Y Z f Ys kz kx H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 Hf11 H)
+    as (r & -> & [-> | (G & hd & s & A & B & C)] & _); [reflexivity |].
+  rewrite (HB hd s r A B C) in G. discriminate G.
 Qed.

@@ -586,7 +586,7 @@ Section TWO.
     pose proof (OW.ow_free _ _ _ _ _ _ _ _ _ _ _ _ C) as Hf0. rewrite Hfr in Hf0. injection Hf0 as <-.
     pose proof (proj1 (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ C)) as Hnd.
     eapply pobjc_core; try eassumption.
-    all: try exact (proj1 (proj2 (proj2 (proj2 Hsp)))).
+    all: try (destruct (proj1 (proj2 (proj2 (proj2 Hsp)))) as (t & Lt & It & T1 & T2 & _); exact (ex_intro _ t (conj Lt (conj It (conj T1 T2))))).
     all: try exact (fun _ => match Hav with or_introl A => or_introl A | or_intror B => or_intror (or_introl B) end).
     - intros gmo' S5' L. rewrite S5 in S5'. injection S5' as <-.
       destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (km & Hkm & Lg & _). rewrite Lg in L.
@@ -670,7 +670,7 @@ Section TWO.
     { destruct V as (id & b & o & Hin & Hs & L). exists id, b, o. split; [ exact Hin | split; [ exact Hs | ] ].
       rewrite (Ku Mint32 k OW.O_CMD); [ exact L | | | right; right; right ]; unfold OW.O_CMD, OW.OSZ; cbn [size_chunk]; lia. }
     eapply pobjc_core; try eassumption.
-    all: try exact (proj1 (proj2 (proj2 (proj2 Hsp)))).
+    all: try (destruct (proj1 (proj2 (proj2 (proj2 Hsp)))) as (t & Lt & It & T1 & T2 & _); exact (ex_intro _ t (conj Lt (conj It (conj T1 T2))))).
     all: try exact (fun _ => match Hav with or_introl A => or_introl A | or_intror B => or_intror (or_introl B) end).
     - intros gmo' S5'. rewrite S5 in S5'. injection S5' as <-.
       exact (FullPool.victim_mario G bm pool la fl gol gmo sdp gdi g rs [] C k V Hk).

@@ -22,7 +22,7 @@ From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderKeep ClearKeep DebugKeep CollWalk CollKeep FpuFloor
   LevelWalk LevelFlank LevelKeep RenderAnim PollFlank PollKeep MidKeep PlatformEff PlatformWalk PlatformKeep.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody.
-From SM64.Proofs.WMotRRequiresA.Unwired Require HoldClear.
+From SM64.Proofs.WMotRRequiresA.Unwired Require HoldClear SavePin.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -84,7 +84,7 @@ Qed.
 (* the step keeps clause H at every stage but Sc and Su (their extra facts
    read more cells) *)
 Theorem kc_HH : forall i m0 m, i <> Su -> i <> Sc -> OW.obj_w G bm m0 -> phiw m0 -> KC m0 m ->
-  (forall z, z = M_PX \/ z = M_PZ -> Mem.load Mfloat32 m bm z = Mem.load Mfloat32 m0 bm z) -> HH i m0 -> HH i m.
+  (forall z, z = M_PX \/ z = M_PZ \/ z = SavePin.M_PY -> Mem.load Mfloat32 m bm z = Mem.load Mfloat32 m0 bm z) -> HH i m0 -> HH i m.
 Proof.
   intros i m0 m N1 N2 O Ph K Px H. destruct (hh_view lp bm bc oc0 SafeB pool la i m0 H) as (v & V & _).
   destruct (view_t lp pool la Hp Hl m0 v V) as (T0 & _).
@@ -159,6 +159,15 @@ Qed.
 (* ---- 4. apply_mario_platform_displacement ---- *)
 (* away from the buddy and the entry (gate off) H reads neither the state's x
    nor its z: talk and held ask the OBJECT's place too *)
+(* at the entry with a lid of an unlocked level: the gate is on *)
+Lemma low_gate : forall v, holdv v = true -> gate v = false -> SavePin.low_at v = false.
+Proof.
+  intros v H Ga. destruct (SavePin.low_at v) eqn:A; [ | reflexivity ]. unfold SavePin.low_at in A. apply andb_prop in A as (A & N). apply andb_prop in A as (En & Un).
+  destruct (v_lids v) as [| l r] eqn:Ls; [ discriminate N | ]. pose proof (holdv_lid v l H ltac:(rewrite Ls; left; reflexivity)) as K. unfold lid_ok in K. rewrite Un in K.
+  assert (Hn : held v = false) by (unfold held; unfold entry in En; apply andb_prop in En as [En _]; apply andb_prop in En as [En _]; apply Z.eqb_eq in En; rewrite En; reflexivity).
+  unfold d2 in K. rewrite Hn in K. cbn [andb] in K. rewrite orb_false_r in K. unfold gate in Ga. rewrite En, Un, Ls in Ga. cbn [andb existsb] in Ga.
+  apply orb_false_iff in Ga as (_ & Ga). apply orb_false_iff in Ga as (Ga & _). apply orb_false_iff in Ga as (G1 & G2). rewrite G1, G2 in K. discriminate K.
+Qed.
 Lemma mk_free : forall v x z, gate v = false -> holdv v = true -> let w := mk v (v_time v) x z in
   holdv w = true /\ held v = false /\ held w = false /\ weq w = true /\ gent w = gent v /\ nod0 w = nod0 v.
 Proof.
@@ -219,33 +228,47 @@ Proof.
     pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
     destruct (mk_free v x z Ga Hv) as (W1 & H0 & H1 & W2 & W3 & W4). set (w := mk v (v_time v) x z) in *.
     split; [ | split ].
-    + exact (hs_core lp pool la Hp Hl m m' v w Sv SFm Hc V V' W1 eq_refl (fun U _ => conj U H0) (sv_sav lp pool m m' Sv)).
+    + refine (hs_core lp pool la Hp Hl m m' v w Sv SFm Hc V V' W1 eq_refl (fun U _ => conj U H0) (fun P => _)).
+      (* his height moved, but then no lid needs it: gate is off *)
+      assert (La : SavePin.low_at v = false) by exact (low_gate v Hv Ga).
+      split; [ exact (sv_sav0 lp pool m m' Sv (proj1 P)) | split; [ exact (sv_cam lp pool m m' Sv (proj1 (proj2 P))) | split ] ].
+      2: { intros w0 V0 A0. rewrite V' in V0. injection V0 as <-. change (near (v_ox v) (v_oz v) = true) in A0. unfold gate in Ga. rewrite A0 in Ga. discriminate Ga. }
+      intros w0 V0 A0. rewrite V' in V0. injection V0 as <-. change (SavePin.low_at v = true) in A0. rewrite La in A0. discriminate A0.
     + exists w. split; [ exact V' | ]. rewrite W2, W3, W4, Ge, Nd. exact Ld.
     + exact (hs_S1 lp pool la Hl m m' v w Sv SFm V V' eq_refl S).
 Qed.
 
 (* ---- 5. a step that writes only listed globals (LevelWalk.fx) ---- *)
 Definition fx_off (Xs : list ident) : bool := forallb (fun id => negb (existsb (Pos.eqb id) Xs)) (OLP._gObjectPool :: MS :: kids).
-Lemma fx_HH : forall i Xs m0 m, i <> Su -> i <> Sc -> fx_off Xs = true -> LevelWalk.fx lp bm Xs m0 m ->
-  OW.obj_w G bm m0 -> phiw m0 -> HH i m0 -> HH i m.
+(* KC, Mario's floats, and every global but the listed (HoldExF: EX) *)
+Lemma fx_kc : forall Xs m0 m, fx_off Xs = true -> LevelWalk.fx lp bm Xs m0 m ->
+  KC m0 m /\ (forall ch z, z + size_chunk ch <= 168 -> Mem.load ch m bm z = Mem.load ch m0 bm z)
+  /\ (forall id b, existsb (Pos.eqb id) (MS :: Xs) = false -> Genv.find_symbol G id = Some b -> forall ch z, Mem.load ch m b z = Mem.load ch m0 b z).
 Proof.
-  intros i Xs m0 m N1 N2 Q F O Ph H.
-  assert (Nb : forall id b, In id (OLP._gObjectPool :: MS :: kids) -> Genv.find_symbol G id = Some b -> ~ LevelWalk.lvl_blk lp Xs b).
-  { intros id b I S (id' & I' & S'). rewrite (Genv.genv_vars_inj G _ _ S' S) in I'.
-    pose proof (proj1 (forallb_forall _ _) Q id I) as R. cbv beta in R. apply negb_true_iff in R.
+  intros Xs m0 m Q F.
+  assert (Nx : forall id b, existsb (Pos.eqb id) Xs = false -> Genv.find_symbol G id = Some b -> ~ LevelWalk.lvl_blk lp Xs b).
+  { intros id b R S (id' & I' & S'). rewrite (Genv.genv_vars_inj G _ _ S' S) in I'.
     assert (X : existsb (Pos.eqb id) Xs = true) by (apply existsb_exists; exists id; split; [ exact I' | apply Pos.eqb_refl ]). congruence. }
+  assert (Nb : forall id b, In id (OLP._gObjectPool :: MS :: kids) -> Genv.find_symbol G id = Some b -> ~ LevelWalk.lvl_blk lp Xs b).
+  { intros id b I S. apply (Nx id b); [ | exact S ]. pose proof (proj1 (forallb_forall _ _) Q id I) as R. cbv beta in R. apply negb_true_iff in R. exact R. }
   assert (K : forall b, ~ LevelWalk.lvl_blk lp Xs b -> b <> bm -> forall ch z, Mem.load ch m b z = Mem.load ch m0 b z).
   { intros b N Ne ch z. apply (LevelWalk.fx_load lp bm Xs m0 m ch b z F). intros j _ [X | (X & _)]; contradiction. }
   assert (Kb : forall ch z, z + size_chunk ch <= 168 -> Mem.load ch m bm z = Mem.load ch m0 bm z).
   { intros ch z Z. apply (LevelWalk.fx_load lp bm Xs m0 m ch bm z F). intros j Hj [X | (_ & X)]; [ | lia ].
     exact (Nb MS bm (or_intror (or_introl eq_refl)) Hbm_sym X). }
-  apply (kc_HH i m0 m N1 N2 O Ph); [ constructor | | exact H ].
+  split; [ constructor | split; [ exact Kb | ] ].
   - intros id b I S. apply K; [ exact (Nb id b (or_intror (or_intror I)) S) | ].
     exact (kids_ne MS bm Hbm_sym ltac:(vm_compute; reflexivity) id b I S).
   - intros b N. apply K; [ intros (id & _ & S); exact (sym_lt _ _ S N) | intros ->; exact (sym_lt _ _ Hbm_sym N) ].
   - intros ch k d _. apply K; [ exact (Nb _ pool (or_introl eq_refl) Hp) | exact (sym_ne _ _ _ _ Hp Hbm_sym eq_refl) ].
   - intros ch z Z. apply Kb. unfold M_ACT, M_ST in Z. destruct ch; cbn [size_chunk]; lia.
-  - intros z Z. apply Kb. unfold M_PX, M_PZ in Z. cbn [size_chunk]. lia.
+  - intros id b N S. cbn [existsb] in N. apply orb_false_iff in N as (N1 & N2). apply K; [ exact (Nx id b N2 S) | exact (sym_ne _ _ _ _ S Hbm_sym N1) ].
+Qed.
+Lemma fx_HH : forall i Xs m0 m, i <> Su -> i <> Sc -> fx_off Xs = true -> LevelWalk.fx lp bm Xs m0 m ->
+  OW.obj_w G bm m0 -> phiw m0 -> HH i m0 -> HH i m.
+Proof.
+  intros i Xs m0 m N1 N2 Q F O Ph H. destruct (fx_kc Xs m0 m Q F) as (K & Kb & _). apply (kc_HH i m0 m N1 N2 O Ph K); [ | exact H ].
+  intros z Z. apply Kb. unfold M_PX, M_PZ, SavePin.M_PY in Z. cbn [size_chunk]. lia.
 Qed.
 
 (* ---- 6. the poll and the level phase's first slice ---- *)

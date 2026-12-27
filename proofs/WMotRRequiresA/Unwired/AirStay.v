@@ -2,8 +2,10 @@
 (* AirStay.v -- perform_air_step(m, 0) in ACT_SPAWN_NO_SPIN_AIRBORNE keeps    *)
 (* x and z, from the entry point with vel x, z = +-0 and no wall pushing.    *)
 (*   qy_step   four quarter steps keep y finite (within 25 each)             *)
-(*   as_run    the run: pos x, z are kept, y >= -8100 (so the water, at     *)
+(*   as_run    the run: pos x, z are kept, y >= -8000 (so the water, at     *)
 (*             -11000, is never reached); what else may change is FA         *)
+(*             and with 1669 the floor under the entry point (LO0), y >= 1669  *)
+(*             stays so                                                       *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool Reals Lra.
@@ -13,7 +15,7 @@ From SM64.Generated Require surface_collision mario math_util mario_step level_u
 From SM64.Proofs Require Import MarioModel.MathGeomGated.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList CeilList TerrainSound.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore CopyHold WallStay SpawnStay StepCalls QStep GravStep.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore CopyHold WallStay SpawnStay StepCalls BuddyGeo EntryFloor QStep GravStep.
 Import ListNotations.
 Module MU := math_util.
 Module MS := mario_step.
@@ -26,7 +28,7 @@ Definition f4 : float32 := Float32.of_bits (Int.repr 1082130432).
 Definition fq4 : float32 := Float32.of_bits (Int.repr 1048576000).
 
 (* ---- 1. y through the quarter steps ---- *)
-Definition yk (k : Z) (y : float32) : Prop := btw (-8000 - 25 * k) (8000 + 25 * k) y = true.
+Definition yk (k : Z) (y : float32) : Prop := btw (-7900 - 25 * k) (8000 + 25 * k) y = true.
 Definition vk (v : float32) : Prop := btw (-100) 100 v = true.
 Lemma div4 : forall v, Float32.div v f4 = Float32.mul v fq4.
 Proof.
@@ -66,8 +68,8 @@ Proof.
 Qed.
 Lemma yk_le : forall j k y, 0 <= j <= k -> k <= 4 -> yk j y -> yk k y.
 Proof.
-  intros j k y J K H. unfold yk in *. destruct (btw_v (-8000 - 25 * j) (8000 + 25 * j) y ltac:(lia) ltac:(lia) H) as (F & A & B).
-  destruct (fi_v (-8000 - 25 * k) ltac:(lia)) as ((F1 & _) & V1). destruct (fi_v (8000 + 25 * k) ltac:(lia)) as ((F2 & _) & V2).
+  intros j k y J K H. unfold yk in *. destruct (btw_v (-7900 - 25 * j) (8000 + 25 * j) y ltac:(lia) ltac:(lia) H) as (F & A & B).
+  destruct (fi_v (-7900 - 25 * k) ltac:(lia)) as ((F1 & _) & V1). destruct (fi_v (8000 + 25 * k) ltac:(lia)) as ((F2 & _) & V2).
   unfold btw. apply andb_true_intro. split; apply (cmp_R Cle); try assumption; rewrite ?V1, ?V2.
   - eapply Rle_trans; [ | exact A ]. apply IZR_le. lia.
   - eapply Rle_trans; [ exact B | ]. apply IZR_le. lia.
@@ -78,18 +80,25 @@ Proof.
   intros k y c K H C. assert (I : iin 15 (ic c) c).
   { apply iin_c. assert (B : btw 0 200 c = true) by (destruct C as [-> | ->]; vm_compute; reflexivity).
     destruct (btw_v 0 200 c ltac:(lia) ltac:(lia) B) as (F & R1 & R2). split; [ exact F | ]. rewrite <- ev15. apply Rabs_le. lra. }
-  destruct (iin_add 15 _ _ _ _ ltac:(unfold kr; lia) ltac:(unfold kr; lia) (btw_iin (-8000 - 25 * k) (8000 + 25 * k) y ltac:(lia) ltac:(lia) H) I) as (_ & _ & (F & _) & _). exact F.
+  destruct (iin_add 15 _ _ _ _ ltac:(unfold kr; lia) ltac:(unfold kr; lia) (btw_iin (-7900 - 25 * k) (8000 + 25 * k) y ltac:(lia) ltac:(lia) H) I) as (_ & _ & (F & _) & _). exact F.
+Qed.
+(* one quarter step from 1669 or more is still in floor_lo's range *)
+Lemma lo_step : forall k y v, 0 <= k <= 3 -> yk k y -> vk v -> lo y -> btw 1640 8200 (Float32.add y (Float32.div v f4)) = true.
+Proof.
+  intros k y v K Hy Hv L. apply (yk_le k 3 y ltac:(lia) ltac:(lia)) in Hy. unfold yk, btw in Hy. apply andb_prop in Hy as (_ & Hi). change (8000 + 25 * 3) with 8075 in Hi.
+  assert (B : btw 1669 8075 y = true) by (unfold btw; rewrite Hi, andb_true_r; exact L).
+  eapply (y_plus 1669 8075); [ lia | lia | exact B | exact Hv | vm_compute; reflexivity .. ].
 Qed.
 Lemma vk0 : vk f0.
 Proof. vm_compute. reflexivity. Qed.
 
-Lemma yk_lo : forall k y, 0 <= k <= 4 -> yk k y -> Float32.cmp Cle (fi (-8100)) y = true.
+Lemma yk_lo : forall k y, 0 <= k <= 4 -> yk k y -> Float32.cmp Cle (fi (-8000)) y = true.
 Proof. intros k y K H. apply (yk_le k 4 y ltac:(lia) ltac:(lia)) in H. unfold yk, btw in H. apply andb_prop in H as (H & _). exact H. Qed.
 (* y1 <= g lets g be +infinity *)
-Lemma cle_up : forall k y1 g, 0 <= k <= 4 -> yk k y1 -> Float32.cmp Cle y1 g = true -> Float32.cmp Cle (fi (-8100)) g = true.
+Lemma cle_up : forall k y1 g, 0 <= k <= 4 -> yk k y1 -> Float32.cmp Cle y1 g = true -> Float32.cmp Cle (fi (-8000)) g = true.
 Proof.
-  intros k y1 g K H C. pose proof (yk_lo _ _ K H) as L. unfold yk in H. destruct (btw_v (-8000 - 25 * k) (8000 + 25 * k) y1 ltac:(lia) ltac:(lia) H) as (F1 & _).
-  assert (F0 : F32 (fi (-8100)) = true) by (vm_compute; reflexivity).
+  intros k y1 g K H C. pose proof (yk_lo _ _ K H) as L. unfold yk in H. destruct (btw_v (-7900 - 25 * k) (8000 + 25 * k) y1 ltac:(lia) ltac:(lia) H) as (F1 & _).
+  assert (F0 : F32 (fi (-8000)) = true) by (vm_compute; reflexivity).
   destruct (F32 g) eqn:Fg.
   - apply (cmp_R Cle) in C; [ | assumption .. ]. apply (cmp_R Cle) in L; [ | assumption .. ]. apply (cmp_R Cle); [ assumption .. | ]. lra.
   - destruct g as [s | [|] | s pl e | s mm e Hb]; try discriminate Fg; [ | vm_compute; reflexivity | ]; exfalso; destruct y1; try discriminate F1; discriminate C.
@@ -175,11 +184,13 @@ Hypothesis La : Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 6450)).
 Hypothesis Lo : Mem.load Mint32 m bm 136 = Some (Vptr bo (Ptrofs.repr oo)).
 Hypothesis Lb : Mem.load Mint32 m bm 152 = Some (Vptr bb ob).
 Hypothesis Vo : Mem.valid_block m bo.
-Hypothesis Hy : btw (-8000) 8000 y = true.
+Hypothesis Hy : btw (-7900) 8000 y = true.
 Hypothesis Hv : vk v.
 Hypothesis Zx : isz vx.
 Hypothesis Zz : isz vz.
 
+(* at the entry, y at 1669 or more *)
+Definition LO0 : Prop := etop ge m /\ lo y.
 Ltac gt d := fgt ge Hcm bm MS._m d.
 Ltac gte d0 i := fgte ge Hcm bm MS._m d0 i.
 Ltac pt d := fpt ge Hcenv Hcm bm MS._m d.
@@ -192,7 +203,7 @@ Record J (k : Z) (mk : mem) : Prop := {
   j_fr : fr (FQ ge bm) m mk;
   j_x : Mem.load Mfloat32 mk bm 60 = Some (Vsingle x);
   j_z : Mem.load Mfloat32 mk bm 68 = Some (Vsingle z);
-  j_y : exists yy vv, Mem.load Mfloat32 mk bm 64 = Some (Vsingle yy) /\ yk k yy /\ Mem.load Mfloat32 mk bm 76 = Some (Vsingle vv) /\ vk vv }.
+  j_y : exists yy vv, Mem.load Mfloat32 mk bm 64 = Some (Vsingle yy) /\ yk k yy /\ Mem.load Mfloat32 mk bm 76 = Some (Vsingle vv) /\ vk vv /\ (LO0 -> lo yy) }.
 Lemma j_ld : forall mk ch d w, fr (FQ ge bm) m mk -> Mem.load ch m bm d = Some w ->
   (d + size_chunk ch <= 60 \/ 72 <= d /\ d + size_chunk ch <= 76 \/ 80 <= d /\ d + size_chunk ch <= 96 \/ 116 <= d) -> Mem.load ch mk bm d = Some w.
 Proof using All.
@@ -203,7 +214,7 @@ Proof using. intros mk F. eapply fr_impl; [ | exact F ]. intros b i _ [(-> & _) 
 
 (* after the loop *)
 Definition P (mk : mem) : Prop := fr FA m mk /\ Mem.load Mfloat32 mk bm 60 = Some (Vsingle x) /\ Mem.load Mfloat32 mk bm 68 = Some (Vsingle z)
-  /\ exists yy, Mem.load Mfloat32 mk bm 64 = Some (Vsingle yy) /\ Float32.cmp Cle (fi (-8100)) yy = true.
+  /\ exists yy, Mem.load Mfloat32 mk bm 64 = Some (Vsingle yy) /\ Float32.cmp Cle (fi (-8000)) yy = true /\ (LO0 -> lo yy).
 Lemma P_step : forall (F : reg) mk mk', P mk -> fr F mk mk' -> (forall b i, F b i -> FA b i /\ (b = bm -> i < 60 \/ 72 <= i)) -> P mk'.
 Proof using All.
   intros F mk mk' (A & B & C & yy & D & Cy) H I. split; [ eapply fr_trans; [ exact A | eapply fr_impl; [ | exact H ]; intros b i _ K; exact (proj1 (I b i K)) ] | ].
@@ -227,7 +238,7 @@ Ltac r1 := lazymatch goal with
 Theorem as_run : forall t m' vr,
   eval_funcall function_entry2 ge m (Internal MS.f_perform_air_step) [Vptr bm (Ptrofs.repr 0); Vint (Int.repr 0)] t m' vr ->
   fr FA m m' /\ Mem.load Mfloat32 m' bm 60 = Some (Vsingle x) /\ Mem.load Mfloat32 m' bm 68 = Some (Vsingle z)
-  /\ exists yy, Mem.load Mfloat32 m' bm 64 = Some (Vsingle yy) /\ Float32.cmp Cle (fi (-8100)) yy = true.
+  /\ exists yy, Mem.load Mfloat32 m' bm 64 = Some (Vsingle yy) /\ Float32.cmp Cle (fi (-8000)) yy = true /\ (LO0 -> lo yy).
 Proof using All.
   intros t m' vr H. fstartv MS.f_perform_air_step.
   match goal with A1 : Mem.alloc m 0 _ = (?M1, ?b1) |- _ => rename b1 into bi, A1 into Al, M1 into mA end.
@@ -248,17 +259,17 @@ Proof using All.
     assert (K : forall ch d w, Mem.load ch m bm d = Some w -> d + size_chunk ch <= 96 -> Mem.load ch m1 bm d = Some w).
     { intros ch d w L R. rewrite (Mem.load_store_other _ _ _ _ _ _ S1) by (right; left; exact R). exact (Mem.load_alloc_other _ _ _ _ _ Al _ _ _ _ L). }
     split; [ exact F1 | apply K; [ exact Lx | cbn; lia ] | apply K; [ exact Lz | cbn; lia ] | ].
-    exists y, v. split; [ apply K; [ exact Ly | cbn; lia ] | ]. split; [ exact Hy | ]. split; [ apply K; [ exact Lv | cbn; lia ] | exact Hv ]. }
+    exists y, v. split; [ apply K; [ exact Ly | cbn; lia ] | ]. split; [ exact Hy | ]. split; [ apply K; [ exact Lv | cbn; lia ] | split; [ exact Hv | intros (_ & K0); exact K0 ] ]. }
   assert (V1 : Mem.valid_block m1 bi) by (eapply Mem.store_valid_block_1; eassumption).
   clear S1 F0 Vi Al mA. pose proof PI as [PQ Pqs Pts Pgr Pss Pwi Pvs].
   apply wp_mid with (R := fun o L mk => o = Out_normal /\ lsub [(MS._m, Vptr bm (Ptrofs.repr 0))] L /\ Mem.valid_block mk bi /\ fr (FQ ge bm) m mk
     /\ Mem.load Mfloat32 mk bm 60 = Some (Vsingle x) /\ Mem.load Mfloat32 mk bm 68 = Some (Vsingle z)
-    /\ exists yy, Mem.load Mfloat32 mk bm 64 = Some (Vsingle yy) /\ Float32.cmp Cle (fi (-8100)) yy = true).
+    /\ exists yy, Mem.load Mfloat32 mk bm 64 = Some (Vsingle yy) /\ Float32.cmp Cle (fi (-8000)) yy = true /\ (LO0 -> lo yy)).
   { stp. stp.
     apply wp_loop with (I := fun L mk => exists k, 0 <= k <= 4 /\ Mem.valid_block mk bi /\ J k mk
       /\ lsub [(MS._m, Vptr bm (Ptrofs.repr 0)); (MS._stepArg, Vint (Int.repr 0)); (MS._i, Vint (Int.repr k))] L).
     { exists 0. split; [ lia | split; [ exact V1 | split; [ exact J0 | known ] ] ]. }
-    clear J0 V1 m1. intros L m1 (k & Rk & V1 & [F1 X1 Z1 (yy & vv & Y1 & Hyy & Vv1 & Hvv)] & HL).
+    clear J0 V1 m1. intros L m1 (k & Rk & V1 & [F1 X1 Z1 (yy & vv & Y1 & Hyy & Vv1 & Hvv & Hlo)] & HL).
     eapply wp_weak; [ exact HL | ]. clear HL L.
     pose proof (j_ld _ _ _ _ F1 Lvx ltac:(cbn; lia)) as Wx. pose proof (j_ld _ _ _ _ F1 Lvz ltac:(cbn; lia)) as Wz.
     pose proof (j_ld _ _ _ _ F1 La ltac:(cbn; lia)) as Wa.
@@ -284,14 +295,19 @@ Proof using All.
     2: exact (tr_quiet ge bm m m4 WO (fq_W _ F4) _ _ QU).
     2: exact (yk_fin (k + 1) yn f150 ltac:(lia) Hyn (or_introl eq_refl)).
     2: exact (yk_fin (k + 1) yn f30 ltac:(lia) Hyn (or_intror eq_refl)).
-    destruct EV as (F5 & X5 & Z5 & C5). assert (V5 := fr_valid _ _ _ _ F5 V4). assert (F6 := fr_trans _ _ _ _ F4 F5).
+    destruct EV as (F5 & X5 & Z5 & C5 & LW).
+    assert (NL : LO0 -> exists y6, Mem.load Mfloat32 m5 bm 64 = Some (Vsingle y6) /\ lo y6).
+    { intros LO. apply LW. split; [ exact (etop_fr ge bm m m4 WO (fq_W _ F4) (proj1 LO)) | ].
+      split; [ reflexivity | split; [ reflexivity | split; [ exact (Hlo LO) | exact (lo_step k yy vv ltac:(lia) Hyy Hvv (Hlo LO)) ] ] ]. }
+    clear LW. assert (V5 := fr_valid _ _ _ _ F5 V4). assert (F6 := fr_trans _ _ _ _ F4 F5).
     repeat match goal with K : Mem.load _ ?mm _ _ = _ |- _ => lazymatch mm with m5 => fail | m => fail | _ => clear K end end.
     assert (NX : (exists y5 v5, (y5 = yy \/ y5 = yn) /\ (v5 = vv \/ v5 = f0) /\ Mem.load Mfloat32 m5 bm 64 = Some (Vsingle y5) /\ Mem.load Mfloat32 m5 bm 76 = Some (Vsingle v5)) -> J (k + 1) m5).
-    { intros (y5 & v5 & E5 & E5' & Y5 & W5). split; [ exact F6 | exact X5 | exact Z5 | ]. exists y5, v5. split; [ exact Y5 | split; [ | split; [ exact W5 | ] ] ].
+    { intros (y5 & v5 & E5 & E5' & Y5 & W5). split; [ exact F6 | exact X5 | exact Z5 | ]. exists y5, v5. split; [ exact Y5 | split; [ | split; [ exact W5 | split; [ | intros LO; destruct (NL LO) as (y6 & Y6 & L6); rewrite Y5 in Y6; injection Y6 as <-; exact L6 ] ] ] ].
       - destruct E5 as [-> | ->]; [ exact (yk_le k (k + 1) yy ltac:(lia) ltac:(lia) Hyy) | exact Hyn ].
       - destruct E5' as [-> | ->]; [ exact Hvv | exact vk0 ]. }
     destruct C5 as [(-> & yl & Yl & Cl) | ([-> | ->] & E5)].
-    { apply (cle_up (k + 1) _ _ ltac:(lia) Hyn) in Cl. repeat r1. split; [ reflexivity | ]. split; [ known | eauto 12 ]. }
+    { apply (cle_up (k + 1) _ _ ltac:(lia) Hyn) in Cl.
+      assert (Ll : LO0 -> lo yl) by (intros LO; destruct (NL LO) as (y6 & Y6 & L6); rewrite Yl in Y6; injection Y6 as <-; exact L6). repeat r1. split; [ reflexivity | ]. split; [ known | eauto 12 ]. }
     all: specialize (NX E5); repeat r1; rewrite add_repr; exists (k + 1); split; [ lia | split; [ exact V5 | split; [ exact NX | known ] ] ]. }
   intros o L m2 (-> & HL & V2 & F2 & X2 & Z2 & Y2). eapply wp_weak; [ exact HL | ]. clear HL L J0 V1 m1 V2.
   assert (P2 : P m2).

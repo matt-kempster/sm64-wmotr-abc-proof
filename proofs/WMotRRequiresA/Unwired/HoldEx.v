@@ -119,18 +119,20 @@ Proof.
 Qed.
 
 (* ---- 3. from SV and SF; the view may change ---- *)
-Lemma ex_view : forall m m', OW.obj_w G bm m -> SV m m' -> SF m m' ->
-  (forall id b ch z, In id NW.kidn -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m b z) ->
+Lemma ex_view : forall m m', OW.obj_w G bm m -> HoldSame.SV0 lp pool m m' -> SF m m' ->
+  (forall b ch z, Genv.find_symbol G OLP._gMarioObject = Some b -> Mem.load ch m' b z = Mem.load ch m b z) ->
+  (BE.buddy_env G m -> BE.buddy_env G m') ->
   (forall k, 0 <= k < OW.NSLOT -> CollWalk.w66 m m' pool k) ->
   (forall v, rd_view G m = Some v -> exists w, rd_view G m' = Some w /\ v_unl w = v_unl v /\ v_lids w = v_lids v /\ entry w = entry v
-    /\ (HM.at_y w -> HM.at_y v /\ forall b, Genv.find_symbol G level_update._gMarioStates = Some b -> Mem.load Mfloat32 m' b HM.M_PY = Mem.load Mfloat32 m b HM.M_PY)) ->
+    /\ (HM.at_y w -> HM.at_y v /\ forall b, Genv.find_symbol G level_update._gMarioStates = Some b -> Mem.load Mfloat32 m' b HM.M_PY = Mem.load Mfloat32 m b HM.M_PY)
+    /\ v_act w = v_act v /\ (HM.is_dlg (v_act v) -> near (v_ox v) (v_oz v) = true -> HM.dlgv w = HM.dlgv v /\ forall b, Genv.find_symbol G level_update._gMarioStates = Some b -> Mem.load Mfloat32 m' b HM.M_PY = Mem.load Mfloat32 m b HM.M_PY)) ->
   EX m -> EX m'.
 Proof.
-  intros m m' O S F K1 Kb Kv (B & C & D & E). split; [ | split; [ | split ] ].
-  - exact (NW.k_more_v lp bm SafeB pool la Hp Hl m m' O S F K1 Kb Kv B).
+  intros m m' O S F Ko Ke Kb Kv (B & C & D & E). split; [ | split; [ | split ] ].
+  - exact (NW.k_more_v lp bm pool la Hp Hl m m' O S F Kb Ko Kv B).
   - exact (NW.k_place lp bm pool la Hp Hl m m' O S C).
-  - exact (NW.k_env lp m m' F K1 D (HoldSame.sv_sav0 lp pool m m' (HoldSame.sv_sv0 lp pool m m' S) (BE.be_file _ _ D))).
-  - exact (NW.k_lists lp bm SafeB pool la Hp Hl m m' S K1 E).
+  - exact (Ke D).
+  - exact (NW.k_lists lp pool la Hp Hl m m' S Ko E).
 Qed.
 (* a store to the time word, at a state whose view is still read after it *)
 Lemma ex_time : forall f bt x m m', Genv.find_symbol G TS = Some bt -> Mem.store Mint32 m bt 0 x = Some m' -> Pj f m ->
@@ -150,13 +152,18 @@ Proof.
   - exact Nm.
   - intros id bg b o [-> | ->] Sg' L; apply (dyn_ne TS bt Sg);
       [ exact (cam_dyn lp bm m (pj_ph lp bm bc oc0 SafeB f m HA) bg b o Sg' L) | exact (pool_dyn lp bm m O bg b o Sg' L) ].
-  - apply (ex_view m m' O S F); [ | | | exact H ].
-    + intros id b ch z I Sb. apply K. apply (Ne id b); [ apply in_or_app; left; exact I | exact Sb ].
+  - assert (K1 : forall id b ch z, In id NW.kidn -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m b z)
+      by (intros id b ch z I Sb; apply K; apply (Ne id b); [ apply in_or_app; left; exact I | exact Sb ]).
+    assert (Ky : forall b, Genv.find_symbol G level_update._gMarioStates = Some b -> Mem.load Mfloat32 m' b HM.M_PY = Mem.load Mfloat32 m b HM.M_PY)
+      by (intros b Sb; apply K; rewrite Hbm_sym in Sb; injection Sb as <-; exact Nm).
+    apply (ex_view m m' O S F); [ | | | | exact H ].
+    + intros b ch z. exact (K1 OLP._gMarioObject b ch z (or_introl eq_refl)).
+    + intros D. exact (NW.k_env lp m m' F K1 D (HoldSame.sv_sav0 lp pool m m' S (BE.be_file _ _ D))).
     + intros k _ y L. exists y. split; [ rewrite (K _ _ _ Np); exact L | reflexivity ].
     + intros v V. destruct (view_t lp pool la Hp Hl m v V) as (_ & X0 & Z0). destruct (view_t lp pool la Hp Hl m' w Vw) as (Tw & _).
       rewrite <- Gm in X0. rewrite <- Gm in Z0. pose proof (sv_view lp bm SafeB pool la Hp Hl m m' v _ _ _ O S V Tw X0 Z0) as Vm.
-      eexists. split; [ exact Vm | ]. repeat (split; [ reflexivity | ]). intros T. split; [ exact T | ].
-      intros b Sb. apply K. rewrite Hbm_sym in Sb. injection Sb as <-. exact Nm.
+      eexists. split; [ exact Vm | ]. do 3 (split; [ reflexivity | ]). split; [ intros T; exact (conj T Ky) | ].
+      split; [ reflexivity | intros _ _; exact (conj eq_refl Ky) ].
 Qed.
 Lemma hh_v : forall i m, HH i m -> exists w, rd_view G m = Some w.
 Proof. intros i m H. destruct (hh_view lp bm bc oc0 SafeB pool la i m H) as (v & V & _). exists v. exact V. Qed.
@@ -289,16 +296,22 @@ Proof.
       forall ch z, Mem.load ch m' b z = Mem.load ch m b z).
     { intros id b S N1 N2 ch z. apply LD; [ exact (HoldSteps.sym_ne lp _ _ _ _ S SD N1) | exact (HoldSteps.sym_ne lp _ _ _ _ S Hbm_sym N2) ]. }
     pose proof (HoldSteps.kc_sv lp bm Hbm_sym pool m m' Ph K) as Sv.
-    apply (ex_view m m' O Sv (HoldSteps.kc_sf lp bm pool m m' O K)); [ | | | exact H ].
-    + intros id b ch z I Sb. assert (Q : forallb (fun j => negb (Pos.eqb j PlatformWalk.PD._D_8032FEC0) && negb (Pos.eqb j MS)) NW.kidn = true) by (vm_compute; reflexivity).
-      pose proof (proj1 (forallb_forall _ _) Q id I) as N. cbv beta in N. apply andb_prop in N as (N1 & N2). apply negb_true_iff in N1, N2. exact (Kg id b Sb N1 N2 ch z).
+    pose proof (HoldSteps.kc_sf lp bm pool m m' O K) as Sff.
+    assert (K1 : forall id b ch z, In id NW.kidn -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m b z).
+    { intros id b ch z I Sb. assert (Q : forallb (fun j => negb (Pos.eqb j PlatformWalk.PD._D_8032FEC0) && negb (Pos.eqb j MS)) NW.kidn = true) by (vm_compute; reflexivity).
+      pose proof (proj1 (forallb_forall _ _) Q id I) as N. cbv beta in N. apply andb_prop in N as (N1 & N2). apply negb_true_iff in N1, N2. exact (Kg id b Sb N1 N2 ch z). }
+    apply (ex_view m m' O Sv Sff); [ | | | | exact H ].
+    + intros b ch z. exact (K1 OLP._gMarioObject b ch z (or_introl eq_refl)).
+    + intros D. exact (NW.k_env lp m m' Sff K1 D (HoldSame.sv_sav0 lp pool m m' Sv (BE.be_file _ _ D))).
     + intros k _ x L. exists x. split; [ rewrite (Kg OLP._gObjectPool pool Hp eq_refl eq_refl); exact L | reflexivity ].
     + intros v1 V1. rewrite V in V1. injection V1 as <-. destruct (hh_v Sn0 m' Hh') as (w & Vw). destruct (view_t lp pool la Hp Hl m' w Vw) as (_ & Xw & Zw).
       assert (Tw : zu (gl G m' Mint32 TS 0) = Some (v_time v)) by (rewrite (HoldSteps.kc_gl lp bm pool m m' TS K ltac:(inl)); exact (proj1 (view_t lp pool la Hp Hl m v V))).
       pose proof (sv_view lp bm SafeB pool la Hp Hl m m' v _ _ _ O Sv V Tw Xw Zw) as Vm. rewrite Vw in Vm. injection Vm as Ew. exists w. split; [ exact Vw | ].
       assert (Hw : holdv w = true) by (pose proof (proj1 Hh') as (((_ & v2 & p2 & V2 & _ & Hv & _) & _) & _); rewrite Vw in V2; injection V2 as <-; exact Hv).
-      split; [ rewrite Ew; reflexivity | split; [ rewrite Ew; reflexivity | split; [ rewrite Ew; reflexivity | ] ] ].
-      intros T. exfalso. pose proof (at_gate w Hw T) as X. rewrite Ew in X. change (HF.gate v = true) in X. rewrite Ga in X. discriminate X.
+      split; [ rewrite Ew; reflexivity | split; [ rewrite Ew; reflexivity | split; [ rewrite Ew; reflexivity | split; [ | split; [ rewrite Ew; reflexivity | ] ] ] ] ].
+      * intros T. exfalso. pose proof (at_gate w Hw T) as X. rewrite Ew in X. change (HF.gate v = true) in X. rewrite Ga in X. discriminate X.
+      * (* a dialog beside the buddy is held by the gate *)
+        intros _ X. exfalso. unfold HF.gate in Ga. rewrite X in Ga. discriminate Ga.
 Qed.
 
 (* ---- 6. the unload: rings filtered by the active flag, kept slots kept ---- *)
@@ -325,12 +338,12 @@ Proof.
 Qed.
 Lemma u_more : HM.more G m0 -> (forall v, rd_view G m0 = Some v -> exists t bs, rd_view G m = Some (HF.drop v t bs)) -> HM.more G m.
 Proof.
-  intros (v & p1 & l1 & bk & Rv & Sp1 & Sl1 & Rb & Bt & (W1 & W2 & W3) & Hy & (bg & b & o & r & h & Sg & Lg & Lr & Br & Lh & Bh)) Vd.
+  intros (v & p1 & l1 & bk & Rv & Sp1 & Sl1 & Rb & Bt & (W1 & W2 & W3) & Hy & (bg & b & o & r & h & Sg & Lg & Lr & Br & Lh & Bh) & Hd) Vd.
   rewrite Hp in Sp1. injection Sp1 as <-. rewrite Hl in Sl1. injection Sl1 as <-. destruct (Vd v Rv) as (t0 & bs0 & V').
   destruct (u_rr 4%nat BUDS bk ltac:(unfold OW.NLIST; lia) HoldUnl.d4 Rb) as (Rb' & Kb).
   assert (Nl : v_lids (HF.drop v t0 bs0) <> [] -> v_lids v <> []) by (intros N E; apply N; cbn [HF.drop v_lids]; rewrite E; reflexivity).
-  exists (HF.drop v t0 bs0), pool, la, (filter act bk). split; [ exact V' | split; [ exact Hp | split; [ exact Hl | split; [ exact Rb' | split; [ | split; [ | split ] ] ] ] ] ].
-  - intros k I. assert (S : forall ch d, HoldUnl.sd d (size_chunk ch) -> Mem.load ch m pool (k * OW.OSZ + d) = Mem.load ch m0 pool (k * OW.OSZ + d)) by exact (Kb k I). apply filter_In in I as (I & _). destruct (Bt k I) as (t & Lt & D). exists t.
+  exists (HF.drop v t0 bs0), pool, la, (filter act bk). split; [ exact V' | split; [ exact Hp | split; [ exact Hl | split; [ exact Rb' | split; [ | split; [ | split; [ | split ] ] ] ] ] ] ].
+  - intros k I. assert (S : forall ch d, HoldUnl.sd d (size_chunk ch) -> Mem.load ch m pool (k * OW.OSZ + d) = Mem.load ch m0 pool (k * OW.OSZ + d)) by exact (Kb k I). apply filter_In in I as (I & _). destruct (Bt k I) as ((t & Lt & D) & Dn). split; [ | rewrite (S Mfloat32 WMotRWorld.HITBOX_DOWN_OFF ltac:(sdk)); exact Dn ]. exists t.
     split; [ rewrite (S Mint32 WMotRWorld.O_INTERACT_TYPE ltac:(sdk)); exact Lt | ].
     destruct D as [D | (Dt & s & Ls & D)]; [ left; exact D | right; split; [ exact Dt | exists s; split; [ | exact D ] ] ].
     rewrite (S Mint32 HM.O_SUBT ltac:(sdk)). exact Ls.
@@ -349,6 +362,7 @@ Proof.
     rewrite Ptrofs.unsigned_repr in * by (rewrite ObjLoop.maxu; unfold OW.OSZ, OW.NSLOT in *; lia).
     split; [ rewrite u_slot; [ exact Lr | exact Hk | lek | lek ] | split; [ exact Br | split; [ | exact Bh ] ] ].
     rewrite u_slot; [ exact Lh | exact Hk | lek | lek ].
+  - refine (HM.dlg_mv G m0 m v _ eq_refl _ Hd). intros bs Sb x Lx. rewrite (u_gl Mfloat32 MS bs HM.M_PY ltac:(inl) Sb). exact Lx.
 Qed.
 Lemma u_place : BP.bplace G m0 -> BP.bplace G m.
 Proof.

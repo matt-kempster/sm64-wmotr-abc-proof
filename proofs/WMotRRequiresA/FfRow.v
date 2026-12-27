@@ -489,7 +489,7 @@ Proof.
       unfold E; cbn [Eff e_blk e_base]; cbn [Pos.eqb RM RO RFI RMISS RCALLS RSIN RLD RBUF RIOM RMQ RRM RAR RLK RPC RSR RSRC RSMS RBS RFA];
       first [left; congruence | right; rewrite ZO; lia]. }
   (* what MarioFoot.MF names *)
-  split; [apply (MarioFoot.mf_off G bm Hbm m m' _ (conj Hgn (conj (ex_intro _ _ FWF) FD)) FWF LV NBm OFF OBJ);
+  split; [refine (MarioFoot.mf_of_no G bm m m' _ (MarioFoot.stopa_no bm m _ Hact ltac:(vm_compute; reflexivity))); apply (MarioFoot.mf_off G bm Hbm m m' _ (conj Hgn (conj (ex_intro _ _ FWF) FD)) FWF LV NBm OFF OBJ);
     [ destruct KA as (a & La' & _ & Nu); exact (MarioFoot.us_act bm m m' a La' Nu (fun a' L' I' => or_introl (KD a' L' I')))
       | exact (CM 136 Mint32 ltac:(mem_tac))
       | exact (CO NUMCOLL_OFF Mint16signed ltac:(mem_tac))

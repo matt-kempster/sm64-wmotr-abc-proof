@@ -6,7 +6,8 @@
 (*     ObjPhase.uo_keeps).  They rest on HeightFrame's Section premises       *)
 (*     (Hobj_cou_t, Hobj_cou_nt, mario_hole): filled when this is wired in.  *)
 (*   Hmario_turn   Mario's own turn (bhvMario's update and copy): H5 goes in *)
-(*     at Sn0 and comes out at Sn1                                           *)
+(*     at Sn0 and comes out at Sn1.  At Sn0 it has CollBud.coll_bud: what    *)
+(*     detect_object_collisions left, carried over list 10 (the poles)       *)
 (*     EX through every other piece is proved: HoldEx.ex_pieces, ex_counter,  *)
 (*     HoldTerX.ter_ex (update_terrain_objects)                              *)
 (* Not used by a capstone yet.                                              *)
@@ -17,10 +18,10 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require object_list_processor level_update mario behavior_data behavior_script.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import FpuValue.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop ClearKeep.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop StepFree ClearKeep CollWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame.
 From SM64.Proofs.WMotRRequiresA.Unwired Require HoldEx HoldTer HoldTerX OtherKeep ListRel.
-From SM64.Proofs.WMotRRequiresA.Unwired Require HoldSame HoldBody HoldClear HoldSteps HoldUnl HoldWalk NonTerWalk NonTerTurn BuddyEnv SpawnWalk.
+From SM64.Proofs.WMotRRequiresA.Unwired Require HoldSame HoldBody HoldClear HoldSteps HoldUnl HoldWalk NonTerWalk NonTerTurn BuddyEnv SpawnWalk CollBud.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module NW := NonTerWalk.
@@ -48,10 +49,11 @@ Notation AA := (HF.AA lp bm bc oc0 SafeB).
 Notation fblk := (HF.fblk lp SafeB).
 
 (* ---- the spine's rows ---- *)
-Hypothesis Hterow : ObjLoop.ter_row G bm A OLP.f_update_objects_starting_at /\ ObjLoop.ter_row G bm A OLP.f_update_objects_during_time_stop.
-Hypothesis Hsp_sa : ObjLoop.step_row G An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_starting_at.
-Hypothesis Hsp_ts : ObjLoop.step_row G An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_during_time_stop.
-Hypothesis Hspine : forall b, fblk b -> HF.chain G (OP.uo_env b) (fun m => AA Sb m /\ OP.nrv G b m) (HF.tab (fun i m => AA i m /\ OP.nrv G b m)).
+Hypothesis Hterow : StepFree.ter_row_f G bm (StepFree.Qt G) A OLP.f_update_objects_starting_at /\ StepFree.ter_row_f G bm (StepFree.Qt G) A OLP.f_update_objects_during_time_stop.
+Hypothesis Hsp_sa : StepFree.step_row_f G (StepFree.nr9 G) An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_starting_at.
+Hypothesis Hsp_ts : StepFree.step_row_f G (StepFree.nr9 G) An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_during_time_stop.
+Hypothesis Hspine : forall b j, fblk b -> (j < 27)%nat -> j <> 11%nat -> j <> 16%nat ->
+  OP.srel G (OP.uo_env b) (fun m => AA (HF.fro j) m /\ OP.nrv G b m) (fun m => AA (nth j HF.ends Se) m /\ OP.nrv G b m) (nth j HF.cps Sskip).
 (* ---- Mario ---- *)
 Hypothesis Hmario_turn : forall k m m', NW.FS lp bm bc oc0 SafeB pool la Sn0 m -> NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' ->
   NW.H5 lp bm bc oc0 SafeB pool la Sn1 m'.
@@ -69,11 +71,42 @@ Proof.
 Qed.
 
 (* the walk, all 57 other turns done, in HoldFrame's shape *)
-Theorem h_nonterrain : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m) (X5 Sn1) OLP._update_non_terrain_objects.
+Notation CB := (CollBud.coll_bud G bm).
+Theorem h_nonterrain2 : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m /\ CB m) (fun m => AA Sn1 m /\ X5 Sn1 m) OLP._update_non_terrain_objects.
 Proof.
   assert (R : OP.call_rel G (NW.FS lp bm bc oc0 SafeB pool la Sn0) (NW.FS lp bm bc oc0 SafeB pool la Sn1) OLP._update_non_terrain_objects)
     by (eapply NonTerTurn.nonter_all; eassumption).
-  intros bf fd m vargs t m' vr S F H E. exact (proj2 (R bf fd m vargs t m' vr S F H E)).
+  intros bf fd m vargs t m' vr S F (Ha & (Hh & (P1 & P2 & P3 & P4)) & Cb) E.
+  destruct (R bf fd m vargs t m' vr S F (conj Ha (conj Hh (conj P1 (conj P2 (conj P3 (conj P4 Cb)))))) E) as (Ha' & Hh' & Q1 & Q2 & Q3 & Q4 & _).
+  exact (conj Ha' (conj Hh' (conj Q1 (conj Q2 (conj Q3 Q4))))).
+Qed.
+Theorem h_nonterrain : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m /\ CB m) (X5 Sn1) OLP._update_non_terrain_objects.
+Proof. intros bf fd m vargs t m' vr S F H E. exact (proj2 (h_nonterrain2 bf fd m vargs t m' vr S F H E)). Qed.
+(* the spine's half of the two walks, from the same inductions *)
+Theorem sp_nt : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m /\ CB m) (AA Sn1) OLP._update_non_terrain_objects.
+Proof. intros bf fd m vargs t m' vr S F H E. exact (proj1 (h_nonterrain2 bf fd m vargs t m' vr S F H E)). Qed.
+Theorem sp_ter : OP.call_rel G (fun m => AA Sc m /\ X5 Sc m) (AA St) OLP._update_terrain_objects.
+Proof.
+  assert (R : OP.call_rel G (fun m => AA Sc m /\ X5 Sc m) (fun m => AA St m /\ HF.HH lp bm bc oc0 SafeB pool la St m) OLP._update_terrain_objects)
+    by (eapply HoldWalk.terrain_both; try eassumption; intros m (_ & _ & E & _); exact (BuddyEnv.be_pin G m E)).
+  intros bf fd m vargs t m' vr S F H E. exact (proj1 (R bf fd m vargs t m' vr S F H E)).
+Qed.
+(* what the detection leaves, to the walk *)
+Theorem h_cb14 : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m) CB OLP._detect_object_collisions.
+Proof.
+  intros bf fd m vargs t m' vr S F (Ha & _) E. apply CollBud.touch_bud.
+  exact (CollWalk.detect_touch lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 SS0 bf fd m vargs t m' vr S F (HoldBody.pj_pc lp bm bc oc0 SafeB _ m Ha) E).
+Qed.
+Lemma c15 : HoldBody.ccs (nth 15 HF.cps Sskip) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem h_cb15 : forall b, fblk b -> OP.srel G (OP.uo_env b) (fun m => (AA Sn0 m /\ OP.nrv G b m) /\ X5 Sn0 m /\ CB m) CB (nth 15 HF.cps Sskip).
+Proof.
+  intros b Fb le m t le' m' out ((Ha & (_ & Hn)) & (Hh & (P1 & P2 & P3 & P4)) & Cb) X.
+  assert (Q : NW.FS lp bm bc oc0 SafeB pool la Sn0 m').
+  { refine (proj1 (HoldBody.ccs_safe lp H12 b (NW.FS lp bm bc oc0 SafeB pool la Sn0) _ _ c15 _ _ _ _ _ _ (conj (conj Ha (conj Hh (conj P1 (conj P2 (conj P3 (conj P4 Cb)))))) Hn) X)).
+    intros m0 m2 (A0 & H0) N0 U. split; [ eapply HoldBody.pc_blind; eassumption | ].
+    eapply NW.blind_h5; try eassumption. left; reflexivity. }
+  exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Q)))))).
 Qed.
 (* CLAUSE H (WITH EX) THROUGH THE REAL update_objects *)
 Theorem uo_all : forall m vargs t m' vr, A m -> X5 Sb m ->
@@ -84,6 +117,8 @@ Proof.
   - eapply HoldWalk.terrain_hold; try eassumption. intros m (_ & _ & E & _). exact (BuddyEnv.be_pin G m E).
   - eapply HoldSteps.h_platform; eassumption.
   - eapply HoldSteps.h_coll; eassumption.
+  - exact h_cb14.
+  - exact h_cb15.
   - exact h_nonterrain.
   - eapply HoldUnl.h_unload; eassumption.
   - eapply HoldUnl.h_mplat; eassumption.
@@ -93,6 +128,8 @@ Proof.
   - exact h_ex.
   - intros b m0 m1 _ Ha He N U. eapply HoldEx.ex_blind; eassumption.
   - eapply HoldBody.h_blind; eassumption.
+  - exact sp_ter.
+  - exact sp_nt.
   - eapply HoldBody.h_fresh; eassumption.
 Qed.
 (* and with the counter: f_area_update_objects *)
@@ -103,6 +140,8 @@ Proof.
   - eapply HoldWalk.terrain_hold; try eassumption. intros m (_ & _ & E & _). exact (BuddyEnv.be_pin G m E).
   - eapply HoldSteps.h_platform; eassumption.
   - eapply HoldSteps.h_coll; eassumption.
+  - exact h_cb14.
+  - exact h_cb15.
   - exact h_nonterrain.
   - eapply HoldUnl.h_unload; eassumption.
   - eapply HoldUnl.h_mplat; eassumption.
@@ -112,6 +151,8 @@ Proof.
   - exact h_ex.
   - intros b m0 m1 _ Ha He N U. eapply HoldEx.ex_blind; eassumption.
   - eapply HoldBody.h_blind; eassumption.
+  - exact sp_ter.
+  - exact sp_nt.
   - eapply HoldBody.h_fresh; eassumption.
   - eapply HoldBody.h_counter; eassumption.
   - intros le m t le' m' out Ha _ He X. eapply HoldEx.ex_counter; eassumption.

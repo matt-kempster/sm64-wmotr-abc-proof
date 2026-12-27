@@ -140,7 +140,7 @@ Section MS.
   Hypothesis Hb0 : budget_ok c0.
   Variable m00 : mem.
   Definition W (m : mem) : Prop :=
-    mem_ok m /\ fworld lp bm m /\ mpi_in bm m /\ FR m /\ exists c, read_cells bm m c /\ MCh c0 c /\ MarioFoot.MF ge bm m00 m.
+    mem_ok m /\ fworld lp bm m /\ mpi_in bm m /\ FR m /\ exists c, read_cells bm m c /\ MCh c0 c /\ MarioFoot.MFtw ge bm m00 m.
 
   Lemma w_bud : forall c, MCh c0 c -> budget_ok c.
   Proof.
@@ -148,10 +148,10 @@ Section MS.
                        wmotr_cannon wmotr_cannons_proved c0 c Hb0).
   Qed.
 
-  Lemma w_out : forall m1 m c, mem_ok m -> OUT m1 m c -> MCh c0 c -> MarioFoot.MF ge bm m00 m1 -> W m.
+  Lemma w_out {tk : Prop} : forall m1 m c, mem_ok m -> OUT tk m1 m c -> MCh c0 c -> MarioFoot.MFtw ge bm m00 m1 -> W m.
   Proof.
-    intros m1 m c Hok (K & A & B & C & c' & D & E) H K0. split; [exact Hok |]. split; [exact A |]. split; [exact B |].
-    split; [exact C |]. exists c'. split; [exact D | exact (conj (rt_trans _ _ _ _ _ H E) (MarioFoot.MF_trans _ _ _ _ _ K0 K))].
+    intros m1 m c Hok (K & A & B & C & c' & D & E & _) H K0. split; [exact Hok |]. split; [exact A |]. split; [exact B |].
+    split; [exact C |]. exists c'. split; [exact D | exact (conj (rt_trans _ _ _ _ _ H E) (MarioFoot.MFt_trans _ _ _ _ _ K0 (MarioFoot.mft_w _ _ _ _ _ _ K)))].
   Qed.
 
   Lemma ok_same : forall m m', mem_ok m -> MWF m' -> Ple (Mem.nextblock m) (Mem.nextblock m') ->
@@ -166,7 +166,7 @@ Section MS.
     CLK lp bm m m' -> W m'.
   Proof.
     intros km m m' (Hok & FW & HIn & HF & c & Hc & HM & K0) HA HI HM' HK.
-    pose proof (same_out lp bm pb Hbm Hpb km m m' c HA FW HIn HF Hc HI HK) as HO.
+    pose proof (@same_out lp bm pb Hbm Hpb False km m m' c HA FW HIn HF Hc HI HK) as HO.
     exact (w_out m m' c (ok_same m m' Hok HM' (Mem.unchanged_on_nextblock _ _ _ (proj1 HI)) (proj1 (proj2 HO))) HO HM K0).
   Qed.
 
@@ -182,6 +182,26 @@ Section MS.
   Proof.
     intros ch m b d i m' S (id & Hs) gp A B _. exists gp. split; [auto |]. split; [| exact B].
     exact (store_mapped_closed gp m ch b d (Vint i) m' A (closed_mapped_flat _ _ _ A (B _ _ Hs)) (Val.inject_int _ _) S).
+  Qed.
+
+  (* the simple statements write neither the pool nor his state, but flags, invincTimer and
+     collidedObjInteractTypes *)
+  Definition Rg (m m' : mem) : Prop :=
+    Mem.unchanged_on (fun b z => b = pb \/ b = bm /\ ~ (4 <= z < 8) /\ ~ (38 <= z < 40) /\ ~ (164 <= z < 168)) m m'.
+  Lemma rg_bm : forall ch d v m m', Mem.store ch m bm d v = Some m' ->
+    (d = 4 \/ d = 164) /\ size_chunk ch = 4 \/ d = 38 /\ size_chunk ch = 2 -> Rg m m'.
+  Proof.
+    intros ch d v m m' S D. eapply Mem.store_unchanged_on; [exact S |]. intros i Hi [E | (_ & A)].
+    - exact (IF.bm_pb lp bm pb Hbm Hpb (eq_sym E)) || exact (IF.bm_pb lp bm pb Hbm Hpb E).
+    - lia.
+  Qed.
+  Lemma rg_gl : forall g b ch d v m m', In g mpi_globs -> Genv.find_symbol ge g = Some b -> Mem.store ch m b d v = Some m' -> Rg m m'.
+  Proof.
+    assert (NG : forall x, In x mpi_globs -> existsb (Pos.eqb x) mpi_globs = false -> False).
+    { intros x Ix E. assert (T : existsb (Pos.eqb x) mpi_globs = true) by (apply existsb_exists; exists x; split; [exact Ix | apply Pos.eqb_refl]). congruence. }
+    intros g b ch d v m m' Ig Sg S. eapply Mem.store_unchanged_on; [exact S |]. intros i _ [-> | (-> & _)].
+    - pose proof (Genv.genv_vars_inj _ _ _ Sg Hpb) as ->. exact (NG _ Ig ltac:(vm_compute; reflexivity)).
+    - pose proof (Genv.genv_vars_inj _ _ _ Sg Hbm) as ->. exact (NG _ Ig ltac:(vm_compute; reflexivity)).
   Qed.
 
   (* ---- the simple statements ---- *)
@@ -221,10 +241,10 @@ Section MS.
 
   Lemma ws_eff : forall e le m s t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out ->
     e = empty_env -> ws s = true -> le ! INT._m = Some (Vptr bm Ptrofs.zero) ->
-    le' ! INT._m = Some (Vptr bm Ptrofs.zero) /\ out = Out_normal /\ (MWF m -> MWF m') /\ CLK lp bm m m'.
+    le' ! INT._m = Some (Vptr bm Ptrofs.zero) /\ out = Out_normal /\ (MWF m -> MWF m') /\ CLK lp bm m m' /\ Rg m m'.
   Proof.
     intros e le m s t le' m' out H. induction H; intros Ee Hs Hm; subst e; cbn [ws] in Hs; try discriminate Hs.
-    - pose proof clk_refl. auto.
+    - pose proof clk_refl. pose proof (Mem.unchanged_on_refl : forall P m, Mem.unchanged_on P m m). unfold Rg. auto 6.
     - split; [exact Hm | split; [reflexivity |]].
       apply orb_true_iff in Hs as [Hs | Hl].
       2: { destruct a1; try discriminate Hl. destruct a1; try discriminate Hl. destruct a1; try discriminate Hl.
@@ -245,7 +265,7 @@ Section MS.
            apply (store_by_value ge tuint _ _ _ _ _ _ Mint32 eq_refl eq_refl) in As9.
            rewrite Ptrofs.add_zero_l, Ptrofs.unsigned_repr in As9 by (rewrite CollWalk.maxu; lia).
            split; [intros HM; exact (Hwin _ _ Mint32 4 _ HM (eq_refl true) As9)
-                  | exact (clk_store _ _ _ _ _ _ As9 (ex_intro _ _ Hbm))]. }
+                  | split; [exact (clk_store _ _ _ _ _ _ As9 (ex_intro _ _ Hbm)) | apply (rg_bm _ _ _ _ _ As9); cbn [size_chunk]; lia]]. }
       apply andb_prop in Hs as [Hl Hr]. apply IF.teq_ok in Hr.
       rewrite Hr in *.
       destruct a1; try discriminate Hl; cbn [ws_lv] in Hl.
@@ -257,7 +277,7 @@ Section MS.
         assert (exists ch, access_mode t = By_value ch) as (ch & Ha).
         { destruct t; try discriminate Ht. destruct i0, s; try discriminate Ht; cbn; eauto. }
         match goal with As : assign_loc _ _ _ _ _ _ _ _ |- _ => apply (store_by_value ge _ _ _ _ _ _ _ ch Ha eq_refl) in As;
-          split; [intros HM; exact (Hglob _ _ _ _ _ _ _ Hg Hsy HM As) | exact (clk_store _ _ _ _ _ _ As (ex_intro _ _ Hsy))] end.
+          split; [intros HM; exact (Hglob _ _ _ _ _ _ _ Hg Hsy HM As) | split; [exact (clk_store _ _ _ _ _ _ As (ex_intro _ _ Hsy)) | exact (rg_gl _ _ _ _ _ _ _ Hg Hsy As)]] end.
       + destruct a1; try discriminate Hl. destruct a1; try discriminate Hl.
         apply andb_prop in Hl as [Hl E5]. apply andb_prop in Hl as [Hl E4]. apply andb_prop in Hl as [Hl E3].
         apply andb_prop in Hl as [E1 E2].
@@ -273,13 +293,13 @@ Section MS.
         apply (store_by_value ge tshort _ _ _ _ _ _ Mint16signed eq_refl eq_refl) in As9.
         rewrite Ptrofs.add_zero_l, Ptrofs.unsigned_repr in As9 by (rewrite CollWalk.maxu; lia).
         split; [intros HM; exact (Hwin _ _ Mint16signed 38 _ HM (eq_refl true) As9)
-               | exact (clk_store _ _ _ _ _ _ As9 (ex_intro _ _ Hbm))].
-    - split; [| pose proof clk_refl; auto]. apply negb_true_iff, Pos.eqb_neq in Hs.
+               | split; [exact (clk_store _ _ _ _ _ _ As9 (ex_intro _ _ Hbm)) | apply (rg_bm _ _ _ _ _ As9); cbn [size_chunk]; lia]].
+    - split; [| pose proof clk_refl; pose proof (Mem.unchanged_on_refl : forall P m, Mem.unchanged_on P m m); unfold Rg; auto 6]. apply negb_true_iff, Pos.eqb_neq in Hs.
       rewrite PTree.gso by congruence. exact Hm.
     - apply andb_prop in Hs as [Y1 Y2].
-      destruct (IHexec_stmt1 eq_refl Y1 Hm) as (A & _ & B & C).
-      destruct (IHexec_stmt2 eq_refl Y2 A) as (D & E & F & G). split; [exact D | split; [exact E | split; [auto |]]].
-      exact (clk_trans _ _ _ C G).
+      destruct (IHexec_stmt1 eq_refl Y1 Hm) as (A & _ & B & C & R1).
+      destruct (IHexec_stmt2 eq_refl Y2 A) as (D & E & F & G & R2). split; [exact D | split; [exact E | split; [auto |]]].
+      split; [exact (clk_trans _ _ _ C G) | exact (Mem.unchanged_on_trans _ _ _ _ R1 R2)].
     - apply andb_prop in Hs as [Y1 _]. destruct (IHexec_stmt eq_refl Y1 Hm) as (_ & E & _). contradiction.
     - apply andb_prop in Hs as [Y1 Y2]. apply IHexec_stmt; [reflexivity | destruct b; assumption | exact Hm].
   Qed.
@@ -291,7 +311,7 @@ Section MS.
   Proof.
     intros le m s t le' m' out HW Hm Hx Hs. apply andb_prop in Hs as [Hs No].
     pose proof HW as (Hok & FW & HIn & _). destruct (at_ lp bm pb Hpb m FW (proj1 HIn)) as (km & HA).
-    destruct (ws_eff _ _ _ _ _ _ _ _ Hx eq_refl Hs Hm) as (A & B & C & D).
+    destruct (ws_eff _ _ _ _ _ _ _ _ Hx eq_refl Hs Hm) as (A & B & C & D & _).
     split; [| auto].
     destruct (IF.simp_ok lp bm pb km m AUD 1 Hbm (proj1 HA) _ _ _ _ _ _ _ Hx (ws_ss _ Hs No)
                 (IF.Inv_refl _ _ _ _ _ _ _) Hm) as (HI & _).
@@ -307,9 +327,9 @@ Section MS.
   Proof.
     intros km m k ty h hb fd t m' vr (Hok & FW & HIn & HF & c & Hc & HM & K0) HA Hin Hs Hf Hk Lt Hx.
     pose proof (w_bud c HM) as Hb.
-    assert (R : forall f, hrow lp bm pb MWF h f -> In h interaction_handler_ids ->
+    assert (R : forall (tk : Prop) f, hrow lp bm pb MWF tk h f -> In h interaction_handler_ids ->
                 (prog_defmap INT.prog) ! h = Some (Gfun (Internal f)) -> fd = Internal f -> W m').
-    { intros f Hr Hi Hd ->.
+    { intros tk f Hr Hi Hd ->.
       pose proof (Hih h f Hi Hd m ty _ _ t m' vr (proj1 (proj2 HA)) Hx Hok) as Hok'.
       exact (w_out m m' c Hok' (Hr km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hin Hok' Hc Hb Hx) HM K0). }
     assert (I : In h [INT._interact_coin; INT._interact_cannon_base; INT._interact_pole; INT._interact_breakable;
@@ -319,13 +339,67 @@ Section MS.
     assert (J : In h interaction_handler_ids).
     { apply BootMWF.mem_id_true_in. cbn [In] in I. destruct I as [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]; vm_compute; reflexivity. }
     cbn [In] in I. destruct I as [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]].
-    - exact (R _ (coin_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_coin (IF.fun_int lp H12 _ _ IF.dm_coin _ _ Hs Hf)).
-    - exact (R _ (cannon_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_cannon (IF.fun_int lp H12 _ _ IF.dm_cannon _ _ Hs Hf)).
-    - exact (R _ (pole_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_pole (IF.fun_int lp H12 _ _ IF.dm_pole _ _ Hs Hf)).
-    - exact (R _ (breakable_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_breakable (IF.fun_int lp H12 _ _ IF.dm_breakable _ _ Hs Hf)).
-    - exact (R _ (cap_row lp H12 bm pb MWF Hbm Hpb Hlsf) J IF.dm_cap (IF.fun_int lp H12 _ _ IF.dm_cap _ _ Hs Hf)).
-    - exact (R _ (text_row lp H12 bm pb MWF Hbm Hpb Hsq) J IF.dm_text (IF.fun_int lp H12 _ _ IF.dm_text _ _ Hs Hf)).
+    - exact (R _ _ (coin_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_coin (IF.fun_int lp H12 _ _ IF.dm_coin _ _ Hs Hf)).
+    - exact (R _ _ (cannon_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_cannon (IF.fun_int lp H12 _ _ IF.dm_cannon _ _ Hs Hf)).
+    - exact (R _ _ (pole_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_pole (IF.fun_int lp H12 _ _ IF.dm_pole _ _ Hs Hf)).
+    - exact (R _ _ (breakable_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_breakable (IF.fun_int lp H12 _ _ IF.dm_breakable _ _ Hs Hf)).
+    - exact (R _ _ (cap_row lp H12 bm pb MWF Hbm Hpb Hlsf) J IF.dm_cap (IF.fun_int lp H12 _ _ IF.dm_cap _ _ Hs Hf)).
+    - exact (R _ _ (text_row lp H12 bm pb MWF Hbm Hpb Hsq) J IF.dm_text (IF.fun_int lp H12 _ _ IF.dm_text _ _ Hs Hf)).
   Qed.
+
+  (* the five handlers but interact_text: they start no dialog, do not move him, and mark their own slot only *)
+  Definition QUI (k : Z) (m m' : mem) : Prop := Mem.load Mfloat32 m' bm 64 = Mem.load Mfloat32 m bm 64 /\ OTH bm pb k m m' /\ @MarioFoot.MFtg False True ge bm m m'.
+  Lemma live_oth : forall km m k ty h hb fd t m' vr, W m -> AT km m ->
+    In (Int.unsigned ty, h) IF.live_h -> Genv.find_symbol ge h = Some hb ->
+    Genv.find_funct ge (Vptr hb Ptrofs.zero) = Some fd ->
+    IF.coll_at pb km m k -> Mem.load Mint32 m pb (k * 608 + 304) = Some (Vint ty) ->
+    eval_funcall function_entry2 ge m fd [Vptr bm Ptrofs.zero; Vint ty; slotv k] t m' vr ->
+    h <> INT._interact_text -> QUI k m m'.
+  Proof.
+    intros km m k ty h hb fd t m' vr (Hok & FW & HIn & HF & c & Hc & HM & K0) HA Hin Hs Hf Hk Lt Hx Nt.
+    pose proof (w_bud c HM) as Hb.
+    assert (R : forall f, hrow lp bm pb MWF False h f -> hrowO lp bm pb MWF h f -> In h interaction_handler_ids ->
+                (prog_defmap INT.prog) ! h = Some (Gfun (Internal f)) -> fd = Internal f -> QUI k m m').
+    { intros f Hr Ho Hi Hd ->.
+      pose proof (Hih h f Hi Hd m ty _ _ t m' vr (proj1 (proj2 HA)) Hx Hok) as Hok'.
+      pose proof (Hr km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hin Hok' Hc Hb Hx) as O.
+      split; [exact (out_y lp bm _ _ _ O Hc) | split; [exact (Ho km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hin Hok' Hc Hb Hx) | exact (proj1 O)]]. }
+    assert (I : In h [INT._interact_coin; INT._interact_cannon_base; INT._interact_pole; INT._interact_breakable; INT._interact_cap]).
+    { unfold IF.live_h in Hin. cbn [In] in Hin |- *.
+      destruct Hin as [E | [E | [E | [E | [E | [E | []]]]]]]; injection E as _ <-; try tauto. }
+    assert (J : In h interaction_handler_ids).
+    { apply BootMWF.mem_id_true_in. cbn [In] in I. destruct I as [<- | [<- | [<- | [<- | [<- | []]]]]]; vm_compute; reflexivity. }
+    cbn [In] in I. destruct I as [<- | [<- | [<- | [<- | [<- | []]]]]].
+    - exact (R _ (coin_row lp H12 bm pb MWF Hbm Hpb) (coin_oth lp H12 bm pb MWF Hbm Hpb) J IF.dm_coin (IF.fun_int lp H12 _ _ IF.dm_coin _ _ Hs Hf)).
+    - exact (R _ (cannon_row lp H12 bm pb MWF Hbm Hpb) (cannon_oth lp H12 bm pb MWF Hbm Hpb) J IF.dm_cannon (IF.fun_int lp H12 _ _ IF.dm_cannon _ _ Hs Hf)).
+    - exact (R _ (pole_row lp H12 bm pb MWF Hbm Hpb) (pole_oth lp H12 bm pb MWF Hbm Hpb) J IF.dm_pole (IF.fun_int lp H12 _ _ IF.dm_pole _ _ Hs Hf)).
+    - exact (R _ (breakable_row lp H12 bm pb MWF Hbm Hpb) (breakable_oth lp H12 bm pb MWF Hbm Hpb) J IF.dm_breakable (IF.fun_int lp H12 _ _ IF.dm_breakable _ _ Hs Hf)).
+    - exact (R _ (cap_row lp H12 bm pb MWF Hbm Hpb Hlsf) (cap_oth lp H12 bm pb MWF Hbm Hpb Hlsf) J IF.dm_cap (IF.fun_int lp H12 _ _ IF.dm_cap _ _ Hs Hf)).
+  Qed.
+
+  Lemma ws_rg : forall le m s t le' m' out, le ! INT._m = Some (Vptr bm Ptrofs.zero) ->
+    exec_stmt function_entry2 ge empty_env le m s t le' m' out -> ws s && negb (IP.so_sets INT._o s) = true -> Rg m m'.
+  Proof.
+    intros le m s t le' m' out Hm Hx Hs. apply andb_prop in Hs as [Hs _].
+    exact (proj2 (proj2 (proj2 (proj2 (ws_eff _ _ _ _ _ _ _ _ Hx eq_refl Hs Hm))))).
+  Qed.
+
+  (* ---- a second fact carried through the walk ---- *)
+  (* K i: before entry i of the table; KF: after the last handler that runs *)
+  Variable K : Z -> mem -> Prop.
+  Variable KF : mem -> Prop.
+  Hypothesis K_rg : forall i m m', W m -> W m' -> Rg m m' -> K i m -> K i m'.
+  Hypothesis KF_rg : forall m m', W m -> W m' -> Rg m m' -> KF m -> KF m'.
+  Hypothesis K_up : forall i m, K i m -> K (i + 1) m.
+  Hypothesis K_fin : forall i m, K i m -> KF m.
+  Hypothesis K_hnd : forall i km m k ty h hb fd t m' vr, 0 <= i < 31 -> W m -> AT km m -> K i m ->
+    nth_error itab_init (2 * Z.to_nat i) = Some (Init_int32 ty) -> In (Int.unsigned ty, h) IF.live_h ->
+    Genv.find_symbol ge h = Some hb -> Genv.find_funct ge (Vptr hb Ptrofs.zero) = Some fd ->
+    IF.coll_at pb km m k -> Mem.load Mint32 m pb (k * 608 + 304) = Some (Vint ty) ->
+    eval_funcall function_entry2 ge m fd [Vptr bm Ptrofs.zero; Vint ty; slotv k] t m' vr -> W m' -> (h <> INT._interact_text -> QUI k m m') ->
+    KF m' /\ (bool_val vr tuint m' = Some false -> K (i + 1) m').
+  Hypothesis KF_ck : forall m t m' vr, W m -> KF m ->
+    eval_funcall function_entry2 ge m (Internal INT.f_check_kick_or_punch_wall) [Vptr bm Ptrofs.zero] t m' vr -> W m' -> WAL lp bm pb m m' -> KF m'.
 
   (* ---- one step of the loop (InteractFoot.mi_iter's walk, from m) ---- *)
   Ltac le_simp :=
@@ -335,13 +409,15 @@ Section MS.
     match type of E with eval_expr _ _ ?L _ _ _ => assert (H : L ! x = Some v) by (le_simp; assumption) end.
   Notation LIm := (IF.LIm bm).
 
-  Lemma iter : forall le m t le1 m1 out1, W m -> LIm le ->
+  Definition LK (le : temp_env) (m : mem) : Prop := forall i, le ! INT._i = Some (Vint i) -> K (Int.signed i) m.
+  Lemma iter : forall le m t le1 m1 out1, W m -> LIm le -> LK le m ->
     exec_stmt function_entry2 ge empty_env le m IF.mi_body t le1 m1 out1 ->
     W m1 /\ le1 ! INT._m = Some (Vptr bm Ptrofs.zero) /\
-    ((out1 = Out_normal /\ exists i, le1 ! INT._i = Some (Vint i) /\ 0 <= Int.signed i < 31)
-     \/ out1 = Out_break).
+    ((out1 = Out_normal /\ (exists i, le1 ! INT._i = Some (Vint i) /\ 0 <= Int.signed i < 31)
+        /\ forall i, le1 ! INT._i = Some (Vint i) -> K (Int.signed i + 1) m1)
+     \/ out1 = Out_break /\ KF m1).
   Proof.
-    intros le m tr le1 m1 out1 HW (Hm & i & Hi & Hir) H.
+    intros le m tr le1 m1 out1 HW (Hm & i & Hi & Hir) HK H. specialize (HK i Hi).
     pose proof HW as (Hok & FW & HIn & _). destruct (at_ lp bm pb Hpb m FW (proj1 HIn)) as (km & HA).
     pose proof HA as (Hkm & Hmo & Hcl). pose proof (w_gn lp bm m FW) as Hgn.
     pose proof (IF.Inv_refl lp bm pb km m AUD 1) as I0.
@@ -350,7 +426,7 @@ Section MS.
     apply seq_inv in H as [(t1 & le2 & m2 & t2 & Hg & H) | (Hg & Hn)].
     2: { apply if_inv in Hg as (vc & bc & _ & _ & Hg). destruct bc.
          - apply skip_inv in Hg as (_ & _ & E). exfalso; exact (Hn E).
-         - apply IF.brk_inv in Hg as (-> & -> & ->). auto. }
+         - apply IF.brk_inv in Hg as (-> & -> & ->). split; [exact HW | split; [exact Hm | right; split; [reflexivity | exact (K_fin _ _ HK)]]]. }
     apply if_inv in Hg as (vc & bc & Ec & Bc & Hg).
     destruct bc; [| apply IF.brk_inv in Hg as (_ & _ & E); discriminate E].
     apply skip_inv in Hg as (-> & -> & _).
@@ -380,7 +456,8 @@ Section MS.
     destruct bc2.
     2: { apply skip_inv in H as (-> & -> & ->). split; [exact HW |].
          split; [le_simp; exact Hm | left].
-         split; [reflexivity | exists i; split; [le_simp; exact Hi | lia]]. }
+         split; [reflexivity | split; [exists i; split; [le_simp; exact Hi | lia] |]].
+         intros j Hj. getnorm Hj. rewrite Hi in Hj. injection Hj as <-. exact (K_up _ _ HK). }
     (* object = mario_get_collided_object(m, interactType) *)
     apply seq_inv in H as [(t7 & le7 & m7 & t8 & Hc & H) | (Hc & Hn)].
     2: { exfalso. apply seq_inv in Hc as [(? & ? & ? & ? & Hc1 & Hc2) | (Hc1 & Hn1)].
@@ -431,6 +508,7 @@ Section MS.
     { apply (same_step km m m' HW HA HI2).
       - exact (Hwin _ _ Mint32 164 _ (proj2 (proj2 Hok)) (eq_refl true) As).
       - exact (clk_store _ _ _ _ _ _ As (ex_intro _ _ Hbm)). }
+    assert (HK2 : K (Int.signed i) m') by (apply (K_rg _ m m' HW HW2); [apply (rg_bm _ _ _ _ _ As); cbn [size_chunk]; lia | exact HK]).
     assert (KP : forall ch d, Mem.load ch m' pb d = Mem.load ch m pb d).
     { intros ch d. apply (Mem.load_store_other _ _ _ _ _ _ As). left. exact (not_eq_sym (IF.bm_pb lp bm pb Hbm Hpb)). }
     assert (HA2 : AT km m').
@@ -455,7 +533,8 @@ Section MS.
     destruct bc3.
     2: { apply skip_inv in H as (-> & -> & ->). split; [exact HW2 |].
          split; [le_simp; exact Hm | left].
-         split; [reflexivity | exists i; split; [le_simp; exact Hi | lia]]. }
+         split; [reflexivity | split; [exists i; split; [le_simp; exact Hi | lia] |]].
+         intros j Hj. getnorm Hj. rewrite Hi in Hj. injection Hj as <-. exact (K_up _ _ HK2). }
     apply seq_inv in H as [(t17 & le17 & m17 & t18 & Hf & H) | (Hf & Hn)].
     2: { exfalso. apply seq_inv in Hf as [(? & ? & ? & ? & Hf1 & Hf2) | (Hf1 & Hn1)].
          - apply call_inv in Hf2 as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & E). exact (Hn E).
@@ -483,42 +562,57 @@ Section MS.
     getnorm E1. rewrite Hm in E1. injection E1 as <-. getnorm E2. injection E2 as <-. getnorm E3. injection E3 as <-.
     cbn in C1, C2, C3. injection C1 as <-. injection C2 as <-. injection C3 as <-.
     pose proof (live_call km m' k t h hb fd' _ _ _ HW2 HA2 Hlive Hhb Hff' Hk2 Lk' Hcall') as HW3.
-    apply if_inv in H as (vc4 & bc4 & _ & _ & H). destruct bc4.
+    destruct (K_hnd _ km m' k t h hb fd' _ _ _ (conj (proj1 Hir) Hi31) HW2 HA2 HK2 Nt Hlive Hhb Hff' Hk2 Lk' Hcall' HW3 (live_oth km m' k t h hb fd' _ _ _ HW2 HA2 Hlive Hhb Hff' Hk2 Lk' Hcall')) as (HF3 & HK3).
+    apply if_inv in H as (vc4 & bc4 & Ec4 & Bc4 & H). apply ev_temp in Ec4. getnorm Ec4. injection Ec4 as <-. cbn [typeof] in Bc4. destruct bc4.
     - apply IF.brk_inv in H as (-> & -> & ->). split; [exact HW3 |].
-      split; [le_simp; exact Hm | right; reflexivity].
+      split; [le_simp; exact Hm | right; split; [reflexivity | exact HF3]].
     - apply skip_inv in H as (-> & -> & ->). split; [exact HW3 |].
       split; [le_simp; exact Hm | left].
-      split; [reflexivity | exists i; split; [le_simp; exact Hi | lia]].
+      split; [reflexivity | split; [exists i; split; [le_simp; exact Hi | lia] |]].
+      intros j Hj. getnorm Hj. rewrite Hi in Hj. injection Hj as <-. exact (HK3 Bc4).
   Qed.
 
-  Lemma loop : forall le m t le' m' out, W m -> LIm le ->
-    exec_stmt function_entry2 ge empty_env le m (Sloop IF.mi_body IF.mi_incr) t le' m' out ->
-    W m' /\ le' ! INT._m = Some (Vptr bm Ptrofs.zero) /\ out = Out_normal.
+  Lemma incr_i : forall le m t le' m' out, exec_stmt function_entry2 ge empty_env le m IF.mi_incr t le' m' out ->
+    (exists i, le ! INT._i = Some (Vint i) /\ 0 <= Int.signed i < 31) ->
+    (forall i, le ! INT._i = Some (Vint i) -> K (Int.signed i + 1) m) -> LK le' m.
   Proof.
-    intros le m t le' m' out HW HL H.
+    intros le m t le' m' out H (i & Hi & Hr) A j Hj. specialize (A i Hi).
+    unfold IF.mi_incr, IF.mpi_loop in H. cbn [INT.f_mario_process_interactions fn_body] in H.
+    apply set_inv in H as (v & Ev & -> & -> & _). apply ev_binop in Ev as (x1 & x2 & X1 & X2 & Xs).
+    apply ev_temp in X1. rewrite Hi in X1. injection X1 as <-. apply ev_const in X2. subst x2.
+    cbn in Xs. injection Xs as <-. rewrite PTree.gss in Hj. injection Hj as <-.
+    rewrite Int.add_signed, (Int.signed_repr 1) by (cbn; lia). rewrite Int.signed_repr by (cbn; lia). exact A.
+  Qed.
+
+  Lemma loop : forall le m t le' m' out, W m -> LIm le -> LK le m ->
+    exec_stmt function_entry2 ge empty_env le m (Sloop IF.mi_body IF.mi_incr) t le' m' out ->
+    W m' /\ le' ! INT._m = Some (Vptr bm Ptrofs.zero) /\ out = Out_normal /\ KF m'.
+  Proof.
+    intros le m t le' m' out HW HL HK H.
     remember (Sloop IF.mi_body IF.mi_incr) as S eqn:ES.
     remember empty_env as e eqn:Ee.
-    revert HW HL. induction H; intros HW HL; try discriminate ES; injection ES as E1 E2; subst.
+    revert HW HL HK. induction H; intros HW HL HK; try discriminate ES; injection ES as E1 E2; subst.
     - match goal with Hb : exec_stmt _ _ _ _ _ IF.mi_body _ _ _ _, Ho : out_break_or_return _ _ |- _ =>
-        destruct (iter _ _ _ _ _ _ HW HL Hb) as (HI1 & Hm1 & [(-> & _) | ->]); inv Ho end.
+        destruct (iter _ _ _ _ _ _ HW HL HK Hb) as (HI1 & Hm1 & [(-> & _) | (-> & HF1)]); inv Ho end.
       auto.
     - match goal with Hb : exec_stmt _ _ _ _ _ IF.mi_incr _ _ _ _, Ho : out_break_or_return _ _ |- _ =>
         unfold IF.mi_incr, IF.mpi_loop in Hb; cbn [INT.f_mario_process_interactions fn_body] in Hb;
         apply set_inv in Hb as (_ & _ & _ & _ & ->); inv Ho end.
     - match goal with Hb : exec_stmt _ _ _ _ _ IF.mi_body _ _ _ _, Hnc : out_normal_or_continue _,
                       Hc : exec_stmt _ _ _ _ _ IF.mi_incr _ _ _ _ |- _ =>
-        destruct (iter _ _ _ _ _ _ HW HL Hb) as (HI1 & Hm1 & [(_ & Hi1) | ->]); [| inv Hnc];
+        destruct (iter _ _ _ _ _ _ HW HL HK Hb) as (HI1 & Hm1 & [(_ & Hi1 & HK1) | (-> & _)]); [| inv Hnc];
+        pose proof (incr_i _ _ _ _ _ _ Hc Hi1 HK1) as HK2;
         destruct (IF.mi_incr_ok lp bm _ _ _ _ _ _ Hm1 Hi1 Hc) as (-> & _ & HL2)
       end.
       eapply IHexec_stmt3; eauto.
   Qed.
 
   (* ---- the whole call ---- *)
-  Theorem mpi_W : forall m t m' vr, W m ->
+  Theorem mpi_K : forall m t m' vr, W m -> K 0 m ->
     eval_funcall function_entry2 ge m (Internal INT.f_mario_process_interactions) [Vptr bm Ptrofs.zero] t m' vr ->
-    W m'.
+    W m' /\ KF m'.
   Proof.
-    intros m t m' vr HW H.
+    intros m t m' vr HW HK H.
     destruct (IF.fentry_r lp _ _ _ _ _ _ H eq_refl) as (le & le' & out & Hb & Hx & _).
     cbn [fn_params INT.f_mario_process_interactions bind_parameter_temps] in Hb. injection Hb as <-.
     cbn [INT.f_mario_process_interactions fn_body] in Hx.
@@ -528,17 +622,20 @@ Section MS.
     apply seq_inv in Hx as [(t1 & le1 & m1 & t2 & H1 & Hx) | (H1 & Hn)].
     2: { exfalso. exact (Hn (proj2 (proj2 (ws_step _ _ _ _ _ _ _ HW Hm0 H1 ltac:(vm_compute; reflexivity))))). }
     destruct (ws_step _ _ _ _ _ _ _ HW Hm0 H1 ltac:(vm_compute; reflexivity)) as (HW1 & Hm1 & _).
+    pose proof (K_rg _ _ _ HW HW1 (ws_rg _ _ _ _ _ _ _ Hm0 H1 ltac:(vm_compute; reflexivity)) HK) as HK1.
     apply seq_inv in Hx as [(t3 & le3 & m3 & t4 & H2 & Hx) | (H2 & Hn)].
     2: { exfalso. exact (Hn (proj2 (proj2 (ws_step _ _ _ _ _ _ _ HW1 Hm1 H2 ltac:(vm_compute; reflexivity))))). }
     destruct (ws_step _ _ _ _ _ _ _ HW1 Hm1 H2 ltac:(vm_compute; reflexivity)) as (HW2 & Hm2 & _).
+    pose proof (K_rg _ _ _ HW1 HW2 (ws_rg _ _ _ _ _ _ _ Hm1 H2 ltac:(vm_compute; reflexivity)) HK1) as HK2.
     assert (P3 : forall t5 le5 m5 out5, exec_stmt function_entry2 ge empty_env le3 m3
                    (match fn_body INT.f_mario_process_interactions with
                     | Ssequence _ (Ssequence _ (Ssequence p _)) => p | _ => Sskip end) t5 le5 m5 out5 ->
-                   W m5 /\ le5 ! INT._m = Some (Vptr bm Ptrofs.zero) /\ out5 = Out_normal).
+                   W m5 /\ le5 ! INT._m = Some (Vptr bm Ptrofs.zero) /\ out5 = Out_normal /\ KF m5).
     { intros t5 le5 m5 out5 H3. cbn [INT.f_mario_process_interactions fn_body] in H3.
       apply seq_inv in H3 as [(t7 & le7 & m7 & t8 & A3 & IF3) | (A3 & Hn)].
       2: { exfalso. exact (Hn (proj2 (proj2 (ws_step _ _ _ _ _ _ _ HW2 Hm2 A3 ltac:(vm_compute; reflexivity))))). }
       destruct (ws_step _ _ _ _ _ _ _ HW2 Hm2 A3 ltac:(vm_compute; reflexivity)) as (HW7 & Hm7 & _).
+      pose proof (K_rg _ _ _ HW2 HW7 (ws_rg _ _ _ _ _ _ _ Hm2 A3 ltac:(vm_compute; reflexivity)) HK2) as HK7.
       apply if_inv in IF3 as (vc & bc & _ & _ & IF3). destruct bc.
       - apply seq_inv in IF3 as [(t9 & le9 & m9 & t10 & S0 & Lp) | (S0 & Hn)];
           [| exfalso; exact (Hn (IF.set_normal _ _ _ _ _ _ _ _ _ S0))].
@@ -546,14 +643,15 @@ Section MS.
         assert (HL : LIm (PTree.set INT._i (Vint (Int.repr 0)) le7)).
         { split; [le_simp; exact Hm7 | exists (Int.repr 0); split; [apply PTree.gss |]].
           change (Int.signed (Int.repr 0)) with 0. lia. }
-        exact (loop _ _ _ _ _ _ HW7 HL Lp).
-      - apply skip_inv in IF3 as (-> & -> & ->). auto. }
+        refine (loop _ _ _ _ _ _ HW7 HL _ Lp). intros j Hj. rewrite PTree.gss in Hj. injection Hj as <-. exact HK7.
+      - apply skip_inv in IF3 as (-> & -> & ->). pose proof (K_fin _ _ HK7). auto. }
     apply seq_inv in Hx as [(t5 & le5 & m5 & t6 & H3 & Hx) | (H3 & Hn)].
-    2: { exfalso. destruct (P3 _ _ _ _ H3) as (_ & _ & E). exact (Hn E). }
-    destruct (P3 _ _ _ _ H3) as (HW5 & Hm5 & _).
+    2: { exfalso. destruct (P3 _ _ _ _ H3) as (_ & _ & E & _). exact (Hn E). }
+    destruct (P3 _ _ _ _ H3) as (HW5 & Hm5 & _ & HF5).
     apply seq_inv in Hx as [(t9 & le9 & m9 & t10 & Q1 & Hx) | (Q1 & Hn)].
     2: { exfalso. exact (Hn (proj2 (proj2 (ws_step _ _ _ _ _ _ _ HW5 Hm5 Q1 ltac:(vm_compute; reflexivity))))). }
     destruct (ws_step _ _ _ _ _ _ _ HW5 Hm5 Q1 ltac:(vm_compute; reflexivity)) as (HW9 & Hm9 & _).
+    pose proof (KF_rg _ _ HW5 HW9 (ws_rg _ _ _ _ _ _ _ Hm5 Q1 ltac:(vm_compute; reflexivity)) HF5) as HF9.
     (* check_kick_or_punch_wall(m) *)
     apply seq_inv in Hx as [(t11 & le11 & m11 & t12 & Q2 & Hx) | (Q2 & Hn)].
     2: { exfalso. apply call_inv in Q2 as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & E). exact (Hn E). }
@@ -563,10 +661,14 @@ Section MS.
     pose proof (IF.fun_int lp H12 _ _ IF.dm_ckpw _ _ Hsf Hff) as Efd. rewrite Efd in Hcall, Hff. clear Efd.
     destruct (ObjLoop.exl1 _ _ _ _ _ _ _ Eal) as (ty1 & w1 & u1 & E & -> & E1 & C1).
     injection E as <-. apply ev_temp in E1. rewrite Hm9 in E1. injection E1 as <-. cbn in C1. injection C1 as <-.
-    assert (HW11 : W m11).
+    assert (HW11 : W m11 /\ WAL lp bm pb m9 m11).
     { destruct HW9 as (Hok & FW & HIn & HF & c & Hc & HM & K0). pose proof (Hckp (ex_intro _ bf (conj Hsf Hff)) _ _ _ _ Hcall Hok) as Hok'.
-      exact (w_out _ m11 c Hok' (ckpw_ok lp H12 bm pb MWF Hbm Hpb _ _ _ _ c Hok FW HIn HF Hok' Hc (w_bud c HM) Hcall) HM K0). }
-    exact (proj1 (ws_step _ _ _ _ _ _ _ HW11 Hm9 Hx ltac:(vm_compute; reflexivity))).
+      destruct (ckpw_both lp H12 bm pb MWF Hbm Hpb _ _ _ _ c Hok FW HIn HF Hok' Hc (w_bud c HM) Hcall) as (OO & WL).
+      exact (conj (w_out _ m11 c Hok' OO HM K0) WL). }
+    destruct HW11 as (HW11 & WL11).
+    pose proof (KF_ck _ _ _ _ HW9 HF9 Hcall HW11 WL11) as HF11.
+    pose proof (proj1 (ws_step _ _ _ _ _ _ _ HW11 Hm9 Hx ltac:(vm_compute; reflexivity))) as HWe.
+    split; [exact HWe | exact (KF_rg _ _ HW11 HWe (ws_rg _ _ _ _ _ _ _ Hm9 Hx ltac:(vm_compute; reflexivity)) HF11)].
   Qed.
 End MS.
 
@@ -623,7 +725,8 @@ Proof.
   apply seq_inv in Hx as [(t6 & le6 & m6 & t7 & Hx & _) | (Hx & _)]; exact (P _ _ _ _ Hx).
 Qed.
 
-Theorem mpi_row : forall lp (H12 : linked12 lp) bm (MWF : mem -> Prop),
+(* THE ROW but for who owns a time stop: MFt, not MF.  MpiGate.mpi_row closes that *)
+Theorem mpi_rowT : forall lp (H12 : linked12 lp) bm (MWF : mem -> Prop),
   Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm ->
   (forall m v, mem_ok_lp bm MWF m -> gms_val lp v m -> marg_ok bm [v]) ->
   (forall mm mm' ch (delta : Z) vv,
@@ -631,8 +734,11 @@ Theorem mpi_row : forall lp (H12 : linked12 lp) bm (MWF : mem -> Prop),
       Mem.store ch mm bm delta vv = Some mm' -> MWF mm') ->
   int_leaves lp bm MWF -> AudioInv.ls_frame_ai lp -> FpuFloor.sqrtf_spec ->
   forall fd v, resolves lp mario._mario_process_interactions fd ->
-    seg_okR lp bm MWF fd [v] (row_pre lp bm mario._mario_process_interactions v)
-      (post_of bm mario._mario_process_interactions).
+  forall m t m' vr c, mem_ok_lp bm MWF m -> fworld lp bm m -> row_pre lp bm mario._mario_process_interactions v m ->
+    mem_ok_lp bm MWF m' -> read_cells bm m c -> budget_ok c -> eval_funcall function_entry2 (lp_ge lp) m fd [v] t m' vr ->
+    MarioFoot.MFtw (lp_ge lp) bm m m' /\ fworld lp bm m'
+    /\ (exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c')
+    /\ post_of bm mario._mario_process_interactions m' vr.
 Proof.
   intros lp H12 bm MWF Hbm Hgms Hwin (Lg & Lt & Lh & Lk) Hlsf Hsq fd v (b & Hs & Hf)
     m t m' vr c Hok FW ((Hgv & Hx) & Hsp) Hok' Hc Hb Hev.
@@ -644,9 +750,10 @@ Proof.
   assert (HIn : mpi_in bm m) by (unfold spre, is_mpi in Hsp; rewrite Pos.eqb_refl in Hsp; exact Hsp).
   assert (HF : FR bm m) by (unfold xpre, is_fk in Hx; rewrite Pos.eqb_refl, !orb_true_r in Hx; exact Hx).
   assert (HW : W lp bm MWF c m m)
-    by (split; [exact Hok | split; [exact FW | split; [exact HIn | split; [exact HF | exists c; split; [exact Hc | exact (conj (rt_refl _ _ _) (MarioFoot.MF_refl _ _ _))]]]]]).
-  destruct (mpi_W lp H12 bm pb MWF Hbm Hpb Hwin Lg Lt (fun hid f A B m0 ty mo o => Lh hid f A B m0 ty pb mo o) Lk
-              Hlsf Hsq c Hb m m t m' vr HW Hev) as (_ & A & _ & C & c' & D1 & D2 & D3).
+    by (split; [exact Hok | split; [exact FW | split; [exact HIn | split; [exact HF | exists c; split; [exact Hc | exact (conj (rt_refl _ _ _) (MarioFoot.MFt_refl _ _ _))]]]]]).
+  destruct (mpi_K lp H12 bm pb MWF Hbm Hpb Hwin Lg Lt (fun hid f A B m0 ty mo o => Lh hid f A B m0 ty pb mo o) Lk
+              Hlsf Hsq c Hb m (fun _ _ => True) (fun _ => True) (fun _ _ _ _ _ _ _ => I) (fun _ _ _ _ _ _ => I) (fun _ _ _ => I) (fun _ _ _ => I)
+              ltac:(intros; split; [exact I | intros _; exact I]) (fun _ _ _ _ _ _ _ _ _ => I) m t m' vr HW I Hev) as ((_ & A & _ & C & c' & D1 & D2 & D3) & _).
   split; [exact D3 | split; [exact A | split; [exists c'; exact (conj D1 D2) |]]].
   unfold post_of, is_fk. rewrite Pos.eqb_refl, !orb_true_r. exact C.
 Qed.

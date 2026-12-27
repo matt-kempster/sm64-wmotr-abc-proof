@@ -6,6 +6,7 @@
 (*   clean         no wall of the point's cell pushes it                     *)
 (*   strip_clean, entry_clean    clean, from HoldMore.walls_off              *)
 (*   f32_stay      f32_find_wall_collision returns 0, pos is unchanged       *)
+(*   f32_stay3     the same, x, y and z in three blocks                      *)
 (*   res_stay      resolve_and_return_wall_collisions returns NULL, same     *)
 (*   grid          the point is inside the partition (strip and entry are)   *)
 (*   fwc           find_wall_collisions itself, from WallMiss.walls_miss     *)
@@ -87,7 +88,7 @@ Qed.
 (* the partition arrays are old blocks, and the wall lists are made of them *)
 Definition lists_ok (ge : genv) (m : mem) : Prop :=
   (forall id bp, In id part_ids -> Genv.find_symbol ge id = Some bp -> Mem.valid_block m bp)
-  /\ (forall c hd, wall_hd ge m c hd -> wf_list m (fun _ => False) hd).
+  /\ (forall c hd, 0 <= c <= Ptrofs.max_unsigned -> wall_hd ge m c hd -> wf_list m (fun _ => False) hd).
 Definition none : reg := fun _ _ => False.
 Lemma none_ld : forall m m' ch b z, fr none m m' -> Mem.valid_block m b -> Mem.load ch m' b z = Mem.load ch m b z.
 Proof. intros m m' ch b z H V. apply (fr_load none _ _ _ _ _ H V). intros i _ []. Qed.
@@ -101,11 +102,18 @@ Proof.
   intros m m' s x y z r H S b o E. destruct (S b o E) as (R & w & W & J). split; [ exact R | ]. exists w. split; [ | exact J ].
   pose proof (rd_wf_valid _ _ _ _ W) as V. unfold rd_wf in *. rewrite !CM.load_eq in *. rewrite !(none_ld _ _ _ _ _ H V). exact W.
 Qed.
-Lemma clean_new : forall ge m m' x y z r, fr none m m' -> lists_ok ge m -> clean ge m x y z r -> clean ge m' x y z r.
+Lemma cell_rg : forall x z c, grid x z -> cell_of x z = Some c -> 0 <= c <= Ptrofs.max_unsigned.
 Proof.
-  intros ge m m' x y z r H (V & WL) C c hd s Ec (id & bp & I & Hs & L) O.
+  intros x z c (X & Z & EX & EZ & RX & RZ) E. unfold cell_of in E. rewrite EX, EZ in E. injection E as <-. unfold wcell.
+  assert (A : 0 <= (Int.signed X + 8192) / 1024 < 16) by (split; [ apply Z.div_pos | apply Z.div_lt_upper_bound ]; lia).
+  assert (B : 0 <= (Int.signed Z + 8192) / 1024 < 16) by (split; [ apply Z.div_pos | apply Z.div_lt_upper_bound ]; lia).
+  change Ptrofs.max_unsigned with 4294967295. lia.
+Qed.
+Lemma clean_new : forall ge m m' x y z r, grid x z -> fr none m m' -> lists_ok ge m -> clean ge m x y z r -> clean ge m' x y z r.
+Proof.
+  intros ge m m' x y z r Gr H (V & WL) C c hd s Ec (id & bp & I & Hs & L) O.
   rewrite (none_ld _ _ _ _ _ H (V _ _ I Hs)) in L. assert (Wh : wall_hd ge m c hd) by (exists id, bp; auto).
-  apply (smiss_new _ _ _ _ _ _ _ H). apply (C c hd s Ec Wh). refine (on_list_back m _ hd (WL _ _ Wh) m' s _ O).
+  apply (smiss_new _ _ _ _ _ _ _ H). apply (C c hd s Ec Wh). refine (on_list_back m _ hd (WL _ _ (cell_rg _ _ _ Gr Ec) Wh) m' s _ O).
   eapply Mem.unchanged_on_implies; [ exact (proj2 H) | ]. intros b i (Vb & _) _. split; [ exact Vb | intros [] ].
 Qed.
 
@@ -155,8 +163,8 @@ Lemma fwc : forall m mm bd x y0 z oy r t m' vr, fr none m mm -> ~ Mem.valid_bloc
   eval_funcall function_entry2 ge mm (Internal SC.f_find_wall_collisions) [Vptr bd (Ptrofs.repr 0)] t m' vr ->
   vr = Vint (Int.repr 0) /\ fr (fun b i => b = bd /\ 22 <= i < 24 \/ numcalls b i) mm m'.
 Proof using All.
-  intros m mm bd x y0 z oy r t m' vr F0 NF LO (X & Z & EX & EZ & RX & RZ) CL L0 L4 L8 L12 L16 Hr EV. destruct Hnc as (bn & Sn).
-  pose proof (clean_new _ _ _ _ _ _ _ F0 LO CL) as CL'.
+  intros m mm bd x y0 z oy r t m' vr F0 NF LO Gr CL L0 L4 L8 L12 L16 Hr EV. destruct Hnc as (bn & Sn).
+  pose proof (clean_new _ _ _ _ _ _ _ Gr F0 LO CL) as CL'. pose proof (fun c => cell_rg x z c Gr) as Rg. destruct Gr as (X & Z & EX & EZ & RX & RZ).
   edestruct (WallMiss.walls_miss ge HC Hcenv) with (bnc := bn) (bd := bd) (od := Ptrofs.repr 0) (m := mm) (x := x) (y0 := y0) (z := z) (oy := oy) (r := r)
     (vx := Int.signed X) (vz := Int.signed Z) (t := t) (m' := m') (vr := vr) as (-> & m1 & v & S1 & S2);
     try (change (u (Ptrofs.repr 0)) with 0; cbn [Z.add]); try eassumption.
@@ -169,9 +177,9 @@ Proof using All.
     assert (Wm : wall_hd ge mm (wcell ((Int.signed Z + 8192) / 1024) ((Int.signed X + 8192) / 1024)) hd) by (exists id, bp; auto).
     assert (W0 : wall_hd ge m (wcell ((Int.signed Z + 8192) / 1024) ((Int.signed X + 8192) / 1024)) hd).
     { exists id, bp. split; [ exact I | split; [ exact Sp | ] ]. rewrite <- (none_ld _ _ _ _ _ F0 Vp). exact L. }
-    split; [ exact (wf_new _ _ _ _ F0 NF (WL _ _ W0)) | split ].
+    pose proof (Rg _ Ec) as Rc. split; [ exact (wf_new _ _ _ _ F0 NF (WL _ _ Rc W0)) | split ].
     + intros b o O ->. assert (O0 : on_list m hd (Vptr bd o)).
-      { refine (on_list_back m _ hd (WL _ _ W0) mm _ _ O). eapply Mem.unchanged_on_implies; [ exact (proj2 F0) | ]. intros b i (Vb & _) _. split; [ exact Vb | intros [] ]. }
+      { refine (on_list_back m _ hd (WL _ _ Rc W0) mm _ _ O). eapply Mem.unchanged_on_implies; [ exact (proj2 F0) | ]. intros b i (Vb & _) _. split; [ exact Vb | intros [] ]. }
       exact (NF (proj2 (smiss_wmiss _ _ _ _ _ _ _ (CL _ _ _ Ec W0 O0)))).
     + intros s O b o ->. exact (proj1 (smiss_wmiss _ _ _ _ _ _ _ (CL' _ _ _ Ec Wm O))).
   - split; [ reflexivity | ]. eapply fr_trans.
@@ -255,7 +263,7 @@ Lemma the_call : forall mA mm bF t m1 vr, Mem.alloc m 0 (sizeof ge wcd) = (mA, b
   eval_funcall function_entry2 ge mm (Internal SC.f_find_wall_collisions) [Vptr bF (Ptrofs.repr 0)] t m1 vr ->
   vr = Vint (Int.repr 0) /\ fr (fun b' i => numcalls b' i \/ ~ Mem.valid_block m b') m m1
   /\ Mem.load Mfloat32 m1 bF 0 = Some (Vsingle x) /\ Mem.load Mfloat32 m1 bF 4 = Some (Vsingle y) /\ Mem.load Mfloat32 m1 bF 8 = Some (Vsingle z).
-Proof using All.
+Proof using HC Hcenv Rfl Hnc Hr LO Gn Gr CL.
   intros mA mm bF t m1 vr Al Fm L0 L4 L8 L12 L16 EV.
   assert (NF : ~ Mem.valid_block m bF) by (eapply Mem.fresh_block_alloc; exact Al).
   assert (F0 : fr none m mm).
@@ -311,6 +319,61 @@ Proof using All.
   eapply the_end; [ exact Al | exact F1 | | exact Hf | eassumption .. ].
   repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end. frs; (split; [ reflexivity | lia ]).
 Qed.
+
+(* x, y and z in three blocks (push_mario_out_of_object: two locals and
+   pos[1]) *)
+Section P3.
+Variables (bX bY bZ : block) (oX oY oZ : Z).
+Hypothesis RX : 0 <= oX <= 1000000.
+Hypothesis RY : 0 <= oY <= 1000000.
+Hypothesis RZ : 0 <= oZ <= 1000000.
+Hypothesis LX : Mem.load Mfloat32 m bX oX = Some (Vsingle x).
+Hypothesis LY : Mem.load Mfloat32 m bY oY = Some (Vsingle y).
+Hypothesis LZ : Mem.load Mfloat32 m bZ oZ = Some (Vsingle z).
+Hypothesis DXY : bX <> bY.
+Hypothesis DXZ : bX <> bZ.
+Hypothesis DYZ : bY <> bZ.
+Hypothesis GN : forall bn, Genv.find_symbol ge SC._gNumCalls = Some bn -> bn <> bX /\ bn <> bY /\ bn <> bZ.
+Definition three : reg := fun b' i => b' = bX /\ oX <= i < oX + 4 \/ b' = bY /\ oY <= i < oY + 4 \/ b' = bZ /\ oZ <= i < oZ + 4.
+Theorem f32_stay3 : forall t m' vr,
+  eval_funcall function_entry2 ge m (Internal SC.f_f32_find_wall_collision)
+    [Vptr bX (Ptrofs.repr oX); Vptr bY (Ptrofs.repr oY); Vptr bZ (Ptrofs.repr oZ); Vsingle oy; Vsingle r] t m' vr ->
+  vr = Vint (Int.repr 0) /\ fr (fun b' i => three b' i \/ numcalls b' i) m m'
+  /\ Mem.load Mfloat32 m' bX oX = Some (Vsingle x) /\ Mem.load Mfloat32 m' bY oY = Some (Vsingle y) /\ Mem.load Mfloat32 m' bZ oZ = Some (Vsingle z).
+Proof using HC Hcenv Rfl Hnc Rfw Hr LO Gn Gr CL RX RY RZ LX LY LZ DXY DXZ DYZ GN.
+  intros t m' vr H. fstartv SC.f_f32_find_wall_collision.
+  match goal with A1 : Mem.alloc m 0 _ = (?M, ?bb) |- _ => rename bb into bF; rename A1 into Al; rename M into mA end.
+  assert (NF : ~ Mem.valid_block m bF) by (eapply Mem.fresh_block_alloc; exact Al).
+  assert (VV : forall b0 o0 w, Mem.load Mfloat32 m b0 o0 = Some w -> bF <> b0).
+  { intros b0 o0 w L ->. apply NF. apply Mem.load_valid_access in L. destruct L as (P & _). eapply Mem.perm_valid_block. apply (P o0). cbn [size_chunk]. lia. }
+  pose proof (VV _ _ _ LX) as N1. pose proof (VV _ _ _ LY) as N2. pose proof (VV _ _ _ LZ) as N3. clear VV.
+  assert (bX <> bF /\ bY <> bF /\ bZ <> bF /\ bY <> bX /\ bZ <> bX /\ bZ <> bY) as (N4 & N5 & N6 & N7 & N8 & N9) by (repeat split; congruence).
+  pose proof (Mem.load_alloc_other _ _ _ _ _ Al _ _ _ _ LX) as Ax. pose proof (Mem.load_alloc_other _ _ _ _ _ Al _ _ _ _ LY) as Ay.
+  pose proof (Mem.load_alloc_other _ _ _ _ _ Al _ _ _ _ LZ) as Az.
+  match goal with |- wp _ ?E _ _ _ _ => set (e := E) end.
+  assert (He : e ! SC._collision = Some (bF, wcd)) by apply PTree.gss. assert (Hg : e ! SC._find_wall_collisions = None) by reflexivity.
+  stp. stp. stp. casg He 12. stp. casg He 16.
+  stp. stp. stp. ldk. evs. casg He 0. stp. stp. stp. ldk. evs. casg He 4. stp. stp. stp. ldk. evs. casg He 8.
+  stp. casg He 22.
+  stp. stp. stp. try rewrite He. evs. callee Rfw' m1 EV. evs. stp.
+  eapply the_call in EV as (-> & F1 & B0 & B4 & B8); [ | exact Al | | eassumption .. ].
+  2: { repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end. frs; assumption. }
+  repeat match goal with K : Mem.load _ ?mm _ _ = _ |- _ => lazymatch mm with m1 => fail | m => fail | _ => clear K end end.
+  repeat match goal with K : Mem.store _ _ _ _ _ = _ |- _ => clear K end.
+  stp. stp. cset He 0. stp. pst. stp. stp. cset He 4. stp. pst. stp. stp. cset He 8. stp. pst.
+  stp. unfold Post. evs. intros mf Hf. split; [ reflexivity | ].
+  apply fr_frees in Hf. cbn [map fst] in Hf.
+  match type of Hf with fr _ ?M4 _ => assert (F2 : fr three m1 M4) end.
+  { repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end. unfold three. frs.
+    all: first [ left; split; [ reflexivity | cbn [size_chunk] in *; lia ] | right; left; split; [ reflexivity | cbn [size_chunk] in *; lia ]
+               | right; right; split; [ reflexivity | cbn [size_chunk] in *; lia ] ]. }
+  split; [ | split; [ | split ]; (eapply fr_keep; [ exact Hf | eassumption | intros i _ [E | []]; first [ exact (N1 E) | exact (N2 E) | exact (N3 E) ] ]) ].
+  apply fr_new. eapply fr_trans; [ eapply fr_impl; [ | exact F1 ] | eapply fr_trans; [ eapply fr_impl; [ | exact F2 ] | eapply fr_impl; [ | exact Hf ] ] ].
+  - intros b' i _ [N | N]; [ left; right; exact N | right; exact N ].
+  - intros b' i _ N. left. left. exact N.
+  - intros b' i _ [<- | []]. right. exact NF.
+Qed.
+End P3.
 
 Theorem res_stay : forall t m' vr,
   eval_funcall function_entry2 ge m (Internal mario.f_resolve_and_return_wall_collisions)

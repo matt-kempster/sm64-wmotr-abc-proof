@@ -125,7 +125,7 @@ Lemma st_lists : forall m u act st ob rc b, St m u act st ob rc b -> lists_ok G 
 Proof.
   intros m u act st ob rc b T. destruct sfs as (P & NS & _ & K0). pose proof (K0 m (s_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ T)) as K. split.
   - intros id bp _ S. eapply st_vb; eassumption.
-  - intros c hd (id & bp & I & S & L). exact (proj1 (K id bp c hd I S L) _ (fun f => f)).
+  - intros c hd _ (id & bp & I & S & L). exact (proj1 (K id bp c hd I S L) _ (fun f => f)).
 Qed.
 
 (* ---- 3. find_floor at his place ---- *)

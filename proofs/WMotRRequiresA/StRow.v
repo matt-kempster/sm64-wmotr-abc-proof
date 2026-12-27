@@ -237,17 +237,18 @@ Lemma dep_case_row : forall q, linkorder q lp -> forall js mg acn f fK, jhelp_ok
   (prog_defmap q) ! f = Some (Gfun (Internal fK)) ->
   mv_walkX (Some js) dpcx false mg acn fK = true ->
   (forall st, mode_of_action (Int.repr acn) st = M_Ground) -> Int.repr acn <> ACT_LEDGE_GRAB ->
-  Int.eq (Int.repr acn) (Int.repr SB_ACT) = false ->
+  Int.eq (Int.repr acn) (Int.repr SB_ACT) || negb (MarioFoot.nostop acn) = false ->
   grp_case_row lp bm MWF true acn f.
 Proof.
-  intros q HLO js mg acn f fK Hjs Hd Hw Hg Hnl Hsb fd v Hr.
+  intros q HLO js mg acn f fK Hjs Hd Hw Hg Hnl Hsb0 fd v Hr.
+  apply orb_false_iff in Hsb0 as (Hsb & NS). apply negb_false_iff in NS.
   pose proof (resolve_pin_fd lp _ _ _ _ HLO Hd Hr) as ->.
   intros m t m' vr c Hok Hfw (-> & Hact & Hfr & _ & Hq) Hok' Hc Hb Hev.
   destruct Hok as (Vm & _).
   assert (Hj : forall js0, Some js = Some js0 -> jhelp_ok js0) by (intros js0 E; injection E as <-; exact Hjs).
   exact (kb_reshape _ _ _ _ _ (kb_rowTP lp H12 bm Hbm _ _ _ (incl_refl _) dpcx false dep0 dp_start False
            (mv_kfinal lp H12 Hdma Hsq Hsqf (Some js) mg acn fK dpcx false dp_nlt Hj Hw Hg Hnl)
-           (or_introl Hsb) m t m' vr c Vm Hfw Hc Hb Hact Hfr (Hq eq_refl) Hev)).
+           (or_introl Hsb) m t m' vr c Vm Hfw Hc Hb Hact Hfr (Hq eq_refl) Hev NS)).
 Qed.
 
 (* a case StCut walked *)

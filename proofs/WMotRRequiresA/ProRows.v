@@ -56,7 +56,7 @@ Module SI := sound_init.
 Ltac mf_sides Hw :=
   lazymatch goal with
   | |- lvl_w _ _ => exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hw)))))))
-  | |- MarioFoot.mf_free _ = true => vm_compute; reflexivity
+  | |- MarioFoot.mf_freet _ = true => vm_compute; reflexivity
   | |- existsb _ _ = false \/ _ => left; vm_compute; reflexivity
   | |- Genv.find_symbol _ _ = Some _ => first [eassumption | exact (fworld_bm _ _ _ Hw)]
   | |- _ => eassumption
@@ -1044,7 +1044,7 @@ Section PR.
       intros Hf HL Hbm1. pose proof Hf as (_ & (d & F) & _). pose proof (ff_Lo _ _ _ _ F) as Lo1.
       assert (BM : forall ch z, hz z (size_chunk ch) -> Mem.load ch m' bm z = Mem.load ch m bm z)
         by (intros ch z H; exact (LD ch bm z NBR NBRC (or_intror H) (or_introl NBO))).
-      apply (MarioFoot.mf_hole ge bm Hbm1 m m' _ _ XIDS Hf HL NB Lo1).
+      apply (MarioFoot.mf_hole_t ge bm Hbm1 m m' _ _ XIDS Hf HL NB Lo1).
       - vm_compute. reflexivity.
       - left. vm_compute. reflexivity.
       - intros ch b z _ N Nb O.
@@ -1053,8 +1053,7 @@ Section PR.
         apply (LD ch b z N1 N2 (or_introl Nb)). destruct OBJ as [-> | (oo' & Hl & ->)]; [left; exact N1 |].
         change FFW_OBJ with MARIOOBJ_OFF in Lo1. rewrite Hl in Lo1. injection Lo1 as E1 E2. rewrite <- E1, <- E2 in O.
         destruct O as [O | O]; [left; exact O | right]. unfold MarioFoot.ocell in O. lia.
-      - apply BM. unfold MARIOOBJ_OFF. hside.
-      - apply MarioFoot.us_keep. intros o Ho. apply BM. unfold MARIOOBJ_OFF, USED_OFF in Ho.
+      - intros o Ho. apply BM. unfold MARIOOBJ_OFF, USED_OFF in Ho.
         destruct Ho as [-> | [-> | ->]]; hside.
     Qed.
   End HOLE.

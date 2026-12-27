@@ -286,8 +286,8 @@ Section GK.
     intros k H. destruct (Z.eq_dec k k0) as [-> | Nk].
     - destruct H as (T & P & D & Tr & Tb).
       split; [ | split; [ | exact (conj (can_pin_d k0 D) (conj (can_traj_d k0 Tr) (tab_d k0 Tb))) ] ].
-      + intros t L. rewrite Kd in L by sd. destruct (T t L) as (T1 & T2 & _). rewrite !runs_d.
-        split; [ exact T1 | split; [ exact T2 | ] ]. intros E. rewrite (R0 OW.CANS ltac:(k6)) in E. discriminate E.
+      + intros t L. rewrite Kd in L by sd. destruct (T t L) as (T1 & T2 & _ & T4). rewrite !runs_d.
+        split; [ exact T1 | split; [ exact T2 | split; [ | exact T4 ] ] ]. intros E. rewrite (R0 OW.CANS ltac:(k6)) in E. discriminate E.
       + rewrite runs_d. intros E. rewrite (R0 OW.POLES ltac:(k6)) in E. discriminate E.
     - apply (OW.pin_at_eq ge pool m m' k (fun id _ => runs_d k id));
         [ | exact (can_pin_d k) | exact (can_traj_d k) | exact (tab_d k) | exact H ].

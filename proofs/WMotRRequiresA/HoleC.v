@@ -24,7 +24,7 @@ Import ListNotations.
 Local Open Scope Z_scope.
 
 (* every global a world fact reads *)
-Definition rd_ids : list ident := HoleX.safe_ids ++ aud_ls_ids ++ MarioFoot.mf_ids.
+Definition rd_ids : list ident := HoleX.safe_ids ++ aud_ls_ids ++ MarioFoot.mf_ids ++ [MarioFoot.TSS].
 Definition xg_strict (XG : list ident) : bool := forallb (fun id => negb (existsb (Pos.eqb id) rd_ids)) XG.
 
 Lemma in_rd : forall id, In id rd_ids -> existsb (Pos.eqb id) rd_ids = true.
@@ -325,7 +325,7 @@ Section HC.
     /\ (forall ch z, Mem.load ch m' bm z = Mem.load ch m bm z)
     /\ (forall c, read_cells bm m c -> read_cells bm m' c)
     /\ (fresh bm m -> fresh bm m')
-    /\ MarioFoot.MF ge bm m m'.
+    /\ MarioFoot.MFt ge bm m m'.
   Proof.
     intros (Ha & Hw & Hmo & Hd & Hf & Hu & Haw & Hl). pose proof (lvl_w_cam ge m Hl) as CW. pose proof (LM CW) as KM.
     split; [| split; [exact (hc_pool CW Hf) | split; [exact KM | split; [| split]]]].
@@ -353,5 +353,6 @@ Section HC.
         destruct CMB as (ga' & bad' & o1' & Sg' & Lg' & Lc').
         rewrite Sg in Sg'. injection Sg' as <-. rewrite Lg in Lg'. injection Lg' as <- <-. rewrite Lc in Lc'. injection Lc' as _ <-.
         right. right. lia.
+      + intros b S. exact (LG CW _ b S ltac:(vm_compute; reflexivity) _ _).
   Qed.
 End HC.

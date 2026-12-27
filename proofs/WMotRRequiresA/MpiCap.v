@@ -16,6 +16,7 @@ From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Globa
   Clight ClightBigstep Clightdefs Errors Linking.
 From SM64.Generated Require mario level_update object_list_processor interaction audio_external sound_init memory camera.
 From SM64.Proofs Require Import SymbolicLinking RealFrameValue RealFrameLinked LinkedTwelve.
+From SM64.Proofs Require NoAImpliesNoFlyLinked.
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRWorld NoAActions FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld CollSlots RenderAnim MpiRows MpiVal MpiBreak.
 From SM64.Proofs.WMotRRequiresA Require InteractFoot InteractPole CollWalk ObjLoop HoleX.
@@ -302,8 +303,8 @@ Section MC.
   Qed.
 
   (* a call that changes only cap_ids' globals and keeps AudioInv *)
-  Lemma aud_step : forall m00 m m' c, OUT lp bm m00 m c -> CLK lp bm m m' ->
-    BodyFrame.Q2 (CapAudio.ak lp CapAudio.cap_ids) m m' -> AudioInv.AudioInv ge m' -> OUT lp bm m00 m' c.
+  Lemma aud_step : forall m00 m m' c, OUT lp bm False m00 m c -> CLK lp bm m m' ->
+    BodyFrame.Q2 (CapAudio.ak lp CapAudio.cap_ids) m m' -> AudioInv.AudioInv ge m' -> OUT lp bm False m00 m' c.
   Proof.
     intros m00 m m' c (K0 & FW & (CS & SK) & HF & c' & Hc & HM) HK HQ AI1.
     destruct (at_ lp bm pb Hpb m FW CS) as (km & (Hkm & Hmo & Hcl)).
@@ -348,11 +349,11 @@ Section MC.
       eapply HoleX.hx_cut_nw with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := pb)
         (oo0 := Ptrofs.repr (km * 608)) (ow := 56) (wl := 0); eassumption. }
     split.
-    { apply (MarioFoot.MF_trans _ _ _ _ _ K0).
-      eapply HoleX.hx_MF with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := pb)
+    { apply (MarioFoot.MFt_trans _ _ _ _ _ K0).
+      refine (MarioFoot.mft_mono False False False True _ _ _ _ (fun X => X) (fun _ => Logic.I) (proj1 (_ : MarioFoot.MFt ge bm m m' /\ MarioFoot.MF ge bm m m'))). eapply HoleX.hx_MFt with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := pb)
         (oo0 := Ptrofs.repr (km * 608)) (ow := 56) (wl := 0);
         lazymatch goal with
-        | |- MarioFoot.mf_free _ = true => vm_compute; reflexivity
+        | |- MarioFoot.mf_freet _ = true => vm_compute; reflexivity
         | |- _ \/ _ => left; vm_compute; reflexivity
         | _ => eassumption
         end. }
@@ -375,17 +376,39 @@ Section MC.
     exists pb, (Ptrofs.repr (km * 608)). split; [change Mptr with Mint32; rewrite LB; exact Hmo | rewrite LP; exact C8].
   Qed.
 
+  Lemma aud_oth : forall k m0 m m', BodyFrame.Q2 (CapAudio.ak lp CapAudio.cap_ids) m m' -> OTH bm pb k m0 m -> OTH bm pb k m0 m'.
+  Proof.
+    intros k m0 m m' HQ (O & A & B).
+    assert (NG : forall id b, Genv.find_symbol ge id = Some b -> CensusV2.mem_id id CapAudio.cap_ids = false ->
+              forall ch z, Mem.load ch m' b z = Mem.load ch m b z).
+    { intros id b Hs N ch z. apply (BodyFrame.Q2_load _ _ _ HQ). intros i _. unfold CapAudio.ak. intros (g & Hin & Hg).
+      assert (g = id) by (eapply Genv.genv_vars_inj; [exact Hg | exact Hs]). subst g.
+      assert (T : CensusV2.mem_id id CapAudio.cap_ids = true)
+        by (apply existsb_exists; exists id; split; [exact Hin | apply Pos.eqb_refl]).
+      rewrite T in N. discriminate N. }
+    split; [| split; [intros d D | intros km j A1 R1 N1 N2]].
+    - intros km ch d A1 R1 R2. rewrite (NG _ _ Hpb ltac:(vm_compute; reflexivity)). exact (O km ch d A1 R1 R2).
+    - rewrite (NG _ _ Hbm ltac:(vm_compute; reflexivity)). exact (A d D).
+    - rewrite (NG _ _ Hpb ltac:(vm_compute; reflexivity)). exact (B km j A1 R1 N1 N2).
+  Qed.
+
   (* ==================================================================== *)
   (* THE ROW                                                               *)
   (* ==================================================================== *)
-  Theorem cap_row : hrow lp bm pb MWF INT._interact_cap INT.f_interact_cap.
+  Theorem cap_both : forall km k ty m t m' vr c,
+      NoAImpliesNoFlyLinked.mem_ok_lp bm MWF m -> fworld lp bm m -> mpi_in bm m -> FR bm m -> AT bm pb km m ->
+      IF.coll_at pb km m k -> Mem.load Mint32 m pb (k * 608 + 304) = Some (Vint ty) ->
+      In (Int.unsigned ty, INT._interact_cap) IF.live_h -> NoAImpliesNoFlyLinked.mem_ok_lp bm MWF m' ->
+      read_cells bm m c -> budget_ok c ->
+      eval_funcall function_entry2 ge m (Internal INT.f_interact_cap) [Vptr bm Ptrofs.zero; Vint ty; Vptr pb (Ptrofs.repr (k * 608))] t m' vr ->
+      OUT lp bm False m m' c /\ OTH bm pb k m m'.
   Proof.
     intros km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hh _ Hc Hb Hev.
     pose proof HA as (Hkm & Hmo & Hcl). pose proof HIn as (CS & SK).
     pose proof (w_gn lp bm m FW) as Hgn. pose proof (w_held lp bm m FW) as Hhe. pose proof (w_ridden lp bm m FW) as Hri.
     pose proof (w_act lp bm m FW) as Hac.
     pose proof (IP.coll_ne pb km m Hcl k Hk) as Nk.
-    pose proof (proj1 Hk) as Hkr.
+    pose proof (proj1 Hk) as Hkr. pose proof (bx1 k (proj1 Hkr)) as B1.
     pose proof Hc as (C1 & C2 & C3 & C4 & C5 & _).
     assert (V0 : VS bm (c_action c) (c_state c) (c_timer c) (c_posy c) (c_vely c) m) by (repeat split; assumption).
     set (PX := fun o : Z => km * 608 <= o < km * 608 + 608).
@@ -412,13 +435,13 @@ Section MC.
     { intros g Hg. apply (vg_of_kg lp bm pb Hbm Hpb PX km g Hkm HP). intros m0 G0.
       exact (KGS 1 m0 G0 [] (incl_nil_l _) g Hg). }
     (* the footprint side of a step *)
-    set (HQ := fun (le : temp_env) (m1 : mem) => IF.PT bm pb km m c_cap k le /\ IF.Inv lp bm pb km m AUD 0 m1 /\ CK m le m1).
+    set (HQ := fun (le : temp_env) (m1 : mem) => IF.PT bm pb km m (- 1 - k) c_cap k le /\ IF.Inv lp bm pb km m AUD (- 1 - k) m1 /\ CK m le m1).
     assert (ST1 : forall le m1 s t1 le1 m2 out, HQ le m1 -> IF.hw_chk c_cap s = true -> xs le m1 s t1 le1 m2 out -> HQ le1 m2).
     { intros le m1 s t1 le1 m2 out (P & I1 & K) Hs Hx.
-      destruct (IF.hw_walk lp H12 bm pb km m AUD 0 Hbm Hpb Hkm Hgn Hmo Hcl (incl_refl _) eq_refl Hhe Hri Hac
+      destruct (IF.hw_walk lp H12 bm pb km m AUD (- 1 - k) Hbm Hpb Hkm Hgn Hmo Hcl (incl_refl _) B1 Hhe Hri Hac
                   c_cap k (Mem.load Mint32 m1 bm 164)
-                  ltac:(intros g []) ltac:(intros g [<- | []]; apply (IF.sma_ks lp H12); first [exact Hbm | exact Hpb | exact Hkm | exact Hgn | exact Hmo | exact Hcl | exact (incl_refl _) | reflexivity | exact Hhe | exact Hri | exact Hac])
-                  ltac:(intros g []) (KGS 0 m Hgn AUD (incl_refl _))
+                  ltac:(intros g []) ltac:(intros g [<- | []]; apply (IF.sma_ks lp H12); first [exact Hbm | exact Hpb | exact Hkm | exact Hgn | exact Hmo | exact Hcl | exact (incl_refl _) | exact B1 | exact Hhe | exact Hri | exact Hac])
+                  ltac:(intros g []) (KGS (- 1 - k) m Hgn AUD (incl_refl _))
                   _ _ _ _ _ _ _ _ Hx eq_refl Hs P (conj I1 eq_refl)) as ((I2 & _) & P2).
       split; [exact P2 | split; [exact I2 | exact (ck_step _ _ _ _ _ _ _ _ K Hx)]]. }
     (* the value side of a step *)
@@ -443,8 +466,9 @@ Section MC.
       split; [exact T | exact (vs_kv bm pb _ _ _ _ _ _ _ (KNP _ _ K) B)]. }
     assert (J12 : forall le m1, J1 le m1 -> J2 le m1) by (intros le m1 (A & B); split; [exact A | left; exact B]).
     (* the finish *)
-    assert (FIN : forall le m1, J2 le m1 -> OUT lp bm m m1 c).
-    { intros le m1 ((P & I1 & K) & [B | (T & (W1 & W2 & W3 & W4 & W5))]); pose proof (ck_clk _ _ _ K) as HK.
+    assert (FIN : forall le m1, J2 le m1 -> OUT lp bm False m m1 c /\ OTH bm pb k m m1).
+    { intros le m1 ((P & I0 & K) & X). split; [| exact (oth_inv lp bm pb Hbm Hpb km k m m1 (proj1 Hkr) FW HA I0)].
+      pose proof (IF.inv_wide lp bm pb km m AUD (- 1 - k) m1 (proj1 (Z.leb_le _ _) B1) I0) as I1. destruct X as [B | (T & (W1 & W2 & W3 & W4 & W5))]; pose proof (ck_clk _ _ _ K) as HK.
       - exact (fin_kv lp bm pb Hbm Hpb PX km m m1 c HA FW HIn HF Hc I1 HK (fun o H => H) B).
       - refine (fin_other lp bm pb Hbm Hpb km m m1 c (Int.repr 4925) Int.zero Int.zero (c_vely c)
                   HA FW HIn HF Hc I1 HK W1 W2 W3 W4 W5 _ _ _).
@@ -464,11 +488,11 @@ Section MC.
     intros le0 K0 Hx Lm Lo.
     assert (J0 : J1 le0 m).
     { split; [| apply kv_refl]. split; [| split; [apply IF.Inv_refl | exact K0]].
-      apply IF.pt_gen; [exact Hkm | exact Lm | intros v Hv; right; split; [exact Hk |]; rewrite Lo in Hv; injection Hv as <-; reflexivity | intros y w []]. }
+      apply IF.pt_gen; [exact Hkm | exact Lm | intros v Hv; right; split; [exact (own1 pb km m k (proj1 Hkr) Hk) |]; rewrite Lo in Hv; injection Hv as <-; reflexivity | intros y w []]. }
     pose proof (fun le1 m1 H => FIN le1 m1 (J12 le1 m1 H)) as FIN1.
     cbv [INT.f_interact_cap fn_body] in Hx.
     assert (OK : forall le1 m1 t1 le2 m2 out2, J1 le1 m1 -> le1 ! INT._o = Some (Vptr pb (Ptrofs.repr (k * 608))) ->
-              xs le1 m1 cp_in t1 le2 m2 out2 -> OUT lp bm m m2 c).
+              xs le1 m1 cp_in t1 le2 m2 out2 -> OUT lp bm False m m2 c /\ OTH bm pb k m m2).
     { clear Hx J0 K0 Lm Lo le0 le' out Hev t vr m'.
       intros le1 m1 t1 le2 m2 out2 JJ Lo Hx. cbv [cp_in INT.f_interact_cap fn_body] in Hx.
       (* m->interactObj = o *)
@@ -533,7 +557,7 @@ Section MC.
       assert (MU : forall t9 le9 m9 out9, xs leB mB
                 (Sifthenelse (Ebinop One (Etempvar INT._capMusic tushort) (Econst_int (Int.repr 0) tint) tint)
                    (Scall None (Evar INT._play_cap_music (Tfunction (tushort :: nil) tvoid cc_default))
-                      (Etempvar INT._capMusic tushort :: nil)) Sskip) t9 le9 m9 out9 -> OUT lp bm m m9 c).
+                      (Etempvar INT._capMusic tushort :: nil)) Sskip) t9 le9 m9 out9 -> OUT lp bm False m m9 c /\ OTH bm pb k m m9).
       { intros t9 le9 m9 out9 H. apply if_inv in H as (vv & b & _ & _ & H). destruct b.
         2: { apply skip_inv in H as (-> & _). exact O7. }
         apply call_inv in H as (tya & tyr & cco & vf & vargs & fd & vres & Hcf & Evf & Eal & Hff & _ & Hcall & _ & _).
@@ -547,11 +571,11 @@ Section MC.
         assert (HK : CLK lp bm mB m9)
           by (refine (clk_call lp bm pb Hpb _ _ _ _ _ _ Hcall _); intros v [<- | []]; exact I).
         assert (AI0 : AudioInv.AudioInv ge mB)
-          by (apply AudioInv.aud_w_eq; exact (lvl_w_aud ge mB (w_lvl lp bm mB (proj1 (proj2 O7))))).
+          by (apply AudioInv.aud_w_eq; exact (lvl_w_aud ge mB (w_lvl lp bm mB (proj1 (proj2 (proj1 O7)))))).
         assert (Hfp : Genv.find_funct_ptr ge bf = Some fd)
           by (rewrite <- Genv.find_funct_find_funct_ptr; exact Hff).
         destruct (ai_play_cap_music bf fd Hsf Hfp _ _ _ _ _ Hcall AI0) as (HQ2 & AI1).
-        exact (aud_step m mB m9 c O7 HK HQ2 AI1). }
+        split; [exact (aud_step m mB m9 c (proj1 O7) HK HQ2 AI1)|]. exact (aud_oth k m mB m9 HQ2 (proj2 O7)). }
       apply seq_inv in Hx as [(t9 & le9 & m9 & t10 & H & Hr) | (H & _)]; [| exact (MU _ _ _ _ H)].
       apply ret_inv in Hr as (-> & _). exact (MU _ _ _ _ H). }
     (* the head: the flag, and the test *)
@@ -562,7 +586,7 @@ Section MC.
     match type of J0 with J1 ?l ?mm => rename l into leH; rename mm into mH end.
     assert (IFS : forall t9 le9 m9 out9, xs leH mH (match fn_body INT.f_interact_cap with
               | Ssequence _ (Ssequence _ (Ssequence _ (Ssequence a _))) => a | _ => Sskip end) t9 le9 m9 out9 ->
-              OUT lp bm m m9 c).
+              OUT lp bm False m m9 c /\ OTH bm pb k m m9).
     { intros t9 le9 m9 out9 H. cbv [INT.f_interact_cap fn_body] in H.
       peelo S1 J0 Lo LoK H FIN1.
       apply if_inv in H as (vv & b & _ & _ & H). destruct b.
@@ -571,5 +595,9 @@ Section MC.
     apply seq_inv in Hx as [(t9 & le9 & m9 & t10 & H & Hr) | (H & _)]; [| exact (IFS _ _ _ _ H)].
     apply ret_inv in Hr as (-> & _). exact (IFS _ _ _ _ H).
   Qed.
+  Theorem cap_row : hrow lp bm pb MWF False INT._interact_cap INT.f_interact_cap.
+  Proof. intros km k ty m t m' vr c A B C D E F G H I J K L. exact (proj1 (cap_both km k ty m t m' vr c A B C D E F G H I J K L)). Qed.
+  Lemma cap_oth : hrowO lp bm pb MWF INT._interact_cap INT.f_interact_cap.
+  Proof. intros km k ty m t m' vr c A B C D E F G H I J K L. exact (proj2 (cap_both km k ty m t m' vr c A B C D E F G H I J K L)). Qed.
   End AUDIO.
 End MC.

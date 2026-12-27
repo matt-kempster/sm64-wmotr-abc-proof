@@ -143,16 +143,17 @@ Lemma mv_case_row : forall q, linkorder q lp -> forall j mg acn f fK,
   (prog_defmap q) ! f = Some (Gfun (Internal fK)) ->
   mv_walkX j tmpcx false mg acn fK = true ->
   (forall st, mode_of_action (Int.repr acn) st = M_Ground) -> Int.repr acn <> ACT_LEDGE_GRAB ->
-  Int.eq (Int.repr acn) (Int.repr SB_ACT) = false ->
+  Int.eq (Int.repr acn) (Int.repr SB_ACT) || negb (MarioFoot.nostop acn) = false ->
   mov_case_row lp bm MWF acn f.
 Proof.
-  intros q HLO j mg acn f fK Hjs Hd Hw Hg Hnl Hsb fd v Hr.
+  intros q HLO j mg acn f fK Hjs Hd Hw Hg Hnl Hsb0 fd v Hr.
+  apply orb_false_iff in Hsb0 as (Hsb & NS). apply negb_false_iff in NS.
   pose proof (resolve_pin_fd lp _ _ _ _ HLO Hd Hr) as ->.
   intros m t m' vr c Hok Hfw (-> & Hact & Hfr) Hok' Hc Hb Hev.
   destruct Hok as (Vm & _).
   exact (kb_reshape _ _ _ _ _ (kb_rowT lp H12 bm Hbm _ _ _ (incl_refl _) tmpcx false tm_start False
            (mv_kfinal lp H12 Hdma Hsq Hsqf j mg acn fK tmpcx false tm_nlt Hjs Hw Hg Hnl)
-           (or_introl Hsb) m t m' vr c Vm Hfw Hc Hb Hact Hfr Hev)).
+           (or_introl Hsb) m t m' vr c Vm Hfw Hc Hb Hact Hfr Hev NS)).
 Qed.
 
 (* act_freefall_land *)
@@ -173,7 +174,7 @@ Proof.
   assert (Hsb : Int.eq (Int.repr 67110001) (Int.repr SB_ACT) = false) by (vm_compute; reflexivity).
   exact (kb_reshape _ _ _ _ _ (kb_rowT lp H12 bm Hbm 67110001 fl_fn _ (incl_refl _) tmpcx false tm_start False
            (mq_kfinal lp H12 Hdma Hsq Hsqf 67110001 fl_fn fl_check12 Hg Hnl)
-           (or_introl Hsb) m t m' vr c Vm Hfw Hc Hb Hact Hfr Hev')).
+           (or_introl Hsb) m t m' vr c Vm Hfw Hc Hb Hact Hfr Hev' eq_refl)).
 Qed.
 
 (* one proved case: its label, its body, its walk *)

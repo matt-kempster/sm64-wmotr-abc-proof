@@ -1,8 +1,9 @@
 (* ======================================================================= *)
-(* HoldMore.v -- four more clauses of H (LidHold, LidPlace), which Mario's   *)
+(* HoldMore.v -- five more clauses of H (LidHold, LidPlace), which Mario's   *)
 (* own code needs (the GAPS of MarioHold's plan):                           *)
 (*   bud_type   the buddy's interact type is 0 (not yet updated) or text,    *)
-(*              and then his subtype has the NPC bit and not the SIGN bit    *)
+(*              and then his subtype has the NPC bit and not the SIGN bit;   *)
+(*              and his hitboxDownOffset is +0 (nobody of his writes it)     *)
 (*   walls_off  the two wall lists (static and dynamic) of the partition     *)
 (*              cell of the strip beside the buddy hold only walls that      *)
 (*              push no point of the strip, at any height, for a radius up   *)
@@ -10,8 +11,17 @@
 (*              lid of an unlocked level is still there and Mario is at the  *)
 (*              entry; and those of the buddy's point, for a radius up to    *)
 (*              100, his own (his_walls)                                    *)
-(*   his_y      while he talks, or is at the entry of an unlocked level with *)
-(*              a lid, Mario's y is in -8000 .. 8000 (over the death plane)   *)
+(*   his_y      while he talks, or is at the entry and a lid of an unlocked  *)
+(*              level is still there, Mario's y is in -8000 .. 8000 (over    *)
+(*              the death plane)                                            *)
+(*   dlg_ok     in WAIT or READ his state and his object stand beside the    *)
+(*              buddy (FOUND: of the state alone the clause is not kept by   *)
+(*              the platform move and the pole's push), his y is in          *)
+(*              -8000 .. 8000, and READ's actionState is at most 23.  Over    *)
+(*              a whole talk: WAIT is entered by interact_text beside him,    *)
+(*              READ (state 0) by the buddy from WAIT; the state goes up to  *)
+(*              8, waits there, 9 when the dialog closes, one up a frame to  *)
+(*              23, and at 23 the action changes                             *)
 (*   his_box    his hitbox: radius 0 .. 50, height 0 .. 160 (37 and 160     *)
 (*              once his script has run, 50 and 100 as he is spawned)        *)
 (* FOUND: "every dynamic wall is over 60 from the entry point" is false of   *)
@@ -42,9 +52,10 @@ Definition NPC : int := Int.repr 16384.    (* INT_SUBTYPE_NPC *)
 Definition SIGN : int := Int.repr 4096.    (* INT_SUBTYPE_SIGN *)
 
 Definition bud_type (m : mem) (pool : block) (k : Z) : Prop :=
-  exists t, Mem.load Mint32 m pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t)
+  (exists t, Mem.load Mint32 m pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t)
     /\ (t = Int.zero \/ t = TEXT /\ exists s, Mem.load Mint32 m pool (k * OW.OSZ + O_SUBT) = Some (Vint s)
-          /\ Int.eq (Int.and s NPC) Int.zero = false /\ Int.and s SIGN = Int.zero).
+          /\ Int.eq (Int.and s NPC) Int.zero = false /\ Int.and s SIGN = Int.zero))
+  /\ Mem.load Mfloat32 m pool (k * OW.OSZ + HITBOX_DOWN_OFF) = Some (Vsingle Float32.zero).
 
 (* the wall list head of a cell: word 0 of partition[z][x][2], 8 bytes each *)
 Definition wcell (cz cx : Z) : Z := 8 * (3 * (16 * cz + cx) + 2).
@@ -80,6 +91,21 @@ Definition at_y (v : view) : Prop := talk v = true \/ (v_unl v = true /\ v_lids 
 Definition his_y (ge : genv) (m : mem) (v : view) : Prop := at_y v ->
   exists b y, Genv.find_symbol ge level_update._gMarioStates = Some b
     /\ Mem.load Mfloat32 m b M_PY = Some (Vsingle y) /\ btw (-8000) 8000 y = true.
+Definition is_dlg (x : Z) : Prop := x = A_WAIT \/ x = A_READ.
+Definition dlg_ok (ge : genv) (m : mem) (v : view) : Prop := is_dlg (v_act v) ->
+  near (v_sx v) (v_sz v) = true /\ near (v_ox v) (v_oz v) = true /\ (v_act v = A_READ -> v_st v <= 23)
+  /\ exists b y, Genv.find_symbol ge level_update._gMarioStates = Some b
+    /\ Mem.load Mfloat32 m b M_PY = Some (Vsingle y) /\ btw (-8000) 8000 y = true.
+(* what dlg_ok reads of the view *)
+Definition dlgv (v : view) := (v_act v, v_st v, (v_sx v, v_sz v), (v_ox v, v_oz v)).
+Lemma dlg_mv : forall (ge : genv) m m' v w, dlgv w = dlgv v ->
+  (forall b, Genv.find_symbol ge level_update._gMarioStates = Some b -> forall x, Mem.load Mfloat32 m b M_PY = Some x -> Mem.load Mfloat32 m' b M_PY = Some x) ->
+  dlg_ok ge m v -> dlg_ok ge m' w.
+Proof.
+  intros ge m m' v w E K H D. unfold dlgv in E. injection E as E1 E2 E3 E4 E5 E6. rewrite E1 in D |- *. rewrite E2, E3, E4, E5, E6.
+  destruct (H D) as (N1 & N2 & L & b & y & Sb & Ly & By). split; [ exact N1 | split; [ exact N2 | split; [ exact L | ] ] ].
+  exists b, y. split; [ exact Sb | split; [ exact (K b Sb _ Ly) | exact By ] ].
+Qed.
 Definition his_box (ge : genv) (m : mem) : Prop :=
   exists bg b o r h, Genv.find_symbol ge object_list_processor._gMarioObject = Some bg
     /\ Mem.load Mint32 m bg 0 = Some (Vptr b o)
@@ -91,10 +117,11 @@ Definition more (ge : genv) (m : mem) : Prop :=
     /\ Genv.find_symbol ge object_list_processor._gObjectPool = Some pool
     /\ Genv.find_symbol ge object_list_processor._gObjectListArray = Some la
     /\ ring_runs ge m pool la 4 BUDS = Some bk /\ (forall k, In k bk -> bud_type m pool k)
-    /\ walls_off ge m v /\ his_y ge m v /\ his_box ge m.
+    /\ walls_off ge m v /\ his_y ge m v /\ his_box ge m /\ dlg_ok ge m v.
 
 (* ---- 2. the check ---- *)
 Definition bud_type_b (m : mem) (pool : block) (k : Z) : bool :=
+  match CM.load Mfloat32 m pool (k * OW.OSZ + HITBOX_DOWN_OFF) with Some (Vsingle d) => if Float32.eq_dec d Float32.zero then true else false | _ => false end &&
   match CM.load Mint32 m pool (k * OW.OSZ + O_INTERACT_TYPE) with
   | Some (Vint t) => Int.eq t Int.zero || Int.eq t TEXT &&
       match CM.load Mint32 m pool (k * OW.OSZ + O_SUBT) with
@@ -103,7 +130,8 @@ Definition bud_type_b (m : mem) (pool : block) (k : Z) : bool :=
   | _ => false end.
 Lemma bud_type_ok : forall m pool k, bud_type_b m pool k = true -> bud_type m pool k.
 Proof.
-  intros m pool k H. unfold bud_type_b in H. rewrite !CM.load_eq in H. unfold bud_type.
+  intros m pool k H. unfold bud_type_b in H. apply andb_prop in H as (D & H). rewrite !CM.load_eq in *. unfold bud_type. split.
+  2: { destruct (Mem.load Mfloat32 m pool (k * OW.OSZ + HITBOX_DOWN_OFF)) as [[ | | | | d | ]|]; try discriminate D. destruct (Float32.eq_dec d Float32.zero) as [-> |]; [ reflexivity | discriminate D ]. }
   destruct (Mem.load Mint32 m pool (k * OW.OSZ + O_INTERACT_TYPE)) as [[ | t | | | | ]|]; try discriminate H.
   exists t. split; [ reflexivity | ]. apply orb_prop in H as [H | H]; [ left; exact (Int.same_if_eq _ _ H) | right ].
   apply andb_prop in H as (A & H). split; [ exact (Int.same_if_eq _ _ A) | ].
@@ -168,6 +196,16 @@ Proof.
   intros ge m v H _. unfold y_b, gl in H. destruct (Genv.find_symbol ge level_update._gMarioStates) as [b|]; [ | discriminate H ].
   rewrite CM.load_eq in H. destruct (Mem.load Mfloat32 m b M_PY) as [[ | | | | y | ]|] eqn:L; try discriminate H. exists b, y. auto.
 Qed.
+Definition dlg_b (v : view) : bool :=
+  negb (v_act v =? A_WAIT) && negb (v_act v =? A_READ) || near (v_sx v) (v_sz v) && near (v_ox v) (v_oz v) && (v_st v <=? 23).
+Lemma dlg_b_ok : forall ge m v, dlg_b v = true -> y_b ge m = true -> dlg_ok ge m v.
+Proof.
+  intros ge m v H Y D. unfold dlg_b in H. apply orb_prop in H as [H | H].
+  - exfalso. apply andb_prop in H as (H1 & H2). apply negb_true_iff, Z.eqb_neq in H1, H2. destruct D; contradiction.
+  - apply andb_prop in H as (N & L). apply andb_prop in N as (N & No). apply Z.leb_le in L. split; [ exact N | split; [ exact No | ] ]. split; [ intros _; exact L | ].
+    unfold y_b, gl in Y. destruct (Genv.find_symbol ge level_update._gMarioStates) as [b|]; [ | discriminate Y ].
+    rewrite CM.load_eq in Y. destruct (Mem.load Mfloat32 m b M_PY) as [[ | | | | y | ]|] eqn:E; try discriminate Y. exists b, y. auto.
+Qed.
 Definition box_b (ge : genv) (m : mem) : bool :=
   match gl ge m Mint32 object_list_processor._gMarioObject 0 with
   | Some (Vptr b o) =>
@@ -192,7 +230,7 @@ Definition more_b (ge : genv) (m : mem) : bool :=
   | Some v, Some pool, Some la =>
       match ring_runs ge m pool la 4 BUDS with
       | Some bk => Nat.eqb (List.length bk) 1 && some_wall ge m && forallb (bud_type_b m pool) bk
-          && cell_b 3500 3870 4480 4840 C_STRIP ge m && cell_b (-67) (-67) (-16) (-16) C_ENTRY ge m && walls_b ge m && y_b ge m && box_b ge m
+          && cell_b 3500 3870 4480 4840 C_STRIP ge m && cell_b (-67) (-67) (-16) (-16) C_ENTRY ge m && walls_b ge m && y_b ge m && box_b ge m && dlg_b v
       | None => false end
   | _, _, _ => false end.
 Theorem more_ok : forall ge m, more_b ge m = true -> more ge m.
@@ -205,7 +243,7 @@ Proof.
   exists v, pool, la, bk. repeat (split; [ first [ reflexivity | exact R ] | ]).
   match goal with K : forallb _ bk = true |- _ => rewrite forallb_forall in K; rename K into B end.
   split; [ intros k I; exact (bud_type_ok _ _ _ (B k I)) | ].
-  split; [ split | split; [ apply y_ok; assumption | apply box_ok; assumption ] ].
+  split; [ split | split; [ apply y_ok; assumption | split; [ apply box_ok; assumption | apply dlg_b_ok; assumption ] ] ].
   - apply (cell_ok 3500 3870 4480 4840); try lia; [ | assumption ].
     intros x y0 z N. unfold at_strip, near in N. apply andb_prop in N. exact N.
   - split; [ | apply walls_b_ok; assumption ]. intros _ _ _. apply (cell_ok (-67) (-67) (-16) (-16)); try lia; [ | assumption ].

@@ -110,12 +110,14 @@ Proof.
     apply seq_inv in H as [(t1 & le1 & m1 & t2 & H1 & _) | (t1 & H1 & _)];
       exact (proj1 (proj2 (proj2 (plunge_skip lp H12 bm _ _ _ _ _ _ _ _ _ _ _ c Hle Hmarg WL Hc Hb H1 eq_refl eq_refl eq_refl)))). }
   subst v. destruct Hok as (Vm & _).
+  assert (NS : MarioFoot.nostop n = true)
+    by exact (proj1 (forallb_forall (fun x => MarioFoot.nostop (fst x)) mov_case_list) ltac:(vm_compute; reflexivity) _ Hin).
   destruct (can_labels n f Hin) as (Hg & Hnl & Hsb).
   assert (NX : forall f0, In f0 canpcx -> fact_nlt NBF f0).
   { intros f0 [<- | [<- | []]]; cbn [fact_nlt nlt]; repeat split; unfold Plt, NBF, RM; reflexivity. }
   destruct (kb_rowT lp H12 bm Hbm n MOV.f_check_common_moving_cancels _ (incl_refl _) canpcx true can_start False
               (mv_kfinal lp H12 Hdma Hsq Hsqf None mergeS n _ canpcx true NX no_help (can_walk_in n f Hin) Hg Hnl)
-              (or_introl Hsb) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev) as ((K & W & C) & [X | F] & _).
+              (or_introl Hsb) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev NS) as ((K & W & C) & [X | F] & _).
   - discriminate X.
   - exact (conj K (conj W (conj C F))).
 Qed.

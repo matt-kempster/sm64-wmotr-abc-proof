@@ -47,7 +47,7 @@ Definition BV : list ident := [behavior_script._gCurBhvCommand; save_file._gSave
 (* his slot's offsets a step of his native may write: not the links, not the
    script engine's cells, not the behavior field, not his interact type and
    subtype (which his script's first words set) *)
-Definition ownb (d : Z) : Prop := 0 <= d < 608 /\ ~ (96 <= d < 104) /\ ~ (460 <= d < 502) /\ ~ (524 <= d < 528) /\ ~ (304 <= d < 308) /\ ~ (400 <= d < 404).
+Definition ownb (d : Z) : Prop := 0 <= d < 608 /\ ~ (96 <= d < 104) /\ ~ (460 <= d < 502) /\ ~ (520 <= d < 528) /\ ~ (304 <= d < 308) /\ ~ (400 <= d < 404).
 (* and his whole update.  The script pointer may change (a new word of the same
    script): what reads it takes `runs` as a premise *)
 Definition ownw (d : Z) : Prop := ownb d \/ 460 <= d < 502 \/ 304 <= d < 308 \/ 400 <= d < 404.
@@ -396,6 +396,20 @@ Proof.
   - exists hd. split; [ | exact O0 ]. exists id, bp, o. split; [ exact I | split; [ exact S | exact L0 ] ].
   - subst s. unfold sobj in *. cbn [Mem.loadv] in *. rewrite KP in So by exact V. exact So.
 Qed.
+(* a first floor known at a point stays *)
+Lemma k_top : forall X Z f Ys cell, FloorTop.ctop X Z f Ys cell G m0 -> FloorTop.ctop X Z f Ys cell G m.
+Proof.
+  intros X Z f Ys cell Tp. destruct Tp as (bp & hd & S & L & T). destruct (e_surf E) as (P & no & NP & H). destruct (H _ bp _ hd (or_introl eq_refl) S L) as (l & W & Fa).
+    assert (V : Mem.valid_block m0 P).
+    { assert (H0 : exists s, on_list m0 hd s) by (inversion T; subst; eexists; eapply ol_here; eassumption). destruct H0 as (s & O0).
+      destruct (proj1 (Forall_forall _ _) Fa s (swalk_on_list _ _ _ _ _ O0 _ _ W)) as (o & v & Es & Lo). exact (load_valid _ _ _ _ _ Lo). }
+    assert (KP : forall ch z, Mem.load ch m P z = Mem.load ch m0 P z).
+    { intros ch z. apply k_ld; [ exact V | ]. intros i _ Wi. apply wb_sym in Wi as (id & Si). pose proof (Genv.genv_symb_range _ _ Si) as R. unfold Plt, Ple in *. lia. }
+    exists bp, hd. split; [ exact S | split ].
+    + rewrite k_ld by (first [ exact (gv _ _ S) | intros i _; exact (wb_gl _ _ i S ltac:(vm_compute; reflexivity)) ]). exact L.
+    + refine (FloorTop.topl_keep _ _ _ _ m0 m P no (fun ch z _ => KP ch z) hd T _ l W _). refine (Forall_impl _ _ Fa). intros s (o & v & Es & _). exists o. split; [ exact Es | ].
+      intros ch d _ _. cbn [Mem.loadv]. exact (KP ch _).
+Qed.
 Lemma k_geo : BuddyGeo.geo G m.
 Proof.
   destruct k_surf as (P & KP & H). destruct (e_geo E) as (W & Fl & Tp). split; [ | split ].
@@ -408,16 +422,7 @@ Proof.
       destruct Hh as (Eh & Hh). injection Eh as <- <-. rewrite !(fun ch z => KP ch z V) in Hh.
       repeat (match goal with |- exists _, _ => eexists end). split; [ reflexivity | exact Hh ]. }
     exists b, o', nx, nz. split; [ exact Eq | ]. injection Eq as <- <-. cbn [Mem.loadv] in *. rewrite !(fun ch z => KP ch z V). exact D.
-  - clear P KP H W Fl. destruct Tp as (bp & hd & S & L & T). destruct (e_surf E) as (P & no & NP & H). destruct (H _ bp _ hd (or_introl eq_refl) S L) as (l & W & Fa).
-    assert (V : Mem.valid_block m0 P).
-    { assert (H0 : exists s, on_list m0 hd s) by (inversion T; subst; eexists; eapply ol_here; eassumption). destruct H0 as (s & O0).
-      destruct (proj1 (Forall_forall _ _) Fa s (swalk_on_list _ _ _ _ _ O0 _ _ W)) as (o & v & Es & Lo). exact (load_valid _ _ _ _ _ Lo). }
-    assert (KP : forall ch z, Mem.load ch m P z = Mem.load ch m0 P z).
-    { intros ch z. apply k_ld; [ exact V | ]. intros i _ Wi. apply wb_sym in Wi as (id & Si). pose proof (Genv.genv_symb_range _ _ Si) as R. unfold Plt, Ple in *. lia. }
-    exists bp, hd. split; [ exact S | split ].
-    + rewrite k_ld by (first [ exact (gv _ _ S) | intros i _; exact (wb_gl _ _ i S ltac:(vm_compute; reflexivity)) ]). exact L.
-    + refine (FloorTop.topl_keep _ _ _ _ m0 m P no (fun ch z _ => KP ch z) hd T _ l W _). refine (Forall_impl _ _ Fa). intros s (o & v & Es & _). exists o. split; [ exact Es | ].
-      intros ch d _ _. cbn [Mem.loadv]. exact (KP ch _).
+  - exact (k_top _ _ _ _ _ Tp).
 Qed.
 Lemma k_sin : sine_ok G m.
 Proof. apply (sine_keep G WB m0 m F); [ | exact (e_sin E) ]. intros b z S. exact (wb_gl _ b z S ltac:(vm_compute; reflexivity)). Qed.

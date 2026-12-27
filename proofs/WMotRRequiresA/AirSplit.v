@@ -309,7 +309,7 @@ Section AirSplitS.
     destruct (Hrow _ (ex_intro _ b (conj Hs Hff0)) m _ _ _ c1 (conj Hv (conj Hnt HM)) Hw Hpre
                 (conj Hv' (conj Hnt' HM')) Hrc Hb1 Hev) as (K & Hw' & (c2 & Hrc2 & Hmc2) & Hpost).
     split; [| split; [reflexivity | eexists; split; [reflexivity | exact Hpost]]].
-    refine (conj (conj Hv' (conj Hnt' HM')) (conj Hw' (ex_intro _ c2 (conj Hrc2 (conj _ (MarioFoot.MF_trans _ _ _ _ _ K0 K)))))).
+    refine (conj (conj Hv' (conj Hnt' HM')) (conj Hw' (ex_intro _ c2 (conj Hrc2 (conj _ (MarioFoot.MF_trans _ _ _ _ _ K0 (MarioFoot.mf_mono _ _ _ _ _ _ (False_ind _) K))))))).
     exact (rt_trans _ _ _ _ _ Hmc Hmc2).
   Qed.
 
@@ -505,6 +505,7 @@ Section AirSplitS.
       [| exact (Hna f fd v Hin Hne Hr)].
     pose proof (resolve_pin_fd lp _ _ _ _ LO_air air_defmap Hr) as ->.
     destruct air_is as (Iu & Ik & Id).
+    apply (seg_okG_mono lp bm MWF False _ _ _ _ _ (False_ind _)).
     intros m t m' vr c Hok Hw ((Hgv & Hx) & _) Hok' Hc Hb Hev.
     unfold xpre in Hx. rewrite Ik, Id in Hx. destruct Hx as (Hx & _).
     assert (Hmarg : marg_ok bm [v]).

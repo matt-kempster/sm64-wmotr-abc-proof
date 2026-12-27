@@ -65,8 +65,10 @@ with fl_ls (lv : list ident) (l : labeled_statements) : bool := match l with LSn
 Import Clightdefs.ClightNotations.
 Local Open Scope string_scope.
 Local Open Scope clight_scope.
+(* 2026-12-27: gMarioState is no pin here: then the store test refuses an
+   assignment to it, and the walk gives its cell back unchanged (HoldExF) *)
 Definition ch_pins : list (ident * fcls) :=
-  [($"gCamera", fC cf_SZ); ($"sMarioCamState", fF); ($"sLuigiCamState", fF); ($"gSecondCameraFocus", fN); ($"gMarioState", fA)].
+  [($"gCamera", fC cf_SZ); ($"sMarioCamState", fF); ($"sLuigiCamState", fF); ($"gSecondCameraFocus", fN)].
 (* the vec leaves write 12 bytes from their first argument: below byte 48
    when 72 bytes of the Camera are left *)
 Definition ch_leaf : ftab :=
