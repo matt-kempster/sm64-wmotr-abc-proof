@@ -19,9 +19,9 @@ This review follows the SSL atlas’s convention for low-confidence estimates. I
 
 | Priority | Family and private page | Full pickup |
 | ---: | --- | ---: |
-| 1 | [Steer in a slide](https://pss-route-wiki.tra38.chatgpt.site/#route/slide) | 1–3% |
-| 2 | [The final turn](https://pss-route-wiki.tra38.chatgpt.site/#route/last-turn) | 1–3% |
-| 3 | [Skip the pin](https://pss-route-wiki.tra38.chatgpt.site/#route/skip-pin) | 1–3% |
+| 1 | [The final turn](https://pss-route-wiki.tra38.chatgpt.site/#route/last-turn) | 1–3% |
+| 2 | [Skip the pin](https://pss-route-wiki.tra38.chatgpt.site/#route/skip-pin) | 1–3% |
+| 3 | [Steer in a slide](https://pss-route-wiki.tra38.chatgpt.site/#route/slide) | 1–2% |
 | 4 | [The upper arch](https://pss-route-wiki.tra38.chatgpt.site/#route/upper-arch) | 1–2% |
 | 5 | [The 1184 return to floor 1509](https://pss-route-wiki.tra38.chatgpt.site/#route/via-1184) | 1–2% |
 | 6 | [Join at 1041](https://pss-route-wiki.tra38.chatgpt.site/#route/via-1041) | 1–2% |
@@ -51,23 +51,15 @@ This review follows the SSL atlas’s convention for low-confidence estimates. I
 
 Move a family up when one controller history closes a gap in action, speed, direction or position. Move it down when a proof eliminates its useful approaches or a replay shows that two requirements conflict. A new supplied finish can refine a target without improving access to it.
 
-### 1. Steer in a slide · 1–3%
+### 1. The final turn · 1–3%
 
-The controller really can steer in the air on 984. Six sideways inputs turn Mario by 3072 on one continuation. A separate fast exit keeps +234.350. Both are too low. This is the most useful technique to test higher up because it could help several approaches that lose steering in deceleration.
-
-**Next test**  Find a high lip where the first butt-slide update leaves the road. Check for two more steering polls before the next wall. Record height, actual XZ travel and speed after each poll. Aim for 306 or more near T11 as a benchmark.
-
-[A second walk on the flat lip](https://pss-route-wiki.tra38.chatgpt.site/#spot/lip) · [Three exits from 1136](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1136) · [The drop from rail 1177](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1177) · [Flying into the road corner](https://pss-route-wiki.tra38.chatgpt.site/#spot/chuteair)
-
-### 2. The final turn · 1–3%
-
-The controller gets the exact −314.211304 and comes within 1.125 of a working point. A one-unit Z adjustment and a supplied 91.21° turn give a pickup. In the new tests 758 erased the early sideways differences by 3614.
+Mario reaches the right speed of −314.211304 within 1.125 units of a working point. The pickup still needs a supplied turn of 91.21° and a one-unit change in Z. Steering alone from that facing would need at least 372.26 speed backward on the checked air path. A wall could supply most of the turn.
 
 **Next test**  Keep a different heading or position through 758, then check the approach to 1194. Require a different state after 3614 before committing to a long replay. The even target needs −7554 before 1189.
 
 [The last turn at 1189](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1189) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11) · [Landing on rail 1033](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1033)
 
-### 3. Skip the pin · 1–3%
+### 2. Skip the pin · 1–3%
 
 The supplied landing on 1541 leads to a pickup. Skipping 1188 gets a real +269.884 catch after 890 and 1050 supplies the extra push. The next quarter still leaves the road under the proved uphill conditions.
 
@@ -75,9 +67,17 @@ The supplied landing on 1541 leads to a pickup. Skipping 1188 gets a real +269.8
 
 [The three upper rail charges](https://pss-route-wiki.tra38.chatgpt.site/#spot/upper) · [A landing that skips the charge](https://pss-route-wiki.tra38.chatgpt.site/#spot/landing) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
+### 3. Steer in a slide · 1–2%
+
+The arch gives two steering updates high on the slide at a launch speed of +273.629. The faster +306.184 run leaves 1541 in ordinary freefall and travels away from T11. On 1240 the game chooses a stomach slide before Mario can turn.
+
+**Next test**  Reach a steep edge already facing downhill. Check whether Mario leaves in a butt slide and can turn twice while staying near 306. The backward landing on 1230 needs one more supported step.
+
+[A second walk on the flat lip](https://pss-route-wiki.tra38.chatgpt.site/#spot/lip) · [Three exits from 1136](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1136) · [The drop from rail 1177](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1177) · [Flying into the road corner](https://pss-route-wiki.tra38.chatgpt.site/#spot/chuteair)
+
 ### 4. The upper arch · 1–2%
 
-The charge and all three flights use controller inputs. The road bounce has too little height. The outer rail loses the road, and the inner rail is out of reach for the checked fast approaches. Releasing A after the high platform gets under the roof at +219.522, but Mario hits 772.
+The new arch walk launches six updates earlier for just 0.0104 less speed. Holding the post four updates longer also worked. Neither beat +273.629. The road bounce is too low and the flight under the roof still hits 772.
 
 **Next test**  Try a different release and bounce timing to keep steering longer. Check the floor at the timer test, the angle at 772 and the speed left toward the box. A bigger gap over the void alone does not help.
 

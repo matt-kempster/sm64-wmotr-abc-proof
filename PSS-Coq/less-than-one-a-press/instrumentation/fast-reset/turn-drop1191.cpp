@@ -52,6 +52,8 @@ struct Drop {
         }
     }
 };
+// Optional level-wide drop inventory for the airborne slide search.
+bool highLip=false;
 void survey(int bank,const vector<Seed>& rows,int expected){
     assert(int(rows.size())==expected);
     int saved=0, air=0, blocked=0;
@@ -68,7 +70,8 @@ void survey(int bank,const vector<Seed>& rows,int expected){
                 if(hit<-1){++blocked;break;}
                 if(hit!=-1)continue;
                 ++air;
-                if(0<=m.x && m.x<=3000 && -7200<=m.z && m.z<=-4000){
+                if(highLip ? (m.y>=-3400 && fabsf(m.s)>=270) :
+                    (0<=m.x && m.x<=3000 && -7200<=m.z && m.z<=-4000)){
                     ++saved;
                     out<<bank<<" "<<b.batch<<" "<<b.id<<" "<<t<<" "
                        <<m.x<<" "<<m.y<<" "<<m.z<<" "<<m.s<<" "<<m.a<<" "<<m.f<<" "
@@ -100,6 +103,7 @@ void quarters(M m,float x,float z){
 }
 int main(int argc,char** argv){
     init();
+    highLip = argc==2 && string(argv[1])=="--high-lip";
     if(argc==2 && string(argv[1])=="--trace"){
         quarters({1471.51806640625f,-2300.58251953125f,-6296.64208984375f,
                   293.08380126953125f,18918,1501},1685.6417236328125f,-6269.22119140625f);

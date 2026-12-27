@@ -649,5 +649,22 @@
       "proofs/Exit1507.v",
       "docs/exit1507.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "How much speed does a long air turn cost?",
+    "claim": "Give Mario 513 yaw units of steering per update. Even 32 updates give only 16,416. The turn from −24158 to −7554 needs 16,604. Keeping at least 314.2113 speed backward through it also requires at least 372.26 speed backward at the start.",
+    "scope": "This assumes one continuous airborne butt slide using the checked speed law and the stated rounding allowance. With a fresh timer, steering on updates 31 through 33 needs a floor no more than 500 below Mario. On the forward branch from −9467 to −20470, keeping +317.2113 within 30 updates takes at least 22 turns and +325.39 initially.",
+    "open": "A wall can turn Mario in one update. Landing and leaving another edge could start a fresh timer. The calculation sets limits on stick steering and leaves both of those possibilities open.",
+    "spots": [
+      "f984",
+      "f1240",
+      "w1189",
+      "w1041"
+    ],
+    "refs": [
+      "proofs/AirLip.v",
+      "docs/high-lip.md"
+    ]
   }
 ]

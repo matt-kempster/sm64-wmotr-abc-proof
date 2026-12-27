@@ -640,5 +640,35 @@
         "From the three measured positions, even 317 units in any direction plus 110 more units of correction cannot reach this particular 1189 exit."
       ]
     ]
+  },
+  {
+    "id": "f1240",
+    "title": "A second foothold high on the road",
+    "author": "Kit",
+    "group": "return",
+    "verdict": "reachable",
+    "intro": "Mario’s feet touched the road twice. On the second step he began sliding and went straight over the edge. Only the action log revealed which slide the game had chosen.",
+    "need": "Follow Kieran’s opening into the floor 982 charge. Use the recorded return through 1184 and 1189, tune row 691 with stick ID 35407. After the drop on 3716 give three updates of (−121, 0), then center. Both A histories work.",
+    "found": "On 3719 he caught 1231 at +268.041. One update later he was on 1240 at +267.641. The game finally allowed a slide. Facing uphill, he went over on his stomach. That sends him into ordinary freefall, where a sideways stick cannot turn his facing.",
+    "gap": "To leave on his seat he needs to face downhill when the slide starts. Approaching backward gave 36 landings on 1230. Each of them lost the road one step too soon.",
+    "talk": "Five of the 44 landing tests on 1231 kept Mario on the road for that extra step. Each time the log recorded the stomach slide and the exit into freefall on a single update.",
+    "refs": [
+      "docs/high-lip.md",
+      "instrumentation/fast-reset/highRoad.py",
+      "instrumentation/fast-reset/highRoad.pads",
+      "instrumentation/fast-reset/backLip.py"
+    ],
+    "moves": [
+      "neutral",
+      "buttair",
+      "aircontrol"
+    ],
+    "links": [
+      [
+        "t11",
+        "open",
+        "The return would need a downhill-facing slide with enough speed left to turn back toward T11. No tested flight from here made that turn."
+      ]
+    ]
   }
 ]

@@ -244,6 +244,12 @@
       "exit1507",
       "reachable",
       "A neutral landing and five walking updates give the required negative speed on floor 1507. Wall 1193 sends Mario past the turn."
+    ],
+    [
+      "charge982",
+      "f1240",
+      "reachable",
+      "Kieran’s opening and the 982 charge carry Mario back up past 1184 and 1189. Five of the landing tests on 1231 reached 1240."
     ]
   ],
   "notes": [
@@ -481,6 +487,26 @@
       "f984",
       "Scout",
       "I’d move the hunt for another lip to the top of the list. At 984 the first slide update actually carries Mario off the edge. We have six polls to steer on one of the slower lines. Can we keep even two of those polls somewhere high enough to use them?"
+    ],
+    [
+      "arch1220",
+      "Pip",
+      "On the new arch walk, use (−78, 100) on 513 and (−121, 127) on 514. Brake with C-up and center until 2102. Press B at (0, 120) on 2103. Try (−121, 0) and then (−121, −9). You should see the facing climb by 512 twice. Check the speed at the end. It’s down to +270.932."
+    ],
+    [
+      "f984",
+      "Scout",
+      "Well, I got my two turns on the upper arch. I also got to watch Mario fly past +306 over on the 1541 run, which had me checking the log twice. The catch? He’s already more than 6,000 units from the target and still headed away. I’d go back to the last wall turn."
+    ],
+    [
+      "f1240",
+      "Jules",
+      "A slide shows up in the log. Which one matters here. All 128 stick directions from each of the five arrivals gave a stomach slide. Facing is checked before the steering input can help. The next test needs to change the approach to the slope."
+    ],
+    [
+      "chuteair",
+      "Pip",
+      "Use row 8963 through 3626 with A held. Press B and C-up together at (0, 120). Keep the stick there for two more updates, then switch to (0, −120). Watch the speed on 3630 and 3631 as you steer left. It goes from −359.374 to −97.163. His feet never leave the road on that first slide."
     ]
   ],
   "proofs": [

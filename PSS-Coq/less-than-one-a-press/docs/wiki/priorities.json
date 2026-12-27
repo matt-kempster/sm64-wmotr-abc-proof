@@ -15,28 +15,6 @@
   ],
   "ranking": [
     {
-      "id": "slide",
-      "name": "Steer in a slide",
-      "chance": "1–3%",
-      "focus": [
-        "lip",
-        "w1136",
-        "w1177",
-        "chuteair",
-        "w698",
-        "f1787",
-        "w1055",
-        "west",
-        "front",
-        "rear",
-        "chute",
-        "w1139",
-        "f984"
-      ],
-      "why": "The controller really can steer in the air on 984. Six sideways inputs turn Mario by 3072 on one continuation. A separate fast exit keeps +234.350. Both are too low. This is the most useful technique to test higher up because it could help several approaches that lose steering in deceleration.",
-      "test": "Find a high lip where the first butt-slide update leaves the road. Check for two more steering polls before the next wall. Record height, actual XZ travel and speed after each poll. Aim for 306 or more near T11 as a benchmark."
-    },
-    {
       "id": "last-turn",
       "name": "The final turn",
       "chance": "1–3%",
@@ -46,7 +24,7 @@
         "w1194",
         "t11"
       ],
-      "why": "The controller gets the exact −314.211304 and comes within 1.125 of a working point. A one-unit Z adjustment and a supplied 91.21° turn give a pickup. In the new tests 758 erased the early sideways differences by 3614.",
+      "why": "Mario reaches the right speed of −314.211304 within 1.125 units of a working point. The pickup still needs a supplied turn of 91.21° and a one-unit change in Z. Steering alone from that facing would need at least 372.26 speed backward on the checked air path. A wall could supply most of the turn.",
       "test": "Keep a different heading or position through 758, then check the approach to 1194. Require a different state after 3614 before committing to a long replay. The even target needs −7554 before 1189."
     },
     {
@@ -63,6 +41,29 @@
       "test": "Look for downhill motion before the catch. Check a landing or action change near the lip, with the actual slide direction and speed on the first airborne update."
     },
     {
+      "id": "slide",
+      "name": "Steer in a slide",
+      "chance": "1–2%",
+      "focus": [
+        "lip",
+        "w1136",
+        "w1177",
+        "chuteair",
+        "w698",
+        "f1787",
+        "w1055",
+        "west",
+        "front",
+        "rear",
+        "chute",
+        "w1139",
+        "f984",
+        "f1240"
+      ],
+      "why": "The arch gives two steering updates high on the slide at a launch speed of +273.629. The faster +306.184 run leaves 1541 in ordinary freefall and travels away from T11. On 1240 the game chooses a stomach slide before Mario can turn.",
+      "test": "Reach a steep edge already facing downhill. Check whether Mario leaves in a butt slide and can turn twice while staying near 306. The backward landing on 1230 needs one more supported step."
+    },
+    {
       "id": "upper-arch",
       "name": "The upper arch",
       "chance": "1–2%",
@@ -72,7 +73,7 @@
         "archrails",
         "archplatform"
       ],
-      "why": "The charge and all three flights use controller inputs. The road bounce has too little height. The outer rail loses the road, and the inner rail is out of reach for the checked fast approaches. Releasing A after the high platform gets under the roof at +219.522, but Mario hits 772.",
+      "why": "The new arch walk launches six updates earlier for just 0.0104 less speed. Holding the post four updates longer also worked. Neither beat +273.629. The road bounce is too low and the flight under the roof still hits 772.",
       "test": "Try a different release and bounce timing to keep steering longer. Check the floor at the timer test, the angle at 772 and the speed left toward the box. A bigger gap over the void alone does not help."
     },
     {
