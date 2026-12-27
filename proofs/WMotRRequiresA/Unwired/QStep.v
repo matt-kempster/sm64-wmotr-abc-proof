@@ -205,7 +205,7 @@ Proof using WO QU Rfl Hnc PI HC Hcenv.
   - exact (tr_lists ge bm m mk WO (sfr_W _ S)).
   - intros bn E. split; [ exact (fr_valid _ _ _ _ S (w_st _ _ _ WO _ (GN _ E))) | intros ->; exact (Nn (w_st _ _ _ WO _ (GN _ E))) ].
   - exact (proj1 QU).
-  - apply (quiet_clean ge); [ exact (tr_quiet ge bm m mk WO (sfr_W _ S) _ _ _ QU) | exact Hb | exact Fy | vm_compute; reflexivity | vm_compute; reflexivity ].
+  - apply (quiet_clean ge) with (b := lb); [ exact (tr_quiet ge bm m mk WO (sfr_W _ S) _ _ _ QU) | exact Hb | exact Fy | vm_compute; reflexivity | vm_compute; reflexivity ].
 Qed.
 
 Lemma F50 : Float32.of_bits (Int.repr 1112014848) = f50.

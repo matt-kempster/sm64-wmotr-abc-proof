@@ -133,8 +133,6 @@ Proof.
 Qed.
 Lemma low_void : forall c ge m, (forall v, rd_view ge m = Some v -> low_at v = false) -> low_y c ge m.
 Proof. intros c ge m N v V A. rewrite (N v V) in A. discriminate A. Qed.
-Lemma pins_weak : forall ge m, pins Y_ENT ge m -> pins Y_FL ge m.
-Proof. intros ge m (A & B & C & E). exact (conj A (conj B (conj (low_weak ge m C) E))). Qed.
 (* what EmaEntry asks, given his_y's upper bound *)
 Lemma low_over : forall c ge m v y, low_y c ge m -> rd_view ge m = Some v -> entry v = true -> v_unl v = true -> v_lids v <> nil ->
   hgt ge m = Some (Vsingle y) -> Float32.cmp Cle y (fi 8000) = true -> btw c 8000 y = true.
@@ -154,12 +152,14 @@ Definition same_y_b (ge : genv) (m : mem) : bool := match rd_view ge m with Some
 Lemma same_y_b_ok : forall ge m, same_y_b ge m = true -> same_y ge m.
 Proof. intros ge m H v V A. unfold same_y_b in H. rewrite V, A in H. discriminate H. Qed.
 Definition pins (c : Z) (ge : genv) (m : mem) : Prop := sav_pin ge m /\ cam_pin ge m /\ low_y c ge m /\ same_y ge m.
+Lemma pins_weak : forall ge m, pins Y_ENT ge m -> pins Y_FL ge m.
+Proof. intros ge m (A & B & C & E). exact (conj A (conj B (conj (low_weak ge m C) E))). Qed.
 Definition pins_b (c : Z) (ge : genv) (m : mem) : bool := same_y_b ge m && (low_y_b c ge m && (sav_pin_b ge m && negb (is_cap (rd_cut ge m)) && negb (is_cap (rd_obj ge m)) && negb (is_nc (rd_cut ge m)) &&
   match gl ge m Mint16signed CA._gCameraMovementFlags 0 with
   | Some (Vint f) => negb (Int.testbit f 11) || match rd_cut ge m with Some c => c =? 0 | None => false end | _ => false end)).
 Lemma pins_b_ok : forall c ge m, pins_b c ge m = true -> pins c ge m.
 Proof.
-  intros c ge m H. unfold pins_b in H. apply andb_prop in H as (Sm & H). apply same_y_b_ok in Sm. apply andb_prop in H as (Lw & H). apply low_y_b_ok in Lw. apply andb_prop in H as (A & B).
+  intros lo ge m H. unfold pins_b in H. apply andb_prop in H as (Sm & H). apply same_y_b_ok in Sm. apply andb_prop in H as (Lw & H). apply low_y_b_ok in Lw. apply andb_prop in H as (A & B).
   apply andb_prop in A as (A & N3). apply andb_prop in A as (A & N2). apply andb_prop in A as (A & N1). apply negb_true_iff in N1, N2, N3.
   split; [ exact (sav_pin_b_ok ge m A) | split; [ | exact (conj Lw Sm) ] ]. split; [ | exact (conj (is_cap_ok _ N1) (conj (is_cap_ok _ N2) (is_nc_ok _ N3))) ].
   destruct (gl _ _ _ _ _) as [[| f | | | | ]|] eqn:E; try discriminate B. exists f. split; [ exact E | ].

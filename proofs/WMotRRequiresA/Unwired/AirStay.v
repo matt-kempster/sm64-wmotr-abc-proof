@@ -96,7 +96,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 Lemma yk_lo : forall k y, 0 <= k <= 4 -> yk k y -> Float32.cmp Cle (fi (-8000)) y = true.
 Proof.
-  intros k y K H. unfold yk in H. destruct (btw_v _ _ _ ltac:(lia) ltac:(lia) H) as (F & A & _). destruct (fi_v (-8000) ltac:(lia)) as ((F1 & _) & V1).
+  intros k y K H. unfold yk in H. destruct (btw_v (2600 - 25 * k) (8000 + 25 * k) y ltac:(lia) ltac:(lia) H) as (F & A & _). destruct (fi_v (-8000) ltac:(lia)) as ((F1 & _) & V1).
   apply (cmp_R Cle); [ exact F1 | exact F | ]. rewrite V1. eapply Rle_trans; [ | exact A ]. apply IZR_le. lia.
 Qed.
 (* the wall tests are at 2500 or more *)

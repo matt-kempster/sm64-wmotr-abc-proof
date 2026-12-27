@@ -319,7 +319,7 @@ Proof using All.
     by (intros ch d w R L; rewrite <- L; apply t3_ld; [ intros _; exact R | intros E; exfalso; exact (Npb E) ]).
   split; try (apply Lb; [ cbn [size_chunk]; lia | assumption ]); try assumption.
   - exact (hk_world G bm m m3 K N A1).
-  - intros X Z Nr. exact (hk_quiet G bm m m3 K N A1 X Z (A2 X Z Nr)).
+  - intros X Z lb Nr. exact (hk_quiet G bm m m3 K N A1 X lb Z (A2 X Z lb Nr)).
   - intros b Sb. destruct (A3 b Sb) as (V & S1 & S2). split; [ unfold Mem.valid_block in *; rewrite t3_nb; exact V | ].
     assert (E : forall ch i, Mem.load ch m3 b i = Mem.load ch m b i).
     { intros ch i. apply t3_ld; intros E; exfalso.
