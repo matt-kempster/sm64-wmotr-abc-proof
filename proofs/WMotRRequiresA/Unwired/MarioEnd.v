@@ -360,6 +360,7 @@ Proof.
   destruct (Mem.load Mint32 m pool (k * OW.OSZ + 460)) as [[ | | | | | b0 o0]|]; try discriminate R. unfold OW.sym_is in R. destruct (Genv.find_symbol G bhvM) as [b|]; [ | discriminate R ].
   apply Pos.eqb_eq in R. subst b0. exists b, o0. auto.
 Qed.
+Ltac nxt MC := match type of MC with ?A -> _ => let h := fresh in assert (h : A); [ | specialize (MC h); clear h ] end.
 Theorem mario_turn : forall k m m', NW.FS lp bm bc oc0 SafeB pool la HF.Sn0 m -> An m' -> NW.at_turn lp pool la m 0 k bhvM -> NW.cou lp m m' -> H5 HF.Sn1 m'.
 Proof.
   intros k m0 m' (HA & H) HA' T (t & vr & Ev). destruct (gs_start k m0 HA H T) as (PB & no & so & rs & Gl & Hk & Q & D & Vm).
@@ -376,51 +377,51 @@ Proof.
   assert (Aow : forall F a b, CH.ownr lp pool k F -> (forall q, DA (q - k * OW.OSZ) -> ~ F pool q) -> (still k a -> still k b) -> (HIT k m0 a -> HIT k m0 b) -> fr F a b ->
     QA PB no so k rs m0 a -> QA PB no so k rs m0 b).
   { intros F a b O N S Hh R (A & B & C). split; [ | exact (conj (S B) (Hh C)) ].
-    refine (ME.ls_own lp pool la bco PB no so Hp Hl Hco Gl k Hk rs m0 Vr N0 PBv DA F a b O N _ R A). intros q Hq. apply N. unfold DA. lia. }
+    refine (ME.ls_own lp pool la bco PB no so Hp Hl Hco Gl k rs m0 Vr N0 PBv DA F a b O N _ R A). intros q Hq. apply N. unfold DA. lia. }
   assert (Bow : forall F a b, CH.ownr lp pool k F -> (forall q, ME.DL (q - k * OW.OSZ) -> ~ F pool q) -> fr F a b -> QB PB no so k m0 a -> QB PB no so k m0 b).
   { intros F a b O N R (rs1 & g & Q1 & C1 & N1 & L1). destruct (gs_clos _ _ _ _ rs1 g Q1) as (Vr1 & N01 & PBv1). exists rs1, g. split; [ exact Q1 | split; [ exact C1 | split; [ exact N1 | ] ] ].
-    refine (ME.ls_own lp pool la bco PB no so Hp Hl Hco Gl k Hk rs1 g Vr1 N01 PBv1 ME.DL F a b O N _ R L1). intros q Hq. apply N. unfold ME.DL. lia. }
+    refine (ME.ls_own lp pool la bco PB no so Hp Hl Hco Gl k rs1 g Vr1 N01 PBv1 ME.DL F a b O N _ R L1). intros q Hq. apply N. unfold ME.DL. lia. }
   assert (Off : forall (C D1 : Z -> Prop) q, (forall d, C d -> ~ D1 d) -> C (q - k * OW.OSZ) -> ~ SlotUpd.Rgs pool k D1 pool q) by (intros C D1 q N Cq (_ & X); exact (N _ Cq X)).
   assert (Ocu : forall (C : Z -> Prop) q, (forall d, C d -> ~ 460 <= d < 502) -> C (q - k * OW.OSZ) -> ~ SlotUpd.CU pool bcc k pool q)
     by (intros C q N Cq [E | (_ & X)]; [ exact (bcc_np (eq_sym E)) | exact (N _ Cq X) ]).
   assert (Stl : forall F a b, CH.ownr lp pool k F -> (forall q, 140 <= q - k * OW.OSZ < 144 -> ~ F pool q) -> fr F a b -> still k a -> still k b).
-  { intros F a b O N R. apply (LidUpd.bst_kd pool k (fun d => 140 <= d < 144) a b (Own _ F a b O N R)). intros d X. exact X. }
+  { intros F a b O N R. eapply LidUpd.bst_kd; [ exact (Own (fun d => 140 <= d < 144) F a b O N R) | intros d X; exact X ]. }
   assert (Oprg : CH.ownr lp pool k (SlotUpd.PRg pool k)) by (apply own_own; intros; lia).
   assert (Oini : CH.ownr lp pool k (MarioCou.INI pool k)) by (apply own_own; intros; lia).
-  destruct (MarioCou.mario_cou lp H12 Hsq pool bco bcc Hp Hco Hcc k Hk (QA PB no so k rs m0) (QB PB no so k m0)) with (m0 := m0) (t := t) (m' := m') (vr := vr) (st := st)
-    as (st' & bF & le & m3 & t3 & le3 & m6 & out & Es' & (rs1 & g & Q1 & C1 & N1 & L1) & HV' & XT & NF & RF); try assumption.
-  - intros a b R. apply (Aow _ a b (own_cu k)); [ intros q; apply Ocu; unfold DA; intros; lia | | | exact R ].
+  pose proof (MarioCou.mario_cou lp H12 Hsq pool bco bcc Hp Hco Hcc k Hk (QA PB no so k rs m0) (QB PB no so k m0)) as MC.
+  nxt MC. { intros a b R. apply (Aow _ a b (own_cu k)); [ intros q; apply Ocu; unfold DA; intros; lia | | | exact R ].
     + apply (Stl _ a b (own_cu k)); [ intros q; apply (Ocu (fun d => 140 <= d < 144)); intros; lia | exact R ].
-    + apply HIt. apply (Own _ _ a b (own_cu k)); [ intros q; apply (Ocu (fun d => 504 <= d < 512)); intros; lia | exact R ].
-  - intros a b R S. apply (Aow _ a b Oini); [ intros q; apply Off; unfold DA; intros; lia | exact S | | exact R ].
-    apply HIt. apply (Own _ _ a b Oini); [ intros q; apply (Off (fun d => 504 <= d < 512)); intros; lia | exact R ].
-  - intros a a1 a2 S1 S2. set (HB := SlotUpd.Rgs pool k (fun d => 504 <= d < 512)).
+    + apply HIt. apply (Own _ _ a b (own_cu k)); [ intros q; apply (Ocu (fun d => 504 <= d < 512)); intros; lia | exact R ]. }
+  nxt MC. { intros a b R S. apply (Aow _ a b Oini); [ intros q; apply Off; unfold DA; intros; lia | exact S | | exact R ].
+    apply HIt. apply (Own _ _ a b Oini); [ intros q; apply (Off (fun d => 504 <= d < 512)); intros; lia | exact R ]. }
+  nxt MC. { intros a a1 a2 S1 S2. set (HB := SlotUpd.Rgs pool k (fun d => 504 <= d < 512)).
     assert (R : fr HB a a2).
     { apply (SurfXf.fr_trans _ a a1 a2); [ apply (SurfXf.fr_store _ _ _ _ _ _ _ S1) | apply (SurfXf.fr_store _ _ _ _ _ _ _ S2) ]; cbn [size_chunk]; intros q Hq; (split; [ reflexivity | lia ]). }
     assert (O : CH.ownr lp pool k HB) by (apply own_own; intros; lia).
     apply (Aow HB a a2 O); [ intros q; apply Off; unfold DA; intros; lia | apply (Stl HB a a2 O); [ intros q; apply (Off (fun d => 140 <= d < 144)); intros; lia | exact R ] | | exact R ].
-    intros _. right. split; [ rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; cbn [size_chunk]; lia); exact (Mem.load_store_same _ _ _ _ _ _ S1) | exact (Mem.load_store_same _ _ _ _ _ _ S2) ].
-  - intros a (A & _). exact (proj2 A).
-  - intros a b R. apply (Bow _ a b (own_cu k)); [ intros q; apply Ocu; unfold ME.DL; intros; lia | exact R ].
-  - intros a b b0 Nv R (rs1 & g & Q1 & C1 & N1 & L1). destruct (gs_clos _ _ _ _ rs1 g Q1) as (Vr1 & N01 & PBv1). exists rs1, g. split; [ exact Q1 | split; [ exact C1 | split; [ exact N1 | ] ] ].
-    exact (ME.ls_new lp pool la bco PB no so Hp Hl Hco Gl k Hk rs1 g Vr1 N01 PBv1 ME.DL b0 a b Nv R L1).
-  - intros a (rs1 & g & _ & _ & _ & L1). exact (proj2 L1).
-  - intros a (rs1 & g & Q1 & _ & _ & L1) id b Sb. destruct (gs_clos _ _ _ _ rs1 g Q1) as (_ & N01 & _).
-    exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Sb) (Ple_trans _ _ _ N01 (ME.l_n _ _ _ _ _ _ _ _ _ _ _ (proj1 L1)))).
-  - intros a [(A & _) | (rs1 & g & _ & _ & _ & A)]; exact (ME.l_p _ _ _ _ _ _ _ _ _ _ _ (proj1 A)).
-  - intros a t1 a1 v1 A E1. exact (match upd_stage PB no so k rs m0 Gl Hk HA H Q a A t1 a1 v1 E1 with conj X (conj Y1 Y2) => conj X (fun s Is V => BoxHold.vm_kd lp pool bcc k a a1 s Is Y1 Y2 V) end).
-  - exact (SlotUpd.bw_o _ _ _ _ _ Bx).
-  - intros id b Sb. exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Sb) N0).
-  - intros a R _. split.
+    intros _. right. split; [ rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; cbn [size_chunk]; lia); exact (Mem.load_store_same _ _ _ _ _ _ S1) | exact (Mem.load_store_same _ _ _ _ _ _ S2) ]. }
+  nxt MC. { intros a (A & _). exact (proj2 A). }
+  nxt MC. { intros a b R. apply (Bow _ a b (own_cu k)); [ intros q; apply Ocu; unfold ME.DL; intros; lia | exact R ]. }
+  nxt MC. { intros a b b0 Nv R (rs1 & g & Q1 & C1 & N1 & L1). destruct (gs_clos _ _ _ _ rs1 g Q1) as (Vr1 & N01 & PBv1). exists rs1, g. split; [ exact Q1 | split; [ exact C1 | split; [ exact N1 | ] ] ].
+    exact (ME.ls_new lp pool la bco PB no so Hp Hl Hco Gl k rs1 g N01 PBv1 ME.DL b0 a b Nv R L1). }
+  nxt MC. { intros a (rs1 & g & _ & _ & _ & L1). exact (proj2 L1). }
+  nxt MC. { intros a (rs1 & g & Q1 & _ & _ & L1) id b Sb. destruct (gs_clos _ _ _ _ rs1 g Q1) as (_ & N01 & _).
+    exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Sb) (Ple_trans _ _ _ N01 (ME.l_n _ _ _ _ _ _ _ _ _ _ _ (proj1 L1)))). }
+  nxt MC. { intros a [(A & _) | (rs1 & g & _ & _ & _ & A)]; exact (ME.l_p _ _ _ _ _ _ _ _ _ _ _ (proj1 A)). }
+  nxt MC. { intros a t1 a1 v1 A E1. exact (match upd_stage PB no so k rs m0 Gl Hk HA H Q a A t1 a1 v1 E1 with conj X (conj Y1 Y2) => conj X (fun s Is V => BoxHold.vm_kd lp pool bcc k a a1 s Is Y1 Y2 V) end). }
+  specialize (MC m0 t m' vr st Ev Hst Es HV (SlotUpd.bw_o _ _ _ _ _ Bx)).
+  nxt MC. { intros id b Sb. exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Sb) N0). }
+  nxt MC. { intros a R _. split.
     + apply (Aow _ m0 a Oprg); [ intros q; apply Off; unfold DA; intros; lia | apply (Stl _ m0 a Oprg); [ intros q; apply (Off (fun d => 140 <= d < 144)); intros; lia | exact R ]
         | apply HIt; apply (Own _ _ m0 a Oprg); [ intros q; apply (Off (fun d => 504 <= d < 512)); intros; lia | exact R ] | exact R | ].
       split; [ exact (ME.ls_0 lp pool la bco PB no so k rs m0 Vr DA Gx D Bx) | split; [ exact Sx | left; intros ch d v _ L; exact L ] ].
     + apply (Bow _ m0 a Oprg); [ intros q; apply Off; unfold ME.DL; intros; lia | exact R | ].
-      exists rs, m0. split; [ exact Q | split; [ intros v E; exact E | split; [ apply Ple_refl | exact (ME.ls_0 lp pool la bco PB no so k rs m0 Vr ME.DL Gx D Bx) ] ] ].
-  - (* the tail, and the freed local *)
+      exists rs, m0. split; [ exact Q | split; [ intros v E; exact E | split; [ apply Ple_refl | exact (ME.ls_0 lp pool la bco PB no so k rs m0 Vr ME.DL Gx D Bx) ] ] ]. }
+  (* the tail, and the freed local *)
+    destruct MC as (st' & bF & le & m3 & t3 & le3 & m6 & out & Es' & (rs1 & g & Q1 & C1 & N1 & L1) & HV' & XT & NF & RF).
     destruct (gs_clos _ _ _ _ rs1 g Q1) as (Vr1 & N01 & PBv1). pose proof Q1 as [_ _ _ _ Rx1 _ _ _ _ _ _ _ Sx1]. pose proof (ME.l_n _ _ _ _ _ _ _ _ _ _ _ (proj1 L1)) as N3.
     assert (V3 : Mem.valid_block m3 pool) by exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) (Ple_trans _ _ _ N01 N3)).
-    assert (S3 : still k m3) by (apply (LidUpd.bst_kd pool k ME.DL g m3 (ME.l_d _ _ _ _ _ _ _ _ _ _ _ (proj1 L1))); [ intros d X; left; exact X | exact Sx1 ]).
+    assert (S3 : still k m3) by (eapply LidUpd.bst_kd; [ exact (ME.l_d _ _ _ _ _ _ _ _ _ _ _ (proj1 L1)) | intros d X; left; exact X | exact Sx1 ]).
     pose proof (SlotMore.tail_cells lp H12 Hsq pool bco bcc Hp Hco Hcc k Hk le m3 t3 le3 m6 out (SlotUpd.bw_o _ _ _ _ _ (proj2 L1)) V3 S3 XT) as R6.
     assert (Oq : CH.ownr lp pool k (SlotMore.TQr lp pool k)).
     { intros b q [(E & X) | (id & I & S)]; [ left; split; [ exact E | unfold SlotMore.Tq in X; lia ] | right; exists id; split; [ right; apply in_or_app; left; exact I | exact S ] ]. }
@@ -431,10 +432,10 @@ Proof.
     assert (NG : forall id b, Genv.find_symbol G id = Some b -> b <> bF) by (intros id b S ->; exact (NF (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) N0))).
     assert (NC : forall b w, gl G g Mint32 camera._gCamera 0 = Some (Vptr b w) -> b <> bF).
     { intros b w E ->. destruct (cam_some _ _ _ _ rs m0 Q) as (v & E0). pose proof (C1 v E0) as E1. rewrite E in E1. injection E1 as <-.
-      apply NF. eapply MR.g_cv; eassumption. }
+      exact (NF (MR.g_cv lp bm bc oc0 SafeB pool la fl gol gmo bco PB bnp no so k rs m0 Q bF w E0)). }
     pose proof (ME.hk_free lp pool la PB no so Hp Hl Gl k rs1 g N01 bF m6 m' NG NC RF N6 (ME.l_k _ _ _ _ _ _ _ _ _ _ _ L6)) as K7.
-    pose proof (ME.lc_free lp pool la PB no so Hp Hl Gl k rs1 g ME.DL m0 bF m6 m' N0 PBv N1 NF RF K7 L6) as L7.
-    refine (ME.rel_h5 lp pool la fl gol gmo bco PB no so Hp Hl Hmo Gl k bm bc bnp oc0 SafeB Snp rs1 g m' Q1 L7 _ (NW.an_ow lp bm bc oc0 SafeB m' HA')).
+    pose proof (ME.lc_free lp pool la PB no so Hp Hl k rs1 g ME.DL m0 bF m6 m' N0 PBv N1 NF RF K7 L6) as L7.
+    refine (ME.rel_h5 lp pool la fl gol gmo bco PB no so Hp Hl Hmo Gl k Hk bm bc bnp oc0 SafeB Snp rs1 g m' Q1 L7 _ (NW.an_ow lp bm bc oc0 SafeB m' HA')).
     destruct (mario_word g k Rx1) as (b1 & o1 & S1 & W1). rewrite SM in S1. injection S1 as <-.
     destruct HV' as ((b & Sb & Lb) & _). rewrite Es' in Sb. change (Genv.find_symbol G bhvM = Some b) in Sb. rewrite SM in Sb. injection Sb as <-.
     exists bM. eexists. eexists. split; [ exact W1 | ]. apply (SurfXf.fr_keep _ _ _ _ _ _ _ RF); [ | intros i _ E; exact (NG _ _ Hp E) ].

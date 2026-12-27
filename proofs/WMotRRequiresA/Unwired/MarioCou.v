@@ -17,7 +17,8 @@
 (*   has pushed the stack and curBhvCommand is still word 0 (vm_ok false)     *)
 (*   the tail needs LidPlace.bstill of his slot (oFlags and 2582 = 0):        *)
 (*   SlotMore.tail_cells; without it the tail may move his object.  No clause *)
-(*   of obj_w or H5 says it (OPEN; script word 2 sets bit 8)                  *)
+(*   of obj_w or H5 says it (OPEN: MarioEnd.Hstill); the script's OR keeps  *)
+(*   it (st_or)                                                              *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
