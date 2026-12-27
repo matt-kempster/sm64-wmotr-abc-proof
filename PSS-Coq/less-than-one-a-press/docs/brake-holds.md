@@ -65,6 +65,8 @@ The second line covers the sampled high-speed hold headings. The first allows a 
 
 ## Test queue
 
+**Follow-up.** The [upper](../instrumentation/fast-reset/upper-bends.md) and [lower](../instrumentation/fast-reset/lower-bend.md) JP runs did not get into a hold. The [phase search](bend-entry.md) found a cleaner fourth-quarter entry from supplied conditions. None of the 30,960 starts in the two earlier-contact families held. [Modeled releases](../instrumentation/fast-reset/arch-edge.md#what-if-the-faster-bends-work) test the possible payoff separately. An emulator check starting from the supplied state remains outstanding.
+
 1. Find a normal-entry input history that starts or keeps braking on the correct side of the gap. Check the slide test before assuming a C-up press works. Track inherited A and A released separately.
 2. If validation from supplied conditions is authorized later, check the first four quarters at the exact 1466 coordinates, each lower and upper wall ID, the first failure near update 255, then B and C-up timing near release. Keep this test separate from any normal-entry result.
 3. Check whether a single push near the +190 failure can change the approach while preserving braking. Inspect every quarter, especially the fourth where a returned wall hit matters.

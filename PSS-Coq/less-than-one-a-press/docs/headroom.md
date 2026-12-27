@@ -17,6 +17,8 @@ Run `python -B docs/headroom.py` from the PSS proof project to reproduce the exa
 
 ## What to test when controller work resumes
 
+**Follow-up.** [The room tests](../instrumentation/fast-reset/arch-restart.md) confirmed a fresh timer. [The 985 replay](../instrumentation/fast-reset/arch-edge.md) then demonstrated the immediate high-speed version. The [three bend tests](brake-holds.md#test-queue) have controller approaches but still lack a working charge. The original questions are kept below.
+
 1. **Keep the first rebound at the upper arch.** Start with the known floor 1585 flight. Change the approach to the rebound and look for a later transition to freefall, or a landing that sends Mario back into an airborne slide. Record the facing and clearance before the switch. The [direct-flight limits](skip-flight.md) rule out several earlier switches under their stated conditions.
 2. **Distinguish a rebound from a new action.** Record the air timer, rebound flag, floor, action, Y velocity and actual horizontal velocity on both sides of the landing. Look for a change to grounded butt slide followed immediately by leaving an edge. The earlier 1024 to 1021 departure demonstrates the pattern. Check whether the first ground update retains enough speed.
 3. **Verify access before counting the [faster braking bends](brake-holds.md).** Start from normal entry. Account for the westward or off-heading movement into the brake. Use inherited A first, then a separate release of inherited A and A up throughout. Record all four quarter-steps at any contact proposed to supply extra displacement.
