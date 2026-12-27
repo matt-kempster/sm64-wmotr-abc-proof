@@ -569,15 +569,18 @@ Section EFF.
   End STM.
 
   (* ---- 4. bodies, and the table ---- *)
-  (* any body, from what its statement does; the facts Q hold where the body starts *)
-  Lemma body_gen : forall f pcs rc lv tc l (Q0 : mem -> Prop), lv = map fst (fn_vars f) -> fpar_ok tc (map fst (fn_params f)) pcs = true ->
-    (forall e le m t le' m' out, exec_stmt function_entry2 ge e le m (fn_body f) t le' m' out -> Q0 m -> KEIL m lv e -> KTP m tc le -> St m ->
-      FR XP2 m m' /\ St m' /\ out_ok m' rc out /\ FK m m' /\ match out with Out_normal | Out_return _ => exists x, In x l /\ EF x m m' | _ => True end) ->
+  (* any body, from what its statement does, for ANY relation D that reads old
+     cells; the facts Q0 hold where the body starts *)
+  Definition olds (m m1 : mem) : Prop := forall b ch z, Plt b nl -> Mem.load ch m1 b z = Mem.load ch m b z.
+  Lemma body_rel : forall f pcs rc lv tc (Q0 : mem -> Prop) (D : mem -> mem -> Prop), lv = map fst (fn_vars f) -> fpar_ok tc (map fst (fn_params f)) pcs = true ->
     forall m vargs t m3 vres, eval_funcall function_entry2 ge m (Internal f) vargs t m3 vres -> Forall2 (vokm m) pcs vargs -> St m ->
-    (forall m1, (forall b ch z, Plt b nl -> Mem.load ch m1 b z = Mem.load ch m b z) -> Q0 m1) ->
-    FR XP2 m m3 /\ St m3 /\ vokm m3 rc vres /\ FK m m3 /\ exists x, In x l /\ EF x m m3.
+    (forall m1, olds m m1 -> Q0 m1) -> (forall m1 m2, olds m m1 -> olds m2 m3 -> D m1 m2 -> D m m3) ->
+    (forall e le m t le' m' out, exec_stmt function_entry2 ge e le m (fn_body f) t le' m' out -> bind_parameter_temps (fn_params f) vargs (create_undef_temps (fn_temps f)) = Some le ->
+      Q0 m -> KEIL m lv e -> KTP m tc le -> St m ->
+      FR XP2 m m' /\ St m' /\ out_ok m' rc out /\ FK m m' /\ match out with Out_normal | Out_return _ => D m m' | _ => True end) ->
+    FR XP2 m m3 /\ St m3 /\ vokm m3 rc vres /\ FK m m3 /\ D m m3.
   Proof.
-    intros f pcs rc lv tc l Q0 Elv Hpar Hb m vargs t m3 vres X Hva S0 HQ. inv X. rename l into l0. set (lv := map fst (fn_vars f)) in *.
+    intros f pcs rc lv tc Q0 D0 Elv Hpar m vargs t m3 vres X Hva S0 HQ HD Hb. inv X. set (lv := map fst (fn_vars f)) in *.
     match goal with C : function_entry2 _ _ _ _ _ _ _ |- _ => rename C into Hentry end. match goal with C : outcome_result_value _ _ _ _ |- _ => rename C into Hor end.
     match goal with C : Mem.free_list _ _ = Some _ |- _ => rename C into Hfree end. match goal with C : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => rename C into Xb end.
     pose proof (Hb _ _ _ _ _ _ _ Xb) as Snd0. pose proof S0 as (HP & Hnl). pose proof Hentry as Hen. inv Hen.
@@ -601,7 +604,7 @@ Section EFF.
     (* entry and exit touch no block older than nl *)
     assert (Ka : forall b ch z, Plt b nl -> Mem.load ch m1 b z = Mem.load ch m b z).
     { intros b ch z L. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ (av_unchanged_on ge (fun _ _ => True) _ _ _ _ _ Hav)); [ exact (Plt_Ple_trans _ _ _ L Hnl) | intros; exact I ]. }
-    pose proof (Snd0 (HQ _ Ka)) as Snd1. clear Snd0.
+    pose proof (Snd0 Hbp (HQ _ Ka)) as Snd1. clear Snd0.
     destruct (CamFootSound.cf_wrap ge ch_FP ch_pins cb co cf_SZ nl HG (fun x c H => proj1 (ch_pin_off x c H)) (fun x _ b _ Q => Hgcb x b Q) XP2 AI
       (ch_HInv lp cb co Hgcb nl HG cf_SZ ch_pins (or_intror eq_refl)) f vargs m e1 le1 m1 m2 _ vres m3 rc Hentry Hor Hfree S0
       (fun S1 => match Snd1 K1 HP1 S1 with conj A (conj B (conj D _)) => conj A (conj B D) end)) as (F & S' & V).
@@ -617,17 +620,30 @@ Section EFF.
       exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q (Ple_trans _ _ _ Hnl B1))). }
     refine (conj F (conj S' (conj V (conj _ _)))).
     - intros bf f0 S L. rewrite <- (Ka bf _ _ (HG _ _ S)) in L. destruct (Fk bf f0 S L) as (f1 & L1 & Q). exists f1. rewrite (Kf bf _ _ (HG _ _ S)). auto.
-    - assert (E0 : exists u, In u l0 /\ EF u m1 m2).
-      { match type of Hor with outcome_result_value ?o _ _ _ => destruct o end; cbn [outcome_result_value] in *; try contradiction; exact D. }
-      destruct E0 as (u & Iu & (E1 & E2 & E3 & E4 & E5 & E6)). exists u. split; [ exact Iu | ].
-      assert (Zk : forall z id, zk z id m1 m2 -> zk z id m m3).
-      { intros z id Q. unfold zk, gkeep in *. destruct z; intros b Sb; rewrite (Kf b _ _ (HG _ _ Sb)); [ | rewrite <- (Ka b _ _ (HG _ _ Sb)) ]; exact (Q b Sb). }
-      unfold EF, gkeep in *. split; [ | split; [ | split; [ | split; [ exact (Zk _ _ E4) | split; [ exact (Zk _ _ E5) | intros b Sb; rewrite (Kf b _ _ (HG _ _ Sb)), <- (Ka b _ _ (HG _ _ Sb)); exact (E6 b Sb) ] ] ] ] ].
-      + rewrite (Kf cb) by exact Hcbnl. rewrite <- (Ka cb) by exact Hcbnl. exact E1.
-      + destruct (e_tim u); intros b Sb; rewrite (Kf b _ _ (HG _ _ Sb)); [ | rewrite <- (Ka b _ _ (HG _ _ Sb)) ]; exact (E2 b Sb).
-      + destruct (e_ts u).
-        * intros bb f0 Sb L. rewrite (Kf bb _ _ (HG _ _ Sb)). rewrite <- (Ka bb _ _ (HG _ _ Sb)) in L. exact (E3 bb f0 Sb L).
-        * intros b Sb. rewrite (Kf b _ _ (HG _ _ Sb)), <- (Ka b _ _ (HG _ _ Sb)). exact (E3 b Sb).
+    - refine (HD m1 m2 Ka Kf _). match type of Hor with outcome_result_value ?o _ _ _ => destruct o end; cbn [outcome_result_value] in *; try contradiction; exact D.
+  Qed.
+  Lemma EF_old : forall x m m1 m2 m3, olds m m1 -> olds m2 m3 -> EF x m1 m2 -> EF x m m3.
+  Proof.
+    intros u m m1 m2 m3 Ka Kf (E1 & E2 & E3 & E4 & E5 & E6).
+    assert (Zk : forall z id, zk z id m1 m2 -> zk z id m m3).
+    { intros z id Q. unfold zk, gkeep in *. destruct z; intros b Sb; rewrite (Kf b _ _ (HG _ _ Sb)); [ | rewrite <- (Ka b _ _ (HG _ _ Sb)) ]; exact (Q b Sb). }
+    unfold EF, gkeep in *. split; [ | split; [ | split; [ | split; [ exact (Zk _ _ E4) | split; [ exact (Zk _ _ E5) | intros b Sb; rewrite (Kf b _ _ (HG _ _ Sb)), <- (Ka b _ _ (HG _ _ Sb)); exact (E6 b Sb) ] ] ] ] ].
+    + rewrite (Kf cb) by exact Hcbnl. rewrite <- (Ka cb) by exact Hcbnl. exact E1.
+    + destruct (e_tim u); intros b Sb; rewrite (Kf b _ _ (HG _ _ Sb)); [ | rewrite <- (Ka b _ _ (HG _ _ Sb)) ]; exact (E2 b Sb).
+    + destruct (e_ts u).
+      * intros bb f0 Sb L. rewrite (Kf bb _ _ (HG _ _ Sb)). rewrite <- (Ka bb _ _ (HG _ _ Sb)) in L. exact (E3 bb f0 Sb L).
+      * intros b Sb. rewrite (Kf b _ _ (HG _ _ Sb)), <- (Ka b _ _ (HG _ _ Sb)). exact (E3 b Sb).
+  Qed.
+  Lemma body_gen : forall f pcs rc lv tc l (Q0 : mem -> Prop), lv = map fst (fn_vars f) -> fpar_ok tc (map fst (fn_params f)) pcs = true ->
+    (forall e le m t le' m' out, exec_stmt function_entry2 ge e le m (fn_body f) t le' m' out -> Q0 m -> KEIL m lv e -> KTP m tc le -> St m ->
+      FR XP2 m m' /\ St m' /\ out_ok m' rc out /\ FK m m' /\ match out with Out_normal | Out_return _ => exists x, In x l /\ EF x m m' | _ => True end) ->
+    forall m vargs t m3 vres, eval_funcall function_entry2 ge m (Internal f) vargs t m3 vres -> Forall2 (vokm m) pcs vargs -> St m ->
+    (forall m1, (forall b ch z, Plt b nl -> Mem.load ch m1 b z = Mem.load ch m b z) -> Q0 m1) ->
+    FR XP2 m m3 /\ St m3 /\ vokm m3 rc vres /\ FK m m3 /\ exists x, In x l /\ EF x m m3.
+  Proof.
+    intros f pcs rc lv tc l Q0 Elv Hpar Hb m vargs t m3 vres X Hva S0 HQ.
+    refine (body_rel f pcs rc lv tc Q0 (fun a b => exists x, In x l /\ EF x a b) Elv Hpar m vargs t m3 vres X Hva S0 HQ _ (fun e le m0 t0 le' m' out Xb _ => Hb e le m0 t0 le' m' out Xb)).
+    intros m1 m2 Ka Kf (x & Ix & E). exists x. exact (conj Ix (EF_old x _ _ _ _ Ka Kf E)).
   Qed.
   Lemma ef_body_sound : forall ce t2 s f l, CEok ce -> TG t2 -> ef_body ce t2 s f = Some l -> fsd (Internal f) s l.
   Proof.
