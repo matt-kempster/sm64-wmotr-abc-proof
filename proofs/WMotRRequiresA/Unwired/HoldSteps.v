@@ -250,24 +250,34 @@ Qed.
 
 (* ---- 6. the poll and the level phase's first slice ---- *)
 Hypothesis Hfloor : os_dma_floor.
-Theorem h_srd : forall m m', Fw m -> HH Sb m -> PollFlank.srd_call lp m m' -> HH Sb m'.
+Notation HB := (HF.HB lp bm bc oc0 SafeB pool la).
+Lemma fx_HB : forall Xs m0 m, fx_off Xs = true -> existsb (Pos.eqb level_update._sCurrPlayMode) Xs = false -> LevelWalk.fx lp bm Xs m0 m ->
+  OW.obj_w G bm m0 -> phiw m0 -> HB m0 -> HB m.
 Proof.
-  intros m m' (_ & Ph & O) H C. refine (fx_HH Sb PollKeep.srd_gvars m m' ltac:(discriminate) ltac:(discriminate) ltac:(vm_compute; reflexivity) _ O Ph H).
+  intros Xs m0 m Q N F O Ph [H | (b & S & L)]; [ left; exact (fx_HH Sb Xs m0 m ltac:(discriminate) ltac:(discriminate) Q F O Ph H) | right ].
+  exists b. split; [ exact S | ]. rewrite <- L. apply (LevelWalk.fx_load lp bm Xs m0 m _ b 0 F). intros i _ [(id & I & S') | (E & _)].
+  - rewrite (Genv.genv_vars_inj G _ _ S' S) in I.
+    assert (X : existsb (Pos.eqb level_update._sCurrPlayMode) Xs = true) by (apply existsb_exists; exists level_update._sCurrPlayMode; split; [ exact I | apply Pos.eqb_refl ]). congruence.
+  - subst b. pose proof (Genv.genv_vars_inj G _ _ S Hbm_sym) as E. vm_compute in E. discriminate E.
+Qed.
+Theorem h_srd : forall m m', Fw m -> HB m -> PollFlank.srd_call lp m m' -> HB m'.
+Proof.
+  intros m m' (_ & Ph & O) H C. refine (fx_HB PollKeep.srd_gvars m m' ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) _ O Ph H).
   exact (PollKeep.srd_fx lp H12 Hfloor bm m m' C).
 Qed.
-Theorem h_mid : forall m m', Fw m -> HH Sb m -> MidKeep.mid_call lp m m' -> HH Sb m'.
+Theorem h_mid : forall m m', Fw m -> HB m -> MidKeep.mid_call lp m m' -> HB m'.
 Proof.
   intros m m' (Ok & Ph & O) H (i & C1 & C2).
   destruct (MidKeep.agt_keeps lp H12 Hfloor bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 m i C1 Ok Ph) as (_ & Ph1 & _ & O1).
-  assert (H1 : HH Sb i).
-  { refine (fx_HH Sb MidKeep.agt_gvars m i ltac:(discriminate) ltac:(discriminate) ltac:(vm_compute; reflexivity) _ O Ph H). destruct C1 as (t & v & E).
+  assert (H1 : HB i).
+  { refine (fx_HB MidKeep.agt_gvars m i ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) _ O Ph H). destruct C1 as (t & v & E).
     exact (proj2 (MidKeep.call_fx lp bm MidKeep.agt_gvars _ [] m i t v (MidKeep.fw_agt lp H12 Hfloor m) (MidKeep.PS_agt lp H12) E eq_refl)). }
-  refine (fx_HH Sb MidKeep.sgp_gvars i m' ltac:(discriminate) ltac:(discriminate) ltac:(vm_compute; reflexivity) _ (O1 O) Ph1 H1). destruct C2 as (t & v & E).
+  refine (fx_HB MidKeep.sgp_gvars i m' ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) _ (O1 O) Ph1 H1). destruct C2 as (t & v & E).
   exact (proj2 (MidKeep.call_fx lp bm MidKeep.sgp_gvars _ MidKeep.fl_sgp i m' t v (MidKeep.fw_sgp lp H12 Hfloor i) (MidKeep.PS_sgp lp H12) E eq_refl)).
 Qed.
-Theorem h_rci : forall m m', Fw m -> PollFlank.pif_a_real G m = false -> HH Sb m -> PollFlank.rci_call lp m m' -> HH Sb m'.
+Theorem h_rci : forall m m', Fw m -> PollFlank.pif_a_real G m = false -> HB m -> PollFlank.rci_call lp m m' -> HB m'.
 Proof.
-  intros m m' (Ok & Ph & O) Na H C. refine (fx_HH Sb PollFlank.rci_gvars m m' ltac:(discriminate) ltac:(discriminate) ltac:(vm_compute; reflexivity) _ O Ph H).
+  intros m m' (Ok & Ph & O) Na H C. refine (fx_HB PollFlank.rci_gvars m m' ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) _ O Ph H).
   pose proof (NoAImpliesNoFlyTwelve.Hspawn lp H12 bm bc oc0 Hbm_sym Hbc_sym Hoc0) as Hsp.
   pose proof Ph as (_ & _ & _ & Hf & _ & _ & (_ & _ & _ & Hcw & _)).
   apply (PollKeep.rci_fx lp H12 Hfloor Hsq bm m m' C).
@@ -302,7 +312,7 @@ Definition uo_steps_left := fun Hterrain Hnonterrain Hunload Hmplat Hspine =>
   HoldClear.uo_hold_left lp H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0 pool la Hp Hl
     Hterrain h_platform h_coll Hnonterrain Hunload Hmplat h_reset Hspine.
 (* an idle frame (the poll alone) keeps clause H: nothing left open *)
-Theorem poll_steps : forall m i0 i m0, Fw m -> Fw i0 -> Fw i -> PollFlank.pif_a_real G i = false -> HH Sb m ->
-  (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 -> HH Sb m0.
+Theorem poll_steps : forall m i0 i m0, Fw m -> Fw i0 -> Fw i -> PollFlank.pif_a_real G i = false -> HB m ->
+  (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 -> HB m0.
 Proof. exact (HF.poll_hold lp bm bc oc0 SafeB pool la h_srd h_mid h_rci). Qed.
 End STEPS.

@@ -577,23 +577,39 @@ Qed.
 (* what the spine has at every cut of the frame (HeightFrame.input_ok,
    pre_ok, objects_ok, tail_ok) *)
 Definition Fw (m : mem) : Prop := mem_ok_lp bm (MWF_real lp bm bc oc0 SafeB) m /\ RenderKeep.phiw lp bm m /\ OW.obj_w G bm m.
-Hypothesis Hsrd : forall m m', Fw m -> HH Sb m -> PollFlank.srd_call lp m m' -> HH Sb m'.
-Hypothesis Hmid : forall m m', Fw m -> HH Sb m -> MidKeep.mid_call lp m m' -> HH Sb m'.
+(* THE LEVEL IS ENDING: sCurrPlayMode = PLAY_MODE_CHANGE_LEVEL.  Only the
+   POST slice's game-over exit needs it: initiate_delayed_warp at
+   WARP_OP_GAME_OVER copies the backup save over the live one
+   (save_file_reload), so the cannon bit may change (unlocking writes the
+   live copy only) with a lid in any state.  It then calls warp_special(-3),
+   which sets this mode, and no later frame updates objects in this level:
+   level_pre_call asks NORMAL.  HB is the frame boundary's clause. *)
+Definition endg (m : mem) : Prop :=
+  exists b, Genv.find_symbol G level_update._sCurrPlayMode = Some b /\ Mem.load Mint16signed m b 0 = Some (Vint (Int.repr 4)).
+Definition HB (m : mem) : Prop := HH Sb m \/ endg m.
+Lemma pre_live : forall m m', HB m -> LevelFlank.level_pre_call lp m m' -> HH Sb m.
+Proof.
+  intros m m' [H | (b & S & L)] (N & _); [ exact H | exfalso ]. pose proof (N b S) as L0. cbn [Mem.loadv] in L0.
+  change (Ptrofs.unsigned Ptrofs.zero) with 0 in L0. rewrite L in L0. vm_compute in L0. discriminate L0.
+Qed.
+Hypothesis Hsrd : forall m m', Fw m -> HB m -> PollFlank.srd_call lp m m' -> HB m'.
+Hypothesis Hmid : forall m m', Fw m -> HB m -> MidKeep.mid_call lp m m' -> HB m'.
 (* 2026-12-26: pif_a_real, the capstone's own no-A premise on the poll's memory
    (HeightFrame's reachability has it for every i): PollFlank walks
    read_controller_inputs only under it *)
-Hypothesis Hrci : forall m m', Fw m -> PollFlank.pif_a_real G m = false -> HH Sb m -> PollFlank.rci_call lp m m' -> HH Sb m'.
+Hypothesis Hrci : forall m m', Fw m -> PollFlank.pif_a_real G m = false -> HB m -> PollFlank.rci_call lp m m' -> HB m'.
 Hypothesis Hpre : forall m m', Fw m -> HH Sb m -> LevelFlank.level_pre_call lp m m' -> HH Sb m'.
 (* the camera (update_camera) is in this slice (CamStep).  2026-12-26,
-   REPAIRED: from HH Sb it was FALSE (CamStep.no_lead); HH Se carries ready *)
-Hypothesis Hpost : forall m m', Fw m -> HH Se m -> LevelFlank.level_post_call lp m m' -> HH Sb m'.
+   REPAIRED twice: from HH Sb it was FALSE (CamStep.no_lead), HH Se carries
+   ready; and HH Sb after it was FALSE at the game-over exit (endg) *)
+Hypothesis Hpost : forall m m', Fw m -> HH Se m -> LevelFlank.level_post_call lp m m' -> HB m'.
 (* RST is HeightFrame.seg_rest_spec: it does NOT give this (header, 7) *)
 Variable RST : mem -> mem -> Prop.
-Hypothesis Hrest : forall m m', Fw m -> HH Sb m -> RST m m' -> HH Sb m'.
-Hypothesis Hrender : forall m m', Fw m -> HH Sb m -> RenderFlank.render_call lp bm m m' -> HH Sb m'.
+Hypothesis Hrest : forall m m', Fw m -> HB m -> RST m m' -> HB m'.
+Hypothesis Hrender : forall m m', Fw m -> HB m -> RenderFlank.render_call lp bm m m' -> HB m'.
 
-Theorem poll_hold : forall m i0 i m0, Fw m -> Fw i0 -> Fw i -> PollFlank.pif_a_real G i = false -> HH Sb m ->
-  (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 -> HH Sb m0.
+Theorem poll_hold : forall m i0 i m0, Fw m -> Fw i0 -> Fw i -> PollFlank.pif_a_real G i = false -> HB m ->
+  (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 -> HB m0.
 Proof.
   intros m i0 i m0 F F0 Fi Na H S M R. apply (Hrci i m0 Fi Na); [ | exact R ]. apply (Hmid i0 i F0); [ | exact M ].
   destruct S as [-> | S]; [ exact H | exact (Hsrd m i0 F H S) ].
@@ -604,13 +620,13 @@ Theorem frame_hold : forall m i0 i m0 ma m3 m4 m5 m6 m',
   (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 ->
   LevelFlank.level_pre_call lp m0 ma -> OP.objects_call lp ma m3 -> LevelFlank.level_post_call lp m3 m4 ->
   RST m4 m5 -> (m6 = m5 \/ RenderFlank.render_call lp bm m5 m6) -> RST m6 m' ->
-  HH Sb m -> HH Sb m'.
+  HB m -> HB m'.
 Proof.
   intros m i0 i m0 ma m3 m4 m5 m6 m' F HA Na S M R Pr O Po R1 Rn R2 H.
   assert (Q : forall x, In x [m; i0; i; m0; m3; m4; m5; m6] -> Fw x) by exact (proj1 (Forall_forall _ _) F).
-  assert (H0 : HH Sb m0) by (apply (poll_hold m i0 i m0); try assumption; apply Q; cbn; tauto).
-  assert (H3 : HH Se m3) by exact (objects_hold ma m3 HA (Hpre m0 ma (Q m0 ltac:(cbn; tauto)) H0 Pr) O).
-  assert (H5 : HH Sb m5) by exact (Hrest m4 m5 (Q m4 ltac:(cbn; tauto)) (Hpost m3 m4 (Q m3 ltac:(cbn; tauto)) H3 Po) R1).
+  assert (H0 : HB m0) by (apply (poll_hold m i0 i m0); try assumption; apply Q; cbn; tauto).
+  assert (H3 : HH Se m3) by exact (objects_hold ma m3 HA (Hpre m0 ma (Q m0 ltac:(cbn; tauto)) (pre_live m0 ma H0 Pr) Pr) O).
+  assert (H5 : HB m5) by exact (Hrest m4 m5 (Q m4 ltac:(cbn; tauto)) (Hpost m3 m4 (Q m3 ltac:(cbn; tauto)) H3 Po) R1).
   apply (Hrest m6 m' (Q m6 ltac:(cbn; tauto))); [ | exact R2 ]. destruct Rn as [-> | Rn]; [ exact H5 | exact (Hrender m5 m6 (Q m5 ltac:(cbn; tauto)) H5 Rn) ].
 Qed.
 End FRAME.
