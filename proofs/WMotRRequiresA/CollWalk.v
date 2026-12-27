@@ -1540,7 +1540,7 @@ Section CW.
     match goal with Hl : eval_lvalue _ _ _ _ _ _ _ _ |- _ =>
       destruct (lv_rawk _ _ _ _ _ _ _ _ _ ufo_u32 Hl) as (b0 & o0 & Hx' & -> & E3) end.
     destruct (slot_eq _ _ _ _ _ Hx Hx') as (-> & ->).
-    destruct (raw_k _ _ _ _ _ _ _ Hk ltac:(lia) ltac:(cbn; auto) E3) as (-> & Eo).
+    destruct (raw_k _ _ _ 66 _ _ _ Hk ltac:(lia) ltac:(cbn; auto) E3) as (-> & Eo).
     match goal with Hd : deref_loc _ _ _ _ _ _ |- _ => inv Hd end; kill_r.
     match goal with Ha : access_mode _ = By_value _ |- _ => cbn in Ha; injection Ha as <- end.
     cbn [Mem.loadv] in *. match goal with Hl : Mem.load _ _ _ (Ptrofs.unsigned _) = _ |- _ => rewrite Eo in Hl; exact Hl end.
@@ -1577,7 +1577,7 @@ Section CW.
     - auto.
     - pose proof (ev_r66 le m k v Ea Hb Hk) as L66. destruct (asg_raw _ _ _ _ _ _ _ _ _ 66 _ k A ufo_u32 ltac:(cbn; auto) ltac:(lia) ltac:(rewrite PTree.gso by exact (not_eq_sym Nx); exact Hb) Hk)
         as (v2 & v' & Ev & Hc & St & -> & _).
-      apply ev_binop in Ev as (u1 & u2 & E1 & E2 & E3). cbn [typeof] in E3, Hc. rewrite Ht in E3. apply ev_temp in E1. rewrite PTree.gss in E1. injection E1 as ->.
+      apply ev_binop in Ev as (u1 & u2 & E1 & E2 & E3). cbn [typeof] in E3, Hc. rewrite Ht in E3. apply ev_temp in E1. rewrite PTree.gss in E1. injection E1 as <-.
       destruct (binop_vint _ _ _ _ _ _ _ _ E3 ltac:(destruct Hop as [<- | [<- | []]]; cbn; auto) ltac:(cbn; auto) ltac:(cbn; auto)) as (z66 & ->).
       assert (Ec : v' = Vint z66) by (cbn in Hc; injection Hc as <-; reflexivity). subst v'.
       assert (W : forall y, Mem.load Mint32 m pool (k * OW.OSZ + 400) = Some (Vint y) -> exists y', Vint z66 = Vint y' /\ b66 y y')

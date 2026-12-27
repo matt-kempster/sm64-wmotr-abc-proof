@@ -7,11 +7,10 @@
 (*     (Hobj_cou_t, Hobj_cou_nt, mario_hole): filled when this is wired in.  *)
 (*   Hmario_turn   Mario's own turn (bhvMario's update and copy): H5 goes in *)
 (*     at Sn0 and comes out at Sn1                                           *)
-(*   Hex, Hexc     EX = the four facts the non-terrain walk needs beside HH  *)
-(*     (NonTerWalk.EX: more, bplace, buddy_env, lists_ok) through the other   *)
-(*     26 pieces of update_objects and the counter.  EnvStage has env3 for    *)
-(*     most; the box's and lid's loads for `more`, the unload's rings for     *)
-(*     lists_ok are open                                                    *)
+(*   Hex_ter   EX = the four facts the non-terrain walk needs beside HH     *)
+(*     (NonTerWalk.EX: more, bplace, buddy_env, lists_ok) through            *)
+(*     update_terrain_objects.  The other 25 pieces: HoldEx.ex_pieces; the   *)
+(*     counter: HoldEx.ex_counter                                           *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -59,8 +58,18 @@ Hypothesis Hspine : forall b, fblk b -> HF.chain G (OP.uo_env b) (fun m => AA Sb
 Hypothesis Hmario_turn : forall k m m', NW.FS lp bm bc oc0 SafeB pool la Sn0 m -> NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' ->
   NW.H5 lp bm bc oc0 SafeB pool la Sn1 m'.
 (* ---- EX ---- *)
-Hypothesis Hex : forall b j, fblk b -> (j < 27)%nat -> j <> 16%nat ->
+(* the one piece left: piece 11, the terrain walk (the poles, the boxes' and
+   lids' loads, for `more`) *)
+Hypothesis Hex_ter : OP.call_rel G (fun m => AA Sc m /\ X5 Sc m) EX OLP._update_terrain_objects.
+Lemma h_ex : forall b j, fblk b -> (j < 27)%nat -> j <> 16%nat ->
   OP.srel G (OP.uo_env b) (fun m => (AA (HF.fro j) m /\ OP.nrv G b m) /\ X5 (HF.fro j) m) EX (nth j HF.cps Sskip).
+Proof.
+  intros b j Fb Hj N16. destruct (Nat.eq_dec j 11) as [-> | N11]; [ | eapply HoldEx.ex_pieces; eassumption ].
+  rewrite (HF.cnth 3%nat 11%nat OLP._update_terrain_objects eq_refl eq_refl). apply OP.srel_call; [ reflexivity | | ].
+  - unfold OP.uo_env. rewrite PTree.gso; [ apply PTree.gempty | ]. intros E.
+    pose proof (proj1 (forallb_forall _ _) OP.uo_env_callees OLP._update_terrain_objects (OP.existsb_in OLP._update_terrain_objects OP.uo_callees ltac:(vm_compute; reflexivity))) as Q. cbv beta in Q. rewrite E, Pos.eqb_refl in Q. discriminate Q.
+  - intros bf fd m vargs t m' vr S F ((Ha & _) & Hh) E. exact (Hex_ter bf fd m vargs t m' vr S F (conj Ha Hh) E).
+Qed.
 
 (* the walk, all 57 other turns done, in HoldFrame's shape *)
 Theorem h_nonterrain : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m) (X5 Sn1) OLP._update_non_terrain_objects.
@@ -84,8 +93,30 @@ Proof.
   - split; [ eapply HoldSteps.h_reset; eassumption | eapply HoldClear.h_debug2; eassumption ].
   - eapply HoldBody.h_stores; eassumption.
   - eapply HoldBody.h_tsend; eassumption.
+  - exact h_ex.
   - intros b m0 m1 _ Ha He N U. eapply HoldEx.ex_blind; eassumption.
   - eapply HoldBody.h_blind; eassumption.
   - eapply HoldBody.h_fresh; eassumption.
+Qed.
+(* and with the counter: f_area_update_objects *)
+Theorem objects_all : forall m m', A m -> X5 Sb m -> OP.objects_call lp m m' -> X5 Se m'.
+Proof.
+  eapply HF.objects_hold; try eassumption.
+  - eapply HoldClear.h_clear; eassumption.
+  - eapply HoldWalk.terrain_hold; try eassumption. intros m (_ & _ & E & _). exact (BuddyEnv.be_pin G m E).
+  - eapply HoldSteps.h_platform; eassumption.
+  - eapply HoldSteps.h_coll; eassumption.
+  - exact h_nonterrain.
+  - eapply HoldUnl.h_unload; eassumption.
+  - eapply HoldUnl.h_mplat; eassumption.
+  - split; [ eapply HoldSteps.h_reset; eassumption | eapply HoldClear.h_debug2; eassumption ].
+  - eapply HoldBody.h_stores; eassumption.
+  - eapply HoldBody.h_tsend; eassumption.
+  - exact h_ex.
+  - intros b m0 m1 _ Ha He N U. eapply HoldEx.ex_blind; eassumption.
+  - eapply HoldBody.h_blind; eassumption.
+  - eapply HoldBody.h_fresh; eassumption.
+  - eapply HoldBody.h_counter; eassumption.
+  - intros le m t le' m' out Ha _ He X. eapply HoldEx.ex_counter; eassumption.
 Qed.
 End ALL.
