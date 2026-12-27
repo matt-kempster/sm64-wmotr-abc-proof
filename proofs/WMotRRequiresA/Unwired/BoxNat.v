@@ -303,8 +303,9 @@ Proof.
   intros P a a' t m m' [P1 P2 P3 P4 (BL & _ & _ & _ & W) [A1 A2 A3 A4 A5] P7] R I L T.
   destruct (bz_rg P m m' R (bz_of m BL)) as (BZ' & S').
   assert (K : KD (fun d => 44 <= d < 236 \/ 304 <= d < 308 \/ 340 <= d < 400 \/ 536 <= d < 604) m m') by (apply (kd_rg P _ m m' R); intros d D Q; destruct (I d Q); unfold Dw in *; lia).
-  apply np_mk; [ exact (wn_rr m m' (wn_rg P m m' R (fun d Q => proj1 (I d Q))) P2 (proj1 S')) | exact (bw_o _ _ _ _ _ P4) | exact BZ' | exact (wn_gx m m' (wn_rg P m m' R (fun d Q => proj1 (I d Q))) W) | ].
-  exists a'. split; [ lia | split; [ intros _; exact S' | split ] ].
+  pose proof (wn_rr m m' (wn_rg P m m' R (fun d Q => proj1 (I d Q))) P2 (proj1 S')) as RQ.
+  apply np_mk; [ exact RQ | exact (bw_o _ _ _ _ _ P4) | exact BZ' | exact (wn_gx m m' (wn_rg P m m' R (fun d Q => proj1 (I d Q))) W) | ].
+  exists a'. split; [ lia | split; [ intros _; exact (conj (r_sd _ _ RQ) (proj2 S')) | split ] ].
   - constructor; [ exact L | | | exact (LU.calm_kd _ m m' K ltac:(cbv beta; intros; lia) A4) | left; exact (lbit_kd _ m m' K ltac:(cbv beta; intros; lia) (blv_lbit m a A5 ltac:(lia))) ]; (refine (K _ _ _ _ _); [ cbn [size_chunk]; intros; lia | eassumption ]).
   - apply (cb_tail pool k0 x y z a a' t m' ltac:(tauto)). apply (cb_all pool k0 x y z True a t _ m m' K); [ unfold Dn; intros; lia | exact P7 ].
 Qed.
@@ -355,9 +356,10 @@ Proof.
     - intros h. apply (LU.cl_kd _ m m' 360 y y K); [ unfold BoxUpd.P3; intros; lia | exact (C6 h) ].
     - intros E. split; [ lia | exact (conj V1 G1) ].
     - exact (LU.nd_kd _ m m' K ltac:(unfold BoxUpd.P3; intros; lia) C8). }
+  assert (RQ : RR m m') by (apply wn_rr; [ apply (wn_rg _ m m' R); unfold BoxUpd.P3, Dw; intros; lia | exact P2 | exact (proj1 S') ]).
   apply np_mk; [ | exact (bw_o _ _ _ _ _ P4) | exact BZ' | apply (wn_gx m m'); [ apply (wn_rg _ m m' R); unfold BoxUpd.P3, Dw; intros; lia | exact W ] | ].
-  - apply wn_rr; [ | exact P2 | exact (proj1 S') ]. apply (wn_rg _ m m' R). unfold BoxUpd.P3, Dw. intros; lia.
-  - exists (if t =? 7 then 4 else 3). split; [ destruct (t =? 7); lia | split; [ intros _; exact S' | split ] ].
+  - exact RQ.
+  - exists (if t =? 7 then 4 else 3). split; [ destruct (t =? 7); lia | split; [ intros _; exact (conj (r_sd _ _ RQ) (proj2 S')) | split ] ].
     + constructor; [ exact La | | exact Lt | exact (LU.calm_kd _ m m' K ltac:(unfold BoxUpd.P3; intros; lia) A4)
       | left; exact (lbit_kd _ m m' K ltac:(unfold BoxUpd.P3; intros; lia) (blv_lbit m 3 A5 ltac:(lia))) ]; (refine (K _ _ _ _ _); [ cbn [size_chunk]; unfold BoxUpd.P3; intros; lia | eassumption ]).
     + unfold tailc. destruct (Z.eqb_spec t 7) as [E | E]; cbn [Z.eqb Pos.eqb]; apply Go; [ right; auto | left ].
