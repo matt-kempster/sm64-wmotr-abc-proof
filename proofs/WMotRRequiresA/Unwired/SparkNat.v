@@ -212,9 +212,8 @@ End SPARK.
 Lemma spark_fn : forall lp, linked12 lp -> forall f b fd, In f SNATS -> Genv.find_symbol (lp_ge lp) f = Some b -> Genv.find_funct (lp_ge lp) (Vptr b Ptrofs.zero) = Some fd ->
   exists c, In c SBOD /\ fd = Internal (snd c).
 Proof.
-  intros lp H12 f b fd I S F. unfold SNATS in I. cbn [In] in I. unfold SBOD. destruct I as [<- | [<- | [<- | []]]]; eexists;
-    (split; [ | refine (is_fn lp H12 9 _ _ _ _ _ S F); cbn [snd]; vm_compute; reflexivity ]).
-  - left; reflexivity.
-  - right; left; reflexivity.
-  - right; right; left; reflexivity.
+  intros lp H12 f b fd I S F. unfold SNATS in I. cbn [In] in I. unfold SBOD. destruct I as [<- | [<- | [<- | []]]].
+  - exists (SLOOP, BO.f_bhv_sparkle_spawn_loop). split; [ left; reflexivity | ]. refine (is_fn lp H12 9 _ _ _ _ _ S F). vm_compute. reflexivity.
+  - exists (BO._bhv_particle_init, BO.f_bhv_particle_init). split; [ right; left; reflexivity | ]. refine (is_fn lp H12 9 _ _ _ _ _ S F). vm_compute. reflexivity.
+  - exists (BO._bhv_particle_loop, BO.f_bhv_particle_loop). split; [ right; right; left; reflexivity | ]. refine (is_fn lp H12 9 _ _ _ _ _ S F). vm_compute. reflexivity.
 Qed.
