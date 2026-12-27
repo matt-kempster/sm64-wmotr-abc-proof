@@ -2,7 +2,7 @@
 (* ObjStep.v -- the objects step's REST ROW from the real loop body         *)
 (* (GOAL 2 objects, W3, 2026-11-07).                                       *)
 (*                                                                         *)
-(* ObjStepSplit.step_rest_row (one object's update keeps Pobjl and leaves  *)
+(* StepFree.step_row_f (one object's update keeps Pobjl and leaves          *)
 (* the object in its ring) for the REAL update_objects_starting_at and     *)
 (* update_objects_during_time_stop, whose loop body up to the cursor       *)
 (* advance (ObjLoop.loop_pre) is, read off the generated AST (vm):         *)
@@ -24,7 +24,7 @@
 (* object runs in -- premises about Pobjl / INV_k memories only.           *)
 (* TERRAIN (2026-11-08): the same walk generic in the ghost fact (rest_saX *)
 (* / rest_tsX); with XT (ring + ter_abd, ter_post minus the counter) it    *)
-(* gives ObjStepSplit.ter_rest_row from cou_keeps_t and the counter row    *)
+(* gives StepFree.ter_row_f from cou_keeps_t and the counter row           *)
 (* ter_ctr_row (census: TerCtrCensus).                                     *)
 (* HSafeB_scr (the scripts are SafeB) is a section hypothesis here; the    *)
 (* capstones discharge it from SafeB_syms_ok (d) (scr_safe below).         *)
@@ -39,7 +39,7 @@ From SM64.Proofs Require Interp.CMem.
 From SM64.Proofs Require SpawnBodies CensusV2 SpawnInit ActionValueFrame Taint.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ClearKeep BhvStep ObjFamily ObjLoop
-  ObjStepSplit UnloadRows RenderAnim RenderKeep FpuFloor ObjSelf BhvKeep.
+  UnloadRows RenderAnim RenderKeep FpuFloor ObjSelf BhvKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit ObjRows ObjGfl ObjFld ObjFldLo FieldWin FieldWinCensus.
 From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone StoreKeeps HsKeep HbKeep LcdKeep TyPosKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjFlags RestKeep SpawnOw SpawnRow StepFree NvTab NativeVals GsfrKeep PreKeep PostKeep.

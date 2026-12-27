@@ -116,7 +116,7 @@ Proof.
 Qed.
 (* CLAUSE H (WITH EX) THROUGH THE REAL update_objects *)
 Theorem uo_all : forall m vargs t m' vr, A m -> X5 Sb m ->
-  eval_funcall function_entry2 G m (Internal OLP.f_update_objects) vargs t m' vr -> X5 Se m'.
+  eval_funcall function_entry2 G m (Internal OLP.f_update_objects) vargs t m' vr -> A m' /\ X5 Se m'.
 Proof.
   eapply HF.uo_hold; try eassumption.
   - eapply HoldClear.h_clear; eassumption.
@@ -134,12 +134,13 @@ Proof.
   - exact h_ex.
   - intros b m0 m1 _ Ha He N U. eapply HoldEx.ex_blind; eassumption.
   - eapply HoldBody.h_blind; eassumption.
+  - intros b m0 m1 Fb Ha N U. eapply HoldBody.pc_blind with (m := m0); eassumption.
   - exact sp_ter.
   - exact sp_nt.
   - eapply HoldBody.h_fresh; eassumption.
 Qed.
 (* and with the counter: f_area_update_objects *)
-Theorem objects_all : forall m m', A m -> X5 Sb m -> OP.objects_call lp m m' -> X5 Se m'.
+Theorem objects_all : forall m m', A m -> X5 Sb m -> OP.objects_call lp m m' -> A m' /\ X5 Se m'.
 Proof.
   eapply HF.objects_hold; try eassumption.
   - eapply HoldClear.h_clear; eassumption.
@@ -157,6 +158,7 @@ Proof.
   - exact h_ex.
   - intros b m0 m1 _ Ha He N U. eapply HoldEx.ex_blind; eassumption.
   - eapply HoldBody.h_blind; eassumption.
+  - intros b m0 m1 Fb Ha N U. eapply HoldBody.pc_blind with (m := m0); eassumption.
   - exact sp_ter.
   - exact sp_nt.
   - eapply HoldBody.h_fresh; eassumption.

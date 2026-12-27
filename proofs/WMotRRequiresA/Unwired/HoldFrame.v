@@ -347,6 +347,7 @@ Hypothesis Hex : forall b j, fblk b -> (j < 27)%nat -> j <> 16%nat ->
   OP.srel G (OP.uo_env b) (fun m => (AA (fro j) m /\ OP.nrv G b m) /\ X5 (fro j) m) EX (nth j cps Sskip).
 Hypothesis Hexb : forall b m m', fblk b -> A m -> EX m -> OP.noref G b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m' -> EX m'.
 Hypothesis Hblind : forall b m m' i, fblk b -> A m -> HH i m -> OP.noref G b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m' -> HH i m'.
+Hypothesis Hablind : forall b m m', fblk b -> A m -> OP.noref G b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m' -> A m'.
 (* the spine's half, the rows of ObjPhase.uo_keeps, piece by piece; the two
    walks over the object lists come from the joint induction instead: their
    step rows assume S1 (and PL), which the spine alone does not carry *)
@@ -601,7 +602,7 @@ Proof.
 Qed.
 (* CLAUSE H THROUGH THE REAL update_objects *)
 Theorem uo_hold : forall m vargs t m' vr, A m -> X5 Sb m ->
-  eval_funcall function_entry2 G m (Internal OLP.f_update_objects) vargs t m' vr -> X5 Se m'.
+  eval_funcall function_entry2 G m (Internal OLP.f_update_objects) vargs t m' vr -> A m' /\ X5 Se m'.
 Proof.
   intros m vargs t m' vr HA HB Hev. inv Hev.
   match goal with Hfe : function_entry2 _ _ _ _ _ _ _ |- _ => inv Hfe end.
@@ -623,7 +624,7 @@ Proof.
   destruct (R _ _ _ _ _ _ (conj (conj HA1 (conj (Mem.valid_new_block _ _ _ _ _ Hal) N1)) HY0) X) as ((HA2 & _ & Hn2) & HB2 & _).
   match goal with Hfr : Mem.free_list _ _ = Some _ |- _ => change (blocks_of_env G (OP.uo_env b1)) with [(b1, 0, 240)] in Hfr; apply OP.free_list_one in Hfr; rename Hfr into Hfree end.
   assert (Un : Mem.unchanged_on (fun b' _ => b' <> b1) _ m') by (apply (Mem.free_unchanged_on _ _ _ _ _ _ Hfree); intros i _ N; exact (N eq_refl)).
-  exact (conj (Hblind b1 _ _ Se Fb HA2 (proj1 HB2) Hn2 Un) (Hexb b1 _ _ Fb HA2 (proj2 HB2) Hn2 Un)).
+  exact (conj (Hablind b1 _ _ Fb HA2 Hn2 Un) (conj (Hblind b1 _ _ Se Fb HA2 (proj1 HB2) Hn2 Un) (Hexb b1 _ _ Fb HA2 (proj2 HB2) Hn2 Un))).
 Qed.
 
 (* ---- 7. the two conclusions ---- *)
@@ -665,7 +666,7 @@ Hypothesis Hcounter : forall le m t le' m' out, A m -> HH Sb m ->
   exec_stmt function_entry2 G empty_env le m OP.auo_counter t le' m' out -> A m' /\ HH Sb m'.
 Hypothesis Hexc : forall le m t le' m' out, A m -> HH Sb m -> EX m ->
   exec_stmt function_entry2 G empty_env le m OP.auo_counter t le' m' out -> EX m'.
-Theorem objects_hold : forall m m', A m -> X5 Sb m -> OP.objects_call lp m m' -> X5 Se m'.
+Theorem objects_hold : forall m m', A m -> X5 Sb m -> OP.objects_call lp m m' -> A m' /\ X5 Se m'.
 Proof.
   intros m m' HA HB (t & vr & E). inv E.
   match goal with Hfe : function_entry2 _ _ _ _ _ _ _ |- _ => inv Hfe end.
@@ -676,7 +677,7 @@ Proof.
     rename Hx into X end.
   apply RenderAnim.seq_inv in X as [(tq1 & leq1 & mq1 & tq2 & X1 & X2) | (X1 & Xn)]; [ | exfalso; refine (Xn (OP.falls_out _ _ _ _ _ _ _ _ _ _ X1)); vm_compute; reflexivity ].
   destruct (Hcounter _ _ _ _ _ _ HA (proj1 HB) X1) as (HA1 & HB0). pose proof (conj HB0 (Hexc _ _ _ _ _ _ HA (proj1 HB) (proj2 HB) X1)) as HB1.
-  refine (OP.srel_call G empty_env (fun m0 => A m0 /\ X5 Sb m0) (X5 Se) None area._update_objects (Tfunction (tint :: nil) tvoid cc_default) _ eq_refl (PTree.gempty _ _) _ _ _ _ _ _ _ (conj HA1 HB1) X2).
+  refine (OP.srel_call G empty_env (fun m0 => A m0 /\ X5 Sb m0) (fun m0 => A m0 /\ X5 Se m0) None area._update_objects (Tfunction (tint :: nil) tvoid cc_default) _ eq_refl (PTree.gempty _ _) _ _ _ _ _ _ _ (conj HA1 HB1) X2).
   intros bf fd m0 va t0 m0' vr0 S F (Ha & Hb) Ev. rewrite (OP.auo_fun lp H12 bf fd S F) in Ev. exact (uo_hold m0 va t0 m0' vr0 Ha Hb Ev).
 Qed.
 
@@ -754,7 +755,7 @@ Proof.
   { destruct H0 as [H0 | H0]; [ exact H0 | exfalso ]. destruct H0 as (b & Sb0 & L). destruct Pr as (N & _). pose proof (N b Sb0) as L0. cbn [Mem.loadv] in L0.
     change (Ptrofs.unsigned Ptrofs.zero) with 0 in L0. rewrite L in L0. vm_compute in L0. discriminate L0. }
   assert (F0 : Fw m0) by (apply Q; cbn; tauto).
-  assert (H3 : X5 Se m3) by exact (objects_hold ma m3 HA (conj (Hpre m0 ma F0 (proj1 H1) Pr) (Hexpre m0 ma F0 H1 Pr)) O).
+  assert (H3 : X5 Se m3) by exact (proj2 (objects_hold ma m3 HA (conj (Hpre m0 ma F0 (proj1 H1) Pr) (Hexpre m0 ma F0 H1 Pr)) O)).
   assert (H4 : HBX m4).
   { pose proof (Q m3 ltac:(cbn; tauto)) as F3. destruct (Hexpost m3 m4 F3 H3 Po) as [X | X]; [ | right; exact X ].
     destruct (Hpost m3 m4 F3 (proj1 H3) Po) as [B | B]; [ left; exact (conj B X) | right; exact B ]. }

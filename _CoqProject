@@ -427,7 +427,6 @@ proofs/WMotRRequiresA/EnvSwap.v
 proofs/WMotRRequiresA/ObjFamily.v
 proofs/WMotRRequiresA/ObjPhase.v
 proofs/WMotRRequiresA/ObjLoop.v
-proofs/WMotRRequiresA/ObjStepSplit.v
 proofs/WMotRRequiresA/ObjCensus.v
 proofs/WMotRRequiresA/BhvVM.v
 proofs/WMotRRequiresA/BhvStep.v
@@ -541,7 +540,6 @@ proofs/WMotRRequiresA/PostKeep.v
 proofs/WMotRRequiresA/Unwired/FlgNat.v
 proofs/WMotRRequiresA/StepFree.v
 proofs/WMotRRequiresA/ObjStep.v
-proofs/WMotRRequiresA/StepAct.v
 proofs/WMotRRequiresA/TerCtrCensus.v
 proofs/WMotRRequiresA/NativeVmCensus.v
 proofs/WMotRRequiresA/NativeSweep.v
@@ -668,6 +666,7 @@ proofs/WMotRRequiresA/Unwired/PoleHold.v
 proofs/WMotRRequiresA/Unwired/ScriptEntry.v
 proofs/WMotRRequiresA/Unwired/NonTerTurn.v
 proofs/WMotRRequiresA/Unwired/HoldEx.v
+proofs/WMotRRequiresA/Unwired/HoldSpine.v
 proofs/WMotRRequiresA/Unwired/HoldAll.v
 proofs/WMotRRequiresA/Unwired/MarioTurn.v
 proofs/WMotRRequiresA/Unwired/BoxSpawn.v
