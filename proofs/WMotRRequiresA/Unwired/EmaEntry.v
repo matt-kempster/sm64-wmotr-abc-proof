@@ -8,8 +8,12 @@
 (*   DROP         x z, his object's x z and gTimeStopState kept, y over      *)
 (*                -8000                                                     *)
 (*   stage_entry  gent, nod0, weq and H: every lid gone, he is at the entry  *)
-(*   entry_closed MarioEma.run_entry of the real execute_mario_action; one   *)
-(*                premise left beside the stage facts: over_low (y >= -7900) *)
+(*   entry_closed MarioEma.run_entry of the real execute_mario_action, from  *)
+(*                the stage facts, SavePin.low_y and the floor under the     *)
+(*                entry point (BuddyGeo.etop, in BuddyEnv.flr1)              *)
+(*   low_step     the same call keeps SavePin.low_y: he is at 1669 or more,  *)
+(*                and lands on, stays over or keeps to a floor at 1669 or    *)
+(*                more in every branch of the quarter step (QStep)           *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith List Lia Reals Lra.
@@ -24,7 +28,7 @@ From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMo
 From SM64.Proofs.WMotRRequiresA Require Import RegRange FloorList FloorHeight FloorExec FfWorld CollSlots.
 From SM64.Proofs.WMotRRequiresA Require AnimData AnimWorld AnimKeep SmaFoot AirXc GeoCalls GeoSquish SurfXf MarioFoot ObjPhase.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import WallOff HoldMore WallStay EmaCalls GeoStay.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold HoldKeep SpawnStay StepCalls BuddyGeo EntryFloor QStep AirStay SpawnRun TalkText TabsSine EmaDisp HoldFrame BuddyFloat MarioEma EmaTalk EmaQuiet.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold SavePin HoldKeep SpawnStay StepCalls BuddyGeo EntryFloor QStep AirStay SpawnRun TalkText TabsSine EmaDisp HoldFrame BuddyFloat MarioEma EmaTalk EmaQuiet.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaChain.
 From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
@@ -65,7 +69,7 @@ Proof.
 Qed.
 Lemma stay_drop : forall ge bm m m1 m2, (LOm ge bm m -> LOm ge bm m1) -> STAY ge bm m m1 -> DROP ge bm m1 m2 -> DROP ge bm m m2.
 Proof.
-  intros ge bm m m1 m2 Q S [A B (y & C & Cy & L) M T O].
+  intros ge bm m m1 m2 Q S [A B (y & C & Cy & Lw) M T O].
   assert (K : forall z ch, In (z, ch) bm_cells -> Mem.load ch m1 bm z = Mem.load ch m bm z) by exact (sy_bm _ _ _ _ S).
   split.
   - rewrite A. apply K. unfold bm_cells; cbn [In]; auto 12.
@@ -419,23 +423,17 @@ Proof using H12 Hbm Hdma.
   refine (EmaDisp.store8 lp bm Hbm m1 m' w (fw_bo d) (fw_oo d) (ff_Spool _ _ _ _ F) _ S). rewrite (dr_mo _ _ _ _ D). exact (ff_Lo _ _ _ _ F).
 Qed.
 
-(* PREMISE LEFT: his height before the call, y >= -7900.  his_y says only
-   y >= -8000, and the step may take him 100 down; in the game he is at the
-   warp's height, 2669.  No fact of the frame names it: his view has no y.
-   HoldFrame's stages (Sb .. Sn0) would have to carry it, as they do gent *)
-Definition over_low (m : mem) : Prop := exists y, Mem.load Mfloat32 m bm 64 = Some (Vsingle y) /\ Float32.cmp Cle (fi (-7900)) y = true.
-
-Theorem entry_closed : forall c m m' km v a st sx sz ox oz tm, budget_ok c -> FS lp bm MWF (MF.Frame_start c m) m -> coll_slots bm m ->
+(* the call as DROP *)
+Theorem entry_drop : forall c m m' km v, budget_ok c -> FS lp bm MWF (MF.Frame_start c m) m -> coll_slots bm m ->
   LidHold.hold ge m -> more ge m -> LidHold.rd_view ge m = Some v -> LidHold.talk v = false -> LidHold.v_unl v = true -> LidHold.v_lids v <> [] ->
-  (* the stage facts at Mario's update *)
-  HF.gent v = true -> HF.nod0 v = true -> HF.weq v = true -> over_low m ->
+  HF.gent v = true -> HF.nod0 v = true -> HF.weq v = true -> SavePin.low_y ge m -> BuddyGeo.etop ge m ->
   0 <= km < LidHold.OW.NSLOT ->
   LidHold.gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
   (forall pool mo, HK.mslot ge m pool mo -> mo = Ptrofs.repr (km * LidHold.OW.OSZ)) -> MF.MFw ge bm m m' ->
-  HK.his ge m' a st sx sz ox oz tm -> HoldKeep.bud_free ge m -> EmaQuiet.text_bud ge m ->
-  forall vargs t vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> MarioEma.run_entry ge m' v a st sx sz ox oz tm.
+  forall vargs t vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr ->
+  FS lp bm MWF (MF.Frame_start c m) m' /\ DROP ge bm m m' /\ LOm ge bm m.
 Proof using All.
-  intros c m m' km v a st sx sz ox oz tm Hb HF0 Hsl Ho M R T Un NL Gt N0 Wq (y & Ly & Ylo) Rk Gm Mo F S BF TB vargs t vr Hev.
+  intros c m m' km v Hb HF0 Hsl Ho M R T Un NL Gt N0 Wq Low Et Rk Gm Mo F vargs t vr Hev.
   pose proof (HK.hold_v ge m v Ho R) as Hv.
   destruct (stage_entry v Hv Gt N0 Wq T Un NL) as (Gn & Bx & En & Esx & Esz).
   destruct (EmaTalk.view_cells _ _ _ R) as [Ca _ Cx Cz (b & o & Co & Cox & Coz) Ct _]. rewrite (gl_bm m) in Ca, Cx, Cz.
@@ -444,9 +442,13 @@ Proof using All.
   rewrite Ea in Ca.
   destruct M as (v0 & p0 & l0 & b0 & R0 & _ & _ & _ & _ & WO & HY & _). rewrite R in R0. injection R0 as <-.
   destruct (HY (or_intror (conj Un (conj NL En)))) as (b1 & y1 & Sb & Ly1 & By). rewrite Hbm in Sb. injection Sb as <-.
-  change M_PY with 64 in Ly1. rewrite Ly in Ly1. injection Ly1 as <-.
-  assert (By' : LidHold.btw (-7900) 8000 y = true).
-  { unfold LidHold.btw in By |- *. apply andb_prop in By as (_ & By). rewrite Ylo, By. reflexivity. }
+  change M_PY with 64 in Ly1. rename y1 into y, Ly1 into Ly.
+  assert (Hy : SavePin.hgt ge m = Some (Vsingle y)) by (unfold SavePin.hgt; rewrite gl_bm; exact Ly).
+  assert (By' : LidHold.btw (-7900) 8000 y = true)
+    by (apply (SavePin.low_over ge m v y Low R En Un NL Hy); unfold LidHold.btw in By; apply andb_prop in By as (_ & By); exact By).
+  assert (LM : LOm ge bm m).
+  { split; [ exact Et | ]. destruct (Low v R) as (y1 & Y1 & L1); [ unfold SavePin.low_at; rewrite En, Un; destruct (LidHold.v_lids v); [ destruct (NL eq_refl) | reflexivity ] | ].
+    rewrite Hy in Y1. injection Y1 as <-. exists y. exact (conj Ly L1). }
   assert (P : Pos3 bm m (fi (-67)) y (fi (-16))) by exact (conj Cx (conj Ly Cz)).
   assert (C : calm ge m (fi (-67)) (fi (-16))) by exact (entry_calm ge m v (fi (-67)) (fi (-16)) WO Un NL En ltac:(vm_compute; reflexivity)).
   assert (QQ : FS lp bm MWF (MF.Frame_start c m) m' /\ DROP ge bm m m').
@@ -462,8 +464,28 @@ Proof using All.
                 ltac:(rewrite (mobj_eq _ _ Kf), Gm; symmetry; exact (MF.mf_mo _ _ _ _ Kf))
                 (fun pool mo Ms => Mo pool mo (Mb pool mo Ms)) (calm_mf _ _ _ _ _ _ Kf C)
                 ltac:(destruct P as (P1 & P2 & P3); unfold Pos3; rewrite !K by (unfold bm_cells; cbn [In]; auto 12); auto) By' Ev) as (Z & D).
-    exact (conj Z (stay_drop _ _ _ _ _ Y D)). }
-  destruct QQ as (HF1 & D).
+    assert (LQ : LOm ge bm m -> LOm ge bm m1).
+    { intros (E1 & y2 & L2 & Lo2). split; [ exact (etop_mf _ _ _ _ Kf E1) | ]. exists y2. split; [ rewrite (K 64 Mfloat32) by (unfold bm_cells; cbn [In]; auto 12); exact L2 | exact Lo2 ]. }
+    exact (conj Z (stay_drop _ _ _ _ _ LQ Y D)). }
+  destruct QQ as (Q1 & Q2). exact (conj Q1 (conj Q2 LM)).
+Qed.
+
+Theorem entry_closed : forall c m m' km v a st sx sz ox oz tm, budget_ok c -> FS lp bm MWF (MF.Frame_start c m) m -> coll_slots bm m ->
+  LidHold.hold ge m -> more ge m -> LidHold.rd_view ge m = Some v -> LidHold.talk v = false -> LidHold.v_unl v = true -> LidHold.v_lids v <> [] ->
+  (* the stage facts at Mario's update *)
+  HF.gent v = true -> HF.nod0 v = true -> HF.weq v = true -> SavePin.low_y ge m -> BuddyGeo.etop ge m ->
+  0 <= km < LidHold.OW.NSLOT ->
+  LidHold.gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
+  (forall pool mo, HK.mslot ge m pool mo -> mo = Ptrofs.repr (km * LidHold.OW.OSZ)) -> MF.MFw ge bm m m' ->
+  HK.his ge m' a st sx sz ox oz tm -> HoldKeep.bud_free ge m -> EmaQuiet.text_bud ge m ->
+  forall vargs t vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> MarioEma.run_entry ge m' v a st sx sz ox oz tm.
+Proof using All.
+  intros c m m' km v a st sx sz ox oz tm Hb HF0 Hsl Ho M R T Un NL Gt N0 Wq Low Et Rk Gm Mo F S BF TB vargs t vr Hev.
+  pose proof (HK.hold_v ge m v Ho R) as Hv.
+  destruct (stage_entry v Hv Gt N0 Wq T Un NL) as (Gn & Bx & En & Esx & Esz).
+  destruct (EmaTalk.view_cells _ _ _ R) as [_ _ _ _ (b & o & Co & Cox & Coz) Ct _].
+  assert (Ea : LidHold.v_act v = 6450) by (unfold LidHold.entry in En; apply andb_prop in En as (En & _); apply andb_prop in En as (En & _); exact (proj1 (Z.eqb_eq _ _) En)).
+  destruct (entry_drop c m m' km v Hb HF0 Hsl Ho M R T Un NL Gt N0 Wq Low Et Rk Gm Mo F vargs t vr Hev) as (HF1 & D & LM).
   assert (ND : ~ is_dlg a).
   { intros Da. pose proof (EmaQuiet.quiet_start ge bm m m' km v Hbm R (proj2 Hsl) Rk Gm Mo F
       (proj1 (proj2 (proj2 (proj2 (proj2 (proj1 (proj2 HF1))))))) a st sx sz ox oz tm S BF TB Da) as E. rewrite Ea in E. destruct Da as [X | X]; rewrite X in E; discriminate E. }
@@ -472,16 +494,69 @@ Proof using All.
   rewrite LidHold.CM.load_eq in Cox, Coz, Sox, Soz. change O_POSX with 160 in *. change O_POSZ with 168 in *.
   rewrite (dr_ob _ _ _ _ D b o 160 Gm (or_introl eq_refl)), Cox in Sox. rewrite (dr_ob _ _ _ _ D b o 168 Gm (or_intror eq_refl)), Coz in Soz.
   injection Sox as <-. injection Soz as <-.
-  assert (Et : LidHold.gl ge m' Mint32 OLP._gTimeStopState 0 = LidHold.gl ge m Mint32 OLP._gTimeStopState 0).
+  assert (Etm : LidHold.gl ge m' Mint32 OLP._gTimeStopState 0 = LidHold.gl ge m Mint32 OLP._gTimeStopState 0).
   { unfold LidHold.gl. destruct (Genv.find_symbol ge OLP._gTimeStopState) as [g|] eqn:Sg; [ | reflexivity ]. rewrite !LidHold.CM.load_eq. exact (dr_tm _ _ _ _ D g Sg). }
-  rewrite Et, Ct in St. injection St as <-.
+  rewrite Etm, Ct in St. injection St as <-.
   split; try reflexivity; try assumption.
   - intros _. exact Ea.
-  - intros _. destruct (dr_y _ _ _ _ D) as (y2 & Ly2 & Lo2). exists bm, y2. split; [ exact Hbm | split; [ exact Ly2 | ] ].
+  - intros _. destruct (dr_y _ _ _ _ D) as (y2 & Ly2 & Lo2 & _). exists bm, y2. split; [ exact Hbm | split; [ exact Ly2 | ] ].
     unfold LidHold.btw. rewrite Lo2. cbn [andb].
     destruct (FS_rd lp bm MWF (MF.Frame_start c m) Hb m' HF1) as (_ & _ & _ & c2 & (_ & _ & _ & Py & _) & ((Fy & _) & Bd & _)).
     change OFS_POSY with 64 in Py. rewrite Ly2 in Py. injection Py as ->.
     pose proof (credit_nonneg (c_action c2) (state_of c2) (timer_of c2) (Binary.B2R 24 128 (c_vely c2))) as Cn. unfold credit_of, PHI_K, PHI_A in Bd.
     destruct (fi_v 8000 ltac:(lia)) as ((F2 & _) & V2). apply (cmp_R Cle); [ exact Fy | exact F2 | ]. rewrite V2. lra.
+Qed.
+
+(* the lids and the unlock flag, through HK0 alone *)
+Lemma view_ul : forall m v pool la, Genv.find_symbol ge OLP._gObjectPool = Some pool -> Genv.find_symbol ge OLP._gObjectListArray = Some la ->
+  LidHold.rd_view ge m = Some v -> LidHold.rd_unl ge m = Some (LidHold.v_unl v)
+  /\ exists lk, LidHold.ring_runs ge m pool la 9 LidHold.OW.LIDS = Some lk /\ LidHold.OW.all_some (map (LidHold.rd_lid m pool) lk) = Some (LidHold.v_lids v).
+Proof using Type.
+  intros m v pool la Sp Sl H. unfold LidHold.rd_view in H. rewrite Sp, Sl in H. destruct (LidHold.rd_unl ge m) as [un|]; [ | discriminate H ].
+  repeat match type of H with
+    | match LidHold.ring_runs _ _ _ _ _ _ with _ => _ end = _ => fail 1
+    | match ?X with _ => _ end = Some _ => destruct X; try discriminate H end.
+  destruct (LidHold.ring_runs ge m pool la 9 LidHold.OW.LIDS) as [lk|]; [ | discriminate H ].
+  destruct (LidHold.ring_runs ge m pool la 4 LidHold.BUDS) as [bk|]; [ | discriminate H ].
+  destruct (LidHold.OW.all_some (map (LidHold.rd_lid m pool) lk)) as [ls|] eqn:E; [ | discriminate H ].
+  destruct (LidHold.OW.all_some _) in H; [ | discriminate H ]. injection H as <-. split; [ reflexivity | ]. exists lk. exact (conj eq_refl E).
+Qed.
+Lemma ul_same : forall m m' v w, HK.HK0 ge m m' -> HK.apart ge m -> LidHold.rd_view ge m = Some v -> LidHold.rd_view ge m' = Some w ->
+  LidHold.v_unl w = LidHold.v_unl v /\ LidHold.v_lids w = LidHold.v_lids v.
+Proof using Type.
+  intros m m' v w K A R R'. pose proof A as (pool & la & km & M & Rk & Sl & Out). pose proof (proj1 M) as Sp.
+  destruct (view_ul m v pool la Sp Sl R) as (U1 & lk & R9 & L9). destruct (view_ul m' w pool la Sp Sl R') as (U2 & lk' & R9' & L9').
+  split; [ rewrite (HK.unl_eq ge m m' K) in U2; congruence | ].
+  assert (Q9 := R9). unfold LidHold.ring_runs in Q9. destruct (LidHold.OW.ring_i m pool la 9) as [r9|] eqn:E9; [ | discriminate Q9 ]. injection Q9 as <-.
+  pose proof (Out 9%nat r9 (or_intror eq_refl) E9) as N9.
+  erewrite HK.ring_runs_eq in R9' by eassumption. rewrite R9 in R9'. injection R9' as <-.
+  assert (E : map (LidHold.rd_lid m' pool) (filter (fun k => LidHold.OW.runs ge pool m k LidHold.OW.LIDS) r9) = map (LidHold.rd_lid m pool) (filter (fun k => LidHold.OW.runs ge pool m k LidHold.OW.LIDS) r9)).
+  { apply map_ext_in. intros k I. apply filter_In in I as (I & _). eapply HK.lid_eq; try eassumption.
+    - exact (proj1 (proj2 (ObjLoop.ring_i_spec _ _ _ _ _ E9) k I)).
+    - intros ->. exact (N9 I). }
+  rewrite E, L9 in L9'. congruence.
+Qed.
+
+(* his height after the call.  Talking (EmaTalk.talk_closed) he is not in 6450 *)
+Theorem low_step : forall c m m' km v a st sx sz ox oz tm, budget_ok c -> FS lp bm MWF (MF.Frame_start c m) m -> coll_slots bm m ->
+  LidHold.hold ge m -> more ge m -> LidHold.rd_view ge m = Some v -> HK.apart ge m ->
+  HF.gent v = true -> HF.nod0 v = true -> HF.weq v = true -> SavePin.low_y ge m -> BuddyGeo.etop ge m ->
+  0 <= km < LidHold.OW.NSLOT ->
+  LidHold.gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
+  (forall pool mo, HK.mslot ge m pool mo -> mo = Ptrofs.repr (km * LidHold.OW.OSZ)) -> MF.MFw ge bm m m' ->
+  HK.his ge m' a st sx sz ox oz tm -> (LidHold.talk v = true -> MarioEma.run_talk ge m m' v a st sx sz ox oz tm) ->
+  forall vargs t vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> SavePin.low_y ge m'.
+Proof using All.
+  intros c m m' km v a st sx sz ox oz tm Hb HF0 Hsl Ho M R Ap Gt N0 Wq Low Et Rk Gm Mo F S TK vargs t vr Hev w Rw Aw.
+  pose proof (HK.mf_hk0 ge bm m m' km F (proj2 Hsl) Rk Gm Mo) as K. destruct (ul_same m m' v w K Ap R Rw) as (Eu & El).
+  unfold SavePin.low_at in Aw. apply andb_prop in Aw as (Aw & NE). apply andb_prop in Aw as (En & Un). rewrite Eu in Un. rewrite El in NE.
+  assert (NL : LidHold.v_lids v <> []) by (intros X; rewrite X in NE; discriminate NE).
+  destruct (LidHold.talk v) eqn:T.
+  - exfalso. pose proof (MarioEma.rt_act _ _ _ _ _ _ _ _ _ _ _ (TK eq_refl)) as Ra. destruct S as [Sa _ _ _ _ _].
+    destruct (EmaTalk.view_cells _ _ _ Rw) as [Ca _ _ _ _ _ _]. rewrite Sa in Ca. injection Ca as Ca.
+    unfold LidHold.entry in En. apply andb_prop in En as (En & _). apply andb_prop in En as (En & _). apply Z.eqb_eq in En.
+    unfold LidHold.talk in T. rewrite <- Ra, Ca, En in T. discriminate T.
+  - destruct (entry_drop c m m' km v Hb HF0 Hsl Ho M R T Un NL Gt N0 Wq Low Et Rk Gm Mo F vargs t vr Hev) as (_ & D & LM).
+    destruct (dr_y _ _ _ _ D) as (y & Ly & _ & Lo). exists y. split; [ unfold SavePin.hgt; rewrite gl_bm; exact Ly | exact (Lo LM) ].
 Qed.
 End ENTRY.
