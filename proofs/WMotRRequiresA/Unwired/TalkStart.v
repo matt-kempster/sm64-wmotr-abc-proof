@@ -40,11 +40,11 @@ Definition contact_near : Prop := forall pool mo k, a_bud pool mo k -> collided 
 (* The buddy's hitbox radius is not negative (LidHold.placed has the other bound, 100): 50 from the spawn to his first
    update, 100 from then on. *)
 Definition bud_rad : Prop := forall b, In b (v_buds v) -> Float32.cmp Cle (fi 0) (b_h b) = true.
-(* The buddy is at no cannon's height: he stands near -2738, the nearest heights are -2740 and -2735. *)
-Definition bud_y : Prop := forall pool mo k, a_bud pool mo k -> ~ cannon_obj_ok m pool (k * 608).
+(* The buddy (on his ring) is at no cannon's height: he stands near -2738, the nearest heights are -2740 and -2735. *)
+Definition bud_y : Prop := forall pool mo k, a_bud pool mo k -> in_ring ge m pool k -> ~ cannon_obj_ok m pool (k * 608).
 
-Lemma touch_coll : bud_y -> forall pool mo k, a_bud pool mo k -> MarioFoot.touched m pool mo k -> collided pool mo k.
-Proof. intros Y pool mo k B [C | C]; [ exact C | destruct (Y pool mo k B C) ]. Qed.
+Lemma touch_coll : bud_y -> forall pool mo k, a_bud pool mo k -> in_ring ge m pool k -> MarioFoot.touched m pool mo k -> collided pool mo k.
+Proof. intros Y pool mo k B I [C | C]; [ exact C | destruct (Y pool mo k B I C) ]. Qed.
 Lemma c_near : btw 3534 3834 (v_ox v) = true -> btw 4510 4810 (v_oz v) = true -> near (v_ox v) (v_oz v) = true.
 Proof. intros X Z. apply near_fin; [ exact (btw_v 3534 3834 _ ltac:(lia) ltac:(lia) X) | exact (btw_v 4510 4810 _ ltac:(lia) ltac:(lia) Z) ]. Qed.
 
@@ -105,7 +105,7 @@ Hypothesis CN : contact_near ge m v.
 
 (* the frame's end when buddy k0 was touched: he was only pushed, or he talks *)
 Inductive run_start (pool : block) (mo : ptrofs) (k0 : Z) : Prop :=
-  | rs_push : (forall pool' mo' k, a_bud ge m pool' mo' k -> same m m' Mint32 pool' (k * OW.OSZ + O_INTST)) ->
+  | rs_push : (forall pool' mo' k, a_bud ge m pool' mo' k -> in_ring ge m pool' k -> same m m' Mint32 pool' (k * OW.OSZ + O_INTST)) ->
       run_quiet ge m' v a st sx sz ox oz tm -> run_start pool mo k0
   | rs_talk : a = A_WAIT -> near sx sz = true -> ox = v_ox v -> oz = v_oz v -> tm = v_time v ->
       isin (v_act v) STOPA = false ->      (* only an idle or walking Mario can talk *)

@@ -1,12 +1,9 @@
 (* ======================================================================= *)
 (* TalkStage.v -- two of TalkStart's stage facts from the buddy's place.     *)
-(*   at_yr       the conclusion of BuddyPlace.buddy_yr on branch buddy-step  *)
-(*               (not on this branch yet): `buddy_yr ge m B` is a proof      *)
+(*   at_yr       the conclusion of BuddyPlace.buddy_yr (at_yr_ok)            *)
 (*   rad_place   bud_rad: his radius is 50 or 100                            *)
-(*   y_place     bud_y, of the buddy on ring 4: he is at -2712 or -2738, no  *)
-(*               cannon's height.  LEFT: bud_y asks it of every slot that    *)
-(*               runs his script, a freed one too; his place is known on the *)
-(*               ring only                                                  *)
+(*   y_place     bud_y (the buddy on ring 4): he is at -2712 or -2738, no    *)
+(*               cannon's height                                             *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -24,6 +21,11 @@ Definition at_yr (ge : genv) (m : mem) : Prop := forall pool la bk, Genv.find_sy
   Genv.find_symbol ge object_list_processor._gObjectListArray = Some la -> ring_runs ge m pool la 4 BUDS = Some bk -> forall k, In k bk ->
   exists y r, ldfl m pool (k * OW.OSZ + 164) y /\ ldfl m pool (k * OW.OSZ + 504) r /\ (y = f_hi /\ r = f50 \/ y = f_flr /\ r = fi 100).
 
+Lemma at_yr_ok : forall ge m, bplace ge m -> at_yr ge m.
+Proof.
+  intros ge m B pool la bk S1 S2 S3 k I. destruct (buddy_yr ge m B pool la bk S1 S2 S3 k I) as (y & r & Y & Q & D). exists y, r.
+  split; [ exact Y | split; [ exact Q | ] ]. destruct D as [(-> & ->) | (-> & ->)]; [ left | right ]; split; vm_compute; reflexivity.
+Qed.
 Theorem rad_place : forall ge m v, at_yr ge m -> rd_view ge m = Some v -> bud_rad v.
 Proof.
   intros ge m v B R b I. destruct (view_buds ge m v R) as (pool & la & bk & S1 & S2 & S3 & S4 & _).
@@ -49,3 +51,5 @@ Proof.
   rewrite forallb_forall in T. specialize (T y Iy). cbv beta zeta in T. rewrite <- E in T. apply andb_prop in T as (T1 & T2).
   destruct D as [(-> & _) | (-> & _)]; rewrite Int.eq_true in *; discriminate.
 Qed.
+Corollary bud_y_ok : forall ge m, at_yr ge m -> bud_y ge m.
+Proof. intros ge m B pool mo k ((Sp & _) & _) I. exact (y_place ge m B pool k Sp I). Qed.

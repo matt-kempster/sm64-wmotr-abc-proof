@@ -20,7 +20,9 @@
 (*   the nodes of the partition's lists (next, surface) and the 48 bytes of  *)
 (*     each surface on them.                                                *)
 (* NOT in HK: gMarioStates, the rest of Mario's object, gTimeStopState.      *)
-(* HK is reflexive and transitive (HK_refl, HK_trans).                      *)
+(* HK is reflexive and, over a step that keeps the ring of the buddy's     *)
+(* list, transitive (HK_refl, HK_trans); it says his status of the slots    *)
+(* on that ring only (a freed slot can keep his script).                    *)
 (*                                                                          *)
 (* WHAT KbRow.kb_rowR HAS (off_hk).  Its OFF alone does NOT give HK:         *)
 (*   - Mario's object is a slot of gObjectPool and OFF's region for it is    *)
@@ -81,6 +83,9 @@ Definition mslot (m : mem) (pool : block) (mo : ptrofs) : Prop :=
   Genv.find_symbol ge OLP._gObjectPool = Some pool
   /\ exists gmo, Genv.find_symbol ge OLP._gMarioObject = Some gmo /\ Mem.load Mint32 m gmo 0 = Some (Vptr pool mo).
 
+(* slot k is on the ring of the buddy's list (4) and runs his script: a freed slot can keep the script *)
+Definition in_ring (m0 : mem) (pool : block) (k : Z) : Prop := exists la bk, Genv.find_symbol ge OLP._gObjectListArray = Some la
+  /\ ring_runs ge m0 pool la 4 BUDS = Some bk /\ In k bk.
 (* all but the buddy's oInteractStatus, which interact_text sets *)
 Record HK0 (m m' : mem) : Prop := {
   hk_gl : forall id b ch z, In id hk_ids -> Genv.find_symbol ge id = Some b -> same m m' ch b z;
@@ -96,7 +101,7 @@ Record HK0 (m m' : mem) : Prop := {
     samev m m' ch b o d }.
 Record HK (m m' : mem) : Prop := {
   hk_0 :> HK0 m m';
-  hk_ist : forall pool mo k, mslot m pool mo -> 0 <= k < OW.NSLOT -> u mo <> k * OW.OSZ -> OW.runs ge pool m k BUDS = true ->
+  hk_ist : forall pool mo k, mslot m pool mo -> 0 <= k < OW.NSLOT -> u mo <> k * OW.OSZ -> OW.runs ge pool m k BUDS = true -> in_ring m pool k ->
     same m m' Mint32 pool (k * OW.OSZ + O_INTST) }.
 
 Lemma HK_refl : forall m, HK m m.
@@ -162,9 +167,9 @@ Proof.
 Qed.
 End TWO.
 
-Lemma HK_trans : forall m1 m2 m3, HK m1 m2 -> HK m2 m3 -> HK m1 m3.
+Lemma HK_trans : forall m1 m2 m3, (forall pool k, in_ring m1 pool k -> in_ring m2 pool k) -> HK m1 m2 -> HK m2 m3 -> HK m1 m3.
 Proof.
-  intros m1 m2 m3 A B. unfold same, samev in *. split; [ split | ]; unfold samev, same.
+  intros m1 m2 m3 IR A B. unfold same, samev in *. split; [ split | ]; unfold samev, same.
   - intros id b ch z I S. rewrite (hk_gl _ _ B id b ch z I S). exact (hk_gl _ _ A id b ch z I S).
   - intros b S. destruct (hk_cut _ _ B b S) as [E | E]; [ | right; exact E ].
     destruct (hk_cut _ _ A b S) as [E1 | E1]; [ left | right ]; rewrite E; exact E1.
@@ -178,9 +183,10 @@ Proof.
   - intros hd b o ch d P O D1 D2.
     rewrite (hk_surf _ _ B hd b o ch d (proj2 (part_iff _ _ A hd) P) (proj2 (on_iff _ _ A hd _ P) O) D1 D2).
     exact (hk_surf _ _ A hd b o ch d P O D1 D2).
-  - intros pool mo k M R N U. rewrite (hk_ist _ _ B pool mo k (mslot_fw _ _ A _ _ M) R N).
-    + exact (hk_ist _ _ A pool mo k M R N U).
+  - intros pool mo k M R N U I. rewrite (hk_ist _ _ B pool mo k (mslot_fw _ _ A _ _ M) R N).
+    + exact (hk_ist _ _ A pool mo k M R N U I).
     + rewrite (runs_eq _ _ A pool mo k _ M R N). exact U.
+    + exact (IR pool k I).
 Qed.
 
 (* ---- 2. the view ---- *)
@@ -273,11 +279,11 @@ Proof.
 Qed.
 Lemma lid_eq : forall k, 0 <= k < OW.NSLOT -> k <> km -> rd_lid m' pool k = rd_lid m pool k.
 Proof. intros k R N. unfold rd_lid, OW.ld32. cbv zeta. rewrite !sl_eq by (first [ exact R | exact N | ing ]). reflexivity. Qed.
-Lemma bud_eq : HK m m' -> forall k, 0 <= k < OW.NSLOT -> k <> km -> OW.runs ge pool m k BUDS = true -> rd_bud m' pool k = rd_bud m pool k.
+Lemma bud_eq : HK m m' -> forall k, 0 <= k < OW.NSLOT -> k <> km -> OW.runs ge pool m k BUDS = true -> in_ring m pool k -> rd_bud m' pool k = rd_bud m pool k.
 Proof.
-  intros K1 k R N U. unfold rd_bud. cbv zeta.
+  intros K1 k R N U IR. unfold rd_bud. cbv zeta.
   assert (I : CM.load Mint32 m' pool (k * OW.OSZ + O_INTST) = CM.load Mint32 m pool (k * OW.OSZ + O_INTST))
-    by (rewrite !CM.load_eq; exact (hk_ist _ _ K1 pool _ k M R (km_ne k R N) U)).
+    by (rewrite !CM.load_eq; exact (hk_ist _ _ K1 pool _ k M R (km_ne k R N) U IR)).
   rewrite I. clear I. rewrite !sl_eq by (first [ exact R | exact N | ing ]). reflexivity.
 Qed.
 (* his status is i after the step, the rest of his cells is kept *)
@@ -314,9 +320,6 @@ Proof.
   rewrite (IH r (fun y I => H y (or_intror I)) eq_refl). reflexivity.
 Qed.
 (* the view after, the buddy changed by g *)
-(* slot k is on the ring of the buddy's list (4) and runs his script: a freed slot can keep the script *)
-Definition in_ring (m0 : mem) (pool : block) (k : Z) : Prop := exists la bk, Genv.find_symbol ge OLP._gObjectListArray = Some la
-  /\ ring_runs ge m0 pool la 4 BUDS = Some bk /\ In k bk.
 Theorem hk_viewB : forall (g : bud -> bud) v a st sx sz ox oz tm,
   (forall pool km k, mslot m pool (Ptrofs.repr (km * OW.OSZ)) -> 0 <= km < OW.NSLOT -> 0 <= k < OW.NSLOT -> k <> km -> OW.runs ge pool m k BUDS = true ->
      in_ring m pool k -> forall b, rd_bud m pool k = Some b -> rd_bud m' pool k = Some (g b)) ->
@@ -504,7 +507,7 @@ Theorem hk_viewO : forall v a st sx sz ox oz tm, rd_view ge m = Some v -> his m'
     /\ rd_view ge m' = Some (mput (with_obj ob v) a st sx sz ox oz tm (v_buds v)).
 Proof.
   intros v a st sx sz ox oz tm H S. pose proof (hk_viewB m m' K A (fun b => b) v a st sx sz ox oz tm) as X. rewrite map_id in X. apply X; [ | exact H | exact S ].
-  intros pool km k M Rk R N U _ b B. rewrite (bud_eq m m' K pool km M Rk K k R N U). exact B.
+  intros pool km k M Rk R N U IR b B. rewrite (bud_eq m m' K pool km M Rk K k R N U IR). exact B.
 Qed.
 Corollary hk_view : forall v a st sx sz ox oz tm, cut_same m m' -> rd_view ge m = Some v -> his m' a st sx sz ox oz tm ->
   rd_view ge m' = Some (mput v a st sx sz ox oz tm (v_buds v)).
@@ -678,14 +681,14 @@ Qed.
 Corollary mf_hk : forall bm m m' km, MarioFoot.MFw ge bm m m' -> CollSlots.used_slot bm m -> 0 <= km < OW.NSLOT ->
   gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
   (forall pool mo, mslot m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) ->
-  (forall pool mo k, mslot m pool mo -> 0 <= k < OW.NSLOT -> u mo <> k * OW.OSZ -> OW.runs ge pool m k BUDS = true ->
+  (forall pool mo k, mslot m pool mo -> 0 <= k < OW.NSLOT -> u mo <> k * OW.OSZ -> OW.runs ge pool m k BUDS = true -> in_ring m pool k ->
      same m m' Mint32 pool (k * OW.OSZ + O_INTST)) -> HK m m'.
 Proof. intros bm m m' km F U Rk G Mo I. split; [ exact (mf_hk0 bm m m' km F U Rk G Mo) | exact I ]. Qed.
 Corollary free_hk : forall bm m m' km, MarioFoot.MFw ge bm m m' -> CollSlots.used_slot bm m -> 0 <= km < OW.NSLOT ->
   gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
   (forall pool mo, mslot m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) -> bud_free m -> HK m m'.
 Proof.
-  intros bm m m' km F U Rk G Mo B. apply (mf_hk bm m m' km F U Rk G Mo). intros pool mo k M R N Ru.
+  intros bm m m' km F U Rk G Mo B. apply (mf_hk bm m m' km F U Rk G Mo). intros pool mo k M R N Ru _.
   assert (ML : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo)).
   { destruct M as (_ & g & Sg & L). unfold gl in G. rewrite Sg, CM.load_eq, L in G. symmetry. exact G. }
   destruct (MarioFoot.mf_ist _ _ _ _ F U pool mo k ML R) as [E | T]; [ | exact E | destruct (B pool mo k M R N Ru (proj1 T)) ].

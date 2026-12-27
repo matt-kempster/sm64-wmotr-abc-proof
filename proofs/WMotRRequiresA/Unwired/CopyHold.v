@@ -194,7 +194,7 @@ Proof.
   - intros p mo Q. destruct (MS p mo Q) as (-> & E). rewrite E. apply (fr_load _ _ _ _ _ _ F (GB _ _ Hp)). intros i I (_ & J). unfold O_HRAD in I. cbn [size_chunk] in I. lia.
   - intros hd b w d P N _. destruct (O2 hd b w P N). apply NP; assumption.
   - intros hd b w ch d P N _ _. destruct (O3 hd b w P N). apply NP; assumption.
-  - intros p mo k Q R N _. destruct (MS p mo Q) as (-> & E). rewrite E in N. apply (PO k O_INTST Mint32 R N). vm_compute. split; discriminate.
+  - intros p mo k Q R N _ _. destruct (MS p mo Q) as (-> & E). rewrite E in N. apply (PO k O_INTST Mint32 R N). vm_compute. split; discriminate.
 Qed.
 
 Theorem copy_hold : forall m v t m' vr, hold ge m -> rd_view ge m = Some v -> apart ge m -> off_pool m ->

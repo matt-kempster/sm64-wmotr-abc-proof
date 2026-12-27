@@ -103,7 +103,7 @@ Definition PO (m1 : mem) : Prop := forall d, d = 160 \/ d = 168 -> Mem.load Mflo
 (* no dialog started, no buddy's status moved *)
 Definition KP (m1 : mem) : Prop :=
   (forall b, Mem.load Mint32 m1 bm 12 = Some (Vint b) -> In (Int.unsigned b) FfKeepCheck.dlg_acts -> Mem.load Mint32 ms bm 12 = Some (Vint b))
-  /\ forall j, a_bud G ms pool mo j -> Mem.load Mint32 m1 pool (j * 608 + 308) = Mem.load Mint32 ms pool (j * 608 + 308).
+  /\ forall j, a_bud G ms pool mo j -> in_ring G ms pool j -> Mem.load Mint32 m1 pool (j * 608 + 308) = Mem.load Mint32 ms pool (j * 608 + 308).
 (* he has not moved *)
 Definition XY (m1 : mem) : Prop := Mem.load Mfloat32 m1 bm 60 = Some (Vsingle (v_sx v)) /\ Mem.load Mfloat32 m1 bm 64 = Some (Vsingle y)
   /\ Mem.load Mfloat32 m1 bm 68 = Some (Vsingle (v_sz v)) /\ PO m1.
@@ -118,7 +118,7 @@ Lemma kp_same : forall m1 m2, Mem.load Mint32 m2 bm 12 = Mem.load Mint32 m1 bm 1
   (forall j, 0 <= j < 240 -> j <> km -> Mem.load Mint32 m2 pool (j * 608 + 308) = Mem.load Mint32 m1 pool (j * 608 + 308)) -> KP m1 -> KP m2.
 Proof using All.
   intros m1 m2 E1 E2 (D & I). split; [ intros b L; rewrite E1 in L; exact (D b L) | ].
-  intros j Bj. rewrite (E2 j); [ exact (I j Bj) | exact (proj1 (proj2 Bj)) | ]. intros ->. destruct Bj as (_ & _ & N & _). apply N. rewrite (u_mo km Rm). reflexivity.
+  intros j Bj Ij. rewrite (E2 j); [ exact (I j Bj Ij) | exact (proj1 (proj2 Bj)) | ]. intros ->. destruct Bj as (_ & _ & N & _). apply N. rewrite (u_mo km Rm). reflexivity.
 Qed.
 Lemma k0_km : 0 <= k0 < 240 /\ k0 <> km.
 Proof using All. pose proof B as (_ & Rk & N & _). split; [ exact Rk | intros E; apply N; rewrite (u_mo km Rm), E; reflexivity ]. Qed.
@@ -192,8 +192,8 @@ Proof using All.
     split; [ rewrite (O2 68 (or_intror eq_refl)); exact X3 | ]. intros d Dd. rewrite (O1 km Mfloat32 d HA) by (cbn [size_chunk]; lia). exact (X4 d Dd).
   - split.
     + intros b L Ib. destruct (MF.mf_dlg _ _ _ _ Qz (MF.mf_us _ _ _ _ (proj1 (fz m1 W1)) U) b L Ib) as [E | ([] & _)]. exact (D b E Ib).
-    + intros j Bj. assert (Nj : j <> km) by (intros ->; destruct Bj as (_ & _ & N & _); apply N; rewrite (u_mo km Rm); reflexivity).
-      rewrite (O3 km j HA (proj1 (proj2 Bj)) Nj); [ exact (I j Bj) | ]. intros ->.
+    + intros j Bj Ij. assert (Nj : j <> km) by (intros ->; destruct Bj as (_ & _ & N & _); apply N; rewrite (u_mo km Rm); reflexivity).
+      rewrite (O3 km j HA (proj1 (proj2 Bj)) Nj); [ exact (I j Bj Ij) | ]. intros ->.
       destruct (bud_ty k Bj (proj1 (coll_bk m1 k W1 Hk))) as ((t & Lt0 & T) & _). change (k * OW.OSZ + O_INTERACT_TYPE) with (k * 608 + 304) in Lt0.
       rewrite (cell_k m1 k 304 Mint32 W1 Rk Nk) in Lt by (unfold MF.mf_cells; cbn [In]; auto 20). rewrite Lt0 in Lt. injection Lt as <-.
       unfold IF.live_h in Hh. cbn [In] in Hh. destruct T as [-> | (-> & _)];
@@ -268,7 +268,7 @@ Proof using All.
     - rewrite (sy_bm _ _ _ _ SY 68 Mfloat32) by (unfold bm_cells; cbn [In]; auto 12). exact A6.
     - intros d Dd. pose proof (sy_obj _ _ _ _ SY pool mo d Lo ltac:(lia)) as E. rewrite (u_mo km Rm) in E. exact E.
     - intros b L _. rewrite <- L. symmetry. apply (sy_bm _ _ _ _ SY 12 Mint32). unfold bm_cells. cbn [In]. auto 12.
-    - intros j Bj. apply (sy_ist _ _ _ _ SY pool mo j Lo (proj1 (proj2 Bj))). apply (ap j (proj1 (proj2 Bj))).
+    - intros j Bj _. apply (sy_ist _ _ _ _ SY pool mo j Lo (proj1 (proj2 Bj))). apply (ap j (proj1 (proj2 Bj))).
       intros ->. destruct Bj as (_ & _ & N & _). apply N. rewrite (u_mo km Rm). reflexivity. }
   destruct (MpiSplit.mpi_K lp H12 bm pool MWF Hbm Hpb Hwin Lg Lt (fun hid f A1 A2 m0 ty mo1 o => Lh hid f A1 A2 m0 ty pool mo1 o) Lk
               Hlsf Hsq ca Ba ma K KF) with (m := ma) (t := t) (m' := m') (vr := vr) as (W2 & K2); try assumption.
@@ -393,11 +393,11 @@ Proof using All.
   destruct (Mem.load Mint32 m' bm 12) as [[| aj | | | |] |] eqn:La'; try discriminate Sa. injection Sa as Ea'.
   (* he does not talk *)
   assert (PUSH : (In (Int.unsigned aj) FfKeepCheck.dlg_acts -> aj = ai) ->
-            (forall j, a_bud ge m pool (Ptrofs.repr (km * 608)) j -> Mem.load Mint32 m' pool (j * 608 + 308) = Mem.load Mint32 m pool (j * 608 + 308)) ->
+            (forall j, a_bud ge m pool (Ptrofs.repr (km * 608)) j -> in_ring ge m pool j -> Mem.load Mint32 m' pool (j * 608 + 308) = Mem.load Mint32 m pool (j * 608 + 308)) ->
             run_start ge m m' v a st sx sz ox oz tm pool (Ptrofs.repr (km * 608)) k0).
   { intros D I. apply rs_push.
-    - intros p2 m2 j Bj. assert (p2 = pool) as -> by (pose proof (proj1 (proj1 Bj)); congruence).
-      assert (Em : m2 = Ptrofs.repr (km * 608)) by exact (Mo pool m2 (proj1 Bj)). subst m2. exact (I j Bj).
+    - intros p2 m2 j Bj Ij. assert (p2 = pool) as -> by (pose proof (proj1 (proj1 Bj)); congruence).
+      assert (Em : m2 = Ptrofs.repr (km * 608)) by exact (Mo pool m2 (proj1 Bj)). subst m2. exact (I j Bj Ij).
     - assert (DD : is_dlg a -> a = v_act v).
       { intros Da. assert (E : aj = ai) by (apply D; rewrite Ea'; unfold FfKeepCheck.dlg_acts; cbn [In]; destruct Da as [-> | ->]; auto). congruence. }
       split; [ exact (quiet_time ge bm m m' v Hbm H R F a st sx sz ox oz tm S) | | ]; cycle 1.
@@ -426,11 +426,11 @@ Proof using All.
     destruct F4 as (_ & _ & c3 & _ & _ & K3). cbn [MF.st_tk MF.st_m MF.Build_start] in K3.
     pose proof (MF.mf_us _ _ _ _ K2 U) as U2. apply PUSH.
     - intros Id. destruct (MF.mf_dlg _ _ _ _ K3 U2 aj La' Id) as [E | ([] & _)]. specialize (D aj E Id). congruence.
-    - intros j Bj. destruct (Ap j Bj) as (Rj & Aj).
+    - intros j Bj Ij. destruct (Ap j Bj) as (Rj & Aj).
       assert (Lo2 : Mem.load Mint32 m2 bm MARIOOBJ_OFF = Some (Vptr pool (Ptrofs.repr (km * 608)))).
       { pose proof (MF.mf_mo _ _ _ _ K2) as E. unfold MF.same in E. rewrite E. exact Lo. }
-      destruct (MF.mf_ist _ _ _ _ K3 U2 pool _ j Lo2 Rj Aj) as [E | (_ & [[] | T])]; [ unfold MF.same in E; change MF.MF_IST with 308 in E; rewrite E; exact (I j Bj) | exfalso ].
-      apply (BY pool _ j Bj). destruct T as (yc & Iy & Ly). exists yc. split; [ exact Iy | ].
+      destruct (MF.mf_ist _ _ _ _ K3 U2 pool _ j Lo2 Rj Aj) as [E | (_ & [[] | T])]; [ unfold MF.same in E; change MF.MF_IST with 308 in E; rewrite E; exact (I j Bj Ij) | exfalso ].
+      apply (BY pool _ j Bj Ij). destruct T as (yc & Iy & Ly). exists yc. split; [ exact Iy | ].
       rewrite (MF.mf_pool _ _ _ _ K2 U pool _ j O_POSY Mfloat32 Lo Rj Aj ltac:(unfold MF.mf_cells; cbn [In]; auto 20)) in Ly. exact Ly. }
   destruct (Int.eq (Int.and ai (Int.repr 4096)) Int.zero) eqn:Tg.
   2: { (* intangible: no handler runs *)
@@ -440,7 +440,7 @@ Proof using All.
                 ltac:(rewrite Ec; exact Tg) Ev) as (T & _).
     pose proof (STAY_trans _ _ _ _ _ Y T) as Y2. apply REST. split.
     - intros b L _. rewrite <- L. symmetry. apply (sy_bm _ _ _ _ Y2 12 Mint32). unfold bm_cells. cbn [In]. auto 12.
-    - intros j Bj. destruct (Ap j Bj) as (Rj & Aj). exact (sy_ist _ _ _ _ Y2 pool _ j Lo Rj Aj). }
+    - intros j Bj _. destruct (Ap j Bj) as (Rj & Aj). exact (sy_ist _ _ _ _ Y2 pool _ j Lo Rj Aj). }
   destruct (touch_mpi lp H12 bm pool MWF Hbm Sp Hwin Hintl Hlsf Hsq m ma km k0 v y ai ca H M R U Rk Gm CN TB B C AB Ns La Tg Y Ka Oa Wa Ia (proj2 Fa) Rca Bca
               t1 m2 vr1 Ev) as (TS & [KP2 | (T1 & (x' & z' & T2 & T3 & Nr) & T4 & T5 & T6)]); [ exact (REST KP2) | ].
   (* he talks: ACT_WAITING_FOR_DIALOG's own dispatch *)

@@ -359,13 +359,6 @@ Hypothesis Hgfx : forall id k go m t m' vr, A m -> SpawnWalk.PIN lp m -> In id [
   Genv.find_symbol G BS._gCurrentObject = Some go -> Mem.load Mint32 m go 0 = Some (OW.slot_v pool k) ->
   eval_funcall function_entry2 G m (Internal BS.f_cur_obj_update) [] t m' vr -> SpawnWalk.GFP lp m'.
 (* Mario's slot is in ring 0, so an update of a slot of another ring leaves his object's height *)
-Lemma out0 : forall (rs : list (list Z)) i j k, NoDup (concat rs) -> (0 < i)%nat -> In k (nth i rs []) -> In j (nth 0 rs []) -> j <> k.
-Proof.
-  intros [ | r0 rs ] i j k ND Hi Ik Ij ->; [ destruct Ij | ]. destruct i as [ | i ]; [ lia | ]. cbn [nth concat] in *.
-  assert (I2 : In k (concat rs)).
-  { apply in_concat. exists (nth i rs []). split; [ | exact Ik ]. apply nth_In. destruct (Nat.lt_ge_cases i (length rs)) as [ L | L ]; [ exact L | rewrite (nth_overflow rs [] L) in Ik; destruct Ik ]. }
-  clear Ik. induction r0 as [ | a r0 IH ]; [ destruct Ij | ]. cbn [app] in ND. apply NoDup_cons_iff in ND as (Na & ND). destruct Ij as [ -> | Ij ]; [ apply Na; apply in_or_app; right; exact I2 | exact (IH ND Ij) ].
-Qed.
 Lemma hk_hob : forall rs k PB no so m m', Ple (Genv.genv_next G) PB -> OW.obj_w G bm m -> OW.rings m pool la = Some rs ->
   (exists i, (0 < i)%nat /\ In k (nth i rs [])) -> OtherKeep.Hk lp pool la PB no so rs k m m' -> forall x, SavePin.hob G m x -> SavePin.hob G m' x.
 Proof.
@@ -374,10 +367,10 @@ Proof.
   destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (j1 & I1 & L1 & _).
   pose proof (LidView.ring_rng pool la m rs 0 j1 Rg ltac:(unfold OW.NLIST; lia) I1) as Hj1.
   assert (j1 = j) as ->. { apply (OW.slot_v_inj pool j1 j Hj1 Hj). unfold gl in Mo. rewrite E5 in Mo. rewrite CM.load_eq in Mo. congruence. }
-  assert (ND : NoDup (concat rs)). { pose proof (proj1 (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ C)) as Q. exact (ObjWorld.nodup_app_l _ _ Q). }
+  assert (ND : NoDup (concat rs)). { pose proof (proj1 (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ C)) as Q. exact (NoDup_app_remove_r _ _ Q). }
   exists pool, j. split; [ exact Hp | split; [ exact Hj | split ] ].
   - exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m m' Mint32 OLP._gMarioObject 0 _ K ltac:(vm_compute; reflexivity) Mo).
-  - refine (OtherKeep.hk0 lp pool la PB no so rs k m m' j Mfloat32 164 _ K I1 (out0 rs i j k ND Hi Ik I1) _ _ _ L); cbn [size_chunk]; lia.
+  - refine (OtherKeep.hk0 lp pool la PB no so rs k m m' j Mfloat32 164 _ K I1 _ _ _ _ L); [ intros ->; exact (CollWalk.nodup_disj rs 0 i k ND ltac:(lia) I1 Ik) | cbn [size_chunk]; lia .. ].
 Qed.
 (* the view unchanged: a coin formation or a box *)
 Lemma row_same : forall rs k PB no so m m' lst lst', Ple (Genv.genv_next G) PB -> SpawnWalk.GFP lp m' -> LP.holdp G m' -> SurfMore.st0 G m' /\ SurfMore.sns G m' ->

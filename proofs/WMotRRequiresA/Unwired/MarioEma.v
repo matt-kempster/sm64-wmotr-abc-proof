@@ -141,7 +141,7 @@ Record run_talk : Prop := {
   rt_y : his_y ge m' next }.
 Theorem ema_talk : talk v = true -> run_talk -> hold ge m' /\ more ge m'.
 Proof using All.
-  intros T [Q1 Q2 Q3 Q4 Q5 Q6 Q7 Q8]. pose proof (mf_hk ge bm m m' km F U Rk G Mo Q7) as K.
+  intros T [Q1 Q2 Q3 Q4 Q5 Q6 Q7 Q8]. pose proof (mf_hk ge bm m m' km F U Rk G Mo (fun p mo k X1 X2 X3 X4 _ => Q7 p mo k X1 X2 X3 X4)) as K.
   pose proof S as S0. rewrite Q1, Q5 in S0.
   destruct (talk_hold ge m m' K A v st sx sz ox oz Q6 H R S0 T Q3 Q4 Q2) as (H' & R').
   split; [ exact H' | ]. rewrite <- Q1, <- Q5 in R'.
