@@ -297,11 +297,13 @@ Proof.
   intros m0 m k W S [(c & Wc & PO & AN) TH]. pose proof (sv_kd m0 m k S) as K. constructor.
   - exists c. split; [ exact Wc | split; [ | exact (LU.ang_kd PdK m0 m _ K ltac:(unfold PdK; intros; lia) AN) ] ].
     intros j Hj. exact (LU.psf_kd PdK m0 m j _ _ K ltac:(unfold PdK; intros; lia) (PO j Hj)).
-  - destruct (proj2 (s0_p _ _ S) k) as [E | E]; [ | left; exact E ]. rewrite E. destruct TH as [T | (tb & to & c1 & T & Wd & M1 & M2)]; [ left; exact T | right ].
-    exists tb, to, c1. split; [ exact T | split; [ exact Wd | split ] ].
+  - destruct (proj2 (s0_p _ _ S) k) as [E | E]; [ | left; exact E ]. rewrite E. destruct TH as [T | (tb & to & c1 & T & Wd & M1 & M2 & M3)]; [ left; exact T | right ].
+    exists tb, to, c1. split; [ exact T | split; [ exact Wd | split; [ | split ] ] ].
     + intros i j Hi Hj. destruct (M1 i j Hi Hj) as (f & L & B). exists f. split; [ | exact B ].
       apply (LU.kd_ld PdK m0 m _ _ _ K); [ cbn [size_chunk]; unfold PdK, OW.OSZ in *; intros; lia | exact L ].
     + intros j Hj. destruct (M2 j Hj) as (f & L & B). exists f. split; [ | exact B ].
+      apply (LU.kd_ld PdK m0 m _ _ _ K); [ cbn [size_chunk]; unfold PdK, OW.OSZ in *; intros; lia | exact L ].
+    + intros HB j Hj. destruct (M3 HB j Hj) as (f & L & B). exists f. split; [ | exact B ].
       apply (LU.kd_ld PdK m0 m _ _ _ K); [ cbn [size_chunk]; unfold PdK, OW.OSZ in *; intros; lia | exact L ].
 Qed.
 Lemma sv_places : forall m0 m, SV0 m0 m -> LP.places G m0 -> LP.places G m.
