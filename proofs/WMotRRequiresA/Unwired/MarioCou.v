@@ -28,7 +28,7 @@ From SM64.Proofs.WMotRRequiresA Require Import BhvVM ObjWorld ObjRing.
 From SM64.Proofs.WMotRRequiresA Require BhvStep FpuFloor NativeDone ObjPhase ObjFloorH.
 From SM64.Proofs.WMotRRequiresA Require Import SurfXf.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal SlotUpd.
-From SM64.Proofs.WMotRRequiresA.Unwired Require SlotMore BoxHold.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace SlotMore BoxHold.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module SM := SlotMore.
@@ -89,7 +89,7 @@ Definition VK (m m1 : mem) : Prop := forall st, In st vm_tab -> VM m st -> VM m1
 
 Variables QA QB : mem -> Prop.
 Hypothesis Acu : forall m m', fr CU m m' -> QA m -> QA m'.
-Hypothesis Aini : forall m m', fr INI m m' -> QA m -> QA m'.
+Hypothesis Aini : forall m m', fr INI m m' -> (LidPlace.bstill m pool oo -> LidPlace.bstill m' pool oo) -> QA m -> QA m'.
 Hypothesis Ahb : forall m m1 m2, Mem.store Mfloat32 m pool (oo + 504) F37 = Some m1 -> Mem.store Mfloat32 m1 pool (oo + 508) F160 = Some m2 -> QA m -> QA m2.
 Hypothesis Abw : forall m, QA m -> BW m.
 Hypothesis Bcu : forall m m', fr CU m m' -> QB m -> QB m'.
@@ -110,6 +110,17 @@ Proof. intros i m H. apply (Dbg m). unfold IS in H. destruct (i <=? 9)%nat; auto
 Lemma ini_st : forall d ch m v m' z, z = oo + d -> 140 <= d /\ d + size_chunk ch <= 144 \/ 148 <= d /\ d + size_chunk ch <= 152 \/ 156 <= d /\ d + size_chunk ch <= 160 ->
   Mem.store ch m pool z v = Some m' -> fr INI m m'.
 Proof. intros d ch m v m' z Ez D S. apply (fr_store _ _ _ _ _ _ _ S). intros q Hq. split; [ reflexivity | lia ]. Qed.
+(* his oFlags stay off the moving bits: the OR's word has none of them *)
+Lemma st_off : forall ch m z d v m', z = oo + d -> Mem.store ch m pool z v = Some m' -> d + size_chunk ch <= 140 \/ 144 <= d -> LidPlace.bstill m pool oo -> LidPlace.bstill m' pool oo.
+Proof.
+  intros ch m z d v m' -> S D (f & L & A). exists f. split; [ | exact A ]. rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact L | ]. right. cbn [size_chunk]. lia.
+Qed.
+Lemma st_or : forall m z old u m', z = oo + 140 -> Mem.load Mint32 m pool z = Some (Vint old) -> Mem.store Mint32 m pool z (Vint (Int.or old u)) = Some m' -> Int.and u (Int.repr 2582) = Int.zero ->
+  LidPlace.bstill m pool oo -> LidPlace.bstill m' pool oo.
+Proof.
+  intros m z old u m' -> Lo S Hu (f & L & A). rewrite Lo in L. injection L as ->. exists (Int.or f u). split; [ rewrite (Mem.load_store_same _ _ _ _ _ _ S); reflexivity | ].
+  rewrite Int.and_commut, Int.and_or_distrib, (Int.and_commut _ f), (Int.and_commut _ u), A, Hu. reflexivity.
+Qed.
 (* the free of the debug spawn's local *)
 Lemma sp_fr : forall m t m1 vr, (forall b, Genv.find_symbol G DB._sDebugPage = Some b -> Mem.load Mint8signed m b 0 = Some (Vint Int.zero)) ->
   eval_funcall function_entry2 G m (Internal DB.f_try_do_mario_debug_object_spawn) [] t m1 vr -> exists b, ~ Mem.valid_block m b /\ fr (fun b' _ => b' = b) m m1.
@@ -147,9 +158,9 @@ Proof.
     destruct E as [[(_ & E) | [(O & E) | [(O & E) | [(O & E) | [(O & E) | (O & E)]]]]] | [(O & E) | [(O & E) | [(O & E) | [(O & E) | [(O & E) | (O & E)]]]]]];
     try discriminate O; try (subst m1; split; [ first [ intros _; exact H | intros X; destruct (X eq_refl) ] | intros X; first [ reflexivity | discriminate X ] ]).
   all: split; [ intros _ | intros X; discriminate X ].
-  - apply (Aini m m1); [ | exact H ]. exact (ini_st 156 Mint32 m _ m1 _ (eq_sym (Z.add_assoc oo 136 20)) ltac:(cbn [size_chunk]; lia) E).
-  - destruct E as (old & _ & E). apply (Aini m m1); [ | exact H ]. exact (ini_st 140 Mint32 m _ m1 _ (eq_sym (Z.add_assoc oo 136 4)) ltac:(cbn [size_chunk]; lia) E).
-  - destruct E as (old & _ & E). apply (Aini m m1); [ | exact H ]. exact (ini_st 148 Mint32 m _ m1 _ (eq_sym (Z.add_assoc oo 136 12)) ltac:(cbn [size_chunk]; lia) E).
+  - apply (Aini m m1); [ | exact (st_off Mint32 m _ 156 _ m1 (eq_sym (Z.add_assoc oo 136 20)) E ltac:(cbn [size_chunk]; lia)) | exact H ]. exact (ini_st 156 Mint32 m _ m1 _ (eq_sym (Z.add_assoc oo 136 20)) ltac:(cbn [size_chunk]; lia) E).
+  - destruct E as (old & Lo & E). apply (Aini m m1); [ | exact (st_or m _ old _ m1 (eq_sym (Z.add_assoc oo 136 4)) Lo E ltac:(vm_compute; reflexivity)) | exact H ]. exact (ini_st 140 Mint32 m _ m1 _ (eq_sym (Z.add_assoc oo 136 4)) ltac:(cbn [size_chunk]; lia) E).
+  - destruct E as (old & _ & E). apply (Aini m m1); [ | exact (st_off Mint32 m _ 148 _ m1 (eq_sym (Z.add_assoc oo 136 12)) E ltac:(cbn [size_chunk]; lia)) | exact H ]. exact (ini_st 148 Mint32 m _ m1 _ (eq_sym (Z.add_assoc oo 136 12)) ltac:(cbn [size_chunk]; lia) E).
   - destruct E as (z & m2 & Wz & S1 & S2). change (4 + 1)%nat with 5%nat in Wz. rewrite w5 in Wz. injection Wz as <-. exact (Ahb m m2 m1 S1 S2 H).
 Qed.
 Lemma tab_sm : forall st l st', In st vm_tab -> v_s st = MARIOS -> succs st = Some l -> In st' l -> v_s st' = MARIOS.

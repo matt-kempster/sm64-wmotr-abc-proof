@@ -280,7 +280,7 @@ Proof.
   assert (K : HK m m').
   { constructor.
     - intros i0 j _ _ _. apply KA.
-    - intros c b1 z v N1 N2 _ L. destruct T as [S | [S | (-> & T1 & T2)]].
+    - intros c b1 z v N1 N2 _ _ L. destruct T as [S | [S | (-> & T1 & T2)]].
       3:{ rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact L | ]. destruct (peq b1 PB) as [-> | N]; [ right | left; exact N ].
           destruct (zle (z + size_chunk c) o) as [Q | Q]; [ left; exact Q | right ]. destruct (zle (o + size_chunk ch) z) as [Q1 | Q1]; [ exact Q1 | exfalso ].
           pose proof (size_chunk_pos c). pose proof (size_chunk_pos ch).

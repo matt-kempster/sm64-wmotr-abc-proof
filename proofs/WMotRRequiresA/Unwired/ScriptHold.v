@@ -817,7 +817,7 @@ Proof.
   assert (K : HK m m').
   { constructor.
     - intros i j Hi I _. apply Rk; [ unfold LU.Dk; intros; lia | exact (trk_rng pool la rs m0 Vr i j Hi I) ].
-    - intros ch b z v N1 _ _ L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _ (E & _). apply N1. exists OLP._gObjectPool. split; [ left; reflexivity | rewrite E; exact Hp ].
+    - intros ch b z v N1 _ _ _ L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _ (E & _). apply N1. exists OLP._gObjectPool. split; [ left; reflexivity | rewrite E; exact Hp ].
     - apply (CH.rgs_ex lp pool la Hp Hl rs m0 N0 PBr m m' A R); [ | | exact (hk_r _ _ _ _ _ _ _ _ _ _ B) ].
       + intros j i Hj Hi (_ & j' & Hj' & Q). unfold OSZ in *. lia.
       + intros i (E & _). revert E. ne Hl Hp. }

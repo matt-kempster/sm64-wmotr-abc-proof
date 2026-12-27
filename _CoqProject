@@ -654,6 +654,7 @@ proofs/WMotRRequiresA/Unwired/SurfSo.v
 proofs/WMotRRequiresA/Unwired/MarioStage.v
 proofs/WMotRRequiresA/Unwired/MarioRaw.v
 proofs/WMotRRequiresA/Unwired/MarioCopy.v
+proofs/WMotRRequiresA/Unwired/MarioRel.v
 proofs/WMotRRequiresA/Unwired/CoinNat.v
 proofs/WMotRRequiresA/Unwired/CoinHold.v
 proofs/WMotRRequiresA/Unwired/CoinEntry.v
