@@ -193,25 +193,25 @@ Qed.
 Hypothesis Hdma : os_dma_floor.
 Hypothesis Hsq : FpuFloor.sqrtf_spec.
 Hypothesis Hsqf : ExtInert.sqrtf_float.
-(* where actionState goes *)
-Definition nst (a s : Z) : Z := if a =? 4874 then s else if s =? 8 then 8 else s + 1.
+(* READ's actionState s goes to s + 1, 8 stays *)
 Theorem disp_talk : forall a m t m' vr c s, a = 4874 \/ a = 536875782 -> Plt bm (Mem.nextblock m) -> fworld lp bm m ->
   read_cells bm m c -> budget_ok c -> Mem.load Mint32 m bm 12 = Some (Vint (Int.repr a)) -> fresh bm m ->
-  Mem.load Mint16unsigned m bm 24 = Some (Vint (Int.repr s)) -> 0 <= s <= 8 ->
+  (a = 536875782 -> Mem.load Mint16unsigned m bm 24 = Some (Vint (Int.repr s)) /\ 0 <= s <= 8) ->
   eval_funcall function_entry2 G m (Internal CUT.f_mario_execute_cutscene_action) [Vptr bm Ptrofs.zero] t m' vr ->
-  vr = Vint Int.zero /\ STAYX G bm m m' /\ Mem.load Mint16unsigned m' bm 24 = Some (Vint (Int.repr (nst a s))).
+  vr = Vint Int.zero /\ STAYX G bm m m' /\ (a = 536875782 -> Mem.load Mint16unsigned m' bm 24 = Some (Vint (Int.repr (if s =? 8 then 8 else s + 1)))).
 Proof using All.
-  intros a m t m' vr c s A V FW RC Hb La Hf Ls Rs H.
+  intros a m t m' vr c s A V FW RC Hb La Hf Hs H.
   destruct (disp_run a m t m' vr ltac:(unfold stay_act; tauto) La H) as (-> & t1 & m1 & EV & T). split; [ reflexivity | ].
-  assert (X : STAYX G bm m m1 /\ Mem.load Mint16unsigned m1 bm 24 = Some (Vint (Int.repr (nst a s)))).
-  { destruct A as [-> | ->]; cbn [hand snd Z.eqb Pos.eqb] in EV; unfold nst; cbn [Z.eqb Pos.eqb].
-    - destruct (wait_stay lp H12 Hdma Hsq Hsqf bm Hbm m t1 m1 _ c V FW RC Hb La Hf EV) as (X & Y). exact (conj X (Y s Ls Rs)).
-    - exact (read_stay lp H12 Hdma Hsq Hsqf bm Hbm m t1 m1 _ c s V FW RC Hb La Hf Ls Rs EV). }
+  assert (X : STAYX G bm m m1 /\ (a = 536875782 -> Mem.load Mint16unsigned m1 bm 24 = Some (Vint (Int.repr (if s =? 8 then 8 else s + 1))))).
+  { destruct A as [-> | ->]; cbn [hand snd Z.eqb Pos.eqb] in EV.
+    - destruct (wait_stay lp H12 Hdma Hsq Hsqf bm Hbm m t1 m1 _ c V FW RC Hb La Hf EV) as (X & _). split; [ exact X | discriminate ].
+    - destruct (Hs eq_refl) as (Ls & Rs). destruct (read_stay lp H12 Hdma Hsq Hsqf bm Hbm m t1 m1 _ c s V FW RC Hb La Hf Ls Rs EV) as (X & Y).
+      exact (conj X (fun _ => Y)). }
   destruct T as [-> | (w & S)]; [ exact X | ]. destruct X as (X & Y).
   assert (O : exists pool mo, Genv.find_symbol G object_list_processor._gObjectPool = Some pool /\ Mem.load Mint32 m1 bm 136 = Some (Vptr pool mo)).
   { destruct FW as (_ & _ & _ & _ & (_ & (d & F) & _) & _). exists (FfWorld.fw_bo d), (FfWorld.fw_oo d). split; [ exact (FfWorld.ff_Spool _ _ _ _ F) | ].
     rewrite (sx_bm _ _ _ _ X 136 Mint32 ltac:(unfold bm_cells; cbn [In]; auto 12) ltac:(lia)). exact (FfWorld.ff_Lo _ _ _ _ F). }
   destruct O as (pool & mo & Sp & Lo). pose proof (store8 _ _ _ _ _ Sp Lo S) as Z. split; [ exact (STAYX_trans _ _ _ _ _ X (stay_x _ _ _ _ Z)) | ].
-  rewrite (sy_bm _ _ _ _ Z 24 Mint16unsigned ltac:(unfold bm_cells; cbn [In]; auto 12)). exact Y.
+  intros E. rewrite (sy_bm _ _ _ _ Z 24 Mint16unsigned ltac:(unfold bm_cells; cbn [In]; auto 12)). exact (Y E).
 Qed.
 End LINK.
