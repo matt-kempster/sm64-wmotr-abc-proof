@@ -8,6 +8,34 @@ From Coq Require Import ZArith List Lia Bool.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep.
 From SM64.Generated Require object_helpers object_list_processor area behavior_data memory.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
+From SM64.Proofs.WMotRRequiresA Require Import RenderAnim WpKit SurfLeaves SurfXf.
+From SM64.Proofs.WMotRRequiresA Require ObjAlloc.
+From SM64.Proofs.WMotRRequiresA.Unwired Require BuddyCalls BuddyNear.
+Import ListNotations.
+Local Open Scope Z_scope.
+Module OH := object_helpers.
+(* ---- the real body: one store ---- *)
+Section RUN.
+  Variable lp : Clight.program.
+  Hypothesis H12 : linked12 lp.
+  Notation G := (lp_ge lp).
+  Let Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv G) ! id = Some co := ObjAlloc.cenv_of lp _ (linked12_LO_surface_load lp H12).
+  Let Hoh : forall id co, (prog_comp_env OH.prog) ! id = Some co -> (genv_cenv G) ! id = Some co := ObjAlloc.cenv_of lp _ (linked12_LO_object_helpers lp H12).
+  Lemma fo_bh : fo1 (prog_comp_env OH.prog) OH._Object OH._behavior 524 = true. Proof. vm_compute. reflexivity. Qed.
+  Lemma sbh_run : forall gB pool z m yc t m' vr, Genv.find_symbol G OH._gCurrentObject = Some gB -> Mem.load Mint32 m gB 0 = Some (Vptr pool (Ptrofs.repr z)) ->
+    0 <= z -> z + 608 <= 4294967295 -> eval_funcall function_entry2 G m (Internal OH.f_cur_obj_set_behavior) [Vptr yc Ptrofs.zero] t m' vr ->
+    Mem.store Mint32 m pool (z + 524) (Vptr yc Ptrofs.zero) = Some m'.
+  Proof.
+    intros gB pool z m yc t m' vr Sg Lg Z0 Z1 H. fstart OH.f_cur_obj_set_behavior.
+    stp. stp. idtac. intros w m1 C. apply (BuddyNear.seg_real lp H12) in C as (-> & ->). evs. stp. stp. intros b0 S0.
+    assert (b0 = gB) by congruence. subst b0. evs. ldk. evs.
+    eapply (BuddyCalls.wp_asgl G empty_env Hcenv _ _ Mint32 pool (Ptrofs.repr (z + 524))).
+    { intros le A. replace (Ptrofs.repr (z + 524)) with (padd (Ptrofs.repr z) 524) by (unfold padd; rewrite Ptrofs.unsigned_repr by (change Ptrofs.max_unsigned with 4294967295; lia); reflexivity).
+      eapply BuddyCalls.lv_fld; [ apply BuddyCalls.lv_dt; apply A; cbn [fnd]; clo; reflexivity | exact I | reflexivity | exact fo_bh | exact Hoh ]. }
+    { reflexivity. }
+    evs. intros m2 S. rewrite Ptrofs.unsigned_repr in S by (change Ptrofs.max_unsigned with 4294967295; lia). unfold Post. evs. exact S.
+  Qed.
+End RUN.
 From SM64.Proofs.WMotRRequiresA Require Import ObjSelf ObjFrame ObjSpawn.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjAlloc RenderAnim WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import LinkWalk.
@@ -15,7 +43,6 @@ From SM64.Proofs.WMotRRequiresA.Unwired Require Import SpawnWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require ListRel.
 Import ListNotations.
 Local Open Scope Z_scope.
-Module OH := object_helpers.
 Definition YC : ident := behavior_data._bhvYellowCoin.
 Definition SBH : ident := OH._cur_obj_set_behavior.
 Lemma yc_live : existsb (Pos.eqb YC) OW.bhv_ids = true.
@@ -61,9 +88,9 @@ Section SB.
       - intros i. left. reflexivity. }
     assert (KB : OW.bhv_at G pool m' k0).
     { exists YC. split; [ exact (mem_i_true _ _ yc_live) | ]. exists yc. split; [ exact Sy | ].
-      try rewrite CM.load_eq. exact (Mem.load_store_same _ _ _ _ _ _ St). }
+      exact (Mem.load_store_same _ _ _ _ _ _ St). }
     split; [ | split; [ exact R' | split ] ].
-    - constructor; [ exact I' | | exact (j9_keep lp pool gB la fl gol k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (opt_keep lp pool gB la fl gol Hp k0 nb0 Hnb0 Q R9 R4 m m' H R' KB) ].
+    - constructor; [ exact I' | | exact (j9_keep lp pool gB la fl gol k0 nb0 Hnb0 Q R9 R4 m m' H R') | exact (opt_keep lp pool gB la fl gol Hp k0 Hk0 nb0 Hnb0 Q R9 R4 m m' H R' KB) ].
       destruct (i_ls _ _ _ _ _ _ _ _ _ HL) as (rs & fs & L1 & _). intros rs' L1'. rewrite (KR rs L1) in L1'. injection L1' as <-. exact (j_r _ _ _ _ _ _ _ _ _ _ _ m H rs L1).
     - apply U. intros z Hz (_ & [(j & d & Qj & Hj & D & E) | (r & [] & _)]). unfold Dq in D. change OW.OSZ with 608 in *. change OW.NSLOT with 240 in *.
       assert (j = k0) by lia. subst j. exact (HQ Qj).
@@ -76,10 +103,10 @@ Section SB.
     intros b fd Hs Hff m vargs t m' vres Hev Hva H.
     assert (Efd : fd = Internal OH.f_cur_obj_set_behavior) by (refine (is_fn lp H12 21 _ _ _ _ _ Hs Hff); vm_compute; reflexivity). subst fd.
     repeat match goal with Hx : Forall2 _ _ _ |- _ => inversion Hx; subst; clear Hx end.
-    match goal with Hx : akw _ _ _ _ _ _ _ _ |- _ => destruct Hx as (yc & Sy & ->) end.
+    match goal with Hx : context [AG YC] |- _ => destruct Hx as (yc & Sy & ->) end.
     pose proof (i_co _ _ _ _ _ _ _ _ _ (j_l _ _ _ _ _ _ _ _ _ _ _ m H)) as Lc.
-    enough (St : exists m1, Mem.store Mint32 m pool (oo + 524) (Vptr yc Ptrofs.zero) = Some m1 /\ m' = m1).
-    { destruct St as (m1 & St & ->). destruct (beh_store m m1 yc H Sy St) as (A & B). split; [ exact A | split; [ exact B | discriminate ] ]. }
-    fail.
-  Abort.
+    assert (Kr : 0 <= oo /\ oo + 608 <= 4294967295) by (change OW.OSZ with 608; change OW.NSLOT with 240 in Hk0; lia).
+    pose proof (sbh_run lp H12 gB pool oo m yc t m' vres HgB Lc (proj1 Kr) (proj2 Kr) Hev) as St.
+    destruct (beh_store m m' yc H Sy St) as (A & B). split; [ exact A | split; [ exact B | discriminate ] ].
+  Qed.
 End SB.

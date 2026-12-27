@@ -61,7 +61,8 @@ Definition onames : list (string * nat * list ak) := [
   ("bhv_orange_number_init", 43, []); ("bhv_orange_number_loop", 43, []); ("bhv_object_bubble_init", 43, []); ("bhv_object_bubble_loop", 43, []); 
   ("bhv_object_water_wave_init", 43, []); ("bhv_object_water_wave_loop", 43, []); ("cur_obj_update_floor_height", 21, []); ("bhv_init_room", 21, []); 
   ("is_item_in_array", 21, [any; any]); ("bhv_yellow_coin_loop", 9, []); ("bhv_coin_sparkles_init", 9, []); ("segmented_to_virtual", 14, [any]); 
-  ("spawn_mist_from_global", 9, []); ("obj_scale_random", 21, [fr1; any; any]); ("find_water_level", 12, [any; any]); ("find_floor", 12, [any; any; any; AK KNp]); ("find_floor_from_list", 12, [any; any; any; any; AK KNp])]%string%nat.
+  ("spawn_mist_from_global", 9, []); ("obj_scale_random", 21, [fr1; any; any]); ("find_water_level", 12, [any; any]); ("find_floor", 12, [any; any; any; AK KNp]); ("find_floor_from_list", 12, [any; any; any; any; AK KNp]);
+  ("apply_drag_to_value", 21, [AK KCel; any]); ("cur_obj_apply_drag_xz", 21, [any]); ("bhv_white_puff_exploding_loop", 9, []); ("obj_set_hitbox", 21, [fr1; any]); ("absf", 9, [any]); ("bit_shift_left", 21, [any])]%string%nat.
 Definition otab : list (ident * nat * list ak) := Eval vm_compute in
   map (fun c : string * nat * list ak => let '(s, i, ks) := c in (ident_of_string s, i, ks)) onames ++ ltab.
 Lemma otab_ok : forallb (w_ent_ok [] (tof otab)) otab = true.
@@ -69,7 +70,9 @@ Proof. vm_compute. reflexivity. Qed.
 (* THE SECOND LAYER (SpawnWalk.c_fun): natives that clear raw word 22 through his parentObj or gMarioObject
    (and the flame, which also writes Mario's prevObj); they call the first layer and clear_particle_flags *)
 Definition xnames : list string := ["bhv_pound_white_puffs_init"; "bhv_ground_snow_init"; "bhv_ground_sand_init"; "bhv_water_mist_spawn_loop";
-  "bhv_flame_mario_loop"; "bhv_snow_leaf_particle_spawn_init"; "bhv_idle_water_wave_loop"]%string.
+  "bhv_flame_mario_loop"; "bhv_snow_leaf_particle_spawn_init"; "bhv_idle_water_wave_loop";
+  (* these name themselves a yellow coin (SetBhv); the second also marks itself collected in his parent's raw word 27 *)
+  "bhv_yellow_coin_init"; "bhv_coin_formation_spawn_loop"]%string.
 Definition xtab : list (ident * nat * list ak) := Eval vm_compute in map (fun s => (ident_of_string s, 9%nat, [])) xnames.
 Lemma xtab_ok : forallb (x_ent_ok otab) xtab = true.
 Proof. vm_compute. reflexivity. Qed.

@@ -26,6 +26,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing Tabs ObjMake RenderAnim
   SurfXf SurfObj WpKit.
 From SM64.Proofs.WMotRRequiresA Require Import TabDef LinkWalk LinkBox.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import SpawnWalk.
+From SM64.Proofs.WMotRRequiresA.Unwired Require SetBhv.
 From SM64.Proofs.WMotRRequiresA.Unwired Require BoxSpawn LidReal.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold LidView LidPlace LidUpd LidSurf OtherKeep SurfMore.
 Import ListNotations.
@@ -40,7 +41,7 @@ Definition w_ent_ok (W : list (Z * Z)) (tab : atab) (c : ident * nat * list ak) 
 Definition tof (T : list (ident * nat * list ak)) : atab := map (fun c : ident * nat * list ak => let '(g, _, ks) := c in (g, ks)) T ++ l_leaves.
 (* the second layer: clear_particle_flags as a leaf, and bodies with a clear of their own *)
 Definition CPF : ident := BO._clear_particle_flags.
-Definition tab2 (T : list (ident * nat * list ak)) : atab := (CPF, [any]) :: tof T.
+Definition tab2 (T : list (ident * nat * list ak)) : atab := (CPF, [any]) :: (SetBhv.SBH, [AG SetBhv.YC]) :: tof T.
 Definition x_ent_ok (T : list (ident * nat * list ak)) (c : ident * nat * list ak) : bool :=
   let '(fid, i, ks) := c in match s_body fid i with Some (ce, f) => c_fun bset ce (tab2 T) lrft ks f | None => false end.
 Lemma cpf_ok : match s_body CPF 9 with Some (ce, f) => c_fun bset ce [] [] [any] f | None => false end = true.
@@ -162,7 +163,10 @@ Section BOX.
       destruct (body_at _ _ _ _ _ _ B Hs Hff) as (-> & Hce). change (mem_i CPF lrft) with false.
       refine (c_fun_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] L9 L4 HQ eq_refl [] [] _ eq_refl ce [any] fn Hce C).
       intros f ks H. discriminate H.
-    - exact (tof_sem [] eq_refl T Tok f ks H b fd Hs Hff).
+    - destruct (Pos.eqb SetBhv.SBH f) eqn:E2.
+      { apply Pos.eqb_eq in E2. subst f. cbn [option_map snd] in H. injection H as <-. change (mem_i SetBhv.SBH lrft) with false.
+        exact (SetBhv.sbh_w lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q L9 L4 HQ b fd Hs Hff). }
+      exact (tof_sem [] eq_refl T Tok f ks H b fd Hs Hff).
   Qed.
   Variable X : list (ident * nat * list ak).
   Hypothesis Xok : forallb (x_ent_ok T) X = true.
