@@ -4,7 +4,8 @@
 (*             HoldRow's rows know of it (OtherKeep.Hk) and EXT              *)
 (*   ter_ex    HoldAll's Hex_ter                                            *)
 (* Every frozen turn is proved, and the walk.  and a coin's turn.  Left, by  *)
-(* name: Hbox_x and Hlid_x (EXT for one update of a box, of a lid).          *)
+(* name: Hbox_x (SRK, the floors and walls, for one update of a box) and     *)
+(* Hlid_x (EXT for one update of a lid).                                     *)
 (* FOUND: HoldMore's note (a dynamic wall is at z >= 4970, x <= 3000 or       *)
 (* z <= 2000, LidHold.aside) does not give walls_off.  The wing cap box at   *)
 (* (-400, 1960, -120) loads its walls INTO the entry's cell (7, 7): its       *)
@@ -188,7 +189,10 @@ Definition UPD (k : Z) (m m' : mem) : Prop := exists go t vr, Genv.find_symbol G
   /\ Mem.load Mint32 m go 0 = Some (OW.slot_v pool k) /\ eval_funcall function_entry2 G m (Internal behavior_script.f_cur_obj_update) [] t m' vr.
 Definition turn_x (id : ident) : Prop := forall k rs m m', A m -> PW m -> EX m -> OW.tsa G m = false -> OW.rings m pool la = Some rs -> In k (nth 9 rs []) ->
   OW.runs G pool m k id = true -> UPD k m m' -> EXT k m m'.
-Hypothesis Hbox_x : turn_x OW.BOXS.
+(* a box: only the walls and floors its load adds *)
+Definition turn_w (id : ident) : Prop := forall k rs m m', A m -> PW m -> EX m -> OW.tsa G m = false -> OW.rings m pool la = Some rs -> In k (nth 9 rs []) ->
+  OW.runs G pool m k id = true -> UPD k m m' -> SRK m m'.
+Hypothesis Hbox_x : turn_w OW.BOXS.
 Hypothesis Hlid_x : turn_x OW.LIDS.
 
 (* ---- 3. the walk ---- *)
@@ -201,6 +205,11 @@ Proof.
   pose proof (SurfSame.lk_sf lp PB no bnp Snp bm m O L m' (tw_k _ _ _ _ _ _ _ _ _ T PB no bnp Snp L)) as F.
   destruct (tw_x _ _ _ _ _ _ _ _ _ T) as (X1 & X2).
   exact (NW.k_ex lp bm SafeB pool la Hp Hl m m' O (tw_s _ _ _ _ _ _ _ _ _ T) F X2 X1).
+Qed.
+Lemma xr_w : forall (Q Q' : block -> ptrofs -> mem -> Prop) rs k m m', (forall PB no m2, Q PB no m2 -> Q' PB no m2) -> XR Q rs k m m' -> XR Q' rs k m m'.
+Proof.
+  intros Q Q' rs k m m' I (go & m2 & PB & no & so & t & vr & X1 & X2 & X3 & X4 & X5 & X6 & X7 & X8 & X9 & X10).
+  exists go, m2, PB, no, so, t, vr. exact (conj X1 (conj X2 (conj X3 (conj X4 (conj X5 (conj X6 (conj X7 (conj X8 (conj X9 (I _ _ _ X10)))))))))).
 Qed.
 (* an object that ran: its row's XR, and EXT for its update *)
 Lemma xr_ex : forall Q L rs k m m', A m -> A m' -> EX m -> OW.rings m pool la = Some rs -> (L = 11 \/ L = 9)%nat -> In k (nth L rs []) -> XR Q rs k m m' ->
@@ -257,16 +266,17 @@ Proof.
   - assert (R : HoldRow.RUN lp bm pool la bc oc0 SafeB k m m') by (clear Hx; eapply sa_run; eassumption).
     destruct Sc as [Sc | (-> & Sc)].
     + exact (coin_ex L rs k m m' HA HA' Hx Rg HL I Sc (proj2 (CR Sc R))).
-    + assert (Go : exists id, (id = OW.BOXS \/ id = OW.LIDS) /\ OW.runs G pool m k id = true /\ XR (fun _ _ _ => True) rs k m m').
+    + assert (Go : exists id, (id = OW.BOXS \/ id = OW.LIDS) /\ OW.runs G pool m k id = true /\ XR (fun _ _ m2 => id = OW.BOXS -> OtherKeep.same_scr pool k m2 m' /\ ListRel.LSR G k m2 m') rs k m m').
       { destruct Sc as [Sc | Sc]; [ exists OW.BOXS | exists OW.LIDS ]; (split; [ auto | split; [ exact Sc | ] ]).
-        - assert (Q : HoldRow.done lp pool la rs (TerWalk.todo 9 rs post) m' /\ XR (fun _ _ _ => True) rs k m m'); [ | exact (proj2 Q) ].
+        - assert (Q : HoldRow.done lp pool la rs (TerWalk.todo 9 rs post) m' /\ XR (fun _ _ m2 => OtherKeep.same_scr pool k m2 m' /\ ListRel.LSR G k m2 m') rs k m m'); [ | exact (xr_w _ _ rs k m m' (fun _ _ _ X _ => X) (proj2 Q)) ].
           exact (box_row lp H12 bm pool la Hp Hl bc oc0 SafeB Hsq Hsv rs k m m' _ _ R HA HP Ts Rg I Sc (Kb Ts) (Il eq_refl) HC Nx).
-        - assert (Q : HoldRow.done lp pool la rs (TerWalk.todo 9 rs post) m' /\ XR (fun _ _ _ => True) rs k m m'); [ | exact (proj2 Q) ].
+        - assert (Q : HoldRow.done lp pool la rs (TerWalk.todo 9 rs post) m' /\ XR (fun _ _ _ => True) rs k m m'); [ | exact (xr_w _ _ rs k m m' (fun _ _ _ _ (E : OW.LIDS = OW.BOXS) => ltac:(discriminate E)) (proj2 Q)) ].
           exact (lid_row lp H12 bm pool la Hp Hl bc oc0 SafeB Hsq Hsv rs k m m' _ _ R HA HP Ts Rg I Sc (Kb Ts) (Il eq_refl) HC Nx). }
-      destruct Go as (id & Hid & Rk & X). refine (xr_ex _ 9%nat rs k m m' HA HA' Hx Rg HL I X _). intros m2 PB no T HP2 Hx2 U _.
+      destruct Go as (id & Hid & Rk & X). refine (xr_ex _ 9%nat rs k m m' HA HA' Hx Rg HL I X _). intros m2 PB no T HP2 Hx2 U Qx.
       pose proof (tw_s _ _ _ _ _ _ _ _ _ T) as Sv. pose proof (tw_t _ _ _ _ _ _ _ _ _ T) as Et. rewrite Ts in Et.
       pose proof (rings_same lp pool la Hl m m2 Sv) as Er. rewrite Rg in Er. rewrite <- (runs_same lp pool m m2 k id Sv) in Rk.
-      destruct Hid as [-> | ->]; [ exact (Hbox_x k rs m2 m' (tw_a _ _ _ _ _ _ _ _ _ T) HP2 Hx2 Et Er I Rk U) | exact (Hlid_x k rs m2 m' (tw_a _ _ _ _ _ _ _ _ _ T) HP2 Hx2 Et Er I Rk U) ].
+      destruct Hid as [-> | ->]; [ destruct (Qx eq_refl) as (S & Y); split; [ exact S | split; [ exact Y | split; [ | exact (Hbox_x k rs m2 m' (tw_a _ _ _ _ _ _ _ _ _ T) HP2 Hx2 Et Er I Rk U) ] ] ];
+        intros RL _; rewrite (not_lids lp pool m2 k _ Rk ltac:(vm_compute; reflexivity)) in RL; discriminate RL | exact (Hlid_x k rs m2 m' (tw_a _ _ _ _ _ _ _ _ _ T) HP2 Hx2 Et Er I Rk U) ].
   - destruct Sc as [Sc | (-> & Sc)].
     + assert (R : TW m m' \/ HoldRow.RUN lp bm pool la bc oc0 SafeB k m m') by (clear Hx; eapply ts_run; eassumption). destruct R as [R | R]; [ exact (tw_ex m m' HA R Hx) | ].
       exact (coin_ex L rs k m m' HA HA' Hx Rg HL I Sc (proj2 (CR Sc R))).

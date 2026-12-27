@@ -60,7 +60,7 @@ Hypothesis Hmario_turn : forall k m m', NW.FS lp bm bc oc0 SafeB pool la Sn0 m -
 (* ---- EX ---- *)
 (* the one piece left: piece 11, the terrain walk (the poles, the boxes' and
    lids' loads, for `more`) *)
-Hypothesis Hbox_x : HoldTerX.turn_x lp bm bc oc0 SafeB pool la OW.BOXS.
+Hypothesis Hbox_x : HoldTerX.turn_w lp bm bc oc0 SafeB pool la OW.BOXS.
 Hypothesis Hlid_x : HoldTerX.turn_x lp bm bc oc0 SafeB pool la OW.LIDS.
 Lemma Hex_ter : OP.call_rel G (fun m => AA Sc m /\ X5 Sc m) EX OLP._update_terrain_objects.
 Proof. exact (HoldTerX.ter_ex lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 SS0 SV0 pool la Hp Hl Hbox_x Hlid_x Hterow). Qed.
