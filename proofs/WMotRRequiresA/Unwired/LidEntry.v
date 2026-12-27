@@ -43,6 +43,7 @@ Theorem lid_hold_ow : forall pool la fl gol gmo sdp gdi bm bco m rs fs k v l PB 
   rd_view G m = Some v -> holdv v = true -> rd_lid m pool k = Some l -> live l = true ->
   forall t m' vr, eval_funcall function_entry2 G m (Internal behavior_script.f_cur_obj_update) [] t m' vr -> LidPlace.holdp G m ->
   LidPlace.holdp G m' /\ OtherKeep.Hk lp pool la PB no so rs k m m' /\ runs G pool m' k LIDS = true
+  /\ (OtherKeep.same_scr pool k m m' /\ LidUpd.KX G pool k m m')
   /\ LidUpd.SXa lp pool PB no so bnp bsp bna bsa bdp k m m'
   /\ exists l', rd_lid m' pool k = Some l' /\ rd_view G m' = Some (put v l') /\ upd1 (v_unl v) l l' /\ holdv (put v l') = true /\ (SpawnWalk.GFP lp m -> SpawnWalk.GFP lp m').
 Proof.
@@ -91,8 +92,13 @@ Proof.
   assert (X : LidPlace.holdp G m') by (eapply LidUpd.upd_hold; eassumption).
   assert (Y : LidUpd.SXa lp pool PB no so bnp bsp bna bsa bdp k m m') by (eapply LidUpd.upd_sx; eassumption).
   assert (Z : LidUpd.rk lp pool la PB no so k m rs m' /\ runs G pool m' k LIDS = true) by (eapply LidUpd.upd_rk; eassumption).
-  destruct Z as (((k1 & K & Nk) & R) & Rn).
-  split; [ exact X | split; [ | split; [ exact Rn | split; [ exact Y | ] ] ] ].
+  destruct Z as (((k1 & K & Nk) & R & XK) & Rn).
+  assert (SS : OtherKeep.same_scr pool k m m').
+  { assert (Q : forall mm, runs G pool mm k LIDS = true -> exists b o, Genv.find_symbol G LIDS = Some b /\ Mem.load Mint32 mm pool (k * OSZ + O_CMD) = Some (Vptr b o)).
+    { intros mm E. unfold runs in E. destruct (ld32 mm pool (k * OSZ + O_CMD)) as [[| | | | |b o]|] eqn:Lk; try discriminate E.
+      exists b, o. split; [ exact (sym_is_sound _ _ _ E) | ]. unfold ld32 in Lk. rewrite ObjWorld.CM.load_eq in Lk. exact Lk. }
+    destruct (Q m Rk) as (b & o & Sb & Lb). destruct (Q m' Rn) as (b' & o' & Sb' & Lb'). rewrite Sb in Sb'. injection Sb' as <-. exists b, o, o'. exact (conj Lb Lb'). }
+  split; [ exact X | split; [ | split; [ exact Rn | split; [ exact (conj SS XK) | split; [ exact Y | ] ] ] ] ].
   2:{ assert (U : exists l', rd_lid m' pool k = Some l' /\ rd_view G m' = Some (put v l') /\ upd1 (v_unl v) l l' /\ holdv (put v l') = true) by (eapply LidUpd.upd_run; eassumption).
     destruct U as (l' & U1 & U2 & U3 & U4). exists l'. split; [ exact U1 | split; [ exact U2 | split; [ exact U3 | split; [ exact U4 | ] ] ] ].
     intros Gx bpe bg S1 S2. destruct (Gx bpe bg S1 S2) as (o & Lx). exists o.

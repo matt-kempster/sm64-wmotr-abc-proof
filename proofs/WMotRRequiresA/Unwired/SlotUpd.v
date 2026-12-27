@@ -345,7 +345,7 @@ Proof.
   { intros H0 mx my U I. apply (fr_impl _ _ _ _) with (2 := un_rg _ _ _ _ U I). intros b z _ Q. left. exact Q. }
   assert (FC : fr TLr m mC).
   { apply (fr_trans _ m m1); [ apply (Go _ _ _ U1); unfold PostWalk.TH; intros; lia | ]. apply (fr_trans _ m1 mA); [ apply (Go _ _ _ U2); unfold PostWalk.TH; intros; lia | ].
-    apply (fr_trans _ mA mB); [ exact (Go _ _ _ UB LU.xbg_in) | apply (Go _ _ _ U4); unfold PostWalk.LH; intros; lia ]. }
+    apply (fr_trans _ mA mB); [ exact (Go _ _ _ UB (fun i H => match LU.xbg_in i H with conj A (conj B (conj _ D)) => conj A (conj B D) end)) | apply (Go _ _ _ U4); unfold PostWalk.LH; intros; lia ]. }
   assert (GB : Mem.load Mint16signed mB pool (oo + 116) = Some (Vint g)).
     { apply (Mem.load_unchanged_on _ _ _ _ _ _ _ UB).
       - intros i Hi (_ & Q). cbn [size_chunk] in Hi. exact (TailRun.xbg_fl lp H12 Hsq bco pool bcc k0 Hco Hp Hk0 Npg Nbp (i - oo) ltac:(lia) Q).

@@ -91,7 +91,8 @@ Theorem spawn_real : forall m rs fs pb po mdl bs o w t m' vr,
   eval_funcall function_entry2 G m (Internal OH.f_spawn_object) [Vptr pb po; Vint mdl; Vptr bs o] t m' vr ->
   exists m1 rs1 k fs', FullPool.took lp pool la fl bpg m rs fs m1 rs1 k fs' /\ 0 <= k < NSLOT /\ vr = slot_v pool k
     /\ rings m' pool la = Some (upd rs1 (Z.to_nat (bhv_list w)) (nth (Z.to_nat (bhv_list w)) rs1 [] ++ [k]))
-    /\ Mem.unchanged_on (fun b z => AKEEP pool la fl bpg b z /\ KP pool (k * OSZ) b z) m1 m'.
+    /\ Mem.unchanged_on (fun b z => AKEEP pool la fl bpg b z /\ KP pool (k * OSZ) b z) m1 m'
+    /\ Mem.load Mint32 m' pool (k * OSZ + O_CMD) = Some (Vptr bs o).
 Proof.
   intros m rs fs pb po mdl bs o w t m' vr Hr Hfl Hnd Hg Hgo Hw Hi13 Hi4 Hi5 Hi10 HA H.
   pose proof (is_fn_of _ _ _ (linked12_LO_object_helpers lp H12) dm_soo) as F1.
@@ -106,11 +107,12 @@ Proof.
   destruct (cpa_ok G pool gB Hp HgB k Hk (cenv_of lp _ (linked12_LO_object_helpers lp H12))
               (fun b fd => fun_res lp _ _ _ (linked12_LO_object_helpers lp H12) dm_cp b fd)
               (fun b fd => fun_res lp _ _ _ (linked12_LO_object_helpers lp H12) dm_ca b fd)
-              _ _ _ _ _ _ E2 HF) as (U7 & _).
+              _ _ _ _ _ _ E2 HF) as (U7 & F7).
   stp. evs. unfold Post; evs. exists mu, rsu, k, fs'.
-  split; [ exact E | split; [ exact Hk | split; [ reflexivity | split ] ] ].
+  split; [ exact E | split; [ exact Hk | split; [ reflexivity | split; [ | split ] ] ] ].
   - refine (rings_keep pool la _ (KP_rcell pool la fl bpg Npl Npf Nlf Npb Nlb Nfb k Hk) (fun i => or_introl (not_eq_sym Npl)) _ _ _ Npl U7 R).
   - refine (Mem.unchanged_on_trans _ _ _ _ U (Mem.unchanged_on_implies _ _ _ _ U7 (fun b z Hz _ => proj2 Hz))).
+  - refine (F7 Mint32 O_CMD (SC (Vptr bs o)) _). unfold origin_facts, create_facts. destruct (_ =? 12); vm_compute; tauto.
 Qed.
 
 (* ---- 2. the sound ---- *)

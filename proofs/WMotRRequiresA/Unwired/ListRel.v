@@ -89,17 +89,17 @@ Lemma of_cmd : forall i bv pv, In (Mint32, OW.O_CMD, ObjCreate.SC bv) (ObjOrigin
 Proof. intros i bv pv. unfold ObjOrigin.origin_facts, ObjMake.create_facts. destruct (i =? 12); vm_compute; tauto. Qed.
 
 (* one spawn: rs1 is rs, or rs without list 12's head *)
-Theorem lsr_spawn : forall m m' rs rs1 k s bs w pv,
+Theorem lsr_spawn0 : forall m m' rs rs1 k s bs w,
   OW.rings m pool la = Some rs -> (forall i j, In j (nth i rs1 []) -> In j (nth i rs []) /\ j <> k) -> nth 0 rs1 [] = nth 0 rs [] ->
   (forall i, i <> 12%nat -> nth i rs1 [] = nth i rs []) ->
   In s bset -> Genv.find_symbol ge s = Some bs -> Mem.load Mint32 m bs 0 = Some (Vint w) -> 0 <= ObjMake.bhv_list w < 13 -> k <> k0 -> List.length rs1 = OW.NLIST ->
   OW.rings m' pool la = Some (ObjRing.upd rs1 (Z.to_nat (ObjMake.bhv_list w)) (nth (Z.to_nat (ObjMake.bhv_list w)) rs1 [] ++ [k])) ->
-  ObjCreate.facts m' pool (k * OW.OSZ) (OW.slot_v pool k) (ObjOrigin.origin_facts (ObjMake.bhv_list w) (Vptr bs Ptrofs.zero) pv) ->
+  Mem.load Mint32 m' pool (k * OW.OSZ + OW.O_CMD) = Some (Vptr bs Ptrofs.zero) ->
   (forall g b v, g = OLP._gMarioObject \/ In g bset -> Genv.find_symbol ge g = Some b -> Mem.load Mint32 m b 0 = Some v -> Mem.load Mint32 m' b 0 = Some v) ->
   (forall j v, 0 <= j < OW.NSLOT -> j <> k -> Mem.load Mint32 m pool (j * OW.OSZ + OW.O_CMD) = Some v -> Mem.load Mint32 m' pool (j * OW.OSZ + OW.O_CMD) = Some v) ->
   LSR m m'.
 Proof.
-  intros m m' rs rs1 k s bs w pv R Inc E0 Oth Is Sb Lw Wr Nk Len R' Fc KG KC. split.
+  intros m m' rs rs1 k s bs w R Inc E0 Oth Is Sb Lw Wr Nk Len R' Fc KG KC. split.
   2:{ intros p1 l1 rs0 S1 S2 R0. rewrite Hp in S1. injection S1 as <-. rewrite Hl in S2. injection S2 as <-. rewrite R in R0. injection R0 as <-.
     eexists. split; [ exact R' | ]. intros i j N I. rewrite <- (Oth i N) in I. destruct (Nat.eq_dec i (Z.to_nat (ObjMake.bhv_list w))) as [-> | Ne]; [ | rewrite ObjRing.upd_nth_ne by exact Ne; exact I ].
     rewrite ObjRing.upd_nth_eq by (rewrite Len; unfold OW.NLIST; lia). apply in_or_app. left. exact I. }
@@ -118,8 +118,20 @@ Proof.
     intros L j HL Hj. destruct (Nat.eq_dec L n) as [-> | NL]; [ | rewrite ObjRing.upd_nth_ne in Hj by exact NL; exact (Old L j HL Hj) ].
     rewrite ObjRing.upd_nth_eq in Hj by exact Hn. apply in_app_or in Hj as [Hj | [<- | []]]; [ exact (Old n j HL Hj) | ].
     split; [ intros X; destruct (Nk X) | intros _ ]. exists s, bs, Ptrofs.zero. split; [ exact (Ib s Is) | split; [ rewrite En; symmetry; exact Ew | split; [ exact Sb | ] ] ].
-    exact (Fc _ _ _ (of_cmd _ _ _)).
+    exact Fc.
   - intros s1 b1 I1 Sb1. destruct (B s1 b1 I1 Sb1) as (w1 & Lw1 & Ew1). exists w1. split; [ exact (KG _ _ _ (or_intror I1) Sb1 Lw1) | exact Ew1 ].
+Qed.
+Theorem lsr_spawn : forall m m' rs rs1 k s bs w pv,
+  OW.rings m pool la = Some rs -> (forall i j, In j (nth i rs1 []) -> In j (nth i rs []) /\ j <> k) -> nth 0 rs1 [] = nth 0 rs [] ->
+  (forall i, i <> 12%nat -> nth i rs1 [] = nth i rs []) ->
+  In s bset -> Genv.find_symbol ge s = Some bs -> Mem.load Mint32 m bs 0 = Some (Vint w) -> 0 <= ObjMake.bhv_list w < 13 -> k <> k0 -> List.length rs1 = OW.NLIST ->
+  OW.rings m' pool la = Some (ObjRing.upd rs1 (Z.to_nat (ObjMake.bhv_list w)) (nth (Z.to_nat (ObjMake.bhv_list w)) rs1 [] ++ [k])) ->
+  ObjCreate.facts m' pool (k * OW.OSZ) (OW.slot_v pool k) (ObjOrigin.origin_facts (ObjMake.bhv_list w) (Vptr bs Ptrofs.zero) pv) ->
+  (forall g b v, g = OLP._gMarioObject \/ In g bset -> Genv.find_symbol ge g = Some b -> Mem.load Mint32 m b 0 = Some v -> Mem.load Mint32 m' b 0 = Some v) ->
+  (forall j v, 0 <= j < OW.NSLOT -> j <> k -> Mem.load Mint32 m pool (j * OW.OSZ + OW.O_CMD) = Some v -> Mem.load Mint32 m' pool (j * OW.OSZ + OW.O_CMD) = Some v) ->
+  LSR m m'.
+Proof.
+  intros m m' rs rs1 k s bs w pv R Inc E0 Oth Is Sb Lw Wr Nk Len R' Fc. exact (lsr_spawn0 m m' rs rs1 k s bs w R Inc E0 Oth Is Sb Lw Wr Nk Len R' (Fc _ _ _ (of_cmd _ _ _))).
 Qed.
 (* the two ends: lists_ok before; after it, the running slot's own script *)
 Theorem lq_of : forall lv m L0, OL.lists_g lv ge m -> OW.scr_ok ge m -> (forall L rs, OW.rings m pool la = Some rs -> In k0 (nth L rs []) -> L = L0) ->

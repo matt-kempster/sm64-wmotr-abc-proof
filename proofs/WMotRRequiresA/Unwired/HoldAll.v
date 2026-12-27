@@ -7,8 +7,6 @@
 (*     (Hobj_cou_t, Hobj_cou_nt, mario_hole): filled when this is wired in.  *)
 (*   Hmario_turn   Mario's own turn (bhvMario's update and copy): H5 goes in *)
 (*     at Sn0 and comes out at Sn1                                           *)
-(*   Hlid_x   the lid's ring and script word after one real update of it     *)
-(*     (HoldTerX).                                                            *)
 (*     EX through every other piece is proved: HoldEx.ex_pieces, ex_counter,  *)
 (*     HoldTerX.ter_ex (update_terrain_objects)                              *)
 (* Not used by a capstone yet.                                              *)
@@ -58,11 +56,8 @@ Hypothesis Hspine : forall b, fblk b -> HF.chain G (OP.uo_env b) (fun m => AA Sb
 Hypothesis Hmario_turn : forall k m m', NW.FS lp bm bc oc0 SafeB pool la Sn0 m -> NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' ->
   NW.H5 lp bm bc oc0 SafeB pool la Sn1 m'.
 (* ---- EX ---- *)
-(* the one piece left: piece 11, the terrain walk (the poles, the boxes' and
-   lids' loads, for `more`) *)
-Hypothesis Hlid_x : HoldTerX.turn_x lp bm bc oc0 SafeB pool la OW.LIDS.
 Lemma Hex_ter : OP.call_rel G (fun m => AA Sc m /\ X5 Sc m) EX OLP._update_terrain_objects.
-Proof. exact (HoldTerX.ter_ex lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 SS0 SV0 pool la Hp Hl Hlid_x Hterow). Qed.
+Proof. exact (HoldTerX.ter_ex lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 SS0 SV0 pool la Hp Hl Hterow). Qed.
 Lemma h_ex : forall b j, fblk b -> (j < 27)%nat -> j <> 16%nat ->
   OP.srel G (OP.uo_env b) (fun m => (AA (HF.fro j) m /\ OP.nrv G b m) /\ X5 (HF.fro j) m) EX (nth j HF.cps Sskip).
 Proof.

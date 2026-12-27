@@ -18,6 +18,8 @@ From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
 From SM64.Proofs.WMotRRequiresA Require FfWorld FullPool AudioInv RenderAnim SndXc UnloadObj LsContract ObjLoop.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf.
+From SM64.Proofs.WMotRRequiresA Require LinkWalk.
+From SM64.Proofs.WMotRRequiresA.Unwired Require ListRel.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -466,10 +468,45 @@ Qed.
 
 (* what the spawn leaves alone, as a frame *)
 Definition SPR (k : Z) : reg := fun b z => AKEEP pool la fl bpg b z /\ KP pool (k * OSZ) b z /\ ~ LsContract.gblk G UnloadObj.ws_u b.
+Lemma ls_nbl : forallb (fun g => negb (existsb (Pos.eqb g) NBL)) (OLP._gMarioObject :: LinkWalk.bset) = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma ls_nb : forall g b, g = OLP._gMarioObject \/ In g LinkWalk.bset -> Genv.find_symbol G g = Some b -> ~ LsContract.gblk G NBL b.
+Proof.
+  intros g b I S. apply (UnloadObj.gblk_not G NBL g b S). apply negb_true_iff.
+  refine (proj1 (forallb_forall _ _) ls_nbl g _). destruct I as [-> | I]; [ left; reflexivity | right; exact I ].
+Qed.
+Lemma nbl_spr : forall k b z, ~ LsContract.gblk G NBL b -> SPR k b z.
+Proof.
+  intros k b' z N.
+  assert (M1 : b' <> pool) by (intros ->; exact (N pool_nbl)).
+  assert (M2 : b' <> la) by (intros ->; exact (N (in_nbl _ _ (or_intror (or_introl eq_refl)) Hl))).
+  assert (M3 : b' <> fl) by (intros ->; exact (N (in_nbl _ _ (or_intror (or_intror (or_introl eq_refl))) Hf))).
+  assert (M4 : b' <> bpg) by (intros ->; exact (N (in_nbl _ _ (or_intror (or_intror (or_intror (or_introl eq_refl)))) Hb))).
+  split; [ split | split ].
+  - intros [(K & _) | (K & _)]; [ exact (M1 K) | exact (M4 K) ].
+  - intros [(K & _) | [K | K]]; [ exact (M1 K) | exact (M2 K) | exact (M3 K) ].
+  - left. exact M1.
+  - intros K. exact (N (ws_nbl b' K)).
+Qed.
+Lemma took_in : forall m rs fs m1 rs1 k fs', NoDup (concat rs ++ fs) -> List.length rs = NLIST -> FullPool.took lp pool la fl bpg m rs fs m1 rs1 k fs' ->
+  forall i j, In j (nth i rs1 []) -> In j (nth i rs []) /\ j <> k.
+Proof.
+  intros m rs fs m1 rs1 k fs' N Len T i j Ij. destruct (Nat.eq_dec i 12) as [-> | Ni].
+  2:{ destruct (took_k _ _ _ _ _ _ _ N T i Ni) as (N1 & N2). rewrite N2 in Ij. split; [ exact Ij | intros ->; exact (N1 Ij) ]. }
+  destruct T as [(-> & _ & ->) | (-> & _ & (l & t & r & E & -> & _))].
+  - split; [ exact Ij | intros -> ]. exact (nodup_app_disj _ _ k N (nth_in_concat rs 12 k Ij) (or_introl eq_refl)).
+  - rewrite upd_nth_eq in Ij by (rewrite Len; unfold NLIST; lia). rewrite E. split; [ right; exact Ij | intros -> ].
+    rewrite app_nil_r in N. assert (Lt : (12 < List.length rs)%nat) by (rewrite Len; unfold NLIST; lia).
+    destruct (nth_split rs [] Lt) as (l1 & l2 & Er & _). rewrite E in Er. rewrite Er, concat_app in N. cbn [concat] in N.
+    apply NoDup_app_remove_l in N. cbn [app] in N. inversion N as [| ? ? N1 _]. subst. apply N1. apply in_or_app. left. exact Ij.
+Qed.
+Lemma took_len : forall m rs fs m1 rs1 k fs', FullPool.took lp pool la fl bpg m rs fs m1 rs1 k fs' -> List.length rs1 = List.length rs.
+Proof. intros m rs fs m1 rs1 k fs' [(_ & _ & ->) | (_ & _ & (l & t & r & _ & -> & _))]; [ reflexivity | apply upd_length ]. Qed.
 Theorem spawn_un : forall m rs fs k0 v m1, est m rs fs -> rings m pool la = Some rs -> spawn G pool (k0 * OSZ) m v m1 ->
   exists k, v = slot_v pool k /\ 0 <= k < NSLOT /\ (forall i, (i = 0 \/ i = 4 \/ i = 9)%nat -> ~ In k (nth i rs []))
     /\ (exists rs', rings m1 pool la = Some rs' /\ nth 9 rs' [] = nth 9 rs [] /\ nth 4 rs' [] = nth 4 rs [])
-    /\ Mem.unchanged_on (SPR k) m m1.
+    /\ Mem.unchanged_on (SPR k) m m1
+    /\ (forall kr, k <> kr -> ListRel.LSR G kr m m1).
 Proof.
   intros m rs fs k0 v m1 [E1 E2 E3 E4 E5 E6 E7] Vr (bc & Sbc & (b & fd & t & S & F & H)).
   rewrite (is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) dm_so _ _ S F) in H.
@@ -477,14 +514,27 @@ Proof.
   change (4 * Z.of_nat 0) with (Ptrofs.unsigned Ptrofs.zero) in L.
   destruct (spawn_real lp H12 pool la fl bpg gol Hp Hl Hf Hb Hgl m rs fs _ _ _ bc _ w _ _ _ Vr E1 E2 E3 E4 L
               ltac:(lia) ltac:(lia) ltac:(lia) ltac:(lia) (fun Z => conj (E6 Z) E7) H)
-    as (mu & rs1 & k & fs' & T & Hk & -> & R & U).
-  pose proof (took_k _ _ _ _ _ _ _ E2 T) as TK. rewrite Lw in R. change (Z.to_nat 6) with 6%nat in R.
-  exists k. split; [ reflexivity | split; [ exact Hk | split; [ | split ] ] ].
+    as (mu & rs1 & k & fs' & T & Hk & -> & R & U & Lc').
+  pose proof (took_k _ _ _ _ _ _ _ E2 T) as TK. pose proof R as R0. rewrite Lw in R. change (Z.to_nat 6) with 6%nat in R.
+  assert (UQ : Mem.unchanged_on (SPR k) m m1).
+  { apply (Mem.unchanged_on_trans _ m mu m1).
+    + exact (FullPool.took_unch lp pool la fl bpg _ _ _ _ _ _ _ T).
+    + apply (Mem.unchanged_on_implies _ _ _ _ U). intros b' z (A1 & A2 & _) _. exact (conj A1 A2). }
+  exists k. split; [ reflexivity | split; [ exact Hk | split; [ | split; [ | split; [ exact UQ | ] ] ] ] ].
   - intros i Hi. exact (proj1 (TK i ltac:(lia))).
   - eexists. split; [ exact R | ]. rewrite !upd_nth_ne by discriminate. split; apply TK; discriminate.
-  - apply (Mem.unchanged_on_trans _ m mu m1).
-    + exact (FullPool.took_unch lp pool la fl bpg _ _ _ _ _ _ _ T).
-    + apply (Mem.unchanged_on_implies _ _ _ _ U). intros b' z (A1 & A2 & _) _. exact (conj A1 A2).
+  - intros kr Nk. pose proof (proj1 (proj1 (ObjRing.rings_iff pool m la rs (Npl lp pool la Hp Hl)) Vr)) as Len.
+    refine (ListRel.lsr_spawn0 G kr pool la Hp Hl m m1 rs rs1 k OB._bhvCannon bc w Vr (took_in _ _ _ _ _ _ _ E2 Len T) (proj2 (TK 0%nat ltac:(lia))) (fun i N => proj2 (TK i N))
+      _ Sbc L ltac:(rewrite Lw; lia) Nk (eq_trans (took_len _ _ _ _ _ _ _ T) Len) R0 Lc' _ _).
+    + assert (Q : existsb (Pos.eqb OB._bhvCannon) LinkWalk.bset = true) by (vm_compute; reflexivity).
+      apply existsb_exists in Q as (x & I & Q). apply Pos.eqb_eq in Q. subst x. exact I.
+    + intros g b0 v0 I Sg L0. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ UQ); [ | exact L0 ]. intros i _. exact (nbl_spr k b0 i (ls_nb g b0 I Sg)).
+    + intros j v0 Hj Njk L0. apply (Mem.load_unchanged_on _ _ _ _ _ _ _ UQ); [ | exact L0 ]. intros i Hi. unfold O_CMD in Hi. cbn [size_chunk] in Hi.
+      split; [ split | split ].
+      * unfold Gkeep, GCELL, G_PREV, G_CHILD, OSZ in *. intros [(_ & j' & Hj' & K) | (K & _)]; [ lia | exact (Npb lp pool bpg Hp Hb K) ].
+      * unfold RCELL, O_NEXT, O_PREV, OSZ in *. intros [(_ & j' & Hj' & K) | [K | K]]; [ lia | exact (Npl lp pool la Hp Hl K) | exact (Npf lp pool fl Hp Hf K) ].
+      * unfold KP, OSZ in *. right. lia.
+      * apply (UnloadObj.gblk_not G _ _ _ Hp). vm_compute. reflexivity.
 Qed.
 Lemma off_spr : forall k0 k b z, OFF (fun _ => True) k0 k b z -> SPR k b z.
 Proof.
@@ -510,7 +560,7 @@ Theorem spawn_step : forall m rs fs k0 v m1, est m rs fs -> rings m pool la = So
     /\ (exists rs', rings m1 pool la = Some rs' /\ nth 9 rs' [] = nth 9 rs [] /\ nth 4 rs' [] = nth 4 rs [])
     /\ kp (OFF (fun _ => True) k0 k) m m1.
 Proof.
-  intros m rs fs k0 v m1 E0 Vr S. destruct (spawn_un m rs fs k0 v m1 E0 Vr S) as (k & Ev & Hk & Nk & R & U).
+  intros m rs fs k0 v m1 E0 Vr S. destruct (spawn_un m rs fs k0 v m1 E0 Vr S) as (k & Ev & Hk & Nk & R & U & _).
   exists k. split; [ exact Ev | split; [ exact Hk | split; [ exact Nk | split; [ exact R | ] ] ] ].
   apply (kp_un _ _ _ _ U).
   exact (off_spr k0 k).
