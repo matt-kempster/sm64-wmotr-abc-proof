@@ -154,5 +154,5 @@ Proof.
   assert (L : -3000 <= R2 y).
   { apply Rnot_lt_le. intros X. assert (rnd (R2 h + R2 y) <= -2840) by (apply (rnd_le_int _ (-2840)); [ lia | lra ]). lra. }
   unfold btw. destruct (fi_val (-8000) ltac:(lia)) as (W1 & G1). destruct (fi_val 8000 ltac:(lia)) as (W2 & G2).
-  rewrite !cle_i; try assumption; [ reflexivity | lra | lra ].
+  rewrite (cle_i (fi (-8000)) y), (cle_i y (fi 8000)) by (assumption || lra). reflexivity.
 Qed.
