@@ -60,7 +60,7 @@ Proof.
   - apply (SpawnHold.spw_of lp pool bco la fl gol k rs m fs); try assumption.
     + exact (ObjWorld.ow_gol _ _ _ _ _ _ _ _ _ _ _ _ W).
     + exact (ObjWorld.ow_free _ _ _ _ _ _ _ _ _ _ _ _ W).
-    + exists i. split; [ lia | exact Ik ].
+    + exists i. split; [ (unfold LinkWalk.rl12; lia) | exact Ik ].
     + exact (ObjWorld.ow_resp _ _ _ _ _ _ _ _ _ _ _ _ W k Ic).
     + exact (ObjWorld.ow_gfx _ _ _ _ _ _ _ _ _ _ _ _ W).
     + exact (ObjWorld.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W).

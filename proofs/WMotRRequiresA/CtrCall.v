@@ -154,7 +154,7 @@ Section STEP.
       - refine (LB.linv_of lp Ob go la fl gol k (Mem.nextblock m) m rs fs (Ple_refl _) Hc (OW.ow_gol _ _ _ _ _ _ _ _ _ _ _ _ C) Lr (OW.ow_free _ _ _ _ _ _ _ _ _ _ _ _ C)
           (proj1 (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ C)) _ (OW.ow_resp _ _ _ _ _ _ _ _ _ _ _ _ C k Hcat) (OW.ow_gfx _ _ _ _ _ _ _ _ _ _ _ _ C)
           (FfWorld.lvl_w_aud _ _ LV) (OW.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ C) (FfWorld.lvl_w_tabs _ _ LV)).
-        exists i. split; [ lia | exact Hin ].
+        exists i. split; [ (unfold LinkWalk.rl12; lia) | exact Hin ].
       - constructor; [ exact CLx | exact Lnp | exact Lsp | rewrite Int.repr_signed; exact La | exact Hc | exact VP | exact Vd | exact VO ]. }
     assert (HCO : (4 <= v_i st)%nat -> CO lp Ob k (v_s st) m).
     { intros L4. pose proof HV as ((b & Sb & Lc) & _). destruct CS as (CSb & CSl).
