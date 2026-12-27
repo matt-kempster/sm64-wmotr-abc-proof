@@ -101,4 +101,6 @@ proofs/LipBound.v
 proofs/LipOpt.v
 proofs/Return1502.v
 proofs/Landing1494.v
+proofs/SkipPinData.v
+proofs/SkipPin.v
 proofs/MainTheorem.v
