@@ -158,7 +158,7 @@ Proof.
   assert (KG : forall id x, id = save_file._gCurrSaveFileNum \/ id = CA._gCameraMovementFlags -> gl G m Mint16signed id 0 = Some x -> gl G m' Mint16signed id 0 = Some x)
     by (intros id x [-> | ->] L; (refine (NT.cg lp pool la m m' k0 PB no so rs Gl K _ _ _ _ _ L); vm_compute; reflexivity)).
   assert (C : rd_cut G m' = rd_cut G m) by (rewrite (SavePin.view_cut _ _ _ V), (SavePin.view_cut _ _ _ V'); reflexivity).
-  assert (Oc : rd_obj G m' = rd_obj G m) by (rewrite (SavePin.view_obj _ _ _ V), (SavePin.view_obj _ _ _ V'); reflexivity).
+  assert (Oc : SavePin.rd_obj G m' = SavePin.rd_obj G m) by (rewrite (SavePin.view_obj _ _ _ V), (SavePin.view_obj _ _ _ V'); reflexivity).
   assert (Ly' : SavePin.hgt G m' = Some (Vsingle y)) by (refine (NT.cg lp pool la m m' k0 PB no so rs Gl K _ _ _ _ _ Ly); vm_compute; reflexivity).
   split; [ exact (SavePin.sav_pin_gl G m m' (fun x => KG _ x (or_introl eq_refl)) P1) | split; [ | split ] ].
   - split; [ | unfold SavePin.cut_no; rewrite C, Oc; exact P2 ]. exists f. rewrite C. exact (conj (KG _ _ (or_intror eq_refl) Lf) F1).
@@ -194,11 +194,11 @@ Proof.
 Qed.
 Lemma cp_more : HM.more G m'.
 Proof.
-  destruct (proj1 (proj2 (MR.gs_h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q))) as (v & p1 & l1 & bk & Rv & Sp1 & Sl1 & Rb & Bt & (W1 & _ & W3) & _ & Hb0).
+  destruct (proj1 (proj2 (MR.gs_h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q))) as (v & p1 & l1 & bk & Rv & Sp1 & Sl1 & Rb & Bt & (W1 & _ & W3) & _ & Hb0 & Dl).
   rewrite Hp in Sp1. injection Sp1 as <-. rewrite Hl in Sl1. injection Sl1 as <-.
   destruct (c_more v (proj2 (proj1 E v Rv))) as (Hy & W2).
-  exists (cop v), pool, la, bk. split; [ exact (proj2 (cp_view v Rv)) | split; [ exact Hp | split; [ exact Hl | split; [ exact (rr 4%nat BUDS bk (or_introl eq_refl) Rb) | split; [ | split; [ | split ] ] ] ] ] ].
-  - intros k I. pose proof (NT.nth_rr lp pool la m gmo rs Kb 4%nat BUDS bk ltac:(unfold OW.NLIST; lia) Rb k I) as I4. destruct (Bt k I) as (ty & Lt & D). exists ty.
+  exists (cop v), pool, la, bk. split; [ exact (proj2 (cp_view v Rv)) | split; [ exact Hp | split; [ exact Hl | split; [ exact (rr 4%nat BUDS bk (or_introl eq_refl) Rb) | split; [ | split; [ | split; [ | split ] ] ] ] ] ] ].
+  - intros k I. pose proof (NT.nth_rr lp pool la m gmo rs Kb 4%nat BUDS bk ltac:(unfold OW.NLIST; lia) Rb k I) as I4. destruct (Bt k I) as ((ty & Lt & D) & Dn). split; [ exists ty | apply (c9 4%nat k); [ left; reflexivity | exact I4 | vm_compute; reflexivity | exact Dn ] ].
     split; [ apply (c9 4%nat k); [ left; reflexivity | exact I4 | vm_compute; reflexivity | exact Lt ] | ].
     destruct D as [D | (Dt & s & Ls & D)]; [ left; exact D | right; split; [ exact Dt | exists s; split; [ | exact D ] ] ].
     apply (c9 4%nat k); [ left; reflexivity | exact I4 | vm_compute; reflexivity | exact Ls ].
@@ -206,6 +206,9 @@ Proof.
     intros hd s x y z q Wh Ol A1 A2 A3 A4. destruct (miss _ hd s x y z q Wh Ol (or_introl eq_refl)) as (W0 & O0 & T). exact (T (W3 hd s x y z q W0 O0 A1 A2 A3 A4)).
   - exact Hy.
   - exact (cp_box Hb0).
+  - intros D. destruct (Dl D) as (N1 & _ & L23 & bs & y & Sb & Ly & By). split; [ exact N1 | split; [ exact N1 | split; [ exact L23 | ] ] ].
+    exists bs, y. split; [ exact Sb | split; [ | exact By ] ].
+    exact (eq_trans (MR.os_g lp pool Hp k0 m m' R N0 level_update._gMarioStates bs Mfloat32 HM.M_PY ltac:(discriminate) Sb) Ly).
 Qed.
 Theorem copy_gs : GS rs m'.
 Proof.

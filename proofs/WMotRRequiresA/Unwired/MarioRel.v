@@ -199,6 +199,7 @@ End BASE.
 (* ---- the end: H5 at the turn's last memory ---- *)
 Variables (bm bc bnp : block) (oc0 : ptrofs) (SafeB : block -> Prop).
 Hypothesis Snp : Genv.find_symbol G surface_load._sSurfaceNodePool = Some bnp.
+Hypothesis Hbm_sym : Genv.find_symbol G level_update._gMarioStates = Some bm.
 Notation GS := (MR.GS lp bm bc oc0 SafeB pool la fl gol gmo bco PB bnp no so k0).
 Theorem rel_h5 : forall rs g m', GS rs g -> LC rs g DL m' -> OtherKeep.same_scr pool k0 g m' -> OW.obj_w G bm m' -> NW.H5 lp bm bc oc0 SafeB pool la HF.Sn1 m'.
 Proof.
@@ -214,7 +215,7 @@ Proof.
   assert (Vw : forall v, rd_view G g = Some v -> rd_view G m' = Some v)
     by (intros v; exact (MarioKeep.view_same_m lp pool la gmo PB no so Hp Hl Hmo Gl rs k0 g Vr Vc Mi Ml Vk Nl Nb m' v A2 KM S)).
   assert (SDg : OtherKeep.SDk lp pool k0 g m') by (eapply MR.so_sd; eassumption).
-  refine (NT.keep_h5 lp bm bc oc0 SafeB pool la Hp Hl g m' k0 gmo PB no so rs 0%nat K0 Hmo Gl Mi _ (conj (or_intror KH) (conj (O_S 3) (O_S 8))) A2 S
+  refine (NT.keep_h5 lp bm bc oc0 SafeB Hbm_sym pool la Hp Hl g m' k0 gmo PB no so rs 0%nat K0 Hmo Gl Mi _ (conj (or_intror KH) (conj (O_S 3) (O_S 8))) A2 S
     (SurfSo.so_sf lp PB no bnp Snp g m' So Ln A3) A4 Vw A5 O' (or_intror KY) HF.Sn1 (or_intror eq_refl) (fun X => ltac:(discriminate X)) _ H).
   - unfold ObjLists.nt_rings. cbn [In]. tauto.
   - exact (MarioKeep.hold_same_m lp pool la gmo PB no so Hp Hl Hmo Gl rs k0 g Vr Vc Mi Ml Vk N9 Nl Nb m' A2 KM S SDg (proj1 (proj1 (proj1 H)))).

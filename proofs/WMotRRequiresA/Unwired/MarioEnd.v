@@ -422,7 +422,7 @@ Proof.
       exact (NF (MR.g_cv lp bm bc oc0 SafeB pool la fl gol gmo bco PB bnp no so k rs m0 Q bF w E0)). }
     pose proof (ME.hk_free lp pool la PB no so Hp Hl Gl k rs1 g N01 bF m6 m' NG NC RF N6 (ME.l_k _ _ _ _ _ _ _ _ _ _ _ L6)) as K7.
     pose proof (ME.lc_free lp pool la PB no so Hp Hl k rs1 g ME.DL m0 bF m6 m' N0 PBv N1 NF RF K7 L6) as L7.
-    refine (ME.rel_h5 lp pool la fl gol gmo bco PB no so Hp Hl Hmo Gl k Hk bm bc bnp oc0 SafeB Snp rs1 g m' Q1 L7 _ (NW.an_ow lp bm bc oc0 SafeB m' HA')).
+    refine (ME.rel_h5 lp pool la fl gol gmo bco PB no so Hp Hl Hmo Gl k Hk bm bc bnp oc0 SafeB Snp Hbm_sym rs1 g m' Q1 L7 _ (NW.an_ow lp bm bc oc0 SafeB m' HA')).
     destruct (mario_word g k Rx1) as (b1 & o1 & S1 & W1). rewrite SM in S1. injection S1 as <-.
     destruct HV' as ((b & Sb & Lb) & _). rewrite Es' in Sb. change (Genv.find_symbol G bhvM = Some b) in Sb. rewrite SM in Sb. injection Sb as <-.
     exists bM. eexists. eexists. split; [ exact W1 | ]. apply (SurfXf.fr_keep _ _ _ _ _ _ _ RF); [ | intros i _ E; exact (NG _ _ Hp E) ].

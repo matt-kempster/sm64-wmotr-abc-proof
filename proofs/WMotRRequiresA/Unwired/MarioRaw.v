@@ -373,7 +373,7 @@ Lemma raw_ev : forall rs m m', GS rs m -> fr RW m m' -> EV m -> EV m'.
 Proof.
   intros rs m m' Q R (E & (y & Ly & EY)). split; cycle 1.
   { exists y. split.
-    - unfold SavePin.hgt in *. rewrite (os_gl m m' (rw_os m m' R) (g_n0 rs m Q)) by discriminate. exact Ly.
+    - unfold SavePin.hgt in *. rewrite (os_gl rs m Q m' (rw_os m m' R)) by discriminate. exact Ly.
     - intros v V'. destruct (rw_v rs m Q) as (v0 & V0 & _). rewrite (rw_view rs m m' Q R v0 V0) in V'. injection V' as <-. exact (EY v0 V0). }
   intros v V'. destruct (rw_v rs m Q) as (v0 & V0 & _). rewrite (rw_view rs m m' Q R v0 V0) in V'. injection V' as <-. destruct (E v0 V0) as (E1 & E2).
   split; [ exact E1 | exact (os_emore rs m m' v0 Q (rw_os m m' R) E2) ].
