@@ -89,7 +89,8 @@ Definition F160 : val := Vsingle (Float32.of_int (Int.repr 160)).
 Definition VK (m m1 : mem) : Prop := forall st, In st vm_tab -> VM m st -> VM m1 st.
 
 Variables QA QB : mem -> Prop.
-Hypothesis Acu : forall m m', fr CU m m' -> QA m -> QA m'.
+(* the script's words before the update do not write curBhvCommand (460) *)
+Hypothesis Acu : forall m m', fr (SlotUpd.CUk pool bcc k0) m m' -> QA m -> QA m'.
 Hypothesis Aini : forall m m', fr INI m m' -> (LidPlace.bstill m pool oo -> LidPlace.bstill m' pool oo) -> QA m -> QA m'.
 Hypothesis Ahb : forall m m1 m2, Mem.store Mfloat32 m pool (oo + 504) F37 = Some m1 -> Mem.store Mfloat32 m1 pool (oo + 508) F160 = Some m2 -> QA m -> QA m2.
 Hypothesis Abw : forall m, QA m -> BW m.
@@ -102,8 +103,8 @@ Hypothesis Hupd : forall m t m1 vr, QA m -> eval_funcall function_entry2 G m (In
 
 Definition IS (i : nat) (m : mem) : Prop := if (i <=? 9)%nat then QA m else QB m.
 Definition ISx (_ : nat) (m : mem) : Prop := QB m.
-Lemma is_cu : forall i m m', fr CU m m' -> IS i m -> IS i m'.
-Proof. intros i m m' R. unfold IS. destruct (i <=? 9)%nat; [ exact (Acu m m' R) | exact (Bcu m m' R) ]. Qed.
+Lemma is_cu : forall i m m', fr (SlotUpd.CUk pool bcc k0) m m' -> IS i m -> IS i m'.
+Proof. intros i m m' R. unfold IS. destruct (i <=? 9)%nat; [ exact (Acu m m' R) | exact (Bcu m m' (SlotUpd.cuk_cu pool bcc k0 m m' R)) ]. Qed.
 Lemma is_bw : forall i m, IS i m -> BW m.
 Proof. intros i m. unfold IS. destruct (i <=? 9)%nat; [ exact (Abw m) | exact (Bbw m) ]. Qed.
 Lemma is_dbg : forall i m, IS i m -> forall b, Genv.find_symbol G DB._sDebugPage = Some b -> Mem.load Mint8signed m b 0 = Some (Vint Int.zero).

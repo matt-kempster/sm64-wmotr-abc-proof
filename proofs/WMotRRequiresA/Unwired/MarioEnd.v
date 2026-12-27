@@ -149,7 +149,7 @@ Definition HIT (k0 : Z) (m0 m : mem) : Prop := LidUpd.KDg pool k0 (fun d => 504 
   \/ Mem.load Mfloat32 m pool (k0 * OW.OSZ + 504) = Some MarioCou.F37 /\ Mem.load Mfloat32 m pool (k0 * OW.OSZ + 508) = Some MarioCou.F160.
 (* what the frame's first writes and the script's words before the native write: the command pointer and some of his own cells *)
 Definition EN (k0 : Z) : SurfXf.reg := fun b z => b = bcc \/ SlotUpd.Rgs pool k0 (fun d => 140 <= d < 144 \/ 148 <= d < 152 \/ 156 <= d < 160 \/ 336 <= d < 344
-  \/ 348 <= d < 356 \/ 396 <= d < 400 \/ 460 <= d < 502 \/ 504 <= d < 512) b z.
+  \/ 348 <= d < 356 \/ 396 <= d < 400 \/ 464 <= d < 502 \/ 504 <= d < 512) b z.   (* not 460: BhvStep.Pfk *)
 Definition ENTRY PB no so (k0 : Z) rs (m0 m : mem) : Prop := LS PB no so k0 rs m0 DA m /\ still k0 m /\ HIT k0 m0 m /\ fr (EN k0) m0 m.
 (* the script VM's cells, as it reads them (words) *)
 Definition VMC : list Z := [460; 464; 468; 472; 476; 480; 484; 488; 492; 496].
@@ -393,7 +393,9 @@ Proof.
   assert (Oprg : CH.ownr lp pool k (SlotUpd.PRg pool k)) by (apply own_own; intros; lia).
   assert (Oini : CH.ownr lp pool k (MarioCou.INI pool k)) by (apply own_own; intros; lia).
   pose proof (MarioCou.mario_cou lp H12 Hsq pool bco bcc Hp Hco Hcc k Hk (QA PB no so k rs m0) (QB PB no so k m0)) as MC.
-  nxt MC. { intros a b R. apply (Aow _ a b (own_cu k)); [ intros q; apply Ocu; unfold DA; intros; lia | | | intros b0 z [E | (E & X)]; [ left; exact E | right; split; [ exact E | cbv beta in X |- *; lia ] ] | exact R ].
+  nxt MC. { intros a b Rk. pose proof (SlotUpd.cuk_cu pool bcc k a b Rk) as R.
+    assert (Ik : forall b0 z, SlotUpd.CUk pool bcc k b0 z -> SlotUpd.CU pool bcc k b0 z) by (intros b0 z [E | (E & X)]; [ left; exact E | right; split; [ exact E | lia ] ]).
+    apply (Aow _ a b (fun b0 q X => own_cu k b0 q (Ik b0 q X))); [ intros q D X; refine (Ocu DA q _ D (Ik _ _ X)); unfold DA; intros; lia | | | intros b0 z [E | (E & X)]; [ left; exact E | right; split; [ exact E | cbv beta in X |- *; lia ] ] | exact Rk ].
     + apply (Stl _ a b (own_cu k)); [ intros q; apply (Ocu (fun d => 140 <= d < 144)); intros; lia | exact R ].
     + apply HIt. apply (Own _ _ a b (own_cu k)); [ intros q; apply (Ocu (fun d => 504 <= d < 512)); intros; lia | exact R ]. }
   nxt MC. { intros a b R S. apply (Aow _ a b Oini); [ intros q; apply Off; unfold DA; intros; lia | exact S | | intros b0 z (E & X); right; split; [ exact E | cbv beta in X |- *; lia ] | exact R ].

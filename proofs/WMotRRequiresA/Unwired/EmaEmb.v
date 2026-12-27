@@ -3,8 +3,8 @@
 (* the end m' of execute_mario_action: from MarioEnd.EN (m0 to the entry m) *)
 (* and MarioFoot.MFw (m to m').  emb_frame: the fields of MarioEnd.EMB that  *)
 (* follow, with the same ring lists.                                        *)
-(* Asked: RUN, his cursor cell points into his script at the entry m.       *)
-(* Not in it: eb_st eb_sv eb_vw eb_s1 eb_env eb_w eb_o eb_c eb_ev.           *)
+(* His cursor cell is his script's at the entry m: no word writes it (run_m). *)
+(* Not in it: eb_st eb_env eb_o (EmaSurf), eb_sv eb_vw eb_s1 eb_w eb_c eb_ev. *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -43,7 +43,6 @@ Hypothesis F : MF.MFw G bm m m'.
 Hypothesis U : CollSlots.used_slot bm m.
 Hypothesis Lo : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ))).
 Hypothesis RUN0 : OW.runs G pool m0 k0 bhvM = true.
-Hypothesis RUN : OW.runs G pool m k0 bhvM = true.
 
 Lemma gv : forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m0 b.
 Proof. intros id b S. exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) N0). Qed.
@@ -61,10 +60,14 @@ Proof.
   - subst b. pose proof (Genv.genv_vars_inj G _ _ S Hp) as ->. rewrite pool_out in H0. discriminate H0.
 Qed.
 Lemma en_pool : forall k d ch, 0 <= k < OW.NSLOT -> 0 <= d -> d + size_chunk ch <= 608 ->
-  (k <> k0 \/ d + size_chunk ch <= 140 \/ 512 <= d) -> Mem.load ch m pool (k * OW.OSZ + d) = Mem.load ch m0 pool (k * OW.OSZ + d).
+  (k <> k0 \/ d + size_chunk ch <= 140 \/ 512 <= d \/ d = 460 /\ size_chunk ch = 4) -> Mem.load ch m pool (k * OW.OSZ + d) = Mem.load ch m0 pool (k * OW.OSZ + d).
 Proof.
   intros k d ch Rk D0 D1 D. apply (SurfXf.fr_load _ _ _ _ _ _ R (gv _ _ Hp)). change OW.OSZ with 608 in *. intros i Hi [E | (_ & X)]; [ exact (pne E) | ].
   cbv beta in X. change OW.OSZ with 608 in X. lia.
+Qed.
+Lemma run_m : OW.runs G pool m k0 bhvM = true.
+Proof.
+  rewrite <- RUN0. unfold OW.runs, OW.ld32. change OW.O_CMD with 460. rewrite !CM.load_eq, (en_pool k0 460 Mint32 Rk0) by (cbn [size_chunk]; lia). reflexivity.
 Qed.
 Lemma c_o : forall k d ch, 0 <= k < OW.NSLOT -> k <> k0 -> MF.offist d ch -> Mem.load ch m' pool (k * OW.OSZ + d) = Mem.load ch m0 pool (k * OW.OSZ + d).
 Proof.
@@ -83,7 +86,7 @@ Lemma own1 : forall d ch, existsb (fun x => Z.eqb (fst x) d) FfKeepCheck.own_cel
 Proof. intros d ch _ I. exact (EK.own G bm pool k0 m m' F Rk0 Lo d ch I). Qed.
 Ltac inl := unfold FfKeepCheck.own_cells; repeat (first [ left; reflexivity | right ]).
 Lemma run' : OW.runs G pool m' k0 bhvM = true.
-Proof. rewrite <- RUN. unfold OW.runs, OW.ld32. change OW.O_CMD with 460. rewrite !CM.load_eq, (own1 460 Mint32 eq_refl ltac:(inl)). reflexivity. Qed.
+Proof. rewrite <- run_m. unfold OW.runs, OW.ld32. change OW.O_CMD with 460. rewrite !CM.load_eq, (own1 460 Mint32 eq_refl ltac:(inl)). reflexivity. Qed.
 Lemma still' : LidPlace.bstill m pool (k0 * OW.OSZ) -> LidPlace.bstill m' pool (k0 * OW.OSZ).
 Proof. intros (f & L & Z). exists f. split; [ rewrite (own1 140 Mint32 eq_refl ltac:(inl)); exact L | exact Z ]. Qed.
 Lemma vmk' : MarioEnd.VMK pool bcc k0 m m'.
