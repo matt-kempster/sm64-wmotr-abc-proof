@@ -323,7 +323,7 @@ Proof.
     { eapply fr_trans; [ eapply fr_impl; [ | exact Fz ]; intros b z _ I; right; left; exact I | eapply fr_impl; [ | exact Fl2 ]; intros b z _ I; left; exact I ]. }
     pose proof (grew_quiet ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp lo BX mm mf n' a' obj c Hn3 ApX Ls1 Fe) as G2.
     assert (Hn4 : 0 <= n') by (clear - P1 Gn1 Ga1; lia). assert (Ha3 : 0 <= a <= a') by (clear - Ha1 Ga1; lia).
-    pose proof (quiet_adds ge P no so LY bnp bsp bna bsa bdp lo (TU c U nt (fun i => sh (2 + 3 * nv + i))) BX mm mf n' a' ApX Ls1 Fe (ad_sep _ _ _ _ _ _ _ _ _ _ AD')) as AE.
+    pose proof (quiet_adds ge P no so LY bnp bsp bna bsa bdp lo (TU c (YU sh nv (c 3 * s) Y) nt (fun i => sh (2 + 3 * nv + i))) BX mm mf n' a' ApX Ls1 Fe (ad_sep _ _ _ _ _ _ _ _ _ _ AD')) as AE.
     pose proof (trans_adds ge P no so LY bnp bsp bna bsa bdp Sna Ssa Sdp Gl lo _ BX m mm mf n' n' a a' a' obj c ApX Hn4 Hn3 Ha3 (Z.le_refl a') Q2 Ls1 G2 AD' AE) as AF.
     split; [ | exact AF ].
     assert (G3 : Gr BX m mf n n' a a' obj c)

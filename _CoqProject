@@ -671,6 +671,7 @@ proofs/WMotRRequiresA/Unwired/StopFrz.v
 proofs/WMotRRequiresA/Unwired/HoldTer.v
 proofs/WMotRRequiresA/Unwired/HoldRow.v
 proofs/WMotRRequiresA/Unwired/HoldWalk.v
+proofs/WMotRRequiresA/Unwired/WallRow.v
 proofs/WMotRRequiresA/Unwired/HoldTerX.v
 proofs/WMotRRequiresA/Unwired/HoldSteps.v
 proofs/WMotRRequiresA/Unwired/LvlSave.v

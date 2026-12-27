@@ -254,7 +254,7 @@ Proof.
     apply (built_keep _ _ _ _ F4); [ intros z _ (E & _); congruence | ].
     apply (built_keep _ _ _ _ F3); [ intros z _ (E & _); congruence | exact BT ].
   - destruct (Z_lt_le_dec 0 nv) as [Np | Np]; [ | exists 0; split; [ unfold s16; lia | intros _ _ i Hi; lia ] ].
-    destruct (VT 0 1 ltac:(lia) ltac:(lia)) as (Y & LY & RY). exists Y. split; [ pose proof (Hc 1 ltac:(lia)); unfold s16; clear - RY Hr H1; lia | ]. intros Q FL i Hi. destruct (VT i 1 ltac:(lia) ltac:(lia)) as (z & Lz & _).
+    destruct (VT 0 1 ltac:(lia) ltac:(lia)) as (Y & LY & RY). exists Y. split; [ pose proof (Hc 1 ltac:(lia)) as Hc1; unfold s16; clear - RY Hr Hc1; lia | ]. intros Q FL i Hi. destruct (VT i 1 ltac:(lia) ltac:(lia)) as (z & Lz & _).
     pose proof (FYi Q FL 0 ltac:(lia)) as E0. pose proof (FYi Q FL i Hi) as Ei. rewrite LY in E0. rewrite <- E0, Lz in Ei. rewrite <- Ei.
     eapply fr_keep; [ exact Hf | | intros z' _ I; inb I; congruence ]. eapply fr_keep; [ exact F5 | exact Lz | intros z' _ (E & _); congruence ].
 Qed.
