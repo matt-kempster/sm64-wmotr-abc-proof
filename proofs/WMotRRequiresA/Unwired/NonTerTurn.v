@@ -20,7 +20,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require platform_displacement object_list_processor behavior_script area level_update mario camera save_file surface_load behavior_data object_helpers memory.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight FpuValue.
-From SM64.Proofs.WMotRRequiresA Require PoleNative ObjWorld ObjRing ObjLoop ObjCensus BhvVM RenderKeep ClearKeep FfWorld CollWalk.
+From SM64.Proofs.WMotRRequiresA Require PoleNative ObjWorld SpawnOw ObjRing ObjLoop ObjCensus BhvVM RenderKeep ClearKeep FfWorld CollWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace SavePin HoldMore SurfSame WallOff BuddyPlace BuddyEnv BuddyFit EnvStage EnvUnl ObjLists NonTerWalk
   OtherKeep LidUpd ListRel SpawnWalk ScriptHold ScriptEntry PoleNat PoleHold CollBud.
@@ -207,9 +207,9 @@ Proof.
   - intros x L. unfold SavePin.hgt in *. apply cg; [ vm_compute; reflexivity | exact L ].
   - intros x. apply SavePin.hob_mk; [ intros y; apply cg; vm_compute; reflexivity | ].
     intros p k Sp Hk Mo L. rewrite Hp in Sp. injection Sp as <-. unfold gl in Mo. rewrite Hmo, CM.load_eq in Mo.
-    destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (km & I1 & Lm & _). rewrite Lm in Mo. injection Mo as Mo.
+    destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (km & I1 & Lm & _). rewrite Lm in Mo. apply SpawnOw.some_inj in Mo.
     pose proof (ObjLoop.ring_k _ _ _ _ 0%nat _ Vr ltac:(unfold OW.NLIST; lia) I1) as Hkm.
-    assert (E : k = km) by (apply (HF.slot_inj pool); [ unfold OW.slot_v; congruence | exact Hk | exact Hkm ]). subst k.
+    assert (E : k = km) by (apply (HF.slot_inj pool); [ exact (eq_sym Mo) | exact Hk | exact Hkm ]). subst k.
     exact (OtherKeep.hk0 lp pool la PB no so rs k0 m m' km Mfloat32 164 x K I1 (ne_k0 0%nat km ltac:(lia) I1) ltac:(lia) ltac:(cbn [size_chunk]; lia) ltac:(cbn [size_chunk]; lia) L).
   - exact (SavePin.low_vw G m m' v v V V' (fun X => X) (fun X => X)).
 Qed.
@@ -251,7 +251,7 @@ Proof.
     unfold ring_runs in Q. rewrite (ObjLoop.rings_nth _ _ _ _ R' 4%nat ltac:(unfold OW.NLIST; lia)) in Q. injection Q as <-. apply filter_In in I as (I & _).
     destruct (OtherKeep.hk_r _ _ _ _ _ _ _ _ _ _ K) as (rs3 & R3 & _ & E4). rewrite R' in R3. injection R3 as <-. rewrite E4 in I.
     split.
-    + rewrite <- Rn. symmetry. eapply OtherKeep.runs_same; eauto using Vc.
+    + rewrite <- Rn. symmetry. apply OtherKeep.runs_same with (lp := lp) (la := la) (PB := PB) (no := no) (so := so) (rs := rs) (k0 := k0) (i := 4%nat); [ exact Vc | exact K | exact S | left; reflexivity | exact I ].
     + intros z x Z E. refine (OtherKeep.hk9 lp pool la PB no so rs k0 m m' 4%nat j K (or_introl eq_refl) I (ne_k0 4%nat j ltac:(lia) I) Mfloat32 z x _ E).
       intros y Hy. unfold LidUpd.Dk. unfold CollBud.tcell in Z. cbn [size_chunk] in Hy. lia.
 Qed.
