@@ -2,7 +2,8 @@
 (* SurfWhich.v -- WHICH list add_surface_to_cell puts a surface on, and that *)
 (* it touches no other list (SurfLeaves.cell_run says neither).             *)
 (*   cls ny     0 floors, 1 ceilings, 2 walls: the code's test of normal.y   *)
-(*   sep1       a node is on at most one list of the two partitions.  The    *)
+(*   sep1       a node of a dynamic list is on no other list (static lists   *)
+(*              may share nodes with each other: nothing is asked).  The     *)
 (*              new node goes behind an old one, so without this a second    *)
 (*              list sharing that node would grow too                        *)
 (*   put        one node more on list j of the dynamic partition, holding s;  *)
@@ -10,7 +11,7 @@
 (*   cell_which add_surface_to_cell is a put on list 48 cz + 3 cx + cls ny,   *)
 (*              and leaves the X-projection flag as the wall test says       *)
 (*   put_sep    a put keeps sep1                                             *)
-(* sep1 holds after clear_dynamic_surfaces; it is NOT yet a clause of EX.    *)
+(* sep1 is NOT yet a clause of EX (empty dynamic lists, so the clear, give it)*)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -61,7 +62,7 @@ Local Notation ph_neP := (ph_ne ge P bna bsa Sna Ssa Gl).
 
 Definition sep1 (m : mem) : Prop := forall id bp z hd ns ss id' bp' z' hd' ns' ss' y,
   ph id bp -> Mem.load Mint32 m bp z = Some hd -> nlP m hd ns ss ->
-  ph id' bp' -> Mem.load Mint32 m bp' z' = Some hd' -> nlP m hd' ns' ss' -> In y ns -> In y ns' -> bp = bp' /\ z = z'.
+  ph id' bp' -> bp' = bdp -> Mem.load Mint32 m bp' z' = Some hd' -> nlP m hd' ns' ss' -> In y ns -> In y ns' -> bp = bp' /\ z = z'.
 Definition put (m m' : mem) (n j : Z) (s : val) : Prop := forall id bp z hd', ph id bp -> Mem.load Mint32 m' bp z = Some hd' ->
   exists hd ns ss ns' ss', Mem.load Mint32 m bp z = Some hd /\ nlP m hd ns ss /\ nlP m' hd' ns' ss'
     /\ ((bp = bdp /\ z = 8 * j /\ (forall y, In y ns' -> In y ns \/ y = N0 + 8 * n) /\ (forall x, In x ss' -> In x ss \/ x = s))
@@ -69,12 +70,12 @@ Definition put (m m' : mem) (n j : Z) (s : val) : Prop := forall id bp z hd', ph
 
 Lemma put_sep : forall m m' n a j s, part_ok ge P no so m n a -> sep1 m -> put m m' n j s -> sep1 m'.
 Proof.
-  intros m m' n a j s PO D U id bp z hd ns ss id' bp' z' hd' ns' ss' y Hp L K Hp' L' K' I I'.
+  intros m m' n a j s PO D U id bp z hd ns ss id' bp' z' hd' ns' ss' y Hp L K Hp' Ed L' K' I I'.
   destruct (U _ _ _ _ Hp L) as (h1 & n1 & s1 & n2 & s2 & A1 & A2 & A3 & A4). destruct (nl_det _ _ _ _ _ _ K _ _ A3) as (<- & <-).
   destruct (U _ _ _ _ Hp' L') as (h1' & n1' & s1' & n2' & s2' & B1 & B2 & B3 & B4). destruct (nl_det _ _ _ _ _ _ K' _ _ B3) as (<- & <-).
   destruct (PO _ _ _ _ Hp A1) as (x1 & x2 & C1 & C2 & _). destruct (nl_det _ _ _ _ _ _ A2 _ _ C1) as (-> & ->).
   destruct (PO _ _ _ _ Hp' B1) as (x1' & x2' & C1' & C2' & _). destruct (nl_det _ _ _ _ _ _ B2 _ _ C1') as (-> & ->).
-  assert (T : In y n1 -> In y n1' -> bp = bp' /\ z = z') by (intros J J'; exact (D _ _ _ _ _ _ _ _ _ _ _ _ y Hp A1 A2 Hp' B1 B2 J J')).
+  assert (T : In y n1 -> In y n1' -> bp = bp' /\ z = z') by (intros J J'; exact (D _ _ _ _ _ _ _ _ _ _ _ _ y Hp A1 A2 Hp' Ed B1 B2 J J')).
   destruct A4 as [(-> & -> & A5 & _) | (-> & ->)], B4 as [(-> & -> & B5 & _) | (-> & ->)].
   - split; reflexivity.
   - destruct (A5 y I) as [J | ->]; [ exact (T J I') | ]. specialize (C2' _ I'). lia.
@@ -122,7 +123,7 @@ Proof.
     destruct (proj1 (in_np_iff no Hl0 _) (nl_np _ _ _ _ _ _ K _ I)) as (k & Kk & Ek).
     assert (Nd : B <> P \/ y <> Ptrofs.unsigned o).
     { destruct PL as [(-> & _) | (-> & h0 & n0 & s0 & Lh & K0 & I0)]; [ left; exact D1 | right ]. intros ->.
-      destruct (D _ _ _ _ _ _ _ _ _ _ _ _ _ Hp L K Dph Lh K0 I I0) as (-> & ->). apply Nz. split; reflexivity. }
+      destruct (D _ _ _ _ _ _ _ _ _ _ _ _ _ Hp L K Dph eq_refl Lh K0 I I0) as (-> & ->). apply Nz. split; reflexivity. }
     assert (Do : B <> P \/ exists k0, 0 <= k0 < 7000 /\ Ptrofs.unsigned o = N0 + 8 * k0).
     { destruct PL as [(-> & _) | (-> & h0 & n0 & s0 & Lh & K0 & I0)]; [ left; exact D1 | right ].
       exact (proj1 (in_np_iff no Hl0 _) (nl_np _ _ _ _ _ _ K0 _ I0)). }

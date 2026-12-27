@@ -8,13 +8,15 @@
 (*   put_run    add_surface(slot i, TRUE) is such a step                     *)
 (*   adds_trans, adds_quiet   steps compose; a step that writes no list and  *)
 (*              no earlier slot adds nothing                                *)
+(*   level_off  a triangle level in y (the lid's two) is on no wall list      *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld FloorList.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLists SurfLeaves SurfXf SurfAdd.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import SurfWhich SurfFull.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import WallProj SurfWhich SurfFull.
+From SM64.Proofs.WMotRRequiresA Require Import SurfNy.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -23,6 +25,13 @@ Definition twfl (t : vx) : bool := wfl (nmy t) (nmx t).
 Definition spans (t : vx) (cx cz : Z) : Prop := 0 <= cx < 16 /\ 0 <= cz < 16
   /\ lci (min3 (tx1 t) (tx2 t) (tx3 t)) <= cx <= uci (max3 (tx1 t) (tx2 t) (tx3 t))
   /\ lci (min3 (tz1 t) (tz2 t) (tz3 t)) <= cz <= uci (max3 (tz1 t) (tz2 t) (tz3 t)).
+
+Lemma level_off : forall t, ty1 t = ty2 t -> ty2 t = ty3 t -> B22 (ka t) -> B22 (kb t) -> B22 (kc t) -> big t -> tcls t <> 2.
+Proof.
+  intros t E1 E2 A B C G H. pose proof (wall_proj _ _ _ A B C G (cls_wall _ H)) as W.
+  assert (Za : ka t = 0) by (unfold ka; rewrite E1, E2; ring). assert (Zc : kc t = 0) by (unfold kc; rewrite E1, E2; ring).
+  destruct (xflag _); contradiction.
+Qed.
 
 Section A.
 Variable ge : genv.
@@ -51,7 +60,7 @@ Notation nlP := (nl P no).
 Notation ph := (phead ge).
 Notation sf i := (Vptr P (Ptrofs.repr (S0 + 48 * i))).
 Notation triP := (tri P so).
-Notation sepP := (sep1 ge P no).
+Notation sepP := (sep1 ge P no bdp).
 Local Notation grownP := (grown ge P no so bnp bna bdp lo).
 Local Notation grown_cellP := (grown_cell ge Hcenv P no so LY bnp bna bsa bdp Snp Sna Ssa Sdp Gl lo Hlo Fnode).
 Local Notation KZP := (KZ P so).
@@ -92,10 +101,10 @@ Definition same_l (m m' : mem) : Prop := forall id bp z hd', ph id bp -> Mem.loa
 Lemma adds_quiet : forall m m' a, sepP m -> same_l m m' -> adds m m' a a.
 Proof.
   intros m m' a S Q. constructor.
-  - intros id bp z hd ns ss id' bp' z' hd' ns' ss' y Hp L K Hp' L' K' I I'.
+  - intros id bp z hd ns ss id' bp' z' hd' ns' ss' y Hp L K Hp' Ed L' K' I I'.
     destruct (Q _ _ _ _ Hp L) as (L0 & x1 & x2 & A1 & A2). destruct (nl_det _ _ _ _ _ _ K _ _ A2) as (-> & ->).
     destruct (Q _ _ _ _ Hp' L') as (L0' & x1' & x2' & B1 & B2). destruct (nl_det _ _ _ _ _ _ K' _ _ B2) as (-> & ->).
-    exact (S _ _ _ _ _ _ _ _ _ _ _ _ y Hp L0 A1 Hp' L0' B1 I I').
+    exact (S _ _ _ _ _ _ _ _ _ _ _ _ y Hp L0 A1 Hp' Ed L0' B1 I I').
   - intros id bp z s Hp (hd & ns & ss & L & K & I). left. destruct (Q _ _ _ _ Hp L) as (L0 & x1 & x2 & A1 & A2).
     destruct (nl_det _ _ _ _ _ _ K _ _ A2) as (-> & ->). exists hd, ns, ss. exact (conj L0 (conj A1 I)).
 Qed.
