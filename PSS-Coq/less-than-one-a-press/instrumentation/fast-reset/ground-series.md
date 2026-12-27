@@ -4,6 +4,12 @@
 
 These runs use the normal PSS opening from Kieran’s fast44 inputs, then controls from the upper arch. Credit Rory Coughlan for the pin that motivated the bypass. No Mario position, heading, speed or collision was supplied. Sample numbers use the local JP replay convention. West means negative X. Downhill here means positive Z toward the finish. Speed is signed forward speed. The velocity columns show actual movement components.
 
+## How close is this to a box-star route?
+
+The 1021 turn solves a steering problem. There is no demonstrated continuation from 1481 to the box, and this line never performs nim’s T11 launch. From 565 to 577 Mario gains 197.109 along Z. At touchdown he is at X −1110.952, Z −5510.063. The box is at X −6385, Z +5770, still about 12,452 horizontal units away.
+
+Apply the [one-bounce bound](../../proofs/SkipDistance.v) below to this particular takeoff at Y −2547.570068359375, Z −5707.171875 and speed +88.82971954345703. Even granting full downhill movement, a bounce and 500 extra Z units, the calculator gives Z at most +767.688 while meeting the stated height and flight conditions. That leaves over 4,632 units to the Z 5400 approach line. The actual landing ends this calculation. A viable continuation must explain what Mario gains on the ground or through another action, and how he then gets high enough to break the box and collect its star. The 1–3% estimate covers the whole bypass family.
+
 ## Where the useful turn happens
 
 [Replay both A histories](return1021.py) with the short command below. On 565 look at Z velocity. Mario is almost exactly sideways. One update later he begins making progress toward the finish.
