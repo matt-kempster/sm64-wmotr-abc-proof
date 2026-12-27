@@ -283,9 +283,11 @@ Qed.
    Hcam: what update_camera does to the shared cells (NOT PROVED).  HH Se
    carries the two facts it needs: SavePin.cam_ini (init_camera runs only
    with no cutscene on) and LidHold.msg0 (READ_MESSAGE owns a stop only in
-   its first shot, whose end clears it).  Plan: CamFootSound's walk with a
-   hole at the Camera's byte 48 and the six cells out of FP
-   (CamWrites.cam_hole: only the real writers fail).
+   its first shot, whose end clears it).  Done: CamHole.ch_spec, 412
+   of the 496 bodies change none of the cells nor Mario's state (byte 48 is a
+   hole, the globals are out of FP).  Left: update_camera's own body, play_cutscene
+   and CamLive's list; the other cutscenes by one more walk that allows
+   `c->cutscene = 0` and the timer.
    The slice's end writes gCameraMovementFlags (|= CAM_MOVE_PAUSE_SCREEN
    when Start is pressed), a cell H reads: bit 11 alone, kept
    (LvlSave.tail_flag, fxf_HH). *)
