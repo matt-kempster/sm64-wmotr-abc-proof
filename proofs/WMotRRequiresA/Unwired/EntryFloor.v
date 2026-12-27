@@ -7,7 +7,8 @@
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool Reals Lra.
-From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs Clight ClightBigstep.
+From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
+  ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require surface_collision.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FloorHeight FloorComplete FloorBound.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts.
@@ -135,7 +136,7 @@ Proof using All.
   assert (Vv : forall b1, Mem.valid_block m0 b1 -> Mem.valid_block mm b1 /\ b1 <> bp) by (intros b1 V; split; [ exact (fr_valid _ _ _ _ Fr V) | intros ->; exact (Np V) ]).
   assert (T' : ctop (Int.repr (-67)) (Int.repr (-16)) (fi 1669) [Y] (384 * 7 + 24 * 7) ge mm)
     by (exists b, hd; exact (conj S (conj L (topl_up _ _ _ _ _ _ T (y_in Y RY))))).
-  destruct (ff_low ge HC Hffl mm _ _ _ bp (Ptrofs.repr 0) t m' vr (Int.repr (-67)) Y (Int.repr (-16)) (fi 1669) [Y] 7 7) with (18 := H) as (r & -> & Ov & b1 & o1 & Lb);
+  destruct (ff_low ge HC Hffl mm (Vsingle (fi (-67))) (Vsingle y) (Vsingle (fi (-16))) bp (Ptrofs.repr 0) t m' vr (Int.repr (-67)) Y (Int.repr (-16)) (fi 1669) [Y] 7 7) with (19 := H) as (r & -> & Ov & b1 & o1 & Lb);
     [ vm_compute; reflexivity | exact Cy | vm_compute; reflexivity | vm_compute; split; reflexivity | vm_compute; split; reflexivity | left; reflexivity
     | vm_compute; reflexivity | vm_compute; reflexivity | lia | lia | exact Vp
     | intros id b1 I S1; apply Vv; apply (w_st _ _ _ WO); exists id; auto | exact T'
