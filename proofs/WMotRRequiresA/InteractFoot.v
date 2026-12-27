@@ -1678,7 +1678,7 @@ Section IF.
       assert (Ho0 : L ! INT._o = Some (Vptr pb (Ptrofs.repr (k * SLOT)))) by (le_simp; reflexivity);
       generalize dependent L end.
     intros le0 Hx Hm0 Ho0.
-    pose proof (proj1 Hk) as Hkr.
+    pose proof (proj1 (proj1 Hk)) as Hkr.
     (* m->numCoins += o->oDamageOrCoinValue *)
     apply seq_inv in Hx as [(t1 & le1 & m1 & t2 & H1 & Hx) | (H1 & Hn)].
     2: { exfalso. destruct (simp_ok _ _ _ _ _ _ _ H1 ltac:(ssp) HI Hm0) as (_ & _ & E & _). exact (Hn E). }
@@ -3368,6 +3368,6 @@ Section IFW.
     Inv lp bm pb km m0 [] 0 m'.
   Proof.
     exact (mpi_foot lp H12 bm pb km m0 [] 0 Hbm Hpb Hkm w_nb Hmo Hcl (incl_nil_l _) w_types w_itab w_ncoll Hlv
-             eq_refl w_held w_ridden Hact Hc_cap Hc_text c0 Hc0 Hcit Hckpw).
+             eq_refl w_held w_ridden Hact Hc_cap Hc_text eq_refl c0 Hc0 Hcit Hckpw).
   Qed.
 End IFW.
