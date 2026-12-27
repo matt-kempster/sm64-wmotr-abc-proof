@@ -48,3 +48,37 @@ Lemma cam_all : skipn 2 (cell_wr cl_all) =
   /\ map (fun x => (RoCensus.memi x cl_out, RoCensus.memi x cl_two, RoCensus.memi x cl_all))
        [save_file._save_file_do_save; mario_actions_cutscene._set_mario_npc_dialog] = [(false, false, true); (false, false, false)].
 Proof. split; vm_compute; reflexivity. Qed.
+
+(* ---- 1. CAM_MOVE_INIT_CAMERA (0x0800), update_camera's one way to zero a
+   running cutscene without its timer and shot (init_camera).  Over the
+   whole link, every store into gCameraMovementFlags: the function and the
+   bits it can turn on (-1: a value that is not `x & y`, `x | constant` or a
+   constant).  Only reset_camera turns it on, and no level frame of WMotR
+   calls it (entry and instant warps do) ---- *)
+Definition FLG : ident := CA._gCameraMovementFlags.
+Fixpoint cst (a : expr) : Z :=
+  match a with
+  | Econst_int n _ => Int.unsigned n
+  | Ebinop Cop.Oor x y _ => if (Z.eqb (cst x) (-1) || Z.eqb (cst y) (-1))%bool then (-1)%Z else Z.lor (cst x) (cst y)
+  | _ => (-1)%Z end.
+Definition ons (a : expr) : Z :=
+  match a with
+  | Econst_int n _ => Int.unsigned n
+  | Ebinop Cop.Oand _ _ _ => 0
+  | Ebinop Cop.Oor _ y _ => cst y
+  | _ => (-1)%Z end.
+Fixpoint fstores (s : statement) : list Z :=
+  match s with
+  | Sassign l r => if is_var FLG l then [ons r] else []
+  | Ssequence a b | Sifthenelse _ a b | Sloop a b => fstores a ++ fstores b
+  | Sswitch _ l => fstores_ls l
+  | Slabel _ a => fstores a
+  | _ => [] end
+with fstores_ls (l : labeled_statements) : list Z :=
+  match l with LSnil => [] | LScons _ s r => fstores s ++ fstores_ls r end.
+Definition flag_wr : list (String.string * list Z) :=
+  map (fun '(_, h, f) => (string_of_ident h, filter (fun z => negb (Z.eqb z 0)) (fstores (fn_body f))))
+    (filter (fun '(_, _, f) => match fstores (fn_body f) with nil => false | _ => true end) RoCensus.all_fns).
+Lemma flag_init : map fst (filter (fun '(_, l) => existsb (fun z => Z.eqb z (-1) || Z.testbit z 11) l) flag_wr) = ["reset_camera"]
+  /\ List.length flag_wr = 27%nat.
+Proof. split; vm_compute; reflexivity. Qed.

@@ -64,7 +64,7 @@ Record CAM (v w : view) : Prop := {
     /\ (isin (v_obj w) STOPC = true -> isin (v_obj v) STOPC = true);
   c_pos : 0 <= v_cut w;
   c_req : Z.testbit (v_time w) T_REQ = true ->
-    isin (v_cut w) STOPC = true \/ Z.testbit (v_time v) T_REQ = true /\ isin (v_cut v) STOPC = false;
+    isin (v_cut w) STOPC = true \/ Z.testbit (v_time v) T_REQ = true /\ (isin (v_cut v) STOPC = false \/ isin (v_act v) STOPA = true);
   c_act : Z.testbit (v_time w) T_ACT = Z.testbit (v_time v) T_ACT }.
 
 
@@ -133,6 +133,7 @@ Proof.
     apply Z.eqb_eq in A, B. exact (conj A B).
   - destruct (Z.testbit (v_time w) T_REQ) eqn:T; [ | reflexivity ]. cbn [implb].
     destruct (c_req _ _ C T) as [X | (X & Y)]; [ rewrite X; apply orb_true_r | ].
+    destruct Y as [Y | Y]; [ | rewrite Y; reflexivity ].
     match goal with K : implb (Z.testbit (v_time v) T_REQ) _ = true |- _ => rewrite X, Y in K; cbn [implb] in K; rewrite orb_false_r in K; rewrite K end. reflexivity.
   - apply forallb_forall. intros l I. pose proof (holdv_lid v l Hv I) as K. unfold lid_ok in *. rewrite E1.
     destruct (v_unl v) eqn:U; [ | exact K ]. destruct (c_lid l I U) as (Hd & c & Ec & Rc & Kc & Ld).
@@ -276,8 +277,17 @@ Qed.
    uc_keeps, cam_phi_row and Hcow are HeightFrame's own rows
    (update_camera_ok_linked12, Hcam_phi, Hcam_ow).
    Hcam: what update_camera does to the shared cells (NOT PROVED).  From
-   every state it is FALSE: with CAM_MOVE_INIT_CAMERA set in a cutscene,
-   init_camera zeroes the cutscene and leaves timer and shot. *)
+   HH Se alone it is FALSE, on two phantom states; both need a fact carried:
+     CAM_MOVE_INIT_CAMERA set in a cutscene: init_camera zeroes the cutscene
+       and leaves timer and shot.  Carry `flag clear or cutscene 0`.  Only
+       reset_camera sets the flag (CamWrites.flag_init), and it is called at
+       the entry only, where the new Camera's cutscene is 0; the first
+       update_camera clears the flag;
+     READ_MESSAGE in its last shot with a stop requested, Mario not in STOPA:
+       cutscene_read_message_end zeroes the cutscene and does not clear the
+       stop (cutscene_dialog_end does), so the request has no owner.  The
+       stop is cleared in shot 0, at the dialog's end.  Carry `requested,
+       READ_MESSAGE, not STOPA: shot 0` (a sharper owner clause in holdv). *)
 Hypothesis HSafeB_syms : SafeB_syms_ok lp SafeB.
 Hypothesis Hbc_sym : Genv.find_symbol G mario._gControllers = Some bc.
 Hypothesis Hoc0 : oc0 = Ptrofs.zero.
