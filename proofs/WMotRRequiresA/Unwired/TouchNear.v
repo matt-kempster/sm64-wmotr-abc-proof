@@ -5,6 +5,8 @@
 (*   touch_box  the sum of the radii is at most 150 (his 50, the buddy's     *)
 (*              100) and above the root of the squares, the buddy is at      *)
 (*              (3684, 4660): his x is in [3534, 3834], z in [4510, 4810]    *)
+(*   touch_y    the height test with the buddy, who stands at -2712 or -2738  *)
+(*              with down offset 0: his y is in [-8000, 8000]                *)
 (* What sqrtf returns is FpuValue.sqrtf_value (a premise, TRUST 3.5).  It    *)
 (* says nothing of an infinite or NaN argument, so Mario's x and z must be   *)
 (* finite and not huge (big: at most 2^40): a premise of touch_box.          *)
@@ -17,6 +19,7 @@ From SM64.Proofs Require Import HeightInvariant.
 From SM64.Proofs.WMotRRequiresA Require Import HeightFloatSteps FloorBound PoleFloat TerrainBound FpuValue.
 From SM64.Proofs.WMotRRequiresA Require Import SurfFloat.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import BuddyFloat LidHold WallOff.
+From SM64.Proofs.WMotRRequiresA.Unwired Require BuddyPlace.
 Local Open Scope R_scope.
 Local Transparent Float32.sqrt Float32.cmp.
 
@@ -129,4 +132,27 @@ Proof.
     split; rewrite Rabs_minus_sym; assumption. }
   rewrite Vx, Vz in N. destruct N as (P & Q).
   split; [ exact (box150 x 3684 ltac:(lia) (proj1 A) P) | exact (box150 z 4660 ltac:(lia) (proj1 B) Q) ].
+Qed.
+
+Lemma sub_0 : forall f, F32 f = true -> Rabs (R2 f) <= 20000 -> F32 (Float32.sub f Float32.zero) = true /\ R2 (Float32.sub f Float32.zero) = R2 f.
+Proof.
+  intros f F B. destruct (f32_sub_val f Float32.zero F eq_refl) as (V & S).
+  - change (R2 Float32.zero) with 0. rewrite Rminus_0_r. apply b30_le_b100. lra.
+  - split; [ exact S | ]. rewrite V. change (R2 Float32.zero) with 0. rewrite Rminus_0_r. apply rnd_B2R.
+Qed.
+Theorem touch_y : forall y h yb, F32 y = true -> -11000 <= R2 y <= 2796 -> F32 h = true -> 0 <= R2 h <= 160 -> yb = BuddyPlace.f_hi \/ yb = BuddyPlace.f_flr ->
+  Float32.cmp Cgt (Float32.sub yb Float32.zero) (Float32.add h (Float32.sub y Float32.zero)) = false -> btw (-8000) 8000 y = true.
+Proof.
+  intros y h yb Fy By Fh Bh Hb H.
+  assert (T : btw (-2738) (-2712) yb = true) by (destruct Hb as [-> | ->]; vm_compute; reflexivity).
+  destruct (btw_v (-2738) (-2712) yb ltac:(lia) ltac:(lia) T) as (Fb & Lb & Ub).
+  destruct (sub_0 yb Fb ltac:(apply Rabs_le; lra)) as (F1 & V1). destruct (sub_0 y Fy ltac:(apply Rabs_le; lra)) as (F2 & V2).
+  destruct (f32_add_val _ _ Fh F2) as (V & F); [ rewrite V2; apply b30_le_b100; apply Rabs_le; lra | ]. rewrite V2 in V.
+  assert (K : -2738 <= rnd (R2 h + R2 y)).
+  { unfold Float32.cmp, Float32.compare in H. rewrite (Bcompare_correct 24 128 _ _ F1 F), V, V1 in H.
+    destruct (Rcompare_spec (R2 yb) (rnd (R2 h + R2 y))); try discriminate H; lra. }
+  assert (L : -3000 <= R2 y).
+  { apply Rnot_lt_le. intros X. assert (rnd (R2 h + R2 y) <= -2840) by (apply (rnd_le_int _ (-2840)); [ lia | lra ]). lra. }
+  unfold btw. destruct (fi_val (-8000) ltac:(lia)) as (W1 & G1). destruct (fi_val 8000 ltac:(lia)) as (W2 & G2).
+  rewrite !cle_i; try assumption; [ reflexivity | lra | lra ].
 Qed.
