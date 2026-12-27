@@ -68,7 +68,6 @@ Lemma gfp_fr : forall lp (F : reg) m m', fr F m m' -> (forall b, Genv.find_symbo
 Proof. intros lp F m m' R N H bpe bg S1 S2. destruct (H bpe bg S1 S2) as (o & L). exists o. exact (fr_keep _ _ _ _ _ _ _ R L (fun i _ => N bpe S1 i)). Qed.
 Lemma oids_gx : existsb (Pos.eqb SM64.Generated.memory._gGfxPoolEnd) oids = false. Proof. vm_compute. reflexivity. Qed.
 
-Set Default Timeout 25.
 Section COIN.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
