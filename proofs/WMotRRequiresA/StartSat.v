@@ -2551,7 +2551,7 @@ End Steps.
 
   (* the witness below is AudioBoot.aud_wit's memory (StartTerrain.wit_chain
      read forwards), the one RuleStart checks *)
-  Lemma aud_wit_of : forall ge m bc' ab bw bL bC bga bpads s1 s2 s3 s4 s5 e1 e2 e3 e4 e5 e6 P0 bp P Lm m1 bt m3 bd
+  Lemma aud_wit_of : forall (ge : genv) (m : mem) bc' ab bw bL bC bga bpads s1 s2 s3 s4 s5 e1 e2 e3 e4 e5 e6 P0 bp P Lm m1 bt m3 bd
       z9 z10a z10 z10b z11 z12 z13 z14 z15 z16 z17 m11,
     Genv.find_symbol ge mario._gControllers = Some bc' -> Genv.find_symbol ge mario._gMarioAnimsBuf = Some ab ->
     Genv.find_symbol ge level_update._sWarpDest = Some bw -> Genv.find_symbol ge level_update._gCurrLevelNum = Some bL ->
