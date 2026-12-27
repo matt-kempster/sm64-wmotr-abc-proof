@@ -124,6 +124,19 @@ Proof.
   - match goal with |- Mem.load _ ?M _ ?z = _ => match goal with K : Mem.load _ M pool ?z1 = Some (Vsingle sx) |- _ => replace z with z1 by lia; exact K end end.
   - match goal with |- Mem.load _ ?M _ ?z = _ => match goal with K : Mem.load _ M pool ?z1 = Some (Vsingle sz) |- _ => replace z with z1 by lia; exact K end end.
 Qed.
+(* and his y *)
+Theorem copy_run_y : forall m t m' vr sx sy sz, Mem.load Mint32 m bco 0 = Some (Vptr pool (Ptrofs.repr o)) ->
+  Mem.load Mint32 m gmo 0 = Some (Vptr pool (Ptrofs.repr o)) ->
+  Mem.load Mfloat32 m bm 60 = Some (Vsingle sx) -> Mem.load Mfloat32 m bm 64 = Some (Vsingle sy) -> Mem.load Mfloat32 m bm 68 = Some (Vsingle sz) ->
+  eval_funcall function_entry2 ge m (Internal OLP.f_copy_mario_state_to_object) [] t m' vr ->
+  Mem.load Mfloat32 m' pool (o + 164) = Some (Vsingle sy).
+Proof.
+  intros m t m' vr sx sy sz Lc Lm Lx Ly Lz H. destruct V as (N1 & N2 & N3 & N4 & N5). fstart OLP.f_copy_mario_state_to_object.
+  stp. stp. stp. stp. one. one. stp. gl. evs. ldk. evs. stp. intros v E. apply one_self in E. subst v. evs. stp.
+  repeat one.
+  unfold Post. evs.
+  match goal with |- Mem.load _ ?M _ ?z = _ => match goal with K : Mem.load _ M pool ?z1 = Some (Vsingle sy) |- _ => replace z with z1 by lia; exact K end end.
+Qed.
 End COPY.
 
 (* ---- 2. on the view ---- *)

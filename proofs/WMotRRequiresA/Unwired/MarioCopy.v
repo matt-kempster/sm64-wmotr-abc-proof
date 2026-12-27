@@ -121,7 +121,7 @@ Lemma cp_view : forall v, rd_view G m = Some v -> hold G m' /\ rd_view G m' = So
 Proof.
   intros v V. destruct V0 as (v1 & V1 & P). rewrite V in V1. injection V1 as <-. apply andb_prop in P as (P & P3). apply andb_prop in P as (P1 & P2).
   pose proof (HoldKeep.hold_v G m v (proj1 H0) V) as Hv.
-  destruct (MarioStage.copy_view v Hv P2 P3 (proj1 (E v V))) as (U & _).
+  destruct (MarioStage.copy_view v Hv P2 P3 (proj1 (proj1 E v V))) as (U & _).
   destruct (CopyHold.copy_hold G (ClearKeep.cenv_G lp H12) Hcm bco pool k0 Hco Hp Hk0 m v t m' vr (proj1 H0) V
     (HoldKeep.apart_rings G m pool la gmo k0 rs Hp Hl Hmo g_r (NT.kb_nd _ _ _ _ _ _ Kb) Ki Mo) c_off N0 (conj Hp (ex_intro _ gmo (conj Hmo Mo))) Cur U X) as (_ & A & B).
   exact (conj A B).
@@ -129,7 +129,7 @@ Qed.
 Lemma cp_vw : HF.VW lp m' (fun v => HF.weq v && HF.nod0 v && HF.lead v).
 Proof.
   destruct V0 as (v & V & P). apply andb_prop in P as (P & P3). apply andb_prop in P as (P1 & P2).
-  destruct (MarioStage.copy_view v (HoldKeep.hold_v G m v (proj1 H0) V) P2 P3 (proj1 (E v V))) as (_ & A & B & C).
+  destruct (MarioStage.copy_view v (HoldKeep.hold_v G m v (proj1 H0) V) P2 P3 (proj1 (proj1 E v V))) as (_ & A & B & C).
   exists (cop v). split; [ exact (proj2 (cp_view v V)) | ]. rewrite A, B, C. reflexivity.
 Qed.
 Lemma cp_places : LidPlace.places G m'.
@@ -142,13 +142,30 @@ Proof.
 Qed.
 Lemma cp_hold : LidPlace.holdp G m'.
 Proof. destruct V0 as (v & V & _). exact (conj (proj1 (cp_view v V)) cp_places). Qed.
+Lemma cp_y : forall y, SavePin.hgt G m = Some (Vsingle y) -> Mem.load Mfloat32 m' pool (oo + 164) = Some (Vsingle y).
+Proof.
+  intros y Ly. destruct V0 as (v & V & _). destruct (st_xz v V) as (b & Sb & Lx & Lz).
+  assert (NN : b <> bco /\ b <> gmo /\ b <> pool /\ bco <> pool /\ gmo <> pool).
+  { split; [ exact (ne_i _ _ _ _ Sb Hco ltac:(discriminate)) | ]. split; [ exact (ne_i _ _ _ _ Sb Hmo ltac:(discriminate)) | ].
+    split; [ exact (ne_i _ _ _ _ Sb Hp ltac:(discriminate)) | ]. split; [ exact (ne_i _ _ _ _ Hco Hp ltac:(discriminate)) | exact (ne_i _ _ _ _ Hmo Hp ltac:(discriminate)) ]. }
+  unfold SavePin.hgt, gl in Ly. change level_update._gMarioStates with OLP._gMarioStates in Ly. rewrite Sb, CM.load_eq in Ly.
+  exact (CopyHold.copy_run_y G (ClearKeep.cenv_G lp H12) Hcm b bco gmo pool oo Sb Hco Hmo ltac:(unfold OW.NSLOT, OW.OSZ in *; lia) NN m t m' vr _ _ _ Cur Mo Lx Ly Lz X).
+Qed.
 Lemma cp_pins : SavePin.pins G m'.
 Proof.
   destruct V0 as (v & V & _). pose proof (proj2 (cp_view v V)) as V'. pose proof (proj2 (proj2 (proj1 (proj1 (MR.gs_h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q))))) as P.
-  refine (SavePin.pins_gl G m m' _ _ _ P).
-  - intros id x [-> | ->] L; (refine (NT.cg lp pool la m m' k0 PB no so rs Gl K _ _ _ _ _ L); vm_compute; reflexivity).
-  - rewrite (SavePin.view_cut _ _ _ V), (SavePin.view_cut _ _ _ V'). reflexivity.
-  - rewrite (SavePin.view_obj _ _ _ V), (SavePin.view_obj _ _ _ V'). reflexivity.
+  destruct P as (P1 & ((f & Lf & F1) & P2) & P3). destruct E as (_ & (y & Ly & EY)).
+  assert (KG : forall id x, id = save_file._gCurrSaveFileNum \/ id = CA._gCameraMovementFlags -> gl G m Mint16signed id 0 = Some x -> gl G m' Mint16signed id 0 = Some x)
+    by (intros id x [-> | ->] L; (refine (NT.cg lp pool la m m' k0 PB no so rs Gl K _ _ _ _ _ L); vm_compute; reflexivity)).
+  assert (C : rd_cut G m' = rd_cut G m) by (rewrite (SavePin.view_cut _ _ _ V), (SavePin.view_cut _ _ _ V'); reflexivity).
+  assert (Oc : rd_obj G m' = rd_obj G m) by (rewrite (SavePin.view_obj _ _ _ V), (SavePin.view_obj _ _ _ V'); reflexivity).
+  assert (Ly' : SavePin.hgt G m' = Some (Vsingle y)) by (refine (NT.cg lp pool la m m' k0 PB no so rs Gl K _ _ _ _ _ Ly); vm_compute; reflexivity).
+  split; [ exact (SavePin.sav_pin_gl G m m' (fun x => KG _ x (or_introl eq_refl)) P1) | split; [ | split ] ].
+  - split; [ | unfold SavePin.cut_no; rewrite C, Oc; exact P2 ]. exists f. rewrite C. exact (conj (KG _ _ (or_intror eq_refl) Lf) F1).
+  - intros w W A. rewrite V' in W. injection W as <-. exists y. exact (conj Ly' (EY v V A)).
+  - intros w W A. exists y. split; [ exact Ly' | ]. exists pool, k0. split; [ exact Hp | split; [ exact Hk0 | split ] ].
+    + refine (NT.cg lp pool la m m' k0 PB no so rs Gl K _ _ _ _ _ _); [ vm_compute; reflexivity | unfold gl; rewrite Hmo, CM.load_eq; exact Mo ].
+    + exact (cp_y y Ly).
 Qed.
 Notation c9 := (NT.c9 lp pool la m m' k0 gmo PB no so rs 0%nat Kb Ki c_l4 K).
 Lemma cp_s1 : HF.S1 lp pool la m'.
@@ -179,7 +196,7 @@ Lemma cp_more : HM.more G m'.
 Proof.
   destruct (proj1 (proj2 (MR.gs_h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q))) as (v & p1 & l1 & bk & Rv & Sp1 & Sl1 & Rb & Bt & (W1 & _ & W3) & _ & Hb0).
   rewrite Hp in Sp1. injection Sp1 as <-. rewrite Hl in Sl1. injection Sl1 as <-.
-  destruct (c_more v (proj2 (E v Rv))) as (Hy & W2).
+  destruct (c_more v (proj2 (proj1 E v Rv))) as (Hy & W2).
   exists (cop v), pool, la, bk. split; [ exact (proj2 (cp_view v Rv)) | split; [ exact Hp | split; [ exact Hl | split; [ exact (rr 4%nat BUDS bk (or_introl eq_refl) Rb) | split; [ | split; [ | split ] ] ] ] ] ].
   - intros k I. pose proof (NT.nth_rr lp pool la m gmo rs Kb 4%nat BUDS bk ltac:(unfold OW.NLIST; lia) Rb k I) as I4. destruct (Bt k I) as (ty & Lt & D). exists ty.
     split; [ apply (c9 4%nat k); [ left; reflexivity | exact I4 | vm_compute; reflexivity | exact Lt ] | ].

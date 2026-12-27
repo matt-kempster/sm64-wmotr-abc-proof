@@ -109,7 +109,10 @@ Record GS (rs : list (list Z)) (m : mem) : Prop := {
 (* at the view after the copy: his y, and no wall pushes him at the entry *)
 Definition e_more (m : mem) (v : view) : Prop := HM.his_y G m (MarioStage.cop v)
   /\ (v_unl v = true -> v_lids v <> [] -> entry (MarioStage.cop v) = true -> HM.off_at G m HM.C_ENTRY HM.at_entry).
-Definition EV (m : mem) : Prop := forall v, rd_view G m = Some v -> MarioStage.e_box v /\ e_more m v.
+(* his state's y is a number; and at the entry, by his state's x and z, it is 1669 or more: the copy gives his object both *)
+Definition e_y (m : mem) : Prop := exists y, SavePin.hgt G m = Some (Vsingle y)
+  /\ forall v, rd_view G m = Some v -> SavePin.low_at (MarioStage.cop v) = true -> Float32.cmp Cle (fi 1669) y = true.
+Definition EV (m : mem) : Prop := (forall v, rd_view G m = Some v -> MarioStage.e_box v /\ e_more m v) /\ e_y m.
 
 (* ---- 2. his own words 2..45 ---- *)
 Definition OS : SurfXf.reg := fun b z => b = pool /\ 144 <= z - oo < 320.
@@ -338,7 +341,9 @@ Proof. exact (proj1 (proj2 (proj1 (gs_h _ _ Q)))). Qed.
 Lemma rw_pins : SavePin.pins G m'.
 Proof.
   destruct rw_v as (v & V & _).
-  exact (NT.t_pins lp pool la m m' k0 PB no so rs Gl (os_hk rs m m' R (g_n0 rs m Q) (g_r rs m Q)) rw_view (ex_intro _ v V) (proj2 (proj2 (proj1 (proj1 (gs_h _ _ Q)))))).
+  assert (KY : NT.Y4 pool m m' k0 0%nat).
+  { right. intros ch d x W L. refine (SurfXf.fr_keep _ _ _ _ _ _ _ R27 L _). intros i Hi (_ & D). pose proof (W (i - oo) ltac:(lia)) as E. cbv beta in E. lia. }
+  refine (NT.t_pins lp pool la Hp m m' k0 gmo PB no so rs 0%nat (gs_k _ _ Q) Hmo Gl (gs_i _ _ Q) (os_hk rs m m' R (g_n0 rs m Q) (g_r rs m Q)) rw_view KY (ex_intro _ v V) (proj2 (proj2 (proj1 (proj1 (gs_h _ _ Q)))))).
 Qed.
 Lemma rw_s1 : HF.S1 lp pool la m'.
 Proof.
@@ -366,7 +371,11 @@ Proof.
 Qed.
 Lemma raw_ev : forall rs m m', GS rs m -> fr RW m m' -> EV m -> EV m'.
 Proof.
-  intros rs m m' Q R E v V'. destruct (rw_v rs m Q) as (v0 & V0 & _). rewrite (rw_view rs m m' Q R v0 V0) in V'. injection V' as <-. destruct (E v0 V0) as (E1 & E2).
+  intros rs m m' Q R (E & (y & Ly & EY)). split; cycle 1.
+  { exists y. split.
+    - unfold SavePin.hgt in *. rewrite (os_gl m m' (rw_os m m' R) (g_n0 rs m Q)) by discriminate. exact Ly.
+    - intros v V'. destruct (rw_v rs m Q) as (v0 & V0 & _). rewrite (rw_view rs m m' Q R v0 V0) in V'. injection V' as <-. exact (EY v0 V0). }
+  intros v V'. destruct (rw_v rs m Q) as (v0 & V0 & _). rewrite (rw_view rs m m' Q R v0 V0) in V'. injection V' as <-. destruct (E v0 V0) as (E1 & E2).
   split; [ exact E1 | exact (os_emore rs m m' v0 Q (rw_os m m' R) E2) ].
 Qed.
 (* the stage before and after it: P1 = P2 of MarioTurn *)

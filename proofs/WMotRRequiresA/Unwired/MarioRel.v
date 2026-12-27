@@ -32,7 +32,7 @@ Notation fr := SurfXf.fr.
 Set Default Timeout 120.
 
 (* the cells of his slot no part of cur_obj_update around his native writes *)
-Definition DL (d : Z) : Prop := 140 <= d < 144 \/ 160 <= d < 164 \/ 168 <= d < 172 \/ 504 <= d < 512 \/ 524 <= d < 528.
+Definition DL (d : Z) : Prop := 140 <= d < 144 \/ 160 <= d < 172 \/ 504 <= d < 512 \/ 524 <= d < 528.
 Lemma oids_off : forall id, In id CH.oids -> id <> memory._gGfxPoolEnd /\ id <> debug._sDebugPage /\ id <> OLP._gCurrentObject.
 Proof.
   assert (C : forallb (fun id => negb (Pos.eqb id memory._gGfxPoolEnd) && negb (Pos.eqb id debug._sDebugPage) && negb (Pos.eqb id OLP._gCurrentObject)) CH.oids = true) by (vm_compute; reflexivity).
@@ -210,11 +210,12 @@ Proof.
   pose proof (MR.g_nr lp bm bc oc0 SafeB pool la fl gol gmo bco PB bnp no so k0 rs g Q LidHold.BUDS ltac:(discriminate)) as Nb.
   assert (KM : KD MarioKeep.DM g m') by (intros ch d v W L; apply (A7 ch d v); [ intros i Hi; pose proof (W i Hi) as E; unfold MarioKeep.DM in E; unfold DL; lia | exact L ]).
   assert (KH : KD NT.DH g m') by (intros ch d v W L; apply (A7 ch d v); [ intros i Hi; pose proof (W i Hi) as E; unfold NT.DH in E; unfold DL; lia | exact L ]).
+  assert (KY : KD (fun d => 164 <= d < 168) g m') by (intros ch d v W L; apply (A7 ch d v); [ intros i Hi; pose proof (W i Hi) as E; cbv beta in E; unfold DL; lia | exact L ]).
   assert (Vw : forall v, rd_view G g = Some v -> rd_view G m' = Some v)
     by (intros v; exact (MarioKeep.view_same_m lp pool la gmo PB no so Hp Hl Hmo Gl rs k0 g Vr Vc Mi Ml Vk Nl Nb m' v A2 KM S)).
   assert (SDg : OtherKeep.SDk lp pool k0 g m') by (eapply MR.so_sd; eassumption).
   refine (NT.keep_h5 lp bm bc oc0 SafeB pool la Hp Hl g m' k0 gmo PB no so rs 0%nat K0 Hmo Gl Mi _ (conj (or_intror KH) (conj (O_S 3) (O_S 8))) A2 S
-    (SurfSo.so_sf lp PB no bnp Snp g m' So Ln A3) A4 Vw A5 O' HF.Sn1 (or_intror eq_refl) _ H).
+    (SurfSo.so_sf lp PB no bnp Snp g m' So Ln A3) A4 Vw A5 O' (or_intror KY) HF.Sn1 (or_intror eq_refl) (fun X => ltac:(discriminate X)) _ H).
   - unfold ObjLists.nt_rings. cbn [In]. tauto.
   - exact (MarioKeep.hold_same_m lp pool la gmo PB no so Hp Hl Hmo Gl rs k0 g Vr Vc Mi Ml Vk N9 Nl Nb m' A2 KM S SDg (proj1 (proj1 (proj1 H)))).
 Qed.
