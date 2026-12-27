@@ -8,6 +8,7 @@
 (*   - the action is a constant on GOAL 2's no-A list (NoAActions), and   *)
 (*     not a pole action or ACT_IN_CANNON (WMotRWorld.used_acts: those    *)
 (*     need usedObj facts the walks do not track);                        *)
+(*   - an action in dlg_acts (below) is the entry action;                 *)
 (*   - the cells the frame world reads and the walk must not touch are    *)
 (*     their entry cells: m->input, ceil, heldObj, riddenObj, marioObj,    *)
 (*     area, controller, animList, quicksandDepth, waterLevel; the anim   *)
@@ -26,6 +27,10 @@ From compcert Require Import Coqlib AST Integers Values Memory.
 From SM64.Proofs Require Import Interp.SymExec2.
 From SM64.Proofs.WMotRRequiresA Require Import FloorExec AirMatch NoAActions WMotRWorld.
 Import ListNotations.
+
+(* the dialog actions, ACT_WAITING_FOR_DIALOG and ACT_READING_NPC_DIALOG: an
+   outcome with one of them has kept the action (MarioFoot.mf_dlg) *)
+Definition dlg_acts : list Z := [4874; 536875782]%Z.
 
 Definition SZ_SURF : Z := 48.
 
@@ -63,6 +68,8 @@ Definition fk_ok (g : gst) : bool :=
   match LD rM 12 Mint32 with
   | Some (Sconst (Vint a)) => existsb (Z.eqb (Int.unsigned a)) R_noA_list
                               && negb (existsb (Z.eqb (Int.unsigned a)) used_acts)
+                              && (negb (existsb (Z.eqb (Int.unsigned a)) dlg_acts)
+                                  || sveqb (Sconst (Vint a)) (init_cell kv rM 12 Mint32))
   | _ => false
   end
   && forallb same fk_same

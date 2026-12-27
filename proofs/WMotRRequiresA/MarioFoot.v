@@ -14,6 +14,9 @@
 (*   oInteractStatus of another slot: kept, or the slot is `touched` (in    *)
 (*   Mario's collided list: the interaction handlers; or one of WMotR's     *)
 (*   cannons: act_in_cannon).                                               *)
+(* No dialog starts by itself (mf_dlg): ACT_WAITING_FOR_DIALOG or          *)
+(*   ACT_READING_NPC_DIALOG after is his action before, or he has touched   *)
+(*   an INTERACT_TEXT object (`talked`: a buddy or a sign, interact_text).  *)
 (* It says nothing of gTimeStopState, the dialog and sound globals, Mario's *)
 (* state, or the rest of his object.                                        *)
 (*   mf_off    MF from a walk's frame (KbRow's OFF and OBJ).  The camera is *)
@@ -26,6 +29,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs
 From SM64.Generated Require object_list_processor level_update camera save_file mario.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList RegRange FloorExec FfWorld CollSlots.
+From SM64.Proofs.WMotRRequiresA Require Import FfKeepCheck.   (* dlg_acts *)
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation u := Ptrofs.unsigned.
@@ -67,14 +71,27 @@ Section MF.
 Variable ge : genv.
 Variable bm : block.
 
-(* slot k of the pool, in Mario's collided list or a cannon of the level *)
+(* slot k of the pool, in Mario's collided list *)
+Definition in_coll (m : mem) (pool : block) (mo : ptrofs) (k : Z) : Prop :=
+  exists n i, Mem.load Mint16signed m pool (u mo + NUMCOLL_OFF) = Some (Vint n) /\ 0 <= i < Int.signed n /\ i < 4
+     /\ Mem.load Mint32 m pool (u mo + COLL_OFF + 4 * i) = Some (Vptr pool (Ptrofs.repr (k * 608))).
+(* ... or a cannon of the level *)
 Definition touched (m : mem) (pool : block) (mo : ptrofs) (k : Z) : Prop :=
-  (exists n i, Mem.load Mint16signed m pool (u mo + NUMCOLL_OFF) = Some (Vint n) /\ 0 <= i < Int.signed n /\ i < 4
-     /\ Mem.load Mint32 m pool (u mo + COLL_OFF + 4 * i) = Some (Vptr pool (Ptrofs.repr (k * 608))))
-  \/ cannon_obj_ok m pool (k * 608).
+  in_coll m pool mo k \/ cannon_obj_ok m pool (k * 608).
 
 (* slot k is a whole object away from Mario's: the consumer, who knows his slot, gets it from k <> his *)
 Definition apart_mo (mo : ptrofs) (k : Z) : Prop := u mo + 608 <= k * 608 \/ k * 608 + 608 <= u mo.
+
+Definition INTERACT_TEXT : Z := 8388608.
+(* a collided slot is an INTERACT_TEXT object (raw 42) *)
+Definition talked (m : mem) : Prop :=
+  exists pool mo k, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) /\ 0 <= k < 240 /\ apart_mo mo k
+    /\ in_coll m pool mo k /\ Mem.load Mint32 m pool (k * 608 + 304) = Some (Vint (Int.repr INTERACT_TEXT)).
+Definition dlg_ok (m m' : mem) : Prop :=
+  forall a, Mem.load Mint32 m' bm 12 = Some (Vint a) -> In (Int.unsigned a) dlg_acts ->
+    Mem.load Mint32 m bm 12 = Some (Vint a) \/ talked m.
+(* what a call does to the action and usedObj *)
+Definition act_ok (m m' : mem) : Prop := (used_slot bm m -> used_slot bm m') /\ (used_slot bm m -> dlg_ok m m').
 
 Record MF (m m' : mem) : Prop := {
   mf_nb : Ple (Mem.nextblock m) (Mem.nextblock m');
@@ -91,6 +108,7 @@ Record MF (m m' : mem) : Prop := {
   mf_rad : forall pool mo, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) ->
     same m m' Mfloat32 pool (u mo + 504);
   mf_us : used_slot bm m -> used_slot bm m';
+  mf_dlg : used_slot bm m -> dlg_ok m m';
   mf_pool : used_slot bm m -> forall pool mo k d ch, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> 0 <= k < 240 ->
     apart_mo mo k -> In (d, ch) mf_cells -> same m m' ch pool (k * 608 + d);
   mf_ist : used_slot bm m -> forall pool mo k, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> 0 <= k < 240 ->
@@ -101,7 +119,7 @@ Record MF (m m' : mem) : Prop := {
     same m m' ch b (u (Ptrofs.add o (Ptrofs.repr d))) }.
 
 Lemma MF_refl : forall m, MF m m.
-Proof. intros m. split; intros; try reflexivity; try assumption; left; reflexivity. Qed.
+Proof. intros m. split; intros; try reflexivity; try assumption; try (left; reflexivity). intros a L _. left. exact L. Qed.
 
 (* ---- the lists read the same ---- *)
 Section TWO.
@@ -129,11 +147,24 @@ Proof.
     + cbn [Mem.loadv] in *. rewrite (C bn on SN_NEXT (nd_here _ _ _) (or_introl eq_refl)). exact L.
     + apply IH. intros b1 o1 d N1. apply C. exact (nd_next _ _ _ _ _ _ L N1).
 Qed.
+Lemma coll_bk : forall pool mo k, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) ->
+  in_coll m' pool mo k -> in_coll m pool mo k.
+Proof.
+  intros pool mo k M (n & i & Ln & Ri & R4 & Li).
+  exists n, i. rewrite (mf_num _ _ K _ _ M) in Ln. rewrite (mf_coll _ _ K _ _ i M ltac:(lia)) in Li. auto.
+Qed.
+Lemma talked_bk : used_slot bm m -> talked m' -> talked m.
+Proof.
+  intros U (pool & mo & k & M & R & N & C & T). pose proof M as M0. rewrite (mf_mo _ _ K) in M0.
+  exists pool, mo, k. split; [ exact M0 | ]. split; [ exact R | ]. split; [ exact N | ].
+  split; [ exact (coll_bk pool mo k M0 C) | ].
+  rewrite <- (mf_pool _ _ K U pool mo k 304 Mint32 M0 R N ltac:(unfold mf_cells; cbn [In]; auto 20)). exact T.
+Qed.
 Lemma touched_bk : used_slot bm m -> forall pool mo k, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> 0 <= k < 240 ->
   apart_mo mo k -> touched m' pool mo k -> touched m pool mo k.
 Proof.
-  intros U pool mo k M R N [(n & i & Ln & Ri & R4 & Li) | (y & Iy & Ly)]; [ left | right ].
-  - exists n, i. rewrite (mf_num _ _ K _ _ M) in Ln. rewrite (mf_coll _ _ K _ _ i M ltac:(lia)) in Li. auto.
+  intros U pool mo k M R N [C | (y & Iy & Ly)]; [ left | right ].
+  - exact (coll_bk pool mo k M C).
   - exists y. split; [ exact Iy | ].
     rewrite (mf_pool _ _ K U pool mo k O_POSY Mfloat32 M R N ltac:(unfold mf_cells; cbn [In]; auto 20)) in Ly. exact Ly.
 Qed.
@@ -156,6 +187,8 @@ Proof.
   - intros pool mo i M I. exact (eq_trans (mf_coll _ _ B _ _ i (MO _ M) I) (mf_coll _ _ A _ _ i M I)).
   - intros pool mo M. exact (eq_trans (mf_rad _ _ B _ _ (MO _ M)) (mf_rad _ _ A _ _ M)).
   - intros U. exact (mf_us _ _ B (mf_us _ _ A U)).
+  - intros U a L I. destruct (mf_dlg _ _ B (mf_us _ _ A U) a L I) as [E | T]; [ exact (mf_dlg _ _ A U a E I) | ].
+    right. exact (talked_bk _ _ A U T).
   - intros U pool mo k d ch M R N I.
     exact (eq_trans (mf_pool _ _ B (mf_us _ _ A U) _ _ _ _ _ (MO _ M) R N I) (mf_pool _ _ A U _ _ _ _ _ M R N I)).
   - intros U pool mo k M R N. destruct (mf_ist _ _ B (mf_us _ _ A U) _ _ k (MO _ M) R N) as [E | T].
@@ -239,19 +272,27 @@ Proof.
 Qed.
 
 (* used_slot after: the action is not a pole / cannon one, or usedObj is kept *)
-Lemma us_act : forall m m' a, Mem.load Mint32 m' bm 12 = Some (Vint a) -> ~ In (Int.unsigned a) used_acts ->
-  used_slot bm m -> used_slot bm m'.
-Proof. intros m m' a L N _ a' L' H. rewrite L in L'. injection L' as <-. destruct (N H). Qed.
-Lemma us_used : forall m m' a, Mem.load Mint32 m bm 12 = Some (Vint a) -> In (Int.unsigned a) used_acts ->
-  same m m' Mint32 bm USED_OFF -> same m m' Mint32 bm MARIOOBJ_OFF -> used_slot bm m -> used_slot bm m'.
+Lemma dlg_act : forall m m' a, Mem.load Mint32 m' bm 12 = Some (Vint a) ->
+  (In (Int.unsigned a) dlg_acts -> Mem.load Mint32 m bm 12 = Some (Vint a) \/ talked m) -> dlg_ok m m'.
+Proof. intros m m' a L D a' L' I. rewrite L in L'. injection L' as <-. exact (D I). Qed.
+Lemma dlg_none : forall m m' a, Mem.load Mint32 m' bm 12 = Some (Vint a) ->
+  existsb (Z.eqb (Int.unsigned a)) dlg_acts = false -> dlg_ok m m'.
 Proof.
-  intros m m' a L I E1 E2 U a' _ _. destruct (U a L I) as (mb & mo & k & R & L1 & L2).
+  intros m m' a L N. apply (dlg_act m m' a L). intros I. exfalso.
+  assert (T : existsb (Z.eqb (Int.unsigned a)) dlg_acts = true) by (apply existsb_exists; exists (Int.unsigned a); split; [ exact I | apply Z.eqb_refl ]).
+  congruence.
+Qed.
+Lemma us_act : forall m m' a, Mem.load Mint32 m' bm 12 = Some (Vint a) -> ~ In (Int.unsigned a) used_acts -> dlg_ok m m' -> act_ok m m'.
+Proof. intros m m' a L N D. split; [ | intros _; exact D ]. intros _ a' L' H. rewrite L in L'. injection L' as <-. destruct (N H). Qed.
+Lemma us_used : forall m m' a, Mem.load Mint32 m bm 12 = Some (Vint a) -> In (Int.unsigned a) used_acts ->
+  same m m' Mint32 bm USED_OFF -> same m m' Mint32 bm MARIOOBJ_OFF -> dlg_ok m m' -> act_ok m m'.
+Proof.
+  intros m m' a L I E1 E2 D. split; [ | intros _; exact D ]. intros U a' _ _. destruct (U a L I) as (mb & mo & k & R & L1 & L2).
   exists mb, mo, k. rewrite E1, E2. auto.
 Qed.
-Lemma us_keep : forall m m', (forall o, o = MARIOOBJ_OFF \/ o = 12 \/ o = USED_OFF -> same m m' Mint32 bm o) ->
-  used_slot bm m -> used_slot bm m'.
+Lemma us_keep : forall m m', (forall o, o = MARIOOBJ_OFF \/ o = 12 \/ o = USED_OFF -> same m m' Mint32 bm o) -> act_ok m m'.
 Proof.
-  intros m m' E U a L I. rewrite (E 12 ltac:(auto)) in L. destruct (U a L I) as (mb & mo & k & R & L1 & L2).
+  intros m m' E. split; [ | intros _ a L _; left; rewrite <- (E 12 ltac:(auto)); exact L ]. intros U a L I. rewrite (E 12 ltac:(auto)) in L. destruct (U a L I) as (mb & mo & k & R & L1 & L2).
   exists mb, mo, k. rewrite (E MARIOOBJ_OFF ltac:(auto)), (E USED_OFF ltac:(auto)). auto.
 Qed.
 
@@ -282,7 +323,7 @@ Theorem mf_offP : forall m m' d, ffw ge bm m -> ffw_facts ge bm m d -> lvl_w ge 
      same m m' ch (fw_bo d) (k * 608 + dd)) ->
   (used_slot bm m -> forall k, 0 <= k < 240 -> apart_mo (fw_oo d) k ->
      same m m' Mint32 (fw_bo d) (k * 608 + MF_IST) \/ touched m (fw_bo d) (fw_oo d) k) ->
-  (used_slot bm m -> used_slot bm m') ->
+  act_ok m m' ->
   same m m' Mint32 bm MARIOOBJ_OFF ->
   same m m' Mint16signed (fw_bo d) (u (fw_oo d) + NUMCOLL_OFF) ->
   (forall i, 0 <= i < 4 -> same m m' Mint32 (fw_bo d) (u (fw_oo d) + COLL_OFF + 4 * i)) ->
@@ -310,7 +351,8 @@ Proof.
   - intros pool mo L. destruct (MS _ _ L) as (-> & ->). exact NC.
   - intros pool mo i L I. destruct (MS _ _ L) as (-> & ->). exact (CC i I).
   - intros pool mo L. destruct (MS _ _ L) as (-> & ->). exact RAD.
-  - exact US.
+  - exact (proj1 US).
+  - exact (proj2 US).
   - intros U pool mo k dd ch L. destruct (MS _ _ L) as (-> & ->). exact (PC U k dd ch).
   - intros U pool mo k L. destruct (MS _ _ L) as (-> & ->). exact (IST U k).
   - exact (proj1 (nodes_reg m m' _ _ (ff_W _ _ _ _ F) OFF)).
@@ -322,7 +364,7 @@ Theorem mf_off : forall m m' d, ffw ge bm m -> ffw_facts ge bm m d -> lvl_w ge m
   Ple (Mem.nextblock m) (Mem.nextblock m') ->
   keepR (ff_rl_of bm d) m m' ->
   (forall ch z, z + size_chunk ch <= u (fw_oo d) \/ u (fw_oo d) + SZ_OBJECT <= z -> same m m' ch (fw_bo d) z) ->
-  (used_slot bm m -> used_slot bm m') ->
+  act_ok m m' ->
   same m m' Mint32 bm MARIOOBJ_OFF ->
   same m m' Mint16signed (fw_bo d) (u (fw_oo d) + NUMCOLL_OFF) ->
   (forall i, 0 <= i < 4 -> same m m' Mint32 (fw_bo d) (u (fw_oo d) + COLL_OFF + 4 * i)) ->
@@ -359,14 +401,14 @@ Theorem mf_dyn : forall m m' pool mo, ffw ge bm m -> lvl_w ge m ->
   same m m' Mint16signed pool (u mo + NUMCOLL_OFF) ->
   (forall i, 0 <= i < 4 -> same m m' Mint32 pool (u mo + COLL_OFF + 4 * i)) ->
   same m m' Mfloat32 pool (u mo + 504) ->
-  (used_slot bm m -> used_slot bm m') ->
+  act_ok m m' ->
   (used_slot bm m -> forall k d ch, 0 <= k < 240 -> apart_mo mo k -> In (d, ch) mf_cells -> same m m' ch pool (k * 608 + d)) ->
   (used_slot bm m -> forall k, 0 <= k < 240 -> apart_mo mo k -> same m m' Mint32 pool (k * 608 + MF_IST) \/ touched m pool mo k) ->
   MF m m'.
 Proof.
   intros m m' pool mo (_ & (d & F) & _) LV NB LO DY GL CUT MO NC CC RAD US PC IST.
   pose proof (ff_W _ _ _ _ F) as (_ & _ & _ & W4 & _ & W6 & _).
-  split; try assumption.
+  split; try assumption; try exact (proj1 US); try exact (proj2 US).
   - intros bc b o S L. destruct (cam_dyn m bc b o LV S L) as (V & G). exact (DY _ _ _ V G).
   - intros pool' mo' L. rewrite LO in L. injection L as <- <-. exact NC.
   - intros pool' mo' i L I. rewrite LO in L. injection L as <- <-. exact (CC i I).
@@ -403,7 +445,8 @@ Proof.
   - intros pool' mo' L. rewrite (P _ _ L). apply KO.
   - intros pool' mo' i L _. rewrite (P _ _ L). apply KO.
   - intros pool' mo' L. rewrite (P _ _ L). apply KO.
-  - apply us_keep. intros o _. apply KM.
+  - exact (proj1 (us_keep m m' (fun o _ => KM Mint32 o))).
+  - exact (proj2 (us_keep m m' (fun o _ => KM Mint32 o))).
   - intros _ pool' mo' k d ch L _ _ _. rewrite (P _ _ L). apply KO.
   - intros _ pool' mo' k L _ _. left. rewrite (P _ _ L). apply KO.
   - exact (proj1 (nodes_reg m m' gp vs W R)).
@@ -427,7 +470,7 @@ Theorem mf_hole : forall m m' pool mo (W : list ident), ffw ge bm m -> lvl_w ge 
         same m m' Mint8unsigned b 0 \/ Mem.load Mint8unsigned m' b 0 = Some (Vint READ_MESSAGE)) ->
   (forall ch b z, Plt b (Mem.nextblock m) -> (forall id, In id W -> Genv.find_symbol ge id <> Some b) -> b <> bm ->
      b <> pool \/ ocell (z - u mo) (size_chunk ch) -> same m m' ch b z) ->
-  same m m' Mint32 bm MARIOOBJ_OFF -> (used_slot bm m -> used_slot bm m') ->
+  same m m' Mint32 bm MARIOOBJ_OFF -> act_ok m m' ->
   MF m m'.
 Proof.
   intros m m' pool mo W Hf HL NB LO NW HC LD MO US.

@@ -723,7 +723,9 @@ Section MB.
     pose proof (flg_used _ (D1 NI)) as Nu.
     destruct (brk_body_val km m k i _ _ _ _ _ _ _ _ _ _ _ Hkm Hgn HA Hk HI1 V0 Lm1 Lo1 Li1 N64 HB)
       as (a' & v' & Pa & Pv & (W1 & W2 & W3 & W4 & W5)).
-    refine (fin_other lp bm pb Hbm Hpb km m m' c a' (c_state c) (c_timer c) v' HA FW HIn HF Hc HI HK W1 W2 W3 W4 W5 _ _).
+    refine (fin_other lp bm pb Hbm Hpb km m m' c a' (c_state c) (c_timer c) v' HA FW HIn HF Hc HI HK W1 W2 W3 W4 W5 _ _ _).
+    3: { destruct Pa as [-> | (_ & ->)]; intros I; [left; reflexivity |].
+         exfalso. vm_compute in I. destruct I as [I | [I | []]]; discriminate I. }
     { destruct Pa as [-> | (_ & ->)]; [exact Nu |].
       apply flg_used. vm_compute. reflexivity. }
     set (c1 := mkCells a' (c_state c) (c_timer c) (c_posy c) (c_vely c) (c_floorh c) (c_gfxy c)).

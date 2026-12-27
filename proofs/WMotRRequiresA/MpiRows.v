@@ -114,13 +114,20 @@ Section MR.
     match v with Vptr b _ => b = bm \/ b = pb | _ => True end.
   Proof. intros ty k v [<- | [<- | [<- | []]]]; auto. Qed.
 
+  (* his action is kept: no dialog starts (MarioFoot.mf_dlg) *)
+  Lemma dlg_c : forall m m' c, read_cells bm m c -> read_cells bm m' c -> MarioFoot.dlg_ok bm m m'.
+  Proof.
+    intros m m' c (L & _) (L' & _). change OFS_ACTION with 12 in L, L'.
+    apply (MarioFoot.dlg_act bm m m' _ L'). intros _. left. exact L.
+  Qed.
+
   (* a step that keeps the value cells *)
   Lemma same_out : forall km m m' c, AT km m -> fworld lp bm m -> mpi_in bm m -> FR m -> read_cells bm m c ->
     IF.Inv lp bm pb km m AUD 1 m' -> CLK m m' -> OUT m m' c.
   Proof.
     intros km m m' c (Hkm & Hmo & _) FW (CS & SK) HF Hc HI HK.
     destruct (MK.ms_all1 lp bm pb Hbm Hpb km 1 m m' Hkm Hmo CS FW HI HK eq_refl) as (A & B & C & D & E).
-    split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 1 m m' Hkm Hmo FW HI (proj2 B)) |].
+    split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 1 m m' Hkm Hmo FW HI (proj2 B) (dlg_c m m' c Hc (C c Hc))) |].
     split; [exact A |]. split; [exact (conj B (D SK)) |]. split; [exact (E SK HF) |].
     exists c. split; [exact (C c Hc) | apply rt_refl].
   Qed.
@@ -216,7 +223,8 @@ Section MR.
     destruct Wp as (Wp & Uw & Pw & Aw & Cw).
     split.
     { apply (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI).
-      intros a La _. exists pb, (Ptrofs.repr (km * 608)), k. split; [exact Hkr | split; [exact Lmo | exact LU]]. }
+      { intros a La _. exists pb, (Ptrofs.repr (km * 608)), k. split; [exact Hkr | split; [exact Lmo | exact LU]]. }
+      apply (MarioFoot.dlg_none bm m m' _ LA). destruct Hw as [-> | ->]; vm_compute; reflexivity. }
     split.
     { apply (MK.mk_fworld lp bm pb Hbm Hpb km 0 m m' Hkm Hmo CS FW HI HK).
       - intros a La. rewrite LA in La. injection La as <-. rewrite Uw. split; [| intros E; contradiction].
@@ -284,7 +292,8 @@ Section MR.
     assert (UW : Int.unsigned (Int.repr 4977) = 4977) by reflexivity.
     split.
     { apply (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI).
-      intros a La _. exists pb, (Ptrofs.repr (km * 608)), k. split; [exact Hkr | split; [exact Lmo | exact LU]]. }
+      { intros a La _. exists pb, (Ptrofs.repr (km * 608)), k. split; [exact Hkr | split; [exact Lmo | exact LU]]. }
+      apply (MarioFoot.dlg_none bm m m' _ LA). vm_compute. reflexivity. }
     split.
     { apply (MK.mk_fworld lp bm pb Hbm Hpb km 0 m m' Hkm Hmo CS FW HI HK).
       - intros a La. rewrite LA in La. injection La as <-. rewrite UW. split.

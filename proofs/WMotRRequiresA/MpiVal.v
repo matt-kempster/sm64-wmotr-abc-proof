@@ -282,9 +282,10 @@ Section VK.
     Mem.load Mint16unsigned m' bm 26 = Some (Vint t') ->
     Mem.load Mfloat32 m' bm 64 = Some (Vsingle (c_posy c)) -> Mem.load Mfloat32 m' bm 76 = Some (Vsingle v') ->
     ~ In (Int.unsigned a') used_acts ->
-    MCh c (mkCells a' s' t' (c_posy c) v' (c_floorh c) (c_gfxy c)) -> OUT lp bm m m' c.
+    MCh c (mkCells a' s' t' (c_posy c) v' (c_floorh c) (c_gfxy c)) ->
+    (In (Int.unsigned a') FfKeepCheck.dlg_acts -> a' = c_action c \/ MarioFoot.talked bm m) -> OUT lp bm m m' c.
   Proof.
-    clear PX. intros km m m' c a' s' t' v' (Hkm & Hmo & Hcl) FW HIn HF Hc HI HK La Ls Lt Ly Lv Nu HM.
+    clear PX. intros km m m' c a' s' t' v' (Hkm & Hmo & Hcl) FW HIn HF Hc HI HK La Ls Lt Ly Lv Nu HM HD.
     pose proof HIn as (CS & SK).
     pose proof Hc as (C1 & C2 & C3 & C4 & C5 & C6 & bo & oo & C7 & C8).
     pose proof (MK.mk_mo lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI) as Lmo.
@@ -292,7 +293,8 @@ Section VK.
       by (rewrite C4; exact Ly).
     split.
     { apply (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI).
-      intros a L Ia. rewrite La in L. injection L as <-. exfalso. exact (Nu Ia). }
+      { intros a L Ia. rewrite La in L. injection L as <-. exfalso. exact (Nu Ia). }
+      apply (MarioFoot.dlg_act bm m m' a' La). intros I. destruct (HD I) as [-> | T]; [left; exact C1 | right; exact T]. }
     split.
     { apply (MK.mk_fworld lp bm pb Hbm Hpb km 0 m m' Hkm Hmo CS FW HI HK).
       - exact (used_ok_other bm m' a' La Nu).
@@ -339,7 +341,7 @@ Section VK.
     { apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ K (Vb _ _ Hpb)). intros i Hi. right. split; [reflexivity |].
       apply HP. rewrite (us km Hkm) in Hi. unfold POLEPOS_OFF, RAW_OFF in Hi. cbn in Hi. lia. }
     destruct (MK.ms_all lp bm pb Hbm Hpb km 0 m m' Hkm Hmo CS FW HI HK S1 S2) as (A & B & C & D & E).
-    split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI (proj2 B)) |].
+    split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI (proj2 B) (dlg_c bm m m' c Hc (C c Hc))) |].
     split; [exact A |]. split; [exact (conj B (D SK)) |]. split; [exact (E SK HF) |].
     exists c. split; [exact (C c Hc) | apply rt_refl].
   Qed.

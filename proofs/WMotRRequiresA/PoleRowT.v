@@ -674,10 +674,13 @@ Proof.
   (* what MarioFoot.MF names *)
   split; [apply (MarioFoot.mf_off G bm Hbm m m' _ (conj Hgn (conj (ex_intro _ _ FWF) FD)) FWF LV NBm OFF OBJ);
     [ destruct RC2 as (A2 & _); change (e_blk E RM) with bm in A2;
+      assert (DL : MarioFoot.dlg_ok bm m m')
+        by (apply (MarioFoot.dlg_act bm m m' (c_action c2) A2); intros I1; exfalso;
+            unfold POLE_OUT, POLE_ACTS3 in Hout; unfold FfKeepCheck.dlg_acts in I1; cbn [app In] in Hout, I1; clear - Hout I1; lia);
       destruct (in_dec Z.eq_dec (Int.unsigned (c_action c2)) POLE_ACTS3) as [H3 | H3];
       [ destruct (Hk H3) as (U1 & _); unfold E in U1; eplT_in U1;
-        exact (MarioFoot.us_used bm m m' _ Hact (or_intror acnT_pole) U1 (CM 136 Mint32 ltac:(mem_tac)))
-      | apply (MarioFoot.us_act bm m m' (c_action c2) A2);
+        exact (MarioFoot.us_used bm m m' _ Hact (or_intror acnT_pole) U1 (CM 136 Mint32 ltac:(mem_tac)) DL)
+      | refine (MarioFoot.us_act bm m m' (c_action c2) A2 _ DL);
         intros Hu; apply H3; unfold POLE_OUT in Hout; apply in_app_or in Hout as [Ho | Ho]; [exact Ho |];
         exfalso; unfold used_acts, pole_acts, ACT_IN_CANNON_Z in Hu; cbn in Ho; clear - Ho Hu; cbn in Ho, Hu; lia ]
       | exact (CM 136 Mint32 ltac:(mem_tac))
