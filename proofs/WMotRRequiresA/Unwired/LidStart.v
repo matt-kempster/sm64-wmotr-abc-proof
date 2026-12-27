@@ -212,13 +212,13 @@ Qed.
 Definition cam_at (ge : genv) (m : mem) : Prop := exists P no so o,
   ObjWorld.gcell ge surface_load._sSurfaceNodePool Mint32 (Vptr P no) m /\ ObjWorld.gcell ge surface_load._sSurfacePool Mint32 (Vptr P so) m
   /\ LH.gl ge m Mint32 camera._gCamera 0 = Some (Vptr P o)
-  /\ ~ LsContract.gblk ge LidView.NBL P /\ ~ LidView.PBW P no so P (Ptrofs.unsigned o + LH.C_CUT).
+  /\ (forall id, Genv.find_symbol ge id <> Some P) /\ ~ LidView.PBW P no so P (Ptrofs.unsigned o + LH.C_CUT).
 Definition cam_b (ge : genv) (m : mem) : bool :=
   match LH.gl ge m Mint32 surface_load._sSurfaceNodePool 0, LH.gl ge m Mint32 surface_load._sSurfacePool 0, LH.gl ge m Mint32 camera._gCamera 0 with
   | Some (Vptr P no), Some (Vptr P1 so), Some (Vptr P2 o) =>
       let z := Ptrofs.unsigned o + LH.C_CUT in
       Pos.eqb P1 P && Pos.eqb P2 P
-      && forallb (fun id => match Genv.find_symbol ge id with Some b => negb (Pos.eqb b P) | None => true end) LidView.NBL
+      && Pos.leb (Genv.genv_next ge) P
       && negb ((Ptrofs.unsigned no - ObjWorld.SI_SPAN <=? z) && (z <? Ptrofs.unsigned no + 56000))
       && negb ((Ptrofs.unsigned so <=? z) && (z <? Ptrofs.unsigned so + 110400))
   | _, _, _ => false end.
@@ -236,7 +236,7 @@ Proof.
   cbv zeta in H. apply andb_prop in H as [H R2]. apply andb_prop in H as [H R1]. apply andb_prop in H as [H N]. apply andb_prop in H as [E1 E2].
   apply Pos.eqb_eq in E1, E2. subst P1 P2. exists P, no, so, o.
   split; [ exact (gl_gcell _ _ _ _ L1) | split; [ exact (gl_gcell _ _ _ _ L2) | split; [ exact L3 | split ] ] ].
-  - intros (id & I & S). pose proof (proj1 (forallb_forall _ _) N id I) as Q. cbv beta in Q. rewrite S, Pos.eqb_refl in Q. discriminate Q.
+  - intros id S. apply Pos.leb_le in N. exact (Plt_strict _ (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) N)).
   - apply negb_true_iff in R1, R2. apply andb_false_iff in R1, R2. rewrite Z.leb_gt, Z.ltb_ge in R1, R2. intros (_ & [R | R]); lia.
 Qed.
 Lemma cam_at_ok : forall lp m, cam_at (lp_ge lp) m -> exists P no so o,

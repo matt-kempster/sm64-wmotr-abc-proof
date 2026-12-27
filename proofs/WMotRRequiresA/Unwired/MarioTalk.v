@@ -170,7 +170,7 @@ Proof.
     exists gp'. split; [| exact (conj HC' HS')]. intros b Hb'. destruct (gp b) as [[b1 d]|] eqn:E0; [| congruence].
     rewrite (J _ _ _ E0). discriminate. }
   destruct (kb_rowR lp H12 bm Hbm acn (kvM acn G) (incl_refl _) pcx PX Hpcx False Run Post HR HCL m m' vres c0 Vm FW RC Hb Ha Hf HP
-              (ex_intro _ t EV)) as ((FW' & _) & (_ & _ & _ & _ & P) & _).
+              (ex_intro _ t EV)) as ((_ & FW' & _) & (_ & _ & _ & _ & P) & _).
   exact (conj FW' P).
 Qed.
 End RUN.
