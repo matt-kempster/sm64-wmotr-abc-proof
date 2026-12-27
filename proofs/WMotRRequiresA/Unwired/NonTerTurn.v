@@ -373,7 +373,7 @@ Proof.
   - exact (NW.k_env lp m g F K1 D (proj1 (proj2 (proj2 Cg)))).
   - exact (NW.k_lists lp bm SafeB pool la Hp Hl m g S K1 K2 E).
   - destruct Hi as [-> | ->]; [ | exact I ]. refine (CollBud.bud_same G bm m g pool la Hp Hl O _ _ K2 Cb).
-    + exact (NW.k_rg lp bm SafeB pool la Hl m g S).
+    + eapply NW.k_rg; eassumption.
     + destruct P as (x0 & z0 & m1 & S1 & S2). rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; right; vm_compute; discriminate).
       apply (Mem.load_store_other _ _ _ _ _ _ S1). right; right; vm_compute; discriminate.
 Qed.
