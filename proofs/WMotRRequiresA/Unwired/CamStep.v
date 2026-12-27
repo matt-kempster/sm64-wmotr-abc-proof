@@ -215,7 +215,7 @@ Proof. vm_compute. reflexivity. Qed.
 Record camr (m0 m : mem) (v w : view) : Prop := {
   r_unl : rd_unl G m = rd_unl G m0;
   r_ms : forall ch z, z = M_ACT \/ z = M_ST -> gl G m ch MS z = gl G m0 ch MS z;
-  r_xz : forall z, z = M_PX \/ z = M_PZ -> gl G m Mfloat32 MS z = gl G m0 Mfloat32 MS z;
+  r_xz : forall z, z = M_PX \/ z = M_PZ \/ z = SavePin.M_PY -> gl G m Mfloat32 MS z = gl G m0 Mfloat32 MS z;
   r_t : zu (gl G m Mint32 TS 0) = Some (v_time w);
   r_cut : rd_cut G m = Some (v_cut w);
   r_ctm : zs (gl G m Mint16signed CA._gCutsceneTimer 0) = Some (v_ctm w);
@@ -280,7 +280,10 @@ Proof.
   assert (S' : HF.S1 lp pool la m0 -> HF.S1 lp pool la m) by exact (hs_S1 lp pool la Hl m0 m v w S Sf V W Li).
   split; [ | split; [ split | split ] ].
   - apply (hs_core lp pool la Hp Hl m0 m v w S Sf Hc V W (cam_holdv v w C Hv Al Rd) Li).
-    2: { intros (P1 & P2 & _). split; [ exact (sv_sav0 lp pool m0 m S P1) | split; [ exact (r_ini _ _ _ _ R P2) | ] ].
+    2: { intros (P1 & P2 & _ & P4). split; [ exact (sv_sav0 lp pool m0 m S P1) | split; [ exact (r_ini _ _ _ _ R P2) | split ] ].
+         2: { apply (SavePin.same_y_gl G m0 m); [ | exact (sv_hob lp pool Hp m0 m S) | | exact P4 ].
+              - intros x L. unfold SavePin.hgt in *. change level_update._gMarioStates with MS in *. rewrite (r_xz _ _ _ _ R) by auto. exact L.
+              - intros w0 W0 A. rewrite W in W0. injection W0 as <-. exists v. split; [ exact V | ]. rewrite (c_mk _ _ C) in A. exact A. }
          (* no lid of the entry frame is left at Se: his height is not asked *)
          intros w0 W0 A. rewrite W in W0. injection W0 as <-. rewrite (c_mk _ _ C) in A. change (SavePin.low_at v = true) in A. rewrite (low_none v Hv Al Rd) in A. discriminate A. }
     intros Uw Hw. rewrite U in Uw. split; [ exact Uw | ].
@@ -406,9 +409,11 @@ Proof.
     destruct (Fb bf Sf0 f L) as (f' & L' & E). exists f'. unfold gl. rewrite Sf0, CM.load_eq, E, Cu. exact (conj L' D). }
   split; [ | split; [ split | split ] ].
   - apply (hs_core lp pool la Hp Hl m0 m v v S Sf Hc V W Hv eq_refl (fun U0 H0 => conj U0 H0)).
-    intros (P1 & P2 & P3). split; [ exact (sv_sav0 lp pool m0 m S P1) | split; [ exact (Ci P2) | ] ].
-    apply (SavePin.low_gl G m0 m); [ | exact (SavePin.low_vw G m0 m v v V W (fun X => X)) | exact P3 ].
-    intros x0 L0. unfold SavePin.hgt in *. change level_update._gMarioStates with MS in *. rewrite Kb by (vm_compute; discriminate). exact L0.
+    intros (P1 & P2 & P3 & P4). split; [ exact (sv_sav0 lp pool m0 m S P1) | split; [ exact (Ci P2) | ] ].
+    assert (Vv : forall w0, rd_view G m = Some w0 -> w0 = v) by (intros w0 W0; rewrite W in W0; injection W0 as <-; reflexivity).
+    split; [ apply (SavePin.low_gl G m0 m); [ | intros w0 W0 A0; rewrite (Vv w0 W0) in A0; exists v; auto | exact P3 ]
+      | apply (SavePin.same_y_gl G m0 m); [ | exact (sv_hob lp pool Hp m0 m S) | intros w0 W0 A0; rewrite (Vv w0 W0) in A0; exists v; auto | exact P4 ] ].
+    all: intros x0 L0. unfold SavePin.hgt in *. change level_update._gMarioStates with MS in *. rewrite Kb by (vm_compute; discriminate). exact L0.
   - exists v. split; [ exact W | ]. unfold platv in *. rewrite Gp. exact B.
   - exact (hs_PL lp pool la Hl m0 m S Gp P).
   - destruct Ts as (v1 & V1 & T1). rewrite V in V1. injection V1 as <-. exists v. exact (conj W T1).

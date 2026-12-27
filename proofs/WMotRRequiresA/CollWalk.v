@@ -449,13 +449,20 @@ Proof.
     exists x1, z1, r1, x2, z2, r2, d; (split; [ apply X; [ tauto | exact A ] | split; [ apply X; [ tauto | exact B ] | exact D ] ]).
 Qed.
 
-(* every object on Mario's collided list is on a ring (not freed) and passed both tests *)
+(* the seven lists detect_object_collisions walks (its clears' order); a slot on one of them *)
+Definition coll_ring (i : nat) : Prop := i = 10%nat \/ i = 0%nat \/ i = 5%nat \/ i = 4%nat \/ i = 6%nat \/ i = 9%nat \/ i = 2%nat.
+Definition on_coll (rs : list (list Z)) (j : Z) : Prop := exists i, coll_ring i /\ In j (nth i rs []).
+Lemma coll_ring_n : forall i, coll_ring i -> (i < OW.NLIST)%nat.
+Proof. intros i H. unfold coll_ring, OW.NLIST in *. lia. Qed.
+Lemma on_coll_c : forall rs j, on_coll rs j -> In j (concat rs).
+Proof. intros rs j (i & _ & I). exact (in_nth_concat rs i j I). Qed.
+(* every object on Mario's collided list is on one of those rings (not freed) and passed both tests *)
 Definition coll_touch (ge : genv) (bm : block) (m : mem) : Prop :=
   forall pool la rs mo n i, Genv.find_symbol ge OLP._gObjectPool = Some pool ->
     Genv.find_symbol ge OLP._gObjectListArray = Some la -> OW.rings m pool la = Some rs ->
     Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) ->
     Mem.load Mint16signed m pool (Ptrofs.unsigned mo + NUMCOLL_OFF) = Some (Vint n) -> 0 <= i < Int.signed n ->
-    exists j, 0 <= j < OW.NSLOT /\ In j (concat rs)
+    exists j, 0 <= j < OW.NSLOT /\ on_coll rs j
       /\ Mem.load Mint32 m pool (Ptrofs.unsigned mo + COLL_OFF + 4 * i) = Some (OW.slot_v pool j)
       /\ obj_touch ge m pool (Ptrofs.unsigned mo) (j * OW.OSZ).
 Definition coll_live (ge : genv) (bm : block) (m : mem) : Prop :=
@@ -468,7 +475,7 @@ Definition coll_live (ge : genv) (bm : block) (m : mem) : Prop :=
 
 Lemma touch_live : forall ge bm m, coll_touch ge bm m -> coll_live ge bm m.
 Proof.
-  intros ge bm m T pool la rs mo n i S1 S2 R M N I. destruct (T pool la rs mo n i S1 S2 R M N I) as (j & A & B & C & _). eauto.
+  intros ge bm m T pool la rs mo n i S1 S2 R M N I. destruct (T pool la rs mo n i S1 S2 R M N I) as (j & A & B & C & _). exists j. exact (conj A (conj (on_coll_c rs j B) C)).
 Qed.
 (* ---------------------------------------------------------------------- *)
 (* THE FOOTPRINT (2026-12-26): the walk writes only the collision cells of *)
@@ -786,7 +793,7 @@ Section CW.
   Definition mct (m : mem) (km : Z) : Prop :=
     forall n, Mem.load Mint16signed m pool (km * OW.OSZ + 118) = Some (Vint n) ->
     forall i, 0 <= i < Int.signed n -> i < 4 ->
-    exists j, (0 <= j < OW.NSLOT /\ In j (concat rs))
+    exists j, (0 <= j < OW.NSLOT /\ on_coll rs j)
       /\ Mem.load Mint32 m pool (km * OW.OSZ + (120 + 4 * i)) = Some (OW.slot_v pool j)
       /\ obj_touch G m pool (km * OW.OSZ) (j * OW.OSZ).
 
@@ -1038,7 +1045,7 @@ Section CW.
 
   (* n++ after collidedObjs[n] = j, j in contact *)
   Lemma mct_inc : forall m m2 km x na j, Mem.store Mint16signed m pool (km * OW.OSZ + 118) (Vint x) = Some m2 ->
-    0 <= km < OW.NSLOT -> 0 <= j < OW.NSLOT /\ In j (concat rs) ->
+    0 <= km < OW.NSLOT -> 0 <= j < OW.NSLOT /\ on_coll rs j ->
     Mem.load Mint16signed m pool (km * OW.OSZ + 118) = Some (Vint na) ->
     Int.signed (Int.sign_ext 16 x) = Int.signed na + 1 -> 0 <= Int.signed na < 4 ->
     Mem.load Mint32 m pool (km * OW.OSZ + (120 + 4 * Int.signed na)) = Some (OW.slot_v pool j) ->
@@ -1089,7 +1096,7 @@ Section CW.
   Qed.
 
   Lemma mk_inc : forall m m2 k x na j, Mem.store Mint16signed m pool (k * OW.OSZ + 118) (Vint x) = Some m2 ->
-    0 <= k < OW.NSLOT -> 0 <= j < OW.NSLOT /\ In j (concat rs) -> Mem.load Mint16signed m pool (k * OW.OSZ + 118) = Some (Vint na) ->
+    0 <= k < OW.NSLOT -> 0 <= j < OW.NSLOT /\ on_coll rs j -> Mem.load Mint16signed m pool (k * OW.OSZ + 118) = Some (Vint na) ->
     Int.signed (Int.sign_ext 16 x) = Int.signed na + 1 -> 0 <= Int.signed na < 4 ->
     Mem.load Mint32 m pool (k * OW.OSZ + (120 + 4 * Int.signed na)) = Some (OW.slot_v pool j) ->
     obj_touch G m pool (k * OW.OSZ) (j * OW.OSZ) -> MK m m2.
@@ -1427,11 +1434,11 @@ Section CW.
   Ltac ccs := first [ exact cc_n | exact cc_t | exact cc_5 | exact cc_66 | (apply cc_c; lia)
                     | (left; congruence) | (right; lia) ].
 
-  Lemma hit_ok : forall m ka kb t m' vr, R m -> In ka (concat rs) -> In kb (concat rs) -> ka <> kb ->
+  Lemma hit_ok : forall m ka kb t m' vr, R m -> on_coll rs ka -> on_coll rs kb -> ka <> kb ->
     eval_funcall function_entry2 G m (Internal OC.f_detect_object_hitbox_overlap)
       [OW.slot_v pool ka; OW.slot_v pool kb] t m' vr -> R m'.
   Proof.
-    intros m ka kb t m' vr HR Ha Hb Nab Hev.
+    intros m ka kb t m' vr HR Ca Cb Nab Hev. pose proof (on_coll_c rs ka Ca) as Ha. pose proof (on_coll_c rs kb Cb) as Hb.
     pose proof (R_range m ka HR Ha) as Hka. pose proof (R_range m kb HR Hb) as Hkb.
     destruct (fentry _ _ _ _ _ _ _ Hev eq_refl) as (le & le' & out & Hbd & H).
     cbn in Hbd. injection Hbd as <-.
@@ -1587,7 +1594,7 @@ Section CW.
     rewrite cast_i_s in Hc. injection Hc as <-.
     pose proof (cstore m4 m5 ka 118 Mint16signed _ R4 Hka cc_n
                   (cv_inc m4 ka kb na R4 Ha Hb (not_eq_sym Nab) ltac:(lia) (proj1 Ct4) L4 C4) St5
-                  (mk_inc m4 m5 ka _ na kb St5 Hka (conj Hkb Hb) L4 ltac:(rewrite sext16_idem; apply sx_add1; lia) ltac:(lia) C4 Ct4))
+                  (mk_inc m4 m5 ka _ na kb St5 Hka (conj Hkb Cb) L4 ltac:(rewrite sext16_idem; apply sx_add1; lia) ltac:(lia) C4 Ct4))
       as R5.
     pose proof (oc_store _ _ _ _ _ _ ka kb St5 cc_n ltac:(lia) ltac:(lia) ltac:(lia) Ct4) as Ct5.
     (* b->numCollidedObjs++ *)
@@ -1607,7 +1614,7 @@ Section CW.
     rewrite cast_i_s in Hc. injection Hc as <-.
     pose proof (cstore m5 m6 kb 118 Mint16signed _ R5 Hkb cc_n
                   (cv_inc m5 kb ka nb R5 Hb Ha Nab ltac:(lia) (proj1 (obj_touch_sym _ _ _ _ _ Ct5)) L5 C5) St6
-                  (mk_inc m5 m6 kb _ nb ka St6 Hkb (conj Hka Ha) L5 ltac:(rewrite sext16_idem; apply sx_add1; lia) ltac:(lia) C5
+                  (mk_inc m5 m6 kb _ nb ka St6 Hkb (conj Hka Ca) L5 ltac:(rewrite sext16_idem; apply sx_add1; lia) ltac:(lia) C5
                      (obj_touch_sym _ _ _ _ _ Ct5)))
       as R6.
     apply ret_inv in B as (-> & _). exact R6.
@@ -1727,13 +1734,13 @@ Section CW.
     /\ exists pre post, nth j rs [] = pre ++ post /\ ~ In ka post
        /\ le ! OC._b = Some (ObjLoop.first_v pool la (Z.of_nat j * OW.NODESZ) post).
 
-  Lemma ccl_ok : forall m ka j pre post t m' vr, R m -> In ka (concat rs) -> (j < OW.NLIST)%nat ->
+  Lemma ccl_ok : forall m ka j pre post t m' vr, R m -> on_coll rs ka -> coll_ring j ->
     nth j rs [] = pre ++ post -> ~ In ka post ->
     eval_funcall function_entry2 G m (Internal OC.f_check_collision_in_list)
       [OW.slot_v pool ka; ObjLoop.first_v pool la (Z.of_nat j * OW.NODESZ) post; ObjLoop.head_v la j] t m' vr ->
     R m'.
   Proof.
-    intros m ka j pre post t m' vr HR Ha Hj Epp Nin Hev.
+    intros m ka j pre post t m' vr HR Ca Cj Epp Nin Hev. pose proof (on_coll_c rs ka Ca) as Ha. pose proof (coll_ring_n j Cj) as Hj.
     destruct (fentry _ _ _ _ _ _ _ Hev eq_refl) as (le & le' & out & Hbd & H).
     cbn in Hbd. injection Hbd as <-.
     unfold OC.f_check_collision_in_list in H; cbn [fn_body] in H.
@@ -1758,7 +1765,7 @@ Section CW.
     destruct cb; cbv iota in H1; [ | apply break_inv in H1 as (_ & _ & E); discriminate E ].
     apply skip_inv in H1 as (-> & -> & _).
     assert (Hin : In kb (nth j rs [])) by (rewrite Epp1; apply in_or_app; right; left; reflexivity).
-    pose proof (in_nth_concat _ _ _ Hin) as Hb. pose proof (R_range m kb HR Hb) as Hkb.
+    pose proof (in_nth_concat _ _ _ Hin) as Hb. pose proof (R_range m kb HR Hb) as Hkb. assert (Cb : on_coll rs kb) by (exists j; exact (conj Cj Hin)).
     assert (Nab : ka <> kb) by (intros ->; apply Nin1; left; reflexivity).
     cbn [ObjLoop.first_v] in Hlb.
     (* t'5 = b's timer; if (t'5 == 0) { if (hitbox(a, b) && b->hurtboxRadius != 0) hurtbox(a, b) } *)
@@ -1775,7 +1782,7 @@ Section CW.
       fl X. apply seq_inv in X. destruct X as [(? & le4 & m4 & ? & C & X) | (C & Hn)].
       2: { exfalso. exact (Hn (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ C eq_refl)). }
       destruct (call_ab _ _ _ _ _ _ _ _ _ _ ka kb C dm_hit ltac:(lk) ltac:(lk)) as (t' & vr' & Hc & _ & ->).
-      pose proof (hit_ok m ka kb t' m4 vr' HR Ha Hb Nab Hc) as R4. clear C Hc.
+      pose proof (hit_ok m ka kb t' m4 vr' HR Ca Cb Nab Hc) as R4. clear C Hc.
       apply seq_inv in X. destruct X as [(? & le5 & m5 & ? & D & X) | (D & Hn)].
       2: { exfalso. exact (Hn (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ D ltac:(vm_compute; reflexivity))). }
       pose proof (pure_mem _ _ _ _ _ _ _ _ _ D ltac:(vm_compute; reflexivity)) as ->.
@@ -1806,7 +1813,7 @@ Section CW.
   Lemma call_ccl : forall le m a2 a3 t le' m' out ka j pre post, exec_stmt function_entry2 G empty_env le m
       (Scall None (Evar OC._check_collision_in_list (Tfunction (tobj :: tobj :: tobj :: nil) tvoid cc_default))
          [Etempvar OC._sp18 tobj; a2; a3]) t le' m' out ->
-    R m -> In ka (concat rs) -> (j < OW.NLIST)%nat -> nth j rs [] = pre ++ post -> ~ In ka post ->
+    R m -> on_coll rs ka -> coll_ring j -> nth j rs [] = pre ++ post -> ~ In ka post ->
     le ! OC._sp18 = Some (OW.slot_v pool ka) -> typeof a2 = tobj -> typeof a3 = tobj ->
     (forall v, eval_expr G empty_env le m a2 v -> v = ObjLoop.first_v pool la (Z.of_nat j * OW.NODESZ) post) ->
     (forall v, eval_expr G empty_env le m a3 v -> v = ObjLoop.head_v la j) ->
@@ -1849,17 +1856,17 @@ Section CW.
             (Scall None (Evar OC._check_collision_in_list (Tfunction (tobj :: tobj :: tobj :: nil) tvoid cc_default))
                [Etempvar OC._sp18 tobj; Ecast (Etempvar ty tnd) tobj;
                 Ecast (Ebinop Oadd (Etempvar tz tnd) (Econst_int (Int.repr (Z.of_nat j)) tint) tnd) tobj])))) t le' m' out ->
-    R m -> le ! OC._sp18 = Some (OW.slot_v pool ka) -> In ka (nth i rs []) -> (j < OW.NLIST)%nat -> i <> j ->
+    R m -> le ! OC._sp18 = Some (OW.slot_v pool ka) -> In ka (nth i rs []) -> coll_ring j /\ coll_ring i -> i <> j ->
     tx <> OC._sp18 -> ty <> OC._sp18 -> tz <> OC._sp18 -> ty <> tz ->
     R m' /\ out = Out_normal /\ exists v1 v2 v3, le' = PTree.set tz v3 (PTree.set ty v2 (PTree.set tx v1 le)).
   Proof.
-    intros le m t le' m' out tx ty tz j ka i H HR Hs Hin Hj Nij N1 N2 N3 N4.
+    intros le m t le' m' out tx ty tz j ka i H HR Hs Hin (Cj & Ci) Nij N1 N2 N3 N4. pose proof (coll_ring_n j Cj) as Hj.
     sx H E1. sx H E2. sx H E3.
     pose proof (ev_gol _ _ _ HR E1) as ->. pose proof (ev_gol _ _ _ HR E3) as ->.
     destruct (ev_headnx _ _ _ _ _ E2) as (b & o & Hb & Hl). rewrite PTree.gss in Hb. injection Hb as <- <-.
     cbn [Mem.loadv] in Hl. rewrite hd_ofs, hd_nx, (R_head m j HR Hj) in Hl by exact Hj. injection Hl as <-.
-    pose proof (in_nth_concat _ _ _ Hin) as Ha.
-    destruct (call_ccl _ _ _ _ _ _ _ _ ka j [] (nth j rs []) H HR Ha Hj eq_refl
+    assert (Ha : on_coll rs ka) by (exists i; exact (conj Ci Hin)).
+    destruct (call_ccl _ _ _ _ _ _ _ _ ka j [] (nth j rs []) H HR Ha Cj eq_refl
                 (fun Hin' => nodup_disj rs i j ka (R_nodup m HR) Nij Hin Hin')
                 ltac:(rewrite PTree.gso by exact (not_eq_sym N3); rewrite PTree.gso by exact (not_eq_sym N2);
                       rewrite PTree.gso by exact (not_eq_sym N1); exact Hs)
@@ -1878,19 +1885,19 @@ Section CW.
                                     OC._header (Tstruct OC._ObjectNode noattr)) OC._next tnd))
         (Scall None (Evar OC._check_collision_in_list (Tfunction (tobj :: tobj :: tobj :: nil) tvoid cc_default))
            [Etempvar OC._sp18 tobj; Ecast (Etempvar tn tnd) tobj; Etempvar OC._sp1C tobj])) t le' m' out ->
-    R m -> (i < OW.NLIST)%nat -> nth i rs [] = pre ++ ka :: post ->
+    R m -> coll_ring i -> nth i rs [] = pre ++ ka :: post ->
     le ! OC._sp18 = Some (OW.slot_v pool ka) -> le ! OC._sp1C = Some (ObjLoop.head_v la i) ->
     tn <> OC._sp18 -> tn <> OC._sp1C ->
     R m' /\ out = Out_normal /\ exists v, le' = PTree.set tn v le.
   Proof.
-    intros le m t le' m' out tn ka i pre post H HR Hi Epp Hs Hc N1 N2.
+    intros le m t le' m' out tn ka i pre post H HR Ci Epp Hs Hc N1 N2. pose proof (coll_ring_n i Ci) as Hi.
     sx H E1.
     assert (Hin : In ka (nth i rs [])) by (rewrite Epp; apply in_or_app; right; left; reflexivity).
     pose proof (in_nth_concat _ _ _ Hin) as Ha. pose proof (R_range m ka HR Ha) as Hk.
     destruct (ev_hn _ _ _ _ E1) as (b & o & Hb & Hl). rewrite Hs in Hb. injection Hb as <- <-.
     cbn [Mem.loadv] in Hl. rewrite slot_nx, (R_next m i pre ka post HR Hi Epp) in Hl by exact Hk.
     injection Hl as <-.
-    destruct (call_ccl _ _ _ _ _ _ _ _ ka i (pre ++ [ka]) post H HR Ha Hi ltac:(rewrite Epp, <- app_assoc; reflexivity)
+    destruct (call_ccl _ _ _ _ _ _ _ _ ka i (pre ++ [ka]) post H HR (ex_intro _ i (conj Ci Hin)) Ci ltac:(rewrite Epp, <- app_assoc; reflexivity)
                 (nodup_after _ _ _ _ (nodup_nth rs i (R_nodup m HR)) Epp)
                 ltac:(rewrite PTree.gso by exact (not_eq_sym N1); exact Hs)
                 eq_refl eq_refl) as (Hm & -> & ->).

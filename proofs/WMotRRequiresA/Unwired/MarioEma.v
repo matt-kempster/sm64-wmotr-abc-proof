@@ -150,7 +150,7 @@ Proof using All.
     apply orb_true_iff in T as [T | T]; [ rewrite T; reflexivity | ]. apply andb_prop in T as (T & T8). rewrite T. rewrite (Q2 (proj1 (Z.eqb_eq _ _) T)).
     apply orb_true_iff. right. cbn [andb]. apply Z.leb_le in T8. apply Z.leb_le. destruct (Z.eqb_spec (v_st v) 8); lia. }
   assert (DO : dlg_ok ge m' next).
-  { intros _. split; [ exact Q3 | split; [ | exact (Q8 (or_introl T')) ] ]. intros Er. unfold talk in T'. apply andb_prop in T' as (T' & _). apply andb_prop in T' as (T' & _).
+  { intros _. split; [ exact Q3 | split; [ exact Q4 | split; [ | exact (Q8 (or_introl T')) ] ] ]. intros Er. unfold talk in T'. apply andb_prop in T' as (T' & _). apply andb_prop in T' as (T' & _).
     rewrite Er in T'. cbn [orb] in T'. change (A_READ =? A_WAIT) with false in T'. rewrite Z.eqb_refl in T'. cbn [orb andb] in T'. apply Z.leb_le in T'. lia. }
   apply (hk_more ge m m' K A v next M R R' eq_refl eq_refl Q8 DO hgt_after).
   intros _ _ E. exfalso. unfold entry in E. cbn [next mput v_act] in E. rewrite Q1 in E.

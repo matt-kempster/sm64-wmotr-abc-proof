@@ -176,7 +176,7 @@ Section CELLS.
   (* CamStep.camr's r_unl, r_ms, r_xz *)
   Theorem ro_cells : forall m m', Ple nl (Mem.nextblock m) -> FR ge ch_FP ch_pins cb co cf_SZ nl XP2 m m' ->
     rd_unl ge m' = rd_unl ge m /\ (forall ch z, z = M_ACT \/ z = M_ST -> gl ge m' ch MS z = gl ge m ch MS z)
-    /\ (forall z, z = M_PX \/ z = M_PZ -> gl ge m' Mfloat32 MS z = gl ge m Mfloat32 MS z).
+    /\ (forall z, z = M_PX \/ z = M_PZ \/ z = SavePin.M_PY -> gl ge m' Mfloat32 MS z = gl ge m Mfloat32 MS z).
   Proof.
     intros m m' N F. pose proof (ro_gl m m' N F) as K. assert (I : In MS ro_ids) by (left; reflexivity). split; [ | split; intros; apply (K MS I) ].
     unfold rd_unl. rewrite !(K save_file._gCurrSaveFileNum), !(K save_file._gCurrCourseNum) by (unfold ro_ids; cbn [In]; tauto).

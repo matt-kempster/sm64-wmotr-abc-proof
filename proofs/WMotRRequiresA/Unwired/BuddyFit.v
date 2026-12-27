@@ -381,7 +381,9 @@ Proof.
   { rewrite (k_rr lp pool la bco gmo bm bmp Hp Hl Hms m k0 v b0 rs E m' Fr Rn' 4 BUDS ltac:(unfold NLIST; lia)). exact Rb. }
   split; [ | split; [ split; [ | split ] | split; [ | split ] ] ].
   - intros k I. unfold ring_runs in Rb. rewrite (ObjLoop.rings_nth _ _ _ _ Rg 4) in Rb by (unfold NLIST; lia). injection Rb as <-. pose proof I as I1. apply filter_In in I1 as (I1 & _).
-    pose proof (ring_rng pool la m rs 4 k Rg ltac:(unfold NLIST; lia) I1) as Hk. destruct (Bt k I) as (t & Lt & D). unfold HM.bud_type.
+    pose proof (ring_rng pool la m rs 4 k Rg ltac:(unfold NLIST; lia) I1) as Hk. destruct (Bt k I) as ((t & Lt & D) & Dn). unfold HM.bud_type.
+    split; [ | rewrite <- Dn; pose proof (e_nb _ _ _ _ _ _ _ _ _ _ _ _ E) as Nb; apply (fr_load _ m m' Mfloat32 pool _ Fr (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) Nb)); intros i Hi;
+      change HITBOX_DOWN_OFF with 520 in Hi; cbn [size_chunk] in Hi; apply (wb_slot lp pool bm Hp Hms k0 (e_k _ _ _ _ _ _ _ _ _ _ _ _ E) k (i - k * OSZ) i Hk ltac:(lia) ltac:(lia)); right; unfold ownw, ownb; lia ].
     destruct (Z.eq_dec k k0) as [-> | N].
     + destruct Ty as [K | (K3 & K4)].
       * exists t. split; [ rewrite <- Lt; apply (K Mint32); left; change O_INTERACT_TYPE with 304; cbn [size_chunk]; lia | ].
@@ -413,13 +415,13 @@ Proof.
     rewrite Ptrofs.unsigned_repr in * by (change Ptrofs.max_unsigned with 4294967295; unfold NSLOT, OSZ in *; lia).
     split; [ rewrite <- Lr; apply (t_sl Mfloat32 km O_HRAD Hk); [ vm_compute; discriminate | vm_compute; discriminate | exact Nk ] | split; [ exact Br | split; [ | exact Bh ] ] ].
     rewrite <- Lh. apply (t_sl Mfloat32 km HM.O_HHGT Hk); [ vm_compute; discriminate | vm_compute; discriminate | exact Nk ].
-  - intros D. cbn [vw v_act v_st v_sx v_sz] in D |- *.
+  - intros D. cbn [vw v_act v_st v_sx v_sz v_ox v_oz] in D |- *.
     assert (X : HM.is_dlg (v_act v) /\ (act = A_READ -> (v_act v = A_READ -> v_st v <= 23) -> st <= 23)).
     { destruct F as (_ & _ & [(-> & ->) | (-> & T & L)] & _); [ split; [ exact D | tauto ] | split; [ | intros _ _; exact L ] ].
       unfold talk in T. apply andb_prop in T as (T & _). apply andb_prop in T as (T & _).
       apply orb_prop in T as [T | T]; [ left | right; apply andb_prop in T as (T & _) ]; apply Z.eqb_eq in T; exact T. }
-    destruct X as (Dv & Xs). destruct (Hd Dv) as (N & L & bs & y & Sb & Ly & By).
-    split; [ exact N | split; [ intros E1; exact (Xs E1 L) | ] ]. exists bs, y. split; [ exact Sb | split; [ | exact By ] ]. rewrite <- Ly.
+    destruct X as (Dv & Xs). destruct (Hd Dv) as (N & No & L & bs & y & Sb & Ly & By).
+    split; [ exact N | split; [ exact No | split; [ intros E1; exact (Xs E1 L) | ] ] ]. exists bs, y. split; [ exact Sb | split; [ | exact By ] ]. rewrite <- Ly.
     pose proof (k_ms lp pool la bco gmo bm bmp Hp Hms m k0 v b0 rs E m' Fr Mfloat32 HM.M_PY ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate)) as K.
     unfold gl in K. rewrite Sb, !CM.load_eq in K. exact K.
 Qed.

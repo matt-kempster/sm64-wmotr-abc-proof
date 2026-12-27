@@ -89,7 +89,7 @@ Proof using All.
   destruct (view_cells _ _ _ R) as [Ca Cst Cx Cz _ _ _]. unfold gl in Ca, Cst, Cx, Cz. rewrite Hbm, CM.load_eq in Ca, Cst, Cx, Cz.
   apply zu_v in Ca. pose proof Cst as Cst0. apply zu_v in Cst. apply fs_v in Cx, Cz.
   destruct M as (v0 & p0 & l0 & b0 & R0 & _ & _ & _ & _ & WO & _ & _ & DO). rewrite R in R0. injection R0 as <-.
-  destruct (DO Dv) as (Ns & L23 & b1 & y & Sb & Ly & By). rewrite Hbm in Sb. injection Sb as <-.
+  destruct (DO Dv) as (Ns & No & L23 & b1 & y & Sb & Ly & By). rewrite Hbm in Sb. injection Sb as <-.
   assert (St0 : 0 <= v_st v) by (destruct (Mem.load Mint16unsigned m bm M_ST) as [[]|]; try discriminate Cst0; injection Cst0 as <-; apply Int.unsigned_range).
   assert (Vb : Plt bm (Mem.nextblock m)).
   { pose proof (Mem.load_valid_access _ _ _ _ _ Ca) as (P & _). apply (Mem.perm_valid_block _ _ _ _ _ (P M_ACT ltac:(cbn [size_chunk]; lia))). }
@@ -127,7 +127,7 @@ Proof using All.
      rewrite W in Ss; injection Ss as <-; apply Int.unsigned_repr; change Int.max_unsigned with 4294967295; destruct (v_st v =? 8); lia).
   all: split;
     [ unfold talk in T |- *; cbn [next mput v_act v_st v_sx v_sz v_ox v_oz]; rewrite Ea, Ns, andb_true_r in *; destruct (near (v_ox v) (v_oz v)); [ rewrite andb_true_r in * | apply andb_false_r ]
-    | intros _; cbn [next mput v_act v_st v_sx v_sz]; split; [ exact Ns | split ];
+    | intros _; cbn [next mput v_act v_st v_sx v_sz v_ox v_oz]; split; [ exact Ns | split; [ exact No | split ] ];
       [ rewrite Ea; intros E; rewrite (Es E); specialize (R22 E); destruct (v_st v =? 8); lia
       | exists bm, y; split; [ exact Hbm | split; [ | exact By ] ];
         rewrite (sx_bm _ _ _ _ X M_PY Mfloat32 ltac:(unfold bm_cells, M_PY; cbn [In]; auto 12) ltac:(discriminate)); exact Ly ] ].

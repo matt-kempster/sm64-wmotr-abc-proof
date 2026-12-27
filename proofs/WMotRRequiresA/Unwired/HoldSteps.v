@@ -231,7 +231,8 @@ Proof.
     + refine (hs_core lp pool la Hp Hl m m' v w Sv SFm Hc V V' W1 eq_refl (fun U _ => conj U H0) (fun P => _)).
       (* his height moved, but then no lid needs it: gate is off *)
       assert (La : SavePin.low_at v = false) by exact (low_gate v Hv Ga).
-      split; [ exact (sv_sav0 lp pool m m' Sv (proj1 P)) | split; [ exact (sv_cam lp pool m m' Sv (proj1 (proj2 P))) | ] ].
+      split; [ exact (sv_sav0 lp pool m m' Sv (proj1 P)) | split; [ exact (sv_cam lp pool m m' Sv (proj1 (proj2 P))) | split ] ].
+      2: { intros w0 V0 A0. rewrite V' in V0. injection V0 as <-. change (near (v_ox v) (v_oz v) = true) in A0. unfold gate in Ga. rewrite A0 in Ga. discriminate Ga. }
       intros w0 V0 A0. rewrite V' in V0. injection V0 as <-. change (SavePin.low_at v = true) in A0. rewrite La in A0. discriminate A0.
     + exists w. split; [ exact V' | ]. rewrite W2, W3, W4, Ge, Nd. exact Ld.
     + exact (hs_S1 lp pool la Hl m m' v w Sv SFm V V' eq_refl S).

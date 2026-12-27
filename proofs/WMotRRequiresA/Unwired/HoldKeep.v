@@ -11,7 +11,7 @@
 (*   sObjectCutscene, or it becomes CUTSCENE_READ_MESSAGE (MF's form: the    *)
 (*     action code can only set it so); only `held` reads it, so talk_hold   *)
 (*     alone asks that it is kept (cut_same);                                *)
-(*   in every pool slot but Mario's, 17 cells (slot_cells): the ring links,  *)
+(*   in every pool slot but Mario's, 18 cells (slot_cells): the ring links,  *)
 (*     flags, script cursor, action, previous action, timer, buddy role and  *)
 (*     status, x, z, forward speed, hitbox radius, interact type, subtype;   *)
 (*   oInteractStatus of a slot that runs the buddy's script (NOT of others:  *)
@@ -67,7 +67,7 @@ Definition hk_ids : list ident :=
 Definition slot_cells : list (Z * memory_chunk) :=
   [(OW.O_NEXT, Mint32); (OW.O_PREV, Mint32); (OW.O_FLAGS, Mint16signed); (OW.O_CMD, Mint32); (OW.O_ACTION, Mint32);
    (OW.O_PREVACT, Mint32); (OW.O_TIMER, Mint32); (O_BROLE, Mint32); (O_BSTAT, Mint32); (O_POSX, Mfloat32);
-   (O_POSZ, Mfloat32); (O_FVEL, Mfloat32); (O_HRAD, Mfloat32); (O_INTERACT_TYPE, Mint32); (O_SUBT, Mint32)].
+   (O_POSZ, Mfloat32); (O_FVEL, Mfloat32); (O_HRAD, Mfloat32); (O_INTERACT_TYPE, Mint32); (O_SUBT, Mint32); (HITBOX_DOWN_OFF, Mfloat32)].
 
 (* a node reached from a list head *)
 Inductive node (m : mem) : val -> block -> ptrofs -> Prop :=
@@ -466,7 +466,7 @@ Proof.
   split.
   { intros k I. pose proof I as I0. rewrite <- Q4 in I0. apply filter_In in I0 as (I0 & _).
     pose proof (proj1 (proj2 (ObjLoop.ring_i_spec _ _ _ _ _ E4) k I0)) as Rj. assert (Nk : k <> km) by (intros ->; exact (N4 I0)).
-    destruct (BT k I) as (t & Lt & Ht). exists t. split.
+    destruct (BT k I) as ((t & Lt & Ht) & Dn). split; [ | rewrite (hk_pool _ _ K pool _ k HITBOX_DOWN_OFF Mfloat32 M Rj (km_ne km Rk k Rj Nk) ltac:(ing)); exact Dn ]. exists t. split.
     - rewrite (hk_pool _ _ K pool _ k O_INTERACT_TYPE Mint32 M Rj (km_ne km Rk k Rj Nk) ltac:(ing)). exact Lt.
     - destruct Ht as [Ht | (Ht & s & Ls & Hs)]; [ left; exact Ht | right ]. split; [ exact Ht | ]. exists s. split; [ | exact Hs ].
       rewrite (hk_pool _ _ K pool _ k O_SUBT Mint32 M Rj (km_ne km Rk k Rj Nk) ltac:(ing)). exact Ls. }
@@ -490,7 +490,7 @@ Theorem start_more : forall i v st sx sz ox oz, ist_set i -> hold ge m -> more g
 Proof using K A.
   intros i v st sx sz ox oz I H M R S T N Q N1 N2 Y G. destruct (start_hold i v st sx sz ox oz I H R S T N Q N1 N2) as (H' & ob & R').
   split; [ exact H' | ]. refine (hk_more v _ M R R' eq_refl eq_refl (fun _ => Y) _ G _); [ | intros _ _ E; discriminate E ].
-  intros _. split; [ exact N1 | split; [ | exact Y ] ]. intros X. discriminate X.
+  intros _. split; [ exact N1 | split; [ exact N2 | split; [ | exact Y ] ] ]. intros X. discriminate X.
 Qed.
 End STEP.
 

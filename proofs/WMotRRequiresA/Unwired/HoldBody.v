@@ -337,7 +337,7 @@ Proof.
   assert (Vt : rd_view G m' = Some (HF.with_time v (HF.t_end (v_time v)))).
   { rewrite <- mk_time. apply (sv_view lp bm SafeB pool la Hp Hl m m' v _ _ _ (pj_ow _ m HA) S V Ta); rewrite Gm; assumption. }
   assert (Ky : forall x, SavePin.hgt G m = Some x -> SavePin.hgt G m' = Some x) by (intros x0 X1; unfold SavePin.hgt in *; change level_update._gMarioStates with MS in *; rewrite Gm; exact X1).
-  pose proof (SavePin.low_vw G m m' v _ V Vt (fun X => X)) as Ev.
+  pose proof (SavePin.low_vw G m m' v _ V Vt (fun X => X) (fun X => X)) as Ev.
   split; [ exact Vt | ].
   split; [ exact (tsa_bit lp m' _ Ta) | split; [ exact Gp | ] ].
   split; [ exact (sv_places lp pool la Hp Hl m m' S Pl) | split; [ exact (sf_dsall lp m m' F D) | split; [ intros k; exact (sf_off lp pool m m' k F) | ] ] ].

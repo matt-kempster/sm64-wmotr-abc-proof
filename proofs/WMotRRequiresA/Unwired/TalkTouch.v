@@ -194,7 +194,7 @@ Proof using All.
     + intros b L Ib. destruct (MF.mf_dlg _ _ _ _ Qz (MF.mf_us _ _ _ _ (proj1 (fz m1 W1)) U) b L Ib) as [E | ([] & _)]. exact (D b E Ib).
     + intros j Bj. assert (Nj : j <> km) by (intros ->; destruct Bj as (_ & _ & N & _); apply N; rewrite (u_mo km Rm); reflexivity).
       rewrite (O3 km j HA (proj1 (proj2 Bj)) Nj); [ exact (I j Bj) | ]. intros ->.
-      destruct (bud_ty k Bj (proj1 (coll_bk m1 k W1 Hk))) as (t & Lt0 & T). change (k * OW.OSZ + O_INTERACT_TYPE) with (k * 608 + 304) in Lt0.
+      destruct (bud_ty k Bj (proj1 (coll_bk m1 k W1 Hk))) as ((t & Lt0 & T) & _). change (k * OW.OSZ + O_INTERACT_TYPE) with (k * 608 + 304) in Lt0.
       rewrite (cell_k m1 k 304 Mint32 W1 Rk Nk) in Lt by (unfold MF.mf_cells; cbn [In]; auto 20). rewrite Lt0 in Lt. injection Lt as <-.
       unfold IF.live_h in Hh. cbn [In] in Hh. destruct T as [-> | (-> & _)];
         repeat (destruct Hh as [Hh | Hh]; [ pose proof (f_equal fst Hh) as E1; pose proof (f_equal snd Hh) as E2; cbn [fst snd] in E1, E2;

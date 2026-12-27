@@ -105,7 +105,7 @@ Proof.
   - intros (C & (v & V & W) & P & Hs & Ls & Pi). pose proof (Vw v V) as V'.
     pose proof C as ((( _ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
     split; [ | split; [ | split; [ | split; [ | split; [ | exact (Pn Pi) ] ] ] ] ].
-    + exact (hs_core lp pool la Hp Hl m m' v v S F C V V' Hv eq_refl (fun a b => conj a b) (sv_sav lp pool m m' S Ky (SavePin.low_vw G m m' v v V V' (fun X => X)))).
+    + exact (hs_core lp pool la Hp Hl m m' v v S F C V V' Hv eq_refl (fun a b => conj a b) (sv_sav lp pool m m' S Ky (SavePin.low_vw G m m' v v V V' (fun X => X) (fun X => X)))).
     + exists v. split; [ exact V' | ]. unfold vok in *. rewrite Gp. exact W.
     + exact (hs_PL lp pool la Hl m m' S Gp P).
     + exact (hs_S1 lp pool la Hl m m' v v S F V V' eq_refl Hs).

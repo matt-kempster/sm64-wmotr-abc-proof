@@ -139,10 +139,16 @@ Proof.
   intros m0 m S ((f & L & F) & N). split; [ | unfold SavePin.cut_no, SavePin.rd_obj in *; rewrite (sv_c _ _ S), (gl_eq m0 m _ _ _ S) by inl; exact N ].
   exists f. rewrite (sv_c _ _ S), (gl_eq m0 m _ _ _ S) by inl. exact (conj L F).
 Qed.
+Lemma sv_hob : forall m0 m, SV0 m0 m -> forall x, SavePin.hob G m0 x -> SavePin.hob G m x.
+Proof.
+  intros m0 m S x. apply SavePin.hob_mk.
+  - intros y L. rewrite (gl_eq0 m0 m _ _ _ S); [ exact L | inl ].
+  - intros p k Sp _ _ L. rewrite Hp in Sp. injection Sp as <-. rewrite (s0_p _ _ S) by (unfold pd; cbn [size_chunk]; lia). exact L.
+Qed.
 (* his height is not in SV: the platform move writes it *)
 Lemma sv_sav : forall m0 m, SV m0 m -> (forall x, SavePin.hgt G m0 = Some x -> SavePin.hgt G m = Some x) ->
-  (forall w, rd_view G m = Some w -> SavePin.low_at w = true -> exists v, rd_view G m0 = Some v /\ SavePin.low_at v = true) -> SavePin.pins G m0 -> SavePin.pins G m.
-Proof. intros m0 m S Ky Ev. apply SavePin.pins_gl; [ | exact (sv_c _ _ S) | unfold SavePin.rd_obj; rewrite (gl_eq m0 m _ _ _ S) by inl; reflexivity | exact Ky | exact Ev ]. intros id x [-> | ->] L; (rewrite (gl_eq m0 m _ _ _ S); [ exact L | inl ]). Qed.
+  SavePin.gates G m0 m -> SavePin.pins G m0 -> SavePin.pins G m.
+Proof. intros m0 m S Ky Ev. apply SavePin.pins_gl; [ | exact (sv_c _ _ S) | unfold SavePin.rd_obj; rewrite (gl_eq m0 m _ _ _ S) by inl; reflexivity | exact Ky | exact (sv_hob m0 m S) | exact Ev ]. intros id x [-> | ->] L; (rewrite (gl_eq m0 m _ _ _ S); [ exact L | inl ]). Qed.
 Lemma ring_same : forall m0 m i, SV0 m0 m -> OW.ring_i m pool la i = OW.ring_i m0 pool la i.
 Proof.
   intros m0 m i S. assert (Kl : forall z, OW.ld32 m la z = OW.ld32 m0 la z).
@@ -483,7 +489,7 @@ Proof.
   assert (W : rd_view G m = Some (with_time v t)).
   { rewrite <- mk_time. apply (sv_view m0 m v t _ _ O S V T); rewrite Px by auto; assumption. }
   destruct (holdv_t v t B1 B6) as (E1 & E2 & E3 & E4 & E5 & E6). set (w := with_time v t) in *.
-  assert (C : core m) by (apply (hs_core m0 m v w S F Hc V W); [ rewrite E1; exact Hv | reflexivity | rewrite E2; auto | apply (sv_sav m0 m S); [ intros x X; unfold SavePin.hgt in *; change level_update._gMarioStates with MS in *; rewrite Px by auto; exact X | exact (SavePin.low_vw G m0 m v w V W (fun X => X)) ] ]).
+  assert (C : core m) by (apply (hs_core m0 m v w S F Hc V W); [ rewrite E1; exact Hv | reflexivity | rewrite E2; auto | apply (sv_sav m0 m S); [ intros x X; unfold SavePin.hgt in *; change level_update._gMarioStates with MS in *; rewrite Px by auto; exact X | exact (SavePin.low_vw G m0 m v w V W (fun X => X) (fun X => X)) ] ]).
   assert (S1' : S1 m0 -> S1 m) by exact (hs_S1 m0 m v w S F V W eq_refl).
   assert (Q : forall Q : view -> bool, Q w = Q v -> HF.VW lp m0 Q -> HF.VW lp m Q).
   { intros Q0 E (v1 & V1 & H1). rewrite V in V1. injection V1 as <-. exists w. rewrite E. exact (conj W H1). }

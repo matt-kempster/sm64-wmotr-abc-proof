@@ -52,7 +52,7 @@ Definition mf_ids : list ident :=
 Definition mf_cells : list (Z * memory_chunk) :=
   [(96, Mint32); (100, Mint32); (116, Mint16signed); (460, Mint32); (332, Mint32); (396, Mint32); (340, Mint32);
    (252, Mint32); (256, Mint32); (160, Mfloat32); (O_POSY, Mfloat32); (168, Mfloat32); (184, Mfloat32);
-   (504, Mfloat32); (304, Mint32); (400, Mint32)].
+   (504, Mfloat32); (304, Mint32); (400, Mint32); (HITBOX_DOWN_OFF, Mfloat32)].
 Definition MF_IST : Z := 308.
 Lemma mf_cells_in : forall d ch, In (d, ch) mf_cells -> 0 <= d /\ d + size_chunk ch <= 608.
 Proof.

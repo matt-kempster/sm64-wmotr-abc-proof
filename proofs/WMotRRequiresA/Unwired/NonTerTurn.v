@@ -157,10 +157,10 @@ Proof.
 Qed.
 Lemma t_more : HM.more G m -> HM.more G m'.
 Proof.
-  intros (v & p1 & l1 & bk & Rv & Sp1 & Sl1 & Rb & Bt & (W1 & W2 & W3) & Hy & (bg & b & o & r & h & Sg & Lg & Lr & Br & Lh & Bh)).
+  intros (v & p1 & l1 & bk & Rv & Sp1 & Sl1 & Rb & Bt & (W1 & W2 & W3) & Hy & (bg & b & o & r & h & Sg & Lg & Lr & Br & Lh & Bh) & Hd).
   rewrite Hp in Sp1. injection Sp1 as <-. rewrite Hl in Sl1. injection Sl1 as <-.
-  exists v, pool, la, bk. split; [ exact (Vw v Rv) | split; [ exact Hp | split; [ exact Hl | split; [ exact (rr 4%nat BUDS bk (or_introl eq_refl) Rb) | split; [ | split; [ | split ] ] ] ] ] ].
-  - intros k I. pose proof (nth_rr 4%nat BUDS bk ltac:(unfold OW.NLIST; lia) Rb k I) as I4. destruct (Bt k I) as (t & Lt & D). exists t.
+  exists v, pool, la, bk. split; [ exact (Vw v Rv) | split; [ exact Hp | split; [ exact Hl | split; [ exact (rr 4%nat BUDS bk (or_introl eq_refl) Rb) | split; [ | split; [ | split; [ | split ] ] ] ] ] ] ].
+  - intros k I. pose proof (nth_rr 4%nat BUDS bk ltac:(unfold OW.NLIST; lia) Rb k I) as I4. destruct (Bt k I) as ((t & Lt & D) & Dn). split; [ exists t | apply (c9 4%nat k); [ left; reflexivity | exact I4 | vm_compute; reflexivity | exact Dn ] ].
     split; [ apply (c9 4%nat k); [ left; reflexivity | exact I4 | vm_compute; reflexivity | exact Lt ] | ].
     destruct D as [D | (Dt & s & Ls & D)]; [ left; exact D | right; split; [ exact Dt | exists s; split; [ | exact D ] ] ].
     apply (c9 4%nat k); [ left; reflexivity | exact I4 | vm_compute; reflexivity | exact Ls ].
@@ -176,6 +176,8 @@ Proof.
     rewrite Ptrofs.unsigned_repr in * by (rewrite ObjLoop.maxu; unfold OW.OSZ, OW.NSLOT in *; lia).
     split; [ apply (c0 km); [ exact I1 | vm_compute; discriminate | vm_compute; discriminate | exact Lr ] | split; [ exact Br | split; [ | exact Bh ] ] ].
     apply (c0 km); [ exact I1 | vm_compute; discriminate | vm_compute; discriminate | exact Lh ].
+  - intros D. destruct (Hd D) as (N1 & N2 & L & bs & y & Sb & Ly & By). split; [ exact N1 | split; [ exact N2 | split; [ exact L | ] ] ]. exists bs, y. split; [ exact Sb | split; [ | exact By ] ].
+    apply (cgb _ level_update._gMarioStates); [ vm_compute; reflexivity | exact Sb | exact Ly ].
 Qed.
 Lemma t_place : BP.bplace G m -> BP.bplace G m'.
 Proof.
@@ -203,7 +205,13 @@ Proof.
   - rewrite (SavePin.view_cut _ _ _ V), (SavePin.view_cut _ _ _ V'). reflexivity.
   - rewrite (SavePin.view_obj _ _ _ V), (SavePin.view_obj _ _ _ V'). reflexivity.
   - intros x L. unfold SavePin.hgt in *. apply cg; [ vm_compute; reflexivity | exact L ].
-  - exact (SavePin.low_vw G m m' v v V V' (fun X => X)).
+  - intros x. apply SavePin.hob_mk; [ intros y; apply cg; vm_compute; reflexivity | ].
+    intros p k Sp Hk Mo L. rewrite Hp in Sp. injection Sp as <-. unfold gl in Mo. rewrite Hmo, CM.load_eq in Mo.
+    destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (km & I1 & Lm & _). rewrite Lm in Mo. injection Mo as Mo.
+    pose proof (ObjLoop.ring_k _ _ _ _ 0%nat _ Vr ltac:(unfold OW.NLIST; lia) I1) as Hkm.
+    assert (E : k = km) by (apply (HF.slot_inj pool); [ unfold OW.slot_v; congruence | exact Hk | exact Hkm ]). subst k.
+    exact (OtherKeep.hk0 lp pool la PB no so rs k0 m m' km Mfloat32 164 x K I1 (ne_k0 0%nat km ltac:(lia) I1) ltac:(lia) ltac:(cbn [size_chunk]; lia) ltac:(cbn [size_chunk]; lia) L).
+  - exact (SavePin.low_vw G m m' v v V V' (fun X => X) (fun X => X)).
 Qed.
 Lemma t_env : BE.buddy_env G m -> BE.buddy_env G m'.
 Proof.
@@ -323,7 +331,7 @@ Proof.
   destruct Wv as (x & z & Vg). destruct (mk_same v x z Nn Ne) as (Q1 & Q2 & Q3 & Q4 & Q5 & Q6 & Q7 & Q8 & Q9 & Q10). set (w := HoldSame.mk v (v_time v) x z) in *.
   destruct H as (A & B & C & D & E). destruct A as (Hc & Hs). pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
   assert (Cg : HF.core lp g).
-  { refine (HoldSame.hs_core lp pool la Hp Hl m g v w S F Hc V Vg _ eq_refl (fun U _ => conj U Q3) (HoldSame.sv_sav lp pool m g S _ (SavePin.low_vw G m g v w V Vg _))).
+  { refine (HoldSame.hs_core lp pool la Hp Hl m g v w S F Hc V Vg _ eq_refl (fun U _ => conj U Q3) (HoldSame.sv_sav lp pool m g S _ (SavePin.low_vw G m g v w V Vg _ (fun X => X)))).
     - rewrite Q1. exact Hv.
     - intros y Y. destruct P as (x1 & z1 & m1 & S1 & S2). unfold SavePin.hgt, gl in *. rewrite Hbm_sym, CM.load_eq in *.
       rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; vm_compute; discriminate).
@@ -335,8 +343,9 @@ Proof.
     + rewrite Q7, Q8, Q9, Q10. apply andb_prop in Q as (Q & R3). apply andb_prop in Q as (Q & R2). apply andb_prop in Q as (_ & R1). rewrite R1, R2, R3. reflexivity.
     + rewrite Q7, Q9, Q10. apply andb_prop in Q as (Q & R3). apply andb_prop in Q as (_ & R2). rewrite R2, R3. reflexivity.
   - refine (NW.k_more_v lp bm SafeB pool la Hp Hl m g O S F K1 K2 _ _ B).
-    + intros v1 V1. rewrite V in V1. injection V1 as <-. exists w. split; [ exact Vg | split; [ reflexivity | split; [ reflexivity | split; [ reflexivity | ] ] ] ].
-      intros X. rewrite Q4, Q5 in X. discriminate X.
+    + intros v1 V1. rewrite V in V1. injection V1 as <-. exists w. split; [ exact Vg | split; [ reflexivity | split; [ reflexivity | split; [ exact (eq_trans Q5 (eq_sym Q6)) | split; [ | split; [ reflexivity | ] ] ] ] ] ].
+      * intros X. rewrite Q4 in X. discriminate X.
+      * intros X. rewrite Nn in X. discriminate X.
     + intros b Sb. rewrite Hbm_sym in Sb. injection Sb as <-. destruct P as (x0 & z0 & m1 & S1 & S2). unfold HM.M_PY.
       rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; cbn [size_chunk]; lia). apply (Mem.load_store_other _ _ _ _ _ _ S1). right; right; cbn [size_chunk]; lia.
   - exact (NW.k_place lp bm pool la Hp Hl m g O S K2 C).
