@@ -7,8 +7,8 @@
 (*     (Hobj_cou_t, Hobj_cou_nt, mario_hole): filled when this is wired in.  *)
 (*   Hmario_turn   Mario's own turn (bhvMario's update and copy): H5 goes in *)
 (*     at Sn0 and comes out at Sn1                                           *)
-(*   Hcoin_x, Hbox_x, Hlid_x   what EX (more, bplace, buddy_env, lists_ok)  *)
-(*     asks of one real update of a coin formation, a box, a lid (HoldTerX).  *)
+(*   Hbox_x, Hlid_x   what EX (more, bplace, buddy_env, lists_ok)            *)
+(*     asks of one real update of a box, a lid (HoldTerX).                    *)
 (*     EX through every other piece is proved: HoldEx.ex_pieces, ex_counter,  *)
 (*     HoldTerX.ter_ex (update_terrain_objects)                              *)
 (* Not used by a capstone yet.                                              *)
@@ -60,12 +60,10 @@ Hypothesis Hmario_turn : forall k m m', NW.FS lp bm bc oc0 SafeB pool la Sn0 m -
 (* ---- EX ---- *)
 (* the one piece left: piece 11, the terrain walk (the poles, the boxes' and
    lids' loads, for `more`) *)
-Hypothesis Hcoin_x : forall L k rs m m', (L = 11 \/ L = 9)%nat -> A m -> HoldTer.PW lp pool la m -> EX m -> OW.rings m pool la = Some rs -> In k (nth L rs []) ->
-  OW.runs G pool m k OW.COINF = true -> HoldTerX.UPD lp pool k m m' -> OtherKeep.same_scr pool k m m' /\ ListRel.LSR G k m m'.
 Hypothesis Hbox_x : HoldTerX.turn_x lp bm bc oc0 SafeB pool la OW.BOXS.
 Hypothesis Hlid_x : HoldTerX.turn_x lp bm bc oc0 SafeB pool la OW.LIDS.
 Lemma Hex_ter : OP.call_rel G (fun m => AA Sc m /\ X5 Sc m) EX OLP._update_terrain_objects.
-Proof. exact (HoldTerX.ter_ex lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 SS0 SV0 pool la Hp Hl Hcoin_x Hbox_x Hlid_x Hterow). Qed.
+Proof. exact (HoldTerX.ter_ex lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 SS0 SV0 pool la Hp Hl Hbox_x Hlid_x Hterow). Qed.
 Lemma h_ex : forall b j, fblk b -> (j < 27)%nat -> j <> 16%nat ->
   OP.srel G (OP.uo_env b) (fun m => (AA (HF.fro j) m /\ OP.nrv G b m) /\ X5 (HF.fro j) m) EX (nth j HF.cps Sskip).
 Proof.
