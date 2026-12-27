@@ -18,6 +18,7 @@ From PSS.Proofs Require Import Turn1191.
 From PSS.Proofs Require Import Bidirectional.
 From PSS.Proofs Require Import Last900.
 From PSS.Proofs Require Import Outer975.
+From PSS.Proofs Require Import Exit1507.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -181,6 +182,7 @@ Qed.
 End T11Cost.
 
 Theorem pss_speed_boundary :
+  Exit1507.boundary /\
   Outer975.boundary /\
   Last900.boundary /\
   Bidirectional.boundary /\
@@ -230,6 +232,7 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
+  split; [exact exit1507_checked|].
   split; [exact outer975_checked|].
   split; [exact last900_checked|].
   split; [exact bidirectional_checked|].
