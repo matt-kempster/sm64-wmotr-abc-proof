@@ -274,7 +274,8 @@ Qed.
 Lemma os_l4 : (0%nat <> 0%nat \/ LidUpd.KDg pool k0 NT.DH m m') /\ 0%nat <> 4%nat /\ 0%nat <> 9%nat.
 Proof.
   split; [ right | lia ]. intros ch d x W L. refine (eq_trans (os_p m m' R g_n0 ch (oo + d) _) L).
-  pose proof (size_chunk_pos ch). pose proof (W d ltac:(lia)) as D. unfold NT.DH in D. lia.
+  pose proof (size_chunk_pos ch). pose proof (W d ltac:(lia)) as D. pose proof (W (d + size_chunk ch - 1) ltac:(lia)) as D1. unfold NT.DH in D, D1.
+  assert (size_chunk ch <= 8) by (destruct ch; cbn [size_chunk]; lia). lia.
 Qed.
 Lemma os_place : BuddyPlace.bplace G m'.
 Proof. exact (NT.t_place lp pool la Hp Hl m m' k0 gmo PB no so rs 0%nat (gs_k _ _ Q) (gs_i _ _ Q) os_l4 (os_hk rs m m' R g_n0 g_r) os_scr (proj1 (proj2 (proj2 (gs_h _ _ Q))))). Qed.

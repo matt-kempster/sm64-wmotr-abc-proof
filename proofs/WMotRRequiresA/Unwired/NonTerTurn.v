@@ -367,7 +367,9 @@ Proof.
       rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; cbn [size_chunk]; lia). apply (Mem.load_store_other _ _ _ _ _ _ S1). right; right; cbn [size_chunk]; lia.
   - exact (NW.k_place lp bm pool la Hp Hl m g O S K2 C).
   - exact (NW.k_env lp m g F K1 D (proj1 (proj2 (proj2 Cg)))).
-  - split; [ exact (NW.k_lists lp bm SafeB pool la Hp Hl m g S K1 K2 E) | ]. refine (NW.k_mf lp pool Hp m g K1 K2 Ef).
+  - split; [ exact (NW.k_lists lp bm SafeB pool la Hp Hl m g S K1 K2 E) | ]. refine (MarioStill.mf_same G m g _ _ Ef).
+    + intros q Sq. apply (K1 OLP._gMarioObject); [ unfold NW.kidn; cbn; tauto | exact Sq ].
+    + intros p2 q k f E1 _ _ _ Lf. rewrite Hp in E1. injection E1 as <-. rewrite <- Lf. apply K2; [ vm_compute; discriminate | vm_compute; discriminate ].
 Qed.
 (* the view's object x, z, as loads *)
 Lemma view_obj : forall m v gmo km, rd_view G m = Some v -> Genv.find_symbol G OLP._gMarioObject = Some gmo -> Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool km) -> 0 <= km < OW.NSLOT ->
