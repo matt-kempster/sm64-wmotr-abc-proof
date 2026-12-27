@@ -16,7 +16,7 @@ From SM64.Generated Require surface_load.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList SurfLists SurfLeaves SurfAdd SurfXf SurfRead SurfObj.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold OtherKeep HoldSame SurfMore.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold OtherKeep HoldSame SurfMore LidSurf SurfWhich SurfPut SurfRel.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module SL := surface_load.
@@ -74,12 +74,36 @@ Proof.
   - intros P1 no1 (b1 & S1 & L1). change (Genv.find_symbol G SL._sSurfaceNodePool = Some b1) in S1. rewrite Snp in S1. injection S1 as <-. rewrite Lnp in L1. injection L1 as <- <-. exact KP.
   - intros id b z hd I S L. left. rewrite <- L. symmetry. exact (Kg id b _ z (ldr_part id I) S).
 Qed.
+(* no list and no surface changes: SurfRel's two facts *)
+Lemma lk_nl : forall m, LK m0 m -> forall hd ns ss, nl P no m hd ns ss -> nl P no m0 hd ns ss.
+Proof.
+  intros m (_ & _ & KP) hd ns ss K. apply (nl_ext P no m m0 hd ns ss K). intros y Iy.
+  destruct (proj1 (in_np_iff no (lay0 no so LY) y) (nl_np P no m hd ns ss K y Iy)) as (k & Hk & ->). split; symmetry; apply KP; lia.
+Qed.
+Lemma lk_rel : forall m, LK m0 m -> SurfRel.SEP G m0 -> SurfRel.SEP G m /\ SurfRel.WR G m0 m.
+Proof.
+  intros m K S. pose proof (lk_nl m K) as Kn. destruct K as (_ & Kg & KP).
+  assert (Kh : forall id bp z hd, phead G id bp -> Mem.load Mint32 m bp z = Some hd -> Mem.load Mint32 m0 bp z = Some hd)
+    by (intros id bp z hd (I & Sb) L; rewrite <- (Kg id bp Mint32 z (ldr_part id I) Sb); exact L).
+  assert (Kp : Mem.load Mint32 m bnp 0 = Some (Vptr P no)) by (rewrite (Kg SL._sSurfaceNodePool bnp _ _ ltac:(inl) Snp); exact Lnp).
+  split.
+  - intros b1 b2 P1 no1 S1 S2 L1. rewrite Snp in S1. injection S1 as <-. rewrite Kp in L1. injection L1 as <- <-.
+    intros id bp z hd ns ss id' bp' z' hd' ns' ss' y Hp L N Hp' E L' N' I I'.
+    exact (S bnp b2 P no Snp S2 Lnp id bp z hd ns ss id' bp' z' hd' ns' ss' y Hp (Kh _ _ _ _ Hp L) (Kn _ _ _ N) Hp' E (Kh _ _ _ _ Hp' L') (Kn _ _ _ N') I I').
+  - intros b1 b3 b2 P1 no1 so1 LY1 S1 S3 S2 L1 L3. rewrite Snp in S1. injection S1 as <-. rewrite Lnp in L1. injection L1 as <- <-.
+    split; [ exact Kp | split; [ rewrite (Kg SL._sSurfacePool b3 _ _ ltac:(inl) S3); exact L3 | ] ].
+    intros id bp z s Hp (hd & ns & ss & L & N & I). left. split; [ exists hd, ns, ss; exact (conj (Kh _ _ _ _ Hp L) (conj (Kn _ _ _ N) I)) | ].
+    intros i Hi _ ch d D0 D1. pose proof (lay no so1 LY1) as Hl. pose proof (size_chunk_pos ch) as Hc. cbn [Mem.loadv]. apply KP. rewrite Ptrofs.add_unsigned.
+    rewrite !(Ptrofs.unsigned_repr) by (change Ptrofs.max_unsigned with 4294967295; rewrite ?Ptrofs.unsigned_repr by (change Ptrofs.max_unsigned with 4294967295; lia); lia). lia.
+Qed.
 Theorem lk_sd : forall m, LK m0 m -> OtherKeep.SDk lp pool k0 m0 m.
 Proof.
-  intros m K. pose proof (lk_sf m K) as F. destruct K as (_ & Kg & _).
+  intros m K. pose proof (lk_sf m K) as F. pose proof (lk_rel m K) as Rl. destruct K as (_ & Kg & _).
   split; [ exact (HoldSame.sf_dsall lp m0 m F) | split; [ intros k _ _; exact (HoldSame.sf_off lp pool m0 m k F) | constructor ] ].
   - intros Q _ H s x Os E. destruct (HoldSame.sf_sobj lp m0 m s F Os) as (O0 & So). rewrite So in E. exact (H s x O0 E).
   - exact (HoldSame.sf_stat lp m0 m F).
   - intros H b1 b2 n a S1 S2 R1 R2 L1 L2. rewrite (Kg SL._gSurfaceNodesAllocated _ _ _ ltac:(inl) S1) in L1. rewrite (Kg SL._gSurfacesAllocated _ _ _ ltac:(inl) S2) in L2. exact (H b1 b2 n a S1 S2 R1 R2 L1 L2).
+  - exact Rl.
+  - intros _. exact (HoldSame.sf_c lp m0 m F).
 Qed.
 End LK.
