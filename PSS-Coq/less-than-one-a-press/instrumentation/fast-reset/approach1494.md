@@ -1,0 +1,60 @@
+# Reaching 1033 directly from the upper bypass
+
+**Mario can slide straight onto the rail that the prepared T11 finish uses.** The new run goes along 1040 → 1039 → 1036 → 1023 → 1033. At sample 553 he is on 1033 just **0.039152 horizontal units** from (919, −5600). He can launch again with steering. He skips 1191 entirely.
+
+There is an important catch. He reaches the reference from above with +92.819 signed speed. His velocity points west and toward *decreasing* Z. In the [prepared comparison](early-1033.md) the 1510 drop reaches this rail at +343.650 going west and toward *increasing* Z. Merely getting onto the rail leaves a very different flight. No replay here breaks the box or picks up its star. The reference measures X and Z only. It is neither a distance to the box nor proof of nim’s paired push.
+
+## The two approaches across the top
+
+Use [Kieran’s opening and the +118.478 bypass](carry544.md#exact-inputs) through 524. The [JP search and replays](approach1494.py) change only the controller from that point. The castle setup precedes the normal PSS window warp. A stays held from before entry in the main run and stays up throughout the separate comparison.
+
+| Replay | Sample | What happens | X | Y | Z | Signed speed | X, Z velocity |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | --- |
+| close | 545 | Land on 1040 | 1340.772 | −2135.058 | −5007.011 | +96.131 | −40.166, −87.338 |
+| close | 552 | Slide on 1023 | 982.571 | −2255.969 | −5535.636 | +91.909 | −61.405, −68.386 |
+| close | 553 | Slide on 1033 | 918.963 | −2277.194 | −5600.013 | +92.819 | −65.238, −66.027 |
+| close | 556 | Airborne over 1511 | 767.464 | −2322.438 | −5743.771 | +98.607 | −69.780, −69.672 |
+| launch | 555 | Last update on 1033 | 716.917 | −2340.217 | −5761.950 | +100.061 | −78.371, −62.211 |
+| launch | 556 | Airborne over 1511 | 697.066 | −2340.217 | −5776.350 | +101.031 | −81.781, −59.323 |
+| fly | 567 | Still airborne over 1490 | −281.968 | −2565.771 | −6302.630 | +97.379 | −92.832, −29.409 |
+
+The close replay stays on 1040 for two updates instead of leaving immediately. The launch replay first reaches 1033 at 552 and returns to the road on 1491 at 567. The separate fly replay lands on 1491 at 568. Watch the final Z velocity. It has yet to turn positive in all three airborne examples in the table.
+
+## A longer flight over the outside
+
+The **fast** replay lands on 1039 at 544 then flies outside above 1653. Mario gets back onto the rail at 1028 on 558, slides onto 1025 on 561 and lifts off on 562. This time he does get both velocity signs right before landing.
+
+| Sample | Surface below | Signed speed | X, Z velocity | Action |
+| ---: | ---: | ---: | --- | --- |
+| 561 | 1025 | +88.007 | −83.968, −26.355 | Butt slide |
+| 562 | 1496 | +89.063 | −86.270, −22.129 | Airborne butt slide |
+| 573 | 1482 | +81.998 | −80.681, +14.638 | Airborne butt slide |
+| 574 | 1482 | +82.148 | −80.828, +14.665 | Butt slide |
+
+The successful turn happens too late to carry this flight to the box. On 574 Mario is back on the road at (−769.454, −2709.349, −5832.476). A different departure, **lift**, leaves 1028 directly with X velocity −86.496 and Z velocity −36.094 on 561.
+
+## Wall 903 on its own
+
+The **outside** replay gets 900 → 903 on 548 in airborne butt slide at +118.059. It ends that update at (899.000, −2317.470, −5490.414) over the death floor. The inner wall never pushes him back. He is below Y −4000 by 572. The separate **over** replay passes within 0.096 horizontal units of (919, −5600) while airborne at Y −2201.694 on 551. That is about 75.5 units *above* the grounded close pass.
+
+## Scope and reproduction
+
+Use the [workspace variables](../../docs/guide.md) and the JP Wafel Python.
+
+~~~powershell
+$script = "$pss/instrumentation/fast-reset/approach1494.py"
+$movie = "build/pss-tyler/into1044/fast44.m64"
+& $python -B $script $movie 12000
+& $python -B $script $movie 12000 refine
+& $python -B $script $movie 8500 ride
+& $python -B $script $movie verify menu
+& $python -B $script $movie finish
+~~~
+
+Each integer in the schedules is a desired stick angle relative to Mario’s current facing, converted by `aim` to raw X and Y using the live camera. It never sets his facing. The first scheduled input is on 525. In `verify` the listed schedule ends with the slice or final entry shown in the script. Subsequent inputs aim forward relative to facing. The second run uses exactly the same raw inputs as the first. Both histories agree on the recorded actions, floors, positions, velocities, signed speeds, facings and ordered wall pushes in all nine selected replays from 525 through 624, or through 572 on the outside fall.
+
+* In the first 12,000 trials, 3,680 recorded a push by 903 and 2,729 a grounded or rising observation on 1033. The second 12,000 trials recorded 5,223 grounded passes on 1033. The final 8,500 trials recorded 3,185 grounded observations on 1028 and 1,972 on 1025, counting each trial at most once per floor. Windows and early stops differ between the three searches. They reuse selected candidates and can repeat schedules. No linked 903 → 1034 or 903 → 1038 was observed in those windows.
+* For close, launch and lift, the movement comparison tried 30 action sequences and 65 stick positions each with and without B starting on each of samples 549–562. That made 2,240 branches per replay per A history. Following each variation, the scheduled inputs resumed for the rest of a 15-update comparison. All first updates were grounded or airborne butt slides. None reached 903, a linked pair or the box.
+* The [5057 controller suffix](controller_starts.py) was also tried starting from its inputs for 3680, 3681, 3682 and 3683, followed by neutral after the suffix. We joined after 553–555 on close, 552–555 on launch and 560–561 on fast. This used just the pads from the other route. Over 400 updates per test, none of the 36 starts per A history hit the box. The smallest horizontal miss to (−6385, 5770) was 730.976 at sample 915 on floor 1789 with +4.034 speed, after nearly the entire ordinary descent.
+
+These are finite controller comparisons. Other approaches to the rail, earlier turns and different landing actions remain open.
