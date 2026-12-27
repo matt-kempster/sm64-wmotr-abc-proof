@@ -49,9 +49,9 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require object_list_processor behavior_script memory area level_update camera surface_load behavior_data debug mario.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjLoop ObjPhase ObjSelf LinkWalk SurfObj SurfXf BhvVM BhvStep ClearKeep FfWorld TabDef.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjAlloc ObjLoop ObjPhase ObjSelf LinkWalk SurfObj SurfXf BhvVM BhvStep ClearKeep FfWorld TabDef.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd LidView SavePin HoldMore BuddyPlace BuddyEnv BuddyFit ObjLists NonTerWalk NonTerTurn OtherKeep SpawnWalk SpawnHold
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidReal LidPlace LidUpd LidView SavePin HoldMore BuddyPlace BuddyEnv BuddyFit ObjLists NonTerWalk NonTerTurn OtherKeep SpawnWalk SpawnHold
   SlotUpd SlotMore BoxHold CoinHold SurfSame SurfSo ListRel ParticleBits MarioTurn MarioRow MarioStage MarioPart MarioRaw MarioCopy MarioCou MarioRel.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -89,7 +89,7 @@ Proof.
   intros e ty m b o bf v m' H. inv H.
   - match goal with S : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in S; rewrite (Mem.nextblock_store _ _ _ _ _ _ S) end. apply Ple_refl.
   - match goal with S : Mem.storebytes _ _ _ _ = Some _ |- _ => rewrite (Mem.nextblock_storebytes _ _ _ _ _ S) end. apply Ple_refl.
-  - match goal with S : store_bitfield _ _ _ _ _ _ _ _ _ |- _ => inv S end. match goal with S : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in S; rewrite (Mem.nextblock_store _ _ _ _ _ _ S) end. apply Ple_refl.
+  - match goal with S : store_bitfield _ _ _ _ _ _ _ _ _ _ |- _ => inv S end. match goal with S : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in S; rewrite (Mem.nextblock_store _ _ _ _ _ _ S) end. apply Ple_refl.
 Qed.
 Lemma nb_allocs : forall e m l e' m', alloc_variables ge e m l e' m' -> Ple (nb m) (nb m').
 Proof.
@@ -104,7 +104,7 @@ Qed.
 Lemma nb_ext : forall ef vs m t vr m', external_call ef ge vs m t vr m' -> Ple (nb m) (nb m').
 Proof.
   intros ef vs m t vr m' H. destruct (plt (nb m') (nb m)) as [L | L]; [ | unfold Plt, Ple in *; lia ].
-  exfalso. exact (Plt_strict _ (external_call_valid_block _ _ _ _ _ _ _ _ H L)).
+  exfalso. assert (V : Mem.valid_block m' (nb m')) by (eapply external_call_valid_block; [ exact H | exact L ]). exact (Plt_strict _ V).
 Qed.
 Theorem nb_mono : (forall e le m s t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out -> Ple (nb m) (nb m'))
   /\ (forall m fd vs t m' vr, eval_funcall function_entry2 ge m fd vs t m' vr -> Ple (nb m) (nb m')).
@@ -224,7 +224,7 @@ Proof.
     + apply (SpawnHold.spw_of lp pool bco la fl gol k rs m fs); try assumption.
       * exact (OW.ow_gol _ _ _ _ _ _ _ _ _ _ _ _ W).
       * exact (OW.ow_free _ _ _ _ _ _ _ _ _ _ _ _ W).
-      * exists 0%nat. split; [ unfold LinkWalk.LM; cbn; lia | exact Ik ].
+      * exists 0%nat. split; [ apply Nat.ltb_lt; vm_compute; reflexivity | exact Ik ].
       * exact (OW.ow_resp _ _ _ _ _ _ _ _ _ _ _ _ W k Ic).
       * exact (OW.ow_gfx _ _ _ _ _ _ _ _ _ _ _ _ W).
       * exact (FfWorld.lvl_w_aud _ _ Lv).
@@ -244,6 +244,8 @@ Proof.
 Qed.
 
 (* ---- 2. bhv_mario_update ---- *)
+Lemma Hcm : forall id co, (prog_comp_env OLP.prog) ! id = Some co -> (genv_cenv G) ! id = Some co.
+Proof. exact (ObjAlloc.cenv_of lp _ (OP.LO_olp lp H12)). Qed.
 Lemma gs_clos : forall PB no so k rs g, GS PB no so k rs g -> OW.rings g pool la = Some rs /\ Ple (Genv.genv_next G) (Mem.nextblock g) /\ Mem.valid_block g PB.
 Proof. intros PB no so k rs g [_ K _ _ _ W _ _ _ P _ _ _]. exact (conj (NT.kb_r _ _ _ _ _ _ K) (conj (proj1 W) P)). Qed.
 Section UPD.
@@ -274,15 +276,15 @@ Proof. intros id b N S ->. exact (N (Genv.genv_vars_inj G _ _ S Hp)). Qed.
 Lemma vmk_os : forall a b, VK a -> fr (MR.OS pool k0) a b -> VK b.
 Proof.
   intros a b (A & B) R. split.
-  - intros ch q v L. apply (SurfXf.fr_keep _ _ _ _ _ _ _ R (A ch q v L)). intros i _ (E & _). exact (ne_pool _ _ ltac:(discriminate) Hcc E).
+  - intros ch q v L. apply (SurfXf.fr_keep _ _ _ _ _ _ _ R (A ch q v L)). intros i _ (E & _). exact (ne_pool behavior_script._gCurBhvCommand bcc ltac:(discriminate) Hcc E).
   - intros ch d v W L. apply (SurfXf.fr_keep _ _ _ _ _ _ _ R (B ch d v W L)). intros i Hi (_ & X). pose proof (W (i - oo) ltac:(lia)) as Y. cbv beta in Y. lia.
 Qed.
 Lemma dbg_os : forall a b, ME.DBG lp a -> fr (MR.OS pool k0) a b -> ME.DBG lp b.
-Proof. intros a b A R c S. apply (SurfXf.fr_keep _ _ _ _ _ _ _ R (A c S)). intros i _ (E & _). exact (ne_pool _ _ ltac:(discriminate) S E). Qed.
+Proof. intros a b A R c S. apply (SurfXf.fr_keep _ _ _ _ _ _ _ R (A c S)). intros i _ (E & _). exact (ne_pool debug._sDebugPage c ltac:(discriminate) S E). Qed.
 Lemma cam_os : forall a b, CAM a -> fr (MR.OS pool k0) a b -> CAM b.
 Proof.
   intros a b A R v E. pose proof (A v E) as L. unfold gl in L |- *. destruct (Genv.find_symbol G camera._gCamera) as [c|] eqn:S; [ | discriminate L ]. rewrite CM.load_eq in L |- *.
-  apply (SurfXf.fr_keep _ _ _ _ _ _ _ R L). intros i _ (X & _). exact (ne_pool _ _ ltac:(discriminate) S X).
+  apply (SurfXf.fr_keep _ _ _ _ _ _ _ R L). intros i _ (X & _). exact (ne_pool camera._gCamera c ltac:(discriminate) S X).
 Qed.
 Lemma ema_p1 : OP.call_rel G (fun x => x = mU) P1 OLP._execute_mario_action.
 Proof.
@@ -295,7 +297,7 @@ Proof.
 Qed.
 Lemma raw_p1 : forall le m t le' m' out, P1 m -> exec_stmt function_entry2 G empty_env le m MarioTurn.RAW t le' m' out -> P1 m'.
 Proof.
-  intros le m t le' m' out (M & D & C & N & V) X. pose proof M as ((rs & Q) & _).
+  intros le m t le' m' out (M & D & C & N & V) X. pose proof Hcm as Hcm0. pose proof (LidReal.Hcs lp H12) as Hcs0. pose proof M as ((rs & Q) & _).
   assert (R : fr (MR.OS pool k0) m m') by (eapply MR.rw_os; eapply MR.raw_fr; eassumption).
   split; [ eapply MR.mid_raw; eassumption | split; [ exact (dbg_os _ _ D R) | split; [ exact (cam_os _ _ C R) | split; [ exact (Ple_trans _ _ _ N (proj1 R)) | exact (vmk_os _ _ V R) ] ] ] ].
 Qed.
@@ -304,18 +306,18 @@ Proof.
   intros bf fd m vs t m' vr S F (((rs & Q) & E) & D & C & N & V) Ev.
   pose proof (MarioCopy.fd_olp lp H12 OLP._copy_mario_state_to_object OLP.f_copy_mario_state_to_object bf fd ltac:(vm_compute; reflexivity) S F) as ->.
   pose proof (MarioCopy.no_args lp OLP.f_copy_mario_state_to_object m vs t m' vr eq_refl Ev) as ->.
-  assert (Q' : GSk rs m') by (eapply MarioCopy.copy_gs; eassumption).
-  assert (R : fr (MR.OS pool k0) m m') by (eapply MarioCopy.copy_fr; eassumption).
+  assert (Q' : GSk rs m') by (pose proof Hcm as Hcm0; eapply MarioCopy.copy_gs; eassumption).
+  assert (R : fr (MR.OS pool k0) m m') by (pose proof Hcm as Hcm0; eapply MarioCopy.copy_fr; eassumption).
   destruct (gs_clos _ _ _ _ rs m' Q') as (Vr & N0 & PBv). pose proof Q' as [_ _ _ _ _ Wx Gx _ _ _ Bx _ _].
   exists rs, m'. split; [ exact Q' | split; [ exact (cam_os _ _ C R) | split; [ exact (Ple_trans _ _ _ N (proj1 R)) | split; [ | split; [ exact Wx | exact (vmk_os _ _ V R) ] ] ] ] ].
-  eapply ME.ls_0; first [ eassumption | exact (dbg_os _ _ D R) ].
+  exact (ME.ls_0 lp pool la bco PB no so k0 rs m' Vr ME.DL Gx (dbg_os _ _ D R) Bx).
 Qed.
 Lemma tabs_p3 : forall m, P3 m -> TabDef.TABS G m.
 Proof. intros m (rs & g & _ & _ & _ & _ & W & _). pose proof (SpawnWalk.j_l _ _ _ _ _ _ _ _ _ _ _ _ (proj2 W)) as L. eapply LinkWalk.i_tb. exact L. Qed.
 Lemma part_p3 : forall bf fd m vs t m' vr, Genv.find_symbol G OLP._spawn_particle = Some bf -> Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd ->
   P3 m -> MarioTurn.ROW G m vs -> eval_funcall function_entry2 G m fd vs t m' vr -> P3 m'.
 Proof.
-  intros bf fd m vs t m' vr S F P R Ev. destruct (MarioRow.row_of G (LidReal.Hcs lp H12) m vs (tabs_p3 m P) R) as (x & y & s & bs & -> & Is & Ss).
+  intros bf fd m vs t m' vr S F P R Ev. destruct (MarioRow.row_of G Hcm m vs (tabs_p3 m P) R) as (x & y & s & bs & -> & Is & Ss).
   destruct P as (rs & g & Q & C & N & L & W & V). destruct (gs_clos _ _ _ _ rs g Q) as (Vr & N0 & PBv).
   assert (Pv : Mem.valid_block m PB) by exact (Plt_Ple_trans _ _ _ PBv (ME.l_n _ _ _ _ _ _ _ _ _ _ _ (proj1 L))).
   assert (PS : PSTEP PB no so k0 rs m m').
@@ -334,13 +336,13 @@ Lemma upd_stage : forall t m' vr, eval_funcall function_entry2 G mU (Internal OL
 Proof.
   intros t m' vr Ev.
   destruct (MarioTurn.mario_upd G (fun x => x = mU) P1 P1 P3 ema_p1 raw_p1 copy_p3
-    (fun le m i v P Hi I Fl => MarioRow.flag_lt G (LidReal.Hcs lp H12) le m i v (tabs_p3 m P) Hi I Fl) part_p3 mU t m' vr eq_refl Ev) as (rs & g & Q & C & N & L & _ & V).
+    (fun le m i v P Hi I Fl => MarioRow.flag_lt G Hcm le m i v (tabs_p3 m P) Hi I Fl) part_p3 mU t m' vr eq_refl Ev) as (rs & g & Q & C & N & L & _ & V).
   split; [ exists rs, g; exact (conj Q (conj C (conj N L))) | exact V ].
 Qed.
 End UPD.
 
 (* ---- 3. the turn ---- *)
-Notation MARIOS := MarioCou.MARIOS.
+Notation MARIOS := ObjWorld.MARIOS.
 Lemma own_own : forall k (D : Z -> Prop), (forall d, D d -> 0 <= d < 608 /\ ~ 96 <= d < 104) -> CH.ownr lp pool k (SlotUpd.Rgs pool k D).
 Proof. intros k D H b q (E & Q). left. split; [ exact E | exact (H _ Q) ]. Qed.
 Lemma own_cu : forall k, CH.ownr lp pool k (SlotUpd.CU pool bcc k).
