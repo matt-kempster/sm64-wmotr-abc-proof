@@ -686,6 +686,7 @@ proofs/WMotRRequiresA/Unwired/MarioStage.v
 proofs/WMotRRequiresA/Unwired/MarioRaw.v
 proofs/WMotRRequiresA/Unwired/MarioCopy.v
 proofs/WMotRRequiresA/Unwired/MarioRel.v
+proofs/WMotRRequiresA/Unwired/EmaKeep.v
 proofs/WMotRRequiresA/Unwired/MarioEnd.v
 proofs/WMotRRequiresA/Unwired/CoinNat.v
 proofs/WMotRRequiresA/Unwired/CoinHold.v
