@@ -315,7 +315,7 @@ Proof.
   destruct (HoldSame.view_t lp pool la Hp Hl m v V) as (T0 & _ & _).
   assert (Wv : exists x z, rd_view G g = Some (HoldSame.mk v (v_time v) x z)).
   { pose proof P as (x & z & m1 & S1 & S2). exists x, z. apply (HoldSame.sv_view lp bm SafeB pool la Hp Hl m g v (v_time v) x z O S V).
-    - rewrite (NW.k_gl lp m g K1) by (unfold NW.kidn; cbn; tauto). exact T0.
+    - rewrite (NW.k_ts lp m g (fun b ch z Sb => L ch b z (Nid _ _ Sb eq_refl))). exact T0.
     - unfold gl, HoldSame.MS, M_PX. rewrite Hbm_sym, CM.load_eq, (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; cbn [size_chunk]; lia). rewrite (Mem.load_store_same _ _ _ _ _ _ S1). reflexivity.
     - unfold gl, HoldSame.MS, M_PZ. rewrite Hbm_sym, CM.load_eq, (Mem.load_store_same _ _ _ _ _ _ S2). reflexivity. }
   destruct Wv as (x & z & Vg). destruct (mk_same v x z Nn Ne) as (Q1 & Q2 & Q3 & Q4 & Q5 & Q6 & Q7 & Q8 & Q9 & Q10). set (w := HoldSame.mk v (v_time v) x z) in *.

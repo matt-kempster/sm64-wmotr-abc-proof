@@ -353,11 +353,6 @@ Lemma not_lids : forall m k id, OW.runs G pool m k id = true -> Pos.eqb id OW.LI
 Proof.
   intros m k id R N. destruct (OW.runs G pool m k OW.LIDS) eqn:E; [ | reflexivity ]. rewrite (LidUpd.runs_inj lp pool m k _ _ R E), Pos.eqb_refl in N. discriminate N.
 Qed.
-(* A HOLE: the update of a coin formation, a box or a lid leaves gGfxPoolEnd in gGfxPools.  True by reading (none of the
-   three makes a display list); the walks have it inside (SpawnWalk.j_m), but CoinHold, BoxHold and LidUpd do not hand it out *)
-Hypothesis Hgfx : forall id k go m t m' vr, A m -> SpawnWalk.PIN lp m -> In id [OW.COINF; OW.BOXS; OW.LIDS] -> OW.runs G pool m k id = true ->
-  Genv.find_symbol G BS._gCurrentObject = Some go -> Mem.load Mint32 m go 0 = Some (OW.slot_v pool k) ->
-  eval_funcall function_entry2 G m (Internal BS.f_cur_obj_update) [] t m' vr -> SpawnWalk.GFP lp m'.
 (* the view unchanged: a coin formation or a box *)
 Lemma row_same : forall rs k PB no so m m' lst lst', Ple (Genv.genv_next G) PB -> SpawnWalk.GFP lp m' -> LP.holdp G m' -> SurfMore.st0 G m' /\ SurfMore.sns G m' ->
   OW.rings m pool la = Some rs -> 0 <= k < OW.NSLOT -> OtherKeep.Hk lp pool la PB no so rs k m m' -> (forall v, rd_view G m = Some v -> rd_view G m' = Some v) ->
@@ -387,9 +382,9 @@ Proof.
   pose proof (LidView.ring_rng pool la m2 rs i k Rg ltac:(unfold OW.NLIST; lia) Ik) as Hk0.
   pose proof HP2 as (((Hh & Pl) & St & _) & _).
   destruct (CoinEntry.coin_hold_ow lp H12 Hsq pool la fl gol gmo sdp gdi bm go bnp bsp PB no so m2 rs fs k Hp Hl E3 E4 E5 Sgo Snp L2 (VP bnp PB no Snp L2) Ssp L1 O C Au Ta Nb
-    (ex_intro _ i (conj Hi Ik)) Rk Lc Cam (proj2 (proj2 (proj2 (proj2 (proj2 HP2))))) t m' vr Ev (conj Hh Pl)) as (HP' & K & LKm & (_ & _ & SMk) & Vw).
+    (ex_intro _ i (conj Hi Ik)) Rk Lc Cam (proj2 (proj2 (proj2 (proj2 (proj2 HP2))))) t m' vr Ev (conj Hh Pl)) as (HP' & K & LKm & (_ & _ & SMk) & Vw & Gx).
   pose proof (SurfSame.lk_sf lp PB no bnp Snp bm m2 O L2 m' LKm) as F.
-  assert (Gx : SpawnWalk.GFP lp m') by (eapply Hgfx; [ exact HA2 | exact (proj2 (proj2 (proj2 (proj2 (proj2 HP2))))) | | exact Rk | exact Sgo | exact Lc | exact Ev ]; cbn [In]; auto).
+  specialize (Gx (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 HP2)))))))).
   apply (row_same rs k PB no so m2 m' lst lst'); try assumption.
   - exact (SurfMore.sm_0 _ _ _ _ SMk St).
   - exact (not_lids m2 k _ Rk ltac:(vm_compute; reflexivity)).
@@ -436,11 +431,10 @@ Proof.
   pose proof HP2 as (((Hh & Pl) & St & _) & _ & _ & _ & Ls & Pn). specialize (Ls Ts).
   unfold OW.sdyn in Bd. rewrite Rk in Bd. change OW.D_BOX with 12 in Bd.
   destruct (BoxEntry.box_hold_ow lp H12 Hsq Hsv pool la fl gol gmo sdp gdi bm go m2 rs fs k Hp Hl E3 E4 E5 Sgo C Au Ta Nb Ik Rk Lc Cam Pn) with (t := t) (m' := m') (vr := vr)
-    as (HP' & PB & no & so & K & (_ & _ & SMk) & Vw & Al & (LY & Np & bnp & bsp & bna & bsa & bdp & S1' & S2 & S3 & S4 & S5 & lo & n & a & B1 & B2 & B3 & L)); [ | exact Ev | exact (conj Hh Pl) | ].
+    as (HP' & PB & no & so & K & (_ & _ & SMk) & Vw & Al & (LY & Np & bnp & bsp & bna & bsa & bdp & S1' & S2 & S3 & S4 & S5 & lo & n & a & B1 & B2 & B3 & L) & Gx); [ | exact Ev | exact (conj Hh Pl) | ].
   { intros PB no so bnp bsp bna bsa bdp S1' S2 S3 S4 S5 L2 L1.
     destruct (room m2 12 Ls ltac:(lia) Bd PB no so bnp bsp bna bsa bdp S1' S2 S3 S4 S5 L2 L1) as (LY & lo & n & a & B1 & B2 & B3 & L & N1 & N2).
     split; [ exact LY | exists lo, n, a ]. repeat (split; [ assumption | ]). intros _. split; [ exact (TabsSine.read_sine G m2 Ta) | lia ]. }
-  assert (Gx : SpawnWalk.GFP lp m') by (eapply Hgfx; [ exact HA2 | exact (proj2 (proj2 (proj2 (proj2 (proj2 HP2))))) | | exact Rk | exact Sgo | exact Lc | exact Ev ]; cbn [In]; auto).
   apply (row_same rs k PB no so m2 m' lst lst'); try assumption.
   - exact (SurfMore.sm_0 _ _ _ _ SMk St).
   - exact (not_lids m2 k _ Rk ltac:(vm_compute; reflexivity)).
@@ -461,7 +455,7 @@ Proof.
   destruct (ow_c m2 O) as (fl & gol & gmo & sdp & gdi & rs1 & fs & E3 & E4 & E5 & C & R1). rewrite Rg in R1. injection R1 as <-.
   destruct (ph_facts m2 Ph) as (Cam & Au & Ta & Nb & Cr & VP).
   pose proof (LidView.ring_rng pool la m2 rs 9 k Rg ltac:(unfold OW.NLIST; lia) Ik) as Hk0.
-  pose proof HP2 as (((Hh & Pl) & St & Sp) & (v & V & W) & _ & _ & Ls & _). specialize (Ls Ts).
+  pose proof HP2 as (((Hh & Pl) & St & Sp) & (v & V & W) & _ & _ & Ls & (_ & _ & Gx0)). specialize (Ls Ts).
   assert (Bd2 : OW.ctrv G m2 + 2 <= OW.NS + OW.DS).
   { unfold OW.sdyn in Bd. rewrite Rk in Bd. change OW.D_BOX with 12 in Bd. change OW.D_LID with 2 in Bd. destruct (OW.runs G pool m2 k OW.BOXS); lia. }
   destruct (lid_in m2 v rs k V Rg Ik Rk) as (l & Rl & Ek & Iv).
@@ -478,7 +472,7 @@ Proof.
     change (Genv.find_symbol G save_file._gCurrCourseNum = Some bc1) in Sc.
     exists (Int.repr FfWorld.WMOTR_COURSE). split; [ unfold gl; rewrite Sc, CM.load_eq; exact (Cr bc1 Sc) | vm_compute; split; discriminate ]. }
   destruct (LidEntry.lid_hold_ow lp H12 Hsq Hsv pool la fl gol gmo sdp gdi bm go m2 rs fs k v l PB no so bnp bsp bna bsa bdp Hp Hl E3 E4 E5 Sgo Snp Ssp S3 S4 S5 L2 L1 C Au Nb Ik Rk Lc Cam
-    Sv LD V Hv Rl Al t m' vr Ev (conj Hh Pl)) as (HP' & K & Rk' & (lo' & n' & a' & B1' & B2' & B3' & L' & _ & _ & SMk) & l' & Rl' & V' & U & Hv').
+    Sv LD V Hv Rl Al t m' vr Ev (conj Hh Pl)) as (HP' & K & Rk' & (lo' & n' & a' & B1' & B2' & B3' & L' & _ & _ & SMk) & l' & Rl' & V' & U & Hv' & Gx).
   pose proof (LidView.rd_lid_k pool m' k l' Rl') as Ek'. pose proof U as (_ & O32 & _).
   assert (Il' : In l' (v_lids (LS.put v l'))).
   { cbn [LS.put v_lids]. apply in_map_iff. exists l. rewrite Ek, Ek', Z.eqb_refl. auto. }
@@ -490,7 +484,7 @@ Proof.
     intros id x [-> | ->] E;
       [ exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m2 m' Mint16signed save_file._gCurrSaveFileNum 0 x K ltac:(vm_compute; reflexivity) E)
       | exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m2 m' Mint16signed CA._gCameraMovementFlags 0 x K ltac:(vm_compute; reflexivity) E) ]. }
-  destruct (row_keep rs k PB no so m2 m' v (LS.put v l') lst lst' (pb_glob PB Np) Co ltac:(eapply Hgfx; [ exact HA2 | exact (proj2 (proj2 (proj2 (proj2 (proj2 HP2))))) | | exact Rk | exact Sgo | exact Lc | exact Ev ]; cbn [In]; auto) Rg Hk0 K V V' eq_refl) as (_ & R); [ .. | exact R ]; try assumption.
+  destruct (row_keep rs k PB no so m2 m' v (LS.put v l') lst lst' (pb_glob PB Np) Co (Gx Gx0) Rg Hk0 K V V' eq_refl) as (_ & R); [ .. | exact R ]; try assumption.
   - intros p. exact (put_vok v l l' p Hv Iv Al U).
   - intros x I N. apply put_other; [ exact I | rewrite Ek'; exact N ].
   - intros x I N. destruct (put_in v l' x I) as [-> | (J & _)]; [ destruct (N Ek') | exact J ].

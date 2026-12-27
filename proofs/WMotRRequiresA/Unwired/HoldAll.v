@@ -7,7 +7,6 @@
 (*     (Hobj_cou_t, Hobj_cou_nt, mario_hole): filled when this is wired in.  *)
 (*   Hmario_turn   Mario's own turn (bhvMario's update and copy): H5 goes in *)
 (*     at Sn0 and comes out at Sn1                                           *)
-(*   Hgfx          gGfxPoolEnd stays in gGfxPools over a coin's, box's, lid's update *)
 (*   Hex, Hexc     EX = the four facts the non-terrain walk needs beside HH  *)
 (*     (NonTerWalk.EX: more, bplace, buddy_env, lists_ok) through the other   *)
 (*     26 pieces of update_objects and the counter.  EnvStage has env3 for    *)
@@ -23,6 +22,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Spa
 From SM64.Proofs.WMotRRequiresA Require Import FpuValue.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop ClearKeep.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame.
+From SM64.Proofs.WMotRRequiresA.Unwired Require HoldEx.
 From SM64.Proofs.WMotRRequiresA.Unwired Require HoldSame HoldBody HoldClear HoldSteps HoldUnl HoldWalk NonTerWalk NonTerTurn BuddyEnv SpawnWalk.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -55,17 +55,12 @@ Hypothesis Hterow : ObjLoop.ter_row G bm A OLP.f_update_objects_starting_at /\ O
 Hypothesis Hsp_sa : ObjLoop.step_row G An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_starting_at.
 Hypothesis Hsp_ts : ObjLoop.step_row G An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_during_time_stop.
 Hypothesis Hspine : forall b, fblk b -> HF.chain G (OP.uo_env b) (fun m => AA Sb m /\ OP.nrv G b m) (HF.tab (fun i m => AA i m /\ OP.nrv G b m)).
-(* ---- the terrain walk: gGfxPoolEnd after a coin formation, a box or a lid (HoldRow.v says why) ---- *)
-Hypothesis Hgfx : forall id k go m t m' vr, A m -> SpawnWalk.PIN lp m -> In id [ObjWorld.COINF; ObjWorld.BOXS; ObjWorld.LIDS] -> ObjWorld.runs G pool m k id = true ->
-  Genv.find_symbol G behavior_script._gCurrentObject = Some go -> Mem.load Mint32 m go 0 = Some (ObjWorld.slot_v pool k) ->
-  eval_funcall function_entry2 G m (Internal behavior_script.f_cur_obj_update) [] t m' vr -> SpawnWalk.GFP lp m'.
 (* ---- Mario ---- *)
 Hypothesis Hmario_turn : forall k m m', NW.FS lp bm bc oc0 SafeB pool la Sn0 m -> NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' ->
   NW.H5 lp bm bc oc0 SafeB pool la Sn1 m'.
 (* ---- EX ---- *)
 Hypothesis Hex : forall b j, fblk b -> (j < 27)%nat -> j <> 16%nat ->
   OP.srel G (OP.uo_env b) (fun m => (AA (HF.fro j) m /\ OP.nrv G b m) /\ X5 (HF.fro j) m) EX (nth j HF.cps Sskip).
-Hypothesis Hexb : forall b m m', fblk b -> A m -> EX m -> OP.noref G b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m' -> EX m'.
 
 (* the walk, all 57 other turns done, in HoldFrame's shape *)
 Theorem h_nonterrain : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m) (X5 Sn1) OLP._update_non_terrain_objects.
@@ -89,6 +84,7 @@ Proof.
   - split; [ eapply HoldSteps.h_reset; eassumption | eapply HoldClear.h_debug2; eassumption ].
   - eapply HoldBody.h_stores; eassumption.
   - eapply HoldBody.h_tsend; eassumption.
+  - intros b m0 m1 _ Ha He N U. eapply HoldEx.ex_blind; eassumption.
   - eapply HoldBody.h_blind; eassumption.
   - eapply HoldBody.h_fresh; eassumption.
 Qed.

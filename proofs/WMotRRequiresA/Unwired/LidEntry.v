@@ -16,6 +16,7 @@ From SM64.Proofs Require SymbolicLinking.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing.
 From SM64.Proofs.WMotRRequiresA Require FfWorld LsContract ObjLoop FpuFloor FpuValue TabDef SurfObj CollWalk CtrBox CtrClosed CtrObj AudioInv.
+From SM64.Proofs.WMotRRequiresA.Unwired Require SpawnWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidView.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd OtherKeep SurfMore.
 Import ListNotations.
@@ -43,7 +44,7 @@ Theorem lid_hold_ow : forall pool la fl gol gmo sdp gdi bm bco m rs fs k v l PB 
   forall t m' vr, eval_funcall function_entry2 G m (Internal behavior_script.f_cur_obj_update) [] t m' vr -> LidPlace.holdp G m ->
   LidPlace.holdp G m' /\ OtherKeep.Hk lp pool la PB no so rs k m m' /\ runs G pool m' k LIDS = true
   /\ LidUpd.SXa lp pool PB no so bnp bsp bna bsa bdp k m m'
-  /\ exists l', rd_lid m' pool k = Some l' /\ rd_view G m' = Some (put v l') /\ upd1 (v_unl v) l l' /\ holdv (put v l') = true.
+  /\ exists l', rd_lid m' pool k = Some l' /\ rd_view G m' = Some (put v l') /\ upd1 (v_unl v) l l' /\ holdv (put v l') = true /\ (SpawnWalk.GFP lp m -> SpawnWalk.GFP lp m').
 Proof.
   intros pool la fl gol gmo sdp gdi bm bco m rs fs k v l PB no so bnp bsp bna bsa bdp Hp Hl Hf Hgl Hmo Hco Snp Ssp Sna Ssa Sdp L2 L1 W Au N Ik Rk Lc Cam Sv LD Rv Hh Rl Lv.
   assert (S : forall q g w, Linking.linkorder q lp -> (prog_defmap q) ! g = Some w -> exists b, Genv.find_symbol G g = Some b)
@@ -91,7 +92,11 @@ Proof.
   assert (Y : LidUpd.SXa lp pool PB no so bnp bsp bna bsa bdp k m m') by (eapply LidUpd.upd_sx; eassumption).
   assert (Z : LidUpd.rk lp pool la PB no so k m rs m' /\ runs G pool m' k LIDS = true) by (eapply LidUpd.upd_rk; eassumption).
   destruct Z as (((k1 & K & Nk) & R) & Rn).
-  split; [ exact X | split; [ | split; [ exact Rn | split; [ exact Y | eapply LidUpd.upd_run; eassumption ] ] ] ].
+  split; [ exact X | split; [ | split; [ exact Rn | split; [ exact Y | ] ] ] ].
+  2:{ assert (U : exists l', rd_lid m' pool k = Some l' /\ rd_view G m' = Some (put v l') /\ upd1 (v_unl v) l l' /\ holdv (put v l') = true) by (eapply LidUpd.upd_run; eassumption).
+    destruct U as (l' & U1 & U2 & U3 & U4). exists l'. split; [ exact U1 | split; [ exact U2 | split; [ exact U3 | split; [ exact U4 | ] ] ] ].
+    intros Gx bpe bg S1 S2. destruct (Gx bpe bg S1 S2) as (o & Lx). exists o.
+    refine (K _ _ _ _ _ Lx). intros i _. right. split; [ apply (UnloadObj.gblk_not G LidView.NBL bpe _ S1); vm_compute; reflexivity | intros (E & _); exact (Gl _ _ S1 E) ]. }
   eapply OtherKeep.hk_kp; eassumption.
 Qed.
 End ENTRY.

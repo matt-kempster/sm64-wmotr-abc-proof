@@ -123,8 +123,8 @@ Hypothesis O : OW.obj_w G bm m.
 Hypothesis S : SV m m'.
 Hypothesis F : SF m m'.
 Hypothesis Eg : gplat G m' = gplat G m.
-(* all but gMarioStates, whose x and z the pole's push writes *)
-Definition kidn : list ident := [OLP._gMarioObject; HoldSame.TS] ++ EnvUnl.two.
+(* all but gMarioStates, whose x and z the pole's push writes, and the time word *)
+Definition kidn : list ident := [OLP._gMarioObject] ++ EnvUnl.two.
 Definition kids : list ident := [OLP._gMarioObject; HoldSame.MS; HoldSame.TS] ++ EnvUnl.two.
 Lemma kidn_s : forall id, In id kidn -> In id kids.
 Proof. intros id I. unfold kidn, kids in *. cbn [app In] in *. tauto. Qed.
@@ -142,8 +142,6 @@ Proof.
   pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as R. pose proof R as R'. rewrite <- k_rg in R'. unfold ring_runs in *.
   rewrite (ObjLoop.rings_nth _ _ _ _ R i Hi) in H. rewrite (ObjLoop.rings_nth _ _ _ _ R' i Hi). injection H as <-. f_equal. apply filter_ext. intros k. apply k_runs.
 Qed.
-Lemma k_time : forall v, rd_view G m = Some v -> zu (gl G m' Mint32 HoldSame.TS 0) = Some (v_time v).
-Proof. intros v V. rewrite k_gl by (unfold kidn; cbn; tauto). exact (proj1 (HoldSame.view_t lp pool la Hp Hl m v V)). Qed.
 Lemma k_miss : forall s x y z r, on_part G m' s -> WallOff.smiss m s x y z r -> WallOff.smiss m' s x y z r.
 Proof.
   intros s x y z r Op H b o Es. destruct (H b o Es) as (R & w & Rw & J). split; [ exact R | ]. exists w. split; [ | exact J ].
@@ -207,6 +205,12 @@ Proof.
   - intros gmo Sg. apply (K1 OLP._gMarioObject); [ unfold kidn; cbn; tauto | exact Sg ].
   - intros p1 k E1 _. rewrite Hp in E1. injection E1 as <-. apply K2; [ vm_compute; discriminate | vm_compute; discriminate ].
 Qed.
+(* and the time word *)
+Hypothesis Kt : forall b ch z, Genv.find_symbol G HoldSame.TS = Some b -> Mem.load ch m' b z = Mem.load ch m b z.
+Lemma k_ts : gl G m' Mint32 HoldSame.TS 0 = gl G m Mint32 HoldSame.TS 0.
+Proof. unfold gl. destruct (Genv.find_symbol G HoldSame.TS) as [b|] eqn:E; [ | reflexivity ]. rewrite !CM.load_eq. exact (Kt b _ _ eq_refl). Qed.
+Lemma k_time : forall v, rd_view G m = Some v -> zu (gl G m' Mint32 HoldSame.TS 0) = Some (v_time v).
+Proof. intros v V. rewrite k_ts. exact (proj1 (HoldSame.view_t lp pool la Hp Hl m v V)). Qed.
 (* and gMarioStates *)
 Hypothesis Km : forall b ch z, Genv.find_symbol G HoldSame.MS = Some b -> Mem.load ch m' b z = Mem.load ch m b z.
 Lemma k_ms : forall ch z, gl G m' ch HoldSame.MS z = gl G m ch HoldSame.MS z.
@@ -215,7 +219,7 @@ Lemma k_view : forall v, rd_view G m = Some v -> rd_view G m' = Some v.
 Proof.
   intros v V. destruct (HoldSame.view_t lp pool la Hp Hl m v V) as (T & X & Z).
   rewrite (HoldSame.sv_view lp bm SafeB pool la Hp Hl m m' v (v_time v) (v_sx v) (v_sz v) O S V); [ destruct v; reflexivity | | | ];
-    first [ rewrite k_gl by (unfold kidn; cbn; tauto) | rewrite k_ms ]; assumption.
+    first [ rewrite k_ts | rewrite k_ms ]; assumption.
 Qed.
 Lemma k_hh : forall i, i = HF.Sn0 \/ i = HF.Sn1 -> HH i m -> HH i m'.
 Proof.
@@ -241,8 +245,9 @@ Theorem k_h5 : forall m m', OW.obj_w G bm m -> SV m m' -> SF m m' -> gplat G m' 
   (forall ch k d, 4 <= d -> d + size_chunk ch <= 608 -> Mem.load ch m' pool (k * OW.OSZ + d) = Mem.load ch m pool (k * OW.OSZ + d)) ->
   forall i, i = HF.Sn0 \/ i = HF.Sn1 -> H5 i m -> H5 i m'.
 Proof.
-  intros m m' O S F Eg K1 K2. refine (k_h5a m m' O S F Eg _ K2 _).
+  intros m m' O S F Eg K1 K2. refine (k_h5a m m' O S F Eg _ K2 _ _).
   - intros id b ch z I. exact (K1 id b ch z (kidn_s id I)).
+  - intros b ch z. apply (K1 HoldSame.TS b ch z). unfold kids. cbn. tauto.
   - intros b ch z. apply (K1 HoldSame.MS b ch z). unfold kids. cbn. tauto.
 Qed.
 
@@ -256,6 +261,7 @@ Proof.
   intros m m' O S F K1 K2 (B & C & D & E).
   assert (Kn : forall id b ch z, In id kidn -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m b z) by (intros id b ch z I; exact (K1 id b ch z (kidn_s id I))).
   assert (Km : forall b ch z, Genv.find_symbol G HoldSame.MS = Some b -> Mem.load ch m' b z = Mem.load ch m b z) by (intros b ch z; apply (K1 HoldSame.MS b ch z); unfold kids; cbn; tauto).
+  assert (Kt : forall b ch z, Genv.find_symbol G HoldSame.TS = Some b -> Mem.load ch m' b z = Mem.load ch m b z) by (intros b ch z; apply (K1 HoldSame.TS b ch z); unfold kids; cbn; tauto).
   split; [ | split; [ | split ] ].
   - eapply k_more; eassumption.
   - eapply k_place; eassumption.
