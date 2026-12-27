@@ -6,8 +6,8 @@
 (* Every frozen turn is proved, and the walk.  Left, by name: Hbox_x and      *)
 (* Hlid_x (EXT for one update of a box, of a lid) and Hcoin_x (the lists     *)
 (* through one update of a coin formation).                                  *)
-(* FOUND: HoldMore's note "a dynamic wall is at z >= 4970, x <= 3000 or       *)
-(* z <= 2000" (LidHold.aside) does not give walls_off.  The wing cap box at   *)
+(* FOUND: HoldMore's note (a dynamic wall is at z >= 4970, x <= 3000 or       *)
+(* z <= 2000, LidHold.aside) does not give walls_off.  The wing cap box at   *)
 (* (-400, 1960, -120) loads its walls INTO the entry's cell (7, 7): its       *)
 (* nearest face is z = -68, 52 from the entry's z = -16, and the wall test    *)
 (* reaches 50.  So SRK needs the new walls' normals (or offsets), and for     *)
@@ -19,6 +19,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require object_list_processor level_update mario surface_load behavior_script behavior_data save_file.
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve.
+From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop ObjRing ClearKeep CollWalk FpuFloor FpuValue.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldTer HoldRow HoldWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd HoldMore SurfSame WallOff BuddyPlace BuddyEnv EnvStage EnvUnl ObjLists NonTerWalk OtherKeep ListRel SpawnWalk TerWalk HoldEx SavePin.
@@ -26,6 +27,7 @@ Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
 Module OL := ObjLists.
+Set Default Timeout 60.
 Module NW := NonTerWalk.
 Module HM := HoldMore.
 Module BP := BuddyPlace.
@@ -236,9 +238,9 @@ Lemma frz_ex : forall k m m' go m1 i, A m -> Genv.find_symbol G behavior_script.
   Mem.store Mint16signed m1 pool (k * OW.OSZ + 2) (Vint i) = Some m' -> EX m -> EX m'.
 Proof.
   intros k m m' go m1 i HA Sgo S1 S2 H.
-  assert (Q : TW m m1 /\ Mem.load Mint32 m1 go 0 = Some (OW.slot_v pool k)) by (eapply gco_tw; eassumption). destruct Q as (T1 & Lc).
+  assert (Q : TW m m1 /\ Mem.load Mint32 m1 go 0 = Some (OW.slot_v pool k)) by (clear H; eapply gco_tw; eassumption). destruct Q as (T1 & Lc).
   pose proof (tw_a _ _ _ _ _ _ _ _ _ T1) as HA1.
-  assert (Q : TW m1 m' /\ Mem.load Mint32 m' go 0 = Some (OW.slot_v pool k)) by (eapply flg_tw; eassumption). destruct Q as (T2 & _).
+  assert (Q : TW m1 m' /\ Mem.load Mint32 m' go 0 = Some (OW.slot_v pool k)) by (clear H; eapply flg_tw; eassumption). destruct Q as (T2 & _).
   exact (tw_ex m1 m' HA1 T2 (tw_ex m m1 HA T1 H)).
 Qed.
 Lemma cur_x : forall b f, (b = false /\ f = OLP.f_update_objects_starting_at \/ b = true /\ f = OLP.f_update_objects_during_time_stop) ->
@@ -251,32 +253,37 @@ Proof.
   split; [ split; [ exact HPP' | ] | exact (conj In2 (conj Tp (conj D2 D3))) ].
   destruct HPP as (HA & HP). destruct HPP' as (HA' & _). rewrite Hp in Q1. injection Q1 as <-. rewrite Hl in Q2. injection Q2 as <-. subst v.
   assert (AR : 0 <= k < OW.NSLOT /\ In k (nth L rs []) /\ nxt k (TerWalk.todo L rs (k :: post)) (TerWalk.todo L rs post)
-    /\ (OW.runs G pool m k OW.COINF = true \/ L = 9%nat /\ (OW.runs G pool m k OW.BOXS = true \/ OW.runs G pool m k OW.LIDS = true))) by (eapply at_ring; eassumption).
+    /\ (OW.runs G pool m k OW.COINF = true \/ L = 9%nat /\ (OW.runs G pool m k OW.BOXS = true \/ OW.runs G pool m k OW.LIDS = true))) by (clear Hx; eapply at_ring; eassumption).
   destruct AR as (Hk & I & Nx & Sc).
   assert (Il : L = 9%nat -> In k (TerWalk.todo L rs (k :: post))) by (intros ->; left; reflexivity).
+  assert (CR : OW.runs G pool m k OW.COINF = true -> HoldRow.RUN lp bm pool la bc oc0 SafeB k m m' -> HoldRow.done lp pool la rs (TerWalk.todo L rs post) m'
+    /\ XR (fun PB no m2 => SurfSame.LK lp PB no m2 m' /\ PBP PB no m2) rs k m m').
+  { intros Sc0 R0. assert (HL' : (0 < L < 12)%nat) by (destruct HL as [-> | ->]; lia).
+    exact (coin_row lp H12 bm pool la Hp Hl bc oc0 SafeB Hsq rs k L m m' _ _ R0 HA HP Rg HL' I Sc0 HC Nx). }
   destruct Hbf as [(-> & ->) | (-> & ->)].
-  - assert (R : HoldRow.RUN lp bm pool la bc oc0 SafeB k m m') by (eapply sa_run; eassumption).
+  - assert (R : HoldRow.RUN lp bm pool la bc oc0 SafeB k m m') by (clear Hx; eapply sa_run; eassumption).
     destruct Sc as [Sc | (-> & Sc)].
-    + eapply (coin_ex L rs k m m'); try eassumption. eapply proj2. eapply (coin_row lp H12 bm pool la Hp Hl bc oc0 SafeB) with (i := L); try eassumption. destruct HL as [-> | ->]; lia.
+    + exact (coin_ex L rs k m m' HA HA' Hx Rg HL I Sc (proj2 (CR Sc R))).
     + assert (Go : exists id, (id = OW.BOXS \/ id = OW.LIDS) /\ OW.runs G pool m k id = true /\ XR (fun _ _ _ => True) rs k m m').
-      { destruct Sc as [Sc | Sc]; [ exists OW.BOXS | exists OW.LIDS ]; (split; [ auto | split; [ exact Sc | eapply proj2 ] ]).
-        - eapply box_row with (lst := TerWalk.todo 9 rs (k :: post)); try eassumption; [ exact (Kb Ts) | exact (Il eq_refl) ].
-        - eapply lid_row with (lst := TerWalk.todo 9 rs (k :: post)); try eassumption; [ exact (Kb Ts) | exact (Il eq_refl) ]. }
+      { destruct Sc as [Sc | Sc]; [ exists OW.BOXS | exists OW.LIDS ]; (split; [ auto | split; [ exact Sc | ] ]).
+        - assert (Q : HoldRow.done lp pool la rs (TerWalk.todo 9 rs post) m' /\ XR (fun _ _ _ => True) rs k m m'); [ | exact (proj2 Q) ].
+          exact (box_row lp H12 bm pool la Hp Hl bc oc0 SafeB Hsq Hsv rs k m m' _ _ R HA HP Ts Rg I Sc (Kb Ts) (Il eq_refl) HC Nx).
+        - assert (Q : HoldRow.done lp pool la rs (TerWalk.todo 9 rs post) m' /\ XR (fun _ _ _ => True) rs k m m'); [ | exact (proj2 Q) ].
+          exact (lid_row lp H12 bm pool la Hp Hl bc oc0 SafeB Hsq Hsv rs k m m' _ _ R HA HP Ts Rg I Sc (Kb Ts) (Il eq_refl) HC Nx). }
       destruct Go as (id & Hid & Rk & X). refine (xr_ex _ 9%nat rs k m m' HA HA' Hx Rg HL I X _). intros m2 PB no T HP2 Hx2 U _.
       pose proof (tw_s _ _ _ _ _ _ _ _ _ T) as Sv. pose proof (tw_t _ _ _ _ _ _ _ _ _ T) as Et. rewrite Ts in Et.
       pose proof (rings_same lp pool la Hl m m2 Sv) as Er. rewrite Rg in Er. rewrite <- (runs_same lp pool m m2 k id Sv) in Rk.
-      destruct Hid as [-> | ->]; [ apply (Hbox_x k rs) | apply (Hlid_x k rs) ]; try assumption; exact (tw_a _ _ _ _ _ _ _ _ _ T).
+      destruct Hid as [-> | ->]; [ exact (Hbox_x k rs m2 m' (tw_a _ _ _ _ _ _ _ _ _ T) HP2 Hx2 Et Er I Rk U) | exact (Hlid_x k rs m2 m' (tw_a _ _ _ _ _ _ _ _ _ T) HP2 Hx2 Et Er I Rk U) ].
   - destruct Sc as [Sc | (-> & Sc)].
-    + assert (R : TW m m' \/ HoldRow.RUN lp bm pool la bc oc0 SafeB k m m') by (eapply ts_run; eassumption). destruct R as [R | R]; [ exact (tw_ex m m' HA R Hx) | ].
-      eapply (coin_ex L rs k m m'); try eassumption. eapply proj2. eapply (coin_row lp H12 bm pool la Hp Hl bc oc0 SafeB) with (i := L); try eassumption. destruct HL as [-> | ->]; lia.
+    + assert (R : TW m m' \/ HoldRow.RUN lp bm pool la bc oc0 SafeB k m m') by (clear Hx; eapply ts_run; eassumption). destruct R as [R | R]; [ exact (tw_ex m m' HA R Hx) | ].
+      exact (coin_ex L rs k m m' HA HA' Hx Rg HL I Sc (proj2 (CR Sc R))).
     + change (CL (k :: post) m) in HC.
       assert (X : exists go m1 i, Genv.find_symbol G behavior_script._gCurrentObject = Some go /\ Mem.store Mint32 m go 0 (OW.slot_v pool k) = Some m1
-        /\ Mem.store Mint16signed m1 pool (k * OW.OSZ + 2) (Vint i) = Some m') by (eapply proj2; eapply ts_frozen with (pre := pre) (k := k) (m := m) (le := le); eassumption).
+        /\ Mem.store Mint16signed m1 pool (k * OW.OSZ + 2) (Vint i) = Some m') by (clear Hx; eapply proj2; eapply ts_frozen with (pre := pre) (k := k) (m := m) (le := le); eassumption).
       destruct X as (go & m1 & i & Sgo & S1 & S2). exact (frz_ex k m m' go m1 i HA Sgo S1 S2 Hx).
 Qed.
 
 (* HoldAll's Hex_ter *)
-Hypothesis HSafeB_syms : SafeB_syms_ok lp SafeB.
 Theorem ter_ex : ObjPhase.call_rel G (fun m => HF.AA lp bm bc oc0 SafeB Sc m /\ HF.X5 lp bm bc oc0 SafeB pool la EX Sc m) EX OLP._update_terrain_objects.
 Proof.
   intros bf fd m vargs t m' vr S F H Ev.

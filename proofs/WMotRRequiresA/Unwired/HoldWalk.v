@@ -173,7 +173,6 @@ Proof.
     as ((_ & HP') & HC'); try assumption.
   - intros m0 b c m1 (X & Y) Sb St. destruct (ctr_tw m0 b c m1 X Sb St) as (X' & Y' & _). exact (conj X' (Y' Y)).
   - intros l m0 b c m1 (X & _) Y Sb St. destruct (ctr_tw m0 b c m1 X Sb St) as (_ & _ & Y'). exact (Y' l Y).
-  - exact H0.
   - destruct HP' as (Co' & (w & V' & W') & P' & Hs' & _). destruct HC' as (w1 & V1 & _ & N & _). rewrite V' in V1. injection V1 as <-.
     split; [ exact Co' | split; [ | exact (conj P' Hs') ] ]. exists w. split; [ exact V' | ]. unfold vok in W'. apply andb_prop in W' as [W' _]. rewrite W'. cbn [andb].
     unfold nod0, lead. destruct (v_unl w); [ cbn [negb orb] | reflexivity ].
