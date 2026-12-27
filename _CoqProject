@@ -603,6 +603,7 @@ proofs/WMotRRequiresA/Unwired/HoldWalk.v
 proofs/WMotRRequiresA/Unwired/HoldSteps.v
 proofs/WMotRRequiresA/Unwired/LvlSave.v
 proofs/WMotRRequiresA/Unwired/CamWrites.v
+proofs/WMotRRequiresA/Unwired/CamFlag.v
 proofs/WMotRRequiresA/Unwired/CamHoleTab.v
 proofs/WMotRRequiresA/Unwired/CamHole.v
 proofs/WMotRRequiresA/Unwired/CamLive.v
