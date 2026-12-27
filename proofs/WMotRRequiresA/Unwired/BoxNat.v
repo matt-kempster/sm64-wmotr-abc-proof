@@ -24,7 +24,7 @@ From SM64.Proofs.WMotRRequiresA Require RenderAnim UnloadObj LsContract ObjLoop 
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts SurfTov SurfRead SurfObj SurfLocm.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView OtherKeep SlotUpd BoxUpd BoxAct2 BoxLoad BoxLoop BoxHold.
 From SM64.Proofs.WMotRRequiresA.Unwired Require SpawnWalk SpawnHold BoxSpawn CoinHold.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd LidMove LidSurf SurfMore.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd LidMove LidSurf SurfMore ListRel.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -137,7 +137,9 @@ Hypothesis gv : forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m
 Notation oo := (k0 * OSZ).
 Notation KD := (LU.KDg pool k0).
 Notation HK := (Hk lp pool la PB no so rs k0).
-Notation SD := (SDk lp pool k0).
+Notation SD0 := (SDk lp pool k0).
+Notation SD := (SDL lp pool k0).
+Notation SQL0 := (SQL lp pool k0).
 Notation SQ := (SQk lp pool k0).
 Notation cur m := (Mem.load Mint32 m bco 0 = Some (slot_v pool k0)).
 Notation OWR := (Ow pool bcc k0).
@@ -236,9 +238,18 @@ Proof.
 Qed.
 Lemma wn_pool : forall q, Wn pool q -> Dw (q - oo).
 Proof. intros q [(_ & D) | [E | [E | [E | E]]]]; [ exact D | destruct (Gl _ _ Hp (proj1 E)) | .. ]; exfalso; revert E; [ ne Hp Sna | ne Hp Ssa | ne Hp Sdp ]. Qed.
-Lemma wn_rr : forall m m', fr Wn m m' -> HK m0 m -> SD m m' -> RR m m'.
+Lemma wn_rr : forall m m', fr Wn m m' -> HK m0 m -> SD0 m m' -> RR m m'.
 Proof.
-  intros m m' R K S. constructor; [ exact (proj1 R) | | exact S | | | ].
+  intros m m' R K S.
+  assert (Xl : ListRel.LSR G k0 m m').
+  { apply (lsr_F lp pool la PB no so Hp Hl k0 rs m0 Ir Wn m m' K R).
+    - intros q W. apply wn_pool in W. unfold Dw in W. lia.
+    - intros g b q I Sg [(-> & _) | [(-> & _) | [-> | [-> | ->]]]]; [ | exact (Gl _ _ Sg eq_refl) | .. ].
+      + exact (rds_ne G g _ _ I (or_introl eq_refl) Sg Hp).
+      + exact (rds_ne G g _ _ I (or_intror (or_intror (or_introl eq_refl))) Sg Sna).
+      + exact (rds_ne G g _ _ I (or_intror (or_intror (or_intror (or_introl eq_refl)))) Sg Ssa).
+      + exact (rds_ne G g _ _ I (or_intror (or_intror (or_intror (or_intror (or_introl eq_refl))))) Sg Sdp). }
+  constructor; [ exact (proj1 R) | | exact (conj S Xl) | | | ].
   - apply (hk_fr lp pool la PB no so rs k0 m0 Vr Wn m m' R).
     + intros b q W [(E & j & d & Hj & Hd & Eq & _ & [N | []]) | (N & N2)].
       * subst b. apply wn_pool in W. unfold Dw, OSZ in *. lia.
@@ -271,13 +282,13 @@ Hypothesis Bxyz : In (x, y, z) box_xyz.
 Notation NPx := (NP lp pool la bco bcc PB no so k0 rs x y z BZG).
 Notation PREx := (PRE lp pool la bco PB no so k0 rs x y z m0 GLs).
 Notation CB := (Cb pool k0 x y z True).
-Lemma np_mk : forall a t m m', RR m m' -> cur m -> BZ m' -> SpawnWalk.GFP lp m' -> (exists a', 0 <= a' <= 5 /\ (a' = 4 -> SQ m m') /\ Ac pool k0 a' a t m' /\ let '(a2, _, t2) := tailc a' a t in CB a2 t2 m') -> NPx a t m m'.
+Lemma np_mk : forall a t m m', RR m m' -> cur m -> BZ m' -> SpawnWalk.GFP lp m' -> (exists a', 0 <= a' <= 5 /\ (a' = 4 -> SQL0 m m') /\ Ac pool k0 a' a t m' /\ let '(a2, _, t2) := tailc a' a t in CB a2 t2 m') -> NPx a t m m'.
 Proof. intros a t m m' [R1 R2 R3 R4 R5 R6] C B Gx E. exact (conj R1 (conj R2 (conj R3 (conj (conj B Gx) (conj (R4 C) (conj R5 (conj R6 E))))))). Qed.
 Lemma np_pre : forall a t m mm m', RR m mm -> SQ m mm -> cur m -> NPx a t mm m' -> NPx a t m m'.
 Proof.
   intros a t m mm m' R Q C (N1 & N2 & N3 & N4 & N5 & N6 & N7 & a' & Ba & Sq & N8).
   apply np_mk; [ exact (rr_t _ _ _ R (Build_RR _ _ N1 N2 N3 (fun _ => N5) N6 N7)) | exact C | exact (proj1 N4) | exact (proj2 N4) | ].
-  exists a'. exact (conj Ba (conj (fun E => sq_tr _ _ _ _ _ _ Q (Sq E)) N8)).
+  exists a'. exact (conj Ba (conj (fun E => sq_tr _ _ _ _ _ _ (conj (r_sd _ _ R) (proj2 Q)) (Sq E)) N8)).
 Qed.
 (* a box in any action but 4 is live *)
 Lemma blv_lbit : forall m a, LP.blv m pool oo a -> a <> 4 -> lbit pool k0 m.
@@ -425,7 +436,7 @@ Proof.
   pose proof (kd_w W D2 a b Sa R C) as K.
   split; [ split; [ exact (SpawnHold.spw_back _ _ _ _ _ _ _ _ _ _ I (proj1 Sa)) | split; [ exists lo, n, ac; auto | exact (hk_t _ _ _ _ _ _ _ _ _ _ _ Ka H) ] ] | ].
   split; [ | exact K ]. split; [ | split; [ | split; [ exact St | split; [ | exact Sm ] ] ] ].
-  - constructor; [ exact (Mem.unchanged_on_nextblock _ _ _ (proj1 R)) | exact H | exact Sd | | | ].
+  - constructor; [ exact (Mem.unchanged_on_nextblock _ _ _ (proj1 R)) | exact H | exact (conj Sd (proj2 (proj2 R))) | | | ].
     + intros L0. exact (SpawnHold.keep_gl lp pool Hp k0 rs W a b _ _ _ _ _ R Hco eq_refl L0).
     + intros ch q v L0. exact (SpawnHold.keep_gl lp pool Hp k0 rs W a b _ _ _ _ _ R Hcc eq_refl L0).
     + intros ch d v Q L0. apply (K ch d v); [ | exact L0 ]. intros i Hi. specialize (Q i Hi). unfold D2. lia.
@@ -601,7 +612,7 @@ Theorem box_hold_ok : vm_ok G pool m0 k0 -> runs G pool m0 k0 BOXS = true -> BW 
   cam_ok lp PB no so m0 ->
   forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> LP.holdp G m0 ->
   LP.holdp G m' /\ Hk lp pool la PB no so rs k0 m0 m' /\ SDk lp pool k0 m0 m' /\ (forall v, rd_view G m0 = Some v -> rd_view G m' = Some v)
-    /\ (lbit pool k0 m' \/ forall obj, SurfMore.SM G obj m0 m') /\ BZ m' /\ SpawnWalk.GFP lp m'.
+    /\ (lbit pool k0 m' \/ forall obj, SurfMore.SM G obj m0 m') /\ (same_scr pool k0 m0 m' /\ ListRel.LSR G k0 m0 m') /\ BZ m' /\ SpawnWalk.GFP lp m'.
 Proof.
   intros V R B Gs M Vc Vm Vk. exact (box_hold lp H12 Hsq pool la gmo bco bcc PB BB no so Hp Hl Hmo Hco Hcc SBB Gl k0 rs m0 Vr Ir gv PBv GLs BZG gss gxg
     nat_ok V R B Gs M Vc Vm Vk).

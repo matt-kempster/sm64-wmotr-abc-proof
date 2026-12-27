@@ -21,7 +21,7 @@ From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing.
 From SM64.Proofs.WMotRRequiresA Require FfWorld LsContract ObjLoop FpuFloor FpuValue TabDef SurfObj CollWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidView SlotUpd BoxLoad BoxHold BoxNat.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold LidPlace OtherKeep SpawnHold SurfMore TabsSine.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold LidPlace OtherKeep SpawnHold SurfMore TabsSine ListRel.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -54,7 +54,7 @@ Theorem box_hold_ow : forall pool la fl gol gmo sdp gdi bm bco m rs fs k,
   forall t m' vr, eval_funcall function_entry2 G m (Internal behavior_script.f_cur_obj_update) [] t m' vr -> LidPlace.holdp G m ->
   LidPlace.holdp G m' /\ exists PB no so, OtherKeep.Hk lp pool la PB no so rs k m m' /\ OtherKeep.SDk lp pool k m m'
     /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v)
-    /\ (SlotUpd.lbit pool k m' \/ forall obj, SurfMore.SM G obj m m')
+    /\ (SlotUpd.lbit pool k m' \/ forall obj, SurfMore.SM G obj m m') /\ (OtherKeep.same_scr pool k m m' /\ ListRel.LSR G k m m')
     /\ BXS PB no so m' /\ SpawnWalk.GFP lp m'.
 Proof.
   intros pool la fl gol gmo sdp gdi bm bco m rs fs k Hp Hl Hf Hgl Hmo Hco W Au Ta N Ik Rk Lc Cam Pin Ls.
@@ -78,13 +78,13 @@ Proof.
   destruct (ObjWorld.ow_bhv _ _ _ _ _ _ _ _ _ _ _ _ W) as (Bh & B3).
   intros t m' vr Ev HH. enough (Go : LidPlace.holdp G m' /\ OtherKeep.Hk lp pool la PB no so rs k m m' /\ OtherKeep.SDk lp pool k m m'
     /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v)
-    /\ (SlotUpd.lbit pool k m' \/ forall obj, SurfMore.SM G obj m m')
+    /\ (SlotUpd.lbit pool k m' \/ forall obj, SurfMore.SM G obj m m') /\ (OtherKeep.same_scr pool k m m' /\ ListRel.LSR G k m m')
     /\ BXS PB no so m' /\ SpawnWalk.GFP lp m')
     by (destruct Go as (Go1 & Go2); exact (conj Go1 (ex_intro _ PB (ex_intro _ no (ex_intro _ so Go2))))).
   enough (Go : LidPlace.holdp G m' /\ OtherKeep.Hk lp pool la PB no so rs k m m' /\ OtherKeep.SDk lp pool k m m'
     /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v)
-    /\ (SlotUpd.lbit pool k m' \/ forall obj, SurfMore.SM G obj m m') /\ BLS lp PB no so bnp bsp bna bsa bdp m' /\ SpawnWalk.GFP lp m').
-  { destruct Go as (G1 & G2 & G3 & G4 & G5 & G6 & G7). repeat (split; [ assumption | ]). split; [ | exact G7 ]. split; [ exact (proj1 B) | split; [ exact Np | ] ].
+    /\ (SlotUpd.lbit pool k m' \/ forall obj, SurfMore.SM G obj m m') /\ (OtherKeep.same_scr pool k m m' /\ ListRel.LSR G k m m') /\ BLS lp PB no so bnp bsp bna bsa bdp m' /\ SpawnWalk.GFP lp m').
+  { destruct Go as (G1 & G2 & G3 & G4 & G5 & Gs & G6 & G7). repeat (split; [ assumption | ]). split; [ | exact G7 ]. split; [ exact (proj1 B) | split; [ exact Np | ] ].
     exists bnp, bsp, bna, bsa, bdp. repeat (split; [ assumption | ]). exact G6. }
   revert t m' vr Ev HH. refine (box_hold_ok lp H12 Hsq Hsv pool la bco bcc PB BB Hp Hl Hco Hcc fl bpg gol Hf Hb Hgl SBB Gl no so bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp (proj1 B)
     k rs m Hk Vr Ik Gv gmo Hmo Pv (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic) Rk _ _ _ _ _ _).

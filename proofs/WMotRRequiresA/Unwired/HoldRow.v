@@ -438,7 +438,7 @@ Proof.
   rewrite (Kg SL._gSurfacesAllocated b Mint32 0 ltac:(unfold SurfObj.ldr; cbn [app In]; tauto) Sb). reflexivity.
 Qed.
 Theorem box_row : forall rs k m m' lst lst', RUN k m m' -> A m -> PW m -> OW.tsa G m = false -> OW.rings m pool la = Some rs -> In k (nth 9 rs []) ->
-  OW.runs G pool m k OW.BOXS = true -> OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS -> In k lst -> CL lst m -> nxt k lst lst' -> done rs lst' m' /\ XR (fun _ _ _ => True) rs k m m'.
+  OW.runs G pool m k OW.BOXS = true -> OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS -> In k lst -> CL lst m -> nxt k lst lst' -> done rs lst' m' /\ XR (fun _ _ m2 => OtherKeep.same_scr pool k m2 m' /\ ListRel.LSR G k m2 m') rs k m m'.
 Proof.
   intros rs k m m' lst lst' (go & m2 & t & vr & Sgo & T & Lc & Ev) HA HP Ts Rg Ik Rk Bd Il HC Nx.
   rewrite <- (run_ctr m m2 k T (proj1 (a_ow lp bm bc oc0 SafeB m HA))) in Bd. rewrite <- (tw_t _ _ T) in Ts.
@@ -451,11 +451,11 @@ Proof.
   pose proof HP2 as (((Hh & Pl) & St & _) & _ & _ & _ & Ls & Pn). specialize (Ls Ts).
   unfold OW.sdyn in Bd. rewrite Rk in Bd. change OW.D_BOX with 12 in Bd.
   destruct (BoxEntry.box_hold_ow lp H12 Hsq Hsv pool la fl gol gmo sdp gdi bm go m2 rs fs k Hp Hl E3 E4 E5 Sgo C Au Ta Nb Ik Rk Lc Cam Pn) with (t := t) (m' := m') (vr := vr)
-    as (HP' & PB & no & so & K & (_ & _ & SMk) & Vw & Al & (LY & Np & bnp & bsp & bna & bsa & bdp & S1' & S2 & S3 & S4 & S5 & lo & n & a & B1 & B2 & B3 & L) & Gx); [ | exact Ev | exact (conj Hh Pl) | ].
+    as (HP' & PB & no & so & K & (_ & _ & SMk) & Vw & Al & Sx & (LY & Np & bnp & bsp & bna & bsa & bdp & S1' & S2 & S3 & S4 & S5 & lo & n & a & B1 & B2 & B3 & L) & Gx); [ | exact Ev | exact (conj Hh Pl) | ].
   { intros PB no so bnp bsp bna bsa bdp S1' S2 S3 S4 S5 L2 L1.
     destruct (room m2 12 Ls ltac:(lia) Bd PB no so bnp bsp bna bsa bdp S1' S2 S3 S4 S5 L2 L1) as (LY & lo & n & a & B1 & B2 & B3 & L & N1 & N2).
     split; [ exact LY | exists lo, n, a ]. repeat (split; [ assumption | ]). intros _. split; [ exact (TabsSine.read_sine G m2 Ta) | lia ]. }
-  split; [ | exists go, m2, PB, no, so, t, vr; repeat (split; [ assumption | ]); split; [ intros v0 V0; exists v0; split; [ exact (Vw v0 V0) | auto ] | exact I ] ].
+  split; [ | exists go, m2, PB, no, so, t, vr; repeat (split; [ assumption | ]); split; [ intros v0 V0; exists v0; split; [ exact (Vw v0 V0) | auto ] | exact Sx ] ].
   apply (row_same rs k PB no so m2 m' lst lst'); try assumption.
   - exact (SurfMore.sm_0 _ _ _ _ SMk St).
   - exact (not_lids m2 k _ Rk ltac:(vm_compute; reflexivity)).
