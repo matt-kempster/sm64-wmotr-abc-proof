@@ -360,8 +360,8 @@ Lemma row_same : forall rs k PB no so m m' lst lst', Ple (Genv.genv_next G) PB -
 Proof.
   intros rs k PB no so m m' lst lst' Np HP' St Rg Hk0 K Vw NL Nm Nk Ls HP HC (J1 & J2). pose proof HP as ((_ & _ & Sp) & (v & V & _) & _).
   assert (Co : core m').
-  { split; [ exact HP' | split; [ exact St | ] ]. apply (SavePin.sav_pin_gl G m m'); [ | exact Sp ]. intros x E.
-    exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m m' Mint16signed save_file._gCurrSaveFileNum 0 x K ltac:(vm_compute; reflexivity) E). }
+  { split; [ exact HP' | split; [ exact St | ] ]. apply (SavePin.pins_gl G m m'); [ | rewrite (SavePin.view_cut G m v V), (SavePin.view_cut G m' v (Vw v V)); reflexivity | exact Sp ].
+    intros id x [-> | ->] E; exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m m' Mint16signed _ 0 x K ltac:(vm_compute; reflexivity) E). }
   destruct (row_keep rs k PB no so m m' v v lst lst' (pb_glob PB Np) Co Rg Hk0 K V (Vw v V) eq_refl (fun _ e => e) (fun _ i _ => i) (fun _ i _ => i)) as (_ & Q);
     try assumption.
   intros U x I D. exact (conj U (conj I (conj D (not_lid m v rs k x V Rg NL I)))).
@@ -464,7 +464,7 @@ Proof.
   assert (LD : LidUpd.LD0 lp PB no so bnp bsp bna bsa bdp m2).
   { split; [ exact LY | exists lo, n, a ]. repeat (split; [ assumption | ]). intros _. split; [ exact (TabsSine.read_sine G m2 Ta) | lia ]. }
   assert (Sv : LidView.sav_ok lp m2).
-  { split; [ exact Sp | ]. destruct (linkorder_resolves_symbol lp level_update.prog save_file._gCurrCourseNum _ (linked12_LO_lvl lp H12) ltac:(vm_compute; reflexivity)) as (bc1 & Sc).
+  { split; [ exact (proj1 Sp) | ]. destruct (linkorder_resolves_symbol lp level_update.prog save_file._gCurrCourseNum _ (linked12_LO_lvl lp H12) ltac:(vm_compute; reflexivity)) as (bc1 & Sc).
     change (Genv.find_symbol G save_file._gCurrCourseNum = Some bc1) in Sc.
     exists (Int.repr FfWorld.WMOTR_COURSE). split; [ unfold gl; rewrite Sc, CM.load_eq; exact (Cr bc1 Sc) | vm_compute; split; discriminate ]. }
   destruct (LidEntry.lid_hold_ow lp H12 Hsq Hsv pool la fl gol gmo sdp gdi bm go m2 rs fs k v l PB no so bnp bsp bna bsa bdp Hp Hl E3 E4 E5 Sgo Snp Ssp S3 S4 S5 L2 L1 C Au Nb Ik Rk Lc Cam
@@ -476,8 +476,8 @@ Proof.
   { destruct (live l') eqn:Lx; [ left | right; exists (LS.put v l'), l'; exact (conj V' (conj Il' (conj Ek' Lx))) ].
     destruct (LidView.rd_lid_inv pool m' k l' Rl') as (_ & (g & Lg & Eg) & _). rewrite CM.load_eq in Lg. exists g. split; [ exact Lg | rewrite <- Eg; exact Lx ]. }
   assert (Co : core m').
-  { split; [ exact HP' | split; [ exact (SurfMore.sm_0 _ _ _ _ SMk St) | ] ]. apply (SavePin.sav_pin_gl G m2 m'); [ | exact Sp ]. intros x E.
-    exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m2 m' Mint16signed save_file._gCurrSaveFileNum 0 x K ltac:(vm_compute; reflexivity) E). }
+  { split; [ exact HP' | split; [ exact (SurfMore.sm_0 _ _ _ _ SMk St) | ] ]. apply (SavePin.pins_gl G m2 m'); [ | rewrite (SavePin.view_cut G m2 v V), (SavePin.view_cut G m' _ V'); reflexivity | exact Sp ].
+    intros id x [-> | ->] E; exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m2 m' Mint16signed _ 0 x K ltac:(vm_compute; reflexivity) E). }
   destruct (row_keep rs k PB no so m2 m' v (LS.put v l') lst lst' (pb_glob PB Np) Co Rg Hk0 K V V' eq_refl) as (_ & R); [ .. | exact R ]; try assumption.
   - intros p. exact (put_vok v l l' p Hv Iv Al U).
   - intros x I N. apply put_other; [ exact I | rewrite Ek'; exact N ].

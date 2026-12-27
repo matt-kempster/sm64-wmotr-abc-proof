@@ -42,7 +42,7 @@ From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase RenderKeep FfWorld LevelWalk LevelGvars CamRows CamFootTable CamFootKit CamFootInst
   FpuFloor AudioInv LevelFlank LevelKeep PollKeep BhvVM.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody HoldSteps.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LvlSave.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LvlSave SavePin.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -65,6 +65,7 @@ Record CAM (v w : view) : Prop := {
   c_pos : 0 <= v_cut w;
   c_req : Z.testbit (v_time w) T_REQ = true ->
     isin (v_cut w) STOPC = true \/ Z.testbit (v_time v) T_REQ = true /\ (isin (v_cut v) STOPC = false \/ isin (v_act v) STOPA = true);
+  c_msg : Z.testbit (v_time w) T_REQ = true -> isin (v_act v) STOPA = true \/ msg0 w = true;
   c_act : Z.testbit (v_time w) T_ACT = Z.testbit (v_time v) T_ACT }.
 
 
@@ -132,9 +133,10 @@ Proof.
     destruct (c_idle _ _ C E0 E) as (-> & ->). rewrite E0 in H. cbn [Z.eqb implb] in H. apply andb_prop in H as [A B].
     apply Z.eqb_eq in A, B. exact (conj A B).
   - destruct (Z.testbit (v_time w) T_REQ) eqn:T; [ | reflexivity ]. cbn [implb].
+    destruct (c_msg _ _ C T) as [M | M]; [ rewrite M; reflexivity | ]. rewrite M, andb_true_r.
     destruct (c_req _ _ C T) as [X | (X & Y)]; [ rewrite X; apply orb_true_r | ].
     destruct Y as [Y | Y]; [ | rewrite Y; reflexivity ].
-    match goal with K : implb (Z.testbit (v_time v) T_REQ) _ = true |- _ => rewrite X, Y in K; cbn [implb] in K; rewrite orb_false_r in K; rewrite K end. reflexivity.
+    match goal with K : implb (Z.testbit (v_time v) T_REQ) _ = true |- _ => rewrite X, Y in K; cbn [implb andb] in K; rewrite orb_false_r in K; rewrite K end. reflexivity.
   - apply forallb_forall. intros l I. pose proof (holdv_lid v l Hv I) as K. unfold lid_ok in *. rewrite E1.
     destruct (v_unl v) eqn:U; [ | exact K ]. destruct (c_lid l I U) as (Hd & c & Ec & Rc & Kc & Ld).
     apply orb_true_iff. right. unfold d2. rewrite (c_held Hd), Ec. exact (c_cam c Rc Kc Ld).
@@ -205,6 +207,7 @@ Record camr (m0 m : mem) (v w : view) : Prop := {
   r_shot : zs (gl G m Mint16signed CA._sCutsceneShot 0) = Some (v_shot w);
   r_obj : zu (gl G m Mint8unsigned CA._sObjectCutscene 0) = Some (v_obj w);
   r_rec : zu (gl G m Mint8unsigned CA._gRecentCutscene 0) = Some (v_rec w);
+  r_ini : SavePin.cam_ini G m0 -> SavePin.cam_ini G m;
   r_cam : CAM v w }.
 
 Lemma phiw_next : forall m, RenderKeep.phiw lp bm m -> Ple (Genv.genv_next G) (Mem.nextblock m).
@@ -261,7 +264,8 @@ Proof.
     rewrite !CM.load_eq. exact (fp_glob m0 m Ph F PLA bg ltac:(inl) Sg _ _). }
   assert (S' : HF.S1 lp pool la m0 -> HF.S1 lp pool la m) by exact (hs_S1 lp pool la Hl m0 m v w S Sf V W Li).
   split; [ | split; [ split | split ] ].
-  - apply (hs_core lp pool la Hp Hl m0 m v w S Sf Hc V W (cam_holdv v w C Hv Al Rd) Li). intros Uw Hw. rewrite U in Uw. split; [ exact Uw | ].
+  - apply (hs_core lp pool la Hp Hl m0 m v w S Sf Hc V W (cam_holdv v w C Hv Al Rd) Li). 2: { intros (P1 & P2). exact (conj (sv_sav0 lp pool m0 m S P1) (r_ini _ _ _ _ R P2)). }
+    intros Uw Hw. rewrite U in Uw. split; [ exact Uw | ].
     destruct (held v) eqn:H; [ rewrite (c_held v w C H) in Hw; discriminate Hw | reflexivity ].
   - exists w. split; [ exact W | ]. rewrite E2, E1, Al, We, Gp. unfold platv in *. rewrite (cam_gate v w C Hv Al Rd), Pv. reflexivity.
   - exact (hs_PL lp pool la Hl m0 m S Gp P).

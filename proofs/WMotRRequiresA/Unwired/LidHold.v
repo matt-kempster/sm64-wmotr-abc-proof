@@ -230,9 +230,15 @@ Definition lid_ok (v : view) (l : lid) : bool :=
    8): never on the way there *)
 Definition at_start (l : lid) : bool := (l_off l =? 0) || (l_off l =? 32).
 
+(* 2026-12-26: READ_MESSAGE owns a requested stop only in its first shot,
+   whose end clears it; the last shot does not (cutscene_read_message_end).  The
+   shot ends at LOOP (0x7FFF), set in the frame that clears the stop: between
+   frames its clock is at most 0x3FFF *)
+Definition READ : Z := 171.             (* CUTSCENE_READ_MESSAGE *)
+Definition msg0 (v : view) : bool := implb (v_cut v =? READ) ((v_shot v =? 0) && (0 <=? v_ctm v) && (v_ctm v <=? 16383)).
 Definition holdv (v : view) : bool :=
   implb (v_cut v =? 0) ((v_ctm v =? 0) && (v_shot v =? 0))
-  && implb (Z.testbit (v_time v) T_REQ) (isin (v_act v) STOPA || isin (v_cut v) STOPC)
+  && implb (Z.testbit (v_time v) T_REQ) (isin (v_act v) STOPA || isin (v_cut v) STOPC && msg0 v)
   && (Z.of_nat (length (v_buds v)) <=? 1)
   && forallb (fun b => placed b && implb (busy b) (talk v) && isin (b_a b) [0; 2; 3]) (v_buds v)
   && forallb at_start (v_lids v)

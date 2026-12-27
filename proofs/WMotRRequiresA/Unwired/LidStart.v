@@ -254,15 +254,15 @@ Definition vchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool :=
       && (negb (LH.v_unl v) || Nat.eqb nl 0 || part_b LH.outb ge m)
       && Nat.eqb (List.length (LH.v_lids v)) nl && Nat.eqb (List.length (LH.v_buds v)) 1 && Bool.eqb (LH.v_unl v) unl
   | None => false end.
-Definition hchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool := vchk nl unl ge m && ds_b ge m && LidPlace.places_b nl 7 ge m && stat_b ge m && SavePin.sav_pin_b ge m && cam_b ge m.
+Definition hchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool := vchk nl unl ge m && ds_b ge m && LidPlace.places_b nl 7 ge m && stat_b ge m && SavePin.pins_b ge m && cam_b ge m.
 
 Definition facts (nl : nat) (unl : bool) (ge : genv) (m : mem) : Prop :=
-  (LidPlace.holdp_b ge m /\ (SurfMore.st0 ge m /\ SurfMore.sns ge m) /\ SavePin.sav_pin ge m) /\ exists v, LH.rd_view ge m = Some v /\ List.length (LH.v_lids v) = nl
+  (LidPlace.holdp_b ge m /\ (SurfMore.st0 ge m /\ SurfMore.sns ge m) /\ SavePin.pins ge m) /\ exists v, LH.rd_view ge m = Some v /\ List.length (LH.v_lids v) = nl
     /\ List.length (LH.v_buds v) = 1%nat /\ LH.v_unl v = unl /\ cam_at ge m.
 
 Lemma hchk_sound : forall nl unl ge m, ObjWorld.part_cells ge m -> hchk nl unl ge m = true -> facts nl unl ge m.
 Proof.
-  intros nl unl ge m PC H. unfold hchk in H. apply andb_prop in H as [H Cm]. apply cam_b_ok in Cm. apply andb_prop in H as [H Sf]. apply SavePin.sav_pin_b_ok in Sf. apply andb_prop in H as [H Sb]. apply (stat_b_ok ge m PC) in Sb. pose proof (conj Sb Sf) as Sb'. clear Sb Sf. rename Sb' into Sb. apply andb_prop in H as [H Pl]. apply LidPlace.places_b_ok in Pl. apply andb_prop in H as [H D]. unfold vchk in H.
+  intros nl unl ge m PC H. unfold hchk in H. apply andb_prop in H as [H Cm]. apply cam_b_ok in Cm. apply andb_prop in H as [H Sf]. apply SavePin.pins_b_ok in Sf. apply andb_prop in H as [H Sb]. apply (stat_b_ok ge m PC) in Sb. pose proof (conj Sb Sf) as Sb'. clear Sb Sf. rename Sb' into Sb. apply andb_prop in H as [H Pl]. apply LidPlace.places_b_ok in Pl. apply andb_prop in H as [H D]. unfold vchk in H.
   destruct (LH.rd_view ge m) as [v|] eqn:R; [ | discriminate H ].
   apply andb_prop in H as [H Eu]. apply andb_prop in H as [H Eb]. apply andb_prop in H as [H El].
   apply andb_prop in H as [Hv Hg]. apply Nat.eqb_eq in El, Eb. apply Bool.eqb_prop in Eu.

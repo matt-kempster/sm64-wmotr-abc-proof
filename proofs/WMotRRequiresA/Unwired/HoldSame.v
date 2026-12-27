@@ -33,7 +33,7 @@ Definition pd (d n : Z) : Prop := 16 <= d /\ (d + n <= 112 \/ 116 <= d /\ d + n 
   \/ 160 <= d /\ d + n <= 400 \/ 404 <= d /\ d + n <= 532 \/ 536 <= d /\ d + n <= 608).
 Definition PdK (d : Z) : Prop := 16 <= d < 112 \/ 116 <= d < 118 \/ 136 <= d < 156 \/ 160 <= d < 400 \/ 404 <= d < 532 \/ 536 <= d < 608.
 Definition vids : list ident := [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; save_file._gSaveBuffer;
-  OLP._gMarioObject; OLP._gObjectListArray; camera._gCamera; camera._gCutsceneTimer; camera._sCutsceneShot; camera._sObjectCutscene; camera._gRecentCutscene].
+  OLP._gMarioObject; OLP._gObjectListArray; camera._gCamera; camera._gCutsceneTimer; camera._sCutsceneShot; camera._sObjectCutscene; camera._gRecentCutscene; camera._gCameraMovementFlags].
 (* the same without the camera's cells: the camera changes those (CamStep) *)
 Definition vid0 : list ident := [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum;
   OLP._gMarioObject; OLP._gObjectListArray].
@@ -130,8 +130,10 @@ Lemma gl_eq0 : forall m0 m ch id z, SV0 m0 m -> In id vid0 -> gl G m ch id z = g
 Proof. intros m0 m ch id z S I. unfold gl. destruct (Genv.find_symbol G id) as [b|] eqn:E; [ | reflexivity ]. rewrite !CM.load_eq. exact (s0_g _ _ S id b I E ch z). Qed.
 Lemma gl_eq : forall m0 m ch id z, SV m0 m -> In id vids -> gl G m ch id z = gl G m0 ch id z.
 Proof. intros m0 m ch id z S I. unfold gl. destruct (Genv.find_symbol G id) as [b|] eqn:E; [ | reflexivity ]. rewrite !CM.load_eq. exact (sv_g _ _ S id b I E ch z). Qed.
-Lemma sv_sav : forall m0 m, SV0 m0 m -> SavePin.sav_pin G m0 -> SavePin.sav_pin G m.
+Lemma sv_sav0 : forall m0 m, SV0 m0 m -> SavePin.sav_pin G m0 -> SavePin.sav_pin G m.
 Proof. intros m0 m S. apply SavePin.sav_pin_gl. intros x L. rewrite (gl_eq0 m0 m _ _ _ S); [ exact L | inl ]. Qed.
+Lemma sv_sav : forall m0 m, SV m0 m -> SavePin.pins G m0 -> SavePin.pins G m.
+Proof. intros m0 m S. apply SavePin.pins_gl; [ | exact (sv_c _ _ S) ]. intros id x [-> | ->] L; (rewrite (gl_eq m0 m _ _ _ S); [ exact L | inl ]). Qed.
 Lemma ring_same : forall m0 m i, SV0 m0 m -> OW.ring_i m pool la i = OW.ring_i m0 pool la i.
 Proof.
   intros m0 m i S. assert (Kl : forall z, OW.ld32 m la z = OW.ld32 m0 la z).
@@ -397,11 +399,12 @@ Qed.
 
 (* ---- 4. core, S1, PL ---- *)
 Lemma hs_core : forall m0 m v w, SV0 m0 m -> SF m0 m -> core m0 -> rd_view G m0 = Some v -> rd_view G m = Some w ->
-  holdv w = true -> v_lids w = v_lids v -> (v_unl w = true -> held w = false -> v_unl v = true /\ held v = false) -> core m.
+  holdv w = true -> v_lids w = v_lids v -> (v_unl w = true -> held w = false -> v_unl v = true /\ held v = false) ->
+  (SavePin.pins G m0 -> SavePin.pins G m) -> core m.
 Proof.
-  intros m0 m v w S F ((Hh & Pl) & St & Sa) V W Hw Lw Hd. destruct Hh as (D & v1 & p1 & V1 & Sp1 & Hv & U1).
+  intros m0 m v w S F ((Hh & Pl) & St & Sa) V W Hw Lw Hd Ps. destruct Hh as (D & v1 & p1 & V1 & Sp1 & Hv & U1).
   rewrite V in V1. injection V1 as <-. rewrite Hp in Sp1. injection Sp1 as <-.
-  split; [ split; [ | exact (sv_places m0 m S Pl) ] | exact (conj (sf_stat m0 m F St) (sv_sav m0 m S Sa)) ].
+  split; [ split; [ | exact (sv_places m0 m S Pl) ] | exact (conj (sf_stat m0 m F St) (Ps Sa)) ].
   split; [ exact (sf_dsall m0 m F D) | exists w, pool ]. split; [ exact W | split; [ exact Hp | split; [ exact Hw | ] ] ].
   intros l I Un H. rewrite Lw in I. destruct (Hd Un H) as (Un0 & H0). exact (sf_off m0 m _ F (U1 l I Un0 H0)).
 Qed.
@@ -463,7 +466,7 @@ Proof.
   assert (W : rd_view G m = Some (with_time v t)).
   { rewrite <- mk_time. apply (sv_view m0 m v t _ _ O S V T); rewrite Px by auto; assumption. }
   destruct (holdv_t v t B1 B6) as (E1 & E2 & E3 & E4 & E5 & E6). set (w := with_time v t) in *.
-  assert (C : core m) by (apply (hs_core m0 m v w S F Hc V W); [ rewrite E1; exact Hv | reflexivity | rewrite E2; auto ]).
+  assert (C : core m) by (apply (hs_core m0 m v w S F Hc V W); [ rewrite E1; exact Hv | reflexivity | rewrite E2; auto | exact (sv_sav m0 m S) ]).
   assert (S1' : S1 m0 -> S1 m) by exact (hs_S1 m0 m v w S F V W eq_refl).
   assert (Q : forall Q : view -> bool, Q w = Q v -> HF.VW lp m0 Q -> HF.VW lp m Q).
   { intros Q0 E (v1 & V1 & H1). rewrite V in V1. injection V1 as <-. exists w. rewrite E. exact (conj W H1). }

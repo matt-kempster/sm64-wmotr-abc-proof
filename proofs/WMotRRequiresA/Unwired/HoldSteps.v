@@ -219,7 +219,7 @@ Proof.
     pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
     destruct (mk_free v x z Ga Hv) as (W1 & H0 & H1 & W2 & W3 & W4). set (w := mk v (v_time v) x z) in *.
     split; [ | split ].
-    + exact (hs_core lp pool la Hp Hl m m' v w Sv SFm Hc V V' W1 eq_refl (fun U _ => conj U H0)).
+    + exact (hs_core lp pool la Hp Hl m m' v w Sv SFm Hc V V' W1 eq_refl (fun U _ => conj U H0) (sv_sav lp pool m m' Sv)).
     + exists w. split; [ exact V' | ]. rewrite W2, W3, W4, Ge, Nd. exact Ld.
     + exact (hs_S1 lp pool la Hl m m' v w Sv SFm V V' eq_refl S).
 Qed.

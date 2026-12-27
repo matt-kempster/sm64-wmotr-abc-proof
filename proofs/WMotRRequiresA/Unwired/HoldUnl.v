@@ -502,7 +502,7 @@ Theorem h_unload : forall bf fd m0 vargs t m vr v,
   An m0 -> HH Sn1 m0 -> rd_view G m0 = Some v -> eval_funcall function_entry2 G m0 fd vargs t m vr ->
   (exists t1 bs, dok v t1 bs /\ rd_view G m = Some (drop v t1 bs)) /\ LP.places G m /\ ds G m /\ (forall k, off_box G pool m0 k -> off_box G pool m k)
   /\ (forall k, r9 m0 k -> act0 m0 k -> r9 m k /\ act0 m k)
-  /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s) /\ HF.stat0 lp m /\ SavePin.sav_pin G m.
+  /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s) /\ HF.stat0 lp m /\ SavePin.pins G m.
 Proof.
   intros bf fd m0 vargs t m vr v S F HA HB V E. destruct HB as (((Hh & Pl) & Sc0 & Sa) & _). pose proof (HF.an_pc lp bm bc oc0 SafeB m0 HA) as HP.
   pose proof (HF.an_ow lp bm bc oc0 SafeB m0 HA) as O.
@@ -517,7 +517,10 @@ Proof.
   split; [ exact (sf_dsall lp m0 m Sf (proj1 Hh)) | split; [ intros k Ob; exact (sf_off lp pool m0 m k Sf Ob) | ] ].
   split; [ exact (@r9_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la Hp Hl m0 rs0 R0 m rs HI) | ].
   split; [ intros s Os; exact (sf_sobj lp m0 m s Sf Os) | split; [ exact (sf_stat lp m0 m Sf Sc0) | ] ].
-  refine (SavePin.sav_pin_gl G m0 m _ Sa). intros x L. rewrite (fk_gl lp pool m0 m (proj1 (proj2 HI))); [ exact L | inl ].
+  refine (SavePin.pins_gl G m0 m _ _ Sa).
+  - intros id x [-> | ->] L; (rewrite (fk_gl lp pool m0 m (proj1 (proj2 HI))); [ exact L | inl ]).
+  - destruct (@view_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la Hp Hl m0 rs0 R0 m rs HI HP v V) as (t1 & bs & _ & V1).
+    rewrite (SavePin.view_cut G m _ V1), (SavePin.view_cut G m0 v V). reflexivity.
 Qed.
 
 Theorem h_mplat : forall bf fd m vargs t m' vr v,
@@ -574,7 +577,7 @@ Proof.
   destruct (LidFloor.view_pos G m v bgmo pool km V Sm Hkm Mo) as (Lx & Lz).
   pose proof (LidFloor.mplat_hit lp H12 bm m t m' vr pool bgmo km _ _ E (LidUnl.pc_nb lp bm bc oc0 SafeB m HP) O Hp Sm Hkm Mo Lx Lz bgp Sg) as Hit.
   assert (Gp : gplat G m' = Mem.load Mint32 m' bgp 0) by (unfold gplat, gl; rewrite Sg, CM.load_eq; reflexivity).
-  split; [ exact (hs_core lp pool la Hp Hl m m' v v Sv Sf Hc V V' Hv eq_refl (fun A B => conj A B)) | split; [ exact V' | ] ].
+  split; [ exact (hs_core lp pool la Hp Hl m m' v v Sv Sf Hc V V' Hv eq_refl (fun A B => conj A B) (sv_sav lp pool m m' Sv)) | split; [ exact V' | ] ].
   split; [ exact (hs_S1 lp pool la Hl m m' v v Sv Sf V V' eq_refl) | split; [ intros j; exact (sv_r9 lp pool la Hl m m' j Sv) | ] ].
   rewrite Gp. split.
   - destruct Hit as [Z | (hd & s & h & x & FH & Ol & _ & So & Lp)]; [ left; exact Z | right ]. exists s, x. split; [ exists hd; exact (conj (floor_head_part _ _ _ FH) Ol) | exact (conj So Lp) ].
