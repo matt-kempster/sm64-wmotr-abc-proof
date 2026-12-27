@@ -2,13 +2,14 @@
 (* BuddyPlace.v -- the buddy's place: a clause beside LidPlace.places, what  *)
 (* the lid search and object_step ask of the slot of the cannon buddy and    *)
 (* LidHold's `placed` (x, z, forward speed, hitbox radius) does not say.     *)
-(*   settled   once his script has run its first words: oPosY and the        *)
-(*             vertical speed are BuddyRange.yr: -2738 and 0. Gravity 2.5,   *)
-(*                                                       *)
-(*             friction 0.8, hitbox radius 100, height 60 (his wall tests are 30 above   *)
+(*   settled   once his script has run its first words: oPosY -2738 and      *)
+(*             vertical speed 0 (BuddyRange.yr), gravity 2.5, friction 0.8,  *)
+(*             hitbox radius 100, height 60 (his wall tests are 30 above     *)
 (*             his feet, over the top of every wall beside him)              *)
 (*   fresh     before that: oPosY is the level's value (-2712), the vertical *)
-(*             speed 0; the script sets the rest                             *)
+(*             speed 0, the radius allocate_object's 50                      *)
+(*   buddy_yr  so his y is -2712 or -2738 and his radius 50 or 100; the      *)
+(*             script's drop goes to the floor at once, there is no fall     *)
 (*   lids      a cannon lid's `behavior` field is its script's address (the  *)
 (*             search compares that field, H reads curBhvCommand)            *)
 (*   bplace_b  the boolean check, for the real start (BuddyStart)            *)
@@ -48,6 +49,16 @@ Definition bplace (ge : genv) (m : mem) : Prop :=
     /\ Genv.find_symbol ge object_list_processor._gObjectListArray = Some la
     /\ ring_runs ge m pool la 9 OW.LIDS = Some lk /\ ring_runs ge m pool la 4 BUDS = Some bk
     /\ (forall k, In k lk -> OW.is_bhv ge pool m k OW.LIDS) /\ (forall k, In k bk -> buddy_at_home m pool k).
+
+Lemma buddy_yr : forall ge m, bplace ge m -> forall pool la bk, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
+  Genv.find_symbol ge object_list_processor._gObjectListArray = Some la -> ring_runs ge m pool la 4 BUDS = Some bk -> forall k, In k bk ->
+  exists y r, ldfl m pool (k * OW.OSZ + 164) y /\ ldfl m pool (k * OW.OSZ + 504) r /\ (y = f_hi /\ r = f_hbr0 \/ y = f_flr /\ r = f_hbr).
+Proof.
+  intros ge m (p1 & l1 & lk & bk1 & Sp & Sl & _ & R & _ & B) pool la bk Sp1 Sl1 R1 k I. rewrite Sp in Sp1. injection Sp1 as <-. rewrite Sl in Sl1. injection Sl1 as <-.
+  rewrite R in R1. injection R1 as <-. destruct (B k I) as (b & w & _ & [(_ & Y & _ & Q & _) | (_ & (y & v & Y & _ & (-> & _)) & _ & _ & _ & Q & _)]).
+  - exists f_hi, f_hbr0. split; [ exact Y | split; [ exact Q | left; split; reflexivity ] ].
+  - exists f_flr, f_hbr. split; [ exact Y | split; [ exact Q | right; split; reflexivity ] ].
+Qed.
 
 (* ---- 2. the check ---- *)
 Definition ldflb (m : mem) (Ob : block) (z : Z) (f : float32) : bool :=

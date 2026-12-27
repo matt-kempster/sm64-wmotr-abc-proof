@@ -33,19 +33,13 @@ Definition yr (y v : float32) : Prop := y = f_flr0 /\ v = Float32.zero.
 
 Lemma ffv : forall f s m e, B2FF 24 128 f = F754_finite s m e -> R2 f = FF2R radix2 (F754_finite s m e).
 Proof. intros f s m e H. rewrite <- H. symmetry. apply FF2R_B2FF. Qed.
-Lemma g_val : F32 f_g = true /\ R2 f_g = 5 / 2.
-Proof. split; [ vm_compute; reflexivity | ]. rewrite (ffv f_g false 10485760 (-22)) by (vm_compute; reflexivity). unfold FF2R, F2R. cbn. lra. Qed.
 Lemma m75_val : F32 f_m75 = true /\ R2 f_m75 = -75.
 Proof. split; [ vm_compute; reflexivity | ]. rewrite (ffv f_m75 true 9830400 (-17)) by (vm_compute; reflexivity). unfold FF2R, F2R. cbn. lra. Qed.
 Lemma p75_val : F32 f_75 = true /\ R2 f_75 = 75.
 Proof. split; [ vm_compute; reflexivity | ]. rewrite (ffv f_75 false 9830400 (-17)) by (vm_compute; reflexivity). unfold FF2R, F2R. cbn. lra. Qed.
-Lemma two_val : F32 f_2 = true /\ R2 f_2 = 2.
-Proof. split; [ vm_compute; reflexivity | ]. rewrite (ffv f_2 false 8388608 (-22)) by (vm_compute; reflexivity). unfold FF2R, F2R. cbn. lra. Qed.
 Lemma m17_fin : F32 f_m17 = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Lemma ov2 : forall z, Rabs z <= 20000 -> Rabs z <= bpow radix2 100.
-Proof. intros z H. apply b30_le_b100. lra. Qed.
 Lemma yr_real : yr f_flr0 Float32.zero.
 Proof. split; reflexivity. Qed.
 Lemma yr_rng : forall y v, yr y v -> F32 y = true /\ F32 v = true /\ -8200 <= R2 y <= -2000.
