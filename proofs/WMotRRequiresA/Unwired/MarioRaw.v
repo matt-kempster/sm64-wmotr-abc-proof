@@ -92,8 +92,16 @@ Notation bhvM := behavior_data._bhvMario.
 Notation still m := (LidPlace.bstill m pool oo).
 
 (* ---- 1. the stage ---- *)
-Record GS (rs : list (list Z)) (m : mem) : Prop := {
-  gs_h : H5 HF.Sn1 m;
+(* 2026-12-27, REPAIRED: between his action and the copy his object's y is still the frame's first one, so SavePin.same_y
+   is FALSE there (he falls beside the buddy); low_y is EV's.  Pn: what of SavePin.pins holds; pin0 before the copy *)
+Definition pin0 (m : mem) : Prop := SavePin.sav_pin G m /\ SavePin.cam_pin G m.
+(* (the let keeps the section's parameters, as NW.H5 has them: H5p pins is H5 HF.Sn1 by conversion) *)
+Definition H5p (Pn : mem -> Prop) (m : mem) : Prop :=
+  let _ := (bm, bc, oc0, SafeB) in
+  ((LidPlace.holdp G m /\ HF.stat0 lp m /\ Pn m) /\ HF.VW lp m (fun v => HF.weq v && HF.nod0 v && HF.lead v) /\ HF.S1 lp pool la m)
+  /\ HM.more G m /\ BuddyPlace.bplace G m /\ BuddyEnv.buddy_env G m /\ OL.lists_ok G m /\ MarioStill.mflg G m /\ True.
+Record GSp {Pn : mem -> Prop} (rs : list (list Z)) (m : mem) : Prop := {
+  gs_h : H5p Pn m;
   gs_k : KB m rs;
   gs_i : In k0 (nth 0 rs []);
   gs_m : Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool k0);
@@ -106,6 +114,8 @@ Record GS (rs : list (list Z)) (m : mem) : Prop := {
   gs_b : BW m;
   gs_c : LidView.cam_ok lp PB no so m;
   gs_s : still m }.
+Definition GS (rs : list (list Z)) (m : mem) : Prop := @GSp (SavePin.pins G) rs m.
+Definition GS0 (rs : list (list Z)) (m : mem) : Prop := @GSp pin0 rs m.
 (* at the view after the copy: his y, and no wall pushes him at the entry *)
 Definition e_more (m : mem) (v : view) : Prop := HM.his_y G m (MarioStage.cop v)
   /\ (v_unl v = true -> v_lids v <> [] -> entry (MarioStage.cop v) = true -> HM.off_at G m HM.C_ENTRY HM.at_entry).
@@ -185,8 +195,9 @@ Qed.
 
 (* ---- 4. GS through a step inside OS ---- *)
 Section GSS.
+Context {Pn : mem -> Prop}.
 Variables (rs : list (list Z)) (m : mem).
-Hypothesis Q : GS rs m.
+Hypothesis Q : @GSp Pn rs m.
 Lemma g_n0 : Ple (Genv.genv_next G) (Mem.nextblock m).
 Proof. exact (proj1 (gs_w _ _ Q)). Qed.
 Lemma g_r : OW.rings m pool la = Some rs.
@@ -285,9 +296,9 @@ Proof. exact (NT.t_place lp pool la Hp Hl m m' k0 gmo PB no so rs 0%nat (gs_k _ 
 Lemma os_env : BuddyEnv.buddy_env G m'.
 Proof. exact (NT.t_env lp pool la m m' k0 PB no so rs Gl (os_hk rs m m' R g_n0 g_r) os_sf os_gfp (proj1 (proj2 (proj2 (proj2 (gs_h _ _ Q)))))). Qed.
 (* all but what the view says *)
-Lemma os_gs : LidPlace.holdp G m' -> SavePin.pins G m' -> HF.VW lp m' (fun v => HF.weq v && HF.nod0 v && HF.lead v) -> HF.S1 lp pool la m' -> HM.more G m' -> GS rs m'.
+Lemma os_gs : forall Pn' : mem -> Prop, LidPlace.holdp G m' -> Pn' m' -> HF.VW lp m' (fun v => HF.weq v && HF.nod0 v && HF.lead v) -> HF.S1 lp pool la m' -> HM.more G m' -> @GSp Pn' rs m'.
 Proof.
-  intros A1 A2 A3 A4 A5. constructor.
+  intros Pn' A1 A2 A3 A4 A5. constructor.
   - split; [ split; [ split; [ exact A1 | split; [ exact (HoldSame.sf_stat lp m m' os_sf (proj1 (proj2 (proj1 (proj1 (gs_h _ _ Q)))))) | exact A2 ] ] | exact (conj A3 A4) ]
       | exact (conj A5 (conj os_place (conj os_env (conj os_lists (conj (MarioStill.mf_of G m' pool gmo k0 Hp Hmo Hk0 (eq_trans (cg OLP._gMarioObject gmo Mint32 0 ltac:(discriminate) Hmo) (gs_m _ _ Q)) os_still) I))))) ].
   - exact os_kb.
@@ -307,7 +318,7 @@ End GSS.
 
 (* ---- 5. the raw word ---- *)
 Definition RW : SurfXf.reg := fun b z => b = pool /\ 244 <= z - oo < 248.
-Lemma raw_fr : forall rs m le t le' m' out, GS rs m -> exec_stmt function_entry2 G empty_env le m MarioTurn.RAW t le' m' out -> fr RW m m'.
+Lemma raw_fr : forall rs m le t le' m' out, GS0 rs m -> exec_stmt function_entry2 G empty_env le m MarioTurn.RAW t le' m' out -> fr RW m m'.
 Proof.
   intros rs m le t le' m' out Q X.
   assert (N : bco <> pool) by (intros ->; pose proof (Genv.genv_vars_inj G _ _ Hco Hp) as E; discriminate E).
@@ -316,7 +327,7 @@ Proof.
 Qed.
 Section R27.
 Variables (rs : list (list Z)) (m m' : mem).
-Hypothesis Q : GS rs m.
+Hypothesis Q : GS0 rs m.
 Hypothesis R27 : fr RW m m'.
 Lemma rw_os : fr OS m m'.
 Proof. refine (SurfXf.fr_impl _ _ _ _ _ R27). intros b z _ (E & D). split; [ exact E | lia ]. Qed.
@@ -338,12 +349,13 @@ Proof.
 Qed.
 Lemma rw_v : exists v, rd_view G m = Some v /\ HF.weq v && HF.nod0 v && HF.lead v = true.
 Proof. exact (proj1 (proj2 (proj1 (gs_h _ _ Q)))). Qed.
-Lemma rw_pins : SavePin.pins G m'.
+Lemma rw_pins : pin0 m'.
 Proof.
-  destruct rw_v as (v & V & _).
-  assert (KY : NT.Y4 pool m m' k0 0%nat).
-  { right. intros ch d x W L. refine (SurfXf.fr_keep _ _ _ _ _ _ _ R27 L _). intros i Hi (_ & D). pose proof (W (i - oo) ltac:(lia)) as E. cbv beta in E. lia. }
-  refine (NT.t_pins lp pool la Hp m m' k0 gmo PB no so rs 0%nat (gs_k _ _ Q) Hmo Gl (gs_i _ _ Q) (os_l4 rs m Q m' R) (os_hk rs m m' R (g_n0 rs m Q) (g_r rs m Q)) rw_view KY (ex_intro _ v V) (proj2 (proj2 (proj1 (proj1 (gs_h _ _ Q)))))).
+  destruct rw_v as (v & V & _). pose proof (rw_view v V) as V'. destruct (proj2 (proj2 (proj1 (proj1 (gs_h _ _ Q))))) as (P1 & (f & Lf & F1) & P2).
+  assert (C : rd_cut G m' = rd_cut G m) by (rewrite (SavePin.view_cut _ _ _ V), (SavePin.view_cut _ _ _ V'); reflexivity).
+  assert (Oc : SavePin.rd_obj G m' = SavePin.rd_obj G m) by (rewrite (SavePin.view_obj _ _ _ V), (SavePin.view_obj _ _ _ V'); reflexivity).
+  split; [ refine (SavePin.sav_pin_gl G m m' _ P1); intros x L; rewrite (os_gl rs m Q m' R) by discriminate; exact L | ].
+  split; [ | unfold SavePin.cut_no; rewrite C, Oc; exact P2 ]. exists f. rewrite C. split; [ rewrite (os_gl rs m Q m' R) by discriminate; exact Lf | exact F1 ].
 Qed.
 Lemma rw_s1 : HF.S1 lp pool la m'.
 Proof.
@@ -355,21 +367,21 @@ Proof.
   exact (NT.t_more lp pool la Hp Hl m m' k0 gmo PB no so rs 0%nat (gs_k _ _ Q) Hmo Gl (gs_i _ _ Q) (os_l4 rs m Q m' R) (os_hk rs m m' R (g_n0 rs m Q) (g_r rs m Q)) (os_scr rs m Q m' R)
     (os_sf rs m Q m' R) rw_view (proj1 (proj2 (gs_h _ _ Q)))).
 Qed.
-Lemma raw_gs : GS rs m'.
+Lemma raw_gs : GS0 rs m'.
 Proof.
-  destruct rw_v as (v & V & P). exact (os_gs rs m Q m' R rw_hold rw_pins (ex_intro _ v (conj (rw_view v V) P)) rw_s1 rw_more).
+  destruct rw_v as (v & V & P). exact (os_gs rs m Q m' R pin0 rw_hold rw_pins (ex_intro _ v (conj (rw_view v V) P)) rw_s1 rw_more).
 Qed.
 End R27.
 (* EV through any step in OS that keeps the view *)
-Lemma os_emore : forall rs m m' v, GS rs m -> fr OS m m' -> e_more m v -> e_more m' v.
+Lemma os_emore : forall {Pn : mem -> Prop} rs m m' v, @GSp Pn rs m -> fr OS m m' -> e_more m v -> e_more m' v.
 Proof.
-  intros rs m m' v Q R (A & B). split.
+  intros Pn rs m m' v Q R (A & B). split.
   - intros T. destruct (A T) as (b & y & S & L & Y). exists b, y. split; [ exact S | split; [ | exact Y ] ].
     exact (eq_trans (os_g m m' R (g_n0 rs m Q) level_update._gMarioStates b Mfloat32 HM.M_PY ltac:(discriminate) S) L).
   - intros U N E hd s x y z r Wh Ol. destruct (NT.t_miss lp m m' (os_sf rs m Q m' R) HM.C_ENTRY hd s x y z r Wh Ol (or_intror eq_refl)) as (W0 & O0 & T).
     intros A1 A2 A3 A4. exact (T (B U N E hd s x y z r W0 O0 A1 A2 A3 A4)).
 Qed.
-Lemma raw_ev : forall rs m m', GS rs m -> fr RW m m' -> EV m -> EV m'.
+Lemma raw_ev : forall rs m m', GS0 rs m -> fr RW m m' -> EV m -> EV m'.
 Proof.
   intros rs m m' Q R (E & (y & Ly & EY)). split; cycle 1.
   { exists y. split.
@@ -379,7 +391,7 @@ Proof.
   split; [ exact E1 | exact (os_emore rs m m' v0 Q (rw_os m m' R) E2) ].
 Qed.
 (* the stage before and after it: P1 = P2 of MarioTurn *)
-Definition MID (m : mem) : Prop := (exists rs, GS rs m) /\ EV m.
+Definition MID (m : mem) : Prop := (exists rs, GS0 rs m) /\ EV m.
 Theorem mid_raw : forall le m t le' m' out, MID m -> exec_stmt function_entry2 G empty_env le m MarioTurn.RAW t le' m' out -> MID m'.
 Proof.
   intros le m t le' m' out ((rs & Q) & E) X. pose proof (raw_fr rs m le t le' m' out Q X) as R.

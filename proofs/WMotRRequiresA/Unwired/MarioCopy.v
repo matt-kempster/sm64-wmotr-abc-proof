@@ -66,12 +66,13 @@ Notation bhvM := behavior_data._bhvMario.
 Notation still m := (LidPlace.bstill m pool oo).
 
 Notation GS := (MR.GS lp bm bc oc0 SafeB pool la fl gol gmo bco PB bnp no so k0).
+Notation GS0 := (MR.GS0 lp bm bc oc0 SafeB pool la fl gol gmo bco PB bnp no so k0).
 Notation MID := (MR.MID lp bm bc oc0 SafeB pool la fl gol gmo bco PB bnp no so k0).
 Notation OS := (MR.OS pool k0).
 
 Section CP.
 Variables (rs : list (list Z)) (m m' : mem).
-Hypothesis Q : GS rs m.
+Hypothesis Q : GS0 rs m.
 Hypothesis E : MR.EV lp m.
 Variables (t : trace) (vr : val).
 Hypothesis X : eval_funcall function_entry2 G m (Internal OLP.f_copy_mario_state_to_object) [] t m' vr.
@@ -154,7 +155,7 @@ Qed.
 Lemma cp_pins : SavePin.pins G m'.
 Proof.
   destruct V0 as (v & V & _). pose proof (proj2 (cp_view v V)) as V'. pose proof (proj2 (proj2 (proj1 (proj1 (MR.gs_h _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Q))))) as P.
-  destruct P as (P1 & ((f & Lf & F1) & P2) & P3). destruct E as (_ & (y & Ly & EY)).
+  destruct P as (P1 & ((f & Lf & F1) & P2)). destruct E as (_ & (y & Ly & EY)).
   assert (KG : forall id x, id = save_file._gCurrSaveFileNum \/ id = CA._gCameraMovementFlags -> gl G m Mint16signed id 0 = Some x -> gl G m' Mint16signed id 0 = Some x)
     by (intros id x [-> | ->] L; (refine (NT.cg lp pool la m m' k0 PB no so rs Gl K _ _ _ _ _ L); vm_compute; reflexivity)).
   assert (C : rd_cut G m' = rd_cut G m) by (rewrite (SavePin.view_cut _ _ _ V), (SavePin.view_cut _ _ _ V'); reflexivity).
@@ -212,7 +213,7 @@ Proof.
 Qed.
 Theorem copy_gs : GS rs m'.
 Proof.
-  refine (MR.os_gs lp bm bc oc0 SafeB pool la fl bpg gol gmo bco bcc PB bnp no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Snp Gl k0 Hk0 rs m Q m' R cp_hold cp_pins cp_vw cp_s1 cp_more).
+  refine (MR.os_gs lp bm bc oc0 SafeB pool la fl bpg gol gmo bco bcc PB bnp no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Snp Gl k0 Hk0 rs m Q m' R (SavePin.pins G) cp_hold cp_pins cp_vw cp_s1 cp_more).
 Qed.
 End CP.
 

@@ -147,12 +147,14 @@ Notation still k0 m := (LidPlace.bstill m pool (k0 * OW.OSZ)).
 
 Definition HIT (k0 : Z) (m0 m : mem) : Prop := LidUpd.KDg pool k0 (fun d => 504 <= d < 512) m0 m
   \/ Mem.load Mfloat32 m pool (k0 * OW.OSZ + 504) = Some MarioCou.F37 /\ Mem.load Mfloat32 m pool (k0 * OW.OSZ + 508) = Some MarioCou.F160.
-Definition ENTRY PB no so (k0 : Z) rs (m0 m : mem) : Prop := LS PB no so k0 rs m0 DA m /\ still k0 m /\ HIT k0 m0 m.
+(* what the frame's first writes and the script's words before the native write: the command pointer and his own cells off DA *)
+Definition EN (k0 : Z) : SurfXf.reg := fun b z => b = bcc \/ SlotUpd.Rgs pool k0 (fun d => ~ DA d) b z.
+Definition ENTRY PB no so (k0 : Z) rs (m0 m : mem) : Prop := LS PB no so k0 rs m0 DA m /\ still k0 m /\ HIT k0 m0 m /\ fr (EN k0) m0 m.
 (* the script VM's cells *)
 Definition VMK (k0 : Z) (m m' : mem) : Prop := (forall ch q v, Mem.load ch m bcc q = Some v -> Mem.load ch m' bcc q = Some v) /\ LidUpd.KDg pool k0 (fun d => 460 <= d < 500) m m'.
 Record EMB PB no so (k0 : Z) (rs : list (list Z)) (m0 m m' : mem) : Prop := {
   eb_st : HF.stat0 lp m';
-  eb_sv : SavePin.pins G m';
+  eb_sv : MR.pin0 lp m';   (* not same_y: false between his action and the copy *)
   eb_vw : HF.VW lp m' (fun v => HF.weq v && HF.nod0 v && HF.lead v);
   eb_s1 : HF.S1 lp pool la m';
   eb_place : BuddyPlace.bplace G m';
@@ -361,9 +363,9 @@ Proof.
   assert (HIt : forall a b, LidUpd.KDg pool k (fun d => 504 <= d < 512) a b -> HIT k m0 a -> HIT k m0 b).
   { intros a b K [A | (A & B)]; [ left; intros ch d v W L; exact (K ch d v W (A ch d v W L)) | right; split; (apply K; [ cbn [size_chunk]; intros; lia | assumption ]) ]. }
   (* a step of the frame or of the script's words *)
-  assert (Aow : forall F a b, CH.ownr lp pool k F -> (forall q, DA (q - k * OW.OSZ) -> ~ F pool q) -> (still k a -> still k b) -> (HIT k m0 a -> HIT k m0 b) -> fr F a b ->
+  assert (Aow : forall F a b, CH.ownr lp pool k F -> (forall q, DA (q - k * OW.OSZ) -> ~ F pool q) -> (still k a -> still k b) -> (HIT k m0 a -> HIT k m0 b) -> (forall b z, F b z -> EN k b z) -> fr F a b ->
     QA PB no so k rs m0 a -> QA PB no so k rs m0 b).
-  { intros F a b O N S Hh R (A & B & C). split; [ | exact (conj (S B) (Hh C)) ].
+  { intros F a b O N S Hh FE R (A & B & C & D1). split; [ | exact (conj (S B) (conj (Hh C) (SurfXf.fr_trans _ _ _ _ D1 (SurfXf.fr_impl _ _ _ _ (fun b1 z _ => FE b1 z) R)))) ].
     refine (ME.ls_own lp pool la bco PB no so Hp Hl Hco Gl k rs m0 Vr N0 PBv DA F a b O N _ R A). intros q Hq. apply N. unfold DA. lia. }
   assert (Bow : forall F a b, CH.ownr lp pool k F -> (forall q, ME.DL (q - k * OW.OSZ) -> ~ F pool q) -> fr F a b -> QB PB no so k m0 a -> QB PB no so k m0 b).
   { intros F a b O N R (rs1 & g & Q1 & C1 & N1 & L1). destruct (gs_clos _ _ _ _ rs1 g Q1) as (Vr1 & N01 & PBv1). exists rs1, g. split; [ exact Q1 | split; [ exact C1 | split; [ exact N1 | ] ] ].
@@ -373,19 +375,22 @@ Proof.
     by (intros C q N Cq [E | (_ & X)]; [ exact (bcc_np (eq_sym E)) | exact (N _ Cq X) ]).
   assert (Stl : forall F a b, CH.ownr lp pool k F -> (forall q, 140 <= q - k * OW.OSZ < 144 -> ~ F pool q) -> fr F a b -> still k a -> still k b).
   { intros F a b O N R. eapply LidUpd.bst_kd; [ exact (Own (fun d => 140 <= d < 144) F a b O N R) | intros d X; exact X ]. }
+  assert (Fen : forall b z, b = pool -> (0 <= z - k * OW.OSZ < 608 /\ ~ (140 <= z - k * OW.OSZ < 144 \/ 148 <= z - k * OW.OSZ < 152 \/ 156 <= z - k * OW.OSZ < 160
+      \/ 336 <= z - k * OW.OSZ < 344 \/ 348 <= z - k * OW.OSZ < 356 \/ 396 <= z - k * OW.OSZ < 400 \/ 460 <= z - k * OW.OSZ < 502 \/ 504 <= z - k * OW.OSZ < 512) -> False) -> EN k b z).
+  { intros b z E N. right. split; [ exact E | ]. cbv beta. unfold DA. lia. }
   assert (Oprg : CH.ownr lp pool k (SlotUpd.PRg pool k)) by (apply own_own; intros; lia).
   assert (Oini : CH.ownr lp pool k (MarioCou.INI pool k)) by (apply own_own; intros; lia).
   pose proof (MarioCou.mario_cou lp H12 Hsq pool bco bcc Hp Hco Hcc k Hk (QA PB no so k rs m0) (QB PB no so k m0)) as MC.
-  nxt MC. { intros a b R. apply (Aow _ a b (own_cu k)); [ intros q; apply Ocu; unfold DA; intros; lia | | | exact R ].
+  nxt MC. { intros a b R. apply (Aow _ a b (own_cu k)); [ intros q; apply Ocu; unfold DA; intros; lia | | | intros b0 z [E | (E & X)]; [ left; exact E | exact (Fen b0 z E ltac:(cbv beta in X; lia)) ] | exact R ].
     + apply (Stl _ a b (own_cu k)); [ intros q; apply (Ocu (fun d => 140 <= d < 144)); intros; lia | exact R ].
     + apply HIt. apply (Own _ _ a b (own_cu k)); [ intros q; apply (Ocu (fun d => 504 <= d < 512)); intros; lia | exact R ]. }
-  nxt MC. { intros a b R S. apply (Aow _ a b Oini); [ intros q; apply Off; unfold DA; intros; lia | exact S | | exact R ].
+  nxt MC. { intros a b R S. apply (Aow _ a b Oini); [ intros q; apply Off; unfold DA; intros; lia | exact S | | intros b0 z (E & X); exact (Fen b0 z E ltac:(cbv beta in X; lia)) | exact R ].
     apply HIt. apply (Own _ _ a b Oini); [ intros q; apply (Off (fun d => 504 <= d < 512)); intros; lia | exact R ]. }
   nxt MC. { intros a a1 a2 S1 S2. set (HB := SlotUpd.Rgs pool k (fun d => 504 <= d < 512)).
     assert (R : fr HB a a2).
     { apply (SurfXf.fr_trans _ a a1 a2); [ apply (SurfXf.fr_store _ _ _ _ _ _ _ S1) | apply (SurfXf.fr_store _ _ _ _ _ _ _ S2) ]; cbn [size_chunk]; intros q Hq; (split; [ reflexivity | lia ]). }
     assert (O : CH.ownr lp pool k HB) by (apply own_own; intros; lia).
-    apply (Aow HB a a2 O); [ intros q; apply Off; unfold DA; intros; lia | apply (Stl HB a a2 O); [ intros q; apply (Off (fun d => 140 <= d < 144)); intros; lia | exact R ] | | exact R ].
+    apply (Aow HB a a2 O); [ intros q; apply Off; unfold DA; intros; lia | apply (Stl HB a a2 O); [ intros q; apply (Off (fun d => 140 <= d < 144)); intros; lia | exact R ] | | intros b0 z (E & X); exact (Fen b0 z E ltac:(cbv beta in X; lia)) | exact R ].
     intros _. right. split; [ rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; cbn [size_chunk]; lia); exact (Mem.load_store_same _ _ _ _ _ _ S1) | exact (Mem.load_store_same _ _ _ _ _ _ S2) ]. }
   nxt MC. { intros a (A & _). exact (proj2 A). }
   nxt MC. { intros a b R. apply (Bow _ a b (own_cu k)); [ intros q; apply Ocu; unfold ME.DL; intros; lia | exact R ]. }
@@ -400,8 +405,8 @@ Proof.
   nxt MC. { intros id b Sb. exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Sb) N0). }
   nxt MC. { intros a R _. split.
     + apply (Aow _ m0 a Oprg); [ intros q; apply Off; unfold DA; intros; lia | apply (Stl _ m0 a Oprg); [ intros q; apply (Off (fun d => 140 <= d < 144)); intros; lia | exact R ]
-        | apply HIt; apply (Own _ _ m0 a Oprg); [ intros q; apply (Off (fun d => 504 <= d < 512)); intros; lia | exact R ] | exact R | ].
-      split; [ exact (ME.ls_0 lp pool la bco PB no so k rs m0 Vr DA Gx D Bx) | split; [ exact Sx | left; intros ch d v _ L; exact L ] ].
+        | apply HIt; apply (Own _ _ m0 a Oprg); [ intros q; apply (Off (fun d => 504 <= d < 512)); intros; lia | exact R ] | intros b0 z (E & X); exact (Fen b0 z E ltac:(cbv beta in X; lia)) | exact R | ].
+      split; [ exact (ME.ls_0 lp pool la bco PB no so k rs m0 Vr DA Gx D Bx) | split; [ exact Sx | split; [ left; intros ch d v _ L; exact L | apply SurfXf.fr_refl ] ] ].
     + apply (Bow _ m0 a Oprg); [ intros q; apply Off; unfold ME.DL; intros; lia | exact R | ].
       exists rs, m0. split; [ exact Q | split; [ intros v E; exact E | split; [ apply Ple_refl | exact (ME.ls_0 lp pool la bco PB no so k rs m0 Vr ME.DL Gx D Bx) ] ] ]. }
   (* the tail, and the freed local *)
