@@ -282,16 +282,11 @@ Qed.
    exception, save_file_reload at WARP_OP_GAME_OVER, ends the level (endg).
    uc_keeps, cam_phi_row and Hcow are HeightFrame's own rows
    (update_camera_ok_linked12, Hcam_phi, Hcam_ow).
-   Hcam: what update_camera does to the shared cells (NOT PROVED).  HH Se
-   carries the two facts it needs: SavePin.cam_ini (init_camera runs only
-   with no cutscene on) and LidHold.msg0 (READ_MESSAGE owns a stop only in
-   its first shot, whose end clears it).  Done: CamHole.ch_spec, 411
-   of the 496 bodies change none of the cells nor Mario's state (byte 48 is a
-   hole, the globals are out of FP).  They also never turn on bit 11 of
-   the flags (CamHole.FK, for r_ini).  CamEff.ef_sound: the effects of 61 of
-   the 72 live bodies left.  CamLeft: start_cutscene.  CamKnow: init_camera,
-   camera_course_processing, cutscene_door_mode (known cells: KF_tabs).  Left: update_camera's own body, play_cutscene
-   and the rest of CamEffTab.ef_left.
+   Hcam: what update_camera does to the shared cells: PROVED in CamEnd
+   (cam_ok), so CamEnd.post_HB has it no more.  HH Se carries the two facts
+   it needs: SavePin.cam_pin (init_camera runs only with no cutscene on;
+   gCamera is not NULL) and LidHold.msg0 (READ_MESSAGE owns a stop only in
+   its first shot, whose end clears it).
    Needed on top, by reading (without them Hcam is false on phantom states):
    the shot arrays, sCameraTriggers and the dance tables hold their
    initializers (now TabDef.TABS, in Fw), and READ_MESSAGE's first shot has
@@ -300,7 +295,7 @@ Qed.
    one way to save_file_do_save is the cap switch's shot, which cutscene
    161 alone plays, and SavePin.cut_no (in H's pins) excludes 161.
    get_cutscene_from_mario_status: its effects are in ef_tab; its value is
-   CamStat.rest_val (CamStatTab.CLIST, or sObjectCutscene's), to compose.
+   CamStat.get_val (CamStatTab.CLIST, or sObjectCutscene's).
    The slice's end writes gCameraMovementFlags (|= CAM_MOVE_PAUSE_SCREEN
    when Start is pressed), a cell H reads: bit 11 alone, kept
    (LvlSave.tail_flag, fxf_HH). *)

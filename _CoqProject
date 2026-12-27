@@ -621,6 +621,7 @@ proofs/WMotRRequiresA/Unwired/CamShot.v
 proofs/WMotRRequiresA/Unwired/CamCut.v
 proofs/WMotRRequiresA/Unwired/CamUpdTab.v
 proofs/WMotRRequiresA/Unwired/CamUpd.v
+proofs/WMotRRequiresA/Unwired/CamEnd.v
 proofs/WMotRRequiresA/Unwired/SavePin.v
 proofs/WMotRRequiresA/StartTerrain.v
 proofs/WMotRRequiresA/RegRange.v

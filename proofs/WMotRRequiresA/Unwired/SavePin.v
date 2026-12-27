@@ -11,6 +11,9 @@
 (*   CUTSCENE_CAP_SWITCH_PRESS (161): only the cap switch asks for it        *)
 (*   (behaviors/capswitch.inc.c), and WMotR has none.  Its shot is the only  *)
 (*   way from the camera to save_file_do_save (CamStep.r_unl).               *)
+(*   cut_no also: gCamera is not NULL.  With NULL there CamStep.Hcam is      *)
+(*   FALSE (update_camera points gCamera at a Camera whose cutscene H never  *)
+(*   saw; and with no current area the statement does not run at all).       *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia Bool.
