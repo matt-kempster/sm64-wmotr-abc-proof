@@ -23,7 +23,7 @@ From SM64.Proofs.WMotRRequiresA Require Import FloorList FfWorld CollSlots SurfF
 From SM64.Proofs.WMotRRequiresA Require InteractFoot MpiRows MpiWall MpiSplit AudioInv NaSplit MarioFoot FpuFloor ExtInert FfKeepCheck.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore HoldKeep MarioHold EmaCalls GeoStay MpiStay EmaDisp EmaHand EmaChain
   StepCalls TalkPush TalkText MarioEma TalkStart EmaQuiet.
-From SM64.Proofs.WMotRRequiresA.Unwired Require HoldFrame EmaTalk BuddyFit SpawnRun.
+From SM64.Proofs.WMotRRequiresA.Unwired Require HoldFrame EmaTalk EmaEntry BuddyFit SpawnRun.
 From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -312,3 +312,166 @@ Proof using All.
   - split; [ | exact K2 ]. destruct W2 as (_ & _ & _ & _ & c2 & _ & _ & (_ & T)). exact T.
 Qed.
 End TOUCH.
+
+(* ---- the whole call ---- *)
+Lemma ceq_btw : forall lo hi f g, (Z.abs lo <= 20000)%Z -> (Z.abs hi <= 20000)%Z -> Float32.cmp Ceq f g = true -> btw lo hi g = true -> btw lo hi f = true.
+Proof.
+  intros lo hi f g A B E H. destruct (btw_v lo hi g A B H) as (Fg & R1 & R2).
+  assert (Ff : Binary.is_finite 24 128 f = true).
+  { destruct f as [s | s | s pl e | s mf ef e]; try reflexivity; destruct g as [s' | s' | s' pl' e' | s' mf' ef' e']; try discriminate Fg;
+      try (destruct s); try discriminate E. }
+  pose proof (proj1 (cmp_R Ceq f g Ff Fg) E) as Q. cbn beta iota in Q.
+  destruct (fi_v lo A) as ((F1 & _) & V1). destruct (fi_v hi B) as ((F2 & _) & V2).
+  unfold btw. apply andb_true_intro. split; [ apply (cmp_R Cle); [ exact F1 | exact Ff | ] | apply (cmp_R Cle); [ exact Ff | exact F2 | ] ];
+    rewrite Q, ?V1, ?V2; assumption.
+Qed.
+(* HoldFrame.weq's gate is open beside the buddy, so his state is there too *)
+Lemma weq_near : forall v, HoldFrame.weq v = true -> near (v_ox v) (v_oz v) = true -> near (v_sx v) (v_sz v) = true.
+Proof.
+  intros v W N. unfold HoldFrame.weq, HoldFrame.gate in W. rewrite N in W. cbn [orb implb] in W. apply andb_prop in W as (W1 & W2).
+  unfold near in N |- *. apply andb_prop in N as (N1 & N2). apply andb_true_intro.
+  split; [ exact (ceq_btw 3500 3870 _ _ ltac:(lia) ltac:(lia) W1 N1) | exact (ceq_btw 4480 4840 _ _ ltac:(lia) ltac:(lia) W2 N2) ].
+Qed.
+
+Section START.
+Variable lp : Clight.program.
+Hypothesis H12 : linked12 lp.
+Variable bm : block.
+Variable SafeB : block -> Prop.
+Variable MWF : mem -> Prop.
+Notation ge := (lp_ge lp).
+Notation evf := (eval_funcall function_entry2 ge).
+Hypothesis Hcall : reach_value_preserves_reached_g not_tainted bm ge (NoA_real bm) MWF (call_gate bm SafeB) (reached_v2 lp).
+Hypothesis Hgms : forall m, MWF m -> gms_cond_lp lp m bm.
+Hypothesis Hnoa : forall m, MWF m -> NoA_real bm m.
+Hypothesis Hchase : chase_safe_stmt bm SafeB MWF.
+Hypothesis Hstore : store_safe_stmt lp bm SafeB MWF.
+Hypothesis HnsBM : ~ SafeB bm.
+Hypothesis HnsAB : forall ab, Genv.find_symbol ge mario._gMarioAnimsBuf = Some ab -> ~ SafeB ab.
+Hypothesis HnsBC : forall m bc oc, MWF m -> Mem.load Mptr m bm 156 = Some (Vptr bc oc) -> ~ SafeB bc.
+Hypothesis Hrc : seg_call_rows_fr lp bm MWF.
+Hypothesis Hrr : slot_rows lp bm MWF.
+Hypothesis Hra : seg_any_rows lp bm MWF.
+Hypothesis Hlsf : AudioInv.ls_frame_ai lp.
+Hypothesis Hbm : Genv.find_symbol ge level_update._gMarioStates = Some bm.
+Hypothesis Hwin : forall mm mm' ch (delta : Z) vv,
+  MWF mm -> store_window_ok delta (size_chunk ch) = true -> Mem.store ch mm bm delta vv = Some mm' -> MWF mm'.
+Hypothesis Hintl : MpiSplit.int_leaves lp bm MWF.
+Hypothesis Hdma : os_dma_floor.
+Hypothesis Hsq : FpuFloor.sqrtf_spec.
+Hypothesis Hsqf : ExtInert.sqrtf_float.
+
+Theorem touch_start : forall c m m' km v a st sx sz ox oz tm, budget_ok c -> FS lp bm MWF (MF.Frame_start c m) m -> coll_slots bm m ->
+  hold ge m -> more ge m -> rd_view ge m = Some v ->
+  (* the stage facts at Mario's update *)
+  contact_near ge m v -> bud_rad v -> bud_y ge m -> HoldFrame.weq v = true -> text_bud ge m ->
+  0 <= km < OW.NSLOT -> gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
+  (forall pool mo, HK.mslot ge m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) -> MF.MFw ge bm m m' ->
+  HK.his ge m' a st sx sz ox oz tm -> on_dlg v a st sx sz ox oz tm ->
+  forall pool mo k0, a_bud ge m pool mo k0 -> collided m pool mo k0 ->
+  forall vargs t vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> run_start ge m m' v a st sx sz ox oz tm pool mo k0.
+Proof using All.
+  intros c m m' km v a st sx sz ox oz tm Hb HF Hsl H M R CN RA BY Wq TB Rk Gm Mo F S OD pool mo k0 B C vargs t vr Hev.
+  pose proof (proj2 Hsl) as U. pose proof HF as (_ & Wm & _).
+  assert (Sp : Genv.find_symbol ge OLP._gObjectPool = Some pool) by exact (proj1 (proj1 B)).
+  assert (Emo : mo = Ptrofs.repr (km * 608)) by exact (Mo pool mo (proj1 B)). subst mo.
+  destruct (CN _ _ _ B C) as (_ & Bx & Bz & _). pose proof (weq_near v Wq (c_near v Bx Bz)) as Ns. clear Bx Bz.
+  assert (FFm : ffw ge bm m) by exact (proj1 (proj2 (proj2 (proj2 (proj2 Wm))))).
+  assert (LVm : lvl_w ge m) by exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Wm))))))).
+  destruct (stage_atb lp bm pool k0 km m v Hbm FFm M H R (BuddyFit.sine_tab ge m (lvl_w_tabs _ _ LVm)) Gm Rk B CN C RA) as (y & AB).
+  pose proof (ab_o _ _ _ _ _ _ _ _ _ AB) as Lo.
+  destruct (EmaTalk.view_cells _ _ _ R) as [Ca _ Cx Cz (b1 & o1 & Co & Cox & Coz) Ct _].
+  unfold gl in Ca. rewrite Hbm, CM.load_eq in Ca. change M_ACT with 12 in Ca.
+  destruct (Mem.load Mint32 m bm 12) as [[| ai | | | |] |] eqn:La; try discriminate Ca. injection Ca as Ea.
+  assert (WO : walls_off ge m v) by (destruct M as (v0 & p0 & l0 & b0 & R0 & _ & _ & _ & _ & WO & _); rewrite R in R0; injection R0 as <-; exact WO).
+  assert (P : Pos3 bm m (v_sx v) y (v_sz v)) by exact (conj (ab_x _ _ _ _ _ _ _ _ _ AB) (conj (ab_y _ _ _ _ _ _ _ _ _ AB) (ab_z _ _ _ _ _ _ _ _ _ AB))).
+  (* his action after *)
+  pose proof S as [Sa _ Sx Sz (b2 & o2 & So & Sox & Soz) St]. unfold gl in Sa. rewrite Hbm, CM.load_eq in Sa. change M_ACT with 12 in Sa.
+  destruct (Mem.load Mint32 m' bm 12) as [[| aj | | | |] |] eqn:La'; try discriminate Sa. injection Sa as Ea'.
+  (* he does not talk *)
+  assert (PUSH : (In (Int.unsigned aj) FfKeepCheck.dlg_acts -> aj = ai) ->
+            (forall j, a_bud ge m pool (Ptrofs.repr (km * 608)) j -> Mem.load Mint32 m' pool (j * 608 + 308) = Mem.load Mint32 m pool (j * 608 + 308)) ->
+            run_start ge m m' v a st sx sz ox oz tm pool (Ptrofs.repr (km * 608)) k0).
+  { intros D I. apply rs_push.
+    - intros p2 m2 j Bj. assert (p2 = pool) as -> by (pose proof (proj1 (proj1 Bj)); congruence).
+      assert (Em : m2 = Ptrofs.repr (km * 608)) by exact (Mo pool m2 (proj1 Bj)). subst m2. exact (I j Bj).
+    - split; [ exact (quiet_time ge bm m m' v Hbm H R F a st sx sz ox oz tm S) | ].
+      destruct (talk (next v a st sx sz ox oz tm)) eqn:T; [ exfalso | reflexivity ].
+      assert (Da : is_dlg a).
+      { unfold talk, next, mput in T. cbn [v_act] in T. apply andb_prop in T as (T & _). apply andb_prop in T as (T & _).
+        apply orb_prop in T as [T | T]; [ left | right; apply andb_prop in T as (T & _) ]; apply Z.eqb_eq in T; exact T. }
+      assert (E : aj = ai) by (apply D; rewrite Ea'; unfold FfKeepCheck.dlg_acts; cbn [In]; destruct Da as [-> | ->]; auto).
+      assert (E2 : a = v_act v) by congruence. unfold on_dlg in OD. rewrite <- E2 in OD. rewrite (OD Da eq_refl) in T. discriminate T. }
+  destruct (ema_head lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore HnsBM HnsAB HnsBC Hrc Hrr Hra Hlsf Hbm Hwin Hintl
+              c m ai (v_sx v) y (v_sz v) Hb HF Hsl La P (ab_h _ _ _ _ _ _ _ _ _ AB) (strip_calm _ _ _ _ _ WO Ns) vargs t m' vr Hev)
+    as [(_ & ->) | (ma & m2 & w & vr1 & t1 & [Fa Ia Y _ Gv Ev F2 (le & t2 & le1 & o1' & L1 & X)])].
+  { apply PUSH; [ intros _; congruence | reflexivity ]. }
+  destruct (FS_rd lp bm MWF (MF.Frame_start c m) Hb ma (proj1 Fa)) as (Oa & Wa & Ka & ca & Rca & Bca).
+  destruct (FS_rd lp bm MWF (MF.Frame_start c m) Hb m2 (proj1 F2)) as (O2 & W2 & K2 & c2 & Rc2 & Bc2). cbn [MF.st_tk MF.st_m MF.Frame_start] in Ka, K2.
+  assert (Ap : forall j, a_bud ge m pool (Ptrofs.repr (km * 608)) j -> 0 <= j < 240 /\ MF.apart_mo (Ptrofs.repr (km * 608)) j).
+  { intros j (_ & Rj & N & _). split; [ exact Rj | ]. unfold MF.apart_mo.
+    rewrite Ptrofs.unsigned_repr in * by (change Ptrofs.max_unsigned with 4294967295; unfold OW.NSLOT in *; lia). unfold OW.OSZ in N. lia. }
+  pose proof (NaSplit.marg_of_gms lp bm MWF Hgms w ma Oa Gv) as Hm. destruct (MpiSplit.mpi_arg lp H12 _ _ _ _ _ Ev) as (bw & ow & ->). destruct Hm as [-> ->].
+  (* the rest of the frame after a push: it starts no dialog and marks nobody he can touch *)
+  assert (REST : KP lp bm pool m km m2 -> run_start ge m m' v a st sx sz ox oz tm pool (Ptrofs.repr (km * 608)) k0).
+  { intros (D & I).
+    assert (F3 : FSf lp bm MWF (MF.Build_start c2 m2) m2).
+    { split; [ | exact (proj2 F2) ]. split; [ exact O2 | split; [ exact W2 | ] ]. exists c2. split; [ exact Rc2 | split; [ apply rt_refl | apply MF.MF_refl ] ]. }
+    pose proof (tail_hs lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore HnsBM HnsAB HnsBC Hrc Hra (MF.Build_start c2 m2) Bc2 _ _ _ _ _ _ F3 X) as F4.
+    destruct F4 as (_ & _ & c3 & _ & _ & K3). cbn [MF.st_tk MF.st_m MF.Build_start] in K3.
+    pose proof (MF.mf_us _ _ _ _ K2 U) as U2. apply PUSH.
+    - intros Id. destruct (MF.mf_dlg _ _ _ _ K3 U2 aj La' Id) as [E | ([] & _)]. specialize (D aj E Id). congruence.
+    - intros j Bj. destruct (Ap j Bj) as (Rj & Aj).
+      assert (Lo2 : Mem.load Mint32 m2 bm MARIOOBJ_OFF = Some (Vptr pool (Ptrofs.repr (km * 608)))).
+      { pose proof (MF.mf_mo _ _ _ _ K2) as E. unfold MF.same in E. rewrite E. exact Lo. }
+      destruct (MF.mf_ist _ _ _ _ K3 U2 pool _ j Lo2 Rj Aj) as [E | (_ & [[] | T])]; [ unfold MF.same in E; change MF.MF_IST with 308 in E; rewrite E; exact (I j Bj) | exfalso ].
+      apply (BY pool _ j Bj). destruct T as (yc & Iy & Ly). exists yc. split; [ exact Iy | ].
+      rewrite (MF.mf_pool _ _ _ _ K2 U pool _ j O_POSY Mfloat32 Lo Rj Aj ltac:(unfold MF.mf_cells; cbn [In]; auto 20)) in Ly. exact Ly. }
+  destruct (Int.eq (Int.and ai (Int.repr 4096)) Int.zero) eqn:Tg.
+  2: { (* intangible: no handler runs *)
+    assert (La2 : Mem.load Mint32 ma bm 12 = Some (Vint ai)) by (rewrite (sy_bm _ _ _ _ Y 12 Mint32 ltac:(unfold bm_cells; cbn [In]; auto 12)); exact La).
+    assert (Ec : c_action ca = ai) by (destruct Rca as (R1 & _); change OFS_ACTION with 12 in R1; congruence).
+    destruct (mpi_stay lp H12 bm MWF Hbm (fun m0 v0 => NaSplit.marg_of_gms lp bm MWF Hgms v0 m0) Hwin Hintl _ _ _ _ _ ca Oa Wa Gv Ia (proj2 Fa) Rca
+                ltac:(rewrite Ec; exact Tg) Ev) as (T & _).
+    pose proof (STAY_trans _ _ _ _ _ Y T) as Y2. apply REST. split.
+    - intros b L _. rewrite <- L. symmetry. apply (sy_bm _ _ _ _ Y2 12 Mint32). unfold bm_cells. cbn [In]. auto 12.
+    - intros j Bj. destruct (Ap j Bj) as (Rj & Aj). exact (sy_ist _ _ _ _ Y2 pool _ j Lo Rj Aj). }
+  destruct (touch_mpi lp H12 bm pool MWF Hbm Sp Hwin Hintl Hlsf Hsq m ma km k0 v y ai ca H M R U Rk Gm CN TB B C AB Ns La Tg Y Ka Oa Wa Ia (proj2 Fa) Rca Bca
+              t1 m2 vr1 Ev) as (TS & [KP2 | (T1 & (x' & z' & T2 & T3 & Nr) & T4 & T5 & T6)]); [ exact (REST KP2) | ].
+  (* he talks: ACT_WAITING_FOR_DIALOG's own dispatch *)
+  assert (Vb : Plt bm (Mem.nextblock m2)).
+  { pose proof (Mem.load_valid_access _ _ _ _ _ T1) as (Pv & _). apply (Mem.perm_valid_block _ _ _ _ _ (Pv 12 ltac:(cbn [size_chunk]; lia))). }
+  assert (Q : STAYX ge bm m2 m').
+  { refine (proj2 (ema_tail lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore HnsBM HnsAB HnsBC Hrc Hrr Hra Hlsf Hbm Hwin Hintl
+              (MF.Frame_start c m) 4874 (STAYX ge bm m2) le m2 t2 le1 m' o1' Hb F2 L1 T1 (or_introl eq_refl) _ _ _ X)).
+    - intros m3 m4 Q1 Q2. exact (STAYX_trans _ _ _ _ _ Q1 (stay_x _ _ _ _ Q2)).
+    - intros _. exact (stay_x _ _ _ _ (STAY_refl _ _ _)).
+    - intros t3 m3 vr3 c3 _ FW3 Rc3 Bc3 Fr3 Ev3.
+      destruct (disp_talk lp H12 bm Hbm Hdma Hsq Hsqf 4874 m2 t3 m3 vr3 c3 0 (or_introl eq_refl) Vb FW3 Rc3 Bc3 T1 Fr3 ltac:(discriminate) Ev3) as (Z0 & Q1 & _).
+      exact (conj Z0 Q1). }
+  assert (La3 : aj = Int.repr 4874).
+  { rewrite (sx_bm _ _ _ _ Q 12 Mint32 ltac:(unfold bm_cells; cbn [In]; auto 12) ltac:(lia)), T1 in La'. injection La' as <-. reflexivity. }
+  unfold gl in Sx, Sz. rewrite Hbm, CM.load_eq in Sx, Sz. change M_PX with 60 in Sx. change M_PZ with 68 in Sz.
+  rewrite (sx_bm _ _ _ _ Q 60 Mfloat32 ltac:(unfold bm_cells; cbn [In]; auto 12) ltac:(lia)), T2 in Sx. injection Sx as <-.
+  rewrite (sx_bm _ _ _ _ Q 68 Mfloat32 ltac:(unfold bm_cells; cbn [In]; auto 12) ltac:(lia)), T3 in Sz. injection Sz as <-.
+  assert (Lo2 : Mem.load Mint32 m2 bm 136 = Some (Vptr pool (Ptrofs.repr (km * 608)))).
+  { pose proof (MF.mf_mo _ _ _ _ K2) as E. unfold MF.same in E. change MARIOOBJ_OFF with 136 in E. rewrite E. exact Lo. }
+  assert (Ukm : u (Ptrofs.repr (km * 608)) = km * 608) by (apply Ptrofs.unsigned_repr; change Ptrofs.max_unsigned with 4294967295; unfold OW.NSLOT in Rk; lia).
+  rewrite (EmaEntry.mobj_eq lp bm _ _ F), Co in So. injection So as <- <-. rewrite Co in Gm. change MARIOOBJ_OFF with 136 in Gm. rewrite Lo in Gm. injection Gm as -> ->.
+  rewrite CM.load_eq in Cox, Coz, Sox, Soz. change O_POSX with 160 in *. change O_POSZ with 168 in *.
+  assert (Ob : forall d, d = 160 \/ d = 168 -> Mem.load Mfloat32 m' pool (u (Ptrofs.repr (km * 608)) + d) = Mem.load Mfloat32 m pool (u (Ptrofs.repr (km * 608)) + d)).
+  { intros d Dd. rewrite (sx_obj _ _ _ _ Q pool _ d Lo2 ltac:(lia)), Ukm. exact (T5 d Dd). }
+  rewrite (Ob 160 (or_introl eq_refl)), Cox in Sox. rewrite (Ob 168 (or_intror eq_refl)), Coz in Soz. injection Sox as <-. injection Soz as <-.
+  apply rs_talk; [ | exact Nr | reflexivity | reflexivity | | | | ].
+  - rewrite <- Ea', La3. reflexivity.
+  - unfold gl in Ct, St. destruct (Genv.find_symbol ge OLP._gTimeStopState) as [g|] eqn:Sg; [ | discriminate Ct ]. rewrite CM.load_eq in Ct, St.
+    pose proof (TS g Sg) as E. unfold MF.same in E.
+    rewrite (sx_gl _ _ _ _ Q OLP._gTimeStopState g Mint32 0 (or_introl eq_refl) Sg), E, (sy_gl _ _ _ _ Y OLP._gTimeStopState g Mint32 0 (or_introl eq_refl) Sg), Ct in St.
+    injection St as <-. reflexivity.
+  - destruct (isin (v_act v) STOPA) eqn:I; [ exfalso | reflexivity ]. apply existsb_exists in I as (s & I & E). apply Z.eqb_eq in E. subst s. rewrite <- Ea in I.
+    rewrite (stop_intang ai I) in Tg. discriminate Tg.
+  - destruct (Ap k0 B) as (Rj & Aj). change (k0 * OW.OSZ + O_INTST) with (k0 * 608 + 308). rewrite (sx_ist _ _ _ _ Q pool _ k0 Lo2 Rj Aj). exact T6.
+  - exists bm, y. split; [ exact Hbm | split; [ | exact (ab_h _ _ _ _ _ _ _ _ _ AB) ] ].
+    change M_PY with 64. rewrite (sx_bm _ _ _ _ Q 64 Mfloat32 ltac:(unfold bm_cells; cbn [In]; auto 12) ltac:(lia)). exact T4.
+Qed.
+End START.
