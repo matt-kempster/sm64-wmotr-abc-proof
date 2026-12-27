@@ -61,13 +61,13 @@ Lemma k_rings : OW.rings m' pool la = OW.rings m pool la.
 Proof.
   apply ObjStep.rings_link.
   - intros k R. unfold OW.ld32, OW.O_PREV, OW.O_NEXT. rewrite !CM.load_eq. split; [ exact (ka k 100 Mint32 R ltac:(inl)) | exact (ka k 96 Mint32 R ltac:(inl)) ].
-  - intros z. unfold OW.ld32. rewrite !CM.load_eq. exact (Kg _ la Mint32 z ltac:(gkc) Hl).
+  - intros z. unfold OW.ld32. rewrite !CM.load_eq. exact (Kg OLP._gObjectListArray la Mint32 z ltac:(gkc) Hl).
 Qed.
 Lemma k_free : OW.free_list m' pool fl = OW.free_list m pool fl.
 Proof.
   apply ObjStep.free_link.
   - intros k R. unfold OW.ld32. rewrite !CM.load_eq. exact (ka k 96 Mint32 R ltac:(inl)).
-  - intros z. unfold OW.ld32. rewrite !CM.load_eq. exact (Kg _ fl Mint32 z ltac:(gkc) Hf).
+  - intros z. unfold OW.ld32. rewrite !CM.load_eq. exact (Kg OLP._gFreeObjectList fl Mint32 z ltac:(gkc) Hf).
 Qed.
 Lemma k_cmd : forall k, 0 <= k < OW.NSLOT -> k <> k0 -> Mem.load Mint32 m' pool (k * OW.OSZ + 460) = Mem.load Mint32 m pool (k * OW.OSZ + 460).
 Proof. intros k R N. apply (Ko k 460 Mint32 R N). unfold MF.offist, MF.MF_IST. cbn [size_chunk]. lia. Qed.
@@ -91,7 +91,7 @@ Proof.
   intros x rs E. refine (proj1 (proj1 (ObjRing.rings_iff pool x la rs _) E)). intros X. subst la. pose proof (Genv.genv_vars_inj G _ _ Hl Hp) as Y. discriminate Y.
 Qed.
 Lemma k_mo : Mem.load Mint32 m' gmo 0 = Mem.load Mint32 m gmo 0.
-Proof. exact (Kg _ gmo Mint32 0 ltac:(gkc) Hmo). Qed.
+Proof. exact (Kg OLP._gMarioObject gmo Mint32 0 ltac:(gkc) Hmo). Qed.
 Lemma k_scr : OW.scr_ok G m -> OW.scr_ok G m'.
 Proof.
   apply OW.scr_ok_ext. intros s b I S ch z. apply (Kg s b ch z); [ | exact S ].
@@ -142,12 +142,12 @@ Proof.
     repeat rewrite <- !Z.add_assoc in *. repeat rewrite Kc by (cbn [size_chunk]; lia). exact (conj L D).
 Qed.
 Lemma k_gfp : SpawnWalk.GFP lp m -> SpawnWalk.GFP lp m'.
-Proof. intros H bpe bg S1 S2. destruct (H bpe bg S1 S2) as (o & L). exists o. rewrite (Kg _ bpe Mint32 0 ltac:(gkc) S1). exact L. Qed.
+Proof. intros H bpe bg S1 S2. destruct (H bpe bg S1 S2) as (o & L). exists o. rewrite (Kg memory._gGfxPoolEnd bpe Mint32 0 ltac:(gkc) S1). exact L. Qed.
 Lemma k_pin : SpawnWalk.PIN lp m -> SpawnWalk.PIN lp m'.
 Proof.
   intros (A & B & C). split; [ | split; [ | exact (k_gfp C) ] ].
-  - intros bp bs S1 S2. rewrite (Kg _ bp Mint32 0 ltac:(gkc) S1). exact (A bp bs S1 S2).
-  - intros b S. rewrite (Kg _ b Mint32 0 ltac:(gkc) S). exact (B b S).
+  - intros bp bs S1 S2. rewrite (Kg mario._gMarioState bp Mint32 0 ltac:(gkc) S1). exact (A bp bs S1 S2).
+  - intros b S. rewrite (Kg behavior_data._bhvBowserCourseRedCoinStar b Mint32 0 ltac:(gkc) S). exact (B b S).
 Qed.
 Lemma k_at : OW.bhv_at G pool m k0 -> OW.bhv_at G pool m' k0.
 Proof.
@@ -158,8 +158,8 @@ Theorem k_bw : BW m -> BW m'.
 Proof.
   intros [A (b & S & T) C D E]. constructor.
   - exact (k_scr A).
-  - exists b. split; [ exact S | ]. intros j id N. destruct (T j id N) as (hb & Sh & L). exists hb. split; [ exact Sh | ]. rewrite (Kg _ b Mint32 _ ltac:(gkc) S). exact L.
-  - rewrite (Kg _ bco Mint32 0 ltac:(gkc) Hco). exact C.
+  - exists b. split; [ exact S | ]. intros j id N. destruct (T j id N) as (hb & Sh & L). exists hb. split; [ exact Sh | ]. rewrite (Kg behavior_script._BehaviorCmdTable b Mint32 _ ltac:(gkc) S). exact L.
+  - rewrite (Kg OLP._gCurrentObject bco Mint32 0 ltac:(gkc) Hco). exact C.
   - exact (k_at D).
   - assert (C3 : forallb gk_ok OW.BH3 = true) by (vm_compute; reflexivity).
     intros id I. destruct (E id I) as (b1 & v & S1 & L). exists b1, v. split; [ exact S1 | ]. rewrite (Kg id b1 Mint32 0 (proj1 (forallb_forall _ _) C3 id I) S1). exact L.
@@ -168,6 +168,6 @@ Lemma k_opt : SpawnWalk.OPT lp pool k0 m -> SpawnWalk.OPT lp pool k0 m'.
 Proof.
   intros (A & B & C). split; [ | split; [ | exact (k_at C) ] ].
   - intros b o L. rewrite (ka k0 104 Mint32 Rk0 ltac:(inl)) in L. exact (A b o L).
-  - intros g b o S L. rewrite (Kg _ g Mint32 0 ltac:(gkc) S) in L. exact (B g b o S L).
+  - intros g b o S L. rewrite (Kg OLP._gMarioObject g Mint32 0 ltac:(gkc) S) in L. exact (B g b o S L).
 Qed.
 End EP.

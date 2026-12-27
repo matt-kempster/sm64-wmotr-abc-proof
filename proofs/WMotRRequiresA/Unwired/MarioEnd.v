@@ -320,8 +320,8 @@ Proof.
   exists rs, g. split; [ exact Q | split; [ exact C | split; [ exact N | split; [ exact (proj1 LW) | split; [ exact (proj2 LW) | ] ] ] ] ].
   destruct PS as (_ & _ & _ & _ & Kc & Kg & _). destruct V as (V1 & V2). split.
   - intros ch q v Lq. exact (Kg ch behavior_script._gCurBhvCommand bcc q v Hcc ltac:(vm_compute; reflexivity) (V1 ch q v Lq)).
-  - intros ch d v Wd Ld. pose proof (size_chunk_pos ch). pose proof (Wd d ltac:(lia)) as E0. pose proof (Wd (d + size_chunk ch - 1) ltac:(lia)) as E1. cbv beta in E0, E1.
-    apply Kc; [ | exact (V2 ch d v Wd Ld) ]. exists (228, 608). split; [ right; right; left; reflexivity | cbn [fst snd]; lia ].
+  - intros d v Wd Ld. assert (E0 : 460 <= d <= 496) by (unfold VMC in Wd; cbn [In] in Wd; lia).
+    apply Kc; [ | exact (V2 d v Wd Ld) ]. exists (228, 608). split; [ right; right; left; reflexivity | cbn [fst snd size_chunk]; lia ].
 Qed.
 Lemma upd_stage : forall t m' vr, eval_funcall function_entry2 G mU (Internal OLP.f_bhv_mario_update) [] t m' vr -> QB m' /\ VK m'.
 Proof.

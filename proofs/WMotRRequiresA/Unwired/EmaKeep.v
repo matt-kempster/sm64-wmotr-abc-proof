@@ -69,7 +69,7 @@ Qed.
 Lemma tab_k : OW.cmdtab_ok ge m -> OW.cmdtab_ok ge m'.
 Proof.
   intros (b & S & T). exists b. split; [ exact S | ]. intros j id N. destruct (T j id N) as (hb & Sh & L). exists hb. split; [ exact Sh | ].
-  rewrite (gk _ b Mint32 _ ltac:(vm_compute; reflexivity) S). exact L.
+  rewrite (gk behavior_script._BehaviorCmdTable b Mint32 _ ltac:(vm_compute; reflexivity) S). exact L.
 Qed.
 Lemma bh3_k : OW.bh3_ok ge m -> OW.bh3_ok ge m'.
 Proof.
@@ -89,10 +89,10 @@ Proof.
   - intros k R. destruct (A k R) as (A1 & A2 & A3).
     change OW.G_PAR with 12 in *. change OW.G_PREV with 4 in *. change OW.G_NEXT with 8 in *.
     rewrite (allk k 12 Mint32 R ltac:(inl)), (allk k 4 Mint32 R ltac:(inl)), (allk k 8 Mint32 R ltac:(inl)). exact (conj A1 (conj A2 A3)).
-  - rewrite (gk _ bpg Mint32 OW.G_CHILD ltac:(vm_compute; reflexivity) S). exact B.
+  - rewrite (gk area._gObjParentGraphNode bpg Mint32 OW.G_CHILD ltac:(vm_compute; reflexivity) S). exact B.
 Qed.
 Lemma gfp_k : forall bpe v, Genv.find_symbol ge memory._gGfxPoolEnd = Some bpe -> Mem.load Mint32 m bpe 0 = Some v -> Mem.load Mint32 m' bpe 0 = Some v.
-Proof. intros bpe v S L. rewrite (gk _ bpe Mint32 0 ltac:(vm_compute; reflexivity) S). exact L. Qed.
+Proof. intros bpe v S L. rewrite (gk memory._gGfxPoolEnd bpe Mint32 0 ltac:(vm_compute; reflexivity) S). exact L. Qed.
 Lemma dbg_k : forall b v, Genv.find_symbol ge debug._sDebugPage = Some b -> Mem.load Mint8signed m b 0 = Some v -> Mem.load Mint8signed m' b 0 = Some v.
-Proof. intros b v S L. rewrite (gk _ b Mint8signed 0 ltac:(vm_compute; reflexivity) S). exact L. Qed.
+Proof. intros b v S L. rewrite (gk debug._sDebugPage b Mint8signed 0 ltac:(vm_compute; reflexivity) S). exact L. Qed.
 End EK.
