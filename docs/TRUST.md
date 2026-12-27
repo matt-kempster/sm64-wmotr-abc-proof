@@ -85,7 +85,7 @@ those marked †.
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | DMA delivers Mario's animation bytes unchanged | 0.8(f) |
 | `Hobj_cou_t`, `Hobj_cou_nt` | One object's update keeps the invariant, including "coin #2 is uncollected". **`Hobj_cou_nt` is known false in part** | 0.7, 0.3 |
-| `Hmario_turn`, `Hbox_x`, `Hlid_x` | One update of Mario, of an exclamation box, of a cannon lid keeps the lid rule | 0.7 |
+| `Hmario_turn` | One update of Mario keeps the lid rule | 0.7 |
 | `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root | 3.5 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
 | Conditions on the first state: `mem_ok_lp` †; `Phi`, `plat_still`, `obj_w`, `lid_rule` | The starting state is well formed | 0.4 |
@@ -169,13 +169,14 @@ those marked †.
     real entry code from the boot image, with the level script run command by command through the
     real handlers. One whole real frame then runs from it (`frame_runs`), so the step is not empty.
     It rests on the `sqrtf` value clause (3.5) and the shortcuts below.
-  - The lid rule at that start, cannon locked or already unlocked: `RuleStart.rule_start`.
+  - The lid rule holds at that same memory (`StartSat.aud_wit_of` shows it is the one checked), and with
+    the cannon already unlocked (`RuleStart.rule_start`).
   - There is one real way into WMotR (castle area 2's warp, by reading the level scripts;
     [`wmotr-entry-census.md`](wmotr-entry-census.md)), so Mario always enters at (-67, 2669, -16),
     falling with zero speed.
   - Fields carried over from the castle may hold any value the invariant allows, including any act
     number 0 to 6 (`StartCarry.goal2_start_carried`). Mario's stale wall and ceiling pointers are
-    unconstrained.
+    unconstrained. This theorem does not state the lid rule, which reads the save file.
   - GOAL 1: `BootMWF.boot_init_ok` proves its start condition after the boot image plus one real
     `init_mario_from_save_file`.
 - **The eight shortcuts** the start memory uses (listed in `StartTerrain.v`'s header). They make the
@@ -330,12 +331,13 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
   proved, not assumed: the real game then reuses an unimportant object's slot, or hangs if there is
   none (`FullPool.v`, `SpawnRow.took_ghost`).
 
-**The lid rule: `Hmario_turn`, `Hbox_x`, `Hlid_x`** (2026-12-27, `HoldReal.lid_rule`). A cannon lid that
+**The lid rule: `Hmario_turn`** (2026-12-27, `HoldReal.lid_rule`). A cannon lid that
 goes away could leave `gMarioPlatform` or a surface naming its freed slot. The rule excludes that:
 Mario is not on a lid that despawns, every slot a surface names is in the surface list, and
 `gMarioPlatform` is NULL or a listed object. The run carries it beside the object invariant, and an
-object's update may assume it (`HoldAll.objects_all`). Every part of the frame but these three updates
-is proved to keep it, given 0.5's statement about drawing.
+object's update may assume it (`HoldAll.objects_all`). Every part of the frame but Mario's own update
+is proved to keep it, given 0.5's statement about drawing. The boxes' and the lids' updates are proved
+(`HoldTerX`).
 
 The code of `cur_obj_update` before and after the script is proved, not assumed (`PreKeep.v`,
 `PostKeep.v`). For that the object invariant now says that red coins, the hidden star, poles, the
@@ -372,14 +374,13 @@ globals (`CamFootInst.update_camera_foot`). Still assumed:
 - We know of no state where either is false. The cutscenes that would break them cannot start in
   WMotR (`CamCutCensus.cut_census_wmotr`).
 
-**One scenario argued by hand.** The platform fact says the object Mario stands on does not rotate.
+**A scenario the lid rule excludes.** The platform fact says the object Mario stands on does not rotate.
 That is true of the two kinds of solid object in WMotR (`AngleVelCensus`). But an opening cannon lid
 deletes itself while its surface is still loaded. If Mario stood on it, his platform pointer would be
-left on a freed slot that a spinning object could reuse. By reading, he is frozen in the buddy's
-dialog about 400 units away at that moment. This is not machine-checked, and falls inside the object
-rows. It needs no time stop: an exclamation box breaking in the very next frame could reuse the slot
-for a spinning fragment. So the box's part of `native_res_on` is **false as stated**, for a state the
-game does not reach (`docs/spawn-pool-plan.md`, section 3).
+left on a freed slot that a spinning box fragment could take. The lid rule says he does not stand on such
+a lid, and the object rows may now assume its surface part (`ObjStep.NX`). It used to be argued by hand,
+and the box's part of `native_res_on` was false without it (`docs/spawn-pool-plan.md`, section 3). What
+is left of the argument is `Hmario_turn`.
 
 ### Row 0.8: the level data
 
@@ -539,8 +540,14 @@ Classes:
   - **Interaction bits.** If a type bit is set and no touched object has that type,
     `mario_get_collided_object` returns NULL and the game reads through it (`MpiSplit.iter`).
     Collision detection sets a bit only together with its object, but no carried fact says so.
-  - **Water-death cutscene** (159) has no case in `play_cutscene`, so a duration is read
-    uninitialized. It needs `ACT_WATER_DEATH`, and WMotR has no water.
+  - **Water-death cutscene** (159) has no case in `play_cutscene`, so `cutsceneDuration` is read
+    uninitialized. It needs `ACT_WATER_DEATH`, and WMotR has no water. The same holds of any cutscene
+    number without a case (`CamShot`).
+  - **`open_door_cutscene`** (`camera.c`) returns an uninitialized `result` unless Mario is pulling or
+    pushing a door. WMotR has no door.
+  - **Particle scripts write through `parentObj`** with no NULL check (`clear_particle_flags`,
+    `bhv_flame_mario_loop`). The parent is Mario's object by reading (`ObjStoreCensus`); the invariant
+    also allows NULL. On the console a write near address 0 is a crash.
   - **The post-loop wind checks** read `m->floor` without a NULL check. They come after the
     out-of-bounds return (`FrameSplit.guard_mem`).
   - **Surface-node counter.** The number of surface-list nodes moving objects add is checked at the

@@ -155,10 +155,14 @@
 
 258 changed sites: cosine-alias 206, no-segmented-memory macros (proof_n64.h) 6, unclassified 46
 
-semantic UB-coverage worklist (TRUST.md 3.2), 3 open:
+semantic UB-coverage worklist (TRUST.md 3.2), 5 open:
   - object_helpers.c cur_obj_call_action_function: tbl[o->oAction] loaded with no bounds check (ObjAct.caf_frame)
       discharge: carry obj_w's ow_act (ObjWorld.act_ok) through the object loop rows; every oAction write is census-checked in range (ActIdxCensus)
   - camera.c play_cutscene (CUTSCENE_WATER_DEATH): cutscene 159 (get_cutscene_from_mario_status on ACT_WATER_DEATH) has no case in the switch, so cutsceneDuration is read uninitialized (CamCutCensus.no_case_values); the camera table indices themselves are closed for WMotR (CamIdxCensus + CamCutCensus; GEO_CAMERA mode 16 is a TRUST 3.2 line)
       discharge: carry Mario's action != ACT_WATER_DEATH (set only by mario_actions_submerged.c; WMotR has no water, env_w: gEnvironmentRegions NULL)
   - mario.c:427 mario_get_floor_class: m->floor->normal.y read with no NULL check when m->action == ACT_CRAWLING; reached in a NULL-floor frame from mario_process_interactions (knockback / bully -> set_mario_action_moving), before execute_mario_action's OOB guard (CompCert: stuck; N64: read near 0, TLB-miss crash)
       discharge: show Mario is never ACT_CRAWLING with a NULL floor at the interaction phase (e.g. carry the x/z box so umi's second find_floor always hits)
+  - camera.c open_door_cutscene: `s16 result' is returned uninitialized unless Mario's action is ACT_PULLING_DOOR or ACT_PUSHING_DOOR (CamStat.open_val: CompCert is stuck there)
+      discharge: show the camera's door event needs a door (WMotR has none)
+  - ground_particles.inc.c clear_particle_flags, flame_mario.inc.c bhv_flame_mario_loop: o->parentObj->oActiveParticleFlags written with no NULL check; the invariant allows a NULL parentObj (CompCert: stuck; N64: write near 0, TLB-miss crash)
+      discharge: carry: these scripts' parentObj is Mario's object (spawned only by spawn_particle in bhv_mario_update; read by hand, ObjStoreCensus)

@@ -108,6 +108,15 @@ UB_WORKLIST = [
      "before execute_mario_action's OOB guard (CompCert: stuck; N64: read near 0, TLB-miss crash)",
      "show Mario is never ACT_CRAWLING with a NULL floor at the interaction phase "
      "(e.g. carry the x/z box so umi's second find_floor always hits)"),
+    ("camera.c open_door_cutscene",
+     "`s16 result' is returned uninitialized unless Mario's action is ACT_PULLING_DOOR or "
+     "ACT_PUSHING_DOOR (CamStat.open_val: CompCert is stuck there)",
+     "show the camera's door event needs a door (WMotR has none)"),
+    ("ground_particles.inc.c clear_particle_flags, flame_mario.inc.c bhv_flame_mario_loop",
+     "o->parentObj->oActiveParticleFlags written with no NULL check; the invariant allows a NULL "
+     "parentObj (CompCert: stuck; N64: write near 0, TLB-miss crash)",
+     "carry: these scripts' parentObj is Mario's object (spawned only by spawn_particle in "
+     "bhv_mario_update; read by hand, ObjStoreCensus)"),
 ]
 
 
