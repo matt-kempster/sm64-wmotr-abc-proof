@@ -575,6 +575,7 @@ proofs/WMotRRequiresA/Unwired/BuddyRange.v
 proofs/WMotRRequiresA/Unwired/BuddyPlace.v
 proofs/WMotRRequiresA/Unwired/ObjLists.v
 proofs/WMotRRequiresA/Unwired/BuddyStart.v
+proofs/WMotRRequiresA/Unwired/EntryStart.v
 proofs/WMotRRequiresA/Unwired/BuddyFloat.v
 proofs/WMotRRequiresA/Unwired/BuddyNear.v
 proofs/WMotRRequiresA/Unwired/NearAny.v

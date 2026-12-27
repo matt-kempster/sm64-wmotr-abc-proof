@@ -483,7 +483,8 @@ Proof.
   - constructor.
     + intros bp bs Sb1 Sb2. rewrite Smp in Sb1. injection Sb1 as <-. rewrite Hms in Sb2. injection Sb2 as <-. exact (e_ptr _ _ _ _ _ _ _ _ _ _ _ _ E').
     + exact (proj1 (e_sav _ _ _ _ _ _ _ _ _ _ _ _ E')).
-    + destruct (e_geo _ _ _ _ _ _ _ _ _ _ _ _ E') as (_ & Gf & Gt). split; [ intros hd s Fh O _; exact (Gf hd s Fh O) | exact Gt ].
+    + destruct (e_geo _ _ _ _ _ _ _ _ _ _ _ _ E') as (_ & Gf & Gt). split; [ intros hd s Fh O _; exact (Gf hd s Fh O) | split; [ exact Gt | ] ].
+      exact (k_top lp pool la bco gmo bm bmp Hp Hms m k0 v b0 rs E m' Fr _ _ _ _ _ (proj2 (proj2 (be_flr _ _ Ev)))).
     + exact (e_gfx _ _ _ _ _ _ _ _ _ _ _ _ E').
     + intros g Sg. rewrite (t_gl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint32 _ g 0 Sg); [ | vm_compute; reflexivity ].
       match goal with Ev : buddy_env G m |- _ => exact (be_rcs _ _ Ev g Sg) end.

@@ -13,7 +13,8 @@
 (* No wall pushes his point: HoldMore.walls_off (his_walls).               *)
 (*   be_gfx   gGfxPoolEnd points into gGfxPools                             *)
 (*   be_rcs   the first word of bhvBowserCourseRedCoinStar                  *)
-(* env_b checks them; BuddyStart runs it at the real start.                 *)
+(* env_b checks all but etop, BuddyStart runs it at the real start; etop's *)
+(* own check there is EntryStart.                                          *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -57,10 +58,10 @@ Definition file_b (ge : genv) (m : mem) : bool :=
 Definition rcs_b (ge : genv) (m : mem) : bool :=
   match Genv.find_symbol ge behavior_data._bhvBowserCourseRedCoinStar with
   | Some b => match CM.load Mint32 m b 0 with Some (Vint w) => Int.eq w (Int.repr 393216) | _ => false end | None => true end.
-Definition env_b (ge : genv) (m : mem) : bool := ptr_b ge m && file_b ge m && geo_b ge m && gfx_b ge m && rcs_b ge m && etop_b ge m.
-Theorem env_ok : forall ge m, env_b ge m = true -> buddy_env ge m.
+Definition env_b (ge : genv) (m : mem) : bool := ptr_b ge m && file_b ge m && geo_b ge m && gfx_b ge m && rcs_b ge m.
+Theorem env_ok : forall ge m, env_b ge m = true -> etop ge m -> buddy_env ge m.
 Proof.
-  intros ge m H. unfold env_b in H. apply andb_prop in H as (H & Et). apply etop_b_ok in Et. apply andb_prop in H as (H & Rc). apply andb_prop in H as (H & Gx). apply andb_prop in H as (H & Ge). apply andb_prop in H as (P & F).
+  intros ge m H Et. unfold env_b in H. apply andb_prop in H as (H & Rc). apply andb_prop in H as (H & Gx). apply andb_prop in H as (H & Ge). apply andb_prop in H as (P & F).
   destruct (geo_ok ge m Ge) as (_ & Fl & Tp). constructor.
   - intros bp bs S1 S2. unfold ptr_b in P. rewrite S1, S2, CM.load_eq in P. destruct (Mem.load Mint32 m bp 0) as [[]|]; try discriminate P.
     apply andb_prop in P as (P1 & P2). apply Pos.eqb_eq in P1 as ->. pose proof (Ptrofs.eq_spec i Ptrofs.zero) as Q. rewrite P2 in Q. rewrite Q. reflexivity.
