@@ -71,7 +71,8 @@ Proof using Hbm H R F S.
     match goal with K : isin _ STOPA = true |- _ => apply existsb_exists in K as (x & Ix & Ex); apply Z.eqb_eq in Ex; rewrite Ej, Ex; exact Ix end.
 Qed.
 
-Definition text_bud : Prop := forall pool mo k, mslot ge m pool mo -> 0 <= k < OW.NSLOT ->
+(* only of a slot he collided with: ObjWorld.pin_ok speaks of live slots, so it could never give it of a freed one *)
+Definition text_bud : Prop := forall pool mo k, mslot ge m pool mo -> 0 <= k < OW.NSLOT -> MarioFoot.in_coll m pool mo k ->
   Mem.load Mint32 m pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint (Int.repr INTERACT_TEXT)) -> OW.runs ge pool m k BUDS = true.
 Definition is_dlg (x : Z) : Prop := x = A_WAIT \/ x = A_READ.
 
@@ -88,7 +89,7 @@ Proof using Hbm R U Rk G Mo F W S.
       pose proof (MarioFoot.mf_mo _ _ _ _ F) as E. unfold MarioFoot.same in E. rewrite E, L in Lo. injection Lo as -> ->.
       split; [ exact (ff_Spool _ _ _ _ FD) | ]. rewrite L in G. unfold gl in G.
       destruct (Genv.find_symbol ge OLP._gMarioObject) as [g|] eqn:Sg; [ | discriminate G ]. rewrite CM.load_eq in G. eauto. }
-    refine (B pool mo k M Rk' _ (TB pool mo k M Rk' Ty) (or_introl C)).
+    refine (B pool mo k M Rk' _ (TB pool mo k M Rk' C Ty) (or_introl C)).
     unfold MarioFoot.apart_mo in Ap. unfold OW.OSZ. lia.
 Qed.
 

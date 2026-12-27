@@ -208,7 +208,7 @@ Proof using All.
   intros m1 m2 ty t vr k W1 Hk Nk Lt ((X1 & X2 & X3 & X4) & (D & I)) Hev. pose proof W1 as (_ & FW & _). destruct (coll_bk m1 k W1 Hk) as (Ck & Tk).
   assert (Rk : 0 <= k < 240) by exact (proj1 Hk).
   assert (Bk : a_bud G ms pool mo k).
-  { split; [ exact mslot0 | split; [ exact Rk | split; [ rewrite (u_mo km Rm); unfold OW.OSZ; lia | ] ] ]. apply (TB pool mo k mslot0 Rk).
+  { split; [ exact mslot0 | split; [ exact Rk | split; [ rewrite (u_mo km Rm); unfold OW.OSZ; lia | ] ] ]. apply (TB pool mo k mslot0 Rk Ck).
     change (k * OW.OSZ + O_INTERACT_TYPE) with (k * 608 + 304). rewrite <- (cell_k m1 k 304 Mint32 W1 Rk Nk) by (unfold MF.mf_cells; cbn [In]; auto 20). exact Lt. }
   assert (k = k0) as ->.
   { exact (one_bud G ms v R (hold_v G ms v H R) pool k0 k Hpb (proj1 (CN pool mo k0 B C)) (proj1 (CN pool mo k Bk Ck))). }
