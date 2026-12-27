@@ -160,7 +160,7 @@ Proof.
   intros m m' R (A & X & Pk). pose proof (fr_impl _ _ _ _ (fun b z _ => cu_ow pool bcc k0 b z) R) as R'. split; [ | split ].
   - exact (CH.co_ow lp pool la bco bcc PB no so Hp Hl Hco Hcc Gl k0 rs m0 Vr N0 PBv m m' R' A).
   - exact (ListRel.lsr_trans _ _ _ _ _ X (own_lsr _ m m' (CH.ow_ownr lp pool bcc Hcc k0) (CH.co_n _ _ _ _ _ _ _ _ _ _ _ A) R')).
-  - apply (pk_t m m' Pk). apply (kd_ow pool k0 _ _ m m' R'). intros b q [-> | (_ & Q)] E; [ revert E; ne Hcc Hp | lia ].
+  - apply (pk_t m m' Pk). apply (kd_ow pool k0 _ _ m m' R). intros b q [-> | (_ & Q)] E; [ exfalso; revert E; ne Hcc Hp | lia ].
 Qed.
 Lemma cst_cu : forall m m', fr CU m m' -> CST m -> CST m'.
 Proof.
@@ -495,7 +495,7 @@ Proof.
   { constructor.
     - intros i j Hi I _. apply Rk; [ unfold LU.Dk; intros; lia | exact (trk_rng pool la rs m0 Vr i j Hi I) ].
     - intros ch b z v N1 _ L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _ (E & _). apply N1. exists OLP._gObjectPool. split; [ left; reflexivity | rewrite E; exact Hp ].
-    - apply (CH.rgs_ex lp pool la Hp Hl k0 rs m0 N0 PBr m m' A R); [ | | exact (hk_r _ _ _ _ _ _ _ _ _ _ B) ].
+    - apply (CH.rgs_ex lp pool la Hp Hl rs m0 N0 PBr m m' A R); [ | | exact (hk_r _ _ _ _ _ _ _ _ _ _ B) ].
       + intros j i Hj Hi (_ & j' & Hj' & Q). unfold OSZ in *. lia.
       + intros i (E & _). revert E. ne Hl Hp. }
   split; [ split; [ constructor | split ] | ].
@@ -505,14 +505,14 @@ Proof.
     split; [ exact (Gl _ _ Hp) | intros g Ig; exact (CH.not_ldr lp _ _ g CH.pool_ldr Hp Ig) ].
   - apply (bw_ow lp pool la bco PB no so Gl k0 rs m m' K); [ | | exact D ].
     + apply (fr_keep _ _ _ _ _ _ _ R (bw_o _ _ _ _ _ D)). intros i _ (E & _). revert E. ne Hco Hp.
-    + apply Rk; [ intros; lia | exact Hk0 ].
+    + apply Rk; [ intros d0 Hd; cbv beta in Hd; lia | exact Hk0 ].
   - refine (ListRel.lsr_trans _ _ _ _ _ Xl _). apply (ListRel.lsr_keep G k0 pool la Hp Hl m m').
     + intros rs1 R1. apply (CH.rgs_fr lp pool la Hp Hl rs1 m0 N0 PBr m m' A R); [ | | exact R1 ].
       * intros j i Hj Hi (_ & j' & Hj' & Q). unfold OSZ in *. lia.
       * intros i (E & _). revert E. ne Hl Hp.
     + intros g b v I S L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _ (-> & _). exact (ls_id g _ _ I (or_introl eq_refl) S Hp).
-    + intros j v Hj _ L. apply (Rk (fun d => 460 <= d < 464) ltac:(intros; lia) j Hj Mint32 460 v); [ cbn [size_chunk]; intros; lia | exact L ].
-  - apply (pk_t m m' Pk). apply Rk; [ intros; lia | exact Hk0 ].
+    + intros j v Hj _ L. apply (Rk (fun d => 460 <= d < 464) ltac:(intros d0 Hd; cbv beta in Hd; lia) j Hj Mint32 460 v); [ cbn [size_chunk]; intros d0 Hd; lia | exact L ].
+  - apply (pk_t m m' Pk). apply Rk; [ intros d0 Hd; cbv beta in Hd; lia | exact Hk0 ].
   - intros Q. apply (SH.spw_own22 lp pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 rs bcc m m' Hcc); [ | exact (Sp Q) ]. refine (fr_impl _ _ _ _ _ R).
     intros b z _ (E & X). right. exact (conj E X).
 Qed.
@@ -526,8 +526,8 @@ Proof.
   destruct (BX.hd_parent_bit_clear lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg m st w t m' vr Hst (bw_s _ _ _ _ _ B) HV (bw_o _ _ _ _ _ B) Hw Ho Pr Hev)
     as (l1 & st' & Hs & Hin & HV' & _ & -> & po & a & old & m1 & L1 & Hpo & _ & _ & _ & S1 & U).
   assert (E : po = j * OSZ).
-  { pose proof (eq_trans (eq_sym L1) Lp) as E. unfold slot_v in E. injection E as E. rewrite Ptrofs.Z_mod_modulus_eq in E || idtac.
-    apply (f_equal Ptrofs.unsigned) in E || idtac. rewrite ?Ptrofs.unsigned_repr in E by (change Ptrofs.max_unsigned with 4294967295; unfold OSZ, NSLOT in *; lia). exact E. }
+  { pose proof (eq_trans (eq_sym L1) Lp) as E. unfold slot_v in E. assert (Q : Ptrofs.repr po = Ptrofs.repr (j * OSZ)) by congruence.
+    apply (f_equal Ptrofs.unsigned) in Q. rewrite !Ptrofs.unsigned_repr in Q by (change Ptrofs.max_unsigned with 4294967295; unfold OSZ, NSLOT in *; lia). exact Q. }
   refine (fin0 51 st l1 st' m' Hs Hin HV' (cst_cu _ _ (pf_cu _ _ U) (cst_pb m m1 _ HI))).
   apply (fr_store _ _ _ _ _ _ _ S1). rewrite B22, E. cbn [size_chunk]. intros q Hq. split; [ reflexivity | exists j; split; [ exact Hj | lia ] ].
 Qed.
