@@ -46,7 +46,7 @@ Module OLP := object_list_processor.
 Definition NEAR : ident := object_helpers._cur_obj_nearest_object_with_behavior.
 (* RCS runs on no slot of WMotR, so no clause of obj_w reads it: PIN says its first word *)
 Definition RCS : ident := behavior_data._bhvBowserCourseRedCoinStar.
-Definition nset : list ident := [RCS; behavior_data._bhvHidden1UpInPole; behavior_data._bhvHiddenRedCoinStar].
+Definition nset : list ident := [RCS; behavior_data._bhvHidden1UpInPole; behavior_data._bhvHiddenRedCoinStar; behavior_data._bhvRedCoin].
 Lemma nset_ok : forallb (fun s => (Pos.eqb s RCS || existsb (Pos.eqb s) (map BhvVM.v_s BhvVM.vm_tab)) && negb (mem_i s skipl) && nxi s
   && match BhvVM.words s with Init_int32 w :: _ => Int.eq w (Int.repr 393216) | _ => false end) nset = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -454,7 +454,7 @@ Section SOUND.
         - split; [ exact Ij | intros ->; subst fs; exact (nodup_mid _ _ _ _ L3 (in_cat _ _ _ Ij) eq_refl) ].
         - pose proof (proj1 (proj1 (ObjRing.rings_iff pool m la rs (ne_g lp _ _ _ _ Hp Hl eq_refl)) L1)) as El.
           rewrite ObjRing.upd_nth_eq in Ij by (rewrite El; change OW.NLIST with 13%nat; lia). rewrite E12. split; [ right; exact Ij | intros ->; exact (ring_hd12 rs fs k l L3 E12 Ij) ]. }
-      refine (ListRel.lsr_spawn G k0 pool la Hp Hl m m' rs rs1 k s bs w _ L1 Inc (proj2 (TK 0%nat ltac:(lia))) Hin Sbs Lw (conj Wn W13) Nk Len R' Fc (ls_glob m m' HX Rl) _).
+      refine (ListRel.lsr_spawn G k0 pool la Hp Hl m m' rs rs1 k s bs w _ L1 Inc (proj2 (TK 0%nat ltac:(lia))) (fun i N => proj2 (TK i N)) Hin Sbs Lw (conj Wn W13) Nk Len R' Fc (ls_glob m m' HX Rl) _).
       intros j v Hj Nj L. refine (Mem.load_unchanged_on (fun b0 z => b0 = pool /\ j * OW.OSZ + 460 <= z < j * OW.OSZ + 464) _ _ _ _ _ _ (UP _ _) _ L).
       + intros b0 z (-> & Hz). split; [ reflexivity | ]. replace z with (j * OW.OSZ + (z - j * OW.OSZ)) by lia. apply (QB j _ Nj Hj). unfold Dt. lia.
       + intros z Hz. unfold OW.O_CMD in Hz. cbn [size_chunk] in Hz. split; [ reflexivity | lia ].

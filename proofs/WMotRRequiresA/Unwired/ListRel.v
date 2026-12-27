@@ -49,11 +49,17 @@ Definition LQ (lv : list ident) (E : nat -> Prop) (m : mem) : Prop :=
     /\ (exists k, nth 0 rs [] = [k] /\ Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool k))
     /\ (forall L k, In L OL.nt_rings -> In k (nth L rs []) -> (k = k0 -> E L) /\ (k <> k0 -> OL.runs_g lv ge pool m L k))
     /\ (forall s b, In s bset -> Genv.find_symbol ge s = Some b -> exists w, Mem.load Mint32 m b 0 = Some (Vint w) /\ ObjMake.bhv_list w = ObjCensus.list_of s).
-Definition LSR (m m' : mem) : Prop := forall lv E, incl bset lv -> LQ lv E m -> LQ lv E m'.
+(* no step takes a slot off a ring but list 12's head (a spawn in a full pool) *)
+Definition RMO (m m' : mem) : Prop := forall pool la rs, Genv.find_symbol ge OLP._gObjectPool = Some pool -> Genv.find_symbol ge OLP._gObjectListArray = Some la ->
+  OW.rings m pool la = Some rs -> exists rs', OW.rings m' pool la = Some rs' /\ forall i j, i <> 12%nat -> In j (nth i rs []) -> In j (nth i rs' []).
+Definition LSR (m m' : mem) : Prop := (forall lv E, incl bset lv -> LQ lv E m -> LQ lv E m') /\ RMO m m'.
 Lemma lsr_refl : forall m, LSR m m.
-Proof. intros m lv E _ H. exact H. Qed.
+Proof. intros m. split; [ intros lv E _ H; exact H | intros pool la rs _ _ R; exists rs; auto ]. Qed.
 Lemma lsr_trans : forall a b c, LSR a b -> LSR b c -> LSR a c.
-Proof. intros a b c A B lv E I H. exact (B lv E I (A lv E I H)). Qed.
+Proof.
+  intros a b c (A & A') (B & B'). split; [ intros lv E I H; exact (B lv E I (A lv E I H)) | ].
+  intros pool la rs S1 S2 R. destruct (A' pool la rs S1 S2 R) as (rs1 & R1 & K1). destruct (B' pool la rs1 S1 S2 R1) as (rs2 & R2 & K2). exists rs2. split; [ exact R2 | intros i j N I; exact (K2 i j N (K1 i j N I)) ].
+Qed.
 
 Variables pool la gmo : block.
 Hypothesis Hp : Genv.find_symbol ge OLP._gObjectPool = Some pool.
@@ -68,7 +74,9 @@ Theorem lsr_keep : forall m m',
   (forall k v, 0 <= k < OW.NSLOT -> k <> k0 -> Mem.load Mint32 m pool (k * OW.OSZ + OW.O_CMD) = Some v -> Mem.load Mint32 m' pool (k * OW.OSZ + OW.O_CMD) = Some v) ->
   LSR m m'.
 Proof.
-  intros m m' KR KG KC lv E _ (p1 & l1 & g1 & rs & S1 & S2 & S3 & R & (km & Ek & Lk) & W & B).
+  intros m m' KR KG KC. split.
+  2:{ intros p1 l1 rs S1 S2 R. rewrite Hp in S1. injection S1 as <-. rewrite Hl in S2. injection S2 as <-. exists rs. split; [ exact (KR rs R) | auto ]. }
+  intros lv E _ (p1 & l1 & g1 & rs & S1 & S2 & S3 & R & (km & Ek & Lk) & W & B).
   rewrite Hp in S1. injection S1 as <-. rewrite Hl in S2. injection S2 as <-.
   exists pool, la, g1, rs. do 3 (split; [ assumption | ]). split; [ exact (KR rs R) | split; [ | split ] ].
   - exists km. split; [ exact Ek | exact (KG _ _ _ (or_introl eq_refl) S3 Lk) ].
@@ -83,6 +91,7 @@ Proof. intros i bv pv. unfold ObjOrigin.origin_facts, ObjMake.create_facts. dest
 (* one spawn: rs1 is rs, or rs without list 12's head *)
 Theorem lsr_spawn : forall m m' rs rs1 k s bs w pv,
   OW.rings m pool la = Some rs -> (forall i j, In j (nth i rs1 []) -> In j (nth i rs []) /\ j <> k) -> nth 0 rs1 [] = nth 0 rs [] ->
+  (forall i, i <> 12%nat -> nth i rs1 [] = nth i rs []) ->
   In s bset -> Genv.find_symbol ge s = Some bs -> Mem.load Mint32 m bs 0 = Some (Vint w) -> 0 <= ObjMake.bhv_list w < 13 -> k <> k0 -> List.length rs1 = OW.NLIST ->
   OW.rings m' pool la = Some (ObjRing.upd rs1 (Z.to_nat (ObjMake.bhv_list w)) (nth (Z.to_nat (ObjMake.bhv_list w)) rs1 [] ++ [k])) ->
   ObjCreate.facts m' pool (k * OW.OSZ) (OW.slot_v pool k) (ObjOrigin.origin_facts (ObjMake.bhv_list w) (Vptr bs Ptrofs.zero) pv) ->
@@ -90,7 +99,11 @@ Theorem lsr_spawn : forall m m' rs rs1 k s bs w pv,
   (forall j v, 0 <= j < OW.NSLOT -> j <> k -> Mem.load Mint32 m pool (j * OW.OSZ + OW.O_CMD) = Some v -> Mem.load Mint32 m' pool (j * OW.OSZ + OW.O_CMD) = Some v) ->
   LSR m m'.
 Proof.
-  intros m m' rs rs1 k s bs w pv R Inc E0 Is Sb Lw Wr Nk Len R' Fc KG KC lv E Ib (p1 & l1 & g1 & rs0 & S1 & S2 & S3 & R0 & (km & Ek & Lk) & W & B).
+  intros m m' rs rs1 k s bs w pv R Inc E0 Oth Is Sb Lw Wr Nk Len R' Fc KG KC. split.
+  2:{ intros p1 l1 rs0 S1 S2 R0. rewrite Hp in S1. injection S1 as <-. rewrite Hl in S2. injection S2 as <-. rewrite R in R0. injection R0 as <-.
+    eexists. split; [ exact R' | ]. intros i j N I. rewrite <- (Oth i N) in I. destruct (Nat.eq_dec i (Z.to_nat (ObjMake.bhv_list w))) as [-> | Ne]; [ | rewrite ObjRing.upd_nth_ne by exact Ne; exact I ].
+    rewrite ObjRing.upd_nth_eq by (rewrite Len; unfold OW.NLIST; lia). apply in_or_app. left. exact I. }
+  intros lv E Ib (p1 & l1 & g1 & rs0 & S1 & S2 & S3 & R0 & (km & Ek & Lk) & W & B).
   rewrite Hp in S1. injection S1 as <-. rewrite Hl in S2. injection S2 as <-. rewrite R in R0. injection R0 as <-.
   destruct (B s bs Is Sb) as (w1 & Lw1 & Ew). rewrite Lw in Lw1. injection Lw1 as <-.
   pose proof (proj1 (forallb_forall _ _) bset_list s Is) as Q. cbv beta in Q. apply andb_prop in Q as (_ & Q). apply negb_true_iff, Z.eqb_neq in Q. rewrite <- Ew in Q.

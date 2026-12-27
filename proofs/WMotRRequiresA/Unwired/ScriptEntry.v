@@ -60,7 +60,18 @@ Proof.
   assert (Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB).
   { intros id b Sb ->. pose proof (Genv.genv_symb_range _ _ Sb) as Q. exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q Np)). }
   destruct (ObjWorld.ow_bhv _ _ _ _ _ _ _ _ _ _ _ _ W) as (Bh & B3).
-  refine (script_hold lp H12 Hsq pool la fl bpg gol gmo bco bcc PB no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Gl S0 C1 C2 k rs m Hk Vr N Pv _ _
+  (* coin #2, for the hidden star *)
+  destruct (ObjWorld.ow_coin2 _ _ _ _ _ _ _ _ _ _ _ _ W) as ((k2 & I2 & C2a) & _ & Tie & _). pose proof C2a as (Rn2 & (bl & Sbl & Lbl) & _).
+  assert (St0 : ScriptHold.stb S0 = true -> ScriptHold.STM lp pool k k2 m /\ k2 <> k /\ 0 <= k2 < NSLOT /\ In k2 (nth 6 rs [])).
+  { intros Es. apply Pos.eqb_eq in Es. subst S0. pose proof (proj2 (Tie k2 I2 Rn2)) as I6. split; [ | split; [ | split; [ exact (ring_rng pool la m rs 6%nat k2 Vr ltac:(unfold NLIST; lia) I6) | exact I6 ] ] ].
+    - assert (Q : exists b o, Genv.find_symbol G HSTARS = Some b /\ ld32 m pool (k * OSZ + O_CMD) = Some (Vptr b o)).
+      { pose proof Rk as Rk1. unfold runs in Rk1. destruct (ld32 m pool (k * OSZ + O_CMD)) as [[| | | | | b1 o1]|] eqn:Ld; try discriminate Rk1. unfold sym_is in Rk1.
+        change (Genv.find_symbol G StarNat.STAR) with (Genv.find_symbol G HSTARS) in Rk1. destruct (Genv.find_symbol G HSTARS) as [bb|] eqn:Sh; [ | discriminate Rk1 ].
+        apply Pos.eqb_eq in Rk1. subst bb. exists b1, o1. split; reflexivity. }
+      destruct Q as (b & o & Sh & Ld). destruct (hstar_at G pool m k b o (proj2 (proj2 (proj2 (proj2 (ObjWorld.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ W k Ic))))) Sh Ld) as (La & c & Lc & C8).
+      split; [ exact La | split; [ exists c; exact (conj Lc C8) | exists bl; exact (conj Sbl Lbl) ] ].
+    - intros ->. pose proof (LidUpd.runs_inj lp pool m k _ _ Rk Rn2) as X. vm_compute in X. discriminate X. }
+  refine (script_hold lp H12 Hsq pool la fl bpg gol gmo bco bcc PB no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Gl S0 C1 C2 k rs m Hk Vr N Pv k2 St0 _ _
     (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic) Rk _ _ bnp bm Snp L2 OB _ _ _).
   - intros Ip. exact (proj2 (ObjWorld.ow_par _ _ _ _ _ _ _ _ _ _ _ _ W) k S0 Ic Ip Rk).
   - intros id bp z hd Ip Sp Lz. destruct (ObjWorld.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ W) as (P9 & no9 & so9 & _ & _ & (b9 & Sb9 & Lb9) & _ & Q9).

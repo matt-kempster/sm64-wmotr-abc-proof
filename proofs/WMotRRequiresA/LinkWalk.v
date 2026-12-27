@@ -46,7 +46,8 @@ Definition kc_find (t : ident) (kc : list (ident * int)) : option int := option_
 (* type, graph links, ring links, respawnInfoType, collisionData, respawnInfo,
    the script cursor and stack, behavior and parentObj: never stored to *)
 Definition XL : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608); (460, 500); (524, 528); (104, 108)].
-Definition al4 : list ident := allow_n ++ [BO._sMistParticles].
+(* gRedCoinsCollected: the HUD count the hidden star stores each frame *)
+Definition al4 : list ident := allow_n ++ [BO._sMistParticles; level_update._gRedCoinsCollected].
 Definition XA4 : option (list ident) := Some al4.
 
 (* number parameters read as constants *)

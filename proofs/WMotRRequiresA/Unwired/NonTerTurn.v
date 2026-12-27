@@ -197,7 +197,7 @@ Proof.
     destruct O' as (p1 & l1 & fl1 & gol1 & gmo1 & sdp1 & gdi1 & rs2 & fs1 & E1 & E2 & _ & _ & _ & _ & _ & C). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
     pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as R2. rewrite R1 in R2. injection R2 as <-. exact (OW.ow_script _ _ _ _ _ _ _ _ _ _ _ _ C k I).
   - apply (ListRel.lq_back G k0 pool la Hp Hl ListRel.wide m' L0).
-    + apply (X ListRel.wide _ ListRel.bset_wide). apply (ListRel.lq_of G k0 pool la Hp Hl ListRel.wide m L0).
+    + apply (proj1 X ListRel.wide _ ListRel.bset_wide). apply (ListRel.lq_of G k0 pool la Hp Hl ListRel.wide m L0).
       * exact (ListRel.lists_wide _ _ G m (incl_appl _ (incl_refl _)) E).
       * exact (OW.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W).
       * intros L rs1 R1 I. rewrite Vr in R1. injection R1 as <-. destruct (Nat.eq_dec L L0) as [-> | N]; [ reflexivity | destruct (ne_k0 L k0 N I eq_refl) ].

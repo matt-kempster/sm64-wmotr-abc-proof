@@ -624,7 +624,7 @@ Section KEEP.
       + apply (OW.bhv_at_eq G pool m m' k0); [ | exact D3 ]. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (V _ _ Hp)). intros i Hi. unfold OW.O_BHV in Hi. cbn [size_chunk] in Hi.
         replace i with (oo + (i - oo)) by lia. apply PS; [ exact Hk0 | lia | lia ].
     - destruct Pin0 as (Pi1 & Pi2). split; [ intros bp bs Sb Ss; rewrite <- (Pi1 bp bs Sb Ss) | intros b Sb; rewrite <- (Pi2 b Sb) ]; apply (LG _ _ _ _ Sb); reflexivity.
-    - intros s b Is Sb. rewrite <- (Nw0 s b Is Sb). cbn [nset In] in Is. destruct Is as [<- | [<- | [<- | []]]]; apply (LG _ _ _ _ Sb); reflexivity.
+    - intros s b Is Sb. rewrite <- (Nw0 s b Is Sb). cbn [nset In] in Is. destruct Is as [<- | [<- | [<- | [<- | []]]]]; apply (LG _ _ _ _ Sb); reflexivity.
   Qed.
   Theorem spw_own : forall bcc m m', Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> SurfXf.fr (Own bcc) m m' -> SpW m -> SpW m'.
   Proof. intros bcc m m' S F. exact (spw_own22 bcc m m' S (SurfXf.fr_impl _ _ _ _ (fun b z _ Q => or_introl Q) F)). Qed.
