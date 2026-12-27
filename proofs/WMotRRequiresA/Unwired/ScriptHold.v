@@ -16,7 +16,7 @@
 (* RING 12: SpW asks the running slot in a ring under LM (LinkWalk.RLim), 12 *)
 (* for every script but bhvSparkleSpawn: a ring-12 script is served only if  *)
 (* no native of it spawns (need_sp false: then the natives go by the own-slot *)
-(* walk OtherTab.nstab) or it is that one (spk; SparkNat).                    *)
+(* walk OtherTab.nstab) or it is that one or the small particle (spk; SparkNat). *)
 (* Not used by a capstone yet.                                               *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
@@ -29,7 +29,7 @@ From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCrea
 From SM64.Proofs.WMotRRequiresA Require RenderAnim ObjSpawn UnloadObj LsContract ObjCensus ObjLoop BhvStep PreKeep PostWalk FpuFloor TabDef ObjSelf LinkWalk FloorList ObjFloorH.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts SurfTov SurfRead SurfObj.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView OtherKeep SlotUpd BoxLoop BoxHold.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd SurfMore SurfSame SpawnWalk SpawnHold OtherTab SlotMore CoinHold ListRel ChildRun StarNat SparkNat PoleNat CanNat.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd SurfMore SurfSame SpawnWalk SpawnHold OtherTab SlotMore CoinHold ListRel ChildRun StarNat SparkNat PoleNat CanNat SplashNat.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module BX := BhvStep.
@@ -56,9 +56,12 @@ Proof. intros S0 I. apply existsb_exists. exists S0. split; [ exact I | apply Po
 (* the hidden red-coin star: its two natives are not of the tables; they need its action 0, its counter < 8 and coin #2 *)
 Definition stb (S0 : ident) : bool := Pos.eqb S0 ST.STAR.
 (* the sparkle spawner: its one native is not of the tables either; it may run from list 12 *)
-Definition spk (S0 : ident) : bool := Pos.eqb S0 SparkNat.SPARKS.
+Definition spk (S0 : ident) : bool := ObjSelf.mem_i S0 SparkNat.SPKS.
 Lemma spk_eq : forall S0, spk S0 = true -> stb S0 = false /\ pbs S0 = false.
-Proof. intros S0 E. apply Pos.eqb_eq in E. subst S0. vm_compute. split; reflexivity. Qed.
+Proof.
+  assert (C : forallb (fun x => negb (stb x) && negb (pbs x)) SparkNat.SPKS = true) by (vm_compute; reflexivity).
+  intros S0 E. pose proof (proj1 (forallb_forall _ _) C S0 (LinkWalk.mem_i_true _ _ E)) as Q. cbv beta in Q. apply andb_prop in Q as (A & B). split; apply negb_true_iff; assumption.
+Qed.
 Lemma stb_spk : forall S0, stb S0 = true -> spk S0 = false.
 Proof. intros S0 E. apply Pos.eqb_eq in E. subst S0. vm_compute. reflexivity. Qed.
 (* the pole: its init is one store; its loop (word 9) may push Mario's state x, z, which no relation here allows: the
@@ -76,12 +79,12 @@ Lemma can_eq : forall S0, can S0 = true -> stb S0 = false /\ spk S0 = false /\ p
 Proof. intros S0 E. apply Pos.eqb_eq in E. subst S0. vm_compute. repeat split; reflexivity. Qed.
 Definition nat_ok (S0 : ident) (i : nat) : bool := match nth_error (words S0) (i + 1) with
   | Some (Init_addrof f _) => if stb S0 then Pos.eqb f ST.INI || Pos.eqb f ST.LOP
-      else if spk S0 then Pos.eqb f SparkNat.SLOOP
+      else if spk S0 then ObjSelf.mem_i f SparkNat.SNATS
       else if pol S0 then Pos.eqb f PINI || (Pos.eqb f PLOP && Nat.eqb i 9)
       else if can S0 then Pos.eqb f CanNat.CLOOP
-      else match LinkWalk.a_find f (SH.tof OtherTab.otab) with Some [] => true | _ => false end || (OtherTab.x_in f && negb (pbs S0)) | _ => false end.
+      else match LinkWalk.a_find f (SH.tof OtherTab.otab) with Some [] => true | _ => false end || (OtherTab.x_in f && negb (pbs S0)) || Pos.eqb f SplashNat.SDROP | _ => false end.
 (* a native of the first layer (otab) or of the second (xtab: it clears raw word 22 of his parent or of Mario) *)
-Definition natp (S0 f : ident) : Prop := (stb S0 = true /\ (f = ST.INI \/ f = ST.LOP)) \/ (spk S0 = true /\ f = SparkNat.SLOOP) \/ (stb S0 = false /\ spk S0 = false /\ pol S0 = false /\ ((can S0 = true /\ f = CanNat.CLOOP) \/ LinkWalk.a_find f (SH.tof OtherTab.otab) = Some [] \/ (pbs S0 = false /\ exists i, In (f, i, []) OtherTab.xtab))).
+Definition natp (S0 f : ident) : Prop := (stb S0 = true /\ (f = ST.INI \/ f = ST.LOP)) \/ (spk S0 = true /\ In f SparkNat.SNATS) \/ (stb S0 = false /\ spk S0 = false /\ pol S0 = false /\ ((can S0 = true /\ f = CanNat.CLOOP) \/ LinkWalk.a_find f (SH.tof OtherTab.otab) = Some [] \/ (pbs S0 = false /\ exists i, In (f, i, []) OtherTab.xtab) \/ f = SplashNat.SDROP)).
 Lemma star_nst : OtherTab.nst_in ST.INI = false /\ OtherTab.nst_in ST.LOP = false.
 Proof. vm_compute. split; reflexivity. Qed.
 Lemma nst_st : forall S0 f, natp S0 f -> OtherTab.nst_in f = true -> stb S0 = false.
@@ -537,16 +540,28 @@ Proof.
     + intros ch d v W L. assert (K2 : KS mA m1) by (apply (kd_ow pool k0 _ _ mA m1 R); intros b q (_ & X) _ Y; cbv beta in Y; lia). exact (K2 ch d v W (KA ch d v W L)).
     + intros ch q v L. apply (fr_keep _ _ _ _ _ _ _ R (BA ch q v L)). intros i _ (E & _). revert E. ne Hcc Hp.
 Qed.
+(* the water splash's three droplets (SplashNat) *)
+Lemma splash_cst : forall bfn fd m t m1 vr, stb S0 = false /\ spk S0 = false /\ pol S0 = false -> Genv.find_symbol G SplashNat.SDROP = Some bfn ->
+  Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd -> eval_funcall function_entry2 G m fd [] t m1 vr -> CST m -> SpW m -> CST m1 /\ KS m m1 /\ CH.Bc bcc m m1.
+Proof.
+  intros bfn fd m t m1 vr (Est & Esp & Epo) S Ff Ev C P. pose proof (HLM Esp) as HL; pose proof (SW.winv_lm HL (proj2 P)) as P12.
+  rewrite (SplashNat.splash_fn lp H12 _ _ S Ff) in Ev.
+  destruct (SplashNat.splash_w lp H12 Hsq pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) _ _ (SH.trk0 k0 rs) m t m1 vr Ev P12) as (I' & R).
+  apply (SW.winv_lm (eq_sym HL)) in I'. refine (walk_cst m m1 C P I' R _). split; [ | split; intros X; congruence ]. intros _ v.
+  apply (SH.l_par lp pool Hp k0 Hk0 (Mem.nextblock m) (proj1 P) m m1 v (Ple_refl _)).
+  exact (SplashNat.splash_l lp H12 Hsq pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) m t m1 vr Ev (SW.j_l _ _ _ _ _ _ _ _ _ _ _ _ P12)).
+Qed.
 Lemma nat_cst : forall fid bfn fd m t m1 vr, natp S0 fid -> Genv.find_symbol G fid = Some bfn ->
   Genv.find_funct G (Vptr bfn Ptrofs.zero) = Some fd -> eval_funcall function_entry2 G m fd [] t m1 vr -> CST m -> SpW m -> CST m1 /\ KS m m1 /\ CH.Bc bcc m m1.
 Proof.
-  intros fid bfn fd m t m1 vr F S Ff Ev C P. destruct F as [(Est & F) | [(Esp & ->) | (Est & Esp & Epo & [(Ecn & ->) | [F | (Np & (i & I))]])]].
+  intros fid bfn fd m t m1 vr F S Ff Ev C P. destruct F as [(Est & F) | [(Esp & Isp) | (Est & Esp & Epo & [(Ecn & ->) | [F | [(Np & (i & I)) | ->]]])]].
   { exact (star_cst fid bfn fd m t m1 vr Est F S Ff Ev C P). }
-  { destruct (spk_eq S0 Esp) as (N1 & N2). rewrite (SparkNat.spark_fn lp H12 _ _ S Ff) in Ev.
-    destruct (SparkNat.spark_w lp H12 pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) _ _ (SH.trk0 k0 rs) m t m1 vr Ev (proj2 P)) as (I' & R).
+  { destruct (spk_eq S0 Esp) as (N1 & N2). destruct (SparkNat.spark_fn lp H12 fid _ _ Isp S Ff) as (cb & Icb & ->).
+    destruct (SparkNat.spark_w lp H12 pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) _ _ (SH.trk0 k0 rs) cb m t m1 vr Icb Ev (proj2 P)) as (I' & R).
     pose proof (ex_pol S0 (or_intror Esp)) as N3. refine (walk_cst m m1 C P I' R _). split; [ | split ]; intros X; congruence. }
   { exact (can_cst bfn fd m t m1 vr Ecn S Ff Ev C P). }
   { exact (tab_cst fid bfn fd m t m1 vr (conj Est (conj Esp Epo)) F S Ff Ev C P). }
+  2:{ exact (splash_cst bfn fd m t m1 vr (conj Est (conj Esp Epo)) S Ff Ev C P). }
   pose proof (HLM Esp) as HL; pose proof (SW.winv_lm HL (proj2 P)) as P12.
   destruct (SH.x_sem lp H12 Hsq pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) _ _ (SH.trk0 k0 rs)
       OtherTab.otab OtherTab.otab_ok OtherTab.xtab OtherTab.xtab_ok fid i [] I bfn fd S Ff m [] t m1 vr Ev (Forall2_nil _) P12) as (I' & R & _).
@@ -599,9 +614,10 @@ Lemma nat3 : forall st f o, nat_ok S0 (v_i st) = true -> nth_error (words S0) (v
 Proof.
   intros st f o Q E Epo. unfold nat_ok in Q. rewrite E in Q. destruct (stb S0) eqn:Es.
   { left. split; [ exact Es | ]. apply orb_true_iff in Q as [Q | Q]; apply Pos.eqb_eq in Q; auto. }
-  destruct (spk S0) eqn:Ek; [ right; left; split; [ exact Ek | apply Pos.eqb_eq; exact Q ] | ].
+  destruct (spk S0) eqn:Ek; [ right; left; split; [ exact Ek | exact (LinkWalk.mem_i_true _ _ Q) ] | ].
   rewrite Epo in Q. right. right. split; [ exact Es | split; [ exact Ek | split; [ exact Epo | ] ] ].
-  destruct (can S0) eqn:Ecn; [ left; split; [ reflexivity | apply Pos.eqb_eq; exact Q ] | right ]. apply orb_true_iff in Q as [Q | Q]; [ left | right; apply andb_prop in Q as (Q & Q2); split; [ apply negb_true_iff; exact Q2 | exact (OtherTab.x_in_ok f Q) ] ].
+  destruct (can S0) eqn:Ecn; [ left; split; [ reflexivity | apply Pos.eqb_eq; exact Q ] | right ]. apply orb_true_iff in Q as [Q | Q]; [ | right; right; apply Pos.eqb_eq; exact Q ].
+  apply orb_true_iff in Q as [Q | Q]; [ left | right; left; apply andb_prop in Q as (Q & Q2); split; [ apply negb_true_iff; exact Q2 | exact (OtherTab.x_in_ok f Q) ] ].
   destruct (LinkWalk.a_find f (SH.tof OtherTab.otab)) as [[| ? ?]|]; [ reflexivity | discriminate Q | discriminate Q ].
 Qed.
 

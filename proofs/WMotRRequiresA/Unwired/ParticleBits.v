@@ -1,7 +1,7 @@
 (* ======================================================================= *)
 (* ParticleBits.v -- who sets Mario's particle bits 6 (WATER_SPLASH) and     *)
-(* 9 (PLUNGE_BUBBLE), the two rows of sParticleTypes that spawn a script of  *)
-(* ObjLists.waves.  By computation over the generated bodies:                *)
+(* 9 (PLUNGE_BUBBLE), the two water rows of sParticleTypes.  No proof needs   *)
+(* this any more: both scripts are in the lists.  By computation:            *)
 (*   pf_census    every function that stores to particleFlags new bits in    *)
 (*                WB = 1<<6 | 1<<9, or bits that are not a constant: the     *)
 (*                handlers of two actions, and set_swimming_at_surface_      *)
@@ -10,9 +10,8 @@
 (*   pf_addr      particleFlags' address is taken nowhere                    *)
 (*   plunge_acts  the two handlers are called only from the dispatchers'     *)
 (*                arms for actions outside NoAActions.R_noA                  *)
-(*   wave_rows    the rows of the table whose script is in `waves' are the   *)
-(*                ones whose flag meets WB; the other rows' are in           *)
-(*                LinkWalk.bset                                              *)
+(*   wave_rows    the two rows whose flag meets WB; every row's script is    *)
+(*                in LinkWalk.bset and none is in `waves'                    *)
 (* This is a census of the C, NOT yet a statement about a run: that the      *)
 (* result of execute_mario_action has no bit of WB needs a walk that carries *)
 (* the word (bm, 8) through it.                                              *)
@@ -146,6 +145,5 @@ Fixpoint rows (l : list init_data) : list (Z * ident) :=
 Definition TAB : list (Z * ident) := rows (gvar_init OLP.v_sParticleTypes).
 Lemma wave_rows : List.length TAB = 18%nat
   /\ map snd (filter (fun r => negb (Z.land (fst r) WB =? 0)) TAB) = [object_list_processor._bhvWaterSplash; object_list_processor._bhvPlungeBubble]
-  /\ forallb (fun r => Bool.eqb (negb (Z.land (fst r) WB =? 0)) (ObjLists.mem_i (snd r) ObjLists.waves)) TAB = true
-  /\ forallb (fun r => negb (Z.land (fst r) WB =? 0) || fmem (snd r) LinkWalk.bset) TAB = true.
+  /\ forallb (fun r => fmem (snd r) LinkWalk.bset && negb (ObjLists.mem_i (snd r) ObjLists.waves)) TAB = true.
 Proof. repeat split; vm_compute; reflexivity. Qed.
