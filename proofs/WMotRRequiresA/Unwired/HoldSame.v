@@ -35,7 +35,7 @@ Definition pd (d n : Z) : Prop := 16 <= d /\ (d + n <= 64 \/ 72 <= d /\ d + n <=
   \/ 160 <= d /\ d + n <= 400 \/ 404 <= d /\ d + n <= 532 \/ 536 <= d /\ d + n <= 608).
 (* the cells H DOES read, in a slot; besides them throwMatrix (80), which a
    step may also set to NULL (the drawing code does, HoldRest) *)
-Definition rdc : list (Z * Z) := [(44, 56); (96, 104); (116, 118); (140, 144); (160, 172); (176, 180); (184, 188); (208, 220); (228, 232); (252, 260); (304, 312); (324, 328); (332, 336); (340, 344); (360, 364); (396, 400); (460, 464); (504, 516); (540, 604)].
+Definition rdc : list (Z * Z) := [(44, 56); (96, 104); (116, 118); (140, 144); (160, 172); (176, 180); (184, 188); (208, 220); (228, 232); (252, 260); (304, 312); (324, 328); (332, 336); (340, 344); (360, 364); (368, 372); (396, 400); (460, 464); (504, 512); (520, 528); (540, 604)].
 Definition pr (d n : Z) : Prop := exists a b, In (a, b) rdc /\ a <= d /\ d + n <= b.
 Definition prb (d n : Z) : bool := existsb (fun p => (fst p <=? d) && (d + n <=? snd p)) rdc.
 Lemma prb_ok : forall d n, prb d n = true -> pr d n.
@@ -48,7 +48,7 @@ Proof.
   intros d n N (a & b & I & A & B). unfold pd. cbn [In rdc] in I.
   repeat (destruct I as [I | I]; [ injection I as <- <-; lia | ]). destruct I.
 Qed.
-Definition PdK (d : Z) : Prop := 44 <= d < 56 \/ 96 <= d < 104 \/ 116 <= d < 118 \/ 140 <= d < 144 \/ 160 <= d < 172 \/ 176 <= d < 180 \/ 184 <= d < 188 \/ 208 <= d < 220 \/ 228 <= d < 232 \/ 252 <= d < 260 \/ 304 <= d < 312 \/ 324 <= d < 328 \/ 332 <= d < 336 \/ 340 <= d < 344 \/ 360 <= d < 364 \/ 396 <= d < 400 \/ 460 <= d < 464 \/ 504 <= d < 516 \/ 540 <= d < 604.
+Definition PdK (d : Z) : Prop := 44 <= d < 56 \/ 96 <= d < 104 \/ 116 <= d < 118 \/ 140 <= d < 144 \/ 160 <= d < 172 \/ 176 <= d < 180 \/ 184 <= d < 188 \/ 208 <= d < 220 \/ 228 <= d < 232 \/ 252 <= d < 260 \/ 304 <= d < 312 \/ 324 <= d < 328 \/ 332 <= d < 336 \/ 340 <= d < 344 \/ 360 <= d < 364 \/ 368 <= d < 372 \/ 396 <= d < 400 \/ 460 <= d < 464 \/ 504 <= d < 512 \/ 520 <= d < 528 \/ 540 <= d < 604.
 Definition vids : list ident := [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; save_file._gSaveBuffer;
   OLP._gMarioObject; OLP._gObjectListArray; camera._gCamera; camera._gCutsceneTimer; camera._sCutsceneShot; camera._sObjectCutscene; camera._gRecentCutscene; camera._gCameraMovementFlags].
 (* the same without the camera's cells: the camera changes those (CamStep) *)

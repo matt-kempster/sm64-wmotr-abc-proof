@@ -717,6 +717,7 @@ proofs/WMotRRequiresA/Unwired/CamUpdTab.v
 proofs/WMotRRequiresA/Unwired/CamUpd.v
 proofs/WMotRRequiresA/Unwired/CamEnd.v
 proofs/WMotRRequiresA/Unwired/HoldExF.v
+proofs/WMotRRequiresA/Unwired/HoldRest.v
 proofs/WMotRRequiresA/Unwired/HoldReal.v
 proofs/WMotRRequiresA/Unwired/SavePin.v
 proofs/WMotRRequiresA/StartTerrain.v
