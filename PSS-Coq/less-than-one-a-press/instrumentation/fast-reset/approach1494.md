@@ -33,6 +33,19 @@ The **fast** replay lands on 1039 at 544 then flies outside above 1653. Mario ge
 
 The successful turn happens too late to carry this flight to the box. On 574 Mario is back on the road at (−769.454, −2709.349, −5832.476). A different departure, **lift**, leaves 1028 directly with X velocity −86.496 and Z velocity −36.094 on 561.
 
+## How early can Mario turn from 1025?
+
+The first run with the right velocity signs, `fast`, already has positive Z on 569. Sample 573 above is its **last** airborne update. [Changing the approach to 1025](wing1025.py) advances the turn one update to **568**. With the `clear` sticks, Mario leaves 1025 on 562 with (−85.891, −21.265) velocity. By 568 he is moving at (−82.119, +1.260), **131.531** units above 1485. He has both signs for six airborne updates, then lands on 1482 at +75.800 on 574. The `turn` replay has Z velocity +20.016 on 573 and also lands on 1482. Each replay matched from 525 through 620 with inherited A and A up, without a box event or linked pair.
+
+Starting on 1028 at 558, we tried 64 initial stick angles, held for 1 through 5 updates, then 21 angles, all relative to facing. Of 6,720 inherited-A schedules, 3,419 reached positive Z while airborne. All landed in butt slide. The counts were 5,505 on 1482, 1,085 on 1484 and 130 on 1485. None of these three floors passes the [slope test for a bounce](flight1494.md). In a separate movement comparison from `clear`, vary one of 559, 561, 562, 567, 568, 570, 573 or 574 using the 160 alternatives, then go back to the planned relative aiming for the rest of 17 updates. On 574 all 1,280 per A history were already sliding on 1482 or 1484. No pair, box break, child or pickup was seen in those tests. These are bounded controller searches, not a proof of the earliest possible turn.
+
+The next question is how to gain flight time or reach a flatter floor. Compare a launch farther west on the rail with a different landing on 1028. Track X, height and Z velocity at the first turn and see if Mario can reach a bounce-eligible floor such as 1476 before touching the road.
+
+~~~powershell
+& $python -B "$pss/instrumentation/fast-reset/wing1025.py" build/pss-tyler/into1044/fast44.m64
+& $python -B "$pss/instrumentation/fast-reset/wing1025.py" build/pss-tyler/into1044/fast44.m64 verify
+~~~
+
 ## Wall 903 on its own
 
 The **outside** replay gets 900 → 903 on 548 in airborne butt slide at +118.059. It ends that update at (899.000, −2317.470, −5490.414) over the death floor. The inner wall never pushes him back. He is below Y −4000 by 572. The separate **over** replay passes within 0.096 horizontal units of (919, −5600) while airborne at Y −2201.694 on 551. That is about 75.5 units *above* the grounded close pass.

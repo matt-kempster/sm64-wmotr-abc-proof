@@ -53,11 +53,11 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 ### 1. Skip the pin · 1–3%
 
-The +118.478 bypass reaches 1040 and allows a second bounce. Turning at 1191 gets within 75.322 horizontal units of the T11 reference. At the corner every next stick hits 1037 first. The ordinary ground approach needs far more westward speed.
+The bypass now gives a direct 1033 landing. A separate launch from 1025 produces westward motion toward increasing Z for six airborne updates. All 6,720 tested continuations from the selected 1028 landing hit one of three steep floors.
 
-**Next test**  Change the landing before 1191. Compare the longer flight toward 1494 with the bounce on 1502. Look for a westward push before the check for 903 or an airborne crossing of the inner rail.
+**Next test**  Change the landing on 1028 to launch farther west or higher. Try to stay airborne past 1482 and reach a floor that allows another bounce, such as 1476. Check the velocity and remaining height when Z first turns positive.
 
-[The three upper rail charges](https://pss-route-wiki.tra38.chatgpt.site/#spot/upper) · [A landing that skips the charge](https://pss-route-wiki.tra38.chatgpt.site/#spot/landing) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [Past the end of the rail on 544](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1584) · [Back in the air after one landing on 1040](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1040) · [A second bounce before wall 1191](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1502) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
+[The three upper rail charges](https://pss-route-wiki.tra38.chatgpt.site/#spot/upper) · [A landing that skips the charge](https://pss-route-wiki.tra38.chatgpt.site/#spot/landing) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [Past the end of the rail on 544](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1584) · [Back in the air after one landing on 1040](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1040) · [A second bounce before wall 1191](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1502) · [The long flight to 1494](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1494) · [Over 1494 and onto the outer rail](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1173) · [Landing on rail 1033](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1033) · [Turning in the air off 1025](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1025) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
 ### 2. The final turn · 1–2%
 
@@ -215,7 +215,7 @@ The turns on 1027 and 1031 work separately. The route that fits the later turn g
 
 The fast 1481 drops are too low. Ground pounds can recover onto a rail but spend the speed that the next crossing needs.
 
-**Next test**  Look for a higher departure that allows a normal landing with speed intact. Reject a rescue that reaches the rail at rest.
+**Next test**  Compare the drop from 1176 with the new direct 1033 landing. Check whether the extra height can buy a stronger westward launch without Z.
 
 [The drop from floor 1481](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1481) · [The descent from 1173 and 1174](https://pss-route-wiki.tra38.chatgpt.site/#spot/earlyair) · [Can rail 1176 recharge Mario?](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1176) · [Landing on rail 1033](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1033)
 

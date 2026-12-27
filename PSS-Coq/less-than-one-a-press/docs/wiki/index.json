@@ -298,6 +298,12 @@
       "w1662",
       "reachable",
       "Keep Mario sliding on the ground for the first few updates. The side of the post can then turn him west, even after charging."
+    ],
+    [
+      "flight",
+      "f1025",
+      "reachable",
+      "After 1039, the flight over the outside of the rail comes back onto 1028 and continues to 1025."
     ]
   ],
   "notes": [
@@ -680,6 +686,26 @@
       "w1038",
       "Jules",
       "Two walls in the right order would be a breakthrough. Two walls in the wrong order can look much the same on screen. The new 1510 approach arrived within 0.031 of the corner shared by 1037 and 1038. All 65,536 next sticks with inherited A produced 1037, 1038, then 1037. That settles the stick choice for one update. It says nothing about a different takeoff."
+    ],
+    [
+      "rail1173",
+      "Pip",
+      "Replay the western bounce twice. Let go of A on 559 the first time, then on 560 the second. Leave the stick alone. Freeze both on 559 and the positions match. Now run four updates. Look how much more rail you can see below Mario in the second run."
+    ],
+    [
+      "f1494",
+      "Jules",
+      "Seeing +115.923 on the speed display, I’d expect a little more travel on 560. Check the slide vector the game saved for that update. Its length is already down to 100. Moving the landing earlier did change which wall he hit."
+    ],
+    [
+      "rail1033",
+      "Scout",
+      "I wanted a way up here without Z. We got it, and I’d still trade the near-perfect landing for the scruffier one farther along the rail. On the 1025 takeoff Mario actually starts heading back toward the finish. Can we get that turn while there’s still air under him?"
+    ],
+    [
+      "f1025",
+      "Jules",
+      "Check when Z first becomes positive. The original run does it on 569. The new one does it on 568. Both land on 574. There’s more room to steer now, but the landing hasn’t moved to a floor that will give him another bounce."
     ]
   ],
   "proofs": [
@@ -876,10 +902,14 @@
         "f1584",
         "f1040",
         "f1502",
+        "f1494",
+        "rail1173",
+        "rail1033",
+        "f1025",
         "box",
         "star"
       ],
-      "Mario can clear the short rail, bounce and take off again from 1040. A later bounce leads to 1038. The last connection to a pickup remains open."
+      "After the bypass Mario can land on 1494, bounce over it to 1173 or stay on the inner rail to 1033. None of the three branches has delivered the box star."
     ],
     [
       "The slow landing",

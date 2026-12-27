@@ -515,16 +515,19 @@
     "group": "return",
     "author": "Jules",
     "verdict": "reachable",
-    "intro": "Mario can ground pound onto rail 1033 from normal entry and go straight under the box. From overhead it’s an exceptionally persuasive miss.",
-    "need": "After the 1190, 1037, 1190 turns, press Z on sample 3715. The ground pound lifts Mario briefly before he comes down on 1033 at sample 3730.",
-    "found": "With A up or held, he gives up all +272.949 speed. The next slide takes him within 4.472 horizontal units of the T11 reference. He even passes within 8.097 units of the box’s center on the map. The vertical gap to a hit is still 114.",
-    "gap": "Prepared T11 returns land here with speed intact. The controller landing needs a way to retain motion or regain height.",
-    "talk": "I’d keep this run as a control. Any test that treats an 8.097-unit pass on the map as a hit has to explain the remaining 114 units of height.",
+    "intro": "Mario reached the top of 1033 without a ground pound. He was within 0.04 units of the mark on the map. Look at his Z velocity before calling that a match.",
+    "need": "On the upper bypass, change the approach after 524. Land on 1040 at +96.131 on 545. Stay on the rail through 1039, 1036 and 1023. The earlier ground-pound route is a separate comparison. It uses Z on 3715 after 1190 → 1037 → 1190 and lands here at rest.",
+    "found": "With A held or up, the direct line reaches X 918.963, Z −5600.013 on 553 at +92.819. A second run launches at +101.031. That’s a real improvement over the ground pound, which spends all +272.949 and eventually carries Mario under the box.",
+    "gap": "The close pass has velocity (−65.238, −66.027). The comparison needs travel toward increasing Z. On another line Mario gets both signs for six airborne updates after 1025 but lands on 1482. The 36 joins per A history to the finish inputs all missed the box.",
+    "talk": "I’d keep the ground pound as a control. Any test that treats an 8.097-unit pass on the map as a hit has to explain the remaining 114 units of height.",
     "refs": [
       "docs/t11-routes.md",
       "instrumentation/fast-reset/near-pound.md",
       "instrumentation/fast-reset/early-1033.md",
-      "instrumentation/lower-t11/README.md"
+      "instrumentation/lower-t11/README.md",
+      "instrumentation/fast-reset/approach1494.md",
+      "instrumentation/fast-reset/approach1494.py",
+      "instrumentation/fast-reset/east1493.md"
     ],
     "moves": [
       "pound1033",
@@ -536,6 +539,11 @@
         "box",
         "conditional",
         "The fast prepared T11 landing allows a box hit. The controller ground pound ends in a pass underneath it."
+      ],
+      [
+        "w1038",
+        "reachable",
+        "A separate run leaves the rail for 1493. The turn at 1194 and 1184 brings Mario back to 1038 via 1034. It misses 903."
       ]
     ]
   },

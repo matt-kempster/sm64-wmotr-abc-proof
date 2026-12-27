@@ -766,7 +766,9 @@
       "docs/rory-pin.md",
       "instrumentation/fast-reset/departure1040.md",
       "instrumentation/fast-reset/lip1040.md",
-      "instrumentation/fast-reset/exit1040.md"
+      "instrumentation/fast-reset/exit1040.md",
+      "instrumentation/fast-reset/approach1494.md",
+      "instrumentation/fast-reset/west1494.md"
     ],
     "moves": [
       "turn502",
@@ -788,6 +790,16 @@
         "f1502",
         "reachable",
         "The original landing on 1040 leaves enough room to change the stick after takeoff and bounce again on 1502."
+      ],
+      [
+        "f1494",
+        "reachable",
+        "Keeping westward steering in the air leads to 1494."
+      ],
+      [
+        "rail1033",
+        "reachable",
+        "With a different landing Mario can ride straight onto the top of 1033 without pressing Z."
       ]
     ]
   },
@@ -809,7 +821,8 @@
       "instrumentation/fast-reset/turn1502.md",
       "instrumentation/fast-reset/turn1502.py",
       "instrumentation/fast-reset/bend1502.md",
-      "proofs/Return1502.v"
+      "proofs/Return1502.v",
+      "instrumentation/fast-reset/flight1494.md"
     ],
     "moves": [
       "lip1040"
@@ -829,6 +842,11 @@
         "t11",
         "open",
         "The late turn on the ground falls short. A different landing or an earlier push could change the first wall."
+      ],
+      [
+        "rail1173",
+        "reachable",
+        "Catching the western end of 1502 gives a higher bounce. Keep inherited A through 559 to get onto the outer rail."
       ]
     ]
   },
@@ -903,6 +921,94 @@
         "t11",
         "open",
         "None of these turns has reached nim’s pair of walls in the required motion."
+      ]
+    ]
+  },
+  {
+    "id": "f1494",
+    "title": "The long flight to 1494",
+    "author": "Kit",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Mario stayed in the air an extra beat and landed farther west. He was still moving at +115.923 as he came off 1494. Three updates later he was heading away from the corner he needed.",
+    "need": "Use Kieran’s opening, skip Rory Coughlan’s pin and land on 1040. Start the west flight with (−12, 119) on 546. Touch down on 1494 on 558. Keep the original line through 559 for the stick comparison.",
+    "found": "On 560 every stick put Mario on 1493 at less than 100 speed. The next push came at 1194 in all 2,048 steering tests. A different flight touched 1494 one update sooner, turned at 1193 instead and reached 1035 about 378 units from nim’s T11 reference. Both runs worked with A held or up.",
+    "gap": "There’s no bounce available on 1494 in airborne butt slide. The slope is too steep. To keep flying, Mario can catch the very end of 1502 before he passes over 1494.",
+    "talk": "The slide carried him west even after the wall turned him back toward the road. By the time a later bend turned him east he was over 2,000 units west of the target.",
+    "refs": [
+      "instrumentation/fast-reset/west1494.md",
+      "instrumentation/fast-reset/flight1494.md",
+      "instrumentation/fast-reset/west1494.py",
+      "instrumentation/fast-reset/flight1494.py",
+      "proofs/Landing1494.v"
+    ],
+    "moves": [
+      "lip1040"
+    ],
+    "links": [
+      [
+        "w1194",
+        "reachable",
+        "The original west flight turns here on 562."
+      ],
+      [
+        "w1193",
+        "reachable",
+        "An earlier landing catches this wall on 560."
+      ]
+    ]
+  },
+  {
+    "id": "rail1173",
+    "title": "Over 1494 and onto the outer rail",
+    "author": "Kit",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "One more update holding A made the difference between sliding along the top of the rail and getting knocked backward at its base.",
+    "need": "Take the western bounce on 1502 at sample 558. Watch for +24 vertical speed. Carry the A hold from before entry through 559. It’s safe to release on 560 for this landing.",
+    "found": "On the same sticks the two runs were 56 units apart vertically by 563. Mario caught the higher wall, 1193, and landed on 1173 at +96.310 on 565. Releasing on 559 gave him the lower wall, 1194, and a knockback instead. A separate held run continued onto 1174 and took off at +100.945.",
+    "gap": "All 1,237 launches in the steering test went out over empty space. Mario could turn back toward the road in the air, but none of those flights brought him back onto it in the time checked.",
+    "talk": "On the fastest departure he was moving toward the road on 588. By then he’d fallen about 759 units from takeoff.",
+    "refs": [
+      "instrumentation/fast-reset/flight1494.md",
+      "instrumentation/fast-reset/flight1494.py",
+      "proofs/Landing1494.v"
+    ],
+    "moves": [
+      "lip1040"
+    ],
+    "links": [
+      [
+        "rail1033",
+        "open",
+        "A fast fall from a prepared start can cross to 1033. The controller launch from here still goes outward."
+      ]
+    ]
+  },
+  {
+    "id": "f1025",
+    "title": "Turning in the air off 1025",
+    "author": "Kit",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Mario was still moving west when he started coming back toward the finish. For six updates he had both the direction and the air underneath him. Then the road caught up.",
+    "need": "Take the flight that leaves 1039 and comes back onto 1028 on sample 558. On the line marked clear, aim 10,240 yaw units from facing through 562, then 14,336 through 574. These offsets set the stick direction.",
+    "found": "He lifted off from 1025 at +88.484. On 568 he was moving west at 82.119 and gaining 1.260 along Z, still 131.531 units above the road. He touched down on 1482 on 574. The same sticks worked with A held or up.",
+    "gap": "All 6,720 steering plans tested from this landing on 1028 came down on 1482, 1484 or 1485. All three roads are too steep for another bounce. None of the recorded turns carried Mario to the box.",
+    "talk": "It was tempting to aim for more turn. Mario was already gaining about 20 units along Z on the last airborne update of one run. He still had only 16 units of clearance left.",
+    "refs": [
+      "instrumentation/fast-reset/approach1494.md",
+      "instrumentation/fast-reset/wing1025.py",
+      "proofs/Landing1494.v"
+    ],
+    "moves": [
+      "lip1040"
+    ],
+    "links": [
+      [
+        "box",
+        "open",
+        "The westward crossing still needs more height or a second takeoff."
       ]
     ]
   }

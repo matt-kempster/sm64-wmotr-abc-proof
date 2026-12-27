@@ -793,5 +793,23 @@
       "instrumentation/fast-reset/turn1502.md",
       "instrumentation/fast-reset/bend1502.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "When does holding A buy 56 units of height?",
+    "claim": "A fall at −48 turns into a bounce at +24. Now do two little calculations. Subtract four and you get 20. Divide by four and you get six. The difference is 14. Four updates with that difference put Mario 56 units higher on the approach to the rail.",
+    "scope": "The stronger gravity test asks whether vertical speed is strictly above 20 with A released, subject to the other flag and action checks. Try starting at +20 instead. Both paths give +16. Rocq checked the landing branch and gravity expressions in the JP and US code, plus those rounded calculations. Of 38 floor triangles checked, only 1173, 1174, 1476, 1499 and 1502 pass the slope test for a bounce.",
+    "open": "Mario still needs to be descending with his bounce unused. The floor calculation assumes correctly rounded square roots. The height difference and the landing on 1173 come from comparing the two controller replays. The proof does not say that every way onto the rail needs A.",
+    "spots": [
+      "f1494",
+      "f1502",
+      "rail1173",
+      "rail1033"
+    ],
+    "refs": [
+      "proofs/Landing1494.v",
+      "instrumentation/fast-reset/flight1494.md",
+      "instrumentation/fast-reset/west1494.md"
+    ]
   }
 ]
