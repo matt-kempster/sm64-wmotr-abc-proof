@@ -328,7 +328,7 @@ Proof.
     - intros ch z Hz. unfold gl, HoldSame.MS. rewrite Hbm_sym, !CM.load_eq. destruct P as (x & y & m1 & S1 & S2).
       assert (B : z + size_chunk ch <= 60) by (destruct Hz as [-> | ->]; destruct ch; vm_compute; discriminate).
       rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; cbn [size_chunk]; lia). apply (Mem.load_store_other _ _ _ _ _ _ S1). right; left; cbn [size_chunk]; lia.
-    - intros ch k d _. exact (L ch pool _ Np).
+    - apply HoldSame.sp_pd. intros ch k d _. exact (L ch pool _ Np).
     - unfold rd_cut, gl. destruct (Genv.find_symbol G CA._gCamera) as [bg|] eqn:Sg; [ | reflexivity ]. rewrite !CM.load_eq, (L Mint32 bg 0 (Nid _ _ Sg eq_refl)).
       destruct (Mem.load Mint32 m bg 0) as [[| | | | | cb co]|] eqn:Lb; try reflexivity. rewrite !CM.load_eq, L; [ reflexivity | ].
       intros ->. pose proof (HoldSame.cam_dyn lp bm m Ph bg bm co Sg Lb) as Q. pose proof (Genv.genv_symb_range _ _ Hbm_sym) as R. unfold Plt, Ple in *. lia. }

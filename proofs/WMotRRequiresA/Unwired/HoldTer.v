@@ -151,7 +151,7 @@ Proof.
   constructor.
   - apply two_ids. vm_compute. reflexivity.
   - intros ch z _. apply two_gl; vm_compute; reflexivity.
-  - intros ch k d D. apply KL; [ | intros _; exists k, d; exact (conj D eq_refl) ].
+  - apply HoldSame.sp_pd. intros ch k d D. apply KL; [ | intros _; exists k, d; exact (conj D eq_refl) ].
     intros E. rewrite E in Hp. pose proof (Genv.genv_vars_inj G _ _ Hp Sgo) as Q. vm_compute in Q. discriminate Q.
   - unfold rd_cut. rewrite two_gl by (vm_compute; reflexivity). destruct (gl G m Mint32 CA._gCamera 0) as [[| | | | | b o]|] eqn:E; try reflexivity.
     unfold gl in E. destruct (Genv.find_symbol G CA._gCamera) as [bg|] eqn:Sg; [ | discriminate E ]. rewrite CM.load_eq in E.

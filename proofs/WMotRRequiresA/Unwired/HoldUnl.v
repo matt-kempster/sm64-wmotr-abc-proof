@@ -575,7 +575,7 @@ Proof.
     - intros id b Hi Sb ch z. apply (Kg id b Sb). pose proof (proj1 (forallb_forall (fun j => negb (existsb (Pos.eqb j) (ff_statics ++ [PDg._gMarioPlatform; OLP._gObjectPool]))) vids) ltac:(vm_compute; reflexivity) id Hi) as Q.
       cbv beta in Q. apply negb_true_iff in Q. exact Q.
     - intros ch z _. apply Kgl. vm_compute. reflexivity.
-    - intros ch j d D. apply L; [ exact (MplatKeep.not_static lp _ pool Hp ltac:(vm_compute; reflexivity)) | exact (MplatKeep.sym_ne lp _ _ _ _ Hp Sg ltac:(vm_compute; reflexivity)) | right ].
+    - apply HoldSame.sp_pd. intros ch j d D. apply L; [ exact (MplatKeep.not_static lp _ pool Hp ltac:(vm_compute; reflexivity)) | exact (MplatKeep.sym_ne lp _ _ _ _ Hp Sg ltac:(vm_compute; reflexivity)) | right ].
       unfold pd, OW.OSZ in *. change ObjWorld.OSZ with 608. pose proof (size_chunk_pos ch). destruct (Z.lt_trichotomy j k) as [Hlt | [-> | Hgt]]; [ left; nia | lia | right; nia ].
     - unfold rd_cut. rewrite Kgl by (vm_compute; reflexivity). destruct (gl G m Mint32 CA._gCamera 0) as [[| | | | | cb co]|] eqn:Lc; try reflexivity.
       unfold gl in Lc. destruct (Genv.find_symbol G CA._gCamera) as [bg|] eqn:Sc; [ | discriminate Lc ]. rewrite CM.load_eq in Lc.

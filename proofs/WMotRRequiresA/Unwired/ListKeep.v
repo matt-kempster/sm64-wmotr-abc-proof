@@ -54,7 +54,7 @@ Proof.
   intros lp pool la m m' Hp Hl S. apply OL.lists_g_same.
   - intros p1 l1 E1 E2. rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-. exact (HoldSame.rings_same lp pool la Hl m m' (HoldSame.sv_sv0 lp pool m m' S)).
   - intros gmo Sg. apply (HoldSame.sv_g _ _ _ _ S OLP._gMarioObject gmo); [ unfold HoldSame.vids; cbn; tauto | exact Sg ].
-  - intros p1 k E1 _. rewrite Hp in E1. injection E1 as <-. apply (HoldSame.sv_p _ _ _ _ S). unfold HoldSame.pd, OW.O_CMD. cbn [size_chunk]. lia.
+  - intros p1 k E1 _. rewrite Hp in E1. injection E1 as <-. apply (proj1 (HoldSame.sv_p _ _ _ _ S)). apply HoldSame.prb_ok. vm_compute. reflexivity.
 Qed.
 
 (* the children of the script command SPAWN_CHILD, over the VM table *)

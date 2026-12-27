@@ -119,15 +119,8 @@ Lemma h5_late : forall m, H5 HF.Sn0 m -> H5 HF.Sn1 m.
 Proof. intros m (H & A & B & C & D & _). exact (conj (hh_late m H) (conj A (conj B (conj C (conj D I))))). Qed.
 
 (* ---- 2. a step off everything they read ---- *)
-(* pd on numerals *)
-Definition pdb (d n : Z) : bool := (16 <=? d) && ((d + n <=? 64) || (72 <=? d) && (d + n <=? 112) || (116 <=? d) && (d + n <=? 118) || (136 <=? d) && (d + n <=? 156)
-  || (160 <=? d) && (d + n <=? 400) || (404 <=? d) && (d + n <=? 532) || (536 <=? d) && (d + n <=? 608)).
-Lemma pdb_ok : forall d n, pdb d n = true -> HoldSame.pd d n.
-Proof.
-  intros d n H. unfold pdb in H. unfold HoldSame.pd. apply andb_prop in H as (A & H). apply Z.leb_le in A. split; [ exact A | ].
-  repeat (apply orb_true_iff in H as [H | H]); rewrite ?andb_true_iff, ?Z.leb_le in H; lia.
-Qed.
-Ltac kd := apply pdb_ok; vm_compute; reflexivity.
+(* pr on numerals *)
+Ltac kd := apply HoldSame.prb_ok; vm_compute; reflexivity.
 Section KEEP.
 Variables m m' : mem.
 Hypothesis O : OW.obj_w G bm m.
@@ -144,8 +137,8 @@ Hypothesis K1 : forall id b ch z, In id kidn -> Genv.find_symbol G id = Some b -
 (* the slots' other cells: SV has all that is read but raw word 66, of which
    the collision walk changes one bit (CollWalk.w66) *)
 Hypothesis Kb : forall k, 0 <= k < OW.NSLOT -> CollWalk.w66 m m' pool k.
-Lemma K2 : forall ch k d, HoldSame.pd d (size_chunk ch) -> Mem.load ch m' pool (k * OW.OSZ + d) = Mem.load ch m pool (k * OW.OSZ + d).
-Proof. exact (HoldSame.s0_p _ _ _ _ S). Qed.
+Lemma K2 : forall ch k d, HoldSame.pr d (size_chunk ch) -> Mem.load ch m' pool (k * OW.OSZ + d) = Mem.load ch m pool (k * OW.OSZ + d).
+Proof. exact (proj1 (HoldSame.s0_p _ _ _ _ S)). Qed.
 (* gMarioObject alone: what `more' and lists_ok need of the globals *)
 Hypothesis Ko : forall b ch z, Genv.find_symbol G OLP._gMarioObject = Some b -> Mem.load ch m' b z = Mem.load ch m b z.
 Lemma k_gl : forall id ch z, In id kidn -> gl G m' ch id z = gl G m ch id z.
@@ -214,7 +207,7 @@ Proof.
   intros (p1 & l1 & lk & bk & Sp1 & Sl1 & R9 & R4 & A & B). rewrite Hp in Sp1. injection Sp1 as <-. rewrite Hl in Sl1. injection Sl1 as <-.
   exists pool, la, lk, bk. split; [ exact Hp | split; [ exact Hl | split; [ apply k_rr; [ unfold OW.NLIST; lia | exact R9 ] | split; [ apply k_rr; [ unfold OW.NLIST; lia | exact R4 ] | split ] ] ] ].
   - intros k I. destruct (A k I) as (b & Sb & L). exists b. split; [ exact Sb | rewrite K2; [ exact L | kd ] ].
-  - assert (Kf : forall k d f, HoldSame.pd d 4 -> BP.ldfl m pool (k * OW.OSZ + d) f -> BP.ldfl m' pool (k * OW.OSZ + d) f) by (intros k d f D1 H; unfold BP.ldfl; rewrite K2 by exact D1; exact H).
+  - assert (Kf : forall k d f, HoldSame.pr d 4 -> BP.ldfl m pool (k * OW.OSZ + d) f -> BP.ldfl m' pool (k * OW.OSZ + d) f) by (intros k d f D1 H; unfold BP.ldfl; rewrite K2 by exact D1; exact H).
     assert (Ks : forall k, LidPlace.bstill m pool (k * OW.OSZ) -> LidPlace.bstill m' pool (k * OW.OSZ)) by (intros k (f & L & Z); exists f; split; [ rewrite K2 by kd; exact L | exact Z ]).
     intros k I. destruct (B k I) as (b & w & L & D). exists b, w. split; [ rewrite K2; [ exact L | kd ] | ].
     destruct D as [(E & X1 & X2 & Xr & X3) | (E & (y & v & Y1 & Y2 & Y3) & X1 & X2 & X3 & Xr & X4)]; [ left | right ]; (split; [ exact E | ]).

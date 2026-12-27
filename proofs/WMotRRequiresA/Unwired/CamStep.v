@@ -259,7 +259,7 @@ Proof.
   intros m0 m v w Ph F R. pose proof (fp_glob m0 m Ph F) as K. constructor.
   - intros id b I. apply K. destruct I as [<- | [<- | [<- | [<- | []]]]]; inl.
   - exact (r_ms _ _ _ _ R).
-  - intros ch k d _. apply (K OLP._gObjectPool pool); [ inl | exact Hp ].
+  - apply HoldSame.sp_pd. intros ch k d _. apply (K OLP._gObjectPool pool); [ inl | exact Hp ].
 Qed.
 
 (* THE CAMERA STATEMENT KEEPS CLAUSE H *)
@@ -395,7 +395,7 @@ Proof.
   { constructor.
     - intros id b I. apply Kg; destruct I as [<- | [<- | [<- | [<- | []]]]]; first [ inl | reflexivity ].
     - intros ch z Z. apply Kb. unfold M_ACT, M_ST in Z. destruct ch; cbn [size_chunk]; lia.
-    - intros ch k d _. apply (Kg OLP._gObjectPool pool); [ inl | reflexivity | exact Hp ]. }
+    - apply HoldSame.sp_pd. intros ch k d _. apply (Kg OLP._gObjectPool pool); [ inl | reflexivity | exact Hp ]. }
   assert (Sf : HoldSame.SF lp m0 m).
   { apply (sc_sf lp bm m0 m O). intros ch b z [(id & Hi & Sb) | (no & (bg & Sg & L) & _)].
     - revert ch z. apply (Kg id b); [ | | exact Sb ]; repeat (destruct Hi as [<- | Hi]; [ first [ inl | reflexivity ] | ]); destruct Hi.
