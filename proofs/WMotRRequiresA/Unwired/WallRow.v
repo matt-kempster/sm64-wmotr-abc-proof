@@ -12,6 +12,7 @@
 From Coq Require Import ZArith Lia List Bool Reals Lra.
 From compcert Require Import Coqlib Integers Floats Values AST Cop Clight Memory Maps Globalenvs.
 From SM64.Generated Require object_list_processor surface_load surface_collision.
+From SM64.Proofs.Generic Require Import SymbolicLinking.
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve HeightInvariant.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight HeightFloatSteps FloorBound.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld PoleFloat.
@@ -67,7 +68,7 @@ Proof.
   pose proof (lay no so LY) as Hl.
   destruct (R bnp bsp bdp P no so LY Snp Ssp Sdp Lnp Lsp) as (Mn & Ms & Cs).
   rewrite Snp in Snp2. injection Snp2 as <-. rewrite Ssp in Ssp2. injection Ssp2 as <-. rewrite Mn in Lnp2. injection Lnp2 as <- <-. rewrite Ms in Lsp2. injection Lsp2 as <-.
-  destruct (Wk id bp z hd I Sb L) as (l & Sw & Fa). destruct (swalk_nl P no m' _ _ _ Sw) as (ns & N).
+  destruct (Wk id bp z hd I Sb L) as (l & Sw & Fa). destruct (swalk_nl P no ltac:(lia) m' _ _ _ Sw) as (ns & N).
   pose proof (on_nl P no ltac:(lia) m' hd ns l N s Ol) as Is.
   rewrite Forall_forall in Fa. destruct (Fa s Is) as (o & Es & Ip & _). unfold OW.in_sp, OW.in_slot in Ip. rewrite !andb_true_iff in Ip. destruct Ip as (((I1 & I2) & I3) & _).
   apply Z.leb_le in I1. apply Z.ltb_lt in I2. apply Z.eqb_eq in I3. change OW.SP_SPAN with 110400 in I2. change OW.SURF_SZ with 48 in I3.

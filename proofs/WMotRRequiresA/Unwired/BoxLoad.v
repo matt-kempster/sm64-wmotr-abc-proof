@@ -210,7 +210,7 @@ Proof.
     assert (ANc : ang_ok pool oo mm (LP.cof x y z 1)) by (pose proof (LU.ang_kd _ m mm _ K2 ltac:(unfold P2, Ph, Pvs; intros; lia) AN) as [Q | (_ & Q)]; [ lia | right; split; [ reflexivity | exact Q ] ]). destruct (j_y _ _ _ _ _ _ _ _ _ Jm') as (fy & Ly & By). constructor.
     - exists (LP.cof x y z 1). split; [ unfold LP.boxW, LP.cof; cbn; lia | split; [ | exact ANc ] ]. unfold pos_ok. apply cases3.
       + pose proof (LU.psf_kd _ m mm 0 _ _ K2 ltac:(unfold P2, Ph, Pvs; intros; lia) (PO 0 ltac:(lia))) as Q. rewrite W0 in Q. exact Q.
-      + exists fy. split; [ replace (oo + 160 + 4 * 1) with (oo + 164) by lia; exact Ly | ]. change (LP.cof x y z 2 1) with y. apply (fin_le y y); [ lia | lia | exact By ].
+      + exists fy. split; [ replace (oo + 160 + 4 * 1) with (oo + 164) by lia; exact Ly | ]. change (LP.cof x y z 1 1) with y. apply (fin_le y y); [ lia | lia | exact By ].
       + pose proof (LU.psf_kd _ m mm 2 _ _ K2 ltac:(unfold P2, Ph, Pvs; intros; lia) (PO 2 ltac:(lia))) as Q. rewrite W2 in Q. exact Q.
     - exact (LU.thr_kd _ m mm _ K2 ltac:(unfold P2, Ph, Pvs; intros; lia) TH). }
   assert (Mm536 : Mem.load Mint32 mm pool (oo + 536) = Some (Vptr BB (Ptrofs.repr 0))).

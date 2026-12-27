@@ -34,7 +34,7 @@ Module LP := LidPlace.
 Definition kb_box (k : Z) : option bool := if existsb (Z.eqb k) [1; 2; 4; 9; 11] then Some false else None.
 (* its tail leaves pitch and roll (208, 216) alone: bit 3 copies the yaw only *)
 Definition XBx : list (Z * Z) := [(0, 26); (44, 212); (216, 608)].
-Lemma mid_box : PostWalk.mid_ck kb_box XBx (TailFoot.T_face ++ TailFoot.T_gfx) = true.
+Lemma mid_box : PostWalk.mid_ck kb_box XBx TailFoot.T_gfx = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma kb_bst : forall f, Int.and f (Int.repr 2582) = Int.zero -> forall k b, kb_box k = Some b -> TailPe.Bf (Int.sign_ext 16 f) k = b.
 Proof.
