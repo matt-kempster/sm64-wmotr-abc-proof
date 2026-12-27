@@ -395,7 +395,6 @@ Section CH.
   Notation ge := (lp_ge lp).
   Hypothesis Hsq : FpuFloor.sqrtf_spec.
   Hypothesis Hlsai : AudioInv.ls_frame_ai lp.
-  Hypothesis Hfloor : OsDmaFloor.os_dma_floor.
   Variables (cb : block) (co : Z).
   Hypothesis HSZ : 0 <= co /\ co + cf_SZ <= Ptrofs.max_unsigned.
   Hypothesis Hgcb : forall g b, Genv.find_symbol ge g = Some b -> b <> cb.

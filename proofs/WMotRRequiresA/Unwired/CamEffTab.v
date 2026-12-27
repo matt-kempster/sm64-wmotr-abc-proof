@@ -147,8 +147,8 @@ Lemma ef_tab_ok : ef_chk ef_tab = true.
 Proof. vm_compute. reflexivity. Qed.
 Definition names (l : list ident) : list string := map CamWrites.string_of_ident l.
 Definition ef_left : list string := names (filter (fun x => match et_find x ef_tab with Some _ => false | None => true end) (map (fun e => fst (fst e)) ef_live)).
-Lemma ef_left_value : (List.length ef_live, List.length ef_tab) = (72%nat, 62%nat) /\ ef_left =
-  ["clear_time_stop_flags"; "set_time_stop_flags"; "cutscene_event"; "cutscene_door_mode"; "start_cutscene"; "get_cutscene_from_mario_status";
+Lemma ef_left_value : (List.length ef_live, List.length ef_tab) = (72%nat, 61%nat) /\ ef_left =
+  ["cap_switch_save"; "clear_time_stop_flags"; "set_time_stop_flags"; "cutscene_event"; "cutscene_door_mode"; "cutscene_cap_switch_press"; "start_cutscene";
    "play_cutscene"; "camera_course_processing"; "init_camera"; "update_camera"]%string.
 Proof. split; vm_compute; reflexivity. Qed.
 (* the effects of a function a shot may name *)
@@ -159,14 +159,14 @@ Definition ef_of (x : ident) : option (list eff) :=
    cutscene ends only with both zeroed (CAM.c_new) *)
 Definition stops (dur : Z) (x : eff) : bool :=
   negb (e_cut x) || Z.eqb dur 0 || match e_tim x with Some t => Z.eqb t (-32768) | None => false end.
-Definition shot_live : list (ident * nat * ident * bool * Z) := filter (fun r => let '(a, _, _, _, _) := r in negb (RoCensus.memi a CamCutCensus.EX)) CamCutCensus.shot_rows.
+Definition shot_live : list (ident * nat * ident * bool * Z) := filter (fun r => let '(a, _, _, _, _) := r in negb (RoCensus.memi a (camera._sCutsceneCapSwitchPress :: CamCutCensus.EX))) CamCutCensus.shot_rows.
 Definition shot_left : list string := names (nodup Pos.eq_dec (flat_map (fun r => let '(_, _, f, _, dur) := r in
   match ef_of f with Some l => if forallb (stops dur) l then [] else [f] | None => [f] end) shot_live)).
 (* time stops: which arrays' shots ask for one or end one *)
 Definition ts_arrays : list string := names (nodup Pos.eq_dec (flat_map (fun r => let '(a, _, f, _, _) := r in
   match ef_of f with Some l => if existsb (fun x => match e_ts x with Some _ => true | None => false end) l then [a] else [] | None => [] end) shot_live)).
-(* all 95 but cutscene_door_mode, which calls camera_course_processing *)
-Lemma shots_stop : List.length shot_live = 95%nat /\ shot_left = ["cutscene_door_mode"]%string
+(* CUTSCENE_CAP_SWITCH_PRESS apart (SavePin.cut_no): all but cutscene_door_mode, which calls camera_course_processing *)
+Lemma shots_stop : List.length shot_live = 94%nat /\ shot_left = ["cutscene_door_mode"]%string
   /\ ts_arrays = ["sCutsceneReadMessage"; "sCutsceneDialog"]%string.
 Proof. repeat split; vm_compute; reflexivity. Qed.
 (* the shots CAM looks at: the cannon's first shot changes no cell; the

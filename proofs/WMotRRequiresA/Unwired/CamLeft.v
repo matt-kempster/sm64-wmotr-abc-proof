@@ -43,7 +43,6 @@ Section LEFT.
   Notation ge := (lp_ge lp).
   Hypothesis Hsq : FpuFloor.sqrtf_spec.
   Hypothesis Hlsai : AudioInv.ls_frame_ai lp.
-  Hypothesis Hfloor : OsDmaFloor.os_dma_floor.
   Variables (cb : block) (co : Z).
   Hypothesis HSZ : 0 <= co /\ co + cf_SZ <= Ptrofs.max_unsigned.
   Hypothesis Hgcb : forall g b, Genv.find_symbol ge g = Some b -> b <> cb.
@@ -151,7 +150,7 @@ Section LEFT.
       match goal with E : eval_expr _ _ _ _ (Etempvar camera._c _) ?w |- _ => assert (w = cp) by exact (tv_inv _ _ _ _ _ _ _ _ E Lc); subst w end.
       match goal with C : sem_cast cp _ _ _ = Some _ |- _ => cbn in C; injection C as <- end.
       match goal with Sy : Genv.find_symbol _ camera._clear_cutscene_vars = Some _, Ff : Genv.find_funct _ _ = Some _, Ev : eval_funcall _ _ _ _ _ _ _ _ |- _ =>
-        destruct (ch_fsd lp H12 Hsq Hlsai Hfloor cb co HSZ Hgcb nl HG Hcbnl _ _ ccv_tab _ _ Sy Ff _ _ _ _ _ Ev (Forall2_cons _ _ (cp_ok _) (Forall2_nil _)) S1)
+        destruct (ch_fsd lp H12 Hsq Hlsai cb co HSZ Hgcb nl HG Hcbnl _ _ ccv_tab _ _ Sy Ff _ _ _ _ _ Ev (Forall2_cons _ _ (cp_ok _) (Forall2_nil _)) S1)
           as (F2 & S2 & _ & K2 & u & [<- | []] & (C2 & T2 & U2 & Z2)) end.
       cbn [e_cut e_tim e_ts e_id] in C2, T2, U2.
       refine (conj (FR_tr lp cb co nl _ _ _ _ F1 F2) (conj S2 (conj (FK_tr lp _ _ _ K1 K2) (conj _ (conj _ (conj _ (EF2_seq lp e_id e_id _ _ _ Z1 Z2))))))).

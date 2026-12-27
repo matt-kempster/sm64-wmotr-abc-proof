@@ -98,7 +98,6 @@ Section KNOW.
   Notation ge := (lp_ge lp).
   Hypothesis Hsq : FpuFloor.sqrtf_spec.
   Hypothesis Hlsai : AudioInv.ls_frame_ai lp.
-  Hypothesis Hfloor : OsDmaFloor.os_dma_floor.
   Variables (cb : block) (co : Z).
   Hypothesis HSZ : 0 <= co /\ co + cf_SZ <= Ptrofs.max_unsigned.
   Hypothesis Hgcb : forall g b, Genv.find_symbol ge g = Some b -> b <> cb.
@@ -204,7 +203,7 @@ Section KNOW.
     rewrite (asgd_ok _ _ _ _ _ _ _ _ _ _ X B). exact (Kk _ _ A).
   Qed.
   Lemma ks_es : forall s r k, es ce lv tc rc t2 s = Some r -> KS k s r (kkill k s).
-  Proof. intros s r k E. apply ks_kill. intros e le m t le' m' out X _ _. exact (proj1 (es_sound lp H12 Hsq Hlsai Hfloor cb co HSZ Hgcb nl HG Hcbnl ce lv tc rc t2 Hce Ht2) _ _ E _ _ _ _ _ _ _ X). Qed.
+  Proof. intros s r k E. apply ks_kill. intros e le m t le' m' out X _ _. exact (proj1 (es_sound lp H12 Hsq Hlsai cb co HSZ Hgcb nl HG Hcbnl ce lv tc rc t2 Hce Ht2) _ _ E _ _ _ _ _ _ _ X). Qed.
   Lemma ks_opt : forall s k r k', option_map (fun r => (r, kkill k s)) (es ce lv tc rc t2 s) = Some (r, k') -> KS k s r k'.
   Proof. intros s k r k' H. destruct (es ce lv tc rc t2 s) as [x|] eqn:E; [ | discriminate H ]. injection H as <- <-. exact (ks_es _ _ _ E). Qed.
   Lemma k_call_ok : forall k a al l, k_call ce lv tc t3 a al = Some l -> KS k (Scall None a al) (r_one l) (kkill k (Scall None a al)).
@@ -223,7 +222,7 @@ Section KNOW.
   Proof.
     induction s; intros k r k' H; cbn [kw] in H; try exact (ks_opt _ _ _ _ H).
     - (* set *) destruct (good ce lv tc rc (Sset i e)) eqn:G; [ | discriminate H ]. injection H as <- <-. intros e0 le m t le' m' out X Kf Kk K P S.
-      destruct (good_snd lp H12 Hsq Hlsai Hfloor cb co HSZ Hgcb nl HG Hcbnl ce lv tc rc Hce _ G _ _ _ _ _ _ _ X K P S) as (F & S' & P' & O & Fk & E).
+      destruct (good_snd lp H12 Hsq Hlsai cb co HSZ Hgcb nl HG Hcbnl ce lv tc rc Hce _ G _ _ _ _ _ _ _ X K P S) as (F & S' & P' & O & Fk & E).
       refine (conj F (conj S' (conj P' (conj O (conj Fk (conj _ _)))))).
       + inv X. exists e_id. split; [ left; reflexivity | exact E ].
       + intros _ x n Q. inv X. match goal with A : eval_expr _ _ _ _ e _ |- _ => rename A into Xe end. destruct (kev lv k e) as [n0|] eqn:Ke.
@@ -257,7 +256,7 @@ Section KNOW.
       apply ks_kill. intros e0 le m t le' m' out X Kf Kk K P S. inv X.
       match goal with A : eval_expr _ _ _ _ e _, B : sem_switch_arg _ _ = Some _ |- _ => rewrite (kev_ok _ _ _ _ _ _ _ _ K Kf Kk Ke A), Te in B; cbn in B; injection B as <- end.
       match goal with A : exec_stmt _ _ _ _ _ (seq_of_labeled_statement _) _ _ _ ?o |- _ => rename A into Xc; rename o into o1 end.
-      destruct (proj1 (es_sound lp H12 Hsq Hlsai Hfloor cb co HSZ Hgcb nl HG Hcbnl ce lv tc rc t2 Hce Ht2) _ _ Ex _ _ _ _ _ _ _ Xc K P S) as (F & S' & P' & O & Fk & D).
+      destruct (proj1 (es_sound lp H12 Hsq Hlsai cb co HSZ Hgcb nl HG Hcbnl ce lv tc rc t2 Hce Ht2) _ _ Ex _ _ _ _ _ _ _ Xc K P S) as (F & S' & P' & O & Fk & D).
       refine (conj F (conj S' (conj P' (conj _ (conj Fk _))))); [ destruct o1; cbn; auto | ].
       unfold CamEff.did in *. destruct o1; cbn [outcome_switch pick r_n r_r] in *; auto; destruct D as (u & Iu & Eu); exists u; (split; [ | exact Eu ]);
         first [ exact Iu | apply un_l; exact Iu | apply un_r; exact Iu ].
@@ -294,7 +293,7 @@ Section KNOW.
   Proof.
     intros t3 g f l Ht3 D H b fd S F m vargs t m' vres Kf X A S0. rewrite (cam_int g f b fd D S F) in X. unfold kc_ok in H. apply andb_prop in H as (H1 & H3).
     destruct (kw _ _ _ _ _ _ _ _) as [[r k']|] eqn:Kw; [ | discriminate H3 ]. unfold eff_same in H3. destruct (list_eq_dec eff_eq (outs f r) l) as [<- | ]; [ | discriminate H3 ].
-    exact (kw_fun _ ef_tab t3 f [fC cf_SZ] fN r k' _ cam_ce (ef_sound lp H12 Hsq Hlsai Hfloor cb co HSZ Hgcb nl HG Hcbnl) Ht3 eq_refl H1 Kw m vargs t m' vres Kf X A S0).
+    exact (kw_fun _ ef_tab t3 f [fC cf_SZ] fN r k' _ cam_ce (ef_sound lp H12 Hsq Hlsai cb co HSZ Hgcb nl HG Hcbnl) Ht3 eq_refl H1 Kw m vargs t m' vres Kf X A S0).
   Qed.
   Lemma KT_nil : KT [].
   Proof. intros g s l H. discriminate H. Qed.
