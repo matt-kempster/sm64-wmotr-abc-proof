@@ -670,6 +670,16 @@
       "w1038",
       "Jules",
       "The return from 1502 reaches this wall on 568 with nearly 94 units of speed. Check the order in the contact log. Four pushes from 1038 alone don’t give the 903 then 1038 launch."
+    ],
+    [
+      "f1502",
+      "Pip",
+      "Play the new return one update at a time. From 556, try (110, 35), (109, 12), then (96, 25). The little bounce is easy to miss. On 557 Mario still has +16 vertical speed, but the action already says butt slide. That’s why you get a ground turn at 1191 on the next input."
+    ],
+    [
+      "w1038",
+      "Jules",
+      "Two walls in the right order would be a breakthrough. Two walls in the wrong order can look much the same on screen. The new 1510 approach arrived within 0.031 of the corner shared by 1037 and 1038. All 65,536 next sticks with inherited A produced 1037, 1038, then 1037. That settles the stick choice for one update. It says nothing about a different takeoff."
     ]
   ],
   "proofs": [

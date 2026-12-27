@@ -797,15 +797,19 @@
     "author": "Kit",
     "group": "approach",
     "verdict": "reachable",
-    "intro": "Mario rose from the road a second time. On one run he was still airborne when he hit the rail. On another he touched down just in time to turn back uphill.",
-    "need": "Follow the original 1040 landing on 545. Use the return sequence in the landing study starting with (19, 103) on 546. Watch for the bounce on 1502 on 556 and a grounded slide on 1501 one update later.",
-    "found": "On 558 the slide hit 1191. Sideways velocity went from +40.635 to −62.656. By 568 he was at 1038 with −93.610 signed speed, about 100 units from the T11 reference. A second run got within 97.749. Both worked with A inherited or up.",
-    "gap": "To use nim’s spot he needs the paired wall pushes. Here he reached 1038 by itself and got pushed away. None of the five recorded routes hit the box or collected the star through 624.",
+    "intro": "Mario came back up the slide and grazed the corner where two rails meet. By the end of the next update he was 30.649 units farther east, even though he was sliding west.",
+    "need": "Follow Kieran’s opening and the guardrail bypass through the landing on 1040. For the original close pass, start with (18, 121) on 546. For the new return to 1510, start with (50, 71) and use the stick list marked BEST in the turn study.",
+    "found": "The second bounce moved about 22.5 units east on 1502. Mario still landed on 1501 while rising and turned at 1191. At sample 568 he reached the corner on 1510, 75.322 horizontal units from nim’s T11 reference. The original pass came within 97.749 and hit 1038 on its own. Both approaches work with A held or released throughout the slide.",
+    "gap": "The outside wall, 903, needs to push him first. On 569 the inner rail at 1037 pushed him into 1038 instead. The JP replays continued through 624 without breaking the box or collecting its star.",
     "talk": "At first, poll 557 seemed an easy place to save speed. The fastest stick raised the reading from +109.017 to +111.158. Eleven updates later it left Mario about 17 units farther from the target.",
     "refs": [
       "instrumentation/fast-reset/exit1040.md",
       "instrumentation/fast-reset/exit1040.py",
-      "instrumentation/fast-reset/departure1040.md"
+      "instrumentation/fast-reset/departure1040.md",
+      "instrumentation/fast-reset/turn1502.md",
+      "instrumentation/fast-reset/turn1502.py",
+      "instrumentation/fast-reset/bend1502.md",
+      "proofs/Return1502.v"
     ],
     "moves": [
       "lip1040"
@@ -824,7 +828,7 @@
       [
         "t11",
         "open",
-        "Changing the bounce or the position of the 1191 turn could change which rail Mario reaches first."
+        "The late turn on the ground falls short. A different landing or an earlier push could change the first wall."
       ]
     ]
   },

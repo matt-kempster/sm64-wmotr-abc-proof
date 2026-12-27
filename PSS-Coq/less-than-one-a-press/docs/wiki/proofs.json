@@ -776,5 +776,22 @@
       "proofs/AirMaximum.v",
       "instrumentation/fast-reset/departure1040.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why can’t Mario cross the last 74 units?",
+    "claim": "Start at X 993. The wall he wants ends at X 919. Subtract and you get 74. Mario arrives with almost 39 units of westward velocity. It sounds as though two updates should do it. But the game checks walls four times per update. On the next check he’s moved only about 9 units west, and the rail is already pushing him back.",
+    "scope": "On floor 1510, allowing for the slope and rounding, a direct first check at wall 903 needs more than 300.95 units of westward velocity. From X 993.004 or farther east it needs more than 300.97. On 1511 and 1515, even letting Mario start within range of the inner wall, his horizontal velocity must have length greater than 194.6 to reach 903 in one ordinary ground quarter.",
+    "open": "Those are necessary speeds. Reaching them would still leave the height, wall order and pickup to check. The calculation starts on one of three floors and assumes no other collision moves the proposed position before the check. Another floor, an earlier push or a flight could change the answer.",
+    "spots": [
+      "f1502",
+      "w1038",
+      "t11"
+    ],
+    "refs": [
+      "proofs/Return1502.v",
+      "instrumentation/fast-reset/turn1502.md",
+      "instrumentation/fast-reset/bend1502.md"
+    ]
   }
 ]

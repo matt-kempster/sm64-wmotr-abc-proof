@@ -53,9 +53,9 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 ### 1. Skip the pin · 1–3%
 
-The +118.478 crossing now leads to +122.136 off 1040. A second bounce reaches 1038 from 1191. The close pass over 1509 still misses vertically by 157.276. Extra speed from the ordinary 1040 release is tightly limited.
+The +118.478 bypass reaches 1040 and allows a second bounce. Turning at 1191 gets within 75.322 horizontal units of the T11 reference. At the corner every next stick hits 1037 first. The ordinary ground approach needs far more westward speed.
 
-**Next test**  Move the bounce on 1502 before the turn on 1191. Check for 903 before 1038 and compare the actual return direction on 1511. Keep the slower landings in the search.
+**Next test**  Change the landing before 1191. Compare the longer flight toward 1494 with the bounce on 1502. Look for a westward push before the check for 903 or an airborne crossing of the inner rail.
 
 [The three upper rail charges](https://pss-route-wiki.tra38.chatgpt.site/#spot/upper) · [A landing that skips the charge](https://pss-route-wiki.tra38.chatgpt.site/#spot/landing) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [Past the end of the rail on 544](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1584) · [Back in the air after one landing on 1040](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1040) · [A second bounce before wall 1191](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1502) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
