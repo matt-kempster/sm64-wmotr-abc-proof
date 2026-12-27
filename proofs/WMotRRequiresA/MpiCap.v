@@ -16,6 +16,7 @@ From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Globa
   Clight ClightBigstep Clightdefs Errors Linking.
 From SM64.Generated Require mario level_update object_list_processor interaction audio_external sound_init memory camera.
 From SM64.Proofs Require Import SymbolicLinking RealFrameValue RealFrameLinked LinkedTwelve.
+From SM64.Proofs Require NoAImpliesNoFlyLinked.
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRWorld NoAActions FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld CollSlots RenderAnim MpiRows MpiVal MpiBreak.
 From SM64.Proofs.WMotRRequiresA Require InteractFoot InteractPole CollWalk ObjLoop HoleX.
@@ -395,11 +396,11 @@ Section MC.
   (* THE ROW                                                               *)
   (* ==================================================================== *)
   Theorem cap_both : forall km k ty m t m' vr c,
-      mem_ok m -> fworld lp bm m -> mpi_in bm m -> FR bm m -> AT bm pb km m ->
+      NoAImpliesNoFlyLinked.mem_ok_lp bm MWF m -> fworld lp bm m -> mpi_in bm m -> FR bm m -> AT bm pb km m ->
       IF.coll_at pb km m k -> Mem.load Mint32 m pb (k * 608 + 304) = Some (Vint ty) ->
-      In (Int.unsigned ty, INT._interact_cap) IF.live_h -> mem_ok m' ->
+      In (Int.unsigned ty, INT._interact_cap) IF.live_h -> NoAImpliesNoFlyLinked.mem_ok_lp bm MWF m' ->
       read_cells bm m c -> budget_ok c ->
-      eval_funcall function_entry2 ge m (Internal INT.f_interact_cap) [Vptr bm Ptrofs.zero; Vint ty; slotv k] t m' vr ->
+      eval_funcall function_entry2 ge m (Internal INT.f_interact_cap) [Vptr bm Ptrofs.zero; Vint ty; Vptr pb (Ptrofs.repr (k * 608))] t m' vr ->
       OUT lp bm False m m' c /\ OTH bm pb k m m'.
   Proof.
     intros km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hh _ Hc Hb Hev.

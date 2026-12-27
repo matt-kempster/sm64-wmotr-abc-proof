@@ -366,7 +366,7 @@ Section MT.
     Proof.
       intros MO f le Hbp Lm Lo Hu. split; [| apply kv_refl].
       split; [| split; [apply IF.Inv_refl |]].
-      - apply IF.pt_gen; [exact Hkm | exact Lm | intros v Hv; right; split; [exact (IF.own0 _ _ _ _ k eq_refl Hk) |]; rewrite Lo in Hv; injection Hv as <-; reflexivity |].
+      - apply IF.pt_gen; [exact Hkm | exact Lm | intros v Hv; right; split; [exact (IF.own0 _ _ _ 0 k eq_refl Hk) |]; rewrite Lo in Hv; injection Hv as <-; reflexivity |].
         intros y w Hy. unfold cx in Hy. cbn [IF.h_mo IF.h_nt IF.h_at IF.h_zt IF.h_kt app] in Hy. rewrite app_nil_r in Hy.
         exact (Hu y w Hy).
       - refine (ck_init lp bm pb Hpb m f _ le Hbp _). intros v [<- | [<- | []]]; auto.
@@ -519,7 +519,7 @@ Section MT.
         cbn [bind_parameter_temps] in Hbp. injection Hbp as <-.
         split; [| apply kv_refl]. split; [| split; [apply IF.Inv_refl | exact K0]].
         apply IF.pt_gen; [exact Hkm | le_s; reflexivity | | intros y w []].
-        intros v Hv. right. split; [exact (IF.own0 _ _ _ _ k eq_refl Hk) |]. revert Hv. le_s. intros Hv. injection Hv as <-. reflexivity. }
+        intros v Hv. right. split; [exact (IF.own0 _ _ _ 0 k eq_refl Hk) |]. revert Hv. le_s. intros Hv. injection Hv as <-. reflexivity. }
       clear Hbp H. cbv [INT.f_interact_text fn_body] in Hx.
       cut1 Hx A. pose proof A as A'. apply set_inv in A' as (w1 & _ & _ & -> & _).
       stp (@nil ident) sj1 J0 A JJ. clear J0 A.

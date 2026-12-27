@@ -16,6 +16,7 @@ From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Globa
   Clight ClightBigstep Clightdefs Errors Linking.
 From SM64.Generated Require mario level_update object_list_processor interaction surface_collision.
 From SM64.Proofs Require Import SymbolicLinking RealFrameValue RealFrameLinked LinkedTwelve NoAImpliesNoFlyLinked.
+From SM64.Proofs Require NoAImpliesNoFlyLinked.
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRWorld NoAActions FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld CollSlots RenderAnim MpiRows MpiVal MpiBreak.
 From SM64.Proofs.WMotRRequiresA Require InteractFoot InteractPole CollWalk ObjLoop.
@@ -551,7 +552,7 @@ Section MW.
   Definition WAL (m m' : mem) : Prop := Mem.load Mfloat32 m' bm 64 = Mem.load Mfloat32 m bm 64 /\ (exists km, AT bm pb km m /\ OTH bm pb km m m') /\ @MarioFoot.MFtg False True ge bm m m'
     /\ (Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12 /\ Mem.load Mint16unsigned m' bm 24 = Mem.load Mint16unsigned m bm 24
         \/ Mem.load Mint32 m bm 12 = Some (Vint (Int.repr 8389504)) /\ Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr 8389719))).
-  Theorem ckpw_both : forall m t m' vr c, mem_ok m -> fworld lp bm m -> mpi_in bm m -> FR bm m -> mem_ok m' ->
+  Theorem ckpw_both : forall m t m' vr c, NoAImpliesNoFlyLinked.mem_ok_lp bm MWF m -> fworld lp bm m -> mpi_in bm m -> FR bm m -> NoAImpliesNoFlyLinked.mem_ok_lp bm MWF m' ->
       read_cells bm m c -> budget_ok c ->
       eval_funcall function_entry2 ge m (Internal INT.f_check_kick_or_punch_wall) [Vptr bm Ptrofs.zero] t m' vr ->
       OUT lp bm False m m' c /\ WAL m m'.
@@ -569,7 +570,7 @@ Section MW.
       split; [exact (proj1 O) | exact X]. }
     assert (Kva : forall PX, MpiVal.KV bm pb PX m m' ->
               Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12 /\ Mem.load Mint16unsigned m' bm 24 = Mem.load Mint16unsigned m bm 24).
-    { intros PX K. change OFS_ACTION with 12 in C1. change OFS_STATE with 24 in C2. rewrite C1, C2.
+    { intros PX K. change OFS_ACTION with 12 in C1. change OFS_ASTATE with 24 in C2. rewrite C1, C2.
       split; [refine (kv_load bm pb PX _ _ _ _ _ K _ C1) | refine (kv_load bm pb PX _ _ _ _ _ K _ C2)]; cbn [size_chunk]; intros i Hi;
         [exists (12, 16) | exists (24, 28)]; cbn; intuition lia. }
     pose proof (clk_call lp bm pb Hpb _ _ _ _ _ _ Hev

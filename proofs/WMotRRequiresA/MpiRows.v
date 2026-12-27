@@ -168,7 +168,7 @@ Section MR.
 
   Lemma at_uniq : forall m a b, AT a m -> AT b m -> a = b.
   Proof.
-    intros m a b (Ha & La & _) (Hb & Lb & _). rewrite La in Lb. injection Lb as E.
+    intros m a b (Ha & La & _) (Hb & Lb & _). assert (E : Ptrofs.repr (a * 608) = Ptrofs.repr (b * 608)) by congruence.
     pose proof (f_equal Ptrofs.unsigned E) as E1. rewrite !Ptrofs.unsigned_repr in E1 by (rewrite CollWalk.maxu; lia). lia.
   Qed.
   Lemma own1 : forall km m k, 0 <= k -> IF.coll_at pb km m k -> IF.own_at pb km m (- 1 - k) k.
@@ -208,7 +208,7 @@ Section MR.
     pose proof HA as (Hkm & Hmo & Hcl).
     apply (same_out km m m' c HA FW HIn HF Hc); [| exact (clk_call _ _ _ _ _ _ Hev (h_args ty k))].
     exact (proj1 (IF.coin_hcon lp H12 bm pb km m AUD 1 Hbm Hpb Hkm (w_gn m FW) Hcl (w_lvl m FW)
-                    m k ty t m' vr (IF.Inv_refl _ _ _ _ _ _ _) (IF.own0 _ _ _ _ k eq_refl Hk) Lt Hev)).
+                    m k ty t m' vr (IF.Inv_refl _ _ _ _ _ _ _) (IF.own0 _ _ _ 1 k eq_refl Hk) Lt Hev)).
   Qed.
 
   (* ==================================================================== *)
@@ -246,7 +246,7 @@ Section MR.
     pose proof (clk_call _ _ _ _ _ _ Hev (h_args ty k)) as HK.
     assert (HI : IF.Inv lp bm pb km m AUD 0 m').
     { exact (proj1 (IF.pole_hcon lp H12 bm pb km m AUD 0 Hbm Hpb Hkm Hgn Hmo Hcl (incl_refl _) eq_refl Hhe Hri Hac
-                      m k ty t m' vr I0 (IF.own0 _ _ _ _ k eq_refl Hk) Lt Hev)). }
+                      m k ty t m' vr I0 (IF.own0 _ _ _ 0 k eq_refl Hk) Lt Hev)). }
     destruct (IP.pole_val lp H12 bm pb km m AUD Hbm Hpb Hkm Hgn Hmo Hhe Hri Hac Hcl m k ty t m' vr I0 Hk Hev)
       as [(-> & _) | (_ & G)].
     { split; [apply MarioFoot.MFt_refl | split; [exact FW | split; [exact HIn | split; [exact HF |]]]]. exists c. split; [exact Hc | split; [apply rt_refl | reflexivity]]. }
@@ -315,7 +315,7 @@ Section MR.
     pose proof (clk_call _ _ _ _ _ _ Hev (h_args ty k)) as HK.
     assert (HI : IF.Inv lp bm pb km m AUD 0 m').
     { exact (proj1 (IF.cannon_hcon lp H12 bm pb km m AUD 0 Hbm Hpb Hkm Hgn Hmo Hcl (incl_refl _) eq_refl Hhe Hri Hac
-                      m k ty t m' vr I0 (IF.own0 _ _ _ _ k eq_refl Hk) Lt Hev)). }
+                      m k ty t m' vr I0 (IF.own0 _ _ _ 0 k eq_refl Hk) Lt Hev)). }
     destruct (IP.cannon_val lp H12 bm pb km m AUD Hbm Hpb Hkm Hgn Hmo Hhe Hri Hac m k ty t m' vr I0 Hk Hev)
       as [-> | ((LA & S0a & S0b) & LU & U)].
     { split; [apply MarioFoot.MFt_refl | split; [exact FW | split; [exact HIn | split; [exact HF |]]]]. exists c. split; [exact Hc | split; [apply rt_refl | reflexivity]]. }

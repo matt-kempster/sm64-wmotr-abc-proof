@@ -205,7 +205,7 @@ Section IP.
       apply orb_true_iff in H1 as [Hd | H1]; [ | exact H1 ].
       exfalso.
       match goal with Hev : eval_expr _ _ _ _ _ _, Hbv : bool_val _ _ _ = Some true |- _ =>
-        pose proof (IF.dead_sound lp bm pb km m0 c k le m a _ true Hd Hp Hev Hbv) as E; discriminate E end.
+        pose proof (IF.dead_sound lp bm pb km m0 0 c k le m a _ true Hd Hp Hev Hbv) as E; discriminate E end.
     - split; [ reflexivity | exact Hp ].
     - split; [ reflexivity | exact Hp ].
     - split; [ reflexivity | exact Hp ].
