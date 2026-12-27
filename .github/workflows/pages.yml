@@ -1,0 +1,45 @@
+name: pages
+
+# Deploys explorer/ to GitHub Pages. The checks run first, so if a proof change adds an
+# assumption, action or object condition with no line on the page, or drops a name the page
+# cites, this fails and the last good page stays up.
+
+on:
+  push:
+    branches: [ master ]
+    paths: [ 'explorer/**', 'proofs/WMotRRequiresA/**', 'proofs/NoAImpliesNoFly/**', '.github/workflows/pages.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Check the page against the proof source
+        run: |
+          mkdir site
+          cp explorer/index.html explorer/*.js explorer/cited.json site/
+          python3 explorer/tools/gen.py
+          node explorer/tools/check.js
+          python3 explorer/tools/build.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: d
+        uses: actions/deploy-pages@v4
