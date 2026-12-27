@@ -38,6 +38,13 @@ Definition w_ent_ok (W : list (Z * Z)) (tab : atab) (c : ident * nat * list ak) 
   let '(fid, i, ks) := c in
   match s_body fid i with Some (ce, f) => w_fun W bset ce tab lrft (mem_i fid lrft) ks f | None => false end.
 Definition tof (T : list (ident * nat * list ak)) : atab := map (fun c : ident * nat * list ak => let '(g, _, ks) := c in (g, ks)) T ++ l_leaves.
+(* the second layer: clear_particle_flags as a leaf, and bodies with a clear of their own *)
+Definition CPF : ident := BO._clear_particle_flags.
+Definition tab2 (T : list (ident * nat * list ak)) : atab := (CPF, [any]) :: tof T.
+Definition x_ent_ok (T : list (ident * nat * list ak)) (c : ident * nat * list ak) : bool :=
+  let '(fid, i, ks) := c in match s_body fid i with Some (ce, f) => c_fun bset ce (tab2 T) lrft ks f | None => false end.
+Lemma cpf_ok : match s_body CPF 9 with Some (ce, f) => c_fun bset ce [] [] [any] f | None => false end = true.
+Proof. vm_compute. reflexivity. Qed.
 Lemma all_ok : forallb (w_ent_ok [] (tof ltab)) ltab = true.
 Proof. vm_compute. reflexivity. Qed.
 (* the running slot's cells: all but the links, gfx's first words, 140..144 (raw 1) and 392..396 (raw 64) *)
@@ -135,6 +142,37 @@ Section BOX.
   Qed.
   End TAB.
   (* any native of the table, and the bodies that leave the running slot alone *)
+  (* the bodies of the second layer *)
+  Section TAB2.
+  Variable T : list (ident * nat * list ak).
+  Hypothesis Tok : forallb (w_ent_ok [] (tof T)) T = true.
+  Lemma body_at : forall f i b fd ce fn, s_body f i = Some (ce, fn) -> Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+    fd = Internal fn /\ cext G ce.
+  Proof.
+    intros f i b fd ce fn H Hs Hff. unfold s_body in H. destruct (nth_error lprogs i) as [p|] eqn:Hn; [ | discriminate H ].
+    destruct ((prog_defmap p) ! f) as [[[fn0|ef]|v]|] eqn:Edm; try discriminate H. injection H as <- <-.
+    split; [ exact (SpawnNv.pin lp _ _ _ _ _ (oLO lp H12 i p Hn) Edm Hs Hff) | ].
+    intros id co Hco. exact (linkorder_comp_env_extends lp p id co (oLO lp H12 i p Hn) Hco).
+  Qed.
+  Lemma tab2_good : forall f ks, a_find f (tab2 T) = Some ks -> forall b fd, Genv.find_symbol G f = Some b ->
+    Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> w_good lp pool gB la fl gol k0 nb0 Q [] L9 L4 (tab2 T) lrft fd ks (mem_i f lrft).
+  Proof.
+    intros f ks H b fd Hs Hff. right. unfold a_find, tab2 in H. cbn [find fst] in H. destruct (Pos.eqb CPF f) eqn:E.
+    - apply Pos.eqb_eq in E. subst f. cbn [option_map snd] in H. injection H as <-. pose proof cpf_ok as C. destruct (s_body CPF 9) as [(ce, fn) |] eqn:B; [ | discriminate C ].
+      destruct (body_at _ _ _ _ _ _ B Hs Hff) as (-> & Hce). change (mem_i CPF lrft) with false.
+      refine (c_fun_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] L9 L4 HQ eq_refl [] [] _ eq_refl ce [any] fn Hce C).
+      intros f ks H. discriminate H.
+    - exact (tof_sem [] eq_refl T Tok f ks H b fd Hs Hff).
+  Qed.
+  Variable X : list (ident * nat * list ak).
+  Hypothesis Xok : forallb (x_ent_ok T) X = true.
+  Theorem x_sem : forall f i ks, In (f, i, ks) X -> forall b fd, Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> WSEM [] fd ks false.
+  Proof.
+    intros f i ks I b fd Hs Hff. pose proof (proj1 (forallb_forall _ _) Xok _ I) as C. unfold x_ent_ok in C. destruct (s_body f i) as [(ce, fn) |] eqn:B; [ | discriminate C ].
+    destruct (body_at _ _ _ _ _ _ B Hs Hff) as (-> & Hce).
+    exact (c_fun_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] L9 L4 HQ eq_refl (tab2 T) lrft tab2_good eq_refl ce ks fn Hce C).
+  Qed.
+  End TAB2.
   Definition w_tab_sem := tof_sem [] eq_refl ltab all_ok.
   Definition s_tab_sem := tof_sem W0s W0s_ok stab stab_ok.
   Definition m_tab_sem := tof_sem W1 W1_ok mtab mtab_ok.
