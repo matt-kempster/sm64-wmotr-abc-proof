@@ -595,6 +595,7 @@ proofs/WMotRRequiresA/Unwired/FrFoot.v
 proofs/WMotRRequiresA/Unwired/EmaCalls.v
 proofs/WMotRRequiresA/Unwired/GeoStay.v
 proofs/WMotRRequiresA/Unwired/MpiStay.v
+proofs/WMotRRequiresA/Unwired/EmaBits.v
 proofs/WMotRRequiresA/Unwired/LidStep.v
 proofs/WMotRRequiresA/Unwired/LidMove.v
 proofs/WMotRRequiresA/Unwired/LidReal.v
