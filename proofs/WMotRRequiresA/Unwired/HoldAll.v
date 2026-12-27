@@ -82,7 +82,7 @@ Qed.
 Theorem h_cb14 : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m) CB OLP._detect_object_collisions.
 Proof.
   intros bf fd m vargs t m' vr S F (Ha & _) E. apply CollBud.touch_bud.
-  eapply CollWalk.detect_touch; try eassumption. exact (HoldBody.pj_pc lp bm bc oc0 SafeB _ m Ha).
+  exact (CollWalk.detect_touch lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 SS0 bf fd m vargs t m' vr S F (HoldBody.pj_pc lp bm bc oc0 SafeB _ m Ha) E).
 Qed.
 Lemma c15 : HoldBody.ccs (nth 15 HF.cps Sskip) = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -90,7 +90,7 @@ Theorem h_cb15 : forall b, fblk b -> OP.srel G (OP.uo_env b) (fun m => (AA Sn0 m
 Proof.
   intros b Fb le m t le' m' out ((Ha & (_ & Hn)) & (Hh & (P1 & P2 & P3 & P4)) & Cb) X.
   assert (Q : NW.FS lp bm bc oc0 SafeB pool la Sn0 m').
-  { refine (proj1 (HoldBody.ccs_safe lp b (NW.FS lp bm bc oc0 SafeB pool la Sn0) _ _ c15 _ _ _ _ _ _ (conj (conj Ha (conj Hh (conj P1 (conj P2 (conj P3 (conj P4 Cb)))))) Hn) X)).
+  { refine (proj1 (HoldBody.ccs_safe lp H12 b (NW.FS lp bm bc oc0 SafeB pool la Sn0) _ _ c15 _ _ _ _ _ _ (conj (conj Ha (conj Hh (conj P1 (conj P2 (conj P3 (conj P4 Cb)))))) Hn) X)).
     intros m0 m2 (A0 & H0) N0 U. split; [ eapply HoldBody.pc_blind; eassumption | ].
     eapply NW.blind_h5; try eassumption. left; reflexivity. }
   exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Q)))))).
