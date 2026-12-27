@@ -32,19 +32,19 @@ Most important first.
 1. **The whole-frame theorems say nothing yet.** GOAL 2 (`wmotr_noA_height_bound_linked12`), its star
    form (`wmotr_noA_star_linked12`) and the whole-frame GOAL 1 (`noA_never_flying_frame_linked12`)
    are proved *from* the same list of open rows,
-   and some of those rows are **known to be false as stated**: each covers states the game never
-   reaches, and fails on them. A theorem with a false premise is empty. The known false parts are in
-   the object rows (`native_res_on` and `sc_rest`).
-   Until they are restated and proved, none of these theorems is a result about the game.
+   and one part of those rows is **known to be false as stated**: it covers states the game never
+   reaches, and fails on them. A theorem with a false premise is empty. The known false part is
+   `sc_rest`, inside `Hobj_cou_nt`: what a script's spawn asks of the free slot it takes.
+   Until it is restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover every object's
    update, Mario's included (48 native call sites, plus the code around them), and the camera's effect on Mario's
    world. A false case may still hide in any of them. See [0.7](#row-07-the-open-rows).
 3. **The starting state.** The theorems start from a memory satisfying a long invariant. One such
    memory is built by running the real level entry with eight labeled shortcuts. That the memory of
-   a *real* entry satisfies it is assumed, and in one respect it does not: the invariant asks for
-   the animation buffer to be in a different memory block from the level's surfaces, and in the real
-   game both come from one pool. See [0.4](#row-04-the-starting-states).
+   a *real* entry satisfies it is assumed. The animation buffer and the level's surfaces share one
+   memory pool in the real game; the invariant only asks that their byte ranges are apart, but that
+   a real entry places them so is not shown. See [0.4](#row-04-the-starting-states).
 4. **"Star not collected" does not follow from the height bound.** The star theorem takes it from
    open rows that themselves say coin #2 stays uncollected. Nothing on the spine derives it from
    "y ≤ 2796". See [0.3](#row-03-from-the-height-bound-to-the-star).
@@ -326,7 +326,10 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
     never leaves the list, including its small x/z shake, was read from the C source by hand.
 - **`sc_rest`** (was `sc_free`, which was false): when a script spawns a child into a free object slot, that
   slot is not the object Mario holds on to in a pole or cannon action, nor coin #2's parent, and no
-  partition word lies past 2^32. That no surface and not `gMarioPlatform` names the slot is now PROVED,
+  partition word lies past 2^32. **Still false as stated:** true in the game, but the invariant carries
+  none of the three. A freed slot keeps its old script cursor, so it can still pass for a pole or the star.
+  The repair: poles, cannons and the star are active and in the object lists; the third part is
+  removed by reading the partitions only inside their arrays. That no surface and not `gMarioPlatform` names the slot is now PROVED,
   from the lid rule. A full pool is
   proved, not assumed: the real game then reuses an unimportant object's slot, or hangs if there is
   none (`FullPool.v`, `SpawnRow.took_ghost`).
