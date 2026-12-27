@@ -32,11 +32,11 @@ Definition coll_bud (ge : genv) (bm : block) (m : mem) : Prop :=
     Mem.load Mint16signed m pool (u mo + NUMCOLL_OFF) = Some (Vint n) -> 0 <= i < Int.signed n ->
     exists j, 0 <= j < OW.NSLOT /\ CollWalk.on_coll rs j /\ Mem.load Mint32 m pool (u mo + COLL_OFF + 4 * i) = Some (OW.slot_v pool j)
       /\ (OW.runs ge pool m j BUDS = true -> CollWalk.obj_touch ge m pool (u mo) (j * OW.OSZ)).
-Lemma touch_bud : forall ge bm m, CollWalk.coll_touch ge bm m -> coll_bud ge bm m.
+Lemma touch_bud : forall (ge : genv) bm m, CollWalk.coll_touch ge bm m -> coll_bud ge bm m.
 Proof. intros ge bm m T pool la rs mo n i S1 S2 R M N I. destruct (T pool la rs mo n i S1 S2 R M N I) as (j & A & B & C & D). exists j. auto. Qed.
 
 (* he is on his own list's ring *)
-Lemma bud4_of : forall ge m pool la rs, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
+Lemma bud4_of : forall (ge : genv) m pool la rs, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
   Genv.find_symbol ge object_list_processor._gObjectListArray = Some la -> OW.rings m pool la = Some rs -> OW.ter_ok ge pool m rs -> ObjLists.lists_ok ge m ->
   forall k, CollWalk.on_coll rs k -> OW.runs ge pool m k BUDS = true -> in_ring ge m pool k.
 Proof.
@@ -46,20 +46,18 @@ Proof.
   { destruct (Nat.eq_dec i 9) as [-> | N9].
     - exfalso. assert (X : forall id, Pos.eqb id BUDS = false -> OW.runs ge pool m k id = true -> False).
       { intros id N Q. unfold OW.runs in Q, Rn. destruct (OW.ld32 m pool (k * OW.OSZ + OW.O_CMD)) as [[| | | | | b1 o1]|]; try discriminate Q.
-        unfold OW.sym_is in Q, Rn. destruct (Genv.find_symbol ge id) as [ba|] eqn:Sa; [ | discriminate Q ]. destruct (Genv.find_symbol ge BUDS) as [bb|] eqn:Sb; [ | discriminate Rn ].
-        destruct (eq_block b1 ba) as [-> |]; [ | discriminate Q ]. destruct (eq_block ba bb) as [-> |]; [ | discriminate Rn ].
-        pose proof (Genv.genv_vars_inj _ _ _ Sa Sb) as E. subst id. rewrite Pos.eqb_refl in N. discriminate N. }
-      destruct (T9 9%nat k (or_introl eq_refl) I) as [Q | [Q | Q]]; exact (X _ ltac:(vm_compute; reflexivity) Q).
+        pose proof (OW.sym_is_sound _ _ _ Q) as Sa. pose proof (OW.sym_is_sound _ _ _ Rn) as Sb.
+        pose proof (Genv.genv_vars_inj _ _ _ Sa Sb) as E. rewrite E, Pos.eqb_refl in N. discriminate N. }
+      destruct (T9 9%nat k (or_introl eq_refl) I) as [Q | [Q | Q]]; [ exact (X OW.BOXS ltac:(vm_compute; reflexivity) Q) | exact (X OW.LIDS ltac:(vm_compute; reflexivity) Q) | exact (X OW.COINF ltac:(vm_compute; reflexivity) Q) ].
     - assert (In i ObjLists.nt_rings) as Hi by (unfold ObjLists.nt_rings; cbn [In]; unfold CollWalk.coll_ring in Ci; destruct Ci as [-> | [-> | [-> | [-> | [-> | [-> | ->]]]]]]; auto 10; destruct (N9 eq_refl)).
-      destruct (L i k Hi I) as (id & b & o & _ & Lo & Sb & Lb). unfold OW.runs, OW.ld32 in Rn. rewrite CM.load_eq, Lb in Rn. unfold OW.sym_is in Rn.
-      destruct (Genv.find_symbol ge BUDS) as [bb|] eqn:Sbb; [ | discriminate Rn ]. destruct (eq_block b bb) as [-> |]; [ | discriminate Rn ].
-      pose proof (Genv.genv_vars_inj _ _ _ Sb Sbb) as E. subst id. assert (Z4 : ObjCensus.list_of BUDS = 4) by (vm_compute; reflexivity). rewrite Z4 in Lo. lia. }
+      destruct (L i k Hi I) as (id & b & o & _ & Lo & Sb & Lb). unfold OW.runs, OW.ld32 in Rn. rewrite CM.load_eq, Lb in Rn. pose proof (OW.sym_is_sound _ _ _ Rn) as Sbb.
+      pose proof (Genv.genv_vars_inj _ _ _ Sb Sbb) as E. rewrite E in Lo. assert (Z4 : ObjCensus.list_of BUDS = 4) by (vm_compute; reflexivity). rewrite Z4 in Lo. lia. }
   subst i. exists la, (filter (fun k => OW.runs ge pool m k BUDS) (nth 4 rs [])). split; [ exact Sl | split; [ | apply filter_In; exact (conj I Rn) ] ].
   unfold ring_runs. rewrite (ObjLoop.rings_nth _ _ _ _ Rr 4 ltac:(unfold OW.NLIST; lia)). reflexivity.
 Qed.
 (* ---- the frame ---- *)
 Definition tcell (z : Z) : Prop := z = 160 \/ z = 164 \/ z = 168 \/ z = 504 \/ z = 508 \/ z = 520.
-Lemma touch_fw : forall ge m m' b o1 o2,
+Lemma touch_fw : forall (ge : genv) m m' b o1 o2,
   (forall o z x, o = o1 \/ o = o2 -> tcell z -> Mem.load Mfloat32 m b (o + z) = Some x -> Mem.load Mfloat32 m' b (o + z) = Some x) ->
   CollWalk.obj_touch ge m b o1 o2 -> CollWalk.obj_touch ge m' b o1 o2.
 Proof.
@@ -75,7 +73,7 @@ Proof.
   - destruct R as [R | R]; [ left | right ]; destruct R as (x1 & z1 & r1 & x2 & z2 & r2 & d & A & B & C);
       exists x1, z1, r1, x2, z2, r2, d; (split; [ apply KX; [ auto | exact A ] | split; [ apply KX; [ auto | exact B ] | exact C ] ]).
 Qed.
-Theorem bud_fw : forall ge bm m m' pool la fl gol gmo sdp gdi rs fs rs',
+Theorem bud_fw : forall (ge : genv) bm m m' pool la fl gol gmo sdp gdi rs fs rs',
   Genv.find_symbol ge object_list_processor._gObjectPool = Some pool -> Genv.find_symbol ge object_list_processor._gObjectListArray = Some la ->
   OW.ow_core ge pool la fl gol gmo sdp gdi bm m rs fs -> OW.rings m' pool la = Some rs' ->
   (forall x, Mem.load Mint32 m bm MARIOOBJ_OFF = Some x -> Mem.load Mint32 m' bm MARIOOBJ_OFF = Some x) ->
@@ -103,7 +101,7 @@ Proof.
     intros o z x [-> | ->] Z L; [ | exact (Kc z x Z L) ]. apply (Kh km Mfloat32 z x Ik); [ | | exact L ]; unfold tcell in Z; cbn [size_chunk]; lia.
 Qed.
 (* a step that changes none of those cells *)
-Corollary bud_same : forall ge bm m m' pool la,
+Corollary bud_same : forall (ge : genv) bm m m' pool la,
   Genv.find_symbol ge object_list_processor._gObjectPool = Some pool -> Genv.find_symbol ge object_list_processor._gObjectListArray = Some la ->
   OW.obj_w ge bm m -> OW.rings m' pool la = OW.rings m pool la -> Mem.load Mint32 m' bm MARIOOBJ_OFF = Mem.load Mint32 m bm MARIOOBJ_OFF ->
   (forall ch k d, 4 <= d -> d + size_chunk ch <= 608 -> Mem.load ch m' pool (k * OW.OSZ + d) = Mem.load ch m pool (k * OW.OSZ + d)) ->

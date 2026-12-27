@@ -39,12 +39,12 @@ Definition bud4 (ge : genv) (m : mem) : Prop := forall pool la rs k, Genv.find_s
   Genv.find_symbol ge object_list_processor._gObjectListArray = Some la -> OW.rings m pool la = Some rs -> CollWalk.on_coll rs k ->
   OW.runs ge pool m k BUDS = true -> in_ring ge m pool k.
 (* his downward offset, from the clause of H's own `more' *)
-Lemma more_dn : forall ge m, more ge m -> bud_dn ge m.
+Lemma more_dn : forall (ge : genv) m, more ge m -> bud_dn ge m.
 Proof.
   intros ge m (v & p0 & l0 & b0 & _ & S1 & S2 & R4 & T & _) pool k Sp (la & bk & Sl & R & I). rewrite S1 in Sp. injection Sp as <-. rewrite S2 in Sl. injection Sl as <-.
   rewrite R4 in R. injection R as <-. exact (proj2 (T k I)).
 Qed.
-Lemma ow_bud4 : forall ge bm m, OW.obj_w ge bm m -> ObjLists.lists_ok ge m -> bud4 ge m.
+Lemma ow_bud4 : forall (ge : genv) bm m, OW.obj_w ge bm m -> ObjLists.lists_ok ge m -> bud4 ge m.
 Proof.
   intros ge bm m (p1 & l1 & fl & gol & gmo & sdp & gdi & rs1 & fs & S1 & S2 & _ & _ & _ & _ & _ & C) L pool la rs k Sp Sl Rr I Rn.
   rewrite S1 in Sp. injection Sp as <-. rewrite S2 in Sl. injection Sl as <-. pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as R1. rewrite Rr in R1. injection R1 as <-.

@@ -341,7 +341,7 @@ Proof.
   split; [ exact Vt | ].
   split; [ exact (tsa_bit lp m' _ Ta) | split; [ exact Gp | ] ].
   split; [ exact (sv_places lp pool la Hp Hl m m' S Pl) | split; [ exact (sf_dsall lp m m' F D) | split; [ intros k; exact (sf_off lp pool m m' k F) | ] ] ].
-  split; [ exact (conj (sf_stat lp m m' F St0) (sv_sav lp pool m m' S Ky Ev Sa)) | split; [ intros k; exact (sv_r9 lp pool la Hl m m' k S) | split; [ intros k; exact (sv_act lp pool m m' k S) | ] ] ].
+  split; [ exact (conj (sf_stat lp m m' F St0) (sv_sav lp pool Hp m m' S Ky Ev Sa)) | split; [ intros k; exact (sv_r9 lp pool la Hl m m' k S) | split; [ intros k; exact (sv_act lp pool m m' k S) | ] ] ].
   intros s O. exact (sf_sobj lp m m' s F O).
 Qed.
 End BODY.

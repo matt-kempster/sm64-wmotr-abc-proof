@@ -591,7 +591,7 @@ Proof.
   destruct (LidFloor.view_pos G m v bgmo pool km V Sm Hkm Mo) as (Lx & Lz).
   pose proof (LidFloor.mplat_hit lp H12 bm m t m' vr pool bgmo km _ _ E (LidUnl.pc_nb lp bm bc oc0 SafeB m HP) O Hp Sm Hkm Mo Lx Lz bgp Sg) as Hit.
   assert (Gp : gplat G m' = Mem.load Mint32 m' bgp 0) by (unfold gplat, gl; rewrite Sg, CM.load_eq; reflexivity).
-  split; [ exact (hs_core lp pool la Hp Hl m m' v v Sv Sf Hc V V' Hv eq_refl (fun A B => conj A B) (sv_sav lp pool m m' Sv Ky (SavePin.low_vw G m m' v v V V' (fun X => X) (fun X => X)))) | split; [ exact V' | ] ].
+  split; [ exact (hs_core lp pool la Hp Hl m m' v v Sv Sf Hc V V' Hv eq_refl (fun A B => conj A B) (sv_sav lp pool Hp m m' Sv Ky (SavePin.low_vw G m m' v v V V' (fun X => X) (fun X => X)))) | split; [ exact V' | ] ].
   split; [ exact (hs_S1 lp pool la Hl m m' v v Sv Sf V V' eq_refl) | split; [ intros j; exact (sv_r9 lp pool la Hl m m' j Sv) | ] ].
   rewrite Gp. split.
   - destruct Hit as [Z | (hd & s & h & x & FH & Ol & _ & So & Lp)]; [ left; exact Z | right ]. exists s, x. split; [ exists hd; exact (conj (floor_head_part _ _ _ FH) Ol) | exact (conj So Lp) ].

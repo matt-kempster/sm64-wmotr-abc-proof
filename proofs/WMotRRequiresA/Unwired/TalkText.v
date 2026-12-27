@@ -301,7 +301,7 @@ Proof using All.
     rewrite <- Lo. apply t3_ld; [ intros E; exfalso; exact (Npb (eq_sym E)) | intros _; cbn [size_chunk]; change MARIOOBJ_OFF with 136; lia ].
   - intros _ j dd ch Rj _ I. pose proof (MarioFoot.mf_cells_in _ _ I) as B. apply t3_ld; [ intros _ | intros E; exfalso; exact (Npb E) ].
     destruct (Z.eq_dec j k) as [-> | Nj]; [ | lia ].
-    unfold MarioFoot.mf_cells in I. cbn [In] in I. change O_POSY with 164 in I.
+    unfold MarioFoot.mf_cells in I. cbn [In] in I. change O_POSY with 164 in I. change HITBOX_DOWN_OFF with 520 in I.
     repeat (destruct I as [I | I]; [ injection I as <- <-; cbn [size_chunk]; lia | ]). destruct I.
   - intros _ j Rj _. destruct (Z.eq_dec j k) as [-> | Nj]; [ right; exact (conj TO (or_introl Logic.I)) | left ].
     change MarioFoot.MF_IST with 308. apply t3_ld; [ intros _; cbn [size_chunk]; lia | intros E; exfalso; exact (Npb E) ].

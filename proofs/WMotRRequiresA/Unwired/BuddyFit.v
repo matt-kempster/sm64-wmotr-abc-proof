@@ -383,7 +383,7 @@ Proof.
   - intros k I. unfold ring_runs in Rb. rewrite (ObjLoop.rings_nth _ _ _ _ Rg 4) in Rb by (unfold NLIST; lia). injection Rb as <-. pose proof I as I1. apply filter_In in I1 as (I1 & _).
     pose proof (ring_rng pool la m rs 4 k Rg ltac:(unfold NLIST; lia) I1) as Hk. destruct (Bt k I) as ((t & Lt & D) & Dn). unfold HM.bud_type.
     split; [ | rewrite <- Dn; pose proof (e_nb _ _ _ _ _ _ _ _ _ _ _ _ E) as Nb; apply (fr_load _ m m' Mfloat32 pool _ Fr (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) Nb)); intros i Hi;
-      change HITBOX_DOWN_OFF with 520 in Hi; cbn [size_chunk] in Hi; apply (wb_slot lp pool bm Hp Hms k0 (e_k _ _ _ _ _ _ _ _ _ _ _ _ E) k (i - k * OSZ) i Hk ltac:(lia) ltac:(lia)); right; unfold ownw, ownb; lia ].
+      change HITBOX_DOWN_OFF with 520 in Hi; cbn [size_chunk] in Hi; apply (wb_slot lp pool la bco gmo bm bmp Hp Hms m k0 v b0 rs E k (i - k * OSZ)); [ exact Hk | change OW.OSZ with OSZ in Hi; lia | change OW.OSZ with OSZ in Hi; lia | right; unfold ownw, ownb; change OW.OSZ with OSZ in Hi; lia ] ].
     destruct (Z.eq_dec k k0) as [-> | N].
     + destruct Ty as [K | (K3 & K4)].
       * exists t. split; [ rewrite <- Lt; apply (K Mint32); left; change O_INTERACT_TYPE with 304; cbn [size_chunk]; lia | ].
@@ -449,12 +449,30 @@ Proof.
   pose proof (e_view _ _ _ _ _ _ _ _ _ _ _ _ E') as Rw. pose proof (e_run _ _ _ _ _ _ _ _ _ _ _ _ E') as Rn'. pose proof (e_view _ _ _ _ _ _ _ _ _ _ _ _ E) as Rv.
   assert (S1' : HF.S1 lp pool la m -> HF.S1 lp pool la m') by exact (t_S1 m k0 v b0 rs bco bcc gmo bmp bob brc bsv A P m' Fr _ Rw eq_refl).
   assert (PS : SavePin.pins G m').
-  { destruct St0 as (_ & _ & (fl & Lf & Df) & N1 & N2). rewrite (SavePin.view_cut _ _ _ Rv) in Df, N1. rewrite (SavePin.view_obj _ _ _ Rv) in N2.
-    split; [ exact (proj1 (e_sav _ _ _ _ _ _ _ _ _ _ _ _ E')) | split; [ | unfold SavePin.cut_no; rewrite (SavePin.view_cut _ _ _ Rw), (SavePin.view_obj _ _ _ Rw); cbn [vw v_cut v_obj] ] ].
+  { destruct St0 as (_ & _ & ((fl & Lf & Df) & N1 & N2 & N3) & Lw & Sm). rewrite (SavePin.view_cut _ _ _ Rv) in Df, N1, N3. rewrite (SavePin.view_obj _ _ _ Rv) in N2.
+    split; [ exact (proj1 (e_sav _ _ _ _ _ _ _ _ _ _ _ _ E')) | split; [ split; [ | unfold SavePin.cut_no; rewrite (SavePin.view_cut _ _ _ Rw), (SavePin.view_obj _ _ _ Rw); cbn [vw v_cut v_obj] ] | ] ].
     - exists fl. rewrite (SavePin.view_cut _ _ _ Rw). cbn [vw v_cut]. split; [ | exact Df ].
       unfold gl in Lf |- *. destruct (Genv.find_symbol G camera._gCameraMovementFlags) as [bfl|] eqn:Sfl; [ | discriminate Lf ]. rewrite CM.load_eq in Lf |- *.
       rewrite (t_gl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint16signed _ bfl 0 Sfl) by (vm_compute; reflexivity). exact Lf.
-    - split; [ exact N1 | ]. destruct (proj1 (proj2 (proj2 (proj2 F)))) as [-> | Ob]; [ exact N2 | ]. intros Eo. injection Eo as ->. discriminate Ob. }
+    - split; [ exact N1 | split; [ | exact N3 ] ]. destruct (proj1 (proj2 (proj2 (proj2 F)))) as [-> | Ob]; [ exact N2 | ]. intros Eo. injection Eo as ->. discriminate Ob.
+    - assert (Hg : forall x, SavePin.hgt G m = Some x -> SavePin.hgt G m' = Some x).
+      { intros x L. unfold SavePin.hgt. rewrite (k_ms lp pool la bco gmo bm bmp Hp Hms m k0 v b0 rs E m' Fr Mfloat32 SavePin.M_PY ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate)). exact L. }
+      split.
+      + apply (SavePin.low_gl G m m' Hg); [ | exact Lw ]. intros w W Lo. rewrite Rw in W. injection W as <-. exists v. split; [ exact Rv | ].
+        unfold SavePin.low_at in Lo |- *. apply andb_prop in Lo as (Lo & NE). apply andb_prop in Lo as (En & U). cbn [vw v_unl v_lids] in U, NE.
+        destruct (v_lids v) as [| l r] eqn:El; [ discriminate NE | ].
+        destruct (unl_w v u act st ob rc b F En l ltac:(rewrite El; left; reflexivity) U) as (U0 & _).
+        rewrite U0, (proj1 (proj2 (proj2 (ent_w v u act st ob rc b F En)))). reflexivity.
+      + apply (SavePin.same_y_gl G m m' Hg); [ | | exact Sm ].
+        * intros x. apply (SavePin.hob_mk G m m' x).
+          { intros y L. unfold gl in L |- *. rewrite Smo, CM.load_eq in L |- *. rewrite (t_gl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint32 _ gmo 0 Smo) by (vm_compute; reflexivity). exact L. }
+          intros p1 k1 Sp1 Hk1 L1 Y1. rewrite Hp in Sp1. injection Sp1 as <-.
+          destruct (e_mar _ _ _ _ _ _ _ _ _ _ _ _ E) as (km & Ik & Lk). unfold gl in L1. rewrite Smo, CM.load_eq in L1. rewrite Lk in L1.
+          pose proof (ring_rng pool la m rs 0 km (e_rings _ _ _ _ _ _ _ _ _ _ _ _ E) ltac:(unfold NLIST; lia) Ik) as Hkm.
+          assert (km = k1) as -> by (apply (OW.slot_v_inj pool km k1 Hkm Hk1); congruence).
+          rewrite <- Y1. apply (t_sl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mfloat32 k1 164 Hk1); [ lia | cbn [size_chunk]; lia | ].
+          intros ->. exact (nodup_concat_disj rs 0 4 k0 (e_nd _ _ _ _ _ _ _ _ _ _ _ _ E) ltac:(lia) Ik (e_in _ _ _ _ _ _ _ _ _ _ _ _ E)).
+        * intros w W Nr. rewrite Rw in W. injection W as <-. exists v. exact (conj Rv Nr). }
   split; [ | split; [ | split; [ | split; [ exact Bp' | split; [ | split ] ] ] ] ].
   - split; [ split; [ exact Hh' | split; [ exact (HoldSame.sf_stat lp m m' (t_sf m k0 v b0 rs bco bcc gmo bmp bob brc bsv A P m' Fr) (proj1 St0)) | exact PS ] ] | ].
     destruct Hi as [-> | ->]; destruct Hs as ((v1 & Rv1 & Q) & S0); rewrite Rv in Rv1; injection Rv1 as <-; (split; [ | exact (S1' S0) ]); exists (vw v u act st ob rc b); (split; [ exact Rw | ]).

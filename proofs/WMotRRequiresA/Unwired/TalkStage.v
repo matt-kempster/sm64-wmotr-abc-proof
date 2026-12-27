@@ -21,12 +21,12 @@ Definition at_yr (ge : genv) (m : mem) : Prop := forall pool la bk, Genv.find_sy
   Genv.find_symbol ge object_list_processor._gObjectListArray = Some la -> ring_runs ge m pool la 4 BUDS = Some bk -> forall k, In k bk ->
   exists y r, ldfl m pool (k * OW.OSZ + 164) y /\ ldfl m pool (k * OW.OSZ + 504) r /\ (y = f_hi /\ r = f50 \/ y = f_flr /\ r = fi 100).
 
-Lemma at_yr_ok : forall ge m, bplace ge m -> at_yr ge m.
+Lemma at_yr_ok : forall (ge : genv) m, bplace ge m -> at_yr ge m.
 Proof.
   intros ge m B pool la bk S1 S2 S3 k I. destruct (buddy_yr ge m B pool la bk S1 S2 S3 k I) as (y & r & Y & Q & D). exists y, r.
   split; [ exact Y | split; [ exact Q | ] ]. destruct D as [(-> & ->) | (-> & ->)]; [ left | right ]; split; vm_compute; reflexivity.
 Qed.
-Theorem rad_place : forall ge m v, at_yr ge m -> rd_view ge m = Some v -> bud_rad v.
+Theorem rad_place : forall (ge : genv) m v, at_yr ge m -> rd_view ge m = Some v -> bud_rad v.
 Proof.
   intros ge m v B R b I. destruct (view_buds ge m v R) as (pool & la & bk & S1 & S2 & S3 & S4 & _).
   assert (X : exists k, In k bk /\ rd_bud m pool k = Some b).
@@ -41,7 +41,7 @@ Proof.
   destruct D as [(_ & ->) | (_ & ->)]; vm_compute; reflexivity.
 Qed.
 
-Theorem y_place : forall ge m, at_yr ge m -> forall pool k, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
+Theorem y_place : forall (ge : genv) m, at_yr ge m -> forall pool k, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
   in_ring ge m pool k -> ~ cannon_obj_ok m pool (k * 608).
 Proof.
   intros ge m B pool k Sp (la & bk & Sl & R & I) (y & Iy & Ly). destruct (B pool la bk Sp Sl R k I) as (y' & r & Ly' & _ & D).
@@ -51,5 +51,5 @@ Proof.
   rewrite forallb_forall in T. specialize (T y Iy). cbv beta zeta in T. rewrite <- E in T. apply andb_prop in T as (T1 & T2).
   destruct D as [(-> & _) | (-> & _)]; rewrite Int.eq_true in *; discriminate.
 Qed.
-Corollary bud_y_ok : forall ge m, at_yr ge m -> bud_y ge m.
+Corollary bud_y_ok : forall (ge : genv) m, at_yr ge m -> bud_y ge m.
 Proof. intros ge m B pool mo k ((Sp & _) & _) I. exact (y_place ge m B pool k Sp I). Qed.
