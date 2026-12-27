@@ -84,41 +84,41 @@ Definition real_frame (m m' : mem) : Prop := exists i0 i m0, Forall Fw [m; i0; i
 Theorem frame_real : forall m m', real_frame m m' -> HBX m -> HBX m'.
 Proof.
   intros m m' (i0 & i & m0 & F & S & M & Na & R & T) H.
-  inversion F as [ | ? ? Fm F1 ]; subst. inversion F1 as [ | ? ? Fi0 F2 ]; subst. inversion F2 as [ | ? ? Fi F3 ]; subst. inversion F3 as [ | ? ? F0 _ ]; subst. clear F F1 F2 F3.
+  pose proof (proj1 (Forall_forall _ _) F) as Q. assert (Fm : Fw m) by (apply Q; cbn; tauto). assert (Fi0 : Fw i0) by (apply Q; cbn; tauto). assert (Fi : Fw i) by (apply Q; cbn; tauto). assert (F0 : Fw m0) by (apply Q; cbn; tauto). clear Q F.
   (* the poll *)
   assert (H1 : HBX i0).
   { destruct S as [-> | S]; [ exact H | ]. destruct H as [H | H]; [ | right; exact (HoldExF.end_srd lp H12 bm Hbm_sym pool Hp Hfloor m i0 H S) ].
     pose proof (HoldExF.ex_srd lp H12 bm Hbm_sym bc oc0 SafeB pool la Hp Hl Hfloor m i0 Fm (proj2 H) S) as E.
     destruct (HoldSteps.h_srd lp H12 bm Hbm_sym bc oc0 SafeB pool la Hp Hl Hfloor m i0 Fm (or_introl (proj1 H)) S) as [B | B]; [ left; exact (conj B E) | right; exact B ]. }
   assert (H2 : HBX i).
-  { destruct H1 as [H1 | H1]; [ | right; eapply HoldExF.end_mid; eassumption ]. pose proof (proj2 H1) as E0.
-    assert (E : EX i) by (eapply HoldExF.ex_mid; eassumption). pose proof (or_introl (proj1 H1) : HF.HB lp bm bc oc0 SafeB pool la i0) as B0.
-    assert (B : HF.HB lp bm bc oc0 SafeB pool la i) by (eapply HoldSteps.h_mid; eassumption). destruct B as [B | B]; [ left; exact (conj B E) | right; exact B ]. }
+  { destruct H1 as [H1 | H1]; [ | right; eapply HoldExF.end_mid with (m := i0); eassumption ]. pose proof (proj2 H1) as E0.
+    assert (E : EX i) by (eapply HoldExF.ex_mid with (m := i0); eassumption). pose proof (or_introl (proj1 H1) : HF.HB lp bm bc oc0 SafeB pool la i0) as B0.
+    assert (B : HF.HB lp bm bc oc0 SafeB pool la i) by (eapply HoldSteps.h_mid with (m := i0); eassumption). destruct B as [B | B]; [ left; exact (conj B E) | right; exact B ]. }
   assert (H3 : HBX m0).
-  { destruct H2 as [H2 | H2]; [ | right; eapply HoldExF.end_rci; eassumption ]. pose proof (proj2 H2) as E0.
-    assert (E : EX m0) by (eapply HoldExF.ex_rci; eassumption). pose proof (or_introl (proj1 H2) : HF.HB lp bm bc oc0 SafeB pool la i) as B0.
-    assert (B : HF.HB lp bm bc oc0 SafeB pool la m0) by (eapply HoldSteps.h_rci; eassumption). destruct B as [B | B]; [ left; exact (conj B E) | right; exact B ]. }
+  { destruct H2 as [H2 | H2]; [ | right; eapply HoldExF.end_rci with (m := i); eassumption ]. pose proof (proj2 H2) as E0.
+    assert (E : EX m0) by (eapply HoldExF.ex_rci with (m := i); eassumption). pose proof (or_introl (proj1 H2) : HF.HB lp bm bc oc0 SafeB pool la i) as B0.
+    assert (B : HF.HB lp bm bc oc0 SafeB pool la m0) by (eapply HoldSteps.h_rci with (m := i); eassumption). destruct B as [B | B]; [ left; exact (conj B E) | right; exact B ]. }
   destruct T as [-> | (ma & m3 & m4 & m5 & m6 & F & HA & Pr & O & Po & R1 & Rn & R2)]; [ exact H3 | ].
-  inversion F as [ | ? ? Fm3 F1 ]; subst. inversion F1 as [ | ? ? Fm4 F2 ]; subst. inversion F2 as [ | ? ? Fm5 F3 ]; subst. inversion F3 as [ | ? ? Fm6 _ ]; subst. clear F F1 F2 F3.
+  pose proof (proj1 (Forall_forall _ _) F) as Q. assert (Fm3 : Fw m3) by (apply Q; cbn; tauto). assert (Fm4 : Fw m4) by (apply Q; cbn; tauto). assert (Fm5 : Fw m5) by (apply Q; cbn; tauto). assert (Fm6 : Fw m6) by (apply Q; cbn; tauto). clear Q F.
   (* a level that plays is not ending *)
   assert (B0 : HF.HB lp bm bc oc0 SafeB pool la m0) by (destruct H3 as [H3 | H3]; [ left; exact (proj1 H3) | right; exact H3 ]).
   pose proof (HF.pre_live lp bm bc oc0 SafeB pool la m0 ma B0 Pr) as Hb0.
   assert (E0 : EX m0).
   { destruct H3 as [H3 | (b & Sy & L)]; [ exact (proj2 H3) | exfalso ]. destruct Pr as (N & _). pose proof (N b Sy) as L0. cbn [Mem.loadv] in L0.
     change (Ptrofs.unsigned Ptrofs.zero) with 0 in L0. rewrite L in L0. vm_compute in L0. discriminate L0. }
-  assert (Ha : X5 Sb ma) by (split; [ eapply HoldSteps.h_pre; eassumption | eapply HoldExF.ex_pre; eassumption ]).
+  assert (Ha : X5 Sb ma) by (split; [ eapply HoldSteps.h_pre with (m := m0); eassumption | eapply HoldExF.ex_pre with (m := m0); eassumption ]).
   (* the objects *)
-  assert (H4 : X5 Se m3) by (eapply HoldAll.objects_all; eassumption).
+  assert (H4 : X5 Se m3) by (eapply HoldAll.objects_all with (m := ma); eassumption).
   (* the camera's slice *)
   destruct H4 as (Hh3 & E3).
   assert (H5 : HBX m4).
-  { assert (E : EX m4 \/ HF.endg lp m4) by (eapply HoldExF.ex_post; eassumption). destruct E as [E | E]; [ | right; exact E ].
-    assert (B : HF.HB lp bm bc oc0 SafeB pool la m4) by (eapply CamEnd.post_HB; eassumption). destruct B as [B | B]; [ left; exact (conj B E) | right; exact B ]. }
+  { assert (E : EX m4 \/ HF.endg lp m4) by (eapply HoldExF.ex_post with (m := m3); eassumption). destruct E as [E | E]; [ | right; exact E ].
+    assert (B : HF.HB lp bm bc oc0 SafeB pool la m4) by (eapply CamEnd.post_HB with (m := m3); eassumption). destruct B as [B | B]; [ left; exact (conj B E) | right; exact B ]. }
   pose proof (Hrest m4 m5 Fm4 H5 R1) as H6.
   assert (H7 : HBX m6).
-  { destruct Rn as [-> | Rn]; [ exact H6 | ]. destruct H6 as [H6 | H6]; [ | right; eapply HoldExF.end_rnd; eassumption ]. pose proof (proj2 H6) as E5.
-    assert (E : EX m6) by (eapply HoldExF.ex_rnd; eassumption). pose proof (or_introl (proj1 H6) : HF.HB lp bm bc oc0 SafeB pool la m5) as B5.
-    assert (B : HF.HB lp bm bc oc0 SafeB pool la m6) by (eapply HoldRend.h_render; eassumption). destruct B as [B | B]; [ left; exact (conj B E) | right; exact B ]. }
+  { destruct Rn as [-> | Rn]; [ exact H6 | ]. destruct H6 as [H6 | H6]; [ | right; eapply HoldExF.end_rnd with (m := m5); eassumption ]. pose proof (proj2 H6) as E5.
+    assert (E : EX m6) by (eapply HoldExF.ex_rnd with (m := m5); eassumption). pose proof (or_introl (proj1 H6) : HF.HB lp bm bc oc0 SafeB pool la m5) as B5.
+    assert (B : HF.HB lp bm bc oc0 SafeB pool la m6) by (eapply HoldRend.h_render with (m := m5); eassumption). destruct B as [B | B]; [ left; exact (conj B E) | right; exact B ]. }
   exact (Hrest m6 m' Fm6 H7 R2).
 Qed.
 End REAL.
