@@ -413,7 +413,7 @@ Proof.
     assert (Vv : forall w0, rd_view G m = Some w0 -> w0 = v) by (intros w0 W0; rewrite W in W0; injection W0 as <-; reflexivity).
     split; [ apply (SavePin.low_gl G m0 m); [ | intros w0 W0 A0; rewrite (Vv w0 W0) in A0; exists v; auto | exact P3 ]
       | apply (SavePin.same_y_gl G m0 m); [ | exact (sv_hob lp pool Hp m0 m S) | intros w0 W0 A0; rewrite (Vv w0 W0) in A0; exists v; auto | exact P4 ] ].
-    all: intros x0 L0. unfold SavePin.hgt in *. change level_update._gMarioStates with MS in *. rewrite Kb by (vm_compute; discriminate). exact L0.
+    all: intros x0 L0; unfold SavePin.hgt in *; change level_update._gMarioStates with MS in *; rewrite Kb by (vm_compute; discriminate); exact L0.
   - exists v. split; [ exact W | ]. unfold platv in *. rewrite Gp. exact B.
   - exact (hs_PL lp pool la Hl m0 m S Gp P).
   - destruct Ts as (v1 & V1 & T1). rewrite V in V1. injection V1 as <-. exists v. exact (conj W T1).

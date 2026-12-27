@@ -236,7 +236,9 @@ Proof.
 Qed.
 Lemma k_cbs : forall i, cbs i m -> cbs i m'.
 Proof.
-  intros i. destruct i; cbn [cbs]; try (intros H; exact H). exact (CollBud.bud_same G bm m m' pool la Hp Hl O k_rg (Km bm Mint32 _ Hbm_sym) K2).
+  intros i Cb. assert (X : CollBud.coll_bud G bm m -> CollBud.coll_bud G bm m').
+  { apply (CollBud.bud_same G bm m m' pool la Hp Hl O k_rg); [ exact (Km bm Mint32 MARIOOBJ_OFF Hbm_sym) | ]. intros ch k d D1 D2. exact (K2 ch k d D1 D2). }
+  destruct i; first [ exact (X Cb) | exact I ].
 Qed.
 Theorem k_h5a : forall i, i = HF.Sn0 \/ i = HF.Sn1 -> H5 i m -> H5 i m'.
 Proof.
@@ -511,7 +513,7 @@ Proof.
   destruct (Nat.eq_dec L 0) as [-> | N].
   - (* Mario's ring has one slot: the next node is the head *)
     exfalso. destruct (ring_at 0 m' v HL Hr') as (rs2 & k2 & R2 & Hk2 & Ev2). rewrite R' in R2. injection R2 as <-.
-    destruct H' as (_ & _ & _ & _ & (p1 & l1 & gmo & rs1 & E1 & E2 & _ & R1 & (km & Ek & _) & _)). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
+    destruct H' as (_ & _ & _ & _ & (p1 & l1 & gmo & rs1 & E1 & E2 & _ & R1 & (km & Ek & _) & _) & _). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
     rewrite R' in R1. injection R1 as <-. rewrite Ek in Hk2. destruct Hk2 as [<- | []].
     destruct (ObjLoop.ring_i_order _ _ _ _ _ (ObjLoop.rings_nth _ _ _ _ R' 0 ltac:(unfold OW.NLIST; lia))) as (_ & Sc). pose proof (Sc [] km [] Ek) as Lk. cbn [ObjLoop.first_v] in Lk.
     pose proof (ObjLoop.ring_k _ _ _ _ 0%nat km R' ltac:(unfold OW.NLIST; lia) ltac:(rewrite Ek; left; reflexivity)) as Hkm.

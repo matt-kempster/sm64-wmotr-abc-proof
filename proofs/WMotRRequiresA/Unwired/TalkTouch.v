@@ -212,7 +212,7 @@ Proof using All.
     change (k * OW.OSZ + O_INTERACT_TYPE) with (k * 608 + 304). rewrite <- (cell_k m1 k 304 Mint32 W1 Rk Nk) by (unfold MF.mf_cells; cbn [In]; auto 20). exact Lt. }
   assert (k = k0) as ->.
   { exact (one_bud G ms v R (hold_v G ms v H R) pool k0 k Hpb (proj1 (CN pool mo k0 B C)) (proj1 (CN pool mo k Bk Ck))). }
-  destruct (bud_ty k0 B C) as (t0 & Lt0 & T). change (k0 * OW.OSZ + O_INTERACT_TYPE) with (k0 * 608 + 304) in Lt0.
+  destruct (bud_ty k0 B C) as ((t0 & Lt0 & T) & _). change (k0 * OW.OSZ + O_INTERACT_TYPE) with (k0 * 608 + 304) in Lt0.
   pose proof Lt as Lt1. rewrite (cell_k m1 k0 304 Mint32 W1 Rk Nk) in Lt1 by (unfold MF.mf_cells; cbn [In]; auto 20). rewrite Lt0 in Lt1. injection Lt1 as ->.
   destruct T as [E | (_ & s0 & Ls & N1 & N2)]; [ vm_compute in E; discriminate E | ]. change (k0 * OW.OSZ + O_SUBT) with (k0 * 608 + 400) in Ls.
   rewrite <- (cell_k m1 k0 400 Mint32 W1 Rk Nk) in Ls by (unfold MF.mf_cells; cbn [In]; auto 20).
