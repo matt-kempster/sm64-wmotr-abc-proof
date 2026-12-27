@@ -381,13 +381,13 @@ Definition bm_ok (lo len : Z) : bool :=
   && ((lo + len <=? 12) || (16 <=? lo)) && ((lo + len <=? 124) || (128 <=? lo))
   && ((lo + len <=? 132) || (140 <=? lo)) && ((lo + len <=? 164) || (168 <=? lo))
   && (4 <=? lo) && ((lo + len <=? 96) || (120 <=? lo)) && ((lo + len <=? 140) || (164 <=? lo))
-  && ((lo + len <=? 192) || (200 <=? lo)).
+  && ((lo + len <=? 192) || (200 <=? lo)) && ((lo + len <=? 60) || (64 <=? lo)) && ((lo + len <=? 68) || (72 <=? lo)).
 
 Lemma bm_ok_e : forall lo len, bm_ok lo len = true ->
   0 <= lo /\ lo + len <= 1024 /\ (lo + len <= 12 \/ 16 <= lo)
   /\ (lo + len <= 124 \/ 128 <= lo) /\ (lo + len <= 132 \/ 140 <= lo) /\ (lo + len <= 164 \/ 168 <= lo)
   /\ 4 <= lo /\ (lo + len <= 96 \/ 120 <= lo) /\ (lo + len <= 140 \/ 164 <= lo)
-  /\ (lo + len <= 192 \/ 200 <= lo).
+  /\ (lo + len <= 192 \/ 200 <= lo) /\ (lo + len <= 60 \/ 64 <= lo) /\ (lo + len <= 68 \/ 72 <= lo).
 Proof.
   intros lo len H. unfold bm_ok in H.
   repeat rewrite andb_true_iff in H. repeat rewrite orb_true_iff in H.
@@ -562,7 +562,7 @@ Definition raw_mo_ok (idx : Z) : bool :=
   let lo := 136 + 4 * idx in
   ((lo + 4 <=? 304) || (308 <=? lo)) && ((lo + 4 <=? 460) || (464 <=? lo)) && ((lo + 4 <=? 524) || (528 <=? lo))
   (* C15: oPosY [164,168) is kept too (a collided pole's base) *)
-  && ((lo + 4 <=? 164) || (168 <=? lo))
+  && ((lo + 4 <=? 160) || (172 <=? lo))
   && ((lo + 4 <=? 308) || (312 <=? lo)).
 Definition s_raw (c : HC) (lv : expr) : bool :=
   match raw_shape lv with
@@ -774,7 +774,8 @@ Section IF.
   Variable KX : list ident.   (* the audio globals FP keeps *)
   (* BX = 1: FP also keeps the value cells Phi and used_ok read (action ..
      input words, pos / vel, usedObj) and Mario's whole object; true of
-     interact_coin and of the call's own straight-line stores.  BX = 0
+     interact_coin and of the call's own straight-line stores.  BX = -1 - k:
+     own_at below.  BX <= 0
      (HBX0) is what the other handlers' walks prove. *)
   Variable BX : Z.
 
@@ -808,7 +809,9 @@ Section IF.
      their heights; heldObj; riddenObj .. animList; quicksandDepth) *)
   Definition bm_prot (ofs : Z) : Prop := (124 <= ofs < 128) \/ (132 <= ofs < 140)
     \/ (0 <= ofs < 4) \/ (96 <= ofs < 120) \/ (140 <= ofs < 164) \/ (192 <= ofs < 200)
-    \/ (1 <= BX /\ (8 <= ofs < 38 \/ 40 <= ofs < 96 \/ 128 <= ofs < 132)).
+    \/ (1 <= BX /\ (8 <= ofs < 38 \/ 40 <= ofs < 96 \/ 128 <= ofs < 132))
+    (* one handler's call: his x and z *)
+    \/ (BX < 0 /\ (60 <= ofs < 64 \/ 68 <= ofs < 72)).
   Definition slot_prot (k d : Z) : Prop :=
     (k = km /\ 112 <= d < 136)
     \/ (coll_at k /\ 304 <= d < 308)
@@ -819,7 +822,9 @@ Section IF.
     (* 2026-12-24: every slot's header (gfx), and Mario's own oInteractStatus *)
     \/ (0 <= d < 136) \/ (k = km /\ 308 <= d < 312)
     (* 2026-12-26: a collided object keeps all but its oInteractStatus *)
-    \/ (k <> km /\ (d < 308 \/ 312 <= d)) \/ (1 <= BX /\ k = km).
+    \/ (k <> km /\ (d < 308 \/ 312 <= d))
+    (* one handler's call: his object's oPosX .. oPosZ *)
+    \/ (BX < 0 /\ k = km /\ 160 <= d < 172) \/ (1 <= BX /\ k = km).
   (* BX = -1 - k: of the collided slots only slot k may change (one handler's call, on its own object) *)
   Definition own_at (k : Z) : Prop := coll_at k /\ (BX < 0 -> k = - BX - 1).
   Lemma own0 : forall k, (BX <? 0) = false -> coll_at k -> own_at k.
@@ -3249,6 +3254,18 @@ Section IF.
     coll_pole_ok m0 pb (k * SLOT) -> coll_pole_ok m' pb (k * SLOT).
   Proof. intros t m' vr k H. exact (inv_coll_pole m' k (mpi_foot _ _ _ H)). Qed.
 End IF.
+
+(* one handler's footprint (BX = -1 - k) is inside the handlers' (BX = 0) *)
+Lemma inv_wide : forall lp bm pb km m0 KX BX m, BX <= 0 -> Inv lp bm pb km m0 KX BX m -> Inv lp bm pb km m0 KX 0 m.
+Proof.
+  intros lp bm pb km m0 KX BX m B (U & A & P). split; [ | exact (conj A P) ].
+  apply (Mem.unchanged_on_implies _ _ _ _ U). intros b z N _ F. apply N.
+  destruct F as [(E & F) | [(E & k & S & R & F) | F]]; [ left | right; left | right; right; exact F ].
+  - split; [ exact E | ]. intros X. apply F. unfold bm_prot in *. lia.
+  - split; [ exact E | ]. exists k. split; [ | split; [ exact R | ] ].
+    + destruct S as [S | (S & _)]; [ left; exact S | right; split; [ exact S | intros X; lia ] ].
+    + intros X. apply F. unfold slot_prot in *. destruct X as [X | [X | [X | [X | [X | [X | [X | [X | [X | [X | [X | X]]]]]]]]]]]; try tauto; lia.
+Qed.
 
 (* ====================================================================== *)
 (* 4. THE WORLD AT THE CALL, FROM THE INVARIANTS (2026-11-29).             *)

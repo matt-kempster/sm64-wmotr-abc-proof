@@ -276,14 +276,14 @@ Section VK.
   Lemma used_act_dec : forall a, In a AnimWorld.anim_acts -> In a used_acts.
   Proof. clear PX. intros a H. unfold AnimWorld.anim_acts, used_acts, pole_acts in *. cbn [In] in *. tauto. Qed.
 
-  Lemma fin_other : forall km m m' c a' s' t' v', AT bm pb km m -> fworld lp bm m -> mpi_in bm m -> FR bm m ->
+  Lemma fin_other {tk : Prop} : forall km m m' c a' s' t' v', AT bm pb km m -> fworld lp bm m -> mpi_in bm m -> FR bm m ->
     read_cells bm m c -> IF.Inv lp bm pb km m AUD 0 m' -> CLK lp bm m m' ->
     Mem.load Mint32 m' bm 12 = Some (Vint a') -> Mem.load Mint16unsigned m' bm 24 = Some (Vint s') ->
     Mem.load Mint16unsigned m' bm 26 = Some (Vint t') ->
     Mem.load Mfloat32 m' bm 64 = Some (Vsingle (c_posy c)) -> Mem.load Mfloat32 m' bm 76 = Some (Vsingle v') ->
     ~ In (Int.unsigned a') used_acts ->
     MCh c (mkCells a' s' t' (c_posy c) v' (c_floorh c) (c_gfxy c)) ->
-    (In (Int.unsigned a') FfKeepCheck.dlg_acts -> a' = c_action c \/ MarioFoot.talked bm m) -> OUT lp bm m m' c.
+    (In (Int.unsigned a') FfKeepCheck.dlg_acts -> a' = c_action c \/ (tk /\ MarioFoot.talked bm m)) -> OUT lp bm tk m m' c.
   Proof.
     clear PX. intros km m m' c a' s' t' v' (Hkm & Hmo & Hcl) FW HIn HF Hc HI HK La Ls Lt Ly Lv Nu HM HD.
     pose proof HIn as (CS & SK).
@@ -294,7 +294,7 @@ Section VK.
     split.
     { apply (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI).
       { intros a L Ia. rewrite La in L. injection L as <-. exfalso. exact (Nu Ia). }
-      apply (MarioFoot.dlg_act bm m m' a' La). intros I. destruct (HD I) as [-> | T]; [left; exact C1 | right; exact (conj Logic.I T)]. }
+      apply (MarioFoot.dlg_act bm m m' a' La). intros I. destruct (HD I) as [-> | T]; [left; exact C1 | right; exact T]. }
     split.
     { apply (MK.mk_fworld lp bm pb Hbm Hpb km 0 m m' Hkm Hmo CS FW HI HK).
       - exact (used_ok_other bm m' a' La Nu).
@@ -314,9 +314,9 @@ Section VK.
   Qed.
 
   (* the finish when every value cell and Mario's object are kept, any action *)
-  Lemma fin_kv : forall km m m' c, AT bm pb km m -> fworld lp bm m -> mpi_in bm m -> FR bm m ->
+  Lemma fin_kv {tk : Prop} : forall km m m' c, AT bm pb km m -> fworld lp bm m -> mpi_in bm m -> FR bm m ->
     read_cells bm m c -> IF.Inv lp bm pb km m AUD 0 m' -> CLK lp bm m m' ->
-    (forall o, km * 608 <= o < km * 608 + 608 -> PX o) -> KV m m' -> OUT lp bm m m' c.
+    (forall o, km * 608 <= o < km * 608 + 608 -> PX o) -> KV m m' -> OUT lp bm tk m m' c.
   Proof.
     intros km m m' c (Hkm & Hmo & _) FW (CS & SK) HF Hc HI HK HP K.
     pose proof (w_gn lp bm m FW) as G.
@@ -341,7 +341,7 @@ Section VK.
     { apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ K (Vb _ _ Hpb)). intros i Hi. right. split; [reflexivity |].
       apply HP. rewrite (us km Hkm) in Hi. unfold POLEPOS_OFF, RAW_OFF in Hi. cbn in Hi. lia. }
     destruct (MK.ms_all lp bm pb Hbm Hpb km 0 m m' Hkm Hmo CS FW HI HK S1 S2) as (A & B & C & D & E).
-    split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI (proj2 B) (dlg_c bm m m' c Hc (C c Hc))) |].
+    split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 0 m m' Hkm Hmo FW HI (proj2 B) _ (dlg_c bm m m' c Hc (C c Hc))) |].
     split; [exact A |]. split; [exact (conj B (D SK)) |]. split; [exact (E SK HF) |].
     exists c. split; [exact (C c Hc) | apply rt_refl].
   Qed.

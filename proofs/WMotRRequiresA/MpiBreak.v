@@ -661,7 +661,7 @@ Section MB.
     - destruct (SW _ _ _ _ Hs) as (v' & HA1 & A2). exists a', v'. auto.
   Qed.
 
-  Theorem breakable_row : hrow lp bm pb MWF INT._interact_breakable INT.f_interact_breakable.
+  Theorem breakable_row : hrow lp bm pb MWF False INT._interact_breakable INT.f_interact_breakable.
   Proof.
     intros km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hh _ Hc Hb Hev.
     pose proof HA as (Hkm & Hmo & Hcl).

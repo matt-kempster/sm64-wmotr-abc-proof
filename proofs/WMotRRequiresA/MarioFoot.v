@@ -18,7 +18,7 @@
 (*   ACT_READING_NPC_DIALOG after is his action before, or he has touched   *)
 (*   an INTERACT_TEXT object (`talked`: a buddy or a sign, interact_text).  *)
 (* The interaction call alone does that, and alone marks a collided slot:   *)
-(*   MFw allows both, MF (every other call) neither.  tk is the switch.     *)
+(*   MFw allows both, MF (every other call) neither.  tk, mk: the switches.  *)
 (* A stop request set after has an owner (mf_time, time_ok): his action     *)
 (*   after is one of stop_acts, or the time-stop word is kept and his       *)
 (*   action before was none of them.  Inside a handler this is FALSE:       *)
@@ -87,8 +87,9 @@ Inductive node (m : mem) : val -> block -> ptrofs -> Prop :=
       node m nx b' o' -> node m (Vptr b o) b' o'.
 
 Section MF.
-(* is this mario_process_interactions, or a stretch with it?  Only that call may do what tk guards *)
-Context {tk : Prop}.
+(* is this mario_process_interactions, or a stretch with it?  Only that call may start a dialog (tk) or
+   mark a collided slot (mk) *)
+Context {tk mk : Prop}.
 Variable ge : genv.
 Variable bm : block.
 
@@ -111,9 +112,9 @@ Definition talked (m : mem) : Prop :=
 Definition dlg_ok (m m' : mem) : Prop :=
   forall a, Mem.load Mint32 m' bm 12 = Some (Vint a) -> In (Int.unsigned a) dlg_acts ->
     Mem.load Mint32 m bm 12 = Some (Vint a) \/ (tk /\ talked m).
-(* a slot whose oInteractStatus the call may write: a cannon; a collided one only for tk *)
+(* a slot whose oInteractStatus the call may write: a cannon; a collided one only for mk *)
 Definition marked (m : mem) (pool : block) (mo : ptrofs) (k : Z) : Prop :=
-  touched m pool mo k /\ (tk \/ cannon_obj_ok m pool (k * 608)).
+  touched m pool mo k /\ (mk \/ cannon_obj_ok m pool (k * 608)).
 (* what a call does to the action and usedObj *)
 Definition act_ok (m m' : mem) : Prop := (used_slot bm m -> used_slot bm m') /\ (used_slot bm m -> dlg_ok m m').
 
@@ -642,22 +643,23 @@ End MF.
 
 (* The two kinds.  MF: any call but mario_process_interactions; it starts no dialog at all, and marks no slot but a
    cannon.  MFw: a stretch that may hold the interaction call. *)
-Notation MFz := (@MFzg False).
-Notation MFt := (@MFtg False).
-Notation MF := (@MFg False).
-Notation MFtw := (@MFtg True).
-Notation MFw := (@MFg True).
-Lemma mfz_mono : forall (a b : Prop) ge bm m m', (a -> b) -> @MFzg a ge bm m m' -> @MFzg b ge bm m m'.
+Notation MFz := (@MFzg False False).
+Notation MFt := (@MFtg False False).
+Notation MF := (@MFg False False).
+Notation MFtw := (@MFtg True True).
+Notation MFw := (@MFg True True).
+Notation MFq P := (@MFg P P).
+Lemma mfz_mono : forall (a b c d : Prop) ge bm m m', (a -> b) -> (c -> d) -> @MFzg a c ge bm m m' -> @MFzg b d ge bm m m'.
 Proof.
-  intros a b ge bm m m' I K. destruct K. split; try assumption.
-  - intros U x L J. destruct (mf_dlg0 U x L J) as [E | (T & E)]; [ left; exact E | right; exact (conj (I T) E) ].
-  - intros U pool mo k M R N. destruct (mf_ist0 U pool mo k M R N) as [E | (T & [C | C])]; [ left; exact E | right; exact (conj T (or_introl (I C))) | right; exact (conj T (or_intror C)) ].
+  intros a b c d ge bm m m' I J K. destruct K. split; try assumption.
+  - intros U x L Ix. destruct (mf_dlg0 U x L Ix) as [E | (T & E)]; [ left; exact E | right; exact (conj (I T) E) ].
+  - intros U pool mo k M R N. destruct (mf_ist0 U pool mo k M R N) as [E | (T & [C | C])]; [ left; exact E | right; exact (conj T (or_introl (J C))) | right; exact (conj T (or_intror C)) ].
 Qed.
-Lemma mft_mono : forall (a b : Prop) ge bm m m', (a -> b) -> @MFtg a ge bm m m' -> @MFtg b ge bm m m'.
-Proof. intros a b ge bm m m' I (K & T). exact (conj (mfz_mono a b ge bm m m' I K) T). Qed.
-Lemma mf_mono : forall (a b : Prop) ge bm m m', (a -> b) -> @MFg a ge bm m m' -> @MFg b ge bm m m'.
-Proof. intros a b ge bm m m' I [K T]. split; [ exact (mfz_mono a b ge bm m m' I K) | exact T ]. Qed.
+Lemma mft_mono : forall (a b c d : Prop) ge bm m m', (a -> b) -> (c -> d) -> @MFtg a c ge bm m m' -> @MFtg b d ge bm m m'.
+Proof. intros a b c d ge bm m m' I J (K & T). exact (conj (mfz_mono a b c d ge bm m m' I J K) T). Qed.
+Lemma mf_mono : forall (a b : Prop) ge bm m m', (a -> b) -> MFq a ge bm m m' -> MFq b ge bm m m'.
+Proof. intros a b ge bm m m' I [K T]. split; [ exact (mfz_mono a b a b ge bm m m' I I K) | exact T ]. Qed.
 Lemma mf_w : forall ge bm m m', MF ge bm m m' -> MFw ge bm m m'.
 Proof. intros ge bm m m'. exact (mf_mono False True ge bm m m' (False_ind _)). Qed.
-Lemma mft_w : forall ge bm m m', MFt ge bm m m' -> MFtw ge bm m m'.
-Proof. intros ge bm m m'. exact (mft_mono False True ge bm m m' (False_ind _)). Qed.
+Lemma mft_w : forall (a b : Prop) ge bm m m', @MFtg a b ge bm m m' -> MFtw ge bm m m'.
+Proof. intros a b ge bm m m'. exact (mft_mono a True b True ge bm m m' (fun _ => I) (fun _ => I)). Qed.

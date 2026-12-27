@@ -546,12 +546,32 @@ Section MW.
   (* ==================================================================== *)
   (* THE ROW                                                               *)
   (* ==================================================================== *)
-  Theorem ckpw_ok : ckpw_row lp bm MWF.
+  (* his x and z, and every other slot's oInteractStatus, are kept; no dialog starts; his action and actionState are
+     kept, or his action is ACT_MOVE_PUNCHING *)
+  Definition WAL (m m' : mem) : Prop := (exists km, AT bm pb km m /\ OTH bm pb km m m') /\ @MarioFoot.MFtg False True ge bm m m'
+    /\ (Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12 /\ Mem.load Mint16unsigned m' bm 24 = Mem.load Mint16unsigned m bm 24
+        \/ Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr 8389719))).
+  Theorem ckpw_both : forall m t m' vr c, mem_ok m -> fworld lp bm m -> mpi_in bm m -> FR bm m -> mem_ok m' ->
+      read_cells bm m c -> budget_ok c ->
+      eval_funcall function_entry2 ge m (Internal INT.f_check_kick_or_punch_wall) [Vptr bm Ptrofs.zero] t m' vr ->
+      OUT lp bm False m m' c /\ WAL m m'.
   Proof.
     intros m t m' vr c Hok FW HIn HF _ Hc Hb Hev.
     pose proof HIn as (CS & SK).
     destruct (at_ lp bm pb Hpb m FW CS) as (km & HA). pose proof HA as (Hkm & Hmo & Hcl).
     pose proof (w_gn lp bm m FW) as G.
+    pose proof Hc as (C1 & C2 & C3 & C4 & C5 & _).
+    set (B := - 1 - km). assert (B1 : (B <=? 0) = true) by exact (bx1 km (proj1 Hkm)). assert (B0 : B <= 0) by exact (proj1 (Z.leb_le _ _) B1).
+    assert (Fin : OUT lp bm False m m' c -> IF.Inv lp bm pb km m AUD B m' ->
+              (Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12 /\ Mem.load Mint16unsigned m' bm 24 = Mem.load Mint16unsigned m bm 24
+               \/ Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr 8389719))) -> OUT lp bm False m m' c /\ WAL m m').
+    { intros O I X. split; [exact O |]. split; [exists km; split; [exact HA | exact (oth_inv lp bm pb Hbm Hpb km km m m' (proj1 Hkm) FW HA I)] |].
+      split; [exact (proj1 O) | exact X]. }
+    assert (Kva : forall PX, MpiVal.KV bm pb PX m m' ->
+              Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12 /\ Mem.load Mint16unsigned m' bm 24 = Mem.load Mint16unsigned m bm 24).
+    { intros PX K. change OFS_ACTION with 12 in C1. change OFS_STATE with 24 in C2. rewrite C1, C2.
+      split; [refine (kv_load bm pb PX _ _ _ _ _ K _ C1) | refine (kv_load bm pb PX _ _ _ _ _ K _ C2)]; cbn [size_chunk]; intros i Hi;
+        [exists (12, 16) | exists (24, 28)]; cbn; intuition lia. }
     pose proof (clk_call lp bm pb Hpb _ _ _ _ _ _ Hev
                   ltac:(intros v [<- | []]; left; reflexivity)) as HK.
     assert (Vbm : Mem.valid_block m bm) by exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hbm) G).
@@ -565,32 +585,35 @@ Section MW.
       refine (kv_trans _ _ _ _ _ _ K _). eapply Mem.free_unchanged_on; [exact F1 |].
       intros i _ [(-> & _) | (-> & _)]; [exact (ND Vbm) | exact (ND Vpb)]. }
     destruct R as [-> | (leA & tA & leB & outA & (P1 & P2) & X1)].
-    { exact (fin_kv lp bm pb Hbm Hpb _ km m m' c HA FW HIn HF Hc (free_inv km 0 _ _ _ _ _ _ (stp_inv km 0 _ _ G S1) G ND F1)
-               HK HP (KF K1)). }
-    assert (I2 : IF.Inv lp bm pb km m AUD 0 m').
-    { refine (free_inv km 0 _ mZ _ _ _ _ _ G ND F1).
-      refine (proj1 (proj1 (IF.hw_walk lp H12 bm pb km m AUD 0 Hbm Hpb Hkm G Hmo Hcl (incl_refl _) eq_refl
+    { refine (Fin (fin_kv lp bm pb Hbm Hpb _ km m m' c HA FW HIn HF Hc (free_inv km 0 _ _ _ _ _ _ (stp_inv km 0 _ _ G S1) G ND F1)
+               HK HP (KF K1)) (free_inv km B _ _ _ _ _ _ (stp_inv km B _ _ G S1) G ND F1) (or_introl (Kva _ (KF K1)))). }
+    assert (I3 : IF.Inv lp bm pb km m AUD B m').
+    { refine (free_inv km B _ mZ _ _ _ _ _ G ND F1).
+      refine (proj1 (proj1 (IF.hw_walk lp H12 bm pb km m AUD B Hbm Hpb Hkm G Hmo Hcl (incl_refl _) B1
                 (w_held lp bm m FW) (w_ridden lp bm m FW) (w_act lp bm m FW) c_kp 0 (Mem.load Mint32 m1 bm 164)
-                _ _ _ _ _ _ _ _ _ _ _ _ X1 eq_refl kp_post_chk _ (conj (stp_inv km 0 _ _ G S1) eq_refl)))).
+                _ _ _ _ _ _ _ _ _ _ _ _ X1 eq_refl kp_post_chk _ (conj (stp_inv km B _ _ G S1) eq_refl)))).
       - intros g [].
       - intros g [].
-      - intros g [<- | []]. apply (IF.ka_msfv lp H12); first [exact Hbm | exact Hpb | exact Hkm | exact G | exact Hmo | exact Hcl | exact (incl_refl _) | reflexivity | exact (w_held lp bm m FW) | exact (w_ridden lp bm m FW) | exact (w_act lp bm m FW)].
-      - intros g [<- | []]. apply (IF.kg_ps lp H12); first [exact Hbm | exact Hpb | exact Hkm | exact G | exact Hmo | exact Hcl | exact (incl_refl _) | reflexivity | exact (w_held lp bm m FW) | exact (w_ridden lp bm m FW) | exact (w_act lp bm m FW)].
+      - intros g [<- | []]. apply (IF.ka_msfv lp H12); first [exact Hbm | exact Hpb | exact Hkm | exact G | exact Hmo | exact Hcl | exact (incl_refl _) | exact B1 | exact (w_held lp bm m FW) | exact (w_ridden lp bm m FW) | exact (w_act lp bm m FW)].
+      - intros g [<- | []]. apply (IF.kg_ps lp H12); first [exact Hbm | exact Hpb | exact Hkm | exact G | exact Hmo | exact Hcl | exact (incl_refl _) | exact B1 | exact (w_held lp bm m FW) | exact (w_ridden lp bm m FW) | exact (w_act lp bm m FW)].
       - apply IF.pt_gen; [exact Hkm | exact P1 | intros v Hv; rewrite P2 in Hv; discriminate Hv | intros y w []]. }
-    pose proof Hc as (C1 & C2 & C3 & C4 & C5 & _).
+    pose proof (IF.inv_wide lp bm pb km m AUD B m' B0 I3) as I2.
     assert (V0 : VS bm (c_action c) (c_state c) (c_timer c) (c_posy c) (c_vely c) m) by (repeat split; assumption).
     assert (KNP : forall x z, MpiVal.KV bm pb (fun o => km * 608 <= o < km * 608 + 608) x z -> MpiVal.KV bm pb (fun _ => False) x z).
     { intros x z K. apply (Mem.unchanged_on_implies _ _ _ _ K). intros b0 o0 [X | (_ & [])] _. left. exact X. }
     pose proof (kv_gn _ _ _ _ _ _ K1 G) as G1.
     destruct (post_val km Hkm _ _ _ _ _ _ _ _ _ _ _ G1 P1 (vs_kv bm pb _ _ _ _ _ _ _ (KNP _ _ K1) V0) X1)
       as [K2 | (Ea & (W1 & W2 & W3 & W4 & W5))].
-    { exact (fin_kv lp bm pb Hbm Hpb _ km m m' c HA FW HIn HF Hc I2 HK HP (KF (kv_trans _ _ _ _ _ _ K1 K2))). }
+    { exact (Fin (fin_kv lp bm pb Hbm Hpb _ km m m' c HA FW HIn HF Hc I2 HK HP (KF (kv_trans _ _ _ _ _ _ K1 K2))) I3 (or_introl (Kva _ (KF (kv_trans _ _ _ _ _ _ K1 K2))))). }
     assert (LF : forall ch d v, Mem.load ch mZ bm d = Some v -> Mem.load ch m' bm d = Some v).
     { intros ch d0 v L. rewrite <- L. apply (Mem.load_free _ _ _ _ _ F1). left. intros ->. exact (ND Vbm). }
+    refine (Fin _ I3 (or_intror (LF _ _ _ W1))).
     refine (fin_other lp bm pb Hbm Hpb km m m' c (Int.repr 8389719) (c_state c) (c_timer c) (c_vely c)
               HA FW HIn HF Hc I2 HK (LF _ _ _ W1) (LF _ _ _ W2) (LF _ _ _ W3) (LF _ _ _ W4) (LF _ _ _ W5) _
               (punch_move c Hb Ea) _).
     { apply flg_used. vm_compute. reflexivity. }
     intros I. exfalso. vm_compute in I. destruct I as [I | [I | []]]; discriminate I.
   Qed.
+  Theorem ckpw_ok : ckpw_row lp bm MWF.
+  Proof. intros m t m' vr c A B C D E F G H. exact (proj1 (ckpw_both m t m' vr c A B C D E F G H)). Qed.
 End MW.

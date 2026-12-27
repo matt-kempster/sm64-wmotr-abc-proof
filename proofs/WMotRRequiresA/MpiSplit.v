@@ -148,10 +148,10 @@ Section MS.
                        wmotr_cannon wmotr_cannons_proved c0 c Hb0).
   Qed.
 
-  Lemma w_out : forall m1 m c, mem_ok m -> OUT m1 m c -> MCh c0 c -> MarioFoot.MFtw ge bm m00 m1 -> W m.
+  Lemma w_out {tk : Prop} : forall m1 m c, mem_ok m -> OUT tk m1 m c -> MCh c0 c -> MarioFoot.MFtw ge bm m00 m1 -> W m.
   Proof.
     intros m1 m c Hok (K & A & B & C & c' & D & E) H K0. split; [exact Hok |]. split; [exact A |]. split; [exact B |].
-    split; [exact C |]. exists c'. split; [exact D | exact (conj (rt_trans _ _ _ _ _ H E) (MarioFoot.MFt_trans _ _ _ _ _ K0 K))].
+    split; [exact C |]. exists c'. split; [exact D | exact (conj (rt_trans _ _ _ _ _ H E) (MarioFoot.MFt_trans _ _ _ _ _ K0 (MarioFoot.mft_w _ _ _ _ _ _ K)))].
   Qed.
 
   Lemma ok_same : forall m m', mem_ok m -> MWF m' -> Ple (Mem.nextblock m) (Mem.nextblock m') ->
@@ -166,7 +166,7 @@ Section MS.
     CLK lp bm m m' -> W m'.
   Proof.
     intros km m m' (Hok & FW & HIn & HF & c & Hc & HM & K0) HA HI HM' HK.
-    pose proof (same_out lp bm pb Hbm Hpb km m m' c HA FW HIn HF Hc HI HK) as HO.
+    pose proof (@same_out lp bm pb Hbm Hpb False km m m' c HA FW HIn HF Hc HI HK) as HO.
     exact (w_out m m' c (ok_same m m' Hok HM' (Mem.unchanged_on_nextblock _ _ _ (proj1 HI)) (proj1 (proj2 HO))) HO HM K0).
   Qed.
 
@@ -327,9 +327,9 @@ Section MS.
   Proof.
     intros km m k ty h hb fd t m' vr (Hok & FW & HIn & HF & c & Hc & HM & K0) HA Hin Hs Hf Hk Lt Hx.
     pose proof (w_bud c HM) as Hb.
-    assert (R : forall f, hrow lp bm pb MWF h f -> In h interaction_handler_ids ->
+    assert (R : forall (tk : Prop) f, hrow lp bm pb MWF tk h f -> In h interaction_handler_ids ->
                 (prog_defmap INT.prog) ! h = Some (Gfun (Internal f)) -> fd = Internal f -> W m').
-    { intros f Hr Hi Hd ->.
+    { intros tk f Hr Hi Hd ->.
       pose proof (Hih h f Hi Hd m ty _ _ t m' vr (proj1 (proj2 HA)) Hx Hok) as Hok'.
       exact (w_out m m' c Hok' (Hr km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hin Hok' Hc Hb Hx) HM K0). }
     assert (I : In h [INT._interact_coin; INT._interact_cannon_base; INT._interact_pole; INT._interact_breakable;
@@ -339,12 +339,41 @@ Section MS.
     assert (J : In h interaction_handler_ids).
     { apply BootMWF.mem_id_true_in. cbn [In] in I. destruct I as [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]; vm_compute; reflexivity. }
     cbn [In] in I. destruct I as [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]].
-    - exact (R _ (coin_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_coin (IF.fun_int lp H12 _ _ IF.dm_coin _ _ Hs Hf)).
-    - exact (R _ (cannon_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_cannon (IF.fun_int lp H12 _ _ IF.dm_cannon _ _ Hs Hf)).
-    - exact (R _ (pole_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_pole (IF.fun_int lp H12 _ _ IF.dm_pole _ _ Hs Hf)).
-    - exact (R _ (breakable_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_breakable (IF.fun_int lp H12 _ _ IF.dm_breakable _ _ Hs Hf)).
-    - exact (R _ (cap_row lp H12 bm pb MWF Hbm Hpb Hlsf) J IF.dm_cap (IF.fun_int lp H12 _ _ IF.dm_cap _ _ Hs Hf)).
-    - exact (R _ (text_row lp H12 bm pb MWF Hbm Hpb Hsq) J IF.dm_text (IF.fun_int lp H12 _ _ IF.dm_text _ _ Hs Hf)).
+    - exact (R _ _ (coin_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_coin (IF.fun_int lp H12 _ _ IF.dm_coin _ _ Hs Hf)).
+    - exact (R _ _ (cannon_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_cannon (IF.fun_int lp H12 _ _ IF.dm_cannon _ _ Hs Hf)).
+    - exact (R _ _ (pole_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_pole (IF.fun_int lp H12 _ _ IF.dm_pole _ _ Hs Hf)).
+    - exact (R _ _ (breakable_row lp H12 bm pb MWF Hbm Hpb) J IF.dm_breakable (IF.fun_int lp H12 _ _ IF.dm_breakable _ _ Hs Hf)).
+    - exact (R _ _ (cap_row lp H12 bm pb MWF Hbm Hpb Hlsf) J IF.dm_cap (IF.fun_int lp H12 _ _ IF.dm_cap _ _ Hs Hf)).
+    - exact (R _ _ (text_row lp H12 bm pb MWF Hbm Hpb Hsq) J IF.dm_text (IF.fun_int lp H12 _ _ IF.dm_text _ _ Hs Hf)).
+  Qed.
+
+  (* the five handlers but interact_text: they start no dialog, move him in no x or z, and mark their own slot only *)
+  Definition QUI (k : Z) (m m' : mem) : Prop := OTH bm pb k m m' /\ @MarioFoot.MFtg False True ge bm m m'.
+  Lemma live_oth : forall km m k ty h hb fd t m' vr, W m -> AT km m ->
+    In (Int.unsigned ty, h) IF.live_h -> Genv.find_symbol ge h = Some hb ->
+    Genv.find_funct ge (Vptr hb Ptrofs.zero) = Some fd ->
+    IF.coll_at pb km m k -> Mem.load Mint32 m pb (k * 608 + 304) = Some (Vint ty) ->
+    eval_funcall function_entry2 ge m fd [Vptr bm Ptrofs.zero; Vint ty; slotv k] t m' vr ->
+    h <> INT._interact_text -> QUI k m m'.
+  Proof.
+    intros km m k ty h hb fd t m' vr (Hok & FW & HIn & HF & c & Hc & HM & K0) HA Hin Hs Hf Hk Lt Hx Nt.
+    pose proof (w_bud c HM) as Hb.
+    assert (R : forall f, hrow lp bm pb MWF False h f -> hrowO lp bm pb MWF h f -> In h interaction_handler_ids ->
+                (prog_defmap INT.prog) ! h = Some (Gfun (Internal f)) -> fd = Internal f -> QUI k m m').
+    { intros f Hr Ho Hi Hd ->.
+      pose proof (Hih h f Hi Hd m ty _ _ t m' vr (proj1 (proj2 HA)) Hx Hok) as Hok'.
+      split; [exact (Ho km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hin Hok' Hc Hb Hx) | exact (proj1 (Hr km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hin Hok' Hc Hb Hx))]. }
+    assert (I : In h [INT._interact_coin; INT._interact_cannon_base; INT._interact_pole; INT._interact_breakable; INT._interact_cap]).
+    { unfold IF.live_h in Hin. cbn [In] in Hin |- *.
+      destruct Hin as [E | [E | [E | [E | [E | [E | []]]]]]]; injection E as _ <-; try tauto. exfalso; exact (Nt eq_refl). }
+    assert (J : In h interaction_handler_ids).
+    { apply BootMWF.mem_id_true_in. cbn [In] in I. destruct I as [<- | [<- | [<- | [<- | [<- | []]]]]]; vm_compute; reflexivity. }
+    cbn [In] in I. destruct I as [<- | [<- | [<- | [<- | [<- | []]]]]].
+    - exact (R _ (coin_row lp H12 bm pb MWF Hbm Hpb) (coin_oth lp H12 bm pb MWF Hbm Hpb) J IF.dm_coin (IF.fun_int lp H12 _ _ IF.dm_coin _ _ Hs Hf)).
+    - exact (R _ (cannon_row lp H12 bm pb MWF Hbm Hpb) (cannon_oth lp H12 bm pb MWF Hbm Hpb) J IF.dm_cannon (IF.fun_int lp H12 _ _ IF.dm_cannon _ _ Hs Hf)).
+    - exact (R _ (pole_row lp H12 bm pb MWF Hbm Hpb) (pole_oth lp H12 bm pb MWF Hbm Hpb) J IF.dm_pole (IF.fun_int lp H12 _ _ IF.dm_pole _ _ Hs Hf)).
+    - exact (R _ (breakable_row lp H12 bm pb MWF Hbm Hpb) (breakable_oth lp H12 bm pb MWF Hbm Hpb) J IF.dm_breakable (IF.fun_int lp H12 _ _ IF.dm_breakable _ _ Hs Hf)).
+    - exact (R _ (cap_row lp H12 bm pb MWF Hbm Hpb Hlsf) (cap_oth lp H12 bm pb MWF Hbm Hpb Hlsf) J IF.dm_cap (IF.fun_int lp H12 _ _ IF.dm_cap _ _ Hs Hf)).
   Qed.
 
   Lemma ws_rg : forall le m s t le' m' out, le ! INT._m = Some (Vptr bm Ptrofs.zero) ->
@@ -366,10 +395,10 @@ Section MS.
     nth_error itab_init (2 * Z.to_nat i) = Some (Init_int32 ty) -> In (Int.unsigned ty, h) IF.live_h ->
     Genv.find_symbol ge h = Some hb -> Genv.find_funct ge (Vptr hb Ptrofs.zero) = Some fd ->
     IF.coll_at pb km m k -> Mem.load Mint32 m pb (k * 608 + 304) = Some (Vint ty) ->
-    eval_funcall function_entry2 ge m fd [Vptr bm Ptrofs.zero; Vint ty; slotv k] t m' vr -> W m' ->
+    eval_funcall function_entry2 ge m fd [Vptr bm Ptrofs.zero; Vint ty; slotv k] t m' vr -> W m' -> (h <> INT._interact_text -> QUI k m m') ->
     KF m' /\ (bool_val vr tuint m' = Some false -> K (i + 1) m').
   Hypothesis KF_ck : forall m t m' vr, W m -> KF m ->
-    eval_funcall function_entry2 ge m (Internal INT.f_check_kick_or_punch_wall) [Vptr bm Ptrofs.zero] t m' vr -> W m' -> KF m'.
+    eval_funcall function_entry2 ge m (Internal INT.f_check_kick_or_punch_wall) [Vptr bm Ptrofs.zero] t m' vr -> W m' -> WAL lp bm pb m m' -> KF m'.
 
   (* ---- one step of the loop (InteractFoot.mi_iter's walk, from m) ---- *)
   Ltac le_simp :=
@@ -532,7 +561,7 @@ Section MS.
     getnorm E1. rewrite Hm in E1. injection E1 as <-. getnorm E2. injection E2 as <-. getnorm E3. injection E3 as <-.
     cbn in C1, C2, C3. injection C1 as <-. injection C2 as <-. injection C3 as <-.
     pose proof (live_call km m' k t h hb fd' _ _ _ HW2 HA2 Hlive Hhb Hff' Hk2 Lk' Hcall') as HW3.
-    destruct (K_hnd _ km m' k t h hb fd' _ _ _ (conj (proj1 Hir) Hi31) HW2 HA2 HK2 Nt Hlive Hhb Hff' Hk2 Lk' Hcall' HW3) as (HF3 & HK3).
+    destruct (K_hnd _ km m' k t h hb fd' _ _ _ (conj (proj1 Hir) Hi31) HW2 HA2 HK2 Nt Hlive Hhb Hff' Hk2 Lk' Hcall' HW3 (live_oth km m' k t h hb fd' _ _ _ HW2 HA2 Hlive Hhb Hff' Hk2 Lk' Hcall')) as (HF3 & HK3).
     apply if_inv in H as (vc4 & bc4 & Ec4 & Bc4 & H). apply ev_temp in Ec4. getnorm Ec4. injection Ec4 as <-. cbn [typeof] in Bc4. destruct bc4.
     - apply IF.brk_inv in H as (-> & -> & ->). split; [exact HW3 |].
       split; [le_simp; exact Hm | right; split; [reflexivity | exact HF3]].
@@ -631,10 +660,12 @@ Section MS.
     pose proof (IF.fun_int lp H12 _ _ IF.dm_ckpw _ _ Hsf Hff) as Efd. rewrite Efd in Hcall, Hff. clear Efd.
     destruct (ObjLoop.exl1 _ _ _ _ _ _ _ Eal) as (ty1 & w1 & u1 & E & -> & E1 & C1).
     injection E as <-. apply ev_temp in E1. rewrite Hm9 in E1. injection E1 as <-. cbn in C1. injection C1 as <-.
-    assert (HW11 : W m11).
+    assert (HW11 : W m11 /\ WAL lp bm pb m9 m11).
     { destruct HW9 as (Hok & FW & HIn & HF & c & Hc & HM & K0). pose proof (Hckp (ex_intro _ bf (conj Hsf Hff)) _ _ _ _ Hcall Hok) as Hok'.
-      exact (w_out _ m11 c Hok' (ckpw_ok lp H12 bm pb MWF Hbm Hpb _ _ _ _ c Hok FW HIn HF Hok' Hc (w_bud c HM) Hcall) HM K0). }
-    pose proof (KF_ck _ _ _ _ HW9 HF9 Hcall HW11) as HF11.
+      destruct (ckpw_both lp H12 bm pb MWF Hbm Hpb _ _ _ _ c Hok FW HIn HF Hok' Hc (w_bud c HM) Hcall) as (OO & WL).
+      exact (conj (w_out _ m11 c Hok' OO HM K0) WL). }
+    destruct HW11 as (HW11 & WL11).
+    pose proof (KF_ck _ _ _ _ HW9 HF9 Hcall HW11 WL11) as HF11.
     pose proof (proj1 (ws_step _ _ _ _ _ _ _ HW11 Hm9 Hx ltac:(vm_compute; reflexivity))) as HWe.
     split; [exact HWe | exact (KF_rg _ _ HW11 HWe (ws_rg _ _ _ _ _ _ _ Hm9 Hx ltac:(vm_compute; reflexivity)) HF11)].
   Qed.
@@ -721,7 +752,7 @@ Proof.
     by (split; [exact Hok | split; [exact FW | split; [exact HIn | split; [exact HF | exists c; split; [exact Hc | exact (conj (rt_refl _ _ _) (MarioFoot.MFt_refl _ _ _))]]]]]).
   destruct (mpi_K lp H12 bm pb MWF Hbm Hpb Hwin Lg Lt (fun hid f A B m0 ty mo o => Lh hid f A B m0 ty pb mo o) Lk
               Hlsf Hsq c Hb m (fun _ _ => True) (fun _ => True) (fun _ _ _ _ _ _ _ => I) (fun _ _ _ _ _ _ => I) (fun _ _ _ => I) (fun _ _ _ => I)
-              ltac:(intros; split; [exact I | intros _; exact I]) (fun _ _ _ _ _ _ _ _ => I) m t m' vr HW I Hev) as ((_ & A & _ & C & c' & D1 & D2 & D3) & _).
+              ltac:(intros; split; [exact I | intros _; exact I]) (fun _ _ _ _ _ _ _ _ _ => I) m t m' vr HW I Hev) as ((_ & A & _ & C & c' & D1 & D2 & D3) & _).
   split; [exact D3 | split; [exact A | split; [exists c'; exact (conj D1 D2) |]]].
   unfold post_of, is_fk. rewrite Pos.eqb_refl, !orb_true_r. exact C.
 Qed.

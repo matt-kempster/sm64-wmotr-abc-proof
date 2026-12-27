@@ -184,7 +184,7 @@ Section MT.
 
     Notation PX := (fun o : Z => km * 608 <= o < km * 608 + 608).
     Notation VS0 := (VS bm (c_action c) (c_state c) (c_timer c) (c_posy c) (c_vely c)).
-    Notation OUTc := (fun m1 => OUT lp bm m m1 c).
+    Notation OUTc := (fun m1 => OUT lp bm True m m1 c).
 
     Let Hkm : 0 <= km < 240 := proj1 HA.
     Let Hmo : Mem.load Mint32 m bm 136 = Some (slotv km) := proj1 (proj2 HA).
@@ -337,7 +337,7 @@ Section MT.
       destruct (st1 _ _ _ _ _ _ _ _ Q C H) as (_ & I2 & K2).
       destruct (sma256_vs lp H12 bm _ _ _ _ _ _ _ _ _ _ _ _ _ Hw (proj1 (proj1 Q)) V H) as (W1 & W2 & W3 & W4 & W5).
       refine (fin_other lp bm pb Hbm Hpb km m m2 c (Int.repr w) Int.zero Int.zero (c_vely c)
-                HA FW HIn HF Hc I2 (ck_clk lp bm _ _ _ K2) W1 W2 W3 W4 W5 (cut_used w Hw) _ (fun _ => or_intror HTK)).
+                HA FW HIn HF Hc I2 (ck_clk lp bm _ _ _ K2) W1 W2 W3 W4 W5 (cut_used w Hw) _ (fun _ => or_intror (conj Logic.I HTK))).
       apply talk_move; [exact Hb | exact (w_act lp bm m FW _ (proj1 Hc)) | exact T | exact Hw].
     Qed.
 
@@ -537,7 +537,7 @@ Section MT.
     Qed.
   End CALL.
 
-  Theorem text_row : hrow lp bm pb MWF INT._interact_text INT.f_interact_text.
+  Theorem text_row : hrow lp bm pb MWF True INT._interact_text INT.f_interact_text.
   Proof.
     intros km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hh _ Hc Hb Hev.
     assert (HTK : MarioFoot.talked bm m).

@@ -540,9 +540,9 @@ Section MK.
     Qed.
 
     (* Mario's footprint: a slot he collides may change its oInteractStatus, no other cell of another object moves *)
-    Lemma mk_MF : used_slot bm m' -> @MarioFoot.dlg_ok True bm m m' -> MarioFoot.MFtw ge bm m m'.
+    Lemma mk_MF : used_slot bm m' -> forall tk : Prop, @MarioFoot.dlg_ok tk bm m m' -> @MarioFoot.MFtg tk True ge bm m m'.
     Proof.
-      intros US DLG. pose proof FW as (_ & _ & _ & _ & Hf & _ & _ & HL).
+      intros US tk DLG. pose proof FW as (_ & _ & _ & _ & Hf & _ & _ & HL).
       pose proof (us km Hkm) as Uk. pose proof HI as (U & _).
       assert (Nbp : bm <> pb) by exact (IF.bm_pb lp bm pb Hbm Hpb).
       assert (KP : forall k d ch, 0 <= d -> d + size_chunk ch <= 608 ->

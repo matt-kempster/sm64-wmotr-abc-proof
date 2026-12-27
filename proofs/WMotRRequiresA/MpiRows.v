@@ -51,8 +51,9 @@ Section MR.
   Definition FR (m : mem) : Prop := floor_null bm m \/ fresh bm m.
 
   (* what a call leaves, from the cells c before it *)
-  Definition OUT (m m' : mem) (c : cells) : Prop :=
-    MarioFoot.MFtw ge bm m m' /\
+  (* tk: it may start a dialog (interact_text) *)
+  Definition OUT (tk : Prop) (m m' : mem) (c : cells) : Prop :=
+    @MarioFoot.MFtg tk True ge bm m m' /\
     fworld lp bm m' /\ mpi_in bm m' /\ FR m' /\ exists c', read_cells bm m' c' /\ MCh c c'.
 
   (* Mario's object is slot km; his collided list holds NULL or other slots *)
@@ -115,43 +116,87 @@ Section MR.
   Proof. intros ty k v [<- | [<- | [<- | []]]]; auto. Qed.
 
   (* his action is kept: no dialog starts (MarioFoot.mf_dlg) *)
-  Lemma dlg_c : forall m m' c, read_cells bm m c -> read_cells bm m' c -> @MarioFoot.dlg_ok True bm m m'.
+  Lemma dlg_c {tk : Prop} : forall m m' c, read_cells bm m c -> read_cells bm m' c -> @MarioFoot.dlg_ok tk bm m m'.
   Proof.
     intros m m' c (L & _) (L' & _). change OFS_ACTION with 12 in L, L'.
     apply (MarioFoot.dlg_act bm m m' _ L'). intros _. left. exact L.
   Qed.
 
   (* a step that keeps the value cells *)
-  Lemma same_out : forall km m m' c, AT km m -> fworld lp bm m -> mpi_in bm m -> FR m -> read_cells bm m c ->
-    IF.Inv lp bm pb km m AUD 1 m' -> CLK m m' -> OUT m m' c.
+  Lemma same_out {tk : Prop} : forall km m m' c, AT km m -> fworld lp bm m -> mpi_in bm m -> FR m -> read_cells bm m c ->
+    IF.Inv lp bm pb km m AUD 1 m' -> CLK m m' -> OUT tk m m' c.
   Proof.
     intros km m m' c (Hkm & Hmo & _) FW (CS & SK) HF Hc HI HK.
     destruct (MK.ms_all1 lp bm pb Hbm Hpb km 1 m m' Hkm Hmo CS FW HI HK eq_refl) as (A & B & C & D & E).
-    split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 1 m m' Hkm Hmo FW HI (proj2 B) (dlg_c m m' c Hc (C c Hc))) |].
+    split; [exact (MK.mk_MF lp bm pb Hbm Hpb km 1 m m' Hkm Hmo FW HI (proj2 B) _ (dlg_c m m' c Hc (C c Hc))) |].
     split; [exact A |]. split; [exact (conj B (D SK)) |]. split; [exact (E SK HF) |].
     exists c. split; [exact (C c Hc) | apply rt_refl].
   Qed.
 
   (* ONE HANDLER'S ROW: the real body, on Mario and a collided object of a
      type the table sends to it *)
-  Definition hrow (hid : ident) (f : Clight.function) : Prop :=
+  Definition hrow (tk : Prop) (hid : ident) (f : Clight.function) : Prop :=
     forall km k ty m t m' vr c,
       mem_ok m -> fworld lp bm m -> mpi_in bm m -> FR m -> AT km m ->
       IF.coll_at pb km m k -> Mem.load Mint32 m pb (k * 608 + 304) = Some (Vint ty) ->
       In (Int.unsigned ty, hid) IF.live_h -> mem_ok m' ->
       read_cells bm m c -> budget_ok c ->
       eval_funcall function_entry2 ge m (Internal f) [Vptr bm Ptrofs.zero; Vint ty; slotv k] t m' vr ->
-      OUT m m' c.
+      OUT tk m m' c.
+
+  (* his object's x y z, his x and z, and the oInteractStatus of every slot but Mario's and the handler's own, are kept.  Said of the five handlers below, not of
+     interact_text (nobody asks) *)
+  Definition OTH (k : Z) (m m' : mem) : Prop := (forall km ch d, AT km m -> 160 <= d -> d + size_chunk ch <= 172 ->
+      Mem.load ch m' pb (km * 608 + d) = Mem.load ch m pb (km * 608 + d))
+    /\ (forall d, d = 60 \/ d = 68 -> Mem.load Mfloat32 m' bm d = Mem.load Mfloat32 m bm d)
+    /\ forall km j, AT km m -> 0 <= j < 240 -> j <> km -> j <> k ->
+    Mem.load Mint32 m' pb (j * 608 + 308) = Mem.load Mint32 m pb (j * 608 + 308).
+  Definition hrowO (hid : ident) (f : Clight.function) : Prop :=
+    forall km k ty m t m' vr c,
+      mem_ok m -> fworld lp bm m -> mpi_in bm m -> FR m -> AT km m ->
+      IF.coll_at pb km m k -> Mem.load Mint32 m pb (k * 608 + 304) = Some (Vint ty) ->
+      In (Int.unsigned ty, hid) IF.live_h -> mem_ok m' ->
+      read_cells bm m c -> budget_ok c ->
+      eval_funcall function_entry2 ge m (Internal f) [Vptr bm Ptrofs.zero; Vint ty; slotv k] t m' vr ->
+      OTH k m m'.
+
+  Lemma at_uniq : forall m a b, AT a m -> AT b m -> a = b.
+  Proof.
+    intros m a b (Ha & La & _) (Hb & Lb & _). rewrite La in Lb. injection Lb as E.
+    pose proof (f_equal Ptrofs.unsigned E) as E1. rewrite !Ptrofs.unsigned_repr in E1 by (rewrite CollWalk.maxu; lia). lia.
+  Qed.
+  Lemma own1 : forall km m k, 0 <= k -> IF.coll_at pb km m k -> IF.own_at pb km m (- 1 - k) k.
+  Proof. intros km m k R H. split; [exact H | intros _; lia]. Qed.
+  Lemma bx1 : forall k, 0 <= k -> (- 1 - k <=? 0) = true.
+  Proof. intros k R. apply Z.leb_le. lia. Qed.
+  Lemma oth_inv : forall km k m m', 0 <= k -> fworld lp bm m -> AT km m -> IF.Inv lp bm pb km m AUD (- 1 - k) m' -> OTH k m m'.
+  Proof.
+    intros km k m m' Rk FW HA (U & _). split.
+    { intros km' ch d HA' D1 D2. rewrite <- (at_uniq m km km' HA HA'). apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U).
+      - exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hpb) (w_gn m FW)).
+      - intros i Hi. replace i with (km * 608 + (i - km * 608)) by lia. pose proof (size_chunk_pos ch).
+        apply (IF.nfp_slot lp bm pb km m AUD (- 1 - k) Hbm Hpb (proj1 HA) (w_gn m FW)); [change IF.SLOT with 608; lia | unfold IF.slot_prot; lia]. }
+    split.
+    { intros d Hd. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U).
+      - exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hbm) (w_gn m FW)).
+      - intros i Hi. cbn [size_chunk] in Hi. apply (IF.nfp_bm lp bm pb km m AUD (- 1 - k) Hbm Hpb (proj1 HA) (w_gn m FW)). unfold IF.bm_prot. lia. }
+    intros km' j HA' Rj N1 N2. rewrite <- (at_uniq m km km' HA HA') in N1. clear km' HA'.
+    apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U).
+    { exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hpb) (w_gn m FW)). }
+    intros i Hi. cbn [size_chunk] in Hi. replace i with (j * 608 + (i - j * 608)) by lia.
+    apply (IF.nfp_own lp bm pb km m AUD (- 1 - k) Hbm Hpb (proj1 HA) (w_gn m FW)); [change IF.SLOT with 608; lia | exact N1 |].
+    intros (_ & X). specialize (X ltac:(lia)). lia.
+  Qed.
 
   (* check_kick_or_punch_wall's row (proved in MpiWall) *)
   Definition ckpw_row : Prop :=
     forall m t m' vr c, mem_ok m -> fworld lp bm m -> mpi_in bm m -> FR m -> mem_ok m' ->
       read_cells bm m c -> budget_ok c ->
       eval_funcall function_entry2 ge m (Internal INT.f_check_kick_or_punch_wall) [Vptr bm Ptrofs.zero] t m' vr ->
-      OUT m m' c.
+      OUT False m m' c.
 
   (* ==================================================================== *)
-  Lemma coin_row : hrow INT._interact_coin INT.f_interact_coin.
+  Lemma coin_row : hrow False INT._interact_coin INT.f_interact_coin.
   Proof.
     intros km k ty m t m' vr c Hok FW HIn HF HA Hk Lt _ _ Hc _ Hev.
     pose proof HA as (Hkm & Hmo & Hcl).
@@ -185,7 +230,7 @@ Section MR.
   Lemma f32_zero : F32 Float32.zero = true /\ R2 Float32.zero = 0%R.
   Proof. split; reflexivity. Qed.
 
-  Lemma pole_row : hrow INT._interact_pole INT.f_interact_pole.
+  Lemma pole_row : hrow False INT._interact_pole INT.f_interact_pole.
   Proof.
     intros km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hh _ Hc Hb Hev.
     pose proof HA as (Hkm & Hmo & Hcl). pose proof HIn as (CS & SK).
@@ -254,7 +299,7 @@ Section MR.
   Qed.
 
   (* ==================================================================== *)
-  Lemma cannon_row : hrow INT._interact_cannon_base INT.f_interact_cannon_base.
+  Lemma cannon_row : hrow False INT._interact_cannon_base INT.f_interact_cannon_base.
   Proof.
     intros km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hh _ Hc Hb Hev.
     pose proof HA as (Hkm & Hmo & Hcl). pose proof HIn as (CS & SK).
@@ -328,5 +373,33 @@ Section MR.
       rewrite (MK.mk_gfxy lp bm pb Hbm Hpb km 0 m m' Hkm FW HI). exact C8. }
     apply rt_step. split; [exact (proj1 Hb) |].
     apply S_pend; cbn; first [reflexivity | left; reflexivity].
+  Qed.
+  Lemma coin_oth : hrowO INT._interact_coin INT.f_interact_coin.
+  Proof.
+    intros km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hh _ Hc Hb Hev. pose proof HA as (Hkm & Hmo & Hcl).
+    apply (oth_inv km k m m' (proj1 (proj1 Hk)) FW HA).
+    exact (proj1 (IF.coin_hcon lp H12 bm pb km m AUD (- 1 - k) Hbm Hpb Hkm (w_gn m FW) Hcl (w_lvl m FW)
+                    m k ty t m' vr (IF.Inv_refl _ _ _ _ _ _ _) (own1 km m k (proj1 (proj1 Hk)) Hk) Lt Hev)).
+  Qed.
+  Lemma pole_oth : hrowO INT._interact_pole INT.f_interact_pole.
+  Proof.
+    intros km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hh _ Hc Hb Hev. pose proof HA as (Hkm & Hmo & Hcl).
+    apply (oth_inv km k m m' (proj1 (proj1 Hk)) FW HA).
+    exact (proj1 (IF.pole_hcon lp H12 bm pb km m AUD (- 1 - k) Hbm Hpb Hkm (w_gn m FW) Hmo Hcl (incl_refl _) (bx1 k (proj1 (proj1 Hk))) (w_held m FW) (w_ridden m FW) (w_act m FW)
+                    m k ty t m' vr (IF.Inv_refl _ _ _ _ _ _ _) (own1 km m k (proj1 (proj1 Hk)) Hk) Lt Hev)).
+  Qed.
+  Lemma cannon_oth : hrowO INT._interact_cannon_base INT.f_interact_cannon_base.
+  Proof.
+    intros km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hh _ Hc Hb Hev. pose proof HA as (Hkm & Hmo & Hcl).
+    apply (oth_inv km k m m' (proj1 (proj1 Hk)) FW HA).
+    exact (proj1 (IF.cannon_hcon lp H12 bm pb km m AUD (- 1 - k) Hbm Hpb Hkm (w_gn m FW) Hmo Hcl (incl_refl _) (bx1 k (proj1 (proj1 Hk))) (w_held m FW) (w_ridden m FW) (w_act m FW)
+                    m k ty t m' vr (IF.Inv_refl _ _ _ _ _ _ _) (own1 km m k (proj1 (proj1 Hk)) Hk) Lt Hev)).
+  Qed.
+  Lemma breakable_oth : hrowO INT._interact_breakable INT.f_interact_breakable.
+  Proof.
+    intros km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hh _ Hc Hb Hev. pose proof HA as (Hkm & Hmo & Hcl).
+    apply (oth_inv km k m m' (proj1 (proj1 Hk)) FW HA).
+    exact (proj1 (IF.breakable_hcon lp H12 bm pb km m AUD (- 1 - k) Hbm Hpb Hkm (w_gn m FW) Hmo Hcl (incl_refl _) (bx1 k (proj1 (proj1 Hk))) (w_held m FW) (w_ridden m FW) (w_act m FW)
+                    m k ty t m' vr (IF.Inv_refl _ _ _ _ _ _ _) (own1 km m k (proj1 (proj1 Hk)) Hk) Lt Hev)).
   Qed.
 End MR.

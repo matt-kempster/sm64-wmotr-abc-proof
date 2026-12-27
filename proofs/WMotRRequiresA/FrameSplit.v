@@ -627,7 +627,7 @@ Section FrameSplit.
   (* the frame's state relative to its start: the start cells, and the
      start memory's kept part (MarioFoot.MF, 2026-12-26) *)
   Definition FS (c0 : start) (m : mem) : Prop :=
-    mem_ok m /\ fworld m /\ exists c, read_cells bm m c /\ MC c0 c /\ @MFg (st_tk c0) ge bm (st_m c0) m.
+    mem_ok m /\ fworld m /\ exists c, read_cells bm m c /\ MC c0 c /\ MFq (st_tk c0) ge bm (st_m c0) m.
 
   Lemma FS_start : forall c m, mem_ok m -> fworld m -> read_cells bm m c -> FS (Build_start c m) m.
   Proof.
@@ -658,7 +658,7 @@ Section FrameSplit.
       mem_ok m -> fworld m -> pre m -> mem_ok m' ->
       read_cells bm m c -> budget_ok c ->
       eval_funcall function_entry2 ge m fd vargs t m' vr ->
-      @MFg tk ge bm m m' /\ fworld m' /\ (exists c', read_cells bm m' c' /\ MC c c') /\ post m' vr.
+      MFq tk ge bm m m' /\ fworld m' /\ (exists c', read_cells bm m' c' /\ MC c c') /\ post m' vr.
   Definition seg_okR := seg_okG False.
   Lemma seg_okG_mono : forall (a b : Prop) fd vargs pre post, (a -> b) -> seg_okG a fd vargs pre post -> seg_okG b fd vargs pre post.
   Proof.
