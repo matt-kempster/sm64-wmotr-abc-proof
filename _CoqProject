@@ -564,6 +564,7 @@ proofs/WMotRRequiresA/Unwired/MarioTalk.v
 proofs/WMotRRequiresA/Unwired/LidPlace.v
 proofs/WMotRRequiresA/Unwired/WallOff.v
 proofs/WMotRRequiresA/Unwired/WallOut.v
+proofs/WMotRRequiresA/Unwired/WallProj.v
 proofs/WMotRRequiresA/Unwired/HoldMore.v
 proofs/WMotRRequiresA/Unwired/HoldKeep.v
 proofs/WMotRRequiresA/Unwired/CopyHold.v

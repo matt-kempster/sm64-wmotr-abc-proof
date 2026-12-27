@@ -2,7 +2,7 @@
 (* WallOut.v -- the edge tests drop a point that is outside a wall's extent *)
 (* in the coordinate they use, whatever the wall's normal.                  *)
 (*   drop      three projected vertices (y_i, w_i), all w_i on one side of   *)
-(*             the point p, whose doubled area is 0 or at least 64: some     *)
+(*             the point p, whose doubled area is at least 40: some          *)
 (*             edge test is > 0 and some is < 0                              *)
 (*   out_rej   so WallOff.rej holds, given the two projected areas are not   *)
 (*             0 for the projection the flag picks                           *)
@@ -23,22 +23,22 @@ Definition ee (v1 u1 v2 u2 : R) : R := v1 * u2 - u1 * v2.
 Lemma bary : forall v1 u1 v2 u2 v3 u3, ee v1 u1 v2 u2 * u3 + ee v2 u2 v3 u3 * u1 + ee v3 u3 v1 u1 * u2 = 0.
 Proof. intros. unfold ee. ring. Qed.
 Lemma core : forall E1 E2 E3 u1 u2 u3 L, 0 < L -> L <= u1 <= 10 * L -> L <= u2 <= 10 * L -> L <= u3 <= 10 * L ->
-  E1 * u3 + E2 * u1 + E3 * u2 = 0 -> 64 <= E1 + E2 + E3 -> -1 <= E1 -> -1 <= E2 -> -1 <= E3 -> False.
+  E1 * u3 + E2 * u1 + E3 * u2 = 0 -> 40 <= E1 + E2 + E3 -> -1 <= E1 -> -1 <= E2 -> -1 <= E3 -> False.
 Proof.
   intros E1 E2 E3 u1 u2 u3 L HL U1 U2 U3 B S A1 A2 A3.
   assert (T : forall E u, L <= u <= 10 * L -> -1 <= E -> E * L - 9 * L <= E * u).
   { intros E u U A. assert (0 <= (E + 1) * (u - L)) by (apply Rmult_le_pos; lra). lra. }
   pose proof (T E1 u3 U3 A1). pose proof (T E2 u1 U1 A2). pose proof (T E3 u2 U2 A3).
-  assert (64 * L <= (E1 + E2 + E3) * L) by (apply Rmult_le_compat_r; lra). lra.
+  assert (40 * L <= (E1 + E2 + E3) * L) by (apply Rmult_le_compat_r; lra). lra.
 Qed.
 Lemma drop_r : forall v1 u1 v2 u2 v3 u3 L, 0 < L ->
   (L <= u1 <= 10 * L /\ L <= u2 <= 10 * L /\ L <= u3 <= 10 * L) \/ (L <= - u1 <= 10 * L /\ L <= - u2 <= 10 * L /\ L <= - u3 <= 10 * L) ->
-  let D := ee v1 u1 v2 u2 + ee v2 u2 v3 u3 + ee v3 u3 v1 u1 in 64 <= Rabs D ->
+  let D := ee v1 u1 v2 u2 + ee v2 u2 v3 u3 + ee v3 u3 v1 u1 in 40 <= Rabs D ->
   (1 < ee v1 u1 v2 u2 \/ 1 < ee v2 u2 v3 u3 \/ 1 < ee v3 u3 v1 u1) /\ (ee v1 u1 v2 u2 < -1 \/ ee v2 u2 v3 u3 < -1 \/ ee v3 u3 v1 u1 < -1).
 Proof.
   intros v1 u1 v2 u2 v3 u3 L HL HU D HD. subst D. pose proof (bary v1 u1 v2 u2 v3 u3) as B.
   set (E1 := ee v1 u1 v2 u2) in *. set (E2 := ee v2 u2 v3 u3) in *. set (E3 := ee v3 u3 v1 u1) in *. clearbody E1 E2 E3.
-  assert (X : forall s : R, s = 1 \/ s = -1 -> 64 <= s * (E1 + E2 + E3) -> -1 <= s * E1 -> -1 <= s * E2 -> -1 <= s * E3 -> False).
+  assert (X : forall s : R, s = 1 \/ s = -1 -> 40 <= s * (E1 + E2 + E3) -> -1 <= s * E1 -> -1 <= s * E2 -> -1 <= s * E3 -> False).
   { intros s Hs S A1 A2 A3. destruct HU as [(U1 & U2 & U3) | (U1 & U2 & U3)].
     - apply (core (s * E1) (s * E2) (s * E3) u1 u2 u3 L); destruct Hs as [-> | ->]; lra.
     - apply (core (s * E1) (s * E2) (s * E3) (- u1) (- u2) (- u3) L); destruct Hs as [-> | ->]; lra. }
@@ -111,7 +111,7 @@ Lemma drop : forall y p f1 g1 f2 g2 f3 g3 y1 w1 y2 w2 y3 w3 L, bk 15 y -> bk 15 
   c512 (IZR y1) (R2 y) -> c512 (IZR y2) (R2 y) -> c512 (IZR y3) (R2 y) ->
   c512 (IZR y2) (IZR y1) -> c512 (IZR y3) (IZR y2) -> c512 (IZR y1) (IZR y3) ->
   c512 (IZR w2) (IZR w1) -> c512 (IZR w3) (IZR w2) -> c512 (IZR w1) (IZR w3) ->
-  side L (R2 p) (IZR w1) (IZR w2) (IZR w3) -> (64 <= Z.abs (area y1 w1 y2 w2 y3 w3))%Z ->
+  side L (R2 p) (IZR w1) (IZR w2) (IZR w3) -> (40 <= Z.abs (area y1 w1 y2 w2 y3 w3))%Z ->
   (Float32.cmp Cgt (xedge y p f1 g1 f2 g2) f0 || Float32.cmp Cgt (xedge y p f2 g2 f3 g3) f0 || Float32.cmp Cgt (xedge y p f3 g3 f1 g1) f0 = true)%bool
   /\ (Float32.cmp Clt (xedge y p f1 g1 f2 g2) f0 || Float32.cmp Clt (xedge y p f2 g2 f3 g3) f0 || Float32.cmp Clt (xedge y p f3 g3 f1 g1) f0 = true)%bool.
 Proof.
@@ -124,7 +124,7 @@ Proof.
   destruct (X3 Y3 W3 ltac:(apply N; clear - S; tauto) D3) as (P3 & M3). clear X1 X2 X3.
   destruct (drop_r (IZR y1 - R2 y) (IZR w1 - R2 p) (IZR y2 - R2 y) (IZR w2 - R2 p) (IZR y3 - R2 y) (IZR w3 - R2 p) L HL) as (Pp & Mm).
   - destruct S as [S | S]; [ left; exact S | right; clear - S; lra ].
-  - unfold ee. match goal with |- 64 <= Rabs ?e => replace e with (IZR (area y1 w1 y2 w2 y3 w3)) end.
+  - unfold ee. match goal with |- 40 <= Rabs ?e => replace e with (IZR (area y1 w1 y2 w2 y3 w3)) end.
     + rewrite <- abs_IZR. apply IZR_le. exact HA.
     + unfold area. rewrite !plus_IZR, !minus_IZR, !mult_IZR. ring.
   - rewrite !orb_true_iff. split.
@@ -148,8 +148,8 @@ Record wall3 (w : wf) (x1 y1 z1 x2 y2 z2 x3 y3 z3 : Z) : Prop := {
       /\ (lo <= y1 <= hi /\ lo <= y2 <= hi /\ lo <= y3 <= hi)%Z;
   v_dx : (Z.abs (x2 - x1) <= 500 /\ Z.abs (x3 - x2) <= 500 /\ Z.abs (x1 - x3) <= 500)%Z;
   v_dz : (Z.abs (z2 - z1) <= 500 /\ Z.abs (z3 - z2) <= 500 /\ Z.abs (z1 - z3) <= 500)%Z;
-  v_ax : xproj w = false -> (64 <= Z.abs (area y1 x1 y2 x2 y3 x3))%Z;
-  v_az : xproj w = true -> (64 <= Z.abs (area y1 z1 y2 z2 y3 z3))%Z }.
+  v_ax : xproj w = false -> (40 <= Z.abs (area y1 x1 y2 x2 y3 x3))%Z;
+  v_az : xproj w = true -> (40 <= Z.abs (area y1 z1 y2 z2 y3 z3))%Z }.
 Lemma c5 : forall a b, (Z.abs (a - b) <= 512)%Z -> c512 (IZR a) (IZR b).
 Proof. intros a b H. unfold c512. rewrite <- minus_IZR, <- abs_IZR. apply IZR_le. exact H. Qed.
 Theorem out_rej : forall w x y z r x1 y1 z1 x2 y2 z2 x3 y3 z3 Lx Lz, wall3 w x1 y1 z1 x2 y2 z2 x3 y3 z3 -> F32 y = true -> bk 15 x -> bk 15 z ->
@@ -182,4 +182,16 @@ Proof.
   - destruct (drop y x _ _ _ _ _ _ _ _ _ _ _ _ Lx By Bx Y1 X1 Y2 X2 Y3 X3 U1 U2 U3 T1 T2 T3) as (P & M);
       [ apply c5; lia | apply c5; lia | apply c5; lia | exact Sx | exact (AX eq_refl) | ].
     unfold some_xedge. cbv beta. rewrite P, M. destruct (Float32.cmp Cgt (w_nz w) f0); cbn [negb andb]; rewrite ?orb_true_r; reflexivity.
+Qed.
+
+(* ---- 5. vertices at two heights at least 40 apart ---- *)
+Definition two (t b y : Z) : Prop := y = t \/ y = b.
+Lemma area_two : forall t b y1 w1 y2 w2 y3 w3, (40 <= t - b)%Z -> two t b y1 -> two t b y2 -> two t b y3 ->
+  area y1 w1 y2 w2 y3 w3 <> 0%Z -> (40 <= Z.abs (area y1 w1 y2 w2 y3 w3))%Z.
+Proof.
+  intros t b y1 w1 y2 w2 y3 w3 H Y1 Y2 Y3 N.
+  assert (E : exists k, area y1 w1 y2 w2 y3 w3 = ((t - b) * k)%Z).
+  { unfold area. destruct Y1 as [-> | ->], Y2 as [-> | ->], Y3 as [-> | ->];
+      [ exists 0%Z | exists (w1 - w2)%Z | exists (w3 - w1)%Z | exists (w3 - w2)%Z | exists (w2 - w3)%Z | exists (w1 - w3)%Z | exists (w2 - w1)%Z | exists 0%Z ]; ring. }
+  destruct E as (k & E). rewrite E in *. rewrite Z.abs_mul, (Z.abs_eq (t - b)) by lia. assert (1 <= Z.abs k)%Z by (destruct (Z.eq_dec k 0) as [-> | K]; [ exfalso; apply N; ring | lia ]). nia.
 Qed.
