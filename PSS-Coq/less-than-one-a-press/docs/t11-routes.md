@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Keep the first rebound at the arch](skip-flight.md#can-mario-skip-the-rebound)** From the tested arch heading range, reaching the room needs at least 52 air moves. From the recorded −24602 release it needs at least 55. Without a rebound ordinary gravity gives at most 48. This covers the ordinary positive-speed motions up to +512 at entry, including a final slow section, under the stated position limits. Look for steering after a rebound, a different launch or a large collision effect.
+
 **[Can the faster bend turn in time?](brake-holds.md#even-a-fast-exit-needs-a-turn)** Even granting the charge, the ordinary direct flight from 1155 and 1195 has at most 56 moves and needs at least 59, or 62 in the narrower band of hold headings. At the arch the [recorded −24602 release](skip-flight.md#counting-each-speed-change-only-once) requires a turn on move 38 or later. These bounds assume limited position corrections and no exceptional facing change. The box star remains open.
 
 **[Getting into the bends](brake-holds.md#can-mario-bring-the-speed-in) and [starting the timer again](skip-flight.md#what-restarts-the-airborne-clock)** The simple grounded entries from a nonslippery floor need more than 500 units of correction under the checked conditions. The first airborne rebound keeps the timer running. A switch to grounded butt slide followed by an edge departure can start a fresh steering window. Prioritize actual changes of action and check how much speed survives the next ground update.

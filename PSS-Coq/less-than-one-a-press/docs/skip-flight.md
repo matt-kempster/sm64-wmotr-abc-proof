@@ -58,6 +58,23 @@ The earlier 35-turn case was undecided because the old estimate could give Mario
 
 Use the same full-move, height and correction assumptions as above. The last row narrows the yaw and starting line to include the recorded (0, 120) B release. At most 500 per axis rules out all four rows. That release needs a turn on move 38 or later, or a change outside the model. The [later road bend](brake-holds.md#even-a-fast-exit-needs-a-turn) also fails this direct-flight test at its modeled release.
 
+## Can Mario skip the rebound?
+
+**Keep the rebound if taking the direct arch flight.** A switch to ordinary freefall before the first bounce gives it up. Even unlimited turning time within the flight, at 513 yaw units per update, cannot compensate. The speed that would give Mario enough downhill travel would send him too far west.
+
+[FirstArch](../proofs/FirstArch.v) proves the following conditions from the JP and US tables. Both rows aim for X ≥ −6800, Z ≥ 5400, Y ≥ −4587. Allow 500 units of favorable displacement on each horizontal axis beyond full movement vectors. Keep the ordinary positive air updates and allow speed at release anywhere from 0 to +512. Below the fast branch the model allows a final slow section starting at speed at most 40, with instant reorientation, any fraction of each step and the [slow flight allowance](../proofs/SkipFlight.v). The same conditions apply to both A histories. The proof does not establish a transition into each action.
+
+| Starting conditions | Necessary moves | Necessary Y for a launch from rest without a rebound |
+| --- | ---: | ---: |
+| Yaw −25080 to −24069, X + Z ≤ 0, Z ≤ −1200 | ≥52 | ≥−1583 |
+| Yaw −24602, X + Z ≤ −265, Z ≤ −1694 | ≥55 | ≥−1358 |
+
+At Y ≤ −1820 the ordinary no-rebound model allows **at most 48** moves. Even the first row would need at least 237 more units of starting height. That is a necessary gain, with no guarantee it would suffice.
+
+For the first row, consider any flight of at most 51 moves. On the ordinary fast branch a release at or below +270 can gain at most 6049.34672 in Z. It needs 6100. Above +270, on moves 35 through 51, X + Z has fallen by at least 2564.70214. Mario can spend only 2400 there. The [calculator](turn_budget.py) checks earlier moves separately. If speed falls to 40 early enough to start the slow part, he could have started at no more than +195 in the entire 54-move comparison. Even with up to 47 per remaining move he still runs short.
+
+This test leaves room for another landing, an actual change of heading at a collision, leaving from a different spot, a new upward impulse, or larger position corrections. Check how late steering can continue **after** the rebound. Do not count a visit to the room as a pickup.
+
 ## What restarts the airborne clock?
 
 An ordinary first rebound changes the rebound flag to 1. The timer keeps counting. For example, bouncing on move 29 leaves one more move before clearance over 500 can force freefall. A landing that changes the action to grounded butt slide clears **both** fields. Leaving the ground from that slide can start a fresh airborne sequence. The 1024 landing and the subsequent departure from 1021 illustrate why that distinction matters.

@@ -90,9 +90,10 @@ class Profile:
 
 BEND = Profile("bend", -26500, -24500, 61)
 PAIR = Profile("paired", -25856, -25169, 62)
-ARCH = Profile("arch", -25080, -24069, 40)
-LEFT = Profile("post", -24602, -24602, 40)
+ARCH = Profile("arch", -25080, -24069, 51)
+LEFT = Profile("post", -24602, -24602, 54)
 PROFILES = [BEND, PAIR, ARCH, LEFT]
+NORTH = [Profile(p.name+"Z", p.lo, p.hi, p.cap, 0, 1) for p in (ARCH, LEFT)]
 
 
 def report():
@@ -112,9 +113,21 @@ def report():
                   f"{top/UNIT:13.5f} {(target*UNIT-top)/UNIT:12.5f}")
 
 
+def before_rebound():
+    print("Early-flight screen. Each entry bounds full moves before external corrections.")
+    for xz, z in zip((ARCH, LEFT), NORTH):
+        n = xz.cap
+        for direction, first, last, low, high in [(z, 0, 34, 0, 512),
+                (z, 0, n, 0, 195), (z, 0, n, 0, 270), (xz, 35, n, 270, 512)]:
+            amount, peak = direction.upper(first, last, last, low, high)
+            print(f"{direction.name:6} {first:2}-{last:2} speed {low:3}-{high:3} "
+                  f"peak {peak:2} upper {amount/UNIT:11.5f}")
+
+
 if __name__ == "__main__":
     if "--coq" in sys.argv:
-        for profile in PROFILES:
+        for profile in PROFILES + NORTH:
             print(profile.coq())
     else:
         report()
+        before_rebound()

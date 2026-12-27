@@ -22,18 +22,34 @@ Definition paired := make (-25856) (-25169) 62 (1) (1) 1415
   703;763;820;876;929;980;1029;1076;1119;1162;
   1200;1235;1268;1297;1323;1346;1366;1382;1395;1405;
   1411;1414;1415].
-Definition arch := make (-25080) (-24069) 40 (1) (1) 1415
+Definition arch := make (-25080) (-24069) 51 (1) (1) 1415
  [-1412;-1407;-1398;-1387;-1371;-1353;-1331;-1306;-1278;-1246;
   -1211;-1174;-1134;-1091;-1046;-998;-948;-895;-840;-783;
   -725;-664;-602;-539;-474;-406;-339;-271;-203;-134;
   -65;5;74;143;212;281;348;415;481;546;
-  609].
-Definition post := make (-24602) (-24602) 40 (1) (1) 1415
+  609;673;733;792;848;903;955;1005;1053;1098;
+  1140;1180].
+Definition post := make (-24602) (-24602) 54 (1) (1) 1415
  [-1414;-1412;-1406;-1398;-1386;-1370;-1352;-1329;-1304;-1275;
   -1244;-1209;-1172;-1132;-1089;-1043;-995;-944;-892;-837;
   -780;-721;-660;-596;-533;-468;-402;-335;-267;-198;
   -129;-60;9;79;148;217;285;353;419;487;
-  552].
+  552;615;677;737;795;852;906;958;1008;1056;
+  1101;1143;1182;1219;1253].
+Definition archZ := make (-25080) (-24069) 51 (0) (1) 1001
+ [-672;-635;-596;-556;-515;-471;-427;-382;-336;-290;
+  -242;-195;-146;-98;-49;0;50;99;147;196;
+  243;292;339;385;429;473;516;557;597;636;
+  673;709;742;774;805;833;859;884;906;926;
+  943;958;971;982;990;996;999;1000;1000;1000;
+  1000;1000].
+Definition postZ := make (-24602) (-24602) 54 (0) (1) 1001
+ [-709;-673;-636;-598;-558;-516;-474;-430;-385;-339;
+  -291;-244;-196;-148;-99;-50;-1;48;97;146;
+  194;242;289;336;382;427;472;515;556;596;
+  635;672;708;741;774;804;832;858;882;904;
+  924;942;958;971;982;990;996;999;1000;1000;
+  1000;1000;1000;1000;1000].
 Lemma bend_ok : valid bend. Proof. apply ready. vm_compute. reflexivity. Qed.
 Lemma paired_ok : valid paired. Proof. apply ready. vm_compute. reflexivity. Qed.
 Lemma arch_ok : valid arch. Proof. apply ready. vm_compute. reflexivity. Qed.
@@ -54,5 +70,23 @@ Proof. apply checked; [exact arch_ok|vm_compute;reflexivity]. Qed.
 Lemma arch35 : dual arch 35 260 274 20 73 (-259567182).
 Proof. apply checked; [exact arch_ok|vm_compute;reflexivity]. Qed.
 Lemma post37 : dual post 37 270 274 20 73 (-247734006).
+Proof. apply checked; [exact post_ok|vm_compute;reflexivity]. Qed.
+Lemma archZ_ok : valid archZ. Proof. apply ready. vm_compute. reflexivity. Qed.
+Lemma postZ_ok : valid postZ. Proof. apply ready. vm_compute. reflexivity. Qed.
+Lemma archZ34 : dual archZ 34 0 512 0 34 (228126768).
+Proof. apply checked; [exact archZ_ok|vm_compute;reflexivity]. Qed.
+Lemma archZslow : dual archZ 51 0 195 0 51 (455152172).
+Proof. apply checked; [exact archZ_ok|vm_compute;reflexivity]. Qed.
+Lemma archZmid : dual archZ 51 0 270 0 51 (604934672).
+Proof. apply checked; [exact archZ_ok|vm_compute;reflexivity]. Qed.
+Lemma archfast : dual arch 51 270 512 35 51 (-256470214).
+Proof. apply checked; [exact arch_ok|vm_compute;reflexivity]. Qed.
+Lemma postZ34 : dual postZ 34 0 512 0 34 (149272480).
+Proof. apply checked; [exact postZ_ok|vm_compute;reflexivity]. Qed.
+Lemma postZslow : dual postZ 54 0 195 0 54 (484784408).
+Proof. apply checked; [exact postZ_ok|vm_compute;reflexivity]. Qed.
+Lemma postZmid : dual postZ 54 0 270 0 54 (644039408).
+Proof. apply checked; [exact postZ_ok|vm_compute;reflexivity]. Qed.
+Lemma postfast : dual post 54 270 512 35 54 (-220643810).
 Proof. apply checked; [exact post_ok|vm_compute;reflexivity]. Qed.
 End TurnSites.
