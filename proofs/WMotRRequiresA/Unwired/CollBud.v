@@ -63,7 +63,7 @@ Lemma touch_fw : forall (ge : genv) m m' b o1 o2,
 Proof.
   intros ge m m' b o1 o2 K ((y1 & d1 & h1 & y2 & d2 & h2 & (Y1 & D1 & H1) & (Y2 & D2 & H2) & Q) & R). unfold tcell in K.
   assert (KX : forall o x z r, o = o1 \/ o = o2 -> CollWalk.xzr m b o x z r -> CollWalk.xzr m' b o x z r).
-  { intros o x z r Ho (A1 & A2 & A3). split; [ exact (K _ _ _ Ho ltac:(auto 8) A1) | split; [ exact (K _ _ _ Ho ltac:(auto 8) A2) | exact (K _ _ _ Ho ltac:(auto 8) A3) ] ]. }
+  { intros o x z r Ho (A1 & A2 & A3). split; [ exact (K o 160 _ Ho ltac:(auto 8) A1) | split; [ exact (K o 168 _ Ho ltac:(auto 8) A2) | exact (K o 504 _ Ho ltac:(auto 8) A3) ] ]. }
   split.
   - exists y1, d1, h1, y2, d2, h2.
     split; [ split; [ exact (K o1 O_POSY _ (or_introl eq_refl) ltac:(unfold O_POSY; auto 8) Y1) | split;
