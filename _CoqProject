@@ -626,6 +626,7 @@ proofs/WMotRRequiresA/Unwired/OrientLeaf.v
 proofs/WMotRRequiresA/Unwired/SpawnHold.v
 proofs/WMotRRequiresA/Unwired/OtherTab.v
 proofs/WMotRRequiresA/Unwired/StarNat.v
+proofs/WMotRRequiresA/Unwired/PoleNat.v
 proofs/WMotRRequiresA/Unwired/SparkNat.v
 proofs/WMotRRequiresA/Unwired/ChildRun.v
 proofs/WMotRRequiresA/Unwired/ScriptHold.v
