@@ -23,7 +23,7 @@ From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight 
 From SM64.Proofs.WMotRRequiresA Require PoleNative ObjWorld ObjRing ObjLoop ObjCensus BhvVM RenderKeep ClearKeep FfWorld CollWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace SavePin HoldMore SurfSame WallOff BuddyPlace BuddyEnv BuddyFit EnvStage EnvUnl ObjLists NonTerWalk
-  OtherKeep LidUpd ListRel SpawnWalk ScriptHold ScriptEntry PoleNat PoleHold.
+  OtherKeep MarioKeep LidUpd ListRel SpawnWalk ScriptHold ScriptEntry PoleNat PoleHold.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -96,15 +96,34 @@ Notation FS := (NW.FS lp bm bc oc0 SafeB pool la).
 Notation SF := (HoldSame.SF lp).
 
 (* ---- 1. the keep lemma ---- *)
+(* what the keep lemma reads of the object world: true in the middle of Mario's turn too, where the slot's own VM cells
+   need not be (vm_ok: his first turn pushes the stack before curBhvCommand is written) *)
+Record KB (gmo : block) (m : mem) (rs : list (list Z)) : Prop := {
+  kb_r : OW.rings m pool la = Some rs;
+  kb_nd : NoDup (concat rs);
+  kb_m : exists k, In k (nth 0%nat rs []) /\ Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool k);
+  kb_s : forall k, In k (concat rs) -> exists b o, Mem.load Mint32 m pool (k * OW.OSZ + OW.O_CMD) = Some (Vptr b o);
+  kb_c : OW.scr_ok G m }.
+Lemma kb_of : forall fl gol gmo sdp gdi m rs fs, OW.ow_core G pool la fl gol gmo sdp gdi bm m rs fs -> KB gmo m rs.
+Proof.
+  intros fl gol gmo sdp gdi m rs fs W. constructor.
+  - exact (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W).
+  - exact (NoDup_app_remove_r _ _ (proj1 (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ W))).
+  - destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (km & I & L & _). exists km. exact (conj I L).
+  - intros k I. destruct (OW.ow_script _ _ _ _ _ _ _ _ _ _ _ _ W k I) as (id & b & o & _ & _ & L). exists b, o. exact L.
+  - exact (OW.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W).
+Qed.
+(* his cells that are read: his object's x and z, his hitbox *)
+Definition DH (d : Z) : Prop := MarioKeep.DM d \/ 504 <= d < 512.
 Section KEEP.
-Variables (m m' : mem) (k0 : Z) (fl gol gmo sdp gdi PB : block) (no so : ptrofs) (rs : list (list Z)) (fs : list Z) (L0 : nat).
-Hypothesis W : OW.ow_core G pool la fl gol gmo sdp gdi bm m rs fs.
+Variables (m m' : mem) (k0 : Z) (gmo PB : block) (no so : ptrofs) (rs : list (list Z)) (L0 : nat).
+Hypothesis W : KB gmo m rs.
 Hypothesis Hmo : Genv.find_symbol G OLP._gMarioObject = Some gmo.
 Hypothesis Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB.
 Hypothesis Ik : In k0 (nth L0 rs []).
 Hypothesis Ln : In L0 OL.nt_rings.
 (* or it is Mario's own slot, whose cells the step keeps (MarioKeep) *)
-Hypothesis L4 : (L0 <> 0%nat \/ LidUpd.KDg pool k0 LidUpd.Dk m m') /\ L0 <> 4%nat /\ L0 <> 9%nat.
+Hypothesis L4 : (L0 <> 0%nat \/ LidUpd.KDg pool k0 DH m m') /\ L0 <> 4%nat /\ L0 <> 9%nat.
 Hypothesis K : OtherKeep.Hk lp pool la PB no so rs k0 m m'.
 Hypothesis S : OtherKeep.same_scr pool k0 m m'.
 Hypothesis F : SF m m'.
@@ -112,10 +131,10 @@ Hypothesis X : ListRel.LSR G k0 m m'.
 Hypothesis Vw : forall v, rd_view G m = Some v -> rd_view G m' = Some v.
 Hypothesis Gx : SpawnWalk.GFP lp m'.
 Hypothesis O' : OW.obj_w G bm m'.
-Let Vr : OW.rings m pool la = Some rs := OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W.
+Let Vr : OW.rings m pool la = Some rs := kb_r _ _ _ W.
 Lemma ne_k0 : forall i j, i <> L0 -> In j (nth i rs []) -> j <> k0.
 Proof.
-  intros i j N I ->. pose proof (OW.ow_part _ _ _ _ _ _ _ _ _ _ _ _ W) as (Nd & _). exact (CollWalk.nodup_disj rs i L0 k0 (NoDup_app_remove_r _ _ Nd) N I Ik).
+  intros i j N I ->. exact (CollWalk.nodup_disj rs i L0 k0 (kb_nd _ _ _ W) N I Ik).
 Qed.
 Lemma nth_rr : forall i id l, (i < OW.NLIST)%nat -> ring_runs G m pool la i id = Some l -> forall j, In j l -> In j (nth i rs []).
 Proof. intros i id l Hi E j I. unfold ring_runs in E. rewrite (ObjLoop.rings_nth _ _ _ _ Vr i Hi) in E. injection E as <-. exact (proj1 (proj1 (filter_In _ _ _) I)). Qed.
@@ -125,12 +144,12 @@ Lemma c9 : forall i j ch d x, (i = 4 \/ i = 9)%nat -> In j (nth i rs []) -> Othe
 Proof.
   intros i j ch d x Hi I D L. apply OtherKeep.rd_cE in D. refine (OtherKeep.hk9 lp pool la PB no so rs k0 m m' i j K Hi I (ne_k0 i j ltac:(lia) I) ch d x _ L). intros z Hz. unfold LidUpd.Dk. lia.
 Qed.
-Lemma c0 : forall j ch d x, In j (nth 0 rs []) -> 248 <= d -> d + size_chunk ch <= 608 ->
+Lemma c0 : forall j ch d x, In j (nth 0 rs []) -> 504 <= d -> d + size_chunk ch <= 512 ->
   Mem.load ch m pool (j * OW.OSZ + d) = Some x -> Mem.load ch m' pool (j * OW.OSZ + d) = Some x.
 Proof.
   intros j ch d x I D1 D2 L. destruct (Z.eq_dec j k0) as [-> | N].
-  - destruct L4 as ([N0 | KO] & _); [ destruct (ne_k0 0%nat k0 ltac:(lia) I eq_refl) | ]. apply (KO ch d x); [ intros z Hz; unfold LidUpd.Dk; lia | exact L ].
-  - exact (OtherKeep.hk0 lp pool la PB no so rs k0 m m' j ch d x K I N ltac:(lia) D2 (or_intror (or_intror D1)) L).
+  - destruct L4 as ([N0 | KO] & _); [ destruct (ne_k0 0%nat k0 ltac:(lia) I eq_refl) | ]. apply (KO ch d x); [ intros z Hz; unfold DH; lia | exact L ].
+  - exact (OtherKeep.hk0 lp pool la PB no so rs k0 m m' j ch d x K I N ltac:(lia) ltac:(lia) ltac:(right; right; lia) L).
 Qed.
 Lemma cg : forall ch id z x, OtherKeep.g_ok ch id z = true -> gl G m ch id z = Some x -> gl G m' ch id z = Some x.
 Proof. intros ch id z x N H. exact (OtherKeep.hk_gl lp pool la PB no so Gl rs k0 m m' ch id z x K N H). Qed.
@@ -138,7 +157,7 @@ Lemma cgb : forall ch id b z x, OtherKeep.g_ok ch id z = true -> Genv.find_symbo
 Proof. intros ch id b z x N Sb H. pose proof (cg ch id z x N) as Q. unfold gl in Q. rewrite Sb, !CM.load_eq in Q. exact (Q H). Qed.
 Lemma Vc : forall j, In j (nth 9 rs []) \/ In j (nth 4 rs []) -> exists b o, Mem.load Mint32 m pool (j * OW.OSZ + OW.O_CMD) = Some (Vptr b o).
 Proof.
-  intros j Hj. destruct (OW.ow_script _ _ _ _ _ _ _ _ _ _ _ _ W j) as (id & b & o & _ & _ & L); [ destruct Hj as [Hj | Hj]; exact (ObjRing.nth_in_concat _ _ _ Hj) | ]. exists b, o. exact L.
+  intros j Hj. apply (kb_s _ _ _ W j). destruct Hj as [Hj | Hj]; exact (ObjRing.nth_in_concat _ _ _ Hj).
 Qed.
 Lemma rr : forall i id l, (i = 4 \/ i = 9)%nat -> ring_runs G m pool la i id = Some l -> ring_runs G m' pool la i id = Some l.
 Proof. intros i id l Hi E. rewrite <- E. eapply OtherKeep.ringr_same; eauto using Vc. Qed.
@@ -175,7 +194,7 @@ Proof.
     intros hd s x y z q Wh Ol A1 A2 A3 A4. destruct (t_miss _ hd s x y z q Wh Ol (or_introl eq_refl)) as (W0 & O0 & T). exact (T (W3 hd s x y z q W0 O0 A1 A2 A3 A4)).
   - intros T. destruct (Hy T) as (bs & y & Sb & Ly & By). exists bs, y. split; [ exact Sb | split; [ | exact By ] ].
     apply (cgb _ level_update._gMarioStates); [ vm_compute; reflexivity | exact Sb | exact Ly ].
-  - destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ W) as (km & I1 & Lm & _). rewrite Hmo in Sg. injection Sg as <-. rewrite Lm in Lg. unfold OW.slot_v in Lg. injection Lg as <- <-.
+  - destruct (kb_m _ _ _ W) as (km & I1 & Lm). rewrite Hmo in Sg. injection Sg as <-. rewrite Lm in Lg. unfold OW.slot_v in Lg. injection Lg as <- <-.
     pose proof (ObjLoop.ring_k _ _ _ _ 0%nat _ Vr ltac:(unfold OW.NLIST; lia) I1) as Hk.
     exists gmo, pool, (Ptrofs.repr (km * OW.OSZ)), r, h. split; [ exact Hmo | split; [ apply (cgb _ OLP._gMarioObject); [ vm_compute; reflexivity | exact Hmo | exact Lm ] | ] ].
     rewrite Ptrofs.unsigned_repr in * by (rewrite ObjLoop.maxu; unfold OW.OSZ, OW.NSLOT in *; lia).
@@ -225,7 +244,7 @@ Proof.
   - apply (ListRel.lq_back G k0 pool la Hp Hl ListRel.wide m' L0).
     + apply (proj1 X ListRel.wide _ ListRel.bset_wide). apply (ListRel.lq_of G k0 pool la Hp Hl ListRel.wide m L0).
       * exact (ListRel.lists_wide _ _ G m (incl_appl _ (incl_refl _)) E).
-      * exact (OW.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W).
+      * exact (kb_c _ _ _ W).
       * intros L rs1 R1 I. rewrite Vr in R1. injection R1 as <-. destruct (Nat.eq_dec L L0) as [-> | N]; [ reflexivity | destruct (ne_k0 L k0 N I eq_refl) ].
     + destruct S as (b1 & o1 & o2 & L1 & L2). rewrite Lb in L1. injection L1 as <- <-. exists id, b, o2.
       split; [ apply in_or_app; left; exact Ic | exact (conj Il (conj Sb L2)) ].
@@ -262,7 +281,7 @@ Proof.
     (FfWorld.lvl_w_cam _ _ Lv) (BE.be_pin _ _ (proj1 (proj2 (proj2 (proj2 (conj H1 H2)))))) t m' vr Ev HH0) as (H' & K & LK & _ & Vw & S & X & Gx).
   assert (Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB).
   { intros id0 b Sb ->. pose proof (Genv.genv_symb_range _ _ Sb) as Q. exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q Np)). }
-  refine (keep_h5 m m' k fl gol gmo sdp gdi PB no so rs fs L W Smo Gl Ik _ ltac:(split; [ left; lia | lia ]) K S (SurfSame.lk_sf lp PB no bnp Snp bm m O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') i Hi H' (conj H1 H2)).
+  refine (keep_h5 m m' k gmo PB no so rs L (kb_of _ _ _ _ _ _ _ _ W) Smo Gl Ik _ ltac:(split; [ left; lia | lia ]) K S (SurfSame.lk_sf lp PB no bnp Snp bm m O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') i Hi H' (conj H1 H2)).
   unfold OL.nt_rings. cbn [In]. lia.
 Qed.
 
@@ -410,7 +429,7 @@ Proof.
   assert (Vk : LidView.cam_ok lp PB no so g) by exact (LidView.cam_ok_w lp PB no so g bnp bsp (FfWorld.lvl_w_cam _ _ Lv) Snp Ssp L2 L1).
   destruct (ScriptHold.hold_end lp pool la gmo PB no so Hp Hl Smo Gl OW.POLES (proj2 PoleHold.chk_pole) k rs g R Rn bnp bm Snp L2 O Vc
     (ex_intro _ kn (conj I2 (conj (fun E => CollWalk.nodup_disj rs 0 10 k Nr ltac:(lia) (eq_ind kn (fun j => In j (nth 0 rs [])) I2 k E) Ik) Ln))) Vk m' Cg (proj1 (proj1 (proj1 H)))) as (H' & K & LK & _ & Vw & S & X & Gx).
-  refine (keep_h5 g m' k fl1 gol1 gmo sdp1 gdi1 PB no so rs fs1 10%nat W Smo Gl Ik _ ltac:(split; [ left; lia | lia ]) K S (SurfSame.lk_sf lp PB no bnp Snp bm g O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') HF.Sn0 (or_introl eq_refl) H' H).
+  refine (keep_h5 g m' k gmo PB no so rs 10%nat (kb_of _ _ _ _ _ _ _ _ W) Smo Gl Ik _ ltac:(split; [ left; lia | lia ]) K S (SurfSame.lk_sf lp PB no bnp Snp bm g O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') HF.Sn0 (or_introl eq_refl) H' H).
   unfold OL.nt_rings. cbn [In]. lia.
 Qed.
 
