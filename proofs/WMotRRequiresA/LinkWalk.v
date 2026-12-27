@@ -238,7 +238,13 @@ Definition skipl : list ident := al4 ++ [POOL; OLP._gObjectListArray; OLP._gFree
 (* ---------------------------------------------------------------------- *)
 (* 3. Soundness.                                                            *)
 (* ---------------------------------------------------------------------- *)
+(* the lists the running slot may be on: those under this.  12, but for the one body that spawns from list 12
+   (Unwired/SparkNat: it looks at the free list first, so nothing is evicted) *)
+Definition RLim : Type := nat.
+Existing Class RLim.
+Global Instance rl12 : RLim | 100 := 12%nat.
 Section SOUND.
+  Context {LM : RLim}.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
   Hypothesis Hsq : sqrtf_spec.
@@ -284,7 +290,7 @@ Section SOUND.
     i_co : Mem.load Mint32 m gB 0 = Some (Vptr pool oc);
     i_go : Mem.load Mint32 m gol 0 = Some (Vptr la Ptrofs.zero);
     i_ls : exists rs fs, OW.rings m pool la = Some rs /\ OW.free_list m pool fl = Some fs /\ NoDup (concat rs ++ fs)
-             /\ exists i, (i < 12)%nat /\ In k0 (nth i rs []);
+             /\ exists i, (i < LM)%nat /\ In k0 (nth i rs []);
     i_rs : OW.resp_ok G pool m k0;
     i_gf : OW.gfx_ok G pool m;
     i_au : FfWorld.aud_w G m;
@@ -447,7 +453,7 @@ Section SOUND.
 
   Lemma inv_mk2 : forall m m', LInv m -> Mem.unchanged_on GK2 m m' ->
     (exists rs fs, OW.rings m' pool la = Some rs /\ OW.free_list m' pool fl = Some fs /\ NoDup (concat rs ++ fs)
-       /\ exists i, (i < 12)%nat /\ In k0 (nth i rs [])) -> OW.gfx_ok G pool m' -> FfWorld.aud_w G m' -> LInv m'.
+       /\ exists i, (i < LM)%nat /\ In k0 (nth i rs [])) -> OW.gfx_ok G pool m' -> FfWorld.aud_w G m' -> LInv m'.
   Proof.
     intros m m' [N C O _ RS _ _ S T] R L' GF A. constructor; [ | | | exact L' | exact (vm_resp m m' N R RS) | exact GF | exact A | | ].
     - exact (Ple_trans _ _ _ N (Mem.unchanged_on_nextblock _ _ _ R)).
@@ -462,7 +468,7 @@ Section SOUND.
   Qed.
   Lemma inv_mk : forall m m', LInv m -> LRel m m' ->
     (exists rs fs, OW.rings m' pool la = Some rs /\ OW.free_list m' pool fl = Some fs /\ NoDup (concat rs ++ fs)
-       /\ exists i, (i < 12)%nat /\ In k0 (nth i rs [])) -> OW.gfx_ok G pool m' -> FfWorld.aud_w G m' -> LInv m'.
+       /\ exists i, (i < LM)%nat /\ In k0 (nth i rs [])) -> OW.gfx_ok G pool m' -> FfWorld.aud_w G m' -> LInv m'.
   Proof. intros m m' H R. exact (inv_mk2 m m' H (Mem.unchanged_on_implies _ _ _ _ R (fun b z Hz _ => proj1 Hz))). Qed.
 
   Definition DFP2 (b : block) (z : Z) : Prop := DFP b z /\ ~ VMC b z.
@@ -530,10 +536,13 @@ Section SOUND.
     exact (SpawnNv.pin lp _ _ _ _ _ (oLO lp H12 i q Hn) Edm Hs Hff).
   Qed.
 
-  Lemma spawn_leaf : forall b fd, Genv.find_symbol G SPAWN = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
-    l_sem fd [any; any; any; AB] true.
+  (* an eviction takes list 12's head: the running slot is on another list, or there is a free slot *)
+  Definition ROOM (m : mem) : Prop := LM = 12%nat \/ forall fs, OW.free_list m pool fl = Some fs -> fs <> [].
+  Lemma spawn_room : forall b fd, Genv.find_symbol G SPAWN = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+    forall m vargs t m' vres, eval_funcall function_entry2 G m fd vargs t m' vres -> Forall2 akv [any; any; any; AB] vargs -> LInv m -> ROOM m ->
+      LInv m' /\ LRel m m' /\ (true = true -> slotv vres).
   Proof.
-    intros b fd Hs Hff m vargs t m' vres Hev Hva H.
+    intros b fd Hs Hff m vargs t m' vres Hev Hva H HR.
     assert (Efd : fd = Internal object_helpers.f_spawn_object_at_origin)
       by (refine (is_fn 21 _ _ _ _ _ Hs Hff); vm_compute; reflexivity).
     rewrite Efd in Hev. repeat match goal with Hx : Forall2 akv _ _ |- _ => inversion Hx; subst; clear Hx end.
@@ -560,7 +569,8 @@ Section SOUND.
     assert (NK : NoDup (concat rs1 ++ k :: fs') /\ In k0 (nth i0 rs1 [])).
     { destruct Tk as [(E & _ & ->) | (E & E' & (l & t1 & r & E12 & -> & _))].
       - subst fs. split; assumption.
-      - subst fs fs'. assert (L12 : (12 < List.length rs)%nat) by (rewrite Len; change OW.NLIST with 13%nat; lia). split.
+      - subst fs fs'. assert (L12 : (12 < List.length rs)%nat) by (rewrite Len; change OW.NLIST with 13%nat; lia).
+        assert (I12 : (i0 < 12)%nat) by (destruct HR as [HR | HR]; [ rewrite HR in Hi0; exact Hi0 | exfalso; exact (HR [] L2 eq_refl) ]). split.
         + exact (Permutation_NoDup (Permutation_sym (UnloadOw.perm_rs rs [] [] l 12 k L12 E12)) L3).
         + rewrite ObjRing.upd_nth_ne by lia. exact K0. }
     destruct NK as (ND1 & K1). pose proof (nodup_mid _ _ _ _ ND1 (in_cat _ _ _ K1)) as Nk.
@@ -607,6 +617,9 @@ Section SOUND.
       split; [ | left; exact N2 ].
       split; [ intros [(E' & _) | (E' & _)]; [ exact (N2 E') | exact (N5 E') ] | intros [(E' & _) | [E' | E']]; [ exact (N2 E') | exact (N3 E') | exact (N4 E') ] ].
   Qed.
+  Lemma spawn_leaf : LM = 12%nat -> forall b fd, Genv.find_symbol G SPAWN = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+    l_sem fd [any; any; any; AB] true.
+  Proof. intros E b fd Hs Hff m vargs t m' vres Hev Hva H. exact (spawn_room b fd Hs Hff m vargs t m' vres Hev Hva H (or_introl E)). Qed.
   Lemma sqrtf_leaf : forall b fd, Genv.find_symbol G math_util._sqrtf = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
     l_sem fd [any] false.
   Proof.

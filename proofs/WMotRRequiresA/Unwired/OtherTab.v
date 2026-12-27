@@ -108,4 +108,4 @@ Proof.
   exists i. destruct ks; [ exact I | discriminate E2 ].
 Qed.
 Definition other_hold := fun lp H12 Hsq pool gB la fl bpg gol PB no so Hp HgB Hl Hf Hb Hgl Gl k0 Hk0 rs m Vr bnp bsp bna bsa bdp lo Snp Ssp Sna Ssa Sdp LY gmo Hmo =>
-  tab_hold lp H12 Hsq pool gB la fl bpg gol PB no so Hp HgB Hl Hf Hb Hgl Gl k0 Hk0 rs m Vr bnp bsp bna bsa bdp lo Snp Ssp Sna Ssa Sdp LY gmo Hmo otab otab_ok.
+  tab_hold lp H12 Hsq pool gB la fl bpg gol PB no so Hp HgB Hl Hf Hb Hgl Gl k0 Hk0 rs m Vr bnp bsp bna bsa bdp lo Snp Ssp Sna Ssa Sdp LY gmo Hmo eq_refl otab otab_ok.

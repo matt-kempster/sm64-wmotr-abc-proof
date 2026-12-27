@@ -172,6 +172,7 @@ Proof. vm_compute. reflexivity. Qed.
 
 (* ---- 2. soundness ---- *)
 Section SOUND.
+  Context {LM : RLim}.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
   Hypothesis Hsq : sqrtf_spec.
@@ -401,17 +402,18 @@ Section SOUND.
     - split; [ | exact (ObjRing.upd_nth_ne rs 12 i l [] Hi) ]. subst fs. rewrite app_nil_r in N. intros I.
       apply (ObjRing.nodup_concat_disj rs i 12 k N Hi I). rewrite E12. left. reflexivity.
   Qed.
-  Lemma spawn_w : forall b fd, Genv.find_symbol G SPAWN = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
-    w_sem fd [any; any; any; AB] true.
+  Lemma spawn_wr : forall b fd, Genv.find_symbol G SPAWN = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+    forall m vargs t m' vres, eval_funcall function_entry2 G m fd vargs t m' vres -> Forall2 akw [any; any; any; AB] vargs -> WInv m -> ROOM pool fl m ->
+      WInv m' /\ WRel m m' /\ (true = true -> slotw vres).
   Proof.
-    intros b fd Hs Hff m vargs t m' vres Hev Hva HX. pose proof (j_l m HX) as H.
+    intros b fd Hs Hff m vargs t m' vres Hev Hva HX HR. pose proof (j_l m HX) as H.
     assert (Efd : fd = Internal object_helpers.f_spawn_object_at_origin)
       by (refine (is_fn lp H12 21 _ _ _ _ _ Hs Hff); vm_compute; reflexivity).
     repeat match goal with Hx : Forall2 akw _ _ |- _ => inversion Hx; subst; clear Hx end.
     match goal with Hx : akw AB _ |- _ => pose proof Hx as HB; destruct Hx as (s & bs & Hin & Sbs & ->) end.
     match type of Hev with eval_funcall _ _ _ _ ?va _ _ _ => assert (HvL : Forall2 (akv lp pool gB k0 nb0) [any; any; any; AB] va)
       by (constructor; [ exact I | constructor; [ exact I | constructor; [ exact I | constructor; [ exact HB | constructor ] ] ] ]) end.
-    destruct (spawn_leaf lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 b _ Hs Hff m _ t m' vres Hev HvL H) as (I' & RF & _). pose proof (lx_of m m' RF) as Rl. clear HvL HB.
+    destruct (spawn_room lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 b _ Hs Hff m _ t m' vres Hev HvL H HR) as (I' & RF & _). pose proof (lx_of m m' RF) as Rl. clear HvL HB.
     destruct (i_ls _ _ _ _ _ _ _ _ _ H) as (rs & fs & L1 & L2 & L3 & i0 & Hi0 & K0). pose proof (w_nb m HX) as N.
     destruct (i_sc _ _ _ _ _ _ _ _ _ H s bs Hin Sbs) as (w & Lw & W13 & W4 & W5 & W10). pose proof (j_9 m HX s bs w Hin Sbs Lw) as W9.
     destruct (ObjOrigin.origin_real lp H12 pool la fl bpg gol Hp Hl Hf Hb Hgl m rs fs _ _ _ bs Ptrofs.zero w _ _ _
@@ -420,7 +422,9 @@ Section SOUND.
       as (m1 & rs1 & k & fs' & Tk & Hk & Ev & R' & F' & Gx & U & Fc).
     pose proof (FullPool.took_unch lp pool la fl bpg _ _ _ _ _ _ _ Tk) as U1.
     pose proof (took_n _ _ _ _ _ _ _ L3 Tk) as TK.
-    assert (Nk : k <> k0) by (intros ->; exact (proj1 (TK i0 ltac:(lia)) K0)).
+    assert (Nk : k <> k0).
+    { intros ->. destruct HR as [HR | HR]; [ rewrite HR in Hi0; exact (proj1 (TK i0 ltac:(clear - Hi0; lia)) K0) | ].
+      destruct Tk as [(E1 & _) | (E1 & _)]; [ | exact (HR fs L2 E1) ]. subst fs. exact (nodup_mid _ _ _ _ L3 (in_cat _ _ _ K0) eq_refl). }
     destruct (j_r m HX rs L1) as (Q9 & Q4 & QQ).
     assert (Nq : ~ Q k) by (intros K; destruct (QQ k K) as (_ & i & Hi & I); exact (proj1 (TK i ltac:(lia)) I)).
     assert (Len : List.length rs1 = OW.NLIST).
@@ -469,6 +473,9 @@ Section SOUND.
       + intros z Hz. unfold OW.O_CMD in Hz. cbn [size_chunk] in Hz. split; [ reflexivity | lia ].
     - intros _ b0 o0 E. rewrite Ev in E. injection E as <- <-. split; [ reflexivity | exists k; auto ].
   Qed.
+  Lemma spawn_w : LM = 12%nat -> forall b fd, Genv.find_symbol G SPAWN = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+    w_sem fd [any; any; any; AB] true.
+  Proof. intros E b fd Hs Hff m vargs t m' vres Hev Hva H. exact (spawn_wr b fd Hs Hff m vargs t m' vres Hev Hva H (or_introl E)). Qed.
   Lemma sqrtf_w : forall b fd, Genv.find_symbol G math_util._sqrtf = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
     w_sem fd [any] false.
   Proof.
@@ -1236,3 +1243,6 @@ Section SOUND.
     split; [ exact I3 | split; [ exact (wrel_trans _ _ _ (wrel_trans _ _ _ R1 R2) R3) | discriminate ] ].
   Qed.
 End SOUND.
+Lemma winv_lm : forall {a b : RLim} {lp pool gB la fl gol k0 nb0 Q R9 R4 m}, a = b ->
+  WInv (LM := a) lp pool gB la fl gol k0 nb0 Q R9 R4 m -> WInv (LM := b) lp pool gB la fl gol k0 nb0 Q R9 R4 m.
+Proof. intros a b lp pool gB la fl gol k0 nb0 Q R9 R4 m -> H. exact H. Qed.

@@ -169,7 +169,7 @@ Section BOX.
       + intros id co Hco. exact (linkorder_comp_env_extends lp p id co (oLO lp H12 i p Hn) Hco).
     - right. unfold a_find, l_leaves in Hl'. cbn [find fst] in Hl'.
       destruct (Pos.eqb SPAWN f) eqn:E1; [ apply Pos.eqb_eq in E1; subst f; injection Hl' as <-;
-        exact (spawn_leaf lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 b fd Hs Hff) | ].
+        exact (spawn_leaf lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 eq_refl b fd Hs Hff) | ].
       destruct (Pos.eqb math_util._sqrtf f) eqn:E2; [ apply Pos.eqb_eq in E2; subst f; injection Hl' as <-;
         exact (sqrtf_leaf lp H12 Hsq pool gB la fl gol k0 nb0 b fd Hs Hff) | ].
       destruct (Pos.eqb math_util._mtxf_rotate_zxy_and_translate f) eqn:E3; [ apply Pos.eqb_eq in E3; subst f; injection Hl' as <-;
@@ -381,12 +381,12 @@ Section BOX.
 
   (* LInv from the clauses: obj_w's ow_gol, ow_rings, ow_free, ow_part,
      ow_resp, ow_gfx, ow_scr; the slot's list is not 12; lvl_w's audio and TABS *)
-  Theorem linv_of : forall m rs fs, Ple nb0 (Mem.nextblock m) ->
+  Theorem linv_of : forall {lm : RLim} m rs fs, Ple nb0 (Mem.nextblock m) ->
     Mem.load Mint32 m gB 0 = Some (Vptr pool (Ptrofs.repr (k0 * OW.OSZ))) -> Mem.load Mint32 m gol 0 = Some (Vptr la Ptrofs.zero) ->
     OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some fs -> NoDup (concat rs ++ fs) ->
-    (exists i, (i < 12)%nat /\ In k0 (nth i rs [])) -> OW.resp_ok G pool m k0 -> OW.gfx_ok G pool m -> FfWorld.aud_w G m -> OW.scr_ok G m -> TABS G m -> INV m.
+    (exists i, (i < lm)%nat /\ In k0 (nth i rs [])) -> OW.resp_ok G pool m k0 -> OW.gfx_ok G pool m -> FfWorld.aud_w G m -> OW.scr_ok G m -> TABS G m -> LInv (LM := lm) lp pool gB la fl gol k0 nb0 m.
   Proof.
-    intros m rs fs N C O L1 L2 L3 L4 RS GF A S T. constructor; [ exact N | exact C | exact O | exists rs, fs; exact (conj L1 (conj L2 (conj L3 L4))) | exact RS | exact GF | exact A | | exact T ].
+    intros lm m rs fs N C O L1 L2 L3 L4 RS GF A S T. constructor; [ exact N | exact C | exact O | exists rs, fs; exact (conj L1 (conj L2 (conj L3 L4))) | exact RS | exact GF | exact A | | exact T ].
     intros s b Hs Sb. pose proof (proj1 (forallb_forall _ _) bset_ok s Hs) as E. cbv beta in E. apply andb_prop in E as [E1 E2].
     apply existsb_exists in E2 as (x & Hx & E2). apply Pos.eqb_eq in E2. subst x.
     unfold sp_scr in E1. destruct (BhvVM.words s) as [| d l] eqn:W; [ discriminate E1 | ]. destruct d; try discriminate E1.

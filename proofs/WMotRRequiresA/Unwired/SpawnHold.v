@@ -134,7 +134,7 @@ Section BOX.
       + intros id co Hco. exact (linkorder_comp_env_extends lp p id co (oLO lp H12 i p Hn) Hco).
     - right. unfold a_find, l_leaves in Hl'. cbn [find fst] in Hl'.
       destruct (Pos.eqb SPAWN f) eqn:E1; [ apply Pos.eqb_eq in E1; subst f; injection Hl' as <-;
-        exact (spawn_w lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q W L9 L4 HW b fd Hs Hff) | ].
+        exact (spawn_w lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q W L9 L4 HW eq_refl b fd Hs Hff) | ].
       destruct (Pos.eqb math_util._sqrtf f) eqn:E2; [ apply Pos.eqb_eq in E2; subst f; injection Hl' as <-;
         exact (sqrtf_w lp H12 Hsq pool gB la fl gol k0 nb0 Q W L9 L4 b fd Hs Hff) | ].
       destruct (Pos.eqb math_util._mtxf_rotate_zxy_and_translate f) eqn:E3; [ apply Pos.eqb_eq in E3; subst f; injection Hl' as <-;
@@ -163,7 +163,7 @@ Section BOX.
       + intros id co Hco. exact (linkorder_comp_env_extends lp p id co (oLO lp H12 i p Hn) Hco).
     - right. unfold a_find, l_leaves in Hl'. cbn [find fst] in Hl'.
       destruct (Pos.eqb SPAWN f) eqn:E1; [ apply Pos.eqb_eq in E1; subst f; injection Hl' as <-;
-        exact (spawn_leaf lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 b fd Hs Hff) | ].
+        exact (spawn_leaf lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 eq_refl b fd Hs Hff) | ].
       destruct (Pos.eqb math_util._sqrtf f) eqn:E2; [ apply Pos.eqb_eq in E2; subst f; injection Hl' as <-;
         exact (sqrtf_leaf lp H12 Hsq pool gB la fl gol k0 nb0 b fd Hs Hff) | ].
       destruct (Pos.eqb math_util._mtxf_rotate_zxy_and_translate f) eqn:E3; [ apply Pos.eqb_eq in E3; subst f; injection Hl' as <-;
@@ -499,6 +499,7 @@ End BOX.
 
 (* ---- 3. clause H ---- *)
 Section KEEP.
+  Context {LM : RLim}.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
   Hypothesis Hsq : sqrtf_spec.
@@ -534,7 +535,7 @@ Section KEEP.
   Theorem spw_of : forall m fs, Ple (Genv.genv_next G) (Mem.nextblock m) ->
     Mem.load Mint32 m gB 0 = Some (Vptr pool (Ptrofs.repr oo)) -> Mem.load Mint32 m gol 0 = Some (Vptr la Ptrofs.zero) ->
     OW.rings m pool la = Some rs -> OW.free_list m pool fl = Some fs -> NoDup (concat rs ++ fs) ->
-    (exists i, (i < 12)%nat /\ In k0 (nth i rs [])) -> OW.resp_ok G pool m k0 -> OW.gfx_ok G pool m -> FfWorld.aud_w G m -> OW.scr_ok G m -> TABS G m -> OPT lp pool k0 m -> PIN lp m -> SpW m.
+    (exists i, (i < LM)%nat /\ In k0 (nth i rs [])) -> OW.resp_ok G pool m k0 -> OW.gfx_ok G pool m -> FfWorld.aud_w G m -> OW.scr_ok G m -> TABS G m -> OPT lp pool k0 m -> PIN lp m -> SpW m.
   Proof.
     intros m fs N C O L1 L2 L3 L4 RS GF A Sc T OP PI. split; [ exact N | ]. constructor.
     - exact (linv_of lp pool gB la fl gol k0 _ m rs fs (Ple_refl _) C O L1 L2 L3 L4 RS GF A Sc T).
@@ -707,6 +708,7 @@ Section KEEP.
   Variable gmo : block.
   Hypothesis Hmo : Genv.find_symbol G OLP._gMarioObject = Some gmo.
   Section TAB.
+  Hypothesis HL12 : LM = 12%nat.
   Variable T : list (ident * nat * list ak).
   Hypothesis Tok : forallb (w_ent_ok [] (tof T)) T = true.
   Definition rsl_kept (m m' : mem) : Prop := forall ch d v, (exists r, In r RSL /\ fst r <= d /\ d + size_chunk ch <= snd r /\ (d + size_chunk ch <= 104 \/ 108 <= d)) ->
@@ -722,8 +724,8 @@ Section KEEP.
     SpW m' /\ OtherKeep.Hk lp pool la PB no so rs k0 m m' /\ OtherKeep.SDk lp pool k0 m m' /\ (LidPlace.holdp G m -> LidPlace.holdp G m') /\ rsl_kept m m'.
   Proof.
     intros f b fd t m' vr n a Hf0 Sf Ff Ev P B0 B1 B2 L Vc (bs & o & Lc) Vm Vk N1 N2 N3.
-    destruct (tof_sem lp H12 Hsq pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) trk _ _ trk0 [] eq_refl T Tok f [] Hf0 b fd Sf Ff m [] t m' vr Ev (Forall2_nil _) (proj2 P))
-      as (I' & R & _).
+    destruct (tof_sem lp H12 Hsq pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) trk _ _ trk0 [] eq_refl T Tok f [] Hf0 b fd Sf Ff m [] t m' vr Ev (Forall2_nil _) (winv_lm HL12 (proj2 P)))
+      as (I' & R & _). apply (winv_lm (eq_sym HL12)) in I'.
     split; [ exact (spw_back m' _ I' (proj1 P)) | split; [ exact (keep_hk [] m m' P I' R) | split; [ exact (proj1 (proj2 (keep_sd [] m m' n a B0 R B1 B2 L))) | split ] ] ].
     2:{ intros ch d v (r & Ir & D1 & D2 & D3) Ld. refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj1 R) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) (proj1 P)) _) Ld).
         intros z Hz. split; [ right | split; [ exact (x_pool lp pool Hp z) | intros (_ & X); lia ] ]. split; [ reflexivity | ]. exists r. split; [ exact Ir | lia ]. }
@@ -732,5 +734,5 @@ Section KEEP.
     - intros _ E. congruence.
   Qed.
   End TAB.
-  Definition spawn_hold := tab_hold ltab all_ok.
+  Definition spawn_hold := fun E => tab_hold E ltab all_ok.
 End KEEP.
