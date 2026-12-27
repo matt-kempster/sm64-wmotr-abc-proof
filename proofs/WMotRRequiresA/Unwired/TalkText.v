@@ -171,7 +171,7 @@ Proof. apply (sym_neq _ _ Hpb). intros E. vm_compute in E. discriminate E. Qed.
 (* what the push needs of the memory: Mario's cells, the buddy's cells, the walls of the strip *)
 Record atb (x y z : float32) (m : mem) : Prop := {
   ab_w : world G bm m;
-  ab_q : forall X Z, near X Z = true -> quiet G m X Z;
+  ab_q : forall X Z lb, near X Z = true -> quiet G m X lb Z;
   ab_s : sine_ok G m;
   ab_x : Mem.load Mfloat32 m bm 60 = Some (Vsingle x);
   ab_y : Mem.load Mfloat32 m bm 64 = Some (Vsingle y);
@@ -227,10 +227,10 @@ Proof using All.
 Qed.
 
 (* the walls of the strip push nothing (HoldMore.walls_off) *)
-Lemma strip_quiet : forall m v, walls_off G m v -> forall X Z, near X Z = true -> quiet G m X Z.
+Lemma strip_quiet : forall m v, walls_off G m v -> forall X Z lb, near X Z = true -> quiet G m X lb Z.
 Proof.
-  intros m v (W1 & _) X Z N. split; [ exact (near_grid _ _ N) | ]. exists C_STRIP. split; [ exact (near_cell _ _ N) | ].
-  intros hd s y r H O Fy Fr Hr. exact (W1 hd s X y Z r H O N Fy Fr Hr).
+  intros m v (W1 & _) X Z lb N. split; [ exact (near_grid _ _ N) | ]. exists C_STRIP. split; [ exact (near_cell _ _ N) | ].
+  intros hd s y r H O _ Fy Fr Hr. exact (W1 hd s X y Z r H O N Fy Fr Hr).
 Qed.
 (* the searches' world is a fact of every frame-world memory *)
 Theorem ffw_world : forall m, ffw G bm m -> world G bm m.
@@ -319,7 +319,7 @@ Proof using All.
     by (intros ch d w R L; rewrite <- L; apply t3_ld; [ intros _; exact R | intros E; exfalso; exact (Npb E) ]).
   split; try (apply Lb; [ cbn [size_chunk]; lia | assumption ]); try assumption.
   - exact (hk_world G bm m m3 K N A1).
-  - intros X Z Nr. exact (hk_quiet G bm m m3 K N A1 X Z (A2 X Z Nr)).
+  - intros X Z lb Nr. exact (hk_quiet G bm m m3 K N A1 X lb Z (A2 X Z lb Nr)).
   - intros b Sb. destruct (A3 b Sb) as (V & S1 & S2). split; [ unfold Mem.valid_block in *; rewrite t3_nb; exact V | ].
     assert (E : forall ch i, Mem.load ch m3 b i = Mem.load ch m b i).
     { intros ch i. apply t3_ld; intros E; exfalso.

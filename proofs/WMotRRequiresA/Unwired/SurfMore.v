@@ -21,6 +21,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList.
 From SM64.Proofs.WMotRRequiresA Require Import SurfLists SurfLeaves SurfAdd SurfXf SurfRead SurfObj.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidSurf.
+From SM64.Proofs.WMotRRequiresA.Unwired Require SurfWhich SurfPut SurfAdds SurfRel FloorTop.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module SC := surface_collision.
@@ -50,11 +51,18 @@ Definition LST (ge : genv) (m : mem) : Prop := exists P no so bnp bsp bna bsa bd
 Record SM (ge : genv) (obj : val) (m m' : mem) : Prop := {
   sm_n : forall Q : val -> Prop, Q obj -> names ge m Q -> names ge m' Q;
   sm_0 : st0 ge m /\ sns ge m -> st0 ge m' /\ sns ge m';
-  sm_b : nbd ge m -> nbd ge m' }.
+  sm_b : nbd ge m -> nbd ge m';
+  (* 2026-12-27: and where each new surface lies, and on which list *)
+  sm_w : SurfRel.SEP ge m -> SurfRel.SEP ge m' /\ SurfRel.WR ge m m';
+  (* and a static list keeps its order *)
+  sm_c : st0 ge m /\ sns ge m -> forall X Z f Ys z, FloorTop.ctop X Z f Ys z ge m -> FloorTop.ctop X Z f Ys z ge m' }.
 Lemma sm_r : forall ge obj m, SM ge obj m m.
-Proof. intros. constructor; auto. Qed.
+Proof. intros. constructor; auto. intros S. exact (conj S (SurfRel.wr_r ge m)). Qed.
 Lemma sm_t : forall ge obj a b c, SM ge obj a b -> SM ge obj b c -> SM ge obj a c.
-Proof. intros ge obj a b c [A1 A2 A3] [B1 B2 B3]. constructor; auto. Qed.
+Proof.
+  intros ge obj a b c [A1 A2 A3 A4 A5] [B1 B2 B3 B4 B5]. constructor; auto. intros S. destruct (A4 S) as (Sb & W1). destruct (B4 Sb) as (Sc & W2).
+  exact (conj Sc (SurfRel.wr_t ge a b c W1 W2)).
+Qed.
 
 Lemma irep : forall x y lim, 0 <= x <= lim -> 0 <= y <= lim -> lim <= 7000 -> Int.repr x = Int.repr y -> x = y.
 Proof.
@@ -228,8 +236,43 @@ Proof.
   assert (E1 : n' = n1) by (apply (irep n' n1 7000); [ lia | lia | lia | congruence ]). assert (E2 : a' = a1) by (apply (irep a' a1 2300); [ lia | lia | lia | congruence ]).
   pose proof (B bna bsa n a Sna Ssa ltac:(lia) ltac:(lia) (l_na _ _ _ _ _ _ _ _ _ _ _ _ _ L) (l_sa _ _ _ _ _ _ _ _ _ _ _ _ _ L)). lia.
 Qed.
-Theorem grew_sm : SM ge obj m m'.
-Proof. constructor; [ intros Q Ho; exact (gr_nm Q (fun _ => Ho)) | exact gr_st0 | exact gr_nbd ]. Qed.
+Lemma nl_hd : forall v ns ss, nl P no m v ns ss -> forall v' ss', nl P no m' v' ns ss' -> v = v'.
+Proof.
+  intros v ns ss K v' ss' K'. destruct K as [| o ns1 s1 ss1 nx1 N1 L1 L2 K1]; [ inversion K'; reflexivity | ]. inversion K' as [| o' ns1' s1' ss1' nx1' N1' L1' L2' K1' E1 E2 E3]. subst.
+  match goal with H : Ptrofs.unsigned _ = Ptrofs.unsigned _ |- _ => apply (f_equal Ptrofs.repr) in H; rewrite !Ptrofs.repr_unsigned in H; rewrite H; reflexivity end.
+Qed.
+Lemma nl_bk : forall m0 b o ns ss, nl P no m0 (Vptr b o) ns ss -> b = P.
+Proof. intros m0 b o ns ss K. inversion K. congruence. Qed.
+Lemma topl_nl : forall X0 Z f Ys hd, FloorTop.topl X0 Z f Ys m hd -> forall ns ss, nl P no m hd ns ss -> nl P no m' hd ns ss ->
+  (forall s, In s ss -> FloorTop.same_s P m m' s) -> FloorTop.topl X0 Z f Ys m' hd.
+Proof.
+  assert (AD : forall on d, OW.in_np no (Ptrofs.unsigned on) = true -> d = 0 \/ d = 4 -> Ptrofs.unsigned (Ptrofs.add on (Ptrofs.repr d)) = Ptrofs.unsigned on + d).
+  { intros on d N Hd. pose proof (OW.in_np_lim _ _ N) as Sm. destruct (OW.in_np_spec _ _ N) as (_ & N2). pose proof (Ptrofs.unsigned_range on). apply OW.uadd_small; unfold OW.SNODE_SZ in *; lia. }
+  intros X0 Z f Ys hd T. induction T as [bn on s Ls O Ps | bn on s nx Ls Ln O T IH]; intros ns ss K K' Sm; pose proof (nl_bk _ _ _ _ _ K) as EB; subst bn; inversion K as [| o ns1 s1 ss1 nx1 N1 L1 L2 K1]; subst; inversion K' as [| o' ns1' s1' ss1' nx1' N1' L1' L2' K1']; subst;
+    cbn [Mem.loadv] in Ls; change SN_SURF with 4 in *; change SN_NEXT with 0 in *; rewrite (AD on 4 N1 (or_intror eq_refl)) in Ls; rewrite Ls in L1; injection L1 as <-;
+    pose proof (Sm s (or_introl eq_refl)) as Q.
+  - apply FloorTop.tl_here with s; [ cbn [Mem.loadv]; change SN_SURF with 4; rewrite (AD on 4 N1 (or_intror eq_refl)); exact L1'
+      | exact (FloorTop.only_keep _ _ _ _ _ _ _ Q O) | intros Y I; exact (FloorTop.pass_keep _ _ _ _ _ _ _ Q (Ps Y I)) ].
+  - cbn [Mem.loadv] in Ln. rewrite (AD on 0 N1 (or_introl eq_refl)), Z.add_0_r, L2 in Ln. injection Ln as ->.
+    assert (E : nx1' = nx) by (symmetry; exact (nl_hd _ _ _ K1 _ _ K1')).
+    apply FloorTop.tl_next with s nx1'; [ cbn [Mem.loadv]; change SN_SURF with 4; rewrite (AD on 4 N1 (or_intror eq_refl)); exact L1'
+      | cbn [Mem.loadv]; change SN_NEXT with 0; rewrite (AD on 0 N1 (or_introl eq_refl)), Z.add_0_r; exact L2' | exact (FloorTop.only_keep _ _ _ _ _ _ _ Q O) | ].
+    subst nx1'. exact (IH ns1 ss1 K1 K1' (fun s0 I => Sm s0 (or_intror I))).
+Qed.
+Lemma gr_ctop : st0 ge m /\ sns ge m -> forall X Z f Ys z, FloorTop.ctop X Z f Ys z ge m -> FloorTop.ctop X Z f Ys z ge m'.
+Proof.
+  intros (_ & SN) X0 Z f Ys z (bp & hd & Sb & Lh & T).
+  assert (Ph : phead ge SC._gStaticSurfacePartition bp) by (split; [ cbn; auto | exact Sb ]).
+  assert (Lh' : Mem.load Mint32 m' bp z = Some hd).
+  { rewrite (cell_same SC._gStaticSurfacePartition bp z Sb); [ exact Lh | apply ldr_part; cbn; auto | exact (ne2 _ _ _ _ Sb Sna eq_refl) | exact (ne2 _ _ _ _ Sb Ssa eq_refl) | exact (ne2 _ _ _ _ Sb Sdp eq_refl)
+      | exact (l_vp _ _ _ _ _ _ _ _ _ _ _ _ _ L _ _ Ph) ]. }
+  destruct (stat_same bp z hd SN Sb Lh') as (_ & ns & ss & K & K' & _ & J & _). exists bp, hd. split; [ exact Sb | split; [ exact Lh' | ] ].
+  apply (topl_nl X0 Z f Ys hd T ns ss K K'). intros s I. destruct (J s I) as (i & Hi & ->).
+  exists (Ptrofs.repr (S0 + 48 * i)). split; [ reflexivity | ].
+  exact (SurfRel.old_slot ge P no so LY bnp bsp bna bsa bdp Sna Ssa Sdp Gl lo X m m' n n' a a' a' obj c AX ltac:(lia) ltac:(lia) L Gr i Hi).
+Qed.
+Theorem grew_sm : (SurfRel.SEP ge m -> SurfRel.SEP ge m' /\ SurfRel.WR ge m m') -> SM ge obj m m'.
+Proof. intros W. constructor; [ intros Q Ho; exact (gr_nm Q (fun _ => Ho)) | exact gr_st0 | exact gr_nbd | exact W | exact gr_ctop ]. Qed.
 End ONE.
 
 Section QUIET.
@@ -242,7 +285,9 @@ Hypothesis H : fr F m m'.
 Theorem quiet_sm : forall obj, SM ge obj m m'.
 Proof.
   intros obj. pose proof (grew_quiet ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp lo F m m' n a obj (fun _ => 0) (proj1 Hn) AX L H) as Gr.
-  exact (grew_sm F m m' n n a a obj (fun _ => 0) AX Hn Ha L Gr).
+  apply (grew_sm F m m' n n a a obj (fun _ => 0) AX Hn Ha L Gr). intros S.
+  apply (SurfRel.wr_adds ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp Gl lo F m m' n n a a a obj (fun _ => 0) AX ltac:(lia) ltac:(lia) L Gr (fun _ => False)); [ | intros t [] | intros; lia ].
+  apply (SurfAdds.quiet_adds ge P no so LY bnp bsp bna bsa bdp lo (fun _ => False) F m m' n a AX L H). exact (S bnp bdp P no Snp Sdp (l_np _ _ _ _ _ _ _ _ _ _ _ _ _ L)).
 Qed.
 Theorem quiet_nm : forall Q : val -> Prop, names ge m Q -> names ge m' Q.
 Proof.

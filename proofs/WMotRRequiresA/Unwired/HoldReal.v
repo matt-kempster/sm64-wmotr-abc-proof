@@ -65,10 +65,6 @@ Hypothesis Hcow : forall m m', LevelFlank.cam_step lp m m' -> mem_ok_lp bm MWF m
 (* Mario's own update: MarioTurn.mario_upd, once its four holes and cur_obj_update around it are done *)
 Hypothesis Hmario_turn : forall k m m', NW.FS lp bm bc oc0 SafeB pool la Sn0 m -> NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' ->
   NW.H5 lp bm bc oc0 SafeB pool la Sn1 m'.
-(* a box's load: its walls and floors miss the entry, the strip and the buddy (WallOut, SurfFull, SurfWhich) *)
-Hypothesis Hbox_x : HoldTerX.turn_w lp bm bc oc0 SafeB pool la OW.BOXS.
-(* a lid's update: the same for its load, and its lists and script word *)
-Hypothesis Hlid_x : HoldTerX.turn_x lp bm bc oc0 SafeB pool la OW.LIDS.
 (* The frame in its five parts, as HeightFrame's frame_step_ok goes: the spine's
    facts (Fw, A) at a cut may rest on H before it, so no part asks them of a
    memory the objects have not reached yet *)
@@ -145,10 +141,8 @@ Definition lid_rule (m : mem) : Prop := at_syms (fun pool la => HF.HBX lp bm bc 
 (* where update_objects starts, and where it ends *)
 Definition lid_in (m : mem) : Prop := at_syms (fun pool la => HF.X5 lp bm bc oc0 SafeB pool la (NW.EX lp) Sb m).
 Definition lid_out (m : mem) : Prop := at_syms (fun pool la => HF.X5 lp bm bc oc0 SafeB pool la (NW.EX lp) Se m).
-(* the rows still open, word for word this file's Section hypotheses *)
+(* the row still open, word for word this file's Section hypothesis *)
 Definition mario_turn_row : Prop := at_syms (fun pool la => forall k m m',
   NW.FS lp bm bc oc0 SafeB pool la Sn0 m -> NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' ->
   NW.H5 lp bm bc oc0 SafeB pool la Sn1 m').
-Definition box_turn_row : Prop := at_syms (fun pool la => HoldTerX.turn_w lp bm bc oc0 SafeB pool la OW.BOXS).
-Definition lid_turn_row : Prop := at_syms (fun pool la => HoldTerX.turn_x lp bm bc oc0 SafeB pool la OW.LIDS).
 End RULE.

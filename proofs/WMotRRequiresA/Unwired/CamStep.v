@@ -178,18 +178,6 @@ Proof.
   intros v w C E S T. unfold cam. rewrite E, S, T. split; [ reflexivity | ]. destruct (c_prep v w C E S ltac:(lia)) as (-> & -> & ->). rewrite T. reflexivity.
 Qed.
 
-(* a ready view with all lids live has none of the entry frame's *)
-Lemma low_none : forall v, holdv v = true -> alive v = true -> ready v = true -> SavePin.low_at v = false.
-Proof.
-  intros v H Al Rd. destruct (SavePin.low_at v) eqn:A; [ | reflexivity ]. unfold SavePin.low_at in A. apply andb_prop in A as (A & N). apply andb_prop in A as (En & Un).
-  destruct (v_lids v) as [| l r] eqn:Ls; [ discriminate N | ]. assert (I : In l (v_lids v)) by (rewrite Ls; left; reflexivity).
-  pose proof (holdv_lid v l H I) as K. unfold lid_ok in K. rewrite Un in K.
-  assert (Hn : held v = false) by (unfold held; unfold entry in En; apply andb_prop in En as [En _]; apply andb_prop in En as [En _]; apply Z.eqb_eq in En; rewrite En; reflexivity).
-  unfold d2 in K. rewrite Hn in K. cbn [andb] in K. rewrite orb_false_r in K.
-  unfold ready, nod0 in Rd. rewrite Un in Rd. cbn [negb orb] in Rd. apply andb_prop in Rd as (Rd & _).
-  pose proof (proj1 (forallb_forall _ _) Rd l I) as R1. cbv beta in R1. apply negb_true_iff in R1. rewrite R1 in K. cbn [orb] in K.
-  apply andb_prop in K as (K & _). apply gone_live in K. pose proof (proj1 (forallb_forall _ _) Al l I) as L1. rewrite K in L1. discriminate L1.
-Qed.
 
 (* ---- 2. on memories ---- *)
 Section MEM.
@@ -451,9 +439,9 @@ Proof.
     as (m1 & m2 & N1 & S1' & Ok1 & Ph1 & Cs & Ok2 & Ph2 & E).
   pose proof (nx_ow m m1 S1' O) as O1. pose proof (Hcow m1 m2 Cs Ok1 Ph1 O1) as O2. pose proof (conj Ok1 (conj Ph1 O1)) as F1.
   pose proof (fx_HH lp bm Hbm_sym bc oc0 SafeB pool la Hp Hl Se LvlSave.NY m m1 ltac:(discriminate) ltac:(discriminate) ny_off N1 O Ph H) as H1.
-  pose proof H1 as (Hc1 & B1 & T1 & X1 & (v & V & Rd)).
+  pose proof H1 as (_ & _ & _ & _ & (v & V & Rd)).
   destruct (Hcam m1 m2 v F1 H1 V Cs) as (w & R).
-  pose proof (cam_HH m1 m2 v w O1 Ph1 (cam_foot m1 m2 F1 Cs) V Rd R (conj Hc1 (conj B1 (conj T1 X1)))) as H2.
+  pose proof (cam_HH m1 m2 v w O1 Ph1 (cam_foot m1 m2 F1 Cs) V Rd R ltac:(eapply HF.se_sb; exact H1)) as H2.
   destruct E as [N2 | E]; [ left | right; exists bp; exact (conj Hbp E) ].
   exact (fxf_HH m2 m' N2 O2 Ph2 H2).
 Qed.

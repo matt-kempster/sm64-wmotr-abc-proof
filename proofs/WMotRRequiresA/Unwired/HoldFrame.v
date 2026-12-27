@@ -248,7 +248,7 @@ Inductive stg : Type := Sb | Sc | St | Sn0 | Sn1 | Su | Sp | Se.
    frame writes it), and CAM_MOVE_INIT_CAMERA is clear or no cutscene is on
    (CamStep.Hcam asks it).  Of the open rows only Hnonterrain asks more by it:
    Mario's camera calls (set_camera_mode, ..) must not set that bit *)
-Definition core (m : mem) : Prop := LP.holdp G m /\ stat0 m /\ SavePin.pins G m.
+Definition core (c : Z) (m : mem) : Prop := LP.holdp G m /\ stat0 m /\ SavePin.pins c G m.
 (* the boundary, but for S1 *)
 Definition bdy (m : mem) : Prop := VW m (fun v => alive v && platv v (gplat G m) && weq v) /\ PL m.
 (* the unload from m0: what is left in m *)
@@ -256,7 +256,9 @@ Definition UNL (m0 m : mem) : Prop := exists bf fd vargs t m1 vr,
   Genv.find_symbol G OLP._unload_deactivated_objects = Some bf /\ Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd
   /\ @ClearKeep.Pc lp bm bc oc0 SafeB ClearKeep.pf_off m0 /\ eval_funcall function_entry2 G m0 fd vargs t m1 vr
   /\ LidUnl.FK G pool m1 m.
-Definition HH (i : stg) (m : mem) : Prop := core m /\
+(* his height at the entry, by stage: SavePin.Y_ENT until his update *)
+Definition thr (i : stg) : Z := match i with Sb | Sc | St | Sn0 => SavePin.Y_ENT | _ => SavePin.Y_FL end.
+Definition HH (i : stg) (m : mem) : Prop := core (thr i) m /\
   match i with
   | Sb => bdy m /\ VW m tsoff /\ (S1 m \/ OW.tsa G m = false)
   (* outside a time stop the lists are the static level's: no surface names a slot *)
@@ -265,14 +267,33 @@ Definition HH (i : stg) (m : mem) : Prop := core m /\
   | Sn0 => VW m (fun v => weq v && gent v && nod0 v && lead v) /\ S1 m
   | Sn1 => VW m (fun v => weq v && nod0 v && lead v) /\ S1 m
   | Su => VW m (fun v => alive v && weq v && nod0 v && lead v) /\ (S1 m \/ req m)
-          /\ exists m0, UNL m0 m /\ core m0 /\ S1 m0 /\ (forall k, r9 m0 k -> act0 m0 k -> r9 m k)
+          /\ exists m0, UNL m0 m /\ core SavePin.Y_FL m0 /\ S1 m0 /\ (forall k, r9 m0 k -> act0 m0 k -> r9 m k)
              /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s)
   | Sp => bdy m /\ (S1 m \/ req m) /\ VW m ready
   | Se => bdy m /\ VW m tsoff /\ (S1 m \/ OW.tsa G m = false) /\ VW m ready
   end.
 (* the frame boundary does not ask ready: the lids' update makes it again *)
+(* and no lid of an unlocked level is left with him at the entry then, so
+   his height there (Y_ENT) is asked of nobody *)
+Lemma low_none : forall v, holdv v = true -> alive v = true -> ready v = true -> SavePin.low_at v = false.
+Proof.
+  intros v H Al Rd. destruct (SavePin.low_at v) eqn:A; [ | reflexivity ]. unfold SavePin.low_at in A. apply andb_prop in A as (A & N). apply andb_prop in A as (En & Un).
+  destruct (v_lids v) as [| l r] eqn:Ls; [ discriminate N | ]. assert (I : In l (v_lids v)) by (rewrite Ls; left; reflexivity).
+  pose proof (holdv_lid v l H I) as K. unfold lid_ok in K. rewrite Un in K.
+  assert (Hn : held v = false) by (unfold held; unfold entry in En; apply andb_prop in En as [En _]; apply andb_prop in En as [En _]; apply Z.eqb_eq in En; rewrite En; reflexivity).
+  unfold d2 in K. rewrite Hn in K. cbn [andb] in K. rewrite orb_false_r in K.
+  unfold ready, nod0 in Rd. rewrite Un in Rd. cbn [negb orb] in Rd. apply andb_prop in Rd as (Rd & _).
+  pose proof (proj1 (forallb_forall _ _) Rd l I) as R1. cbv beta in R1. apply negb_true_iff in R1. rewrite R1 in K. cbn [orb] in K.
+  apply andb_prop in K as (K & _). apply gone_live in K. pose proof (proj1 (forallb_forall _ _) Al l I) as L1. rewrite K in L1. discriminate L1.
+Qed.
 Lemma se_sb : forall m, HH Se m -> HH Sb m.
-Proof. intros m (A & B & C & D & _). exact (conj A (conj B (conj C D))). Qed.
+Proof.
+  intros m ((Ho & St & (P1 & P2 & _ & P4)) & B & C & D' & (w & W & R)). pose proof Ho as ((_ & v & p & V & _ & Hv & _) & _).
+  split; [ | exact (conj B (conj C D')) ]. destruct B as ((v1 & V1 & B1) & _). rewrite V in V1, W. injection V1 as <-. injection W as <-.
+  apply andb_prop in B1 as [B1 _]. apply andb_prop in B1 as [Al _].
+  split; [ exact Ho | split; [ exact St | split; [ exact P1 | split; [ exact P2 | split; [ | exact P4 ] ] ] ] ].
+  apply SavePin.low_void. intros w W. rewrite V in W. injection W as <-. exact (low_none v Hv Al R).
+Qed.
 (* the spine's half: A with gMarioPlatform's fact, An without *)
 Notation A := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_on).
 Notation An := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_off).
@@ -314,13 +335,13 @@ Hypothesis Hunload : forall bf fd m0 vargs t m vr v,
   An m0 -> HH Sn1 m0 -> rd_view G m0 = Some v -> eval_funcall function_entry2 G m0 fd vargs t m vr ->
   (exists t1 bs, dok v t1 bs /\ rd_view G m = Some (drop v t1 bs)) /\ LP.places G m /\ ds G m /\ (forall k, off_box G pool m0 k -> off_box G pool m k)
   /\ (forall k, r9 m0 k -> act0 m0 k -> r9 m k /\ act0 m k)
-  /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s) /\ stat0 m /\ SavePin.pins G m.
+  /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s) /\ stat0 m /\ SavePin.pins SavePin.Y_FL G m.
 (* update_mario_platform writes gMarioPlatform only: NULL or the object of a
    surface; beside the buddy it is NULL (LidPlat: ds) *)
 Hypothesis Hmplat : forall bf fd m vargs t m' vr v,
   Genv.find_symbol G OLP._update_mario_platform = Some bf -> Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd ->
-  An m -> core m -> rd_view G m = Some v -> eval_funcall function_entry2 G m fd vargs t m' vr ->
-  core m' /\ rd_view G m' = Some v /\ (S1 m -> S1 m') /\ (forall k, r9 m k -> r9 m' k)
+  An m -> core SavePin.Y_FL m -> rd_view G m = Some v -> eval_funcall function_entry2 G m fd vargs t m' vr ->
+  core SavePin.Y_FL m' /\ rd_view G m' = Some v /\ (S1 m -> S1 m') /\ (forall k, r9 m k -> r9 m' k)
   /\ (gplat G m' = Some nul \/ exists s x, on_part G m s /\ sobj m s = Some x /\ gplat G m' = Some x)
   /\ (near (v_ox v) (v_oz v) = true -> gplat G m' = Some nul).
 Hypothesis Hdebug : step Sb Sb OLP._reset_debug_objectinfo /\ step Sb Sb OLP._stub_debug_5
@@ -338,7 +359,7 @@ Hypothesis Hstores : forall b n, fblk b -> In n small ->
 Hypothesis Htsend : forall b le m t le' m' out v, fblk b -> A m -> HH Sp m -> rd_view G m = Some v ->
   exec_stmt function_entry2 G (OP.uo_env b) le m (nth 24 cps Sskip) t le' m' out ->
   rd_view G m' = Some (with_time v (t_end (v_time v))) /\ OW.tsa G m' = Z.testbit (t_end (v_time v)) T_ACT /\ gplat G m' = gplat G m
-  /\ LP.places G m' /\ ds G m' /\ (forall k, off_box G pool m k -> off_box G pool m' k) /\ (stat0 m' /\ SavePin.pins G m')
+  /\ LP.places G m' /\ ds G m' /\ (forall k, off_box G pool m k -> off_box G pool m' k) /\ (stat0 m' /\ SavePin.pins SavePin.Y_FL G m')
   /\ (forall k, r9 m k -> r9 m' k) /\ (forall k, act0 m k -> act0 m' k)
   /\ (forall s, on_part G m' s -> on_part G m s /\ sobj m' s = sobj m s).
 (* a private frame block's alloc, stores and free do not show *)

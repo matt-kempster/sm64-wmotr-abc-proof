@@ -32,7 +32,9 @@ Module LU := LidUpd.
 Module LP := LidPlace.
 
 Definition kb_box (k : Z) : option bool := if existsb (Z.eqb k) [1; 2; 4; 9; 11] then Some false else None.
-Lemma mid_box : PostWalk.mid_ck kb_box PostWalk.XBp (TailFoot.T_face ++ TailFoot.T_gfx) = true.
+(* its tail leaves pitch and roll (208, 216) alone: bit 3 copies the yaw only *)
+Definition XBx : list (Z * Z) := [(0, 26); (44, 212); (216, 608)].
+Lemma mid_box : PostWalk.mid_ck kb_box XBx TailFoot.T_gfx = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma kb_bst : forall f, Int.and f (Int.repr 2582) = Int.zero -> forall k b, kb_box k = Some b -> TailPe.Bf (Int.sign_ext 16 f) k = b.
 Proof.
@@ -302,7 +304,7 @@ Proof.
 Qed.
 
 (* ---- 3. the tail ---- *)
-Definition Dt (d : Z) : Prop := 304 <= d < 308 \/ 44 <= d < 56 \/ 80 <= d < 84 \/ 140 <= d < 144 \/ 160 <= d < 172 \/ 176 <= d < 180 \/ 184 <= d < 188
+Definition Dt (d : Z) : Prop := 304 <= d < 308 \/ 44 <= d < 56 \/ 80 <= d < 84 \/ 140 <= d < 144 \/ 160 <= d < 172 \/ 176 <= d < 180 \/ 184 <= d < 188 \/ 208 <= d < 212 \/ 216 <= d < 220
   \/ 228 <= d < 232 \/ 324 <= d < 328 \/ 360 <= d < 364 \/ 536 <= d < 604.
 Definition lbit (m : mem) : Prop := exists g, Mem.load Mint16signed m pool (oo + 116) = Some (Vint g) /\ Z.testbit (Int.signed g) 0 = true.
 Definition rooms : list ident := [object_helpers._gNumRoomedObjectsInMarioRoom; object_helpers._gNumRoomedObjectsNotInMarioRoom].
@@ -343,7 +345,7 @@ Proof.
   { intros H0 mx my U I. apply (fr_impl _ _ _ _) with (2 := un_rg _ _ _ _ U I). intros b z _ Q. left. exact Q. }
   assert (FC : fr TLr m mC).
   { apply (fr_trans _ m m1); [ apply (Go _ _ _ U1); unfold PostWalk.TH; intros; lia | ]. apply (fr_trans _ m1 mA); [ apply (Go _ _ _ U2); unfold PostWalk.TH; intros; lia | ].
-    apply (fr_trans _ mA mB); [ exact (Go _ _ _ UB LU.xbg_in) | apply (Go _ _ _ U4); unfold PostWalk.LH; intros; lia ]. }
+    apply (fr_trans _ mA mB); [ exact (Go _ _ _ UB (fun i H => match LU.xbg_in i H with conj A (conj B (conj _ D)) => conj A (conj B D) end)) | apply (Go _ _ _ U4); unfold PostWalk.LH; intros; lia ]. }
   assert (GB : Mem.load Mint16signed mB pool (oo + 116) = Some (Vint g)).
     { apply (Mem.load_unchanged_on _ _ _ _ _ _ _ UB).
       - intros i Hi (_ & Q). cbn [size_chunk] in Hi. exact (TailRun.xbg_fl lp H12 Hsq bco pool bcc k0 Hco Hp Hk0 Npg Nbp (i - oo) ltac:(lia) Q).
@@ -372,7 +374,7 @@ Proof.
     apply (LU.kd_t _ m m1 m'); [ apply (Gk _ _ _ U1); unfold PostWalk.TH, Dt; intros; lia | ].
     apply (LU.kd_t _ m1 mA m'); [ apply (Gk _ _ _ U2); unfold PostWalk.TH, Dt; intros; lia | ].
     apply (LU.kd_t _ mA mB m').
-    { apply (Gk _ _ _ UL). intros i D (_ & N). pose proof (N (44, 208) (or_intror (or_introl eq_refl))) as N1. pose proof (N (220, 608) (or_intror (or_intror (or_introl eq_refl)))) as N2.
+    { apply (Gk _ _ _ UL). intros i D (_ & N). pose proof (N (44, 212) (or_intror (or_introl eq_refl))) as N1. pose proof (N (216, 608) (or_intror (or_intror (or_introl eq_refl)))) as N2.
       cbn [fst snd] in N1, N2. unfold Dt in D. lia. }
     apply (LU.kd_t _ mB mC m'); [ apply (Gk _ _ _ U4); unfold PostWalk.LH, Dt; intros; lia | ]. intros ch d vv _ L. exact (Kp _ _ _ L).
   - exact G'.

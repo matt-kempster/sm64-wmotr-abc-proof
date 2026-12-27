@@ -4,7 +4,7 @@
 (*              list was there before, or is a slot i of a0 .. a1-1 that      *)
 (*              holds a triangle t, on the dynamic list 48 cz + 3 cx + cls    *)
 (*              of a cell (cx, cz) that t's box spans, its flag as the wall   *)
-(*              test says (SurfWhich.cls, wfl)                              *)
+(*              test says (SurfWhich.cls, wfl), and t has the property Tv    *)
 (*   put_run    add_surface(slot i, TRUE) is such a step                     *)
 (*   adds_trans, adds_quiet   steps compose; a step that writes no list and  *)
 (*              no earlier slot adds nothing                                *)
@@ -67,29 +67,30 @@ Local Notation KZP := (KZ P so).
 Local Notation KXP := (KX P so).
 (* s is on the list of the head at bp, z *)
 Definition onl (m : mem) (bp : block) (z : Z) (s : val) : Prop := exists hd ns ss, Mem.load Mint32 m bp z = Some hd /\ nlP m hd ns ss /\ In s ss.
-Definition newon (m : mem) (a a' : Z) (bp : block) (z : Z) (s : val) : Prop := bp = bdp /\ exists i t cx cz, a <= i < a' /\ s = sf i
-  /\ triP m i t (fl8 (twfl t)) /\ spans t cx cz /\ z = 8 * (48 * cz + 3 * cx + tcls t).
-Record adds (m m' : mem) (a a' : Z) : Prop := {
+Definition newon (Tv : vx -> Prop) (m : mem) (a a' : Z) (bp : block) (z : Z) (s : val) : Prop := bp = bdp /\ exists i t cx cz, a <= i < a' /\ s = sf i
+  /\ triP m i t (fl8 (twfl t)) /\ spans t cx cz /\ z = 8 * (48 * cz + 3 * cx + tcls t) /\ Tv t.
+Record adds (Tv : vx -> Prop) (m m' : mem) (a a' : Z) : Prop := {
   ad_sep : sepP m';
-  ad_on : forall id bp z s, ph id bp -> onl m' bp z s -> onl m bp z s \/ newon m' a a' bp z s }.
+  ad_on : forall id bp z s, ph id bp -> onl m' bp z s -> onl m bp z s \/ newon Tv m' a a' bp z s }.
 
-Lemma tri_ext : forall m m' i t f, (forall ch d, 6 <= d -> d + size_chunk ch <= 40 -> Mem.load ch m' P (S0 + 48 * i + d) = Mem.load ch m P (S0 + 48 * i + d)) ->
+Lemma tri_ext : forall m m' i t f, (forall ch d, 6 <= d -> d + size_chunk ch <= 44 -> Mem.load ch m' P (S0 + 48 * i + d) = Mem.load ch m P (S0 + 48 * i + d)) ->
   forall f', Mem.load Mint8signed m' P (S0 + 48 * i + 4) = Some f' -> triP m i t f -> triP m' i t f'.
 Proof.
-  intros m m' i t f K f' Lf [A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 A13 (l & h & Q1 & Q2 & Q3) _]. unfold wd in *.
+  intros m m' i t f K f' Lf [A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12 A13 (l & h & Q1 & Q2 & Q3) _ (oo & Q4)]. unfold wd in *.
   constructor; unfold wd; try (rewrite K by (cbn [size_chunk]; lia); assumption); try assumption.
-  exists l, h. rewrite !K by (cbn [size_chunk]; lia). exact (conj Q1 (conj Q2 Q3)).
+  - exists l, h. rewrite !K by (cbn [size_chunk]; lia). exact (conj Q1 (conj Q2 Q3)).
+  - exists oo. rewrite K by (cbn [size_chunk]; lia). exact Q4.
 Qed.
-Lemma tri_same : forall m m' i t f, (forall ch d, 4 <= d -> d + size_chunk ch <= 40 -> Mem.load ch m' P (S0 + 48 * i + d) = Mem.load ch m P (S0 + 48 * i + d)) ->
+Lemma tri_same : forall m m' i t f, (forall ch d, 4 <= d -> d + size_chunk ch <= 44 -> Mem.load ch m' P (S0 + 48 * i + d) = Mem.load ch m P (S0 + 48 * i + d)) ->
   triP m i t f -> triP m' i t f.
 Proof.
   intros m m' i t f K T. apply (tri_ext m m' i t f); [ intros; apply K; lia | | exact T ].
   rewrite K by (cbn [size_chunk]; lia). exact (t_fl _ _ _ _ _ _ T).
 Qed.
-Lemma adds_trans : forall m1 m2 m3 a1 a2 a3, a1 <= a2 <= a3 ->
-  (forall i t f, a1 <= i < a2 -> triP m2 i t f -> triP m3 i t f) -> adds m1 m2 a1 a2 -> adds m2 m3 a2 a3 -> adds m1 m3 a1 a3.
+Lemma adds_trans : forall Tv m1 m2 m3 a1 a2 a3, a1 <= a2 <= a3 ->
+  (forall i t f, a1 <= i < a2 -> triP m2 i t f -> triP m3 i t f) -> adds Tv m1 m2 a1 a2 -> adds Tv m2 m3 a2 a3 -> adds Tv m1 m3 a1 a3.
 Proof.
-  intros m1 m2 m3 a1 a2 a3 Ha K [_ A] [S B]. constructor; [ exact S | ]. intros id bp z s Hp O.
+  intros Tv m1 m2 m3 a1 a2 a3 Ha K [_ A] [S B]. constructor; [ exact S | ]. intros id bp z s Hp O.
   destruct (B id bp z s Hp O) as [O2 | (E & i & t & cx & cz & Hi & Es & T & R)]; [ destruct (A id bp z s Hp O2) as [O1 | (E & i & t & cx & cz & Hi & Es & T & R)] | ].
   - left. exact O1.
   - right. split; [ exact E | ]. exists i, t, cx, cz. split; [ lia | split; [ exact Es | split; [ exact (K _ _ _ Hi T) | exact R ] ] ].
@@ -98,9 +99,9 @@ Qed.
 (* a step that changes no list *)
 Definition same_l (m m' : mem) : Prop := forall id bp z hd', ph id bp -> Mem.load Mint32 m' bp z = Some hd' ->
   Mem.load Mint32 m bp z = Some hd' /\ exists ns ss, nlP m hd' ns ss /\ nlP m' hd' ns ss.
-Lemma adds_quiet : forall m m' a, sepP m -> same_l m m' -> adds m m' a a.
+Lemma adds_quiet : forall Tv m m' a, sepP m -> same_l m m' -> adds Tv m m' a a.
 Proof.
-  intros m m' a S Q. constructor.
+  intros Tv m m' a S Q. constructor.
   - intros id bp z hd ns ss id' bp' z' hd' ns' ss' y Hp L K Hp' Ed L' K' I I'.
     destruct (Q _ _ _ _ Hp L) as (L0 & x1 & x2 & A1 & A2). destruct (nl_det _ _ _ _ _ _ K _ _ A2) as (-> & ->).
     destruct (Q _ _ _ _ Hp' L') as (L0' & x1' & x2' & B1 & B2). destruct (nl_det _ _ _ _ _ _ K' _ _ B2) as (-> & ->).
@@ -207,19 +208,19 @@ Proof.
   replace (n + (cz - lz) * wx + (cx + 1 - lx)) with (n + (cz - lz) * wx + (cx - lx) + 1) by lia. exact (conj G2 J2).
 Qed.
 
-Theorem put_run : forall m t m' vr n i tr, lo <= n -> 0 <= n -> 0 <= i < OW.SP_CAP ->
+Theorem put_run : forall (Tv : vx -> Prop) m t m' vr n i tr, Tv tr -> lo <= n -> 0 <= n -> 0 <= i < OW.SP_CAP ->
   s16 (tx1 tr) -> s16 (tx2 tr) -> s16 (tx3 tr) -> s16 (tz1 tr) -> s16 (tz2 tr) -> s16 (tz3 tr) ->
   n + ncells (tx1 tr) (tx2 tr) (tx3 tr) (tz1 tr) (tz2 tr) (tz3 tr) <= OW.NP_CAP ->
   Mem.load Mint32 m bnp 0 = Some (Vptr P no) -> Mem.load Mint32 m bna 0 = Some (Vint (Int.repr n)) -> part_ok ge P no so m n OW.SP_CAP -> dyn_lo P no bdp m lo ->
   sepP m -> triP m i tr (fl8 false) ->
   eval_funcall function_entry2 ge m (Internal SL.f_add_surface) [sf i; Vint (Int.repr 1)] t m' vr ->
-  adds m m' i (i + 1).
+  adds Tv m m' i (i + 1).
 Proof.
-  intros m t m' vr n i tr Hl0 H0 Hi0 X1 X2 X3 Z1 Z2 Z3 Cap Lnp Lna PO DL SP T H.
+  intros Tv m t m' vr n i tr HT Hl0 H0 Hi0 X1 X2 X3 Z1 Z2 Z3 Cap Lnp Lna PO DL SP T H.
   assert (EI : exists b, LF m m' i tr b).
   2: { destruct EI as (b & S & T' & O & _). constructor; [ exact S | ]. intros id bp z s Hp On.
        destruct (O id bp z s Hp On) as [O1 | (-> & -> & -> & cx & cz & Sp & ->)]; [ left; exact O1 | right ]. split; [ reflexivity | ].
-       exists i, tr, cx, cz. split; [ lia | split; [ reflexivity | split; [ exact T' | split; [ exact Sp | reflexivity ] ] ] ]. }
+       exists i, tr, cx, cz. split; [ lia | split; [ reflexivity | split; [ exact T' | split; [ exact Sp | split; [ reflexivity | exact HT ] ] ] ] ]. }
   pose proof (t_x1 _ _ _ _ _ _ T) as Lx1. pose proof (t_x2 _ _ _ _ _ _ T) as Lx2. pose proof (t_x3 _ _ _ _ _ _ T) as Lx3.
   pose proof (t_z1 _ _ _ _ _ _ T) as Lz1. pose proof (t_z2 _ _ _ _ _ _ T) as Lz2. pose proof (t_z3 _ _ _ _ _ _ T) as Lz3. unfold wd in *.
   assert (J : LF m m i tr false) by (split; [ exact SP | split; [ exact T | split; [ intros id bp z s _ On; left; exact On | left; reflexivity ] ] ]).

@@ -198,9 +198,9 @@ Proof.
 Qed.
 Lemma t_sav : SavePin.sav_pin G m -> SavePin.sav_pin G m'.
 Proof. intros (f & L & B). exists f. split; [ apply cg; [ vm_compute; reflexivity | exact L ] | exact B ]. Qed.
-Lemma t_pins : (exists v, rd_view G m = Some v) -> SavePin.pins G m -> SavePin.pins G m'.
+Lemma t_pins : (exists v, rd_view G m = Some v) -> forall c, SavePin.pins c G m -> SavePin.pins c G m'.
 Proof.
-  intros (v & V). pose proof (Vw v V) as V'. apply SavePin.pins_gl.
+  intros (v & V) c. pose proof (Vw v V) as V'. apply SavePin.pins_gl.
   - intros id x [-> | ->] L; (apply cg; [ vm_compute; reflexivity | exact L ]).
   - rewrite (SavePin.view_cut _ _ _ V), (SavePin.view_cut _ _ _ V'). reflexivity.
   - rewrite (SavePin.view_obj _ _ _ V), (SavePin.view_obj _ _ _ V'). reflexivity.
@@ -260,7 +260,7 @@ Proof.
   intros i Hi H' (((_ & St & Sv) & Hs) & B & C & D & E & Cb).
   assert (Rn : OL.runs_in G pool m L0 k0).
   { destruct E as (p1 & l1 & g1 & rs1 & E1 & E2 & _ & R1 & _ & Q). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-. rewrite Vr in R1. injection R1 as <-. exact (Q L0 k0 Ln Ik). }
-  split; [ split; [ split; [ exact H' | split; [ exact (HoldSame.sf_stat lp m m' F St) | refine (t_pins _ Sv); destruct Hi as [-> | ->]; destruct Hs as ((v & Rv & _) & _); exists v; exact Rv ] ] | ]
+  split; [ split; [ split; [ exact H' | split; [ exact (HoldSame.sf_stat lp m m' F St) | refine (t_pins _ _ Sv); destruct Hi as [-> | ->]; destruct Hs as ((v & Rv & _) & _); exists v; exact Rv ] ] | ]
     | split; [ exact (t_more B) | split; [ exact (t_place C) | split; [ exact (t_env D) | split; [ exact (t_lists E Rn) | ] ] ] ] ].
   2: { destruct Hi as [-> | ->]; [ exact (t_coll (t_lists E Rn) Cb) | exact I ]. }
   destruct Hi as [-> | ->]; destruct Hs as ((v & Rv & Q) & S0); (split; [ exists v; split; [ exact (Vw v Rv) | exact Q ] | exact (t_S1 S0) ]).
@@ -351,7 +351,7 @@ Proof.
     - unfold gl, HoldSame.MS, M_PZ. rewrite Hbm_sym, CM.load_eq, (Mem.load_store_same _ _ _ _ _ _ S2). reflexivity. }
   destruct Wv as (x & z & Vg). destruct (mk_same v x z Nn Ne) as (Q1 & Q2 & Q3 & Q4 & Q5 & Q6 & Q7 & Q8 & Q9 & Q10). set (w := HoldSame.mk v (v_time v) x z) in *.
   destruct H as (A & B & C & D & E & Cb). destruct A as (Hc & Hs). pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
-  assert (Cg : HF.core lp g).
+  assert (Cg : HF.core lp (HF.thr i) g).
   { refine (HoldSame.hs_core lp pool la Hp Hl m g v w S F Hc V Vg _ eq_refl (fun U _ => conj U Q3) (HoldSame.sv_sav lp pool Hp m g S _ (SavePin.low_vw G m g v w V Vg _ (fun X => X)))).
     - rewrite Q1. exact Hv.
     - intros y Y. destruct P as (x1 & z1 & m1 & S1 & S2). unfold SavePin.hgt, gl in *. rewrite Hbm_sym, CM.load_eq in *.

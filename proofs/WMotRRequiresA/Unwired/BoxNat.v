@@ -329,7 +329,7 @@ Proof.
   intros t m t0 m' vr Bt P Ev. pose proof (at_of _ _ _ P) as AT.
   destruct P as [P1 P2 P3 P4 (BL & _ & _ & Sn & W) [A1 A2 A3 A4 A5] [C1 C2 C3 C4 C5 C6 C7 C8]].
   destruct (C7 eq_refl) as (T7 & V & Gv). change (LP.by_n 3 t) with t in C5. destruct (box_rng _ _ _ Bxyz) as (Rx & Ry & Rz).
-  destruct C1 as [(c & Wc & PO & _) TH]. pose proof Wc as (W0 & _ & W2 & _).
+  destruct C1 as [(c & Wc & PO & AN) TH]. pose proof Wc as (W0 & _ & W2 & _).
   assert (X0 : cel m pool (oo + 160) x (x + 1)) by (pose proof (PO 0 ltac:(lia)) as Q; rewrite W0 in Q; replace (oo + 160 + 4 * 0) with (oo + 160) in Q by lia; exact Q).
   assert (Z0 : cel m pool (oo + 168) z (z + 1)) by (pose proof (PO 2 ltac:(lia)) as Q; rewrite W2 in Q; replace (oo + 160 + 4 * 2) with (oo + 168) in Q by lia; exact Q).
   destruct (act3_run G (Hcs lp H12) pool bco oo Hco Hoo' Nbp' ltac:(intros b Sb; ne Sb Hp)
@@ -338,9 +338,10 @@ Proof.
   destruct (bz_rg BoxUpd.P3 m m' R (bz_of m BL)) as (BZ' & S').
   assert (K : KD (fun d => ~ BoxUpd.P3 d) m m') by (apply (kd_rg _ _ m m' R); auto).
   pose proof Y1 as (fy & Ly & By). destruct (LidMove.fin_floor _ _ fy By) as (c1 & Bc & Fc).
-  assert (PL' : LP.placed m' pool oo (LP.boxW x z)).
-  { constructor.
-    - exists (LP.cof x c1 z 2). split; [ unfold LP.boxW, LP.cof; cbn; lia | split; [ | left; reflexivity ] ]. unfold pos_ok. apply cases3.
+  assert (PL' : LP.placed m' pool oo (LP.boxW x y z)).
+  { assert (ANc : ang_ok pool oo m' (LP.cof x c1 z 1)) by (pose proof (LU.ang_kd _ m m' _ K ltac:(unfold BoxUpd.P3; intros; lia) AN) as [Q | (_ & Q)]; [ destruct Wc as (_ & _ & _ & W3); lia | right; split; [ reflexivity | exact Q ] ]).
+    constructor.
+    - exists (LP.cof x c1 z 1). split; [ unfold LP.boxW, LP.cof; cbn; lia | split; [ | exact ANc ] ]. unfold pos_ok. apply cases3.
       + destruct X1 as (f & L & B). exists f. split; [ replace (oo + 160 + 4 * 0) with (oo + 160) by lia; exact L | exact B ].
       + exists fy. split; [ replace (oo + 160 + 4 * 1) with (oo + 164) by lia; exact Ly | exact Fc ].
       + destruct Z1 as (f & L & B). exists f. split; [ replace (oo + 160 + 4 * 2) with (oo + 168) by lia; exact L | exact B ].
@@ -574,8 +575,8 @@ Proof.
     - constructor; [ | | | exact (LU.calm_kd _ m mm K ltac:(unfold Psc; intros; lia) A4)
         | exact (LU.blv_kd pool k0 _ m mm _ K ltac:(unfold Psc; intros; lia) A5) ]; (refine (K _ _ _ _ _); [ cbn [size_chunk]; unfold Psc; intros; lia | eassumption ]).
     - constructor.
-      + destruct C1 as [(c & Wc & PO & _) TH]. constructor.
-        * exists c. split; [ exact Wc | split; [ | left; exact (proj2 (proj2 (proj2 Wc))) ] ]. intros j Hj.
+      + destruct C1 as [(c & Wc & PO & AN) TH]. constructor.
+        * exists c. split; [ exact Wc | split; [ | exact (LU.ang_kd _ m mm _ K ltac:(unfold Psc; intros; lia) AN) ] ]. intros j Hj.
           exact (LU.psf_kd _ m mm j _ _ K ltac:(unfold Psc; intros; lia) (PO j Hj)).
         * exact (LU.thr_kd _ m mm _ K ltac:(unfold Psc; intros; lia) TH).
       + intros _ _. exact SC.

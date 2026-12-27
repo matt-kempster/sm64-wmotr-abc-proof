@@ -139,7 +139,7 @@ Proof using All.
   set (Q := fun m2 => STAYX ge bm m m2 /\ (v_act v = 536875782 -> Mem.load Mint16unsigned m2 bm 24 = Some (Vint (Int.repr (if v_st v =? 8 then 8 else v_st v + 1))))).
   assert (QQ : Q m').
   { refine (proj2 (ema_chain lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore HnsBM HnsAB HnsBC Hrc Hrr Hra Hlsf Hbm Hwin Hintl
-              c m (v_act v) (v_sx v) y (v_sz v) Q Hb HF Hsl Ca _ (conj Cx (conj Ly Cz)) By (strip_calm _ _ _ _ _ WO Ns) _ _ vargs t m' vr Hev)).
+              c m (v_act v) (v_sx v) y (v_sz v) Q Hb HF Hsl Ca _ (conj Cx (conj Ly Cz)) By (strip_calm _ _ _ _ _ _ WO Ns) _ _ vargs t m' vr Hev)).
     - unfold stay_act. tauto.
     - intros m1 m2 (Q1 & Q2) K. split; [ exact (STAYX_trans _ _ _ _ _ Q1 (stay_x _ _ _ _ K)) | ].
       intros E. rewrite (sy_bm _ _ _ _ K 24 Mint16unsigned ltac:(unfold bm_cells; cbn [In]; auto 12)). exact (Q2 E).

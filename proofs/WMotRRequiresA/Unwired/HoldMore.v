@@ -63,10 +63,15 @@ Definition C_STRIP : Z := wcell 12 11.
 Definition C_ENTRY : Z := wcell 7 7.
 Definition wall_hd (ge : genv) (m : mem) (c : Z) (hd : val) : Prop :=
   exists id bp, In id part_ids /\ Genv.find_symbol ge id = Some bp /\ Mem.load Mint32 m bp c = Some hd.
-Definition off_at (ge : genv) (m : mem) (c : Z) (at_ : float32 -> float32 -> bool) : Prop :=
-  forall hd s x y z r, wall_hd ge m c hd -> on_list m hd s -> at_ x z = true -> F32 y = true ->
+Definition off_at (ge : genv) (m : mem) (c : Z) (at_ : float32 -> float32 -> float32 -> bool) : Prop :=
+  forall hd s x y z r, wall_hd ge m c hd -> on_list m hd s -> at_ x y z = true -> F32 y = true ->
     F32 r = true -> Float32.cmp Cle r f50 = true -> smiss m s x y z r.
 Definition at_entry (x z : float32) : bool := feq x (-67) && feq z (-16).
+Definition at_strip (x _ z : float32) : bool := near x z.
+(* 2026-12-27, REPAIRED: at every y this was FALSE once the wing cap box at
+   (-400, 1960, -120) loads: its walls lie in the entry's cell.  They end
+   below y 2431, and he is at 2669 there (WMotREntry.entry_y_val) *)
+Definition at_gate (x y z : float32) : bool := at_entry x z && Float32.cmp Cge y (fi 2500).
 (* no wall of his cell pushes the buddy's point (3684, 4660), radius to 100.
    A dynamic wall is at z >= 4970, x <= 3000 or z <= 2000 (LidHold.aside) *)
 Definition f100 : float32 := fi 100.
@@ -75,8 +80,8 @@ Definition his_walls (ge : genv) (m : mem) : Prop :=
   forall hd s x y z r, wall_hd ge m C_STRIP hd -> on_list m hd s -> at_bud x z = true -> F32 y = true ->
     F32 r = true -> Float32.cmp Cle r f100 = true -> smiss m s x y z r.
 Definition walls_off (ge : genv) (m : mem) (v : view) : Prop :=
-  off_at ge m C_STRIP near
-  /\ (v_unl v = true -> v_lids v <> [] -> entry v = true -> off_at ge m C_ENTRY at_entry)
+  off_at ge m C_STRIP at_strip
+  /\ (v_unl v = true -> v_lids v <> [] -> entry v = true -> off_at ge m C_ENTRY at_gate)
   /\ his_walls ge m.
 
 (* 2026-12-27, REPAIRED: the entry half asked nothing of the lids, and then a
@@ -145,7 +150,7 @@ Definition cell_b (x0 x1 z0 z1 c : Z) (ge : genv) (m : mem) : bool :=
     | Some bp => match CM.load Mint32 m bp c with Some hd => SQ.lwalk (surf_off x0 x1 z0 z1 m) OW.SFUEL m hd | None => true end
     | None => true end) part_ids.
 Lemma cell_ok : forall x0 x1 z0 z1 c ge m at_, Z.abs x0 <= 20000 -> Z.abs x1 <= 20000 -> Z.abs z0 <= 20000 -> Z.abs z1 <= 20000 ->
-  (forall x z, at_ x z = true -> btw x0 x1 x = true /\ btw z0 z1 z = true) ->
+  (forall x y z, at_ x y z = true -> btw x0 x1 x = true /\ btw z0 z1 z = true) ->
   cell_b x0 x1 z0 z1 c ge m = true -> off_at ge m c at_.
 Proof.
   intros x0 x1 z0 z1 c ge m at_ X0 X1 Z0 Z1 A H hd s x y z r (id & bp & I & Hs & L) O P Fy Fr Hr.
@@ -153,7 +158,7 @@ Proof.
   pose proof (SQ.lwalk_sound _ _ _ _ _ H O) as K. intros b o ->. cbn [surf_off] in K. apply andb_prop in K as (K1 & K).
   split; [ exact (proj1 (Z.leb_le _ _) K1) | ].
   destruct (rd_wf m b (Ptrofs.unsigned o)) as [w|]; [ | discriminate K ]. exists w. split; [ reflexivity | ].
-  destruct (A _ _ P) as (Bx & Bz). exact (off_ok x0 x1 z0 z1 w x y z r X0 X1 Z0 Z1 K Bx Bz Fy Fr Hr).
+  destruct (A _ _ _ P) as (Bx & Bz). exact (off_ok x0 x1 z0 z1 w x y z r X0 X1 Z0 Z1 K Bx Bz Fy Fr Hr).
 Qed.
 
 Definition wall_b (m : mem) (s : val) : bool :=
@@ -240,7 +245,7 @@ Proof.
   split; [ intros k I; exact (bud_type_ok _ _ _ (B k I)) | ].
   split; [ split | split; [ apply y_ok; assumption | split; [ apply box_ok; assumption | apply dlg_b_ok; assumption ] ] ].
   - apply (cell_ok 3500 3870 4480 4840); try lia; [ | assumption ].
-    intros x z N. unfold near in N. apply andb_prop in N. exact N.
+    intros x y0 z N. unfold at_strip, near in N. apply andb_prop in N. exact N.
   - split; [ | apply walls_b_ok; assumption ]. intros _ _ _. apply (cell_ok (-67) (-67) (-16) (-16)); try lia; [ | assumption ].
-    intros x z N. unfold at_entry in N. apply andb_prop in N as (A & C). split; apply feq_btw; assumption.
+    intros x y0 z N. unfold at_gate, at_entry in N. apply andb_prop in N as (N & _). apply andb_prop in N as (A & C). split; apply feq_btw; assumption.
 Qed.

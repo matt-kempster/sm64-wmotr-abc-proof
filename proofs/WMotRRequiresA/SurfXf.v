@@ -88,13 +88,17 @@ Definition rng (b0 : block) (o n : Z) : reg := fun b z => b = b0 /\ o <= z < o +
 (* ---------------------------------------------------------------------- *)
 Definition mat (m : mem) (b : block) (o B : Z) (c : Z -> Z) : Prop :=
   (forall i j, 0 <= i < 3 -> 0 <= j < 3 -> exists f, Mem.load Mfloat32 m b (o + 16 * i + 4 * j) = Some (Vsingle f) /\ fb B f)
-  /\ (forall j, 0 <= j < 3 -> exists f, Mem.load Mfloat32 m b (o + 48 + 4 * j) = Some (Vsingle f) /\ fin (c j) (c j + 1) f).
+  /\ (forall j, 0 <= j < 3 -> exists f, Mem.load Mfloat32 m b (o + 48 + 4 * j) = Some (Vsingle f) /\ fin (c j) (c j + 1) f)
+  (* 2026-12-27: entries of at most 1 come from pitch and roll 0: the y column has no tilt *)
+  /\ (B <= 1 -> forall i, i = 0 \/ i = 2 -> exists f, Mem.load Mfloat32 m b (o + 16 * i + 4) = Some (Vsingle f) /\ fb 0 f).
 Lemma mat_keep : forall F m m' b o B c, fr F m m' -> mat m b o B c -> (forall i, o <= i < o + 64 -> ~ F b i) -> mat m' b o B c.
 Proof.
-  intros F m m' b o B c H (A1 & A2) N. split.
+  intros F m m' b o B c H (A1 & A2 & A3) N. split; [ | split ].
   - intros i j Hi Hj. destruct (A1 i j Hi Hj) as (f & L & K). exists f. split; [ | exact K ].
     apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros x Hx. apply N. lia.
   - intros j Hj. destruct (A2 j Hj) as (f & L & K). exists f. split; [ | exact K ].
+    apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros x Hx. apply N. lia.
+  - intros HB i Hi. destruct (A3 HB i Hi) as (f & L & K). exists f. split; [ | exact K ].
     apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros x Hx. apply N. lia.
 Qed.
 Lemma cases3 : forall (P : Z -> Prop), P 0 -> P 1 -> P 2 -> forall j, 0 <= j < 3 -> P j.
@@ -124,6 +128,11 @@ Ltac stof := let m1 := fresh "mm" in let S := fresh "S" in
   | _ => idtac end; evs.
 Ltac kept := match goal with K : Mem.load ?ch ?m ?b ?z = Some ?v |- Mem.load ?ch ?m ?b ?z' = Some _ =>
   replace z' with z by lia; exact K end.
+(* with zeros: fb 0 and fb 1 *)
+Ltac fb0 := first [ assumption | apply (mul_fb 0 1); [ discriminate | fb0 | fb1 ] | apply (mul_fb 1 0); [ discriminate | fb1 | fb0 ]
+  | apply (add_fb 0 0); [ discriminate | fb0 | fb0 ] | apply neg_fb; fb0 | apply z0b_fb; reflexivity ]
+with fb1 := first [ assumption | apply (add_fb 1 0); [ discriminate | fb1 | fb0 ] | apply (add_fb 0 1); [ discriminate | fb0 | fb1 ]
+  | apply (mul_fb 1 1); [ discriminate | fb1 | fb1 ] | apply neg_fb; fb1 | apply sb1_fb; vm_compute; reflexivity | apply (fb_le 0 1); [ discriminate | fb0 ] ].
 Ltac fbt := first [ assumption
   | apply (add_fb 1 1); [ discriminate | fbt | fbt ] | apply (mul_fb 1 1); [ discriminate | fbt | fbt ]
   | apply (add_fb 1 0); [ discriminate | fbt | fbt ]
@@ -185,11 +194,10 @@ Proof.
     repeat (eapply fr_trans; [ eapply fr_store; [ eassumption | cbn [size_chunk]; intros ? ?; split; [ reflexivity | lia ] ] | ]). apply fr_refl.
   - split.
     + intros i j Hi Hj. revert i Hi. apply cases3; revert j Hj; apply cases3; eexists; (split; [ kept | fbt ]).
-    + apply cases3; eexists; (split; [ kept | assumption ]).
+    + split; [ apply cases3; eexists; (split; [ kept | assumption ]) | intros Q; clear - Q; lia ].
 Qed.
 
-(* the same with the three angles 0: the rotation is the identity, its
-   entries are at most 1 *)
+(* the same with pitch and roll 0 (any yaw): entries at most 1, no tilt *)
 Lemma cast0 : forall m v, sem_cast (Vint Int.zero) tshort (Tint I16 Unsigned noattr) m = Some v -> v = Vint (Int.repr 0).
 Proof. intros m v E. change (Some (Vint (Int.zero_ext 16 Int.zero)) = Some v) in E. injection E as <-. reflexivity. Qed.
 Lemma shr0 : forall m (K : val -> Prop), K (Vint (Int.repr 0)) -> bop ge m Oshr tushort tint (Vint (Int.repr 0)) (Vint (Int.repr 4)) K.
@@ -211,26 +219,27 @@ Proof.
   all: change (K (Vptr b (padd (Ptrofs.repr z) (4 * i)))); rewrite padd_repr; exact H.
 Qed.
 Theorem rotate_run0 : forall m t m' vr D d T0 RB c f0 f1 f2, 0 <= d -> d + 64 <= 4294967295 -> D <> T0 -> sine_ok m ->
-  Mem.load Mint16signed m RB 0 = Some (Vint Int.zero) -> Mem.load Mint16signed m RB 2 = Some (Vint Int.zero) -> Mem.load Mint16signed m RB 4 = Some (Vint Int.zero) ->
+  Mem.load Mint16signed m RB 0 = Some (Vint Int.zero) -> Mem.load Mint16signed m RB 4 = Some (Vint Int.zero) ->
   Mem.load Mfloat32 m T0 0 = Some (Vsingle f0) -> Mem.load Mfloat32 m T0 4 = Some (Vsingle f1) -> Mem.load Mfloat32 m T0 8 = Some (Vsingle f2) ->
   fin (c 0) (c 0 + 1) f0 -> fin (c 1) (c 1 + 1) f1 -> fin (c 2) (c 2 + 1) f2 ->
   eval_funcall function_entry2 ge m (Internal MU.f_mtxf_rotate_zxy_and_translate)
     [Vptr D (Ptrofs.repr d); Vptr T0 (Ptrofs.repr 0); Vptr RB (Ptrofs.repr 0)] t m' vr ->
   fr (rng D d 64) m m' /\ mat m' D d 1 c.
 Proof.
-  intros m t m' vr D d T0 RB c f0 f1 f2 Hd1 Hd2 Ne Sn R0 R1 R2 L0 L1 L2 B0 B1 B2 H.
+  intros m t m' vr D d T0 RB c f0 f1 f2 Hd1 Hd2 Ne Sn R0 R2 L0 L1 L2 B0 B1 B2 H.
   fstart MU.f_mtxf_rotate_zxy_and_translate.
   Ltac sinz Sn SZ SO := stp; stp; stp; ldk; evs; stp; let b0 := fresh "b0" in let Eb := fresh "Eb" in intros b0 Eb;
     pose proof (proj1 (proj2 (proj2 (Sn _ Eb)))) as SZ; pose proof (proj2 (proj2 (proj2 (Sn _ Eb)))) as SO; evs; repeat stp;
     let v := fresh "v" in let E := fresh "E" in
     repeat first [ apply ix_add; [ first [ left; reflexivity | right; reflexivity ] | lia | ] | apply shr0 | intros v E; apply cast0 in E; subst v | stp ];
     evs; ldk; clear SZ SO Eb; evs.
-  do 6 sinz Sn SZ SO.
-  clear Sn R0 R1 R2. fauto. do 15 (stof; fauto). stof. unfold Post; evs. clear Post. split.
+  do 2 sinz Sn SZ SO. do 2 sinr Sn. do 2 sinz Sn SZ SO.
+  clear Sn R0 R2. fauto. do 15 (stof; fauto). stof. unfold Post; evs. clear Post. split.
   - repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end.
     repeat (eapply fr_trans; [ eapply fr_store; [ eassumption | cbn [size_chunk]; intros ? ?; split; [ reflexivity | lia ] ] | ]). apply fr_refl.
   - split.
-    + intros i j Hi Hj. revert i Hi. apply cases3; revert j Hj; apply cases3; eexists; (split; [ kept | apply sb1_fb; vm_compute; reflexivity ]).
-    + apply cases3; eexists; (split; [ kept | assumption ]).
+    + intros i j Hi Hj. revert i Hi. apply cases3; revert j Hj; apply cases3; eexists; (split; [ kept | fb1 ]).
+    + split; [ apply cases3; eexists; (split; [ kept | assumption ]) | ].
+      intros _ i [-> | ->]; eexists; (split; [ kept | fb0 ]).
 Qed.
 End XF.

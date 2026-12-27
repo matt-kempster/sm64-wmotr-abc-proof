@@ -26,6 +26,9 @@ Definition nmx (t : vx) : float32 := nrm (ka t) (kb t) (kc t) (ka t).
 Definition nmy (t : vx) : float32 := nrm (ka t) (kb t) (kc t) (kb t).
 Definition nmz (t : vx) : float32 := nrm (ka t) (kb t) (kc t) (kc t).
 Definition big (t : vx) : Prop := Float.cmp Clt (Float.of_single (Float32.sqrt (sumsq (ka t) (kb t) (kc t)))) dtiny = false.
+(* its nine coordinates are near the object's position c *)
+Definition nears (c : Z -> Z) (t : vx) : Prop := (near c 0 (tx1 t) /\ near c 1 (ty1 t) /\ near c 2 (tz1 t))
+  /\ (near c 0 (tx2 t) /\ near c 1 (ty2 t) /\ near c 2 (tz2 t)) /\ (near c 0 (tx3 t) /\ near c 1 (ty3 t) /\ near c 2 (tz3 t)).
 Lemma sub_rp : forall a b, Int.sub (Int.repr a) (Int.repr b) = Int.repr (a - b).
 Proof. intros. apply Int.eqm_samerepr. apply Int.eqm_sub; apply Int.eqm_sym, Int.eqm_unsigned_repr. Qed.
 
@@ -55,7 +58,9 @@ Record tri (m : mem) (a : Z) (t : vx) (f : val) : Prop := {
   t_big : big t;
   t_lh : exists l h, wd m a 6 (l - 5) /\ wd m a 8 (h + 5) /\ (l = ty1 t \/ l = ty2 t \/ l = ty3 t) /\ (h = ty1 t \/ h = ty2 t \/ h = ty3 t)
            /\ (l <= ty1 t <= h /\ l <= ty2 t <= h /\ l <= ty3 t <= h);
-  t_fl : Mem.load Mint8signed m P (S0 + 48 * a + 4) = Some f }.
+  t_fl : Mem.load Mint8signed m P (S0 + 48 * a + 4) = Some f;
+  (* originOffset: some float, its value not kept *)
+  t_oo : exists oo, Mem.load Mfloat32 m P (S0 + 48 * a + 40) = Some (Vsingle oo) }.
 (* vertex i of the buffer V *)
 Definition vat (m : mem) (V : block) (i x y z : Z) : Prop := Mem.load Mint16signed m V (6 * i + 2 * 0) = Some (Vint (Int.repr x))
   /\ Mem.load Mint16signed m V (6 * i + 2 * 1) = Some (Vint (Int.repr y)) /\ Mem.load Mint16signed m V (6 * i + 2 * 2) = Some (Vint (Int.repr z)).
@@ -84,7 +89,7 @@ Theorem read_full : forall m t m' vr V C B d k1 k2 k3 nv c a, 0 <= a < OW.SP_CAP
   (vr = Vint (Int.repr 0) /\ m' = m)
   \/ (vr = Vptr P (Ptrofs.repr (S0 + 48 * a)) /\ Mem.load Mint32 m' bsa 0 = Some (Vint (Int.repr (a + 1)))
       /\ exists t, vat m V k1 (tx1 t) (ty1 t) (tz1 t) /\ vat m V k2 (tx2 t) (ty2 t) (tz2 t) /\ vat m V k3 (tx3 t) (ty3 t) (tz3 t)
-        /\ tri m' a t (Vint Int.zero)).
+        /\ nears c t /\ tri m' a t (Vint Int.zero)).
 Proof.
   intros m t m' vr V C B d k1 k2 k3 nv c a Ha Hnv Hc Hr Hd1 Hd2 Hk1 Hk2 Hk3 LC L1 L2 L3 VT Lsp Lsa H.
   pose proof (lay no so LY) as Hl. unfold OW.SP_CAP in Ha.
@@ -150,10 +155,15 @@ Proof.
   subst Post. clear Q1 Ch m1 Lsp Lsa. unfold wd in *. clear - Hcenv Nsa Hw Lsa2 Lfl Hr C0 C1 C2 Rx1 Rx2 Rx3 Ry1 Ry2 Ry3 Rz1 Rz2 Rz3 VA BG N1 N2 N3 Rl U1 U2 U3 Rh W1 W2 W3.
   revert Hw Lfl Lsa2. generalize (Vint (Int.repr (a + 1))) as sa1. intros sa1 Hw Lfl Lsa2.
   Ltac gw := repeat first [ stp | rewrite padd_repr; repeat (rewrite Int.signed_repr by num) | (split; [ reflexivity | ]); evs ].
-  do 9 (gw; stoh). do 3 (gw; fop; stof). gw; anyv; stou. gw; rewrite sub_rp; stoh. gw; rewrite add_repr; stoh. gw.
+  Ltac fo2 := lazymatch goal with
+    | |- forall v, sem_binary_operation _ Omul (Vsingle ?a) _ (Vint ?b) _ _ = _ -> _ =>
+        let v := fresh "v" in let E := fresh "E" in intros v E; change (Some (Vsingle (Float32.mul a (Float32.of_int b))) = Some v) in E; injection E as <-; evs
+    | |- _ => fop end.
+  do 9 (gw; stoh). do 3 (gw; fop; stof). gw; repeat fo2; stof. gw; rewrite sub_rp; stoh. gw; rewrite add_repr; stoh. gw.
   right. split; [ reflexivity | split; [ kept | ] ]. exists T. destruct VA as (V1 & V2 & V3).
-  split; [ exact V1 | split; [ exact V2 | split; [ exact V3 | ] ] ].
+  split; [ exact V1 | split; [ exact V2 | split; [ exact V3 | split; [ exact (conj (conj Rx1 (conj Ry1 Rz1)) (conj (conj Rx2 (conj Ry2 Rz2)) (conj Rx3 (conj Ry3 Rz3)))) | ] ] ] ].
   constructor; unfold wd; cbn [tx1 ty1 tz1 tx2 ty2 tz2 tx3 ty3 tz3]; unfold T; cbn [tx1 ty1 tz1 tx2 ty2 tz2 tx3 ty3 tz3]; fold T; rewrite <- ?N1, <- ?N2, <- ?N3; try kept; try exact BG.
-  exists l0, h0. split; [ kept | split; [ kept | ] ]. split; [ exact Rl | split; [ exact Rh | lia ] ].
+  - exists l0, h0. split; [ kept | split; [ kept | ] ]. split; [ exact Rl | split; [ exact Rh | lia ] ].
+  - eexists. kept.
 Qed.
 End R.

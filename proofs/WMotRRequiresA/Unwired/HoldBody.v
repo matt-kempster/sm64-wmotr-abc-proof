@@ -326,7 +326,7 @@ Qed.
 Theorem h_tsend : forall b le m t le' m' out v, fblk b -> Pj ClearKeep.pf_on m -> HH Sp m -> rd_view G m = Some v ->
   exec_stmt function_entry2 G (OP.uo_env b) le m (nth 24 HF.cps Sskip) t le' m' out ->
   rd_view G m' = Some (HF.with_time v (HF.t_end (v_time v))) /\ OW.tsa G m' = Z.testbit (HF.t_end (v_time v)) T_ACT /\ gplat G m' = gplat G m
-  /\ LP.places G m' /\ ds G m' /\ (forall k, off_box G pool m k -> off_box G pool m' k) /\ (HF.stat0 lp m' /\ SavePin.pins G m')
+  /\ LP.places G m' /\ ds G m' /\ (forall k, off_box G pool m k -> off_box G pool m' k) /\ (HF.stat0 lp m' /\ SavePin.pins SavePin.Y_FL G m')
   /\ (forall k, HF.r9 pool la m k -> HF.r9 pool la m' k) /\ (forall k, HF.act0 pool m k -> HF.act0 pool m' k)
   /\ (forall s, on_part G m' s -> on_part G m s /\ sobj m' s = sobj m s).
 Proof.

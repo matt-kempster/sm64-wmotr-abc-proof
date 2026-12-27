@@ -177,13 +177,11 @@ Section NoAImpliesNoFlyFrame.
       Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z.
 
   (* the lid rule's rows (2026-12-27, HeightFrame): sqrtf's value on ordinary
-     numbers, and one real update of Mario, of a ! box, of a cannon lid.
+     numbers, and one real update of Mario.
      GOAL 1 needs them only because the object rows above may now ASSUME the
      rule: without it the free slot of a spawn could still be named *)
   Hypothesis Hsqrtf_val : FpuValue.sqrtf_value.
   Hypothesis Hmario_turn : HoldReal.mario_turn_row lp bm bc oc0 SafeB.
-  Hypothesis Hbox_x : HoldReal.box_turn_row lp bm bc oc0 SafeB.
-  Hypothesis Hlid_x : HoldReal.lid_turn_row lp bm bc oc0 SafeB.
 
   (* THE CAPSTONE: GOAL 1 over GOAL 2's real frame *)
   Theorem noA_never_flying_frame_linked12 :
@@ -200,7 +198,7 @@ Section NoAImpliesNoFlyFrame.
                     Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float
                     Hcam_phi
                     Hobj_cou_t Hobj_cou_nt
-                    Hcam_ow_res Hsqrtf_val Hmario_turn Hbox_x Hlid_x
+                    Hcam_ow_res Hsqrtf_val Hmario_turn
                     init is m Hok Hphi Hst How Hh HA Hr)).
   Qed.
 End NoAImpliesNoFlyFrame.

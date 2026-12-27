@@ -495,7 +495,7 @@ Variables pool la : block.
 Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
 Hypothesis Hl : Genv.find_symbol G OLP._gObjectListArray = Some la.
 Notation HH := (HF.HH lp bm bc oc0 SafeB pool la).
-Notation core := (HF.core lp).
+Notation core := (HF.core lp SavePin.Y_FL).
 Notation An := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_off).
 Notation S1 := (HF.S1 lp pool la).
 Notation r9 := (HF.r9 pool la).
@@ -506,7 +506,7 @@ Theorem h_unload : forall bf fd m0 vargs t m vr v,
   An m0 -> HH Sn1 m0 -> rd_view G m0 = Some v -> eval_funcall function_entry2 G m0 fd vargs t m vr ->
   (exists t1 bs, dok v t1 bs /\ rd_view G m = Some (drop v t1 bs)) /\ LP.places G m /\ ds G m /\ (forall k, off_box G pool m0 k -> off_box G pool m k)
   /\ (forall k, r9 m0 k -> act0 m0 k -> r9 m k /\ act0 m k)
-  /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s) /\ HF.stat0 lp m /\ SavePin.pins G m.
+  /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s) /\ HF.stat0 lp m /\ SavePin.pins SavePin.Y_FL G m.
 Proof.
   intros bf fd m0 vargs t m vr v S F HA HB V E. destruct HB as (((Hh & Pl) & Sc0 & Sa) & _). pose proof (HF.an_pc lp bm bc oc0 SafeB m0 HA) as HP.
   pose proof (HF.an_ow lp bm bc oc0 SafeB m0 HA) as O.

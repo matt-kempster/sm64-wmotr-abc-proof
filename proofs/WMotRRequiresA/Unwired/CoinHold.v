@@ -215,7 +215,7 @@ Proof.
   assert (Go : forall (H0 : Z -> Prop) x y, Mem.unchanged_on (fun b o => ~ (b = pool /\ H0 (o - oo))) x y -> (forall i, H0 i -> 0 <= i < 608 /\ ~ 96 <= i < 104 /\ ~ 460 <= i < 500) -> fr (TLr lp pool k0) x y).
   { intros H0 mx my U I. apply (fr_impl _ _ _ _) with (2 := un_rg pool k0 _ _ _ _ U I). intros b z _ Q. left. exact Q. }
   apply (fr_trans _ m m1); [ apply (Go _ _ _ U1); unfold PostWalk.TH; intros; lia | ]. apply (fr_trans _ m1 mA); [ apply (Go _ _ _ U2); unfold PostWalk.TH; intros; lia | ].
-  apply (fr_trans _ mA mB); [ exact (Go _ _ _ UB LU.xbg_in) | ]. apply (fr_trans _ mB mC); [ apply (Go _ _ _ U4); unfold PostWalk.LH; intros; lia | ].
+  apply (fr_trans _ mA mB); [ exact (Go _ _ _ UB (fun i H => match LU.xbg_in i H with conj A (conj B (conj _ D)) => conj A (conj B D) end)) | ]. apply (fr_trans _ mB mC); [ apply (Go _ _ _ U4); unfold PostWalk.LH; intros; lia | ].
   destruct Ct4 as [-> | (id & b & i & I & S & St)]; [ apply fr_refl | ]. apply (fr_store _ _ _ _ _ _ _ St). intros q _. right. exists id. split; [ | exact S ].
   destruct I as [<- | [<- | []]]; [ left; reflexivity | right; left; reflexivity ].
 Qed.

@@ -1940,12 +1940,10 @@ Section HeightLinked12.
   Proof. intros pf m (_ & _ & _ & _ & _ & H). exact H. Qed.
 
   (* ---- THE LID RULE'S ROWS (2026-12-27) ----
-     sqrtf's value on ordinary numbers (TRUST 4), and one real update of
-     Mario, of a ! box, of a cannon lid (HoldReal: what each asks) *)
+     sqrtf's value on ordinary numbers (TRUST 3.5), and one real update of
+     Mario (HoldReal).  The boxes' and the cannon lid's updates are proved. *)
   Hypothesis Hsqrtf_val : FpuValue.sqrtf_value.
   Hypothesis Hmario_turn : HoldReal.mario_turn_row lp bm bc oc0 SafeB.
-  Hypothesis Hbox_x : HoldReal.box_turn_row lp bm bc oc0 SafeB.
-  Hypothesis Hlid_x : HoldReal.lid_turn_row lp bm bc oc0 SafeB.
   Notation LR := (HoldReal.lid_rule lp bm bc oc0 SafeB).
   (* the drawing code: from the cells seg_rest_spec lists (HoldRest) *)
   Lemma h_rest_linked12 : forall m m', at_cut bm MWF Phi OWl m -> LR m -> seg_rest_spec lp bm MWF Phi OWl m m' -> LR m'.
@@ -1967,7 +1965,7 @@ Section HeightLinked12.
                obj_step_terrain (obj_step_nonterrain Hh _ (or_introl eq_refl)) (obj_step_nonterrain Hh _ (or_intror eq_refl))
                (HoldSpine.spine lp H12 bm bc oc0 SafeB obj_clock_linked12 (fun f => @obj_stores_linked12 f) obj_debug_linked12
                   obj_surfaces_linked12 obj_platform_linked12 obj_collisions_linked12 obj_unload_linked12 obj_mplat_linked12)
-               (Hmario_turn pool la Sp Sl) (Hbox_x pool la Sp Sl) (Hlid_x pool la Sp Sl) m m' HP (HL pool la Sp Sl) Hc). }
+               (Hmario_turn pool la Sp Sl) m m' HP (HL pool la Sp Sl) Hc). }
     destruct (pobj_ow m HP) as (p0 & l0 & ? & ? & ? & ? & ? & ? & ? & Sp & Sl & _).
     exact (conj (proj1 (R p0 l0 Sp Sl)) (fun pool la S1 S2 => proj2 (R pool la S1 S2))).
   Qed.

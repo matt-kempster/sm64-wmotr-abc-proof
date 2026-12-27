@@ -22,6 +22,11 @@ Proof.
   apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros z Hz. apply N. lia.
 Qed.
 (* nv vertices at V, each within K of c *)
+(* a float word cast to s16 *)
+Definition YY (f : float32) : option val := match Float32.to_int f with Some i => Some (Vint (Int.sign_ext 16 i)) | None => None end.
+(* a flat mesh under a matrix with no tilt: every vertex has one y *)
+Definition flat (sh : Z -> Z) (nv : Z) : Prop := forall i, 0 <= i < nv -> sh (3 + 3 * i) = 0.
+Definition one_y (m : mem) (V : block) (nv Y : Z) : Prop := forall i, 0 <= i < nv -> Mem.load Mint16signed m V (6 * i + 2 * 1) = Some (Vint (Int.repr Y)).
 Definition verts (m : mem) (V : block) (nv : Z) (c : Z -> Z) (K : Z) : Prop := forall i j, 0 <= i < nv -> 0 <= j < 3 ->
   exists z, Mem.load Mint16signed m V (6 * i + 2 * j) = Some (Vint (Int.repr z)) /\ c j - K <= z <= c j + 1 + K.
 Lemma verts_keep : forall F m m' V nv c K, fr F m m' -> (forall z, 0 <= z < 6 * nv -> ~ F V z) -> verts m V nv c K -> verts m' V nv c K.
@@ -94,9 +99,9 @@ Hypothesis Frot : is_fn ge MU._mtxf_rotate_zxy_and_translate MU.f_mtxf_rotate_zx
 Definition pos_ok (m : mem) (c : Z -> Z) : Prop :=
   forall j, 0 <= j < 3 -> exists f, Mem.load Mfloat32 m Ob (oo + 160 + 4 * j) = Some (Vsingle f) /\ fin (c j) (c j + 1) f.
 
-(* c 3 bounds the entries of the rotation: 2 always, 1 when the face angles are 0 *)
+(* c 3 bounds the entries of the rotation: 2 always, 1 when pitch and roll are 0 *)
 Definition ang_ok (m : mem) (c : Z -> Z) : Prop :=
-  c 3 = 2 \/ c 3 = 1 /\ forall i, 0 <= i < 3 -> Mem.load Mint32 m Ob (oo + 208 + 4 * i) = Some (Vint Int.zero).
+  c 3 = 2 \/ c 3 = 1 /\ forall i, i = 0 \/ i = 2 -> Mem.load Mint32 m Ob (oo + 208 + 4 * i) = Some (Vint Int.zero).
 
 Theorem build_run2 : forall m t m' vr c, sine_ok ge m -> pos_ok m c ->
   eval_funcall function_entry2 ge m (Internal OH.f_obj_build_transform_from_pos_and_angle)
@@ -138,13 +143,13 @@ Qed.
 Ltac stoz := let m1 := fresh "mm" in let S := fresh "S" in intros m1 S; ofs S; mv S;
   let K := fresh "K" in pose proof (Mem.load_store_same _ _ _ _ _ _ S) as K;
   lazymatch type of K with _ = Some ?w => change w with (Vint Int.zero) in K end; evs.
-Theorem build_run0 : forall m t m' vr c, sine_ok ge m -> pos_ok m c -> (forall i, 0 <= i < 3 -> Mem.load Mint32 m Ob (oo + 208 + 4 * i) = Some (Vint Int.zero)) ->
+Theorem build_run0 : forall m t m' vr c, sine_ok ge m -> pos_ok m c -> (forall i, i = 0 \/ i = 2 -> Mem.load Mint32 m Ob (oo + 208 + 4 * i) = Some (Vint Int.zero)) ->
   eval_funcall function_entry2 ge m (Internal OH.f_obj_build_transform_from_pos_and_angle)
     [Vptr Ob (Ptrofs.repr oo); Vint (Int.repr 6); Vint (Int.repr 18)] t m' vr ->
   fr (rng Ob (oo + 540) 64) m m' /\ mat m' Ob (oo + 540) 1 c.
 Proof.
   intros m t m' vr c Sn PO AZ H.
-  pose proof (AZ 0 ltac:(lia)) as A0. pose proof (AZ 1 ltac:(lia)) as A1. pose proof (AZ 2 ltac:(lia)) as A2. clear AZ.
+  pose proof (AZ 0 ltac:(lia)) as A0. pose proof (AZ 2 ltac:(lia)) as A2. clear AZ.
   destruct (PO 0 ltac:(lia)) as (f0 & L0 & B0). destruct (PO 1 ltac:(lia)) as (f1 & L1 & B1). destruct (PO 2 ltac:(lia)) as (f2 & L2 & B2).
   pose proof (load_valid _ _ _ _ _ L0) as VO.
   fstartv OH.f_obj_build_transform_from_pos_and_angle.
@@ -159,16 +164,15 @@ Proof.
   pose proof (alloc_keep _ _ _ _ _ _ _ _ Al2 (alloc_keep _ _ _ _ _ _ _ _ Al1 L2)) as M2.
   assert (Sb : sine_ok ge mb) by (eapply sine_alloc; [ exact Al2 | eapply sine_alloc; [ exact Al1 | exact Sn ] ]).
   pose proof (alloc_keep _ _ _ _ _ _ _ _ Al2 (alloc_keep _ _ _ _ _ _ _ _ Al1 A0)) as N0.
-  pose proof (alloc_keep _ _ _ _ _ _ _ _ Al2 (alloc_keep _ _ _ _ _ _ _ _ Al1 A1)) as N1.
   pose proof (alloc_keep _ _ _ _ _ _ _ _ Al2 (alloc_keep _ _ _ _ _ _ _ _ Al1 A2)) as N2.
-  clear L0 L1 L2 PO A0 A1 A2.
+  clear L0 L1 L2 PO A0 A2.
   go. stof. go. stof. go. stof.
-  do 3 (go; stoz).
+  go; stoz. go; intros ? _; go; apply cst_any; intro; stou. go; stoz.
   go. pcast. pcast. pcast. rewrite padd_repr. callee Frot m5 EV.
   assert (F1 : fr (fun b z => rng Ob (oo + 540) 64 b z \/ ~ Mem.valid_block m b) mb mm4).
   { repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end. frs; right; assumption. }
   apply (rotate_run0 ge Hcenv mm4 _ m5 _ Ob (oo + 540) bt br c f0 f1 f2) in EV as (F2 & MA);
-    [ | lia | lia | congruence | | kept | kept | kept | kept | kept | kept | assumption | assumption | assumption ].
+    [ | lia | lia | congruence | | kept | kept | kept | kept | kept | assumption | assumption | assumption ].
   2: { eapply sine_keep; [ exact F1 | | exact Sb ]. intros b z Es [(-> & _) | N]; [ exact (SinOb _ Es eq_refl) | exact (N (proj1 (Sn b Es))) ]. }
   unfold Post; evs. intros mf Hf. apply fr_frees in Hf.
   split.
@@ -203,17 +207,25 @@ Theorem scale_run : forall m t m' vr c s Db sf0 sf1 sf2, 0 <= s <= 8 -> 1 <= c 3
     [Vptr Ob (Ptrofs.repr oo); Vptr Db (Ptrofs.repr 0); Vptr Ob (Ptrofs.repr (oo + 540))] t m' vr ->
   fr (rng Db 0 64) m m' /\ mat m' Db 0 (c 3 * s) c.
 Proof.
-  intros m t m' vr c s Db sf0 sf1 sf2 Hs Hr Ne (A & T) L0 L1 L2 S0 S1 S2 H.
+  intros m t m' vr c s Db sf0 sf1 sf2 Hs Hr Ne (A & T & A0) L0 L1 L2 S0 S1 S2 H.
   Ltac ent A i j := let f := fresh "q" in let L := fresh "L" in let B := fresh "B" in destruct (A i j ltac:(lia) ltac:(lia)) as (f & L & B).
   ent A 0 0. ent A 0 1. ent A 0 2. ent A 1 0. ent A 1 1. ent A 1 2. ent A 2 0. ent A 2 1. ent A 2 2.
   destruct (T 0 ltac:(lia)) as (t0 & T0 & Bt0). destruct (T 1 ltac:(lia)) as (t1 & T1 & Bt1). destruct (T 2 ltac:(lia)) as (t2 & T2 & Bt2). clear A T.
-  fstart OH.f_obj_apply_scale_to_matrix.
+  assert (Q0 : c 3 * s <= 1 -> fb 0 (Float32.mul q0 sf0) /\ fb 0 (Float32.mul q6 sf2)).
+  { intros Q. destruct (Z.eq_dec s 0) as [Es | Ns].
+    - rewrite Es in S0, S2. split; (apply (fb_le (c 3 * 0) 0); [ lia | ]); [ exact (mul_fb (c 3) 0 _ _ ltac:(lia) B0 S0) | exact (mul_fb (c 3) 0 _ _ ltac:(lia) B6 S2) ].
+    - assert (E3 : c 3 <= 1) by (clear - Q Hs Hr Ns; nia). destruct (A0 E3 0 (or_introl eq_refl)) as (g0 & G0 & Z0). destruct (A0 E3 2 (or_intror eq_refl)) as (g2 & G2 & Z2).
+      replace (oo + 540 + 16 * 0 + 4) with (oo + 540 + 16 * 0 + 4 * 1) in G0 by lia. replace (oo + 540 + 16 * 2 + 4) with (oo + 540 + 16 * 2 + 4 * 1) in G2 by lia.
+      assert (Eg0 : g0 = q0) by congruence. assert (Eg2 : g2 = q6) by congruence. subst g0 g2.
+      split; (apply (fb_le (0 * s) 0); [ lia | ]); [ exact (mul_fb 0 s _ _ ltac:(lia) Z0 S0) | exact (mul_fb 0 s _ _ ltac:(lia) Z2 S2) ]. }
+  clear A0. fstart OH.f_obj_apply_scale_to_matrix.
   fauto. do 11 (stof; fauto). stof.
   do 4 (fauto; intros ? _; fauto; apply cst_any; intro; stou).
   unfold Post; evs. clear Post. split.
   - repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end. frs; (split; [ reflexivity | lia ]).
   - split.
     + intros i j Hi Hj. revert i Hi. apply cases3; revert j Hj; apply cases3; eexists; (split; [ kept | apply mul_fb; [ nia | assumption | assumption ] ]).
-    + apply cases3; eexists; (split; [ kept | assumption ]).
+    + split; [ apply cases3; eexists; (split; [ kept | assumption ]) | ].
+      intros Q i [-> | ->]; eexists; (split; [ kept | first [ exact (proj1 (Q0 Q)) | exact (proj2 (Q0 Q)) ] ]).
 Qed.
 End V.
