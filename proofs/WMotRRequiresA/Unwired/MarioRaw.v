@@ -20,6 +20,7 @@ From SM64.Generated Require object_list_processor behavior_script memory area le
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjLoop RenderAnim CollWalk SurfObj SurfLists SurfLeaves SurfXf.
+From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfVerts.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd LidView SavePin HoldMore HoldKeep SurfMore SurfSame SurfSo BuddyPlace BuddyEnv ObjLists NonTerWalk NonTerTurn
   OtherKeep MarioKeep SpawnWalk SpawnHold SlotUpd BoxHold CoinHold CopyHold MarioTurn MarioStage ListRel.
@@ -33,6 +34,30 @@ Module NT := NonTerTurn.
 Module RA := RenderAnim.
 Notation fr := SurfXf.fr.
 Set Default Timeout 60.
+
+(* the statement *)
+Definition RAWS : statement := Ssequence (Sset OLP._t'7 (Evar OLP._gCurrentObject (tptr (Tstruct OLP._Object noattr))))
+  (Sassign (Ederef (Ebinop Oadd (Efield (Efield (Ederef (Etempvar OLP._t'7 (tptr (Tstruct OLP._Object noattr))) (Tstruct OLP._Object noattr)) OLP._rawData (Tunion OLP.__764 noattr))
+    OLP._asS32 (tarray tint 80)) (Econst_int (Int.repr 27) tint) (tptr tint)) tint) (Etempvar OLP._particleFlags tuint)).
+Lemma raws_eq : MarioTurn.RAW = RAWS.
+Proof. reflexivity. Qed.
+Section RUN.
+Variable ge : genv.
+Hypothesis Hcenv : forall id co, (prog_comp_env WpKit.SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
+Variables (bco pool : block) (o : Z).
+Hypothesis Hco : Genv.find_symbol ge OLP._gCurrentObject = Some bco.
+Hypothesis Ho : 0 <= o /\ o + 608 <= 4294967295.
+Hypothesis Nco : bco <> pool.
+Theorem raw_run : forall le m t le' m' out, Mem.load Mint32 m bco 0 = Some (Vptr pool (Ptrofs.repr o)) ->
+  exec_stmt function_entry2 ge empty_env le m MarioTurn.RAW t le' m' out -> exists v, Mem.store Mint32 m pool (o + 244) v = Some m'.
+Proof.
+  intros le m t le' m' out Lc H. rewrite raws_eq in H.
+  assert (W : wp ge empty_env RAWS (fun _ _ m2 => exists v, Mem.store Mint32 m pool (o + 244) v = Some m2) [] m).
+  { unfold RAWS. stp. stp. gl. evs. ldk. evs. stp. split; [ reflexivity | ]. cpos. repeat first [ apply cst_any | match goal with |- forall _ : val, _ => intros ? end ].
+    all: cpos. all: intros mx Sx. all: ofs Sx. all: eexists. all: replace (o + 244) with (o + 136 + 0 + 4 * 27) by lia. all: exact Sx. }
+  destruct (W le t le' m' out ltac:(intros x v E; discriminate E) H) as (L' & _ & R). exact R.
+Qed.
+End RUN.
 
 Section RAW.
 Variable lp : Clight.program.
@@ -271,4 +296,79 @@ Proof.
   - exact os_still.
 Qed.
 End GSS.
+
+(* ---- 5. the raw word ---- *)
+Definition RW : SurfXf.reg := fun b z => b = pool /\ 244 <= z - oo < 248.
+Lemma raw_fr : forall rs m le t le' m' out, GS rs m -> exec_stmt function_entry2 G empty_env le m MarioTurn.RAW t le' m' out -> fr RW m m'.
+Proof.
+  intros rs m le t le' m' out Q X.
+  assert (N : bco <> pool) by (intros ->; pose proof (Genv.genv_vars_inj G _ _ Hco Hp) as E; discriminate E).
+  destruct (raw_run G (ClearKeep.cenv_G lp H12) bco pool oo Hco ltac:(unfold OW.NSLOT, OW.OSZ in *; lia) N le m t le' m' out (SlotUpd.bw_o _ _ _ _ _ (gs_b _ _ Q)) X) as (v & S).
+  apply (SurfXf.fr_store _ _ _ _ _ _ _ S). intros i Hi. cbn [size_chunk] in Hi. split; [ reflexivity | lia ].
+Qed.
+Section R27.
+Variables (rs : list (list Z)) (m m' : mem).
+Hypothesis Q : GS rs m.
+Hypothesis R27 : fr RW m m'.
+Lemma rw_os : fr OS m m'.
+Proof. refine (SurfXf.fr_impl _ _ _ _ _ R27). intros b z _ (E & D). split; [ exact E | lia ]. Qed.
+Notation R := rw_os.
+Lemma rw_dm : KD MarioKeep.DM m m'.
+Proof.
+  intros ch d x W L. refine (SurfXf.fr_keep _ _ _ _ _ _ _ R27 L _). intros i Hi (_ & D). pose proof (W (i - oo) ltac:(lia)) as E. unfold MarioKeep.DM in E. lia.
+Qed.
+Lemma rw_view : forall v, rd_view G m = Some v -> rd_view G m' = Some v.
+Proof.
+  intros v. exact (MarioKeep.view_same_m lp pool la gmo PB no so Hp Hl Hmo Gl rs k0 m (g_r rs m Q) (g_vc rs m Q) (gs_i _ _ Q) (gs_m _ _ Q) (gs_c _ _ Q)
+    (g_nr rs m Q OW.LIDS ltac:(discriminate)) (g_nr rs m Q BUDS ltac:(discriminate)) m' v (os_hk rs m m' R (g_n0 rs m Q) (g_r rs m Q)) rw_dm (os_scr rs m Q m' R)).
+Qed.
+Lemma rw_hold : LidPlace.holdp G m'.
+Proof.
+  exact (MarioKeep.hold_same_m lp pool la gmo PB no so Hp Hl Hmo Gl rs k0 m (g_r rs m Q) (g_vc rs m Q) (gs_i _ _ Q) (gs_m _ _ Q) (gs_c _ _ Q) (g_9 rs m Q)
+    (g_nr rs m Q OW.LIDS ltac:(discriminate)) (g_nr rs m Q BUDS ltac:(discriminate)) m' (os_hk rs m m' R (g_n0 rs m Q) (g_r rs m Q)) rw_dm (os_scr rs m Q m' R) (os_sd rs m Q m' R)
+    (proj1 (proj1 (proj1 (gs_h _ _ Q))))).
+Qed.
+Lemma rw_v : exists v, rd_view G m = Some v /\ HF.weq v && HF.nod0 v && HF.lead v = true.
+Proof. exact (proj1 (proj2 (proj1 (gs_h _ _ Q)))). Qed.
+Lemma rw_pins : SavePin.pins G m'.
+Proof.
+  destruct rw_v as (v & V & _).
+  exact (NT.t_pins lp pool la m m' k0 PB no so rs Gl (os_hk rs m m' R (g_n0 rs m Q) (g_r rs m Q)) rw_view (ex_intro _ v V) (proj2 (proj2 (proj1 (proj1 (gs_h _ _ Q)))))).
+Qed.
+Lemma rw_s1 : HF.S1 lp pool la m'.
+Proof.
+  exact (NT.t_S1 lp pool la m m' k0 gmo PB no so rs 0%nat (gs_k _ _ Q) (gs_i _ _ Q) (os_l4 rs m Q m' R) (os_hk rs m m' R (g_n0 rs m Q) (g_r rs m Q)) (os_sf rs m Q m' R) rw_view
+    (proj2 (proj2 (proj1 (gs_h _ _ Q))))).
+Qed.
+Lemma rw_more : HM.more G m'.
+Proof.
+  exact (NT.t_more lp pool la Hp Hl m m' k0 gmo PB no so rs 0%nat (gs_k _ _ Q) Hmo Gl (gs_i _ _ Q) (os_l4 rs m Q m' R) (os_hk rs m m' R (g_n0 rs m Q) (g_r rs m Q)) (os_scr rs m Q m' R)
+    (os_sf rs m Q m' R) rw_view (proj1 (proj2 (gs_h _ _ Q)))).
+Qed.
+Lemma raw_gs : GS rs m'.
+Proof.
+  destruct rw_v as (v & V & P). exact (os_gs rs m Q m' R rw_hold rw_pins (ex_intro _ v (conj (rw_view v V) P)) rw_s1 rw_more).
+Qed.
+End R27.
+(* EV through any step in OS that keeps the view *)
+Lemma os_emore : forall rs m m' v, GS rs m -> fr OS m m' -> e_more m v -> e_more m' v.
+Proof.
+  intros rs m m' v Q R (A & B). split.
+  - intros T. destruct (A T) as (b & y & S & L & Y). exists b, y. split; [ exact S | split; [ | exact Y ] ].
+    exact (eq_trans (os_g m m' R (g_n0 rs m Q) level_update._gMarioStates b Mfloat32 HM.M_PY ltac:(discriminate) S) L).
+  - intros U N E hd s x y z r Wh Ol. destruct (NT.t_miss lp m m' (os_sf rs m Q m' R) HM.C_ENTRY hd s x y z r Wh Ol (or_intror eq_refl)) as (W0 & O0 & T).
+    intros A1 A2 A3 A4. exact (T (B U N E hd s x y z r W0 O0 A1 A2 A3 A4)).
+Qed.
+Lemma raw_ev : forall rs m m', GS rs m -> fr RW m m' -> EV m -> EV m'.
+Proof.
+  intros rs m m' Q R E v V'. destruct (rw_v rs m Q) as (v0 & V0 & _). rewrite (rw_view rs m m' Q R v0 V0) in V'. injection V' as <-. destruct (E v0 V0) as (E1 & E2).
+  split; [ exact E1 | exact (os_emore rs m m' v0 Q (rw_os m m' R) E2) ].
+Qed.
+(* the stage before and after it: P1 = P2 of MarioTurn *)
+Definition MID (m : mem) : Prop := (exists rs, GS rs m) /\ EV m.
+Theorem mid_raw : forall le m t le' m' out, MID m -> exec_stmt function_entry2 G empty_env le m MarioTurn.RAW t le' m' out -> MID m'.
+Proof.
+  intros le m t le' m' out ((rs & Q) & E) X. pose proof (raw_fr rs m le t le' m' out Q X) as R.
+  split; [ exists rs; exact (raw_gs rs m m' Q R) | exact (raw_ev rs m m' Q R E) ].
+Qed.
 End RAW.
