@@ -76,7 +76,7 @@ Proof.
   intros w m1 C. apply (NearAny.lst6 lp H12 _ _ _ _ Lbl) in C as (-> & ->). evs. stp. stp. intros bgl Sg. evs. pose proof (Lgl bgl Sg) as Lg. ldk. evs. stp.
   intros v E. apply (NearAny.add_head lp H12) in E; [ | reflexivity ]. subst v. evs.
   stp. eapply (wp_setl G empty_env _ _ Mint32 la (Ptrofs.repr (624 + 96))).
-  { intros le A. apply (NearAny.lv_next lp H12); [ apply A; cbn [fnd]; clo; reflexivity | lia | lia ]. }
+  { intros le A. apply (NearAny.lv_next lp H12) with (pool := pool) (la := la); [ exact Npl | apply A; cbn [fnd]; clo; reflexivity | lia | lia ]. }
   { exact I. } { reflexivity. }
   intros v Lv. rewrite Ptrofs.unsigned_repr in Lv by num. rewrite Ln in Lv. injection Lv as <-. evs. stp. stp.
   apply wp_mid with (R := fun o L mm => o = Out_normal /\ mm = m /\ exists c, 1 <= c <= 300 /\ lsub [(OH._count, Vint (Int.repr c))] L).
@@ -84,11 +84,11 @@ Proof.
     + split; [ reflexivity | ]. exists HD, nx, WFUEL, R6, 0, []. split; [ exact Rg | split; [ reflexivity | split; [ cbn [length]; lia | split; [ intros [] | unfold cenv; known ] ] ] ].
     + clear nx Ln Rg. intros L mm (-> & prev & cur & n & l & c & pre & Rf & Er & Bc & Ip & Ls). apply (wp_weak _ _ _ _ _ _ _ Ls). clear Ls. unfold cenv.
       assert (Lp : (length pre + length l < 300)%nat) by (rewrite Er, app_length in Len; exact Len).
-      destruct (NearAny.ring_step _ _ _ _ _ _ _ Rf) as [(-> & ->) | (k & l' & nx & n' & -> & Rk & -> & Ln & Rf')].
+      destruct (NearAny.ring_step _ _ _ Npl _ _ _ _ Rf) as [(-> & ->) | (k & l' & nx & n' & -> & Rk & -> & Ln & Rf')].
       * stp. stp. cp. rewrite Pos.eqb_refl, Z.eqb_refl. cbn [andb negb]. unfold Val.of_bool, Vfalse. evs. stp.
         split; [ reflexivity | split; [ reflexivity | ] ]. exists c. rewrite app_nil_r in Er. subst R6. split; [ pose proof (Ip I2); lia | known ].
       * pose proof Rk as Rk'. unfold NSLOT, OSZ in Rk', Ln. cbn [length] in Lp.
-        stp. unfold slot_v at 1. stp. cp. rewrite (proj2 (Pos.eqb_neq _ _) Npl). cbn [andb negb]. unfold Val.of_bool, Vtrue. evs. stp.
+        stp. unfold slot_v at 1. stp. cp. rewrite (proj2 (Pos.eqb_neq _ _) (not_eq_sym Npl)). cbn [andb negb]. unfold Val.of_bool, Vtrue. evs. stp.
         apply wp_mid with (R := fun o L1 mm => o = Out_normal /\ mm = m /\ exists c', c <= c' <= c + 1 /\ (k = k2 -> c' = c + 1) /\ lsub (cenv (slot_v pool k) c') L1).
         { stp. eapply (wp_setl G empty_env _ _ Mint32 pool (Ptrofs.repr (k * OSZ + 524))).
           { intros le A. replace (Ptrofs.repr (k * OSZ + 524)) with (padd (Ptrofs.repr (k * OSZ)) 524) by (unfold padd; rewrite Ptrofs.unsigned_repr by (unfold OSZ; num); reflexivity).
@@ -102,7 +102,7 @@ Proof.
             + stp. split; [ reflexivity | split; [ reflexivity | ] ]. exists c. split; [ lia | split; [ intros X; destruct (Nk X) | unfold cenv, slot_v; known ] ]. }
         intros o L1 mm (-> & -> & c' & Bc' & Ek & Ls). apply (wp_weak _ _ _ _ _ _ _ Ls). clear Ls L. unfold cenv, slot_v.
         eapply (wp_setl G empty_env _ _ Mint32 pool (Ptrofs.repr (k * OSZ + 96))).
-        { intros le A. apply (NearAny.lv_next lp H12); [ apply A; cbn [fnd]; clo; reflexivity | unfold OSZ; lia | unfold OSZ; lia ]. }
+        { intros le A. apply (NearAny.lv_next lp H12) with (pool := pool) (la := la); [ exact Npl | apply A; cbn [fnd]; clo; reflexivity | unfold OSZ; lia | unfold OSZ; lia ]. }
         { exact I. } { reflexivity. }
         intros v Lv. rewrite Ptrofs.unsigned_repr in Lv by (unfold OSZ; num). change (k * OSZ) with (k * 608) in Lv. rewrite Ln in Lv. injection Lv as <-. evs.
         stp. split; [ reflexivity | ]. exists (slot_v pool k), nx, n', l', c', (pre ++ [k]).
@@ -124,11 +124,11 @@ Proof.
   intros gB grc pool z c m t m' vr Sg Sr Ng Np Z0 Z1 Lg La Lc C8 H.
   assert (E8 : Int.eq c (Int.repr 8) = false) by (apply Int.eq_false; intros ->; change (Int.signed (Int.repr 8)) with 8 in C8; lia).
   fstart OB.f_bhv_hidden_red_coin_star_loop.
-  repeat first [ stp | gl | ldk; evs ]. split; [ reflexivity | ]. evs. apply cst_any. intros w m1 S. change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in S.
-  carry S. repeat first [ stp | gl | ldk; evs ].
-  apply wp_switch; [ assumption | ]; evs. repeat first [ stp | gl | ldk; evs ]. intros n En. cbn in En. injection En as <-. change (Int.unsigned (Int.repr 0)) with 0.
+  repeat first [ stp | gl; evs | ldk; evs ]. split; [ reflexivity | ]. evs. intros m1 S. change (Ptrofs.unsigned (Ptrofs.repr 0)) with 0 in S.
+  carry S. repeat first [ stp | gl; evs | ldk; evs ].
+  apply wp_switch; [ assumption | ]; evs. repeat first [ stp | gl; evs | ldk; evs ]. intros n En. cbn in En. injection En as <-. change (Int.unsigned (Int.repr 0)) with 0.
   unfold select_switch. cbn [select_switch_case]. rewrite zeq_true. cbn [seq_of_labeled_statement].
-  repeat first [ stp | gl | ldk; evs ]. cmpv. rewrite E8. unfold Val.of_bool, Vfalse. evs. repeat stp. cbn [outcome_switch]. unfold Post. evs. exists w. exact S.
+  repeat first [ stp | gl; evs | ldk; evs ]. try cmpv. rewrite E8. try unfold Val.of_bool, Vfalse. evs. repeat stp. cbn [outcome_switch]. unfold Post. evs. eexists. exact S.
 Qed.
 (* the init, over what the spawn keeps (P) *)
 Theorem init_run : forall (P : mem -> Prop) gB pool z la bl k2 m t m' vr, Genv.find_symbol G OB._gCurrentObject = Some gB -> Genv.find_symbol G OB._bhvRedCoin = Some bl -> 0 <= z -> z + 608 <= 4294967295 ->
@@ -144,12 +144,12 @@ Proof.
   fstart OB.f_bhv_hidden_red_coin_star_init.
   apply wp_mid with (R := fun o L mm => o = Out_normal /\ P mm).
   { stp. sany. apply wp_if_any; evs; [ | stp; split; [ reflexivity | exact Pm ] ].
-    repeat first [ stp | gl | ldk; evs ]. intros bk Sk. evs. intros w m1 C. split; [ reflexivity | exact (Sp bk w m1 Sk C) ]. }
-  intros o L mA (-> & PA). destruct (Pf mA PA) as (LgA & Lo & Lw & (R6 & Rg & I2) & B2). apply (wp_weak _ _ _ [] _ _ _ (lsub_nil L)). clear Lg.
-  stp. stp. stp. gl. evs. intros w m1 (bf & fd & t1 & S1 & F1 & Ev). rewrite (is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) dm_cnt _ _ S1 F1) in Ev.
+    repeat first [ stp | gl; evs | ldk; evs ]. intros bk Sk. evs. intros a Ea. cbn in Ea. injection Ea as <-. evs. intros w m1 C. split; [ reflexivity | exact (Sp bk w m1 Sk C) ]. }
+  intros o L mA (-> & PA). destruct (Pf mA PA) as (LgA & Lo & Lw & (R6 & Rg & I2) & B2). apply (wp_weak _ _ _ _ _ _ _ (lsub_nil L)). clear Lg.
+  stp. stp. stp. gl. evs. try (intros a Ea; cbn in Ea; injection Ea as <-; evs). intros w m1 (bf & fd & t1 & S1 & F1 & Ev). rewrite (is_fn_of lp _ _ _ (linked12_LO_object_helpers lp H12) dm_cnt _ _ S1 F1) in Ev.
   destruct (cnt_run pool la bl mA R6 k2 Npl Lo Lw Rg I2 B2 t1 m1 w Ev) as (-> & c & -> & Bc). evs. stp. try (intros v Ev1; cbn in Ev1; injection Ev1 as <-). rewrite sext_small by lia. evs. stp. stp. try cmpv.
   replace (Int.eq (Int.repr c) (Int.repr 0)) with false by (symmetry; apply Int.eq_false; intros X; apply (f_equal Int.unsigned) in X; rewrite !Int.unsigned_repr in X by num; lia).
-  unfold Val.of_bool, Vfalse. evs. repeat first [ stp | gl | ldk; evs ]. split; [ reflexivity | ]. evs. try (intros v Ev2; cbn in Ev2; injection Ev2 as <-; evs).
+  try unfold Val.of_bool, Vfalse. evs. repeat first [ stp | gl; evs | ldk; evs ]. split; [ reflexivity | ]. evs. try (intros v Ev2; cbn in Ev2; injection Ev2 as <-; evs).
   intros m2 S. ofs S. rewrite ?sub_repr in S. unfold Post. evs. exists mA, c. split; [ exact PA | split; [ exact Bc | ] ].
   replace (z + 244) with (z + 136 + 4 * 27) by lia. first [ exact S | match type of S with Mem.store _ _ _ ?q _ = _ => replace q with (z + 136 + 4 * 27) in S by lia; exact S end ].
 Qed.

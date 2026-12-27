@@ -19,7 +19,7 @@
 From Coq Require Import ZArith List Lia Bool Permutation.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep Linking.
-From SM64.Generated Require behavior_actions object_helpers object_list_processor area math_util behavior_data behavior_script surface_load level_update memory buffers save_file.
+From SM64.Generated Require obj_behaviors behavior_actions object_helpers object_list_processor area math_util behavior_data behavior_script surface_load level_update memory buffers save_file.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs Require MtxfBody ObjHelpersBodies PrintBodies MathGeomGated CensusV2 SpawnBodies.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame ObjSpawn.
@@ -47,7 +47,7 @@ Definition kc_find (t : ident) (kc : list (ident * int)) : option int := option_
    the script cursor and stack, behavior and parentObj: never stored to *)
 Definition XL : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608); (460, 500); (524, 528); (104, 108)].
 (* gRedCoinsCollected: the HUD count the hidden star stores each frame *)
-Definition al4 : list ident := allow_n ++ [BO._sMistParticles; level_update._gRedCoinsCollected].
+Definition al4 : list ident := allow_n ++ [BO._sMistParticles; obj_behaviors._gRedCoinsCollected].
 Definition XA4 : option (list ident) := Some al4.
 
 (* number parameters read as constants *)
@@ -154,7 +154,9 @@ Definition bset : list ident := [BD._bhvBreakBoxTriangle; BD._bhvRotatingExclama
   (* by the script command 28, and by Mario's particle spawners *)
   BD._bhvWhitePuff1; BD._bhvWhitePuff2; BD._bhvCannonBarrel; BD._bhvBlackSmokeMario; BD._bhvWaterMist; BD._bhvTreeSnow; BD._bhvTreeLeaf; BD._bhvSparkle;
   (* by the coins, the 1-ups and object_step *)
-  BD._bhvSparkleSpawn; BD._bhvObjectBubble; BD._bhvOrangeNumber].
+  BD._bhvSparkleSpawn; BD._bhvObjectBubble; BD._bhvOrangeNumber;
+  (* by the hidden red coin star *)
+  BD._bhvRedCoinStarMarker].
 Lemma bset_ok : forallb (fun s => sp_scr s && existsb (Pos.eqb s) (map BhvVM.v_s BhvVM.vm_tab)) bset = true.
 Proof. vm_compute. reflexivity. Qed.
 
