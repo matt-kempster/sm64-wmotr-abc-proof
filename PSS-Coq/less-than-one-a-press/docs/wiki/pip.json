@@ -582,9 +582,10 @@
     "intro": "Watch for a change in direction, even if Mario has already touched a rail. At this bend he can brush several walls before one finally turns him.",
     "need": "Use the straight rear-wall departure. Hold C-up with (−128, −128) on 3607, release it with (0, −120) on 3608, then center. The lane is already set by the time you see the bend.",
     "found": "On sample 3637, 1135 turns Mario east at +353.784, facing +15514. A second set of 242 sticks touched 1135 too, but the turn came from 1139. Both A histories reproduced that distinction.",
-    "gap": "The straight −376.784 return stayed grounded before the bend in the tested inputs. Freefall gave us steering on slower approaches elsewhere.",
+    "gap": "The straight −376.784 return stayed grounded before the bend in the tested inputs. Freefall gave us steering on slower approaches elsewhere. The new travel test leaves 14.444 units to spare on 3648. One more unchanged update puts the east rail out of reach on that line.",
     "talk": "Here's a quick way to tell the clips apart. Pause on 3637 and read just the sign of the speed. Plus? Check the last push for 1135. Still minus? Step ahead once and check the last push for 1139.",
     "refs": [
+      "instrumentation/fast-reset/fork3638.md",
       "instrumentation/fast-reset/README.md",
       "instrumentation/fast-reset/early-ground.md",
       "instrumentation/fast-reset/air1026.md",

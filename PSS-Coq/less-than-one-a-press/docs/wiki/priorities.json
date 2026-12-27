@@ -22,10 +22,11 @@
         "landing",
         "flight",
         "w894",
-        "w1690"
+        "w1690",
+        "f1584"
       ],
-      "why": "The supplied landing on 1541 leads to a pickup. Skipping 1188 gets a real +269.884 catch after 890 and 1050 supplies the extra push. The next quarter still leaves the road under the proved uphill conditions.",
-      "test": "Look for downhill motion before the catch. Check a landing or action change near the lip, with the actual slide direction and speed on the first airborne update."
+      "why": "Two real approaches each have part of the solution. A B tap on 544 gets Mario around the rail at +69.658. The +304.384 flight from 982 goes uphill. The pickup from a supplied downhill landing still needs a way in.",
+      "test": "Try a downhill departure on the road side of the rail. Watch for room to steer before landing on 1541. The straight return from 1191 via 1701 or 1663 leaves Mario too far east under the freefall bounds."
     },
     {
       "id": "last-turn",
@@ -38,8 +39,8 @@
         "w1194",
         "t11"
       ],
-      "why": "Two real runs miss 758 at full speed. Neither changes the four turns. From yaw zero, two or four ordinary reflections fail the new check near the chute and target strip. The 1041 preparation still gives a pickup at a nearby fractional position.",
-      "test": "Change the approach before 1008. Aim to reach X 1622.335 and Z near −5041 by 3667, moving at +317.211304 and facing −20470. Check the actual controls through 1041 before counting the arrival."
+      "why": "The jump kick gets the exact facing before 1008 with the wrong speed sign. On a different run the first turn on 1135 buys eleven more updates in the travel check. The 896 positions before 1041 fail the local grounded approach.",
+      "test": "Match the faster 1135 timing with a different departure before 3649. Try for the narrow 1044 exit feeding the 890 starts before 1186. Measure the signed speed, including the fraction, at the turn."
     },
     {
       "id": "slide",

@@ -53,17 +53,17 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 ### 1. Skip the pin · 1–3%
 
-The supplied landing on 1541 leads to a pickup. Skipping 1188 gets a real +269.884 catch after 890 and 1050 supplies the extra push. The next quarter still leaves the road under the proved uphill conditions.
+Two real approaches each have part of the solution. A B tap on 544 gets Mario around the rail at +69.658. The +304.384 flight from 982 goes uphill. The pickup from a supplied downhill landing still needs a way in.
 
-**Next test**  Look for downhill motion before the catch. Check a landing or action change near the lip, with the actual slide direction and speed on the first airborne update.
+**Next test**  Try a downhill departure on the road side of the rail. Watch for room to steer before landing on 1541. The straight return from 1191 via 1701 or 1663 leaves Mario too far east under the freefall bounds.
 
 [The three upper rail charges](https://pss-route-wiki.tra38.chatgpt.site/#spot/upper) · [A landing that skips the charge](https://pss-route-wiki.tra38.chatgpt.site/#spot/landing) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
 ### 2. The final turn · 1–2%
 
-Two real runs miss 758 at full speed. Neither changes the four turns. From yaw zero, two or four ordinary reflections fail the new check near the chute and target strip. The 1041 preparation still gives a pickup at a nearby fractional position.
+The jump kick gets the exact facing before 1008 with the wrong speed sign. On a different run the first turn on 1135 buys eleven more updates in the travel check. The 896 positions before 1041 fail the local grounded approach.
 
-**Next test**  Change the approach before 1008. Aim to reach X 1622.335 and Z near −5041 by 3667, moving at +317.211304 and facing −20470. Check the actual controls through 1041 before counting the arrival.
+**Next test**  Match the faster 1135 timing with a different departure before 3649. Try for the narrow 1044 exit feeding the 890 starts before 1186. Measure the signed speed, including the fraction, at the turn.
 
 [The last turn at 1189](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1189) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11) · [Landing on rail 1033](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1033)
 

@@ -256,6 +256,24 @@
       "w758",
       "reachable",
       "Three new sticks before landing put Mario just clear of 758. The wider bypass also works with both A histories."
+    ],
+    [
+      "downhill",
+      "f1584",
+      "reachable",
+      "An earlier rollout and a centered B tap on 544 put Mario past 894 on the road side with either A history."
+    ],
+    [
+      "w1191",
+      "landing",
+      "restricted",
+      "Both eastern end walls keep eastward travel from turning west. A straight approach followed by the modeled fall needs at least 353 extra units westward."
+    ],
+    [
+      "lip",
+      "w1008",
+      "reachable",
+      "A jump kick with A held, a landing on 1790 and an aimed walk deliver yaw −20470 while moving backward before 1008."
     ]
   ],
   "notes": [
@@ -533,6 +551,31 @@
       "w1041",
       "Kit",
       "A reverse check rejected the 255 exact positions where Mario had been placed for a pickup. Two successful runs that came through 1041 from a prepared start still passed. Their X coordinates before 1189 were 1769.071899 and 1769.071655. Rounding either to 1769 changes the test."
+    ],
+    [
+      "downhill",
+      "Pip",
+      "When you replay the B tap on 544, watch X for three more updates. It falls to 1448.156 and then starts climbing. That little hook puts you back on the road side. On 550 the long rail is the only one that pushes."
+    ],
+    [
+      "w1008",
+      "Scout",
+      "I finally got −20470 on the approach. Then I checked X. Mario was going east at nearly 287 units per update. Keep the stick pair on the last two updates of the kick, though. It gives us a walking turn that survives four more bounces."
+    ],
+    [
+      "w1135",
+      "Pip",
+      "Put the two 3607 sticks side by side. Stop on 3638 and look at the speed. Both say +352.784. Switch to the facing display. At +6614 you’ve already missed the travel budget. At +15514 you can keep going through 3648."
+    ],
+    [
+      "w1041",
+      "Jules",
+      "All 896 pickups still count from their supplied starts. Run the approach backward for nine ground quarters and you find a 106.521-unit drop. Mario can stay grounded across 100. I’d keep the other strip near X 1617.82 in the search."
+    ],
+    [
+      "landing",
+      "Kit",
+      "The new returns turned downhill on two short walls east of the road. On the closest pass at road height Mario reached Z −2774, almost level with the corner. He was still about 896 units east of it. Both A histories gave the same result."
     ]
   ],
   "proofs": [

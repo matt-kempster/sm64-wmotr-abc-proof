@@ -698,5 +698,20 @@
       "proofs/Even758.v",
       "docs/even758.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why a downhill turn can still leave Mario east of the rail",
+    "claim": "Start at X 2225 and try to reach X 1520. That takes 705 units west. Walls 1701 and 1663 can send Mario downhill, but an ordinary reflection there keeps the eastward part of his travel eastward or brings it to zero. Give him 128 moving quarters of freefall and allow 2.75 units west per quarter. That still leaves 353 units to find.",
+    "scope": "The straight approach from 1191 starts at X 1733 or less and adds less than 492 extra units east. The drop is at X 2225 or more. The speed magnitude starts from 234 through 305. The fall uses the ordinary formula without wind for up to 32 updates, with the reflected direction and full sideways stick allowance.",
+    "open": "A different wall that turns Mario west, enough extra displacement from collisions, or a change of action could reopen the return. The computer search supplies examples. The proof checks the movement bound for both game versions.",
+    "spots": [
+      "landing",
+      "w1191"
+    ],
+    "refs": [
+      "proofs/PinReturn.v",
+      "instrumentation/fast-reset/pinReturn.md"
+    ]
   }
 ]

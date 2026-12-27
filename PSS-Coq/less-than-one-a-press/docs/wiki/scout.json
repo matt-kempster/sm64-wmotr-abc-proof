@@ -8,9 +8,10 @@
     "intro": "Same speed, same facing for dozens of updates. Then one run sends Mario into 1007 and the other gets 1008, on the very same C-up input.",
     "need": "For the quick return through 1041, the important number is how many moves Mario has left before he runs out of speed.",
     "found": "A neutral landing on the floor 982 route shifts Mario by 75 units. That’s enough to pick a different wall even with the same final C-up input. Both A histories work.",
-    "gap": "At one fast departure from 1008, Mario has 17 moves to match the planned speed. Trying every facing with neutral input took at least 20. Earlier arrivals are still in play.",
+    "gap": "At one fast departure from 1008, Mario has 17 moves to match the planned speed. Trying every facing with neutral input took at least 20. Earlier arrivals are still in play. A jump kick on a different route gives the precise facing we wanted, −20470. The speed sign is wrong and Mario is traveling east.",
     "talk": "Imagine deleting the ‘duplicate’ run and losing a whole wall. Both landings stay in my search. Who’s got an earlier way into 1008?",
     "refs": [
+      "instrumentation/fast-reset/before1008.md",
       "docs/t11-routes.md",
       "docs/neutral-position.md",
       "instrumentation/skip-1008/README.md"

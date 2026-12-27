@@ -144,9 +144,10 @@
     "intro": "The wait at Rory’s guardrail lasted a single update in a second successful test. Mario landed, slid and took off again. The recording begins in midair above the corner.",
     "need": "The working comparison begins in freefall above 1541 at (2199.199, −1863, −2095.079), forward speed +306.581, vertical speed −20 and facing −24368. These are coordinates to aim for. They are only one example.",
     "found": "He lands at +307.181. The next stick, (−43, −115) with this camera, sends him out at +301.118. No B or C-up is needed. Seven of 289 prepared starting positions collect with those same raw inputs. Adjust the sticks for the camera and 63 collect.",
-    "gap": "An ordinary five-update fall would put Mario too far west even if he could turn on every update within the tested range. Rocq rules out that way into all 289 starts. A different launch or a different landing is still possible.",
+    "gap": "An ordinary five-update fall would put Mario too far west even if he could turn on every update within the tested range. Rocq rules out that way into all 289 starts. A different launch or a different landing is still possible. The westward return from the eastern walls also needs at least 353 extra units under the new freefall limits.",
     "talk": "Seven pickups became 63 when the stick inputs were adjusted for the camera. Both counts came from the same 289 supplied starts. They show how much the camera mattered here. Neither tells us how often a player could reach the corner.",
     "refs": [
+      "instrumentation/fast-reset/pinReturn.md",
       "docs/rory-pin.md",
       "instrumentation/fast-reset/rory_landing.py",
       "instrumentation/fast-reset/rory-origin.md",
@@ -715,6 +716,34 @@
         "w1041",
         "open",
         "The six-turn order ending on 1044, 1186 and 1041 fails from yaw zero under the tested start conditions. Earlier steering could change the result."
+      ]
+    ]
+  },
+  {
+    "id": "f1584",
+    "title": "Past the end of the rail on 544",
+    "author": "Kit",
+    "group": "approach",
+    "verdict": "reachable",
+    "intro": "Mario passed the short end of Rory Coughlan’s rail without touching it. He was still in the air when the long side gave him a single push. Nine updates later he was sliding down the next stretch of road.",
+    "need": "Follow Kieran’s opening through sample 479. Tap B on 480 with the stick at (−120, 44). Keep the stick there through 501. Use (−110, 127) on 502 and tap C-up at center on 503. Stay centered until a tap of B on 544. Steer a quarter turn left of Mario’s facing for 15 updates. The report gives the raw inputs.",
+    "found": "At launch Mario has +69.658 speed. On 550 he clears 894 and touches 1050 at +61.538. He lands on the road side on 1584 at +49.390 on 559. The same inputs work with inherited A and with A up throughout.",
+    "gap": "The landing above the rail that led to a star began from a supplied state and launched at +301.118. The slower run from the window gives up its height on the road. It has yet to produce a long flight toward the box.",
+    "talk": "Watch the three updates after B. On the older line Mario is still braking when he reaches it. Here he has already begun to turn in the air.",
+    "refs": [
+      "instrumentation/fast-reset/pinBypass.md",
+      "instrumentation/fast-reset/pinBypass.py",
+      "docs/rory-pin.md"
+    ],
+    "moves": [
+      "brakeb",
+      "rorydown"
+    ],
+    "links": [
+      [
+        "flight",
+        "open",
+        "The low launch gets past the rail. Mario lands back on the road before he can turn toward the finish room."
       ]
     ]
   }

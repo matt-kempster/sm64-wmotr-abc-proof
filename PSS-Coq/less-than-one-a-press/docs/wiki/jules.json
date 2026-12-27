@@ -291,9 +291,10 @@
     "intro": "Two successful approaches to 1041 start more than 251 units apart. Almost all that separation is straight into the wall. How much room does Mario have along it?",
     "need": "On the grid without a starting push, the working positions span only 0.905 units along the wall. One approach uses +317.211304, facing −20470, one movement before the turn.",
     "found": "At a matching position, the controller delivers +288.130 facing −9467 and turns on 1045 instead. Other controller routes hit 1041 directly. One leaves at −283.619, where supplying −316.366 and facing −7538 gives a pickup.",
-    "gap": "The successful grid measures a narrow strip for those settings. Its width says little about a landing or a different speed.",
+    "gap": "The successful grid measures a narrow strip for those settings. Its width says little about a landing or a different speed. In the separate test of 896 prepared starts near X 1622.335, a 106.521-unit drop blocks the final nine ordinary ground quarters. The earlier 1186 line passes farther west.",
     "talk": "A miss of one unit along the wall exceeds the entire sideways spread on this grid. A miss of 100 units straight toward it might be harmless. A single distance ranking could easily put the better approach second.",
     "refs": [
+      "instrumentation/fast-reset/east1008.md",
       "docs/t11-routes.md",
       "instrumentation/fast-reset/inverse1041.md",
       "instrumentation/feed-1041/README.md",
