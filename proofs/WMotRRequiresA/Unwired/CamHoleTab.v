@@ -66,11 +66,38 @@ Definition ch_ent (tab : ftab) (e : ident * nat * fsig) : bool :=
       | _ => false end
   | None => false end.
 Definition ch_tabof (w : list (ident * nat * fsig)) : ftab := (map (fun e => let '(fid, _, s) := e in (fid, s)) w ++ ch_leaf)%list.
-(* drop the failing bodies until none fails *)
-Fixpoint ch_iter (n : nat) (w : list (ident * nat * fsig)) : list (ident * nat * fsig) * list (list ident) :=
-  match n with
-  | O => (w, nil)
-  | S k => let t := ch_tabof w in let b := filter (fun e => negb (ch_ent t e)) w in
-      match b with nil => (w, nil) | _ => let '(w', l) := ch_iter k (filter (ch_ent t) w) in (w', map (fun e => fst (fst e)) b :: l) end
-  end.
-Eval vm_compute in (map (map Ctypesdefs.string_of_ident) (snd (ch_iter 12 cf_walk))).
+Local Open Scope string_scope.
+Local Open Scope clight_scope.
+(* the bodies that fail (writers, bodies that run a shot or an event through
+   a pointer) and their callers *)
+Definition ch_bad : list ident :=
+  [ $"start_object_cutscene_without_focus"; $"clear_time_stop_flags"; $"set_time_stop_flags"; $"cutscene_common_set_dialog_state";
+   $"cutscene_event"; $"stop_cutscene_and_retrieve_stored_info"; $"reset_camera"; $"cutscene_star_spawn_end";
+   $"cutscene_star_spawn"; $"cutscene_red_coin_star_end"; $"cutscene_red_coin_star"; $"cutscene_read_message_end";
+   $"cutscene_read_message"; $"cutscene_prepare_cannon_end"; $"cutscene_non_painting_end"; $"cutscene_mario_dialog";
+   $"cutscene_intro_peach_start_to_pipe_spline"; $"cutscene_intro_peach_letter"; $"cutscene_intro_peach_dialog"; $"cutscene_exit_to_castle_grounds_end";
+   $"cutscene_exit_painting_end"; $"cutscene_enter_painting"; $"cutscene_enter_cannon_end"; $"cutscene_ending_stop";
+   $"cutscene_double_doors_end"; $"cutscene_door_mode"; $"cutscene_door_loop"; $"cutscene_door_end";
+   $"cutscene_dialog_end"; $"cutscene_dialog"; $"cutscene_dance_default_rotate"; $"cutscene_bowser_arena_end";
+   $"cutscene_bowser_arena_dialog"; $"start_cutscene"; $"get_cutscene_from_mario_status"; $"play_cutscene";
+   $"camera_course_processing"; $"init_camera"; $"update_camera"; $"cutscene_unlock_key_door";
+   $"cutscene_suffocation"; $"cutscene_stop_dialog"; $"cutscene_star_spawn_back"; $"cutscene_sliding_doors_open";
+   $"cutscene_quicksand_death"; $"cutscene_pyramid_top_explode_end"; $"cutscene_pyramid_top_explode"; $"cutscene_prepare_cannon";
+   $"cutscene_non_painting_death"; $"cutscene_key_dance"; $"cutscene_intro_peach_mario_appears"; $"cutscene_intro_peach_fly_to_pipe";
+   $"cutscene_grand_star_fly"; $"cutscene_grand_star"; $"cutscene_exit_waterfall"; $"cutscene_exit_painting";
+   $"cutscene_exit_non_painting_succ"; $"cutscene_exit_fall_to_castle_grounds"; $"cutscene_exit_bowser_succ"; $"cutscene_exit_bowser_death";
+   $"cutscene_enter_pyramid_top"; $"cutscene_enter_pool"; $"cutscene_enter_cannon_raise"; $"cutscene_ending_stars_free_peach";
+   $"cutscene_ending_peach_wakeup"; $"cutscene_ending_peach_descends"; $"cutscene_ending_peach_appears"; $"cutscene_ending_mario_to_peach";
+   $"cutscene_ending_mario_fall"; $"cutscene_ending_kiss"; $"cutscene_ending_cake_for_mario"; $"cutscene_end_waving";
+   $"cutscene_dialog_start"; $"cutscene_death_stomach"; $"cutscene_death_standing"; $"cutscene_dance_fly_away";
+   $"cutscene_dance_closeup"; $"cutscene_credits"; $"cutscene_cap_switch_press"; $"cutscene_bowser_arena_mario_dialog";
+   $"cutscene_bowser_arena"; $"cutscene_bbh_death"; $"cam_ssl_enter_pyramid_top"; $"cam_castle_hmc_start_pool_cutscene" ].
+Definition ch_walk : list (ident * nat * fsig) := filter (fun e => negb (mem_idf (fst (fst e)) ch_bad)) cf_walk.
+Definition ch_tab : ftab := ch_tabof ch_walk.
+Lemma ch_walk_ok : forallb (ch_ent ch_tab) ch_walk = true /\ List.length ch_walk = 412%nat.
+Proof. split; vm_compute; reflexivity. Qed.
+(* each bad one fails for itself *)
+Lemma ch_bad_real : forallb (fun e => negb (ch_ent ch_tab e)) (filter (fun e => mem_idf (fst (fst e)) ch_bad) cf_walk) = true.
+Proof. vm_compute. reflexivity. Qed.
+Lemma ch_trans_fit : forallb (fun id => match ft_find id ch_tab with Some se => ffits se ([fC cf_SZ; fFC 104; fFC 92], fN) | None => false end) CameraModeBody.trans_ids = true.
+Proof. vm_compute. reflexivity. Qed.
