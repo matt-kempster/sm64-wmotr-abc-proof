@@ -32,6 +32,7 @@
 (*          box has no home or position pin (ObjWorld.coll_ok's note).    *)
 (*   sine_ok MISSING: gSineTable holds its initializer (values <= 1).     *)
 (*  Hsq     the accepted sqrtf floor (FpuFloor.sqrtf_spec).               *)
+(*  Hsv     its value clause (FpuValue.sqrtf_value).                      *)
 (*  fns, fns2, symbols: linked12.  Gl: spool_ok (P above the globals).    *)
 (*                                                                       *)
 (* The counter row (ObjStep.ter_ctr_row) does not use this file's stage    *)
@@ -57,15 +58,17 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require object_helpers object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require WMotRLevel ObjWorld FloorList.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLists SurfLeaves SurfAdd SurfFloat SurfXf SurfVerts SurfTov SurfRead SurfObj.
+From SM64.Proofs.WMotRRequiresA Require Import FpuValue.
 Import ListNotations.
 Local Open Scope Z_scope.
 
 (* a frame that writes nothing the transform reads *)
-Lemma xf_keep : forall F Ob oo m m' c, fr F m m' -> (forall z, oo + 80 <= z < oo + 84 \/ oo + 160 <= z < oo + 172 \/ oo + 540 <= z < oo + 604 -> ~ F Ob z) ->
+Lemma xf_keep : forall F Ob oo m m' c, fr F m m' -> (forall z, oo + 80 <= z < oo + 84 \/ oo + 160 <= z < oo + 172 \/ oo + 208 <= z < oo + 220 \/ oo + 540 <= z < oo + 604 -> ~ F Ob z) ->
   xf_ok Ob oo m c -> xf_ok Ob oo m' c.
 Proof.
-  intros F Ob oo m m' c H N [(A & PO) | (tb & to & A & MA)]; [ left | right; exists tb, to ];
-    (split; [ apply (fr_keep _ _ _ _ _ _ _ H A); cbn [size_chunk]; intros i Hi; apply N; lia | ]).
+  intros F Ob oo m m' c H N [(A & PO & AN) | (tb & to & A & MA & Hr)]; [ left | right; exists tb, to ];
+    (split; [ apply (fr_keep _ _ _ _ _ _ _ H A); cbn [size_chunk]; intros i Hi; apply N; lia | split; [ | try exact Hr ] ]).
+  2: { revert AN. apply ang_impl. intros z Hz L. apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros i Hi. apply N. lia. }
   - intros j Hj. destruct (PO j Hj) as (f & L & Bf). exists f. split; [ | exact Bf ].
     apply (fr_keep _ _ _ _ _ _ _ H L). cbn [size_chunk]. intros i Hi. apply N. lia.
   - apply (mat_keep _ _ _ _ _ _ _ H MA). intros i Hi. apply N. lia.
@@ -89,6 +92,7 @@ Section L.
 Variable ge : genv.
 Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
 Hypothesis Hsq : forall va m v m', calls ge SL._sqrtf va m v m' -> m' = m.
+Hypothesis Hsv : forall x m v m', sqrt_in x = true -> calls ge SL._sqrtf [Vsingle x] m v m' -> v = Vsingle (Float32.sqrt x).
 
 Lemma dist_run : forall m t m' vr va, eval_funcall function_entry2 ge m (Internal OH.f_dist_between_objects) va t m' vr -> m' = m.
 Proof.
@@ -159,7 +163,7 @@ Notation Gr := (grew ge P no so bnp bsp bna bsa bdp lo).
 Theorem load_run : forall m t m' vr n a c, ent m n a c ->
   eval_funcall function_entry2 ge m (Internal SL.f_load_object_collision_model) [] t m' vr ->
   fr Sq m m' \/
-  (OW.tsa ge m = false /\ exists n' a', a' <= a + nt /\ Gr Sl m m' n n' a a' (Vptr Ob (Ptrofs.repr oo))).
+  (OW.tsa ge m = false /\ exists n' a', a' <= a + nt /\ Gr Sl m m' n n' a a' (Vptr Ob (Ptrofs.repr oo)) c /\ built Ob oo m' c).
 Proof.
   intros m t m' vr n a c [GV LO LC DT (Hn1 & Hn2) (Ha1 & Ha2) Hc EL] H.
   destruct Hsz as (Hs & Hnv & Hnt). unfold OW.NP_CAP, OW.SP_CAP in *.
@@ -266,7 +270,7 @@ Proof.
     - rewrite (Mem.load_store_other _ _ _ _ _ _ S); [ exact LCm | left; congruence ]. }
   clear S1 m1. intros o Lx m1 (-> & S1). forget. clear Lx.
   (* load, or not *)
-  apply wp_mid with (R := fun o L mm => o = Out_normal /\ (fr Bq m mm \/ (OW.tsa ge m = false /\ exists n' a', a' <= a + nt /\ Gr BX m mm n n' a a' obj))).
+  apply wp_mid with (R := fun o L mm => o = Out_normal /\ (fr Bq m mm \/ (OW.tsa ge m = false /\ exists n' a', a' <= a + nt /\ Gr BX m mm n n' a a' obj c /\ built Ob oo mm c))).
   { apply wp_mid with (R := fun o L mm => o = Out_normal /\ mm = m1 /\ (OW.tsa ge m = true -> lsub [(SL._t'3, Vint (Int.repr 0))] L)).
     { destruct (OW.tsa ge m) eqn:TS.
       - unfold OW.tsa in TS. change surface_load._gTimeStopState with SL._gTimeStopState in TS.
@@ -306,7 +310,7 @@ Proof.
     pose proof (fr_valid _ _ _ _ Fc VVm) as VV2.
     repeat match goal with K : Mem.load _ m2 _ _ = _ |- _ => first [ constr_eq K LO2; fail 1 | constr_eq K LC2; fail 1 | clear K ] end.
     clear S2. forget. stp. stp. lv. lv. pcast. callee (f_tov F2) mt EV.
-    apply (transform_run ge Hcenv Ob oo Hoo SinO (f_rot F2) (f_bld F2) (f_scl F2) bco Sco coO m2 _ mt _ V C B 0 len sh nv s c) in EV as (F3 & LC3 & VT);
+    apply (transform_run ge Hcenv Ob oo Hoo SinO (f_rot F2) (f_bld F2) (f_scl F2) bco Sco coO m2 _ mt _ V C B 0 len sh nv s c) in EV as (F3 & LC3 & VT & BT);
       [ | exact Hs | exact Hnv | exact Hc | exact P20 | exact M1 | discriminate | exact P21 | exact M5 | congruence | congruence | exact BO | exact NBV | exact NBC | exact VC | exact NcoV | exact NcoC
         | exact SinL | exact DT2 | exact LC2 | exact LO2 | exact SC2 | exact XF2 | exact Sn2 | exact VV2 ].
     assert (F4 : fr BX m mt).
@@ -318,9 +322,9 @@ Proof.
     pose proof (fr_keep _ _ _ _ _ _ _ F3 LO2 (fun i _ => Nt bco i NcoV NcoC coO)) as LOt.
     pose proof (dat_keep _ _ _ _ _ _ _ F3 (fun z _ => Nt B z NBV NBC BO) DT2) as DTt.
     assert (Hn0 : lo <= n) by lia.
-    pose proof (grew_quiet ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp lo BX m mt n a obj Hn0 ApX LS F4) as Gt.
+    pose proof (grew_quiet ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp lo BX m mt n a obj c Hn0 ApX LS F4) as Gt.
     clear Fm VVm DT1 SC1 XF1 Sn1 Fc Nc LO2 DT2 SC2 XF2 Sn2 VV2 LC2 F3 F4 m1 m2.
-    pose proof (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gt) as Lt.
+    pose proof (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gt) as Lt.
     assert (NCP : C <> P /\ forall g, Genv.find_symbol ge g <> Some C) by (split; [ congruence | intros g E; exact (NC (GV _ _ E)) ]).
     assert (NVP : V <> P /\ V <> C /\ forall g, Genv.find_symbol ge g <> Some V) by (split; [ congruence | split; [ exact VC | intros g E; exact (NV (GV _ _ E)) ] ]).
     assert (Inl : forall g, In g ldr -> In g (object_list_processor._gObjectPool :: SL._gCurrentObject :: ldr)) by (intros g Ig; right; right; exact Ig).
@@ -329,38 +333,42 @@ Proof.
       - apply (Bn SL._gSurfaceNodesAllocated); [ apply Inl; inl | exact Sna ].
       - apply (Bn SL._gSurfacesAllocated); [ apply Inl; inl | exact Ssa ].
       - apply (Bn SL._gDynamicSurfacePartition); [ apply Inl, ldr_part; cbn; auto | exact Sdp ]. }
-    apply wp_loop with (I := fun _ mm => mm = mt \/ exists n' a', a' <= a + nt /\ Gr BX m mm n n' a a' obj
-       /\ Mem.load Mint32 mm C 0 = Some (Vptr B (Ptrofs.repr d2)) /\ dat mm B 0 len sh).
+    apply wp_loop with (I := fun _ mm => mm = mt \/ exists n' a', a' <= a + nt /\ Gr BX m mm n n' a a' obj c
+       /\ Mem.load Mint32 mm C 0 = Some (Vptr B (Ptrofs.repr d2)) /\ dat mm B 0 len sh /\ built Ob oo mm c).
     { left. reflexivity. }
-    intros Lx mm I. forget. clear Lx. destruct I as [-> | (n' & a' & Ha' & G' & LC' & DT')].
+    intros Lx mm I. forget. clear Lx. destruct I as [-> | (n' & a' & Ha' & G' & LC' & DT' & BT')].
     - destruct (DTt (2 + 3 * nv) P13) as (LT & _). rewrite M2 in LT. change (0 + 2 * (2 + 3 * nv)) with d in LT, LC3.
       stp. stp. stp. lv. intros v12 E12. change (Mem.load Mint32 mt C 0 = Some v12) in E12. rewrite LC3 in E12. injection E12 as <-. evs.
       stp. stp. intros v13 E13. rewrite (Ptrofs.unsigned_repr d P11), LT in E13. injection E13 as <-. evs.
       stp. change (negb (Int.eq (Int.repr 0) (Int.repr 65))) with true. evs. stp. stp. lv. lv. pcast. callee (f_los F2) mu EV.
       assert (DTs : dat mt B d (2 + 3 * nt) (fun i => sh (2 + 3 * nv + i))).
       { intros i Hi. destruct (DL i Hi) as (I1 & I2). rewrite <- I2. exact (DTt _ I1). }
-      apply (surfaces_run ge Hcenv P no so LY bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Sco Gl lo Hlo F Hsq V C B NCP NVP NBP
+      apply (surfaces_run ge Hcenv P no so LY bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Sco Gl lo Hlo F Hsq Hsv V C B NCP NVP NBP
                mt _ mu _ n a d nt nv (fun i => sh (2 + 3 * nv + i)) c Ob (Ptrofs.repr oo)
-               P1 Hn1 Ha1 P4 P5 Hnt Hnv Hc P9 P10 P16 (proj1 (Z.sub_move_0_r _ _) P17) P18 Lt DTs VT LC3 LOt) in EV as (n1 & a1 & Ha' & G1 & LC1).
-      stp. right. exists n1, a1. split; [ exact Ha' | split; [ | split ] ].
-      + pose proof (g_n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G1) as Gn1. pose proof (g_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G1) as Ga1.
+               P1 Hn1 Ha1 P4 P5 Hnt Hnv Hc (xf_r _ _ _ _ XF) P9 P10 P16 (proj1 (Z.sub_move_0_r _ _) P17) P18 Lt DTs VT LC3 LOt) in EV as (n1 & a1 & Ha' & G1 & LC1).
+      stp. right. exists n1, a1. split; [ exact Ha' | split; [ | split; [ | split ] ] ].
+      + pose proof (g_n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G1) as Gn1. pose proof (g_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G1) as Ga1.
         destruct (P19 _ _ Ga1 Ha' Gn1) as (Q1 & Q2 & _).
-        apply (grew_trans ge P no so LY bnp bsp bna bsa bdp Sna Ssa Sdp Gl lo BX m mt mu n n n1 a a a1 obj ApX P1 Hn1 Ha1 Q1 Q2 Gt).
+        apply (grew_trans ge P no so LY bnp bsp bna bsa bdp Sna Ssa Sdp Gl lo BX m mt mu n n n1 a a a1 obj c ApX P1 Hn1 Ha1 Q1 Q2 Gt).
         eapply grew_X; [ | exact G1 ]. intros b z (-> & _). left; right; right; reflexivity.
       + rewrite <- P15. exact LC1.
-      + apply (dat_keep _ _ _ _ _ _ _ (g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G1)); [ | exact DTt ].
+      + apply (dat_keep _ _ _ _ _ _ _ (g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G1)); [ | exact DTt ].
         intros z _ [I | (E & _)]; [ | exact (NBC E) ].
         destruct NBP as (Q1 & _ & Q2 & Q3 & Q4). revert I. apply far_Fld. exact (conj Q1 (conj Q2 (conj Q3 Q4))).
+      + eapply built_keep; [ exact (g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G1) | | exact BT ].
+        intros z _ [I | (E & _)]; [ | exact (NOC E) ].
+        assert (Q4 : Ob <> bdp) by exact (ne_sym ge _ _ _ _ Sob Sdp eq_refl). assert (Q2 : Ob <> bna) by exact (ne_sym ge _ _ _ _ Sob Sna eq_refl).
+        assert (Q3 : Ob <> bsa) by exact (ne_sym ge _ _ _ _ Sob Ssa eq_refl). revert I. apply far_Fld. exact (conj ObP (conj Q2 (conj Q3 Q4))).
     - destruct (DT' (4 + 3 * nv + 3 * nt) P14) as (LT & _). rewrite M4 in LT. change (0 + 2 * (4 + 3 * nv + 3 * nt)) with d2 in LT.
       stp. stp. stp. lv. intros v12 E12. change (Mem.load Mint32 mm C 0 = Some v12) in E12. rewrite LC' in E12. injection E12 as <-. evs.
       stp. stp. intros v13 E13. rewrite (Ptrofs.unsigned_repr d2 P12), LT in E13. injection E13 as <-. evs.
       stp. change (negb (Int.eq (Int.repr 65) (Int.repr 65))) with false. evs. stp.
-      split; [ reflexivity | right; split; [ reflexivity | exists n', a'; exact (conj Ha' G') ] ]. }
+      split; [ reflexivity | right; split; [ reflexivity | exists n', a'; exact (conj Ha' (conj G' BT')) ] ]. }
   clear S1 m1. intros o Lx mm (-> & Hd). forget. clear Lx.
   (* the visibility flag *)
   assert (LOe : Mem.load Mint32 mm bco 0 = Some (Vptr Ob (Ptrofs.repr oo))).
-  { destruct Hd as [Fm | (_ & n' & a' & _ & G')]; [ exact (fr_keep _ _ _ _ _ _ _ Fm LO (fun i _ => Nq bco i Vco coO)) | ].
-    apply (fr_keep _ _ _ _ _ _ _ (g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') LO). intros z _ [I | [I | [I | I]]].
+  { destruct Hd as [Fm | (_ & n' & a' & _ & G' & _)]; [ exact (fr_keep _ _ _ _ _ _ _ Fm LO (fun i _ => Nq bco i Vco coO)) | ].
+    apply (fr_keep _ _ _ _ _ _ _ (g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') LO). intros z _ [I | [I | [I | I]]].
     - revert I. apply far_Fld. exact (far_co ge P bna bsa bdp bco Sna Ssa Sdp Sco Gl).
     - exact (Lcn _ _ Vco I).
     - exact (Nq bco z Vco coO (or_intror I)).
@@ -371,20 +379,22 @@ Proof.
        let S := fresh "S" in intros mz S; ofs S; split; [ reflexivity | ]; eapply fr_store; [ exact S | ]; cbn [size_chunk]; intros i Hi; right; split; [ reflexivity | lia ]). }
   intros o Lx mz (-> & Fz). unfold Post; evs. intros mf Hf. apply fr_frees in Hf.
   assert (Fl2 : fr Lc mz mf) by (eapply fr_impl; [ | exact Hf ]; intros b z _ I; unfold Lc; inb I; subst b; tauto).
-  destruct Hd as [Fm | (Ts & n' & a' & Ha' & G')].
+  destruct Hd as [Fm | (Ts & n' & a' & Ha' & G' & BT')].
   - left. apply fr_new. eapply fr_trans; [ | eapply fr_trans ].
     + eapply fr_impl; [ | exact Fm ]. intros b z Vv [I | I]; [ destruct (Lcn b z Vv I) | left; exact I ].
     + eapply fr_impl; [ | exact Fz ]. intros b z _ I. left. exact I.
     + eapply fr_impl; [ | exact Fl2 ]. intros b z _ I. right. intros Vv. exact (Lcn b z Vv I).
   - destruct (EL Ts) as (LS & _). pose proof (ApX0 (l_vP _ _ _ _ _ _ _ _ _ _ _ _ _ LS)) as ApX.
-    right. split; [ exact Ts | exists n', a'; split; [ exact Ha' | ] ].
-    pose proof (g_n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') as Gn1. pose proof (g_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') as Ga1.
-    pose proof (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') as Ls1. destruct (P19 _ _ Ga1 Ha' Gn1) as (Q1 & Q2 & Hn3).
+    right. split; [ exact Ts | exists n', a'; split; [ exact Ha' | split ] ].
+    2: { eapply built_keep; [ exact Fl2 | intros z _ I; exact (Lcn Ob z VO I) | ].
+         eapply built_keep; [ exact Fz | | exact BT' ]. intros z Hz [(_ & Q) | (_ & Q)]; lia. }
+    pose proof (g_n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') as Gn1. pose proof (g_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') as Ga1.
+    pose proof (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G') as Ls1. destruct (P19 _ _ Ga1 Ha' Gn1) as (Q1 & Q2 & Hn3).
     assert (Fe : fr BX mm mf).
     { eapply fr_trans; [ eapply fr_impl; [ | exact Fz ]; intros b z _ I; right; left; exact I | eapply fr_impl; [ | exact Fl2 ]; intros b z _ I; left; exact I ]. }
-    pose proof (grew_quiet ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp lo BX mm mf n' a' obj Hn3 ApX Ls1 Fe) as G2.
-    assert (G3 : Gr BX m mf n n' a a' obj)
-      by (apply (grew_trans ge P no so LY bnp bsp bna bsa bdp Sna Ssa Sdp Gl lo BX m mm mf n n' n' a a' a' obj ApX P1 Hn1 Ha1 Q1 Q2 G' G2)).
+    pose proof (grew_quiet ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp lo BX mm mf n' a' obj c Hn3 ApX Ls1 Fe) as G2.
+    assert (G3 : Gr BX m mf n n' a a' obj c)
+      by (apply (grew_trans ge P no so LY bnp bsp bna bsa bdp Sna Ssa Sdp Gl lo BX m mm mf n n' n' a a' a' obj c ApX P1 Hn1 Ha1 Q1 Q2 G' G2)).
     destruct G3 as [A1 A2 A3 A4 A5 A6]. constructor; try assumption.
     apply fr_new. eapply fr_impl; [ | exact A3 ]. intros b z Vv [I | [I | I]]; [ left; left; exact I | destruct (Lcn b z Vv I) | left; right; exact I ].
 Qed.
@@ -423,16 +433,16 @@ Proof.
     - revert I. apply far_Fld. split; [ exact (Gl _ _ Sts) | split; [ exact (ne_sym ge _ _ _ _ Sts Sna eq_refl)
         | split; [ exact (ne_sym ge _ _ _ _ Sts Ssa eq_refl) | exact (ne_sym ge _ _ _ _ Sts Sdp eq_refl) ] ] ].
     - assert (E : bts <> Ob) by exact (ne_sym ge _ _ _ _ Sts Sob eq_refl). destruct I as [[(E1 & _) | (E1 & _)] | [(E1 & _) | (E1 & _)]]; exact (E E1). }
-  assert (G : exists n' a', a' <= a + (if OW.tsa ge m then 0 else nt) /\ Gr Sl m m' n n' a a' (Vptr Ob (Ptrofs.repr oo))).
-  { destruct R as [Fm | (-> & R)]; [ | exact R ]. exists n, a. split; [ destruct (OW.tsa ge m); lia | ].
-    apply (grew_quiet ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp lo Sl m m' n a _ Hn1 sl_apart LS).
+  assert (G : exists n' a', a' <= a + (if OW.tsa ge m then 0 else nt) /\ Gr Sl m m' n n' a a' (Vptr Ob (Ptrofs.repr oo)) c).
+  { destruct R as [Fm | (-> & R)]; [ | destruct R as (n1 & a1 & R1 & R2 & _); exists n1, a1; exact (conj R1 R2) ]. exists n, a. split; [ destruct (OW.tsa ge m); lia | ].
+    apply (grew_quiet ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp lo Sl m m' n a _ c Hn1 sl_apart LS).
     eapply fr_impl; [ | exact Fm ]. intros b z _ I. left. exact I. }
   destruct G as (n' & a' & Ha' & G). exists n', a'.
-  pose proof (g_n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G). pose proof (g_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G).
-  pose proof (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G) as L'.
+  pose proof (g_n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G). pose proof (g_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G).
+  pose proof (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G) as L'.
   assert (a' <= a + nt) by (destruct (OW.tsa ge m); lia).
   split; [ exact L' | split; [ lia | split; [ apply (ctrv_of _ _ _ LS); lia | split; [ apply (ctrv_of _ _ _ L'); lia | split; [ lia | ] ] ] ] ].
-  exact (T n' a' (g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G)).
+  exact (T n' a' (g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G)).
 Qed.
 End MESH.
 
@@ -447,7 +457,7 @@ Proof. vm_compute. repeat split; reflexivity. Qed.
 Theorem box_run : forall B, Genv.find_symbol ge OW.BOXM = Some B ->
   forall m t m' vr n a c, ent B (WMotRLevel.shorts WMotRLevel.box_init) OW.D_BOX 2 m n a c ->
   eval_funcall function_entry2 ge m (Internal SL.f_load_object_collision_model) [] t m' vr ->
-  fr Sq m m' \/ (OW.tsa ge m = false /\ exists n' a', a' <= a + OW.D_BOX /\ Gr Sl m m' n n' a a' (Vptr Ob (Ptrofs.repr oo))).
+  fr Sq m m' \/ (OW.tsa ge m = false /\ exists n' a', a' <= a + OW.D_BOX /\ Gr Sl m m' n n' a a' (Vptr Ob (Ptrofs.repr oo)) c /\ built Ob oo m' c).
 Proof.
   intros B SB. destruct meshes_side as (G1 & _ & M1 & _ & Z1 & _).
   apply (load_run B OW.BOXM _ 8 12 2 SB G1 M1); [ rewrite Z1 | ]; lia.
@@ -455,7 +465,7 @@ Qed.
 Theorem lid_run : forall B, Genv.find_symbol ge OW.LIDM = Some B ->
   forall m t m' vr n a c, ent B (WMotRLevel.shorts WMotRLevel.lid_init) OW.D_LID 1 m n a c ->
   eval_funcall function_entry2 ge m (Internal SL.f_load_object_collision_model) [] t m' vr ->
-  fr Sq m m' \/ (OW.tsa ge m = false /\ exists n' a', a' <= a + OW.D_LID /\ Gr Sl m m' n n' a a' (Vptr Ob (Ptrofs.repr oo))).
+  fr Sq m m' \/ (OW.tsa ge m = false /\ exists n' a', a' <= a + OW.D_LID /\ Gr Sl m m' n n' a a' (Vptr Ob (Ptrofs.repr oo)) c /\ built Ob oo m' c).
 Proof.
   intros B SB. destruct meshes_side as (_ & G1 & _ & M1 & _ & Z1).
   apply (load_run B OW.LIDM _ 4 2 1 SB G1 M1); [ rewrite Z1 | ]; lia.

@@ -106,9 +106,11 @@ Definition FT : list (ident * ident * Z) :=
     (SL._Object, SL._header, 0); (SL._Object, SL._rawData, 136); (SL._Object, SL._activeFlags, 116);
     (SL._Object, SL._behavior, 524); (SL._Object, SL._collisionData, 536); (SL._Object, SL._transform, 540);
     (SL._ObjectNode, SL._gfx, 0); (SL._GraphNodeObject, SL._node, 0); (SL._GraphNodeObject, SL._scale, 44);
-    (SL._GraphNodeObject, SL._throwMatrix, 80); (SL._GraphNode, SL._flags, 2) ].
+    (SL._GraphNodeObject, SL._throwMatrix, 80); (SL._GraphNode, SL._flags, 2);
+    (SL._Object, SL._hitboxRadius, 504); (SL._Object, SL._hitboxHeight, 508); (SL._Object, SL._hurtboxRadius, 512);
+    (SL._Object, SL._hurtboxHeight, 516); (SL._Object, SL._hitboxDownOffset, 520) ].
 (* the union rawData: every member at 0 *)
-Definition UT : list (ident * ident) := [ (SL.__764, SL._asF32); (SL.__764, SL._asS32) ].
+Definition UT : list (ident * ident) := [ (SL.__764, SL._asF32); (SL.__764, SL._asS32); (SL.__764, SL._asU32) ].
 Definition uofs (U f : ident) : bool := existsb (fun p => Pos.eqb (fst p) U && Pos.eqb (snd p) f) UT.
 Definition ST : list (ident * Z) := [ (SL._Surface, 48); (SL._SurfaceNode, 8) ].
 

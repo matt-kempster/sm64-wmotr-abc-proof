@@ -106,3 +106,25 @@ Proof.
   exists (Int.signed i). split; [ | exact R ]. f_equal.
   rewrite <- (Int.repr_signed i) at 1. apply WpKit.sext_small. lia.
 Qed.
+Local Open Scope Z_scope.
+(* |f| <= 1, by computation *)
+Definition sb1 (f : float32) : bool :=
+  match f with
+  | Binary.B754_zero _ _ _ => true
+  | Binary.B754_finite _ _ _ x e _ => (e <=? 0) && (Zpos x <=? 2 ^ (- e))
+  | _ => false
+  end.
+Lemma sb1_fb : forall f, sb1 f = true -> fb 1 f.
+Proof.
+  intros f H. destruct f as [s | s | s pl H0 | s x e H0]; try discriminate H.
+  - split; [ reflexivity | ]. cbn. rewrite Rabs_R0. lra.
+  - apply andb_prop in H as [He Hx]. apply Z.leb_le in He, Hx.
+    split; [ reflexivity | ]. cbn [Binary.B2R]. rewrite <- Float_prop.F2R_Zabs.
+    unfold Defs.F2R. cbn [Defs.Fnum Defs.Fexp]. rewrite Zaux.abs_cond_Zopp. cbn [Z.abs].
+    replace e with (- (- e)) at 1 by lia. rewrite Raux.bpow_opp.
+    rewrite <- (Raux.IZR_Zpower Zaux.radix2 (- e)) by lia.
+    assert (P : (0 < IZR (2 ^ (- e)))%R) by (apply IZR_lt; apply Z.pow_pos_nonneg; lia).
+    change (Zaux.radix_val Zaux.radix2) with 2.
+    apply (Rmult_le_reg_r (IZR (2 ^ (- e)))); [ exact P | ].
+    rewrite Rmult_assoc, Rinv_l by lra. rewrite Rmult_1_r, Rmult_1_l. apply IZR_le. exact Hx.
+Qed.

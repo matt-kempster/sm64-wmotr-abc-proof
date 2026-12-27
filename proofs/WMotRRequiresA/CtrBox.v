@@ -34,8 +34,8 @@ Module BO := behavior_actions.
 (* 1. The own-slot table: what runs before the load.                        *)
 (* ---------------------------------------------------------------------- *)
 (* bytes 0-1, the graph links, the ring links, respawnInfoType,
-   collisionData, respawnInfo, script cursor and stack *)
-Definition XB2 : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608); (460, 500)].
+   collisionData, respawnInfo, script cursor and stack, behavior, parentObj *)
+Definition XB2 : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608); (460, 500); (524, 528); (104, 108)].
 Lemma XB2_XL : XB2 = LinkWalk.XL. Proof. reflexivity. Qed.
 Definition al2 : option (list ident) := Some OF.allow_n.
 Definition nm2 : list ident := [BO._obj_set_hitbox; BO._cur_obj_unhide; BO._cur_obj_become_tangible;
@@ -390,7 +390,7 @@ Section BOX.
       + apply NV. left. eexists. split; [ | exact Sna ]. reflexivity.
       + apply NV. left. eexists. split; [ | exact Ssa ]. reflexivity.
       + destruct D as [D | (_ & (j & r & Hj & Hr & Hz))]; [ exact (LinkWalk.pool_PB lp Ob bco Sob Sco nb0 D) | ].
-        assert (NV' : ~ (oo <= z < oo + 2)) by (intros Q; apply NV; right; right; split; [ reflexivity | right; rewrite <- Ek; exact Q ]).
+        assert (NV' : ~ (oo <= z < oo + 2)) by (intros Q; apply NV; right; right; split; [ reflexivity | right; left; rewrite <- Ek; exact Q ]).
         rewrite Ek in *. change OW.OSZ with 608 in *.
         cbn [LinkWalk.XL In] in Hr. repeat (destruct Hr as [<- | Hr]; [ cbn [fst snd] in Hz; lia | ]). destruct Hr.
   Qed.

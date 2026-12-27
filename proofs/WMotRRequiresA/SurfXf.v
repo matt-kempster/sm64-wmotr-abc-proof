@@ -139,21 +139,30 @@ Proof.
     cbn; try apply H; destruct (szT _); auto.
 Qed.
 
+Lemma padd_repr : forall a d, padd (Ptrofs.repr a) d = Ptrofs.repr (a + d).
+Proof.
+  intros a d. unfold padd. apply Ptrofs.eqm_samerepr. apply Ptrofs.eqm_add; [ | apply Ptrofs.eqm_refl ].
+  apply Ptrofs.eqm_sym, Ptrofs.eqm_unsigned_repr.
+Qed.
+
 Section XF.
 Variable ge : genv.
 Hypothesis Hcenv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv ge) ! id = Some co.
-(* the sine table holds sines *)
+(* the sine table holds sines; entry 0 is 0 and entry 1024 (cos 0) is 1 *)
 Definition sine_ok (m : mem) : Prop := forall b, Genv.find_symbol ge MU._gSineTable = Some b ->
-  Mem.valid_block m b /\ forall z v, Mem.load Mfloat32 m b z = Some v -> exists f, v = Vsingle f /\ fb 1 f.
+  Mem.valid_block m b /\ (forall z v, Mem.load Mfloat32 m b z = Some v -> exists f, v = Vsingle f /\ fb 1 f)
+  /\ Mem.load Mfloat32 m b 0 = Some (Vsingle Float32.zero) /\ Mem.load Mfloat32 m b 4096 = Some (Vsingle (Float32.of_bits (Int.repr 1065353216))).
 Lemma sine_keep : forall F m m', fr F m m' -> (forall b z, Genv.find_symbol ge MU._gSineTable = Some b -> ~ F b z) -> sine_ok m -> sine_ok m'.
 Proof.
-  intros F m m' H N S b E. destruct (S b E) as (V & L). split; [ exact (fr_valid _ _ _ _ H V) | ].
-  intros z v K. rewrite (fr_load _ _ _ _ _ z H V (fun i _ => N b i E)) in K. exact (L z v K).
+  intros F m m' H N S b E. destruct (S b E) as (V & L & Z0 & Z1). split; [ exact (fr_valid _ _ _ _ H V) | split ].
+  - intros z v K. rewrite (fr_load _ _ _ _ _ z H V (fun i _ => N b i E)) in K. exact (L z v K).
+  - split; rewrite (fr_load _ _ _ _ _ _ H V (fun i _ => N b i E)); assumption.
 Qed.
 Lemma sine_alloc : forall m sz m1 b, Mem.alloc m 0 sz = (m1, b) -> sine_ok m -> sine_ok m1.
 Proof.
-  intros m sz m1 b A S b' E. destruct (S b' E) as (V & L). split; [ eapply Mem.valid_block_alloc; eassumption | ].
-  intros z v K. rewrite (Mem.load_alloc_unchanged _ _ _ _ _ A _ _ _ V) in K. exact (L z v K).
+  intros m sz m1 b A S b' E. destruct (S b' E) as (V & L & Z0 & Z1). split; [ eapply Mem.valid_block_alloc; eassumption | split ].
+  - intros z v K. rewrite (Mem.load_alloc_unchanged _ _ _ _ _ A _ _ _ V) in K. exact (L z v K).
+  - split; rewrite (Mem.load_alloc_unchanged _ _ _ _ _ A _ _ _ V); assumption.
 Qed.
 
 (* dest[j][3] = translate; the rest is at most 2 *)
@@ -169,13 +178,59 @@ Proof.
   Ltac sinr Sn := stp; stp; stp; intros ? _; stp; let b0 := fresh "b0" in let Eb := fresh "Eb" in intros b0 Eb; evs; apply cst_any; intros; apply bop_any; intros;
     repeat (apply bop_ptr; [ first [ left; reflexivity | right; reflexivity ] | intros ? ]); evs;
     let w := fresh "w" in let Lw := fresh "Lw" in intros w Lw;
-    let f := fresh "f" in let Bf := fresh "Bf" in destruct (proj2 (Sn _ Eb) _ _ Lw) as (f & -> & Bf); clear Eb Lw; evs.
+    let f := fresh "f" in let Bf := fresh "Bf" in destruct (proj1 (proj2 (Sn _ Eb)) _ _ Lw) as (f & -> & Bf); clear Eb Lw; evs.
   do 6 sinr Sn.
   clear Sn. fauto. do 15 (stof; fauto). stof. unfold Post; evs. clear Post. split.
   - repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end.
     repeat (eapply fr_trans; [ eapply fr_store; [ eassumption | cbn [size_chunk]; intros ? ?; split; [ reflexivity | lia ] ] | ]). apply fr_refl.
   - split.
     + intros i j Hi Hj. revert i Hi. apply cases3; revert j Hj; apply cases3; eexists; (split; [ kept | fbt ]).
+    + apply cases3; eexists; (split; [ kept | assumption ]).
+Qed.
+
+(* the same with the three angles 0: the rotation is the identity, its
+   entries are at most 1 *)
+Lemma cast0 : forall m v, sem_cast (Vint Int.zero) tshort (Tint I16 Unsigned noattr) m = Some v -> v = Vint (Int.repr 0).
+Proof. intros m v E. change (Some (Vint (Int.zero_ext 16 Int.zero)) = Some v) in E. injection E as <-. reflexivity. Qed.
+Lemma shr0 : forall m (K : val -> Prop), K (Vint (Int.repr 0)) -> bop ge m Oshr tushort tint (Vint (Int.repr 0)) (Vint (Int.repr 4)) K.
+Proof.
+  intros m K H. unfold bop. intros v E. change (Some (Vint (Int.shr (Int.repr 0) (Int.repr 4))) = Some v) in E. injection E as <-.
+  replace (Int.shr (Int.repr 0) (Int.repr 4)) with (Int.repr 0); [ exact H | ]. apply Int.same_if_eq. vm_compute. reflexivity.
+Qed.
+Lemma ix_add : forall m t1 b z i (K : val -> Prop), t1 = tarray tfloat 5120 \/ t1 = tptr tfloat -> 0 <= i <= 5120 ->
+  K (Vptr b (Ptrofs.repr (z + 4 * i))) -> bop ge m Oadd t1 tint (Vptr b (Ptrofs.repr z)) (Vint (Int.repr i)) K.
+Proof.
+  intros m t1 b z i K T Hi H.
+  assert (E : padd (Ptrofs.repr z) (4 * i) = Ptrofs.repr (z + 4 * i)) by apply padd_repr.
+  assert (G : forall v, sem_binary_operation ge Oadd (Vptr b (Ptrofs.repr z)) t1 (Vint (Int.repr i)) tint m = Some v -> K v).
+  { intros v Ev. assert (Q : v = Vptr b (Ptrofs.add (Ptrofs.repr z) (Ptrofs.mul (Ptrofs.repr 4) (Ptrofs.of_ints (Int.repr i))))).
+    { destruct T as [-> | ->]; cbn in Ev; injection Ev as <-; reflexivity. }
+    rewrite Q. replace (Ptrofs.mul (Ptrofs.repr 4) (Ptrofs.of_ints (Int.repr i))) with (Ptrofs.repr (4 * i)); [ unfold padd in E; rewrite Ptrofs.add_unsigned, (Ptrofs.unsigned_repr (4 * i)) by (change Ptrofs.max_unsigned with 4294967295; lia); rewrite E; exact H | ].
+    unfold Ptrofs.of_ints. rewrite Int.signed_repr by num. symmetry. unfold Ptrofs.mul. rewrite !Ptrofs.unsigned_repr by (change Ptrofs.max_unsigned with 4294967295; lia). reflexivity. }
+  unfold bop. destruct T as [-> | ->]; first [ exact G | cbn; first [ exact G | rewrite ?Int.signed_repr by num ] ].
+  all: change (K (Vptr b (padd (Ptrofs.repr z) (4 * i)))); rewrite padd_repr; exact H.
+Qed.
+Theorem rotate_run0 : forall m t m' vr D d T0 RB c f0 f1 f2, 0 <= d -> d + 64 <= 4294967295 -> D <> T0 -> sine_ok m ->
+  Mem.load Mint16signed m RB 0 = Some (Vint Int.zero) -> Mem.load Mint16signed m RB 2 = Some (Vint Int.zero) -> Mem.load Mint16signed m RB 4 = Some (Vint Int.zero) ->
+  Mem.load Mfloat32 m T0 0 = Some (Vsingle f0) -> Mem.load Mfloat32 m T0 4 = Some (Vsingle f1) -> Mem.load Mfloat32 m T0 8 = Some (Vsingle f2) ->
+  fin (c 0) (c 0 + 1) f0 -> fin (c 1) (c 1 + 1) f1 -> fin (c 2) (c 2 + 1) f2 ->
+  eval_funcall function_entry2 ge m (Internal MU.f_mtxf_rotate_zxy_and_translate)
+    [Vptr D (Ptrofs.repr d); Vptr T0 (Ptrofs.repr 0); Vptr RB (Ptrofs.repr 0)] t m' vr ->
+  fr (rng D d 64) m m' /\ mat m' D d 1 c.
+Proof.
+  intros m t m' vr D d T0 RB c f0 f1 f2 Hd1 Hd2 Ne Sn R0 R1 R2 L0 L1 L2 B0 B1 B2 H.
+  fstart MU.f_mtxf_rotate_zxy_and_translate.
+  Ltac sinz Sn SZ SO := stp; stp; stp; ldk; evs; stp; let b0 := fresh "b0" in let Eb := fresh "Eb" in intros b0 Eb;
+    pose proof (proj1 (proj2 (proj2 (Sn _ Eb)))) as SZ; pose proof (proj2 (proj2 (proj2 (Sn _ Eb)))) as SO; evs; repeat stp;
+    let v := fresh "v" in let E := fresh "E" in
+    repeat first [ apply ix_add; [ first [ left; reflexivity | right; reflexivity ] | lia | ] | apply shr0 | intros v E; apply cast0 in E; subst v | stp ];
+    evs; ldk; clear SZ SO Eb; evs.
+  do 6 sinz Sn SZ SO.
+  clear Sn R0 R1 R2. fauto. do 15 (stof; fauto). stof. unfold Post; evs. clear Post. split.
+  - repeat match goal with K : Mem.load _ _ _ _ = _ |- _ => clear K end.
+    repeat (eapply fr_trans; [ eapply fr_store; [ eassumption | cbn [size_chunk]; intros ? ?; split; [ reflexivity | lia ] ] | ]). apply fr_refl.
+  - split.
+    + intros i j Hi Hj. revert i Hi. apply cases3; revert j Hj; apply cases3; eexists; (split; [ kept | apply sb1_fb; vm_compute; reflexivity ]).
     + apply cases3; eexists; (split; [ kept | assumption ]).
 Qed.
 End XF.

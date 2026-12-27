@@ -19,7 +19,7 @@
 From Coq Require Import ZArith List Lia Bool Permutation.
 From compcert Require Import Coqlib Maps AST Integers Values Events Memory
   Globalenvs Ctypes Cop Clightdefs Clight ClightBigstep Linking.
-From SM64.Generated Require behavior_actions object_helpers object_list_processor area math_util behavior_data behavior_script surface_load.
+From SM64.Generated Require obj_behaviors behavior_actions object_helpers object_list_processor area math_util behavior_data behavior_script surface_load level_update memory buffers save_file.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs Require MtxfBody ObjHelpersBodies PrintBodies MathGeomGated CensusV2 SpawnBodies.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame ObjSpawn.
@@ -44,9 +44,12 @@ Definition a_find (f : ident) (t : atab) : option (list ak) := option_map snd (f
 Definition kc_find (t : ident) (kc : list (ident * int)) : option int := option_map snd (find (fun e => Pos.eqb (fst e) t) kc).
 
 (* type, graph links, ring links, respawnInfoType, collisionData, respawnInfo,
-   and the script cursor and stack: never stored to *)
-Definition XL : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608); (460, 500)].
-Definition al4 : list ident := allow_n ++ [BO._sMistParticles].
+   the script cursor and stack, behavior and parentObj: never stored to *)
+Definition XL : list (Z * Z) := [(0, 2); (4, 20); (96, 104); (502, 504); (536, 540); (604, 608); (460, 500); (524, 528); (104, 108)].
+(* gRedCoinsCollected: the HUD count the hidden star stores each frame *)
+(* sObjFloor: object_step's out-cell *)
+(* gMarioShotFromCannon: the cannon's action 1; no invariant reads it *)
+Definition al4 : list ident := allow_n ++ [BO._sMistParticles; obj_behaviors._gRedCoinsCollected; obj_behaviors._sObjFloor; BO._gMarioShotFromCannon].
 Definition XA4 : option (list ident) := Some al4.
 
 (* number parameters read as constants *)
@@ -146,7 +149,16 @@ Definition sp_scr (s : ident) : bool :=
   | _ => false end.
 Definition bset : list ident := [BD._bhvBreakBoxTriangle; BD._bhvRotatingExclamationMark; BD._bhvWhitePuffExplosion; BD._bhvCannon; BD._bhvSoundSpawner;
   BD._bhvCoinFormationSpawn; BD._bhvWingCap; BD._bhvMetalCap; BD._bhvVanishCap; BD._bhvKoopaShell; BD._bhvSingleCoinGetsSpawned; BD._bhvThreeCoinsSpawn;
-  BD._bhvTenCoinsSpawn; BD._bhv1UpWalking; BD._bhv1UpRunningAway; BD._bhvSpawnedStar].
+  BD._bhvTenCoinsSpawn; BD._bhv1UpWalking; BD._bhv1UpRunningAway; BD._bhvSpawnedStar;
+  (* the other objects' natives (Unwired/OtherTab) *)
+  BD._bhvObjectWaterSplash; BD._bhvGoldenCoinSparkles; BD._bhvWallTinyStarParticle; BD._bhvWaterDropletSplash; BD._bhvCoinSparkles;
+  BD._bhvBubbleSplash; BD._bhvPoundTinyStarParticle; BD._bhvPunchTinyTriangle; BD._bhvHidden1UpInPole; BD._bhvHidden1UpInPoleTrigger;
+  (* by the script command 28, and by Mario's particle spawners *)
+  BD._bhvWhitePuff1; BD._bhvWhitePuff2; BD._bhvCannonBarrel; BD._bhvBlackSmokeMario; BD._bhvWaterMist; BD._bhvTreeSnow; BD._bhvTreeLeaf; BD._bhvSparkle;
+  (* by the coins, the 1-ups and object_step *)
+  BD._bhvSparkleSpawn; BD._bhvObjectBubble; BD._bhvOrangeNumber; BD._bhvObjectWaterWave;
+  (* by the hidden red coin star *)
+  BD._bhvRedCoinStarMarker].
 Lemma bset_ok : forallb (fun s => sp_scr s && existsb (Pos.eqb s) (map BhvVM.v_s BhvVM.vm_tab)) bset = true.
 Proof. vm_compute. reflexivity. Qed.
 
@@ -190,12 +202,35 @@ Definition l_ent_ok (tab : atab) (c : ident * nat * list ak) : bool :=
 Lemma ltab_ok : forallb (l_ent_ok ltab_of) ltab = true.
 Proof. vm_compute. reflexivity. Qed.
 
-(* the running slot's type, respawn cells, collisionData, script cursor and stack *)
-Definition RSL : list (Z * Z) := [(0, 2); (502, 504); (536, 540); (604, 608); (460, 500)].
+(* the running slot's type, respawn cells, collisionData, script cursor and stack, parentObj (not behavior: a coin sets
+   its own, Unwired/SetBhv) *)
+Definition RSL : list (Z * Z) := [(0, 2); (502, 504); (536, 540); (604, 608); (460, 500); (104, 108)].
 
 (* globals the script loop and a surface load write, and no invariant reads *)
 Definition vmg : list ident := [behavior_script._gCurBhvCommand; surface_load._gDynamicSurfacePartition;
   surface_load._gSurfaceNodesAllocated; surface_load._gSurfacesAllocated].
+
+(* and globals no clause of LInv reads: a leaf of the other objects' walk (Unwired/SpawnWalk) may write them *)
+Definition vmw : list ident := vmg ++ [level_update._gMarioStates; memory._gGfxPoolEnd; buffers._gGfxPools; save_file._gSaveBuffer].
+(* cells of a kept global that such a leaf writes and clause H does not read: gMarioStates[0].numLives (a 1-up) *)
+Definition xcs : list (ident * Z * Z) := [(level_update._gMarioStates, 173, 174)].
+(* and whole globals: the display-list pool and its end pointer (obj_orient_graph takes a matrix there; Unwired/OrientLeaf) *)
+Definition xgl : list ident := [memory._gGfxPoolEnd; buffers._gGfxPools].
+Definition xcb (ge : genv) (b : block) (z : Z) : Prop := (exists g lo hi, In (g, lo, hi) xcs /\ Genv.find_symbol ge g = Some b /\ lo <= z < hi)
+  \/ exists g, In g xgl /\ Genv.find_symbol ge g = Some b.
+Definition nx (id : ident) (lo hi : Z) : bool := forallb (fun c : ident * Z * Z => let '(g, a, b) := c in negb (Pos.eqb g id) || (hi <=? a) || (b <=? lo)) xcs && negb (mem_i id xgl).
+Definition nxi (id : ident) : bool := forallb (fun c : ident * Z * Z => negb (Pos.eqb (fst (fst c)) id)) xcs && negb (mem_i id xgl).
+Lemma nxi_ok : forall id lo hi, nxi id = true -> nx id lo hi = true.
+Proof.
+  intros id lo hi H. unfold nxi in H. apply andb_prop in H as (H & X). unfold nx. rewrite X, andb_true_r. apply forallb_forall. intros ((g & a) & b) I. pose proof (proj1 (forallb_forall _ _) H _ I) as Q. cbv beta in Q. cbn [fst] in Q. rewrite Q. reflexivity.
+Qed.
+Lemma nx_ok : forall (ge : genv) id b lo hi, Genv.find_symbol ge id = Some b -> nx id lo hi = true -> forall i, lo <= i < hi -> ~ xcb ge b i.
+Proof.
+  intros ge id b lo hi S H i Hi X. unfold nx in H. apply andb_prop in H as (H & NX). destruct X as [(g & a & c & I & Sg & Hz) | (g & I & Sg)]; pose proof (Genv.genv_vars_inj ge _ _ S Sg) as E; subst g.
+  2:{ apply negb_true_iff in NX. apply mem_i_in in I. congruence. }
+  pose proof (proj1 (forallb_forall _ _) H _ I) as Q. cbv beta iota in Q. rewrite Pos.eqb_refl in Q. cbn [negb orb] in Q.
+  apply orb_true_iff in Q as [Q | Q]; apply Z.leb_le in Q; lia.
+Qed.
 
 (* what the walk's frame says nothing about: the allowed globals, the pool,
    the lists, the sound state *)
@@ -204,7 +239,13 @@ Definition skipl : list ident := al4 ++ [POOL; OLP._gObjectListArray; OLP._gFree
 (* ---------------------------------------------------------------------- *)
 (* 3. Soundness.                                                            *)
 (* ---------------------------------------------------------------------- *)
+(* the lists the running slot may be on: those under this.  12, but for the one body that spawns from list 12
+   (Unwired/SparkNat: it looks at the free list first, so nothing is evicted) *)
+Definition RLim : Type := nat.
+Existing Class RLim.
+Global Instance rl12 : RLim | 100 := 12%nat.
 Section SOUND.
+  Context {LM : RLim}.
   Variable lp : Clight.program.
   Hypothesis H12 : linked12 lp.
   Hypothesis Hsq : sqrtf_spec.
@@ -250,7 +291,7 @@ Section SOUND.
     i_co : Mem.load Mint32 m gB 0 = Some (Vptr pool oc);
     i_go : Mem.load Mint32 m gol 0 = Some (Vptr la Ptrofs.zero);
     i_ls : exists rs fs, OW.rings m pool la = Some rs /\ OW.free_list m pool fl = Some fs /\ NoDup (concat rs ++ fs)
-             /\ exists i, (i < 12)%nat /\ In k0 (nth i rs []);
+             /\ exists i, (i < LM)%nat /\ In k0 (nth i rs []);
     i_rs : OW.resp_ok G pool m k0;
     i_gf : OW.gfx_ok G pool m;
     i_au : FfWorld.aud_w G m;
@@ -373,12 +414,12 @@ Section SOUND.
      surface pools), nor the running slot's cursor, stack
      and type: the script loop's own stores and a surface load keep it *)
   Definition VMC (b : block) (z : Z) : Prop :=
-    (exists g, mem_i g vmg = true /\ Genv.find_symbol G g = Some b) \/ (forall g, Genv.find_symbol G g <> Some b) \/ (b = pool /\ (k0 * OW.OSZ + 460 <= z < k0 * OW.OSZ + 500 \/ k0 * OW.OSZ <= z < k0 * OW.OSZ + 2)).
-  Lemma vm_np : ~ exists g, mem_i g vmg = true /\ Genv.find_symbol G g = Some pool.
+    (exists g, mem_i g vmw = true /\ Genv.find_symbol G g = Some b) \/ (forall g, Genv.find_symbol G g <> Some b) \/ (b = pool /\ (k0 * OW.OSZ + 460 <= z < k0 * OW.OSZ + 500 \/ k0 * OW.OSZ <= z < k0 * OW.OSZ + 2 \/ k0 * OW.OSZ + 524 <= z < k0 * OW.OSZ + 528 \/ k0 * OW.OSZ + 104 <= z < k0 * OW.OSZ + 108)).
+  Lemma vm_np : ~ exists g, mem_i g vmw = true /\ Genv.find_symbol G g = Some pool.
   Proof. intros (g & Ig & Q). assert (g = POOL) by (eapply Genv.genv_vars_inj; eassumption). subst g. discriminate Ig. Qed.
   Definition GK2 (b : block) (z : Z) : Prop := (GK b z \/ RSC b z) /\ ~ VMC b z.
   Lemma vm_ld : forall ch m m' g b z, Ple NB (Mem.nextblock m) -> Mem.unchanged_on GK2 m m' -> Genv.find_symbol G g = Some b -> mem_i g skipl = false ->
-    mem_i g vmg = false -> Mem.load ch m' b z = Mem.load ch m b z.
+    mem_i g vmw = false -> Mem.load ch m' b z = Mem.load ch m b z.
   Proof.
     intros ch m m' g b z N U S E1 E2. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (g_valid _ _ _ N S)).
     intros i _. split; [ left; exact (gk_glob g b i S E1) | ]. intros [(x & Ix & Q) | [Q | (Q & _)]].
@@ -406,14 +447,14 @@ Section SOUND.
     destruct D as [D | (no & (bn & Sn & Ln) & D)]; [ left; exact D | right ]. exists no. split; [ | exact D ].
     exists bn. split; [ exact Sn | ]. rewrite (vm_ld _ m m' _ _ _ N R Sn eq_refl eq_refl). exact Ln.
   Qed.
-  Lemma bc_skip : forallb (fun t => negb (mem_i t vmg)) (tab_l ++ bset ++ FfWorld.aud_ls_ids) = true.
+  Lemma bc_skip : forallb (fun t => negb (mem_i t vmw)) (tab_l ++ bset ++ FfWorld.aud_ls_ids) = true.
   Proof. vm_compute. reflexivity. Qed.
-  Lemma bc_ne : forall t, In t tab_l \/ In t bset \/ In t FfWorld.aud_ls_ids -> mem_i t vmg = false.
+  Lemma bc_ne : forall t, In t tab_l \/ In t bset \/ In t FfWorld.aud_ls_ids -> mem_i t vmw = false.
   Proof. intros t H. apply negb_true_iff. apply (fb_in _ _ t bc_skip). rewrite !in_app_iff. exact H. Qed.
 
   Lemma inv_mk2 : forall m m', LInv m -> Mem.unchanged_on GK2 m m' ->
     (exists rs fs, OW.rings m' pool la = Some rs /\ OW.free_list m' pool fl = Some fs /\ NoDup (concat rs ++ fs)
-       /\ exists i, (i < 12)%nat /\ In k0 (nth i rs [])) -> OW.gfx_ok G pool m' -> FfWorld.aud_w G m' -> LInv m'.
+       /\ exists i, (i < LM)%nat /\ In k0 (nth i rs [])) -> OW.gfx_ok G pool m' -> FfWorld.aud_w G m' -> LInv m'.
   Proof.
     intros m m' [N C O _ RS _ _ S T] R L' GF A. constructor; [ | | | exact L' | exact (vm_resp m m' N R RS) | exact GF | exact A | | ].
     - exact (Ple_trans _ _ _ N (Mem.unchanged_on_nextblock _ _ _ R)).
@@ -428,7 +469,7 @@ Section SOUND.
   Qed.
   Lemma inv_mk : forall m m', LInv m -> LRel m m' ->
     (exists rs fs, OW.rings m' pool la = Some rs /\ OW.free_list m' pool fl = Some fs /\ NoDup (concat rs ++ fs)
-       /\ exists i, (i < 12)%nat /\ In k0 (nth i rs [])) -> OW.gfx_ok G pool m' -> FfWorld.aud_w G m' -> LInv m'.
+       /\ exists i, (i < LM)%nat /\ In k0 (nth i rs [])) -> OW.gfx_ok G pool m' -> FfWorld.aud_w G m' -> LInv m'.
   Proof. intros m m' H R. exact (inv_mk2 m m' H (Mem.unchanged_on_implies _ _ _ _ R (fun b z Hz _ => proj1 Hz))). Qed.
 
   Definition DFP2 (b : block) (z : Z) : Prop := DFP b z /\ ~ VMC b z.
@@ -439,10 +480,10 @@ Section SOUND.
     pose proof (i_nb m H) as N.
     assert (Nl : pool <> la) by exact (ne_g _ _ _ _ Hp Hl eq_refl).
     assert (Nb : pool <> bpg) by exact (ne_g _ _ _ _ Hp Hb eq_refl).
-    assert (NV : forall g b z, Genv.find_symbol G g = Some b -> Pos.eqb g POOL = false -> mem_i g vmg = false -> ~ VMC b z).
+    assert (NV : forall g b z, Genv.find_symbol G g = Some b -> Pos.eqb g POOL = false -> mem_i g vmw = false -> ~ VMC b z).
     { intros g b z S E1 E2 [(x & Ix & Q) | [Q | (Q & _)]]; [ | exact (Q g S) | exact (ne_g _ _ _ _ S Hp E1 Q) ].
       assert (x = g) by (eapply Genv.genv_vars_inj; eassumption). subst x. congruence. }
-    assert (NP : forall j d, 0 <= j < OW.NSLOT -> 2 <= d < 460 -> ~ VMC pool (j * OW.OSZ + d)).
+    assert (NP : forall j d, 0 <= j < OW.NSLOT -> 2 <= d < 104 -> ~ VMC pool (j * OW.OSZ + d)).
     { intros j d Hj Hd [Q | [Q | (_ & Q)]]; [ exact (vm_np Q) | exact (Q _ Hp) | ]. change OW.OSZ with 608 in Q. destruct (Z_lt_le_dec j k0); lia. }
     assert (Pl : forall i, DFP2 la i) by (intros i; split; [ left; exact (pb_glob _ _ Hl eq_refl eq_refl) | exact (NV _ _ i Hl eq_refl eq_refl) ]).
     assert (Pf : forall i, DFP2 fl i) by (intros i; split; [ left; exact (pb_glob _ _ Hf eq_refl eq_refl) | exact (NV _ _ i Hf eq_refl eq_refl) ]).
@@ -496,10 +537,13 @@ Section SOUND.
     exact (SpawnNv.pin lp _ _ _ _ _ (oLO lp H12 i q Hn) Edm Hs Hff).
   Qed.
 
-  Lemma spawn_leaf : forall b fd, Genv.find_symbol G SPAWN = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
-    l_sem fd [any; any; any; AB] true.
+  (* an eviction takes list 12's head: the running slot is on another list, or there is a free slot *)
+  Definition ROOM (m : mem) : Prop := LM = 12%nat \/ forall fs, OW.free_list m pool fl = Some fs -> fs <> [].
+  Lemma spawn_room : forall b fd, Genv.find_symbol G SPAWN = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+    forall m vargs t m' vres, eval_funcall function_entry2 G m fd vargs t m' vres -> Forall2 akv [any; any; any; AB] vargs -> LInv m -> ROOM m ->
+      LInv m' /\ LRel m m' /\ (true = true -> slotv vres).
   Proof.
-    intros b fd Hs Hff m vargs t m' vres Hev Hva H.
+    intros b fd Hs Hff m vargs t m' vres Hev Hva H HR.
     assert (Efd : fd = Internal object_helpers.f_spawn_object_at_origin)
       by (refine (is_fn 21 _ _ _ _ _ Hs Hff); vm_compute; reflexivity).
     rewrite Efd in Hev. repeat match goal with Hx : Forall2 akv _ _ |- _ => inversion Hx; subst; clear Hx end.
@@ -526,14 +570,15 @@ Section SOUND.
     assert (NK : NoDup (concat rs1 ++ k :: fs') /\ In k0 (nth i0 rs1 [])).
     { destruct Tk as [(E & _ & ->) | (E & E' & (l & t1 & r & E12 & -> & _))].
       - subst fs. split; assumption.
-      - subst fs fs'. assert (L12 : (12 < List.length rs)%nat) by (rewrite Len; change OW.NLIST with 13%nat; lia). split.
+      - subst fs fs'. assert (L12 : (12 < List.length rs)%nat) by (rewrite Len; change OW.NLIST with 13%nat; lia).
+        assert (I12 : (i0 < 12)%nat) by (destruct HR as [HR | HR]; [ rewrite HR in Hi0; exact Hi0 | exfalso; exact (HR [] L2 eq_refl) ]). split.
         + exact (Permutation_NoDup (Permutation_sym (UnloadOw.perm_rs rs [] [] l 12 k L12 E12)) L3).
         + rewrite ObjRing.upd_nth_ne by lia. exact K0. }
     destruct NK as (ND1 & K1). pose proof (nodup_mid _ _ _ _ ND1 (in_cat _ _ _ K1)) as Nk.
     assert (R : LRel m m').
     { assert (Q : forall b0 z, RSC b0 z -> ObjAlloc.AKEEP pool la fl bpg b0 z /\ ObjCreate.KP pool (k * OW.OSZ) b0 z /\ ~ LsContract.gblk G UnloadObj.ws_u b0).
       { intros b0 z (-> & r & Hr & Hz). change OW.OSZ with 608 in *.
-        assert (Hz' : exists d, z = k0 * 608 + d /\ (0 <= d < 2 \/ 502 <= d < 504 \/ 536 <= d < 540 \/ 604 <= d < 608 \/ 460 <= d < 500)).
+        assert (Hz' : exists d, z = k0 * 608 + d /\ (0 <= d < 2 \/ 502 <= d < 504 \/ 536 <= d < 540 \/ 604 <= d < 608 \/ 460 <= d < 500 \/ 524 <= d < 528 \/ 104 <= d < 108)).
         { exists (z - k0 * 608). split; [ lia | ]. cbn [RSL In] in Hr. repeat (destruct Hr as [<- | Hr]; [ cbn [fst snd] in Hz; lia | ]). destruct Hr. }
         clear r Hr Hz. destruct Hz' as (d & -> & Hd). split; [ | split ].
         - split; [ intros [(_ & j & Hj & Q) | (Q & _)]; [ | exact (ne_g _ _ _ _ Hp Hb eq_refl Q) ]
@@ -573,6 +618,9 @@ Section SOUND.
       split; [ | left; exact N2 ].
       split; [ intros [(E' & _) | (E' & _)]; [ exact (N2 E') | exact (N5 E') ] | intros [(E' & _) | [E' | E']]; [ exact (N2 E') | exact (N3 E') | exact (N4 E') ] ].
   Qed.
+  Lemma spawn_leaf : LM = 12%nat -> forall b fd, Genv.find_symbol G SPAWN = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
+    l_sem fd [any; any; any; AB] true.
+  Proof. intros E b fd Hs Hff m vargs t m' vres Hev Hva H. exact (spawn_room b fd Hs Hff m vargs t m' vres Hev Hva H (or_introl E)). Qed.
   Lemma sqrtf_leaf : forall b fd, Genv.find_symbol G math_util._sqrtf = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
     l_sem fd [any] false.
   Proof.
