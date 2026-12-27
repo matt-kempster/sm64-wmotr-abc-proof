@@ -127,7 +127,7 @@ Qed.
 Theorem cam_ok : forall m m' v, Fw m -> HH Se m -> rd_view G m = Some v -> LevelFlank.cam_step lp m m' -> exists w, camr lp m m' v w.
 Proof.
   intros m m' v (Ok & Ph & O) H V Cs. pose proof Ph as (_ & _ & _ & _ & _ & _ & Lw).
-  destruct H as (Hc & _). pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _ & (_ & (f & Lf & Hf) & Nc & No & Nn)). rewrite V in V1. injection V1 as <-.
+  destruct H as (Hc & _). pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _ & (_ & ((f & Lf & Hf) & Nc & No & Nn) & _)). rewrite V in V1. injection V1 as <-.
   pose proof (SavePin.view_cut G m v V) as Rc. pose proof (SavePin.view_obj G m v V) as Ro. pose proof (phiw_next lp bm m Ph) as Hgn.
   rewrite Rc in Nc, Nn, Hf. rewrite Ro in No.
   destruct (cam_call m m' (v_cut v) (FfWorld.lvl_w_cam _ _ Lw) Rc ltac:(congruence) Cs) as (bg & cb & co & n & lf & fd & t & vres & Sg & Lg & Hcb & Hco & Ln & Cn & En & Sf & Ff & Ev).
