@@ -34,7 +34,7 @@ Module RA := RenderAnim.
 Module MF := MarioFoot.
 Module CUT := mario_actions_cutscene.
 
-Lemma on_bk {a b : Prop} : forall ge bm m m', @MF.MFg a b ge bm m m' -> forall hd s, part_head ge m hd -> on_list m' hd s -> on_list m hd s.
+Lemma on_bk {p1 p2 : Prop} : forall ge bm m m', @MF.MFg p1 p2 ge bm m m' -> forall hd s, part_head ge m hd -> on_list m' hd s -> on_list m hd s.
 Proof.
   intros ge bm m m' K hd s P. pose proof (fun b o d => MF.mf_node _ _ _ _ K hd b o d P) as C. clear P. unfold MF.same in C. intros O.
   induction O as [ bn on s L | bn on nx s L O IH ].
@@ -44,7 +44,7 @@ Proof.
     apply ol_next with nx; [ exact L0 | ]. apply IH. intros b1 o1 d N1. apply C. exact (MF.nd_next _ _ _ _ _ _ L0 N1).
 Qed.
 (* no wall there, across the calls: MF keeps the partition lists and their surfaces *)
-Lemma calm_mf {a b : Prop} : forall ge bm m m' x z, @MF.MFg a b ge bm m m' -> calm ge m x z -> calm ge m' x z.
+Lemma calm_mf {p1 p2 : Prop} : forall ge bm m m' x z, @MF.MFg p1 p2 ge bm m m' -> calm ge m x z -> calm ge m' x z.
 Proof.
   intros ge bm m m' x z K (Gr & C). split; [ exact Gr | ]. intros y r Fy Fr Hr c hd s Ec H O.
   assert (H0 : wall_hd ge m c hd).
@@ -504,7 +504,7 @@ Proof using All.
   pose proof pieces_nas as PN. cbn [forallb] in PN. repeat rewrite andb_true_iff in PN. destruct PN as (_ & _ & _ & _ & _ & _ & _ & Nc & _).
   assert (Dn : floor_null bm m16 \/ ~ floor_null bm m16).
   { unfold floor_null. destruct (Mem.load Mint32 m16 bm FFW_FLOOR) as [w | ]; [ | right; discriminate ].
-    destruct (Val.eq w Vnullptr) as [-> | N]; [ left; reflexivity | right; congruence ]. }
+    destruct (Val.eq w Vnullptr) as [-> | N]; [ left; reflexivity | right; intros E; injection E as E; exact (N E) ]. }
   destruct Dn as [N0 | Nn4].
   { assert (m' = m16) as ->; [ | exact (conj F4 (Qn N0)) ].
     apply RA.seq_inv in X as [(t18 & le18 & m18 & t19 & X1 & _) | (X1 & _)]; [ | exact (fs_pure_mem _ _ _ _ _ _ _ _ _ X1 Pfc) ].

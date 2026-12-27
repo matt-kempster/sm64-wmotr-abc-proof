@@ -393,7 +393,7 @@ Hypothesis Hdma : os_dma_floor.
 
 Lemma gl_bm : forall m0 ch d, LidHold.gl ge m0 ch level_update._gMarioStates d = Mem.load ch m0 bm d.
 Proof using Hbm. intros m0 ch d. unfold LidHold.gl. rewrite Hbm. apply LidHold.CM.load_eq. Qed.
-Lemma mobj_eq {a b : Prop} : forall m m', @MF.MFg a b ge bm m m' -> LidHold.gl ge m' Mint32 OLP._gMarioObject 0 = LidHold.gl ge m Mint32 OLP._gMarioObject 0.
+Lemma mobj_eq {p1 p2 : Prop} : forall m m', @MF.MFg p1 p2 ge bm m m' -> LidHold.gl ge m' Mint32 OLP._gMarioObject 0 = LidHold.gl ge m Mint32 OLP._gMarioObject 0.
 Proof using Type.
   intros m m' F. unfold LidHold.gl. destruct (Genv.find_symbol ge OLP._gMarioObject) as [g|] eqn:Sg; [ | reflexivity ]. rewrite !LidHold.CM.load_eq.
   exact (MF.mf_gl _ _ _ _ F OLP._gMarioObject g Mint32 0 ltac:(unfold MF.mf_ids; cbn [In app]; auto 20) Sg).
