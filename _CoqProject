@@ -701,6 +701,7 @@ proofs/WMotRRequiresA/Unwired/MarioRel.v
 proofs/WMotRRequiresA/Unwired/EmaKeep.v
 proofs/WMotRRequiresA/Unwired/EmaPost.v
 proofs/WMotRRequiresA/Unwired/MarioEnd.v
+proofs/WMotRRequiresA/Unwired/EmaSurf.v
 proofs/WMotRRequiresA/Unwired/EmaEmb.v
 proofs/WMotRRequiresA/CoinNat.v
 proofs/WMotRRequiresA/CoinHold.v

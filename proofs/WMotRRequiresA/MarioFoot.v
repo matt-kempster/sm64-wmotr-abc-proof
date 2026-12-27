@@ -39,6 +39,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs
 From SM64.Generated Require object_list_processor level_update camera save_file mario area memory debug surface_load behavior_script behavior_data.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList RegRange FloorExec FfWorld CollSlots.
+From SM64.Proofs.WMotRRequiresA Require TabDef.
 From SM64.Proofs.WMotRRequiresA Require Import FfKeepCheck.   (* dlg_acts *)
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -52,7 +53,7 @@ Definition mf_more : list ident :=
   [surface_load._sSurfaceNodePool; surface_load._sSurfacePool; surface_load._gSurfaceNodesAllocated; surface_load._gSurfacesAllocated;
    debug._sDebugPage; behavior_script._gCurBhvCommand; behavior_script._BehaviorCmdTable; object_list_processor._gCurrentObject;
    object_list_processor._gObjectLists; object_list_processor._gFreeObjectList; memory._gGfxPoolEnd; mario._gMarioState;
-   area._gObjParentGraphNode] ++ mf_scr.
+   area._gObjParentGraphNode] ++ mf_scr ++ TabDef.tab_l.   (* and the tables a spawn reads (TabDef.TABS) *)
 Definition mf_ids : list ident :=
   [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; save_file._gSaveBuffer; camera._gCamera;
    camera._gCutsceneTimer; camera._sCutsceneShot; camera._gRecentCutscene;
