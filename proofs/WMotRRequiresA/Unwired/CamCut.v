@@ -40,7 +40,7 @@ Proof.
 Qed.
 Lemma short_id : forall a, sgn16 a -> short a = a.
 Proof.
-  intros a A. unfold sgn16 in A. unfold short. rewrite Int.sign_ext_above_or_id || idtac.
+  intros a A. unfold sgn16 in A. unfold short.
   rewrite <- (Int.signed_repr a) at 2 by (change Int.min_signed with (-2147483648); change Int.max_signed with 2147483647; lia). f_equal.
   apply Int.same_bits_eq. intros i Hi. rewrite Int.bits_sign_ext by lia. rewrite !Int.testbit_repr by (destruct (zlt i 16); change Int.zwordsize with 32 in *; lia).
   destruct (zlt i 16) as [L | L]; [ reflexivity | ].
@@ -67,6 +67,20 @@ Proof.
 Qed.
 Lemma bvb : forall b m, bool_val (Val.of_bool b) tint m = Some b.
 Proof. intros [] m; reflexivity. Qed.
+Lemma op_ne : forall ce a t b m v, t = tshort \/ t = tuchar -> sem_binary_operation ce One (Vint a) t (Vint b) tint m = Some v -> v = Val.of_bool (negb (Int.eq a b)).
+Proof. intros ce a t b m v [-> | ->] H; change (Some (Val.of_bool (negb (Int.eq a b))) = Some v) in H; injection H as <-; reflexivity. Qed.
+Lemma op_eq : forall ce a t b t2 m v, (t = tshort /\ t2 = tshort) \/ (t = tuchar /\ t2 = tint) -> sem_binary_operation ce Oeq (Vint a) t (Vint b) t2 m = Some v -> v = Val.of_bool (Int.eq a b).
+Proof. intros ce a t b t2 m v [(-> & ->) | (-> & ->)] H; change (Some (Val.of_bool (Int.eq a b)) = Some v) in H; injection H as <-; reflexivity. Qed.
+Lemma op_lt : forall ce a b m v, sem_binary_operation ce Olt (Vint a) tshort (Vint b) tint m = Some v -> v = Val.of_bool (Int.lt a b).
+Proof. intros ce a b m v H; change (Some (Val.of_bool (Int.lt a b)) = Some v) in H; injection H as <-; reflexivity. Qed.
+Lemma op_and : forall ce a b m v, sem_binary_operation ce Oand (Vint a) tshort (Vint b) tint m = Some v -> v = Vint (Int.and a b).
+Proof. intros ce a b m v H; change (Some (Vint (Int.and a b)) = Some v) in H; injection H as <-; reflexivity. Qed.
+Lemma op_not : forall a m v, sem_unary_operation Onotbool (Vint a) tint m = Some v -> v = Val.of_bool (Int.eq a Int.zero).
+Proof. intros a m v H; change (Some (Val.of_bool (negb (negb (Int.eq a Int.zero)))) = Some v) in H; injection H as <-; rewrite negb_involutive; reflexivity. Qed.
+Lemma ca_b : forall b m v, sem_cast (Val.of_bool b) tint tbool m = Some v -> v = Val.of_bool b.
+Proof. intros [] m v H; vm_compute in H; injection H as <-; reflexivity. Qed.
+Ltac opi Op := first [ apply op_ne in Op; [ | auto; fail ] | apply op_eq in Op; [ | auto; fail ] | apply op_lt in Op | apply op_and in Op ]; subst.
+Ltac pg := repeat match goal with |- _ /\ _ => split end; repeat first [ assumption | rewrite PTree.gss; try reflexivity | rewrite PTree.gso by discriminate ].
 Lemma sgn_c : forall n, (-32768 <=? n) && (n <? 32768) = true -> sgn16 n.
 Proof. intros n H. apply andb_prop in H as (A & B). apply Z.leb_le in A. apply Z.ltb_lt in B. exact (conj A B). Qed.
 Lemma tl_sgn : forall d T s, sgn16 T -> sgn16 s -> sgn16 (fst (tl d T s)) /\ sgn16 (snd (tl d T s)).
@@ -81,7 +95,7 @@ Fixpoint strt (s : statement) : bool :=
   match s with Sskip | Sset _ _ | Sassign _ _ => true | Ssequence a b | Sifthenelse _ a b => strt a && strt b | _ => false end.
 Lemma strt_ok : forall ge e le m s t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out -> strt s = true -> out = Out_normal.
 Proof.
-  intros ge e le m s t le' m' out X. induction X; intros H; try discriminate H; try reflexivity; cbn [strt] in H; try (apply andb_prop in H as (A & B)); auto.
+  intros ge e le m s t le' m' out X. induction X; intros Q; try discriminate Q; try reflexivity; cbn [strt] in Q; try (apply andb_prop in Q as (Q1 & Q2)); auto.
   destruct b; auto.
 Qed.
 Lemma sqn : forall ge e le m a b t le' m' out, exec_stmt function_entry2 ge e le m (Ssequence a b) t le' m' out -> strt a = true ->
@@ -242,7 +256,7 @@ Section CUT.
     intros le m y tx a t le' m' out H Y N1 N2 K P S La. apply sqn in H as (? & ? & ? & ? & H1 & H); [ | reflexivity ]. apply st_i in H1 as (w & Ew & -> & -> & _).
     apply (rd _ _ _ Mint16signed _ _) with (4 := La) in Ew; [ | destruct Y as [-> | ->]; discriminate | reflexivity ]. subst w.
     destruct (cst _ _ _ _ _ _ _ _ _ _ H (or_introl (conj Y (conj eq_refl eq_refl))) K (ktp2 _ _ _ _ P N1 N2) S) as (-> & _ & Gg & K' & P' & v0 & v & Ev & Ec & L & R & O).
-    apply bin_i in Ev as (x1 & x2 & E1 & E2 & Op). apply ci_i in E2. tvv E1. cbn in Op. injection Op as <-. cbn in Ec. injection Ec as <-. cbn in L.
+    apply bin_i in Ev as (uu1 & uu2 & E1 & E2 & Op). apply ci_i in E2. subst uu2. tvv E1. change (Some (Vint (Int.add (Int.repr a) (Int.repr 1))) = Some v0) in Op. injection Op as <-. cbn in Ec. injection Ec as <-. cbn [Val.load_result] in L.
     rewrite Int.sign_ext_idem in L by lia. rewrite add_z in L. eexists. split; [ reflexivity | auto 8 ].
   Qed.
 
@@ -256,19 +270,19 @@ Section CUT.
     (* the test *)
     assert (Q1 : m1 = m /\ KTP m ptc le1 /\ le1 ! camera._c = Some cp /\ le1 ! DUR = Some (Vint (Int.repr d)) /\ le1 ! camera._oldCutscene = Some (Vint (Int.repr k))
       /\ le1 ! camera._t'1 = Some (Val.of_bool (negb (d =? 0) && (0 <=? T)))).
-    { unfold pl_t1 in H1. apply if_i in H1 as (vb & bz & Eb & Bb & H1). apply bin_i in Eb as (x1 & x2 & E1 & E2 & Op). apply ci_i in E2. tvv E1. cbn in Op. injection Op as <-.
-      cbn [typeof] in Bb. rewrite bvb in Bb. injection Bb as <-. rewrite (eq_z d 0 Hd z16) in H1. destruct (d =? 0); cbn [negb andb] in H1 |- *.
+    { unfold pl_t1 in H1. apply if_i in H1 as (vb & bz & Eb & Bb & H1). apply bin_i in Eb as (uu1 & uu2 & E1 & E2 & Op). apply ci_i in E2. subst uu2. tvv E1. opi Op.
+      cbn [typeof] in Bb; rewrite bvb in Bb. injection Bb as <-. rewrite (eq_z d 0 Hd z16) in H1. destruct (d =? 0); cbn [negb andb] in H1 |- *.
       - apply st_i in H1 as (w & Ew & -> & -> & _). apply ci_i in Ew. subst w. split; [ reflexivity | ]. split; [ apply ktp2; [ exact P | discriminate | discriminate ] | ].
-        rewrite !PTree.gso by discriminate. rewrite PTree.gss. auto.
+        pg.
       - apply sqn in H1 as (? & ? & ? & ? & H2 & H1); [ | reflexivity ]. apply st_i in H2 as (w & Ew & -> & -> & _). apply (rd _ _ _ Mint16signed _ _) with (4 := proj1 (proj2 C)) in Ew; [ | discriminate | reflexivity ]. subst w.
         apply st_i in H1 as (w & Ew & -> & -> & _). split; [ reflexivity | ]. split; [ repeat (apply ktp2; [ | discriminate | discriminate ]); exact P | ].
-        rewrite !PTree.gso by discriminate. rewrite PTree.gss. repeat (split; [ assumption | ]).
+        pg.
         apply ca_i in Ew as (w1 & Ew & Ec). inv Ew; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ].
-        match goal with E : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => apply bin_i in E as (x1 & x2 & E1 & E2 & Op) end. apply ci_i in E2. tvv E1. cbn in Op. injection Op as <-.
-        match goal with U : sem_unary_operation _ _ _ _ = Some _ |- _ => cbn in U; injection U as <- end. pose proof (and_z T HT) as Az. change (Int.repr 0) with Int.zero in *.
-        rewrite Az in *. destruct (0 <=? T); cbn in Ec |- *; injection Ec as <-; reflexivity. }
+        match goal with E : eval_expr _ _ _ _ (Ebinop _ _ _ _) _ |- _ => apply bin_i in E as (uu1 & uu2 & E1 & E2 & Op) end. apply ci_i in E2. subst uu2. tvv E1. opi Op.
+        match goal with U : sem_unary_operation _ _ _ _ = Some _ |- _ => apply op_not in U; subst end.
+        rewrite (and_z T HT) in Ec. apply ca_b in Ec. subst w. reflexivity. }
     destruct Q1 as (-> & P1 & Lc1 & Ld1 & Lo1 & L1). clear H1 P Lc Ld Lo.
-    apply if_i in HB as (vb & bz & Eb & Bb & HB). tvv Eb. cbn [typeof] in Bb. rewrite bvb in Bb. injection Bb as <-.
+    apply if_i in HB as (vb & bz & Eb & Bb & HB). tvv Eb. cbn [typeof] in Bb; rewrite bvb in Bb. injection Bb as <-.
     (* the timer and the shot *)
     assert (Q2 : GG m m3 /\ KEIL m3 plv e /\ KTP m3 ptc le3 /\ le3 ! camera._c = Some cp /\ le3 ! camera._oldCutscene = Some (Vint (Int.repr k))
       /\ CL m3 cu (Int.repr (fst (tl d T s))) (Int.repr (snd (tl d T s))) ob rc ts).
@@ -280,8 +294,8 @@ Section CUT.
         assert (Q : GG m m4 /\ KEIL m4 plv e /\ KTP m4 ptc le4 /\ le4 ! DUR = Some (Vint (Int.repr d)) /\ CL m4 cu (Int.repr T1) (Int.repr s) ob rc ts).
         { assert (Ld4 : le4 ! DUR = Some (Vint (Int.repr d))) by (rewrite <- Ld1; apply (asgd_ok _ _ _ _ _ _ _ _ _ _ H1); vm_compute; reflexivity).
           apply sqn in H1 as (? & ? & ? & ? & H2 & H1); [ | reflexivity ]. apply st_i in H2 as (w & Ew & -> & -> & _). apply (rd _ _ _ Mint16signed _ _) with (4 := C2) in Ew; [ | discriminate | reflexivity ]. subst w.
-          apply if_i in H1 as (vb & bz & Eb & Bb & H1). apply bin_i in Eb as (x1 & x2 & E1 & E2 & Op). apply ci_i in E2. tvv E1. cbn in Op. injection Op as <-.
-          cbn [typeof] in Bb. rewrite bvb in Bb. injection Bb as <-. rewrite (lt_z T 16383 HT (sgn_c 16383 eq_refl)) in H1. unfold T1 in *.
+          apply if_i in H1 as (vb & bz & Eb & Bb & H1). apply bin_i in Eb as (uu1 & uu2 & E1 & E2 & Op). apply ci_i in E2. subst uu2. tvv E1. opi Op.
+          cbn [typeof] in Bb; rewrite bvb in Bb. injection Bb as <-. rewrite (lt_z T 16383 HT (sgn_c 16383 eq_refl)) in H1. unfold T1 in *.
           pose proof (ktp2 _ _ camera._t'7 (Vint (Int.repr T)) P1 ltac:(discriminate) ltac:(discriminate)) as P2. destruct (T <? 16383).
           - destruct (cst1 _ _ _ _ T _ _ _ _ H1 (or_introl eq_refl) ltac:(discriminate) ltac:(discriminate) K P2 S C2) as (v & -> & Gg & K' & P' & L & R & O).
             rewrite (short_id _ S1) in L. split; [ exact Gg | split; [ exact K' | split; [ exact P' | split; [ exact Ld4 | ] ] ] ]. unfold CL. rewrite R, L, !O by reflexivity. auto 8.
@@ -289,8 +303,8 @@ Section CUT.
         destruct Q as (G1 & K4 & P4 & Ld4 & (D1 & D2 & D3 & D4 & D5 & D6)). clear H1.
         apply sqn in HB as (? & ? & ? & ? & H2 & HB); [ | reflexivity ]. apply st_i in H2 as (w & Ew & -> & -> & _). apply (rd _ _ _ Mint16signed _ _) with (4 := D2) in Ew; [ | discriminate | reflexivity ]. subst w.
         pose proof (ktp2 _ _ camera._t'5 (Vint (Int.repr T1)) P4 ltac:(discriminate) ltac:(discriminate)) as P5.
-        apply if_i in HB as (vb & bz & Eb & Bb & HB). apply bin_i in Eb as (x1 & x2 & E1 & E2 & Op). tvv E1. apply (fun Q => tv_inv _ _ _ _ _ _ _ _ Q (eq_trans (PTree.gso _ _ ltac:(discriminate)) Ld4)) in E2. subst x2.
-        cbn in Op. injection Op as <-. cbn [typeof] in Bb. rewrite bvb in Bb. injection Bb as <-. rewrite (eq_z T1 d S1 Hd) in HB. destruct (T1 =? d); cbn [fst snd].
+        apply if_i in HB as (vb & bz & Eb & Bb & HB). apply bin_i in Eb as (uu1 & uu2 & E1 & E2 & Op). tvv E1. assert (uu2 = Vint (Int.repr d)) by (refine (tv_inv _ _ _ _ _ _ _ _ E2 _); rewrite PTree.gso by discriminate; exact Ld4). subst uu2.
+        opi Op. cbn [typeof] in Bb; rewrite bvb in Bb. injection Bb as <-. rewrite (eq_z T1 d S1 Hd) in HB. destruct (T1 =? d); cbn [fst snd].
         + apply sqn in HB as (? & le5 & m5 & ? & H2 & HB); [ | reflexivity ]. pose proof G1 as (_ & _ & S4).
           destruct (cst1 _ _ _ _ s _ _ _ _ H2 (or_intror eq_refl) ltac:(discriminate) ltac:(discriminate) K4 P5 S4 D3) as (v & -> & G2 & K5 & P6 & L & R & O). pose proof G2 as (_ & _ & S5).
           destruct (cst0 _ _ _ _ _ _ _ HB (or_introl eq_refl) K5 P6 S5) as (-> & G3 & K6 & P7 & L' & R' & O').
@@ -315,24 +329,114 @@ Section CUT.
     apply sqn in H as (? & le5 & m5 & ? & H1 & H); [ | reflexivity ].
     assert (Q3 : m5 = m4 /\ KTP m4 ptc le5 /\ le5 ! camera._oldCutscene = Some (Vint (Int.repr k)) /\ le5 ! camera._t'2 = Some (Val.of_bool (Int.eq cu Int.zero && negb (k =? 0)))).
     { unfold pl_t2 in H1. apply sqn in H1 as (? & ? & ? & ? & H2 & H1); [ | reflexivity ]. apply st_i in H2 as (w & Ew & -> & -> & _).
-      apply (cut_read lp H12 cb co HSZ _ _ _ camera._c _ Lc3) in Ew. rewrite (proj1 C4) in Ew. injection Ew as <-.
-      apply if_i in H1 as (vb & bz & Eb & Bb & H1). apply bin_i in Eb as (x1 & x2 & E1 & E2 & Op). apply ci_i in E2. tvv E1. cbn in Op. injection Op as <-.
-      cbn [typeof] in Bb. rewrite bvb in Bb. injection Bb as <-. change (Int.repr 0) with Int.zero in H1. destruct (Int.eq cu Int.zero); cbn [andb].
+      assert (Rc : rdc m4 = Some w) by (eapply cut_read; try exact Ew; eassumption). rewrite (proj1 C4) in Rc. injection Rc as <-. clear Ew.
+      apply if_i in H1 as (vb & bz & Eb & Bb & H1). apply bin_i in Eb as (uu1 & uu2 & E1 & E2 & Op). apply ci_i in E2. subst uu2. tvv E1. opi Op.
+      cbn [typeof] in Bb; rewrite bvb in Bb. injection Bb as <-. change (Int.repr 0) with Int.zero in H1. destruct (Int.eq cu Int.zero); cbn [andb].
       - apply st_i in H1 as (w & Ew & -> & -> & _). split; [ reflexivity | split; [ repeat (apply ktp2; [ | discriminate | discriminate ]); exact P4 | ] ].
-        rewrite !PTree.gso by discriminate. rewrite PTree.gss. split; [ exact Lo3 | ].
-        apply ca_i in Ew as (w1 & Ew & Ec). apply bin_i in Ew as (x1 & x2 & E1 & E2 & Op). apply ci_i in E2. apply (fun Q => tv_inv _ _ _ _ _ _ _ _ Q (eq_trans (PTree.gso _ _ ltac:(discriminate)) Lo3)) in E1. subst x1 x2.
-        cbn in Op. injection Op as <-. rewrite (eq_z k 0 ltac:(unfold sgn16; lia) z16) in Ec. destruct (k =? 0); cbn in Ec |- *; injection Ec as <-; reflexivity.
+        pg.
+        apply ca_i in Ew as (w1 & Ew & Ec). apply bin_i in Ew as (uu1 & uu2 & E1 & E2 & Op). apply ci_i in E2. subst uu2. assert (uu1 = Vint (Int.repr k)) by (refine (tv_inv _ _ _ _ _ _ _ _ E1 _); rewrite PTree.gso by discriminate; exact Lo3). subst uu1.
+        opi Op. rewrite (eq_z k 0 ltac:(unfold sgn16; lia) z16) in Ec. apply ca_b in Ec. subst w. reflexivity.
       - apply st_i in H1 as (w & Ew & -> & -> & _). apply ci_i in Ew. subst w. split; [ reflexivity | split; [ repeat (apply ktp2; [ | discriminate | discriminate ]); exact P4 | ] ].
-        rewrite !PTree.gso by discriminate. rewrite PTree.gss. auto. }
+        pg. }
     destruct Q3 as (-> & P5 & Lo5 & L2). clear H1.
-    apply if_i in H as (vb & bz & Eb & Bb & H). tvv Eb. cbn [typeof] in Bb. rewrite bvb in Bb. injection Bb as <-. destruct (Int.eq cu Int.zero && negb (k =? 0)).
+    apply if_i in H as (vb & bz & Eb & Bb & H). tvv Eb. cbn [typeof] in Bb; rewrite bvb in Bb. injection Bb as <-. destruct (Int.eq cu Int.zero && negb (k =? 0)).
     - destruct (cst _ _ _ _ _ _ _ _ _ _ H (or_intror (conj eq_refl (conj eq_refl eq_refl))) K4 P5 S4) as (_ & _ & G4 & _ & _ & v0 & v & Ev & Ec & L & R & O).
       tvv Ev. cbn in Ec. injection Ec as <-. cbn in L. rewrite Int.zero_ext_idem in L by lia. split; [ exact (GG_tr _ _ _ G3 G4) | ]. destruct C4 as (D1 & D2 & D3 & D4 & D5 & D6).
       assert (Zk : Int.zero_ext 8 (Int.repr k) = Int.repr k).
-      { rewrite Int.zero_ext_mod by (change Int.zwordsize with 32; lia) || idtac. apply Int.same_bits_eq. intros i Hi. rewrite Int.bits_zero_ext by lia. destruct (zlt i 8); [ reflexivity | ].
+      { apply Int.same_bits_eq. intros i Hi. rewrite Int.bits_zero_ext by lia. destruct (zlt i 8); [ reflexivity | ].
         rewrite Int.testbit_repr by exact Hi. rewrite Z.testbit_odd, Z.shiftr_div_pow2 by lia. rewrite Z.div_small; [ reflexivity | ]. split; [ lia | ]. assert (2 ^ 8 <= 2 ^ i) by (apply Z.pow_le_mono_r; lia). change (2 ^ 8) with 256 in *. lia. }
       rewrite Zk in L. unfold CL. rewrite R, L, !O by reflexivity. auto 8.
     - apply sk_i in H as (_ & -> & _). split; [ exact G3 | exact C4 ].
   Qed.
   End RUN.
+  (* one shot and the tail, on the cells *)
+  Definition PLAY (k T s : Z) (ob rc ts : int) (m' : mem) : Prop := exists r x ts', In r play_rows /\ In x (pr_l r) /\ pr_k r = k /\ pr_s r = s /\ tsr x ts ts' /\
+    CL m' (if e_cut x then Int.zero else Int.repr k) (Int.repr (fst (tl (pr_d r) (match e_tim x with Some t => t | None => T end) s)))
+      (Int.repr (snd (tl (pr_d r) (match e_tim x with Some t => t | None => T end) s))) ob (if e_cut x then Int.repr k else rc) ts'.
+  Lemma body_run : forall e le m t le' m' out k T s ob rc ts, X e le m (fn_body camera.f_play_cutscene) t le' m' out -> (forall x, x <> camera._filler -> e ! x = None) ->
+    KEIL m plv e -> KTP m ptc le -> St m -> KF lp m -> TABS m -> le ! camera._c = Some cp -> (forall v, le ! DUR = Some v -> v = Vundef) ->
+    0 < k < 256 -> ~ In k NO_CUT -> sgn16 T -> sgn16 s -> CL m (Int.repr k) (Int.repr T) (Int.repr s) ob rc ts -> out = Out_normal /\ GG m m' /\ PLAY k T s ob rc ts m'.
+  Proof.
+    intros e le m t le' m' out k T s ob rc ts H Ee K P S Kf Tb Lc Lu Hk Nk HT Hs C.
+    destruct play_good as (Gf & _ & _ & Sf & _ & Nf). destruct play_eq as (c & d & Ef & Eb). rewrite Eb in H. clear Eb.
+    rewrite Ef in Sf. cbn [strt] in Sf. apply andb_prop in Sf as (Sc & Sd).
+    assert (Zk : Int.zero_ext 8 (Int.repr k) = Int.repr k) by (destruct C as (C1 & _); pose proof (Mem.load_cast _ _ _ _ _ C1) as Q; cbn in Q; injection Q as Q; symmetry; exact Q).
+    (* two reads *)
+    apply sqn in H as (? & le1 & m1 & ? & H1 & H); [ | reflexivity ].
+    assert (Q : m1 = m /\ KTP m ptc le1 /\ le1 ! camera._c = Some cp /\ (forall v, le1 ! DUR = Some v -> v = Vundef)).
+    { apply sqn in H1 as (? & ? & ? & ? & H2 & H1); [ | reflexivity ]. apply st_i in H2 as (w1 & _ & -> & -> & _). apply st_i in H1 as (w2 & _ & -> & -> & _).
+      split; [ reflexivity | split; [ repeat (apply ktp2; [ | discriminate | discriminate ]); exact P | split; [ pg | ] ] ]. intros v G. do 2 (rewrite PTree.gso in G by discriminate). exact (Lu v G). }
+    destruct Q as (-> & P1 & Lc1 & Lu1). clear H1 P Lc Lu.
+    apply sqn in H as (? & le2 & m1 & ? & H1 & H); [ | reflexivity ].
+    assert (Q : m1 = m /\ KTP m ptc le2 /\ le2 ! camera._c = Some cp /\ (forall v, le2 ! DUR = Some v -> v = Vundef) /\ le2 ! camera._oldCutscene = Some (Vint (Int.repr k))).
+    { apply sqn in H1 as (? & ? & ? & ? & H2 & H1); [ | reflexivity ]. apply st_i in H2 as (w & Ew & -> & -> & _).
+      assert (Rc : rdc m = Some w) by (eapply cut_read; try exact Ew; eassumption). rewrite (proj1 C) in Rc. injection Rc as <-. clear Ew.
+      apply st_i in H1 as (w & Ew & -> & -> & _). apply ca_i in Ew as (w1 & Ew & Ec). apply (fun Q => tv_inv _ _ _ _ _ _ _ _ Q (PTree.gss _ _ _)) in Ew. subst w1.
+      change (Some (Vint (Int.zero_ext 8 (Int.repr k))) = Some w) in Ec. rewrite Zk in Ec. injection Ec as <-.
+      split; [ reflexivity | split; [ repeat (apply ktp2; [ | discriminate | discriminate ]); exact P1 | split; [ pg | split; [ | pg ] ] ] ]. intros v G. do 2 (rewrite PTree.gso in G by discriminate). exact (Lu1 v G). }
+    destruct Q as (-> & P2 & Lc2 & Lu2 & Lo2). clear H1 P1 Lc1 Lu1 le1.
+    (* the two flag words *)
+    apply sqn in H as (tc & le3 & m1 & ? & H1 & H); [ | exact Sc ]. apply sqn in H as (td & le4 & m2 & ? & H2 & H); [ | exact Sd ].
+    pose proof (exec_Sseq_1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ H1 H2) as Hf. rewrite <- Ef in Hf. clear H1 H2.
+    destruct (good_snd lp H12 Hsq Hlsai cb co HSZ Hgcb nl HG Hcbnl ce plv ptc fA cce _ Gf _ _ _ _ _ _ _ Hf K P2 S) as (F1 & S2 & P4 & _ & Fk & Ei).
+    pose proof (conj F1 (conj Fk S2) : GG m m2) as G1. pose proof (KEIL_mono nl _ _ _ _ (GG_n _ _ G1) K) as K2. pose proof (CL_id _ _ _ _ _ _ _ _ Ei C) as C2.
+    assert (Ks : forall x, In x (DUR :: KEEPT) -> le4 ! x = le2 ! x) by (intros x I; exact (asgd_ok _ _ _ _ _ _ _ _ _ _ Hf (proj1 (forallb_forall _ _) Nf x I))).
+    pose proof (Ks DUR ltac:(left; reflexivity)) as K_d. pose proof (Ks camera._c ltac:(right; left; reflexivity)) as K_c. pose proof (Ks camera._oldCutscene ltac:(right; right; left; reflexivity)) as K_o. clear Ks Hf.
+    rewrite Lc2 in K_c. rewrite Lo2 in K_o. rewrite <- K_d in Lu2. clear K_d P2 Lc2 Lo2.
+    assert (Kf2 : KF lp m2) by (eapply KF_fr; [ .. | exact Kf ]; eassumption).
+    assert (Tb2 : TABS m2) by (eapply TABS_fr; [ .. | exact Tb ]; eassumption).
+    (* the switch *)
+    apply sq_i in H as [(? & le5 & m5 & ? & H1 & H) | (H1 & N)].
+    2: { exfalso. apply sq_i in H1 as [(? & le5 & m5 & ? & H1 & H2) | (H1 & N1)]; [ | inv H1; congruence ]. apply st_i in H1 as (w & Ew & -> & -> & _).
+      assert (Rc : rdc m2 = Some w) by (eapply cut_read; try exact Ew; eassumption). rewrite (proj1 C2) in Rc. injection Rc as <-.
+      apply N. eapply (sw_run lp H12 Hsq Hlsai cb co HSZ Hgcb nl HG Hcbnl); [ exact H2 | apply PTree.gss | lia | exact Nk | exact Ee | rewrite PTree.gso by discriminate; exact K_c | exact S2 | exact Kf2 | exact Tb2 | exact (proj1 (proj2 (proj2 C2))) | exact Hs ]. }
+    apply sq_i in H1 as [(? & le6 & m6 & ? & H1 & H2) | (H1 & N1)]; [ | congruence ]. apply st_i in H1 as (w & Ew & -> & -> & _).
+    assert (Rc : rdc m2 = Some w) by (eapply cut_read; try exact Ew; eassumption). rewrite (proj1 C2) in Rc. injection Rc as <-. clear Ew.
+    assert (Q : Out_normal = Out_normal /\ (forall x, In x KEEPT -> le5 ! x = (PTree.set camera._t'10 (Vint (Int.repr k)) le4) ! x) /\
+      (SHOTR lp cb co nl k s le5 m2 m5 \/ (le5 = PTree.set camera._t'10 (Vint (Int.repr k)) le4 /\ m5 = m2))).
+    { eapply (sw_run lp H12 Hsq Hlsai cb co HSZ Hgcb nl HG Hcbnl); [ exact H2 | apply PTree.gss | lia | exact Nk | exact Ee | rewrite PTree.gso by discriminate; exact K_c | exact S2 | exact Kf2 | exact Tb2 | exact (proj1 (proj2 (proj2 C2))) | exact Hs ]. }
+    destruct Q as (_ & Ks & [Sh | (-> & ->)]).
+    - destruct Sh as (r & x & Ir & Ix & Ek & Es & Hd & Ld & F5 & S5 & Fk5 & E5). destruct (x_facts r x Ir Ix) as (Xo & Xr & Xt).
+      pose proof (conj F5 (conj Fk5 S5) : GG m2 m5) as G2. destruct (CL_ef x _ _ _ _ _ _ _ _ E5 Xo Xr C2) as (ts' & C5 & Ht).
+      pose proof (Ks camera._c ltac:(left; reflexivity)) as L_c. pose proof (Ks camera._oldCutscene ltac:(right; left; reflexivity)) as L_o. pose proof (Ks camera._t'4 ltac:(right; right; left; reflexivity)) as L_4.
+      rewrite PTree.gso in L_c by discriminate. rewrite PTree.gso in L_o by discriminate. rewrite PTree.gso in L_4 by discriminate.
+      assert (P5 : KTP m5 ptc le5).
+      { pose proof (KTP_mono ge ch_FP cb co cf_SZ nl _ _ _ _ (GG_n _ _ G2) P4) as P'. intros y v G. pose proof (P' y v) as Q. unfold ptc in *.
+        destruct (Pos.eqb_spec y camera._c) as [-> | _]; [ rewrite L_c in G; exact (Q G) | ]. destruct (Pos.eqb_spec y camera._t'4) as [-> | _]; [ rewrite L_4 in G; exact (Q G) | ]. intros b o _. exact I. }
+      set (T' := match e_tim x with Some t0 => t0 | None => T end) in *. assert (HT' : sgn16 T') by (unfold T'; destruct (e_tim x) eqn:Et; [ exact (Xt _ eq_refl) | exact HT ]).
+      assert (C5' : CL m5 (if e_cut x then Int.zero else Int.repr k) (Int.repr T') (Int.repr s) ob rc ts') by (unfold T'; destruct (e_tim x); exact C5).
+      rewrite K_c in L_c. rewrite K_o in L_o.
+      destruct (tail_run e Ee _ _ _ _ _ _ _ k T' s _ _ _ _ H (KEIL_mono nl _ _ _ _ (GG_n _ _ G2) K2) P5 S5 L_c Ld L_o ltac:(lia) Hd HT' Hs C5') as (Eo & G3 & C6).
+      split; [ exact Eo | split; [ exact (GG_tr _ _ _ G1 (GG_tr _ _ _ G2 G3)) | ] ]. exists r, x, ts'. do 5 (split; [ assumption | ]). fold T'.
+      rewrite (proj2 (Z.eqb_neq k 0)) in C6 by lia. cbn [negb] in C6. rewrite andb_true_r in C6. destruct (e_cut x); [ exact C6 | ].
+      change Int.zero with (Int.repr 0) in C6. assert (Ne : Int.eq (Int.repr k) (Int.repr 0) = false) by (rewrite (eq_z k 0 ltac:(unfold sgn16; lia) z16); apply Z.eqb_neq; lia). rewrite Ne in C6. exact C6.
+    - (* no case: the duration is uninitialized, and the tail tests it *)
+      exfalso. rewrite tail_eq in H. apply sqn in H as (? & ? & ? & ? & H & _); [ | reflexivity ]. apply sqn in H as (? & ? & ? & ? & H & _); [ | reflexivity ].
+      unfold pl_t1 in H. apply if_i in H as (vb & bz & Eb & _). apply bin_i in Eb as (uu1 & uu2 & E1 & E2 & Op). apply ci_i in E2. subst uu2.
+      inv E1; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ].
+      match goal with G : (PTree.set _ _ _) ! DUR = Some _ |- _ => rewrite PTree.gso in G by discriminate; apply Lu2 in G; subst end. discriminate Op.
+  Qed.
+
+  Theorem play_run : forall b fd m t m' vres k T s ob rc ts, Genv.find_symbol ge camera._play_cutscene = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
+    eval_funcall function_entry2 ge m fd [cp] t m' vres -> St m -> KF lp m -> TABS m ->
+    0 < k < 256 -> ~ In k NO_CUT -> sgn16 T -> sgn16 s -> CL m (Int.repr k) (Int.repr T) (Int.repr s) ob rc ts -> GG m m' /\ PLAY k T s ob rc ts m'.
+  Proof.
+    intros b fd m t m' vres k T s ob rc ts Sy Ff H S Kf Tb Hk Nk HT Hs C.
+    assert (fd = Internal camera.f_play_cutscene) by (eapply (find_int lp H12 _ 34%nat); try exact Sy; try exact Ff; try reflexivity; vm_compute; reflexivity). subst fd.
+    assert (Q : FR XP2 m m' /\ St m' /\ vokm m' fA vres /\ FK m m' /\ PLAY k T s ob rc ts m').
+    { eapply (body_rel lp cb co Hgcb nl HG camera.f_play_cutscene [fC cf_SZ] fA plv ptc (fun m1 => KF lp m1 /\ TABS m1 /\ CL m1 (Int.repr k) (Int.repr T) (Int.repr s) ob rc ts)
+        (fun _ m2 => PLAY k T s ob rc ts m2) eq_refl eq_refl); [ exact H | | exact S | | | ].
+      - constructor; [ exact (cp_ok lp cb co HSZ nl m) | constructor ].
+      - intros m1 O. split; [ | split; [ eapply TABS_old; [ .. | exact Tb ]; eassumption | exact (CL_old _ _ _ _ _ _ _ _ O C) ] ].
+        intros x ch z v b0 I Sx. rewrite (O b0 ch z (HG _ _ Sx)). exact (Kf x ch z v b0 I Sx).
+      - intros m1 m2 _ O (r & x & ts' & A1 & A2 & A3 & A4 & A5 & A6). exists r, x, ts'. do 5 (split; [ assumption | ]). exact (CL_old _ _ _ _ _ _ _ _ O A6).
+      - intros e le m0 t0 le' m2 out Xb Bp (Kf0 & Tb0 & C0) K0 P0 S0.
+        assert (Ee : forall x, x <> camera._filler -> e ! x = None).
+        { intros x N. destruct (e ! x) as [[b0 ty]|] eqn:E; [ | reflexivity ]. destruct (proj1 K0 _ _ _ E) as (Q & _). cbn [mem_idf existsb] in Q. rewrite orb_false_r in Q. apply Pos.eqb_eq in Q. contradiction. }
+        cbn [fn_params camera.f_play_cutscene bind_parameter_temps] in Bp. injection Bp as <-.
+        destruct (body_run _ _ _ _ _ _ _ k T s ob rc ts Xb Ee K0 P0 S0 Kf0 Tb0 (PTree.gss _ _ _)
+          (fun v G => MtxfBody.create_undef_temps_get _ _ _ (eq_trans (eq_sym (PTree.gso _ _ ltac:(discriminate))) G)) Hk Nk HT Hs C0) as (-> & (F1 & Fk1 & S1) & Pl).
+        exact (conj F1 (conj S1 (conj I (conj Fk1 Pl)))). }
+    destruct Q as (A & B & _ & D & Pl). exact (conj (conj A (conj D B)) Pl).
+  Qed.
 End CUT.
