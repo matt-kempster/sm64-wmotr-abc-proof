@@ -117,7 +117,7 @@ Proof.
   apply andb_prop in Q as (Q & Q4). apply andb_prop in Q as (Q & Q3). apply andb_prop in Q as (Q1 & _). rewrite Q1, Q3, Q4. reflexivity.
 Qed.
 Lemma h5_late : forall m, H5 HF.Sn0 m -> H5 HF.Sn1 m.
-Proof. intros m (H & A & B & C & D & _). exact (conj (hh_late m H) (conj A (conj B (conj C (conj D I))))). Qed.
+Proof. intros m (H & A & B & C & D & Ef & _). exact (conj (hh_late m H) (conj A (conj B (conj C (conj D (conj Ef I)))))). Qed.
 
 (* ---- 2. a step off everything they read ---- *)
 Section KEEP.
