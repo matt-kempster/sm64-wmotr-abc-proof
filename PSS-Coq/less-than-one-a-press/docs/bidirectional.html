@@ -48,6 +48,12 @@ b.value{display:block;color:var(--sea);font-size:24px;letter-spacing:-.03em;font
 <label>XZ correction per move<input type="number" id="correction" value="200" min="0" max="1000"></label>
 </div>
 <label><input type="checkbox" id="techniques" checked> Include recorded movement alternatives and flag steering requests</label>
+<label><input type="checkbox" id="coast"> Apply the bounded final turn and coast to floor 1509</label>
+<label><input type="checkbox" id="approach"> Check travel direction before each wall</label>
+<label>Minimum travel along the velocity before each turn<input type="number" id="minRun" value="0" min="0" max="1024"></label>
+<p class="sub">The direction test assumes each contact ends within 120 horizontal units of the triangle. Before each turn, allow 80 horizontal units of total correction to motion along the signed heading. The calculator rejects turns that need more correction on any of 14 axes. The minimum applies once per leg between turns, including the first approach. Use zero to allow arbitrarily short legs. Rocq checks the specific wall 907 exclusion.</p>
+<label>Extra horizontal travel over the whole approach<input type="number" id="extra" value="120" min="0"></label>
+<p class="sub">The optional Rocq test concerns the positive 1509 finish at yaw −14032 through −14017. Assume the last turn ends within 120 horizontal units of its triangle at Y ≤ 0. Keep the final direction. For the total correction (dx, dz) after that turn, assume dx − dz ≤ 50, dx + 3dz ≤ 100 and −2dx − 9dz ≤ 600. The extra travel field caps the sum of distances beyond the speed allowance over all remaining updates, including the turn. Measured controller histories remain visible.</p>
 <p>Change a field and press Search. The first three targets use deceleration. The 1220 control checks the recorded airborne slide only. The yaw interval wraps at ±32768 and may contain up to 256 integers. Walking and sliding count toward hypothetical facing changes at 2048 and 512 units per edit. These limits never grant a button or a speed. Recorded prefixes keep all their original actions.</p>
 </details>
 <aside id="targetNote">Loading the local replay archive…</aside>
@@ -82,6 +88,9 @@ b.value{display:block;color:var(--sea);font-size:24px;letter-spacing:-.03em;font
 <h3>Can the chosen steering budget cover a wall order?</h3>
 <div class="flex"><label>Starting yaw<input type="number" id="from" value="-6647"></label><label>Wall order<input id="order" value="1042 1189"></label><button id="bound">Check allowance</button></div>
 <aside id="allow"></aside>
+<p id="ordinary"></p>
+<details><summary>Why an early turn can still fail at 1026</summary>
+<p>For the assisted 1509 finish, try 1026 969 907 900. Even the best entry into 1026 needs another 26 units of steering after that turn. The same is true for 1022. Add 1184 after 1026 and finish with 1027 900 instead, and the minimum becomes 104. The direct controller run needs more. Both orders also fail the optional final coast test at 900.</p></details>
 <p class="sub">Each reflection reverses a yaw difference without enlarging its magnitude. A shortfall rules out that order under the selected edits. Passing still requires an executable action, suitable speed and an actual hit. A positive high-speed walk on a flat floor caps speed at 48. A kick can preserve direction and defer the turn to a later walk.</p></section>
 <section id="validator"><small>06 &nbsp; Original batch</small><h2>What did the JP replays verify?</h2>
 <div id="tests"></div>
@@ -113,13 +122,15 @@ function preset(){
  el("turns").value=t.action==="decelerating"?(t.id==="control"?2:3):0;
  el("ticks").value=t.action==="decelerating"?6:4;
  el("source").value=t.action==="decelerating"?"all":"1220";
+ el("coast").checked=false;el("approach").checked=false;
 }
 function options(){
  const target={...goals[number("goal")]};
  for(const k of Object.keys(fields))if(k!=="lo"&&k!=="hi")target[k]=number(k);
  target.yaw=[number("lo"),number("hi")];
  return {target,ticks:number("ticks"),maxTurns:number("turns"),held:el("held").value,source:el("source").value,
- walk:number("walk"),slide:number("slide"),pad:number("pad"),correction:number("correction"),techniques:el("techniques").checked};
+ walk:number("walk"),slide:number("slide"),pad:number("pad"),correction:number("correction"),techniques:el("techniques").checked,
+ coast1509:el("coast").checked,approach:el("approach").checked,minRun:number("minRun"),extra:number("extra")};
 }
 function windows(){
  const v=el("viable").value,w=el("wall").value.trim(),cat=report.catalog;
@@ -160,9 +171,18 @@ function chooseWindow(){
  sequence();
 }
 function bound(){
+ el("ordinary").textContent="";
  if(report.target.action!=="decelerating"){el("allow").textContent="This control uses measured airborne steering. Select a ground target to test the ordinary wall-turn allowance.";return;}
  const ids=el("order").value.trim().split(/[ ,→]+/).filter(Boolean).map(Number),h=number("from");
  if(!Number.isInteger(h)||ids.some(i=>!model.rows[i])){el("allow").textContent="Use a signed integer yaw and valid PSS wall numbers.";return;}
+ const inv=join.fixedOrder(ids,report.target);
+ const last=ids.at(-1);
+ el("ordinary").textContent=(inv.blocked===null?
+   "Without extra steering, the incoming facing must be "+intervals(inv.enter)+".":
+   "No initial facing works with ordinary reflections alone. Wall "+inv.blocked+
+   " would have to leave at "+intervals(inv.needed)+". Its closest allowed exit is "+inv.nearest+
+   ", a gap of "+inv.min+" yaw units.")+
+   (last&&join.in1509(report.target)&&!join.last1509(last)?" The optional bounded coast also excludes final wall "+last+".":"");
  const b=join.allowance(h,ids,report.target),n=number("walk")*2048+number("slide")*512;
  el("allow").textContent="At least "+b.gap+" yaw units needed. Budget "+n+". "+(b.gap>n?"Short by "+(b.gap-n)+".":"Within the angular budget.")+" A single type of edit would need at least "+b.walk+" walk or "+b.slide+" slide adjustments.";
 }
@@ -173,6 +193,7 @@ function render(){
  stats("counts",[["Controller histories",s.routes],["Alternative sequences",s.branches],["Reverse nodes",s.reverse],["Ground matches",s.staticMatches],["Recorded matches",s.measured]]);
  el("coverage").className=s.limited?"warn":"sub";
  el("coverage").textContent=(s.limited?"Work limit reached. This search is incomplete. ":"Finished within the selected limits. ")+s.boxMatches.toLocaleString()+" position and speed matches, "+s.angleMatches.toLocaleString()+" also matched yaw. "+s.beyondLog+" projections extend beyond the recording.";
+ if(q.coast1509)el("coverage").textContent+=" Bounded coast on. "+s.shortTravel.toLocaleString()+" speed-compatible samples lack the travel needed for a later turn.";
  table("layers","Moves back|Reverse states|Min speed magnitude|Forward +|Forward −|Yaw & box|Ground",report.layer.map(l=>[l.steps,l.nodes,l.speed.toFixed(6),l.positive,l.negative,l.joins,l.projections]));
  const rows=[...report.measured,...report.hits,...report.budget];
  table("matches","Evidence|Route|Branch|Start|Steps|Wall order|Start speed|Start yaw|Required yaw|Missing yaw|On tape",rows.map(r=>

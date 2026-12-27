@@ -1,5 +1,7 @@
 # Which controller histories reach a working finish?
 
+**[Follow-up on the 456-unit request](before3668.md)** checks steering before the rear reset. The calculator now has optional movement and final coast limits. The results below describe the original run with those switches off.
+
 The [wall calculator](wall-ranges.md) now works from both ends. Run the instructions below to open **build/pss-tyler/bidirectional/expanded/index.html** offline. Try the 1190 control, then switch to the target on floor 1509. The same controller history that gets through 1042 and 1189 misses the working angle for 1509.
 
 **We still have no controller-only box-star pickup.** The two finish comparisons come from runs that needed assistance. The forward side uses only controller inputs from the PSS warp. The castle approach before the warp is prepared. Kieran supplied the opening recording, nim identified T11 and Rory Coughlan supplied the separate guardrail example.
@@ -44,7 +46,7 @@ The most useful misses came on the way to 1184. These wall orders pass only the 
 | 3668 | −322.587463, −2582 | 969 → 907 → 900 | −3053…−3038 | −456 |
 | 3669 | +321.587463, +8508 | 1027 → 900 | +9042…+9057 | +534 |
 
-One slide adjustment could cover 456 in principle. At both checkpoints the camera request and first-person flags are active. The original inputs and 30 alternatives at each start with each A history gave 124 unchanged endpoints. Mario still turns on 1184 in the first case. Getting steering **before** that lock deserves a test. Giving Mario the missing yaw by hand would skip the problem.
+One slide adjustment could cover 456 in principle. At both checkpoints the camera request and first-person flags are active. The original inputs and 30 alternatives at each start with each A history gave 124 unchanged endpoints. Mario still turns on 1184 in the first case. The [earlier steering test](before3668.md) found that changing the approach to 1026 alone cannot supply either order. Giving Mario the missing yaw by hand would skip the problem.
 
 In total the validator ran 22 diagnostic cases × 31 continuations. None of the 682 attempts matched the assisted state or collected the box star. All ten original positive controls reproduced, including the real airborne slide. Including alternatives, 76 of those 310 control trials matched. These controls test the tools, not the star.
 

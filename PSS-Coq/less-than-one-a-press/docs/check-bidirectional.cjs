@@ -26,6 +26,40 @@ assert.deepEqual(api.get().catalog.find(w=>w.id===1190).enter,[[-7633,-7618]]);
 assert.equal(api.get().catalog.find(w=>w.id===1184).enter.length,0);
 assert.equal(join.allowance(-6647,[1042,1189],goals[0]).gap,3928);
 assert.equal(join.allowance(-6647,[],goals[0]).gap,7370);
+for(const first of [1022,1026]){
+  for(const [ids,gap] of [[[969,907,900],26],[[1184,1027,900],104]]){
+    const result=join.fixedOrder([first,...ids],goals[0]);
+    assert.equal(result.blocked,first);
+    assert.equal(result.min,gap);
+    assert.equal(result.nearest,-3012);
+  }
+}
+assert.equal(join.fixedOrder([1184],goals[0]).min,4851);
+assert.deepEqual(join.fixedOrder([1189],goals[0]).enter,[[-7633,-7618]]);
+assert.deepEqual(join.fixedOrder([907,1355,975],goals[0]).enter,[[-2575,-2560]]);
+assert.deepEqual(join.fixedOrder([907,1355,1189],goals[0]).enter,[[-2619,-2604]]);
+const lead=join.leading(907,-1,[-2575,-2560]);
+assert.ok(Math.abs(lead[1][0]+5917)<1e-6);
+assert.equal(join.canLead(lead,{x:-258,z:-5623}),false);
+assert.equal(join.canLead(lead,{x:-31,z:-5634}),true);
+const pair={x:-258.16156005859375,z:-5623.1416015625};
+assert.ok(join.canLead(join.leading(1027,-1,[-2541,-2526]),pair));
+assert.ok(!join.canLead(join.leading(1027,-1,[-2541,-2526],300),pair));
+assert.throws(()=>join.query({target:goals[1],coast1509:true}));
+for(const [k,e] of [[5,797],[6,529],[7,196]]){
+  const p=join.at("direct-14485-held",3674-k);
+  assert.ok(join.extra1509(p,k,goals[0])>e);
+}
+elements.coast.checked=elements.approach.checked=true;
+elements.order.value="1026 969 907 900";
+api.render();
+assert.deepEqual(api.get().catalog.filter(v=>v.windows.length).map(v=>v.id),[975,976,1189,1190]);
+assert.ok(api.get().stats.shortTravel>0);
+assert.match(elements.ordinary.textContent,/26 yaw/);
+assert.match(elements.ordinary.textContent,/900/);
+elements.coast.checked=elements.approach.checked=false;
+elements.order.value="1042 1189";
+api.render();
 assert.ok(api.queue().candidates.length);
 assert.match(elements.compare.innerHTML,/268.425/);
 assert.match(elements.delta.textContent,/2048/);
@@ -51,6 +85,9 @@ assert.equal(api.get().target.floor,1507);
 elements.goal.value="2";elements.goal.onchange();
 assert.ok(api.get().hits.some(r=>r.route==="stick-42-held"&&r.sample===3690&&r.match&&r.walls.join()==="1042,1189"));
 assert.equal(api.get().stats.drift,0);
+elements.approach.checked=true;api.render();
+assert.ok(api.get().hits.some(r=>r.route==="stick-42-held"&&r.sample===3690&&r.match));
+elements.approach.checked=false;
 elements.held.value="up";elements.techniques.checked=false;api.render();
 assert.equal(api.get().stats.branches,0);
 assert.ok(api.get().hits.some(r=>r.route==="stick-42-up"&&r.sample===3690&&r.match));

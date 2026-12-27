@@ -94,18 +94,101 @@ function makeJoin(model, forward, makeGround) {
     const u=opt.correction+opt.target.speed_tol+0.1;
     return [box[0]-b-u,box[1]-a+u,box[2]-404,box[3]+404,box[4]-d-u,box[5]-c+u];
   }
+  // Necessary conditions for a final ordinary turn and a bounded coast.
+  // Keep this optional: recorded action changes or large pushes need not
+  // satisfy the three cumulative correction inequalities in the proof.
+  function in1509(t){
+    return t.floor===1509 && t.action==="decelerating" && t.speed>t.speed_tol &&
+      t.x-t.xz_tol>=1212 && t.x+t.xz_tol<=1232 && t.z-t.xz_tol>=-5677 &&
+      t.z+t.xz_tol<=-5657 && directions(...t.yaw).every(h=>h>=-14032 && h<=-14017);
+  }
+  // From Last900.timing. With the last turn still to come, two chords
+  // bound the length. Use the most favorable corner of the requested box.
+  function extra1509(p,k,t){
+    const required=(84512-24*p.x-7*p.z-24*(t.x+t.xz_tol)+7*(t.z-t.xz_tol))/25;
+    return Math.max(0,required-k*(Math.abs(p.speed)-(k+1)/2));
+  }
+  function last1509(id){
+    const v=mesh[id][4];
+    return v.some(([x,y,z])=>y<=0) && v.some(([x,y,z])=>x-z>=6649)
+      && v.some(([x,y,z])=>x+3*z>=-16299) && v.some(([x,y,z])=>2*x+9*z<=-46742);
+  }
+  // Invert the entire order through ordinary contacts, without supplying
+  // an incoming yaw. Locate the last glancing obstruction if the set empties.
+  function fixedOrder(ids,t){
+    let dir=directions(...t.yaw);
+    for(let i=ids.length-1;i>=0;--i){
+      const id=ids[i], n=rows[id]?.[0];
+      if(n===undefined)throw Error("Unknown turn "+id);
+      const incoming=dir.map(h=>reflect(h,n)).filter(h=>h!==null);
+      if(!incoming.length){
+        let min=32768,nearest=null;
+        // Last allowed values on the four sides of the two forbidden arcs.
+        for(const a of [10921,-10921,21846,-21846]){
+          const exit=wrap(n+a);
+          for(const h of dir){
+            const gap=difference(h,exit);
+            if(gap<min){min=gap;nearest=exit;}
+          }
+        }
+        return {enter:[],blocked:id,index:i,needed:ranges(dir),nearest,min};
+      }
+      dir=incoming;
+    }
+    return {enter:ranges(dir),blocked:null};
+  }
+  // Optional extra assumption before each turn. Contact endpoints lie
+  // within 120 XZ units of the triangle, and displacement up to the next
+  // contact is a nonnegative multiple of the signed direction plus at
+  // most 80 horizontal units of correction. Each projection must be
+  // possible. Passing all is still only a necessary condition.
+  const axes=[[1,0],[0,1],[3,1],[3,-1],[1,3],[1,-3],[1,1],[1,-1],[1,4],[1,-4],
+    [2,1],[2,-1],[1,2],[1,-2]].map(([a,b])=>[a,b,Math.hypot(a,b)]);
+  const projections=new Map(walls.map(({id})=>[id,axes.map(([a,b])=>{
+    const v=mesh[id][4].map(([x,y,z])=>a*x+b*z);
+    return [Math.min(...v),Math.max(...v)];
+  })]));
+  function leading(id,sign,dir,minimum=0){
+    const source=projections.get(id);
+    return axes.map(([a,b,length],j)=>{
+      let low=Infinity,high=-Infinity;
+      for(const h of dir){
+        const i=(h&65535)>>4;
+        const dot=(a*sines[i]+b*sines[(i+1024)&4095])*sign;
+        low=Math.min(low,dot);
+        high=Math.max(high,dot);
+      }
+      return [high>0?-Infinity:source[j][0]-200*length-1e-7-high*minimum,
+              low<0?Infinity:source[j][1]+200*length+1e-7-low*minimum];
+    });
+  }
+  function canLead(test,p,id){
+    const from=id?projections.get(id):null;
+    for(let i=0;i<axes.length;i++){
+      const [a,b,length]=axes[i], [lo,hi]=test[i];
+      if(from){
+        if(from[i][1]+120*length<lo||from[i][0]-120*length>hi)return false;
+      }else{
+        const dot=a*p.x+b*p.z;
+        if(dot<lo||dot>hi)return false;
+      }
+    }
+    return true;
+  }
   function statsForGoal(opt){
     const t=opt.target, dir=directions(...t.yaw);
     let box=bounds(t,t.xz_tol,t.y_tol);
     const all=walls.map(w=>{
       const inDir=dir.map(h=>reflect(h,w.normal)).filter(h=>h!==null);
-      return {...w,enter:ranges(inDir),preSpeed:before(t.speed,true),windows:[]};
+      return {...w,enter:ranges(inDir),preSpeed:before(t.speed,true),windows:[],
+        lastAllowed:!opt.coast1509 || last1509(w.id)};
     });
     for(let delay=0;delay<opt.ticks;delay++){
       const speed=t.speed+Math.sign(t.speed)*delay;
-      for(const a of all)if(a.enter.length){
+      for(const a of all)if(a.enter.length && a.lastAllowed){
         const hit=overlap(contactBox(a,opt.pad),box);
-        if(hit)a.windows.push({delay,box:hit,speed:before(speed,true),
+        if(hit&&opt.coast1509)hit[0]=Math.max(hit[0],5282/3);
+        if(hit&&hit[0]<=hit[1])a.windows.push({delay,box:hit,speed:before(speed,true),
           minAbs:Math.abs(speed)+1-t.speed_tol});
       }
       box=back(box,dir,speed,opt);
@@ -175,7 +258,7 @@ function makeJoin(model, forward, makeGround) {
     return rows.map((p,j)=>costRecord(j?rows[j-1]:start,p));
   }
   const defaultQuery={ticks:6,maxTurns:2,pad:170,correction:200,limit:240000,held:"both",source:"all",
-    walk:1,slide:1,techniques:true};
+    walk:1,slide:1,techniques:true,coast1509:false,extra:120,minRun:0};
   function query(opts){
     const q={...defaultQuery,...opts}, t=q.target;
     if(!t || ![t.x,t.y,t.z,t.speed,t.xz_tol,t.y_tol,t.speed_tol].every(Number.isFinite)||
@@ -186,6 +269,9 @@ function makeJoin(model, forward, makeGround) {
                                            limit:300000,walk:8,slide:32}))
       if(!Number.isInteger(q[key])||q[key]<0||q[key]>cap)throw Error("Invalid "+key);
     if(!q.ticks||!q.limit)throw Error("Enter a positive horizon and work budget");
+    if(q.coast1509&&!in1509(t))throw Error("The bounded coast applies only to the positive 1509 finish window.");
+    if(!Number.isFinite(q.extra)||q.extra<0)throw Error("Enter a nonnegative travel allowance.");
+    if(!Number.isFinite(q.minRun)||q.minRun<0||q.minRun>1024)throw Error("Invalid minimum forward travel.");
     const ground=t.action==="decelerating";
     const catalog=ground?statsForGoal(q):[], selected=routes.filter(r=>(q.held==="both"||
       r.held===(q.held==="held"))&&(q.source==="all"||r.source===q.source));
@@ -263,14 +349,19 @@ function makeJoin(model, forward, makeGround) {
       const nextSpeed=before(n.s,turn),signSpeed=turn?-n.s:n.s;
       const dir=turn?inverseYaw(n.dir,turn):n.dir;
       if(!dir.length){stats.glance++;return;}
-      const contact=turn?overlap(n.box,turn.box):n.box;
-      if(!contact){stats.heightOrPosition++;return;}
+      let contact=turn?overlap(n.box,turn.box):n.box;
+      if(turn&&contact&&n.leading&&!canLead(n.leading,null,turn.id)){
+        stats.away++;return;
+      }
+      if(turn&&contact&&q.coast1509&&n.count===0)contact[0]=Math.max(contact[0],5282/3);
+      if(!contact||contact[0]>contact[1]){stats.heightOrPosition++;return;}
       if(stats.reverse>=q.limit){stats.limited=true;return;}
       stats.reverse++;
       if(!turn)stats.coasts++;
       // The wall's post-update box is intersected BEFORE stepping back.
       const node={box:back(contact,dir,signSpeed,q),s:nextSpeed,dir,count,
-        wall:turn?.id||0,next:n};
+        wall:turn?.id||0,next:n,
+        leading:q.approach&&turn?leading(turn.id,Math.sign(nextSpeed),dir,q.minRun):n.leading};
       collection.push(node);
     }
     const pathOf=n=>{
@@ -279,7 +370,7 @@ function makeJoin(model, forward, makeGround) {
       return steps;
     };
     const nearest=new Map();
-    stats.checks=0;
+    stats.checks=0;stats.shortTravel=0;stats.away=0;
     let level=[{box:initial,s:t.speed,dir:directions(...t.yaw),count:0}];
     for(let k=1;ground&&k<=q.ticks;k++){
       const next=[];
@@ -287,6 +378,7 @@ function makeJoin(model, forward, makeGround) {
         parents(n,null,n.count,next);
         if(n.count<q.maxTurns)
           for(const wall of active){
+            if(n.count===0&&!wall.lastAllowed)continue;
             if(!overlap(n.box,wall.box)){stats.heightOrPosition++;continue;}
             parents(n,wall,n.count+1,next);
             if(stats.limited)break;
@@ -305,9 +397,15 @@ function makeJoin(model, forward, makeGround) {
         speed:Math.abs(t.speed)+k-t.speed_tol,joins:0,projections:0};
       // A very broad speed tolerance could otherwise request billions of
       // comparisons. A capped scan is always reported as partial.
-      compare: for(const n of next)for(const {r,p,i} of slots[Math.sign(n.s)]){
+      const eligible={};
+      for(const sign of [-1,1]){
+        eligible[sign]=q.coast1509?slots[sign].filter(({p})=>extra1509(p,k,t)<=q.extra+1e-6):slots[sign];
+        stats.shortTravel+=slots[sign].length-eligible[sign].length;
+      }
+      compare: for(const n of next)for(const {r,p,i} of (n.count?eligible:slots)[Math.sign(n.s)]){
         if(++stats.checks>30000000 || hits.length>=5000){stats.limited=true;break compare;}
         if(!has(n.box,p))continue;
+        if(n.leading&&!canLead(n.leading,p)){stats.away++;continue;}
         stats.boxMatches++;
         let deficit=32768;
         for(const a of n.dir)deficit=Math.min(deficit,difference(p.yaw,a));
@@ -348,6 +446,6 @@ function makeJoin(model, forward, makeGround) {
     const observed=Array.from(envelope.values(),e=>({...e,yaw:ranges(e.yaw)}));
     return {target:t,stats,layer,catalog,observed,budget,hits,measured,closest};
   }
-  return {query,goals,slideGoal,at,transitions,reflect,allowance,defaultQuery,simulate,costRecord,edges};
+  return {query,goals,slideGoal,at,transitions,reflect,allowance,defaultQuery,simulate,costRecord,edges,fixedOrder,last1509,in1509,extra1509,leading,canLead};
 }
 if(typeof module!=="undefined"&&module.exports)module.exports=makeJoin;
