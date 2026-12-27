@@ -68,6 +68,7 @@ Lemma gfp_fr : forall lp (F : reg) m m', fr F m m' -> (forall b, Genv.find_symbo
 Proof. intros lp F m m' R N H bpe bg S1 S2. destruct (H bpe bg S1 S2) as (o & L). exists o. exact (fr_keep _ _ _ _ _ _ _ R L (fun i _ => N bpe S1 i)). Qed.
 Lemma oids_gx : existsb (Pos.eqb SM64.Generated.memory._gGfxPoolEnd) oids = false. Proof. vm_compute. reflexivity. Qed.
 
+Set Default Timeout 25.
 Section COIN.
 Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
@@ -389,7 +390,7 @@ Proof.
     change (oo + O_CMD) with (oo + 460) in R. change (Mem.load Mint32 m0 pool (oo + 460) = Some (Vptr b0 (Ptrofs.repr (4 * Z.of_nat (v_i st))))) in Lb0.
     rewrite Lb0 in R. unfold sym_is in R. destruct (Genv.find_symbol G COINF) as [bl|] eqn:SL0; [ | discriminate R ].
     apply Pos.eqb_eq in R. subst bl. exact (Genv.genv_vars_inj G _ _ Sb0 SL0). }
-  assert (C0 : CO m0) by (constructor; [ apply Ple_refl | exact (hk_refl lp pool la PB no so rs k0 m0 Vr) | apply SurfSame.lk_r | exact Bw0 | auto ]).
+  assert (C0 : CO m0) by (constructor; [ apply Ple_refl | exact (hk_refl lp pool la PB no so rs k0 m0 Vr) | apply SurfSame.lk_r | exact Bw0 | exact (fun E => E) ]).
   assert (I0 : forall m, fr (PRg pool k0) m0 m -> act_kept pool k0 m0 m -> CST (v_i st) m).
   { intros m R _. apply (cst_ow _ m0 m); [ | exact (conj C0 (fun _ => Sp0)) ]. refine (fr_impl _ _ _ _ _ R). intros b q _ (E & D). right. split; [ exact E | lia ]. }
   destruct (slot_upd lp H12 Hsq pool bco bcc Hp Hco Hcc k0 Hk0 COINF coin_ops CST CSTx cst_cu cstx_cu cstx_cur cst_bw coin_step coin_nat

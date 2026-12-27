@@ -96,7 +96,7 @@ Proof.
   2:{ assert (U : exists l', rd_lid m' pool k = Some l' /\ rd_view G m' = Some (put v l') /\ upd1 (v_unl v) l l' /\ holdv (put v l') = true) by (eapply LidUpd.upd_run; eassumption).
     destruct U as (l' & U1 & U2 & U3 & U4). exists l'. split; [ exact U1 | split; [ exact U2 | split; [ exact U3 | split; [ exact U4 | ] ] ] ].
     intros Gx bpe bg S1 S2. destruct (Gx bpe bg S1 S2) as (o & Lx). exists o.
-    refine (K _ _ _ _ _ Lx). intros i _. right. split; [ apply (UnloadObj.gblk_not G LidView.NBL bpe _ S1); vm_compute; reflexivity | intros (E & _); exact (Gl _ _ S1 E) ]. }
+    refine (K _ _ _ _ _ Lx). intros i _. right. split; [ apply (UnloadObj.gblk_not G LidView.NBL _ bpe S1); vm_compute; reflexivity | intros (E & _); exact (Gl _ _ S1 E) ]. }
   eapply OtherKeep.hk_kp; eassumption.
 Qed.
 End ENTRY.
