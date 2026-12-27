@@ -4,22 +4,15 @@
 (*                detect_object_hitbox_overlap's two tests, both objects as  *)
 (*                they are now) puts Mario's object beside him in x, z and y *)
 (*   contact_ok   contact_near                                               *)
-(*   bud_keep     coll_bud (coll_touch, the tests only for a buddy) is kept   *)
-(*                by a step that leaves the rings, Mario's object and the     *)
-(*                buddies' cells alone.  Between the detection and Mario's    *)
-(*                update lie only the updates of list 10, the poles           *)
-(*                (sObjectListUpdateOrder: 11, 9 | 10, 0, ...), and in his    *)
-(*                own update nothing before execute_mario_action.  A pole     *)
-(*                writes its own cells and his STATE's x and z                *)
-(*                (cur_obj_push_mario_away), not his object.  LEFT: that walk *)
+(*   contact_ex   contact_near, bud_rad and bud_y from what the frame       *)
+(*                carries at his update (HoldFrame's HH and EX, CollBud)     *)
 (* Stage facts used, each a definition or a premise here:                    *)
-(*   coll_bud     after detect_object_collisions: CollWalk.detect_touch      *)
+(*   coll_bud     after detect_object_collisions, carried by NonTerWalk's H5 *)
+(*                to his turn: CollBud                                       *)
 (*   at_yr        his height, from the buddy's place (TalkStage)             *)
 (*   bud_dn       his hitboxDownOffset is +0: more_dn, from HoldMore.more    *)
 (*   bud4         a slot of a ring the detection walks that runs his script  *)
 (*                is on ring 4: ow_bud4, from obj_w and ObjLists.lists_ok    *)
-(*                (FOUND: of `some ring' it is not provable, nothing is said *)
-(*                of rings 1, 3 and 7; coll_touch now names the seven)       *)
 (*   same_y       beside the buddy his state's y is his object's: SavePin's  *)
 (*                clause of the pins                                         *)
 (*   big          Mario's object's x and z are finite and at most 2^40:      *)
@@ -33,7 +26,7 @@ From SM64.Generated Require object_list_processor level_update math_util.
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FpuValue.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjLoop ObjCensus CollWalk.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldMore HoldKeep BuddyPlace TalkStart TalkStage TouchNear SurfSqrt.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldMore HoldKeep BuddyPlace TalkStart TalkStage TouchNear SurfSqrt CollBud.
 From SM64.Proofs.WMotRRequiresA.Unwired Require EmaTalk ObjLists SavePin.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -45,72 +38,17 @@ Definition bud_dn (ge : genv) (m : mem) : Prop := forall pool k, Genv.find_symbo
 Definition bud4 (ge : genv) (m : mem) : Prop := forall pool la rs k, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
   Genv.find_symbol ge object_list_processor._gObjectListArray = Some la -> OW.rings m pool la = Some rs -> CollWalk.on_coll rs k ->
   OW.runs ge pool m k BUDS = true -> in_ring ge m pool k.
-Definition coll_bud (ge : genv) (bm : block) (m : mem) : Prop :=
-  forall pool la rs mo n i, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
-    Genv.find_symbol ge object_list_processor._gObjectListArray = Some la -> OW.rings m pool la = Some rs ->
-    Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) ->
-    Mem.load Mint16signed m pool (u mo + NUMCOLL_OFF) = Some (Vint n) -> 0 <= i < Int.signed n ->
-    exists j, 0 <= j < OW.NSLOT /\ CollWalk.on_coll rs j /\ Mem.load Mint32 m pool (u mo + COLL_OFF + 4 * i) = Some (OW.slot_v pool j)
-      /\ (OW.runs ge pool m j BUDS = true -> CollWalk.obj_touch ge m pool (u mo) (j * OW.OSZ)).
-Lemma touch_bud : forall ge bm m, CollWalk.coll_touch ge bm m -> coll_bud ge bm m.
-Proof. intros ge bm m T pool la rs mo n i S1 S2 R M N I. destruct (T pool la rs mo n i S1 S2 R M N I) as (j & A & B & C & D). exists j. auto. Qed.
-
 (* his downward offset, from the clause of H's own `more' *)
 Lemma more_dn : forall ge m, more ge m -> bud_dn ge m.
 Proof.
   intros ge m (v & p0 & l0 & b0 & _ & S1 & S2 & R4 & T & _) pool k Sp (la & bk & Sl & R & I). rewrite S1 in Sp. injection Sp as <-. rewrite S2 in Sl. injection Sl as <-.
   rewrite R4 in R. injection R as <-. exact (proj2 (T k I)).
 Qed.
-(* he is on his own list's ring *)
-Lemma bud4_of : forall ge m pool la rs, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
-  Genv.find_symbol ge object_list_processor._gObjectListArray = Some la -> OW.rings m pool la = Some rs -> OW.ter_ok ge pool m rs -> ObjLists.lists_ok ge m ->
-  forall k, CollWalk.on_coll rs k -> OW.runs ge pool m k BUDS = true -> in_ring ge m pool k.
-Proof.
-  intros ge m pool la rs Sp Sl Rr (_ & T9 & _) (p1 & l1 & gmo & rs1 & S1 & S2 & _ & R1 & _ & L) k (i & Ci & I) Rn.
-  rewrite Sp in S1. injection S1 as <-. rewrite Sl in S2. injection S2 as <-. rewrite Rr in R1. injection R1 as <-.
-  assert (E : i = 4%nat).
-  { destruct (Nat.eq_dec i 9) as [-> | N9].
-    - exfalso. assert (X : forall id, Pos.eqb id BUDS = false -> OW.runs ge pool m k id = true -> False).
-      { intros id N Q. unfold OW.runs in Q, Rn. destruct (OW.ld32 m pool (k * OW.OSZ + OW.O_CMD)) as [[| | | | | b1 o1]|]; try discriminate Q.
-        unfold OW.sym_is in Q, Rn. destruct (Genv.find_symbol ge id) as [ba|] eqn:Sa; [ | discriminate Q ]. destruct (Genv.find_symbol ge BUDS) as [bb|] eqn:Sb; [ | discriminate Rn ].
-        destruct (eq_block b1 ba) as [-> |]; [ | discriminate Q ]. destruct (eq_block ba bb) as [-> |]; [ | discriminate Rn ].
-        pose proof (Genv.genv_vars_inj _ _ _ Sa Sb) as E. subst id. rewrite Pos.eqb_refl in N. discriminate N. }
-      destruct (T9 9%nat k (or_introl eq_refl) I) as [Q | [Q | Q]]; exact (X _ ltac:(vm_compute; reflexivity) Q).
-    - assert (In i ObjLists.nt_rings) as Hi by (unfold ObjLists.nt_rings; cbn [In]; unfold CollWalk.coll_ring in Ci; destruct Ci as [-> | [-> | [-> | [-> | [-> | [-> | ->]]]]]]; auto 10; destruct (N9 eq_refl)).
-      destruct (L i k Hi I) as (id & b & o & _ & Lo & Sb & Lb). unfold OW.runs, OW.ld32 in Rn. rewrite CM.load_eq, Lb in Rn. unfold OW.sym_is in Rn.
-      destruct (Genv.find_symbol ge BUDS) as [bb|] eqn:Sbb; [ | discriminate Rn ]. destruct (eq_block b bb) as [-> |]; [ | discriminate Rn ].
-      pose proof (Genv.genv_vars_inj _ _ _ Sb Sbb) as E. subst id. assert (Z4 : ObjCensus.list_of BUDS = 4) by (vm_compute; reflexivity). rewrite Z4 in Lo. lia. }
-  subst i. exists la, (filter (fun k => OW.runs ge pool m k BUDS) (nth 4 rs [])). split; [ exact Sl | split; [ | apply filter_In; exact (conj I Rn) ] ].
-  unfold ring_runs. rewrite (ObjLoop.rings_nth _ _ _ _ Rr 4 ltac:(unfold OW.NLIST; lia)). reflexivity.
-Qed.
 Lemma ow_bud4 : forall ge bm m, OW.obj_w ge bm m -> ObjLists.lists_ok ge m -> bud4 ge m.
 Proof.
   intros ge bm m (p1 & l1 & fl & gol & gmo & sdp & gdi & rs1 & fs & S1 & S2 & _ & _ & _ & _ & _ & C) L pool la rs k Sp Sl Rr I Rn.
   rewrite S1 in Sp. injection Sp as <-. rewrite S2 in Sl. injection Sl as <-. pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as R1. rewrite Rr in R1. injection R1 as <-.
   exact (bud4_of ge m p1 l1 rs S1 S2 Rr (OW.ow_ter _ _ _ _ _ _ _ _ _ _ _ _ C) L k I Rn).
-Qed.
-
-(* the cells the two tests read *)
-Definition touch_cells : list Z := [160; 164; 168; 504; 508; 520].
-Theorem bud_keep : forall (ge : genv) bm m m',
-  Mem.load Mint32 m' bm MARIOOBJ_OFF = Mem.load Mint32 m bm MARIOOBJ_OFF ->
-  (forall pool la, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
-    Genv.find_symbol ge object_list_processor._gObjectListArray = Some la -> OW.rings m' pool la = OW.rings m pool la) ->
-  (forall pool mo, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool -> Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) ->
-    Mem.load Mint16signed m' pool (u mo + NUMCOLL_OFF) = Mem.load Mint16signed m pool (u mo + NUMCOLL_OFF)
-    /\ (forall i, 0 <= i < 4 -> Mem.load Mint32 m' pool (u mo + COLL_OFF + 4 * i) = Mem.load Mint32 m pool (u mo + COLL_OFF + 4 * i))
-    /\ (forall d, In d touch_cells -> Mem.load Mfloat32 m' pool (u mo + d) = Mem.load Mfloat32 m pool (u mo + d))
-    /\ (forall n, Mem.load Mint16signed m pool (u mo + NUMCOLL_OFF) = Some (Vint n) -> Int.signed n <= 4)) ->
-  (forall pool j, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool -> 0 <= j < OW.NSLOT -> OW.runs ge pool m' j BUDS = true ->
-    OW.runs ge pool m j BUDS = true /\ forall d, In d touch_cells -> Mem.load Mfloat32 m' pool (j * OW.OSZ + d) = Mem.load Mfloat32 m pool (j * OW.OSZ + d)) ->
-  coll_bud ge bm m -> coll_bud ge bm m'.
-Proof.
-  intros ge bm m m' Eo Er Eh Eb CT pool la rs mo n i S1 S2 R M N I. rewrite Eo in M. rewrite (Er pool la S1 S2) in R.
-  destruct (Eh pool mo S1 M) as (En & Ec & Ef & N4). rewrite En in N. pose proof (N4 n N) as L4.
-  destruct (CT pool la rs mo n i S1 S2 R M N I) as (j & Rj & Ij & Lj & T). exists j. split; [ exact Rj | split; [ exact Ij | split; [ rewrite Ec by lia; exact Lj | ] ] ].
-  intros Rn. destruct (Eb pool j S1 Rj Rn) as (Rn0 & Ej). refine (CollWalk.obj_touch_eq ge m m' pool (u mo) (j * OW.OSZ) _ (T Rn0)).
-  intros o z O Z. assert (Iz : In z touch_cells) by (unfold touch_cells; cbn [In]; destruct Z as [[-> | [-> | ->]] | [-> | [-> | ->]]]; auto 10).
-  destruct O as [-> | ->]; [ exact (Ef z Iz) | exact (Ej z Iz) ].
 Qed.
 
 Section NEAR.

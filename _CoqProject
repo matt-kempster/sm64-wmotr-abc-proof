@@ -641,6 +641,7 @@ proofs/WMotRRequiresA/Unwired/EnvUnl.v
 proofs/WMotRRequiresA/Unwired/EnvStage.v
 proofs/WMotRRequiresA/Unwired/ListKeep.v
 proofs/WMotRRequiresA/Unwired/NtWalk.v
+proofs/WMotRRequiresA/Unwired/CollBud.v
 proofs/WMotRRequiresA/Unwired/NonTerWalk.v
 proofs/WMotRRequiresA/Unwired/BoxHold.v
 proofs/WMotRRequiresA/Unwired/ListRel.v

@@ -60,7 +60,7 @@ From SM64.Proofs.Generic Require ClosedFrame.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight FpuValue.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop ObjStep ObjCensus BhvVM BhvStep RenderAnim RenderKeep ClearKeep FfWorld.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace SavePin HoldMore HoldTer SurfSame WallOff BuddyPlace BuddyEnv BuddyFit EnvStage EnvUnl NtWalk ObjLists.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace SavePin HoldMore HoldTer SurfSame WallOff BuddyPlace BuddyEnv BuddyFit EnvStage EnvUnl NtWalk ObjLists CollBud.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -106,7 +106,9 @@ Notation fblk := (HF.fblk lp SafeB).
 Notation SV := (HoldSame.SV lp pool).
 Notation SF := (HoldSame.SF lp).
 
-Definition H5 (i : HF.stg) (m : mem) : Prop := HH i m /\ HM.more G m /\ BP.bplace G m /\ BE.buddy_env G m /\ OL.lists_ok G m.
+(* before Mario's update: what the detection left for him (CollBud) *)
+Definition cbs (i : HF.stg) (m : mem) : Prop := match i with HF.Sn0 => CollBud.coll_bud G bm m | _ => True end.
+Definition H5 (i : HF.stg) (m : mem) : Prop := HH i m /\ HM.more G m /\ BP.bplace G m /\ BE.buddy_env G m /\ OL.lists_ok G m /\ cbs i m.
 Definition FS (i : HF.stg) (m : mem) : Prop := An m /\ H5 i m.
 Lemma hh_late : forall m, HH HF.Sn0 m -> HH HF.Sn1 m.
 Proof.
@@ -114,7 +116,7 @@ Proof.
   apply andb_prop in Q as (Q & Q4). apply andb_prop in Q as (Q & Q3). apply andb_prop in Q as (Q1 & _). rewrite Q1, Q3, Q4. reflexivity.
 Qed.
 Lemma h5_late : forall m, H5 HF.Sn0 m -> H5 HF.Sn1 m.
-Proof. intros m (H & R). exact (conj (hh_late m H) R). Qed.
+Proof. intros m (H & A & B & C & D & _). exact (conj (hh_late m H) (conj A (conj B (conj C (conj D I))))). Qed.
 
 (* ---- 2. a step off everything they read ---- *)
 Section KEEP.
@@ -232,9 +234,13 @@ Lemma k_more : HM.more G m -> HM.more G m'.
 Proof.
   apply k_more_v; [ | intros b Sb; exact (Km b _ _ Sb) ]. intros v V. exists v. split; [ exact (k_view v V) | auto 10 ].
 Qed.
+Lemma k_cbs : forall i, cbs i m -> cbs i m'.
+Proof.
+  intros i. destruct i; cbn [cbs]; try (intros H; exact H). exact (CollBud.bud_same G bm m m' pool la Hp Hl O k_rg (Km bm Mint32 _ Hbm_sym) K2).
+Qed.
 Theorem k_h5a : forall i, i = HF.Sn0 \/ i = HF.Sn1 -> H5 i m -> H5 i m'.
 Proof.
-  intros i Hi (A & B & C & D & E). pose proof (k_hh i Hi A) as A'. split; [ exact A' | split; [ exact (k_more B) | split; [ exact (k_place C) | split ] ] ].
+  intros i Hi (A & B & C & D & E & Cb). pose proof (k_hh i Hi A) as A'. split; [ exact A' | split; [ exact (k_more B) | split; [ exact (k_place C) | split; [ | split; [ | exact (k_cbs i Cb) ] ] ] ] ].
   - exact (k_env D (proj1 (proj2 (proj2 (proj1 A'))))).
   - exact (k_lists E).
 Qed.
@@ -451,17 +457,17 @@ Proof.
   pose proof (flg_h5 (si L) go k _ m1 m2 (si_n L) Sgo S2 HA1 Hm1) as Hm2.
   destruct D as [-> | X]; [ exact (si_so L m2 Hm2) | ].
   assert (R' : OW.rings m2 pool la = Some rs) by (rewrite (R2 la Hl), (R1 la Hl); exact R).
-  destruct (script_of m2 L k rs HA2 (proj2 (proj2 (proj2 (proj2 Hm2)))) HL R' Hk) as (id & Is & Rn).
+  destruct (script_of m2 L k rs HA2 (proj1 (proj2 (proj2 (proj2 (proj2 Hm2))))) HL R' Hk) as (id & Is & Rn).
   assert (T : at_turn m2 L k id) by exact (conj (ex_intro _ rs (conj R' Hk)) (conj Rn (conj Is (cur_gl go k m2 Sgo Hc2)))).
   destruct scripts_value as (V0 & V2 & V5 & V4 & _).
   unfold OL.nt_rings in HL. cbn [In] in HL. destruct HL as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]].
   - exact (Hother_turn HF.Sn0 10 k id m2 m' (or_introl (conj eq_refl eq_refl)) (conj HA2 Hm2) HA' T X).
   - pose proof Is as I0. rewrite V0 in I0. destruct I0 as [<- | []]. exact (Hmario_turn k m2 m' (conj HA2 Hm2) T X).
   - rewrite V5 in Is. destruct Is.
-  - pose proof Is as I0. rewrite V4 in I0. destruct I0 as [<- | []]. destruct X as (t2 & vr & Ev). destruct Hm2 as (A & B & C & D & E). destruct T as (T1 & _ & _ & T4).
+  - pose proof Is as I0. rewrite V4 in I0. destruct I0 as [<- | []]. destruct X as (t2 & vr & Ev). destruct Hm2 as (A & B & C & D & E & _). destruct T as (T1 & _ & _ & T4).
     destruct (BuddyFit.buddy_turn lp H12 SV0 SS0 bm bc oc0 SafeB Hbm_sym pool la Hp Hl HF.Sn1 m2 k t2 m' vr (or_intror eq_refl) HA2 A B C D (conj T1 (conj Rn T4)) Ev)
       as (A' & B' & _ & C' & D' & (_ & Rn' & _) & KL).
-    exact (conj A' (conj B' (conj C' (conj D' (buddy_lists m2 m' k E Rn Rn' KL))))).
+    exact (conj A' (conj B' (conj C' (conj D' (conj (buddy_lists m2 m' k E Rn Rn' KL) I))))).
   - rewrite V2 in Is. destruct Is.
   - exact (Hother_turn HF.Sn1 6 k id m2 m' (or_intror (conj eq_refl (or_introl eq_refl))) (conj HA2 Hm2) HA' T X).
   - exact (Hother_turn HF.Sn1 8 k id m2 m' (or_intror (conj eq_refl (or_intror (or_introl eq_refl)))) (conj HA2 Hm2) HA' T X).

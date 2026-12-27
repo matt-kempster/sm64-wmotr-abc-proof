@@ -23,7 +23,7 @@ From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight 
 From SM64.Proofs.WMotRRequiresA Require PoleNative ObjWorld ObjRing ObjLoop ObjCensus BhvVM RenderKeep ClearKeep FfWorld CollWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace SavePin HoldMore SurfSame WallOff BuddyPlace BuddyEnv BuddyFit EnvStage EnvUnl ObjLists NonTerWalk
-  OtherKeep LidUpd ListRel SpawnWalk ScriptHold ScriptEntry PoleNat PoleHold.
+  OtherKeep LidUpd ListRel SpawnWalk ScriptHold ScriptEntry PoleNat PoleHold CollBud.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -235,13 +235,34 @@ Proof.
     + destruct S as (b1 & o1 & o2 & L1 & L2). rewrite Lb in L1. injection L1 as <- <-. exists id, b, o2.
       split; [ apply in_or_app; left; exact Ic | exact (conj Il (conj Sb L2)) ].
 Qed.
+(* what the detection left for Mario: his cells, the buddies' cells and the rings' members are kept *)
+Lemma t_coll : OL.lists_ok G m' -> CollBud.coll_bud G bm m -> CollBud.coll_bud G bm m'.
+Proof.
+  intros L'. destruct (proj2 X pool la rs Hp Hl Vr) as (rs' & R' & Kr).
+  assert (Oc : forall j, CollWalk.on_coll rs j -> CollWalk.on_coll rs' j).
+  { intros j (i & Ci & I). exists i. split; [ exact Ci | apply Kr; [ unfold CollWalk.coll_ring in Ci; lia | exact I ] ]. }
+  refine (CollBud.bud_fw G bm m m' pool la fl gol gmo sdp gdi rs fs rs' Hp Hl W R' _ _ Oc _).
+  - intros x E. refine (cgb Mint32 level_update._gMarioStates bm MARIOOBJ_OFF x _ Hbm_sym E). vm_compute. reflexivity.
+  - intros km ch d x I D1 D2 E. refine (OtherKeep.hk0 lp pool la PB no so rs k0 m m' km ch d x K I (ne_k0 0%nat km ltac:(lia) I) D1 _ _ E); lia.
+  - intros j Hj Oj Rn.
+    destruct O' as (p1 & l1 & fl1 & gol1 & gmo1 & sdp1 & gdi1 & rs2 & fs1 & E1 & E2 & _ & _ & _ & _ & _ & C). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
+    pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) as R2. rewrite R' in R2. injection R2 as <-.
+    destruct (CollBud.bud4_of G m' pool la rs' Hp Hl R' (OW.ow_ter _ _ _ _ _ _ _ _ _ _ _ _ C) L' j (Oc j Oj) Rn) as (l2 & bk & Sl2 & Q & I). rewrite Hl in Sl2. injection Sl2 as <-.
+    unfold ring_runs in Q. rewrite (ObjLoop.rings_nth _ _ _ _ R' 4%nat ltac:(unfold OW.NLIST; lia)) in Q. injection Q as <-. apply filter_In in I as (I & _).
+    destruct (OtherKeep.hk_r _ _ _ _ _ _ _ _ _ _ K) as (rs3 & R3 & _ & E4). rewrite R' in R3. injection R3 as <-. rewrite E4 in I.
+    split.
+    + rewrite <- Rn. symmetry. eapply OtherKeep.runs_same; eauto using Vc.
+    + intros z x Z E. refine (OtherKeep.hk9 lp pool la PB no so rs k0 m m' 4%nat j K (or_introl eq_refl) I (ne_k0 4%nat j ltac:(lia) I) Mfloat32 z x _ E).
+      intros y Hy. unfold LidUpd.Dk. unfold CollBud.tcell in Z. cbn [size_chunk] in Hy. lia.
+Qed.
 Theorem keep_h5 : forall i, i = HF.Sn0 \/ i = HF.Sn1 -> LidPlace.holdp G m' -> H5 i m -> H5 i m'.
 Proof.
-  intros i Hi H' (((_ & St & Sv) & Hs) & B & C & D & E).
+  intros i Hi H' (((_ & St & Sv) & Hs) & B & C & D & E & Cb).
   assert (Rn : OL.runs_in G pool m L0 k0).
   { destruct E as (p1 & l1 & g1 & rs1 & E1 & E2 & _ & R1 & _ & Q). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-. rewrite Vr in R1. injection R1 as <-. exact (Q L0 k0 Ln Ik). }
   split; [ split; [ split; [ exact H' | split; [ exact (HoldSame.sf_stat lp m m' F St) | refine (t_pins _ Sv); destruct Hi as [-> | ->]; destruct Hs as ((v & Rv & _) & _); exists v; exact Rv ] ] | ]
-    | split; [ exact (t_more B) | split; [ exact (t_place C) | split; [ exact (t_env D) | exact (t_lists E Rn) ] ] ] ].
+    | split; [ exact (t_more B) | split; [ exact (t_place C) | split; [ exact (t_env D) | split; [ exact (t_lists E Rn) | ] ] ] ] ].
+  2: { destruct Hi as [-> | ->]; [ exact (t_coll (t_lists E Rn) Cb) | exact I ]. }
   destruct Hi as [-> | ->]; destruct Hs as ((v & Rv & Q) & S0); (split; [ exists v; split; [ exact (Vw v Rv) | exact Q ] | exact (t_S1 S0) ]).
 Qed.
 End KEEP.
@@ -329,7 +350,7 @@ Proof.
     - unfold gl, HoldSame.MS, M_PX. rewrite Hbm_sym, CM.load_eq, (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; cbn [size_chunk]; lia). rewrite (Mem.load_store_same _ _ _ _ _ _ S1). reflexivity.
     - unfold gl, HoldSame.MS, M_PZ. rewrite Hbm_sym, CM.load_eq, (Mem.load_store_same _ _ _ _ _ _ S2). reflexivity. }
   destruct Wv as (x & z & Vg). destruct (mk_same v x z Nn Ne) as (Q1 & Q2 & Q3 & Q4 & Q5 & Q6 & Q7 & Q8 & Q9 & Q10). set (w := HoldSame.mk v (v_time v) x z) in *.
-  destruct H as (A & B & C & D & E). destruct A as (Hc & Hs). pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
+  destruct H as (A & B & C & D & E & Cb). destruct A as (Hc & Hs). pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
   assert (Cg : HF.core lp g).
   { refine (HoldSame.hs_core lp pool la Hp Hl m g v w S F Hc V Vg _ eq_refl (fun U _ => conj U Q3) (HoldSame.sv_sav lp pool m g S _ (SavePin.low_vw G m g v w V Vg _ (fun X => X)))).
     - rewrite Q1. exact Hv.
@@ -338,7 +359,7 @@ Proof.
       rewrite (Mem.load_store_other _ _ _ _ _ _ S1) by (right; right; vm_compute; discriminate). exact Y.
     - unfold SavePin.low_at. rewrite Q5. intros X. discriminate X. }
   assert (S1g : HF.S1 lp pool la m -> HF.S1 lp pool la g) by exact (HoldSame.hs_S1 lp pool la Hl m g v w S F V Vg eq_refl).
-  split; [ split; [ exact Cg | ] | split; [ | split; [ | split ] ] ].
+  split; [ split; [ exact Cg | ] | split; [ | split; [ | split; [ | split ] ] ] ].
   - destruct Hi as [-> | ->]; destruct Hs as ((v1 & V1 & Q) & S1); rewrite V in V1; injection V1 as <-; (split; [ exists w; split; [ exact Vg | ] | exact (S1g S1) ]).
     + rewrite Q7, Q8, Q9, Q10. apply andb_prop in Q as (Q & R3). apply andb_prop in Q as (Q & R2). apply andb_prop in Q as (_ & R1). rewrite R1, R2, R3. reflexivity.
     + rewrite Q7, Q9, Q10. apply andb_prop in Q as (Q & R3). apply andb_prop in Q as (_ & R2). rewrite R2, R3. reflexivity.
@@ -351,6 +372,10 @@ Proof.
   - exact (NW.k_place lp bm pool la Hp Hl m g O S K2 C).
   - exact (NW.k_env lp m g F K1 D (proj1 (proj2 (proj2 Cg)))).
   - exact (NW.k_lists lp bm SafeB pool la Hp Hl m g S K1 K2 E).
+  - destruct Hi as [-> | ->]; [ | exact I ]. refine (CollBud.bud_same G bm m g pool la Hp Hl O _ _ K2 Cb).
+    + exact (NW.k_rg lp bm SafeB pool la Hl m g S).
+    + destruct P as (x0 & z0 & m1 & S1 & S2). rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; right; vm_compute; discriminate).
+      apply (Mem.load_store_other _ _ _ _ _ _ S1). right; right; vm_compute; discriminate.
 Qed.
 (* the view's object x, z, as loads *)
 Lemma view_obj : forall m v gmo km, rd_view G m = Some v -> Genv.find_symbol G OLP._gMarioObject = Some gmo -> Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool km) -> 0 <= km < OW.NSLOT ->
