@@ -284,7 +284,7 @@ Proof.
       3:{ rewrite (Mem.load_store_other _ _ _ _ _ _ St); [ exact L | ]. destruct (peq b1 PB) as [-> | N]; [ right | left; exact N ].
           destruct (zle (z + size_chunk c) o) as [Q | Q]; [ left; exact Q | right ]. destruct (zle (o + size_chunk ch) z) as [Q1 | Q1]; [ exact Q1 | exfalso ].
           pose proof (size_chunk_pos c). pose proof (size_chunk_pos ch).
-          apply (N2 (Z.max z o)); [ lia | ]. split; [ reflexivity | left; lia ]. }
+          refine (proj1 (N2 (Z.max z o) _) _); [ lia | ]. split; [ reflexivity | left; lia ]. }
       all: rewrite Ot; [ exact L | ]; intros ->; apply N1; eexists; (split; [ | exact S ]).
       + exact (proj1 (tgt_ids _ (or_introl eq_refl))).
       + exact (proj1 (tgt_ids _ (or_intror eq_refl))).
