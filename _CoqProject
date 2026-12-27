@@ -568,6 +568,8 @@ proofs/WMotRRequiresA/Unwired/WallProj.v
 proofs/WMotRRequiresA/Unwired/SurfWhich.v
 proofs/WMotRRequiresA/Unwired/SurfFull.v
 proofs/WMotRRequiresA/Unwired/SurfPut.v
+proofs/WMotRRequiresA/Unwired/SurfAdds.v
+proofs/WMotRRequiresA/Unwired/LoadAdds.v
 proofs/WMotRRequiresA/Unwired/HoldMore.v
 proofs/WMotRRequiresA/Unwired/HoldKeep.v
 proofs/WMotRRequiresA/Unwired/CopyHold.v
