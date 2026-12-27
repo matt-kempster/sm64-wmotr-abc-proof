@@ -429,7 +429,7 @@ Theorem entry_closed : forall c m m' km v a st sx sz ox oz tm, budget_ok c -> FS
   0 <= km < LidHold.OW.NSLOT ->
   LidHold.gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
   (forall pool mo, HK.mslot ge m pool mo -> mo = Ptrofs.repr (km * LidHold.OW.OSZ)) -> MF.MFw ge bm m m' ->
-  HK.his ge m' a st sx sz ox oz tm -> bud_free ge m -> EmaQuiet.text_bud ge m ->
+  HK.his ge m' a st sx sz ox oz tm -> HoldKeep.bud_free ge m -> EmaQuiet.text_bud ge m ->
   forall vargs t vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> MarioEma.run_entry ge m' v a st sx sz ox oz tm.
 Proof using All.
   intros c m m' km v a st sx sz ox oz tm Hb HF0 Hsl Ho M R T Un NL Gt N0 Wq (y & Ly & Ylo) Rk Gm Mo F S BF TB vargs t vr Hev.
@@ -463,7 +463,7 @@ Proof using All.
   destruct QQ as (HF1 & D).
   assert (ND : ~ is_dlg a).
   { intros Da. pose proof (EmaQuiet.quiet_start ge bm m m' km v Hbm R (proj2 Hsl) Rk Gm Mo F
-      (proj1 (proj2 (proj2 (proj2 (proj2 (proj1 (proj2 HF1))))))) a st sx sz ox oz tm S BF TB Da) as E. rewrite Ea in E. destruct Da; congruence. }
+      (proj1 (proj2 (proj2 (proj2 (proj2 (proj1 (proj2 HF1))))))) a st sx sz ox oz tm S BF TB Da) as E. rewrite Ea in E. destruct Da as [X | X]; rewrite X in E; discriminate E. }
   destruct S as [Sa _ _ _ (b' & o' & So & Sox & Soz) St].
   rewrite (mobj_eq _ _ F), Co in So. injection So as <- <-. rewrite Co in Gm. symmetry in Gm. change MARIOOBJ_OFF with 136 in Gm.
   rewrite LidHold.CM.load_eq in Cox, Coz, Sox, Soz. change O_POSX with 160 in *. change O_POSZ with 168 in *.

@@ -8,7 +8,7 @@
 (*                (the last entry) by TalkText.text_run                      *)
 (*   touch_start  EmaChain.ema_head before it, tail_hs or ema_tail after it  *)
 (* Premises beside the spine's: the stage facts contact_near, bud_rad,       *)
-(* bud_y (TalkStart), HoldFrame.weq, and EmaQuiet's text_bud and on_dlg.     *)
+(* bud_y (TalkStart), HoldFrame.weq, and EmaQuiet's text_bud.               *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith List Lia Bool Relations.
@@ -24,7 +24,7 @@ From SM64.Proofs.WMotRRequiresA Require Import FloorList FfWorld CollSlots SurfF
 From SM64.Proofs.WMotRRequiresA Require InteractFoot MpiRows MpiWall MpiSplit AudioInv NaSplit MarioFoot FpuFloor ExtInert FfKeepCheck.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore HoldKeep MarioHold EmaCalls GeoStay MpiStay EmaDisp EmaHand EmaChain
   StepCalls TalkPush TalkText MarioEma TalkStart EmaQuiet.
-From SM64.Proofs.WMotRRequiresA.Unwired Require HoldFrame EmaTalk EmaEntry BuddyFit SpawnRun.
+From SM64.Proofs.WMotRRequiresA.Unwired Require HoldFrame EmaTalk EmaEntry EmaDlg BuddyFit SpawnRun.
 From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -368,11 +368,13 @@ Theorem touch_start : forall c m m' km v a st sx sz ox oz tm, budget_ok c -> FS 
   contact_near ge m v -> bud_rad v -> bud_y ge m -> HoldFrame.weq v = true -> text_bud ge m ->
   0 <= km < OW.NSLOT -> gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
   (forall pool mo, HoldKeep.mslot ge m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) -> MF.MFw ge bm m m' ->
-  HoldKeep.his ge m' a st sx sz ox oz tm -> on_dlg v a st sx sz ox oz tm ->
+  HoldKeep.his ge m' a st sx sz ox oz tm -> talk v = false ->
   forall pool mo k0, a_bud ge m pool mo k0 -> collided m pool mo k0 ->
   forall vargs t vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> run_start ge m m' v a st sx sz ox oz tm pool mo k0.
 Proof using All.
-  intros c m m' km v a st sx sz ox oz tm Hb HF Hsl H M R CN RA BY Wq TB Rk Gm Mo F S OD pool mo k0 B C vargs t vr Hev.
+  intros c m m' km v a st sx sz ox oz tm Hb HF Hsl H M R CN RA BY Wq TB Rk Gm Mo F S Tv pool mo k0 B C vargs t vr Hev.
+  pose proof (EmaDlg.dlg_closed lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore HnsBM HnsAB HnsBC Hrc Hrr Hra Hlsf Hbm Hwin Hintl Hdma Hsq Hsqf
+                c m m' v a st sx sz ox oz tm Hb HF Hsl M R Tv Gm F S vargs t vr Hev) as OD.
   pose proof (proj2 Hsl) as U. pose proof HF as (_ & Wm & _).
   assert (Sp : Genv.find_symbol ge OLP._gObjectPool = Some pool) by exact (proj1 (proj1 B)).
   assert (Emo : mo = Ptrofs.repr (km * 608)) by exact (Mo pool mo (proj1 B)). subst mo.

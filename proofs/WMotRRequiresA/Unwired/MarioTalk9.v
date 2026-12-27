@@ -79,7 +79,7 @@ Proof.
   unfold bye_ok in K. destruct (sload NBF (R0F G) (kvM RD G) gs RM 12 Mint32) as [a |] eqn:L; [ | discriminate K ].
   pose proof (proj1 (sload_sound G NBF (R0F G) gtabM (kvM RD G) (fun _ => None) (fun _ => false) m0 (ufF G m0 gp) gp GPO
                 E' m' gs RM 12 Mint32 a MM L)) as H. rewrite BM, AD in H.
-  destruct a as [ [ | i | | | | ] | | | | | | ]; try discriminate K. exists i. split; [ exact H | ].
+  destruct a as [w | | | | | | | | |]; try discriminate K. destruct w as [| i | | | |]; try discriminate K. exists i. split; [ exact H | ].
   intros J. unfold ndlg in K. apply negb_true_iff in K.
   assert (Q : existsb (Z.eqb (Int.unsigned i)) dlg_acts = true) by (apply existsb_exists; eexists; split; [ exact J | apply Z.eqb_refl ]). congruence.
 Qed.
@@ -92,7 +92,7 @@ Lemma st_start23 : forall m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh
   forall f, In f pcx23 -> fact_holds G (R0F G) m (ufF G m gp) E f.
 Proof.
   intros m gp E c0 RC Hb Hfr Ls EB EZ Hi. refine (st_gen lp bm _ 23 m gp E c0 RC Hb Hfr Ls _ EB EZ Hi).
-  intros D f I. cbn [In] in I. unfold cmp24, c17 in I. destruct I as [<- | [<- | [<- | [<- | []]]]]; cbn [fact_holds den]; unfold s24 in D; cbn [den] in D;
+  intros D f I. cbn [In] in I. unfold cmp24, c17 in I. destruct I as [<- | [<- | [<- | [<- | []]]]]; unfold s24 in *; cbn [fact_holds den]; cbn [den] in D;
     rewrite D; eexists; split; reflexivity.
 Qed.
 

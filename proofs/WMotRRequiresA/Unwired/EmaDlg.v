@@ -121,7 +121,7 @@ Proof using All.
        destruct (disp_talk lp H12 bm Hbm Hdma Hsq Hsqf (v_act v) m1 t1 m2 vr1 c1 (v_st v) ltac:(destruct Dv as [-> | ->]; auto)
                    (Plt_Ple_trans _ _ _ Vb (MF.mf_nb _ _ _ _ Kf)) FW Rc Bc La1 Fr (fun E => conj Ls1 (R22 E)) Ev) as (Z & X & W);
        split; [ exact Z | ]; split; [ exact (STAYX_trans _ _ _ _ _ (stay_x _ _ _ _ Y) X) | exact W ] ]).
-  all: destruct QQ as (X & W); destruct (same_his lp bm Hbm m m' v a st sx sz ox oz tm R G X F S) as (_ & -> & -> & -> & -> & _ & _).
+  all: destruct QQ as (X & W); destruct (same_his lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore HnsBM HnsAB HnsBC Hrc Hrr Hra Hlsf Hbm Hwin Hintl Hdma Hsq Hsqf m m' v a st sx sz ox oz tm R G X F S) as (_ & -> & -> & -> & -> & _ & _).
   all: assert (Es : v_act v = A_READ -> st = if v_st v =? 8 then 8 else v_st v + 1) by
     (intros E; specialize (W E); specialize (R22 E); destruct S as [_ Ss _ _ _ _]; unfold gl in Ss; rewrite Hbm, CM.load_eq in Ss; change M_ST with 24 in Ss;
      rewrite W in Ss; injection Ss as <-; apply Int.unsigned_repr; change Int.max_unsigned with 4294967295; destruct (v_st v =? 8); lia).

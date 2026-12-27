@@ -118,7 +118,7 @@ Proof.
   intros H. unfold HF.gent in *. cbn [vw v_unl v_lids]. destruct (u && negb (held w) && existsb gone (v_lids v)) eqn:X; [ | reflexivity ]. cbn [implb].
   apply andb_prop in X as (X & G0). apply andb_prop in X as (U & Nh). apply negb_true_iff in Nh. pose proof G0 as G1. apply existsb_exists in G1 as (l & I & _).
   destruct (proj1 (proj2 F) l I U Nh) as (U0 & N0). rewrite U0, N0, G0 in H. cbn [negb andb implb] in H.
-  destruct F as (_ & _ & [(Ea & _) | (_ & T)]); [ | destruct (entry_far H T) ]. unfold entry in *. cbn [vw v_act v_ox v_oz]. rewrite Ea. exact H.
+  destruct F as (_ & _ & [(Ea & _) | (_ & T & _)]); [ | destruct (entry_far H T) ]. unfold entry in *. cbn [vw v_act v_ox v_oz]. rewrite Ea. exact H.
 Qed.
 Lemma talk_w : talk w = true -> talk v = true.
 Proof.

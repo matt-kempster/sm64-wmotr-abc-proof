@@ -487,7 +487,8 @@ Theorem start_more : forall i v st sx sz ox oz, ist_set i -> hold ge m -> more g
   hgt m' -> hold ge m' /\ more ge m'.
 Proof using K A.
   intros i v st sx sz ox oz I H M R S T N Q N1 N2 Y G. destruct (start_hold i v st sx sz ox oz I H R S T N Q N1 N2) as (H' & ob & R').
-  split; [ exact H' | ]. apply (hk_more v _ M R R' eq_refl eq_refl (fun _ => Y) (fun _ => conj N1 (conj (fun X => ltac:(discriminate X)) Y)) G). intros _ _ E. discriminate E.
+  split; [ exact H' | ]. refine (hk_more v _ M R R' eq_refl eq_refl (fun _ => Y) _ G _); [ | intros _ _ E; discriminate E ].
+  intros _. split; [ exact N1 | split; [ | exact Y ] ]. intros X. discriminate X.
 Qed.
 End STEP.
 

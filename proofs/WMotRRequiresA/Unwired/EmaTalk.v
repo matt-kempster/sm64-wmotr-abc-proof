@@ -146,7 +146,7 @@ Proof using All.
     - intros m1 t1 m2 vr1 c1 Ok FW Rc Bc Fr Y Kf Ev.
       assert (La1 : Mem.load Mint32 m1 bm 12 = Some (Vint (Int.repr (v_act v))))
         by (rewrite (sy_bm _ _ _ _ Y 12 Mint32 ltac:(unfold bm_cells; cbn [In]; auto 12)); exact Ca).
-      assert (Ls1 : v_act v = 536875782 -> Mem.load Mint16unsigned m1 bm 24 = Some (Vint (Int.repr (v_st v))) /\ 0 <= v_st v <= 8).
+      assert (Ls1 : v_act v = 536875782 -> Mem.load Mint16unsigned m1 bm 24 = Some (Vint (Int.repr (v_st v))) /\ 0 <= v_st v <= 22).
       { intros E. split; [ rewrite (sy_bm _ _ _ _ Y 24 Mint16unsigned ltac:(unfold bm_cells; cbn [In]; auto 12)); exact Cst | specialize (L8 E); lia ]. }
       destruct (disp_talk lp H12 bm Hbm Hdma Hsq Hsqf (v_act v) m1 t1 m2 vr1 c1 (v_st v) A
                   (Plt_Ple_trans _ _ _ Vb (MF.mf_nb _ _ _ _ Kf)) FW Rc Bc La1 Fr Ls1 Ev) as (Z & X & W).

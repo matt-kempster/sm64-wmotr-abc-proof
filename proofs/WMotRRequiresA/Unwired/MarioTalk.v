@@ -255,7 +255,7 @@ Lemma st_start9 : forall m gp E c0, read_cells bm m c0 -> budget_ok c0 -> fresh 
 Proof.
   intros m gp E c0 RC Hb Hfr (s & Ls & Rs) EB EZ Hi. refine (st_gen _ s m gp E c0 RC Hb Hfr Ls _ EB EZ Hi).
   intros D f I. assert (C : s = 9 \/ s = 10 \/ s = 11 \/ s = 12 \/ s = 13 \/ s = 14 \/ s = 15 \/ s = 16 \/ s = 17 \/ s = 18 \/ s = 19 \/ s = 20 \/ s = 21 \/ s = 22) by lia.
-  cbn [In] in I. unfold cmp24 in I. destruct I as [<- | [<- | [<- | [<- | []]]]]; cbn [fact_holds den]; unfold s24 in D; cbn [den] in D;
+  cbn [In] in I. unfold cmp24 in I. destruct I as [<- | [<- | [<- | [<- | []]]]]; unfold s24 in *; cbn [fact_holds den]; cbn [den] in D;
     rewrite D; repeat destruct C as [-> | C]; try subst s; eexists; split; reflexivity.
 Qed.
 
