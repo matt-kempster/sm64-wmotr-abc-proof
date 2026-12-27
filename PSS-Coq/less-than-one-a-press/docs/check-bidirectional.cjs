@@ -80,11 +80,37 @@ assert.deepEqual([calibration.steps[0].wall,calibration.end.x,calibration.end.y,
   [1189,model.exit.x,model.exit.y,model.exit.z,model.exit.yaw,model.exit.speed]);
 assert.equal(join.query({target:goals[0],limit:1}).stats.limited,true);
 assert.throws(()=>join.query({target:goals[0],ticks:21}));
+assert.throws(()=>join.query({target:goals[0],lastWalls:[-975]}));
+assert.throws(()=>join.query({target:goals[0],lastWalls:[975],maxTurns:0}));
+assert.throws(()=>join.query({target:goals[3],lastWalls:[975]}));
+elements.held.value="both";elements.outer.onclick();
+assert.deepEqual(api.get().lastWalls,[975,976]);
+assert.equal(api.get().stats.limited,false);
+assert.equal(api.get().contacts.filter(c=>c.turn===975||c.turn===976).length,0);
+assert.ok(!api.get().hits.length&&!api.get().measured.length);
+if(bank.routes.some(r=>r.id==="outer-free-held")){
+  for(const side of ["held","up"]){
+    const c=api.get().contacts.find(c=>c.route==="outer-free-"+side&&c.sample===3702);
+    assert.deepEqual(c.pushes,[974,975]);
+    assert.equal(c.before.yaw,c.after.yaw);
+    assert.ok(c.before.speed < -280&&c.after.speed < -279&&!c.turn);
+    assert.ok(!api.get().contacts.some(c=>c.pushes.includes(976)));
+  }
+  assert.match(elements.history.innerHTML,/279.236/);
+}
+elements.held.value="held";
 elements.goal.value="1";elements.goal.onchange();
 assert.equal(api.get().target.floor,1507);
 elements.goal.value="2";elements.goal.onchange();
 assert.ok(api.get().hits.some(r=>r.route==="stick-42-held"&&r.sample===3690&&r.match&&r.walls.join()==="1042,1189"));
 assert.equal(api.get().stats.drift,0);
+elements.lastWalls.value="1189";api.render();
+assert.ok(api.get().hits.some(r=>r.route==="stick-42-held"&&r.sample===3690&&r.match));
+assert.ok([...api.get().hits,...api.get().measured,...api.get().budget].every(a=>a.walls.at(-1)===1189));
+elements.lastWalls.value="1042";api.render();
+assert.ok(!api.get().hits.some(r=>r.route==="stick-42-held"&&r.sample===3690&&r.match));
+assert.ok([...api.get().hits,...api.get().measured,...api.get().budget].every(a=>a.walls.at(-1)===1042));
+elements.lastWalls.value="";
 elements.approach.checked=true;api.render();
 assert.ok(api.get().hits.some(r=>r.route==="stick-42-held"&&r.sample===3690&&r.match));
 elements.approach.checked=false;

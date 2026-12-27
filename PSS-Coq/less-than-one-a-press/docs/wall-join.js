@@ -181,7 +181,8 @@ function makeJoin(model, forward, makeGround) {
     const all=walls.map(w=>{
       const inDir=dir.map(h=>reflect(h,w.normal)).filter(h=>h!==null);
       return {...w,enter:ranges(inDir),preSpeed:before(t.speed,true),windows:[],
-        lastAllowed:!opt.coast1509 || last1509(w.id)};
+        lastAllowed:(!opt.coast1509 || last1509(w.id))&&
+          (!opt.lastWalls?.length||opt.lastWalls.includes(w.id))};
     });
     for(let delay=0;delay<opt.ticks;delay++){
       const speed=t.speed+Math.sign(t.speed)*delay;
@@ -273,6 +274,12 @@ function makeJoin(model, forward, makeGround) {
     if(!Number.isFinite(q.extra)||q.extra<0)throw Error("Enter a nonnegative travel allowance.");
     if(!Number.isFinite(q.minRun)||q.minRun<0||q.minRun>1024)throw Error("Invalid minimum forward travel.");
     const ground=t.action==="decelerating";
+    // A required last turn must occur inside the compared suffix. A push
+    // earlier in the same quarter or in freefall does not establish it.
+    const last=new Set(q.lastWalls||[]);
+    if([...last].some(id=>!Number.isInteger(id)||!rows[id]))throw Error("Enter valid PSS turning walls.");
+    if(last.size&&(!ground||!q.maxTurns))throw Error("Choose a ground target and allow at least one turn.");
+    const contacts=[];
     const catalog=ground?statsForGoal(q):[], selected=routes.filter(r=>(q.held==="both"||
       r.held===(q.held==="held"))&&(q.source==="all"||r.source===q.source));
     const selectedIds=new Set(selected.map(r=>r.id));
@@ -289,7 +296,7 @@ function makeJoin(model, forward, makeGround) {
     const indexed=new Map(),real=[];
     const targetAngles=directions(...t.yaw);
     for(const r of [...selected,...alternatives]){
-      let best=null;
+      let best=null,latest=-1;
       for(let i=0;i<r.rows.length;i++){
         if(r.branch&&!i)continue; // fork point already indexed on the parent
         const p=r.rows[i],g=gaps(p,t,targetAngles);
@@ -311,6 +318,17 @@ function makeJoin(model, forward, makeGround) {
           if(!indexed.has(k))indexed.set(k,[]);
           indexed.get(k).push({r,p,i});
         }
+        if(last.size){
+          if(p.turn)latest=i;
+          if(p.pushes.some(id=>last.has(id))){
+            const prev=i?r.rows[i-1]:null;
+            contacts.push({route:r.route||r.id,branch:r.branch,held:r.held,sample:p.sample,
+              before:prev?view(prev):null,after:view(p),pushes:p.pushes,turn:p.turn||null});
+          }
+          // The window can also contain other actions. Only count a
+          // measured join if the required last ordinary turn is present.
+          if(latest<=0||i-latest>=q.ticks||!last.has(r.rows[latest].turn))continue;
+        }
         if(!i)continue;
         const exact=meets(p,t,g);
         if(!best||rank(g)<best.score)best={r,i,p,g,score:rank(g)};
@@ -329,6 +347,7 @@ function makeJoin(model, forward, makeGround) {
     function recorded({r,i,p},kind,n=Math.min(i,q.ticks)){
       const chain=r.rows.slice(i-n+1,i+1),from=r.rows[i-n];
       const ids=chain.filter(row=>row.turn).map(row=>row.turn);
+      if(last.size&&ids.length>q.maxTurns)return null;
       const ordinary=from.action==="decelerating"&&chain.every(x=>x.action==="decelerating");
       const edits=transitions(r,p.sample).filter(x=>x.sample>from.sample);
       if(!ordinary&&!q.techniques)return null;
@@ -402,7 +421,8 @@ function makeJoin(model, forward, makeGround) {
         eligible[sign]=q.coast1509?slots[sign].filter(({p})=>extra1509(p,k,t)<=q.extra+1e-6):slots[sign];
         stats.shortTravel+=slots[sign].length-eligible[sign].length;
       }
-      compare: for(const n of next)for(const {r,p,i} of (n.count?eligible:slots)[Math.sign(n.s)]){
+      const compareNodes=last.size?next.filter(n=>n.count>0):next;
+      compare: for(const n of compareNodes)for(const {r,p,i} of (n.count?eligible:slots)[Math.sign(n.s)]){
         if(++stats.checks>30000000 || hits.length>=5000){stats.limited=true;break compare;}
         if(!has(n.box,p))continue;
         if(n.leading&&!canLead(n.leading,p)){stats.away++;continue;}
@@ -444,7 +464,7 @@ function makeJoin(model, forward, makeGround) {
     }
     budget.sort((a,b)=>a.deficit-b.deficit||a.score-b.score);
     const observed=Array.from(envelope.values(),e=>({...e,yaw:ranges(e.yaw)}));
-    return {target:t,stats,layer,catalog,observed,budget,hits,measured,closest};
+    return {target:t,lastWalls:[...last],contacts,stats,layer,catalog,observed,budget,hits,measured,closest};
   }
   return {query,goals,slideGoal,at,transitions,reflect,allowance,defaultQuery,simulate,costRecord,edges,fixedOrder,last1509,in1509,extra1509,leading,canLead};
 }

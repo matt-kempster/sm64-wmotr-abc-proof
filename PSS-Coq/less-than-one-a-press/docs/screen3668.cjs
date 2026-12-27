@@ -24,12 +24,15 @@ function distance(h,lo,hi){
   if(h>=lo&&h<=hi)return 0;
   return Math.min(Math.abs((h-lo)<<16>>16),Math.abs((h-hi)<<16>>16));
 }
-function trace(file,line){
+function parse(file,line){
   const a=line.split(/\s+/), off=file==="fast1001/rows"?3:file==="lip-walk/both"?6:8;
   const [x,y,z,speed,yaw,floor]=a.slice(off,off+6).map(Number);
   const sample=Number(a[off===3?1:off-1]);
   assert.ok([x,y,z,speed,yaw,floor,sample].every(Number.isFinite),file+" "+a[0]);
-  const p={x,y,z,speed,yaw,floor},turns=[];
+  return {p:{x,y,z,speed,yaw,floor},a,sample,off};
+}
+function trace(file,line){
+  const {p,a,sample,off}=parse(file,line),turns=[];
   function put(key,value,t){
     if(best[key]?.value<=value)return;
     best[key]={value,file,seed:a.slice(0,off),sample:t,turns:[...turns],...p};
@@ -65,6 +68,8 @@ function trace(file,line){
     }
   }
 }
+module.exports={parse,files};
+if(require.main===module){
 for(const f of files){
   const lines=fs.readFileSync(path.join(root,f),"utf8").trim().split(/\r?\n/);
   records[f]=lines.length;
@@ -73,3 +78,4 @@ for(const f of files){
 console.log(counts);
 for(const [k,p] of Object.entries(best))console.log(k,p.file,p.seed.slice(0,3),p.sample,p.value,p.yaw,p.speed);
 fs.writeFileSync(path.join(root,"bidirectional/rear3668/tables.json"),JSON.stringify({counts,best,records},null,2)+"\n");
+}

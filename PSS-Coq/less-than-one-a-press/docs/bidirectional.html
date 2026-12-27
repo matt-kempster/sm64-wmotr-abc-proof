@@ -35,10 +35,11 @@ b.value{display:block;color:var(--sea);font-size:24px;letter-spacing:-.03em;font
 <div class="flex">
 <label>Endpoint<select id="goal"><option value="0">1509 · assisted box-star finish</option><option value="1">1189 · assisted exit window</option><option value="2">Control · 1190 → 1042 → 1189</option><option value="3">Control · 1220 airborne slide</option></select></label>
 <label>Charge<select id="source"><option value="all">Both sources</option><option>982</option><option>1220</option></select></label>
+<label>Required final turn<input id="lastWalls" placeholder="Any · try 975 976" inputmode="text"></label>
 <label>A history<select id="held"><option value="held">0.5× · inherited</option><option value="up">0× · released</option><option value="both">Both, separately</option></select></label>
 <label>Updates<input id="ticks" type="number" min="1" max="20" value="6"></label>
 <label>Turns at most<input id="turns" type="number" min="0" max="6" value="3"></label>
-<button id="run">Search</button></div>
+<button id="run">Search</button><button id="outer">Inspect 975 and 976</button></div>
 <details><summary>Target coordinates, yaw and steering allowance</summary>
 <div class="grid" id="params"></div>
 <div class="grid">
@@ -54,7 +55,7 @@ b.value{display:block;color:var(--sea);font-size:24px;letter-spacing:-.03em;font
 <p class="sub">The direction test assumes each contact ends within 120 horizontal units of the triangle. Before each turn, allow 80 horizontal units of total correction to motion along the signed heading. The calculator rejects turns that need more correction on any of 14 axes. The minimum applies once per leg between turns, including the first approach. Use zero to allow arbitrarily short legs. Rocq checks the specific wall 907 exclusion.</p>
 <label>Extra horizontal travel over the whole approach<input type="number" id="extra" value="120" min="0"></label>
 <p class="sub">The optional Rocq test concerns the positive 1509 finish at yaw −14032 through −14017. Assume the last turn ends within 120 horizontal units of its triangle at Y ≤ 0. Keep the final direction. For the total correction (dx, dz) after that turn, assume dx − dz ≤ 50, dx + 3dz ≤ 100 and −2dx − 9dz ≤ 600. The extra travel field caps the sum of distances beyond the speed allowance over all remaining updates, including the turn. Measured controller histories remain visible.</p>
-<p>Change a field and press Search. The first three targets use deceleration. The 1220 control checks the recorded airborne slide only. The yaw interval wraps at ±32768 and may contain up to 256 integers. Walking and sliding count toward hypothetical facing changes at 2048 and 512 units per edit. These limits never grant a button or a speed. Recorded prefixes keep all their original actions.</p>
+<p>Enter one wall number or a list of alternatives separated by spaces. Leave the field blank to allow any last turn or none. Press Search. The first three targets use deceleration. The 1220 control checks the recorded airborne slide only. The yaw interval wraps at ±32768 and may contain up to 256 integers. Walking and sliding count toward hypothetical facing changes at 2048 and 512 units per edit. These limits never grant a button or a speed. Recorded prefixes keep all their original actions.</p>
 </details>
 <aside id="targetNote">Loading the local replay archive…</aside>
 <div id="counts" class="grid"></div><div id="coverage" aria-live="polite"></div>
@@ -63,6 +64,7 @@ b.value{display:block;color:var(--sea);font-size:24px;letter-spacing:-.03em;font
 <section><small>02 &nbsp; Intersections</small><h2>What lines up?</h2>
 <p class="sub">A recorded match reaches this checkpoint. A ground match still needs a JP replay. A steering request shows the missing angle on a possible wall order. Only a replay that launches at T11, breaks the box and collects its child counts as a solution.</p>
 <div id="matches"></div>
+<div id="pushed"></div>
 <details open><summary>Closest recorded endpoints</summary><div id="miss"></div>
 <p>Ranking weighs horizontal distance, height, speed, facing, action and floor. Each row uses one actual history. A small gap in one column cannot compensate for a mismatch in another.</p></details>
 <button id="download">Save search results as JSON</button>
@@ -123,20 +125,22 @@ function preset(){
  el("ticks").value=t.action==="decelerating"?6:4;
  el("source").value=t.action==="decelerating"?"all":"1220";
  el("coast").checked=false;el("approach").checked=false;
+ el("lastWalls").value="";
 }
 function options(){
  const target={...goals[number("goal")]};
  for(const k of Object.keys(fields))if(k!=="lo"&&k!=="hi")target[k]=number(k);
  target.yaw=[number("lo"),number("hi")];
- return {target,ticks:number("ticks"),maxTurns:number("turns"),held:el("held").value,source:el("source").value,
+ const lastWalls=el("lastWalls").value.trim().split(/[ ,]+/).filter(Boolean).map(Number);
+ return {target,lastWalls,ticks:number("ticks"),maxTurns:number("turns"),held:el("held").value,source:el("source").value,
  walk:number("walk"),slide:number("slide"),pad:number("pad"),correction:number("correction"),techniques:el("techniques").checked,
  coast1509:el("coast").checked,approach:el("approach").checked,minRun:number("minRun"),extra:number("extra")};
 }
 function windows(){
  const v=el("viable").value,w=el("wall").value.trim(),cat=report.catalog;
- const list=cat.filter(x=>(!w||String(x.id).includes(w))&&(v==="all"||v==="angle"&&x.enter.length||x.windows.length));
+ const list=cat.filter(x=>(!report.lastWalls.length||report.lastWalls.includes(x.id))&&(!w||String(x.id).includes(w))&&(v==="all"||v==="angle"&&x.enter.length||x.windows.length));
  if(!cat.length){el("totals").textContent="The airborne target uses actual controller branches. Ordinary wall deceleration does not end in this action.";el("windows").innerHTML="";return;}
- el("totals").textContent=cat.filter(x=>x.enter.length).length+" of 606 admit the angle. "+cat.filter(x=>x.windows.length).length+" also overlap after the position and height checks. Showing "+list.length+" walls.";
+ el("totals").textContent=cat.filter(x=>x.enter.length).length+" of 606 admit the angle. "+cat.filter(x=>x.windows.length).length+" overlap after the search filters. Showing "+list.length+" walls.";
  table("windows","Wall|Normal|Incoming yaw|Coasts|Before turn|Min |X|Y|Z",list.flatMap(x=>(x.windows.length?x.windows:[null]).map(a=>
  [x.id,x.normal,intervals(x.enter),...(a?[a.delay,fmt(a.speed),fmt(a.minAbs),...[0,2,4].map(i=>span(a.box.slice(i,i+2)))]:["—","—","—","—","—","—"])])));
 }
@@ -198,6 +202,17 @@ function render(){
  const rows=[...report.measured,...report.hits,...report.budget];
  table("matches","Evidence|Route|Branch|Start|Steps|Wall order|Start speed|Start yaw|Required yaw|Missing yaw|On tape",rows.map(r=>
  [r.method,r.route,r.branch?.family||"Base",r.sample,r.steps,r.walls.join(" → ")||"—",fmt(r.start.speed),r.start.yaw,r.reverseYaw?intervals(r.reverseYaw):"—",r.deficit??0,r.kind==="measured"?"Yes":r.match===true?"Yes":r.match===false?"No":"—"]));
+ const touch=report.contacts;
+ el("pushed").innerHTML="";
+ if(report.lastWalls.length){
+   const selectedTurns=touch.filter(c=>report.lastWalls.includes(c.turn));
+   const neg=touch.filter(c=>c.before?.speed<0);
+   el("coverage").textContent+=" Final turn required within the search window on "+report.lastWalls.join(" or ")+".";
+   table("pushed","JP record|Sample|Incoming action|Speed before|Pushes in order|Recorded turn|Action after|Speed after|Facing after",
+     [...touch].sort((a,b)=>(a.before?.speed??Infinity)-(b.before?.speed??Infinity)).slice(0,100).map(c=>
+     [c.route+(c.branch?" · "+c.branch.family:""),c.sample,c.before?.action??"—",c.before?fmt(c.before.speed):"—",c.pushes.join(" → "),c.turn||"—",c.after.action,fmt(c.after.speed),c.after.yaw]));
+   el("pushed").innerHTML="<h3>Did the push turn Mario?</h3><p>Across the recorded histories, "+touch.length+" updates include a push on the selected walls. "+neg.length+" start at negative speed. "+selectedTurns.length+" record an ordinary turn on those walls. Showing up to 100 updates, most negative speed first. A freefall push can move Mario without changing his facing.</p>"+el("pushed").innerHTML;
+ }
  table("miss","Route|Branch|End|Action|Floor|Speed|Facing|XZ gap|Y gap|Speed gap|Yaw gap",report.closest.slice(0,80).map(r=>
  [r.route,r.branch?.family||"Base",r.end.sample,r.end.action,r.end.floor,fmt(r.end.speed),r.end.yaw,fmt(r.gap.xz),fmt(r.gap.y),fmt(r.gap.speed),r.gap.angle]));
  selected=bank.routes.filter(r=>(q.held==="both"||r.held===(q.held==="held"))&&(q.source==="all"||r.source===q.source));
@@ -205,7 +220,11 @@ function render(){
  el("window").innerHTML=opts(active,([r,s])=>r.id+" · "+s.sample);
  el("window").value=Math.max(0,active.findIndex(([r])=>r.id.startsWith("arch-slide")));
  el("route").innerHTML=opts(selected,r=>r.id);
- el("route").value=Math.max(0,selected.findIndex(r=>r.id.startsWith(t.id==="control"?"stick-42":t.id==="exit1189"?"exit-20945":"direct-14485")));
+ el("route").value=Math.max(0,selected.findIndex(r=>report.lastWalls.length?touch.some(c=>c.route===r.id&&c.before?.speed<0):r.id.startsWith(t.id==="control"?"stick-42":t.id==="exit1189"?"exit-20945":"direct-14485")));
+ if(report.lastWalls.includes(975)){
+   const index=selected.findIndex(r=>r.id.startsWith("outer-free-"));
+   if(index>=0)el("route").value=index;
+ }
  windows();observed();history();chooseWindow();bound();
 }
 function start(){
@@ -213,6 +232,11 @@ function start(){
  setTimeout(()=>{try{render();}catch(err){el("coverage").textContent=err.message;el("coverage").className="warn";}finally{el("run").disabled=false;}},10);
 }
 el("run").onclick=start;el("goal").onchange=()=>{preset();start()};
+el("outer").onclick=()=>{
+ el("goal").value="0";preset();el("lastWalls").value="975 976";
+ el("wall").value="";el("viable").value="space";
+ el("coast").checked=true;el("approach").checked=true;el("ticks").value="8";start();
+};
 el("wall").oninput=el("viable").onchange=windows;el("find").oninput=observed;
 el("route").onchange=history;el("window").onchange=chooseWindow;el("edge").onchange=sequence;
 el("bound").onclick=bound;el("download").onclick=()=>save("search-"+report.target.id,report);
