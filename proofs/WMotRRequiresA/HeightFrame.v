@@ -333,24 +333,24 @@ Section HeightFrame.
 
   (* THE LID RULE (2026-12-27, clause H of HoldFrame with its companion EX):
      Mario is not on a cannon lid that despawns, no surface names a freed
-     slot, gMarioPlatform is NULL or a listed object.  Hb at a frame
-     boundary, Hs where update_objects starts, He where it ends.  It is its
+     slot, gMarioPlatform is NULL or a listed object.  Lb at a frame
+     boundary, Ls where update_objects starts, Le where it ends.  It is its
      OWN fact beside the object world; the two need each other only inside
      the objects phase, so that phase is ONE row, proved by one induction
      over update_objects (HoldAll.objects_all): each object's step may assume
      the rule (without it sc_free and native_res_on at the ! box were
      FALSE), and the rule's step assumes the invariant. *)
-  Variables Hb Hs He : mem -> Prop.
-  Hypothesis Hobjects : mario_hole -> forall m m', Pobj m -> Hs m -> seg_objects_spec m m' -> Pobj m' /\ He m'.
+  Variables Lb Ls Le : mem -> Prop.
+  Hypothesis Hobjects : mario_hole -> forall m m', Pobj m -> Ls m -> seg_objects_spec m m' -> Pobj m' /\ Le m'.
   (* the rule through the other parts of the frame (HoldReal) *)
   Definition at_cut (m : mem) : Prop := mem_ok m /\ Phi m /\ OW m.
-  Hypothesis Hh_poll : forall m i0 i m0, at_cut m -> at_cut i0 -> at_cut i -> Hb m ->
+  Hypothesis Hh_poll : forall m i0 i m0, at_cut m -> at_cut i0 -> at_cut i -> Lb m ->
     (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i ->
-    PollFlank.pif_a_real (lp_ge lp) i = false -> PollFlank.rci_call lp i m0 -> Hb m0.
-  Hypothesis Hh_pre : forall m m', at_cut m -> Hb m -> seg_level_pre_spec m m' -> Hs m'.
-  Hypothesis Hh_post : forall m m', at_cut m -> He m -> seg_level_post_spec m m' -> Hb m'.
-  Hypothesis Hh_draw : forall m m', at_cut m -> Hb m -> seg_render_spec m m' -> Hb m'.
-  Hypothesis Hh_rest : forall m m', at_cut m -> Hb m -> seg_rest_spec m m' -> Hb m'.
+    PollFlank.pif_a_real (lp_ge lp) i = false -> PollFlank.rci_call lp i m0 -> Lb m0.
+  Hypothesis Hh_pre : forall m m', at_cut m -> Lb m -> seg_level_pre_spec m m' -> Ls m'.
+  Hypothesis Hh_post : forall m m', at_cut m -> Le m -> seg_level_post_spec m m' -> Lb m'.
+  Hypothesis Hh_draw : forall m m', at_cut m -> Lb m -> seg_render_spec m m' -> Lb m'.
+  Hypothesis Hh_rest : forall m m', at_cut m -> Lb m -> seg_rest_spec m m' -> Lb m'.
 
   (* OPEN, the object world through the other phases: the level slices and
      Mario's render call keep OW (they write no object list, no script /
@@ -459,7 +459,7 @@ Section HeightFrame.
   (*    frame boundary, the platform fact PlatformKeep.plat_still).          *)
   (* ===================================================================== *)
   Definition fb_ok (m : mem) : Prop :=
-    mem_ok m /\ Phi m /\ PlatformKeep.plat_still lp m /\ OW m /\ Hb m.
+    mem_ok m /\ Phi m /\ PlatformKeep.plat_still lp m /\ OW m /\ Lb m.
 
   (* the poll: when the hardware's reply shows A on no live port, the real
      poll keeps the boundary facts, and A is not held after it *)
@@ -485,7 +485,7 @@ Section HeightFrame.
   (* the level PRE slice *)
   Lemma pre_ok : forall m0 ma,
       fb_ok m0 -> a_down_real bm m0 = false -> seg_level_pre_spec m0 ma ->
-      (mem_ok ma /\ Phi ma /\ PlatformKeep.plat_still lp ma /\ OW ma /\ Hs ma) /\ a_down_real bm ma = false.
+      (mem_ok ma /\ Phi ma /\ PlatformKeep.plat_still lp ma /\ OW ma /\ Ls ma) /\ a_down_real bm ma = false.
   Proof.
     intros m0 ma (Hok & Hphi & Hst & How & Hh) HD Hpre.
     destruct (Hlvl_pre m0 ma Hok Hphi Hpre) as (Hok' & Hphi' & HD' & Hst').
@@ -502,8 +502,8 @@ Section HeightFrame.
 
   (* the objects phase: the real area_update_objects call *)
   Lemma objects_ok : forall ma m3,
-      mem_ok ma /\ Phi ma /\ PlatformKeep.plat_still lp ma /\ OW ma /\ Hs ma -> a_down_real bm ma = false -> seg_objects_spec ma m3 ->
-      mem_ok m3 /\ Phi m3 /\ PlatformKeep.plat_still lp m3 /\ OW m3 /\ He m3.
+      mem_ok ma /\ Phi ma /\ PlatformKeep.plat_still lp ma /\ OW ma /\ Ls ma -> a_down_real bm ma = false -> seg_objects_spec ma m3 ->
+      mem_ok m3 /\ Phi m3 /\ PlatformKeep.plat_still lp m3 /\ OW m3 /\ Le m3.
   Proof.
     intros ma m3 (Hok & Hphi & Hst & How & Hh) HD Hc.
     pose proof (Hphi_sa PlatformKeep.plat_gvars ma Hphi) as Hsa.
@@ -514,7 +514,7 @@ Section HeightFrame.
 
   (* the tail: the level POST slice, rest, Mario's render call, rest *)
   Lemma tail_ok : forall m3 m4 m5 m6 m',
-      mem_ok m3 -> Phi m3 -> OW m3 -> He m3 ->
+      mem_ok m3 -> Phi m3 -> OW m3 -> Le m3 ->
       seg_level_post_spec m3 m4 -> seg_rest_spec m4 m5 ->
       seg_render_spec m5 m6 -> seg_rest_spec m6 m' -> fb_ok m'.
   Proof.
@@ -566,7 +566,7 @@ Section HeightFrame.
   (* ===================================================================== *)
   Theorem noA_run_height_bound :
     forall (init : mem) (is : list mem) (m : mem),
-      mem_ok init -> Phi init -> PlatformKeep.plat_still lp init -> OW init -> Hb init ->
+      mem_ok init -> Phi init -> PlatformKeep.plat_still lp init -> OW init -> Lb init ->
       Forall (fun i => PollFlank.pif_a_real (lp_ge lp) i = false) is ->
       reachable mem mem frame_step init is m ->
       mem_ok m /\ y_le m.
@@ -581,7 +581,7 @@ Section HeightFrame.
   (* the same run keeps the object world *)
   Theorem noA_run_ow :
     forall (init : mem) (is : list mem) (m : mem),
-      mem_ok init -> Phi init -> PlatformKeep.plat_still lp init -> OW init -> Hb init ->
+      mem_ok init -> Phi init -> PlatformKeep.plat_still lp init -> OW init -> Lb init ->
       Forall (fun i => PollFlank.pif_a_real (lp_ge lp) i = false) is ->
       reachable mem mem frame_step init is m ->
       OW m.
