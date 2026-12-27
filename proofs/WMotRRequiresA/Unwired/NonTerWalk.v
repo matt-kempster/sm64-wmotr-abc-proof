@@ -15,23 +15,26 @@
 (* used there); Hmario_turn is Mario's update; Hother_turn every other       *)
 (* script's (rings 10, 6, 8, 12), for real slots only.                     *)
 (* THE TABLE for Hother_turn (61 scripts, 2026-12-26).                       *)
-(* PROVED for 48 (NonTerTurn.other_turn; ScriptEntry.served_value):
-     ring 6   OrangeNumber, Hidden1UpInPoleSpawner, YellowCoin,
+(* PROVED for 49 (NonTerTurn.other_turn; ScriptEntry.served_value):
+     ring 6   1Up (gMarioState->numLives++: that byte is LinkWalk.xcs, left
+              out of the walk's relation and of Hk), OrangeNumber,
+              Hidden1UpInPoleSpawner, YellowCoin,
               CoinFormationSpawn (SetBhv: it names itself a yellow coin; it
               writes raw word 27 of its parent, which no cell of H reads)
      ring 8   28, all but WaterSplash (seven of them clear raw word 22 of
               the parent or of Mario, SpawnWalk.c_fun; Fire also writes
               Mario's prevObj, which no cell of H reads)
      ring 12  all but the two below
-   LEFT, 13 (NonTerTurn.rest_value), by the store or call the walk refuses
+   LEFT, 12 (NonTerTurn.rest_value), by the store or call the walk refuses
    (a check run over every body they reach, 2026-12-26, not a lemma: all
    their other stores and calls pass, given a table entry):
-     1Up      gMarioState->numLives++ (bhv_1up_interact), only that.  Hk.hk_g
-              keeps the whole of gMarioStates: leave out numLives' cell
      RedCoin  raw 27 of parentObj, and parentObj itself := the nearest coin
-              star or NULL (OPT needs: the search returns a slot or NULL)
+              star or NULL (OPT needs: the search returns a slot or NULL).
+              Its second search is for bhvBowserCourseRedCoinStar, whose first
+              word (the list searched) NO clause pins: ObjWorld.scr_ok is
+              over BhvVM.vm_tab, which lacks it.  Pin it like EnvUnl.two
      Hidden1UpInPoleTrigger   raw 27 of the slot the same search returns
-     1UpWalking, Hidden1UpInPole   numLives; object_step: sObjFloor, and in
+     1UpWalking, Hidden1UpInPole   object_step: sObjFloor, and in
               obj_orient_graph gGfxPoolEnd and the matrix it hands out
               (OrientFoot.orient_run); obj_turn_toward_object (InPole only)
               stores at a computed index
