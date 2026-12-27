@@ -95,4 +95,8 @@ proofs/PinReturn.v
 proofs/Arch544.v
 proofs/RightArch.v
 proofs/RightWindow.v
+proofs/AirMaximum.v
+proofs/Departure1040.v
+proofs/LipBound.v
+proofs/LipOpt.v
 proofs/MainTheorem.v

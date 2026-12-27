@@ -42,6 +42,27 @@ Hard west gains 32.845 units of westward travel in three updates, at a cost of 4
 
 After the fastest departure we also tried 65 steering offsets for each of 12 durations before following facing. In 586 of the 780 schedules per A history the floor below Mario on 549 was 1509. A +5120 offset for seven updates gave +121.705482 on 1494 at 558. No freefall, T11 pair or box-star event appeared through 580 or the cutoff below Y −3600. The [separate landing search](exit1040.md) reaches wall 1038 by bouncing on 1502 and turning on 1191 from the original landing.
 
+## What Rocq optimized
+
+The [connected theorem](../../proofs/LipOpt.v) maximizes **positive forward speed** on 546. Position, yaw and time in the air are separate objectives. The [finite calculation](../../proofs/Departure1040.v) starts with the recorded slide vector, speed, stored slide yaw and camera yaw on 545. The exact single-precision words of all three snapshots are in the file. They are inputs to the theorem. The JP controller runs establish how to reach them independently.
+
+* The calculation uses the JP mesh at 1040, the arctangent and sine tables, and single-precision rotation, normalization, slope gain and friction. The generated code checks include the order of the X and Z assignments. The second one reads X after it changes. The speed field is computed before the slide vector is limited to 100. The model uses the positive very-slippery branch with unsquished analog input and no intervening velocity change.
+* The proof covers every signed byte pair. For maximum stick magnitude it bounds all 4,096 direction bins. For lesser magnitudes it checks the whole interior of the radius-64 disc after the dead zone, including extra integer pairs. A centered stick has zero strength. Each bound has a specific winning raw pair, checked by its Float32 bits. The replay tie counts and action classification are separate observations.
+* [AirMaximum](../../proofs/AirMaximum.v) proves that each operation in the ordinary positive airborne speed calculation is bounded by taking a full forward boost. The proof retains single-precision rounding after each operation. In the speed projection it allows an arbitrary heading at every step, so it does not force a landing. From the original and fastest snapshots respectively the exact three-update maxima after takeoff are +121.42322540283203 and **+122.58635711669922**. The JP controls reach both on 549. These are speed statements conditional on three ordinary airborne updates.
+* On the fast landing the ordinary slide-facing bound gives at most 512 yaw units either way. The proof checks both endpoint adjustments. The raw controller witnesses above attain the two extremes. There is no assertion that every intermediate facing occurs.
+
+## How much can another approach buy?
+
+Starting from +118.4783935546875 on 524, the 21 ordinary speed updates through 545 allow at most +121.62842559814453. The unsteered speed projection attains this ceiling. It need not put Mario on 1040. The fastest 545 landing tested is about 1.025 below it.
+
+[The wider bound](../../proofs/LipBound.v) allows a different landing after those 21 updates. For the same floor gain it gives a strict upper bound of **+123.19** at takeoff. The [specialization to the launch calculation](../../proofs/LipOpt.v) requires a positive old slide length at most 0.01 above incoming speed, finite rotated components of magnitude at most 512 each, a pre-normalization length of at least 80, and a finite loss factor from 0 to 1.000002. It accounts for rounding when restoring length, adding the slope vector and computing the displayed speed. That leaves less than 1.054 speed above the fastest replay within this family. It is an upper bound, with no claim that +123.19 is attainable.
+
+Different flight lengths, earlier action changes, velocity resets or collisions outside those conditions need independent checks. No theorem here executes the entire game, proves a global controller optimum, or excludes a box-star pickup.
+
+The full discipline audit checked both `departure_1040_checked` and `pss_speed_boundary`. All 94 modules are connected. The replay observations and the limits of the arithmetic model remain separate from the audit.
+
+## Replay
+
 Run these from the workspace with the [guide variables](../../docs/guide.md). The first mode is unbranched through 549, the second compares steering and the last sweeps the takeoff sticks.
 
 ~~~powershell
