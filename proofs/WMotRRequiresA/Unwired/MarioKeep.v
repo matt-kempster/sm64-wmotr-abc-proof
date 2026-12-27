@@ -1,8 +1,7 @@
 (* ======================================================================= *)
 (* MarioKeep.v -- OtherKeep.view_same and hold_same for Mario's own slot:    *)
-(* the running slot is km, and the step keeps his own cells but raw words    *)
-(* 22 and 27 (LidUpd.Dk: a particle spawn writes 22, bhv_mario_update's own  *)
-(* store writes 27).                                                        *)
+(* the running slot is km, and the step keeps his object's x and z (DM; all  *)
+(* the view reads of it).  dk_dm: LidUpd.Dk, all but raw 22 and 27, is more. *)
 (*   hold_same_m   H through such a step                                    *)
 (* All of NonTerWalk.H5: NonTerTurn.keep_h5 takes ring 0 too (its L4).      *)
 (* The copy of his state (raw 6..11, 15..20, 35..37) is not of this shape:   *)
@@ -25,6 +24,11 @@ Local Open Scope opt_scope.
 Module LU := LidUpd.
 Module LP := LidPlace.
 Local Opaque CM.load.
+
+(* his cells the view reads: his object's x and z *)
+Definition DM (d : Z) : Prop := 160 <= d < 164 \/ 168 <= d < 172.
+Lemma dk_dm : forall pool km m m', LU.KDg pool km LU.Dk m m' -> LU.KDg pool km DM m m'.
+Proof. intros pool km m m' K ch d x W L. apply (K ch d x); [ | exact L ]. intros i Hi. pose proof (W i Hi) as Q. unfold DM in Q. unfold LU.Dk. lia. Qed.
 
 Section MK.
 Variable lp : Clight.program.
@@ -65,14 +69,14 @@ Tactic Notation "glo" hyp(GK) hyp(H) constr(f) constr(ch) constr(id) constr(z) :
   | match ?A with Some _ => _ | None => None end = Some _ =>
     let E := fresh "E" in destruct A eqn:E; [ | discriminate H ];
     rewrite (opt_keep f _ _ _ eq_refl (fun x => GK ch id z x ltac:(vm_compute; reflexivity)) E) end.
-Theorem view_same_m : forall m' v, Hk m m' -> KD km LU.Dk m m' -> same_scr m' -> rd_view G m = Some v -> rd_view G m' = Some v.
+Theorem view_same_m : forall m' v, Hk m m' -> KD km DM m m' -> same_scr m' -> rd_view G m = Some v -> rd_view G m' = Some v.
 Proof.
   intros m' v K KO S H.
   assert (GK : forall ch id z x, g_ok ch id z = true -> gl G m ch id z = Some x -> gl G m' ch id z = Some x)
     by (intros ch id z x; exact (hk_gl' m m' ch id z x K)).
   pose proof (OtherKeep.trk_rng pool la rs m Vr 0%nat km ltac:(auto) Mi) as Rkm.
-  assert (KM : forall ch d x, rd_c ch d && (d + size_chunk ch <=? 224) = true -> CM.load ch m pool (km * OSZ + d) = Some x -> CM.load ch m' pool (km * OSZ + d) = Some x).
-  { intros ch d x D L. apply andb_prop in D as (D & _). exact (OtherKeep.dk_ld pool m m' km KO ch d x D L). }
+  assert (KM : forall ch d x, ((d =? 160) || (d =? 168)) && (size_chunk ch =? 4) = true -> CM.load ch m pool (km * OSZ + d) = Some x -> CM.load ch m' pool (km * OSZ + d) = Some x).
+  { intros ch d x D L. apply andb_prop in D as (D & Z4). apply Z.eqb_eq in Z4. rewrite CM.load_eq in L |- *. apply (KO ch d x); [ | exact L ]. intros i Hi. unfold DM. apply orb_prop in D as [D | D]; apply Z.eqb_eq in D; lia. }
   unfold rd_view in H |- *. rewrite Hp, Hl in H |- *.
   destruct (rd_unl G m) as [u|] eqn:Eu; [ | discriminate H ].
   assert (Eu' : rd_unl G m' = Some u).
@@ -105,7 +109,7 @@ Proof.
   - intros j x Ij. destruct (rin 4 _ _ j ltac:(auto) Rb Ij) as (I4 & R). apply OtherKeep.rd_bud_kd. apply (hk9 _ _ 4%nat j K ltac:(auto) I4). intros ->. congruence.
   - intros j x Ij. destruct (rin 9 _ _ j ltac:(auto) Rl Ij) as (I9 & R). apply OtherKeep.rd_lid_kd. apply (hk9 _ _ 9%nat j K ltac:(auto) I9). intros ->. congruence.
 Qed.
-Theorem hold_same_m : forall m', Hk m m' -> KD km LU.Dk m m' -> same_scr m' -> SDk m m' ->
+Theorem hold_same_m : forall m', Hk m m' -> KD km DM m m' -> same_scr m' -> SDk m m' ->
   LP.holdp G m -> LP.holdp G m'.
 Proof.
   intros m' K KO S (D' & O' & _) ((D & v & p1 & Rv & Sp1 & Hv & U1) & (p2 & la2 & lk & bk & Sp2 & Sl2 & RL & RB & HL & HB)).

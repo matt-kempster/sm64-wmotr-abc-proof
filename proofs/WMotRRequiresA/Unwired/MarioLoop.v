@@ -120,6 +120,6 @@ Proof.
   assert (S : OtherKeep.same_scr pool km m0 m).
   { exists b, o, o. split; [ exact Lc | ]. apply (pq_o m P Mint32 OW.O_CMD); [ | exact Lc ]. intros i Hi. unfold LidUpd.Dk. change OW.O_CMD with 460 in Hi. cbn [size_chunk] in Hi. lia. }
   split; [ | exact S ].
-  exact (MarioKeep.hold_same_m lp pool la gmo PB no so Hp Hl Hmo Gl rs km m0 Vr Vc Mi Ml Vk N9 Nl Nb m (pq_k m P) (pq_o m P) S (pq_d m P) H).
+  exact (MarioKeep.hold_same_m lp pool la gmo PB no so Hp Hl Hmo Gl rs km m0 Vr Vc Mi Ml Vk N9 Nl Nb m (pq_k m P) (MarioKeep.dk_dm _ _ _ _ (pq_o m P)) S (pq_d m P) H).
 Qed.
 End LOOP.
