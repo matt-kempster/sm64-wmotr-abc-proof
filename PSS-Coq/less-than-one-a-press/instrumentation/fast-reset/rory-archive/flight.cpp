@@ -1,12 +1,23 @@
 // First-bounce survey only. Ideal relative steering must be checked with raw controls.
 // See ../../docs/rory-pin.md (from the parent fast-reset directory).
 #include "../../late-1042/search/motion.h"
+// Track net downhill wall displacement after each pair of tests.
+// Callers choose when a new leg begins.
+struct ZCorrections {
+ double net=0, peak=0;
+ void add(float before,float after){
+  net+=double(after)-before;
+  peak=max(peak,net);
+ }
+};
 struct Air {
  M m; float vy=0,fh=0; int n=0,b=0,ph=0;
- int update(int rel){
+ int update(int rel,ZCorrections *correction=nullptr){
   auto &[x,y,z,v,yaw,f]=m;
+  float initial=z;
   wall(x,y+60,z,50,0);
   wall(x,y+30,z,24,0);
+  if(correction)correction->add(initial,z);
   f=floorAt(x,y,z,fh);if(!f)return -2;
   if(n>=30&&y-fh>500.f)return -1;
   n++;
@@ -16,8 +27,10 @@ struct Air {
   int status=0;
   for(int i=1;i<=4;i++){
    float u=x+dx,h=y+dy,w=z+dz;
+   float zBefore=w;
    int a=wall(u,h+150,w,50,i);
    int c=wall(u,h+30,w,50,i);
+   if(correction)correction->add(zBefore,w);
    int k=floorAt(u,h,w,fh);
    if(!k)return -2;
    f=k;x=u;z=w;y=h;

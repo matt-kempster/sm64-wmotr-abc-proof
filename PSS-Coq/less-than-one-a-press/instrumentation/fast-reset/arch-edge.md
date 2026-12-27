@@ -73,9 +73,9 @@ At **840/852**, braking update 365 gives +380.005 at yaw +7152. The modeled stic
 
 The C++ screen uses local single-precision motion, ideal angles and approximate static surface selection. It does not model controller rounding, camera state, action dispatch, object interactions or general ceiling responses. It treats the first high-speed slide as forward-facing. The specific 868 check examines potential ceiling interference separately. A model landing on a steep triangle could still fail in the game. Only the arch lines in the first section have controller evidence.
 
-## Where to spend the next tests
+## Following up on the rebound
 
-Try moving the **1585 rebound** closer to the finish while retaining height. On the slow-turn 985 line the advantage is the new steering window, but Mario comes down at Z 4160.291. The [older direct 2090 line](rory-arch.md#two-flights-from-the-arch) already reached Z 4792.488 on its first room landing at +220.566. Neither reaches the box in a useful airborne action. Rank new lines by the height and action they can carry toward the box, alongside speed. A charge at 840 alone has a second unresolved problem after takeoff.
+The [1585 follow-up](rebound1585.md) moved the 985 landing from Z 4160.291 to 4519.150. Even the better line comes down before the stairs. The [older direct 2090 line](rory-arch.md#two-flights-from-the-arch) reached Z 4792.488 on its first room landing at +220.566. Neither reaches the box in a useful airborne action. A charge at 840 alone has a second unresolved problem after takeoff.
 
 ## Reproduce
 

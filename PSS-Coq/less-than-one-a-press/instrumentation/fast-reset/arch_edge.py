@@ -140,6 +140,7 @@ def screen(movie, path):
     now = plans[0][0]
     g, s = charged(movie, True, now)
     successes, modes = Counter(), Counter()
+    confirmed = []
     best = ()
     for n, group in groupby(plans, lambda row: row[0]):
         while now < n:
@@ -163,6 +164,9 @@ def screen(movie, path):
             if q["act"] != p["act"] or q["speed"] <= 200 or q["timer"] or q["state"]:
                 continue
             successes[hit["floor"]] += 1
+            assert q["vy"] == 0
+            confirmed.append((*plan, i, hit["floor"], q["x"], q["y"], q["z"],
+                              q["speed"], q["yaw"], q["floor"]))
             best = max(best, (q["speed"],plan))
             bounce = None
             for _ in range(54):
@@ -177,6 +181,7 @@ def screen(movie, path):
     print("screen",len(data),len(plans),successes,best,modes)
     assert len(plans)==222 and sum(successes.values())==186
     assert best[0]==CASES["speed"][-1]
+    return confirmed
 
 
 def run(opt, writer):
