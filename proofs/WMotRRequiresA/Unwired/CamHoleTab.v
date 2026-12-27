@@ -25,6 +25,10 @@ Definition ch_cells : list ident :=
 (* the movement flags leave FP too; they are written by name only (ch_spc) *)
 Definition FLGID : ident := camera._gCameraMovementFlags.
 Definition ch_spc (x : ident) : bool := Pos.eqb x FLGID.
+(* gCamera, a pin: no body of the walk stores it (reset_camera and
+   update_camera are the only ones that do, and both are in ch_bad) *)
+Definition GCID : ident := camera._gCamera.
+Definition is_gc (l : expr) : bool := match l with Evar x _ => Pos.eqb x GCID | _ => false end.
 Definition ch_FP : list ident := filter (fun x => negb (mem_idf x (FLGID :: ch_cells))) cf_FP.
 (* bit 11 (CAM_MOVE_INIT_CAMERA) is never turned on: every store of the flags
    is `t = flags; flags = t & e` or `t | k`, k a constant without the bit *)
@@ -51,7 +55,7 @@ Definition fl_pair (lv : list ident) (a b : statement) : bool :=
   | _, _ => false end%bool.
 Fixpoint fl_stm (lv : list ident) (s : statement) : bool :=
   match s with
-  | Sassign l _ => negb (is_flg l)
+  | Sassign l _ => negb (is_flg l) && negb (is_gc l)
   | Ssequence a b => fl_pair lv a b || (fl_stm lv a && fl_stm lv b)
   | Sifthenelse _ a b | Sloop a b => fl_stm lv a && fl_stm lv b
   | Sswitch _ l => fl_ls lv l

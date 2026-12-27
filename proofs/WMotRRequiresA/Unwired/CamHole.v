@@ -74,7 +74,7 @@ Section BYTE.
   Variables (tab : ftab) (it : fitab) (Leaf : Clight.fundef -> fsig -> Prop).
   Hypothesis Hspc : forall x, ch_spc x = true -> mem_idf x XP = true /\ mem_idf x (map fst pins) = false.
   Hypothesis HInvS : forall x b, ch_spc x = true -> Genv.find_symbol ge x = Some b -> forall ch m z v m', Mem.store ch m b z v = Some m' -> Inv m -> Inv m'.
-  Hypothesis HflFP : mem_idf FLGID FP = false.
+  Hypothesis HflFP : mem_idf FLGID FP = false /\ mem_idf GCID FP = false.
   Notation St := (St ge FP pins cb co SZ nl Inv).
   Notation FR := (FR ge FP pins cb co SZ nl XP).
   Notation vokm := (vokm ge FP cb co SZ nl).
@@ -85,8 +85,11 @@ Section BYTE.
 
   Definition HB (m m' : mem) : Prop := Mem.unchanged_on (fun b z => b = cb /\ z = co + 48) m m'.
   (* the flags: still an int, bit 11 not turned on *)
-  Definition FK (m m' : mem) : Prop := forall bf f, Genv.find_symbol ge FLGID = Some bf -> Mem.load Mint16signed m bf 0 = Some (Vint f) ->
+  Definition FKF (m m' : mem) : Prop := forall bf f, Genv.find_symbol ge FLGID = Some bf -> Mem.load Mint16signed m bf 0 = Some (Vint f) ->
     exists f', Mem.load Mint16signed m' bf 0 = Some (Vint f') /\ (Int.testbit f' 11 = true -> Int.testbit f 11 = true).
+  (* and gCamera's cell is not written at all *)
+  Definition GK (m m' : mem) : Prop := Mem.unchanged_on (fun b _ => Genv.find_symbol ge GCID = Some b) m m'.
+  Definition FK (m m' : mem) : Prop := FKF m m' /\ GK m m'.
   Definition HK (m m' : mem) : Prop := HB m m' /\ FK m m'.
   Hypothesis HLeafK : forall fd pcs rc, Leaf fd (pcs, rc) -> forall m vargs t m' vres,
     eval_funcall function_entry2 ge m fd vargs t m' vres -> Forall2 (vokm m) pcs vargs -> St m -> HK m m'.
@@ -116,16 +119,18 @@ Section BYTE.
 
   Lemma HK_trans : forall a b c, HK a b -> HK b c -> HK a c.
   Proof.
-    intros a b c (A & A') (B & B'). split; [ exact (Mem.unchanged_on_trans _ _ _ _ A B) | ]. intros bf f S L.
+    intros a b c (A & A' & A2) (B & B' & B2). split; [ exact (Mem.unchanged_on_trans _ _ _ _ A B) | split; [ | exact (Mem.unchanged_on_trans _ _ _ _ A2 B2) ] ]. intros bf f S L.
     destruct (A' bf f S L) as (f1 & L1 & I1). destruct (B' bf f1 S L1) as (f2 & L2 & I2). exists f2. auto.
   Qed.
-  Lemma fk_unch : forall (P : block -> Z -> Prop) m m', Mem.unchanged_on P m m' -> (forall bf z, Genv.find_symbol ge FLGID = Some bf -> P bf z) -> FK m m'.
+  Lemma fkf_unch : forall (P : block -> Z -> Prop) m m', Mem.unchanged_on P m m' -> (forall bf z, Genv.find_symbol ge FLGID = Some bf -> P bf z) -> FKF m m'.
   Proof. intros P m m' U H bf f S L. exists f. split; [ | auto ]. exact (Mem.load_unchanged_on _ _ _ _ _ _ _ U (fun i _ => H bf i S) L). Qed.
-  Lemma fk_fr : forall XP0 m m', mem_idf FLGID XP0 = false -> CamFootSound.FR ge FP pins cb co SZ nl XP0 m m' -> FK m m'.
+  Lemma fk_unch : forall (P : block -> Z -> Prop) m m', Mem.unchanged_on P m m' -> (forall g bf z, Genv.find_symbol ge g = Some bf -> P bf z) -> FK m m'.
+  Proof. intros P m m' U H. split; [ exact (fkf_unch P m m' U (H FLGID)) | ]. eapply Mem.unchanged_on_implies; [ exact U | ]. intros b z S _. exact (H _ _ _ S). Qed.
+  Lemma fk_fr : forall XP0 m m', mem_idf FLGID XP0 = false -> CamFootSound.FR ge FP pins cb co SZ nl XP0 m m' -> FKF m m'.
   Proof.
-    intros XP0 m m' N (_ & U). apply (fk_unch _ _ _ U). intros bf z S. split; [ | split ].
+    intros XP0 m m' N (_ & U). apply (fkf_unch _ _ _ U). intros bf z S. split; [ | split ].
     - intros [(g & Hg & Hsg) | [Hl | (E & _)]].
-      + rewrite (Genv.genv_vars_inj ge _ _ Hsg S) in Hg. pose proof HflFP. congruence.
+      + rewrite (Genv.genv_vars_inj ge _ _ Hsg S) in Hg. pose proof (proj1 HflFP). congruence.
       + exact (Plt_strict _ (Plt_Ple_trans _ _ _ (HG _ _ S) Hl)).
       + exact (Hgcb _ _ S E).
     - intros (x & c & Hp & Hsx & _). rewrite (Genv.genv_vars_inj ge _ _ Hsx S) in Hp. destruct (Hspc FLGID (Pos.eqb_refl _)) as (_ & Np).
@@ -135,14 +140,38 @@ Section BYTE.
   Lemma store_ne : forall ch m b z v m', Mem.store ch m b z v = Some m' -> (b = cb -> z + size_chunk ch <= co + 48 \/ co + 49 <= z) -> HB m m'.
   Proof. intros ch m b z v m' S N. eapply Mem.store_unchanged_on; [ exact S | ]. intros i Hi (E & Ei). specialize (N E). lia. Qed.
 
+  (* a checked store whose left side is not gCamera by name *)
+  Lemma gk_store : forall spc ce lv tc e l r le m t le' m' out, CEok ce -> KEIL m lv e -> KTP m tc le -> St m ->
+    fp_storeF spc ce FP pins lv tc l r = true -> is_gc l = false -> exec_stmt function_entry2 ge e le m (Sassign l r) t le' m' out -> GK m m'.
+  Proof.
+    intros spc ce lv tc e l r le m t le' m' out Hce K P S Ok Ng X. inv X.
+    match goal with A : eval_lvalue _ _ _ _ l ?loc ?ofs ?bf, B : assign_loc _ _ _ ?loc ?ofs ?bf _ _ |- _ => rename A into Hl; rename B into Ha end.
+    assert (Hbv : MtxfBody.is_byval (typeof l) = true).
+    { unfold fp_storeF, fp_store in Ok. apply orb_prop in Ok as [Ok | Ok]; [ apply andb_prop in Ok as (Ok & _); exact Ok | ]. destruct l; try discriminate Ok. apply andb_prop in Ok as (Ok & _). apply andb_prop in Ok as (Ok & _). exact Ok. }
+    destruct (assign_store _ _ _ _ _ _ _ _ Ha Hbv) as (ch & v' & Hst & _).
+    eapply Mem.store_unchanged_on; [ exact Hst | ]. intros i _ Sg.
+    assert (Cv : (exists x ty, l = Evar x ty) \/ (forall x ty, l <> Evar x ty)) by (destruct l; try (right; intros; discriminate); left; eauto).
+    destruct Cv as [(x & ty & ->) | Nv].
+    - inv Hl.
+      + match goal with H : e ! x = Some _ |- _ => destruct (proj1 K _ _ _ H) as (_ & N & _) end. exact (Plt_strict _ (Plt_Ple_trans _ _ _ (HG _ _ Sg) N)).
+      + match goal with H : Genv.find_symbol _ x = Some _ |- _ => rewrite (Genv.genv_vars_inj ge _ _ H Sg) in Ng end. cbn [is_gc] in Ng. rewrite Pos.eqb_refl in Ng. discriminate Ng.
+    - pose proof (cf_lv ge FP pins cb co SZ nl HSZ Inv ce Hce lv tc e _ _ l _ _ _ K P S Hl) as (Hpc & _).
+      assert (Hs : fstorable (flv ce FP pins lv tc l) (chunk_size_of (typeof l)) = true).
+      { unfold fp_storeF, fp_store in Ok. apply orb_prop in Ok as [Ok | Ok]; [ apply andb_prop in Ok as (_ & Ok) | ]; destruct l; first [ exact Ok | discriminate Ok | exfalso; exact (Nv _ _ eq_refl) ]. }
+      assert (Nf : ~ FBn ge FP nl (Mem.nextblock m) loc).
+      { intros [(g & Hg & Hsg) | (N & _)]; [ rewrite (Genv.genv_vars_inj ge _ _ Hsg Sg) in Hg; pose proof (proj2 HflFP); congruence | exact (Plt_strict _ (Plt_Ple_trans _ _ _ (HG _ _ Sg) N)) ]. }
+      unfold pcm in Hpc. destruct (flv ce FP pins lv tc l); cbn [fpc] in Hpc; [ exact Hpc | exact (Nf Hpc) | exact (Hgcb _ _ Sg (proj1 Hpc)) | | discriminate Hs ].
+      destruct Hpc as [Hpc | Hpc]; [ exact (Nf Hpc) | exact (Hgcb _ _ Sg (proj1 Hpc)) ].
+  Qed.
+
   Lemma hk_store : forall ce lv tc e l r le m t le' m' out, CEok ce -> KEIL m lv e -> KTP m tc le -> St m ->
-    fp_storeF ch_spc ce FP pins lv tc l r = true -> ch_store ce FP pins lv tc l = true -> is_flg l = false ->
+    fp_storeF ch_spc ce FP pins lv tc l r = true -> ch_store ce FP pins lv tc l = true -> is_flg l = false -> is_gc l = false ->
     exec_stmt function_entry2 ge e le m (Sassign l r) t le' m' out -> HK m m'.
   Proof.
-    intros ce lv tc e l r le m t le' m' out Hce K P S Ok Hh Nf0 X.
+    intros ce lv tc e l r le m t le' m' out Hce K P S Ok Hh Nf0 Ng X. pose proof (gk_store _ _ _ _ _ _ _ _ _ _ _ _ _ Hce K P S Ok Ng X) as Gk0.
     assert (Ok' : fp_store ce FP pins lv tc l r = true).
     { unfold fp_storeF in Ok. apply orb_prop in Ok as [Ok | Ok]; [ exact Ok | exfalso ]. destruct l; try discriminate Ok. cbn [is_flg] in Nf0. rewrite Nf0, andb_false_r in Ok. discriminate Ok. }
-    clear Ok. rename Ok' into Ok. split; [ | exact (fk_fr [] m m' eq_refl (proj1 (CamFootSound.cf_store ge FP pins cb co SZ nl HSZ HG HPfp HPcb [] Inv HInv ce Hce lv tc e l r le m t le' m' out Ok K P S X))) ].
+    clear Ok. rename Ok' into Ok. split; [ | exact (conj (fk_fr [] m m' eq_refl (proj1 (CamFootSound.cf_store ge FP pins cb co SZ nl HSZ HG HPfp HPcb [] Inv HInv ce Hce lv tc e l r le m t le' m' out Ok K P S X))) Gk0) ].
     inv X.
     match goal with A : eval_lvalue _ _ _ _ l ?loc ?ofs ?bf, B : assign_loc _ _ _ ?loc ?ofs ?bf _ _ |- _ => rename A into Hl; rename B into Ha end.
     unfold fp_store in Ok. apply andb_prop in Ok as (Hbv & Hcl).
@@ -209,6 +238,7 @@ Section BYTE.
     cbn [Mem.loadv Mem.storev] in *. change (Ptrofs.unsigned Ptrofs.zero) with 0 in *.
     match goal with X : Mem.store _ _ _ _ _ = Some _ |- _ => rename X into St0 end. match goal with X : Mem.load _ _ _ _ = Some _ |- _ => rename X into Ld0 end.
     split. { apply (store_ne _ _ _ _ _ _ St0). intros ->. match goal with X : Genv.find_symbol _ FLGID = Some _ |- _ => destruct (Hgcb _ _ X eq_refl) end. }
+    split. 2: { eapply Mem.store_unchanged_on; [ exact St0 | ]. intros i _ Sg. match goal with X : Genv.find_symbol _ FLGID = Some _ |- _ => discriminate (Genv.genv_vars_inj ge _ _ X Sg) end. }
     intros bf f S L. match goal with X : Genv.find_symbol _ FLGID = Some _ |- _ => rewrite S in X; injection X as <- end. rewrite L in Ld0. injection Ld0 as <-.
     match goal with X : eval_expr _ _ _ _ r _, C : sem_cast _ _ _ _ = Some _ |- _ => destruct (fl_rhs_ok _ _ _ _ _ _ _ _ _ Hr (PTree.gss _ _ _) X C) as (f' & -> & I) end.
     exists (Int.sign_ext 16 f'). split; [ rewrite (Mem.load_store_same _ _ _ _ _ _ St0); cbn [Val.load_result]; rewrite Int.sign_ext_idem by lia; reflexivity | rewrite bit11; exact I ].
@@ -268,9 +298,9 @@ Section BYTE.
         exact (fvok_mono _ _ _ _ _ _ _ _ _ _ N1 (PrintBodies.forall2_nth _ _ _ _ _ _ Hva Hc Hvi)). }
     assert (Hs1 : St m1).
     { split; [ exact (pins_unch ge FP pins cb co SZ nl HG HPfp HPcb Inv HInv _ _ HP Hnl (av_unchanged_on _ _ _ _ _ _ _ Hav)) | exact (Ple_trans _ _ _ Hnl N1) ]. }
-    apply (HK_trans m m1 m3); [ exact (conj (av_unchanged_on _ _ _ _ _ _ _ Hav) (fk_unch (fun _ _ => True) _ _ (av_unchanged_on _ _ _ _ _ _ _ Hav) (fun _ _ _ => I))) | ].
+    apply (HK_trans m m1 m3); [ exact (conj (av_unchanged_on _ _ _ _ _ _ _ Hav) (fk_unch (fun _ _ => True) _ _ (av_unchanged_on _ _ _ _ _ _ _ Hav) (fun _ _ _ _ => I))) | ].
     apply (HK_trans m1 m2 m3); [ exact (IHb ce lv tc rc Hce K1 Hsw Hk Hf HP1 Hs1) | ].
-    split. 2: { apply (fk_unch (fun b _ => Plt b nl) m2 m3); [ | intros bf z S; exact (HG _ _ S) ].
+    split. 2: { apply (fk_unch (fun b _ => Plt b nl) m2 m3); [ | intros g bf z S; exact (HG _ _ S) ].
       apply (free_list_unchanged_on _ _ _ _ Hfree). intros b lo hi i Hin _ Q. destruct (boe_inv ge _ _ _ _ Hin) as (id & ty & He). destruct (Hblk _ _ _ He) as (B1 & _).
       exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q (Ple_trans _ _ _ Hnl B1))). }
     apply (free_list_unchanged_on _ _ _ _ Hfree). intros b lo hi i Hin _ (-> & _).
@@ -312,11 +342,12 @@ Section BYTE.
     (forall e le m s t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out -> PsK e le m s t le' m' out) /\
     (forall m fd vargs t m' vres, eval_funcall function_entry2 ge m fd vargs t m' vres -> PfK m fd vargs t m' vres).
   Proof.
-    assert (Rf : forall m, HK m m) by (intros m0; split; [ apply Mem.unchanged_on_refl | intros bf f S L; exists f; auto ]).
+    assert (Rf : forall m, HK m m) by (intros m0; split; [ apply Mem.unchanged_on_refl | split; [ intros bf f S L; exists f; auto | apply Mem.unchanged_on_refl ] ]).
     apply (exec_stmt_funcall_ind function_entry2 ge PsK PfK); unfold PsK.
     - intros; apply Rf.
     - intros e le m a1 a2 loc ofs bf v2 v m' Hl Hr Hc Ha ce lv tc rc Hce K Ch Hh Hf P S. cbn [SpawnBodies.sw_chk ch_stm fl_stm] in Ch, Hh, Hf.
-      exact (hk_store ce lv tc e a1 a2 le m _ _ m' _ Hce K P S Ch Hh (proj1 (negb_true_iff _) Hf) (exec_Sassign _ _ _ _ _ _ _ _ _ _ _ _ _ Hl Hr Hc Ha)).
+      apply andb_prop in Hf as (Hf & Hg0).
+      exact (hk_store ce lv tc e a1 a2 le m _ _ m' _ Hce K P S Ch Hh (proj1 (negb_true_iff _) Hf) (proj1 (negb_true_iff _) Hg0) (exec_Sassign _ _ _ _ _ _ _ _ _ _ _ _ _ Hl Hr Hc Ha)).
     - intros; apply Rf.
     - intros e le m optid a al targs tres cc vf vargs fd t m' vres Hcf Hev Hel Hff Hty _ IHf ce lv tc rc Hce K Ch Hh Hf P S.
       exact (hk_call ce lv tc e optid a al le m targs tres cc vf vargs fd t m' vres Hce K Ch P S Hcf Hev Hel Hff Hty IHf).
@@ -374,7 +405,7 @@ Proof.
   destruct (ft_find_app _ _ _ _ H) as [Hw | Hl]; [ left; exact (ft_find_walk _ _ _ Hw) | right; exact Hl ].
 Qed.
 Definition ch_XP : list ident := FLGID :: cf_XP.
-Lemma ch_flg_chk : mem_idf FLGID ch_FP = false /\ mem_idf FLGID (map fst ch_pins) = false /\ mem_idf FLGID cf_XP = false /\ mem_idf FLGID LsContract.ls_ids = false.
+Lemma ch_flg_chk : (mem_idf FLGID ch_FP = false /\ mem_idf GCID ch_FP = false) /\ mem_idf FLGID (map fst ch_pins) = false /\ mem_idf FLGID cf_XP = false /\ mem_idf FLGID LsContract.ls_ids = false.
 Proof. repeat split; vm_compute; reflexivity. Qed.
 Lemma ch_aud_in : forallb (fun g => mem_idf g ch_FP || mem_idf g cf_XP) AudioWire.cam_aud_ids = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -560,7 +591,7 @@ Section CH.
   Proof. intros m c v H b o E. pose proof (H b o E) as X. unfold cf_SZ. destruct c; cbn [fpc] in *; intuition lia. Qed.
   Lemma lf_both : forall fd pcs rc, chLeaf fd (pcs, rc) -> forall m vargs t m' vres, eval_funcall function_entry2 ge m fd vargs t m' vres ->
     Forall2 (vokm ge ch_FP cb co cf_SZ nl m) pcs vargs -> St ge ch_FP ch_pins cb co cf_SZ nl AI m ->
-    (FR ge ch_FP ch_pins cb co cf_SZ nl cf_XP m m' /\ St ge ch_FP ch_pins cb co cf_SZ nl AI m' /\ vokm ge ch_FP cb co cf_SZ nl m' rc vres) /\ HB cb co m m'.
+    (FR ge ch_FP ch_pins cb co cf_SZ nl cf_XP m m' /\ St ge ch_FP ch_pins cb co cf_SZ nl AI m' /\ vokm ge ch_FP cb co cf_SZ nl m' rc vres) /\ HB cb co m m' /\ GK ge m m'.
   Proof.
     intros fd pcs rc (fid & b & Hf & Hs & Hff) m vargs t m' vres X Hva ((HP & HI) & Hnl).
     destruct (ch_leaf_inv _ _ Hf) as (Nn & p0 & r0 & Hf0 & E & Sh). injection E as -> ->.
@@ -577,9 +608,15 @@ Section CH.
         * exact (Plt_strict _ (Plt_Ple_trans _ _ _ (HG _ _ Hsx) Hl)).
         * exact (Hgcb _ _ Hsx Eb).
       + intros (g & Hg & Hsg). rewrite (Genv.genv_vars_inj ge _ _ Hsg Hsx) in Hg. congruence.
-    - eapply Mem.unchanged_on_implies; [ exact U | ]. intros b0 z (-> & ->) _. split; [ | split; [ exact (Q0 _ _) | ] ].
+    - split; [ | eapply Mem.unchanged_on_implies; [ exact U | ]; intros b0 z Hsx _; destruct (ch_pin_off GCID (fC cf_SZ) eq_refl) as (O1 & O2); split; [ | split; [ exact (Q0 _ _) | ] ] ].
+      { eapply Mem.unchanged_on_implies; [ exact U | ]. intros b0 z (-> & ->) _. split; [ | split; [ exact (Q0 _ _) | ] ].
       + intros [(g & _ & Hsg) | [Hl | (_ & L)]]; [ exact (Hgcb _ _ Hsg eq_refl) | exact (Plt_strict _ (Plt_Ple_trans _ _ _ Hcbnl Hl)) | lia ].
-      + intros (g & _ & Hsg). exact (Hgcb _ _ Hsg eq_refl).
+      + intros (g & _ & Hsg). exact (Hgcb _ _ Hsg eq_refl). }
+      + intros [(g & Hg & Hsg) | [Hl | (Eb & _)]].
+        * rewrite (Genv.genv_vars_inj ge _ _ Hsg Hsx) in Hg. congruence.
+        * exact (Plt_strict _ (Plt_Ple_trans _ _ _ (HG _ _ Hsx) Hl)).
+        * exact (Hgcb _ _ Hsx Eb).
+      + intros (g & Hg & Hsg). rewrite (Genv.genv_vars_inj ge _ _ Hsg Hsx) in Hg. congruence.
   Qed.
 
   Lemma ch_spc_ok : forall x, ch_spc x = true -> mem_idf x ch_XP = true /\ mem_idf x (map fst ch_pins) = false.
@@ -596,8 +633,8 @@ Section CH.
     intros XP XP' m m' H (P & U). split; [ exact P | ]. eapply Mem.unchanged_on_implies; [ exact U | ]. intros b z (A & B & C) _. split; [ exact A | split; [ exact B | ] ].
     intros (g & Hg & S). apply C. exists g. auto.
   Qed.
-  Lemma lf_FK : forall m m', FR ge ch_FP ch_pins cb co cf_SZ nl cf_XP m m' -> FK ge m m'.
-  Proof. intros m m'. exact (fk_fr ge ch_FP ch_pins cb co nl HG Hgcb ch_XP ch_spc_ok (proj1 ch_flg_chk) cf_XP m m' (proj1 (proj2 (proj2 ch_flg_chk)))). Qed.
+  Lemma lf_FK : forall m m', FR ge ch_FP ch_pins cb co cf_SZ nl cf_XP m m' -> GK ge m m' -> FK ge m m'.
+  Proof. intros m m' F Gk. exact (conj (fk_fr ge ch_FP ch_pins cb co nl HG Hgcb ch_XP ch_spc_ok (proj1 ch_flg_chk) cf_XP m m' (proj1 (proj2 (proj2 ch_flg_chk))) F) Gk). Qed.
 
   Notation GoodC := (GoodK ge ch_FP ch_pins ch_tab ch_it chLeaf).
   Lemma ch_tab_good : forall fid s, ft_find fid ch_tab = Some s -> forall b fd, Genv.find_symbol ge fid = Some b ->
@@ -634,7 +671,7 @@ Section CH.
       ch_tab ch_it chLeaf ch_spc_ok ch_HInvS (proj1 ch_flg_chk) _ _ ch_tab_good ch_it_good fd pcs rc (ch_tab_good fid _ Hf b fd Hs Hff) m vargs t m' vres X).
     - intros fd0 [p r] L m0 va t0 m0' vr X0 A S. destruct (proj1 (lf_both fd0 p r L m0 va t0 m0' vr X0 A S)) as (F & R). split; [ | exact R ].
       apply (fr_mono cf_XP); [ | exact F ]. intros x H. unfold ch_XP. cbn [mem_idf existsb]. unfold mem_idf in H. rewrite H. apply orb_true_r.
-    - intros fd0 p r L m0 va t0 m0' vr X0 A S. destruct (lf_both fd0 p r L m0 va t0 m0' vr X0 A S) as ((F & _) & B). exact (conj B (lf_FK _ _ F)).
+    - intros fd0 p r L m0 va t0 m0' vr X0 A S. destruct (lf_both fd0 p r L m0 va t0 m0' vr X0 A S) as ((F & _) & B & Gk). exact (conj B (lf_FK _ _ F Gk)).
   Qed.
   (* what clause H reads *)
   Lemma ch_cell_same : forall m m', FR ge ch_FP ch_pins cb co cf_SZ nl ch_XP m m' -> Ple nl (Mem.nextblock m) ->
@@ -650,6 +687,8 @@ Section CH.
     - intros (x & c & Hp & Hsx & _). rewrite (Genv.genv_vars_inj ge _ _ Hsx S) in Hp. rewrite (In_mem_idf _ _ (pin_of_in _ _ _ Hp)) in E3. discriminate E3.
     - intros (g & Hg & Hsg). rewrite (Genv.genv_vars_inj ge _ _ Hsg S) in Hg. congruence.
   Qed.
+  Lemma gc_same : forall m m', FK ge m m' -> Ple nl (Mem.nextblock m) -> forall b, Genv.find_symbol ge GCID = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z.
+  Proof. intros m m' (_ & U) Hnl b S ch z. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U); [ exact (Plt_Ple_trans _ _ _ (HG _ _ S) Hnl) | intros; exact S ]. Qed.
   Lemma ch_cut_same : forall m m', HB cb co m m' -> Ple nl (Mem.nextblock m) -> Mem.load Mint8unsigned m' cb (co + 48) = Mem.load Mint8unsigned m cb (co + 48).
   Proof.
     intros m m' U Hnl. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U); [ exact (Plt_Ple_trans _ _ _ Hcbnl Hnl) | ].

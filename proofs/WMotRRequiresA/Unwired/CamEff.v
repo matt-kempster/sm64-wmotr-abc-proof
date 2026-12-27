@@ -138,16 +138,16 @@ Section EFF.
   Proof. intros X. exact (CamFootSound.FR_nb ge ch_FP ch_pins cb co cf_SZ nl X). Qed.
   Lemma FK_tr : forall a b c, FK a b -> FK b c -> FK a c.
   Proof.
-    intros a b c A' B' bf f S L.
+    intros a b c (A' & A2) (B' & B2). split; [ | exact (Mem.unchanged_on_trans _ _ _ _ A2 B2) ]. intros bf f S L.
     destruct (A' bf f S L) as (f1 & L1 & I1). destruct (B' bf f1 S L1) as (f2 & L2 & I2). exists f2. auto.
   Qed.
   Lemma FK_rf : forall a, FK a a.
-  Proof. intros a bf f S L. exists f. auto. Qed.
+  Proof. intros a. split; [ intros bf f S L; exists f; auto | apply Mem.unchanged_on_refl ]. Qed.
   Lemma XP2_ch : forall m m', FR ch_XP m m' -> FR XP2 m m'.
   Proof.
     intros m m'. apply (fr_mono lp cb co nl). intros x H. unfold mem_idf in *. apply existsb_exists in H as (y & I & E). apply existsb_exists. exists y. split; [ apply in_or_app; right; exact I | exact E ].
   Qed.
-  Lemma XP2_ts : forall m m', FR X5 m m' -> FR XP2 m m' /\ FK m m'.
+  Lemma XP2_ts : forall m m', FR X5 m m' -> FR XP2 m m' /\ FKF ge m m'.
   Proof.
     intros m m' F. split.
     - revert F. apply (fr_mono lp cb co nl). intros x H. unfold mem_idf in *. apply existsb_exists in H as (y & I & E). apply existsb_exists. exists y. split; [ apply in_or_app; left; exact I | exact E ].
@@ -162,13 +162,14 @@ Section EFF.
     pose proof (proj1 (forallb_forall _ _) tsf_ls x I) as N. cbv beta in N. rewrite (In_mem_idf _ _ Hg) in N. discriminate N.
   Qed.
   (* a store of the timer or the stop word by name, or into the footprint *)
-  Lemma ts_store : forall ce lv tc e l r le m t le' m' out, CEok ce -> fp_storeF TSF ce ch_FP ch_pins lv tc l r = true ->
+  Lemma ts_store : forall ce lv tc e l r le m t le' m' out, CEok ce -> fp_storeF TSF ce ch_FP ch_pins lv tc l r = true -> is_gc l = false ->
     KEIL m lv e -> KTP m tc le -> St m -> exec_stmt function_entry2 ge e le m (Sassign l r) t le' m' out -> FR XP2 m m' /\ FK m m' /\ St m'.
   Proof.
-    intros ce lv tc e l r le m t le' m' out Hce Ok K P S X.
+    intros ce lv tc e l r le m t le' m' out Hce Ok Ng K P S X.
     destruct (CamFlag.sf_store ge ch_FP ch_pins cb co cf_SZ nl HSZ HG (fun x c H => proj1 (ch_pin_off x c H)) (fun x _ b _ Q => Hgcb x b Q) X5 AI
       (ch_HInv lp cb co Hgcb nl HG cf_SZ ch_pins (or_intror eq_refl)) TSF tsf_chk tsf_InvS ce Hce lv tc e l r le m t le' m' out Ok K P S X) as (F & S').
-    destruct (XP2_ts _ _ F) as (F2 & Fk). auto.
+    destruct (XP2_ts _ _ F) as (F2 & Fk). split; [ exact F2 | split; [ split; [ exact Fk | ] | exact S' ] ].
+    eapply (gk_store ge ch_FP ch_pins cb co nl); try eassumption; try exact (proj1 ch_flg_chk).
   Qed.
 
   (* ---- 2. the three functions whose effect is read off their arguments ---- *)
@@ -234,7 +235,7 @@ Section EFF.
       all: repeat match goal with H : sem_binary_operation _ _ _ _ _ _ _ = Some _ |- _ => cbn in H; injection H as <- end.
       all: match goal with H : sem_cast _ _ _ _ = Some _ |- _ => cbn in H; injection H as <- end; assumption. }
     destruct Y as (le & t1 & le1 & r & X1 & Ev & Ok & St1).
-    destruct (ts_store _ [] (fun _ => fA) empty_env _ r le m t1 le1 m' Out_normal (fun id c Hc => linkorder_comp_env_extends lp _ id c (cfLO lp H12 21%nat _ eq_refl) Hc) Ok
+    destruct (ts_store _ [] (fun _ => fA) empty_env _ r le m t1 le1 m' Out_normal (fun id c Hc => linkorder_comp_env_extends lp _ id c (cfLO lp H12 21%nat _ eq_refl) Hc) Ok eq_refl
       (empty_keil m) (ktp_any m le) S0 X1) as (F1 & F2 & F3).
     refine (conj F1 (conj F3 (conj Ev (conj F2 _)))).
     assert (Z : exists bt v, Genv.find_symbol ge TS = Some bt /\ Mem.store Mint32 m bt 0 v = Some m').
@@ -315,8 +316,8 @@ Section EFF.
       apply (fr_mono lp cb co nl cf_XP); [ | exact F ]. intros x H. unfold ch_XP. cbn [mem_idf existsb]. unfold mem_idf in H. rewrite H. apply orb_true_r. }
     assert (L2 : forall fd pcs rc0, chLeaf lp fd (pcs, rc0) -> forall m0 vargs t0 m0' vres,
       eval_funcall function_entry2 ge m0 fd vargs t0 m0' vres -> Forall2 (vokm m0) pcs vargs -> St m0 -> HK ge cb co m0 m0').
-    { intros fd0 p r L m0 va t0 m0' vr X0 A S0. destruct (ch_leaf_both fd0 p r L m0 va t0 m0' vr X0 A S0) as ((F & _) & B).
-      exact (conj B (lf_FK lp cb co Hgcb nl HG _ _ F)). }
+    { intros fd0 p r L m0 va t0 m0' vr X0 A S0. destruct (ch_leaf_both fd0 p r L m0 va t0 m0' vr X0 A S0) as ((F & _) & B & Gk).
+      exact (conj B (lf_FK lp cb co Hgcb nl HG _ _ F Gk)). }
     pose proof (CamFlag.sf_mutual ge ch_FP ch_pins cb co cf_SZ nl HSZ HG (fun x c H => proj1 (ch_pin_off x c H)) (fun x _ b _ Q => Hgcb x b Q) ch_XP AI
       (ch_HInv lp cb co Hgcb nl HG cf_SZ ch_pins (or_intror eq_refl)) ch_spc ch_spc_ok (ch_HInvS lp) ch_tab ch_it (chLeaf lp) L1
       (tabG ge ch_FP ch_pins ch_tab ch_it (chLeaf lp) (ch_tab_good lp H12))
@@ -338,7 +339,10 @@ Section EFF.
     KEIL m lv e -> KTP m tc le -> St m -> le' = le /\ out = Out_normal /\ FR XP2 m m' /\ St m' /\ FK m m' /\ EF x m m'.
   Proof.
     intros l r x H e le m t le' m' out X K P S. unfold e_store in H. destruct (fp_storeF _ ce ch_FP ch_pins lv tc l r) eqn:Ok; [ | discriminate H ]. cbn [negb] in H.
-    destruct (ts_store ce lv tc e l r le m t le' m' out Hce (storeF_mono _ _ Ok) K P S X) as (F & Fk & S').
+    assert (Ng : is_gc l = false).
+    { destruct l; try reflexivity. cbn [is_gc]. destruct (Pos.eqb_spec i GCID) as [-> | _]; [ | reflexivity ]. destruct (kval r); [ | discriminate H ].
+      change (Pos.eqb GCID TIMER) with false in H. change (Pos.eqb GCID OBJC) with false in H. change (Pos.eqb GCID RECC) with false in H. discriminate H. }
+    destruct (ts_store ce lv tc e l r le m t le' m' out Hce (storeF_mono _ _ Ok) Ng K P S X) as (F & Fk & S').
     destruct (kval r) as [n|] eqn:Kv; [ | discriminate H ]. inv X.
     match goal with E : eval_expr _ _ _ _ r ?w |- _ => destruct (kval_ok _ _ _ _ _ _ _ Kv E) as (-> & Tr) end.
     match goal with C : sem_cast _ _ _ _ = Some _ |- _ => rename C into Hc end. match goal with C : assign_loc _ _ _ _ _ _ _ _ |- _ => rename C into Ha end.
@@ -619,7 +623,10 @@ Section EFF.
       destruct (boe_inv ge _ _ _ _ Hin) as (id & ty & He). destruct (Hblk _ _ _ He) as (B1 & _).
       exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q (Ple_trans _ _ _ Hnl B1))). }
     refine (conj F (conj S' (conj V (conj _ _)))).
-    - intros bf f0 S L. rewrite <- (Ka bf _ _ (HG _ _ S)) in L. destruct (Fk bf f0 S L) as (f1 & L1 & Q). exists f1. rewrite (Kf bf _ _ (HG _ _ S)). auto.
+    - split. 2: { refine (Mem.unchanged_on_trans _ _ _ _ (av_unchanged_on ge _ _ _ _ _ _ Hav) (Mem.unchanged_on_trans _ _ _ _ (proj2 Fk) _)).
+        apply (free_list_unchanged_on _ _ _ _ Hfree). intros b0 lo hi i Hin _ Q. destruct (boe_inv ge _ _ _ _ Hin) as (id & ty & He). destruct (Hblk _ _ _ He) as (B1 & _).
+        exact (Plt_strict _ (Plt_Ple_trans _ _ _ (HG _ _ Q) (Ple_trans _ _ _ Hnl B1))). }
+      destruct Fk as (Fk & _). intros bf f0 S L. rewrite <- (Ka bf _ _ (HG _ _ S)) in L. destruct (Fk bf f0 S L) as (f1 & L1 & Q). exists f1. rewrite (Kf bf _ _ (HG _ _ S)). auto.
     - refine (HD m1 m2 Ka Kf _). match type of Hor with outcome_result_value ?o _ _ _ => destruct o end; cbn [outcome_result_value] in *; try contradiction; exact D.
   Qed.
   Lemma EF_old : forall x m m1 m2 m3, olds m m1 -> olds m2 m3 -> EF x m1 m2 -> EF x m m3.

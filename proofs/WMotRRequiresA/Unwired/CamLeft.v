@@ -140,7 +140,7 @@ Section LEFT.
         destruct (peq tq camera._cutscene) as [-> | _]; [ injection Hg as <-; intros bq oq E; discriminate E | ].
         destruct (peq tq camera._c) as [-> | _]; [ injection Hg as <-; exact (cp_ok m) | ].
         rewrite PTree.gempty in Hg; discriminate Hg. }
-      destruct (ts_store lp cb co HSZ Hgcb nl HG ce [] st_tc empty_env _ _ _ _ _ _ _ _ cam_ce st_asg_ok (empty_keil nl m) P S0 XA) as (F1 & K1 & S1).
+      destruct (ts_store lp cb co HSZ Hgcb nl HG ce [] st_tc empty_env _ _ _ _ _ _ _ _ cam_ce st_asg_ok eq_refl (empty_keil nl m) P S0 XA) as (F1 & K1 & S1).
       destruct (cut_write _ _ _ camera._c _ _ _ _ _ n Lc XA eq_refl (fun v E => tv_inv _ _ _ _ _ _ _ _ E Ln)) as (-> & _ & W1 & T1 & U1 & Z1). rewrite Zn in W1.
       inv XC. match goal with H : classify_fun _ = _ |- _ => cbn in H; injection H as <- <- <- end.
       match goal with H : eval_expr _ _ _ _ (Evar _ _) _ |- _ => inv H end.
