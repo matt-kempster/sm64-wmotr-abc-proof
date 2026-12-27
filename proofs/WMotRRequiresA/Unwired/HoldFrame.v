@@ -519,7 +519,6 @@ Proof.
   - exact (C 3%nat _ _ Sc St eq_refl eq_refl eq_refl Hterrain).
   - exact (C 4%nat _ _ St Sn0 eq_refl eq_refl eq_refl Hplatform).
   - exact (C 5%nat _ _ Sn0 Sn0 eq_refl eq_refl eq_refl Hcollisions).
-  - destruct (N16 eq_refl).
   - exact (C 7%nat _ _ Sn1 Su eq_refl eq_refl eq_refl unload_hold).
   - exact (C 8%nat _ _ Su Sp eq_refl eq_refl eq_refl mplat_hold).
   - exact (C 9%nat _ _ Sp Sp eq_refl eq_refl eq_refl D3).
@@ -532,7 +531,7 @@ Proof.
   intros b j Fb Hj. destruct (Nat.eq_dec j 16) as [-> | N].
   - rewrite (cnth 6%nat 16%nat OLP._update_non_terrain_objects eq_refl eq_refl). apply OP.srel_call; [ reflexivity | | ].
     + unfold OP.uo_env. rewrite PTree.gso; [ apply PTree.gempty | ]. intros E.
-      pose proof (proj1 (forallb_forall _ _) OP.uo_env_callees OLP._update_non_terrain_objects (OP.existsb_in _ _ eq_refl)) as Q. cbv beta in Q. rewrite E, Pos.eqb_refl in Q. discriminate Q.
+      pose proof (proj1 (forallb_forall _ _) OP.uo_env_callees OLP._update_non_terrain_objects (OP.existsb_in OLP._update_non_terrain_objects OP.uo_callees ltac:(vm_compute; reflexivity))) as Q. cbv beta in Q. rewrite E, Pos.eqb_refl in Q. discriminate Q.
     + intros bf fd m vargs t m' vr Sf Ff ((Ha & _) & Hh) E. exact (Hnonterrain bf fd m vargs t m' vr Sf Ff (conj Ha Hh) E).
   - intros le m t le' m' out (Ha & Hh) E.
     exact (conj (piece b j Fb Hj N _ _ _ _ _ _ (conj Ha (proj1 Hh)) E) (Hex b j Fb ltac:(lia) N _ _ _ _ _ _ (conj Ha Hh) E)).

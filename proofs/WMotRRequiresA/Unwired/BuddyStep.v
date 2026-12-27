@@ -488,12 +488,12 @@ Proof. intros K. apply (nu_held v0 b0 H0 B0 A3). apply (nheld v0 b0 B0). tauto. 
 (* nothing but the requests moved, and the lids do not care *)
 Lemma fin_req : forall ob rc, obk v0 ob -> ob = v_obj v0 /\ rc = v_rec v0 \/ none_unl v0 -> Fin v0 (v_unl v0) A_READ 8 ob rc (bb b0 (b_a b0) (b_s b0) 0).
 Proof.
-  intros ob rc Ob K. rewrite A3. destruct K as [(-> & ->) | K].
+  intros ob rc Hob K. rewrite A3. destruct K as [(-> & ->) | K].
   - apply (fin_cam v0 b0 H0 B0 A3); [ left; reflexivity | left; reflexivity | right; reflexivity ].
-  - apply (fin_free v0 b0 H0 B0 A3 K); [ exact Ob | left; lia ].
+  - apply (fin_free v0 b0 H0 B0 A3 K); [ exact Hob | left; lia ].
 Qed.
 Lemma fin_go : none_unl v0 -> forall ob rc s, obk v0 ob -> Fin v0 (v_unl v0) A_READ 9 ob rc (bb b0 0 s 0).
-Proof. intros K ob rc s Ob. apply (fin_free v0 b0 H0 B0 A3 K); [ exact Ob | right; reflexivity ]. Qed.
+Proof. intros K ob rc s Hob. apply (fin_free v0 b0 H0 B0 A3 K); [ exact Hob | right; reflexivity ]. Qed.
 
 Theorem cannon_run : forall m d1 d2 t0 m' vr, S8b m -> b_r b0 = 1 ->
   eval_funcall function_entry2 ge m (Internal OB.f_bobomb_buddy_cannon_dialog) [d1; d2] t0 m' vr -> Ok m'.
@@ -528,9 +528,9 @@ Proof.
     intros vq m1 C. drop. destruct (Hcod _ _ _ _ _ _ _ _ _ _ _ T C) as (r & -> & Rr & K). clear C T.
     sq. sx16. rewrite LidStep.eq_repr by lia.
     assert (T : exists ob rc, obk v0 ob /\ St m1 (v_unl v0) A_READ 8 ob rc b0) by (destruct K as [(_ & T) | [(_ & T) | (_ & _ & T)]]; do 2 eexists; (split; [ | exact T ]); okb).
-    destruct T as (ob & rc & Ob & T). lds T. destruct (r =? 0); sq.
-    + fin. out T. apply fin_req; [ exact Ob | right; exact Nu ].
-    + sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. rewrite A3. apply (fin_free v0 b0 H0 B0 A3 Nu); [ exact Ob | left; lia ].
+    destruct T as (ob & rc & Hob & T). lds T. destruct (r =? 0); sq.
+    + fin. out T. apply fin_req; [ exact Hob | right; exact Nu ].
+    + sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. rewrite A3. apply (fin_free v0 b0 H0 B0 A3 Nu); [ exact Hob | left; lia ].
   - (* let go *)
     assert (Nu : none_unl v0) by (apply nuS; left; lia).
     replace (Int.unsigned (Int.repr (b_s b0))) with 3 by (rewrite Es; reflexivity). hit. LidStep.forget. sq.
@@ -561,10 +561,10 @@ Proof.
       replace (Int.unsigned (Int.repr (b_r b0))) with 0 by (rewrite Es; reflexivity). hit. LidStep.forget. sq.
       intros vc m2 C. drop. destruct (Hcod _ _ _ _ _ _ _ _ _ _ _ T C) as (r & -> & Rr' & K). clear C T.
       assert (T : exists ob rc, obk v0 ob /\ St m2 (v_unl v0) A_READ 8 ob rc b0) by (destruct K as [(_ & T) | [(_ & T) | (_ & _ & T)]]; do 2 eexists; (split; [ | exact T ]); okb).
-      destruct T as (ob & rc & Ob & T). lds T. sq. rewrite LidStep.eq_repr by lia. destruct (r =? 0); sq.
-      * fin. out T. apply (fin_req A); [ exact Ob | right; exact Nu ].
+      destruct T as (ob & rc & Hob & T). lds T. sq. rewrite LidStep.eq_repr by lia. destruct (r =? 0); sq.
+      * fin. out T. apply (fin_req A); [ exact Hob | right; exact Nu ].
       * intros vd m3 C. drop. pose proof (Hnpc0 _ _ _ _ _ _ _ T C) as T2. clear C T. rename T2 into T. lds T. sg.
-        sts St_f T. sg. sto_o 28 T. sg. sts St_i T. sg. sts St_a T. sq. fin. out T. cbn [bb b_a b_s b_i]. apply (fin_go A); [ exact Nu | exact Ob ].
+        sts St_f T. sg. sto_o 28 T. sg. sts St_i T. sg. sts St_a T. sq. fin. out T. cbn [bb b_a b_s b_i]. apply (fin_go A); [ exact Nu | exact Hob ].
     + (* the cannon *)
       replace (Int.unsigned (Int.repr (b_r b0))) with 1 by (rewrite Es; reflexivity). hit. LidStep.forget. sq.
       apply cond_any; sq; callee Fcan m2 EV; pose proof (cannon_run A _ _ _ _ _ _ T Es EV) as R; sq; fin; exact R.
