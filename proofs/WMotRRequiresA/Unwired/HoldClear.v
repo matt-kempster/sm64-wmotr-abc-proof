@@ -175,9 +175,4 @@ Proof.
     rewrite (DebugKeep.tp_id lp H12 _ _ _ _ _ (DebugKeep.pins_of lp bm bc oc0 SafeB m (pj_pc lp bm bc oc0 SafeB _ m HA)) Hev). exact H.
 Qed.
 
-(* ---- the skeleton with these holes filled: what is left are the arguments ---- *)
-Definition uo_hold_left := fun Hterrain Hplatform Hcollisions Hnonterrain Hunload Hmplat Hreset Hspine =>
-  HF.uo_hold lp H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0 pool la Hp h_clear Hterrain Hplatform Hcollisions Hnonterrain Hunload Hmplat
-    (conj Hreset h_debug2) (h_stores lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym pool la Hp Hl) (h_tsend lp bm Hbm_sym bc oc0 SafeB pool la Hp Hl)
-    (h_blind lp bm Hbm_sym bc oc0 SafeB pool la Hp Hl ClearKeep.pf_on) Hspine (h_fresh lp bm Hbm_sym bc oc0 SafeB Hbc_sym).
 End CL.

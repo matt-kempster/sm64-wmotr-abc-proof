@@ -307,12 +307,4 @@ Proof.
   destruct (timer_store _ _ _ _ _ _ X) as [-> | (b & ch & z & v & S & St)]; [ exact H | ].
   exact (store_HH lp bm Hbm_sym bc oc0 SafeB pool la Hp Hl Sb level_update._gHudDisplay b ch z v m m' S ltac:(vm_compute; reflexivity) St O Ph H).
 Qed.
-(* ---- 7. HoldFrame's skeleton with these holes filled ---- *)
-Definition uo_steps_left := fun Hterrain Hnonterrain Hunload Hmplat Hspine =>
-  HoldClear.uo_hold_left lp H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0 pool la Hp Hl
-    Hterrain h_platform h_coll Hnonterrain Hunload Hmplat h_reset Hspine.
-(* an idle frame (the poll alone) keeps clause H: nothing left open *)
-Theorem poll_steps : forall m i0 i m0, Fw m -> Fw i0 -> Fw i -> PollFlank.pif_a_real G i = false -> HB m ->
-  (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 -> HB m0.
-Proof. exact (HF.poll_hold lp bm bc oc0 SafeB pool la h_srd h_mid h_rci). Qed.
 End STEPS.

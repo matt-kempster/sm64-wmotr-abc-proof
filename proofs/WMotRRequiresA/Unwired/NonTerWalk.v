@@ -246,6 +246,23 @@ Proof.
   - intros b ch z. apply (K1 HoldSame.MS b ch z). unfold kids. cbn. tauto.
 Qed.
 
+(* H5 beside HH (HoldFrame's EX): a step that leaves alone what they read *)
+Definition EX (m : mem) : Prop := HM.more G m /\ BP.bplace G m /\ BE.buddy_env G m /\ OL.lists_ok G m.
+Theorem k_ex : forall m m', OW.obj_w G bm m -> SV m m' -> SF m m' ->
+  (forall id b ch z, In id kids -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m b z) ->
+  (forall ch k d, 4 <= d -> d + size_chunk ch <= 608 -> Mem.load ch m' pool (k * OW.OSZ + d) = Mem.load ch m pool (k * OW.OSZ + d)) ->
+  EX m -> EX m'.
+Proof.
+  intros m m' O S F K1 K2 (B & C & D & E).
+  assert (Kn : forall id b ch z, In id kidn -> Genv.find_symbol G id = Some b -> Mem.load ch m' b z = Mem.load ch m b z) by (intros id b ch z I; exact (K1 id b ch z (kidn_s id I))).
+  assert (Km : forall b ch z, Genv.find_symbol G HoldSame.MS = Some b -> Mem.load ch m' b z = Mem.load ch m b z) by (intros b ch z; apply (K1 HoldSame.MS b ch z); unfold kids; cbn; tauto).
+  split; [ | split; [ | split ] ].
+  - eapply k_more; eassumption.
+  - eapply k_place; eassumption.
+  - eapply k_env; [ exact F | exact Kn | exact D | exact (HoldSame.sv_sav0 lp pool m m' (HoldSame.sv_sv0 lp pool m m' S) (BE.be_file _ _ D)) ].
+  - eapply k_lists; eassumption.
+Qed.
+
 (* ---- 3. a store to a global nobody reads; the frame block; the flags ---- *)
 Lemma an_ow : forall m, An m -> OW.obj_w G bm m.
 Proof. exact (pj_ow lp bm bc oc0 SafeB ClearKeep.pf_off). Qed.

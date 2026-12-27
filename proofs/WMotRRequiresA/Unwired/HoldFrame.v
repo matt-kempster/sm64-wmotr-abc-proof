@@ -297,7 +297,11 @@ Hypothesis Hcollisions : step Sn0 Sn0 OLP._detect_object_collisions.
    the objects that are neither (OtherKeep.hold_same, SpawnHold.spawn_hold) *)
 (* Sn1 asks nod0 and lead: a lid unlocked in this walk (the buddy) must find
    the prepare-cannon shot not on yet *)
-Hypothesis Hnonterrain : step Sn0 Sn1 OLP._update_non_terrain_objects.
+(* EX: what the walk needs beside HH and gives back (NonTerWalk.H5's other
+   four: HoldMore.more, bplace, buddy_env, lists_ok; HoldAll fills it) *)
+Variable EX : mem -> Prop.
+Definition X5 (i : stg) (m : mem) : Prop := HH i m /\ EX m.
+Hypothesis Hnonterrain : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m) (X5 Sn1) OLP._update_non_terrain_objects.
 (* the unload: only what it leaves; H after it is proved below *)
 Hypothesis Hunload : forall bf fd m0 vargs t m vr v,
   Genv.find_symbol G OLP._unload_deactivated_objects = Some bf -> Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd ->
@@ -332,6 +336,10 @@ Hypothesis Htsend : forall b le m t le' m' out v, fblk b -> A m -> HH Sp m -> rd
   /\ (forall k, r9 m k -> r9 m' k) /\ (forall k, act0 m k -> act0 m' k)
   /\ (forall s, on_part G m' s -> on_part G m s /\ sobj m' s = sobj m s).
 (* a private frame block's alloc, stores and free do not show *)
+(* EX through the other 26 components *)
+Hypothesis Hex : forall b j, fblk b -> (j < 27)%nat -> j <> 16%nat ->
+  OP.srel G (OP.uo_env b) (fun m => (AA (fro j) m /\ OP.nrv G b m) /\ X5 (fro j) m) EX (nth j cps Sskip).
+Hypothesis Hexb : forall b m m', fblk b -> A m -> EX m -> OP.noref G b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m' -> EX m'.
 Hypothesis Hblind : forall b m m' i, fblk b -> A m -> HH i m -> OP.noref G b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m' -> HH i m'.
 (* the spine's half, the rows of ObjPhase.uo_keeps, piece by piece *)
 Hypothesis Hspine : forall b, fblk b -> chain G (OP.uo_env b) (fun m => AA Sb m /\ OP.nrv G b m) (tab (fun i m => AA i m /\ OP.nrv G b m)).
@@ -491,10 +499,10 @@ Qed.
 Ltac byn n j I := lazymatch n with
   | O => exfalso; lia
   | S ?k => destruct j as [| j]; [ try (exfalso; apply I; vm_compute; tauto) | byn k j I ] end.
-Lemma piece : forall b j, fblk b -> (0 <= j < 0 + 27)%nat ->
+Lemma piece : forall b j, fblk b -> (0 <= j < 0 + 27)%nat -> j <> 16%nat ->
   OP.srel G (OP.uo_env b) (fun m => (AA (fro j) m /\ OP.nrv G b m) /\ HH (fro j) m) (HH (nth j ends Se)) (nth j cps Sskip).
 Proof.
-  intros b j Fb Hj. destruct Hdebug as (D1 & D2 & D3).
+  intros b j Fb Hj N16. destruct Hdebug as (D1 & D2 & D3).
   assert (U : forall f, existsb (Pos.eqb f) OP.uo_callees = true -> In f OP.uo_callees) by (intros f; exact (OP.existsb_in f _)).
   assert (C : forall i n f a c, nth_error [5; 6; 9; 11; 12; 14; 16; 18; 20; 23]%nat i = Some n ->
     nth_error [OLP._reset_debug_objectinfo; OLP._stub_debug_5; OLP._clear_dynamic_surfaces; OLP._update_terrain_objects;
@@ -511,16 +519,28 @@ Proof.
   - exact (C 3%nat _ _ Sc St eq_refl eq_refl eq_refl Hterrain).
   - exact (C 4%nat _ _ St Sn0 eq_refl eq_refl eq_refl Hplatform).
   - exact (C 5%nat _ _ Sn0 Sn0 eq_refl eq_refl eq_refl Hcollisions).
-  - exact (C 6%nat _ _ Sn0 Sn1 eq_refl eq_refl eq_refl Hnonterrain).
+  - destruct (N16 eq_refl).
   - exact (C 7%nat _ _ Sn1 Su eq_refl eq_refl eq_refl unload_hold).
   - exact (C 8%nat _ _ Su Sp eq_refl eq_refl eq_refl mplat_hold).
   - exact (C 9%nat _ _ Sp Sp eq_refl eq_refl eq_refl D3).
   - intros le m t le' m' out ((Ha & _) & Hh) E. exact (tsend_hold b le m t le' m' out Fb Ha Hh E).
 Qed.
 
+Lemma piece5 : forall b j, fblk b -> (0 <= j < 0 + 27)%nat ->
+  OP.srel G (OP.uo_env b) (fun m => (AA (fro j) m /\ OP.nrv G b m) /\ X5 (fro j) m) (X5 (nth j ends Se)) (nth j cps Sskip).
+Proof.
+  intros b j Fb Hj. destruct (Nat.eq_dec j 16) as [-> | N].
+  - rewrite (cnth 6%nat 16%nat OLP._update_non_terrain_objects eq_refl eq_refl). apply OP.srel_call; [ reflexivity | | ].
+    + unfold OP.uo_env. rewrite PTree.gso; [ apply PTree.gempty | ]. intros E.
+      pose proof (proj1 (forallb_forall _ _) OP.uo_env_callees OLP._update_non_terrain_objects (OP.existsb_in _ _ eq_refl)) as Q. cbv beta in Q. rewrite E, Pos.eqb_refl in Q. discriminate Q.
+    + intros bf fd m vargs t m' vr Sf Ff ((Ha & _) & Hh) E. exact (Hnonterrain bf fd m vargs t m' vr Sf Ff (conj Ha Hh) E).
+  - intros le m t le' m' out (Ha & Hh) E.
+    exact (conj (piece b j Fb Hj N _ _ _ _ _ _ (conj Ha (proj1 Hh)) E) (Hex b j Fb ltac:(lia) N _ _ _ _ _ _ (conj Ha Hh) E)).
+Qed.
+
 (* CLAUSE H THROUGH THE REAL update_objects *)
-Theorem uo_hold : forall m vargs t m' vr, A m -> HH Sb m ->
-  eval_funcall function_entry2 G m (Internal OLP.f_update_objects) vargs t m' vr -> HH Se m'.
+Theorem uo_hold : forall m vargs t m' vr, A m -> X5 Sb m ->
+  eval_funcall function_entry2 G m (Internal OLP.f_update_objects) vargs t m' vr -> X5 Se m'.
 Proof.
   intros m vargs t m' vr HA HB Hev. inv Hev.
   match goal with Hfe : function_entry2 _ _ _ _ _ _ _ |- _ => inv Hfe end.
@@ -528,16 +548,18 @@ Proof.
   match goal with Hav : alloc_variables _ _ _ nil _ _ |- _ => inv Hav end.
   match goal with Ha : Mem.alloc _ 0 _ = (?mx, ?b) |- _ => change (sizeof G (tarray tlong 30)) with 240 in Ha; rename Ha into Hal; rename b into b1; rename mx into ma end.
   destruct (Hfresh _ _ _ HA Hal) as (Fb & N0 & N1 & HA1).
-  assert (HB1 : HH Sb ma).
-  { apply (Hblind b1 m ma Sb Fb HA HB N0). apply (Mem.unchanged_on_implies (fun _ _ => True)); [ exact (Mem.alloc_unchanged_on _ _ _ _ _ _ Hal) | intros; exact I ]. }
+  assert (HB1 : X5 Sb ma).
+  { assert (Un : Mem.unchanged_on (fun b' _ => b' <> b1) m ma) by (apply (Mem.unchanged_on_implies (fun _ _ => True)); [ exact (Mem.alloc_unchanged_on _ _ _ _ _ _ Hal) | intros; exact I ]).
+    exact (conj (Hblind b1 m ma Sb Fb HA (proj1 HB) N0 Un) (Hexb b1 m ma Fb HA (proj2 HB) N0 Un)). }
   match goal with Hx : exec_stmt _ _ _ _ _ (fn_body _) _ _ _ _ |- _ => rewrite cps_body in Hx; rename Hx into X end.
-  pose proof (chain_and (OP.uo_env b1) (fun i m0 => AA i m0 /\ OP.nrv G b1 m0) HH 27 0 (fun j Hj => piece b1 j Fb Hj) (Hspine b1 Fb)) as C.
-  pose proof (chain_run G (OP.uo_env b1) (tab (fun i m0 => (AA i m0 /\ OP.nrv G b1 m0) /\ HH i m0)) _ ltac:(discriminate)
+  pose proof (chain_and (OP.uo_env b1) (fun i m0 => AA i m0 /\ OP.nrv G b1 m0) X5 27 0 (fun j Hj => piece5 b1 j Fb Hj) (Hspine b1 Fb)) as C.
+  pose proof (chain_run G (OP.uo_env b1) (tab (fun i m0 => (AA i m0 /\ OP.nrv G b1 m0) /\ X5 i m0)) _ ltac:(discriminate)
     ltac:(rewrite tab_fst; exact cps_falls) C) as R.
   rewrite tab_fst in R.
   destruct (R _ _ _ _ _ _ (conj (conj HA1 (conj (Mem.valid_new_block _ _ _ _ _ Hal) N1)) HB1) X) as ((HA2 & _ & Hn2) & HB2).
   match goal with Hfr : Mem.free_list _ _ = Some _ |- _ => change (blocks_of_env G (OP.uo_env b1)) with [(b1, 0, 240)] in Hfr; apply OP.free_list_one in Hfr; rename Hfr into Hfree end.
-  apply (Hblind b1 _ _ Se Fb HA2 HB2 Hn2). apply (Mem.free_unchanged_on _ _ _ _ _ _ Hfree). intros i _ N. exact (N eq_refl).
+  assert (Un : Mem.unchanged_on (fun b' _ => b' <> b1) _ m') by (apply (Mem.free_unchanged_on _ _ _ _ _ _ Hfree); intros i _ N; exact (N eq_refl)).
+  exact (conj (Hblind b1 _ _ Se Fb HA2 (proj1 HB2) Hn2 Un) (Hexb b1 _ _ Fb HA2 (proj2 HB2) Hn2 Un)).
 Qed.
 
 (* ---- 7. the two conclusions ---- *)
@@ -562,7 +584,9 @@ Qed.
 (* gAreaUpdateCounter++ *)
 Hypothesis Hcounter : forall le m t le' m' out, A m -> HH Sb m ->
   exec_stmt function_entry2 G empty_env le m OP.auo_counter t le' m' out -> A m' /\ HH Sb m'.
-Theorem objects_hold : forall m m', A m -> HH Sb m -> OP.objects_call lp m m' -> HH Se m'.
+Hypothesis Hexc : forall le m t le' m' out, A m -> HH Sb m -> EX m ->
+  exec_stmt function_entry2 G empty_env le m OP.auo_counter t le' m' out -> EX m'.
+Theorem objects_hold : forall m m', A m -> X5 Sb m -> OP.objects_call lp m m' -> X5 Se m'.
 Proof.
   intros m m' HA HB (t & vr & E). inv E.
   match goal with Hfe : function_entry2 _ _ _ _ _ _ _ |- _ => inv Hfe end.
@@ -572,8 +596,8 @@ Proof.
     change (fn_body area.f_area_update_objects) with (Ssequence OP.auo_counter (Scall None (Evar area._update_objects (Tfunction (tint :: nil) tvoid cc_default)) [Econst_int (Int.repr 0) tint])) in Hx;
     rename Hx into X end.
   apply RenderAnim.seq_inv in X as [(tq1 & leq1 & mq1 & tq2 & X1 & X2) | (X1 & Xn)]; [ | exfalso; refine (Xn (OP.falls_out _ _ _ _ _ _ _ _ _ _ X1)); vm_compute; reflexivity ].
-  destruct (Hcounter _ _ _ _ _ _ HA HB X1) as (HA1 & HB1).
-  refine (OP.srel_call G empty_env (fun m0 => A m0 /\ HH Sb m0) (HH Se) None area._update_objects (Tfunction (tint :: nil) tvoid cc_default) _ eq_refl (PTree.gempty _ _) _ _ _ _ _ _ _ (conj HA1 HB1) X2).
+  destruct (Hcounter _ _ _ _ _ _ HA (proj1 HB) X1) as (HA1 & HB0). pose proof (conj HB0 (Hexc _ _ _ _ _ _ HA (proj1 HB) (proj2 HB) X1)) as HB1.
+  refine (OP.srel_call G empty_env (fun m0 => A m0 /\ X5 Sb m0) (X5 Se) None area._update_objects (Tfunction (tint :: nil) tvoid cc_default) _ eq_refl (PTree.gempty _ _) _ _ _ _ _ _ _ (conj HA1 HB1) X2).
   intros bf fd m0 va t0 m0' vr0 S F (Ha & Hb) Ev. rewrite (OP.auo_fun lp H12 bf fd S F) in Ev. exact (uo_hold m0 va t0 m0' vr0 Ha Hb Ev).
 Qed.
 
@@ -611,11 +635,30 @@ Variable RST : mem -> mem -> Prop.
 Hypothesis Hrest : forall m m', Fw m -> HB m -> RST m m' -> HB m'.
 Hypothesis Hrender : forall m m', Fw m -> HB m -> RenderFlank.render_call lp bm m m' -> HB m'.
 
-Theorem poll_hold : forall m i0 i m0, Fw m -> Fw i0 -> Fw i -> PollFlank.pif_a_real G i = false -> HB m ->
-  (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 -> HB m0.
+(* the frame boundary with EX, and the slices of the frame outside
+   update_objects: EX through each (or the level is ending), and an ending
+   level stays ending until level_pre_call, which needs NORMAL *)
+Definition HBX (m : mem) : Prop := X5 Sb m \/ endg m.
+Definition slice (m m' : mem) : Prop := PollFlank.srd_call lp m m' \/ MidKeep.mid_call lp m m'
+  \/ (PollFlank.pif_a_real G m = false /\ PollFlank.rci_call lp m m') \/ RST m m' \/ RenderFlank.render_call lp bm m m'.
+Hypothesis Hend : forall m m', Fw m -> endg m -> slice m m' -> endg m'.
+Hypothesis Hexs : forall m m', Fw m -> X5 Sb m -> slice m m' -> EX m' \/ endg m'.
+Hypothesis Hexpre : forall m m', Fw m -> X5 Sb m -> LevelFlank.level_pre_call lp m m' -> EX m'.
+Hypothesis Hexpost : forall m m', Fw m -> X5 Se m -> LevelFlank.level_post_call lp m m' -> EX m' \/ endg m'.
+Lemma slice_hold : forall m m', Fw m -> HBX m -> slice m m' -> HBX m'.
 Proof.
-  intros m i0 i m0 F F0 Fi Na H S M R. apply (Hrci i m0 Fi Na); [ | exact R ]. apply (Hmid i0 i F0); [ | exact M ].
-  destruct S as [-> | S]; [ exact H | exact (Hsrd m i0 F H S) ].
+  intros m m' F [H | H] S; [ | right; exact (Hend m m' F H S) ].
+  destruct (Hexs m m' F H S) as [X | X]; [ | right; exact X ].
+  assert (B : HB m') by (destruct S as [S | [S | [(N & S) | [S | S]]]];
+    [ exact (Hsrd m m' F (or_introl (proj1 H)) S) | exact (Hmid m m' F (or_introl (proj1 H)) S) | exact (Hrci m m' F N (or_introl (proj1 H)) S)
+    | exact (Hrest m m' F (or_introl (proj1 H)) S) | exact (Hrender m m' F (or_introl (proj1 H)) S) ]).
+  destruct B as [B | B]; [ left; exact (conj B X) | right; exact B ].
+Qed.
+Theorem poll_hold : forall m i0 i m0, Fw m -> Fw i0 -> Fw i -> PollFlank.pif_a_real G i = false -> HBX m ->
+  (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 -> HBX m0.
+Proof.
+  intros m i0 i m0 F F0 Fi Na H S M R. apply (slice_hold i m0 Fi); [ | right; right; left; exact (conj Na R) ]. apply (slice_hold i0 i F0); [ | right; left; exact M ].
+  destruct S as [-> | S]; [ exact H | exact (slice_hold m i0 F H (or_introl S)) ].
 Qed.
 (* CLAUSE H FROM ONE FRAME BOUNDARY TO THE NEXT (an idle frame: poll_hold) *)
 Theorem frame_hold : forall m i0 i m0 ma m3 m4 m5 m6 m',
@@ -623,13 +666,21 @@ Theorem frame_hold : forall m i0 i m0 ma m3 m4 m5 m6 m',
   (i0 = m \/ PollFlank.srd_call lp m i0) -> MidKeep.mid_call lp i0 i -> PollFlank.rci_call lp i m0 ->
   LevelFlank.level_pre_call lp m0 ma -> OP.objects_call lp ma m3 -> LevelFlank.level_post_call lp m3 m4 ->
   RST m4 m5 -> (m6 = m5 \/ RenderFlank.render_call lp bm m5 m6) -> RST m6 m' ->
-  HB m -> HB m'.
+  HBX m -> HBX m'.
 Proof.
   intros m i0 i m0 ma m3 m4 m5 m6 m' F HA Na S M R Pr O Po R1 Rn R2 H.
   assert (Q : forall x, In x [m; i0; i; m0; m3; m4; m5; m6] -> Fw x) by exact (proj1 (Forall_forall _ _) F).
-  assert (H0 : HB m0) by (apply (poll_hold m i0 i m0); try assumption; apply Q; cbn; tauto).
-  assert (H3 : HH Se m3) by exact (objects_hold ma m3 HA (Hpre m0 ma (Q m0 ltac:(cbn; tauto)) (pre_live m0 ma H0 Pr) Pr) O).
-  assert (H5 : HB m5) by exact (Hrest m4 m5 (Q m4 ltac:(cbn; tauto)) (Hpost m3 m4 (Q m3 ltac:(cbn; tauto)) H3 Po) R1).
-  apply (Hrest m6 m' (Q m6 ltac:(cbn; tauto))); [ | exact R2 ]. destruct Rn as [-> | Rn]; [ exact H5 | exact (Hrender m5 m6 (Q m5 ltac:(cbn; tauto)) H5 Rn) ].
+  assert (H0 : HBX m0) by (apply (poll_hold m i0 i m0); try assumption; apply Q; cbn; tauto).
+  assert (H1 : X5 Sb m0).
+  { destruct H0 as [H0 | H0]; [ exact H0 | exfalso ]. destruct H0 as (b & Sb0 & L). destruct Pr as (N & _). pose proof (N b Sb0) as L0. cbn [Mem.loadv] in L0.
+    change (Ptrofs.unsigned Ptrofs.zero) with 0 in L0. rewrite L in L0. vm_compute in L0. discriminate L0. }
+  assert (F0 : Fw m0) by (apply Q; cbn; tauto).
+  assert (H3 : X5 Se m3) by exact (objects_hold ma m3 HA (conj (Hpre m0 ma F0 (proj1 H1) Pr) (Hexpre m0 ma F0 H1 Pr)) O).
+  assert (H4 : HBX m4).
+  { pose proof (Q m3 ltac:(cbn; tauto)) as F3. destruct (Hexpost m3 m4 F3 H3 Po) as [X | X]; [ | right; exact X ].
+    destruct (Hpost m3 m4 F3 (proj1 H3) Po) as [B | B]; [ left; exact (conj B X) | right; exact B ]. }
+  assert (H5 : HBX m5) by exact (slice_hold m4 m5 (Q m4 ltac:(cbn; tauto)) H4 ltac:(unfold slice; tauto)).
+  apply (slice_hold m6 m' (Q m6 ltac:(cbn; tauto))); [ | unfold slice; tauto ].
+  destruct Rn as [-> | Rn]; [ exact H5 | exact (slice_hold m5 m6 (Q m5 ltac:(cbn; tauto)) H5 ltac:(unfold slice; tauto)) ].
 Qed.
 End FRAME.

@@ -349,7 +349,7 @@ Proof. intros v (_ & v0 & _ & R0 & _ & V & _) R. rewrite R in R0. injection R0 a
 (* no talk and no unlocked lid *)
 Theorem quiet_hold : forall v a st sx sz ox oz tm, hold ge m -> rd_view ge m = Some v -> his m' a st sx sz ox oz tm ->
   talk v = false -> no_unl v ->
-  (Z.testbit tm T_REQ = true -> isin a STOPA = true \/ isin (v_cut v) STOPC = true) ->
+  (Z.testbit tm T_REQ = true -> isin a STOPA = true \/ isin (v_cut v) STOPC && msg0 v = true) ->
   hold ge m' /\ rd_view ge m' = Some (mput v a st sx sz ox oz tm (v_buds v)).
 Proof.
   intros v a st sx sz ox oz tm H R S T N Q.
