@@ -158,7 +158,11 @@ Definition bset : list ident := [BD._bhvBreakBoxTriangle; BD._bhvRotatingExclama
   (* by the coins, the 1-ups and object_step *)
   BD._bhvSparkleSpawn; BD._bhvObjectBubble; BD._bhvOrangeNumber; BD._bhvObjectWaterWave;
   (* by the hidden red coin star *)
-  BD._bhvRedCoinStarMarker].
+  BD._bhvRedCoinStarMarker;
+  (* the rows of sParticleTypes (bhv_mario_update), but bhvWaterSplash and bhvPlungeBubble: ObjLists.waves *)
+  BD._bhvMistParticleSpawner; BD._bhvVertStarParticleSpawner; BD._bhvHorStarParticleSpawner; BD._bhvSparkleParticleSpawner; BD._bhvBubbleParticleSpawner;
+  BD._bhvIdleWaterWave; BD._bhvWaveTrail; BD._bhvFireParticleSpawner; BD._bhvShallowWaterWave; BD._bhvShallowWaterSplash; BD._bhvLeafParticleSpawner;
+  BD._bhvSnowParticleSpawner; BD._bhvBreathParticleSpawner; BD._bhvDirtParticleSpawner; BD._bhvMistCircParticleSpawner; BD._bhvTriangleParticleSpawner].
 Lemma bset_ok : forallb (fun s => sp_scr s && existsb (Pos.eqb s) (map BhvVM.v_s BhvVM.vm_tab)) bset = true.
 Proof. vm_compute. reflexivity. Qed.
 
