@@ -537,15 +537,18 @@ Section EFF.
   End STM.
 
   (* ---- 4. bodies, and the table ---- *)
-  Lemma ef_body_sound : forall ce t2 s f l, CEok ce -> TG t2 -> ef_body ce t2 s f = Some l -> fsd (Internal f) s l.
+  (* any body, from what its statement does; the facts Q hold where the body starts *)
+  Lemma body_gen : forall f pcs rc lv tc l (Q0 : mem -> Prop), lv = map fst (fn_vars f) -> fpar_ok tc (map fst (fn_params f)) pcs = true ->
+    (forall e le m t le' m' out, exec_stmt function_entry2 ge e le m (fn_body f) t le' m' out -> Q0 m -> KEIL m lv e -> KTP m tc le -> St m ->
+      FR XP2 m m' /\ St m' /\ out_ok m' rc out /\ FK m m' /\ match out with Out_normal | Out_return _ => exists x, In x l /\ EF x m m' | _ => True end) ->
+    forall m vargs t m3 vres, eval_funcall function_entry2 ge m (Internal f) vargs t m3 vres -> Forall2 (vokm m) pcs vargs -> St m ->
+    (forall m1, (forall b ch z, Plt b nl -> Mem.load ch m1 b z = Mem.load ch m b z) -> Q0 m1) ->
+    FR XP2 m m3 /\ St m3 /\ vokm m3 rc vres /\ FK m m3 /\ exists x, In x l /\ EF x m m3.
   Proof.
-    intros ce t2 [pcs rc] f l Hce Ht H m vargs t m3 vres X Hva S0. unfold ef_body in H. cbn [fst snd] in H, Hva. set (lv := map fst (fn_vars f)) in *.
-    set (tc := ftc_of ce ch_FP ch_pins (ch_tab ++ et_sig t2)%list ch_it pcs f) in *.
-    destruct (fpar_ok tc (map fst (fn_params f)) pcs) eqn:Hpar; [ | discriminate H ]. destruct (Nat.eqb _ _); [ | discriminate H ]. cbn [andb] in H.
-    destruct (es ce lv tc rc t2 (fn_body f)) as [x|] eqn:Ex; [ | discriminate H ]. injection H as <-. inv X.
+    intros f pcs rc lv tc l Q0 Elv Hpar Hb m vargs t m3 vres X Hva S0 HQ. inv X. rename l into l0. set (lv := map fst (fn_vars f)) in *.
     match goal with C : function_entry2 _ _ _ _ _ _ _ |- _ => rename C into Hentry end. match goal with C : outcome_result_value _ _ _ _ |- _ => rename C into Hor end.
     match goal with C : Mem.free_list _ _ = Some _ |- _ => rename C into Hfree end. match goal with C : exec_stmt _ _ _ _ _ _ _ _ _ _ |- _ => rename C into Xb end.
-    pose proof (proj1 (es_sound ce lv tc rc t2 Hce Ht) _ _ Ex _ _ _ _ _ _ _ Xb) as Snd1. pose proof S0 as (HP & Hnl). pose proof Hentry as Hen. inv Hen.
+    pose proof (Hb _ _ _ _ _ _ _ Xb) as Snd0. pose proof S0 as (HP & Hnl). pose proof Hentry as Hen. inv Hen.
     match goal with Ha : alloc_variables _ _ ?a _ ?b ?c |- _ => rename Ha into Hav; rename b into e1; rename c into m1 end.
     match goal with Hb : bind_parameter_temps _ _ _ = Some ?q |- _ => rename Hb into Hbp; rename q into le1 end.
     match type of Hfree with Mem.free_list ?a _ = _ => rename a into m2 end.
@@ -563,17 +566,18 @@ Section EFF.
       - destruct (PrintBodies.forall2_nth_l _ _ _ _ _ Hva Hvi) as (c & Hc).
         refine (fle_vok _ _ _ _ _ _ _ (fpar_ok_nth _ _ _ _ _ _ Hpar Hi Hc) _).
         exact (fvok_mono _ _ _ _ _ _ _ _ _ _ N1 (PrintBodies.forall2_nth _ _ _ _ _ _ Hva Hc Hvi)). }
+    (* entry and exit touch no block older than nl *)
+    assert (Ka : forall b ch z, Plt b nl -> Mem.load ch m1 b z = Mem.load ch m b z).
+    { intros b ch z L. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ (av_unchanged_on ge (fun _ _ => True) _ _ _ _ _ Hav)); [ exact (Plt_Ple_trans _ _ _ L Hnl) | intros; exact I ]. }
+    pose proof (Snd0 (HQ _ Ka)) as Snd1. clear Snd0.
     destruct (CamFootSound.cf_wrap ge ch_FP ch_pins cb co cf_SZ nl HG (fun x c H => proj1 (ch_pin_off x c H)) (fun x _ b _ Q => Hgcb x b Q) XP2 AI
       (ch_HInv lp cb co Hgcb nl HG cf_SZ ch_pins (or_intror eq_refl)) f vargs m e1 le1 m1 m2 _ vres m3 rc Hentry Hor Hfree S0
-      (fun S1 => match Snd1 K1 HP1 S1 with conj A (conj B (conj _ (conj D _))) => conj A (conj B D) end)) as (F & S' & V).
+      (fun S1 => match Snd1 K1 HP1 S1 with conj A (conj B (conj D _)) => conj A (conj B D) end)) as (F & S' & V).
     assert (S1 : St m1).
     { split; [ | exact (Ple_trans _ _ _ Hnl N1) ].
       exact (CamFootSound.pins_unch ge ch_FP ch_pins cb co cf_SZ nl HG (fun x c H => proj1 (ch_pin_off x c H)) (fun x _ b _ Q => Hgcb x b Q) AI
         (ch_HInv lp cb co Hgcb nl HG cf_SZ ch_pins (or_intror eq_refl)) _ _ HP Hnl (av_unchanged_on _ _ _ _ _ _ _ Hav)). }
-    destruct (Snd1 K1 HP1 S1) as (_ & (_ & Nl2) & _ & _ & Fk & D).
-    (* entry and exit touch no block older than nl *)
-    assert (Ka : forall b ch z, Plt b nl -> Mem.load ch m1 b z = Mem.load ch m b z).
-    { intros b ch z L. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ (av_unchanged_on ge (fun _ _ => True) _ _ _ _ _ Hav)); [ exact (Plt_Ple_trans _ _ _ L Hnl) | intros; exact I ]. }
+    destruct (Snd1 K1 HP1 S1) as (_ & (_ & Nl2) & _ & Fk & D).
     assert (Kf : forall b ch z, Plt b nl -> Mem.load ch m3 b z = Mem.load ch m2 b z).
     { intros b ch z L. refine (Mem.load_unchanged_on_1 (fun b0 _ => Plt b0 nl) _ _ _ _ _ _ _ _); [ | exact (Plt_Ple_trans _ _ _ L Nl2) | intros; exact L ].
       apply (free_list_unchanged_on _ _ _ _ Hfree). intros b0 lo hi i Hin _ Q.
@@ -581,15 +585,24 @@ Section EFF.
       exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q (Ple_trans _ _ _ Hnl B1))). }
     refine (conj F (conj S' (conj V (conj _ _)))).
     - intros bf f0 S L. rewrite <- (Ka bf _ _ (HG _ _ S)) in L. destruct (Fk bf f0 S L) as (f1 & L1 & Q). exists f1. rewrite (Kf bf _ _ (HG _ _ S)). auto.
-    - assert (E0 : exists u, In u (un (r_n x) (r_r x)) /\ EF u m1 m2).
-      { unfold did in D. match type of Hor with outcome_result_value ?o _ _ _ => destruct o end; cbn [outcome_result_value pick] in *; try contradiction;
-          destruct D as (u & Iu & Eu); exists u; (split; [ | exact Eu ]); [ apply un_l | apply un_r ]; exact Iu. }
+    - assert (E0 : exists u, In u l0 /\ EF u m1 m2).
+      { match type of Hor with outcome_result_value ?o _ _ _ => destruct o end; cbn [outcome_result_value] in *; try contradiction; exact D. }
       destruct E0 as (u & Iu & (E1 & E2 & E3)). exists u. split; [ exact Iu | ]. unfold EF, gkeep in *. split; [ | split ].
       + rewrite (Kf cb) by exact Hcbnl. rewrite <- (Ka cb) by exact Hcbnl. exact E1.
       + destruct (e_tim u); intros b Sb; rewrite (Kf b _ _ (HG _ _ Sb)); [ | rewrite <- (Ka b _ _ (HG _ _ Sb)) ]; exact (E2 b Sb).
       + destruct (e_ts u).
         * intros bb f0 Sb L. rewrite (Kf bb _ _ (HG _ _ Sb)). rewrite <- (Ka bb _ _ (HG _ _ Sb)) in L. exact (E3 bb f0 Sb L).
         * intros b Sb. rewrite (Kf b _ _ (HG _ _ Sb)), <- (Ka b _ _ (HG _ _ Sb)). exact (E3 b Sb).
+  Qed.
+  Lemma ef_body_sound : forall ce t2 s f l, CEok ce -> TG t2 -> ef_body ce t2 s f = Some l -> fsd (Internal f) s l.
+  Proof.
+    intros ce t2 [pcs rc] f l Hce Ht H m vargs t m3 vres X Hva S0. unfold ef_body in H. cbn [fst snd] in H, Hva |- *.
+    destruct (fpar_ok _ (map fst (fn_params f)) pcs) eqn:Hpar; [ | discriminate H ]. destruct (Nat.eqb _ _); [ | discriminate H ]. cbn [andb] in H.
+    destruct (es ce _ _ rc t2 (fn_body f)) as [x|] eqn:Ex; [ | discriminate H ]. injection H as <-.
+    refine (body_gen f pcs rc _ _ _ (fun _ => True) eq_refl Hpar _ m vargs t m3 vres X Hva S0 (fun _ _ => I)).
+    intros e le m0 t0 le' m' out Xb _ K P S1. destruct (proj1 (es_sound ce _ _ rc t2 Hce Ht) _ _ Ex _ _ _ _ _ _ _ Xb K P S1) as (F & S' & _ & O & Fk & D).
+    refine (conj F (conj S' (conj O (conj Fk _)))). unfold did in D. destruct out; cbn [pick] in D; auto; destruct D as (u & Iu & Eu); exists u; (split; [ | exact Eu ]);
+      [ apply un_l | apply un_r ]; exact Iu.
   Qed.
   Lemma ef_ent_sound : forall t2 g i s l b fd, TG t2 -> ef_ent t2 (g, i, s) = Some l -> Genv.find_symbol ge g = Some b ->
     Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> fsd fd s l.
