@@ -2439,9 +2439,9 @@ Section Witness.
             & Hpm & (tp & op & Ep) & (to & vo & Eo) & O3 & C3 & (tq & leq & oq & Eq) & Hps & Hw & O4 & C4).
       assert (Rest : forall MWF Phi OW, HeightFrame.seg_rest_spec lp bm MWF Phi OW fm4 fm4).
       { intros MWF Phi OW. unfold HeightFrame.seg_rest_spec.
-        split; [ reflexivity | split; [ left; reflexivity | split; [ tauto | split ] ] ].
-        - split; tauto.
-        - split; [ exact (plat_still_b_sound lp fm4 Hps) | tauto ]. }
+        split; [ reflexivity | split; [ reflexivity | split; [ intros V; exact V | split ] ] ].
+        - split; intros X; exact X.
+        - split; [ exact (plat_still_b_sound lp fm4 Hps) | split; [ intros X; exact X | exact (HoldRest.rest_refl lp bm fm4) ] ]. }
       exists fi, fma, fm3, fm4.
       split; [ | split; [ exists to, vo; exact Eo | ] ].
       - intros MWF Phi OW.

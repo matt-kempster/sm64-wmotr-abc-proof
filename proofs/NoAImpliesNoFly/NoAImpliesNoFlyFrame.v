@@ -119,7 +119,8 @@ From SM64.Proofs Require Import ReachableRun RealFrameLinked LinkedTwelve SpawnI
 From SM64.Proofs Require Import NoAImpliesNoFlyLinked.
 From SM64.Proofs Require FpuFloor OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require NaSplit ExtInert LsContract AudioInv LevelKeep LevelFlank
-  ObjPhase ObjLoop ObjWorld FrameCalls PlatformKeep PollFlank PollKeep HeightFrame UnloadRows UnloadPc ObjStep.
+  ObjPhase ObjLoop ObjWorld FrameCalls PlatformKeep PollFlank PollKeep HeightFrame UnloadRows UnloadPc ObjStep FpuValue.
+From SM64.Proofs.WMotRRequiresA.Unwired Require HoldReal.
 
 Section NoAImpliesNoFlyFrame.
   Variable lp : Clight.program.
@@ -175,21 +176,31 @@ Section NoAImpliesNoFlyFrame.
     forall z, z = 136 \/ In z [120; 124; 128; 132; 96; 100; 104; 12] ->
       Mem.load Mint32 m' bm z = Mem.load Mint32 m bm z.
 
+  (* the lid rule's rows (2026-12-27, HeightFrame): sqrtf's value on ordinary
+     numbers, and one real update of Mario, of a ! box, of a cannon lid.
+     GOAL 1 needs them only because the object rows above may now ASSUME the
+     rule: without it the free slot of a spawn could still be named *)
+  Hypothesis Hsqrtf_val : FpuValue.sqrtf_value.
+  Hypothesis Hmario_turn : HoldReal.mario_turn_row lp bm bc oc0 SafeB.
+  Hypothesis Hbox_x : HoldReal.box_turn_row lp bm bc oc0 SafeB.
+  Hypothesis Hlid_x : HoldReal.lid_turn_row lp bm bc oc0 SafeB.
+
   (* THE CAPSTONE: GOAL 1 over GOAL 2's real frame *)
   Theorem noA_never_flying_frame_linked12 :
     forall (init : mem) (is : list mem) (m : mem),
       mem_ok_lp bm MWF init -> Phi init -> PlatformKeep.plat_still lp init -> OWl init ->
+      HoldReal.lid_rule lp bm bc oc0 SafeB init ->
       Forall (fun i => PollFlank.pif_a_real (lp_ge lp) i = false) is ->
       reachable mem mem (HeightFrame.frame_step lp bm MWF Phi OWl) init is m ->
       ~ mem_flying_lp bm m.
   Proof.
-    intros init is m Hok Hphi Hst How HA Hr.
+    intros init is m Hok Hphi Hst How Hh HA Hr.
     apply (mem_ok_not_flying_lp bm MWF m).
     exact (proj1 (HeightFrame.wmotr_noA_run_ok_linked12 lp H12 bm bc oc0 SafeB HSafeB_syms
                     Hbm_sym Hbc_sym Hoc0 Hls Hdma_floor Hdma_anim Hsqrtf Hsqrtf_float
                     Hcam_phi
                     Hobj_cou_t Hobj_cou_nt
-                    Hcam_ow_res
-                    init is m Hok Hphi Hst How HA Hr)).
+                    Hcam_ow_res Hsqrtf_val Hmario_turn Hbox_x Hlid_x
+                    init is m Hok Hphi Hst How Hh HA Hr)).
   Qed.
 End NoAImpliesNoFlyFrame.

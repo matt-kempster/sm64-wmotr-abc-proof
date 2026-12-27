@@ -719,6 +719,7 @@ proofs/WMotRRequiresA/Unwired/CamEnd.v
 proofs/WMotRRequiresA/Unwired/HoldExF.v
 proofs/WMotRRequiresA/Unwired/HoldRest.v
 proofs/WMotRRequiresA/Unwired/HoldReal.v
+proofs/WMotRRequiresA/Unwired/RuleStart.v
 proofs/WMotRRequiresA/Unwired/SavePin.v
 proofs/WMotRRequiresA/StartTerrain.v
 proofs/WMotRRequiresA/RegRange.v

@@ -34,7 +34,7 @@ Most important first.
    are proved *from* the same list of open rows,
    and some of those rows are **known to be false as stated**: each covers states the game never
    reaches, and fails on them. A theorem with a false premise is empty. The known false parts are in
-   the object rows (for one, a free object slot may still be pointed at when a script spawns into it).
+   the object rows (`native_res_on` and `sc_rest`).
    Until they are restated and proved, none of these theorems is a result about the game.
    See [0.7](#row-07-the-open-rows).
 2. **The remaining open rows are unproved.** They cover every object's
@@ -85,8 +85,10 @@ those marked †.
 | `Hsqrtf` († as `Hsq`), `Hsqrtf_float` | `sqrtf` changes no memory and returns a non-pointer | 3.5 |
 | `Hdma_anim` | DMA delivers Mario's animation bytes unchanged | 0.8(f) |
 | `Hobj_cou_t`, `Hobj_cou_nt` | One object's update keeps the invariant, including "coin #2 is uncollected". **`Hobj_cou_nt` is known false in part** | 0.7, 0.3 |
+| `Hmario_turn`, `Hbox_x`, `Hlid_x` | One update of Mario, of an exclamation box, of a cannon lid keeps the lid rule | 0.7 |
+| `Hsqrtf_val` | `sqrtf` of an ordinary number is the rounded root | 3.5 |
 | `Hcam_phi`, `Hcam_ow_res` | The camera update leaves Mario's world alone | 0.7 |
-| Conditions on the first state: `mem_ok_lp` †; `Phi`, `plat_still`, `obj_w` | The starting state is well formed | 0.4 |
+| Conditions on the first state: `mem_ok_lp` †; `Phi`, `plat_still`, `obj_w`, `lid_rule` | The starting state is well formed | 0.4 |
 | Condition on the run: `pif_a_real` is false every frame († `a_pressed_real`) | No A | 0.1 |
 | Inside the step's definition: `seg_rest_spec`, `in_wmotr` | The rest of the render walk; the level has not changed | 0.5 |
 
@@ -160,13 +162,14 @@ those marked †.
 
 - **Believe:** the memory the real game has on its first WMotR frame satisfies the start conditions:
   Mario's block is well formed and his action not a flying one (`mem_ok_lp`), the height invariant
-  and world facts (`PhiW`), the platform fact (`plat_still`), and the object lists (`obj_w`).
+  and world facts (`PhiW`), the platform fact (`plat_still`), the object lists (`obj_w`), and the lid rule (`HoldReal.lid_rule`, 0.7).
 - **Status:** **satisfiable: PROVED. True of a real entry: ASSUMED** (gaps below).
 - **Evidence:**
   - GOAL 2: `StartSat.goal2_start_sat` builds a memory that satisfies everything, by running the
     real entry code from the boot image, with the level script run command by command through the
     real handlers. One whole real frame then runs from it (`frame_runs`), so the step is not empty.
     It rests on the `sqrtf` value clause (3.5) and the shortcuts below.
+  - The lid rule at that start, cannon locked or already unlocked: `RuleStart.rule_start`.
   - There is one real way into WMotR (castle area 2's warp, by reading the level scripts;
     [`wmotr-entry-census.md`](wmotr-entry-census.md)), so Mario always enters at (-67, 2669, -16),
     falling with zero speed.
@@ -226,10 +229,21 @@ those marked †.
   4. the real `play_mode_normal` code after it, including the camera;
   5. the render walk: a **specification** (`seg_rest_spec`), the real call that advances Mario's
      animation, and the same specification again.
-- **ASSUMED inside the step:** the render walk outside Mario's node keeps his y, his action (or sets
-  it to "reading a dialog"), the platform fact, and the whole invariant. This is
-  `geo_process_root` and display-list code, mostly not linked. Being part of the definition of a
-  step, it is not a visible premise. It would go away by linking and walking that code.
+- **ASSUMED inside the step:** the render walk outside Mario's node keeps his y, his action, the platform
+  fact, and the whole invariant. This is `geo_process_root` and display-list code, mostly not linked.
+  Being part of the definition of a step, it is not a visible premise. It would go away by linking and
+  walking that code.
+- **Also ASSUMED of the drawing code** (2026-12-27, `HoldRest.rest_cells`): it leaves these cells as they are.
+  - Globals: `gTimeStopState`, `gMarioPlatform`, `gMarioState`, `gMarioObject`, `gObjectListArray`, the save
+    buffer with the file and course numbers, `gCamera`, the cutscene timer, shot, object and recent
+    cutscene, the camera movement flags, the surface pool pointers and both partitions, and
+    `bhvBowserCourseRedCoinStar`'s script.
+  - Mario's action state, x and z; `gCamera->cutscene`; every surface and surface node.
+  - In every object slot, the fields the lid rule reads (`HoldRest.slot_cells`: links, flags, position,
+    scale, transform, action, timer, hitbox and so on). Not listed, because drawing writes them: the animation
+    frame, `cameraToObject`, `oAnimState`. `throwMatrix` stays or becomes NULL.
+  - `gGfxPoolEnd` still points into `gGfxPools`; a level that is ending is still ending.
+  This was read from the C source, not proved.
 - **Paused frames** are steps in which only the poll runs. `play_mode_paused` itself is not walked.
 - **A run is one WMotR visit.** A frame that ends in another level is not a step (`in_wmotr`). This
   is needed: falling out puts Mario at y = 4500 on the castle grounds.
@@ -309,10 +323,19 @@ interpreter, and the clearing, collision, unloading and platform stages are PROV
     objects. WMotR has no water, but that step is not proved.
   - The cannon base must stay on its listed positions. The start is checked. That the real code
     never leaves the list, including its small x/z shake, was read from the C source by hand.
-- **`sc_free`**: when a script spawns a child into a free object slot, nothing still points at that
-  slot. The invariant does not carry this yet, so it cannot be proved as it stands. A full pool is
+- **`sc_rest`** (was `sc_free`, which was false): when a script spawns a child into a free object slot, that
+  slot is not the object Mario holds on to in a pole or cannon action, nor coin #2's parent, and no
+  partition word lies past 2^32. That no surface and not `gMarioPlatform` names the slot is now PROVED,
+  from the lid rule. A full pool is
   proved, not assumed: the real game then reuses an unimportant object's slot, or hangs if there is
   none (`FullPool.v`, `SpawnRow.took_ghost`).
+
+**The lid rule: `Hmario_turn`, `Hbox_x`, `Hlid_x`** (2026-12-27, `HoldReal.lid_rule`). A cannon lid that
+goes away could leave `gMarioPlatform` or a surface naming its freed slot. The rule excludes that:
+Mario is not on a lid that despawns, every slot a surface names is in the surface list, and
+`gMarioPlatform` is NULL or a listed object. The run carries it beside the object invariant, and an
+object's update may assume it (`HoldAll.objects_all`). Every part of the frame but these three updates
+is proved to keep it, given 0.5's statement about drawing.
 
 The code of `cur_obj_update` before and after the script is proved, not assumed (`PreKeep.v`,
 `PostKeep.v`). For that the object invariant now says that red coins, the hidden star, poles, the
@@ -562,7 +585,7 @@ Classes:
 | `__osSiRawStartDma` | Changes at most the 64-byte controller or save-memory image, to any data |
 | `bcopy` | Copies n bytes and changes nothing else |
 | `sqrtf` | Changes no memory (`FpuFloor.sqrtf_spec`) and does not return a pointer (`ExtInert.sqrtf_float`) |
-| `sqrtf`, value | On zero or a positive normal number it *can* return the correctly rounded root (`FpuValue.sqrtf_value`; it is one machine instruction). Used only by the example runs (0.4, 5.2), not by a capstone |
+| `sqrtf`, value | On zero or a positive normal number it *can* return the correctly rounded root (`FpuValue.sqrtf_value`; it is one machine instruction). Used by the example runs (0.4, 5.2), and by the capstones for the lid rule (`Hsqrtf_val`) |
 
 `osPiStartDma` on Mario's animation data also copies the ROM's bytes exactly: 0.8(f). The first six
 rows are `OsDmaFloor.os_dma_floor`. In every clause no block is allocated or freed.

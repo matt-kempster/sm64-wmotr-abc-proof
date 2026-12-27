@@ -80,7 +80,7 @@ From SM64.Proofs.WMotRRequiresA Require RenderFlank RenderKeep AnimWorld Platfor
 From SM64.Proofs.WMotRRequiresA Require LevelGvars LevelFlank LevelKeep PollKeep MidKeep CamRows MplatKeep ClearKeep ObjStores.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase ObjWorld ObjLoop StepFree BhvVM UnloadKeep UnloadRows UnloadPc UnloadSi.
 From SM64.Proofs.WMotRRequiresA Require FpuValue ObjStores.
-From SM64.Proofs.WMotRRequiresA.Unwired Require HoldSpine HoldReal.
+From SM64.Proofs.WMotRRequiresA.Unwired Require HoldSpine HoldRest HoldReal.
 From SM64.Proofs.WMotRRequiresA Require CollSlots CollWalk DebugKeep BlindKeep BhvStep ObjStep CtrRow SpawnRow NvTab StarLink.
 From SM64.Generated Require object_list_processor area platform_displacement.
 From SM64.Proofs Require OsDmaFloor LptBody ObjExtBodies UpdateCameraBody.
@@ -99,16 +99,6 @@ Lemma mario_pos_offset_concrete :
 Proof. vm_compute. reflexivity. Qed.
 
 Definition POSY : Z := 64.   (* pos base 60 (pinned above) + 4 for index 1 *)
-
-(* ACT_READING_NPC_DIALOG as clightgen emitted it: the literal 536875782 in
-   f_set_mario_npc_dialog's guard (generated/mario_actions_cutscene.v), the
-   same literal as its set_mario_action argument and the dispatch-table
-   labels -- the only object-side write to Mario's action cell in WMotR
-   (docs/goal2-wmotr-behavior-census.md). *)
-Definition ACT_READING_NPC_DIALOG : int := Int.repr 536875782.
-
-Lemma dialog_action_not_tainted : not_tainted ACT_READING_NPC_DIALOG.
-Proof. vm_compute. reflexivity. Qed.
 
 Section HeightFrame.
   Variable lp : Clight.program.
@@ -197,20 +187,21 @@ Section HeightFrame.
   (* seg_rest: the render walk outside Mario's node (geo_process_root over
      the area's graph, before and after Mario's render call).  Since
      2026-10-26 the objects phase is no longer a seg_rest: it is the real
-     area_update_objects call (seg_objects_spec).  The walk writes no
-     MarioState cell but (in the left disjunct's sense) leaves y and the
-     action alone, carries MWF and Phi, keeps gMarioPlatform's fact
-     (PlatformKeep.plat_still; the render tail writes no object field and
-     not gMarioPlatform) and the object world OW (it writes graph-node
-     render fields, none of which obj_w reads).  Labeled (TRUST 0.7). *)
+     area_update_objects call (seg_objects_spec).  Drawing is not linked
+     code: this STATES what it leaves alone.  Mario's height and action are
+     the same cells; MWF, Phi, gMarioPlatform's fact and the object world OW
+     are carried; and (2026-12-27) the cells the lid rule reads are the same,
+     listed one by one in HoldRest.rest_cells.  The old "or his action
+     becomes ACT_READING_NPC_DIALOG" is gone: drawing never sets an action.
+     Labeled (TRUST 0.5). *)
   Definition seg_rest_spec (m m' : mem) : Prop :=
     Mem.load Mfloat32 m' bm POSY = Mem.load Mfloat32 m bm POSY
-    /\ (Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12
-        \/ Mem.load Mint32 m' bm 12 = Some (Vint ACT_READING_NPC_DIALOG))
+    /\ Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12
     /\ (Mem.valid_block m bm -> Mem.valid_block m' bm)
     /\ carries m m'
     /\ PlatformKeep.plat_still lp m'
-    /\ (OW m -> OW m').
+    /\ (OW m -> OW m')
+    /\ HoldRest.rest_cells lp bm m m'.
 
   (* seg_render: the render step on Mario's node (2026-10-22,
      rendering_graph_node.c linked as TU 35).  geo_process_object calls the
@@ -419,17 +410,6 @@ Section HeightFrame.
       action_sat Q m bm -> action_sat Q m' bm.
   Proof. intros Q m m' Heq Hsat v Hl. apply Hsat. congruence. Qed.
 
-  Lemma action_sat_load_eq_or_val :
-    forall Q v0 m m',
-      (Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12
-       \/ Mem.load Mint32 m' bm 12 = Some (Vint v0)) ->
-      Q v0 -> action_sat Q m bm -> action_sat Q m' bm.
-  Proof.
-    intros Q v0 m m' [Heq | Heq] Hv0 Hsat v Hl.
-    - apply Hsat. congruence.
-    - rewrite Heq in Hl. injection Hl as Hveq. subst v. exact Hv0.
-  Qed.
-
   (* an action-load-inert flank (input / platform) carries mem_ok *)
   Lemma inert_flank :
     forall m m',
@@ -449,8 +429,7 @@ Section HeightFrame.
   Proof.
     intros m m' (_ & Har & Hvr & (Hmr & _) & _) (Hv & Hs & Hm).
     split; [ exact (Hvr Hv) | split ].
-    - exact (action_sat_load_eq_or_val not_tainted ACT_READING_NPC_DIALOG
-               m m' Har dialog_action_not_tainted Hs).
+    - exact (action_sat_load_eq not_tainted m m' Har Hs).
     - exact (Hmr Hm).
   Qed.
 
@@ -525,7 +504,7 @@ Section HeightFrame.
     (* rest, Mario's render call, rest *)
     pose proof (rest_ok m4 m5 Hrest Hok4) as Hok5.
     pose proof (proj2 (proj1 (proj2 (proj2 (proj2 Hrest)))) Hphi4) as Hphi5.
-    pose proof (proj2 (proj2 (proj2 (proj2 (proj2 Hrest)))) How4) as How5.
+    pose proof (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 Hrest))))) How4) as How5.
     pose proof (Hh_rest m4 m5 (conj Hok4 (conj Hphi4 How4)) Hh4 Hrest) as Hh5.
     pose proof (Hh_draw m5 m6 (conj Hok5 (conj Hphi5 How5)) Hh5 Hrnd) as Hh6.
     assert (Hok6 : mem_ok m6 /\ Phi m6 /\ OW m6)
@@ -538,7 +517,7 @@ Section HeightFrame.
     - exact (rest_ok m6 m' Hrest2 Hok6).
     - exact (proj2 (proj1 (proj2 (proj2 (proj2 Hrest2)))) Hphi6).
     - exact (proj1 (proj2 (proj2 (proj2 (proj2 Hrest2))))).
-    - exact (proj2 (proj2 (proj2 (proj2 (proj2 Hrest2)))) How6).
+    - exact (proj1 (proj2 (proj2 (proj2 (proj2 (proj2 Hrest2))))) How6).
     - exact (Hh_rest m6 m' (conj Hok6 (conj Hphi6 How6)) Hh6 Hrest2).
   Qed.
 
@@ -1968,7 +1947,12 @@ Section HeightLinked12.
   Hypothesis Hbox_x : HoldReal.box_turn_row lp bm bc oc0 SafeB.
   Hypothesis Hlid_x : HoldReal.lid_turn_row lp bm bc oc0 SafeB.
   Notation LR := (HoldReal.lid_rule lp bm bc oc0 SafeB).
-  Hypothesis Hh_rest : forall m m', at_cut bm MWF Phi OWl m -> LR m -> seg_rest_spec lp bm MWF Phi OWl m m' -> LR m'.
+  (* the drawing code: from the cells seg_rest_spec lists (HoldRest) *)
+  Lemma h_rest_linked12 : forall m m', at_cut bm MWF Phi OWl m -> LR m -> seg_rest_spec lp bm MWF Phi OWl m m' -> LR m'.
+  Proof.
+    intros m m' F H (Ey & Ea & _ & _ & _ & _ & R) pool la Sp Sl.
+    exact (HoldRest.rest_real lp bm bc oc0 SafeB Hbm_sym pool la Sp Sl m m' F (H pool la Sp Sl) R Ea Ey).
+  Qed.
 
   (* the objects phase: the invariant and the lid rule by one induction *)
   Lemma objects_linked12 : mario_hole lp bm MWF Phi -> forall m m', Pobjl m -> HoldReal.lid_in lp bm bc oc0 SafeB m ->
@@ -2022,7 +2006,7 @@ Section HeightLinked12.
     exact (proj2 (noA_run_height_bound lp bm MWF Phi OWl PHI_YMAX
                     frame_action_linked12 render_ok_linked12 render_phi_linked12
                     LR (HoldReal.lid_in lp bm bc oc0 SafeB) (HoldReal.lid_out lp bm bc oc0 SafeB)
-                    objects_linked12 h_poll_linked12 h_pre_linked12 h_post_linked12 h_draw_linked12 Hh_rest Hlvl_ow Hrender_ow
+                    objects_linked12 h_poll_linked12 h_pre_linked12 h_post_linked12 h_draw_linked12 h_rest_linked12 Hlvl_ow Hrender_ow
                     lvl_pre_linked12 lvl_post_linked12 seg_action_phi Hphi_y Hphi_sa_linked12
                     srd_ok_linked12 srd_keep_linked12 mid_keep_linked12 poll_ok_linked12
                     init is m Hok Hphi Hst How Hh HA Hr)).
@@ -2042,7 +2026,7 @@ Section HeightLinked12.
     exact ((noA_run_height_bound lp bm MWF Phi OWl PHI_YMAX
                     frame_action_linked12 render_ok_linked12 render_phi_linked12
                     LR (HoldReal.lid_in lp bm bc oc0 SafeB) (HoldReal.lid_out lp bm bc oc0 SafeB)
-                    objects_linked12 h_poll_linked12 h_pre_linked12 h_post_linked12 h_draw_linked12 Hh_rest Hlvl_ow Hrender_ow
+                    objects_linked12 h_poll_linked12 h_pre_linked12 h_post_linked12 h_draw_linked12 h_rest_linked12 Hlvl_ow Hrender_ow
                     lvl_pre_linked12 lvl_post_linked12 seg_action_phi Hphi_y Hphi_sa_linked12
                     srd_ok_linked12 srd_keep_linked12 mid_keep_linked12 poll_ok_linked12
                     init is m Hok Hphi Hst How Hh HA Hr)).
@@ -2072,7 +2056,7 @@ Section HeightLinked12.
     exact (StarLink.star_out_of_ow _ _ _ (noA_run_ow lp bm MWF Phi OWl
                     frame_action_linked12 render_ok_linked12 render_phi_linked12
                     LR (HoldReal.lid_in lp bm bc oc0 SafeB) (HoldReal.lid_out lp bm bc oc0 SafeB)
-                    objects_linked12 h_poll_linked12 h_pre_linked12 h_post_linked12 h_draw_linked12 Hh_rest Hlvl_ow Hrender_ow
+                    objects_linked12 h_poll_linked12 h_pre_linked12 h_post_linked12 h_draw_linked12 h_rest_linked12 Hlvl_ow Hrender_ow
                     lvl_pre_linked12 lvl_post_linked12 seg_action_phi Hphi_sa_linked12
                     srd_ok_linked12 srd_keep_linked12 mid_keep_linked12 poll_ok_linked12
                     init is m Hok Hphi Hst How Hh HA Hr)).
