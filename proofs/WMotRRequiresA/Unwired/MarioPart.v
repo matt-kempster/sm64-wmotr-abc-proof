@@ -8,7 +8,7 @@
 (*               graphics pool's end (GFP), and any global not in xgl/skipl  *)
 (*   part_sd     the surface half, SDk and SurfMore.SM                       *)
 (* The script argument must be in LinkWalk.bset (ROWA): ParticleBits.        *)
-(* wave_rows says every row but the two of `waves' is.  NOT here: reading    *)
+(* wave_rows says every row's is.  NOT here: reading                        *)
 (* the row out of memory (TabDef.TABS is in SpW), and H itself: OtherKeep.   *)
 (* hold_same asks that Mario is not the running slot.                        *)
 (* Not used by a capstone yet.                                               *)

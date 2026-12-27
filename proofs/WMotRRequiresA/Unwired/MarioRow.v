@@ -4,8 +4,7 @@
 (*   flag_lt   a row whose flag is not zero is one of the first 18: Hflag    *)
 (*   row_of    the arguments of a spawn from such a row: its script is one   *)
 (*             of ParticleBits.TAB's                                         *)
-(* 16 of the 18 are in LinkWalk.bset (MarioPart.ROWA), the two of ObjLists.   *)
-(* waves are not: ParticleBits.wave_rows.                                   *)
+(* All 18 are in LinkWalk.bset (MarioPart.ROWA): ParticleBits.wave_rows.    *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.

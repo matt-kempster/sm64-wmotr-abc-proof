@@ -6,10 +6,7 @@
 (*               pool's end, the surface half and the pool's layout         *)
 (*   pq_row      one row whose script is in LinkWalk.bset                    *)
 (*   pq_hold     H at m0 gives H at any later PQ memory (MarioKeep)          *)
-(* pq_row's last premise is TRUE for 16 of the 18 rows (ParticleBits.        *)
-(* wave_rows).  For the water splash and the plunge bubble it is open: their *)
-(* scripts must go back into bset and ObjLists.calm (then it is by           *)
-(* computation), which needs spawn_water_droplet walked by hand.             *)
+(* pq_row's last premise is TRUE for all 18 rows (ParticleBits.wave_rows).   *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith List Lia Bool.
