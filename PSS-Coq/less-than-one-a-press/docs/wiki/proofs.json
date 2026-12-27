@@ -666,5 +666,37 @@
       "proofs/AirLip.v",
       "docs/high-lip.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "Where 758 puts Mario",
+    "claim": "Take X −5869 and X −5796.724. They differ by more than 72 units, yet the upper wall check sends both to exactly −5895. Every X from −5895 through −5795 gets that same result. An X just below −5895 survives unchanged.",
+    "scope": "These are coordinates after the lower push. The proof covers one isolated upper query with finite X from −6000 to −5700 and Z from 3000 to 5000, when the point passes the triangle test. The original approaches merge on the second quarter of 3614. The push leaves Z alone.",
+    "open": "Another simultaneous push can change the result. Two controller replays have already missed this wall while keeping the target speed.",
+    "spots": [
+      "w758",
+      "w1135"
+    ],
+    "refs": [
+      "proofs/Wall758.v",
+      "docs/even758.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why four turning walls cannot supply the even finish here",
+    "claim": "Imagine two lists of facings. The first lists what Mario can have after two turns from yaw zero. The second lists what he would need there to get −7554 after two more. For this region the lists have no common entry. Two turns in total also fail.",
+    "scope": "The first turn must be near the chute’s line and the second wall must reach Y zero or lower. The last turn allows 90 horizontal units of total error and up to 6500 of straight travel to the target strip. The report gives the exact limits. A separate check excludes six turns ending on 1044, 1186 and 1041 from the same starting conditions.",
+    "open": "Changing facing between turns, starting with a different yaw or using another six-turn ending needs a different test. The +182 angle works through a proposed wall order on paper. In the calculator Mario turns on 1200 in place of the third wall he needs.",
+    "spots": [
+      "w758",
+      "w1194",
+      "w1041",
+      "w1189"
+    ],
+    "refs": [
+      "proofs/Even758.v",
+      "docs/even758.md"
+    ]
   }
 ]

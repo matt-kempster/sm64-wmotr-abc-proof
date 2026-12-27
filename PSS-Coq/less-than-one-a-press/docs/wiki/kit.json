@@ -670,5 +670,52 @@
         "The return would need a downhill-facing slide with enough speed left to turn back toward T11. No tested flight from here made that turn."
       ]
     ]
+  },
+  {
+    "id": "w758",
+    "title": "Getting past 758 with 28 units to spare",
+    "author": "Kit",
+    "group": "return",
+    "verdict": "reachable",
+    "intro": "The first run cleared the wall by just over half a unit. The second cleared it by 28. Neither gave up any speed. By the time Mario reached floor 1508, less than one unit separated the two runs.",
+    "need": "Use Kieran’s opening and the return at the exact speed for the even finish. Change the three sticks starting at 3601. Keep the neutral landing and tap C-up on 3607. For the wider opening, change two earlier inputs as well. The replay notes give both sets of sticks.",
+    "found": "On 3614 Mario passed through X −5895.574 on the first run and X −5923 on the second. Both kept −370.211304. The same two runs with A up kept it too. After turns on 1135, 1008, 1199 and 1194, all four replays arrived at −314.211304 facing −24158.",
+    "gap": "The working turn needs −7554. With those four walls the approach would have to start at +16604. Moving backward, Mario would go across the chute and slightly uphill. The first wall he needs is thousands of units downhill.",
+    "talk": "On the wider approach the crucial contact comes five updates earlier. Walls 1648 and 1647 move Mario from X −5955.637 to −5923. The log then goes quiet at 758.",
+    "refs": [
+      "docs/even758.md",
+      "instrumentation/fast-reset/escape758.md",
+      "instrumentation/fast-reset/last758.md",
+      "proofs/Wall758.v",
+      "proofs/Even758.v"
+    ],
+    "moves": [
+      "neutral",
+      "walk",
+      "lock",
+      "reflection"
+    ],
+    "links": [
+      [
+        "w1135",
+        "reachable",
+        "Both bypasses reach the same first turn on 3637."
+      ],
+      [
+        "w1194",
+        "reachable",
+        "The fast return keeps the four turns and the exact speed. The fourth turn leaves Mario facing −24158."
+      ],
+      [
+        "w1189",
+        "restricted",
+        "With yaw zero and the stated first contact and final travel limits, two or four ordinary turns cannot deliver −7554."
+      ],
+      [
+        "w1041",
+        "open",
+        "The six-turn order ending on 1044, 1186 and 1041 fails from yaw zero under the tested start conditions. Earlier steering could change the result."
+      ]
+    ]
   }
 ]

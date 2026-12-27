@@ -250,6 +250,12 @@
       "f1240",
       "reachable",
       "Kieran’s opening and the 982 charge carry Mario back up past 1184 and 1189. Five of the landing tests on 1231 reached 1240."
+    ],
+    [
+      "charge982",
+      "w758",
+      "reachable",
+      "Three new sticks before landing put Mario just clear of 758. The wider bypass also works with both A histories."
     ]
   ],
   "notes": [
@@ -507,6 +513,26 @@
       "chuteair",
       "Pip",
       "Use row 8963 through 3626 with A held. Press B and C-up together at (0, 120). Keep the stick there for two more updates, then switch to (0, −120). Watch the speed on 3630 and 3631 as you steer left. It goes from −359.374 to −97.163. His feet never leave the road on that first slide."
+    ],
+    [
+      "w758",
+      "Pip",
+      "Start on the even line. Pause just before 3601. Use (−56, −80), (−56, −68), then (−122, −44). Go back to the recording on 3604. Watch the X coordinate on 3614. If it stays at −5895.574, you missed the wall."
+    ],
+    [
+      "w1189",
+      "Scout",
+      "I wanted a difference that survived 3614. We got 28 whole units. At the other end the wider run actually missed by more. I’m done chasing that sideways gap for now. I’d try to get east earlier, while there’s still time to come back through 1041."
+    ],
+    [
+      "w1194",
+      "Jules",
+      "The saved approach is only 1.125 units away at the end. Start measuring one turn earlier. Even the closest point on 1194 is 990 units too far down the Z axis. Give Mario the desired heading there and he keeps going the wrong way."
+    ],
+    [
+      "w1041",
+      "Kit",
+      "A reverse check rejected the 255 exact positions where Mario had been placed for a pickup. Two successful runs that came through 1041 from a prepared start still passed. Their X coordinates before 1189 were 1769.071899 and 1769.071655. Rounding either to 1769 changes the test."
     ]
   ],
   "proofs": [
