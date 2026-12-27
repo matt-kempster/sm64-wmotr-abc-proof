@@ -351,7 +351,7 @@ Proof.
     - unfold gl, HoldSame.MS, M_PZ. rewrite Hbm_sym, CM.load_eq, (Mem.load_store_same _ _ _ _ _ _ S2). reflexivity. }
   destruct Wv as (x & z & Vg). destruct (mk_same v x z Nn Ne) as (Q1 & Q2 & Q3 & Q4 & Q5 & Q6 & Q7 & Q8 & Q9 & Q10). set (w := HoldSame.mk v (v_time v) x z) in *.
   destruct H as (A & B & C & D & E & Cb). destruct A as (Hc & Hs). pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
-  assert (Cg : HF.core lp SavePin.Y_ENT g).
+  assert (Cg : HF.core lp (HF.thr i) g).
   { refine (HoldSame.hs_core lp pool la Hp Hl m g v w S F Hc V Vg _ eq_refl (fun U _ => conj U Q3) (HoldSame.sv_sav lp pool Hp m g S _ (SavePin.low_vw G m g v w V Vg _ (fun X => X)))).
     - rewrite Q1. exact Hv.
     - intros y Y. destruct P as (x1 & z1 & m1 & S1 & S2). unfold SavePin.hgt, gl in *. rewrite Hbm_sym, CM.load_eq in *.

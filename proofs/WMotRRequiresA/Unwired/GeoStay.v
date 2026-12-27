@@ -120,11 +120,11 @@ Proof.
 Qed.
 Lemma calm_sk : forall m m' x b z, WB m -> sk G m m' -> calm G m x b z -> calm G m' x b z.
 Proof.
-  intros m m' x lb z W (N & P & Q) (Gr & C). split; [ exact Gr | ]. intros y r Hb Fy Fr Hr c hd s Ec H O.
+  intros m m' x lb z W (N & P & Q) (Gr & C). split; [ exact Gr | ]. intros y r Hlb Fy Fr Hr c hd s Ec H O.
   assert (H0 : wall_hd G m c hd) by (destruct H as (id & bp & I & S & L); exists id, bp; rewrite (P id bp I S) in L; auto).
   pose proof (wh_part _ _ _ (cell_rg _ _ _ Gr Ec) H0) as Ph. pose proof W as (_ & _ & _ & _ & W4 & _ & W6 & _).
   assert (O0 : on_list m hd s) by (apply (ol_back_v m _ hd (proj1 (W6 hd Ph)) m' s); [ intros b i Hb V; exact (Q b Hb V Mint32 i) | exact O ]).
-  intros b o E. destruct (C y r Hb Fy Fr Hr c hd s Ec H0 O0 b o E) as (R & w & Wf & J). split; [ exact R | ]. exists w. split; [ | exact J ].
+  intros b o E. destruct (C y r Hlb Fy Fr Hr c hd s Ec H0 O0 b o E) as (R & w & Wf & J). split; [ exact R | ]. exists w. split; [ | exact J ].
   subst s. destruct (W4 hd _ Ph O0) as (b' & o' & E & V & _). injection E as <- <-.
   assert (Nb : ~ Plt b (Genv.genv_next G)) by (pose proof (proj2 (W6 hd Ph) b o O0) as L; unfold Plt, Ple in *; lia).
   unfold rd_wf in *. rewrite !CM.load_eq in *. rewrite !(Q b Nb V). exact Wf.
