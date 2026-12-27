@@ -418,7 +418,7 @@ Proof using All.
   { intros (D & I).
     assert (F3 : FSf lp bm MWF (MF.Build_start c2 m2) m2).
     { split; [ | exact (proj2 F2) ]. split; [ exact O2 | split; [ exact W2 | ] ]. exists c2. split; [ exact Rc2 | split; [ apply rt_refl | apply MF.MF_refl ] ]. }
-    pose proof (tail_hs lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore HnsBM HnsAB HnsBC Hrc Hra (MF.Build_start c2 m2) Bc2 _ _ _ _ _ _ F3 X) as F4.
+    pose proof (tail_hs lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore HnsBM HnsAB HnsBC Hrc Hrr Hra Hlsf Hbm Hwin Hintl (MF.Build_start c2 m2) Bc2 _ _ _ _ _ _ F3 X) as F4.
     destruct F4 as (_ & _ & c3 & _ & _ & K3). cbn [MF.st_tk MF.st_m MF.Build_start] in K3.
     pose proof (MF.mf_us _ _ _ _ K2 U) as U2. apply PUSH.
     - intros Id. destruct (MF.mf_dlg _ _ _ _ K3 U2 aj La' Id) as [E | ([] & _)]. specialize (D aj E Id). congruence.

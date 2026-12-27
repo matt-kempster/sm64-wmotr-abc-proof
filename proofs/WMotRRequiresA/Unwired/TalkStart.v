@@ -4,6 +4,7 @@
 (*   contact_near, bud_rad, bud_y   the stage facts, one definition each     *)
 (*   stage_atb    they give what TalkText.text_run asks of the memory        *)
 (*   run_start    what the walk of the rest of execute_mario_action must say *)
+(*                (TalkTouch.touch_start proves it)                          *)
 (*   talk_start   run_start gives H and more again                           *)
 (* Not used by a capstone yet.                                               *)
 (* ======================================================================= *)
