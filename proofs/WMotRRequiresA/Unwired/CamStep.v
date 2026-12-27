@@ -280,18 +280,16 @@ Qed.
    exception, save_file_reload at WARP_OP_GAME_OVER, ends the level (endg).
    uc_keeps, cam_phi_row and Hcow are HeightFrame's own rows
    (update_camera_ok_linked12, Hcam_phi, Hcam_ow).
-   Hcam: what update_camera does to the shared cells (NOT PROVED).  From
-   HH Se alone it is FALSE, on two phantom states; both need a fact carried:
-     CAM_MOVE_INIT_CAMERA set in a cutscene: init_camera zeroes the cutscene
-       and leaves timer and shot.  Carry `flag clear or cutscene 0`.  Only
-       reset_camera sets the flag (CamWrites.flag_init), and it is called at
-       the entry only, where the new Camera's cutscene is 0; the first
-       update_camera clears the flag;
-     READ_MESSAGE in its last shot with a stop requested, Mario not in STOPA:
-       cutscene_read_message_end zeroes the cutscene and does not clear the
-       stop (cutscene_dialog_end does), so the request has no owner.  The
-       stop is cleared in shot 0, at the dialog's end.  Carry `requested,
-       READ_MESSAGE, not STOPA: shot 0` (a sharper owner clause in holdv). *)
+   Hcam: what update_camera does to the shared cells (NOT PROVED).  HH Se
+   carries the two facts it needs: SavePin.cam_ini (init_camera runs only
+   with no cutscene on) and LidHold.msg0 (READ_MESSAGE owns a stop only in
+   its first shot, whose end clears it).  Plan: CamFootSound's walk with a
+   hole at the Camera's byte 48 and the six cells out of FP
+   (CamWrites.cam_hole: only the real writers fail).
+   OPEN: nx_off is now FALSE and this file stops there.  The slice's end
+   writes gCameraMovementFlags (|= CAM_MOVE_PAUSE_SCREEN when Start is
+   pressed), so LvlSave.NX names a global H reads.  Bit 11 is kept: walk the
+   warps with NX minus the flag, and lv_tail's one store by hand. *)
 Hypothesis HSafeB_syms : SafeB_syms_ok lp SafeB.
 Hypothesis Hbc_sym : Genv.find_symbol G mario._gControllers = Some bc.
 Hypothesis Hoc0 : oc0 = Ptrofs.zero.

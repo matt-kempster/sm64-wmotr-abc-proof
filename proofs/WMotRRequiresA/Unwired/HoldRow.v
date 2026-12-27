@@ -361,7 +361,9 @@ Proof.
   intros rs k PB no so m m' lst lst' Np HP' St Rg Hk0 K Vw NL Nm Nk Ls HP HC (J1 & J2). pose proof HP as ((_ & _ & Sp) & (v & V & _) & _).
   assert (Co : core m').
   { split; [ exact HP' | split; [ exact St | ] ]. apply (SavePin.pins_gl G m m'); [ | rewrite (SavePin.view_cut G m v V), (SavePin.view_cut G m' v (Vw v V)); reflexivity | exact Sp ].
-    intros id x [-> | ->] E; exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m m' Mint16signed _ 0 x K ltac:(vm_compute; reflexivity) E). }
+    intros id x [-> | ->] E;
+      [ exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m m' Mint16signed save_file._gCurrSaveFileNum 0 x K ltac:(vm_compute; reflexivity) E)
+      | exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m m' Mint16signed CA._gCameraMovementFlags 0 x K ltac:(vm_compute; reflexivity) E) ]. }
   destruct (row_keep rs k PB no so m m' v v lst lst' (pb_glob PB Np) Co Rg Hk0 K V (Vw v V) eq_refl (fun _ e => e) (fun _ i _ => i) (fun _ i _ => i)) as (_ & Q);
     try assumption.
   intros U x I D. exact (conj U (conj I (conj D (not_lid m v rs k x V Rg NL I)))).
@@ -477,7 +479,9 @@ Proof.
     destruct (LidView.rd_lid_inv pool m' k l' Rl') as (_ & (g & Lg & Eg) & _). rewrite CM.load_eq in Lg. exists g. split; [ exact Lg | rewrite <- Eg; exact Lx ]. }
   assert (Co : core m').
   { split; [ exact HP' | split; [ exact (SurfMore.sm_0 _ _ _ _ SMk St) | ] ]. apply (SavePin.pins_gl G m2 m'); [ | rewrite (SavePin.view_cut G m2 v V), (SavePin.view_cut G m' _ V'); reflexivity | exact Sp ].
-    intros id x [-> | ->] E; exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m2 m' Mint16signed _ 0 x K ltac:(vm_compute; reflexivity) E). }
+    intros id x [-> | ->] E;
+      [ exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m2 m' Mint16signed save_file._gCurrSaveFileNum 0 x K ltac:(vm_compute; reflexivity) E)
+      | exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m2 m' Mint16signed CA._gCameraMovementFlags 0 x K ltac:(vm_compute; reflexivity) E) ]. }
   destruct (row_keep rs k PB no so m2 m' v (LS.put v l') lst lst' (pb_glob PB Np) Co Rg Hk0 K V V' eq_refl) as (_ & R); [ .. | exact R ]; try assumption.
   - intros p. exact (put_vok v l l' p Hv Iv Al U).
   - intros x I N. apply put_other; [ exact I | rewrite Ek'; exact N ].

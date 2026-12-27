@@ -10,6 +10,7 @@
 From Coq Require Import ZArith List Bool String.
 From compcert Require Import Coqlib AST Integers Ctypes Clight.
 From SM64.Generated Require save_file mario_actions_cutscene camera object_list_processor object_helpers.
+From SM64.Proofs.WMotRRequiresA Require CamFootKit CamFootTable CamFootInst.
 From SM64.Proofs.WMotRRequiresA Require CamCutCensus CamIdxCensus RoCensus ActWriterCensus ObjTable.
 Import ListNotations.
 Module CA := camera. Module OLP := object_list_processor.
@@ -82,3 +83,53 @@ Definition flag_wr : list (String.string * list Z) :=
 Lemma flag_init : map fst (filter (fun '(_, l) => existsb (fun z => Z.eqb z (-1) || Z.testbit z 11) l) flag_wr) = ["reset_camera"]
   /\ List.length flag_wr = 27%nat.
 Proof. split; vm_compute; reflexivity. Qed.
+
+(* ---- 2. the Camera's byte 48 (cutscene) against CamFootInst's walk, with
+   its own table.  A store of s bytes through a pointer of class fC n stays
+   below byte 48 when 60 + s <= n; a field past it is exact when its base is
+   the whole Camera (108).  Every walked body passes but the real writers of
+   c->cutscene: so CamFootSound's walk with a hole there needs no new table,
+   only this test at each store (and dst >= 72 at the vec leaves: checked) ---- *)
+Module K := CamFootKit. Module T := CamFootTable.
+Section HOLE.
+Variables (ce : composite_env) (lv : list ident) (tc : ident -> K.fcls).
+Notation flv := (K.flv ce T.cf_FP T.cf_pins lv tc).
+Definition foff (sty : type) (f : ident) : Z :=
+  match sty with
+  | Tstruct id _ => match Maps.PTree.get id ce with
+      | Some co => match field_offset ce f (co_members co) with Errors.OK (d, Full) => d | _ => 0%Z end | None => 0%Z end
+  | _ => 0%Z end.
+Definition whole (a : expr) : bool := match flv a with K.fC m | K.fFC m => Z.eqb m 108 | _ => false end.
+Definition hole_ok (l : expr) : bool :=
+  match flv l with
+  | K.fC n | K.fFC n => Z.leb (60 + K.chunk_size_of (typeof l)) n
+      || match l with Efield a f _ => whole a && Z.leb 49 (foff (typeof a) f) | _ => false end
+  | _ => true end%bool.
+Definition leaf (a : expr) : bool :=
+  match CameraModeBody.direct_fid a with Some g => match K.ft_find g T.cf_leaf with Some _ => true | None => false end | None => false end.
+Fixpoint hole (s : statement) : bool :=
+  match s with
+  | Sassign l _ => match l with Evar _ _ => true | _ => hole_ok l end
+  | Ssequence a b | Sifthenelse _ a b | Sloop a b => hole a && hole b
+  | Sswitch _ l => hole_ls l
+  | Slabel _ a => hole a
+  | Scall _ f (d :: _) => negb (leaf f) || match K.fx ce T.cf_FP T.cf_pins lv tc d with K.fC n | K.fFC n => Z.leb 72 n | _ => true end
+  | _ => true end%bool
+with hole_ls (l : labeled_statements) : bool := match l with LSnil => true | LScons _ s r => hole s && hole_ls r end%bool.
+End HOLE.
+Definition hole_bad : list String.string :=
+  flat_map (fun e => let '(fid, i, sg) := e in
+    match nth_error ObjTable.lprogs i with
+    | Some p => match Maps.PTree.get fid (prog_defmap p) with
+        | Some (Gfun (Internal f)) => let ce := prog_comp_env p in
+            if hole ce (map fst (fn_vars f)) (K.ftc_of ce T.cf_FP T.cf_pins T.cf_tab CamFootInst.cf_it (fst sg) f) (fn_body f) then [] else [string_of_ident fid]
+        | _ => [string_of_ident fid] end
+    | None => [string_of_ident fid] end) T.cf_walk.
+Lemma cam_hole : hole_bad =
+  ["stop_cutscene_and_retrieve_stored_info"; "cutscene_star_spawn_end"; "cutscene_red_coin_star_end"; "cutscene_read_message_end";
+   "cutscene_prepare_cannon_end"; "cutscene_non_painting_end"; "cutscene_intro_peach_dialog"; "cutscene_exit_to_castle_grounds_end";
+   "cutscene_exit_painting_end"; "cutscene_enter_painting"; "cutscene_enter_cannon_end"; "cutscene_ending_stop";
+   "cutscene_double_doors_end"; "cutscene_door_mode"; "cutscene_door_loop"; "cutscene_door_end";
+   "cutscene_dialog_end"; "cutscene_dance_default_rotate"; "cutscene_bowser_arena_end"; "start_cutscene";
+   "init_camera"].
+Proof. vm_compute. reflexivity. Qed.
