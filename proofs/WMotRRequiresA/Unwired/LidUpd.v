@@ -1473,12 +1473,13 @@ Proof.
   - rewrite (proj1 U1) in Lv'. discriminate Lv'.
 Qed.
 (* ---- the other lids, and the boxes ---- *)
-Definition Dk (d : Z) : Prop := 16 <= d < 96 \/ 104 <= d < 608.
+(* all but 224..228 (raw 22): the script command 51 clears bits of it in the parent's slot *)
+Definition Dk (d : Z) : Prop := 16 <= d < 96 \/ 104 <= d < 224 \/ 228 <= d < 608.
 Lemma kp_kd : forall k m m' j, kp (OFF lp pool PB no so Noff k0 k) m m' -> 0 <= j < NSLOT -> j <> k -> j <> k0 -> KDg pool j Dk m m'.
 Proof.
   intros k m m' j K Hj N1 N2 ch d x W L. apply (K ch pool _ x); [ | exact L ]. intros i Hi. left. split; [ reflexivity | ].
   exists j, (i - j * OSZ). pose proof (W (i - j * OSZ) ltac:(lia)) as Q. unfold Dk in Q.
-  split; [ exact Hj | split; [ exact Q | split; [ lia | split; [ exact N1 | left; exact N2 ] ] ] ].
+  split; [ exact Hj | split; [ lia | split; [ lia | split; [ exact N1 | left; exact N2 ] ] ] ].
 Qed.
 Lemma prd_dk : forall d, PRd d -> Dk d.
 Proof. unfold PRd, Dk. intros. lia. Qed.

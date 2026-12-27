@@ -462,20 +462,22 @@ Section KEEP.
 
   (* the running slot's own steps before a spawn: off the links, the respawn cells *)
   Definition Own (bcc : block) : SurfXf.reg := fun b z => b = bcc \/ (b = pool /\ exists d, z = oo + d /\ (2 <= d < 4 \/ 20 <= d < 608) /\ ~ 96 <= d < 104 /\ ~ 502 <= d < 504 /\ ~ 604 <= d < 608).
-  Theorem spw_own : forall bcc m m', Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> SurfXf.fr (Own bcc) m m' -> SpW m -> SpW m'.
+  (* and raw word 22 of any slot (the script command 51 clears bits of the parent's) *)
+  Definition Ow22 (bcc : block) : SurfXf.reg := fun b z => Own bcc b z \/ (b = pool /\ exists j, 0 <= j < OW.NSLOT /\ j * 608 + 224 <= z < j * 608 + 228).
+  Theorem spw_own22 : forall bcc m m', Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> SurfXf.fr (Ow22 bcc) m m' -> SpW m -> SpW m'.
   Proof.
     intros bcc m m' Hcc F (N & [[A1 A2 A3 A4 A5 A6 A7 A8 A9] B C]). pose proof F as (Nb & U).
     assert (Nl : pool <> la) by exact (ne_g lp _ _ _ _ Hp Hl eq_refl). assert (Npb : pool <> bpg) by exact (ne_g lp _ _ _ _ Hp Hb eq_refl).
     assert (Ncp : bcc <> pool) by exact (ne_g lp _ _ _ _ Hcc Hp eq_refl).
-    set (P := fun b z => Mem.valid_block m b /\ ~ Own bcc b z).
+    set (P := fun b z => Mem.valid_block m b /\ ~ Ow22 bcc b z).
     assert (V : forall g b, Genv.find_symbol G g = Some b -> Mem.valid_block m b) by (intros g b Sg; exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Sg) N)).
     assert (PG : forall g b z, Genv.find_symbol G g = Some b -> Pos.eqb g POOL = false -> Pos.eqb g behavior_script._gCurBhvCommand = false -> P b z).
-    { intros g b z Sg E1 E2. split; [ exact (V g b Sg) | ]. intros [E | (E & _)]; [ exact (ne_g lp _ _ _ _ Sg Hcc E2 E) | exact (ne_g lp _ _ _ _ Sg Hp E1 E) ]. }
+    { intros g b z Sg E1 E2. split; [ exact (V g b Sg) | ]. intros [[E | (E & _)] | (E & _)]; [ exact (ne_g lp _ _ _ _ Sg Hcc E2 E) | exact (ne_g lp _ _ _ _ Sg Hp E1 E) | exact (ne_g lp _ _ _ _ Sg Hp E1 E) ]. }
     assert (LG : forall ch g b z, Genv.find_symbol G g = Some b -> Pos.eqb g POOL = false -> Pos.eqb g behavior_script._gCurBhvCommand = false ->
       Mem.load ch m' b z = Mem.load ch m b z).
     { intros ch g b z Sg E1 E2. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (V g b Sg)). intros i _. exact (PG g b i Sg E1 E2). }
     assert (PS : forall j d, 0 <= j < OW.NSLOT -> 0 <= d < 608 -> (4 <= d < 20 \/ 96 <= d < 104 \/ 502 <= d < 504 \/ 604 <= d) -> P pool (j * OW.OSZ + d)).
-    { intros j d Hj Hd D. split; [ exact (V _ _ Hp) | ]. intros [E | (_ & d' & E & D')]; [ exact (Ncp (eq_sym E)) | ]. change OW.OSZ with 608 in E. lia. }
+    { intros j d Hj Hd D. split; [ exact (V _ _ Hp) | ]. intros [[E | (_ & d' & E & D')] | (_ & j' & Hj' & E)]; [ exact (Ncp (eq_sym E)) | | ]; change OW.OSZ with 608 in E; lia. }
     assert (LS : forall ch d, 0 <= d -> d + size_chunk ch <= 608 -> (forall i, d <= i < d + size_chunk ch -> 502 <= i < 504 \/ 604 <= i) ->
       Mem.load ch m' pool (oo + d) = Mem.load ch m pool (oo + d)).
     { intros ch d D0 D1 D. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (V _ _ Hp)). intros i Hi. replace i with (oo + (i - oo)) by lia.
@@ -510,6 +512,8 @@ Section KEEP.
     - intros rs2 E. rewrite L1' in E. injection E as <-. exact (B rs1 L1).
     - intros s b w Hs Sb L. destruct (NE s (or_intror (or_introl Hs))) as (E1 & E2). rewrite (LG _ s b _ Sb E1 E2) in L. exact (C s b w Hs Sb L).
   Qed.
+  Theorem spw_own : forall bcc m m', Genv.find_symbol G behavior_script._gCurBhvCommand = Some bcc -> SurfXf.fr (Own bcc) m m' -> SpW m -> SpW m'.
+  Proof. intros bcc m m' S F. exact (spw_own22 bcc m m' S (SurfXf.fr_impl _ _ _ _ (fun b z _ Q => or_introl Q) F)). Qed.
 
   (* ---- WRel, as frames ---- *)
   Definition Fsk : SurfXf.reg := fun b z => exists g, mem_i g skipl = true /\ Genv.find_symbol G g = Some b.
@@ -528,7 +532,7 @@ Section KEEP.
     - intros i j Hi Ij Nj ch d x D L. pose proof (OtherKeep.trk_rng pool la rs m Vr i j Hi Ij) as Rj.
       refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj1 (proj2 R)) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) N) _) L).
       intros z Hz. split; [ reflexivity | left ]. exists j, (z - j * OW.OSZ).
-      split; [ split; [ exact Nj | destruct Hi as [-> | [-> | ->]]; auto ] | split; [ exact Rj | split; [ exact (proj1 (D (z - j * OW.OSZ) ltac:(lia))) | lia ] ] ].
+      split; [ split; [ exact Nj | destruct Hi as [-> | [-> | ->]]; auto ] | split; [ exact Rj | split; [ pose proof (D (z - j * OW.OSZ) ltac:(lia)) as Q; unfold LidUpd.Dk in Q; lia | lia ] ] ].
     - intros ch b z v N1 _ L. apply (SurfXf.fr_keep _ _ _ _ _ _ _ F L). intros i _ (g & Hg & Sg). apply N1. exists g. split; [ | exact Sg ].
       pose proof (proj1 (forallb_forall _ _) skip_nbl g (mem_i_true _ _ Hg)) as E. apply existsb_exists in E as (y & Iy & Ey). apply Pos.eqb_eq in Ey. subst y. exact Iy.
     - destruct (i_ls _ _ _ _ _ _ _ _ _ (j_l _ _ _ _ _ _ _ _ _ _ _ _ I2)) as (rs' & fs' & L1 & _). exists rs'. split; [ exact L1 | ].

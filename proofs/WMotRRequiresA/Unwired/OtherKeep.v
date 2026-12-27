@@ -3,7 +3,7 @@
 (*   Hk          what a stretch of code keeps, seen from the slot k0 whose   *)
 (*               update is running: the cells (off the list links) of every  *)
 (*               OTHER slot of the rings of Mario, the buddies and the       *)
-(*               surface objects (but Mario's oActiveParticleFlags), every   *)
+(*               surface objects (but raw word 22 of each), every            *)
 (*               global off LidView.NBL, those rings.                        *)
 (*               Transitive, so any number of spawns is allowed (hk_kp:      *)
 (*               one spawn or one frame of LidView's shape is an Hk).        *)
@@ -43,20 +43,17 @@ Variables (rs : list (list Z)) (k0 : Z).
 Notation KD := (LU.KDg pool).
 Notation trk i := (i = 0 \/ i = 4 \/ i = 9)%nat.
 
-(* 2026-12-26: all of Mario's slot but his oActiveParticleFlags (raw 22, 224..228): the particle
-   spawners and the script command 51 write it, and no clause of H reads it *)
-Definition DK (i : nat) (d : Z) : Prop := LU.Dk d /\ (i = 0%nat -> ~ 224 <= d < 228).
+(* 2026-12-26: LU.Dk leaves out raw 22 (224..228): the particle spawners write it in Mario's slot
+   (oActiveParticleFlags), the script command 51 in the parent's, and no clause of H reads it *)
 Record Hk (m m' : mem) : Prop := {
-  hk_s : forall i j, trk i -> In j (nth i rs []) -> j <> k0 -> KD j (DK i) m m';
+  hk_s : forall i j, trk i -> In j (nth i rs []) -> j <> k0 -> KD j LU.Dk m m';
   hk_g : forall ch b z v, ~ LsContract.gblk G NBL b -> (forall i, z <= i < z + size_chunk ch -> ~ PBW PB no so b i) -> Mem.load ch m b z = Some v -> Mem.load ch m' b z = Some v;
   hk_r : exists rs', rings m' pool la = Some rs' /\ nth 9 rs' [] = nth 9 rs [] /\ nth 4 rs' [] = nth 4 rs [] }.
-Lemma dk_w : forall i j m m', KD j LU.Dk m m' -> KD j (DK i) m m'.
-Proof. intros i j m m' K ch d x W L. exact (K ch d x (fun z Hz => proj1 (W z Hz)) L). Qed.
 Lemma hk9 : forall m m' i j, Hk m m' -> (i = 4 \/ i = 9)%nat -> In j (nth i rs []) -> j <> k0 -> KD j LU.Dk m m'.
-Proof. intros m m' i j K Hi I N ch d x W L. apply (hk_s _ _ K i j ltac:(lia) I N ch d x); [ | exact L ]. intros z Hz. split; [ exact (W z Hz) | lia ]. Qed.
+Proof. intros m m' i j K Hi I N. exact (hk_s _ _ K i j ltac:(lia) I N). Qed.
 Lemma hk0 : forall m m' j ch d x, Hk m m' -> In j (nth 0 rs []) -> j <> k0 -> 104 <= d -> d + size_chunk ch <= 608 -> d + size_chunk ch <= 224 \/ 228 <= d ->
   Mem.load ch m pool (j * OSZ + d) = Some x -> Mem.load ch m' pool (j * OSZ + d) = Some x.
-Proof. intros m m' j ch d x K I N D1 D2 D3 L. apply (hk_s _ _ K 0%nat j ltac:(auto) I N ch d x); [ | exact L ]. intros z Hz. split; [ unfold LU.Dk; lia | intros _; lia ]. Qed.
+Proof. intros m m' j ch d x K I N D1 D2 D3 L. apply (hk_s _ _ K 0%nat j ltac:(auto) I N ch d x); [ | exact L ]. intros z Hz. unfold LU.Dk. lia. Qed.
 Lemma hk_t : forall a b c, Hk a b -> Hk b c -> Hk a c.
 Proof.
   intros a b c [A1 A2 _] [B1 B2 B3]. constructor; [ | | exact B3 ].
@@ -81,7 +78,7 @@ Lemma hk_kp : forall m1 m2 k, kp (OFF lp pool PB no so (fun _ => False) k0 k) m1
   (exists rs', rings m2 pool la = Some rs' /\ nth 9 rs' [] = nth 9 rs [] /\ nth 4 rs' [] = nth 4 rs []) -> Hk m1 m2.
 Proof.
   intros m1 m2 k K N R. constructor; [ | | exact R ].
-  - intros i j Hi I Nj. apply dk_w. apply (LU.kp_kd lp pool PB no so k0 k m1 m2 j K (trk_rng i j Hi I)); [ | exact Nj ]. intros ->. exact (N i Hi I).
+  - intros i j Hi I Nj. apply (LU.kp_kd lp pool PB no so k0 k m1 m2 j K (trk_rng i j Hi I)); [ | exact Nj ]. intros ->. exact (N i Hi I).
   - intros ch b z v N1 N2 L. apply (K ch b z v); [ | exact L ]. intros i Hi. right. exact (conj N1 (N2 i Hi)).
 Qed.
 (* one frame *)
@@ -92,14 +89,21 @@ Proof.
   intros i Hi I. pose proof (trk_rng i _ Hi I). lia.
 Qed.
 
-Lemma dk_ld : forall m' j, KD j LU.Dk m m' -> forall ch d x, 104 <= d -> d + size_chunk ch <= 608 ->
+(* a cell of a slot's own fields, off raw 22 *)
+Definition rd_c (ch : memory_chunk) (d : Z) : bool := (104 <=? d) && (d + size_chunk ch <=? 608) && ((d + size_chunk ch <=? 224) || (228 <=? d)).
+Lemma rd_cE : forall ch d, rd_c ch d = true -> 104 <= d /\ d + size_chunk ch <= 608 /\ (d + size_chunk ch <= 224 \/ 228 <= d).
+Proof.
+  intros ch d H. unfold rd_c in H. apply andb_prop in H as (H & C). apply andb_prop in H as (A & B). apply Z.leb_le in A, B.
+  split; [ exact A | split; [ exact B | ] ]. apply orb_prop in C as [C | C]; apply Z.leb_le in C; [ left | right ]; exact C.
+Qed.
+Lemma dk_ld : forall m' j, KD j LU.Dk m m' -> forall ch d x, rd_c ch d = true ->
   CM.load ch m pool (j * OSZ + d) = Some x -> CM.load ch m' pool (j * OSZ + d) = Some x.
-Proof. intros m' j K ch d x D1 D2 L. rewrite CM.load_eq in *. apply (K ch d x); [ unfold LU.Dk; intros; lia | exact L ]. Qed.
-Ltac le_ := vm_compute; discriminate.
+Proof. intros m' j K ch d x D L. apply rd_cE in D. rewrite CM.load_eq in *. apply (K ch d x); [ unfold LU.Dk; intros; lia | exact L ]. Qed.
+Ltac le_ := vm_compute; reflexivity.
 Tactic Notation "one" hyp(P) hyp(H) constr(f) constr(ch) constr(O) := match type of H with
   | match ?A with Some _ => _ | None => None end = Some _ =>
     let E := fresh "E" in destruct A eqn:E; [ | discriminate H ];
-    rewrite (opt_keep f _ _ _ eq_refl (fun x => P ch O x ltac:(vm_compute; discriminate) ltac:(vm_compute; discriminate)) E) end.
+    rewrite (opt_keep f _ _ _ eq_refl (fun x => P ch O x ltac:(vm_compute; reflexivity)) E) end.
 Tactic Notation "glo" hyp(GK) hyp(H) constr(f) constr(ch) constr(id) constr(z) := match type of H with
   | match ?A with Some _ => _ | None => None end = Some _ =>
     let E := fresh "E" in destruct A eqn:E; [ | discriminate H ];
@@ -109,8 +113,8 @@ Proof.
   intros m' j l K H. pose proof (dk_ld m' j K) as P. destruct (rd_lid_inv pool m j l H) as ((b & w & E1 & W) & (g & E2 & W2) & E3 & E4 & E5 & _).
   unfold rd_lid, ld32 in *. cbv zeta in *.
   rewrite E1, E2, E3, E4, E5 in H.
-  rewrite (P Mint32 O_CMD _ ltac:(le_) ltac:(le_) E1), (P Mint16signed O_FLAGS _ ltac:(le_) ltac:(le_) E2), (P Mint32 O_ACTION _ ltac:(le_) ltac:(le_) E3),
-    (P Mint32 O_PREVACT _ ltac:(le_) ltac:(le_) E4), (P Mint32 O_TIMER _ ltac:(le_) ltac:(le_) E5). exact H.
+  rewrite (P Mint32 O_CMD _ ltac:(le_) E1), (P Mint16signed O_FLAGS _ ltac:(le_) E2), (P Mint32 O_ACTION _ ltac:(le_) E3),
+    (P Mint32 O_PREVACT _ ltac:(le_) E4), (P Mint32 O_TIMER _ ltac:(le_) E5). exact H.
 Qed.
 Lemma rd_bud_kd : forall m' j l, KD j LU.Dk m m' -> rd_bud m pool j = Some l -> rd_bud m' pool j = Some l.
 Proof.
@@ -138,7 +142,7 @@ Proof.
   intros m' i j id K (b & o & o' & L & L') Hi I. unfold runs, ld32. destruct (Z.eq_dec j k0) as [-> | N].
   - rewrite <- CM.load_eq in L, L'. rewrite L, L'. reflexivity.
   - destruct (Vc j ltac:(destruct Hi as [-> | ->]; auto)) as (b1 & o1 & L1). rewrite <- CM.load_eq in L1.
-    rewrite L1, (dk_ld m' j (hk9 _ _ i j K Hi I N) Mint32 O_CMD _ ltac:(le_) ltac:(le_) L1). reflexivity.
+    rewrite L1, (dk_ld m' j (hk9 _ _ i j K Hi I N) Mint32 O_CMD _ ltac:(le_) L1). reflexivity.
 Qed.
 Lemma ringr_same : forall m' i id, Hk m m' -> same_scr m' -> (i = 4 \/ i = 9)%nat -> ring_runs G m' pool la i id = ring_runs G m pool la i id.
 Proof.
@@ -161,8 +165,8 @@ Proof.
   assert (GK : forall ch id z x, existsb (Pos.eqb id) NBL = false -> gl G m ch id z = Some x -> gl G m' ch id z = Some x)
     by (intros ch id z x; exact (hk_gl m m' ch id z x K)).
   destruct Vm as (km & Mi & Nkm & Ml). pose proof (trk_rng 0 km ltac:(auto) Mi) as Rkm.
-  assert (KM : forall ch d x, 104 <= d -> d + size_chunk ch <= 224 -> CM.load ch m pool (km * OSZ + d) = Some x -> CM.load ch m' pool (km * OSZ + d) = Some x).
-  { intros ch d x D1 D2 L. rewrite CM.load_eq in *. exact (hk0 m m' km ch d x K Mi Nkm D1 ltac:(lia) (or_introl D2) L). }
+  assert (KM : forall ch d x, rd_c ch d && (d + size_chunk ch <=? 224) = true -> CM.load ch m pool (km * OSZ + d) = Some x -> CM.load ch m' pool (km * OSZ + d) = Some x).
+  { intros ch d x D L. apply andb_prop in D as (D & _). apply rd_cE in D as (D1 & D2 & D3). rewrite CM.load_eq in *. exact (hk0 m m' km ch d x K Mi Nkm D1 D2 D3 L). }
   unfold rd_view in H |- *. rewrite Hp, Hl in H |- *.
   destruct (rd_unl G m) as [u|] eqn:Eu; [ | discriminate H ].
   assert (Eu' : rd_unl G m' = Some u).

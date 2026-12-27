@@ -104,10 +104,10 @@ Qed.
 Lemma nth_rr : forall i id l, (i < OW.NLIST)%nat -> ring_runs G m pool la i id = Some l -> forall j, In j l -> In j (nth i rs []).
 Proof. intros i id l Hi E j I. unfold ring_runs in E. rewrite (ObjLoop.rings_nth _ _ _ _ Vr i Hi) in E. injection E as <-. exact (proj1 (proj1 (filter_In _ _ _) I)). Qed.
 (* cells of the buddies' and the surface objects' slots; Mario's *)
-Lemma c9 : forall i j ch d x, (i = 4 \/ i = 9)%nat -> In j (nth i rs []) -> 104 <= d -> d + size_chunk ch <= 608 ->
+Lemma c9 : forall i j ch d x, (i = 4 \/ i = 9)%nat -> In j (nth i rs []) -> OtherKeep.rd_c ch d = true ->
   Mem.load ch m pool (j * OW.OSZ + d) = Some x -> Mem.load ch m' pool (j * OW.OSZ + d) = Some x.
 Proof.
-  intros i j ch d x Hi I D1 D2 L. refine (OtherKeep.hk9 lp pool la PB no so rs k0 m m' i j K Hi I (ne_k0 i j ltac:(lia) I) ch d x _ L). intros z Hz. unfold LidUpd.Dk. lia.
+  intros i j ch d x Hi I D L. apply OtherKeep.rd_cE in D. refine (OtherKeep.hk9 lp pool la PB no so rs k0 m m' i j K Hi I (ne_k0 i j ltac:(lia) I) ch d x _ L). intros z Hz. unfold LidUpd.Dk. lia.
 Qed.
 Lemma c0 : forall j ch d x, In j (nth 0 rs []) -> 228 <= d -> d + size_chunk ch <= 608 ->
   Mem.load ch m pool (j * OW.OSZ + d) = Some x -> Mem.load ch m' pool (j * OW.OSZ + d) = Some x.
@@ -131,7 +131,7 @@ Lemma t_S1 : HF.S1 lp pool la m -> HF.S1 lp pool la m'.
 Proof.
   intros H s x O Es. destruct (HoldSame.sf_sobj lp m m' s F O) as (O0 & So). rewrite So in Es. destruct (H s x O0 Es) as [-> | (k & Hk & -> & R9 & D)]; [ left; reflexivity | right ].
   exists k. destruct (r9k k R9) as (R9' & I9). split; [ exact Hk | split; [ reflexivity | split; [ exact R9' | ] ] ]. destruct D as [(g & L & T) | (v & l & Rv & I & Q)]; [ left | right ].
-  - exists g. split; [ | exact T ]. apply (c9 9%nat k); [ right; reflexivity | exact I9 | vm_compute; discriminate | vm_compute; discriminate | exact L ].
+  - exists g. split; [ | exact T ]. apply (c9 9%nat k); [ right; reflexivity | exact I9 | vm_compute; reflexivity | exact L ].
   - exists v, l. exact (conj (Vw v Rv) (conj I Q)).
 Qed.
 Lemma t_miss : forall c hd s x y z r, HM.wall_hd G m' c hd -> on_list m' hd s -> c = HM.C_STRIP \/ c = HM.C_ENTRY ->
@@ -146,9 +146,9 @@ Proof.
   rewrite Hp in Sp1. injection Sp1 as <-. rewrite Hl in Sl1. injection Sl1 as <-.
   exists v, pool, la, bk. split; [ exact (Vw v Rv) | split; [ exact Hp | split; [ exact Hl | split; [ exact (rr 4%nat BUDS bk (or_introl eq_refl) Rb) | split; [ | split; [ | split ] ] ] ] ] ].
   - intros k I. pose proof (nth_rr 4%nat BUDS bk ltac:(unfold OW.NLIST; lia) Rb k I) as I4. destruct (Bt k I) as (t & Lt & D). exists t.
-    split; [ apply (c9 4%nat k); [ left; reflexivity | exact I4 | vm_compute; discriminate | vm_compute; discriminate | exact Lt ] | ].
+    split; [ apply (c9 4%nat k); [ left; reflexivity | exact I4 | vm_compute; reflexivity | exact Lt ] | ].
     destruct D as [D | (Dt & s & Ls & D)]; [ left; exact D | right; split; [ exact Dt | exists s; split; [ | exact D ] ] ].
-    apply (c9 4%nat k); [ left; reflexivity | exact I4 | vm_compute; discriminate | vm_compute; discriminate | exact Ls ].
+    apply (c9 4%nat k); [ left; reflexivity | exact I4 | vm_compute; reflexivity | exact Ls ].
   - assert (Off : forall c at_, c = HM.C_STRIP \/ c = HM.C_ENTRY -> HM.off_at G m c at_ -> HM.off_at G m' c at_).
     { intros c at_ Hc H hd s x y z q Wh Ol A1 A2 A3 A4. destruct (t_miss c hd s x y z q Wh Ol Hc) as (W0 & O0 & T). exact (T (H hd s x y z q W0 O0 A1 A2 A3 A4)). }
     split; [ exact (Off _ _ (or_introl eq_refl) W1) | split; [ intros U N E; exact (Off _ _ (or_intror eq_refl) (W2 U N E)) | ] ].
@@ -167,17 +167,17 @@ Proof.
   intros (p1 & l1 & lk & bk & Sp1 & Sl1 & R9 & R4 & A & B). rewrite Hp in Sp1. injection Sp1 as <-. rewrite Hl in Sl1. injection Sl1 as <-.
   exists pool, la, lk, bk. split; [ exact Hp | split; [ exact Hl | split; [ exact (rr 9%nat _ _ (or_intror eq_refl) R9) | split; [ exact (rr 4%nat _ _ (or_introl eq_refl) R4) | split ] ] ] ].
   - intros k I. pose proof (nth_rr 9%nat _ lk ltac:(unfold OW.NLIST; lia) R9 k I) as I9. destruct (A k I) as (b & Sb & L). exists b. split; [ exact Sb | ].
-    apply (c9 9%nat k); [ right; reflexivity | exact I9 | vm_compute; discriminate | vm_compute; discriminate | exact L ].
+    apply (c9 9%nat k); [ right; reflexivity | exact I9 | vm_compute; reflexivity | exact L ].
   - intros k I. pose proof (nth_rr 4%nat _ bk ltac:(unfold OW.NLIST; lia) R4 k I) as I4.
-    assert (Kf : forall d f, 104 <= d -> d + 4 <= 608 -> BP.ldfl m pool (k * OW.OSZ + d) f -> BP.ldfl m' pool (k * OW.OSZ + d) f)
-      by (intros d f D1 D2 H; exact (c9 4%nat k Mfloat32 d _ (or_introl eq_refl) I4 D1 D2 H)).
+    assert (Kf : forall d f, OtherKeep.rd_c Mfloat32 d = true -> BP.ldfl m pool (k * OW.OSZ + d) f -> BP.ldfl m' pool (k * OW.OSZ + d) f)
+      by (intros d f D1 H; exact (c9 4%nat k Mfloat32 d _ (or_introl eq_refl) I4 D1 H)).
     assert (Ks : LidPlace.bstill m pool (k * OW.OSZ) -> LidPlace.bstill m' pool (k * OW.OSZ))
-      by (intros (f & L & Z); exists f; split; [ apply (c9 4%nat k); [ left; reflexivity | exact I4 | lia | cbn [size_chunk]; lia | exact L ] | exact Z ]).
-    destruct (B k I) as (b & w & L & D). exists b, w. split; [ apply (c9 4%nat k); [ left; reflexivity | exact I4 | vm_compute; discriminate | vm_compute; discriminate | exact L ] | ].
+      by (intros (f & L & Z); exists f; split; [ apply (c9 4%nat k); [ left; reflexivity | exact I4 | vm_compute; reflexivity | exact L ] | exact Z ]).
+    destruct (B k I) as (b & w & L & D). exists b, w. split; [ apply (c9 4%nat k); [ left; reflexivity | exact I4 | vm_compute; reflexivity | exact L ] | ].
     destruct D as [(E & X1 & X2 & Xr & X3) | (E & (y & v & Y1 & Y2 & Y3) & X1 & X2 & X3 & Xr & X4)]; [ left | right ]; (split; [ exact E | ]).
-    + split; [ apply Kf; [ lia | lia | exact X1 ] | split; [ apply Kf; [ lia | lia | exact X2 ] | split; [ apply Kf; [ lia | lia | exact Xr ] | exact (Ks X3) ] ] ].
-    + split; [ exists y, v; split; [ apply Kf; [ lia | lia | exact Y1 ] | split; [ apply Kf; [ lia | lia | exact Y2 ] | exact Y3 ] ] | ].
-      split; [ apply Kf; [ lia | lia | exact X1 ] | split; [ apply Kf; [ lia | lia | exact X2 ] | split; [ apply Kf; [ lia | lia | exact X3 ] | split; [ apply Kf; [ lia | lia | exact Xr ] | exact (Ks X4) ] ] ] ].
+    + split; [ apply Kf; [ vm_compute; reflexivity | exact X1 ] | split; [ apply Kf; [ vm_compute; reflexivity | exact X2 ] | split; [ apply Kf; [ vm_compute; reflexivity | exact Xr ] | exact (Ks X3) ] ] ].
+    + split; [ exists y, v; split; [ apply Kf; [ vm_compute; reflexivity | exact Y1 ] | split; [ apply Kf; [ vm_compute; reflexivity | exact Y2 ] | exact Y3 ] ] | ].
+      split; [ apply Kf; [ vm_compute; reflexivity | exact X1 ] | split; [ apply Kf; [ vm_compute; reflexivity | exact X2 ] | split; [ apply Kf; [ vm_compute; reflexivity | exact X3 ] | split; [ apply Kf; [ vm_compute; reflexivity | exact Xr ] | exact (Ks X4) ] ] ] ].
 Qed.
 Lemma t_sav : SavePin.sav_pin G m -> SavePin.sav_pin G m'.
 Proof. intros (f & L & B). exists f. split; [ apply cg; [ vm_compute; reflexivity | exact L ] | exact B ]. Qed.
