@@ -43,20 +43,25 @@ Definition cam_ini (ge : genv) (m : mem) : Prop :=
   exists f, gl ge m Mint16signed CA._gCameraMovementFlags 0 = Some (Vint f) /\ (Int.testbit f 11 = false \/ rd_cut ge m = Some 0).
 Definition CAPSW : Z := 161.
 Definition rd_obj (ge : genv) (m : mem) : option Z := zu (gl ge m Mint8unsigned CA._sObjectCutscene 0).
-Definition cut_no (ge : genv) (m : mem) : Prop := rd_cut ge m <> Some CAPSW /\ rd_obj ge m <> Some CAPSW.
+(* rd_cut is -1 when gCamera is NULL (2026-12-27): in the game it is NULL only
+   before the area's camera is made; a frame that starts so changes gCamera *)
+Definition cut_no (ge : genv) (m : mem) : Prop := rd_cut ge m <> Some CAPSW /\ rd_obj ge m <> Some CAPSW /\ rd_cut ge m <> Some (-1).
 Definition cam_pin (ge : genv) (m : mem) : Prop := cam_ini ge m /\ cut_no ge m.
 Definition is_cap (o : option Z) : bool := match o with Some c => c =? CAPSW | None => false end.
 Lemma is_cap_ok : forall o, is_cap o = false -> o <> Some CAPSW.
 Proof. intros o H ->. discriminate H. Qed.
+Definition is_nc (o : option Z) : bool := match o with Some c => c =? -1 | None => false end.
+Lemma is_nc_ok : forall o, is_nc o = false -> o <> Some (-1).
+Proof. intros o H ->. discriminate H. Qed.
 Definition pins (ge : genv) (m : mem) : Prop := sav_pin ge m /\ cam_pin ge m.
-Definition pins_b (ge : genv) (m : mem) : bool := sav_pin_b ge m && negb (is_cap (rd_cut ge m)) && negb (is_cap (rd_obj ge m)) &&
+Definition pins_b (ge : genv) (m : mem) : bool := sav_pin_b ge m && negb (is_cap (rd_cut ge m)) && negb (is_cap (rd_obj ge m)) && negb (is_nc (rd_cut ge m)) &&
   match gl ge m Mint16signed CA._gCameraMovementFlags 0 with
   | Some (Vint f) => negb (Int.testbit f 11) || match rd_cut ge m with Some c => c =? 0 | None => false end | _ => false end.
 Lemma pins_b_ok : forall ge m, pins_b ge m = true -> pins ge m.
 Proof.
   intros ge m H. unfold pins_b in H. apply andb_prop in H as (A & B).
-  apply andb_prop in A as (A & N2). apply andb_prop in A as (A & N1). apply negb_true_iff in N1, N2.
-  split; [ exact (sav_pin_b_ok ge m A) | split; [ | exact (conj (is_cap_ok _ N1) (is_cap_ok _ N2)) ] ].
+  apply andb_prop in A as (A & N3). apply andb_prop in A as (A & N2). apply andb_prop in A as (A & N1). apply negb_true_iff in N1, N2, N3.
+  split; [ exact (sav_pin_b_ok ge m A) | split; [ | exact (conj (is_cap_ok _ N1) (conj (is_cap_ok _ N2) (is_nc_ok _ N3))) ] ].
   destruct (gl _ _ _ _ _) as [[| f | | | | ]|] eqn:E; try discriminate B. exists f. split; [ exact E | ].
   apply orb_prop in B as [B | B]; [ left; apply negb_true_iff; exact B | right ].
   destruct (rd_cut ge m) as [c|]; [ | discriminate B ]. apply Z.eqb_eq in B. subst c. reflexivity.

@@ -1,0 +1,3 @@
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import CamHole CamEff CamKnow CamLeft CamStat CamShot CamCut CamUpdTab CamPlay.
+Set Printing Width 220.
+About GG. About GG_tr. About GG_rf. About GG_n. About CL. About tsr. About gk_ld. About CL_ef. About CL_old. About CL_id. About PLAY. About play_run. About KF. About KF_fr. About KF_old. About TABS_fr. About TABS_old. About kfsd. About init_fun. About course_fun. About start_fun. About get_val. About cut_read. About cp_ok. About good_snd. About es_sound. About ef_sound. About body_rel. About ld_s. About ld_i. About gk_unch. About fk_unch. About fkf_unch. About FKF. About ch_HInv. About ro_cells. About EF. About gkeep. About idle_cam. About play_cam.
