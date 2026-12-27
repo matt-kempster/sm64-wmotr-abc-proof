@@ -1,16 +1,18 @@
 (* ======================================================================= *)
-(* CamHoleTab.v -- CamFootKit's walk of the camera's bodies, with the cells *)
+(* CamHoleTab.v -- CamFlag's walk of the camera's bodies, with the cells *)
 (* the camera shares with clause H taken OUT of its footprint: the globals  *)
 (* gCutsceneTimer, sCutsceneShot, gRecentCutscene, sObjectCutscene,         *)
 (* gTimeStopState and gMarioStates leave FP, and every store into the       *)
 (* Camera must stay off its byte 48 (cutscene).  ch_bad is the list of      *)
 (* bodies that fail: the writers and their callers.                         *)
+(* gCameraMovementFlags: named stores only, bit 11 never turned on.        *)
 (* Soundness: CamHole.v.                                                    *)
 (* ======================================================================= *)
 From Coq Require Import ZArith List Bool String.
 From compcert Require Import Coqlib Maps AST Integers Ctypes Clight Clightdefs Errors.
 From SM64.Generated Require camera object_list_processor level_update.
 From SM64.Proofs.WMotRRequiresA Require Import CamFootKit CamFootTable CamFootInst ObjTable.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import CamFlag.
 From SM64.Proofs Require UcTable CameraModeBody.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -18,7 +20,40 @@ Local Open Scope Z_scope.
 Definition ch_cells : list ident :=
   [camera._gCutsceneTimer; camera._sCutsceneShot; camera._gRecentCutscene; camera._sObjectCutscene; object_list_processor._gTimeStopState;
    level_update._gMarioStates].
-Definition ch_FP : list ident := filter (fun x => negb (mem_idf x ch_cells)) cf_FP.
+(* the movement flags leave FP too; they are written by name only (ch_spc) *)
+Definition FLGID : ident := camera._gCameraMovementFlags.
+Definition ch_spc (x : ident) : bool := Pos.eqb x FLGID.
+Definition ch_FP : list ident := filter (fun x => negb (mem_idf x (FLGID :: ch_cells))) cf_FP.
+(* bit 11 (CAM_MOVE_INIT_CAMERA) is never turned on: every store of the flags
+   is `t = flags; flags = t & e` or `t | k`, k a constant without the bit *)
+Fixpoint kval (a : expr) : option int :=
+  match a with
+  | Econst_int n ty => if type_eq ty tint then Some n else None
+  | Ebinop Cop.Oor x y ty => if type_eq ty tint then match kval x, kval y with Some i, Some j => Some (Int.or i j) | _, _ => None end else None
+  | _ => None end.
+Definition fl_rhs (t : ident) (r : expr) : bool :=
+  match r with
+  | Ebinop op (Etempvar u ut) k ty => Pos.eqb u t && proj_sumbool (type_eq ut tshort) && proj_sumbool (type_eq ty tint) &&
+      match op with
+      | Cop.Oand => proj_sumbool (type_eq (typeof k) tint) || proj_sumbool (type_eq (typeof k) tushort)
+      | Cop.Oor => match kval k with Some n => negb (Int.testbit n 11) | None => false end
+      | _ => false end
+  | _ => false end%bool.
+Definition is_flg (l : expr) : bool := match l with Evar x _ => ch_spc x | _ => false end.
+Definition fl_pair (lv : list ident) (a b : statement) : bool :=
+  match a, b with
+  | Sset t (Evar x xt), Sassign (Evar y yt) r => ch_spc x && ch_spc y && proj_sumbool (type_eq xt tshort) && proj_sumbool (type_eq yt tshort)
+      && negb (mem_idf FLGID lv) && fl_rhs t r
+  | _, _ => false end%bool.
+Fixpoint fl_stm (lv : list ident) (s : statement) : bool :=
+  match s with
+  | Sassign l _ => negb (is_flg l)
+  | Ssequence a b => fl_pair lv a b || (fl_stm lv a && fl_stm lv b)
+  | Sifthenelse _ a b | Sloop a b => fl_stm lv a && fl_stm lv b
+  | Sswitch _ l => fl_ls lv l
+  | Slabel _ a => fl_stm lv a
+  | _ => true end%bool
+with fl_ls (lv : list ident) (l : labeled_statements) : bool := match l with LSnil => true | LScons _ s r => fl_stm lv s && fl_ls lv r end%bool.
 Import Clightdefs.ClightNotations.
 Local Open Scope string_scope.
 Local Open Scope clight_scope.
@@ -57,12 +92,12 @@ Fixpoint ch_stm (s : statement) : bool :=
 with ch_ls (l : labeled_statements) : bool := match l with LSnil => true | LScons _ s r => ch_stm s && ch_ls r end%bool.
 End HOLE.
 Definition ch_body (ce : composite_env) (tab : ftab) (it : fitab) (s : fsig) (f : Clight.function) : bool :=
-  ch_stm ce ch_FP ch_pins (map fst (fn_vars f)) (ftc_of ce ch_FP ch_pins tab it (fst s) f) (fn_body f).
+  ch_stm ce ch_FP ch_pins (map fst (fn_vars f)) (ftc_of ce ch_FP ch_pins tab it (fst s) f) (fn_body f) && fl_stm (map fst (fn_vars f)) (fn_body f).
 Definition ch_ent (tab : ftab) (e : ident * nat * fsig) : bool :=
   let '(fid, i, s) := e in
   match nth_error lprogs i with
   | Some p => match (prog_defmap p) ! fid with
-      | Some (Gfun (Internal f)) => fchk (prog_comp_env p) ch_FP ch_pins tab ch_it s f && ch_body (prog_comp_env p) tab ch_it s f
+      | Some (Gfun (Internal f)) => fchkF ch_spc (prog_comp_env p) ch_FP ch_pins tab ch_it s f && ch_body (prog_comp_env p) tab ch_it s f
       | _ => false end
   | None => false end.
 Definition ch_tabof (w : list (ident * nat * fsig)) : ftab := (map (fun e => let '(fid, _, s) := e in (fid, s)) w ++ ch_leaf)%list.
