@@ -97,7 +97,7 @@ Proof using All.
   intros K T N [Q1 Q2 Q3].
   destruct (quiet_hold ge m m' K A v a st sx sz ox oz tm H R S T N Q1) as (H' & ob & _ & R').
   split; [ exact H' | ]. apply (more_after ob K R').
-  - unfold his_y. rewrite Q2. intros [X | (X & Y & _)]; [ discriminate X | destruct (Y (N X)) ].
+  - unfold his_y, at_y. rewrite Q2. intros [X | (X & Y & _)]; [ discriminate X | destruct (Y (N X)) ].
   - exact Q3.
   - intros X Y. destruct (Y (N X)).
 Qed.
