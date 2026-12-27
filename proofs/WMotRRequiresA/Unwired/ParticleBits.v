@@ -21,7 +21,7 @@ From Coq Require Import ZArith List Bool.
 From compcert Require Import Coqlib Integers AST Ctypes Cop Clight.
 From SM64.Generated Require mario mario_actions_submerged mario_actions_cutscene object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require ObjTable LinkWalk NoAActions.
-From SM64.Proofs.WMotRRequiresA.Unwired Require ObjLists.
+From SM64.Proofs.WMotRRequiresA Require ObjLists.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OLP := object_list_processor.

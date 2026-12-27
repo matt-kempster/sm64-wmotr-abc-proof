@@ -16,7 +16,8 @@ From SM64.Generated Require surface_collision mario math_util mario_step level_u
 From SM64.Proofs Require Import MarioModel.MathGeomGated.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList CeilList.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore CopyHold WallStay SpawnStay StepCalls BuddyGeo EntryFloor.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlat WallOff HoldMore CopyHold WallStay SpawnStay StepCalls BuddyGeo.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import EntryFloor.
 Import ListNotations.
 Module MU := math_util.
 Module MS := mario_step.
@@ -132,7 +133,8 @@ Ltac q1 := lazymatch goal with
 
 Variables (m : mem) (bi : block) (x y0 y1 z v : float32).
 Hypothesis WO : world m.
-Hypothesis QU : quiet m x z.
+Variable lb : float32.
+Hypothesis QU : quiet m x lb z.
 Hypothesis Lx : Mem.load Mfloat32 m bm 60 = Some (Vsingle x).
 Hypothesis Ly : Mem.load Mfloat32 m bm 64 = Some (Vsingle y0).
 Hypothesis Lz : Mem.load Mfloat32 m bm 68 = Some (Vsingle z).
@@ -143,6 +145,8 @@ Hypothesis Iy : Mem.load Mfloat32 m bi 4 = Some (Vsingle y1).
 Hypothesis Iz : Mem.load Mfloat32 m bi 8 = Some (Vsingle z).
 Hypothesis Fy1 : F32 (Float32.add y1 f150) = true.
 Hypothesis Fy2 : F32 (Float32.add y1 f30) = true.
+Hypothesis By1 : Float32.cmp Cle lb (Float32.add y1 f150) = true.
+Hypothesis By2 : Float32.cmp Cle lb (Float32.add y1 f30) = true.
 
 (* at the entry point, y0 at 1669 or more, and the step no longer than 29 *)
 Definition LOW : Prop := etop ge m /\ x = fi (-67) /\ z = fi (-16) /\ lo y0 /\ btw 1640 8200 y1 = true.
@@ -188,11 +192,11 @@ Lemma np_keep : forall (F : reg) nb mk mk', np nb mk -> fr F mk mk' -> (forall i
 Proof using. intros F nb mk mk' (A & B & C) H N. repeat split; (eapply fr_keep; [ exact H | eassumption | intros i _; apply N ]). Qed.
 
 (* a wall test at nextPos *)
-Lemma res_np : forall mk nb oy t m' vr, sfr mk -> np nb mk -> ~ Mem.valid_block m nb -> F32 (Float32.add y1 oy) = true ->
+Lemma res_np : forall mk nb oy t m' vr, sfr mk -> np nb mk -> ~ Mem.valid_block m nb -> F32 (Float32.add y1 oy) = true -> Float32.cmp Cle lb (Float32.add y1 oy) = true ->
   eval_funcall function_entry2 ge mk (Internal mario.f_resolve_and_return_wall_collisions) [Vptr nb (Ptrofs.repr 0); Vsingle oy; Vsingle f50] t m' vr ->
   vr = Vint (Int.repr 0) /\ sfr m' /\ np nb m' /\ Ple (Mem.nextblock mk) (Mem.nextblock m').
 Proof using WO QU Rfl Hnc PI HC Hcenv.
-  intros mk nb oy t m' vr S N Nn Fy EV. pose proof N as (N0 & N4 & N8).
+  intros mk nb oy t m' vr S N Nn Fy Hb EV. pose proof N as (N0 & N4 & N8).
   assert (GN : forall bn, Genv.find_symbol ge SC._gNumCalls = Some bn -> is_static ge bn).
   { intros bn E. exists SC._gNumCalls. split; [ | exact E ]. unfold ff_statics. cbn [In]. auto. }
   eapply (res_stay ge HC Hcenv Rfl Hnc (p_fwc PI) mk nb 0 x y1 z oy f50) in EV; [ | lia | assumption .. | | | | | ].
@@ -202,7 +206,7 @@ Proof using WO QU Rfl Hnc PI HC Hcenv.
   - exact (tr_lists ge bm m mk WO (sfr_W _ S)).
   - intros bn E. split; [ exact (fr_valid _ _ _ _ S (w_st _ _ _ WO _ (GN _ E))) | intros ->; exact (Nn (w_st _ _ _ WO _ (GN _ E))) ].
   - exact (proj1 QU).
-  - apply (quiet_clean ge); [ exact (tr_quiet ge bm m mk WO (sfr_W _ S) _ _ QU) | exact Fy | vm_compute; reflexivity | vm_compute; reflexivity ].
+  - apply (quiet_clean ge) with (b := lb); [ exact (tr_quiet ge bm m mk WO (sfr_W _ S) _ _ _ QU) | exact Hb | exact Fy | vm_compute; reflexivity | vm_compute; reflexivity ].
 Qed.
 
 Lemma F50 : Float32.of_bits (Int.repr 1112014848) = f50.
@@ -244,12 +248,12 @@ Proof using All.
   assert (Gc : Mem.valid_block m1 bc) by exact (fr_valid _ _ _ _ F1 Vc). assert (Gf : Mem.valid_block m1 bf) by exact (fr_valid _ _ _ _ F1 Vf).
   clear F1 N0 N4 N8 A0 A4 A8.
   stp. stp. stp. vk. rewrite En. evs. pcast. fcast. fcast. rewrite F50. callee (res_f _ _ (p_res PI)) m2 EV.
-  apply (res_np m1 nb _ _ _ _ S1 P1 Nn Fy1) in EV as (-> & S2 & P2 & L2). evs. stp.
+  apply (res_np m1 nb _ _ _ _ S1 P1 Nn Fy1 By1) in EV as (-> & S2 & P2 & L2). evs. stp.
   assert (Hc2 : Mem.valid_block m2 bc) by (unfold Mem.valid_block in *; eapply Plt_Ple_trans; eassumption).
   assert (Hf2 : Mem.valid_block m2 bf) by (unfold Mem.valid_block in *; eapply Plt_Ple_trans; eassumption).
   clear S1 P1 Gc Gf L2.
   stp. stp. stp. vk. rewrite En. evs. pcast. fcast. fcast. try rewrite F50. callee (res_f _ _ (p_res PI)) m3 EV.
-  apply (res_np m2 nb _ _ _ _ S2 P2 Nn Fy2) in EV as (-> & S3 & P3 & L3). evs. stp.
+  apply (res_np m2 nb _ _ _ _ S2 P2 Nn Fy2 By2) in EV as (-> & S3 & P3 & L3). evs. stp.
   assert (Hc3 : Mem.valid_block m3 bc) by (unfold Mem.valid_block in *; eapply Plt_Ple_trans; eassumption).
   assert (Hf3 : Mem.valid_block m3 bf) by (unfold Mem.valid_block in *; eapply Plt_Ple_trans; eassumption).
   clear S2 P2 Hc2 Hf2 L3. pose proof P3 as (N0 & N4 & N8).

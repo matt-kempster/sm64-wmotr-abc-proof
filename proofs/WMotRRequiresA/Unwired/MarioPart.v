@@ -19,8 +19,8 @@ From SM64.Generated Require object_helpers object_list_processor area surface_lo
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld SurfObj.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame ObjSpawn TabDef LinkWalk.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import SpawnWalk SpawnHold.
-From SM64.Proofs.WMotRRequiresA.Unwired Require OtherKeep SurfMore ListRel.
+From SM64.Proofs.WMotRRequiresA Require Import SpawnWalk SpawnHold.
+From SM64.Proofs.WMotRRequiresA Require OtherKeep SurfMore ListRel.
 Import ListNotations.
 Local Open Scope Z_scope.
 

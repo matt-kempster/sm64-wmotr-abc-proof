@@ -13,7 +13,7 @@ From compcert Require Import Coqlib Integers AST Ctypes Cop Clight Maps Ctypesde
 From SM64.Generated Require behavior_data behavior_script obj_behaviors camera object_helpers save_file mario_actions_cutscene.
 From SM64.Proofs.WMotRRequiresA Require Import BehaviorScripts AngleVelCensus CollisionCensus.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold.
+From SM64.Proofs.WMotRRequiresA Require LidHold.
 Import ListNotations.
 Local Open Scope Z_scope.
 

@@ -41,7 +41,7 @@ From SM64.Proofs Require SpawnBodies.
 From SM64.Proofs.WMotRRequiresA Require Import RenderKeep BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjAlloc ObjCreate ObjMake ObjOrigin ObjCopy ObjGeo ObjSelf
   ObjCensus FloorList PollKeep ClearKeep BhvStep CannonKeep ObjFamily ObjInv ObjExit ObjRows SpawnOw SpawnNv SpawnPc FullPool UnloadSharp
-  UnloadObj UnloadPc UnloadOw CapAudio AudioInv LsContract FfWorld.
+  UnloadObj UnloadPc UnloadOw CapAudio AudioInv LsContract FfWorld StepFree.
 From SM64.Proofs Require Interp.CMem.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -159,7 +159,7 @@ Proof. intros lp SafeB H x b Hx Hs. exact (sbs_ptr _ _ H x b (SpawnBodies.sb_gs_
 
 (* ws: also apart from what the step's own cells and the budget gate are *)
 Definition ws_ok2 (ws : list ident) : bool :=
-  forallb (fun x => SpawnPc.notin [surface_load._gTimeStopState; BS._gCurrentObject] x) ws.
+  forallb (fun x => SpawnPc.notin [surface_load._gTimeStopState; BS._gCurrentObject; platform_displacement._gMarioPlatform] x) ws.
 
 (* ---- which script may be a child, computed ---- *)
 (* over variable tables: with the real ones in the term the Qed conversion
@@ -659,7 +659,7 @@ Section SR.
     (i < OW.NLIST)%nat -> k <> kc ->
     (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> exists rs rs0, OW.rings g pool la = Some rs
        /\ popped rs rs0 k /\ ~ In k (concat rs0) /\ OW.rings g1 pool la = Some (ObjRing.upd rs0 i (nth i rs0 [] ++ [k]))) ->
-    OW.sdyn G pool g1 k = 0 ->
+    OW.sdyn G pool g1 k = 0 -> StepFree.sfr G g g1 ->
     (forall j, 0 <= j < OW.NSLOT -> j <> k -> OW.ld32 g1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (j * OW.OSZ + OW.O_CMD)) ->
     X g -> X g1.
 
@@ -678,6 +678,25 @@ Section SR.
       exact (SpawnPc.notin_ne _ _ A _ (or_introl eq_refl) (eq_sym E)).
   Qed.
 
+  Lemma sfr_g1 : StepFree.sfr G g g1.
+  Proof.
+    apply (StepFree.sfr_unch lp bm g g1 _ (proj1 (proj2 HP)) u_gg1). intros b z _ K.
+    pose proof (StepFree.kb_ne G _ _ Hp eq_refl b K) as Np. pose proof (StepFree.kb_ne G _ _ Hb eq_refl b K) as Nb.
+    pose proof (StepFree.kb_ne G _ _ Hl eq_refl b K) as Nl. pose proof (StepFree.kb_ne G _ _ Hf eq_refl b K) as Nf.
+    split; [ split | split ].
+    - intros [(E & _) | (E & _)]; [ exact (Np E) | exact (Nb E) ].
+    - intros [(E & _) | [E | E]]; [ exact (Np E) | exact (Nl E) | exact (Nf E) ].
+    - left. exact Np.
+    - intros (id & Hid & Hs). refine (StepFree.kb_ne G id b Hs _ b K eq_refl).
+      pose proof (proj1 (forallb_forall _ _) Hws2 id Hid) as A. cbv beta in A.
+      pose proof (proj1 (forallb_forall _ _) Hws id Hid) as B. cbv beta in B.
+      apply andb_prop in B as [B _]. apply andb_prop in B as [B _]. apply andb_prop in B as [B _].
+      destruct (existsb (Pos.eqb id) StepFree.sfr_ids) eqn:E; [ exfalso | reflexivity ].
+      apply existsb_exists in E as (y & Hy & E). apply Pos.eqb_eq in E. subst y.
+      destruct Hy as [E | Hy]; [ exact (SpawnPc.notin_ne _ _ A _ (or_intror (or_intror (or_introl eq_refl))) E) | ].
+      refine (SpawnPc.notin_ne _ _ B id _ eq_refl). unfold RenderKeep.core_ids. apply in_or_app. left. exact Hy.
+  Qed.
+
   Lemma sdyn_g1 : OW.sdyn G pool g1 k = 0.
   Proof.
     pose proof spawned_g1 as (L & _). pose proof Hc as (_ & _ & _ & Np & _).
@@ -694,7 +713,7 @@ Section SR.
   Proof.
     intros HP1 Hpop Hnew.
     exists g1. split; [ exact HP1 | split; [ reflexivity | split; [ exact u_g1m | split; [ exact nv_g1m | split; [ exact win_gg1 | ] ] ] ] ].
-    intros X HX. apply (HX g g1 k i HP HP1 tsa_g1 Hi k_kc); [ | exact sdyn_g1 | ].
+    intros X HX. apply (HX g g1 k i HP HP1 tsa_g1 Hi k_kc); [ | exact sdyn_g1 | exact sfr_g1 | ].
     - intros la' Hl'. rewrite Hl in Hl'. injection Hl' as <-. exists rs, rs0. exact (conj rings_g (conj Hpop (conj Hnew rings_g1))).
     - intros j Hj Ne. unfold OW.ld32. rewrite !CM.load_eq.
       apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ u_gg1 (vsym _ _ Hp)).

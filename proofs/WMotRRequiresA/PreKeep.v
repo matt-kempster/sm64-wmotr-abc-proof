@@ -26,7 +26,7 @@ From SM64.Proofs Require MarioModel.MathGeomGated MarioModel.MathBodies MarioMod
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderKeep BhvVM.
 From SM64.Proofs.WMotRRequiresA Require FpuFloor FloorList ObjWorld ObjRing PollKeep PlatformKeep ClearKeep BhvStep.
 From SM64.Proofs.WMotRRequiresA Require ObjExit ObjVmSwap ObjFamily ObjAlloc ObjCreate BhvKeep SpawnPc UnloadRows
-  GsfrKeep SlotHole ObjInv ObjRows ObjLoop ObjPhase EnvSwap RenderAnim.
+  GsfrKeep SlotHole ObjInv ObjRows ObjLoop ObjPhase EnvSwap RenderAnim StepFree.
 From SM64.Proofs Require Interp.CMem.
 Module CM := SM64.Proofs.Interp.CMem.
 Import ListNotations.
@@ -292,6 +292,11 @@ Section HOLE.
   Proof using HC Hpool.
     unfold OW.tsa. destruct (Genv.find_symbol G surface_load._gTimeStopState) as [b |] eqn:Hs; [ | reflexivity ].
     rewrite (h_sym _ b Hs) by (intros E; vm_compute in E; discriminate E). reflexivity.
+  Qed.
+  Lemma h_sfr : RenderKeep.phiw lp bm g -> StepFree.sfr G g g1.
+  Proof using HC Hpool.
+    intros Hphi. apply (StepFree.sfr_ld lp bm g g1 Hphi). intros b z _ K.
+    exact (h_off Mint32 b z (StepFree.kb_ne G _ pool Hpool eq_refl b K)).
   Qed.
   Lemma h_vo : forall st, (List.length (v_k st) <= 8)%nat ->
     BhvStep.Vo lp pool (k0 * OW.OSZ) g st -> BhvStep.Vo lp pool (k0 * OW.OSZ) g1 st.
@@ -847,7 +852,7 @@ Section PRE.
   Hypothesis Xs : forall g g1, Pobjc g -> Pobjc g1 ->
     (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la) ->
     (forall j, OW.ld32 g1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (j * OW.OSZ + OW.O_CMD)) ->
-    OW.tsa G g1 = OW.tsa G g -> X g -> X g1.
+    OW.tsa G g1 = OW.tsa G g -> StepFree.sfr G g g1 -> X g -> X g1.
 
   Theorem pre_keep_pf : BhvStep.pre_keep lp pool (k0 * OW.OSZ)
     (ObjInv.INVk lp bm bc oc0 SafeB go pool (k0 * OW.OSZ) bcc st0 nb0 X)
@@ -881,8 +886,9 @@ Section PRE.
     - rewrite (proj2 (proj2 CHm)). exact Hn.
     - exists g1. split; [ | exact Hgr1 ].
       split; [ exact HP1 | split; [ exact (h_vo lp pool k0 PreHole NoP ph_B ph_S g g1 CHg st0 (PK.vm_depth st0 Hst0) HVg) | ] ].
-      refine (Xs g g1 HP HP1 _ (h_cmd pool k0 PreHole NoP ph_B ph_S g g1 CHg) _ HX).
+      refine (Xs g g1 HP HP1 _ (h_cmd pool k0 PreHole NoP ph_B ph_S g g1 CHg) _ _ HX).
       + exact (h_rings lp pool k0 Hpool PreHole NoP ph_B ph_S g g1 CHg).
       + exact (h_tsa lp pool k0 Hpool PreHole NoP g g1 CHg).
+      + exact (h_sfr lp bm pool k0 Hpool PreHole NoP g g1 CHg (proj1 (proj2 HP))).
   Qed.
 End PRE.

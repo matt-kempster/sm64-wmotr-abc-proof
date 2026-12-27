@@ -16,8 +16,8 @@ From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld ObjWorld ObjRing.
 From SM64.Proofs.WMotRRequiresA Require UnloadObj LsContract ObjLoop LinkWalk CollWalk.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd SurfMore OtherKeep.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold LidStep LidReal LidView.
+From SM64.Proofs.WMotRRequiresA Require LidPlace LidUpd SurfMore OtherKeep.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Open Scope opt_scope.

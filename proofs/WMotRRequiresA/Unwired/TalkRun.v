@@ -16,7 +16,8 @@ From SM64.Generated Require surface_collision mario interaction.
 From SM64.Proofs Require Import MarioModel.MathGeomGated.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList CeilList TerrainSound.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore CopyHold WallStay SpawnStay StepCalls TalkPush.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlat WallOff HoldMore CopyHold WallStay SpawnStay StepCalls.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import TalkPush.
 Import ListNotations.
 Module INT := interaction.
 Local Open Scope Z_scope.
@@ -118,7 +119,7 @@ Hypothesis Roo : 0 <= oo <= 900000.
 Hypothesis Rmo : 0 <= mo <= 900000.
 Variables (m : mem) (x y z bx bz r1 r2 pad : float32).
 Hypothesis WO : world ge bm m.
-Hypothesis QU : forall X Z, near X Z = true -> quiet ge m X Z.
+Hypothesis QU : forall X Z lb, near X Z = true -> quiet ge m X lb Z.
 Hypothesis SO : sine_ok ge m.
 Hypothesis Lx : Mem.load Mfloat32 m bm 60 = Some (Vsingle x).
 Hypothesis Ly : Mem.load Mfloat32 m bm 64 = Some (Vsingle y).
@@ -272,7 +273,7 @@ Proof using All.
     lazymatch goal with
     | |- lists_ok _ _ => exact (tr_lists ge bm m m2 WO W2)
     | |- grid _ _ => exact (near_grid _ _ Nn)
-    | |- clean _ _ _ _ _ _ => exact (quiet_clean ge m2 nx _ nz f50b (tr_quiet ge bm m m2 WO W2 _ _ (QU _ _ Nn)) (proj1 y_fin) ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity))
+    | |- clean _ _ _ _ _ _ => exact (quiet_clean ge m2 nx _ _ nz f50b (tr_quiet ge bm m m2 WO W2 _ _ _ (QU _ _ _ Nn)) (cle_refl _ (proj1 y_fin)) (proj1 y_fin) ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity))
     | |- Float32.cmp _ _ _ = true => vm_compute; reflexivity
     | |- forall bn, _ -> _ => intros bn Sn; destruct (St bn (Nu bn Sn)) as (? & ? & ? & ? & ?); repeat split; assumption
     | |- Mem.load _ _ bm _ = _ => exact My2

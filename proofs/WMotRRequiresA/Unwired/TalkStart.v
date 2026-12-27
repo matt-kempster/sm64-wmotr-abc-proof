@@ -15,7 +15,8 @@ From SM64.Proofs Require Import RealFrameLinked LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FfWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld CollSlots MarioFoot FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import SurfFloat SurfXf.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore MarioHold HoldKeep StepCalls TalkPush TalkText MarioEma.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlat WallOff HoldMore MarioHold HoldKeep StepCalls.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import TalkPush TalkText MarioEma.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation u := Ptrofs.unsigned.

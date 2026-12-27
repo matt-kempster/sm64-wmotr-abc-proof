@@ -17,9 +17,9 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Fpu
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjLoop RenderAnim CollWalk SurfObj SurfLists SurfLeaves SurfXf.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfVerts.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd LidView SavePin HoldMore HoldKeep SurfMore SurfSame SurfSo BuddyPlace BuddyEnv ObjLists NonTerWalk NonTerTurn
-  OtherKeep MarioKeep SpawnWalk SpawnHold SlotUpd BoxHold CoinHold CopyHold MarioTurn MarioStage ListRel MarioRaw.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame.
+From SM64.Proofs.WMotRRequiresA Require LidPlace LidUpd LidView SavePin HoldMore HoldKeep SurfMore SurfSame BuddyPlace BuddyEnv ObjLists NonTerWalk NonTerTurn OtherKeep SpawnWalk SpawnHold SlotUpd BoxHold CoinHold CopyHold ListRel.
+From SM64.Proofs.WMotRRequiresA.Unwired Require SurfSo MarioKeep MarioTurn MarioStage MarioRaw.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.

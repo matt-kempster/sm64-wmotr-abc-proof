@@ -150,7 +150,7 @@ Definition sp_scr (s : ident) : bool :=
 Definition bset : list ident := [BD._bhvBreakBoxTriangle; BD._bhvRotatingExclamationMark; BD._bhvWhitePuffExplosion; BD._bhvCannon; BD._bhvSoundSpawner;
   BD._bhvCoinFormationSpawn; BD._bhvWingCap; BD._bhvMetalCap; BD._bhvVanishCap; BD._bhvKoopaShell; BD._bhvSingleCoinGetsSpawned; BD._bhvThreeCoinsSpawn;
   BD._bhvTenCoinsSpawn; BD._bhv1UpWalking; BD._bhv1UpRunningAway; BD._bhvSpawnedStar;
-  (* the other objects' natives (Unwired/OtherTab) *)
+  (* the other objects' natives (OtherTab) *)
   BD._bhvObjectWaterSplash; BD._bhvGoldenCoinSparkles; BD._bhvWallTinyStarParticle; BD._bhvWaterDropletSplash; BD._bhvCoinSparkles;
   BD._bhvBubbleSplash; BD._bhvPoundTinyStarParticle; BD._bhvPunchTinyTriangle; BD._bhvHidden1UpInPole; BD._bhvHidden1UpInPoleTrigger;
   (* by the script command 28, and by Mario's particle spawners *)
@@ -164,7 +164,7 @@ Definition bset : list ident := [BD._bhvBreakBoxTriangle; BD._bhvRotatingExclama
   BD._bhvIdleWaterWave; BD._bhvWaveTrail; BD._bhvFireParticleSpawner; BD._bhvShallowWaterWave; BD._bhvShallowWaterSplash; BD._bhvLeafParticleSpawner;
   BD._bhvSnowParticleSpawner; BD._bhvBreathParticleSpawner; BD._bhvDirtParticleSpawner; BD._bhvMistCircParticleSpawner; BD._bhvTriangleParticleSpawner;
   BD._bhvWaterSplash; BD._bhvPlungeBubble;
-  (* by the plunge bubble, and by the water splash (Unwired/SplashNat) *)
+  (* by the plunge bubble, and by the water splash (SplashNat) *)
   BD._bhvSmallParticle; BD._bhvWaterDroplet].
 Lemma bset_ok : forallb (fun s => sp_scr s && existsb (Pos.eqb s) (map BhvVM.v_s BhvVM.vm_tab)) bset = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -210,18 +210,18 @@ Lemma ltab_ok : forallb (l_ent_ok ltab_of) ltab = true.
 Proof. vm_compute. reflexivity. Qed.
 
 (* the running slot's type, respawn cells, collisionData, script cursor and stack, parentObj (not behavior: a coin sets
-   its own, Unwired/SetBhv) *)
+   its own, SetBhv) *)
 Definition RSL : list (Z * Z) := [(0, 2); (502, 504); (536, 540); (604, 608); (460, 500); (104, 108)].
 
 (* globals the script loop and a surface load write, and no invariant reads *)
 Definition vmg : list ident := [behavior_script._gCurBhvCommand; surface_load._gDynamicSurfacePartition;
   surface_load._gSurfaceNodesAllocated; surface_load._gSurfacesAllocated].
 
-(* and globals no clause of LInv reads: a leaf of the other objects' walk (Unwired/SpawnWalk) may write them *)
+(* and globals no clause of LInv reads: a leaf of the other objects' walk (SpawnWalk) may write them *)
 Definition vmw : list ident := vmg ++ [level_update._gMarioStates; memory._gGfxPoolEnd; buffers._gGfxPools; save_file._gSaveBuffer].
 (* cells of a kept global that such a leaf writes and clause H does not read: gMarioStates[0].numLives (a 1-up) *)
 Definition xcs : list (ident * Z * Z) := [(level_update._gMarioStates, 173, 174)].
-(* and whole globals: the display-list pool and its end pointer (obj_orient_graph takes a matrix there; Unwired/OrientLeaf) *)
+(* and whole globals: the display-list pool and its end pointer (obj_orient_graph takes a matrix there; OrientLeaf) *)
 Definition xgl : list ident := [memory._gGfxPoolEnd; buffers._gGfxPools].
 Definition xcb (ge : genv) (b : block) (z : Z) : Prop := (exists g lo hi, In (g, lo, hi) xcs /\ Genv.find_symbol ge g = Some b /\ lo <= z < hi)
   \/ exists g, In g xgl /\ Genv.find_symbol ge g = Some b.
@@ -247,7 +247,7 @@ Definition skipl : list ident := al4 ++ [POOL; OLP._gObjectListArray; OLP._gFree
 (* 3. Soundness.                                                            *)
 (* ---------------------------------------------------------------------- *)
 (* the lists the running slot may be on: those under this.  12, but for the one body that spawns from list 12
-   (Unwired/SparkNat: it looks at the free list first, so nothing is evicted) *)
+   (SparkNat: it looks at the free list first, so nothing is evicted) *)
 Definition RLim : Type := nat.
 Existing Class RLim.
 Global Instance rl12 : RLim | 100 := 12%nat.

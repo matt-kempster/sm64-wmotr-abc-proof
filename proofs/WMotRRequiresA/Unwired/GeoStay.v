@@ -25,24 +25,41 @@ From SM64.Proofs Require Import AGates NoAImpliesNoFlyLinked NoAActions EngineV2
 From SM64.Proofs.WMotRRequiresA Require UmiRow.
 From SM64.Proofs.WMotRRequiresA Require WMotRWorld HeightInvariant FfWorld AnimKeep FrameSplit RenderAnim UmiSplit FfComplete
   AirMatch FloorLow FloorBound SurfXf SurfFloat MplatKeep.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidReal LidPlat LidHold LidPlace TalkPush.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import WallOff HoldMore WallStay EmaCalls.
+From SM64.Proofs.WMotRRequiresA Require LidReal LidPlat LidHold LidPlace.
+From SM64.Proofs.WMotRRequiresA.Unwired Require TalkPush.
+From SM64.Proofs.WMotRRequiresA Require Import WallOff HoldMore WallStay.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaCalls.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
-Module CM := SM64.Proofs.WMotRRequiresA.Unwired.LidHold.CM.
+Module CM := SM64.Proofs.WMotRRequiresA.LidHold.CM.
 Module RA := RenderAnim.
 Module LU := SM64.Generated.level_update.
 Module SC := surface_collision.
 Local Notation F32 := (Binary.is_finite 24 128).
 
-Definition calm (ge : genv) (m : mem) (x z : float32) : Prop := grid x z /\
-  forall y r, F32 y = true -> F32 r = true -> Float32.cmp Cle r f50 = true -> clean ge m x y z r.
-Lemma strip_calm : forall ge m v x z, walls_off ge m v -> LidHold.near x z = true -> calm ge m x z.
-Proof. intros ge m v x z W N. split; [ exact (near_grid _ _ N) | ]. intros y r Fy Fr Hr. exact (strip_clean ge m v x y z r W N Fy Fr Hr). Qed.
+(* at height b or more (2026-12-27: at the entry the walls are off from 2500 only) *)
+Definition calm (ge : genv) (m : mem) (x b z : float32) : Prop := grid x z /\
+  forall y r, Float32.cmp Cle b y = true -> F32 y = true -> F32 r = true -> Float32.cmp Cle r f50 = true -> clean ge m x y z r.
+Lemma strip_calm : forall ge m v x b z, walls_off ge m v -> LidHold.near x z = true -> calm ge m x b z.
+Proof. intros ge m v x b z W N. split; [ exact (near_grid _ _ N) | ]. intros y r _ Fy Fr Hr. exact (strip_clean ge m v x y z r W N Fy Fr Hr). Qed.
 Lemma entry_calm : forall ge m v x z, walls_off ge m v -> LidHold.v_unl v = true -> LidHold.v_lids v <> [] -> LidHold.entry v = true ->
-  at_entry x z = true -> calm ge m x z.
-Proof. intros ge m v x z W U L En N. split; [ exact (entry_grid _ _ N) | ]. intros y r Fy Fr Hr. exact (entry_clean ge m v x y z r W U L En N Fy Fr Hr). Qed.
+  at_entry x z = true -> calm ge m x (LidHold.fi 2500) z.
+Proof.
+  intros ge m v x z W U L En N. split; [ exact (entry_grid _ _ N) | ]. intros y r Hb Fy Fr Hr. refine (entry_clean ge m v x y z r W U L En N _ Fy Fr Hr).
+  change (Cge) with (swap_comparison Cle). rewrite Float32.cmp_swap. exact Hb.
+Qed.
+Lemma calm_mono : forall ge m x b b' z, calm ge m x b z -> F32 b = true -> F32 b' = true -> Float32.cmp Cle b b' = true -> calm ge m x b' z.
+Proof.
+  intros ge m x b b' z (Gr & C) F F' L. split; [ exact Gr | ]. intros y r Hb Fy Fr Hr. apply (C y r); try assumption.
+  apply (cmp_R Cle) in L; [ | assumption .. ]. apply (cmp_R Cle) in Hb; [ | assumption .. ]. apply (cmp_R Cle); [ assumption .. | ]. lra.
+Qed.
+(* the two wall tests are over his y *)
+Lemma y_up : forall y o, LidHold.btw (-8000) 8000 y = true -> o = wo1 \/ o = wo2 -> Float32.cmp Cle y (Float32.add y o) = true.
+Proof.
+  intros y o H O. destruct (btw_v (-8000) 8000 y ltac:(lia) ltac:(lia) H) as (Fy & Ry).
+  assert (B : LidHold.btw 0 60 o = true) by (destruct O as [-> | ->]; vm_compute; reflexivity). exact (add_up (-8000) 8000 y o ltac:(lia) ltac:(lia) H B).
+Qed.
 
 (* every hit is over -11000 *)
 Lemma fd_lo : forall ge m, AirMatch.floor_data ge m -> forall h, Hit_at ge m h -> Float32.cmp Cgt c11000 h = false.
@@ -103,13 +120,13 @@ Proof.
   intros m W. split; [ intros id bp I S; exact (proj1 (w_part G gp rl m id bp W I S)) | ].
   intros c hd R H. refine (wf_weaken m _ _ hd (w_wf G gp rl m hd W (wh_part _ _ _ R H)) _). intros b _ _ [].
 Qed.
-Lemma calm_sk : forall m m' x z, WB m -> sk G m m' -> calm G m x z -> calm G m' x z.
+Lemma calm_sk : forall m m' x b z, WB m -> sk G m m' -> calm G m x b z -> calm G m' x b z.
 Proof.
-  intros m m' x z W (N & P & Q) (Gr & C). split; [ exact Gr | ]. intros y r Fy Fr Hr c hd s Ec H O.
+  intros m m' x lb z W (N & P & Q) (Gr & C). split; [ exact Gr | ]. intros y r Hlb Fy Fr Hr c hd s Ec H O.
   assert (H0 : wall_hd G m c hd) by (destruct H as (id & bp & I & S & L); exists id, bp; rewrite (P id bp I S) in L; auto).
   pose proof (wh_part _ _ _ (cell_rg _ _ _ Gr Ec) H0) as Ph. pose proof W as (_ & _ & _ & _ & W4 & _ & W6 & _).
   assert (O0 : on_list m hd s) by (apply (ol_back_v m _ hd (proj1 (W6 hd Ph)) m' s); [ intros b i Hb V; exact (Q b Hb V Mint32 i) | exact O ]).
-  intros b o E. destruct (C y r Fy Fr Hr c hd s Ec H0 O0 b o E) as (R & w & Wf & J). split; [ exact R | ]. exists w. split; [ | exact J ].
+  intros b o E. destruct (C y r Hlb Fy Fr Hr c hd s Ec H0 O0 b o E) as (R & w & Wf & J). split; [ exact R | ]. exists w. split; [ | exact J ].
   subst s. destruct (W4 hd _ Ph O0) as (b' & o' & E & V & _). injection E as <- <-.
   assert (Nb : ~ Plt b (Genv.genv_next G)) by (pose proof (proj2 (W6 hd Ph) b o O0) as L; unfold Plt, Ple in *; lia).
   unfold rd_wf in *. rewrite !CM.load_eq in *. rewrite !(Q b Nb V). exact Wf.
@@ -118,11 +135,11 @@ Qed.
 Definition Pos3 (m : mem) (x y z : float32) : Prop :=
   Mem.load Mfloat32 m bm 60 = Some (Vsingle x) /\ Mem.load Mfloat32 m bm 64 = Some (Vsingle y) /\ Mem.load Mfloat32 m bm 68 = Some (Vsingle z).
 
-Lemma wall_pos : forall o r le m t le' m' out x y z, WB m -> Mem.valid_block m bm -> calm G m x z -> Pos3 m x y z ->
+Lemma wall_pos : forall o r le m t le' m' out x y z, WB m -> Mem.valid_block m bm -> calm G m x y z -> Pos3 m x y z -> Float32.cmp Cle y (Float32.add y o) = true ->
   F32 (Float32.add y o) = true -> F32 r = true -> Float32.cmp Cle r f50 = true ->
   le ! mario._m = Some V0 -> xs le m (wall_st o r) t le' m' out -> Pos3 m' x y z.
 Proof.
-  intros o r le m t le' m' out x y z W V (Gr & C) (Lx & Ly & Lz) Fy Fr Hr Hg X. unfold wall_st in X.
+  intros o r le m t le' m' out x y z W V (Gr & C) (Lx & Ly & Lz) Hb Fy Fr Hr Hg X. unfold wall_st in X.
   apply RA.call_inv in X as (tya & tyr & cc & vf & vargs & fd & vr & Hcf & Evf & Eal & Hff & _ & Hcall & -> & ->).
   cbn in Hcf. injection Hcf as <- <- <-.
   apply RA.ev_fun in Evf as (bf & Hsf & ->); [| apply PTree.gempty | reflexivity].
@@ -137,7 +154,7 @@ Proof.
     | K : sem_cast (Vptr ?b1 ?o1) _ _ _ = Some ?w |- _ => change (Some (Vptr b1 o1) = Some w) in K; injection K as <-
     | K : sem_cast (Vsingle ?f1) _ _ _ = Some ?w |- _ => change (Some (Vsingle f1) = Some w) in K; injection K as <- end.
   assert (S : WallStay.stays G m bm 60 x y z m').
-  { refine (proj2 (f32_stay G HC (LidReal.Hcs lp H12) Rwl numcalls_sym Rfw m bm 60 x y z o r ltac:(lia) Lx Ly Lz Hr (wb_lists m W) _ Gr (C _ _ Fy Fr Hr) t m' vr Hcall)).
+  { refine (proj2 (f32_stay G HC (LidReal.Hcs lp H12) Rwl numcalls_sym Rfw m bm 60 x y z o r ltac:(lia) Lx Ly Lz Hr (wb_lists m W) _ Gr (C _ _ Hb Fy Fr Hr) t m' vr Hcall)).
     intros bn S. assert (St : is_static G bn) by (exists SC._gNumCalls; split; [ unfold ff_statics; cbn [In]; auto | exact S ]).
     split; [ exact (w_static G gp rl m bn W St) | intros ->; exact (NB St) ]. }
   destruct S as (_ & S1 & S2 & S3). split; [ exact S1 | split; [ exact S2 | exact S3 ] ].
@@ -384,7 +401,7 @@ Hypothesis By : LidHold.btw (-8000) 8000 y = true.
 Hypothesis Nob : bM <> bm.
 Record GW (m : mem) : Prop := {
   gw_w : WB m; gw_sq : sq_data G m; gw_v : Mem.valid_block m bm; gw_fd : AirMatch.floor_data G m;
-  gw_en : env_null G m; gw_c : calm G m x z; gw_p : Pos3 m x y z }.
+  gw_en : env_null G m; gw_c : calm G m x y z; gw_p : Pos3 m x y z }.
 Lemma gw_stp : forall ws m m', Stp G bm ws m m' -> Pos3 m' x y z -> GW m -> GW m'.
 Proof using Hsr Hbr Hbm.
   intros ws m m' S P' [W SQ V Fd En C _]. pose proof (stp_sk lp bm Hbm gp rl Hsr Hbr ws m m' S W) as K. split.
@@ -394,7 +411,7 @@ Proof using Hsr Hbr Hbm.
   - intros h H. exact (Fd h (Hit_back lp bm gp rl m Hsr Hbr W ws m' h S H)).
   - intros b Hb. destruct (env_st lp bm Hbm b Hb) as (N & N'). pose proof (En b Hb) as L.
     rewrite (stp_ld G bm _ _ _ Mint32 b 0 S (ld_vb _ _ _ _ _ L)); [ exact L | ]. intros i _. split; [ exact N' | intros E; exfalso; exact (N E) ].
-  - exact (calm_sk _ _ _ _ W K C).
+  - exact (calm_sk _ _ _ _ _ W K C).
   - exact P'.
 Qed.
 Theorem geo_pos : forall m t m' vr, GW m ->
@@ -405,11 +422,11 @@ Proof using All.
   rewrite geo_body_eq in X. pose proof Gw as [W SQ V Fd En C P].
   apply seq_n in X as (t1 & le1 & m1 & t1' & X1 & X); [| reflexivity].
   destruct (wall_run lp H12 bm Hbm gp rl m Hsr Hbr W V y y _ _ _ _ _ _ _ _ (J0 lp bm m y y (proj1 (proj2 P))) Hg X1) as ((S1 & _) & -> & _).
-  pose proof (wall_pos _ _ _ _ _ _ _ _ _ _ _ W V C P F1 (eq_refl : F32 wr1 = true) (ltac:(vm_compute; reflexivity) : Float32.cmp Cle wr1 f50 = true) Hg X1) as P1.
+  pose proof (wall_pos _ _ _ _ _ _ _ _ _ _ _ W V C P (y_up y _ By (or_introl eq_refl)) F1 (eq_refl : F32 wr1 = true) (ltac:(vm_compute; reflexivity) : Float32.cmp Cle wr1 f50 = true) Hg X1) as P1.
   pose proof (gw_stp _ _ _ S1 P1 Gw) as Gw1. clear W SQ V Fd En C P. pose proof Gw1 as [W SQ V Fd En C P].
   apply seq_n in X as (t2 & le2 & m2 & t2' & X2 & X); [| reflexivity].
   destruct (wall_run lp H12 bm Hbm gp rl m1 Hsr Hbr W V y y _ _ _ _ _ _ _ _ (J0 lp bm m1 y y (proj1 (proj2 P))) Hg X2) as ((S2 & _) & -> & _).
-  pose proof (wall_pos _ _ _ _ _ _ _ _ _ _ _ W V C P F2 (eq_refl : F32 wr2 = true) (ltac:(vm_compute; reflexivity) : Float32.cmp Cle wr2 f50 = true) Hg X2) as P2.
+  pose proof (wall_pos _ _ _ _ _ _ _ _ _ _ _ W V C P (y_up y _ By (or_intror eq_refl)) F2 (eq_refl : F32 wr2 = true) (ltac:(vm_compute; reflexivity) : Float32.cmp Cle wr2 f50 = true) Hg X2) as P2.
   pose proof (gw_stp _ _ _ S2 P2 Gw1) as [W' SQ' V' Fd' En' C' P'].
   destruct (btw_v (-8000) 8000 y ltac:(lia) ltac:(lia) By) as (Fy & Ry).
   destruct (rest_jj m2 x y z W' SQ' V' Fd' (proj1 C') By P' (gas_above y Fy ltac:(lra)) En' bM Nob _ _ _ _ _ Hg X) as ((S3 & _) & P3 & Nn).
@@ -461,7 +478,7 @@ Hypothesis Hnoa : forall m, MWF m -> NoA_real bm m.
 Local Notation G := (lp_ge lp).
 Theorem stay_umi2 : forall v m t m' vr c x y z, mem_ok_lp bm MWF m -> FrameSplit.fworld lp bm m -> FrameSplit.gms_val lp v m ->
   HeightInvariant.read_cells bm m c -> HeightInvariant.budget_ok c ->
-  Pos3 bm m x y z -> LidHold.btw (-8000) 8000 y = true -> calm G m x z ->
+  Pos3 bm m x y z -> LidHold.btw (-8000) 8000 y = true -> calm G m x y z ->
   eval_funcall function_entry2 G m (Internal mario.f_update_mario_inputs) [v] t m' vr -> STAY G bm m m' /\ ~ FfWorld.floor_null bm m'.
 Proof.
   intros v m t m' vr c x y z Hok Hw Hgv Hc Hb P By C Hev.

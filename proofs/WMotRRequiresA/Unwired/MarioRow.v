@@ -13,7 +13,8 @@ From SM64.Generated Require object_list_processor.
 From SM64.Proofs Require MWFReal.
 From SM64.Proofs.WMotRRequiresA Require Import TabDef.
 From SM64.Proofs.WMotRRequiresA Require Tabs RenderAnim LinkWalk.
-From SM64.Proofs.WMotRRequiresA.Unwired Require ObjLists ParticleBits MarioTurn.
+From SM64.Proofs.WMotRRequiresA Require ObjLists.
+From SM64.Proofs.WMotRRequiresA.Unwired Require ParticleBits MarioTurn.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OLP := object_list_processor.

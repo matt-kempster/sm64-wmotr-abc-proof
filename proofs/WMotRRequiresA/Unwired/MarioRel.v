@@ -18,9 +18,9 @@ From SM64.Generated Require object_list_processor behavior_script memory area le
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjLoop ObjSelf ObjFrame ObjSpawn LinkWalk SurfObj SurfXf.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd LidView NonTerWalk NonTerTurn OtherKeep MarioKeep SpawnWalk SpawnHold SlotUpd BoxHold CoinHold
-  ScriptHold SurfSame SurfSo MarioStage ListRel MarioRaw MarioPart.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame HoldSame.
+From SM64.Proofs.WMotRRequiresA Require LidPlace LidUpd LidView NonTerWalk NonTerTurn OtherKeep SpawnWalk SpawnHold SlotUpd BoxHold CoinHold ScriptHold SurfSame ListRel.
+From SM64.Proofs.WMotRRequiresA.Unwired Require MarioKeep SurfSo MarioStage MarioRaw MarioPart.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.

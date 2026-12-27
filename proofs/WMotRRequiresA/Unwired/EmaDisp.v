@@ -17,7 +17,7 @@ From SM64.Proofs.WMotRRequiresA Require Import FloorList CeilList TerrainSound.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfFloat SurfXf SurfVerts.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require ObjKit AirXc InteractFoot.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import CopyHold StepCalls.
+From SM64.Proofs.WMotRRequiresA Require Import CopyHold StepCalls.
 From SM64.Proofs.WMotRRequiresA.Unwired Require TalkText.
 From SM64.Generated Require object_list_processor.
 From SM64.Proofs Require Import MarioModel.OsDmaFloor HeightInvariant HeightMoveCatalog WMotRLevel WMotRWorld FrameSplit.

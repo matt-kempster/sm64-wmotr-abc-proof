@@ -40,7 +40,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs
 From SM64.Generated Require object_list_processor level_update camera.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList RegRange FloorExec FfWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld CollSlots MarioFoot.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore MarioHold HoldKeep.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlat WallOff HoldMore MarioHold HoldKeep.
 From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -97,7 +97,7 @@ Proof using All.
   intros K T N [Q1 Q2 Q3].
   destruct (quiet_hold ge m m' K A v a st sx sz ox oz tm H R S T N Q1) as (H' & ob & _ & R').
   split; [ exact H' | ]. apply (more_after ob K R').
-  - unfold his_y. rewrite Q2. intros [X | (X & Y & _)]; [ discriminate X | destruct (Y (N X)) ].
+  - unfold his_y, at_y. rewrite Q2. intros [X | (X & Y & _)]; [ discriminate X | destruct (Y (N X)) ].
   - exact Q3.
   - intros X Y. destruct (Y (N X)).
 Qed.

@@ -23,8 +23,10 @@ From SM64.Proofs Require Import MarioModel.LinkedTwelve.
 From SM64.Proofs Require MarioModel.OutParamSurface.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FfWorld CollSlots.
 From SM64.Proofs.WMotRRequiresA Require RenderAnim UmiFoot GeoFoot MpiSplit InteractFoot ObjPhase AudioInv ProRows MarioFoot.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import WallOff HoldMore WallStay EmaCalls EmaBits GeoStay MpiStay EmaDisp.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold LidPlat BuddyGeo EntryFloor.
+From SM64.Proofs.WMotRRequiresA Require Import WallOff HoldMore WallStay.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaCalls EmaBits GeoStay MpiStay EmaDisp.
+From SM64.Proofs.WMotRRequiresA Require LidHold LidPlat BuddyGeo.
+From SM64.Proofs.WMotRRequiresA.Unwired Require EntryFloor.
 From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -53,9 +55,9 @@ Proof.
   - intros hd b o d P Nd D. exact (MF.mf_node _ _ _ _ K hd b o d P Nd D).
   - intros hd b o ch d P O D1 D2. exact (MF.mf_surf _ _ _ _ K hd b o ch d P O D1 D2).
 Qed.
-Lemma calm_mf {p1 p2 : Prop} : forall ge bm m m' x z, @MF.MFg p1 p2 ge bm m m' -> calm ge m x z -> calm ge m' x z.
+Lemma calm_mf {p1 p2 : Prop} : forall ge bm m m' x b z, @MF.MFg p1 p2 ge bm m m' -> calm ge m x b z -> calm ge m' x b z.
 Proof.
-  intros ge bm m m' x z K (Gr & C). split; [ exact Gr | ]. intros y r Fy Fr Hr c hd s Ec H O.
+  intros ge bm m m' x lb z K (Gr & C). split; [ exact Gr | ]. intros y r Hb Fy Fr Hr c hd s Ec H O.
   assert (H0 : wall_hd ge m c hd).
   { destruct H as (id & bp & I & S & L). exists id, bp. split; [ exact I | split; [ exact S | ] ].
     pose proof (MF.mf_gl _ _ _ _ K id bp Mint32 c (in_or_app _ _ _ (or_intror (in_or_app _ _ _ (or_introl I)))) S) as E. unfold MF.same in E. congruence. }
@@ -63,7 +65,7 @@ Proof.
   { pose proof (cell_rg _ _ _ Gr Ec) as R. destruct H0 as (id & bp & I & S & L). exists id, bp, (Ptrofs.repr c). split; [ exact I | split; [ exact S | ] ].
     cbn [Mem.loadv]. rewrite Ptrofs.unsigned_repr by exact R. exact L. }
   pose proof (on_bk _ _ _ _ K hd s Ph O) as O0.
-  intros b o ->. destruct (C y r Fy Fr Hr c hd _ Ec H0 O0 b o eq_refl) as (R & w & Wf & J). split; [ exact R | ]. exists w. split; [ | exact J ].
+  intros b o ->. destruct (C y r Hb Fy Fr Hr c hd _ Ec H0 O0 b o eq_refl) as (R & w & Wf & J). split; [ exact R | ]. exists w. split; [ | exact J ].
   rewrite <- Wf. pose proof (Ptrofs.unsigned_range o) as Uo.
   assert (Q : forall ch d, 0 <= d -> d + size_chunk ch <= 48 -> CM.load ch m' b (u o + d) = CM.load ch m b (u o + d)).
   { intros ch d D1 D2. rewrite !CM.load_eq. pose proof (MF.mf_surf _ _ _ _ K hd b o ch d Ph O0 D1 D2) as E. unfold MF.same in E.
@@ -373,7 +375,7 @@ Record head (c0 : MF.start) (m m' m14 m16 : mem) (v vr : val) (t : trace) : Prop
   hd_f2 : FSf lp bm MWF c0 m16;
   hd_tl : exists le t1 le1 o1, le ! mario._inLoop = Some (Vint Int.one) /\ xs le m16 TAIL t1 le1 m' o1 }.
 Theorem ema_head : forall c m a x y z, budget_ok c -> FS lp bm MWF (MF.Frame_start c m) m -> coll_slots bm m ->
-  Mem.load Mint32 m bm 12 = Some (Vint a) -> Pos3 bm m x y z -> LidHold.btw (-8000) 8000 y = true -> calm ge m x z ->
+  Mem.load Mint32 m bm 12 = Some (Vint a) -> Pos3 bm m x y z -> LidHold.btw (-8000) 8000 y = true -> calm ge m x y z ->
   forall vargs t m' vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr ->
   a = Int.zero /\ m' = m \/ exists m14 m16 v vr1 t1, head (MF.Frame_start c m) m m' m14 m16 v vr1 t1.
 Proof using All.
@@ -453,7 +455,7 @@ Proof using All.
     { destruct P as (Lx & Ly & Lz). unfold Pos3.
       rewrite (sy_bm _ _ _ _ Y2 60 Mfloat32 ltac:(unfold bm_cells; cbn [In]; auto 12)), (sy_bm _ _ _ _ Y2 64 Mfloat32 ltac:(unfold bm_cells; cbn [In]; auto 12)),
         (sy_bm _ _ _ _ Y2 68 Mfloat32 ltac:(unfold bm_cells; cbn [In]; auto 12)). auto. }
-    destruct (stay_umi2 lp H12 bm MWF Hgms Hnoa v _ _ _ _ c1 x y z Ok FW Gv Rc Bc P2 By (calm_mf _ _ _ _ _ _ Kf C) Ev) as (T & Nn).
+    destruct (stay_umi2 lp H12 bm MWF Hgms Hnoa v _ _ _ _ c1 x y z Ok FW Gv Rc Bc P2 By (calm_mf _ _ _ _ _ _ _ Kf C) Ev) as (T & Nn).
     exact (conj (STAY_trans _ _ _ _ _ Y2 T) Nn). }
   destruct Y3 as (Y3 & Nn). clear X1 F2 Z2 Y2 K2.
   (* mario_handle_special_floors *)
@@ -538,7 +540,7 @@ Qed.
 Theorem ema_chain : forall c m a x y z (Q : mem -> Prop),
   budget_ok c -> FS lp bm MWF (MF.Frame_start c m) m -> coll_slots bm m ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr a)) -> stay_act a ->
-  Pos3 bm m x y z -> LidHold.btw (-8000) 8000 y = true -> calm ge m x z ->
+  Pos3 bm m x y z -> LidHold.btw (-8000) 8000 y = true -> calm ge m x y z ->
   (forall m1 m2, Q m1 -> STAY ge bm m1 m2 -> Q m2) ->
   (forall m1 t1 m2 vr1 c1, mem_ok m1 -> fworld lp bm m1 -> read_cells bm m1 c1 -> budget_ok c1 -> fresh bm m1 -> STAY ge bm m m1 -> MF.MFw ge bm m m1 ->
      evf m1 (Internal CUT.f_mario_execute_cutscene_action) [Vptr bm Ptrofs.zero] t1 m2 vr1 -> vr1 = Vint Int.zero /\ Q m2) ->

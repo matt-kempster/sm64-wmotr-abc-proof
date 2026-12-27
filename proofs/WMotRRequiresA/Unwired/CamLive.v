@@ -5,7 +5,7 @@
 (* ======================================================================= *)
 From Coq Require Import ZArith List Bool String.
 From compcert Require Import Coqlib AST Ctypes Clight.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import CamWrites CamHoleTab.
+From SM64.Proofs.WMotRRequiresA Require Import CamWrites CamHoleTab.
 From SM64.Proofs.WMotRRequiresA Require CamFootKit RoCensus.
 Import ListNotations.
 Local Open Scope string_scope.

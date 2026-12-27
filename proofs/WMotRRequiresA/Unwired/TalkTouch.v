@@ -22,9 +22,14 @@ From SM64.Proofs Require Import MarioModel.LinkedTwelve MarioModel.OsDmaFloor.
 From SM64.Proofs Require MarioModel.MWFReal.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FfWorld CollSlots SurfFloat SurfXf.
 From SM64.Proofs.WMotRRequiresA Require InteractFoot MpiRows MpiWall MpiSplit AudioInv NaSplit MarioFoot FpuFloor ExtInert FfKeepCheck.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore HoldKeep MarioHold EmaCalls GeoStay MpiStay EmaDisp EmaHand EmaChain
-  StepCalls TalkPush TalkText MarioEma TalkStart EmaQuiet.
-From SM64.Proofs.WMotRRequiresA.Unwired Require HoldFrame EmaTalk EmaEntry EmaDlg BuddyFit SpawnRun.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlat WallOff HoldMore HoldKeep MarioHold.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaCalls GeoStay MpiStay EmaDisp EmaHand EmaChain.
+From SM64.Proofs.WMotRRequiresA Require Import StepCalls.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import TalkPush TalkText MarioEma TalkStart EmaQuiet.
+From SM64.Proofs.WMotRRequiresA Require HoldFrame.
+From SM64.Proofs.WMotRRequiresA.Unwired Require EmaTalk EmaEntry EmaDlg.
+From SM64.Proofs.WMotRRequiresA Require BuddyFit.
+From SM64.Proofs.WMotRRequiresA.Unwired Require SpawnRun.
 From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -228,7 +233,7 @@ Proof using All.
     pose proof (MF.mf_nb _ _ _ _ Z1) as N.
     split; try assumption.
     - exact (SpawnRun.hk_world G bm ms m1 HK0m N A1).
-    - intros X Z Nr. exact (SpawnRun.hk_quiet G bm ms m1 HK0m N A1 X Z (A2 X Z Nr)).
+    - intros X Z lb Nr. exact (SpawnRun.hk_quiet G bm ms m1 HK0m N A1 X lb Z (A2 X Z lb Nr)).
     - exact (BuddyFit.sine_tab G m1 (lvl_w_tabs _ _ LV)).
     - pose proof (MF.mf_mo _ _ _ _ Z1) as E. unfold MF.same in E. change MARIOOBJ_OFF with 136 in E. rewrite E. exact A7.
     - exists r1. split; [ rewrite (cell_k m1 k0 504 Mfloat32 W1 Rk Nk) by (unfold MF.mf_cells; cbn [In]; auto 20); exact A8 | exact B8 ].
@@ -408,7 +413,7 @@ Proof using All.
         apply orb_prop in T as [T | T]; [ left | right; apply andb_prop in T as (T & _) ]; apply Z.eqb_eq in T; exact T. }
       pose proof (DD Da) as E2. unfold on_dlg in OD. rewrite <- E2 in OD. rewrite (proj1 (OD Da eq_refl)) in T. discriminate T. }
   destruct (ema_head lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore HnsBM HnsAB HnsBC Hrc Hrr Hra Hlsf Hbm Hwin Hintl
-              c m ai (v_sx v) y (v_sz v) Hb HF Hsl La P (ab_h _ _ _ _ _ _ _ _ _ AB) (strip_calm _ _ _ _ _ WO Ns) vargs t m' vr Hev)
+              c m ai (v_sx v) y (v_sz v) Hb HF Hsl La P (ab_h _ _ _ _ _ _ _ _ _ AB) (strip_calm _ _ _ _ _ _ WO Ns) vargs t m' vr Hev)
     as [(_ & ->) | (ma & m2 & w & vr1 & t1 & [Fa Ia Y _ Gv Ev F2 (le & t2 & le1 & o1' & L1 & X)])].
   { apply PUSH; [ intros _; congruence | reflexivity ]. }
   destruct (FS_rd lp bm MWF (MF.Frame_start c m) Hb ma (proj1 Fa)) as (Oa & Wa & Ka & ca & Rca & Bca).

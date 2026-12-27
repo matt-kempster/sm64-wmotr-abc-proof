@@ -22,7 +22,7 @@ From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require FpuFloor ObjWorld PollKeep ClearKeep BhvStep ObjExit ObjFamily BhvKeep
-  ObjSelf ObjFrame NvTab SpawnNv GsfrKeep SlotHole ObjInv ObjRows EnvSwap PreKeep.
+  ObjSelf ObjFrame NvTab SpawnNv GsfrKeep SlotHole ObjInv ObjRows EnvSwap PreKeep StepFree.
 From SM64.Proofs.WMotRRequiresA Require ObjFlags TailFoot TailPe PostWalk TailRun.
 From SM64.Proofs Require Interp.CMem.
 Module CM := SM64.Proofs.Interp.CMem.
@@ -163,7 +163,7 @@ Section POST.
   Hypothesis Xs : forall g g1, Pobjc g -> Pobjc g1 ->
     (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la) ->
     (forall j, OW.ld32 g1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (j * OW.OSZ + OW.O_CMD)) ->
-    OW.tsa G g1 = OW.tsa G g -> X g -> X g1.
+    OW.tsa G g1 = OW.tsa G g -> StepFree.sfr G g g1 -> X g -> X g1.
   Notation cur := (BhvStep.cur go pool oc).
   Notation Vo := (BhvStep.Vo lp pool oc).
   Notation GR := (ObjRows.GR lp pool oc bcc nb0).
@@ -442,7 +442,8 @@ Section POST.
       - intros b0 Hb'. destruct (gp b0) as [[b1 d] |] eqn:E; [ | contradiction ]. exact (closed_valid_mapped _ _ _ _ _ Hcl E).
       - intros b0 ofs b' o' Hb' L. exact (closed_load gp g0 Mptr b0 _ _ Hcl Hb' L). }
     split; [ exact HP2 | split; [ exact (PR.h_vo lp pool k0 H _ B1 B3 g0 gn CHg sg (PK.vm_depth sg Hsg) HV) | ] ].
-    exact (Xs g0 gn Hp HP2 Rng Cmd (PR.h_tsa lp pool k0 Hpool H _ g0 gn CHg) HX0).
+    exact (Xs g0 gn Hp HP2 Rng Cmd (PR.h_tsa lp pool k0 Hpool H _ g0 gn CHg)
+             (PR.h_sfr lp bm pool k0 Hpool H _ g0 gn CHg (proj1 (proj2 Hp))) HX0).
   Qed.
 
   (* ---- a pinned slot ---- *)
@@ -494,7 +495,8 @@ Section POST.
       apply (Mem.unchanged_on_implies _ _ _ _ U1). intros b o (-> & Ho) _. unfold BhvStep.SFPn, ObjSelf.SFP, ObjSelf.obad.
       left. split; [ reflexivity | right ]. exists (460, 500). rewrite (PR.Uj k0 Hk0).
       split; [ unfold ObjFrame.XBn; cbn [In]; tauto | cbn [fst snd]; unfold OW.O_CMD in Ho; lia ].
-    - exact (Xs g g2 Hp HP2 Rng Cmd (GsfrKeep.tsa1 lp go pool k0 Hpool g g2 U1 NB) HX0).
+    - exact (Xs g g2 Hp HP2 Rng Cmd (GsfrKeep.tsa1 lp go pool k0 Hpool g g2 U1 NB)
+             (GsfrKeep.sfr1 lp go pool k0 Hpool g g2 U1 NB bm (proj1 (proj2 Hp))) HX0).
   Qed.
   End STEP.
 
@@ -509,6 +511,9 @@ Section POST.
     pose proof (proj1 (forallb_forall _ _) ctrs_ok id Hid) as K. cbv beta in K.
     apply andb_prop in K as [K K4]. apply andb_prop in K as [K K3]. apply andb_prop in K as [K1 K2].
     apply negb_true_iff in K2, K3, K4.
+    assert (K5 : existsb (Pos.eqb id) StepFree.sfr_ids = false).
+    { assert (A : forallb (fun x => negb (existsb (Pos.eqb x) StepFree.sfr_ids)) PO.CTRS = true) by (vm_compute; reflexivity).
+      exact (proj1 (negb_true_iff _) (proj1 (forallb_forall _ _) A id Hid)). }
     assert (NE : forall x bx, In x [OLP._gObjectPool; BS._gCurBhvCommand; BS._gCurrentObject; OLP._gObjectListArray; surface_load._gTimeStopState] ->
               Genv.find_symbol G x = Some bx -> bx <> b).
     { intros x bx Hx Hb E. subst bx. assert (Ex : x = id) by exact (Genv.genv_vars_inj _ _ _ Hb Hs). subst x.
@@ -538,7 +543,7 @@ Section POST.
         - intros z. rewrite !BhvKeep.ld32_load. apply (LD _ _ S3). apply (NE _ _ ltac:(right; right; right; left; reflexivity) Sl). }
       assert (Cmd : forall j, OW.ld32 g3 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 gg pool (j * OW.OSZ + OW.O_CMD))
         by (intros j; rewrite !BhvKeep.ld32_load; apply (LD _ _ S3); exact N1).
-      refine (Xs gg g3 Hp HP3 Rng Cmd _ HX0).
+      refine (Xs gg g3 Hp HP3 Rng Cmd _ (StepFree.sfr_store lp bm gg g3 _ id b _ _ (proj1 (proj2 Hp)) Hs K5 S3) HX0).
       unfold OW.tsa. destruct (Genv.find_symbol G surface_load._gTimeStopState) as [bt |] eqn:Et; [ | reflexivity ].
         rewrite (LD _ _ S3); [ reflexivity | ]. apply (NE _ _ ltac:(do 4 right; left; reflexivity) Et).
     - split; [ rewrite (Mem.nextblock_store _ _ _ _ _ _ S3); exact Hgn | exact (conj U3 V3) ].
@@ -631,7 +636,7 @@ Theorem post_keep_flg : forall lp {pf : ClearKeep.PFlag}, linked12 lp -> FpuFloo
   (forall g g1, ClearKeep.Pobjc lp bm bc oc0 SafeB g -> ClearKeep.Pobjc lp bm bc oc0 SafeB g1 ->
      (forall la, Genv.find_symbol (lp_ge lp) OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la) ->
      (forall j, OW.ld32 g1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (j * OW.OSZ + OW.O_CMD)) ->
-     OW.tsa (lp_ge lp) g1 = OW.tsa (lp_ge lp) g -> X0 g -> X0 g1) ->
+     OW.tsa (lp_ge lp) g1 = OW.tsa (lp_ge lp) g -> StepFree.sfr (lp_ge lp) g g1 -> X0 g -> X0 g1) ->
   BhvStep.post_keep lp pool (k * OW.OSZ)
     (ObjInv.INVxk lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X0)
     (ObjInv.INVok lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X0)

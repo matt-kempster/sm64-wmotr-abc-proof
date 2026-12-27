@@ -12,7 +12,7 @@ From SM64.Generated Require mario mario_step.
 From SM64.Proofs Require Import MarioModel.MathGeomGated.
 From SM64.Proofs.WMotRRequiresA Require Import TerrainSound.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import CopyHold SpawnStay StepCalls.
+From SM64.Proofs.WMotRRequiresA Require Import CopyHold SpawnStay StepCalls.
 Import ListNotations.
 Module MS := mario_step.
 Local Open Scope Z_scope.

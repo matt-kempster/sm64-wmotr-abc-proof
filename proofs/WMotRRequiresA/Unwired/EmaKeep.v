@@ -13,7 +13,7 @@ From compcert Require Import Coqlib Integers Values AST Clight Memory Globalenvs
 From SM64.Generated Require object_list_processor behavior_script memory area debug behavior_data.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld BhvVM MarioFoot CollSlots FfKeepCheck.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidUpd.
+From SM64.Proofs.WMotRRequiresA Require LidUpd.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module OW := ObjWorld.

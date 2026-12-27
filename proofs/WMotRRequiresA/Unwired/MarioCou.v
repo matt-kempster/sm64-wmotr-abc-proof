@@ -28,8 +28,8 @@ From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM ObjWorld ObjRing.
 From SM64.Proofs.WMotRRequiresA Require BhvStep FpuFloor NativeDone ObjPhase ObjFloorH.
 From SM64.Proofs.WMotRRequiresA Require Import SurfXf.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal SlotUpd.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace SlotMore BoxHold.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold LidStep LidReal SlotUpd.
+From SM64.Proofs.WMotRRequiresA Require LidPlace SlotMore BoxHold.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module SM := SlotMore.

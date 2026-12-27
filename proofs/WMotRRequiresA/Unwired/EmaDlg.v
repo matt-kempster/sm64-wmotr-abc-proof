@@ -19,8 +19,10 @@ From SM64.Proofs Require Import MarioModel.LinkedTwelve.
 From SM64.Proofs Require MarioModel.OutParamSurface.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FfWorld CollSlots.
 From SM64.Proofs.WMotRRequiresA Require RenderAnim UmiFoot GeoFoot MpiSplit InteractFoot ObjPhase AudioInv ProRows MarioFoot.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import WallOff HoldMore WallStay EmaCalls EmaBits GeoStay MpiStay EmaDisp.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat HoldKeep MarioHold MarioEma EmaHand EmaChain.
+From SM64.Proofs.WMotRRequiresA Require Import WallOff HoldMore WallStay.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaCalls EmaBits GeoStay MpiStay EmaDisp.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold LidPlat HoldKeep MarioHold.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import MarioEma EmaHand EmaChain.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaTalk EmaQuiet.
 From SM64.Proofs.WMotRRequiresA.Unwired Require MarioTalk9.
 From SM64.Proofs Require Import MarioModel.OsDmaFloor.
@@ -103,7 +105,7 @@ Proof using All.
     assert (E23 : v_st v = 23) by (specialize (L23 Er); lia).
     assert (Q : MarioTalk9.BYE bm m').
     { refine (proj2 (ema_chain lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore HnsBM HnsAB HnsBC Hrc Hrr Hra Hlsf Hbm Hwin Hintl
-                c m (v_act v) (v_sx v) y (v_sz v) (MarioTalk9.BYE bm) Hb HF Hsl Ca A (conj Cx (conj Ly Cz)) By (strip_calm _ _ _ _ _ WO Ns) _ _ vargs t m' vr Hev)).
+                c m (v_act v) (v_sx v) y (v_sz v) (MarioTalk9.BYE bm) Hb HF Hsl Ca A (conj Cx (conj Ly Cz)) By (strip_calm _ _ _ _ _ _ WO Ns) _ _ vargs t m' vr Hev)).
       - intros m1 m2 (i & Li & N) K. exists i. split; [ | exact N ]. rewrite (sy_bm _ _ _ _ K 12 Mint32 ltac:(unfold bm_cells; cbn [In]; auto 12)). exact Li.
       - intros m1 t1 m2 vr1 c1 Ok FW Rc Bc Fr Y Kf Ev. destruct (C1 m1 Y) as (La1 & Ls1). rewrite Er in La1. rewrite E23 in Ls1.
         exact (disp_bye m1 t1 m2 vr1 c1 (Plt_Ple_trans _ _ _ Vb (MF.mf_nb _ _ _ _ Kf)) FW Rc Bc La1 Fr Ls1 Ev). }
@@ -114,7 +116,7 @@ Proof using All.
   all: assert (R22 : v_act v = 536875782 -> 0 <= v_st v <= 22) by (intros E; first [ lia | destruct (Nr E) ]).
   all: assert (QQ : Q m') by
     (refine (proj2 (ema_chain lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore HnsBM HnsAB HnsBC Hrc Hrr Hra Hlsf Hbm Hwin Hintl
-              c m (v_act v) (v_sx v) y (v_sz v) Q Hb HF Hsl Ca A (conj Cx (conj Ly Cz)) By (strip_calm _ _ _ _ _ WO Ns) _ _ vargs t m' vr Hev));
+              c m (v_act v) (v_sx v) y (v_sz v) Q Hb HF Hsl Ca A (conj Cx (conj Ly Cz)) By (strip_calm _ _ _ _ _ _ WO Ns) _ _ vargs t m' vr Hev));
      [ intros m1 m2 (Q1 & Q2) K; split; [ exact (STAYX_trans _ _ _ _ _ Q1 (stay_x _ _ _ _ K)) | ];
        intros E; rewrite (sy_bm _ _ _ _ K 24 Mint16unsigned ltac:(unfold bm_cells; cbn [In]; auto 12)); exact (Q2 E)
      | intros m1 t1 m2 vr1 c1 Ok FW Rc Bc Fr Y Kf Ev; destruct (C1 m1 Y) as (La1 & Ls1);

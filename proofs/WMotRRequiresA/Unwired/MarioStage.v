@@ -18,8 +18,9 @@ From SM64.Generated Require object_list_processor area surface_load level_update
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld SurfObj.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable ObjKit ObjWalk ObjSelf ObjFrame ObjSpawn TabDef LinkWalk.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import SpawnWalk SpawnHold.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold HoldFrame HoldSame MarioHold MarioPart CoinHold SurfSame SurfSo.
+From SM64.Proofs.WMotRRequiresA Require Import SpawnWalk SpawnHold.
+From SM64.Proofs.WMotRRequiresA Require LidHold HoldFrame HoldSame MarioHold CoinHold SurfSame.
+From SM64.Proofs.WMotRRequiresA.Unwired Require MarioPart SurfSo.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module LH := LidHold.

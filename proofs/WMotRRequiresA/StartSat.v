@@ -52,6 +52,10 @@ From SM64.Proofs Require AGates LinkedTwelve InitMemSat.
 From SM64.Proofs.WMotRRequiresA Require AudioInv.
 From SM64.Proofs.WMotRRequiresA Require SquishData SquishStart Tabs PoolStart.
 From SM64.Proofs.WMotRRequiresA Require Import TabDef.
+From SM64.Proofs.WMotRRequiresA Require AudioBoot.
+From Coq Require String.
+Import String.StringSyntax.
+From SM64.Proofs.WMotRRequiresA Require HoldReal RuleStart.
 From SM64.Generated Require object_list_processor.
 Import ListNotations.
 Arguments Done {A}.
@@ -2439,9 +2443,9 @@ Section Witness.
             & Hpm & (tp & op & Ep) & (to & vo & Eo) & O3 & C3 & (tq & leq & oq & Eq) & Hps & Hw & O4 & C4).
       assert (Rest : forall MWF Phi OW, HeightFrame.seg_rest_spec lp bm MWF Phi OW fm4 fm4).
       { intros MWF Phi OW. unfold HeightFrame.seg_rest_spec.
-        split; [ reflexivity | split; [ left; reflexivity | split; [ tauto | split ] ] ].
-        - split; tauto.
-        - split; [ exact (plat_still_b_sound lp fm4 Hps) | tauto ]. }
+        split; [ reflexivity | split; [ reflexivity | split; [ intros V; exact V | split ] ] ].
+        - split; intros X; exact X.
+        - split; [ exact (plat_still_b_sound lp fm4 Hps) | split; [ intros X; exact X | exact (HoldRest.rest_refl lp bm fm4) ] ]. }
       exists fi, fma, fm3, fm4.
       split; [ | split; [ exists to, vo; exact Eo | ] ].
       - intros MWF Phi OW.
@@ -2545,8 +2549,45 @@ End Steps.
                  = Some (Gvar level_update.v_sWarpDest).
   Proof. dm. Qed.
 
+  (* the witness below is AudioBoot.aud_wit's memory (StartTerrain.wit_chain
+     read forwards), the one RuleStart checks *)
+  Lemma aud_wit_of : forall (ge : genv) (m : mem) bc' ab bw bL bC bga bpads s1 s2 s3 s4 s5 e1 e2 e3 e4 e5 e6 P0 bp P Lm m1 bt m3 bd
+      z9 z10a z10 z10b z11 z12 z13 z14 z15 z16 z17 m11,
+    Genv.find_symbol ge mario._gControllers = Some bc' -> Genv.find_symbol ge mario._gMarioAnimsBuf = Some ab ->
+    Genv.find_symbol ge level_update._sWarpDest = Some bw -> Genv.find_symbol ge level_update._gCurrLevelNum = Some bL ->
+    Genv.find_symbol ge level_update._gCurrCourseNum = Some bC -> Genv.find_symbol ge game_init._gMarioAnims = Some bga ->
+    Genv.find_symbol ge game_init._gControllerPads = Some bpads ->
+    sym ge "sPoolStart"%string = Some s1 -> sym ge "sPoolEnd"%string = Some s2 -> sym ge "sPoolFreeSpace"%string = Some s3 ->
+    sym ge "sPoolListHeadL"%string = Some s4 -> sym ge "sPoolListHeadR"%string = Some s5 ->
+    Mem.store Mint8unsigned m bw 0 (Vint (Int.repr 1)) = Some e1 ->
+    Mem.store Mint8unsigned e1 bw 1 (Vint (Int.repr LEVEL_WMOTR)) = Some e2 ->
+    Mem.store Mint8unsigned e2 bw 2 (Vint (Int.repr WARP_AREA)) = Some e3 ->
+    Mem.store Mint8unsigned e3 bw 3 (Vint (Int.repr WARP_NODE)) = Some e4 ->
+    Mem.store Mint32 e4 bw 4 (Vint Int.zero) = Some e5 ->
+    Mem.store Mint16signed e5 bL 0 (Vint (Int.repr LEVEL_WMOTR)) = Some e6 ->
+    Mem.alloc e6 0 POOL = (P0, bp) -> apply_writes P0 (pool_writes s1 s2 s3 s4 s5 bp) 0 = inl P -> entry ge P = Some Lm ->
+    Mem.alloc Lm 0 16384 = (m1, bt) -> Mem.alloc m1 0 1680 = (m3, bd) -> apply_writes m3 (tab_writes m bd bga) 0 = inl z9 ->
+    Mem.store Mint32 z9 ab 0 (Vptr bd Ptrofs.zero) = Some z10a -> Mem.store Mint32 z10a ab 4 (cur_addr m bga) = Some z10 ->
+    Mem.store Mint32 z10 ab 8 (Vptr bt Ptrofs.zero) = Some z10b ->
+    Mem.store Mint32 z10b bt 0 (Vint Int.zero) = Some z11 -> Mem.store Mint32 z11 bt 4 (Vint Int.zero) = Some z12 ->
+    Mem.store Mint32 z12 bt 8 (Vint Int.zero) = Some z13 -> Mem.store Mint32 z13 bt 12 (Vint Int.zero) = Some z14 ->
+    Mem.store Mint32 z14 bt 16 (Vint Int.zero) = Some z15 -> Mem.store Mint32 z15 bt 20 (Vint Int.zero) = Some z16 ->
+    Mem.store Mint16signed z16 bC 0 (Vint (Int.repr CourseRun.COURSE_WMOTR)) = Some z17 ->
+    Mem.store Mint32 z17 bc' 24 (Vptr bpads Ptrofs.zero) = Some m11 ->
+    AudioBoot.aud_wit ge m = Some m11.
+  Proof.
+    intros ge m bc' ab bw bL bC bga bpads s1 s2 s3 s4 s5 e1 e2 e3 e4 e5 e6 P0 bp P Lm m1 bt m3 bd
+      z9 z10a z10 z10b z11 z12 z13 z14 z15 z16 z17 m11 S1 S2 S3 S4 S5 S6 S7 Q1 Q2 Q3 Q4 Q5
+      E1 E2 E3 E4 E5 E6 AP PW EN A1 A4 Z9 Z10a Z10 Z10b Z11 Z12 Z13 Z14 Z15 Z16 Z17 ZC.
+    unfold AudioBoot.aud_wit, wit_chain. rewrite S1, S2, S3, S4, S5, S6, S7, Q1, Q2, Q3, Q4, Q5. unfold e_chain.
+    rewrite CM.store_eq, E1, CM.store_eq, E2, CM.store_eq, E3, CM.store_eq, E4, CM.store_eq, E5, CM.store_eq, E6.
+    rewrite AP, PW, EN, A1, A4, Z9.
+    rewrite CM.store_eq, Z10a, CM.store_eq, Z10, CM.store_eq, Z10b, CM.store_eq, Z11, CM.store_eq, Z12, CM.store_eq, Z13.
+    rewrite CM.store_eq, Z14, CM.store_eq, Z15, CM.store_eq, Z16, CM.store_eq, Z17, CM.store_eq, ZC. reflexivity.
+  Qed.
+
   Theorem start_sat_lp :
-    exists SafeB m, SafeB_syms_ok lp SafeB
+    exists SafeB m, AudioBoot.aud_wit (lp_ge lp) m0 = Some m /\ SafeB_syms_ok lp SafeB
       /\ mem_ok_lp bm (MWF_real lp bm bc Ptrofs.zero SafeB) m /\ PhiW lp bm m
       /\ PlatformKeep.plat_still lp m
       /\ read_cells bm m (entry_cells ENTRY_FH)
@@ -2596,7 +2637,10 @@ End Steps.
           E1 E2 E3 E4 E5 E6 AP PW Hs1 Hs2 Hs3 Hs4 Hs5 EN A1 A4 Z9 Z10a Z10 Z10b
           Z11 Z12 Z13 Z14 Z15 Z16 Z17 ZC Hsi Hpcs Hbbs Hhud HcC Hga Hpads Hca Hgad Hbn
           OK FR CL CW WP PO NS IF FO TC GC OWc BC OO LC CF DPc FW SQc FAc].
-    exists (SBw bpl bt bd), m11.
+    exists (SBw bpl bt bd), m11. split.
+    { exact (aud_wit_of (lp_ge lp) m0 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+               Hbc Hab Hbw HbL HcC Hga Hpads Hs1 Hs2 Hs3 Hs4 Hs5 E1 E2 E3 E4 E5 E6 AP PW EN A1 A4 Z9 Z10a Z10 Z10b
+               Z11 Z12 Z13 Z14 Z15 Z16 Z17 ZC). }
     eapply witness11; eassumption.
   Qed.
 End Witness.
@@ -2632,7 +2676,10 @@ Theorem goal2_start_sat : forall lp, linked12 lp ->
        and Mario's spawn built), and the memory is not a dead end for the
        objects phase: one real area_update_objects runs from it
        (2026-10-26) *)
-    /\ ObjWorld.obj_w (lp_ge lp) bm m /\ objects_runs lp m
+    /\ ObjWorld.obj_w (lp_ge lp) bm m
+    (* the lid rule holds on this same m: RuleStart checks aud_wit's memory,
+       and m is that memory (aud_wit_of) *)
+    /\ HoldReal.lid_rule lp bm bc Ptrofs.zero SafeB m /\ objects_runs lp m
     /\ exists m_boot bL m_iw m_ent le',
          Genv.init_mem lp = Some m_boot
          /\ Genv.find_symbol (lp_ge lp) level_update._gCurrLevelNum = Some bL
@@ -2658,11 +2705,14 @@ Proof.
   destruct (linked12_init_mem lp H12) as (m0 & Hinit).
   destruct (spawn_symbols_resolve lp H12) as (bm & bc & Hbm & Hbc).
   destruct (start_sat_lp lp H12 m0 Hinit bm bc Hbm Hbc)
-    as (SafeB & m & Hs & Hok & Hphi & Hpl & Hrc & Hw & Hfd & Hsa & Hns & How & Hor
+    as (SafeB & m & Hwit & Hs & Hok & Hphi & Hpl & Hrc & Hw & Hfd & Hsa & Hns & How & Hor
         & (bL & m_iw & m_ent & le' & HbL & Hiw & Hwl & Hld & Htl & Hfr & Hif & Hcs)).
+  assert (Hlr : HoldReal.lid_rule lp bm bc Ptrofs.zero SafeB m).
+  { destruct (RuleStart.rule_start lp H12 m0 Hinit) as (mr & mu & Ew & _ & R). rewrite Hwit in Ew. injection Ew as <-.
+    exact (proj1 (R bm bc Ptrofs.zero SafeB)). }
   exists m, bm, bc, SafeB.
   refine (conj Hbm (conj Hbc (conj Hs (conj Hok (conj Hphi (conj Hpl (conj Hrc (conj Hw
-            (conj Hfd (conj Hsa (conj Hns (conj How (conj Hor _))))))))))))).
+            (conj Hfd (conj Hsa (conj Hns (conj How (conj Hlr (conj Hor _)))))))))))))).
   exists m0, bL, m_iw, m_ent, le'.
   exact (conj Hinit (conj HbL (conj Hiw (conj Hwl (conj Hld (conj Htl (conj Hfr (conj Hif Hcs)))))))).
 Qed.

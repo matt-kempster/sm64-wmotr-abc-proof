@@ -15,10 +15,10 @@ From SM64.Generated Require platform_displacement object_list_processor area lev
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderKeep ClearKeep PollKeep FfWorld UnloadSi.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUnl LidUpd LidView LidSurf SurfMore SavePin.
+From SM64.Proofs.WMotRRequiresA Require Import LidHold HoldFrame.
+From SM64.Proofs.WMotRRequiresA Require LidPlace LidUnl LidUpd LidView LidSurf SurfMore SavePin.
 From SM64.Proofs.WMotRRequiresA Require SurfLists SurfLeaves SurfAdd.
-From SM64.Proofs.WMotRRequiresA.Unwired Require FloorTop.
+From SM64.Proofs.WMotRRequiresA Require FloorTop.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module HF := HoldFrame.
@@ -26,8 +26,8 @@ Module LU := LidUpd.
 Notation u := Ptrofs.unsigned.
 Local Opaque CM.load.
 Set Default Timeout 40.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import HoldSame.
-From SM64.Proofs.WMotRRequiresA.Unwired Require SurfSame.
+From SM64.Proofs.WMotRRequiresA Require Import HoldSame.
+From SM64.Proofs.WMotRRequiresA Require SurfSame.
 Section SO.
 Variable lp : Clight.program.
 Notation G := (lp_ge lp).
