@@ -622,6 +622,7 @@ proofs/WMotRRequiresA/Unwired/ListRel.v
 proofs/WMotRRequiresA/Unwired/SpawnWalk.v
 proofs/WMotRRequiresA/Unwired/SpawnHold.v
 proofs/WMotRRequiresA/Unwired/OtherTab.v
+proofs/WMotRRequiresA/Unwired/ChildRun.v
 proofs/WMotRRequiresA/Unwired/ScriptHold.v
 proofs/WMotRRequiresA/Unwired/ScriptEntry.v
 proofs/WMotRRequiresA/Unwired/NonTerTurn.v
