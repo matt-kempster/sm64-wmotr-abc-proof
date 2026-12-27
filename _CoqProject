@@ -638,6 +638,7 @@ proofs/WMotRRequiresA/Unwired/HoldAll.v
 proofs/WMotRRequiresA/Unwired/MarioTurn.v
 proofs/WMotRRequiresA/Unwired/ParticleBits.v
 proofs/WMotRRequiresA/Unwired/MarioPart.v
+proofs/WMotRRequiresA/Unwired/MarioRow.v
 proofs/WMotRRequiresA/Unwired/MarioKeep.v
 proofs/WMotRRequiresA/Unwired/BoxSpawn.v
 proofs/WMotRRequiresA/Unwired/BoxNat.v

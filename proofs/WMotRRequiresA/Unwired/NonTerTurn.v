@@ -262,7 +262,7 @@ Proof.
     (FfWorld.lvl_w_cam _ _ Lv) (BE.be_pin _ _ (proj1 (proj2 (proj2 (proj2 (conj H1 H2)))))) t m' vr Ev HH0) as (H' & K & LK & _ & Vw & S & X & Gx).
   assert (Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB).
   { intros id0 b Sb ->. pose proof (Genv.genv_symb_range _ _ Sb) as Q. exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q Np)). }
-  refine (keep_h5 m m' k fl gol gmo sdp gdi PB no so rs fs L W Smo Gl Ik _ (conj (or_introl ltac:(lia)) ltac:(lia)) K S (SurfSame.lk_sf lp PB no bnp Snp bm m O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') i Hi H' (conj H1 H2)).
+  refine (keep_h5 m m' k fl gol gmo sdp gdi PB no so rs fs L W Smo Gl Ik _ ltac:(split; [ left; lia | lia ]) K S (SurfSame.lk_sf lp PB no bnp Snp bm m O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') i Hi H' (conj H1 H2)).
   unfold OL.nt_rings. cbn [In]. lia.
 Qed.
 
@@ -410,7 +410,7 @@ Proof.
   assert (Vk : LidView.cam_ok lp PB no so g) by exact (LidView.cam_ok_w lp PB no so g bnp bsp (FfWorld.lvl_w_cam _ _ Lv) Snp Ssp L2 L1).
   destruct (ScriptHold.hold_end lp pool la gmo PB no so Hp Hl Smo Gl OW.POLES (proj2 PoleHold.chk_pole) k rs g R Rn bnp bm Snp L2 O Vc
     (ex_intro _ kn (conj I2 (conj (fun E => CollWalk.nodup_disj rs 0 10 k Nr ltac:(lia) (eq_ind kn (fun j => In j (nth 0 rs [])) I2 k E) Ik) Ln))) Vk m' Cg (proj1 (proj1 (proj1 H)))) as (H' & K & LK & _ & Vw & S & X & Gx).
-  refine (keep_h5 g m' k fl1 gol1 gmo sdp1 gdi1 PB no so rs fs1 10%nat W Smo Gl Ik _ (conj (or_introl ltac:(lia)) ltac:(lia)) K S (SurfSame.lk_sf lp PB no bnp Snp bm g O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') HF.Sn0 (or_introl eq_refl) H' H).
+  refine (keep_h5 g m' k fl1 gol1 gmo sdp1 gdi1 PB no so rs fs1 10%nat W Smo Gl Ik _ ltac:(split; [ left; lia | lia ]) K S (SurfSame.lk_sf lp PB no bnp Snp bm g O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') HF.Sn0 (or_introl eq_refl) H' H).
   unfold OL.nt_rings. cbn [In]. lia.
 Qed.
 

@@ -6,11 +6,12 @@
 (*   4. for each row of sParticleTypes whose bit is in that result:         *)
 (*      spawn_particle (the row's flag, model, script)   hole Hpart         *)
 (* mario_upd: P0 before gives P3 after, for any stages P0..P3 the four holes *)
-(* are proved at.  Hpart may use that the arguments come from a row (ROW).   *)
+(* are proved at.  Hpart may use that the arguments come from a row (ROW)     *)
+(* before the zero row: Hflag, read out of memory (MarioRow.flag_lt).         *)
 (* NOT here: f_cur_obj_update around it (bhvMario's own words, the tail).    *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
-From Coq Require Import ZArith List.
+From Coq Require Import ZArith List Lia.
 From compcert Require Import Coqlib Integers Values AST Ctypes Cop Clight ClightBigstep Clightdefs Memory Maps Globalenvs Events.
 From SM64.Generated Require object_list_processor.
 From SM64.Proofs.WMotRRequiresA Require ObjPhase RenderAnim.
@@ -34,6 +35,9 @@ Definition SPAWN : statement := match s2 ROWS with Sifthenelse _ a _ => a | _ =>
 Definition STEP : statement := s2 (s2 LB).
 Definition COND : expr := match s2 ROWS with Sifthenelse c _ _ => c | _ => Econst_int Int.zero tint end.
 Definition rhs (s : statement) : expr := match s with Sset _ a => a | _ => Econst_int Int.zero tint end.
+(* the test of the table's end, and its row number *)
+Definition E6 : expr := rhs (s1 TEST).
+Definition NI : Z := 18.
 Definition E3 : expr := rhs (s1 SPAWN).
 Definition E4 : expr := rhs (s1 (s2 SPAWN)).
 Definition E5 : expr := rhs (s1 (s2 (s2 SPAWN))).
@@ -54,8 +58,8 @@ Proof. reflexivity. Qed.
 Section TURN.
 Variable ge : genv.
 Notation xs := (exec_stmt function_entry2 ge empty_env).
-(* the arguments of a particle spawn: flag, model and script of row i *)
-Definition ROW (m : mem) (vs : list val) : Prop := exists le i v3 v4 v5, le ! OLP._i = Some (Vint i)
+(* the arguments of a particle spawn: flag, model and script of row i, one of the 18 before the zero row *)
+Definition ROW (m : mem) (vs : list val) : Prop := exists le i v3 v4 v5, (0 <= i < NI)%Z /\ le ! OLP._i = Some (Vint (Int.repr i))
   /\ eval_expr ge empty_env le m E3 v3 /\ eval_expr ge empty_env (PTree.set OLP._t'3 v3 le) m E4 v4
   /\ eval_expr ge empty_env (PTree.set OLP._t'4 v4 (PTree.set OLP._t'3 v3 le)) m E5 v5
   /\ eval_exprlist ge empty_env (PTree.set OLP._t'5 v5 (PTree.set OLP._t'4 v4 (PTree.set OLP._t'3 v3 le))) m ARGS ATYS vs.
@@ -63,6 +67,9 @@ Variables P0 P1 P2 P3 : mem -> Prop.
 Hypothesis Hema : OP.call_rel ge P0 P1 OLP._execute_mario_action.
 Hypothesis Hraw : forall le m t le' m' out, P1 m -> xs le m RAW t le' m' out -> P2 m'.
 Hypothesis Hcopy : OP.call_rel ge P2 P3 OLP._copy_mario_state_to_object.
+Definition FLG (le : temp_env) (m : mem) (v : val) : Prop := eval_expr ge empty_env le m E6 v.
+(* the zero row stops the loop *)
+Hypothesis Hflag : forall le m i v, P3 m -> (0 <= i <= NI)%Z -> le ! OLP._i = Some (Vint (Int.repr i)) -> FLG le m v -> v <> Vint Int.zero -> (i < NI)%Z.
 Hypothesis Hpart : forall bf fd m vs t m' vr, Genv.find_symbol ge OLP._spawn_particle = Some bf -> Genv.find_funct ge (Vptr bf Ptrofs.zero) = Some fd ->
   P3 m -> ROW m vs -> eval_funcall function_entry2 ge m fd vs t m' vr -> P3 m'.
 
@@ -95,10 +102,10 @@ Proof.
   intros le m t le' m' out H X. unfold COPY in X. cbn in X. apply RA.call_inv in X as (? & ? & ? & ? & ? & ? & ? & _ & V & _ & F & _ & Ev & _ & ->).
   destruct (fn_ptr _ _ _ _ _ _ _ V) as (b & S & ->). exact (conj (Hcopy _ _ _ _ _ _ _ S F H Ev) eq_refl).
 Qed.
-Notation IV le := (exists i, le ! OLP._i = Some (Vint i)).
-Lemma spawn_out : forall le m t le' m' out, P3 m -> IV le -> xs le m SPAWN t le' m' out -> P3 m' /\ IV le' /\ out = Out_normal.
+Notation IV le := (exists i, (0 <= i <= NI)%Z /\ le ! OLP._i = Some (Vint (Int.repr i))).
+Lemma spawn_out : forall i le m t le' m' out, P3 m -> (0 <= i < NI)%Z -> le ! OLP._i = Some (Vint (Int.repr i)) -> xs le m SPAWN t le' m' out -> P3 m' /\ le' ! OLP._i = Some (Vint (Int.repr i)) /\ out = Out_normal.
 Proof.
-  intros le m t le' m' out H (i & I) X. rewrite spawn_shape in X.
+  intros i le m t le' m' out H Hi I X. rewrite spawn_shape in X.
   apply RA.seq_inv in X as [(? & ? & ? & ? & X & Y) | (X & N)]; [ | apply RA.set_inv in X as (? & _ & _ & _ & EQ); destruct (N EQ) ].
   apply RA.set_inv in X as (v3 & A3 & -> & -> & _).
   apply RA.seq_inv in Y as [(? & ? & ? & ? & X & Y) | (X & N)]; [ | apply RA.set_inv in X as (? & _ & _ & _ & EQ); destruct (N EQ) ].
@@ -107,29 +114,32 @@ Proof.
   apply RA.set_inv in X as (v5 & A5 & -> & -> & _).
   apply RA.call_inv in Y as (ta & tr & cc & vf & vs & fd & vr & Cf & V & Al & F & _ & Ev & -> & ->).
   rewrite af_shape in Cf, V. cbn [typeof classify_fun] in Cf. injection Cf as <- <- <-. destruct (fn_ptr _ _ _ _ _ _ _ V) as (b & S & ->).
-  split; [ | split; [ exists i | reflexivity ] ].
-  - refine (Hpart b fd _ vs _ _ vr S F H _ Ev). exists le, i, v3, v4, v5. auto.
+  split; [ | split; [ | reflexivity ] ].
+  - refine (Hpart b fd _ vs _ _ vr S F H _ Ev). exists le, i, v3, v4, v5. auto 8.
   - cbn [set_opttemp]. rewrite !PTree.gso by RA.neq. exact I.
 Qed.
 Lemma lb_out : forall le m t le' m' out, P3 m -> IV le -> xs le m LB t le' m' out -> P3 m' /\ (out = Out_normal /\ IV le' \/ out = Out_break).
 Proof.
-  intros le m t le' m' out H (i & I) X. rewrite lb_shape in X.
-  assert (T : forall le m t le' m' out, le ! OLP._i = Some (Vint i) -> xs le m TEST t le' m' out -> m' = m /\ le' ! OLP._i = Some (Vint i) /\ (out = Out_normal \/ out = Out_break)).
-  { clear. intros le m t le' m' out I X. unfold TEST in X. cbn in X. apply RA.seq_inv in X as [(? & ? & ? & ? & X & Y) | (X & N)]; [ | apply RA.set_inv in X as (? & _ & _ & _ & EQ); destruct (N EQ) ].
-    apply RA.set_inv in X as (? & _ & -> & -> & _). apply RA.if_inv in Y as (? & b & _ & _ & Y). destruct b; inv Y; rewrite PTree.gso by RA.neq; auto. }
+  intros le m t le' m' out H (i & Hi & I) X. rewrite lb_shape in X.
+  assert (T : forall le m t le' m' out, P3 m -> le ! OLP._i = Some (Vint (Int.repr i)) -> xs le m TEST t le' m' out -> m' = m /\ le' ! OLP._i = Some (Vint (Int.repr i)) /\ (out = Out_normal /\ (i < NI)%Z \/ out = Out_break)).
+  { clear H I X. clear le m t le' m' out. intros le m t le' m' out H I X. unfold TEST in X. cbn in X. apply RA.seq_inv in X as [(? & ? & ? & ? & X & Y) | (X & N)]; [ | apply RA.set_inv in X as (? & _ & _ & _ & EQ); destruct (N EQ) ].
+    apply RA.set_inv in X as (v6 & E & -> & -> & _). apply RA.if_inv in Y as (vb & b & Ev & Bv & Y). destruct b; inv Y; rewrite PTree.gso by RA.neq; [ | auto ].
+    split; [ reflexivity | split; [ exact I | left; split; [ reflexivity | ] ] ]. apply (Hflag le m' i v6 H Hi I E). intros ->.
+    apply RA.ev_binop in Ev as (v1 & v2 & A & B & C). apply RA.ev_temp in A. rewrite PTree.gss in A. injection A as <-. apply RA.ev_const in B as ->.
+    cbn in C. injection C as <-. cbn in Bv. discriminate Bv. }
   apply RA.seq_inv in X as [(? & le1 & m1 & ? & X & Y) | (X & N)].
-  2:{ destruct (T _ _ _ _ _ _ I X) as (-> & _ & [-> | ->]); [ destruct (N eq_refl) | auto ]. }
-  destruct (T _ _ _ _ _ _ I X) as (-> & I1 & _). clear T X.
-  assert (R : forall t le' m' out, xs le1 m (Ssequence (s1 ROWS) (Sifthenelse COND SPAWN Sskip)) t le' m' out -> P3 m' /\ IV le' /\ out = Out_normal).
+  2:{ destruct (T _ _ _ _ _ _ H I X) as (-> & _ & [(-> & _) | ->]); [ destruct (N eq_refl) | auto ]. }
+  destruct (T _ _ _ _ _ _ H I X) as (-> & I1 & [(_ & Lt) | E0]); [ | discriminate E0 ]. clear T X.
+  assert (R : forall t le' m' out, xs le1 m (Ssequence (s1 ROWS) (Sifthenelse COND SPAWN Sskip)) t le' m' out -> P3 m' /\ le' ! OLP._i = Some (Vint (Int.repr i)) /\ out = Out_normal).
   { intros tr lr mr o X. apply RA.seq_inv in X as [(? & ? & ? & ? & X & Z) | (X & N)]; [ | apply RA.set_inv in X as (? & _ & _ & _ & EQ); destruct (N EQ) ].
     apply RA.set_inv in X as (w2 & _ & -> & -> & _). apply RA.if_inv in Z as (? & b & _ & _ & Z).
-    assert (I2 : IV (PTree.set OLP._t'2 w2 le1)) by (exists i; rewrite PTree.gso by RA.neq; exact I1).
-    destruct b; [ exact (spawn_out _ _ _ _ _ _ H I2 Z) | apply RA.skip_inv in Z as (-> & -> & ->); auto ]. }
+    assert (I2 : (PTree.set OLP._t'2 w2 le1) ! OLP._i = Some (Vint (Int.repr i))) by (rewrite PTree.gso by RA.neq; exact I1).
+    destruct b; [ exact (spawn_out i _ _ _ _ _ _ H ltac:(unfold NI in *; lia) I2 Z) | apply RA.skip_inv in Z as (-> & -> & ->); auto ]. }
   apply RA.seq_inv in Y as [(? & le2 & m2 & ? & X & Y) | (X & N)]; [ | destruct (R _ _ _ _ X) as (_ & _ & ->); destruct (N eq_refl) ].
-  destruct (R _ _ _ _ X) as (H2 & (j & J) & _). unfold STEP in Y. cbn in Y. apply RA.set_inv in Y as (v & Ev & -> & -> & ->).
+  destruct (R _ _ _ _ X) as (H2 & J & _). unfold STEP in Y. cbn in Y. apply RA.set_inv in Y as (v & Ev & -> & -> & ->).
   split; [ exact H2 | left; split; [ reflexivity | ] ]. rewrite PTree.gss.
   apply RA.ev_binop in Ev as (v1 & v2 & A & B & C). apply RA.ev_temp in A. rewrite J in A. injection A as <-. apply RA.ev_const in B as ->.
-  cbn in C. injection C as <-. eexists. reflexivity.
+  assert (E : v = Vint (Int.add (Int.repr i) (Int.repr 1))) by (assert (Q : Some v = Some (Vint (Int.add (Int.repr i) (Int.repr 1)))) by (rewrite <- C; reflexivity); injection Q; auto). clear C. subst v. exists (i + 1)%Z. split; [ lia | ]. unfold Int.add. rewrite (Int.unsigned_repr i), (Int.unsigned_repr 1) by (change Int.max_unsigned with 4294967295%Z; unfold NI in *; lia). reflexivity.
 Qed.
 Lemma loop_out : forall le m t le' m' out, P3 m -> IV le -> xs le m (Sloop LB Sskip) t le' m' out -> P3 m'.
 Proof.
@@ -159,6 +169,6 @@ Proof.
   pose proof (proj1 (copy_out _ _ _ _ _ _ HQ2 X)) as HQ3. clear X.
   apply RA.seq_inv in Y as [(? & ? & ? & ? & X & Y) | (X & N)]; [ | apply RA.set_inv in X as (? & _ & _ & _ & EQ); destruct (N EQ) ].
   apply RA.set_inv in X as (v & Ev & -> & -> & _). apply RA.ev_const in Ev as ->.
-  refine (loop_out _ _ _ _ _ _ HQ3 _ Y). eexists. apply PTree.gss.
+  refine (loop_out _ _ _ _ _ _ HQ3 _ Y). exists 0%Z. split; [ unfold NI; lia | apply PTree.gss ].
 Qed.
 End TURN.
