@@ -152,7 +152,7 @@ Lemma stl_kd : forall D m m', KDg D m m' -> (forall d, 140 <= d < 144 -> D d) ->
 Proof. intros D m m' K H (f & L & B). exists f. split; [ | exact B ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ]. Qed.
 Lemma psf_kd : forall D m m' j lo hi, KDg D m m' -> (forall d, 160 + 4 * j <= d < 164 + 4 * j -> D d) -> LP.posf m pool oo j lo hi -> LP.posf m' pool oo j lo hi.
 Proof. intros D m m' j lo hi K H (f & L & B). exists f. split; [ | exact B ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ]. Qed.
-Lemma ang_kd : forall D m m' c, KDg D m m' -> (forall d, 208 <= d < 220 -> D d) -> ang_ok pool oo m c -> ang_ok pool oo m' c.
+Lemma ang_kd : forall D m m' c, KDg D m m' -> (forall d, 208 <= d < 212 \/ 216 <= d < 220 -> D d) -> ang_ok pool oo m c -> ang_ok pool oo m' c.
 Proof.
   intros D m m' c K H [E | (E & A)]; [ left; exact E | right; split; [ exact E | ] ]. intros i Hi. pose proof (A i Hi) as L.
   apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ].
@@ -162,11 +162,12 @@ Definition Thr (W : (Z -> Z) -> Prop) (m : mem) : Prop := Mem.load Mint32 m pool
   \/ exists tb to c, Mem.load Mint32 m pool (oo + 80) = Some (Vptr tb to) /\ W c /\ mat m pool (oo + 540) (c 3) c.
 Lemma thr_kd : forall D m m' W, KDg D m m' -> (forall d, 80 <= d < 84 \/ 540 <= d < 604 -> D d) -> Thr W m -> Thr W m'.
 Proof.
-  intros D m m' W K H [T | (tb & to & c & T & Wc & M1 & M2)].
+  intros D m m' W K H [T | (tb & to & c & T & Wc & M1 & M2 & M3)].
   - left. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact T ].
-  - right. exists tb, to, c. split; [ apply (kd_ld D m m' _ _ _ K); [ kdw H | exact T ] | split; [ exact Wc | split ] ].
+  - right. exists tb, to, c. split; [ apply (kd_ld D m m' _ _ _ K); [ kdw H | exact T ] | split; [ exact Wc | split; [ | split ] ] ].
     + intros i j Hi Hj. destruct (M1 i j Hi Hj) as (f & L & B). exists f. split; [ | exact B ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ].
     + intros j Hj. destruct (M2 j Hj) as (f & L & B). exists f. split; [ | exact B ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ].
+    + intros HB j Hj. destruct (M3 HB j Hj) as (f & L & B). exists f. split; [ | exact B ]. apply (kd_ld D m m' _ _ _ K); [ kdw H | exact L ].
 Qed.
 Lemma nd_kd : forall D m m', KDg D m m' -> (forall d, 304 <= d < 308 -> D d) -> LP.nodoor m pool oo -> LP.nodoor m' pool oo.
 Proof. intros D m m' K H (f & L & B). exists f. split; [ exact (K Mint32 304 _ H L) | exact B ]. Qed.

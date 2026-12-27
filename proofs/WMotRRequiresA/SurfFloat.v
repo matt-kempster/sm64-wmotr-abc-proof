@@ -106,7 +106,33 @@ Proof.
   exists (Int.signed i). split; [ | exact R ]. f_equal.
   rewrite <- (Int.repr_signed i) at 1. apply WpKit.sext_small. lia.
 Qed.
+(* a dot product with a flat vertex (y = 0) and no tilt (a = c = 0) is t *)
+Lemma add_z0 : forall g t, fb 0 g -> F32 t = true -> F32 (Float32.add g t) = true /\ R2 (Float32.add g t) = R2 t.
+Proof.
+  intros g t (Fg & Hg) Ft. assert (Zg : R2 g = 0%R) by (destruct (Req_dec (R2 g) 0) as [E | N]; [ exact E | apply Rabs_pos_lt in N; lra ]).
+  unfold Float32.add. pose proof (Binary.Bplus_correct 24 128 eq_refl eq_refl Float32.binop_nan BinarySingleNaN.mode_NE g t Fg Ft) as C.
+  rewrite Zg, Rplus_0_l in C. rewrite Generic_fmt.round_generic in C; [ | apply BinarySingleNaN.valid_rnd_round_mode | apply Binary.generic_format_B2R ].
+  rewrite Raux.Rlt_bool_true in C by apply Binary.abs_B2R_lt_emax. destruct C as (C1 & C2 & _). exact (conj C2 C1).
+Qed.
+Local Transparent Float32.to_int.
+Lemma to_int_R : forall f g, F32 f = true -> F32 g = true -> R2 f = R2 g -> Float32.to_int f = Float32.to_int g.
+Proof.
+  intros f g Ff Fg E. unfold Float32.to_int. unfold IEEE754_extra.ZofB_range. rewrite !IEEE754_extra.ZofB_correct, Ff, Fg, E. reflexivity.
+Qed.
+Local Opaque Float32.to_int.
+Lemma flat_int : forall x z B a b c t, (-32768 <= x < 32768)%Z -> (-32768 <= z < 32768)%Z -> fb B b -> fb 0 a -> fb 0 c -> F32 t = true ->
+  Float32.to_int (Float32.add (Float32.add (Float32.add (Float32.mul (Float32.of_int (Int.repr x)) a) (Float32.mul (Float32.of_int (Int.repr 0)) b))
+     (Float32.mul (Float32.of_int (Int.repr z)) c)) t) = Float32.to_int t.
+Proof.
+  intros x z B a b c t Hx Hz Hb Ha Hc Ft.
+  pose proof (mul_fb (Z.abs x) 0 _ _ ltac:(lia) (int_fb x Hx) Ha) as M1. pose proof (mul_fb (Z.abs 0) B _ _ ltac:(cbn; lia) (int_fb 0 ltac:(lia)) Hb) as M2.
+  pose proof (mul_fb (Z.abs z) 0 _ _ ltac:(lia) (int_fb z Hz) Hc) as M3. rewrite Z.mul_0_r in M1, M3. change (Z.abs 0 * B)%Z with 0%Z in M2.
+  destruct (add_z0 _ t (add_fb 0 0 _ _ ltac:(lia) (add_fb 0 0 _ _ ltac:(lia) M1 M2) M3) Ft) as (F & E). exact (to_int_R _ _ F Ft E).
+Qed.
 Local Open Scope Z_scope.
+Definition z0b (f : float32) : bool := match f with Binary.B754_zero _ _ _ => true | _ => false end.
+Lemma z0b_fb : forall f, z0b f = true -> fb 0 f.
+Proof. intros f H. destruct f; try discriminate H. split; [ reflexivity | cbn; rewrite Rabs_R0; lra ]. Qed.
 (* |f| <= 1, by computation *)
 Definition sb1 (f : float32) : bool :=
   match f with

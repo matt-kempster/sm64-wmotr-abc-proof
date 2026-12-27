@@ -113,7 +113,7 @@ Record Ac (a p t : Z) (m : mem) : Prop := {
   ac_g : LP.calm m pool oo;
   ac_l : LP.blv m pool oo a }.
 Record Cb (H : Prop) (a t : Z) (m : mem) : Prop := {
-  c_pl : LP.placed m pool oo (LP.boxW x z);
+  c_pl : LP.placed m pool oo (LP.boxW x y z);
   c_sc : a = 2 -> t <> 0 -> scales pool oo m 2;
   c_fl : LP.bstill m pool oo;
   c_fv : LP.cl m pool (oo + 184) 0 0;
@@ -121,14 +121,14 @@ Record Cb (H : Prop) (a t : Z) (m : mem) : Prop := {
   c_h : H -> LP.cl m pool (oo + 360) y y;
   c_3 : a = 3 -> t <= 7 /\ LP.cl m pool (oo + 176) 0 30 /\ LP.cl m pool (oo + 228) (-8) 0;
   c_it : LP.nodoor m pool oo }.
-Definition Dn (d : Z) : Prop := 44 <= d < 56 \/ 80 <= d < 84 \/ 160 <= d < 172 \/ 176 <= d < 180 \/ 184 <= d < 188 \/ 228 <= d < 232 \/ 304 <= d < 308 \/ 540 <= d < 604.
+Definition Dn (d : Z) : Prop := 44 <= d < 56 \/ 80 <= d < 84 \/ 160 <= d < 172 \/ 176 <= d < 180 \/ 184 <= d < 188 \/ 208 <= d < 212 \/ 216 <= d < 220 \/ 228 <= d < 232 \/ 304 <= d < 308 \/ 540 <= d < 604.
 Lemma cb_kd : forall (H H' : Prop) a t m m', KD Dn m m' -> LP.bstill m' pool oo -> (H' -> LP.cl m' pool (oo + 360) y y) -> Cb H a t m -> Cb H' a t m'.
 Proof.
-  intros H H' a t m m' K B HY [[(c & Wc & PO & _) TH] C2 _ C4 C5 _ C7 C8].
+  intros H H' a t m m' K B HY [[(c & Wc & PO & AN) TH] C2 _ C4 C5 _ C7 C8].
   assert (Kc : forall d lo hi, d = 164 \/ d = 176 \/ d = 184 \/ d = 228 -> LP.cl m pool (oo + d) lo hi -> LP.cl m' pool (oo + d) lo hi)
     by (intros d lo hi Hd; apply (LU.cl_kd Dn m m' _ _ _ K); unfold Dn; intros; lia).
   constructor; [ constructor | | exact B | apply Kc; auto | apply Kc; auto | exact HY | | exact (LU.nd_kd Dn m m' K ltac:(unfold Dn; intros; lia) C8) ].
-  - exists c. split; [ exact Wc | split; [ | left; exact (proj2 (proj2 (proj2 Wc))) ] ].
+  - exists c. split; [ exact Wc | split; [ | exact (LU.ang_kd Dn m m' _ K ltac:(unfold Dn; intros; lia) AN) ] ].
     intros j Hj. exact (LU.psf_kd Dn m m' j _ _ K ltac:(unfold Dn; intros; lia) (PO j Hj)).
   - apply (LU.thr_kd Dn m m' _ K); [ unfold Dn; intros; lia | exact TH ].
   - intros A T. exact (LU.scl_kd Dn m m' _ K ltac:(unfold Dn; intros; lia) (C2 A T)).
@@ -498,7 +498,7 @@ Hypothesis Bw0 : BW lp pool bco k0 m0.
 Hypothesis Gs0 : GLs m0.
 Hypothesis Bxyz : In (x, y, z) box_xyz.
 Theorem box_core : forall l t m' vr, rd_lid m0 pool k0 = Some l -> l_a l = a0 -> l_t l = t0 -> (l_off l = 32 -> MS m0) ->
-  LP.placed m0 pool oo (LP.boxW x z) -> (l_a l = 2 -> l_t l <> 0 -> scales pool oo m0 2) -> LP.boxs m0 pool oo y l ->
+  LP.placed m0 pool oo (LP.boxW x y z) -> (l_a l = 2 -> l_t l <> 0 -> scales pool oo m0 2) -> LP.boxs m0 pool oo y l ->
   eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr ->
   HK m0 m' /\ SD m0 m' /\ same_scr pool k0 m0 m' /\ LP.box_at_home m' pool k0 /\ (lbit pool k0 m' \/ forall obj, SurfMore.SM G obj m0 m') /\ GLx m'.
 Proof.

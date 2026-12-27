@@ -129,7 +129,7 @@ Proof.
   intros x y z I. pose proof (proj1 (forallb_forall _ _) A _ I) as Q. cbv beta iota in Q. rewrite !andb_true_iff, !Z.leb_le in Q. lia.
 Qed.
 Lemma prog_pos : forall m Ob oo x y z n, 0 <= n <= 80 -> prog m Ob oo x y n -> posf m Ob oo 2 z (z + 1) ->
-  (forall i, 0 <= i < 3 -> Mem.load Mint32 m Ob (oo + 208 + 4 * i) = Some (Vint Int.zero)) ->
+  (forall i, i = 0 \/ i = 2 -> Mem.load Mint32 m Ob (oo + 208 + 4 * i) = Some (Vint Int.zero)) ->
   exists c, lidW x y z c /\ pos_ok Ob oo m c /\ ang_ok Ob oo m c.
 Proof.
   intros m Ob oo x y z n Hn ((f0 & L0 & B0) & (f1 & L1 & B1)) (f2 & L2 & B2) A.

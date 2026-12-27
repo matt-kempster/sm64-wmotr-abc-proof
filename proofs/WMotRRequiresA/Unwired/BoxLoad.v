@@ -105,13 +105,13 @@ Qed.
 Theorem load_box : forall x y z m t m1 vr, In (x, y, z) box_xyz ->
   mesh_ok G BOXM BOXL m -> (forall g b, Genv.find_symbol G g = Some b -> Mem.valid_block m b) ->
   Mem.load Mint32 m bco 0 = Some (slot_v pool k0) -> Mem.load Mint32 m pool (oo + 536) = Some (Vptr BB (Ptrofs.repr 0)) ->
-  BLD m -> LP.placed m pool oo (LP.boxW x z) -> scales pool oo m 2 ->
+  BLD m -> LP.placed m pool oo (LP.boxW x y z) -> scales pool oo m 2 ->
   eval_funcall function_entry2 G m (Internal SL.f_load_object_collision_model) [] t m1 vr ->
-  LP.placed m1 pool oo (LP.boxW x z) /\ KD (fun d => 0 <= d < 608 /\ ~ Pld d) m m1 /\ fr Wld m m1 /\ BLS m1 /\ SDb m m1.
+  LP.placed m1 pool oo (LP.boxW x y z) /\ KD (fun d => 0 <= d < 608 /\ ~ Pld d) m m1 /\ fr Wld m m1 /\ BLS m1 /\ SDb m m1.
 Proof.
   intros x y z m t m1 vr I9 Mm GV Lc M (LY & lo & n & a & B1 & B2 & B3 & Ls & LS) PL SC H.
   destruct (box_rng _ _ _ I9) as (Rx & _ & Rz).
-  destruct (LP.placed_xf _ _ _ _ (LP.boxW_r x z) PL) as (c & Wc & XF).
+  destruct (LP.placed_xf _ _ _ _ (LP.boxW_r x y z) PL) as (c & Wc & XF).
   assert (KW : fr Wld m m1 -> KD (fun d => 0 <= d < 608 /\ ~ Pld d) m m1).
   { intros F. apply (LU.kd_fr _ _ _ _ F). intros d (D & N) [(_ & Q) | [Q | [Q | [Q | Q]]]].
     - apply N. replace d with (oo + d - oo) by lia. exact Q.
@@ -121,7 +121,7 @@ Proof.
     - revert Q; ne Hp Sdp. }
   assert (Go : exists lo1 n1 a1, 0 <= lo1 /\ ent G PB no so bnp bsp bna bsa bdp bco lo1 pool oo BB BOXL D_BOX 2 m n1 a1 c
     /\ (tsa G m = false -> lo1 = lo /\ n1 = n /\ a1 = a /\ n + 48 <= NP_CAP /\ a + 12 <= SP_CAP)).
-  { assert (Hc : forall j, 0 <= j < 3 -> -20000 <= c j <= 20000) by (unfold LP.boxW in Wc; apply cases3; lia).
+  { assert (Hc : forall j, 0 <= j < 3 -> -20000 <= c j <= 20000) by (unfold LP.boxW in Wc; pose proof (box_rng _ _ _ I9); apply cases3; lia).
     pose proof (mesh_dat _ _ _ _ _ Mm SBB (proj1 meshes_s16)) as DT.
     destruct (tsa G m) eqn:T0.
     - exists 0, 0, 0. split; [ lia | split; [ | discriminate ] ]. change D_BOX with 12. unfold NP_CAP, SP_CAP.
@@ -153,7 +153,7 @@ Proof.
     + destruct PL as [(c0 & Wc0 & PO & AN) _]. constructor.
       * exists c0. split; [ exact Wc0 | split ].
         -- intros j Hj. exact (LU.psf_kd _ m m1 j _ _ K ltac:(unfold Pld; intros; lia) (PO j Hj)).
-        -- left. exact (proj2 (proj2 (proj2 Wc0))).
+        -- exact (LU.ang_kd _ m m1 _ K ltac:(unfold Pld; intros; lia) AN).
       * right. destruct Bu as (tb & to & Tb & Mt). exists tb, to, c. exact (conj Tb (conj Wc Mt)).
     + exists lo, n', a'. split; [ lia | split; [ unfold NP_CAP; lia | split; [ unfold SP_CAP; lia | exact (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr) ] ] ].
     + assert (Rc : -20000 <= c 0 <= 20000 /\ -20000 <= c 2 <= 20000 /\ 1 <= c 3 <= 2) by lia. split; [ | split ].
@@ -182,10 +182,10 @@ Definition Wa2 : reg := fun b z => Rg pool oo Pa2 b z \/ PBW PB no so b z \/ b =
 Theorem act2_run : forall x y z m t0 m1 vr t, In (x, y, z) box_xyz -> 0 <= t <= Int.max_signed ->
   mesh_ok G BOXM BOXL m -> (forall g b, Genv.find_symbol G g = Some b -> Mem.valid_block m b) ->
   Mem.load Mint32 m pool (oo + 536) = Some (Vptr BB (Ptrofs.repr 0)) ->
-  BLD m -> LP.placed m pool oo (LP.boxW x z) -> scales pool oo m 2 -> (exists lo hi, at_box m 2 t y lo hi /\ (t <> 0 -> lo = y /\ hi = y)) -> hbx G pool m ->
+  BLD m -> LP.placed m pool oo (LP.boxW x y z) -> scales pool oo m 2 -> (exists lo hi, at_box m 2 t y lo hi /\ (t <> 0 -> lo = y /\ hi = y)) -> hbx G pool m ->
   eval_funcall function_entry2 G m (Internal BA.f_exclamation_box_act_2) [] t0 m1 vr ->
   exists a', at_box m1 a' t y y y /\ (a' = 2 \/ a' = 3 /\ LP.cl m1 pool (oo + 176) 0 30 /\ LP.cl m1 pool (oo + 228) (-8) 0)
-    /\ LP.placed m1 pool oo (LP.boxW x z) /\ scales pool oo m1 2 /\ fr Wa2 m m1 /\ BLS m1 /\ SDb m m1.
+    /\ LP.placed m1 pool oo (LP.boxW x y z) /\ scales pool oo m1 2 /\ fr Wa2 m m1 /\ BLS m1 /\ SDb m m1.
 Proof.
   intros x y z m t0 m1 vr t I9 Ht Mm GV M LD PL SC (lo & hi & J & Ey) HB Ev.
   assert (Nco : bco <> pool) by (ne Hco Hp).
@@ -205,9 +205,10 @@ Proof.
   { destruct Mm as (b0 & S0 & L0). exists b0. split; [ exact S0 | ]. intros j v Hj. apply (fr_keep _ _ _ _ _ _ _ F (L0 j v Hj)). intros i _ (E & _). revert E. ne S0 Hp. }
   destruct (bld_rg P2 m mm GV F LD) as (LDm & D1).
   destruct (box_rng _ _ _ I9) as (_ & Ry & _).
-  assert (PLm : LP.placed mm pool oo (LP.boxW x z)).
-  { destruct PL as [(c0 & (W0 & W1 & W2 & W3) & PO & _) TH]. destruct (j_y _ _ _ _ _ _ _ _ _ Jm') as (fy & Ly & By). constructor.
-    - exists (LP.cof x y z 2). split; [ unfold LP.boxW, LP.cof; cbn; lia | split; [ | left; reflexivity ] ]. unfold pos_ok. apply cases3.
+  assert (PLm : LP.placed mm pool oo (LP.boxW x y z)).
+  { destruct PL as [(c0 & (W0 & W1 & W2 & W3) & PO & AN) TH].
+    assert (ANc : ang_ok pool oo mm (LP.cof x y z 1)) by (pose proof (LU.ang_kd _ m mm _ K2 ltac:(unfold P2, Ph, Pvs; intros; lia) AN) as [Q | (_ & Q)]; [ lia | right; split; [ reflexivity | exact Q ] ]). destruct (j_y _ _ _ _ _ _ _ _ _ Jm') as (fy & Ly & By). constructor.
+    - exists (LP.cof x y z 1). split; [ unfold LP.boxW, LP.cof; cbn; lia | split; [ | exact ANc ] ]. unfold pos_ok. apply cases3.
       + pose proof (LU.psf_kd _ m mm 0 _ _ K2 ltac:(unfold P2, Ph, Pvs; intros; lia) (PO 0 ltac:(lia))) as Q. rewrite W0 in Q. exact Q.
       + exists fy. split; [ replace (oo + 160 + 4 * 1) with (oo + 164) by lia; exact Ly | ]. change (LP.cof x y z 2 1) with y. apply (fin_le y y); [ lia | lia | exact By ].
       + pose proof (LU.psf_kd _ m mm 2 _ _ K2 ltac:(unfold P2, Ph, Pvs; intros; lia) (PO 2 ltac:(lia))) as Q. rewrite W2 in Q. exact Q.

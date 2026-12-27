@@ -3,7 +3,7 @@
 (* as a relation that composes (SurfMore.SM carries it).                     *)
 (*   SEP   SurfWhich.sep1 at the real pool: a node of a dynamic list is on   *)
 (*         no other list                                                     *)
-(*   GEO   where a loaded triangle may lie: near a box, or near a lid        *)
+(*   GEO   where a loaded triangle may lie: near a box, or near a lid and level *)
 (*   WR    a surface on a list afterwards was on it with the same 48 bytes,  *)
 (*         or is a triangle of GEO, on a dynamic list of its class and of a  *)
 (*         cell it spans                                                     *)
@@ -21,8 +21,9 @@ Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
 
-Definition GEO (t : vx) : Prop := exists x y z c, nears c t /\ -20000 <= c 1 <= 20000 /\ c 2 = z
-  /\ (In (x, y, z) OW.box_xyz /\ c 0 = x /\ c 3 = 2 \/ In (x, y, z) OW.cannon_lid_xyz /\ x <= c 0 <= x + 200 /\ c 3 = 1).
+Definition GEO (t : vx) : Prop := exists x y z c, nears c t /\ c 3 = 1 /\ c 2 = z
+  /\ (In (x, y, z) OW.box_xyz /\ c 0 = x /\ y - 64 <= c 1 <= y + 240
+      \/ In (x, y, z) OW.cannon_lid_xyz /\ x <= c 0 <= x + 200 /\ -20000 <= c 1 <= 20000 /\ ty1 t = ty2 t /\ ty2 t = ty3 t).
 Definition SEP (ge : genv) (m : mem) : Prop := forall bnp bdp P no, Genv.find_symbol ge SL._sSurfaceNodePool = Some bnp ->
   Genv.find_symbol ge SL._gDynamicSurfacePartition = Some bdp -> Mem.load Mint32 m bnp 0 = Some (Vptr P no) -> sep1 ge P no bdp m.
 Definition slot (P : block) (so : ptrofs) (i : Z) : val := Vptr P (Ptrofs.repr (Ptrofs.unsigned so + 48 * i)).

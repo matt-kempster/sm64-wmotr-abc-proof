@@ -185,7 +185,7 @@ Proof.
   destruct I as [E | [E | []]]; injection E as <- <- <-; intros; apply orb_true_iff; [ right | left ];
     repeat (apply andb_true_intro; split); apply Z.leb_le; lia.
 Qed.
-Lemma box_near : forall x y z c x1 z1 x2 z2 x3 z3, In (x, y, z) OW.box_xyz -> c 0 = x -> c 2 = z -> c 3 = 2 ->
+Lemma box_near : forall x y z c x1 z1 x2 z2 x3 z3, In (x, y, z) OW.box_xyz -> c 0 = x -> c 2 = z -> c 3 = 1 ->
   SurfRead.near c 0 x1 -> SurfRead.near c 0 x2 -> SurfRead.near c 0 x3 -> SurfRead.near c 2 z1 -> SurfRead.near c 2 z2 -> SurfRead.near c 2 z3 -> aside x1 z1 x2 z2 x3 z3 = true.
 Proof.
   intros x y z c x1 z1 x2 z2 x3 z3 I E0 E2 E3. vm_compute in I. unfold SurfRead.near, aside. rewrite E0, E2, E3. clear E0 E2 E3.
@@ -242,7 +242,7 @@ Proof.
            (proj1 Ra) (proj2 Ra) (proj1 Rc) (proj1 (proj2 Rc)) (proj2 (proj2 Rc)) L Gr).
 Qed.
 (* the whole of ds *)
-Theorem box_ds : forall x y z, In (x, y, z) OW.box_xyz -> c 0 = x -> c 2 = z -> c 3 = 2 ->
+Theorem box_ds : forall x y z, In (x, y, z) OW.box_xyz -> c 0 = x -> c 2 = z -> c 3 = 1 ->
   ds ge m -> ds ge m'.
 Proof.
   intros x y z I E0 E2 E3 (A & B). split; [ apply aside_keep; [ | exact A ] | exact (fat_keep B) ]. intros x1 z1 x2 z2 x3 z3. exact (box_near x y z c x1 z1 x2 z2 x3 z3 I E0 E2 E3).

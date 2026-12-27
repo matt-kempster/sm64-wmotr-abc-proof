@@ -276,7 +276,7 @@ Proof.
   apply (fr_trans _ m m1); [ apply (Go _ _ _ U1); unfold PostWalk.TH, Tq; intros; lia | ].
   apply (fr_trans _ m1 mA); [ apply (Go _ _ _ U2); unfold PostWalk.TH, Tq; intros; lia | ].
   apply (fr_trans _ mA mB).
-  { apply (Go _ _ _ UL). intros i (R & N). pose proof (N (0, 26) (or_introl eq_refl)) as N0. pose proof (N (44, 208) (or_intror (or_introl eq_refl))) as N1.
+  { apply (Go _ _ _ UL). intros i (R & N). pose proof (N (0, 26) (or_introl eq_refl)) as N0. pose proof (N (44, 212) (or_intror (or_introl eq_refl))) as N1.
     pose proof (N (220, 608) (or_intror (or_intror (or_introl eq_refl)))) as N2. cbn [fst snd] in N0, N1, N2. unfold Tq. lia. }
   apply (fr_trans _ mB mC); [ apply (Go _ _ _ U4); unfold PostWalk.LH, Tq; intros; lia | ].
   destruct Ct4 as [-> | (id & b & i & I & S & St)]; [ apply fr_refl | ]. apply (fr_store _ _ _ _ _ _ _ St). intros q _.
