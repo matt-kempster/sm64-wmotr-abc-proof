@@ -122,4 +122,8 @@ proofs/TurnBudget.v
 proofs/TurnSites.v
 proofs/BendFlight.v
 proofs/FirstArch.v
+proofs/StaticGap.v
+proofs/Plane32.v
+proofs/MeshCasts.v
+proofs/Headroom.v
 proofs/MainTheorem.v
