@@ -654,7 +654,7 @@ Section KEEP.
       refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj1 (proj2 R)) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) N) _) L).
       intros z Hz. split; [ reflexivity | left ]. exists j, (z - j * OW.OSZ).
       split; [ split; [ exact Nj | destruct Hi as [-> | [-> | ->]]; auto ] | split; [ exact Rj | split; [ pose proof (D (z - j * OW.OSZ) ltac:(lia)) as Q; unfold LidUpd.Dk in Q; red; lia | lia ] ] ].
-    - intros ch b z v N1 N2 _ L. apply (SurfXf.fr_keep _ _ _ _ _ _ _ F L). intros i Hi [(g & Hg & Sg) | X]; [ | exact (proj2 (N2 i Hi) X) ]. apply N1. exists g. split; [ | exact Sg ].
+    - intros ch b z v N1 N2 _ _ L. apply (SurfXf.fr_keep _ _ _ _ _ _ _ F L). intros i Hi [(g & Hg & Sg) | X]; [ | exact (proj2 (N2 i Hi) X) ]. apply N1. exists g. split; [ | exact Sg ].
       pose proof (proj1 (forallb_forall _ _) skip_nbl g (mem_i_true _ _ Hg)) as E. apply existsb_exists in E as (y & Iy & Ey). apply Pos.eqb_eq in Ey. subst y. exact Iy.
     - destruct (i_ls _ _ _ _ _ _ _ _ _ (j_l _ _ _ _ _ _ _ _ _ _ _ _ I2)) as (rs' & fs' & L1 & _). exists rs'. split; [ exact L1 | ].
       destruct (j_r _ _ _ _ _ _ _ _ _ _ _ _ I2 rs' L1) as (E9 & E4 & _). auto.
