@@ -89,8 +89,9 @@ Lemma vmk' : MarioEnd.VMK pool bcc k0 m m'.
 Proof.
   split.
   - intros ch q v L. rewrite (EK.gk G bm m m' F behavior_script._gCurBhvCommand bcc ch q ltac:(vm_compute; reflexivity) Hcc). exact L.
-  - intros d v I L. unfold MarioEnd.VMC in I. cbn [In] in I.
-    repeat (destruct I as [<- | I]; [ rewrite (own1 _ Mint32 eq_refl ltac:(inl)); exact L | ]). destruct I.
+  - intros d v I L. assert (J : In (d, Mint32) FfKeepCheck.own_cells).
+    { unfold MarioEnd.VMC in I. cbn [In] in I. unfold FfKeepCheck.own_cells. cbn [In]. repeat (destruct I as [I | I]; [ rewrite <- I; tauto | ]). destruct I. }
+    rewrite (EK.own G bm pool k0 m m' F Rk0 Lo d Mint32 J). exact L.
 Qed.
 Notation KB := (NonTerTurn.KB lp pool la gmo).
 Theorem emb_frame : forall rs PB no bnp, KB m0 rs -> In k0 (nth 0 rs []) -> (forall k, In k (nth 4 rs [] ++ nth 9 rs []) -> k <> k0) ->
