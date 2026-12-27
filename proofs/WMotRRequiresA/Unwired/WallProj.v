@@ -103,6 +103,7 @@ Proof.
     rewrite (Rabs_pos_eq d) in R by lra.
     assert (/ 2 * bpow radix2 (- 24 + 1) * d <= / 1000 * d) by (apply Rmult_le_compat_r; lra). apply Rabs_le_inv in R. lra. }
   assert (R1 : rnd 1 = 1) by (change 1 with (bpow radix2 0); apply rnd_bp; lia).
+  change (0 <= rnd d <= 1 /\ 99 / 100 <= rnd d * R2 f).
   split; [ split; [ lra | rewrite <- R1; apply rnd_mono; apply I' ] | ].
   apply Rle_trans with (999 / 1000 * (999 / 1000 * (1 / R2 f)) * R2 f); [ | apply Rmult_le_compat_r; lra ].
   replace (999 / 1000 * (999 / 1000 * (1 / R2 f)) * R2 f) with (999 / 1000 * (999 / 1000) * (1 / R2 f * R2 f)) by ring. rewrite MU. lra.
@@ -121,14 +122,14 @@ Proof.
   intros a b A B H1. destruct (sq_int a A) as (Va & Fa). destruct (sq_int b B) as (Vb & Fb).
   pose proof (Rle_0_sqr (IZR a)) as Pa. pose proof (Rle_0_sqr (IZR b)) as Pb. unfold Rsqr in Pa, Pb.
   destruct (sq_pz a A) as (_ & Za & Ua). destruct (sq_pz b B) as (_ & Zb & Ub).
-  assert (Ba : bk 44 (Float32.mul (si a) (si a))) by (split; [ exact Fa | apply Rabs_le; lra ]).
-  assert (Bb : bk 44 (Float32.mul (si b) (si b))) by (split; [ exact Fb | apply Rabs_le; lra ]).
+  assert (Ba : bk 44 (Float32.mul (si a) (si a))) by (split; [ exact Fa | apply Rabs_le; destruct Za; lra ]).
+  assert (Bb : bk 44 (Float32.mul (si b) (si b))) by (split; [ exact Fb | apply Rabs_le; destruct Zb; lra ]).
   destruct (add_v 44 _ _ ltac:(unfold kr; lia) ltac:(unfold kr; lia) Ba Bb) as (B1 & V1).
   assert (Z0 : bk (44 + 1) (Float32.mul (si 0) (si 0))) by (split; [ vm_compute; reflexivity | replace (R2 (Float32.mul (si 0) (si 0))) with 0 by (vm_compute; reflexivity); rewrite Rabs_R0; apply bpow_ge_0 ]).
   destruct (add_v (44 + 1) _ _ ltac:(unfold kr; lia) ltac:(unfold kr; lia) B1 Z0) as (_ & V2).
   replace (R2 (Float32.mul (si 0) (si 0))) with 0 in V2 by (vm_compute; reflexivity). unfold sumsq. rewrite V2, V1, Va, Vb.
   set (p := IZR a * IZR a) in *. set (q := IZR b * IZR b) in *. clearbody p q. rewrite Rplus_0_r.
-  pose proof (rel p) as E1. pose proof (rel q) as E2. rewrite Rabs_pos_eq in E1 by lra. rewrite (Rabs_pos_eq q) in E2 by lra.
+  pose proof (rel p) as E1. pose proof (rel q) as E2. rewrite (Rabs_pos_eq p) in E1 by lra. rewrite (Rabs_pos_eq q) in E2 by lra.
   assert (0 <= rnd p) by (rewrite <- rnd_0; apply rnd_mono; lra). assert (0 <= rnd q) by (rewrite <- rnd_0; apply rnd_mono; lra).
   apply Rabs_le_inv in E1, E2.
   pose proof (rel (rnd p + rnd q)) as E3. rewrite (Rabs_pos_eq (rnd p + rnd q)) in E3 by lra. apply Rabs_le_inv in E3.

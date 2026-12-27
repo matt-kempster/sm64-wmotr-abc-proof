@@ -192,6 +192,6 @@ Proof.
   intros t b y1 w1 y2 w2 y3 w3 H Y1 Y2 Y3 N.
   assert (E : exists k, area y1 w1 y2 w2 y3 w3 = ((t - b) * k)%Z).
   { unfold area. destruct Y1 as [-> | ->], Y2 as [-> | ->], Y3 as [-> | ->];
-      [ exists 0%Z | exists (w1 - w2)%Z | exists (w3 - w1)%Z | exists (w3 - w2)%Z | exists (w2 - w3)%Z | exists (w1 - w3)%Z | exists (w2 - w1)%Z | exists 0%Z ]; ring. }
+      [ exists (0)%Z | exists (w2 - w1)%Z | exists (w1 - w3)%Z | exists (w2 - w3)%Z | exists (w3 - w2)%Z | exists (w3 - w1)%Z | exists (w1 - w2)%Z | exists (0)%Z ]; ring. }
   destruct E as (k & E). rewrite E in *. rewrite Z.abs_mul, (Z.abs_eq (t - b)) by lia. assert (1 <= Z.abs k)%Z by (destruct (Z.eq_dec k 0) as [-> | K]; [ exfalso; apply N; ring | lia ]). nia.
 Qed.
