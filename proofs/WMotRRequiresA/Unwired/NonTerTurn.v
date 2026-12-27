@@ -103,7 +103,8 @@ Hypothesis Hmo : Genv.find_symbol G OLP._gMarioObject = Some gmo.
 Hypothesis Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB.
 Hypothesis Ik : In k0 (nth L0 rs []).
 Hypothesis Ln : In L0 OL.nt_rings.
-Hypothesis L4 : L0 <> 0%nat /\ L0 <> 4%nat /\ L0 <> 9%nat.
+(* or it is Mario's own slot, whose cells the step keeps (MarioKeep) *)
+Hypothesis L4 : (L0 <> 0%nat \/ LidUpd.KDg pool k0 LidUpd.Dk m m') /\ L0 <> 4%nat /\ L0 <> 9%nat.
 Hypothesis K : OtherKeep.Hk lp pool la PB no so rs k0 m m'.
 Hypothesis S : OtherKeep.same_scr pool k0 m m'.
 Hypothesis F : SF m m'.
@@ -126,7 +127,11 @@ Proof.
 Qed.
 Lemma c0 : forall j ch d x, In j (nth 0 rs []) -> 248 <= d -> d + size_chunk ch <= 608 ->
   Mem.load ch m pool (j * OW.OSZ + d) = Some x -> Mem.load ch m' pool (j * OW.OSZ + d) = Some x.
-Proof. intros j ch d x I D1 D2 L. exact (OtherKeep.hk0 lp pool la PB no so rs k0 m m' j ch d x K I (ne_k0 0%nat j ltac:(lia) I) ltac:(lia) D2 (or_intror (or_intror D1)) L). Qed.
+Proof.
+  intros j ch d x I D1 D2 L. destruct (Z.eq_dec j k0) as [-> | N].
+  - destruct L4 as ([N0 | KO] & _); [ destruct (ne_k0 0%nat k0 ltac:(lia) I eq_refl) | ]. apply (KO ch d x); [ intros z Hz; unfold LidUpd.Dk; lia | exact L ].
+  - exact (OtherKeep.hk0 lp pool la PB no so rs k0 m m' j ch d x K I N ltac:(lia) D2 (or_intror (or_intror D1)) L).
+Qed.
 Lemma cg : forall ch id z x, OtherKeep.g_ok ch id z = true -> gl G m ch id z = Some x -> gl G m' ch id z = Some x.
 Proof. intros ch id z x N H. exact (OtherKeep.hk_gl lp pool la PB no so Gl rs k0 m m' ch id z x K N H). Qed.
 Lemma cgb : forall ch id b z x, OtherKeep.g_ok ch id z = true -> Genv.find_symbol G id = Some b -> Mem.load ch m b z = Some x -> Mem.load ch m' b z = Some x.
@@ -257,7 +262,7 @@ Proof.
     (FfWorld.lvl_w_cam _ _ Lv) (BE.be_pin _ _ (proj1 (proj2 (proj2 (proj2 (conj H1 H2)))))) t m' vr Ev HH0) as (H' & K & LK & _ & Vw & S & X & Gx).
   assert (Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB).
   { intros id0 b Sb ->. pose proof (Genv.genv_symb_range _ _ Sb) as Q. exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q Np)). }
-  refine (keep_h5 m m' k fl gol gmo sdp gdi PB no so rs fs L W Smo Gl Ik _ ltac:(lia) K S (SurfSame.lk_sf lp PB no bnp Snp bm m O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') i Hi H' (conj H1 H2)).
+  refine (keep_h5 m m' k fl gol gmo sdp gdi PB no so rs fs L W Smo Gl Ik _ (conj (or_introl ltac:(lia)) ltac:(lia)) K S (SurfSame.lk_sf lp PB no bnp Snp bm m O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') i Hi H' (conj H1 H2)).
   unfold OL.nt_rings. cbn [In]. lia.
 Qed.
 
@@ -405,7 +410,7 @@ Proof.
   assert (Vk : LidView.cam_ok lp PB no so g) by exact (LidView.cam_ok_w lp PB no so g bnp bsp (FfWorld.lvl_w_cam _ _ Lv) Snp Ssp L2 L1).
   destruct (ScriptHold.hold_end lp pool la gmo PB no so Hp Hl Smo Gl OW.POLES (proj2 PoleHold.chk_pole) k rs g R Rn bnp bm Snp L2 O Vc
     (ex_intro _ kn (conj I2 (conj (fun E => CollWalk.nodup_disj rs 0 10 k Nr ltac:(lia) (eq_ind kn (fun j => In j (nth 0 rs [])) I2 k E) Ik) Ln))) Vk m' Cg (proj1 (proj1 (proj1 H)))) as (H' & K & LK & _ & Vw & S & X & Gx).
-  refine (keep_h5 g m' k fl1 gol1 gmo sdp1 gdi1 PB no so rs fs1 10%nat W Smo Gl Ik _ ltac:(lia) K S (SurfSame.lk_sf lp PB no bnp Snp bm g O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') HF.Sn0 (or_introl eq_refl) H' H).
+  refine (keep_h5 g m' k fl1 gol1 gmo sdp1 gdi1 PB no so rs fs1 10%nat W Smo Gl Ik _ (conj (or_introl ltac:(lia)) ltac:(lia)) K S (SurfSame.lk_sf lp PB no bnp Snp bm g O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') HF.Sn0 (or_introl eq_refl) H' H).
   unfold OL.nt_rings. cbn [In]. lia.
 Qed.
 
