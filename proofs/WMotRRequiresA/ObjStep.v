@@ -44,7 +44,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit ObjRows ObjGfl ObjFld Obj
 From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone StoreKeeps HsKeep HbKeep LcdKeep TyPosKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjFlags RestKeep SpawnOw SpawnRow StepFree NvTab NativeVals GsfrKeep PreKeep PostKeep.
 From SM64.Proofs.WMotRRequiresA Require CtrLoop CtrCall NoAActions.
-From SM64.Proofs Require Generic.ClosedMem.
+From SM64.Proofs Require Generic.ClosedMem WMotRWorld.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -770,11 +770,15 @@ Section STEP.
     intros XF H pool hd k s0 s1 m m1 Hp Hk HQ HP HP1 V0 V1 R C T Ps (HX & _).
     split; [ exact (H pool hd k s0 s1 m m1 Hp Hk HQ HP HP1 V0 V1 R C T Ps HX) | ].
     intros (s & b & o & Hs & L & D). exfalso. destruct Ps as (Ec & I7 & I8). destruct V1 as ((b1 & Hb1 & L1) & _).
-    rewrite L in L1. injection L1 as <- ->. pose proof (Genv.genv_vars_inj _ _ _ Hs Hb1) as E. rewrite Ec in E.
+    rewrite L in L1. injection L1 as Eb Eo. rewrite <- Eb in Hb1. pose proof (Genv.genv_vars_inj _ _ _ Hs Hb1) as E. rewrite Ec in E.
     destruct D as [D | [D | (_ & D)]].
     - rewrite D in E. vm_compute in E. discriminate E.
     - rewrite D in E. vm_compute in E. discriminate E.
-    - rewrite Ptrofs.unsigned_repr in D by (change Ptrofs.max_unsigned with 4294967295; lia). lia.
+    - assert (B : 28 <= 4 * Z.of_nat (v_i s1) <= 32) by (clear - I7 I8; lia).
+      assert (B' : 0 <= 4 * Z.of_nat (v_i s1) <= Ptrofs.max_unsigned)
+        by (change Ptrofs.max_unsigned with 4294967295; clear - B; lia).
+      rewrite Eo in D. change (Ptrofs.unsigned (Ptrofs.repr (4 * Z.of_nat (v_i s1))) <= 24) in D.
+      rewrite (Ptrofs.unsigned_repr _ B') in D. clear - B D. lia.
   Qed.
   Lemma xn_spawn : forall XF, xf_spawn XF -> xf_spawn (XN XF).
   Proof.
@@ -804,8 +808,8 @@ Section STEP.
     Genv.find_symbol G OLP._gFreeObjectList = Some fl -> OW.free_list m pool fl = Some (k :: fs') ->
     forall la rs, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings m pool la = Some rs ->
     part_bd m
-    /\ (forall a, Mem.load Mint32 m bm 12 = Some (Vint a) -> In (Int.unsigned a) used_acts ->
-        Mem.load Mint32 m bm USED_OFF <> Some (OW.slot_v pool k))
+    /\ (forall a, Mem.load Mint32 m bm 12 = Some (Vint a) -> In (Int.unsigned a) WMotRWorld.used_acts ->
+        Mem.load Mint32 m bm WMotRWorld.USED_OFF <> Some (OW.slot_v pool k))
     /\ (forall c, In c (concat rs) -> SpawnOw.coin2_near G pool m c ->
         Mem.load Mint32 m pool (c * OW.OSZ + OW.O_PARENT) <> Some (OW.slot_v pool k)).
 
