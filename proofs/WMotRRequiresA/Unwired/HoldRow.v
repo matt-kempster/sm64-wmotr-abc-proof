@@ -240,7 +240,8 @@ Proof.
   - destruct S1' as [a1 a2 a3 a4]. destruct S2 as [b1 b2 b3 b4]. constructor.
     + intros id bl I S ch z. rewrite (b1 id bl I S). exact (a1 id bl I S ch z).
     + intros ch z Z0. rewrite (b2 ch z Z0). exact (a2 ch z Z0).
-    + intros ch k d D. rewrite (b3 ch k d D). exact (a3 ch k d D).
+    + destruct a3 as (a3 & a5). destruct b3 as (b3 & b5). split; [ intros ch k d D; rewrite (b3 ch k d D); exact (a3 ch k d D) | ].
+      intros k. destruct (b5 k) as [E | E]; [ rewrite E; exact (a5 k) | right; exact E ].
     + congruence.
   - intros PB no bnp S L. pose proof (K1 PB no bnp S L) as K. apply (SurfSame.lk_t lp PB no a b c K). apply (K2 PB no bnp S).
     destruct K as (_ & Kg & _). rewrite (Kg SL._sSurfaceNodePool bnp Mint32 0 ltac:(unfold SurfObj.ldr; cbn [app In]; tauto) S). exact L.

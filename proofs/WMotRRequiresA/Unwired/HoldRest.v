@@ -17,9 +17,9 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require object_list_processor level_update mario behavior_data surface_load camera save_file platform_displacement.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase RenderKeep.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase RenderKeep FloorList.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame.
-From SM64.Proofs.WMotRRequiresA.Unwired Require BuddyGeo HoldMore SavePin HoldExF NonTerWalk.
+From SM64.Proofs.WMotRRequiresA.Unwired Require HoldBody BuddyGeo HoldMore SavePin HoldExF NonTerWalk.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module NW := NonTerWalk.
@@ -132,7 +132,7 @@ Proof.
   - intros id b z I Sb. exact (rc_glob _ _ _ _ R id b (incl_rest HoldSame.pps ltac:(vm_compute; reflexivity) id I) Sb Mint32 z).
   - exact (rc_surf _ _ _ _ R).
   - intros id b z hd I Sb L. left. rewrite <- L. symmetry.
-    exact (rc_glob _ _ _ _ R id b (incl_rest part_ids ltac:(vm_compute; reflexivity) id I) Sb Mint32 z).
+    exact (rc_glob _ _ _ _ R id b (incl_rest FloorList.part_ids ltac:(vm_compute; reflexivity) id I) Sb Mint32 z).
 Qed.
 
 Theorem rest_real : forall m m', Fw m -> HBX m -> rest_cells lp bm m m' -> Mem.load Mint32 m' bm 12 = Mem.load Mint32 m bm 12 ->
@@ -141,7 +141,7 @@ Proof.
   intros m m' (_ & Ph & O) H R Ea Ey. destruct H as [(Hh & E) | (b & Sb & L)].
   2: { right. exists b. exact (conj Sb (rc_end _ _ _ _ R b Sb L)). }
   left. pose proof (rc_sv m m' R Ea) as S. pose proof (rc_sf m m' O R) as F.
-  destruct (hh_view lp bm bc oc0 SafeB pool la HF.Sb m Hh) as (v & V & _). destruct (view_t lp pool la Hp Hl m v V) as (T0 & X0 & Z0).
+  destruct (HoldBody.hh_view lp bm bc oc0 SafeB pool la HF.Sb m Hh) as (v & V & _). destruct (view_t lp pool la Hp Hl m v V) as (T0 & X0 & Z0).
   assert (T1 : zu (gl G m' Mint32 HoldSame.TS 0) = Some (v_time v)) by (rewrite (rc_gl m m' HoldSame.TS Mint32 0 R) by inl; exact T0).
   split.
   - apply (HoldSame.hs_HH lp bm bc oc0 SafeB pool la Hp Hl HF.Sb m m' (v_time v) O S F).
@@ -155,7 +155,7 @@ Proof.
     + intros id b I. exact (rc_glob _ _ _ _ R id b (incl_rest (OLP._gMarioObject :: HoldExF.GMS) ltac:(vm_compute; reflexivity) id I)).
     + intros w W. rewrite V in W. injection W as <-.
       rewrite (sv_view lp bm SafeB pool la Hp Hl m m' v (v_time v) (v_sx v) (v_sz v) O S V T1); [ destruct v; reflexivity | | ].
-      * rewrite (rc_ms m m' _ _ (rc_x _ _ _ _ R)). exact X0.
-      * rewrite (rc_ms m m' _ _ (rc_z _ _ _ _ R)). exact Z0.
+      * rewrite (rc_ms m m' Mfloat32 M_PX (rc_x _ _ _ _ R)). exact X0.
+      * rewrite (rc_ms m m' Mfloat32 M_PZ (rc_z _ _ _ _ R)). exact Z0.
 Qed.
 End REST.
