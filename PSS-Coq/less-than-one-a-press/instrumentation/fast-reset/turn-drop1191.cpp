@@ -101,6 +101,7 @@ void quarters(M m,float x,float z){
     assert(hit==-1 && m.x==x && m.z==z);
     printf("drop");m.print();puts("");
 }
+#ifndef PSS_PIN_RETURN
 int main(int argc,char** argv){
     init();
     highLip = argc==2 && string(argv[1])=="--high-lip";
@@ -118,3 +119,4 @@ int main(int argc,char** argv){
     survey(4,walks("../sweep1184/east-seeds",0),1668200);
     survey(5,walks("../sweep1184/tune-seeds",0),955324);
 }
+#endif

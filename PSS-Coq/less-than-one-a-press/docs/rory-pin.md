@@ -8,6 +8,10 @@
 
 **[The two rails near the tunnel](../instrumentation/fast-reset/rory-rail.md)** give different problems. From the upper arch, the controller reaches 1131 at +247.028 and 1133 at +240.108. Both rebounds give freefall over the void. [Rocq](../proofs/RoryRail.v) excludes landing on 981 or 982 on a terminal fall from Y −3650 to −3635 with the specified floor, yaw, steering, speed and net motion limits. It leaves earlier steering changes and larger pushes open.
 
+**[Going around the rail](../instrumentation/fast-reset/pinBypass.md)** works at low speed. B on 544 gives a +69.658 airborne butt slide. Mario clears 894, gets a single 1050 push and returns to the road on 1584 at +49.390 with either A history. That is a different flight from the supplied +301.118 launch. From the faster floor 982 returns, the new +229.610 airborne slide starts on 1131 about 1,925 units below the rail.
+
+**[Two downhill turns on the east side](../instrumentation/fast-reset/pinReturn.md)** work from floor 982 via 1191. All 17 selected 1701 and 1663 drops reproduced with JP controller inputs, but none of the 2,601 continuations per A history landed on 1541. [Rocq](../proofs/PinReturn.v) shows those ordinary reflections cannot turn eastward travel west. The direct approach under the stated bounds needs at least 353 extra units westward during the subsequent fall. All 1,539,580 projected drops with speed magnitude at least 295.79 and Y ≥ −2024 were instead uphill of the target and moving farther uphill. I would look for a fast, downhill **and westward** approach on the road side before freefall begins. No controller-only box-star pickup is known.
+
 ## Where to aim
 
 The target is the corner at the downhill end of **floor 1541**, where the short end face of the rail (wall 894) meets its long side (1050). They meet at X 1456, Z −2810. The game pushes Mario back to about **(1480, −1942.605, −2786.16)**. The supplied starting position is roughly 700 horizontal units away.
