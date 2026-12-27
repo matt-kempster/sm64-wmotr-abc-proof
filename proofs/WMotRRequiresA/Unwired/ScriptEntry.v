@@ -58,9 +58,12 @@ Proof.
   assert (Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB).
   { intros id b Sb ->. pose proof (Genv.genv_symb_range _ _ Sb) as Q. exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q Np)). }
   destruct (ObjWorld.ow_bhv _ _ _ _ _ _ _ _ _ _ _ _ W) as (Bh & B3).
-  refine (script_hold lp H12 Hsq pool la fl bpg gol gmo bco bcc PB no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Gl S0 C1 C2 k rs m Hk Vr N Pv _
+  refine (script_hold lp H12 Hsq pool la fl bpg gol gmo bco bcc PB no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Gl S0 C1 C2 k rs m Hk Vr N Pv _ _
     (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic) Rk _ _ bnp bm Snp L2 OB _ _ _).
   - intros Ip. exact (proj2 (ObjWorld.ow_par _ _ _ _ _ _ _ _ _ _ _ _ W) k S0 Ic Ip Rk).
+  - intros id bp z hd I S L. destruct (ObjWorld.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ W) as (P1 & no1 & so1 & _ & _ & G2 & _ & Q).
+    unfold ObjWorld.gcell, gl in G2. rewrite Snp in G2. rewrite ?CM.load_eq in G2. rewrite L2 in G2. injection G2 as <- <-.
+    destruct (Q id bp z hd I S L) as (l & Hw & _). exists l. exact Hw.
   - constructor; [ exact (ObjWorld.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W) | exact (ObjWorld.ow_cmdtab _ _ _ _ _ _ _ _ _ _ _ _ W) | exact Lc | exact (Bh k Ic) | exact B3 ].
   - intros Q. apply (SpawnHold.spw_of lp pool bco la fl gol k rs m fs); try assumption.
     + exact (ObjWorld.ow_gol _ _ _ _ _ _ _ _ _ _ _ _ W).

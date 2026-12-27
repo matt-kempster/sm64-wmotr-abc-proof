@@ -12,7 +12,7 @@
 (*                and 51 (nrow51: one store in the parent's raw word 22)     *)
 (*   script_hold  the update: H, Hk, LK, SDk, the view, LSR                  *)
 (*                and 28 (nrow28: ChildRun's two calls by the table walk)    *)
-(* NOT HERE: 30 (drop to floor, needs ff_ok).                                *)
+(*                and 30 (nrow30: find_floor's lists from Wk0, his height)   *)
 (* RING 12: SpW asks the running slot in a ring under 12 (LinkWalk.i_ls), so *)
 (* a ring-12 script is served only if no native of it spawns (need_sp        *)
 (* false): then the natives go by the own-slot walk OtherTab.nstab.          *)
@@ -25,7 +25,7 @@ From SM64.Generated Require object_helpers camera area surface_load.
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
-From SM64.Proofs.WMotRRequiresA Require RenderAnim ObjSpawn UnloadObj LsContract ObjCensus ObjLoop BhvStep PreKeep PostWalk FpuFloor TabDef ObjSelf LinkWalk.
+From SM64.Proofs.WMotRRequiresA Require RenderAnim ObjSpawn UnloadObj LsContract ObjCensus ObjLoop BhvStep PreKeep PostWalk FpuFloor TabDef ObjSelf LinkWalk FloorList ObjFloorH.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfVerts SurfTov SurfRead SurfObj.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView OtherKeep SlotUpd BoxLoop BoxHold.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd SurfMore SurfSame SpawnWalk SpawnHold OtherTab SlotMore CoinHold ListRel ChildRun.
@@ -41,7 +41,7 @@ Module SM := SlotMore.
 Module CH := CoinHold.
 
 (* ---- 1. the check ---- *)
-Definition ops3 : list Z := [0; 14; 17; 42; 45; 12; 16; 35; 39; 40; 47; 8; 5; 1; 6; 9; 10; 13; 15; 20; 31; 33; 43; 50; 29; 53; 51; 28].
+Definition ops3 : list Z := [0; 14; 17; 42; 45; 12; 16; 35; 39; 40; 47; 8; 5; 1; 6; 9; 10; 13; 15; 20; 31; 33; 43; 50; 29; 53; 51; 28; 30].
 Definition raw_ops : list Z := [13; 14; 15; 16; 17; 20; 31; 39].
 Definition nat_ok (S0 : ident) (i : nat) : bool := match nth_error (words S0) (i + 1) with
   | Some (Init_addrof f _) => match LinkWalk.a_find f (SH.tof OtherTab.otab) with Some [] => true | _ => false end | _ => false end.
@@ -83,6 +83,29 @@ Proof. vm_compute. reflexivity. Qed.
 Lemma t_cp : LinkWalk.a_find object_helpers._obj_copy_pos_and_angle (SH.tof OtherTab.otab) = Some [LinkWalk.fr1; LinkWalk.any].
 Proof. vm_compute. reflexivity. Qed.
 Lemma t_rf : ObjSelf.mem_i ObjSpawn.SPAWN LinkWalk.lrft = true.
+Proof. vm_compute. reflexivity. Qed.
+
+(* a list of the node pool, read in a memory that keeps the pool: find_floor's entry fact *)
+Lemma swalk_wf2 : forall (g m : mem) (A : block -> Prop) P no, ~ A P ->
+  (forall ch z v, Ptrofs.unsigned no <= z -> Mem.load ch g P z = Some v -> Mem.load ch m P z = Some v) ->
+  forall f v l, ObjWorld.swalk P no g f v = Some l -> FloorList.wf_list m A v.
+Proof.
+  intros g m A P no Na K f. induction f as [| f IH]; intros v l H; [ discriminate H | ].
+  cbn [ObjWorld.swalk] in H. destruct v as [ | i | | | | b o ]; try discriminate H.
+  - destruct (Int.eq i Int.zero) eqn:E; [ | discriminate H ]. apply Int.same_if_eq in E. subst i. constructor.
+  - destruct (Pos.eqb b P) eqn:Eb; [ | discriminate H ]. apply Pos.eqb_eq in Eb. subst b.
+    destruct (ObjWorld.in_np no (Ptrofs.unsigned o)) eqn:Np; [ cbn [andb] in H | discriminate H ].
+    apply ObjWorld.in_slot_spec in Np as (Np & _); [ | reflexivity ].
+    rewrite !CM.load_eq in H.
+    destruct (Mem.load Mint32 g P (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr FloorList.SN_SURF)))); [ | discriminate H ].
+    destruct (Mem.load Mint32 g P (Ptrofs.unsigned (Ptrofs.add o (Ptrofs.repr FloorList.SN_NEXT)))) as [nx |] eqn:L2; [ | discriminate H ].
+    destruct (ObjWorld.swalk P no g f nx) as [l' |] eqn:Hw; [ | discriminate H ].
+    apply K in L2; [ | change (Ptrofs.repr FloorList.SN_NEXT) with Ptrofs.zero; rewrite Ptrofs.add_zero; exact Np ].
+    apply FloorList.wf_cons with nx; [ | exact Na | exact L2 | exact (IH nx l' Hw) ].
+    destruct (Mem.load_valid_access _ _ _ _ _ L2) as (Rp & _).
+    apply (Mem.perm_valid_block _ _ _ _ _ (Rp _ ltac:(cbn [size_chunk]; split; [ apply Z.le_refl | lia ]))).
+Qed.
+Lemma ffs_al4 : forallb (fun g => existsb (Pos.eqb g) LinkWalk.al4) FloorList.ff_statics = true.
 Proof. vm_compute. reflexivity. Qed.
 
 Section SCR.
@@ -308,6 +331,20 @@ Proof.
   exact (proj1 (walk_cst m m1 C P I' R)).
 Qed.
 
+(* a write to the globals every walk may write *)
+Definition Al4 : reg := fun b _ => exists g, In g LinkWalk.al4 /\ Genv.find_symbol G g = Some b.
+Lemma al4_cst : forall m m1, fr Al4 m m1 -> CST m -> CST m1.
+Proof.
+  intros m m1 R C. destruct (tf (need_sp S0)) as [Ns | Ns].
+  2:{ apply (cst_ns m1 Ns). exact (proj1 (owf_csx m m1 (fr_impl _ _ _ _ (fun b z _ X => or_intror X) R) (proj1 C))). }
+  pose proof (proj2 C Ns) as P. destruct R as (_ & U). destruct al4_cc as (_ & Eo & Ep).
+  destruct (SW.w_inv lp pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 (Mem.nextblock m) (proj1 P) (SH.trk k0 rs) [] _ _ m m1 (proj2 P)) as (I' & R).
+  { refine (Mem.unchanged_on_implies _ _ _ _ U _). intros b z X V. split; [ exact V | ]. intros (g & Ig & Sg).
+    destruct X as [[[E | (_ & _ & E)] | (E & _)] | (E & _)]; [ subst b; exact (al4_ne g _ _ Eo Ig Sg Hco) | | subst b; exact (al4_ne g _ _ Ep Ig Sg Hp) | subst b; exact (al4_ne g _ _ Ep Ig Sg Hp) ].
+    apply E. exists g. exact (conj Ig Sg). }
+  exact (proj1 (walk_cst m m1 C P I' R)).
+Qed.
+
 (* ---- 3. the check, read at a state ---- *)
 Notation QL := (fun st : BhvVM.vst => v_s st = S0).
 Notation row := (BX.cmd_row_op lp pool oo bcc (fun (st : BhvVM.vst) (m : mem) => (fun (_ : nat) (m : mem) => CST m) (v_i st) m)
@@ -359,13 +396,24 @@ Qed.
 (* ---- 4. the rows ---- *)
 Ltac fs S := apply (fr_store _ _ _ _ _ _ _ S); cbn [size_chunk]; let q := fresh "q" in let Hq := fresh "Hq" in intros q Hq; split; [ reflexivity | unfold OPd; lia ].
 Ltac inl := apply inz; reflexivity.
-(* SlotMore's EFF2, but for the floor *)
+(* what the command 30 does: find_floor's counters, then two own words *)
+Lemma dtf_cst : forall m m1, BX.dtf_post lp pool oo m m1 -> CST m -> CST m1.
+Proof.
+  intros m m1 S1 C.
+  destruct S1 as (fx & fy & fz & tc & mA & h & mB & flg & _ & _ & _ & _ & UA & _ & SA & _ & SB).
+  assert (RA0 : fr Al4 m mA).
+  { split; [ exact (Mem.unchanged_on_nextblock _ _ _ UA) | ]. refine (Mem.unchanged_on_implies _ _ _ _ UA _). intros b z (V & N) _. split; [ exact V | ].
+    intros (id & I & S). apply N. exists id. split; [ | exact S ]. pose proof (proj1 (forallb_forall _ _) ffs_al4 id I) as E. cbv beta in E.
+    apply existsb_exists in E as (y & Iy & Ey). apply Pos.eqb_eq in Ey. subst y. exact Iy. }
+  refine (cst_op mA m1 _ (al4_cst m mA RA0 C)). apply (fr_trans _ mA mB); [ fs SA | fs SB ].
+Qed.
+(* SlotMore's EFF2 *)
 Lemma eff_cst : forall st w m m1, In st vm_tab -> v_s st = S0 -> word_at S0 (v_i st) = Some w -> SM.EFF2 lp pool k0 S0 (v_i st) w m m1 -> CST m -> CST m1.
 Proof.
   intros st w m m1 I Es Hw E C. destruct (word3 st w I Es Hw) as (Io & Rw & Nk & _).
   unfold SM.EFF2, EFF in E. cbv zeta in E. remember (Z.shiftr w 24) as op eqn:Eo. symmetry in Eo.
   destruct E as [[(_ & ->) | [(-> & old & _ & S) | [(-> & S) | [(-> & ta & oa & bt & _ & _ & S) | [(-> & f1 & f2 & f3 & a1 & a2 & _ & S1 & _ & S2 & _ & S3) | (Eo' & fid & bfn & fd & t & vr & At & Sf & Ff & Ev)]]]]]
-    | [(-> & S) | [(-> & _) | [(-> & z & m2 & _ & S1 & S2) | [(-> & ta & oa & bt & _ & _ & S) | [(-> & A) | (-> & a & _ & S)]]]]]].
+    | [(-> & S) | [(-> & DTF) | [(-> & z & m2 & _ & S1 & S2) | [(-> & ta & oa & bt & _ & _ & S) | [(-> & A) | (-> & a & _ & S)]]]]]].
   - exact C.
   - pose proof (Rw ltac:(inl)). refine (cst_op m m1 _ C). fs S.
   - pose proof (Rw ltac:(inl)). refine (cst_op m m1 _ C). fs S.
@@ -373,7 +421,7 @@ Proof.
   - refine (cst_op m m1 _ C). apply (fr_trans _ m a1); [ fs S1 | apply (fr_trans _ a1 a2); [ fs S2 | fs S3 ] ].
   - exact (proj1 (nat_any st w m fid _ bfn fd t m1 vr I Es Hw (eq_trans Eo Eo') At Sf Ff Ev C)).
   - pose proof (Rw ltac:(inl)). refine (cst_op m m1 _ C). fs S.
-  - exfalso. cbn [ops3 In] in Io. repeat (destruct Io as [Io | Io]; [ discriminate Io | ]). destruct Io.
+  - exact (dtf_cst m m1 DTF C).
   - refine (cst_op m m1 _ C). apply (fr_trans _ m m2); [ fs S1 | fs S2 ].
   - pose proof (Rw ltac:(inl)). refine (cst_op m m1 _ C). fs S.
   - destruct A as [-> | (bt & ot & va & v1 & v3 & ma & mb & mc & _ & _ & S1 & S2 & S3 & S4)]; [ exact C | ].
@@ -548,7 +596,6 @@ Proof.
   refine (fin0 51 st l1 st' m' Hs Hin HV' (cst_cu _ _ (pf_cu _ _ U) (cst_pb m m1 _ HI))).
   apply (fr_store _ _ _ _ _ _ _ S1). rewrite B22, E. cbn [size_chunk]. intros q Hq. split; [ reflexivity | exists j; split; [ exact Hj | lia ] ].
 Qed.
-Set Default Timeout 20.
 (* 28, SPAWN_CHILD: the spawn and the copy by the table walk, then the cursor *)
 Lemma ch_in : forall i c o, ch_ok S0 i = true -> nth_error (words S0) (i + 2) = Some (Init_addrof c o) -> In c LinkWalk.bset.
 Proof. intros i c o Q E. unfold ch_ok in Q. rewrite E in Q. exact (ObjSelf.mem_i_true _ _ Q). Qed.
@@ -602,6 +649,25 @@ Proof.
   assert (Hin : In (BX.at_ st (v_s st) (v_i st + 3) (v_k st)) l) by (rewrite Es; left; reflexivity).
   refine (fin0 28 st l _ m' Hls Hin _ C8). clear - V7 Hsb S7 Hp Hcc. destruct st as [s0 i0 k1]. exact (vm_cur m7 m' s0 i0 k1 b _ V7 Hsb S7 (i0 + 3)%nat (add12 i0)).
 Qed.
+(* 30, DROP_TO_FLOOR: the lists are the update's first memory's (LK), so find_floor's entry facts hold *)
+Hypothesis Wk0 : forall id bp z hd, In id FloorList.part_ids -> Genv.find_symbol G id = Some bp -> Mem.load Mint32 m0 bp z = Some hd ->
+  exists l, ObjWorld.swalk PB no m0 ObjWorld.SFUEL hd = Some l.
+Lemma cst_ff : forall m, CST m -> ObjFloorH.ff_ok G m.
+Proof.
+  intros m (([A _ (_ & Kg & KP) _] & _) & _).
+  assert (V : forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m b) by (intros id b S; exact (Plt_Ple_trans _ _ _ (gv0 id b S) A)).
+  split; [ intros b (id & _ & S); exact (V id b S) | split; [ intros id bp _ S; exact (V id bp S) | ] ].
+  intros hd (id & bp & o & I & S & L). cbn [Mem.loadv] in L. rewrite (Kg id bp _ _ (ldr_part id I) S) in L. destruct (Wk0 id bp _ hd I S L) as (l & Hw).
+  apply (swalk_wf2 m0 m (FloorList.is_static G) PB no) with (f := ObjWorld.SFUEL) (l := l); [ intros (id' & _ & S'); exact (Gl _ _ S' eq_refl) | | exact Hw ].
+  intros ch z v Hz L0. rewrite (KP ch z Hz). exact L0.
+Qed.
+Lemma nrow30 : row 30.
+Proof.
+  pre B. hdl 30 BS._bhv_cmd_drop_to_floor BS.f_bhv_cmd_drop_to_floor Hid Hhb Hfd Hev.
+  destruct (BX.hd_drop_to_floor lp H12 bco pool oo Hco Hoc Npg bcc Hcc Nbp Nbg bco Npg Hp m st w t m' vr Hst (cst_ff m HI) HV (bw_o _ _ _ _ _ B) Hw Ho Hev)
+    as (l1 & st' & Hs & Hin & HV' & _ & -> & m1 & S1 & U).
+  exact (fin0 30 st l1 st' m' Hs Hin HV' (cst_cu _ _ (pf_cu _ _ U) (dtf_cst m m1 S1 HI))).
+Qed.
 Theorem nrows : forall op, row op.
 Proof.
   intros op. destruct (in_dec Z.eq_dec op ops3) as [I | N].
@@ -636,6 +702,7 @@ Proof.
   - exact nrow53.
   - exact nrow51.
   - exact nrow28.
+  - exact nrow30.
 Qed.
 
 (* ---- 5. the whole update ---- *)
