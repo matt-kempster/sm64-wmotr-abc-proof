@@ -51,7 +51,7 @@ Record Hk (m m' : mem) : Prop := {
   hk_r : exists rs', rings m' pool la = Some rs' /\ nth 9 rs' [] = nth 9 rs [] /\ nth 4 rs' [] = nth 4 rs [] }.
 Lemma hk9 : forall m m' i j, Hk m m' -> (i = 4 \/ i = 9)%nat -> In j (nth i rs []) -> j <> k0 -> KD j LU.Dk m m'.
 Proof. intros m m' i j K Hi I N. exact (hk_s _ _ K i j ltac:(lia) I N). Qed.
-Lemma hk0 : forall m m' j ch d x, Hk m m' -> In j (nth 0 rs []) -> j <> k0 -> 104 <= d -> d + size_chunk ch <= 608 -> d + size_chunk ch <= 224 \/ 228 <= d ->
+Lemma hk0 : forall m m' j ch d x, Hk m m' -> In j (nth 0 rs []) -> j <> k0 -> 112 <= d -> d + size_chunk ch <= 608 -> d + size_chunk ch <= 224 \/ 228 <= d ->
   Mem.load ch m pool (j * OSZ + d) = Some x -> Mem.load ch m' pool (j * OSZ + d) = Some x.
 Proof. intros m m' j ch d x K I N D1 D2 D3 L. apply (hk_s _ _ K 0%nat j ltac:(auto) I N ch d x); [ | exact L ]. intros z Hz. unfold LU.Dk. lia. Qed.
 Lemma hk_t : forall a b c, Hk a b -> Hk b c -> Hk a c.
@@ -90,8 +90,8 @@ Proof.
 Qed.
 
 (* a cell of a slot's own fields, off raw 22 *)
-Definition rd_c (ch : memory_chunk) (d : Z) : bool := (104 <=? d) && (d + size_chunk ch <=? 608) && ((d + size_chunk ch <=? 224) || (228 <=? d)).
-Lemma rd_cE : forall ch d, rd_c ch d = true -> 104 <= d /\ d + size_chunk ch <= 608 /\ (d + size_chunk ch <= 224 \/ 228 <= d).
+Definition rd_c (ch : memory_chunk) (d : Z) : bool := (112 <=? d) && (d + size_chunk ch <=? 608) && ((d + size_chunk ch <=? 224) || (228 <=? d)).
+Lemma rd_cE : forall ch d, rd_c ch d = true -> 112 <= d /\ d + size_chunk ch <= 608 /\ (d + size_chunk ch <= 224 \/ 228 <= d).
 Proof.
   intros ch d H. unfold rd_c in H. apply andb_prop in H as (H & C). apply andb_prop in H as (A & B). apply Z.leb_le in A, B.
   split; [ exact A | split; [ exact B | ] ]. apply orb_prop in C as [C | C]; apply Z.leb_le in C; [ left | right ]; exact C.

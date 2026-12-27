@@ -82,6 +82,7 @@ Proof.
     + exact (ObjWorld.ow_resp _ _ _ _ _ _ _ _ _ _ _ _ W k Ic).
     + exact (ObjWorld.ow_gfx _ _ _ _ _ _ _ _ _ _ _ _ W).
     + exact (ObjWorld.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W).
+    + eapply SpawnHold.opt_of; eassumption.
   - intros l Rl E. unfold runs in Rk. destruct (ld32 m pool (k * OSZ + O_CMD)) as [[| | | | |b w]|] eqn:Lk; try discriminate Rk.
     apply sym_is_sound in Rk. unfold LidHold.rd_lid in Rl. cbv zeta in Rl. rewrite Lk in Rl.
     assert (Ew : Ptrofs.unsigned w = 32).

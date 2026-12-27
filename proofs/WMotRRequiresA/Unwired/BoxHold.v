@@ -144,7 +144,7 @@ Definition rooms1 : list ident := OLP._gObjectPool :: BS._gCurBhvCommand :: room
 Definition quiet (F : reg) : Prop := forall b z, F b z -> b <> PB /\ forall id, Genv.find_symbol G id = Some b -> In id rooms1.
 (* own-slot steps before the native: off the links, the graph node's first
    words, the second parameter byte (324), the respawn cells and the behavior *)
-Definition Ow : reg := fun b q => b = bcc \/ Rgs pool k0 (fun d => 20 <= d < 608 /\ ~ 96 <= d < 104 /\ ~ 324 <= d < 328 /\ ~ 502 <= d < 504 /\ ~ 524 <= d < 528 /\ ~ 604 <= d < 608) b q.
+Definition Ow : reg := fun b q => b = bcc \/ Rgs pool k0 (fun d => 20 <= d < 608 /\ ~ 96 <= d < 108 /\ ~ 324 <= d < 328 /\ ~ 502 <= d < 504 /\ ~ 524 <= d < 528 /\ ~ 604 <= d < 608) b q.
 (* SDk, and no new name at all in the lists: every step but action 2's load *)
 Definition SQk (m1 m2 : mem) : Prop := SD m1 m2 /\ forall obj, SurfMore.SM G obj m1 m2.
 Notation SQ := SQk.
@@ -272,7 +272,7 @@ Proof.
     | exact (p_bw _ _ _ _ (proj1 (proj2 H))) | exact (p_bw _ _ _ _ (proj1 H)) ] | ]). destruct H.
 Qed.
 (* a store of four bytes of the slot *)
-Lemma st_ow : forall ch d v m m1, Mem.store ch m pool (oo + d) v = Some m1 -> size_chunk ch = 4 -> 104 <= d <= 600 -> d + 4 <= 324 \/ 328 <= d /\ d + 4 <= 502 \/ 504 <= d /\ d + 4 <= 524 \/ 528 <= d -> fr Ow m m1.
+Lemma st_ow : forall ch d v m m1, Mem.store ch m pool (oo + d) v = Some m1 -> size_chunk ch = 4 -> 108 <= d <= 600 -> d + 4 <= 324 \/ 328 <= d /\ d + 4 <= 502 \/ 504 <= d /\ d + 4 <= 524 \/ 528 <= d -> fr Ow m m1.
 Proof. intros ch d v m m1 S E D1 D2. apply (fr_store _ _ _ _ _ _ _ S). rewrite E. intros i Hi. right. split; [ reflexivity | lia ]. Qed.
 Lemma st_kd : forall ch d v m m1 (D : Z -> Prop), Mem.store ch m pool (oo + d) v = Some m1 -> size_chunk ch = 4 -> (forall i, D i -> ~ d <= i < d + 4) -> KD D m m1.
 Proof.
