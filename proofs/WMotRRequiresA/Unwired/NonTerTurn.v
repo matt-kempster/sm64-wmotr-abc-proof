@@ -42,8 +42,12 @@ Lemma srv_in : forall (f g : ident -> bool) (n : bool) l id, In id (filter (fun 
 Proof.
   intros f g n l id I. apply filter_In in I as (_ & I). apply andb_prop in I as (A & B). split; [ exact A | ]. intros E. rewrite E in B. destruct n; [ discriminate B | reflexivity ].
 Qed.
+Lemma npol_in : forall (f : ident -> bool) l id, In id (filter (fun x => negb (f x)) l) -> In id l /\ f id = false.
+Proof. intros f l id I. apply filter_In in I as (I & E). split; [ exact I | apply negb_true_iff; exact E ]. Qed.
+Lemma served_np : forall L id, In id (ScriptEntry.served L) -> ScriptHold.pol id = false.
+Proof. intros L id I. exact (proj2 (npol_in ScriptHold.pol _ id I)). Qed.
 Lemma served_in : forall L id, In id (ScriptEntry.served L) -> ScriptHold.scr_chk id = true /\ (ScriptEntry.nspb (ScriptHold.need_sp id) (ScriptHold.spk id) = true -> Nat.eqb L 12 = false).
-Proof. intros L id. exact (srv_in ScriptHold.scr_chk (fun id => ScriptEntry.nspb (ScriptHold.need_sp id) (ScriptHold.spk id)) (Nat.eqb L 12) (NW.scripts L) id). Qed.
+Proof. intros L id I. apply (npol_in ScriptHold.pol) in I as (I & _). revert I. exact (srv_in ScriptHold.scr_chk (fun id => ScriptEntry.nspb (ScriptHold.need_sp id) (ScriptHold.spk id)) (Nat.eqb L 12) (NW.scripts L) id). Qed.
 (* without this the conversion unfolds andb first and runs the check *)
 Local Strategy -100 [ScriptHold.scr_chk].
 Local Strategy 100 [BhvVM.vm_tab].
@@ -220,7 +224,7 @@ Theorem other_turn : forall i L k id m m', i = HF.Sn0 \/ i = HF.Sn1 -> (L = 6 \/
   FS i m -> An m' -> NW.at_turn lp pool la m L k id -> NW.cou lp m m' -> H5 i m'.
 Proof.
   intros i L k id m m' Hi HL Sv (HA & H) HA' ((rs & R & Ik) & Rn & _ & Cu) (t & vr & Ev).
-  destruct (served_2 L id Sv) as (C1 & C2 & Ns). clear Sv.
+  destruct (served_2 L id Sv) as (C1 & C2 & Ns). pose proof (served_np L id Sv) as Npo. clear Sv.
   pose proof (NW.an_ow lp bm bc oc0 SafeB m HA) as O. pose proof (NW.an_ph lp bm bc oc0 SafeB m HA) as Ph.
   pose proof (BuddyFit.phi_lvl lp bm m Ph) as Lv. pose proof Ph as (_ & _ & _ & (Hgn & _) & _).
   pose proof O as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs1 & fs & E1 & E2 & Sf & Sgl & Smo & _ & _ & W). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
@@ -231,7 +235,7 @@ Proof.
   destruct H as (H1 & H2). pose proof (proj1 (proj1 H1)) as HH0.
   assert (Wh : exists i0, (0 < i0 < 13)%nat /\ In k (nth i0 rs []) /\ (ScriptEntry.nspb (ScriptHold.need_sp id) (ScriptHold.spk id) = true -> (i0 < 12)%nat)).
   { exists L. split; [ lia | split; [ exact Ik | ] ]. intros E. pose proof (Ns E) as Q. apply Nat.eqb_neq in Q. lia. }
-  destruct (ScriptEntry.script_hold_ow lp H12 SS0 id pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k C1 C2 Hp Hl Sf Sgl Smo Sco Snp L2 Pv Ssp L1 O W
+  destruct (ScriptEntry.script_hold_ow lp H12 SS0 id pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k C1 C2 Npo Hp Hl Sf Sgl Smo Sco Snp L2 Pv Ssp L1 O W
     (FfWorld.lvl_w_aud _ _ Lv) (FfWorld.lvl_w_tabs _ _ Lv) Hgn Wh Rn Cu
     (FfWorld.lvl_w_cam _ _ Lv) (BE.be_pin _ _ (proj1 (proj2 (proj2 (proj2 (conj H1 H2)))))) t m' vr Ev HH0) as (H' & K & LK & _ & Vw & S & X & Gx).
   assert (Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB).

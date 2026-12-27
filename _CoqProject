@@ -630,6 +630,7 @@ proofs/WMotRRequiresA/Unwired/PoleNat.v
 proofs/WMotRRequiresA/Unwired/SparkNat.v
 proofs/WMotRRequiresA/Unwired/ChildRun.v
 proofs/WMotRRequiresA/Unwired/ScriptHold.v
+proofs/WMotRRequiresA/Unwired/PoleHold.v
 proofs/WMotRRequiresA/Unwired/ScriptEntry.v
 proofs/WMotRRequiresA/Unwired/NonTerTurn.v
 proofs/WMotRRequiresA/Unwired/BoxSpawn.v

@@ -25,7 +25,10 @@ Local Open Scope Z_scope.
 Definition nspb (a b : bool) : bool := a && negb b.
 Lemma nspb_of : forall a b, a = true -> b = false -> nspb a b = true.
 Proof. intros a b -> ->. reflexivity. Qed.
-Definition served (L : nat) : list ident := filter (fun id => scr_chk id && (negb (Nat.eqb L 12) || negb (nspb (need_sp id) (spk id)))) (NonTerWalk.scripts L).
+(* the pole passes the check too, but by PoleHold's theorem *)
+Definition served (L : nat) : list ident := filter (fun id => negb (pol id)) (filter (fun id => scr_chk id && (negb (Nat.eqb L 12) || negb (nspb (need_sp id) (spk id)))) (NonTerWalk.scripts L)).
+Lemma pole_chk : scr_tab BhvVM.vm_tab ObjWorld.POLES = true /\ scr_oth ObjWorld.POLES = true.
+Proof. vm_compute. split; reflexivity. Qed.
 Lemma served_value : served 10 = [] /\ served 6 = [behavior_data._bhvYellowCoin; behavior_data._bhvOrangeNumber; behavior_data._bhvWingCap; behavior_data._bhvCoinFormationSpawn; behavior_data._bhv1UpWalking; behavior_data._bhv1Up; behavior_data._bhvRedCoin;
     behavior_data._bhvHidden1UpInPoleSpawner; behavior_data._bhvHidden1UpInPole; behavior_data._bhvHidden1UpInPoleTrigger; behavior_data._bhvHiddenRedCoinStar]
   /\ List.length (served 8) = 27%nat /\ forallb (fun id => existsb (Pos.eqb id) (served 8)) [behavior_data._bhvMistCircParticleSpawner; behavior_data._bhvSnowParticleSpawner; behavior_data._bhvDirtParticleSpawner; behavior_data._bhvBreathParticleSpawner; behavior_data._bhvFireParticleSpawner; behavior_data._bhvLeafParticleSpawner; behavior_data._bhvIdleWaterWave; behavior_data._bhvAirborneWarp; behavior_data._bhvGoldenCoinSparkles; behavior_data._bhvWaterDropletSplash; behavior_data._bhvCoinSparkles; behavior_data._bhvCarrySomething4; behavior_data._bhvCarrySomething5; behavior_data._bhvCarrySomething3; behavior_data._bhvStaticObject; behavior_data._bhvStarKeyCollectionPuffSpawner; behavior_data._bhvBubbleSplash; behavior_data._bhvRotatingExclamationMark; behavior_data._bhvTriangleParticleSpawner; behavior_data._bhvHorStarParticleSpawner; behavior_data._bhvVertStarParticleSpawner; behavior_data._bhvSparkleParticleSpawner; behavior_data._bhvWhitePuff1; behavior_data._bhvWaveTrail; behavior_data._bhvMistParticleSpawner; behavior_data._bhvCannonBarrel; behavior_data._bhvRedCoinStarMarker] = true
@@ -37,7 +40,7 @@ Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
 Hypothesis Hsq : FpuFloor.sqrtf_spec.
 Notation G := (lp_ge lp).
-Lemma script_hold_lm : forall (LM : LinkWalk.RLim) S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k, scr_tab BhvVM.vm_tab S0 = true -> scr_oth S0 = true -> (spk S0 = false -> LM = 12%nat) ->
+Lemma script_hold_lm : forall (LM : LinkWalk.RLim) S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k, scr_tab BhvVM.vm_tab S0 = true -> scr_oth S0 = true -> pol S0 = false -> (spk S0 = false -> LM = 12%nat) ->
   Genv.find_symbol G object_list_processor._gObjectPool = Some pool -> Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
   Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl -> Genv.find_symbol G object_list_processor._gObjectLists = Some gol ->
   Genv.find_symbol G object_list_processor._gMarioObject = Some gmo -> Genv.find_symbol G object_helpers._gCurrentObject = Some bco ->
@@ -52,7 +55,7 @@ Lemma script_hold_lm : forall (LM : LinkWalk.RLim) S0 pool la fl gol gmo sdp gdi
   LidPlace.holdp G m' /\ OtherKeep.Hk lp pool la PB no so rs k m m' /\ SurfSame.LK lp PB no m m' /\ OtherKeep.SDk lp pool k m m'
     /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v) /\ OtherKeep.same_scr pool k m m' /\ ListRel.LSR G k m m' /\ SpawnWalk.GFP lp m'.
 Proof.
-  intros LM S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k C1 C2 HLM Hp Hl Hf Hgl Hmo Hco Snp L2 Pv Ssp L1 OB W Au Ta N (i & Hi & Ik & I12) Rk Lc Cam Pin.
+  intros LM S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k C1 C2 Npo HLM Hp Hl Hf Hgl Hmo Hco Snp L2 Pv Ssp L1 OB W Au Ta N (i & Hi & Ik & I12) Rk Lc Cam Pin.
   assert (S : forall q g v, Linking.linkorder q lp -> (prog_defmap q) ! g = Some v -> exists b, Genv.find_symbol G g = Some b)
     by (intros q g v L D; exact (SymbolicLinking.linkorder_resolves_symbol lp q g v L D)).
   pose proof (ObjWorld.ow_part _ _ _ _ _ _ _ _ _ _ _ _ W) as (Nd & _). pose proof (NoDup_app_remove_r _ _ Nd) as Nr.
@@ -76,8 +79,9 @@ Proof.
       destruct Q as (b & o & Sh & Ld). destruct (hstar_at G pool m k b o (proj2 (proj2 (proj2 (proj2 (ObjWorld.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ W k Ic))))) Sh Ld) as (La & c & Lc2 & C8).
       split; [ exact La | split; [ exists c; exact (conj Lc2 C8) | exists bl; exact (conj Sbl Lbl) ] ].
     - intros ->. pose proof (LidUpd.runs_inj lp pool m k _ _ Rk Rn2) as X. vm_compute in X. discriminate X. }
-  refine (script_hold (LM := LM) lp H12 Hsq pool la fl bpg gol gmo bco bcc PB no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Gl S0 C1 C2 HLM k rs m Hk Vr N Pv k2 St0 _ _
-    (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic) Rk _ (proj2 (proj2 Pin)) _ bnp bm Snp L2 OB _ _ _).
+  refine (script_hold (LM := LM) lp H12 Hsq pool la fl bpg gol gmo bco bcc PB no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Gl S0 C1 C2 HLM k rs m Hk Vr N Pv k2 St0 (fun _ => False) (fun _ _ _ F => F) (fun _ F => match F with end)
+    (fun X => False_ind _ (Bool.diff_true_false (eq_trans (eq_sym X) Npo))) _ _
+    Rk (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic) _ (proj2 (proj2 Pin)) _ bnp bm Snp L2 OB _ _ _ Npo).
   - intros Ip. exact (proj2 (ObjWorld.ow_par _ _ _ _ _ _ _ _ _ _ _ _ W) k S0 Ic Ip Rk).
   - intros id bp z hd Ip Sp Lz. destruct (ObjWorld.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ W) as (P9 & no9 & so9 & _ & _ & (b9 & Sb9 & Lb9) & _ & Q9).
     rewrite Snp in Sb9. injection Sb9 as <-. rewrite L2 in Lb9. injection Lb9 as <- <-.
@@ -97,7 +101,7 @@ Proof.
     intros ->. exact (CollWalk.nodup_disj rs 0 i k Nr ltac:(lia) I1 Ik).
   - exact (cam_ok_w lp PB no so m bnp bsp Cam Snp Ssp L2 L1).
 Qed.
-Theorem script_hold_ow : forall S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k, scr_tab BhvVM.vm_tab S0 = true -> scr_oth S0 = true ->
+Theorem script_hold_ow : forall S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k, scr_tab BhvVM.vm_tab S0 = true -> scr_oth S0 = true -> pol S0 = false ->
   Genv.find_symbol G object_list_processor._gObjectPool = Some pool -> Genv.find_symbol G object_list_processor._gObjectListArray = Some la ->
   Genv.find_symbol G object_list_processor._gFreeObjectList = Some fl -> Genv.find_symbol G object_list_processor._gObjectLists = Some gol ->
   Genv.find_symbol G object_list_processor._gMarioObject = Some gmo -> Genv.find_symbol G object_helpers._gCurrentObject = Some bco ->
@@ -113,12 +117,12 @@ Theorem script_hold_ow : forall S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB 
   LidPlace.holdp G m' /\ OtherKeep.Hk lp pool la PB no so rs k m m' /\ SurfSame.LK lp PB no m m' /\ OtherKeep.SDk lp pool k m m'
     /\ (forall v, LidHold.rd_view G m = Some v -> LidHold.rd_view G m' = Some v) /\ OtherKeep.same_scr pool k m m' /\ ListRel.LSR G k m m' /\ SpawnWalk.GFP lp m'.
 Proof.
-  intros S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k C1 C2 Hp Hl Hf Hgl Hmo Hco Snp L2 Pv Ssp L1 OB W Au Ta N (i & Hi & Ik & I12).
+  intros S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k C1 C2 Npo Hp Hl Hf Hgl Hmo Hco Snp L2 Pv Ssp L1 OB W Au Ta N (i & Hi & Ik & I12).
   destruct (spk S0) eqn:Es.
-  - refine (script_hold_lm 13%nat S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k C1 C2 _ Hp Hl Hf Hgl Hmo Hco Snp L2 Pv Ssp L1 OB W Au Ta N _).
+  - refine (script_hold_lm 13%nat S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k C1 C2 Npo _ Hp Hl Hf Hgl Hmo Hco Snp L2 Pv Ssp L1 OB W Au Ta N _).
     + intros X. rewrite Es in X. discriminate X.
     + exists i. exact (conj Hi (conj Ik (fun _ => proj2 Hi))).
-  - refine (script_hold_lm 12%nat S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k C1 C2 (fun _ => eq_refl) Hp Hl Hf Hgl Hmo Hco Snp L2 Pv Ssp L1 OB W Au Ta N _).
+  - refine (script_hold_lm 12%nat S0 pool la fl gol gmo sdp gdi bm bco bnp bsp PB no so m rs fs k C1 C2 Npo (fun _ => eq_refl) Hp Hl Hf Hgl Hmo Hco Snp L2 Pv Ssp L1 OB W Au Ta N _).
     exists i. exact (conj Hi (conj Ik (fun Q => I12 (nspb_of _ _ Q eq_refl)))).
 Qed.
 End ENTRY.
