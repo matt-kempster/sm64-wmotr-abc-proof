@@ -1,10 +1,10 @@
 (* ======================================================================= *)
 (* EnvStage.v -- three clauses of BuddyEnv.buddy_env through the stages of   *)
 (* HoldFrame's update_objects that are not object walks.                     *)
-(*   env3      be_ptr, be_flr, be_gfx.  (be_file is one statement with       *)
+(*   env3      be_ptr, be_flr, be_gfx, be_rcs.  (be_file is one statement with       *)
 (*             lid-t1's SavePin.sav_pin: env_mk takes it by name.)           *)
 (*   KE        what a stage leaves alone: the surfaces (HoldSame.SF) and the *)
-(*             words of gMarioState and gGfxPoolEnd                          *)
+(*             words of EnvUnl.two's globals                                 *)
 (*   ke_env    KE keeps env3                                                *)
 (*   e_blind, e_counter, e_stores, e_tsend, e_debug2, e_mplat, e_platform,   *)
 (*   e_clear, e_unload (with EnvUnl.unl_two)   the stages                   *)
@@ -191,12 +191,13 @@ Qed.
 
 Theorem e_unload : OP.call_rel G (fun m => Pj ClearKeep.pf_off m /\ env3 m) env3 OLP._unload_deactivated_objects.
 Proof.
-  intros bf fd m0 vargs t m vr S F (HA & [A B (bpe & bg & o & S1 & S2 & L)]) E.
+  intros bf fd m0 vargs t m vr S F (HA & [A B (bpe & bg & o & S1 & S2 & L) Rc]) E.
   pose proof (EnvUnl.unl_two lp (pf := ClearKeep.pf_off) H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0 pool Hp bf fd m0 vargs t m vr S F (HF.an_pc lp bm bc oc0 SafeB m0 HA) E) as K.
   constructor.
   - intros bp bs Sb Ss. rewrite (K _ bp (or_introl eq_refl) Sb). exact (A bp bs Sb Ss).
   - exact (e_unload_flr bf fd m0 vargs t m vr S F (conj HA B) E).
   - exists bpe, bg, o. split; [ exact S1 | split; [ exact S2 | ] ]. rewrite (K _ bpe (or_intror (or_introl eq_refl)) S1). exact L.
+  - intros b Sb. rewrite (K _ b (or_intror (or_intror (or_introl eq_refl))) Sb). exact (Rc b Sb).
 Qed.
 
 (* a step that writes only the globals W, and no block that is no global's *)
@@ -209,7 +210,7 @@ Proof.
   { intros id I. pose proof (proj1 (forallb_forall _ _) Q id I) as X. cbv beta in X. apply negb_true_iff in X. exact X. }
   constructor.
   - apply (sc_sf lp bm m0 m O). intros ch b z [(id & Hi & Sb) | (no & (bg & Sn & Ln) & _)].
-    + exact (Kg id b Sb (N id (or_intror (or_intror Hi))) ch z).
+    + exact (Kg id b Sb (N id (in_or_app two _ _ (or_intror Hi))) ch z).
     + exact (Kd b (pool_dyn lp bm m0 O bg b no Sn Ln) ch z).
   - intros id b I Sb. exact (Kg id b Sb (N id (in_or_app _ _ _ (or_introl I))) Mint32 0).
 Qed.
@@ -272,7 +273,7 @@ Proof.
 Qed.
 Theorem e_clear : OP.call_rel G (fun m => Pj ClearKeep.pf_on m /\ env3 m) env3 OLP._clear_dynamic_surfaces.
 Proof.
-  intros bf fd m vargs t m' vr Sf Ff (HA & [A B C]) Ev. pose proof (pj_ow lp bm bc oc0 SafeB _ m HA) as O. pose proof (pj_ph lp bm bc oc0 SafeB _ m HA) as Ph.
+  intros bf fd m vargs t m' vr Sf Ff (HA & [A B C Rc]) Ev. pose proof (pj_ow lp bm bc oc0 SafeB _ m HA) as O. pose proof (pj_ph lp bm bc oc0 SafeB _ m HA) as Ph.
   rewrite (OP.fun_of lp _ _ _ (linked12_LO_surface_load lp H12) ClearKeep.dm_cds bf fd Sf Ff) in Ev.
   pose proof (OP.funcall_nil_args G m surface_load.f_clear_dynamic_surfaces vargs t m' vr eq_refl Ev) as Va. subst vargs.
   destruct (ClearRun.cds_run G (ClearKeep.cenv_G lp H12) (ClearKeep.csp_G lp H12) m t m' vr Ev) as [(-> & _) | (bns & bsa & v1 & w1 & m1 & bnn & bna & v2 & w2 & m2 & bdp & _ & S2 & _ & _ & St1 & _ & S4 & _ & _ & St2 & S5 & D)];
@@ -298,5 +299,6 @@ Proof.
   - apply (clr_flr m m' O); [ intros b Sb z; exact (Kg _ b Sb eq_refl _ z) | exact Kd | | exact B ].
     intros b Sb j Hj. change (Genv.find_symbol G surface_load._gDynamicSurfacePartition = Some bdp) in S5. rewrite S5 in Sb. injection Sb as <-. exact (Z0 j Hj).
   - destruct C as (bpe & bg & o & E1 & E2 & L). exists bpe, bg, o. split; [ exact E1 | split; [ exact E2 | ] ]. rewrite (Kg _ bpe E1 eq_refl). exact L.
+  - intros b Sb. rewrite (Kg _ b Sb eq_refl). exact (Rc b Sb).
 Qed.
 End ENV.

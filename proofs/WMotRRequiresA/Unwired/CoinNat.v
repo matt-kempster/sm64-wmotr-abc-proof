@@ -129,7 +129,7 @@ Section COIN.
     - destruct (B1 E) as (b2 & o2 & Li2 & D). rewrite Li in Li2. injection Li2 as <- <-.
       destruct D as [(D & _) | (no1 & (bn & Sn & Ln) & D)]; [ left; exact D | right; right ].
       rewrite Snp in Sn. injection Sn as <-.
-      rewrite (x_ld lp pool k0 nb0 Hnb0 _ m m1 _ _ _ (w_nb _ _ _ _ _ _ _ _ _ _ _ _ HI) (proj1 R1) Snp eq_refl eq_refl), Lnp in Ln. injection Ln as <- <-.
+      rewrite (x_ld lp pool Hp k0 nb0 Hnb0 _ m m1 _ _ _ (w_nb _ _ _ _ _ _ _ _ _ _ _ _ HI) (proj1 R1) Snp eq_refl eq_refl), Lnp in Ln. injection Ln as <- <-.
       split; [ reflexivity | cbn [size_chunk]; unfold OW.SI_SPAN in *; lia ].
     - destruct (B2 E) as (b2 & o2 & Li2 & D & _). rewrite Li in Li2. injection Li2 as <- <-. right. left. exact D.
   Qed.

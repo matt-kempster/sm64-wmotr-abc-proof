@@ -11,6 +11,7 @@
 (*            under him: LidHold.ds)                                        *)
 (* No wall pushes his point: HoldMore.walls_off (his_walls).               *)
 (*   be_gfx   gGfxPoolEnd points into gGfxPools                             *)
+(*   be_rcs   the first word of bhvBowserCourseRedCoinStar                  *)
 (* env_b checks them; BuddyStart runs it at the real start.                 *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)

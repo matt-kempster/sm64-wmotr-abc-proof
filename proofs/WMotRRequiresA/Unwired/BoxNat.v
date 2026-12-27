@@ -415,8 +415,8 @@ Proof.
   split; [ split; [ exact (SpawnHold.spw_back _ _ _ _ _ _ _ _ _ _ I (proj1 Sa)) | split; [ exists lo, n, ac; auto | exact (hk_t _ _ _ _ _ _ _ _ _ _ _ Ka H) ] ] | ].
   split; [ | exact K ]. split; [ | split; [ | split; [ exact St | split; [ | exact Sm ] ] ] ].
   - constructor; [ exact (Mem.unchanged_on_nextblock _ _ _ (proj1 R)) | exact H | exact Sd | | | ].
-    + intros L0. exact (SpawnHold.keep_gl lp pool k0 rs W a b _ _ _ _ _ R Hco eq_refl L0).
-    + intros ch q v L0. exact (SpawnHold.keep_gl lp pool k0 rs W a b _ _ _ _ _ R Hcc eq_refl L0).
+    + intros L0. exact (SpawnHold.keep_gl lp pool Hp k0 rs W a b _ _ _ _ _ R Hco eq_refl L0).
+    + intros ch q v L0. exact (SpawnHold.keep_gl lp pool Hp k0 rs W a b _ _ _ _ _ R Hcc eq_refl L0).
     + intros ch d v Q L0. apply (K ch d v); [ | exact L0 ]. intros i Hi. specialize (Q i Hi). unfold D2. lia.
   - intros ch d v Q L0. apply (K ch d v); [ | exact L0 ]. intros i Hi. exact (proj1 (Q i Hi)).
   - exact (LU.calm_kd D2 a b K ltac:(unfold D2; intros; lia)).

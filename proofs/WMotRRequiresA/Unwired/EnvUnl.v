@@ -1,6 +1,6 @@
 (* ======================================================================= *)
 (* EnvUnl.v -- unload_deactivated_objects writes neither gMarioState nor     *)
-(* gGfxPoolEnd (`two`).  LidUnl's walk, for a relation on named globals:     *)
+(* gGfxPoolEnd nor the Bowser star's script (`two`).  LidUnl's walk, over them: *)
 (* unload_object by UnloadSharp's footprint, the respawn OR by ow_resp.      *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)

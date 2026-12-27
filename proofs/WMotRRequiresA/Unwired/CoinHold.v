@@ -242,7 +242,7 @@ Definition Bc (m m' : mem) : Prop := forall ch q v, Mem.load ch m bcc q = Some v
 Lemma walk_co : forall m m', CO m -> SpW m -> WI (Mem.nextblock m) m' -> WR (Mem.nextblock m) m m' -> CO m' /\ KS m m' /\ Bc m m'.
 Proof.
   intros m m' [A B C D] P I R. pose proof (SH.keep_hk lp pool bco la fl gol PB no so Hp k0 rs m0 Vr CoinNat.Wc m m' P I R) as K.
-  pose proof (SH.wrel_fr lp pool k0 rs CoinNat.Wc m m' R) as F.
+  pose proof (SH.wrel_fr lp pool Hp k0 rs CoinNat.Wc m m' R) as F.
   assert (KW : KS m m').
   { intros ch d v W L. pose proof (size_chunk_pos ch) as Sz.
     apply (SH.keep_ld lp pool bco la fl gol Hp k0 rs CoinNat.Wc m m' ch d v P R); [ | exact L ]. exists (460, 532). cbn [fst snd].
@@ -255,7 +255,7 @@ Proof.
     + apply (bw_ow lp pool la bco PB no so Gl k0 rs m m' K); [ | | exact D ].
       * exact (LinkWalk.i_co _ _ _ _ _ _ _ _ _ (SW.j_l _ _ _ _ _ _ _ _ _ _ _ _ I)).
       * intros ch d v W L. apply (KW ch d v); [ | exact L ]. intros i Hi. right. exact (W i Hi).
-  - intros ch q v L. exact (SH.keep_gl lp pool k0 rs CoinNat.Wc m m' ch _ bcc q v R Hcc eq_refl L).
+  - intros ch q v L. exact (SH.keep_gl lp pool Hp k0 rs CoinNat.Wc m m' ch _ bcc q v R Hcc eq_refl L).
 Qed.
 Lemma tgt_ids : forall id, id = area._gPlayerSpawnInfos \/ id = wmotr_level_data._wmotr_seg7_macro_objs ->
   In id NBL /\ existsb (Pos.eqb id) ldr = false /\ id <> OLP._gObjectPool /\ id <> OLP._gObjectListArray /\ id <> OB._gCurrentObject /\ id <> BS._gCurBhvCommand.
