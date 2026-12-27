@@ -236,8 +236,12 @@ Definition at_start (l : lid) : bool := (l_off l =? 0) || (l_off l =? 32).
    frames its clock is at most 0x3FFF *)
 Definition READ : Z := 171.             (* CUTSCENE_READ_MESSAGE *)
 Definition msg0 (v : view) : bool := implb (v_cut v =? READ) ((v_shot v =? 0) && (0 <=? v_ctm v) && (v_ctm v <=? 16383)).
+(* the clock bound holds with or without a requested stop: from 0x4000 on the
+   first shot could still ask for one.  Kept by play_cutscene's tail (it adds
+   one below 0x3FFF, and LOOP = the shot's duration ends the shot) *)
+Definition msgt (v : view) : bool := implb ((v_cut v =? READ) && (v_shot v =? 0)) ((0 <=? v_ctm v) && (v_ctm v <=? 16383)).
 Definition holdv (v : view) : bool :=
-  implb (v_cut v =? 0) ((v_ctm v =? 0) && (v_shot v =? 0))
+  implb (v_cut v =? 0) ((v_ctm v =? 0) && (v_shot v =? 0)) && msgt v
   && implb (Z.testbit (v_time v) T_REQ) (isin (v_act v) STOPA || isin (v_cut v) STOPC && msg0 v)
   && (Z.of_nat (length (v_buds v)) <=? 1)
   && forallb (fun b => placed b && implb (busy b) (talk v) && isin (b_a b) [0; 2; 3]) (v_buds v)

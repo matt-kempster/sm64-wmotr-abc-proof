@@ -65,6 +65,7 @@ Record CAM (v w : view) : Prop := {
   c_pos : 0 <= v_cut w;
   c_req : Z.testbit (v_time w) T_REQ = true ->
     isin (v_cut w) STOPC = true \/ Z.testbit (v_time v) T_REQ = true /\ (isin (v_cut v) STOPC = false \/ isin (v_act v) STOPA = true);
+  c_mt : msgt w = true;
   c_msg : Z.testbit (v_time w) T_REQ = true -> isin (v_act v) STOPA = true \/ msg0 w = true;
   c_act : Z.testbit (v_time w) T_ACT = Z.testbit (v_time v) T_ACT }.
 
@@ -132,6 +133,7 @@ Proof.
     destruct (Z.eq_dec (v_cut v) 0) as [E0 | N0]; [ | apply (c_new _ _ C); congruence ].
     destruct (c_idle _ _ C E0 E) as (-> & ->). rewrite E0 in H. cbn [Z.eqb implb] in H. apply andb_prop in H as [A B].
     apply Z.eqb_eq in A, B. exact (conj A B).
+  - exact (c_mt _ _ C).
   - destruct (Z.testbit (v_time w) T_REQ) eqn:T; [ | reflexivity ]. cbn [implb].
     destruct (c_msg _ _ C T) as [M | M]; [ rewrite M; reflexivity | ]. rewrite M, andb_true_r.
     destruct (c_req _ _ C T) as [X | (X & Y)]; [ rewrite X; apply orb_true_r | ].
@@ -286,18 +288,16 @@ Qed.
    its first shot, whose end clears it).  Done: CamHole.ch_spec, 412
    of the 496 bodies change none of the cells nor Mario's state (byte 48 is a
    hole, the globals are out of FP).  They also never turn on bit 11 of
-   the flags (CamHole.FK, for r_ini).  CamEffTab computes the effects of 61 of
-   the 71 live bodies left (soundness still to prove).  Left: that proof,
-   update_camera's own body, play_cutscene and CamEffTab.ef_left.
-   FOUND (by reading, 2026-12-26): Hcam AS STATED IS FALSE on states H allows
-   and the game never makes.  Two facts are missing, and no conjunct of Fw or
-   HH gives them:
-   - the cutscene arrays, sCameraTriggers and the dance tables hold their
-     initializers (writable globals, not in TabDef.tab_ids): with another
-     function or duration in sCutscenePrepareCannon[0], c_prep fails;
-   - CUTSCENE_READ_MESSAGE in its first shot has timer <= 0x3FFF also while no
-     time stop is asked for (msg0 is only claimed under T_REQ): from 0x4000 on
-     the shot may ask for the stop, and c_msg fails.
+   the flags (CamHole.FK, for r_ini).  CamEff.ef_sound: the effects of 61 of
+   the 71 live bodies left.  Left: update_camera's own body, play_cutscene
+   and the rest of CamEffTab.ef_left.
+   Needed on top, by reading (without them Hcam is false on phantom states):
+   the shot arrays, sCameraTriggers and the dance tables hold their
+   initializers (now TabDef.TABS, in Fw), and READ_MESSAGE's first shot has
+   timer <= 0x3FFF with or without a stop request (now LidHold.msgt).
+   STILL OPEN beside the walk: r_unl.  save_file_do_save (the cap switch
+   shot, cap_switch_save) writes gSaveBuffer: a signature and the backup copy,
+   never courseStars, but CamHole's frame has all of gSaveBuffer in ch_FP.
    The slice's end writes gCameraMovementFlags (|= CAM_MOVE_PAUSE_SCREEN
    when Start is pressed), a cell H reads: bit 11 alone, kept
    (LvlSave.tail_flag, fxf_HH). *)

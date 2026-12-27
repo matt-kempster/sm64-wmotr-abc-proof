@@ -128,6 +128,7 @@ Proof.
   intros v t bs D H. pose proof D as (T1 & T2 & Ib & Lb). unfold holdv in *. repeat (apply andb_prop in H as [H ?]).
   repeat (apply andb_true_intro; split); cbn [v_lids v_time v_buds v_act v_cut drop].
   - exact H.
+  - assumption.
   - rewrite T1. assumption.
   - match goal with K : (Z.of_nat _ <=? 1) = true |- _ => apply Z.leb_le in K end. apply Z.leb_le. lia.
   - apply forallb_forall. intros b I. match goal with K : forallb _ (v_buds v) = true |- _ => exact (proj1 (forallb_forall _ _) K b (Ib b I)) end.
