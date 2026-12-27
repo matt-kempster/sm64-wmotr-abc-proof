@@ -83,7 +83,7 @@ Qed.
 Lemma ent_w : entry w = true -> act = v_act v /\ st = v_st v /\ entry v = true /\ held w = false.
 Proof.
   intros E. pose proof E as E0. unfold entry in E. cbn [vw v_act v_ox v_oz] in E. apply andb_prop in E as (E & E3). apply andb_prop in E as (E1 & E2).
-  apply Z.eqb_eq in E1. destruct F as (_ & _ & [(Ea & Es) | (Ea & _)]); [ | rewrite E1 in Ea; discriminate Ea ].
+  apply Z.eqb_eq in E1. destruct F as (_ & _ & [(Ea & Es) | (Ea & _)] & _); [ | rewrite E1 in Ea; discriminate Ea ].
   split; [ exact Ea | split; [ exact Es | split ] ].
   - unfold entry. rewrite <- Ea, E1, E2, E3. reflexivity.
   - unfold held. cbn [vw v_act]. rewrite E1. reflexivity.
@@ -113,16 +113,24 @@ Proof.
   destruct (d0_w l D1) as (Dv & E). destruct (unl_w E l I U) as (U0 & _). rewrite U0 in H. cbn [negb orb] in H.
   pose proof (proj1 (forallb_forall _ _) H l I) as K. cbv beta in K. rewrite Dv in K. discriminate K.
 Qed.
+Lemma lead_w : HF.lead v = true -> HF.lead w = true.
+Proof.
+  intros H. unfold HF.lead in *. cbn [vw v_unl v_lids]. destruct (bool_dec u true) as [U | U]; [ | apply not_true_is_false in U; rewrite U; reflexivity ].
+  apply orb_true_iff. right. apply forallb_forall. intros l I. change (HF.lag w l) with (HF.lag v l).
+  destruct (proj2 (proj2 (proj2 (proj2 F))) l I U) as [U0 | C0].
+  - rewrite U0 in H. cbn [negb orb] in H. exact (proj1 (forallb_forall _ _) H l I).
+  - unfold HF.lag. rewrite C0. change (0 =? PREP) with false. rewrite andb_false_r. reflexivity.
+Qed.
 Lemma gent_w : HF.gent v = true -> HF.gent w = true.
 Proof.
   intros H. unfold HF.gent in *. cbn [vw v_unl v_lids]. destruct (u && negb (held w) && existsb gone (v_lids v)) eqn:X; [ | reflexivity ]. cbn [implb].
   apply andb_prop in X as (X & G0). apply andb_prop in X as (U & Nh). apply negb_true_iff in Nh. pose proof G0 as G1. apply existsb_exists in G1 as (l & I & _).
   destruct (proj1 (proj2 F) l I U Nh) as (U0 & N0). rewrite U0, N0, G0 in H. cbn [negb andb implb] in H.
-  destruct F as (_ & _ & [(Ea & _) | (_ & T)]); [ | destruct (entry_far H T) ]. unfold entry in *. cbn [vw v_act v_ox v_oz]. rewrite Ea. exact H.
+  destruct F as (_ & _ & [(Ea & _) | (_ & T)] & _); [ | destruct (entry_far H T) ]. unfold entry in *. cbn [vw v_act v_ox v_oz]. rewrite Ea. exact H.
 Qed.
 Lemma talk_w : talk w = true -> talk v = true.
 Proof.
-  intros H. destruct F as (_ & _ & [(Ea & Es) | (_ & T)]); [ | exact T ]. unfold talk in *. cbn [vw v_act v_st v_sx v_sz v_ox v_oz] in H. rewrite <- Ea, <- Es. exact H.
+  intros H. destruct F as (_ & _ & [(Ea & Es) | (_ & T)] & _); [ | exact T ]. unfold talk in *. cbn [vw v_act v_st v_sx v_sz v_ox v_oz] in H. rewrite <- Ea, <- Es. exact H.
 Qed.
 End VIEW.
 
@@ -426,11 +434,18 @@ Proof.
     as (u & act & st & ob & rc & b & E' & F & Fr & Ty & _).
   pose proof (e_view _ _ _ _ _ _ _ _ _ _ _ _ E') as Rw. pose proof (e_run _ _ _ _ _ _ _ _ _ _ _ _ E') as Rn'. pose proof (e_view _ _ _ _ _ _ _ _ _ _ _ _ E) as Rv.
   assert (S1' : HF.S1 lp pool la m -> HF.S1 lp pool la m') by exact (t_S1 m k0 v b0 rs bco bcc gmo bmp bob brc bsv A P m' Fr _ Rw eq_refl).
+  assert (PS : SavePin.pins G m').
+  { destruct St0 as (_ & _ & (fl & Lf & Df) & N1 & N2). rewrite (SavePin.view_cut _ _ _ Rv) in Df, N1. rewrite (SavePin.view_obj _ _ _ Rv) in N2.
+    split; [ exact (proj1 (e_sav _ _ _ _ _ _ _ _ _ _ _ _ E')) | split; [ | unfold SavePin.cut_no; rewrite (SavePin.view_cut _ _ _ Rw), (SavePin.view_obj _ _ _ Rw); cbn [vw v_cut v_obj] ] ].
+    - exists fl. rewrite (SavePin.view_cut _ _ _ Rw). cbn [vw v_cut]. split; [ | exact Df ].
+      unfold gl in Lf |- *. destruct (Genv.find_symbol G camera._gCameraMovementFlags) as [bfl|] eqn:Sfl; [ | discriminate Lf ]. rewrite CM.load_eq in Lf |- *.
+      rewrite (t_gl m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Mint16signed _ bfl 0 Sfl) by (vm_compute; reflexivity). exact Lf.
+    - split; [ exact N1 | ]. destruct (proj1 (proj2 (proj2 (proj2 F)))) as [-> | Ob]; [ exact N2 | ]. intros Eo. injection Eo as ->. discriminate Ob. }
   split; [ | split; [ | split; [ | split; [ exact Bp' | split; [ | split ] ] ] ] ].
-  - split; [ split; [ exact Hh' | split; [ exact (HoldSame.sf_stat lp m m' (t_sf m k0 v b0 rs bco bcc gmo bmp bob brc bsv A P m' Fr) (proj1 St0)) | exact (proj1 (e_sav _ _ _ _ _ _ _ _ _ _ _ _ E')) ] ] | ].
+  - split; [ split; [ exact Hh' | split; [ exact (HoldSame.sf_stat lp m m' (t_sf m k0 v b0 rs bco bcc gmo bmp bob brc bsv A P m' Fr) (proj1 St0)) | exact PS ] ] | ].
     destruct Hi as [-> | ->]; destruct Hs as ((v1 & Rv1 & Q) & S0); rewrite Rv in Rv1; injection Rv1 as <-; (split; [ | exact (S1' S0) ]); exists (vw v u act st ob rc b); (split; [ exact Rw | ]).
-    + apply andb_prop in Q as (Q & Q3). apply andb_prop in Q as (Q1 & Q2). rewrite (weq_w v u act st ob rc b F Q1), (gent_w v u act st ob rc b F Q2), (nod0_w v u act st ob rc b F Q3). reflexivity.
-    + apply andb_prop in Q as (Q1 & Q3). rewrite (weq_w v u act st ob rc b F Q1), (nod0_w v u act st ob rc b F Q3). reflexivity.
+    + apply andb_prop in Q as (Q & Q4). apply andb_prop in Q as (Q & Q3). apply andb_prop in Q as (Q1 & Q2). rewrite (lead_w v u act st ob rc b F Q4), (weq_w v u act st ob rc b F Q1), (gent_w v u act st ob rc b F Q2), (nod0_w v u act st ob rc b F Q3). reflexivity.
+    + apply andb_prop in Q as (Q & Q4). apply andb_prop in Q as (Q1 & Q3). rewrite (lead_w v u act st ob rc b F Q4), (weq_w v u act st ob rc b F Q1), (nod0_w v u act st ob rc b F Q3). reflexivity.
   - exact (t_more m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr Rn' u act st ob rc b Rw F Ty Mo).
   - exact (t_PL m k0 v b0 rs bco bcc gmo bmp bob brc bsv P m' Fr).
   - constructor.

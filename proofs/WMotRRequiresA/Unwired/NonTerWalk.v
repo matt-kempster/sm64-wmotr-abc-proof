@@ -111,7 +111,7 @@ Definition FS (i : HF.stg) (m : mem) : Prop := An m /\ H5 i m.
 Lemma hh_late : forall m, HH HF.Sn0 m -> HH HF.Sn1 m.
 Proof.
   intros m (C & (v & V & Q) & S). split; [ exact C | split; [ | exact S ] ]. exists v. split; [ exact V | ].
-  apply andb_prop in Q as (Q & Q3). apply andb_prop in Q as (Q1 & _). rewrite Q1, Q3. reflexivity.
+  apply andb_prop in Q as (Q & Q4). apply andb_prop in Q as (Q & Q3). apply andb_prop in Q as (Q1 & _). rewrite Q1, Q3, Q4. reflexivity.
 Qed.
 Lemma h5_late : forall m, H5 HF.Sn0 m -> H5 HF.Sn1 m.
 Proof. intros m (H & R). exact (conj (hh_late m H) R). Qed.
@@ -232,7 +232,7 @@ Qed.
 Theorem k_h5a : forall i, i = HF.Sn0 \/ i = HF.Sn1 -> H5 i m -> H5 i m'.
 Proof.
   intros i Hi (A & B & C & D & E). pose proof (k_hh i Hi A) as A'. split; [ exact A' | split; [ exact (k_more B) | split; [ exact (k_place C) | split ] ] ].
-  - exact (k_env D (proj2 (proj2 (proj1 A')))).
+  - exact (k_env D (proj1 (proj2 (proj2 (proj1 A'))))).
   - exact (k_lists E).
 Qed.
 End KEEP.

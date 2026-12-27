@@ -92,26 +92,35 @@ Hypothesis B : v_buds v0 = [b0].
 Definition locked (l : lid) : bool := live l && (l_a l =? 0) && (l_p l =? 0).
 
 Lemma prt : implb (v_cut v0 =? 0) ((v_ctm v0 =? 0) && (v_shot v0 =? 0)) = true
-  /\ implb (Z.testbit (v_time v0) T_REQ) (isin (v_act v0) STOPA || isin (v_cut v0) STOPC) = true
+  /\ implb (Z.testbit (v_time v0) T_REQ) (isin (v_act v0) STOPA || isin (v_cut v0) STOPC && msg0 v0) = true
   /\ placed b0 = true /\ implb (busy b0) (talk v0) = true /\ isin (b_a b0) [0; 2; 3] = true
   /\ forallb at_start (v_lids v0) = true.
 Proof.
   pose proof H as K. unfold holdv in K. rewrite B in K. cbn [forallb] in K. sb. repeat (split; [ assumption | ]). assumption.
 Qed.
 
+Lemma prt_mt : msgt v0 = true.
+Proof. pose proof H as K. unfold holdv in K. sb. assumption. Qed.
+
+(* sObjectCutscene: kept, or one of his three requests (never the cap
+   switch's 161, SavePin.cut_no) *)
+Definition obk (ob : Z) : Prop := ob = v_obj v0 \/ isin ob [0; 150; 162] = true.
 (* what the buddy's run must leave *)
 Definition Fin (u : bool) (act st ob rc : Z) (b : bud) : Prop :=
   holdv (vw v0 u act st ob rc b) = true
   /\ (forall l, In l (v_lids v0) -> u = true -> held (vw v0 u act st ob rc b) = false -> v_unl v0 = true /\ held v0 = false)
-  /\ (act = v_act v0 /\ st = v_st v0 \/ act = A_READ /\ talk v0 = true).
+  /\ (act = v_act v0 /\ st = v_st v0 \/ act = A_READ /\ talk v0 = true) /\ obk ob
+  (* he unlocks only with no cutscene on: the shot's clock is not on yet (HoldFrame.lead) *)
+  /\ (forall l, In l (v_lids v0) -> u = true -> v_unl v0 = true \/ v_cut v0 = 0).
 
 Lemma mkH : forall u act st ob rc b,
-  implb (Z.testbit (v_time v0) T_REQ) (isin act STOPA || isin (v_cut v0) STOPC) = true ->
+  implb (Z.testbit (v_time v0) T_REQ) (isin act STOPA || isin (v_cut v0) STOPC && msg0 v0) = true ->
   placed b = true -> implb (busy b) (talk (vw v0 u act st ob rc b)) = true -> isin (b_a b) [0; 2; 3] = true ->
   (forall l, In l (v_lids v0) -> lid_ok (vw v0 u act st ob rc b) l = true) -> holdv (vw v0 u act st ob rc b) = true.
 Proof.
   intros u act st ob rc b K1 K2 K3 K4 K5. destruct prt as (P1 & _ & _ & _ & _ & P6). unfold holdv.
-  cbn [vw v_cut v_ctm v_shot v_time v_act v_buds v_lids length forallb]. rewrite P1, K1, K2, K3, K4, P6. cbn [andb].
+  change (msgt (vw v0 u act st ob rc b)) with (msgt v0). change (msg0 (vw v0 u act st ob rc b)) with (msg0 v0). rewrite prt_mt.
+  cbn [vw v_cut v_ctm v_shot v_time v_act v_buds v_lids length forallb]. rewrite P1, K2, K3, K4, P6. cbn [andb]. rewrite K1. cbn [andb].
   apply forallb_forall. exact K5.
 Qed.
 
@@ -146,7 +155,7 @@ Proof.
     + apply ib. intros K. exact (proj1 (ib _ _) P4 (Bb K)).
     + intros l I. pose proof (holdv_lid v0 l H I) as K. unfold lid_ok in K |- *. cbn [vw v_unl]. destruct (v_unl v0); [ | exact K ].
       unfold d2 in K. rewrite Nh in K. cbn [andb] in K. rewrite orb_false_r in K. apply orb_true_intro. left. exact K.
-  - split; [ intros l _ U _; split; assumption | left; split; reflexivity ].
+  - split; [ intros l _ U _; split; assumption | split; [ left; split; reflexivity | split; [ left; reflexivity | intros l _ U; left; exact U ] ] ].
 Qed.
 
 (* ---- talking ---- *)
@@ -161,33 +170,33 @@ Proof.
   - left. apply Z.eqb_eq. assumption.
   - right. split; [ apply Z.eqb_eq | apply Z.leb_le ]; assumption.
 Qed.
-Lemma req : implb (Z.testbit (v_time v0) T_REQ) (isin A_READ STOPA || isin (v_cut v0) STOPC) = true.
+Lemma req : implb (Z.testbit (v_time v0) T_REQ) (isin A_READ STOPA || isin (v_cut v0) STOPC && msg0 v0) = true.
 Proof.
   destruct prt as (_ & P2 & _). apply ib. intros K. pose proof (proj1 (ib _ _) P2 K) as Q.
   destruct tk_act as [E | (E & _)]; rewrite E in Q; exact Q.
 Qed.
 
-Lemma fin_talk : forall u st ob rc a s, a = 3 /\ st <= 8 \/ a = 0 ->
+Lemma fin_talk : forall u st ob rc a s, obk ob -> a = 3 /\ st <= 8 \/ a = 0 ->
   (forall l, In l (v_lids v0) -> lid_ok (vw v0 u A_READ st ob rc (bb b0 a s 0)) l = true
-     /\ (u = true -> held (vw v0 u A_READ st ob rc (bb b0 a s 0)) = true)) ->
+     /\ (u = true -> held (vw v0 u A_READ st ob rc (bb b0 a s 0)) = true /\ (v_unl v0 = true \/ v_cut v0 = 0))) ->
   Fin u A_READ st ob rc (bb b0 a s 0).
 Proof.
-  intros u st ob rc a s HA HL. split.
+  intros u st ob rc a s Ob HA HL. split.
   - apply mkH; [ exact req | exact (proj1 (proj2 (proj2 prt))) | | | intros l I; exact (proj1 (HL l I)) ].
     + destruct HA as [(-> & Hs) | ->]; [ | reflexivity ]. pose proof tk as T. unfold talk in T |- *. sb.
       cbn [vw v_act v_st v_sx v_sz v_ox v_oz]. rewrite (proj2 (Z.leb_le _ _) Hs).
       repeat match goal with K : near _ _ = true |- _ => rewrite K; clear K end. reflexivity.
     + destruct HA as [(-> & _) | ->]; reflexivity.
-  - split; [ | right; exact (conj eq_refl tk) ]. intros l I U K. rewrite (proj2 (HL l I) U) in K. discriminate K.
+  - split; [ | split; [ right; exact (conj eq_refl tk) | split; [ exact Ob | intros l I U; exact (proj2 (proj2 (HL l I) U)) ] ] ]. intros l I U K. rewrite (proj1 (proj2 (HL l I) U)) in K. discriminate K.
 Qed.
 (* no lid is unlocked, and none is unlocked now *)
 Definition none_unl : Prop := forall l, In l (v_lids v0) -> v_unl v0 = false.
 Lemma nu_held : held v0 = false -> none_unl.
 Proof. intros Nh l I. exact (proj1 (busy_free bz Nh l I)). Qed.
-Lemma fin_free : none_unl -> forall st ob rc a s, a = 3 /\ st <= 8 \/ a = 0 ->
+Lemma fin_free : none_unl -> forall st ob rc a s, obk ob -> a = 3 /\ st <= 8 \/ a = 0 ->
   Fin (v_unl v0) A_READ st ob rc (bb b0 a s 0).
 Proof.
-  intros Nu st ob rc a s HA. apply fin_talk; [ exact HA | ]. intros l I. pose proof (busy_lids bz l I) as K.
+  intros Nu st ob rc a s Ob HA. apply fin_talk; [ exact Ob | exact HA | ]. intros l I. pose proof (busy_lids bz l I) as K.
   rewrite (Nu l I) in K |- *. split; [ exact K | discriminate ].
 Qed.
 (* the camera's shot is over: no lid is left *)
@@ -199,17 +208,17 @@ Qed.
 
 Section READ8.
 (* s = 1: only the camera's requests change *)
-Lemma fin_cam : forall ob rc, ob = v_obj v0 \/ isin ob STOPC = false -> v_cut v0 = 0 /\ rc <> PREP \/ rc = v_rec v0 ->
+Lemma fin_cam : forall ob rc, obk ob -> ob = v_obj v0 \/ isin ob STOPC = false -> v_cut v0 = 0 /\ rc <> PREP \/ rc = v_rec v0 ->
   Fin (v_unl v0) A_READ 8 ob rc (bb b0 3 (b_s b0) 0).
 Proof.
-  intros ob rc O R. destruct (held v0) eqn:Hh; [ | apply fin_free; [ exact (nu_held Hh) | left; lia ] ].
+  intros ob rc Ob O R. destruct (held v0) eqn:Hh; [ | apply fin_free; [ exact (nu_held Hh) | exact Ob | left; lia ] ].
   assert (Hh' : held (vw v0 (v_unl v0) A_READ 8 ob rc (bb b0 3 (b_s b0) 0)) = true).
   { pose proof (held3 Hh) as (_ & Es & Er & _). unfold held in Hh |- *. rewrite B in Hh. cbn [forallb] in Hh. sb.
     cbn [vw bb v_act v_st v_sx v_sz v_ox v_oz v_time v_cut v_obj v_buds b_a b_s b_r forallb]. rewrite Es, Er.
     assert (Oc : isin ob STOPC = false) by (destruct O as [-> | O]; [ apply negb_true_iff; assumption | exact O ]). rewrite Oc.
     repeat match goal with K : near _ _ = true |- _ => rewrite K; clear K | K : bitoff _ _ = true |- _ => rewrite K; clear K
       | K : (0 <=? _) = true |- _ => rewrite K; clear K | K : negb (isin (v_cut v0) _) = true |- _ => rewrite K; clear K end. reflexivity. }
-  apply fin_talk; [ left; lia | ]. intros l I. split; [ | intros _; exact Hh' ].
+  apply fin_talk; [ exact Ob | left; lia | ]. intros l I. split; [ | intros U; split; [ exact Hh' | left; exact U ] ].
   pose proof (busy_lids bz l I) as K. unfold lid_ok. cbn [vw v_unl]. destruct (v_unl v0) eqn:U; [ | exact K ].
   destruct K as (_ & K). apply orb_true_intro. right. unfold d2 in K |- *. rewrite Hh'. apply andb_prop in K as (_ & K). cbn [andb].
   destruct (lclk l) as [c|]; [ | discriminate K ]. unfold cam in K |- *. cbn [vw v_cut v_shot v_ctm v_rec].
@@ -221,19 +230,19 @@ Lemma fin_cam_st : v_act v0 = A_READ -> Fin (v_unl v0) A_READ (v_st v0) (v_obj v
 Proof.
   intros Ar. destruct tk_act as [E | (_ & S)]; [ rewrite Ar in E; discriminate E | ]. destruct (held v0) eqn:Hh.
   - assert (S8 : v_st v0 = 8) by (unfold held in Hh; sb; apply Z.eqb_eq; assumption).
-    rewrite S8. apply fin_cam; [ left | right ]; reflexivity.
-  - apply fin_free; [ exact (nu_held Hh) | left; lia ].
+    rewrite S8. apply fin_cam; [ left | left | right ]; reflexivity.
+  - apply fin_free; [ exact (nu_held Hh) | left; reflexivity | left; lia ].
 Qed.
 (* THE UNLOCK: s = 0 and the first dialog is answered *)
-Lemma fin_unl : v_cut v0 = 0 -> b_s b0 = 0 -> b_r b0 = 1 -> forall ob, isin ob STOPC = false -> Fin true A_READ 8 ob 0 (bb b0 3 1 0).
+Lemma fin_unl : v_cut v0 = 0 -> b_s b0 = 0 -> b_r b0 = 1 -> forall ob, obk ob -> isin ob STOPC = false -> Fin true A_READ 8 ob 0 (bb b0 3 1 0).
 Proof.
-  intros C S0 R1 ob O. assert (N1 : b_s b0 <> 1) by lia. pose proof (nheld (or_intror (or_introl N1))) as Nh.
+  intros C S0 R1 ob Ob O. assert (N1 : b_s b0 <> 1) by lia. pose proof (nheld (or_intror (or_introl N1))) as Nh.
   assert (Hh : held (vw v0 true A_READ 8 ob 0 (bb b0 3 1 0)) = true).
   { pose proof tk as T. pose proof req as Q. rewrite C in Q. unfold talk in T. sb. unfold held.
     cbn [vw bb v_act v_st v_sx v_sz v_ox v_oz v_time v_cut v_obj v_buds b_a b_s b_r forallb]. rewrite R1, O, C.
     assert (Qb : bitoff (v_time v0) T_REQ = true) by (unfold bitoff; destruct (Z.testbit (v_time v0) T_REQ); [ discriminate Q | reflexivity ]).
     rewrite Qb. repeat match goal with K : near _ _ = true |- _ => rewrite K; clear K end. reflexivity. }
-  apply fin_talk; [ left; lia | ]. intros l I. split; [ | intros _; exact Hh ].
+  apply fin_talk; [ exact Ob | left; lia | ]. intros l I. split; [ | intros _; split; [ exact Hh | right; exact C ] ].
   destruct (busy_free bz Nh l I) as (_ & K). unfold locked in K. sb.
   repeat match goal with E : (_ =? _) = true |- _ => apply Z.eqb_eq in E end.
   unfold lid_ok. cbn [vw v_unl]. apply orb_true_intro. right. unfold d2, lclk. rewrite Hh.
@@ -241,9 +250,9 @@ Proof.
   cbn [clk Z.eqb andb]. unfold cam. cbn [vw v_cut v_rec]. rewrite C. reflexivity.
 Qed.
 (* the unlock when no live lid was found: there is no lid at all *)
-Lemma fin_unl0 : b_s b0 <> 1 -> forallb (fun l => negb (live l)) (v_lids v0) = true -> forall ob rc s, Fin true A_READ 8 ob rc (bb b0 3 s 0).
+Lemma fin_unl0 : b_s b0 <> 1 -> forallb (fun l => negb (live l)) (v_lids v0) = true -> forall ob rc s, obk ob -> Fin true A_READ 8 ob rc (bb b0 3 s 0).
 Proof.
-  intros S0 D ob rc s. apply fin_talk; [ left; lia | ]. intros l I. exfalso.
+  intros S0 D ob rc s Ob. apply fin_talk; [ exact Ob | left; lia | ]. intros l I. exfalso.
   destruct (busy_free bz (nheld (or_intror (or_introl S0))) l I) as (_ & K). unfold locked in K. sb.
   pose proof (proj1 (forallb_forall _ _) D l I) as K. cbv beta in K. rewrite negb_true_iff in K. congruence.
 Qed.
@@ -470,20 +479,21 @@ Proof.
 Qed.
 Ltac sx16 := rewrite ?sext_small by lia.
 
+Ltac okb := first [ left; reflexivity | right; reflexivity ].
 Section TALK.
 Hypothesis A3 : b_a b0 = 3.
 Notation S8b m := (St m (v_unl v0) A_READ 8 (v_obj v0) (v_rec v0) b0).
 Lemma nuS : b_s b0 <> 1 \/ b_r b0 <> 1 -> none_unl v0.
 Proof. intros K. apply (nu_held v0 b0 H0 B0 A3). apply (nheld v0 b0 B0). tauto. Qed.
 (* nothing but the requests moved, and the lids do not care *)
-Lemma fin_req : forall ob rc, ob = v_obj v0 /\ rc = v_rec v0 \/ none_unl v0 -> Fin v0 (v_unl v0) A_READ 8 ob rc (bb b0 (b_a b0) (b_s b0) 0).
+Lemma fin_req : forall ob rc, obk v0 ob -> ob = v_obj v0 /\ rc = v_rec v0 \/ none_unl v0 -> Fin v0 (v_unl v0) A_READ 8 ob rc (bb b0 (b_a b0) (b_s b0) 0).
 Proof.
-  intros ob rc K. rewrite A3. destruct K as [(-> & ->) | K].
-  - apply (fin_cam v0 b0 H0 B0 A3); [ left; reflexivity | right; reflexivity ].
-  - apply (fin_free v0 b0 H0 B0 A3 K). left. lia.
+  intros ob rc Ob K. rewrite A3. destruct K as [(-> & ->) | K].
+  - apply (fin_cam v0 b0 H0 B0 A3); [ left; reflexivity | left; reflexivity | right; reflexivity ].
+  - apply (fin_free v0 b0 H0 B0 A3 K); [ exact Ob | left; lia ].
 Qed.
-Lemma fin_go : none_unl v0 -> forall ob rc s, Fin v0 (v_unl v0) A_READ 9 ob rc (bb b0 0 s 0).
-Proof. intros K ob rc s. apply (fin_free v0 b0 H0 B0 A3 K). right. reflexivity. Qed.
+Lemma fin_go : none_unl v0 -> forall ob rc s, obk v0 ob -> Fin v0 (v_unl v0) A_READ 9 ob rc (bb b0 0 s 0).
+Proof. intros K ob rc s Ob. apply (fin_free v0 b0 H0 B0 A3 K); [ exact Ob | right; reflexivity ]. Qed.
 
 Theorem cannon_run : forall m d1 d2 t0 m' vr, S8b m -> b_r b0 = 1 ->
   eval_funcall function_entry2 ge m (Internal OB.f_bobomb_buddy_cannon_dialog) [d1; d2] t0 m' vr -> Ok m'.
@@ -496,38 +506,38 @@ Proof.
     replace (Int.unsigned (Int.repr (b_s b0))) with 0 by (rewrite Es; reflexivity). hit. LidStep.forget. sq.
     intros vq m1 C. drop. destruct (Hcod _ _ _ _ _ _ _ _ _ _ _ T C) as (r & -> & Rr & K). clear C T.
     sq. sx16. rewrite LidStep.eq_repr by lia. destruct (r =? 0) eqn:Er; sq.
-    + fin. destruct K as [(_ & T) | [(_ & T) | (_ & _ & T)]]; out T; apply fin_req; right; exact Nu.
+    + fin. destruct K as [(_ & T) | [(_ & T) | (_ & _ & T)]]; out T; apply fin_req; [ okb | right; exact Nu | okb | right; exact Nu | okb | right; exact Nu ].
     + apply Z.eqb_neq in Er. destruct K as [(E & _) | [(E & _) | (Ec & Eo & T)]]; [ contradiction | contradiction | ].
       intros vs m2 C. pose proof (Hsave _ _ _ _ _ _ _ _ _ T C) as T2. clear C T. rename T2 into T. lds T. sg.
       intros vn m3 C. drop. destruct (Hnear _ _ _ _ _ _ _ _ _ _ T (proj1 (proj2 (proj2 (prt v0 b0 H0 B0)))) Sg C) as (T2 & K).
       clear C T. rename T2 into T. lds T. destruct K as [(-> & D) | (o & ->)]; sq.
-      * sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. rewrite A3. apply (fin_unl0 v0 b0 H0 B0 A3); [ lia | rewrite L0; exact D ].
-      * sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. rewrite A3. apply (fin_unl v0 b0 H0 B0 A3); [ congruence | exact Es | exact R1 | reflexivity ].
+      * sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. rewrite A3. apply (fin_unl0 v0 b0 H0 B0 A3); [ lia | rewrite L0; exact D | okb ].
+      * sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. rewrite A3. apply (fin_unl v0 b0 H0 B0 A3); [ congruence | exact Es | exact R1 | okb | reflexivity ].
   - (* the camera's shot *)
     replace (Int.unsigned (Int.repr (b_s b0))) with 1 by (rewrite Es; reflexivity). hit. LidStep.forget. sg.
     intros vn m1 C. drop. destruct (Hnear _ _ _ _ _ _ _ _ _ _ T (proj1 (proj2 (proj2 (prt v0 b0 H0 B0)))) Sg C) as (T2 & _).
     clear C T. rename T2 into T. sg. intros vc m2 C. apply (Hco _ _ _ _ _ _ _ _ _ _ T) in C. clear T.
     destruct C as [(-> & T) | [(-> & Ec & T) | (-> & Ec & Erc & T)]]; lds T; sq.
-    + fin. out T. apply fin_req. left. split; reflexivity.
-    + fin. out T. rewrite A3. apply (fin_cam v0 b0 H0 B0 A3); [ right; reflexivity | left; split; [ congruence | discriminate ] ].
+    + fin. out T. apply fin_req; [ okb | left; split; reflexivity ].
+    + fin. out T. rewrite A3. apply (fin_cam v0 b0 H0 B0 A3); [ okb | right; reflexivity | left; split; [ congruence | discriminate ] ].
     + sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. rewrite A3.
-      apply (fin_free v0 b0 H0 B0 A3); [ apply (nu_done v0 b0 H0 B0 A3); [ congruence | exact Erc ] | left; lia ].
+      apply (fin_free v0 b0 H0 B0 A3); [ apply (nu_done v0 b0 H0 B0 A3); [ congruence | exact Erc ] | okb | left; lia ].
   - (* the second dialog *)
     assert (Nu : none_unl v0) by (apply nuS; left; lia).
     replace (Int.unsigned (Int.repr (b_s b0))) with 2 by (rewrite Es; reflexivity). hit. LidStep.forget. sq.
     intros vq m1 C. drop. destruct (Hcod _ _ _ _ _ _ _ _ _ _ _ T C) as (r & -> & Rr & K). clear C T.
     sq. sx16. rewrite LidStep.eq_repr by lia.
-    assert (T : exists ob rc, St m1 (v_unl v0) A_READ 8 ob rc b0) by (destruct K as [(_ & T) | [(_ & T) | (_ & _ & T)]]; do 2 eexists; exact T).
-    destruct T as (ob & rc & T). lds T. destruct (r =? 0); sq.
-    + fin. out T. apply fin_req. right. exact Nu.
-    + sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. rewrite A3. apply (fin_free v0 b0 H0 B0 A3 Nu). left. lia.
+    assert (T : exists ob rc, obk v0 ob /\ St m1 (v_unl v0) A_READ 8 ob rc b0) by (destruct K as [(_ & T) | [(_ & T) | (_ & _ & T)]]; do 2 eexists; (split; [ | exact T ]); okb).
+    destruct T as (ob & rc & Ob & T). lds T. destruct (r =? 0); sq.
+    + fin. out T. apply fin_req; [ exact Ob | right; exact Nu ].
+    + sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. rewrite A3. apply (fin_free v0 b0 H0 B0 A3 Nu); [ exact Ob | left; lia ].
   - (* let go *)
     assert (Nu : none_unl v0) by (apply nuS; left; lia).
     replace (Int.unsigned (Int.repr (b_s b0))) with 3 by (rewrite Es; reflexivity). hit. LidStep.forget. sq.
     intros vq m1 C. drop. pose proof (Hnpc0 _ _ _ _ _ _ _ T C) as T2. clear C T. rename T2 into T. lds T. sg.
-    sts St_f T. sg. sto_o 28 T. sg. sts St_i T. sg. sts St_a T. sg. sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. apply fin_go. exact Nu.
+    sts St_f T. sg. sto_o 28 T. sg. sts St_i T. sg. sts St_a T. sg. sts St_s T. sq. fin. out T. cbn [bb b_a b_s b_i]. apply fin_go; [ exact Nu | okb ].
   - pose proof (un_s _ 0 Rs ltac:(lia) N0). pose proof (un_s _ 1 Rs ltac:(lia) N1). pose proof (un_s _ 2 Rs ltac:(lia) N2). pose proof (un_s _ 3 Rs ltac:(lia) N3).
-    miss. cbn [seq_of_labeled_statement]. sq. fin. out T. apply fin_req. left. split; reflexivity.
+    miss. cbn [seq_of_labeled_statement]. sq. fin. out T. apply fin_req; [ okb | left; split; reflexivity ].
 Qed.
 End TALK.
 
@@ -550,18 +560,18 @@ Proof.
       assert (Nu : none_unl v0) by (apply (nuS A); right; lia).
       replace (Int.unsigned (Int.repr (b_r b0))) with 0 by (rewrite Es; reflexivity). hit. LidStep.forget. sq.
       intros vc m2 C. drop. destruct (Hcod _ _ _ _ _ _ _ _ _ _ _ T C) as (r & -> & Rr' & K). clear C T.
-      assert (T : exists ob rc, St m2 (v_unl v0) A_READ 8 ob rc b0) by (destruct K as [(_ & T) | [(_ & T) | (_ & _ & T)]]; do 2 eexists; exact T).
-      destruct T as (ob & rc & T). lds T. sq. rewrite LidStep.eq_repr by lia. destruct (r =? 0); sq.
-      * fin. out T. apply (fin_req A). right. exact Nu.
+      assert (T : exists ob rc, obk v0 ob /\ St m2 (v_unl v0) A_READ 8 ob rc b0) by (destruct K as [(_ & T) | [(_ & T) | (_ & _ & T)]]; do 2 eexists; (split; [ | exact T ]); okb).
+      destruct T as (ob & rc & Ob & T). lds T. sq. rewrite LidStep.eq_repr by lia. destruct (r =? 0); sq.
+      * fin. out T. apply (fin_req A); [ exact Ob | right; exact Nu ].
       * intros vd m3 C. drop. pose proof (Hnpc0 _ _ _ _ _ _ _ T C) as T2. clear C T. rename T2 into T. lds T. sg.
-        sts St_f T. sg. sto_o 28 T. sg. sts St_i T. sg. sts St_a T. sq. fin. out T. cbn [bb b_a b_s b_i]. apply (fin_go A). exact Nu.
+        sts St_f T. sg. sto_o 28 T. sg. sts St_i T. sg. sts St_a T. sq. fin. out T. cbn [bb b_a b_s b_i]. apply (fin_go A); [ exact Nu | exact Ob ].
     + (* the cannon *)
       replace (Int.unsigned (Int.repr (b_r b0))) with 1 by (rewrite Es; reflexivity). hit. LidStep.forget. sq.
       apply cond_any; sq; callee Fcan m2 EV; pose proof (cannon_run A _ _ _ _ _ _ T Es EV) as R; sq; fin; exact R.
     + pose proof (un_s _ 0 Rr ltac:(lia) N0). pose proof (un_s _ 1 Rr ltac:(lia) N1).
-      miss. cbn [seq_of_labeled_statement]. sq. fin. out T. apply (fin_req A). left. split; reflexivity.
+      miss. cbn [seq_of_labeled_statement]. sq. fin. out T. apply (fin_req A); [ okb | left; split; reflexivity ].
   - fin. out T. rewrite A, Ar. apply (fin_cam_st v0 b0 H0 B0 A Ar).
-  - fin. out T. rewrite A. apply (fin_free v0 b0 H0 B0 A); [ | left; lia ].
+  - fin. out T. rewrite A. apply (fin_free v0 b0 H0 B0 A); [ | okb | left; lia ].
     apply (nu_held v0 b0 H0 B0 A). apply (nheld v0 b0 B0). right. right. right. rewrite Aw. discriminate.
 Qed.
 
