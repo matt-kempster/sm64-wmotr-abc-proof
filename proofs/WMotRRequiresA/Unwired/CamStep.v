@@ -285,9 +285,19 @@ Qed.
    with no cutscene on) and LidHold.msg0 (READ_MESSAGE owns a stop only in
    its first shot, whose end clears it).  Done: CamHole.ch_spec, 412
    of the 496 bodies change none of the cells nor Mario's state (byte 48 is a
-   hole, the globals are out of FP).  Left: update_camera's own body, play_cutscene
-   and CamLive's list; the other cutscenes by one more walk that allows
-   `c->cutscene = 0` and the timer.
+   hole, the globals are out of FP).  They also never turn on bit 11 of
+   the flags (CamHole.FK, for r_ini).  CamEffTab computes the effects of 61 of
+   the 71 live bodies left (soundness still to prove).  Left: that proof,
+   update_camera's own body, play_cutscene and CamEffTab.ef_left.
+   FOUND (by reading, 2026-12-26): Hcam AS STATED IS FALSE on states H allows
+   and the game never makes.  Two facts are missing, and no conjunct of Fw or
+   HH gives them:
+   - the cutscene arrays, sCameraTriggers and the dance tables hold their
+     initializers (writable globals, not in TabDef.tab_ids): with another
+     function or duration in sCutscenePrepareCannon[0], c_prep fails;
+   - CUTSCENE_READ_MESSAGE in its first shot has timer <= 0x3FFF also while no
+     time stop is asked for (msg0 is only claimed under T_REQ): from 0x4000 on
+     the shot may ask for the stop, and c_msg fails.
    The slice's end writes gCameraMovementFlags (|= CAM_MOVE_PAUSE_SCREEN
    when Start is pressed), a cell H reads: bit 11 alone, kept
    (LvlSave.tail_flag, fxf_HH). *)

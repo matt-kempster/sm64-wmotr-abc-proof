@@ -31,11 +31,12 @@ Lemma kval_ok : forall ge e le m a n v, kval a = Some n -> eval_expr ge e le m a
 Proof.
   intros ge e le m a. induction a; intros n v K E; try discriminate K; cbn [kval] in K.
   - destruct (type_eq t tint) as [-> | ]; [ | discriminate K ]. injection K as <-. inv E; [ auto | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ].
-  - destruct b; try discriminate K. destruct (type_eq t tint) as [-> | ]; [ | discriminate K ].
-    destruct (kval a1) as [i|] eqn:K1; [ | discriminate K ]. destruct (kval a2) as [j|] eqn:K2; [ | discriminate K ]. injection K as <-.
-    inv E; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ].
+  - destruct b; try discriminate K; (destruct (type_eq t tint) as [-> | ]; [ | discriminate K ]);
+      (destruct (kval a1) as [i|] eqn:K1; [ | discriminate K ]); (destruct (kval a2) as [j|] eqn:K2; [ | discriminate K ]);
+      try (destruct (Int.ltu j Int.iwordsize) eqn:Lt; [ | discriminate K ]); injection K as <-;
+    (inv E; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ]);
     match goal with A : eval_expr _ _ _ _ a1 _, B : eval_expr _ _ _ _ a2 _, S : sem_binary_operation _ _ _ _ _ _ _ = _ |- _ =>
-      destruct (IHa1 _ _ eq_refl A) as (-> & T1); destruct (IHa2 _ _ eq_refl B) as (-> & T2); rewrite T1, T2 in S; cbn in S; injection S as <- end. auto.
+      destruct (IHa1 _ _ eq_refl A) as (-> & T1); destruct (IHa2 _ _ eq_refl B) as (-> & T2); rewrite T1, T2 in S; cbn in S; try rewrite Lt in S; injection S as <- end; auto.
 Qed.
 Lemma fl_rhs_ok : forall ge e le m t r f v2 v, fl_rhs t r = true -> le ! t = Some (Vint f) -> eval_expr ge e le m r v2 -> sem_cast v2 (typeof r) tshort m = Some v ->
   exists f', v = Vint (Int.sign_ext 16 f') /\ (Int.testbit f' 11 = true -> Int.testbit f 11 = true).

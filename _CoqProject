@@ -606,6 +606,7 @@ proofs/WMotRRequiresA/Unwired/CamWrites.v
 proofs/WMotRRequiresA/Unwired/CamFlag.v
 proofs/WMotRRequiresA/Unwired/CamHoleTab.v
 proofs/WMotRRequiresA/Unwired/CamHole.v
+proofs/WMotRRequiresA/Unwired/CamEffTab.v
 proofs/WMotRRequiresA/Unwired/CamLive.v
 proofs/WMotRRequiresA/Unwired/CamStep.v
 proofs/WMotRRequiresA/Unwired/SavePin.v

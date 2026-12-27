@@ -30,6 +30,8 @@ Fixpoint kval (a : expr) : option int :=
   match a with
   | Econst_int n ty => if type_eq ty tint then Some n else None
   | Ebinop Cop.Oor x y ty => if type_eq ty tint then match kval x, kval y with Some i, Some j => Some (Int.or i j) | _, _ => None end else None
+  | Ebinop Cop.Oshl x y ty => if type_eq ty tint then match kval x, kval y with
+      | Some i, Some j => if Int.ltu j Int.iwordsize then Some (Int.shl i j) else None | _, _ => None end else None
   | _ => None end.
 Definition fl_rhs (t : ident) (r : expr) : bool :=
   match r with
