@@ -85,6 +85,19 @@ Proof.
   exact (W U L En hd s x y z r H O (andb_true_intro (conj N Hy)) Fy Fr Hr).
 Qed.
 
+(* floats: a finite one is not over itself, nor over itself plus 0..60 *)
+Lemma cle_refl : forall y, F32 y = true -> Float32.cmp Cle y y = true.
+Proof. intros y F. apply (WallOff.cmp_R Cle); [ exact F | exact F | right; reflexivity ]. Qed.
+Lemma add_up : forall lo hi y o, Z.abs lo <= 20000 -> Z.abs hi <= 20000 -> btw lo hi y = true -> btw 0 60 o = true -> Float32.cmp Cle y (Float32.add y o) = true.
+Proof.
+  intros lo hi y o A B Hy Ho. destruct (WallOff.btw_iin _ _ _ A B Hy) as (_ & _ & By & _). destruct (WallOff.btw_iin 0 60 o ltac:(lia) ltac:(lia) Ho) as (_ & _ & Bo & _).
+  destruct (WallOff.btw_v 0 60 o ltac:(lia) ltac:(lia) Ho) as (_ & Ro & _).
+  destruct (WallOff.add_v 15 y o ltac:(unfold WallOff.kr; lia) ltac:(unfold WallOff.kr; lia) By Bo) as ((Fs & _) & V).
+  apply (WallOff.cmp_R Cle); [ exact (proj1 By) | exact Fs | ]. rewrite V.
+  eapply Rle_trans; [ | apply (WallOff.rnd_mono (Binary.B2R 24 128 y)); lra ].
+  right. symmetry. apply Generic_fmt.round_generic; [ apply Generic_fmt.valid_rnd_N | apply Binary.generic_format_B2R ].
+Qed.
+
 (* the partition arrays are old blocks, and the wall lists are made of them *)
 Definition lists_ok (ge : genv) (m : mem) : Prop :=
   (forall id bp, In id part_ids -> Genv.find_symbol ge id = Some bp -> Mem.valid_block m bp)

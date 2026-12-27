@@ -254,10 +254,10 @@ Definition vchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool :=
       && (negb (LH.v_unl v) || Nat.eqb nl 0 || part_b LH.outb ge m)
       && Nat.eqb (List.length (LH.v_lids v)) nl && Nat.eqb (List.length (LH.v_buds v)) 1 && Bool.eqb (LH.v_unl v) unl
   | None => false end.
-Definition hchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool := vchk nl unl ge m && ds_b ge m && LidPlace.places_b nl 7 ge m && stat_b ge m && SavePin.pins_b ge m && cam_b ge m.
+Definition hchk (nl : nat) (unl : bool) (ge : genv) (m : mem) : bool := vchk nl unl ge m && ds_b ge m && LidPlace.places_b nl 7 ge m && stat_b ge m && SavePin.pins_b SavePin.Y_ENT ge m && cam_b ge m.
 
 Definition facts (nl : nat) (unl : bool) (ge : genv) (m : mem) : Prop :=
-  (LidPlace.holdp_b ge m /\ (SurfMore.st0 ge m /\ SurfMore.sns ge m) /\ SavePin.pins ge m) /\ exists v, LH.rd_view ge m = Some v /\ List.length (LH.v_lids v) = nl
+  (LidPlace.holdp_b ge m /\ (SurfMore.st0 ge m /\ SurfMore.sns ge m) /\ SavePin.pins SavePin.Y_ENT ge m) /\ exists v, LH.rd_view ge m = Some v /\ List.length (LH.v_lids v) = nl
     /\ List.length (LH.v_buds v) = 1%nat /\ LH.v_unl v = unl /\ cam_at ge m.
 
 Lemma hchk_sound : forall nl unl ge m, ObjWorld.part_cells ge m -> hchk nl unl ge m = true -> facts nl unl ge m.

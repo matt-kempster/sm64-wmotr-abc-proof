@@ -4,7 +4,7 @@
 (*   sma_run    set_mario_action(m, 4915, 0): bytes 4..8 and 12..32 of his   *)
 (*              state only                                                  *)
 (*   hk_world, hk_quiet   the wall searches' world through HoldKeep.HK0      *)
-(*   spawn_run  the handler: x z kept, y over -8000 if it was over -7900,    *)
+(*   spawn_run  the handler: x z kept, y over -8000 if it was over 2600,    *)
 (*              and every byte of KC kept (KC: any bytes off its writes)     *)
 (* EmaEntry closes the section hypotheses: SMA (set_mario_animation, from    *)
 (* SmaFoot.sma_foot) and the facts of the memory at the call.               *)
@@ -64,11 +64,11 @@ Proof using K.
   - intros hd b o d P Nd D. exact (hk_node _ _ _ K hd b o d P Nd D).
   - intros hd b o ch d P O D1 D2. exact (hk_surf _ _ _ K hd b o ch d P O D1 D2).
 Qed.
-Theorem hk_quiet : forall X Z, quiet ge m X Z -> quiet ge m' X Z.
+Theorem hk_quiet : forall X lb Z, quiet ge m X lb Z -> quiet ge m' X lb Z.
 Proof using All.
-  intros X Z (Gr & c & Ec & Q). split; [ exact Gr | ]. exists c. split; [ exact Ec | ]. intros hd s y r H O Fy Fr Hr.
+  intros X lb Z (Gr & c & Ec & Q). split; [ exact Gr | ]. exists c. split; [ exact Ec | ]. intros hd s y r H O Hb Fy Fr Hr.
   pose proof (hk_wh _ _ H) as H0. pose proof (wh_ph ge _ _ _ H0 (cell_rg _ _ _ Gr Ec)) as P. apply (on_iff ge m m' K _ _ P) in O.
-  intros b o ->. destruct (Q hd _ y r H0 O Fy Fr Hr b o eq_refl) as (R & w & Wf & J). split; [ exact R | ]. exists w. split; [ | exact J ].
+  intros b o ->. destruct (Q hd _ y r H0 O Hb Fy Fr Hr b o eq_refl) as (R & w & Wf & J). split; [ exact R | ]. exists w. split; [ | exact J ].
   assert (E : forall ch d, 0 <= d -> d + size_chunk ch <= 48 -> CM.load ch m' b (u o + d) = CM.load ch m b (u o + d)).
   { intros ch d D1 D2. rewrite !CM.load_eq. pose proof (hk_surf _ _ _ K hd b o ch d P O D1 D2) as S. unfold samev, same, Ptrofs.add in S.
     pose proof (Ptrofs.unsigned_range o). pose proof (size_chunk_pos ch).
@@ -151,7 +151,7 @@ Hypothesis Nbs : bs <> bm.
 Variable m : mem.
 Variables (y v : float32).
 Hypothesis WO : world ge bm m.
-Hypothesis QU : quiet ge m x z.
+Hypothesis QU : quiet ge m x (fi 2500) z.
 Hypothesis SO : sine_ok ge m.
 Hypothesis Lx : Mem.load Mfloat32 m bm 60 = Some (Vsingle x).
 Hypothesis Ly : Mem.load Mfloat32 m bm 64 = Some (Vsingle y).
@@ -162,7 +162,7 @@ Hypothesis Lo : Mem.load Mint32 m bm 136 = Some (Vptr bo (Ptrofs.repr oo)).
 Hypothesis Lb : Mem.load Mint32 m bm 152 = Some (Vptr bb ob).
 Hypothesis Lw : Mem.load Mint16signed m bm 118 = Some (Vint (Int.repr (-11000))).
 Hypothesis Vo : Mem.valid_block m bo.
-Hypothesis Hy : btw (-7900) 8000 y = true.
+Hypothesis Hy : btw 2600 8000 y = true.
 Hypothesis Hv : btw (-100) 100 v = true.
 (* bytes the handler does not write *)
 Variable KC : reg.
@@ -193,7 +193,7 @@ Proof using All.
   { intros ch d w L R. eapply fr_keep; [ exact F1 | exact L | ]. intros i Hi (_ & Q). lia. }
   stp. stp. callee (res_f ge _ _ (p_an PS)) m2 EV. apply (SMA _ _ _ _ F1) in EV as (HK2 & N2 & E2 & U2).
   assert (N12 : Ple (Mem.nextblock m) (Mem.nextblock m2)) by exact (Ple_trans _ _ _ (proj1 F1) N2).
-  pose proof (hk_world ge bm m m2 HK2 N12 WO) as W2. pose proof (hk_quiet ge bm m m2 HK2 N12 WO _ _ QU) as Q2.
+  pose proof (hk_world ge bm m m2 HK2 N12 WO) as W2. pose proof (hk_quiet ge bm m m2 HK2 N12 WO _ _ _ QU) as Q2.
   assert (K2 : forall ch d w, Mem.load ch m bm d = Some w -> d + size_chunk ch <= 72 \/ 76 <= d /\ d + size_chunk ch <= 80 \/ 96 <= d -> Mem.load ch m2 bm d = Some w)
     by (intros ch d w L R; rewrite E2; exact (K1 _ _ _ L R)).
   assert (V2 : Mem.valid_block m2 bo) by (pose proof (fr_valid _ _ _ _ F1 Vo) as V; unfold Mem.valid_block in *; eapply Plt_Ple_trans; eassumption).

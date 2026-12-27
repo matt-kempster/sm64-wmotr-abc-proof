@@ -36,7 +36,7 @@ Variables pool la : block.
 Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
 Hypothesis Hl : Genv.find_symbol G OLP._gObjectListArray = Some la.
 Notation S1 := (HF.S1 lp pool la).
-Notation core := (HF.core lp).
+Notation core := (HF.core lp SavePin.Y_ENT).
 Notation r9 := (HF.r9 pool la).
 Notation act0 := (HF.act0 pool).
 Notation dead := (HF.dead lp).

@@ -447,7 +447,7 @@ Proof.
     as (u & act & st & ob & rc & b & E' & F & Fr & Ty & _).
   pose proof (e_view _ _ _ _ _ _ _ _ _ _ _ _ E') as Rw. pose proof (e_run _ _ _ _ _ _ _ _ _ _ _ _ E') as Rn'. pose proof (e_view _ _ _ _ _ _ _ _ _ _ _ _ E) as Rv.
   assert (S1' : HF.S1 lp pool la m -> HF.S1 lp pool la m') by exact (t_S1 m k0 v b0 rs bco bcc gmo bmp bob brc bsv A P m' Fr _ Rw eq_refl).
-  assert (PS : SavePin.pins G m').
+  assert (PS : SavePin.pins (HF.thr i) G m').
   { destruct St0 as (_ & _ & ((fl & Lf & Df) & N1 & N2 & N3) & Lw & Sm). rewrite (SavePin.view_cut _ _ _ Rv) in Df, N1, N3. rewrite (SavePin.view_obj _ _ _ Rv) in N2.
     split; [ exact (proj1 (e_sav _ _ _ _ _ _ _ _ _ _ _ _ E')) | split; [ split; [ | unfold SavePin.cut_no; rewrite (SavePin.view_cut _ _ _ Rw), (SavePin.view_obj _ _ _ Rw); cbn [vw v_cut v_obj] ] | ] ].
     - exists fl. rewrite (SavePin.view_cut _ _ _ Rw). cbn [vw v_cut]. split; [ | exact Df ].

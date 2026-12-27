@@ -408,7 +408,7 @@ Proof using All.
         apply orb_prop in T as [T | T]; [ left | right; apply andb_prop in T as (T & _) ]; apply Z.eqb_eq in T; exact T. }
       pose proof (DD Da) as E2. unfold on_dlg in OD. rewrite <- E2 in OD. rewrite (proj1 (OD Da eq_refl)) in T. discriminate T. }
   destruct (ema_head lp H12 bm SafeB MWF Hcall Hgms Hnoa Hchase Hstore HnsBM HnsAB HnsBC Hrc Hrr Hra Hlsf Hbm Hwin Hintl
-              c m ai (v_sx v) y (v_sz v) Hb HF Hsl La P (ab_h _ _ _ _ _ _ _ _ _ AB) (strip_calm _ _ _ _ _ WO Ns) vargs t m' vr Hev)
+              c m ai (v_sx v) y (v_sz v) Hb HF Hsl La P (ab_h _ _ _ _ _ _ _ _ _ AB) (strip_calm _ _ _ _ _ _ WO Ns) vargs t m' vr Hev)
     as [(_ & ->) | (ma & m2 & w & vr1 & t1 & [Fa Ia Y _ Gv Ev F2 (le & t2 & le1 & o1' & L1 & X)])].
   { apply PUSH; [ intros _; congruence | reflexivity ]. }
   destruct (FS_rd lp bm MWF (MF.Frame_start c m) Hb ma (proj1 Fa)) as (Oa & Wa & Ka & ca & Rca & Bca).

@@ -112,7 +112,7 @@ Definition H5 (i : HF.stg) (m : mem) : Prop := HH i m /\ HM.more G m /\ BP.bplac
 Definition FS (i : HF.stg) (m : mem) : Prop := An m /\ H5 i m.
 Lemma hh_late : forall m, HH HF.Sn0 m -> HH HF.Sn1 m.
 Proof.
-  intros m (C & (v & V & Q) & S). split; [ exact C | split; [ | exact S ] ]. exists v. split; [ exact V | ].
+  intros m ((C1 & C2 & C3) & (v & V & Q) & S). split; [ exact (conj C1 (conj C2 (SavePin.pins_weak G m C3))) | split; [ | exact S ] ]. exists v. split; [ exact V | ].
   apply andb_prop in Q as (Q & Q4). apply andb_prop in Q as (Q & Q3). apply andb_prop in Q as (Q1 & _). rewrite Q1, Q3, Q4. reflexivity.
 Qed.
 Lemma h5_late : forall m, H5 HF.Sn0 m -> H5 HF.Sn1 m.

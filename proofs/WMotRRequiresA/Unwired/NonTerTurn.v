@@ -198,9 +198,9 @@ Proof.
 Qed.
 Lemma t_sav : SavePin.sav_pin G m -> SavePin.sav_pin G m'.
 Proof. intros (f & L & B). exists f. split; [ apply cg; [ vm_compute; reflexivity | exact L ] | exact B ]. Qed.
-Lemma t_pins : (exists v, rd_view G m = Some v) -> SavePin.pins G m -> SavePin.pins G m'.
+Lemma t_pins : (exists v, rd_view G m = Some v) -> forall c, SavePin.pins c G m -> SavePin.pins c G m'.
 Proof.
-  intros (v & V). pose proof (Vw v V) as V'. apply SavePin.pins_gl.
+  intros (v & V) c. pose proof (Vw v V) as V'. apply SavePin.pins_gl.
   - intros id x [-> | ->] L; (apply cg; [ vm_compute; reflexivity | exact L ]).
   - rewrite (SavePin.view_cut _ _ _ V), (SavePin.view_cut _ _ _ V'). reflexivity.
   - rewrite (SavePin.view_obj _ _ _ V), (SavePin.view_obj _ _ _ V'). reflexivity.
@@ -351,7 +351,7 @@ Proof.
     - unfold gl, HoldSame.MS, M_PZ. rewrite Hbm_sym, CM.load_eq, (Mem.load_store_same _ _ _ _ _ _ S2). reflexivity. }
   destruct Wv as (x & z & Vg). destruct (mk_same v x z Nn Ne) as (Q1 & Q2 & Q3 & Q4 & Q5 & Q6 & Q7 & Q8 & Q9 & Q10). set (w := HoldSame.mk v (v_time v) x z) in *.
   destruct H as (A & B & C & D & E & Cb). destruct A as (Hc & Hs). pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
-  assert (Cg : HF.core lp g).
+  assert (Cg : HF.core lp SavePin.Y_ENT g).
   { refine (HoldSame.hs_core lp pool la Hp Hl m g v w S F Hc V Vg _ eq_refl (fun U _ => conj U Q3) (HoldSame.sv_sav lp pool Hp m g S _ (SavePin.low_vw G m g v w V Vg _ (fun X => X)))).
     - rewrite Q1. exact Hv.
     - intros y Y. destruct P as (x1 & z1 & m1 & S1 & S2). unfold SavePin.hgt, gl in *. rewrite Hbm_sym, CM.load_eq in *.

@@ -16,7 +16,7 @@
 (*   saw; and with no current area the statement does not run at all).       *)
 (*   low_y (2026-12-27): his height at the entry, for EmaEntry.entry_drop:   *)
 (*   while a lid of an unlocked level is there and he is at the entry point   *)
-(*   in 6450, his y is at least 1669, the level floor under (-67, -16)       *)
+(*   in 6450, his y is at least 2600 until his update, then 1669, the level floor under (-67, -16)       *)
 (*   (entry_floors).  Gated on the lid too: without it the platform move is   *)
 (*   a counterexample (nothing says gMarioPlatform is NULL there), and only  *)
 (*   that frame needs his height.  His own update: PROVED, EmaEntry.low_step *)
@@ -76,19 +76,25 @@ Proof. intros o H ->. discriminate H. Qed.
 Definition M_PY : Z := 64.
 Definition low_at (v : view) : bool := entry v && v_unl v && match v_lids v with nil => false | _ => true end.
 Definition hgt (ge : genv) (m : mem) : option val := gl ge m Mfloat32 level_update._gMarioStates M_PY.
-Definition low_y (ge : genv) (m : mem) : Prop := forall v, rd_view ge m = Some v -> low_at v = true ->
-  exists y, hgt ge m = Some (Vsingle y) /\ Float32.cmp Cle (fi 1669) y = true.
-Definition low_y_b (ge : genv) (m : mem) : bool := match rd_view ge m with
-  | Some v => negb (low_at v) || match hgt ge m with Some (Vsingle y) => Float32.cmp Cle (fi 1669) y | _ => false end
+(* 2026-12-27: his height there has a stage.  Until his own update in the frame he
+   is at Y_ENT or more (the real start: 2669, WMotREntry.entry_y_val; nobody writes
+   his y before it).  After it he fell one step, and the lids are gone at the
+   unload: Y_FL, the floor under the point, is all that is said (HoldFrame.thr) *)
+Definition Y_ENT : Z := 2600.
+Definition Y_FL : Z := 1669.
+Definition low_y (c : Z) (ge : genv) (m : mem) : Prop := forall v, rd_view ge m = Some v -> low_at v = true ->
+  exists y, hgt ge m = Some (Vsingle y) /\ Float32.cmp Cle (fi c) y = true.
+Definition low_y_b (c : Z) (ge : genv) (m : mem) : bool := match rd_view ge m with
+  | Some v => negb (low_at v) || match hgt ge m with Some (Vsingle y) => Float32.cmp Cle (fi c) y | _ => false end
   | None => true end.
-Lemma low_y_b_ok : forall ge m, low_y_b ge m = true -> low_y ge m.
+Lemma low_y_b_ok : forall c ge m, low_y_b c ge m = true -> low_y c ge m.
 Proof.
-  intros ge m H v V A. unfold low_y_b in H. rewrite V, A in H. cbn [negb orb] in H.
+  intros c ge m H v V A. unfold low_y_b in H. rewrite V, A in H. cbn [negb orb] in H.
   destruct (hgt ge m) as [[| | | | y |]|]; try discriminate H. exists y. auto.
 Qed.
-Lemma low_gl : forall (ge : genv) m m', (forall x, hgt ge m = Some x -> hgt ge m' = Some x) ->
-  (forall w, rd_view ge m' = Some w -> low_at w = true -> exists v, rd_view ge m = Some v /\ low_at v = true) -> low_y ge m -> low_y ge m'.
-Proof. intros ge m m' K E L w W A. destruct (E w W A) as (v & V & B). destruct (L v V B) as (y & Y & C). exists y. exact (conj (K _ Y) C). Qed.
+Lemma low_gl : forall {c : Z} (ge : genv) m m', (forall x, hgt ge m = Some x -> hgt ge m' = Some x) ->
+  (forall w, rd_view ge m' = Some w -> low_at w = true -> exists v, rd_view ge m = Some v /\ low_at v = true) -> low_y c ge m -> low_y c ge m'.
+Proof. intros c ge m m' K E L w W A. destruct (E w W A) as (v & V & B). destruct (L v V B) as (y & Y & C). exists y. exact (conj (K _ Y) C). Qed.
 (* his object's height, and that it is his state's beside the buddy *)
 Definition nr (v : view) : bool := near (v_ox v) (v_oz v).
 Definition hob (ge : genv) (m : mem) (x : val) : Prop := exists pool k, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool
@@ -111,22 +117,30 @@ Proof. intros ge m m' x K1 K2 (pool & k & S & Hk & L & Y). exists pool, k. exact
 Lemma low_vw : forall (ge : genv) m m' v w, rd_view ge m = Some v -> rd_view ge m' = Some w -> (low_at w = true -> low_at v = true) ->
   (nr w = true -> nr v = true) -> gates ge m m'.
 Proof. intros ge m m' v w V W E N w0 W0. rewrite W in W0. injection W0 as <-. exists v. auto. Qed.
-(* what EmaEntry asks, given his_y's upper bound *)
 Local Transparent Float32.cmp Float32.compare.
-Lemma low_over : forall ge m v y, low_y ge m -> rd_view ge m = Some v -> entry v = true -> v_unl v = true -> v_lids v <> nil ->
-  hgt ge m = Some (Vsingle y) -> Float32.cmp Cle y (fi 8000) = true -> btw (-7900) 8000 y = true.
+(* a lower bound follows, and none is needed where no lid is left *)
+Lemma low_weak : forall ge m, low_y Y_ENT ge m -> low_y Y_FL ge m.
 Proof.
-  intros ge m v y L V En Un N Y Hi. assert (A : low_at v = true) by (unfold low_at; rewrite En, Un; destruct (v_lids v); [ destruct (N eq_refl) | reflexivity ]).
-  destruct (L v V A) as (y' & Y' & Lo). rewrite Y in Y'. injection Y' as <-. unfold btw. rewrite Hi, andb_true_r.
-  assert (Fl : Binary.is_finite 24 128 (fi 1669) = true) by (vm_compute; reflexivity).
-  assert (Fh : Binary.is_finite 24 128 (fi 8000) = true) by (vm_compute; reflexivity).
-  assert (Fm : Binary.is_finite 24 128 (fi (-7900)) = true) by (vm_compute; reflexivity).
-  assert (B : btw 1669 8000 y = true) by (unfold btw; rewrite Lo, Hi; reflexivity).
-  pose proof (LidPlat.btw_fin _ _ _ Fl Fh B) as Fy.
-  apply (LidPlat.le_R _ _ Fl Fy) in Lo.
-  assert (M : Float32.cmp Cle (fi (-7900)) (fi 1669) = true) by (vm_compute; reflexivity). apply (LidPlat.le_R _ _ Fm Fl) in M.
-  pose proof (Rle_trans _ _ _ M Lo) as Q. unfold Float32.cmp, Float32.compare. rewrite Binary.Bcompare_correct by assumption.
-  destruct (Raux.Rcompare_spec (Binary.B2R 24 128 (fi (-7900))) (Binary.B2R 24 128 y)) as [X | X | X]; [ reflexivity | reflexivity | destruct (Rlt_not_le _ _ X Q) ].
+  intros ge m L v V A. destruct (L v V A) as (y & Y & Lo). exists y. split; [ exact Y | ].
+  assert (F1 : Binary.is_finite 24 128 (fi Y_FL) = true) by (vm_compute; reflexivity).
+  assert (F2 : Binary.is_finite 24 128 (fi Y_ENT) = true) by (vm_compute; reflexivity).
+  assert (M : Float32.cmp Cle (fi Y_FL) (fi Y_ENT) = true) by (vm_compute; reflexivity). apply (LidPlat.le_R _ _ F1 F2) in M.
+  destruct (Binary.is_finite 24 128 y) eqn:Fy.
+  - apply (LidPlat.le_R _ _ F2 Fy) in Lo. pose proof (Rle_trans _ _ _ M Lo) as Q.
+    unfold Float32.cmp, Float32.compare. rewrite Binary.Bcompare_correct by assumption.
+    destruct (Raux.Rcompare_spec (Binary.B2R 24 128 (fi Y_FL)) (Binary.B2R 24 128 y)) as [X | X | X]; [ reflexivity | reflexivity | destruct (Rlt_not_le _ _ X Q) ].
+  - destruct y as [s | [|] | s pl e | s mm e Hb]; try discriminate Fy; [ vm_compute in Lo; discriminate Lo | vm_compute; reflexivity | vm_compute in Lo; discriminate Lo ].
+Qed.
+Lemma low_void : forall c ge m, (forall v, rd_view ge m = Some v -> low_at v = false) -> low_y c ge m.
+Proof. intros c ge m N v V A. rewrite (N v V) in A. discriminate A. Qed.
+Lemma pins_weak : forall ge m, pins Y_ENT ge m -> pins Y_FL ge m.
+Proof. intros ge m (A & B & C & E). exact (conj A (conj B (conj (low_weak ge m C) E))). Qed.
+(* what EmaEntry asks, given his_y's upper bound *)
+Lemma low_over : forall c ge m v y, low_y c ge m -> rd_view ge m = Some v -> entry v = true -> v_unl v = true -> v_lids v <> nil ->
+  hgt ge m = Some (Vsingle y) -> Float32.cmp Cle y (fi 8000) = true -> btw c 8000 y = true.
+Proof.
+  intros c ge m v y L V En Un N Y Hi. assert (A : low_at v = true) by (unfold low_at; rewrite En, Un; destruct (v_lids v); [ destruct (N eq_refl) | reflexivity ]).
+  destruct (L v V A) as (y' & Y' & Lo). rewrite Y in Y'. injection Y' as <-. unfold btw. rewrite Lo, Hi. reflexivity.
 Qed.
 (* the static floors over or under the entry point: the death plane and a level one at 1669 *)
 Definition over_pt (px pz : Z) (t : WMotRLevel.tri) : bool :=
@@ -139,25 +153,25 @@ Proof. vm_compute. reflexivity. Qed.
 Definition same_y_b (ge : genv) (m : mem) : bool := match rd_view ge m with Some v => negb (nr v) | None => true end.
 Lemma same_y_b_ok : forall ge m, same_y_b ge m = true -> same_y ge m.
 Proof. intros ge m H v V A. unfold same_y_b in H. rewrite V, A in H. discriminate H. Qed.
-Definition pins (ge : genv) (m : mem) : Prop := sav_pin ge m /\ cam_pin ge m /\ low_y ge m /\ same_y ge m.
-Definition pins_b (ge : genv) (m : mem) : bool := same_y_b ge m && (low_y_b ge m && (sav_pin_b ge m && negb (is_cap (rd_cut ge m)) && negb (is_cap (rd_obj ge m)) && negb (is_nc (rd_cut ge m)) &&
+Definition pins (c : Z) (ge : genv) (m : mem) : Prop := sav_pin ge m /\ cam_pin ge m /\ low_y c ge m /\ same_y ge m.
+Definition pins_b (c : Z) (ge : genv) (m : mem) : bool := same_y_b ge m && (low_y_b c ge m && (sav_pin_b ge m && negb (is_cap (rd_cut ge m)) && negb (is_cap (rd_obj ge m)) && negb (is_nc (rd_cut ge m)) &&
   match gl ge m Mint16signed CA._gCameraMovementFlags 0 with
   | Some (Vint f) => negb (Int.testbit f 11) || match rd_cut ge m with Some c => c =? 0 | None => false end | _ => false end)).
-Lemma pins_b_ok : forall ge m, pins_b ge m = true -> pins ge m.
+Lemma pins_b_ok : forall c ge m, pins_b c ge m = true -> pins c ge m.
 Proof.
-  intros ge m H. unfold pins_b in H. apply andb_prop in H as (Sm & H). apply same_y_b_ok in Sm. apply andb_prop in H as (Lw & H). apply low_y_b_ok in Lw. apply andb_prop in H as (A & B).
+  intros c ge m H. unfold pins_b in H. apply andb_prop in H as (Sm & H). apply same_y_b_ok in Sm. apply andb_prop in H as (Lw & H). apply low_y_b_ok in Lw. apply andb_prop in H as (A & B).
   apply andb_prop in A as (A & N3). apply andb_prop in A as (A & N2). apply andb_prop in A as (A & N1). apply negb_true_iff in N1, N2, N3.
   split; [ exact (sav_pin_b_ok ge m A) | split; [ | exact (conj Lw Sm) ] ]. split; [ | exact (conj (is_cap_ok _ N1) (conj (is_cap_ok _ N2) (is_nc_ok _ N3))) ].
   destruct (gl _ _ _ _ _) as [[| f | | | | ]|] eqn:E; try discriminate B. exists f. split; [ exact E | ].
   apply orb_prop in B as [B | B]; [ left; apply negb_true_iff; exact B | right ].
   destruct (rd_cut ge m) as [c|]; [ | discriminate B ]. apply Z.eqb_eq in B. subst c. reflexivity.
 Qed.
-Lemma pins_gl : forall (ge : genv) m m',
+Lemma pins_gl : forall {c : Z} (ge : genv) m m',
   (forall id x, id = save_file._gCurrSaveFileNum \/ id = CA._gCameraMovementFlags -> gl ge m Mint16signed id 0 = Some x -> gl ge m' Mint16signed id 0 = Some x) ->
   rd_cut ge m' = rd_cut ge m -> rd_obj ge m' = rd_obj ge m -> (forall x, hgt ge m = Some x -> hgt ge m' = Some x) -> (forall x, hob ge m x -> hob ge m' x) ->
-  gates ge m m' -> pins ge m -> pins ge m'.
+  gates ge m m' -> pins c ge m -> pins c ge m'.
 Proof.
-  intros ge m m' K C O Ky Kb Ev (S & ((f & L & F) & N) & Lw & Sm). split; [ apply (sav_pin_gl ge m m'); [ intros x; apply K; left; reflexivity | exact S ] | split; [ | split; [ apply (low_gl ge m m' Ky); [ | exact Lw ] | apply (same_y_gl ge m m' Ky Kb); [ | exact Sm ] ];
+  intros lo ge m m' K C O Ky Kb Ev (S & ((f & L & F) & N) & Lw & Sm). split; [ apply (sav_pin_gl ge m m'); [ intros x; apply K; left; reflexivity | exact S ] | split; [ | split; [ apply (low_gl ge m m' Ky); [ | exact Lw ] | apply (same_y_gl ge m m' Ky Kb); [ | exact Sm ] ];
     intros w W A; destruct (Ev w W) as (v & V & E1 & E2); exists v; auto ] ].
   split; [ | unfold cut_no; rewrite C, O; exact N ].
   exists f. rewrite C. exact (conj (K _ _ (or_intror eq_refl) L) F).

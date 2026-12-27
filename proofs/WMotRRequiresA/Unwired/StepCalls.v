@@ -200,9 +200,9 @@ Record world (m : mem) : Prop := {
   w_pt : forall id bp, In id part_ids -> Genv.find_symbol ge id = Some bp -> Mem.valid_block m bp /\ ~ W bp;
   w_ls : forall hd, part_head ge m hd -> wf_list m W hd;
   w_sf : forall hd b o, part_head ge m hd -> on_list m hd (Vptr b o) -> Mem.valid_block m b /\ ~ W b }.
-(* no wall of the cell of (x, z) pushes a point there, at any height *)
-Definition quiet (m : mem) (x z : float32) : Prop := grid x z /\ exists c, cell_of x z = Some c /\ forall hd s y r,
-  wall_hd ge m c hd -> on_list m hd s -> F32 y = true -> F32 r = true -> Float32.cmp Cle r f50 = true -> smiss m s x y z r.
+(* no wall of the cell of (x, z) pushes a point there, at height b or more *)
+Definition quiet (m : mem) (x b z : float32) : Prop := grid x z /\ exists c, cell_of x z = Some c /\ forall hd s y r,
+  wall_hd ge m c hd -> on_list m hd s -> Float32.cmp Cle b y = true -> F32 y = true -> F32 r = true -> Float32.cmp Cle r f50 = true -> smiss m s x y z r.
 
 Lemma wh_ph : forall m c hd, wall_hd ge m c hd -> 0 <= c <= Ptrofs.max_unsigned -> part_head ge m hd.
 Proof.
@@ -251,16 +251,16 @@ Proof using WO Fr.
   split; [ intros id bp I S; exact (proj1 (w_pt _ tr_world _ _ I S)) | ].
   intros c hd Rc H. apply tr_wf0; [ intros b _ _ [] | ]. apply (w_ls _ WO). exact (wh_ph _ _ _ (tr_wh _ _ H) Rc).
 Qed.
-Lemma tr_quiet : forall x z, quiet m0 x z -> quiet mm x z.
+Lemma tr_quiet : forall x b z, quiet m0 x b z -> quiet mm x b z.
 Proof using WO Fr.
-  intros x z (Gr & c & Ec & Q). split; [ exact Gr | ]. exists c. split; [ exact Ec | ]. intros hd s y r H O Fy Fr0 Hr.
+  intros x lb z (Gr & c & Ec & Q). split; [ exact Gr | ]. exists c. split; [ exact Ec | ]. intros hd s y r H O Hb Fy Fr0 Hr.
   pose proof (tr_wh _ _ H) as H0. pose proof (wh_ph _ _ _ H (cell_rg _ _ _ Gr Ec)) as P. pose proof (tr_ol _ _ P O) as O0.
-  intros b o ->. destruct (Q hd _ y r H0 O0 Fy Fr0 Hr b o eq_refl) as (R & w & Wf & J). split; [ exact R | ]. exists w. split; [ | exact J ].
+  intros b o ->. destruct (Q hd _ y r H0 O0 Hb Fy Fr0 Hr b o eq_refl) as (R & w & Wf & J). split; [ exact R | ]. exists w. split; [ | exact J ].
   destruct (w_sf _ WO _ _ _ (tr_ph _ P) O0) as (V & N). unfold rd_wf in *. rewrite !CM.load_eq in *. rewrite !(tr_ld _ _ _ V N). exact Wf.
 Qed.
 End TR.
-Lemma quiet_clean : forall m x y z r, quiet m x z -> F32 y = true -> F32 r = true -> Float32.cmp Cle r f50 = true -> clean ge m x y z r.
-Proof. intros m x y z r (_ & c & Ec & Q) Fy Fr Hr c' hd s Ec' H O. rewrite Ec in Ec'. injection Ec' as <-. exact (Q hd s y r H O Fy Fr Hr). Qed.
+Lemma quiet_clean : forall m x b y z r, quiet m x b z -> Float32.cmp Cle b y = true -> F32 y = true -> F32 r = true -> Float32.cmp Cle r f50 = true -> clean ge m x y z r.
+Proof. intros m x b y z r (_ & c & Ec & Q) Hb Fy Fr Hr c' hd s Ec' H O. rewrite Ec in Ec'. injection Ec' as <-. exact (Q hd s y r H O Hb Fy Fr Hr). Qed.
 
 (* ---- 3. the floor and ceiling searches ---- *)
 Hypothesis Hffl : ffl_pinned ge.

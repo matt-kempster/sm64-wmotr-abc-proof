@@ -97,7 +97,8 @@ Variables pool la : block.
 Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
 Hypothesis Hl : Genv.find_symbol G OLP._gObjectListArray = Some la.
 Notation HH := (HF.HH lp bm bc oc0 SafeB pool la).
-Notation core := (HF.core lp).
+Context {c0 : Z}.
+Notation core := (HF.core lp c0).
 Notation S1 := (HF.S1 lp pool la).
 Notation r9 := (HF.r9 pool la).
 Notation act0 := (HF.act0 pool).
@@ -147,7 +148,7 @@ Proof.
 Qed.
 (* his height is not in SV: the platform move writes it *)
 Lemma sv_sav : forall m0 m, SV m0 m -> (forall x, SavePin.hgt G m0 = Some x -> SavePin.hgt G m = Some x) ->
-  SavePin.gates G m0 m -> SavePin.pins G m0 -> SavePin.pins G m.
+  SavePin.gates G m0 m -> SavePin.pins c0 G m0 -> SavePin.pins c0 G m.
 Proof. intros m0 m S Ky Ev. apply SavePin.pins_gl; [ | exact (sv_c _ _ S) | unfold SavePin.rd_obj; rewrite (gl_eq m0 m _ _ _ S) by inl; reflexivity | exact Ky | exact (sv_hob m0 m S) | exact Ev ]. intros id x [-> | ->] L; (rewrite (gl_eq m0 m _ _ _ S); [ exact L | inl ]). Qed.
 Lemma ring_same : forall m0 m i, SV0 m0 m -> OW.ring_i m pool la i = OW.ring_i m0 pool la i.
 Proof.
@@ -423,7 +424,7 @@ Qed.
 (* ---- 4. core, S1, PL ---- *)
 Lemma hs_core : forall m0 m v w, SV0 m0 m -> SF m0 m -> core m0 -> rd_view G m0 = Some v -> rd_view G m = Some w ->
   holdv w = true -> v_lids w = v_lids v -> (v_unl w = true -> held w = false -> v_unl v = true /\ held v = false) ->
-  (SavePin.pins G m0 -> SavePin.pins G m) -> core m.
+  (SavePin.pins c0 G m0 -> SavePin.pins c0 G m) -> core m.
 Proof.
   intros m0 m v w S F ((Hh & Pl) & St & Sa) V W Hw Lw Hd Ps. destruct Hh as (D & v1 & p1 & V1 & Sp1 & Hv & U1).
   rewrite V in V1. injection V1 as <-. rewrite Hp in Sp1. injection Sp1 as <-.

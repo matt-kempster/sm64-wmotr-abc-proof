@@ -65,10 +65,6 @@ Hypothesis Hcow : forall m m', LevelFlank.cam_step lp m m' -> mem_ok_lp bm MWF m
 (* Mario's own update: MarioTurn.mario_upd, once its four holes and cur_obj_update around it are done *)
 Hypothesis Hmario_turn : forall k m m', NW.FS lp bm bc oc0 SafeB pool la Sn0 m -> NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' ->
   NW.H5 lp bm bc oc0 SafeB pool la Sn1 m'.
-(* a box's load: its walls and floors miss the entry, the strip and the buddy (WallOut, SurfFull, SurfWhich) *)
-Hypothesis Hbox_x : HoldTerX.turn_w lp bm bc oc0 SafeB pool la OW.BOXS.
-(* a lid's update: the same for its load, and its lists and script word *)
-Hypothesis Hlid_x : HoldTerX.turn_x lp bm bc oc0 SafeB pool la OW.LIDS.
 (* the frame's rest (the draw's other nodes, audio, the display list): waits for Matt.
    HeightFrame.seg_rest_spec does not give it *)
 Variable RST : mem -> mem -> Prop.
