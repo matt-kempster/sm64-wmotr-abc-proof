@@ -386,7 +386,7 @@ Definition at_turn (m : mem) (L : nat) (k : Z) (id : ident) : Prop :=
 Hypothesis Hsp_sa : ObjLoop.step_row G An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_starting_at.
 Hypothesis Hsp_ts : ObjLoop.step_row G An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_during_time_stop.
 (* Mario's update: mario-hold's work *)
-Hypothesis Hmario_turn : forall k m m', FS HF.Sn0 m -> at_turn m 0 k behavior_data._bhvMario -> cou m m' -> H5 HF.Sn1 m'.
+Hypothesis Hmario_turn : forall k m m', FS HF.Sn0 m -> An m' -> at_turn m 0 k behavior_data._bhvMario -> cou m m' -> H5 HF.Sn1 m'.
 (* every other object's: the poles before him, rings 6, 8, 12 after him; the
    spine's invariant after the turn is the step row's *)
 Hypothesis Hother_turn : forall i L k id m m', (i = HF.Sn0 /\ L = 10%nat) \/ (i = HF.Sn1 /\ (L = 6 \/ L = 8 \/ L = 12)%nat) ->
@@ -453,7 +453,7 @@ Proof.
   destruct scripts_value as (V0 & V2 & V5 & V4 & _).
   unfold OL.nt_rings in HL. cbn [In] in HL. destruct HL as [<- | [<- | [<- | [<- | [<- | [<- | [<- | [<- | []]]]]]]]].
   - exact (Hother_turn HF.Sn0 10 k id m2 m' (or_introl (conj eq_refl eq_refl)) (conj HA2 Hm2) HA' T X).
-  - pose proof Is as I0. rewrite V0 in I0. destruct I0 as [<- | []]. exact (Hmario_turn k m2 m' (conj HA2 Hm2) T X).
+  - pose proof Is as I0. rewrite V0 in I0. destruct I0 as [<- | []]. exact (Hmario_turn k m2 m' (conj HA2 Hm2) HA' T X).
   - rewrite V5 in Is. destruct Is.
   - pose proof Is as I0. rewrite V4 in I0. destruct I0 as [<- | []]. destruct X as (t2 & vr & Ev). destruct Hm2 as (A & B & C & D & E). destruct T as (T1 & _ & _ & T4).
     destruct (BuddyFit.buddy_turn lp H12 SV0 SS0 bm bc oc0 SafeB Hbm_sym pool la Hp Hl HF.Sn1 m2 k t2 m' vr (or_intror eq_refl) HA2 A B C D (conj T1 (conj Rn T4)) Ev)

@@ -436,7 +436,7 @@ Qed.
 (* ---- 4. the walk ---- *)
 Hypothesis Hsp_sa : ObjLoop.step_row G An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_starting_at.
 Hypothesis Hsp_ts : ObjLoop.step_row G An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_during_time_stop.
-Hypothesis Hmario_turn : forall k m m', FS HF.Sn0 m -> NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' -> H5 HF.Sn1 m'.
+Hypothesis Hmario_turn : forall k m m', FS HF.Sn0 m -> An m' -> NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' -> H5 HF.Sn1 m'.
 Theorem nonter_all : OP.call_rel G (FS HF.Sn0) (FS HF.Sn1) OLP._update_non_terrain_objects.
 Proof.
   refine (NW.nonter_hold lp H12 SV0 SS0 bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 pool la Hp Hl Hsp_sa Hsp_ts Hmario_turn _).
