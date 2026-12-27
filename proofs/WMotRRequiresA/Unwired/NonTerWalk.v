@@ -16,7 +16,7 @@
 (* script's (rings 10, 6, 8, 12), for real slots only.                     *)
 (* THE TABLE for Hother_turn (57 scripts, 2026-12-26; four more nothing in  *)
 (* WMotR spawns are out of the lists, ObjLists.waves: Hmario_turn owes them). *)
-(* PROVED for 51 (NonTerTurn.other_turn; ScriptEntry.served_value):
+(* PROVED for 54 (NonTerTurn.other_turn; ScriptEntry.served_value):
      ring 6   1Up (gMarioState->numLives++: that byte is LinkWalk.xcs, left
               out of the walk's relation and of Hk), OrangeNumber,
               Hidden1UpInPoleSpawner, YellowCoin,
@@ -30,18 +30,17 @@
               HiddenRedCoinStar (StarNat: the action is 0 and the counter < 8
               by ObjWorld.hstar_at, coin #2 is on ring 6 by rc_tie, so the
               init counts >= 1 and neither native spawns a star)
+              WingCap, 1UpWalking, Hidden1UpInPole (object_step: sObjFloor is in
+              LinkWalk.al4; obj_orient_graph is a leaf, OrientLeaf; the
+              graphics pool is out of the walk's relation and of Hk, and
+              SpawnWalk.GFP carries BuddyEnv.be_gfx)
      ring 8   all 27 (seven of them clear raw word 22 of the parent or of
               Mario, SpawnWalk.c_fun; Fire also writes Mario's prevObj, which
               no cell of H reads)
      ring 12  all but SparkleSpawn
-   LEFT, 6 (NonTerTurn.rest_value), by the store or call the walk refuses
+   LEFT, 3 (NonTerTurn.rest_value), by the store or call the walk refuses
    (a check run over every body they reach, 2026-12-26, not a lemma: all
    their other stores and calls pass, given a table entry):
-     1UpWalking, Hidden1UpInPole   object_step: sObjFloor, and in
-              obj_orient_graph gGfxPoolEnd and the matrix it hands out
-              (OrientFoot.orient_run); obj_turn_toward_object (InPole only)
-              stores at a computed index
-     WingCap  object_step only
      Cannon   the call through sOpenedCannonActions; gMarioShotFromCannon
      SparkleSpawn   try_to_spawn_object spawns only if the free list is not
               empty, so the running slot is never evicted; the walk does not
