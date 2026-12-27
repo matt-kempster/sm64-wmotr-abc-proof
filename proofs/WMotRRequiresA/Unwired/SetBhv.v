@@ -75,7 +75,7 @@ Section SB.
       by (intros P NP; apply (Mem.store_unchanged_on _ _ _ _ _ _ _ St); cbn [size_chunk]; intros i Hi; apply NP; lia).
     assert (NG : forall g b, Genv.find_symbol G g = Some b -> Pos.eqb g POOL = false -> b <> pool) by (intros g b S E; exact (ne_g lp _ _ _ _ S Hp E)).
     assert (I' : LInv lp pool gB la fl gol k0 nb0 m').
-    { apply (dvm_inv lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 m m' HL). apply U. intros z Hz (_ & V). apply V. right. right. split; [ reflexivity | right; right; exact Hz ]. }
+    { apply (dvm_inv lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 m m' HL). apply U. intros z Hz (_ & V). apply V. right. right. split; [ reflexivity | right; right; left; exact Hz ]. }
     assert (R' : LRel0 lp pool k0 nb0 m m').
     { apply U. intros z Hz ([(_ & K) | (_ & r & Ir & Hr)] & _); [ exact (K POOL eq_refl Hp) | ]. change OW.OSZ with 608 in *. cbn [RSL In] in Ir.
       repeat (destruct Ir as [<- | Ir]; [ cbn [fst snd] in Hr; lia | ]). destruct Ir. }

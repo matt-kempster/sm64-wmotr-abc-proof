@@ -42,8 +42,13 @@ Definition tof (T : list (ident * nat * list ak)) : atab := map (fun c : ident *
 (* the second layer: clear_particle_flags as a leaf, and bodies with a clear of their own *)
 Definition CPF : ident := BO._clear_particle_flags.
 Definition tab2 (T : list (ident * nat * list ak)) : atab := (CPF, [any]) :: (SetBhv.SBH, [AG SetBhv.YC]) :: tof T.
-Definition x_ent_ok (T : list (ident * nat * list ak)) (c : ident * nat * list ak) : bool :=
-  let '(fid, i, ks) := c in match s_body fid i with Some (ce, f) => c_fun bset ce (tab2 T) lrft ks f | None => false end.
+(* a list of such bodies, each checked over the ones after it *)
+Definition tabx (T X : list (ident * nat * list ak)) : atab := map (fun c : ident * nat * list ak => let '(g, _, ks) := c in (g, ks)) X ++ tab2 T.
+Fixpoint lay_ok (T X : list (ident * nat * list ak)) : bool :=
+  match X with
+  | [] => true
+  | (fid, i, ks) :: r => negb (mem_i fid lrft) && match s_body fid i with Some (ce, f) => c_fun bset ce (tabx T r) lrft ks f | None => false end && lay_ok T r
+  end.
 Lemma cpf_ok : match s_body CPF 9 with Some (ce, f) => c_fun bset ce [] [] [any] f | None => false end = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma all_ok : forallb (w_ent_ok [] (tof ltab)) ltab = true.
@@ -161,20 +166,26 @@ Section BOX.
     intros f ks H b fd Hs Hff. right. unfold a_find, tab2 in H. cbn [find fst] in H. destruct (Pos.eqb CPF f) eqn:E.
     - apply Pos.eqb_eq in E. subst f. cbn [option_map snd] in H. injection H as <-. pose proof cpf_ok as C. destruct (s_body CPF 9) as [(ce, fn) |] eqn:B; [ | discriminate C ].
       destruct (body_at _ _ _ _ _ _ B Hs Hff) as (-> & Hce). change (mem_i CPF lrft) with false.
-      refine (c_fun_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] L9 L4 HQ eq_refl [] [] _ eq_refl ce [any] fn Hce C).
+      refine (c_fun_ok lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] L9 L4 HQ eq_refl [] [] _ eq_refl ce [any] fn Hce C).
       intros f ks H. discriminate H.
     - destruct (Pos.eqb SetBhv.SBH f) eqn:E2.
       { apply Pos.eqb_eq in E2. subst f. cbn [option_map snd] in H. injection H as <-. change (mem_i SetBhv.SBH lrft) with false.
         exact (SetBhv.sbh_w lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q L9 L4 HQ b fd Hs Hff). }
       exact (tof_sem [] eq_refl T Tok f ks H b fd Hs Hff).
   Qed.
-  Variable X : list (ident * nat * list ak).
-  Hypothesis Xok : forallb (x_ent_ok T) X = true.
-  Theorem x_sem : forall f i ks, In (f, i, ks) X -> forall b fd, Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> WSEM [] fd ks false.
+  Theorem x_sem : forall X, lay_ok T X = true -> forall f i ks, In (f, i, ks) X -> forall b fd, Genv.find_symbol G f = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd -> WSEM [] fd ks false.
   Proof.
-    intros f i ks I b fd Hs Hff. pose proof (proj1 (forallb_forall _ _) Xok _ I) as C. unfold x_ent_ok in C. destruct (s_body f i) as [(ce, fn) |] eqn:B; [ | discriminate C ].
-    destruct (body_at _ _ _ _ _ _ B Hs Hff) as (-> & Hce).
-    exact (c_fun_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] L9 L4 HQ eq_refl (tab2 T) lrft tab2_good eq_refl ce ks fn Hce C).
+    induction X as [| ((g & j) & kg) r IH]; intros Ok f i ks I b fd Hs Hff; [ destruct I | ]. cbn [lay_ok] in Ok.
+    apply andb_prop in Ok as (Ok & Or). apply andb_prop in Ok as (Nr & C).
+    destruct I as [E | I]; [ | exact (IH Or f i ks I b fd Hs Hff) ]. injection E as -> -> ->.
+    destruct (s_body f i) as [(ce, fn) |] eqn:B; [ | discriminate C ]. destruct (body_at _ _ _ _ _ _ B Hs Hff) as (-> & Hce).
+    refine (c_fun_ok lp H12 pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] L9 L4 HQ eq_refl (tabx T r) lrft _ eq_refl ce ks fn Hce C).
+    intros f1 ks1 F b1 fd1 S1 F1. destruct (a_find_split r (tab2 T) f1 ks1 F) as [(i1 & I1) | F2]; [ | ].
+    - right. replace (mem_i f1 lrft) with false; [ exact (IH Or f1 i1 ks1 I1 b1 fd1 S1 F1) | ].
+      clear -Or I1. induction r as [| ((g2 & j2) & k2) r IHr]; [ destruct I1 | ]. cbn [lay_ok] in Or. apply andb_prop in Or as (O1 & O2). apply andb_prop in O1 as (O1 & _).
+      destruct I1 as [E | I1]; [ injection E as -> -> ->; symmetry; apply negb_true_iff; exact O1 | exact (IHr O2 I1) ].
+    - destruct (tab2_good f1 ks1 F2 b1 fd1 S1 F1) as [(fn1 & ce1 & _ & _ & W) | L]; [ | right; exact L ].
+      right. exact (w_fun_ok lp pool gB la fl bpg gol Hp HgB Hl Hf Hb Hgl k0 Hk0 nb0 Hnb0 Q [] L9 L4 HQ eq_refl (tab2 T) lrft tab2_good _ _ _ (tab2_good f1 ks1 F2 b1 fd1 S1 F1)).
   Qed.
   End TAB2.
   Definition w_tab_sem := tof_sem [] eq_refl ltab all_ok.

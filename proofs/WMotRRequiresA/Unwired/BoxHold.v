@@ -190,7 +190,7 @@ Proof.
 Qed.
 Lemma scr_nxi : forallb LinkWalk.nxi (map BhvVM.v_s BhvVM.vm_tab) = true.
 Proof. vm_compute. reflexivity. Qed.
-Lemma bh3_nxi : forallb LinkWalk.nxi LU.BH3 = true.
+Lemma bh3_nxi : forallb LinkWalk.nxi BH3 = true.
 Proof. vm_compute. reflexivity. Qed.
 Lemma bw_ow2 : forall m m', HK m m' -> cur m' -> bhv_at G pool m' k0 -> BW lp pool bco k0 m -> BW lp pool bco k0 m'.
 Proof.
