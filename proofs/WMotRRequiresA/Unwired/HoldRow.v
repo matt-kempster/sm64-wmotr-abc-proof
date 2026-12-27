@@ -46,6 +46,32 @@ Proof.
   intros v l' O x I D. change (d0 (LS.put v l') x) with (d0 v x) in D. destruct (put_in v l' x I) as [-> | (I' & N)]; [ | auto ].
   unfold d0 in D. rewrite O in D. discriminate D.
 Qed.
+(* the updated lid is not late: gone, or its clock went one up (upd1) *)
+Lemma upd_lag : forall v l l', holdv v = true -> In l (v_lids v) -> live l = true -> LS.upd1 (v_unl v) l l' -> v_unl v = true -> lag v l' = false.
+Proof.
+  intros v l l' H I L U Un. destruct (lag v l') eqn:G; [ exfalso | reflexivity ]. unfold lag in G.
+  apply andb_prop in G as [G G3]. apply andb_prop in G as [L' Cp]. apply Z.eqb_eq in Cp. destruct (lclk l') as [c'|] eqn:C'; [ | discriminate G3 ]. apply Z.leb_le in G3.
+  pose proof (holdv_lid v l H I) as K. unfold lid_ok in K. rewrite Un in K. destruct U as (_ & _ & U). rewrite Un in U.
+  apply orb_true_iff in K as [K | K]; [ apply orb_true_iff in K as [K | K] | ].
+  - unfold d0 in K. repeat (apply andb_prop in K as [K ?]). rewrite K in U. cbn [andb] in U. destruct U as (Lv & _). congruence.
+  - apply andb_prop in K as [K _]. apply gone_live in K. congruence.
+  - unfold d2 in K. apply andb_prop in K as [_ K]. destruct (lclk l) as [c|] eqn:C; [ | discriminate K ].
+    unfold cam in K. rewrite Cp, Z.eqb_refl in K. apply andb_prop in K as [K K2]. apply Z.leb_le in K2.
+    destruct ((l_off l =? 0) && true); [ destruct U as (Lv & _); congruence | ].
+    unfold lclk in C, C'. rewrite L in C. rewrite L' in C'. pose proof (clk_step _ _ _ _ C) as S.
+    pose proof (clk_cases _ _ _ _ C) as Cs. destruct (lid_next true (l_a l) (l_t l)) as [a'|] eqn:Nx; [ | destruct U as (Lv & _); congruence ].
+    destruct U as (_ & T). assert (E : c' = c + 1); [ | lia ]. destruct Cs as [(E1 & E2 & Ec) | Cs].
+    + rewrite E1 in Nx. injection Nx as <-. rewrite E2 in T. cbn in T. injection T as T1 T2 T3. rewrite T1, T2, T3 in C'. vm_compute in C'. injection C' as <-. lia.
+    + rewrite LS.tailc_tail in T by lia. rewrite <- T in S. congruence.
+Qed.
+Lemma put_late : forall v l l', holdv v = true -> In l (v_lids v) -> live l = true -> LS.upd1 (v_unl v) l l' -> v_unl v = true ->
+  forall x, In x (v_lids (LS.put v l')) -> late (LS.put v l') x = true -> In x (v_lids v) /\ late v x = true /\ l_k x <> l_k l'.
+Proof.
+  intros v l l' H I L U Un x Ix D. pose proof U as (_ & O & _). unfold late in *. apply orb_true_iff in D as [D | D].
+  - destruct (put_d0 v l' O x Ix D) as (J & D' & N). rewrite D'. auto.
+  - change (lag (LS.put v l') x) with (lag v x) in D. destruct (put_in v l' x Ix) as [-> | (J & N)]; [ | rewrite D, orb_true_r; auto ].
+    rewrite (upd_lag v l l' H I L U Un) in D. discriminate D.
+Qed.
 Lemma put_vok : forall v l l' p, holdv v = true -> In l (v_lids v) -> live l = true -> LS.upd1 (v_unl v) l l' -> vokp p v = true -> vokp p (LS.put v l') = true.
 Proof.
   intros v l l' p H I L U K. pose proof U as (_ & O & _). unfold vokp in *. apply andb_prop in K as [K Kt]. apply andb_prop in K as [K Kg]. apply andb_prop in K as [Kp Kw].
@@ -131,7 +157,7 @@ Theorem row_keep : forall rs k PB no so m m' v w lst lst',
   rd_view G m = Some v -> rd_view G m' = Some w -> v_time w = v_time v -> (forall p, vokp p v = true -> vokp p w = true) ->
   (forall x, In x (v_lids v) -> l_k x <> k -> In x (v_lids w)) ->
   (forall x, In x (v_lids w) -> l_k x <> k -> In x (v_lids v)) ->
-  (v_unl w = true -> forall x, In x (v_lids w) -> d0 w x = true -> v_unl v = true /\ In x (v_lids v) /\ d0 v x = true /\ l_k x <> k) ->
+  (v_unl w = true -> forall x, In x (v_lids w) -> late w x = true -> v_unl v = true /\ In x (v_lids v) /\ late v x = true /\ l_k x <> k) ->
   (forall x, named m' x -> QN rs m m' k x) -> ~ named m (OW.slot_v pool k) -> (OW.tsa G m = false -> LLS m') ->
   PW m -> CL lst m -> (forall j, In j lst' -> In j lst /\ j <> k) -> (forall j, In j lst -> j <> k -> In j lst') ->
   OW.tsa G m' = OW.tsa G m /\ PW m' /\ CL lst' m' /\ (forall rs', OW.rings m' pool la = Some rs' -> nth 9 rs' [] = nth 9 rs []).
@@ -456,7 +482,7 @@ Proof.
   - intros p. exact (put_vok v l l' p Hv Iv Al U).
   - intros x I N. apply put_other; [ exact I | rewrite Ek'; exact N ].
   - intros x I N. destruct (put_in v l' x I) as [-> | (J & _)]; [ destruct (N Ek') | exact J ].
-  - intros Un x I D. destruct (put_d0 v l' O32 x I D) as (J & D' & N). rewrite Ek' in N. exact (conj Un (conj J (conj D' N))).
+  - intros Un x I D. destruct (put_late v l l' Hv Iv Al U Un x I D) as (J & D' & N). rewrite Ek' in N. exact (conj Un (conj J (conj D' N))).
   - apply (sm_qn rs k m2 m' (OW.slot_v pool k) SMk). right. right. exact (conj eq_refl (conj Ik Q)).
   - exact (Nn Ts k Il Hk0).
   - intros _. split; [ | exact (SurfMore.sm_b _ _ _ _ SMk (proj2 Ls)) ]. exists PB, no, so, bnp, bsp, bna, bsa, bdp, lo', n', a'. repeat (split; [ assumption | ]). exact L'.

@@ -196,14 +196,14 @@ Proof.
     (linked12_LO_platform_displacement lp H12) eq_refl bf fd Sf Ff) in Ev.
   pose proof (OP.funcall_nil_args G m platform_displacement.f_apply_mario_platform_displacement vargs t m' vr eq_refl Ev) as Va. subst vargs.
   pose proof HA as (_ & Ph & _ & Pst & _ & O). change (PlatformKeep.plat_still lp m) in Pst.
-  destruct H as (Hc & (v & V & W) & _ & S). apply andb_prop in W as [W Nd]. apply andb_prop in W as [W Ge]. apply andb_prop in W as [Pv We].
+  destruct H as (Hc & (v & V & W) & _ & S). apply andb_prop in W as [W Ld]. apply andb_prop in W as [W Nd]. apply andb_prop in W as [W Ge]. apply andb_prop in W as [Pv We].
   destruct (gate v) eqn:Ga.
   - (* beside the buddy or at the entry: no platform, nothing moves *)
     unfold platv in Pv. rewrite Ga in Pv. cbn [implb] in Pv.
     destruct (PlatformKeep.plat_p_sym lp H12) as (bp & Sb). unfold gplat, gl in Pv. rewrite Sb, CM.load_eq in Pv.
     destruct (Mem.load Mint32 m bp 0) as [[| x | | | |]|] eqn:L; try discriminate Pv. cbn [is0] in Pv. apply Int.same_if_eq in Pv. subst x.
     rewrite (PlatformWalk.ampd_null G bp Sb m t m' vr L Ev).
-    split; [ exact Hc | split; [ | exact S ] ]. exists v. split; [ exact V | ]. rewrite We, Ge, Nd. reflexivity.
+    split; [ exact Hc | split; [ | exact S ] ]. exists v. split; [ exact V | ]. rewrite We, Ge, Nd, Ld. reflexivity.
   - destruct (PlatformKeep.plat_D_sym lp H12) as (bD & SD).
     pose proof (PlatformKeep.plat_step_eff lp H12 bm Hbm_sym bD m m' SD (proj1 (proj1 (proj2 (proj2 (proj2 Ph))))) (ex_intro _ t (ex_intro _ vr Ev)) Pst) as Ef.
     pose proof (eff_kc bD m m' SD Ef) as K. destruct Ef as (_ & _ & _ & _ & _ & _ & Fl).
@@ -220,7 +220,7 @@ Proof.
     destruct (mk_free v x z Ga Hv) as (W1 & H0 & H1 & W2 & W3 & W4). set (w := mk v (v_time v) x z) in *.
     split; [ | split ].
     + exact (hs_core lp pool la Hp Hl m m' v w Sv SFm Hc V V' W1 eq_refl (fun U _ => conj U H0)).
-    + exists w. split; [ exact V' | ]. rewrite W2, W3, W4, Ge, Nd. reflexivity.
+    + exists w. split; [ exact V' | ]. rewrite W2, W3, W4, Ge, Nd. exact Ld.
     + exact (hs_S1 lp pool la Hl m m' v w Sv SFm V V' eq_refl S).
 Qed.
 

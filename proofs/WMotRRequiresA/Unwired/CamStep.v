@@ -25,14 +25,13 @@
 (* RESULTS.  cam_holdv, cam_stage: CAM keeps the clause on views, given      *)
 (* `ready`.  cam_HH: on memories, every other cell from the camera           *)
 (* statement's real footprint (CamRows.cam_fp).                              *)
-(* FOUND: HoldFrame.Hpost as stated (from HH Sb alone) does NOT follow, the  *)
-(* states are phantom:                                                       *)
+(* `ready` (nod0, lead) comes from the objects phase: HH's stages St..Se    *)
+(* carry it.  From HH Sb alone the step is FALSE, on phantom states: *)
 (*   - shot clock = lid clock is allowed between frames, and the camera      *)
 (*     then passes the lid (no_lead).  In the game the lid has just moved;   *)
 (*   - a lid still at its start with a dialog cutscene on: the shot asks for *)
 (*     a time stop, D0 forbids one.  In the game no lid is at its start here *)
 (*     (nod0, known up to the unload, then dropped).                         *)
-(* REPAIR: `ready` (nod0 and lead), to be carried by HH from St to Se.       *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
@@ -66,11 +65,6 @@ Record CAM (v w : view) : Prop := {
     isin (v_cut w) STOPC = true \/ Z.testbit (v_time v) T_REQ = true /\ isin (v_cut v) STOPC = false;
   c_act : Z.testbit (v_time w) T_ACT = Z.testbit (v_time v) T_ACT }.
 
-(* what the objects phase leaves, and HH's last stage does not say: no lid is
-   still at its start, and the lid's clock is one ahead of the shot's *)
-Definition lead (v : view) : bool :=
-  negb (v_unl v && (v_cut v =? PREP)) || forallb (fun l => match lclk l with Some c => v_ctm v + 1 <=? c | None => true end) (v_lids v).
-Definition ready (v : view) : bool := nod0 v && lead v.
 
 Section PURE.
 Variables v w : view.
@@ -91,13 +85,14 @@ Lemma c_lid : forall l, In l (v_lids v) -> v_unl v = true -> held v = true /\ ex
 Proof.
   intros l I U. pose proof (holdv_lid v l Hv I) as K. unfold lid_ok in K. rewrite U in K.
   pose proof (proj1 (forallb_forall _ _) Al l I) as L. unfold gone in K. rewrite L in K.
-  unfold ready, nod0, lead in Rd. rewrite U in Rd. cbn [negb orb andb] in Rd. apply andb_prop in Rd as [N Ld].
+  unfold ready, nod0, lead in Rd. rewrite U in Rd. cbn [negb orb] in Rd. apply andb_prop in Rd as [N Ld].
   pose proof (proj1 (forallb_forall _ _) N l I) as N0. cbv beta in N0. apply negb_true_iff in N0. rewrite N0 in K. cbn [negb orb andb] in K.
   unfold d2 in K. apply andb_prop in K as [H K]. split; [ exact H | ].
   destruct (lclk l) as [c|] eqn:Ec; [ | discriminate K ]. exists c. split; [ reflexivity | ].
   assert (Rc : 0 <= c <= 142) by (unfold lclk in Ec; rewrite L in Ec; exact (clk_le _ _ _ _ Ec)).
-  split; [ exact Rc | split; [ exact K | ] ]. intros E. rewrite E, Z.eqb_refl in Ld. cbn [negb orb] in Ld.
-  pose proof (proj1 (forallb_forall _ _) Ld l I) as M. cbv beta in M. rewrite Ec in M. apply Z.leb_le. exact M.
+  split; [ exact Rc | split; [ exact K | ] ]. intros E.
+  pose proof (proj1 (forallb_forall _ _) Ld l I) as M. cbv beta in M. unfold lag in M. rewrite L, E, Ec, Z.eqb_refl in M. cbn [andb] in M.
+  apply negb_true_iff, Z.leb_gt in M. lia.
 Qed.
 Lemma c_held : held v = true -> held w = true.
 Proof.
@@ -339,7 +334,6 @@ Qed.
 
 (* THE SLICE: HUD, camera, warps and pause (LevelKeep.post_split cuts the real
    level_post_call so, with these footprints).  Its premises, each at its place:
-     ready     from the objects phase (REPAIR above);
      camr      what update_camera does to the shared cells (NOT PROVED).  From
        every state it is FALSE: with CAM_MOVE_INIT_CAMERA set in a cutscene,
        init_camera zeroes the cutscene and leaves timer and shot.  Only
@@ -353,11 +347,12 @@ Theorem post_HH : forall m m1 m2 m' v,
   OW.obj_w G bm m -> RenderKeep.phiw lp bm m -> LevelWalk.fx lp bm LevelGvars.lvl_safe_gvars m m1 ->
   OW.obj_w G bm m1 -> RenderKeep.phiw lp bm m1 -> CamRows.cam_fp lp m1 m2 ->
   OW.obj_w G bm m2 -> RenderKeep.phiw lp bm m2 -> LevelWalk.fx lp bm LevelGvars.level_gvars m2 m' ->
-  rd_view G m = Some v -> ready v = true ->
+  rd_view G m = Some v ->
   rd_unl G m1 = rd_unl G m -> (exists w, camr m1 m2 v w) -> rd_unl G m' = rd_unl G m2 ->
-  HH Sb m -> HH Sb m'.
+  HH Se m -> HH Sb m'.
 Proof.
-  intros m m1 m2 m' v O Ph F1 O1 Ph1 Fc O2 Ph2 F2 V Rd U1 (w & R) U2 H.
+  intros m m1 m2 m' v O Ph F1 O1 Ph1 Fc O2 Ph2 F2 V U1 (w & R) U2 H0.
+  pose proof (HF.se_sb lp bm bc oc0 SafeB pool la m H0) as H. destruct H0 as (_ & _ & _ & _ & (v0 & V0 & Rd)). rewrite V in V0. injection V0 as <-.
   destruct (andb_prop _ _ (proj1 lvl_off)) as (Q1 & Q2).
   destruct (fx_sav _ m m1 v Q1 F1 U1 O Ph V H) as (H1 & V1).
   pose proof (cam_HH m1 m2 v w O1 Ph1 Fc V1 Rd R H1) as H2.

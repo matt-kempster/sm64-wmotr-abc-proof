@@ -468,6 +468,7 @@ Proof.
   assert (Q : forall Q : view -> bool, Q w = Q v -> HF.VW lp m0 Q -> HF.VW lp m Q).
   { intros Q0 E (v1 & V1 & H1). rewrite V in V1. injection V1 as <-. exists w. rewrite E. exact (conj W H1). }
   assert (Ew : weq w = weq v) by (unfold weq; rewrite E3; reflexivity).
+  assert (Er : HF.ready w = HF.ready v) by (unfold HF.ready; rewrite E6; reflexivity).
   assert (Ep : platv w (gplat G m) = platv v (gplat G m0)) by (unfold platv; rewrite E3, Gp; reflexivity).
   assert (By : HF.bdy lp pool la m0 -> HF.bdy lp pool la m).
   { intros (A & B). split; [ | exact (hs_PL m0 m S Gp B) ]. rewrite Gp. apply Q; [ | exact A ]. cbv beta. rewrite Ew. unfold platv. rewrite E3. reflexivity. }
@@ -487,8 +488,8 @@ Proof.
         exact (conj A1 (conj A2 (conj A3 (conj A4 (LidUnl.FK_trans G pool _ _ _ A5 (proj1 (K (or_introl eq_refl)))))))) .
       * intros k R Ak. exact (sv_r9 m0 m k S (Ru k R Ak)).
       * intros s Os. destruct (sf_sobj m0 m s F Os) as (O0 & So). rewrite So. exact (Qu s O0).
-  - destruct Hi as (A & X). split; [ exact (By A) | ]. destruct X as [X | X]; [ left; exact (S1' X) | right; exact (Rq X) ].
-  - destruct Hi as (A & B & X). split; [ exact (By A) | split; [ exact (Q _ E4 B) | ] ]. rewrite Ts. destruct X as [X | X]; [ left; exact (S1' X) | right; exact X ].
+  - destruct Hi as (A & X & Rd). split; [ exact (By A) | split; [ | exact (Q HF.ready Er Rd) ] ]. destruct X as [X | X]; [ left; exact (S1' X) | right; exact (Rq X) ].
+  - destruct Hi as (A & B & X & Rd). split; [ exact (By A) | split; [ exact (Q _ E4 B) | split; [ | exact (Q HF.ready Er Rd) ] ] ]. rewrite Ts. destruct X as [X | X]; [ left; exact (S1' X) | right; exact X ].
 Qed.
 
 (* ---- 6. a step that writes only blocks W ---- *)

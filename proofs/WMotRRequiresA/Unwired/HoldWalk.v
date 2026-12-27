@@ -167,6 +167,9 @@ Proof.
     + intros E k _ _ (s & Os & X). pose proof (SurfMore.LST_nil G m (Ls E) (proj1 (proj1 (proj2 Co))) s _ Os X) as Q. discriminate Q.
   - destruct HP' as (Co' & (w & V' & W') & P' & Hs' & _). destruct HC' as (w1 & V1 & _ & N & _). rewrite V' in V1. injection V1 as <-.
     split; [ exact Co' | split; [ | exact (conj P' Hs') ] ]. exists w. split; [ exact V' | ]. unfold vok in W'. apply andb_prop in W' as [W' _]. rewrite W'. cbn [andb].
-    unfold nod0. destruct (v_unl w); [ cbn [negb orb] | reflexivity ]. apply forallb_forall. intros x I. destruct (d0 w x) eqn:D; [ destruct (N eq_refl x I D) | reflexivity ].
+    unfold nod0, lead. destruct (v_unl w); [ cbn [negb orb] | reflexivity ].
+    assert (L : forall x, In x (v_lids w) -> d0 w x = false /\ lag w x = false).
+    { intros x I. apply orb_false_iff. change (late w x = false). destruct (late w x) eqn:D; [ destruct (N eq_refl x I D) | reflexivity ]. }
+    apply andb_true_intro. split; apply forallb_forall; intros x I; destruct (L x I) as (L1 & L2); [ rewrite L1 | rewrite L2 ]; reflexivity.
 Qed.
 End WALK.
