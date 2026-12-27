@@ -2800,6 +2800,13 @@ Section STEP.
   Qed.
 End STEP.
 
+(* the two facts of the two stages: StepFree.Qt with the flag on (terrain),
+   nr9 alone with it off *)
+Lemma nxq_on : forall lp m, StepFree.Qt (lp_ge lp) m -> @nxq lp ClearKeep.pf_on m.
+Proof. intros lp m (H1 & H2). exact (conj H1 (fun _ => H2)). Qed.
+Lemma nxq_off : forall lp m, StepFree.nr9 (lp_ge lp) m -> @nxq lp ClearKeep.pf_off m.
+Proof. intros lp m H. split; [ exact H | intros E; discriminate E ]. Qed.
+
 (* ---------------------------------------------------------------------- *)
 (* 5. The scripts are SafeB: SafeB_syms_ok (d) names behavior_data's       *)
 (*    globals, and every script of the VM table is one (vm).               *)

@@ -636,7 +636,7 @@ Theorem post_keep_flg : forall lp {pf : ClearKeep.PFlag}, linked12 lp -> FpuFloo
   (forall g g1, ClearKeep.Pobjc lp bm bc oc0 SafeB g -> ClearKeep.Pobjc lp bm bc oc0 SafeB g1 ->
      (forall la, Genv.find_symbol (lp_ge lp) OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la) ->
      (forall j, OW.ld32 g1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (j * OW.OSZ + OW.O_CMD)) ->
-     OW.tsa (lp_ge lp) g1 = OW.tsa (lp_ge lp) g -> X0 g -> X0 g1) ->
+     OW.tsa (lp_ge lp) g1 = OW.tsa (lp_ge lp) g -> StepFree.sfr (lp_ge lp) g g1 -> X0 g -> X0 g1) ->
   BhvStep.post_keep lp pool (k * OW.OSZ)
     (ObjInv.INVxk lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X0)
     (ObjInv.INVok lp bm bc oc0 SafeB go pool (k * OW.OSZ) bcc st0 nb0 X0)
