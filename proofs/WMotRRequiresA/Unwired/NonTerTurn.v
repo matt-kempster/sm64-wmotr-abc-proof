@@ -5,7 +5,7 @@
 (*               slots it spawned and the evicted one) gives back all of H5: *)
 (*               HH, HoldMore.more, bplace, buddy_env, lists_ok              *)
 (*   other_turn  Hother_turn for every script ScriptEntry.served names       *)
-(*   rest        the 9 scripts left, computed; nonter_rest is nonter_hold with *)
+(*   rest        the 8 scripts left, computed; nonter_rest is nonter_hold with *)
 (*               them as the one hypothesis Hrest_turn                       *)
 (* lists_ok uses obj_w AFTER the turn (the spine's step row gives it): the   *)
 (* walk says calm or a spawned script, obj_w says live.                      *)
@@ -55,9 +55,9 @@ Proof.
   intros L id I. destruct (served_in L id I) as (A & B). destruct (chk_two ScriptHold.scr_tab ScriptHold.scr_oth BhvVM.vm_tab id A) as (A1 & A2). exact (conj A1 (conj A2 B)).
 Qed.
 
-(* 9 scripts: 48 of the 57 are done *)
+(* 8 scripts: 49 of the 57 are done *)
 Lemma rest_value : rest 10 = [behavior_data._bhvPoleGrabbing]
-  /\ rest 6 = [behavior_data._bhvWingCap; behavior_data._bhvCannon; behavior_data._bhv1UpWalking; behavior_data._bhvRedCoin; behavior_data._bhvHidden1UpInPole; behavior_data._bhvHidden1UpInPoleTrigger; behavior_data._bhvHiddenRedCoinStar]
+  /\ rest 6 = [behavior_data._bhvWingCap; behavior_data._bhvCannon; behavior_data._bhv1UpWalking; behavior_data._bhvRedCoin; behavior_data._bhvHidden1UpInPole; behavior_data._bhvHiddenRedCoinStar]
   /\ rest 8 = []
   /\ rest 12 = [behavior_data._bhvSparkleSpawn].
 Proof. vm_compute. repeat split; reflexivity. Qed.

@@ -14,41 +14,43 @@
 (* invariant through one object, HeightFrame.Hobj_step_nonterrain, already   *)
 (* used there); Hmario_turn is Mario's update; Hother_turn every other       *)
 (* script's (rings 10, 6, 8, 12), for real slots only.                     *)
-(* THE TABLE for Hother_turn (61 scripts, 2026-12-26).                       *)
+(* THE TABLE for Hother_turn (57 scripts, 2026-12-26; four more nothing in  *)
+(* WMotR spawns are out of the lists, ObjLists.waves: Hmario_turn owes them). *)
 (* PROVED for 49 (NonTerTurn.other_turn; ScriptEntry.served_value):
      ring 6   1Up (gMarioState->numLives++: that byte is LinkWalk.xcs, left
               out of the walk's relation and of Hk), OrangeNumber,
               Hidden1UpInPoleSpawner, YellowCoin,
               CoinFormationSpawn (SetBhv: it names itself a yellow coin; it
-              writes raw word 27 of its parent, which no cell of H reads)
-     ring 8   28, all but WaterSplash (seven of them clear raw word 22 of
-              the parent or of Mario, SpawnWalk.c_fun; Fire also writes
-              Mario's prevObj, which no cell of H reads)
-     ring 12  all but the two below
-   LEFT, 12 (NonTerTurn.rest_value), by the store or call the walk refuses
+              writes raw word 27 of its parent, which no cell of H reads),
+              Hidden1UpInPoleTrigger (raw 27 of the slot the nearest-object
+              search returns: NearAny.near6, SpawnWalk.nr)
+     ring 8   all 27 (seven of them clear raw word 22 of the parent or of
+              Mario, SpawnWalk.c_fun; Fire also writes Mario's prevObj, which
+              no cell of H reads)
+     ring 12  all but SparkleSpawn
+   LEFT, 8 (NonTerTurn.rest_value), by the store or call the walk refuses
    (a check run over every body they reach, 2026-12-26, not a lemma: all
    their other stores and calls pass, given a table entry):
-     RedCoin  raw 27 of parentObj, and parentObj itself := the nearest coin
-              star or NULL (OPT needs: the search returns a slot or NULL).
-              Its second search is for bhvBowserCourseRedCoinStar, whose first
-              word (the list searched) NO clause pins: ObjWorld.scr_ok is
-              over BhvVM.vm_tab, which lacks it.  Pin it like EnvUnl.two
-     Hidden1UpInPoleTrigger   raw 27 of the slot the same search returns
+     RedCoin  its init sets parentObj := the nearest coin star or NULL
+              (SpawnWalk.nr's search gives the slot or NULL that OPT needs).
+              LRel0 and ScriptHold.PK keep the running slot's parentObj
+              (RSL's (104, 108)); PK is for the command 51 only, which this
+              script lacks: ask it only of scripts with that command.  Its
+              second search is for bhvBowserCourseRedCoinStar, whose first
+              word (393216) NO clause pins: ObjWorld.scr_ok is over
+              BhvVM.vm_tab, which lacks it.  Pin it like EnvUnl.two, then
+              list it in SpawnWalk.nset
      1UpWalking, Hidden1UpInPole   object_step: sObjFloor, and in
               obj_orient_graph gGfxPoolEnd and the matrix it hands out
               (OrientFoot.orient_run); obj_turn_toward_object (InPole only)
               stores at a computed index
      WingCap  object_step only
-     NormalCap   object_step; gSaveBuffer flags and cap position (v_unl
-              reads the save file)
      Cannon   the call through sOpenedCannonActions; gMarioShotFromCannon
      HiddenRedCoinStar   gRedCoinsCollected; spawn_star behind 8 red coins:
               gTimeStopState, sObjectCutscene, gRecentCutscene (red_ok)
-     WaterSplash   spawn_water_droplet reads the child's script from a
-              static table, a pointer the walk does not know to be listed
-     SmallParticle, SparkleSpawn   try_to_spawn_object spawns only if the
-              free list is not empty, so the running slot is never evicted;
-              the walk does not carry that test
+     SparkleSpawn   try_to_spawn_object spawns only if the free list is not
+              empty, so the running slot is never evicted; the walk does not
+              carry that test
      PoleGrabbing (ring 10)   cur_obj_push_mario_away writes Mario's state x,
               z (weq, talk, held read them).  Harmless: it needs his object
               within 70 of the pole, and the poles (WMotRLevel.
