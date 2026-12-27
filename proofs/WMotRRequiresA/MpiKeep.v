@@ -590,7 +590,7 @@ Section MK.
         assert (Nk : k <> km) by (unfold MarioFoot.apart_mo in N; rewrite Uk in N; lia).
         assert (D3 : d + size_chunk ch <= 308 \/ 312 <= d).
         { clear - I. unfold MarioFoot.mf_cells in I. cbn [In] in I.
-          repeat (destruct I as [I | I]; [injection I as <- <-; unfold O_POSY; cbn; lia |]). destruct I. }
+          repeat (destruct I as [I | I]; [injection I as <- <-; unfold O_POSY, HITBOX_DOWN_OFF; cbn; lia |]). destruct I. }
         apply KP; [exact D1 | exact D2 |]. intros i Hi. unfold IF.slot_prot.
         do 9 right. left. split; [exact Nk | lia].
       - intros _ k Rk N. assert (Nk : k <> km) by (unfold MarioFoot.apart_mo in N; rewrite Uk in N; lia).

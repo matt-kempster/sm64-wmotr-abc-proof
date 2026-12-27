@@ -583,7 +583,8 @@ Proof.
   pose proof (chain_run G (OP.uo_env b1) (map (fun j => (nth j cps Sskip, fun m0 => (AA (nth j ends Se) m0 /\ OP.nrv G b1 m0) /\ Y5 (S j) m0)) (seq 0 27)) _ ltac:(discriminate)
     ltac:(rewrite map_map; cbn [fst]; rewrite <- cps_nth; exact cps_falls) C) as R.
   rewrite map_map in R. cbn [fst] in R. rewrite <- cps_nth in R.
-  destruct (R _ _ _ _ _ _ (conj (conj HA1 (conj (Mem.valid_new_block _ _ _ _ _ Hal) N1)) (conj HB1 (fun Q => ltac:(destruct Q as [Q | Q]; discriminate Q)))) X) as ((HA2 & _ & Hn2) & HB2 & _).
+  assert (HY0 : Y5 0 ma) by (split; [ exact HB1 | intros [Q | Q]; discriminate Q ]).
+  destruct (R _ _ _ _ _ _ (conj (conj HA1 (conj (Mem.valid_new_block _ _ _ _ _ Hal) N1)) HY0) X) as ((HA2 & _ & Hn2) & HB2 & _).
   match goal with Hfr : Mem.free_list _ _ = Some _ |- _ => change (blocks_of_env G (OP.uo_env b1)) with [(b1, 0, 240)] in Hfr; apply OP.free_list_one in Hfr; rename Hfr into Hfree end.
   assert (Un : Mem.unchanged_on (fun b' _ => b' <> b1) _ m') by (apply (Mem.free_unchanged_on _ _ _ _ _ _ Hfree); intros i _ N; exact (N eq_refl)).
   exact (conj (Hblind b1 _ _ Se Fb HA2 (proj1 HB2) Hn2 Un) (Hexb b1 _ _ Fb HA2 (proj2 HB2) Hn2 Un)).

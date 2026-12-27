@@ -646,7 +646,7 @@ Proof.
     assert (X : u (Ptrofs.add o (Ptrofs.repr dd)) = u o + dd).
     { unfold Ptrofs.add. rewrite (Ptrofs.unsigned_repr dd) by lia. apply Ptrofs.unsigned_repr. lia. }
     rewrite X. apply (roff_sub _ _ _ _ _ _ R); lia.
-  - intros pool mo k M R N _. apply (PO pool mo k O_INTST Mint32 M R N). vm_compute. split; discriminate.
+  - intros pool mo k M R N _ _. apply (PO pool mo k O_INTST Mint32 M R N). vm_compute. split; discriminate.
 Qed.
 End OFF.
 
