@@ -91,7 +91,12 @@ Proof.
     intros id bp z hd I Sb L. destruct (W id bp z hd I Sb L) as (l & Wl & _). exists l. exact Wl.
 Qed.
 
-Theorem h_clear : HF.step lp bm bc oc0 SafeB pool la Sb Sc OLP._clear_dynamic_surfaces.
+(* and what the step leaves alone, for the facts beside clause H (HoldEx) *)
+Definition clr3 : list ident := [SL._gSurfacesAllocated; SL._gSurfaceNodesAllocated; SL._gDynamicSurfacePartition].
+Definition clr_same (m m' : mem) : Prop := HoldSame.SV lp pool m m' /\ HoldSame.SF lp m m'
+  /\ forall id b, existsb (Pos.eqb id) clr3 = false -> Genv.find_symbol G id = Some b -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z.
+Theorem h_clear2 : forall bf fd m vargs t m' vr, Genv.find_symbol G OLP._clear_dynamic_surfaces = Some bf -> Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd ->
+  HF.AA lp bm bc oc0 SafeB Sb m /\ HH Sb m -> eval_funcall function_entry2 G m fd vargs t m' vr -> HH Sc m' /\ (m' = m \/ clr_same m m').
 Proof.
   intros bf fd m vargs t m' vr Sf Ff (HA & H) Ev. cbn [HF.AA] in HA.
   rewrite (OP.fun_of lp _ _ _ (linked12_LO_surface_load lp H12) ClearKeep.dm_cds bf fd Sf Ff) in Ev.
@@ -100,7 +105,7 @@ Proof.
   assert (Up : HH Sb m' -> HF.S1 lp pool la m' -> (OW.tsa G m' = false -> SurfMore.LST G m') -> HH Sc m') by (intros (C & B & T & _) S Y; exact (conj C (conj B (conj T (conj S Y))))).
   assert (Ls : OW.tsa G m = false -> SurfMore.LST G m') by (intros Ts; exact (clear_LST m t m' vr (pj_ph lp bm bc oc0 SafeB _ m HA) (pj_ow lp bm bc oc0 SafeB _ m HA) (proj1 (proj2 (proj1 H))) Ts Ev)).
   destruct (ClearRun.cds_run G Cv (ClearKeep.csp_G lp H12) m t m' vr Ev) as [(-> & bts & x & Sb & L & N) | (bns & bsa & v1 & w1 & m1 & bnn & bna & v2 & w2 & m2 & bdp & S1a & S2 & L1 & C1 & St1 & S3 & S4 & L2 & C2 & St2 & S5 & D)].
-  - apply Up; [ exact H | | exact Ls ]. destruct H as (_ & _ & _ & [X | X]); [ exact X | exfalso ].
+  - split; [ | left; reflexivity ]. apply Up; [ exact H | | exact Ls ]. destruct H as (_ & _ & _ & [X | X]); [ exact X | exfalso ].
     unfold OW.tsa in X. rewrite Sb, L, N in X. discriminate X.
   - destruct D as (Nb & _ & U & Z0 & _). pose proof (pj_ow lp bm bc oc0 SafeB _ m HA) as O. pose proof (pj_ph lp bm bc oc0 SafeB _ m HA) as Ph.
     set (W := fun b => b = bsa \/ b = bna \/ b = bdp).
@@ -162,8 +167,11 @@ Proof.
       - intros w0 V1. rewrite V in V1. injection V1 as <-. split; reflexivity. }
     assert (Tm : OW.tsa G m' = OW.tsa G m).
     { unfold OW.tsa. change surface_load._gTimeStopState with TS. destruct (Genv.find_symbol G TS) as [bt|] eqn:Sg; [ | reflexivity ]. rewrite K; [ reflexivity | exact (Ne TS bt ltac:(vm_compute; reflexivity) Sg) ]. }
-    apply Up; [ exact H' | | rewrite Tm; exact Ls ]. apply S1_of_empty; [ exact (proj1 (proj2 (proj1 H'))) | ]. intros b o hd Sb Hc L. rewrite S5 in Sb. injection Sb as <-. exact (Hz o hd Hc L).
+    split; [ | right; exact (conj S (conj F (fun id b E Sb0 ch z => K ch b z (Ne id b E Sb0)))) ]. apply Up; [ exact H' | | rewrite Tm; exact Ls ]. apply S1_of_empty; [ exact (proj1 (proj2 (proj1 H'))) | ]. intros b o hd Sb Hc L. rewrite S5 in Sb. injection Sb as <-. exact (Hz o hd Hc L).
 Qed.
+
+Theorem h_clear : HF.step lp bm bc oc0 SafeB pool la Sb Sc OLP._clear_dynamic_surfaces.
+Proof. intros bf fd m vargs t m' vr Sf Ff H Ev. exact (proj1 (h_clear2 bf fd m vargs t m' vr Sf Ff H Ev)). Qed.
 
 (* ---- the debug calls that store nothing ---- *)
 Theorem h_debug2 : HF.step lp bm bc oc0 SafeB pool la Sb Sb OLP._stub_debug_5 /\ HF.step lp bm bc oc0 SafeB pool la Sp Sp OLP._try_print_debug_mario_object_info.

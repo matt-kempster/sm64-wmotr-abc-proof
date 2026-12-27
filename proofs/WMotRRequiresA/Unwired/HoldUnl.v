@@ -529,12 +529,15 @@ Proof.
     rewrite (SavePin.view_obj G m _ V1), (SavePin.view_obj G m0 v V). reflexivity.
 Qed.
 
-Theorem h_mplat : forall bf fd m vargs t m' vr v,
+Definition mpl_ids : list ident := ff_statics ++ [PDg._gMarioPlatform; OLP._gObjectPool].
+Theorem h_mplat2 : forall bf fd m vargs t m' vr v,
   Genv.find_symbol G OLP._update_mario_platform = Some bf -> Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd ->
   An m -> core m -> rd_view G m = Some v -> eval_funcall function_entry2 G m fd vargs t m' vr ->
-  core m' /\ rd_view G m' = Some v /\ (S1 m -> S1 m') /\ (forall k, r9 m k -> r9 m' k)
+  (core m' /\ rd_view G m' = Some v /\ (S1 m -> S1 m') /\ (forall k, r9 m k -> r9 m' k)
   /\ (gplat G m' = Some nul \/ exists s x, on_part G m s /\ sobj m s = Some x /\ gplat G m' = Some x)
-  /\ (near (v_ox v) (v_oz v) = true -> gplat G m' = Some nul).
+  /\ (near (v_ox v) (v_oz v) = true -> gplat G m' = Some nul))
+  /\ SV lp pool m m' /\ SF lp m m' /\ (forall id b, Genv.find_symbol G id = Some b -> existsb (Pos.eqb id) mpl_ids = false -> forall ch z, Mem.load ch m' b z = Mem.load ch m b z)
+  /\ (forall j, Mem.load Mint32 m' pool (j * OW.OSZ + 400) = Mem.load Mint32 m pool (j * OW.OSZ + 400)).
 Proof.
   intros bf fd m vargs t m' vr v S F HA Hc V E. pose proof (HF.an_ow lp bm bc oc0 SafeB m HA) as O. pose proof (HF.an_pc lp bm bc oc0 SafeB m HA) as HP.
   pose proof HP as (Mk & Ph & _).
@@ -575,6 +578,10 @@ Proof.
     - apply (Kg id b Sb). pose proof (proj1 (forallb_forall (fun j => negb (existsb (Pos.eqb j) (ff_statics ++ [PDg._gMarioPlatform; OLP._gObjectPool]))) (surface_load._sSurfaceNodePool :: surface_load._sSurfacePool :: part_ids)) ltac:(vm_compute; reflexivity) id Hi) as Q.
       cbv beta in Q. apply negb_true_iff in Q. exact Q.
     - exact (Kd ch b z (pool_dyn lp bm m O bg b no Sn Ln)). }
+  assert (K4 : forall j, Mem.load Mint32 m' pool (j * OW.OSZ + 400) = Mem.load Mint32 m pool (j * OW.OSZ + 400)).
+  { intros j. apply L; [ exact (MplatKeep.not_static lp _ pool Hp ltac:(vm_compute; reflexivity)) | exact (MplatKeep.sym_ne lp _ _ _ _ Hp Sg ltac:(vm_compute; reflexivity)) | right ].
+    unfold OW.OSZ. change ObjWorld.OSZ with 608. cbn [size_chunk]. lia. }
+  split; [ | exact (conj Sv (conj Sf (conj Kg K4))) ].
   destruct (view_t lp pool la Hp Hl m v V) as (T0 & X0 & Z0).
   assert (V' : rd_view G m' = Some v).
   { rewrite (sv_view lp bm SafeB pool la Hp Hl m m' v (v_time v) (v_sx v) (v_sz v) O Sv V); [ destruct v; reflexivity | | | ]; unfold TS, MS in *; rewrite Kgl by (vm_compute; reflexivity); assumption. }
@@ -590,4 +597,11 @@ Proof.
   - intros Nr. destruct Hit as [Z | (hd & s & h & x & FH & Ol & Ht & So & Lp)]; [ exact Z | ].
     rewrite (LidPlat.near_hit G m hd s _ _ h Hds FH Ol Nr Ht) in So. injection So as <-. exact Lp.
 Qed.
+Theorem h_mplat : forall bf fd m vargs t m' vr v,
+  Genv.find_symbol G OLP._update_mario_platform = Some bf -> Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd ->
+  An m -> core m -> rd_view G m = Some v -> eval_funcall function_entry2 G m fd vargs t m' vr ->
+  core m' /\ rd_view G m' = Some v /\ (S1 m -> S1 m') /\ (forall k, r9 m k -> r9 m' k)
+  /\ (gplat G m' = Some nul \/ exists s x, on_part G m s /\ sobj m s = Some x /\ gplat G m' = Some x)
+  /\ (near (v_ox v) (v_oz v) = true -> gplat G m' = Some nul).
+Proof. intros bf fd m vargs t m' vr v S F HA Hc V E. exact (proj1 (h_mplat2 bf fd m vargs t m' vr v S F HA Hc V E)). Qed.
 End HOLES.

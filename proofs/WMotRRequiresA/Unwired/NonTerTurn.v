@@ -309,7 +309,7 @@ Proof.
     - intros ch z _. apply L. intros ->. pose proof (Genv.genv_symb_range _ _ Hbm_sym) as R. unfold Plt, Ple in *. lia. }
   assert (K1 : forall id b ch z, In id NW.kidn -> Genv.find_symbol G id = Some b -> Mem.load ch g b z = Mem.load ch m b z).
   { intros id b ch z I Sb. apply L. exact (Nl NW.kidn ltac:(vm_compute; reflexivity) id b I Sb). }
-  assert (K2 : forall ch k d, 4 <= d -> d + size_chunk ch <= 608 -> Mem.load ch g pool (k * OW.OSZ + d) = Mem.load ch m pool (k * OW.OSZ + d)) by (intros ch k d _ _; exact (L ch pool _ Np)).
+  assert (Kb : forall k, 0 <= k < OW.NSLOT -> CollWalk.w66 m g pool k) by (intros k _ y Ly; exists y; split; [ rewrite (L Mint32 pool _ Np); exact Ly | reflexivity ]).
   assert (Eg : gplat G g = gplat G m).
   { unfold gplat, gl. destruct (Genv.find_symbol G platform_displacement._gMarioPlatform) as [bg|] eqn:Sg; [ | reflexivity ]. rewrite !CM.load_eq. exact (L Mint32 bg 0 (Nid _ _ Sg eq_refl)). }
   destruct (HoldSame.view_t lp pool la Hp Hl m v V) as (T0 & _ & _).
@@ -327,14 +327,12 @@ Proof.
   - destruct Hi as [-> | ->]; destruct Hs as ((v1 & V1 & Q) & S1); rewrite V in V1; injection V1 as <-; (split; [ exists w; split; [ exact Vg | ] | exact (S1g S1) ]).
     + rewrite Q7, Q8, Q9, Q10. apply andb_prop in Q as (Q & R3). apply andb_prop in Q as (Q & R2). apply andb_prop in Q as (_ & R1). rewrite R1, R2, R3. reflexivity.
     + rewrite Q7, Q9, Q10. apply andb_prop in Q as (Q & R3). apply andb_prop in Q as (_ & R2). rewrite R2, R3. reflexivity.
-  - refine (NW.k_more_v lp bm SafeB pool la Hp Hl m g O S F K1 K2 _ _ B).
-    + intros v1 V1. rewrite V in V1. injection V1 as <-. exists w. split; [ exact Vg | split; [ reflexivity | split; [ reflexivity | split; [ reflexivity | ] ] ] ].
-      intros X. rewrite Q4, Q5 in X. discriminate X.
-    + intros b Sb. rewrite Hbm_sym in Sb. injection Sb as <-. destruct P as (x0 & z0 & m1 & S1 & S2). unfold HM.M_PY.
-      rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; cbn [size_chunk]; lia). apply (Mem.load_store_other _ _ _ _ _ _ S1). right; right; cbn [size_chunk]; lia.
-  - exact (NW.k_place lp bm pool la Hp Hl m g O S K2 C).
+  - refine (NW.k_more_v lp bm SafeB pool la Hp Hl m g O S F K1 Kb _ B).
+    intros v1 V1. rewrite V in V1. injection V1 as <-. exists w. split; [ exact Vg | split; [ reflexivity | split; [ reflexivity | split; [ reflexivity | ] ] ] ].
+    intros [X | (_ & _ & X)]; [ rewrite Q4 in X | rewrite Q5 in X ]; discriminate X.
+  - exact (NW.k_place lp bm pool la Hp Hl m g O S C).
   - exact (NW.k_env lp m g F K1 D (proj1 (proj2 (proj2 Cg)))).
-  - exact (NW.k_lists lp bm SafeB pool la Hp Hl m g S K1 K2 E).
+  - exact (NW.k_lists lp bm SafeB pool la Hp Hl m g S K1 E).
 Qed.
 (* the view's object x, z, as loads *)
 Lemma view_obj : forall m v gmo km, rd_view G m = Some v -> Genv.find_symbol G OLP._gMarioObject = Some gmo -> Mem.load Mint32 m gmo 0 = Some (OW.slot_v pool km) -> 0 <= km < OW.NSLOT ->
