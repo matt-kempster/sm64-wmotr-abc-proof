@@ -55,7 +55,7 @@ The first run with the right velocity signs, `fast`, already has positive Z on 5
 
 Starting on 1028 at 558, we tried 64 initial stick angles, held for 1 through 5 updates, then 21 angles, all relative to facing. Of 6,720 inherited-A schedules, 3,419 reached positive Z while airborne. All landed in butt slide. The counts were 5,505 on 1482, 1,085 on 1484 and 130 on 1485. None of these three floors passes the [slope test for a bounce](flight1494.md). In a separate movement comparison from `clear`, vary one of 559, 561, 562, 567, 568, 570, 573 or 574 using the 160 alternatives, then go back to the planned relative aiming for the rest of 17 updates. On 574 all 1,280 per A history were already sliding on 1482 or 1484. No pair, box break, child or pickup was seen in those tests. These are bounded controller searches, not a proof of the earliest possible turn.
 
-The next question is how to gain flight time or reach a flatter floor. Compare a launch farther west on the rail with a different landing on 1028. Track X, height and Z velocity at the first turn and see if Mario can reach a bounce-eligible floor such as 1476 before touching the road.
+The [follow-up on 1476](skip-pin.md) reaches that floor on the ground. The first touchdown is on 1478. A separate takeoff keeps both useful velocity signs for eight updates. The proof now covers all non-death bounce floors for a family of launches, including every final stick on the fast, lift and western approaches, subject to the flight and correction bounds.
 
 ~~~powershell
 & $python -B "$pss/instrumentation/fast-reset/wing1025.py" build/pss-tyler/into1044/fast44.m64

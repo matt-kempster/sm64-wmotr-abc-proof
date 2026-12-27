@@ -53,9 +53,9 @@ Move a family up when one controller history closes a gap in action, speed, dire
 
 ### 1. Skip the pin · 1–3%
 
-The bypass now gives a direct 1033 landing. A separate launch from 1025 produces westward motion toward increasing Z for six airborne updates. All 6,720 tested continuations from the selected 1028 landing hit one of three steep floors.
+Mario can reach 1033 directly or turn west toward increasing Z for eight airborne updates off 1025. He can also slide onto 1476 after landing on 1478. The first bounce is ruled out across the static mesh for a family of launches under the checked flight conditions.
 
-**Next test**  Change the landing on 1028 to launch farther west or higher. Try to stay airborne past 1482 and reach a floor that allows another bounce, such as 1476. Check the velocity and remaining height when Z first turns positive.
+**Next test**  Screen whole families at takeoff. Keep launches outside the joint limits, action changes, larger wall corrections and fresh flights after a grounded landing. Varying the last stick alone kept all three tested approaches inside the limits.
 
 [The three upper rail charges](https://pss-route-wiki.tra38.chatgpt.site/#spot/upper) · [A landing that skips the charge](https://pss-route-wiki.tra38.chatgpt.site/#spot/landing) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [Past the end of the rail on 544](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1584) · [Back in the air after one landing on 1040](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1040) · [A second bounce before wall 1191](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1502) · [The long flight to 1494](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1494) · [Over 1494 and onto the outer rail](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1173) · [Landing on rail 1033](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1033) · [Turning in the air off 1025](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1025) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 

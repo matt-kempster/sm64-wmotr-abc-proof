@@ -811,5 +811,22 @@
       "instrumentation/fast-reset/flight1494.md",
       "instrumentation/fast-reset/west1494.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why the first landing matters",
+    "claim": "Count eight updates from 576 to 584. Mario spends those eight sliding. If he could land directly on 1476, the floor would be flat enough for a bounce. Sliding onto it gives him no landing to bounce from.",
+    "scope": "Rocq checks all 1,126 triangles in each version. Starting with zero vertical speed, give the flight every steering choice within the speed and yaw bounds. Allow 30 extra units on each horizontal axis over the whole flight and 80 vertically for the floor check. For launches meeting the joint conditions, no ordinary first contact above the death planes can pass the bounce test. The calculator checked the starting conditions for 5,048 JP launches through 1028.",
+    "open": "What if Mario lands, slides and takes off again? Start the calculation over. The first launch tells us nothing by itself about the next one. A change of action or a correction beyond the allowed range can also put a flight outside the proof.",
+    "spots": [
+      "f1025"
+    ],
+    "refs": [
+      "proofs/SkipPin.v",
+      "proofs/SkipPinData.v",
+      "instrumentation/fast-reset/skip-pin.md",
+      "instrumentation/fast-reset/skip_pin.py",
+      "instrumentation/fast-reset/stick1028.py"
+    ]
   }
 ]

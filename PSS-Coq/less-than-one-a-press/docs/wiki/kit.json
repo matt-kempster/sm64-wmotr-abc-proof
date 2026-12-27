@@ -991,14 +991,16 @@
     "author": "Kit",
     "group": "approach",
     "verdict": "reachable",
-    "intro": "Mario was still moving west when he started coming back toward the finish. For six updates he had both the direction and the air underneath him. Then the road caught up.",
-    "need": "Take the flight that leaves 1039 and comes back onto 1028 on sample 558. On the line marked clear, aim 10,240 yaw units from facing through 562, then 14,336 through 574. These offsets set the stick direction.",
+    "intro": "Mario got to the flatter road on 1476. The decisive moment came eight updates earlier, when he landed on the steeper 1478. He slid across the seam on the ground.",
+    "need": "Start with the earlier flight off 1039 that returned to 1028 on sample 558. On the line marked clear, aim 10,240 yaw units from facing through 562, then 14,336 through 574. Compare that landing with the return to 1028 two updates later.",
     "found": "He lifted off from 1025 at +88.484. On 568 he was moving west at 82.119 and gaining 1.260 along Z, still 131.531 units above the road. He touched down on 1482 on 574. The same sticks worked with A held or up.",
-    "gap": "All 6,720 steering plans tested from this landing on 1028 came down on 1482, 1484 or 1485. All three roads are too steep for another bounce. None of the recorded turns carried Mario to the box.",
+    "gap": "A later approach touched 1028 on 560. One line gave him eight updates heading west toward increasing Z before he landed on 1477. Another put him on 1478 on 576 and then 1476 on 584 at +84.118. Neither produced a bounce or a pickup.",
     "talk": "It was tempting to aim for more turn. Mario was already gaining about 20 units along Z on the last airborne update of one run. He still had only 16 units of clearance left.",
     "refs": [
       "instrumentation/fast-reset/approach1494.md",
       "instrumentation/fast-reset/wing1025.py",
+      "instrumentation/fast-reset/skip-pin.md",
+      "instrumentation/fast-reset/launch1028.py",
       "proofs/Landing1494.v"
     ],
     "moves": [

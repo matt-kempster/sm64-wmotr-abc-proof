@@ -706,6 +706,11 @@
       "f1025",
       "Jules",
       "Check when Z first becomes positive. The original run does it on 569. The new one does it on 568. Both land on 574. There’s more room to steer now, but the landing hasn’t moved to a floor that will give him another bounce."
+    ],
+    [
+      "f1025",
+      "Scout",
+      "I’d keep the run that slides onto 1476. Look at the four pushes on 1202 at sample 590. If that corner can give Mario a fresh takeoff, the flat stretch gets a second job. We can retire the hunt for a magic last stick on the way in."
     ]
   ],
   "proofs": [

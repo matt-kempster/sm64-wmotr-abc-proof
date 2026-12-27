@@ -31,8 +31,8 @@
         "rail1173",
         "f1025"
       ],
-      "why": "The bypass now gives a direct 1033 landing. A separate launch from 1025 produces westward motion toward increasing Z for six airborne updates. All 6,720 tested continuations from the selected 1028 landing hit one of three steep floors.",
-      "test": "Change the landing on 1028 to launch farther west or higher. Try to stay airborne past 1482 and reach a floor that allows another bounce, such as 1476. Check the velocity and remaining height when Z first turns positive."
+      "why": "Mario can reach 1033 directly or turn west toward increasing Z for eight airborne updates off 1025. He can also slide onto 1476 after landing on 1478. The first bounce is ruled out across the static mesh for a family of launches under the checked flight conditions.",
+      "test": "Screen whole families at takeoff. Keep launches outside the joint limits, action changes, larger wall corrections and fresh flights after a grounded landing. Varying the last stick alone kept all three tested approaches inside the limits."
     },
     {
       "id": "last-turn",
