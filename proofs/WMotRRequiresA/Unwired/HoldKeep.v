@@ -669,7 +669,9 @@ Proof.
     rewrite Ptrofs.unsigned_repr in * by (change Ptrofs.max_unsigned with 4294967295; unfold OW.NSLOT, OW.OSZ in *; lia).
     unfold OW.OSZ in *. lia. }
   split.
-  - intros id b ch z J S. apply (MarioFoot.mf_gl _ _ _ _ F id b ch z); [ | exact S ]. exact J.
+  - intros id b ch z J S. apply (MarioFoot.mf_gl _ _ _ _ F id b ch z); [ | exact S ].
+    assert (C : forallb (fun x => existsb (Pos.eqb x) MarioFoot.mf_ids) hk_ids = true) by (vm_compute; reflexivity).
+    pose proof (proj1 (forallb_forall _ _) C id J) as X. cbv beta in X. apply existsb_exists in X as (y & Iy & Ey). apply Pos.eqb_eq in Ey. subst y. exact Iy.
   - intros b S. exact (MarioFoot.mf_cut _ _ _ _ F b S).
   - intros bc b o S L. exact (MarioFoot.mf_cam _ _ _ _ F bc b o S L).
   - intros pool mo k d ch M R N J. apply (MarioFoot.mf_pool _ _ _ _ F U pool mo k d ch (ML _ _ M) R (AP _ _ _ M R N)).

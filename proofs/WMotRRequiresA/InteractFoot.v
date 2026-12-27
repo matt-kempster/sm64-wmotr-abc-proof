@@ -560,10 +560,12 @@ Definition raw_o_ok (idx : Z) : bool := Z.eqb idx 43.
 (* Mario's own object *)
 Definition raw_mo_ok (idx : Z) : bool :=
   let lo := 136 + 4 * idx in
-  ((lo + 4 <=? 304) || (308 <=? lo)) && ((lo + 4 <=? 460) || (464 <=? lo)) && ((lo + 4 <=? 524) || (528 <=? lo))
+  ((lo + 4 <=? 304) || (308 <=? lo)) && ((lo + 4 <=? 460) || (504 <=? lo)) && ((lo + 4 <=? 524) || (528 <=? lo))
   (* C15: oPosY [164,168) is kept too (a collided pole's base) *)
   && ((lo + 4 <=? 160) || (172 <=? lo))
-  && ((lo + 4 <=? 308) || (312 <=? lo)).
+  && ((lo + 4 <=? 308) || (312 <=? lo))
+  (* oFlags, respawnInfo (MarioFoot.mf_his) *)
+  && ((lo + 4 <=? 140) || (144 <=? lo)) && ((lo + 4 <=? 604) || (608 <=? lo)).
 Definition s_raw (c : HC) (lv : expr) : bool :=
   match raw_shape lv with
   | Some (x, fu, ety, idx) =>
