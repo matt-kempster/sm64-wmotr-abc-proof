@@ -258,7 +258,7 @@ Lemma fp_sv0 : forall m0 m v w, RenderKeep.phiw lp bm m0 -> CamRows.cam_fp lp m0
 Proof.
   intros m0 m v w Ph F R. pose proof (fp_glob m0 m Ph F) as K. constructor.
   - intros id b I. apply K. destruct I as [<- | [<- | [<- | [<- | []]]]]; inl.
-  - exact (r_ms _ _ _ _ R).
+  - intros ch z Z. apply (r_ms _ _ _ _ R). clear -Z. tauto.
   - apply HoldSame.sp_pd. intros ch k d _. apply (K OLP._gObjectPool pool); [ inl | exact Hp ].
 Qed.
 
@@ -394,7 +394,7 @@ Proof.
   assert (S : HoldSame.SV0 lp pool m0 m).
   { constructor.
     - intros id b I. apply Kg; destruct I as [<- | [<- | [<- | [<- | []]]]]; first [ inl | reflexivity ].
-    - intros ch z Z. apply Kb. unfold M_ACT, M_ST in Z. destruct ch; cbn [size_chunk]; lia.
+    - intros ch z Z. apply Kb. unfold M_ACT, M_ST in Z. destruct Z as [(-> & ->) | (-> & ->)]; cbn [size_chunk]; lia.
     - apply HoldSame.sp_pd. intros ch k d _. apply (Kg OLP._gObjectPool pool); [ inl | reflexivity | exact Hp ]. }
   assert (Sf : HoldSame.SF lp m0 m).
   { apply (sc_sf lp bm m0 m O). intros ch b z [(id & Hi & Sb) | (no & (bg & Sg & L) & _)].

@@ -146,12 +146,12 @@ Proof.
 Qed.
 Record SV (m0 m : mem) : Prop := {
   sv_g : forall id b, In id vids -> Genv.find_symbol G id = Some b -> forall ch z, Mem.load ch m b z = Mem.load ch m0 b z;
-  sv_a : forall ch z, z = M_ACT \/ z = M_ST -> gl G m ch MS z = gl G m0 ch MS z;
+  sv_a : forall ch z, ch = Mint32 /\ z = M_ACT \/ ch = Mint16unsigned /\ z = M_ST -> gl G m ch MS z = gl G m0 ch MS z;
   sv_p : SP m0 m;
   sv_c : rd_cut G m = rd_cut G m0 }.
 Record SV0 (m0 m : mem) : Prop := {
   s0_g : forall id b, In id vid0 -> Genv.find_symbol G id = Some b -> forall ch z, Mem.load ch m b z = Mem.load ch m0 b z;
-  s0_a : forall ch z, z = M_ACT \/ z = M_ST -> gl G m ch MS z = gl G m0 ch MS z;
+  s0_a : forall ch z, ch = Mint32 /\ z = M_ACT \/ ch = Mint16unsigned /\ z = M_ST -> gl G m ch MS z = gl G m0 ch MS z;
   s0_p : SP m0 m }.
 Lemma sv_sv0 : forall m0 m, SV m0 m -> SV0 m0 m.
 Proof.

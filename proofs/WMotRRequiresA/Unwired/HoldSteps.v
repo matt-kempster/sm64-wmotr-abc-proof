@@ -68,7 +68,7 @@ Lemma kc_sv : forall m0 m, phiw m0 -> KC m0 m -> HoldSame.SV lp pool m0 m.
 Proof.
   intros m0 m Ph K. constructor.
   - intros id b I. apply (kc_g _ _ K). right. right. right. right. apply in_or_app. left. exact I.
-  - intros ch z Z. apply kc_ms. exact (kc_a _ _ K ch z Z).
+  - intros ch z Z. apply kc_ms. apply (kc_a _ _ K). clear -Z. tauto.
   - exact (HoldSame.sp_pd pool m0 m (kc_p _ _ K)).
   - unfold rd_cut. rewrite (kc_gl m0 m CA._gCamera K) by inl. destruct (gl G m0 Mint32 CA._gCamera 0) as [[| | | | | b o]|] eqn:E; try reflexivity.
     unfold gl in E. destruct (Genv.find_symbol G CA._gCamera) as [bg|] eqn:Sg; [ | discriminate E ]. rewrite CM.load_eq in E.
