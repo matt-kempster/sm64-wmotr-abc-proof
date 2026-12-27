@@ -618,5 +618,36 @@
       "proofs/Rail1177Contacts.v",
       "docs/rail-1177.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why a perfect last turn still falls short",
+    "claim": "Give Mario 317 units of motion in any direction. Add 110 units of help. That makes 427. Even the closest of three starts needs more than 427 in a particular direction across the slide. The push from 1189 points slightly against that direction, so letting the wall push harder cannot close the gap.",
+    "scope": "Try three times X plus five times Z. A starting value of −25764 or lower fails the check for the exit rectangle from X 1902 to 1904 and Z −5796 to −5794. Each of the three controller positions on 3673 passes that starting test with either A history.",
+    "open": "Another wall could add a larger correction. More usefully, Mario could arrive farther along before the final input. The result concerns this exit and this one update.",
+    "spots": [
+      "exit1507",
+      "w1189"
+    ],
+    "refs": [
+      "proofs/Exit1507.v",
+      "docs/exit1507.md"
+    ]
+  },
+  {
+    "author": "Tess",
+    "title": "How many updates from 1041 to 1189?",
+    "claim": "Two updates of 330 give 660. Four of 300 give 1200. On the surviving road approach the distance along Mario’s backward heading has to fall strictly between those numbers. That leaves three updates.",
+    "scope": "For the −14322 exit, the ordinary previous turn has to leave Mario facing −7328. In the longer supported crossing model, 1041 and 1045 survive. The timing check also assumes at most 120 units of push along the final wall normal and 300 to 330 units along the backward heading per update. The report gives the previous contact, support and correction limits.",
+    "open": "A short crossing below 510 units can start on the rail itself. An extra push on the outer wall, another action or a landing could also change which turns fit.",
+    "spots": [
+      "w1041",
+      "w1189",
+      "exit1507"
+    ],
+    "refs": [
+      "proofs/Exit1507.v",
+      "docs/exit1507.md"
+    ]
   }
 ]

@@ -19,18 +19,18 @@ This review follows the SSL atlas’s convention for low-confidence estimates. I
 
 | Priority | Family and private page | Full pickup |
 | ---: | --- | ---: |
-| 1 | [The 1184 return to floor 1509](https://pss-route-wiki.tra38.chatgpt.site/#route/via-1184) | 2–5% |
-| 2 | [Steer in a slide](https://pss-route-wiki.tra38.chatgpt.site/#route/slide) | 1–3% |
+| 1 | [Steer in a slide](https://pss-route-wiki.tra38.chatgpt.site/#route/slide) | 1–3% |
+| 2 | [The final turn](https://pss-route-wiki.tra38.chatgpt.site/#route/last-turn) | 1–3% |
 | 3 | [Skip the pin](https://pss-route-wiki.tra38.chatgpt.site/#route/skip-pin) | 1–3% |
 | 4 | [The upper arch](https://pss-route-wiki.tra38.chatgpt.site/#route/upper-arch) | 1–2% |
-| 5 | [The finish room](https://pss-route-wiki.tra38.chatgpt.site/#route/finish-room) | 1–2% |
-| 6 | [The final turn](https://pss-route-wiki.tra38.chatgpt.site/#route/last-turn) | 1–3% |
-| 7 | [Brake on floor 1507](https://pss-route-wiki.tra38.chatgpt.site/#route/brake-1507) | 1–2% |
-| 8 | [The direct corner](https://pss-route-wiki.tra38.chatgpt.site/#route/direct-corner) | 1–2% |
-| 9 | [The 1192 bypass](https://pss-route-wiki.tra38.chatgpt.site/#route/via-1192) | 1–2% |
-| 10 | [Rory’s pin](https://pss-route-wiki.tra38.chatgpt.site/#route/rory-brake) | 1–2% |
-| 11 | [Short returns](https://pss-route-wiki.tra38.chatgpt.site/#route/short-returns) | 1–2% |
-| 12 | [Join at 1041](https://pss-route-wiki.tra38.chatgpt.site/#route/via-1041) | 1–2% |
+| 5 | [The 1184 return to floor 1509](https://pss-route-wiki.tra38.chatgpt.site/#route/via-1184) | 1–2% |
+| 6 | [Join at 1041](https://pss-route-wiki.tra38.chatgpt.site/#route/via-1041) | 1–2% |
+| 7 | [The finish room](https://pss-route-wiki.tra38.chatgpt.site/#route/finish-room) | 1–2% |
+| 8 | [Brake on floor 1507](https://pss-route-wiki.tra38.chatgpt.site/#route/brake-1507) | 1–2% |
+| 9 | [The direct corner](https://pss-route-wiki.tra38.chatgpt.site/#route/direct-corner) | 1–2% |
+| 10 | [The 1192 bypass](https://pss-route-wiki.tra38.chatgpt.site/#route/via-1192) | 1–2% |
+| 11 | [Rory’s pin](https://pss-route-wiki.tra38.chatgpt.site/#route/rory-brake) | 1–2% |
+| 12 | [Short returns](https://pss-route-wiki.tra38.chatgpt.site/#route/short-returns) | 1–2% |
 | 13 | [Turn after 1191](https://pss-route-wiki.tra38.chatgpt.site/#route/after-1191) | 1–2% |
 | 14 | [The short catch](https://pss-route-wiki.tra38.chatgpt.site/#route/short-catch) | <1% |
 | 15 | [Change action after 1042](https://pss-route-wiki.tra38.chatgpt.site/#route/after-1042) | <1% |
@@ -51,21 +51,21 @@ This review follows the SSL atlas’s convention for low-confidence estimates. I
 
 Move a family up when one controller history closes a gap in action, speed, direction or position. Move it down when a proof eliminates its useful approaches or a replay shows that two requirements conflict. A new supplied finish can refine a target without improving access to it.
 
-### 1. The 1184 return to floor 1509 · 2–5%
+### 1. Steer in a slide · 1–3%
 
-The controller reaches 1509 at +316.587. A supplied turn gives a pickup with A held. Contact with 975 comes in freefall. A supported outer turn fails the bounded coast check, and ten ordinary ground quarter-steps into the exact westward finish would cross a drop too large to stay grounded.
+The controller really can steer in the air on 984. Six sideways inputs turn Mario by 3072 on one continuation. A separate fast exit keeps +234.350. Both are too low. This is the most useful technique to test higher up because it could help several approaches that lose steering in deceleration.
 
-**Next test**  Look for a landing or action change in the final ten quarter-steps that lets Mario turn west after the drop. Also compare the separate 1189 exit on floor 1507 at +315.642700 and yaw −14322.
-
-[The clock at wall 1015](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1015) · [Going backward at wall 1201](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1201) · [Five moves from 1184](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1184) · [Plenty of speed on floor 1509](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1509) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11)
-
-### 2. Steer in a slide · 1–3%
-
-Floor 984 gives two airborne slide updates up to +234.350. Six sideways inputs can change facing by 3072 on another continuation. The problem is getting that control at the height of the T11 road.
-
-**Next test**  Look for a lip higher on the slide that lets the first fast slide update leave the ground, as on 984. Check speed and actual horizontal movement for two updates after the turn. The turn out of 1787 heads outside the chute.
+**Next test**  Find a high lip where the first butt-slide update leaves the road. Check for two more steering polls before the next wall. Record height, actual XZ travel and speed after each poll. Aim for 306 or more near T11 as a benchmark.
 
 [A second walk on the flat lip](https://pss-route-wiki.tra38.chatgpt.site/#spot/lip) · [Three exits from 1136](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1136) · [The drop from rail 1177](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1177) · [Flying into the road corner](https://pss-route-wiki.tra38.chatgpt.site/#spot/chuteair)
+
+### 2. The final turn · 1–3%
+
+The controller gets the exact −314.211304 and comes within 1.125 of a working point. A one-unit Z adjustment and a supplied 91.21° turn give a pickup. In the new tests 758 erased the early sideways differences by 3614.
+
+**Next test**  Keep a different heading or position through 758, then check the approach to 1194. Require a different state after 3614 before committing to a long replay. The even target needs −7554 before 1189.
+
+[The last turn at 1189](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1189) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11) · [Landing on rail 1033](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1033)
 
 ### 3. Skip the pin · 1–3%
 
@@ -83,7 +83,23 @@ The charge and all three flights use controller inputs. The road bounce has too 
 
 [Through the castle window](https://pss-route-wiki.tra38.chatgpt.site/#spot/entry) · [The upper arch pin](https://pss-route-wiki.tra38.chatgpt.site/#spot/arch1220) · [The road bounce into the finish room](https://pss-route-wiki.tra38.chatgpt.site/#spot/archroad) · [The two rails above the tunnel](https://pss-route-wiki.tra38.chatgpt.site/#spot/archrails) · [Under the roof from 1395](https://pss-route-wiki.tra38.chatgpt.site/#spot/archplatform) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
-### 5. The finish room · 1–2%
+### 5. The 1184 return to floor 1509 · 1–2%
+
+A supplied turn on 1509 gives a pickup. The last ten ordinary ground quarters into that heading would cross too large a drop. Thirteen camera headings left Mario facing +8508. None of the nearby drop trials produced a fast landing.
+
+**Next test**  Change the action before the final three polls. Keep a candidate if the first-person request clears near the road while Mario can still land and turn. Look for a different lip before 1184.
+
+[The clock at wall 1015](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1015) · [Going backward at wall 1201](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1201) · [Five moves from 1184](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1184) · [Plenty of speed on floor 1509](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1509) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11)
+
+### 6. Join at 1041 · 1–2%
+
+The longer supported approach to the +315.642700 exit narrows to 1041 or 1045 under the collision bounds. The fastest measured negative turns in this screen fell more than 22 speed short. The run with the exact speed on 1507 had already missed the turn.
+
+**Next test**  Aim for +319.642700 and yaw −20696 before 1041 or 1045. Check for −318.642700 and −7328 afterward, then an 1189 turn three updates later. Log any extra wall pushes.
+
+[The fork at wall 1008](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1008) · [Two moves before 1041](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1512) · [The narrow approach to 1041](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1041) · [The last turn at 1189](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1189)
+
+### 7. The finish room · 1–2%
 
 A single ground pound can collect from a supplied freefall 85 units east and 60 units above the platform. Reaching it from the side would bypass both T11 and Rory’s rail. This is a useful independent test even at low odds.
 
@@ -91,15 +107,7 @@ A single ground pound can collect from a supplied freefall 85 units east and 60 
 
 [The finish platform](https://pss-route-wiki.tra38.chatgpt.site/#spot/rollout) · [The platform lip](https://pss-route-wiki.tra38.chatgpt.site/#spot/stored) · [One ground pound beside the box](https://pss-route-wiki.tra38.chatgpt.site/#spot/onez) · [A second pound from the box top](https://pss-route-wiki.tra38.chatgpt.site/#spot/twoz) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [A slide kick after the break](https://pss-route-wiki.tra38.chatgpt.site/#spot/rebound) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
-### 6. The final turn · 1–3%
-
-A controller line has −314.211304 and gets within 1.125 units of a working position. The even heading −7554 works in 255 supplied examples. The real heading is about 91° away, and changing it alone still clips 1038.
-
-**Next test**  Work backward from the even-heading strip. Change the earlier wall contact and position together. Check the one-unit Z difference and the side of 1038 before replaying the finish.
-
-[The last turn at 1189](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1189) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11) · [Landing on rail 1033](https://pss-route-wiki.tra38.chatgpt.site/#spot/rail1033)
-
-### 7. Brake on floor 1507 · 1–2%
+### 8. Brake on floor 1507 · 1–2%
 
 Mario already reaches 1507 heading west at −308.943. The prepared pickup starts braking at +304.306. Deceleration, the opposite speed sign and an uphill offset still separate those runs.
 
@@ -107,7 +115,7 @@ Mario already reaches 1507 heading west at −308.943. The prepared pickup start
 
 [The 18-unit pass at 1190](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1190) · [A short braking run into T11](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1507) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11)
 
-### 8. The direct corner · 1–2%
+### 9. The direct corner · 1–2%
 
 The direct 1510 finish has a precise target near 306. At the controller arrival of −270.074 every facing missed on the next centered update. The local bound leaves unusual wall corrections open.
 
@@ -115,7 +123,7 @@ The direct 1510 finish has a precise target near 306. At the controller arrival 
 
 [The fast step off floor 1510](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1510) · [Slipping under the wall on 1511](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1511) · [Does floor 1515 save speed?](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1515) · [nim’s T11 overlap](https://pss-route-wiki.tra38.chatgpt.site/#spot/t11)
 
-### 9. The 1192 bypass · 1–2%
+### 10. The 1192 bypass · 1–2%
 
 The fast approach at −318.163 puts only 32.642 units of velocity west. A separate line through 1038 finally turns west, over 240 units too far uphill.
 
@@ -123,7 +131,7 @@ The fast approach at −318.163 puts only 32.642 units of velocity west. A separ
 
 [Eight correct turns through 1001](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1001) · [The 1192 bypass](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1192) · [Two very different jobs for 1038](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1038) · [Why the turn after 1191 is so hard](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1191)
 
-### 10. Rory’s pin · 1–2%
+### 11. Rory’s pin · 1–2%
 
 Rory Coughlan’s recording demonstrates a pickup. The ordinary brake touches both walls at +71.4. Rocq excludes three paired catches on the fixed-direction approach from the specified flat starts.
 
@@ -131,21 +139,13 @@ Rory Coughlan’s recording demonstrates a pickup. The ordinary brake touches bo
 
 [Through the castle window](https://pss-route-wiki.tra38.chatgpt.site/#spot/entry) · [The downhill run to 1541](https://pss-route-wiki.tra38.chatgpt.site/#spot/downhill) · [Rory’s guardrail pin](https://pss-route-wiki.tra38.chatgpt.site/#spot/rory) · [The bounce across the slide](https://pss-route-wiki.tra38.chatgpt.site/#spot/flight) · [The yellow box](https://pss-route-wiki.tra38.chatgpt.site/#spot/box) · [The box star](https://pss-route-wiki.tra38.chatgpt.site/#spot/star)
 
-### 11. Short returns · 1–2%
+### 12. Short returns · 1–2%
 
 The 1190 loop passes within 18.342 horizontal units of T11. The height is still wrong and using Z to land costs the speed needed to return.
 
 **Next test**  Change the approach to 1037. Check for a descent onto 1033 without a ground pound, then measure how much westward motion survives the landing.
 
 [Choosing a lane at 1007](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1007) · [The 18-unit pass at 1190](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1190) · [The last turn at 1189](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1189)
-
-### 12. Join at 1041 · 1–2%
-
-The 1512 position is reachable. The supplied pickup there needs 10.028 more speed and a 90.64° turn. The approach is sensitive to a drop off the rail.
-
-**Next test**  Try a different entry into 1512. Require the right side of 1041, then compare the actual 1189 departure with the winning one.
-
-[The fork at wall 1008](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1008) · [Two moves before 1041](https://pss-route-wiki.tra38.chatgpt.site/#spot/f1512) · [The narrow approach to 1041](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1041) · [The last turn at 1189](https://pss-route-wiki.tra38.chatgpt.site/#spot/w1189)
 
 ### 13. Turn after 1191 · 1–2%
 

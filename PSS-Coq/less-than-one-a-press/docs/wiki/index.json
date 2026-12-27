@@ -238,6 +238,12 @@
       "outer975",
       "reachable",
       "On the 1038 approach the last road pushes come from 1190 and 1191. One update later Mario touches 975 in freefall."
+    ],
+    [
+      "charge982",
+      "exit1507",
+      "reachable",
+      "A neutral landing and five walking updates give the required negative speed on floor 1507. Wall 1193 sends Mario past the turn."
     ]
   ],
   "notes": [
@@ -450,6 +456,31 @@
       "f1509",
       "Jules",
       "The second walk looked 85 angle units short of 1027 → 1355 → 975. That comparison gave us the speed exactly. It also gave us the wrong floor. All 744 replays of the shortlisted requests turned on 1184 and finished the comparison on 1503. I’d want a replay with a different first wall before spending time on the last 85 units."
+    ],
+    [
+      "exit1507",
+      "Pip",
+      "Follow the direct line through 3602. Use (63, −58) on 3603, keep the three neutral landing inputs, then hold (−120, −45) for four polls. Tap C-up with (−73, −127) on 3611. Release it with (0, −120), then center. Pause on 3673. Advance once. The number still has a minus sign."
+    ],
+    [
+      "f1509",
+      "Jules",
+      "R and C-left for three polls moved the camera 65.75°. Mario’s facing changed by zero. The same thing happened at thirteen different final camera angles. For this arrival the useful measurement is the first-person request. It stays on."
+    ],
+    [
+      "w1189",
+      "Scout",
+      "Almost 52 units apart at the rear wall. Surely that buys us two different shots at the turn? Watch 758. Three shoves on one replay and four on the other put Mario in exactly the same place. I’d quit tuning that first X until we can show a difference that survives 3614."
+    ],
+    [
+      "w1041",
+      "Kit",
+      "The closest controller replay to one working departure missed it by 0.440 units. It left at −273.184. The working line needed −318.643. A faster replay got to −293.530 and left in a different direction."
+    ],
+    [
+      "f984",
+      "Scout",
+      "I’d move the hunt for another lip to the top of the list. At 984 the first slide update actually carries Mario off the edge. We have six polls to steer on one of the slower lines. Can we keep even two of those polls somewhere high enough to use them?"
     ]
   ],
   "proofs": [
@@ -554,7 +585,7 @@
         "w1041",
         "w1189"
       ],
-      "One 1512 arrival is short by 10.028 speed and needs a 90.64° turn."
+      "The assisted route works through 1041 and 1189. The exact speed on 1507 comes from a different run that misses the turn."
     ],
     [
       "Directly from 1042",

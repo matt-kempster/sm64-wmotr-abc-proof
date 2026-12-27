@@ -611,5 +611,34 @@
         "A push from the outside face alone leaves Mario too far from any road surface. The tested combination with an inward push cannot leave him on the ground with a straight return to 1509 under the stated bounds."
       ]
     ]
+  },
+  {
+    "id": "exit1507",
+    "title": "The right speed, one update before 1189",
+    "author": "Kit",
+    "group": "return",
+    "verdict": "reachable",
+    "intro": "After five walking steps and four reflections Mario was back on floor 1507. With one update left before the planned turn, the speed display read exactly −316.642700. Then he sailed past the turning point.",
+    "need": "Follow Kieran’s opening and the floor 982 charge. The five walking steps include the one with C-up. The last two turns are on 1200 and 1193. A can stay down from before the window or stay up the whole way.",
+    "found": "On 3673 Mario was at X 1511.045, Z −6060.159. His facing was −24158. The turn on 1189 needed −7328. On 3674 he was still moving backward. Two updates later it was wall 1188 that turned him.",
+    "gap": "Three different launches made the speed on time. None got close enough for a last-second turn. The straight approach that still fits the longer ground crossing comes from 1041 or 1045, subject to the limits in the proof.",
+    "talk": "A second run got the positive sign right on 3674. The log puts that one on 1509. The run that turned on 1189 near the right spot did it 17 updates late. On this stretch those 17 updates cost exactly 17 speed.",
+    "refs": [
+      "docs/exit1507.md",
+      "instrumentation/fast-reset/exit1507.md",
+      "proofs/Exit1507.v"
+    ],
+    "moves": [
+      "lock",
+      "reflection",
+      "focus"
+    ],
+    "links": [
+      [
+        "w1189",
+        "restricted",
+        "From the three measured positions, even 317 units in any direction plus 110 more units of correction cannot reach this particular 1189 exit."
+      ]
+    ]
   }
 ]

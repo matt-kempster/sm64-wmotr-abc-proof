@@ -15,25 +15,6 @@
   ],
   "ranking": [
     {
-      "id": "via-1184",
-      "name": "The 1184 return to floor 1509",
-      "chance": "2–5%",
-      "focus": [
-        "w1015",
-        "w1201",
-        "w1184",
-        "f1509",
-        "w1007",
-        "w1135",
-        "charge982",
-        "ledge",
-        "drop1191",
-        "outer975"
-      ],
-      "why": "The controller reaches 1509 at +316.587. A supplied turn gives a pickup with A held. Contact with 975 comes in freefall. A supported outer turn fails the bounded coast check, and ten ordinary ground quarter-steps into the exact westward finish would cross a drop too large to stay grounded.",
-      "test": "Look for a landing or action change in the final ten quarter-steps that lets Mario turn west after the drop. Also compare the separate 1189 exit on floor 1507 at +315.642700 and yaw −14322."
-    },
-    {
       "id": "slide",
       "name": "Steer in a slide",
       "chance": "1–3%",
@@ -52,8 +33,21 @@
         "w1139",
         "f984"
       ],
-      "why": "Floor 984 gives two airborne slide updates up to +234.350. Six sideways inputs can change facing by 3072 on another continuation. The problem is getting that control at the height of the T11 road.",
-      "test": "Look for a lip higher on the slide that lets the first fast slide update leave the ground, as on 984. Check speed and actual horizontal movement for two updates after the turn. The turn out of 1787 heads outside the chute."
+      "why": "The controller really can steer in the air on 984. Six sideways inputs turn Mario by 3072 on one continuation. A separate fast exit keeps +234.350. Both are too low. This is the most useful technique to test higher up because it could help several approaches that lose steering in deceleration.",
+      "test": "Find a high lip where the first butt-slide update leaves the road. Check for two more steering polls before the next wall. Record height, actual XZ travel and speed after each poll. Aim for 306 or more near T11 as a benchmark."
+    },
+    {
+      "id": "last-turn",
+      "name": "The final turn",
+      "chance": "1–3%",
+      "focus": [
+        "w1189",
+        "w1187",
+        "w1194",
+        "t11"
+      ],
+      "why": "The controller gets the exact −314.211304 and comes within 1.125 of a working point. A one-unit Z adjustment and a supplied 91.21° turn give a pickup. In the new tests 758 erased the early sideways differences by 3614.",
+      "test": "Keep a different heading or position through 758, then check the approach to 1194. Require a different state after 3614 before committing to a long replay. The even target needs −7554 before 1189."
     },
     {
       "id": "skip-pin",
@@ -82,6 +76,39 @@
       "test": "Try a different release and bounce timing to keep steering longer. Check the floor at the timer test, the angle at 772 and the speed left toward the box. A bigger gap over the void alone does not help."
     },
     {
+      "id": "via-1184",
+      "name": "The 1184 return to floor 1509",
+      "chance": "1–2%",
+      "focus": [
+        "w1015",
+        "w1201",
+        "w1184",
+        "f1509",
+        "w1007",
+        "w1135",
+        "charge982",
+        "ledge",
+        "drop1191",
+        "outer975"
+      ],
+      "why": "A supplied turn on 1509 gives a pickup. The last ten ordinary ground quarters into that heading would cross too large a drop. Thirteen camera headings left Mario facing +8508. None of the nearby drop trials produced a fast landing.",
+      "test": "Change the action before the final three polls. Keep a candidate if the first-person request clears near the road while Mario can still land and turn. Look for a different lip before 1184."
+    },
+    {
+      "id": "via-1041",
+      "name": "Join at 1041",
+      "chance": "1–2%",
+      "focus": [
+        "w1008",
+        "f1512",
+        "w1041",
+        "w1188",
+        "exit1507"
+      ],
+      "why": "The longer supported approach to the +315.642700 exit narrows to 1041 or 1045 under the collision bounds. The fastest measured negative turns in this screen fell more than 22 speed short. The run with the exact speed on 1507 had already missed the turn.",
+      "test": "Aim for +319.642700 and yaw −20696 before 1041 or 1045. Check for −318.642700 and −7328 afterward, then an 1189 turn three updates later. Log any extra wall pushes."
+    },
+    {
       "id": "finish-room",
       "name": "The finish room",
       "chance": "1–2%",
@@ -94,19 +121,6 @@
       ],
       "why": "A single ground pound can collect from a supplied freefall 85 units east and 60 units above the platform. Reaching it from the side would bypass both T11 and Rory’s rail. This is a useful independent test even at low odds.",
       "test": "Try a walking punch off the platform lip. Measure height and movement back toward the box together, then try Z only once freefall begins. Track the box’s own star through pickup."
-    },
-    {
-      "id": "last-turn",
-      "name": "The final turn",
-      "chance": "1–3%",
-      "focus": [
-        "w1189",
-        "w1187",
-        "w1194",
-        "t11"
-      ],
-      "why": "A controller line has −314.211304 and gets within 1.125 units of a working position. The even heading −7554 works in 255 supplied examples. The real heading is about 91° away, and changing it alone still clips 1038.",
-      "test": "Work backward from the even-heading strip. Change the earlier wall contact and position together. Check the one-unit Z difference and the side of 1038 before replaying the finish."
     },
     {
       "id": "brake-1507",
@@ -164,19 +178,6 @@
       ],
       "why": "The 1190 loop passes within 18.342 horizontal units of T11. The height is still wrong and using Z to land costs the speed needed to return.",
       "test": "Change the approach to 1037. Check for a descent onto 1033 without a ground pound, then measure how much westward motion survives the landing."
-    },
-    {
-      "id": "via-1041",
-      "name": "Join at 1041",
-      "chance": "1–2%",
-      "focus": [
-        "w1008",
-        "f1512",
-        "w1041",
-        "w1188"
-      ],
-      "why": "The 1512 position is reachable. The supplied pickup there needs 10.028 more speed and a 90.64° turn. The approach is sensitive to a drop off the rail.",
-      "test": "Try a different entry into 1512. Require the right side of 1041, then compare the actual 1189 departure with the winning one."
     },
     {
       "id": "after-1191",
