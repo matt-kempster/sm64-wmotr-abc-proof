@@ -43,14 +43,18 @@ Ltac any2 := lazymatch goal with
   | |- forall v, sem_binary_operation _ Ole (Vsingle _) _ _ _ _ = Some v -> cond _ _ _ _ _ => apply ole_f2; ole2
   | |- _ => any1 end.
 (* a pointer is not NULL *)
-Lemma nul_c : forall ge m fv t (Q : Prop) (A B : Prop), (Q -> exists b o, fv = Vptr b o) -> ((Q -> False) -> A) -> B ->
+Lemma nul_c : forall (ge : composite_env) m fv t (Q : Prop) (A B : Prop), (Q -> exists b o, fv = Vptr b o) -> ((Q -> False) -> A) -> B ->
   forall v, sem_binary_operation ge Oeq fv (tptr t) (Vint (Int.repr 0)) (tptr tvoid) m = Some v -> cond v tint m A B.
 Proof.
   intros ge m fv t Q A B HQ HA HB v H. destruct fv as [| | | | | b o]; try (assert (NQ : Q -> False) by (intros K; destruct (HQ K) as (? & ? & E); discriminate E);
     specialize (HA NQ); apply cond_any; [ exact HA | exact HB ]).
   unfold sem_binary_operation, sem_cmp in H. cbn in H. unfold cmp_ptr in H. cbn in H.
-  destruct (Val.cmpu_bool _ _ _ _) as [bb |] eqn:E in H; [ | discriminate H ]. cbn in E.
-  repeat match type of E with (if ?c then _ else _) = _ => destruct c; try discriminate E end; injection E as <-. cbn in H. injection H as <-. exact HB.
+  repeat (match type of H with context [if ?c then _ else _] => destruct c end; cbn in H); try discriminate H; injection H as <-; exact HB.
+Qed.
+Lemma nul_b : forall (ge : genv) m fv sn (Q : Prop) (A B : Prop), (Q -> exists b o, fv = Vptr b o) -> ((Q -> False) -> A) -> B ->
+  bop ge m Oeq (tptr (Tstruct sn noattr)) (tptr tvoid) fv (Vint (Int.repr 0)) (fun v => cond v tint m A B).
+Proof.
+  intros ge m fv sn Q A B HQ HA HB. destruct fv as [| | | | | b o]; try exact (nul_c ge m _ _ Q A B HQ HA HB).
 Qed.
 
 Section Q.
@@ -251,7 +255,7 @@ Proof using All.
   clear S2 P2 Hc2 Hf2 L3. pose proof P3 as (N0 & N4 & N8).
   stp. stp. stp. stp. vk. rewrite En. evs. ldk. evs. stp. stp. vk. rewrite En. evs. ldk. evs. stp. stp. vk. rewrite En. evs. ldk. evs.
   stp. fcast. fcast. fcast. vk. rewrite Ef. evs. callee (res_f _ _ (p_ff PI)) m4 EV.
-  match type of EV with eval_funcall _ _ _ _ _ _ ?r => assert (FL : LOW -> exists h, r = Vsingle h /\ lo h /\ exists b o, Mem.load Mint32 m4 bf 0 = Some (Vptr b o)) end.
+  match type of EV with eval_funcall _ _ _ _ _ _ _ ?r => assert (FL : LOW -> exists h, r = Vsingle h /\ lo h /\ exists b o, Mem.load Mint32 m4 bf 0 = Some (Vptr b o)) end.
   { intros (T & Ex & Ez & _ & By). pose proof EV as EV'. rewrite Ex, Ez in EV'. exact (floor_lo ge HC (p_ffl PI) bm m m3 bf WO (sfr_W _ S3) Nf Hf3 y1 _ _ _ T By EV'). }
   apply (ff_fr ge HC Hcenv bm (p_ffl PI) (p_fcl PI) (p_fc PI) m m3 bf 0 WO (sfr_W _ S3) Nf Hf3 ltac:(lia)) in EV as ((h1 & ->) & F4). evs. stp.
   assert (HL : LOW -> lo h1) by (intros LO; destruct (FL LO) as (h & Eh & Lh & _); injection Eh as ->; exact Lh).
@@ -290,7 +294,7 @@ Proof using All.
   { intros LO. destruct (FV5 LO) as (b & o & K). exists b, o. rewrite (Mem.load_store_other _ _ _ _ _ _ S6) by (left; exact Fb). exact K. }
   clear FV5. stp. stp. stp. vk. rewrite Ef. evs. intros fv Efv. ofs Efv.
   assert (FV : LOW -> exists b o, fv = Vptr b o) by (intros LO; destruct (FV6 LO) as (b & o & K); rewrite K in Efv; injection Efv as <-; eauto). clear FV6 Efv.
-  evs. stp. evs. refine (nul_c _ _ _ _ _ _ _ FV _ _); [ intros NL | ].
+  evs. stp. evs. apply (nul_b _ _ _ _ _ _ _ FV); [ intros NL | ].
   all: repeat q1; try fin Post MF m5.
   eapply wp_call_ev; [ exact Eg | ]. intros le vargs Ag Ev vr7 m7 (b7 & fd & t7 & Sb & Fb7 & EV).
   rewrite (res_f _ _ (p_cp PI) _ _ Sb Fb7) in EV. clear b7 fd Sb Fb7.
