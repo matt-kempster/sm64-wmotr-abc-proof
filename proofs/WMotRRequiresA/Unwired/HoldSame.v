@@ -35,7 +35,7 @@ Definition PdK (d : Z) : Prop := 16 <= d < 112 \/ 116 <= d < 118 \/ 136 <= d < 1
 Definition vids : list ident := [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; save_file._gSaveBuffer;
   OLP._gMarioObject; OLP._gObjectListArray; camera._gCamera; camera._gCutsceneTimer; camera._sCutsceneShot; camera._sObjectCutscene; camera._gRecentCutscene].
 (* the same without the camera's cells: the camera changes those (CamStep) *)
-Definition vid0 : list ident := [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; save_file._gSaveBuffer;
+Definition vid0 : list ident := [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum;
   OLP._gMarioObject; OLP._gObjectListArray].
 (* membership in a list of names *)
 Ltac inl := apply OP.existsb_in; vm_compute; reflexivity.
@@ -175,11 +175,11 @@ Proof.
   - unfold gl. rewrite E5, CM.load_eq. exact L.
 Qed.
 
-Lemma unl_same : forall m0 m, SV0 m0 m -> rd_unl G m = rd_unl G m0.
+Lemma unl_same : forall m0 m, SV m0 m -> rd_unl G m = rd_unl G m0.
 Proof.
-  intros m0 m S. unfold rd_unl. rewrite (gl_eq0 m0 m _ save_file._gCurrSaveFileNum _ S), (gl_eq0 m0 m _ save_file._gCurrCourseNum _ S) by inl.
+  intros m0 m S. unfold rd_unl. rewrite (gl_eq m0 m _ save_file._gCurrSaveFileNum _ S), (gl_eq m0 m _ save_file._gCurrCourseNum _ S) by inl.
   destruct (zs (gl G m0 _ save_file._gCurrSaveFileNum 0)); [ | reflexivity ]. destruct (zs (gl G m0 _ save_file._gCurrCourseNum 0)); [ | reflexivity ].
-  rewrite (gl_eq0 m0 m _ save_file._gSaveBuffer _ S) by inl. reflexivity.
+  rewrite (gl_eq m0 m _ save_file._gSaveBuffer _ S) by inl. reflexivity.
 Qed.
 Lemma sv_view : forall m0 m v t x z, OW.obj_w G bm m0 -> SV m0 m -> rd_view G m0 = Some v ->
   zu (gl G m Mint32 TS 0) = Some t -> fs (gl G m Mfloat32 MS M_PX) = Some x -> fs (gl G m Mfloat32 MS M_PZ) = Some z ->
@@ -200,6 +200,28 @@ Proof.
   rewrite (sv_a _ _ S _ M_ACT), (sv_a _ _ S _ M_ST) by tauto. unfold MS. rewrite T, X, Z. rewrite Mo in V |- *.
   unfold OW.slot_v in V |- *. cbv beta iota in V |- *. rewrite Ptrofs.unsigned_repr in V |- * by (rewrite ObjLoop.maxu; unfold OW.NSLOT, OW.OSZ in *; lia).
   rewrite !(svp_cm m0 m _ km _ S) by pds. rewrite (sv_c _ _ S), !(rr_same m0 m _ _ S), E_gCutsceneTimer, E_sCutsceneShot, E_sObjectCutscene, E_gRecentCutscene.
+  repeat match type of V with
+  | match ring_runs _ _ _ _ 9 _ with Some _ => _ | None => None end = _ => fail 1
+  | match ?A with _ => _ end = Some _ => destruct A; try discriminate V end.
+  destruct (ring_runs G m0 pool la 9 OW.LIDS) as [lk|]; [ | discriminate V ]. destruct (ring_runs G m0 pool la 4 BUDS) as [bk|]; [ | discriminate V ].
+  rewrite (map_ext _ _ (fun k => lid_same m0 m k S)), (map_ext _ _ (fun k => bud_same m0 m k S)).
+  destruct (OW.all_some (map (rd_lid m0 pool) lk)); [ | discriminate V ]. destruct (OW.all_some (map (rd_bud m0 pool) bk)); [ | discriminate V ].
+  injection V as <-. reflexivity.
+Qed.
+(* the view when the camera's cells move too *)
+Lemma sv_view0 : forall m0 m v t cut ctm shot obj rec, OW.obj_w G bm m0 -> SV0 m0 m -> rd_view G m0 = Some v -> rd_unl G m = rd_unl G m0 ->
+  zu (gl G m Mint32 TS 0) = Some t -> fs (gl G m Mfloat32 MS M_PX) = Some (v_sx v) -> fs (gl G m Mfloat32 MS M_PZ) = Some (v_sz v) ->
+  rd_cut G m = Some cut -> zs (gl G m Mint16signed CA._gCutsceneTimer 0) = Some ctm -> zs (gl G m Mint16signed CA._sCutsceneShot 0) = Some shot ->
+  zu (gl G m Mint8unsigned CA._sObjectCutscene 0) = Some obj -> zu (gl G m Mint8unsigned CA._gRecentCutscene 0) = Some rec ->
+  rd_view G m = Some {| v_unl := v_unl v; v_act := v_act v; v_st := v_st v; v_sx := v_sx v; v_sz := v_sz v; v_ox := v_ox v; v_oz := v_oz v;
+     v_time := t; v_cut := cut; v_ctm := ctm; v_shot := shot; v_obj := obj; v_rec := rec; v_lids := v_lids v; v_buds := v_buds v |}.
+Proof.
+  intros m0 m v t cut ctm shot obj rec O S V Un T X Z Q1 Q2 Q3 Q4 Q5. destruct (gmo_slot m0 O) as (km & Hk & Mo).
+  unfold rd_view in *. rewrite Hp, Hl in *. rewrite Un. unfold MS, TS in *.
+  rewrite (gl_eq0 m0 m _ OLP._gMarioObject _ S) by inl.
+  rewrite (s0_a _ _ S _ M_ACT), (s0_a _ _ S _ M_ST) by tauto. unfold MS. rewrite T, X, Z, Q1, Q2, Q3, Q4, Q5. rewrite Mo in V |- *.
+  unfold OW.slot_v in V |- *. cbv beta iota in V |- *. rewrite Ptrofs.unsigned_repr in V |- * by (rewrite ObjLoop.maxu; unfold OW.NSLOT, OW.OSZ in *; lia).
+  rewrite !(svp_cm m0 m _ km _ S) by pds. rewrite !(rr_same m0 m _ _ S).
   repeat match type of V with
   | match ring_runs _ _ _ _ 9 _ with Some _ => _ | None => None end = _ => fail 1
   | match ?A with _ => _ end = Some _ => destruct A; try discriminate V end.

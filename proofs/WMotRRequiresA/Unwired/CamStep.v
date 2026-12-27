@@ -1,11 +1,47 @@
+(* ======================================================================= *)
+(* CamStep.v -- the camera's half of the frame keeps clause H (HoldFrame's   *)
+(* Hpost), from ONE relation CAM on the cells the camera shares with H.      *)
+(* Not used by a capstone yet.                                               *)
+(*                                                                          *)
+(* THE CELLS AND THEIR WRITERS under update_camera (CamWrites, a census):    *)
+(*   Camera.cutscene   init_camera (only under CAM_MOVE_INIT_CAMERA),        *)
+(*                     start_cutscene, and the last shot of a cutscene       *)
+(*   gCutsceneTimer    play_cutscene (+1, or 0), and shots that set LOOP     *)
+(*                     (cutscene_dialog) or STOP (.._prepare_cannon_end)     *)
+(*   sCutsceneShot     play_cutscene                                         *)
+(*   gRecentCutscene   play_cutscene (the one just ended), update_camera (0) *)
+(*   sObjectCutscene   get_cutscene_from_mario_status (0)                    *)
+(*   gTimeStopState    set_ / clear_time_stop_flags, from the dialog and     *)
+(*                     read-message shots only                               *)
+(* WHICH FIRE IN WHICH CASE OF H.                                            *)
+(*   no cutscene: start_cutscene (the object's, or one from Mario's action), *)
+(*     timer and shot stay 0; the recent one is cleared after 8 frames;      *)
+(*   prepare-cannon, an unlocked lid alive: its first shot lasts 170 frames  *)
+(*     and the lid is gone after 142, so only the timer moves, by one;       *)
+(*   dialog: no unlocked lid is alive (held excludes STOPC).  The start      *)
+(*     requests the time stop, the end clears it and zeroes the cutscene;    *)
+(*   others: no unlocked lid cares (cam: gRecentCutscene is not PREP).       *)
+(*                                                                          *)
+(* RESULTS.  cam_holdv, cam_stage: CAM keeps the clause on views, given      *)
+(* `ready`.  cam_HH: on memories, every other cell from the camera           *)
+(* statement's real footprint (CamRows.cam_fp).                              *)
+(* FOUND: HoldFrame.Hpost as stated (from HH Sb alone) does NOT follow, the  *)
+(* states are phantom:                                                       *)
+(*   - shot clock = lid clock is allowed between frames, and the camera      *)
+(*     then passes the lid (no_lead).  In the game the lid has just moved;   *)
+(*   - a lid still at its start with a dialog cutscene on: the shot asks for *)
+(*     a time stop, D0 forbids one.  In the game no lid is at its start here *)
+(*     (nod0, known up to the unload, then dropped).                         *)
+(* REPAIR: `ready` (nod0 and lead), to be carried by HH from St to Se.       *)
+(* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require platform_displacement object_list_processor area level_update mario camera save_file surface_load.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase RenderKeep FfWorld.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase RenderKeep FfWorld LevelWalk LevelGvars CamRows CamFootTable CamFootKit CamFootInst.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldSteps.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -139,3 +175,182 @@ Lemma no_lead : forall v w, CAM v w -> v_cut v = PREP -> v_shot v = 0 -> v_ctm v
 Proof.
   intros v w C E S T. unfold cam. rewrite E, S, T. split; [ reflexivity | ]. destruct (c_prep v w C E S ltac:(lia)) as (-> & -> & ->). rewrite T. reflexivity.
 Qed.
+
+(* ---- 2. on memories ---- *)
+Section MEM.
+Variable lp : Clight.program.
+Hypothesis H12 : linked12 lp.
+Notation G := (lp_ge lp).
+Variable bm : block.
+Hypothesis Hbm_sym : Genv.find_symbol G level_update._gMarioStates = Some bm.
+Variables (bc : block) (oc0 : ptrofs) (SafeB : block -> Prop).
+Variables pool la : block.
+Hypothesis Hp : Genv.find_symbol G OLP._gObjectPool = Some pool.
+Hypothesis Hl : Genv.find_symbol G OLP._gObjectListArray = Some la.
+Notation HH := (HF.HH lp bm bc oc0 SafeB pool la).
+
+(* H's globals the camera's footprint does not name *)
+Definition camk : list ident := [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; OLP._gMarioObject; OLP._gObjectListArray;
+  OLP._gObjectPool; PLA; surface_load._sSurfaceNodePool; surface_load._sSurfacePool] ++ part_ids.
+Lemma camk_off : forallb (fun g => negb (CamFootKit.mem_idf g CamFootTable.cf_FP) && negb (CamFootKit.mem_idf g CamFootTable.cf_XP)
+  && negb (CamFootKit.mem_idf g (map fst CamFootTable.cf_pins))) camk = true.
+Proof. vm_compute. reflexivity. Qed.
+
+(* the cells it does name, from the view v before to the view w after *)
+Record camr (m0 m : mem) (v w : view) : Prop := {
+  r_unl : rd_unl G m = rd_unl G m0;
+  r_ms : forall ch z, z = M_ACT \/ z = M_ST -> gl G m ch MS z = gl G m0 ch MS z;
+  r_xz : forall z, z = M_PX \/ z = M_PZ -> gl G m Mfloat32 MS z = gl G m0 Mfloat32 MS z;
+  r_t : zu (gl G m Mint32 TS 0) = Some (v_time w);
+  r_cut : rd_cut G m = Some (v_cut w);
+  r_ctm : zs (gl G m Mint16signed CA._gCutsceneTimer 0) = Some (v_ctm w);
+  r_shot : zs (gl G m Mint16signed CA._sCutsceneShot 0) = Some (v_shot w);
+  r_obj : zu (gl G m Mint8unsigned CA._sObjectCutscene 0) = Some (v_obj w);
+  r_rec : zu (gl G m Mint8unsigned CA._gRecentCutscene 0) = Some (v_rec w);
+  r_cam : CAM v w }.
+
+Lemma phiw_next : forall m, RenderKeep.phiw lp bm m -> Ple (Genv.genv_next G) (Mem.nextblock m).
+Proof. intros m (_ & _ & _ & Hf & _). exact (proj1 Hf). Qed.
+Lemma fp_glob : forall m0 m, RenderKeep.phiw lp bm m0 -> CamRows.cam_fp lp m0 m -> forall id b, In id camk -> Genv.find_symbol G id = Some b ->
+  forall ch z, Mem.load ch m b z = Mem.load ch m0 b z.
+Proof. intros m0 m Ph F. exact (CamRows.cam_globals_of lp camk camk_off m0 m F (phiw_next m0 Ph)). Qed.
+(* both surface pools: the Camera may lie in their block, never in them (R3) *)
+Lemma fp_pool : forall m0 m P no so, CamRows.cam_fp lp m0 m -> Ple (Genv.genv_next G) P ->
+  OW.gcell G surface_load._sSurfaceNodePool Mint32 (Vptr P no) m0 -> OW.gcell G surface_load._sSurfacePool Mint32 (Vptr P so) m0 ->
+  forall ch z, OW.pool_rng no so ch z -> Mem.load ch m P z = Mem.load ch m0 P z.
+Proof.
+  intros m0 m P no so [-> | (cb & co & Hcb & PKm & U & _ & R3)] HP (bs2 & Hs2 & L2) (bs1 & Hs1 & L1) ch z Hz; [ reflexivity | ].
+  pose proof (R3 surface_load._sSurfacePool 110400 bs1 P so (or_introl eq_refl) Hs1 L1) as R1.
+  pose proof (R3 surface_load._sSurfaceNodePool 56000 bs2 P no (or_intror (or_introl eq_refl)) Hs2 L2) as R2.
+  apply (CamRows.ld_keep _ m0 m P ch z PKm U). intros i Hi [(g & _ & Hg) | [(g & _ & Hg) | [(Eb & Hr) | (x & c & _ & Hg & _)]]];
+    try exact (Plt_strict _ (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hg) HP)).
+  subst P. destruct R1 as [R1 | R1]; [ exact (R1 eq_refl) | ]. destruct R2 as [R2 | R2]; [ exact (R2 eq_refl) | ].
+  unfold OW.pool_rng, OW.NP_SPAN, OW.SP_SPAN, OW.NP_CAP, OW.SP_CAP, OW.SNODE_SZ, OW.SURF_SZ, CamFootTable.cf_SZ in *. lia.
+Qed.
+Lemma fp_sf : forall m0 m, OW.obj_w G bm m0 -> RenderKeep.phiw lp bm m0 -> CamRows.cam_fp lp m0 m -> HoldSame.SF lp m0 m.
+Proof.
+  intros m0 m O Ph F. pose proof (fp_glob m0 m Ph F) as K. apply (sf_mkr lp bm m0 m O).
+  - intros id b z I S. apply (K id b); [ | exact S ]. destruct I as [<- | [<- | [<- | []]]]; inl.
+  - intros P no so Gn Gs. apply (fp_pool m0 m P no so F); [ | exact Gn | exact Gs ].
+    destruct O as (? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ? & ? & C).
+    destruct (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (P1 & no1 & so1 & Np & _ & (b2 & S2 & L2) & _).
+    destruct Gn as (b3 & S3 & L3). rewrite S2 in S3. injection S3 as <-. rewrite L2 in L3. injection L3 as <- _. exact Np.
+  - intros id b z hd I S L. left. rewrite <- L. symmetry. apply (K id b); [ unfold camk; apply in_or_app; right; exact I | exact S ].
+Qed.
+Lemma fp_sv0 : forall m0 m v w, RenderKeep.phiw lp bm m0 -> CamRows.cam_fp lp m0 m -> camr m0 m v w -> HoldSame.SV0 lp pool m0 m.
+Proof.
+  intros m0 m v w Ph F R. pose proof (fp_glob m0 m Ph F) as K. constructor.
+  - intros id b I. apply K. destruct I as [<- | [<- | [<- | [<- | []]]]]; inl.
+  - exact (r_ms _ _ _ _ R).
+  - intros ch k d _. apply (K OLP._gObjectPool pool); [ inl | exact Hp ].
+Qed.
+
+(* THE CAMERA STATEMENT KEEPS CLAUSE H *)
+Theorem cam_HH : forall m0 m v w, OW.obj_w G bm m0 -> RenderKeep.phiw lp bm m0 -> CamRows.cam_fp lp m0 m ->
+  rd_view G m0 = Some v -> ready v = true -> camr m0 m v w -> HH Sb m0 -> HH Sb m.
+Proof.
+  intros m0 m v w O Ph F V Rd R (Hc & By & Ts & X). pose proof (fp_sv0 m0 m v w Ph F R) as S. pose proof (fp_sf m0 m O Ph F) as Sf.
+  pose proof (r_cam _ _ _ _ R) as C. destruct By as ((v1 & V1 & B1) & P). rewrite V in V1. injection V1 as <-.
+  apply andb_prop in B1 as [B1 We]. apply andb_prop in B1 as [Al Pv].
+  pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
+  assert (W : rd_view G m = Some w).
+  { destruct (view_t lp pool la Hp Hl m0 v V) as (_ & X0 & Z0). rewrite (c_mk _ _ C).
+    apply (sv_view0 lp bm SafeB pool la Hp Hl m0 m v _ _ _ _ _ _ O S V (r_unl _ _ _ _ R) (r_t _ _ _ _ R)); try apply R;
+      [ rewrite (r_xz _ _ _ _ R) by auto; exact X0 | rewrite (r_xz _ _ _ _ R) by auto; exact Z0 ]. }
+  destruct (cam_stage v w C Hv Al Rd) as (E1 & E2 & E3 & _). destruct (c_eq v w C) as (U & _ & _ & _ & _ & _ & _ & Li & _).
+  assert (Gp : gplat G m = gplat G m0).
+  { unfold gplat, gl. destruct (Genv.find_symbol G platform_displacement._gMarioPlatform) as [bg|] eqn:Sg; [ | reflexivity ].
+    rewrite !CM.load_eq. exact (fp_glob m0 m Ph F PLA bg ltac:(inl) Sg _ _). }
+  assert (S' : HF.S1 lp pool la m0 -> HF.S1 lp pool la m) by exact (hs_S1 lp pool la Hl m0 m v w S Sf V W Li).
+  split; [ | split; [ split | split ] ].
+  - apply (hs_core lp pool la Hp Hl m0 m v w S Sf Hc V W (cam_holdv v w C Hv Al Rd) Li). intros Uw Hw. rewrite U in Uw. split; [ exact Uw | ].
+    destruct (held v) eqn:H; [ rewrite (c_held v w C H) in Hw; discriminate Hw | reflexivity ].
+  - exists w. split; [ exact W | ]. rewrite E2, E1, Al, We, Gp. unfold platv in *. rewrite (cam_gate v w C Hv Al Rd), Pv. reflexivity.
+  - exact (hs_PL lp pool la Hl m0 m S Gp P).
+  - destruct Ts as (v1 & V1 & T1). rewrite V in V1. injection V1 as <-. exists w. rewrite E3. exact (conj W T1).
+  - destruct X as [X | X]; [ left; exact (S' X) | right ]. rewrite (tsa_bit lp m _ (r_t _ _ _ _ R)), (c_act _ _ C).
+    destruct (view_t lp pool la Hp Hl m0 v V) as (T0 & _). rewrite <- (tsa_bit lp m0 _ T0). exact X.
+Qed.
+
+(* ---- 3. the rest of the level phase's second slice ---- *)
+(* the HUD, and the warps and pause, write no cell of H but gSaveBuffer *)
+Definition offs : list ident := filter (fun id => negb (Pos.eqb id save_file._gSaveBuffer)) (OLP._gObjectPool :: MS :: kids).
+Definition off_ok (Xs : list ident) : bool := forallb (fun id => negb (existsb (Pos.eqb id) Xs)) offs.
+Lemma lvl_off : off_ok LevelGvars.lvl_safe_gvars && off_ok LevelGvars.level_gvars = true
+  /\ existsb (Pos.eqb save_file._gSaveBuffer) LevelGvars.lvl_safe_gvars = true.
+Proof. vm_compute. split; reflexivity. Qed.
+Theorem fx_sav : forall Xs m0 m v, off_ok Xs = true -> LevelWalk.fx lp bm Xs m0 m -> rd_unl G m = rd_unl G m0 ->
+  OW.obj_w G bm m0 -> RenderKeep.phiw lp bm m0 -> rd_view G m0 = Some v -> HH Sb m0 -> HH Sb m /\ rd_view G m = Some v.
+Proof.
+  intros Xs m0 m v Q F Un O Ph V H.
+  assert (Nb : forall id b, In id offs -> Genv.find_symbol G id = Some b -> ~ LevelWalk.lvl_blk lp Xs b).
+  { intros id b I S (id' & I' & S'). rewrite (Genv.genv_vars_inj G _ _ S' S) in I'.
+    pose proof (proj1 (forallb_forall _ _) Q id I) as R. cbv beta in R. apply negb_true_iff in R.
+    assert (X : existsb (Pos.eqb id) Xs = true) by (apply existsb_exists; exists id; split; [ exact I' | apply Pos.eqb_refl ]). congruence. }
+  assert (K : forall b, ~ LevelWalk.lvl_blk lp Xs b -> b <> bm -> forall ch z, Mem.load ch m b z = Mem.load ch m0 b z).
+  { intros b N Ne ch z. apply (LevelWalk.fx_load lp bm Xs m0 m ch b z F). intros j _ [X | (X & _)]; contradiction. }
+  assert (Kg : forall id b, In id offs -> Pos.eqb id MS = false -> Genv.find_symbol G id = Some b -> forall ch z, Mem.load ch m b z = Mem.load ch m0 b z).
+  { intros id b I N S. apply K; [ exact (Nb id b I S) | ]. intros ->. rewrite (Genv.genv_vars_inj G _ _ S Hbm_sym) in N. discriminate N. }
+  assert (Kd : forall b, Ple (Genv.genv_next G) b -> forall ch z, Mem.load ch m b z = Mem.load ch m0 b z).
+  { intros b N. apply K; [ intros (id & _ & S) | intros ->; pose proof Hbm_sym as S ];
+      pose proof (Genv.genv_symb_range G _ S) as Z; unfold Ple, Plt in *; lia. }
+  assert (Kb : forall ch z, z + size_chunk ch <= 168 -> gl G m ch MS z = gl G m0 ch MS z).
+  { intros ch z Z. unfold gl, MS. rewrite Hbm_sym, !CM.load_eq. apply (LevelWalk.fx_load lp bm Xs m0 m ch bm z F). intros j Hj [X | (_ & X)]; [ | lia ].
+    refine (Nb MS bm _ Hbm_sym X). inl. }
+  assert (Gg : forall ch id z, In id offs -> Pos.eqb id MS = false -> gl G m ch id z = gl G m0 ch id z).
+  { intros ch id z I N. unfold gl. destruct (Genv.find_symbol G id) as [b|] eqn:S; [ | reflexivity ]. rewrite !CM.load_eq. exact (Kg id b I N S ch z). }
+  assert (Sv : SV0 lp pool m0 m).
+  { constructor.
+    - intros id b I. apply Kg; destruct I as [<- | [<- | [<- | [<- | []]]]]; first [ inl | reflexivity ].
+    - intros ch z Z. apply Kb. unfold M_ACT, M_ST in Z. destruct ch; cbn [size_chunk]; lia.
+    - intros ch k d _. apply (Kg OLP._gObjectPool pool); [ inl | reflexivity | exact Hp ]. }
+  assert (Sf : SF lp m0 m).
+  { apply (sc_sf lp bm m0 m O). intros ch b z [(id & Hi & Sb) | (no & (bg & Sg & L) & _)].
+    - apply (Kg id b); [ | | exact Sb ]; repeat (destruct Hi as [<- | Hi]; [ first [ inl | reflexivity ] | ]); destruct Hi.
+    - exact (Kd b (pool_dyn lp bm m0 O bg b no Sg L) ch z). }
+  destruct (view_t lp pool la Hp Hl m0 v V) as (T0 & X0 & Z0). pose proof V as V0. unfold rd_view in V0. rewrite Hp, Hl in V0.
+  assert (Rc : rd_cut G m = rd_cut G m0).
+  { unfold rd_cut. rewrite Gg by (first [ inl | reflexivity ]). destruct (gl G m0 Mint32 CA._gCamera 0) as [[| | | | | b o]|] eqn:E; try reflexivity.
+    unfold gl in E. destruct (Genv.find_symbol G CA._gCamera) as [bg|] eqn:Sg; [ | discriminate E ]. rewrite CM.load_eq in E.
+    rewrite !CM.load_eq, (Kd b (cam_dyn lp bm m0 Ph bg b o Sg E)). reflexivity. }
+  assert (W : rd_view G m = Some v).
+  { destruct (gmo_slot lp bm SafeB pool la Hp Hl m0 O) as (km & _ & Mo). rewrite Mo in V0. unfold OW.slot_v in V0.
+    repeat match type of V0 with match ?A with _ => _ end = Some _ => destruct A eqn:?; try discriminate V0 end.
+    injection V0 as V0. subst v. cbn [v_time v_sx v_sz] in *.
+    erewrite (sv_view0 lp bm SafeB pool la Hp Hl m0 m _ _ _ _ _ _ _ O Sv V Un);
+      try (first [ rewrite Kb by (cbv; discriminate) | rewrite Rc | rewrite Gg by (first [ inl | reflexivity ]) ]; eassumption). reflexivity. }
+  split; [ | exact W ]. destruct H as (Hc & ((v1 & V1 & B1) & P) & (v2 & V2 & T2) & X). rewrite V in V1, V2. injection V1 as <-. injection V2 as <-.
+  assert (Gp : gplat G m = gplat G m0) by (apply (Gg Mint32 PLA 0); [ inl | reflexivity ]).
+  pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
+  split; [ exact (hs_core lp pool la Hp Hl m0 m v v Sv Sf Hc V W Hv eq_refl (fun a b => conj a b)) | split; [ split | split ] ].
+  - exists v. rewrite Gp. exact (conj W B1).
+  - exact (hs_PL lp pool la Hl m0 m Sv Gp P).
+  - exists v. exact (conj W T2).
+  - destruct X as [X | X]; [ left; exact (hs_S1 lp pool la Hl m0 m v v Sv Sf V W eq_refl X) | right ].
+    rewrite (tsa_bit lp m (v_time v)); [ rewrite <- (tsa_bit lp m0 _ T0); exact X | ]. rewrite Gg by (first [ inl | reflexivity ]). exact T0.
+Qed.
+
+(* THE SLICE: HUD, camera, warps and pause (LevelKeep.post_split cuts the real
+   level_post_call so, with these footprints).  Its premises, each at its place:
+     ready     from the objects phase (REPAIR above);
+     Hcam      camr: what update_camera does to the shared cells (NOT PROVED);
+     the two rd_unl: the HUD's is true of the code (it calls no save function),
+       only the footprint is coarse.  The warps' is FALSE at one real step:
+       initiate_delayed_warp at WARP_OP_GAME_OVER runs save_file_reload, which
+       copies the backup save over the live one (level_update.c:837). *)
+Theorem post_HH : forall m m1 m2 m' v,
+  OW.obj_w G bm m -> RenderKeep.phiw lp bm m -> LevelWalk.fx lp bm LevelGvars.lvl_safe_gvars m m1 ->
+  OW.obj_w G bm m1 -> RenderKeep.phiw lp bm m1 -> CamRows.cam_fp lp m1 m2 ->
+  OW.obj_w G bm m2 -> RenderKeep.phiw lp bm m2 -> LevelWalk.fx lp bm LevelGvars.level_gvars m2 m' ->
+  rd_view G m = Some v -> ready v = true ->
+  rd_unl G m1 = rd_unl G m -> (exists w, camr m1 m2 v w) -> rd_unl G m' = rd_unl G m2 ->
+  HH Sb m -> HH Sb m'.
+Proof.
+  intros m m1 m2 m' v O Ph F1 O1 Ph1 Fc O2 Ph2 F2 V Rd U1 (w & R) U2 H.
+  destruct (andb_prop _ _ (proj1 lvl_off)) as (Q1 & Q2).
+  destruct (fx_sav _ m m1 v Q1 F1 U1 O Ph V H) as (H1 & V1).
+  pose proof (cam_HH m1 m2 v w O1 Ph1 Fc V1 Rd R H1) as H2.
+  pose proof H2 as ((((_ & v2 & p2 & V2 & _) & _) & _) & _).
+  exact (proj1 (fx_sav _ m2 m' v2 Q2 F2 U2 O2 Ph2 V2 H2)).
+Qed.
+End MEM.
