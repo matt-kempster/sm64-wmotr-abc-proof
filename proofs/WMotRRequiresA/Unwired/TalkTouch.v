@@ -228,7 +228,7 @@ Proof using All.
     pose proof (MF.mf_nb _ _ _ _ Z1) as N.
     split; try assumption.
     - exact (SpawnRun.hk_world G bm ms m1 HK0m N A1).
-    - intros X Z Nr. exact (SpawnRun.hk_quiet G bm ms m1 HK0m N A1 X Z (A2 X Z Nr)).
+    - intros X Z lb Nr. exact (SpawnRun.hk_quiet G bm ms m1 HK0m N A1 X lb Z (A2 X Z lb Nr)).
     - exact (BuddyFit.sine_tab G m1 (lvl_w_tabs _ _ LV)).
     - pose proof (MF.mf_mo _ _ _ _ Z1) as E. unfold MF.same in E. change MARIOOBJ_OFF with 136 in E. rewrite E. exact A7.
     - exists r1. split; [ rewrite (cell_k m1 k0 504 Mfloat32 W1 Rk Nk) by (unfold MF.mf_cells; cbn [In]; auto 20); exact A8 | exact B8 ].
