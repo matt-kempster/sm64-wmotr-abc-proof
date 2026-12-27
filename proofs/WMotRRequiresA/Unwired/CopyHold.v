@@ -124,7 +124,12 @@ Proof.
   - match goal with |- Mem.load _ ?M _ ?z = _ => match goal with K : Mem.load _ M pool ?z1 = Some (Vsingle sx) |- _ => replace z with z1 by lia; exact K end end.
   - match goal with |- Mem.load _ ?M _ ?z = _ => match goal with K : Mem.load _ M pool ?z1 = Some (Vsingle sz) |- _ => replace z with z1 by lia; exact K end end.
 Qed.
-(* and his y *)
+(* and his y: `one' that reads pos[1] too *)
+Ltac oney := lazymatch goal with
+  | |- wp _ _ (Sset _ (Ederef (Ebinop Oadd (Efield _ OLP._pos _) (Econst_int (Int.repr 1) _) _) _)) _ _ _ =>
+      apply (wp_pos _ 1); [ lia | clo; reflexivity | ldk; evs ]
+  | _ => one
+  end.
 Theorem copy_run_y : forall m t m' vr sx sy sz, Mem.load Mint32 m bco 0 = Some (Vptr pool (Ptrofs.repr o)) ->
   Mem.load Mint32 m gmo 0 = Some (Vptr pool (Ptrofs.repr o)) ->
   Mem.load Mfloat32 m bm 60 = Some (Vsingle sx) -> Mem.load Mfloat32 m bm 64 = Some (Vsingle sy) -> Mem.load Mfloat32 m bm 68 = Some (Vsingle sz) ->
@@ -133,7 +138,7 @@ Theorem copy_run_y : forall m t m' vr sx sy sz, Mem.load Mint32 m bco 0 = Some (
 Proof.
   intros m t m' vr sx sy sz Lc Lm Lx Ly Lz H. destruct V as (N1 & N2 & N3 & N4 & N5). fstart OLP.f_copy_mario_state_to_object.
   stp. stp. stp. stp. one. one. stp. gl. evs. ldk. evs. stp. intros v E. apply one_self in E. subst v. evs. stp.
-  repeat one.
+  repeat oney.
   unfold Post. evs.
   match goal with |- Mem.load _ ?M _ ?z = _ => match goal with K : Mem.load _ M pool ?z1 = Some (Vsingle sy) |- _ => replace z with z1 by lia; exact K end end.
 Qed.
