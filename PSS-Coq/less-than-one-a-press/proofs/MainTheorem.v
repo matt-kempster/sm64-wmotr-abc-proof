@@ -19,6 +19,7 @@ From PSS.Proofs Require Import Bidirectional.
 From PSS.Proofs Require Import Last900.
 From PSS.Proofs Require Import Outer975.
 From PSS.Proofs Require Import Exit1507.
+From PSS.Proofs Require Import AirLip.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -182,6 +183,7 @@ Qed.
 End T11Cost.
 
 Theorem pss_speed_boundary :
+  AirLip.boundary /\
   Exit1507.boundary /\
   Outer975.boundary /\
   Last900.boundary /\
@@ -232,6 +234,7 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
+  split; [exact air_lip_checked|].
   split; [exact exit1507_checked|].
   split; [exact outer975_checked|].
   split; [exact last900_checked|].
