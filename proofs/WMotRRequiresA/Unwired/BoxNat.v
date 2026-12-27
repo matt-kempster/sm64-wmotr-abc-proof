@@ -410,7 +410,7 @@ Lemma ixk : forall W a b, Ix a -> WI a b -> WR W a b -> (forall i, D2 i -> exist
 Proof.
   intros W a b (Sa & (lo & n & ac & B1 & B2 & B3 & L) & Ka) I R C St. unfold NP_CAP, SP_CAP in *.
   pose proof (SpawnHold.keep_hk lp pool bco la fl gol PB no so Hp k0 rs m0 Vr W a b Sa I R) as H.
-  destruct (SpawnHold.keep_sd lp pool PB no so Gl k0 rs bnp bsp bna bsa bdp lo Snp Ssp Sna Ssa Sdp LY W a b n ac ltac:(lia) R ltac:(lia) B3 L) as (L' & Sd & Sm).
+  destruct (SpawnHold.keep_sd lp pool PB no so Hp Gl k0 rs bnp bsp bna bsa bdp lo Snp Ssp Sna Ssa Sdp LY W a b n ac ltac:(lia) R ltac:(lia) B3 L) as (L' & Sd & Sm).
   pose proof (kd_w W D2 a b Sa R C) as K.
   split; [ split; [ exact (SpawnHold.spw_back _ _ _ _ _ _ _ _ _ _ I (proj1 Sa)) | split; [ exists lo, n, ac; auto | exact (hk_t _ _ _ _ _ _ _ _ _ _ _ Ka H) ] ] | ].
   split; [ | exact K ]. split; [ | split; [ | split; [ exact St | split; [ | exact Sm ] ] ] ].
