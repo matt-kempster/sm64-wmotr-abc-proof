@@ -10,6 +10,8 @@ The 1021 turn solves a steering problem. There is no demonstrated continuation f
 
 Apply the [one-bounce bound](../../proofs/SkipDistance.v) below to this particular takeoff at Y −2547.570068359375, Z −5707.171875 and speed +88.82971954345703. Even granting full downhill movement, a bounce and 500 extra Z units, the calculator gives Z at most +767.688 while meeting the stated height and flight conditions. That leaves over 4,632 units to the Z 5400 approach line. The actual landing ends this calculation. A viable continuation must explain what Mario gains on the ground or through another action, and how he then gets high enough to break the box and collect its star. The 1–3% estimate covers the whole bypass family.
 
+[The height follow-up](height1021.md) measures how much time a higher launch buys and checks when Mario loses airborne butt-slide steering. It rules out the uninterrupted direct flight over the lower road under the stated conditions.
+
 ## Where the useful turn happens
 
 [Replay both A histories](return1021.py) with the short command below. On 565 look at Z velocity. Mario is almost exactly sideways. One update later he begins making progress toward the finish.

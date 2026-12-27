@@ -863,5 +863,22 @@
       "instrumentation/fast-reset/walls_skip.py",
       "instrumentation/fast-reset/ground-series.md"
     ]
+  },
+  {
+    "author": "Tess",
+    "title": "Why more height has a limit on 1021",
+    "claim": "Count the turns Mario needs to point downhill. Even if he gains speed on every update, the original departure needs at least 118 updates to approach the box. The lower road allows at most 115 in the same airborne slide.",
+    "scope": "Start with the 1021 speed and facing. On update 31, more than 500 units above the floor means freefall. We allowed the flight an extra 500 units of downhill travel and one bounce. Rocq checked the timer test and the height gap between the two stretches of road in both versions.",
+    "open": "Mario actually lands on update twelve. A different movement action, renewed ground speed or a way to get to the upper road would need another calculation.",
+    "spots": [
+      "f1025"
+    ],
+    "refs": [
+      "proofs/Height1021.v",
+      "proofs/Lift1021.v",
+      "instrumentation/fast-reset/height1021.md",
+      "instrumentation/fast-reset/height_budget1021.py",
+      "instrumentation/fast-reset/clearance1021.py"
+    ]
   }
 ]

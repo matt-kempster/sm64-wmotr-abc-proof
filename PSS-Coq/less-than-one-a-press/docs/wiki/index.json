@@ -726,6 +726,11 @@
       "f1025",
       "Jules",
       "The four pushes at 1202 come after touchdown. Even if you move the stick just before the first one, the new road calculation still applies whenever the two floor points stay within 200 on each axis and the heights agree closely enough. I’d check what can actually end the slide on this stretch."
+    ],
+    [
+      "f1025",
+      "Pip",
+      "Pause at takeoff and read the gap under Mario. The higher run starts 106 units above the road. The original has 107. Now watch the last quarter of 577. A change of stick buys that extra quarter on 1481, but you still don’t get to steer on 578 in the air."
     ]
   ],
   "proofs": [

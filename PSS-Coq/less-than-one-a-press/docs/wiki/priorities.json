@@ -32,7 +32,7 @@
         "f1025"
       ],
       "why": "Mario can leave 1021 and travel west and downhill for eleven airborne updates with either A history. He lands on 1481 at +85.371. On a separate approach, releasing inherited A after the 1502 bounce gets him to 1476 at +101.750. We still need a way to turn that progress into height or speed.",
-      "test": "Test the landings as a group for an action change or a new charge. Set aside ordinary drops between nearby road floors on 1404–1518 under the proved bounds. A single flight with one bounce falls short for all 6,896 earlier takeoffs under the distance assumptions."
+      "test": "Check for an action change or a new charge across the grounded returns. Raising the 1021 flight by itself leaves a gap. It needs at least 118 updates and can keep the slide at most 115 over the lower road under the checked conditions."
     },
     {
       "id": "last-turn",
