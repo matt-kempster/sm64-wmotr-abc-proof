@@ -4,6 +4,22 @@
 
 There is an important catch. He reaches the reference from above with +92.819 signed speed. His velocity points west and toward *decreasing* Z. In the [prepared comparison](early-1033.md) the 1510 drop reaches this rail at +343.650 going west and toward *increasing* Z. Merely getting onto the rail leaves a very different flight. No replay here breaks the box or picks up its star. The reference measures X and Z only. It is neither a distance to the box nor proof of nim’s paired push.
 
+## Watching the direct route
+
+The workspace recording in `build/pss-tyler/direct1033-film` follows the **close** replay. The JP emulator’s level selector starts PSS with A already held. All movement inside PSS uses controller inputs. The capture needs no position changes. Both real-time MP4s include the game’s own stereo output. `PSS-1033-Gameplay` is the uninterrupted game view and `PSS-1033-Direct` adds the controller and movement readings alongside it. `PSS-1033-Slow` runs samples 519–578 at one eighth speed with the sound slowed to match.
+
+| Sample | Real time | Slow replay | What to look for |
+| ---: | ---: | ---: | --- |
+| 545 | 18.43 s | 6.93 s | Touch down on 1040 and stay grounded. |
+| 547 | 18.50 s | 7.47 s | Cross 1039. |
+| 548 | 18.53 s | 7.73 s | Cross 1036. |
+| 550 | 18.60 s | 8.27 s | Slide onto 1023. |
+| 553 | 18.70 s | 9.07 s | Reach 1033 at +92.819 with stick (−120, 19). |
+| 556 | 18.80 s | 9.87 s | Leave the rail in airborne butt slide. |
+| 567 | 19.17 s | 12.80 s | Land on 1490. |
+
+All 633 pictures matched the expected emulator ticks. The 591 samples from 34 to 624 agreed with the JP reference replay on action, facing yaw, position, forward speed and recorded floor height. The controller replay log supplies surface IDs and wall pushes. There were no pushes on 545–555. The result is a controller landing on the rail. The run continues down the slide without the star.
+
 ## The two approaches across the top
 
 Use [Kieran’s opening and the +118.478 bypass](carry544.md#exact-inputs) through 524. The [JP search and replays](approach1494.py) change only the controller from that point. The castle setup precedes the normal PSS window warp. A stays held from before entry in the main run and stays up throughout the separate comparison.
