@@ -21,7 +21,7 @@ Import ListNotations.
 Local Open Scope Z_scope.
 
 Definition served (L : nat) : list ident := filter (fun id => scr_chk id && (negb (Nat.eqb L 12) || negb (need_sp id))) (NonTerWalk.scripts L).
-Lemma served_value : served 10 = [] /\ served 6 = [behavior_data._bhvYellowCoin; behavior_data._bhvOrangeNumber; behavior_data._bhvCoinFormationSpawn; behavior_data._bhv1Up; behavior_data._bhvRedCoin; behavior_data._bhvHidden1UpInPoleSpawner; behavior_data._bhvHidden1UpInPoleTrigger]
+Lemma served_value : served 10 = [] /\ served 6 = [behavior_data._bhvYellowCoin; behavior_data._bhvOrangeNumber; behavior_data._bhvCoinFormationSpawn; behavior_data._bhv1Up; behavior_data._bhvRedCoin; behavior_data._bhvHidden1UpInPoleSpawner; behavior_data._bhvHidden1UpInPoleTrigger; behavior_data._bhvHiddenRedCoinStar]
   /\ List.length (served 8) = 27%nat /\ forallb (fun id => existsb (Pos.eqb id) (served 8)) [behavior_data._bhvMistCircParticleSpawner; behavior_data._bhvSnowParticleSpawner; behavior_data._bhvDirtParticleSpawner; behavior_data._bhvBreathParticleSpawner; behavior_data._bhvFireParticleSpawner; behavior_data._bhvLeafParticleSpawner; behavior_data._bhvIdleWaterWave; behavior_data._bhvAirborneWarp; behavior_data._bhvGoldenCoinSparkles; behavior_data._bhvWaterDropletSplash; behavior_data._bhvCoinSparkles; behavior_data._bhvCarrySomething4; behavior_data._bhvCarrySomething5; behavior_data._bhvCarrySomething3; behavior_data._bhvStaticObject; behavior_data._bhvStarKeyCollectionPuffSpawner; behavior_data._bhvBubbleSplash; behavior_data._bhvRotatingExclamationMark; behavior_data._bhvTriangleParticleSpawner; behavior_data._bhvHorStarParticleSpawner; behavior_data._bhvVertStarParticleSpawner; behavior_data._bhvSparkleParticleSpawner; behavior_data._bhvWhitePuff1; behavior_data._bhvWaveTrail; behavior_data._bhvMistParticleSpawner; behavior_data._bhvCannonBarrel; behavior_data._bhvRedCoinStarMarker] = true
   /\ served 12 = [behavior_data._bhvObjectWaterWave; behavior_data._bhvObjectWaterSplash; behavior_data._bhvWind; behavior_data._bhvWallTinyStarParticle; behavior_data._bhvWaterMist; behavior_data._bhvWhitePuffExplosion; behavior_data._bhvWhitePuff2; behavior_data._bhvCelebrationStarSparkle; behavior_data._bhvSoundSpawner; behavior_data._bhvSparkle; behavior_data._bhvBlackSmokeMario; behavior_data._bhvBreakBoxTriangle; behavior_data._bhvPoundTinyStarParticle; behavior_data._bhvPunchTinyTriangle; behavior_data._bhvTreeSnow; behavior_data._bhvTreeLeaf].
 Proof. vm_compute. repeat split; reflexivity. Qed.
@@ -68,8 +68,8 @@ Proof.
       { pose proof Rk as Rk1. unfold runs in Rk1. destruct (ld32 m pool (k * OSZ + O_CMD)) as [[| | | | | b1 o1]|] eqn:Ld; try discriminate Rk1. unfold sym_is in Rk1.
         change (Genv.find_symbol G StarNat.STAR) with (Genv.find_symbol G HSTARS) in Rk1. destruct (Genv.find_symbol G HSTARS) as [bb|] eqn:Sh; [ | discriminate Rk1 ].
         apply Pos.eqb_eq in Rk1. subst bb. exists b1, o1. split; reflexivity. }
-      destruct Q as (b & o & Sh & Ld). destruct (hstar_at G pool m k b o (proj2 (proj2 (proj2 (proj2 (ObjWorld.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ W k Ic))))) Sh Ld) as (La & c & Lc & C8).
-      split; [ exact La | split; [ exists c; exact (conj Lc C8) | exists bl; exact (conj Sbl Lbl) ] ].
+      destruct Q as (b & o & Sh & Ld). destruct (hstar_at G pool m k b o (proj2 (proj2 (proj2 (proj2 (ObjWorld.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ W k Ic))))) Sh Ld) as (La & c & Lc2 & C8).
+      split; [ exact La | split; [ exists c; exact (conj Lc2 C8) | exists bl; exact (conj Sbl Lbl) ] ].
     - intros ->. pose proof (LidUpd.runs_inj lp pool m k _ _ Rk Rn2) as X. vm_compute in X. discriminate X. }
   refine (script_hold lp H12 Hsq pool la fl bpg gol gmo bco bcc PB no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Gl S0 C1 C2 k rs m Hk Vr N Pv k2 St0 _ _
     (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic) Rk _ _ bnp bm Snp L2 OB _ _ _).
