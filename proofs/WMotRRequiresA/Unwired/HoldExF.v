@@ -282,7 +282,7 @@ Proof.
   intros m m' (_ & Ph & O) H C. destruct (HoldRend.rnd_kc lp H12 bm Hbm_sym pool Hp m m' Ph O C) as (K & Kb & Kg).
   apply (ex_kc m m' O Ph K); [ intros z _; apply Kb | | | | exact H ].
   - intros id b I Sb. apply (Kg id b Sb). destruct I as [<- | [<- | []]]; vmr.
-  - apply gfx_kp. intros b Sb. exact (Kg _ b Sb ltac:(vmr)).
+  - apply gfx_kp. intros b Sb. exact (Kg memory._gGfxPoolEnd b Sb ltac:(vmr)).
   - intros k. destruct (HoldRend.rnd_eff lp H12 bm pool Hp m m' Ph O C) as (km & _ & _ & R).
     apply R; [ exact (HoldRend.rg_ne lp _ pool Hp ltac:(vmr)) | right ]. cbn [size_chunk]. unfold OW.OSZ. lia.
 Qed.
@@ -309,10 +309,11 @@ Proof. vmr. Qed.
 Theorem ex_cam : forall m m', Fw m -> HH Se m -> LevelFlank.cam_step lp m m' -> EX m -> EX m'.
 Proof.
   intros m m' F H C E. pose proof F as (Ok & Ph & O). destruct (HoldEx.hh_v lp bm bc oc0 SafeB pool la Se m H) as (v & V).
-  destruct (CamEnd.cam_ok lp H12 bm Hbm_sym bc oc0 SafeB pool la Hp Hl HSafeB_syms Hbc_sym Hoc0 Hfloor Hsq Hlsai m m' v F H V C) as (w & R).
-  pose proof (CamStep.cam_foot lp H12 bm Hbm_sym bc oc0 SafeB Hfloor Hsq Hlsai m m' F C) as Fp.
-  pose proof (CamStep.fp_glob lp bm m m' Ph Fp) as K. pose proof (CamStep.fp_sv0 lp bm pool Hp m m' v w Ph Fp R) as S. pose proof (CamStep.fp_sf lp bm m m' O Ph Fp) as Sf.
-  pose proof (CamRows.cam_globals_of lp _ gms_cam m m' Fp (CamStep.phiw_next lp bm m Ph)) as Kg.
+  assert (R : exists w, CamStep.camr lp m m' v w) by (eapply CamEnd.cam_ok; eassumption). destruct R as (w & R).
+  assert (Fp : CamRows.cam_fp lp m m') by (eapply CamStep.cam_foot; eassumption).
+  assert (Nx : Ple (Genv.genv_next G) (Mem.nextblock m)) by (eapply CamStep.phiw_next; exact Ph).
+  pose proof (CamRows.cam_globals_of lp _ CamStep.camk_off m m' Fp Nx) as K. pose proof (CamRows.cam_globals_of lp _ gms_cam m m' Fp Nx) as Kg.
+  assert (S : HoldSame.SV0 lp pool m m') by (eapply CamStep.fp_sv0; eassumption). assert (Sf : HoldSame.SF lp m m') by (eapply CamStep.fp_sf; eassumption).
   pose proof (CamStep.r_cam _ _ _ _ _ R) as Cm.
   assert (Ky : forall b, Genv.find_symbol G level_update._gMarioStates = Some b -> Mem.load Mfloat32 m' b HM.M_PY = Mem.load Mfloat32 m b HM.M_PY).
   { intros b Sb. pose proof (CamStep.r_xz _ _ _ _ _ R SavePin.M_PY (or_intror (or_intror eq_refl))) as X. unfold gl, HoldSame.MS in X. rewrite Sb, !CM.load_eq in X. exact X. }
@@ -341,15 +342,15 @@ Proof.
   destruct (linkorder_resolves_symbol lp level_update.prog level_update._sCurrPlayMode _ (linked12_LO_lvl lp H12) ltac:(vmr)) as (bp & Hbp).
   destruct (LvlSave.post_save lp H12 bm bc oc0 SafeB HSafeB_syms Hbm_sym Hbc_sym Hoc0 Hfloor bp Hbp m m' Huc Hphi_row C Ok Ph)
     as (m1 & m2 & N1 & S1' & Ok1 & Ph1 & Cs & Ok2 & Ph2 & E).
-  pose proof (CamStep.nx_ow lp bm Hbm_sym m m1 S1' O) as O1. pose proof (Hcow m1 m2 Cs Ok1 Ph1 O1) as O2.
+  assert (O1 : OW.obj_w G bm m1) by (eapply CamStep.nx_ow; eassumption). pose proof (Hcow m1 m2 Cs Ok1 Ph1 O1) as O2.
   pose proof (HoldSteps.fx_HH lp bm Hbm_sym bc oc0 SafeB pool la Hp Hl Se LvlSave.NY m m1 ltac:(discriminate) ltac:(discriminate) CamStep.ny_off N1 O Ph H) as H1.
   pose proof (ex_fx LvlSave.NY m m1 CamStep.ny_off ltac:(vmr) ltac:(vmr) N1 O Ph He) as E1.
   pose proof (ex_cam m1 m2 (conj Ok1 (conj Ph1 O1)) H1 Cs E1) as E2.
   destruct E as [N2 | E]; [ left | right; exists bp; exact (conj Hbp E) ].
-  destruct (CamStep.fxf_sv lp bm Hbm_sym SafeB pool la Hp Hl m2 m' N2 O2 Ph2) as (Kb & Kg & _ & _ & S & Sf & Vw).
+  edestruct CamStep.fxf_sv as (Kb & Kg & _ & _ & S & Sf & Vw); [ exact Hbm_sym | exact SafeB | exact Hp | exact Hl | exact N2 | exact O2 | exact Ph2 | ].
   apply (ex_same m2 m' O2 S Sf); [ | | | | exact Vw | exact E2 ].
   - intros id b I Sb. apply (Kg id b); [ | exact Sb ]. destruct I as [<- | [<- | [<- | []]]]; vmr.
-  - apply gfx_kp. intros b Sb. exact (Kg _ b ltac:(vmr) Sb).
+  - apply gfx_kp. intros b Sb. exact (Kg memory._gGfxPoolEnd b ltac:(vmr) Sb).
   - intros k. exact (Kg OLP._gObjectPool pool ltac:(vmr) Hp _ _).
   - pose proof (Kb Mfloat32 HM.M_PY ltac:(vm_compute; discriminate)) as X. unfold gl, HoldSame.MS in X. rewrite Hbm_sym, !CM.load_eq in X. exact X.
 Qed.

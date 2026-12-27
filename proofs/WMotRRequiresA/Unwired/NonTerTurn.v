@@ -374,7 +374,7 @@ Proof.
   - exact (NW.k_env lp m g F K1 D (proj1 (proj2 (proj2 Cg)))).
   - exact (NW.k_lists lp pool la Hp Hl m g S (fun b ch z => K1 OLP._gMarioObject b ch z (or_introl eq_refl)) E).
   - destruct Hi as [-> | ->]; [ | exact I ]. refine (CollBud.bud_same G bm m g pool la Hp Hl O _ _ (fun ch k d _ _ => L ch pool _ Np) Cb).
-    + eapply NW.k_rg; eassumption.
+    + exact (NW.k_rg lp pool la Hl m g S).
     + destruct P as (x0 & z0 & m1 & S1 & S2). rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; right; vm_compute; discriminate).
       apply (Mem.load_store_other _ _ _ _ _ _ S1). right; right; vm_compute; discriminate.
 Qed.
