@@ -133,7 +133,7 @@ Proof. intros m0 m ch id z S I. unfold gl. destruct (Genv.find_symbol G id) as [
 Lemma sv_sav0 : forall m0 m, SV0 m0 m -> SavePin.sav_pin G m0 -> SavePin.sav_pin G m.
 Proof. intros m0 m S. apply SavePin.sav_pin_gl. intros x L. rewrite (gl_eq0 m0 m _ _ _ S); [ exact L | inl ]. Qed.
 Lemma sv_sav : forall m0 m, SV m0 m -> SavePin.pins G m0 -> SavePin.pins G m.
-Proof. intros m0 m S. apply SavePin.pins_gl; [ | exact (sv_c _ _ S) ]. intros id x [-> | ->] L; (rewrite (gl_eq m0 m _ _ _ S); [ exact L | inl ]). Qed.
+Proof. intros m0 m S. apply SavePin.pins_gl; [ | exact (sv_c _ _ S) | unfold SavePin.rd_obj; rewrite (gl_eq m0 m _ _ _ S) by inl; reflexivity ]. intros id x [-> | ->] L; (rewrite (gl_eq m0 m _ _ _ S); [ exact L | inl ]). Qed.
 Lemma ring_same : forall m0 m i, SV0 m0 m -> OW.ring_i m pool la i = OW.ring_i m0 pool la i.
 Proof.
   intros m0 m i S. assert (Kl : forall z, OW.ld32 m la z = OW.ld32 m0 la z).

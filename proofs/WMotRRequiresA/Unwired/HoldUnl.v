@@ -517,10 +517,12 @@ Proof.
   split; [ exact (sf_dsall lp m0 m Sf (proj1 Hh)) | split; [ intros k Ob; exact (sf_off lp pool m0 m k Sf Ob) | ] ].
   split; [ exact (@r9_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la Hp Hl m0 rs0 R0 m rs HI) | ].
   split; [ intros s Os; exact (sf_sobj lp m0 m s Sf Os) | split; [ exact (sf_stat lp m0 m Sf Sc0) | ] ].
-  refine (SavePin.pins_gl G m0 m _ _ Sa).
+  refine (SavePin.pins_gl G m0 m _ _ _ Sa).
   - intros id x [-> | ->] L; (rewrite (fk_gl lp pool m0 m (proj1 (proj2 HI))); [ exact L | inl ]).
   - destruct (@view_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la Hp Hl m0 rs0 R0 m rs HI HP v V) as (t1 & bs & _ & V1).
     rewrite (SavePin.view_cut G m _ V1), (SavePin.view_cut G m0 v V). reflexivity.
+  - destruct (@view_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la Hp Hl m0 rs0 R0 m rs HI HP v V) as (t1 & bs & _ & V1).
+    rewrite (SavePin.view_obj G m _ V1), (SavePin.view_obj G m0 v V). reflexivity.
 Qed.
 
 Theorem h_mplat : forall bf fd m vargs t m' vr v,

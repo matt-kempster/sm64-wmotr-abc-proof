@@ -209,7 +209,7 @@ Record camr (m0 m : mem) (v w : view) : Prop := {
   r_shot : zs (gl G m Mint16signed CA._sCutsceneShot 0) = Some (v_shot w);
   r_obj : zu (gl G m Mint8unsigned CA._sObjectCutscene 0) = Some (v_obj w);
   r_rec : zu (gl G m Mint8unsigned CA._gRecentCutscene 0) = Some (v_rec w);
-  r_ini : SavePin.cam_ini G m0 -> SavePin.cam_ini G m;
+  r_ini : SavePin.cam_pin G m0 -> SavePin.cam_pin G m;
   r_cam : CAM v w }.
 
 Lemma phiw_next : forall m, RenderKeep.phiw lp bm m -> Ple (Genv.genv_next G) (Mem.nextblock m).
@@ -388,8 +388,8 @@ Proof.
     rewrite <- (Kb Mfloat32 M_PX) in X0 by (vm_compute; discriminate). rewrite <- (Kb Mfloat32 M_PZ) in Z0 by (vm_compute; discriminate).
     rewrite (sv_view0 lp bm SafeB pool la Hp Hl m0 m v _ _ _ _ _ _ O S V Un T0 X0 Z0 Q1 Q2 Q3 Q4 Q5). destruct v; reflexivity. }
   assert (Gp : gplat G m = gplat G m0) by (apply (Gl PLA); [ inl | reflexivity ]).
-  assert (Ci : SavePin.cam_ini G m0 -> SavePin.cam_ini G m).
-  { intros (f & L & D). unfold gl in L. destruct (Genv.find_symbol G CA._gCameraMovementFlags) as [bf|] eqn:Sf0; [ | discriminate L ]. rewrite CM.load_eq in L.
+  assert (Ci : SavePin.cam_pin G m0 -> SavePin.cam_pin G m).
+  { intros ((f & L & D) & N). split; [ | unfold SavePin.cut_no, SavePin.rd_obj in *; rewrite Cu, (Gl CA._sObjectCutscene) by first [ inl | reflexivity ]; exact N ]. unfold gl in L. destruct (Genv.find_symbol G CA._gCameraMovementFlags) as [bf|] eqn:Sf0; [ | discriminate L ]. rewrite CM.load_eq in L.
     destruct (Fb bf Sf0 f L) as (f' & L' & E). exists f'. unfold gl. rewrite Sf0, CM.load_eq, E, Cu. exact (conj L' D). }
   split; [ | split; [ split | split ] ].
   - apply (hs_core lp pool la Hp Hl m0 m v v S Sf Hc V W Hv eq_refl (fun U0 H0 => conj U0 H0)).
