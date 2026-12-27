@@ -26,6 +26,7 @@ From SM64.Proofs.WMotRRequiresA.Unwired Require HoldSame HoldBody HoldClear Hold
 Import ListNotations.
 Local Open Scope Z_scope.
 Module NW := NonTerWalk.
+Module HF := HoldFrame.
 
 Section ALL.
 Variable lp : Clight.program.
