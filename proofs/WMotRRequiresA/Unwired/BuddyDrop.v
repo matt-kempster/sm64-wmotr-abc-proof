@@ -5,7 +5,7 @@
 (*               under every cell, no static floor is intangible, every hit   *)
 (*               is at -11000 or higher                                      *)
 (*   drop_real   200 above his level position a floor is found, and it is    *)
-(*               one of his level ones: -8200 .. -2700                       *)
+(*               at -2738 (BuddyGeo.top)                                     *)
 (* Not used by a capstone yet.                                               *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Reals Lra Lia List Bool.
@@ -76,10 +76,10 @@ Qed.
 
 Theorem drop_real : forall m t m' h, fr WB m0 m ->
   evf m (Internal SC.f_find_floor_height) [Vsingle (fi 3684); Vsingle (Float32.add f_hi BhvStep.c200); Vsingle (fi 4660)] t m' (Vsingle h) ->
-  F32 h = true /\ (-8200 <= R2 h <= -2700)%R.
+  h = BuddyRange.f_flr0.
 Proof.
   intros m t m' h F H.
-  pose (Q := fun (v : val) (_ : mem) => forall h, v = Vsingle h -> F32 h = true /\ (-8200 <= R2 h <= -2700)%R).
+  pose (Q := fun (v : val) (_ : mem) => forall h, v = Vsingle h -> h = BuddyRange.f_flr0).
   enough (Q (Vsingle h) m') as X by exact (X h eq_refl).
   refine (fn_wpv G SC.f_find_floor_height _ m t m' _ Q H _). clear H h.
   intros e m1 Al. unfold SC.f_find_floor_height in Al |- *. cbn [fn_vars fn_body fn_params fn_return] in Al |- *. inv Al.
@@ -110,7 +110,7 @@ Proof.
   { eapply (ff_complete G HC (MplatKeep.ffl_pin lp H12) m1); [ exact Yx | exact Yy | exact Yz | vm_compute; split; reflexivity | vm_compute; split; discriminate | vm_compute; split; reflexivity
       | exact (Mem.valid_new_block _ _ _ _ _ A) | intros id b _ S; exact (conj (fr_valid _ _ _ _ F1 (Vs _ _ S)) (Ng _ _ S)) | exact D1 | intros bp S; exact (Ng _ _ S) | exact Wf | exact Sf | exact D3 | exact EV ]. }
   destruct Cm as (fl & Lfl & Nfl).
-  destruct (ff_core lp H12 pool la bco gmo bms bmp Hp Hms m0 k0 v0 b0 rs E m1 _ db _ m2 _ F1 (Mem.valid_new_block _ _ _ _ _ A) (fun id b _ S => Ng _ _ S) (or_intror (conj N0 Old)) EV)
+  destruct (ff_core lp H12 pool la bco gmo bms bmp Hp Hms m0 k0 v0 b0 rs E m1 _ db _ m2 _ F1 (ex_intro _ _ (conj Yy (or_intror (or_introl eq_refl)))) (Mem.valid_new_block _ _ _ _ _ A) (fun id b _ S => Ng _ _ S) (or_intror (conj N0 Old)) EV)
     as (_ & h & -> & [Ln | (P & o & nx & nz & _ & _ & _ & _ & R)]).
   { exfalso. cbn [Mem.loadv] in Lfl. change (Ptrofs.unsigned Ptrofs.zero) with 0 in Lfl. rewrite Ln in Lfl. injection Lfl as <-. exact (Nfl eq_refl). }
   evs. stp. evs. stp. evs. unfold Post, retQ. evs.

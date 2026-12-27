@@ -30,6 +30,21 @@ opam repo add coq-released https://coq.inria.fr/opam/released --switch "$SWITCH"
 # offsets, and the proofs depend on the faithful (ppc32) layout.
 # Pin coq itself too: unpinned, a fresh opam (CI) resolved coq 8.16.1, which
 # rejects CensusV2 with a universe inconsistency that 8.19.2 accepts.
+# Flocq's own server (Inria) often answers 504.  Put the tarball in opam's download
+# cache first, from the Internet Archive's copy.  The checksum is the one in opam's
+# coq-flocq.4.2.2 package, and opam checks it again; if this fails, opam downloads as usual.
+FSUM=8afd91b74133dcce17a78aa923ad7fcedefeb46bf1f71b78e4e4c1900b936ebe5129924c7353c2728b4879601b44686ece98af89e2e779199bd3ccb77139c6f9
+FDIR="$(opam var root)/download-cache/sha512/${FSUM:0:2}"
+if [ ! -f "$FDIR/$FSUM" ]; then
+  FTMP="$(mktemp)"
+  curl -fsSL --retry 5 --retry-delay 10 --max-time 120 -o "$FTMP" \
+    "https://web.archive.org/web/2025id_/https://flocq.gitlabpages.inria.fr/releases/flocq-4.2.2.tar.gz" \
+    && echo "$FSUM  $FTMP" | sha512sum -c --quiet - \
+    && mkdir -p "$FDIR" && cp "$FTMP" "$FDIR/$FSUM" && chmod 644 "$FDIR/$FSUM" \
+    && echo "flocq: tarball from the mirror, checksum OK" || echo "flocq: mirror failed, opam will try Inria"
+  rm -f "$FTMP"
+fi
+
 opam install coq.8.19.2 coq-compcert.3.15 --switch "$SWITCH"
 
 # --- Rebuild CompCert (Coq libs + clightgen) for ppc-eabi (N64-faithful) -------

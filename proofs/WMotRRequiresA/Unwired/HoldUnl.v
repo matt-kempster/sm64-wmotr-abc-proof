@@ -17,7 +17,7 @@ From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjAlloc ObjPhase ObjLoop RenderKeep ClearKeep ClearRun BlindKeep MplatKeep FfWorld
   UnloadRows UnloadSharp UnloadSi UnloadPc UnloadLoop UnloadObj AudioInv CapAudio.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody HoldClear.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUnl LidUpd LidFloor LidPlat UnlWalk.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUnl LidUpd LidFloor LidPlat UnlWalk SavePin.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -360,6 +360,10 @@ Proof.
     + apply (sns_back lp bm m0 m O KN). intros P' no' _. right. intros b z hd s Sb Ld Ol.
       rewrite (KN _ _ _ (or_intror (or_intror (or_introl eq_refl))) Sb) in Ld. destruct (W HF.SC._gStaticSurfacePartition b z hd ltac:(inl) Sb Ld) as (l & Wl & Fl).
       exact (Xl hd s l Wl Fl Ol).
+    + intros X0 Z0 f Ys z (bp & hd & Sb & Ld & T). exfalso. destruct (W _ bp z hd (or_introl eq_refl) Sb Ld) as (l & Wl & Fl).
+      assert (H0 : exists s, on_list m0 hd s) by (inversion T; subst; eexists; eapply ol_here; eassumption). destruct H0 as (s & O0).
+      pose proof (OW.swalk_on_list P no m0 hd s O0 _ l Wl) as Is. destruct (proj1 (Forall_forall _ _) Fl s Is) as (o' & -> & _ & Ob). apply V.
+      destruct Ob as [Lx | (k' & _ & Lx & _)]; apply Mem.load_valid_access in Lx; eapply Mem.valid_access_valid_block; (eapply Mem.valid_access_implies; [ exact Lx | constructor ]).
 Qed.
 
 Variables (m : mem) (rs : list (list Z)).
@@ -502,9 +506,9 @@ Theorem h_unload : forall bf fd m0 vargs t m vr v,
   An m0 -> HH Sn1 m0 -> rd_view G m0 = Some v -> eval_funcall function_entry2 G m0 fd vargs t m vr ->
   (exists t1 bs, dok v t1 bs /\ rd_view G m = Some (drop v t1 bs)) /\ LP.places G m /\ ds G m /\ (forall k, off_box G pool m0 k -> off_box G pool m k)
   /\ (forall k, r9 m0 k -> act0 m0 k -> r9 m k /\ act0 m k)
-  /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s) /\ HF.stat0 lp m.
+  /\ (forall s, on_part G m s -> on_part G m0 s /\ sobj m s = sobj m0 s) /\ HF.stat0 lp m /\ SavePin.pins G m.
 Proof.
-  intros bf fd m0 vargs t m vr v S F HA HB V E. destruct HB as (((Hh & Pl) & Sc0) & _). pose proof (HF.an_pc lp bm bc oc0 SafeB m0 HA) as HP.
+  intros bf fd m0 vargs t m vr v S F HA HB V E. destruct HB as (((Hh & Pl) & Sc0 & Sa) & _). pose proof (HF.an_pc lp bm bc oc0 SafeB m0 HA) as HP.
   pose proof (HF.an_ow lp bm bc oc0 SafeB m0 HA) as O.
   assert (R : exists rs0, OW.rings m0 pool la = Some rs0).
   { pose proof O as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs & fs & S1' & S2 & _ & _ & _ & _ & _ & C). rewrite Hp in S1'. injection S1' as <-. rewrite Hl in S2. injection S2 as <-.
@@ -516,7 +520,13 @@ Proof.
   split; [ exact (@places_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la Hp Hl m0 rs0 R0 m rs HI Pl) | ].
   split; [ exact (sf_dsall lp m0 m Sf (proj1 Hh)) | split; [ intros k Ob; exact (sf_off lp pool m0 m k Sf Ob) | ] ].
   split; [ exact (@r9_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la Hp Hl m0 rs0 R0 m rs HI) | ].
-  split; [ intros s Os; exact (sf_sobj lp m0 m s Sf Os) | exact (sf_stat lp m0 m Sf Sc0) ].
+  split; [ intros s Os; exact (sf_sobj lp m0 m s Sf Os) | split; [ exact (sf_stat lp m0 m Sf Sc0) | ] ].
+  refine (SavePin.pins_gl G m0 m _ _ _ Sa).
+  - intros id x [-> | ->] L; (rewrite (fk_gl lp pool m0 m (proj1 (proj2 HI))); [ exact L | inl ]).
+  - destruct (@view_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la Hp Hl m0 rs0 R0 m rs HI HP v V) as (t1 & bs & _ & V1).
+    rewrite (SavePin.view_cut G m _ V1), (SavePin.view_cut G m0 v V). reflexivity.
+  - destruct (@view_drop lp ClearKeep.pf_off bm bc oc0 SafeB pool la Hp Hl m0 rs0 R0 m rs HI HP v V) as (t1 & bs & _ & V1).
+    rewrite (SavePin.view_obj G m _ V1), (SavePin.view_obj G m0 v V). reflexivity.
 Qed.
 
 Theorem h_mplat : forall bf fd m vargs t m' vr v,
@@ -573,14 +583,11 @@ Proof.
   destruct (LidFloor.view_pos G m v bgmo pool km V Sm Hkm Mo) as (Lx & Lz).
   pose proof (LidFloor.mplat_hit lp H12 bm m t m' vr pool bgmo km _ _ E (LidUnl.pc_nb lp bm bc oc0 SafeB m HP) O Hp Sm Hkm Mo Lx Lz bgp Sg) as Hit.
   assert (Gp : gplat G m' = Mem.load Mint32 m' bgp 0) by (unfold gplat, gl; rewrite Sg, CM.load_eq; reflexivity).
-  split; [ exact (hs_core lp pool la Hp Hl m m' v v Sv Sf Hc V V' Hv eq_refl (fun A B => conj A B)) | split; [ exact V' | ] ].
+  split; [ exact (hs_core lp pool la Hp Hl m m' v v Sv Sf Hc V V' Hv eq_refl (fun A B => conj A B) (sv_sav lp pool m m' Sv)) | split; [ exact V' | ] ].
   split; [ exact (hs_S1 lp pool la Hl m m' v v Sv Sf V V' eq_refl) | split; [ intros j; exact (sv_r9 lp pool la Hl m m' j Sv) | ] ].
   rewrite Gp. split.
   - destruct Hit as [Z | (hd & s & h & x & FH & Ol & _ & So & Lp)]; [ left; exact Z | right ]. exists s, x. split; [ exists hd; exact (conj (floor_head_part _ _ _ FH) Ol) | exact (conj So Lp) ].
   - intros Nr. destruct Hit as [Z | (hd & s & h & x & FH & Ol & Ht & So & Lp)]; [ exact Z | ].
     rewrite (LidPlat.near_hit G m hd s _ _ h Hds FH Ol Nr Ht) in So. injection So as <-. exact Lp.
 Qed.
-(* what is left of the body *)
-Definition uo_hold_left2 := fun Hterrain Hplatform Hcollisions Hnonterrain Hreset Hspine =>
-  uo_hold_left lp H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0 pool la Hp Hl Hterrain Hplatform Hcollisions Hnonterrain h_unload h_mplat Hreset Hspine.
 End HOLES.

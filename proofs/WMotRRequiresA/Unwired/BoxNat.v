@@ -136,8 +136,9 @@ Hypothesis Ir : In k0 (nth 9 rs []).
 Hypothesis gv : forall id b, Genv.find_symbol G id = Some b -> Mem.valid_block m0 b.
 Notation oo := (k0 * OSZ).
 Notation KD := (LU.KDg pool k0).
-Notation HK := (Hk lp pool la PB rs k0).
+Notation HK := (Hk lp pool la PB no so rs k0).
 Notation SD := (SDk lp pool k0).
+Notation SQ := (SQk lp pool k0).
 Notation cur m := (Mem.load Mint32 m bco 0 = Some (slot_v pool k0)).
 Notation OWR := (Ow pool bcc k0).
 Notation BD := (BLD lp PB no so bnp bsp bna bsa bdp).
@@ -159,12 +160,12 @@ Proof.
   assert (Q : existsb (Pos.eqb id) ldr = true) by (apply existsb_exists; exists id; split; [ exact I | apply Pos.eqb_refl ]). congruence.
 Qed.
 Lemma lst_q : forall F m m' lo n a, apart G PB F -> 2908 <= lo <= n -> n <= NP_CAP -> 0 <= a <= SP_CAP -> fr F m m' ->
-  lst G PB no so bnp bsp bna bsa bdp lo m n a -> lst G PB no so bnp bsp bna bsa bdp lo m' n a /\ SD m m'.
+  lst G PB no so bnp bsp bna bsa bdp lo m n a -> lst G PB no so bnp bsp bna bsa bdp lo m' n a /\ SQ m m'.
 Proof.
   intros F m m' lo n a A B1 B2 B3 R L. unfold NP_CAP, SP_CAP in *.
   destruct (LidSurf.quiet_sd G PB no so LY bnp bsp bna bsa bdp Sna Ssa Sdp Gl lo Snp Ssp _ m m' n a ltac:(lia) B3 A L R) as (L' & Q1 & Q2).
-  split; [ exact L' | split; [ exact Q1 | split; [ intros k _ _; exact (Q2 pool k) | ] ] ].
-  exact (SurfMore.quiet_sm G PB no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp Gl lo ltac:(lia) _ m m' n a ltac:(lia) B3 A L R _).
+  pose proof (SurfMore.quiet_sm G PB no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp Gl lo ltac:(lia) _ m m' n a ltac:(lia) B3 A L R) as Sm.
+  split; [ exact L' | split; [ | exact Sm ] ]. split; [ exact Q1 | split; [ intros k _ _; exact (Q2 pool k) | exact (Sm _) ] ].
 Qed.
 Lemma ow_ap : apart G PB OWR.
 Proof.
@@ -181,7 +182,7 @@ Proof.
   intros t I. apply TabDef.tab_l_eq in I. assert (Q : forallb (fun x => negb (Pos.eqb x BS._gCurBhvCommand) && negb (Pos.eqb x OLP._gObjectPool)) TabDef.tab_l = true) by (vm_compute; reflexivity).
   pose proof (proj1 (forallb_forall _ _) Q t I) as Q1. cbv beta in Q1. apply andb_prop in Q1 as (Q1 & Q2). apply negb_true_iff in Q1, Q2. split; apply Pos.eqb_neq; assumption.
 Qed.
-Lemma gss : forall m m', Ple (Mem.nextblock m0) (Mem.nextblock m) -> fr OWR m m' -> GLs m -> GLs m' /\ SD m m'.
+Lemma gss : forall m m', Ple (Mem.nextblock m0) (Mem.nextblock m) -> fr OWR m m' -> GLs m -> GLs m' /\ SQ m m'.
 Proof.
   intros m m' P R ((_ & lo & n & a & B1 & B2 & B3 & L & S) & Mm & TB & Sn & W). destruct (lst_q _ m m' lo n a ow_ap B1 B2 B3 R L) as (L' & D). pose proof (gv_m m P) as V.
   assert (Sn' : sine_ok G m') by (apply (sine_keep _ _ _ _ R); [ intros b q Sb; apply (ow_no _ _ Sb); RA.neq | exact Sn ]).
@@ -194,7 +195,7 @@ Proof.
   - destruct Mm as (b0 & S0 & L0). exists b0. split; [ exact S0 | ]. intros j v Hj. apply (fr_keep _ _ _ _ _ _ _ R (L0 j v Hj)). intros i _. apply (ow_no _ _ S0); RA.neq.
   - apply (TabDef.tabs_keep G m m'); [ | exact TB ]. intros b ch q (t & It & St). apply (fr_load _ _ _ _ _ _ R (V _ _ St)). intros i _. destruct (tab_no t It). apply (ow_no _ _ St); assumption.
 Qed.
-Lemma gxx : forall F m m', quiet lp PB F -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> fr F m m' -> BZ m -> BZ m' /\ SD m m'.
+Lemma gxx : forall F m m', quiet lp PB F -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> fr F m m' -> BZ m -> BZ m' /\ SQ m m'.
 Proof.
   intros F m m' Q _ R (lo & n & a & B1 & B2 & B3 & L).
   destruct (lst_q F m m' lo n a) as (L' & D); try assumption.
@@ -212,29 +213,29 @@ Record RR (m m' : mem) : Prop := {
   r_kd : KD (fun d => 460 <= d < 500 \/ 524 <= d < 528) m m' }.
 Lemma rr_t : forall a b c, RR a b -> RR b c -> RR a c.
 Proof.
-  intros a b c [A1 A2 A3 A4 A5 A6] [B1 B2 B3 B4 B5 B6]. constructor; [ exact (Ple_trans _ _ _ A1 B1) | exact (hk_t _ _ _ _ _ _ _ _ _ A2 B2) | exact (sd_tr _ _ _ _ _ _ A3 B3)
+  intros a b c [A1 A2 A3 A4 A5 A6] [B1 B2 B3 B4 B5 B6]. constructor; [ exact (Ple_trans _ _ _ A1 B1) | exact (hk_t _ _ _ _ _ _ _ _ _ _ _ A2 B2) | exact (sd_tr _ _ _ _ _ _ A3 B3)
     | intros C; exact (B4 (A4 C)) | intros ch q v L; exact (B5 ch q v (A5 ch q v L)) | intros ch d v W L; exact (B6 ch d v W (A6 ch d v W L)) ].
 Qed.
 (* any frame inside the slot and the surface lists *)
 Definition Dw (d : Z) : Prop := 0 <= d < 608 /\ ~ 96 <= d < 104 /\ ~ 460 <= d < 500 /\ ~ 524 <= d < 528.
-Definition Wn : reg := fun b q => Rg pool oo Dw b q \/ b = PB \/ b = bna \/ b = bsa \/ b = bdp.
+Definition Wn : reg := fun b q => Rg pool oo Dw b q \/ PBW PB no so b q \/ b = bna \/ b = bsa \/ b = bdp.
 Lemma wn_not : forall id b q, Genv.find_symbol G id = Some b -> id <> OLP._gObjectPool -> id <> SL._gSurfaceNodesAllocated -> id <> SL._gSurfacesAllocated ->
   id <> SL._gDynamicSurfacePartition -> ~ Wn b q.
 Proof.
-  intros id b q S N1 N2 N3 N4 [(E & _) | [E | [E | [E | E]]]]; [ | exact (Gl _ _ S E) | | | ]; subst b;
+  intros id b q S N1 N2 N3 N4 [(E & _) | [(E & _) | [E | [E | E]]]]; [ | exact (Gl _ _ S E) | | | ]; subst b;
     [ exact (N1 (Genv.genv_vars_inj G _ _ S Hp)) | exact (N2 (Genv.genv_vars_inj G _ _ S Sna)) | exact (N3 (Genv.genv_vars_inj G _ _ S Ssa)) | exact (N4 (Genv.genv_vars_inj G _ _ S Sdp)) ].
 Qed.
 Lemma wn_pool : forall q, Wn pool q -> Dw (q - oo).
-Proof. intros q [(_ & D) | [E | [E | [E | E]]]]; [ exact D | destruct (Gl _ _ Hp E) | .. ]; exfalso; revert E; [ ne Hp Sna | ne Hp Ssa | ne Hp Sdp ]. Qed.
+Proof. intros q [(_ & D) | [E | [E | [E | E]]]]; [ exact D | destruct (Gl _ _ Hp (proj1 E)) | .. ]; exfalso; revert E; [ ne Hp Sna | ne Hp Ssa | ne Hp Sdp ]. Qed.
 Lemma wn_rr : forall m m', fr Wn m m' -> HK m0 m -> SD m m' -> RR m m'.
 Proof.
   intros m m' R K S. constructor; [ exact (proj1 R) | | exact S | | | ].
-  - apply (hk_fr lp pool la PB rs k0 m0 Vr Wn m m' R).
+  - apply (hk_fr lp pool la PB no so rs k0 m0 Vr Wn m m' R).
     + intros b q W [(E & j & d & Hj & Hd & Eq & _ & [N | []]) | (N & N2)].
       * subst b. apply wn_pool in W. unfold Dw, OSZ in *. lia.
       * destruct W as [(-> & _) | [E | [E | [E | E]]]]; [ | exact (N2 E) | .. ]; apply N; [ exists OLP._gObjectPool | exists SL._gSurfaceNodesAllocated | exists SL._gSurfacesAllocated | exists SL._gDynamicSurfacePartition ];
           subst; (split; [ apply in_nbl; vm_compute; reflexivity | assumption ]).
-    + destruct (hk_r _ _ _ _ _ _ _ _ K) as (rs' & R1 & R9 & R4). exists rs'. split; [ | auto ]. apply (rings_fr lp pool la Hp Hl Wn m m' rs' k0 ltac:(rewrite R9; exact Ir) R); [ | | exact R1 ].
+    + destruct (hk_r _ _ _ _ _ _ _ _ _ _ K) as (rs' & R1 & R9 & R4). exists rs'. split; [ | auto ]. apply (rings_fr lp pool la Hp Hl Wn m m' rs' k0 ltac:(rewrite R9; exact Ir) R); [ | | exact R1 ].
       * intros j i Hj Hi W. apply wn_pool in W. unfold Dw, OSZ in *. lia.
       * intros i. apply (wn_not _ _ _ Hl); RA.neq.
   - intros L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _. apply (wn_not _ _ _ Hco); RA.neq.
@@ -247,7 +248,7 @@ Lemma kd_rg : forall (P D : Z -> Prop) m m', fr (Rg pool oo P) m m' -> (forall d
 Proof. intros P D m m' R N. apply (kd_ow pool k0 _ D m m' R). intros b q (_ & Q) _ D1. exact (N _ D1 Q). Qed.
 Lemma bz_of : forall m, BD m -> BZ m.
 Proof. intros m (_ & lo & n & a & B1 & B2 & B3 & L & _). exists lo, n, a. auto. Qed.
-Lemma bz_rg : forall P m m', fr (Rg pool oo P) m m' -> BZ m -> BZ m' /\ SD m m'.
+Lemma bz_rg : forall P m m', fr (Rg pool oo P) m m' -> BZ m -> BZ m' /\ SQ m m'.
 Proof.
   intros P m m' R (lo & n & a & B1 & B2 & B3 & L). assert (A : apart G PB (Rg pool oo P)) by (intros b q (-> & _); apply (gl_ap _ _ Hp); vm_compute; reflexivity).
   destruct (lst_q _ m m' lo n a A B1 B2 B3 R L) as (L' & D). split; [ exists lo, n, a; auto | exact D ].
@@ -256,28 +257,34 @@ Qed.
 Section HOME.
 Variables x y z : Z.
 Hypothesis Bxyz : In (x, y, z) box_xyz.
-Notation NPx := (NP lp pool la bco bcc PB k0 rs x y z BZ).
-Notation PREx := (PRE lp pool la bco PB k0 rs x y z m0 GLs).
+Notation NPx := (NP lp pool la bco bcc PB no so k0 rs x y z BZ).
+Notation PREx := (PRE lp pool la bco PB no so k0 rs x y z m0 GLs).
 Notation CB := (Cb pool k0 x y z True).
-Lemma np_mk : forall a t m m', RR m m' -> cur m -> BZ m' -> (exists a', 0 <= a' <= 5 /\ Ac pool k0 a' a t m' /\ let '(a2, _, t2) := tailc a' a t in CB a2 t2 m') -> NPx a t m m'.
+Lemma np_mk : forall a t m m', RR m m' -> cur m -> BZ m' -> (exists a', 0 <= a' <= 5 /\ (a' = 4 -> SQ m m') /\ Ac pool k0 a' a t m' /\ let '(a2, _, t2) := tailc a' a t in CB a2 t2 m') -> NPx a t m m'.
 Proof. intros a t m m' [R1 R2 R3 R4 R5 R6] C B E. exact (conj R1 (conj R2 (conj R3 (conj B (conj (R4 C) (conj R5 (conj R6 E))))))). Qed.
-Lemma np_pre : forall a t m mm m', RR m mm -> cur m -> NPx a t mm m' -> NPx a t m m'.
+Lemma np_pre : forall a t m mm m', RR m mm -> SQ m mm -> cur m -> NPx a t mm m' -> NPx a t m m'.
 Proof.
-  intros a t m mm m' R C (N1 & N2 & N3 & N4 & N5 & N6 & N7 & N8).
-  apply np_mk; [ exact (rr_t _ _ _ R (Build_RR _ _ N1 N2 N3 (fun _ => N5) N6 N7)) | exact C | exact N4 | exact N8 ].
+  intros a t m mm m' R Q C (N1 & N2 & N3 & N4 & N5 & N6 & N7 & a' & Ba & Sq & N8).
+  apply np_mk; [ exact (rr_t _ _ _ R (Build_RR _ _ N1 N2 N3 (fun _ => N5) N6 N7)) | exact C | exact N4 | ].
+  exists a'. exact (conj Ba (conj (fun E => sq_tr _ _ _ _ _ _ Q (Sq E)) N8)).
 Qed.
+(* a box in any action but 4 is live *)
+Lemma blv_lbit : forall m a, LP.blv m pool oo a -> a <> 4 -> lbit pool k0 m.
+Proof. intros m a [H | (E & _)] N; [ exact H | destruct (N E) ]. Qed.
+Lemma lbit_kd : forall D m m', KD D m m' -> (forall d, 116 <= d < 118 -> D d) -> lbit pool k0 m -> lbit pool k0 m'.
+Proof. intros D m m' K H (g & L & B). exists g. split; [ exact (K Mint16signed 116 _ H L) | exact B ]. Qed.
 (* the actions that only write their own slot, off the place cells *)
 Lemma np_own : forall (P : Z -> Prop) a a' t m m', PREx True a t m -> fr (Rg pool oo P) m m' -> (forall d, P d -> Dw d /\ (d < 44 \/ 236 <= d < 304 \/ 308 <= d < 340 \/ 400 <= d < 460)) ->
   Mem.load Mint32 m' pool (oo + 332) = Some (Vint (Int.repr a')) ->
-  a = 0 /\ (a' = 1 \/ a' = 2) \/ a = 1 /\ (a' = 1 \/ a' = 2) \/ a = 4 /\ (a' = 4 \/ a' = 5) \/ a = 5 /\ (a' = 5 \/ a' = 2) -> NPx a t m m'.
+  a = 0 /\ (a' = 1 \/ a' = 2) \/ a = 1 /\ (a' = 1 \/ a' = 2) \/ a = 5 /\ (a' = 5 \/ a' = 2) -> NPx a t m m'.
 Proof.
-  intros P a a' t m m' [P1 P2 P3 P4 (BL & _) [A1 A2 A3 A4] P7] R I L T.
+  intros P a a' t m m' [P1 P2 P3 P4 (BL & _) [A1 A2 A3 A4 A5] P7] R I L T.
   destruct (bz_rg P m m' R (bz_of m BL)) as (BZ' & S').
   assert (K : KD (fun d => 44 <= d < 236 \/ 304 <= d < 308 \/ 340 <= d < 400 \/ 536 <= d < 604) m m') by (apply (kd_rg P _ m m' R); intros d D Q; destruct (I d Q); unfold Dw in *; lia).
-  apply np_mk; [ exact (wn_rr m m' (wn_rg P m m' R (fun d Q => proj1 (I d Q))) P2 S') | exact (bw_o _ _ _ _ _ P4) | exact BZ' | ].
-  exists a'. split; [ lia | split ].
-  - constructor; [ exact L | | | exact (LU.calm_kd _ m m' K ltac:(cbv beta; intros; lia) A4) ]; (refine (K _ _ _ _ _); [ cbn [size_chunk]; intros; lia | eassumption ]).
-  - apply (cb_tail pool k0 x y z a a' t m' T). apply (cb_all pool k0 x y z True a t _ m m' K); [ unfold Dn; intros; lia | exact P7 ].
+  apply np_mk; [ exact (wn_rr m m' (wn_rg P m m' R (fun d Q => proj1 (I d Q))) P2 (proj1 S')) | exact (bw_o _ _ _ _ _ P4) | exact BZ' | ].
+  exists a'. split; [ lia | split; [ intros _; exact S' | split ] ].
+  - constructor; [ exact L | | | exact (LU.calm_kd _ m m' K ltac:(cbv beta; intros; lia) A4) | left; exact (lbit_kd _ m m' K ltac:(cbv beta; intros; lia) (blv_lbit m a A5 ltac:(lia))) ]; (refine (K _ _ _ _ _); [ cbn [size_chunk]; intros; lia | eassumption ]).
+  - apply (cb_tail pool k0 x y z a a' t m' ltac:(tauto)). apply (cb_all pool k0 x y z True a t _ m m' K); [ unfold Dn; intros; lia | exact P7 ].
 Qed.
 Lemma Hoo' : 0 <= oo /\ oo + 608 <= 4294967295. Proof. exact (LU.Hoo k0 Hk0). Qed.
 Lemma Nbp' : bco <> pool. Proof. ne Hco Hp. Qed.
@@ -293,11 +300,11 @@ Proof.
   destruct n; discriminate E1.
 Qed.
 Lemma at_of : forall a t m, PREx True a t m -> at_lid pool bco oo m a t.
-Proof. intros a t m [_ _ _ P4 _ [A1 A2 A3 _] _]. exact (conj (bw_o _ _ _ _ _ P4) (conj A1 A3)). Qed.
+Proof. intros a t m [_ _ _ P4 _ [A1 A2 A3 _ _] _]. exact (conj (bw_o _ _ _ _ _ P4) (conj A1 A3)). Qed.
 Lemma np3 : forall t m t0 m' vr, 0 <= t -> PREx True 3 t m -> eval_funcall function_entry2 G m (Internal BA.f_exclamation_box_act_3) [] t0 m' vr -> NPx 3 t m m'.
 Proof.
   intros t m t0 m' vr Bt P Ev. pose proof (at_of _ _ _ P) as AT.
-  destruct P as [P1 P2 P3 P4 (BL & _ & _ & Sn & _) [A1 A2 A3 A4] [C1 C2 C3 C4 C5 C6 C7 C8]].
+  destruct P as [P1 P2 P3 P4 (BL & _ & _ & Sn & _) [A1 A2 A3 A4 A5] [C1 C2 C3 C4 C5 C6 C7 C8]].
   destruct (C7 eq_refl) as (T7 & V & Gv). change (LP.by_n 3 t) with t in C5. destruct (box_rng _ _ _ Bxyz) as (Rx & Ry & Rz).
   destruct C1 as [(c & Wc & PO & _) TH]. pose proof Wc as (W0 & _ & W2 & _).
   assert (X0 : cel m pool (oo + 160) x (x + 1)) by (pose proof (PO 0 ltac:(lia)) as Q; rewrite W0 in Q; replace (oo + 160 + 4 * 0) with (oo + 160) in Q by lia; exact Q).
@@ -327,9 +334,10 @@ Proof.
     - intros E. split; [ lia | exact (conj V1 G1) ].
     - exact (LU.nd_kd _ m m' K ltac:(unfold BoxUpd.P3; intros; lia) C8). }
   apply np_mk; [ | exact (bw_o _ _ _ _ _ P4) | exact BZ' | ].
-  - apply wn_rr; [ | exact P2 | exact S' ]. apply (wn_rg _ m m' R). unfold BoxUpd.P3, Dw. intros; lia.
-  - exists (if t =? 7 then 4 else 3). split; [ destruct (t =? 7); lia | split ].
-    + constructor; [ exact La | | exact Lt | exact (LU.calm_kd _ m m' K ltac:(unfold BoxUpd.P3; intros; lia) A4) ]; (refine (K _ _ _ _ _); [ cbn [size_chunk]; unfold BoxUpd.P3; intros; lia | eassumption ]).
+  - apply wn_rr; [ | exact P2 | exact (proj1 S') ]. apply (wn_rg _ m m' R). unfold BoxUpd.P3, Dw. intros; lia.
+  - exists (if t =? 7 then 4 else 3). split; [ destruct (t =? 7); lia | split; [ intros _; exact S' | split ] ].
+    + constructor; [ exact La | | exact Lt | exact (LU.calm_kd _ m m' K ltac:(unfold BoxUpd.P3; intros; lia) A4)
+      | left; exact (lbit_kd _ m m' K ltac:(unfold BoxUpd.P3; intros; lia) (blv_lbit m 3 A5 ltac:(lia))) ]; (refine (K _ _ _ _ _); [ cbn [size_chunk]; unfold BoxUpd.P3; intros; lia | eassumption ]).
     + unfold tailc. destruct (Z.eqb_spec t 7) as [E | E]; cbn [Z.eqb Pos.eqb]; apply Go; [ right; auto | left ].
       destruct (Z.ltb_spec t 1073741823); lia.
 Qed.
@@ -346,7 +354,7 @@ Lemma np2 : forall t m t0 m' vr, 0 <= t <= Int.max_signed -> PREx True 2 t m -> 
   eval_funcall function_entry2 G m (Internal BA.f_exclamation_box_act_2) [] t0 m' vr -> NPx 2 t m m'.
 Proof.
   intros t m t0 m' vr Bt P M SC Ev. pose proof (at_of _ _ _ P) as (Lc & _).
-  destruct P as [P1 P2 P3 P4 (BL & Mm & TB & _) [A1 A2 A3 A4] [C1 C2 C3 C4 C5 C6 C7 C8]].
+  destruct P as [P1 P2 P3 P4 (BL & Mm & TB & _) [A1 A2 A3 A4 A5] [C1 C2 C3 C4 C5 C6 C7 C8]].
   destruct (act2_run lp H12 Hsq Hsv pool bco PB Hp Hco Gl no so bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp k0 Hk0 BB SBB x y z m t0 m' vr t Bxyz Bt Mm (gv_m m P1) M BL C1 SC)
     as (a' & [J1 J2 J3 J4 J5 J6 J7] & Ha & PL & SC' & R & BZ' & S'); [ | exact (hb_of m TB) | exact Ev | ].
   { eexists. eexists. split; [ exact (Build_bcs pool bco oo m 2 t y _ _ Lc A1 A3 C3 C5 (C6 I) C8) | ]. intros N. unfold LP.by_n. cbn [Z.eqb Z.leb Z.compare Pos.eqb Pos.compare Pos.compare_cont].
@@ -355,7 +363,7 @@ Proof.
   { refine (fr_impl _ _ _ _ _ R). intros b q _ [(E & D) | Q]; [ left; split; [ exact E | ] | right; exact Q ].
     unfold Pa2, BoxAct2.P2, Ph, Pvs, Pld in D. unfold Dw. lia. }
   assert (K : KD (fun d => 116 <= d < 118 \/ 184 <= d < 188 \/ 396 <= d < 400) m m').
-  { apply (kd_ow pool k0 _ _ m m' R). intros b q [(_ & D) | [E | [E | [E | E]]]] E1 D1; [ | exact (Gl _ _ Hp (eq_trans (eq_sym E1) E)) | .. ].
+  { apply (kd_ow pool k0 _ _ m m' R). intros b q [(_ & D) | [E | [E | [E | E]]]] E1 D1; [ | exact (Gl _ _ Hp (eq_trans (eq_sym E1) (proj1 E))) | .. ].
     - unfold Pa2, BoxAct2.P2, Ph, Pvs, Pld in D. lia.
     - revert E1. rewrite E. ne Sna Hp.
     - revert E1. rewrite E. ne Ssa Hp.
@@ -372,8 +380,9 @@ Proof.
     - intros E. destruct Q as [(E1 & _) | (_ & -> & V)]; [ lia | split; [ lia | exact V ] ].
     - exact J7. }
   apply np_mk; [ exact (wn_rr m m' R' P2 S') | exact Lc | exact BZ' | ].
-  exists a'. split; [ lia | split ].
-  - constructor; [ exact J2 | | exact J3 | exact (LU.calm_kd _ m m' K ltac:(cbv beta; intros; lia) A4) ]; (refine (K _ _ _ _ _); [ cbn [size_chunk]; intros; lia | eassumption ]).
+  exists a'. split; [ lia | split; [ intros; lia | split ] ].
+  - constructor; [ exact J2 | | exact J3 | exact (LU.calm_kd _ m m' K ltac:(cbv beta; intros; lia) A4)
+      | left; exact (lbit_kd _ m m' K ltac:(cbv beta; intros; lia) (blv_lbit m 2 A5 ltac:(lia))) ]; (refine (K _ _ _ _ _); [ cbn [size_chunk]; intros; lia | eassumption ]).
   - unfold tailc. destruct Ha as [-> | (-> & V)]; cbn [Z.eqb Pos.eqb]; apply Go; [ left | right; auto ]. split; [ reflexivity | ]. destruct (Z.ltb_spec t 1073741823); lia.
 Qed.
 (* the actions that spawn: 1 and 4.  D2: what every walked callee keeps of
@@ -382,32 +391,32 @@ Definition D2 (d : Z) : Prop := 24 <= d < 96 \/ 104 <= d < 140 \/ 144 <= d < 392
 Definition Dc (d : Z) : Prop := D2 d /\ ~ 116 <= d < 118 /\ ~ 156 <= d < 160 /\ ~ 332 <= d < 336.
 Notation flag m := (LP.calm m pool oo).
 Definition Ix (a : mem) : Prop := Wd a /\ BZ a /\ HK m0 a.
-Definition Rx (a b : mem) : Prop := RR a b /\ KD Dc a b /\ (LP.bstill a pool oo -> LP.bstill b pool oo) /\ (flag a -> flag b).
+Definition Rx (a b : mem) : Prop := RR a b /\ KD Dc a b /\ (LP.bstill a pool oo -> LP.bstill b pool oo) /\ (flag a -> flag b) /\ forall obj, SurfMore.SM G obj a b.
 Definition Kx (a b : mem) : Prop := Rx a b /\ KD D2 a b.
 Lemma rr_r : forall a, HK m0 a -> RR a a.
 Proof. intros a K. apply wn_rr; [ apply fr_refl | exact K | split; [ auto | split; [ auto | apply SurfMore.sm_r ] ] ]. Qed.
 Lemma rx_t : forall a b c, Rx a b -> Rx b c -> Rx a c.
-Proof. intros a b c (A1 & A2 & A3 & A4) (B1 & B2 & B3 & B4). split; [ exact (rr_t _ _ _ A1 B1) | split; [ intros ch d v Q L; exact (B2 ch d v Q (A2 ch d v Q L)) | split; auto ] ]. Qed.
+Proof. intros a b c (A1 & A2 & A3 & A4 & A5) (B1 & B2 & B3 & B4 & B5). split; [ exact (rr_t _ _ _ A1 B1) | split; [ intros ch d v Q L; exact (B2 ch d v Q (A2 ch d v Q L)) | split; [ auto | split; [ auto | intros obj; exact (SurfMore.sm_t _ _ _ _ _ (A5 obj) (B5 obj)) ] ] ] ]. Qed.
 (* a walked callee *)
 Notation WI a b := (SpawnWalk.WInv lp pool bco la fl gol k0 (Mem.nextblock a) (SpawnHold.trk k0 rs) (nth 9 rs []) (nth 4 rs []) b).
 Notation WR W a b := (SpawnWalk.WRel lp pool k0 (Mem.nextblock a) (SpawnHold.trk k0 rs) W a b).
 Lemma kd_w : forall (W : list (Z * Z)) (D : Z -> Prop) a b, Wd a -> WR W a b -> (forall i, D i -> exists r, In r W /\ fst r <= i < snd r) -> KD D a b.
 Proof.
   intros W D a b (N & _) R C ch d v H L.
-  refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj2 R) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) N) _) L).
+  refine (eq_trans (Mem.load_unchanged_on_1 _ _ _ _ _ _ (proj1 (proj2 R)) (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ Hp) N) _) L).
   intros zz Hz. split; [ reflexivity | right ]. change ObjWorld.OSZ with OSZ in Hz. destruct (C (zz - oo) (H (zz - oo) ltac:(lia))) as (r & Ir1 & Hr). exists r. split; [ exact Ir1 | ]. change ObjWorld.OSZ with OSZ. lia.
 Qed.
 Lemma ixk : forall W a b, Ix a -> WI a b -> WR W a b -> (forall i, D2 i -> exists r, In r W /\ fst r <= i < snd r) -> (LP.bstill a pool oo -> LP.bstill b pool oo) -> Ix b /\ Kx a b.
 Proof.
   intros W a b (Sa & (lo & n & ac & B1 & B2 & B3 & L) & Ka) I R C St. unfold NP_CAP, SP_CAP in *.
-  pose proof (SpawnHold.keep_hk lp pool bco la fl gol PB Hp k0 rs m0 Vr W a b Sa I R) as H.
-  destruct (SpawnHold.keep_sd lp pool PB Gl k0 rs no so bnp bsp bna bsa bdp lo Snp Ssp Sna Ssa Sdp LY W a b n ac ltac:(lia) R ltac:(lia) B3 L) as (L' & Sd).
+  pose proof (SpawnHold.keep_hk lp pool bco la fl gol PB no so Hp k0 rs m0 Vr W a b Sa I R) as H.
+  destruct (SpawnHold.keep_sd lp pool PB no so Hp Gl k0 rs bnp bsp bna bsa bdp lo Snp Ssp Sna Ssa Sdp LY W a b n ac ltac:(lia) R ltac:(lia) B3 L) as (L' & Sd & Sm).
   pose proof (kd_w W D2 a b Sa R C) as K.
-  split; [ split; [ exact (SpawnHold.spw_back _ _ _ _ _ _ _ _ _ _ I (proj1 Sa)) | split; [ exists lo, n, ac; auto | exact (hk_t _ _ _ _ _ _ _ _ _ Ka H) ] ] | ].
-  split; [ | exact K ]. split; [ | split; [ | split; [ exact St | ] ] ].
+  split; [ split; [ exact (SpawnHold.spw_back _ _ _ _ _ _ _ _ _ _ I (proj1 Sa)) | split; [ exists lo, n, ac; auto | exact (hk_t _ _ _ _ _ _ _ _ _ _ _ Ka H) ] ] | ].
+  split; [ | exact K ]. split; [ | split; [ | split; [ exact St | split; [ | exact Sm ] ] ] ].
   - constructor; [ exact (Mem.unchanged_on_nextblock _ _ _ (proj1 R)) | exact H | exact Sd | | | ].
-    + intros L0. exact (SpawnHold.keep_gl lp pool k0 rs W a b _ _ _ _ _ R Hco eq_refl L0).
-    + intros ch q v L0. exact (SpawnHold.keep_gl lp pool k0 rs W a b _ _ _ _ _ R Hcc eq_refl L0).
+    + intros L0. exact (SpawnHold.keep_gl lp pool Hp k0 rs W a b _ _ _ _ _ R Hco eq_refl L0).
+    + intros ch q v L0. exact (SpawnHold.keep_gl lp pool Hp k0 rs W a b _ _ _ _ _ R Hcc eq_refl L0).
     + intros ch d v Q L0. apply (K ch d v); [ | exact L0 ]. intros i Hi. specialize (Q i Hi). unfold D2. lia.
   - intros ch d v Q L0. apply (K ch d v); [ | exact L0 ]. intros i Hi. exact (proj1 (Q i Hi)).
   - exact (LU.calm_kd D2 a b K ltac:(unfold D2; intros; lia)).
@@ -457,12 +466,12 @@ Qed.
 Lemma own_ix : forall (P : Z -> Prop) a b, fr (Rg pool oo P) a b -> (forall d, P d -> 2 <= d < 4 \/ 116 <= d < 118 \/ 156 <= d < 160 \/ 332 <= d < 336) -> (flag a -> flag b) -> Ix a -> Ix b /\ Rx a b.
 Proof.
   intros P a b F C Fl (Sa & Ba & Ka). destruct (bz_rg P a b F Ba) as (Bb & Sd).
-  pose proof (wn_rr a b (wn_rg P a b F ltac:(intros d Q; specialize (C d Q); unfold Dw; lia)) Ka Sd) as R.
+  pose proof (wn_rr a b (wn_rg P a b F ltac:(intros d Q; specialize (C d Q); unfold Dw; lia)) Ka (proj1 Sd)) as R.
   split.
-  - split; [ | split; [ exact Bb | exact (hk_t _ _ _ _ _ _ _ _ _ Ka (r_hk _ _ R)) ] ].
+  - split; [ | split; [ exact Bb | exact (hk_t _ _ _ _ _ _ _ _ _ _ _ Ka (r_hk _ _ R)) ] ].
     apply (SpawnHold.spw_own lp pool bco la fl bpg gol Hp Hco Hl Hf Hb Hgl k0 Hk0 rs bcc a b Hcc); [ | exact Sa ].
     refine (fr_impl _ _ _ _ _ F). intros q zz _ (E & Q). right. split; [ exact E | ]. exists (zz - oo). specialize (C _ Q). change ObjWorld.OSZ with OSZ. lia.
-  - split; [ exact R | split; [ | split; [ | exact Fl ] ] ].
+  - split; [ exact R | split; [ | split; [ | split; [ exact Fl | exact (proj2 Sd) ] ] ] ].
     + apply (kd_rg P _ a b F). intros d (D & D') Q. specialize (C d Q). unfold D2 in D. lia.
     + intros (f & L & E). exists f. split; [ | exact E ].
       apply (kd_rg P (fun d => 140 <= d < 144) a b F ltac:(intros d D Q; specialize (C d Q); cbv beta in *; lia) Mint32 140 _ ltac:(cbn [size_chunk]; intros; lia) L).
@@ -475,34 +484,36 @@ Qed.
 Lemma Na : forall a fn t m t0 m' vr, a = 1 /\ fn = BA.f_exclamation_box_act_1 \/ a = 4 /\ fn = BA.f_exclamation_box_act_4 -> 0 <= t <= Int.max_signed ->
   PREx True a t m -> eval_funcall function_entry2 G m (Internal fn) [] t0 m' vr -> NPx a t m m'.
 Proof.
-  intros a fn t m t0 m' vr C Bt P Ev. pose proof (at_of _ _ _ P) as AT. pose proof P as [P1 P2 P3 P4 (BL & _ & _ & _ & W) [A1 A2 A3 A4] P7].
+  intros a fn t m t0 m' vr C Bt P Ev. pose proof (at_of _ _ _ P) as AT. pose proof P as [P1 P2 P3 P4 (BL & _ & _ & _ & W) [A1 A2 A3 A4 A5] P7].
   assert (IM : Ix m) by exact (conj W (conj (bz_of m BL) P2)).
-  assert (Go : (Ix m' /\ Rx m m' /\ exists a', (a = 1 /\ (a' = 1 \/ a' = 2) \/ a = 4 /\ (a' = 4 \/ a' = 5)) /\ Mem.load Mint32 m' pool (oo + 332) = Some (Vint (Int.repr a')))).
-  { assert (Sbl : forall g v, (prog_defmap BA.prog) ! g = Some v -> exists b, Genv.find_symbol G g = Some b) by (intros g v D; exact (SymbolicLinking.linkorder_resolves_symbol lp BA.prog g v (linked12_LO_beh lp H12) D)).
+  assert (Go : (Ix m' /\ Rx m m' /\ exists a', (a = 1 /\ (a' = 1 \/ a' = 2) \/ a = 4 /\ (a' = 4 \/ a' = 5)) /\ Mem.load Mint32 m' pool (oo + 332) = Some (Vint (Int.repr a')) /\ (KD Dc m m' -> LP.blv m' pool oo a'))).
+  { destruct A4 as (g6 & L6 & Z6).
+    assert (Sbl : forall g v, (prog_defmap BA.prog) ! g = Some v -> exists b, Genv.find_symbol G g = Some b) by (intros g v D; exact (SymbolicLinking.linkorder_resolves_symbol lp BA.prog g v (linked12_LO_beh lp H12) D)).
     destruct C as [(-> & ->) | (-> & ->)].
     - destruct (SymbolicLinking.linkorder_resolves_symbol lp behavior_data.prog behavior_data._bhvRotatingExclamationMark (Gvar behavior_data.v_bhvRotatingExclamationMark) (linked12_LO_behavior_data lp H12) ltac:(vm_compute; reflexivity)) as (rb & Srb).
       destruct (BoxSpawn.act1_run G (Hcs lp H12) pool bco oo Hco Hoo' Nbp' ltac:(apply Oh; vm_compute; reflexivity) sf_fn (sfg_run G) OH.f_cur_obj_set_model OH.f_spawn_object
-        ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) Ix Kx (fun a b => Rx a b \/ a = b)) with (rb := rb) (m := m) (t0 := t0) (t := t) (m' := m') (vr := vr) as (Q1 & Q2 & a' & Q3 & Q4); try assumption; auto.
+        ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity) Ix Kx (fun a b => Rx a b \/ a = b)) with (rb := rb) (m := m) (g6 := Vint g6) (t0 := t0) (t := t) (m' := m') (vr := vr) as (Q1 & Q2 & a' & Q3 & Q4 & Q5); try assumption; auto.
       + intros a b c [X | ->] [Y | ->]; auto. left. exact (rx_t _ _ _ X Y).
       + intros a b (X & _). auto.
       + intros a b F IA. destruct (own_row a b F IA). auto.
       + intros a b (X & _). exact (r_cur _ _ (proj1 X)).
-      + intros a b ch d v (_ & K) D1 D3 L. apply (K ch d v); [ unfold D2; intros; lia | exact L ].
+      + intros a b ch d v (_ & K) D1 L. apply (K ch d v); [ unfold D2; intros; lia | exact L ].
       + intros ma v1 v2 t1 mb vr1 IA E. apply (cal_s 21 OH.prog OH._spawn_object OH.f_spawn_object _ eq_refl ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) ma _ t1 mb vr1 IA E).
         constructor; [ exact I | constructor; [ exact I | constructor; [ | constructor ] ] ]. exists behavior_data._bhvRotatingExclamationMark, rb. split; [ cbn; tauto | auto ].
       + exact cal_m.
-      + split; [ exact Q1 | split; [ destruct Q2 as [Q2 | <-]; [ exact Q2 | split; [ exact (rr_r m P2) | split; [ intros ch d v _ L; exact L | auto ] ] ] | exists a'; auto ] ].
+      + split; [ exact Q1 | split; [ destruct Q2 as [Q2 | <-]; [ exact Q2 | split; [ exact (rr_r m P2) | split; [ intros ch d v _ L; exact L | split; [ auto | split; [ auto | intros; apply SurfMore.sm_r ] ] ] ] ] | exists a' ] ].
+        split; [ left; auto | split; [ exact Q4 | intros _; left ] ]. destruct (blv_lbit m 1 A5 ltac:(lia)) as (g7 & L7 & Z7). exists g7. split; [ congruence | exact Z7 ].
     - destruct (Sbl BA._sExclamationBoxContents _ ltac:(vm_compute; reflexivity)) as (tb & Stb).
       destruct (BoxSpawn.act4_run G (Hcs lp H12) pool bco oo Hco Hoo' Nbp' ltac:(apply Oh; vm_compute; reflexivity) ltac:(apply Oh; vm_compute; reflexivity)
         BA.f_exclamation_box_spawn_contents BA.f_spawn_mist_particles_variable BA.f_spawn_triangle_break_particles spawn_sound.f_create_sound_spawner
         ltac:(apply Bh; vm_compute; reflexivity) ltac:(apply Bh; vm_compute; reflexivity) ltac:(apply Bh; vm_compute; reflexivity)
-        (is_fn_of lp spawn_sound.prog spawn_sound._create_sound_spawner spawn_sound.f_create_sound_spawner (ObjKit.oLO lp H12 46 spawn_sound.prog eq_refl) ltac:(vm_compute; reflexivity)) Ix Kx (fun a b => Rx a b \/ a = b)) with (tb := tb) (m := m) (t0 := t0) (t := t) (m' := m') (vr := vr) as (Q1 & Q2 & a' & Q3 & Q4); try assumption; auto.
+        (is_fn_of lp spawn_sound.prog spawn_sound._create_sound_spawner spawn_sound.f_create_sound_spawner (ObjKit.oLO lp H12 46 spawn_sound.prog eq_refl) ltac:(vm_compute; reflexivity)) Ix Kx (fun a b => Rx a b \/ a = b)) with (tb := tb) (m := m) (g6 := Vint g6) (t0 := t0) (t := t) (m' := m') (vr := vr) as (Q1 & Q2 & a' & Q3 & Q4); try assumption; auto.
       + intros a b c [X | ->] [Y | ->]; auto. left. exact (rx_t _ _ _ X Y).
       + intros a b (X & _). auto.
       + intros a b F IA. destruct (own_row a b F IA). auto.
       + intros a b F G1 IA. destruct (own_ix _ a b F ltac:(intros d Q; hnf in Q; lia) (fun _ => G1) IA). auto.
       + intros a b (X & _). exact (r_cur _ _ (proj1 X)).
-      + intros a b ch d v (_ & K) D1 D3 L. apply (K ch d v); [ unfold D2; intros; lia | exact L ].
+      + intros a b ch d v (_ & K) D1 L. apply (K ch d v); [ unfold D2; intros; lia | exact L ].
       + exact (cal_c tb Stb).
       + intros ma v1 v2 v3 t1 mb vr1 IA E. apply (cal_s 9 BA.prog BA._spawn_mist_particles_variable _ _ eq_refl ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) ma _ t1 mb vr1 IA E).
         repeat (constructor; [ exact I | ]). constructor.
@@ -510,10 +521,13 @@ Proof.
         repeat (constructor; [ exact I | ]). constructor.
       + intros ma v1 t1 mb vr1 IA E. apply (cal_s 46 spawn_sound.prog BA._create_sound_spawner _ _ eq_refl ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) ma _ t1 mb vr1 IA E).
         repeat (constructor; [ exact I | ]). constructor.
-      + split; [ exact Q1 | split; [ destruct Q2 as [Q2 | <-]; [ exact Q2 | split; [ exact (rr_r m P2) | split; [ intros ch d v _ L; exact L | auto ] ] ] | exists a'; auto ] ]. }
-  clear Ev C. destruct Go as ((_ & Bz & _) & (R & K & St & Fl) & a' & Ha & La).
-  apply np_mk; [ exact R | exact (bw_o _ _ _ _ _ P4) | exact Bz | ]. exists a'. split; [ lia | split ].
-  - constructor; [ exact La | | | exact (Fl A4) ]; (refine (K _ _ _ _ _); [ cbn [size_chunk]; unfold Dc, D2; intros; lia | eassumption ]).
+      + split; [ exact Q1 | split; [ destruct Q2 as [Q2 | <-]; [ exact Q2 | split; [ exact (rr_r m P2) | split; [ intros ch d v _ L; exact L | split; [ auto | split; [ auto | intros; apply SurfMore.sm_r ] ] ] ] ] | exists a' ] ].
+        destruct Q3 as [(-> & Q3) | (-> & Q5 & p & Lp & Bp)]; (split; [ right; auto | split; [ exact Q4 | intros K ] ]); [ right; exact (conj eq_refl Q3) | left ].
+        destruct A5 as [(g7 & L7 & Z7) | (_ & q & Lq & Bq)]; [ exists g7; split; [ congruence | exact Z7 ] | exfalso ].
+        pose proof (K Mint32 324 _ ltac:(cbn [size_chunk]; unfold Dc, D2; intros; lia) Lq) as Lq'. rewrite Lp in Lq'. injection Lq' as ->. lia. }
+  clear Ev C. destruct Go as ((_ & Bz & _) & (R & K & St & Fl & Sm) & a' & Ha & La & Bv).
+  apply np_mk; [ exact R | exact (bw_o _ _ _ _ _ P4) | exact Bz | ]. exists a'. split; [ lia | split; [ intros _; exact (conj (r_sd _ _ R) Sm) | split ] ].
+  - constructor; [ exact La | | | exact (Fl A4) | exact (Bv K) ]; (refine (K _ _ _ _ _); [ cbn [size_chunk]; unfold Dc, D2; intros; lia | eassumption ]).
   - apply (cb_tail pool k0 x y z a a' t m'); [ tauto | ].
     apply (cb_kd pool k0 x y z True True a t m m'); [ | exact (St (c_fl _ _ _ _ _ _ _ _ _ P7)) | | exact P7 ].
     + intros ch d v Q L. apply (K ch d v); [ | exact L ]. intros i Hi. specialize (Q i Hi). unfold Dn in Q. unfold Dc, D2. lia.
@@ -522,7 +536,7 @@ Qed.
 Lemma nat_ok : forall m t0 m' vr a t, 0 <= a <= 5 -> 0 <= t <= Int.max_signed -> PREx True a t m -> MS pool BB k0 m ->
   eval_funcall function_entry2 G m (Internal BA.f_bhv_exclamation_box_loop) [] t0 m' vr -> NPx a t m m'.
 Proof.
-  intros m t0 m' vr a t Ba Bt P M Ev. pose proof P as [Q1 Q2 Q3 Q4 (_ & _ & TB & _) [A1 A2 A3 A4] [C1 C2 C3 C4 C5 C6 C7 C8]].
+  intros m t0 m' vr a t Ba Bt P M Ev. pose proof P as [Q1 Q2 Q3 Q4 (_ & _ & TB & _) [A1 A2 A3 A4 A5] [C1 C2 C3 C4 C5 C6 C7 C8]].
   pose proof (bw_o _ _ _ _ _ Q4) as Lc.
   assert (Sbt : exists bt, Genv.find_symbol G BA._sExclamationBoxActions = Some bt).
   { exact (SymbolicLinking.linkorder_resolves_symbol lp BA.prog _ (Gvar BA.v_sExclamationBoxActions) (linked12_LO_beh lp H12) dm_acts). }
@@ -532,8 +546,9 @@ Proof.
   assert (Ro : fr OWR m mm) by (refine (fr_impl _ _ _ _ _ R); intros b q _ (E & D); right; split; [ exact E | unfold Psc in D; lia ]).
   assert (K : KD (fun d => ~ Psc d) m mm) by (apply (kd_rg _ _ m mm R); auto).
   assert (Pm : PREx True a t mm).
-  { apply (pre_ow lp pool la bco bcc PB Hp Hl Hco Hcc Gl k0 rs x y z m0 Vr Ir GLs gss True True a t m mm Ro P).
-    - constructor; [ | | | exact (LU.calm_kd _ m mm K ltac:(unfold Psc; intros; lia) A4) ]; (refine (K _ _ _ _ _); [ cbn [size_chunk]; unfold Psc; intros; lia | eassumption ]).
+  { apply (pre_ow lp pool la bco bcc PB no so Hp Hl Hco Hcc Gl k0 rs x y z m0 Vr Ir GLs gss True True a t m mm Ro P).
+    - constructor; [ | | | exact (LU.calm_kd _ m mm K ltac:(unfold Psc; intros; lia) A4)
+        | exact (LU.blv_kd pool k0 _ m mm _ K ltac:(unfold Psc; intros; lia) A5) ]; (refine (K _ _ _ _ _); [ cbn [size_chunk]; unfold Psc; intros; lia | eassumption ]).
     - constructor.
       + destruct C1 as [(c & Wc & PO & _) TH]. constructor.
         * exists c. split; [ exact Wc | split; [ | left; exact (proj2 (proj2 (proj2 Wc))) ] ]. intros j Hj.
@@ -548,8 +563,8 @@ Proof.
           [ apply (LU.cl_kd _ m mm 176 _ _ K) | apply (LU.cl_kd _ m mm 228 _ _ K) ]; first [ assumption | unfold Psc; intros; lia ].
       + exact (LU.nd_kd _ m mm K ltac:(unfold Psc; intros; lia) C8). }
   assert (Mm : MS pool BB k0 mm) by (apply (K Mint32 536 _); [ cbn [size_chunk]; unfold Psc; intros; lia | exact M ]).
-  destruct (gss m mm Q1 Ro (p_gl _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ P)) as (_ & S0).
-  apply (np_pre a t m mm m'); [ apply wn_rr; [ apply (wn_rg _ m mm R); unfold Psc, Dw; intros; lia | exact Q2 | exact S0 ] | exact Lc | ].
+  destruct (gss m mm Q1 Ro (p_gl _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ P)) as (_ & S0).
+  apply (np_pre a t m mm m'); [ apply wn_rr; [ apply (wn_rg _ m mm R); unfold Psc, Dw; intros; lia | exact Q2 | exact (proj1 S0) ] | exact S0 | exact Lc | ].
   assert (AT : at_lid pool bco oo mm a t) by exact (at_of a t mm Pm).
   assert (Ca : a = 0 \/ a = 1 \/ a = 2 \/ a = 3 \/ a = 4 \/ a = 5) by lia.
   destruct Ca as [-> | [-> | [-> | [-> | [-> | ->]]]]]; cbn [Z.to_nat Pos.to_nat Pos.iter_op Nat.add acts nth_error] in An; injection An as <-.
@@ -560,7 +575,7 @@ Proof.
   - exact (np3 t mm t1 m' vr1 (proj1 Bt) Pm Er).
   - exact (Na 4 _ t mm t1 m' vr1 (or_intror (conj eq_refl eq_refl)) Bt Pm Er).
   - destruct (act5_run G (Hcs lp H12) pool bco oo Hco Hoo' Nbp' mm t1 t m' vr1 AT Er) as (R1 & a' & Ha & L).
-    apply (np_own P05 5 a' t mm m' Pm R1); [ unfold Dw; intros; lia | exact L | right; right; right; auto ].
+    apply (np_own P05 5 a' t mm m' Pm R1); [ unfold Dw; intros; lia | exact L | right; right; auto ].
 Qed.
 End HOME.
 
@@ -572,11 +587,12 @@ Theorem box_hold_ok : vm_ok G pool m0 k0 -> runs G pool m0 k0 BOXS = true -> BW 
   (forall l, rd_lid m0 pool k0 = Some l -> l_off l = 32 -> MS pool BB k0 m0) ->
   (forall j, In j (nth 9 rs []) \/ In j (nth 4 rs []) -> exists b o, Mem.load Mint32 m0 pool (j * OSZ + O_CMD) = Some (Vptr b o)) ->
   (exists km, In km (nth 0 rs []) /\ km <> k0 /\ Mem.load Mint32 m0 gmo 0 = Some (slot_v pool km)) ->
-  (forall b o, gl G m0 Mint32 camera._gCamera 0 = Some (Vptr b o) -> ~ LsContract.gblk G NBL b /\ b <> PB) ->
+  cam_ok lp PB no so m0 ->
   forall t m' vr, eval_funcall function_entry2 G m0 (Internal BS.f_cur_obj_update) [] t m' vr -> LP.holdp G m0 ->
-  LP.holdp G m' /\ Hk lp pool la PB rs k0 m0 m' /\ SDk lp pool k0 m0 m' /\ (forall v, rd_view G m0 = Some v -> rd_view G m' = Some v).
+  LP.holdp G m' /\ Hk lp pool la PB no so rs k0 m0 m' /\ SDk lp pool k0 m0 m' /\ (forall v, rd_view G m0 = Some v -> rd_view G m' = Some v)
+    /\ (lbit pool k0 m' \/ forall obj, SurfMore.SM G obj m0 m') /\ BZ m'.
 Proof.
-  intros V R B Gs M Vc Vm Vk. exact (box_hold lp H12 Hsq pool la gmo bco bcc PB BB Hp Hl Hmo Hco Hcc SBB Gl k0 rs m0 Vr Ir gv PBv GLs BZ gss gxx
+  intros V R B Gs M Vc Vm Vk. exact (box_hold lp H12 Hsq pool la gmo bco bcc PB BB no so Hp Hl Hmo Hco Hcc SBB Gl k0 rs m0 Vr Ir gv PBv GLs BZ gss gxx
     nat_ok V R B Gs M Vc Vm Vk).
 Qed.
 End NAT.

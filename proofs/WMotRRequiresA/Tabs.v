@@ -38,6 +38,10 @@
 (*   sWaterSplashDropletParams   bhvWaterSplash@6 / @9 (the droplet's script)*)
 (*   gSineTable   the surface loader's full contract (SurfXf.sine_ok), for  *)
 (*     bhvCannonClosed@10 and box@8                                         *)
+(*   sCameraTriggers, sDanceCutscene(Index)Table and the 41 shot arrays of   *)
+(*     play_cutscene that WMotR can run: clause H's camera step             *)
+(*     (CamStep.Hcam): with another function or duration in                *)
+(*     sCutscenePrepareCannon[0] the cannon's cutscene ends early           *)
 (* ===================================================================== *)
 From Coq Require Import ZArith List Lia Bool String Reals Lra.
 From Flocq Require Import Core Binary Bits.

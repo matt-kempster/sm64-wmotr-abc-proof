@@ -30,6 +30,7 @@ From SM64.Proofs.WMotRRequiresA Require SurfFloat SurfVerts.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace BuddyGeo.
 From SM64.Generated Require memory buffers surface_collision.
 From SM64.Proofs.WMotRRequiresA Require GeoVals.
+From SM64.Proofs.WMotRRequiresA.Unwired Require FloorTop.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Open Scope opt_scope.
@@ -397,7 +398,7 @@ Proof.
 Qed.
 Lemma k_geo : BuddyGeo.geo G m.
 Proof.
-  destruct k_surf as (P & KP & H). destruct (e_geo E) as (W & Fl). split.
+  destruct k_surf as (P & KP & H). destruct (e_geo E) as (W & Fl & Tp). split; [ | split ].
   - intros hd s x y z r (id & bp & I & S & L) O A Fy Fr Hr b o Es. destruct (H id bp _ hd I S L) as (L0 & Hs). destruct (Hs s O) as (O0 & os & Es' & V).
     destruct (W hd s x y z r (ex_intro _ id (ex_intro _ bp (conj I (conj S L0)))) O0 A Fy Fr Hr b o Es) as (R & w & Rw & J).
     split; [ exact R | ]. exists w. split; [ | exact J ]. assert (b = P) as -> by congruence. unfold WallOff.rd_wf in *. rewrite !CM.load_eq in *. rewrite !(fun ch z => KP ch z V). exact Rw.
@@ -407,6 +408,16 @@ Proof.
       destruct Hh as (Eh & Hh). injection Eh as <- <-. rewrite !(fun ch z => KP ch z V) in Hh.
       repeat (match goal with |- exists _, _ => eexists end). split; [ reflexivity | exact Hh ]. }
     exists b, o', nx, nz. split; [ exact Eq | ]. injection Eq as <- <-. cbn [Mem.loadv] in *. rewrite !(fun ch z => KP ch z V). exact D.
+  - clear P KP H W Fl. destruct Tp as (bp & hd & S & L & T). destruct (e_surf E) as (P & no & NP & H). destruct (H _ bp _ hd (or_introl eq_refl) S L) as (l & W & Fa).
+    assert (V : Mem.valid_block m0 P).
+    { assert (H0 : exists s, on_list m0 hd s) by (inversion T; subst; eexists; eapply ol_here; eassumption). destruct H0 as (s & O0).
+      destruct (proj1 (Forall_forall _ _) Fa s (swalk_on_list _ _ _ _ _ O0 _ _ W)) as (o & v & Es & Lo). exact (load_valid _ _ _ _ _ Lo). }
+    assert (KP : forall ch z, Mem.load ch m P z = Mem.load ch m0 P z).
+    { intros ch z. apply k_ld; [ exact V | ]. intros i _ Wi. apply wb_sym in Wi as (id & Si). pose proof (Genv.genv_symb_range _ _ Si) as R. unfold Plt, Ple in *. lia. }
+    exists bp, hd. split; [ exact S | split ].
+    + rewrite k_ld by (first [ exact (gv _ _ S) | intros i _; exact (wb_gl _ _ i S ltac:(vm_compute; reflexivity)) ]). exact L.
+    + refine (FloorTop.topl_keep _ _ _ _ m0 m P no (fun ch z _ => KP ch z) hd T _ l W _). refine (Forall_impl _ _ Fa). intros s (o & v & Es & _). exists o. split; [ exact Es | ].
+      intros ch d _ _. cbn [Mem.loadv]. exact (KP ch _).
 Qed.
 Lemma k_sin : sine_ok G m.
 Proof. apply (sine_keep G WB m0 m F); [ | exact (e_sin E) ]. intros b z S. exact (wb_gl _ b z S ltac:(vm_compute; reflexivity)). Qed.
@@ -547,7 +558,7 @@ Qed.
 Lemma plc_eq : forall m m', (forall ch d, (forall x, d <= x < d + size_chunk ch -> rdc x) -> Mem.load ch m' pool (oo + d) = Mem.load ch m pool (oo + d)) ->
   settled m pool oo -> settled m' pool oo.
 Proof.
-  intros m m' K ((y & v & L1 & L2 & Y) & L3 & L4 & L5 & f & L6 & Fz). unfold settled, ldfl, LidPlace.bstill. rewrite !(K Mfloat32 228), !(K Mfloat32 368), !(K Mfloat32 508) by (unfold rdc; cbn [size_chunk]; intros; lia).
+  intros m m' K ((y & v & L1 & L2 & Y) & L3 & L4 & L5 & Lr & f & L6 & Fz). unfold settled, ldfl, LidPlace.bstill. rewrite !(K Mfloat32 228), !(K Mfloat32 368), !(K Mfloat32 508), !(K Mfloat32 504) by (unfold rdc; cbn [size_chunk]; intros; lia).
   split; [ | repeat (split; [ assumption | ]); exists f; split; [ rewrite K by (unfold rdc; cbn [size_chunk]; intros; lia); exact L6 | exact Fz ] ].
   exists y, v. rewrite !K by (unfold rdc; cbn [size_chunk]; intros; lia). auto.
 Qed.
@@ -679,8 +690,8 @@ Ltac cells S := unfold budc in *; cbn [bb b_a b_s b_i b_r b_x b_z b_v b_h];
   repeat split; try assumption; try lia;
   first [ rewrite (Mem.load_store_other _ _ _ _ _ _ S) by (right; cbn [size_chunk]; lia); assumption
         | rewrite (Mem.load_store_same _ _ _ _ _ _ S); reflexivity ].
-Ltac plcs S T := match goal with |- settled _ _ _ => idtac end; destruct (s_plc _ _ _ _ _ _ _ _ T) as ((y & v & P1 & P2 & Y) & P3 & P4 & P5 & f & P6 & Fz); unfold settled, ldfl, LidPlace.bstill in *;
-  split; [ exists y, v; split; [ | split; [ | exact Y ] ] | split; [ | split; [ | split; [ | exists f; split; [ | exact Fz ] ] ] ] ];
+Ltac plcs S T := match goal with |- settled _ _ _ => idtac end; destruct (s_plc _ _ _ _ _ _ _ _ T) as ((y & v & P1 & P2 & Y) & P3 & P4 & P5 & Pr & f & P6 & Fz); unfold settled, ldfl, LidPlace.bstill in *;
+  split; [ exists y, v; split; [ | split; [ | exact Y ] ] | split; [ | split; [ | split; [ | split; [ | exists f; split; [ | exact Fz ] ] ] ] ] ];
   rewrite (Mem.load_store_other _ _ _ _ _ _ S) by (right; cbn [size_chunk]; lia); assumption.
 Lemma oo_rng : 0 <= oo /\ oo + 608 <= 4294967295.
 Proof. pose proof k0r. unfold NSLOT, OSZ in *. lia. Qed.

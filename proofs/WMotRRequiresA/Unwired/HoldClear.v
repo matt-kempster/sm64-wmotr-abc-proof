@@ -98,7 +98,7 @@ Proof.
   pose proof (OP.funcall_nil_args G m SL.f_clear_dynamic_surfaces vargs t m' vr eq_refl Ev) as Va. subst vargs.
   assert (Cv : forall id co, (prog_comp_env SL.prog) ! id = Some co -> (genv_cenv G) ! id = Some co) by exact (ClearKeep.cenv_G lp H12).
   assert (Up : HH Sb m' -> HF.S1 lp pool la m' -> (OW.tsa G m' = false -> SurfMore.LST G m') -> HH Sc m') by (intros (C & B & T & _) S Y; exact (conj C (conj B (conj T (conj S Y))))).
-  assert (Ls : OW.tsa G m = false -> SurfMore.LST G m') by (intros Ts; exact (clear_LST m t m' vr (pj_ph lp bm bc oc0 SafeB _ m HA) (pj_ow lp bm bc oc0 SafeB _ m HA) (proj2 (proj1 H)) Ts Ev)).
+  assert (Ls : OW.tsa G m = false -> SurfMore.LST G m') by (intros Ts; exact (clear_LST m t m' vr (pj_ph lp bm bc oc0 SafeB _ m HA) (pj_ow lp bm bc oc0 SafeB _ m HA) (proj1 (proj2 (proj1 H))) Ts Ev)).
   destruct (ClearRun.cds_run G Cv (ClearKeep.csp_G lp H12) m t m' vr Ev) as [(-> & bts & x & Sb & L & N) | (bns & bsa & v1 & w1 & m1 & bnn & bna & v2 & w2 & m2 & bdp & S1a & S2 & L1 & C1 & St1 & S3 & S4 & L2 & C2 & St2 & S5 & D)].
   - apply Up; [ exact H | | exact Ls ]. destruct H as (_ & _ & _ & [X | X]); [ exact X | exfalso ].
     unfold OW.tsa in X. rewrite Sb, L, N in X. discriminate X.
@@ -162,7 +162,7 @@ Proof.
       - intros w0 V1. rewrite V in V1. injection V1 as <-. split; reflexivity. }
     assert (Tm : OW.tsa G m' = OW.tsa G m).
     { unfold OW.tsa. change surface_load._gTimeStopState with TS. destruct (Genv.find_symbol G TS) as [bt|] eqn:Sg; [ | reflexivity ]. rewrite K; [ reflexivity | exact (Ne TS bt ltac:(vm_compute; reflexivity) Sg) ]. }
-    apply Up; [ exact H' | | rewrite Tm; exact Ls ]. apply S1_of_empty; [ exact (proj2 (proj1 H')) | ]. intros b o hd Sb Hc L. rewrite S5 in Sb. injection Sb as <-. exact (Hz o hd Hc L).
+    apply Up; [ exact H' | | rewrite Tm; exact Ls ]. apply S1_of_empty; [ exact (proj1 (proj2 (proj1 H'))) | ]. intros b o hd Sb Hc L. rewrite S5 in Sb. injection Sb as <-. exact (Hz o hd Hc L).
 Qed.
 
 (* ---- the debug calls that store nothing ---- *)
@@ -175,9 +175,4 @@ Proof.
     rewrite (DebugKeep.tp_id lp H12 _ _ _ _ _ (DebugKeep.pins_of lp bm bc oc0 SafeB m (pj_pc lp bm bc oc0 SafeB _ m HA)) Hev). exact H.
 Qed.
 
-(* ---- the skeleton with these holes filled: what is left are the arguments ---- *)
-Definition uo_hold_left := fun Hterrain Hplatform Hcollisions Hnonterrain Hunload Hmplat Hreset Hspine =>
-  HF.uo_hold lp H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0 pool la Hp h_clear Hterrain Hplatform Hcollisions Hnonterrain Hunload Hmplat
-    (conj Hreset h_debug2) (h_stores lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym pool la Hp Hl) (h_tsend lp bm Hbm_sym bc oc0 SafeB pool la Hp Hl)
-    (h_blind lp bm Hbm_sym bc oc0 SafeB pool la Hp Hl ClearKeep.pf_on) Hspine (h_fresh lp bm Hbm_sym bc oc0 SafeB Hbc_sym).
 End CL.

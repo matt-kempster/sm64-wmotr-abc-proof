@@ -7,9 +7,10 @@
 (*   act1_run   intangible; at timer 0 one spawn_object and a model; then    *)
 (*              perhaps action 2 and a model                                 *)
 (*   act4_run   the four spawning calls (contents, mist, triangles, sound),  *)
-(*              then action 5 and hidden, or marked for deletion             *)
+(*              then action 5 and hidden (still live), or action 4 and      *)
+(*              marked for deletion, its second byte at least 3              *)
 (* I: what a spawn asks of a memory; K: what a walked callee keeps (at least *)
-(* the running object and its cells 144 .. 392); R: what the action keeps.   *)
+(* the running object, its cells 116 .. 140 and 144 .. 392); R: what the action keeps.   *)
 (* SpawnHold.SpW and WRel give them in BoxNat.                               *)
 (* Not used by a capstone yet.                                               *)
 (* ======================================================================= *)
@@ -87,7 +88,7 @@ Hypothesis Rk : forall a b, K a b -> R a b.
 Hypothesis Row : forall a b, fr (RG Pow) a b -> I a -> I b /\ R a b.
 Hypothesis Rdl : forall a b, fr (RG Pdl) a b -> (exists g, Mem.load Mint16signed b Ob (oo + 116) = Some (Vint g) /\ Int.and g (Int.repr 48) = Int.zero) -> I a -> I b /\ R a b.
 Hypothesis Kc : forall a b, K a b -> cur a -> cur b.
-Hypothesis Kl : forall a b ch d v, K a b -> 144 <= d -> d + size_chunk ch <= 392 -> Mem.load ch a Ob (oo + d) = Some v -> Mem.load ch b Ob (oo + d) = Some v.
+Hypothesis Kl : forall a b ch d v, K a b -> 116 <= d /\ d + size_chunk ch <= 140 \/ 144 <= d /\ d + size_chunk ch <= 392 -> Mem.load ch a Ob (oo + d) = Some v -> Mem.load ch b Ob (oo + d) = Some v.
 Variables rb tb : block.
 Hypothesis Srb : Genv.find_symbol ge BA._bhvRotatingExclamationMark = Some rb.
 Hypothesis Stb : Genv.find_symbol ge BA._sExclamationBoxContents = Some tb.
@@ -107,7 +108,7 @@ Ltac trl m0 mc mx tac := repeat match goal with L : Mem.load ?ch mc Ob ?z = Some
 Ltac wk E := match type of E with I ?mx /\ K ?mc ?mx => let I' := fresh "Im" in let K' := fresh "Km" in destruct E as (I' & K');
   match goal with R0 : R ?m0 mc, C0 : Mem.load Mint32 mc bco 0 = _ |- _ =>
     pose proof (Rt _ _ _ R0 (Rk _ _ K')); pose proof (Kc _ _ K' C0);
-    trl m0 mc mx ltac:(fun L => apply (Kl _ _ _ _ _ K'); [ lia | cbn [size_chunk]; lia | exact L ]); clear R0 end end; evs.
+    trl m0 mc mx ltac:(fun L => apply (Kl _ _ _ _ _ K'); [ cbn [size_chunk]; lia | exact L ]); clear R0 end end; evs.
 (* after an own-slot run *)
 Ltac ow F := match type of F with fr _ ?mc ?mx => 
   match goal with R0 : R ?m0 mc, C0 : Mem.load Mint32 mc bco 0 = _, I0 : I mc |- _ =>
@@ -122,39 +123,53 @@ Ltac stw := let m1 := fresh "mm" in let S := fresh "S" in intros m1 S; ofs S;
     replace z with (oo + 332) in L by lia;
     match goal with R0 : R ?m0 mc, C0 : Mem.load Mint32 mc bco 0 = _, I0 : I mc |- _ =>
     let I' := fresh "Im" in let K' := fresh "Rm" in let W := fresh in assert (W : fr (RG Pow) mc m1') by (refine (fr_impl _ _ _ _ _ F); unfold Rg, Pow; intros ? ? _ (? & ?); split; [ assumption | lia ]); destruct (Row mc m1' W I0) as (I' & K'); clear W;
-    pose proof (Rt _ _ _ R0 K'); pose proof (cur_fr _ _ _ Nco _ _ _ F C0); clear R0 end end; evs.
+    pose proof (Rt _ _ _ R0 K'); pose proof (cur_fr _ _ _ Nco _ _ _ F C0);
+    trl m0 mc m1' ltac:(fun L => apply (fr_keep _ _ _ _ _ _ _ F L); unfold Rg; cbn [size_chunk]; intros ? ? (? & ?); lia); clear R0 end end; evs.
 Ltac csp := lazymatch goal with |- forall v, sem_cast (Vptr ?b ?o) _ _ _ = Some v -> _ => 
   let p := fresh "p" in let E := fresh "Ep" in intros p E; change (Some (Vptr b o) = Some p) in E; injection E as <- end.
 Ltac gw := repeat (first [ stp | csp | progress (unfold vK at 1; evs) | gl | ldk | ldu | orr | (split; [ reflexivity | ]) | stw | progress anyv | apply cond_any | glu | unk | match goal with |- if ?c then _ else _ => destruct c end ]; rewrite ?add_repr; cbn [Z.add]; evs).
 
-Theorem act1_run : forall m t0 t m' vr, at_lid Ob bco oo m 1 t -> I m ->
+Theorem act1_run : forall m t0 t m' vr g6, at_lid Ob bco oo m 1 t -> I m -> Mem.load Mint16signed m Ob (oo + 116) = Some g6 ->
   eval_funcall function_entry2 ge m (Internal BA.f_exclamation_box_act_1) [] t0 m' vr ->
-  I m' /\ R m m' /\ exists a', (a' = 1 \/ a' = 2) /\ Mem.load Mint32 m' Ob (oo + 332) = Some (Vint (Int.repr a')).
+  I m' /\ R m m' /\ exists a', (a' = 1 \/ a' = 2) /\ Mem.load Mint32 m' Ob (oo + 332) = Some (Vint (Int.repr a')) /\ Mem.load Mint16signed m' Ob (oo + 116) = Some g6.
 Proof.
-  intros m t0 t m' vr (Lc & La & Lt) HI H. assert (Sco' : Genv.find_symbol ge BA._gCurrentObject = Some bco) by exact Sco.
+  intros m t0 t m' vr g6 (Lc & La & Lt) HI L6 H. assert (Sco' : Genv.find_symbol ge BA._gCurrentObject = Some bco) by exact Sco.
   pose proof (Rr m) as R0. fstart BA.f_exclamation_box_act_1. gw.
   callee Fitn m1 EV1. apply (itn_run ge Hcenv Ob bco oo Sco Hoo Nco) in EV1; [ | exact Lc ]. ow EV1. gw.
   all: try (callee Fsp m2 EV2; apply Ksp in EV2; [ | assumption ]; wk EV2; gw; callee Fmd m3 EV3; apply Kmd in EV3; [ | assumption ]; wk EV3; gw).
   all: callee Fsf m4 EV4; apply Rsf in EV4; subst m4; evs; gw.
   all: try (callee Fmd m5 EV5; apply Kmd in EV5; [ | assumption ]; wk EV5; gw).
-  all: unfold Post; evs; split; [ assumption | split; [ assumption | ] ]; first [ exists 2; split; [ right; reflexivity | assumption ] | exists 1; split; [ left; reflexivity | assumption ] ].
+  all: unfold Post; evs; split; [ assumption | split; [ assumption | ] ]; first [ exists 2; split; [ right; reflexivity | split; assumption ] | exists 1; split; [ left; reflexivity | split; assumption ] ].
 Qed.
-Theorem act4_run : forall m t0 t m' vr, at_lid Ob bco oo m 4 t -> I m ->
+(* the byte's test: the load and the verdict kept *)
+Ltac ldp := lazymatch goal with |- forall v, Mem.load _ _ _ _ = Some v -> _ => let p := fresh "p" in let E := fresh "Ep" in intros p E; ofs E end.
+Ltac cle := match goal with |- bop _ _ Ole _ _ ?v _ _ => is_var v; destruct v; evs; try (let E := fresh in intros ? E; cbn in E; discriminate E) end.
+Ltac gwp := repeat (first [ stp | progress (unfold vK at 1; evs) | gl | ldk | ldp | cle ]; rewrite ?add_repr; cbn [Z.add]; evs).
+Theorem act4_run : forall m t0 t m' vr g6, at_lid Ob bco oo m 4 t -> I m -> Mem.load Mint16signed m Ob (oo + 116) = Some g6 ->
   eval_funcall function_entry2 ge m (Internal BA.f_exclamation_box_act_4) [] t0 m' vr ->
-  I m' /\ R m m' /\ exists a', (a' = 4 \/ a' = 5) /\ Mem.load Mint32 m' Ob (oo + 332) = Some (Vint (Int.repr a')).
+  I m' /\ R m m' /\ exists a', (a' = 4 /\ (exists p, Mem.load Mint32 m' Ob (oo + 324) = Some (Vint p) /\ 3 <= Int.signed p)
+      \/ a' = 5 /\ Mem.load Mint16signed m' Ob (oo + 116) = Some g6 /\ exists p, Mem.load Mint32 m' Ob (oo + 324) = Some (Vint p) /\ Int.signed p <= 2)
+    /\ Mem.load Mint32 m' Ob (oo + 332) = Some (Vint (Int.repr a')).
 Proof.
-  intros m t0 t m' vr (Lc & La & Lt) HI H. assert (Sco' : Genv.find_symbol ge BA._gCurrentObject = Some bco) by exact Sco.
+  intros m t0 t m' vr g6 (Lc & La & Lt) HI L6 H. assert (Sco' : Genv.find_symbol ge BA._gCurrentObject = Some bco) by exact Sco.
   pose proof (Rr m) as R0. fstart BA.f_exclamation_box_act_4. gw.
   callee Fcn m1 EV1. apply Kcn in EV1; [ | assumption ]. wk EV1. gw.
   callee Fms m2 EV2. apply Kms in EV2; [ | assumption ]. wk EV2. gw.
   callee Ftr m3 EV3. apply Ktr in EV3; [ | assumption ]. wk EV3. gw.
-  callee Fsn m4 EV4. apply Ksn in EV4; [ | assumption ]. wk EV4. gw.
-  - callee Fhid m5 EV5. apply (hid_run) in EV5; [ | assumption ]. ow EV5.
-    unfold Post; evs. split; [ assumption | split; [ assumption | exists 5; split; [ right; reflexivity | assumption ] ] ].
-  - callee Fdel m5 EV5. apply del_run in EV5. destruct EV5 as (F5 & G5).
+  callee Fsn m4 EV4. apply Ksn in EV4; [ | assumption ]. wk EV4. gwp.
+  match goal with E : Mem.load Mint32 m4 Ob (oo + 136 + 0 + 4 * 47) = Some (Vint ?i) |- _ => replace (oo + 136 + 0 + 4 * 47) with (oo + 324) in E by lia; rename E into Ep; rename i into p end.
+  rewrite negb_involutive. destruct (Int.lt (Int.repr 2) p) eqn:El; gw.
+  - assert (Pp : 3 <= Int.signed p).
+    { unfold Int.lt in El. destruct (zlt (Int.signed (Int.repr 2)) (Int.signed p)) as [Q | Q]; [ | discriminate El ]. change (Int.signed (Int.repr 2)) with 2 in Q. lia. }
+    callee Fdel m5 EV5. apply del_run in EV5. destruct EV5 as (F5 & G5).
     match goal with R0 : R m m4, I0 : I m4, L0 : Mem.load Mint32 m4 Ob (oo + 332) = _ |- _ =>
       destruct (Rdl _ _ F5 G5 I0) as (I5 & R5); pose proof (Rt _ _ _ R0 R5) as R6;
       assert (L5 : Mem.load Mint32 m5 Ob (oo + 332) = Some (Vint (Int.repr 4))) by (apply (fr_keep _ _ _ _ _ _ _ F5 L0); unfold Rg; cbn [size_chunk]; intros ? ? (? & ?); lia) end.
-    unfold Post; evs. split; [ assumption | split; [ assumption | exists 4; split; [ left; reflexivity | assumption ] ] ].
+    assert (P5 : Mem.load Mint32 m5 Ob (oo + 324) = Some (Vint p)) by (apply (fr_keep _ _ _ _ _ _ _ F5 Ep); unfold Rg; cbn [size_chunk]; intros ? ? (? & ?); lia).
+    unfold Post; evs. split; [ assumption | split; [ assumption | exists 4; split; [ left; split; [ reflexivity | exists p; exact (conj P5 Pp) ] | assumption ] ] ].
+  - assert (Pp : Int.signed p <= 2).
+    { unfold Int.lt in El. destruct (zlt (Int.signed (Int.repr 2)) (Int.signed p)) as [Q | Q]; [ discriminate El | ]. change (Int.signed (Int.repr 2)) with 2 in Q. lia. }
+    callee Fhid m5 EV5. apply (hid_run) in EV5; [ | assumption ]. ow EV5.
+    unfold Post; evs. split; [ assumption | split; [ assumption | exists 5; split; [ right; split; [ reflexivity | split; [ assumption | exists p; split; assumption ] ] | assumption ] ] ].
 Qed.
 End B.

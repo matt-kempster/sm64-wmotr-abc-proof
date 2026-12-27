@@ -122,8 +122,8 @@ Lemma stopa_noA : filter (fun a => isin a NoAActions.R_noA_list) STOPA = [4872; 
 Proof. vm_compute. reflexivity. Qed.
 
 (* holdv, one field per clause *)
-Definition h_cam v := implb (v_cut v =? 0) ((v_ctm v =? 0) && (v_shot v =? 0)).
-Definition h_stop v := implb (Z.testbit (v_time v) T_REQ) (isin (v_act v) STOPA || isin (v_cut v) STOPC).
+Definition h_cam v := implb (v_cut v =? 0) ((v_ctm v =? 0) && (v_shot v =? 0)) && msgt v.
+Definition h_stop v := implb (Z.testbit (v_time v) T_REQ) (isin (v_act v) STOPA || isin (v_cut v) STOPC && msg0 v).
 Definition h_bud v := forallb (fun b => placed b && implb (busy b) (talk v) && isin (b_a b) [0; 2; 3]) (v_buds v).
 Lemma holdv_eq : forall v, holdv v = h_cam v && h_stop v && (Z.of_nat (length (v_buds v)) <=? 1) && h_bud v
   && forallb at_start (v_lids v) && forallb (lid_ok v) (v_lids v).
@@ -141,7 +141,7 @@ Definition no_unl (v : view) : Prop := v_unl v = true -> v_lids v = [].
 Lemma forallb_map : forall (A B : Type) (f : A -> B) (p : B -> bool) l, forallb p (map f l) = forallb (fun x => p (f x)) l.
 Proof. intros A B f p l. induction l as [ | x l IH ]; [ reflexivity | cbn [map forallb]; rewrite IH; reflexivity ]. Qed.
 Theorem keep_quiet : forall v a st sx sz ox oz tm, holdv v = true -> talk v = false -> no_unl v ->
-  (Z.testbit tm T_REQ = true -> isin a STOPA = true \/ isin (v_cut v) STOPC = true) ->
+  (Z.testbit tm T_REQ = true -> isin a STOPA = true \/ isin (v_cut v) STOPC && msg0 v = true) ->
   holdv (mput v a st sx sz ox oz tm (v_buds v)) = true.
 Proof.
   intros v a st sx sz ox oz tm H T N S. rewrite holdv_eq in H |- *. unfold h_cam, h_stop, h_bud in *.

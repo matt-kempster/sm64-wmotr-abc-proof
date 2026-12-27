@@ -91,7 +91,7 @@ Qed.
 
 (* ---- (c) ---- *)
 Record run_quiet : Prop := {
-  rq_time : Z.testbit tm T_REQ = true -> isin a STOPA = true \/ isin (v_cut v) STOPC = true;
+  rq_time : Z.testbit tm T_REQ = true -> isin a STOPA = true \/ isin (v_cut v) STOPC && msg0 v = true;
   rq_talk : talk next = false;
   rq_dlg : dlg_ok ge m' next }.
 Theorem ema_quietK : HK ge m m' -> talk v = false -> no_unl v -> run_quiet -> hold ge m' /\ more ge m'.

@@ -69,7 +69,7 @@ Definition SDb (m m' : mem) : Prop := (ds G m -> ds G m') /\ (forall k, 0 <= k <
   /\ SurfMore.SM G (slot_v pool k0) m m'.
 (* what the load writes *)
 Definition Pld (d : Z) : Prop := 2 <= d < 4 \/ 80 <= d < 84 \/ 412 <= d < 416 \/ 540 <= d < 604.
-Definition Wld : reg := fun b z => Rg pool oo Pld b z \/ b = PB \/ b = bna \/ b = bsa \/ b = bdp.
+Definition Wld : reg := fun b z => Rg pool oo Pld b z \/ PBW PB no so b z \/ b = bna \/ b = bsa \/ b = bdp.
 Lemma rg_ap : forall P, apart G PB (Rg pool oo P).
 Proof.
   intros P b z (-> & _). split; [ exact (Gl _ _ Hp) | ]. intros g Ig Sg.
@@ -114,7 +114,7 @@ Proof.
   assert (KW : fr Wld m m1 -> KD (fun d => 0 <= d < 608 /\ ~ Pld d) m m1).
   { intros F. apply (LU.kd_fr _ _ _ _ F). intros d (D & N) [(_ & Q) | [Q | [Q | [Q | Q]]]].
     - apply N. replace d with (oo + d - oo) by lia. exact Q.
-    - exact (Gl _ _ Hp Q).
+    - exact (Gl _ _ Hp (proj1 Q)).
     - revert Q; ne Hp Sna.
     - revert Q; ne Hp Ssa.
     - revert Q; ne Hp Sdp. }
@@ -145,7 +145,8 @@ Proof.
     assert (F2 : fr Wld m m1).
     { apply (fr_impl _ _ _ _) with (2 := g_fr _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr).
       intros b i _ [Q | [[(-> & Q) | (-> & Q)] | [(-> & Q) | (-> & Q)]]]; [ | left; split; [ reflexivity | unfold Pld; lia ] .. ].
-      right. unfold Fld, rng in Q. destruct Q as [(Q & _) | [(Q & _) | [(Q & _) | [(j & _ & Q & _) | [(Q & _) | (Q & _)]]]]]; auto. }
+      right. unfold Fld, rng in Q. destruct Q as [(Q & _) | [(Q & _) | [(Q & Q1) | [(j & J & Q & Q1) | [(Q & Q1) | (Q & _)]]]]]; auto;
+        left; (split; [ exact Q | unfold SI_SPAN; lia ]). }
     pose proof (KW F2) as K. pose proof Wc as (W0 & _ & W2 & W3).
     split; [ | split; [ exact K | split; [ exact F2 | split ] ] ].
     + destruct PL as [(c0 & Wc0 & PO & AN) _]. constructor.
@@ -174,7 +175,7 @@ Qed.
 (* ---- action 2, whole ---- *)
 Notation at_box m a t H lo hi := (bcs pool bco oo m a t H lo hi).
 Definition Pa2 (d : Z) : Prop := P2 d \/ Pld d.
-Definition Wa2 : reg := fun b z => Rg pool oo Pa2 b z \/ b = PB \/ b = bna \/ b = bsa \/ b = bdp.
+Definition Wa2 : reg := fun b z => Rg pool oo Pa2 b z \/ PBW PB no so b z \/ b = bna \/ b = bsa \/ b = bdp.
 Theorem act2_run : forall x y z m t0 m1 vr t, In (x, y, z) box_xyz -> 0 <= t <= Int.max_signed ->
   mesh_ok G BOXM BOXL m -> (forall g b, Genv.find_symbol G g = Some b -> Mem.valid_block m b) ->
   Mem.load Mint32 m pool (oo + 536) = Some (Vptr BB (Ptrofs.repr 0)) ->
@@ -216,7 +217,7 @@ Proof.
     by (intros a lo0 hi0 A1 A2; apply (LU.cl_kd _ mm m1 _ _ _ K); unfold Pld; intros; lia).
   exists a'. split; [ | split; [ | split; [ exact P1 | split; [ | split; [ | split; [ exact BS1 | exact (sd_t _ _ _ D1 D2) ] ] ] ] ] ].
   - destruct Jm' as [J1 J2 J3 J4 J5 J6 J7]. constructor.
-    + apply (fr_keep _ _ _ _ _ _ _ FW J1). intros i _ [(E & _) | [E | [E | [E | E]]]]; [ exact (Nco E) | exact (Gl _ _ Hco E) | revert E; ne Hco Sna | revert E; ne Hco Ssa | revert E; ne Hco Sdp ].
+    + apply (fr_keep _ _ _ _ _ _ _ FW J1). intros i _ [(E & _) | [E | [E | [E | E]]]]; [ exact (Nco E) | exact (Gl _ _ Hco (proj1 E)) | revert E; ne Hco Sna | revert E; ne Hco Ssa | revert E; ne Hco Sdp ].
     + apply (K Mint32 332 _); [ cbn [size_chunk]; unfold Pld; intros; lia | exact J2 ].
     + apply (K Mint32 340 _); [ cbn [size_chunk]; unfold Pld; intros; lia | exact J3 ].
     + exact (LU.bst_kd _ mm m1 K ltac:(unfold Pld; intros; lia) J4).

@@ -29,7 +29,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Cen
   SpawnInit ActionValueFrame NoAImpliesNoFlyLinked AGates.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import RenderAnim.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjLoop ObjPhase ClearKeep CollWalk.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjLoop ObjPhase ClearKeep CollWalk PollKeep BhvVM.
 From SM64.Proofs Require Generic.GlobalSeparation.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -134,6 +134,13 @@ Qed.
 (* ---------------------------------------------------------------------- *)
 (* 2. The walks.                                                           *)
 (* ---------------------------------------------------------------------- *)
+(* THE FOOTPRINT: every global the reset walk stores into *)
+Definition dbg_ids : list ident := [DB._gNumFindFloorMisses; DB._gUnknownWallCount; DB._gObjectCounter; DB._sDebugStringArrPrinted;
+  DB._D_8035FEE2; DB._D_8035FEE4; DB._gDebugPrintState1; DB._gDebugPrintState2; DB._sDebugInfoDPadMask; DB._sDebugInfoDPadUpdID].
+Lemma dbg_ok : forallb (fun id => ClearKeep.gs_ok id && negb (existsb (Pos.eqb id) PollKeep.ow_ids)
+  && negb (existsb (Pos.eqb id) (map BhvVM.v_s BhvVM.vm_tab ++ ObjWorld.BH3))) dbg_ids = true.
+Proof. vm_compute. reflexivity. Qed.
+
 Section DK.
   Variable lp : Clight.program.
   Context {pf : ClearKeep.PFlag}.
@@ -187,12 +194,17 @@ Section DK.
     exists vargs, t, vres. exact (conj Eal Hcall).
   Qed.
 
-  (* a store of an int into a global no clause reads *)
+  (* 2026-12-26 (footprint): the walk, for ANY fact Q that an int store into
+     one of the debug globals dbg_ids keeps: these are all its stores *)
+  Section FOOT.
+  Variable Q : mem -> Prop.
+  Hypothesis HQ : forall id bg ch z i m m2, Genv.find_symbol G id = Some bg -> existsb (Pos.eqb id) dbg_ids = true ->
+    Mem.store ch m bg z (Vint i) = Some m2 -> Q m -> Q m2.
+
+  (* a store of an int into a debug global *)
   Ltac gkeep Hs St HP :=
     let HP1 := fresh "HP" in
-    pose proof (ClearKeep.gstore_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 _ _ _ _ _ _ _ Hs
-                  ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity) ltac:(vm_compute; reflexivity)
-                  St HP) as HP1;
+    pose proof (HQ _ _ _ _ _ _ _ Hs ltac:(vm_compute; reflexivity) St HP) as HP1;
     clear HP; rename HP1 into HP.
 
   (* g = <int expression>, g a global int: a constant, a temp holding an
@@ -237,7 +249,7 @@ Section DK.
 
   (* ---- update_debug_dpadmask ---- *)
   Lemma dpad_ok : forall m vargs t m' vr,
-    eval_funcall function_entry2 G m (Internal DB.f_update_debug_dpadmask) vargs t m' vr -> Pc m -> Pc m'.
+    eval_funcall function_entry2 G m (Internal DB.f_update_debug_dpadmask) vargs t m' vr -> Q m -> Q m'.
   Proof.
     intros m vargs t m' vr Hev HP.
     destruct (CollWalk.fentry _ _ _ _ _ _ _ Hev eq_refl) as (le & le' & out & _ & H).
@@ -279,10 +291,10 @@ Section DK.
   Lemma sps_ok : forall id bg m rest t m' vr,
     In id [DB._gDebugPrintState1; DB._gDebugPrintState2] -> Genv.find_symbol G id = Some bg ->
     eval_funcall function_entry2 G m (Internal DB.f_set_print_state_info) (Vptr bg Ptrofs.zero :: rest) t m' vr ->
-    Pc m -> Pc m'.
+    Q m -> Q m'.
   Proof.
     intros id bg m rest t m' vr Hin Hs Hev HP.
-    assert (K : forall ch z i m1 m2, Mem.store ch m1 bg z (Vint i) = Some m2 -> Pc m1 -> Pc m2).
+    assert (K : forall ch z i m1 m2, Mem.store ch m1 bg z (Vint i) = Some m2 -> Q m1 -> Q m2).
     { intros ch z i m1 m2 St P1.
       destruct Hin as [<- | [<- | []]]; gkeep Hs St P1; exact P1. }
     destruct (CollWalk.fentry _ _ _ _ _ _ _ Hev eq_refl) as (le & le' & out & Hbd & H).
@@ -302,7 +314,7 @@ Section DK.
                      (Tfunction (tptr tshort :: tshort :: tshort :: tshort :: tshort :: tshort :: nil) tvoid
                         cc_default))
          (Evar id (tarray tshort 6) :: al)) t le' m' out ->
-    Pc m -> Pc m'.
+    Q m -> Q m'.
   Proof.
     intros id le m al t le' m' out Hin H HP.
     destruct (callk _ _ _ _ _ _ _ _ _ _ dm_sps H) as (vargs & t' & vr & Eal & Hcall).
@@ -320,7 +332,7 @@ Section DK.
     | exfalso; exact (Hn (ObjLoop.plain_out _ _ _ _ _ _ _ _ _ H1 ltac:(vm_compute; reflexivity))) ].
 
   Lemma reset_ok : forall m vargs t m' vr,
-    eval_funcall function_entry2 G m (Internal DB.f_reset_debug_objectinfo) vargs t m' vr -> Pc m -> Pc m'.
+    eval_funcall function_entry2 G m (Internal DB.f_reset_debug_objectinfo) vargs t m' vr -> Q m -> Q m'.
   Proof.
     intros m vargs t m' vr Hev HP.
     destruct (CollWalk.fentry _ _ _ _ _ _ _ Hev eq_refl) as (le & le' & out & _ & H).
@@ -335,6 +347,8 @@ Section DK.
     destruct (callk _ _ _ _ _ _ _ _ _ _ dm_dpad H) as (vargs' & t5 & vr' & _ & Hcall).
     exact (dpad_ok _ _ _ _ _ Hcall HP2).
   Qed.
+
+  End FOOT.
 
   (* ---- the print helpers, under the flag pin: no store ---- *)
   Lemma mapinfo_id : forall m vargs t m' vr, OW.dflags_ok G m ->
@@ -454,6 +468,16 @@ Section DK.
                  | apply idS_map | apply idS_bot | apply idS_seq | apply idS_if ].
   Qed.
 
+  (* the stores of dbg_ids keep Pc *)
+  Lemma dbg_pc : forall id bg ch z i m m2, Genv.find_symbol G id = Some bg -> existsb (Pos.eqb id) dbg_ids = true ->
+    Mem.store ch m bg z (Vint i) = Some m2 -> Pc m -> Pc m2.
+  Proof.
+    intros id bg ch z i m1 m2 Sg Hi St P1. apply existsb_exists in Hi as (id' & Hi & E). apply Pos.eqb_eq in E. subst id'.
+    pose proof (proj1 (forallb_forall _ _) dbg_ok id Hi) as K. cbv beta in K.
+    apply andb_prop in K as [K K3]. apply andb_prop in K as [K1 K2]. apply negb_true_iff in K2. apply negb_true_iff in K3.
+    exact (ClearKeep.gstore_keep lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 id bg ch z i m1 m2 Sg K1 K2 K3 St P1).
+  Qed.
+
   (* ---- THE ROWS: the three debug calls keep Pc ---- *)
   Theorem debug_keeps :
     ObjPhase.call_keeps G Pc OLP._reset_debug_objectinfo
@@ -461,7 +485,7 @@ Section DK.
     /\ ObjPhase.call_keeps G Pc OLP._try_print_debug_mario_object_info.
   Proof.
     split; [ | split ]; intros bf fd m vargs t m' vr Hs Hf HP Hev.
-    - rewrite (fun_db _ _ dm_reset bf fd Hs Hf) in Hev. exact (reset_ok _ _ _ _ _ Hev HP).
+    - rewrite (fun_db _ _ dm_reset bf fd Hs Hf) in Hev. exact (reset_ok Pc dbg_pc _ _ _ _ _ Hev HP).
     - rewrite (fun_db _ _ dm_stub5 bf fd Hs Hf) in Hev.
       destruct (CollWalk.fentry _ _ _ _ _ _ _ Hev eq_refl) as (le & le' & out & _ & H).
       cbn [DB.f_stub_debug_5 fn_body] in H. apply skip_inv in H as (-> & _). exact HP.

@@ -35,12 +35,7 @@ Lemma dm17_s : Float.neg d17 = Float.of_single f_m17. Proof. apply dbits. vm_com
 Lemma sm75 : Float.to_single (Float.neg d75) = f_m75. Proof. apply bits_inj. vm_compute. reflexivity. Qed.
 Lemma i0_z : Float32.of_int (Int.repr 0) = Float32.zero. Proof. apply bits_inj. vm_compute. reflexivity. Qed.
 Lemma yr_f1 : forall y v, yr y v -> F32 (Float32.sub v f_g) = true /\ F32 (vcap v) = true.
-Proof.
-  intros y v (Fy & Fv & Hy & Hv & _). destruct g_val as (Fg & Vg).
-  assert (A : F32 (Float32.sub v f_g) = true).
-  { destruct (f32_sub_val v f_g Fv Fg) as (_ & F1); [ | exact F1 ]. rewrite Vg. apply ov2, Rabs_le. lra. }
-  split; [ exact A | ]. unfold vcap. cbv zeta. destruct (Float32.cmp Clt _ _); [ exact (proj1 m75_val) | exact A ].
-Qed.
+Proof. intros y v (-> & ->). split; vm_compute; reflexivity. Qed.
 (* the slope's push on a level floor: nothing *)
 Definition push (v nx ny nz : float32) : float32 :=
   Float32.add v (Float32.mul (Float32.mul (Float32.div (Float32.mul nx (Float32.add (Float32.mul nx nx) (Float32.mul nz nz)))
@@ -211,7 +206,7 @@ Theorem cy_run : forall m bs os h vx vz nx nz y v fv op t m' vr,
   Mem.load Mfloat32 m bs (Ptrofs.unsigned (Ptrofs.add os (Ptrofs.repr 28))) = Some (Vsingle nx) ->
   Mem.load Mfloat32 m bs (Ptrofs.unsigned (Ptrofs.add os (Ptrofs.repr 32))) = Some (Vsingle BuddyGeo.f1) ->
   Mem.load Mfloat32 m bs (Ptrofs.unsigned (Ptrofs.add os (Ptrofs.repr 36))) = Some (Vsingle nz) ->
-  isz nx -> isz nz -> isz vx -> isz vz -> isz fv -> yr y v -> F32 h = true -> (-8200 <= Binary.B2R 24 128 h <= -2700)%R ->
+  isz nx -> isz nz -> isz vx -> isz vz -> isz fv -> yr y v -> h = f_flr0 ->
   Mem.load Mfloat32 m pool (oo + 164) = Some (Vsingle y) -> Mem.load Mfloat32 m pool (oo + 176) = Some (Vsingle v) ->
   Mem.load Mfloat32 m pool (oo + 184) = Some (Vsingle fv) -> Mem.load Mfloat32 m pool (oo + 228) = Some (Vsingle BuddyPlace.f_grav) ->
   Mem.load Mfloat32 m pool (oo + 368) = Some (Vsingle BuddyPlace.f_fric) ->
@@ -221,8 +216,8 @@ Theorem cy_run : forall m bs os h vx vz nx nz y v fv op t m' vr,
   /\ exists y' v' fv', Mem.load Mfloat32 m' pool (oo + 164) = Some (Vsingle y') /\ Mem.load Mfloat32 m' pool (oo + 176) = Some (Vsingle v')
        /\ Mem.load Mfloat32 m' pool (oo + 184) = Some (Vsingle fv') /\ yr y' v' /\ isz fv'.
 Proof.
-  intros m bs os h vx vz nx nz y v fv op t m' vr Lc Lnx Lny Lnz Znx Znz Zvx Zvz Zfv Y Fh Hh Ly Lv Lfv Lg Lf Lp Vg H.
-  destruct (yr_step y v h Y Fh Hh) as (C75 & Y'). destruct (yr_f1 y v Y) as (Fv1 & Fv2).
+  intros m bs os h vx vz nx nz y v fv op t m' vr Lc Lnx Lny Lnz Znx Znz Zvx Zvz Zfv Y Eh Ly Lv Lfv Lg Lf Lp Vg H.
+  destruct (yr_step y v Y) as (C75 & Y'). rewrite <- Eh in Y'. clear Eh. destruct (yr_f1 y v Y) as (Fv1 & Fv2).
   change BuddyPlace.f_grav with f_g in *. fstartv OB.f_calc_new_obj_vel_and_pos_y.
   match goal with A1 : Mem.alloc m 0 _ = (?M1, ?b1) |- _ => rename b1 into bF; rename A1 into Al; rename M1 into mA end.
   assert (NF : ~ Mem.valid_block m bF) by exact (Mem.fresh_block_alloc _ _ _ _ _ Al).

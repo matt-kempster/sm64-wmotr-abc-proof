@@ -3,7 +3,8 @@
 (* asks beside clause H and the spine) at the real start: before the first   *)
 (* frame (the buddy fresh), after it (settled), and the same two with the    *)
 (* cannon already unlocked in the save file.  Same memories and same method  *)
-(* as LidStart.  Checked by running the code (vm).                           *)
+(* as LidStart.  Also ObjLists.lists_ok (which scripts each ring holds).     *)
+(* Checked by running the code (vm).                                         *)
 (* ======================================================================= *)
 From Coq Require Import List ZArith Lia Bool.
 From compcert Require Import Coqlib Memory Globalenvs AST Ctypes Clight.
@@ -12,13 +13,16 @@ From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import EntryWarp TerrainRun StartTerrain AudioBoot.
 From SM64.Proofs.NoAImpliesNoFly Require BootRun.
 From SM64.Proofs.WMotRRequiresA.Unwired Require TabsStart.
-From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidStart BuddyPlace BuddyEnv.
+From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidStart BuddyPlace BuddyEnv ObjLists.
 Local Open Scope Z_scope.
 
-Definition bchk (n : nat) (ge : genv) (m : mem) : bool := bplace_b n ge m && env_b ge m.
-Definition bhere (ge : genv) (m : mem) : Prop := bplace ge m /\ buddy_env ge m.
+Definition bchk (n : nat) (ge : genv) (m : mem) : bool := bplace_b n ge m && env_b ge m && lists_b ge m.
+Definition bhere (ge : genv) (m : mem) : Prop := bplace ge m /\ buddy_env ge m /\ lists_ok ge m.
 Lemma bchk_ok : forall n ge m, bchk n ge m = true -> bhere ge m.
-Proof. intros n ge m H. apply andb_prop in H as (A & B). split; [ exact (bplace_b_ok _ _ _ A) | exact (env_ok _ _ B) ]. Qed.
+Proof.
+  intros n ge m H. apply andb_prop in H as (H & C). apply andb_prop in H as (A & B).
+  exact (conj (bplace_b_ok _ _ _ A) (conj (env_ok _ _ B) (lists_b_ok _ _ C))).
+Qed.
 Definition bstart_b (ge : genv) (m : mem) : bool :=
   bchk 2 ge m
   && match frame ge m with Some m4 => bchk 2 ge m4 | None => false end

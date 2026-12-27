@@ -1780,7 +1780,18 @@ Definition cam_ids : list ident :=
    behavior_actions._sExclamationBoxHitbox; obj_behaviors._sRedCoinHitbox;
    behavior_actions._sYellowCoinHitbox; obj_behaviors._sCapHitbox;
    object_list_processor._sParticleTypes; behavior_actions._sWaterSplashDropletParams;
-   math_util._gSineTable].
+   math_util._gSineTable;
+   camera._sCameraTriggers; camera._sDanceCutsceneIndexTable; camera._sDanceCutsceneTable; camera._sCutsceneStarSpawn;
+   camera._sCutsceneRedCoinStarSpawn; camera._sCutsceneEnding; camera._sCutsceneGrandStar; camera._sCutsceneDoorWarp;
+   camera._sCutsceneDoorPull; camera._sCutsceneDoorPush; camera._sCutsceneDoorPullMode; camera._sCutsceneDoorPushMode;
+   camera._sCutsceneEnterCannon; camera._sCutsceneEnterPainting; camera._sCutsceneDeathExit; camera._sCutsceneExitPaintingSuccess;
+   camera._sCutsceneUnusedExit; camera._sCutsceneIntroPeach; camera._sCutsceneDanceDefaultRotate; camera._sCutsceneDanceFlyAway;
+   camera._sCutsceneDanceCloseup; camera._sCutsceneKeyDance; camera._sCutsceneUnused; camera._sCutsceneEndWaving; camera._sCutsceneCredits;
+   camera._sCutsceneCapSwitchPress; camera._sCutsceneSlidingDoorsOpen; camera._sCutscenePrepareCannon; camera._sCutsceneUnlockKeyDoor;
+   camera._sCutsceneStandingDeath; camera._sCutsceneEnterPool; camera._sCutsceneDeathStomach; camera._sCutsceneDeathOnBack;
+   camera._sCutsceneQuicksandDeath; camera._sCutsceneSuffocation; camera._sCutsceneExitBowserSuccess; camera._sCutsceneExitBowserDeath;
+   camera._sCutsceneExitSpecialSuccess; camera._sCutsceneExitWaterfall; camera._sCutsceneFallToCastleGrounds;
+   camera._sCutsceneNonPaintingDeath; camera._sCutsceneReadMessage; camera._sCutsceneDialog; camera._sCutsceneEnterPyramidTop].
 
 Lemma tab_cam_ids : forall t, In t tab_ids -> In t cam_ids.
 Proof.

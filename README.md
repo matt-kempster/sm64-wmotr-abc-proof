@@ -8,6 +8,9 @@ Route: **Rocq (Coq) + CompCert `clightgen`**. Pinned decomp C source → Clight 
 Rocq, under `generated/`) → hand-written analyses and theorems over those ASTs (under
 `proofs/`). The toolchain is configured N64-faithfully (32-bit pointers, big-endian).
 
+> **The proof, claim by claim.** The [proof explorer](https://matt-kempster.github.io/sm64-wmotr-abc-proof/)
+> is an outline of the theorems with each claim's status, reason and source (built from `explorer/`).
+>
 > **The picture.** [`docs/proof-machine.html`](docs/proof-machine.html) explains the whole
 > argument visually and doubles as the status page. It includes a to-scale height gauge, the
 > crawl of every write to Mario's y, and the proof as machinery with a status lamp on each

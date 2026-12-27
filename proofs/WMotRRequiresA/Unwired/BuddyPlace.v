@@ -2,13 +2,14 @@
 (* BuddyPlace.v -- the buddy's place: a clause beside LidPlace.places, what  *)
 (* the lid search and object_step ask of the slot of the cannon buddy and    *)
 (* LidHold's `placed` (x, z, forward speed, hitbox radius) does not say.     *)
-(*   settled   once his script has run its first words: oPosY and the        *)
-(*             vertical speed are in BuddyRange.yr (-2738 and 0 at the real  *)
-(*             start), gravity 2.5,                                          *)
-(*             friction 0.8, hitbox height 60 (his wall tests are 30 above   *)
+(*   settled   once his script has run its first words: oPosY -2738 and      *)
+(*             vertical speed 0 (BuddyRange.yr), gravity 2.5, friction 0.8,  *)
+(*             hitbox radius 100, height 60 (his wall tests are 30 above     *)
 (*             his feet, over the top of every wall beside him)              *)
 (*   fresh     before that: oPosY is the level's value (-2712), the vertical *)
-(*             speed 0; the script sets the rest                             *)
+(*             speed 0, the radius allocate_object's 50                      *)
+(*   buddy_yr  so his y is -2712 or -2738 and his radius 50 or 100; the      *)
+(*             script's drop goes to the floor at once, there is no fall     *)
 (*   lids      a cannon lid's `behavior` field is its script's address (the  *)
 (*             search compares that field, H reads curBhvCommand)            *)
 (*   bplace_b  the boolean check, for the real start (BuddyStart)            *)
@@ -30,12 +31,14 @@ Definition f_flr : float32 := fbits 3307937792.   (* -2738 *)
 Definition f_grav : float32 := fbits 1075838976.  (* 2.5 *)
 Definition f_fric : float32 := fbits 1061997773.  (* 0.8 *)
 Definition f_hbh : float32 := fbits 1114636288.   (* 60 *)
+Definition f_hbr : float32 := fi 100.
+Definition f_hbr0 : float32 := fbits 1112014848.  (* 50, allocate_object's *)
 Definition ldfl (m : mem) (Ob : block) (z : Z) (f : float32) : Prop := Mem.load Mfloat32 m Ob z = Some (Vsingle f).
 Definition settled (m : mem) (Ob : block) (oo : Z) : Prop :=
   (exists y v, ldfl m Ob (oo + 164) y /\ ldfl m Ob (oo + 176) v /\ yr y v) /\ ldfl m Ob (oo + 228) f_grav
-  /\ ldfl m Ob (oo + 368) f_fric /\ ldfl m Ob (oo + 508) f_hbh /\ LidPlace.bstill m Ob oo.
+  /\ ldfl m Ob (oo + 368) f_fric /\ ldfl m Ob (oo + 508) f_hbh /\ ldfl m Ob (oo + 504) f_hbr /\ LidPlace.bstill m Ob oo.
 Definition fresh (m : mem) (Ob : block) (oo : Z) : Prop :=
-  ldfl m Ob (oo + 164) f_hi /\ ldfl m Ob (oo + 176) Float32.zero /\ LidPlace.bstill m Ob oo.
+  ldfl m Ob (oo + 164) f_hi /\ ldfl m Ob (oo + 176) Float32.zero /\ ldfl m Ob (oo + 504) f_hbr0 /\ LidPlace.bstill m Ob oo.
 (* between two updates his script stands at its first word or at its loop's
    body (word 15) *)
 Definition buddy_at_home (m : mem) (Ob : block) (k : Z) : Prop :=
@@ -47,6 +50,16 @@ Definition bplace (ge : genv) (m : mem) : Prop :=
     /\ ring_runs ge m pool la 9 OW.LIDS = Some lk /\ ring_runs ge m pool la 4 BUDS = Some bk
     /\ (forall k, In k lk -> OW.is_bhv ge pool m k OW.LIDS) /\ (forall k, In k bk -> buddy_at_home m pool k).
 
+Lemma buddy_yr : forall ge m, bplace ge m -> forall pool la bk, Genv.find_symbol ge object_list_processor._gObjectPool = Some pool ->
+  Genv.find_symbol ge object_list_processor._gObjectListArray = Some la -> ring_runs ge m pool la 4 BUDS = Some bk -> forall k, In k bk ->
+  exists y r, ldfl m pool (k * OW.OSZ + 164) y /\ ldfl m pool (k * OW.OSZ + 504) r /\ (y = f_hi /\ r = f_hbr0 \/ y = f_flr /\ r = f_hbr).
+Proof.
+  intros ge m (p1 & l1 & lk & bk1 & Sp & Sl & _ & R & _ & B) pool la bk Sp1 Sl1 R1 k I. rewrite Sp in Sp1. injection Sp1 as <-. rewrite Sl in Sl1. injection Sl1 as <-.
+  rewrite R in R1. injection R1 as <-. destruct (B k I) as (b & w & _ & [(_ & Y & _ & Q & _) | (_ & (y & v & Y & _ & (-> & _)) & _ & _ & _ & Q & _)]).
+  - exists f_hi, f_hbr0. split; [ exact Y | split; [ exact Q | left; split; reflexivity ] ].
+  - exists f_flr, f_hbr. split; [ exact Y | split; [ exact Q | right; split; reflexivity ] ].
+Qed.
+
 (* ---- 2. the check ---- *)
 Definition ldflb (m : mem) (Ob : block) (z : Z) (f : float32) : bool :=
   match CM.load Mfloat32 m Ob z with Some (Vsingle g) => if Float32.eq_dec g f then true else false | _ => false end.
@@ -57,16 +70,16 @@ Proof.
 Qed.
 Definition settledb (m : mem) (Ob : block) (oo : Z) : bool :=
   ldflb m Ob (oo + 164) f_flr && ldflb m Ob (oo + 176) Float32.zero && ldflb m Ob (oo + 228) f_grav
-  && ldflb m Ob (oo + 368) f_fric && ldflb m Ob (oo + 508) f_hbh && LidPlace.bstillb m Ob oo.
+  && ldflb m Ob (oo + 368) f_fric && ldflb m Ob (oo + 508) f_hbh && ldflb m Ob (oo + 504) f_hbr && LidPlace.bstillb m Ob oo.
 Lemma settledb_ok : forall m Ob oo, settledb m Ob oo = true -> settled m Ob oo.
 Proof.
   intros m Ob oo H. unfold settledb in H. apply andb_prop in H as (H & B). apply LidPlace.bstillb_ok in B. repeat (let K := fresh "K" in apply andb_prop in H as (H & K); apply ldflb_ok in K).
-  apply ldflb_ok in H. unfold settled. split; [ exists f_flr, Float32.zero; split; [ exact H | split; [ assumption | exact (proj1 yr_real) ] ] | auto ].
+  apply ldflb_ok in H. unfold settled. split; [ exists f_flr, Float32.zero; split; [ exact H | split; [ assumption | exact yr_real ] ] | auto ].
 Qed.
-Definition freshb (m : mem) (Ob : block) (oo : Z) : bool := ldflb m Ob (oo + 164) f_hi && ldflb m Ob (oo + 176) Float32.zero && LidPlace.bstillb m Ob oo.
+Definition freshb (m : mem) (Ob : block) (oo : Z) : bool := ldflb m Ob (oo + 164) f_hi && ldflb m Ob (oo + 176) Float32.zero && ldflb m Ob (oo + 504) f_hbr0 && LidPlace.bstillb m Ob oo.
 Lemma freshb_ok : forall m Ob oo, freshb m Ob oo = true -> fresh m Ob oo.
-Proof. intros m Ob oo H. unfold freshb in H. apply andb_prop in H as (H & C). apply andb_prop in H as (A & B).
-  split; [ | split ]; [ apply ldflb_ok; assumption.. | exact (LidPlace.bstillb_ok _ _ _ C) ]. Qed.
+Proof. intros m Ob oo H. unfold freshb in H. apply andb_prop in H as (H & C). apply andb_prop in H as (H & D). apply andb_prop in H as (A & B).
+  split; [ | split; [ | split ] ]; [ apply ldflb_ok; assumption.. | exact (LidPlace.bstillb_ok _ _ _ C) ]. Qed.
 Definition buddy_b (m : mem) (Ob : block) (k : Z) : bool :=
   match CM.load Mint32 m Ob (k * OW.OSZ + OW.O_CMD) with
   | Some (Vptr _ w) => (Ptrofs.unsigned w =? 0) && freshb m Ob (k * OW.OSZ) || (Ptrofs.unsigned w =? 60) && settledb m Ob (k * OW.OSZ)

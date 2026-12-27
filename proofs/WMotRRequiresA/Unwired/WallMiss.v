@@ -15,7 +15,7 @@
 (*  floors  at (3684, 4660) only two static ones pass, -2738 and the death  *)
 (*          plane -8191, BOTH level: whichever is reported, the speed stays *)
 (*          sqrtf(0) * friction = 0.  So the floor need not be identified.  *)
-(*  y       DONE: BuddyRange.yr (a range for y and vy; yr_step) is in      *)
+(*  y       DONE: BuddyRange.yr (y = -2738, vy = 0; yr_step) is in         *)
 (*          BuddyPlace.settled, and BuddyFloat.dist_ok takes it.           *)
 (*  walls   10 static in his cell (x 11, z 12).  8 have a plane more than   *)
 (*          100 away at any y.  The two at x = 3607 are 77 away: the edge   *)

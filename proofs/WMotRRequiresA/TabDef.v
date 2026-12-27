@@ -13,7 +13,7 @@ From Coq Require Import ZArith List Lia Bool String.
 From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Memdata
   Globalenvs Ctypes Clight.
 From SM64.Generated Require behavior_actions obj_behaviors object_list_processor
-  mario_actions_moving math_util.
+  mario_actions_moving math_util camera.
 From SM64.Proofs Require Import LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require Import ObjTable.
 Import ListNotations.
@@ -23,6 +23,9 @@ Module BA := behavior_actions.
 Module OB := obj_behaviors.
 
 Local Open Scope string_scope.
+(* the camera's: every shot array play_cutscene can read in WMotR, the trigger
+   table (WMotR's entry is NULL) and the two dance tables *)
+Definition cam_why : string := "clause H's camera step (CamStep.Hcam)".
 Definition tab_rows : list (ident * string) :=
   [ (mario_actions_moving._sFreefallLandAction, "MvRow.mov_rest_rows: act_freefall_land");
     (BA._sExclamationBoxActions, "Hobj_ter_ctr; native_res_on bhvExclamationBox@8");
@@ -34,14 +37,40 @@ Definition tab_rows : list (ident * string) :=
     (OB._sCapHitbox, "native_res_on bhvNormalCap@6, bhvWingCap@5");
     (object_list_processor._sParticleTypes, "native_res_on bhvMario@9");
     (BA._sWaterSplashDropletParams, "native_res_on bhvWaterSplash@6, @9");
-    (math_util._gSineTable, "the surface loader: native_res_on bhvCannonClosed@10, bhvExclamationBox@8") ].
+    (math_util._gSineTable, "the surface loader: native_res_on bhvCannonClosed@10, bhvExclamationBox@8");
+    (camera._sCameraTriggers, cam_why); (camera._sDanceCutsceneIndexTable, cam_why); (camera._sDanceCutsceneTable, cam_why);
+    (camera._sCutsceneStarSpawn, cam_why); (camera._sCutsceneRedCoinStarSpawn, cam_why); (camera._sCutsceneEnding, cam_why);
+    (camera._sCutsceneGrandStar, cam_why); (camera._sCutsceneDoorWarp, cam_why); (camera._sCutsceneDoorPull, cam_why);
+    (camera._sCutsceneDoorPush, cam_why); (camera._sCutsceneDoorPullMode, cam_why); (camera._sCutsceneDoorPushMode, cam_why);
+    (camera._sCutsceneEnterCannon, cam_why); (camera._sCutsceneEnterPainting, cam_why); (camera._sCutsceneDeathExit, cam_why);
+    (camera._sCutsceneExitPaintingSuccess, cam_why); (camera._sCutsceneUnusedExit, cam_why); (camera._sCutsceneIntroPeach, cam_why);
+    (camera._sCutsceneDanceDefaultRotate, cam_why); (camera._sCutsceneDanceFlyAway, cam_why); (camera._sCutsceneDanceCloseup, cam_why);
+    (camera._sCutsceneKeyDance, cam_why); (camera._sCutsceneUnused, cam_why); (camera._sCutsceneEndWaving, cam_why);
+    (camera._sCutsceneCredits, cam_why); (camera._sCutsceneCapSwitchPress, cam_why); (camera._sCutsceneSlidingDoorsOpen, cam_why);
+    (camera._sCutscenePrepareCannon, cam_why); (camera._sCutsceneUnlockKeyDoor, cam_why); (camera._sCutsceneStandingDeath, cam_why);
+    (camera._sCutsceneEnterPool, cam_why); (camera._sCutsceneDeathStomach, cam_why); (camera._sCutsceneDeathOnBack, cam_why);
+    (camera._sCutsceneQuicksandDeath, cam_why); (camera._sCutsceneSuffocation, cam_why); (camera._sCutsceneExitBowserSuccess, cam_why);
+    (camera._sCutsceneExitBowserDeath, cam_why); (camera._sCutsceneExitSpecialSuccess, cam_why); (camera._sCutsceneExitWaterfall, cam_why);
+    (camera._sCutsceneFallToCastleGrounds, cam_why); (camera._sCutsceneNonPaintingDeath, cam_why); (camera._sCutsceneReadMessage, cam_why);
+    (camera._sCutsceneDialog, cam_why); (camera._sCutsceneEnterPyramidTop, cam_why) ].
 Local Close Scope string_scope.
 Definition tab_ids : list ident := map fst tab_rows.
 (* ... spelled out, for case analysis (tab_ids is opaque below) *)
 Definition tab_l : list ident :=
   [mario_actions_moving._sFreefallLandAction; BA._sExclamationBoxActions; BA._sOpenedCannonActions;
    BA._sExclamationBoxContents; BA._sExclamationBoxHitbox; OB._sRedCoinHitbox; BA._sYellowCoinHitbox;
-   OB._sCapHitbox; object_list_processor._sParticleTypes; BA._sWaterSplashDropletParams; math_util._gSineTable].
+   OB._sCapHitbox; object_list_processor._sParticleTypes; BA._sWaterSplashDropletParams; math_util._gSineTable;
+   camera._sCameraTriggers; camera._sDanceCutsceneIndexTable; camera._sDanceCutsceneTable; camera._sCutsceneStarSpawn;
+   camera._sCutsceneRedCoinStarSpawn; camera._sCutsceneEnding; camera._sCutsceneGrandStar; camera._sCutsceneDoorWarp;
+   camera._sCutsceneDoorPull; camera._sCutsceneDoorPush; camera._sCutsceneDoorPullMode; camera._sCutsceneDoorPushMode;
+   camera._sCutsceneEnterCannon; camera._sCutsceneEnterPainting; camera._sCutsceneDeathExit; camera._sCutsceneExitPaintingSuccess;
+   camera._sCutsceneUnusedExit; camera._sCutsceneIntroPeach; camera._sCutsceneDanceDefaultRotate; camera._sCutsceneDanceFlyAway;
+   camera._sCutsceneDanceCloseup; camera._sCutsceneKeyDance; camera._sCutsceneUnused; camera._sCutsceneEndWaving; camera._sCutsceneCredits;
+   camera._sCutsceneCapSwitchPress; camera._sCutsceneSlidingDoorsOpen; camera._sCutscenePrepareCannon; camera._sCutsceneUnlockKeyDoor;
+   camera._sCutsceneStandingDeath; camera._sCutsceneEnterPool; camera._sCutsceneDeathStomach; camera._sCutsceneDeathOnBack;
+   camera._sCutsceneQuicksandDeath; camera._sCutsceneSuffocation; camera._sCutsceneExitBowserSuccess; camera._sCutsceneExitBowserDeath;
+   camera._sCutsceneExitSpecialSuccess; camera._sCutsceneExitWaterfall; camera._sCutsceneFallToCastleGrounds;
+   camera._sCutsceneNonPaintingDeath; camera._sCutsceneReadMessage; camera._sCutsceneDialog; camera._sCutsceneEnterPyramidTop].
 Lemma tab_l_eq : forall t, In t tab_ids -> In t tab_l.
 Proof. intros t H. exact H. Qed.
 
@@ -72,7 +101,46 @@ Definition tini_tab : list (ident * list init_data) :=
     (OB._sCapHitbox, gvar_init OB.v_sCapHitbox);
     (object_list_processor._sParticleTypes, gvar_init object_list_processor.v_sParticleTypes);
     (BA._sWaterSplashDropletParams, gvar_init BA.v_sWaterSplashDropletParams);
-    (math_util._gSineTable, gvar_init math_util.v_gSineTable) ].
+    (math_util._gSineTable, gvar_init math_util.v_gSineTable);
+    (camera._sCameraTriggers, gvar_init camera.v_sCameraTriggers);
+    (camera._sDanceCutsceneIndexTable, gvar_init camera.v_sDanceCutsceneIndexTable);
+    (camera._sDanceCutsceneTable, gvar_init camera.v_sDanceCutsceneTable);
+    (camera._sCutsceneStarSpawn, gvar_init camera.v_sCutsceneStarSpawn);
+    (camera._sCutsceneRedCoinStarSpawn, gvar_init camera.v_sCutsceneRedCoinStarSpawn);
+    (camera._sCutsceneEnding, gvar_init camera.v_sCutsceneEnding); (camera._sCutsceneGrandStar, gvar_init camera.v_sCutsceneGrandStar);
+    (camera._sCutsceneDoorWarp, gvar_init camera.v_sCutsceneDoorWarp); (camera._sCutsceneDoorPull, gvar_init camera.v_sCutsceneDoorPull);
+    (camera._sCutsceneDoorPush, gvar_init camera.v_sCutsceneDoorPush);
+    (camera._sCutsceneDoorPullMode, gvar_init camera.v_sCutsceneDoorPullMode);
+    (camera._sCutsceneDoorPushMode, gvar_init camera.v_sCutsceneDoorPushMode);
+    (camera._sCutsceneEnterCannon, gvar_init camera.v_sCutsceneEnterCannon);
+    (camera._sCutsceneEnterPainting, gvar_init camera.v_sCutsceneEnterPainting);
+    (camera._sCutsceneDeathExit, gvar_init camera.v_sCutsceneDeathExit);
+    (camera._sCutsceneExitPaintingSuccess, gvar_init camera.v_sCutsceneExitPaintingSuccess);
+    (camera._sCutsceneUnusedExit, gvar_init camera.v_sCutsceneUnusedExit);
+    (camera._sCutsceneIntroPeach, gvar_init camera.v_sCutsceneIntroPeach);
+    (camera._sCutsceneDanceDefaultRotate, gvar_init camera.v_sCutsceneDanceDefaultRotate);
+    (camera._sCutsceneDanceFlyAway, gvar_init camera.v_sCutsceneDanceFlyAway);
+    (camera._sCutsceneDanceCloseup, gvar_init camera.v_sCutsceneDanceCloseup);
+    (camera._sCutsceneKeyDance, gvar_init camera.v_sCutsceneKeyDance); (camera._sCutsceneUnused, gvar_init camera.v_sCutsceneUnused);
+    (camera._sCutsceneEndWaving, gvar_init camera.v_sCutsceneEndWaving); (camera._sCutsceneCredits, gvar_init camera.v_sCutsceneCredits);
+    (camera._sCutsceneCapSwitchPress, gvar_init camera.v_sCutsceneCapSwitchPress);
+    (camera._sCutsceneSlidingDoorsOpen, gvar_init camera.v_sCutsceneSlidingDoorsOpen);
+    (camera._sCutscenePrepareCannon, gvar_init camera.v_sCutscenePrepareCannon);
+    (camera._sCutsceneUnlockKeyDoor, gvar_init camera.v_sCutsceneUnlockKeyDoor);
+    (camera._sCutsceneStandingDeath, gvar_init camera.v_sCutsceneStandingDeath);
+    (camera._sCutsceneEnterPool, gvar_init camera.v_sCutsceneEnterPool);
+    (camera._sCutsceneDeathStomach, gvar_init camera.v_sCutsceneDeathStomach);
+    (camera._sCutsceneDeathOnBack, gvar_init camera.v_sCutsceneDeathOnBack);
+    (camera._sCutsceneQuicksandDeath, gvar_init camera.v_sCutsceneQuicksandDeath);
+    (camera._sCutsceneSuffocation, gvar_init camera.v_sCutsceneSuffocation);
+    (camera._sCutsceneExitBowserSuccess, gvar_init camera.v_sCutsceneExitBowserSuccess);
+    (camera._sCutsceneExitBowserDeath, gvar_init camera.v_sCutsceneExitBowserDeath);
+    (camera._sCutsceneExitSpecialSuccess, gvar_init camera.v_sCutsceneExitSpecialSuccess);
+    (camera._sCutsceneExitWaterfall, gvar_init camera.v_sCutsceneExitWaterfall);
+    (camera._sCutsceneFallToCastleGrounds, gvar_init camera.v_sCutsceneFallToCastleGrounds);
+    (camera._sCutsceneNonPaintingDeath, gvar_init camera.v_sCutsceneNonPaintingDeath);
+    (camera._sCutsceneReadMessage, gvar_init camera.v_sCutsceneReadMessage); (camera._sCutsceneDialog, gvar_init camera.v_sCutsceneDialog);
+    (camera._sCutsceneEnterPyramidTop, gvar_init camera.v_sCutsceneEnterPyramidTop) ].
 
 Lemma tini_value : map (fun t => (t, tini t)) tab_ids = tini_tab.
 Proof. vm_compute. reflexivity. Qed.

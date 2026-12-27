@@ -85,7 +85,7 @@ Section COIN.
   (* where the respawn store lands: PB, no are the surface node pool *)
   Definition rtg (PB : block) (no : ptrofs) (b : block) (ch : memory_chunk) (o : Z) : Prop :=
     Genv.find_symbol G area._gPlayerSpawnInfos = Some b \/ Genv.find_symbol G wmotr_level_data._wmotr_seg7_macro_objs = Some b
-    \/ b = PB /\ o + size_chunk ch <= Ptrofs.unsigned no.
+    \/ b = PB /\ Ptrofs.unsigned no - OW.SI_SPAN <= o /\ o + size_chunk ch <= Ptrofs.unsigned no.
   Theorem coin_loop_w : forall PB no bnp m t m' vr, INV m ->
     Genv.find_symbol G surface_load._sSurfaceNodePool = Some bnp -> Mem.load Mint32 m bnp 0 = Some (Vptr PB no) ->
     eval_funcall function_entry2 G m (Internal BO.f_bhv_coin_formation_loop) [] t m' vr ->
@@ -129,8 +129,8 @@ Section COIN.
     - destruct (B1 E) as (b2 & o2 & Li2 & D). rewrite Li in Li2. injection Li2 as <- <-.
       destruct D as [(D & _) | (no1 & (bn & Sn & Ln) & D)]; [ left; exact D | right; right ].
       rewrite Snp in Sn. injection Sn as <-.
-      rewrite (r_ld lp pool k0 nb0 Hnb0 _ m m1 _ _ _ (w_nb _ _ _ _ _ _ _ _ _ _ _ _ HI) (proj1 R1) Snp eq_refl), Lnp in Ln. injection Ln as <- <-.
-      split; [ reflexivity | cbn [size_chunk]; lia ].
+      rewrite (x_ld lp pool Hp k0 nb0 Hnb0 _ m m1 _ _ _ (w_nb _ _ _ _ _ _ _ _ _ _ _ _ HI) (proj1 R1) Snp eq_refl eq_refl), Lnp in Ln. injection Ln as <- <-.
+      split; [ reflexivity | cbn [size_chunk]; unfold OW.SI_SPAN in *; lia ].
     - destruct (B2 E) as (b2 & o2 & Li2 & D & _). rewrite Li in Li2. injection Li2 as <- <-. right. left. exact D.
   Qed.
 End COIN.

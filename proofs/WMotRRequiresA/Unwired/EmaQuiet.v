@@ -55,7 +55,7 @@ Proof using Type.
   destruct (Mem.load Mint32 m0 b 0) as [[| i | | | |] |] eqn:L; try discriminate E. injection E as <-. eauto.
 Qed.
 
-Theorem quiet_time : Z.testbit tm T_REQ = true -> isin a STOPA = true \/ isin (v_cut v) STOPC = true.
+Theorem quiet_time : Z.testbit tm T_REQ = true -> isin a STOPA = true \/ isin (v_cut v) STOPC && msg0 v = true.
 Proof using Hbm H R F S.
   intros T. destruct (q_tm m' tm (h_tm _ _ _ _ _ _ _ _ _ S)) as (b & i & Sb & Lb & Ei).
   assert (TR : MarioFoot.treq ge m') by (exists b, i; rewrite Ei; auto).
