@@ -254,7 +254,9 @@ Theorem ts_frozen : forall k pre post rs le m t le' m' out, A m -> PW m -> OW.ts
   OW.rings m pool la = Some rs -> nth 9 rs [] = pre ++ k :: post -> OW.runs G pool m k OW.BOXS = true \/ OW.runs G pool m k OW.LIDS = true ->
   CL (k :: post) m -> le ! OLP._firstObj = Some (OW.slot_v pool k) ->
   exec_stmt function_entry2 G empty_env le m (ObjLoop.app_seq (ObjLoop.loop_pre OLP.f_update_objects_during_time_stop) Sskip) t le' m' out ->
-  PW m' /\ CL post m' /\ OW.rings m' pool la = Some rs.
+  (PW m' /\ CL post m' /\ OW.rings m' pool la = Some rs)
+  /\ exists go m1 i, Genv.find_symbol G BS._gCurrentObject = Some go /\ Mem.store Mint32 m go 0 (OW.slot_v pool k) = Some m1
+    /\ Mem.store Mint16signed m1 pool (k * OW.OSZ + 2) (Vint i) = Some m'.
 Proof.
   intros k pre post rs le m t le' m' out HA HP T R E D HC Hv Hx. destruct (a_ow m HA) as (O & Ph).
   assert (I : In k (nth 9 rs [])) by (rewrite E; apply in_or_app; right; left; reflexivity).
@@ -276,6 +278,7 @@ Proof.
   destruct (ObjStep.flg_step lp bm Hbm_sym bc oc0 SafeB Hbc_sym go pool k m1 m' i Hp (Ne _ _ Hp eq_refl) St2 HA1 Hc1) as (_ & _ & R2).
   destruct (a_ow m1 HA1) as (O1 & Ph1).
   destruct (gco_keep go m m1 _ Sgo O Ph St1) as (K1 & K2). destruct (flg_keep go k m1 m' _ Sgo O1 Ph1 St2) as (K3 & K4).
+  split; [ | exists go, m1, i; exact (conj Sgo (conj St1 St2)) ].
   split; [ exact (K3 (K1 HP)) | split; [ exact (K4 _ (K2 _ HC')) | rewrite (R2 la Hl), (R1 la Hl); exact R ] ].
 Qed.
 End TER.
