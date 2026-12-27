@@ -28,10 +28,15 @@ Definition tk_ok (inc : bool) (acn : Z) (g : genv) (gs : gst) : bool :=
   let is o ch e := match sload NBF (R0F g) (kvM acn g) gs RM o ch with Some a => sveqb a e | None => false end in
   is 12 Mint32 (Sconst (Vint (Int.repr acn))) && is 60 Mfloat32 (Sinit RM 60 Mfloat32)
   && is 68 Mfloat32 (Sinit RM 68 Mfloat32) && is 24 Mint16unsigned (e24 inc).
+(* his y and vel y, and his object's x y z, are the entry's (TKf) *)
+Definition tk_ok2 (acn : Z) (g : genv) (gs : gst) : bool :=
+  forallb (fun k : positive * Z => let '(r, o) := k in
+    match sload NBF (R0F g) (kvM acn g) gs r o Mfloat32 with Some a => sveqb a (Sinit r o Mfloat32) | None => false end)
+    [(RM, 64); (RM, 76); (RO, 160); (RO, 164); (RO, 168)].
 Definition tk1 (g : genv) (w : list fact * bool * Z * function) : bool :=
   let '(pcx, inc, acn, fK) := w in
   match mv_run (Some stH) pcx mergeS acn g fK with
-  | Some cs => forallb (fun c => mvk_okS false acn g c && tk_ok inc acn g (fst c)) cs
+  | Some cs => forallb (fun c => mvk_okS false acn g c && (tk_ok inc acn g (fst c) && tk_ok2 acn g (fst c))) cs
   | None => false end.
 Definition tk_list : list (list fact * bool * Z * function) :=
   [(tmpcx, false, 4874, CUT.f_act_waiting_for_dialog);
