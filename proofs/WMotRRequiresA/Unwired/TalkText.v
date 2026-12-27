@@ -308,7 +308,8 @@ Proof using All.
   - intros _ j dd ch Rj _ (B1 & B2 & B3). change MarioFoot.MF_IST with 308 in B3. apply t3_ld; [ intros _ | intros E; exfalso; exact (Npb E) ].
     destruct (Z.eq_dec j k) as [-> | Nj]; lia.
   - intros dd ch I. apply t3_ld; [ intros _ | intros E; exfalso; exact (Npb E) ].
-    pose proof (MarioFoot.own_ocell dd ch I) as O. unfold MarioFoot.ocell in O. lia.
+    rewrite ?U. unfold FfKeepCheck.own_cells in I. cbn [In] in I.
+    repeat (destruct I as [I | I]; [ injection I as <- <-; cbn [size_chunk]; lia | ]). destruct I.
 Qed.
 Lemma t3_atb : forall x y z, gl G m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm 136 -> CollSlots.used_slot bm m -> atb x y z m -> atb x y z m3.
 Proof using All.
