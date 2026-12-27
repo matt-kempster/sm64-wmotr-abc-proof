@@ -44,9 +44,8 @@ Theorem y_place : forall ge m, at_yr ge m -> forall pool k, Genv.find_symbol ge 
 Proof.
   intros ge m B pool k Sp (la & bk & Sl & R & I) (y & Iy & Ly). destruct (B pool la bk Sp Sl R k I) as (y' & r & Ly' & _ & D).
   unfold ldfl in Ly'. change O_POSY with 164 in Ly. change OW.OSZ with 608 in Ly'. rewrite Ly' in Ly. injection Ly as E.
-  assert (T : forallb (fun z => negb (if Float32.eq_dec f_hi (f32z (z - CANNON_SEAT)) then true else false) && negb (if Float32.eq_dec f_flr (f32z (z - CANNON_SEAT)) then true else false)) wmotr_cannon_list = true)
-    by (vm_compute; reflexivity).
-  rewrite forallb_forall in T. specialize (T y Iy). apply andb_prop in T as (T1 & T2).
-  destruct D as [(-> & _) | (-> & _)]; rewrite E in *; [ destruct (Float32.eq_dec (f32z (y - CANNON_SEAT)) (f32z (y - CANNON_SEAT))); [ discriminate T1 | congruence ]
-    | destruct (Float32.eq_dec (f32z (y - CANNON_SEAT)) (f32z (y - CANNON_SEAT))); [ discriminate T2 | congruence ] ].
+  assert (T : forallb (fun z => let b := Float32.to_bits (Float32.of_int (Int.repr (z - CANNON_SEAT))) in
+      negb (Int.eq (Float32.to_bits f_hi) b) && negb (Int.eq (Float32.to_bits f_flr) b)) wmotr_cannon_list = true) by (vm_compute; reflexivity).
+  rewrite forallb_forall in T. specialize (T y Iy). cbv beta zeta in T. rewrite <- E in T. apply andb_prop in T as (T1 & T2).
+  destruct D as [(-> & _) | (-> & _)]; rewrite Int.eq_true in *; discriminate.
 Qed.
