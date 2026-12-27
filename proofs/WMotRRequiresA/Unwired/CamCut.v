@@ -5,6 +5,7 @@
 (*               and the cutscene that ended becomes gRecentCutscene         *)
 (*   play_run    play_cutscene, from TABS and the known cells: a row of      *)
 (*               play_rows, one of its effects, then the tail                *)
+(*   gc_writers_ok   who stores gCamera, by computation                      *)
 (* A cutscene that is no case of the switch leaves cutsceneDuration          *)
 (* uninitialized; the tail tests it and that run is stuck.                   *)
 (* Not used by a capstone yet.                                              *)
@@ -17,7 +18,8 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require Import CamFootKit CamFootSound CamFootTable ObjTable CamFootInst.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import CamFlag CamHoleTab CamHole CamEffTab CamEff CamKnowTab CamKnow CamLeft CamStatTab CamStat CamPlayTab CamPlay CamShot.
 From SM64.Proofs Require FpuFloor MtxfBody.
-From SM64.Proofs.WMotRRequiresA Require AudioInv TabDef Tabs.
+From SM64.Proofs.WMotRRequiresA Require AudioInv TabDef Tabs RoCensus.
+From SM64.Proofs.WMotRRequiresA.Unwired Require CamWrites.
 Import ListNotations.
 Local Open Scope Z_scope.
 Set Default Timeout 60.
@@ -93,6 +95,10 @@ Qed.
 (* ---- 2. straight code ---- *)
 Fixpoint strt (s : statement) : bool :=
   match s with Sskip | Sset _ _ | Sassign _ _ => true | Ssequence a b | Sifthenelse _ a b => strt a && strt b | _ => false end.
+Lemma bind_c : forall c ty tm v le, bind_parameter_temps [(c, ty)] [v] (create_undef_temps tm) = Some le -> le ! c = Some v /\ forall x w, x <> c -> le ! x = Some w -> w = Vundef.
+Proof.
+  intros c ty tm v le H. cbn [bind_parameter_temps] in H. injection H as <-. split; [ apply PTree.gss | ]. intros x w N G. rewrite PTree.gso in G by exact N. exact (MtxfBody.create_undef_temps_get _ _ _ G).
+Qed.
 Lemma strt_ok : forall ge e le m s t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out -> strt s = true -> out = Out_normal.
 Proof.
   intros ge e le m s t le' m' out X. induction X; intros Q; try discriminate Q; try reflexivity; cbn [strt] in Q; try (apply andb_prop in Q as (Q1 & Q2)); auto.
@@ -138,6 +144,25 @@ Proof.
   intros r x I J. pose proof (proj1 (forallb_forall _ _) (proj1 (forallb_forall _ _) A r I) x J) as Q. cbv beta in Q. apply andb_prop in Q as (Q & C). apply andb_prop in Q as (Q & B).
   apply negb_true_iff in Q, B. split; [ exact Q | split; [ exact B | ] ]. intros t E. rewrite E in C. exact (sgn_c _ C).
 Qed.
+
+(* gCamera: the only two bodies of the walk that store it are update_camera
+   (its own argument) and reset_camera, and reset_camera is not in
+   update_camera's call closure.  CamHole.GK (in FK) is the run's side. *)
+Fixpoint st_gc (s : statement) : bool :=
+  match s with
+  | Sassign l _ => is_gc l
+  | Ssequence a b | Sifthenelse _ a b | Sloop a b => st_gc a || st_gc b
+  | Sswitch _ l => st_gc_ls l
+  | Slabel _ a => st_gc a
+  | _ => false end
+with st_gc_ls (l : labeled_statements) : bool := match l with LSnil => false | LScons _ s r => st_gc s || st_gc_ls r end.
+Definition gc_writers : list ident := map (fun e => fst (fst e)) (filter (fun e => let '(fid, i, _) := e in
+  match nth_error lprogs i with
+  | Some p => match (prog_defmap p) ! fid with Some (Gfun (Internal f)) => st_gc (fn_body f) | _ => false end
+  | None => false end) cf_walk).
+Lemma gc_writers_ok : forallb (fun x => Pos.eqb x camera._reset_camera || Pos.eqb x camera._update_camera) gc_writers = true
+  /\ RoCensus.memi camera._reset_camera CamWrites.cl_all = false /\ RoCensus.memi camera._update_camera CamWrites.cl_all = true.
+Proof. repeat split; vm_compute; reflexivity. Qed.
 
 Section CUT.
   Variable lp : Clight.program.
@@ -335,7 +360,7 @@ Section CUT.
       - apply st_i in H1 as (w & Ew & -> & -> & _). split; [ reflexivity | split; [ repeat (apply ktp2; [ | discriminate | discriminate ]); exact P4 | ] ].
         pg.
         apply ca_i in Ew as (w1 & Ew & Ec). apply bin_i in Ew as (uu1 & uu2 & E1 & E2 & Op). apply ci_i in E2. subst uu2. assert (uu1 = Vint (Int.repr k)) by (refine (tv_inv _ _ _ _ _ _ _ _ E1 _); rewrite PTree.gso by discriminate; exact Lo3). subst uu1.
-        opi Op. rewrite (eq_z k 0 ltac:(unfold sgn16; lia) z16) in Ec. apply ca_b in Ec. subst w. reflexivity.
+        opi Op. change Int.zero with (Int.repr 0) in Ec. rewrite (eq_z k 0 ltac:(unfold sgn16; lia) z16) in Ec. apply ca_b in Ec. subst w. reflexivity.
       - apply st_i in H1 as (w & Ew & -> & -> & _). apply ci_i in Ew. subst w. split; [ reflexivity | split; [ repeat (apply ktp2; [ | discriminate | discriminate ]); exact P4 | ] ].
         pg. }
     destruct Q3 as (-> & P5 & Lo5 & L2). clear H1.
@@ -360,7 +385,7 @@ Section CUT.
     intros e le m t le' m' out k T s ob rc ts H Ee K P S Kf Tb Lc Lu Hk Nk HT Hs C.
     destruct play_good as (Gf & _ & _ & Sf & _ & Nf). destruct play_eq as (c & d & Ef & Eb). rewrite Eb in H. clear Eb.
     rewrite Ef in Sf. cbn [strt] in Sf. apply andb_prop in Sf as (Sc & Sd).
-    assert (Zk : Int.zero_ext 8 (Int.repr k) = Int.repr k) by (destruct C as (C1 & _); pose proof (Mem.load_cast _ _ _ _ _ C1) as Q; cbn in Q; injection Q as Q; symmetry; exact Q).
+    assert (Zk : Int.zero_ext 8 (Int.repr k) = Int.repr k) by exact (byte_ext _ _ _ _ (proj1 C)).
     (* two reads *)
     apply sqn in H as (? & le1 & m1 & ? & H1 & H); [ | reflexivity ].
     assert (Q : m1 = m /\ KTP m ptc le1 /\ le1 ! camera._c = Some cp /\ (forall v, le1 ! DUR = Some v -> v = Vundef)).
@@ -380,7 +405,7 @@ Section CUT.
     pose proof (exec_Sseq_1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ H1 H2) as Hf. rewrite <- Ef in Hf. clear H1 H2.
     destruct (good_snd lp H12 Hsq Hlsai cb co HSZ Hgcb nl HG Hcbnl ce plv ptc fA cce _ Gf _ _ _ _ _ _ _ Hf K P2 S) as (F1 & S2 & P4 & _ & Fk & Ei).
     pose proof (conj F1 (conj Fk S2) : GG m m2) as G1. pose proof (KEIL_mono nl _ _ _ _ (GG_n _ _ G1) K) as K2. pose proof (CL_id _ _ _ _ _ _ _ _ Ei C) as C2.
-    assert (Ks : forall x, In x (DUR :: KEEPT) -> le4 ! x = le2 ! x) by (intros x I; exact (asgd_ok _ _ _ _ _ _ _ _ _ _ Hf (proj1 (forallb_forall _ _) Nf x I))).
+    assert (Ks : forall x, In x (DUR :: KEEPT) -> le4 ! x = le2 ! x) by (intros y I; exact (asgd_ok _ _ _ _ _ _ _ _ _ _ Hf (proj1 (forallb_forall _ _) Nf y I))).
     pose proof (Ks DUR ltac:(left; reflexivity)) as K_d. pose proof (Ks camera._c ltac:(right; left; reflexivity)) as K_c. pose proof (Ks camera._oldCutscene ltac:(right; right; left; reflexivity)) as K_o. clear Ks Hf.
     rewrite Lc2 in K_c. rewrite Lo2 in K_o. rewrite <- K_d in Lu2. clear K_d P2 Lc2 Lo2.
     assert (Kf2 : KF lp m2) by (eapply KF_fr; [ .. | exact Kf ]; eassumption).
@@ -396,19 +421,19 @@ Section CUT.
       (SHOTR lp cb co nl k s le5 m2 m5 \/ (le5 = PTree.set camera._t'10 (Vint (Int.repr k)) le4 /\ m5 = m2))).
     { eapply (sw_run lp H12 Hsq Hlsai cb co HSZ Hgcb nl HG Hcbnl); [ exact H2 | apply PTree.gss | lia | exact Nk | exact Ee | rewrite PTree.gso by discriminate; exact K_c | exact S2 | exact Kf2 | exact Tb2 | exact (proj1 (proj2 (proj2 C2))) | exact Hs ]. }
     destruct Q as (_ & Ks & [Sh | (-> & ->)]).
-    - destruct Sh as (r & x & Ir & Ix & Ek & Es & Hd & Ld & F5 & S5 & Fk5 & E5). destruct (x_facts r x Ir Ix) as (Xo & Xr & Xt).
-      pose proof (conj F5 (conj Fk5 S5) : GG m2 m5) as G2. destruct (CL_ef x _ _ _ _ _ _ _ _ E5 Xo Xr C2) as (ts' & C5 & Ht).
+    - destruct Sh as (r & xx & Ir & Ix & Ek & Es & Hd & Ld & F5 & S5 & Fk5 & E5). destruct (x_facts r xx Ir Ix) as (Xo & Xr & Xt).
+      pose proof (conj F5 (conj Fk5 S5) : GG m2 m5) as G2. destruct (CL_ef xx _ _ _ _ _ _ _ _ E5 Xo Xr C2) as (ts' & C5 & Ht).
       pose proof (Ks camera._c ltac:(left; reflexivity)) as L_c. pose proof (Ks camera._oldCutscene ltac:(right; left; reflexivity)) as L_o. pose proof (Ks camera._t'4 ltac:(right; right; left; reflexivity)) as L_4.
       rewrite PTree.gso in L_c by discriminate. rewrite PTree.gso in L_o by discriminate. rewrite PTree.gso in L_4 by discriminate.
       assert (P5 : KTP m5 ptc le5).
       { pose proof (KTP_mono ge ch_FP cb co cf_SZ nl _ _ _ _ (GG_n _ _ G2) P4) as P'. intros y v G. pose proof (P' y v) as Q. unfold ptc in *.
         destruct (Pos.eqb_spec y camera._c) as [-> | _]; [ rewrite L_c in G; exact (Q G) | ]. destruct (Pos.eqb_spec y camera._t'4) as [-> | _]; [ rewrite L_4 in G; exact (Q G) | ]. intros b o _. exact I. }
-      set (T' := match e_tim x with Some t0 => t0 | None => T end) in *. assert (HT' : sgn16 T') by (unfold T'; destruct (e_tim x) eqn:Et; [ exact (Xt _ eq_refl) | exact HT ]).
-      assert (C5' : CL m5 (if e_cut x then Int.zero else Int.repr k) (Int.repr T') (Int.repr s) ob rc ts') by (unfold T'; destruct (e_tim x); exact C5).
+      set (T' := match e_tim xx with Some t0 => t0 | None => T end) in *. assert (HT' : sgn16 T') by (unfold T'; destruct (e_tim xx) eqn:Et; [ exact (Xt _ eq_refl) | exact HT ]).
+      assert (C5' : CL m5 (if e_cut xx then Int.zero else Int.repr k) (Int.repr T') (Int.repr s) ob rc ts') by (unfold T'; destruct (e_tim xx); exact C5).
       rewrite K_c in L_c. rewrite K_o in L_o.
       destruct (tail_run e Ee _ _ _ _ _ _ _ k T' s _ _ _ _ H (KEIL_mono nl _ _ _ _ (GG_n _ _ G2) K2) P5 S5 L_c Ld L_o ltac:(lia) Hd HT' Hs C5') as (Eo & G3 & C6).
-      split; [ exact Eo | split; [ exact (GG_tr _ _ _ G1 (GG_tr _ _ _ G2 G3)) | ] ]. exists r, x, ts'. do 5 (split; [ assumption | ]). fold T'.
-      rewrite (proj2 (Z.eqb_neq k 0)) in C6 by lia. cbn [negb] in C6. rewrite andb_true_r in C6. destruct (e_cut x); [ exact C6 | ].
+      split; [ exact Eo | split; [ exact (GG_tr _ _ _ G1 (GG_tr _ _ _ G2 G3)) | ] ]. exists r, xx, ts'. do 5 (split; [ assumption | ]). fold T'.
+      rewrite (proj2 (Z.eqb_neq k 0)) in C6 by lia. cbn [negb] in C6. rewrite andb_true_r in C6. destruct (e_cut xx); [ exact C6 | ].
       change Int.zero with (Int.repr 0) in C6. assert (Ne : Int.eq (Int.repr k) (Int.repr 0) = false) by (rewrite (eq_z k 0 ltac:(unfold sgn16; lia) z16); apply Z.eqb_neq; lia). rewrite Ne in C6. exact C6.
     - (* no case: the duration is uninitialized, and the tail tests it *)
       exfalso. rewrite tail_eq in H. apply sqn in H as (? & ? & ? & ? & H & _); [ | reflexivity ]. apply sqn in H as (? & ? & ? & ? & H & _); [ | reflexivity ].
@@ -433,9 +458,8 @@ Section CUT.
       - intros e le m0 t0 le' m2 out Xb Bp (Kf0 & Tb0 & C0) K0 P0 S0.
         assert (Ee : forall x, x <> camera._filler -> e ! x = None).
         { intros x N. destruct (e ! x) as [[b0 ty]|] eqn:E; [ | reflexivity ]. destruct (proj1 K0 _ _ _ E) as (Q & _). cbn [mem_idf existsb] in Q. rewrite orb_false_r in Q. apply Pos.eqb_eq in Q. contradiction. }
-        cbn [fn_params camera.f_play_cutscene bind_parameter_temps] in Bp. injection Bp as <-.
-        destruct (body_run _ _ _ _ _ _ _ k T s ob rc ts Xb Ee K0 P0 S0 Kf0 Tb0 (PTree.gss _ _ _)
-          (fun v G => MtxfBody.create_undef_temps_get _ _ _ (eq_trans (eq_sym (PTree.gso _ _ ltac:(discriminate))) G)) Hk Nk HT Hs C0) as (-> & (F1 & Fk1 & S1) & Pl).
+        change (fn_params camera.f_play_cutscene) with [(camera._c, CAMP)] in Bp. apply bind_c in Bp as (Bc & Bu).
+        destruct (body_run _ _ _ _ _ _ _ k T s ob rc ts Xb Ee K0 P0 S0 Kf0 Tb0 Bc (fun v => Bu DUR v ltac:(discriminate)) Hk Nk HT Hs C0) as (-> & (F1 & Fk1 & S1) & Pl).
         exact (conj F1 (conj S1 (conj I (conj Fk1 Pl)))). }
     destruct Q as (A & B & _ & D & Pl). exact (conj (conj A (conj D B)) Pl).
   Qed.
