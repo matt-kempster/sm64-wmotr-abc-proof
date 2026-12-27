@@ -19,6 +19,7 @@ From SM64.Proofs Require Import Flying Taint ActionValue ActionValueFrame
   RealFrameValue RealFrameLinked AGates SymbolicLinking CensusV2 EngineV2Consumer NoAImpliesNoFlyLinked.
 From SM64.Proofs Require Import HeightInvariant HeightMoveCatalog WMotRLevel WMotRWorld NoAActions FrameCalls FrameSplit.
 From SM64.Proofs Require Import MarioModel.LinkedTwelve MarioModel.OsDmaFloor.
+From SM64.Proofs Require MarioModel.MWFReal.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList FfWorld CollSlots SurfFloat SurfXf.
 From SM64.Proofs.WMotRRequiresA Require InteractFoot MpiRows MpiWall MpiSplit AudioInv NaSplit MarioFoot FpuFloor ExtInert FfKeepCheck.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore HoldKeep MarioHold EmaCalls GeoStay MpiStay EmaDisp EmaHand EmaChain
@@ -40,9 +41,9 @@ Proof.
   intros a I. rewrite <- (Int.repr_unsigned a). revert I. generalize (Int.unsigned a). intros n I. unfold MF.stop_acts in I. cbn [In] in I.
   repeat (destruct I as [<- | I]; [ vm_compute; reflexivity | ]). destruct I.
 Qed.
-Lemma itab_text : forall i, 0 <= i < 31 -> nth_error MpiSplit.itab_init (2 * Z.to_nat i) = Some (Init_int32 (Int.repr 8388608)) -> i = 30.
+Lemma itab_text : forall i, 0 <= i < 31 -> nth_error MWFReal.itab_init (2 * Z.to_nat i) = Some (Init_int32 (Int.repr 8388608)) -> i = 30.
 Proof.
-  assert (T : forallb (fun n => match nth_error MpiSplit.itab_init (2 * n) with Some (Init_int32 t) => negb (Int.eq t (Int.repr 8388608)) | _ => true end) (seq 0 30) = true)
+  assert (T : forallb (fun n => match nth_error MWFReal.itab_init (2 * n) with Some (Init_int32 t) => negb (Int.eq t (Int.repr 8388608)) | _ => true end) (seq 0 30) = true)
     by (vm_compute; reflexivity).
   intros i R E. destruct (Z.eq_dec i 30) as [-> | N]; [ reflexivity | exfalso ]. rewrite forallb_forall in T.
   specialize (T (Z.to_nat i) ltac:(apply in_seq; lia)). rewrite E, Int.eq_true in T. discriminate T.
@@ -93,7 +94,7 @@ Hypothesis Ba : budget_ok ca.
 Lemma u_mo : forall j, 0 <= j < 240 -> u (Ptrofs.repr (j * 608)) = j * 608.
 Proof using Type. intros j Rj. apply Ptrofs.unsigned_repr. change Ptrofs.max_unsigned with 4294967295. lia. Qed.
 Lemma Lo : Mem.load Mint32 ms bm 136 = Some (Vptr pool mo).
-Proof using AB. exact (ab_o _ _ _ _ _ _ _ _ _ AB). Qed.
+Proof using All. exact (ab_o _ _ _ _ _ _ _ _ _ AB). Qed.
 Lemma ap : forall j, 0 <= j < 240 -> j <> km -> MF.apart_mo mo j.
 Proof using Rm. intros j Rj N. unfold MF.apart_mo. rewrite (u_mo km Rm). lia. Qed.
 
@@ -115,16 +116,16 @@ Definition K (i : Z) (m1 : mem) : Prop := XY m1 /\ KP m1 \/ 31 <= i /\ KF m1.
 
 Lemma kp_same : forall m1 m2, Mem.load Mint32 m2 bm 12 = Mem.load Mint32 m1 bm 12 ->
   (forall j, 0 <= j < 240 -> j <> km -> Mem.load Mint32 m2 pool (j * 608 + 308) = Mem.load Mint32 m1 pool (j * 608 + 308)) -> KP m1 -> KP m2.
-Proof using Rm.
+Proof using All.
   intros m1 m2 E1 E2 (D & I). split; [ intros b L; rewrite E1 in L; exact (D b L) | ].
   intros j Bj. rewrite (E2 j); [ exact (I j Bj) | exact (proj1 (proj2 Bj)) | ]. intros ->. destruct Bj as (_ & _ & N & _). apply N. rewrite (u_mo km Rm). reflexivity.
 Qed.
 Lemma k0_km : 0 <= k0 < 240 /\ k0 <> km.
-Proof using B Rm. destruct B as (_ & Rk & N & _). split; [ exact Rk | intros ->; apply N; rewrite (u_mo km Rm); reflexivity ]. Qed.
+Proof using All. pose proof B as (_ & Rk & N & _). split; [ exact Rk | intros E; apply N; rewrite (u_mo km Rm), E; reflexivity ]. Qed.
 Lemma tk_same : forall m1 m2, (forall z ch, In (z, ch) [(12, Mint32); (60, Mfloat32); (64, Mfloat32); (68, Mfloat32)] -> Mem.load ch m2 bm z = Mem.load ch m1 bm z) ->
   (forall j, 0 <= j < 240 -> j <> km -> Mem.load Mint32 m2 pool (j * 608 + 308) = Mem.load Mint32 m1 pool (j * 608 + 308)) ->
   (forall d, d = 160 \/ d = 168 -> Mem.load Mfloat32 m2 pool (km * 608 + d) = Mem.load Mfloat32 m1 pool (km * 608 + d)) -> TK m1 -> TK m2.
-Proof using B Rm.
+Proof using All.
   intros m1 m2 E1 E2 E3 (T1 & (x & z & T2 & T3 & N) & T4 & T5 & T6). destruct k0_km as (Rk & Nk).
   split; [ rewrite E1 by (cbn [In]; auto); exact T1 | ]. split; [ exists x, z; rewrite !E1 by (cbn [In]; auto); auto | ].
   split; [ rewrite E1 by (cbn [In]; auto); exact T4 | ]. split; [ intros d D; rewrite (E3 d D); exact (T5 d D) | rewrite (E2 k0 Rk Nk); exact T6 ].
@@ -134,7 +135,7 @@ Notation Wm := (MpiSplit.W lp bm MWF ca ma).
 Lemma rg_ld : forall m1 m2, Wm m1 -> MpiSplit.Rg bm pool m1 m2 ->
   (forall ch d, 8 <= d /\ d + size_chunk ch <= 38 \/ 40 <= d /\ d + size_chunk ch <= 164 -> Mem.load ch m2 bm d = Mem.load ch m1 bm d)
   /\ forall ch d, Mem.load ch m2 pool d = Mem.load ch m1 pool d.
-Proof using Hbm Hpb.
+Proof using All.
   intros m1 m2 (_ & FW & _) Q. pose proof (MpiRows.w_gn lp bm m1 FW) as Gn. unfold MpiSplit.Rg in Q.
   split; intros ch d; [ intros D | ]; apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ Q);
     try (match goal with S : Genv.find_symbol _ _ = Some ?b |- Mem.valid_block _ ?b => exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) Gn) end).
@@ -142,7 +143,7 @@ Proof using Hbm Hpb.
   - intros i _. left. reflexivity.
 Qed.
 Lemma kf_rg : forall m1 m2, Wm m1 -> MpiSplit.Rg bm pool m1 m2 -> KF m1 -> KF m2.
-Proof using Hbm Hpb B Rm.
+Proof using All.
   intros m1 m2 W1 Q [X | X]; destruct (rg_ld m1 m2 W1 Q) as (Q1 & Q2); [ left | right ].
   - apply (kp_same m1 m2); [ apply Q1; cbn [size_chunk]; lia | intros; apply Q2 | exact X ].
   - apply (tk_same m1 m2); [ | intros; apply Q2 | intros; apply Q2 | exact X ].
@@ -151,17 +152,17 @@ Qed.
 
 (* what a memory inside the call has of the start *)
 Lemma fz : forall m1, Wm m1 -> @MF.MFzg True True G bm ms m1 /\ MF.time_same G ms m1.
-Proof using Fa SY.
+Proof using All.
   intros m1 (_ & _ & _ & _ & c1 & _ & _ & (Z & T)). split; [ exact (MF.MFz_trans G bm ms ma m1 (MF.mf_z _ _ _ _ Fa) Z) | ].
   intros b S. unfold MF.same. rewrite (T b S). exact (sy_gl _ _ _ _ SY MF.TSS b Mint32 0 (or_introl eq_refl) S).
 Qed.
 Lemma no_stopa : ~ MF.stopa bm ms.
-Proof using La Ta. intros (b & L & I). rewrite La in L. injection L as <-. rewrite (stop_intang a I) in Ta. discriminate Ta. Qed.
+Proof using All. intros (b & L & I). rewrite La in L. injection L as <-. rewrite (stop_intang a I) in Ta. discriminate Ta. Qed.
 Lemma fw : forall m1, Wm m1 -> MF.MFw G bm ms m1.
-Proof using Fa SY La Ta. intros m1 W1. destruct (fz m1 W1) as (Z & T). split; [ exact Z | ]. intros _. right. exact (conj T no_stopa). Qed.
+Proof using All. intros m1 W1. destruct (fz m1 W1) as (Z & T). split; [ exact Z | ]. intros _. right. exact (conj T no_stopa). Qed.
 
 Lemma coll_bk : forall m1 k, Wm m1 -> IF.coll_at pool km m1 k -> collided ms pool mo k /\ MF.touched m1 pool mo k.
-Proof using Fa SY AB Rm.
+Proof using All.
   intros m1 k W1 (Rk & n & i & L1 & Ri & Ri4 & L2). destruct (fz m1 W1) as (Z & _). change IF.SLOT with 608 in *.
   assert (X : MF.in_coll m1 pool mo k).
   { exists n, i. rewrite (u_mo km Rm). unfold NUMCOLL_OFF, COLL_OFF. auto. }
@@ -169,13 +170,13 @@ Proof using Fa SY AB Rm.
   pose proof (MF.mf_num _ _ _ _ Z pool mo Lo) as E1. pose proof (MF.mf_coll _ _ _ _ Z pool mo i' Lo ltac:(lia)) as E2. unfold MF.same in E1, E2.
   rewrite E1 in X1. rewrite E2 in X4. auto.
 Qed.
-Lemma mslot0 : HK.mslot G ms pool mo.
-Proof using B. exact (proj1 B). Qed.
+Lemma mslot0 : HoldKeep.mslot G ms pool mo.
+Proof using All. exact (proj1 B). Qed.
 Lemma cell_k : forall m1 k d ch, Wm m1 -> 0 <= k < 240 -> k <> km -> In (d, ch) MF.mf_cells -> Mem.load ch m1 pool (k * 608 + d) = Mem.load ch ms pool (k * 608 + d).
-Proof using Fa SY AB Rm U. intros m1 k d ch W1 Rk Nk I. exact (MF.mf_pool _ _ _ _ (proj1 (fz m1 W1)) U pool mo k d ch Lo Rk (ap k Rk Nk) I). Qed.
+Proof using All. intros m1 k d ch W1 Rk Nk I. exact (MF.mf_pool _ _ _ _ (proj1 (fz m1 W1)) U pool mo k d ch Lo Rk (ap k Rk Nk) I). Qed.
 (* a touched buddy's type is INTERACT_TEXT, or none yet *)
 Lemma bud_ty : forall k, a_bud G ms pool mo k -> collided ms pool mo k -> bud_type ms pool k.
-Proof using CN M.
+Proof using All.
   intros k Bk Ck. destruct (CN pool mo k Bk Ck) as ((la & bk & Sl & Rr & I) & _).
   destruct M as (v0 & p0 & l0 & b0 & _ & Sp & Sl0 & Rr0 & T & _). rewrite Hpb in Sp. injection Sp as <-. rewrite Sl in Sl0. injection Sl0 as <-.
   rewrite Rr in Rr0. injection Rr0 as <-. exact (T k I).
@@ -183,7 +184,7 @@ Qed.
 
 Lemma oth_step : forall m1 m2 k ty h, Wm m1 -> IF.coll_at pool km m1 k -> k <> km -> Mem.load Mint32 m1 pool (k * 608 + 304) = Some (Vint ty) ->
   In (Int.unsigned ty, h) IF.live_h -> h <> INT._interact_text -> MpiRows.AT bm pool km m1 -> MpiSplit.QUI lp bm pool k m1 m2 -> XY m1 /\ KP m1 -> XY m2 /\ KP m2.
-Proof using Fa SY AB Rm U CN M Hpb.
+Proof using All.
   intros m1 m2 k ty h W1 Hk Nk Lt Hh Nt HA (QY & (O1 & O2 & O3) & (Qz & _)) ((X1 & X2 & X3 & X4) & (D & I)).
   assert (Rk : 0 <= k < 240) by exact (proj1 Hk).
   split.
@@ -283,7 +284,7 @@ Proof using All.
     destruct Ki as [Ki | (I & _)]; [ | lia ].
     assert (HA0 : MpiRows.AT bm pool km m1).
     { destruct HA as (A1 & A2 & A3). pose proof (MF.mf_mo _ _ _ _ (proj1 (fz m1 W1))) as E. unfold MF.same in E. change MARIOOBJ_OFF with 136 in E.
-      rewrite Lo, A2 in E. injection E as E. pose proof (f_equal u E) as E1. rewrite !u_mo in E1 by assumption.
+      rewrite Lo, A2 in E. assert (E0 : Ptrofs.repr (km1 * 608) = mo) by congruence. pose proof (f_equal u E0) as E1. rewrite (u_mo km1 A1), (u_mo km Rm) in E1.
       assert (km1 = km) as -> by lia. exact (conj A1 (conj A2 A3)). }
     assert (km1 = km) as -> by exact (MpiRows.at_uniq bm pool m1 km1 km HA HA0).
     pose proof (IF.coll_ne pool km m1 (proj2 (proj2 HA)) k Hk) as Nk.
@@ -299,7 +300,7 @@ Proof using All.
   - intros m1 t1 m2 vr1 W1 X _ W2 (WY & (km1 & HA & (O1 & O2 & O3)) & (Wz & _) & WA).
     assert (km1 = km) as ->.
     { destruct HA as (A1 & A2 & _). pose proof (MF.mf_mo _ _ _ _ (proj1 (fz m1 W1))) as E. unfold MF.same in E. change MARIOOBJ_OFF with 136 in E.
-      rewrite Lo, A2 in E. injection E as E. pose proof (f_equal u E) as E1. rewrite !u_mo in E1 by assumption. lia. }
+      rewrite Lo, A2 in E. assert (E0 : Ptrofs.repr (km1 * 608) = mo) by congruence. pose proof (f_equal u E0) as E1. rewrite (u_mo km1 A1), (u_mo km Rm) in E1. lia. }
     destruct X as [(D & I) | X].
     + left. split.
       * intros b L Ib. destruct (MF.mf_dlg _ _ _ _ Wz (MF.mf_us _ _ _ _ (proj1 (fz m1 W1)) U) b L Ib) as [E | ([] & _)]. exact (D b E Ib).
@@ -366,8 +367,8 @@ Theorem touch_start : forall c m m' km v a st sx sz ox oz tm, budget_ok c -> FS 
   (* the stage facts at Mario's update *)
   contact_near ge m v -> bud_rad v -> bud_y ge m -> HoldFrame.weq v = true -> text_bud ge m ->
   0 <= km < OW.NSLOT -> gl ge m Mint32 OLP._gMarioObject 0 = Mem.load Mint32 m bm MARIOOBJ_OFF ->
-  (forall pool mo, HK.mslot ge m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) -> MF.MFw ge bm m m' ->
-  HK.his ge m' a st sx sz ox oz tm -> on_dlg v a st sx sz ox oz tm ->
+  (forall pool mo, HoldKeep.mslot ge m pool mo -> mo = Ptrofs.repr (km * OW.OSZ)) -> MF.MFw ge bm m m' ->
+  HoldKeep.his ge m' a st sx sz ox oz tm -> on_dlg v a st sx sz ox oz tm ->
   forall pool mo k0, a_bud ge m pool mo k0 -> collided m pool mo k0 ->
   forall vargs t vr, evf m (Internal mario.f_execute_mario_action) vargs t m' vr -> run_start ge m m' v a st sx sz ox oz tm pool mo k0.
 Proof using All.
@@ -378,7 +379,7 @@ Proof using All.
   destruct (CN _ _ _ B C) as (_ & Bx & Bz & _). pose proof (weq_near v Wq (c_near v Bx Bz)) as Ns. clear Bx Bz.
   assert (FFm : ffw ge bm m) by exact (proj1 (proj2 (proj2 (proj2 (proj2 Wm))))).
   assert (LVm : lvl_w ge m) by exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Wm))))))).
-  destruct (stage_atb lp bm pool k0 km m v Hbm FFm M H R (BuddyFit.sine_tab ge m (lvl_w_tabs _ _ LVm)) Gm Rk B CN C RA) as (y & AB).
+  destruct (stage_atb lp H12 bm pool k0 km m v Hbm FFm M H R (BuddyFit.sine_tab ge m (lvl_w_tabs _ _ LVm)) Gm Rk B CN C RA) as (y & AB).
   pose proof (ab_o _ _ _ _ _ _ _ _ _ AB) as Lo.
   destruct (EmaTalk.view_cells _ _ _ R) as [Ca _ Cx Cz (b1 & o1 & Co & Cox & Coz) Ct _].
   unfold gl in Ca. rewrite Hbm, CM.load_eq in Ca. change M_ACT with 12 in Ca.
