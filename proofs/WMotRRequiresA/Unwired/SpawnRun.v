@@ -202,7 +202,7 @@ Proof using All.
   apply (as_run ge HC Hcenv Hcm Rfl Hnc (p_a PS) bm bb bo ob oo Nst Nbb Nbo Sbo Ro m2 y v vx vz W2 Q2) in EV; try assumption;
     try (apply K2; [ assumption | cbn [size_chunk]; lia ]).
   destruct EV as (F3 & X3 & Z3 & y3 & Y3 & C3 & L3).
-  assert (Lo3 : LO0 ge m y -> lo y3) by (intros (T & Ly0); apply L3; exact (conj (hk_etop ge bm m m2 HK2 T) Ly0)). clear L3.
+  assert (Lo3 : LO0 ge m y -> lo y3) by (intros (T & Ly0); apply L3; exact (conj (hk_etop ge m m2 HK2 T) Ly0)). clear L3.
   assert (W3 : Mem.load Mint16signed m3 bm 118 = Some (Vint (Int.repr (-11000)))).
   { eapply fr_keep; [ exact F3 | apply K2; [ exact Lw | cbn [size_chunk]; lia ] | ]. cbn [size_chunk].
     intros i Hi [(_ & Q) | [Q | [Q | (Q & _)]]]; [ lia | exact (Nst Q) | congruence | congruence ]. }
