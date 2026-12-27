@@ -214,16 +214,21 @@ Proof using All.
   assert (KO : forall ch z, z + size_chunk ch <= u (fw_oo d) + 56 \/ u (fw_oo d) + 76 <= z -> Mem.load ch m2 (fw_bo d) z = Mem.load ch m (fw_bo d) z).
   { intros ch z R. apply (SurfXf.fr_load _ _ _ _ _ _ F3 Vbo). intros i Hi W. apply fm_bo in W. lia. }
   apply (HK.mf_hk0 G bm m m2 km); [ | exact used0 | exact Rk | exact Gm | exact Mo ].
+  refine (MF.mf_of_no G bm m m2 _ (MF.stopa_ns bm m 6450 La eq_refl)).
+  assert (GT : MF.time_same G m m2).
+  { intros b S. apply (SurfXf.fr_load _ _ _ _ _ _ F3 (sym_v _ _ S)). intros i Hi W. exact (fm_sym OLP._gTimeStopState b i ltac:(vm_compute; reflexivity) S W). }
   apply (MF.mf_off G bm Hbm m m2 d Hf F HL (proj1 F3)).
   - intros ch b z V R. exact (SurfXf.fr_load _ _ _ _ _ _ F3 V (fm_off b z _ R)).
   - intros ch z R. apply KO. unfold SZ_OBJECT in R. lia.
-  - intros _. refine (MF.us_act bm m m2 (Int.repr 6450) _ _ used0); [ rewrite KM by (cbn [size_chunk]; lia); exact La | ].
-    intros I. refine (_ (used0 (Int.repr 6450) La I)). intros _. change (Int.unsigned (Int.repr 6450)) with 6450 in I. vm_compute in I.
+  - assert (La2 : Mem.load Mint32 m2 bm 12 = Some (Vint (Int.repr 6450))) by (rewrite KM by (cbn [size_chunk]; lia); exact La).
+    refine (MF.us_act bm m m2 (Int.repr 6450) La2 _ (MF.dlg_none bm m m2 _ La2 eq_refl)).
+    change (Int.unsigned (Int.repr 6450)) with 6450. intros I. vm_compute in I.
     repeat (destruct I as [I | I]; [ discriminate I | ]). destruct I.
   - apply KM. unfold MARIOOBJ_OFF. lia.
   - apply KO. unfold NUMCOLL_OFF. lia.
   - intros i I. apply KO. unfold COLL_OFF. lia.
   - apply KO. lia.
+  - exact GT.
 Qed.
 
 (* ---- 3. the handler ---- *)

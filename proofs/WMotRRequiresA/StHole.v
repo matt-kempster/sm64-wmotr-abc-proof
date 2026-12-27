@@ -183,7 +183,7 @@ Section HK.
   Lemma hole_t : forall m m', hole0 m m' -> Q2 (LtwFrame.aki lp ws bm) m m' ->
     existsb (Pos.eqb MarioFoot.TSS) ws = false -> hole m m'.
   Proof.
-    intros m m' (A & B & C & D & Z) HQ NT. repeat (split; [assumption |]). split; [exact Z |].
+    intros m m' (A & B & C & D & Z) HQ NT. do 4 (split; [assumption |]). split; [exact Z |].
     intros b S. apply (Q2_load _ _ _ HQ). intros j Hj. split; [exact (gblk_not _ _ S NT) |].
     intros (E & _). subst b. pose proof (Genv.genv_vars_inj _ _ _ S Hbm) as X. vm_compute in X. discriminate X.
   Qed.
@@ -439,7 +439,7 @@ Section CALLS.
     match goal with H : access_mode _ = By_value _ |- _ => cbn in H; injection H as <- end.
     match goal with H : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in H; rewrite Ptrofs.unsigned_zero in H;
       pose proof (Mem.load_store_same _ _ _ _ _ _ H) as LS end.
-    intros (b & k & Sb & Lk & T). unfold MarioFoot.TSS in Sb. rewrite Hb1 in Sb. injection Sb as <-.
+    intros (b & k & Sb & Lk & T). pose proof (eq_trans (eq_sym Hb1) Sb) as X. injection X as <-.
     rewrite LS in Lk. cbn in Lk. injection Lk as <-.
     change (Int.testbit (Int.and n (Int.repr (-3))) 1 = true) in T.
     rewrite Int.bits_and in T by (vm_compute; split; [discriminate | reflexivity]).

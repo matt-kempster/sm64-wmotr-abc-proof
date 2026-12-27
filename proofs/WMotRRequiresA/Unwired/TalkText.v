@@ -282,6 +282,10 @@ Proof using All.
   { intros id b ch z S N1 N2. apply t3_ld; [ intros ->; exfalso; exact (N2 (Genv.genv_vars_inj _ _ _ S Hpb)) | intros E; exfalso; exact (sym_neq id b S N1 E) ]. }
   assert (GN : forall id b, Genv.find_symbol G id = Some b -> ~ Ple (Genv.genv_next G) b)
     by (intros id b S P; pose proof (Genv.genv_symb_range _ _ S); unfold Plt, Ple in *; lia).
+  assert (L12 : Mem.load Mint32 m3 bm 12 = Mem.load Mint32 m bm 12)
+    by (apply t3_ld; [ intros E; exfalso; exact (Npb (eq_sym E)) | intros _; cbn [size_chunk]; lia ]).
+  refine (MarioFoot.mf_of_t G bm m m3 (conj _ _) (MarioFoot.stopa_keep bm m m3 L12)).
+  2: { intros b S. apply (GL _ b _ _ S); intros E; vm_compute in E; discriminate E. }
   apply (MarioFoot.mf_dyn G bm m m3 pool (Ptrofs.repr (km * 608)) FW LV); unfold MarioFoot.same; rewrite ?U.
   - rewrite t3_nb. apply Ple_refl.
   - exact Lo.
@@ -292,7 +296,8 @@ Proof using All.
   - apply t3_ld; [ intros _; change NUMCOLL_OFF with 118; cbn [size_chunk]; lia | intros E; exfalso; exact (Npb E) ].
   - intros i I. apply t3_ld; [ intros _; change COLL_OFF with 120; cbn [size_chunk]; lia | intros E; exfalso; exact (Npb E) ].
   - apply t3_ld; [ intros _; cbn [size_chunk]; lia | intros E; exfalso; exact (Npb E) ].
-  - intros _ a _ _. exists pool, (Ptrofs.repr (km * 608)), k. split; [ exact Rk | split; [ | exact t3_us ] ].
+  - split; [ | intros _ a L _; left; rewrite <- L12; exact L ].
+    intros _ a _ _. exists pool, (Ptrofs.repr (km * 608)), k. split; [ exact Rk | split; [ | exact t3_us ] ].
     rewrite <- Lo. apply t3_ld; [ intros E; exfalso; exact (Npb (eq_sym E)) | intros _; cbn [size_chunk]; change MARIOOBJ_OFF with 136; lia ].
   - intros _ j dd ch Rj _ I. pose proof (MarioFoot.mf_cells_in _ _ I) as B. apply t3_ld; [ intros _ | intros E; exfalso; exact (Npb E) ].
     destruct (Z.eq_dec j k) as [-> | Nj]; [ | lia ].

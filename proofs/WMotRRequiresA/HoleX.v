@@ -370,7 +370,8 @@ Section HX.
         apply existsb_exists. exists level_update._gMarioStates. split; [left; reflexivity | apply Pos.eqb_refl]. }
       apply (MarioFoot.mf_hole_t ge bm Hbm m m' ob oo0 (XIDS ++ XG) Hf HL NB OBJ).
       - unfold MarioFoot.mf_freet in *. apply andb_true_iff in FR as (FR & NT). apply negb_true_iff in NT.
-        rewrite MarioFoot.mf_free_app, FR, existsb_app, NT. vm_compute. reflexivity.
+        rewrite MarioFoot.mf_free_app, FR, existsb_app. apply andb_true_intro. split; [vm_compute; reflexivity |].
+        apply negb_true_iff, orb_false_iff. split; [vm_compute; reflexivity | exact NT].
       - destruct HC as [HC | HC]; [left | right; exact HC]. rewrite existsb_app. apply orb_false_iff. split; [vm_compute; reflexivity | exact HC].
       - intros ch b z _ N Nb O. apply LD; [| left; exact Nb |].
         + intros [(id & I & S) | (id & I & S)]; [exact (N id (in_or_app _ _ _ (or_introl I)) S) | exact (N id (in_or_app _ _ _ (or_intror I)) S)].
