@@ -28,10 +28,11 @@ Local Opaque CM.load.
 Set Default Timeout 40.
 
 (* the slot's cells H may read: not the graph node (below 16), the collision
-   cells, nor the platform field *)
-Definition pd (d n : Z) : Prop := 16 <= d /\ (d + n <= 112 \/ 116 <= d /\ d + n <= 118 \/ 136 <= d /\ d + n <= 156
+   cells, the platform field, nor the animation frame (64 .. 71: the render
+   call writes it in Mario's slot, HoldRend) *)
+Definition pd (d n : Z) : Prop := 16 <= d /\ (d + n <= 64 \/ 72 <= d /\ d + n <= 112 \/ 116 <= d /\ d + n <= 118 \/ 136 <= d /\ d + n <= 156
   \/ 160 <= d /\ d + n <= 400 \/ 404 <= d /\ d + n <= 532 \/ 536 <= d /\ d + n <= 608).
-Definition PdK (d : Z) : Prop := 16 <= d < 112 \/ 116 <= d < 118 \/ 136 <= d < 156 \/ 160 <= d < 400 \/ 404 <= d < 532 \/ 536 <= d < 608.
+Definition PdK (d : Z) : Prop := 16 <= d < 64 \/ 72 <= d < 112 \/ 116 <= d < 118 \/ 136 <= d < 156 \/ 160 <= d < 400 \/ 404 <= d < 532 \/ 536 <= d < 608.
 Definition vids : list ident := [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; save_file._gSaveBuffer;
   OLP._gMarioObject; OLP._gObjectListArray; camera._gCamera; camera._gCutsceneTimer; camera._sCutsceneShot; camera._sObjectCutscene; camera._gRecentCutscene; camera._gCameraMovementFlags].
 (* the same without the camera's cells: the camera changes those (CamStep) *)
@@ -77,10 +78,10 @@ Qed.
 Lemma pd_K : forall d n, (forall i, d <= i < d + n -> PdK i) -> 0 < n -> d + n <= 608 -> pd d n.
 Proof.
   intros d n H P B. unfold pd, PdK in *. pose proof (H d ltac:(lia)) as A. split; [ lia | ].
-  assert (Q : forall c, c = 112 \/ c = 118 \/ c = 156 \/ c = 400 \/ c = 532 -> d <= c -> d + n <= c \/ d = c).
+  assert (Q : forall c, c = 64 \/ c = 112 \/ c = 118 \/ c = 156 \/ c = 400 \/ c = 532 -> d <= c -> d + n <= c \/ d = c).
   { intros c C L. destruct (Z_le_gt_dec (d + n) c); [ left; assumption | right ].
     pose proof (H c ltac:(lia)). lia. }
-  pose proof (Q 112 ltac:(auto)). pose proof (Q 118 ltac:(auto)). pose proof (Q 156 ltac:(auto)). pose proof (Q 400 ltac:(auto)).
+  pose proof (Q 64 ltac:(auto)). pose proof (Q 112 ltac:(auto)). pose proof (Q 118 ltac:(auto)). pose proof (Q 156 ltac:(auto)). pose proof (Q 400 ltac:(auto 10)).
   pose proof (Q 532 ltac:(auto 10)). lia.
 Qed.
 
