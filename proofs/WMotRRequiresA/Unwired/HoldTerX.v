@@ -271,7 +271,9 @@ Proof.
   intros Q rs k m m' HA S (go & m2 & PB & no & so & t & vr & _ & T & HP2 & _ & _ & Np & K & _ & _ & Hq) H Ts.
   assert (Et : OW.tsa G m' = OW.tsa G m2).
   { destruct HP2 as (_ & (v & V & _) & _). pose proof (proj1 (view_t lp pool la Hp Hl m2 v V)) as L. rewrite (tsa_bit lp m2 _ L). apply (tsa_bit lp m' _).
-    exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob lp PB Np) rs k m2 m' _ _ _ _ K ltac:(vm_compute; reflexivity) L). }
+    destruct (gl G m2 Mint32 HoldSame.TS 0) as [x|] eqn:Eg; [ | discriminate L ].
+    assert (N : OtherKeep.g_ok Mint32 HoldSame.TS 0 = true) by (vm_compute; reflexivity).
+    rewrite (OtherKeep.hk_gl lp pool la PB no so (pb_glob lp PB Np) rs k m2 m' Mint32 HoldSame.TS 0 x K N Eg). exact L. }
   rewrite Et, (tw_t _ _ _ _ _ _ _ _ _ T) in Ts.
   apply (H m2 PB no T); [ | exact Hq ]. apply (tw_sep m m2 HA T S). rewrite (tw_t _ _ _ _ _ _ _ _ _ T). exact Ts.
 Qed.
@@ -335,10 +337,10 @@ Proof.
     A m1 /\ (PW m0 -> PW m1) /\ forall l, CL l m0 -> CL l m1) by (intros; eapply ctr_tw; eassumption).
   destruct (TerWalk.ter_walk lp H12 bm PPX CL (fun m0 Q => proj1 (a_ow lp bm bc oc0 SafeB m0 (proj1 (proj1 Q)))) (cur_x false _ (or_introl (conj eq_refl eq_refl))) (cur_x true _ (or_intror (conj eq_refl eq_refl))))
     with (bf := bf) (fd := fd) (m := m) (vargs := vargs) (t := t) (m' := m') (vr := vr) as ((_ & Hx' & _) & _); try assumption.
-  - intros m0 b c m1 ((X & Y) & Z & S) Sb St. destruct (Ct m0 b c m1 X Sb St) as (X' & Y' & _). split; [ exact (conj X' (Y' Y)) | ].
-    split; [ | exact (ctr_sep m0 b c m1 X Sb St S) ].
+  - intros m0 b c m1 ((X & Y) & Z & S0) Sb St. destruct (Ct m0 b c m1 X Sb St) as (X' & Y' & _). split; [ exact (conj X' (Y' Y)) | ].
+    split; [ | exact (ctr_sep m0 b c m1 X Sb St S0) ].
     eapply (HoldEx.ex_glob lp bm bc oc0 SafeB) with (f := ClearKeep.pf_on); try eassumption. vm_compute. reflexivity.
   - intros l m0 b c m1 ((X & _) & _) Y Sb St. destruct (Ct m0 b c m1 X Sb St) as (_ & _ & Y'). exact (Y' l Y).
-  - exact (conj (conj (conj H0 (conj Hx (fun Ts => WallRow.lst_sep G m (Ls Ts)))) Pc) H1).
+  - exact (conj (conj (conj H0 (conj Hx (fun Ts => WallRow.lst_sep G m (proj2 Ls Ts)))) Pc) H1).
 Qed.
 End TX.

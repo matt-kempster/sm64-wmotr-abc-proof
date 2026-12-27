@@ -98,7 +98,7 @@ Lemma tcls_3 : forall t, 0 <= tcls t <= 2.
 Proof. intros t. unfold tcls, cls. repeat match goal with |- context [if ?b then _ else _] => destruct b end; lia. Qed.
 Lemma lvl_no : forall c t, nears c t -> c 3 = 1 -> big t -> ty1 t = ty2 t -> ty2 t = ty3 t -> tcls t <> 2.
 Proof.
-  intros c t ((X1 & Y1 & Z1) & (X2 & Y2 & Z2) & (X3 & Y3 & Z3)) C3 Bg E1 E2. unfold near in *. rewrite C3 in *.
+  intros c t ((X1 & Y1 & Z1) & (X2 & Y2 & Z2) & (X3 & Y3 & Z3)) C3 Bg E1 E2. unfold SurfRead.near in *. rewrite C3 in *.
   apply level_off; [ exact E1 | exact E2 | unfold ka | unfold kb | unfold kc | exact Bg ]; apply (cross_22 500); lia.
 Qed.
 Lemma fresh_miss : forall P so s c0 x y z r, 0 <= Ptrofs.unsigned so /\ Ptrofs.unsigned so + 110400 <= 4294967295 -> c0 = HM.C_STRIP \/ c0 = HM.C_ENTRY ->
@@ -118,9 +118,9 @@ Lemma old_miss : forall P so i x y z r, 0 <= Ptrofs.unsigned so -> Ptrofs.unsign
   WallOff.smiss m (slot P so i) x y z r -> WallOff.smiss m' (slot P so i) x y z r.
 Proof.
   intros P so i x y z r H0 H1 Hi K H b o Es. destruct (H b o Es) as (Rg & w & Rw & J). split; [ exact Rg | ]. exists w. split; [ | exact J ].
-  unfold slot in Es. injection Es as <- <-.
-  assert (EU : Ptrofs.unsigned (Ptrofs.repr (Ptrofs.unsigned so + 48 * i)) = Ptrofs.unsigned so + 48 * i) by (apply Ptrofs.unsigned_repr; change Ptrofs.max_unsigned with 4294967295; lia).
-  rewrite EU in *. unfold WallOff.rd_wf in *. rewrite !CM.load_eq in *.
+  assert (Eo : b = P /\ Ptrofs.unsigned o = Ptrofs.unsigned so + 48 * i).
+  { unfold slot in Es. inversion Es. split; [ reflexivity | ]. apply Ptrofs.unsigned_repr; change Ptrofs.max_unsigned with 4294967295; lia. }
+  destruct Eo as (-> & EU). rewrite EU in Rw |- *. unfold WallOff.rd_wf in *. rewrite !CM.load_eq in Rw |- *.
   rewrite !(same_ld P so i _ _ H0 H1 Hi K) by (cbn [size_chunk]; lia). exact Rw.
 Qed.
 Lemma wall_new : forall c0 hd s x y z r, c0 = HM.C_STRIP \/ c0 = HM.C_ENTRY -> HM.wall_hd G m' c0 hd -> on_list m' hd s ->
@@ -140,7 +140,7 @@ Proof.
   split; [ | split ]; intros H hd s x y z r Wh Ol A1 A2 A3 A4.
   - apply (wall_new _ hd s x y z r (or_introl eq_refl) Wh Ol A2 (fun E => False_ind _ (ne_cells E))). intros hd0 W0 O0. exact (H hd0 s x y z r W0 O0 A1 A2 A3 A4).
   - apply (wall_new _ hd s x y z r (or_intror eq_refl) Wh Ol A2); [ | intros hd0 W0 O0; exact (H hd0 s x y z r W0 O0 A1 A2 A3 A4) ].
-    intros _. unfold HM.at_gate in A1. apply andb_prop in A1 as (_ & A1). destruct (f32_ofint 2500 ltac:(lia)) as (V & Fv).
+    intros _. unfold HM.at_gate in A1. apply andb_prop in A1 as (_ & A1). destruct (WMotRWorld.PoleContact.f32_ofint 2500 ltac:(lia)) as (V & Fv).
     apply (PoleFloat.cmp_ge_true _ _ A2 Fv) in A1. unfold fi in A1. rewrite V in A1. exact A1.
   - apply (wall_new _ hd s x y z r (or_introl eq_refl) Wh Ol A2 (fun E => False_ind _ (ne_cells E))). intros hd0 W0 O0. exact (H hd0 s x y z r W0 O0 A1 A2 A3 A4).
 Qed.
