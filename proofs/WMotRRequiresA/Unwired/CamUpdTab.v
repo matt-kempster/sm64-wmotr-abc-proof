@@ -32,7 +32,6 @@ Fixpoint nrm (s : statement) : bool :=
   | _ => false end.
 Notation ce := (prog_comp_env camera.prog).
 Notation CAMP := (tptr (Tstruct camera._Camera noattr)).
-Notation CT := (Tfunction [CAMP] tvoid cc_default).
 Definition ulv : list ident := [camera._filler].
 Definition utc : ident -> fcls := ftc_of ce ch_FP ch_pins (ch_tab ++ et_sig ef_tab)%list ch_it [fC cf_SZ] camera.f_update_camera.
 Definition ugood (s : statement) : bool := good ce ulv utc fN s && nrm s && negb (mem_idf camera._c (asgd s)).
@@ -45,23 +44,24 @@ Fixpoint sq (l : list statement) (t : statement) : statement := match l with [] 
 Notation cutE := (Efield (Ederef (Etempvar camera._c CAMP) (Tstruct camera._Camera noattr)) camera._cutscene tuchar).
 Notation FLG := (Evar FLGID tshort).
 Notation IC n := (Econst_int (Int.repr n) tint).
-Definition callc (g : ident) : statement := Scall None (Evar g CT) [Etempvar camera._c CAMP].
+Definition callc (r : type) (g : ident) : statement := Scall None (Evar g (Tfunction [CAMP] r cc_default)) [Etempvar camera._c CAMP].
 Definition s_gc : statement := Sassign (Evar GCID CAMP) (Etempvar camera._c CAMP).
 Definition s_rdf : statement := Sset camera._t'60 FLG.
 Definition s_clf : statement := Ssequence (Sset camera._t'62 FLG) (Sassign FLG (Ebinop Oand (Etempvar camera._t'62 tshort) (Eunop Onotint (IC 2048) tint) tint)).
 Definition s_stf : statement := match nth 4 sp Sskip with Ssequence _ (Sifthenelse _ (Ssequence _ (Ssequence _ z)) _) => z | _ => Sskip end.
 Definition s_ini : statement := Ssequence s_rdf (Sifthenelse (Ebinop Oand (Etempvar camera._t'60 tshort) (IC 2048) tint)
-  (Ssequence (callc camera._init_camera) (Ssequence s_clf s_stf)) Sskip).
+  (Ssequence (callc tvoid camera._init_camera) (Ssequence s_clf s_stf)) Sskip).
 Definition s_rdc : statement := Sset camera._t'40 cutE.
 Definition s_yaw : statement := Sassign (Evar camera._sYawSpeed tshort) (IC 0).
 Definition s_frm : statement := Sassign (Evar camera._sFramesSinceCutsceneEnded tuchar) (IC 0).
 Definition s_rec : statement := match nth 22 sp Sskip with Ssequence _ (Sifthenelse _ _ z) => z | _ => Sskip end.
 Definition s_cut : statement := Ssequence s_rdc (Sifthenelse (Ebinop One (Etempvar camera._t'40 tuchar) (IC 0) tint)
-  (Ssequence s_yaw (Ssequence (callc camera._play_cutscene) s_frm)) s_rec).
+  (Ssequence s_yaw (Ssequence (callc tvoid camera._play_cutscene) s_frm)) s_rec).
 Definition s_get : statement := Scall (Some camera._t'5) (Evar camera._get_cutscene_from_mario_status (Tfunction [CAMP] tuchar cc_default)) [Etempvar camera._c CAMP].
 Definition s_sta : statement := Scall None (Evar camera._start_cutscene (Tfunction [CAMP; tuchar] tvoid cc_default)) [Etempvar camera._c CAMP; Etempvar camera._t'5 tuchar].
+Definition s_crs : statement := callc tshort camera._camera_course_processing.
 Lemma upd_eq : fn_body camera.f_update_camera =
-  Ssequence s_gc (sq U1 (Ssequence s_ini (sq U2 (Ssequence (callc camera._camera_course_processing) (sq U3 (Ssequence s_cut (sq U4 (Ssequence (Ssequence s_get s_sta) (sq U5 Ulast))))))))).
+  Ssequence s_gc (sq U1 (Ssequence s_ini (sq U2 (Ssequence s_crs (sq U3 (Ssequence s_cut (sq U4 (Ssequence (Ssequence s_get s_sta) (sq U5 Ulast))))))))).
 Proof. vm_compute. reflexivity. Qed.
 Lemma upd_good : forallb (forallb ugood) [U1; U2; U3; U4; U5; [Ulast; s_rdf; s_clf; s_stf; s_rdc; s_yaw; s_frm]] = true.
 Proof. vm_compute. reflexivity. Qed.
