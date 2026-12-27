@@ -899,7 +899,7 @@ Section HeightLinked12.
      its prologue, switch, epilogue, cancels call and all 18 live cases are
      proved (MvRow.mov_case_rows_all, 2026-12-25).  Split too are the
      stationary, object and cutscene ones (StatSplit): 18, 2 and 12 cases.
-     mario_process_interactions is proved whole (MpiSplit.mpi_row,
+     mario_process_interactions is proved whole (MpiGate.mpi_row,
      2026-12-25).  The last two, the standing group's cancels call
      (StaCan) and ACT_FIRST_PERSON (FpRow), needed the surface pool clause
      (PoolData.pool_w, now in FfWorld.ffw): set_camera_mode writes the

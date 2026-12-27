@@ -540,7 +540,7 @@ Section MK.
     Qed.
 
     (* Mario's footprint: a slot he collides may change its oInteractStatus, no other cell of another object moves *)
-    Lemma mk_MF : used_slot bm m' -> MarioFoot.dlg_ok bm m m' -> MarioFoot.MF ge bm m m'.
+    Lemma mk_MF : used_slot bm m' -> MarioFoot.dlg_ok bm m m' -> MarioFoot.MFt ge bm m m'.
     Proof.
       intros US DLG. pose proof FW as (_ & _ & _ & _ & Hf & _ & _ & HL).
       pose proof (us km Hkm) as Uk. pose proof HI as (U & _).
@@ -557,6 +557,10 @@ Section MK.
       assert (OBJ : MarioFoot.same m m' Mint32 bm MARIOOBJ_OFF).
       { apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sv _ _ Hbm)). intros i Hi.
         apply (IF.nfp_bm lp bm pb km m aud_ls_ids BX Hbm Hpb Hkm Hgn). unfold IF.bm_prot, MARIOOBJ_OFF in *. cbn [size_chunk] in Hi. lia. }
+      split; [| intros b S; apply (GL MarioFoot.TSS b);
+                 [ unfold IF.mpi_kept; rewrite !in_app_iff; do 3 right; left; reflexivity | exact S | |];
+                 intros ->; [pose proof (Genv.genv_vars_inj _ _ _ S Hbm) as X | pose proof (Genv.genv_vars_inj _ _ _ S Hpb) as X];
+                 vm_compute in X; discriminate X].
       apply (MarioFoot.mf_dyn ge bm m m' pb oo0 Hf HL (Mem.unchanged_on_nextblock _ _ _ U) Hmo).
       - intros ch b z V G. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U V). intros i _.
         assert (NS : forall id, Genv.find_symbol ge id <> Some b)
@@ -566,7 +570,7 @@ Section MK.
         + rewrite E in NS. exact (NS _ Hpb).
         + exact (NS _ S).
         + exact (N V).
-      - intros id b ch z I S. apply (GL id b ch z); [exact (in_or_app _ _ _ (or_intror (in_or_app _ _ _ (or_intror I)))) | exact S | |];
+      - intros id b ch z I S. apply (GL id b ch z); [exact (in_or_app _ _ _ (or_intror (in_or_app _ _ _ (or_intror (in_or_app _ _ _ (or_introl I)))))) | exact S | |];
           intros ->; revert I; [rewrite (Genv.genv_vars_inj _ _ _ S Hbm) | rewrite (Genv.genv_vars_inj _ _ _ S Hpb)];
           apply MarioFoot.mf_not_in; vm_compute; reflexivity.
       - intros b S. left. apply (GL camera._sObjectCutscene b).

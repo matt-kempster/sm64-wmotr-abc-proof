@@ -672,7 +672,7 @@ Proof.
     r0t_cases Hs; subst sz; unfold E; eplT;
       first [left; congruence | right; rewrite ?ZO; unfold SZ_OBJECT in *; lia | congruence]. }
   (* what MarioFoot.MF names *)
-  split; [apply (MarioFoot.mf_off G bm Hbm m m' _ (conj Hgn (conj (ex_intro _ _ FWF) FD)) FWF LV NBm OFF OBJ);
+  split; [refine (MarioFoot.mf_of_no G bm m m' _ (MarioFoot.stopa_ns bm m _ Hact (proj1 (forallb_forall MarioFoot.nostop POLE6) ltac:(vm_compute; reflexivity) _ Hpa))); apply (MarioFoot.mf_off G bm Hbm m m' _ (conj Hgn (conj (ex_intro _ _ FWF) FD)) FWF LV NBm OFF OBJ);
     [ destruct RC2 as (A2 & _); change (e_blk E RM) with bm in A2;
       assert (DL : MarioFoot.dlg_ok bm m m')
         by (apply (MarioFoot.dlg_act bm m m' (c_action c2) A2); intros I1; exfalso;

@@ -119,12 +119,12 @@ Section SH.
   Lemma holeP_W : forall m m', holeP m m' -> W0 m'.
   Proof. intros m m' ((A & _) & P). exact (conj A P). Qed.
   Lemma holeP_refl : forall m, W0 m -> holeP m m.
-  Proof. intros m (A & P). split; [| exact P]. split; [exact A |]. split; [reflexivity | split; [auto | split; [auto | apply MarioFoot.MF_refl]]]. Qed.
+  Proof. intros m (A & P). split; [| exact P]. split; [exact A |]. split; [reflexivity | split; [auto | split; [auto | apply MarioFoot.MFt_refl]]]. Qed.
   Lemma holeP_trans : forall m1 m2 m3, holeP m1 m2 -> holeP m2 m3 -> holeP m1 m3.
   Proof.
     intros m1 m2 m3 ((_ & K1 & R1 & F1 & MK1) & _) ((A & K2 & R2 & F2 & MK2) & P). split; [| exact P].
     split; [exact A |]. split; [intros ch z Hz; rewrite (K2 ch z Hz); exact (K1 ch z Hz) |].
-    split; [intros c Hc; exact (R2 c (R1 c Hc)) | split; [intros Hf; exact (F2 (F1 Hf)) | exact (MarioFoot.MF_trans _ _ _ _ _ MK1 MK2)]].
+    split; [intros c Hc; exact (R2 c (R1 c Hc)) | split; [intros Hf; exact (F2 (F1 Hf)) | exact (MarioFoot.MFt_trans _ _ _ _ _ MK1 MK2)]].
   Qed.
 
   (* ---- pool_w across a hole of named globals (and m->invincTimer) ---- *)

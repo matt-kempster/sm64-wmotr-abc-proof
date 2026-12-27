@@ -135,12 +135,12 @@ Proof.
   pose proof (inv_start lp bm m Hw Pw _ _ Hbind) as I0.
   destruct (obj_start lp bm m Hw) as (vo & HO).
   assert (S0 : St lp bm P1 c vo m ACT_FP m).
-  { split; [exact Hw | split; [exact Hact | split; [exact Hfr | split; [exact I | split; [exact HO |]]]]]. exists c. split; [exact Hc | exact (conj (rt_refl _ _ _) (MarioFoot.MF_refl _ _ _))]. }
+  { split; [exact Hw | split; [exact Hact | split; [exact Hfr | split; [exact I | split; [exact HO |]]]]]. exists c. split; [exact Hc | exact (conj (rt_refl _ _ _) (MarioFoot.MFt_refl _ _ _))]. }
   assert (Fin : (exists a1, St lp bm P1 c vo m a1 m') -> MarioFoot.MF G bm m m' /\ fworld lp bm m'
             /\ (exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c')
             /\ (vr = Vint Int.zero \/ fresh bm m')).
   { intros (a1 & A & _ & B & _ & _ & c' & R' & M' & K').
-    exact (conj K' (conj A (conj (ex_intro _ c' (conj R' M')) (or_intror B)))). }
+    exact (conj (MarioFoot.mf_of_no G bm m m' K' (MarioFoot.stopa_ns bm m ACT_FP Hact eq_refl)) (conj A (conj (ex_intro _ c' (conj R' M')) (or_intror B)))). }
   apply Fin. clear Fin.
   pose proof fpcheck12 as Wk. unfold fp_walk, with_ge in Wk. rewrite (ge12_ok lp H12) in Wk.
   apply andb_prop in Wk as [Wk W3]. apply andb_prop in Wk as [W1 W2].

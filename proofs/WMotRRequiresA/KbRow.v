@@ -337,7 +337,7 @@ Theorem kb_rowR : forall m m' vres c0,
   read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> fresh bm m -> PX m ->
   Run (Vptr bm Ptrofs.zero) m m' vres ->
-  (MarioFoot.MF (globalenv lp) bm m m' /\ fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+  (MarioFoot.MFt (globalenv lp) bm m m' /\ fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
   /\ (floor_nn bm m' /\ Mem.load Mint16signed m' bm WL_OFF = Mem.load Mint16signed m bm WL_OFF
       /\ Mem.load Mint16unsigned m' bm 2 = Mem.load Mint16unsigned m bm 2
       /\ Mem.load Mfloat32 m' bm QSD_OFF = Mem.load Mfloat32 m bm QSD_OFF /\ Post bm m m' vres)
@@ -877,12 +877,12 @@ Theorem kb_rowTP : forall lp (H12 : linked12 lp) bm
   Plt bm (Mem.nextblock m) -> fworld lp bm m ->
   read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> fresh bm m -> PX m ->
-  eval_funcall function_entry2 (globalenv lp) m (Internal fK) [Vptr bm Ptrofs.zero] t m' vres ->
+  eval_funcall function_entry2 (globalenv lp) m (Internal fK) [Vptr bm Ptrofs.zero] t m' vres -> MarioFoot.nostop acn = true ->
   (MarioFoot.MF (globalenv lp) bm m m' /\ fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
   /\ (stv st vres = Vint Int.zero \/ fresh bm m')
   /\ (bx -> pos_box bm m -> pos_box bm m').
 Proof.
-  intros lp H12 bm Hbm acn fK kv Hkv pcx st PX Hpcx bx Hfin Hsb m t m' vres c0 Vm W RC Hb Ha Hf HP EV.
+  intros lp H12 bm Hbm acn fK kv Hkv pcx st PX Hpcx bx Hfin Hsb m t m' vres c0 Vm W RC Hb Ha Hf HP EV NS.
   set (Run := fun (v : val) (m0 m1 : mem) (r : val) =>
     exists t0, eval_funcall function_entry2 (globalenv lp) m0 (Internal fK) [v] t0 m1 r).
   set (Post := fun (b : block) (m0 m1 : mem) (r : val) =>
@@ -909,7 +909,8 @@ Proof.
     rewrite (I _ _ _ E0). discriminate. }
   destruct (kb_rowR lp H12 bm Hbm acn kv Hkv pcx PX Hpcx bx Run Post HR HCL m m' vres c0 Vm W RC Hb Ha Hf HP
               (ex_intro _ t EV)) as (FW & (NN & K1 & K2 & _ & (RT & SB)) & BX).
-  split; [exact FW |]. split; [| exact BX].
+  destruct FW as (KT & FW).
+  split; [exact (conj (MarioFoot.mf_of_no _ _ _ _ KT (MarioFoot.stopa_ns bm m acn Ha NS)) FW) |]. split; [| exact BX].
   apply (fresh_ret bm m m' (stv st vres) Hf RT); [| exact K1 | exact K2 | exact NN].
   intros L. rewrite Ha in L. apply SB. congruence.
 Qed.
@@ -928,23 +929,23 @@ Theorem kb_rowT : forall lp (H12 : linked12 lp) bm
   Plt bm (Mem.nextblock m) -> fworld lp bm m ->
   read_cells bm m c0 -> budget_ok c0 ->
   Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> fresh bm m ->
-  eval_funcall function_entry2 (globalenv lp) m (Internal fK) [Vptr bm Ptrofs.zero] t m' vres ->
+  eval_funcall function_entry2 (globalenv lp) m (Internal fK) [Vptr bm Ptrofs.zero] t m' vres -> MarioFoot.nostop acn = true ->
   (MarioFoot.MF (globalenv lp) bm m m' /\ fworld lp bm m' /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
   /\ (stv st vres = Vint Int.zero \/ fresh bm m')
   /\ (bx -> pos_box bm m -> pos_box bm m').
 Proof.
-  intros lp H12 bm Hbm acn fK kv Hkv pcx st Hpcx bx Hfin Hsb m t m' vres c0 Vm W RC Hb Ha Hf EV.
+  intros lp H12 bm Hbm acn fK kv Hkv pcx st Hpcx bx Hfin Hsb m t m' vres c0 Vm W RC Hb Ha Hf EV NS.
   exact (kb_rowTP lp H12 bm Hbm acn fK kv Hkv pcx st (fun _ => True)
-           (fun m gp E c0 A B C _ => Hpcx m gp E c0 A B C) bx Hfin Hsb m t m' vres c0 Vm W RC Hb Ha Hf I EV).
+           (fun m gp E c0 A B C _ => Hpcx m gp E c0 A B C) bx Hfin Hsb m t m' vres c0 Vm W RC Hb Ha Hf I EV NS).
 Qed.
 
 (* ... for a walk that keeps throwMatrix (the airborne cases) *)
 Definition kb_row lp (H12 : linked12 lp) bm Hbm acn fK (K : kfinal lp acn fK) :=
-  fun Hsb m t m' vr c Vm Hw Hc Hb Hact Hfr Hev =>
+  fun Hsb m t m' vr c Vm Hw Hc Hb Hact Hfr Hev NS =>
   let X := kb_rowT lp H12 bm Hbm acn fK _ (incl_appl _ (incl_refl _)) [] false
     (fun _ _ _ _ _ _ _ _ _ _ f H => False_ind _ H) True (kfinal_T lp acn fK K)
     (match Hsb with or_introl N => or_introl N | or_intror Q => or_intror (conj eq_refl Q) end
-       : Int.eq (Int.repr acn) (Int.repr SB_ACT) = false \/ (false = false /\ kret0 lp acn fK)) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev
+       : Int.eq (Int.repr acn) (Int.repr SB_ACT) = false \/ (false = false /\ kret0 lp acn fK)) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev NS
   in conj (proj1 X) (conj (proj1 (proj2 X)) (proj2 (proj2 X) I)).
 
 (* ---- the airborne cases, with five rows proved ---- *)
@@ -979,21 +980,21 @@ Proof.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
     exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (kb_kfinal lp H12 Hdma Hsq Hsqf _ _ sbcheck12 eq_refl)
-             (or_intror (kb_kret0 lp H12 Hdma Hsq Hsqf _ _ sb0check12)) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
+             (or_intror (kb_kret0 lp H12 Hdma Hsq Hsqf _ _ sb0check12)) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev eq_refl)). }
   destruct (Pos.eq_dec f AIR._act_backward_air_kb) as [-> | Hne3].
   { pose proof (bkb_label n Hin) as ->.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_air lp H12) dm_bkb Hr) as ->.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
     exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (kb_kfinal lp H12 Hdma Hsq Hsqf _ _ bkbcheck12 eq_refl)
-             (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
+             (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev eq_refl)). }
   destruct (Pos.eq_dec f AIR._act_forward_air_kb) as [-> | Hne4].
   { pose proof (fkb_label n Hin) as ->.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_air lp H12) dm_fkb Hr) as ->.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
     exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (kb_kfinal lp H12 Hdma Hsq Hsqf _ _ fkbcheck12 eq_refl)
-             (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
+             (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev eq_refl)). }
   exact (Hrest n f fd v Hin Hne Hne1 Hne2 Hne3 Hne4 Hr).
 Qed.
 
@@ -1018,7 +1019,7 @@ Proof.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
     exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (gp_kfinal lp H12 Hdma Hsq Hsqf)
-             (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
+             (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev eq_refl)). }
   exact (Hrest n f fd v Hin Hne Hne1 Hne2 Hne3 Hne4 Hne5 Hr).
 Qed.
 
@@ -1043,7 +1044,7 @@ Proof.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
     exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (kb_kfinal lp H12 Hdma Hsq Hsqf _ _ dvcheck12 eq_refl)
-             (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
+             (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev eq_refl)). }
   exact (Hrest n f fd v Hin Hne Hne1 Hne2 Hne3 Hne4 Hne5 Hne6 Hr).
 Qed.
 (* the other two no-A cases (butt-slide air, slide kick) keep their
@@ -1068,14 +1069,14 @@ Proof.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
     exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (rl_kfinal_all lp H12 Hdma Hsq Hsqf _ _ rlfcheck12)
-             (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
+             (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev eq_refl)). }
   destruct (Pos.eq_dec f AIR._act_backward_rollout) as [-> | Hne8].
   { pose proof (br_label n Hin) as ->.
     pose proof (resolve_pin_fd lp _ _ _ _ (linked12_LO_air lp H12) dm_br Hr) as ->.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
     exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (rl_kfinal_all lp H12 Hdma Hsq Hsqf _ _ rlbcheck12)
-             (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
+             (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev eq_refl)). }
   exact (Hrest n f fd v Hin Hne Hne1 Hne2 Hne3 Hne4 Hne5 Hne6 Hne7 Hne8 Hr).
 Qed.
 
@@ -1103,7 +1104,7 @@ Proof.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
     exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (bs_kfinal_all lp H12 Hdma Hsq Hsqf _ bscheck12)
-             (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
+             (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev eq_refl)). }
   exact (Hrest n f fd v Hin Hne Hne1 Hne2 Hne3 Hne4 Hne5 Hne6 Hne7 Hne8 Hne9 Hr).
 Qed.
 
@@ -1120,7 +1121,7 @@ Proof.
     intros m t m' vr c Hok Hw (-> & Hact & Hfr) Hok' Hc Hb Hev.
     destruct Hok as (Vm & _).
     exact (kb_reshape _ _ _ _ _ (kb_row lp H12 bm Hbm _ _ (sk_kfinal_all lp H12 Hdma Hsq Hsqf _ skcheck12)
-             (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev)). }
+             (or_introl eq_refl) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev eq_refl)). }
   exfalso. pose proof (air_case_fns_in n f Hin) as I. unfold air_case_fns in I.
   repeat (destruct I as [I | I]; [symmetry in I; contradiction |]). exact I.
 Qed.

@@ -52,7 +52,7 @@ Section MR.
 
   (* what a call leaves, from the cells c before it *)
   Definition OUT (m m' : mem) (c : cells) : Prop :=
-    MarioFoot.MF ge bm m m' /\
+    MarioFoot.MFt ge bm m m' /\
     fworld lp bm m' /\ mpi_in bm m' /\ FR m' /\ exists c', read_cells bm m' c' /\ MCh c c'.
 
   (* Mario's object is slot km; his collided list holds NULL or other slots *)
@@ -198,7 +198,7 @@ Section MR.
                       m k ty t m' vr I0 Hk Lt Hev)). }
     destruct (IP.pole_val lp H12 bm pb km m AUD Hbm Hpb Hkm Hgn Hmo Hhe Hri Hac Hcl m k ty t m' vr I0 Hk Hev)
       as [(-> & _) | (_ & G)].
-    { split; [apply MarioFoot.MF_refl | split; [exact FW | split; [exact HIn | split; [exact HF |]]]]. exists c. split; [exact Hc | apply rt_refl]. }
+    { split; [apply MarioFoot.MFt_refl | split; [exact FW | split; [exact HIn | split; [exact HF |]]]]. exists c. split; [exact Hc | apply rt_refl]. }
     assert (Ety : Int.unsigned ty = INTERACT_POLE).
     { unfold IF.live_h in Hh. cbn [In] in Hh.
       destruct Hh as [E | [E | [E | [E | [E | [E | []]]]]]]; pose proof (f_equal snd E) as E1;
@@ -267,7 +267,7 @@ Section MR.
                       m k ty t m' vr I0 Hk Lt Hev)). }
     destruct (IP.cannon_val lp H12 bm pb km m AUD Hbm Hpb Hkm Hgn Hmo Hhe Hri Hac m k ty t m' vr I0 Hk Hev)
       as [-> | ((LA & S0a & S0b) & LU & U)].
-    { split; [apply MarioFoot.MF_refl | split; [exact FW | split; [exact HIn | split; [exact HF |]]]]. exists c. split; [exact Hc | apply rt_refl]. }
+    { split; [apply MarioFoot.MFt_refl | split; [exact FW | split; [exact HIn | split; [exact HF |]]]]. exists c. split; [exact Hc | apply rt_refl]. }
     assert (Ety : Int.unsigned ty = INTERACT_CANNON_BASE).
     { unfold IF.live_h in Hh. cbn [In] in Hh.
       destruct Hh as [E | [E | [E | [E | [E | [E | []]]]]]]; pose proof (f_equal snd E) as E1;

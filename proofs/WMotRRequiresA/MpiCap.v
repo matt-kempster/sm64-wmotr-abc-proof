@@ -348,11 +348,11 @@ Section MC.
       eapply HoleX.hx_cut_nw with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := pb)
         (oo0 := Ptrofs.repr (km * 608)) (ow := 56) (wl := 0); eassumption. }
     split.
-    { apply (MarioFoot.MF_trans _ _ _ _ _ K0).
-      eapply HoleX.hx_MF with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := pb)
+    { apply (MarioFoot.MFt_trans _ _ _ _ _ K0).
+      refine (proj1 (_ : MarioFoot.MFt ge bm m m' /\ MarioFoot.MF ge bm m m')). eapply HoleX.hx_MFt with (XG := CapAudio.cap_ids) (m := m) (m' := m') (ob := pb)
         (oo0 := Ptrofs.repr (km * 608)) (ow := 56) (wl := 0);
         lazymatch goal with
-        | |- MarioFoot.mf_free _ = true => vm_compute; reflexivity
+        | |- MarioFoot.mf_freet _ = true => vm_compute; reflexivity
         | |- _ \/ _ => left; vm_compute; reflexivity
         | _ => eassumption
         end. }

@@ -642,13 +642,12 @@ Proof.
        rewrite Ly' in L1. rewrite Lh' in L2. injection L1 as <-. injection L2 as <-. exact SLK. }
   split.
   { (* the stores: the statics, level_trigger_warp's globals and Mario's state *)
-    apply (MarioFoot.mf_hole ge bm Hbm m m' _ _ (XIDS ++ UG) Hf HL NB (ff_Lo _ _ _ _ F)).
+    apply (MarioFoot.mf_hole_t ge bm Hbm m m' _ _ (XIDS ++ UG) Hf HL NB (ff_Lo _ _ _ _ F)).
     - vm_compute. reflexivity.
     - left. vm_compute. reflexivity.
     - intros ch b z V N Nb _. apply (LD ch b z V); [| intros E; exfalso; exact (Nb E)].
       intros [(id & I & S) | (id & I & S)]; [exact (N id (in_or_app _ _ _ (or_introl I)) S) | exact (N id (in_or_app _ _ _ (or_intror I)) S)].
-    - apply KMm. vm_compute. reflexivity.
-    - apply MarioFoot.us_keep. intros o [-> | [-> | ->]]; apply KMm; vm_compute; reflexivity. }
+    - intros o [-> | [-> | ->]]; apply KMm; vm_compute; reflexivity. }
   split; [exact (ux_fworld lp bm Hbm m m' d Hgn F FD NB PM LD CLK FLn SLn CLn INn HAU HWW HCT Hw) |].
   split.
   - (* the height cells: S_refresh, or S_oob *)

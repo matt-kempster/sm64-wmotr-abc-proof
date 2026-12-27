@@ -140,7 +140,7 @@ Section MS.
   Hypothesis Hb0 : budget_ok c0.
   Variable m00 : mem.
   Definition W (m : mem) : Prop :=
-    mem_ok m /\ fworld lp bm m /\ mpi_in bm m /\ FR m /\ exists c, read_cells bm m c /\ MCh c0 c /\ MarioFoot.MF ge bm m00 m.
+    mem_ok m /\ fworld lp bm m /\ mpi_in bm m /\ FR m /\ exists c, read_cells bm m c /\ MCh c0 c /\ MarioFoot.MFt ge bm m00 m.
 
   Lemma w_bud : forall c, MCh c0 c -> budget_ok c.
   Proof.
@@ -148,10 +148,10 @@ Section MS.
                        wmotr_cannon wmotr_cannons_proved c0 c Hb0).
   Qed.
 
-  Lemma w_out : forall m1 m c, mem_ok m -> OUT m1 m c -> MCh c0 c -> MarioFoot.MF ge bm m00 m1 -> W m.
+  Lemma w_out : forall m1 m c, mem_ok m -> OUT m1 m c -> MCh c0 c -> MarioFoot.MFt ge bm m00 m1 -> W m.
   Proof.
     intros m1 m c Hok (K & A & B & C & c' & D & E) H K0. split; [exact Hok |]. split; [exact A |]. split; [exact B |].
-    split; [exact C |]. exists c'. split; [exact D | exact (conj (rt_trans _ _ _ _ _ H E) (MarioFoot.MF_trans _ _ _ _ _ K0 K))].
+    split; [exact C |]. exists c'. split; [exact D | exact (conj (rt_trans _ _ _ _ _ H E) (MarioFoot.MFt_trans _ _ _ _ _ K0 K))].
   Qed.
 
   Lemma ok_same : forall m m', mem_ok m -> MWF m' -> Ple (Mem.nextblock m) (Mem.nextblock m') ->
@@ -623,7 +623,8 @@ Proof.
   apply seq_inv in Hx as [(t6 & le6 & m6 & t7 & Hx & _) | (Hx & _)]; exact (P _ _ _ _ Hx).
 Qed.
 
-Theorem mpi_row : forall lp (H12 : linked12 lp) bm (MWF : mem -> Prop),
+(* THE ROW but for who owns a time stop: MFt, not MF.  MpiGate.mpi_row closes that *)
+Theorem mpi_rowT : forall lp (H12 : linked12 lp) bm (MWF : mem -> Prop),
   Genv.find_symbol (lp_ge lp) level_update._gMarioStates = Some bm ->
   (forall m v, mem_ok_lp bm MWF m -> gms_val lp v m -> marg_ok bm [v]) ->
   (forall mm mm' ch (delta : Z) vv,
@@ -631,8 +632,11 @@ Theorem mpi_row : forall lp (H12 : linked12 lp) bm (MWF : mem -> Prop),
       Mem.store ch mm bm delta vv = Some mm' -> MWF mm') ->
   int_leaves lp bm MWF -> AudioInv.ls_frame_ai lp -> FpuFloor.sqrtf_spec ->
   forall fd v, resolves lp mario._mario_process_interactions fd ->
-    seg_okR lp bm MWF fd [v] (row_pre lp bm mario._mario_process_interactions v)
-      (post_of bm mario._mario_process_interactions).
+  forall m t m' vr c, mem_ok_lp bm MWF m -> fworld lp bm m -> row_pre lp bm mario._mario_process_interactions v m ->
+    mem_ok_lp bm MWF m' -> read_cells bm m c -> budget_ok c -> eval_funcall function_entry2 (lp_ge lp) m fd [v] t m' vr ->
+    MarioFoot.MFt (lp_ge lp) bm m m' /\ fworld lp bm m'
+    /\ (exists c', read_cells bm m' c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c')
+    /\ post_of bm mario._mario_process_interactions m' vr.
 Proof.
   intros lp H12 bm MWF Hbm Hgms Hwin (Lg & Lt & Lh & Lk) Hlsf Hsq fd v (b & Hs & Hf)
     m t m' vr c Hok FW ((Hgv & Hx) & Hsp) Hok' Hc Hb Hev.
@@ -644,7 +648,7 @@ Proof.
   assert (HIn : mpi_in bm m) by (unfold spre, is_mpi in Hsp; rewrite Pos.eqb_refl in Hsp; exact Hsp).
   assert (HF : FR bm m) by (unfold xpre, is_fk in Hx; rewrite Pos.eqb_refl, !orb_true_r in Hx; exact Hx).
   assert (HW : W lp bm MWF c m m)
-    by (split; [exact Hok | split; [exact FW | split; [exact HIn | split; [exact HF | exists c; split; [exact Hc | exact (conj (rt_refl _ _ _) (MarioFoot.MF_refl _ _ _))]]]]]).
+    by (split; [exact Hok | split; [exact FW | split; [exact HIn | split; [exact HF | exists c; split; [exact Hc | exact (conj (rt_refl _ _ _) (MarioFoot.MFt_refl _ _ _))]]]]]).
   destruct (mpi_W lp H12 bm pb MWF Hbm Hpb Hwin Lg Lt (fun hid f A B m0 ty mo o => Lh hid f A B m0 ty pb mo o) Lk
               Hlsf Hsq c Hb m m t m' vr HW Hev) as (_ & A & _ & C & c' & D1 & D2 & D3).
   split; [exact D3 | split; [exact A | split; [exists c'; exact (conj D1 D2) |]]].

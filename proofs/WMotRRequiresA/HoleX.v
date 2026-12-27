@@ -332,20 +332,20 @@ Section HX.
       ozx b z (size_chunk ch) -> Mem.load ch m' b z = Mem.load ch m b z.
     Hypothesis CLK : forall gp, closed_by gp m -> syms_mapped ge gp -> gp bm <> None ->
       exists gp', (forall b, gp b <> None -> gp' b <> None) /\ closed_by gp' m' /\ syms_mapped ge gp'.
-    (* what MarioFoot.MF names is kept, when XG has none of it (sObjectCutscene kept, or CUTSCENE_READ_MESSAGE) *)
-    Theorem hx_MF : ffw ge bm m -> lvl_w ge m -> MarioFoot.mf_free XG = true ->
+    (* what MarioFoot.MFz names is kept, when XG has none of it (sObjectCutscene kept, or CUTSCENE_READ_MESSAGE) *)
+    Theorem hx_MFz : ffw ge bm m -> lvl_w ge m -> MarioFoot.mf_free XG = true ->
       (existsb (Pos.eqb camera._sObjectCutscene) XG = false
        \/ forall b, Genv.find_symbol ge camera._sObjectCutscene = Some b ->
             Mem.load Mint8unsigned m' b 0 = Mem.load Mint8unsigned m b 0
             \/ Mem.load Mint8unsigned m' b 0 = Some (Vint MarioFoot.READ_MESSAGE)) ->
-      MarioFoot.MF ge bm m m'.
+      MarioFoot.MFz ge bm m m'.
     Proof.
       intros Hf HL FR HC.
       assert (BM : forall ch z, hzi z (size_chunk ch) -> Mem.load ch m' bm z = Mem.load ch m bm z).
       { intros ch z H. apply (LD ch bm z); [| right; exact H | left; exact NBO].
         apply (nchg_safe _ _ Hbm); [vm_compute; reflexivity | | vm_compute; reflexivity].
         apply existsb_exists. exists level_update._gMarioStates. split; [left; reflexivity | apply Pos.eqb_refl]. }
-      apply (MarioFoot.mf_hole ge bm Hbm m m' ob oo0 (XIDS ++ XG) Hf HL NB OBJ).
+      refine (proj1 (MarioFoot.mf_hole ge bm Hbm m m' ob oo0 (XIDS ++ XG) Hf HL NB OBJ _ _ _ _ _)).
       - rewrite MarioFoot.mf_free_app, FR. vm_compute. reflexivity.
       - destruct HC as [HC | HC]; [left | right; exact HC]. rewrite existsb_app. apply orb_false_iff. split; [vm_compute; reflexivity | exact HC].
       - intros ch b z _ N Nb O. apply LD; [| left; exact Nb |].
@@ -355,6 +355,36 @@ Section HX.
       - apply MarioFoot.us_keep. intros o Ho. apply BM. unfold MARIOOBJ_OFF, USED_OFF in Ho.
         destruct Ho as [-> | [-> | ->]]; hsi.
     Qed.
+    (* ... and the time-stop word, when XG does not have it either *)
+    Theorem hx_MFt : ffw ge bm m -> lvl_w ge m -> MarioFoot.mf_freet XG = true ->
+      (existsb (Pos.eqb camera._sObjectCutscene) XG = false
+       \/ forall b, Genv.find_symbol ge camera._sObjectCutscene = Some b ->
+            Mem.load Mint8unsigned m' b 0 = Mem.load Mint8unsigned m b 0
+            \/ Mem.load Mint8unsigned m' b 0 = Some (Vint MarioFoot.READ_MESSAGE)) ->
+      MarioFoot.MFt ge bm m m' /\ MarioFoot.MF ge bm m m'.
+    Proof.
+      intros Hf HL FR HC.
+      assert (BM : forall ch z, hzi z (size_chunk ch) -> Mem.load ch m' bm z = Mem.load ch m bm z).
+      { intros ch z H. apply (LD ch bm z); [| right; exact H | left; exact NBO].
+        apply (nchg_safe _ _ Hbm); [vm_compute; reflexivity | | vm_compute; reflexivity].
+        apply existsb_exists. exists level_update._gMarioStates. split; [left; reflexivity | apply Pos.eqb_refl]. }
+      apply (MarioFoot.mf_hole_t ge bm Hbm m m' ob oo0 (XIDS ++ XG) Hf HL NB OBJ).
+      - unfold MarioFoot.mf_freet in *. apply andb_true_iff in FR as (FR & NT). apply negb_true_iff in NT.
+        rewrite MarioFoot.mf_free_app, FR, existsb_app, NT. vm_compute. reflexivity.
+      - destruct HC as [HC | HC]; [left | right; exact HC]. rewrite existsb_app. apply orb_false_iff. split; [vm_compute; reflexivity | exact HC].
+      - intros ch b z _ N Nb O. apply LD; [| left; exact Nb |].
+        + intros [(id & I & S) | (id & I & S)]; [exact (N id (in_or_app _ _ _ (or_introl I)) S) | exact (N id (in_or_app _ _ _ (or_intror I)) S)].
+        + destruct O as [O | O]; [left; exact O | right]. unfold ohz. unfold MarioFoot.ocell in O. lia.
+      - intros o Ho. apply BM. unfold MARIOOBJ_OFF, USED_OFF in Ho.
+        destruct Ho as [-> | [-> | ->]]; hsi.
+    Qed.
+    Corollary hx_MF : ffw ge bm m -> lvl_w ge m -> MarioFoot.mf_freet XG = true ->
+      (existsb (Pos.eqb camera._sObjectCutscene) XG = false
+       \/ forall b, Genv.find_symbol ge camera._sObjectCutscene = Some b ->
+            Mem.load Mint8unsigned m' b 0 = Mem.load Mint8unsigned m b 0
+            \/ Mem.load Mint8unsigned m' b 0 = Some (Vint MarioFoot.READ_MESSAGE)) ->
+      MarioFoot.MF ge bm m m'.
+    Proof. intros A B C D. exact (proj2 (hx_MFt A B C D)). Qed.
     (* Mario's hitboxHeight (bytes 508..511, inside the hole) after: 100.0f
        or 160.0f (FfWorld.ff_HH) *)
     Hypothesis HHX : ffw_hh m' ob oo0.

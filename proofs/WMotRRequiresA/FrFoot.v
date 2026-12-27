@@ -6,17 +6,17 @@
 (*   kr         the region: the cells, the globals, new blocks               *)
 (*   fr_walk    the walk, with a check on calls                              *)
 (*   ps_kr, msfv_kr    play_sound, mario_set_forward_vel                     *)
-(* Not used by a capstone yet.                                              *)
+(* Used by MpiGate.                                                         *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Maps AST Integers Floats Values Memory Events
   Globalenvs Ctypes Cop Clight ClightBigstep Linking Ctypesdefs Errors.
 From SM64.Generated Require mario level_update audio_external.
 From SM64.Proofs Require Import MarioModel.LinkedTwelve Interp.LinkGenv MarioModel.RealFrameLinked.
-From SM64.Proofs Require MarioModel.AudioBodies.
+From SM64.Proofs Require MarioModel.AudioBodies MarioModel.CensusV2.
 From SM64.Proofs.WMotRRequiresA Require Import FpWalk SurfXf.
 From SM64.Proofs.WMotRRequiresA Require FrameSplit LsContract SndXc UmiFoot InteractFoot RenderAnim ObjLoop CollWalk.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidReal.
+From SM64.Proofs.WMotRRequiresA Require ObjPhase.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -126,13 +126,26 @@ Variable lp : Clight.program.
 Hypothesis H12 : linked12 lp.
 Local Notation G := (lp_ge lp).
 Variable bm : block.
+Definition Qs : reg := fun b _ => LsContract.gblk G SndXc.ps_globals b.
+Lemma ps_real : forall m va t m' vr, eval_funcall function_entry2 G m (Internal audio_external.f_play_sound) va t m' vr -> fr Qs m m'.
+Proof.
+  intros m va t m' vr H.
+  set (blks := flat_map (fun g => match Genv.find_symbol G g with Some b => [b] | None => [] end) SndXc.ps_globals).
+  assert (HB : forall g b, CensusV2.mem_id g SndXc.ps_globals = true -> Genv.find_symbol G g = Some b -> In b blks).
+  { intros g b Hm Hs. apply existsb_exists in Hm as (x & Ix & Ex). apply Pos.eqb_eq in Ex. subst x.
+    apply in_flat_map. exists g. split; [ exact Ix | rewrite Hs; left; reflexivity ]. }
+  destruct (AudioBodies.fp_body lp SndXc.ps_globals blks HB m audio_external.f_play_sound eq_refl SndXc.ps_walk _ _ _ _ H) as (U & N & _).
+  split; [ rewrite N; apply Ple_refl | ]. apply (Mem.unchanged_on_implies _ _ _ _ U).
+  intros b z (_ & K) _ (I & _). apply K. apply in_flat_map in I as (g & Ig & I).
+  destruct (Genv.find_symbol G g) as [b'|] eqn:S; [ | destruct I ]. destruct I as [<- | []]. exists g. split; assumption.
+Qed.
 Lemma ps_kr : forall cells gl b fd m va t m' vr, (forall x, In x SndXc.ps_globals -> In x gl) ->
   Genv.find_symbol G audio_external._play_sound = Some b -> Genv.find_funct G (Vptr b Ptrofs.zero) = Some fd ->
   eval_funcall function_entry2 G m fd va t m' vr -> fr (kr lp bm cells gl) m m'.
 Proof.
   intros cells gl b fd m va t m' vr I S F H.
   rewrite (ObjPhase.fun_of lp _ _ _ (linked12_LO_audio_external lp H12) IF.dm_ps _ _ S F) in H.
-  eapply fr_impl; [ | exact (LidReal.ps_real lp m va t m' vr H) ]. intros b0 z _ (x & Ix & Sx). right. exists x. auto.
+  eapply fr_impl; [ | exact (ps_real m va t m' vr H) ]. intros b0 z _ (x & Ix & Sx). right. exists x. auto.
 Qed.
 Definition msfv_cells : list (Z * Z) := [(72, 4); (80, 4); (84, 4); (88, 4); (92, 4)].
 Lemma msfv_chk : AudioBodies.lw_chk (set0 mario._m) (sto0 mario._m msfv_cells []) (fun _ _ _ => false) (fn_body mario.f_mario_set_forward_vel) = true.

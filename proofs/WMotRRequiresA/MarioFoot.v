@@ -17,8 +17,15 @@
 (* No dialog starts by itself (mf_dlg): ACT_WAITING_FOR_DIALOG or          *)
 (*   ACT_READING_NPC_DIALOG after is his action before, or he has touched   *)
 (*   an INTERACT_TEXT object (`talked`: a buddy or a sign, interact_text).  *)
-(* It says nothing of gTimeStopState, the dialog and sound globals, Mario's *)
-(* state, or the rest of his object.                                        *)
+(* A stop request set after has an owner (mf_time, time_ok): his action     *)
+(*   after is one of stop_acts, or the time-stop word is kept and his       *)
+(*   action before was none of them.  Inside a handler this is FALSE:       *)
+(*   act_putting_on_cap sets ACT_IDLE and only then clears the request.     *)
+(*   So the walks prove MFz (all but mf_time), or MFt (MFz, and the         *)
+(*   time-stop word kept), and the whole handler is closed by mf_of_t or,   *)
+(*   where it calls enable / disable_time_stop, by StCut's request state.   *)
+(* It says nothing of the dialog and sound globals, Mario's state, or the   *)
+(* rest of his object.                                                      *)
 (*   mf_off    MF from a walk's frame (KbRow's OFF and OBJ).  The camera is *)
 (*             off the walk's regions by lvl_w (cam_pins + cam_w).          *)
 (*   mf_dyn    MF from a call that changes only globals off mf_ids, Mario's *)
@@ -58,6 +65,13 @@ Qed.
 (* a frame's start: Mario's cells and the memory (FrameSplit.FS) *)
 Record start := { st_c :> cells; st_m : mem }.
 Definition READ_MESSAGE : int := Int.repr 171.
+Definition TSS : ident := object_list_processor._gTimeStopState.
+(* his actions that call enable_time_stop: automatic dialog, star dances (exit, water, no exit), sign,
+   save dialog, putting on the cap (Unwired/LidCensus.stop_acts reads them off the dispatcher) *)
+Definition stop_acts : list Z := [536875781; 4866; 4867; 4871; 4872; 4903; 4925].
+
+(* the case acn is none of them *)
+Definition nostop (acn : Z) : bool := negb (existsb (Z.eqb (Int.unsigned (Int.repr acn))) stop_acts).
 
 Definition same (m m' : mem) (ch : memory_chunk) (b : block) (z : Z) : Prop := Mem.load ch m' b z = Mem.load ch m b z.
 
@@ -93,7 +107,14 @@ Definition dlg_ok (m m' : mem) : Prop :=
 (* what a call does to the action and usedObj *)
 Definition act_ok (m m' : mem) : Prop := (used_slot bm m -> used_slot bm m') /\ (used_slot bm m -> dlg_ok m m').
 
-Record MF (m m' : mem) : Prop := {
+(* gTimeStopState: the word kept, its request bit (TIME_STOP_ENABLED) *)
+Definition time_same (m m' : mem) : Prop := forall b, Genv.find_symbol ge TSS = Some b -> same m m' Mint32 b 0.
+Definition treq (m : mem) : Prop :=
+  exists b n, Genv.find_symbol ge TSS = Some b /\ Mem.load Mint32 m b 0 = Some (Vint n) /\ Z.testbit (Int.unsigned n) 1 = true.
+Definition stopa (m : mem) : Prop := exists a, Mem.load Mint32 m bm 12 = Some (Vint a) /\ In (Int.unsigned a) stop_acts.
+Definition time_ok (m m' : mem) : Prop := treq m' -> stopa m' \/ (time_same m m' /\ ~ stopa m).
+
+Record MFz (m m' : mem) : Prop := {
   mf_nb : Ple (Mem.nextblock m) (Mem.nextblock m');
   mf_gl : forall id b ch z, In id mf_ids -> Genv.find_symbol ge id = Some b -> same m m' ch b z;
   mf_cut : forall b, Genv.find_symbol ge camera._sObjectCutscene = Some b ->
@@ -117,14 +138,56 @@ Record MF (m m' : mem) : Prop := {
     same m m' Mint32 b (u (Ptrofs.add o (Ptrofs.repr d)));
   mf_surf : forall hd b o ch d, part_head ge m hd -> on_list m hd (Vptr b o) -> 0 <= d -> d + size_chunk ch <= 48 ->
     same m m' ch b (u (Ptrofs.add o (Ptrofs.repr d))) }.
+Definition MFt (m m' : mem) : Prop := MFz m m' /\ time_same m m'.
+Record MF (m m' : mem) : Prop := { mf_z :> MFz m m'; mf_time : time_ok m m' }.
 
-Lemma MF_refl : forall m, MF m m.
+Lemma stopa_dec : forall m, stopa m \/ ~ stopa m.
+Proof.
+  intros m. unfold stopa. destruct (Mem.load Mint32 m bm 12) as [[| a | | | |] |];
+    try (right; intros (x & E & _); discriminate E).
+  destruct (in_dec Z.eq_dec (Int.unsigned a) stop_acts) as [I | N]; [ left; exists a; auto | ].
+  right. intros (x & E & I). injection E as <-. exact (N I).
+Qed.
+Lemma stopa_no : forall m a, Mem.load Mint32 m bm 12 = Some (Vint a) ->
+  existsb (Z.eqb (Int.unsigned a)) stop_acts = false -> ~ stopa m.
+Proof.
+  intros m a L N (x & E & I). rewrite L in E. injection E as <-.
+  assert (T : existsb (Z.eqb (Int.unsigned a)) stop_acts = true) by (apply existsb_exists; exists (Int.unsigned a); split; [ exact I | apply Z.eqb_refl ]).
+  congruence.
+Qed.
+Lemma stopa_ns : forall m acn, Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) -> nostop acn = true -> ~ stopa m.
+Proof. intros m acn L N. apply (stopa_no m _ L). apply negb_true_iff. exact N. Qed.
+Lemma stopa_keep : forall m m', same m m' Mint32 bm 12 -> stopa m -> stopa m'.
+Proof. intros m m' E (a & L & I). exists a. rewrite E. auto. Qed.
+Lemma treq_bk : forall m m', time_same m m' -> treq m' -> treq m.
+Proof. intros m m' E (b & n & S & L & T). exists b, n. rewrite (E b S) in L. auto. Qed.
+Lemma time_same_trans : forall m1 m2 m3, time_same m1 m2 -> time_same m2 m3 -> time_same m1 m3.
+Proof. intros m1 m2 m3 A B b S. exact (eq_trans (B b S) (A b S)). Qed.
+Lemma time_ok_trans : forall m1 m2 m3, time_ok m1 m2 -> time_ok m2 m3 -> time_ok m1 m3.
+Proof.
+  intros m1 m2 m3 A B T. destruct (B T) as [S | (E & N)]; [ left; exact S | ].
+  destruct (A (treq_bk _ _ E T)) as [S | (E1 & N1)]; [ destruct (N S) | ].
+  right. exact (conj (time_same_trans _ _ _ E1 E) N1).
+Qed.
+(* THE CLOSING of a call that keeps the time-stop word *)
+Lemma mf_of_t : forall m m', MFt m m' -> (stopa m -> stopa m') -> MF m m'.
+Proof.
+  intros m m' (K & E) S. split; [ exact K | ]. intros _. destruct (stopa_dec m) as [Y | N]; [ left; exact (S Y) | right; exact (conj E N) ].
+Qed.
+Lemma mf_of_no : forall m m', MFt m m' -> ~ stopa m -> MF m m'.
+Proof. intros m m' K N. apply (mf_of_t m m' K). intros S. destruct (N S). Qed.
+
+Lemma MFz_refl : forall m, MFz m m.
 Proof. intros m. split; intros; try reflexivity; try assumption; try (left; reflexivity). intros a L _. left. exact L. Qed.
+Lemma MFt_refl : forall m, MFt m m.
+Proof. intros m. split; [ apply MFz_refl | intros b _; reflexivity ]. Qed.
+Lemma MF_refl : forall m, MF m m.
+Proof. intros m. exact (mf_of_t m m (MFt_refl m) (fun S => S)). Qed.
 
 (* ---- the lists read the same ---- *)
 Section TWO.
 Variables m m' : mem.
-Hypothesis K : MF m m'.
+Hypothesis K : MFz m m'.
 Lemma part_iff : forall hd, part_head ge m' hd <-> part_head ge m hd.
 Proof.
   intros hd. unfold part_head. split; intros (id & bp & o & I & S & L); exists id, bp, o; (split; [ exact I | split; [ exact S | ] ]);
@@ -170,7 +233,7 @@ Proof.
 Qed.
 End TWO.
 
-Lemma MF_trans : forall m1 m2 m3, MF m1 m2 -> MF m2 m3 -> MF m1 m3.
+Lemma MFz_trans : forall m1 m2 m3, MFz m1 m2 -> MFz m2 m3 -> MFz m1 m3.
 Proof.
   intros m1 m2 m3 A B.
   assert (MO : forall v, Mem.load Mint32 m1 bm MARIOOBJ_OFF = Some v -> Mem.load Mint32 m2 bm MARIOOBJ_OFF = Some v)
@@ -199,6 +262,10 @@ Proof.
   - intros hd b o ch d P O D1 D2.
     exact (eq_trans (mf_surf _ _ B hd b o ch d (proj2 (part_iff _ _ A hd) P) (on_fw _ _ A hd _ P O) D1 D2) (mf_surf _ _ A hd b o ch d P O D1 D2)).
 Qed.
+Lemma MFt_trans : forall m1 m2 m3, MFt m1 m2 -> MFt m2 m3 -> MFt m1 m3.
+Proof. intros m1 m2 m3 (A & S) (B & T). exact (conj (MFz_trans _ _ _ A B) (time_same_trans _ _ _ S T)). Qed.
+Lemma MF_trans : forall m1 m2 m3, MF m1 m2 -> MF m2 m3 -> MF m1 m3.
+Proof. intros m1 m2 m3 [A S] [B T]. exact (Build_MF _ _ (MFz_trans _ _ _ A B) (time_ok_trans _ _ _ S T)). Qed.
 
 (* ---- from a walk's frame ---- *)
 Hypothesis Hbm : Genv.find_symbol ge level_update._gMarioStates = Some bm.
@@ -328,7 +395,7 @@ Theorem mf_offP : forall m m' d, ffw ge bm m -> ffw_facts ge bm m d -> lvl_w ge 
   same m m' Mint16signed (fw_bo d) (u (fw_oo d) + NUMCOLL_OFF) ->
   (forall i, 0 <= i < 4 -> same m m' Mint32 (fw_bo d) (u (fw_oo d) + COLL_OFF + 4 * i)) ->
   same m m' Mfloat32 (fw_bo d) (u (fw_oo d) + 504) ->
-  MF m m'.
+  MFt m m'.
 Proof.
   intros m m' d (GN & _ & _) F LV NB OFF PC IST US MO NC CC RAD.
   assert (MS : forall pool mo, Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) -> pool = fw_bo d /\ mo = fw_oo d).
@@ -339,6 +406,7 @@ Proof.
   assert (GK : forall id b ch z, existsb (Pos.eqb id) (level_update._gMarioStates :: object_list_processor._gObjectPool :: ffw_reg_ids) = false ->
     Genv.find_symbol ge id = Some b -> same m m' ch b z)
     by (intros id b ch z N S; exact (OFF ch b z (GB id b S) (not_rblk _ _ _ _ (sym_off m d id b F N S)))).
+  split; [ | intros b S; exact (GK TSS b _ _ ltac:(vm_compute; reflexivity) S) ].
   split.
   - exact NB.
   - intros id b ch z I S. refine (GK id b ch z _ S). revert id I S. intros id I _.
@@ -369,7 +437,7 @@ Theorem mf_off : forall m m' d, ffw ge bm m -> ffw_facts ge bm m d -> lvl_w ge m
   same m m' Mint16signed (fw_bo d) (u (fw_oo d) + NUMCOLL_OFF) ->
   (forall i, 0 <= i < 4 -> same m m' Mint32 (fw_bo d) (u (fw_oo d) + COLL_OFF + 4 * i)) ->
   same m m' Mfloat32 (fw_bo d) (u (fw_oo d) + 504) ->
-  MF m m'.
+  MFt m m'.
 Proof.
   intros m m' d Hf F LV NB OFF OBJ US. apply (mf_offP m m' d Hf F LV NB OFF); [ | | exact US ].
   - intros _ k dd ch R N I. apply OBJ. unfold apart_mo in N. pose proof (mf_cells_in _ _ I). unfold SZ_OBJECT. lia.
@@ -404,7 +472,7 @@ Theorem mf_dyn : forall m m' pool mo, ffw ge bm m -> lvl_w ge m ->
   act_ok m m' ->
   (used_slot bm m -> forall k d ch, 0 <= k < 240 -> apart_mo mo k -> In (d, ch) mf_cells -> same m m' ch pool (k * 608 + d)) ->
   (used_slot bm m -> forall k, 0 <= k < 240 -> apart_mo mo k -> same m m' Mint32 pool (k * 608 + MF_IST) \/ touched m pool mo k) ->
-  MF m m'.
+  MFz m m'.
 Proof.
   intros m m' pool mo (_ & (d & F) & _) LV NB LO DY GL CUT MO NC CC RAD US PC IST.
   pose proof (ff_W _ _ _ _ F) as (_ & _ & _ & W4 & _ & W6 & _).
@@ -431,12 +499,13 @@ Lemma mf_reg : forall m m' gp vs pool mo, Wff ge m gp SZ_SURFACE vs -> keepR vs 
   (forall b, Genv.find_symbol ge camera._sObjectCutscene = Some b -> same m m' Mint8unsigned b 0) ->
   (forall bc b o, Genv.find_symbol ge camera._gCamera = Some bc -> Mem.load Mint32 m bc 0 = Some (Vptr b o) ->
     same m m' Mint8unsigned b (u o + 48)) ->
-  MF m m'.
+  time_same m m' ->
+  MFt m m'.
 Proof.
-  intros m m' gp vs pool mo W R NB LO KM KO GL CUT CAM.
+  intros m m' gp vs pool mo W R NB LO KM KO GL CUT CAM TM.
   assert (P : forall pool' mo', Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool' mo') -> pool' = pool)
     by (intros pool' mo' L; congruence).
-  split.
+  split; [ | exact TM ]. split.
   - exact NB.
   - exact GL.
   - intros b S. left. exact (CUT b S).
@@ -471,7 +540,7 @@ Theorem mf_hole : forall m m' pool mo (W : list ident), ffw ge bm m -> lvl_w ge 
   (forall ch b z, Plt b (Mem.nextblock m) -> (forall id, In id W -> Genv.find_symbol ge id <> Some b) -> b <> bm ->
      b <> pool \/ ocell (z - u mo) (size_chunk ch) -> same m m' ch b z) ->
   same m m' Mint32 bm MARIOOBJ_OFF -> act_ok m m' ->
-  MF m m'.
+  MFz m m' /\ (existsb (Pos.eqb TSS) W = false -> time_same m m').
 Proof.
   intros m m' pool mo W Hf HL NB LO NW HC LD MO US.
   pose proof Hf as (_ & (d & F) & _).
@@ -496,6 +565,7 @@ Proof.
       assert (T : existsb (Pos.eqb id) W = true) by (apply existsb_exists; exists id; split; [ exact I | apply Pos.eqb_refl ]). congruence.
     - intros ->. exact (N1 (SI _ _ _ S Hbm)).
     - left. intros ->. exact (N2 (SI _ _ _ S Sp)). }
+  split; [ | intros N b S; apply (G1 TSS b _ _ S N); intros E; vm_compute in E; discriminate E ].
   apply (mf_dyn m m' pool mo Hf HL NB LO).
   - intros ch b z V G. apply LD; [ exact V | | | ].
     + intros id _ S. exact (GN _ _ S G).
@@ -519,13 +589,32 @@ Proof.
   - intros _ k K A. left. apply OP. unfold apart_mo in A. unfold ocell, MF_IST. cbn [size_chunk]. lia.
 Qed.
 
+(* ... and keeps the time-stop word *)
+Definition mf_freet (W : list ident) : bool := mf_free W && negb (existsb (Pos.eqb TSS) W).
+Theorem mf_hole_t : forall m m' pool mo (W : list ident), ffw ge bm m -> lvl_w ge m ->
+  Ple (Mem.nextblock m) (Mem.nextblock m') ->
+  Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo) ->
+  mf_freet W = true ->
+  (existsb (Pos.eqb camera._sObjectCutscene) W = false
+   \/ forall b, Genv.find_symbol ge camera._sObjectCutscene = Some b ->
+        same m m' Mint8unsigned b 0 \/ Mem.load Mint8unsigned m' b 0 = Some (Vint READ_MESSAGE)) ->
+  (forall ch b z, Plt b (Mem.nextblock m) -> (forall id, In id W -> Genv.find_symbol ge id <> Some b) -> b <> bm ->
+     b <> pool \/ ocell (z - u mo) (size_chunk ch) -> same m m' ch b z) ->
+  (forall o, o = MARIOOBJ_OFF \/ o = 12 \/ o = USED_OFF -> same m m' Mint32 bm o) ->
+  MFt m m' /\ MF m m'.
+Proof.
+  intros m m' pool mo W Hf HL NB LO NW HC LD MO. apply andb_true_iff in NW as (NW & NT). apply negb_true_iff in NT.
+  destruct (mf_hole m m' pool mo W Hf HL NB LO NW HC LD (MO _ (or_introl eq_refl)) (us_keep m m' MO)) as (K & T).
+  pose proof (conj K (T NT) : MFt m m') as KT. split; [ exact KT | ].
+  exact (mf_of_t m m' KT (stopa_keep m m' (MO 12 (or_intror (or_introl eq_refl))))).
+Qed.
+
 (* a call that changes only Mario's state *)
 Lemma mf_bm : forall m m', ffw ge bm m -> lvl_w ge m -> Ple (Mem.nextblock m) (Mem.nextblock m') ->
   (forall ch b z, b <> bm -> same m m' ch b z) ->
   (forall o, o = MARIOOBJ_OFF \/ o = 12 \/ o = USED_OFF -> same m m' Mint32 bm o) -> MF m m'.
 Proof.
   intros m m' Hf HL NB LD MO. pose proof Hf as (_ & (d & F) & _).
-  exact (mf_hole m m' _ _ [] Hf HL NB (ff_Lo _ _ _ _ F) eq_refl (or_introl eq_refl) (fun ch b z _ _ N _ => LD ch b z N)
-           (MO _ (or_introl eq_refl)) (us_keep m m' MO)).
+  exact (proj2 (mf_hole_t m m' _ _ [] Hf HL NB (ff_Lo _ _ _ _ F) eq_refl (or_introl eq_refl) (fun ch b z _ _ N _ => LD ch b z N) MO)).
 Qed.
 End MF.

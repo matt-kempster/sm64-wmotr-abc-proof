@@ -1347,7 +1347,7 @@ Section FrameSplit.
     fworld m -> MF ge bm m m'.
   Proof.
     intros m m' ch lo v mb mo Hst Hmo Hmb Hlo Hw. pose proof Hw as (_ & _ & _ & _ & Hf & _ & _ & HL).
-    apply (mf_hole ge bm (fworld_bm m Hw) m m' mb mo [] Hf HL).
+    apply (mf_hole_t ge bm (fworld_bm m Hw) m m' mb mo [] Hf HL).
     - rewrite (Mem.nextblock_store _ _ _ _ _ _ Hst). apply Ple_refl.
     - exact Hmo.
     - reflexivity.
@@ -1355,8 +1355,7 @@ Section FrameSplit.
     - intros ch' b z _ _ _ H. apply (Mem.load_store_other _ _ _ _ _ _ Hst). unfold ocell, O_INTERACT_STATUS, RAW_OFF in *.
       destruct H as [N | H]; [left; exact N | right].
       destruct Hlo as [(-> & ->) | (-> & ->)]; cbn [size_chunk]; lia.
-    - apply (Mem.load_store_other _ _ _ _ _ _ Hst). left. exact (not_eq_sym Hmb).
-    - apply us_keep. intros o _. apply (Mem.load_store_other _ _ _ _ _ _ Hst). left. exact (not_eq_sym Hmb).
+    - intros o _. apply (Mem.load_store_other _ _ _ _ _ _ Hst). left. exact (not_eq_sym Hmb).
   Qed.
 
   Lemma obj_store_FS : forall (c0 : MarioFoot.start) m m' ch lo v mb mo,

@@ -116,7 +116,8 @@ Proof.
   destruct (kb_rowR lp H12 bm Hbm 6450 (kvK 6450 G) (incl_appl _ (incl_refl _)) [] (fun _ => True)
               (fun _ _ _ _ _ _ _ _ _ _ _ f H => False_ind _ H) True Run (fun _ _ _ _ => True) HR HCL
               m m' vres c0 Vm W RC Hb Ha Hf I (ex_intro _ t EV)) as (FW & (_ & K1 & _) & _).
-  exact (conj FW K1).
+  destruct FW as (KT & FW).
+  exact (conj (conj (MarioFoot.mf_of_no _ _ _ _ KT (MarioFoot.stopa_ns bm m 6450 Ha eq_refl)) FW) K1).
 Qed.
 
 Theorem sp_row : forall q, grp_case_row lp bm MWF q 6450 CUT._act_spawn_no_spin_airborne.

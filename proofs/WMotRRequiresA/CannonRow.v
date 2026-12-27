@@ -444,7 +444,7 @@ Proof.
     - right. right. rewrite <- Euo. exists yc. exact (conj Hyc P1).
     - left. apply (OBK k MarioFoot.MF_IST Mint32 Ap); [discriminate | discriminate |]. rewrite Euo. exact (UAP k k0 Nk). }
   (* what MarioFoot.MF names *)
-  split; [apply (MarioFoot.mf_offP G bm Hbm m m' _ (conj Hgn (conj (ex_intro _ _ FWF) FD)) FWF LV NBm OFF PCU PIU);
+  split; [refine (MarioFoot.mf_of_no G bm m m' _ (MarioFoot.stopa_no bm m _ Hact ltac:(vm_compute; reflexivity))); apply (MarioFoot.mf_offP G bm Hbm m m' _ (conj Hgn (conj (ex_intro _ _ FWF) FD)) FWF LV NBm OFF PCU PIU);
     [ exact (MarioFoot.us_used bm m m' _ Hact IcU KUsed (CM 136 Mint32 ltac:(mem_tac))
         (MarioFoot.dlg_none bm m m' (c_action c2) (proj1 RC2) ltac:(rewrite Hac2; vm_compute; reflexivity)))
       | exact (CM 136 Mint32 ltac:(mem_tac))

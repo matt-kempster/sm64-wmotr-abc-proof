@@ -116,12 +116,14 @@ Proof.
                       Hmarg wl_fo ltac:(lia) eq_refl Ew)). }
     apply seq_inv in H as [(t1 & le1 & m1 & t2 & H1 & _) | (t1 & H1 & _)]; exact (K _ _ _ _ _ H1). }
   subst v. destruct Hok as (Vm & _).
+  assert (NS : MarioFoot.nostop n = true)
+    by exact (proj1 (forallb_forall (fun x => MarioFoot.nostop (fst x)) obj_case_list) ltac:(vm_compute; reflexivity) _ Hin).
   destruct (ocn_labels n f Hin) as (Hg & Hnl & Hsb).
   assert (NX : forall f0, In f0 ocnpcx -> fact_nlt NBF f0).
   { intros f0 [<- | [<- | []]]; cbn [fact_nlt nlt]; repeat split; unfold Plt, NBF, RM; reflexivity. }
   destruct (kb_rowT lp H12 bm Hbm n OBJ.f_check_common_object_cancels _ (incl_refl _) ocnpcx true ocn_start False
               (mv_kfinal lp H12 Hdma Hsq Hsqf None mergeS n _ ocnpcx true NX ocn_no_help (ocn_walk_in n f Hin) Hg Hnl)
-              (or_introl Hsb) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev) as ((K & W & C) & [X | F] & _).
+              (or_introl Hsb) m t m' vr c Vm Hw Hc Hb Hact Hfr Hev NS) as ((K & W & C) & [X | F] & _).
   - discriminate X.
   - exact (conj K (conj W (conj C F))).
 Qed.

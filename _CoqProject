@@ -333,6 +333,8 @@ proofs/WMotRRequiresA/MpiCap.v
 proofs/WMotRRequiresA/MpiPush.v
 proofs/WMotRRequiresA/MpiText.v
 proofs/WMotRRequiresA/MpiSplit.v
+proofs/WMotRRequiresA/FrFoot.v
+proofs/WMotRRequiresA/MpiGate.v
 proofs/WMotRRequiresA/UmiFoot.v
 proofs/WMotRRequiresA/GeoFoot.v
 proofs/WMotRRequiresA/GeoCalls.v
@@ -591,7 +593,6 @@ proofs/WMotRRequiresA/Unwired/TalkPush.v
 proofs/WMotRRequiresA/Unwired/TalkRun.v
 proofs/WMotRRequiresA/Unwired/TalkText.v
 proofs/WMotRRequiresA/Unwired/TalkStart.v
-proofs/WMotRRequiresA/Unwired/FrFoot.v
 proofs/WMotRRequiresA/Unwired/EmaCalls.v
 proofs/WMotRRequiresA/Unwired/GeoStay.v
 proofs/WMotRRequiresA/Unwired/MpiStay.v
