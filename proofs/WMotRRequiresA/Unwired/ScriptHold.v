@@ -662,7 +662,7 @@ Ltac hdl op id f Hid Hhb Hfd Hev :=
   rewrite E in Hid; injection Hid as <-;
   rewrite (BX.fun_bs lp H12 id f ltac:(vm_compute; reflexivity) _ _ Hhb Hfd) in Hev; clear E.
 Ltac pre B := intros m st w id hb fd t m' vr Hst HQ HV HI Hw Ho Hid Hhb Hfd Hev; cbv beta in HQ, HI;
-  let Hw' := fresh "Hw'" in pose proof Hw as Hw'; rewrite HQ in Hw'; apply (is_c st w m Hst HQ Hw' ltac:(rewrite Ho; first [ assumption | discriminate ])) in HI; pose proof (cst_bw _ HI) as B; pose proof (proj1 (proj2 (word3 _ _ Hst HQ Hw'))) as Rw; rewrite Ho in Rw.
+  let Hw' := fresh "Hw'" in pose proof Hw as Hw'; rewrite HQ in Hw'; apply (is_c st w m Hst HQ Hw' ltac:(rewrite Ho; first [ (intros X9; discriminate X9) | assumption ])) in HI; pose proof (cst_bw _ HI) as B; pose proof (proj1 (proj2 (word3 _ _ Hst HQ Hw'))) as Rw; rewrite Ho in Rw.
 Notation pf_cu := (SlotUpd.pf_cu lp pool bcc k0).
 Lemma fin0 : forall op st l st' m', succs st = Some l -> In st' l -> VM m' st' -> CST m' ->
   exists l0 st0, succs st = Some l0 /\ In st0 l0 /\ VM m' st0
@@ -769,7 +769,7 @@ Proof.
   assert (K : HK m m').
   { constructor.
     - intros i j Hi I _. apply Rk; [ unfold LU.Dk; intros; lia | exact (trk_rng pool la rs m0 Vr i j Hi I) ].
-    - intros ch b z v N1 _ L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _ (E & _). apply N1. exists OLP._gObjectPool. split; [ left; reflexivity | rewrite E; exact Hp ].
+    - intros ch b z v N1 _ _ L. apply (fr_keep _ _ _ _ _ _ _ R L). intros i _ (E & _). apply N1. exists OLP._gObjectPool. split; [ left; reflexivity | rewrite E; exact Hp ].
     - apply (CH.rgs_ex lp pool la Hp Hl rs m0 N0 PBr m m' A R); [ | | exact (hk_r _ _ _ _ _ _ _ _ _ _ B) ].
       + intros j i Hj Hi (_ & j' & Hj' & Q). unfold OSZ in *. lia.
       + intros i (E & _). revert E. ne Hl Hp. }
@@ -929,7 +929,7 @@ Qed.
 Hypothesis Rn0 : runs G pool m0 k0 S0 = true.
 Definition CONC (m' : mem) : Prop := HK m0 m' /\ LK m0 m' /\ same_scr pool k0 m0 m' /\ LSR m0 m' /\ GX m'.
 (* after the last command *)
-Definition TAIL (m3 : mem) (m' : mem) : Prop := exists st' bF le t3 le3 m6 out, v_s st' = S0 /\ VM m3 st'
+Definition TAIL (m3 : mem) (m' : mem) : Prop := exists st' bF le t3 le3 m6 out, v_s st' = S0 /\ BX.Vo lp pool oo m3 st'
   /\ exec_stmt function_entry2 G empty_env le m3 BX.COU_POST t3 le3 m6 out /\ ~ Mem.valid_block m0 bF /\ fr (fun b _ => b = bF) m6 m'.
 Lemma core_tail : forall m3 m', CSX m3 -> TAIL m3 m' -> CONC m'.
 Proof.
