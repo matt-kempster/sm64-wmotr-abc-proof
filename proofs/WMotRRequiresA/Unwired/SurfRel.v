@@ -27,7 +27,8 @@ Definition SEP (ge : genv) (m : mem) : Prop := forall bnp bdp P no, Genv.find_sy
   Genv.find_symbol ge SL._gDynamicSurfacePartition = Some bdp -> Mem.load Mint32 m bnp 0 = Some (Vptr P no) -> sep1 ge P no bdp m.
 Definition slot (P : block) (so : ptrofs) (i : Z) : val := Vptr P (Ptrofs.repr (Ptrofs.unsigned so + 48 * i)).
 Definition fresh (P : block) (so : ptrofs) (m : mem) (z : Z) (s : val) : Prop := exists i t cx cz, 0 <= i < 2300 /\ s = slot P so i
-  /\ tri P so m i t (fl8 (twfl t)) /\ spans t cx cz /\ z = 8 * (48 * cz + 3 * cx + tcls t) /\ GEO t.
+  /\ tri P so m i t (fl8 (twfl t)) /\ spans t cx cz /\ z = 8 * (48 * cz + 3 * cx + tcls t) /\ GEO t
+  /\ exists b o, Mem.load Mint32 m P (Ptrofs.unsigned so + 48 * i + 44) = Some (Vptr b o).
 Definition WR (ge : genv) (m m' : mem) : Prop := forall bnp bsp bdp P no so, OW.pool_lay no so ->
   Genv.find_symbol ge SL._sSurfaceNodePool = Some bnp -> Genv.find_symbol ge SL._sSurfacePool = Some bsp ->
   Genv.find_symbol ge SL._gDynamicSurfacePartition = Some bdp ->
@@ -49,15 +50,23 @@ Proof.
   rewrite Ptrofs.add_unsigned in E. rewrite !(Ptrofs.unsigned_repr) in E by (change Ptrofs.max_unsigned with 4294967295; rewrite ?Ptrofs.unsigned_repr by (change Ptrofs.max_unsigned with 4294967295; lia); lia).
   exact E.
 Qed.
+Lemma ob_slot : forall P no so m m' i, OW.pool_lay no so -> 0 <= i < 2300 -> same_slot P so m m' i ->
+  Mem.load Mint32 m' P (Ptrofs.unsigned so + 48 * i + 44) = Mem.load Mint32 m P (Ptrofs.unsigned so + 48 * i + 44).
+Proof.
+  intros P no so m m' i LY Hi K. pose proof (lay no so LY) as Hl. pose proof (K Mint32 44 ltac:(lia) ltac:(cbn [size_chunk]; lia)) as E. cbn [Mem.loadv] in E.
+  rewrite Ptrofs.add_unsigned in E. rewrite !(Ptrofs.unsigned_repr) in E by (change Ptrofs.max_unsigned with 4294967295; rewrite ?Ptrofs.unsigned_repr by (change Ptrofs.max_unsigned with 4294967295; lia); lia).
+  exact E.
+Qed.
 Lemma wr_t : forall ge a b c, WR ge a b -> WR ge b c -> WR ge a c.
 Proof.
   intros ge a b c A B bnp bsp bdp P no so LY S1 S2 S3 L1 L2. destruct (A _ _ _ _ _ _ LY S1 S2 S3 L1 L2) as (M1 & M2 & A').
   destruct (B _ _ _ _ _ _ LY S1 S2 S3 M1 M2) as (N1 & N2 & B'). split; [ exact N1 | split; [ exact N2 | ] ]. intros id bp z s Hp O.
   destruct (B' id bp z s Hp O) as [(O1 & K) | N]; [ | right; exact N ].
-  destruct (A' id bp z _ Hp O1) as [(O0 & K0) | (E & j & t & cx & cz & Hj & Ej & T & R)].
+  destruct (A' id bp z _ Hp O1) as [(O0 & K0) | (E & j & t & cx & cz & Hj & Ej & T & R1 & R2 & R3 & bo & oo & R4)].
   - left. split; [ exact O0 | ]. intros i Hi Ei ch d D0 D1. rewrite (K i Hi Ei ch d D0 D1). exact (K0 i Hi Ei ch d D0 D1).
   - right. split; [ exact E | ]. exists j, t, cx, cz.
-    split; [ exact Hj | split; [ exact Ej | split; [ exact (tri_slot P no so b c j t _ LY Hj (K j Hj Ej) T) | exact R ] ] ].
+    split; [ exact Hj | split; [ exact Ej | split; [ exact (tri_slot P no so b c j t _ LY Hj (K j Hj Ej) T) | split; [ exact R1 | split; [ exact R2 | split; [ exact R3 | ] ] ] ] ] ].
+    exists bo, oo. rewrite (ob_slot P no so b c j LY Hj (K j Hj Ej)). exact R4.
 Qed.
 Lemma wr_r : forall ge m, WR ge m m.
 Proof. intros ge m bnp bsp bdp P no so LY S1 S2 S3 L1 L2. split; [ exact L1 | split; [ exact L2 | ] ]. intros id bp z s Hp O. left. split; [ exact O | intros i _ _ ch d _ _; reflexivity ]. Qed.
@@ -91,9 +100,10 @@ Proof.
   intros y Hy [[(E & _) | [(E & _) | [(_ & Q) | [(j & Hj & (_ & Q)) | [(_ & Q) | (E & _)]]]]] | F];
     [ exact (Gl _ _ Sna (eq_sym E)) | exact (Gl _ _ Ssa (eq_sym E)) | lia | lia | lia | exact (Gl _ _ Sdp (eq_sym E)) | exact (proj1 (AX _ _ F) eq_refl) ].
 Qed.
-Lemma wr_adds : forall Tv, adds ge P no so bdp Tv m m' a a1 -> (forall t, Tv t -> GEO t) -> SEP ge m' /\ WR ge m m'.
+Lemma wr_adds : forall Tv, adds ge P no so bdp Tv m m' a a1 -> (forall t, Tv t -> GEO t) ->
+  (forall i, a <= i < a1 -> exists b o, Mem.load Mint32 m' P (Ptrofs.unsigned so + 48 * i + 44) = Some (Vptr b o)) -> SEP ge m' /\ WR ge m m'.
 Proof.
-  intros Tv [Sp On] HT. pose proof (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr) as L'.
+  intros Tv [Sp On] HT HO. pose proof (g_st _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr) as L'.
   pose proof (g_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Gr) as Ga. split.
   - intros b1 b2 P1 no1 S1 S2 L1. rewrite Snp in S1. injection S1 as <-. rewrite Sdp in S2. injection S2 as <-.
     rewrite (l_np _ _ _ _ _ _ _ _ _ _ _ _ _ L') in L1. injection L1 as <- <-. exact Sp.
@@ -104,6 +114,6 @@ Proof.
     + left. split; [ exact O0 | ]. intros i Hi Ei. apply old_slot. destruct O0 as (hd & ns & ss & Lh & K & I).
       destruct (l_ok _ _ _ _ _ _ _ _ _ _ _ _ _ L _ _ _ _ Hp Lh) as (ns1 & ss1 & K1 & _ & J). destruct (nl_det _ _ _ _ _ _ K1 _ _ K) as (-> & ->).
       destruct (J s I) as (j & Hj & Ej). rewrite Ej in Ei. pose proof (slot_inj P no so j i LY ltac:(lia) Hi Ei) as <-. exact Hj.
-    + right. split; [ exact E | ]. exists i, t, cx, cz. split; [ lia | split; [ exact Es | split; [ exact T | split; [ exact Sn | split; [ exact Ez | exact (HT t Ht) ] ] ] ] ].
+    + right. split; [ exact E | ]. exists i, t, cx, cz. split; [ lia | split; [ exact Es | split; [ exact T | split; [ exact Sn | split; [ exact Ez | split; [ exact (HT t Ht) | exact (HO i Hi) ] ] ] ] ] ].
 Qed.
 End ONE.

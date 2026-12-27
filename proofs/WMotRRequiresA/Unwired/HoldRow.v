@@ -438,7 +438,7 @@ Proof.
   rewrite (Kg SL._gSurfacesAllocated b Mint32 0 ltac:(unfold SurfObj.ldr; cbn [app In]; tauto) Sb). reflexivity.
 Qed.
 Theorem box_row : forall rs k m m' lst lst', RUN k m m' -> A m -> PW m -> OW.tsa G m = false -> OW.rings m pool la = Some rs -> In k (nth 9 rs []) ->
-  OW.runs G pool m k OW.BOXS = true -> OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS -> In k lst -> CL lst m -> nxt k lst lst' -> done rs lst' m' /\ XR (fun _ _ m2 => OtherKeep.same_scr pool k m2 m' /\ ListRel.LSR G k m2 m') rs k m m'.
+  OW.runs G pool m k OW.BOXS = true -> OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS -> In k lst -> CL lst m -> nxt k lst lst' -> done rs lst' m' /\ XR (fun _ _ m2 => (OtherKeep.same_scr pool k m2 m' /\ ListRel.LSR G k m2 m') /\ SurfMore.SM G (OW.slot_v pool k) m2 m') rs k m m'.
 Proof.
   intros rs k m m' lst lst' (go & m2 & t & vr & Sgo & T & Lc & Ev) HA HP Ts Rg Ik Rk Bd Il HC Nx.
   rewrite <- (run_ctr m m2 k T (proj1 (a_ow lp bm bc oc0 SafeB m HA))) in Bd. rewrite <- (tw_t _ _ T) in Ts.
@@ -455,7 +455,7 @@ Proof.
   { intros PB no so bnp bsp bna bsa bdp S1' S2 S3 S4 S5 L2 L1.
     destruct (room m2 12 Ls ltac:(lia) Bd PB no so bnp bsp bna bsa bdp S1' S2 S3 S4 S5 L2 L1) as (LY & lo & n & a & B1 & B2 & B3 & L & N1 & N2).
     split; [ exact LY | exists lo, n, a ]. repeat (split; [ assumption | ]). intros _. split; [ exact (TabsSine.read_sine G m2 Ta) | lia ]. }
-  split; [ | exists go, m2, PB, no, so, t, vr; repeat (split; [ assumption | ]); split; [ intros v0 V0; exists v0; split; [ exact (Vw v0 V0) | auto ] | exact Sx ] ].
+  split; [ | exists go, m2, PB, no, so, t, vr; repeat (split; [ assumption | ]); split; [ intros v0 V0; exists v0; split; [ exact (Vw v0 V0) | auto ] | exact (conj Sx SMk) ] ].
   apply (row_same rs k PB no so m2 m' lst lst'); try assumption.
   - exact (SurfMore.sm_0 _ _ _ _ SMk St).
   - exact (not_lids m2 k _ Rk ltac:(vm_compute; reflexivity)).
@@ -466,7 +466,7 @@ Proof.
   - intros _. split; [ | exact (SurfMore.sm_b _ _ _ _ SMk (proj2 Ls)) ]. exists PB, no, so, bnp, bsp, bna, bsa, bdp, lo, n, a. repeat (split; [ assumption | ]). exact L.
 Qed.
 Theorem lid_row : forall rs k m m' lst lst', RUN k m m' -> A m -> PW m -> OW.tsa G m = false -> OW.rings m pool la = Some rs -> In k (nth 9 rs []) ->
-  OW.runs G pool m k OW.LIDS = true -> OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS -> In k lst -> CL lst m -> nxt k lst lst' -> done rs lst' m' /\ XR (fun _ _ _ => True) rs k m m'.
+  OW.runs G pool m k OW.LIDS = true -> OW.ctrv G m + OW.sdyn G pool m k <= OW.NS + OW.DS -> In k lst -> CL lst m -> nxt k lst lst' -> done rs lst' m' /\ XR (fun _ _ m2 => SurfMore.SM G (OW.slot_v pool k) m2 m') rs k m m'.
 Proof.
   intros rs k m m' lst lst' (go & m2 & t & vr & Sgo & T & Lc & Ev) HA HP Ts Rg Ik Rk Bd Il HC (J1 & J2).
   rewrite <- (run_ctr m m2 k T (proj1 (a_ow lp bm bc oc0 SafeB m HA))) in Bd. rewrite <- (tw_t _ _ T) in Ts.
@@ -506,7 +506,7 @@ Proof.
       [ exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m2 m' Mint16signed save_file._gCurrSaveFileNum 0 x K ltac:(vm_compute; reflexivity) E)
       | exact (OtherKeep.hk_gl lp pool la PB no so (pb_glob PB Np) rs k m2 m' Mint16signed CA._gCameraMovementFlags 0 x K ltac:(vm_compute; reflexivity) E) ]. }
   pose proof (Gx Gx0) as Gx1.
-  split; [ | exists go, m2, PB, no, so, t, vr; repeat (split; [ assumption | ]); split; [ intros v0 V0; rewrite V in V0; injection V0 as <-; exists (LS.put v l'); split; [ exact V' | split; [ reflexivity | split; [ intros N E; apply N; cbn [LS.put v_lids]; rewrite E; reflexivity | split; reflexivity ] ] ] | exact I ] ].
+  split; [ | exists go, m2, PB, no, so, t, vr; repeat (split; [ assumption | ]); split; [ intros v0 V0; rewrite V in V0; injection V0 as <-; exists (LS.put v l'); split; [ exact V' | split; [ reflexivity | split; [ intros N E; apply N; cbn [LS.put v_lids]; rewrite E; reflexivity | split; reflexivity ] ] ] | exact SMk ] ].
   destruct (row_keep rs k PB no so m2 m' v (LS.put v l') lst lst' (pb_glob PB Np) Co (Gx Gx0) Rg Hk0 K V V' eq_refl) as (_ & R); [ .. | exact R ]; try assumption.
   - intros p. exact (put_vok v l l' p Hv Iv Al U).
   - intros x I N. apply put_other; [ exact I | rewrite Ek'; exact N ].

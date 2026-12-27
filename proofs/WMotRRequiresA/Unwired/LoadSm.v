@@ -60,21 +60,22 @@ Theorem load_wr : forall m t m' vr n n' a a' obj c, (forall t0, nears c t0 -> GE
   eval_funcall function_entry2 ge m (Internal SL.f_load_object_collision_model) [] t m' vr -> SEP ge m -> SEP ge m' /\ WR ge m m'.
 Proof.
   intros m t m' vr n n' a a' obj c HG Ra Rn Ra' EN Ls G H S.
-  pose proof (S bnp bdp P no Snp Sdp (l_np _ _ _ _ _ _ _ _ _ _ _ _ _ Ls)) as Sp. pose proof (e_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ EN) as (A0 & _). pose proof (proj1 (e_n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ EN)) as N0'.
+  pose proof (S bnp bdp P no Snp Sdp (l_np _ _ _ _ _ _ _ _ _ _ _ _ _ Ls)) as Sp. pose proof (e_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ EN) as (A0 & _). pose proof (e_n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ EN) as (N0' & N1'). unfold OW.NP_CAP in N1'.
   assert (AO : forall b, Ob = b -> b <> P /\ (forall g, In g ldr -> Genv.find_symbol ge g <> Some b)).
   { intros b <-. split; [ exact (Gl _ _ Sob) | ]. intros g Ig Sg.
     assert (N : forallb (fun g => negb (Pos.eqb object_list_processor._gObjectPool g)) ldr = true) by (vm_compute; reflexivity).
     rewrite forallb_forall in N. pose proof (N g Ig) as Q. cbv beta in Q. rewrite <- (Genv.genv_vars_inj ge _ _ Sg Sob), Pos.eqb_refl in Q. discriminate Q. }
   assert (AQ : apart ge P (Sq Ob oo)) by (intros b z [(E & _) | (E & _)]; exact (AO b (eq_sym E))).
   assert (AL : apart ge P (Sl Ob oo)) by (intros b z [[(E & _) | (E & _)] | [(E & _) | (E & _)]]; exact (AO b (eq_sym E))).
-  assert (Go : exists Tv a1, a1 <= 2300 /\ adds ge P no so bdp Tv m m' a a1 /\ forall t0, Tv t0 -> GEO t0).
-  { destruct (load_adds ge Hcenv Hsq Hsv P no so LY bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Sco Gl lo Hlo F F2 Ob oo Sob Hoo B gB l nv nt s SB GB Hmb Hln Hsz
-      m t m' vr n a c (fun _ _ _ _ => True) EN (fun _ => Sp) ltac:(unfold tovU; intros; exact I) H) as [Q | (_ & n1 & a1 & Ha1 & _ & _ & Ad)].
-    - exists (fun _ => False), a. split; [ lia | split; [ | intros t0 [] ] ].
-      exact (quiet_adds ge P no so LY bnp bsp bna bsa bdp lo (fun _ => False) (Sq Ob oo) m m' n a AQ Ls Q Sp).
-    - exists (TU c (fun _ _ _ _ => True) nt (fun i => shf l (2 + 3 * nv + i))), a1. split; [ lia | split; [ exact Ad | ] ]. intros t0 (Nr & _). exact (HG t0 Nr). }
-  destruct Go as (Tv & a1 & R1 & Ad & HT).
-  exact (wr_adds ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp Gl lo (Sl Ob oo) m m' n n' a a' a1 obj c AL (conj (conj Hlo N0') Rn) (conj A0 (conj Ra' R1)) Ls G Tv Ad HT).
+  destruct (load_adds ge Hcenv Hsq Hsv P no so LY bnp bsp bna bsa bdp bco Snp Ssp Sna Ssa Sdp Sco Gl lo Hlo F F2 Ob oo Sob Hoo B gB l nv nt s SB GB Hmb Hln Hsz
+      m t m' vr n a c (fun _ _ _ _ => True) EN (fun _ => Sp) ltac:(unfold tovU; intros; exact I) H) as [Q | (_ & n1 & a1 & Ha1 & G1 & _ & Ad)].
+  - pose proof (g_a _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G) as Ga.
+    apply (wr_adds ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp Gl lo (Sl Ob oo) m m' n n' a a' a obj c AL (conj (conj Hlo N0') Rn) ltac:(lia) Ls G (fun _ => False)); [ | intros t0 [] | intros; lia ].
+    exact (quiet_adds ge P no so LY bnp bsp bna bsa bdp lo (fun _ => False) (Sq Ob oo) m m' n a AQ Ls Q Sp).
+  - pose proof (g_n _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G1) as Gn.
+    apply (wr_adds ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp Gl lo (Sl Ob oo) m m' n n1 a a1 a1 (Vptr Ob (Ptrofs.repr oo)) c AL ltac:(lia) ltac:(lia) Ls G1 _ Ad).
+    + intros t0 (Nr & _). exact (HG t0 Nr).
+    + intros i Hi. exists Ob, (Ptrofs.repr oo). exact (g_ob _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ G1 i Hi).
 Qed.
 End MESH.
 

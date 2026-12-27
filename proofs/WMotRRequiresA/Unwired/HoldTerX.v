@@ -268,9 +268,9 @@ Proof.
     + exact (coin_ex L rs k m m' HA HA' Hx Rg HL I Sc (proj2 (CR Sc R))).
     + assert (Go : exists id, (id = OW.BOXS \/ id = OW.LIDS) /\ OW.runs G pool m k id = true /\ XR (fun _ _ m2 => id = OW.BOXS -> OtherKeep.same_scr pool k m2 m' /\ ListRel.LSR G k m2 m') rs k m m').
       { destruct Sc as [Sc | Sc]; [ exists OW.BOXS | exists OW.LIDS ]; (split; [ auto | split; [ exact Sc | ] ]).
-        - assert (Q : HoldRow.done lp pool la rs (TerWalk.todo 9 rs post) m' /\ XR (fun _ _ m2 => OtherKeep.same_scr pool k m2 m' /\ ListRel.LSR G k m2 m') rs k m m'); [ | exact (xr_w _ _ rs k m m' (fun _ _ _ X _ => X) (proj2 Q)) ].
+        - assert (Q : HoldRow.done lp pool la rs (TerWalk.todo 9 rs post) m' /\ XR (fun _ _ m2 => (OtherKeep.same_scr pool k m2 m' /\ ListRel.LSR G k m2 m') /\ SurfMore.SM G (OW.slot_v pool k) m2 m') rs k m m'); [ | exact (xr_w _ _ rs k m m' (fun _ _ _ X _ => proj1 X) (proj2 Q)) ].
           exact (box_row lp H12 bm pool la Hp Hl bc oc0 SafeB Hsq Hsv rs k m m' _ _ R HA HP Ts Rg I Sc (Kb Ts) (Il eq_refl) HC Nx).
-        - assert (Q : HoldRow.done lp pool la rs (TerWalk.todo 9 rs post) m' /\ XR (fun _ _ _ => True) rs k m m'); [ | exact (xr_w _ _ rs k m m' (fun _ _ _ _ (E : OW.LIDS = OW.BOXS) => ltac:(discriminate E)) (proj2 Q)) ].
+        - assert (Q : HoldRow.done lp pool la rs (TerWalk.todo 9 rs post) m' /\ XR (fun _ _ m2 => SurfMore.SM G (OW.slot_v pool k) m2 m') rs k m m'); [ | exact (xr_w _ _ rs k m m' (fun _ _ _ _ (E : OW.LIDS = OW.BOXS) => ltac:(discriminate E)) (proj2 Q)) ].
           exact (lid_row lp H12 bm pool la Hp Hl bc oc0 SafeB Hsq Hsv rs k m m' _ _ R HA HP Ts Rg I Sc (Kb Ts) (Il eq_refl) HC Nx). }
       destruct Go as (id & Hid & Rk & X). refine (xr_ex _ 9%nat rs k m m' HA HA' Hx Rg HL I X _). intros m2 PB no T HP2 Hx2 U Qx.
       pose proof (tw_s _ _ _ _ _ _ _ _ _ T) as Sv. pose proof (tw_t _ _ _ _ _ _ _ _ _ T) as Et. rewrite Ts in Et.
