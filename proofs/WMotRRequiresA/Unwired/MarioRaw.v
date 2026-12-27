@@ -343,7 +343,7 @@ Proof.
   destruct rw_v as (v & V & _).
   assert (KY : NT.Y4 pool m m' k0 0%nat).
   { right. intros ch d x W L. refine (SurfXf.fr_keep _ _ _ _ _ _ _ R27 L _). intros i Hi (_ & D). pose proof (W (i - oo) ltac:(lia)) as E. cbv beta in E. lia. }
-  refine (NT.t_pins lp pool la Hp m m' k0 gmo PB no so rs 0%nat (gs_k _ _ Q) Hmo Gl (gs_i _ _ Q) (os_hk rs m m' R (g_n0 rs m Q) (g_r rs m Q)) rw_view KY (ex_intro _ v V) (proj2 (proj2 (proj1 (proj1 (gs_h _ _ Q)))))).
+  refine (NT.t_pins lp pool la Hp m m' k0 gmo PB no so rs 0%nat (gs_k _ _ Q) Hmo Gl (gs_i _ _ Q) (os_l4 rs m Q m' R) (os_hk rs m m' R (g_n0 rs m Q) (g_r rs m Q)) rw_view KY (ex_intro _ v V) (proj2 (proj2 (proj1 (proj1 (gs_h _ _ Q)))))).
 Qed.
 Lemma rw_s1 : HF.S1 lp pool la m'.
 Proof.

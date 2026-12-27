@@ -273,9 +273,9 @@ Proof.
     + exact (OtherKeep.hk0 lp pool la PB no so rs k0 m m' km Mint32 140 _ K I1 N ltac:(lia) ltac:(cbn [size_chunk]; lia) ltac:(left; cbn [size_chunk]; lia) Lf).
 Qed.
 (* what the detection left for Mario: his cells, the buddies' cells and the rings' members are kept *)
-Lemma t_coll : OW.obj_w G bm m -> OL.lists_ok G m' -> CollBud.coll_bud G bm m -> CollBud.coll_bud G bm m'.
+Lemma t_coll : OW.obj_w G bm m /\ L0 <> 0%nat -> OL.lists_ok G m' -> CollBud.coll_bud G bm m -> CollBud.coll_bud G bm m'.
 Proof.
-  intros O0 L'. destruct (proj2 X pool la rs Hp Hl Vr) as (rs' & R' & Kr).
+  intros (O0 & Nz) L'. destruct (proj2 X pool la rs Hp Hl Vr) as (rs' & R' & Kr).
   destruct O0 as (p0 & l0 & fl & gol & gmo0 & sdp & gdi & rs0 & fs & E1 & E2 & _ & _ & _ & _ & _ & W0). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
   pose proof (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ W0) as R0. rewrite Vr in R0. injection R0 as <-.
   assert (Oc : forall j, CollWalk.on_coll rs j -> CollWalk.on_coll rs' j).
@@ -294,7 +294,7 @@ Proof.
     + intros z x Z E. refine (OtherKeep.hk9 lp pool la PB no so rs k0 m m' 4%nat j K (or_introl eq_refl) I (ne_k0 4%nat j ltac:(lia) I) Mfloat32 z x _ E).
       intros y Hy. unfold LidUpd.Dk. unfold CollBud.tcell in Z. cbn [size_chunk] in Hy. lia.
 Qed.
-Theorem keep_h5 : Y4 -> forall i, i = HF.Sn0 \/ i = HF.Sn1 -> (i = HF.Sn0 -> OW.obj_w G bm m) -> LidPlace.holdp G m' -> H5 i m -> H5 i m'.
+Theorem keep_h5 : Y4 -> forall i, i = HF.Sn0 \/ i = HF.Sn1 -> (i = HF.Sn0 -> OW.obj_w G bm m /\ L0 <> 0%nat) -> LidPlace.holdp G m' -> H5 i m -> H5 i m'.
 Proof.
   intros Y i Hi O0 H' (((_ & St & Sv) & Hs) & B & C & D & E & Ef & Cb).
   assert (Rn : OL.runs_in G pool m L0 k0).
@@ -327,7 +327,8 @@ Proof.
     (FfWorld.lvl_w_cam _ _ Lv) (BE.be_pin _ _ (proj1 (proj2 (proj2 (proj2 (conj H1 H2)))))) t m' vr Ev HH0) as (H' & K & LK & _ & Vw & S & X & Gx).
   assert (Gl : forall id b, Genv.find_symbol G id = Some b -> b <> PB).
   { intros id0 b Sb ->. pose proof (Genv.genv_symb_range _ _ Sb) as Q. exact (Plt_strict _ (Plt_Ple_trans _ _ _ Q Np)). }
-  refine (keep_h5 m m' k gmo PB no so rs L (kb_of _ _ _ _ _ _ _ _ W) Smo Gl Ik _ ltac:(split; [ left; lia | lia ]) K S (SurfSame.lk_sf lp PB no bnp Snp bm m O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') (or_introl ltac:(lia)) i Hi (fun _ => O) H' (conj H1 H2)).
+  assert (Nz : L <> 0%nat) by lia.
+  refine (keep_h5 m m' k gmo PB no so rs L (kb_of _ _ _ _ _ _ _ _ W) Smo Gl Ik _ ltac:(split; [ left; lia | lia ]) K S (SurfSame.lk_sf lp PB no bnp Snp bm m O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') (or_introl Nz) i Hi (fun _ => conj O Nz) H' (conj H1 H2)).
   unfold OL.nt_rings. cbn [In]. lia.
 Qed.
 
@@ -398,7 +399,7 @@ Proof.
       rewrite (Mem.load_store_other _ _ _ _ _ _ S1) by (right; right; vm_compute; discriminate). exact Y.
     - unfold SavePin.low_at. rewrite Q5. intros X. discriminate X. }
   assert (S1g : HF.S1 lp pool la m -> HF.S1 lp pool la g) by exact (HoldSame.hs_S1 lp pool la Hl m g v w S F V Vg eq_refl).
-  split; [ split; [ exact Cg | ] | split; [ | split; [ | split; [ | split ] ] ] ].
+  split; [ split; [ exact Cg | ] | split; [ | split; [ | split; [ | split; [ | split ] ] ] ] ].
   - destruct Hi as [-> | ->]; destruct Hs as ((v1 & V1 & Q) & S1); rewrite V in V1; injection V1 as <-; (split; [ exists w; split; [ exact Vg | ] | exact (S1g S1) ]).
     + rewrite Q7, Q8, Q9, Q10. apply andb_prop in Q as (Q & R3). apply andb_prop in Q as (Q & R2). apply andb_prop in Q as (_ & R1). rewrite R1, R2, R3. reflexivity.
     + rewrite Q7, Q9, Q10. apply andb_prop in Q as (Q & R3). apply andb_prop in Q as (_ & R2). rewrite R2, R3. reflexivity.
@@ -488,7 +489,8 @@ Proof.
   assert (Vk : LidView.cam_ok lp PB no so g) by exact (LidView.cam_ok_w lp PB no so g bnp bsp (FfWorld.lvl_w_cam _ _ Lv) Snp Ssp L2 L1).
   destruct (ScriptHold.hold_end lp pool la gmo PB no so Hp Hl Smo Gl OW.POLES (proj2 PoleHold.chk_pole) k rs g R Rn bnp bm Snp L2 O Vc
     (ex_intro _ kn (conj I2 (conj (fun E => CollWalk.nodup_disj rs 0 10 k Nr ltac:(lia) (eq_ind kn (fun j => In j (nth 0 rs [])) I2 k E) Ik) Ln))) Vk m' Cg (proj1 (proj1 (proj1 H)))) as (H' & K & LK & _ & Vw & S & X & Gx).
-  refine (keep_h5 g m' k gmo PB no so rs 10%nat (kb_of _ _ _ _ _ _ _ _ W) Smo Gl Ik _ ltac:(split; [ left; lia | lia ]) K S (SurfSame.lk_sf lp PB no bnp Snp bm g O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') (or_introl ltac:(lia)) HF.Sn0 (or_introl eq_refl) (fun _ => O) H' H).
+  assert (Nz : 10%nat <> 0%nat) by lia.
+  refine (keep_h5 g m' k gmo PB no so rs 10%nat (kb_of _ _ _ _ _ _ _ _ W) Smo Gl Ik _ ltac:(split; [ left; lia | lia ]) K S (SurfSame.lk_sf lp PB no bnp Snp bm g O L2 m' LK) X Vw Gx (NW.an_ow lp bm bc oc0 SafeB m' HA') (or_introl Nz) HF.Sn0 (or_introl eq_refl) (fun _ => conj O Nz) H' H).
   unfold OL.nt_rings. cbn [In]. lia.
 Qed.
 
