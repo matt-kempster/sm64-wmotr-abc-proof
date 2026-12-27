@@ -42,7 +42,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require platform_displacement object_list_processor area level_update mario.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderAnim RenderKeep ClearKeep PollFlank MidKeep LevelFlank RenderFlank.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop StepFree RenderAnim RenderKeep ClearKeep PollFlank MidKeep LevelFlank RenderFlank.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUnl SurfMore SavePin.
 Import ListNotations.
@@ -606,6 +606,21 @@ Proof.
   intros m rs fs k (_ & (_ & [P | (j & Hj & P & (rs' & R' & I'))]) & _) R N I Hk E; rewrite P in E; [ discriminate E | ].
   pose proof (f_equal (fun o => match o with Some v => v | None => Vundef end) E) as Y. cbv beta iota in Y.
   apply slot_inj in Y; [ subst j | assumption .. ]. rewrite R in R'. injection R' as <-. exact (r9_free rs fs k N I' I).
+Qed.
+
+(* the same two as the facts the spine's step rows assume (StepFree) *)
+Theorem s1_nr9 : forall m, S1 m -> StepFree.nr9 G m.
+Proof.
+  intros m H pool1 la1 rs k Q1 Q2 R Hk N (hd & P & o & Ph & Ol & E).
+  rewrite Hp in Q1. injection Q1 as <-. rewrite Hl in Q2. injection Q2 as <-.
+  destruct (H (Vptr P o) (OW.slot_v pool k) (ex_intro _ hd (conj Ph Ol)) E) as [X | (j & Hj & X & (rs1 & R1 & I) & _)]; [ discriminate X | ].
+  apply slot_inj in X; [ subst j | assumption .. ]. rewrite R in R1. injection R1 as <-. exact (N I).
+Qed.
+Theorem pl_pl9 : forall m, PL m -> StepFree.pl9 G m.
+Proof.
+  intros m H b v Sb L. assert (E : gplat G m = Some v) by (unfold gplat, gl; rewrite Sb, OW.CM.load_eq; exact L).
+  destruct H as [P | (k & Hk & P & (rs & R & I))]; rewrite E in P; injection P as ->; [ left; reflexivity | right ].
+  exists pool, la, rs, k. exact (conj Hp (conj Hl (conj R (conj Hk (conj eq_refl I))))).
 Qed.
 
 (* ---- 8. THE FRAME (HeightFrame.play_frame_step's order) ---- *)

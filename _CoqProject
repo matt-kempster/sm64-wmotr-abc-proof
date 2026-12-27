@@ -539,6 +539,7 @@ proofs/WMotRRequiresA/PostWalk.v
 proofs/WMotRRequiresA/TailRun.v
 proofs/WMotRRequiresA/PostKeep.v
 proofs/WMotRRequiresA/Unwired/FlgNat.v
+proofs/WMotRRequiresA/StepFree.v
 proofs/WMotRRequiresA/ObjStep.v
 proofs/WMotRRequiresA/StepAct.v
 proofs/WMotRRequiresA/TerCtrCensus.v

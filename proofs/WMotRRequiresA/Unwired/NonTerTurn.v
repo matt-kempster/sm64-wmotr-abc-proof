@@ -20,7 +20,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require platform_displacement object_list_processor behavior_script area level_update mario camera save_file surface_load behavior_data object_helpers memory.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight FpuValue.
-From SM64.Proofs.WMotRRequiresA Require PoleNative ObjWorld SpawnOw ObjRing ObjLoop ObjCensus BhvVM RenderKeep ClearKeep FfWorld CollWalk.
+From SM64.Proofs.WMotRRequiresA Require PoleNative ObjWorld SpawnOw ObjRing ObjLoop StepFree ObjCensus BhvVM RenderKeep ClearKeep FfWorld CollWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace SavePin HoldMore SurfSame WallOff BuddyPlace BuddyEnv BuddyFit EnvStage EnvUnl ObjLists NonTerWalk
   OtherKeep LidUpd ListRel SpawnWalk ScriptHold ScriptEntry PoleNat PoleHold CollBud.
@@ -452,8 +452,8 @@ Proof.
 Qed.
 
 (* ---- 4. the walk ---- *)
-Hypothesis Hsp_sa : ObjLoop.step_row G An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_starting_at.
-Hypothesis Hsp_ts : ObjLoop.step_row G An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_during_time_stop.
+Hypothesis Hsp_sa : StepFree.step_row_f G (StepFree.nr9 G) An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_starting_at.
+Hypothesis Hsp_ts : StepFree.step_row_f G (StepFree.nr9 G) An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_during_time_stop.
 Hypothesis Hmario_turn : forall k m m', FS HF.Sn0 m -> NW.at_turn lp pool la m 0 k behavior_data._bhvMario -> NW.cou lp m m' -> H5 HF.Sn1 m'.
 Theorem nonter_all : OP.call_rel G (FS HF.Sn0) (FS HF.Sn1) OLP._update_non_terrain_objects.
 Proof.

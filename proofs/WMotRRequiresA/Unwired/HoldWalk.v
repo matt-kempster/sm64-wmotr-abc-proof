@@ -13,7 +13,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
 From SM64.Generated Require object_list_processor level_update mario surface_load behavior_script.
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop ClearKeep CollWalk FpuFloor FpuValue.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop StepFree ClearKeep CollWalk FpuFloor FpuValue.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldTer HoldRow.
 From SM64.Proofs.WMotRRequiresA.Unwired Require SurfMore TerWalk LidView LidUpd SurfSame HoldBody SpawnWalk EnvUnl SavePin.
 Import ListNotations.
@@ -37,7 +37,7 @@ Notation A := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_on).
 Notation PW := (HoldTer.PW lp pool la).
 Notation CL := (HoldTer.CL lp pool).
 Notation done := (HoldRow.done lp pool la).
-Hypothesis Hterow : ObjLoop.ter_row G bm A OLP.f_update_objects_starting_at /\ ObjLoop.ter_row G bm A OLP.f_update_objects_during_time_stop.
+Hypothesis Hterow : StepFree.ter_row_f G bm (StepFree.Qt G) A OLP.f_update_objects_starting_at /\ StepFree.ter_row_f G bm (StepFree.Qt G) A OLP.f_update_objects_during_time_stop.
 Definition PP (m : mem) : Prop := A m /\ PW m.
 
 (* a ring's object: which script, and the slots still to run after it *)
@@ -65,11 +65,14 @@ Qed.
 Lemma cu_out : forall L rs m' post, done rs (TerWalk.todo L rs post) m' ->
   PW m' /\ (forall rs', OW.rings m' pool la = Some rs' -> nth 9 rs' [] = nth 9 rs []) /\ CL (TerWalk.todo L rs post) m'.
 Proof. intros L rs m' post (H1 & H2 & H3). auto. Qed.
+(* what the terrain row assumes, at every object of the walk: PW has it *)
+Lemma pw_qt : forall m, PW m -> StepFree.Qt G m.
+Proof. intros m (_ & _ & P & S & _). exact (conj (HoldFrame.s1_nr9 lp pool la Hp Hl m S) (HoldFrame.pl_pl9 lp pool la Hp Hl m P)). Qed.
 Lemma sa_cur : TerWalk.cur_row lp bm PP CL false OLP.f_update_objects_starting_at.
 Proof.
   intros L hd v k pre post rs pool1 la1 le m t le' m' out HL (HA & HP) Ts In' Vb Kb Q1 Q2 Rg E Ev HC Hv Ho Hx.
   rewrite Hp in Q1. injection Q1 as <-. rewrite Hl in Q2. injection Q2 as <-. subst v.
-  destruct (proj1 Hterow hd _ le m t le' m' out HA In' Vb Hv Ho Hx) as (HA' & In2 & Tp).
+  destruct (proj1 Hterow hd _ le m t le' m' out HA (pw_qt m HP) In' Vb Hv Ho Hx) as (HA' & In2 & Tp).
   destruct (at_ring L m rs k pre post HL HA Rg E) as (Hk & I & Nx & Sc).
   assert (Il : L = 9%nat -> In k (TerWalk.todo L rs (k :: post))) by (intros ->; left; reflexivity).
   assert (D : done rs (TerWalk.todo L rs post) m').
@@ -91,7 +94,7 @@ Lemma ts_cur : TerWalk.cur_row lp bm PP CL true OLP.f_update_objects_during_time
 Proof.
   intros L hd v k pre post rs pool1 la1 le m t le' m' out HL (HA & HP) Ts In' Vb Kb Q1 Q2 Rg E Ev HC Hv Ho Hx.
   rewrite Hp in Q1. injection Q1 as <-. rewrite Hl in Q2. injection Q2 as <-. subst v.
-  destruct (proj2 Hterow hd _ le m t le' m' out HA In' Vb Hv Ho Hx) as (HA' & In2 & Tp).
+  destruct (proj2 Hterow hd _ le m t le' m' out HA (pw_qt m HP) In' Vb Hv Ho Hx) as (HA' & In2 & Tp).
   destruct (at_ring L m rs k pre post HL HA Rg E) as (Hk & I & Nx & Sc).
   assert (D : done rs (TerWalk.todo L rs post) m').
   { destruct Sc as [Sc | (-> & Sc)].

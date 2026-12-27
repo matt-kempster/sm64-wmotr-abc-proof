@@ -20,7 +20,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require object_list_processor level_update mario surface_load behavior_script behavior_data save_file.
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop ObjRing ClearKeep CollWalk FpuFloor FpuValue.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop StepFree ObjRing ClearKeep CollWalk FpuFloor FpuValue.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldTer HoldRow HoldWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd HoldMore SurfSame WallOff BuddyPlace BuddyEnv EnvStage EnvUnl ObjLists NonTerWalk OtherKeep ListRel SpawnWalk TerWalk HoldEx SavePin.
 Import ListNotations.
@@ -236,7 +236,7 @@ Proof.
     apply srk_sf. exact (SurfSame.lk_sf lp PB no bnp Snp bm m2 O L2 m' LKm).
 Qed.
 Notation PPX := (fun m => HoldWalk.PP lp bm bc oc0 SafeB pool la m /\ EX m).
-Hypothesis Hterow : ObjLoop.ter_row G bm A OLP.f_update_objects_starting_at /\ ObjLoop.ter_row G bm A OLP.f_update_objects_during_time_stop.
+Hypothesis Hterow : StepFree.ter_row_f G bm (StepFree.Qt G) A OLP.f_update_objects_starting_at /\ StepFree.ter_row_f G bm (StepFree.Qt G) A OLP.f_update_objects_during_time_stop.
 Lemma frz_ex : forall k m m' go m1 i, A m -> Genv.find_symbol G behavior_script._gCurrentObject = Some go -> Mem.store Mint32 m go 0 (OW.slot_v pool k) = Some m1 ->
   Mem.store Mint16signed m1 pool (k * OW.OSZ + 2) (Vint i) = Some m' -> EX m -> EX m'.
 Proof.

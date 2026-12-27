@@ -11,7 +11,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require object_list_processor level_update mario behavior_data.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates OsDmaFloor FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import FpuValue.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderKeep RenderFlank ClearKeep LevelFlank LevelKeep PollFlank MidKeep AudioInv.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop StepFree RenderKeep RenderFlank ClearKeep LevelFlank LevelKeep PollFlank MidKeep AudioInv.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame.
 From SM64.Proofs.WMotRRequiresA.Unwired Require HoldSteps HoldRend CamEnd NonTerWalk HoldTerX HoldAll HoldExF.
 Import ListNotations.
@@ -48,11 +48,11 @@ Notation Fw := (HF.Fw lp bm bc oc0 SafeB).
 
 (* ---- the holes ---- *)
 (* the spine: HeightFrame's terrain rows *)
-Hypothesis Hterow : ObjLoop.ter_row G bm A OLP.f_update_objects_starting_at /\ ObjLoop.ter_row G bm A OLP.f_update_objects_during_time_stop.
+Hypothesis Hterow : StepFree.ter_row_f G bm (StepFree.Qt G) A OLP.f_update_objects_starting_at /\ StepFree.ter_row_f G bm (StepFree.Qt G) A OLP.f_update_objects_during_time_stop.
 (* the spine: HeightFrame's object row, objects running *)
-Hypothesis Hsp_sa : ObjLoop.step_row G An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_starting_at.
+Hypothesis Hsp_sa : StepFree.step_row_f G (StepFree.nr9 G) An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_starting_at.
 (* the spine: the same in time stop *)
-Hypothesis Hsp_ts : ObjLoop.step_row G An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_during_time_stop.
+Hypothesis Hsp_ts : StepFree.step_row_f G (StepFree.nr9 G) An (ObjLoop.in_ring_l G bm ObjLoop.nt_ls) OLP.f_update_objects_during_time_stop.
 (* the spine: its own facts at the 27 cuts of update_objects (ObjPhase.uo_keeps) *)
 Hypothesis Hspine : forall b, fblk b -> HF.chain G (OP.uo_env b) (fun m => AA Sb m /\ OP.nrv G b m) (HF.tab (fun i m => AA i m /\ OP.nrv G b m)).
 (* the spine: update_camera keeps GOAL 1's invariant (update_camera_ok_linked12, proved) *)
