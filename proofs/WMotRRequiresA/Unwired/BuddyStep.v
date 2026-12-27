@@ -109,7 +109,7 @@ Definition obk (ob : Z) : Prop := ob = v_obj v0 \/ isin ob [0; 150; 162] = true.
 Definition Fin (u : bool) (act st ob rc : Z) (b : bud) : Prop :=
   holdv (vw v0 u act st ob rc b) = true
   /\ (forall l, In l (v_lids v0) -> u = true -> held (vw v0 u act st ob rc b) = false -> v_unl v0 = true /\ held v0 = false)
-  /\ (act = v_act v0 /\ st = v_st v0 \/ act = A_READ /\ talk v0 = true) /\ obk ob
+  /\ (act = v_act v0 /\ st = v_st v0 \/ act = A_READ /\ talk v0 = true /\ st <= 23) /\ obk ob
   (* he unlocks only with no cutscene on: the shot's clock is not on yet (HoldFrame.lead) *)
   /\ (forall l, In l (v_lids v0) -> u = true -> v_unl v0 = true \/ v_cut v0 = 0).
 
@@ -176,24 +176,24 @@ Proof.
   destruct tk_act as [E | (E & _)]; rewrite E in Q; exact Q.
 Qed.
 
-Lemma fin_talk : forall u st ob rc a s, obk ob -> a = 3 /\ st <= 8 \/ a = 0 ->
+Lemma fin_talk : forall u st ob rc a s, obk ob -> a = 3 /\ st <= 8 \/ a = 0 /\ st <= 23 ->
   (forall l, In l (v_lids v0) -> lid_ok (vw v0 u A_READ st ob rc (bb b0 a s 0)) l = true
      /\ (u = true -> held (vw v0 u A_READ st ob rc (bb b0 a s 0)) = true /\ (v_unl v0 = true \/ v_cut v0 = 0))) ->
   Fin u A_READ st ob rc (bb b0 a s 0).
 Proof.
   intros u st ob rc a s Ob HA HL. split.
   - apply mkH; [ exact req | exact (proj1 (proj2 (proj2 prt))) | | | intros l I; exact (proj1 (HL l I)) ].
-    + destruct HA as [(-> & Hs) | ->]; [ | reflexivity ]. pose proof tk as T. unfold talk in T |- *. sb.
+    + destruct HA as [(-> & Hs) | (-> & _)]; [ | reflexivity ]. pose proof tk as T. unfold talk in T |- *. sb.
       cbn [vw v_act v_st v_sx v_sz v_ox v_oz]. rewrite (proj2 (Z.leb_le _ _) Hs).
       repeat match goal with K : near _ _ = true |- _ => rewrite K; clear K end. reflexivity.
-    + destruct HA as [(-> & _) | ->]; reflexivity.
-  - split; [ | split; [ right; exact (conj eq_refl tk) | split; [ exact Ob | intros l I U; exact (proj2 (proj2 (HL l I) U)) ] ] ]. intros l I U K. rewrite (proj1 (proj2 (HL l I) U)) in K. discriminate K.
+    + destruct HA as [(-> & _) | (-> & _)]; reflexivity.
+  - split; [ | split; [ right; split; [ reflexivity | split; [ exact tk | lia ] ] | split; [ exact Ob | intros l I U; exact (proj2 (proj2 (HL l I) U)) ] ] ]. intros l I U K. rewrite (proj1 (proj2 (HL l I) U)) in K. discriminate K.
 Qed.
 (* no lid is unlocked, and none is unlocked now *)
 Definition none_unl : Prop := forall l, In l (v_lids v0) -> v_unl v0 = false.
 Lemma nu_held : held v0 = false -> none_unl.
 Proof. intros Nh l I. exact (proj1 (busy_free bz Nh l I)). Qed.
-Lemma fin_free : none_unl -> forall st ob rc a s, obk ob -> a = 3 /\ st <= 8 \/ a = 0 ->
+Lemma fin_free : none_unl -> forall st ob rc a s, obk ob -> a = 3 /\ st <= 8 \/ a = 0 /\ st <= 23 ->
   Fin (v_unl v0) A_READ st ob rc (bb b0 a s 0).
 Proof.
   intros Nu st ob rc a s Ob HA. apply fin_talk; [ exact Ob | exact HA | ]. intros l I. pose proof (busy_lids bz l I) as K.
@@ -493,7 +493,7 @@ Proof.
   - apply (fin_free v0 b0 H0 B0 A3 K); [ exact Hob | left; lia ].
 Qed.
 Lemma fin_go : none_unl v0 -> forall ob rc s, obk v0 ob -> Fin v0 (v_unl v0) A_READ 9 ob rc (bb b0 0 s 0).
-Proof. intros K ob rc s Hob. apply (fin_free v0 b0 H0 B0 A3 K); [ exact Hob | right; reflexivity ]. Qed.
+Proof. intros K ob rc s Hob. apply (fin_free v0 b0 H0 B0 A3 K); [ exact Hob | right; split; [ reflexivity | lia ] ]. Qed.
 
 Theorem cannon_run : forall m d1 d2 t0 m' vr, S8b m -> b_r b0 = 1 ->
   eval_funcall function_entry2 ge m (Internal OB.f_bobomb_buddy_cannon_dialog) [d1; d2] t0 m' vr -> Ok m'.

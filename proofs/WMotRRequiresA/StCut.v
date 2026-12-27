@@ -10,6 +10,10 @@
 (*   What holds between pieces (St): the frame world, a fresh floor, the  *)
 (* action, Mario's object, and a MoveChain from the handler's entry       *)
 (* cells.  A temp set to m->marioObj stays known to the later pieces.     *)
+(*   The request of a time stop (tst) is followed too: kept as at the entry, *)
+(* cleared, or not known.  act_putting_on_cap sets ACT_IDLE before it       *)
+(* clears the request, so MarioFoot.mf_time holds of the whole handler      *)
+(* only: cut_ok checks it at each exit (tok).                               *)
 (*   gs_sound: every execution of the statement ends in one of the pairs  *)
 (* with St; cut_row: StatSplit's case row for a handler gs accepts.       *)
 (* ====================================================================== *)
@@ -33,6 +37,19 @@ Module H := StHole.
 
 Inductive exk := KN | KB | KR.      (* fell through, break, return *)
 Definition outs := list (exk * Z).
+(* gTimeStopState since the entry: kept; request cleared; not known *)
+Inductive tst := TS | TC | TA.
+Definition outt := list (exk * (Z * tst)).
+Definition tag (q : tst) (o : outs) : outt := map (fun x => (fst x, (snd x, q))) o.
+Definition thole (f : ident) (q : tst) : tst :=
+  if Pos.eqb f H.OH._enable_time_stop then TA else if Pos.eqb f H.OH._disable_time_stop then TC else q.
+(* an exit of the case acn: a request after has an owner *)
+Definition tok (acn : Z) (x : exk * (Z * tst)) : bool :=
+  match snd (snd x) with
+  | TC => true
+  | TS => MarioFoot.nostop acn || negb (MarioFoot.nostop (fst (snd x)))
+  | TA => negb (MarioFoot.nostop (fst (snd x)))
+  end.
 (* a temp known between pieces: an integer, or Mario's object *)
 Inductive kvl := KI (i : int) | KO.
 Definition kl := list (ident * kvl).
@@ -149,47 +166,47 @@ Definition atom (g : genv) (kn : kl) (a : Z) (s : statement) : option outs :=
   | None => None
   end.
 
-Definition app2 (a b : option outs) : option outs :=
+Definition app2 (a b : option outt) : option outt :=
   match a, b with Some x, Some y => Some (x ++ y) | _, _ => None end.
-Fixpoint seqo (F : Z -> option outs) (o : outs) : option outs :=
+Fixpoint seqo (F : Z * tst -> option outt) (o : outt) : option outt :=
   match o with
   | [] => Some []
   | (KN, a) :: r => app2 (F a) (seqo F r)
   | x :: r => app2 (Some [x]) (seqo F r)
   end.
-Fixpoint swo (F : statement -> option outs) (sl : labeled_statements) : option outs :=
+Fixpoint swo (F : statement -> option outt) (sl : labeled_statements) : option outt :=
   match sl with
   | LSnil => F Sskip
   | LScons _ _ r => app2 (F (seq_of_labeled_statement sl)) (swo F r)
   end.
-Definition brk (x : exk * Z) : exk * Z := match x with (KB, a) => (KN, a) | _ => x end.
-Definition endc (x : exk * Z) : option (exk * Z) := match x with (KB, _) => None | (_, a) => Some (KN, a) end.
+Definition brk (x : exk * (Z * tst)) : exk * (Z * tst) := match x with (KB, a) => (KN, a) | _ => x end.
+Definition endc (x : exk * (Z * tst)) : option (exk * (Z * tst)) := match x with (KB, _) => None | (_, a) => Some (KN, a) end.
 Definition stops (f : ident) : bool :=
   existsb (Pos.eqb f) hole1 || Pos.eqb f H.LU._level_trigger_warp || existsb (fun x => Pos.eqb f (fst x)) hl.
 
-Fixpoint gs (n : nat) (g : genv) (kn : kl) (a : Z) (s : statement) {struct n} : option outs :=
+Fixpoint gs (n : nat) (g : genv) (kn : kl) (a : Z) (q : tst) (s : statement) {struct n} : option outt :=
   match n with
   | O => None
   | S n' =>
     if negb (existsb (Z.eqb a) acts && okw kn s) then None else
     match (if callsx stops s then None else atom g kn a s) with
-    | Some o => Some o
+    | Some o => Some (tag q o)
     | None =>
       match s with
-      | Sskip => Some [(KN, a)]
-      | Sset _ _ => Some [(KN, a)]
+      | Sskip => Some [(KN, (a, q))]
+      | Sset _ _ => Some [(KN, (a, q))]
       | Ssequence s1 s2 =>
-          match gs n' g kn a s1 with Some o1 => seqo (fun a1 => gs n' g (setk kn s1) a1 s2) o1 | None => None end
-      | Sifthenelse _ s1 s2 => app2 (gs n' g kn a s1) (gs n' g kn a s2)
-      | Sreturn _ => Some [(KR, a)]
-      | Sbreak => Some [(KB, a)]
-      | Sswitch _ sl => match swo (gs n' g kn a) sl with Some o => Some (map brk o) | None => None end
+          match gs n' g kn a q s1 with Some o1 => seqo (fun x1 => gs n' g (setk kn s1) (fst x1) (snd x1) s2) o1 | None => None end
+      | Sifthenelse _ s1 s2 => app2 (gs n' g kn a q s1) (gs n' g kn a q s2)
+      | Sreturn _ => Some [(KR, (a, q))]
+      | Sbreak => Some [(KB, (a, q))]
+      | Sswitch _ sl => match swo (gs n' g kn a q) sl with Some o => Some (map brk o) | None => None end
       | Scall _ (Evar f (Tfunction tyl _ _)) al =>
-          if existsb (Pos.eqb f) hole1 || ltw_call f al tyl then Some [(KN, a)] else
+          if existsb (Pos.eqb f) hole1 || ltw_call f al tyl then Some [(KN, (a, thole f q))] else
           match jfind hl f with
           | Some fd =>
               match help3 fd al tyl with
-              | Some kn' => match gs n' g kn' a (fn_body fd) with Some o => omap endc o | None => None end
+              | Some kn' => match gs n' g kn' a q (fn_body fd) with Some o => omap endc o | None => None end
               | None => None end
           | None => None end
       | _ => None
@@ -334,10 +351,21 @@ Definition Tm (v : val) (kn : kl) (le : temp_env) : Prop :=
   le ! mario._m = Some v /\ forall x k, In (x, k) kn -> le ! x = Some (kvv vo k).
 Definition Cl (le : temp_env) (m : mem) : Prop :=
   exists g, closed_by g m /\ CC.syms_mapped G g /\ CC.temps_ok g le.
-Definition St (a : Z) (m : mem) : Prop :=
+Definition TK (q : tst) (m : mem) : Prop :=
+  match q with TS => MarioFoot.time_same G m00 m | TC => ~ MarioFoot.treq G m | TA => True end.
+Definition StT (q : tst) (a : Z) (m : mem) : Prop :=
   fworld lp bm m /\ Mem.load Mint32 m bm 12 = Some (Vint (Int.repr a)) /\ fresh bm m /\ PX m
   /\ Mem.load Mint32 m bm oMO = Some vo
-  /\ exists c, read_cells bm m c /\ MC c0 c /\ MarioFoot.MF G bm m00 m.
+  /\ exists c, read_cells bm m c /\ MC c0 c /\ (MarioFoot.MFz G bm m00 m /\ TK q m).
+(* the time-stop word kept *)
+Definition St : Z -> mem -> Prop := StT TS.
+Lemma tk_t : forall q m m', MarioFoot.MFt G bm m m' -> MarioFoot.MFz G bm m00 m /\ TK q m -> MarioFoot.MFz G bm m00 m' /\ TK q m'.
+Proof.
+  intros q m m' (K & E) (K0 & T). split; [exact (MarioFoot.MFz_trans _ _ _ _ _ K0 K) |]. destruct q; cbn [TK] in *.
+  - exact (MarioFoot.time_same_trans _ _ _ _ T E).
+  - intros R. exact (T (MarioFoot.treq_bk _ _ _ E R)).
+  - exact I.
+Qed.
 Definition kmatch (k : exk) (o : outcome) : Prop :=
   match k, o with KN, Out_normal | KB, Out_break | KR, Out_return _ => True | _, _ => False end.
 
@@ -496,10 +524,10 @@ Proof.
 Qed.
 
 Lemma atom_sound : forall kn a s o, In a acts -> atom js mg pcx G kn a s = Some o ->
-  forall le m t le' m' out, St a m -> Tm (Vptr bm Ptrofs.zero) kn le -> Cl le m -> xs le m s t le' m' out ->
-  exists k a', In (k, a') o /\ kmatch k out /\ St a' m'.
+  forall q le m t le' m' out, StT q a m -> Tm (Vptr bm Ptrofs.zero) kn le -> Cl le m -> xs le m s t le' m' out ->
+  exists k a', In (k, a') o /\ kmatch k out /\ StT q a' m'.
 Proof.
-  intros kn a s o Ha At le m t le' m' out (HW & HA & HF & HP & HO & c & RC & MV & K0) HT HC X.
+  intros kn a s o Ha At q le m t le' m' out (HW & HA & HF & HP & HO & c & RC & MV & K0) HT HC X.
   destruct (Hacts a Ha) as (_ & _ & Hsb).
   pose proof (mc_budget _ _ Hb0 MV) as Hb.
   assert (HOv : forall b, Vptr bm Ptrofs.zero = Vptr b Ptrofs.zero -> Mem.load Mint32 m b oMO = Some vo)
@@ -516,41 +544,48 @@ Proof.
       exfalso. rewrite HA in Q. assert (Eq : Int.repr a = Int.repr SB_ACT) by congruence. rewrite Eq, Int.eq_true in Hsb. discriminate Hsb. }
     intros y' fh' L1 L2. rewrite Ly in L1. rewrite Lh in L2. injection L1 as <-. injection L2 as <-.
     split; [exact FR | right; exact Sk].
-  - exists c2. split; [exact RC2 | split; [exact (rt_trans _ _ _ _ _ MV MV2) | exact (MarioFoot.MF_trans _ _ _ _ _ K0 KF)]].
+  - exists c2. split; [exact RC2 | split; [exact (rt_trans _ _ _ _ _ MV MV2) | exact (tk_t q m m' KF K0)]].
 Qed.
 
 (* ---- a hole ---- *)
-Lemma hole_st : forall a m m', H.hole lp bm m m' -> St a m -> St a m'.
+Lemma holeG_st : forall (K : mem -> mem -> Prop) q q' a m m', H.holeG lp bm K m m' ->
+  (K m m' -> MarioFoot.MFz G bm m00 m /\ TK q m -> MarioFoot.MFz G bm m00 m' /\ TK q' m') -> StT q a m -> StT q' a m'.
 Proof.
-  intros a m m' (A & K & RCk & Fk & KF) (HW & HA & HF & HP & HO & c & RC & MV & K0).
+  intros K0 q q' a m m' (A & K & RCk & Fk & KF) KK (HW & HA & HF & HP & HO & c & RC & MV & T0).
   split; [exact A |]. split; [rewrite K by (cbn [size_chunk]; lia); exact HA |].
   split; [exact (Fk HF) |]. split; [apply (PXk m m'); [apply K; unfold QSD_OFF; cbn [size_chunk]; lia | exact HP] |].
   split; [rewrite K by (unfold oMO; cbn [size_chunk]; lia); exact HO |].
-  exists c. split; [exact (RCk _ RC) | exact (conj MV (MarioFoot.MF_trans _ _ _ _ _ K0 KF))].
+  exists c. split; [exact (RCk _ RC) | exact (conj MV (KK KF T0))].
 Qed.
+Lemma hole_st : forall q a m m', H.hole lp bm m m' -> StT q a m -> StT q a m'.
+Proof. intros q a m m' HH. exact (holeG_st _ q q a m m' HH (tk_t q m m')). Qed.
+Lemma hole0_st : forall q q' a m m', H.hole0 lp bm m m' -> TK q' m' -> StT q a m -> StT q' a m'.
+Proof. intros q q' a m m' HH T. exact (holeG_st _ q q' a m m' HH (fun K K0 => conj (MarioFoot.MFz_trans _ _ _ _ _ (proj1 K0) K) T)). Qed.
 
-Lemma hole1_sound : forall f tyl rt cc al optid le m t le' m' out a,
+Lemma hole1_sound : forall f tyl rt cc al optid le m t le' m' out a q,
   existsb (Pos.eqb f) hole1 || ltw_call f al tyl = true ->
-  St a m -> Tm (Vptr bm Ptrofs.zero) [] le -> Cl le m ->
-  xs le m (Scall optid (Evar f (Tfunction tyl rt cc)) al) t le' m' out -> out = Out_normal /\ St a m'.
+  StT q a m -> Tm (Vptr bm Ptrofs.zero) [] le -> Cl le m ->
+  xs le m (Scall optid (Evar f (Tfunction tyl rt cc)) al) t le' m' out -> out = Out_normal /\ StT (thole f q) a m'.
 Proof.
-  intros f tyl rt cc al optid le m t le' m' out a Hf HS (T1 & _) (g & Cg & Sg & Tg) X.
+  intros f tyl rt cc al optid le m t le' m' out a q Hf HS (T1 & _) (g & Cg & Sg & Tg) X.
   destruct (SfRow.call_inv _ _ _ _ _ _ _ _ _ _ _ _ _ X) as (b & fd & vargs & vres & Hs & Hfd & Hal & Hev & _ & ->).
   split; [reflexivity |]. pose proof HS as (HW & _).
   assert (HE : CC.env_mapped g empty_env) by (intros id b' ty E; rewrite PTree.gempty in E; discriminate E).
   pose proof (CC.eval_exprlist_ok G g empty_env le m Cg Sg HE Tg _ _ _ Hal) as V.
   assert (R : resolves lp f fd) by (exists b; split; assumption).
-  apply (hole_st a m m'); [| exact HS].
   apply orb_true_iff in Hf as [Hf | Hf].
   - apply existsb_exists in Hf as (f' & I & Ef). apply Pos.eqb_eq in Ef. subst f'.
     unfold hole1 in I. cbn [In] in I.
-    destruct I as [I | [I | [I | [I | [I | [I | [I | [I | []]]]]]]]];
-      first [ exact (H.snd_hole lp H12 bm Hbm f ltac:(cbn [In]; tauto) m m' fd vargs t vres R HW Hev
-                       (ex_intro _ g (conj Cg (conj Sg V))))
-            | exact (H.dlg_hole lp H12 bm Hbm f ltac:(cbn [In]; tauto) m m' fd vargs t vres R HW Hev
-                       (ex_intro _ g (conj Cg (conj Sg V))))
-            | exact (H.gui_hole lp H12 bm Hbm f ltac:(cbn [In]; tauto) m m' fd vargs t vres R HW Hev
-                       (ex_intro _ g (conj Cg (conj Sg V)))) ].
+    destruct I as [I | [I | [I | [I | [I | [I | [I | [I | []]]]]]]]]; subst f; match type of R with resolves _ ?f _ =>
+      first [ refine (hole_st q a m m' (H.snd_hole lp H12 bm Hbm f ltac:(cbn [In]; tauto) m m' fd vargs t vres R HW Hev
+                       (ex_intro _ g (conj Cg (conj Sg V)))) HS)
+            | refine (hole_st q a m m' (H.dlg_hole lp H12 bm Hbm f ltac:(cbn [In]; tauto) m m' fd vargs t vres R HW Hev
+                       (ex_intro _ g (conj Cg (conj Sg V)))) HS)
+            | refine (hole_st q a m m' (H.gui_hole lp H12 bm Hbm f ltac:(cbn [In]; tauto) m m' fd vargs t vres R HW Hev
+                       (ex_intro _ g (conj Cg (conj Sg V)))) HS)
+            | refine (hole0_st q _ a m m' (H.tim_hole lp H12 bm Hbm f ltac:(cbn [In]; tauto) m m' fd vargs t vres R HW Hev
+                       (ex_intro _ g (conj Cg (conj Sg V)))) _ HS);
+              first [ exact Logic.I | exact (H.dts_clear lp H12 m fd vargs t m' vres R Hev) ] ] end.
   - unfold ltw_call in Hf. apply andb_true_iff in Hf as [Ef Hf]. apply Pos.eqb_eq in Ef. subst f.
     destruct al as [| [ | | | | | x tx | | | | | | | | ] al]; try discriminate Hf.
     destruct tx; try discriminate Hf. destruct al as [| [i ti | | | | | | | | | | | | | ] al]; try discriminate Hf.
@@ -563,7 +598,7 @@ Proof.
     inv E2; [| match goal with Hl : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv Hl end].
     match goal with Hq : le ! _ = Some v1 |- _ => rewrite T1 in Hq; injection Hq as <- end.
     cbn in C1, C2. injection C1 as <-. injection C2 as <-.
-    exact (H.ltw_hole lp H12 bm Hbm m m' fd t vres R HW Hev (ex_intro _ g (conj Cg (conj Sg V)))).
+    exact (hole_st q a m m' (H.ltw_hole lp H12 bm Hbm m m' fd t vres R HW Hev (ex_intro _ g (conj Cg (conj Sg V)))) HS).
 Qed.
 
 Lemma jfind_ok : forall f fd0, jfind hl f = Some fd0 -> forall fd, sfun_lookup G f = Some fd -> fd = Internal fd0.
@@ -612,10 +647,10 @@ Proof.
     repeat apply CC.temps_set; try constructor; [apply CC.create_undef_ok | assumption].
 Qed.
 
-Lemma setk_tm : forall kn s1 a le m t le' m', St a m -> okw kn s1 = true -> Tm (Vptr bm Ptrofs.zero) kn le ->
+Lemma setk_tm : forall q kn s1 a le m t le' m', StT q a m -> okw kn s1 = true -> Tm (Vptr bm Ptrofs.zero) kn le ->
   xs le m s1 t le' m' Out_normal -> Tm (Vptr bm Ptrofs.zero) (setk kn s1) le'.
 Proof.
-  intros kn s1 a le m t le' m' (_ & _ & _ & _ & HO & _) W HT X.
+  intros q kn s1 a le m t le' m' (_ & _ & _ & _ & HO & _) W HT X.
   pose proof (tm_exec _ _ _ _ _ _ _ _ _ X W HT) as (T1 & T2). unfold setk.
   destruct (mobj_set s1) as [x |] eqn:E; [| exact (conj T1 T2)].
   apply mobj_set_eq in E. subst s1. split; [exact T1 |].
@@ -628,30 +663,31 @@ Proof.
 Qed.
 
 (* THE THEOREM: every run of a statement gs accepts ends in one of its pairs *)
-Theorem gs_sound : forall n kn a s o, gs js mg pcx acts hl n G kn a s = Some o ->
-  forall le m t le' m' out, St a m -> Tm (Vptr bm Ptrofs.zero) kn le -> Cl le m -> xs le m s t le' m' out ->
-  exists k a', In (k, a') o /\ kmatch k out /\ St a' m'.
+Theorem gs_sound : forall n kn a q s o, gs js mg pcx acts hl n G kn a q s = Some o ->
+  forall le m t le' m' out, StT q a m -> Tm (Vptr bm Ptrofs.zero) kn le -> Cl le m -> xs le m s t le' m' out ->
+  exists k a' q', In (k, (a', q')) o /\ kmatch k out /\ StT q' a' m'.
 Proof.
-  induction n as [| n IH]; intros kn a s o Hg le m t le' m' out HS HT HC X; [discriminate Hg |].
+  induction n as [| n IH]; intros kn a q s o Hg le m t le' m' out HS HT HC X; [discriminate Hg |].
   cbn [gs] in Hg. destruct (existsb (Z.eqb a) acts && okw kn s) eqn:G0; [| discriminate Hg].
   cbn [negb] in Hg. apply andb_true_iff in G0 as [Ia Wk].
   apply existsb_exists in Ia as (a1 & Ia & Ea). apply Z.eqb_eq in Ea. subst a1.
   destruct (if callsx (stops hl) s then None else atom js mg pcx G kn a s) as [o1 |] eqn:At.
-  { injection Hg as ->. destruct (callsx (stops hl) s); [discriminate At |].
-    exact (atom_sound kn a s o Ia At le m t le' m' out HS HT HC X). }
+  { injection Hg as <-. destruct (callsx (stops hl) s); [discriminate At |].
+    destruct (atom_sound kn a s o1 Ia At q le m t le' m' out HS HT HC X) as (k & a' & I1 & K1 & S1).
+    exists k, a', q. split; [exact (in_map (fun x => (fst x, (snd x, q))) _ _ I1) | exact (conj K1 S1)]. }
   clear At. assert (HT0 : Tm (Vptr bm Ptrofs.zero) [] le) by (split; [exact (proj1 HT) | intros ? ? []]).
   destruct s as [ | | id e | optid f al | | s1 s2 | c s1 s2 | | | | r | e sl | | ]; try discriminate Hg.
-  - (* skip *) injection Hg as <-. inv X. exists KN, a. split; [left; reflexivity | split; [exact I | exact HS]].
-  - (* set *) injection Hg as <-. inv X. exists KN, a. split; [left; reflexivity | split; [exact I | exact HS]].
+  - (* skip *) injection Hg as <-. inv X. exists KN, a, q. split; [left; reflexivity | split; [exact I | exact HS]].
+  - (* set *) injection Hg as <-. inv X. exists KN, a, q. split; [left; reflexivity | split; [exact I | exact HS]].
   - (* call *)
     destruct f as [| | | | f tf | | | | | | | | |]; try discriminate Hg.
     destruct tf as [| | | | | | tyl rt cc | |]; try discriminate Hg.
     destruct (existsb (Pos.eqb f) hole1 || ltw_call f al tyl) eqn:Hh.
-    { injection Hg as <-. destruct (hole1_sound _ _ _ _ _ _ _ _ _ _ _ _ _ Hh HS HT0 HC X) as (-> & HS').
-      exists KN, a. split; [left; reflexivity | split; [exact I | exact HS']]. }
+    { injection Hg as <-. destruct (hole1_sound _ _ _ _ _ _ _ _ _ _ _ _ _ _ Hh HS HT0 HC X) as (-> & HS').
+      exists KN, a, (thole f q). split; [left; reflexivity | split; [exact I | exact HS']]. }
     destruct (jfind hl f) as [fd0 |] eqn:Hj; [| discriminate Hg].
     destruct (help3 fd0 al tyl) as [kn' |] eqn:H3; [| discriminate Hg].
-    destruct (gs js mg pcx acts hl n G kn' a (fn_body fd0)) as [o1 |] eqn:G1; [| discriminate Hg].
+    destruct (gs js mg pcx acts hl n G kn' a q (fn_body fd0)) as [o1 |] eqn:G1; [| discriminate Hg].
     destruct (SfRow.call_inv _ _ _ _ _ _ _ _ _ _ _ _ _ X) as (b & fd & vargs & vres & Hs & Hfd & Hal & Hev & _ & ->).
     assert (Lk : sfun_lookup G f = Some fd)
       by (unfold sfun_lookup; rewrite Hs, <- Genv.find_funct_find_funct_ptr; exact Hfd).
@@ -662,41 +698,41 @@ Proof.
     assert (HE : CC.env_mapped g empty_env) by (intros id b' ty E; rewrite PTree.gempty in E; discriminate E).
     pose proof (CC.eval_exprlist_ok G g empty_env le m Cg Sg HE Tg _ _ _ Hal) as V.
     match goal with Hb1 : exec_stmt _ _ _ _ _ (fn_body fd0) _ _ _ _ |- _ =>
-      destruct (IH _ _ _ _ G1 _ _ _ _ _ _ HS T1 (ex_intro _ g (conj Cg (conj Sg (T2 g V)))) Hb1) as (k & a' & I1 & K1 & S1) end.
+      destruct (IH _ _ _ _ _ G1 _ _ _ _ _ _ HS T1 (ex_intro _ g (conj Cg (conj Sg (T2 g V)))) Hb1) as (k & a' & q' & I1 & K1 & S1) end.
     match goal with Hf : Mem.free_list _ (blocks_of_env _ empty_env) = Some _ |- _ =>
       cbn in Hf; injection Hf as <- end.
     destruct (omap_in' _ _ _ _ _ Hg _ I1) as ([k2 a2] & E2 & I2).
-    exists KN, a'. split; [| split; [exact I | exact S1]].
+    exists KN, a', q'. split; [| split; [exact I | exact S1]].
     destruct k; cbn [endc] in E2; try discriminate E2; injection E2 as <- <-; exact I2.
   - (* sequence *)
     cbn [okw wrs] in Wk. unfold okw in Wk. cbn [wrs] in Wk. rewrite forallb_app in Wk. apply andb_true_iff in Wk as [W1 W2].
-    destruct (gs js mg pcx acts hl n G kn a s1) as [o1 |] eqn:G1; [| discriminate Hg].
+    destruct (gs js mg pcx acts hl n G kn a q s1) as [o1 |] eqn:G1; [| discriminate Hg].
     inv X.
     + match goal with X1 : xs le m s1 _ _ _ Out_normal, X2 : exec_stmt _ _ _ _ _ s2 _ _ _ _ |- _ =>
-        destruct (IH _ _ _ _ G1 _ _ _ _ _ _ HS HT HC X1) as (k & a1 & I1 & K1 & S1);
+        destruct (IH _ _ _ _ _ G1 _ _ _ _ _ _ HS HT HC X1) as (k & a1 & q1 & I1 & K1 & S1);
         destruct k; try destruct K1; destruct (seqo_n _ _ _ Hg _ I1) as (o2 & G2 & Inc);
-        destruct (IH _ _ _ _ G2 _ _ _ _ _ _ S1 (setk_tm _ _ _ _ _ _ _ _ HS W1 HT X1) (cl_exec _ _ _ _ _ _ _ X1 HC) X2)
-          as (k2 & a2 & I2 & K2 & S2) end.
-      exists k2, a2. split; [exact (Inc _ I2) | exact (conj K2 S2)].
+        cbn [fst snd] in G2; destruct (IH _ _ _ _ _ G2 _ _ _ _ _ _ S1 (setk_tm _ _ _ _ _ _ _ _ _ HS W1 HT X1) (cl_exec _ _ _ _ _ _ _ X1 HC) X2)
+          as (k2 & a2 & q2 & I2 & K2 & S2) end.
+      exists k2, a2, q2. split; [exact (Inc _ I2) | exact (conj K2 S2)].
     + match goal with X1 : xs le m s1 _ _ _ out |- _ =>
-        destruct (IH _ _ _ _ G1 _ _ _ _ _ _ HS HT HC X1) as (k & a1 & I1 & K1 & S1) end.
-      exists k, a1. split; [| exact (conj K1 S1)]. apply (seqo_k _ _ _ Hg); [| exact I1].
+        destruct (IH _ _ _ _ _ G1 _ _ _ _ _ _ HS HT HC X1) as (k & a1 & q1 & I1 & K1 & S1) end.
+      exists k, a1, q1. split; [| exact (conj K1 S1)]. apply (seqo_k _ _ _ Hg); [| exact I1].
       intros ->. destruct out; try destruct K1. congruence.
   - (* if *)
     destruct (app2_inv _ _ _ Hg) as (x & y & G1 & G2 & ->). inv X.
     match goal with X1 : exec_stmt _ _ _ _ _ (if ?b then _ else _) _ _ _ _ |- _ => destruct b;
-      [ destruct (IH _ _ _ _ G1 _ _ _ _ _ _ HS HT HC X1) as (k & a1 & I1 & K1 & S1)
-      | destruct (IH _ _ _ _ G2 _ _ _ _ _ _ HS HT HC X1) as (k & a1 & I1 & K1 & S1) ] end;
-      exists k, a1; (split; [apply in_app_iff; auto | exact (conj K1 S1)]).
-  - (* break *) injection Hg as <-. inv X. exists KB, a. split; [left; reflexivity | split; [exact I | exact HS]].
-  - (* return *) injection Hg as <-. inv X; exists KR, a; (split; [left; reflexivity | split; [exact I | exact HS]]).
+      [ destruct (IH _ _ _ _ _ G1 _ _ _ _ _ _ HS HT HC X1) as (k & a1 & q1 & I1 & K1 & S1)
+      | destruct (IH _ _ _ _ _ G2 _ _ _ _ _ _ HS HT HC X1) as (k & a1 & q1 & I1 & K1 & S1) ] end;
+      exists k, a1, q1; (split; [apply in_app_iff; auto | exact (conj K1 S1)]).
+  - (* break *) injection Hg as <-. inv X. exists KB, a, q. split; [left; reflexivity | split; [exact I | exact HS]].
+  - (* return *) injection Hg as <-. inv X; exists KR, a, q; (split; [left; reflexivity | split; [exact I | exact HS]]).
   - (* switch *)
     destruct (swo _ sl) as [o1 |] eqn:G1; [| discriminate Hg]. injection Hg as <-. inv X.
     match goal with X1 : exec_stmt _ _ _ _ _ (seq_of_labeled_statement (select_switch ?z sl)) _ _ _ _ |- _ =>
       destruct (swo_in _ _ _ G1 _ (suff_select z sl)) as (o2 & G2 & Inc);
-      destruct (IH _ _ _ _ G2 _ _ _ _ _ _ HS HT HC X1) as (k & a1 & I1 & K1 & S1) end.
+      destruct (IH _ _ _ _ _ G2 _ _ _ _ _ _ HS HT HC X1) as (k & a1 & q1 & I1 & K1 & S1) end.
     pose proof (in_map brk _ _ (Inc _ I1)) as I2.
-    destruct k; cbn [brk] in I2; eexists _, a1; (split; [exact I2 | split; [| exact S1]]);
+    destruct k; cbn [brk] in I2; eexists _, a1, q1; (split; [exact I2 | split; [| exact S1]]);
       match goal with K : kmatch _ ?q |- _ => destruct q; try destruct K; exact I end.
 Qed.
 End SOUND.
@@ -707,9 +743,25 @@ Definition cut_ok (js : jhelp) (mg : ident -> bool) (pcx : list fact) (acts : li
   match fn_params fK, fn_vars fK with
   | [(p, _)], [] =>
       Pos.eqb p mario._m
-      && match gs js mg pcx acts hl 400 g [] acn (fn_body fK) with Some _ => true | None => false end
+      && match gs js mg pcx acts hl 400 g [] acn TS (fn_body fK) with Some o => forallb (tok acn) o | None => false end
   | _, _ => false
   end.
+
+(* what tok says *)
+Lemma nostop_a : forall bm m a, Mem.load Mint32 m bm 12 = Some (Vint (Int.repr a)) -> negb (MarioFoot.nostop a) = true -> MarioFoot.stopa bm m.
+Proof.
+  intros bm m a L N. unfold MarioFoot.nostop in N. rewrite negb_involutive in N.
+  apply existsb_exists in N as (x & I & E). apply Z.eqb_eq in E. subst x. exists (Int.repr a). exact (conj L I).
+Qed.
+Lemma tok_ok : forall lp bm m m' acn k a' q, Mem.load Mint32 m bm 12 = Some (Vint (Int.repr acn)) ->
+  Mem.load Mint32 m' bm 12 = Some (Vint (Int.repr a')) -> TK lp m q m' -> tok acn (k, (a', q)) = true ->
+  MarioFoot.time_ok (globalenv lp) bm m m'.
+Proof.
+  intros lp bm m m' acn k a' q L L' T O R. unfold tok in O. cbn [fst snd] in O. destruct q; cbn [TK] in T.
+  - apply orb_true_iff in O as [O | O]; [right; exact (conj T (MarioFoot.stopa_ns bm m acn L O)) | left; exact (nostop_a _ _ _ L' O)].
+  - destruct (T R).
+  - left. exact (nostop_a _ _ _ L' O).
+Qed.
 
 Lemma cl_start : forall lp bm m, fworld lp bm m ->
   exists g, closed_by g m /\ CC.syms_mapped (globalenv lp) g /\ CC.vok g (Vptr bm Ptrofs.zero).
@@ -744,7 +796,7 @@ Proof.
   unfold cut_ok in Hw. destruct (fn_params fK) as [| [p ty] [| ? ?]] eqn:EP; try discriminate Hw.
   destruct (fn_vars fK) eqn:EV; [| discriminate Hw]. apply andb_true_iff in Hw as [Ep Hw].
   apply Pos.eqb_eq in Ep. subst p.
-  destruct (gs js mg pcx acts hl 400 (globalenv lp) [] acn (fn_body fK)) as [o |] eqn:G1; [| discriminate Hw].
+  destruct (gs js mg pcx acts hl 400 (globalenv lp) [] acn TS (fn_body fK)) as [o |] eqn:G1; [| discriminate Hw].
   destruct (cl_start lp bm m Hfw) as (g & Cg & Sg & Vg). destruct (obj_start lp bm m Hfw) as (vo & HO).
   inversion Hev; subst.
   match goal with He : function_entry2 _ _ _ _ _ _ _ |- _ => inversion He as [_ _ _ HA HB]; subst end.
@@ -754,10 +806,12 @@ Proof.
   { exists g. split; [exact Cg |]. split; [exact Sg |]. rewrite <- HB.
     apply CC.temps_set; [apply CC.create_undef_ok | exact Vg]. }
   match goal with Hb1 : exec_stmt _ _ _ _ _ (fn_body fK) _ _ _ _ |- _ =>
-    destruct (gs_sound lp H12 Hdma Hsq Hsqf bm Hbm js mg pcx acts hl Hjs Hhl PX Hpcx Hnx PXk Hacts c Hb vo _ 400 _ _ _ _ G1
-                _ _ _ _ _ _ (conj Hfw (conj Hact (conj Hfr (conj (HPq _ Hq) (conj HO (ex_intro _ c (conj Hc (conj (rt_refl _ _ _) (MarioFoot.MF_refl _ _ _)))))))))
-                HT HC Hb1) as (k & a' & _ & _ & (W' & _ & F' & _ & _ & c' & R' & M' & K')) end.
+    destruct (gs_sound lp H12 Hdma Hsq Hsqf bm Hbm js mg pcx acts hl Hjs Hhl PX Hpcx Hnx PXk Hacts c Hb vo _ 400 _ _ _ _ _ G1
+                _ _ _ _ _ _ (conj Hfw (conj Hact (conj Hfr (conj (HPq _ Hq) (conj HO (ex_intro _ c (conj Hc (conj (rt_refl _ _ _) (MarioFoot.MFt_refl _ _ _)))))))))
+                HT HC Hb1) as (k & a' & q' & Io & _ & (W' & La' & F' & _ & _ & c' & R' & M' & K' & T')) end.
   match goal with Hf : Mem.free_list _ (blocks_of_env _ empty_env) = Some _ |- _ =>
     cbn in Hf; injection Hf as <- end.
-  split; [exact K' |]. split; [exact W' |]. split; [exists c'; exact (conj R' M') | right; exact F'].
+  pose proof (proj1 (forallb_forall _ _) Hw _ Io) as O.
+  split; [exact (MarioFoot.Build_MFg _ _ _ _ K' (tok_ok lp bm _ _ acn k a' q' Hact La' T' O)) |].
+  split; [exact W' |]. split; [exists c'; exact (conj R' M') | right; exact F'].
 Qed.

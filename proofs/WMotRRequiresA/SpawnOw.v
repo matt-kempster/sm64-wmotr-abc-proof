@@ -234,14 +234,14 @@ Definition child_cls (c : ident) (i : nat) : Prop :=
    site's later stores into the slot (the position / angle copy, scale,
    velocity, hitbox, behaviour parameters: every byte not named here) are
    free, and so is the interact type obj_set_hitbox stores, as long as it is
-   a WMotR type other than POLE / CANNON_BASE *)
+   a WMotR type other than POLE / CANNON_BASE / TEXT *)
 Definition spawned (pool : block) (m : mem) (k : Z) (bsc : block) : Prop :=
   Mem.load Mint32 m pool (k * OW.OSZ + OW.O_CMD) = Some (Vptr bsc Ptrofs.zero)
   /\ Mem.load Mint32 m pool (k * OW.OSZ + OW.O_SIDX) = Some (Vint Int.zero)
   /\ Mem.load Mint32 m pool (k * OW.OSZ + OW.O_BHV) = Some (Vptr bsc Ptrofs.zero)
   /\ (exists t, Mem.load Mint32 m pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint t)
         /\ In (Int.unsigned t) wmotr_interact_types
-        /\ Int.unsigned t <> INTERACT_POLE /\ Int.unsigned t <> INTERACT_CANNON_BASE)
+        /\ Int.unsigned t <> INTERACT_POLE /\ Int.unsigned t <> INTERACT_CANNON_BASE /\ Int.unsigned t <> INTERACT_TEXT)
   /\ Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_RTYPE) = Some (Vint Int.zero)
   /\ Mem.load Mint16signed m pool (k * OW.OSZ + OW.O_NCOLL) = Some (Vint Int.zero)
   /\ OW.slot_node pool (Mem.load Mint32 m pool (k * OW.OSZ + OW.O_PARENT)).
@@ -323,7 +323,7 @@ Lemma pin_child : forall (ge : genv) pool m k c bsc,
   Genv.find_symbol ge c = Some bsc -> ~ In c pinned_scripts -> spawned pool m k bsc ->
   OW.pin_at ge pool m k.
 Proof.
-  intros ge pool m k c bsc Hc Nc (L1 & _ & _ & (t0 & L4 & _ & T4 & T5) & _).
+  intros ge pool m k c bsc Hc Nc (L1 & _ & _ & (t0 & L4 & _ & T4 & T5 & T6) & _).
   assert (NR : forall id, In id pinned_scripts -> OW.runs ge pool m k id = false).
   { intros id Hid. apply (runs_child ge pool m k c bsc id Hc L1). intros ->. exact (Nc Hid). }
   assert (Rc : OW.runs ge pool m k OW.CANS = false) by (apply NR; unfold pinned_scripts; cbn [In]; inl).
@@ -334,7 +334,7 @@ Proof.
   { intros b Hb ->. unfold OW.runs in Rc. rewrite Lc in Rc. unfold OW.sym_is in Rc. rewrite Hb, Pos.eqb_refl in Rc. discriminate Rc. }
   split; [ | split; [ | split; [ | split ] ] ].
   - intros t Lt. rewrite L4 in Lt. injection Lt as <-.
-    split; [ | split ]; intros H; [ exfalso; exact (T4 H) | exfalso; exact (T5 H) | ].
+    split; [ | split; [ | split ] ]; intros H; [ exfalso; exact (T4 H) | exfalso; exact (T5 H) | | exfalso; exact (T6 H) ].
     rewrite Rc in H. discriminate H.
   - intros H. rewrite Rp in H. discriminate H.
   - intros b o Hb L. rewrite Lc in L. injection L as <- <-. exfalso. exact (Ncan _ Hb eq_refl).
@@ -390,7 +390,7 @@ Proof.
     K KN Kbm KSc SK K24.
   destruct C as [Cg Cr Cf Cp Cfo Cm Cs Ca Crd Cdb Cst Co Cd12 Cct Cvm Csp Cso Cco Cctr Cter Cscr Cmact Cresp Cgfx Cmsurf Cpar
                  Cmvm Canim Ccls Cdp Cnco Cmco Ctie Cpin Cc2 Cbh Cmc Cfl Cn24].
-  pose proof Sp as (Lcmd & Lsx & Lbh & (tk & Lit & Itk & Tk1 & Tk2) & Lrt & Lnc & Lpar).
+  pose proof Sp as (Lcmd & Lsx & Lbh & (tk & Lit & Itk & Tk1 & Tk2 & _) & Lrt & Lnc & Lpar).
   assert (Hpl : pool <> la).
   { intros E. subst la. refine (Genv.global_addresses_distinct ge _ S1 S2 eq_refl). vm_compute. discriminate. }
   pose proof (proj1 (ObjRing.rings_iff pool m la rs Hpl) Cr) as (Hlen & Henc).

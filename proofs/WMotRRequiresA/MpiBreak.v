@@ -661,7 +661,7 @@ Section MB.
     - destruct (SW _ _ _ _ Hs) as (v' & HA1 & A2). exists a', v'. auto.
   Qed.
 
-  Theorem breakable_row : hrow lp bm pb MWF INT._interact_breakable INT.f_interact_breakable.
+  Theorem breakable_row : hrow lp bm pb MWF False INT._interact_breakable INT.f_interact_breakable.
   Proof.
     intros km k ty m t m' vr c Hok FW HIn HF HA Hk Lt Hh _ Hc Hb Hev.
     pose proof HA as (Hkm & Hmo & Hcl).
@@ -670,7 +670,7 @@ Section MB.
     pose proof (clk_call lp bm pb Hpb _ _ _ _ _ _ Hev (h_args bm pb ty k)) as HK.
     assert (HI : IF.Inv lp bm pb km m AUD 0 m').
     { exact (proj1 (IF.breakable_hcon lp H12 bm pb km m AUD 0 Hbm Hpb Hkm Hgn Hmo Hcl (incl_refl _) eq_refl Hhe Hri Hac
-                      m k ty t m' vr (IF.Inv_refl _ _ _ _ _ _ _) Hk Lt Hev)). }
+                      m k ty t m' vr (IF.Inv_refl _ _ _ _ _ _ _) (IF.own0 _ _ _ 0 k eq_refl Hk) Lt Hev)). }
     pose proof Hc as (C1 & C2 & C3 & C4 & C5 & _).
     assert (V0 : VS (c_action c) (c_state c) (c_timer c) (c_posy c) (c_vely c) m) by (repeat split; assumption).
     destruct (IF.fentry_r lp _ _ _ _ _ _ Hev eq_refl) as (le & le' & out & Hbp & Hx & _).

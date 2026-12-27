@@ -178,6 +178,19 @@ Proof.
   intros v w C E S T. unfold cam. rewrite E, S, T. split; [ reflexivity | ]. destruct (c_prep v w C E S ltac:(lia)) as (-> & -> & ->). rewrite T. reflexivity.
 Qed.
 
+(* a ready view with all lids live has none of the entry frame's *)
+Lemma low_none : forall v, holdv v = true -> alive v = true -> ready v = true -> SavePin.low_at v = false.
+Proof.
+  intros v H Al Rd. destruct (SavePin.low_at v) eqn:A; [ | reflexivity ]. unfold SavePin.low_at in A. apply andb_prop in A as (A & N). apply andb_prop in A as (En & Un).
+  destruct (v_lids v) as [| l r] eqn:Ls; [ discriminate N | ]. assert (I : In l (v_lids v)) by (rewrite Ls; left; reflexivity).
+  pose proof (holdv_lid v l H I) as K. unfold lid_ok in K. rewrite Un in K.
+  assert (Hn : held v = false) by (unfold held; unfold entry in En; apply andb_prop in En as [En _]; apply andb_prop in En as [En _]; apply Z.eqb_eq in En; rewrite En; reflexivity).
+  unfold d2 in K. rewrite Hn in K. cbn [andb] in K. rewrite orb_false_r in K.
+  unfold ready, nod0 in Rd. rewrite Un in Rd. cbn [negb orb] in Rd. apply andb_prop in Rd as (Rd & _).
+  pose proof (proj1 (forallb_forall _ _) Rd l I) as R1. cbv beta in R1. apply negb_true_iff in R1. rewrite R1 in K. cbn [orb] in K.
+  apply andb_prop in K as (K & _). apply gone_live in K. pose proof (proj1 (forallb_forall _ _) Al l I) as L1. rewrite K in L1. discriminate L1.
+Qed.
+
 (* ---- 2. on memories ---- *)
 Section MEM.
 Variable lp : Clight.program.
@@ -202,7 +215,7 @@ Proof. vm_compute. reflexivity. Qed.
 Record camr (m0 m : mem) (v w : view) : Prop := {
   r_unl : rd_unl G m = rd_unl G m0;
   r_ms : forall ch z, z = M_ACT \/ z = M_ST -> gl G m ch MS z = gl G m0 ch MS z;
-  r_xz : forall z, z = M_PX \/ z = M_PZ -> gl G m Mfloat32 MS z = gl G m0 Mfloat32 MS z;
+  r_xz : forall z, z = M_PX \/ z = M_PZ \/ z = SavePin.M_PY -> gl G m Mfloat32 MS z = gl G m0 Mfloat32 MS z;
   r_t : zu (gl G m Mint32 TS 0) = Some (v_time w);
   r_cut : rd_cut G m = Some (v_cut w);
   r_ctm : zs (gl G m Mint16signed CA._gCutsceneTimer 0) = Some (v_ctm w);
@@ -266,7 +279,13 @@ Proof.
     rewrite !CM.load_eq. exact (fp_glob m0 m Ph F PLA bg ltac:(inl) Sg _ _). }
   assert (S' : HF.S1 lp pool la m0 -> HF.S1 lp pool la m) by exact (hs_S1 lp pool la Hl m0 m v w S Sf V W Li).
   split; [ | split; [ split | split ] ].
-  - apply (hs_core lp pool la Hp Hl m0 m v w S Sf Hc V W (cam_holdv v w C Hv Al Rd) Li). 2: { intros (P1 & P2). exact (conj (sv_sav0 lp pool m0 m S P1) (r_ini _ _ _ _ R P2)). }
+  - apply (hs_core lp pool la Hp Hl m0 m v w S Sf Hc V W (cam_holdv v w C Hv Al Rd) Li).
+    2: { intros (P1 & P2 & _ & P4). split; [ exact (sv_sav0 lp pool m0 m S P1) | split; [ exact (r_ini _ _ _ _ R P2) | split ] ].
+         2: { apply (SavePin.same_y_gl G m0 m); [ | exact (sv_hob lp pool Hp m0 m S) | | exact P4 ].
+              - intros x L. unfold SavePin.hgt in *. change level_update._gMarioStates with MS in *. rewrite (r_xz _ _ _ _ R) by auto. exact L.
+              - intros w0 W0 A. rewrite W in W0. injection W0 as <-. exists v. split; [ exact V | ]. rewrite (c_mk _ _ C) in A. exact A. }
+         (* no lid of the entry frame is left at Se: his height is not asked *)
+         intros w0 W0 A. rewrite W in W0. injection W0 as <-. rewrite (c_mk _ _ C) in A. change (SavePin.low_at v = true) in A. rewrite (low_none v Hv Al Rd) in A. discriminate A. }
     intros Uw Hw. rewrite U in Uw. split; [ exact Uw | ].
     destruct (held v) eqn:H; [ rewrite (c_held v w C H) in Hw; discriminate Hw | reflexivity ].
   - exists w. split; [ exact W | ]. rewrite E2, E1, Al, We, Gp. unfold platv in *. rewrite (cam_gate v w C Hv Al Rd), Pv. reflexivity.
@@ -282,16 +301,11 @@ Qed.
    exception, save_file_reload at WARP_OP_GAME_OVER, ends the level (endg).
    uc_keeps, cam_phi_row and Hcow are HeightFrame's own rows
    (update_camera_ok_linked12, Hcam_phi, Hcam_ow).
-   Hcam: what update_camera does to the shared cells (NOT PROVED).  HH Se
-   carries the two facts it needs: SavePin.cam_ini (init_camera runs only
-   with no cutscene on) and LidHold.msg0 (READ_MESSAGE owns a stop only in
-   its first shot, whose end clears it).  Done: CamHole.ch_spec, 411
-   of the 496 bodies change none of the cells nor Mario's state (byte 48 is a
-   hole, the globals are out of FP).  They also never turn on bit 11 of
-   the flags (CamHole.FK, for r_ini).  CamEff.ef_sound: the effects of 61 of
-   the 72 live bodies left.  CamLeft: start_cutscene.  CamKnow: init_camera,
-   camera_course_processing, cutscene_door_mode (known cells: KF_tabs).  Left: update_camera's own body, play_cutscene
-   and the rest of CamEffTab.ef_left.
+   Hcam: what update_camera does to the shared cells: PROVED in CamEnd
+   (cam_ok), so CamEnd.post_HB has it no more.  HH Se carries the two facts
+   it needs: SavePin.cam_pin (init_camera runs only with no cutscene on;
+   gCamera is not NULL) and LidHold.msg0 (READ_MESSAGE owns a stop only in
+   its first shot, whose end clears it).
    Needed on top, by reading (without them Hcam is false on phantom states):
    the shot arrays, sCameraTriggers and the dance tables hold their
    initializers (now TabDef.TABS, in Fw), and READ_MESSAGE's first shot has
@@ -300,7 +314,7 @@ Qed.
    one way to save_file_do_save is the cap switch's shot, which cutscene
    161 alone plays, and SavePin.cut_no (in H's pins) excludes 161.
    get_cutscene_from_mario_status: its effects are in ef_tab; its value is
-   CamStat.rest_val (CamStatTab.CLIST, or sObjectCutscene's), to compose.
+   CamStat.get_val (CamStatTab.CLIST, or sObjectCutscene's).
    The slice's end writes gCameraMovementFlags (|= CAM_MOVE_PAUSE_SCREEN
    when Start is pressed), a cell H reads: bit 11 alone, kept
    (LvlSave.tail_flag, fxf_HH). *)
@@ -395,7 +409,11 @@ Proof.
     destruct (Fb bf Sf0 f L) as (f' & L' & E). exists f'. unfold gl. rewrite Sf0, CM.load_eq, E, Cu. exact (conj L' D). }
   split; [ | split; [ split | split ] ].
   - apply (hs_core lp pool la Hp Hl m0 m v v S Sf Hc V W Hv eq_refl (fun U0 H0 => conj U0 H0)).
-    intros (P1 & P2). exact (conj (sv_sav0 lp pool m0 m S P1) (Ci P2)).
+    intros (P1 & P2 & P3 & P4). split; [ exact (sv_sav0 lp pool m0 m S P1) | split; [ exact (Ci P2) | ] ].
+    assert (Vv : forall w0, rd_view G m = Some w0 -> w0 = v) by (intros w0 W0; rewrite W in W0; injection W0 as <-; reflexivity).
+    split; [ apply (SavePin.low_gl G m0 m); [ | intros w0 W0 A0; rewrite (Vv w0 W0) in A0; exists v; auto | exact P3 ]
+      | apply (SavePin.same_y_gl G m0 m); [ | exact (sv_hob lp pool Hp m0 m S) | intros w0 W0 A0; rewrite (Vv w0 W0) in A0; exists v; auto | exact P4 ] ].
+    all: intros x0 L0; unfold SavePin.hgt in *; change level_update._gMarioStates with MS in *; rewrite Kb by (vm_compute; discriminate); exact L0.
   - exists v. split; [ exact W | ]. unfold platv in *. rewrite Gp. exact B.
   - exact (hs_PL lp pool la Hl m0 m S Gp P).
   - destruct Ts as (v1 & V1 & T1). rewrite V in V1. injection V1 as <-. exists v. exact (conj W T1).

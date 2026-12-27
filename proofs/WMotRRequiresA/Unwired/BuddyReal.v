@@ -47,7 +47,7 @@ Definition BV : list ident := [behavior_script._gCurBhvCommand; save_file._gSave
 (* his slot's offsets a step of his native may write: not the links, not the
    script engine's cells, not the behavior field, not his interact type and
    subtype (which his script's first words set) *)
-Definition ownb (d : Z) : Prop := 0 <= d < 608 /\ ~ (96 <= d < 104) /\ ~ (460 <= d < 502) /\ ~ (524 <= d < 528) /\ ~ (304 <= d < 308) /\ ~ (400 <= d < 404).
+Definition ownb (d : Z) : Prop := 0 <= d < 608 /\ ~ (96 <= d < 104) /\ ~ (460 <= d < 502) /\ ~ (520 <= d < 528) /\ ~ (304 <= d < 308) /\ ~ (400 <= d < 404).
 (* and his whole update.  The script pointer may change (a new word of the same
    script): what reads it takes `runs` as a premise *)
 Definition ownw (d : Z) : Prop := ownb d \/ 460 <= d < 502 \/ 304 <= d < 308 \/ 400 <= d < 404.

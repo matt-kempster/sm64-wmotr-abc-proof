@@ -29,10 +29,11 @@ Local Opaque CM.load.
 Set Default Timeout 40.
 
 (* the slot's cells H may read: not the graph node (below 16), the collision
-   cells, nor the platform field *)
-Definition pd (d n : Z) : Prop := 16 <= d /\ (d + n <= 112 \/ 116 <= d /\ d + n <= 118 \/ 136 <= d /\ d + n <= 156
+   cells, the platform field, nor the animation frame (64 .. 71: the render
+   call writes it in Mario's slot, HoldRend) *)
+Definition pd (d n : Z) : Prop := 16 <= d /\ (d + n <= 64 \/ 72 <= d /\ d + n <= 112 \/ 116 <= d /\ d + n <= 118 \/ 136 <= d /\ d + n <= 156
   \/ 160 <= d /\ d + n <= 400 \/ 404 <= d /\ d + n <= 532 \/ 536 <= d /\ d + n <= 608).
-Definition PdK (d : Z) : Prop := 16 <= d < 112 \/ 116 <= d < 118 \/ 136 <= d < 156 \/ 160 <= d < 400 \/ 404 <= d < 532 \/ 536 <= d < 608.
+Definition PdK (d : Z) : Prop := 16 <= d < 64 \/ 72 <= d < 112 \/ 116 <= d < 118 \/ 136 <= d < 156 \/ 160 <= d < 400 \/ 404 <= d < 532 \/ 536 <= d < 608.
 Definition vids : list ident := [save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; save_file._gSaveBuffer;
   OLP._gMarioObject; OLP._gObjectListArray; camera._gCamera; camera._gCutsceneTimer; camera._sCutsceneShot; camera._sObjectCutscene; camera._gRecentCutscene; camera._gCameraMovementFlags].
 (* the same without the camera's cells: the camera changes those (CamStep) *)
@@ -78,10 +79,10 @@ Qed.
 Lemma pd_K : forall d n, (forall i, d <= i < d + n -> PdK i) -> 0 < n -> d + n <= 608 -> pd d n.
 Proof.
   intros d n H P B. unfold pd, PdK in *. pose proof (H d ltac:(lia)) as A. split; [ lia | ].
-  assert (Q : forall c, c = 112 \/ c = 118 \/ c = 156 \/ c = 400 \/ c = 532 -> d <= c -> d + n <= c \/ d = c).
+  assert (Q : forall c, c = 64 \/ c = 112 \/ c = 118 \/ c = 156 \/ c = 400 \/ c = 532 -> d <= c -> d + n <= c \/ d = c).
   { intros c C L. destruct (Z_le_gt_dec (d + n) c); [ left; assumption | right ].
     pose proof (H c ltac:(lia)). lia. }
-  pose proof (Q 112 ltac:(auto)). pose proof (Q 118 ltac:(auto)). pose proof (Q 156 ltac:(auto)). pose proof (Q 400 ltac:(auto)).
+  pose proof (Q 64 ltac:(auto)). pose proof (Q 112 ltac:(auto)). pose proof (Q 118 ltac:(auto)). pose proof (Q 156 ltac:(auto)). pose proof (Q 400 ltac:(auto 10)).
   pose proof (Q 532 ltac:(auto 10)). lia.
 Qed.
 
@@ -133,8 +134,21 @@ Lemma gl_eq : forall m0 m ch id z, SV m0 m -> In id vids -> gl G m ch id z = gl 
 Proof. intros m0 m ch id z S I. unfold gl. destruct (Genv.find_symbol G id) as [b|] eqn:E; [ | reflexivity ]. rewrite !CM.load_eq. exact (sv_g _ _ S id b I E ch z). Qed.
 Lemma sv_sav0 : forall m0 m, SV0 m0 m -> SavePin.sav_pin G m0 -> SavePin.sav_pin G m.
 Proof. intros m0 m S. apply SavePin.sav_pin_gl. intros x L. rewrite (gl_eq0 m0 m _ _ _ S); [ exact L | inl ]. Qed.
-Lemma sv_sav : forall m0 m, SV m0 m -> SavePin.pins G m0 -> SavePin.pins G m.
-Proof. intros m0 m S. apply SavePin.pins_gl; [ | exact (sv_c _ _ S) | unfold SavePin.rd_obj; rewrite (gl_eq m0 m _ _ _ S) by inl; reflexivity ]. intros id x [-> | ->] L; (rewrite (gl_eq m0 m _ _ _ S); [ exact L | inl ]). Qed.
+Lemma sv_cam : forall m0 m, SV m0 m -> SavePin.cam_pin G m0 -> SavePin.cam_pin G m.
+Proof.
+  intros m0 m S ((f & L & F) & N). split; [ | unfold SavePin.cut_no, SavePin.rd_obj in *; rewrite (sv_c _ _ S), (gl_eq m0 m _ _ _ S) by inl; exact N ].
+  exists f. rewrite (sv_c _ _ S), (gl_eq m0 m _ _ _ S) by inl. exact (conj L F).
+Qed.
+Lemma sv_hob : forall m0 m, SV0 m0 m -> forall x, SavePin.hob G m0 x -> SavePin.hob G m x.
+Proof.
+  intros m0 m S x. apply SavePin.hob_mk.
+  - intros y L. rewrite (gl_eq0 m0 m _ _ _ S); [ exact L | inl ].
+  - intros p k Sp _ _ L. rewrite Hp in Sp. injection Sp as <-. rewrite (s0_p _ _ S) by (unfold pd; cbn [size_chunk]; lia). exact L.
+Qed.
+(* his height is not in SV: the platform move writes it *)
+Lemma sv_sav : forall m0 m, SV m0 m -> (forall x, SavePin.hgt G m0 = Some x -> SavePin.hgt G m = Some x) ->
+  SavePin.gates G m0 m -> SavePin.pins G m0 -> SavePin.pins G m.
+Proof. intros m0 m S Ky Ev. apply SavePin.pins_gl; [ | exact (sv_c _ _ S) | unfold SavePin.rd_obj; rewrite (gl_eq m0 m _ _ _ S) by inl; reflexivity | exact Ky | exact (sv_hob m0 m S) | exact Ev ]. intros id x [-> | ->] L; (rewrite (gl_eq m0 m _ _ _ S); [ exact L | inl ]). Qed.
 Lemma ring_same : forall m0 m i, SV0 m0 m -> OW.ring_i m pool la i = OW.ring_i m0 pool la i.
 Proof.
   intros m0 m i S. assert (Kl : forall z, OW.ld32 m la z = OW.ld32 m0 la z).
@@ -466,7 +480,7 @@ Qed.
 (* what the stages Su and Sc read beside: the unload's cells; the counters and the lists *)
 Definition FKL (m0 m : mem) : Prop := LidUnl.FK G pool m0 m /\ (SurfMore.LST G m0 -> SurfMore.LST G m).
 Theorem hs_HH : forall i m0 m t, OW.obj_w G bm m0 -> SV m0 m -> SF m0 m -> gplat G m = gplat G m0 ->
-  (forall z, z = M_PX \/ z = M_PZ -> gl G m Mfloat32 MS z = gl G m0 Mfloat32 MS z) ->
+  (forall z, z = M_PX \/ z = M_PZ \/ z = SavePin.M_PY -> gl G m Mfloat32 MS z = gl G m0 Mfloat32 MS z) ->
   zu (gl G m Mint32 TS 0) = Some t -> (forall v, rd_view G m0 = Some v -> same_t (v_time v) t) ->
   (i = Su \/ i = Sc -> FKL m0 m) -> HH i m0 -> HH i m.
 Proof.
@@ -475,7 +489,7 @@ Proof.
   assert (W : rd_view G m = Some (with_time v t)).
   { rewrite <- mk_time. apply (sv_view m0 m v t _ _ O S V T); rewrite Px by auto; assumption. }
   destruct (holdv_t v t B1 B6) as (E1 & E2 & E3 & E4 & E5 & E6). set (w := with_time v t) in *.
-  assert (C : core m) by (apply (hs_core m0 m v w S F Hc V W); [ rewrite E1; exact Hv | reflexivity | rewrite E2; auto | exact (sv_sav m0 m S) ]).
+  assert (C : core m) by (apply (hs_core m0 m v w S F Hc V W); [ rewrite E1; exact Hv | reflexivity | rewrite E2; auto | apply (sv_sav m0 m S); [ intros x X; unfold SavePin.hgt in *; change level_update._gMarioStates with MS in *; rewrite Px by auto; exact X | exact (SavePin.low_vw G m0 m v w V W (fun X => X) (fun X => X)) ] ]).
   assert (S1' : S1 m0 -> S1 m) by exact (hs_S1 m0 m v w S F V W eq_refl).
   assert (Q : forall Q : view -> bool, Q w = Q v -> HF.VW lp m0 Q -> HF.VW lp m Q).
   { intros Q0 E (v1 & V1 & H1). rewrite V in V1. injection V1 as <-. exists w. rewrite E. exact (conj W H1). }

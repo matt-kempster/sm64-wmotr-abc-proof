@@ -130,7 +130,7 @@ Section IP.
   Hypothesis Hact0 : forall a, Mem.load Mint32 m0 bm 12 = Some (Vint a) -> R_noA a.
 
   Notation Inv := (IF.Inv lp bm pb km m0 KX 0).
-  Notation PT := (IF.PT bm pb km m0).
+  Notation PT := (IF.PT bm pb km m0 0).
 
   (* ==================================================================== *)
   (* 1. The identity walk: no store reached, calls only to identities.    *)
@@ -205,7 +205,7 @@ Section IP.
       apply orb_true_iff in H1 as [Hd | H1]; [ | exact H1 ].
       exfalso.
       match goal with Hev : eval_expr _ _ _ _ _ _, Hbv : bool_val _ _ _ = Some true |- _ =>
-        pose proof (IF.dead_sound lp bm pb km m0 c k le m a _ true Hd Hp Hev Hbv) as E; discriminate E end.
+        pose proof (IF.dead_sound lp bm pb km m0 0 c k le m a _ true Hd Hp Hev Hbv) as E; discriminate E end.
     - split; [ reflexivity | exact Hp ].
     - split; [ reflexivity | exact Hp ].
     - split; [ reflexivity | exact Hp ].
@@ -220,7 +220,7 @@ Section IP.
     destruct (IF.fentry_r lp _ _ _ _ _ _ H Hv) as (le & le' & out & Hb & Hx & _).
     rewrite Hpar in Hb. cbn [bind_parameter_temps] in Hb. injection Hb as <-.
     exact (proj1 (id_walk c ids 0 HK _ _ _ _ _ _ _ _ Hx eq_refl Hc
-                    (IF.pt_m bm pb km m0 Hkm c 0 (fn_temps f) Hcls) HI)).
+                    (IF.pt_m bm pb km m0 0 Hkm c 0 (fn_temps f) Hcls) HI)).
   Qed.
 
   Lemma ki_drop : KI INT._mario_drop_held_object.

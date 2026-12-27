@@ -1003,7 +1003,7 @@ Proof.
   split.
   - split; [ exact (T _ _ _ C1) | split; [ exact (T _ _ _ C2) | split; [ exact (T _ _ _ C3) | split; [ | split; [ exact (T _ _ _ C5) | split; [ exact (T _ _ _ C6) | ] ] ] ] ] ].
     + exists Int.zero. split; [ exact (T _ _ _ C4) | ]. rewrite Int.unsigned_zero.
-      split; [ exact it0 | split; vm_compute; discriminate ].
+      split; [ exact it0 | split; [ | split ]; vm_compute; discriminate ].
     + exists kc. exact (conj Hkc (T _ _ _ C7)).
   - intros a [<- | [<- | [<- | []]]]; [ exact (T _ _ _ C8) | exact (T _ _ _ C9) | exact (T _ _ _ C10) ].
 Qed.

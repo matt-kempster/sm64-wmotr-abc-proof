@@ -1610,7 +1610,8 @@ Section STEP.
     v_s st0 <> OW.MARIOS -> size_chunk ch = 4 -> BhvStep.cvok (fun _ => False) ch v ->
     (exists tv, z0 = k * OW.OSZ + 304 /\ ch = Mint32 /\ v = Vint tv
        /\ In (Int.unsigned tv) WMotRWorld.wmotr_interact_types /\ Int.unsigned tv <> WMotRWorld.INTERACT_POLE
-       /\ (Int.unsigned tv = WMotRWorld.INTERACT_CANNON_BASE <-> v_s st0 = OW.CANS))
+       /\ (Int.unsigned tv = WMotRWorld.INTERACT_CANNON_BASE <-> v_s st0 = OW.CANS)
+       /\ (Int.unsigned tv = WMotRWorld.INTERACT_TEXT -> v_s st0 = OW.TEXTS))
     \/ (((k * OW.OSZ + 160 <= z0 /\ z0 + 4 <= k * OW.OSZ + 172) \/ z0 = k * OW.OSZ + 236)
         /\ ~ In (v_s st0) OW.sp_scripts /\ v_s st0 <> OW.REDS) ->
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m ->
@@ -1630,9 +1631,10 @@ Section STEP.
     { apply P_of_pc.
       apply (TyPosKeep.tp_pc lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool k Hp Hk m m1 ch v Hch Hv z0 Hz S
                (pc_of_P _ HP) (Rf OW.MARIOS (fun E => Nm (eq_sym E))) Hring).
-      destruct Hc as [(tv & E1 & E2 & E3 & Hin & Np & Ec) | (E & Ns & Nr)]; [ left | right ].
+      destruct Hc as [(tv & E1 & E2 & E3 & Hin & Np & Ec & Tx) | (E & Ns & Nr)]; [ left | right ].
       - exists tv. split; [ exact E1 | split; [ exact E2 | split; [ exact E3 | split; [ exact Hin | split; [ exact Np | ] ] ] ] ].
-        rewrite Ec. symmetry. exact (runs_Vo lp pool k m st0 OW.CANS HV).
+        split; [ rewrite Ec; symmetry; exact (runs_Vo lp pool k m st0 OW.CANS HV) | ].
+        intros E. exact (proj2 (runs_Vo lp pool k m st0 OW.TEXTS HV) (Tx E)).
       - split; [ exact E | split; [ | exact (Rf OW.REDS (fun E1 => Nr (eq_sym E1))) ] ].
         intros s Hs. apply Rf. intros E1. apply Ns. rewrite <- E1. exact Hs. }
     clear Hc Rf.
@@ -1661,12 +1663,13 @@ Section STEP.
     ObjRows.GP lp bm bc oc0 SafeB pool (k * OW.OSZ) st0 (XF hd pool k) m1.
   Proof.
     intros XF Hxs Hxr pool hd k st0 st m m1 i Hp Hk H0 HQ Hty HG S.
-    destruct (TyPosKeep.ty_ok _ _ Hty) as (Nm & Hin & Np & Ec).
+    destruct (TyPosKeep.ty_ok _ _ Hty) as (Nm & Hin & Np & Ec & Tx).
     apply (tp_gp XF Hxs Hxr pool hd k st0 m m1 Mint32 (Vint i) (k * OW.OSZ + 136 + 4 * 42) Hp Hk H0);
       [ | reflexivity | exact I | left | exact HG | exact S ].
     - intros E. apply Nm. apply (ObjFamily.Qfam_tab (v_s st0) st OW.MARIOS); [ right; right; left; reflexivity | exact HQ | exact E ].
     - exists i. split; [ lia | split; [ reflexivity | split; [ reflexivity | split; [ exact Hin | split; [ exact Np | ] ] ] ] ].
-      rewrite Ec. exact (ObjFamily.Qfam_id2 (v_s st0) st OW.CANS ltac:(right; left; reflexivity) HQ).
+      split; [ rewrite Ec; exact (ObjFamily.Qfam_id2 (v_s st0) st OW.CANS ltac:(right; left; reflexivity) HQ) | ].
+      intros E. exact (proj1 (ObjFamily.Qfam_id2 (v_s st0) st OW.TEXTS ltac:(right; right; left; reflexivity) HQ) (Tx E)).
   Qed.
 
   Lemma set42_g : forall XF, xf_st XF -> xf_ring XF -> forall pool hd k st0,

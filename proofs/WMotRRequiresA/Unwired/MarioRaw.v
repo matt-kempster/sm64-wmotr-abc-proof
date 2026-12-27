@@ -286,7 +286,7 @@ Lemma os_gs : LidPlace.holdp G m' -> SavePin.pins G m' -> HF.VW lp m' (fun v => 
 Proof.
   intros A1 A2 A3 A4 A5. constructor.
   - split; [ split; [ split; [ exact A1 | split; [ exact (HoldSame.sf_stat lp m m' os_sf (proj1 (proj2 (proj1 (proj1 (gs_h _ _ Q)))))) | exact A2 ] ] | exact (conj A3 A4) ]
-      | exact (conj A5 (conj os_place (conj os_env (conj os_lists (MarioStill.mf_of G m' pool gmo k0 Hp Hmo Hk0 (eq_trans (cg OLP._gMarioObject gmo Mint32 0 ltac:(discriminate) Hmo) (gs_m _ _ Q)) os_still))))) ].
+      | exact (conj A5 (conj os_place (conj os_env (conj os_lists (conj (MarioStill.mf_of G m' pool gmo k0 Hp Hmo Hk0 (eq_trans (cg OLP._gMarioObject gmo Mint32 0 ltac:(discriminate) Hmo) (gs_m _ _ Q)) os_still) I))))) ].
   - exact os_kb.
   - exact (gs_i _ _ Q).
   - refine (eq_trans (cg OLP._gMarioObject gmo Mint32 0 ltac:(discriminate) Hmo) _). exact (gs_m _ _ Q).

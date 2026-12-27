@@ -114,7 +114,7 @@ Proof.
 Qed.
 
 Lemma inv_st : forall c0 vo m00 a m0 m le, Inv m0 m le -> St lp bm P1 c0 vo m00 a m0 -> St lp bm P1 c0 vo m00 a m.
-Proof. intros c0 vo m00 a m0 m le ((HH & _) & _) HS. exact (hole_st lp bm P1 (fun _ _ _ P => P) c0 vo m00 a m0 m HH HS). Qed.
+Proof. intros c0 vo m00 a m0 m le ((HH & _) & _) HS. exact (hole_st lp bm P1 (fun _ _ _ P => P) c0 vo m00 TS a m0 m HH HS). Qed.
 Lemma inv_tm : forall vo m0 m le, Inv m0 m le -> Tm vo V0 [] le.
 Proof. intros vo m0 m le (_ & Hm & _). split; [exact Hm | intros ? ? []]. Qed.
 
@@ -136,7 +136,7 @@ Lemma atom_step : forall js mg acts, jhelp_ok js -> (forall a, In a acts -> (for
   exists k a', In (k, a') o /\ kmatch k out /\ St lp bm P1 c0 vo m00 a' m'.
 Proof.
   intros js mg acts Hjs HA c0 vo m00 a s o Hb0 Ia At.
-  refine (atom_sound lp H12 Hdma Hsq Hsqf bm Hbm js mg tmpcx acts Hjs P1 _ tm_nlt (fun _ _ _ P => P) HA c0 Hb0 vo m00 [] a s o Ia At).
+  refine (atom_sound lp H12 Hdma Hsq Hsqf bm Hbm js mg tmpcx acts Hjs P1 _ tm_nlt (fun _ _ _ P => P) HA c0 Hb0 vo m00 [] a s o Ia At TS).
   intros m gp E c1 A B C _. exact (tm_start lp bm m gp E c1 A B C).
 Qed.
 
@@ -176,11 +176,13 @@ Proof.
   pose proof Hfr as (_ & (WL & _) & _).
   destruct (obj_start lp bm m Hw) as (vo & HO).
   assert (S0 : St lp bm P1 c vo m n m).
-  { split; [exact Hw | split; [exact Hact | split; [exact Hfr | split; [exact I | split; [exact HO |]]]]]. exists c. split; [exact Hc | exact (conj (rt_refl _ _ _) (MarioFoot.MF_refl _ _ _))]. }
+  { split; [exact Hw | split; [exact Hact | split; [exact Hfr | split; [exact I | split; [exact HO |]]]]]. exists c. split; [exact Hc | exact (conj (rt_refl _ _ _) (MarioFoot.MFt_refl _ _ _))]. }
+  assert (NS : MarioFoot.nostop n = true)
+    by exact (proj1 (forallb_forall (fun x => MarioFoot.nostop (fst x)) sta_case_list) ltac:(vm_compute; reflexivity) _ Hin).
   assert (Fin : forall c1 a1 m1, St lp bm P1 c1 vo m a1 m1 -> c1 = c ->
             MarioFoot.MF G bm m m1 /\ fworld lp bm m1 /\ (exists c', read_cells bm m1 c' /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c c') /\ fresh bm m1).
   { intros c1 a1 m1 (A & _ & B & _ & _ & c' & R' & M' & K') ->.
-    exact (conj K' (conj A (conj (ex_intro _ c' (conj R' M')) B))). }
+    exact (conj (MarioFoot.mf_of_no G bm m m1 K' (MarioFoot.stopa_ns bm m n Hact NS)) (conj A (conj (ex_intro _ c' (conj R' M')) B))). }
   assert (Ia : In n sta_acts) by (unfold sta_acts; exact (in_map fst _ _ Hin)).
   unfold STA.f_check_common_stationary_cancels in X. cbn [fn_body] in X.
   apply seq_inv in X as [(t1 & le1 & m1 & t2 & X1 & X) | (t1 & X1 & Hn)];

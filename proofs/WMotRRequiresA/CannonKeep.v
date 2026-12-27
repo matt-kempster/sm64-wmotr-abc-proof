@@ -558,7 +558,7 @@ Section CK.
                 OW.runs G pool g k0 OW.CANS = true -> Int.unsigned t <> INTERACT_CANNON_BASE ->
                 cannon_xz_ok m1 pool (k0 * OW.OSZ)))).
     { right. split; [ exact (kind1 Kk) | split; [ exact RP | ] ].
-      intros t Lt Hc Ht. destruct (T0 t Lt) as (_ & _ & T3). exact (xz1 (T3 Hc Ht)). }
+      intros t Lt Hc Ht. destruct (T0 t Lt) as (_ & _ & T3 & _). exact (xz1 (T3 Hc Ht)). }
     assert (Kv : forall ch k off, (96 <= off \/ (4 <= off /\ off + size_chunk ch <= 16) \/ (0 <= off /\ off + size_chunk ch <= 2)) ->
               off + size_chunk ch <= OW.OSZ -> (off + size_chunk ch <= 532 \/ 536 <= off) ->
               OW.ccl off (off + size_chunk ch) -> (k <> k0 \/ ObjVmSwap.vmc off (off + size_chunk ch)) ->

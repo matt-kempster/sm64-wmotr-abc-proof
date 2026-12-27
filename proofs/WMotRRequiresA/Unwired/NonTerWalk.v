@@ -61,7 +61,7 @@ From SM64.Proofs.Generic Require ClosedFrame.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight FpuValue.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop ObjStep ObjCensus BhvVM BhvStep RenderAnim RenderKeep ClearKeep FfWorld.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldBody.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace SavePin HoldMore HoldTer SurfSame WallOff BuddyPlace BuddyEnv BuddyFit EnvStage EnvUnl NtWalk ObjLists MarioStill.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace SavePin HoldMore HoldTer SurfSame WallOff BuddyPlace BuddyEnv BuddyFit EnvStage EnvUnl NtWalk ObjLists CollBud MarioStill.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Opaque CM.load.
@@ -107,7 +107,9 @@ Notation fblk := (HF.fblk lp SafeB).
 Notation SV := (HoldSame.SV lp pool).
 Notation SF := (HoldSame.SF lp).
 
-Definition H5 (i : HF.stg) (m : mem) : Prop := HH i m /\ HM.more G m /\ BP.bplace G m /\ BE.buddy_env G m /\ OL.lists_ok G m /\ MarioStill.mflg G m.
+(* before Mario's update: what the detection left for him (CollBud) *)
+Definition cbs (i : HF.stg) (m : mem) : Prop := match i with HF.Sn0 => CollBud.coll_bud G bm m | _ => True end.
+Definition H5 (i : HF.stg) (m : mem) : Prop := HH i m /\ HM.more G m /\ BP.bplace G m /\ BE.buddy_env G m /\ OL.lists_ok G m /\ MarioStill.mflg G m /\ cbs i m.
 Definition FS (i : HF.stg) (m : mem) : Prop := An m /\ H5 i m.
 Lemma hh_late : forall m, HH HF.Sn0 m -> HH HF.Sn1 m.
 Proof.
@@ -115,7 +117,7 @@ Proof.
   apply andb_prop in Q as (Q & Q4). apply andb_prop in Q as (Q & Q3). apply andb_prop in Q as (Q1 & _). rewrite Q1, Q3, Q4. reflexivity.
 Qed.
 Lemma h5_late : forall m, H5 HF.Sn0 m -> H5 HF.Sn1 m.
-Proof. intros m (H & R). exact (conj (hh_late m H) R). Qed.
+Proof. intros m (H & A & B & C & D & _). exact (conj (hh_late m H) (conj A (conj B (conj C (conj D I))))). Qed.
 
 (* ---- 2. a step off everything they read ---- *)
 Section KEEP.
@@ -161,20 +163,21 @@ Proof.
   intros c hd s Hc (id & bp & I & Sb & L) Ol. exists hd. split; [ | exact Ol ]. exists id, bp, (Ptrofs.repr c). split; [ exact I | split; [ exact Sb | ] ].
   cbn [Mem.loadv]. rewrite Ptrofs.unsigned_repr; [ exact L | destruct Hc as [-> | ->]; split; vm_compute; discriminate ].
 Qed.
-Lemma k_more_v : (forall v, rd_view G m = Some v -> exists w, rd_view G m' = Some w /\ v_unl w = v_unl v /\ v_lids w = v_lids v /\ entry w = entry v /\ (talk w || entry w = true -> talk v || entry v = true)) ->
+Lemma k_more_v : (forall v, rd_view G m = Some v -> exists w, rd_view G m' = Some w /\ v_unl w = v_unl v /\ v_lids w = v_lids v /\ entry w = entry v /\ (talk w = true -> talk v = true) /\ v_act w = v_act v
+    /\ (near (v_ox v) (v_oz v) = true -> w = v)) ->
   (forall b, Genv.find_symbol G level_update._gMarioStates = Some b -> Mem.load Mfloat32 m' b HM.M_PY = Mem.load Mfloat32 m b HM.M_PY) -> HM.more G m -> HM.more G m'.
 Proof.
   intros Kv Ky.
-  intros (v & p1 & l1 & bk & Rv & Sp1 & Sl1 & Rb & Bt & (W1 & W2 & W3) & Hy & (bg & b & o & r & h & Sg & Lg & Lr & Br & Lh & Bh)).
+  intros (v & p1 & l1 & bk & Rv & Sp1 & Sl1 & Rb & Bt & (W1 & W2 & W3) & Hy & (bg & b & o & r & h & Sg & Lg & Lr & Br & Lh & Bh) & Hd).
   rewrite Hp in Sp1. injection Sp1 as <-. rewrite Hl in Sl1. injection Sl1 as <-.
-  destruct (Kv v Rv) as (w & Rw & Eu & El & Ee & Et). exists w, pool, la, bk. split; [ exact Rw | split; [ exact Hp | split; [ exact Hl | split; [ exact (k_rr 4%nat BUDS ltac:(unfold OW.NLIST; lia) bk Rb) | split; [ | split; [ | split ] ] ] ] ] ].
-  - intros k I. destruct (Bt k I) as (t & Lt & D). exists t. split; [ rewrite K2; [ exact Lt | vm_compute; discriminate | vm_compute; discriminate ] | ].
+  destruct (Kv v Rv) as (w & Rw & Eu & El & Ee & Et & Ea & Ew). exists w, pool, la, bk. split; [ exact Rw | split; [ exact Hp | split; [ exact Hl | split; [ exact (k_rr 4%nat BUDS ltac:(unfold OW.NLIST; lia) bk Rb) | split; [ | split; [ | split; [ | split ] ] ] ] ] ] ].
+  - intros k I. destruct (Bt k I) as ((t & Lt & D) & Dn). split; [ | rewrite K2; [ exact Dn | vm_compute; discriminate | vm_compute; discriminate ] ]. exists t. split; [ rewrite K2; [ exact Lt | vm_compute; discriminate | vm_compute; discriminate ] | ].
     destruct D as [D | (Dt & s & Ls & D)]; [ left; exact D | right; split; [ exact Dt | exists s; split; [ | exact D ] ] ]. rewrite K2; [ exact Ls | vm_compute; discriminate | vm_compute; discriminate ].
   - assert (Off : forall c at_, c = HM.C_STRIP \/ c = HM.C_ENTRY -> HM.off_at G m c at_ -> HM.off_at G m' c at_).
     { intros c at_ Hc H hd s x y z q W Ol A1 A2 A3 A4. pose proof (wcell_part c hd s Hc W Ol) as Op. destruct (k_wall c hd s W Ol Op) as (W0 & O0). exact (k_miss s x y z q Op (H hd s x y z q W0 O0 A1 A2 A3 A4)). }
     split; [ exact (Off _ _ (or_introl eq_refl) W1) | split; [ rewrite Eu, El, Ee; intros U N E; exact (Off _ _ (or_intror eq_refl) (W2 U N E)) | ] ].
     intros hd s x y z q W Ol A1 A2 A3 A4. pose proof (wcell_part _ hd s (or_introl eq_refl) W Ol) as Op. destruct (k_wall _ hd s W Ol Op) as (W0 & O0). exact (k_miss s x y z q Op (W3 hd s x y z q W0 O0 A1 A2 A3 A4)).
-  - intros T. destruct (Hy (Et T)) as (bs & y & Sb & Ly & By). exists bs, y. split; [ exact Sb | split; [ | exact By ] ]. rewrite (Ky bs Sb). exact Ly.
+  - intros T. rewrite Eu, El, Ee in T. assert (T0 : talk v = true \/ v_unl v = true /\ v_lids v <> [] /\ entry v = true) by tauto. destruct (Hy T0) as (bs & y & Sb & Ly & By). exists bs, y. split; [ exact Sb | split; [ | exact By ] ]. rewrite (Ky bs Sb). exact Ly.
   - destruct O as (p1 & l1 & fl & gol & gmo & sdp & gdi & rs & fs & E1 & E2 & _ & _ & E5 & _ & _ & C). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-.
     destruct (OW.ow_mario _ _ _ _ _ _ _ _ _ _ _ _ C) as (km & I1 & Lm & _). rewrite E5 in Sg. injection Sg as <-. rewrite Lm in Lg. unfold OW.slot_v in Lg. injection Lg as <- <-.
     pose proof (ObjLoop.ring_k _ _ _ _ 0%nat _ (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) ltac:(unfold OW.NLIST; lia) I1) as Hk.
@@ -182,6 +185,8 @@ Proof.
     rewrite Ptrofs.unsigned_repr in * by (rewrite ObjLoop.maxu; unfold OW.OSZ, OW.NSLOT in *; lia).
     split; [ rewrite K2; [ exact Lr | vm_compute; discriminate | vm_compute; discriminate ] | split; [ exact Br | split; [ | exact Bh ] ] ].
     rewrite K2; [ exact Lh | vm_compute; discriminate | vm_compute; discriminate ].
+  - intros D. rewrite Ea in D. destruct (Hd D) as (N1 & N2 & L & bs & y & Sb & Ly & By). rewrite (Ew N2).
+    split; [ exact N1 | split; [ exact N2 | split; [ exact L | ] ] ]. exists bs, y. split; [ exact Sb | split; [ | exact By ] ]. rewrite (Ky bs Sb). exact Ly.
 Qed.
 Lemma k_place : BP.bplace G m -> BP.bplace G m'.
 Proof.
@@ -234,13 +239,19 @@ Proof.
 Qed.
 Lemma k_more : HM.more G m -> HM.more G m'.
 Proof.
-  apply k_more_v; [ | intros b Sb; exact (Km b _ _ Sb) ]. intros v V. exists v. split; [ exact (k_view v V) | auto ].
+  apply k_more_v; [ | intros b Sb; exact (Km b _ _ Sb) ]. intros v V. exists v. split; [ exact (k_view v V) | auto 10 ].
+Qed.
+Lemma k_cbs : forall i, cbs i m -> cbs i m'.
+Proof.
+  intros i Cb. assert (X : CollBud.coll_bud G bm m -> CollBud.coll_bud G bm m').
+  { apply (CollBud.bud_same G bm m m' pool la Hp Hl O k_rg); [ exact (Km bm Mint32 MARIOOBJ_OFF Hbm_sym) | ]. intros ch k d D1 D2. exact (K2 ch k d D1 D2). }
+  destruct i; first [ exact (X Cb) | exact I ].
 Qed.
 Theorem k_h5a : forall i, i = HF.Sn0 \/ i = HF.Sn1 -> H5 i m -> H5 i m'.
 Proof.
-  intros i Hi (A & B & C & D & E & Ef). pose proof (k_hh i Hi A) as A'. split; [ exact A' | split; [ exact (k_more B) | split; [ exact (k_place C) | split ] ] ].
+  intros i Hi (A & B & C & D & E & Ef & Cb). pose proof (k_hh i Hi A) as A'. split; [ exact A' | split; [ exact (k_more B) | split; [ exact (k_place C) | split; [ | split; [ | split; [ exact (k_mf Ef) | exact (k_cbs i Cb) ] ] ] ] ] ].
   - exact (k_env D (proj1 (proj2 (proj2 (proj1 A'))))).
-  - exact (conj (k_lists E) (k_mf Ef)).
+  - exact (k_lists E).
 Qed.
 End KEEP.
 Theorem k_h5 : forall m m', OW.obj_w G bm m -> SV m m' -> SF m m' -> gplat G m' = gplat G m ->
@@ -476,10 +487,10 @@ Proof.
   - exact (Hother_turn HF.Sn0 10 k id m2 m' (or_introl (conj eq_refl eq_refl)) (conj HA2 Hm2) HA' T X).
   - pose proof Is as I0. rewrite V0 in I0. destruct I0 as [<- | []]. exact (Hmario_turn k m2 m' (conj HA2 Hm2) HA' T X).
   - rewrite V5 in Is. destruct Is.
-  - pose proof Is as I0. rewrite V4 in I0. destruct I0 as [<- | []]. destruct X as (t2 & vr & Ev). destruct Hm2 as (A & B & C & D & E & Ef). destruct T as (T1 & _ & _ & T4).
+  - pose proof Is as I0. rewrite V4 in I0. destruct I0 as [<- | []]. destruct X as (t2 & vr & Ev). destruct Hm2 as (A & B & C & D & E & Ef & _). destruct T as (T1 & _ & _ & T4).
     destruct (BuddyFit.buddy_turn lp H12 SV0 SS0 bm bc oc0 SafeB Hbm_sym pool la Hp Hl HF.Sn1 m2 k t2 m' vr (or_intror eq_refl) HA2 A B C D (conj T1 (conj Rn T4)) Ev)
       as (A' & B' & _ & C' & D' & (_ & Rn' & _) & KL).
-    exact (conj A' (conj B' (conj C' (conj D' (conj (buddy_lists m2 m' k E Rn Rn' KL) (buddy_mf m2 m' k rs 4%nat HA2 R' Hk ltac:(lia) KL Ef)))))).
+    exact (conj A' (conj B' (conj C' (conj D' (conj (buddy_lists m2 m' k E Rn Rn' KL) (conj (buddy_mf m2 m' k rs 4%nat HA2 R' Hk ltac:(lia) KL Ef) I)))))).
   - rewrite V2 in Is. destruct Is.
   - exact (Hother_turn HF.Sn1 6 k id m2 m' (or_intror (conj eq_refl (or_introl eq_refl))) (conj HA2 Hm2) HA' T X).
   - exact (Hother_turn HF.Sn1 8 k id m2 m' (or_intror (conj eq_refl (or_intror (or_introl eq_refl)))) (conj HA2 Hm2) HA' T X).

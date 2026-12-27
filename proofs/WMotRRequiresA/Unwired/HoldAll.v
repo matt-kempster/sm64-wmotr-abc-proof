@@ -6,7 +6,8 @@
 (*     ObjPhase.uo_keeps).  They rest on HeightFrame's Section premises       *)
 (*     (Hobj_cou_t, Hobj_cou_nt, mario_hole): filled when this is wired in.  *)
 (*   Hmario_turn   Mario's own turn (bhvMario's update and copy): H5 goes in *)
-(*     at Sn0 and comes out at Sn1                                           *)
+(*     at Sn0 and comes out at Sn1.  At Sn0 it has CollBud.coll_bud: what    *)
+(*     detect_object_collisions left, carried over list 10 (the poles)       *)
 (*   Hgfx          gGfxPoolEnd stays in gGfxPools over a coin's, box's, lid's update *)
 (*   Hex, Hexc     EX = the four facts the non-terrain walk needs beside HH  *)
 (*     (NonTerWalk.EX: more, bplace, buddy_env, lists_ok) through the other   *)
@@ -21,9 +22,9 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require object_list_processor level_update mario behavior_data behavior_script.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve SpawnInit MWFReal NoAImpliesNoFlyLinked AGates FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import FpuValue.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop ClearKeep.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop ClearKeep CollWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame.
-From SM64.Proofs.WMotRRequiresA.Unwired Require HoldSame HoldBody HoldClear HoldSteps HoldUnl HoldWalk NonTerWalk NonTerTurn BuddyEnv SpawnWalk.
+From SM64.Proofs.WMotRRequiresA.Unwired Require HoldSame HoldBody HoldClear HoldSteps HoldUnl HoldWalk NonTerWalk NonTerTurn BuddyEnv SpawnWalk CollBud.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module NW := NonTerWalk.
@@ -68,11 +69,31 @@ Hypothesis Hex : forall b j, fblk b -> (j < 27)%nat -> j <> 16%nat ->
 Hypothesis Hexb : forall b m m', fblk b -> A m -> EX m -> OP.noref G b m -> Mem.unchanged_on (fun b' _ => b' <> b) m m' -> EX m'.
 
 (* the walk, all 57 other turns done, in HoldFrame's shape *)
-Theorem h_nonterrain : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m) (X5 Sn1) OLP._update_non_terrain_objects.
+Notation CB := (CollBud.coll_bud G bm).
+Theorem h_nonterrain : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m /\ CB m) (X5 Sn1) OLP._update_non_terrain_objects.
 Proof.
   assert (R : OP.call_rel G (NW.FS lp bm bc oc0 SafeB pool la Sn0) (NW.FS lp bm bc oc0 SafeB pool la Sn1) OLP._update_non_terrain_objects)
     by (eapply NonTerTurn.nonter_all; eassumption).
-  intros bf fd m vargs t m' vr S F H E. exact (proj2 (R bf fd m vargs t m' vr S F H E)).
+  intros bf fd m vargs t m' vr S F (Ha & (Hh & (P1 & P2 & P3 & P4 & P5)) & Cb) E.
+  destruct (R bf fd m vargs t m' vr S F (conj Ha (conj Hh (conj P1 (conj P2 (conj P3 (conj P4 (conj P5 Cb))))))) E) as (_ & Hh' & Q1 & Q2 & Q3 & Q4 & Q5 & _).
+  exact (conj Hh' (conj Q1 (conj Q2 (conj Q3 (conj Q4 Q5))))).
+Qed.
+(* what the detection leaves, to the walk *)
+Theorem h_cb14 : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m) CB OLP._detect_object_collisions.
+Proof.
+  intros bf fd m vargs t m' vr S F (Ha & _) E. apply CollBud.touch_bud.
+  exact (CollWalk.detect_touch lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym Hoc0 SS0 bf fd m vargs t m' vr S F (HoldBody.pj_pc lp bm bc oc0 SafeB _ m Ha) E).
+Qed.
+Lemma c15 : HoldBody.ccs (nth 15 HF.cps Sskip) = true.
+Proof. vm_compute. reflexivity. Qed.
+Theorem h_cb15 : forall b, fblk b -> OP.srel G (OP.uo_env b) (fun m => (AA Sn0 m /\ OP.nrv G b m) /\ X5 Sn0 m /\ CB m) CB (nth 15 HF.cps Sskip).
+Proof.
+  intros b Fb le m t le' m' out ((Ha & (_ & Hn)) & (Hh & (P1 & P2 & P3 & P4 & P5)) & Cb) X.
+  assert (Q : NW.FS lp bm bc oc0 SafeB pool la Sn0 m').
+  { refine (proj1 (HoldBody.ccs_safe lp H12 b (NW.FS lp bm bc oc0 SafeB pool la Sn0) _ _ c15 _ _ _ _ _ _ (conj (conj Ha (conj Hh (conj P1 (conj P2 (conj P3 (conj P4 (conj P5 Cb))))))) Hn) X)).
+    intros m0 m2 (A0 & H0) N0 U. split; [ eapply HoldBody.pc_blind; eassumption | ].
+    eapply NW.blind_h5; try eassumption. left; reflexivity. }
+  exact (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Q))))))).
 Qed.
 (* CLAUSE H (WITH EX) THROUGH THE REAL update_objects *)
 Theorem uo_all : forall m vargs t m' vr, A m -> X5 Sb m ->
@@ -83,6 +104,8 @@ Proof.
   - eapply HoldWalk.terrain_hold; try eassumption. intros m (_ & _ & E & _). exact (BuddyEnv.be_pin G m E).
   - eapply HoldSteps.h_platform; eassumption.
   - eapply HoldSteps.h_coll; eassumption.
+  - exact h_cb14.
+  - exact h_cb15.
   - exact h_nonterrain.
   - eapply HoldUnl.h_unload; eassumption.
   - eapply HoldUnl.h_mplat; eassumption.
