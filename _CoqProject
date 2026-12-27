@@ -601,6 +601,7 @@ proofs/WMotRRequiresA/Unwired/EmaHand.v
 proofs/WMotRRequiresA/Unwired/EmaDisp.v
 proofs/WMotRRequiresA/Unwired/EmaChain.v
 proofs/WMotRRequiresA/Unwired/EmaTalk.v
+proofs/WMotRRequiresA/Unwired/EmaQuiet.v
 proofs/WMotRRequiresA/Unwired/EmaEntry.v
 proofs/WMotRRequiresA/Unwired/LidStep.v
 proofs/WMotRRequiresA/Unwired/LidMove.v
