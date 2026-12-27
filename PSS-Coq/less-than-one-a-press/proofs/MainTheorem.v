@@ -27,7 +27,7 @@ From PSS.Proofs Require Import RightArch.
 From PSS.Proofs Require Import RightWindow.
 From PSS.Proofs Require Import LipOpt.
 From PSS.Proofs Require Import Return1502.
-From PSS.Proofs Require Import Landing1494 SkipPin SkipCorrection SkipGround SkipDistance Lift1021 Drift SkipFlight ArchExit HoldCadence HoldApproach BounceClock.
+From PSS.Proofs Require Import Landing1494 SkipPin SkipCorrection SkipGround SkipDistance Lift1021 Drift SkipFlight ArchExit HoldCadence HoldApproach BounceClock BendFlight.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -202,6 +202,7 @@ Theorem pss_speed_boundary :
   HoldCadence.boundary /\
   HoldApproach.boundary /\
   BounceClock.boundary /\
+  BendFlight.boundary /\
   Return1502.boundary /\
   LipOpt.boundary /\
   RightWindow.boundary /\
@@ -271,6 +272,7 @@ Proof.
   split; [exact hold_cadence_checked|].
   split; [exact hold_approach_checked|].
   split; [exact bounce_clock_checked|].
+  split; [exact bend_flight_checked|].
   split; [exact return_1502_checked|].
   split; [exact departure_1040_checked|].
   split; [exact right_window_checked|].

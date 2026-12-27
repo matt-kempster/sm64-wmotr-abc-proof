@@ -1,5 +1,7 @@
 # Princess’s Secret Slide · Routes to nim’s T11
 
+**[Can the faster bend turn in time?](brake-holds.md#even-a-fast-exit-needs-a-turn)** Even granting the charge, the ordinary direct flight from 1155 and 1195 has at most 56 moves and needs at least 59, or 62 in the narrower band of hold headings. At the arch the [recorded −24602 release](skip-flight.md#counting-each-speed-change-only-once) requires a turn on move 38 or later. These bounds assume limited position corrections and no exceptional facing change. The box star remains open.
+
 **[Getting into the bends](brake-holds.md#can-mario-bring-the-speed-in) and [starting the timer again](skip-flight.md#what-restarts-the-airborne-clock)** The simple grounded entries from a nonslippery floor need more than 500 units of correction under the checked conditions. The first airborne rebound keeps the timer running. A switch to grounded butt slide followed by an edge departure can start a fresh steering window. Prioritize actual changes of action and check how much speed survives the next ground update.
 
 **[Three faster braking candidates](brake-holds.md)** The local calculator builds +190.458 to +378.825 on floor 1466 against 1155 and 1195. Rocq requires more than 190 on the movement into a consecutive pair there and rules out a smooth change from spaced to consecutive pairs under the stated conditions. The speed is supplied at entry. Neither controller access nor an exit to the box is established.

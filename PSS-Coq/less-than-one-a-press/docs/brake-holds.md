@@ -48,6 +48,21 @@ The paired contact model assumes the two inward edge tests, signed offsets betwe
 
 These tests use ideal static supports. A landing that starts braking on a slippery support, a turn before the bend, travel through air or large corrections can fall outside them. The next useful test should record how Mario enters braking and what supplies the correction.
 
+## Even a fast exit needs a turn
+
+Assume the 1155 and 1195 hold works and Mario can start a fresh airborne butt slide. He is facing uphill. He spends the first part of the flight moving away from the room, and fast travel makes that worse.
+
+Give him any initial speed from +36 to +512. Let him steer through the entire flight, including a first rebound. Use the ordinary positive-speed air updates, grant up to ten units of side drift every move, and count the difference between actual positions and full movement vectors separately. Take X + Z ≤ −5750 at release and aim for X ≥ −6800, Z ≥ 5400 and Y ≥ −4587. For Y ≤ −3090, the ordinary vertical model allows **at most 56 moves**. That includes up to 80 of help at both landing queries, a rebound at +37.5, and an extra 37.5 on the last move.
+
+| Release yaw | Extra X + Z needed by move 56 | Moves needed if each axis gets at most 500 extra | Required launch Y under the same gravity model |
+| --- | ---: | ---: | ---: |
+| −26500 to −24500 | ≥2,939.62000 | ≥59 | ≥−2889 |
+| −25856 to −25169 | ≥3,515.78158 | ≥62 | ≥−2664 |
+
+The second line covers the sampled high-speed hold headings. The first allows a wider release. These are **necessary** conditions. No input sequence or successful flight at the threshold is implied. To make a direct flight worth testing we need a different takeoff direction, a collision that changes facing or displacement, a substantial height gain or a new ground segment.
+
+[BendFlight](../proofs/BendFlight.v) proves both rows. [TurnEnvelope](../proofs/TurnEnvelope.v) checks all generated headings. [TurnBudget](../proofs/TurnBudget.v) counts the effect of each speed change on all later moves. [TurnSites](../proofs/TurnSites.v) checks the finite sums. Run [the calculator](turn_budget.py) with `python -B docs/turn_budget.py` or add `--coq` for the direction tables. The same hypotheses on contact displacement and nonstandard actions apply as at [the arch](skip-flight.md#how-long-would-the-fast-arch-flight-have-to-keep-turning).
+
 ## Test queue
 
 1. Find a normal-entry input history that starts or keeps braking on the correct side of the gap. Check the slide test before assuming a C-up press works. Track inherited A and A released separately.

@@ -117,4 +117,8 @@ proofs/HoldPairs.v
 proofs/HoldCadence.v
 proofs/HoldApproach.v
 proofs/BounceClock.v
+proofs/TurnEnvelope.v
+proofs/TurnBudget.v
+proofs/TurnSites.v
+proofs/BendFlight.v
 proofs/MainTheorem.v

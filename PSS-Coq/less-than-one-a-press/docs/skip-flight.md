@@ -45,6 +45,19 @@ These are separate tests. The initial speed range changes on each row. With at m
 
 Run `python -B docs/arch_budget.py` to reproduce the table. When controller testing resumes, check the timing and residuals first on the 1394, 1395 and 1585 flights. Count steering updates after release, record any change of facing from a collision and split the unused quarters from the wall pushes.
 
+### Counting each speed change only once
+
+The earlier 35-turn case was undecided because the old estimate could give Mario the lowest speed on every unfavorable move and the highest on every favorable one. Real speed carries over. If Mario slows down to lose less ground early, he has to recover that speed before he can use it later. [BendFlight](../proofs/BendFlight.v) and [the linked calculation](turn_budget.py) now give these stronger results.
+
+| Initial speed | Last possible turn tested | Minimum combined X and Z correction |
+| --- | ---: | ---: |
+| +200 to +274 | 32 | 1,600.12696 |
+| +230 to +274 | 34 | 1,272.27052 |
+| +260 to +274 | 35 | 1,195.67182 |
+| +270 to +274, yaw −24602, X + Z ≤ −265 | 37 | 1,342.34006 |
+
+Use the same full-move, height and correction assumptions as above. The last row narrows the yaw and starting line to include the recorded (0, 120) B release. At most 500 per axis rules out all four rows. That release needs a turn on move 38 or later, or a change outside the model. The [later road bend](brake-holds.md#even-a-fast-exit-needs-a-turn) also fails this direct-flight test at its modeled release.
+
 ## What restarts the airborne clock?
 
 An ordinary first rebound changes the rebound flag to 1. The timer keeps counting. For example, bouncing on move 29 leaves one more move before clearance over 500 can force freefall. A landing that changes the action to grounded butt slide clears **both** fields. Leaving the ground from that slide can start a fresh airborne sequence. The 1024 landing and the subsequent departure from 1021 illustrate why that distinction matters.
