@@ -28,7 +28,7 @@ Proof. intros. unfold bool_val. destruct (classify_bool t); reflexivity. Qed.
 Lemma arith_m : forall f g h k i j t1 t2 m m', sem_binarith f g h k (Vint i) t1 (Vint j) t2 m = sem_binarith f g h k (Vint i) t1 (Vint j) t2 m'.
 Proof. intros. unfold sem_binarith. rewrite (cast_m i t1 _ m m'), (cast_m j t2 _ m m'). reflexivity. Qed.
 Lemma cmp_m : forall c i j t1 t2 m m', sem_cmp c (Vint i) t1 (Vint j) t2 m = sem_cmp c (Vint i) t1 (Vint j) t2 m'.
-Proof. intros. unfold sem_cmp. destruct (classify_cmp t1 t2); try reflexivity. apply arith_m. Qed.
+Proof. intros. unfold sem_cmp. destruct (classify_cmp t1 t2); try reflexivity; try apply arith_m. Qed.
 Lemma binop_m : forall ce op i j t1 t2 m, is_cmp op || (ity t1 && ity t2) = true ->
   sem_binary_operation (PTree.empty _) op (Vint i) t1 (Vint j) t2 Mem.empty = sem_binary_operation ce op (Vint i) t1 (Vint j) t2 m.
 Proof.
@@ -56,13 +56,13 @@ Proof.
 Qed.
 Lemma noret_ok : forall ge e le m s t le' m' out, exec_stmt function_entry2 ge e le m s t le' m' out -> noret s = true -> forall v, out <> Out_return v.
 Proof.
-  intros ge e le m s t le' m' out X. induction X; intros N v; cbn [noret] in N; try discriminate N;
+  intros ge e le m s t le' m' out X. induction X; intros N v0; cbn [noret] in N; try discriminate N;
     try (apply andb_prop in N as (N1 & N2)); try discriminate; eauto.
   - destruct b; eauto.
-  - specialize (IHX N1 v). match goal with H : out_break_or_return _ _ |- _ => inv H end; [ discriminate | exact IHX ].
-  - specialize (IHX2 N2 v). match goal with H : out_break_or_return _ _ |- _ => inv H end; [ discriminate | exact IHX2 ].
+  - specialize (IHX N1 v0). match goal with H : out_break_or_return _ _ |- _ => inv H end; [ discriminate | exact IHX ].
+  - specialize (IHX2 N2 v0). match goal with H : out_break_or_return _ _ |- _ => inv H end; [ discriminate | exact IHX2 ].
   - apply IHX3. cbn [noret]. rewrite N1, N2. reflexivity.
-  - specialize (IHX (ls_seq noret noret_ls (fun _ _ => eq_refl) eq_refl (fun _ _ _ => eq_refl) _ _ N) v). destruct out; cbn [outcome_switch]; congruence.
+  - specialize (IHX (ls_seq noret noret_ls (fun _ _ => eq_refl) eq_refl (fun _ _ _ => eq_refl) _ _ N) v0). destruct out; cbn [outcome_switch]; congruence.
 Qed.
 (* a temporary the statement does not assign *)
 Definition nin (x : ident) (l : list ident) : bool := negb (mem_idf x l).
@@ -135,7 +135,7 @@ Section KNOW.
   Proof. intros m m1 L K x ch z v b I S. rewrite (L _ _ _ (HG _ _ S)). exact (K x ch z v b I S). Qed.
   Lemma kfind_in : forall x ch z n, kfind x ch z = Some n -> In (x, ch, z, n) kfacts.
   Proof.
-    intros x ch z n H. unfold kfind in H. destruct (find _ kfacts) as [[[[y c] o] v]|] eqn:F; [ | discriminate H ]. injection H as <-.
+    intros x ch z n H. unfold kfind in H. match type of H with match ?q with _ => _ end = _ => destruct q as [[[[y c] o] v]|] eqn:F; [ | discriminate H ] end. injection H as <-.
     destruct (find_some _ _ F) as (I & E). apply andb_prop in E as (E & Ez). apply andb_prop in E as (Ex & Ec).
     apply Pos.eqb_eq in Ex. apply Z.eqb_eq in Ez. destruct (chunk_eq ch c) as [-> | ]; [ | discriminate Ec ]. subst. exact I.
   Qed.
@@ -146,8 +146,8 @@ Section KNOW.
     - cbn [kev] in H. injection H as <-. inv X; [ reflexivity | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ].
     - (* a global *) cbn [kev] in H. destruct (mem_idf i lv) eqn:Nl; [ discriminate H | ]. destruct (access_mode t) as [ch | | | ] eqn:Am; try discriminate H.
       inv X. match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end; [ match goal with E : e ! i = Some _ |- _ => destruct (proj1 K _ _ _ E) as (Q & _); congruence end | ].
-      match goal with D : deref_loc _ _ _ _ _ _ |- _ => inv D; try congruence end.
-      match goal with E : access_mode t = By_value ?c |- _ => rewrite Am in E; injection E as <- end.
+      match goal with D : deref_loc _ _ _ _ _ _ |- _ => inv D; cbn [typeof] in *; try congruence end.
+      match goal with E : access_mode t = By_value ?c, E' : access_mode t = By_value ch |- _ => rewrite E' in E; injection E as <- end.
       match goal with L : Mem.loadv _ _ _ = _, S : Genv.find_symbol _ _ = Some _ |- _ => cbn [Mem.loadv] in L; change (Ptrofs.unsigned Ptrofs.zero) with 0 in L; rewrite (Kf _ _ _ _ _ (kfind_in _ _ _ _ H) S) in L; congruence end.
     - cbn [kev] in H. exact (tv_inv _ _ _ _ _ _ _ _ X (Kk _ _ H)).
     - (* a table cell *) destruct a as [ | | | | | | | | | op a1 a2 t1 | | | | ]; try discriminate H. destruct op; try discriminate H.
@@ -161,13 +161,13 @@ Section KNOW.
       match goal with L : eval_expr _ _ _ _ a2 _ |- _ => apply IH2 in L; subst end.
       match goal with L : eval_expr _ _ _ _ (Evar _ _) _ |- _ => inv L end.
       match goal with L : eval_lvalue _ _ _ _ (Evar _ _) _ _ _ |- _ => inv L end; [ match goal with E : e ! x = Some _ |- _ => destruct (proj1 K _ _ _ E) as (Q & _); congruence end | ].
-      match goal with D : deref_loc (Tarray _ _ _) _ _ _ _ _ |- _ => inv D; try am_no end.
+      cbn [typeof] in *. match goal with D : deref_loc (Tarray _ _ _) _ _ _ _ _ |- _ => inv D; try am_no end.
       match goal with B : sem_binary_operation _ _ _ _ _ _ _ = Some _ |- _ => rewrite T2 in B; cbn [typeof sem_binary_operation] in B; unfold sem_add in B;
-        assert (Cl : classify_add (Tarray (Tpointer t0 a0) sz at1) (Tint sz2 si2 at2) = add_case_pi (Tpointer t0 a0) si2) by (destruct sz2, si2; reflexivity);
+        assert (Cl : classify_add (Tarray (Tpointer t0 a0) sz at1) (Tint sz2 si2 at2) = add_case_pi (Tpointer t0 a0) (pro sz2 si2)) by (destruct sz2, si2; reflexivity);
         rewrite Cl in B; unfold sem_add_ptr_int in B; cbn [complete_type sizeof] in B; injection B as <- <- end.
       match goal with D : deref_loc _ _ _ _ _ _ |- _ => inv D; try am_no end.
       match goal with E : access_mode _ = By_value _ |- _ => injection E as <- end.
-      match goal with L : Mem.loadv _ _ _ = _, S : Genv.find_symbol _ _ = Some _ |- _ => cbn [Mem.loadv] in L; rewrite (Kf _ _ _ _ _ (kfind_in _ _ _ _ H) S) in L; congruence end.
+      match goal with L : Mem.loadv _ _ _ = _, S : Genv.find_symbol _ _ = Some _ |- _ => pose proof (eq_trans (eq_sym L) (Kf _ _ _ _ _ (kfind_in _ _ _ _ H) S)) as Q; injection Q as ->; reflexivity end.
     - (* an operation *) cbn [kev] in H. destruct (is_cmp b || (ity (typeof a1) && ity (typeof a2))) eqn:Ty; [ | discriminate H ].
       destruct (kev lv k a1) as [i|] eqn:K1; [ | discriminate H ]. destruct (kev lv k a2) as [j|] eqn:K2; [ | discriminate H ]. apply vint_i in H.
       inv X; [ | match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end ].
@@ -245,15 +245,41 @@ Section KNOW.
   Qed.
   End W.
   (* a body without a return falls through *)
+  Definition outs (f : Clight.function) (r : res) : list eff := if noret (fn_body f) then r_n r else un (r_n r) (r_r r).
   Theorem kw_fun : forall ce t2 f pcs rc r k' tc, CEok ce -> TG lp cb co nl t2 -> tc = ftc_of ce ch_FP ch_pins (ch_tab ++ et_sig t2)%list ch_it pcs f ->
-    fpar_ok tc (map fst (fn_params f)) pcs = true -> noret (fn_body f) = true -> kw ce (map fst (fn_vars f)) tc rc t2 (PTree.empty _) (fn_body f) = Some (r, k') ->
+    fpar_ok tc (map fst (fn_params f)) pcs = true -> kw ce (map fst (fn_vars f)) tc rc t2 (PTree.empty _) (fn_body f) = Some (r, k') ->
     forall m vargs t m' vres, KF m -> eval_funcall function_entry2 ge m (Internal f) vargs t m' vres -> Forall2 (vokm m) pcs vargs -> St m ->
-      FR XP2 m m' /\ St m' /\ vokm m' rc vres /\ FK m m' /\ exists x, In x (r_n r) /\ EF x m m'.
+      FR XP2 m m' /\ St m' /\ vokm m' rc vres /\ FK m m' /\ exists x, In x (outs f r) /\ EF x m m'.
   Proof.
-    intros ce t2 f pcs rc r k' tc Hce Ht Etc Hp Nr Kw m vargs t m' vres Kf X A S.
-    refine (body_gen lp cb co Hgcb nl HG Hcbnl f pcs rc _ tc (r_n r) KF eq_refl Hp _ m vargs t m' vres X A S (fun m1 L => KF_old m m1 L Kf)).
-    intros e le m0 t0 le' m1 out Xb Kf0 K P S1. pose proof (noret_ok _ _ _ _ _ _ _ _ _ Xb Nr) as N.
+    intros ce t2 f pcs rc r k' tc Hce Ht _ Hp Kw m vargs t m' vres Kf X A S.
+    refine (body_gen lp cb co Hgcb nl HG Hcbnl f pcs rc _ tc (outs f r) KF eq_refl Hp _ m vargs t m' vres X A S (fun m1 L => KF_old m m1 L Kf)).
+    intros e le m0 t0 le' m1 out Xb Kf0 K P S1. unfold outs.
     destruct (kw_sound ce _ tc rc t2 Hce Ht _ _ _ _ Kw _ _ _ _ _ _ _ Xb Kf0 ltac:(intros x n Q; rewrite PTree.gempty in Q; discriminate Q) K P S1) as (F & S' & _ & O & Fk & D & _).
-    refine (conj F (conj S' (conj O (conj Fk _)))). destruct out; auto; [ exact D | exfalso; exact (N _ eq_refl) ].
+    refine (conj F (conj S' (conj O (conj Fk _)))). unfold CamEff.did in D. destruct out; cbn [pick] in D; auto; destruct D as (u & Iu & Eu); exists u; (split; [ | exact Eu ]).
+    - destruct (noret (fn_body f)); [ exact Iu | apply un_l; exact Iu ].
+    - destruct (noret (fn_body f)) eqn:Nr; [ exfalso; exact (noret_ok _ _ _ _ _ _ _ _ _ Xb Nr _ eq_refl) | apply un_r; exact Iu ].
   Qed.
+
+  Lemma cam_ce : CEok (prog_comp_env camera.prog).
+  Proof. exact (fun id c Hc => linkorder_comp_env_extends lp _ id c (cfLO lp H12 34%nat _ eq_refl) Hc). Qed.
+  Lemma cam_int : forall g f b fd, (prog_defmap camera.prog) ! g = Some (Gfun (Internal f)) -> Genv.find_symbol ge g = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd -> fd = Internal f.
+  Proof. intros g f b fd D. exact (find_int lp H12 _ 34%nat g f b fd eq_refl D). Qed.
+  (* a camera function, called on the Camera in WMotR *)
+  Definition cfun (g : ident) (l : list eff) : Prop := forall b fd, Genv.find_symbol ge g = Some b -> Genv.find_funct ge (Vptr b Ptrofs.zero) = Some fd ->
+    forall m vargs t m' vres, KF m -> eval_funcall function_entry2 ge m fd vargs t m' vres -> Forall2 (vokm m) [fC cf_SZ] vargs -> St m ->
+      FR XP2 m m' /\ St m' /\ vokm m' fN vres /\ FK m m' /\ exists x, In x l /\ EF x m m'.
+  Definition kc_ok (t2 : etab) (f : Clight.function) (l : list eff) : bool :=
+    let tc := ftc_of (prog_comp_env camera.prog) ch_FP ch_pins (ch_tab ++ et_sig t2)%list ch_it [fC cf_SZ] f in
+    fpar_ok tc (map fst (fn_params f)) [fC cf_SZ] &&
+    match kw (prog_comp_env camera.prog) (map fst (fn_vars f)) tc fN t2 (PTree.empty _) (fn_body f) with Some (r, _) => eff_same (outs f r) l | None => false end.
+  Lemma kc_fun : forall g f l, (prog_defmap camera.prog) ! g = Some (Gfun (Internal f)) -> kc_ok ef_tab f l = true -> cfun g l.
+  Proof.
+    intros g f l D H b fd S F m vargs t m' vres Kf X A S0. rewrite (cam_int g f b fd D S F) in X. unfold kc_ok in H. apply andb_prop in H as (H1 & H3).
+    destruct (kw _ _ _ _ _ _ _) as [[r k']|] eqn:Kw; [ | discriminate H3 ]. unfold eff_same in H3. destruct (list_eq_dec eff_eq (outs f r) l) as [<- | ]; [ | discriminate H3 ].
+    exact (kw_fun _ ef_tab f [fC cf_SZ] fN r k' _ cam_ce (ef_sound lp H12 Hsq Hlsai Hfloor cb co HSZ Hgcb nl HG Hcbnl) eq_refl H1 Kw m vargs t m' vres Kf X A S0).
+  Qed.
+  Theorem init_fun : cfun camera._init_camera [E true None None].
+  Proof. apply (kc_fun _ camera.f_init_camera); vm_compute; reflexivity. Qed.
+  Theorem course_fun : cfun camera._camera_course_processing [e_id].
+  Proof. apply (kc_fun _ camera.f_camera_course_processing); vm_compute; reflexivity. Qed.
 End KNOW.

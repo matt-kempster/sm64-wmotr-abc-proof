@@ -20,6 +20,8 @@ Definition kfind (x : ident) (ch : memory_chunk) (z : Z) : option int :=
 Definition vint (o : option val) : option int := match o with Some (Vint n) => Some n | _ => None end.
 Definition is_cmp (op : binary_operation) : bool := match op with Oeq | One | Olt | Ogt | Ole | Oge => true | _ => false end.
 Definition ity (t : type) : bool := match t with Tint _ _ _ => true | _ => false end.
+(* the sign after promotion *)
+Definition pro (sz : intsize) (si : signedness) : signedness := match sz with I32 => si | _ => Signed end.
 Fixpoint kev (lv : list ident) (k : PTree.t int) (a : expr) : option int :=
   match a with
   | Econst_int n _ => Some n
@@ -30,7 +32,7 @@ Fixpoint kev (lv : list ident) (k : PTree.t int) (a : expr) : option int :=
   | Evar x ty => if mem_idf x lv then None else match access_mode ty with By_value ch => kfind x ch 0 | _ => None end
   | Ederef (Ebinop Oadd (Evar x (Tarray (Tpointer t0 a0) sz a1)) i (Tpointer _ _)) (Tpointer _ _) =>
       if mem_idf x lv || negb (ity (typeof i)) then None else match typeof i, kev lv k i with
-      | Tint _ si _, Some n => kfind x Mint32 (Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.mul (Ptrofs.repr 4) (ptrofs_of_int si n)))) | _, _ => None end
+      | Tint sz si _, Some n => kfind x Mint32 (Ptrofs.unsigned (Ptrofs.add Ptrofs.zero (Ptrofs.mul (Ptrofs.repr 4) (ptrofs_of_int (pro sz si) n)))) | _, _ => None end
   | _ => None
   end.
 Definition ktest (lv : list ident) (k : PTree.t int) (a : expr) : option bool :=
