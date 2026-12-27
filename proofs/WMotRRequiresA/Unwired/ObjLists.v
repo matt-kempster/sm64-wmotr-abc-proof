@@ -5,10 +5,21 @@
 (*   lists_ok   ring 0 is Mario's slot alone; a slot of a ring L that       *)
 (*              update_non_terrain_objects walks runs a calm script whose   *)
 (*              own list (ObjCensus.list_of) is L                           *)
-(*   calm       live, and neither bhvSmallWaterWave nor bhvSmallWaterWave398 *)
+(*   calm       live, and none of the six in `waves'                        *)
 (* The two waves are left out: 398 has no BEGIN (list 8) and runs only by a *)
 (* CALL from bhvSmallWaterWave (list 12), so it would sit in the wrong ring. *)
 (* Only bhvShallowWaterWave spawns that one, and no slot runs it (water_cut). *)
+(* Four more are left out because only Mario's update could spawn them in   *)
+(* WMotR (the boot state holds none: BuddyStart's check), in actions that   *)
+(* are not in NoAActions.R_noA, which PhiW carries:                         *)
+(*   bhvWaterSplash, bhvPlungeBubble   sParticleTypes, for the particle     *)
+(*     bits PARTICLE_WATER_SPLASH / _PLUNGE_BUBBLE, set only by the         *)
+(*     submerged actions and ACT_FALL_AFTER_STAR_GRAB                       *)
+(*   bhvSmallParticle   only the plunge bubble's native spawns it           *)
+(*   bhvNormalCap   mario_blow_off_cap (ACT_GETTING_BLOWN); init_mario only *)
+(*     if the save file says the cap was lost in this level, which needs    *)
+(*     the same action                                                      *)
+(* So one open row owes them: NonTerWalk.Hmario_turn.                       *)
 (* The slot's script is curBhvCommand's block.  cur_obj_set_behavior (coin  *)
 (* code) writes `behavior' only, so it cannot break the clause.             *)
 (*   vm_list    a script VM step from a calm script lands in a calm script  *)
@@ -26,7 +37,8 @@ Module OW := ObjWorld.
 Module OLP := object_list_processor.
 Module CM := OW.CM.
 
-Definition waves : list ident := [behavior_data._bhvSmallWaterWave; behavior_data._bhvSmallWaterWave398].
+Definition waves : list ident := [behavior_data._bhvSmallWaterWave; behavior_data._bhvSmallWaterWave398;
+  behavior_data._bhvWaterSplash; behavior_data._bhvPlungeBubble; behavior_data._bhvSmallParticle; behavior_data._bhvNormalCap].
 Definition mem_i (x : ident) (l : list ident) : bool := existsb (Pos.eqb x) l.
 Lemma mem_i_in : forall x l, mem_i x l = true <-> In x l.
 Proof.

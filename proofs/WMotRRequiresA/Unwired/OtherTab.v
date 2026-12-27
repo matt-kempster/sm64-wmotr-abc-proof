@@ -42,7 +42,7 @@ Local Open Scope Z_scope.
 
 Definition onames : list (string * nat * list ak) := [
   ("bhv_tree_snow_or_leaf_loop", 9, []); ("bhv_punch_tiny_triangle_init", 9, []); ("bhv_1up_hidden_in_pole_spawner_loop", 43, []); 
-  ("bhv_pound_tiny_star_particle_init", 9, []); ("bhv_water_waves_init", 9, []); ("bhv_punch_tiny_triangle_loop", 9, []); ("bhv_pole_init", 9, []); 
+  ("bhv_pound_tiny_star_particle_init", 9, []); ("bhv_punch_tiny_triangle_loop", 9, []); ("bhv_pole_init", 9, []); 
   ("bhv_pound_tiny_star_particle_loop", 9, []); ("bhv_red_coin_star_marker_init", 49, []); ("bhv_rotating_exclamation_box_loop", 9, []); 
   ("cur_obj_rotate_face_angle_using_vel", 21, []); ("bhv_black_smoke_mario_loop", 9, []); ("bhv_bubble_splash_init", 9, []); 
   ("bhv_bobomb_buddy_init", 43, []); ("bhv_tiny_star_particles_init", 9, []); ("bhv_1up_init", 43, []); ("bhv_1up_common_init", 43, []); ("obj_check_if_collided_with_object", 21, [any; any]); ("set_object_visibility", 43, [fr1; any]); 

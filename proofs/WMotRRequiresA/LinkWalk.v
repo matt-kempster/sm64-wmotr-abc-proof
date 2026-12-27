@@ -148,7 +148,7 @@ Definition bset : list ident := [BD._bhvBreakBoxTriangle; BD._bhvRotatingExclama
   BD._bhvCoinFormationSpawn; BD._bhvWingCap; BD._bhvMetalCap; BD._bhvVanishCap; BD._bhvKoopaShell; BD._bhvSingleCoinGetsSpawned; BD._bhvThreeCoinsSpawn;
   BD._bhvTenCoinsSpawn; BD._bhv1UpWalking; BD._bhv1UpRunningAway; BD._bhvSpawnedStar;
   (* the other objects' natives (Unwired/OtherTab) *)
-  BD._bhvObjectWaterSplash; BD._bhvGoldenCoinSparkles; BD._bhvWallTinyStarParticle; BD._bhvWaterDropletSplash; BD._bhvCoinSparkles; BD._bhvSmallParticle;
+  BD._bhvObjectWaterSplash; BD._bhvGoldenCoinSparkles; BD._bhvWallTinyStarParticle; BD._bhvWaterDropletSplash; BD._bhvCoinSparkles;
   BD._bhvBubbleSplash; BD._bhvPoundTinyStarParticle; BD._bhvPunchTinyTriangle; BD._bhvHidden1UpInPole; BD._bhvHidden1UpInPoleTrigger;
   (* by the script command 28, and by Mario's particle spawners *)
   BD._bhvWhitePuff1; BD._bhvWhitePuff2; BD._bhvCannonBarrel; BD._bhvBlackSmokeMario; BD._bhvWaterMist; BD._bhvTreeSnow; BD._bhvTreeLeaf; BD._bhvSparkle;
