@@ -260,7 +260,7 @@ Proof.
   intros i Hi H' (((_ & St & Sv) & Hs) & B & C & D & E & Cb).
   assert (Rn : OL.runs_in G pool m L0 k0).
   { destruct E as (p1 & l1 & g1 & rs1 & E1 & E2 & _ & R1 & _ & Q). rewrite Hp in E1. injection E1 as <-. rewrite Hl in E2. injection E2 as <-. rewrite Vr in R1. injection R1 as <-. exact (Q L0 k0 Ln Ik). }
-  split; [ split; [ split; [ exact H' | split; [ exact (HoldSame.sf_stat lp m m' F St) | refine (t_pins _ Sv); destruct Hi as [-> | ->]; destruct Hs as ((v & Rv & _) & _); exists v; exact Rv ] ] | ]
+  split; [ split; [ split; [ exact H' | split; [ exact (HoldSame.sf_stat lp m m' F St) | refine (t_pins _ _ Sv); destruct Hi as [-> | ->]; destruct Hs as ((v & Rv & _) & _); exists v; exact Rv ] ] | ]
     | split; [ exact (t_more B) | split; [ exact (t_place C) | split; [ exact (t_env D) | split; [ exact (t_lists E Rn) | ] ] ] ] ].
   2: { destruct Hi as [-> | ->]; [ exact (t_coll (t_lists E Rn) Cb) | exact I ]. }
   destruct Hi as [-> | ->]; destruct Hs as ((v & Rv & Q) & S0); (split; [ exists v; split; [ exact (Vw v Rv) | exact Q ] | exact (t_S1 S0) ]).

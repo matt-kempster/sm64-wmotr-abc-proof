@@ -83,7 +83,7 @@ Qed.
 (* ---- 1. the floors ---- *)
 Theorem flr_row : (forall X Z f Ys z, FloorTop.ctop X Z f Ys z G m -> FloorTop.ctop X Z f Ys z G m') -> BuddyEnv.flr1 G m -> BuddyEnv.flr1 G m'.
 Proof.
-  intros Tc (B & Tp). split; [ | exact (Tc _ _ _ _ _ Tp) ]. intros hd s (id & bp & zz & xx & I & Sb & Rz & Rx & Ld) Ol So. cbn [Mem.loadv] in Ld.
+  intros Tc (B & Tp & Te). split; [ | exact (conj (Tc _ _ _ _ _ Tp) (Tc _ _ _ _ _ Te)) ]. intros hd s (id & bp & zz & xx & I & Sb & Rz & Rx & Ld) Ol So. cbn [Mem.loadv] in Ld.
   destruct (on_cases id bp _ hd s I Sb Ld Ol) as (P & so & i & H0 & H1 & Hi & Es & [(hd0 & L0 & O0 & K) | Fr]).
   - apply (EnvStage.ke_level m m' s); [ exists P, (Ptrofs.repr (Ptrofs.unsigned so + 48 * i)); split; [ exact Es | exact K ] | ].
     refine (B hd0 s _ O0 _); [ exists id, bp, zz, xx; exact (conj I (conj Sb (conj Rz (conj Rx L0)))) | ].

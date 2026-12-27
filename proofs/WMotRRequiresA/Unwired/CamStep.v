@@ -439,9 +439,9 @@ Proof.
     as (m1 & m2 & N1 & S1' & Ok1 & Ph1 & Cs & Ok2 & Ph2 & E).
   pose proof (nx_ow m m1 S1' O) as O1. pose proof (Hcow m1 m2 Cs Ok1 Ph1 O1) as O2. pose proof (conj Ok1 (conj Ph1 O1)) as F1.
   pose proof (fx_HH lp bm Hbm_sym bc oc0 SafeB pool la Hp Hl Se LvlSave.NY m m1 ltac:(discriminate) ltac:(discriminate) ny_off N1 O Ph H) as H1.
-  pose proof H1 as (Hc1 & B1 & T1 & X1 & (v & V & Rd)).
+  pose proof H1 as (_ & _ & _ & _ & (v & V & Rd)).
   destruct (Hcam m1 m2 v F1 H1 V Cs) as (w & R).
-  pose proof (cam_HH m1 m2 v w O1 Ph1 (cam_foot m1 m2 F1 Cs) V Rd R (conj Hc1 (conj B1 (conj T1 X1)))) as H2.
+  pose proof (cam_HH m1 m2 v w O1 Ph1 (cam_foot m1 m2 F1 Cs) V Rd R ltac:(eapply HF.se_sb; exact H1)) as H2.
   destruct E as [N2 | E]; [ left | right; exists bp; exact (conj Hbp E) ].
   exact (fxf_HH m2 m' N2 O2 Ph2 H2).
 Qed.

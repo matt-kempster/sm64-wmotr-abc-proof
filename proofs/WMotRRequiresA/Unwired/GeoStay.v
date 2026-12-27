@@ -42,7 +42,7 @@ Definition calm (ge : genv) (m : mem) (x b z : float32) : Prop := grid x z /\
 Lemma strip_calm : forall ge m v x b z, walls_off ge m v -> LidHold.near x z = true -> calm ge m x b z.
 Proof. intros ge m v x b z W N. split; [ exact (near_grid _ _ N) | ]. intros y r _ Fy Fr Hr. exact (strip_clean ge m v x y z r W N Fy Fr Hr). Qed.
 Lemma entry_calm : forall ge m v x z, walls_off ge m v -> LidHold.v_unl v = true -> LidHold.v_lids v <> [] -> LidHold.entry v = true ->
-  at_entry x z = true -> calm ge m x (fi 2500) z.
+  at_entry x z = true -> calm ge m x (LidHold.fi 2500) z.
 Proof.
   intros ge m v x z W U L En N. split; [ exact (entry_grid _ _ N) | ]. intros y r Hb Fy Fr Hr. refine (entry_clean ge m v x y z r W U L En N _ Fy Fr Hr).
   change (Cge) with (swap_comparison Cle). rewrite Float32.cmp_swap. exact Hb.
