@@ -22,7 +22,7 @@ Local Open Scope Z_scope.
 
 Definition served (L : nat) : list ident := filter (fun id => scr_chk id && (negb (Nat.eqb L 12) || negb (need_sp id))) (NonTerWalk.scripts L).
 Lemma served_value : served 10 = [] /\ served 6 = [behavior_data._bhvOrangeNumber; behavior_data._bhvHidden1UpInPoleSpawner]
-  /\ served 8 = [behavior_data._bhvAirborneWarp; behavior_data._bhvGoldenCoinSparkles; behavior_data._bhvWaterDropletSplash; behavior_data._bhvCoinSparkles; behavior_data._bhvCarrySomething4; behavior_data._bhvCarrySomething5; behavior_data._bhvCarrySomething3; behavior_data._bhvStaticObject; behavior_data._bhvStarKeyCollectionPuffSpawner; behavior_data._bhvBubbleSplash; behavior_data._bhvRotatingExclamationMark]
+  /\ List.length (served 8) = 21%nat /\ forallb (fun id => existsb (Pos.eqb id) (served 8)) [behavior_data._bhvAirborneWarp; behavior_data._bhvGoldenCoinSparkles; behavior_data._bhvWaterDropletSplash; behavior_data._bhvCoinSparkles; behavior_data._bhvCarrySomething4; behavior_data._bhvCarrySomething5; behavior_data._bhvCarrySomething3; behavior_data._bhvStaticObject; behavior_data._bhvStarKeyCollectionPuffSpawner; behavior_data._bhvBubbleSplash; behavior_data._bhvRotatingExclamationMark; behavior_data._bhvTriangleParticleSpawner; behavior_data._bhvHorStarParticleSpawner; behavior_data._bhvVertStarParticleSpawner; behavior_data._bhvSparkleParticleSpawner; behavior_data._bhvPlungeBubble; behavior_data._bhvWhitePuff1; behavior_data._bhvWaveTrail; behavior_data._bhvMistParticleSpawner; behavior_data._bhvCannonBarrel; behavior_data._bhvRedCoinStarMarker] = true
   /\ served 12 = [behavior_data._bhvObjectWaterWave; behavior_data._bhvObjectWaterSplash; behavior_data._bhvWind; behavior_data._bhvWallTinyStarParticle; behavior_data._bhvWaterMist; behavior_data._bhvWhitePuff2; behavior_data._bhvCelebrationStarSparkle; behavior_data._bhvSoundSpawner; behavior_data._bhvSparkle; behavior_data._bhvBlackSmokeMario; behavior_data._bhvBreakBoxTriangle; behavior_data._bhvPoundTinyStarParticle; behavior_data._bhvPunchTinyTriangle; behavior_data._bhvTreeSnow; behavior_data._bhvTreeLeaf].
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
@@ -61,9 +61,9 @@ Proof.
   refine (script_hold lp H12 Hsq pool la fl bpg gol gmo bco bcc PB no so Hp Hl Hf Hb Hgl Hmo Hco Hcc Gl S0 C1 C2 k rs m Hk Vr N Pv _ _
     (ObjWorld.ow_vm _ _ _ _ _ _ _ _ _ _ _ _ W k Ic) Rk _ _ bnp bm Snp L2 OB _ _ _).
   - intros Ip. exact (proj2 (ObjWorld.ow_par _ _ _ _ _ _ _ _ _ _ _ _ W) k S0 Ic Ip Rk).
-  - intros id bp z hd I S L. destruct (ObjWorld.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ W) as (P1 & no1 & so1 & _ & _ & G2 & _ & Q).
-    unfold ObjWorld.gcell, gl in G2. rewrite Snp in G2. rewrite ?CM.load_eq in G2. rewrite L2 in G2. injection G2 as <- <-.
-    destruct (Q id bp z hd I S L) as (l & Hw & _). exists l. exact Hw.
+  - intros id bp z hd Ip Sp Lz. destruct (ObjWorld.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ W) as (P9 & no9 & so9 & _ & _ & (b9 & Sb9 & Lb9) & _ & Q9).
+    rewrite Snp in Sb9. injection Sb9 as <-. rewrite L2 in Lb9. injection Lb9 as <- <-.
+    destruct (Q9 id bp z hd Ip Sp Lz) as (l & Hw & _). exists l. exact Hw.
   - constructor; [ exact (ObjWorld.ow_scr _ _ _ _ _ _ _ _ _ _ _ _ W) | exact (ObjWorld.ow_cmdtab _ _ _ _ _ _ _ _ _ _ _ _ W) | exact Lc | exact (Bh k Ic) | exact B3 ].
   - intros Q. apply (SpawnHold.spw_of lp pool bco la fl gol k rs m fs); try assumption.
     + exact (ObjWorld.ow_gol _ _ _ _ _ _ _ _ _ _ _ _ W).

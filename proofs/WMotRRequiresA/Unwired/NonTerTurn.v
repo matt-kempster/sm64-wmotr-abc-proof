@@ -5,7 +5,7 @@
 (*               slots it spawned and the evicted one) gives back all of H5: *)
 (*               HH, HoldMore.more, bplace, buddy_env, lists_ok              *)
 (*   other_turn  Hother_turn for every script ScriptEntry.served names       *)
-(*   rest        the 33 scripts left, computed; nonter_rest is nonter_hold with *)
+(*   rest        the 23 scripts left, computed; nonter_rest is nonter_hold with *)
 (*               them as the one hypothesis Hrest_turn                       *)
 (* lists_ok uses obj_w AFTER the turn (the spine's step row gives it): the   *)
 (* walk says calm or a spawned script, obj_w says live.                      *)
@@ -55,10 +55,10 @@ Proof.
   intros L id I. destruct (served_in L id I) as (A & B). destruct (chk_two ScriptHold.scr_tab ScriptHold.scr_oth BhvVM.vm_tab id A) as (A1 & A2). exact (conj A1 (conj A2 B)).
 Qed.
 
-(* 33 scripts: 28 of the 61 are done *)
+(* 23 scripts: 38 of the 61 are done *)
 Lemma rest_value : rest 10 = [behavior_data._bhvPoleGrabbing]
   /\ rest 6 = [behavior_data._bhvYellowCoin; behavior_data._bhvWingCap; behavior_data._bhvCoinFormationSpawn; behavior_data._bhvCannon; behavior_data._bhv1UpWalking; behavior_data._bhv1Up; behavior_data._bhvNormalCap; behavior_data._bhvRedCoin; behavior_data._bhvHidden1UpInPole; behavior_data._bhvHidden1UpInPoleTrigger; behavior_data._bhvHiddenRedCoinStar]
-  /\ rest 8 = [behavior_data._bhvMistCircParticleSpawner; behavior_data._bhvMistParticleSpawner; behavior_data._bhvIdleWaterWave; behavior_data._bhvWaterSplash; behavior_data._bhvWaveTrail; behavior_data._bhvWhitePuff1; behavior_data._bhvCannonBarrel; behavior_data._bhvSparkleParticleSpawner; behavior_data._bhvSnowParticleSpawner; behavior_data._bhvFireParticleSpawner; behavior_data._bhvVertStarParticleSpawner; behavior_data._bhvBreathParticleSpawner; behavior_data._bhvRedCoinStarMarker; behavior_data._bhvPlungeBubble; behavior_data._bhvHorStarParticleSpawner; behavior_data._bhvDirtParticleSpawner; behavior_data._bhvTriangleParticleSpawner; behavior_data._bhvLeafParticleSpawner]
+  /\ rest 8 = [behavior_data._bhvMistCircParticleSpawner; behavior_data._bhvIdleWaterWave; behavior_data._bhvWaterSplash; behavior_data._bhvSnowParticleSpawner; behavior_data._bhvFireParticleSpawner; behavior_data._bhvBreathParticleSpawner; behavior_data._bhvDirtParticleSpawner; behavior_data._bhvLeafParticleSpawner]
   /\ rest 12 = [behavior_data._bhvWhitePuffExplosion; behavior_data._bhvSmallParticle; behavior_data._bhvSparkleSpawn].
 Proof. vm_compute. repeat split; reflexivity. Qed.
 
