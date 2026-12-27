@@ -358,9 +358,15 @@ Proof.
   repeat match type of V with match ?A with _ => _ end = Some _ => destruct A; try discriminate V end.
   injection V as <-. auto.
 Qed.
-Lemma fxf_HH : forall m0 m, LvlSave.fxf lp bm m0 m -> OW.obj_w G bm m0 -> RenderKeep.phiw lp bm m0 -> HH Sb m0 -> HH Sb m.
+(* what the slice's end leaves alone, the view among it *)
+Lemma fxf_sv : forall m0 m, LvlSave.fxf lp bm m0 m -> OW.obj_w G bm m0 -> RenderKeep.phiw lp bm m0 ->
+  (forall ch z, z + size_chunk ch <= 168 -> gl G m ch MS z = gl G m0 ch MS z)
+  /\ (forall id b, existsb (Pos.eqb id) (MS :: LvlSave.NX) = false -> Genv.find_symbol G id = Some b -> forall ch z, Mem.load ch m b z = Mem.load ch m0 b z)
+  /\ (forall id, In id kidf -> Pos.eqb id MS = false -> forall ch z, gl G m ch id z = gl G m0 ch id z)
+  /\ rd_cut G m = rd_cut G m0 /\ HoldSame.SV0 lp pool m0 m /\ HoldSame.SF lp m0 m
+  /\ (forall v, rd_view G m0 = Some v -> rd_view G m = Some v).
 Proof.
-  intros m0 m (F & Fb) O Ph H.
+  intros m0 m (F & _) O Ph.
   assert (Nb : forall id b, In id kidf -> Genv.find_symbol G id = Some b -> ~ LevelWalk.lvl_blk lp LvlSave.NX b).
   { intros id b I S (id' & I' & S'). rewrite (Genv.genv_vars_inj G _ _ S' S) in I'.
     pose proof (proj1 (forallb_forall _ _) nx_offf id I) as R. cbv beta in R. apply negb_true_iff in R.
@@ -393,16 +399,25 @@ Proof.
   { apply (sc_sf lp bm m0 m O). intros ch b z [(id & Hi & Sb) | (no & (bg & Sg & L) & _)].
     - revert ch z. apply (Kg id b); [ | | exact Sb ]; repeat (destruct Hi as [<- | Hi]; [ first [ inl | reflexivity ] | ]); destruct Hi.
     - exact (Kd b (pool_dyn lp bm m0 O bg b no Sg L) ch z). }
-  destruct H as (Hc & By & Ts & X). destruct By as ((v & V & B) & P).
-  pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
-  destruct (view_t lp pool la Hp Hl m0 v V) as (T0 & X0 & Z0).
-  assert (W : rd_view G m = Some v).
-  { destruct (view_cam m0 v V) as (Q2 & Q3 & Q4 & Q5).
+  split; [ exact Kb | split; [ | split; [ exact Gl | split; [ exact Cu | split; [ exact S | split; [ exact Sf | ] ] ] ] ] ].
+  { intros id b N S0. cbn [existsb] in N. apply orb_false_iff in N as (N1 & N2). apply K; [ | exact (sym_ne lp _ _ _ _ S0 Hbm_sym N1) ].
+    intros (id' & I' & S'). rewrite (Genv.genv_vars_inj G _ _ S' S0) in I'.
+    assert (X : existsb (Pos.eqb id) LvlSave.NX = true) by (apply existsb_exists; exists id; split; [ exact I' | apply Pos.eqb_refl ]). congruence. }
+  intros v V. destruct (view_t lp pool la Hp Hl m0 v V) as (T0 & X0 & Z0).
+    destruct (view_cam m0 v V) as (Q2 & Q3 & Q4 & Q5).
     assert (Q1 : rd_cut G m = Some (v_cut v)) by (rewrite Cu; exact (SavePin.view_cut G m0 v V)).
     rewrite <- (Gl TS ltac:(inl) eq_refl) in T0. rewrite <- (Gl CA._gCutsceneTimer ltac:(inl) eq_refl) in Q2. rewrite <- (Gl CA._sCutsceneShot ltac:(inl) eq_refl) in Q3.
     rewrite <- (Gl CA._sObjectCutscene ltac:(inl) eq_refl) in Q4. rewrite <- (Gl CA._gRecentCutscene ltac:(inl) eq_refl) in Q5.
     rewrite <- (Kb Mfloat32 M_PX) in X0 by (vm_compute; discriminate). rewrite <- (Kb Mfloat32 M_PZ) in Z0 by (vm_compute; discriminate).
-    rewrite (sv_view0 lp bm SafeB pool la Hp Hl m0 m v _ _ _ _ _ _ O S V Un T0 X0 Z0 Q1 Q2 Q3 Q4 Q5). destruct v; reflexivity. }
+    rewrite (sv_view0 lp bm SafeB pool la Hp Hl m0 m v _ _ _ _ _ _ O S V Un T0 X0 Z0 Q1 Q2 Q3 Q4 Q5). destruct v; reflexivity.
+Qed.
+Lemma fxf_HH : forall m0 m, LvlSave.fxf lp bm m0 m -> OW.obj_w G bm m0 -> RenderKeep.phiw lp bm m0 -> HH Sb m0 -> HH Sb m.
+Proof.
+  intros m0 m Ff O Ph H. pose proof (proj2 Ff) as Fb. destruct (fxf_sv m0 m Ff O Ph) as (Kb & _ & Gl & Cu & S & Sf & Vw).
+  destruct H as (Hc & By & Ts & X). destruct By as ((v & V & B) & P).
+  pose proof Hc as (((_ & v1 & p1 & V1 & _ & Hv & _) & _) & _). rewrite V in V1. injection V1 as <-.
+  destruct (view_t lp pool la Hp Hl m0 v V) as (T0 & X0 & Z0).
+  pose proof (Vw v V) as W.
   assert (Gp : gplat G m = gplat G m0) by (apply (Gl PLA); [ inl | reflexivity ]).
   assert (Ci : SavePin.cam_pin G m0 -> SavePin.cam_pin G m).
   { intros ((f & L & D) & N). split; [ | unfold SavePin.cut_no, SavePin.rd_obj in *; rewrite Cu, (Gl CA._sObjectCutscene) by first [ inl | reflexivity ]; exact N ]. unfold gl in L. destruct (Genv.find_symbol G CA._gCameraMovementFlags) as [bf|] eqn:Sf0; [ | discriminate L ]. rewrite CM.load_eq in L.

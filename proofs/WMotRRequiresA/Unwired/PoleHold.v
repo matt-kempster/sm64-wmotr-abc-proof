@@ -156,7 +156,7 @@ Lemma cst_push : forall x z a a1 a2 m m1 m2,
   Mem.store Mfloat32 m bm 60 (Vsingle x) = Some m1 -> Mem.store Mfloat32 m1 bm 68 (Vsingle z) = Some m2 ->
   CSTb a k2 m -> CSTb a2 k2 m2.
 Proof.
-  intros x z a a1 a2 m m1 m2 A1 A2 M1 M2 (([N H K B] & X & (_ & (_ & Px) & Gx)) & _). destruct pole_f as (Es & Ep & En).
+  intros x z a a1 a2 m m1 m2 A1 A2 M1 M2 (([N H K B Gc] & X & (_ & (_ & Px) & Gx)) & _). destruct pole_f as (Es & Ep & En).
   assert (PA : push2 a a2) by (exists x, z, a1; exact (conj A1 A2)). assert (PM : push2 m m2) by (exists x, z, m1; exact (conj M1 M2)).
   pose proof (ldo a a2 PA) as LA. pose proof (ldo m m2 PM) as LM. destruct (Px eq_refl) as (Pd & Pk). pose proof npl as Np.
   pose proof (proj2 (frB a a2 PA)) as NA. pose proof (proj2 (frB m m2 PM)) as NM.
@@ -172,6 +172,8 @@ Proof.
     + intros g b ch q I S. assert (Nb : b <> bm) by (apply (nmi g b); [ right; apply in_or_app; right; apply in_or_app; left; exact I | exact S ]). rewrite LM, LA by exact Nb. exact (K2 g b ch q I S).
     + intros ch q Hq. assert (Nb : PB <> bm) by (intros E; exact (Gl _ _ Hbm (eq_sym E))). rewrite LM, LA by exact Nb. exact (K3 ch q Hq).
   - exact (bw_p m m2 PM B).
+  - intros _ bpe bg S1 S2. destruct (Gx bpe bg S1 S2) as (o & L). exists o. rewrite LM; [ exact L | ].
+    intros E. subst bpe. pose proof (Genv.genv_vars_inj G _ _ S1 Hbm) as Q. discriminate Q.
   - refine (ListRel.lsr_trans _ _ a2 a m2 (lsr_p a2 a (ring_b a a2 PA) _) (ListRel.lsr_trans _ _ a m m2 X (lsr_p m m2 (ring_p m m2 PM) LM))). intros ch b q Nb. symmetry. exact (LA ch b q Nb).
   - intros Q. rewrite Ep in Q. discriminate Q.
   - intros Q. rewrite Es in Q. discriminate Q.

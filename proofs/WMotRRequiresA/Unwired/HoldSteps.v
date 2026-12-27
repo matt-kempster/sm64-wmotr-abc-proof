@@ -240,26 +240,35 @@ Qed.
 
 (* ---- 5. a step that writes only listed globals (LevelWalk.fx) ---- *)
 Definition fx_off (Xs : list ident) : bool := forallb (fun id => negb (existsb (Pos.eqb id) Xs)) (OLP._gObjectPool :: MS :: kids).
-Lemma fx_HH : forall i Xs m0 m, i <> Su -> i <> Sc -> fx_off Xs = true -> LevelWalk.fx lp bm Xs m0 m ->
-  OW.obj_w G bm m0 -> phiw m0 -> HH i m0 -> HH i m.
+(* KC, Mario's floats, and every global but the listed (HoldExF: EX) *)
+Lemma fx_kc : forall Xs m0 m, fx_off Xs = true -> LevelWalk.fx lp bm Xs m0 m ->
+  KC m0 m /\ (forall ch z, z + size_chunk ch <= 168 -> Mem.load ch m bm z = Mem.load ch m0 bm z)
+  /\ (forall id b, existsb (Pos.eqb id) (MS :: Xs) = false -> Genv.find_symbol G id = Some b -> forall ch z, Mem.load ch m b z = Mem.load ch m0 b z).
 Proof.
-  intros i Xs m0 m N1 N2 Q F O Ph H.
-  assert (Nb : forall id b, In id (OLP._gObjectPool :: MS :: kids) -> Genv.find_symbol G id = Some b -> ~ LevelWalk.lvl_blk lp Xs b).
-  { intros id b I S (id' & I' & S'). rewrite (Genv.genv_vars_inj G _ _ S' S) in I'.
-    pose proof (proj1 (forallb_forall _ _) Q id I) as R. cbv beta in R. apply negb_true_iff in R.
+  intros Xs m0 m Q F.
+  assert (Nx : forall id b, existsb (Pos.eqb id) Xs = false -> Genv.find_symbol G id = Some b -> ~ LevelWalk.lvl_blk lp Xs b).
+  { intros id b R S (id' & I' & S'). rewrite (Genv.genv_vars_inj G _ _ S' S) in I'.
     assert (X : existsb (Pos.eqb id) Xs = true) by (apply existsb_exists; exists id; split; [ exact I' | apply Pos.eqb_refl ]). congruence. }
+  assert (Nb : forall id b, In id (OLP._gObjectPool :: MS :: kids) -> Genv.find_symbol G id = Some b -> ~ LevelWalk.lvl_blk lp Xs b).
+  { intros id b I S. apply (Nx id b); [ | exact S ]. pose proof (proj1 (forallb_forall _ _) Q id I) as R. cbv beta in R. apply negb_true_iff in R. exact R. }
   assert (K : forall b, ~ LevelWalk.lvl_blk lp Xs b -> b <> bm -> forall ch z, Mem.load ch m b z = Mem.load ch m0 b z).
   { intros b N Ne ch z. apply (LevelWalk.fx_load lp bm Xs m0 m ch b z F). intros j _ [X | (X & _)]; contradiction. }
   assert (Kb : forall ch z, z + size_chunk ch <= 168 -> Mem.load ch m bm z = Mem.load ch m0 bm z).
   { intros ch z Z. apply (LevelWalk.fx_load lp bm Xs m0 m ch bm z F). intros j Hj [X | (_ & X)]; [ | lia ].
     exact (Nb MS bm (or_intror (or_introl eq_refl)) Hbm_sym X). }
-  apply (kc_HH i m0 m N1 N2 O Ph); [ constructor | | exact H ].
+  split; [ constructor | split; [ exact Kb | ] ].
   - intros id b I S. apply K; [ exact (Nb id b (or_intror (or_intror I)) S) | ].
     exact (kids_ne MS bm Hbm_sym ltac:(vm_compute; reflexivity) id b I S).
   - intros b N. apply K; [ intros (id & _ & S); exact (sym_lt _ _ S N) | intros ->; exact (sym_lt _ _ Hbm_sym N) ].
   - intros ch k d _. apply K; [ exact (Nb _ pool (or_introl eq_refl) Hp) | exact (sym_ne _ _ _ _ Hp Hbm_sym eq_refl) ].
   - intros ch z Z. apply Kb. unfold M_ACT, M_ST in Z. destruct ch; cbn [size_chunk]; lia.
-  - intros z Z. apply Kb. unfold M_PX, M_PZ, SavePin.M_PY in Z. cbn [size_chunk]. lia.
+  - intros id b N S. cbn [existsb] in N. apply orb_false_iff in N as (N1 & N2). apply K; [ exact (Nx id b N2 S) | exact (sym_ne _ _ _ _ S Hbm_sym N1) ].
+Qed.
+Lemma fx_HH : forall i Xs m0 m, i <> Su -> i <> Sc -> fx_off Xs = true -> LevelWalk.fx lp bm Xs m0 m ->
+  OW.obj_w G bm m0 -> phiw m0 -> HH i m0 -> HH i m.
+Proof.
+  intros i Xs m0 m N1 N2 Q F O Ph H. destruct (fx_kc Xs m0 m Q F) as (K & Kb & _). apply (kc_HH i m0 m N1 N2 O Ph K); [ | exact H ].
+  intros z Z. apply Kb. unfold M_PX, M_PZ, SavePin.M_PY in Z. cbn [size_chunk]. lia.
 Qed.
 
 (* ---- 6. the poll and the level phase's first slice ---- *)

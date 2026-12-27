@@ -3,7 +3,8 @@
 (* float intervals.                                                         *)
 (*   rej       the tests by which find_wall_collisions_from_list passes a    *)
 (*             surface by: height, plane distance, and the edges of a wall  *)
-(*             with the "x projection" flag (both signs of normal.x)        *)
+(*             (with the "x projection" flag in z, without it in x; both    *)
+(*             signs of the normal)                                         *)
 (*   off_b     a boolean on the surface's fields and an x, z rectangle       *)
 (*   off_ok    off_b gives rej at every point of the rectangle, at every     *)
 (*             finite height and every radius up to 50 (off_b_at R: to R)   *)
@@ -24,7 +25,8 @@ Local Notation u := Ptrofs.unsigned.
 
 (* ---- 1. the tests ---- *)
 Record wf : Type := WF { w_lo : int; w_hi : int; w_fl : int; w_nx : float32; w_ny : float32; w_nz : float32; w_oo : float32;
-  w_y1 : int; w_z1 : int; w_y2 : int; w_z2 : int; w_y3 : int; w_z3 : int }.
+  w_y1 : int; w_z1 : int; w_y2 : int; w_z2 : int; w_y3 : int; w_z3 : int;
+  w_x1 : int; w_x2 : int; w_x3 : int }.
 Definition f32i (z : int) : float32 := Float32.of_int z.
 Definition nw (z : int) : float32 := f32i (Int.neg z).
 Definition f0 : float32 := Float32.of_bits (Int.repr 0).
@@ -37,12 +39,21 @@ Definition some_edge (w : wf) (P : float32 -> float32 -> float32 -> float32 -> b
   P (f32i (w_y1 w)) (nw (w_z1 w)) (f32i (w_y2 w)) (nw (w_z2 w))
   || P (f32i (w_y2 w)) (nw (w_z2 w)) (f32i (w_y3 w)) (nw (w_z3 w))
   || P (f32i (w_y3 w)) (nw (w_z3 w)) (f32i (w_y1 w)) (nw (w_z1 w)).
+(* without the flag: the same test in x, w = x *)
+Definition xedge (y x : float32) (yi wi yj wj : float32) : float32 :=
+  Float32.sub (Float32.mul (Float32.sub yi y) (Float32.sub wj wi)) (Float32.mul (Float32.sub wi x) (Float32.sub yj yi)).
+Definition some_xedge (w : wf) (P : float32 -> float32 -> float32 -> float32 -> bool) : bool :=
+  P (f32i (w_y1 w)) (f32i (w_x1 w)) (f32i (w_y2 w)) (f32i (w_x2 w))
+  || P (f32i (w_y2 w)) (f32i (w_x2 w)) (f32i (w_y3 w)) (f32i (w_x3 w))
+  || P (f32i (w_y3 w)) (f32i (w_x3 w)) (f32i (w_y1 w)) (f32i (w_x1 w)).
 Definition rej (w : wf) (x y z r : float32) : bool :=
   Float32.cmp Clt y (f32i (w_lo w)) || Float32.cmp Cgt y (f32i (w_hi w))
   || Float32.cmp Clt (plane x y z (w_nx w) (w_ny w) (w_nz w) (w_oo w)) (Float32.neg r)
   || Float32.cmp Cgt (plane x y z (w_nx w) (w_ny w) (w_nz w) (w_oo w)) r
   || xproj w && Float32.cmp Cgt (w_nx w) f0 && some_edge w (fun a b c d => Float32.cmp Cgt (edge y z a b c d) f0)
-  || xproj w && negb (Float32.cmp Cgt (w_nx w) f0) && some_edge w (fun a b c d => Float32.cmp Clt (edge y z a b c d) f0).
+  || xproj w && negb (Float32.cmp Cgt (w_nx w) f0) && some_edge w (fun a b c d => Float32.cmp Clt (edge y z a b c d) f0)
+  || negb (xproj w) && Float32.cmp Cgt (w_nz w) f0 && some_xedge w (fun a b c d => Float32.cmp Cgt (xedge y x a b c d) f0)
+  || negb (xproj w) && negb (Float32.cmp Cgt (w_nz w) f0) && some_xedge w (fun a b c d => Float32.cmp Clt (xedge y x a b c d) f0).
 
 Definition vi (v : option val) : option int := match v with Some (Vint i) => Some i | _ => None end.
 Local Open Scope opt_scope.
@@ -54,7 +65,9 @@ Definition rd_wf (m : mem) (b : block) (o : Z) : option wf :=
   do y1 <- vi (CM.load Mint16signed m b (o + 12)); do z1 <- vi (CM.load Mint16signed m b (o + 14));
   do y2 <- vi (CM.load Mint16signed m b (o + 18)); do z2 <- vi (CM.load Mint16signed m b (o + 20));
   do y3 <- vi (CM.load Mint16signed m b (o + 24)); do z3 <- vi (CM.load Mint16signed m b (o + 26));
-  Some (WF lo hi fl nx ny nz oo y1 z1 y2 z2 y3 z3).
+  do x1 <- vi (CM.load Mint16signed m b (o + 10)); do x2 <- vi (CM.load Mint16signed m b (o + 16));
+  do x3 <- vi (CM.load Mint16signed m b (o + 22));
+  Some (WF lo hi fl nx ny nz oo y1 z1 y2 z2 y3 z3 x1 x2 x3).
 (* the surface s of the memory m is passed by *)
 Definition smiss (m : mem) (s : val) (x y z r : float32) : Prop :=
   forall b o, s = Vptr b o -> u o + 48 <= Ptrofs.max_unsigned /\ exists w, rd_wf m b (u o) = Some w /\ rej w x y z r = true.

@@ -79,8 +79,11 @@ Definition walls_off (ge : genv) (m : mem) (v : view) : Prop :=
   /\ (v_unl v = true -> v_lids v <> [] -> entry v = true -> off_at ge m C_ENTRY at_entry)
   /\ his_walls ge m.
 
-Definition his_y (ge : genv) (m : mem) (v : view) : Prop :=
-  talk v = true \/ v_unl v = true /\ v_lids v <> [] /\ entry v = true ->
+(* 2026-12-27, REPAIRED: the entry half asked nothing of the lids, and then a
+   platform's push may move his y (HoldFrame.platv holds him still only at the
+   gate): now as walls_off's second clause, unlocked with a lid *)
+Definition at_y (v : view) : Prop := talk v = true \/ (v_unl v = true /\ v_lids v <> [] /\ entry v = true).
+Definition his_y (ge : genv) (m : mem) (v : view) : Prop := at_y v ->
   exists b y, Genv.find_symbol ge level_update._gMarioStates = Some b
     /\ Mem.load Mfloat32 m b M_PY = Some (Vsingle y) /\ btw (-8000) 8000 y = true.
 Definition is_dlg (x : Z) : Prop := x = A_WAIT \/ x = A_READ.
@@ -88,6 +91,16 @@ Definition dlg_ok (ge : genv) (m : mem) (v : view) : Prop := is_dlg (v_act v) ->
   near (v_sx v) (v_sz v) = true /\ near (v_ox v) (v_oz v) = true /\ (v_act v = A_READ -> v_st v <= 23)
   /\ exists b y, Genv.find_symbol ge level_update._gMarioStates = Some b
     /\ Mem.load Mfloat32 m b M_PY = Some (Vsingle y) /\ btw (-8000) 8000 y = true.
+(* what dlg_ok reads of the view *)
+Definition dlgv (v : view) := (v_act v, v_st v, (v_sx v, v_sz v), (v_ox v, v_oz v)).
+Lemma dlg_mv : forall (ge : genv) m m' v w, dlgv w = dlgv v ->
+  (forall b, Genv.find_symbol ge level_update._gMarioStates = Some b -> forall x, Mem.load Mfloat32 m b M_PY = Some x -> Mem.load Mfloat32 m' b M_PY = Some x) ->
+  dlg_ok ge m v -> dlg_ok ge m' w.
+Proof.
+  intros ge m m' v w E K H D. unfold dlgv in E. injection E as E1 E2 E3 E4 E5 E6. rewrite E1 in D |- *. rewrite E2, E3, E4, E5, E6.
+  destruct (H D) as (N1 & N2 & L & b & y & Sb & Ly & By). split; [ exact N1 | split; [ exact N2 | split; [ exact L | ] ] ].
+  exists b, y. split; [ exact Sb | split; [ exact (K b Sb _ Ly) | exact By ] ].
+Qed.
 Definition his_box (ge : genv) (m : mem) : Prop :=
   exists bg b o r h, Genv.find_symbol ge object_list_processor._gMarioObject = Some bg
     /\ Mem.load Mint32 m bg 0 = Some (Vptr b o)

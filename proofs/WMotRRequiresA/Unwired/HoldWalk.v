@@ -37,10 +37,6 @@ Notation A := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_on).
 Notation PW := (HoldTer.PW lp pool la).
 Notation CL := (HoldTer.CL lp pool).
 Notation done := (HoldRow.done lp pool la).
-(* HoldRow's hole *)
-Hypothesis Hgfx : forall id k go m t m' vr, A m -> SpawnWalk.PIN lp m -> In id [OW.COINF; OW.BOXS; OW.LIDS] -> OW.runs G pool m k id = true ->
-  Genv.find_symbol G behavior_script._gCurrentObject = Some go -> Mem.load Mint32 m go 0 = Some (OW.slot_v pool k) ->
-  eval_funcall function_entry2 G m (Internal behavior_script.f_cur_obj_update) [] t m' vr -> SpawnWalk.GFP lp m'.
 Hypothesis Hterow : ObjLoop.ter_row G bm A OLP.f_update_objects_starting_at /\ ObjLoop.ter_row G bm A OLP.f_update_objects_during_time_stop.
 Definition PP (m : mem) : Prop := A m /\ PW m.
 
@@ -79,9 +75,9 @@ Proof.
   assert (D : done rs (TerWalk.todo L rs post) m').
   { assert (R : HoldRow.RUN lp bm pool la bc oc0 SafeB k m m') by (eapply sa_run; eassumption).
     destruct Sc as [Sc | (-> & [Sc | Sc])].
-    - eapply (coin_row lp H12 bm pool la Hp Hl bc oc0 SafeB) with (i := L); try eassumption. destruct HL as [-> | ->]; lia.
-    - eapply box_row with (lst := TerWalk.todo 9 rs (k :: post)); try eassumption; [ exact (Kb Ts) | exact (Il eq_refl) ].
-    - eapply lid_row with (lst := TerWalk.todo 9 rs (k :: post)); try eassumption; [ exact (Kb Ts) | exact (Il eq_refl) ]. }
+    - eapply proj1. eapply (coin_row lp H12 bm pool la Hp Hl bc oc0 SafeB) with (i := L); try eassumption. destruct HL as [-> | ->]; lia.
+    - eapply proj1. eapply box_row with (lst := TerWalk.todo 9 rs (k :: post)); try eassumption; [ exact (Kb Ts) | exact (Il eq_refl) ].
+    - eapply proj1. eapply lid_row with (lst := TerWalk.todo 9 rs (k :: post)); try eassumption; [ exact (Kb Ts) | exact (Il eq_refl) ]. }
   destruct (cu_out L rs m' post D) as (D1 & D2 & D3). exact (conj (conj HA' D1) (conj In2 (conj Tp (conj D2 D3)))).
 Qed.
 (* the object is frozen, and is no lid *)
@@ -105,8 +101,8 @@ Proof.
         * exact (tw_p _ _ _ _ _ _ _ _ _ R HP).
         * apply (tw_c _ _ _ _ _ _ _ _ _ R). eapply cl_sub; [ exact Rg | | exact Nx | exact HC ]. eapply not_lids; [ exact Sc | vm_compute; reflexivity ].
         * intros rs' R'. rewrite (rings_same lp pool la Hl m m' (tw_s _ _ _ _ _ _ _ _ _ R)), Rg in R'. injection R' as <-. reflexivity.
-      + eapply (coin_row lp H12 bm pool la Hp Hl bc oc0 SafeB) with (i := L); try eassumption. destruct HL as [-> | ->]; lia.
-    - change (CL (k :: post) m) in HC. assert (X : PW m' /\ CL post m' /\ OW.rings m' pool la = Some rs) by (eapply ts_frozen with (pre := pre) (k := k) (m := m) (le := le); eassumption).
+      + eapply proj1. eapply (coin_row lp H12 bm pool la Hp Hl bc oc0 SafeB) with (i := L); try eassumption. destruct HL as [-> | ->]; lia.
+    - change (CL (k :: post) m) in HC. assert (X : PW m' /\ CL post m' /\ OW.rings m' pool la = Some rs) by (eapply proj1; eapply ts_frozen with (pre := pre) (k := k) (m := m) (le := le); eassumption).
       destruct X as (X1 & X2 & X3). split; [ exact X1 | split; [ exact X2 | ] ]. intros rs' R'. rewrite X3 in R'. injection R' as <-. reflexivity. }
   destruct (cu_out L rs m' post D) as (D1 & D2 & D3). exact (conj (conj HA' D1) (conj In2 (conj Tp (conj D2 D3)))).
 Qed.
@@ -150,11 +146,11 @@ Proof.
     rewrite (sv_view lp bm SafeB pool la Hp Hl m m' v (v_time v) (v_sx v) (v_sz v) O Sv V); [ destruct v; reflexivity | .. ]; rewrite ?Gt, ?Gm; assumption.
 Qed.
 
-(* Hterrain *)
-Theorem terrain_hold : forall EX : mem -> Prop, (forall m, EX m -> SpawnWalk.PIN lp m) ->
-  ObjPhase.call_rel G (fun m => HF.AA lp bm bc oc0 SafeB Sc m /\ HF.X5 lp bm bc oc0 SafeB pool la EX Sc m) (HF.HH lp bm bc oc0 SafeB pool la St) OLP._update_terrain_objects.
+(* the entry of the walk *)
+Lemma ter_entry : forall EX : mem -> Prop, (forall m, EX m -> SpawnWalk.PIN lp m) -> forall m,
+  HF.AA lp bm bc oc0 SafeB Sc m /\ HF.X5 lp bm bc oc0 SafeB pool la EX Sc m -> (PP m /\ OW.post_clear G m) /\ TerWalk.Cu9 lp CL m.
 Proof.
-  intros EX Pin bf fd m vargs t m' vr S F ((HA & Pc) & (HH & Hx)) Ev. apply Pin in Hx. cbn [HF.HH] in HH. destruct HH as (Co & (( v & V & W) & P) & (v1 & V1 & To) & Hs & Ls).
+  intros EX Pin m ((HA & Pc) & (HH & Hx)). apply Pin in Hx. cbn [HF.HH] in HH. destruct HH as (Co & (( v & V & W) & P) & (v1 & V1 & To) & Hs & Ls).
   rewrite V in V1. injection V1 as <-. apply andb_prop in W as [W We]. apply andb_prop in W as [Al Pv].
   assert (AlI : forall x, In x (v_lids v) -> live x = true) by (exact (proj1 (forallb_forall _ _) Al)).
   assert (HP : PW m).
@@ -164,14 +160,20 @@ Proof.
     - intros E. specialize (Ls E). split; [ | exact (SurfMore.LST_nbd G m Ls) ].
       destruct Ls as (PB & no & so & bnp & bsp & bna & bsa & bdp & LY & Np & S1' & S2 & S3 & S4 & S5 & L).
       exists PB, no, so, bnp, bsp, bna, bsa, bdp, OW.NN, OW.NN, OW.NS. repeat (split; [ assumption | ]). split; [ unfold OW.NN; lia | split; [ unfold OW.NN, OW.NP_CAP; lia | split; [ unfold OW.NS, OW.SP_CAP; lia | exact L ] ] ]. }
+  split; [ exact (conj (conj HA HP) Pc) | ]. intros p1 l1 rs Q1 Q2 Rg. rewrite Hp in Q1. injection Q1 as <-. rewrite Hl in Q2. injection Q2 as <-.
+    exists v. split; [ exact V | split; [ intros x I _; exact (AlI x I) | split ] ].
+    + intros _ x I _. destruct (lids_of lp pool la Hp Hl m v rs x V Rg I) as (I9 & _). exact I9.
+    + intros E k _ _ (s & Os & X). pose proof (SurfMore.LST_nil G m (Ls E) (proj1 (proj1 (proj2 Co))) s _ Os X) as Q. discriminate Q.
+Qed.
+(* Hterrain *)
+Theorem terrain_hold : forall EX : mem -> Prop, (forall m, EX m -> SpawnWalk.PIN lp m) ->
+  ObjPhase.call_rel G (fun m => HF.AA lp bm bc oc0 SafeB Sc m /\ HF.X5 lp bm bc oc0 SafeB pool la EX Sc m) (HF.HH lp bm bc oc0 SafeB pool la St) OLP._update_terrain_objects.
+Proof.
+  intros EX Pin bf fd m vargs t m' vr S F H Ev. pose proof (ter_entry EX Pin m H) as H0. clear H.
   destruct (TerWalk.ter_walk lp H12 bm PP CL (fun m0 H => proj1 (a_ow lp bm bc oc0 SafeB m0 (proj1 H))) sa_cur ts_cur) with (bf := bf) (fd := fd) (m := m) (vargs := vargs) (t := t) (m' := m') (vr := vr)
     as ((_ & HP') & HC'); try assumption.
   - intros m0 b c m1 (X & Y) Sb St. destruct (ctr_tw m0 b c m1 X Sb St) as (X' & Y' & _). exact (conj X' (Y' Y)).
   - intros l m0 b c m1 (X & _) Y Sb St. destruct (ctr_tw m0 b c m1 X Sb St) as (_ & _ & Y'). exact (Y' l Y).
-  - split; [ exact (conj (conj HA HP) Pc) | ]. intros p1 l1 rs Q1 Q2 Rg. rewrite Hp in Q1. injection Q1 as <-. rewrite Hl in Q2. injection Q2 as <-.
-    exists v. split; [ exact V | split; [ intros x I _; exact (AlI x I) | split ] ].
-    + intros _ x I _. destruct (lids_of lp pool la Hp Hl m v rs x V Rg I) as (I9 & _). exact I9.
-    + intros E k _ _ (s & Os & X). pose proof (SurfMore.LST_nil G m (Ls E) (proj1 (proj1 (proj2 Co))) s _ Os X) as Q. discriminate Q.
   - destruct HP' as (Co' & (w & V' & W') & P' & Hs' & _). destruct HC' as (w1 & V1 & _ & N & _). rewrite V' in V1. injection V1 as <-.
     split; [ exact Co' | split; [ | exact (conj P' Hs') ] ]. exists w. split; [ exact V' | ]. unfold vok in W'. apply andb_prop in W' as [W' _]. rewrite W'. cbn [andb].
     unfold nod0, lead. destruct (v_unl w); [ cbn [negb orb] | reflexivity ].
