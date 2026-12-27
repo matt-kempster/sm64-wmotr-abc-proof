@@ -85,7 +85,7 @@ Qed.
 (* one quarter step from 1669 or more is still in floor_lo's range *)
 Lemma lo_step : forall k y v, 0 <= k <= 3 -> yk k y -> vk v -> lo y -> btw 1640 8200 (Float32.add y (Float32.div v f4)) = true.
 Proof.
-  intros k y v K Hy Hv L. apply (yk_le k 3 y ltac:(lia) ltac:(lia)) in Hy. unfold yk, btw in Hy. apply andb_prop in Hy as (_ & Hi).
+  intros k y v K Hy Hv L. apply (yk_le k 3 y ltac:(lia) ltac:(lia)) in Hy. unfold yk, btw in Hy. apply andb_prop in Hy as (_ & Hi). change (8000 + 25 * 3) with 8075 in Hi.
   assert (B : btw 1669 8075 y = true) by (unfold btw; rewrite Hi, andb_true_r; exact L).
   eapply (y_plus 1669 8075); [ lia | lia | exact B | exact Hv | vm_compute; reflexivity .. ].
 Qed.
