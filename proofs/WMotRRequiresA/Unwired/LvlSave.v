@@ -5,6 +5,7 @@
 (*   idw_save    initiate_delayed_warp: gSaveBuffer kept, or (the GAME_OVER  *)
 (*               arm, save_file_reload) sCurrPlayMode = CHANGE_LEVEL (4)     *)
 (*   tail_save   the same through the play-mode switch                      *)
+(*   tail_flag   the pause arm's store into gCameraMovementFlags keeps bit 11 *)
 (*   post_save   the slice cut at the camera: HUD off gSaveBuffer, camera,   *)
 (*               then off gSaveBuffer or ending                             *)
 (* Not used by a capstone yet.                                              *)
@@ -36,6 +37,15 @@ Definition nb_stmt_chk (Xs ids : list ident) (s : statement) : bool :=
   lw_chk (lv_set_ok nil nil) (lv_store_ok Xs nil nil) (nb_call_ok nil nil ids) s.
 (* the slice's written globals, but gSaveBuffer *)
 Definition NX : list ident := filter (fun id => negb (Pos.eqb id SFL._gSaveBuffer)) level_gvars.
+(* ... and but gCameraMovementFlags, which clause H reads: only its bit 11 *)
+Definition FLG : ident := camera._gCameraMovementFlags.
+Definition NY : list ident := filter (fun id => negb (Pos.eqb id FLG)) NX.
+Lemma ny_nx : forall id, In id NY -> In id NX.
+Proof. unfold NY. generalize NX. intros l id I. apply filter_In in I. exact (proj1 I). Qed.
+Lemma flg_ms : FLG <> level_update._gMarioStates.
+Proof. apply Pos.eqb_neq. vm_compute. reflexivity. Qed.
+Lemma ny_not : forall id, In id NY -> id <> FLG.
+Proof. unfold NY. generalize NX. intros l id I. apply filter_In in I as (_ & I). apply negb_true_iff, Pos.eqb_neq in I. exact I. Qed.
 
 Section LVS.
   Variable lp : Clight.program.
@@ -165,7 +175,7 @@ Section LVS.
   End XS.
 
   (* ---- 2. the callees, off gSaveBuffer ---- *)
-  Notation nf := (lfun_of lp bm bc oc0 SafeB NX).
+  Notation nf := (lfun_of lp bm bc oc0 SafeB NY).
   Let LOx := linked12_LO_audio_external lp H12.
   Let LOs := linked12_LO_sound_init lp H12.
   Let LOi := linked12_LO_ingame_menu lp H12.
@@ -179,7 +189,7 @@ Section LVS.
             [ apply Pos.eqb_eq in Hg; subst g; assumption | ]);
     discriminate Hg.
   Ltac nb q LO f gt gms ids :=
-    refine (nfun_body NX q _ f LO _ _); [ vm_compute; reflexivity | apply (nb_body NX gt gms ids f); [ vm_compute; reflexivity | ids_n ] ].
+    refine (nfun_body NY q _ f LO _ _); [ vm_compute; reflexivity | apply (nb_body NY gt gms ids f); [ vm_compute; reflexivity | ids_n ] ].
   Lemma n_play_sound : nf AX._play_sound.
   Proof. nb AX.prog LOx AX.f_play_sound NOGT NOID NOID. Qed.
   Lemma n_set_audio_muted : nf AX._set_audio_muted.
@@ -231,8 +241,30 @@ Section LVS.
     pose proof n_agwn. pose proof n_cisswc. pose proof n_lst. pose proof n_spm. pose proof n_pressed_pause. pose proof n_lower_bgn. ids_n.
   Qed.
   Lemma nbs : forall s le m t le' m' out, exec_stmt function_entry2 G empty_env le m s t le' m' out ->
-    nb_stmt_chk NX n_ids s = true -> OF m -> OF m' /\ fx lp bm NX m m'.
-  Proof. intros s le m t le' m' out X C. exact (nb_stmt NX n_ids s C n_ids_ok le m t le' m' out X). Qed.
+    nb_stmt_chk NY n_ids s = true -> OF m -> OF m' /\ fx lp bm NY m m'.
+  Proof. intros s le m t le' m' out X C. exact (nb_stmt NY n_ids s C n_ids_ok le m t le' m' out X). Qed.
+  (* the listed globals, and gCameraMovementFlags with its bit 11 kept *)
+  Definition fbit (m m' : mem) : Prop := forall bf, Genv.find_symbol G FLG = Some bf ->
+    forall f, Mem.load Mint16signed m bf 0 = Some (Vint f) ->
+    exists f', Mem.load Mint16signed m' bf 0 = Some (Vint f') /\ Int.testbit f' 11 = Int.testbit f 11.
+  Definition fxf (m m' : mem) : Prop := fx lp bm NX m m' /\ fbit m m'.
+  Lemma fxf_trans : forall a b c, fxf a b -> fxf b c -> fxf a c.
+  Proof.
+    intros a b c (F1 & B1) (F2 & B2). split; [ exact (fx_trans lp bm NX _ _ _ F1 F2) | ]. intros bf S f L.
+    destruct (B1 bf S f L) as (f1 & L1 & E1). destruct (B2 bf S f1 L1) as (f2 & L2 & E2). exists f2. rewrite E2. exact (conj L2 E1).
+  Qed.
+  Lemma ny_fxf : forall a b, fx lp bm NY a b -> fxf a b.
+  Proof.
+    intros a b F. split.
+    - destruct F as (U & P & N). split; [ | exact (conj P N) ]. eapply Mem.unchanged_on_implies; [ exact U | ].
+      intros b0 z W _ X. apply W. destruct X as [(id & I & S) | X]; [ left | right; exact X ].
+      exists id. split; [ exact (ny_nx id I) | exact S ].
+    - intros bf S f L. exists f. split; [ | reflexivity ]. rewrite <- L. apply (fx_load lp bm NY a b _ bf 0 F).
+      intros i _ [(id & I & S') | (E & _)].
+      + rewrite (Genv.genv_vars_inj G _ _ S' S) in I.
+        exact (ny_not _ I eq_refl).
+      + subst bf. exact (flg_ms (Genv.genv_vars_inj G _ _ S Hbm_sym)).
+  Qed.
 
   Lemma sbs : forall s le m t le' m' out, exec_stmt function_entry2 G empty_env le m s t le' m' out ->
     lv_stmt_chk lvl_safe_gvars safe_ids s = true -> OF m -> OF m' /\ fx lp bm lvl_safe_gvars m m'.
@@ -247,7 +279,7 @@ Section LVS.
   Definition ending (m : mem) : Prop := Mem.load Mint16signed m bp 0 = Some (Vint (Int.repr 4)).
   Ltac vr := vm_compute; reflexivity.
   Lemma idw_save : forall m t m' vres, eval_funcall function_entry2 G m (Internal LU.f_initiate_delayed_warp) nil t m' vres ->
-    OF m -> OF m' /\ (fx lp bm NX m m' \/ ending m').
+    OF m -> OF m' /\ (fx lp bm NY m m' \/ ending m').
   Proof.
     intros m t m' vres Hf Hok.
     destruct (entry0 G LU.f_initiate_delayed_warp m t m' vres eq_refl eq_refl Hf) as (le & out & Hx).
@@ -257,10 +289,10 @@ Section LVS.
     apply if_inv in Hx as (v3 & b3 & _ & _ & Hx). destruct b3.
     2: { apply skip_inv in Hx as (-> & _ & _). exact (conj Hok1 (or_introl F1)). }
     apply LevelWarp.seq_plain in Hx as (t3 & le2 & m2 & t4 & HR & Hx); [ | reflexivity ].
-    destruct (nbs _ _ _ _ _ _ _ HR ltac:(vr) Hok1) as (Hok2 & F2). pose proof (fx_trans lp bm NX _ _ _ F1 F2) as F12.
-    assert (E : forall s le0 t0 le0' o, exec_stmt function_entry2 G empty_env le0 m2 s t0 le0' m' o -> nb_stmt_chk NX n_ids s = true ->
-      OF m' /\ (fx lp bm NX m m' \/ ending m')).
-    { intros s le0 t0 le0' o X C. destruct (nbs s _ _ _ _ _ _ X C Hok2) as (Ok' & F'). exact (conj Ok' (or_introl (fx_trans lp bm NX _ _ _ F12 F'))). }
+    destruct (nbs _ _ _ _ _ _ _ HR ltac:(vr) Hok1) as (Hok2 & F2). pose proof (fx_trans lp bm NY _ _ _ F1 F2) as F12.
+    assert (E : forall s le0 t0 le0' o, exec_stmt function_entry2 G empty_env le0 m2 s t0 le0' m' o -> nb_stmt_chk NY n_ids s = true ->
+      OF m' /\ (fx lp bm NY m m' \/ ending m')).
+    { intros s le0 t0 le0' o X C. destruct (nbs s _ _ _ _ _ _ X C Hok2) as (Ok' & F'). exact (conj Ok' (or_introl (fx_trans lp bm NY _ _ _ F12 F'))). }
     apply LevelWarp.seq_plain in Hx as (t5 & le3 & m3 & t6 & HD & Hx); [ | reflexivity ].
     destruct (sets_only_mem _ _ _ _ _ _ _ _ _ HD eq_refl) as (-> & _).
     apply if_inv in Hx as (v2 & b2 & _ & _ & Hx). destruct b2; [ exact (E _ _ _ _ _ Hx ltac:(vr)) | ].
@@ -287,15 +319,66 @@ Section LVS.
     destruct (zeq 24 n) as [_ | _]; [ exact (E _ _ _ _ _ Hx ltac:(vr)) | ].
     exact (E _ _ _ _ _ Hx ltac:(vr)).
   Qed.
+  (* the play-mode switch: its pause arm turns CAM_MOVE_PAUSE_SCREEN on *)
+  Lemma pause_store : forall le m t le' m' out, exec_stmt function_entry2 G empty_env le m
+      (Ssequence (Sset LU._t'9 (Evar LU._gCameraMovementFlags tshort)) (Sassign (Evar LU._gCameraMovementFlags tshort)
+         (Ebinop Oor (Etempvar LU._t'9 tshort) (Econst_int (Int.repr 32768) tint) tint))) t le' m' out ->
+    OF m -> OF m' /\ fxf m m'.
+  Proof.
+    intros le m t le' m' out Hx Hok.
+    pose proof (fun C => nb_stmt NX NOID _ C ltac:(intros g Hg; discriminate Hg) _ _ _ _ _ _ Hx Hok) as Q. destruct (Q ltac:(vr)) as (Hok' & F). clear Q.
+    split; [ exact Hok' | ]. split; [ exact F | ]. intros bf Sf f L.
+    apply LevelWarp.seq_plain in Hx as (t1 & le1 & m1 & t2 & HS & Hx); [ | reflexivity ].
+    apply set_inv in HS as (v & Hv & -> & -> & _). eapply ev_gvar in Hv; [ | apply PTree.gempty | reflexivity ].
+    destruct Hv as (b & Hs & Hv). change LU._gCameraMovementFlags with FLG in Hs. rewrite Sf in Hs. injection Hs as <-.
+    cbn [Mem.loadv] in Hv. change (Ptrofs.unsigned Ptrofs.zero) with 0 in Hv. rewrite L in Hv. injection Hv as <-.
+    apply assign_inv in Hx as (b & o & bf0 & v2 & v & Hl & Hr & Hc & Ha & _ & _).
+    inv Hl; [ match goal with H : empty_env ! _ = Some _ |- _ => rewrite PTree.gempty in H; discriminate H end | ].
+    match goal with H : _ = Some ?x |- _ => tryif constr_eq x bf then fail else (assert (x = bf) as -> by (change LU._gCameraMovementFlags with FLG in H; change (globalenv lp) with G in H; congruence)) end.
+    apply ev_binop in Hr as (x1 & x2 & E1 & E2 & Hr). apply ev_temp in E1. apply ev_const in E2. rewrite PTree.gss in E1. injection E1 as <-. subst x2. cbn [typeof] in Hr.
+    cbn in Hr. injection Hr as <-.
+    cbn in Hc. injection Hc as <-.
+    inv Ha; try match goal with H : access_mode _ = By_copy |- _ => discriminate H end.
+    match goal with H : access_mode _ = By_value _ |- _ => cbn in H; injection H as <- end.
+    match goal with H : Mem.storev _ _ _ _ = Some _ |- _ => cbn [Mem.storev] in H; change (Ptrofs.unsigned Ptrofs.zero) with 0 in H; apply Mem.load_store_same in H; rewrite H end.
+    cbn [Val.load_result]. eexists. split; [ reflexivity | ].
+    rewrite !Int.bits_sign_ext by (vm_compute; repeat split; congruence). change (if zlt 11 16 then 11 else 16 - 1) with 11.
+    rewrite Int.bits_or by (vm_compute; split; congruence). change (Int.testbit (Int.repr 32768) 11) with false. apply orb_false_r.
+  Qed.
+  Definition lv_mode : statement := sq1 (sq2 lv_tail).
+  Lemma tail_flag : forall le m t le' m' out, exec_stmt function_entry2 G empty_env le m lv_mode t le' m' out ->
+    OF m -> fxf m m'.
+  Proof.
+    intros le m t le' m' out Hx Hok.
+    assert (E : forall s le0 t0 le0' o, exec_stmt function_entry2 G empty_env le0 m s t0 le0' m' o -> nb_stmt_chk NY n_ids s = true -> fxf m m').
+    { intros s le0 t0 le0' o X C. destruct (nbs s _ _ _ _ _ _ X C Hok) as (_ & F'). exact (ny_fxf _ _ F'). }
+    cbv [lv_mode lv_tail lv_post lv_r1 PMN sq1 sq2 fn_body LU.f_play_mode_normal] in Hx.
+    do 3 (apply LevelWarp.seq_plain in Hx as (? & ? & ? & ? & HD & Hx); [ | reflexivity ];
+      destruct (sets_only_mem _ _ _ _ _ _ _ _ _ HD eq_refl) as (-> & _); clear HD;
+      apply if_inv in Hx as (? & ? & _ & _ & Hx);
+      match type of Hx with exec_stmt _ _ _ _ _ (if ?b then _ else _) _ _ _ _ => destruct b end;
+      [ first [ exact (E _ _ _ _ _ Hx ltac:(vr)) | idtac ] | first [ exact (E _ _ _ _ _ Hx ltac:(vr)) | idtac ] ]).
+    apply LevelWarp.seq_plain in Hx as (? & ? & m1 & ? & HP & Hx); [ | reflexivity ].
+    destruct (nbs _ _ _ _ _ _ _ HP ltac:(vr) Hok) as (Hok1 & F1). apply (fxf_trans _ _ _ (ny_fxf _ _ F1)).
+    apply if_inv in Hx as (? & bb & _ & _ & Hx). destruct bb.
+    2: { destruct (nbs _ _ _ _ _ _ _ Hx ltac:(vr) Hok1) as (_ & F2). exact (ny_fxf _ _ F2). }
+    apply LevelWarp.seq_plain in Hx as (? & ? & m2 & ? & HL & Hx); [ | reflexivity ].
+    destruct (nbs _ _ _ _ _ _ _ HL ltac:(vr) Hok1) as (Hok2 & F2). apply (fxf_trans _ _ _ (ny_fxf _ _ F2)).
+    apply LevelWarp.seq_plain in Hx as (? & ? & m3 & ? & HS & Hx); [ | reflexivity ].
+    destruct (pause_store _ _ _ _ _ _ HS Hok2) as (Hok3 & F3). apply (fxf_trans _ _ _ F3).
+    destruct (nbs _ _ _ _ _ _ _ Hx ltac:(vr) Hok3) as (_ & F4). exact (ny_fxf _ _ F4).
+  Qed.
   Lemma tail_save : forall le m t le' m' out, exec_stmt function_entry2 G empty_env le m lv_tail t le' m' out ->
-    OF m -> fx lp bm NX m m' \/ ending m'.
+    OF m -> fxf m m' \/ ending m'.
   Proof.
     intros le m t le' m' out Hx Hok.
     cbv [lv_tail lv_post lv_r1 PMN sq1 sq2 fn_body LU.f_play_mode_normal] in Hx.
     apply LevelWarp.seq_plain in Hx as (t1 & le1 & m1 & t2 & HI & Hx); [ | reflexivity ].
     destruct (LevelKeep.lu_call0 lp H12 bm bc oc0 Hbm_sym Hbc_sym Hoc0 _ _ _ _ _ _ _ _ (LevelWarp.dm_idw) HI) as (t' & vres & Hf).
     destruct (idw_save _ _ _ _ Hf Hok) as (Hok1 & [F1 | Em]).
-    { left. destruct (nbs _ _ _ _ _ _ _ Hx ltac:(vr) Hok1) as (_ & F2). exact (fx_trans lp bm NX _ _ _ F1 F2). }
+    { left. apply (fxf_trans _ _ _ (ny_fxf _ _ F1)).
+      apply LevelWarp.seq_plain in Hx as (t3 & le2 & m2 & t4 & Hx & HR); [ | reflexivity ]. apply ret_inv in HR as (-> & _).
+      exact (tail_flag _ _ _ _ _ _ Hx Hok1). }
     right. unfold ending in Em.
     apply LevelWarp.seq_plain in Hx as (t3 & le2 & m2 & t4 & Hx & HR); [ | reflexivity ].
     apply ret_inv in HR as (-> & _).
@@ -311,8 +394,8 @@ Section LVS.
   Theorem post_save : forall m m',
     LevelKeep.uc_keeps lp bm MWF SafeB -> LevelKeep.cam_phi_row lp bm MWF -> level_post_call lp m m' ->
     mem_ok_lp bm MWF m -> phiw lp bm m ->
-    exists m1 m2, fx lp bm NX m m1 /\ fx lp bm lvl_safe_gvars m m1 /\ OF m1 /\ phiw lp bm m1 /\ cam_step lp m1 m2
-      /\ OF m2 /\ phiw lp bm m2 /\ (fx lp bm NX m2 m' \/ ending m').
+    exists m1 m2, fx lp bm NY m m1 /\ fx lp bm lvl_safe_gvars m m1 /\ OF m1 /\ phiw lp bm m1 /\ cam_step lp m1 m2
+      /\ OF m2 /\ phiw lp bm m2 /\ (fxf m2 m' \/ ending m').
   Proof.
     intros m m' UC Hcam (le & t & le' & out & Hx) Hok Hphi.
     pose proof (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 Hphi)))))) as LW0.
@@ -354,6 +437,6 @@ Section LVS.
         - eapply Mem.free_unchanged_on; [ exact Hfr | ]. intros i _ Hv. exact (Hfr0 Hv). }
       eapply Mem.unchanged_on_implies; [ exact U | ]. intros b' z _ Hv. exact Hv. }
     destruct (tail_save _ _ _ _ _ _ Hx Hok3) as [F | Em]; [ left | right; exact Em ].
-    exact (fx_trans lp bm NX _ _ _ (fx_alloc_free lp bm NX _ _ _ _ _ _ Hal Hfr) F).
+    exact (fxf_trans _ _ _ (ny_fxf _ _ (fx_alloc_free lp bm NY _ _ _ _ _ _ Hal Hfr)) F).
   Qed.
 End LVS.
