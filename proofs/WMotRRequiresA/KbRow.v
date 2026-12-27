@@ -632,7 +632,7 @@ Proof.
     intros z Hz. destruct Hz as [-> | ->];
       [ pose proof (BX1 Bx RM 60 Mfloat32 ltac:(cbn; auto)) as H | pose proof (BX1 Bx RM 68 Mfloat32 ltac:(cbn; auto)) as H ];
       rewrite EM1, EM2 in H; exact (xboxo_box _ _ _ EB H). }
-  enough (FWN : (MarioFoot.MF G bm m m' /\ fworld lp bm m' /\ floor_nn bm m') /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
+  enough (FWN : (MarioFoot.MFt G bm m m' /\ fworld lp bm m' /\ floor_nn bm m') /\ exists c2, read_cells bm m' c2 /\ MoveChain wmotr_floor wmotr_pole wmotr_cannon c0 c2)
     by (destruct FWN as ((MK & FW1 & NN1) & C2); exact (conj (conj MK (conj FW1 C2)) (conj (conj NN1 (conj (CM WL_OFF Mint16signed ltac:(mem_tac)) (conj (CM 2 Mint16unsigned ltac:(mem_tac)) (conj (CM QSD_OFF Mfloat32 ltac:(mem_tac)) RT)))) PBX))).
   split; [| exists c2; exact (conj RC2 MV)].
   assert (CO : forall o ch, In (RO, o, ch) (fk_sameT RM RO RLD) ->

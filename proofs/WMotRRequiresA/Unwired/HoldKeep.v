@@ -49,6 +49,7 @@ From SM64.Generated Require object_list_processor level_update camera save_file 
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList RegRange FloorExec FfWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjLoop ObjRing CollSlots MarioFoot.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat WallOff HoldMore MarioHold.
+From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
 Module OLP := object_list_processor.
 Local Open Scope Z_scope.

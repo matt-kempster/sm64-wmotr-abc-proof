@@ -23,6 +23,7 @@ From SM64.Proofs Require Import MarioModel.OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require FpuFloor ExtInert.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaCalls.
 From SM64.Proofs.WMotRRequiresA.Unwired Require MarioTalk.
+From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation u := Ptrofs.unsigned.

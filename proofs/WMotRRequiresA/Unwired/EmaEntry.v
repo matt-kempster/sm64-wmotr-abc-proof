@@ -26,6 +26,7 @@ From SM64.Proofs.WMotRRequiresA Require AnimData AnimWorld AnimKeep SmaFoot AirX
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import WallOff HoldMore WallStay EmaCalls GeoStay.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold HoldKeep SpawnStay StepCalls QStep AirStay SpawnRun TalkText TabsSine EmaDisp HoldFrame BuddyFloat MarioEma EmaTalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import EmaChain.
+From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.

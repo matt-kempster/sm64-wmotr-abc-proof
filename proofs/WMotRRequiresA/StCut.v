@@ -576,7 +576,7 @@ Proof.
   apply orb_true_iff in Hf as [Hf | Hf].
   - apply existsb_exists in Hf as (f' & I & Ef). apply Pos.eqb_eq in Ef. subst f'.
     unfold hole1 in I. cbn [In] in I.
-    destruct I as [I | [I | [I | [I | [I | [I | [I | [I | []]]]]]]]];
+    destruct I as [I | [I | [I | [I | [I | [I | [I | [I | []]]]]]]]]; subst f; match type of R with resolves _ ?f _ =>
       first [ refine (hole_st q a m m' (H.snd_hole lp H12 bm Hbm f ltac:(cbn [In]; tauto) m m' fd vargs t vres R HW Hev
                        (ex_intro _ g (conj Cg (conj Sg V)))) HS)
             | refine (hole_st q a m m' (H.dlg_hole lp H12 bm Hbm f ltac:(cbn [In]; tauto) m m' fd vargs t vres R HW Hev
@@ -584,8 +584,8 @@ Proof.
             | refine (hole_st q a m m' (H.gui_hole lp H12 bm Hbm f ltac:(cbn [In]; tauto) m m' fd vargs t vres R HW Hev
                        (ex_intro _ g (conj Cg (conj Sg V)))) HS)
             | refine (hole0_st q _ a m m' (H.tim_hole lp H12 bm Hbm f ltac:(cbn [In]; tauto) m m' fd vargs t vres R HW Hev
-                       (ex_intro _ g (conj Cg (conj Sg V)))) _ HS); subst f;
-              first [ exact Logic.I | exact (H.dts_clear lp H12 m fd vargs t m' vres R Hev) ] ].
+                       (ex_intro _ g (conj Cg (conj Sg V)))) _ HS);
+              first [ exact Logic.I | exact (H.dts_clear lp H12 m fd vargs t m' vres R Hev) ] ] end.
   - unfold ltw_call in Hf. apply andb_true_iff in Hf as [Ef Hf]. apply Pos.eqb_eq in Ef. subst f.
     destruct al as [| [ | | | | | x tx | | | | | | | | ] al]; try discriminate Hf.
     destruct tx; try discriminate Hf. destruct al as [| [i ti | | | | | | | | | | | | | ] al]; try discriminate Hf.

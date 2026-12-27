@@ -23,6 +23,7 @@ From SM64.Proofs.WMotRRequiresA.Unwired Require Import WallOff HoldMore WallStay
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat HoldKeep MarioHold MarioEma EmaHand EmaChain.
 From SM64.Proofs Require Import MarioModel.OsDmaFloor.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld FpuFloor ExtInert.
+From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation u := Ptrofs.unsigned.

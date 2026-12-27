@@ -18,6 +18,7 @@ From SM64.Generated Require object_list_processor level_update.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FfWorld.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld CollSlots MarioFoot FfKeepCheck.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat HoldMore MarioHold HoldKeep MarioEma EmaTalk.
+From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation u := Ptrofs.unsigned.

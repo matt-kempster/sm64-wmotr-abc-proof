@@ -23,6 +23,7 @@ From SM64.Proofs.WMotRRequiresA Require Import FloorList FfWorld CollSlots.
 From SM64.Proofs.WMotRRequiresA Require RenderAnim UmiFoot GeoFoot MpiSplit InteractFoot ObjPhase AudioInv ProRows MarioFoot.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import WallOff HoldMore WallStay EmaCalls EmaBits GeoStay MpiStay EmaDisp.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidHold LidPlat.
+From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
 Local Open Scope Z_scope.
 Local Notation u := Ptrofs.unsigned.
