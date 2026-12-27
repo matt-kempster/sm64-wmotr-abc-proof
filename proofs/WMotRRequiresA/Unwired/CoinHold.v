@@ -168,7 +168,7 @@ Proof.
   intros bF m m' N R P [K1 K2 K3]. assert (NG : forall id b, Genv.find_symbol G id = Some b -> b <> bF) by (intros id b S ->; exact (N (cgv _ _ S))).
   constructor.
   - intros i j Hi I Nj ch d v W L. apply (fr_keep _ _ _ _ _ _ _ R (K1 i j Hi I Nj ch d v W L)). intros q _ E. exact (NG _ _ Hp E).
-  - intros ch b q v N1 N2 N3 L. apply (fr_keep _ _ _ _ _ _ _ R (K2 ch b q v N1 N2 N3 L)). intros i _ ->. exact (N (load_valid _ _ _ _ _ L)).
+  - intros ch b q v N1 N2 N3 N4 L. apply (fr_keep _ _ _ _ _ _ _ R (K2 ch b q v N1 N2 N3 N4 L)). intros i _ ->. exact (N (load_valid _ _ _ _ _ L)).
   - apply (rgs_ex _ m m' P R); [ intros j i _ _ E; exact (NG _ _ Hp E) | intros i E; exact (NG _ _ Hl E) | exact K3 ].
 Qed.
 Lemma free_lk : forall bF m m', ~ Mem.valid_block m0 bF -> fr (fun b _ => b = bF) m m' -> Ple (Mem.nextblock m0) (Mem.nextblock m) -> LK m m'.
