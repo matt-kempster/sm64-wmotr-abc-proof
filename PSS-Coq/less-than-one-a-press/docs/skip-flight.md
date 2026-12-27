@@ -45,6 +45,14 @@ These are separate tests. The initial speed range changes on each row. With at m
 
 Run `python -B docs/arch_budget.py` to reproduce the table. When controller testing resumes, check the timing and residuals first on the 1394, 1395 and 1585 flights. Count steering updates after release, record any change of facing from a collision and split the unused quarters from the wall pushes.
 
+## What restarts the airborne clock?
+
+An ordinary first rebound changes the rebound flag to 1. The timer keeps counting. For example, bouncing on move 29 leaves one more move before clearance over 500 can force freefall. A landing that changes the action to grounded butt slide clears **both** fields. Leaving the ground from that slide can start a fresh airborne sequence. The 1024 landing and the subsequent departure from 1021 illustrate why that distinction matters.
+
+[BounceClock](../proofs/BounceClock.v) checks the JP and US generated code for the timer write, the rebound flag, the action setter and the paths into freefall, grounded slide, wall knockback and a new airborne slide. This air step requests neither ledge grabs nor hanging. None of the six static collision groups is lava. The proof also checks for direct timer writes in the steering, air step, quarter-step and gravity routines.
+
+In the local counting model the timer equals the number of completed moves through one rebound. With the ordinary height bound, launch at or below Y 7100 and arrival at or above −4587, the entire segment has at most 192 moves. There is no 16-bit wrap there. This is a source check and a conditional counting result. It does not verify every call, alias, moving object or different action. Look for a real landing and immediate launch, or a separate action change, before counting a second steering window.
+
 ## Tests to keep for later
 
 * Check the action, timer, vertical speed and whether the rebound has been spent before comparing a new release to a row. Preserve the exact sequence of controller inputs. Keep inherited A, releasing inherited A and A up throughout separate.

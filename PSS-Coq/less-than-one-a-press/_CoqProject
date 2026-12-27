@@ -115,4 +115,6 @@ proofs/ArchBudget.v
 proofs/ArchExit.v
 proofs/HoldPairs.v
 proofs/HoldCadence.v
+proofs/HoldApproach.v
+proofs/BounceClock.v
 proofs/MainTheorem.v

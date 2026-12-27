@@ -39,6 +39,15 @@ Both walls examine the same proposed position in the radius-24 probe. They then 
 
 The paired contact model assumes the two inward edge tests, signed offsets between −24.05 and 0 relative to the vertex, and at most 0.1 projected error in the pair’s summed push. The speed test allows 0.1 extra approach. The fixed-facing comparison uses the same generated direction, nonnegative approach, speed at most 450, speeds within six units of a common upper speed, floor normal Y between 0.94 and 1, and at most one projected unit of other displacement on each compared quarter. Single-wall interventions, a large change of grade or direction, a negative net intervening movement, and entering directly at speed are separate cases. This does not rule out the bend.
 
+## Can Mario bring the speed in?
+
+[HoldApproach](../proofs/HoldApproach.v) checks the 1,126 static triangles on each version. Consider starting on a dry support that fails the slippery test. Require a point on a positive-area, non-death static floor at every quarter. This is the usual grounded entry question. The result allows as much time as needed.
+
+* For the upper bends, take X ≤ −4900 and Y ≥ 2817. At X ≤ −3900 the high floors are all slippery. The lower floors there top out at Y −2027. Even allowing a gain of 4,800 per step, a supported approach has to spend **more than 500 units going west**. A fixed eastward brake needs another source of that movement.
+* For the lower bend, take X between −2000 and −1820 and Z between −4200 and −4030. The target looks lined up with the entry from 1231. But across Z −2800 to −2500 the road only exists at X ≤ −4434 or X ≥ 1456. At yaw −25856 to −25169, with any nonnegative forward travel and at most 300 toward negative Z in one step, the approach needs **more than 500 units of total correction**. Count absolute changes in X and Z beyond the forward motion, separately, then sum over the whole path.
+
+These tests use ideal static supports. A landing that starts braking on a slippery support, a turn before the bend, travel through air or large corrections can fall outside them. The next useful test should record how Mario enters braking and what supplies the correction.
+
 ## Test queue
 
 1. Find a normal-entry input history that starts or keeps braking on the correct side of the gap. Check the slide test before assuming a C-up press works. Track inherited A and A released separately.
