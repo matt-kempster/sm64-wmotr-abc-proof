@@ -31,7 +31,7 @@ Lemma rule_of : forall lp bm bc oc0 SafeB m, rule_b (lp_ge lp) m = true ->
   LidPlace.holdp_b (lp_ge lp) m /\ (SurfMore.st0 (lp_ge lp) m /\ SurfMore.sns (lp_ge lp) m) /\ SavePin.pins (lp_ge lp) m ->
   HoldMore.more (lp_ge lp) m -> EntryStart.all_at (lp_ge lp) m -> HoldReal.lid_rule lp bm bc oc0 SafeB m.
 Proof.
-  intros lp bm bc oc0 SafeB m B C M A pool la Hp Hl. left. unfold rule_b in B.
+  intros lp bm bc oc0 SafeB m B (((Hd & _) & Pl) & Sp) M A pool la Hp Hl. left. pose proof (conj (conj Hd Pl) Sp) as C. unfold rule_b in B.
   destruct (LH.rd_view (lp_ge lp) m) as [v|] eqn:V; [ | discriminate B ].
   destruct (LH.gplat (lp_ge lp) m) as [[| p | | | | ]|] eqn:P; try discriminate B.
   apply andb_prop in B as [B T]. apply andb_prop in B as [B Z0]. apply andb_prop in B as [B O]. apply andb_prop in B as [B W]. apply andb_prop in B as [L Q].
