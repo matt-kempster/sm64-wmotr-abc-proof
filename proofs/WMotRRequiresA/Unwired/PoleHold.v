@@ -17,7 +17,7 @@ From SM64.Generated Require object_helpers camera area surface_load level_update
 From SM64.Proofs Require Import LinkedTwelve RealFrameLinked.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require Import ObjWorld ObjRing ObjAlloc ObjCreate ObjMake.
-From SM64.Proofs.WMotRRequiresA Require RenderAnim ObjLoop BhvStep FpuFloor LinkWalk PoleNative.
+From SM64.Proofs.WMotRRequiresA Require FpuValue WMotRWorld RenderAnim ObjLoop BhvStep FpuFloor LinkWalk PoleNative.
 From SM64.Proofs.WMotRRequiresA Require Import WpKit SurfLeaves SurfXf SurfObj.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidStep LidReal LidView OtherKeep SlotUpd BoxLoop BoxHold.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidUpd SurfSame SpawnWalk CoinHold ListRel PoleNat ScriptHold.
@@ -183,7 +183,7 @@ Proof.
 Qed.
 
 (* ---- the whole update ---- *)
-Hypothesis SV : BuddyReal.sqrtf_value.
+Hypothesis SV : FpuValue.sqrtf_value.
 Hypothesis Hsq : FpuFloor.sqrtf_spec.
 Variables (gmo : block) (m0 : mem) (km : Z) (x1 z1 : float32).
 Hypothesis Hmo : Genv.find_symbol G OLP._gMarioObject = Some gmo.
@@ -204,8 +204,8 @@ Hypothesis Lx : Mem.load Mfloat32 m0 pool (km * OSZ + 160) = Some (Vsingle x1).
 Hypothesis Lz : Mem.load Mfloat32 m0 pool (km * OSZ + 168) = Some (Vsingle z1).
 Variables (px pz b h : Z).
 Hypothesis Ip : In (px, pz, b, h) WMotRLevel.wmotr_pole_xz_list.
-Hypothesis Lpx : Mem.load Mfloat32 m0 pool (oo + 160) = Some (f32z px).
-Hypothesis Lpz : Mem.load Mfloat32 m0 pool (oo + 168) = Some (f32z pz).
+Hypothesis Lpx : Mem.load Mfloat32 m0 pool (oo + 160) = Some (WMotRWorld.f32z px).
+Hypothesis Lpz : Mem.load Mfloat32 m0 pool (oo + 168) = Some (WMotRWorld.f32z pz).
 Definition Qp (m : mem) : Prop := PoleNat.by_him x1 z1 = false /\ exists g, push2 m0 g /\ CSTb g k2 m.
 Lemma base_g : forall g, push2 m0 g -> rings g pool la = Some rs /\ Ple (Genv.genv_next G) (Mem.nextblock g) /\ Mem.valid_block g PB /\ runs G pool g k0 S0 = true.
 Proof.
@@ -242,13 +242,14 @@ Theorem pole_run : forall t m' vr, eval_funcall function_entry2 G m0 (Internal S
 Proof.
   intros t m' vr Ev. destruct pole_f as (Es & Ep & En). destruct chk_pole as (Ck & _).
   assert (St : SCH.stb S0 = true -> SCH.STM lp pool k0 k2 m0 /\ k2 <> k0 /\ 0 <= k2 < NSLOT /\ In k2 (nth 6 rs [])) by (intros E; rewrite Es in E; discriminate E).
-  destruct (@SCH.script_run 12%nat lp H12 Hsq pool la fl bpg gol bco bcc PB no so Hp Hl Hf Hb Hgl Hco Hcc Gl S0 Ck (fun _ => eq_refl) k0 rs m0 Hk0 Vr N0 PBv k2 St Qp q_cu q_bw (fun _ => q_pu)) with (t := t) (m' := m') (vr := vr)
-    as (m3 & I3 & T3); try assumption.
-  - intros I. rewrite (SCH.pbs_in S0 I) in Ep. discriminate Ep.
-  - intros E. rewrite En in E. discriminate E.
-  - destruct I3 as [C | (_ & By & g & P & C)].
-    + exists m0. split; [ left; reflexivity | ]. exact (@SCH.core_tail 12%nat lp H12 Hsq pool la bco bcc PB no so Hp Hl Hco Hcc Gl S0 (fun _ => eq_refl) k0 rs m0 Hk0 Vr N0 PBv k2 Rn0 m3 m' C T3).
-    + exists g. split; [ right; exact (conj P By) | ]. destruct (base_g g P) as (R1 & N1 & V1 & Rn1).
+  assert (Pa : In S0 ObjWorld.pbc_ids -> exists j, 0 <= j < NSLOT /\ Mem.load Mint32 m0 pool (oo + 104) = Some (slot_v pool j)) by (intros I; rewrite (SCH.pbs_in S0 I) in Ep; discriminate Ep).
+  assert (Sp : SCH.need_sp S0 = true -> SCH.SH.SpW lp pool bco la fl gol k0 rs m0) by (intros E; rewrite En in E; discriminate E).
+  pose proof (@SCH.script_run 12%nat lp H12 Hsq pool la fl bpg gol bco bcc PB no so Hp Hl Hf Hb Hgl Hco Hcc Gl S0 Ck (fun _ => eq_refl)) as Run.
+  specialize (Run k0 rs m0 Hk0 Vr N0 PBv k2 St). specialize (Run Qp q_cu). specialize (Run q_bw). specialize (Run (fun _ => q_pu)). specialize (Run Pa Wk0). specialize (Run Rn0 Vk0 Bw0 Gx0).
+  specialize (Run Sp t m' vr Ev). clear Sp Pa St Ck. destruct Run as (m3 & I3 & T3).
+  destruct I3 as [C | (_ & By & g & P & C)].
+  - exists m0. split; [ left; reflexivity | ]. exact (@SCH.core_tail 12%nat lp H12 Hsq pool la bco bcc PB no so Hp Hl Hco Hcc Gl S0 (fun _ => eq_refl) k0 rs m0 Hk0 Vr N0 PBv k2 Rn0 m3 m' C T3).
+  - exists g. split; [ right; exact (conj P By) | ]. destruct (base_g g P) as (R1 & N1 & V1 & Rn1).
       refine (@SCH.core_tail 12%nat lp H12 Hsq pool la bco bcc PB no so Hp Hl Hco Hcc Gl S0 (fun _ => eq_refl) k0 rs g Hk0 R1 N1 V1 k2 Rn1 m3 m' (proj1 C) _).
       destruct T3 as (st' & bF & le & t3 & le3 & m6 & out & E1 & E2 & E3 & Nv & E4). exists st', bF, le, t3, le3, m6, out.
       split; [ exact E1 | split; [ exact E2 | split; [ exact E3 | split; [ | exact E4 ] ] ] ]. unfold Mem.valid_block in *. rewrite (proj2 (frB m0 g P)). exact Nv.
