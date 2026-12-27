@@ -28,6 +28,7 @@ From PSS.Proofs Require Import RightWindow.
 From PSS.Proofs Require Import LipOpt.
 From PSS.Proofs Require Import Return1502.
 From PSS.Proofs Require Import Landing1494 SkipPin SkipCorrection SkipGround SkipDistance Lift1021 Drift SkipFlight ArchExit HoldCadence HoldApproach BounceClock BendFlight FirstArch Headroom.
+From PSS.Proofs Require Import Relaunch.
 Import PSSGround.
 Local Open Scope R_scope.
 
@@ -191,6 +192,7 @@ Qed.
 End T11Cost.
 
 Theorem pss_speed_boundary :
+  Relaunch.boundary /\
   SkipPin.boundary /\
   SkipCorrection.boundary /\
   SkipGround.boundary /\
@@ -263,6 +265,7 @@ Theorem pss_speed_boundary :
   (length evaluations = length rows /\ forall e, In e evaluations -> narrow_bound e) /\
   target_requirements.
 Proof.
+  split; [exact relaunch_checked|].
   split; [exact skip_pin_checked|].
   split; [exact skip_correction_checked|].
   split; [exact skip_ground_checked|].
