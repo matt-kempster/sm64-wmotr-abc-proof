@@ -2,8 +2,8 @@
 (* MarioRaw.v -- the stage of Mario's turn after execute_mario_action, and   *)
 (* the store of the result in raw word 27 (MarioTurn's Hraw).                *)
 (*   GS     what is known of a memory inside his turn: H5 at Sn1, KB, his    *)
-(*          object is the running slot k0, SpW, GFP, SO, BW, the camera's    *)
-(*          block, his object still (bstill)                                *)
+(*          object is the running slot k0, SpW, GFP, SO, BW, the camera off  *)
+(*          the pools (cam_ok), his object still (bstill)                   *)
 (*   EV     what the copy asks of the state beside it (e_box; and at the     *)
 (*          view after the copy: his y, and no wall at the entry)            *)
 (*   OS     his own raw words 2..45: both raw 27 and the copy write inside   *)
@@ -92,7 +92,6 @@ Notation bhvM := behavior_data._bhvMario.
 Notation still m := (LidPlace.bstill m pool oo).
 
 (* ---- 1. the stage ---- *)
-Definition cam_v (m : mem) : Prop := forall b w, gl G m Mint32 camera._gCamera 0 = Some (Vptr b w) -> Mem.valid_block m b.
 Record GS (rs : list (list Z)) (m : mem) : Prop := {
   gs_h : H5 HF.Sn1 m;
   gs_k : KB m rs;
@@ -106,7 +105,6 @@ Record GS (rs : list (list Z)) (m : mem) : Prop := {
   gs_p : Mem.valid_block m PB;
   gs_b : BW m;
   gs_c : LidView.cam_ok lp PB no so m;
-  gs_v : cam_v m;
   gs_s : still m }.
 (* at the view after the copy: his y, and no wall pushes him at the entry *)
 Definition e_more (m : mem) (v : view) : Prop := HM.his_y G m (MarioStage.cop v)
@@ -205,6 +203,13 @@ Lemma g_nr : forall id, id <> bhvM -> OW.runs G pool m k0 id = false.
 Proof.
   intros id N. destruct (OW.runs G pool m k0 id) eqn:E; [ | reflexivity ]. destruct (N (LidUpd.runs_inj lp pool m k0 _ _ E (gs_x _ _ Q))).
 Qed.
+(* the view reads the camera's block, so it is there *)
+Lemma g_cv : forall b w, gl G m Mint32 camera._gCamera 0 = Some (Vptr b w) -> Mem.valid_block m b.
+Proof.
+  intros b w L. destruct (proj1 (proj2 (proj1 (gs_h _ _ Q)))) as (v & V & _). pose proof (SavePin.view_cut _ _ _ V) as C.
+  unfold rd_cut in C. change (gl G m Mint32 CA._gCamera 0 = Some (Vptr b w)) in L. rewrite L in C. rewrite CM.load_eq in C.
+  match type of C with context [Mem.load ?ch m b ?z] => destruct (Mem.load ch m b z) eqn:E; [ exact (SurfXf.load_valid _ _ _ _ _ E) | discriminate C ] end.
+Qed.
 Lemma g_off : CopyHold.off_pool G pool m.
 Proof.
   destruct (gs_o _ _ Q) as (P2 & no2 & so2 & _ & _ & (b2 & S2 & L2) & LY & W).
@@ -214,7 +219,7 @@ Proof.
   { intros hd (id & bp & o & I & S & L). exact (W id bp (Ptrofs.unsigned o) hd I S L). }
   split; [ | split ].
   - intros b1 b w S L. assert (E : gl G m Mint32 camera._gCamera 0 = Some (Vptr b w)) by (unfold gl; rewrite S, CM.load_eq; exact L).
-    split; [ | exact (gs_v _ _ Q b w E) ]. intros ->. exact (proj1 (gs_c _ _ Q pool w E) _ Hp).
+    split; [ | exact (g_cv b w E) ]. intros ->. exact (proj1 (gs_c _ _ Q pool w E) _ Hp).
   - intros hd b w Ph N. destruct (Pl hd Ph) as (l & K & _). rewrite (sw_node m hd b w N _ l K). exact (conj Np (gs_p _ _ Q)).
   - intros hd b w Ph O. destruct (Pl hd Ph) as (l & K & Fl). pose proof (sw_on m hd _ O _ l K) as I.
     destruct (proj1 (Forall_forall _ _) Fl _ I) as (o & E & _). injection E as -> _. exact (conj Np (gs_p _ _ Q)).
@@ -292,7 +297,6 @@ Proof.
   - exact (SurfXf.fr_valid _ _ _ _ R (gs_p _ _ Q)).
   - exact os_bw.
   - intros b w L. rewrite (os_gl Mint32 camera._gCamera 0 ltac:(discriminate)) in L. exact (gs_c _ _ Q b w L).
-  - intros b w L. rewrite (os_gl Mint32 camera._gCamera 0 ltac:(discriminate)) in L. exact (SurfXf.fr_valid _ _ _ _ R (gs_v _ _ Q b w L)).
   - exact os_still.
 Qed.
 End GSS.
