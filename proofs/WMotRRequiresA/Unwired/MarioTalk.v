@@ -243,6 +243,7 @@ Theorem tk_run : forall m t m' vres c0, Plt bm (Mem.nextblock m) -> fworld lp bm
   MarioFoot.MF G bm m m' /\ fworld lp bm m' /\ TKp inc acn bm m m' /\ TKf bm m m'.
 Proof.
   intros m t m' vres c0 Vm FW RC Hb Ha Hf HP EV.
+  assert (NS : MarioFoot.nostop acn = true) by (cbn [tk_list In] in I; destruct I as [Q | [Q | [Q | []]]]; injection Q as _ _ <- _; reflexivity).
   set (Run := fun (v : val) (m0 m1 : mem) (r : val) => exists t0, eval_funcall function_entry2 G m0 (Internal fK) [v] t0 m1 r).
   set (Post := fun (b : block) (m0 m1 : mem) (_ : val) => TKp inc acn b m0 m1 /\ TKf b m0 m1).
   assert (Hj : forall js0, Some stH = Some js0 -> jhelp_ok js0) by (intros js0 E; injection E as <-; exact stH_ok).
@@ -268,7 +269,7 @@ Proof.
     rewrite (J _ _ _ E0). discriminate. }
   destruct (kb_rowR lp H12 bm Hbm acn (kvM acn G) (incl_refl _) pcx PX Hpcx False Run Post HR HCL m m' vres c0 Vm FW RC Hb Ha Hf HP
               (ex_intro _ t EV)) as ((FM & FW' & _) & (_ & _ & _ & _ & P) & _).
-  exact (conj FM (conj FW' P)).
+  exact (conj (MarioFoot.mf_of_no _ _ _ _ FM (MarioFoot.stopa_ns bm m acn Ha NS)) (conj FW' P)).
 Qed.
 End RUN.
 

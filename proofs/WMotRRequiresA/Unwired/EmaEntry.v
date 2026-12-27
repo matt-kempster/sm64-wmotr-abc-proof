@@ -229,7 +229,6 @@ Proof using All.
   - apply KO. unfold NUMCOLL_OFF. lia.
   - intros i I. apply KO. unfold COLL_OFF. lia.
   - apply KO. lia.
-  - exact GT.
 Qed.
 
 (* ---- 3. the handler ---- *)
