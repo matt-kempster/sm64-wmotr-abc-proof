@@ -812,6 +812,6 @@ Proof.
   match goal with Hf : Mem.free_list _ (blocks_of_env _ empty_env) = Some _ |- _ =>
     cbn in Hf; injection Hf as <- end.
   pose proof (proj1 (forallb_forall _ _) Hw _ Io) as O.
-  split; [exact (MarioFoot.Build_MF _ _ _ _ K' (tok_ok lp bm _ _ acn k a' q' Hact La' T' O)) |].
+  split; [exact (MarioFoot.Build_MFg _ _ _ _ K' (tok_ok lp bm _ _ acn k a' q' Hact La' T' O)) |].
   split; [exact W' |]. split; [exists c'; exact (conj R' M') | right; exact F'].
 Qed.
