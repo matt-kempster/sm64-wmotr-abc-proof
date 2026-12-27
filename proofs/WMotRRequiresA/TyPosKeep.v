@@ -101,7 +101,8 @@ Section TPB.
     Mem.load Mint32 m' pool (k * OW.OSZ + O_INTERACT_TYPE) = Mem.load Mint32 m pool (k * OW.OSZ + O_INTERACT_TYPE)
     \/ exists tv, Mem.load Mint32 m' pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint tv)
          /\ In (Int.unsigned tv) wmotr_interact_types /\ Int.unsigned tv <> INTERACT_POLE
-         /\ (Int.unsigned tv = INTERACT_CANNON_BASE <-> OW.runs ge pool m k OW.CANS = true).
+         /\ (Int.unsigned tv = INTERACT_CANNON_BASE <-> OW.runs ge pool m k OW.CANS = true)
+         /\ (Int.unsigned tv = INTERACT_TEXT -> OW.runs ge pool m k OW.TEXTS = true).
 
   Ltac sd := unfold OW.O_BHV, OW.O_CMD, OW.O_SIDX, OW.O_STK, OW.O_ACTION, OW.O_HSCOUNT, OW.O_BP2,
     OW.O_FLAGS, OW.O_NEXT, OW.O_PREV, OW.OSZ, O_INTERACT_TYPE, O_POSX, O_POSY, O_POSZ, HITBOX_DOWN_OFF,
@@ -218,7 +219,7 @@ Section TPB.
   Lemma kind_d : forall k, OW.pin_at ge pool m k -> OW.kind_ok pool m k -> OW.kind_ok pool m' k.
   Proof.
     intros k (T & _) (t & Lt & Hin & Hp & Hc & Hpx & Hcx).
-    destruct (T t Lt) as (T1 & T2 & T3). destruct pos3 as (I1 & I2 & I3).
+    destruct (T t Lt) as (T1 & T2 & T3 & _). destruct pos3 as (I1 & I2 & I3).
     assert (CB : OW.runs ge pool m k OW.CANS = true -> cannon_obj_ok m' pool (k * OW.OSZ) /\ cannon_xz_ok m' pool (k * OW.OSZ)).
     { intros R.
       assert (X : cannon_xz_ok m pool (k * OW.OSZ))
@@ -229,7 +230,7 @@ Section TPB.
         exists y. rewrite (K _ I2). exact (conj Hy Ly).
       - destruct X as (x & z & y & dj & Hy & Hdj & L1 & L2 & L3).
         exists x, z, y, dj. rewrite (K _ I1), (K _ I2), (K _ I3). exact (conj Hy (conj Hdj (conj L1 (conj L2 L3)))). }
-    destruct (HTY k) as [E0 | (tv & Lv & Hv & Np & Ec)].
+    destruct (HTY k) as [E0 | (tv & Lv & Hv & Np & Ec & _)].
     - exists t. rewrite E0. split; [ exact Lt | split; [ exact Hin | split; [ | split; [ | split ] ] ] ].
       + intros E. pose proof (fun off => HPOS k OW.POLES Mfloat32 off ps_pole (T1 E) eq_refl) as K.
         destruct (Hp E) as (base & top & Hb & L1 & L2 & L3).
@@ -314,13 +315,13 @@ Section TPB.
   Proof.
     intros k (T & P & D & Tr & Tb). destruct pos3 as (I1 & I2 & I3).
     split; [ | split; [ | split; [ exact (can_pin_d k D) | split; [ exact (can_traj_d k Tr) | exact (tab_d k Tb) ] ] ] ].
-    - intros t Lt. rewrite !runs_d. destruct (HTY k) as [E0 | (tv & Lv & _ & Np & Ec)].
-      + rewrite E0 in Lt. destruct (T t Lt) as (T1 & T2 & T3). split; [ exact T1 | split; [ exact T2 | ] ].
+    - intros t Lt. rewrite !runs_d. destruct (HTY k) as [E0 | (tv & Lv & _ & Np & Ec & Tx)].
+      + rewrite E0 in Lt. destruct (T t Lt) as (T1 & T2 & T3 & T4). split; [ exact T1 | split; [ exact T2 | split; [ | exact T4 ] ] ].
         intros R Ht. destruct (T3 R Ht) as (x & z & y & dj & Hin & Hdj & L1 & L2 & L3).
         pose proof (fun off => HPOS k OW.CANS Mfloat32 off ps_can R eq_refl) as K.
         exists x, z, y, dj. rewrite (K _ I1), (K _ I2), (K _ I3). exact (conj Hin (conj Hdj (conj L1 (conj L2 L3)))).
       + rewrite Lv in Lt. injection Lt as <-.
-        split; [ intros E; exfalso; exact (Np E) | split; [ exact (proj1 Ec) | ] ].
+        split; [ intros E; exfalso; exact (Np E) | split; [ exact (proj1 Ec) | split; [ | exact Tx ] ] ].
         intros R N. exfalso. exact (N (proj2 Ec R)).
     - intros Hp. rewrite runs_d in Hp. destruct (P Hp) as (x & z & base & top & p & Hin & Lx & Ly & Lz & Ld & Lp & Ep).
       pose proof (fun off => HPOS k OW.POLES Mfloat32 off ps_pole Hp eq_refl) as K.
@@ -336,7 +337,7 @@ Section TPB.
     Int.unsigned t = INTERACT_POLE \/ Int.unsigned t = INTERACT_CANNON_BASE -> OW.sp_vm ge pool m k.
   Proof.
     intros k t (st & Hin & (b & Hs & L1) & L2 & F) T1 L Ht.
-    destruct (HTY k) as [E0 | (tv & Lv & _ & Np & Ec)]; [ rewrite E0 in L; exact (T1 t L Ht) | ].
+    destruct (HTY k) as [E0 | (tv & Lv & _ & Np & Ec & _)]; [ rewrite E0 in L; exact (T1 t L Ht) | ].
     rewrite Lv in L. injection L as <-.
     destruct Ht as [E | E]; [ exfalso; exact (Np E) | ]. pose proof (proj1 Ec E) as R.
     exists st. split; [ exact Hin | split; [ | exact (conj (ex_intro _ b (conj Hs L1)) (conj L2 F)) ] ].
@@ -706,7 +707,8 @@ Section TP.
     Hypothesis Hcase :
       (exists tv, z0 = k0 * OW.OSZ + 304 /\ ch = Mint32 /\ v = Vint tv
          /\ In (Int.unsigned tv) wmotr_interact_types /\ Int.unsigned tv <> INTERACT_POLE
-         /\ (Int.unsigned tv = INTERACT_CANNON_BASE <-> OW.runs G pool g k0 OW.CANS = true))
+         /\ (Int.unsigned tv = INTERACT_CANNON_BASE <-> OW.runs G pool g k0 OW.CANS = true)
+         /\ (Int.unsigned tv = INTERACT_TEXT -> OW.runs G pool g k0 OW.TEXTS = true))
       \/ (((k0 * OW.OSZ + 160 <= z0 /\ z0 + 4 <= k0 * OW.OSZ + 172) \/ z0 = k0 * OW.OSZ + 236)
           /\ (forall s, In s OW.sp_scripts -> OW.runs G pool g k0 s = false)
           /\ OW.runs G pool g k0 OW.REDS = false).
@@ -748,7 +750,7 @@ Section TP.
   Proof.
     intros Rc. destruct kind_k0 as (t & Lt & _ & _ & Hc & _ & _).
     destruct (Z.eq_dec (Int.unsigned t) INTERACT_CANNON_BASE) as [E | N]; [ exact (Hc E) | ].
-    destruct pin_k0 as (T & _). destruct (T t Lt) as (_ & _ & T3).
+    destruct pin_k0 as (T & _). destruct (T t Lt) as (_ & _ & T3 & _).
     destruct (cannon_xz_seat _ _ _ (T3 Rc N)) as (x & z & y & Hy & _ & _ & Ly & _).
     exists y. exact (conj Hy Ly).
   Qed.
@@ -961,7 +963,8 @@ Section TP.
               Mem.load Mint32 m1 pool (k * OW.OSZ + O_INTERACT_TYPE) = Mem.load Mint32 g pool (k * OW.OSZ + O_INTERACT_TYPE)
               \/ exists tv, Mem.load Mint32 m1 pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint tv)
                    /\ In (Int.unsigned tv) wmotr_interact_types /\ Int.unsigned tv <> INTERACT_POLE
-                   /\ (Int.unsigned tv = INTERACT_CANNON_BASE <-> OW.runs G pool g k OW.CANS = true)).
+                   /\ (Int.unsigned tv = INTERACT_CANNON_BASE <-> OW.runs G pool g k OW.CANS = true)
+                   /\ (Int.unsigned tv = INTERACT_TEXT -> OW.runs G pool g k OW.TEXTS = true)).
     { intros k. destruct (Z.eq_dec k k0) as [-> | Nk].
       - destruct Hcase as [(tv & Ez & Ech & Ev & Hin & Np & Ec) | (Ez & _)].
         + right. exists tv. split; [ | exact (conj Hin (conj Np Ec)) ].
@@ -1014,21 +1017,22 @@ End TP.
 (* 3. The writers (computed over every reachable VM state)                *)
 (* ---------------------------------------------------------------------- *)
 (* the value a type-writing word stores is a WMotR type other than POLE,
-   and is CANNON_BASE exactly at bhvCannon; never at bhvMario *)
+   is CANNON_BASE exactly at bhvCannon, and TEXT only at the buddy; never at bhvMario *)
 Definition ty_ok_b (s : ident) (z : Z) : bool :=
   negb (Pos.eqb s OW.MARIOS) && existsb (Z.eqb z) wmotr_interact_types && negb (z =? INTERACT_POLE)
-  && Bool.eqb (z =? INTERACT_CANNON_BASE) (Pos.eqb s OW.CANS).
+  && Bool.eqb (z =? INTERACT_CANNON_BASE) (Pos.eqb s OW.CANS) && (negb (z =? INTERACT_TEXT) || Pos.eqb s OW.TEXTS).
 
 Lemma ty_ok : forall s z, ty_ok_b s z = true ->
   s <> OW.MARIOS /\ In z wmotr_interact_types /\ z <> INTERACT_POLE
-  /\ (z = INTERACT_CANNON_BASE <-> s = OW.CANS).
+  /\ (z = INTERACT_CANNON_BASE <-> s = OW.CANS) /\ (z = INTERACT_TEXT -> s = OW.TEXTS).
 Proof.
   intros s z H. unfold ty_ok_b in H.
-  apply andb_prop in H as [H H4]. apply andb_prop in H as [H H3]. apply andb_prop in H as [H1 H2].
+  apply andb_prop in H as [H H5]. apply andb_prop in H as [H H4]. apply andb_prop in H as [H H3]. apply andb_prop in H as [H1 H2].
   split; [ intros ->; rewrite Pos.eqb_refl in H1; discriminate H1 | ].
   split; [ apply existsb_exists in H2 as (x & Hx & Ex); apply Z.eqb_eq in Ex; subst x; exact Hx | ].
   split; [ intros E; apply (proj2 (Z.eqb_eq _ _)) in E; rewrite E in H3; discriminate H3 | ].
-  apply eqb_prop in H4. rewrite <- (Z.eqb_eq z), H4. apply Pos.eqb_eq.
+  split; [ apply eqb_prop in H4; rewrite <- (Z.eqb_eq z), H4; apply Pos.eqb_eq | ].
+  intros E. rewrite E, Z.eqb_refl in H5. apply Pos.eqb_eq. exact H5.
 Qed.
 
 (* SET_INT at field 42, outside the pole window *)

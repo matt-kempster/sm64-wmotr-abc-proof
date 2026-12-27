@@ -746,6 +746,8 @@ Definition COINF : ident := behavior_data._bhvCoinFormation.
 (* the pole and the cannon base (2026-11-09, pin_ok) *)
 Definition POLES : ident := behavior_data._bhvPoleGrabbing.
 Definition CANS : ident := behavior_data._bhvCannon.
+(* the one script that sets INTERACT_TEXT: the buddy who opens the cannon *)
+Definition TEXTS : ident := behavior_data._bhvBobombBuddyOpensCannon.
 Definition BOXM : ident := wmotr_level_data._exclamation_box_outline_seg8_collision_08025F78.
 Definition LIDM : ident := wmotr_level_data._cannon_lid_seg8_collision_08004950.
 Definition D_BOX : Z := 12.
@@ -1377,7 +1379,8 @@ Definition pin_at (ge : genv) (pool : block) (m : mem) (k : Z) : Prop :=
   (forall t, Mem.load Mint32 m pool (k * OSZ + O_INTERACT_TYPE) = Some (Vint t) ->
      (Int.unsigned t = INTERACT_POLE -> runs ge pool m k POLES = true)
      /\ (Int.unsigned t = INTERACT_CANNON_BASE -> runs ge pool m k CANS = true)
-     /\ (runs ge pool m k CANS = true -> Int.unsigned t <> INTERACT_CANNON_BASE -> cannon_xz_ok m pool (k * OSZ)))
+     /\ (runs ge pool m k CANS = true -> Int.unsigned t <> INTERACT_CANNON_BASE -> cannon_xz_ok m pool (k * OSZ))
+     /\ (Int.unsigned t = INTERACT_TEXT -> runs ge pool m k TEXTS = true))
   /\ (runs ge pool m k POLES = true -> pole_pin m pool (k * OSZ))
   /\ can_pin ge pool m k
   /\ can_traj ge pool m k
@@ -1427,7 +1430,7 @@ Proof. intros off H. unfold pin_offs0 in H. unfold pin_offs. cbn [In] in H |- *.
 (* the identity pins move with their six cells; the trajectory is carried
    separately (Ct: the frames' callers re-make it, a moved slot by its class) *)
 Lemma pin_at_eq : forall ge pool m m' k,
-  (forall id, In id [POLES; CANS] -> runs ge pool m' k id = runs ge pool m k id) ->
+  (forall id, In id [POLES; CANS; TEXTS] -> runs ge pool m' k id = runs ge pool m k id) ->
   (forall ch off, In off pin_offs0 -> ch = Mint32 \/ ch = Mfloat32 ->
      Mem.load ch m' pool (k * OSZ + off) = Mem.load ch m pool (k * OSZ + off)) ->
   (can_pin ge pool m k -> can_pin ge pool m' k) ->
@@ -1443,8 +1446,9 @@ Proof.
   assert (Ld0 := L Mfloat32 HITBOX_DOWN_OFF ltac:(unfold pin_offs0; cbn [In]; tauto) ltac:(tauto)).
   assert (Lp0 := L Mint32 O_BPARAMS ltac:(unfold pin_offs0; cbn [In]; tauto) ltac:(tauto)).
   split; [ | split; [ | split; [ exact (Dk D) | split; [ exact (Ct Tr) | exact (Tk Tb) ] ] ] ].
-  - intros t Lt. rewrite Lt0 in Lt. destruct (T t Lt) as (T1 & T2 & T3).
-    rewrite (R POLES (or_introl eq_refl)), (R CANS (or_intror (or_introl eq_refl))). split; [ exact T1 | split; [ exact T2 | ] ].
+  - intros t Lt. rewrite Lt0 in Lt. destruct (T t Lt) as (T1 & T2 & T3 & T4).
+    rewrite (R POLES (or_introl eq_refl)), (R CANS (or_intror (or_introl eq_refl))), (R TEXTS (or_intror (or_intror (or_introl eq_refl)))).
+    split; [ exact T1 | split; [ exact T2 | split; [ | exact T4 ] ] ].
     intros Hc Ht. destruct (T3 Hc Ht) as (x & z & y & dj & Hin & Hdj & Lx & Ly & Lz).
     exists x, z, y, dj. rewrite Lx0, Ly0, Lz0. exact (conj Hin (conj Hdj (conj Lx (conj Ly Lz)))).
   - intros Hp. rewrite (R POLES (or_introl eq_refl)) in Hp. destruct (P Hp) as (x & z & base & top & p & Hin & Lx & Ly & Lz & Ld & Lp & Ep).
@@ -1454,7 +1458,7 @@ Qed.
 
 (* the same when the command pointer and every pinned cell are kept *)
 Lemma pin_at_eq' : forall ge pool m m' k,
-  (forall id, In id (POLES :: CANS :: tab_scripts) -> runs ge pool m' k id = runs ge pool m k id) ->
+  (forall id, In id (POLES :: CANS :: TEXTS :: tab_scripts) -> runs ge pool m' k id = runs ge pool m k id) ->
   (forall ch off, In off pin_offs -> ch = Mint32 \/ ch = Mfloat32 ->
      Mem.load ch m' pool (k * OSZ + off) = Mem.load ch m pool (k * OSZ + off)) ->
   ld32 m' pool (k * OSZ + O_CMD) = ld32 m pool (k * OSZ + O_CMD) ->
@@ -1468,7 +1472,7 @@ Proof.
   - apply (can_traj_eq ge pool m m' k); [ | exact C ].
     intros ch off Hoff Hch. exact (L ch off (traj_pin_offs off Hoff) Hch).
   - apply (tab_at_scr ge pool m m' k).
-    + intros id Hid. apply R. right. right. exact Hid.
+    + intros id Hid. apply R. right. right. right. exact Hid.
     + intros c Hc. destruct (tab_cells_pin c Hc) as (Ho & Hch). exact (L (fst c) (snd c) Ho Hch).
     + apply (lid_at_eq ge pool m m' k C). intros c Hc.
       unfold lid_cells in Hc. cbn [In] in Hc.
@@ -4081,6 +4085,7 @@ Section ChkPin.
         && (negb (Z.eqb (Int.unsigned t) INTERACT_CANNON_BASE) || runs ge pool m k CANS)
         && (negb (runs ge pool m k CANS) || Z.eqb (Int.unsigned t) INTERACT_CANNON_BASE
             || cannon_xz_b pool m (k * OSZ))
+        && (negb (Z.eqb (Int.unsigned t) INTERACT_TEXT) || runs ge pool m k TEXTS)
     | Some _ => false
     | None => true
     end
@@ -4225,12 +4230,13 @@ Section ChkPin.
     all: unfold pin_b in H; apply andb_prop in H as [H Hp].
     2: { intros Hr. rewrite Hr in Hp. cbn [negb orb] in Hp. exact (pole_pin_b_sound _ Hp). }
     - intros t Lt. unfold ld32 in H. rewrite CM.load_eq, Lt in H.
-      apply andb_prop in H as [H H3]. apply andb_prop in H as [H1 H2].
-      split; [ | split ].
+      apply andb_prop in H as [H H4]. apply andb_prop in H as [H H3]. apply andb_prop in H as [H1 H2].
+      split; [ | split; [ | split ] ].
       + intros E. rewrite E, Z.eqb_refl in H1. cbn [negb orb] in H1. exact H1.
       + intros E. rewrite E, Z.eqb_refl in H2. cbn [negb orb] in H2. exact H2.
       + intros Hc Ht. rewrite Hc in H3. cbn [negb orb] in H3.
         apply Z.eqb_neq in Ht. rewrite Ht in H3. cbn [orb] in H3. exact (cannon_xz_b_sound _ _ _ H3).
+      + intros E. rewrite E, Z.eqb_refl in H4. cbn [negb orb] in H4. exact H4.
   Qed.
 End ChkPin.
 

@@ -306,7 +306,7 @@ Section VS.
   Qed.
 
   (* 2026-11-09: the pole / cannon-base identity is a class bit too *)
-  Lemma runs_k0' : forall id, In id [OW.POLES; OW.CANS] ->
+  Lemma runs_k0' : forall id, In id [OW.POLES; OW.CANS; OW.TEXTS] ->
     OW.runs ge pool m' k0 id = OW.runs ge pool m k0 id.
   Proof.
     intros id Hid. rewrite (runs_vm_at ge pool m' k0 st' id V1), (runs_vm_at ge pool m k0 st0 id V0).
@@ -650,7 +650,7 @@ Section VS.
     - (* PINS (2026-11-09): slot fields off the VM cells; the pole /
          cannon-base identity of k0 by its class *)
       intros k Hk.
-      assert (R : forall id, In id [OW.POLES; OW.CANS] -> OW.runs ge pool m' k id = OW.runs ge pool m k id).
+      assert (R : forall id, In id [OW.POLES; OW.CANS; OW.TEXTS] -> OW.runs ge pool m' k id = OW.runs ge pool m k id).
       { intros id Hid. destruct (Z.eq_dec k k0) as [-> | Ne]; [ exact (runs_k0' id Hid) | exact (runs_ne k Ne id) ]. }
       destruct (Z.eq_dec k k0) as [-> | Ne].
       + (* k0 *)
@@ -666,8 +666,9 @@ Section VS.
           -- intros _. exact (can_k0 HCn).
         * destruct (Cpin k0 Hk) as (T0 & _ & _).
           split; [ | split; [ | split; [ exact (can_k0 HCn) | split; [ exact (HCt (proj1 (proj2 (proj2 (proj2 (Cpin k0 Hk)))))) | exact (tab_v HLt HMy1 k0 (proj2 (proj2 (proj2 (proj2 (Cpin k0 Hk)))))) ] ] ] ].
-          -- intros t Lt. rewrite Kv in Lt by sv. destruct (T0 t Lt) as (T1 & T2 & _).
-             rewrite (R OW.POLES ltac:(left; reflexivity)), (R OW.CANS ltac:(right; left; reflexivity)). split; [ exact T1 | split; [ exact T2 | ] ].
+          -- intros t Lt. rewrite Kv in Lt by sv. destruct (T0 t Lt) as (T1 & T2 & _ & T4).
+             rewrite (R OW.POLES ltac:(left; reflexivity)), (R OW.CANS ltac:(right; left; reflexivity)), (R OW.TEXTS ltac:(right; right; left; reflexivity)).
+             split; [ exact T1 | split; [ exact T2 | split; [ | exact T4 ] ] ].
              intros Hc Ht. exact (Hx t Lt Hc Ht).
           -- rewrite (R OW.POLES ltac:(left; reflexivity)), Np. intros F; discriminate F.
       + apply (OW.pin_at_eq ge pool m m' k R); [ | | | exact (tab_v HLt HMy1 k) | exact (Cpin k Hk) ].

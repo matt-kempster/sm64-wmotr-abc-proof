@@ -166,7 +166,7 @@ Qed.
 (* M22: ObjWorld.pin_at_eq with the down-offset cell (520) kept only at a
    bhvPoleGrabbing slot (pole_pin, its one reader in the identity pins) *)
 Lemma pin_at_eq_hd : forall ge pool m m' k,
-  (forall id, In id [OW.POLES; OW.CANS] -> OW.runs ge pool m' k id = OW.runs ge pool m k id) ->
+  (forall id, In id [OW.POLES; OW.CANS; OW.TEXTS] -> OW.runs ge pool m' k id = OW.runs ge pool m k id) ->
   (forall ch off, In off OW.pin_offs0 -> off <> HITBOX_DOWN_OFF -> ch = Mint32 \/ ch = Mfloat32 ->
      Mem.load ch m' pool (k * OW.OSZ + off) = Mem.load ch m pool (k * OW.OSZ + off)) ->
   (OW.runs ge pool m k OW.POLES = true ->
@@ -188,9 +188,9 @@ Proof.
   assert (Lp0 := L Mint32 OW.O_BPARAMS ltac:(unfold OW.pin_offs0; cbn [In]; tauto)
                    ltac:(unfold OW.O_BPARAMS, RAW_OFF, HITBOX_DOWN_OFF; lia) ltac:(tauto)).
   split; [ | split; [ | split; [ exact (Dk D) | split; [ exact (Ct Tr) | exact (Tk Tb) ] ] ] ].
-  - intros t Lt. rewrite Lt0 in Lt. destruct (T t Lt) as (T1 & T2 & T3).
-    rewrite (R OW.POLES (or_introl eq_refl)), (R OW.CANS (or_intror (or_introl eq_refl))).
-    split; [ exact T1 | split; [ exact T2 | ] ].
+  - intros t Lt. rewrite Lt0 in Lt. destruct (T t Lt) as (T1 & T2 & T3 & T4).
+    rewrite (R OW.POLES (or_introl eq_refl)), (R OW.CANS (or_intror (or_introl eq_refl))), (R OW.TEXTS (or_intror (or_intror (or_introl eq_refl)))).
+    split; [ exact T1 | split; [ exact T2 | split; [ | exact T4 ] ] ].
     intros Hc Ht. destruct (T3 Hc Ht) as (x & z & y & dj & Hin & Hdj & Lx & Ly & Lz).
     exists x, z, y, dj. rewrite Lx0, Ly0, Lz0. exact (conj Hin (conj Hdj (conj Lx (conj Ly Lz)))).
   - intros Hp. rewrite (R OW.POLES (or_introl eq_refl)) in Hp.
@@ -1092,7 +1092,7 @@ Section HB.
     intros Rc Hl. apply (can_not_low g pool (k0 * OW.OSZ)); [ | exact Hl ].
     destruct kind_k0 as (t & Lt & _ & _ & Hc & _ & _).
     destruct (Z.eq_dec (Int.unsigned t) INTERACT_CANNON_BASE) as [E | N]; [ exact (Hc E) | ].
-    destruct pin_k0 as (T & _). destruct (T t Lt) as (_ & _ & T3).
+    destruct pin_k0 as (T & _). destruct (T t Lt) as (_ & _ & T3 & _).
     destruct (cannon_xz_seat _ _ _ (T3 Rc N)) as (x & z & y & Hy & _ & _ & Ly & _).
     exists y. exact (conj Hy Ly).
   Qed.

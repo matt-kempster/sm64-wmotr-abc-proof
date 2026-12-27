@@ -16,7 +16,7 @@ From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Memory Globalenvs Clight.
 From SM64.Generated Require object_list_processor level_update.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FfWorld.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld CollSlots MarioFoot FfKeepCheck.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld CollSlots MarioFoot FfKeepCheck CollWalk.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidPlat HoldMore MarioHold HoldKeep MarioEma EmaTalk.
 From SM64.Proofs.WMotRRequiresA Require Import(coercions) MarioFoot.
 Import ListNotations.
@@ -74,6 +74,21 @@ Qed.
 (* only of a slot he collided with: ObjWorld.pin_ok speaks of live slots, so it could never give it of a freed one *)
 Definition text_bud : Prop := forall pool mo k, mslot ge m pool mo -> 0 <= k < OW.NSLOT -> MarioFoot.in_coll m pool mo k ->
   Mem.load Mint32 m pool (k * OW.OSZ + O_INTERACT_TYPE) = Some (Vint (Int.repr INTERACT_TEXT)) -> OW.runs ge pool m k BUDS = true.
+
+(* it is ObjWorld.pin_at's text tie, for a list whose entries are on a ring (CollWalk.detect_live says so after the
+   real detect_object_collisions) *)
+Theorem text_live : OW.obj_w ge bm m -> CollWalk.coll_live ge bm m -> text_bud.
+Proof using Hbm G Mo Rk.
+  intros (pool0 & la & fl & gol & gmo & sdp & gdi & rs & fs & S1 & S2 & _ & _ & _ & _ & _ & C) CLv pool mo k M Rk' (n & i & Ln & Ri & _ & Lc) Lt.
+  pose proof (proj1 M) as Sp. rewrite S1 in Sp. injection Sp as ->.
+  assert (Lm : Mem.load Mint32 m bm MARIOOBJ_OFF = Some (Vptr pool mo)).
+  { destruct M as (_ & g & Sg & Lg). rewrite <- G. unfold gl. rewrite Sg, CM.load_eq. exact Lg. }
+  destruct (CLv pool la rs mo n i S1 S2 (OW.ow_rings _ _ _ _ _ _ _ _ _ _ _ _ C) Lm Ln Ri) as (j & Rj & Ij & Lj).
+  assert (k = j) as ->.
+  { rewrite Lc in Lj. unfold OW.slot_v in Lj. injection Lj as E. unfold OW.NSLOT, OW.OSZ in *.
+    apply (f_equal u) in E. rewrite !Ptrofs.unsigned_repr in E by (change Ptrofs.max_unsigned with 4294967295; lia). lia. }
+  destruct (OW.ow_pin _ _ _ _ _ _ _ _ _ _ _ _ C j Ij) as (T & _). exact (proj2 (proj2 (proj2 (T _ Lt))) eq_refl).
+Qed.
 
 Theorem quiet_start : bud_free ge m -> text_bud -> is_dlg a -> v_act v = a.
 Proof using Hbm R U Rk G Mo F W S.
