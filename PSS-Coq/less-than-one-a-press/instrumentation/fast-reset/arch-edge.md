@@ -4,6 +4,24 @@
 
 This is a [JP Wafel replay](arch_edge.py) from the normal window warp after the usual castle setup. The common opening comes from Kieran. The line uses the [upper arch](rory-arch.md), skipping Rory Coughlan’s guardrail pin and nim’s T11. All headings in the controller tests come from the game. The separate bend estimates below begin from supplied states.
 
+## Watching the 985 route
+
+The local videos in `build/pss-tyler/arch985-film` follow the **carry** inputs. `PSS-985-Route.mp4` includes the controls, action, speed, air timer and the floor under Mario. `PSS-985-Gameplay.mp4` keeps the game view alone. Both run continuously from entry at 30 fps with game audio. `PSS-985-Slow.mp4` shows samples 2015–2164 at one eighth speed with matching slower audio.
+
+| Event | Sample | Full run | Slow replay |
+| --- | ---: | ---: | ---: |
+| Upper arch charge | 535 | 18.10 s | Already charging |
+| First launch | 2032 | 68.00 s | 4.53 s |
+| Land on 985 | 2068 | 69.20 s | 14.13 s |
+| Leave over 1420 at +209.188 | 2069 | 69.23 s | 14.40 s |
+| Bounce on 1585 | 2084 | 69.73 s | 18.40 s |
+| Finish-room landing | 2110 | 70.60 s | 25.33 s |
+| Top of the platform | 2125 | 71.10 s | 29.33 s |
+| Second relaunch | 2136 | 71.47 s | 32.27 s |
+| Bounce on 1788 | 2144 | 71.73 s | 34.40 s |
+
+The JP emulator uses the level selector to enter PSS with A already held. No positions or headings were set inside PSS. The [recording inputs and verifier](arch_record.py) agree with the captured action, speed, XYZ, floor height and facing on every sample from 34 through 2190. The Wafel replay supplies the surface numbers and action timer. The picture sequence uses 2,199 consecutive emulator ticks. The first recording hit the 1,000-image limit, so the remaining frames come from the same inputs in two overlapping captures. All 12 overlap images matched byte for byte. The 40-second slow replay uses 150 of the original game frames. Neither the box nor its star is collected.
+
 ## How to play the 985 route
 
 Use the arch charge through poll 2031. Its speed is +263.841. On 2032 press B with raw stick (111, 46). Aim +32146 relative to facing on the next five updates, then +15939 through 2068. The slide on 2069 needs a different reference. The game uses the old slide yaw of −25077 in its stick calculation even though Mario now faces −9044. Aim along that stored yaw, giving raw stick **(119, 26)**. Each landing and takeoff occupies a separate completed poll.
