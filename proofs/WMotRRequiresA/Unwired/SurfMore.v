@@ -21,6 +21,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld.
 From SM64.Proofs.WMotRRequiresA Require Import FloorList.
 From SM64.Proofs.WMotRRequiresA Require Import SurfLists SurfLeaves SurfAdd SurfXf SurfRead SurfObj.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold LidSurf.
+From SM64.Proofs.WMotRRequiresA.Unwired Require SurfWhich SurfPut SurfAdds SurfRel.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module SC := surface_collision.
@@ -50,11 +51,16 @@ Definition LST (ge : genv) (m : mem) : Prop := exists P no so bnp bsp bna bsa bd
 Record SM (ge : genv) (obj : val) (m m' : mem) : Prop := {
   sm_n : forall Q : val -> Prop, Q obj -> names ge m Q -> names ge m' Q;
   sm_0 : st0 ge m /\ sns ge m -> st0 ge m' /\ sns ge m';
-  sm_b : nbd ge m -> nbd ge m' }.
+  sm_b : nbd ge m -> nbd ge m';
+  (* 2026-12-27: and where each new surface lies, and on which list *)
+  sm_w : SurfRel.SEP ge m -> SurfRel.SEP ge m' /\ SurfRel.WR ge m m' }.
 Lemma sm_r : forall ge obj m, SM ge obj m m.
-Proof. intros. constructor; auto. Qed.
+Proof. intros. constructor; auto. intros S. exact (conj S (SurfRel.wr_r ge m)). Qed.
 Lemma sm_t : forall ge obj a b c, SM ge obj a b -> SM ge obj b c -> SM ge obj a c.
-Proof. intros ge obj a b c [A1 A2 A3] [B1 B2 B3]. constructor; auto. Qed.
+Proof.
+  intros ge obj a b c [A1 A2 A3 A4] [B1 B2 B3 B4]. constructor; auto. intros S. destruct (A4 S) as (Sb & W1). destruct (B4 Sb) as (Sc & W2).
+  exact (conj Sc (SurfRel.wr_t ge a b c W1 W2)).
+Qed.
 
 Lemma irep : forall x y lim, 0 <= x <= lim -> 0 <= y <= lim -> lim <= 7000 -> Int.repr x = Int.repr y -> x = y.
 Proof.
@@ -228,8 +234,8 @@ Proof.
   assert (E1 : n' = n1) by (apply (irep n' n1 7000); [ lia | lia | lia | congruence ]). assert (E2 : a' = a1) by (apply (irep a' a1 2300); [ lia | lia | lia | congruence ]).
   pose proof (B bna bsa n a Sna Ssa ltac:(lia) ltac:(lia) (l_na _ _ _ _ _ _ _ _ _ _ _ _ _ L) (l_sa _ _ _ _ _ _ _ _ _ _ _ _ _ L)). lia.
 Qed.
-Theorem grew_sm : SM ge obj m m'.
-Proof. constructor; [ intros Q Ho; exact (gr_nm Q (fun _ => Ho)) | exact gr_st0 | exact gr_nbd ]. Qed.
+Theorem grew_sm : (SurfRel.SEP ge m -> SurfRel.SEP ge m' /\ SurfRel.WR ge m m') -> SM ge obj m m'.
+Proof. intros W. constructor; [ intros Q Ho; exact (gr_nm Q (fun _ => Ho)) | exact gr_st0 | exact gr_nbd | exact W ]. Qed.
 End ONE.
 
 Section QUIET.
@@ -242,7 +248,9 @@ Hypothesis H : fr F m m'.
 Theorem quiet_sm : forall obj, SM ge obj m m'.
 Proof.
   intros obj. pose proof (grew_quiet ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp lo F m m' n a obj (fun _ => 0) (proj1 Hn) AX L H) as Gr.
-  exact (grew_sm F m m' n n a a obj (fun _ => 0) AX Hn Ha L Gr).
+  apply (grew_sm F m m' n n a a obj (fun _ => 0) AX Hn Ha L Gr). intros S.
+  apply (SurfRel.wr_adds ge P no so LY bnp bsp bna bsa bdp Snp Ssp Sna Ssa Sdp Gl lo F m m' n n a a a obj (fun _ => 0) AX ltac:(lia) ltac:(lia) L Gr (fun _ => False)); [ | intros t [] ].
+  apply (SurfAdds.quiet_adds ge P no so LY bnp bsp bna bsa bdp lo (fun _ => False) F m m' n a AX L H). exact (S bnp bdp P no Snp Sdp (l_np _ _ _ _ _ _ _ _ _ _ _ _ _ L)).
 Qed.
 Theorem quiet_nm : forall Q : val -> Prop, names ge m Q -> names ge m' Q.
 Proof.
