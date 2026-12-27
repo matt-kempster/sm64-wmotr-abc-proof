@@ -14,7 +14,7 @@ From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve Spa
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld FloorList FloorHeight.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop RenderKeep ClearKeep FfWorld SurfLists SurfAdd SurfObj BhvVM BhvStep ObjStep CollWalk ObjRing CtrRow TabDef FpuFloor FpuValue.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldTer.
-From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidStep SurfMore SavePin SurfSame StopFrz LidView LidUpd OtherKeep SlotUpd BoxLoad SpawnWalk BoxEntry LidEntry TabsSine EnvUnl ScriptHold ScriptEntry ListRel.
+From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidStep SurfMore SavePin SurfSame StopFrz LidView LidUpd OtherKeep SlotUpd BoxLoad SpawnWalk BoxEntry LidEntry CoinEntry TabsSine EnvUnl.
 Import ListNotations.
 Local Open Scope Z_scope.
 Module LS := LidStep.
@@ -388,12 +388,8 @@ Proof.
     try assumption.
   intros U x I D. exact (conj U (conj I (conj D (not_lid m v rs k x V Rg NL I)))).
 Qed.
-Lemma coin_c1 : ScriptHold.scr_tab BhvVM.vm_tab OW.COINF = true. Proof. vm_compute. reflexivity. Qed.
-Lemma coin_c2 : ScriptHold.scr_oth OW.COINF = true. Proof. vm_compute. reflexivity. Qed.
-Lemma coin_c3 : ScriptHold.pol OW.COINF = false. Proof. vm_compute. reflexivity. Qed.
-Lemma Z_lt12 : forall i, (i < 12)%nat -> (i < 13)%nat. Proof. intros. lia. Qed.
 Theorem coin_row : forall rs k i m m' lst lst', RUN k m m' -> A m -> PW m -> OW.rings m pool la = Some rs -> (0 < i < 12)%nat -> In k (nth i rs []) ->
-  OW.runs G pool m k OW.COINF = true -> CL lst m -> nxt k lst lst' -> done rs lst' m' /\ XR (fun PB no m2 => SurfSame.LK lp PB no m2 m' /\ OtherKeep.same_scr pool k m2 m' /\ ListRel.LSR G k m2 m' /\ exists bnp, Genv.find_symbol G SL._sSurfaceNodePool = Some bnp /\ Mem.load Mint32 m2 bnp 0 = Some (Vptr PB no)) rs k m m'.
+  OW.runs G pool m k OW.COINF = true -> CL lst m -> nxt k lst lst' -> done rs lst' m' /\ XR (fun PB no m2 => SurfSame.LK lp PB no m2 m' /\ exists bnp, Genv.find_symbol G SL._sSurfaceNodePool = Some bnp /\ Mem.load Mint32 m2 bnp 0 = Some (Vptr PB no)) rs k m m'.
 Proof.
   intros rs k i m m' lst lst' (go & m2 & t & vr & Sgo & T & Lc & Ev) HA HP Rg Hi Ik Rk HC Nx.
   pose proof (tw_a _ _ T) as HA2. destruct (a_ow lp bm bc oc0 SafeB m2 HA2) as (O & Ph).
@@ -404,10 +400,11 @@ Proof.
   destruct (OW.ow_surf_obj _ _ _ _ _ _ _ _ _ _ _ _ C) as (PB & no & so & Np & (bsp & Ssp & L1) & (bnp & Snp & L2) & _).
   pose proof (LidView.ring_rng pool la m2 rs i k Rg ltac:(unfold OW.NLIST; lia) Ik) as Hk0.
   pose proof HP2 as (((Hh & Pl) & St & _) & _).
-  destruct (ScriptEntry.script_hold_ow lp H12 Hsq OW.COINF pool la fl gol gmo sdp gdi bm go bnp bsp PB no so m2 rs fs k coin_c1 coin_c2 coin_c3 Hp Hl E3 E4 E5 Sgo Snp L2 (VP bnp PB no Snp L2) Ssp L1 O C Au Ta Nb
-    (ex_intro _ i (conj (conj (proj1 Hi) (Z_lt12 i (proj2 Hi))) (conj Ik (fun _ => proj2 Hi)))) Rk Lc Cam (proj2 (proj2 (proj2 (proj2 (proj2 HP2))))) t m' vr Ev (conj Hh Pl)) as (HP' & K & LKm & (_ & _ & SMk) & Vw & Scr & Lsr & Gx).
+  destruct (CoinEntry.coin_hold_ow lp H12 Hsq pool la fl gol gmo sdp gdi bm go bnp bsp PB no so m2 rs fs k Hp Hl E3 E4 E5 Sgo Snp L2 (VP bnp PB no Snp L2) Ssp L1 O C Au Ta Nb
+    (ex_intro _ i (conj Hi Ik)) Rk Lc Cam (proj2 (proj2 (proj2 (proj2 (proj2 HP2))))) t m' vr Ev (conj Hh Pl)) as (HP' & K & LKm & (_ & _ & SMk) & Vw & Gx).
+  specialize (Gx (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 (proj2 HP2)))))))).
   pose proof (SurfSame.lk_sf lp PB no bnp Snp bm m2 O L2 m' LKm) as F.
-  split; [ | exists go, m2, PB, no, so, t, vr; repeat (split; [ assumption | ]); split; [ intros v0 V0; exists v0; split; [ exact (Vw v0 V0) | auto ] | exact (conj LKm (conj Scr (conj Lsr (ex_intro _ bnp (conj Snp L2))))) ] ].
+  split; [ | exists go, m2, PB, no, so, t, vr; repeat (split; [ assumption | ]); split; [ intros v0 V0; exists v0; split; [ exact (Vw v0 V0) | auto ] | exact (conj LKm (ex_intro _ bnp (conj Snp L2))) ] ].
   apply (row_same rs k PB no so m2 m' lst lst'); try assumption.
   - exact (SurfMore.sm_0 _ _ _ _ SMk St).
   - exact (not_lids m2 k _ Rk ltac:(vm_compute; reflexivity)).

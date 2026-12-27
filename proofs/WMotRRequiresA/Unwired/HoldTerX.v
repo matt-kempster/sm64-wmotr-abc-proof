@@ -3,8 +3,9 @@
 (*   keep_ex   one turn of a ring-11 or ring-9 object keeps EX, from what    *)
 (*             HoldRow's rows know of it (OtherKeep.Hk) and EXT              *)
 (*   ter_ex    HoldAll's Hex_ter                                            *)
-(* The coin formation's turn and every frozen turn are proved.  Left, by     *)
-(* name: Hbox_x and Hlid_x, EXT for one update of a box and of a lid.         *)
+(* Every frozen turn is proved, and the walk.  Left, by name: Hbox_x and      *)
+(* Hlid_x (EXT for one update of a box, of a lid) and Hcoin_x (the lists     *)
+(* through one update of a coin formation).                                  *)
 (* FOUND: HoldMore's note "a dynamic wall is at z >= 4970, x <= 3000 or       *)
 (* z <= 2000" (LidHold.aside) does not give walls_off.  The wing cap box at   *)
 (* (-400, 1960, -120) loads its walls INTO the entry's cell (7, 7): its       *)
@@ -181,11 +182,14 @@ Theorem keep_ex : EX m -> EX m'.
 Proof. intros (B & C & D & E). exact (conj (t_more B) (conj (t_place C) (conj (t_env D) (t_lists E)))). Qed.
 End KEEP.
 
-(* ---- 2. the two holes: one real cur_obj_update_behavior of a box, a lid ---- *)
+(* ---- 2. the holes: one real cur_obj_update_behavior ---- *)
 Definition UPD (k : Z) (m m' : mem) : Prop := exists go t vr, Genv.find_symbol G behavior_script._gCurrentObject = Some go
   /\ Mem.load Mint32 m go 0 = Some (OW.slot_v pool k) /\ eval_funcall function_entry2 G m (Internal behavior_script.f_cur_obj_update) [] t m' vr.
 Definition turn_x (id : ident) : Prop := forall k rs m m', A m -> PW m -> EX m -> OW.tsa G m = false -> OW.rings m pool la = Some rs -> In k (nth 9 rs []) ->
   OW.runs G pool m k id = true -> UPD k m m' -> EXT k m m'.
+(* a coin formation's lists: same_scr is proved inside CoinHold.coin_core (not exported); LSR as ScriptHold.own_lsr has it *)
+Hypothesis Hcoin_x : forall L k rs m m', (L = 11 \/ L = 9)%nat -> A m -> PW m -> EX m -> OW.rings m pool la = Some rs -> In k (nth L rs []) ->
+  OW.runs G pool m k OW.COINF = true -> UPD k m m' -> OtherKeep.same_scr pool k m m' /\ ListRel.LSR G k m m'.
 Hypothesis Hbox_x : turn_x OW.BOXS.
 Hypothesis Hlid_x : turn_x OW.LIDS.
 
@@ -213,10 +217,13 @@ Proof.
   exact (keep_ex m2 m' k fl gol gmo sdp gdi PB no so rs fs L C E5 (pb_glob lp PB Np) Ik HL K S X Bk R Vw Gx O' Hx2).
 Qed.
 Lemma coin_ex : forall L rs k m m', A m -> A m' -> EX m -> OW.rings m pool la = Some rs -> (L = 11 \/ L = 9)%nat -> In k (nth L rs []) -> OW.runs G pool m k OW.COINF = true ->
-  XR (fun PB no m2 => SurfSame.LK lp PB no m2 m' /\ OtherKeep.same_scr pool k m2 m' /\ ListRel.LSR G k m2 m' /\ PBP PB no m2) rs k m m' -> EX m'.
+  XR (fun PB no m2 => SurfSame.LK lp PB no m2 m' /\ PBP PB no m2) rs k m m' -> EX m'.
 Proof.
   intros L rs k m m' HA HA' Hx Rg HL Ik Rk X.
-  refine (xr_ex _ L rs k m m' HA HA' Hx Rg HL Ik X _). intros m2 PB no T HP2 Hx2 _ (LKm & S & Y & Q0).
+  refine (xr_ex _ L rs k m m' HA HA' Hx Rg HL Ik X _). intros m2 PB no T HP2 Hx2 U (LKm & Q0).
+  pose proof (tw_s _ _ _ _ _ _ _ _ _ T) as Sv. pose proof (rings_same lp pool la Hl m m2 Sv) as Er. rewrite Rg in Er.
+  pose proof Rk as Rk2. rewrite <- (runs_same lp pool m m2 k OW.COINF Sv) in Rk2.
+  destruct (Hcoin_x L k rs m2 m' HL (tw_a _ _ _ _ _ _ _ _ _ T) HP2 Hx2 Er Ik Rk2 U) as (S & Y).
   split; [ exact S | split; [ exact Y | split ] ].
   - (* a coin formation is no lid *)
     intros RL _. rewrite (runs_same lp pool m m2 k OW.LIDS (tw_s _ _ _ _ _ _ _ _ _ T)), (not_lids lp pool m k _ Rk ltac:(vm_compute; reflexivity)) in RL. discriminate RL.
