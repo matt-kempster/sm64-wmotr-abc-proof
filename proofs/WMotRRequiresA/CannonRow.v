@@ -450,7 +450,10 @@ Proof.
       | exact (CM 136 Mint32 ltac:(mem_tac))
       | exact (CO NUMCOLL_OFF Mint16signed ltac:(mem_tac))
       | apply MarioFoot.coll4; apply CO; mem_tac
-      | exact (CO 504 Mfloat32 ltac:(mem_tac)) ] |].
+      | exact (CO 504 Mfloat32 ltac:(mem_tac))
+      | intros U k dd ch Rk Ap (I1 & I2 & _); destruct (US0 U) as (k0 & Rk0 & Euo); destruct (Z.eq_dec k k0) as [-> | Nk];
+          [ right; rewrite <- Euo; exists yc; exact (conj Hyc P1) | left; apply (OBK k dd ch Ap I1 I2); rewrite Euo; exact (UAP k k0 Nk) ]
+      | intros dd ch I; exact (CO dd ch (fk_own RM RO RLD dd ch I)) ] |].
   (* the region list, through E' *)
   assert (RL' : map (den G m E') (wargs (R0P G)) = RL0 ++ [Some (Vptr bo uo)]).
   { rewrite <- RL. eapply map_den_ext; [| exact X].

@@ -815,12 +815,12 @@ Section IF.
   Definition slot_prot (k d : Z) : Prop :=
     (k = km /\ 112 <= d < 136)
     \/ (coll_at k /\ 304 <= d < 308)
-    \/ (460 <= d < 464) \/ (524 <= d < 528)
+    \/ (460 <= d < 504) \/ (524 <= d < 528)   (* the script VM's words, respawnInfoType; behavior *)
     (* C15: in every slot oPosY, hitboxHeight, hitboxDownOffset (a collided
        pole's coll_pole_ok cells: no handler writes them) *)
     \/ (164 <= d < 168) \/ (504 <= d < 512) \/ (520 <= d < 524)
     (* 2026-12-24: every slot's header (gfx), and Mario's own oInteractStatus *)
-    \/ (0 <= d < 136) \/ (k = km /\ 308 <= d < 312)
+    \/ (0 <= d < 136) \/ (k = km /\ (308 <= d < 312 \/ 140 <= d < 144 \/ 604 <= d < 608))   (* oFlags, respawnInfo *)
     (* 2026-12-26: a collided object keeps all but its oInteractStatus *)
     \/ (k <> km /\ (d < 308 \/ 312 <= d))
     (* one handler's call: his object's oPosX .. oPosZ *)

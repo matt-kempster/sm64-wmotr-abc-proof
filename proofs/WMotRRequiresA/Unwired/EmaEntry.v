@@ -236,6 +236,8 @@ Proof using All.
   - apply KO. unfold NUMCOLL_OFF. lia.
   - intros i I. apply KO. unfold COLL_OFF. lia.
   - apply KO. lia.
+  - intros dd ch I. apply KO. unfold FfKeepCheck.own_cells in I. cbn [In] in I.
+    repeat (destruct I as [I | I]; [ injection I as <- <-; cbn [size_chunk]; lia | ]). destruct I.
 Qed.
 
 (* ---- 3. the handler ---- *)
