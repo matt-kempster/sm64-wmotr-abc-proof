@@ -29,7 +29,7 @@ From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import FfWorld AnimData AnimWorld RenderKeep BhvVM.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep PlatformKeep ClearKeep BhvStep.
-From SM64.Proofs.WMotRRequiresA Require ObjExit ObjVmSwap ObjFamily ObjSelf ObjFrame ObjAlloc ObjCreate BhvKeep NvTab SpawnPc UnloadRows.
+From SM64.Proofs.WMotRRequiresA Require ObjExit ObjVmSwap ObjFamily ObjSelf ObjFrame ObjAlloc ObjCreate BhvKeep NvTab SpawnPc UnloadRows StepFree.
 From SM64.Proofs Require Interp.CMem.
 Module CM := SM64.Proofs.Interp.CMem.
 Import ListNotations.
@@ -817,6 +817,14 @@ Section GSFR.
   Lemma cmd1 : forall j, OW.ld32 g1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (j * OW.OSZ + OW.O_CMD).
   Proof.
     intros j. unfold OW.ld32. rewrite !CM.load_eq. apply LK; unfold win, OW.O_CMD, OW.OSZ; cbn [size_chunk]; lia.
+  Qed.
+  Lemma sfr1 : forall bm, RenderKeep.phiw lp bm g -> StepFree.sfr G g g1.
+  Proof.
+    intros bm Hphi. apply (StepFree.sfr_ld lp bm g g1 Hphi). intros b z _ K. apply LX.
+    - exact (StepFree.kb_ne G _ pool Hpool eq_refl b K).
+    - intros (id & Hid & Hs). refine (StepFree.kb_ne G id b Hs _ b K eq_refl).
+      assert (A : forallb (fun x => negb (existsb (Pos.eqb x) StepFree.sfr_ids)) ObjFrame.allow_n = true) by (vm_compute; reflexivity).
+      exact (proj1 (negb_true_iff _) (proj1 (forallb_forall _ _) A id Hid)).
   Qed.
   Lemma tsa1 : OW.tsa G g1 = OW.tsa G g.
   Proof.

@@ -22,7 +22,7 @@ From SM64.Proofs Require Import Generic.ClosedMem Generic.ClightClosed.
 From SM64.Proofs Require Import HeightInvariant WMotRWorld FrameSplit.
 From SM64.Proofs.WMotRRequiresA Require Import BhvVM.
 From SM64.Proofs.WMotRRequiresA Require FpuFloor ObjWorld PollKeep ClearKeep BhvStep ObjExit ObjFamily BhvKeep
-  ObjSelf ObjFrame NvTab SpawnNv GsfrKeep SlotHole ObjInv ObjRows EnvSwap PreKeep.
+  ObjSelf ObjFrame NvTab SpawnNv GsfrKeep SlotHole ObjInv ObjRows EnvSwap PreKeep StepFree.
 From SM64.Proofs.WMotRRequiresA Require ObjFlags TailFoot TailPe PostWalk TailRun.
 From SM64.Proofs Require Interp.CMem.
 Module CM := SM64.Proofs.Interp.CMem.
@@ -163,7 +163,7 @@ Section POST.
   Hypothesis Xs : forall g g1, Pobjc g -> Pobjc g1 ->
     (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings g1 pool la = OW.rings g pool la) ->
     (forall j, OW.ld32 g1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 g pool (j * OW.OSZ + OW.O_CMD)) ->
-    OW.tsa G g1 = OW.tsa G g -> X g -> X g1.
+    OW.tsa G g1 = OW.tsa G g -> StepFree.sfr G g g1 -> X g -> X g1.
   Notation cur := (BhvStep.cur go pool oc).
   Notation Vo := (BhvStep.Vo lp pool oc).
   Notation GR := (ObjRows.GR lp pool oc bcc nb0).
@@ -442,7 +442,8 @@ Section POST.
       - intros b0 Hb'. destruct (gp b0) as [[b1 d] |] eqn:E; [ | contradiction ]. exact (closed_valid_mapped _ _ _ _ _ Hcl E).
       - intros b0 ofs b' o' Hb' L. exact (closed_load gp g0 Mptr b0 _ _ Hcl Hb' L). }
     split; [ exact HP2 | split; [ exact (PR.h_vo lp pool k0 H _ B1 B3 g0 gn CHg sg (PK.vm_depth sg Hsg) HV) | ] ].
-    exact (Xs g0 gn Hp HP2 Rng Cmd (PR.h_tsa lp pool k0 Hpool H _ g0 gn CHg) HX0).
+    exact (Xs g0 gn Hp HP2 Rng Cmd (PR.h_tsa lp pool k0 Hpool H _ g0 gn CHg)
+             (PR.h_sfr lp bm pool k0 Hpool H _ g0 gn CHg (proj1 (proj2 Hp))) HX0).
   Qed.
 
   (* ---- a pinned slot ---- *)

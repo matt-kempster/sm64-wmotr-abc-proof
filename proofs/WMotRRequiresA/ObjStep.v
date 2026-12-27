@@ -42,7 +42,7 @@ From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing PollKeep ClearKeep BhvS
   ObjStepSplit UnloadRows RenderAnim RenderKeep FpuFloor ObjSelf BhvKeep.
 From SM64.Proofs.WMotRRequiresA Require ObjInv ObjExit ObjRows ObjGfl ObjFld ObjFldLo FieldWin FieldWinCensus.
 From SM64.Proofs.WMotRRequiresA Require ObjAnchor NativeDone StoreKeeps HsKeep HbKeep LcdKeep TyPosKeep.
-From SM64.Proofs.WMotRRequiresA Require ObjFlags RestKeep SpawnOw SpawnRow NvTab NativeVals GsfrKeep PreKeep PostKeep.
+From SM64.Proofs.WMotRRequiresA Require ObjFlags RestKeep SpawnOw SpawnRow StepFree NvTab NativeVals GsfrKeep PreKeep PostKeep.
 From SM64.Proofs.WMotRRequiresA Require CtrLoop CtrCall.
 From SM64.Proofs Require Generic.ClosedMem.
 Import ListNotations.
@@ -464,7 +464,7 @@ Section STEP.
     forall pool hd k m m1, Genv.find_symbol G OLP._gObjectPool = Some pool -> Pobjl m -> Pobjl m1 ->
       (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings m1 pool la = OW.rings m pool la) ->
       (forall j, OW.ld32 m1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 m pool (j * OW.OSZ + OW.O_CMD)) ->
-      OW.tsa G m1 = OW.tsa G m ->
+      OW.tsa G m1 = OW.tsa G m -> StepFree.sfr G m m1 ->
       XF hd pool k m -> XF hd pool k m1.
 
   (* the ghost fact puts slot k in a ring (2026-11-09: ObjAnchor's re-anchor
@@ -485,14 +485,14 @@ Section STEP.
 
   (* the ghost fact carries across a re-anchor (ObjAnchor): slot k from
      one family state to another, the other slots' commands, the rings and
-     the time-stop state unchanged *)
+     the time-stop state unchanged; s1 is past the cannon's prologue *)
   Definition xf_mix (XF : val -> block -> Z -> mem -> Prop) : Prop :=
     forall pool hd k s0 s1 m m1, Genv.find_symbol G OLP._gObjectPool = Some pool -> 0 <= k < OW.NSLOT ->
       ObjFamily.Qfam (v_s s0) s1 -> Pobjl m -> Pobjl m1 ->
       BhvStep.Vo lp pool (k * OW.OSZ) m s0 -> BhvStep.Vo lp pool (k * OW.OSZ) m1 s1 ->
       (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings m1 pool la = OW.rings m pool la) ->
       (forall j, j <> k -> OW.ld32 m1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 m pool (j * OW.OSZ + OW.O_CMD)) ->
-      OW.tsa G m1 = OW.tsa G m -> XF hd pool k m -> XF hd pool k m1.
+      OW.tsa G m1 = OW.tsa G m -> v_s s1 = OW.CANS /\ (7 <= v_i s1)%nat -> XF hd pool k m -> XF hd pool k m1.
 
   (* the ghost fact carries across a spawn (SpawnRow): one slot at a ring's
      tail, off the free list or evicted from ring 12 (SpawnRow.popped), running a script of no box and no lid *)
@@ -547,10 +547,10 @@ Section STEP.
   Qed.
 
   Lemma xr_st : forall ls, xf_st (XR ls).
-  Proof. intros ls pool hd k m m1 Hp _ HP1 R _ _ HX. exact (xr_tr ls hd pool k m m1 HX HP1 R Hp). Qed.
+  Proof. intros ls pool hd k m m1 Hp _ HP1 R _ _ _ HX. exact (xr_tr ls hd pool k m m1 HX HP1 R Hp). Qed.
 
   Lemma xr_mix : forall ls, xf_mix (XR ls).
-  Proof. intros ls pool hd k s0 s1 m m1 Hp _ _ _ HP1 _ _ R _ _ HX. exact (xr_tr ls hd pool k m m1 HX HP1 R Hp). Qed.
+  Proof. intros ls pool hd k s0 s1 m m1 Hp _ _ _ HP1 _ _ R _ _ _ HX. exact (xr_tr ls hd pool k m m1 HX HP1 R Hp). Qed.
 
   (* ---- the terrain ghost fact: the ring, and the bookkeeping from m0 ---- *)
   Definition XT (ls : list nat) (m0 : mem) (hd : val) (pool : block) (k : Z) : mem -> Prop :=
@@ -560,8 +560,8 @@ Section STEP.
 
   Lemma xt_st : forall ls m0, xf_st (XT ls m0).
   Proof.
-    intros ls m0 pool hd k m m1 Hp HP HP1 R C T (HX & A).
-    split; [ exact (xr_st ls pool hd k m m1 Hp HP HP1 R C T HX) | ].
+    intros ls m0 pool hd k m m1 Hp HP HP1 R C T Sf (HX & A).
+    split; [ exact (xr_st ls pool hd k m m1 Hp HP HP1 R C T Sf HX) | ].
     apply (ter_abd_tr G m0 m m1 A); [ | intros pool2 la Sp2 Sl; exact (rings_some m pool2 la HP Sp2 Sl) ].
     apply ter_abd_same; [ exact T | | ].
     - intros pool2 la Sp2 Sl. rewrite Hp in Sp2. injection Sp2 as <-. exact (R la Sl).
@@ -571,8 +571,8 @@ Section STEP.
 
   Lemma xt_mix : forall ls m0, xf_mix (XT ls m0).
   Proof.
-    intros ls m0 pool hd k s0 s1 m m1 Hp Hk HQ HP HP1 V0 V1 R C T (HX & A).
-    split; [ exact (xr_mix ls pool hd k s0 s1 m m1 Hp Hk HQ HP HP1 V0 V1 R C T HX) | ].
+    intros ls m0 pool hd k s0 s1 m m1 Hp Hk HQ HP HP1 V0 V1 R C T Ps (HX & A).
+    split; [ exact (xr_mix ls pool hd k s0 s1 m m1 Hp Hk HQ HP HP1 V0 V1 R C T Ps HX) | ].
     apply (ter_abd_tr G m0 m m1 A); [ | intros pool2 la Sp2 Sl; exact (rings_some m pool2 la HP Sp2 Sl) ].
     apply ter_abd_same; [ exact T | | ].
     - intros pool2 la Sp2 Sl. rewrite Hp in Sp2. injection Sp2 as <-. exact (R la Sl).
@@ -663,7 +663,7 @@ Section STEP.
      grow by a slot with no surface budget ---- *)
   Lemma xr_spawn : forall ls, xf_spawn (XR ls).
   Proof.
-    intros ls pool hd k Hp Hk g g1 kn i HP HP1 _ Hi Nkn HR _ _
+    intros ls pool hd k Hp Hk g g1 kn i HP HP1 _ Hi Nkn HR _ _ _
       ((pool' & la & rs & i0 & k0 & (Sp & Sl & (fl & gol & gmo & sdp & gdi & fs & S3 & S4 & S5 & S6 & S7 & C)) & Hi0 & Ehd & Hk0 & Ev) & Hd).
     rewrite Hp in Sp. injection Sp as <-.
     destruct (HR la Sl) as (rs2 & rs3 & R1 & Pop & _ & R2).
@@ -686,8 +686,8 @@ Section STEP.
 
   Lemma xt_spawn : forall ls m0, xf_spawn (XT ls m0).
   Proof.
-    intros ls m0 pool hd k Hp Hk g g1 kn i HP HP1 T Hi Nkn HR Sd Hj (HX & A).
-    split; [ exact (xr_spawn ls pool hd k Hp Hk g g1 kn i HP HP1 T Hi Nkn HR Sd Hj HX) | ].
+    intros ls m0 pool hd k Hp Hk g g1 kn i HP HP1 T Hi Nkn HR Sd Sf Hj (HX & A).
+    split; [ exact (xr_spawn ls pool hd k Hp Hk g g1 kn i HP HP1 T Hi Nkn HR Sd Sf Hj HX) | ].
     apply (ter_abd_tr G m0 g g1 A); [ | intros pool2 la Sp2 Sl; exact (rings_some g pool2 la HP Sp2 Sl) ].
     split; [ exact T | ]. intros pool2 la rs rs' Sp2 Sl E E'. rewrite Hp in Sp2. injection Sp2 as <-.
     destruct (HR la Sl) as (rs2 & rs3 & R1 & Pop & Nk & R2). rewrite R1 in E. injection E as ->. rewrite R2 in E'. injection E' as <-.
@@ -726,11 +726,12 @@ Section STEP.
     - apply (vo_unch lp pool (k * OW.OSZ) m m1 st0 Hd); [ | exact HV ].
       apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros z Hz' (_ & Hz2).
       unfold OW.O_CMD in Hz2. cbn [size_chunk] in Hz'. lia.
-    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | exact HX ].
+    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | | exact HX ].
       + intros la Sl. apply (ObjGfl.gfl_rings pool k m m1 Mint16signed _ i Hz S la). apply (SNE _ _ _ _ Sl Hp); idne.
       + intros j. rewrite !ld32_load. apply (Mem.load_store_other _ _ _ _ _ _ S). right.
         unfold OW.OSZ, OW.O_CMD. cbn [size_chunk]. lia.
       + apply tsa_ld. intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ S). left. apply (SNE _ _ _ _ Sb Hp); idne.
+      + exact (StepFree.sfr_store lp bm m m1 _ _ pool _ _ (proj1 (proj2 HP)) Hp eq_refl S).
   Qed.
 
   Lemma bb_g : forall XF, xf_st XF -> forall pool hd k st0,
@@ -781,7 +782,7 @@ Section STEP.
     - apply (vo_unch lp pool (k * OW.OSZ) m m1 st0 (PK.vm_depth st0 H0)); [ | exact HV ].
       apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros z Hz' (_ & Hz2).
       unfold OW.O_CMD, OW.O_FLAGS in *. cbn [size_chunk] in Hz'. lia.
-    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | exact HX ].
+    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | | exact HX ].
       + intros la Sl. apply rings_link.
         * intros j _. rewrite !ld32_load.
           split; apply (Mem.load_store_other _ _ _ _ _ _ S); right;
@@ -791,6 +792,7 @@ Section STEP.
       + intros j. rewrite !ld32_load. apply (Mem.load_store_other _ _ _ _ _ _ S). right.
         unfold OW.OSZ, OW.O_CMD, OW.O_FLAGS. cbn [size_chunk]. lia.
       + apply tsa_ld. intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ S). left. apply (SNE _ _ _ _ Sb Hp); idne.
+      + exact (StepFree.sfr_store lp bm m m1 _ _ pool _ _ (proj1 (proj2 HP)) Hp eq_refl S).
   Qed.
 
   (* ---- the field form (ObjFld, 2026-11-08): a non-pointer store into
@@ -822,10 +824,11 @@ Section STEP.
       apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros z Hz' (_ & Hz2).
       destruct Hdn as (D1 & D2 & _). cbn [size_chunk] in Hz'. pose proof (size_chunk_pos ch).
       unfold OW.O_CMD, OW.OSZ, OW.NSLOT in *. lia.
-    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | exact HX ].
+    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | | exact HX ].
       + intros la Sl. eapply ObjFld.fld_rings; try eassumption. apply (SNE _ _ _ _ Sl Hp); idne.
       + intros j. rewrite !ld32_load. eapply ObjFld.fld_vm; try eassumption; unfold OW.O_CMD, OW.OSZ; cbn [size_chunk]; lia.
       + apply tsa_ld. intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ S). left. apply (SNE _ _ _ _ Sb Hp); idne.
+      + exact (StepFree.sfr_store lp bm m m1 _ _ pool _ _ (proj1 (proj2 HP)) Hp eq_refl S).
   Qed.
 
   Lemma fld_gt : forall XF, xf_st XF -> forall pool hd k js st0 m m1 ch z0 v d n,
@@ -1036,12 +1039,13 @@ Section STEP.
     - apply (vo_unch lp pool (k * OW.OSZ) g g1 st0 (PK.vm_depth st0 H0)); [ | exact HV ].
       eapply Mem.unchanged_on_implies; [ exact (BhvStep.seed_ch_psd sb _ _ C) | ].
       intros b o (-> & _) _. exact Hps.
-    - apply (Hxs pool hd k g g1 Hp HP HP1); [ | | | exact HX ].
+    - apply (Hxs pool hd k g g1 Hp HP HP1); [ | | | | exact HX ].
       + intros la Sl. apply rings_link.
         * intros j _. rewrite !ld32_load. split; apply (seed_ld sb g g1 C); exact Hps.
         * intros z. rewrite !ld32_load. apply (seed_ld sb g g1 C). apply (SNE _ _ _ _ Sl Hsb); idne.
       + intros j. rewrite !ld32_load. apply (seed_ld sb g g1 C). exact Hps.
       + apply tsa_ld. intros b Sb. apply (seed_ld sb g g1 C). apply (SNE _ _ _ _ Sb Hsb); idne.
+      + exact (StepFree.sfr_ld lp bm g g1 (proj1 (proj2 HP)) (fun b z _ Kb => seed_ld sb g g1 C Mint32 b z (StepFree.kb_ne G _ sb Hsb eq_refl b Kb))).
   Qed.
 
   (* SET_INT_RAND_RSHIFT (opcode 19): its field is a window (win_op) *)
@@ -1092,7 +1096,7 @@ Section STEP.
     - apply (vo_unch lp pool (k * OW.OSZ) m m1 st0 (PK.vm_depth st0 H0)); [ | exact HV ].
       apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros z Hz' (_ & Hz2).
       rewrite Hch in Hz'. unfold OW.O_CMD in *. lia.
-    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | exact HX ].
+    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | | exact HX ].
       + intros la Sl. apply rings_link.
         * intros j _. rewrite !ld32_load.
           split; apply (Mem.load_store_other _ _ _ _ _ _ S); right; rewrite Hch;
@@ -1102,6 +1106,7 @@ Section STEP.
       + intros j. rewrite !ld32_load. apply (Mem.load_store_other _ _ _ _ _ _ S). right. rewrite Hch.
         unfold OW.OSZ, OW.O_CMD. cbn [size_chunk]. lia.
       + apply tsa_ld. intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ S). left. apply (SNE _ _ _ _ Sb Hp); idne.
+      + exact (StepFree.sfr_store lp bm m m1 _ _ pool _ _ (proj1 (proj2 HP)) Hp eq_refl S).
   Qed.
 
   Lemma f27 : forall k, k * OW.OSZ + 136 + 4 * 27 = k * OW.OSZ + OW.O_HSCOUNT.
@@ -1163,7 +1168,7 @@ Section STEP.
     - apply (vo_unch lp pool (k * OW.OSZ) m m1 st0 (PK.vm_depth st0 H0)); [ | exact HV ].
       apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros z Hz' (_ & Hz2).
       rewrite Hch in Hz'. unfold OW.O_CMD in *. lia.
-    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | exact HX ].
+    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | | exact HX ].
       + intros la Sl. apply rings_link.
         * intros j _. rewrite !ld32_load.
           split; apply (Mem.load_store_other _ _ _ _ _ _ S); right; rewrite Hch;
@@ -1173,6 +1178,7 @@ Section STEP.
       + intros j. rewrite !ld32_load. apply (Mem.load_store_other _ _ _ _ _ _ S). right. rewrite Hch.
         unfold OW.OSZ, OW.O_CMD in *. cbn [size_chunk]. lia.
       + apply tsa_ld. intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ S). left. apply (SNE _ _ _ _ Sb Hp); idne.
+      + exact (StepFree.sfr_store lp bm m m1 _ _ pool _ _ (proj1 (proj2 HP)) Hp eq_refl S).
   Qed.
 
   (* SET_HITBOX (opcode 35) outside the pole window: bhvMario's word is the
@@ -1268,7 +1274,7 @@ Section STEP.
     - apply (vo_unch lp pool (k * OW.OSZ) m m1 st0 (PK.vm_depth st0 H0)); [ | exact HV ].
       apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros z Hz' (_ & Hz2).
       rewrite Hch in Hz'. unfold OW.O_CMD in *. lia.
-    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | exact HX ].
+    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | | exact HX ].
       + intros la Sl. apply rings_link.
         * intros j _. rewrite !ld32_load.
           split; apply (Mem.load_store_other _ _ _ _ _ _ S); right; rewrite Hch;
@@ -1278,6 +1284,7 @@ Section STEP.
       + intros j. rewrite !ld32_load. apply (Mem.load_store_other _ _ _ _ _ _ S). right. rewrite Hch.
         unfold OW.OSZ, OW.O_CMD in *. cbn [size_chunk]. lia.
       + apply tsa_ld. intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ S). left. apply (SNE _ _ _ _ Sb Hp); idne.
+      + exact (StepFree.sfr_store lp bm m m1 _ _ pool _ _ (proj1 (proj2 HP)) Hp eq_refl S).
   Qed.
 
   Lemma f160 : Vsingle (Float32.of_int (Int.repr 160)) = Vsingle OW.MH_160.
@@ -1589,7 +1596,7 @@ Section STEP.
     - apply (vo_unch lp pool (k * OW.OSZ) m m1 st0 (PK.vm_depth st0 H0)); [ | exact HV ].
       apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S'). intros z Hz' (_ & Hz2).
       cbn [size_chunk] in Hz'. unfold OW.O_CMD, OW.O_COLL in *. lia.
-    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | exact HX ].
+    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | | exact HX ].
       + intros la' Sl. apply rings_link.
         * intros j _. rewrite !ld32_load.
           split; apply (Mem.load_store_other _ _ _ _ _ _ S'); right;
@@ -1599,6 +1606,7 @@ Section STEP.
       + intros j. rewrite !ld32_load. apply (Mem.load_store_other _ _ _ _ _ _ S'). right.
         unfold OW.OSZ, OW.O_CMD, OW.O_COLL in *. cbn [size_chunk]. lia.
       + apply tsa_ld. intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ S'). left. apply (SNE _ _ _ _ Sb Hp); idne.
+      + exact (StepFree.sfr_store lp bm m m1 _ _ pool _ _ (proj1 (proj2 HP)) Hp eq_refl S').
   Qed.
 
   (* ---- M24 (TyPosKeep): a non-pointer store into slot k's interact type
@@ -1642,7 +1650,7 @@ Section STEP.
     - apply (vo_unch lp pool (k * OW.OSZ) m m1 st0 (PK.vm_depth st0 H0)); [ | exact HV ].
       apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros z Hz' (_ & Hz2).
       rewrite Hch in Hz'. unfold OW.O_CMD in *. lia.
-    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | exact HX ].
+    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | | exact HX ].
       + intros la Sl. apply rings_link.
         * intros j _. rewrite !ld32_load.
           split; apply (Mem.load_store_other _ _ _ _ _ _ S); right; rewrite Hch;
@@ -1652,6 +1660,7 @@ Section STEP.
       + intros j. rewrite !ld32_load. apply (Mem.load_store_other _ _ _ _ _ _ S). right. rewrite Hch.
         unfold OW.OSZ, OW.O_CMD in *. cbn [size_chunk]. lia.
       + apply tsa_ld. intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ S). left. apply (SNE _ _ _ _ Sb Hp); idne.
+      + exact (StepFree.sfr_store lp bm m m1 _ _ pool _ _ (proj1 (proj2 HP)) Hp eq_refl S).
   Qed.
 
   (* a type-writing word of st (TyPosKeep.ty_ok_b), carried to st0 by the family *)
@@ -1867,10 +1876,11 @@ Section STEP.
       apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros z Hz' (_ & Hz2).
       destruct Hdn as (D1 & D2). cbn [size_chunk] in Hz'. pose proof (size_chunk_pos ch).
       unfold OW.O_CMD, OW.OSZ, OW.NSLOT in *. lia.
-    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | exact HX ].
+    - apply (Hxs pool hd k m m1 Hp HP HP1); [ | | | | exact HX ].
       + intros la Sl. eapply ObjFldLo.fld_rings_lo; try eassumption. apply (SNE _ _ _ _ Sl Hp); idne.
       + intros j. rewrite !ld32_load. eapply ObjFldLo.fld_vm_lo; try eassumption; unfold OW.O_CMD, OW.OSZ; cbn [size_chunk]; lia.
       + apply tsa_ld. intros b Sb. apply (Mem.load_store_other _ _ _ _ _ _ S). left. apply (SNE _ _ _ _ Sb Hp); idne.
+      + exact (StepFree.sfr_store lp bm m m1 _ _ pool _ _ (proj1 (proj2 HP)) Hp eq_refl S).
   Qed.
 
   Lemma fld_lo_g : forall XF, xf_st XF -> forall pool hd k st0 m m1 ch z0 v d n,
@@ -2032,15 +2042,17 @@ Section STEP.
   Lemma ffs_ids : forall id, In id FloorList.ff_statics ->
     ClearKeep.gs_ok id = true /\ existsb (Pos.eqb id) PK.ow_ids = false
     /\ existsb (Pos.eqb id) (map v_s vm_tab ++ ObjWorld.BH3) = false
-    /\ existsb (Pos.eqb id) [OLP._gObjectPool; OLP._gObjectListArray; surface_load._gTimeStopState] = false.
+    /\ existsb (Pos.eqb id) [OLP._gObjectPool; OLP._gObjectListArray; surface_load._gTimeStopState] = false
+    /\ existsb (Pos.eqb id) StepFree.sfr_ids = false.
   Proof.
     assert (A : forallb (fun id => ClearKeep.gs_ok id && negb (existsb (Pos.eqb id) PK.ow_ids)
                   && negb (existsb (Pos.eqb id) (map v_s vm_tab ++ ObjWorld.BH3))
-                  && negb (existsb (Pos.eqb id) [OLP._gObjectPool; OLP._gObjectListArray; surface_load._gTimeStopState]))
+                  && negb (existsb (Pos.eqb id) [OLP._gObjectPool; OLP._gObjectListArray; surface_load._gTimeStopState])
+                  && negb (existsb (Pos.eqb id) StepFree.sfr_ids))
                   FloorList.ff_statics = true) by (vm_compute; reflexivity).
     intros id Hin. pose proof (proj1 (forallb_forall _ _) A id Hin) as B. cbv beta in B.
-    apply andb_prop in B as [B B4]. apply andb_prop in B as [B B3]. apply andb_prop in B as [B1 B2].
-    apply negb_true_iff in B2, B3, B4. exact (conj B1 (conj B2 (conj B3 B4))).
+    apply andb_prop in B as [B B5]. apply andb_prop in B as [B B4]. apply andb_prop in B as [B B3]. apply andb_prop in B as [B1 B2].
+    apply negb_true_iff in B2, B3, B4, B5. exact (conj B1 (conj B2 (conj B3 (conj B4 B5)))).
   Qed.
 
   Lemma ss_gp : forall XF, xf_st XF -> forall pool hd k st0 g g1,
@@ -2050,7 +2062,7 @@ Section STEP.
   Proof.
     intros XF Hxs pool hd k st0 g g1 Hp H0 HG C.
     induction C as [| g1 id b ch i g2 _ IH Hin Hs S]; [ exact HG | ].
-    destruct IH as (HP & HV & HX). destruct (ffs_ids id Hin) as (N1 & N2 & N3 & N4).
+    destruct IH as (HP & HV & HX). destruct (ffs_ids id Hin) as (N1 & N2 & N3 & N4 & N5).
     cbn [existsb] in N4. apply orb_false_iff in N4 as (A1 & N4). apply orb_false_iff in N4 as (A2 & N4).
     apply orb_false_iff in N4 as (A3 & _).
     assert (NE : forall x bx, Genv.find_symbol G x = Some bx -> Pos.eqb id x = false -> bx <> b).
@@ -2064,12 +2076,13 @@ Section STEP.
     split; [ exact HP1 | split ].
     - apply (vo_unch lp pool (k * OW.OSZ) g1 g2 st0 (PK.vm_depth st0 H0)); [ | exact HV ].
       apply (Mem.store_unchanged_on _ _ _ _ _ _ _ S). intros z _ (E & _). exact (Hps (eq_sym E)).
-    - apply (Hxs pool hd k g1 g2 Hp HP HP1); [ | | | exact HX ].
+    - apply (Hxs pool hd k g1 g2 Hp HP HP1); [ | | | | exact HX ].
       + intros la Sl. apply rings_link.
         * intros j _. rewrite !ld32_load. split; apply LO; exact Hps.
         * intros z. rewrite !ld32_load. apply LO. exact (NE _ _ Sl A2).
       + intros j. rewrite !ld32_load. apply LO. exact Hps.
       + apply tsa_ld. intros x Sx. apply LO. exact (NE _ _ Sx A3).
+      + exact (StepFree.sfr_ld lp bm g1 g2 (proj1 (proj2 HP)) (fun x z _ Kb => LO Mint32 x z (StepFree.kb_ne G _ b Hs N5 x Kb))).
   Qed.
 
   (* DROP_TO_FLOOR at the ghost: the statics, then oPosY and oMoveFlags of a
@@ -2137,7 +2150,7 @@ Section STEP.
     assert (LP : forall z, OW.ld32 g1 pool z = OW.ld32 g pool z).
     { intros z. rewrite !ld32_load. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sym_valid_P g _ _ HP Hp)).
       intros; exact Hpb. }
-    apply (Hxs pool hd k g g1 Hp HP HP1); [ | intros j; exact (LP _) | | exact HX ].
+    apply (Hxs pool hd k g g1 Hp HP HP1); [ | intros j; exact (LP _) | | | exact HX ].
     - intros la Sl. apply rings_link; [ intros j _; split; apply LP | ].
       assert (Hlb : la <> bm) by (apply (SNE _ _ _ _ Sl Hbm_sym); idne).
       intros z. rewrite !ld32_load. apply (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sym_valid_P g _ _ HP Sl)).
@@ -2147,6 +2160,7 @@ Section STEP.
         destruct (Genv.find_symbol ge id) as [bt |] eqn:Et; [ | reflexivity ] end.
       assert (Htb : bt <> bm) by (apply (SNE _ _ _ _ Et Hbm_sym); idne).
       rewrite (Mem.load_unchanged_on_1 _ _ _ _ _ _ U (sym_valid_P g _ _ HP Et)); [ reflexivity | intros; exact Htb ].
+    - exact (StepFree.sfr_unch lp bm g g1 _ (proj1 (proj2 HP)) U (fun b _ _ Kb => StepFree.kb_ne G _ bm Hbm_sym eq_refl b Kb)).
   Qed.
 
   (* ---- cur_obj_update on slot k: entry, cou_real, exit ---- *)
@@ -2163,10 +2177,11 @@ Section STEP.
     assert (HP1 : Pobjl g1) by exact (GsfrKeep.gsfr_pc lp H12 bm Hbm_sym bc oc0 SafeB Hbc_sym HSafeB_scr HSafeB_gsv
       go pool k st0 st Hp Hk g g1 HP HV Hin HQ Hgen U NV Hav Hnb).
     split; [ exact HP1 | ].
-    refine (Hxs pool hd k g g1 Hp HP HP1 _ _ _ HX).
+    refine (Hxs pool hd k g g1 Hp HP HP1 _ _ _ _ HX).
     - exact (GsfrKeep.rings1 lp go pool k st Hp Hk g g1 U Hav Hnb).
     - exact (GsfrKeep.cmd1 lp go pool k st Hk g g1 U Hav Hnb).
     - exact (GsfrKeep.tsa1 lp go pool k Hp g g1 U Hnb).
+    - exact (GsfrKeep.sfr1 lp go pool k Hp g g1 U Hnb bm (proj1 (proj2 HP))).
   Qed.
 
   Theorem cou_step_g : forall XF, xf_cou XF -> xf_st XF -> xf_ring XF -> xf_ter XF -> xf_mix XF -> xf_spawn XF -> cou_keeps_g XF ->
@@ -2267,11 +2282,11 @@ Section STEP.
        and at its SET_HOME (to s8) *)
     pose proof (ObjAnchor.anchor lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool bcc k Hp HSafeB_scr Hk st0 (Mem.nextblock m)
                   (XF hd pool k) Hst0
-                  (fun s0 s1 m0 m1 HQ HP0 HP1 V0 V1 R C T HX0 => Hxm pool hd k s0 s1 m0 m1 Hp Hk HQ HP0 HP1 V0 V1 R C T HX0)
+                  (fun s0 s1 m0 m1 HQ HP0 HP1 V0 V1 R C T Ps HX0 => Hxm pool hd k s0 s1 m0 m1 Hp Hk HQ HP0 HP1 V0 V1 R C T Ps HX0)
                   (fun g HXg => Hxr pool hd k g Hp Hk HXg)) as ANC.
     pose proof (ObjAnchor.home8 lp bm Hbm_sym bc oc0 SafeB Hbc_sym pool bcc k Hp Hbcc HSafeB_scr (Mem.nextblock m)
                   (XF hd pool k)
-                  (fun s0 s1 m0 m1 HQ HP0 HP1 V0 V1 R C T HX0 => Hxm pool hd k s0 s1 m0 m1 Hp Hk HQ HP0 HP1 V0 V1 R C T HX0)
+                  (fun s0 s1 m0 m1 HQ HP0 HP1 V0 V1 R C T Ps HX0 => Hxm pool hd k s0 s1 m0 m1 Hp Hk HQ HP0 HP1 V0 V1 R C T Ps HX0)
                   (fun g HXg => Hxr pool hd k g Hp Hk HXg)) as HOME.
     (* a cannon's update never starts at word 14: obj_w's trajectory pin
        has no class for it (ObjWorld.ccls 56) *)
@@ -2446,9 +2461,10 @@ Section STEP.
     destruct (x_flg go pool _ ta tb tc (OR5 tc) le m t1 le1 m1 _ Hgo Hoc Hpg Hne eq_refl Hc X1) as (i & S & _).
     destruct (flg_step go pool k m m1 i Hp Hpg S HP Hc) as (HP1 & Hc1 & R1).
     destruct (flg_side pool k m m1 i Hp S) as (C1 & T1).
+    pose proof (StepFree.sfr_store lp bm m m1 _ _ pool _ _ (proj1 (proj2 HP)) Hp eq_refl S) as F1.
     destruct (x_call _ _ _ _ _ _ X2) as ((vr & Hev) & ->).
     destruct (cou_step_g XF Hxc Hxs Hxr Hxt Hxm Hxp K ls go pool hd k m1 t2 m2 vr Hgo Hp Hk HP1 (xr_tr ls hd pool k m m1 HX HP1 R1 Hp)
-                (Hxs pool hd k m m1 Hp HP HP1 R1 C1 T1 HF) Hc1 Hev) as (HP' & HF').
+                (Hxs pool hd k m m1 Hp HP HP1 R1 C1 T1 F1 HF) Hc1 Hev) as (HP' & HF').
     exact (conj HP' (conj HF' eq_refl)).
   Qed.
 
@@ -2469,8 +2485,9 @@ Section STEP.
     destruct (x_gco _ _ _ _ _ _ _ Hv Hpt X1) as (go & Hgo & S1 & -> & _).
     destruct (gco_step go pool k m m1 Hgo Hp S1 HP) as (HP1 & Hc1 & R1).
     destruct (gco_side go pool m m1 _ Hgo Hp S1) as (C1 & T1).
+    pose proof (StepFree.sfr_store lp bm m m1 _ _ go _ _ (proj1 (proj2 HP)) Hgo eq_refl S1) as F1.
     pose proof (xr_tr ls hd pool k m m1 Hin HP1 R1 Hp) as HX1.
-    pose proof (Hxs pool hd k m m1 Hp HP HP1 R1 C1 T1 HF) as HF1.
+    pose proof (Hxs pool hd k m m1 Hp HP HP1 R1 C1 T1 F1 HF) as HF1.
     assert (Hpg : pool <> go) by (apply (SNE _ _ _ _ Hp Hgo); idne).
     assert (Hoc : 0 <= k * OW.OSZ <= 145312) by (unfold OW.OSZ, OW.NSLOT in *; lia).
     assert (Hne : OLP._t'3 <> OLP._t'1) by idne.
@@ -2502,8 +2519,9 @@ Section STEP.
     destruct (x_gco _ _ _ _ _ _ _ Hv Hpt X1) as (go & Hgo & S1 & -> & _).
     destruct (gco_step go pool k m m1 Hgo Hp S1 HP) as (HP1 & Hc1 & R1).
     destruct (gco_side go pool m m1 _ Hgo Hp S1) as (C1 & T1).
+    pose proof (StepFree.sfr_store lp bm m m1 _ _ go _ _ (proj1 (proj2 HP)) Hgo eq_refl S1) as F1.
     pose proof (xr_tr ls hd pool k m m1 Hin HP1 R1 Hp) as HX1.
-    pose proof (Hxs pool hd k m m1 Hp HP HP1 R1 C1 T1 HF) as HF1.
+    pose proof (Hxs pool hd k m m1 Hp HP HP1 R1 C1 T1 F1 HF) as HF1.
     assert (Hpg : pool <> go) by (apply (SNE _ _ _ _ Hp Hgo); idne).
     assert (Hoc : 0 <= k * OW.OSZ <= 145312) by (unfold OW.OSZ, OW.NSLOT in *; lia).
     assert (Hne8 : OLP._t'8 <> OLP._t'6) by idne.
@@ -2538,7 +2556,8 @@ Section STEP.
     - destruct (x_flg go pool _ _ _ _ (AND5 OLP._t'5) _ _ _ _ _ _ Hgo Hoc Hpg Hne5 eq_refl Hc1 XX) as (i & S & _).
       destruct (flg_step go pool k m1 _ i Hp Hpg S HP1 Hc1) as (HP2 & _ & R2).
       destruct (flg_side pool k m1 _ i Hp S) as (C2 & T2).
-      exact (conj HP2 (Hxs pool hd k m1 _ Hp HP1 HP2 R2 C2 T2 HF1)).
+      pose proof (StepFree.sfr_store lp bm m1 _ _ _ pool _ _ (proj1 (proj2 HP1)) Hp eq_refl S) as F2.
+      exact (conj HP2 (Hxs pool hd k m1 _ Hp HP1 HP2 R2 C2 T2 F2 HF1)).
   Qed.
 
   (* ---- THE NON-TERRAIN REST ROWS (XF := XR) ---- *)

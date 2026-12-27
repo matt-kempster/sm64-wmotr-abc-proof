@@ -103,7 +103,7 @@ Section AN.
   Hypothesis HXm : forall s0 s1 m m1, ObjFamily.Qfam (v_s s0) s1 -> Pobjl m -> Pobjl m1 -> Vo m s0 -> Vo m1 s1 ->
     (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings m1 pool la = OW.rings m pool la) ->
     (forall j, j <> k -> OW.ld32 m1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 m pool (j * OW.OSZ + OW.O_CMD)) ->
-    OW.tsa G m1 = OW.tsa G m -> X m -> X m1.
+    OW.tsa G m1 = OW.tsa G m -> v_s s1 = OW.CANS /\ (7 <= v_i s1)%nat -> X m -> X m1.
   Hypothesis HXr : forall g, X g -> forall la rs, Genv.find_symbol G OLP._gObjectListArray = Some la ->
     OW.rings g pool la = Some rs -> In k (concat rs).
 
@@ -342,7 +342,7 @@ Section AN.
         unfold O_POSY, RAW_OFF, OW.O_SIDX; cbn [size_chunk]; lia.
       - intros n f Hn. destruct n; discriminate Hn. }
     assert (X1 : X g1).
-    { apply (HXm st0 ObjInv.sL g g1 HQL HP Pg1 HV0 Vo1); [ | | | exact HX ].
+    { apply (HXm st0 ObjInv.sL g g1 HQL HP Pg1 HV0 Vo1); [ | | | split; [ exact eq_refl | exact (proj1 HviL) ] | exact HX ].
       - intros la2 Sl2.
         exact (CannonKeep.can_rings pool k st0 ObjInv.sL y g (pk g bC 28) g1 Ec EsL HviL
                  (fun ch' b z0 H => pk_load g bC 28 ch' b z0 H) (pk_nb g bC 28) Sg la2
@@ -577,7 +577,7 @@ Section AN.
     { destruct V8 as (Hc8 & Hs8 & _). split; [ exact Hc8 | split; [ exact Hs8 | ] ].
       intros n f Hn. destruct n; discriminate Hn. }
     assert (X8 : X g8).
-    { apply (HXm ObjInv.sL ObjInv.s8 g g8 HQ8 HP Pg8 HV Vo8); [ | | | exact HX ].
+    { apply (HXm ObjInv.sL ObjInv.s8 g g8 HQ8 HP Pg8 HV Vo8); [ | | | split; [ exact eq_refl | exact (Nat.leb_le 7 (v_i ObjInv.s8) eq_refl) ] | exact HX ].
       - intros la2 Sl2. assert (Npl : la2 <> pool) by exact (SNE _ _ _ _ Sl2 Hpool ltac:(vm_compute; discriminate)).
         apply (CannonKeep.rings_eq' g g8 pool la2).
         + intros j off Hoff. unfold OW.ld32. rewrite !CM.load_eq.
