@@ -17,7 +17,7 @@ From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
 From SM64.Generated Require object_list_processor behavior_script memory area level_update camera surface_load behavior_data debug.
 From SM64.Proofs Require Import SymbolicLinking RealFrameLinked LinkedTwelve FpuFloor.
 From SM64.Proofs.WMotRRequiresA Require Import WMotRWorld.
-From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjLoop ObjSelf LinkWalk SurfObj SurfXf.
+From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjRing ObjLoop ObjSelf ObjFrame ObjSpawn LinkWalk SurfObj SurfXf.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame.
 From SM64.Proofs.WMotRRequiresA.Unwired Require LidPlace LidUpd LidView NonTerWalk NonTerTurn OtherKeep MarioKeep SpawnWalk SpawnHold SlotUpd BoxHold CoinHold
   ScriptHold SurfSame SurfSo MarioStage ListRel MarioRaw MarioPart.
@@ -113,7 +113,7 @@ Proof.
   - exact (Ple_trans _ _ _ A1 (proj1 R)).
   - exact (OtherKeep.hk_t _ _ _ _ _ _ _ _ _ _ _ A2 (CH.own_hk lp pool la PB no so Hp Hl k0 rs g Vr N0 F m m' O A1 R A2)).
   - exact (SurfSame.lk_t _ _ _ _ _ _ A3 (CH.own_lk lp pool PB no Hp Gl k0 g N0 PBv F m m' O A1 R)).
-  - exact (ListRel.lsr_trans _ _ _ _ _ A4 (ScriptHold.own_lsr lp pool la Hp Hl k0 g N0 F m m' O A1 R)).
+  - exact (ListRel.lsr_trans _ _ _ _ _ A4 (ScriptHold.own_lsr (LM := 12%nat) lp pool la Hp Hl 1%positive (fun _ => eq_refl) k0 g N0 F m m' O A1 R)).
   - apply (ScriptHold.gx_fr lp F m m' R); [ | exact A5 ]. intros b Sb z Q. destruct (O _ _ Q) as [(E & _) | (id & I & S)].
     + subst b. discriminate (Genv.genv_vars_inj G _ _ Sb Hp).
     + exact (proj1 (oids_off id I) (Genv.genv_vars_inj G _ _ S Sb)).
@@ -163,7 +163,7 @@ Qed.
 (* ---- one particle spawn ---- *)
 Definition PSTEP (m m' : mem) : Prop := SPW rs m' /\ HK rs m m' /\ LSR m m' /\ GFP m'
   /\ (forall ch d v, (exists r, In r MarioPart.PW /\ fst r <= d /\ d + size_chunk ch <= snd r) -> Mem.load ch m pool (k0 * OW.OSZ + d) = Some v -> Mem.load ch m' pool (k0 * OW.OSZ + d) = Some v)
-  /\ (forall ch id b z v, Genv.find_symbol G id = Some b -> ObjSelf.mem_i id (level_update._gMarioStates :: LinkWalk.xgl ++ SpawnWalk.skipl) = false -> Mem.load ch m b z = Some v -> Mem.load ch m' b z = Some v)
+  /\ (forall ch id b z v, Genv.find_symbol G id = Some b -> ObjSelf.mem_i id (level_update._gMarioStates :: LinkWalk.xgl ++ LinkWalk.skipl) = false -> Mem.load ch m b z = Some v -> Mem.load ch m' b z = Some v)
   /\ LK m m'.
 Lemma ps_bset : forall bf fd m vs t m' vr, Genv.find_symbol G MarioPart.SPP = Some bf -> Genv.find_funct G (Vptr bf Ptrofs.zero) = Some fd ->
   SPW rs m -> Mem.valid_block m PB -> MarioPart.ROWA lp vs -> eval_funcall function_entry2 G m fd vs t m' vr -> PSTEP m m'.
@@ -178,6 +178,7 @@ Proof.
   intros m m' ([A1 A2 A3 A4 A5 A6 A7] & B) (W & K & L & P & C & X & S). split; [ | exact W ].
   assert (KP : KD DL m m').
   { intros ch d v Wd Ld. apply C; [ | exact Ld ]. pose proof (size_chunk_pos ch) as Sz. pose proof (Wd d ltac:(lia)) as E0. pose proof (Wd (d + size_chunk ch - 1) ltac:(lia)) as E1.
+    assert (E2 : ~ (d <= 200 < d + size_chunk ch)) by (intros Q; pose proof (Wd 200 Q) as X9; unfold DL in X9; lia).
     unfold DL in E0, E1. destruct (Z_lt_le_dec d 224) as [Lt | Ge].
     - exists (104, 224). split; [ right; left; reflexivity | cbn [fst snd]; lia ].
     - exists (228, 608). split; [ right; right; left; reflexivity | cbn [fst snd]; lia ]. }
@@ -210,10 +211,11 @@ Proof.
   assert (KM : KD MarioKeep.DM g m') by (intros ch d v W L; apply (A7 ch d v); [ intros i Hi; pose proof (W i Hi) as E; unfold MarioKeep.DM in E; unfold DL; lia | exact L ]).
   assert (KH : KD NT.DH g m') by (intros ch d v W L; apply (A7 ch d v); [ intros i Hi; pose proof (W i Hi) as E; unfold NT.DH in E; unfold DL; lia | exact L ]).
   assert (Vw : forall v, rd_view G g = Some v -> rd_view G m' = Some v)
-    by (intros v; exact (MarioKeep.view_same_m lp pool la gmo PB no so Hp Hl Hmo Gl rs k0 g Vr Vc Mi Ml Vk N9 Nl Nb m' v A2 KM S)).
-  refine (NT.keep_h5 lp bm bc oc0 SafeB pool la Hp Hl g m' k0 gmo PB no so rs 0%nat K0 Hmo Gl Mi _ (conj (or_intror KH) (conj ltac:(lia) ltac:(lia))) A2 S
+    by (intros v; exact (MarioKeep.view_same_m lp pool la gmo PB no so Hp Hl Hmo Gl rs k0 g Vr Vc Mi Ml Vk Nl Nb m' v A2 KM S)).
+  assert (SDg : OtherKeep.SDk lp pool k0 g m') by (eapply MR.so_sd; eassumption).
+  refine (NT.keep_h5 lp bm bc oc0 SafeB pool la Hp Hl g m' k0 gmo PB no so rs 0%nat K0 Hmo Gl Mi _ (conj (or_intror KH) (conj (O_S 3) (O_S 8))) A2 S
     (SurfSo.so_sf lp PB no bnp Snp g m' So Ln A3) A4 Vw A5 O' HF.Sn1 (or_intror eq_refl) _ H).
   - unfold ObjLists.nt_rings. cbn [In]. tauto.
-  - exact (MarioKeep.hold_same_m lp pool la gmo PB no so Hp Hl Hmo Gl rs k0 g Vr Vc Mi Ml Vk N9 Nl Nb m' A2 KM S (MR.so_sd lp PB no bnp Snp k0 g m' So Ln A3) (proj1 (proj1 (proj1 H)))).
+  - exact (MarioKeep.hold_same_m lp pool la gmo PB no so Hp Hl Hmo Gl rs k0 g Vr Vc Mi Ml Vk N9 Nl Nb m' A2 KM S SDg (proj1 (proj1 (proj1 H)))).
 Qed.
 End REL.
