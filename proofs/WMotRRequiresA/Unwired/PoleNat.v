@@ -148,7 +148,8 @@ Proof.
   repeat first [ lazymatch goal with |- forall v, sem_cast (Vsingle _) _ _ _ = Some v -> _ => let v := fresh "v" in let E := fresh "E" in intros v E; cbn in E; injection E as <-; evs end
     | lazymatch goal with |- wp _ _ (Sset _ _) _ _ _ => sany | |- wp _ _ (Sifthenelse _ _ _) _ _ _ => apply wp_if_any; evs end | u1 ].
   all: unfold Post; evs; try reflexivity.
-  intros w1 m1 C. exact (push_no w1 m1 C).
+  all: try (intros w1 m1 C; exact (push_no w1 m1 C)).
+  all: match goal with |- ?g => idtac g end.
 Qed.
 End PUSH.
 Theorem loop_run : forall bm gB gmo pool a c m x1 z1 px pz b h, Genv.find_symbol G level_update._gMarioStates = Some bm ->
