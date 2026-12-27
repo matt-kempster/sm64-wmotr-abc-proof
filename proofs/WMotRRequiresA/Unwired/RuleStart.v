@@ -28,7 +28,7 @@ Definition rule2 (ge : genv) (m : mem) : bool :=
 
 (* the four checks together are the rule *)
 Lemma rule_of : forall lp bm bc oc0 SafeB m, rule_b (lp_ge lp) m = true ->
-  LidPlace.holdp_b (lp_ge lp) m /\ (SurfMore.st0 (lp_ge lp) m /\ SurfMore.sns (lp_ge lp) m) /\ SavePin.pins (lp_ge lp) m ->
+  LidPlace.holdp_b (lp_ge lp) m /\ (SurfMore.st0 (lp_ge lp) m /\ SurfMore.sns (lp_ge lp) m) /\ SavePin.pins SavePin.Y_ENT (lp_ge lp) m ->
   HoldMore.more (lp_ge lp) m -> EntryStart.all_at (lp_ge lp) m -> HoldReal.lid_rule lp bm bc oc0 SafeB m.
 Proof.
   intros lp bm bc oc0 SafeB m B (((Hd & _) & Pl) & Sp) M A pool la Hp Hl. left. pose proof (conj (conj Hd Pl) Sp) as C. unfold rule_b in B.
