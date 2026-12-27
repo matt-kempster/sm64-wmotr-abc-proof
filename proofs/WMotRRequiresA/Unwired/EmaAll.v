@@ -48,12 +48,13 @@ Lemma in_coll_dec : forall m pool mo k, MF.in_coll m pool mo k \/ ~ MF.in_coll m
 Proof.
   intros m pool mo k. unfold MF.in_coll.
   destruct (Mem.load Mint16signed m pool (u mo + NUMCOLL_OFF)) as [w|] eqn:L; [ | right; intros (n & i & E & _); discriminate E ].
-  destruct w as [ | n | | | | ]; try (right; intros (n0 & i & E & _); discriminate E).
-  destruct (fin_dec (fun i => i < Int.signed n /\ Mem.load Mint32 m pool (u mo + COLL_OFF + 4 * i) = Some (Vptr pool (Ptrofs.repr (k * 608)))))
-    with (N := 4%nat) as [(i & Hi & A & B) | X].
-  - intros i. destruct (Z_lt_dec i (Int.signed n)) as [Y | Y]; [ | right; intros (A & _); exact (Y A) ].
+  destruct w as [ | n | | | | ]; try (right; intros (n0 & i0 & E & _); discriminate E).
+  assert (D : forall i, (i < Int.signed n /\ Mem.load Mint32 m pool (u mo + COLL_OFF + 4 * i) = Some (Vptr pool (Ptrofs.repr (k * 608))))
+    \/ ~ (i < Int.signed n /\ Mem.load Mint32 m pool (u mo + COLL_OFF + 4 * i) = Some (Vptr pool (Ptrofs.repr (k * 608))))).
+  { intros i. destruct (Z_lt_dec i (Int.signed n)) as [Y | Y]; [ | right; intros (A & _); exact (Y A) ].
     destruct (option_eq Val.eq (Mem.load Mint32 m pool (u mo + COLL_OFF + 4 * i)) (Some (Vptr pool (Ptrofs.repr (k * 608))))) as [E | E];
-      [ left; exact (conj Y E) | right; intros (_ & B); exact (E B) ].
+      [ left; exact (conj Y E) | right; intros (_ & B); exact (E B) ]. }
+  destruct (fin_dec _ D 4%nat) as [(i & Hi & A & B) | X].
   - left. exists n, i. split; [ reflexivity | split; [ lia | split; [ lia | exact B ] ] ].
   - right. intros (n0 & i & E & I1 & I2 & B). injection E as <-. apply (X i ltac:(lia)). split; [ lia | exact B ].
 Qed.
@@ -61,10 +62,11 @@ Lemma coll_dec : forall (ge : genv) m pool mo, (exists k, 0 <= k < OW.NSLOT /\ u
   \/ (forall k, 0 <= k < OW.NSLOT -> u mo <> k * OW.OSZ -> OW.runs ge pool m k BUDS = true -> ~ MF.in_coll m pool mo k).
 Proof.
   intros ge m pool mo.
-  destruct (fin_dec (fun k => u mo <> k * OW.OSZ /\ OW.runs ge pool m k BUDS = true /\ MF.in_coll m pool mo k)) with (N := 240%nat) as [(k & Hk & X) | X].
-  - intros k. destruct (Z.eq_dec (u mo) (k * OW.OSZ)) as [E | E]; [ right; intros (A & _); exact (A E) | ].
+  assert (D : forall k, (u mo <> k * OW.OSZ /\ OW.runs ge pool m k BUDS = true /\ MF.in_coll m pool mo k) \/ ~ (u mo <> k * OW.OSZ /\ OW.runs ge pool m k BUDS = true /\ MF.in_coll m pool mo k)).
+  { intros k. destruct (Z.eq_dec (u mo) (k * OW.OSZ)) as [E | E]; [ right; intros (A & _); exact (A E) | ].
     destruct (OW.runs ge pool m k BUDS) eqn:R; [ | right; intros (_ & A & _); discriminate A ].
-    destruct (in_coll_dec m pool mo k) as [C | C]; [ left; exact (conj E (conj eq_refl C)) | right; intros (_ & _ & A); exact (C A) ].
+    destruct (in_coll_dec m pool mo k) as [C | C]; [ left; exact (conj E (conj eq_refl C)) | right; intros (_ & _ & A); exact (C A) ]. }
+  destruct (fin_dec _ D 240%nat) as [(k & Hk & X) | X].
   - left. exists k. split; [ exact Hk | exact X ].
   - right. intros k Hk A B C. exact (X k Hk (conj A (conj B C))).
 Qed.
@@ -113,7 +115,7 @@ Proof using All.
     destruct (coll_dec ge m pool (Ptrofs.repr (km * OW.OSZ))) as [(k & Hk & Ne & Ru & C) | X].
     + right. assert (B : a_bud ge m pool (Ptrofs.repr (km * OW.OSZ)) k) by exact (conj Ms (conj Hk (conj Ne Ru))).
       refine (talk_start ge bm m m' km v H M R A U Rk Gm Mo F W a st sx sz ox oz tm S CN T pool _ k B C _).
-      eapply TalkTouch.touch_start; eassumption.
+      eapply TalkTouch.touch_start with (km := km); eassumption.
     + left. intros p2 mo2 k Ms2 Hk Ne Ru. pose proof (Mo p2 _ Ms2) as E2. subst mo2.
       assert (p2 = pool) as -> by (destruct Ms as (P1 & _); destruct Ms2 as (P2 & _); congruence).
       pose proof (X k Hk Ne Ru) as NC. split; [ exact NC | ]. intros I Tc. apply NC.
@@ -124,7 +126,7 @@ Proof using All.
     assert (LA : SavePin.low_at v = true).
     { destruct (EmaEntry.stage_entry v (hold_v ge m v H R) Gt N0 Wq T Un NL) as (_ & _ & En & _). unfold SavePin.low_at. rewrite En, Un.
       destruct (v_lids v); [ destruct (NL eq_refl) | reflexivity ]. }
-    pose proof (OL LA) as Lo. eapply EmaEntry.entry_closed; eassumption.
-  - intros T. eapply EmaTalk.talk_closed; eassumption.
+    pose proof (OL LA) as Lo. eapply EmaEntry.entry_closed with (km := km); eassumption.
+  - intros T. eapply EmaTalk.talk_closed with (km := km); eassumption.
 Qed.
 End START.
