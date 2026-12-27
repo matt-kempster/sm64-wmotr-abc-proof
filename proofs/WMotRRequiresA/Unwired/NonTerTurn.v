@@ -42,12 +42,15 @@ Lemma srv_in : forall (f g : ident -> bool) (n : bool) l id, In id (filter (fun 
 Proof.
   intros f g n l id I. apply filter_In in I as (_ & I). apply andb_prop in I as (A & B). split; [ exact A | ]. intros E. rewrite E in B. destruct n; [ discriminate B | reflexivity ].
 Qed.
-Lemma npol_in : forall (f : ident -> bool) l id, In id (filter (fun x => negb (f x)) l) -> In id l /\ f id = false.
-Proof. intros f l id I. apply filter_In in I as (I & E). split; [ exact I | apply negb_true_iff; exact E ]. Qed.
+(* over variables, every argument given: apply filter_In runs the check *)
+Lemma npol_in : forall (p q : ident -> bool) l id, In id (filter (fun x => negb (p x)) (filter q l)) -> In id (filter q l) /\ p id = false.
+Proof. intros p q l id I. apply filter_In in I as (I & E). split; [ exact I | apply negb_true_iff; exact E ]. Qed.
+Lemma served_both : forall L id, In id (ScriptEntry.served L) -> In id (filter (fun id => ScriptHold.scr_chk id && (negb (Nat.eqb L 12) || negb (ScriptEntry.nspb (ScriptHold.need_sp id) (ScriptHold.spk id)))) (NW.scripts L)) /\ ScriptHold.pol id = false.
+Proof. intros L id. unfold ScriptEntry.served. exact (npol_in ScriptHold.pol (fun id => ScriptHold.scr_chk id && (negb (Nat.eqb L 12) || negb (ScriptEntry.nspb (ScriptHold.need_sp id) (ScriptHold.spk id)))) (NW.scripts L) id). Qed.
 Lemma served_np : forall L id, In id (ScriptEntry.served L) -> ScriptHold.pol id = false.
-Proof. intros L id I. exact (proj2 (npol_in ScriptHold.pol _ id I)). Qed.
+Proof. intros L id I. exact (proj2 (served_both L id I)). Qed.
 Lemma served_in : forall L id, In id (ScriptEntry.served L) -> ScriptHold.scr_chk id = true /\ (ScriptEntry.nspb (ScriptHold.need_sp id) (ScriptHold.spk id) = true -> Nat.eqb L 12 = false).
-Proof. intros L id I. apply (npol_in ScriptHold.pol) in I as (I & _). revert I. exact (srv_in ScriptHold.scr_chk (fun id => ScriptEntry.nspb (ScriptHold.need_sp id) (ScriptHold.spk id)) (Nat.eqb L 12) (NW.scripts L) id). Qed.
+Proof. intros L id I. exact (srv_in ScriptHold.scr_chk (fun id => ScriptEntry.nspb (ScriptHold.need_sp id) (ScriptHold.spk id)) (Nat.eqb L 12) (NW.scripts L) id (proj1 (served_both L id I))). Qed.
 (* without this the conversion unfolds andb first and runs the check *)
 Local Strategy -100 [ScriptHold.scr_chk].
 Local Strategy 100 [BhvVM.vm_tab].
