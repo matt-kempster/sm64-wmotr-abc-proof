@@ -5,7 +5,7 @@
 (* gTimeStopState.  From the generated link; a census, not a proof.          *)
 (* Without the cutscene arrays and the trigger table (cl_out), with the two  *)
 (* live cutscenes' arrays (cl_two), with every array WMotR can play (cl_all).*)
-(* Not used by a capstone yet: the worklist for CamStep's hypothesis Hcam.   *)
+(* The worklist for CamStep's hypothesis Hcam.                               *)
 (* ======================================================================= *)
 From Coq Require Import ZArith List Bool String.
 From compcert Require Import Coqlib AST Integers Ctypes Clight.

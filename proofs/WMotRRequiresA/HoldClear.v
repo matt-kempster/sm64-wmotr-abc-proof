@@ -1,6 +1,6 @@
 (* ======================================================================= *)
 (* HoldClear.v -- clear_dynamic_surfaces and two debug calls keep clause H   *)
-(* (HoldFrame's Hclear, two thirds of Hdebug).  Not used by a capstone.      *)
+(* (HoldFrame's Hclear, two thirds of Hdebug).                               *)
 (*   h_clear   time stop on: nothing changes and S1 is already there; off:   *)
 (*             every dynamic list is empty after it, so a listed surface is  *)
 (*             static and names no slot (stat0)                              *)
