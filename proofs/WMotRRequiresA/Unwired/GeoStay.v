@@ -7,7 +7,8 @@
 (*               floor search misses nothing above the death plane           *)
 (*               (FfComplete.ff_complete), so the copy of the gfx position   *)
 (*               does not run; the rest writes no pos (GeoSquish's pieces)   *)
-(*   stay_umi2   update_mario_inputs in the frame world: STAY.  No GEO       *)
+(*   stay_umi2   update_mario_inputs in the frame world: STAY, and he has a  *)
+(*               floor after it (the frame goes on to the dispatch)          *)
 (* Not used by a capstone yet.                                              *)
 (* ======================================================================= *)
 From Coq Require Import ZArith Reals Lra Lia List Bool.
@@ -274,7 +275,7 @@ Local Notation SS := (St lp bm m0 y y).
 Ltac inr := cbn [In]; auto 12.
 
 Lemma floor_jj : forall le m t le' m' out xv zv hf hc, SS le m xv zv hf hc ->
-  xs le m floor_br t le' m' out -> JJ m' /\ PF lp bm m0 y y m' xv zv hf.
+  xs le m floor_br t le' m' out -> JJ m' /\ PF lp bm m0 y y m' xv zv hf /\ ~ FfWorld.floor_null bm m'.
 Proof using All.
   intros le m t le' m' out xv zv hf hc H0 X. unfold floor_br in X.
   eapply (st_seq lp H12 bm Hbm) with (xv := xv) (zv := zv) (hf := hf) (hc := hc) in X as (le1 & m1 & t1 & H1 & X); [ | eassumption .. | inr | exact H0 ].
@@ -297,7 +298,7 @@ Proof using All.
   eapply (st_seq lp H12 bm Hbm) with (xv := xv) (zv := zv) (hf := hf) (hc := hc) in X4 as (le5 & m5 & t5 & H5 & X); [ | eassumption .. | inr | exact H4 ].
   eapply (st_seq lp H12 bm Hbm) with (xv := xv) (zv := zv) (hf := hf) (hc := hc) in X as (le6 & m6 & t6 & H6 & X); [ | eassumption .. | inr | exact H5 ].
   destruct H6 as (J6 & G6 & P6 & Q6 & W6 & Gl6 & Fn6).
-  pose proof (proj1 (gast_run lp H12 bm m0 y y bM Nob Gy Gy _ _ _ _ _ _ J6 G6 Gl6 X)) as E. subst m'. split; [ exact J6 | exact P6 ].
+  pose proof (proj1 (gast_run lp H12 bm m0 y y bM Nob Gy Gy _ _ _ _ _ _ J6 G6 Gl6 X)) as E. subst m'. split; [ exact J6 | split; [ exact P6 | exact Fn6 ] ].
 Qed.
 
 Lemma rest_jj : forall le t le' m' out, le ! mario._m = Some V0 ->
@@ -305,7 +306,7 @@ Lemma rest_jj : forall le t le' m' out, le ! mario._m = Some V0 ->
       (Ssequence null_st (Ssequence ceil_st (Ssequence gas_st (Ssequence (gpc 6)
         (Ssequence (Sset mario._t'12 e_floor)
           (Sifthenelse (Ebinop One (Etempvar mario._t'12 (tptr tSf)) nullp tint)
-             floor_br warp_st))))))) t le' m' out -> JJ m' /\ Pos3 m' x y z.
+             floor_br warp_st))))))) t le' m' out -> JJ m' /\ Pos3 m' x y z /\ ~ FfWorld.floor_null bm m'.
 Proof using All.
   intros le t le' m' out Hg X. pose proof P0 as (Lx & Ly & Lz).
   pose proof (J0 lp bm m0 y y Ly) as Ji.
@@ -370,8 +371,8 @@ Proof using All.
   assert (S8 : SS (PTree.set mario._t'12 f le7) m7 (Vsingle x) (Vsingle z) hf hc).
   { split; [exact J7 |]. split; [exact G8 |]. split; [exact P7 |]. split; [exact Q7 |].
     split; [exact W7 |]. split; [exact Gl8 |]. rewrite Lf7. intros E. injection E as E. exact (Hn E). }
-  destruct (floor_jj _ _ _ _ _ _ _ _ _ _ S8 X) as (Jf & Pf).
-  split; [ exact Jf | ]. destruct Pf as (_ & A & B & _). destruct Jf as (_ & _ & y' & Ly' & Ey'). unfold yok in Ey'.
+  destruct (floor_jj _ _ _ _ _ _ _ _ _ _ S8 X) as (Jf & Pf & Nn).
+  split; [ exact Jf | ]. split; [ | exact Nn ]. destruct Pf as (_ & A & B & _). destruct Jf as (_ & _ & y' & Ly' & Ey'). unfold yok in Ey'.
   assert (y' = y) by (destruct Ey'; assumption). subst y'. split; [ exact A | split; [ exact Ly' | exact B ] ].
 Qed.
 End REST.
@@ -397,7 +398,7 @@ Proof using Hsr Hbr Hbm.
   - exact P'.
 Qed.
 Theorem geo_pos : forall m t m' vr, GW m ->
-  eval_funcall function_entry2 G m (Internal mario.f_update_mario_geometry_inputs) [V0] t m' vr -> Stp G bm WA m m' /\ Pos3 m' x y z.
+  eval_funcall function_entry2 G m (Internal mario.f_update_mario_geometry_inputs) [V0] t m' vr -> Stp G bm WA m m' /\ Pos3 m' x y z /\ ~ FfWorld.floor_null bm m'.
 Proof using All.
   intros m t m' vr Gw Hev. destruct (y_ok y By) as (F1 & F2 & _).
   destruct (UmiSplit.fc1 lp _ _ _ _ _ _ _ _ Hev eq_refl eq_refl) as (le & le' & t' & out & Hg & X).
@@ -411,8 +412,9 @@ Proof using All.
   pose proof (wall_pos _ _ _ _ _ _ _ _ _ _ _ W V C P F2 (eq_refl : F32 wr2 = true) (ltac:(vm_compute; reflexivity) : Float32.cmp Cle wr2 f50 = true) Hg X2) as P2.
   pose proof (gw_stp _ _ _ S2 P2 Gw1) as [W' SQ' V' Fd' En' C' P'].
   destruct (btw_v (-8000) 8000 y ltac:(lia) ltac:(lia) By) as (Fy & Ry).
-  destruct (rest_jj m2 x y z W' SQ' V' Fd' (proj1 C') By P' (gas_above y Fy ltac:(lra)) En' bM Nob _ _ _ _ _ Hg X) as ((S3 & _) & P3).
-  split; [ | exact P3 ]. exact (stp_trans G bm _ _ _ _ S1 (stp_trans G bm _ _ _ _ S2 S3)).
+  destruct (rest_jj m2 x y z W' SQ' V' Fd' (proj1 C') By P' (gas_above y Fy ltac:(lra)) En' bM Nob _ _ _ _ _ Hg X) as ((S3 & _) & P3 & Nn).
+  split; [ | split; [ exact P3 | exact Nn ] ].
+  exact (stp_trans G bm _ _ _ _ S1 (stp_trans G bm _ _ _ _ S2 S3)).
 Qed.
 
 (* ---- 5. STAY ---- *)
@@ -460,7 +462,7 @@ Local Notation G := (lp_ge lp).
 Theorem stay_umi2 : forall v m t m' vr c x y z, mem_ok_lp bm MWF m -> FrameSplit.fworld lp bm m -> FrameSplit.gms_val lp v m ->
   HeightInvariant.read_cells bm m c -> HeightInvariant.budget_ok c ->
   Pos3 bm m x y z -> LidHold.btw (-8000) 8000 y = true -> calm G m x z ->
-  eval_funcall function_entry2 G m (Internal mario.f_update_mario_inputs) [v] t m' vr -> STAY G bm m m'.
+  eval_funcall function_entry2 G m (Internal mario.f_update_mario_inputs) [v] t m' vr -> STAY G bm m m' /\ ~ FfWorld.floor_null bm m'.
 Proof.
   intros v m t m' vr c x y z Hok Hw Hgv Hc Hb P By C Hev.
   pose proof Hw as (_ & HWd & _ & Had & Hf & _ & HAW & HL).
@@ -498,13 +500,13 @@ Proof.
     by (intros ch i O; exact (stp_bm G bm (Nbm lp bm Hbm) _ _ _ ch i S1 V O)).
   assert (P1 : Pos3 bm m1 x y z) by (destruct P as (Lx & Ly & Lz); unfold Pos3; rewrite !K by reflexivity; auto).
   pose proof (gw_stp lp bm Hbm _ rl Hsr Hbr x y z _ _ _ S1 P1 GW0) as GW1.
-  destruct (geo_pos lp H12 bm Hbm _ rl Hsr Hbr x y z _ By Nob m1 t1 m2 vr1 GW1 Hg) as (S2 & P2).
+  destruct (geo_pos lp H12 bm Hbm _ rl Hsr Hbr x y z _ By Nob m1 t1 m2 vr1 GW1 Hg) as (S2 & P2 & Nn).
   assert (N1 : Ple (Mem.nextblock m) (Mem.nextblock m1)) by exact (stp_nb G bm _ _ _ S1).
   split.
   - apply (stp_stay lp bm Hbm x y z (FfWorld.fw_bo d) m1 m2 (FfWorld.fw_oo d) S2 (gw_v _ _ _ _ _ _ _ _ GW1)); [ | exact P1 | exact P2 | | exact Sp ].
     + intros id b S. exact (Plt_Ple_trans _ _ _ (Genv.genv_symb_range _ _ S) (Ple_trans _ _ _ Hgn N1)).
     + rewrite K by reflexivity. exact Lo.
-  - apply (stp_dbg lp bm Hbm m1 m2 S2). intros b Hs. destruct (dbg_nb lp bm Hbm b Hs) as (Nb & Ns).
+  - split; [ | exact Nn ]. apply (stp_dbg lp bm Hbm m1 m2 S2). intros b Hs. destruct (dbg_nb lp bm Hbm b Hs) as (Nb & Ns).
     rewrite (stp_ld G bm _ _ _ Mint8signed b 0 S1 (ld_vb _ _ _ _ _ (Dg b Hs)) ltac:(intros i _; split; [ exact Ns | congruence ])). exact (Dg b Hs).
 Qed.
 End UMI.

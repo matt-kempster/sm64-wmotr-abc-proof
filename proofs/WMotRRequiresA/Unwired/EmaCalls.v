@@ -477,12 +477,15 @@ Section REST.
     Genv.find_symbol ge object_list_processor._gObjectPool = Some bo -> UmiSplit.ctl_ok bm m ->
     (forall m1 t1 m2 vr1, UmiFoot.fpx ge bm UmiFoot.pre_cells [] m m1 ->
        eval_funcall function_entry2 ge m1 (Internal mario.f_update_mario_geometry_inputs) [Vptr bm Ptrofs.zero] t1 m2 vr1 ->
-       STAY ge bm m1 m2 /\ UmiSplit.dbg_off lp m2) ->
-    eval_funcall function_entry2 ge m (Internal mario.f_update_mario_inputs) [Vptr bm Ptrofs.zero] t m' vr -> STAY ge bm m m'.
+       STAY ge bm m1 m2 /\ UmiSplit.dbg_off lp m2 /\ ~ floor_null bm m2) ->
+    eval_funcall function_entry2 ge m (Internal mario.f_update_mario_inputs) [Vptr bm Ptrofs.zero] t m' vr -> STAY ge bm m m' /\ ~ floor_null bm m'.
   Proof.
     intros m t m' vr bo oo L P C GEO Hev.
     destruct (UmiSplit.umi_shape lp H12 bm Hbm m t m' vr Hev C) as (m1 & t1 & m2 & vr1 & F1 & _ & Hg & Suf).
-    destruct (GEO _ _ _ _ F1 Hg) as (S2 & D). destruct (Suf D) as (F3 & _).
+    destruct (GEO _ _ _ _ F1 Hg) as (S2 & D & Nn). destruct (Suf D) as (F3 & _).
+    split; [ | intros Nl; apply Nn; unfold floor_null in *; rewrite <- Nl; symmetry; apply (UmiRow.fpx_ld lp bm UmiFoot.suf_cells [mario._gCameraMovementFlags] _ _ Mint32 bm FFW_FLOOR eq_refl F3);
+      [ intros _; vm_compute; reflexivity | intros (g & I & X); destruct I as [<- | []];
+        pose proof (Genv.genv_vars_inj _ _ _ Hbm X) as E; vm_compute in E; discriminate E ] ].
     pose proof (stay_fpx UmiFoot.pre_cells [] _ _ bo oo L P eq_refl eq_refl (or_introl eq_refl) F1) as S1.
     pose proof (STAY_trans _ _ _ _ _ S1 S2) as S12. refine (STAY_trans _ _ _ _ _ S12 _).
     refine (stay_fpx UmiFoot.suf_cells [mario._gCameraMovementFlags] _ _ bo oo _ P eq_refl eq_refl (or_intror eq_refl) F3).
