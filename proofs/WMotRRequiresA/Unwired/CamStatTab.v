@@ -19,7 +19,7 @@ Definition DTAB : ident := camera._sDanceCutsceneTable.
 Definition DVALS : list Z := [165; 143; 166; 167; 175; 0; 0; 0; 0; 1].
 Definition CLIST : list Z := DVALS ++ [130; 131; 133; 134; 135; 139; 140; 141; 142; 149; 151; 152; 153; 154; 155; 156; 157; 158; 159; 160; 169; 170; 172; 174; 177; 178].
 Definition inl (n : int) : bool := existsb (Z.eqb (Int.unsigned n)) CLIST.
-Definition small (t : type) : bool := proj_sumbool (type_eq t tuchar) || proj_sumbool (type_eq t tshort).
+Definition small (t : type) : bool := proj_sumbool (type_eq t tuchar) || proj_sumbool (type_eq t tshort) || proj_sumbool (type_eq t tint).
 Section PW.
 Variable D : ident -> bool.
 Fixpoint aok (a : expr) : bool :=
@@ -31,7 +31,7 @@ Fixpoint aok (a : expr) : bool :=
   | _ => false end.
 Definition karg (a : expr) : bool := match a with Econst_int n ty => inl n && proj_sumbool (type_eq ty tint) | _ => false end.
 Definition cok (a : expr) (al : list expr) : bool :=
-  match a with Evar g _ => Pos.eqb g camera._determine_dance_cutscene || Pos.eqb g camera._open_door_cutscene && forallb karg al | _ => false end.
+  match a with Evar g (Tfunction _ _ _) => Pos.eqb g camera._determine_dance_cutscene || Pos.eqb g camera._open_door_cutscene && forallb karg al | _ => false end.
 Fixpoint pw (s : statement) : bool :=
   match s with
   | Sset t a => negb (D t) || aok a

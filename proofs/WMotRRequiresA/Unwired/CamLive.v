@@ -16,9 +16,9 @@ Lemma live_two : live cl_two =
    "start_cutscene"; "get_cutscene_from_mario_status"; "play_cutscene"; "camera_course_processing"; "init_camera"; "update_camera";
    "cutscene_prepare_cannon"; "cutscene_dialog_start"].
 Proof. vm_compute. reflexivity. Qed.
-(* with every shot the closure keeps: 71 of the 84, and all but one of the
+(* with every shot the closure keeps: 72 of the 85, and all but one of the
    writers of Camera.cutscene (the level cut removes only the bowser arena's
    end), so the other cutscenes need one walk for all of them, not a lemma each *)
-Lemma live_all : List.length (live cl_all) = 71%nat
+Lemma live_all : List.length (live cl_all) = 72%nat
   /\ filter (fun s => negb (existsb (String.eqb s) (map string_of_ident cl_all))) hole_bad = ["cutscene_bowser_arena_end"].
 Proof. split; vm_compute; reflexivity. Qed.
