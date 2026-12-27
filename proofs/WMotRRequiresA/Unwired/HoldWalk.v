@@ -11,11 +11,11 @@
 From Coq Require Import ZArith Lia List Bool.
 From compcert Require Import Coqlib Integers Floats Values AST Ctypes Cop Clight
   ClightBigstep Clightdefs Memory Maps Globalenvs Events Errors.
-From SM64.Generated Require object_list_processor level_update mario surface_load.
+From SM64.Generated Require object_list_processor level_update mario surface_load behavior_script.
 From SM64.Proofs Require Import RealFrameLinked LinkedTwelve.
 From SM64.Proofs.WMotRRequiresA Require ObjWorld ObjPhase ObjLoop ClearKeep CollWalk FpuFloor FpuValue.
 From SM64.Proofs.WMotRRequiresA.Unwired Require Import LidHold HoldFrame HoldSame HoldTer HoldRow.
-From SM64.Proofs.WMotRRequiresA.Unwired Require SurfMore TerWalk LidView LidUpd SurfSame HoldBody.
+From SM64.Proofs.WMotRRequiresA.Unwired Require SurfMore TerWalk LidView LidUpd SurfSame HoldBody SpawnWalk EnvUnl.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -37,6 +37,10 @@ Notation A := (@ClearKeep.Pobjc lp bm bc oc0 SafeB ClearKeep.pf_on).
 Notation PW := (HoldTer.PW lp pool la).
 Notation CL := (HoldTer.CL lp pool).
 Notation done := (HoldRow.done lp pool la).
+(* HoldRow's hole *)
+Hypothesis Hgfx : forall id k go m t m' vr, A m -> SpawnWalk.PIN lp m -> In id [OW.COINF; OW.BOXS; OW.LIDS] -> OW.runs G pool m k id = true ->
+  Genv.find_symbol G behavior_script._gCurrentObject = Some go -> Mem.load Mint32 m go 0 = Some (OW.slot_v pool k) ->
+  eval_funcall function_entry2 G m (Internal behavior_script.f_cur_obj_update) [] t m' vr -> SpawnWalk.GFP lp m'.
 Hypothesis Hterow : ObjLoop.ter_row G bm A OLP.f_update_objects_starting_at /\ ObjLoop.ter_row G bm A OLP.f_update_objects_during_time_stop.
 Definition PP (m : mem) : Prop := A m /\ PW m.
 
@@ -140,18 +144,20 @@ Proof.
   - exact (SurfSame.lk_sf lp PB no bnp Sn bm m O Ln m' (Lk PB no bnp Sn Ln)).
   - unfold OW.tsa. destruct (Genv.find_symbol G surface_load._gTimeStopState) as [bt|] eqn:Et; [ | reflexivity ].
     rewrite (KL Mint32 bt 0 (Ne _ _ Et eq_refl)). reflexivity.
+  - apply pin_some. intros id b' x I S' Lx. rewrite (KL Mint32 b' 0 (Gi EnvUnl.two ltac:(vm_compute; reflexivity) id b' I S')). exact Lx.
   - intros v V. destruct (view_t lp pool la Hp Hl m v V) as (T1 & T2 & T3).
     rewrite (sv_view lp bm SafeB pool la Hp Hl m m' v (v_time v) (v_sx v) (v_sz v) O Sv V); [ destruct v; reflexivity | .. ]; rewrite ?Gt, ?Gm; assumption.
 Qed.
 
 (* Hterrain *)
-Theorem terrain_hold : HF.step lp bm bc oc0 SafeB pool la Sc St OLP._update_terrain_objects.
+Theorem terrain_hold : forall EX : mem -> Prop, (forall m, EX m -> SpawnWalk.PIN lp m) ->
+  ObjPhase.call_rel G (fun m => HF.AA lp bm bc oc0 SafeB Sc m /\ HF.X5 lp bm bc oc0 SafeB pool la EX Sc m) (HF.HH lp bm bc oc0 SafeB pool la St) OLP._update_terrain_objects.
 Proof.
-  intros bf fd m vargs t m' vr S F ((HA & Pc) & HH) Ev. cbn [HF.HH] in HH. destruct HH as (Co & (( v & V & W) & P) & (v1 & V1 & To) & Hs & Ls).
+  intros EX Pin bf fd m vargs t m' vr S F ((HA & Pc) & (HH & Hx)) Ev. apply Pin in Hx. cbn [HF.HH] in HH. destruct HH as (Co & (( v & V & W) & P) & (v1 & V1 & To) & Hs & Ls).
   rewrite V in V1. injection V1 as <-. apply andb_prop in W as [W We]. apply andb_prop in W as [Al Pv].
   assert (AlI : forall x, In x (v_lids v) -> live x = true) by (exact (proj1 (forallb_forall _ _) Al)).
   assert (HP : PW m).
-  { split; [ exact Co | split; [ exists v; split; [ exact V | ] | split; [ exact P | split; [ exact Hs | ] ] ] ].
+  { split; [ exact Co | split; [ exists v; split; [ exact V | ] | split; [ exact P | split; [ exact Hs | split; [ | exact Hx ] ] ] ] ].
     - unfold vok. rewrite Pv, We, To, andb_true_r. cbn [andb]. unfold gent. destruct (existsb gone (v_lids v)) eqn:X; [ | rewrite andb_false_r; reflexivity ].
       exfalso. apply existsb_exists in X as (x & I & X). unfold gone in X. rewrite (AlI x I) in X. discriminate X.
     - intros E. specialize (Ls E). split; [ | exact (SurfMore.LST_nbd G m Ls) ].

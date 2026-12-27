@@ -590,7 +590,4 @@ Proof.
   - intros Nr. destruct Hit as [Z | (hd & s & h & x & FH & Ol & Ht & So & Lp)]; [ exact Z | ].
     rewrite (LidPlat.near_hit G m hd s _ _ h Hds FH Ol Nr Ht) in So. injection So as <-. exact Lp.
 Qed.
-(* what is left of the body *)
-Definition uo_hold_left2 := fun Hterrain Hplatform Hcollisions Hnonterrain Hreset Hspine =>
-  uo_hold_left lp H12 bm Hbm_sym bc oc0 SafeB HSafeB_syms Hbc_sym Hoc0 pool la Hp Hl Hterrain Hplatform Hcollisions Hnonterrain h_unload h_mplat Hreset Hspine.
 End HOLES.

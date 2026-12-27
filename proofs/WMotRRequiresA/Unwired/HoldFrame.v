@@ -289,7 +289,9 @@ Hypothesis Hclear : step Sb Sc OLP._clear_dynamic_surfaces.
 (* ring 11 (coin formations), then ring 9: the lids (LidUpd.upd_hold), the
    boxes (BoxEntry.box_hold_ow), coin formations.  The walk needs a cursor (header, 3).
    PROVED: HoldWalk.terrain_hold, given HeightFrame.Hobj_step_terrain (its Hterow) *)
-Hypothesis Hterrain : step Sc St OLP._update_terrain_objects.
+Variable EX : mem -> Prop.
+Definition X5 (i : stg) (m : mem) : Prop := HH i m /\ EX m.
+Hypothesis Hterrain : OP.call_rel G (fun m => AA Sc m /\ X5 Sc m) (HH St) OLP._update_terrain_objects.
 (* gate -> gMarioPlatform = NULL; and it moves only gMarioStates *)
 Hypothesis Hplatform : step St Sn0 OLP._apply_mario_platform_displacement.
 Hypothesis Hcollisions : step Sn0 Sn0 OLP._detect_object_collisions.
@@ -299,8 +301,6 @@ Hypothesis Hcollisions : step Sn0 Sn0 OLP._detect_object_collisions.
    the prepare-cannon shot not on yet *)
 (* EX: what the walk needs beside HH and gives back (NonTerWalk.H5's other
    four: HoldMore.more, bplace, buddy_env, lists_ok; HoldAll fills it) *)
-Variable EX : mem -> Prop.
-Definition X5 (i : stg) (m : mem) : Prop := HH i m /\ EX m.
 Hypothesis Hnonterrain : OP.call_rel G (fun m => AA Sn0 m /\ X5 Sn0 m) (X5 Sn1) OLP._update_non_terrain_objects.
 (* the unload: only what it leaves; H after it is proved below *)
 Hypothesis Hunload : forall bf fd m0 vargs t m vr v,
@@ -499,10 +499,10 @@ Qed.
 Ltac byn n j I := lazymatch n with
   | O => exfalso; lia
   | S ?k => destruct j as [| j]; [ try (exfalso; apply I; vm_compute; tauto) | byn k j I ] end.
-Lemma piece : forall b j, fblk b -> (0 <= j < 0 + 27)%nat -> j <> 16%nat ->
+Lemma piece : forall b j, fblk b -> (0 <= j < 0 + 27)%nat -> j <> 11%nat -> j <> 16%nat ->
   OP.srel G (OP.uo_env b) (fun m => (AA (fro j) m /\ OP.nrv G b m) /\ HH (fro j) m) (HH (nth j ends Se)) (nth j cps Sskip).
 Proof.
-  intros b j Fb Hj N16. destruct Hdebug as (D1 & D2 & D3).
+  intros b j Fb Hj N11 N16. destruct Hdebug as (D1 & D2 & D3).
   assert (U : forall f, existsb (Pos.eqb f) OP.uo_callees = true -> In f OP.uo_callees) by (intros f; exact (OP.existsb_in f _)).
   assert (C : forall i n f a c, nth_error [5; 6; 9; 11; 12; 14; 16; 18; 20; 23]%nat i = Some n ->
     nth_error [OLP._reset_debug_objectinfo; OLP._stub_debug_5; OLP._clear_dynamic_surfaces; OLP._update_terrain_objects;
@@ -516,7 +516,6 @@ Proof.
   - exact (C 0%nat _ _ Sb Sb eq_refl eq_refl eq_refl D1).
   - exact (C 1%nat _ _ Sb Sb eq_refl eq_refl eq_refl D2).
   - exact (C 2%nat _ _ Sb Sc eq_refl eq_refl eq_refl Hclear).
-  - exact (C 3%nat _ _ Sc St eq_refl eq_refl eq_refl Hterrain).
   - exact (C 4%nat _ _ St Sn0 eq_refl eq_refl eq_refl Hplatform).
   - exact (C 5%nat _ _ Sn0 Sn0 eq_refl eq_refl eq_refl Hcollisions).
   - exact (C 7%nat _ _ Sn1 Su eq_refl eq_refl eq_refl unload_hold).
@@ -534,7 +533,14 @@ Proof.
       pose proof (proj1 (forallb_forall _ _) OP.uo_env_callees OLP._update_non_terrain_objects (OP.existsb_in OLP._update_non_terrain_objects OP.uo_callees ltac:(vm_compute; reflexivity))) as Q. cbv beta in Q. rewrite E, Pos.eqb_refl in Q. discriminate Q.
     + intros bf fd m vargs t m' vr Sf Ff ((Ha & _) & Hh) E. exact (Hnonterrain bf fd m vargs t m' vr Sf Ff (conj Ha Hh) E).
   - intros le m t le' m' out (Ha & Hh) E.
-    exact (conj (piece b j Fb Hj N _ _ _ _ _ _ (conj Ha (proj1 Hh)) E) (Hex b j Fb ltac:(lia) N _ _ _ _ _ _ (conj Ha Hh) E)).
+    refine (conj _ (Hex b j Fb ltac:(lia) N _ _ _ _ _ _ (conj Ha Hh) E)).
+    destruct (Nat.eq_dec j 11) as [-> | N1]; [ | exact (piece b j Fb Hj N1 N _ _ _ _ _ _ (conj Ha (proj1 Hh)) E) ].
+    revert le m t le' m' out Ha Hh E. enough (X : OP.srel G (OP.uo_env b) (fun m => (AA (fro 11) m /\ OP.nrv G b m) /\ X5 (fro 11) m) (HH St) (nth 11 cps Sskip))
+      by (intros le m t le' m' out Ha Hh E; exact (X le m t le' m' out (conj Ha Hh) E)).
+    rewrite (cnth 3%nat 11%nat OLP._update_terrain_objects eq_refl eq_refl). apply OP.srel_call; [ reflexivity | | ].
+    + unfold OP.uo_env. rewrite PTree.gso; [ apply PTree.gempty | ]. intros E.
+      pose proof (proj1 (forallb_forall _ _) OP.uo_env_callees OLP._update_terrain_objects (OP.existsb_in OLP._update_terrain_objects OP.uo_callees ltac:(vm_compute; reflexivity))) as Q. cbv beta in Q. rewrite E, Pos.eqb_refl in Q. discriminate Q.
+    + intros bf fd m vargs t m' vr Sf Ff ((Ha & _) & Hh) E. exact (Hterrain bf fd m vargs t m' vr Sf Ff (conj Ha Hh) E).
 Qed.
 
 (* CLAUSE H THROUGH THE REAL update_objects *)
