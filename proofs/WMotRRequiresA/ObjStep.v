@@ -492,7 +492,7 @@ Section STEP.
       BhvStep.Vo lp pool (k * OW.OSZ) m s0 -> BhvStep.Vo lp pool (k * OW.OSZ) m1 s1 ->
       (forall la, Genv.find_symbol G OLP._gObjectListArray = Some la -> OW.rings m1 pool la = OW.rings m pool la) ->
       (forall j, j <> k -> OW.ld32 m1 pool (j * OW.OSZ + OW.O_CMD) = OW.ld32 m pool (j * OW.OSZ + OW.O_CMD)) ->
-      OW.tsa G m1 = OW.tsa G m -> v_s s1 = OW.CANS /\ (7 <= v_i s1)%nat -> XF hd pool k m -> XF hd pool k m1.
+      OW.tsa G m1 = OW.tsa G m -> v_s s1 = OW.CANS /\ (7 <= v_i s1 <= 8)%nat -> XF hd pool k m -> XF hd pool k m1.
 
   (* the ghost fact carries across a spawn (SpawnRow): one slot at a ring's
      tail, off the free list or evicted from ring 12 (SpawnRow.popped), running a script of no box and no lid *)

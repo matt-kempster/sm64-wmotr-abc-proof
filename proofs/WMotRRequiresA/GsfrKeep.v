@@ -818,9 +818,9 @@ Section GSFR.
   Proof.
     intros j. unfold OW.ld32. rewrite !CM.load_eq. apply LK; unfold win, OW.O_CMD, OW.OSZ; cbn [size_chunk]; lia.
   Qed.
-  Lemma sfr1 : forall bm, RenderKeep.phiw lp bm g -> StepFree.sfr G g g1.
+  Lemma sfr1 : forall bm0, RenderKeep.phiw lp bm0 g -> StepFree.sfr G g g1.
   Proof.
-    intros bm Hphi. apply (StepFree.sfr_ld lp bm g g1 Hphi). intros b z _ K. apply LX.
+    intros bm0 Hphi. apply (StepFree.sfr_ld lp bm0 g g1 Hphi). intros b z _ K. apply LX.
     - exact (StepFree.kb_ne G _ pool Hpool eq_refl b K).
     - intros (id & Hid & Hs). refine (StepFree.kb_ne G id b Hs _ b K eq_refl).
       assert (A : forallb (fun x => negb (existsb (Pos.eqb x) StepFree.sfr_ids)) ObjFrame.allow_n = true) by (vm_compute; reflexivity).
