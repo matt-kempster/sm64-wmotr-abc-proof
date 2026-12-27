@@ -120,7 +120,7 @@ Proof. intros m (H & A & B & C & D & _). exact (conj (hh_late m H) (conj A (conj
 
 (* ---- 2. a step off everything they read ---- *)
 (* pd on numerals *)
-Definition pdb (d n : Z) : bool := (16 <=? d) && ((d + n <=? 112) || (116 <=? d) && (d + n <=? 118) || (136 <=? d) && (d + n <=? 156)
+Definition pdb (d n : Z) : bool := (16 <=? d) && ((d + n <=? 64) || (72 <=? d) && (d + n <=? 112) || (116 <=? d) && (d + n <=? 118) || (136 <=? d) && (d + n <=? 156)
   || (160 <=? d) && (d + n <=? 400) || (404 <=? d) && (d + n <=? 532) || (536 <=? d) && (d + n <=? 608)).
 Lemma pdb_ok : forall d n, pdb d n = true -> HoldSame.pd d n.
 Proof.

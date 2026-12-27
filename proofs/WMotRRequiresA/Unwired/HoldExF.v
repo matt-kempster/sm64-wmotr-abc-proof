@@ -61,11 +61,14 @@ Lemma buf_ptr : forall le m x b o v, le ! x = Some (Vptr b o) ->
   eval_expr G empty_env le m (Efield (Ederef (Etempvar x (tptr (Tstruct GI._GfxPool noattr))) (Tstruct GI._GfxPool noattr)) GI._buffer (tarray (Tunion GI.__549 noattr) 6400)) v ->
   exists o', v = Vptr b o'.
 Proof.
-  intros le m x b o v Hx H. inv H. match goal with L : eval_lvalue _ _ _ _ _ _ _ _ |- _ => inv L end.
-  all: match goal with E : eval_expr _ _ _ _ (Ederef _ _) _ |- _ => inv E end; match goal with L : eval_lvalue _ _ _ _ (Ederef _ _) _ _ _ |- _ => inv L end.
-  all: match goal with E : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => apply RA.ev_temp in E; rewrite Hx in E; injection E as <- <- end.
-  all: match goal with D : deref_loc (Tstruct _ _) _ _ _ _ _ |- _ => inv D end; try (match goal with A : access_mode _ = _ |- _ => discriminate A end).
-  all: match goal with D : deref_loc (tarray _ _) _ _ _ _ _ |- _ => inv D end; try (match goal with A : access_mode _ = _ |- _ => discriminate A end).
+  intros le m x b o v Hx H. inv H. match goal with L : eval_lvalue _ _ _ _ (Efield _ _ _) _ _ _ |- _ => inv L end.
+  all: try (match goal with Ht : typeof _ = Tunion _ _ |- _ => cbn in Ht; discriminate Ht end).
+  match goal with He : eval_expr _ _ _ _ (Ederef _ _) _ |- _ => inv He end.
+  match goal with L : eval_lvalue _ _ _ _ (Ederef _ _) _ _ _ |- _ => inv L end. cbn [typeof] in *.
+  match goal with E : eval_expr _ _ _ _ (Etempvar _ _) _ |- _ => apply RA.ev_temp in E; rewrite Hx in E; injection E as <- <- end.
+  match goal with D : deref_loc (Tstruct _ _) _ _ _ _ _ |- _ => inv D end; try (match goal with A : access_mode _ = _ |- _ => discriminate A end).
+  match goal with D : deref_loc _ _ _ _ _ v |- _ => inv D end; try (match goal with A : access_mode _ = _ |- _ => discriminate A end).
+  all: try (match goal with L : load_bitfield _ _ _ _ _ _ _ _ |- _ => inv L end).
   all: eexists; reflexivity.
 Qed.
 Lemma asg_sc : forall ty m b o v m', access_mode ty = By_value Mint32 -> assign_loc G ty m b o Full v m' -> Mem.store Mint32 m b (Ptrofs.unsigned o) v = Some m'.
@@ -115,14 +118,15 @@ Proof.
     match goal with D : deref_loc _ _ _ _ _ _ |- _ => inv D end; try (match goal with A : access_mode _ = _ |- _ => discriminate A end).
     rewrite (ObjPhase.fun_of lp memory.prog memory._set_segment_base_addr _ (linked12_LO_memory lp H12) eq_refl _ fd Sf Ff) in Evc.
     rewrite (ssb_ld _ _ _ _ _ Evc bp); [ exact L1 | ]. intros S2. pose proof (Genv.genv_vars_inj G _ _ Sp S2) as X0. vm_compute in X0. discriminate X0. }
-  assert (St : forall k n x id ty rhs tt k' n' oo, Pos.eqb id GI._gGfxPool = false -> access_mode ty = By_value Mint32 -> Mem.load Mint32 n bp 0 = Some (Vptr bg o1) ->
+  assert (St : forall k n x id ty rhs tt k' n' oo,
     xs k n (Ssequence (Sset x (Evar GI._gGfxPool (tptr (Tstruct GI._GfxPool noattr)))) (Sassign (Evar id ty) rhs)) tt k' n' oo ->
+    Pos.eqb id GI._gGfxPool = false -> access_mode ty = By_value Mint32 -> Mem.load Mint32 n bp 0 = Some (Vptr bg o1) ->
     Mem.load Mint32 n' bp 0 = Some (Vptr bg o1)).
-  { intros k n x id ty rhs tt k' n' oo Ne Am Ln Y. apply RA.seq_inv in Y as [(s5 & l5 & n5 & s6 & Y1 & Y2) | (Y1 & Yn)];
+  { intros k n x id ty rhs tt k' n' oo Y Ne Am Ln. apply RA.seq_inv in Y as [(s5 & l5 & n5 & s6 & Y1 & Y2) | (Y1 & Yn)];
       apply RA.set_inv in Y1 as (x2 & _ & _ & -> & Eo); [ | contradiction ].
     apply RA.assign_inv in Y2 as (b2 & o2 & bf2 & v3 & v4 & L & _ & _ & A & _). apply lv_g in L as (S2 & -> & ->). apply asg_sc in A; [ | exact Am ].
     rewrite <- Ln. apply (Mem.load_store_other _ _ _ _ _ _ A). left. intros <-. rewrite (Genv.genv_vars_inj G _ _ S2 Sp), Pos.eqb_refl in Ne. discriminate Ne. }
-  pose proof (St _ _ _ _ _ _ _ _ _ _ eq_refl eq_refl L3 XC) as L5. pose proof (St _ _ _ _ _ _ _ _ _ _ eq_refl eq_refl L5 XD) as L7.
+  pose proof (St _ _ _ _ _ _ _ _ _ _ XC eq_refl eq_refl L3) as L5. pose proof (St _ _ _ _ _ _ _ _ _ _ XD eq_refl eq_refl L5) as L7.
   (* gGfxPoolEnd *)
   sq XE s7 l7 n7 s8 E1 E2. apply RA.set_inv in E1 as (x3 & R & -> & -> & _). pose proof (Rd _ _ GI._t'1 _ L7 R) as Hx.
   apply RA.assign_inv in E2 as (be & oe & bfe & v5 & v6 & L & E & C & A & _). apply lv_g in L as (Se & -> & ->). apply asg_sc in A; [ | reflexivity ].
@@ -184,7 +188,7 @@ Proof.
   intros m m' O S F K Gx Kw Ky Vw H.
   assert (Ky' : forall b, Genv.find_symbol G level_update._gMarioStates = Some b -> Mem.load Mfloat32 m' b HM.M_PY = Mem.load Mfloat32 m b HM.M_PY).
   { intros b Sb. rewrite Hbm_sym in Sb. injection Sb as <-. exact Ky. }
-  apply (HoldEx.ex_view lp bm SafeB pool la Hp Hl m m' O S F); [ | | | | exact H ].
+  apply (HoldEx.ex_view lp bm pool la Hp Hl m m' O S F); [ | | | | exact H ].
   - intros b ch z Sb. exact (K _ b (or_introl eq_refl) Sb ch z).
   - exact (env_st m m' F S (fun id b I => K id b (or_intror I)) Gx).
   - intros k _ x L. exists x. split; [ rewrite Kw; exact L | reflexivity ].
@@ -275,16 +279,16 @@ Proof. intros m m' F Na H C. exact (fx_end PollFlank.rci_gvars m m' ltac:(vmr) l
 (* ---- the draw ---- *)
 Theorem ex_rnd : forall m m', Fw m -> EX m -> RenderFlank.render_call lp bm m m' -> EX m'.
 Proof.
-  intros m m' (_ & Ph & O) H C. destruct (HoldRend.rnd_kc lp H12 bm Hbm_sym pool la Hp Hl m m' Ph O C) as (K & Kb & Kg).
+  intros m m' (_ & Ph & O) H C. destruct (HoldRend.rnd_kc lp H12 bm Hbm_sym pool Hp m m' Ph O C) as (K & Kb & Kg).
   apply (ex_kc m m' O Ph K); [ intros z _; apply Kb | | | | exact H ].
   - intros id b I Sb. apply (Kg id b Sb). destruct I as [<- | [<- | []]]; vmr.
   - apply gfx_kp. intros b Sb. exact (Kg _ b Sb ltac:(vmr)).
-  - intros k. destruct (HoldRend.rnd_eff lp H12 bm pool la Hp Hl m m' Ph O C) as (km & _ & _ & R).
+  - intros k. destruct (HoldRend.rnd_eff lp H12 bm pool Hp m m' Ph O C) as (km & _ & _ & R).
     apply R; [ exact (HoldRend.rg_ne lp _ pool Hp ltac:(vmr)) | right ]. cbn [size_chunk]. unfold OW.OSZ. lia.
 Qed.
 Theorem end_rnd : forall m m', Fw m -> endg m -> RenderFlank.render_call lp bm m m' -> endg m'.
 Proof.
-  intros m m' (_ & Ph & O) (b & S & L) C. destruct (HoldRend.rnd_kc lp H12 bm Hbm_sym pool la Hp Hl m m' Ph O C) as (_ & _ & Kg).
+  intros m m' (_ & Ph & O) (b & S & L) C. destruct (HoldRend.rnd_kc lp H12 bm Hbm_sym pool Hp m m' Ph O C) as (_ & _ & Kg).
   exists b. split; [ exact S | ]. rewrite (Kg _ b S ltac:(vmr)). exact L.
 Qed.
 
@@ -294,13 +298,13 @@ Proof.
   intros m m' (Ok & Ph & O) H C.
   destruct (LevelKeep.pre_timer lp H12 bm bc oc0 SafeB Hbm_sym Hbc_sym Hoc0 m m' C Ph Ok) as (le & t & le' & out & X).
   destruct (HoldSteps.timer_store lp _ _ _ _ _ _ X) as [-> | (b & ch & z & v & S & St)]; [ exact H | ].
-  exact (HoldEx.ex_glob0 lp bm Hbm_sym SafeB pool la Hp Hl level_update._gHudDisplay b ch z v m m' S ltac:(vmr) St O Ph H).
+  exact (HoldEx.ex_glob0 lp bm SafeB Hbm_sym pool la Hp Hl level_update._gHudDisplay b ch z v m m' S ltac:(vmr) St O Ph H).
 Qed.
 
 (* ---- the camera, and the level phase's second slice ---- *)
 Hypothesis Hlsai : AudioInv.ls_frame_ai lp.
 Lemma gms_cam : forallb (fun g => negb (CamFootKit.mem_idf g CamFootTable.cf_FP) && negb (CamFootKit.mem_idf g CamFootTable.cf_XP)
-  && negb (CamFootKit.mem_idf g (map fst CamFootTable.cf_pins))) (memory._gGfxPoolEnd :: GMS) = true.
+  && negb (CamFootKit.mem_idf g (map fst CamFootTable.cf_pins))) [memory._gGfxPoolEnd; behavior_data._bhvBowserCourseRedCoinStar] = true.
 Proof. vmr. Qed.
 Theorem ex_cam : forall m m', Fw m -> HH Se m -> LevelFlank.cam_step lp m m' -> EX m -> EX m'.
 Proof.
@@ -312,9 +316,13 @@ Proof.
   pose proof (CamStep.r_cam _ _ _ _ _ R) as Cm.
   assert (Ky : forall b, Genv.find_symbol G level_update._gMarioStates = Some b -> Mem.load Mfloat32 m' b HM.M_PY = Mem.load Mfloat32 m b HM.M_PY).
   { intros b Sb. pose proof (CamStep.r_xz _ _ _ _ _ R SavePin.M_PY (or_intror (or_intror eq_refl))) as X. unfold gl, HoldSame.MS in X. rewrite Sb, !CM.load_eq in X. exact X. }
-  apply (HoldEx.ex_view lp bm SafeB pool la Hp Hl m m' O S Sf); [ | | | | exact E ].
+  apply (HoldEx.ex_view lp bm pool la Hp Hl m m' O S Sf); [ | | | | exact E ].
   - intros b ch z Sb. exact (K OLP._gMarioObject b ltac:(inl) Sb ch z).
-  - apply (env_st m m' Sf S); [ intros id b I; exact (Kg id b (or_intror I)) | ]. apply gfx_kp. intros b Sb. exact (Kg _ b (or_introl eq_refl) Sb).
+  - apply (env_st m m' Sf S).
+    { intros id b [<- | [<- | []]] Sb ch z; [ | exact (Kg _ b (or_intror (or_introl eq_refl)) Sb ch z) ].
+      (* no assignment to gMarioState in the camera's code *)
+      pose proof (CamStep.r_gms _ _ _ _ _ R ch z) as X. unfold gl in X. rewrite Sb, !CM.load_eq in X. exact X. }
+    apply gfx_kp. intros b Sb. exact (Kg _ b (or_introl eq_refl) Sb).
   - intros k _ x L. exists x. split; [ rewrite (K OLP._gObjectPool pool ltac:(inl) Hp); exact L | reflexivity ].
   - intros v1 V1. rewrite V in V1. injection V1 as <-. exists w.
     assert (W : rd_view G m' = Some w).

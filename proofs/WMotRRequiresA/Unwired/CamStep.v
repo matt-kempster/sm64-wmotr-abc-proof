@@ -216,6 +216,7 @@ Record camr (m0 m : mem) (v w : view) : Prop := {
   r_unl : rd_unl G m = rd_unl G m0;
   r_ms : forall ch z, z = M_ACT \/ z = M_ST -> gl G m ch MS z = gl G m0 ch MS z;
   r_xz : forall z, z = M_PX \/ z = M_PZ \/ z = SavePin.M_PY -> gl G m Mfloat32 MS z = gl G m0 Mfloat32 MS z;
+  r_gms : forall ch z, gl G m ch mario._gMarioState z = gl G m0 ch mario._gMarioState z;
   r_t : zu (gl G m Mint32 TS 0) = Some (v_time w);
   r_cut : rd_cut G m = Some (v_cut w);
   r_ctm : zs (gl G m Mint16signed CA._gCutsceneTimer 0) = Some (v_ctm w);

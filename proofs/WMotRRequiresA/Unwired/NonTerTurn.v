@@ -363,7 +363,7 @@ Proof.
   - destruct Hi as [-> | ->]; destruct Hs as ((v1 & V1 & Q) & S1); rewrite V in V1; injection V1 as <-; (split; [ exists w; split; [ exact Vg | ] | exact (S1g S1) ]).
     + rewrite Q7, Q8, Q9, Q10. apply andb_prop in Q as (Q & R3). apply andb_prop in Q as (Q & R2). apply andb_prop in Q as (_ & R1). rewrite R1, R2, R3. reflexivity.
     + rewrite Q7, Q9, Q10. apply andb_prop in Q as (Q & R3). apply andb_prop in Q as (_ & R2). rewrite R2, R3. reflexivity.
-  - refine (NW.k_more_v lp bm SafeB pool la Hp Hl m g O S F Kb (fun b ch z => K1 OLP._gMarioObject b ch z (or_introl eq_refl)) _ B).
+  - refine (NW.k_more_v lp bm pool la Hp Hl m g O S F Kb (fun b ch z => K1 OLP._gMarioObject b ch z (or_introl eq_refl)) _ B).
     assert (Ky : forall b, Genv.find_symbol G level_update._gMarioStates = Some b -> Mem.load Mfloat32 g b HM.M_PY = Mem.load Mfloat32 m b HM.M_PY).
     { intros b Sb. rewrite Hbm_sym in Sb. injection Sb as <-. destruct P as (x0 & z0 & m1 & S1 & S2). unfold HM.M_PY.
       rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; left; cbn [size_chunk]; lia). apply (Mem.load_store_other _ _ _ _ _ _ S1). right; right; cbn [size_chunk]; lia. }
@@ -372,7 +372,7 @@ Proof.
     + intros _ X. rewrite Nn in X. discriminate X.
   - exact (NW.k_place lp bm pool la Hp Hl m g O S C).
   - exact (NW.k_env lp m g F K1 D (proj1 (proj2 (proj2 Cg)))).
-  - exact (NW.k_lists lp bm SafeB pool la Hp Hl m g S (fun b ch z => K1 OLP._gMarioObject b ch z (or_introl eq_refl)) E).
+  - exact (NW.k_lists lp pool la Hp Hl m g S (fun b ch z => K1 OLP._gMarioObject b ch z (or_introl eq_refl)) E).
   - destruct Hi as [-> | ->]; [ | exact I ]. refine (CollBud.bud_same G bm m g pool la Hp Hl O _ _ (fun ch k d _ _ => L ch pool _ Np) Cb).
     + eapply NW.k_rg; eassumption.
     + destruct P as (x0 & z0 & m1 & S1 & S2). rewrite (Mem.load_store_other _ _ _ _ _ _ S2) by (right; right; vm_compute; discriminate).

@@ -6,7 +6,7 @@
 (*   play_cam    with a cutscene on                                         *)
 (*   idle_cam    with none                                                   *)
 (*   fr_cell     a global off the walk's footprint keeps its cells           *)
-(*   ro_cells    so do the save file and gMarioStates (r_unl, r_ms, r_xz)    *)
+(*   ro_cells    so do the save file, gMarioStates and gMarioState          *)
 (* DONE behind these: CamCut.play_run (play_cutscene whole: PLAY gives       *)
 (*   play_cam's premises); gCamera's cell is kept by every body but          *)
 (*   update_camera (CamHole.GK, a part of FK; read it with gc_same).         *)
@@ -165,7 +165,7 @@ Section CELLS.
     - intros (y & c & Hp & Hsx & _). rewrite (Genv.genv_vars_inj ge _ _ Hsx S) in Hp. rewrite (In_mem_idf _ _ (pin_of_in _ _ _ Hp)) in E3. discriminate E3.
     - intros (g & Hg & Hsg). rewrite (Genv.genv_vars_inj ge _ _ Hsg S) in Hg. rewrite Hg in E2. discriminate E2.
   Qed.
-  Definition ro_ids : list ident := [MS; save_file._gSaveBuffer; save_file._gCurrSaveFileNum; save_file._gCurrCourseNum].
+  Definition ro_ids : list ident := [MS; save_file._gSaveBuffer; save_file._gCurrSaveFileNum; save_file._gCurrCourseNum; mario._gMarioState].
   Lemma ro_off : forallb off_fp ro_ids = true.
   Proof. vm_compute. reflexivity. Qed.
   Lemma ro_gl : forall m m', Ple nl (Mem.nextblock m) -> FR ge ch_FP ch_pins cb co cf_SZ nl XP2 m m' -> forall x, In x ro_ids -> forall ch z, gl ge m' ch x z = gl ge m ch x z.
@@ -176,9 +176,10 @@ Section CELLS.
   (* CamStep.camr's r_unl, r_ms, r_xz *)
   Theorem ro_cells : forall m m', Ple nl (Mem.nextblock m) -> FR ge ch_FP ch_pins cb co cf_SZ nl XP2 m m' ->
     rd_unl ge m' = rd_unl ge m /\ (forall ch z, z = M_ACT \/ z = M_ST -> gl ge m' ch MS z = gl ge m ch MS z)
-    /\ (forall z, z = M_PX \/ z = M_PZ \/ z = SavePin.M_PY -> gl ge m' Mfloat32 MS z = gl ge m Mfloat32 MS z).
+    /\ (forall z, z = M_PX \/ z = M_PZ \/ z = SavePin.M_PY -> gl ge m' Mfloat32 MS z = gl ge m Mfloat32 MS z)
+    /\ (forall ch z, gl ge m' ch mario._gMarioState z = gl ge m ch mario._gMarioState z).
   Proof.
-    intros m m' N F. pose proof (ro_gl m m' N F) as K. assert (I : In MS ro_ids) by (left; reflexivity). split; [ | split; intros; apply (K MS I) ].
+    intros m m' N F. pose proof (ro_gl m m' N F) as K. assert (I : In MS ro_ids) by (left; reflexivity). split; [ | split; [ | split ]; intros; [ apply (K MS I) .. | apply K; unfold ro_ids; cbn [In]; tauto ] ].
     unfold rd_unl. rewrite !(K save_file._gCurrSaveFileNum), !(K save_file._gCurrCourseNum) by (unfold ro_ids; cbn [In]; tauto).
     destruct (zs (gl ge m Mint16signed save_file._gCurrSaveFileNum 0)); [ | reflexivity ]. destruct (zs (gl ge m Mint16signed save_file._gCurrCourseNum 0)); [ | reflexivity ].
     rewrite (K save_file._gSaveBuffer) by (unfold ro_ids; cbn [In]; tauto). reflexivity.

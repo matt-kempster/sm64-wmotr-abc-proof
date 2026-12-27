@@ -129,10 +129,10 @@ Lemma ex_view : forall m m', OW.obj_w G bm m -> HoldSame.SV0 lp pool m m' -> SF 
   EX m -> EX m'.
 Proof.
   intros m m' O S F Ko Ke Kb Kv (B & C & D & E). split; [ | split; [ | split ] ].
-  - exact (NW.k_more_v lp bm SafeB pool la Hp Hl m m' O S F Kb Ko Kv B).
+  - exact (NW.k_more_v lp bm pool la Hp Hl m m' O S F Kb Ko Kv B).
   - exact (NW.k_place lp bm pool la Hp Hl m m' O S C).
   - exact (Ke D).
-  - exact (NW.k_lists lp bm SafeB pool la Hp Hl m m' S Ko E).
+  - exact (NW.k_lists lp pool la Hp Hl m m' S Ko E).
 Qed.
 (* a store to the time word, at a state whose view is still read after it *)
 Lemma ex_time : forall f bt x m m', Genv.find_symbol G TS = Some bt -> Mem.store Mint32 m bt 0 x = Some m' -> Pj f m ->

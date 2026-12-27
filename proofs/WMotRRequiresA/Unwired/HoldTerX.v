@@ -137,7 +137,7 @@ Proof.
     rewrite Ptrofs.unsigned_repr in * by (rewrite ObjLoop.maxu; unfold OW.OSZ, OW.NSLOT in *; lia).
     split; [ apply (c0 km); [ exact I1 | vm_compute; discriminate | vm_compute; discriminate | exact Lr ] | split; [ exact Br | split; [ | exact Bh ] ] ].
     apply (c0 km); [ exact I1 | vm_compute; discriminate | vm_compute; discriminate | exact Lh ].
-  - refine (HM.dlg_mv G m m' v w Ed _ Hd). intros bs Sb x Lx. exact (cgb _ level_update._gMarioStates bs _ x ltac:(vm_compute; reflexivity) Sb Lx).
+  - refine (HM.dlg_mv G m m' v w Ed _ Hd). intros bs Sb x Lx. exact (cgb Mfloat32 level_update._gMarioStates bs HM.M_PY x ltac:(vm_compute; reflexivity) Sb Lx).
 Qed.
 Lemma lk_run : forall k lk, ring_runs G m pool la 9 OW.LIDS = Some lk -> In k lk -> OW.runs G pool m k OW.LIDS = true.
 Proof. intros k lk E I. unfold ring_runs in E. rewrite (ObjLoop.rings_nth _ _ _ _ Vr 9%nat ltac:(unfold OW.NLIST; lia)) in E. injection E as <-. exact (proj2 (proj1 (filter_In _ _ _) I)). Qed.

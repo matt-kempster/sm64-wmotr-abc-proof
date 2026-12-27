@@ -43,7 +43,6 @@ Proof.
   - right; left; split; [ left | ]; reflexivity.
   - right; left; split; [ right | ]; reflexivity.
   - right; right; left; split; reflexivity.
-  - right; right; right; reflexivity.
 Qed.
 Lemma pcs_ch : mem_idf camera._gPlayerCameraState ch_FP = true.
 Proof. vm_compute. reflexivity. Qed.
@@ -162,14 +161,14 @@ Proof.
     destruct (ld_i _ _ _ _ _ Lf) as (b & Sb & Lb). exists f. split; [ exists b; auto | ]. destruct Hf as [Hf | Hf]; [ auto | right; congruence ]. }
   destruct (upd_run lp H12 Hsq Hlsai cb z HSZ Hgcb nl HG Hcn lf fd m t m' vres _ _ _ ob rc ts Sf Ff Ev S Pr Hk Nk HT Hs Zo) as (Gg & (bg' & Sg' & Lg') & (f' & Fl & Bf) & n' & ob' & On & Oo & D).
   assert (bg' = bg) by (change GCID with camera._gCamera in Sg'; congruence). subst bg'. clear Sg'.
-  destruct (ro_cells lp cb z nl Hgcb HG m m' (Ple_refl _) (proj1 Gg)) as (R1 & R2 & R3).
+  destruct (ro_cells lp cb z nl Hgcb HG m m' (Ple_refl _) (proj1 Gg)) as (R1 & R2 & R3 & R4).
   (* the cells after, as a view *)
   assert (Fin : forall cu1 tm1 sh1 rc1 ts1, CL lp cb z m' cu1 tm1 sh1 ob' rc1 ts1 -> (cu1 = n' \/ cu1 = Int.repr (v_cut v)) ->
     CAM v (cmk v (Int.unsigned ts1) (Int.unsigned cu1) (Int.signed tm1) (Int.signed sh1) (Int.unsigned ob') (Int.unsigned rc1)) ->
     exists w, camr lp m m' v w).
   { intros cu1 tm1 sh1 rc1 ts1 (D1 & D2 & D3 & D4 & D5 & D6) Hcu Cm. eexists.
     assert (Cu : rd_cut G m' = Some (Int.unsigned cu1)) by (apply (cut_of m' bg cb _ cu1 Sg Lg'); rewrite Eco; exact D1).
-    econstructor; [ exact R1 | exact R2 | exact R3 | | | | | | | | exact Cm ]; cbn [cmk v_time v_cut v_ctm v_shot v_obj v_rec]; try exact Cu; try (rewrite gl_ld).
+    econstructor; [ exact R1 | exact R2 | exact R3 | exact R4 | | | | | | | | exact Cm ]; cbn [cmk v_time v_cut v_ctm v_shot v_obj v_rec]; try exact Cu; try (rewrite gl_ld).
     - change (ld lp Mint32 HoldSame.TS m') with (ld lp Mint32 CamEffTab.TS m'). rewrite D6. reflexivity.
     - change (ld lp Mint16signed CamEffTab.TIMER m') with (ld lp Mint16signed camera._gCutsceneTimer m') in D2. rewrite D2. reflexivity.
     - change (ld lp Mint16signed CamEffTab.SHOT m') with (ld lp Mint16signed camera._sCutsceneShot m') in D3. rewrite D3. reflexivity.
