@@ -664,6 +664,7 @@ proofs/WMotRRequiresA/SpawnHold.v
 proofs/WMotRRequiresA/OtherTab.v
 proofs/WMotRRequiresA/StarNat.v
 proofs/WMotRRequiresA/PoleNat.v
+proofs/WMotRRequiresA/NativeBulk.v
 proofs/WMotRRequiresA/SparkNat.v
 proofs/WMotRRequiresA/CanNat.v
 proofs/WMotRRequiresA/ChildRun.v
