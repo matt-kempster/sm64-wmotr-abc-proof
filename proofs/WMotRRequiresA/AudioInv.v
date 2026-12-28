@@ -45,7 +45,8 @@ Definition aud_ids : list ident := ls_ids ++ [AX._gSequenceChannelNone].
 
 (* THE INVARIANT *)
 Definition AudioInv (G : genv) (m : mem) : Prop :=
-  forall b ch z b' o, gblk G ls_ids b -> Mem.load ch m b z = Some (Vptr b' o) -> gblk G aud_ids b'.
+  forall b ch z b' o, gblk G ls_ids b -> Mem.load ch m b z = Some (Vptr b' o) ->
+    gblk G aud_ids b' /\ (Genv.find_symbol G AX._gSequenceChannelNone = Some b' -> o = Ptrofs.zero).
 
 (* THE SCOPED CONTRACT (TRUST 4.1, the labeled audio premise's footprint
    half): from an AudioInv memory, load_sequence changes only the ls_ids
@@ -105,19 +106,20 @@ Proof.
   - intros (id & Hin & Hs). exists id. split; [ exact Hin | rewrite Hs; left; reflexivity ].
 Qed.
 
-Definition okv (A : list block) (mv : memval) : bool :=
-  match mv with Fragment (Vptr b' _) _ _ => existsb (Pos.eqb b') A | _ => true end.
-
-Definition blk_ok (A : list block) (c : ZMap.t memval) : bool :=
-  okv A (fst c) && forallb (fun p => okv A (snd p)) (PTree.elements (snd c)).
-
+Definition okv (A N : list block) (mv : memval) : bool :=
+  match mv with
+  | Fragment (Vptr b' o) _ _ =>
+      existsb (Pos.eqb b') A && (negb (existsb (Pos.eqb b') N) || Ptrofs.eq o Ptrofs.zero)
+  | _ => true end.
+Definition blk_ok (A N : list block) (c : ZMap.t memval) : bool :=
+  okv A N (fst c) && forallb (fun p => okv A N (snd p)) (PTree.elements (snd c)).
 Definition aud_chk (G : genv) (m : mem) : bool :=
-  let A := gblocks G aud_ids in
-  forallb (fun b => blk_ok A ((Mem.mem_contents m) !! b)) (gblocks G ls_ids).
+  let A := gblocks G aud_ids in let N := gblocks G [AX._gSequenceChannelNone] in
+  forallb (fun b => blk_ok A N ((Mem.mem_contents m) !! b)) (gblocks G ls_ids).
 
-Lemma blk_ok_get : forall A c z, blk_ok A c = true -> okv A (ZMap.get z c) = true.
+Lemma blk_ok_get : forall A N c z, blk_ok A N c = true -> okv A N (ZMap.get z c) = true.
 Proof.
-  intros A [d t] z H. unfold blk_ok in H. cbn [fst snd] in H. apply andb_prop in H as [Hd Ht].
+  intros A N [d t] z H. unfold blk_ok in H. cbn [fst snd] in H. apply andb_prop in H as [Hd Ht].
   unfold ZMap.get, PMap.get. cbn [fst snd].
   destruct (t ! (ZIndexed.index z)) as [v|] eqn:E; [ | exact Hd ].
   apply PTree.elements_correct in E.
@@ -155,7 +157,15 @@ Proof.
   { pose proof (size_chunk_pos ch). unfold size_chunk_nat. lia. }
   rewrite Hn in E. cbn [Mem.getN] in E. injection E as Ez _.
   pose proof (proj1 (forallb_forall _ _) H b (proj2 (gblocks_spec _ _ _) Hb)) as Hk.
-  pose proof (blk_ok_get _ _ z Hk) as Hv. rewrite Ez in Hv. cbn [okv] in Hv.
-  apply existsb_exists in Hv as (x & Hx & Ex). apply Pos.eqb_eq in Ex. subst x.
-  exact (proj1 (gblocks_spec _ _ _) Hx).
+  pose proof (blk_ok_get _ _ _ z Hk) as Hv. rewrite Ez in Hv. cbn [okv] in Hv.
+  apply andb_prop in Hv as [Hv Ho]. split.
+  - apply existsb_exists in Hv as (x & Hx & Ex). apply Pos.eqb_eq in Ex. subst x.
+    exact (proj1 (gblocks_spec _ _ _) Hx).
+  - intros Hs. apply orb_true_iff in Ho as [Ho | Ho].
+    + apply negb_true_iff in Ho.
+      assert (T : existsb (Pos.eqb b') (gblocks G [AX._gSequenceChannelNone]) = true).
+      { apply existsb_exists. exists b'. split; [ | apply Pos.eqb_refl ].
+        apply gblocks_spec. eexists; split; [ left; reflexivity | exact Hs ]. }
+      rewrite T in Ho. discriminate Ho.
+    + pose proof (Ptrofs.eq_spec o Ptrofs.zero) as Z. rewrite Ho in Z. exact Z.
 Qed.
