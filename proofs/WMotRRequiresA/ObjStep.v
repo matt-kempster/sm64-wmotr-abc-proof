@@ -2195,14 +2195,15 @@ Section STEP.
     { intros mm mm' ch z v S N gmo km Hg L.
       rewrite (Mem.load_store_other _ _ _ _ _ _ S _ _ _ (or_introl (Ngp gmo Hg))) in L. exact (N gmo km Hg L). }
     pose proof (NMs _ _ _ _ _ S1 NM) as NM1. pose proof (NMs _ _ _ _ _ S2 NM1) as NM2. pose proof (NMs _ _ _ _ _ S3 NM2) as NM3.
+    assert (SY : forall A : Prop, A \/ 76 <= OW.O_SCALEY \/ OW.O_SCALEY + 4 <= 56) by (intros A; right; right; unfold OW.O_SCALEY; lia).
     assert (HG1 := fld_lo_gP (RestKeep.Pan lp SafeB g) (fun b H => proj1 H) XF Hxs pool hd k st0 g ga Mint32 (k * OW.OSZ + 56 + 4) va 56 76
-                     (fun gp Hc Hs b H => proj2 H gp Hc Hs) Hp Hk Hd ltac:(lia) NM ltac:(cbn [size_chunk]; lia) (or_intror (or_intror ltac:(unfold OW.O_SCALEY; lia))) Hva HG S1).
+                     (fun gp Hc Hs b H => proj2 H gp Hc Hs) Hp Hk Hd ltac:(lia) NM ltac:(cbn [size_chunk]; lia) (SY _) Hva HG S1).
     assert (HG2 := fld_lo_g XF Hxs pool hd k st0 ga gb Mint16signed (k * OW.OSZ + 56 + 8) v1 56 76 Hp Hk Hd ltac:(lia) NM1
-                     ltac:(cbn [size_chunk]; lia) (or_intror (or_intror ltac:(unfold OW.O_SCALEY; lia))) I HG1 S2).
+                     ltac:(cbn [size_chunk]; lia) (SY _) I HG1 S2).
     assert (HG3 := fld_lo_g XF Hxs pool hd k st0 gb gc Mint32 (k * OW.OSZ + 56 + 16) (Vint Int.zero) 56 76 Hp Hk Hd ltac:(lia) NM2
-                     ltac:(cbn [size_chunk]; lia) (or_intror (or_intror ltac:(unfold OW.O_SCALEY; lia))) I HG2 S3).
+                     ltac:(cbn [size_chunk]; lia) (SY _) I HG2 S3).
     exact (fld_lo_g XF Hxs pool hd k st0 gc gd Mint16signed (k * OW.OSZ + 56 + 2) v3 56 76 Hp Hk Hd ltac:(lia) NM3
-             ltac:(cbn [size_chunk]; lia) (or_intror (or_intror ltac:(unfold OW.O_SCALEY; lia))) I HG3 S4).
+             ltac:(cbn [size_chunk]; lia) (SY _) I HG3 S4).
   Qed.
 
   (* int stores into find_floor's statics *)
